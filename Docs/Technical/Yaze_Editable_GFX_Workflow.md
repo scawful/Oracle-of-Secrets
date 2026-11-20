@@ -23,6 +23,7 @@ For King of Red Lions-specific 12-frame hull/sail window details and `SP-3[9..15
 | `great_fairy` | `Data/graphics/editable/great_fairy/great_fairy_editable.png`<br>`Data/graphics/editable/great_fairy/great_fairy_yaze_4bpp.bin` | `128x64` (2p): `0x0000` Top+Mid (`0x0400` Mid+Bot, `0x0800` Bot) for `16x48` F1 `(0,0)` & F2 `(32,0)` | `aux3[$03]` OBJ5 Emerald | `0..7` |
 | `gbc_tingle` | `Data/graphics/editable/gbc_tingle/gbc_tingle_editable.png`<br>`Data/graphics/editable/gbc_tingle/gbc_tingle_yaze_4bpp.bin` | `128x64` (2p): `0x0000` 4 assembled `16x24` poses + Sparkles (**DW SP4**); `0x0800` Red Heart Balloon (**SP1**) | `DW SP4` (`gbc_tingle_yaze_palette.pal`) + `SP1` (`gbc_tingle_sp1_palette.pal`) | `0..15` |
 | `punching_goron` | `Data/graphics/editable/punching_goron/punching_goron_editable.png`<br>`Data/graphics/editable/punching_goron/punching_goron_yaze_4bpp.bin` | `128x32` (1p): `0x0000` Ready `(0,0)`, Windup `(32,0)`, Smash `(64,0)` `32x32` + Dust A/B `(96,0)/(112,0)` | Universal `LW SP4` | `0..15` |
+| `wayward_wave1` | `Data/graphics/npcs/wayward_wave1_editable.png`<br>`Data/graphics/npcs/wayward_wave1_yaze_4bpp.bin` | `128x32` (1p): `0x0000` Slot 1 CHR `$40-$7F` — Milk Cart F0/F1 + Malon 4 poses (`16 x 16x16`) | Universal `LW SP4` (`wayward_wave1_yaze_palette.pal`) | `0..15` |
 
 Run `python3 Scripts/Generate/sync_yaze_editable_art.py --list` at any time to see every registered asset, its Scratch Pad offsets, and live sync status.
 
@@ -56,7 +57,7 @@ Run `python3 Scripts/Generate/sync_yaze_editable_art.py --list` at any time to s
 
 ---
 
-## Adding New Custom 4BPP Art (e.g. `wayward_wave1`)
+## Adding New Custom 4BPP Art (e.g. `wayward_wave2`)
 
 Any fixed-layout custom 4BPP sprite sheet plugs into the unified workflow with **one manifest entry** in `Data/graphics/yaze_editable_manifest.json`:
 1. Add an entry with `"tile_layout": {"kind": "block_map", "sheet_width": 128, "sheet_height": 32 * pages, "compiled_bytes": ..., "blocks": [...]}` mapping each compiled `src_offset` tile block to its `(sheet_x, sheet_y, width, height)` on the `128 x H` sheet.
