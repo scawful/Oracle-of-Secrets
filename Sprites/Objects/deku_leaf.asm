@@ -35,7 +35,9 @@
 Sprite_DekuLeaf_Long:
 {
   PHB : PHK : PLB
+  LDA.b $1B : BNE .deku_flower
   LDA.b $8A : CMP.b #$3D : BEQ .whirlpool
+  .deku_flower
     JSR Sprite_DekuLeaf_Draw
     BRA .run_main
   .whirlpool
@@ -51,9 +53,13 @@ Sprite_DekuLeaf_Long:
 Sprite_DekuLeaf_Prep:
 {
   PHB : PHK : PLB
+  LDA.b $1B : BNE .not_whirlpool
   LDA.b $8A : CMP.b #$3D : BNE .not_whirlpool
     LDA.b #$01 : STA.w SprAction, X
+    BRA .done
   .not_whirlpool
+    JSL DekuLeaf_EnsureVramLoaded
+  .done
   PLB
   RTL
 }
@@ -192,7 +198,9 @@ Sprite_DekuLeaf_Main:
 
 Sprite_DekuLeaf_Draw:
 {
-  ; Compute subtle breathing/bobbing/recoil offset ($08/$09) and frame (0=normal, 4=spring-crouch).
+  JSL DekuLeaf_EnsureVramLoaded
+
+  ; Compute subtle breathing/bobbing/recoil offset ($08/$09) and frame (0=open pad, 4=coiled bud).
   STZ.b $08 : STZ.b $09
   LDA.w SprMiscD, X : BEQ .not_launching
     ; Launch recoil: age = $18 - timer (0..23)
@@ -206,14 +214,16 @@ Sprite_DekuLeaf_Draw:
       BRA .draw_normal
 
   .not_launching
-  ; Burrowed in flower: spring-loaded coiled breathing pulse every 8 frames.
+  ; Deku Link burrowed in flower: hold coiled bud (Frame 4) with subtle 1px charging pulse.
   LDA.w SprMiscA, X : BEQ .check_approach
-    LDA.b FrameCounter : AND.b #$08 : BEQ .draw_normal
+  LDA.w $02B2 : CMP.b #$01 : BNE .check_approach
+    LDA.b FrameCounter : AND.b #$08 : BEQ .burrow_steady
       LDA.b #$01 : STA.b $08
-      LDA.b #$04 : BRA .draw_leaf
+    .burrow_steady
+    LDA.b #$04 : BRA .draw_leaf
 
   .check_approach
-  ; Deku Link approaching within 40 px: lively welcoming breathing bob.
+  ; Deku Link approaching within 40 px: lively welcoming open-pad breathing bob.
   LDA.w SprMiscC, X : BEQ .resting_breeze
     LDA.b FrameCounter : LSR #3 : AND.b #$03
     PHX : TAX
@@ -241,7 +251,7 @@ Sprite_DekuLeaf_Draw:
   .approach_dy
     db 0, -1, 0, 1
   .approach_frame
-    db 0, 0, 0, 4
+    db 0, 0, 0, 0
 }
 
 ; 4 fluttering Page-0 green leaves ($72/$62, Pal 1 $32) bursting outward on launch.
@@ -403,7 +413,8 @@ DekuLeaf_DrawFrame:
   SEC
   RTS
 
-  ; Frame 0: Deku Leaf normal; Frames 1-3: Whirlpool; Frame 4: Deku Leaf crouch pulse
+  ; Frame 0: MM Deku Flower Open Pad ($80/$82 H-flipped); Frames 1-3: Whirlpool;
+  ; Frame 4: MM Deku Flower Burrowed Coiled Bud ($A0/$A2 H-flipped).
   .start_index
     db $00, $04, $08, $0C, $10
   .nbr_of_tiles
@@ -413,23 +424,23 @@ DekuLeaf_DrawFrame:
     dw -8,  8, -8,  8
     dw  8, -8,  8, -8
     dw -8,  8, -8,  8
-    dw -7,  7,  7, -7
+    dw -8,  8,  8, -8
   .y_offsets
     dw  8,  8, -8, -8
     dw -8, -8,  8,  8
     dw -8, -8,  8,  8
     dw  8,  8, -8, -8
-    dw  7,  7, -7, -7
+    dw  8,  8, -8, -8
   .chr
-    db $A0, $A2, $82, $80
+    db $82, $82, $80, $80
     db $C4, $C6, $E4, $E6
     db $C4, $C6, $E4, $E6
     db $C4, $C6, $E4, $E6
-    db $A0, $A2, $82, $80
+    db $A2, $A2, $A0, $A0
   .properties
-    db $23, $23, $23, $23
+    db $23, $63, $63, $23
     db $29, $29, $29, $29
     db $69, $69, $69, $69
     db $A9, $A9, $A9, $A9
-    db $23, $23, $23, $23
+    db $23, $63, $63, $23
 }

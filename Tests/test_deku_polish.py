@@ -216,6 +216,9 @@ Horse_AnchorX = $7E1EF8
 Horse_AnchorY = $7E1EFA
 Horse_NpcSlot = $7E1EFC
 Horse_InteractDelay = $7E1EFD
+DekuLeaf_VramState = $7F57F5
+DekuLeaf_LastArea = $7F57F6
+DekuLeaf_LastInd = $7F57F7
 
 OAM_AllocateFromRegionA = ${STUB_OAM_A:06X}
 OAM_AllocateFromRegionB = ${STUB_OAM_B:06X}
@@ -259,6 +262,10 @@ org $318000
 {check_on_src}
 incsrc "{(ROOT / 'Sprites/Objects/deku_leaf.asm').as_posix()}"
 incsrc "{(ROOT / 'Sprites/NPCs/deku_scrub.asm').as_posix()}"
+
+; Bank $32: real Sprites/Objects/deku_flower_gfx.asm (MM Deku Flower VRAM streamer + 512B art)
+org $328000
+incsrc "{(ROOT / 'Sprites/Objects/deku_flower_gfx.asm').as_posix()}"
 
 ; Bank $53: real Masks/horse_sparse_runtime.asm (to test Horse_NmiUpload -> DekuWings_NmiUpload chain!)
 org $538000
@@ -935,6 +942,83 @@ class DekuPolishTests(unittest.TestCase):
         slots = fx.read_oam_slots(b_low, b_hi, 4)
         self.assertEqual([s[2] for s in slots], [0xE6, 0xE4, 0xC6, 0xC4])
         self.assertTrue(all(s[3] == 0x29 for s in slots))
+        self.assertEqual(fx.get(0x7F57F5), 0x00, "Whirlpool ($3D) must never arm DekuLeaf VRAM upload")
+
+    def test_deku_flower_mm_art_vram_streamer_and_bud_frame(self):
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "build_deku_flower_art", ROOT / "Scripts/Generate/build_deku_flower_art.py"
+        )
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        expected_bin = mod.build_4bpp_bytes()
+        self.assertEqual((ROOT / "Data/graphics/items/deku_flower_pad.4bpp").read_bytes(), expected_bin)
+
+        fx = self.make_fx()
+        slot = 0
+        fx.ram[0x10] = 0x09  # Overworld active module
+        fx.ram[0x1B] = 0x00  # Outdoors
+        fx.ram[0x8A] = 0x2D  # Tail Pond
+        fx.ram[0x0FD8] = 160; fx.ram[0x0FDA] = 160
+        fx.ram[0x22] = 240; fx.ram[0x20] = 160  # Far from flower
+        fx.ram[0x02B2] = 0x01  # Deku Link
+
+        # Frame 1 (far, idle): Open Pad uses CHR $80/$82 H-flipped ($23/$63) and arms VRAM stage $80
+        fx.run_jsl("Sprite_DekuLeaf_Long", x=slot, db=0x31)
+        self.assertEqual(fx.get(0x7F57F5), 0x80)
+        self.assertEqual(fx.get(0x7F57F6), 0x2D)
+        self.assertEqual(fx.get(0x7F57F7), 0x00)
+        _, _, b_low, b_hi = fx.oam_allocs[0]
+        open_slots = fx.read_oam_slots(b_low, b_hi, 4)
+        self.assertEqual([s[2] for s in open_slots], [0x80, 0x80, 0x82, 0x82])
+        self.assertEqual([s[3] for s in open_slots], [0x23, 0x63, 0x63, 0x23])
+
+        # Stage 1 NMI DMA ($80 -> $81): streams Open Pad 256B -> $5800/$5900/$5820/$5920
+        fx.dma_transfers.clear()
+        fx.run_jsl("DekuLeaf_NmiUpload", db=0x00, xf=False)
+        self.assertEqual(fx.get(0x7F57F5), 0x81)
+        self.assertEqual([(v, n) for v, _, n, _ in fx.dma_transfers], [(0x5800, 64), (0x5900, 64), (0x5820, 64), (0x5920, 64)])
+        self.assertEqual(b"".join(b for _, _, _, b in fx.dma_transfers), expected_bin[0:256])
+
+        # Stage 2 NMI DMA ($81 -> $01): streams Coiled Bud 256B -> $5A00/$5B00/$5A20/$5B20
+        fx.dma_transfers.clear()
+        fx.run_jsl("DekuLeaf_NmiUpload", db=0x00, xf=False)
+        self.assertEqual(fx.get(0x7F57F5), 0x01)
+        self.assertEqual([(v, n) for v, _, n, _ in fx.dma_transfers], [(0x5A00, 64), (0x5B00, 64), (0x5A20, 64), (0x5B20, 64)])
+        self.assertEqual(b"".join(b for _, _, _, b in fx.dma_transfers), expected_bin[256:512])
+
+        # Stage 3 NMI (already resident $01): 0 DMA!
+        fx.dma_transfers.clear()
+        fx.run_jsl("DekuLeaf_NmiUpload", db=0x00, xf=False)
+        self.assertEqual(fx.dma_transfers, [])
+
+        # Deku Link burrows in -> Frame 4 Coiled Bud ($A0/$A2, $23/$63)
+        fx.ram[0x22] = 160; fx.ram[0x20] = 160
+        fx.ram[0x0DA0 + slot] = 1  # SprMiscA = burrowed
+        fx.oam_allocs.clear()
+        fx.run_jsl("Sprite_DekuLeaf_Long", x=slot, db=0x31)
+        _, _, b_low2, b_hi2 = fx.oam_allocs[0]
+        bud_slots = fx.read_oam_slots(b_low2, b_hi2, 4)
+        self.assertEqual([s[2] for s in bud_slots], [0xA0, 0xA0, 0xA2, 0xA2])
+        self.assertEqual([s[3] for s in bud_slots], [0x23, 0x63, 0x63, 0x23])
+
+        # Human Link ($02B2 == 0) walking over keeps Open Pad ($80/$82)
+        fx.ram[0x02B2] = 0x00
+        fx.oam_allocs.clear()
+        fx.run_jsl("Sprite_DekuLeaf_Long", x=slot, db=0x31)
+        _, _, b_low3, b_hi3 = fx.oam_allocs[0]
+        human_slots = fx.read_oam_slots(b_low3, b_hi3, 4)
+        self.assertEqual([s[2] for s in human_slots], [0x80, 0x80, 0x82, 0x82])
+
+        # Entering dungeon room ($1B = 1, $A0 = 0x20) invalidates cache -> re-arms $80
+        fx.ram[0x1B] = 0x01
+        fx.ram[0xA0] = 0x20
+        fx.ram[0xA1] = 0x00
+        fx.run_jsl("Sprite_DekuLeaf_Prep", x=slot, db=0x31)
+        self.assertEqual(fx.get(0x7F57F5), 0x80)
+        self.assertEqual(fx.get(0x7F57F6), 0x20)
+        self.assertEqual(fx.get(0x7F57F7), 0x80)
 
     # ------------------------------------------------------------------
     # 3. Deku Scrub NPCs ($A0, Sprites/NPCs/deku_scrub.asm) & Sheet 0x33
