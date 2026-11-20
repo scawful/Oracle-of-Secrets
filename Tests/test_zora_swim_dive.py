@@ -83,6 +83,7 @@ VANILLA_SLICES = (
         ),
     ),
     (0x07DAFA, bytes.fromhex("29de2dde35de3ade")),
+    (0x07DB02, bytes.fromhex("5bde5bde5bde5bde")),
     (0x07DE29, bytes.fromhex("a50a8014a50a0a0a0a0a800ca50aeb8007a50aeb0a0a0a0a0cf10360")),
     (
         0x07E3E0,
@@ -288,6 +289,8 @@ class ZoraSwimContractTest(unittest.TestCase):
             "assert read4($07E53A) == $69646864",
             "org $07DAFA",
             "assert read4($07DAFA) == $DE2DDE29 && read4($07DAFE) == $DE3ADE35",
+            "org $07DB02",
+            "assert read4($07DB02) == $DE5BDE5B && read4($07DB06) == $DE5BDE5B",
             'if not(defined("KORL_Mounted"))',
             "!KORL_Mounted = $7FF3D4",
             "LDA.l !KORL_Mounted",
@@ -732,6 +735,130 @@ pullpc
                 self._run_swim_frame(fx, 0x01)  # Sail East directly through West Current!
             delta_x = fx.get16(0x22) - 0x0400
             self.assertGreater(delta_x, 20, "KORL mount must sail freely upstream against strong currents")
+        finally:
+            fx.close()
+
+    def test_rough_water_vectors_and_human_pushback_all_directions(self):
+        # Verify $07DB02-$07DB09 vector table entries point to RoughWater handlers
+        vec_names = (
+            "TileBehavior_RoughWater_Up",
+            "TileBehavior_RoughWater_Down",
+            "TileBehavior_RoughWater_Left",
+            "TileBehavior_RoughWater_Right",
+        )
+        for idx, name in enumerate(vec_names):
+            pc = snes_to_pc(0x07DB02 + idx * 2)
+            vec = self.rom[pc] | (self.rom[pc + 1] << 8)
+            self.assertEqual(vec, self.labels[name] & 0xFFFF, f"Vector $6{idx + 0xC:X} mismatch for {name}")
+
+        # Human Flippers (and non-Zora masks) must be pushed back in all 4 directions
+        directions = (
+            ("TileBehavior_RoughWater_Up", 1, 0x0001, 0x04, 0x20, -1),
+            ("TileBehavior_RoughWater_Down", 2, 0x0010, 0x08, 0x20, +1),
+            ("TileBehavior_RoughWater_Left", 3, 0x0100, 0x01, 0x22, -1),
+            ("TileBehavior_RoughWater_Right", 4, 0x1000, 0x02, 0x22, +1),
+        )
+        for tile_label, exp_dir, exp_mask, upstream_dpad, coord_addr, sign in directions:
+            fx = self._new_fx()
+            try:
+                fx.put(0x1B, 0)
+                fx.put(0x5D, 0x04)
+                fx.put(0x02B2, 0x00)  # Human Link with Flippers
+                fx.put(ADDR_ZORA_DIVING, 0)
+                fx.put(ADDR_KORL_MOUNTED, 0)
+                fx.put16(0x20, 0x0400)
+                fx.put16(0x22, 0x0400)
+
+                fx.reset_cpu(db=0x07, m8=False, x8=False)
+                fx.put16(0x0A, 0x0004)
+                fx.call_jsr(self.labels[tile_label])
+                self.assertEqual(fx.get16(0x0341), 0x0004, f"{tile_label} must flag Deep Water")
+                self.assertEqual(fx.get16(0x03F1), exp_mask, f"{tile_label} must flag current bit for Human")
+
+                fx.calls.clear()
+                fx.reset_cpu(db=0x07, m8=True, x8=True)
+                fx.call_jsl(self.labels["ZoraSwim_LatchSeaCurrent"])
+                self.assertEqual(fx.get(ADDR_SEA_CURRENT_DIR), exp_dir)
+                self.assertTrue(
+                    any(c[0] == "AddTransitionSplash" for c in fx.calls),
+                    f"Expected surf splash for Human on {tile_label}",
+                )
+
+                for _ in range(30):
+                    self._run_swim_frame(fx, upstream_dpad)
+                pushed = (fx.get16(coord_addr) - 0x0400) * sign
+                self.assertGreaterEqual(pushed, 35, f"Human must be pushed back by {tile_label}")
+            finally:
+                fx.close()
+
+    def test_rough_water_allows_zora_surface_dive_korl_and_pushes_on_unmask(self):
+        directions = (
+            ("TileBehavior_RoughWater_Up", 0x04, 0x20, +1),     # Rough N(-Y), swim S(+Y)
+            ("TileBehavior_RoughWater_Down", 0x08, 0x20, -1),   # Rough S(+Y), swim N(-Y)
+            ("TileBehavior_RoughWater_Left", 0x01, 0x22, +1),   # Rough W(-X), swim E(+X)
+            ("TileBehavior_RoughWater_Right", 0x02, 0x22, -1),  # Rough E(+X), swim W(-X)
+        )
+        for tile_label, upstream_dpad, coord_addr, progress_sign in directions:
+            for sw_name, mask_id, diving, korl in (
+                ("ZoraSurface", 0x02, 0, 0),
+                ("ZoraDive", 0x02, 1, 0),
+                ("HumanKORL", 0x00, 0, 1),
+            ):
+                fx = self._new_fx()
+                try:
+                    fx.put(0x1B, 0)
+                    fx.put(0x5D, 0x04)
+                    fx.put(0x02B2, mask_id)
+                    fx.put(ADDR_ZORA_DIVING, diving)
+                    fx.put(ADDR_KORL_MOUNTED, korl)
+                    fx.put16(0x20, 0x0400)
+                    fx.put16(0x22, 0x0400)
+
+                    fx.reset_cpu(db=0x07, m8=False, x8=False)
+                    fx.put16(0x0A, 0x0002)
+                    fx.call_jsr(self.labels[tile_label])
+                    self.assertEqual(fx.get16(0x0341), 0x0002, f"{tile_label} must flag Deep Water for {sw_name}")
+                    if mask_id == 0x02:
+                        self.assertEqual(fx.get16(0x03F1), 0x0000, f"{tile_label} must NOT set $03F1 for Zora")
+
+                    fx.calls.clear()
+                    fx.reset_cpu(db=0x07, m8=True, x8=True)
+                    fx.call_jsl(self.labels["ZoraSwim_LatchSeaCurrent"])
+                    self.assertEqual(fx.get(ADDR_SEA_CURRENT_DIR), 0, f"{sw_name} must latch dir=0 on {tile_label}")
+                    self.assertFalse(any(c[0] == "AddTransitionSplash" for c in fx.calls))
+
+                    for _ in range(45):
+                        self._run_swim_frame(fx, upstream_dpad)
+                    progress = (fx.get16(coord_addr) - 0x0400) * progress_sign
+                    self.assertGreaterEqual(
+                        progress,
+                        25,
+                        f"{sw_name} must swim freely upstream across {tile_label} (progress={progress})",
+                    )
+                finally:
+                    fx.close()
+
+        # Mid-water unmask: Zora passes cleanly, then unmasks to Human -> next frame immediately pushes back
+        fx = self._new_fx()
+        try:
+            fx.put(0x1B, 0)
+            fx.put(0x5D, 0x04)
+            fx.put(0x02B2, 0x02)
+            fx.put(ADDR_KORL_MOUNTED, 0)
+            fx.reset_cpu(db=0x07, m8=False, x8=False)
+            fx.put16(0x0A, 0x0001)
+            fx.call_jsr(self.labels["TileBehavior_RoughWater_Left"])
+            self.assertEqual(fx.get16(0x03F1), 0x0000)
+
+            # Unmask to Human ($02B2 = $00) on the very next frame
+            fx.put(0x02B2, 0x00)
+            fx.reset_cpu(db=0x07, m8=False, x8=False)
+            fx.put16(0x0A, 0x0001)
+            fx.call_jsr(self.labels["TileBehavior_RoughWater_Left"])
+            self.assertEqual(fx.get16(0x03F1), 0x0100)
+            fx.reset_cpu(db=0x07, m8=True, x8=True)
+            fx.call_jsl(self.labels["ZoraSwim_LatchSeaCurrent"])
+            self.assertEqual(fx.get(ADDR_SEA_CURRENT_DIR), 3)
         finally:
             fx.close()
 

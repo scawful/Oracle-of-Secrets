@@ -19,6 +19,15 @@
 ;   $6B = Strong Sea Current East  (pushes Right, +X)
 ;   (Underworld conveyors $68-$6B at $07D8A8-$07D8AF remain untouched.)
 ;
+; Overworld Rough-Water Zora-Link Swim Gate TileTypes ($07DB02-$07DB09):
+;   $6C = Rough Water North (pushes Up,    -Y)
+;   $6D = Rough Water South (pushes Down,  +Y)
+;   $6E = Rough Water West  (pushes Left,  -X)
+;   $6F = Rough Water East  (pushes Right, +X)
+;   Pushes back Human Flippers (and non-Zora forms) with surf splash feedback;
+;   Zora Link ($02B2 == $02, surface & diving) and King of Red Lions (!KORL_Mounted != 0)
+;   pass freely. (Underworld $6C-$6F at $07D8B0-$07D8B7 remain untouched.)
+;
 ; King of Red Lions Bypass WRAM Symbol:
 ;   !KORL_Mounted = $7FF3D4 (King of Red Lions mounted flag: 1=sailing, 0=not aboard).
 ;   Read via LDA.l $7FF3D4 so King of Red Lions sails straight through Strong Currents.
@@ -390,6 +399,16 @@ org $07DAFA ; @hook module=Masks name=SeaCurrent_OverworldTileVectors kind=data 
   dw TileBehavior_SeaCurrent_Right  ; $6B = Strong Sea Current East  (+X)
 assert pc() == $07DB02
 
+; Overworld TileBehavior vectors for TileTypes $6C-$6F (Rough-Water Zora-Link Swim Gate N/S/W/E).
+; Underworld vectors at $07D8B0-$07D8B7 remain vanilla ($DC50).
+org $07DB02 ; @hook module=Masks name=RoughWater_OverworldTileVectors kind=data protected_size=8
+  assert read4($07DB02) == $DE5BDE5B && read4($07DB06) == $DE5BDE5B, "ZoraSwim: $07DB02 OW rough-water vectors moved"
+  dw TileBehavior_RoughWater_Up     ; $6C = Rough Water North (-Y, Zora/KORL pass)
+  dw TileBehavior_RoughWater_Down   ; $6D = Rough Water South (+Y, Zora/KORL pass)
+  dw TileBehavior_RoughWater_Left   ; $6E = Rough Water West  (-X, Zora/KORL pass)
+  dw TileBehavior_RoughWater_Right  ; $6F = Rough Water East  (+X, Zora/KORL pass)
+assert pc() == $07DB0A
+
 ; =========================================================
 
 pullpc ; Bank07 Free Space from Deku Mask
@@ -414,6 +433,33 @@ TileBehavior_SeaCurrent_Common:
   TSB.w $03F1
   LDA.b $0A : TSB.w $0341
   RTS
+
+; Overworld Rough-Water Zora-Link Swim Gate tile behaviors ($6C-$6F; M=16, X=16, DBR=$07).
+; Always flags Deep Water ($0341). Zora Link ($02B2 == $02) skips setting $03F1/$03F2
+; so surface/diving Zora Link swims straight through; Human Flippers (and non-Zora forms)
+; receive the same directional pushback & surf splash as Strong Sea Currents (KORL still
+; bypasses via !KORL_Mounted in ZoraSwim_LatchSeaCurrent / ZoraSwim_ApplySeaCurrent).
+TileBehavior_RoughWater_Up:
+  LDA.w #$0001 : BRA TileBehavior_RoughWater_Common
+
+TileBehavior_RoughWater_Down:
+  LDA.w #$0010 : BRA TileBehavior_RoughWater_Common
+
+TileBehavior_RoughWater_Left:
+  LDA.w #$0100 : BRA TileBehavior_RoughWater_Common
+
+TileBehavior_RoughWater_Right:
+  LDA.w #$1000
+
+TileBehavior_RoughWater_Common:
+  PHA
+  LDA.w $02B2 : AND.w #$00FF : CMP.w #$0002 : BNE .push_back
+    PLA
+    LDA.b $0A : TSB.w $0341
+    RTS
+  .push_back
+  PLA
+  BRA TileBehavior_SeaCurrent_Common
 
 LinkState_UsingZoraMask:
 {
