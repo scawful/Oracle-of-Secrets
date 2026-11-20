@@ -43,6 +43,17 @@ class WallKitComboAuditTests(unittest.TestCase):
             idx = 4 if (diag & 1) else 0
             self.assertEqual(cls[diag][idx] & 0x1FFF, (4 << 10) | 0x0AB)
 
+        # Cave-style outer corners $100-$103 have zero palace banister squares ($09E)
+        for cid in (0x100, 0x101, 0x102, 0x103):
+            self.assertFalse(any((w & 0x3FF) == 0x09E for w in cls[cid]), f"${cid:03X} still has banister $09E")
+        # Lower cave corners $108-$10B do not duplicate outer-corner bevel cap at inner corner slot
+        for cid, outer_idx, inner_idx in ((0x108, 0, 5), (0x109, 3, 6), (0x10A, 12, 9), (0x10B, 15, 10)):
+            self.assertNotEqual(
+                cls[cid][inner_idx] & 0x3FF,
+                cls[cid][outer_idx] & 0x3FF,
+                f"${cid:03X} duplicates outer corner cap at inner slot [{inner_idx}]",
+            )
+
         kit = json.loads((gw.KITS_DIR / "glacia_cave_art17.kit.json").read_text())
         splices = {sp["first"]: [aw.snes_to_rgb(gw.hx(w)) for w in sp["words"]] for sp in kit["palette"]["splices"]}
         # Row 3 HIGH (23) and Row 4 HIGH (38): zero purple drift (R <= G) and monotonic luminance

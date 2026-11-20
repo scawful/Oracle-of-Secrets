@@ -211,7 +211,57 @@ def audit_kits(rom_bytes: bytes | None = None) -> dict:
                         add("error", "R5_CORNER_VOID_CAP", f"{kname}:${cid:03X}",
                             f"lower outer corner references flat dark-void tile ${raw_ch:03X}->${dst:03X} (vals={sorted(vals)})")
 
-            # R5b: Verify every slot-6 remapped wall glyph has an explicit tile_type.
+            # R1b: Diagonal slope bevel completeness — when a diagonal uses vanilla $0AB trim,
+            # the adjacent slope tile (index 3 on odd diagonals $009/$00B/$00D/$00F) must carry
+            # matching bright bevel pixels (>=6) in its lower-right corner (like vanilla $09B)
+            # so the 45-degree trim band does not break into isolated teeth.
+            for cid in (0x009, 0x00D, 0x011):
+                ws = cls_words.get(cid)
+                if not ws or len(ws) < 5:
+                    continue
+                if (ws[4] & 0x3FF) != 0x0AB:
+                    continue
+                slope_raw = ws[3] & 0x3FF
+                slope_dst = cmap.get(slope_raw, slope_raw)
+                slot = slope_dst >> 6
+                if slot not in sheets_by_slot:
+                    continue
+                grid = sheets_by_slot[slot]
+                ti = slope_dst & 0x3F
+                tx, ty = (ti & 15) * 8, (ti >> 4) * 8
+                # Bottom-right triangle (x+y >= 11) must contain bright bevel pixels (>= 6)
+                br_vals = {
+                    grid[ty + y][tx + x]
+                    for y in range(8) for x in range(8)
+                    if x + y >= 11
+                }
+                if not any(v >= 6 for v in br_vals):
+                    add("error", "R1b_DIAG_BEVEL_COMPLETENESS", f"{kname}:${cid:03X}[3]",
+                        f"diagonal slope tile ${slope_raw:03X}->${slope_dst:03X} lacks bright "
+                        f"lower-right bevel pixels (>=6) needed to join $0AB trim cleanly")
+
+            # R5b: Cave kits must not leave palace banister squares ($09E in $100-$103,
+            # or a duplicated outer-corner cap tile in inner corner slot of $108-$10B).
+            if "cave" in kname:
+                for cid in (0x100, 0x101, 0x102, 0x103):
+                    ws = cls_words.get(cid)
+                    if not ws:
+                        continue
+                    if any((w & 0x3FF) == 0x09E for w in ws):
+                        add("error", "R5b_CAVE_BANISTER_CORNER", f"{kname}:${cid:03X}",
+                            "cave outer corner still contains palace banister square $09E")
+                for cid, outer_idx, inner_idx in (
+                    (0x108, 0, 5), (0x109, 3, 6), (0x10A, 12, 9), (0x10B, 15, 10)
+                ):
+                    ws = cls_words.get(cid)
+                    if not ws or len(ws) <= max(outer_idx, inner_idx):
+                        continue
+                    if (ws[inner_idx] & 0x3FF) == (ws[outer_idx] & 0x3FF):
+                        add("error", "R5b_CAVE_BANISTER_CORNER", f"{kname}:${cid:03X}[{inner_idx}]",
+                            f"lower cave corner duplicates outer cap ${ws[outer_idx] & 0x3FF:03X} "
+                            f"at inner corner slot [{inner_idx}]")
+
+            # R5c: Verify every slot-6 remapped wall glyph has an explicit tile_type.
             for cid, ws in cls_words.items():
                 for w in ws:
                     raw_ch = w & 0x3FF
