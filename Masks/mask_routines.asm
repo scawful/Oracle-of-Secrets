@@ -1620,6 +1620,9 @@ if !ENABLE_HORSE_FORM == 1
   CMP.w #$0009 : BEQ .no_shield
 endif
   JSL HeavySword_Active : BCS .no_shield  ; heavy sword: no shield draw
+if !DISABLE_ITEMS == 0
+  JSL FeatherFlip_IsActive : BCS .no_shield ; Roc's Feather flip: hide shield
+endif
   .shield
   RTL
 }
@@ -1686,6 +1689,7 @@ endif
   JSL GaroMask_FrameTick
 if !DISABLE_ITEMS == 0
   JSL GustJar_FrameTick
+  JSL FeatherFlip_FrameTick
 endif
   JSL DekuStick_Main
 if defined("CONSUMABLE_HARVEST_DEFINED")

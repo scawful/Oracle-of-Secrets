@@ -403,6 +403,17 @@ HeavySword_HurricaneRevs   = $7FF3D1 ; extra Hurricane revolutions completed thi
 HeavySword_DizzyTimer      = $7FF3D2 ; Wind Waker dizzy recovery countdown (0..45 frames)
 assert HeavySword_DizzyTimer < $7FF400
 
+; Minish Cap Roc's Feather somersault flip volatile state (Items/jump_feather.asm).
+; Uses 6 bytes of vanilla-free UNUSED_7FF180 ($7FF3F4-$7FF3F9, strictly < $7FF400),
+; immediately after KORL_DockOam ($7FF3F2-$7FF3F3). Guarded by magic marker $464C ('FL').
+!FEATHER_FLIP_WRAM_DEFINED = 1
+FeatherFlip_Marker   = $7FF3F4 ; word: $464C ('FL') cold-init sentinel
+FeatherFlip_Timer    = $7FF3F6 ; byte: remaining somersault frames (0=inactive, 1..29)
+FeatherFlip_Frame    = $7FF3F7 ; byte: active 16x16 flip frame index (0..14)
+FeatherFlip_Dir      = $7FF3F8 ; byte: latched takeoff facing ($00=U, $02=D, $04=L, $06=R)
+FeatherFlip_Active   = $7FF3F9 ; byte: 1=flip active & NMI/OAM armed, 0=native Link
+assert FeatherFlip_Active < $7FF400, "FeatherFlip WRAM block reached 2P PoC ($7FF400)"
+
 ; Current Song
 CurrentSong    = $030F
 

@@ -1977,13 +1977,21 @@ GustJar_NmiUpload:
 {
   PHP : PHA
   LDA.w !GustJarState : BNE .active
+if defined("FEATHER_FLIP_DEFINED")
+    PLA : PLP : JML FeatherFlip_NmiUpload
+else
     PLA : PLP : RTL
+endif
   .active
   ; Stream OBJ VRAM only during gameplay modules ($07 Indoors, $09 OW, $0B Special OW).
   LDA.b $10 : CMP.b #$07 : BEQ .mod_ok
   CMP.b #$09 : BEQ .mod_ok
   CMP.b #$0B : BEQ .mod_ok
+if defined("FEATHER_FLIP_DEFINED")
+    PLA : PLP : JML FeatherFlip_NmiUpload
+else
     PLA : PLP : RTL
+endif
 
   .mod_ok
   PHX : PHY
@@ -2049,7 +2057,11 @@ GustJar_NmiUpload:
   LDA.w $0ADC : STA.w $4302 ; restore animated BG tile DMA source for $008B5C
   SEP #$20
   PLY : PLX : PLA : PLP
+if defined("FEATHER_FLIP_DEFINED")
+  JML FeatherFlip_NmiUpload
+else
   RTL
+endif
 
   ; Upload 16x16 block index A (0..8, 128B each) to VRAM word X (top) and X+$100 (bottom).
   ; Entry: M=8, X=16, DBR=$00, $4304 = GustJarWorldGfx>>16. Exit: M=8, X=16.
