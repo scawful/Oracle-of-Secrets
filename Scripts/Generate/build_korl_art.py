@@ -276,9 +276,9 @@ def build_side_hulls() -> dict[str, Grid]:
 # DOWN HULL (24 x 42, facing South):
 #   Tile windows: (4,0), (0,16), (8,16), (4,26) -> exact 4 x 16x16 = 512 B!
 #   - Rows 0..16 and 32..41 stay strictly inside x=4..19 (zero clip on -1px bob!).
-#   - Rows 17..31 have FULL 24px width (x=0..23) — tall golden Viking antennas AND
-#     wide fluffy white lion-mane whisker tufts flare symmetrically over open water,
-#     100% unobstructed by Link (y=6..21) or the Down sail mast (ends y=19)!
+#   - V3.8: Compact, crisp ALTTP/MC-scale front dragon head (matching sleek Side head scale!)
+#     with slender symmetrical twin golden Viking antennas flaring cleanly over open water
+#     (100% unobstructed by Link y=6..21 or the Down sail mast ending y=19)!
 DOWN_HULL_BASE = [
     # 0         1         2
     # 012345678901234567890123
@@ -299,69 +299,69 @@ DOWN_HULL_BASE = [
     "....krwddrrrrrrddwrk....",  # 14
     "....krwddkkkkkkddwrk....",  # 15
     "....krwddddddddddwrk....",  # 16 (stays in x=4..19 for -1 bob -> row 15!)
-    "...krrwddddddddddwrrk...",  # 17 graceful midship flare (full 24px starts here!)
+    "...krrwddddddddddwrrk...",  # 17 graceful midship flare
     "..krrswddddddddddwsrrk..",  # 18 20px beam (starboard mast anchors y=18..19!)
     "..krrswddrrrrrrddwsrrk..",  # 19 forward cockpit thwart
-    ".kkrrwwddddddddddwwrrkk.",  # 20 TALL SWEEPING GOLDEN ANTENNA TIPS start clear of sail!
-    "kggk.krrwwwwwwwwrrk.kggk",  # 21 proud outward curved Viking horns over open ocean!
-    "kgggk.kkrrrrrrrrkk.kgggk",  # 22 unmistakable twin golden dragon antlers
-    ".kgggk.kwwrrrrwwk.kgggk.",  # 23 horns sweep smoothly into white lion brow!
-    "..kgggkwwwrrrrwwwkgggk..",  # 24 golden horn roots + white crest + crimson forehead!
-    "..kkggkwwwrrrrwwwkggkk..",  # 25 golden back-mane ears + fluffy white brow!
-    ".kkwwwwrrkrrrrkrrwwwwkk.",  # 26 wide white lion mane + fierce crimson brows!
-    "kwwwwrrkgrrrrrrgkrrwwwwk",  # 27 BRIGHT GOLDEN DRAGON EYES + wide lion whisker flares!
-    "ksswwwrrkrrrrrrkrrwwwssk",  # 28 full 24px Wind Waker fluffy white cheek spikes!
-    ".kksswwrrrggggrrrwwsskk.",  # 29 iconic ROUND GOLDEN NOSE BALL + red cheeks!
-    "..kksswrrrggggrrrwsskk..",  # 30 golden snout ball + white chin whiskers!
-    "...kkswkkkkkkkkkkwskk...",  # 31 crisp dark open dragon mouth + white chin ruff
-    "....kwwrrrrrrrrrrwwk....",  # 32 (x=4..19!) bold curved crimson lower jaw!
-    ".....kssrrrrrrrrssk.....",  # 33 strong sculpted red jaw
-    "......krrrrrrrrrrk......",  # 34 crimson chin & bow prow
-    ".......krrrrrrrrk.......",  # 35 tapered crimson prow stem
-    "........kddddddk........",  # 36 lower prow shadow
-    ".........kddddk.........",  # 37 waterline keel
-    "..........kkkk..........",  # 38 clean pointed prow tip
-    "........................",  # 39 water ripple row
-    "........................",  # 40 water wake row
-    "........................",  # 41 wake headroom
+    "...krrwddddddddddwrrk...",  # 20 clean forward taper into bow!
+    "..kk.krrwwwwwwwwrrk.kk..",  # 21 SLENDER twin golden Viking antenna tips (clear of sail!)
+    ".kggk.kwwrrrrrrwwk.kggk.",  # 22 crisp slim curving gold horns + ivory bow collar
+    ".kggk..krrrrrrrrk..kggk.",  # 23 sleek horns sweep smoothly into compact red crown!
+    "..kggk.kwwrrrrwwk.kggk..",  # 24 horn roots meet neat white brow tufts & red forehead
+    "...kggkwrrrrrrrrwkggk...",  # 25 compact crimson head + golden horn roots
+    "...kwwrrkgrrrrgkrrwwk...",  # 26 sleek bright gold eyes + tidy white mane cheeks!
+    "..kwwsrrrggggggrrrswwk..",  # 27 neat white whisker flare + round golden nose ball!
+    "..ksswrrrggggggrrrwssk..",  # 28 compact golden snout + clean white cheek bevel!
+    "...kkswkkkkkkkkkkwskk...",  # 29 crisp minimal mouth line + white chin tuck
+    "....kkwrrrrrrrrrrwkk....",  # 30 compact crimson lower jaw (matching Side scale!)
+    ".....krrrrrrrrrrrrk.....",  # 31 sculpted red prow chin
+    "......krrrrrrrrrrk......",  # 32 (x=4..19!) tapered crimson prow
+    ".......krrrrrrrrk.......",  # 33 sleek prow stem
+    "........kddddddk........",  # 34 lower prow shadow
+    ".........kddddk.........",  # 35 waterline keel
+    "..........kkkk..........",  # 36 clean pointed prow tip
+    "........................",  # 37 water ripple row
+    "........................",  # 38 water wake row
+    "........................",  # 39
+    "........................",  # 40
+    "........................",  # 41
 ]
 
 
 def build_down_hulls() -> dict[str, Grid]:
     base = parse_art(DOWN_HULL_BASE, 24, 42)
 
-    cruise_a = paint_spans(base, 39, [(7, 10, "w"), (14, 17, "w")])
-    cruise_a = paint_spans(cruise_a, 40, [(9, 15, "s")])
+    cruise_a = paint_spans(base, 37, [(7, 10, "w"), (14, 17, "w")])
+    cruise_a = paint_spans(cruise_a, 38, [(9, 15, "s")])
 
     cruise_b = shift_grid(base, 0, -1)
-    cruise_b = paint_spans(cruise_b, 38, [(6, 9, "s"), (15, 18, "s")])
-    cruise_b = paint_spans(cruise_b, 39, [(8, 16, "w")])
+    cruise_b = paint_spans(cruise_b, 36, [(6, 9, "s"), (15, 18, "s")])
+    cruise_b = paint_spans(cruise_b, 37, [(8, 16, "w")])
 
-    # Boost A / B: dynamic V-shaped bow-wave spray curling around the dragon prow!
+    # Boost A / B: dynamic V-shaped bow-wave spray curling around the compact dragon prow!
     boost_a = clone_grid(base)
     boost_a = paint_pixels(boost_a, [
-        (5, 33, "s"), (6, 34, "w"), (5, 35, "w"), (6, 35, "w"), (5, 36, "s"),
-        (6, 36, "w"), (7, 36, "w"), (6, 37, "w"), (7, 37, "w"), (8, 37, "w"),
-        (7, 38, "w"), (8, 38, "w"), (9, 38, "w"),
-        (18, 33, "s"), (17, 34, "w"), (18, 35, "w"), (17, 35, "w"), (18, 36, "s"),
-        (17, 36, "w"), (16, 36, "w"), (17, 37, "w"), (16, 37, "w"), (15, 37, "w"),
-        (16, 38, "w"), (15, 38, "w"), (14, 38, "w"),
+        (5, 31, "s"), (6, 32, "w"), (5, 33, "w"), (6, 33, "w"), (5, 34, "s"),
+        (6, 34, "w"), (7, 34, "w"), (6, 35, "w"), (7, 35, "w"), (8, 35, "w"),
+        (7, 36, "w"), (8, 36, "w"), (9, 36, "w"),
+        (18, 31, "s"), (17, 32, "w"), (18, 33, "w"), (17, 33, "w"), (18, 34, "s"),
+        (17, 34, "w"), (16, 34, "w"), (17, 35, "w"), (16, 35, "w"), (15, 35, "w"),
+        (16, 36, "w"), (15, 36, "w"), (14, 36, "w"),
     ])
-    boost_a = paint_spans(boost_a, 39, [(6, 18, "w")])
-    boost_a = paint_spans(boost_a, 40, [(8, 16, "s")])
+    boost_a = paint_spans(boost_a, 37, [(6, 18, "w")])
+    boost_a = paint_spans(boost_a, 38, [(8, 16, "s")])
 
     boost_b = shift_grid(base, 0, -1)
     boost_b = paint_pixels(boost_b, [
-        (4, 32, "w"), (5, 33, "w"), (6, 33, "w"), (5, 34, "s"), (6, 34, "w"),
-        (5, 35, "w"), (6, 35, "w"), (7, 35, "w"), (6, 36, "w"), (7, 36, "w"),
-        (8, 36, "w"), (7, 37, "w"), (8, 37, "w"), (9, 37, "s"),
-        (19, 32, "w"), (18, 33, "w"), (17, 33, "w"), (18, 34, "s"), (17, 34, "w"),
-        (18, 35, "w"), (17, 35, "w"), (16, 35, "w"), (17, 36, "w"), (16, 36, "w"),
-        (15, 36, "w"), (16, 37, "w"), (15, 37, "w"), (14, 37, "s"),
+        (4, 30, "w"), (5, 31, "w"), (6, 31, "w"), (5, 32, "s"), (6, 32, "w"),
+        (5, 33, "w"), (6, 33, "w"), (7, 33, "w"), (6, 34, "w"), (7, 34, "w"),
+        (8, 34, "w"), (7, 35, "w"), (8, 35, "w"), (9, 35, "s"),
+        (19, 30, "w"), (18, 31, "w"), (17, 31, "w"), (18, 32, "s"), (17, 32, "w"),
+        (18, 33, "w"), (17, 33, "w"), (16, 33, "w"), (17, 34, "w"), (16, 34, "w"),
+        (15, 34, "w"), (16, 35, "w"), (15, 35, "w"), (14, 35, "s"),
     ])
-    boost_b = paint_spans(boost_b, 38, [(6, 18, "w")])
-    boost_b = paint_spans(boost_b, 39, [(7, 17, "s")])
-    boost_b = paint_spans(boost_b, 40, [(9, 15, "w")])
+    boost_b = paint_spans(boost_b, 36, [(6, 18, "w")])
+    boost_b = paint_spans(boost_b, 37, [(7, 17, "s")])
+    boost_b = paint_spans(boost_b, 38, [(9, 15, "w")])
 
     return {
         "cruise_a": cruise_a,
