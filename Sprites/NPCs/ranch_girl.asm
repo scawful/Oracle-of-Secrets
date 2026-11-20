@@ -57,6 +57,9 @@ Sprite_CheckIfActive_Bank1A = $1AF954
 
 RanchGirl_Message:
 {
+if defined("WAYWARD_QUEST_HOOKS")
+  JSL WaywardQuest_OnTalkMalon
+endif
   LDA $7EF34C : CMP.b #$01 : BCS .has_ocarina
     ; Set journal flag: Ranch Girl revealed (curse lifts at D5)
     LDA.l SideQuestProg2 : ORA.b #$01 : STA.l SideQuestProg2

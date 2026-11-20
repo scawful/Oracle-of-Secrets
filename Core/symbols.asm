@@ -309,6 +309,11 @@ Horse_Momentum             = $7F57A8 ; gallop acceleration ramp 0..24 (0=standst
 Horse_PrevMoveDir          = $7F57A9 ; previous frame cardinal facing ($2F: 0,2,4,6; $FF=unset)
 Horse_PrevDpad             = $7F57AA ; previous frame D-pad nibble ($F0 & $0F) for smooth diagonal banking
 Horse_CgiCache_End         = $7F57AB ; last byte used by Epona in UNUSED_7F5000
+WaywardQuest_AnjuCount     = $7F57AC ; per-visit Cucco count brought near Anju (0..3)
+WaywardQuest_AnjuMaskLo    = $7F57AD ; bitmask of Cucco sprite slots 0..7 counted this visit
+WaywardQuest_AnjuMaskHi    = $7F57AE ; bitmask of Cucco sprite slots 8..15 counted this visit
+WaywardQuest_GrannyFed     = $7F57AF ; per-visit flag (0=ready to heal +2 hearts, 1=done)
+WaywardQuest_VisitArea     = $7F57B0 ; cached $8A (resets per-visit Anju/Granny latches)
 GreatFairy_VramState       = $7F57E0 ; 0=idle, $80..$82=3-stage NMI DMA, $01=live ($5800-$59BF)
 GreatFairy_LastArea        = $7F57E1 ; cached $8A (OW) or $A0 low byte (UW)
 GreatFairy_LastInd         = $7F57E2 ; cached $00 (OW) or $80|($A1&1) (UW)
@@ -323,12 +328,13 @@ WaywardNpc_VramState       = $7F57EA ; 0=idle, $80..$87=8-stage NMI DMA, $01=liv
 WaywardNpc_LastArea        = $7F57EB ; cached $8A (OW) or $A0 low byte (UW)
 WaywardNpc_LastInd         = $7F57EC ; cached $00 (OW) or $80|($A1&1) (UW)
 WaywardTravel_LastArea     = $7F57ED ; cached $8A (OW) for WaywardTravel_Tick
-WaywardTravel_LastInd      = $7F57EE ; cached $1B (indoors) for WaywardTravel_Tick
+WaywardTravel_LastInd      = $7F57EE ; cached $80 (OW synced) / $01 (indoors/invalidated)
 WaywardTravel_LastHour     = $7F57EF ; cached TimeState.Hours ($FF=force resync)
 WaywardTravel_LastFlags    = $7F57F0 ; cached SideQuestProg2 & !SideQuest2_RanchGirl
+WaywardNpc_VramPack        = $7F57F1 ; active Slot 1 pack (0=Wave 1, 1=Wave 2)
 !WAYWARD_WRAM_DEFINED      = 1
-assert Horse_CgiCache_End < GreatFairy_VramState, "Epona transient WRAM collided with GreatFairy_* ($7F57E0)"
-assert WaywardTravel_LastFlags < $7F57F2, "Wayward NPC transient WRAM collided with DekuBaba_* ($7F57F2)"
+assert WaywardQuest_VisitArea < GreatFairy_VramState, "WaywardQuest transient WRAM collided with GreatFairy_* ($7F57E0)"
+assert WaywardNpc_VramPack < $7F57F2, "Wayward NPC transient WRAM collided with DekuBaba_* ($7F57F2)"
 DekuBaba_VramState         = $7F57F2 ; 0=idle, $80..$83=4-stage NMI DMA, $01=live
 DekuBaba_LastArea          = $7F57F3 ; cached $8A (OW) or $A0 low byte (UW)
 DekuBaba_LastInd           = $7F57F4 ; cached $00 (OW) or $80|($A1&1) (UW)

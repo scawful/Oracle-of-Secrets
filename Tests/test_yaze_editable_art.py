@@ -3,7 +3,7 @@
 
 Verifies:
   1. `Scripts/Generate/sync_yaze_editable_art.py --check` and `--list` exit 0.
-  2. All 9 registered custom 4BPP assets round-trip 100% bit-exact across:
+  2. All 10 registered custom 4BPP assets round-trip 100% bit-exact across:
      - compiled `.4bpp` -> indexed `*_editable.png` -> compiled `.4bpp`
      - compiled `.4bpp` -> RGB/RGBA + 8px Yaze swatch strip PNG -> compiled `.4bpp`
      - compiled `.4bpp` -> `*_yaze_4bpp.bin` (2048 B Yaze pages) -> compiled `.4bpp`
@@ -11,7 +11,7 @@ Verifies:
   3. Editing 1 pixel in either a temp PNG or temp Yaze `.bin` imports cleanly,
      updates the target `.4bpp`, and re-syncs the sibling editable file.
   4. Fail-fast guardrails reject forbidden palette indices and non-zero gutter pixels.
-  5. Manifest extensibility: a synthetic new asset (like future `wayward_wave2`)
+  5. Manifest extensibility: a synthetic new asset (like future `wayward_wave3`)
      plugs in via 1 manifest JSON entry and round-trips bit-exact with zero code edits.
 """
 from __future__ import annotations
@@ -45,6 +45,7 @@ EXPECTED_ASSET_IDS = [
     "gbc_tingle",
     "punching_goron",
     "wayward_wave1",
+    "wayward_wave2",
 ]
 
 # Locked shipped .4bpp SHA-256 hashes (must remain 100% bit-exact, zero drift)
@@ -58,6 +59,7 @@ LOCKED_COMPILED_SHA256 = {
     "gbc_tingle": "ee9ade419ad9d22345c1914f3f8af26da74c84e59e0bcb8caf92a82043fea5ea",
     "punching_goron": "609b966bcc5889228ad7cd62554ff9129bd0888cfc60ba63f915047a20321b61",
     "wayward_wave1": "dc81c8fbfb95a7d06aa06ee8e2b16b64db1a613ad630c85706a906fae0414b17",
+    "wayward_wave2": "0d3301c2dd0166535bff34c89e695f8d9660da04a610d2acb3f5959622f4e25d",
 }
 
 
@@ -95,7 +97,7 @@ class TestYazeEditableArt(unittest.TestCase):
             text=True,
         )
         self.assertEqual(res_check.returncode, 0, f"--check failed:\n{res_check.stdout}\n{res_check.stderr}")
-        self.assertIn("All 9 Yaze-editable 4BPP assets verified 100% bit-exact", res_check.stdout)
+        self.assertIn("All 10 Yaze-editable 4BPP assets verified 100% bit-exact", res_check.stdout)
 
         res_list = subprocess.run(
             [sys.executable, str(GEN_DIR / "sync_yaze_editable_art.py"), "--list"],
@@ -108,7 +110,7 @@ class TestYazeEditableArt(unittest.TestCase):
             self.assertIn(aid, res_list.stdout)
             self.assertIn("IN SYNC", res_list.stdout)
 
-    def test_02_all_9_assets_bit_exact_roundtrip_and_yaze_strip_uniqueness(self) -> None:
+    def test_02_all_10_assets_bit_exact_roundtrip_and_yaze_strip_uniqueness(self) -> None:
         manifest = yaze_sync.load_manifest()
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)
@@ -175,6 +177,7 @@ class TestYazeEditableArt(unittest.TestCase):
                 ("deku_baba", (8, 38), 1),  # Page 1 SP1 Kalyxo Bush pixel
                 ("feather_flip", (4, 4), 12),
                 ("wayward_wave1", (72, 10), 14),  # Malon Stand pixel
+                ("wayward_wave2", (104, 10), 14),  # Anju Stand pixel
             ):
                 entry = yaze_sync.get_asset_entry(aid, manifest)
                 stage = tmp / f"edit_png_{aid}"

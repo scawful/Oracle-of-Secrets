@@ -98,6 +98,12 @@ Sprite_BeanVendor_Long:
       RTL
     +
   LDA.w SprMiscD, X : BNE +
+if defined("WAYWARD_NPC_DRAW_ELDER")
+    LDA.w SprSubtype, X : CMP.b #$01 : BNE .draw_bean_std
+      JSL WaywardNpc_EnsureAndDrawElder
+      BRA +
+.draw_bean_std
+endif
     JSR Sprite_BeanVendor_Draw : BCS +
       JSL Sprite_DrawShadow
   +

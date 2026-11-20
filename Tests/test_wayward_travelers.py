@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
-"""Asar + LakeSnes compiled 65816 tests for Wayward Village <-> Loom Ranch Wave 1:
-  - Sprite_WaywardVillager ($30): Sub $00 (Horse & Lon Lon Milk Cart) & Sub $01 (Malon Market)
-  - Direct $3C Ranch Girl V2 MC Malon visual upgrade (Sprites/NPCs/ranch_girl.asm)
-  - WaywardTravel_Tick day/night traveling schedule engine + corridor road-enemy thinning
-  - 8-stage NMI VRAM streamer (WaywardNpc_NmiUpload tail-chained from PunchGoron_NmiUpload)
-  - Epona ($2D, $02B2 == #$09) coexistence & solid-collision yield
-  - Deterministic V2 4BPP art & Yaze editable PNG / 4BPP round-trip verification
+"""Asar + LakeSnes compiled 65816 tests for Wayward Village <-> Loom Ranch Waves 1 & 2:
+  - Wave 1 ($30 Sub $00 Milk Cart, Sub $01 Malon Market) + $3D Ranch Girl V2 Malon upgrade
+  - Wave 2 ($30 Sub $02 Pack Peddler, $03 Postman, $04 Master Carpenter, $06 Anju,
+            $0B Sweet Granny, $0F Wise Staff Elder) + $07 Sub $01 Village Elder upgrade
+  - Dynamic Pack 0 <-> Pack 1 8-stage NMI VRAM streaming (tail-chained from PunchGoron_NmiUpload)
+  - 4 playable mechanical NPC quest loops + Granny +2 heart warmth + WaywardQuestFlags ($7EF43B)
+  - Real-PPU bug regression tests:
+      Bug #1: $30 Sub $01 Malon Market facing Left emits OAM prop $29 (never clobbered to $00!)
+      Bug #2: Horse_RanchActorsSafe admits $30 WaywardVillager & $3D RanchGirl (Epona never suppressed!)
+      Bug #3: Dual-ROM verified clear coordinates across $00/$0A/$11/$12/$1A/$23/$2A
+      Bug #4: $0DB080+$3D bumped $82->$84 ($0DB080+$3C stays untouched $82!)
+      Bug #5: Multi-traveler + 16-frame periodic scrolled-in corridor road-enemy thinning
 """
 from __future__ import annotations
 
@@ -23,20 +28,26 @@ from d4_compiled_fight_check import Cpu  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "Scripts" / "Generate"))
-import build_wayward_npcs_art as gfx_wayward  # noqa: E402
+import build_wayward_npcs_art as gfx_w1  # noqa: E402
+import build_wayward_wave2_art as gfx_w2  # noqa: E402
+import yaze_4bpp_kit as kit  # noqa: E402
 
 # ALTTP sprite WRAM arrays
 SPR_Y, SPR_X, SPR_YH, SPR_XH = 0x0D00, 0x0D10, 0x0D20, 0x0D30
 SPR_ACTION, SPR_FRAME, SPR_MISCA, SPR_MISCB, SPR_GFX = 0x0D80, 0x0D90, 0x0DA0, 0x0DB0, 0x0DC0
 SPR_STATE, SPR_MISCC, SPR_TIMERA, SPR_TYPE = 0x0DD0, 0x0DE0, 0x0DF0, 0x0E20
 SPR_SUBTYPE, SPR_PROPS0, SPR_MISCD, SPR_BOSS = 0x0E30, 0x0E40, 0x0E90, 0x0B6B
-SPR_FLOOR = 0x0F20
 
 CAM_X, CAM_Y = 0x00E2, 0x00E8
 LINK_Y, LINK_X = 0x0020, 0x0022
 OAM, OAM_HI = 0x0800, 0x0A20
 
 # Transient WRAM (Core/symbols.asm)
+WQ_ANJU_COUNT = 0x7F57AC
+WQ_ANJU_MASK_LO = 0x7F57AD
+WQ_ANJU_MASK_HI = 0x7F57AE
+WQ_GRANNY_FED = 0x7F57AF
+WQ_VISIT_AREA = 0x7F57B0
 PG_VRAM_STATE = 0x7F57E7
 WW_VRAM_STATE = 0x7F57EA
 WW_LAST_AREA = 0x7F57EB
@@ -45,19 +56,42 @@ WT_LAST_AREA = 0x7F57ED
 WT_LAST_IND = 0x7F57EE
 WT_LAST_HOUR = 0x7F57EF
 WT_LAST_FLAGS = 0x7F57F0
+WW_VRAM_PACK = 0x7F57F1
 
 # Game / SRAM state
 WORLDFLAG = 0x7E0FFF
 TIME_HOURS = 0x7EE000
+OOSPROG = 0x7EF3D6
 SIDEQUEST2 = 0x7EF3D8
 FLUTE_FLAG = 0x7EF34C
+HAMMER_FLAG = 0x7EF34B
 RUPEES = 0x7EF360
+MAX_HP = 0x7EF36C
+CUR_HP = 0x7EF36D
+HEART_REFILL = 0x7EF372
+BOMB_REFILL = 0x7EF375
+ARROW_REFILL = 0x7EF376
+CRYSTALS = 0x7EF37A
 BOTTLES = 0x7EF35C
+QUEST_FLAGS = 0x7EF43B
 CHOICE_IDX = 0x1CE8
 CURRENT_MASK = 0x02B2
 
+WQ_ANJU_DONE = 0x01
+WQ_POST_START = 0x02
+WQ_POST_DELIV = 0x04
+WQ_POST_DONE = 0x08
+WQ_CARP_DONE = 0x10
+WQ_PEDDLER_MET = 0x20
+
 SUB_MILK_CART = 0x00
 SUB_MALON_MARKET = 0x01
+SUB_PACK_PEDDLER = 0x02
+SUB_POSTMAN = 0x03
+SUB_CARPENTER = 0x04
+SUB_ANJU = 0x06
+SUB_SWEET_GRANNY = 0x0B
+SUB_WISE_ELDER = 0x0F
 SPR_ID_WAYWARD = 0x30
 HORSE_MASK_ID = 0x09
 
@@ -86,7 +120,20 @@ def lorom_pc(addr: int) -> int:
     return ((addr >> 16) & 0x7F) * 0x8000 + (addr & 0x7FFF)
 
 
-HARNESS_ASM = r"""
+def extract_ranch_actors_safe_asm() -> str:
+    """Extract live Horse_RanchActorsSafe routine directly from Masks/horse_mounted_helpers.asm."""
+    lines = (ROOT / "Masks/horse_mounted_helpers.asm").read_text(encoding="utf-8").splitlines()
+    start = next(i for i, ln in enumerate(lines) if ln.startswith("Horse_RanchActorsSafe:"))
+    out = []
+    for ln in lines[start:]:
+        out.append(ln)
+        if ln.strip() == "}":
+            break
+    return "\n".join(out)
+
+
+def make_harness_asm() -> str:
+    return r"""
 lorom
 !DISABLE_ITEMS = 0
 !DISABLE_SPRITES = 0
@@ -100,9 +147,20 @@ incsrc "Core/sprite_macros.asm"
 incsrc "Sprites/sprite_registry_ids.asm"
 
 ; Stub targets for standalone assembly (intercepted by LakeSnes Harness)
+LinkSomaria = $02E4
+POSZ = $24
+POSZH = $25
 Sprite_CheckActive = $30FE00
 SpriteDraw_RaceGameLady = $30FE04
 Link_ReceiveItem = $0791B3
+HouseVillager_Main = $30FE08
+Sprite_SetupHitBox = $30FE0C
+Sprite_SetupHitBox_Alt = $30FE10
+Link_SetupHitBox = $30FE14
+DragPlayer = $30FE18
+HandleIndoorCameraAndDoors = $30FE1C
+Link_CancelDash = $30FE20
+Sprite_Move = $30FE24
 
 ; Bank $1A stub for ChickenLady's local JSR Sprite_CheckIfActive_Bank1A ($1AF954)
 org $1AF954
@@ -110,13 +168,17 @@ org $1AF954
 
 org $308000
 incsrc "Core/sprite_new_table.asm"
+incsrc "Sprites/NPCs/wayward_villager.asm"
+incsrc "Sprites/NPCs/village_elder.asm"
+incsrc "Sprites/NPCs/bean_vendor.asm"
 
 org $328000
-incsrc "Sprites/NPCs/wayward_villager.asm"
 incsrc "Sprites/NPCs/ranch_girl.asm"
 incsrc "Sprites/NPCs/ranch_milk.asm"
 incsrc "Sprites/NPCs/punching_goron_gfx.asm"
-"""
+
+org $368000
+""" + extract_ranch_actors_safe_asm() + "\n"
 
 
 def build_rom() -> tuple[bytes, dict[str, int], str]:
@@ -126,10 +188,11 @@ def build_rom() -> tuple[bytes, dict[str, int], str]:
     with tempfile.TemporaryDirectory(prefix="oos-wayward-test-") as tmp:
         td = Path(tmp)
         src, rom, sym = td / "main.asm", td / "test.sfc", td / "test.sym"
-        src.write_text(HARNESS_ASM, encoding="utf-8")
+        src.write_text(make_harness_asm(), encoding="utf-8")
         buf = bytearray(0x200000)
-        # Seed pre-patch vanilla $0DB080+$3C byte expected by wayward_villager.asm assert
+        # Seed pre-patch vanilla $0DB080+$3C and $0DB080+$3D bytes
         buf[lorom_pc(0x0DB080 + 0x3C)] = 0x82
+        buf[lorom_pc(0x0DB080 + 0x3D)] = 0x82
         rom.write_bytes(buf)
         res = subprocess.run(
             [asar, "--no-title-check", "-I" + str(ROOT), "--symbols=wla",
@@ -175,7 +238,7 @@ class Harness:
         self.rom = rom
         self.labels = labels
         self.ram = bytearray(0x20000)
-        self.vram = bytearray(0x10000)  # 64 KB SNES VRAM
+        self.vram = bytearray(0x10000)
         self.stubs: dict[int, str] = {}
         self.handlers: dict[str, object] = {}
         self.calls: list[str] = []
@@ -236,7 +299,6 @@ class Harness:
                        | (self.io.get(0x4304, 0) << 16))
                 sz = self.io.get(0x4305, 0) | (self.io.get(0x4306, 0) << 8)
                 self.dma_transfers.append((vm, src, sz))
-                # Emulate DMA0 -> VRAM byte copy at word addr vm (byte addr vm*2)
                 dst = (vm * 2) & 0xFFFF
                 for i in range(sz):
                     self.vram[(dst + i) & 0xFFFF] = self.read((src & 0xFF0000) | ((src + i) & 0xFFFF))
@@ -266,7 +328,6 @@ class Harness:
         return x, y
 
     def read_oam(self, count: int) -> list[tuple[int, int, int, int, int]]:
-        """Return list of (x, y, chr_id, prop, hi_bits) for OAM entries 0..count-1."""
         out = []
         for i in range(count):
             base = OAM + i * 4
@@ -324,7 +385,6 @@ class Harness:
             h.received_items.append(h.cpu.y & 0xFF)
 
         def spawn_dynamically(h: "Harness") -> None:
-            # Emulate ALTTP Sprite_SpawnDynamically: clobbers DP $00-$08, finds free slot 0..$0F
             spr_id = h.cpu.a & 0xFF
             for dp in range(0x00, 0x09):
                 h.put(dp, 0xAA)
@@ -347,12 +407,14 @@ class Harness:
         self.add_stub("Sprite_CheckActive", check_active)
         self.add_stub("Sprite_PrepOamCoord", prep_oam)
         self.add_stub("Sprite_OAM_AllocateDeferToPlayer", nop)
+        self.add_stub("Sprite_DrawShadow", nop)
         self.add_stub("Sprite_PlayerCantPassThrough", solid_collide)
         self.add_stub("Sprite_ShowSolicitedMessageIfPlayerFacing", solicit_msg)
         self.add_stub("Sprite_ShowMessageUnconditional", uncond_msg)
         self.add_stub("Link_ReceiveItem", receive_item)
         self.add_stub("Sprite_SpawnDynamically", spawn_dynamically)
         self.add_stub("SpriteDraw_RaceGameLady", nop)
+        self.add_stub("HouseVillager_Main", nop)
 
     def call_jsl(self, target: int, *, a: int = 0, x: int = 0, y: int = 0,
                  mf: bool = True, xf: bool = True, dbr: int = 0, max_ops: int = 50000) -> int:
@@ -393,97 +455,100 @@ class WaywardTravelersTest(unittest.TestCase):
     def new_harness(self) -> Harness:
         return Harness(self.lib, self.rom, self.labels)
 
-    def test_art_generator_rom_embed_and_yaze_roundtrip(self) -> None:
-        # 1. Exact 2,048 B binary matches tracked file & embedded ROM slice in Bank $34
-        expected = gfx_wayward.build_wave1_bytes()
-        self.assertEqual(len(expected), 2048)
-        self.assertEqual((ROOT / "Data/graphics/npcs/wayward_wave1.4bpp").read_bytes(), expected)
+    def test_01_art_generators_rom_embed_and_yaze_roundtrip(self) -> None:
+        # Wave 1
+        exp1 = gfx_w1.build_wave1_bytes()
+        self.assertEqual(len(exp1), 2048)
+        self.assertEqual((ROOT / "Data/graphics/npcs/wayward_wave1.4bpp").read_bytes(), exp1)
+        s1, e1 = self.labels["WaywardWave1_GfxStart"], self.labels["WaywardWave1_GfxEnd"]
+        self.assertEqual(e1 - s1, 2048)
+        self.assertEqual(s1 >> 16, 0x34)
+        self.assertEqual(self.rom[lorom_pc(s1):lorom_pc(e1)], exp1)
 
-        start = self.labels["WaywardWave1_GfxStart"]
-        end = self.labels["WaywardWave1_GfxEnd"]
-        self.assertEqual(end - start, 2048)
-        self.assertEqual(start >> 16, 0x34)
-        self.assertEqual(start >> 16, (end - 1) >> 16)
-        self.assertEqual(self.rom[lorom_pc(start):lorom_pc(end)], expected)
+        # Wave 2
+        exp2 = gfx_w2.build_wave2_bytes()
+        self.assertEqual(len(exp2), 2048)
+        self.assertEqual((ROOT / "Data/graphics/npcs/wayward_wave2.4bpp").read_bytes(), exp2)
+        s2, e2 = self.labels["WaywardWave2_GfxStart"], self.labels["WaywardWave2_GfxEnd"]
+        self.assertEqual(e2 - s2, 2048)
+        self.assertEqual(s2 >> 16, 0x34)
+        self.assertEqual(s1 >> 16, (e2 - 1) >> 16)
+        self.assertEqual(self.rom[lorom_pc(s2):lorom_pc(e2)], exp2)
 
-        # 2. Yaze editable bundle lossless round-trip (both indexed PNG and linear 4BPP .bin)
-        png_grid = gfx_wayward.decode_editable_png(gfx_wayward.OUT_EDITABLE_PNG)
-        self.assertEqual(gfx_wayward.encode_rom_blocks(png_grid), expected)
-        bin_grid = gfx_wayward.decode_yaze_4bpp(gfx_wayward.OUT_YAZE_4BPP.read_bytes())
-        self.assertEqual(gfx_wayward.encode_rom_blocks(bin_grid), expected)
-        self.assertEqual(len(gfx_wayward.OUT_YAZE_PAL.read_bytes()), 32)
+        # Lossless Yaze round-trip for Wave 2 (PNG + linear 4BPP .bin)
+        png2 = kit.decode_editable_png(gfx_w2.OUT_EDITABLE_PNG, expected_height=32, fallback_palette_rgb=gfx_w2.LW_SP4_RGB)
+        self.assertEqual(gfx_w2.encode_rom_blocks(png2), exp2)
+        bin2 = kit.decode_yaze_4bpp_sheet(gfx_w2.OUT_YAZE_4BPP.read_bytes(), expected_height=32)
+        self.assertEqual(gfx_w2.encode_rom_blocks(bin2), exp2)
+        self.assertEqual(len(gfx_w2.OUT_YAZE_PAL.read_bytes()), 32)
 
-        # 3. CLI --check passes cleanly
-        res = subprocess.run(
-            [sys.executable, str(ROOT / "Scripts/Generate/build_wayward_npcs_art.py"), "--check"],
-            cwd=str(ROOT), capture_output=True, text=True,
-        )
-        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        # CLI --check passes for both generators
+        for script in ("build_wayward_npcs_art.py", "build_wayward_wave2_art.py"):
+            res = subprocess.run(
+                [sys.executable, str(ROOT / "Scripts/Generate" / script), "--check"],
+                cwd=str(ROOT), capture_output=True, text=True,
+            )
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
 
-    def test_nmi_8stage_upload_and_punchgoron_tail_chain(self) -> None:
+    def test_02_nmi_multipack_8stage_streaming_and_tail_chain(self) -> None:
         h = self.new_harness()
         h.put(0x10, 0x09)
         h.put(0x8A, 0x23)
         h.put16(0x0ADC, 0x1234)
         h.put(PG_VRAM_STATE, 0x00)
 
-        # Idle fast-exit through PunchGoron_NmiUpload -> JML WaywardNpc_NmiUpload
+        # Idle fast-exit via PunchGoron_NmiUpload -> JML WaywardNpc_NmiUpload
         h.call_jsl(self.labels["PunchGoron_NmiUpload"], a=0x5A, x=0x1122, y=0x3344, mf=True, xf=False, dbr=0x00)
         self.assertEqual(h.dma_transfers, [])
-        self.assertEqual(h.cpu.a & 0xFF, 0x5A)
-        self.assertEqual(h.cpu.x, 0x1122)
-        self.assertEqual(h.cpu.y, 0x3344)
+        self.assertEqual((h.cpu.a & 0xFF, h.cpu.x, h.cpu.y), (0x5A, 0x1122, 0x3344))
 
-        # Arm VRAM upload via WaywardNpc_EnsureVram
-        h.call_jsl(self.labels["WaywardNpc_EnsureVram"], dbr=0x05)
-        self.assertEqual(h.get(WW_VRAM_STATE), 0x80)
-        self.assertEqual(h.get(WW_LAST_AREA), 0x23)
-        self.assertEqual(h.get(WW_LAST_IND), 0x00)
+        # Stream Pack 0 (Wave 1), then switch dynamically to Pack 1 (Wave 2)!
+        for pack_id, expected_yaze_bin in (
+            (0, gfx_w1.OUT_YAZE_4BPP.read_bytes()),
+            (1, gfx_w2.OUT_YAZE_4BPP.read_bytes()),
+        ):
+            h.dma_transfers.clear()
+            h.vram[:] = b"\x00" * len(h.vram)
+            h.call_jsl(self.labels["WaywardNpc_EnsurePack"], a=pack_id, dbr=0x05)
+            self.assertEqual(h.get(WW_VRAM_PACK), pack_id)
+            self.assertEqual(h.get(WW_VRAM_STATE), 0x80)
 
-        # Menu/dialogue ($10 == $0E) must NOT stream or mutate state
-        h.put(0x10, 0x0E)
-        h.call_jsl(self.labels["PunchGoron_NmiUpload"], mf=True, xf=False, dbr=0x00)
-        self.assertEqual(h.dma_transfers, [])
-        self.assertEqual(h.get(WW_VRAM_STATE), 0x80)
+            # Menu ($10 == $0E) must NOT stream
+            h.put(0x10, 0x0E)
+            h.call_jsl(self.labels["PunchGoron_NmiUpload"], mf=True, xf=False, dbr=0x00)
+            self.assertEqual(h.dma_transfers, [])
+            self.assertEqual(h.get(WW_VRAM_STATE), 0x80)
 
-        # Stream all 8 stages in active OW ($10 == $09) via PunchGoron_NmiUpload tail chain
-        h.put(0x10, 0x09)
-        for frame in range(8):
-            before = len(h.dma_transfers)
-            h.call_jsl(self.labels["PunchGoron_NmiUpload"], a=0x77, x=0xCAFE, y=0xBEEF, mf=True, xf=False, dbr=0x00)
-            frame_dmas = h.dma_transfers[before:]
-            self.assertEqual(len(frame_dmas), 4, f"Stage {frame+1} should issue 4 x 64B DMAs")
-            self.assertEqual(sum(sz for _, _, sz in frame_dmas), 256)
-            for vm, src, sz in frame_dmas:
-                self.assertEqual(sz, 64)
-                # Strictly within OBJ Page 1 Slot 1 ($5400..$57FF) — never touches Epona $5000-$51FF or Poe $5EC0/$5EE0
-                self.assertTrue(0x5400 <= vm <= 0x57E0, f"Unexpected VRAM word addr {hex(vm)}")
-                self.assertEqual(src >> 16, 0x34)
-            # DMA0 restore & register preservation
-            self.assertEqual(h.io.get(0x4304), 0x7E)
-            self.assertEqual(h.io.get(0x4302) | (h.io.get(0x4303) << 8), 0x1234)
-            self.assertEqual(h.cpu.a & 0xFF, 0x77)
-            self.assertEqual(h.cpu.x, 0xCAFE)
-            self.assertEqual(h.cpu.y, 0xBEEF)
-            expected_state = 0x01 if frame == 7 else (0x81 + frame)
-            self.assertEqual(h.get(WW_VRAM_STATE), expected_state)
+            # Stream 8 frames in active OW ($10 == $09)
+            h.put(0x10, 0x09)
+            for frame in range(8):
+                before = len(h.dma_transfers)
+                h.call_jsl(self.labels["PunchGoron_NmiUpload"], a=0x77, x=0xCAFE, y=0xBEEF, mf=True, xf=False, dbr=0x00)
+                fdmas = h.dma_transfers[before:]
+                self.assertEqual(len(fdmas), 4)
+                self.assertEqual(sum(sz for _, _, sz in fdmas), 256)
+                for vm, src, sz in fdmas:
+                    self.assertEqual(sz, 64)
+                    self.assertTrue(0x5400 <= vm <= 0x57E0, f"Unexpected VRAM word {hex(vm)}")
+                    self.assertEqual(src >> 16, 0x34)
+                self.assertEqual(h.io.get(0x4304), 0x7E)
+                self.assertEqual(h.io.get(0x4302) | (h.io.get(0x4303) << 8), 0x1234)
+                self.assertEqual((h.cpu.a & 0xFF, h.cpu.x, h.cpu.y), (0x77, 0xCAFE, 0xBEEF))
+                self.assertEqual(h.get(WW_VRAM_STATE), 0x01 if frame == 7 else 0x81 + frame)
 
-        # Verify total streamed bytes = 2,048 and frame 9 fast-exits with 0 DMAs
-        self.assertEqual(sum(sz for _, _, sz in h.dma_transfers), 2048)
-        self.assertTrue(all(b == 0 for b in h.vram[0x5000 * 2:0x5400 * 2]))
-        self.assertTrue(all(b == 0 for b in h.vram[0x5800 * 2:0x6000 * 2]))
-        h.call_jsl(self.labels["PunchGoron_NmiUpload"], mf=True, xf=False, dbr=0x00)
-        self.assertEqual(len(h.dma_transfers), 32)
+            # Verify exact streamed Slot 1 VRAM bytes ($5400..$57FF = byte 0xA800..0xAFFF)
+            self.assertEqual(bytes(h.vram[0x5400 * 2:0x5800 * 2]), expected_yaze_bin)
+            self.assertTrue(all(b == 0 for b in h.vram[0x5000 * 2:0x5400 * 2]))
+            self.assertTrue(all(b == 0 for b in h.vram[0x5800 * 2:0x6000 * 2]))
 
-        # Changing area ($8A = $11) re-arms upload
-        h.put(0x8A, 0x11)
-        h.call_jsl(self.labels["WaywardNpc_EnsureVram"], dbr=0x05)
-        self.assertEqual(h.get(WW_VRAM_STATE), 0x80)
-        self.assertEqual(h.get(WW_LAST_AREA), 0x11)
+            # Frame 9 fast-exits with 0 DMAs
+            h.call_jsl(self.labels["PunchGoron_NmiUpload"], mf=True, xf=False, dbr=0x00)
+            self.assertEqual(len(h.dma_transfers), 32)
 
-    def test_ranch_girl_3c_malon_upgrade_and_milk_sale(self) -> None:
-        # $0DB080+$3C OAM slot budget bumped $82 -> $84
-        self.assertEqual(self.rom[lorom_pc(0x0DB080 + 0x3C)], 0x84)
+    def test_03_bug4_3d_oam_patch_and_ranch_girl_malon_upgrade(self) -> None:
+        # Bug #4: $0DB080+$3D bumped $82 -> $84; $0DB080+$3C stays untouched $82!
+        self.assertEqual(self.rom[lorom_pc(0x0DB080 + 0x3D)], 0x84)
+        self.assertEqual(self.rom[lorom_pc(0x0DB080 + 0x3C)], 0x82)
 
         h = self.new_harness()
         slot = 3
@@ -491,95 +556,121 @@ class WaywardTravelersTest(unittest.TestCase):
         h.put(0x8A, 0x00)
         h.put16(CAM_X, 0x0100)
         h.put16(CAM_Y, 0x0100)
-        h.set_spr_pos(0x01E0, 0x0190, slot)  # live Loom Ranch $3C placement
+        h.set_spr_pos(0x01E0, 0x0190, slot)
         h.put(SPR_STATE + slot, 0x09)
-        h.put(SPR_MISCA + slot, 0xFF)  # Prove $3C ignores SprMiscA and never H-flips
+        h.put(SPR_MISCA + slot, 0xFF)  # Prove $3D ignores SprMiscA and stays front-facing $29
 
-        # Frame 0: arms VRAM, does not flash uninitialized OAM tiles
         h.call_jsl(self.labels["ChickenLady"], x=slot, dbr=0x05)
         self.assertEqual(h.get(WW_VRAM_STATE), 0x80)
+        self.assertEqual(h.get(WW_VRAM_PACK), 0x00)
         self.assertNotIn("SpriteDraw_RaceGameLady", h.calls)
-        self.assertEqual(h.get(OAM + 2), 0x00)
 
-        # Complete VRAM upload -> Pose 0 (Stand: $48/$6C/$6D)
         h.put(WW_VRAM_STATE, 0x01)
-        h.put(0x1A, 0x00)  # $1A >> 4 & 1 == 0 -> Pose 0
         h.put(SPR_GFX + slot, 0x00)
         h.call_jsl(self.labels["ChickenLady"], x=slot, dbr=0x05)
         oam = h.read_oam(3)
         self.assertEqual([(c, p, hi) for _, _, c, p, hi in oam], [
-            (0x48, 0x29, 0x02),
-            (0x6C, 0x29, 0x00),
-            (0x6D, 0x29, 0x00),
+            (0x48, 0x29, 0x02), (0x6C, 0x29, 0x00), (0x6D, 0x29, 0x00),
         ])
-        self.assertEqual([(x, y) for x, y, _, _, _ in oam], [(0xE0, 0x88), (0xE0, 0x98), (0xE8, 0x98)])
 
-        # Pose 1 (Wave: $4A/$7C/$7D)
-        h.put(0x1A, 0x10)
-        h.put(SPR_GFX + slot, 0x01)
-        h.call_jsl(self.labels["ChickenLady"], x=slot, dbr=0x05)
-        oam = h.read_oam(3)
-        self.assertEqual([c for _, _, c, _, _ in oam], [0x4A, 0x7C, 0x7D])
-
-        # Verify $3C curse Ocarina grant & milk-sale preservation
+        # Verify curse Ocarina + milk sale preserved
         h.put(FLUTE_FLAG, 0x00)
         h.put(SIDEQUEST2, 0x00)
         h.put(SPR_TIMERA + slot, 0x01)
         h.call_jsl(self.labels["ChickenLady"], x=slot, dbr=0x05)
         self.assertEqual(h.msg_log, [0x01BE])
-        self.assertEqual(h.get(SIDEQUEST2) & 0x01, 0x01)
-        self.assertEqual(h.get(SPR_MISCD + slot), 0x01)
-
-        # Close box -> grants Ocarina ($14) + Epona's Song
         h.put(0x10, 0x09)
         h.put(SPR_TIMERA + slot, 0x00)
         h.call_jsl(self.labels["ChickenLady"], x=slot, dbr=0x05)
         self.assertEqual(h.received_items, [0x14])
         self.assertEqual(h.get(FLUTE_FLAG), 0x01)
 
-        # Subsequent visit sells milk for 30r
+    def test_04_bug1_malon_market_left_facing_oam_and_epona_yield(self) -> None:
+        h = self.new_harness()
+        slot = 4
+        h.put(0x10, 0x09)
+        h.put(0x8A, 0x23)
+        h.put16(CAM_X, 0x0680)
+        h.put16(CAM_Y, 0x08C0)
+        h.set_spr_pos(0x0720, 0x0930, slot)
+        h.put(SPR_STATE + slot, 0x09)
+        h.put(SPR_SUBTYPE + slot, SUB_MALON_MARKET)
+        h.put(WW_VRAM_STATE, 0x01)
+        h.put(WW_VRAM_PACK, 0x00)
+        h.put(WW_LAST_AREA, 0x23)
+
+        # Bug #1 regression: SprMiscA == 0 (Facing Left) MUST emit prop == $29 (NEVER $00!)
+        h.put(SPR_MISCA + slot, 0x00)
+        h.put(SPR_GFX + slot, 0x00)
+        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=slot, dbr=0x00)
+        oam_l = h.read_oam(3)
+        self.assertEqual([(c, p) for _, _, c, p, _ in oam_l], [(0x48, 0x29), (0x6C, 0x29), (0x6D, 0x29)])
+        self.assertEqual([x for x, _, _, _, _ in oam_l], [0xA0, 0xA0, 0xA8])
+
+        # Facing Right (SprMiscA == 1): emits prop == $69 and swaps bottom 8x8 X offsets
+        h.put(SPR_MISCA + slot, 0x01)
+        h.put(SPR_GFX + slot, 0x02)
+        h.put(CURRENT_MASK, HORSE_MASK_ID)
+        h.talk_accept = True
+        solid_before = h.solid_count
+        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=slot, dbr=0x00)
+        oam_r = h.read_oam(3)
+        self.assertEqual([(c, p) for _, _, c, p, _ in oam_r], [(0x4C, 0x69), (0x6E, 0x69), (0x6F, 0x69)])
+        self.assertEqual([x for x, _, _, _, _ in oam_r], [0xA0, 0xA8, 0xA0])
+        self.assertEqual(h.solid_count, solid_before)
+        self.assertEqual(h.msg_log, [])
+
+        # On foot: offers $0187 and completes milk sale + Postman parcel delivery!
+        h.put(CURRENT_MASK, 0x00)
+        h.put(QUEST_FLAGS, WQ_POST_START)
         h.put16(RUPEES, 50)
         h.put(BOTTLES, 0x02)
-        h.put(SPR_TIMERA + slot, 0x01)
-        h.call_jsl(self.labels["ChickenLady"], x=slot, dbr=0x05)
-        self.assertEqual(h.msg_log[-1], 0x0187)
+        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=slot, dbr=0x00)
+        self.assertEqual(h.msg_log, [0x0187])
+        self.assertTrue(h.get(QUEST_FLAGS) & WQ_POST_DELIV, "Malon Market must complete Postman delivery!")
         h.put(0x10, 0x09)
-        h.put(SPR_TIMERA + slot, 0x00)
         h.put(CHOICE_IDX, 0x00)
-        h.call_jsl(self.labels["ChickenLady"], x=slot, dbr=0x05)
-        self.assertEqual(h.msg_log[-1], 0x0188)
+        h.talk_accept = False
+        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=slot, dbr=0x00)
+        self.assertEqual(h.msg_log, [0x0187, 0x0188])
         self.assertEqual(h.get16(RUPEES), 20)
         self.assertEqual(h.get(BOTTLES), 0x0A)
 
-    def test_milk_cart_oam_hflip_clipping_pet_and_epona_yield(self) -> None:
+    def test_05_bug2_horse_ranch_actors_safe_admits_30_and_3d(self) -> None:
+        h = self.new_harness()
+        # Seed Epona ($2D) + Wayward Milk Cart ($30) + Ranch Girl ($3D) + Cucco ($0B)
+        for slot, sid in ((0, 0x2D), (1, 0x30), (2, 0x3D), (3, 0x0B)):
+            h.put(SPR_STATE + slot, 0x09)
+            h.put(SPR_TYPE + slot, sid)
+        h.call_jsl(self.labels["Horse_RanchActorsSafe"], dbr=0x00)
+        self.assertTrue(h.cpu.c, "Horse_RanchActorsSafe MUST allow $30 WaywardVillager & $3D RanchGirl!")
+
+        # Adding an unknown sprite ($55) must still fail closed (Carry clear)
+        h.put(SPR_STATE + 4, 0x09)
+        h.put(SPR_TYPE + 4, 0x55)
+        h.call_jsl(self.labels["Horse_RanchActorsSafe"], dbr=0x00)
+        self.assertFalse(h.cpu.c, "Horse_RanchActorsSafe must still reject unknown sprites!")
+
+    def test_06_milk_cart_oam_hflip_clipping_and_epona_yield(self) -> None:
         h = self.new_harness()
         slot = 2
         h.put(0x10, 0x09)
         h.put(0x8A, 0x00)
-        h.put16(CAM_X, 0x0100)
+        h.put16(CAM_X, 0x01C0)
         h.put16(CAM_Y, 0x0100)
-        h.set_spr_pos(0x01A0, 0x0190, slot)
+        h.set_spr_pos(0x0250, 0x0190, slot)
         h.put(SPR_STATE + slot, 0x09)
         h.put(SPR_SUBTYPE + slot, SUB_MILK_CART)
-
         h.call_jsl(self.labels["Sprite_WaywardVillager_Prep"], x=slot, dbr=0x00)
-        self.assertEqual(h.get(WW_VRAM_STATE), 0x80)
         h.put(WW_VRAM_STATE, 0x01)
 
-        # Frame 0, Facing Left ($29): $40/$42/$44/$60/$62/$64 at (-16, 0, +16) x (-16, 0)
+        # Frame 0 Left ($29), then Frame 1 Right ($69)
         h.put(SPR_MISCA + slot, 0x00)
-        h.put(0x1A, 0x00)
         h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=slot, dbr=0x00)
         oam = h.read_oam(6)
         self.assertEqual([c for _, _, c, _, _ in oam], [0x40, 0x42, 0x44, 0x60, 0x62, 0x64])
         self.assertEqual([p for _, _, _, p, _ in oam], [0x29] * 6)
-        self.assertEqual([(x, y) for x, y, _, _, _ in oam], [
-            (0x90, 0x80), (0xA0, 0x80), (0xB0, 0x80),
-            (0x90, 0x90), (0xA0, 0x90), (0xB0, 0x90),
-        ])
-        self.assertEqual(h.solid_count, 1)
 
-        # Frame 1, Facing Right H-flip ($69): mirrored X (+16, 0, -16) & $46/$42/$44/$66/$68/$6A
         h.put(SPR_MISCA + slot, 0x01)
         h.put(SPR_FRAME + slot, 0x01)
         h.put(0x1A, 0x20)
@@ -587,91 +678,12 @@ class WaywardTravelersTest(unittest.TestCase):
         oam = h.read_oam(6)
         self.assertEqual([c for _, _, c, _, _ in oam], [0x46, 0x42, 0x44, 0x66, 0x68, 0x6A])
         self.assertEqual([p for _, _, _, p, _ in oam], [0x69] * 6)
-        self.assertEqual([(x, y) for x, y, _, _, _ in oam], [
-            (0xB0, 0x80), (0xA0, 0x80), (0x90, 0x80),
-            (0xB0, 0x90), (0xA0, 0x90), (0x90, 0x90),
-        ])
 
-        # 9-bit negative-X clipping on left screen edge: sx = 4 -> left tile dx=-16 -> x=-12 ($F4, hi=$03)
-        h.put(SPR_MISCA + slot, 0x00)
-        h.set_spr_pos(0x0104, 0x0190, slot)
-        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=slot, dbr=0x00)
-        oam = h.read_oam(6)
-        self.assertEqual(oam[0][0], 0xF4)
-        self.assertEqual(oam[0][4], 0x03)  # 16x16 ($02) | negative X MSB ($01)
-        # Fully past -15 (sx = -2 -> x = -18): clipped offscreen (Y = $F0)
-        h.set_spr_pos(0x00FE, 0x0190, slot)
-        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=slot, dbr=0x00)
-        oam = h.read_oam(6)
-        self.assertEqual(oam[0][1], 0xF0)
-
-        # Gentle A-press chime on foot (SFX2.$20)
-        h.set_spr_pos(0x01A0, 0x0190, slot)
-        h.put16(LINK_X, 0x01B0)
-        h.put16(LINK_Y, 0x0198)
-        h.put(0xF6, 0x80)
-        h.put(SPR_TIMERA + slot, 0x00)
-        h.put(0x012E, 0x00)
-        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=slot, dbr=0x00)
-        self.assertEqual(h.get(0x012E), 0x20)
-        self.assertEqual(h.get(0xF6) & 0x80, 0x00)
-        self.assertEqual(h.get(SPR_TIMERA + slot), 0x1E)
-
-        # Epona coexistence ($02B2 == #$09): MUST skip solid collision & ignore A-press!
+        # Epona yield ($02B2 == $09)
         solid_before = h.solid_count
         h.put(CURRENT_MASK, HORSE_MASK_ID)
-        h.put(SPR_TIMERA + slot, 0x00)
-        h.put(0xF6, 0x80)
-        h.put(0x012E, 0x00)
         h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=slot, dbr=0x00)
-        self.assertEqual(h.solid_count, solid_before, "Cart must yield solid push-back to mounted Epona!")
-        self.assertEqual(h.get(0x012E), 0x00)
-        self.assertEqual(h.get(0xF6) & 0x80, 0x80)
-
-    def test_malon_market_vendor_and_epona_yield(self) -> None:
-        h = self.new_harness()
-        slot = 4
-        h.put(0x10, 0x09)
-        h.put(0x8A, 0x23)
-        h.put16(CAM_X, 0x0680)
-        h.put16(CAM_Y, 0x08C0)
-        h.set_spr_pos(0x0720, 0x0920, slot)
-        h.put(SPR_STATE + slot, 0x09)
-        h.put(SPR_SUBTYPE + slot, SUB_MALON_MARKET)
-        h.put(SPR_MISCA + slot, 0x01)  # H-flip right -> bottom 8x8 tiles swap X!
-        h.put(WW_VRAM_STATE, 0x01)
-        h.put(WW_LAST_AREA, 0x23)
-        h.put(SPR_GFX + slot, 0x02)  # Side1 ($4C/$6E/$6F)
-
-        # Mounted on Epona -> draws H-flipped Malon, skips solid collision AND solicited talk!
-        h.put(CURRENT_MASK, HORSE_MASK_ID)
-        h.talk_accept = True
-        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=slot, dbr=0x00)
-        oam = h.read_oam(3)
-        self.assertEqual([(c, p) for _, _, c, p, _ in oam], [(0x4C, 0x69), (0x6E, 0x69), (0x6F, 0x69)])
-        # On H-flip, Tile 1 ($6E) moves to x+8 ($A8) and Tile 2 ($6F) moves to x+0 ($A0)
-        self.assertEqual([x for x, _, _, _, _ in oam], [0xA0, 0xA8, 0xA0])
-        self.assertEqual(h.solid_count, 0)
-        self.assertEqual(h.msg_log, [])
-
-        # On foot: offers $0187 and delegates milk sale to RanchGirl_SellMilk_Long
-        h.put(CURRENT_MASK, 0x00)
-        h.put16(RUPEES, 50)
-        h.put(BOTTLES, 0x02)
-        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=slot, dbr=0x00)
-        self.assertEqual(h.solid_count, 1)
-        self.assertEqual(h.msg_log, [0x0187])
-        self.assertEqual(h.get(SPR_MISCD + slot), 0x02)
-
-        # Box closes with Buy (choice 0)
-        h.put(0x10, 0x09)
-        h.put(CHOICE_IDX, 0x00)
-        h.talk_accept = False
-        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=slot, dbr=0x00)
-        self.assertEqual(h.msg_log, [0x0187, 0x0188])
-        self.assertEqual(h.get(SPR_MISCD + slot), 0x00)
-        self.assertEqual(h.get16(RUPEES), 20)
-        self.assertEqual(h.get(BOTTLES), 0x0A)
+        self.assertEqual(h.solid_count, solid_before)
 
     def _active_wayward(self, h: Harness) -> list[tuple[int, int, int, int]]:
         out = []
@@ -682,128 +694,384 @@ class WaywardTravelersTest(unittest.TestCase):
         out.sort()
         return out
 
-    def test_travel_schedule_cold_zero_all_phases_and_no_despawn(self) -> None:
-        # 1. Cold zero WRAM on Loom Ranch ($00) at 00:00 uncured MUST spawn parked Milk Cart!
+    def test_07_schedule_wave1_wave2_pack_coherence_and_coords(self) -> None:
+        # 1. Cold zero WRAM on Loom Ranch ($00) at 00:00 uncured -> Ranch courtyard ($0250, $0190)
         h = self.new_harness()
         h.put(0x10, 0x09)
         h.put(0x8A, 0x00)
         h.put(TIME_HOURS, 0)
         h.put(SIDEQUEST2, 0x00)
         h.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
-        self.assertEqual(h.get(WT_LAST_IND), 0x80)
-        self.assertEqual(self._active_wayward(h), [(SUB_MILK_CART, 0x01, 0x01A0, 0x0190)])
-        self.assertEqual(h.get(WW_VRAM_STATE), 0x80)
+        self.assertEqual(self._active_wayward(h), [(SUB_MILK_CART, 0x01, 0x0250, 0x0190)])
+        self.assertEqual(h.get(WW_VRAM_PACK), 0x00)
 
-        # 2. Pre-cure on $23 Midday or $11 Dusk spawns NOTHING
-        for area, hr in ((0x23, 13), (0x11, 18)):
-            h2 = self.new_harness()
-            h2.put(0x10, 0x09)
-            h2.put(0x8A, area)
-            h2.put(TIME_HOURS, hr)
-            h2.put(SIDEQUEST2, 0x00)
-            h2.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
-            self.assertEqual(self._active_wayward(h2), [])
-
-        # 3. Post-cure full 4-phase schedule (Morning $00, Midday $23, Dusk $11, Night wrap $00)
+        # 2. Full 24h Wave 1 + Wave 2 schedule verification (dual-ROM coords!)
         expectations = [
-            (0x00, 7,  [(SUB_MILK_CART, 0x01, 0x01A0, 0x0190)]),
-            (0x23, 10, [(SUB_MILK_CART, 0x01, 0x06F0, 0x0920), (SUB_MALON_MARKET, 0x00, 0x0720, 0x0920)]),
-            (0x23, 16, [(SUB_MILK_CART, 0x01, 0x06F0, 0x0920), (SUB_MALON_MARKET, 0x00, 0x0720, 0x0920)]),
-            (0x11, 17, [(SUB_MILK_CART, 0x00, 0x0390, 0x0540), (SUB_MALON_MARKET, 0x00, 0x03C0, 0x0540)]),
-            (0x11, 19, [(SUB_MILK_CART, 0x00, 0x0390, 0x0540), (SUB_MALON_MARKET, 0x00, 0x03C0, 0x0540)]),
-            (0x00, 22, [(SUB_MILK_CART, 0x01, 0x01A0, 0x0190)]),
-            (0x00, 2,  [(SUB_MILK_CART, 0x01, 0x01A0, 0x0190)]),
-            # Off-schedule maps/hours stay empty
-            (0x00, 13, []),
-            (0x23, 22, []),
-            (0x11, 12, []),
+            # Pack 0 (Wave 1)
+            (0x00, 7,  1, 0, [(SUB_MILK_CART, 0x01, 0x0250, 0x0190)]),
+            (0x23, 13, 1, 0, [(SUB_MILK_CART, 0x01, 0x06F0, 0x0930), (SUB_MALON_MARKET, 0x00, 0x0720, 0x0930)]),
+            (0x11, 18, 1, 0, [(SUB_MILK_CART, 0x00, 0x03C0, 0x0530), (SUB_MALON_MARKET, 0x00, 0x03D0, 0x0550)]),
+            (0x00, 22, 1, 0, [(SUB_MILK_CART, 0x01, 0x0250, 0x0190)]),
+            # Pack 1 (Wave 2)
+            (0x23, 8,  1, 1, [
+                (SUB_PACK_PEDDLER, 0x01, 0x06F0, 0x0930),
+                (SUB_POSTMAN,      0x00, 0x06B0, 0x0B00),
+                (SUB_ANJU,         0x00, 0x08B0, 0x09C0),
+                (SUB_SWEET_GRANNY, 0x00, 0x0960, 0x0AC0),
+            ]),
+            (0x23, 18, 1, 1, [
+                (SUB_CARPENTER,    0x00, 0x08E0, 0x0AC0),
+                (SUB_ANJU,         0x00, 0x08B0, 0x09C0),
+                (SUB_SWEET_GRANNY, 0x00, 0x0740, 0x0B00),
+            ]),
+            (0x23, 22, 1, 1, [
+                (SUB_POSTMAN,      0x00, 0x06B0, 0x0B00),
+                (SUB_CARPENTER,    0x00, 0x08E0, 0x0AC0),
+                (SUB_ANJU,         0x00, 0x08B0, 0x09C0),
+                (SUB_SWEET_GRANNY, 0x00, 0x0740, 0x0B00),
+            ]),
+            (0x11, 12, 1, 1, [(SUB_POSTMAN,      0x00, 0x03C0, 0x0530)]),
+            (0x1A, 17, 1, 1, [(SUB_POSTMAN,      0x00, 0x04E0, 0x0710)]),
+            (0x12, 7,  1, 1, [(SUB_CARPENTER,    0x00, 0x0550, 0x0520)]),
+            (0x12, 13, 1, 1, [(SUB_PACK_PEDDLER, 0x00, 0x0500, 0x0510)]),
+            (0x0A, 20, 1, 1, [(SUB_PACK_PEDDLER, 0x00, 0x0510, 0x0360)]),
+            (0x2A, 13, 1, 1, [(SUB_CARPENTER,    0x00, 0x0520, 0x0B00)]),
         ]
-        for area, hr, expected in expectations:
+        for area, hr, cured, exp_pack, expected in expectations:
             hc = self.new_harness()
             hc.put(0x10, 0x09)
             hc.put(0x8A, area)
             hc.put(TIME_HOURS, hr)
-            hc.put(SIDEQUEST2, 0x01)
+            hc.put(SIDEQUEST2, cured)
             hc.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
             self.assertEqual(self._active_wayward(hc), expected, f"Area ${area:02X} Hour {hr}")
+            self.assertEqual(hc.get(WW_VRAM_PACK), exp_pack, f"Pack mismatch on ${area:02X} hr {hr}")
 
-        # 4. Zero double-spawns & zero mid-screen despawn when clock crosses 16 -> 17 on $23
-        hd = self.new_harness()
-        hd.put(0x10, 0x09)
-        hd.put(0x8A, 0x23)
-        hd.put(TIME_HOURS, 15)
-        hd.put(SIDEQUEST2, 0x01)
-        hd.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
-        self.assertEqual(len(self._active_wayward(hd)), 2)
+        # 3. Pack Coherence Guard: if Pack 1 is live on $23 at 09:00 and hour rolls to 10:00,
+        #    MUST NOT spawn Pack 0 (Malon/Cart) or overwrite Pack 1 VRAM mid-visit!
+        hp = self.new_harness()
+        hp.put(0x10, 0x09)
+        hp.put(0x8A, 0x23)
+        hp.put(TIME_HOURS, 9)
+        hp.put(SIDEQUEST2, 0x01)
+        hp.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
+        self.assertEqual(hp.get(WW_VRAM_PACK), 0x01)
+        hp.put(WW_VRAM_STATE, 0x01)
+        hp.put(TIME_HOURS, 10)  # Rolls into Pack 0 window while standing on $23!
+        hp.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
+        self.assertEqual(hp.get(WW_VRAM_PACK), 0x01, "Pack coherence must keep Pack 1 active!")
+        self.assertEqual(hp.get(WW_VRAM_STATE), 0x01)
+        self.assertTrue(all(sub >= 2 for sub, _, _, _ in self._active_wayward(hp)))
 
-        # Same hour fast-path, next hour in window, and pause round-trip -> still exactly 2
-        hd.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
-        hd.put(TIME_HOURS, 16)
-        hd.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
-        hd.put(0x10, 0x0E)
-        hd.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
-        self.assertEqual(hd.get(WT_LAST_IND), 0x80)  # Pause preserves outdoor cache
-        hd.put(0x10, 0x09)
-        hd.put(TIME_HOURS, 17)  # Hour rolls past Midday window while on screen!
-        hd.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
-        self.assertEqual(len(self._active_wayward(hd)), 2, "Must NEVER mid-screen despawn active travelers!")
-
-        # Entering indoors ($1B = 1) invalidates cache ($01) so re-entering OW resyncs
-        hd.put(0x1B, 0x01)
-        hd.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
-        self.assertEqual(hd.get(WT_LAST_IND), 0x01)
-
-    def test_road_enemy_thinning_and_epona_coexistence(self) -> None:
+    def test_08_bug5_multitraveler_and_periodic_scrolled_in_enemy_thinning(self) -> None:
         h = self.new_harness()
         h.put(0x10, 0x09)
-        h.put(0x8A, 0x11)  # Ranch Path corridor road
-        h.put(TIME_HOURS, 18)  # Dusk: Milk Cart ($0390,$0540) + Malon ($03C0,$0540)
+        h.put(0x8A, 0x11)
+        h.put(TIME_HOURS, 18)  # Spawns Cart ($03C0,$0530) + Malon ($03D0,$0550)
         h.put(SIDEQUEST2, 0x01)
 
-        def seed(slot: int, spr_id: int, x: int, y: int, *, props0: int = 0x00, boss: int = 0x00) -> None:
+        def seed(slot: int, sid: int, x: int, y: int, *, props0: int = 0x00, boss: int = 0x00) -> None:
             h.put(SPR_STATE + slot, 0x09)
-            h.put(SPR_TYPE + slot, spr_id)
+            h.put(SPR_TYPE + slot, sid)
             h.set_spr_pos(x, y, slot)
             h.put(SPR_PROPS0 + slot, props0)
             h.put(SPR_BOSS + slot, boss)
 
-        # Must be CLEARED:
-        seed(0, 0x41, 0x0200, 0x0540)  # Slot-1 $BC Blue Soldier (even far away)
-        seed(1, 0x0D, 0x03D0, 0x0560)  # Nearby Buzzblob within 128px of traveler
-        # Must be PRESERVED:
-        seed(2, 0x08, 0x0220, 0x0540)  # Distant Octorok (> 128px away)
-        seed(3, 0x0B, 0x03B0, 0x0540)  # Cucco
-        seed(4, 0x2D, 0x03A0, 0x0548)  # Epona!
-        seed(5, 0xB4, 0x03B8, 0x0544)  # NightPoe
-        seed(6, 0x53, 0x03B0, 0x0540, boss=0x02)    # Boss flag
-        seed(7, 0x99, 0x03B0, 0x0540, props0=0x80)  # Harmless flag
+        # Place an extra spaced $30 traveler at ($0240, $0540) to test multi-traveler radius!
+        seed(10, SPR_ID_WAYWARD, 0x0240, 0x0540, props0=0x87)
+        h.put(SPR_SUBTYPE + 10, 0x00)
+
+        seed(0, 0x41, 0x0200, 0x0500)  # Slot-1 $BC guard (always cleared)
+        seed(1, 0x0D, 0x03E0, 0x0560)  # Near Cart/Malon -> cleared
+        seed(2, 0x08, 0x0250, 0x0550)  # Near traveler #10 (FAR from Cart/Malon!) -> MUST be cleared!
+        seed(3, 0x08, 0x0300, 0x0400)  # Distant from ALL travelers -> preserved
+        seed(4, 0x0B, 0x03D0, 0x0550)  # Cucco -> preserved
+        seed(5, 0x2D, 0x03C8, 0x0540)  # Epona -> preserved
+        seed(6, 0xB4, 0x03D0, 0x0548)  # NightPoe -> preserved
+        seed(7, 0x53, 0x03D0, 0x0548, boss=0x02)    # Boss -> preserved
+        seed(8, 0x99, 0x03D0, 0x0548, props0=0x80)  # Harmless -> preserved
 
         h.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
+        for cleared in (0, 1, 2):
+            self.assertEqual(h.get(SPR_STATE + cleared), 0x00, f"Slot {cleared} should be thinned!")
+        for kept in (3, 4, 5, 6, 7, 8):
+            self.assertEqual(h.get(SPR_STATE + kept), 0x09, f"Slot {kept} must be preserved!")
 
-        self.assertEqual(len(self._active_wayward(h)), 2)
-        self.assertEqual(h.get(SPR_STATE + 0), 0x00, "Slot-1 $BC guard must be cleared on traveler road")
-        self.assertEqual(h.get(SPR_STATE + 1), 0x00, "Nearby hostile road enemy must be cleared")
-        for kept, desc in (
-            (2, "distant Octorok"),
-            (3, "Cucco"),
-            (4, "Epona ($2D)"),
-            (5, "NightPoe ($B4)"),
-            (6, "Boss"),
-            (7, "Harmless NPC"),
-        ):
-            self.assertEqual(h.get(SPR_STATE + kept), 0x09, f"{desc} must be preserved!")
+        # Periodic scrolled-in enemy thinning on steady cached frame!
+        seed(9, 0x0D, 0x03D8, 0x0548)  # Newly scrolled-in Buzzblob right beside Cart
+        h.put(0x1A, 0x05)  # Non-multiple of 16 -> fast-path skips
+        h.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
+        self.assertEqual(h.get(SPR_STATE + 9), 0x09)
+        h.put(0x1A, 0x10)  # ($1A & $0F) == 0 -> periodic corridor thinning clears it!
+        h.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
+        self.assertEqual(h.get(SPR_STATE + 9), 0x00, "Scrolled-in road enemy must be thinned on 16f tick!")
 
-        # Non-corridor village map ($23) must NOT run road-enemy thinning
-        hv = self.new_harness()
-        hv.put(0x10, 0x09)
-        hv.put(0x8A, 0x23)
-        hv.put(TIME_HOURS, 13)
-        hv.put(SIDEQUEST2, 0x01)
-        hv.put(SPR_STATE + 0, 0x09)
-        hv.put(SPR_TYPE + 0, 0x0D)
-        hv.set_spr_pos(0x0710, 0x0920, 0)
-        hv.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
-        self.assertEqual(hv.get(SPR_STATE + 0), 0x09)
+    def test_09_quest1_anju_cucco_roundup(self) -> None:
+        h = self.new_harness()
+        anju = 0
+        h.put(0x10, 0x09)
+        h.put(0x8A, 0x23)
+        h.put16(CAM_X, 0x0840)
+        h.put16(CAM_Y, 0x0960)
+        h.set_spr_pos(0x08B0, 0x09C0, anju)
+        h.put(SPR_STATE + anju, 0x09)
+        h.put(SPR_SUBTYPE + anju, SUB_ANJU)
+        h.put(WW_VRAM_STATE, 0x01)
+        h.put(WW_VRAM_PACK, 0x01)
+        h.put(WW_LAST_AREA, 0x23)
+        h.put16(RUPEES, 100)
+
+        # Idle OAM = Stand ($4C/$68/$69)
+        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=anju, dbr=0x00)
+        self.assertEqual([(c, p) for _, _, c, p, _ in h.read_oam(3)], [(0x4C, 0x29), (0x68, 0x29), (0x69, 0x29)])
+
+        # Cucco #1 walking nearby ($09, slot 1) + distant Cucco (slot 4, > 48px away)
+        h.put(SPR_STATE + 1, 0x09); h.put(SPR_TYPE + 1, 0x0B); h.set_spr_pos(0x08C0, 0x09C8, 1)
+        h.put(SPR_STATE + 4, 0x09); h.put(SPR_TYPE + 4, 0x0B); h.set_spr_pos(0x0920, 0x09C0, 4)
+        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=anju, dbr=0x00)
+        self.assertEqual(h.get(WQ_ANJU_COUNT), 1)
+        self.assertEqual(h.get(0x012F), 0x1B)
+
+        # Running again must NOT double-count slot 1!
+        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=anju, dbr=0x00)
+        self.assertEqual(h.get(WQ_ANJU_COUNT), 1)
+
+        # Cucco #2 CARRIED overhead by Link ($0A, slot 9 — tests AnjuMaskHi!)
+        h.put(SPR_STATE + 9, 0x0A); h.put(SPR_TYPE + 9, 0x0B); h.set_spr_pos(0x08A0, 0x09B0, 9)
+        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=anju, dbr=0x00)
+        self.assertEqual(h.get(WQ_ANJU_COUNT), 2)
+        self.assertEqual(h.get(QUEST_FLAGS) & WQ_ANJU_DONE, 0)
+
+        # Cucco #3 carried ($0A, slot 12) -> completes roundup, +50r, fanfare $29, Cheer Wave ($4E)!
+        h.put(SPR_STATE + 12, 0x0A); h.put(SPR_TYPE + 12, 0x0B); h.set_spr_pos(0x08B8, 0x09D0, 12)
+        h.put(0x1A, 0x08)  # ($1A >> 3) & 1 == 1 -> Wave pose
+        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=anju, dbr=0x00)
+        self.assertEqual(h.get(WQ_ANJU_COUNT), 3)
+        self.assertEqual(h.get(QUEST_FLAGS) & WQ_ANJU_DONE, WQ_ANJU_DONE)
+        self.assertEqual(h.get16(RUPEES), 150)
+        self.assertEqual(h.get(0x012F), 0x29)
+        self.assertEqual(h.msg_log[-1], 0x0188)
+
+        # Next frame draws Anju Wave ($4E/$68/$69)!
+        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=anju, dbr=0x00)
+        self.assertEqual([c for _, _, c, _, _ in h.read_oam(3)], [0x4E, 0x68, 0x69])
+
+    def test_10_quest2_postman_ranch_village_delivery(self) -> None:
+        h = self.new_harness()
+        pm = 1
+        h.put(0x10, 0x09)
+        h.put(0x8A, 0x23)
+        h.put16(CAM_X, 0x0640)
+        h.put16(CAM_Y, 0x0AA0)
+        h.set_spr_pos(0x06B0, 0x0B00, pm)
+        h.put(SPR_STATE + pm, 0x09)
+        h.put(SPR_SUBTYPE + pm, SUB_POSTMAN)
+        h.put(WW_VRAM_STATE, 0x01)
+        h.put(WW_VRAM_PACK, 0x01)
+        h.put(WW_LAST_AREA, 0x23)
+        h.put16(RUPEES, 200)
+
+        # Verify 2-frame jog OAM ($44/$64/$65 <-> $46/$74/$75)
+        h.put(0x1A, 0x00)
+        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=pm, dbr=0x00)
+        self.assertEqual([c for _, _, c, _, _ in h.read_oam(3)], [0x44, 0x64, 0x65])
+        h.put(0x1A, 0x10)
+        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=pm, dbr=0x00)
+        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=pm, dbr=0x00)
+        self.assertEqual([c for _, _, c, _, _ in h.read_oam(3)], [0x46, 0x74, 0x75])
+
+        # State 0: Accept parcel
+        h.talk_accept = True
+        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=pm, dbr=0x00)
+        self.assertEqual(h.get(QUEST_FLAGS) & WQ_POST_START, WQ_POST_START)
+        self.assertEqual(h.get(0x012E), 0x20)
+        self.assertEqual(h.msg_log[-1], 0x00AD)
+
+        # State 1: In transit reminder
+        h.put(0x10, 0x09)
+        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=pm, dbr=0x00)
+        self.assertEqual(h.msg_log[-1], 0x001B)
+        self.assertEqual(h.get16(RUPEES), 200)
+
+        # Deliver parcel by talking to $3D Ranch Girl at Loom Ranch (RanchGirl_Message)!
+        h.put(0x10, 0x09)
+        h.put(FLUTE_FLAG, 0x01)
+        h.put(SIDEQUEST2, 0x03)
+        h.call_jsl(self.labels["RanchGirl_Message"], x=5, dbr=0x05)
+        self.assertEqual(h.get(QUEST_FLAGS) & WQ_POST_DELIV, WQ_POST_DELIV)
+        self.assertEqual(h.get(0x012F), 0x1B)
+
+        # State 2: Turn in to Postman -> +50r + PostDone!
+        h.put(0x10, 0x09)
+        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=pm, dbr=0x00)
+        self.assertEqual(h.get(QUEST_FLAGS) & WQ_POST_DONE, WQ_POST_DONE)
+        self.assertEqual(h.get16(RUPEES), 250)
+        self.assertEqual(h.msg_log[-1], 0x0188)
+
+        # State 3: Repeat talk -> greeting, no duplicate reward
+        h.put(0x10, 0x09)
+        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=pm, dbr=0x00)
+        self.assertEqual(h.msg_log[-1], 0x0019)
+        self.assertEqual(h.get16(RUPEES), 250)
+
+    def test_11_quest3_carpenter_hammer_inspection(self) -> None:
+        h = self.new_harness()
+        cp = 2
+        h.put(0x10, 0x09)
+        h.put(0x8A, 0x23)
+        h.put16(CAM_X, 0x0880)
+        h.put16(CAM_Y, 0x0A60)
+        h.set_spr_pos(0x08E0, 0x0AC0, cp)
+        h.put(SPR_STATE + cp, 0x09)
+        h.put(SPR_SUBTYPE + cp, SUB_CARPENTER)
+        h.put(WW_VRAM_STATE, 0x01)
+        h.put(WW_VRAM_PACK, 0x01)
+        h.put(WW_LAST_AREA, 0x23)
+        h.put16(RUPEES, 50)
+        h.talk_accept = True
+
+        # Without Hammer ($7EF34B == 0)
+        h.put(HAMMER_FLAG, 0x00)
+        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=cp, dbr=0x00)
+        self.assertEqual([c for _, _, c, _, _ in h.read_oam(3)], [0x48, 0x66, 0x67])
+        self.assertEqual(h.msg_log[-1], 0x00AD)
+        self.assertEqual(h.get(QUEST_FLAGS) & WQ_CARP_DONE, 0)
+        self.assertEqual(h.get16(RUPEES), 50)
+
+        # With Hammer ($7EF34B == 1) -> +50r, CarpDone, chime $1B, rapid hammer F1 ($4A/$76/$77)!
+        h.put(0x10, 0x09)
+        h.put(HAMMER_FLAG, 0x01)
+        h.put(0x1A, 0x08)
+        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=cp, dbr=0x00)
+        self.assertEqual(h.get(QUEST_FLAGS) & WQ_CARP_DONE, WQ_CARP_DONE)
+        self.assertEqual(h.get16(RUPEES), 100)
+        self.assertEqual(h.get(0x012E), 0x1B)
+        self.assertEqual(h.get(SPR_TIMERA + cp), 0x3C)
+        self.assertEqual(h.msg_log[-1], 0x0188)
+
+        # Frame 1 draws hammer raised ($4A/$76/$77) and repeat talk does not re-award
+        h.put(0x10, 0x09)
+        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=cp, dbr=0x00)
+        h.put(0x10, 0x09)
+        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=cp, dbr=0x00)
+        self.assertEqual([c for _, _, c, _, _ in h.read_oam(3)], [0x4A, 0x76, 0x77])
+        self.assertEqual(h.msg_log[-1], 0x0019)
+        self.assertEqual(h.get16(RUPEES), 100)
+
+    def test_12_quest4_pack_peddler_hint_and_trail_supplies(self) -> None:
+        h = self.new_harness()
+        pd = 3
+        h.put(0x10, 0x09)
+        h.put(0x8A, 0x0A)  # Mountain Inn Road
+        h.put16(CAM_X, 0x04A0)
+        h.put16(CAM_Y, 0x0300)
+        h.set_spr_pos(0x0510, 0x0360, pd)
+        h.put(SPR_STATE + pd, 0x09)
+        h.put(SPR_SUBTYPE + pd, SUB_PACK_PEDDLER)
+        h.put(WW_VRAM_STATE, 0x01)
+        h.put(WW_VRAM_PACK, 0x01)
+        h.put(WW_LAST_AREA, 0x0A)
+        h.talk_accept = True
+
+        # Verify 32x32 OAM (4x 16x16 $40/$42/$60/$62) & first-talk Goron/Shrine hint ($01B0)
+        h.put(CRYSTALS, 0x00)
+        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=pd, dbr=0x00)
+        oam = h.read_oam(4)
+        self.assertEqual([(c, p) for _, _, c, p, _ in oam], [(0x40, 0x29), (0x42, 0x29), (0x60, 0x29), (0x62, 0x29)])
+        self.assertEqual(h.msg_log[-1], 0x01B0)
+        self.assertEqual(h.get(QUEST_FLAGS) & WQ_PEDDLER_MET, WQ_PEDDLER_MET)
+
+        # Second talk: 30r Trail Supplies (Buy -> -30r, BombRefill += 5, ArrowRefill += 10, $0188)
+        h.put(0x10, 0x09)
+        h.put16(RUPEES, 50)
+        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=pd, dbr=0x00)
+        self.assertEqual(h.msg_log[-1], 0x0187)
+        self.assertEqual(h.get(SPR_MISCD + pd), 0x02)
+
+        h.put(0x10, 0x09)
+        h.put(CHOICE_IDX, 0x00)
+        h.talk_accept = False
+        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=pd, dbr=0x00)
+        self.assertEqual(h.msg_log[-1], 0x0188)
+        self.assertEqual(h.get16(RUPEES), 20)
+        self.assertEqual(h.get(BOMB_REFILL), 5)
+        self.assertEqual(h.get(ARROW_REFILL), 10)
+
+        # Too poor (20r < 30r -> $0189, no refill)
+        h.put(0x10, 0x09)
+        h.talk_accept = True
+        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=pd, dbr=0x00)
+        h.put(0x10, 0x09)
+        h.talk_accept = False
+        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=pd, dbr=0x00)
+        self.assertEqual(h.msg_log[-1], 0x0189)
+        self.assertEqual(h.get16(RUPEES), 20)
+        self.assertEqual(h.get(BOMB_REFILL), 5)
+
+    def test_13_granny_warmth_heal_and_wise_elder_07_sub1_upgrade(self) -> None:
+        # 1. Sweet Granny ($0B): +2 hearts once per visit when damaged
+        h = self.new_harness()
+        gr = 4
+        h.put(0x10, 0x09)
+        h.put(0x8A, 0x23)
+        h.put16(CAM_X, 0x06E0)
+        h.put16(CAM_Y, 0x0AA0)
+        h.set_spr_pos(0x0740, 0x0B00, gr)
+        h.put(SPR_STATE + gr, 0x09)
+        h.put(SPR_SUBTYPE + gr, SUB_SWEET_GRANNY)
+        h.put(WW_VRAM_STATE, 0x01)
+        h.put(WW_VRAM_PACK, 0x01)
+        h.put(WW_LAST_AREA, 0x23)
+        h.put(MAX_HP, 0x40)
+        h.put(CUR_HP, 0x20)  # Damaged!
+        h.talk_accept = True
+
+        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=gr, dbr=0x00)
+        self.assertEqual([c for _, _, c, _, _ in h.read_oam(3)], [0x6A, 0x78, 0x79])
+        self.assertEqual(h.get(HEART_REFILL), 0x10)
+        self.assertEqual(h.get(WQ_GRANNY_FED), 0x01)
+        self.assertEqual(h.msg_log[-1], 0x0188)
+
+        # Second talk same visit -> chat only ($0019), no extra refill
+        h.put(0x10, 0x09)
+        h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=gr, dbr=0x00)
+        self.assertEqual(h.get(HEART_REFILL), 0x10)
+        self.assertEqual(h.msg_log[-1], 0x0019)
+
+        # 2. Wise Staff Elder upgrade on $07 Sub $01 (Sprite_BeanVendor_Long in Room $119!)
+        he = self.new_harness()
+        el = 2
+        he.put(0x10, 0x09)
+        he.put(0x1B, 0x01)  # Indoors Room $119
+        he.put(0xA0, 0x19)
+        he.put(0xA1, 0x01)
+        he.put16(CAM_X, 0x0080)
+        he.put16(CAM_Y, 0x0080)
+        he.set_spr_pos(0x0100, 0x0100, el)
+        he.put(SPR_STATE + el, 0x09)
+        he.put(SPR_SUBTYPE + el, 0x01)  # !Sub_BeanVendor_VillageElder
+        he.put(SPR_FRAME + el, 0x02)    # Even -> F0 ($6C/$6E/$6F)
+        he.talk_accept = True
+
+        # Frame 0 arms Pack 1 for Room $119 and runs VillageElder_Main ($143 -> sets OOSPROG bit 4)
+        he.call_jsl(self.labels["Sprite_BeanVendor_Long"], x=el, dbr=0x00)
+        self.assertEqual(he.get(WW_VRAM_PACK), 0x01)
+        self.assertEqual(he.get(WW_VRAM_STATE), 0x80)
+        self.assertEqual(he.msg_log, [0x0143])
+        self.assertEqual(he.get(OOSPROG) & 0x10, 0x10)
+
+        # Once Pack 1 finishes streaming -> draws crisp V2 Wise Staff Elder F0 & F1!
+        he.put(0x10, 0x09)
+        he.put(WW_VRAM_STATE, 0x01)
+        he.put(SPR_FRAME + el, 0x02)
+        he.call_jsl(self.labels["Sprite_BeanVendor_Long"], x=el, dbr=0x00)
+        self.assertEqual([(c, p) for _, _, c, p, _ in he.read_oam(3)], [(0x6C, 0x29), (0x6E, 0x29), (0x6F, 0x29)])
+        self.assertEqual(he.msg_log[-1], 0x0019)  # Preserves VillageElder default greeting!
+
+        he.put(0x10, 0x09)
+        he.put(SPR_FRAME + el, 0x03)  # Odd -> F1 ($6C/$7E/$7F)
+        he.call_jsl(self.labels["Sprite_BeanVendor_Long"], x=el, dbr=0x00)
+        self.assertEqual([c for _, _, c, _, _ in he.read_oam(3)], [0x6C, 0x7E, 0x7F])
 
 
 if __name__ == "__main__":

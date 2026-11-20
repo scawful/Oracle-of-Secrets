@@ -919,7 +919,19 @@ RoomSolvedBits     = $7EF413 ; 37 bytes [F413,F438)
 SpecialTravelSpotsVisited = $7EF438 ; one byte
 ; $7EF439 reserved for KORL_Unlocked (defined in Masks/korl_mount.asm)
 AbyssTravelSpotsVisited = $7EF43A ; one byte (Eon Abyss $40-$7F Soaring visited bits)
-FreeBlock_Dreams   = $7EF43B  ; 100 bytes [F43B,F49F)
+; Wayward Village <-> Loom Ranch NPC Side Quests ($7EF43B).
+; Allocated 2026-11-20 from FreeBlock_Dreams: inside the vanilla five-page
+; save/checksum/new-file clear block ($7EF000-$7EF4FF), zero on new files.
+; Read/written by Sprites/NPCs/wayward_villager.asm ($30) and ranch_girl.asm ($3C).
+WaywardQuestFlags         = $7EF43B
+!WaywardQuest_AnjuDone    = $01 ; bit 0 - Anju's Cucco Roundup (3 Cuccos) complete
+!WaywardQuest_PostStart   = $02 ; bit 1 - Postman Ranch<->Village parcel accepted
+!WaywardQuest_PostDeliv   = $04 ; bit 2 - Parcel delivered to Malon ($3C or $30 sub $01)
+!WaywardQuest_PostDone    = $08 ; bit 3 - Postman delivery reward collected
+!WaywardQuest_CarpDone    = $10 ; bit 4 - Master Carpenter Hammer inspection complete
+!WaywardQuest_PeddlerMet  = $20 ; bit 5 - Pack Peddler first mountain/Shrine hint seen
+; bits 6-7 ($40, $80) reserved for Wayward Wave 3 NPC quests
+FreeBlock_Dreams   = $7EF43C  ; 99 bytes [F43C,F49F)
 ; $7EF49F-4BF reserved: special-event marker $7EF49F and areas 80-9F flags
 ; $7EF4A0-4BF (SPECIAL_EVENT_NAMESPACE_PROPOSAL01). Not free.
 ; Root-owned current-build A0-BF event flags and migration marker. The native
@@ -938,7 +950,7 @@ FreeBlock_DreamsTail   = $7EF4E1 ; 29 bytes [F4E1,F4FE)
 ; | $7EF3A0  | $7EF3A0  | bits  | Wolf dig: bit 0 used |
 ; | $7EF3B3  | $7EF3B3  | 1     | Large prefix       |
 ; | $7EF3C3  | $7EF3C3  | 1     | Large remainder    |
-; | $7EF43B  | $7EF49E  | 100   | Dreams prefix      |
+; | $7EF43C  | $7EF49E  | 99    | Dreams prefix      |
 ; | $7EF4E1  | $7EF4FD  | 29    | Dreams remainder   |
 ; |----------|----------|-------|--------------------|
 ; | Free-list comments describe candidates, not allocation grants.     |

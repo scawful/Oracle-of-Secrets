@@ -9,10 +9,10 @@
 | Metric | Count |
 |---|---:|
 | Tracked Custom / Hooked Sprite IDs | 62 |
-| Total Tracked Sprite + Subtype / World Entries | 155 |
+| Total Tracked Sprite + Subtype / World Entries | 161 |
 | Multi-Variant / Multi-World / Parameterized IDs | 38 |
 | Parameterized Encounter-Index Sprites (`subtype=*`) | 3 |
-| Named ASM Subtype Constants (`!Sub_*`) | 108 |
+| Named ASM Subtype Constants (`!Sub_*`) | 114 |
 
 ## Multi-Variant & Subtype Families (Quick Lookup)
 
@@ -30,7 +30,7 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$25` (37) | Village Dog (Stray) / Eon Dog (Abyss) / Village Dog (Richard's Dog) | `subtype`, `world` | `$00` Village Dog (Stray) [LW] (`!Sub_VillageDog_Stray`)<br>`$00` Eon Dog (Abyss) [Eon] (`!Sub_VillageDog_Stray`)<br>`$01` Village Dog (Richard's Dog) [LW] (`!Sub_VillageDog_Richard`) |
 | `$2C` (44) | Goriya (Auto Palette) / Goriya Boomerang (Projectile) / Goriya (Red) (+4 more) | `subtype` | `$00` Goriya (Auto Palette) (`!Sub_Goriya_Auto`)<br>`$01` Goriya Boomerang (Projectile) (`!Sub_Goriya_Boomerang`)<br>`$02` Goriya (Red) (`!Sub_Goriya_Red`)<br>`$03` Goriya (Blue / Teal) (`!Sub_Goriya_Blue`)<br>`$04` Goriya (Green) (`!Sub_Goriya_Green`)<br>`$05` Goriya (Sand) (`!Sub_Goriya_Sand`)<br>`$06` Goriya (Gold) (`!Sub_Goriya_Gold`) |
 | `$2D` (45) | Horse NPC (Epona) / Fishing Rod Floater | `world`, `spr_misc_a`, `room_or_area` | `$00` Horse NPC (Epona) [LW / OW $00 / Parked]<br>`$00` Fishing Rod Floater [Runtime (SprMiscA=$F1)] |
-| `$30` (48) | Horse & Lon Lon Milk Cart / Malon (Wayward Milk Stand) | `subtype`, `room_or_area` | `$00` Horse & Lon Lon Milk Cart [LW / OW $00/$11/$23] (`!Sub_Wayward_MilkCart`)<br>`$01` Malon (Wayward Milk Stand) [LW / OW $11/$23] (`!Sub_Wayward_MalonMarket`) |
+| `$30` (48) | Horse & Lon Lon Milk Cart / Malon (Wayward Milk Stand) / Pack Peddler (Curio Merchant) (+5 more) | `subtype`, `world`, `room_or_area` | `$00` Horse & Lon Lon Milk Cart [LW / OW $00/$11/$23] (`!Sub_Wayward_MilkCart`)<br>`$01` Malon (Wayward Milk Stand) [LW / OW $11/$23] (`!Sub_Wayward_MalonMarket`)<br>`$02` Pack Peddler (Curio Merchant) [LW / OW $0A/$12/$23] (`!Sub_Wayward_PackPeddler`)<br>`$03` Postman (Express Courier) [LW / OW $11/$1A/$23] (`!Sub_Wayward_Postman`)<br>`$04` Master Carpenter (Bridge Builder) [LW / OW $12/$2A/$23] (`!Sub_Wayward_Carpenter`)<br>`$06` Anju (Cucco Keeper) [LW / OW $23] (`!Sub_Wayward_Anju`)<br>`$0B` Sweet Granny (Village Elder) [LW / OW $23] (`!Sub_Wayward_SweetGranny`)<br>`$0F` Wise Staff Elder [Any / Room $119] (`!Sub_Wayward_WiseElder`) |
 | `$46` (70) | Ganon Ball (Energy Volley / Fire Bat) | `subtype`, `room_or_area` | `$00` Ganon Ball (Energy Volley) [UW / Room $0000] (`!Sub_GanonBall_Orb`)<br>`$01` Ganon Ball (Fire Bat) [UW / Room $0000] (`!Sub_GanonBall_Bat`) |
 | `$52` (82) | Collectible (Pineapple & Seashell / Meadow Blade / Rock Meat) | `world`, `room_or_area` | `$00` Collectible (Pineapple & Seashell)<br>`$00` Collectible (Meadow Blade) [Eon / OW $58]<br>`$00` Collectible (Rock Meat) [OW $5E/$B0-$B1/$B8-$B9] |
 | `$73` (115) | Farore (Oracle of Secrets) / Hyrule Dream Actors (By Room) / Dream Actor (Wisdom Captain) (+6 more) | `subtype`, `world`, `room_or_area` | `$00` Farore (Oracle of Secrets) [LW / Overworld] (`!Sub_Farore_Default`)<br>`$00` Hyrule Dream Actors (By Room) [Indoors]<br>`$D1` Dream Actor (Wisdom Captain) [UW / Room $0051] (`!Sub_Farore_DreamWisdomCaptain`)<br>`$D2` Dream Actor (Wisdom Farore Director) [UW / Room $0051] (`!Sub_Farore_DreamWisdomFarore`)<br>`$D3` Dream Actor (Power King) [UW / Room $0000] (`!Sub_Farore_DreamPowerKing`)<br>`$D4` Dream Actor (Power Farore Director) [UW / Rooms $0000/$0051] (`!Sub_Farore_DreamPowerFarore`)<br>`$D5` Dream Actor (Wisdom Fall Soldier 0-2) [UW / Room $0051] (`!Sub_Farore_DreamWisdomMan0`)<br>`$D8` Dream Actor (Kydrog Silhouette) [UW / Room $0051] (`!Sub_Farore_DreamWisdomSilhouette`)<br>`$D8` Farore (D8 Companion) [UW / D8 Rooms $0090-$00A6] (`!Sub_Farore_D8Companion`) |
@@ -100,7 +100,13 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$2D` | 45 | `Sprite_HorseNPC` | `$00` | — | `LW` | OW $00 / Parked | Horse NPC (Epona) | Bank $53; SP-3; mounts Horse Form (#$09) after curing Ranch Girl; SprMiscA != $F1 |
 | `$2D` | 45 | `Sprite_FishingFloater` | `$00` | — | `Any` | Runtime (SprMiscA=$F1) | Fishing Rod Floater | Dynamically spawned by Items/fishing_rod.asm with SprMiscA=$F1; do not hand-place |
 | `$30` | 48 | `Sprite_WaywardVillager` | `$00` | `!Sub_Wayward_MilkCart` | `LW` | OW $00/$11/$23 | Horse & Lon Lon Milk Cart | Spawned by WaywardTravel_Tick on $00 (AM/Night/pre-cure) / $23 (Midday) / $11 (Dusk); LW SP4 ($29/$69); 0 CGRAM writes; NMI Slot 1 $40-$6A |
-| `$30` | 48 | `Sprite_WaywardVillager` | `$01` | `!Sub_Wayward_MalonMarket` | `LW` | OW $11/$23 | Malon (Wayward Milk Stand) | Spawned beside Milk Cart once Ranch Girl is cured; reuses RanchGirl_SellMilk_Long (30r milk); LW SP4 ($29/$69); NMI Slot 1 $48-$4E/$6C-$7F |
+| `$30` | 48 | `Sprite_WaywardVillager` | `$01` | `!Sub_Wayward_MalonMarket` | `LW` | OW $11/$23 | Malon (Wayward Milk Stand) | Spawned beside Milk Cart once Ranch Girl is cured; reuses RanchGirl_SellMilk_Long (30r milk); LW SP4 ($29/$69); NMI Slot 1 Pack 0 $48-$4E/$6C-$7F |
+| `$30` | 48 | `Sprite_WaywardVillager` | `$02` | `!Sub_Wayward_PackPeddler` | `LW` | OW $0A/$12/$23 | Pack Peddler (Curio Merchant) | Travels $23 (AM) -> $12 (Midday) -> $0A (Dusk/Night); Goron/Shrine progress hint + 30r Bombs/Arrows trail refill; LW SP4 ($29/$69); Pack 1 $40/$42/$60/$62 |
+| `$30` | 48 | `Sprite_WaywardVillager` | `$03` | `!Sub_Wayward_Postman` | `LW` | OW $11/$1A/$23 | Postman (Express Courier) | Travels $23 (AM/Night) -> $11 (10-14) -> $1A (15-19); delivers parcel to Malon ($3C/$30 sub $01) for +50r; LW SP4 ($29/$69); Pack 1 $44/$46/$64/$74 |
+| `$30` | 48 | `Sprite_WaywardVillager` | `$04` | `!Sub_Wayward_Carpenter` | `LW` | OW $12/$2A/$23 | Master Carpenter (Bridge Builder) | Travels $12 (AM) -> $2A (Midday) -> $23 SE (Dusk/Night); Hammer ($7EF34B) inspection pays +50r; LW SP4 ($29/$69); Pack 1 $48/$4A/$66/$76 |
+| `$30` | 48 | `Sprite_WaywardVillager` | `$06` | `!Sub_Wayward_Anju` | `LW` | OW $23 | Anju (Cucco Keeper) | Wayward East Cucco Yard (AM/Dusk/Night); counts 3 unique $0B Cuccos brought within 48px for +50r; LW SP4 ($29/$69); Pack 1 $4C/$4E/$68/$69 |
+| `$30` | 48 | `Sprite_WaywardVillager` | `$0B` | `!Sub_Wayward_SweetGranny` | `LW` | OW $23 | Sweet Granny (Village Elder) | Wayward SE (AM) & SW Plaza (Dusk/Night); restores +2 hearts once per area visit if damaged; LW SP4 ($29/$69); Pack 1 $6A/$78/$79 |
+| `$30` | 48 | `Sprite_WaywardVillager` | `$0F` | `!Sub_Wayward_WiseElder` | `Any` | Any / Room $119 | Wise Staff Elder | Placeable anywhere as $30 sub $0F and direct visual upgrade for $07 sub $01 Village Elder in Room $119; LW SP4 ($29/$69); Pack 1 $6C/$6E/$7E |
 | `$39` | 57 | `Sprite_ZoraBaby` | `$00` | — | `Any` | Any | Zora Baby | Vanilla $39 hook; pulls D4 switches and becomes follower $09 |
 | `$46` | 70 | `Sprite_GanonBall` | `$00` | `!Sub_GanonBall_Orb` | `UW` | Room $0000 | Ganon Ball (Energy Volley) | Volley orb spawned by Ganondorf; SprMiscA tracks rally count |
 | `$46` | 70 | `Sprite_GanonBall` | `$01` | `!Sub_GanonBall_Bat` | `UW` | Room $0000 | Ganon Ball (Fire Bat) | Spawned by ganondorf_magic.asm; do not hand-place |
@@ -252,6 +258,12 @@ Defined automatically in `Sprites/sprite_registry_ids.asm` (included at the top 
 | `!Sub_Goriya_Gold` | `$06` | `$2C` (`Sprite_Goriya`) | Goriya (Gold) | Any |
 | `!Sub_Wayward_MilkCart` | `$00` | `$30` (`Sprite_WaywardVillager`) | Horse & Lon Lon Milk Cart | LW / OW $00/$11/$23 |
 | `!Sub_Wayward_MalonMarket` | `$01` | `$30` (`Sprite_WaywardVillager`) | Malon (Wayward Milk Stand) | LW / OW $11/$23 |
+| `!Sub_Wayward_PackPeddler` | `$02` | `$30` (`Sprite_WaywardVillager`) | Pack Peddler (Curio Merchant) | LW / OW $0A/$12/$23 |
+| `!Sub_Wayward_Postman` | `$03` | `$30` (`Sprite_WaywardVillager`) | Postman (Express Courier) | LW / OW $11/$1A/$23 |
+| `!Sub_Wayward_Carpenter` | `$04` | `$30` (`Sprite_WaywardVillager`) | Master Carpenter (Bridge Builder) | LW / OW $12/$2A/$23 |
+| `!Sub_Wayward_Anju` | `$06` | `$30` (`Sprite_WaywardVillager`) | Anju (Cucco Keeper) | LW / OW $23 |
+| `!Sub_Wayward_SweetGranny` | `$0B` | `$30` (`Sprite_WaywardVillager`) | Sweet Granny (Village Elder) | LW / OW $23 |
+| `!Sub_Wayward_WiseElder` | `$0F` | `$30` (`Sprite_WaywardVillager`) | Wise Staff Elder | Any / Room $119 |
 | `!Sub_GanonBall_Orb` | `$00` | `$46` (`Sprite_GanonBall`) | Ganon Ball (Energy Volley) | UW / Room $0000 |
 | `!Sub_GanonBall_Bat` | `$01` | `$46` (`Sprite_GanonBall`) | Ganon Ball (Fire Bat) | UW / Room $0000 |
 | `!Sub_Farore_Default` | `$00` | `$73` (`Sprite_Farore`) | Farore (Oracle of Secrets) | LW / Overworld |

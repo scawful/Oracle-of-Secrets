@@ -4,10 +4,10 @@
   "generated_from": "Sprites/registry.csv",
   "summary": {
     "base_sprite_ids": 62,
-    "total_entries": 155,
+    "total_entries": 161,
     "multi_variant_ids": 38,
     "parameterized_ids": 3,
-    "subtype_constants": 108
+    "subtype_constants": 114
   },
   "sprites": {
     "$03": {
@@ -677,7 +677,7 @@
       "asm_names": [
         "Sprite_WaywardVillager"
       ],
-      "yaze_label": "Horse & Lon Lon Milk Cart / Malon (Wayward Milk Stand)",
+      "yaze_label": "Horse & Lon Lon Milk Cart / Malon (Wayward Milk Stand) / Pack Peddler (Curio Merchant) (+5 more)",
       "group": "wayward_villager",
       "paths": [
         "Sprites/NPCs/wayward_villager.asm"
@@ -685,6 +685,7 @@
       "parameterized": false,
       "dispatch_axes": [
         "subtype",
+        "world",
         "room_or_area"
       ],
       "variants": [
@@ -708,7 +709,73 @@
           "display_label": "Malon (Wayward Milk Stand)",
           "subtype_const": "!Sub_Wayward_MalonMarket",
           "notes": "Malon Market Vendor (16x24 MC Malon; Wayward Midday & Ranch Path Dusk milk seller)",
-          "placement_notes": "Spawned beside Milk Cart once Ranch Girl is cured; reuses RanchGirl_SellMilk_Long (30r milk); LW SP4 ($29/$69); NMI Slot 1 $48-$4E/$6C-$7F"
+          "placement_notes": "Spawned beside Milk Cart once Ranch Girl is cured; reuses RanchGirl_SellMilk_Long (30r milk); LW SP4 ($29/$69); NMI Slot 1 Pack 0 $48-$4E/$6C-$7F"
+        },
+        {
+          "name": "Sprite_WaywardVillager",
+          "subtype": 2,
+          "subtype_hex": "$02",
+          "world_scope": "LW",
+          "room_scope": "OW $0A/$12/$23",
+          "display_label": "Pack Peddler (Curio Merchant)",
+          "subtype_const": "!Sub_Wayward_PackPeddler",
+          "notes": "Pack Peddler (32x32 Goron/Shrine curio merchant & 30r trail supplies; NMI Slot 1 Pack 1)",
+          "placement_notes": "Travels $23 (AM) -> $12 (Midday) -> $0A (Dusk/Night); Goron/Shrine progress hint + 30r Bombs/Arrows trail refill; LW SP4 ($29/$69); Pack 1 $40/$42/$60/$62"
+        },
+        {
+          "name": "Sprite_WaywardVillager",
+          "subtype": 3,
+          "subtype_hex": "$03",
+          "world_scope": "LW",
+          "room_scope": "OW $11/$1A/$23",
+          "display_label": "Postman (Express Courier)",
+          "subtype_const": "!Sub_Wayward_Postman",
+          "notes": "Postman (16x24 jogging courier; Ranch<->Village Express Delivery quest; NMI Slot 1 Pack 1)",
+          "placement_notes": "Travels $23 (AM/Night) -> $11 (10-14) -> $1A (15-19); delivers parcel to Malon ($3C/$30 sub $01) for +50r; LW SP4 ($29/$69); Pack 1 $44/$46/$64/$74"
+        },
+        {
+          "name": "Sprite_WaywardVillager",
+          "subtype": 4,
+          "subtype_hex": "$04",
+          "world_scope": "LW",
+          "room_scope": "OW $12/$2A/$23",
+          "display_label": "Master Carpenter (Bridge Builder)",
+          "subtype_const": "!Sub_Wayward_Carpenter",
+          "notes": "Master Carpenter (16x24 builder; Magic Hammer inspection quest; NMI Slot 1 Pack 1)",
+          "placement_notes": "Travels $12 (AM) -> $2A (Midday) -> $23 SE (Dusk/Night); Hammer ($7EF34B) inspection pays +50r; LW SP4 ($29/$69); Pack 1 $48/$4A/$66/$76"
+        },
+        {
+          "name": "Sprite_WaywardVillager",
+          "subtype": 6,
+          "subtype_hex": "$06",
+          "world_scope": "LW",
+          "room_scope": "OW $23",
+          "display_label": "Anju (Cucco Keeper)",
+          "subtype_const": "!Sub_Wayward_Anju",
+          "notes": "Anju (16x24 Cucco Keeper; Wayward East Cucco Roundup quest; NMI Slot 1 Pack 1)",
+          "placement_notes": "Wayward East Cucco Yard (AM/Dusk/Night); counts 3 unique $0B Cuccos brought within 48px for +50r; LW SP4 ($29/$69); Pack 1 $4C/$4E/$68/$69"
+        },
+        {
+          "name": "Sprite_WaywardVillager",
+          "subtype": 11,
+          "subtype_hex": "$0B",
+          "world_scope": "LW",
+          "room_scope": "OW $23",
+          "display_label": "Sweet Granny (Village Elder)",
+          "subtype_const": "!Sub_Wayward_SweetGranny",
+          "notes": "Sweet Granny (16x24 cozy village elder; once-per-visit +2 heart warmth heal; NMI Slot 1 Pack 1)",
+          "placement_notes": "Wayward SE (AM) & SW Plaza (Dusk/Night); restores +2 hearts once per area visit if damaged; LW SP4 ($29/$69); Pack 1 $6A/$78/$79"
+        },
+        {
+          "name": "Sprite_WaywardVillager",
+          "subtype": 15,
+          "subtype_hex": "$0F",
+          "world_scope": "Any",
+          "room_scope": "Any / Room $119",
+          "display_label": "Wise Staff Elder",
+          "subtype_const": "!Sub_Wayward_WiseElder",
+          "notes": "Wise Staff Elder (16x24 sunlit oak-staff elder; also upgrades $07 sub $01 Room $119; Pack 1)",
+          "placement_notes": "Placeable anywhere as $30 sub $0F and direct visual upgrade for $07 sub $01 Village Elder in Room $119; LW SP4 ($29/$69); Pack 1 $6C/$6E/$7E"
         }
       ]
     },
@@ -3178,6 +3245,66 @@
       "world_scope": "LW",
       "room_scope": "OW $11/$23"
     },
+    "!Sub_Wayward_PackPeddler": {
+      "value_hex": "$02",
+      "value_dec": 2,
+      "sprite_id": "$30",
+      "sprite_id_dec": 48,
+      "sprite_name": "Sprite_WaywardVillager",
+      "display_label": "Pack Peddler (Curio Merchant)",
+      "world_scope": "LW",
+      "room_scope": "OW $0A/$12/$23"
+    },
+    "!Sub_Wayward_Postman": {
+      "value_hex": "$03",
+      "value_dec": 3,
+      "sprite_id": "$30",
+      "sprite_id_dec": 48,
+      "sprite_name": "Sprite_WaywardVillager",
+      "display_label": "Postman (Express Courier)",
+      "world_scope": "LW",
+      "room_scope": "OW $11/$1A/$23"
+    },
+    "!Sub_Wayward_Carpenter": {
+      "value_hex": "$04",
+      "value_dec": 4,
+      "sprite_id": "$30",
+      "sprite_id_dec": 48,
+      "sprite_name": "Sprite_WaywardVillager",
+      "display_label": "Master Carpenter (Bridge Builder)",
+      "world_scope": "LW",
+      "room_scope": "OW $12/$2A/$23"
+    },
+    "!Sub_Wayward_Anju": {
+      "value_hex": "$06",
+      "value_dec": 6,
+      "sprite_id": "$30",
+      "sprite_id_dec": 48,
+      "sprite_name": "Sprite_WaywardVillager",
+      "display_label": "Anju (Cucco Keeper)",
+      "world_scope": "LW",
+      "room_scope": "OW $23"
+    },
+    "!Sub_Wayward_SweetGranny": {
+      "value_hex": "$0B",
+      "value_dec": 11,
+      "sprite_id": "$30",
+      "sprite_id_dec": 48,
+      "sprite_name": "Sprite_WaywardVillager",
+      "display_label": "Sweet Granny (Village Elder)",
+      "world_scope": "LW",
+      "room_scope": "OW $23"
+    },
+    "!Sub_Wayward_WiseElder": {
+      "value_hex": "$0F",
+      "value_dec": 15,
+      "sprite_id": "$30",
+      "sprite_id_dec": 48,
+      "sprite_name": "Sprite_WaywardVillager",
+      "display_label": "Wise Staff Elder",
+      "world_scope": "Any",
+      "room_scope": "Any / Room $119"
+    },
     "!Sub_GanonBall_Orb": {
       "value_hex": "$00",
       "value_dec": 0,
@@ -4003,7 +4130,7 @@
     "37": "Village Dog (Stray) / Eon Dog (Abyss) / Village Dog (Richard's Dog)",
     "44": "Goriya (Auto Palette) / Goriya Boomerang (Projectile) / Goriya (Red) (+4 more)",
     "45": "Horse NPC (Epona) / Fishing Rod Floater",
-    "48": "Horse & Lon Lon Milk Cart / Malon (Wayward Milk Stand)",
+    "48": "Horse & Lon Lon Milk Cart / Malon (Wayward Milk Stand) / Pack Peddler (Curio Merchant) (+5 more)",
     "57": "Zora Baby",
     "70": "Ganon Ball (Energy Volley / Fire Bat)",
     "82": "Collectible (Pineapple & Seashell / Meadow Blade / Rock Meat)",
@@ -4067,7 +4194,7 @@
     "0x25": "Village Dog (Stray) / Eon Dog (Abyss) / Village Dog (Richard's Dog)",
     "0x2C": "Goriya (Auto Palette) / Goriya Boomerang (Projectile) / Goriya (Red) (+4 more)",
     "0x2D": "Horse NPC (Epona) / Fishing Rod Floater",
-    "0x30": "Horse & Lon Lon Milk Cart / Malon (Wayward Milk Stand)",
+    "0x30": "Horse & Lon Lon Milk Cart / Malon (Wayward Milk Stand) / Pack Peddler (Curio Merchant) (+5 more)",
     "0x39": "Zora Baby",
     "0x46": "Ganon Ball (Energy Volley / Fire Bat)",
     "0x52": "Collectible (Pineapple & Seashell / Meadow Blade / Rock Meat)",

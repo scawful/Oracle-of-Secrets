@@ -45,6 +45,15 @@ incsrc "Sprites/NPCs/mask_salesman.asm"
 incsrc "Sprites/NPCs/windmill_guy.asm"
 %log_end("windmill_guy", !LOG_SPRITES)
 
+; Wayward Village <-> Loom Ranch Waves 1 & 2 ($30 traveling NPCs + quests,
+; $3D Ranch Girl Malon upgrade, $07 Sub $01 Wise Staff Elder upgrade,
+; WaywardTravel_Tick): owns Bank $34 slice $34B800-$34DFFF (pushpc/pullpc ->
+; 0 bytes in Bank $30, Bank $32, and Bank $2B). Included before bean_vendor.asm,
+; ranch_girl.asm, and punching_goron_gfx.asm so all !WAYWARD_* guards are active.
+%log_start("wayward_villager", !LOG_SPRITES)
+incsrc "Sprites/NPCs/wayward_villager.asm"
+%log_end("wayward_villager", !LOG_SPRITES)
+
 %log_start("village_elder", !LOG_SPRITES)
 incsrc "Sprites/NPCs/village_elder.asm"
 incsrc "Sprites/NPCs/bean_vendor.asm"
@@ -384,15 +393,6 @@ incsrc "Sprites/Bosses/arrghus.asm"
 %log_start("fortune_teller", !LOG_SPRITES)
 incsrc "Sprites/NPCs/fortune_teller.asm"
 %log_end("fortune_teller", !LOG_SPRITES)
-
-; Wayward Village <-> Loom Ranch Wave 1 traveling NPCs ($30 Horse & Milk Cart +
-; Malon Market, $3C Ranch Girl V2 Malon upgrade, WaywardTravel_Tick): owns Bank $34
-; slice $34B800-$34DFFF (pushpc/pullpc -> 0 bytes in Bank $32 and Bank $2B).
-; Included before ranch_girl.asm and punching_goron_gfx.asm so !WAYWARD_NPC_DRAW_MALON
-; and !WAYWARD_NPC_NMI_UPLOAD are defined for both integrations.
-%log_start("wayward_villager", !LOG_SPRITES)
-incsrc "Sprites/NPCs/wayward_villager.asm"
-%log_end("wayward_villager", !LOG_SPRITES)
 
 %log_start("ranch_girl", !LOG_SPRITES)
 incsrc "Sprites/NPCs/ranch_girl.asm"

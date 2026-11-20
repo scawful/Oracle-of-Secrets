@@ -1698,7 +1698,9 @@ Horse_RanchActorsSafe:
     LDA.w $0E20, X
     CMP.b #$2D : BEQ .next ; horse
     CMP.b #$2A : BEQ .next ; sweeper, BD
+    CMP.b #$30 : BEQ .next ; WaywardVillager / MilkCart (Slot 1, zero Epona conflict)
     CMP.b #$3C : BEQ .next ; kid, BD
+    CMP.b #$3D : BEQ .next ; RanchGirl / ChickenLady (Slot 1, zero Epona conflict)
     CMP.b #$74 : BEQ .next ; runner, C2 second half
     CMP.b #$0B : BEQ .next ; cucco
     CMP.b #$07 : BEQ .next ; pull switch
