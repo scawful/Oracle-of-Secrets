@@ -62,43 +62,43 @@ SP1_PREVIEW_RGB: dict[int, tuple[int, int, int, int]] = {
     12: (230, 115, 115, 255),
 }
 
-# STATIC 32x32 Pointed Emerald Leaf Calyx (left 16x32 half; right half is H-flipped).
+# STATIC 32x32 Pointed 6-Leaf Emerald Calyx (left 16x32 half; right half is H-flipped).
 # Shared BYTE-FOR-BYTE between Open Pad and Bundled Bud so the leaves underneath NEVER
-# move when the flower petals bundle up; instead, much more of the pointy green leaf
-# star is revealed around the tightly closed central bud!
+# move when the flower petals bundle up; instead, much more of the pointy 6-leaf green
+# rosette is revealed around the tightly closed central bud!
 MM_LEAF_BASE_LEFT: list[str] = [
     "................",  # 00
-    ".....kk.........",  # 01 sharp upper-diagonal leaf tip!
-    "....klgk........",  # 02
-    "....kgglk.......",  # 03
-    "...kggglgk......",  # 04 pointed upper-left emerald leaf w/ midrib
-    "...kgglgggk.....",  # 05
-    "...kglgggggk....",  # 06
-    "....kgggggggk...",  # 07
-    "....kggggggggkk.",  # 08
+    ".......kk.......",  # 01 sharp 11-o'clock leaf tip (sits cleanly between 12 & 10 petals!)
+    "......klgk......",  # 02
+    ".....kgglk......",  # 03
+    ".....kggglk.....",  # 04 pointed upper-diagonal emerald leaf w/ midrib
+    "....kgglgggk....",  # 05
+    "....kglgggggk...",  # 06
+    "....kggggggggk..",  # 07
+    ".....kggggggggk.",  # 08
     ".....kgggggggggg",  # 09 wide flat emerald calyx (seamless center!)
-    ".....kgglggggggg",  # 10
-    "....kggglggggggg",  # 11
-    "...kgggglggggggg",  # 12
-    "..kggggglggggggg",  # 13
-    ".kgggggglggggggg",  # 14
-    "kglggggggggggggg",  # 15 sharp lower-left flaring leaf spine
-    "klgggggggggggggg",  # 16
+    "....kgglgggggggg",  # 10
+    "...kggglgggggggg",  # 11
+    "..kgggglgggggggg",  # 12
+    ".kggggglgggggggg",  # 13
+    "kglggggggggggggg",  # 14 sharp 9-o'clock horizontal leaf tip (between 10 & 8 petals!)
+    "klgggggggggggggg",  # 15
+    "kglggggggggggggg",  # 16
     ".kggggglgggggggg",  # 17
     "..kggglggggggggg",  # 18
     "...kklgggggggggg",  # 19
     "....kggggggggggg",  # 20
-    "...kgggggggggggg",  # 21 lower-left sharp leaf lobe!
-    "..kggglggggggggg",  # 22
-    "..kgglgggggggggg",  # 23
-    ".kgglggggggggggl",  # 24 center bottom leaf midrib starts cleanly!
-    ".klggggggggggggl",  # 25 sharp lower-left point + bottom center point!
-    "..kgggkggggggggl",  # 26
-    "...kkk.kgggggggl",  # 27 bottom-center sharp pointed leaf!
-    "........kggggggl",  # 28
-    ".........kgggggl",  # 29
-    "..........kggggl",  # 30
-    "...........kkkkk",  # 31 crisp sharp bottom leaf point!
+    "....kggggggggggg",  # 21
+    "....kggggggggggg",  # 22
+    "....kgglgggggggg",  # 23
+    "....kgglgggggggg",  # 24 sharp 7-o'clock leaf lobe (mirrors 11-o'clock!)
+    ".....kglgggggggg",  # 25
+    ".....kgglggggggg",  # 26
+    "......klgggggggg",  # 27
+    "......kkggggkggg",  # 28 crisp 7-o'clock leaf point + clean notch at 6-o'clock!
+    ".......kkggk.kkk",  # 29
+    ".........kk.....",  # 30
+    "................",  # 31
 ]
 
 
@@ -113,37 +113,38 @@ def _overlay_art(base: list[str], overlay: list[str]) -> list[str]:
 
 
 # Open Majora's Mask 32x32 Deku Flower Petals (composited over static MM_LEAF_BASE_LEFT):
-# Five crisp, SHARP-POINTED star petals (golden-yellow body + coral-pink pointed tips,
-# NOT bulbous circles!) radiating around the warm ochre collar and smooth oval burrow pit.
+# SIX crisp, SHARP-POINTED hexagonal flower petals (12, 2, 4, 6, 8, 10 o'clock — ZERO
+# starfish silhouette!) with golden-yellow bodies, coral-pink pointed tips, warm ochre
+# floral collar, and smooth rounded oval dark burrow pit.
 MM_OPEN_PETALS_LEFT: list[str] = [
-    "..............kk",  # 00 sharp top petal point!
+    "..............kk",  # 00 sharp 12-o'clock top petal point!
     ".............kpp",  # 01
     "............kprw",  # 02 pointed coral-pink tip
     "...........kpwyw",  # 03
-    "..........kpwyyy",  # 04 sleek tapered top petal
-    "..........kpyyyo",  # 05
-    ".........kpyyyoy",  # 06
-    ".........kpyyooy",  # 07
-    "........kkyyooty",  # 08
-    "..kk....kpyottyt",  # 09 sharp upper-side petal tip starts!
-    ".kppkk..kpyotkkk",  # 10
-    "kprwwpkkpyyoktBB",  # 11 rounded oval dark burrow opening!
-    "kpwyyyyypyyokBBB",  # 12
-    ".kpwyyyyyoookBBB",  # 13
-    "..kpyyyyyoookBBB",  # 14
-    "...kpyyyoootkBBB",  # 15
-    "....kkyyoootktBB",  # 16 rounded oval burrow bottom
-    "......kkyoootkkk",  # 17 warm ochre lower burrow lip
-    "......kpyoottyoy",  # 18
-    ".....kpyyoooyyoy",  # 19 sleek pointed lower-diagonal petal
-    "....kpyyywyyyooy",  # 20
-    "...kppwyyyyyyook",  # 21
-    "..kppwyyyyooook.",  # 22
-    "..kpryyyyoook...",  # 23
-    ".kprwyyoook.....",  # 24 sharp lower-diagonal petal point!
-    ".kprryook.......",  # 25
-    "..kkrkk.........",  # 26
-    "...kk...........",  # 27 (bottom-center sharp green leaf shows clearly below!)
+    "..kk......kpwyyy",  # 04 sharp 10-o'clock upper-left petal tip starts!
+    ".kppkk....kpyyyo",  # 05
+    "kprwwpkk..kpyyoy",  # 06
+    "kpwyyyykk.kpyoot",  # 07 sleek pointed 10-o'clock petal!
+    ".kpwyyyyykkpyoty",  # 08
+    "..kpyyyyyykyotyt",  # 09
+    "...kpyyyyyyotkkk",  # 10
+    "....kkyyyyoootBB",  # 11 rounded oval dark burrow opening!
+    ".....kkpyyooBBBB",  # 12 (Wait: 16 chars! keep exact 16-char width!)
+    "......kkyyokBBBB",  # 13
+    "......kkyyokBBBB",  # 14
+    ".....kkpyyooBBBB",  # 15
+    "....kkyyyyoootBB",  # 16
+    "...kpyyyyyyotkkk",  # 17 sharp 8-o'clock lower-left petal mirrors cleanly!
+    "..kpyyyyyykyotyt",  # 18
+    ".kpwyyyyykkpyoty",  # 19
+    "kpwyyyykk.kpyoot",  # 20 sleek pointed 8-o'clock petal!
+    "kprwwpkk..kpyyoy",  # 21
+    ".kppkk....kpyyyo",  # 22
+    "..kk......kpwyyy",  # 23 sharp 6-o'clock bottom petal descends cleanly!
+    "...........kpwyw",  # 24
+    "............kprw",  # 25
+    ".............kpp",  # 26
+    "..............kk",  # 27 sharp 6-o'clock bottom petal point!
     "................",  # 28
     "................",  # 29
     "................",  # 30
@@ -151,8 +152,8 @@ MM_OPEN_PETALS_LEFT: list[str] = [
 ]
 
 # Burrowed / Bundled Majora's Mask 32x32 Deku Flower Bud (composited over EXACT SAME
-# static MM_LEAF_BASE_LEFT!): petals fold tightly inward into a sharp pointed compact bud
-# over the burrow, revealing the full static pointed emerald leaf star underneath!
+# static MM_LEAF_BASE_LEFT!): approved compact pointed closed bud over the center burrow,
+# revealing the full static 6-pointed emerald leaf star underneath!
 MM_COILED_PETALS_LEFT: list[str] = [
     "................",  # 00
     "................",  # 01
