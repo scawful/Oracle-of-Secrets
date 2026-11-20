@@ -22,9 +22,15 @@
 ;         streamed in TWO contiguous 128 B NMI bursts (256 B total), preserving
 ;         vanilla LinkOAM_DrawShadow & grass/water ripples, hiding Shield, and
 ;         auto-restoring native Link Head+Body via vanilla NMI ($008A0C) on end.
-;       * Runs natively inside LinkState_Default ($5D == $00) so ALL vanilla
-;         collision (walls, ledges, pits, water, doors, knockback, cutscenes)
-;         is 100% preserved; 2 consecutive blocked frames cleanly abort the roll.
+;       * Native collision inside LinkState_Default ($5D == $00) preserves all
+;         walls, ledges, pits, water, doors, knockback, and cutscenes.
+;       * Wall/Tree Bonk Mini-Recoil (State = 4): 2 consecutive blocked frames
+;         during active roll trigger vanilla Prepare_ApplyRumbleToSprites ($0680FA)
+;         to shake apples/bees/fairies out of Overworld trees, a gentle 5-frame
+;         micro screen-shake via AncillaAdd_DashTremor ($0993F3), classic bonk
+;         thud SFX3.$03, and a compact 8-frame (~7 px) backward mini-recoil
+;         with a subtle 2->1->0 px bump-hop while staying facing the obstacle
+;         (and cleanly aborting if a rear wall blocks recoil!).
 ;   - Holding A >= 12 frames (with Pegasus Boots $7EF379 & #$04):
 ;       * Quiet 11-frame tap-detect window before run-in-place begins.
 ;       * Frame 12 enters vanilla Link_PerformDash ($07B281) with tuned charge
@@ -43,11 +49,20 @@
 !TAP_ROLL_BOOTS_CHARGE   = $22    ; 34f charge after 11f window = 46f total (+14f vs vanilla 32f)
 !TAP_ROLL_ACTIVE_FRAMES  = 18     ; 6 authentic roll poses x 3 frames
 !TAP_ROLL_RECOVER_FRAMES = 6      ; 1 landing kneel pose x 6 frames
+!TAP_ROLL_BONK_FRAMES    = 8      ; gentle wall/tree bonk mini-recoil duration (~7 px total)
+!TAP_ROLL_BONK_SHAKE     = 5      ; trimmed micro screen-shake frames (vs vanilla Boots 16f)
 !TAP_ROLL_SPEED          = $24    ; 2.25 px/f (1.50x normal walk $18)
 !TAP_ROLL_RECOVER_SPEED  = $0C    ; 0.75 px/f brief landing kneel settle
+!TAP_ROLL_BONK_SPEED_HI  = $10    ; 1.00 px/f first 4f of bonk mini-recoil (4.0 px)
+!TAP_ROLL_BONK_SPEED_LO  = $0C    ; 0.75 px/f last  4f of bonk mini-recoil (3.0 px -> 7.0 px total)
 !TAP_ROLL_SLOSH_SPEED    = $1B    ; 1.69 px/f in shallow water / tall grass ($0351)
 !TAP_ROLL_SLOSH_RECOVER  = $0A    ; 0.625 px/f kneel settle in shallow water / grass
+!TAP_ROLL_BONK_SLOSH_HI  = $0E    ; 0.875 px/f bonk mini-recoil in shallow water/grass
+!TAP_ROLL_BONK_SLOSH_LO  = $0A    ; 0.625 px/f bonk mini-recoil settle in shallow water/grass
 !TAP_ROLL_SFX            = $21    ; SFX2.$21 agile hop/tumble whoosh
+!TAP_ROLL_BONK_SFX       = $03    ; SFX3.$03 classic ALTTP wall/tree bonk thud
+!TAP_ROLL_APPLY_RUMBLE   = $0680FA ; vanilla Prepare_ApplyRumbleToSprites (shakes OW tree apples/bees/fairies)
+!TAP_ROLL_ADD_TREMOR     = $0993F3 ; vanilla AncillaAdd_DashTremor (ANCILLA 1D micro screen-shake)
 !TAP_ROLL_FRAME_COUNT    = 21     ; 3 dirs (Down 0..6, Side 7..13, Up 14..20) x 7 poses
 
 ; Fallback transient WRAM equates for standalone assembly fixtures
@@ -89,6 +104,8 @@ pushpc
 org $079C36 ; @hook module=Items name=TapRoll_OnAPressHook kind=jsl target=TapRoll_OnAPressHook expected_m=8 expected_x=8 protected_size=5
   assert read4($079C36) == $6C8E14F0 && read1($079C3A) == $03, "Expected Link_HandleAPress BEQ .no_a_press : STX $036C at $079C36"
   assert read1($078020) == $6B, "Expected Bank $07 RTL trampoline at $078020"
+  assert read4(!TAP_ROLL_APPLY_RUMBLE) == $A5AB4B8B, "Expected Prepare_ApplyRumbleToSprites at $0680FA"
+  assert read4(!TAP_ROLL_ADD_TREMOR)   == $20AB4B8B, "Expected AncillaAdd_DashTremor at $0993F3"
   JSL TapRoll_OnAPressHook
   NOP
 assert pc() == $079C3B
@@ -279,8 +296,8 @@ TapRoll_OnAPressHook:
 TapRoll_ComputeFrame:
 {
   PHX
-  LDA.l TapRoll_State : CMP.b #$03 : BNE .active_phase
-    LDA.b #$06 : PHA                  ; State 3 = pose 6 (one-knee landing settle)
+  LDA.l TapRoll_State : CMP.b #$03 : BCC .active_phase
+    LDA.b #$06 : PHA                  ; State 3 (recover) & State 4 (bonk recoil) = pose 6 (kneel)
     BRA .add_dir
   .active_phase
   ; elapsed = !TAP_ROLL_ACTIVE_FRAMES - Timer (clamped 0..17 -> pose 0..5)
@@ -315,7 +332,8 @@ TapRoll_IsActive:
   LDA.l TapRoll_Timer  : BEQ .inactive
   LDA.l TapRoll_State
   CMP.b #$02 : BEQ .chk_ctx
-  CMP.b #$03 : BNE .inactive
+  CMP.b #$03 : BEQ .chk_ctx
+  CMP.b #$04 : BNE .inactive
   .chk_ctx
   JSR TapRoll_ActiveEligible : BCC .inactive
   REP #$20 : PLA : PLP : SEC : RTL
@@ -338,8 +356,9 @@ TapRoll_FrameTick:
   LDA.l TapRoll_State : BEQ .idle
   CMP.b #$01 : BEQ .state_arming
   CMP.b #$02 : BNE + : BRL .state_active : +
-  CMP.b #$03 : BNE .clear_and_exit
-  BRL .state_recover
+  CMP.b #$03 : BNE + : BRL .state_recover : +
+  CMP.b #$04 : BNE .clear_and_exit
+  BRL .state_bonk
 
   .idle
   LDA.l TapRoll_Active : BEQ .done_jmp
@@ -397,17 +416,17 @@ TapRoll_FrameTick:
   ; --- STATE 2: Active Minish Cap Forward Roll (18 frames) ---
   .state_active
   LDA.b $10 : CMP.b #$0E : BNE .active_live
-    JSR TapRoll_ActiveEligible : BCC .clear_jmp
+    JSR TapRoll_ActiveEligible : BCS + : BRL .clear_and_exit : +
     BRL .done                         ; frozen cleanly during safe pause overlay
   .active_live
-  JSR TapRoll_ActiveEligible : BCC .clear_jmp
+  JSR TapRoll_ActiveEligible : BCS + : BRL .clear_and_exit : +
 
-  ; Solid wall collision detector: if vanilla collision held Link at identical (X,Y)
-  ; for 2 consecutive active-roll frames, abort roll cleanly so Link stops at the wall!
+  ; Solid wall/tree collision detector: if vanilla collision held Link at identical (X,Y)
+  ; for 2 consecutive active-roll frames, trigger gentle wall/tree bonk mini-recoil + apple shake!
   LDA.b $22 : CMP.l TapRoll_PrevX : BNE .moved
   LDA.b $20 : CMP.l TapRoll_PrevY : BNE .moved
     LDA.l TapRoll_StallCount : INC A : STA.l TapRoll_StallCount
-    CMP.b #$02 : BCS .clear_jmp
+    CMP.b #$02 : BCS .enter_bonk
     BRA .tick_active_timer
   .moved
   LDA.b $22 : STA.l TapRoll_PrevX
@@ -418,14 +437,42 @@ TapRoll_FrameTick:
   LDA.l TapRoll_Timer : DEC A : STA.l TapRoll_Timer : BEQ .enter_recover
   JSR TapRoll_ComputeFrame
   LDA.b #$01 : STA.l TapRoll_Active
-  BRA .apply_roll_controls
+  BRL .apply_roll_controls
 
   .enter_recover
   LDA.b #$03 : STA.l TapRoll_State
   LDA.b #!TAP_ROLL_RECOVER_FRAMES : STA.l TapRoll_Timer
   JSR TapRoll_ComputeFrame            ; pose 6 = one-knee landing settle
   LDA.b #$01 : STA.l TapRoll_Active
-  BRA .apply_roll_controls
+  BRL .apply_roll_controls
+
+  .enter_bonk
+  ; Transition cleanly into State 4 (8-frame ~7 px gentle backward mini-recoil)
+  LDA.b #$04 : STA.l TapRoll_State
+  LDA.b #!TAP_ROLL_BONK_FRAMES : STA.l TapRoll_Timer
+  LDA.b $22 : STA.l TapRoll_PrevX
+  LDA.b $20 : STA.l TapRoll_PrevY
+  LDA.b #$00 : STA.l TapRoll_StallCount
+  LDA.l TapRoll_Dir : AND.b #$06 : STA.b $2F
+  JSR TapRoll_ComputeFrame            ; pose 6 = braced recoil kneel facing obstacle
+  LDA.b #$01 : STA.l TapRoll_Active
+
+  ; 1. Trigger vanilla Overworld tree/bonk sprite shake (apples, bees, fairies, bonk items)
+  JSL !TAP_ROLL_APPLY_RUMBLE
+
+  ; 2. Trigger gentle 5-frame micro screen-shake via vanilla Ancilla1D_ScreenShake
+  LDY.b #$01 : LDA.b #$1D
+  JSL !TAP_ROLL_ADD_TREMOR : BCS .bonk_sfx
+    LDA.b #!TAP_ROLL_BONK_SHAKE : STA.l $7E0C5E, X
+
+  .bonk_sfx
+  ; 3. Queue classic ALTTP bonk thud SFX3.$03 (preserving secret chime $1B / $32 like RepelDash)
+  LDA.l $7E012F : AND.b #$3F
+  CMP.b #$1B : BEQ .bonk_controls_jmp
+  CMP.b #$32 : BEQ .bonk_controls_jmp
+    LDA.b #!TAP_ROLL_BONK_SFX : STA.l $7E012F
+  .bonk_controls_jmp
+  BRL .apply_bonk_controls
 
   .clear_jmp
   BRL .clear_and_exit
@@ -434,13 +481,51 @@ TapRoll_FrameTick:
   .state_recover
   LDA.b $10 : CMP.b #$0E : BNE .recover_live
     JSR TapRoll_ActiveEligible : BCC .clear_jmp
-    BRA .done
+    BRL .done
   .recover_live
   JSR TapRoll_ActiveEligible : BCC .clear_jmp
 
   LDA.l TapRoll_Timer : DEC A : STA.l TapRoll_Timer : BEQ .clear_jmp
   JSR TapRoll_ComputeFrame            ; keep pose 6 (kneel)
   LDA.b #$01 : STA.l TapRoll_Active
+  BRA .apply_roll_controls
+
+  ; --- STATE 4: Wall/Tree Bonk Gentle Mini-Recoil (8 frames, ~7 px backward) ---
+  .state_bonk
+  LDA.b $10 : CMP.b #$0E : BNE .bonk_live
+    JSR TapRoll_ActiveEligible : BCC .clear_jmp
+    BRL .done
+  .bonk_live
+  JSR TapRoll_ActiveEligible : BCC .clear_jmp
+
+  ; Rear-wall collision safety: if Link is blocked behind him for 2 consecutive recoil frames,
+  ; stop recoil cleanly facing the obstacle (never clip into rear walls!)
+  LDA.b $22 : CMP.l TapRoll_PrevX : BNE .bonk_moved
+  LDA.b $20 : CMP.l TapRoll_PrevY : BNE .bonk_moved
+    LDA.l TapRoll_StallCount : INC A : STA.l TapRoll_StallCount
+    CMP.b #$02 : BCS .bonk_finish
+    BRA .tick_bonk_timer
+  .bonk_moved
+  LDA.b $22 : STA.l TapRoll_PrevX
+  LDA.b $20 : STA.l TapRoll_PrevY
+  LDA.b #$00 : STA.l TapRoll_StallCount
+
+  .tick_bonk_timer
+  LDA.l TapRoll_Timer : DEC A : STA.l TapRoll_Timer : BEQ .bonk_finish
+  JSR TapRoll_ComputeFrame            ; keep pose 6 (kneel)
+  LDA.b #$01 : STA.l TapRoll_Active
+
+  ; Feed OPPOSITE D-pad vector into native collision while preserving visual facing ($2F = TapRoll_Dir)
+  .apply_bonk_controls
+  LDA.l TapRoll_Dir : AND.b #$06 : STA.b $2F
+  LSR A : TAX
+  LDA.l TapRoll_OppositeBit, X : STA.b $00
+  BRA .write_roll_inputs
+
+  .bonk_finish
+  ; Restore Link's original obstacle-facing direction on clean recoil end
+  LDA.l TapRoll_Dir : AND.b #$06 : STA.b $2F
+  BRL .clear_and_exit
 
   ; Lock facing + forward D-pad vector into vanilla LinkState_Default movement & collision,
   ; and mask B/Y/A/X/L/R while keeping Start/Select ($30) responsive for pausing.
@@ -448,6 +533,8 @@ TapRoll_FrameTick:
   LDA.l TapRoll_Dir : AND.b #$06 : STA.b $2F
   LSR A : TAX
   LDA.l TapRoll_FacingBit, X : STA.b $00
+
+  .write_roll_inputs
   LDA.b $F0 : AND.b #$30 : ORA.b $00 : STA.b $F0
   LDA.b $F4 : AND.b #$30 : STA.b $F4
   LDA.b $F2 : AND.b #$0F : STA.b $F2
@@ -469,16 +556,30 @@ TapRoll_GetSubVel:
   CPX.b #$00 : BEQ .ground
   CPX.b #$0C : BNE .vanilla
     ; Shallow water / tall grass ($0351)
-    LDA.l TapRoll_State : CMP.b #$03 : BEQ .slosh_recover
+    LDA.l TapRoll_State
+    CMP.b #$04 : BEQ .slosh_bonk
+    CMP.b #$03 : BEQ .slosh_recover
       LDA.b #!TAP_ROLL_SLOSH_SPEED : CLC : RTL
     .slosh_recover
     LDA.b #!TAP_ROLL_SLOSH_RECOVER : CLC : RTL
+    .slosh_bonk
+    LDA.l TapRoll_Timer : CMP.b #$05 : BCC .slosh_bonk_lo
+      LDA.b #!TAP_ROLL_BONK_SLOSH_HI : CLC : RTL
+    .slosh_bonk_lo
+    LDA.b #!TAP_ROLL_BONK_SLOSH_LO : CLC : RTL
 
   .ground
-  LDA.l TapRoll_State : CMP.b #$03 : BEQ .ground_recover
+  LDA.l TapRoll_State
+  CMP.b #$04 : BEQ .ground_bonk
+  CMP.b #$03 : BEQ .ground_recover
     LDA.b #!TAP_ROLL_SPEED : CLC : RTL
   .ground_recover
   LDA.b #!TAP_ROLL_RECOVER_SPEED : CLC : RTL
+  .ground_bonk
+  LDA.l TapRoll_Timer : CMP.b #$05 : BCC .ground_bonk_lo
+    LDA.b #!TAP_ROLL_BONK_SPEED_HI : CLC : RTL
+  .ground_bonk_lo
+  LDA.b #!TAP_ROLL_BONK_SPEED_LO : CLC : RTL
 
   .vanilla
   LDA.l $87E227, X                    ; vanilla SubVelocityValues, X
@@ -520,14 +621,25 @@ TapRoll_DrawPose:
     STA.w $0A21, X
     BRL .finish_oam
   .visible
+  TXY                                 ; preserve Link Head OAM slot offset in Y
 
   ; Grounded base 16-bit screen origin:
   ;   BaseSX16 ($0A/$0B) = $22 - $E2
-  ;   BaseSY16 ($06/$07) = $20 - $E8
+  ;   BaseSY16 ($06/$07) = $20 - $E8 (minus 2->1->0 px tiny bump-hop during State 4 bonk)
   REP #$20
   LDA.b $22 : SEC : SBC.b $E2 : STA.b $0A
   LDA.b $20 : SEC : SBC.b $E8 : STA.b $06
   SEP #$20
+
+  LDA.l TapRoll_State : CMP.b #$04 : BNE .no_bonk_hop
+    LDA.l TapRoll_Timer : CMP.b #(!TAP_ROLL_BONK_FRAMES+1) : BCC +
+      LDA.b #!TAP_ROLL_BONK_FRAMES
+    +
+    REP #$20 : AND.w #$00FF : TAX
+    LDA.l TapRoll_BonkHopY, X : AND.w #$00FF : STA.b $0E
+    LDA.b $06 : SEC : SBC.b $0E : STA.b $06
+    SEP #$20
+  .no_bonk_hop
 
   ; Attribute byte ($0C) = BG priority ($65) | SP-7 ($0347) | H-flip ($40 if Right $06)
   LDA.b $65 : ORA.w $0347
@@ -539,8 +651,7 @@ TapRoll_DrawPose:
   .store_attr
   STA.b $0C
 
-  ; Validated frame index (0..20) -> X (16-bit, hi=0); keep OAM byte offset in Y!
-  TXY
+  ; Validated frame index (0..20) -> X (16-bit, hi=0); OAM byte offset remains in Y!
   LDA.l TapRoll_Frame : CMP.b #!TAP_ROLL_FRAME_COUNT : BCC +
     LDA.b #$00
   +
@@ -708,6 +819,15 @@ TapRoll_DirBase:
 ; D-pad bit ($F0 low nibble) by (TapRoll_Dir >> 1): 0=Up($08), 1=Down($04), 2=Left($02), 3=Right($01)
 TapRoll_FacingBit:
   db $08, $04, $02, $01
+
+; Opposite D-pad bit for State 4 bonk mini-recoil: 0=Up->Down($04), 1=Down->Up($08), 2=Left->Right($01), 3=Right->Left($02)
+TapRoll_OppositeBit:
+  db $04, $08, $01, $02
+
+; Subtle 2->1->0 px vertical bump-hop visual lift by State 4 TapRoll_Timer (0..8)
+TapRoll_BonkHopY:
+  db 0, 0, 0, 0, 0, 1, 1, 2, 2
+assert pc()-TapRoll_BonkHopY == !TAP_ROLL_BONK_FRAMES+1, "TapRoll_BonkHopY length mismatch"
 
 ; Per-frame signed 8-bit OAM offsets relative to (LinkSX, LinkSY).
 ; Must match RollFrameSpec.oam_offsets in Scripts/Generate/build_roll_art.py!

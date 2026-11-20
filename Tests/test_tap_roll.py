@@ -76,11 +76,18 @@ TAP_WINDOW = 11
 TAP_BOOTS_CHARGE = 0x22
 TAP_ACTIVE_FRAMES = 18
 TAP_RECOVER_FRAMES = 6
+TAP_BONK_FRAMES = 8
+TAP_BONK_SHAKE = 5
 TAP_SPEED = 0x24
 TAP_RECOVER_SPEED = 0x0C
+TAP_BONK_SPEED_HI = 0x10
+TAP_BONK_SPEED_LO = 0x0C
 TAP_SLOSH_SPEED = 0x1B
 TAP_SLOSH_RECOVER = 0x0A
+TAP_BONK_SLOSH_HI = 0x0E
+TAP_BONK_SLOSH_LO = 0x0A
 TAP_SFX = 0x21
+TAP_BONK_SFX = 0x03
 
 FEATHER_MARKER = 0x7FF3F4
 FEATHER_ACTIVE = 0x7FF3F9
@@ -144,6 +151,8 @@ def _assemble_tap_roll_rom(folder: Path) -> tuple[bytes, dict[str, int]]:
     # Preimages asserted by Items/tap_roll.asm
     put_rom(0x079C36, bytes.fromhex("F0 14 8E 6C 03"))
     put_rom(0x078020, bytes.fromhex("6B"))  # vanilla Bank $07 RTL trampoline
+    put_rom(0x0680FA, bytes.fromhex("8B 4B AB A5"))  # vanilla Prepare_ApplyRumbleToSprites
+    put_rom(0x0993F3, bytes.fromhex("8B 4B AB 20"))  # vanilla AncillaAdd_DashTremor
 
     # Vanilla SubVelocityValues at $07E227 (mirrored at $87E227)
     put_rom(
@@ -328,6 +337,39 @@ org ${STUB_FINAL_ADJ:06X}
   SEP #$30
   LDA.b #$01 : STA.l $7E1F91 ; Test_PoseCustomFlag
   RTL
+
+; Observable harness stubs for vanilla Prepare_ApplyRumbleToSprites ($0680FA) &
+; AncillaAdd_DashTremor ($0993F3) installed AFTER Items/tap_roll.asm asserts their preimages.
+org $0680FA
+Test_Prepare_ApplyRumbleToSprites:
+  PHB : PHK : PLB
+  LDA.l $7E1F96 : INC A : STA.l $7E1F96 ; Test_RumbleCallCount
+  LDA.b $2F : STA.l $7E1F97             ; Test_RumbleFacing
+  ; Simulate vanilla ApplyRumbleToSprites popping an Overworld tree apple in slot 0 ($0CAA=$02, $0E90=1)
+  LDA.w $0CAA : AND.b #$02 : BEQ .no_apple
+  LDA.w $0E90 : BEQ .no_apple
+    STZ.w $0E90
+    LDA.b #$30 : STA.w $0F80            ; apple hops out of tree!
+    LDA.b #$10 : STA.w $0D50
+    LDA.b #$30 : STA.w $0EE0
+    LDA.b #$FF : STA.w $0B58
+    LDA.b #$30 : STA.w $012F            ; vanilla SFX3.$30 (overwritten by SFX3.$03 unless $1B/$32)
+  .no_apple
+  PLB
+  RTL
+
+org $0993F3
+Test_AncillaAdd_DashTremor:
+  PHB : PHK : PLB
+  STA.l $7E1F9A                         ; Test_TremorArgA (expect $1D)
+  TYA : STA.l $7E1F9B                   ; Test_TremorArgY (expect $01)
+  LDA.l $7E1F98 : INC A : STA.l $7E1F98 ; Test_TremorCallCount
+  LDA.l $7E1F99 : BNE .full             ; Test_TremorForceFull -> return C=1
+    LDX.b #$02                          ; allocate ancilla slot 2
+    LDA.b #$10 : STA.w $0C5E, X         ; vanilla 16-frame charge before TapRoll trims to 5f!
+    PLB : CLC : RTL
+  .full
+  PLB : SEC : RTL
 """
     )
 
@@ -927,6 +969,184 @@ class TapRollTests(unittest.TestCase):
         f_ep.put(0x7E02B2, 0x09)
         self.assertEqual(f_ep.query_subvel(0x00), 0x33, "Epona HorseSpeed_GetSubVel must stay intact")
 
+    def test_wall_tree_bonk_mini_recoil_apple_shake_and_rear_wall(self) -> None:
+        raw_art = (ROOT / "Data/graphics/link/tap_roll.4bpp").read_bytes()
+        # (facing_dir, dir_base, opp_dpad_bit, expect_hflip, recoil_dx_sign, recoil_dy_sign)
+        cases = [
+            (0x00, 14, 0x04, False,  0,  1),  # Up -> recoils Down (+Y)
+            (0x02,  0, 0x08, False,  0, -1),  # Down -> recoils Up (-Y)
+            (0x04,  7, 0x01, False,  1,  0),  # Left -> recoils Right (+X)
+            (0x06,  7, 0x02, True,  -1,  0),  # Right -> recoils Left (-X)
+        ]
+
+        expected_hop_y = [2, 2, 1, 1, 0, 0, 0, 0]  # Timer 8,7,6,5,4,3,2,1
+
+        for direction, dir_base, opp_bit, expect_hflip, rdx, rdy in cases:
+            with self.subTest(direction=direction):
+                f = self.make_fixture()
+                f.reset_mc_human(direction=direction, boots=True)
+                # Stage an Overworld bonkable tree apple in sprite slot 0 ($0CAA=$02, $0E90=$01)
+                f.put(0x7E0CAA, 0x02)
+                f.put(0x7E0E90, 0x01)
+                f.put(0x7E0F80, 0x00)
+
+                # Launch roll
+                f.press_a_hook(action_x=0x02, ability_a=0x04)
+                f.put(0x7E00F2, 0x00)
+                f.tick_roll()
+                self.assertEqual(f.ram[0x10000 + (TAP_STATE & 0xFFFF)], 2)
+
+                # Move 2 clean frames forward -> StallCount remains 0, no bonk!
+                for _ in range(2):
+                    f.put(0x7E0022, (f.ram[0x0022] - 2 * rdx) & 0xFF)
+                    f.put(0x7E0020, (f.ram[0x0020] - 2 * rdy) & 0xFF)
+                    f.tick_roll()
+                    self.assertEqual(f.ram[0x10000 + (TAP_STATE & 0xFFFF)], 2)
+                    self.assertEqual(f.ram[0x10000 + (TAP_STALL & 0xFFFF)], 0)
+                    self.assertEqual(f.ram[0x1F96], 0)
+
+                bonk_x0 = (f.ram[0x0023] << 8) | f.ram[0x0022]
+                bonk_y0 = (f.ram[0x0021] << 8) | f.ram[0x0020]
+
+                # 1st blocked frame -> StallCount=1, still State 2 (no false bonk)
+                f.tick_roll()
+                self.assertEqual(f.ram[0x10000 + (TAP_STATE & 0xFFFF)], 2)
+                self.assertEqual(f.ram[0x10000 + (TAP_STALL & 0xFFFF)], 1)
+                self.assertEqual(f.ram[0x1F96], 0)
+
+                # 2nd blocked frame -> BONK IMPACT! State 2 -> 4!
+                f.tick_roll()
+                self.assertEqual(f.ram[0x10000 + (TAP_STATE & 0xFFFF)], 4)
+                self.assertEqual(f.ram[0x10000 + (TAP_TIMER & 0xFFFF)], TAP_BONK_FRAMES)
+                self.assertEqual(f.ram[0x10000 + (TAP_ACTIVE & 0xFFFF)], 1)
+                self.assertEqual(f.ram[0x10000 + (TAP_FRAME & 0xFFFF)], dir_base + 6)
+                # Vanilla tree-apple shake fired ONCE with exact facing and popped slot 0 apple!
+                self.assertEqual(f.ram[0x1F96], 1, "Prepare_ApplyRumbleToSprites must fire once on bonk")
+                self.assertEqual(f.ram[0x1F97], direction)
+                self.assertEqual(f.ram[0x0E90], 0x00, "Tree apple must be shaken loose ($0E90->0)")
+                self.assertEqual(f.ram[0x0F80], 0x30, "Tree apple must pop upward ($0F80=$30)")
+                # Micro screen-shake fired ONCE with ANCILLA 1D (Y=1) and trimmed from $10 to 5f!
+                self.assertEqual(f.ram[0x1F98], 1, "AncillaAdd_DashTremor must fire once on bonk")
+                self.assertEqual(f.ram[0x1F9A], 0x1D)
+                self.assertEqual(f.ram[0x1F9B], 0x01)
+                self.assertEqual(f.ram[0x0C5E + 2], TAP_BONK_SHAKE, "DashTremor timer must be trimmed to 5f")
+                # Classic ALTTP bonk thud SFX3.$03 queued
+                self.assertEqual(f.ram[0x012F], TAP_BONK_SFX)
+
+                # Simulate all 8 frames of State 4 bonk mini-recoil with exact 1/16 subpixel integration!
+                sub_accum = 0
+                total_px = 0
+                for step in range(TAP_BONK_FRAMES):
+                    if step > 0:
+                        f.tick_roll()
+
+                    self.assertEqual(f.ram[0x10000 + (TAP_STATE & 0xFFFF)], 4)
+                    self.assertEqual(f.ram[0x10000 + (TAP_TIMER & 0xFFFF)], TAP_BONK_FRAMES - step)
+                    self.assertEqual(f.ram[0x002F], direction, "Link must keep facing the obstacle during recoil")
+                    self.assertEqual(f.ram[0x00F0] & 0x0F, opp_bit, "Recoil must feed OPPOSITE D-pad bit into collision")
+
+                    # Check exact ground + shallow-water sub-velocities
+                    vel = f.query_subvel(0x00)
+                    slosh_vel = f.query_subvel(0x0C)
+                    if step < 4:
+                        self.assertEqual(vel, TAP_BONK_SPEED_HI)
+                        self.assertEqual(slosh_vel, TAP_BONK_SLOSH_HI)
+                    else:
+                        self.assertEqual(vel, TAP_BONK_SPEED_LO)
+                        self.assertEqual(slosh_vel, TAP_BONK_SLOSH_LO)
+
+                    # Verify DrawPose renders kneel pose 6 with exact 2->1->0 px bump-hop lift & shadow intact
+                    vanilla_hit, custom_hit = f.draw_pose_hook()
+                    self.assertFalse(vanilla_hit)
+                    self.assertTrue(custom_hit)
+                    self.assertEqual(list(f.ram[0x081C:0x0820]), [0x70, 0x72, 0x28, 0x24])
+                    spec = roll_art.ALL_FRAMES[dir_base + 6]
+                    dx0, dy0, dx1, dy1 = spec.oam_offsets
+                    if expect_hflip:
+                        dx0, dx1 = -dx0, -dx1
+                    cur_x = (f.ram[0x0023] << 8) | f.ram[0x0022]
+                    cur_y = (f.ram[0x0021] << 8) | f.ram[0x0020]
+                    base_sx = cur_x - 0x0110
+                    base_sy = cur_y - 0x0120 - expected_hop_y[step]
+                    self.assertEqual(f.ram[0x0820], (base_sx + dx0) & 0xFF)
+                    self.assertEqual(f.ram[0x0821], (base_sy + dy0) & 0xFF)
+                    self.assertEqual(f.ram[0x0824], (base_sx + dx1) & 0xFF)
+                    self.assertEqual(f.ram[0x0825], (base_sy + dy1) & 0xFF)
+
+                    # NMI VRAM upload bit-exact and zero dropable clobber
+                    dmas = f.run_nmi_upload()
+                    self.assertEqual(len(dmas), 2)
+                    art_slice = raw_art[(dir_base + 6) * 256 : (dir_base + 7) * 256]
+                    self.assertEqual(bytes(f.vram[0x8000:0x8080]), art_slice[0:128])
+                    self.assertEqual(bytes(f.vram[0x8200:0x8280]), art_slice[128:256])
+                    f.assert_protected_vram_untouched()
+
+                    # Advance Link backward by fixed-point vel / 16 (and simulate vanilla turning $2F backward!)
+                    sub_accum += vel
+                    step_px = sub_accum >> 4
+                    sub_accum &= 0x0F
+                    total_px += step_px
+                    new_x = cur_x + rdx * step_px
+                    new_y = cur_y + rdy * step_px
+                    f.put(0x7E0022, new_x & 0xFF)
+                    f.put(0x7E0023, (new_x >> 8) & 0xFF)
+                    f.put(0x7E0020, new_y & 0xFF)
+                    f.put(0x7E0021, (new_y >> 8) & 0xFF)
+                    f.put(0x7E002F, direction ^ 0x02)  # even if moving anim turned $2F, next tick restores it!
+
+                # Exact gentle mini-recoil distance: 7 px (strictly 6..8 px, <= 10 px, NOT Boots' 24-36 px!)
+                end_x = (f.ram[0x0023] << 8) | f.ram[0x0022]
+                end_y = (f.ram[0x0021] << 8) | f.ram[0x0020]
+                self.assertEqual(total_px, 7)
+                self.assertEqual(end_x - bonk_x0, rdx * 7)
+                self.assertEqual(end_y - bonk_y0, rdy * 7)
+                self.assertLessEqual(total_px, 10)
+
+                # Frame 9 (Timer 1->0): cleanly restores State=0, Active=0, facing obstacle, vanilla speed & pose!
+                f.tick_roll()
+                self.assertEqual(f.ram[0x10000 + (TAP_STATE & 0xFFFF)], 0)
+                self.assertEqual(f.ram[0x10000 + (TAP_ACTIVE & 0xFFFF)], 0)
+                self.assertEqual(f.ram[0x002F], direction, "Must finish facing the obstacle, never spun 180 deg")
+                self.assertEqual(f.query_subvel(0x00), 0x18)
+                vanilla_hit, custom_hit = f.draw_pose_hook()
+                self.assertTrue(vanilla_hit)
+                self.assertFalse(custom_hit)
+                self.assertEqual(f.run_nmi_upload(), [])
+
+        # Rear-wall safety: if blocked behind Link for 2 consecutive frames during State 4, abort cleanly!
+        f_rear = self.make_fixture()
+        f_rear.reset_mc_human(direction=0x06, boots=True)
+        f_rear.press_a_hook(action_x=0x02, ability_a=0x04)
+        f_rear.put(0x7E00F2, 0x00)
+        f_rear.tick_roll()
+        f_rear.tick_roll()  # Stall 1
+        f_rear.tick_roll()  # Stall 2 -> State 4 bonk!
+        self.assertEqual(f_rear.ram[0x10000 + (TAP_STATE & 0xFFFF)], 4)
+        # Rear wall holds Link stationary on recoil frame 1 & frame 2
+        f_rear.tick_roll()  # Rear Stall 1
+        self.assertEqual(f_rear.ram[0x10000 + (TAP_STATE & 0xFFFF)], 4)
+        self.assertEqual(f_rear.ram[0x10000 + (TAP_STALL & 0xFFFF)], 1)
+        f_rear.tick_roll()  # Rear Stall 2 -> clean abort to State 0 facing obstacle!
+        self.assertEqual(f_rear.ram[0x10000 + (TAP_STATE & 0xFFFF)], 0)
+        self.assertEqual(f_rear.ram[0x10000 + (TAP_ACTIVE & 0xFFFF)], 0)
+        self.assertEqual(f_rear.ram[0x002F], 0x06)
+
+        # Preserve secret chime SFX3.$1B / special SFX3.$32 AND handle full ancilla slots (C=1) safely!
+        for special_sfx in (0x1B, 0x32):
+            f_sfx = self.make_fixture()
+            f_sfx.reset_mc_human(direction=0x00, boots=True)
+            f_sfx.put(0x7E1F99, 1)  # force AncillaAdd_DashTremor full (C=1)
+            f_sfx.put(0x7E0C5E + 2, 0x77)  # sentinel in unrelated slot 2
+            f_sfx.press_a_hook(action_x=0x02, ability_a=0x04)
+            f_sfx.put(0x7E00F2, 0x00)
+            f_sfx.tick_roll()
+            f_sfx.tick_roll()
+            f_sfx.put(0x7E012F, special_sfx)
+            f_sfx.tick_roll()  # bonk!
+            self.assertEqual(f_sfx.ram[0x10000 + (TAP_STATE & 0xFFFF)], 4)
+            self.assertEqual(f_sfx.ram[0x012F], special_sfx, f"Must preserve SFX3.${special_sfx:02X}")
+            self.assertEqual(f_sfx.ram[0x0C5E + 2], 0x77, "Full ancilla C=1 must not clobber $0C5E,X")
+
     def test_wall_collision_knockback_pit_water_and_pause_edge_cases(self) -> None:
         def start_active_roll() -> TapRollFixture:
             f = self.make_fixture()
@@ -937,19 +1157,21 @@ class TapRollTests(unittest.TestCase):
             self.assertEqual(f.ram[0x10000 + (TAP_STATE & 0xFFFF)], 2)
             return f
 
-        # 1. Solid wall collision: 2 consecutive zero-displacement frames cleanly abort roll!
+        # 1. Solid wall collision enters State 4 bonk mini-recoil and mid-bonk knockback aborts immediately
         f_wall = start_active_roll()
-        # Move for 2 frames first
         for _ in range(2):
             f_wall.put(0x7E0022, (f_wall.ram[0x0022] + 2) & 0xFF)
             f_wall.tick_roll()
             self.assertEqual(f_wall.ram[0x10000 + (TAP_STATE & 0xFFFF)], 2)
             self.assertEqual(f_wall.ram[0x10000 + (TAP_STALL & 0xFFFF)], 0)
-        # Hit wall: 1st blocked frame -> StallCount=1, still active
-        f_wall.tick_roll()
+        f_wall.tick_roll()  # 1st blocked frame -> StallCount=1
         self.assertEqual(f_wall.ram[0x10000 + (TAP_STATE & 0xFFFF)], 2)
         self.assertEqual(f_wall.ram[0x10000 + (TAP_STALL & 0xFFFF)], 1)
-        # 2nd blocked frame -> StallCount=2 -> cleanly aborts roll!
+        f_wall.tick_roll()  # 2nd blocked frame -> enters State 4 bonk mini-recoil!
+        self.assertEqual(f_wall.ram[0x10000 + (TAP_STATE & 0xFFFF)], 4)
+        self.assertEqual(f_wall.ram[0x10000 + (TAP_ACTIVE & 0xFFFF)], 1)
+        # Hazard mid-bonk ($4D=1 enemy knockback) must abort State 4 immediately!
+        f_wall.put(0x7E004D, 0x01)
         f_wall.tick_roll()
         self.assertEqual(f_wall.ram[0x10000 + (TAP_STATE & 0xFFFF)], 0)
         self.assertEqual(f_wall.ram[0x10000 + (TAP_ACTIVE & 0xFFFF)], 0)
