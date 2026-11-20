@@ -58,8 +58,32 @@ org $5A8000
 ; Exit: same widths, X preserved, $C8-$CA replaced when the room style maps it.
 AbyssGbc_RemapBg:
 {
-  LDA.l $7E001B : BEQ .done
-  LDA.l $7EF3CA : CMP.b #$40 : BNE .done
+  LDA.l $7E001B : BEQ .early_done
+  LDA.l $7EF3CA : CMP.b #$40 : BEQ .abyss
+  CMP.b #$00 : BNE .early_done
+  ; Light-World D5 Glacia Cave cave-only door/corner sheets (Slot 0 $61, Slot 2 $14)
+  LDA.l $7E00A1 : BNE .early_done
+  LDA.l $7E00A0 : SEC : SBC.b #$9E : CMP.b #$40 : BCS .early_done
+  PHX
+  REP #$20 : AND.w #$00FF : TAX : SEP #$20
+  LDA.l GlaciaCave_RoomStyle,X : BEQ .pop
+  LDA 1,S                       ; sheet ID (low byte of the pushed X)
+  CMP.b #$61 : BEQ .glacia_s0
+  CMP.b #$14 : BNE .pop
+  REP #$20
+  LDA.w #GlaciaCave_Slot2_14 : STA.b $C8
+  SEP #$20
+  LDA.b #GlaciaCave_Slot2_14>>16 : STA.b $CA
+  BRA .pop
+.glacia_s0
+  REP #$20
+  LDA.w #GlaciaCave_Slot0_61 : STA.b $C8
+  SEP #$20
+  LDA.b #GlaciaCave_Slot0_61>>16 : STA.b $CA
+  BRA .pop
+.early_done
+  RTL
+.abyss
   PHX
   REP #$20
   LDA.l $7E00A0 : CMP.w #$0128 : BCS .pop
@@ -100,6 +124,7 @@ AbyssGbc_PalWrap:
   EOR.l !AbyssGbc_PalStyle : PHA           ; nonzero = style changed since last load
   TYA : STA.l !AbyssGbc_PalStyle
   CPY.b #$00 : BEQ .sync
+  CPY.b #$80 : BCS .sync                   ; bit 7 = sheet-only Light-World style (keep WallSel/vanilla palette)
   REP #$30
   AND.w #$00FF : DEC : ASL : TAX
   LDA.l AbyssGbc_PalOffset,X : TAX        ; X = source offset (bytes)
@@ -137,12 +162,22 @@ AbyssGbc_PalWrap:
   RTL
 }
 
-; Exit: A (8-bit) = style of room $A0 under the same gate as AbyssGbc_RemapBg,
-; 0 = vanilla art. Entry M=8, X=8. Clobbers X.
+; Exit: A (8-bit) = style of room $A0 under the same gate as AbyssGbc_RemapBg:
+;   $00      = vanilla art
+;   $01-$7F  = Eon Abyss GBC style (sheets + palette)
+;   $81      = Light-World D5 Glacia Cave (sheet-only: Slot 0 $61 + Slot 2 $14)
+; Entry M=8, X=8. Clobbers X.
 AbyssGbc_GetStyle:
 {
   LDA.l $7E001B : BEQ .none
-  LDA.l $7EF3CA : CMP.b #$40 : BNE .none
+  LDA.l $7EF3CA : CMP.b #$40 : BEQ .abyss
+  CMP.b #$00 : BNE .none
+  LDA.l $7E00A1 : BNE .none
+  LDA.l $7E00A0 : SEC : SBC.b #$9E : CMP.b #$40 : BCS .none
+  TAX
+  LDA.l GlaciaCave_RoomStyle,X
+  RTS
+.abyss
   REP #$30
   LDA.l $7E00A0 : CMP.w #$0128 : BCS .wide_none
   TAX
@@ -155,6 +190,13 @@ AbyssGbc_GetStyle:
   LDA.b #$00
   RTS
 }
+
+; 64-byte style table for rooms $009E-$00DD ($81 = D5 Glacia Cave, $00 = Estate/other).
+GlaciaCave_RoomStyle:
+  db $81, $81, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $9E-$AD ($9E,$9F)
+  db $81, $81, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $AE-$BD ($AE,$AF)
+  db $81, $81, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $81 ; $BE-$CD ($BE,$BF,$CD)
+  db $81, $81, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $81, $81 ; $CE-$DD ($CE,$CF,$DC,$DD)
 
 ; Replaces REP #$30 : LDA.w #$2000 : STA.w VMADDR at $00E219. Every full BG
 ; sheet load passes here, so the recorded style always matches VRAM.
@@ -209,5 +251,10 @@ AbyssGbc_AuxTrans:
 }
 
 incsrc "Dungeons/Data/abyss_gbc/abyss_gbc.asm"
+
+; Light-World D5 Glacia Cave door + radial corner sheets (tail of Bank $5B).
+GlaciaCave_Slot0_61: incbin "Dungeons/Data/glacia_cave/glacia_cave_art17.slot0.lz2"
+GlaciaCave_Slot2_14: incbin "Dungeons/Data/glacia_cave/glacia_cave_art17.slot2.lz2"
+assert pc() <= $5C0000, "Glacia Cave sheets bank $5B overrun"
 
 pullpc

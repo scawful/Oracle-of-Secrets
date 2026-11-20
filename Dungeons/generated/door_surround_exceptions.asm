@@ -1,8 +1,11 @@
 ; Generated door-surround policy. Do not edit the exception pairs by hand.
 ; Source pairs: codex/dungeon-door-surrounds-20261106 @ ac19410b (reviewed
 ; authored faces plus the seven ice/hookshot/blocked-feet holds).
-; Enable bytes rebuilt for this port: $01 = D4 Zora, D5 Glacia, or D6 Goron
-; room below $0110. Every other room, including shared vanilla rooms, stays $00.
+; Enable bytes rebuilt for this port: $01 = D4 Zora, D5 Glacia Estate, or D6 Goron
+; room below $0110. The 11 D5 Glacia Cave rooms ($09E/$09F/$0AE/$0AF/$0BE/$0BF/
+; $0CD/$0CE/$0CF/$0DC/$0DD) use native carved cave doors without palace door
+; surrounds, so they stay $00. Every other room, including shared vanilla rooms,
+; stays $00.
 ; Room $010B is the D4 dam entrance and is inside this window.
 Oracle_DoorSurrounds_Policy:
   db "DSR2"
@@ -17,11 +20,11 @@ Oracle_DoorSurrounds_EnabledRooms:
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00 ; $060 $069
   db $00, $00, $00, $00, $00, $00, $00, $01, $01, $01, $00, $00, $00, $00, $00, $00 ; $070 $077 $078 $079
   db $00, $00, $00, $00, $00, $00, $00, $01, $01, $01, $00, $00, $00, $00, $00, $00 ; $080 $087 $088 $089
-  db $00, $00, $00, $00, $00, $00, $00, $01, $01, $01, $00, $00, $00, $00, $01, $01 ; $090 $097 $098 $099 $09E $09F
-  db $00, $00, $00, $00, $00, $00, $00, $00, $01, $01, $00, $00, $01, $01, $01, $01 ; $0A0 $0A8 $0A9 $0AC $0AD $0AE $0AF
-  db $00, $00, $00, $00, $00, $00, $00, $00, $01, $01, $00, $01, $01, $01, $01, $01 ; $0B0 $0B8 $0B9 $0BB $0BC $0BD $0BE $0BF
-  db $00, $00, $00, $00, $00, $00, $00, $00, $01, $00, $00, $01, $01, $01, $01, $01 ; $0C0 $0C8 $0CB $0CC $0CD $0CE $0CF
-  db $00, $00, $00, $00, $00, $00, $00, $01, $01, $01, $01, $01, $01, $01, $00, $00 ; $0D0 $0D7 $0D8 $0D9 $0DA $0DB $0DC $0DD
+  db $00, $00, $00, $00, $00, $00, $00, $01, $01, $01, $00, $00, $00, $00, $00, $00 ; $090 $097 $098 $099
+  db $00, $00, $00, $00, $00, $00, $00, $00, $01, $01, $00, $00, $01, $01, $00, $00 ; $0A0 $0A8 $0A9 $0AC $0AD
+  db $00, $00, $00, $00, $00, $00, $00, $00, $01, $01, $00, $01, $01, $01, $00, $00 ; $0B0 $0B8 $0B9 $0BB $0BC $0BD
+  db $00, $00, $00, $00, $00, $00, $00, $00, $01, $00, $00, $01, $01, $00, $00, $00 ; $0C0 $0C8 $0CB $0CC
+  db $00, $00, $00, $00, $00, $00, $00, $01, $01, $01, $01, $01, $00, $00, $00, $00 ; $0D0 $0D7 $0D8 $0D9 $0DA $0DB
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $0E0 off
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $0F0 off
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00 ; $100 $10B
