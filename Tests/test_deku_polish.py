@@ -184,6 +184,7 @@ SprType = $0E20
 SprSubtype = $0E30
 SprNbrOAM = $0E40
 SprMiscD = $0E90
+SprMiscE = $0EB0
 SprDefl = $0CAA
 SprTimerD = $0EE0
 SprBulletproof = $0BA0
@@ -859,6 +860,89 @@ class DekuPolishTests(unittest.TestCase):
         slots4 = fx4.read_oam_slots(low4, hi4, 1)
         self.assertEqual(slots4[0][1], 0xF0)
 
+    def test_deku_launch_ensure_wings_unhides_and_holds_petals(self):
+        # 1. Launching Deku Link ($02B2=1, $5D=$0A) from burrowed state ($4B=$0C, DekuFloating=0):
+        #    unhides Link ($4B -> 0), activates launch-petals mode (DekuFloating -> $02), primes FallTimer=$FF.
+        fx = self.make_fx()
+        fx.ram[0x02B2] = 0x01
+        fx.ram[0x5D] = 0x0A
+        fx.ram[0x4B] = 0x0C
+        fx.ram[0x70] = 0x00
+        fx.ram[0x5C] = 0x00
+        fx.run_jsl("DekuLaunch_EnsureLaunchWings", db=0x07)
+        self.assertEqual(fx.ram[0x4B], 0x00, "Launch must unhide burrowed Link immediately on frame 0")
+        self.assertEqual(fx.ram[0x70], 0x02, "Launch rise must enter DekuFloating=$02 holding-petals state")
+        self.assertEqual(fx.ram[0x5C], 0xFF, "Launch rise must prime FallTimer=$FF")
+
+        # 2. Once step $0B transitions DekuFloating -> $01 (hover glide), EnsureLaunchWings preserves $01 & FallTimer!
+        fx.ram[0x70] = 0x01
+        fx.ram[0x5C] = 0x38
+        fx.run_jsl("DekuLaunch_EnsureLaunchWings", db=0x07)
+        self.assertEqual(fx.ram[0x70], 0x01)
+        self.assertEqual(fx.ram[0x5C], 0x38)
+
+        # 3. Non-Deku forms (Moosh $07, Human $00) & non-launch states ($5D=0) remain untouched!
+        for mask, state in ((0x07, 0x0A), (0x00, 0x0A), (0x01, 0x00)):
+            fx_noop = self.make_fx()
+            fx_noop.ram[0x02B2] = mask
+            fx_noop.ram[0x5D] = state
+            fx_noop.ram[0x4B] = 0x0C
+            fx_noop.ram[0x70] = 0x00
+            fx_noop.ram[0x5C] = 0x11
+            fx_noop.run_jsl("DekuLaunch_EnsureLaunchWings", db=0x07)
+            self.assertEqual((fx_noop.ram[0x4B], fx_noop.ram[0x70], fx_noop.ram[0x5C]), (0x0C, 0x00, 0x11))
+
+        # 4. During launch rise (DekuFloating=$02), DekuWings_NmiUpload streams Phase 1 spin frames
+        #    (0..3 Front/Back, 6..9 Side) into $4070/$4170 even when FallTimer == 0!
+        expected_bin = (ROOT / "Data/graphics/items/deku_flower_wings.4bpp").read_bytes()
+        for dval, frame_base in ((0x02, 0), (0x06, 6)):
+            for fc, spin_idx in ((0x00, 0), (0x02, 1), (0x04, 2), (0x06, 3)):
+                with self.subTest(launch_nmi_dir=dval, fc=fc):
+                    fx_nmi = self.make_fx()
+                    fx_nmi.ram[0x70] = 0x02  # launch rise
+                    fx_nmi.ram[0x02B2] = 0x01
+                    fx_nmi.ram[0x5D] = 0x0A
+                    fx_nmi.ram[0x10] = 0x09
+                    fx_nmi.ram[0x5C] = 0x00  # even with FallTimer=0, launch must stay in Phase 1 spin!
+                    fx_nmi.ram[0x2F] = dval
+                    fx_nmi.ram[0x1A] = fc
+                    fx_nmi.run_jsl("DekuWings_NmiUpload", db=0x00, xf=False)
+                    self.assertEqual(len(fx_nmi.dma_transfers), 2)
+                    self.assertEqual([t[0] for t in fx_nmi.dma_transfers], [0x4070, 0x4170])
+                    fi = frame_base + spin_idx
+                    self.assertEqual(fx_nmi.dma_transfers[0][3] + fx_nmi.dma_transfers[1][3],
+                                     expected_bin[fi * 128:(fi + 1) * 128])
+
+        # 5. During launch rise (DekuFloating=$02), DekuWings_DrawHoverOam renders overhead spinning
+        #    petals cleanly across rising AirZ ($00, $0C, $18, even with $25=$FF!) & FallTimer=0!
+        for dval, dy0, exp_slots in (
+            (0x02, -6, 2),  # Down: twin overhead flowers at dx=-13/+13
+            (0x04, -9, 1),  # Left: single centered overhead flower at dx=0
+        ):
+            for air_z, z_hi in ((0x00, 0x00), (0x0C, 0xFF), (0x18, 0x00)):
+                with self.subTest(launch_oam_dir=dval, air_z=air_z, z_hi=z_hi):
+                    fx_oam = self.make_fx()
+                    fx_oam.ram[0x10] = 0x09
+                    fx_oam.ram[0x70] = 0x02  # launch rise
+                    fx_oam.ram[0x5C] = 0x00  # forces Phase 1 levitate via DekuFloating==$02 (no panic splay)
+                    fx_oam.ram[0x1A] = 0x00  # bob_y = 0
+                    fx_oam.ram[0x22] = 0x80; fx_oam.ram[0x23] = 0x01
+                    fx_oam.ram[0x20] = 0x70; fx_oam.ram[0x21] = 0x01
+                    fx_oam.ram[0xE2] = 0x00; fx_oam.ram[0xE3] = 0x01
+                    fx_oam.ram[0xE8] = 0x00; fx_oam.ram[0xE9] = 0x01
+                    fx_oam.ram[0x24] = air_z; fx_oam.ram[0x25] = z_hi
+                    fx_oam.ram[0x2F] = dval
+                    fx_oam.run_jsl("DekuWings_DrawHoverOam", db=0x0D)
+                    region, size, low_addr, hi_addr = fx_oam.oam_allocs[0]
+                    self.assertEqual((region, size), ("C", exp_slots * 4))
+                    slots = fx_oam.read_oam_slots(low_addr, hi_addr, exp_slots)
+                    exp_y = (0x70 - air_z) + dy0
+                    if exp_slots == 2:
+                        self.assertEqual(slots[0], (128 - 13, exp_y, 0x07, 0x2E, 0x02))
+                        self.assertEqual(slots[1], (128 + 13, exp_y, 0x07, 0x6E, 0x02))
+                    else:
+                        self.assertEqual(slots[0], (128, exp_y, 0x07, 0x2E, 0x02))
+
     # ------------------------------------------------------------------
     # 2. Deku Flower ($77, Sprites/Objects/deku_leaf.asm) Polish
     # ------------------------------------------------------------------
@@ -921,13 +1005,122 @@ class DekuPolishTests(unittest.TestCase):
         # Must NOT re-trigger launch burst while $5D remains $0A
         self.assertEqual(fx.sparkle_count, 2)
 
-        # Leaving Flower 0 clears $71 and SprMiscA cleanly
+        # Leaving Flower 0 clears $71, SprMiscA, and $4B cleanly
         fx.ram[0x22] = 200
         fx.ram[0x5D] = 0x00
         fx.run_jsl("Sprite_DekuLeaf_Long", x=slot0, db=0x31)
         self.assertEqual(fx.ram[0x71], 0)
+        self.assertEqual(fx.ram[0x4B], 0)
         self.assertEqual(fx.ram[0x0DA0 + slot0], 0)
         self.assertEqual(fx.ram[0x0DB0 + slot0], 0)  # launch latch re-armed
+        self.assertEqual(fx.ram[0x0EB0 + slot0], 0)  # SprMiscE burrow-hide latch cleared
+
+    def test_deku_leaf_burrow_invisibility_launch_open_and_anti_stuck_safety(self):
+        slot0, slot1 = 0, 1
+
+        def setup_burrowed():
+            fx = self.make_fx()
+            fx.ram[0x10] = 0x09
+            fx.ram[0x8A] = 0x2D
+            fx.ram[0x02B2] = 0x01
+            fx.ram[0x22] = 160; fx.ram[0x20] = 160
+            fx.ram[0x24] = 0xFF; fx.ram[0x25] = 0xFF  # real SNES grounded sentinel
+            fx.ram[0x0FD8] = 160; fx.ram[0x0FDA] = 160
+            fx.ram[0x1A] = 1
+            fx.run_jsl("Sprite_DekuLeaf_Prep", x=slot0, db=0x31)
+            # Frame 1: enter burrow -> sets $71=1, SprMiscA=1, SprMiscE=1, $4B=$0C (Link hidden!)
+            fx.run_jsl("Sprite_DekuLeaf_Long", x=slot0, db=0x31)
+            self.assertEqual(fx.ram[0x4B], 0x0C)
+            self.assertEqual(fx.ram[0x0EB0 + slot0], 1)
+            # Frame 2: steady burrow -> Flower 0 draws Coiled Bud ($A0/$A2) with Link hidden ($4B=$0C)
+            fx.oam_allocs.clear()
+            fx.ram[0x1A] = 2
+            fx.run_jsl("Sprite_DekuLeaf_Long", x=slot0, db=0x31)
+            _, _, low, hi = fx.oam_allocs[0]
+            self.assertEqual([s[2] for s in fx.read_oam_slots(low, hi, 4)], [0xA0, 0xA0, 0xA2, 0xA2])
+            self.assertEqual(fx.ram[0x4B], 0x0C)
+            return fx
+
+        # A. Far Flower 1 must NEVER clear Flower 0's burrow hide ($4B=$0C)
+        fx = setup_burrowed()
+        fx.ram[0x0FD8] = 240; fx.ram[0x0FDA] = 160
+        fx.run_jsl("Sprite_DekuLeaf_Long", x=slot1, db=0x31)
+        self.assertEqual(fx.ram[0x4B], 0x0C, "Far flower must not clear active burrow invisibility")
+        self.assertEqual(fx.ram[0x0EB0 + slot1], 0)
+
+        # B. Launch ($5D=$0A): unhides Link, flower immediately springs OPEN ($80/$82) during recoil
+        #    (age < 4 AND after SprMiscD hits 0 while Link rises vertically over the flower!)
+        fx.ram[0x0FD8] = 160; fx.ram[0x0FDA] = 160
+        fx.ram[0x5D] = 0x0A
+        fx.run_jsl("DekuLaunch_EnsureLaunchWings", db=0x07)
+        self.assertEqual((fx.ram[0x4B], fx.ram[0x70]), (0x00, 0x02))
+        fx.oam_allocs.clear()
+        fx.run_jsl("Sprite_DekuLeaf_Long", x=slot0, db=0x31)
+        self.assertEqual((fx.ram[0x4B], fx.ram[0x0EB0 + slot0]), (0x00, 0x00))
+        _, _, low_open0, hi_open0 = fx.oam_allocs[0]
+        self.assertEqual([s[2] for s in fx.read_oam_slots(low_open0, hi_open0, 4)], [0x80, 0x80, 0x82, 0x82],
+                         "Flower must spring open on frame 0 of launch")
+
+        # Next frame (age=0 < 4 recoil compress +2px): STILL Open Pad ($80/$82) + 4 Region C leaves!
+        fx.oam_allocs.clear()
+        fx.run_jsl("Sprite_DekuLeaf_Long", x=slot0, db=0x31)
+        self.assertEqual([(r, s) for r, s, _, _ in fx.oam_allocs], [("B", 16), ("C", 16)])
+        _, _, low_rec, hi_rec = fx.oam_allocs[0]
+        self.assertEqual([s[2] for s in fx.read_oam_slots(low_rec, hi_rec, 4)], [0x80, 0x80, 0x82, 0x82],
+                         "Launch recoil must stay Open Pad, never closed Coiled Bud")
+
+        # Post-burst vertical rise (SprMiscD=0, $5D=$0A, AirZ=$18): stays Open Pad & Link visible!
+        fx.ram[0x0E90 + slot0] = 0
+        fx.ram[0x24] = 0x18; fx.ram[0x25] = 0x00
+        fx.oam_allocs.clear()
+        fx.run_jsl("Sprite_DekuLeaf_Long", x=slot0, db=0x31)
+        _, _, low_rise, hi_rise = fx.oam_allocs[0]
+        self.assertEqual([s[2] for s in fx.read_oam_slots(low_rise, hi_rise, 4)], [0x80, 0x80, 0x82, 0x82],
+                         "Flower must never snap back to Coiled Bud while Link launches above it")
+        self.assertEqual(fx.ram[0x4B], 0x00)
+
+        # C. Midair descent over flower after hover cancel ($5D=0, $25=$FF, $24=$12): stays visible & Open Pad
+        fx.ram[0x5D] = 0x00
+        fx.ram[0x24] = 0x12; fx.ram[0x25] = 0xFF
+        fx.oam_allocs.clear()
+        fx.run_jsl("Sprite_DekuLeaf_Long", x=slot0, db=0x31)
+        _, _, low_desc, hi_desc = fx.oam_allocs[0]
+        self.assertEqual([s[2] for s in fx.read_oam_slots(low_desc, hi_desc, 4)], [0x80, 0x80, 0x82, 0x82])
+        self.assertEqual(fx.ram[0x4B], 0x00, "Airborne Link descending over flower must remain visible")
+
+        # D. Anti-stuck-invisible checks for every non-launch exit from burrowed state:
+        exit_cases = [
+            ("walk_off",      lambda f: f.ram.__setitem__(0x22, 200)),
+            ("unequip_mask",  lambda f: f.ram.__setitem__(0x02B2, 0x00)),
+            ("r_transform",   lambda f: f.ram.__setitem__(0x0C4E, 0x01)),
+            ("damage_recoil", lambda f: f.ram.__setitem__(0x4D, 0x01)),
+        ]
+        for label, mutate in exit_cases:
+            with self.subTest(exit_case=label):
+                fx_e = setup_burrowed()
+                mutate(fx_e)
+                fx_e.oam_allocs.clear()
+                fx_e.run_jsl("Sprite_DekuLeaf_Long", x=slot0, db=0x31)
+                self.assertEqual(fx_e.ram[0x4B], 0x00, f"{label}: Link must unhide immediately")
+                self.assertEqual(fx_e.ram[0x0EB0 + slot0], 0, f"{label}: SprMiscE latch must clear")
+                # Next frame draw confirms Open Pad ($80/$82)
+                fx_e.oam_allocs.clear()
+                fx_e.run_jsl("Sprite_DekuLeaf_Long", x=slot0, db=0x31)
+                _, _, low_e, hi_e = fx_e.oam_allocs[0]
+                self.assertEqual([s[2] for s in fx_e.read_oam_slots(low_e, hi_e, 4)], [0x80, 0x80, 0x82, 0x82])
+
+        # E. Pre-existing external cutscene $4B=$0C is never clobbered when walking over & off flower
+        fx_cut = self.make_fx()
+        fx_cut.ram[0x8A] = 0x2D
+        fx_cut.ram[0x02B2] = 0x01
+        fx_cut.ram[0x4B] = 0x0C  # already hidden by an unrelated cutscene
+        fx_cut.ram[0x22] = 160; fx_cut.ram[0x20] = 160
+        fx_cut.ram[0x0FD8] = 160; fx_cut.ram[0x0FDA] = 160
+        fx_cut.run_jsl("Sprite_DekuLeaf_Long", x=slot0, db=0x31)
+        self.assertEqual(fx_cut.ram[0x0EB0 + slot0], 0, "Must not claim ownership of external $4B=$0C")
+        fx_cut.ram[0x22] = 200
+        fx_cut.run_jsl("Sprite_DekuLeaf_Long", x=slot0, db=0x31)
+        self.assertEqual(fx_cut.ram[0x4B], 0x0C, "Must not clobber external cutscene $4B=$0C on exit")
 
     def test_deku_leaf_whirlpool_path_untouched(self):
         fx = self.make_fx()

@@ -32,8 +32,8 @@ deku_palette:
 
 ; =========================================================
 ; Majora's Mask Overhead Deku Flower-Leaf Propellers (Bank $35 code + Bank $38 GFX)
-; Active only while Deku Link (!CurrentMask == #$01) hovers
-; ($5D == #$0A, DekuFloating != 0).
+; Active while Deku Link (!CurrentMask == #$01) launches or hovers
+; ($5D == #$0A, DekuFloating != 0: $02 = launch rise, $01 = hover glide).
 ; Streams active 16x16 frame (128 B) into Shield VRAM slot
 ; $4070/$4170 (OAM tile $07) — Deku Link hides Shield and Gust Jar
 ; cannot run during hover, so zero VRAM conflict.
@@ -89,9 +89,10 @@ DekuWings_NmiUpload:
 
   LDA.b #DekuFlowerWingsGfx>>16 : STA.w $4304
   ; 2-phase frame selection (0..5), strictly mirrored in DekuWings_DrawHoverOam:
-  ;   FallTimer >= $50 -> spin frames 0..3: ($1A >> 1) & 3
+  ;   DekuFloating == $02 (launch rise) or FallTimer >= $50 -> spin frames 0..3: ($1A >> 1) & 3
   ;   FallTimer $20..$4F -> flap frames 4..5: 4 + (($1A >> 2) & 1)
   ;   FallTimer <  $20 -> panic flap frames 4..5: 4 + (($1A >> 1) & 1)
+  LDA.b DekuFloating : CMP.b #$02 : BEQ .spin_phase
   LDA.b FallTimer : CMP.b #$50 : BCS .spin_phase
     CMP.b #$20 : BCC .flap_fast
       LDA.b $1A : LSR #2 : BRA .flap_done
@@ -185,8 +186,9 @@ DekuWings_DrawHoverOam:
   LDA.b LinkFaceDir : LSR A : AND.b #$03 : STA.b $0D
 
   ; 2-phase motion (synchronized with DekuWings_NmiUpload):
-  ;   Phase 1 (FallTimer >= $50): serene 1px levitation bob ($0F), spread=0 ($0E)
+  ;   Launch rise (DekuFloating == $02) or Phase 1 (FallTimer >= $50): serene 1px bob ($0F), spread=0 ($0E)
   ;   Phase 2 (FallTimer <  $50): Flap-Up (-2px Y, spread=0) <-> Flap-Down (+2px Y, spread=1)
+  LDA.b DekuFloating : CMP.b #$02 : BEQ .phase_levitate
   LDA.b FallTimer : CMP.b #$50 : BCS .phase_levitate
     CMP.b #$20 : BCC .flap_fast
       LDA.b $1A : LSR #2 : BRA .flap_parity
@@ -354,6 +356,30 @@ DekuWings_DrawHoverOam:
     db $20, $10, $30, $20
 }
 
+; Called via JSL from LinkItem_DekuMask (on takeoff) and LinkState_UsingQuake.
+; When Deku Link (!CurrentMask == #$01) is in launch/hover state ($5D == #$0A):
+;   1. Immediately unhides Link from the Deku Flower burrow ($4B == #$0C -> $00)
+;      so Deku Link visibly springs out on frame 0 with zero stuck-invisible frames.
+;   2. Promotes DekuFloating ($70) from $00 -> $02 ("launch rise holding petals")
+;      and primes FallTimer = $FF so DekuLink_SpinOrRecoil draws the raised-arms
+;      pose and spinning overhead flower petals throughout the entire launch arc,
+;      while LinkState_UsingQuake .special waits for step $0B (DekuFloating = $01).
+; Leaves non-Deku forms (e.g. Moosh $07) and non-launch states untouched.
+; Entry/Exit: M=8, X=8; preserves X, Y, DBR.
+DekuLaunch_EnsureLaunchWings:
+{
+  LDA.w !CurrentMask : CMP.b #$01 : BNE .done
+  LDA.b $5D : CMP.b #$0A : BNE .done
+    LDA.b $4B : CMP.b #$0C : BNE .vis_ok
+      STZ.b $4B
+    .vis_ok
+    LDA.b DekuFloating : BNE .done
+      LDA.b #$02 : STA.b DekuFloating
+      LDA.b #$FF : STA.b FallTimer
+  .done
+  RTL
+}
+
 print "End of Masks/deku_mask.asm        ", pc
 assert pc() >= $358000 && pc() <= $35F800, "Deku mask reached the Booki/Pols Voice sprite slot in bank $35"
 
@@ -371,6 +397,7 @@ LinkItem_DekuMask:
         LDX.b #$02
         JSR LinkItem_EvaluateMagicCost : BCC .return
           JSL DekuLink_ShootBubbleOrStartHover
+          JSL DekuLaunch_EnsureLaunchWings
           RTS
 
   .continue
@@ -408,6 +435,7 @@ LinkState_UsingQuake:
   JSR $F514 ; CacheCameraPropertiesIfOutdoors
 
   STZ.b $27 : STZ.b $28 ; Reset recoil X and Y
+  JSL DekuLaunch_EnsureLaunchWings
 
   ; SPIN STEP CHECK
   LDA.w LinkSpinStep : CMP.b #$0A : BNE .not_ascending
@@ -457,16 +485,16 @@ LinkState_UsingQuake:
       ; -------------------------------------------------
       ; Prevent repeat spellcast set
       LDA.b #$01 : STA.w $0324
-      LDA.b #$12 : STA.w LinkZ
-      LDA.b #$FF : STA.w FallTimer
-      LDA.b #$01 : STA.w DekuFloating
+      LDA.b #$12 : STA.b LinkZ
+      LDA.b #$FF : STA.b FallTimer
+      LDA.b #$01 : STA.b DekuFloating
       ; -------------------------------------------------
 
   .exit
   RTS
 
   .special
-  LDA.b DekuFloating : BEQ +
+  LDA.b DekuFloating : CMP.b #$01 : BNE +
     DEC $5C
     JSL DekuLink_HoverBasedOnInput
   +

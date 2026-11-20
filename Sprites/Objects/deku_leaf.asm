@@ -58,6 +58,7 @@ Sprite_DekuLeaf_Prep:
     LDA.b #$01 : STA.w SprAction, X
     BRA .done
   .not_whirlpool
+    STZ.w SprMiscE, X
     JSL DekuLeaf_EnsureVramLoaded
   .done
   PLB
@@ -107,31 +108,49 @@ Sprite_DekuLeaf_Main:
     JSR CheckIfPlayerIsOn : BCC .not_on_flower
       LDA.b #$01 : STA.b $71
       LDA.w $02B2 : CMP.b #$01 : BNE .mark_on_only
+        ; Launching out of the flower ($5D == $0A): unhide Link immediately & trigger burst once.
+        LDA.b $5D : CMP.b #$0A : BNE .not_launching_on
+          JSR DekuLeaf_ClearBurrowHide
+          LDA.b #$01 : STA.w SprMiscA, X
+          LDA.w SprMiscB, X : BNE .done_on
+            JSR DekuLeaf_TriggerLaunchBurst
+          RTS
+
+        .not_launching_on
+        ; Non-burrowable states (recoil, transforming, airborne descent, etc.): unhide Link & keep open.
+        JSR DekuLeaf_CanBurrow : BCS .burrow_active
+          JSR DekuLeaf_ClearBurrowHide
+          LDA.b #$01 : STA.w SprMiscA, X
+          RTS
+
+        .burrow_active
+        ; Hide Link inside the closed coiled bud ($4B = $0C) and latch ownership in SprMiscE.
+        ; Never clobber an unrelated cutscene's $4B == $0C unless this flower owns the hide.
+        LDA.w SprMiscE, X : BNE .hide_latched
+          LDA.b $4B : CMP.b #$0C : BEQ .hide_latched
+            LDA.b #$0C : STA.b $4B
+            LDA.b #$01 : STA.w SprMiscE, X
+        .hide_latched
         ; Detect burrow entry (0 -> 1) for a crisp sparkle cue (no white dust puff).
-        LDA.w SprMiscA, X : BNE .already_burrowed
+        LDA.w SprMiscA, X : BNE .idle_burrow_rustle
           LDA.b #$01 : STA.w SprMiscA, X
           JSL Sprite_SpawnSparkleGarnish
           RTS
 
-        .already_burrowed
-        ; Detect launch start ($5D == $0A) -> trigger recoil + leaf flutter burst once.
-        LDA.b $5D : CMP.b #$0A : BNE .idle_burrow_rustle
-          LDA.w SprMiscB, X : BNE .done_on
-            JSR DekuLeaf_TriggerLaunchBurst
-            RTS
-
         .idle_burrow_rustle
-        ; Subtle periodic sparkle cue every 24 frames while standing/ready on the flower.
+        ; Subtle periodic sparkle cue every 32 frames while burrowed inside the flower.
         LDA.b FrameCounter : AND.b #$1F : BNE .done_on
           JSL Sprite_SpawnSparkleGarnish
         .done_on
         RTS
 
       .mark_on_only
+      JSR DekuLeaf_ClearBurrowHide
       LDA.b #$01 : STA.w SprMiscA, X
       RTS
 
     .not_on_flower
+    JSR DekuLeaf_ClearBurrowHide
     ; Only clear $71 when leaving THIS flower so multiple flowers never clobber $71.
     LDA.w SprMiscA, X : BEQ .exit_wait
       STZ.w SprMiscA, X
@@ -196,6 +215,34 @@ Sprite_DekuLeaf_Main:
   }
 }
 
+; Returns Carry SET when Link is calm & grounded (eligible to burrow inside Coiled Bud):
+;   $5D == 0 (normal), $4D == 0 (no recoil/hop/pit), $0C4E == 0 (no mask transform),
+;   and grounded ($24 == 0 or $24 >= $F0 [$FF ground sentinel]).
+DekuLeaf_CanBurrow:
+{
+  LDA.b $5D : ORA.b $4D : ORA.w $0C4E : BNE .no
+  LDA.b $24 : BEQ .yes
+  CMP.b #$F0 : BCS .yes
+  .no
+  CLC
+  RTS
+  .yes
+  SEC
+  RTS
+}
+
+; Clears Link invisibility ($4B == #$0C -> $00) ONLY if this flower latched SprMiscE.
+; Prevents far-away flowers or unrelated cutscenes from clobbering $4B.
+DekuLeaf_ClearBurrowHide:
+{
+  LDA.w SprMiscE, X : BEQ .done
+    STZ.w SprMiscE, X
+    LDA.b $4B : CMP.b #$0C : BNE .done
+      STZ.b $4B
+  .done
+  RTS
+}
+
 Sprite_DekuLeaf_Draw:
 {
   JSL DekuLeaf_EnsureVramLoaded
@@ -203,20 +250,21 @@ Sprite_DekuLeaf_Draw:
   ; Compute subtle breathing/bobbing/recoil offset ($08/$09) and frame (0=open pad, 4=coiled bud).
   STZ.b $08 : STZ.b $09
   LDA.w SprMiscD, X : BEQ .not_launching
-    ; Launch recoil: age = $18 - timer (0..23)
+    ; Launch recoil: age = $18 - timer (0..23); flower springs OPEN immediately on blastoff.
     LDA.b #$18 : SEC : SBC.w SprMiscD, X
     CMP.b #$04 : BCS .recoil_rebound
-      LDA.b #$02 : STA.b $08 ; compress +2px on blastoff
-      LDA.b #$04 : BRA .draw_leaf
+      LDA.b #$02 : STA.b $08 ; compress +2px on blastoff while springing open
+      BRA .draw_normal
     .recoil_rebound
     CMP.b #$09 : BCS .draw_normal
       LDA.b #$FF : STA.b $08 : STA.b $09 ; pop rebound -1px
       BRA .draw_normal
 
   .not_launching
-  ; Deku Link burrowed in flower: hold coiled bud (Frame 4) with subtle 1px charging pulse.
+  ; Coiled Bud (Frame 4) draws ONLY while Deku Link is calmly burrowed & hidden inside.
   LDA.w SprMiscA, X : BEQ .check_approach
   LDA.w $02B2 : CMP.b #$01 : BNE .check_approach
+  JSR DekuLeaf_CanBurrow : BCC .check_approach
     LDA.b FrameCounter : AND.b #$08 : BEQ .burrow_steady
       LDA.b #$01 : STA.b $08
     .burrow_steady
