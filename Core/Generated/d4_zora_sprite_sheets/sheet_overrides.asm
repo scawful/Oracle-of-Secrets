@@ -185,7 +185,7 @@ if !ENABLE_SKY_ROOM_SKY
 else
   db $DA
 endif
-; Global $E9 (sprite-relative $76): Selected Minish Cap A Sky Tower normal background sheet; clone of legacy 08; normal graphics group binding follows separately.
+; Global $E9 (sprite-relative $76): Selected Minish Cap A Sky Tower normal background sheet (slot 3, Pal 3 HIGH SkyFloorColors); preserves all 32 used Sky chars and packs 13 walkable D8 Fractured Spire sky-crack/inlay tiles in verified-unused $07-$0B ($0C7-$0CB) and $14-$1B ($0D4-$0DB).
 org $23FDE9 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $23FEE9 ; @hook module=Core kind=data protected_size=1
@@ -196,65 +196,65 @@ org $23FFE9 ; @hook module=Core kind=data protected_size=1
 org $23FDF6 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $23FEF6 ; @hook module=Core kind=data protected_size=1
-  db $9D
+  db $9E
 org $23FFF6 ; @hook module=Core kind=data protected_size=1
-  db $C5
+  db $08
 ; Global $F7 (sprite-relative $84): Abyss $63 windmill (screen $64) slot 4: copy of sheet $34 with W2 brown-stone tower and sail chars in locals no other $63 cell uses (scawful picked option 2).
 org $23FDF7 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $23FEF7 ; @hook module=Core kind=data protected_size=1
   db $9F
 org $23FFF7 ; @hook module=Core kind=data protected_size=1
-  db $63
+  db $A6
 ; Global $F8 (sprite-relative $85): Abyss $63 windmill (screen $64) slot 6: copy of sheet $3F (area set 65 default) with brown-stone tower chars in locals no other $63 cell uses.
 org $23FDF8 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $23FEF8 ; @hook module=Core kind=data protected_size=1
-  db $A3
+  db $A4
 org $23FFF8 ; @hook module=Core kind=data protected_size=1
-  db $E7
+  db $2A
 ; Global $F9 (sprite-relative $86): Shrine of Power main door art (door 5, scawful DECIDED 2026-11-16): War-mask facade chars for the $B0 group slot 3 ($B0/$B1/$B8/$B9).
 org $23FDF9 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $23FEF9 ; @hook module=Core kind=data protected_size=1
   db $A8
 org $23FFF9 ; @hook module=Core kind=data protected_size=1
-  db $28
+  db $6B
 ; Global $DF (sprite-relative $6C): D4 complete private warden/protector fight; preserves Princess and Baby upload slots.
 org $23FDDF ; @hook module=Core kind=data protected_size=1
   db $C7
 org $23FEDF ; @hook module=Core kind=data protected_size=1
-  db $AC
+  db $AD
 org $23FFDF ; @hook module=Core kind=data protected_size=1
-  db $CA
+  db $0D
 ; Global $E0 (sprite-relative $6D): D4 complete private warden/protector fight; preserves Princess and Baby upload slots.
 org $23FDE0 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $23FEE0 ; @hook module=Core kind=data protected_size=1
   db $AF
 org $23FFE0 ; @hook module=Core kind=data protected_size=1
-  db $B4
+  db $F7
 ; Global $E1 (sprite-relative $6E): D4 complete private warden/protector fight; preserves Princess and Baby upload slots.
 org $23FDE1 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $23FEE1 ; @hook module=Core kind=data protected_size=1
   db $B2
 org $23FFE1 ; @hook module=Core kind=data protected_size=1
-  db $35
+  db $78
 ; Global $E2 (sprite-relative $6F): D4 complete private warden/protector fight; preserves Princess and Baby upload slots.
 org $23FDE2 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $23FEE2 ; @hook module=Core kind=data protected_size=1
   db $B5
 org $23FFE2 ; @hook module=Core kind=data protected_size=1
-  db $87
+  db $CA
 ; Global $E7 (sprite-relative $74): Private105 refuge: preserves Sea Zora DE/EE cells; accepted River front head/body in C0/C2, with room-specific spriteset4E.
 org $23FDE7 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $23FEE7 ; @hook module=Core kind=data protected_size=1
   db $B8
 org $23FFE7 ; @hook module=Core kind=data protected_size=1
-  db $24
+  db $67
 ; Global $EA (sprite-relative $77): [ENABLE_SKY_ROOM_SKY] Sky room sky layer: legacy 1B with tiles 00-18 replaced by the picked candidate-A cloud chars (scawful 2026-11-10 'Sky in $A0'); 30-3F kept; binding is flag-gated.
 if !ENABLE_SKY_ROOM_SKY
 org $23FDEA ; @hook module=Core kind=data protected_size=1

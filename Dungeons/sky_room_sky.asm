@@ -76,23 +76,30 @@ SkyRoom_LoadRoom:
   ; $A6, $96 and the B1 rooms ($8C $9B $9C $9D) stay enclosed and are not listed.
   LDA.b $A0
   JSR SkyRoom_Classify
-  CMP.w #$0000 : BEQ .done
+  CMP.w #$0000 : BNE + : BRL .done : +
   JSR SkyRoom_ArmLayer
-  CMP.w #$0001 : BNE .done
+  CMP.w #$0001 : BEQ + : BRL .done : +
 
   PHB
   SEP #$20 : LDA.b #$7E : PHA : PLB : REP #$20
 
-  ; Pass 1: plain sky (EA tile 0, palette 7) under BG2 $1E9 pit cells and
-  ; under the pit-lip chars $1DB-$1DF (sheet 0F, slot 7), whose colour-0
-  ; pixels (tooth gaps, side strips, convex corners) would otherwise show
-  ; the blank backdrop. AND #$03FF keeps palette/flip ($09DB, $49DE, $89DF).
-  ; Blank elsewhere.
+  ; Pass 1: plain sky (EA tile 0, palette 7) under BG2 $1E9 pit cells,
+  ; pit-lip chars $1DB-$1DF (sheet 0F, slot 7), and D8 Fractured Spire
+  ; sky-crack chars $0C7-$0CA & $0D4-$0DB (sheet E9, slot 3), whose colour-0
+  ; pixels (tooth gaps, side strips, convex corners, floor fractures) would
+  ; otherwise show the blank backdrop. AND #$03FF keeps palette/flip.
+  ; Solid cobalt inlay $0CB and every other cell get blank $01E9.
   LDY.w #$1FFE
   .cell
     LDA.w $2000,Y : AND.w #$03FF : CMP.w #$01E9 : BEQ .sky
-    CMP.w #$01DB : BCC .blank
+    CMP.w #$01DB : BCC .check_crack
     CMP.w #$01E0 : BCC .sky
+    BRA .blank
+  .check_crack
+    CMP.w #$00C7 : BCC .blank
+    CMP.w #$00CB : BCC .sky
+    CMP.w #$00D4 : BCC .blank
+    CMP.w #$00DC : BCC .sky
   .blank
     LDA.w #$01E9 : BRA .put
   .sky

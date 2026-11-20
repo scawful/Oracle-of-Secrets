@@ -282,6 +282,10 @@ CustomObjectHandler2:
     dw .PitTE-.ObjData ; 09
     dw .PitTW-.ObjData ; 0A
     dw .TimberKettle-.ObjData ; 0B
+    dw .SkyCrackHairline-.ObjData ; 0C
+    dw .SkyCrackVent-.ObjData ; 0D
+    dw .SkyCrackFissure-.ObjData ; 0E
+    dw .SkyCrackDiag-.ObjData ; 0F
 
   .ObjData
     .IceFurnace
@@ -308,6 +312,14 @@ CustomObjectHandler2:
       incbin Data/track_T_W.bin
     .TimberKettle
       incbin Data/timber_kettle.bin
+    .SkyCrackHairline
+      incbin Data/sky_crack_hairline.bin
+    .SkyCrackVent
+      incbin Data/sky_crack_vent.bin
+    .SkyCrackFissure
+      incbin Data/sky_crack_fissure.bin
+    .SkyCrackDiag
+      incbin Data/sky_crack_diag.bin
 }
 
 ; Bank $2C cursor after the object handler. together_warp_tag.asm orgs here.

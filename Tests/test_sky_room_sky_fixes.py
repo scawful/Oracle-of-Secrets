@@ -74,7 +74,12 @@ def fill_bg1(bg2: list[int]) -> list[int]:
     bg1 = [0] * 0x1000
     for index, word in enumerate(bg2):
         char = word & 0x03FF
-        if char == PIT or 0x01DB <= char <= 0x01DF:
+        if (
+            char == PIT
+            or 0x01DB <= char <= 0x01DF
+            or 0x00C7 <= char <= 0x00CA
+            or 0x00D4 <= char <= 0x00DB
+        ):
             bg1[index] = PLAIN_SKY
         else:
             bg1[index] = BLANK
@@ -323,6 +328,68 @@ class SkyRoomTransferTests(unittest.TestCase):
             self.assertEqual(state.cgwsel, 0x02, caller)
             self.assertEqual(state.cgadsub, 0x20, caller)
             self.assertEqual(state.ts, 0x01, caller)
+
+
+class SkyCrackTileAndCustomObjectTests(unittest.TestCase):
+    def test_pass1_source_guards_exact_sky_crack_ranges(self):
+        pass1 = SKY.split("LDY.w #$1FFE", 1)[1].split("LDX.w #$0000", 1)[0]
+        for token in ("#$00C7", "#$00CB", "#$00D4", "#$00DC"):
+            self.assertIn(token, pass1)
+
+    def test_sky_crack_chars_get_sky_and_neighbors_stay_blank(self):
+        bg2 = [0x0000] * 0x1000
+        sky_chars = list(range(0x00C7, 0x00CB)) + list(range(0x00D4, 0x00DC))
+        non_sky = [0x00C6, 0x00CB, 0x00CC, 0x00D3, 0x00DC, 0x00EE, 0x00FF]
+        flips = (0x0C00, 0x4C00, 0x8C00, 0xCC00)
+        for i, ch in enumerate(sky_chars):
+            bg2[i] = flips[i % len(flips)] | ch
+        base_non = len(sky_chars)
+        for j, ch in enumerate(non_sky):
+            bg2[base_non + j] = 0x0C00 | ch
+        bg1 = fill_bg1(bg2)
+        for i, ch in enumerate(sky_chars):
+            self.assertNotEqual(bg1[i], BLANK, f"crack char ${ch:03X} must reveal BG1 sky")
+        for j, ch in enumerate(non_sky):
+            self.assertEqual(bg1[base_non + j], BLANK, f"non-crack char ${ch:03X} must stay blank")
+
+    def test_custom_object_0x32_sky_crack_subtypes_wired_and_valid(self):
+        import struct
+        import subprocess
+        import sys
+
+        obj_asm = (ROOT / "Dungeons" / "Objects" / "object_handler.asm").read_text(encoding="utf-8")
+        expected = (
+            ("SkyCrackHairline", "sky_crack_hairline.bin", "0C"),
+            ("SkyCrackVent", "sky_crack_vent.bin", "0D"),
+            ("SkyCrackFissure", "sky_crack_fissure.bin", "0E"),
+            ("SkyCrackDiag", "sky_crack_diag.bin", "0F"),
+        )
+        allowed_chars = set(range(0x00C7, 0x00CC)) | set(range(0x00D4, 0x00DC)) | {PIT}
+        for label, fname, subtype in expected:
+            self.assertIn(f"dw .{label}-.ObjData ; {subtype}", obj_asm)
+            self.assertIn(f"incbin Data/{fname}", obj_asm)
+            raw = (ROOT / "Dungeons" / "Objects" / "Data" / fname).read_bytes()
+            self.assertEqual(len(raw) % 2, 0)
+            words = list(struct.unpack(f"<{len(raw)//2}H", raw))
+            self.assertEqual(words[-1], 0x0000)
+            idx = 0
+            while idx < len(words) - 1:
+                hdr = words[idx]
+                self.assertEqual(hdr & 0xFF00, 0x8000, fname)
+                cnt = hdr & 0x001F
+                self.assertGreater(cnt, 0, fname)
+                idx += 1
+                for w in words[idx : idx + cnt]:
+                    if w != 0:
+                        self.assertIn(w & 0x03FF, allowed_chars, f"{fname}: ${w:04X}")
+                idx += cnt
+            self.assertEqual(idx, len(words) - 1, fname)
+
+        check = subprocess.run(
+            [sys.executable, str(ROOT / "Scripts" / "Generate" / "build_sky_crack_tiles.py"), "--check"],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(check.returncode, 0, check.stderr or check.stdout)
 
 
 if __name__ == "__main__":
