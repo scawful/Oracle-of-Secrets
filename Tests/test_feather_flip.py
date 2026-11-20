@@ -82,9 +82,13 @@ STUB_CANCEL_DASH = 0x0790B0
 STUB_SPR_EXEC_SINGLE = 0x0684DA
 
 # Protected Page 0 OBJ VRAM word ranges (must NEVER be touched by FeatherFlip_NmiUpload!)
+# Link Head ($4000..$401F / $4100..$411F) + Link Body ($4020..$403F / $4120..$413F) are owned
+# by Link and automatically restored by vanilla NMI ($008A0C) on landing.
 PROTECTED_VRAM_RANGES = [
-    ("Link Body top ($02/$03)", 0x4020, 0x4040),
-    ("Link Body bot ($12/$13)", 0x4120, 0x4140),
+    ("Link Aux top ($04)", 0x4040, 0x4050),
+    ("Link Aux bot ($14)", 0x4140, 0x4150),
+    ("Sword top ($05/$06)", 0x4050, 0x4070),
+    ("Sword bot ($15/$16)", 0x4150, 0x4170),
     ("Shield/DekuWings/GustJar top ($07)", 0x4070, 0x4080),
     ("Shield/DekuWings/GustJar bot ($17)", 0x4170, 0x4180),
     ("Rupee top ($0B)", 0x40B0, 0x40C0),
@@ -495,19 +499,39 @@ class FeatherFlipTests(unittest.TestCase):
             text=True,
         )
         self.assertEqual(res.returncode, 0, f"--check failed:\n{res.stdout}\n{res.stderr}")
-        self.assertEqual(len(self.gfx_bytes), 15 * 128)
+        self.assertEqual(len(self.gfx_bytes), 15 * 256)
         self.assertEqual(self.gfx_bytes, flip_art.build_4bpp())
 
-        # Verify every single 16x16 frame uses strictly SP-7 indices 0..14 (zero C15)
-        # and uses Mail-recolored tunic indices (9..12) so Green/Blue/Red Mail tint automatically!
-        for idx, (name, rows) in enumerate(flip_art.FRAMES):
-            grid = flip_art.parse_grid(name, rows)
+        # Verify every full-scale frame partitions losslessly into 2 x 16x16 tiles,
+        # stays strictly within SP-7 indices 0..14 (zero C15), uses Mail shades 9..12,
+        # and matches the assembled ASM offset tables bit-for-bit!
+        def read_rom_s8(label: str, idx: int) -> int:
+            addr = self.labels[label] + idx
+            pc = ((addr >> 16) & 0x7F) * 0x8000 + (addr & 0x7FFF)
+            v = self.rom[pc]
+            return v - 256 if v >= 128 else v
+
+        for idx, spec in enumerate(flip_art.FRAMES):
+            grid = flip_art.parse_full_grid(spec)
+            t0, t1 = flip_art.split_into_two_tiles(spec)
             used = {v for row in grid for v in row}
-            self.assertNotIn(15, used, f"{name} must never use index 15")
-            self.assertTrue(used & {9, 10, 11, 12}, f"{name} must use Mail-recolored tunic shades 9..12")
-            self.assertIn(5, used, f"{name} must have C05 charcoal outline")
-            opaque = sum(1 for row in grid for v in row if v != 0)
-            self.assertGreaterEqual(opaque, 100, f"{name} unexpectedly sparse ({opaque} px)")
+            self.assertNotIn(15, used, f"{spec.name} must never use index 15")
+            self.assertTrue(used & {9, 10, 11, 12}, f"{spec.name} must use Mail-recolored tunic shades 9..12")
+            self.assertIn(5, used, f"{spec.name} must have C05 charcoal outline")
+            # True full-scale dimensions (16..20 wide, 17..22 tall)
+            self.assertGreaterEqual(len(grid), 17, f"{spec.name} should be full-scale height (>=17px)")
+            self.assertGreaterEqual(len(grid[0]), 16, f"{spec.name} should be full-scale width (>=16px)")
+            # Both tiles carry opaque pixels (genuine 2-tile full-scale composition)
+            self.assertGreater(sum(1 for r in t0 for v in r if v), 0, f"{spec.name} Tile 0 empty")
+            self.assertGreater(sum(1 for r in t1 for v in r if v), 0, f"{spec.name} Tile 1 empty")
+            # Exact Python <-> ASM signed OAM offset parity
+            asm_offs = (
+                read_rom_s8("FeatherFlip_Tile0X", idx),
+                read_rom_s8("FeatherFlip_Tile0Y", idx),
+                read_rom_s8("FeatherFlip_Tile1X", idx),
+                read_rom_s8("FeatherFlip_Tile1Y", idx),
+            )
+            self.assertEqual(asm_offs, spec.oam_offsets, f"{spec.name} ASM offset table drifted from generator")
 
     def test_16bit_mc_link_somersault_lifecycle_all_4_directions(self) -> None:
         dir_cases = [
@@ -553,29 +577,42 @@ class FeatherFlipTests(unittest.TestCase):
                     air_z = max(0, 20 - abs(step - 14))
                     fx.put(0x24, air_z)
 
-                    # OAM Pose hook draws 1x 16x16 flip sprite in Head slot + hides Body slot
+                    # OAM Pose hook draws TWO full-scale 16x16 flip tiles:
+                    #   Head slot ($0800+slot) = Tile 0 (CHR $00)
+                    #   Body slot ($0804+slot) = Tile 1 (CHR $02)
                     flip_drawn, vanilla_taken = fx.run_draw_pose_hook()
                     self.assertTrue(flip_drawn, f"{dir_name} step {step}: expected flip OAM draw")
                     self.assertFalse(vanilla_taken)
 
                     slot = 0x0020  # $0352=$0020 + SetA[0]=$00
-                    self.assertEqual(fx.get(0x0800 + slot), 112, "Head OAM X mismatch")
-                    self.assertEqual(fx.get(0x0801 + slot), (88 + 4 - air_z) & 0xFF, "Head OAM Y mismatch")
-                    self.assertEqual(fx.get(0x0802 + slot), 0x00, "Head OAM CHR must be $00")
+                    dx0, dy0, dx1, dy1 = flip_art.FRAMES[exp_frame].oam_offsets
+                    if expect_hflip:
+                        dx0 = -dx0
+                        dx1 = -dx1
                     exp_attr = 0x20 | 0x0E | (0x40 if expect_hflip else 0x00)
-                    self.assertEqual(fx.get(0x0803 + slot), exp_attr, f"{dir_name} OAM attr mismatch")
-                    self.assertEqual(fx.get(0x0A20 + (slot >> 2)), 0x02, "Head OAM must be 16x16 onscreen")
-                    self.assertEqual(fx.get(0x0805 + slot), 0xF0, "Body OAM Y must be hidden ($F0)")
-                    self.assertEqual(fx.get(0x0A21 + (slot >> 2)), 0x01, "Body OAM Hi must be hidden ($01)")
+
+                    # Tile 0 (Head slot, CHR $00)
+                    self.assertEqual(fx.get(0x0800 + slot), (112 + dx0) & 0xFF, f"{dir_name} step {step} Tile0 X mismatch")
+                    self.assertEqual(fx.get(0x0801 + slot), (88 - air_z + dy0) & 0xFF, f"{dir_name} step {step} Tile0 Y mismatch")
+                    self.assertEqual(fx.get(0x0802 + slot), 0x00, "Tile0 CHR must be $00")
+                    self.assertEqual(fx.get(0x0803 + slot), exp_attr, f"{dir_name} Tile0 OAM attr mismatch")
+                    self.assertEqual(fx.get(0x0A20 + (slot >> 2)), 0x02, "Tile0 OAM must be 16x16 onscreen")
+
+                    # Tile 1 (Body slot, CHR $02)
+                    self.assertEqual(fx.get(0x0804 + slot), (112 + dx1) & 0xFF, f"{dir_name} step {step} Tile1 X mismatch")
+                    self.assertEqual(fx.get(0x0805 + slot), (88 - air_z + dy1) & 0xFF, f"{dir_name} step {step} Tile1 Y mismatch")
+                    self.assertEqual(fx.get(0x0806 + slot), 0x02, "Tile1 CHR must be $02")
+                    self.assertEqual(fx.get(0x0807 + slot), exp_attr, f"{dir_name} Tile1 OAM attr mismatch")
+                    self.assertEqual(fx.get(0x0A21 + (slot >> 2)), 0x02, "Tile1 OAM must be 16x16 onscreen")
 
                     # NMI upload via real GustJar_NmiUpload -> FeatherFlip_NmiUpload chain!
                     xfers = fx.run_nmi_upload(a=0x5A, x=0x1357, y=0x2468, anim_src=0x9A3C)
-                    self.assertEqual(len(xfers), 2, "Must perform exactly 2 x 64 B bursts (128 B total)")
+                    self.assertEqual(len(xfers), 2, "Must perform exactly 2 x 128 B contiguous bursts (256 B total)")
                     self.assertEqual([t[0] for t in xfers], [0x4000, 0x4100])
-                    self.assertEqual([t[2] for t in xfers], [0x40, 0x40])
+                    self.assertEqual([t[2] for t in xfers], [0x80, 0x80])
                     self.assertEqual(
                         xfers[0][3] + xfers[1][3],
-                        self.gfx_bytes[exp_frame * 128 : (exp_frame + 1) * 128],
+                        self.gfx_bytes[exp_frame * 256 : (exp_frame + 1) * 256],
                         f"{dir_name} step {step} VRAM bytes mismatch for frame {exp_frame}",
                     )
                     self.assert_no_protected_vram_touched(xfers)
@@ -752,7 +789,7 @@ class FeatherFlipTests(unittest.TestCase):
         self.assertFalse(fx.run_jsl("FeatherFlip_IsActive", db=0x00, m16=False, x16=True))
         self.assertEqual(fx.run_nmi_upload(), [])
 
-        # 2. Color-math dark room ($0347 = $00) & offscreen edge clipping
+        # 2. Color-math dark room ($0347 = $00) & offscreen edge clipping & invisible ($4B=$0C)
         fx_cm = self.make_fx()
         fx_cm.init_mc_link_gameplay(facing=0x06, sx=100, sy=80)
         fx_cm.run_jsl("LinkItem_JumpFeather", db=0x07)
@@ -760,14 +797,27 @@ class FeatherFlipTests(unittest.TestCase):
         fx_cm.put(0x65, 0x30)           # High-priority bridge
         flip_drawn, _ = fx_cm.run_draw_pose_hook()
         self.assertTrue(flip_drawn)
-        self.assertEqual(fx_cm.get(0x0823), 0x30 | 0x40, "Must respect $0347=$00 + $65=$30 + Right H-flip $40")
+        self.assertEqual(fx_cm.get(0x0823), 0x30 | 0x40, "Tile 0 must respect $0347=$00 + $65=$30 + Right H-flip $40")
+        self.assertEqual(fx_cm.get(0x0827), 0x30 | 0x40, "Tile 1 must respect $0347=$00 + $65=$30 + Right H-flip $40")
 
-        # Offscreen top-left wraparound guard (SX = -20)
+        # Offscreen top-left wraparound guard (SX = -20) hides BOTH tiles cleanly
         fx_cm.set_word(0x22, (fx_cm.get_word(0xE2) - 20) & 0xFFFF)
         flip_drawn, _ = fx_cm.run_draw_pose_hook()
         self.assertTrue(flip_drawn)
-        self.assertEqual(fx_cm.get(0x0821), 0xF0, "Offscreen Link must hide Head OAM cleanly")
-        self.assertEqual(fx_cm.get(0x0A28), 0x01, "Offscreen Link must set Hi X-MSB=1")
+        self.assertEqual(fx_cm.get(0x0821), 0xF0, "Offscreen Link must hide Tile 0 OAM cleanly")
+        self.assertEqual(fx_cm.get(0x0A28), 0x01, "Offscreen Link must set Tile 0 Hi X-MSB=1")
+        self.assertEqual(fx_cm.get(0x0825), 0xF0, "Offscreen Link must hide Tile 1 OAM cleanly")
+        self.assertEqual(fx_cm.get(0x0A29), 0x01, "Offscreen Link must set Tile 1 Hi X-MSB=1")
+
+        # Invisible Link ($4B == $0C) hides BOTH tiles cleanly
+        fx_cm.set_word(0x22, fx_cm.get_word(0xE2) + 100)
+        fx_cm.put(0x4B, 0x0C)
+        flip_drawn, _ = fx_cm.run_draw_pose_hook()
+        self.assertTrue(flip_drawn)
+        self.assertEqual(fx_cm.get(0x0821), 0xF0, "Invisible Link must hide Tile 0")
+        self.assertEqual(fx_cm.get(0x0825), 0xF0, "Invisible Link must hide Tile 1")
+        self.assertEqual(fx_cm.get(0x0A28), 0x01)
+        self.assertEqual(fx_cm.get(0x0A29), 0x01)
 
     def test_bank_and_wiring_source_contracts(self) -> None:
         # Bank $5F placement & 0 bytes in Bank $2B

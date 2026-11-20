@@ -1,15 +1,21 @@
 ; =========================================================
-; Zarby Feather + Minish Cap 16-bit Link Somersault Flip
+; Zarby Feather + Minish Cap 16-bit Link Full-Scale Somersault Flip (V2)
 ;
-; All code and 15-frame 4BPP art ($0780 bytes, Data/graphics/link/feather_flip.4bpp)
-; live in Bank $5F tail ($5FE800-$5FFFFF) — 0 bytes in Bank $2B!
+; All code and 15-frame 2-OAM-tile 4BPP art ($0F00 bytes,
+; Data/graphics/link/feather_flip.4bpp) live in Bank $5F tail ($5FE800-$5FFFFF)
+; — 0 bytes in Bank $2B!
 ;
 ; Behavior:
 ;   - 16-bit Human Minish Cap Link (!CurrentMask == $00, $BC == $10, $02E0 == $00,
-;     not KORL mounted) performs a 29-frame Minish Cap somersault flip on Roc's
-;     Feather jump across all 4 directions (Down, Side [H-flipped for Right], Up),
-;     streaming 128 B/NMI strictly into Link's own Head VRAM cell ($4000/$4100,
-;     CHR $00) while preserving vanilla LinkOAM_DrawShadow and hiding Shield.
+;     not KORL mounted) performs a full 1:1 scale 29-frame Minish Cap somersault
+;     flip on Roc's Feather jump across all 4 directions (Down, Side [H-flipped
+;     around Link's centerline for Right], Up), using TWO 16x16 OAM tiles:
+;       Tile 0 = CHR $00 (Link Head slot $0800,X / VRAM $4000/$4100)
+;       Tile 1 = CHR $02 (Link Body slot $0804,X / VRAM $4020/$4120)
+;     streamed in TWO contiguous 128 B NMI bursts (256 B total) strictly into
+;     Link's own Head+Body VRAM while preserving vanilla LinkOAM_DrawShadow and
+;     hiding Shield. Landing automatically restores native Link Head+Body via
+;     vanilla NMI ($008A0C) with zero restore DMA.
 ;   - GBC Link form (!CurrentMask == $06 / $BC == $3B) and all Masks / Mounts /
 ;     Swimming bypass the somersault flip completely and retain native jump frames.
 ;   - Protected OAM dropable VRAM ($0B/$1B Rupee, $0E/$0F Receipt/Bird, $20-$25
@@ -192,7 +198,6 @@ FeatherFlip_ContextEligible:
   CLC : RTS
 
   .chk_module
-
   ; Gameplay modules ($07 UW, $09 OW, $0B Special OW) with $11==0,
   ; or safe $0E pause/dialogue overlay ($01/$02/$04/$08/$09/$0B or $07/$0A fade-out $0200==0).
   LDA.b $10
@@ -264,7 +269,7 @@ FeatherFlip_ComputeFrame:
 
 ; Single source of truth: C=1 iff somersault flip is armed AND strictly valid this frame.
 ; Callable from ANY M/X mode (e.g. M16/X16 LinkOAM_CheckForDrawShield, M8/X8 OAM, M8/X16 NMI).
-; Preserves A, X, Y, DBR, and all P flags except Carry.
+; Preserves A, X, Y (including 16-bit X/Y high bytes!), DBR, and all P flags except Carry.
 FeatherFlip_IsActive:
 {
   PHP : REP #$20 : PHA : SEP #$20
@@ -309,11 +314,12 @@ FeatherFlip_FrameTick:
 }
 
 ; =========================================================
-; LinkOAM_DrawPose Hook ($0DA94B)
+; LinkOAM_DrawPose Hook ($0DA94B) — Full 1:1 Scale 2-Tile Renderer
 ; Entry: M=8, X=8, DBR=$0D (displaces REP #$30 : LDX.b $72).
-; Active flip: draws ONE crisp 16x16 somersault sprite (CHR $00, SP-7,
-; H-flip when Right $2F==$06) centered above vanilla LinkOAM_DrawShadow,
-; hides Body slot ($0804,X), and continues at LinkOAM_RunFinalAdjustments ($0DAA18).
+; Active flip: draws TWO 16x16 OAM tiles in Link's own Head ($0800,X = CHR $00)
+; and Body ($0804,X = CHR $02) slots using exact per-frame signed offsets
+; (mirrored via negated dx + H-flip $40 when facing Right $2F==$06) above
+; vanilla LinkOAM_DrawShadow, then continues at LinkOAM_RunFinalAdjustments ($0DAA18).
 ; Inactive: replays REP #$30 : LDX.b $72 : RTL with zero overhead/drift!
 ; =========================================================
 FeatherFlip_DrawPoseHook:
@@ -321,7 +327,7 @@ FeatherFlip_DrawPoseHook:
   JSL FeatherFlip_IsActive : BCS .draw_flip
 
   ; If Link just landed / hit water / switched form between FrameTick and LinkOAM_Main,
-  ; disarm immediately so NMI restores vanilla Link Head on this exact frame!
+  ; disarm immediately so NMI restores vanilla Link Head+Body on this exact frame!
   LDA.l FeatherFlip_Marker   : CMP.b #(!FEATHER_FLIP_MAGIC&$FF) : BNE .vanilla
   LDA.l FeatherFlip_Marker+1 : CMP.b #(!FEATHER_FLIP_MAGIC>>8)  : BNE .vanilla
   LDA.l FeatherFlip_Active : BEQ .vanilla
@@ -341,24 +347,24 @@ FeatherFlip_DrawPoseHook:
   LDA.b ($74), Y                      ; reads SetA/SetB from DBR=$0D
   AND.w #$00FF
   CLC : ADC.w $0352
-  TAX                                 ; X = Link Head OAM slot offset
+  TAX                                 ; X = Link Head OAM slot offset ($0800,X; Body = $0804,X)
 
-  ; Always hide Body slot ($0804,X) during single-16x16 somersault
   SEP #$20
-  LDA.b #$F0 : STA.w $0805, X
-  PHX
-  REP #$20
-  TXA : LSR #2 : TAX
-  SEP #$20
-  LDA.b #$01 : STA.w $0A21, X
-  PLX
-
-  ; Invisible Link ($4B == $0C): leave Head hidden too, run final adjustments
+  ; Invisible Link ($4B == $0C): hide BOTH Head and Body slots cleanly
   LDA.b $4B : CMP.b #$0C : BNE .visible
+    LDA.b #$F0
+    STA.w $0801, X
+    STA.w $0805, X
+    REP #$20
+    TXA : LSR #2 : TAX
+    SEP #$20
+    LDA.b #$01
+    STA.w $0A20, X
+    STA.w $0A21, X
     BRL .finish_oam
   .visible
 
-  ; AirZ ($0F) matching vanilla $0DA97C..$0DA98C
+  ; AirZ ($0E/$0F little-endian) matching vanilla $0DA97C..$0DA98C
   LDA.b $25 : BMI .z_neg
     LDA.b $24 : BRA .have_z
   .z_neg
@@ -367,48 +373,44 @@ FeatherFlip_DrawPoseHook:
   .have_z
   STA.b $0E : STZ.b $0F               ; 16-bit little-endian AirZ in $0E/$0F
 
-  ; Compute 16-bit screen coordinates:
-  ;   SX16 ($0A) = $22 - $E2
-  ;   SY16 ($06) = ($20 - $E8) + 4 - AirZ (centered in Link's 16x24 envelope)
+  ; Base 16-bit screen origin:
+  ;   BaseSX16 ($0A/$0B) = $22 - $E2
+  ;   BaseSY16 ($06/$07) = $20 - $E8 - AirZ
   REP #$20
   LDA.b $22 : SEC : SBC.b $E2 : STA.b $0A
   LDA.b $20 : SEC : SBC.b $E8
-  CLC : ADC.w #$0004
   SEC : SBC.b $0E : STA.b $06
-
-  ; Clean 16-bit screen bounds check (zero edge wraparound!)
-  CLC : ADC.w #$000F : CMP.w #$00EF : BCS .head_offscreen
-  LDA.b $0A : CLC : ADC.w #$000F : CMP.w #$010F : BCS .head_offscreen
-
-  ; Write 16x16 somersault OAM entry into Head slot ($0800..$0803, X)
   SEP #$20
-  LDA.b $0A : STA.w $0800, X          ; X low
-  LDA.b $06 : STA.w $0801, X          ; Y low
-  LDA.b #$00 : STA.w $0802, X         ; CHR $00 -> VRAM $4000/$4100 (16x16 flip frame)
-  LDA.b $65 : ORA.w $0347             ; BG priority + SP-7 ($0E normal / $00 color-math)
+
+  ; Attribute byte ($0C) = BG priority ($65) | SP-7 ($0347) | H-flip ($40 if Right $06)
+  LDA.b $65 : ORA.w $0347
   PHA
   LDA.l FeatherFlip_Dir : CMP.b #$06 : BNE .no_hflip
-    PLA : ORA.b #$40 : BRA .store_attr ; Right facing -> H-flip Side frame!
+    PLA : ORA.b #$40 : BRA .store_attr
   .no_hflip
   PLA
   .store_attr
-  STA.w $0803, X
+  STA.b $0C
 
-  ; Hi-table ($0A20, X>>2): 16x16 size ($02) | X MSB ($0B & $01)
-  LDA.b $0B : AND.b #$01 : ORA.b #$02 : PHA
-  REP #$20
-  TXA : LSR #2 : TAX
-  SEP #$20
-  PLA : STA.w $0A20, X
-  BRA .finish_oam
+  ; Validated frame index (0..14) -> X (16-bit, hi=0); keep OAM slot byte offset in Y!
+  TXY                                 ; Y = Link Head OAM slot offset ($0800,Y; Body = $0804,Y)
+  LDA.l FeatherFlip_Frame : CMP.b #!FEATHER_FLIP_FRAME_COUNT : BCC +
+    LDA.b #$00
+  +
+  REP #$20 : AND.w #$00FF : TAX : SEP #$20
 
-  .head_offscreen
-  SEP #$20
-  LDA.b #$F0 : STA.w $0801, X
-  REP #$20
-  TXA : LSR #2 : TAX
-  SEP #$20
-  LDA.b #$01 : STA.w $0A20, X
+  ; --- Emit Tile 0 (Head slot $0800,Y, CHR $00, front layer) ---
+  LDA.b #$00 : STA.b $0D              ; CHR $00
+  LDA.l FeatherFlip_Tile0X, X : STA.b $08
+  LDA.l FeatherFlip_Tile0Y, X : STA.b $09
+  JSR FeatherFlip_EmitOamSlot
+
+  ; --- Emit Tile 1 (Body slot $0804,Y, CHR $02, back layer) ---
+  INY #4
+  LDA.b #$02 : STA.b $0D              ; CHR $02
+  LDA.l FeatherFlip_Tile1X, X : STA.b $08
+  LDA.l FeatherFlip_Tile1Y, X : STA.b $09
+  JSR FeatherFlip_EmitOamSlot
 
   .finish_oam
   SEP #$30
@@ -416,11 +418,69 @@ FeatherFlip_DrawPoseHook:
   JML $0DAA18                         ; LinkOAM_RunFinalAdjustments (doors/blink/invis/RTL)
 }
 
+; Writes one 16x16 OAM slot at $0800,Y + hi-table $0A20,(Y>>2).
+; In:  M=8, X=16, DBR=$0D;
+;      $0A/$0B = BaseSX16, $06/$07 = BaseSY16, $08 = signed dx, $09 = signed dy,
+;      $0C = OAM attr (bit 6 = Right H-flip -> negates dx around Link centerline x=+8!),
+;      $0D = CHR tile ($00 or $02), Y = OAM byte offset, X = frame index.
+; Out: M=8, X=16; preserves X, Y, $06/$07, $0A/$0B, $0C, $04, $72. Clobbers $0E/$0F, $74/$75.
+FeatherFlip_EmitOamSlot:
+{
+  PHX
+  ; Mirror dx across Link's horizontal centerline (x=+8) when Right H-flip ($40) is set:
+  ;   original [dx, dx+16) -> mirrored [-dx, -dx+16), so dx' = -dx!
+  LDA.b $08
+  BIT.b $0C : BVC .dx_ready
+    EOR.b #$FF : INC A
+  .dx_ready
+  ; Sign-extend dx -> 16-bit + BaseSX16 -> $0E/$0F
+  REP #$20
+  AND.w #$00FF
+  BIT.w #$0080 : BEQ + : ORA.w #$FF00 : +
+  CLC : ADC.b $0A : STA.b $0E
+
+  ; Sign-extend dy ($09) -> 16-bit + BaseSY16 -> $74/$75
+  SEP #$20
+  LDA.b $09
+  REP #$20
+  AND.w #$00FF
+  BIT.w #$0080 : BEQ + : ORA.w #$FF00 : +
+  CLC : ADC.b $06 : STA.b $74
+
+  ; Clean 16-bit screen bounds check (zero edge wraparound!)
+  CLC : ADC.w #$000F : CMP.w #$00EF : BCS .offscreen
+  LDA.b $0E : CLC : ADC.w #$000F : CMP.w #$010F : BCS .offscreen
+
+  SEP #$20
+  LDA.b $0E : STA.w $0800, Y          ; X low
+  LDA.b $74 : STA.w $0801, Y          ; Y low
+  LDA.b $0D : STA.w $0802, Y          ; CHR ($00 or $02)
+  LDA.b $0C : STA.w $0803, Y          ; Attr (priority | SP-7 | optional H-flip)
+  LDA.b $0F : AND.b #$01 : ORA.b #$02 : PHA ; 16x16 size ($02) | X MSB
+  REP #$20
+  TYA : LSR #2 : TAX
+  SEP #$20
+  PLA : STA.w $0A20, X
+  PLX
+  RTS
+
+  .offscreen
+  SEP #$20
+  LDA.b #$F0 : STA.w $0801, Y
+  REP #$20
+  TYA : LSR #2 : TAX
+  SEP #$20
+  LDA.b #$01 : STA.w $0A20, X
+  PLX
+  RTS
+}
+
 ; =========================================================
 ; NMI VRAM Streamer (tail-called from GustJar_NmiUpload)
 ; Entry: M=8, X=16, DBR=$00; DMA0=$1801, VMAIN=$80.
-; Uploads 128 B (2 x 64 B bursts) strictly into Link Head VRAM $4000/$4100
-; ONLY while FeatherFlip is active; fast-exits in ~12 cycles when idle.
+; Uploads 256 B (2 x 128 B contiguous bursts) strictly into Link's own Head+Body
+; VRAM slots ($4000-$403F top + $4100-$413F bottom -> CHR $00 & CHR $02) ONLY
+; while FeatherFlip is active; fast-exits in ~12 cycles when idle.
 ; Restores A, X, Y, P, DBR=$00, $4304=#$7E, $4302=$0ADC cleanly.
 ; =========================================================
 FeatherFlip_NmiUpload:
@@ -441,23 +501,23 @@ FeatherFlip_NmiUpload:
     LDA.b #$00
   +
   REP #$20
-  AND.w #$00FF : ASL #7               ; frame * 128 B
+  AND.w #$00FF : XBA                  ; frame * 256 B ($0100)
   CLC : ADC.w #FeatherFlip_Gfx : TAY  ; Y = source offset in Bank $5F
   SEP #$20
   LDA.b #FeatherFlip_Gfx>>16 : STA.w $4304
 
-  ; Top row (64 B: TL + TR) -> VRAM word $4000 (CHR $00/$01)
+  ; Burst 1 — Top rows of Tile 0 + Tile 1 (128 B) -> VRAM $4000..$403F (CHR $00..$03)
   LDX.w #$4000 : STX.w $2116
   STY.w $4302
-  LDX.w #$0040 : STX.w $4305
+  LDX.w #$0080 : STX.w $4305
   LDA.b #$01 : STA.w $420B
 
-  ; Bottom row (64 B: BL + BR) -> VRAM word $4100 (CHR $10/$11)
+  ; Burst 2 — Bottom rows of Tile 0 + Tile 1 (128 B) -> VRAM $4100..$413F (CHR $10..$13)
   LDX.w #$4100 : STX.w $2116
   REP #$20
-  TYA : CLC : ADC.w #$0040 : STA.w $4302
+  TYA : CLC : ADC.w #$0080 : STA.w $4302
   SEP #$20
-  LDX.w #$0040 : STX.w $4305
+  LDX.w #$0080 : STX.w $4305
   LDA.b #$01 : STA.w $420B
 
   ; Restore native DMA0 bank ($7E) and animated BG tile source ($0ADC)
@@ -472,7 +532,7 @@ FeatherFlip_NmiUpload:
 }
 
 ; =========================================================
-; Animation Tables & 15-Frame 4BPP Somersault Art ($0780 B)
+; Animation Tables, Per-Frame 2-Tile Offsets & Full-Scale 4BPP Art ($0F00 B)
 ; =========================================================
 
 ; 29-frame Minish Cap somersault timeline (elapsed 0..28 -> subframe 0..4):
@@ -495,11 +555,25 @@ assert pc()-FeatherFlip_Timeline == !FEATHER_FLIP_DURATION, "FeatherFlip_Timelin
 FeatherFlip_DirBase:
   db 10, 0, 5, 5
 
-; 15 x 16x16 4BPP frames (1,920 bytes = $0780), generated by build_feather_flip_art.py
+; Per-frame signed 8-bit OAM offsets relative to (LinkSX, LinkSY - AirZ).
+; Must match FlipFrameSpec.oam_offsets in Scripts/Generate/build_feather_flip_art.py!
+;                  Down 0..4             Side 5..9             Up 10..14
+FeatherFlip_Tile0X:
+  db  0, -1, -1, -1,  0,    -1, -1, -2, -2,  0,    -1, -1,  0, -1, -1
+FeatherFlip_Tile0Y:
+  db  0,  2,  2,  1,  2,     1,  2,  2,  2,  2,     2,  1,  2,  2,  2
+FeatherFlip_Tile1X:
+  db  0,  1,  1,  1,  0,     1,  0,  2,  1,  0,     1,  1,  0,  1,  1
+FeatherFlip_Tile1Y:
+  db  6,  5,  4,  5,  5,     6,  4,  3,  4,  5,     6,  5,  5,  4,  5
+assert pc()-FeatherFlip_Tile0X == !FEATHER_FLIP_FRAME_COUNT*4, "FeatherFlip OAM offset table size mismatch"
+
+; 15 x 256 B full-scale 2-tile 4BPP frames (3,840 bytes = $0F00),
+; generated by Scripts/Generate/build_feather_flip_art.py
 FeatherFlip_Gfx:
   incbin "Data/graphics/link/feather_flip.4bpp"
 FeatherFlip_GfxEnd:
-assert FeatherFlip_GfxEnd-FeatherFlip_Gfx == $0780, "feather_flip.4bpp must be 15 x 16x16 frames (1920B)"
+assert FeatherFlip_GfxEnd-FeatherFlip_Gfx == $0F00, "feather_flip.4bpp must be 15 x 256 B 2-tile frames (3840B)"
 assert (FeatherFlip_Gfx>>16) == ((FeatherFlip_GfxEnd-1)>>16), "FeatherFlip_Gfx crossed Bank $5F boundary"
 
 FeatherFlip_Bank5FEnd:

@@ -1,34 +1,43 @@
 #!/usr/bin/env python3
-"""Generate or verify the 4BPP Minish Cap Roc's Feather somersault flip frames.
+"""Generate or verify the full-scale 2-OAM-tile 4BPP Minish Cap Roc's Feather flip art.
 
 Output:
-  Data/graphics/link/feather_flip.4bpp (1,920 bytes = $0780 = 15 x 16x16 frames)
+  Data/graphics/link/feather_flip.4bpp (3,840 bytes = $0F00 = 15 x 256 B poses)
 
-Each 128-byte frame is stored in SNES 16x16 OBJ row-major DMA order:
-  +$00..$3F (64 B): Top row    (TL tile 32B + TR tile 32B) -> VRAM $4000
-  +$40..$7F (64 B): Bottom row (BL tile 32B + BR tile 32B) -> VRAM $4100
+Each 256-byte pose packs TWO 16x16 OAM blocks (Tile 0 = CHR $00, Tile 1 = CHR $02)
+in SNES VRAM-contiguous row-major DMA order so NMI uploads the entire full-scale
+pose in just TWO 128-byte bursts (256 B total):
+  +$00..$3F (64 B): Tile 0 Top row (TL 32B + TR 32B) -> VRAM $4000..$401F (CHR $00/$01)
+  +$40..$7F (64 B): Tile 1 Top row (TL 32B + TR 32B) -> VRAM $4020..$403F (CHR $02/$03)
+  +$80..$BF (64 B): Tile 0 Bot row (BL 32B + BR 32B) -> VRAM $4100..$411F (CHR $10/$11)
+  +$C0..$FF (64 B): Tile 1 Bot row (BL 32B + BR 32B) -> VRAM $4120..$413F (CHR $12/$13)
 
-Frame table (3 directions x 5 crisp 16x16 somersault frames; Side faces Left and
-is H-flipped via OAM attr $40 when jumping Right; ground shadow omitted because
-ALTTP LinkOAM_DrawShadow draws Link's airborne shadow separately):
+Both slots ($4000/$4100 Link Head and $4020/$4120 Link Body) are exclusively owned
+by Link and automatically restored by vanilla NMI ($008A0C) on landing — zero
+restore DMA and zero impact on protected dropable VRAM tiles.
+
+Frame table (3 directions x 5 full-scale 1:1 Minish Cap Link frames; Side faces
+Left and mirrors across Link's centerline x=+8 via OAM H-flip $40 and negated dx
+when jumping Right; ground shadow omitted because ALTTP LinkOAM_DrawShadow draws
+Link's airborne shadow separately):
   Down (0..4):
-    0 (+$000): down0_tuck    - Airborne knee-tuck launch / landing
-    1 (+$080): down1_pitch   - Pitching forward into somersault
-    2 (+$100): down2_dive    - 90 deg tucked forward dive ball
-    3 (+$180): down3_invert  - 180 deg inverted somersault apex
-    4 (+$200): down4_unroll  - 270 deg boots-up unroll
-  Side Left (5..9; H-flipped for Right):
-    5 (+$280): side0_tuck    - Side airborne knee-tuck launch / landing
-    6 (+$300): side1_pitch   - Side forward pitch into CCW roll
-    7 (+$380): side2_dive    - 90 deg curled side spin ball
-    8 (+$400): side3_invert  - 180 deg inverted side roll apex
-    9 (+$480): side4_unroll  - 270 deg side unroll coming upright
+    0 (+$000): down0_tuck    - Full-scale 16x22 launch / landing crouch
+    1 (+$100): down1_pitch   - Full-scale 18x19 forward pitch into somersault
+    2 (+$200): down2_dive    - Full-scale 18x18 90 deg tucked forward dive
+    3 (+$300): down3_invert  - Full-scale 18x20 180 deg inverted apex
+    4 (+$400): down4_unroll  - Full-scale 16x19 270 deg boots-up unroll
+  Side Left (5..9; H-flipped around Link center for Right):
+    5 (+$500): side0_tuck    - Full-scale 18x21 side launch / landing crouch
+    6 (+$600): side1_pitch   - Full-scale 17x18 side forward pitch
+    7 (+$700): side2_dive    - Full-scale 20x17 90 deg curled side spin ball
+    8 (+$800): side3_invert  - Full-scale 19x18 180 deg inverted side roll
+    9 (+$900): side4_unroll  - Full-scale 16x19 270 deg side unroll
   Up (10..14):
-   10 (+$500): up0_tuck      - Back airborne knee-tuck launch / landing
-   11 (+$580): up1_pitch     - Pitching forward away from camera
-   12 (+$600): up2_dive      - 90 deg head-first dive away, boots kicking up
-   13 (+$680): up3_invert    - 180 deg inverted peeking back
-   14 (+$700): up4_unroll    - 270 deg boots-up back unroll
+   10 (+$A00): up0_tuck      - Full-scale 18x20 back launch / landing crouch
+   11 (+$B00): up1_pitch     - Full-scale 18x20 pitching forward away
+   12 (+$C00): up2_dive      - Full-scale 16x19 90 deg head-first dive away
+   13 (+$D00): up3_invert    - Full-scale 18x18 180 deg inverted peeking back
+   14 (+$E00): up4_unroll    - Full-scale 18x19 270 deg boots-up back unroll
 
 Palette invariant:
   Authored strictly in ALTTP / Oracle Link SP-7 Mail palette indices (0..14;
@@ -41,11 +50,13 @@ Usage:
 from __future__ import annotations
 
 import argparse
+from dataclasses import dataclass
 from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT_4BPP = ROOT / "Data/graphics/link/feather_flip.4bpp"
+MC_LINK_SHEET = ROOT / "Data/graphics/link/mc_link_sheet.4bpp"
 
 # Link SP-7 Mail palette indices (ROM $1BD308: Green/Blue/Red Mail).
 # Tunic/cap shades (9, 10, 11, 12) recolor automatically with Link's worn Mail!
@@ -122,363 +133,470 @@ MAIL_PALETTES: dict[str, dict[int, tuple[int, int, int, int]]] = {
     },
 }
 
+
+@dataclass(frozen=True)
+class FlipFrameSpec:
+    name: str
+    rows: list[str]
+    # Anchor of full sprite (0, 0) relative to standing Link origin (LinkSX, LinkSY - AirZ)
+    anchor_x: int
+    anchor_y: int
+    # Local top-left (x, y) of Tile 0 (CHR $00) and Tile 1 (CHR $02) within `rows`
+    t0_local: tuple[int, int]
+    t1_local: tuple[int, int]
+
+    @property
+    def oam_offsets(self) -> tuple[int, int, int, int]:
+        """Signed OAM offsets (dx0, dy0, dx1, dy1) relative to (LinkSX, LinkSY - AirZ)."""
+        return (
+            self.anchor_x + self.t0_local[0],
+            self.anchor_y + self.t0_local[1],
+            self.anchor_x + self.t1_local[0],
+            self.anchor_y + self.t1_local[1],
+        )
+
+
 # =========================================================================
-# DOWN FRAMES (0..4): Forward somersault toward camera (Devis0r MC ref)
+# DOWN FRAMES (0..4): True 1:1 Minish Cap Link Scale (Devis0r ref)
+# Standing MC Link Down is 16x21 (y=1..21).
 # =========================================================================
 
-# Frame 0 (D0): Airborne Knee-Tuck Launch / Landing (compact upright crouch)
+# Frame 0 (D0): Full-scale 16x22 Launch / Landing Crouch (matches 16x21 MC Link 1:1!)
 DOWN_0_TUCK = [
-    ".....kkkkkk.....",
+    "......kggk......",
     "....kdGGGGdk....",
     "...kgGGGGGGgk...",
+    "..kgtyyyyyytgk..",
     "..ktyyyyyyyytk..",
-    "kfbsoyyyyyyosbfk",
-    "kssyoyyssyyoyssk",
-    ".kkyybsffsbkyyk.",
-    "..ksbwuffuwbsk..",
+    "btbsyyyyyytyybtb",
+    "bfsyysyyystsytfb",
+    "ktsytyyyytstttsk",
+    "kbbtyyyystfstybk",
+    ".kybsyystbfsbyk.",
+    ".kytbssbbsbktyk.",
+    ".ksbwubsfbuwbsk.",
     "..kbfuwffwufbk..",
-    ".kkLLsffffsLLkk.",
-    "ksfLLbssssbLLfsk",
-    "kffLbkdggdkbLffk",
-    ".kkkdgbyybgdkkk.",
-    "...kgGggggGgk...",
-    "...krrkkkkrrk...",
-    "....kkk..kkk....",
+    "kkLLtfffffftLLkk",
+    "kfLLbbssssbbLLfk",
+    "kffLkdggggdkLffk",
+    "kkkdgbbyybbgdkkk",
+    "..kgGGgyygGGgk..",
+    "...kkgGGGGgkk...",
+    "..krbkkkkkkbrk..",
+    "..krrbk..kbrrk..",
+    "...kkk....kkk...",
 ]
 
-# Frame 1 (D1): Forward Pitch into Somersault (Devis0r D2/D3)
+# Frame 1 (D1): Full-scale 18x19 Forward Pitch into Somersault (exact Devis0r D2/D3!)
 DOWN_1_PITCH = [
-    "......kkkk......",
-    ".....kdGGdk.....",
-    "....kgGGGGgk....",
-    "...kdgGGGGgdk...",
-    "..kkgGGGGGGgkk..",
-    ".kdkgGGGGGGgkdk.",
-    "ksfgGGGGGGGGgfsk",
-    ".kssGGGGGGGGssk.",
-    "..ktgGGGGGGgtk..",
-    "..kbtGGGGGGtbk..",
-    "..koyyGGGGyook..",
-    "..koyyyyyyyytk..",
-    "..ktyyyoyyyyrk..",
-    "...ktssyyyyrrk..",
-    "....kbssoybkk...",
-    ".....kkkkkk.....",
+    ".......kkkk.......",
+    "......kdGGgk......",
+    "......kgGGGk......",
+    ".....kdgGGGdk.....",
+    "....kkgGGGGgkk....",
+    "...kdkGGGGGGkdk...",
+    "..kdkgGGGGGGgkdk..",
+    "bttggGGGGGGGGggttb",
+    "bsfgGGGGGGGGGggfsb",
+    ".bssGGGGGGGGGGgsb.",
+    "..ktGGGGGGGGGGtk..",
+    "..kbtGGGGGGGGtbk..",
+    "..bsytGGGGGtyok...",
+    "..oyyyyyyyyyyb....",
+    "..oyyyyyyyyytk....",
+    "..tsyyyoyyyybbk...",
+    "...tsstyyyytbrk...",
+    "....btssyyobkk....",
+    "......bttbb.......",
 ]
 
-# Frame 2 (D2): 90 deg Tucked Forward Dive Ball (Devis0r D4)
+# Frame 2 (D2): Full-scale 18x18 90 deg Tucked Forward Dive Ball (exact Devis0r D4!)
 DOWN_2_DIVE = [
-    "......kkkk......",
-    ".....kgGGgk.....",
-    "....kGkGGkGk....",
-    "...kLgkGGkgLk...",
-    "..kLLkgGGgkLLk..",
-    "..kykkgGGgkkyk..",
-    ".kydkgGGGGgkdyk.",
-    "kffdkGGGGGGkdffk",
-    "kssggGGGGGGggssk",
-    "..kggGGGGGGggk..",
-    "..kgggGGGGggdk..",
-    "..kodggggggggk..",
-    "..kyyggggggggk..",
-    "..ktyyggggggk...",
-    "...kkooggggk....",
-    ".....kkkkkk.....",
+    "........kk........",
+    "......kkggkk......",
+    ".....kGkGGkGk.....",
+    "....kGkgGGgkGk....",
+    "...kLgkGGGGkgLk...",
+    "..kLLkgGGGGgkLLk..",
+    "..kykkgGGGGgkkyk..",
+    "..kydkGGGGGGkdyk..",
+    ".bsdkgGGGGGGgkdsb.",
+    "bffdkGGGGGGGGkdffb",
+    "tstggGGGGGGGGggtst",
+    "...kggGGGGGGggk...",
+    "...kgggGGGgggdk...",
+    "..bodggggggggk....",
+    "..byyggggggggk....",
+    "...tyyggggggk.....",
+    "....tooggggk......",
+    ".....bbtttb.......",
 ]
 
-# Frame 3 (D3): 180 deg Inverted Somersault Apex (Devis0r D5)
+# Frame 3 (D3): Full-scale 18x20 180 deg Inverted Somersault Apex (exact Devis0r D5!)
 DOWN_3_INVERT = [
-    ".....kkkkkk.....",
-    "....kGbbbbGk....",
-    "...kbbGGGGbbk...",
-    "..kLkgGGGGgkLk..",
-    "..kLLgGGGGgLLk..",
-    "...kLdggggdLk...",
-    "...kksooooskk...",
-    "..kybktyytkbyk..",
-    "..koygGkkgGyok..",
-    ".kssgGGggGGgssk.",
-    "kffdgGGggGGgdffk",
-    "kssdgGkdggdkgssk",
-    "...kgkggggkgk...",
-    "...kdggggggdk...",
-    "....kdggggdk....",
-    ".....kkkkkk.....",
+    "......kggggk......",
+    ".....kGbbbbGk.....",
+    "....kbbGGGGbbk....",
+    "...kdGGGGGGGGdk...",
+    "..kLkgGGGGGGgkLk..",
+    "..kLLggGGGgggLLk..",
+    "...kLdggggggdLk...",
+    "....kLdggggdLk....",
+    "...kksooooooskk...",
+    "..kybktyyyytkbyk..",
+    "..kybtyyyyyytbyk..",
+    "..boygGgkkgGgyob..",
+    ".bssgGGkggkGGgssb.",
+    "tsfdGGgkggkgGGdfst",
+    "bstdGgkdggdkgGdtsb",
+    "...kgkggggggkgk...",
+    "...kdggggggggdk...",
+    "....kdggggggdk....",
+    ".....kdggggdk.....",
+    ".......kddk.......",
 ]
 
-# Frame 4 (D4): 270 deg Boots-Up Unroll (Devis0r D6/D7)
+# Frame 4 (D4): Full-scale 16x19 270 deg Boots-Up Unroll (exact Devis0r D6/D7!)
 DOWN_4_UNROLL = [
-    "....kkkkkkkk....",
+    "....kkkookkk....",
     "...ktsskksstk...",
     "...ktffkkfftk...",
-    "...kssskksssk...",
-    "..kkgGGGGGGgkk..",
+    "....kffkkffk....",
+    "..tyksskksskk...",
+    ".tykgGGGGGGgkk..",
+    ".bkgGGGGGGGGgk..",
     ".kLkbbbbbbbbkLk.",
     ".kLLgGGGGGGgLLk.",
     "..kLggGGGGggLk..",
     ".kykggggggggkyk.",
-    "ksybkdggggdkbysk",
-    "kssgooottooogssk",
+    "bsybkdggggdkbysk",
+    "bttgooottooogttb",
     "..kdgtyyyytgdk..",
     "...kdgtyytgdk...",
+    "....kddddddk....",
     "....kdggggdk....",
     ".....kggggk.....",
-    "......kkkk......",
+    "......kddk......",
 ]
 
 # =========================================================================
-# SIDE FRAMES (5..9): Drawn facing LEFT ($2F=$04); H-flipped for RIGHT ($06)
+# SIDE FRAMES (5..9): True 1:1 Scale Facing LEFT ($2F=$04); H-flipped for RIGHT ($06)
+# Standing MC Link Side is 16x23 (y=1..23).
 # =========================================================================
 
-# Frame 5 (S0): Side Airborne Knee-Tuck Launch / Landing (Devis0r S1/S8)
+# Frame 5 (S0): Full-scale 18x21 Side Launch / Landing Crouch (Devis0r S1/S8, 1px tail tuck)
 SIDE_0_TUCK = [
-    "...kkkkkkkk.....",
-    ".ktyyGGGGGGkk...",
-    "ktyyssGGGGgggk..",
-    "kyysyyGGGGggggk.",
-    "kbssyyggggggggk.",
-    ".ksfsytggggggdk.",
-    "ksuwfsbsffdkggdk",
-    "ksuwfbykfftkkkdk",
-    ".ksffbykstkkk.k.",
-    "..kbsbgdkk......",
-    ".kgkLLkgkk......",
-    "kykLLLkgGgk.....",
-    "kkffLkbGGGgk....",
-    ".kGkgGGGGgk.....",
-    "..krrkrrbk......",
-    "...kkkkkk.......",
+    "....tbgGGGg.......",
+    "..tsyyGGGGGGg.....",
+    ".tyyyssGGGGGGgd...",
+    "tyystyyGGGGGgggd..",
+    "bysbsyyyGGGggggd..",
+    ".bbsstyyggggggggd.",
+    "..ksfsyytggggggggk",
+    "..kbkfytbdgddddggk",
+    ".ksuwftsbsffdkkdgk",
+    ".ksuwfbykfftkk.kdk",
+    "..ksffbykstkk...k.",
+    "...kssbykkk.......",
+    "....kbsbgdk.......",
+    "...kgkLLkgk.......",
+    "..kykLLLkgkk......",
+    "..kkffLkkbgGk.....",
+    "..kksfkgGGGgk.....",
+    "..kGkkgGGGgk......",
+    "...kggGGgkk.......",
+    "...krrbbk.........",
+    "....kkkk..........",
 ]
 
-# Frame 6 (S1): Side Forward Pitch into CCW Roll (Devis0r S2/S3)
+# Frame 6 (S1): Full-scale 17x18 Side Forward Pitch into CCW Roll (exact Devis0r S2/S3!)
 SIDE_1_PITCH = [
-    "....kkkkkkkk....",
-    "..kgGGGGGGGGdk..",
-    ".kgGGGGGGgggggk.",
-    ".kGGGGGGggkkkgk.",
-    ".kgGGGGggkddkk..",
-    ".ktgGGdftkddsk..",
-    "kysyyttffksyygk.",
-    "kysyyybykkotGgk.",
-    "kyybyytbyksGGGgk",
-    ".kybssssbykGGggk",
-    "..kkbffkkkLLgGk.",
-    "...kfkffLLLLkgk.",
-    "....kkfsLLbkggk.",
-    ".....kkkkrrgggk.",
-    ".....krrrbbkkk..",
-    "......kkkkk.....",
+    ".....gGGGGGgd....",
+    "...gGGGGGGGGGgd..",
+    "..gGGGGGGggggggk.",
+    "..GGGGGGggkkkkkgk",
+    ".gGGGGGggkddk..k.",
+    ".gGGGGGggggdk....",
+    ".tgGGGdftkddsy...",
+    "bysyyttffksyyg...",
+    "tysyyybykkkotGg..",
+    "syybyytbykstGGGg.",
+    "tyybssssbykkgGGg.",
+    ".tykbffkkkkLLgGk.",
+    "..b.kfkffLLLLkgk.",
+    "....kkkfsLLbkggk.",
+    "......kkkkkkbbk..",
+    ".....krrbggggk...",
+    ".....krrrbbkk....",
+    "......kkkkk......",
 ]
 
-# Frame 7 (S2): 90 deg Curled Side Spin Ball (Devis0r S4)
+# Frame 7 (S2): Full-scale 20x17 90 deg Curled Side Spin Ball (exact Devis0r S4!)
 SIDE_2_DIVE = [
-    "....kkkk........",
-    "..kgGGGgk.kkkk..",
-    ".kgGGGgk.kGGGGk.",
-    "kdGGGdGoykGGGGGk",
-    "kgGGGdGGybGGGGGk",
-    "kgGGGGgybkbbGGGk",
-    "kggGGgkkkkLLkbbk",
-    ".kgggkftkyLLLkGk",
-    ".kgggsbfkbsLLkGk",
-    ".kdggyybsfkfLkgk",
-    "..kdgyybtfkffkrk",
-    "...kbysssssksrrk",
-    "....ktyybbkkrrk.",
-    ".....ktyyotkkk..",
-    "......kttbk.....",
-    ".......kkk......",
+    "......ggg...........",
+    "....gGGGgk..........",
+    "...GGGgdk...........",
+    "..gGGGgk..y.........",
+    ".dGGGgkdGoykgGGGg...",
+    ".gGGGddGGyybGGGGGgk.",
+    "dgGGGdGGGybkgGGGGGgk",
+    "dgGGGGGgybokdbbgGGGk",
+    "dggGGGgkkkkkkLLkbbkk",
+    ".dggggksftkykLLLkGGk",
+    ".kggggsbfkybskLLkGgk",
+    ".kdgggyybsbfkfLbkgk.",
+    "..kdgsyybtfkfffkbbk.",
+    "...kbysbsssskskrrk..",
+    ".....tyybbkk.krrk...",
+    "......tyyot...kk....",
+    ".......ttb..........",
 ]
 
-# Frame 8 (S3): 180 deg Inverted Side Roll Apex (Devis0r S5)
+# Frame 8 (S3): Full-scale 19x18 180 deg Inverted Side Roll Apex (exact Devis0r S5!)
 SIDE_3_INVERT = [
-    "......kkkkkkk...",
-    ".....kgGGGGGGk..",
-    "....kgGGGGgbGsk.",
-    ".kk.kdGGgbgGgrk.",
-    "kgGk.kdgdkbgkrrk",
-    "kGGkkyotdLLkkrrk",
-    "kGgkdyyokLLskrrk",
-    "kGkkggybkkLfkkk.",
-    "kGgkggybksbtkk..",
-    "kGGggkkoybsswuk.",
-    "kggggkbtkbfswuyk",
-    ".kgggktfkbffkoyk",
-    ".kdggkffsybstyk.",
-    "..kdggfsgyyyyk..",
-    "...kdggggookk...",
-    "....kkkkkkkk....",
+    "........gGGGbgk....",
+    ".......gGGGGbGGk...",
+    "......gGGGGgbGGsk..",
+    "......dGGGgbgGgsbk.",
+    "..d...dggdkbggkbbk.",
+    ".gG.ybbdgbLkdkobrrk",
+    ".GG.kyotdLLLkkkobrk",
+    "gGgkdyyookLLLsskbrk",
+    "gGkkggybsbkkLffkkk.",
+    "gGgkggybksbtkkk....",
+    "dGGggkkokybsswut...",
+    "kggggkbtkybfswuyt..",
+    ".kgggktfktbffkoyt..",
+    ".kdggkffsybfstyt...",
+    "..kdggfsgyyyyob....",
+    "...kdggggoofst.....",
+    "....kkddddkt.......",
+    "......kkkk.........",
 ]
 
-# Frame 9 (S4): 270 deg Side Unroll Coming Upright (Devis0r S6/S7)
+# Frame 9 (S4): Full-scale 16x19 270 deg Side Unroll Coming Upright (exact Devis0r S6/S7!)
 SIDE_4_UNROLL = [
-    "...kkkkkkkk.....",
-    "..kgGtffffsk....",
-    ".kgGGsffffsrk...",
-    ".kbGGGrrrrrrk...",
-    "kgGbGGddkkkokk..",
-    "kgGGbkkffksktyk.",
-    "kggkLLLffkubsyyk",
-    "kgkLLLLkkwwkbtyk",
-    "kdkLLkkssffsstyk",
-    ".kdgtsssfssstyk.",
-    "..ktybbbbtsyytk.",
-    "..ktyksyyyyyyk..",
-    "kk.kokkkbbtysk..",
-    "kdGkkGGksfGGgk..",
-    ".kdGGGGGGsggdk..",
-    "..kkkkkkkkkkk...",
+    "...gbbtttt......",
+    "..gGtffffsk.....",
+    ".gGGsffffsrk....",
+    ".bGGGbrrrrbk....",
+    "gGbGGddkkkkokk..",
+    "gGGbkkkffksktyb.",
+    "gggkLLLffkubsyyb",
+    "kgkLLLLkkwwkbtyt",
+    "kdkLLkkssffsstyt",
+    ".kdgtsssfsssstot",
+    "..ktybbbbttsyytb",
+    "..tyksyyytyyyyb.",
+    "...kokkkbbtyysk.",
+    "kg..kgksffGGGgk.",
+    "kdGkkGGksfGGgdk.",
+    ".kdGGGGGksggdk..",
+    "..kdgggggggdk...",
+    "...kkdddddkk....",
+    ".....kkkk.......",
 ]
 
 # =========================================================================
-# UP FRAMES (10..14): Forward somersault away from camera (Devis0r MC ref)
+# UP FRAMES (10..14): True 1:1 Minish Cap Link Scale (exact Devis0r U1/U2/U4/U5/U6!)
+# Standing MC Link Up is 16x21 (y=1..21).
 # =========================================================================
 
-# Frame 10 (U0): Back Airborne Knee-Tuck Launch / Landing (Devis0r U1/U8)
+# Frame 10 (U0): Full-scale 18x20 Back Launch / Landing Crouch (exact Devis0r U1/U8!)
 UP_0_TUCK = [
-    ".....kkkkkk.....",
-    "....kGGGGGytk...",
-    "...kGGGGGGGytk..",
-    "..kgGGGGGGGGgk..",
-    ".kggGGGGGGGGggk.",
-    "kffdggGGGGggdffk",
-    ".ksdgkgGGgkgdsk.",
-    "..kbdkgGGgkdbk..",
-    "..kybkdggdkbyk..",
-    ".kfLkkkggkkkLfk.",
-    ".ksLLdgddgdLLsk.",
-    "..kkkgbggbgkkk..",
-    "...kGbbbbbbGk...",
-    "...kgGGGGGGgk...",
-    "...krrkkkkrrk...",
-    "....kkk..kkk....",
+    ".......kttttb.....",
+    "......kGGGGGytb...",
+    ".....kGGGGGGGytb..",
+    "....kGGGGGGGGgob..",
+    "...kgGGGGGGGGgk...",
+    "...kggGGGGGGggk...",
+    ".tsdggGGGGGGggdst.",
+    "bffdgggGGGGgggdffb",
+    ".btdgkgGGGGgkgdtb.",
+    "..bbdkggGGggkdbb..",
+    "..kybkdggggdkbyk..",
+    "..kktykdggdkytkk..",
+    ".kfLkkkkggkkkkLfk.",
+    ".ksLLdgkddkgdLLsk.",
+    "..kkkbgdkkdgbkkk..",
+    "...kGGbbbbbbGGk...",
+    "...kgGGGGGGGGgk...",
+    "...kbkgGGGGgkbk...",
+    "....krrrkkrrrk....",
+    ".....kkk..kkk.....",
 ]
 
-# Frame 11 (U1): Forward Pitch Away into Somersault (Devis0r U2/U3)
+# Frame 11 (U1): Full-scale 18x20 Forward Pitch Away (exact Devis0r U2/U3!)
 UP_1_PITCH = [
-    ".....kkkkkk.....",
-    "....kGGGGGGk....",
-    "...kGGGGGGGGk...",
-    "..kGkGGGGGGkGk..",
-    "kssdgkgGGgkgdssk",
-    "kffdgkgGGgkgdffk",
-    ".kssdgkggkgdssk.",
-    "..kbydgkkggdybk.",
-    "..kybtyddytbyk..",
-    "..kybktyytkbyk..",
-    "...kksooooskk...",
-    "..kLLgGGGGgLLk..",
-    "..kLkgGGGGgkLk..",
-    "...kdggGGggdk...",
-    "....kbbbbbbk....",
-    ".....kkkkkk.....",
+    ".......kggk.......",
+    ".....kgGGGGgk.....",
+    "....kGGGGGGGGk....",
+    "...kGGGGGGGGGGk...",
+    "...kGkGGGGGGkGk...",
+    "bstdggkgGGgkggdtsb",
+    "tsfdgggkGGkgggdfst",
+    ".bssdggkggkggdssb.",
+    "..bbydggkkggdybb..",
+    "..kybtyddddytbyk..",
+    "..kybktyyyytkbyk..",
+    "...kksooooooskk...",
+    "....kLggggggLk....",
+    "...kLdGggggGdLk...",
+    "..kLLgGGggGGgLLk..",
+    "..kLkgGGGGGGgkLk..",
+    "...kdggGGGGggdk...",
+    "....kbbggggbbk....",
+    ".....kdbbbbdk.....",
+    "......kddddk......",
 ]
 
-# Frame 12 (U2): 90 deg Diving Away Head-First, Boots Kicking Up (Devis0r U4)
+# Frame 12 (U2): Full-scale 16x19 90 deg Diving Away Head-First (exact Devis0r U4!)
 UP_2_DIVE = [
-    "......kkkk......",
+    "......kggk......",
     ".....kGGGGk.....",
     "....kggGGggk....",
+    "....kdggggdk....",
     "...kdgtyytgdk...",
     "..kdgtyyyytgdk..",
-    "kssgoyottoyogssk",
-    "ksybkggggggkbysk",
+    "bstgoyottoyogtsb",
+    "ksybkggggggkbysb",
     ".kykgGGggGGgkyk.",
+    "..kLGGGGGGGGLk..",
     ".kLLGGGGGGGGLLk.",
     ".kLkbbbbbbbbkLk.",
-    "..kgggGGGGgggk..",
-    "..kkggggggggkk..",
-    "...kkssddsskk...",
+    "..kgggGGGGgggkb.",
+    "..kkggggggggkyt.",
+    "...kkssddsskyt..",
     "....kffkkffk....",
-    "...kttt..tttk...",
+    "...ktffkkfftk...",
+    "...ktttkktttk...",
     "....kkk..kkk....",
 ]
 
-# Frame 13 (U3): 180 deg Inverted Peeking Back (Devis0r U5)
+# Frame 13 (U3): Full-scale 18x18 180 deg Inverted Peeking Back (exact Devis0r U5!)
 UP_3_INVERT = [
-    ".....kkkkkk.....",
-    "....kgGGGGgk....",
-    "..kkgGGGGGGgkk..",
-    ".kLLdkkkkkkdLLk.",
-    ".kLLkkfbbfkkLLk.",
-    "..kLksfbbfskLk..",
-    "..kkfffttfffkk..",
-    "ksykffskksffkysk",
-    "kssytkksskktyssk",
-    "..kstwuffuwtsk..",
-    "...ktsuffustk...",
-    "....ksbfsbttk...",
-    ".....kfftoyyk...",
-    ".....kkooyyk....",
-    ".......kkkk.....",
-    "................",
+    "......kggggk......",
+    ".....kgGGGGgk.....",
+    "...kkgGGGGGGgkk...",
+    "..kbgGkkkkkkGgbk..",
+    ".kLLdksskksskdLLk.",
+    ".kLLkkffbbffkkLLk.",
+    "..kLksffbbffskLk..",
+    "...kkfffttfffkk...",
+    ".bkskfffkkfffkskb.",
+    "bskyktfskksftkyksb",
+    "btsytkkksskkktystb",
+    "..kstwuwffwuwtsk..",
+    "...ktsubffbusok...",
+    "....ksbtfstbtttb..",
+    ".....tffstoytost..",
+    "......toosyoyyt...",
+    ".......tyyoyyb....",
+    ".........ttt......",
 ]
 
-# Frame 14 (U4): 270 deg Boots-Up Back Unroll (Devis0r U6/U7)
+# Frame 14 (U4): Full-scale 18x19 270 deg Boots-Up Back Unroll (exact Devis0r U6/U7!)
 UP_4_UNROLL = [
-    "....kkkkkkkk....",
-    "...ksffbbffsk...",
-    "..kGfffssfffGk..",
-    "..kgrffrrffrgk..",
-    ".kbbkrrkkrrkbbk.",
-    "kbLffkttttkffLbk",
-    "kbLffksssskffLbk",
-    ".kbkkuwffwukkbk.",
-    "..ktwubffbuwtk..",
-    "..kybksbbsbbyk..",
-    ".kysyssyyssysyk.",
-    "kfftyyyyyyyytffk",
-    ".ksbtyyyyyytbsk.",
-    "..kdgtyyyytgdk..",
-    "...kggggggggk...",
-    "....kkkkkkkk....",
+    ".....ksskkssk.....",
+    "....ksffbbffsk....",
+    "...kGfffssfffGk...",
+    "...kgrffrrffrgk...",
+    "..kbbkbbkkbbkbbk..",
+    ".kbLffkttttkffLLk.",
+    ".kbLffksssskffLLk.",
+    "..kbkkuwffwukkbk..",
+    "...ktwubffbuwtk...",
+    "..kybkbsbbsbbbsk..",
+    "..kybffbsyyssbbk..",
+    "..byststyyyytytb..",
+    ".bstyssyyyysyystb.",
+    "bfftyysyyyyyyytbfb",
+    ".sbbtyyyyyyyytbts.",
+    "..kdgtyyyyyytgdk..",
+    "...kggggggggggk...",
+    "....kggggggggk....",
+    ".....kdggggdk.....",
 ]
 
-DOWN_FRAMES: list[tuple[str, list[str]]] = [
-    ("down0_tuck",   DOWN_0_TUCK),
-    ("down1_pitch",  DOWN_1_PITCH),
-    ("down2_dive",   DOWN_2_DIVE),
-    ("down3_invert", DOWN_3_INVERT),
-    ("down4_unroll", DOWN_4_UNROLL),
+DOWN_FRAMES: list[FlipFrameSpec] = [
+    FlipFrameSpec("down0_tuck",   DOWN_0_TUCK,    0, 0, (0, 0), (0, 6)),
+    FlipFrameSpec("down1_pitch",  DOWN_1_PITCH,  -1, 2, (0, 0), (2, 3)),
+    FlipFrameSpec("down2_dive",   DOWN_2_DIVE,   -1, 2, (0, 0), (2, 2)),
+    FlipFrameSpec("down3_invert", DOWN_3_INVERT, -1, 1, (0, 0), (2, 4)),
+    FlipFrameSpec("down4_unroll", DOWN_4_UNROLL,  0, 2, (0, 0), (0, 3)),
 ]
 
-SIDE_FRAMES: list[tuple[str, list[str]]] = [
-    ("side0_tuck",   SIDE_0_TUCK),
-    ("side1_pitch",  SIDE_1_PITCH),
-    ("side2_dive",   SIDE_2_DIVE),
-    ("side3_invert", SIDE_3_INVERT),
-    ("side4_unroll", SIDE_4_UNROLL),
+SIDE_FRAMES: list[FlipFrameSpec] = [
+    FlipFrameSpec("side0_tuck",   SIDE_0_TUCK,   -1, 1, (0, 0), (2, 5)),
+    FlipFrameSpec("side1_pitch",  SIDE_1_PITCH,  -1, 2, (0, 0), (1, 2)),
+    FlipFrameSpec("side2_dive",   SIDE_2_DIVE,   -2, 2, (0, 0), (4, 1)),
+    FlipFrameSpec("side3_invert", SIDE_3_INVERT, -2, 2, (0, 0), (3, 2)),
+    FlipFrameSpec("side4_unroll", SIDE_4_UNROLL,  0, 2, (0, 0), (0, 3)),
 ]
 
-UP_FRAMES: list[tuple[str, list[str]]] = [
-    ("up0_tuck",   UP_0_TUCK),
-    ("up1_pitch",  UP_1_PITCH),
-    ("up2_dive",   UP_2_DIVE),
-    ("up3_invert", UP_3_INVERT),
-    ("up4_unroll", UP_4_UNROLL),
+UP_FRAMES: list[FlipFrameSpec] = [
+    FlipFrameSpec("up0_tuck",   UP_0_TUCK,   -1, 2, (0, 0), (2, 4)),
+    FlipFrameSpec("up1_pitch",  UP_1_PITCH,  -1, 1, (0, 0), (2, 4)),
+    FlipFrameSpec("up2_dive",   UP_2_DIVE,    0, 2, (0, 0), (0, 3)),
+    FlipFrameSpec("up3_invert", UP_3_INVERT, -1, 2, (0, 0), (2, 2)),
+    FlipFrameSpec("up4_unroll", UP_4_UNROLL, -1, 2, (0, 0), (2, 3)),
 ]
 
-FRAMES: list[tuple[str, list[str]]] = DOWN_FRAMES + SIDE_FRAMES + UP_FRAMES
+FRAMES: list[FlipFrameSpec] = DOWN_FRAMES + SIDE_FRAMES + UP_FRAMES
 FRAME_COUNT = len(FRAMES)
-EXPECTED_SIZE = FRAME_COUNT * 128  # 15 * 128 = 1920 bytes ($0780)
+BYTES_PER_FRAME = 256  # 2 x 16x16 blocks (Tile 0 CHR $00 + Tile 1 CHR $02)
+EXPECTED_SIZE = FRAME_COUNT * BYTES_PER_FRAME  # 15 * 256 = 3840 bytes ($0F00)
 
 
-def parse_grid(name: str, rows: list[str]) -> list[list[int]]:
-    if len(rows) != 16:
-        raise ValueError(f"{name}: expected 16 rows, got {len(rows)}")
+def parse_full_grid(spec: FlipFrameSpec) -> list[list[int]]:
+    h = len(spec.rows)
+    w = len(spec.rows[0])
     out: list[list[int]] = []
-    for r, line in enumerate(rows):
-        if len(line) != 16:
-            raise ValueError(f"{name} row {r}: expected 16 cols, got {len(line)}")
+    for r, line in enumerate(spec.rows):
+        if len(line) != w:
+            raise ValueError(f"{spec.name} row {r}: expected width {w}, got {len(line)}")
         vals: list[int] = []
         for c, ch in enumerate(line):
             if ch not in LINK_LEGEND:
-                raise ValueError(f"{name} ({r},{c}): unexpected char {ch!r}")
+                raise ValueError(f"{spec.name} ({r},{c}): unexpected char {ch!r}")
             idx = LINK_LEGEND[ch]
-            assert 0 <= idx <= 14, f"{name}: index {idx} must stay within SP-7 0..14 (no C15)"
+            assert 0 <= idx <= 14, f"{spec.name}: index {idx} must stay within SP-7 0..14 (no C15)"
             vals.append(idx)
         out.append(vals)
     return out
+
+
+def split_into_two_tiles(spec: FlipFrameSpec) -> tuple[list[list[int]], list[list[int]]]:
+    """Losslessly partition full-scale sprite into disjoint Tile 0 (16x16) and Tile 1 (16x16).
+
+    Tile 0 owns every pixel within its 16x16 box; Tile 1 owns all remaining opaque pixels
+    outside Tile 0's box (overlap cleared to 0 in Tile 1 for clean OAM layering & H-flip).
+    Asserts 0 uncovered pixels so the full-scale sprite is preserved 100% verbatim.
+    """
+    grid = parse_full_grid(spec)
+    h, w = len(grid), len(grid[0])
+    x0, y0 = spec.t0_local
+    x1, y1 = spec.t1_local
+
+    t0 = [[0] * 16 for _ in range(16)]
+    t1 = [[0] * 16 for _ in range(16)]
+
+    for y in range(h):
+        for x in range(w):
+            v = grid[y][x]
+            if v == 0:
+                continue
+            in0 = (x0 <= x < x0 + 16) and (y0 <= y < y0 + 16)
+            in1 = (x1 <= x < x1 + 16) and (y1 <= y < y1 + 16)
+            if in0:
+                t0[y - y0][x - x0] = v
+            elif in1:
+                t1[y - y1][x - x1] = v
+            else:
+                raise ValueError(
+                    f"{spec.name}: pixel ({x},{y}) val={v} uncovered by Tile0({x0},{y0}) & Tile1({x1},{y1})"
+                )
+    return t0, t1
 
 
 def encode_tile_4bpp(grid: list[list[int]], ox: int, oy: int) -> bytes:
@@ -504,87 +622,189 @@ def encode_tile_4bpp(grid: list[list[int]], ox: int, oy: int) -> bytes:
     return bytes(tile)
 
 
-def encode_block_16x16(grid: list[list[int]]) -> bytes:
-    """Encode a 16x16 OBJ block in SNES DMA row-major order: TL, TR (64B), BL, BR (64B)."""
+def encode_pair_vram_contiguous(t0: list[list[int]], t1: list[list[int]]) -> bytes:
+    """Encode Tile 0 (CHR $00) + Tile 1 (CHR $02) in 2-burst VRAM-contiguous order (256 B):
+      +$00..$7F (128 B): Tile0 Top (TL,TR) + Tile1 Top (TL,TR) -> VRAM $4000..$403F
+      +$80..$FF (128 B): Tile0 Bot (BL,BR) + Tile1 Bot (BL,BR) -> VRAM $4100..$413F
+    """
     return (
-        encode_tile_4bpp(grid, 0, 0)
-        + encode_tile_4bpp(grid, 8, 0)
-        + encode_tile_4bpp(grid, 0, 8)
-        + encode_tile_4bpp(grid, 8, 8)
+        encode_tile_4bpp(t0, 0, 0)
+        + encode_tile_4bpp(t0, 8, 0)
+        + encode_tile_4bpp(t1, 0, 0)
+        + encode_tile_4bpp(t1, 8, 0)
+        + encode_tile_4bpp(t0, 0, 8)
+        + encode_tile_4bpp(t0, 8, 8)
+        + encode_tile_4bpp(t1, 0, 8)
+        + encode_tile_4bpp(t1, 8, 8)
     )
 
 
 def build_4bpp() -> bytes:
     out = bytearray()
-    for name, rows in FRAMES:
-        grid = parse_grid(name, rows)
-        out += encode_block_16x16(grid)
+    for spec in FRAMES:
+        t0, t1 = split_into_two_tiles(spec)
+        out += encode_pair_vram_contiguous(t0, t1)
     assert len(out) == EXPECTED_SIZE, f"Expected {EXPECTED_SIZE} bytes, got {len(out)}"
     return bytes(out)
 
 
+def _decode_mc_standing_sprite(head_rc: tuple[int, int], body_rc: tuple[int, int]) -> list[list[int]]:
+    """Decode standing 16-bit MC Link from mc_link_sheet.4bpp into a 24x24 box (Link origin at x=4, y=0)."""
+    canvas = [[0] * 24 for _ in range(24)]
+    if not MC_LINK_SHEET.is_file():
+        return canvas
+    raw = MC_LINK_SHEET.read_bytes()
+
+    def read_cell(r: int, c: int) -> list[list[int]]:
+        cell = [[0] * 16 for _ in range(16)]
+        for ty in range(2):
+            for tx in range(2):
+                tr = r * 2 + ty
+                tc = c * 2 + tx
+                off = (tr * 16 + tc) * 32
+                for y in range(8):
+                    b0 = raw[off + y * 2]
+                    b1 = raw[off + y * 2 + 1]
+                    b2 = raw[off + 16 + y * 2]
+                    b3 = raw[off + 16 + y * 2 + 1]
+                    for x in range(8):
+                        bit = 7 - x
+                        cell[ty * 8 + y][tx * 8 + x] = (
+                            ((b0 >> bit) & 1)
+                            | (((b1 >> bit) & 1) << 1)
+                            | (((b2 >> bit) & 1) << 2)
+                            | (((b3 >> bit) & 1) << 3)
+                        )
+        return cell
+
+    body = read_cell(*body_rc)
+    head = read_cell(*head_rc)
+    # Vanilla ALTTP Link draws Body at (LinkSX, LinkSY + 8), Head in front at (LinkSX, LinkSY + 0)
+    for y in range(16):
+        for x in range(16):
+            if body[y][x] and y + 8 < 24:
+                canvas[y + 8][4 + x] = body[y][x]
+    for y in range(16):
+        for x in range(16):
+            if head[y][x]:
+                canvas[y][4 + x] = head[y][x]
+    return canvas
+
+
+def _composite_two_oam_tiles(spec: FlipFrameSpec, hflip: bool) -> list[list[int]]:
+    """Simulate exact SNES OAM compositing of Tile 0 (front) + Tile 1 (back) on a 24x24 box
+    with standing Link origin at (x=4, y=0) and centerline at x=12 (LinkSX + 8)."""
+    t0, t1 = split_into_two_tiles(spec)
+    dx0, dy0, dx1, dy1 = spec.oam_offsets
+    if hflip:
+        dx0 = -dx0
+        dx1 = -dx1
+    canvas = [[0] * 24 for _ in range(24)]
+    # Draw Tile 1 first (higher OAM slot = behind), then Tile 0 on top (lower OAM slot = in front)
+    for tile, dx, dy in ((t1, dx1, dy1), (t0, dx0, dy0)):
+        for ty in range(16):
+            for tx in range(16):
+                sx = 15 - tx if hflip else tx
+                v = tile[ty][sx]
+                if v == 0:
+                    continue
+                cx = 4 + dx + tx
+                cy = dy + ty
+                if 0 <= cx < 24 and 0 <= cy < 24:
+                    canvas[cy][cx] = v
+    return canvas
+
+
 def render_preview(out_png: Path, scale: int = 4) -> None:
-    """Render a 4x zoomed preview showing Down / Side(L) / Side(R H-flip) / Up across Green, Blue, and Red Mail."""
+    """Render a 4x zoomed preview showing Standing MC Link right beside all 5 full-scale
+    2-tile somersault frames across Down / Side (Left) / Side (Right H-flip) / Up
+    in Green, Blue, and Red Mail."""
     from PIL import Image, ImageDraw
 
+    standing_down = _decode_mc_standing_sprite((0, 1), (1, 3))
+    standing_side_r = _decode_mc_standing_sprite((0, 0), (1, 0))
+    # Mirror Side Right standing MC Link to match Side Left direction
+    standing_side_l = [[row[23 - x] for x in range(24)] for row in standing_side_r]
+    standing_up = _decode_mc_standing_sprite((0, 2), (2, 1))
+
     rows_spec = [
-        ("Down",          DOWN_FRAMES, False),
-        ("Side (Left)",   SIDE_FRAMES, False),
-        ("Side (Right)",  SIDE_FRAMES, True),
-        ("Up",            UP_FRAMES,   False),
+        ("Down",          standing_down,   DOWN_FRAMES, False),
+        ("Side (Left)",   standing_side_l, SIDE_FRAMES, False),
+        ("Side (Right)",  standing_side_r, SIDE_FRAMES, True),
+        ("Up",            standing_up,     UP_FRAMES,   False),
     ]
     mails = list(MAIL_PALETTES.items())
 
-    cell = 16 * scale
+    cell = 24 * scale  # 96x96 per frame at 4x scale
     pad = 8
     label_w = 96
-    col_gap = 20
-    mail_w = 5 * (cell + pad) - pad
+    col_gap = 24
+    cols_per_mail = 6  # Standing + 5 flip frames
+    mail_w = cols_per_mail * (cell + pad) - pad
     total_w = pad + label_w + len(mails) * mail_w + (len(mails) - 1) * col_gap + pad
-    header_h = 46
-    row_h = cell + 22
+    header_h = 48
+    row_h = cell + 24
     total_h = header_h + len(rows_spec) * row_h + pad
 
-    canvas = Image.new("RGBA", (total_w, total_h), (26, 30, 38, 255))
+    canvas = Image.new("RGBA", (total_w, total_h), (24, 28, 36, 255))
     draw = ImageDraw.Draw(canvas)
     draw.text(
         (pad, 6),
-        f"Minish Cap Roc's Feather Somersault Flip - {scale}x SP-7 Mail Preview (15 x 16x16 frames, 1,920 B / $0780)",
+        f"Minish Cap Roc's Feather V2 Full-Scale 2-Tile Somersault - {scale}x SP-7 Preview (Standing 1:1 vs 5 Flip Frames; 3,840 B / $0F00)",
         fill=(245, 245, 245, 255),
     )
 
-    frame_short = ["0:Tuck", "1:Pitch", "2:Dive", "3:Invert", "4:Unroll"]
+    col_labels = ["Standing", "0:Tuck", "1:Pitch", "2:Dive", "3:Invert", "4:Unroll"]
     mail_bgs = {
         "Green Mail": (48, 66, 52, 255),
         "Blue Mail":  (44, 56, 76, 255),
         "Red Mail":   (68, 48, 54, 255),
     }
 
+    def blit_24(grid24: list[list[int]], pal: dict[int, tuple[int, int, int, int]], cx: int, ry: int) -> None:
+        spr = Image.new("RGBA", (24, 24), (0, 0, 0, 0))
+        px = spr.load()
+        for y in range(24):
+            for x in range(24):
+                px[x, y] = pal[grid24[y][x]]
+        canvas.alpha_composite(spr.resize((cell, cell), Image.Resampling.NEAREST), (cx, ry))
+
     for mi, (mail_name, pal) in enumerate(mails):
         mx = pad + label_w + mi * (mail_w + col_gap)
-        draw.text((mx, 24), mail_name, fill=(235, 240, 250, 255))
+        draw.text((mx, 26), mail_name, fill=(235, 240, 250, 255))
 
-        for ri, (dir_label, flist, hflip) in enumerate(rows_spec):
+        for ri, (dir_label, stand_grid, flist, hflip) in enumerate(rows_spec):
             ry = header_h + ri * row_h
             if mi == 0:
                 draw.text((pad, ry + cell // 2 - 6), dir_label, fill=(225, 232, 240, 255))
-            for fi, (fname, frows) in enumerate(flist):
-                grid = parse_grid(fname, frows)
-                cx = mx + fi * (cell + pad)
+
+            # Col 0: Standing 16-bit MC Link reference (golden outline to distinguish reference)
+            cx0 = mx
+            draw.rectangle(
+                (cx0, ry, cx0 + cell - 1, ry + cell - 1),
+                fill=mail_bgs[mail_name],
+                outline=(210, 180, 90, 255),
+            )
+            # Subtle ground baseline at y=22 for 1:1 height verification
+            gy = ry + 22 * scale
+            draw.line((cx0 + 2, gy, cx0 + cell - 3, gy), fill=(120, 128, 138, 160))
+            blit_24(stand_grid, pal, cx0, ry)
+            if ri == len(rows_spec) - 1:
+                draw.text((cx0 + 4, ry + cell + 4), col_labels[0], fill=(245, 220, 130, 255))
+
+            # Cols 1..5: Full-scale 2-OAM-tile somersault frames
+            for fi, spec in enumerate(flist):
+                cx = mx + (fi + 1) * (cell + pad)
                 draw.rectangle(
                     (cx, ry, cx + cell - 1, ry + cell - 1),
                     fill=mail_bgs[mail_name],
                     outline=(92, 104, 118, 255),
                 )
-                spr = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-                px = spr.load()
-                for y in range(16):
-                    for x in range(16):
-                        sx = 15 - x if hflip else x
-                        px[x, y] = pal[grid[y][sx]]
-                canvas.alpha_composite(spr.resize((cell, cell), Image.Resampling.NEAREST), (cx, ry))
+                draw.line((cx + 2, gy, cx + cell - 3, gy), fill=(120, 128, 138, 160))
+                comp = _composite_two_oam_tiles(spec, hflip=hflip)
+                blit_24(comp, pal, cx, ry)
                 if ri == len(rows_spec) - 1:
-                    draw.text((cx + 2, ry + cell + 4), frame_short[fi], fill=(205, 215, 225, 255))
+                    draw.text((cx + 4, ry + cell + 4), col_labels[fi + 1], fill=(205, 215, 225, 255))
 
     out_png.parent.mkdir(parents=True, exist_ok=True)
     canvas.save(out_png)
@@ -614,12 +834,12 @@ def main(argv: list[str] | None = None) -> int:
                 file=sys.stderr,
             )
             return 1
-        print(f"OK: {args.out} matches generator ({len(data)} bytes = ${len(data):04X}, {FRAME_COUNT} frames)")
+        print(f"OK: {args.out} matches generator ({len(data)} bytes = ${len(data):04X}, {FRAME_COUNT} x 2-tile frames)")
         return 0
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_bytes(data)
-    print(f"Wrote {args.out} ({len(data)} bytes = ${len(data):04X}, {FRAME_COUNT} frames)")
+    print(f"Wrote {args.out} ({len(data)} bytes = ${len(data):04X}, {FRAME_COUNT} x 2-tile frames)")
     return 0
 
 
