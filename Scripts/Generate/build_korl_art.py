@@ -276,9 +276,9 @@ def build_side_hulls() -> dict[str, Grid]:
 # DOWN HULL (24 x 42, facing South):
 #   Tile windows: (4,0), (0,16), (8,16), (4,26) -> exact 4 x 16x16 = 512 B!
 #   - Rows 0..16 and 32..41 stay strictly inside x=4..19 (zero clip on -1px bob!).
-#   - V3.8: Compact, crisp ALTTP/MC-scale front dragon head (matching sleek Side head scale!)
-#     with slender symmetrical twin golden Viking antennas flaring cleanly over open water
-#     (100% unobstructed by Link y=6..21 or the Down sail mast ending y=19)!
+#   - V3.9: Authentic 3/4 top-down perspective looking DOWN onto the smooth crimson dragon
+#     head crown, fluffy white lion-mane ruff, and sleek twin golden Viking horns (ZERO eyes,
+#     mouth, or nose-ball face clutter — clean sculpted figurehead silhouette matching Up/Side!).
 DOWN_HULL_BASE = [
     # 0         1         2
     # 012345678901234567890123
@@ -302,21 +302,21 @@ DOWN_HULL_BASE = [
     "...krrwddddddddddwrrk...",  # 17 graceful midship flare
     "..krrswddddddddddwsrrk..",  # 18 20px beam (starboard mast anchors y=18..19!)
     "..krrswddrrrrrrddwsrrk..",  # 19 forward cockpit thwart
-    "...krrwddddddddddwrrk...",  # 20 clean forward taper into bow!
-    "..kk.krrwwwwwwwwrrk.kk..",  # 21 SLENDER twin golden Viking antenna tips (clear of sail!)
-    ".kggk.kwwrrrrrrwwk.kggk.",  # 22 crisp slim curving gold horns + ivory bow collar
-    ".kggk..krrrrrrrrk..kggk.",  # 23 sleek horns sweep smoothly into compact red crown!
-    "..kggk.kwwrrrrwwk.kggk..",  # 24 horn roots meet neat white brow tufts & red forehead
-    "...kggkwrrrrrrrrwkggk...",  # 25 compact crimson head + golden horn roots
-    "...kwwrrkgrrrrgkrrwwk...",  # 26 sleek bright gold eyes + tidy white mane cheeks!
-    "..kwwsrrrggggggrrrswwk..",  # 27 neat white whisker flare + round golden nose ball!
-    "..ksswrrrggggggrrrwssk..",  # 28 compact golden snout + clean white cheek bevel!
-    "...kkswkkkkkkkkkkwskk...",  # 29 crisp minimal mouth line + white chin tuck
-    "....kkwrrrrrrrrrrwkk....",  # 30 compact crimson lower jaw (matching Side scale!)
-    ".....krrrrrrrrrrrrk.....",  # 31 sculpted red prow chin
-    "......krrrrrrrrrrk......",  # 32 (x=4..19!) tapered crimson prow
-    ".......krrrrrrrrk.......",  # 33 sleek prow stem
-    "........kddddddk........",  # 34 lower prow shadow
+    "...krrwddddddddddwrrk...",  # 20 clean forward taper into bow collar
+    "..kk.krrwwwwwwwwrrk.kk..",  # 21 slender sweeping golden Viking horn tips (100% clear of sail!)
+    ".kggk.kwwrrrrrrwwk.kggk.",  # 22 twin curved golden horns + ivory bow collar
+    ".kggk..krrrrrrrrk..kggk.",  # 23 horns sweep cleanly into smooth crimson crown
+    "..kggk.kwwrrrrwwk.kggk..",  # 24 horn bases meet white top-mane collar & red head
+    "...kggkwwrrrrrrwwkggk...",  # 25 smooth crimson head crown + golden horn roots
+    "...kwwwrrrrrrrrrrwwwk...",  # 26 clean top-down crimson brow + soft white lion-mane ruff
+    "..kwwssrrrrrrrrrrsswwk..",  # 27 graceful white side-mane ears framing smooth red snout!
+    "..ksswwrrrrrrrrrrwwssk..",  # 28 clean foreshortened crimson snout top (zero derp face!)
+    "...kksswrrrrrrrrwsskk...",  # 29 smooth tapered snout bevel + white mane tuck
+    "....kkswrrrrrrrrwskk....",  # 30 sculpted crimson snout ridge
+    ".....kkrrrrrrrrrrkk.....",  # 31 clean forward snout tip
+    "......krrrrddrrrrk......",  # 32 (x=4..19!) underside shadow curve of figurehead prow
+    ".......krrddddrrk.......",  # 33 tapered crimson prow stem
+    "........kddddddk........",  # 34 lower prow waterline shade
     ".........kddddk.........",  # 35 waterline keel
     "..........kkkk..........",  # 36 clean pointed prow tip
     "........................",  # 37 water ripple row
