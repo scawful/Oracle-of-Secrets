@@ -1,0 +1,206 @@
+{
+  "base_sha1": "96d7638e75af9337b7f71ff9414984e09e96cc83",
+  "edits": [
+    {
+      "id": "shrines-floors-01",
+      "pc": "0x573DD",
+      "snes": "$0AF3DD",
+      "before": "7A",
+      "after": "AA",
+      "why": "pause map: floor grids and shape lists"
+    },
+    {
+      "id": "shrines-floors-02",
+      "pc": "0x573E2",
+      "snes": "$0AF3E2",
+      "before": "8A",
+      "after": "BA",
+      "why": "pause map: floor grids and shape lists"
+    },
+    {
+      "id": "shrines-floors-03",
+      "pc": "0x573E7",
+      "snes": "$0AF3E7",
+      "before": "9A",
+      "after": "CA",
+      "why": "pause map: floor grids and shape lists"
+    },
+    {
+      "id": "shrines-floors-04",
+      "pc": "0x573F6",
+      "snes": "$0AF3F6",
+      "before": "AA",
+      "after": "7A",
+      "why": "pause map: floor grids and shape lists"
+    },
+    {
+      "id": "shrines-floors-05",
+      "pc": "0x573FB",
+      "snes": "$0AF3FB",
+      "before": "BA",
+      "after": "8A",
+      "why": "pause map: floor grids and shape lists"
+    },
+    {
+      "id": "shrines-floors-06",
+      "pc": "0x573FF",
+      "snes": "$0AF3FF",
+      "before": "C9 CA",
+      "after": "0F 9A",
+      "why": "pause map: floor grids and shape lists"
+    },
+    {
+      "id": "shrines-floors-07",
+      "pc": "0x57566",
+      "snes": "$0AF566",
+      "before": "F4 F5 EE F2 F3 F0 F1",
+      "after": "EE F2 F0 F3 F1 F4 F5",
+      "why": "pause map: floor grids and shape lists"
+    },
+    {
+      "id": "shrines-floors-08",
+      "pc": "0x5758B",
+      "snes": "$0AF58B",
+      "before": "E6 E7 E8 E9",
+      "after": "E8 E9 E6 E7",
+      "why": "pause map: floor grids and shape lists"
+    },
+    {
+      "id": "shrines-floors-09",
+      "pc": "0x575D9",
+      "snes": "$0AF5D9",
+      "before": "20",
+      "after": "12",
+      "why": "pause map: floor counts"
+    },
+    {
+      "id": "shrines-floors-10",
+      "pc": "0x575DF",
+      "snes": "$0AF5DF",
+      "before": "10",
+      "after": "11",
+      "why": "pause map: floor counts"
+    },
+    {
+      "id": "shrines-floors-11",
+      "pc": "0x575ED",
+      "snes": "$0AF5ED",
+      "before": "20",
+      "after": "11",
+      "why": "pause map: floor counts"
+    },
+    {
+      "id": "shrines-floors-12",
+      "pc": "0x57605",
+      "snes": "$0AF605",
+      "before": "39 F0",
+      "after": "8C F6",
+      "why": "pause map: floor-grid pointers"
+    },
+    {
+      "id": "shrines-floors-13",
+      "pc": "0x5760B",
+      "snes": "$0AF60B",
+      "before": "4C F1",
+      "after": "D7 F6",
+      "why": "pause map: floor-grid pointers"
+    },
+    {
+      "id": "shrines-floors-14",
+      "pc": "0x5764A",
+      "snes": "$0AF64A",
+      "before": "EC 34 ED EE E3 EF",
+      "after": "EE E3 D5 EC 34 ED",
+      "why": "pause map: floor grids and shape lists"
+    },
+    {
+      "id": "shrines-floors-15",
+      "pc": "0x5768C",
+      "snes": "$0AF68C",
+      "before": "A3 A4 A5 A6 A7 A8 A9 AA AC AE AD AF B0 B6 B7 E3 B5 B8 B9",
+      "after": "0F 0F 0F 63 0F 0F 32 0F 0F 0F 0F 0F 0F 0F 0F 0F 0F 0F 0F",
+      "why": "pause map: floor grids and shape lists"
+    },
+    {
+      "id": "shrines-floors-16",
+      "pc": "0x576A6",
+      "snes": "$0AF6A6",
+      "before": "2D",
+      "after": "0F",
+      "why": "pause map: floor grids and shape lists"
+    },
+    {
+      "id": "shrines-floors-17",
+      "pc": "0x576A8",
+      "snes": "$0AF6A8",
+      "before": "0F",
+      "after": "07",
+      "why": "pause map: floor grids and shape lists"
+    },
+    {
+      "id": "shrines-floors-18",
+      "pc": "0x576AB",
+      "snes": "$0AF6AB",
+      "before": "3D",
+      "after": "33",
+      "why": "pause map: floor grids and shape lists"
+    },
+    {
+      "id": "shrines-floors-19",
+      "pc": "0x576AD",
+      "snes": "$0AF6AD",
+      "before": "0F",
+      "after": "17",
+      "why": "pause map: floor grids and shape lists"
+    },
+    {
+      "id": "shrines-floors-20",
+      "pc": "0x576BE",
+      "snes": "$0AF6BE",
+      "before": "0D",
+      "after": "0F",
+      "why": "pause map: floor grids and shape lists"
+    },
+    {
+      "id": "shrines-floors-21",
+      "pc": "0x576C3",
+      "snes": "$0AF6C3",
+      "before": "1D",
+      "after": "0F",
+      "why": "pause map: floor grids and shape lists"
+    },
+    {
+      "id": "shrines-floors-22",
+      "pc": "0x576C5",
+      "snes": "$0AF6C5",
+      "before": "0F",
+      "after": "43",
+      "why": "pause map: floor grids and shape lists"
+    },
+    {
+      "id": "shrines-floors-23",
+      "pc": "0x576CA",
+      "snes": "$0AF6CA",
+      "before": "0F",
+      "after": "53",
+      "why": "pause map: floor grids and shape lists"
+    },
+    {
+      "id": "shrines-floors-24",
+      "pc": "0x576D0",
+      "snes": "$0AF6D0",
+      "before": "00 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E",
+      "after": "0F 0F 0F 0F 0F 0F 0F 0F 0F 0F 0F 0F 73 74 0F",
+      "why": "pause map: floor grids and shape lists"
+    },
+    {
+      "id": "shrines-floors-25",
+      "pc": "0x576E0",
+      "snes": "$0AF6E0",
+      "before": "10 11 12 13 14 C5 A9 B4 C7 7F A2 96 96 3D 7F A2 C8 3D C6 7F E4 E5 E6 E7 E8 E9 EA EB 2B 2C 2C 2D 2E 2F 30 D3 32 CC 23 2D 36",
+      "after": "0F 83 84 0F 0F 0F 0F 0F 0F 0F 0F 0F 0F 0F 0F 0F 0F 0F 0F 0F 0F 0F 0F 75 76 0F 0F 0F 85 86 0F 0F 0F 0F 0F 0F 0F 0F 0F 0F 0F",
+      "why": "pause map: floor grids and shape lists"
+    }
+  ],
+  "source": "Floor-aligned pause maps for S1 Wisdom (Slot 10: B1/1F, drop $C9), S2 Power (Slot 3: B1/1F), S3 Courage (Slot 0: B2/B1/1F)"
+}

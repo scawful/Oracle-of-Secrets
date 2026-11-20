@@ -97,6 +97,35 @@ endif
   RTL
 endif
 .vanilla
+if !ENABLE_SKY_OVERWORLD_ROUTE == 1
+if !SPECIAL_OVERWORLD_NATIVE == 1
+if !SPECIAL_OVERWORLD_SEMANTIC_ENABLED == 1
+  ; Seashore Temple ($90/$98 tall area) record413 remaps VRAM slots 4->0 and
+  ; 5->3 for visuals, shifting stairs ($10B/$16A -> $00B/$0EA), courtyard stone
+  ; walkway ($148 -> $0C8), and lawn corners ($11D -> $01D) onto solid/Minish
+  ; vanilla entries. All four chars are 100% disjoint on $90/$98.
+  LDA.l $7E001B : AND.w #$00FF : BNE .vanilla_read
+  LDA.l $7E008A : AND.w #$00FF : CMP.w #$0090 : BNE .vanilla_read
+  LDA.l !LYRA_CURRENT_TABLE_parent+$0090 : AND.w #$00FF
+  CMP.w #$0090 : BNE .vanilla_read
+  LDA.l !LYRA_CURRENT_TABLE_area_size+$0090 : AND.w #$00FF
+  CMP.w #$0003 : BNE .vanilla_read
+  CPX.w #$000B : BEQ .seashore90_stairs
+  CPX.w #$00EA : BEQ .seashore90_stairs
+  CPX.w #$00C8 : BEQ .seashore90_walkable
+  CPX.w #$001D : BNE .vanilla_read
+.seashore90_walkable
+  PLP
+  LDA.w #$0000
+  RTL
+.seashore90_stairs
+  PLP
+  LDA.w #$0022
+  RTL
+.vanilla_read
+endif
+endif
+endif
   PLP
   LDA.l $0E9459, X
   RTL

@@ -194,7 +194,6 @@ class SourceAttributeKernelTest(unittest.TestCase):
         self.assertEqual(a.labels['Lyra_SourceTileTypes90_End']-a.labels['Lyra_SourceTileTypes90'],513)
 
     def test_every_unqualified_context_matches_existing_Sky_and_vanilla(self):
-        control,_=self.artifact(enabled=False)
         cases=[(0x87,0x87,0,0x90,0),(0x8F,0x8F,0,0x90,0),
                (0x8C,0x8C,0,0x90,0),(0x91,0x91,0,0x90,0),
                (0x190,0x90,0,0x90,0),(0x90,0x190,0,0x90,0),
@@ -202,6 +201,7 @@ class SourceAttributeKernelTest(unittest.TestCase):
                (0x90,0x90,0,0x90,1),(0x90,0x90,0,0x90,3),
                (0x90,0x90,0,0x90,4)]
         for page,area,indoor,parent,size in cases:
+            control,_=self.artifact(enabled=False,parent=parent,size=size)
             a,_=self.artifact(parent=parent,size=size)
             for ch in (0x1C,0x1D,0x80,0x81,0x1FF):
                 ram=self.ram(page,area,indoor)
