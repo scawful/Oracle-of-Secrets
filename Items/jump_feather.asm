@@ -28,6 +28,7 @@
 !FEATHER_FLIP_DURATION     = 29     ; $1D active somersault frames (fits $46=$20 arc)
 !FEATHER_FLIP_FRAME_COUNT  = 15     ; 3 dirs (Down 0..4, Side 5..9, Up 10..14) x 5 frames
 !FeatherJumpSpeed          = $10
+!FlipRoll_UploadedTag      = $7FF3BB ; shared 1-byte dedup cache: $FF=vanilla, $00-$0E=Flip, $80-$94=Roll
 
 ; Fallback transient WRAM equates for standalone assembly fixtures
 if not(defined("FEATHER_FLIP_WRAM_DEFINED"))
@@ -72,6 +73,7 @@ assert pc() <= $07D248
 ; inactive path replays REP #$30 : LDX.b $72 : RTL with zero impact on GBC/Masks/Mounts.
 org $0DA94B ; @hook module=Items name=FeatherFlip_DrawPoseHook kind=jsl target=FeatherFlip_DrawPoseHook expected_m=8 expected_x=8
   assert read4($0DA94B) == $72A630C2, "Expected LinkOAM_DrawPose entry (REP #$30 : LDX $72) at $0DA94B"
+  assert read2($008A5C) == $7EA9 && read3($008A5E) == $43048D, "Expected vanilla Link DMA continuation (LDA #$7E : STA $4304) at $008A5C"
   JSL FeatherFlip_DrawPoseHook
 assert pc() == $0DA94F
 
@@ -165,6 +167,7 @@ FeatherFlip_Clear:
   LDA.b #$00
   STA.l FeatherFlip_Timer
   STA.l FeatherFlip_Active
+  LDA.b #$FF : STA.l !FlipRoll_UploadedTag
   RTS
 }
 
@@ -238,6 +241,7 @@ FeatherFlip_Start:
   LDA.b $2F : AND.b #$06 : STA.l FeatherFlip_Dir
   LDA.b #!FEATHER_FLIP_DURATION : STA.l FeatherFlip_Timer
   JSR FeatherFlip_ComputeFrame
+  LDA.b #$FF : STA.l !FlipRoll_UploadedTag
   LDA.b #$01 : STA.l FeatherFlip_Active
   RTS
 
@@ -486,68 +490,65 @@ FeatherFlip_EmitOamSlot:
 }
 
 ; =========================================================
-; NMI VRAM Streamer (tail-called from GustJar_NmiUpload)
-; Entry: M=8, X=16, DBR=$00; DMA0=$1801, VMAIN=$80.
-; Uploads 256 B (2 x 128 B contiguous bursts) strictly into Link's own Head+Body
-; VRAM slots ($4000-$403F top + $4100-$413F bottom -> CHR $00 & CHR $02) ONLY
-; while FeatherFlip is active; fast-exits in ~12 cycles when idle.
-; Restores A, X, Y, P, DBR=$00, $4304=#$7E, $4302=$0ADC cleanly.
+; In-Place NMI Head+Body DMA Prefix (chained from KORL_LinkDmaPrefix @ $008A0C)
+; Entry: M=8, X=16, DBR=$00; DMA0..4=$1801, VMAIN=$80, $4304=$4314=$4324=$10.
+; Replaces vanilla $008A0C..$008A5B (320 B Head+Body+Aux) IN PLACE:
+;   - Held flip frame (cache hit): 0 B DMA (saves 320 B vs vanilla, 576 B vs tail-DMA!)
+;   - Pose-change flip frame: 256 B (2 x 128 B into $4000/$4100; saves 64 B vs vanilla!)
+;   - Exits via JML $008A5C with exact invariants VMADDR=$4050, X=$0040, M=8, X=16, DBR=$00.
+;   - Inactive: chains to TapRoll_LinkDmaPrefix (or resets cache $FF & jumps to $008A12).
 ; =========================================================
-FeatherFlip_NmiUpload:
+FeatherFlip_LinkDmaPrefix:
 {
-  PHP : PHA
-  SEP #$20
-  LDA.l FeatherFlip_Active : BNE .chk_valid
-if defined("TAP_ROLL_DEFINED")
-    PLA : PLP : JML TapRoll_NmiUpload
-else
-    PLA : PLP : RTL
-endif
-  .chk_valid
-  JSL FeatherFlip_IsActive : BCS .upload
-if defined("TAP_ROLL_DEFINED")
-    PLA : PLP : JML TapRoll_NmiUpload
-else
-    PLA : PLP : RTL
-endif
+  LDA.l FeatherFlip_Active : BEQ .chain_or_native
+  JSL FeatherFlip_IsActive : BCC .chain_or_native
 
-  .upload
-  REP #$10
-  PHX : PHY
-
+  ; Active somersault flip: tag = frame ($00..$0E, bit 7 clear)
   LDA.l FeatherFlip_Frame : CMP.b #!FEATHER_FLIP_FRAME_COUNT : BCC +
     LDA.b #$00
   +
-  REP #$20
-  AND.w #$00FF : XBA                  ; frame * 256 B ($0100)
-  CLC : ADC.w #FeatherFlip_Gfx : TAY  ; Y = source offset in Bank $5F
-  SEP #$20
-  LDA.b #FeatherFlip_Gfx>>16 : STA.w $4304
+  CMP.l !FlipRoll_UploadedTag : BEQ .cache_hit
+    STA.l !FlipRoll_UploadedTag
+    REP #$20
+    AND.w #$00FF : XBA                  ; frame * 256 B ($0100)
+    CLC : ADC.w #FeatherFlip_Gfx : TAY  ; Y = source offset in Bank $5F
+    SEP #$20
+    LDA.b #FeatherFlip_Gfx>>16 : STA.w $4304
 
-  ; Burst 1 — Top rows of Tile 0 + Tile 1 (128 B) -> VRAM $4000..$403F (CHR $00..$03)
-  LDX.w #$4000 : STX.w $2116
-  STY.w $4302
-  LDX.w #$0080 : STX.w $4305
-  LDA.b #$01 : STA.w $420B
+    ; Burst 1 — Top rows of Tile 0 + Tile 1 (128 B) -> VRAM $4000..$403F (CHR $00..$03)
+    LDX.w #$4000 : STX.w $2116
+    STY.w $4302
+    LDX.w #$0080 : STX.w $4305
+    LDA.b #$01 : STA.w $420B
 
-  ; Burst 2 — Bottom rows of Tile 0 + Tile 1 (128 B) -> VRAM $4100..$413F (CHR $10..$13)
-  LDX.w #$4100 : STX.w $2116
-  REP #$20
-  TYA : CLC : ADC.w #$0080 : STA.w $4302
-  SEP #$20
-  LDX.w #$0080 : STX.w $4305
-  LDA.b #$01 : STA.w $420B
+    ; Burst 2 — Bottom rows of Tile 0 + Tile 1 (128 B) -> VRAM $4100..$413F (CHR $10..$13)
+    LDX.w #$4100 : STX.w $2116
+    REP #$20
+    TYA : CLC : ADC.w #$0080 : STA.w $4302
+    SEP #$20
+    LDX.w #$0080 : STX.w $4305
+    LDA.b #$01 : STA.w $420B
 
-  ; Restore native DMA0 bank ($7E) and animated BG tile source ($0ADC)
-  LDA.b #$7E : STA.w $4304
-  REP #$20
-  LDA.w $0ADC : STA.w $4302
-  SEP #$20
+  .cache_hit
+  ; Exact $008A5C entry invariants: VMADDR=$4050, X=$0040, M=8, X=16, DBR=$00
+  LDY.w #$4050 : STY.w $2116
+  LDX.w #$0040
+  JML $008A5C                           ; LDA #$7E : STA $4304..$4344 -> Sword/Shield/Rupee/etc. DMA
 
-  PLY : PLX
-  PLA : PLP
-  RTL
+  .chain_or_native
+if defined("TAP_ROLL_DEFINED")
+  JML TapRoll_LinkDmaPrefix
+else
+  LDA.b #$FF : STA.l !FlipRoll_UploadedTag
+  LDY.w #$4100 : STY.w $2116
+  JML $008A12
+endif
 }
+
+; Legacy tail-call target from GustJar_NmiUpload: 0-DMA no-op since Head+Body
+; streaming now runs in-place at $008A0C via FeatherFlip_LinkDmaPrefix!
+FeatherFlip_NmiUpload:
+  RTL
 
 ; =========================================================
 ; Animation Tables, Per-Frame 2-Tile Offsets & Full-Scale 4BPP Art ($0F00 B)

@@ -70,6 +70,7 @@ TAP_LAST_FRAME = 0x7FF3B7
 TAP_PREV_X = 0x7FF3B8
 TAP_PREV_Y = 0x7FF3B9
 TAP_STALL = 0x7FF3BA
+FLIP_ROLL_TAG = 0x7FF3BB
 TAP_MAGIC = 0x524C
 
 TAP_WINDOW = 11
@@ -153,6 +154,7 @@ def _assemble_tap_roll_rom(folder: Path) -> tuple[bytes, dict[str, int]]:
     put_rom(0x078020, bytes.fromhex("6B"))  # vanilla Bank $07 RTL trampoline
     put_rom(0x0680FA, bytes.fromhex("8B 4B AB A5"))  # vanilla Prepare_ApplyRumbleToSprites
     put_rom(0x0993F3, bytes.fromhex("8B 4B AB 20"))  # vanilla AncillaAdd_DashTremor
+    put_rom(0x008A5C, bytes.fromhex("A9 7E 8D 04 43"))  # vanilla $008A5C Link DMA continuation
 
     # Vanilla SubVelocityValues at $07E227 (mirrored at $87E227)
     put_rom(
@@ -370,6 +372,16 @@ Test_AncillaAdd_DashTremor:
     PLB : CLC : RTL
   .full
   PLB : SEC : RTL
+
+; $008A0C In-Place Link DMA Prefix continuation harnesses (installed AFTER preimage asserts):
+org $008A12
+  LDA.b #$01 : STA.l $7E1F9C ; Test_DmaNative8A12
+  RTL
+
+org $008A5C
+  LDA.b #$01 : STA.l $7E1F9D ; Test_DmaCont8A5C
+  STX.w $1F9E                ; capture 16-bit X
+  RTL
 """
     )
 
@@ -571,6 +583,7 @@ class TapRollFixture(Fixture):
         return bool(self.ram[0x1F90]), bool(self.ram[0x1F91])
 
     def run_nmi_upload(self) -> list[tuple[int, int, int]]:
+        """Run legacy GustJar_NmiUpload -> FeatherFlip_NmiUpload tail (must perform 0 Roll/Flip DMA)."""
         self.dma_transfers.clear()
         self.dma_src_bank = 0x7E
         c = self.call_jsl(self.addr("GustJar_NmiUpload"), a=0x55, x=0x1234, y=0x5678, db=0x00, mf=1, xf=0)
@@ -578,6 +591,28 @@ class TapRollFixture(Fixture):
         assert c.x == 0x1234 and c.y == 0x5678, "NMI upload clobbered X/Y"
         assert c.db == 0x00, "NMI upload clobbered DBR"
         return list(self.dma_transfers)
+
+    def run_dma_prefix(self) -> tuple[bool, bool, list[tuple[int, int, int]], int, int]:
+        """Run chained FeatherFlip_LinkDmaPrefix -> TapRoll_LinkDmaPrefix in exact $008A0C entry state.
+        Returns (cont_8a5c, native_8a12, dma_transfers, x_out, vmaddr_out)."""
+        self.dma_transfers.clear()
+        self.put(0x7E1F9C, 0)
+        self.put(0x7E1F9D, 0)
+        self.put(0x7E1F9E, 0xEF)
+        self.put(0x7E1F9F, 0xBE)
+        self.hw_regs[0x2116] = 0x00
+        self.hw_regs[0x2117] = 0x00
+        self.hw_regs[0x4304] = 0x10  # Link GFX bank from $008A01
+        self.call_jsl(self.addr("FeatherFlip_LinkDmaPrefix"), a=0x10, x=0x1234, y=0x5678, db=0x00, mf=1, xf=0)
+        x_out = self.ram[0x1F9E] | (self.ram[0x1F9F] << 8)
+        vm = self.hw_regs[0x2116] | (self.hw_regs[0x2117] << 8)
+        return (
+            bool(self.ram[0x1F9D]),
+            bool(self.ram[0x1F9C]),
+            list(self.dma_transfers),
+            x_out,
+            vm,
+        )
 
 
 class TapRollTests(unittest.TestCase):
@@ -701,6 +736,9 @@ class TapRollTests(unittest.TestCase):
 
                 # Verify all 18 active frames + 6 recovery frames = 24 rendered frames
                 seen_frames: list[int] = []
+                prev_uploaded_frame: int | None = None
+                upload_frames = 0
+                zero_dma_frames = 0
                 for step in range(TAP_ACTIVE_FRAMES + TAP_RECOVER_FRAMES):
                     if step > 0:
                         # Simulate Link moving along roll axis under vanilla Link_HandleVelocity
@@ -758,21 +796,34 @@ class TapRollTests(unittest.TestCase):
                     self.assertEqual(f.ram[0x0827], expect_attr)
                     self.assertEqual(f.ram[0x0A29], 0x02)
 
-                    # NMI VRAM upload: 2 x 128 B = 256 B strictly into $4000 & $4100
-                    dmas = f.run_nmi_upload()
-                    self.assertEqual(len(dmas), 2)
-                    self.assertEqual((dmas[0][0], dmas[0][2]), (0x4000, 0x80))
-                    self.assertEqual((dmas[1][0], dmas[1][2]), (0x4100, 0x80))
-                    art_slice = raw_art[expected_frame * 256 : (expected_frame + 1) * 256]
-                    self.assertEqual(bytes(f.vram[0x8000:0x8080]), art_slice[0:128])
-                    self.assertEqual(bytes(f.vram[0x8200:0x8280]), art_slice[128:256])
-                    self.assertEqual(f.dma_src_bank, 0x7E)
-                    self.assertEqual((f.dma_src_hi << 8) | f.dma_src_lo, 0x1234)
+                    # In-Place $008A0C Prefix DMA: 256 B ONLY on pose change, 0 B on held frames!
+                    cont_8a5c, native_8a12, dmas, x_out, vm_out = f.run_dma_prefix()
+                    self.assertTrue(cont_8a5c, f"step {step}: must skip vanilla 320 B -> $008A5C")
+                    self.assertFalse(native_8a12)
+                    self.assertEqual(x_out, 0x0040, "Must leave X=$0040 for $008A5C")
+                    self.assertEqual(vm_out, 0x4050, "Must leave VMADDR=$4050 for $008A5C")
+                    self.assertEqual(f.ram[0x10000 + (FLIP_ROLL_TAG & 0xFFFF)], 0x80 | expected_frame)
+                    if expected_frame != prev_uploaded_frame:
+                        upload_frames += 1
+                        self.assertEqual(len(dmas), 2)
+                        self.assertEqual((dmas[0][0], dmas[0][2]), (0x4000, 0x80))
+                        self.assertEqual((dmas[1][0], dmas[1][2]), (0x4100, 0x80))
+                        art_slice = raw_art[expected_frame * 256 : (expected_frame + 1) * 256]
+                        self.assertEqual(bytes(f.vram[0x8000:0x8080]), art_slice[0:128])
+                        self.assertEqual(bytes(f.vram[0x8200:0x8280]), art_slice[128:256])
+                        prev_uploaded_frame = expected_frame
+                    else:
+                        zero_dma_frames += 1
+                        self.assertEqual(dmas, [], f"step {step}: held roll pose must perform 0 B DMA!")
                     f.assert_protected_vram_untouched()
+                    # Legacy tail NmiUpload must perform 0 redundant DMA!
+                    self.assertEqual(f.run_nmi_upload(), [])
 
                 self.assertEqual(len(seen_frames), 24)
+                self.assertEqual(upload_frames, 7, "24f roll has exactly 7 pose changes (0..6)")
+                self.assertEqual(zero_dma_frames, 17, "17 held roll frames must perform 0 B DMA")
 
-                # Frame 25: recovery timer hits 0 -> restores native Link cleanly!
+                # Frame 25: recovery timer hits 0 -> restores native Link & $008A12 fallback!
                 f.tick_roll()
                 self.assertEqual(f.ram[0x10000 + (TAP_STATE & 0xFFFF)], 0)
                 self.assertEqual(f.ram[0x10000 + (TAP_ACTIVE & 0xFFFF)], 0)
@@ -780,7 +831,12 @@ class TapRollTests(unittest.TestCase):
                 vanilla_hit, custom_hit = f.draw_pose_hook()
                 self.assertTrue(vanilla_hit)
                 self.assertFalse(custom_hit)
-                self.assertEqual(f.run_nmi_upload(), [], "Idle NMI must perform 0 DMA")
+                cont_8a5c, native_8a12, dmas, _, vm_out = f.run_dma_prefix()
+                self.assertFalse(cont_8a5c)
+                self.assertTrue(native_8a12, "Idle prefix must fall through to vanilla $008A12")
+                self.assertEqual(vm_out, 0x4100)
+                self.assertEqual(dmas, [])
+                self.assertEqual(f.ram[0x10000 + (FLIP_ROLL_TAG & 0xFFFF)], 0xFF)
 
     def test_hold_a_skips_roll_and_enters_tuned_pegasus_boots_charge(self) -> None:
         # Case 1: Holding A past 11f window with Pegasus Boots enters Link_PerformDash with $0374=$22!
@@ -860,15 +916,20 @@ class TapRollTests(unittest.TestCase):
             self.assertEqual(f2.ram[0x10000 + (TAP_STATE & 0xFFFF)], 0)
 
         # 2. NPC Dialogue opened on Frame 0 ($10=$0E, $11=$02):
-        #    (a) NMI during $10=$0E immediately disarms State=1
+        #    (a) In-Place DMA Prefix during $10=$0E immediately disarms State=1 & falls through to $008A12
         f_npc = self.make_fixture()
         f_npc.reset_mc_human(direction=0x00, boots=True)
         f_npc.press_a_hook(action_x=0x02, ability_a=0x04)
         self.assertEqual(f_npc.ram[0x10000 + (TAP_STATE & 0xFFFF)], 1)
         f_npc.put(0x7E0010, 0x0E)
         f_npc.put(0x7E0011, 0x02)
-        self.assertEqual(f_npc.run_nmi_upload(), [])
-        self.assertEqual(f_npc.ram[0x10000 + (TAP_STATE & 0xFFFF)], 0, "NMI on $0E must disarm TapRoll State=1")
+        cont_npc, nat_npc, dmas_npc, _, vm_npc = f_npc.run_dma_prefix()
+        self.assertFalse(cont_npc)
+        self.assertTrue(nat_npc)
+        self.assertEqual(vm_npc, 0x4100)
+        self.assertEqual(dmas_npc, [])
+        self.assertEqual(f_npc.ram[0x10000 + (TAP_STATE & 0xFFFF)], 0, "Prefix on $0E must disarm TapRoll State=1")
+        self.assertEqual(f_npc.ram[0x10000 + (FLIP_ROLL_TAG & 0xFFFF)], 0xFF)
 
         #    (b) Even without NMI disarm, $1A continuity gap (>=2f) after dialogue close cancels State=1!
         f_gap = self.make_fixture()
@@ -1073,12 +1134,18 @@ class TapRollTests(unittest.TestCase):
                     self.assertEqual(f.ram[0x0824], (base_sx + dx1) & 0xFF)
                     self.assertEqual(f.ram[0x0825], (base_sy + dy1) & 0xFF)
 
-                    # NMI VRAM upload bit-exact and zero dropable clobber
-                    dmas = f.run_nmi_upload()
-                    self.assertEqual(len(dmas), 2)
-                    art_slice = raw_art[(dir_base + 6) * 256 : (dir_base + 7) * 256]
-                    self.assertEqual(bytes(f.vram[0x8000:0x8080]), art_slice[0:128])
-                    self.assertEqual(bytes(f.vram[0x8200:0x8280]), art_slice[128:256])
+                    # In-Place $008A0C Prefix DMA: 256 B on bonk frame 0 (kneel pose 6), 0 B on held frames 1..7!
+                    cont_b, nat_b, dmas, x_b, vm_b = f.run_dma_prefix()
+                    self.assertTrue(cont_b and not nat_b)
+                    self.assertEqual((x_b, vm_b), (0x0040, 0x4050))
+                    self.assertEqual(f.ram[0x10000 + (FLIP_ROLL_TAG & 0xFFFF)], 0x80 | (dir_base + 6))
+                    if step == 0:
+                        self.assertEqual(len(dmas), 2)
+                        art_slice = raw_art[(dir_base + 6) * 256 : (dir_base + 7) * 256]
+                        self.assertEqual(bytes(f.vram[0x8000:0x8080]), art_slice[0:128])
+                        self.assertEqual(bytes(f.vram[0x8200:0x8280]), art_slice[128:256])
+                    else:
+                        self.assertEqual(dmas, [], f"Bonk held frame {step} must perform 0 B DMA!")
                     f.assert_protected_vram_untouched()
 
                     # Advance Link backward by fixed-point vel / 16 (and simulate vanilla turning $2F backward!)
@@ -1259,6 +1326,62 @@ class TapRollTests(unittest.TestCase):
         self.assertEqual(f_g.ram[0x10000 + (TAP_STATE & 0xFFFF)], 0)
         self.assertEqual(f_g.ram[0x10000 + (TAP_ACTIVE & 0xFFFF)], 0)
 
+    def test_cross_mode_dedup_cache_invalidation_roll_vs_flip(self) -> None:
+        """Zero-gap switch between Roll frame 0 ($80) and Flip frame 0 ($00) must never collide in cache."""
+        roll_bytes = (ROOT / "Data/graphics/link/tap_roll.4bpp").read_bytes()
+        flip_bytes = (ROOT / "Data/graphics/link/feather_flip.4bpp").read_bytes()
+        f = self.make_fixture()
+        f.reset_mc_human(direction=0x02, boots=True)
+
+        # 1. Start Roll Down frame 0 -> tag $80 uploads Roll frame 0 (256 B); next held frame = 0 B!
+        f.press_a_hook(action_x=0x02, ability_a=0x04)
+        f.put(0x7E00F2, 0x00)
+        f.tick_roll()
+        cont1, nat1, d1, x1, vm1 = f.run_dma_prefix()
+        self.assertTrue(cont1 and not nat1 and (x1, vm1) == (0x0040, 0x4050))
+        self.assertEqual(len(d1), 2)
+        self.assertEqual(f.ram[0x10000 + (FLIP_ROLL_TAG & 0xFFFF)], 0x80)
+        self.assertEqual(bytes(f.vram[0x8000:0x8080]), roll_bytes[0:128])
+
+        cont1b, _, d1b, _, _ = f.run_dma_prefix()
+        self.assertTrue(cont1b and d1b == [])
+
+        # 2. Zero-gap switch straight to FeatherFlip Down frame 0 (tag $00 != $80) -> MUST upload Flip frame 0!
+        f.put(0x7E005D, 0x02)
+        f.put(0x7E004D, 0x02)
+        f.put(FEATHER_MARKER, 0x4C)
+        f.put(FEATHER_MARKER + 1, 0x46)
+        f.put(0x7FF3F6, 29)   # FeatherFlip_Timer
+        f.put(0x7FF3F7, 0)    # FeatherFlip_Frame = 0
+        f.put(0x7FF3F8, 0x02) # FeatherFlip_Dir = Down
+        f.put(FEATHER_ACTIVE, 1)
+        cont2, nat2, d2, x2, vm2 = f.run_dma_prefix()
+        self.assertTrue(cont2 and not nat2 and (x2, vm2) == (0x0040, 0x4050))
+        self.assertEqual(len(d2), 2, "Disjoint tag $00 != $80 must force immediate Flip upload")
+        self.assertEqual(f.ram[0x10000 + (FLIP_ROLL_TAG & 0xFFFF)], 0x00)
+        self.assertEqual(bytes(f.vram[0x8000:0x8080]), flip_bytes[0:128])
+
+        # Held Flip frame 0 -> 0 B DMA!
+        cont2b, _, d2b, _, _ = f.run_dma_prefix()
+        self.assertTrue(cont2b and d2b == [])
+
+        # 3. Direct switch back to Roll Down frame 0 (tag $80 != $00) -> MUST re-upload Roll frame 0!
+        f.put(FEATHER_ACTIVE, 0)
+        f.put(0x7E005D, 0x00)
+        f.put(0x7E004D, 0x00)
+        cont3, nat3, d3, x3, vm3 = f.run_dma_prefix()
+        self.assertTrue(cont3 and not nat3 and (x3, vm3) == (0x0040, 0x4050))
+        self.assertEqual(len(d3), 2, "Disjoint tag $80 != $00 must force immediate Roll re-upload")
+        self.assertEqual(f.ram[0x10000 + (FLIP_ROLL_TAG & 0xFFFF)], 0x80)
+        self.assertEqual(bytes(f.vram[0x8000:0x8080]), roll_bytes[0:128])
+
+        # 4. Return to idle -> falls through to $008A12 and resets tag to $FF!
+        f.put(TAP_ACTIVE, 0)
+        cont4, nat4, d4, _, vm4 = f.run_dma_prefix()
+        self.assertFalse(cont4)
+        self.assertTrue(nat4 and vm4 == 0x4100 and d4 == [])
+        self.assertEqual(f.ram[0x10000 + (FLIP_ROLL_TAG & 0xFFFF)], 0xFF)
+
     def test_bank_and_wiring_source_contracts(self) -> None:
         start = self.labels["TapRoll_Bank5EStart"]
         end = self.labels["TapRoll_Bank5EEnd"]
@@ -1275,6 +1398,7 @@ class TapRollTests(unittest.TestCase):
         feather_txt = (ROOT / "Items/jump_feather.asm").read_text(encoding="utf-8")
         mask_txt = (ROOT / "Masks/mask_routines.asm").read_text(encoding="utf-8")
         bunny_txt = (ROOT / "Masks/bunny_hood.asm").read_text(encoding="utf-8")
+        korl_txt = (ROOT / "Masks/korl_mount.asm").read_text(encoding="utf-8")
 
         self.assertIn("TapRoll_Marker     = $7FF3B0", sym_txt)
         self.assertIn('incsrc "Items/tap_roll.asm"', all_items_txt)
@@ -1282,8 +1406,9 @@ class TapRollTests(unittest.TestCase):
             all_items_txt.index('incsrc "Items/tap_roll.asm"'),
             all_items_txt.index('incsrc "Items/jump_feather.asm"'),
         )
+        self.assertIn("JML FeatherFlip_LinkDmaPrefix", korl_txt)
         self.assertIn("JML TapRoll_DrawPose", feather_txt)
-        self.assertIn("JML TapRoll_NmiUpload", feather_txt)
+        self.assertIn("JML TapRoll_LinkDmaPrefix", feather_txt)
         self.assertIn("JSL TapRoll_IsActive", mask_txt)
         self.assertIn("JSL TapRoll_FrameTick", mask_txt)
         self.assertIn("JML TapRoll_GetSubVel", bunny_txt)

@@ -61,6 +61,7 @@ FEATHER_TIMER = 0x7FF3F6
 FEATHER_FRAME = 0x7FF3F7
 FEATHER_DIR = 0x7FF3F8
 FEATHER_ACTIVE = 0x7FF3F9
+FLIP_ROLL_TAG = 0x7FF3BB
 FEATHER_MAGIC = 0x464C
 FEATHER_DURATION = 29
 
@@ -128,6 +129,7 @@ def _assemble_feather_rom(folder: Path) -> tuple[bytes, dict[str, int]]:
 
     # Preimages asserted by Items/jump_feather.asm
     put_rom(0x0DA94B, bytes.fromhex("C2 30 A6 72"))
+    put_rom(0x008A5C, bytes.fromhex("A9 7E 8D 04 43"))  # vanilla $008A5C Link DMA continuation
     # Vanilla LinkOAM_ElfBufferOffsetPointers ($0DA114) -> SetA=$A128, SetB=$A138
     put_rom(0x0DA114, bytes.fromhex("28 A1 38 A1"))
     # Minimal SetA/SetB OAM byte offset tables at $0DA128/$0DA138 (Head slot at +$00 / +$08)
@@ -234,6 +236,18 @@ org $0DA94F
 org ${STUB_FINAL_ADJ:06X}
   SEP #$30
   LDA.b #$01 : STA.l $7E1F91 ; Test_PoseFlipFlag
+  RTL
+
+; $008A0C In-Place Link DMA Prefix continuation harnesses (installed AFTER jump_feather.asm preimage assert):
+; $008A12 = vanilla native fallback (expects VMADDR=$4100, FlipRoll_UploadedTag=$FF)
+org $008A12
+  LDA.b #$01 : STA.l $7E1F93 ; Test_DmaNative8A12
+  RTL
+
+; $008A5C = vanilla Sword/Shield/Rupee continuation (expects VMADDR=$4050, X=$0040, M8/X16/DB00)
+org $008A5C
+  LDA.b #$01 : STA.l $7E1F94 ; Test_DmaCont8A5C
+  STX.w $1F96                ; capture 16-bit X
   RTL
 """
     )
@@ -438,7 +452,7 @@ class FeatherFlipFixture(Fixture):
         y: int = 0x2468,
         anim_src: int = 0x9A3C,
     ) -> list[tuple[int, int, int, bytes]]:
-        """Run NMI upload chain in M=8, X=16, DBR=$00 and return DMA transfers."""
+        """Run legacy GustJar_NmiUpload -> FeatherFlip_NmiUpload tail chain (must perform 0 flip DMA)."""
         self.dma_transfers.clear()
         self.set_word(0x0ADC, anim_src)
         self.hw_regs[0x4302] = anim_src & 0xFF
@@ -446,6 +460,26 @@ class FeatherFlipFixture(Fixture):
         self.hw_regs[0x4304] = 0x7E
         self.run_jsl(entry, db=0x00, m16=False, x16=True, a=a, x=x, y=y)
         return list(self.dma_transfers)
+
+    def run_dma_prefix(self) -> tuple[bool, bool, list[tuple[int, int, int, bytes]], int, int]:
+        """Run FeatherFlip_LinkDmaPrefix in exact $008A0C entry state (M=8, X=16, DBR=$00, $4304=$10).
+        Returns (cont_8a5c, native_8a12, dma_transfers, x_out, vmaddr_out)."""
+        self.dma_transfers.clear()
+        self.put(0x7E1F93, 0)
+        self.put(0x7E1F94, 0)
+        self.set_word(0x1F96, 0xBEEF)
+        self.hw_regs[0x2116] = 0x00
+        self.hw_regs[0x2117] = 0x00
+        self.hw_regs[0x4304] = 0x10  # Link GFX bank from $008A01
+        self.run_jsl("FeatherFlip_LinkDmaPrefix", db=0x00, m16=False, x16=True, a=0x10, x=0x1234, y=0x5678)
+        vm = self.hw_regs[0x2116] | (self.hw_regs[0x2117] << 8)
+        return (
+            bool(self.get(0x7E1F94)),
+            bool(self.get(0x7E1F93)),
+            list(self.dma_transfers),
+            self.get_word(0x1F96),
+            vm,
+        )
 
 
 class FeatherFlipTests(unittest.TestCase):
@@ -568,7 +602,10 @@ class FeatherFlipTests(unittest.TestCase):
                 self.assertTrue(fx.run_jsl("FeatherFlip_IsActive", db=0x0D, m16=True, x16=True, a=0x1234, x=0x5678, y=0x9ABC))
                 self.assertEqual((fx.cpu.a, fx.cpu.x, fx.cpu.y, fx.cpu.mf, fx.cpu.xf), (0x1234, 0x5678, 0x9ABC, False, False))
 
-                # 2. Step across ALL 29 active frames and verify OAM + bit-exact NMI VRAM DMA!
+                # 2. Step across ALL 29 active frames and verify OAM + In-Place $008A0C Prefix DMA!
+                prev_uploaded_frame: int | None = None
+                upload_frames = 0
+                zero_dma_frames = 0
                 for step in range(FEATHER_DURATION):
                     exp_frame = dir_base + EXPECTED_TIMELINE[step]
                     self.assertEqual(fx.get(FEATHER_FRAME), exp_frame, f"{dir_name} step {step} frame mismatch")
@@ -605,35 +642,53 @@ class FeatherFlipTests(unittest.TestCase):
                     self.assertEqual(fx.get(0x0807 + slot), exp_attr, f"{dir_name} Tile1 OAM attr mismatch")
                     self.assertEqual(fx.get(0x0A21 + (slot >> 2)), 0x02, "Tile1 OAM must be 16x16 onscreen")
 
-                    # NMI upload via real GustJar_NmiUpload -> FeatherFlip_NmiUpload chain!
-                    xfers = fx.run_nmi_upload(a=0x5A, x=0x1357, y=0x2468, anim_src=0x9A3C)
-                    self.assertEqual(len(xfers), 2, "Must perform exactly 2 x 128 B contiguous bursts (256 B total)")
-                    self.assertEqual([t[0] for t in xfers], [0x4000, 0x4100])
-                    self.assertEqual([t[2] for t in xfers], [0x80, 0x80])
-                    self.assertEqual(
-                        xfers[0][3] + xfers[1][3],
-                        self.gfx_bytes[exp_frame * 256 : (exp_frame + 1) * 256],
-                        f"{dir_name} step {step} VRAM bytes mismatch for frame {exp_frame}",
-                    )
-                    self.assert_no_protected_vram_touched(xfers)
-                    # Native DMA0 invariants & register preservation
-                    self.assertEqual(fx.hw_regs[0x4304], 0x7E)
-                    self.assertEqual(fx.hw_regs[0x4302] | (fx.hw_regs[0x4303] << 8), 0x9A3C)
-                    self.assertEqual((fx.cpu.a & 0xFF, fx.cpu.x, fx.cpu.y, fx.cpu.mf, fx.cpu.xf), (0x5A, 0x1357, 0x2468, True, False))
+                    # In-Place $008A0C Prefix DMA: 256 B on pose-change frames, 0 B on held frames!
+                    cont_8a5c, native_8a12, xfers, x_out, vm_out = fx.run_dma_prefix()
+                    self.assertTrue(cont_8a5c, f"{dir_name} step {step}: must skip vanilla 320 B -> $008A5C")
+                    self.assertFalse(native_8a12)
+                    self.assertEqual(x_out, 0x0040, "Must leave X=$0040 for $008A5C Sword/Shield/Rupee DMA")
+                    self.assertEqual(vm_out, 0x4050, "Must leave VMADDR=$4050 for $008A5C top-row DMA")
+                    self.assertEqual(fx.get(FLIP_ROLL_TAG), exp_frame)
+                    if exp_frame != prev_uploaded_frame:
+                        upload_frames += 1
+                        self.assertEqual(len(xfers), 2, "Pose-change frame must stream 2 x 128 B (256 B total)")
+                        self.assertEqual([t[0] for t in xfers], [0x4000, 0x4100])
+                        self.assertEqual([t[2] for t in xfers], [0x80, 0x80])
+                        self.assertEqual(
+                            xfers[0][3] + xfers[1][3],
+                            self.gfx_bytes[exp_frame * 256 : (exp_frame + 1) * 256],
+                            f"{dir_name} step {step} VRAM bytes mismatch for frame {exp_frame}",
+                        )
+                        self.assert_no_protected_vram_touched(xfers)
+                        prev_uploaded_frame = exp_frame
+                    else:
+                        zero_dma_frames += 1
+                        self.assertEqual(xfers, [], f"{dir_name} step {step}: held frame must perform 0 B DMA!")
+
+                    # Legacy GustJar_NmiUpload -> FeatherFlip_NmiUpload tail must perform 0 redundant DMA!
+                    self.assertEqual(fx.run_nmi_upload(), [], "Tail NmiUpload must perform 0 redundant DMA")
 
                     # Advance 1 gameplay frame via FeatherFlip_FrameTick
                     # Also flip $2F mid-air to prove latched takeoff dir does NOT jitter!
                     fx.put(0x2F, (facing + 2) & 0x06)
                     fx.run_jsl("FeatherFlip_FrameTick", db=0x07)
 
-                # 3. After 29th tick: cleanly restored to native Link!
+                self.assertEqual(upload_frames, 6, "29f timeline has 6 pose changes (0->1->2->3->4->0)")
+                self.assertEqual(zero_dma_frames, 23, "23 held frames must perform 0 B DMA")
+
+                # 3. After 29th tick: cleanly restored to native Link & $008A12 fallback!
                 self.assertEqual(fx.get(FEATHER_TIMER), 0)
                 self.assertEqual(fx.get(FEATHER_ACTIVE), 0)
                 self.assertFalse(fx.run_jsl("FeatherFlip_IsActive", db=0x0D, m16=True, x16=True))
                 flip_drawn, vanilla_taken = fx.run_draw_pose_hook()
                 self.assertFalse(flip_drawn)
                 self.assertTrue(vanilla_taken, "Must restore vanilla LinkOAM_DrawPose after flip ends")
-                self.assertEqual(fx.run_nmi_upload(), [], "Zero NMI DMA once flip ends")
+                cont_8a5c, native_8a12, xfers, _, vm_out = fx.run_dma_prefix()
+                self.assertFalse(cont_8a5c)
+                self.assertTrue(native_8a12, "Inactive prefix must fall through to vanilla $008A12")
+                self.assertEqual(vm_out, 0x4100, "Native fallback must set VMADDR=$4100")
+                self.assertEqual(xfers, [])
+                self.assertEqual(fx.get(FLIP_ROLL_TAG), 0xFF, "Inactive prefix must invalidate cache to $FF")
 
     def test_early_landing_bounce_knockback_and_pit_restore_immediately(self) -> None:
         interrupts = [
@@ -781,13 +836,26 @@ class FeatherFlipTests(unittest.TestCase):
         fx.put(0x11, 0x01)  # Safe Item Menu overlay
         fx.run_jsl("FeatherFlip_FrameTick", db=0x07)
         self.assertEqual(fx.get(FEATHER_TIMER), saved_timer, "Safe $0E overlay must hold timer frozen")
-        self.assertEqual(len(fx.run_nmi_upload()), 2, "Safe $0E overlay keeps flip tile resident")
+        # First prefix call uploads frame 3 (256 B -> $008A5C); second held call performs 0 B DMA!
+        cont1, nat1, x1, x_out1, vm1 = fx.run_dma_prefix()
+        self.assertTrue(cont1 and not nat1)
+        self.assertEqual(len(x1), 2, "Safe $0E overlay uploads pose on first cache miss")
+        self.assertEqual((x_out1, vm1), (0x0040, 0x4050))
+        cont2, nat2, x2, x_out2, vm2 = fx.run_dma_prefix()
+        self.assertTrue(cont2 and not nat2)
+        self.assertEqual(x2, [], "Safe $0E overlay subsequent held frame must perform 0 B DMA")
+        self.assertEqual((x_out2, vm2), (0x0040, 0x4050))
 
-        # Unsafe $0E overlay (World Map $11=$07 with $0200=$01): skip DMA cleanly!
+        # Unsafe $0E overlay (World Map $11=$07 with $0200=$01): fall through to $008A12 & reset cache $FF!
         fx.put(0x11, 0x07)
         fx.put(0x0200, 0x01)
         self.assertFalse(fx.run_jsl("FeatherFlip_IsActive", db=0x00, m16=False, x16=True))
-        self.assertEqual(fx.run_nmi_upload(), [])
+        cont3, nat3, x3, _, vm3 = fx.run_dma_prefix()
+        self.assertFalse(cont3)
+        self.assertTrue(nat3, "Unsafe $0E overlay must fall through to vanilla $008A12")
+        self.assertEqual(vm3, 0x4100)
+        self.assertEqual(x3, [])
+        self.assertEqual(fx.get(FLIP_ROLL_TAG), 0xFF, "Unsafe $0E overlay must invalidate cache to $FF")
 
         # 2. Color-math dark room ($0347 = $00) & offscreen edge clipping & invisible ($4B=$0C)
         fx_cm = self.make_fx()
@@ -829,15 +897,15 @@ class FeatherFlipTests(unittest.TestCase):
         self.assertEqual(self.labels["LinkItem_JumpFeather"] >> 16, 0x5F)
         self.assertEqual(self.labels["FeatherFlip_Gfx"] >> 16, 0x5F)
 
-        # Static wiring checks across Core/symbols.asm, Masks/mask_routines.asm, Items/gust_jar.asm
+        # Static wiring checks across Core/symbols.asm, Masks/mask_routines.asm, Masks/korl_mount.asm
         sym_txt = (ROOT / "Core/symbols.asm").read_text(encoding="utf-8")
         mask_txt = (ROOT / "Masks/mask_routines.asm").read_text(encoding="utf-8")
-        gust_txt = (ROOT / "Items/gust_jar.asm").read_text(encoding="utf-8")
+        korl_txt = (ROOT / "Masks/korl_mount.asm").read_text(encoding="utf-8")
         self.assertIn("FeatherFlip_Marker   = $7FF3F4", sym_txt)
         self.assertIn("FeatherFlip_Active   = $7FF3F9", sym_txt)
         self.assertIn("JSL FeatherFlip_FrameTick", mask_txt)
         self.assertIn("JSL FeatherFlip_IsActive : BCS .no_shield", mask_txt)
-        self.assertIn("JML FeatherFlip_NmiUpload", gust_txt)
+        self.assertIn("JML FeatherFlip_LinkDmaPrefix", korl_txt)
 
 
 if __name__ == "__main__":

@@ -64,6 +64,7 @@
 !TAP_ROLL_APPLY_RUMBLE   = $0680FA ; vanilla Prepare_ApplyRumbleToSprites (shakes OW tree apples/bees/fairies)
 !TAP_ROLL_ADD_TREMOR     = $0993F3 ; vanilla AncillaAdd_DashTremor (ANCILLA 1D micro screen-shake)
 !TAP_ROLL_FRAME_COUNT    = 21     ; 3 dirs (Down 0..6, Side 7..13, Up 14..20) x 7 poses
+!FlipRoll_UploadedTag    = $7FF3BB ; shared 1-byte dedup cache: $FF=vanilla, $00-$0E=Flip, $80-$94=Roll
 
 ; Fallback transient WRAM equates for standalone assembly fixtures
 if not(defined("TAP_ROLL_WRAM_DEFINED"))
@@ -106,6 +107,7 @@ org $079C36 ; @hook module=Items name=TapRoll_OnAPressHook kind=jsl target=TapRo
   assert read1($078020) == $6B, "Expected Bank $07 RTL trampoline at $078020"
   assert read4(!TAP_ROLL_APPLY_RUMBLE) == $A5AB4B8B, "Expected Prepare_ApplyRumbleToSprites at $0680FA"
   assert read4(!TAP_ROLL_ADD_TREMOR)   == $20AB4B8B, "Expected AncillaAdd_DashTremor at $0993F3"
+  assert read2($008A5C) == $7EA9 && read3($008A5E) == $43048D, "Expected vanilla Link DMA continuation (LDA #$7E : STA $4304) at $008A5C"
   JSL TapRoll_OnAPressHook
   NOP
 assert pc() == $079C3B
@@ -129,6 +131,7 @@ TapRoll_Clear:
   STA.l TapRoll_Timer
   STA.l TapRoll_Active
   STA.l TapRoll_StallCount
+  LDA.b #$FF : STA.l !FlipRoll_UploadedTag
   RTS
 }
 
@@ -409,6 +412,7 @@ TapRoll_FrameTick:
   LDA.b $20 : STA.l TapRoll_PrevY
   LDA.b #$00 : STA.l TapRoll_StallCount
   JSR TapRoll_ComputeFrame
+  LDA.b #$FF : STA.l !FlipRoll_UploadedTag
   LDA.b #$01 : STA.l TapRoll_Active
   LDA.b #!TAP_ROLL_SFX : STA.w $012E  ; crisp agile tumble whoosh SFX
   BRL .apply_roll_controls
@@ -726,69 +730,65 @@ TapRoll_EmitOamSlot:
 }
 
 ; =========================================================
-; NMI VRAM Streamer (tail-called from FeatherFlip_NmiUpload when FeatherFlip is idle)
-; Entry: M=8, X=16, DBR=$00; DMA0=$1801, VMAIN=$80.
-; Uploads 256 B (2 x 128 B contiguous bursts) strictly into Link's own Head+Body
-; VRAM slots ($4000-$403F top + $4100-$413F bottom -> CHR $00 & CHR $02) ONLY
-; while TapRoll is active. Also disarms State=1 immediately if $10==$0E (NPC dialogue
-; opened on Frame 0), sealing against any post-dialogue spurious roll!
-; Restores A, X, Y, P, DBR=$00, $4304=#$7E, $4302=$0ADC cleanly.
+; In-Place NMI Head+Body DMA Prefix (chained from FeatherFlip_LinkDmaPrefix @ $008A0C)
+; Entry: M=8, X=16, DBR=$00; DMA0..4=$1801, VMAIN=$80, $4304=$4314=$4324=$10.
+; Replaces vanilla $008A0C..$008A5B (320 B Head+Body+Aux) IN PLACE:
+;   - Held roll/bonk frame (cache hit): 0 B DMA (saves 320 B vs vanilla, 576 B vs tail-DMA!)
+;   - Pose-change roll/bonk frame: 256 B (2 x 128 B into $4000/$4100; saves 64 B vs vanilla!)
+;   - Exits via JML $008A5C with exact invariants VMADDR=$4050, X=$0040, M=8, X=16, DBR=$00.
+;   - Inactive: disarms State=1 on $10==$0E (NPC dialogue double-seal), invalidates cache
+;     ($FF -> !FlipRoll_UploadedTag), and replays vanilla LDY #$4100 : STY $2116 : JML $008A12.
 ; =========================================================
-TapRoll_NmiUpload:
+TapRoll_LinkDmaPrefix:
 {
-  PHP : PHA
-  SEP #$20
-
-  ; Double-seal against NPC textbox opened on Frame 0: disarm State=1 on $10==$0E VBlank!
   LDA.l TapRoll_Active : BNE .chk_valid
-    LDA.b $10 : CMP.b #$0E : BNE .exit_idle
-      LDA.l TapRoll_Marker   : CMP.b #(!TAP_ROLL_MAGIC&$FF) : BNE .exit_idle
-      LDA.l TapRoll_Marker+1 : CMP.b #(!TAP_ROLL_MAGIC>>8)  : BNE .exit_idle
-      LDA.l TapRoll_State : CMP.b #$01 : BNE .exit_idle
+    ; Double-seal against NPC textbox opened on Frame 0: disarm State=1 on $10==$0E VBlank!
+    LDA.b $10 : CMP.b #$0E : BNE .native
+      LDA.l TapRoll_Marker   : CMP.b #(!TAP_ROLL_MAGIC&$FF) : BNE .native
+      LDA.l TapRoll_Marker+1 : CMP.b #(!TAP_ROLL_MAGIC>>8)  : BNE .native
+      LDA.l TapRoll_State : CMP.b #$01 : BNE .native
         LDA.b #$00 : STA.l TapRoll_State : STA.l TapRoll_Timer
-    .exit_idle
-    PLA : PLP : RTL
+  .native
+  LDA.b #$FF : STA.l !FlipRoll_UploadedTag
+  LDY.w #$4100 : STY.w $2116
+  JML $008A12
 
   .chk_valid
-  JSL TapRoll_IsActive : BCS .upload
-    PLA : PLP : RTL
+  JSL TapRoll_IsActive : BCC .native
 
-  .upload
-  REP #$10
-  PHX : PHY
-
+  ; Active roll / recovery / bonk mini-recoil: tag = $80 | frame ($80..$94, disjoint from Flip)
   LDA.l TapRoll_Frame : CMP.b #!TAP_ROLL_FRAME_COUNT : BCC +
     LDA.b #$00
   +
-  REP #$20
-  AND.w #$00FF : XBA                  ; frame * 256 B ($0100)
-  CLC : ADC.w #TapRoll_Gfx : TAY      ; Y = source offset in Bank $5E
-  SEP #$20
-  LDA.b #TapRoll_Gfx>>16 : STA.w $4304
+  ORA.b #$80
+  CMP.l !FlipRoll_UploadedTag : BEQ .cache_hit
+    STA.l !FlipRoll_UploadedTag
+    AND.b #$7F
+    REP #$20
+    AND.w #$00FF : XBA                  ; frame * 256 B ($0100)
+    CLC : ADC.w #TapRoll_Gfx : TAY      ; Y = source offset in Bank $5E
+    SEP #$20
+    LDA.b #TapRoll_Gfx>>16 : STA.w $4304
 
-  ; Burst 1 — Top rows of Tile 0 + Tile 1 (128 B) -> VRAM $4000..$403F (CHR $00..$03)
-  LDX.w #$4000 : STX.w $2116
-  STY.w $4302
-  LDX.w #$0080 : STX.w $4305
-  LDA.b #$01 : STA.w $420B
+    ; Burst 1 — Top rows of Tile 0 + Tile 1 (128 B) -> VRAM $4000..$403F (CHR $00..$03)
+    LDX.w #$4000 : STX.w $2116
+    STY.w $4302
+    LDX.w #$0080 : STX.w $4305
+    LDA.b #$01 : STA.w $420B
 
-  ; Burst 2 — Bottom rows of Tile 0 + Tile 1 (128 B) -> VRAM $4100..$413F (CHR $10..$13)
-  LDX.w #$4100 : STX.w $2116
-  REP #$20
-  TYA : CLC : ADC.w #$0080 : STA.w $4302
-  SEP #$20
-  LDX.w #$0080 : STX.w $4305
-  LDA.b #$01 : STA.w $420B
+    ; Burst 2 — Bottom rows of Tile 0 + Tile 1 (128 B) -> VRAM $4100..$413F (CHR $10..$13)
+    LDX.w #$4100 : STX.w $2116
+    REP #$20
+    TYA : CLC : ADC.w #$0080 : STA.w $4302
+    SEP #$20
+    LDX.w #$0080 : STX.w $4305
+    LDA.b #$01 : STA.w $420B
 
-  ; Restore native DMA0 bank ($7E) and animated BG tile source ($0ADC)
-  LDA.b #$7E : STA.w $4304
-  REP #$20
-  LDA.w $0ADC : STA.w $4302
-  SEP #$20
-
-  PLY : PLX
-  PLA : PLP
-  RTL
+  .cache_hit
+  ; Exact $008A5C entry invariants: VMADDR=$4050, X=$0040, M=8, X=16, DBR=$00
+  LDY.w #$4050 : STY.w $2116
+  LDX.w #$0040
+  JML $008A5C                           ; LDA #$7E : STA $4304..$4344 -> Sword/Shield/Rupee/etc. DMA
 }
 
 ; =========================================================

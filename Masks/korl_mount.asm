@@ -949,8 +949,17 @@ KORL_LinkDmaPrefix:
   CMP.b #$0E : BNE .native
   JSL Horse_IsSafeOverlay : BCS .eligible
   .native
+if defined("FEATHER_FLIP_WRAM_DEFINED")
+  if !DISABLE_ITEMS == 0
+    JML FeatherFlip_LinkDmaPrefix
+  else
+    LDY.w #$4100 : STY.w $2116
+    JML $008A12
+  endif
+else
   LDY.w #$4100 : STY.w $2116
   JML $008A12
+endif
 
   .eligible
   ; Single-pass DBR=$00 busy check (matches Horse_LinkDmaPrefix fast path).
