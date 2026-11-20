@@ -1,9 +1,8 @@
 ; Generated door-surround policy. Do not edit the exception pairs by hand.
 ; Source pairs: codex/dungeon-door-surrounds-20261106 @ ac19410b (reviewed
 ; authored faces plus the seven ice/hookshot/blocked-feet holds).
-; Enable bytes rebuilt for this port: $01 = D4 Zora, D5 Glacia (both Cave and
-; Estate), or D6 Goron room below $0110. Every other room, including shared
-; vanilla rooms, stays $00.
+; Enable bytes rebuilt for this port: $01 = D4 Zora, D5 Glacia, or D6 Goron
+; room below $0110. Every other room, including shared vanilla rooms, stays $00.
 ; Room $010B is the D4 dam entrance and is inside this window.
 Oracle_DoorSurrounds_Policy:
   db "DSR2"

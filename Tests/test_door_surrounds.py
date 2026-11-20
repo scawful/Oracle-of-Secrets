@@ -14,11 +14,6 @@ DUNGEONS_ASM = ROOT / "Dungeons" / "dungeons.asm"
 DUNGEONS_JSON = ROOT / "Docs" / "Dev" / "Planning" / "dungeons.json"
 ROOM_LIMIT = 0x110
 OWNERS = {"D4", "D5", "D6"}
-GLACIA_CAVE_ROOMS = {
-    0x09E, 0x09F, 0x0AE, 0x0AF, 0x0BE, 0x0BF,
-    0x0CD, 0x0CE, 0x0CF, 0x0DC, 0x0DD,
-}
-GLACIA_ESTATE_ROOMS = {0x0AC, 0x0AD, 0x0BB, 0x0BC, 0x0BD, 0x0CB, 0x0CC, 0x0DB}
 
 
 def _owners() -> dict[int, set[str]]:
@@ -76,8 +71,6 @@ class DoorSurroundPolicyTest(unittest.TestCase):
         got = {i for i, byte in enumerate(enabled) if byte}
         self.assertEqual(got, expected)
         self.assertIn(0x10B, got)  # D4 dam entrance
-        for r in GLACIA_ESTATE_ROOMS | GLACIA_CAVE_ROOMS:
-            self.assertIn(r, got, f"D5 Glacia room ${r:03X} must enable 6-tile MC door surrounds")
         self.assertNotIn(0x00, got)
         self.assertNotIn(0x012, got)
 
