@@ -188,25 +188,25 @@ def paint_spans(g: Grid, y_row: int, segments: Sequence[tuple[int, int, str]]) -
 #   Tile windows: (0,12), (16,12), (32,12), (40,0) -> exact 4 x 16x16 = 512 B!
 #   - Rows 0..12 in x=0..39 are empty so -1px wave-bob NEVER clips at y=12.
 #   - Rows 16..27 in x=48..55 are empty (open water under overhanging dragon jaw).
-#   - V3.11: Sized-up, bolder Wind Waker dragon figurehead filling `(40, 0)` cleanly
-#     so the Side dragon head matches the strong presence of Up & Down!
+#   - V3.12: Option B expressive open-jaw dragon head + big clear 2x2 white+gold
+#     eyes + fuller sculpted white Wind Waker lion beard & cheek fur!
 SIDE_HULL_BASE = [
     # 0         1         2         3         4         5
     # 01234567890123456789012345678901234567890123456789012345
     "........................................................",  # 00 (bob headroom)
-    "............................................kk..........",  # 01 tall sweeping gold Viking horn!
-    "...........................................kggk.........",  # 02
-    "...........................................kgggk..kk....",  # 03 curved horn + bold brow crest
-    "..........................................kkgggwkkrrkk..",  # 04 horn base + white brow + red crown!
-    "........................................kkggkrrwwwrrrrk.",  # 05 larger bold red head + white cheek mane!
-    "........................................kgggrwwwwrkgrrgk",  # 06 larger bright eye + white mane + gold snout!
-    "........................................kkgrwwwwrrggrggk",  # 07 proud wide snout + BIG GOLD NOSE BALL!
-    "........................................kggkwwwwsrrrrggk",  # 08 sculpted mane ruff + strong upper jaw!
-    ".........................................kkrrwwwskkkkkk.",  # 09 neck joins fuller head + fierce open mouth!
-    ".........................................kwwrrwwkrrrrrk.",  # 10 bold red/white striped neck + strong lower jaw!
-    ".........................................krrk..kkkrrrrk.",  # 11 clean air gap under larger dragon jaw!
-    ".........................................kwwk.....kkkk..",  # 12 crisp white neck stripe
-    "....kkk..................................krrrk..........",  # 13 stern peak + neck sweeps into bow!
+    "...........................................kk...........",  # 01 tall sweeping gold Viking horn
+    "..........................................kggk..........",  # 02
+    "..........................................kgggk.kkk.....",  # 03 curved horn + proud crimson brow
+    ".........................................kkgggkrrrrkk...",  # 04 horn base + bold red forehead
+    "........................................kggkwwrrwgkrrk..",  # 05 BIG CLEAR 2x2 WHITE+GOLD EYE!
+    "........................................kggkwwwrwgkrggk.",  # 06 expressive 2x2 eye + fuller white cheek fur + gold nose!
+    "........................................kggkwwwwsrrrggk.",  # 07 lush white lion beard sweeping forward under eye + snout!
+    ".........................................kkwwwwwsrrrggk.",  # 08 full sculpted white mustache/beard + red upper jaw
+    ".........................................kwwrwwwskkkkkk.",  # 09 striped red/white neck + dramatic open jaw!
+    ".........................................krrkwwkwwrrrrk.",  # 10 slender striped neck + red lower jaw + white beard!
+    ".........................................kwwk..kkwwwwwk.",  # 11 clean air gap + sculpted white chin beard curl!
+    ".........................................krrk....kwwwk..",  # 12 slender neck stripe + regal white beard tuft!
+    "....kkk..................................krrrk....kkk...",  # 13 stern peak + neck meets bow + beard outline
     "...kggwk..kkk.........................kkrrrrrrk.........",  # 14 compact stern gold trim + tiller + bow sheer
     "...kwwwkkkdddkkkkkkkkkkkkkkkkkkkkkkkkkdddddwwwrk........",  # 15 curved far rim + sweeping bow rim
     "....kwwwwwwwddddddddddddddddddddddddwwwwwwssrrk.........",  # 16 compact graceful curved ivory gunwale!
@@ -302,22 +302,22 @@ DOWN_HULL_BASE = [
     "...krrwddddddddddwrrk...",  # 18 18px midship beam (starboard mast anchors y=18..19!)
     "...krrwddrrrrrrddwrrk...",  # 19 forward cockpit thwart
     "...krrwddddddddddwrrk...",  # 20 clean forward taper into bow collar
-    "..kk.krrwwwwwwwwrrk.kk..",  # 21 slender sweeping golden Viking horn tips (100% clear of sail!)
-    ".kggk.kwwrrrrrrwwk.kggk.",  # 22 twin curved golden horns + ivory bow collar
-    ".kggk..krrrrrrrrk..kggk.",  # 23 horns sweep cleanly into smooth crimson crown
-    "..kggk.kwwrrrrwwk.kggk..",  # 24 horn bases meet white top-mane collar & red crown
-    "...kggkwwrrrrrrwwkggk...",  # 25 smooth crimson top of skull (3/4 top-down perspective!)
-    "...kwwwrrrrrrrrrrwwwk...",  # 26 white lion-mane brow & forehead sloping forward
-    "..kwwssrrrrrrrrrrsswwk..",  # 27 fluffy white cheek tufts + smooth crimson brow
-    "..ksswwrkgrrrrgkrwwssk..",  # 28 EYES SHIFTED DOWN (looking forward down the waves!)
-    "...kksswrrrrrrrrwsskk...",  # 29 clean foreshortened crimson nose bridge (NO mouth!)
-    "....kkswrrggggrrwskk....",  # 30 YELLOW NOSE SHIFTED DOWN (proud forward snout tip!)
-    ".....kkrrrggggrrrkk.....",  # 31 compact golden nose ball right at the forward tip!
-    "......krrrrrrrrrrk......",  # 32 (x=4..19!) sleek crimson lower bow curve
-    ".......krrddddrrk.......",  # 33 tapered crimson prow stem
-    "........kddddddk........",  # 34 lower prow waterline shade
-    ".........kddddk.........",  # 35 waterline keel
-    "..........kkkk..........",  # 36 clean pointed prow tip
+    "..kk.krrwwwwwwwwrrk.kk..",  # 21 twin sweeping golden horns + ivory collar
+    ".kggk.kwwrrrrrrwwk.kggk.",  # 22 curved horns + crimson crown
+    ".kggk..krrrrrrrrk..kggk.",  # 23 sleek crimson forehead crown
+    "..kggkkwwrrrrrrwwkkggk..",  # 24 horn roots + white lion temple tufts
+    "..kwwwrrkkrrrrkkrrwwwk..",  # 25 bold white cheek tufts + dark brow arches!
+    "..kwwwrkwwkrrkwwkrwwwk..",  # 26 fuller white sideburn fur + BIG 2x2 WHITE+GOLD EYES!
+    "..ksswwkgwkrrkwgkwwssk..",  # 27 lower half of BIG 2x2 eyes + white cheek-beard sweeping inward!
+    "...kkwwsrrrrrrrrswwkk...",  # 28 lush white Wind Waker lion mustache/beard framing snout!
+    "....kwwsrggggggrswwk....",  # 29 white lion beard framing BIG ROUND GOLDEN NOSE BALL!
+    ".....kwwsggggggswwk.....",  # 30 sculpted white beard wrapping cleanly around chin!
+    "......ksswwwwwwssk......",  # 31 crisp white lion chin-beard tuft at prow!
+    ".......krrddddrrk.......",  # 32 (x=4..19!) crimson hull prow beneath beard
+    "........kddddddk........",  # 33 lower prow waterline shade
+    ".........kddddk.........",  # 34 waterline keel
+    "..........kkkk..........",  # 35 clean pointed prow tip
+    "........................",  # 36
     "........................",  # 37 water ripple row
     "........................",  # 38 water wake row
     "........................",  # 39
