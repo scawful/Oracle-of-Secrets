@@ -188,28 +188,27 @@ def paint_spans(g: Grid, y_row: int, segments: Sequence[tuple[int, int, str]]) -
 #   Tile windows: (0,12), (16,12), (32,12), (40,0) -> exact 4 x 16x16 = 512 B!
 #   - Rows 0..12 in x=0..39 are empty so -1px wave-bob NEVER clips at y=12.
 #   - Rows 16..27 in x=48..55 are empty (open water under overhanging dragon jaw).
-#   - Hybrid V3.6: V3.5's expressive Joshr-inspired forward-jutting Wind Waker dragon
-#     head + slender curving red/white striped neck (y=1..13) grafted seamlessly onto
-#     V3.4's compact, sturdy ALTTP/MC-scale red skiff hull & gold stern scroll (y=14..25)!
+#   - V3.11: Sized-up, bolder Wind Waker dragon figurehead filling `(40, 0)` cleanly
+#     so the Side dragon head matches the strong presence of Up & Down!
 SIDE_HULL_BASE = [
     # 0         1         2         3         4         5
     # 01234567890123456789012345678901234567890123456789012345
     "........................................................",  # 00 (bob headroom)
     "............................................kk..........",  # 01 tall sweeping gold Viking horn!
     "...........................................kggk.........",  # 02
-    "...........................................kgggk........",  # 03 curved horn shaft
-    "..........................................kkgggwkk......",  # 04 horn base + white brow tuft
-    "........................................kkggkrrwwkkk....",  # 05 golden back-mane ear + red crown!
-    "........................................kgggrwwrrrrgkk..",  # 06 red forehead + white cheek + gold nose
-    "........................................kkgrwwwrgrrgggk.",  # 07 eye + fluffy white mane + GOLD NOSE BALL!
-    "........................................kggkwwwsrrrrggk.",  # 08 lower mane fin + white cheek + red snout
-    ".........................................kkrrwwskkkkkk..",  # 09 slender neck joins head + open mouth!
-    ".........................................kwwrrwwkrrrk...",  # 10 RED/WHITE STRIPED NECK + sharp red jaw!
-    ".........................................krrk.kkkrrk....",  # 11 SLENDER NECK + wide air gap under chin!
-    ".........................................kwwk....kk.....",  # 12 crisp white neck stripe (slender!)
-    "....kkk..................................krrrk..........",  # 13 stern peak + slender neck sweeps into bow!
+    "...........................................kgggk..kk....",  # 03 curved horn + bold brow crest
+    "..........................................kkgggwkkrrkk..",  # 04 horn base + white brow + red crown!
+    "........................................kkggkrrwwwrrrrk.",  # 05 larger bold red head + white cheek mane!
+    "........................................kgggrwwwwrkgrrgk",  # 06 larger bright eye + white mane + gold snout!
+    "........................................kkgrwwwwrrggrggk",  # 07 proud wide snout + BIG GOLD NOSE BALL!
+    "........................................kggkwwwwsrrrrggk",  # 08 sculpted mane ruff + strong upper jaw!
+    ".........................................kkrrwwwskkkkkk.",  # 09 neck joins fuller head + fierce open mouth!
+    ".........................................kwwrrwwkrrrrrk.",  # 10 bold red/white striped neck + strong lower jaw!
+    ".........................................krrk..kkkrrrrk.",  # 11 clean air gap under larger dragon jaw!
+    ".........................................kwwk.....kkkk..",  # 12 crisp white neck stripe
+    "....kkk..................................krrrk..........",  # 13 stern peak + neck sweeps into bow!
     "...kggwk..kkk.........................kkrrrrrrk.........",  # 14 compact stern gold trim + tiller + bow sheer
-    "...kwwwkkkdddkkkkkkkkkkkkkkkkkkkkkkkkkdddddwwwrk........",  # 15 curved far rim + compact sweeping bow rim
+    "...kwwwkkkdddkkkkkkkkkkkkkkkkkkkkkkkkkdddddwwwrk........",  # 15 curved far rim + sweeping bow rim
     "....kwwwwwwwddddddddddddddddddddddddwwwwwwssrrk.........",  # 16 compact graceful curved ivory gunwale!
     ".....ksssssswwwwwwwwwwwwwwwwwwwwwwwwsssssrrrrk..........",  # 17 midship sheer dip + gunwale bevel
     ".....krrrrrrssssssssssssssssssssssssrrrrrrrrrk..........",  # 18 bright crimson upper strake
@@ -306,15 +305,15 @@ DOWN_HULL_BASE = [
     "..kk.krrwwwwwwwwrrk.kk..",  # 21 slender sweeping golden Viking horn tips (100% clear of sail!)
     ".kggk.kwwrrrrrrwwk.kggk.",  # 22 twin curved golden horns + ivory bow collar
     ".kggk..krrrrrrrrk..kggk.",  # 23 horns sweep cleanly into smooth crimson crown
-    "..kggk.kwwrrrrwwk.kggk..",  # 24 horn bases meet white top-mane collar & red head
-    "...kggkwwrrrrrrwwkggk...",  # 25 smooth crimson brow + golden horn roots
-    "...kwwwrkgrrrrgkrwwwk...",  # 26 clean subtle golden eyes + white lion-mane ruff!
-    "..kwwssrrrrrrrrrrsswwk..",  # 27 graceful white side-mane ears framing sleek red snout
-    "..ksswwrrrrggrrrrwwssk..",  # 28 foreshortened red snout + compact yellow nose top!
-    "...kksswrrggggrrwsskk...",  # 29 iconic yellow/gold nose ball (NO mouth, zero derp!)
-    "....kkswrrggggrrwskk....",  # 30 bright yellow snout tip + white cheek bevel
-    ".....kkrrrrrrrrrrkk.....",  # 31 clean crimson prow underside (no mouth line!)
-    "......krrrrddrrrrk......",  # 32 (x=4..19!) smooth hull bow curve
+    "..kggk.kwwrrrrwwk.kggk..",  # 24 horn bases meet white top-mane collar & red crown
+    "...kggkwwrrrrrrwwkggk...",  # 25 smooth crimson top of skull (3/4 top-down perspective!)
+    "...kwwwrrrrrrrrrrwwwk...",  # 26 white lion-mane brow & forehead sloping forward
+    "..kwwssrrrrrrrrrrsswwk..",  # 27 fluffy white cheek tufts + smooth crimson brow
+    "..ksswwrkgrrrrgkrwwssk..",  # 28 EYES SHIFTED DOWN (looking forward down the waves!)
+    "...kksswrrrrrrrrwsskk...",  # 29 clean foreshortened crimson nose bridge (NO mouth!)
+    "....kkswrrggggrrwskk....",  # 30 YELLOW NOSE SHIFTED DOWN (proud forward snout tip!)
+    ".....kkrrrggggrrrkk.....",  # 31 compact golden nose ball right at the forward tip!
+    "......krrrrrrrrrrk......",  # 32 (x=4..19!) sleek crimson lower bow curve
     ".......krrddddrrk.......",  # 33 tapered crimson prow stem
     "........kddddddk........",  # 34 lower prow waterline shade
     ".........kddddk.........",  # 35 waterline keel
