@@ -62,43 +62,44 @@ SP1_PREVIEW_RGB: dict[int, tuple[int, int, int, int]] = {
     12: (230, 115, 115, 255),
 }
 
-# STATIC 32x32 Pointed 6-Leaf Emerald Calyx (left 16x32 half; right half is H-flipped).
-# Shared BYTE-FOR-BYTE between Open Pad and Bundled Bud so the leaves underneath NEVER
-# move when the flower petals bundle up; instead, much more of the pointy 6-leaf green
-# rosette is revealed around the tightly closed central bud!
+# STATIC 32x32 Broad Multi-Lobed Emerald Leaf Rosette (left 16x32 half; right half is H-flipped).
+# Traced cleanly from the approved 32x32 Deku Flower base shape: broad rounded canopy, 4 sculpted
+# diagonal inner leaf lobes with sunlit highlights, notched lower skirt, and twin-tipped cradle.
+# Shared BYTE-FOR-BYTE between Open Pad and Bundled Bud so the emerald leaves underneath NEVER
+# move when the coral petals and golden stamen bundle up into the closed central bud!
 MM_LEAF_BASE_LEFT: list[str] = [
-    "................",  # 00
-    ".......kk.......",  # 01 sharp 11-o'clock leaf tip (sits cleanly between 12 & 10 petals!)
-    "......klgk......",  # 02
-    ".....kgglk......",  # 03
-    ".....kggglk.....",  # 04 pointed upper-diagonal emerald leaf w/ midrib
-    "....kgglgggk....",  # 05
-    "....kglgggggk...",  # 06
-    "....kggggggggk..",  # 07
-    ".....kggggggggk.",  # 08
-    ".....kgggggggggg",  # 09 wide flat emerald calyx (seamless center!)
-    "....kgglgggggggg",  # 10
-    "...kggglgggggggg",  # 11
-    "..kgggglgggggggg",  # 12
-    ".kggggglgggggggg",  # 13
-    "kglggggggggggggg",  # 14 sharp 9-o'clock horizontal leaf tip (between 10 & 8 petals!)
-    "klgggggggggggggg",  # 15
-    "kglggggggggggggg",  # 16
-    ".kggggglgggggggg",  # 17
-    "..kggglggggggggg",  # 18
-    "...kklgggggggggg",  # 19
-    "....kggggggggggg",  # 20
-    "....kggggggggggg",  # 21
-    "....kggggggggggg",  # 22
-    "....kgglgggggggg",  # 23
-    "....kgglgggggggg",  # 24 sharp 7-o'clock leaf lobe (mirrors 11-o'clock!)
-    ".....kglgggggggg",  # 25
-    ".....kgglggggggg",  # 26
-    "......klgggggggg",  # 27
-    "......kkggggkggg",  # 28 crisp 7-o'clock leaf point + clean notch at 6-o'clock!
-    ".......kkggk.kkk",  # 29
-    ".........kk.....",  # 30
-    "................",  # 31
+    "..........kkkkkk",  # 00 broad rounded upper emerald canopy
+    ".......kkkgggggg",  # 01
+    "....kkkgglgggggg",  # 02 sunlit upper leaf rim
+    "...kggkkkggggggg",  # 03 sculpted NW diagonal inner leaf lobe
+    "...kgkllgkkggggg",  # 04 bright sunlit inner lobe highlight
+    "..kggkllgggkkggg",  # 05 smooth dark inner lobe contour
+    "..kggklgggggkggg",  # 06
+    "..kggkggggggkggg",  # 07
+    "..kgggkggggkgggg",  # 08
+    "..kggggkggkggggg",  # 09 seamless center calyx bed
+    ".kgggggggggggggg",  # 10
+    ".kgggggggggggggg",  # 11 clean broad outer flank under W petal
+    ".kglgggggggggggg",  # 12 gentle mid-flank sunlit sheen (exposed on Bud!)
+    ".kglgggggggggggg",  # 13
+    ".kgggggggggggggg",  # 14
+    "kggggggggggggggg",  # 15 lower-flank emerald lobe peeks cleanly past W petal
+    "kgkggggkkggggggg",  # 16
+    "kggkkkkggkkggggg",  # 17 sculpted SW diagonal inner leaf lobe
+    ".kggggkggggkgggg",  # 18
+    "..kggklggggkgggg",  # 19 bright sunlit lower-diagonal lobe highlight
+    "...kglglggkggggg",  # 20 clean contour (zero stray dots when Bud reveals base)
+    "...kggllgkgggggg",  # 21
+    "...kggkkkggggggg",  # 22
+    "...kgggggggggggg",  # 23
+    "....kgkggggggggg",  # 24 lower-skirt notches
+    ".....k.kgggggggg",  # 25
+    "........kggggggg",  # 26 lush lower 6-o'clock cradle leaf
+    ".........kgggggg",  # 27
+    "..........kgllgg",  # 28 sunlit lower cradle accent
+    "...........kgggg",  # 29
+    "............kggk",  # 30 twin-tipped swallowtail base
+    ".............kk.",  # 31
 ]
 
 
@@ -112,69 +113,68 @@ def _overlay_art(base: list[str], overlay: list[str]) -> list[str]:
     return out
 
 
-# Open Majora's Mask 32x32 Deku Flower Petals (composited over static MM_LEAF_BASE_LEFT):
-# SIX EVENLY-WEIGHTED sharp pointed hexagonal petals (12, 2, 4, 6, 8, 10 o'clock):
-# slimmed vertical 12/6 petals (6px wide) & fuller diagonal 10/8/2/4 petals (matching 6px
-# visual weight!) around the warm ochre floral collar and smooth rounded oval dark burrow.
+# Open 32x32 Deku Flower Petals & Bumpy Stamen Ring (composited over static MM_LEAF_BASE_LEFT):
+# 4 lush coral-pink/orange outer petals (N/S/E/W) + intricate two-ring bumpy golden-yellow central
+# stamen crown with warm ochre/charcoal crevices around the rounded deep black center burrow.
 MM_OPEN_PETALS_LEFT: list[str] = [
-    "..............kk",  # 00 crisp 6px-wide 12-o'clock top petal point!
-    ".............kpp",  # 01
-    "............kprw",  # 02 pointed coral-pink tip
-    "............kpwy",  # 03 slimmer balanced vertical petal
-    "..kk........kpyy",  # 04 sharp 10-o'clock diagonal petal starts!
-    ".kppkk.....kpyyo",  # 05
-    "kprwwpkk...kpyoy",  # 06 FULLER 10-o'clock diagonal petal body!
-    "kpwyyyykk..kyoot",  # 07
-    "kpwyyyyyykkpyoty",  # 08 plump balanced diagonal petal!
-    ".kpwyyyyyykyotyt",  # 09
-    "..kpyyyyyyyotkkk",  # 10
-    "...kkyyyyyoootBB",  # 11 rounded oval dark burrow opening!
-    ".....kkpyyooBBBB",  # 12
-    "......kkyyokBBBB",  # 13
-    "......kkyyokBBBB",  # 14
-    ".....kkpyyooBBBB",  # 15
-    "...kkyyyyyoootBB",  # 16
-    "..kpyyyyyyyotkkk",  # 17 FULLER 8-o'clock diagonal petal mirrors cleanly!
-    ".kpwyyyyyykyotyt",  # 18
-    "kpwyyyyyykkpyoty",  # 19
-    "kpwyyyykk..kyoot",  # 20
-    "kprwwpkk...kpyoy",  # 21
-    ".kppkk.....kpyyo",  # 22
-    "..kk........kpyy",  # 23 slimmer balanced 6-o'clock vertical petal!
-    "............kpwy",  # 24
-    "............kprw",  # 25
-    ".............kpp",  # 26
-    "..............kk",  # 27 crisp 6-o'clock bottom petal point!
+    ".............kkk",  # 00 crisp dark outline on North petal apex
+    "............krrp",  # 01 deep rose-crimson petal rim
+    "...........krppp",  # 02 full 10px wide lush North coral-pink petal
+    "...........krppw",  # 03 smooth curved pearlescent dome sheen
+    "...........krpww",  # 04
+    "...........krppk",  # 05 stamen 12-o'clock top nodule outline
+    "............kkky",  # 06 bright golden 12-o'clock stamen nodule
+    "...........kkyky",  # 07 distinct bumpy outer golden nodules
+    "..........kyyktk",  # 08 warm ochre-gold inner ring depth
+    "....rrrr..kyktty",  # 09 West petal upper rim + bright inner-top stamen bump
+    "..rrpppr.kykkyot",  # 10 notched West coral-pink petal
+    ".rpppppppkktktkB",  # 11 clean petal-to-stamen seam + dark burrow opens
+    "rpppppwpkyykyoBB",  # 12 bumpy golden side stamen + deep black burrow core
+    "rppppwwpkyokykBB",  # 13 smooth centered pearlescent sheen on West petal
+    "rpppppwpkktktkkt",  # 14 warm dark-rimmed oval burrow bottom + inner ring
+    ".rrppppprkykktyy",  # 15 bright golden 6-o'clock inner stamen bump
+    "..rrrrrk.kyykktk",  # 16 West petal lower rose rim + distinct bump groove
+    "..........kttkty",  # 17 warm ochre underside + lower golden bump
+    "...........kkyky",  # 18 lower outer bumpy golden nodules
+    "...........krkkt",  # 19 South foreground coral petal (10px wide, 9px tall)
+    "...........krpkk",  # 20 clean dark rim below stamen ring
+    "...........krpww",  # 21 smooth curved pearlescent inner highlight
+    "...........krppw",  # 22
+    "...........krppp",  # 23 lush coral-pink foreground petal body
+    "...........krppp",  # 24
+    "...........krrpp",  # 25 deep rose-crimson curved bottom edge
+    "............krrr",  # 26
+    ".............kkk",  # 27 clean dark border separating petal from lower leaf
     "................",  # 28
     "................",  # 29
     "................",  # 30
     "................",  # 31
 ]
 
-# Burrowed / Bundled Majora's Mask 32x32 Deku Flower Bud (composited over EXACT SAME
-# static MM_LEAF_BASE_LEFT!): approved compact pointed closed bud over the center burrow,
-# revealing the full static 6-pointed emerald leaf star underneath!
+# Burrowed / Bundled 32x32 Deku Flower Bud (composited over EXACT SAME static MM_LEAF_BASE_LEFT):
+# Compact pointed coral-and-gold tulip bud closed right over the central burrow, exposing the
+# entire broad multi-lobed emerald leaf rosette rock-solid underneath!
 MM_COILED_PETALS_LEFT: list[str] = [
     "................",  # 00
     "................",  # 01
     "................",  # 02
     "................",  # 03
     "................",  # 04
-    "..............kk",  # 05 sharp pointed closed bud apex!
-    ".............kpp",  # 06
-    "............kprw",  # 07
-    "...........kpwyw",  # 08 tight tapered pointed tulip bud
-    "..........kpwyyy",  # 09
-    ".........kppyyoy",  # 10 vertical folded pointed petal creases
-    "........kprwyyoy",  # 11
-    "........kpwyyoyy",  # 12
-    "........kpyyyoyw",  # 13 crisp folded golden-pink bud body
-    "........kpyyyoyy",  # 14
-    "........krpyyoyy",  # 15
-    ".........krpyoyo",  # 16
-    ".........kkrpyyo",  # 17
-    "..........kkpyoo",  # 18
-    "...........kkrok",  # 19 compact tapered bud base (exposes full static leaf star!)
+    "..............kk",  # 05 crisp pointed closed tulip bud apex
+    ".............krr",  # 06 folded rose-coral outer petal tips
+    "............krpp",  # 07
+    "...........krpww",  # 08 soft pearlescent folded petal tip sheen
+    "..........krwpyy",  # 09 golden-yellow stamen tucked cleanly inside folds
+    ".........krppyty",  # 10
+    "........krppoyty",  # 11 plump coral-pink + warm golden-amber folded petals
+    "........krppoyoy",  # 12
+    "........krppoyyy",  # 13 crisp folded golden center ridge
+    "........krppoyoy",  # 14
+    "........krrpoyoy",  # 15
+    ".........krrpoyo",  # 16
+    ".........kkrrpyo",  # 17
+    "..........kkrpto",  # 18 warm ochre folded calyx base
+    "...........kkttk",  # 19 compact tapered bud nestled into emerald rosette
     "............kkkk",  # 20
     "................",  # 21
     "................",  # 22
