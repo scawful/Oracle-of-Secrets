@@ -28,7 +28,7 @@
    "sheet": "0xFD",
    "copy_of": "0x0B",
    "source": "glacia_cave_art17.slot3.txt",
-   "decoded_sha256": "72c735219855d3fd218a767c9c1735ea9542bea827818a7e1204de5c7979231c"
+   "decoded_sha256": "7b15f7068e60d8329441a2a85a3b7047ef21f123d87bb3c99c351ac0613d7eac"
   },
   {
    "slot": 6,
@@ -49,7 +49,7 @@
     "1A7",
     "1A8"
    ],
-   "decoded_sha256": "a7aae99d47a248496f1451df33406e54b4ac20b2f6c75f3f6a9b8a815a9d1b45"
+   "decoded_sha256": "6789c7fb7cb422852b8a346e38b8079b64f310b383c3fb124494bb50b4df94b6"
   }
  ],
  "char_map": {
@@ -174,13 +174,25 @@
    {
     "first": 23,
     "words": [
-     "$1CA5",
-     "$28E8",
-     "$352A",
-     "$49AE",
-     "$5A32",
-     "$6AD6",
-     "$7B9B"
+     "$1C83",
+     "$28E6",
+     "$3548",
+     "$41AA",
+     "$4E0D",
+     "$6AF3",
+     "$7FBB"
+    ]
+   },
+   {
+    "first": 38,
+    "words": [
+     "$1862",
+     "$24C4",
+     "$3106",
+     "$3D68",
+     "$49CB",
+     "$6290",
+     "$7B77"
     ]
    },
    {
@@ -192,6 +204,18 @@
      "$626F",
      "$6EF3",
      "$7B78"
+    ]
+   },
+   {
+    "first": 75,
+    "words": [
+     "$24A3",
+     "$4566",
+     "$5E2A",
+     "$6EEE",
+     "$6EAC",
+     "$7B73",
+     "$7FFB"
     ]
    }
   ]
@@ -273,5 +297,6 @@
   }
  ],
  "free_slot3_left": 0,
- "note": "Glacia ice-house cave ART17 walls (glacia-minish-matched-v1 phase-v17-thin-pits, manifest 8dea8bff). Native sheet-0B floor glyphs restored; displaced wall glyphs retain their high palette half in static slot-6 cells. Diagonals 009-014 use ART17 glyphs 087/08C/08F (high pal, 1A6/1A7/1A8) and 119 (low pal, 1A9). Slot-6 animation $1B0-$1BF is preserved."
+ "note": "Glacia ice-house cave ART17 walls (glacia-minish-matched-v1 phase-v17-thin-pits, manifest 8dea8bff). Native sheet-0B floor glyphs restored; displaced wall glyphs retain their high palette half in static slot-6 cells. Diagonals 009-014 use ART17 glyphs 087/08C/08F (high pal, 1A6/1A7/1A8) and 119 (low pal, 1A9). Slot-6 animation $1B0-$1BF is preserved.",
+ "notes": "Glacia ice-house cave ART17 walls with proper ALTTP inner floor trim ($0AC-$0AF/$0AB), textured lower outer corner caps ($0F8/$0F9/$196), non-purple cold glacier-slate floors (Pal 3/4 HIGH), and sparkling crystal ice floor palette (Pal 7 LOW, Sheet $5D). Diagonals 009-014 use ART17 glyphs 087/08C/08F (high pal, 1A6/1A7/1A8) and 119 (low pal, 1A9). Slot-6 animation $1B0-$1BF is preserved."
 }

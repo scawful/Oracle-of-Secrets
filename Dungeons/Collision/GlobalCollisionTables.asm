@@ -123,5 +123,6 @@ org $02811E
 ;		 1    2    3    4    5    6    7    8    9   10   11   12   13   14   15   16
 ; -----------------------------------------------------------------------------------
 ; [07] $5F -> $5D: D1/$0C water used the slime sheet (main GFX $07: entrances $0C/$26/$78).
-	db $5D, $5D, $5D, $5D, $5D, $5D, $5D, $5D, $5D, $5F, $5F, $5E, $5F, $5E, $5E, $5D
+; [0B] $5E -> $5D: D5 Glacia ice floors ($0D1/$0C8, $1BA-$1BD) read corrupted $5E spiral tiles.
+	db $5D, $5D, $5D, $5D, $5D, $5D, $5D, $5D, $5D, $5F, $5F, $5D, $5F, $5E, $5E, $5D
 	db $5D, $5E, $5D, $5D, $5D, $5D, $5D, $5D
