@@ -274,92 +274,94 @@ def build_side_hulls() -> dict[str, Grid]:
 
 
 # DOWN HULL (24 x 42, facing South):
-#   Tile windows: (4,0), (0,13), (8,13), (4,26) -> exact 4 x 16x16 = 512 B!
-#   - Rows 0..13 and 29..41 stay strictly inside x=4..19 (zero clip on -1px bob!).
-#   - Restored compact V3.4 skiff body & stern scroll with sculpted dragon prow!
+#   Tile windows: (4,0), (0,16), (8,16), (4,26) -> exact 4 x 16x16 = 512 B!
+#   - Rows 0..16 and 32..41 stay strictly inside x=4..19 (zero clip on -1px bob!).
+#   - Rows 17..31 have FULL 24px width (x=0..23) — tall golden Viking antennas AND
+#     wide fluffy white lion-mane whisker tufts flare symmetrically over open water,
+#     100% unobstructed by Link (y=6..21) or the Down sail mast (ends y=19)!
 DOWN_HULL_BASE = [
     # 0         1         2
     # 012345678901234567890123
     "........................",  # 00 (bob headroom)
-    "........................",  # 01
-    "..........kkkk..........",  # 02 stern tip
-    ".........kggggk.........",  # 03 gold stern scroll/rudder
-    "........kkwwwwkk........",  # 04 curved ivory stern rim
-    ".......kwwrrrrwwk.......",  # 05 stern bench highlight
-    "......kwwddddddwwk......",  # 06 rear cockpit shadow
-    ".....kwwddkkkkddwwk.....",  # 07 stern seating thwart edge
-    ".....kwddrrrrrrddwk.....",  # 08 wooden stern bench
-    "....krwddrrrrrrddwrk....",  # 09
-    "....krwddddddddddwrk....",  # 10 cockpit floor
-    "....krwdddkkkkdddwrk....",  # 11 subtle floor plank depth
+    "..........kkkk..........",  # 01 stern tip
+    ".........kggggk.........",  # 02 gold stern scroll/rudder
+    "........kkwwwwkk........",  # 03 curved ivory stern rim
+    ".......kwwrrrrwwk.......",  # 04 stern bench highlight
+    "......kwwddddddwwk......",  # 05 rear cockpit shadow
+    ".....kwwddkkkkddwwk.....",  # 06 stern seating thwart edge (Link y=6..21!)
+    ".....kwddrrrrrrddwk.....",  # 07 wooden stern bench
+    "....krwddrrrrrrddwrk....",  # 08
+    "....krwddddddddddwrk....",  # 09 cockpit floor
+    "....krwdddkkkkdddwrk....",  # 10 subtle floor plank depth
+    "....krwddddddddddwrk....",  # 11
     "....krwddddddddddwrk....",  # 12
-    "....krwddddddddddwrk....",  # 13 (stays in x=4..19 for -1 bob)
-    "...krrwddddddddddwrrk...",  # 14 smooth flare to 18px
-    "..krrswddddddddddwsrrk..",  # 15 graceful 20px midship beam
-    "..krrswddrrrrrrddwsrrk..",  # 16 midship seating bench
-    "..krrswddrrrrrrddwsrrk..",  # 17
-    "..krrswddkkkkkkddwsrrk..",  # 18 bench shadow
-    "..krrswddddddddddwsrrk..",  # 19
-    "..krrswddddddddddwsrrk..",  # 20
-    "..krrswddrrrrrrddwsrrk..",  # 21 forward mast-step thwart!
-    "..krrswddrrkkrrddwsrrk..",  # 22 center mast step socket
-    "..krrswddkkkkkkddwsrrk..",  # 23 forward deck beam
-    "..kkggkrrwddddwrrkggkk..",  # 24 LONGER sweeping golden antennas/horns!
-    "...kgggkrrwwwwrrkgggk...",  # 25 tall golden horns + striped neck collar
-    "...kgggkrrrrrrrrkgggk...",  # 26 taller thicker horns + rich crimson brow
-    "...kkggkwwrrrrwwkggkk...",  # 27 crimson crown + golden horn bases
-    "....kwwrrrrkrrrrrwwk....",  # 28 BIGGER crimson face + white outer mane!
-    "....kwwrkgrrrrgrkwwk....",  # 29 bold golden eyes in rich crimson face!
-    "....kswwrrrrrrrrwwsk....",  # 30 rich red dragon cheeks + white lion ruff
-    "....kwwwrrggggrrwwwk....",  # 31 bold golden snout bridge + red nose!
-    "....ksswggggggggwssk....",  # 32 wide iconic golden dragon snout!
-    "....kkwwkkkkkkkkwwkk....",  # 33 bold open dark dragon mouth + white ruff
-    ".....kssrrrrrrrrssk.....",  # 34 BIG vivid crimson lower jaw!
-    ".....kwwrrrrrrrrwwk.....",  # 35 bold crimson jaw + white chin tufts
-    "......krrrrrrrrrrk......",  # 36 fuller crimson chin
-    ".......krrrrrrrrk.......",  # 37 crimson prow stem
-    "........kkddddkk........",  # 38 waterline prow keel
-    ".........kkkkkk.........",  # 39 wider prow tip
-    "........................",  # 40 water ripple row
-    "........................",  # 41 water wake row
+    "....krwddrrrrrrddwrk....",  # 13 midship seating bench (x=4..19!)
+    "....krwddrrrrrrddwrk....",  # 14
+    "....krwddkkkkkkddwrk....",  # 15
+    "....krwddddddddddwrk....",  # 16 (stays in x=4..19 for -1 bob -> row 15!)
+    "...krrwddddddddddwrrk...",  # 17 graceful midship flare (full 24px starts here!)
+    "..krrswddddddddddwsrrk..",  # 18 20px beam (starboard mast anchors y=18..19!)
+    "..krrswddrrrrrrddwsrrk..",  # 19 forward cockpit thwart
+    ".kkrrwwddddddddddwwrrkk.",  # 20 TALL SWEEPING GOLDEN ANTENNA TIPS start clear of sail!
+    "kggk.krrwwwwwwwwrrk.kggk",  # 21 proud outward curved Viking horns over open ocean!
+    "kgggk.kkrrrrrrrrkk.kgggk",  # 22 unmistakable twin golden dragon antlers
+    ".kgggk.kwwrrrrwwk.kgggk.",  # 23 horns sweep smoothly into white lion brow!
+    "..kgggkwwwrrrrwwwkgggk..",  # 24 golden horn roots + white crest + crimson forehead!
+    "..kkggkwwwrrrrwwwkggkk..",  # 25 golden back-mane ears + fluffy white brow!
+    ".kkwwwwrrkrrrrkrrwwwwkk.",  # 26 wide white lion mane + fierce crimson brows!
+    "kwwwwrrkgrrrrrrgkrrwwwwk",  # 27 BRIGHT GOLDEN DRAGON EYES + wide lion whisker flares!
+    "ksswwwrrkrrrrrrkrrwwwssk",  # 28 full 24px Wind Waker fluffy white cheek spikes!
+    ".kksswwrrrggggrrrwwsskk.",  # 29 iconic ROUND GOLDEN NOSE BALL + red cheeks!
+    "..kksswrrrggggrrrwsskk..",  # 30 golden snout ball + white chin whiskers!
+    "...kkswkkkkkkkkkkwskk...",  # 31 crisp dark open dragon mouth + white chin ruff
+    "....kwwrrrrrrrrrrwwk....",  # 32 (x=4..19!) bold curved crimson lower jaw!
+    ".....kssrrrrrrrrssk.....",  # 33 strong sculpted red jaw
+    "......krrrrrrrrrrk......",  # 34 crimson chin & bow prow
+    ".......krrrrrrrrk.......",  # 35 tapered crimson prow stem
+    "........kddddddk........",  # 36 lower prow shadow
+    ".........kddddk.........",  # 37 waterline keel
+    "..........kkkk..........",  # 38 clean pointed prow tip
+    "........................",  # 39 water ripple row
+    "........................",  # 40 water wake row
+    "........................",  # 41 wake headroom
 ]
 
 
 def build_down_hulls() -> dict[str, Grid]:
     base = parse_art(DOWN_HULL_BASE, 24, 42)
 
-    cruise_a = paint_spans(base, 40, [(7, 10, "w"), (14, 17, "w")])
-    cruise_a = paint_spans(cruise_a, 41, [(9, 15, "s")])
+    cruise_a = paint_spans(base, 39, [(7, 10, "w"), (14, 17, "w")])
+    cruise_a = paint_spans(cruise_a, 40, [(9, 15, "s")])
 
     cruise_b = shift_grid(base, 0, -1)
-    cruise_b = paint_spans(cruise_b, 39, [(6, 9, "s"), (15, 18, "s")])
-    cruise_b = paint_spans(cruise_b, 40, [(8, 16, "w")])
+    cruise_b = paint_spans(cruise_b, 38, [(6, 9, "s"), (15, 18, "s")])
+    cruise_b = paint_spans(cruise_b, 39, [(8, 16, "w")])
 
     # Boost A / B: dynamic V-shaped bow-wave spray curling around the dragon prow!
     boost_a = clone_grid(base)
     boost_a = paint_pixels(boost_a, [
-        (5, 34, "s"), (6, 35, "w"), (5, 36, "w"), (6, 36, "w"), (5, 37, "s"),
-        (6, 37, "w"), (7, 37, "w"), (6, 38, "w"), (7, 38, "w"), (8, 38, "w"),
-        (7, 39, "w"), (8, 39, "w"), (9, 39, "w"),
-        (18, 34, "s"), (17, 35, "w"), (18, 36, "w"), (17, 36, "w"), (18, 37, "s"),
-        (17, 37, "w"), (16, 37, "w"), (17, 38, "w"), (16, 38, "w"), (15, 38, "w"),
-        (16, 39, "w"), (15, 39, "w"), (14, 39, "w"),
+        (5, 33, "s"), (6, 34, "w"), (5, 35, "w"), (6, 35, "w"), (5, 36, "s"),
+        (6, 36, "w"), (7, 36, "w"), (6, 37, "w"), (7, 37, "w"), (8, 37, "w"),
+        (7, 38, "w"), (8, 38, "w"), (9, 38, "w"),
+        (18, 33, "s"), (17, 34, "w"), (18, 35, "w"), (17, 35, "w"), (18, 36, "s"),
+        (17, 36, "w"), (16, 36, "w"), (17, 37, "w"), (16, 37, "w"), (15, 37, "w"),
+        (16, 38, "w"), (15, 38, "w"), (14, 38, "w"),
     ])
-    boost_a = paint_spans(boost_a, 40, [(6, 18, "w")])
-    boost_a = paint_spans(boost_a, 41, [(8, 16, "s")])
+    boost_a = paint_spans(boost_a, 39, [(6, 18, "w")])
+    boost_a = paint_spans(boost_a, 40, [(8, 16, "s")])
 
     boost_b = shift_grid(base, 0, -1)
     boost_b = paint_pixels(boost_b, [
-        (4, 33, "w"), (5, 34, "w"), (6, 34, "w"), (5, 35, "s"), (6, 35, "w"),
-        (5, 36, "w"), (6, 36, "w"), (7, 36, "w"), (6, 37, "w"), (7, 37, "w"),
-        (8, 37, "w"), (7, 38, "w"), (8, 38, "w"), (9, 38, "s"),
-        (19, 33, "w"), (18, 34, "w"), (17, 34, "w"), (18, 35, "s"), (17, 35, "w"),
-        (18, 36, "w"), (17, 36, "w"), (16, 36, "w"), (17, 37, "w"), (16, 37, "w"),
-        (15, 37, "w"), (16, 38, "w"), (15, 38, "w"), (14, 38, "s"),
+        (4, 32, "w"), (5, 33, "w"), (6, 33, "w"), (5, 34, "s"), (6, 34, "w"),
+        (5, 35, "w"), (6, 35, "w"), (7, 35, "w"), (6, 36, "w"), (7, 36, "w"),
+        (8, 36, "w"), (7, 37, "w"), (8, 37, "w"), (9, 37, "s"),
+        (19, 32, "w"), (18, 33, "w"), (17, 33, "w"), (18, 34, "s"), (17, 34, "w"),
+        (18, 35, "w"), (17, 35, "w"), (16, 35, "w"), (17, 36, "w"), (16, 36, "w"),
+        (15, 36, "w"), (16, 37, "w"), (15, 37, "w"), (14, 37, "s"),
     ])
-    boost_b = paint_spans(boost_b, 39, [(6, 18, "w")])
-    boost_b = paint_spans(boost_b, 40, [(7, 17, "s")])
-    boost_b = paint_spans(boost_b, 41, [(9, 15, "w")])
+    boost_b = paint_spans(boost_b, 38, [(6, 18, "w")])
+    boost_b = paint_spans(boost_b, 39, [(7, 17, "s")])
+    boost_b = paint_spans(boost_b, 40, [(9, 15, "w")])
 
     return {
         "cruise_a": cruise_a,
@@ -691,21 +693,35 @@ SAIL_SIDE_BOOST_B = [
     "..kttk..................",  # 31
 ]
 
-# --- DOWN SAIL (starboard-billowing Wind Waker sail; Up is exact horizontal mirror!) ---
+# --- DOWN SAIL (starboard-billowing Wind Waker sail; mast terminates at row 27 -> y=19 so BOTH right horn & mane stay 100% clear!) ---
 def _down_sail_from_side(rows: list[str], ring_row: int) -> list[str]:
-    out = list(rows[:-2]) + ["..kggk..................", "..kkkk.................."]
+    out = list(rows[:26]) + [
+        "..kggk..................",
+        "..kkkk..................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+    ]
     out[ring_row] = out[ring_row].replace("krtt", "kttr", 1)
     return out
+
+
+def _up_sail_from_side(rows: list[str], ring_row: int) -> list[str]:
+    out = list(rows[:-2]) + ["..kggk..................", "..kkkk.................."]
+    out[ring_row] = out[ring_row].replace("krtt", "kttr", 1)
+    return [row[::-1] for row in out]
+
 
 SAIL_DOWN_CRUISE_A = _down_sail_from_side(SAIL_SIDE_CRUISE_A, 3)
 SAIL_DOWN_CRUISE_B = _down_sail_from_side(SAIL_SIDE_CRUISE_B, 3)
 SAIL_DOWN_BOOST_A  = _down_sail_from_side(SAIL_SIDE_BOOST_A, 2)
 SAIL_DOWN_BOOST_B  = _down_sail_from_side(SAIL_SIDE_BOOST_B, 2)
 
-SAIL_UP_CRUISE_A = [row[::-1] for row in SAIL_DOWN_CRUISE_A]
-SAIL_UP_CRUISE_B = [row[::-1] for row in SAIL_DOWN_CRUISE_B]
-SAIL_UP_BOOST_A = [row[::-1] for row in SAIL_DOWN_BOOST_A]
-SAIL_UP_BOOST_B = [row[::-1] for row in SAIL_DOWN_BOOST_B]
+SAIL_UP_CRUISE_A = _up_sail_from_side(SAIL_SIDE_CRUISE_A, 3)
+SAIL_UP_CRUISE_B = _up_sail_from_side(SAIL_SIDE_CRUISE_B, 3)
+SAIL_UP_BOOST_A  = _up_sail_from_side(SAIL_SIDE_BOOST_A, 2)
+SAIL_UP_BOOST_B  = _up_sail_from_side(SAIL_SIDE_BOOST_B, 2)
 
 
 # ---------------------------------------------------------------------------
@@ -811,7 +827,7 @@ def build_all(
     #   Down/Up (24x42): 1+2+1 sleek tapered skiff
     #   Side    (56x28): Stern (0,12) + Midship (16,12) + Bow (32,12) + Dragon Figurehead (40,0)
     HULL_PIECES = {
-        "down": [(4, 0), (0, 13), (8, 13), (4, 26)],
+        "down": [(4, 0), (0, 16), (8, 16), (4, 26)],
         "up":   [(4, 0), (0, 13), (8, 13), (4, 26)],
         "side": [(0, 12), (16, 12), (32, 12), (40, 0)],
     }
@@ -822,13 +838,13 @@ def build_all(
     }
     # Authentic Minish Cap Link 16x16 rider placement (Right-facing for side; H-flipped for Left)
     RIDER_POS = {
-        "down": (4, 8),    # Centered in cockpit looking South over proud dragon prow
+        "down": (4, 6),    # Centered in cockpit looking South cleanly above proud dragon prow & horns!
         "up":   (4, 13),   # Nudged 4px forward into midship cockpit facing North!
         "side": (10, 1),   # Raised 3px so Link's head & green tunic sit proudly above gunwale!
     }
     # Wind Waker Sail 24x32 placement relative to hull top-left:
     #   Side mast local x=3..5 -> world x=28..30 (center-forward deck, clear of Link & figurehead!)
-    #   Down mast local x=3..5 -> world x=17..19 (anchored inside starboard thwart, clear of Link's face!)
+    #   Down mast local x=3..5 -> world x=17..19 (anchored inside starboard gunwale y=18..19, 100% clear of right horn!)
     #   Up   mast local x=18..20 -> world x=5..7 (anchored inside port thwart behind Link's shoulder!)
     SAIL_NARROW_Y = {
         "down": 7,
@@ -836,7 +852,7 @@ def build_all(
         "side": 7,
     }
     SAIL_ANCHOR = {
-        "down": (15, -6),
+        "down": (15, -8),
         "up":   (-14, -6),
         "side": (25, -14),
     }
