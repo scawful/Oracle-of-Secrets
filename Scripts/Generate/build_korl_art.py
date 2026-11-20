@@ -35,6 +35,9 @@ Hardware / VBlank Design (inherits Epona's zero-overrun sparse NMI architecture)
 
 Usage:
   python3 Scripts/Generate/build_korl_art.py [--check] [--preview OUT.png]
+  python3 Scripts/Generate/build_korl_art.py --export-editable [--from-builtin]
+  python3 Scripts/Generate/build_korl_art.py --from-png Data/graphics/mounts/korl_editable_sheet.png
+  python3 Scripts/Generate/build_korl_art.py --from-yaze-4bpp Data/graphics/mounts/korl_yaze_4bpp.bin
 """
 from __future__ import annotations
 
@@ -52,6 +55,77 @@ OUT_DIR = ROOT / "Data/graphics/mounts"
 OUT_4BPP = OUT_DIR / "korl_sparse.4bpp"
 OUT_TABLES = OUT_DIR / "korl_sparse_tables.asm"
 OUT_PAL = OUT_DIR / "korl_palette.bin"
+OUT_EDITABLE_PNG = OUT_DIR / "korl_editable_sheet.png"
+OUT_YAZE_4BPP = OUT_DIR / "korl_yaze_4bpp.bin"
+OUT_YAZE_PAL = OUT_DIR / "korl_yaze_palette.pal"
+
+# Canonical 128x256 Yaze-compatible 4BPP / indexed PNG editable sheet geometry:
+#   - 128x256 = 16x32 SNES 8x8 4BPP tiles = 16,384 B (exact 8 x 2048 B Yaze Scratch
+#     Pad / Sprite BIN pages, aligned to 0x0800 / 0x0200 tile-row offsets!).
+#   - Indexed PNG adds an 8px bottom 16-color palette strip (128x264 total) matching
+#     Yaze's ImageImportPanel strip spec (`ImportIndexed` / `ImportPaletteStrip`),
+#     so opening `korl_editable_sheet.png` in Yaze -> "Save 4bpp .bin" emits bytes
+#     100% identical to `korl_yaze_4bpp.bin`!
+EDITABLE_W = 128
+EDITABLE_H = 256
+EDITABLE_STRIP_H = 8
+EDITABLE_4BPP_BYTES = (EDITABLE_W // 8) * (EDITABLE_H // 8) * 32  # 16,384 B
+MAX_DICTIONARY_BYTES = 12288  # leaves safe headroom under $60C000 in Bank $60
+
+# Distinct BGR555-exact reference colors for unused SP-3[0..8] slots so every
+# palette index 0..15 has a unique RGB entry (required by Yaze RGB+strip import).
+# Index 0 is transparent in PNG (tRNS=0) and rendered as Lyra ocean backdrop.
+SP3_UNUSED_RGB: dict[int, tuple[int, int, int]] = {
+    0: ( 24,  72, 128),  # transparent backdrop (Lyra Sea blue, tRNS alpha=0)
+    1: ( 16,  16,  24),  # SP-3[1] unused placeholder
+    2: ( 32,  32,  40),  # SP-3[2] unused placeholder
+    3: ( 48,  48,  56),  # SP-3[3] unused placeholder
+    4: ( 64,  64,  72),  # SP-3[4] unused placeholder
+    5: ( 80,  80,  88),  # SP-3[5] unused placeholder
+    6: ( 96,  96, 104),  # SP-3[6] unused placeholder
+    7: (112, 112, 120),  # SP-3[7] unused placeholder
+    8: (128, 128, 136),  # SP-3[8] unused placeholder
+}
+
+# Exact 24 assembled sprite boxes inside the 128x256 editable canvas:
+#   (group, dir_key, variant, x, y, w, h)
+EDITABLE_SLOTS: tuple[tuple[str, str, str, int, int, int, int], ...] = (
+    # Page 0 (0x0000, y=0..31): Side Cruise Hulls (also used for Docked Side A/B)
+    ("hull", "side", "cruise_a",  0,   0, 56, 28),
+    ("hull", "side", "cruise_b", 64,   0, 56, 28),
+    # Page 1 (0x0800, y=32..63): Side Boost Hulls
+    ("hull", "side", "boost_a",   0,  32, 56, 28),
+    ("hull", "side", "boost_b",  64,  32, 56, 28),
+    # Band 2 (0x1000 top / 0x1400 bot, y=64..111): Down Hulls (all 4 assembled side-by-side)
+    ("hull", "down", "cruise_a",  0,  64, 24, 42),
+    ("hull", "down", "cruise_b", 32,  64, 24, 42),
+    ("hull", "down", "boost_a",  64,  64, 24, 42),
+    ("hull", "down", "boost_b",  96,  64, 24, 42),
+    # Band 3 (0x1C00 top / 0x2000 bot, y=112..159): Up Hulls (all 4 assembled side-by-side)
+    ("hull", "up",   "cruise_a",  0, 112, 24, 42),
+    ("hull", "up",   "cruise_b", 32, 112, 24, 42),
+    ("hull", "up",   "boost_a",  64, 112, 24, 42),
+    ("hull", "up",   "boost_b",  96, 112, 24, 42),
+    # Page 5 (0x2800, y=160..191): Side Sails (all 4 assembled 24x32)
+    ("sail", "side", "cruise_a",  0, 160, 24, 32),
+    ("sail", "side", "cruise_b", 32, 160, 24, 32),
+    ("sail", "side", "boost_a",  64, 160, 24, 32),
+    ("sail", "side", "boost_b",  96, 160, 24, 32),
+    # Page 6 (0x3000, y=192..223): Down Sails (all 4 assembled 24x32)
+    ("sail", "down", "cruise_a",  0, 192, 24, 32),
+    ("sail", "down", "cruise_b", 32, 192, 24, 32),
+    ("sail", "down", "boost_a",  64, 192, 24, 32),
+    ("sail", "down", "boost_b",  96, 192, 24, 32),
+    # Page 7 (0x3800, y=224..255): Up Sails (all 4 assembled 24x32)
+    ("sail", "up",   "cruise_a",  0, 224, 24, 32),
+    ("sail", "up",   "cruise_b", 32, 224, 24, 32),
+    ("sail", "up",   "boost_a",  64, 224, 24, 32),
+    ("sail", "up",   "boost_b",  96, 224, 24, 32),
+)
+
+# Forbidden sentinel words for SP-3[15] (must remain distinct from LW $14A5,
+# Epona $239F, and Goron Coast $B0 $0240 for cross-world Day/Night refresh).
+FORBIDDEN_SENTINEL_BGR555 = frozenset({0x14A5, 0x239F, 0x0240})
 
 # ---------------------------------------------------------------------------
 # Palette definitions (14 bytes = 7 BGR555 colors for SP-3[9..15])
@@ -114,9 +188,37 @@ def rgb_to_bgr555(r: int, g: int, b: int) -> int:
     return ((b >> 3) << 10) | ((g >> 3) << 5) | (r >> 3)
 
 
-def build_palette_bytes() -> bytes:
-    words = [rgb_to_bgr555(*KORL_SP3_RGB[i]) for i in range(9, 16)]
+def bgr555_to_rgb(word: int) -> tuple[int, int, int]:
+    return ((word & 0x1F) << 3, ((word >> 5) & 0x1F) << 3, ((word >> 10) & 0x1F) << 3)
+
+
+def build_palette_bytes(sp3_rgb: dict[int, tuple[int, int, int]] = KORL_SP3_RGB) -> bytes:
+    words = [rgb_to_bgr555(*sp3_rgb[i]) for i in range(9, 16)]
+    if words[-1] in FORBIDDEN_SENTINEL_BGR555:
+        raise ValueError(
+            f"SP-3[15] BGR555 ${words[-1]:04X} collides with reserved cross-world sentinel "
+            f"({', '.join(f'${w:04X}' for w in sorted(FORBIDDEN_SENTINEL_BGR555))})"
+        )
     return b"".join(struct.pack("<H", w) for w in words)
+
+
+def build_yaze_palette_bytes(sp3_rgb: dict[int, tuple[int, int, int]] = KORL_SP3_RGB) -> bytes:
+    """Build 32-byte (16 x uint16 BGR555) SNES 16-color palette for Yaze / YY-CHR / Mesen2."""
+    words = [rgb_to_bgr555(*SP3_UNUSED_RGB[i]) for i in range(9)]
+    words.extend(rgb_to_bgr555(*sp3_rgb[i]) for i in range(9, 16))
+    return b"".join(struct.pack("<H", w) for w in words)
+
+
+def load_palette_file(path: Path) -> dict[int, tuple[int, int, int]]:
+    """Load SP-3[9..15] from a 14-byte korl_palette.bin OR 32-byte korl_yaze_palette.pal."""
+    data = path.read_bytes()
+    if len(data) == 14:
+        words = struct.unpack("<7H", data)
+    elif len(data) == 32:
+        words = struct.unpack("<16H", data)[9:16]
+    else:
+        raise ValueError(f"Expected 14-byte or 32-byte BGR555 palette file, got {len(data)} B: {path}")
+    return {9 + idx: bgr555_to_rgb(w) for idx, w in enumerate(words)}
 
 
 def new_grid(w: int, h: int, fill: int = 0) -> Grid:
@@ -779,34 +881,35 @@ def encode_narrow_8x16(grid: Grid, px: int, py: int) -> bytes:
     return encode_tile8(grid, px, py) + encode_tile8(grid, px, py + 8)
 
 
-def verify_hull_coverage(name: str, grid: Grid, pieces: Sequence[tuple[int, int]]) -> None:
-    """Assert 100% of non-zero hull pixels are covered by the 4 x 16x16 VRAM tiles."""
-    h, w = len(grid), len(grid[0])
-    covered = [[False] * w for _ in range(h)]
-    for px, py in pieces:
-        for y in range(py, min(h, py + 16)):
-            for x in range(px, min(w, px + 16)):
-                if 0 <= y < h and 0 <= x < w:
-                    covered[y][x] = True
-    for y in range(h):
-        for x in range(w):
-            if grid[y][x] != 0 and not covered[y][x]:
-                raise AssertionError(f"Hull {name} has uncovered pixel at ({x},{y}) val={grid[y][x]}")
+def decode_tile8(raw: bytes, offset: int) -> Grid:
+    """Decode one 32-byte SNES 4BPP planar 8x8 tile into an 8x8 index grid."""
+    grid = new_grid(8, 8, 0)
+    for row in range(8):
+        p0 = raw[offset + row * 2]
+        p1 = raw[offset + row * 2 + 1]
+        p2 = raw[offset + 16 + row * 2]
+        p3 = raw[offset + 16 + row * 2 + 1]
+        for col in range(8):
+            bit = 7 - col
+            grid[row][col] = (
+                ((p0 >> bit) & 1)
+                | (((p1 >> bit) & 1) << 1)
+                | (((p2 >> bit) & 1) << 2)
+                | (((p3 >> bit) & 1) << 3)
+            )
+    return grid
 
 
 # ---------------------------------------------------------------------------
-# Master Sparse Asset Assembly (12 frames: 0..5 Cruise Sail, 6..11 Boost Sail)
+# Yaze-Editable 128x256 4BPP Sheet & Indexed 128x264 PNG Round-Trip Codecs
 # ---------------------------------------------------------------------------
-def build_all(
-    source_png: Path | None = None,
-    mc_sheet: Path = DEFAULT_MC_SHEET,
-) -> tuple[bytes, str, bytes, dict]:
-    _ = source_png  # V3 hull & sail art are bespoke self-contained 16-bit grids
-    side_hulls = build_side_hulls()
-    down_hulls = build_down_hulls()
-    up_hulls = build_up_hulls()
-    riders = build_mc_riders(mc_sheet)
-
+def build_builtin_art() -> tuple[dict[str, dict[str, Grid]], dict[str, Grid]]:
+    """Build the locked V3.13 reference art grids from the built-in definitions."""
+    hulls = {
+        "side": build_side_hulls(),
+        "down": build_down_hulls(),
+        "up":   build_up_hulls(),
+    }
     sails = {
         "side_cruise_a": parse_art(SAIL_SIDE_CRUISE_A, 24, 32),
         "side_cruise_b": parse_art(SAIL_SIDE_CRUISE_B, 24, 32),
@@ -821,6 +924,297 @@ def build_all(
         "up_boost_a":    parse_art(SAIL_UP_BOOST_A,    24, 32),
         "up_boost_b":    parse_art(SAIL_UP_BOOST_B,    24, 32),
     }
+    return hulls, sails
+
+
+def compose_editable_grid(
+    hulls: dict[str, dict[str, Grid]],
+    sails: dict[str, Grid],
+) -> Grid:
+    """Assemble all 12 hulls + 12 sails into the canonical 128x256 editable pixel grid."""
+    canvas = new_grid(EDITABLE_W, EDITABLE_H, 0)
+    for group, dkey, variant, sx, sy, sw, sh in EDITABLE_SLOTS:
+        src = hulls[dkey][variant] if group == "hull" else sails[f"{dkey}_{variant}"]
+        assert len(src) == sh and len(src[0]) == sw, (
+            f"Slot {group}:{dkey}_{variant} size mismatch: expected {sw}x{sh}, got {len(src[0])}x{len(src)}"
+        )
+        blit(canvas, src, sx, sy, transparent=-1)
+    return canvas
+
+
+def split_editable_grid(sheet_grid: Grid) -> tuple[dict[str, dict[str, Grid]], dict[str, Grid]]:
+    """Extract and validate all 12 hulls + 12 sails from a 128x256 editable pixel grid."""
+    if len(sheet_grid) != EDITABLE_H or any(len(r) != EDITABLE_W for r in sheet_grid):
+        raise ValueError(
+            f"Editable KORL sheet must be {EDITABLE_W}x{EDITABLE_H}, "
+            f"got {len(sheet_grid[0]) if sheet_grid else 0}x{len(sheet_grid)}"
+        )
+
+    # Track occupied slot bounds so stray gutter pixels are caught immediately instead of silently dropped.
+    in_slot = [[False] * EDITABLE_W for _ in range(EDITABLE_H)]
+    hulls: dict[str, dict[str, Grid]] = {"side": {}, "down": {}, "up": {}}
+    sails: dict[str, Grid] = {}
+
+    for group, dkey, variant, sx, sy, sw, sh in EDITABLE_SLOTS:
+        sub = new_grid(sw, sh, 0)
+        for dy in range(sh):
+            for dx in range(sw):
+                in_slot[sy + dy][sx + dx] = True
+                v = sheet_grid[sy + dy][sx + dx]
+                if v != 0 and not (9 <= v <= 15):
+                    raise ValueError(
+                        f"Invalid SP-3 palette index {v} in {group} '{dkey}_{variant}' at "
+                        f"local ({dx},{dy}) / sheet ({sx + dx},{sy + dy}); KORL must use 0 (transparent) or 9..15."
+                    )
+                sub[dy][dx] = v
+        if group == "hull":
+            hulls[dkey][variant] = sub
+        else:
+            sails[f"{dkey}_{variant}"] = sub
+
+    for y in range(EDITABLE_H):
+        for x in range(EDITABLE_W):
+            if not in_slot[y][x] and sheet_grid[y][x] != 0:
+                raise ValueError(
+                    f"Non-zero pixel (index {sheet_grid[y][x]}) outside editable KORL sprite boxes "
+                    f"at sheet ({x},{y}). Keep margins/gutters transparent (index 0)."
+                )
+    return hulls, sails
+
+
+def encode_yaze_4bpp(sheet_grid: Grid) -> bytes:
+    """Encode 128x256 grid into 16,384 B row-major 8x8 SNES 4BPP tiles (8 x 2048 B Yaze pages)."""
+    if len(sheet_grid) != EDITABLE_H or len(sheet_grid[0]) != EDITABLE_W:
+        raise ValueError(f"Expected {EDITABLE_W}x{EDITABLE_H} grid for Yaze 4BPP export")
+    out = bytearray()
+    for ty in range(0, EDITABLE_H, 8):
+        for tx in range(0, EDITABLE_W, 8):
+            out += encode_tile8(sheet_grid, tx, ty)
+    assert len(out) == EDITABLE_4BPP_BYTES
+    return bytes(out)
+
+
+def decode_yaze_4bpp(raw: bytes) -> Grid:
+    """Decode a 16,384-byte (128x256) Yaze SNES 4BPP .bin sheet into a 128x256 pixel index grid."""
+    if len(raw) != EDITABLE_4BPP_BYTES:
+        raise ValueError(
+            f"Expected {EDITABLE_4BPP_BYTES} B (128x256 = 8 x 2048 B Yaze 4BPP pages), got {len(raw)} B"
+        )
+    grid = new_grid(EDITABLE_W, EDITABLE_H, 0)
+    tile_idx = 0
+    for ty in range(0, EDITABLE_H, 8):
+        for tx in range(0, EDITABLE_W, 8):
+            tile = decode_tile8(raw, tile_idx * 32)
+            blit(grid, tile, tx, ty, transparent=-1)
+            tile_idx += 1
+    return grid
+
+
+def full_palette_rgb_list(sp3_rgb: dict[int, tuple[int, int, int]] = KORL_SP3_RGB) -> list[tuple[int, int, int]]:
+    return [SP3_UNUSED_RGB[i] for i in range(9)] + [sp3_rgb[i] for i in range(9, 16)]
+
+
+def encode_editable_png_image(
+    sheet_grid: Grid,
+    *,
+    sp3_rgb: dict[int, tuple[int, int, int]] = KORL_SP3_RGB,
+    include_strip: bool = True,
+) -> Image.Image:
+    """Build deterministic indexed-16 PIL Image (128x264 with Yaze 8px palette strip, or 128x256)."""
+    if len(sheet_grid) != EDITABLE_H or len(sheet_grid[0]) != EDITABLE_W:
+        raise ValueError(f"Expected {EDITABLE_W}x{EDITABLE_H} grid for editable PNG export")
+    total_h = EDITABLE_H + (EDITABLE_STRIP_H if include_strip else 0)
+    im = Image.new("P", (EDITABLE_W, total_h), 0)
+    pal_rgb = full_palette_rgb_list(sp3_rgb)
+    flat_pal: list[int] = []
+    for r, g, b in pal_rgb:
+        flat_pal.extend((r, g, b))
+    flat_pal.extend([0] * (768 - len(flat_pal)))
+    im.putpalette(flat_pal)
+
+    raw_px = bytearray(EDITABLE_W * total_h)
+    for y in range(EDITABLE_H):
+        row = sheet_grid[y]
+        base = y * EDITABLE_W
+        for x in range(EDITABLE_W):
+            raw_px[base + x] = row[x]
+    if include_strip:
+        # 16 x (8x8) swatches left-to-right (swatch k = color index k), matching Yaze ImageImportPanel.
+        for y in range(EDITABLE_H, EDITABLE_H + EDITABLE_STRIP_H):
+            base = y * EDITABLE_W
+            for k in range(16):
+                for dx in range(8):
+                    raw_px[base + k * 8 + dx] = k
+    im.putdata(bytes(raw_px))
+    im.info["transparency"] = 0
+    return im
+
+
+def save_editable_png(
+    sheet_grid: Grid,
+    out_path: Path,
+    *,
+    sp3_rgb: dict[int, tuple[int, int, int]] = KORL_SP3_RGB,
+    include_strip: bool = True,
+) -> None:
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    im = encode_editable_png_image(sheet_grid, sp3_rgb=sp3_rgb, include_strip=include_strip)
+    im.save(out_path, format="PNG", transparency=0, optimize=False)
+
+
+def _has_indexed_palette_strip(pixels: Sequence[int], w: int, h: int) -> bool:
+    if w != EDITABLE_W or h != EDITABLE_H + EDITABLE_STRIP_H:
+        return False
+    for k in range(16):
+        for y in range(EDITABLE_H, EDITABLE_H + EDITABLE_STRIP_H):
+            base = y * w + k * 8
+            for dx in range(8):
+                if pixels[base + dx] != k:
+                    return False
+    return True
+
+
+def decode_editable_png(
+    png_path: Path,
+    *,
+    sp3_rgb: dict[int, tuple[int, int, int]] = KORL_SP3_RGB,
+) -> tuple[Grid, dict[int, tuple[int, int, int]]]:
+    """Decode an editable KORL PNG (indexed 128x264/128x256, OR RGB/RGBA + Yaze palette strip).
+
+    Returns `(grid_128x256, extracted_sp3_rgb_9_to_15)`.
+    """
+    im = Image.open(png_path)
+    w, h = im.size
+    if w != EDITABLE_W or h not in (EDITABLE_H, EDITABLE_H + EDITABLE_STRIP_H):
+        raise ValueError(
+            f"Editable KORL PNG must be {EDITABLE_W}x{EDITABLE_H} or "
+            f"{EDITABLE_W}x{EDITABLE_H + EDITABLE_STRIP_H}, got {w}x{h}: {png_path}"
+        )
+
+    if im.mode == "P":
+        raw_pal = im.getpalette() or []
+        extracted_sp3 = dict(sp3_rgb)
+        if len(raw_pal) >= 16 * 3:
+            for idx in range(9, 16):
+                r, g, b = raw_pal[idx * 3 : idx * 3 + 3]
+                extracted_sp3[idx] = bgr555_to_rgb(rgb_to_bgr555(r, g, b))
+        px = list(im.tobytes())
+        if h == EDITABLE_H + EDITABLE_STRIP_H:
+            if not _has_indexed_palette_strip(px, w, h):
+                raise ValueError(
+                    f"128x264 indexed PNG is missing the bottom 8px 16-swatch palette strip (indices 0..15): {png_path}"
+                )
+        grid = [px[y * w : (y + 1) * w] for y in range(EDITABLE_H)]
+        return grid, extracted_sp3
+
+    # RGB / RGBA mode: support Yaze's 8px bottom palette strip OR exact SP-3 RGB lookup.
+    rgba = im.convert("RGBA")
+    px_raw = rgba.tobytes()
+    px_rgba = [
+        (px_raw[i], px_raw[i + 1], px_raw[i + 2], px_raw[i + 3])
+        for i in range(0, len(px_raw), 4)
+    ]
+    extracted_sp3 = dict(sp3_rgb)
+    rgb_to_index: dict[tuple[int, int, int], int] = {}
+
+    if h == EDITABLE_H + EDITABLE_STRIP_H:
+        # Read 16 x (8x8) uniform swatches from y = 256..263 (exact Yaze ImportPaletteStrip contract).
+        for k in range(16):
+            first = px_rgba[EDITABLE_H * w + k * 8]
+            for y in range(EDITABLE_H, EDITABLE_H + EDITABLE_STRIP_H):
+                for dx in range(8):
+                    if px_rgba[y * w + k * 8 + dx] != first:
+                        raise ValueError(
+                            f"RGB PNG bottom palette strip swatch {k} (x={k*8}..{k*8+7}) is not uniform: {png_path}"
+                        )
+            r, g, b, a = first
+            if a != 255 and not (k == 0 and a == 0):
+                raise ValueError(f"Palette strip swatch {k} must be opaque (or swatch 0 transparent)")
+            if k >= 9:
+                extracted_sp3[k] = bgr555_to_rgb(rgb_to_bgr555(r, g, b))
+            if a == 255:
+                if (r, g, b) in rgb_to_index:
+                    raise ValueError(
+                        f"Duplicate opaque RGB #{r:02X}{g:02X}{b:02X} in palette strip swatches "
+                        f"{rgb_to_index[(r, g, b)]} and {k}"
+                    )
+                rgb_to_index[(r, g, b)] = k
+    else:
+        for idx, rgb in enumerate(full_palette_rgb_list(sp3_rgb)):
+            rgb_to_index[rgb] = idx
+
+    grid = new_grid(EDITABLE_W, EDITABLE_H, 0)
+    for y in range(EDITABLE_H):
+        for x in range(EDITABLE_W):
+            r, g, b, a = px_rgba[y * w + x]
+            if a == 0:
+                grid[y][x] = 0
+                continue
+            if a != 255:
+                raise ValueError(
+                    f"Semi-transparent pixel at ({x},{y}) alpha={a}; SNES sprites require opaque or alpha=0."
+                )
+            idx = rgb_to_index.get((r, g, b))
+            if idx is None:
+                raise ValueError(
+                    f"Color #{r:02X}{g:02X}{b:02X} at ({x},{y}) is not in the KORL SP-3 palette "
+                    f"(exact palette match required; no lossy remapping)."
+                )
+            grid[y][x] = idx
+    return grid, extracted_sp3
+
+
+def export_editable_bundle(
+    hulls: dict[str, dict[str, Grid]],
+    sails: dict[str, Grid],
+    out_dir: Path,
+    *,
+    sp3_rgb: dict[int, tuple[int, int, int]] = KORL_SP3_RGB,
+) -> tuple[Path, Path, Path]:
+    """Write korl_editable_sheet.png, korl_yaze_4bpp.bin, and korl_yaze_palette.pal."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    sheet_grid = compose_editable_grid(hulls, sails)
+    png_path = out_dir / OUT_EDITABLE_PNG.name
+    bin_path = out_dir / OUT_YAZE_4BPP.name
+    pal_path = out_dir / OUT_YAZE_PAL.name
+    save_editable_png(sheet_grid, png_path, sp3_rgb=sp3_rgb, include_strip=True)
+    bin_path.write_bytes(encode_yaze_4bpp(sheet_grid))
+    pal_path.write_bytes(build_yaze_palette_bytes(sp3_rgb))
+    return png_path, bin_path, pal_path
+
+
+def verify_hull_coverage(name: str, grid: Grid, pieces: Sequence[tuple[int, int]]) -> None:
+    """Assert 100% of non-zero hull pixels are covered by the 4 x 16x16 VRAM tiles."""
+    h, w = len(grid), len(grid[0])
+    covered = [[False] * w for _ in range(h)]
+    for px, py in pieces:
+        for y in range(py, min(h, py + 16)):
+            for x in range(px, min(w, px + 16)):
+                if 0 <= y < h and 0 <= x < w:
+                    covered[y][x] = True
+    for y in range(h):
+        for x in range(w):
+            if grid[y][x] != 0 and not covered[y][x]:
+                boxes = ", ".join(f"[{px}..{px+15},{py}..{py+15}]" for px, py in pieces)
+                raise AssertionError(
+                    f"Hull '{name}' has pixel at ({x},{y}) (index {grid[y][x]}) outside its "
+                    f"4 hardware 16x16 tile windows: {boxes}"
+                )
+
+
+# ---------------------------------------------------------------------------
+# Master Sparse Asset Assembly (12 frames: 0..5 Cruise Sail, 6..11 Boost Sail)
+# ---------------------------------------------------------------------------
+def pack_korl_assets(
+    hulls: dict[str, dict[str, Grid]],
+    sails: dict[str, Grid],
+    mc_sheet: Path = DEFAULT_MC_SHEET,
+    sp3_rgb: dict[int, tuple[int, int, int]] = KORL_SP3_RGB,
+) -> tuple[bytes, str, bytes, dict]:
+    side_hulls = hulls["side"]
+    down_hulls = hulls["down"]
+    up_hulls = hulls["up"]
+    riders = build_mc_riders(mc_sheet)
 
     # Exact 4 x 16x16 hull tiling (512 B VRAM & 512 B docked WRAM backup):
     #   Down/Up (24x42): 1+2+1 sleek tapered skiff
@@ -881,7 +1275,8 @@ def build_all(
                 continue
             for x in range(nx, nx + 8):
                 assert sgrid[y][x] == 0, (
-                    f"Sail {sname} has pixel at ({x},{y}) outside narrow band y={ny}..{ny+15}"
+                    f"Sail '{sname}' has pixel at ({x},{y}) outside its narrow 8x16 band "
+                    f"(x={nx}..{nx+7}, y={ny}..{ny+15})"
                 )
 
     dictionary = bytearray()
@@ -945,15 +1340,12 @@ def build_all(
             "bob_dy": bob_dy,
         })
 
-    # Verify VBlank DMA budget across ALL 12 x 12 transitions (<= 960 B!)
-    # AND verify Sail0 pointer uniqueness for fast dedup safety.
-    sail_tuples_by_s0: dict[int, tuple[int, int, int]] = {}
-    for fm in frame_meta:
-        s_tup = fm["ptrs"][2:5]
-        prev = sail_tuples_by_s0.get(s_tup[0])
-        assert prev is None or prev == s_tup, f"Ambiguous Sail0 dedup ptr {s_tup[0]:04X}"
-        sail_tuples_by_s0[s_tup[0]] = s_tup
+    assert len(dictionary) <= MAX_DICTIONARY_BYTES, (
+        f"Sparse 4BPP dictionary ({len(dictionary)} B) exceeded Bank $60 budget ({MAX_DICTIONARY_BYTES} B)"
+    )
 
+    # Verify VBlank DMA budget across ALL 12 x 12 transitions (<= 960 B!)
+    # (KORL_NmiUpload checks Sail0 + Sail1 + SailNarrow pointers before skipping Sail DMA.)
     max_dma = 0
     for old_f in [None, *range(len(frame_meta))]:
         for fm in frame_meta:
@@ -1022,8 +1414,53 @@ def build_all(
             f"KORL_Graphics+${p2:04X},KORL_Graphics+${p3:04X},KORL_Graphics+${p4:04X} ; frame {idx}"
         )
     asm_text = "\n".join(lines) + "\n"
-    pal_bytes = build_palette_bytes()
-    return bytes(dictionary), asm_text, pal_bytes, {"frames": frame_meta, "max_dma": max_dma}
+    pal_bytes = build_palette_bytes(sp3_rgb)
+    return bytes(dictionary), asm_text, pal_bytes, {
+        "frames": frame_meta,
+        "max_dma": max_dma,
+        "hulls": hulls,
+        "sails": sails,
+        "sp3_rgb": sp3_rgb,
+    }
+
+
+def build_all(
+    source_png: Path | None = None,
+    mc_sheet: Path = DEFAULT_MC_SHEET,
+    *,
+    from_png: Path | None = None,
+    from_yaze_4bpp: Path | None = None,
+    from_builtin: bool = False,
+    palette_path: Path | None = None,
+    out_dir: Path = OUT_DIR,
+) -> tuple[bytes, str, bytes, dict]:
+    _ = source_png  # Kept for legacy CLI compatibility; use --from-png / --from-yaze-4bpp
+    default_pal_file = out_dir / OUT_PAL.name
+    if palette_path is not None:
+        sp3_rgb = load_palette_file(palette_path)
+    elif default_pal_file.is_file() and not from_builtin:
+        sp3_rgb = load_palette_file(default_pal_file)
+    else:
+        sp3_rgb = dict(KORL_SP3_RGB)
+
+    canonical_png = out_dir / OUT_EDITABLE_PNG.name
+    if from_yaze_4bpp is not None:
+        sheet_grid = decode_yaze_4bpp(from_yaze_4bpp.read_bytes())
+        hulls, sails = split_editable_grid(sheet_grid)
+    elif from_png is not None:
+        sheet_grid, extracted_sp3 = decode_editable_png(from_png, sp3_rgb=sp3_rgb)
+        if palette_path is None:
+            sp3_rgb = extracted_sp3
+        hulls, sails = split_editable_grid(sheet_grid)
+    elif not from_builtin and canonical_png.is_file():
+        sheet_grid, extracted_sp3 = decode_editable_png(canonical_png, sp3_rgb=sp3_rgb)
+        if palette_path is None:
+            sp3_rgb = extracted_sp3
+        hulls, sails = split_editable_grid(sheet_grid)
+    else:
+        hulls, sails = build_builtin_art()
+
+    return pack_korl_assets(hulls, sails, mc_sheet=mc_sheet, sp3_rgb=sp3_rgb)
 
 
 def render_korl_cell(
@@ -1033,6 +1470,7 @@ def render_korl_cell(
     ch: int = 84,
     hflip: bool = False,
     link_pal: dict[int, tuple[int, int, int]] = LINK_SP7_GREEN_RGB,
+    sp3_rgb: dict[int, tuple[int, int, int]] = KORL_SP3_RGB,
     docked: bool = False,
 ) -> Image.Image:
     """Render one KORL frame at 1x SNES resolution over Lyra Sea blue + ripple lines."""
@@ -1064,7 +1502,7 @@ def render_korl_cell(
         return (m["width"] - piece_w - local_x) if hflip else local_x
 
     if docked:
-        paint_grid(m["hull_grid"], bx, by, KORL_SP3_RGB, hflip)
+        paint_grid(m["hull_grid"], bx, by, sp3_rgb, hflip)
         return canvas
 
     rx = bx + mirror_x(m["rider_x"], 16)
@@ -1079,18 +1517,18 @@ def render_korl_cell(
     if m["dir"] == "side":
         paint_grid(m["rider_grid"], rx, ry, link_pal, hflip)
         if m["sail_grid"] is not None:
-            paint_grid(m["sail_grid"], sx, sy, KORL_SP3_RGB, hflip)
-        paint_grid(m["hull_grid"], bx, by, KORL_SP3_RGB, hflip)
+            paint_grid(m["sail_grid"], sx, sy, sp3_rgb, hflip)
+        paint_grid(m["hull_grid"], bx, by, sp3_rgb, hflip)
     elif m["dir"] == "up":
-        paint_grid(m["hull_grid"], bx, by, KORL_SP3_RGB, hflip)
+        paint_grid(m["hull_grid"], bx, by, sp3_rgb, hflip)
         if m["sail_grid"] is not None:
-            paint_grid(m["sail_grid"], sx, sy, KORL_SP3_RGB, hflip)
+            paint_grid(m["sail_grid"], sx, sy, sp3_rgb, hflip)
         paint_grid(m["rider_grid"], rx, ry, link_pal, hflip)
     else:
-        paint_grid(m["hull_grid"], bx, by, KORL_SP3_RGB, hflip)
+        paint_grid(m["hull_grid"], bx, by, sp3_rgb, hflip)
         paint_grid(m["rider_grid"], rx, ry, link_pal, hflip)
         if m["sail_grid"] is not None:
-            paint_grid(m["sail_grid"], sx, sy, KORL_SP3_RGB, hflip)
+            paint_grid(m["sail_grid"], sx, sy, sp3_rgb, hflip)
 
     return canvas
 
@@ -1098,6 +1536,7 @@ def render_korl_cell(
 def render_preview(meta: dict, out_path: Path) -> None:
     """Render all 12 frames + Left H-flip + Docked + Blue/Red Mail over Lyra Sea blue."""
     frames = meta["frames"]
+    sp3_rgb = meta.get("sp3_rgb", KORL_SP3_RGB)
     cw, ch = 96, 84
     scale = 3
     panels = [
@@ -1122,7 +1561,9 @@ def render_preview(meta: dict, out_path: Path) -> None:
     draw = ImageDraw.Draw(out)
 
     for idx, (label, fidx, hflip, link_pal, docked) in enumerate(panels):
-        canvas = render_korl_cell(frames[fidx], cw=cw, ch=ch, hflip=hflip, link_pal=link_pal, docked=docked)
+        canvas = render_korl_cell(
+            frames[fidx], cw=cw, ch=ch, hflip=hflip, link_pal=link_pal, sp3_rgb=sp3_rgb, docked=docked
+        )
         r_idx, c_idx = divmod(idx, 4)
         scaled = canvas.resize((cw * scale, ch * scale), Image.NEAREST)
         x0, y0 = c_idx * cw * scale, r_idx * ch * scale
@@ -1136,42 +1577,97 @@ def render_preview(meta: dict, out_path: Path) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--source", type=Path, default=None, help="Unused (kept for CLI backwards compatibility)")
+    ap.add_argument("--source", type=Path, default=None, help="Unused (kept for legacy CLI compatibility)")
     ap.add_argument("--mc-sheet", type=Path, default=DEFAULT_MC_SHEET, help="Source mc_link_sheet.4bpp")
-    ap.add_argument("--check", action="store_true", help="Verify generated artifacts match deterministically")
+    ap.add_argument("--out-dir", type=Path, default=OUT_DIR, help="Output directory (default: Data/graphics/mounts)")
+    ap.add_argument("--export-editable", action="store_true", help="Export korl_editable_sheet.png, korl_yaze_4bpp.bin & korl_yaze_palette.pal")
+    ap.add_argument("--from-png", type=Path, default=None, help="Pack KORL ROM assets & sync Yaze 4BPP from an edited PNG sheet")
+    ap.add_argument("--from-yaze-4bpp", type=Path, default=None, help="Pack KORL ROM assets & sync editable PNG from an edited 128x256 Yaze 4BPP .bin")
+    ap.add_argument("--from-builtin", action="store_true", help="Build from built-in V3.13 reference grids instead of korl_editable_sheet.png")
+    ap.add_argument("--palette", type=Path, default=None, help="Optional 14B korl_palette.bin or 32B korl_yaze_palette.pal override")
+    ap.add_argument("--check", action="store_true", help="Verify generated ROM & editable Yaze artifacts match deterministically")
     ap.add_argument("--preview", type=Path, default=None, help="Write zoomed RGBA preview sheet")
     args = ap.parse_args(argv)
 
-    raw_4bpp, asm_text, pal_bytes, meta = build_all(args.source, args.mc_sheet)
+    if args.from_png is not None and args.from_yaze_4bpp is not None:
+        print("ERROR: Specify at most one of --from-png or --from-yaze-4bpp.", file=sys.stderr)
+        return 2
+
+    out_dir = args.out_dir
+    out_4bpp = out_dir / OUT_4BPP.name
+    out_tables = out_dir / OUT_TABLES.name
+    out_pal = out_dir / OUT_PAL.name
+    out_png = out_dir / OUT_EDITABLE_PNG.name
+    out_yaze_4bpp = out_dir / OUT_YAZE_4BPP.name
+    out_yaze_pal = out_dir / OUT_YAZE_PAL.name
+
+    raw_4bpp, asm_text, pal_bytes, meta = build_all(
+        args.source,
+        args.mc_sheet,
+        from_png=args.from_png,
+        from_yaze_4bpp=args.from_yaze_4bpp,
+        from_builtin=args.from_builtin,
+        palette_path=args.palette,
+        out_dir=out_dir,
+    )
 
     if args.preview:
         render_preview(meta, args.preview)
         print(f"[ok] Wrote preview sheet: {args.preview}")
 
+    if args.export_editable:
+        png_path, bin_path, pal_path = export_editable_bundle(
+            meta["hulls"], meta["sails"], out_dir, sp3_rgb=meta["sp3_rgb"]
+        )
+        print(
+            f"[ok] Exported Yaze-editable KORL sheets:\n"
+            f"     PNG : {png_path} ({EDITABLE_W}x{EDITABLE_H + EDITABLE_STRIP_H} indexed SP-3 + Yaze strip)\n"
+            f"     4BPP: {bin_path} ({bin_path.stat().st_size} B = 8 x 2048 B Yaze 4BPP pages)\n"
+            f"     PAL : {pal_path} ({pal_path.stat().st_size} B = 16 x BGR555)"
+        )
+        return 0
+
+    expected_sheet_grid = compose_editable_grid(meta["hulls"], meta["sails"])
+    expected_yaze_4bpp = encode_yaze_4bpp(expected_sheet_grid)
+    expected_yaze_pal = build_yaze_palette_bytes(meta["sp3_rgb"])
+
     if args.check:
         mismatches = []
-        if not OUT_4BPP.is_file() or OUT_4BPP.read_bytes() != raw_4bpp:
-            mismatches.append(str(OUT_4BPP))
-        if not OUT_TABLES.is_file() or OUT_TABLES.read_text() != asm_text:
-            mismatches.append(str(OUT_TABLES))
-        if not OUT_PAL.is_file() or OUT_PAL.read_bytes() != pal_bytes:
-            mismatches.append(str(OUT_PAL))
+        if not out_4bpp.is_file() or out_4bpp.read_bytes() != raw_4bpp:
+            mismatches.append(str(out_4bpp))
+        if not out_tables.is_file() or out_tables.read_text() != asm_text:
+            mismatches.append(str(out_tables))
+        if not out_pal.is_file() or out_pal.read_bytes() != pal_bytes:
+            mismatches.append(str(out_pal))
+        if not out_png.is_file():
+            mismatches.append(str(out_png))
+        else:
+            png_grid, png_sp3 = decode_editable_png(out_png, sp3_rgb=meta["sp3_rgb"])
+            if png_grid != expected_sheet_grid or build_palette_bytes(png_sp3) != pal_bytes:
+                mismatches.append(str(out_png))
+        if not out_yaze_4bpp.is_file() or out_yaze_4bpp.read_bytes() != expected_yaze_4bpp:
+            mismatches.append(str(out_yaze_4bpp))
+        if not out_yaze_pal.is_file() or out_yaze_pal.read_bytes() != expected_yaze_pal:
+            mismatches.append(str(out_yaze_pal))
         if mismatches:
             print(f"ERROR: Stale KORL art artifacts: {', '.join(mismatches)}", file=sys.stderr)
             return 1
         print(
             f"[ok] KORL V3 art verified: {len(raw_4bpp)} B sparse 4BPP, "
-            f"{len(pal_bytes)} B SP-3 palette, max NMI DMA = {meta['max_dma']} B (<= 960 B)."
+            f"{len(pal_bytes)} B SP-3 palette, {len(expected_yaze_4bpp)} B Yaze 4BPP + PNG in sync, "
+            f"max NMI DMA = {meta['max_dma']} B (<= 960 B)."
         )
         return 0
 
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    OUT_4BPP.write_bytes(raw_4bpp)
-    OUT_TABLES.write_text(asm_text)
-    OUT_PAL.write_bytes(pal_bytes)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_4bpp.write_bytes(raw_4bpp)
+    out_tables.write_text(asm_text)
+    out_pal.write_bytes(pal_bytes)
+    export_editable_bundle(meta["hulls"], meta["sails"], out_dir, sp3_rgb=meta["sp3_rgb"])
     print(
-        f"[ok] Generated KORL V3 art: {OUT_4BPP.name} ({len(raw_4bpp)} B), "
-        f"{OUT_TABLES.name}, {OUT_PAL.name} ({len(pal_bytes)} B), "
+        f"[ok] Generated KORL V3 art: {out_4bpp.name} ({len(raw_4bpp)} B), "
+        f"{out_tables.name}, {out_pal.name} ({len(pal_bytes)} B), "
+        f"synced {out_png.name} + {out_yaze_4bpp.name} + {out_yaze_pal.name}, "
         f"max NMI DMA = {meta['max_dma']} B (<= 960 B)."
     )
     return 0

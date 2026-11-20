@@ -462,6 +462,184 @@ class TestKorlMount(unittest.TestCase):
             self.assertNotEqual(self.frame_ptrs[i][2:5], self.frame_ptrs[i + 6][2:5])
             self.assertNotEqual(self.frame_ptrs[i][0], self.frame_ptrs[i + 6][0])
 
+    def test_yaze_editable_png_and_4bpp_bit_exact_roundtrip(self):
+        import importlib.util
+        from PIL import Image
+
+        spec = importlib.util.spec_from_file_location(
+            "build_korl_art_test", ROOT / "Scripts/Generate/build_korl_art.py"
+        )
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        png_path = ROOT / "Data/graphics/mounts/korl_editable_sheet.png"
+        bin_path = ROOT / "Data/graphics/mounts/korl_yaze_4bpp.bin"
+        pal_path = ROOT / "Data/graphics/mounts/korl_yaze_palette.pal"
+        self.assertTrue(png_path.is_file())
+        self.assertTrue(bin_path.is_file())
+        self.assertTrue(pal_path.is_file())
+
+        # Exact Yaze geometry: 128x264 indexed PNG + 16,384 B (8 x 2048 B) 4BPP + 32 B BGR555 palette
+        with Image.open(png_path) as im:
+            self.assertEqual(im.mode, "P")
+            self.assertEqual(im.size, (128, 264))
+        self.assertEqual(len(bin_path.read_bytes()), 16384)
+        self.assertEqual(len(pal_path.read_bytes()), 32)
+        self.assertEqual(pal_path.read_bytes()[18:32], self.pal_bin)
+
+        expected_tbl = (ROOT / "Data/graphics/mounts/korl_sparse_tables.asm").read_text()
+
+        # 1) Indexed PNG -> sparse 4BPP must be 100% bit-exact!
+        raw_png, tbl_png, pal_png, meta_png = mod.build_all(from_png=png_path)
+        self.assertEqual(raw_png, self.sparse_bin)
+        self.assertEqual(tbl_png, expected_tbl)
+        self.assertEqual(pal_png, self.pal_bin)
+        self.assertLessEqual(meta_png["max_dma"], 960)
+
+        # 2) Yaze 128x256 4BPP BIN -> sparse 4BPP must be 100% bit-exact!
+        raw_bin, tbl_bin, pal_bin, meta_bin = mod.build_all(from_yaze_4bpp=bin_path)
+        self.assertEqual(raw_bin, self.sparse_bin)
+        self.assertEqual(tbl_bin, expected_tbl)
+        self.assertEqual(pal_bin, self.pal_bin)
+        self.assertLessEqual(meta_bin["max_dma"], 960)
+
+        # 3) Built-in V3.13 reference grids match committed editable sheets bit-for-bit!
+        raw_bi, tbl_bi, pal_bi, _ = mod.build_all(from_builtin=True)
+        self.assertEqual(raw_bi, self.sparse_bin)
+        self.assertEqual(tbl_bi, expected_tbl)
+        self.assertEqual(pal_bi, self.pal_bin)
+
+        # 4) RGBA PNG with Yaze 8px palette strip (clipboard / Pixaki / Yaze ImageImport) round-trips bit-exact!
+        with tempfile.TemporaryDirectory(prefix="korl-rgb-strip-") as td:
+            rgba_png = Path(td) / "korl_rgba_strip.png"
+            with Image.open(png_path) as im:
+                im.convert("RGBA").save(rgba_png)
+            raw_rgba, tbl_rgba, pal_rgba, _ = mod.build_all(from_png=rgba_png)
+            self.assertEqual(raw_rgba, self.sparse_bin)
+            self.assertEqual(tbl_rgba, expected_tbl)
+            self.assertEqual(pal_rgba, self.pal_bin)
+
+    def test_yaze_editable_pixel_edit_repack_and_guardrails(self):
+        import importlib.util
+        from PIL import Image
+
+        spec = importlib.util.spec_from_file_location(
+            "build_korl_art_edit_test", ROOT / "Scripts/Generate/build_korl_art.py"
+        )
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        script = str(ROOT / "Scripts/Generate/build_korl_art.py")
+
+        with tempfile.TemporaryDirectory(prefix="korl-edit-rt-") as td:
+            tmp = Path(td)
+            # 1) Export editable bundle into isolated directory
+            res = subprocess.run(
+                [sys.executable, script, "--export-editable", "--out-dir", str(tmp)],
+                cwd=str(ROOT),
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            tmp_png = tmp / "korl_editable_sheet.png"
+            tmp_bin = tmp / "korl_yaze_4bpp.bin"
+
+            # 2) Edit 1 pixel inside Side Cruise A hull (x=20, y=20 -> gold index 12) in PNG & repack
+            with Image.open(tmp_png) as im:
+                edited = im.copy()
+                edited.putpixel((20, 20), 12)
+                edited.save(tmp_png, format="PNG", transparency=0, optimize=False)
+
+            res = subprocess.run(
+                [sys.executable, script, "--from-png", str(tmp_png), "--out-dir", str(tmp)],
+                cwd=str(ROOT),
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            packed_after_png = (tmp / "korl_sparse.4bpp").read_bytes()
+            self.assertNotEqual(packed_after_png, self.sparse_bin)
+            # Yaze 4BPP BIN must be automatically synced with the edited pixel!
+            self.assertEqual(mod.decode_yaze_4bpp(tmp_bin.read_bytes())[20][20], 12)
+            # --check against the edited directory must pass!
+            res = subprocess.run(
+                [sys.executable, script, "--check", "--out-dir", str(tmp)],
+                cwd=str(ROOT),
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
+            # 3) Edit 1 pixel inside Side Boost A sail (x=72, y=170 -> gold index 12) directly in Yaze 4BPP BIN!
+            grid = mod.decode_yaze_4bpp(tmp_bin.read_bytes())
+            grid[170][72] = 12
+            tmp_bin.write_bytes(mod.encode_yaze_4bpp(grid))
+
+            res = subprocess.run(
+                [sys.executable, script, "--from-yaze-4bpp", str(tmp_bin), "--out-dir", str(tmp)],
+                cwd=str(ROOT),
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            packed_after_bin = (tmp / "korl_sparse.4bpp").read_bytes()
+            self.assertNotEqual(packed_after_bin, packed_after_png)
+            # Editable PNG must be synced automatically with BOTH edits!
+            png_grid, _ = mod.decode_editable_png(tmp_png)
+            self.assertEqual(png_grid[20][20], 12)
+            self.assertEqual(png_grid[170][72], 12)
+            res = subprocess.run(
+                [sys.executable, script, "--check", "--out-dir", str(tmp)],
+                cwd=str(ROOT),
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
+            # 4) Verify edited packed 4BPP + tables assemble cleanly and upload bit-exact <= 960 B on 65816!
+            edited_tbl = (tmp / "korl_sparse_tables.asm").read_text()
+            self.assertIn("!KORL_MaxDmaBytes     = 960", edited_tbl)
+            edited_ptrs = [
+                [int(x, 16) for x in m]
+                for m in re.findall(
+                    r"dw KORL_Graphics\+\$([0-9A-F]+),KORL_Graphics\+\$([0-9A-F]+),"
+                    r"KORL_Graphics\+\$([0-9A-F]+),KORL_Graphics\+\$([0-9A-F]+),KORL_Graphics\+\$([0-9A-F]+)",
+                    edited_tbl,
+                )
+            ]
+            self.assertEqual(len(edited_ptrs), 12)
+            # Re-verify full hardware constraints (DMA <= 960 B, Bank $60 budget) via pack_korl_assets
+            hulls_e, sails_e = mod.split_editable_grid(png_grid)
+            raw_e, _, _, meta_e = mod.pack_korl_assets(hulls_e, sails_e)
+            self.assertEqual(raw_e, packed_after_bin)
+            self.assertLessEqual(meta_e["max_dma"], 960)
+            self.assertLessEqual(len(raw_e), mod.MAX_DICTIONARY_BYTES)
+
+            # 5) Guardrail negative tests: bad palette idx, gutter leak, out-of-window hull, out-of-band sail
+            base_grid = mod.decode_yaze_4bpp(
+                (ROOT / "Data/graphics/mounts/korl_yaze_4bpp.bin").read_bytes()
+            )
+            bad_idx = mod.clone_grid(base_grid)
+            bad_idx[20][20] = 3
+            with self.assertRaises(ValueError):
+                mod.split_editable_grid(bad_idx)
+
+            bad_gutter = mod.clone_grid(base_grid)
+            bad_gutter[10][60] = 11  # inside 8px gutter between Side Cruise A & B
+            with self.assertRaises(ValueError):
+                mod.split_editable_grid(bad_gutter)
+
+            bad_hull_win = mod.clone_grid(base_grid)
+            bad_hull_win[4][20] = 11  # Side Cruise A y=4, x=20 (outside 4x16x16 hull windows!)
+            h_bad, s_bad = mod.split_editable_grid(bad_hull_win)
+            with self.assertRaises(AssertionError):
+                mod.pack_korl_assets(h_bad, s_bad)
+
+            bad_sail_band = mod.clone_grid(base_grid)
+            bad_sail_band[160 + 2][20] = 13  # Side Cruise A sail x=20, y=2 (outside narrow y=7..22!)
+            h_bad2, s_bad2 = mod.split_editable_grid(bad_sail_band)
+            with self.assertRaises(AssertionError):
+                mod.pack_korl_assets(h_bad2, s_bad2)
+
     # ------------------------------------------------------------------
     # 2. All 12 Frames Bit-Exact VRAM, Per-Group Dedup & <= 960 B VBlank Budget
     # ------------------------------------------------------------------
