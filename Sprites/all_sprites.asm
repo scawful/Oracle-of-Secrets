@@ -436,6 +436,13 @@ incsrc "Sprites/Objects/dungeon_web.asm"
 incsrc "Sprites/Objects/lily_pad.asm"
 %log_end("lily_pad", !LOG_SPRITES)
 
+; Minish Cap Deku Baba ($86, sub 0=enemy in Kalyxo bush, sub 1=Deku Stick drop).
+; Included before deku_flower_gfx.asm so !DEKU_BABA_NMI_UPLOAD is defined for the
+; zero-Bank-$2B NMI tail-call from DekuLeaf_NmiUpload. Bank $32.
+%log_start("deku_baba", !LOG_SPRITES)
+incsrc "Sprites/Enemies/deku_baba.asm"
+%log_end("deku_baba", !LOG_SPRITES)
+
 ; Majora's Mask-style ground Deku Flower VRAM streamer & 4BPP art ($77).
 ; Included before pig_moblin.asm so !DEKU_LEAF_NMI_UPLOAD is defined for the
 ; zero-Bank-$2B NMI tail-call from PigMoblin_NmiUpload. Bank $32.
