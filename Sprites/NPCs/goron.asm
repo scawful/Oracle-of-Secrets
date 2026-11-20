@@ -48,7 +48,7 @@
 ; =========================================================
 
 !SPRID              = $F2
-!NbrTiles           = 04  ; Number of tiles used in a frame
+!NbrTiles           = 06  ; Max 5 Punching Goron OAM slots (2x2 body + rock dust) + shadow
 !Harmless           = 01  ; 00 = Sprite is Harmful,  01 = Sprite is Harmless
 !HVelocity          = 00  ; Is your sprite going super fast? put 01 if it is
 !Health             = 00  ; Number of Health the sprite have
@@ -81,6 +81,11 @@ Sprite_Goron_Long:
 {
   PHB : PHK : PLB
   JSL D6ChuActor_IsRoom : BCS .kalyxo
+  LDA.w SprSubtype, X : CMP.b #$02 : BNE .not_punch_sub
+    JSL PunchGoron_EnsureVram
+    JSL PunchGoron_Draw
+    JMP +
+  .not_punch_sub
   LDA.w WORLDFLAG : BEQ .kalyxo
     JSR Sprite_EonGoron_Draw
     JMP +
@@ -106,6 +111,13 @@ Sprite_Goron_Prep:
     STZ.w SprFrame,X
     PLB : RTL
   .ordinary_prep
+  LDA.w SprSubtype, X : CMP.b #$02 : BNE .not_punch_prep
+    STZ.w SprMiscA, X
+    STZ.w SprFrame, X
+    LDA.b #$06 : STA.w SprAction, X
+    JSL PunchGoron_EnsureVram
+    PLB : RTL
+  .not_punch_prep
   LDA.w WORLDFLAG : BEQ +
     LDA.w AreaIndex : CMP.b #$55 : BNE .not_sing
       LDA.b #$04 : STA.w SprAction, X
@@ -155,6 +167,7 @@ Sprite_Goron_Main:
   dw EonGoron_Main
   dw EonGoron_Sing
   dw EonGoron_Punch
+  dw KalyxoGoron_Punching
 
   KalyxoGoron_Main:
   {
@@ -203,6 +216,14 @@ Sprite_Goron_Main:
   EonGoron_Punch:
   {
     %PlayAnimation(4, 5, 10)
+    %ShowSolicitedMessage($01B1)
+    RTS
+  }
+
+  KalyxoGoron_Punching:
+  {
+    JSL PunchGoron_EnsureVram
+    JSL PunchGoron_TickAnim
     %ShowSolicitedMessage($01B1)
     RTS
   }

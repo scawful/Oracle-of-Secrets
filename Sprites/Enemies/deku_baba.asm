@@ -925,7 +925,11 @@ DekuBaba_NmiUpload:
   CMP.b #$0B : BEQ .mod_ok
 .fast_exit
   PLA : PLP
-  RTL
+  if defined("GREAT_FAIRY_NMI_UPLOAD")
+    JML GreatFairy_NmiUpload
+  else
+    RTL
+  endif
 
 .mod_ok
   PHX : PHY

@@ -436,6 +436,22 @@ incsrc "Sprites/Objects/dungeon_web.asm"
 incsrc "Sprites/Objects/lily_pad.asm"
 %log_end("lily_pad", !LOG_SPRITES)
 
+; Workspace NPCs (Minish Cap Punching Goron $F2 sub2, GBC World Tingle $22
+; WORLDFLAG!=0, Custom Green Great Fairy $C8): Bank $32, 0 bytes in Bank $2B.
+; Included before deku_baba.asm so !GREAT_FAIRY_NMI_UPLOAD -> !GBC_TINGLE_NMI_UPLOAD
+; -> !PUNCH_GORON_NMI_UPLOAD chain cleanly from DekuBaba_NmiUpload.
+%log_start("punching_goron_gfx", !LOG_SPRITES)
+incsrc "Sprites/NPCs/punching_goron_gfx.asm"
+%log_end("punching_goron_gfx", !LOG_SPRITES)
+
+%log_start("gbc_tingle_gfx", !LOG_SPRITES)
+incsrc "Sprites/NPCs/gbc_tingle_gfx.asm"
+%log_end("gbc_tingle_gfx", !LOG_SPRITES)
+
+%log_start("great_fairy", !LOG_SPRITES)
+incsrc "Sprites/NPCs/great_fairy.asm"
+%log_end("great_fairy", !LOG_SPRITES)
+
 ; Minish Cap Deku Baba ($86, sub 0=enemy in Kalyxo bush, sub 1=Deku Stick drop).
 ; Included before deku_flower_gfx.asm so !DEKU_BABA_NMI_UPLOAD is defined for the
 ; zero-Bank-$2B NMI tail-call from DekuLeaf_NmiUpload. Bank $32.

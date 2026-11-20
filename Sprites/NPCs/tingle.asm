@@ -49,7 +49,7 @@
 ; =========================================================
 
 !SPRID              = $22
-!NbrTiles           = 03  ; Number of tiles used in a frame
+!NbrTiles           = 06  ; Max 5 GBC Tingle OAM slots (balloon+body+hat2+sparkle) + shadow
 !Harmless           = 01  ; 00 = Sprite is Harmful,  01 = Sprite is Harmless
 !HVelocity          = 00  ; Is your sprite going super fast? put 01 if it is
 !Health             = 00  ; Number of Health the sprite have
@@ -81,7 +81,13 @@
 Sprite_Tingle_Long:
 {
   PHB : PHK : PLB
+  LDA.w WORLDFLAG : BEQ .light_world
+    JSL GbcTingle_EnsureVram
+    JSL GbcTingle_Draw
+    JMP .after_draw
+  .light_world
   JSR Sprite_Tingle_Draw
+  .after_draw
   JSL Sprite_DrawShadow
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
     JSR Sprite_Tingle_Main

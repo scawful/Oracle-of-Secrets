@@ -309,7 +309,18 @@ Horse_Momentum             = $7F57A8 ; gallop acceleration ramp 0..24 (0=standst
 Horse_PrevMoveDir          = $7F57A9 ; previous frame cardinal facing ($2F: 0,2,4,6; $FF=unset)
 Horse_PrevDpad             = $7F57AA ; previous frame D-pad nibble ($F0 & $0F) for smooth diagonal banking
 Horse_CgiCache_End         = $7F57AB ; last byte used by Epona in UNUSED_7F5000
-assert Horse_CgiCache_End < $7F57F2, "Epona transient WRAM collided with DekuBaba_* ($7F57F2)"
+GreatFairy_VramState       = $7F57E0 ; 0=idle, $80..$82=3-stage NMI DMA, $01=live ($5800-$59BF)
+GreatFairy_LastArea        = $7F57E1 ; cached $8A (OW) or $A0 low byte (UW)
+GreatFairy_LastInd         = $7F57E2 ; cached $00 (OW) or $80|($A1&1) (UW)
+GreatFairy_PalSynced       = $7F57E3 ; cached room/area low byte synced to OBJ5 aux3[$03]
+GbcTingle_VramState        = $7F57E4 ; 0=idle, $80..$83=4-stage NMI DMA, $01=live ($5C80-$5E7F)
+GbcTingle_LastArea         = $7F57E5 ; cached $8A (OW) or $A0 low byte (UW)
+GbcTingle_LastInd          = $7F57E6 ; cached $00 (OW) or $80|($A1&1) (UW)
+PunchGoron_VramState       = $7F57E7 ; 0=idle, $80..$86=7-stage NMI DMA, $01=live ($5C00-$5EBF)
+PunchGoron_LastArea        = $7F57E8 ; cached $8A (OW) or $A0 low byte (UW)
+PunchGoron_LastInd         = $7F57E9 ; cached $00 (OW) or $80|($A1&1) (UW)
+assert Horse_CgiCache_End < GreatFairy_VramState, "Epona transient WRAM collided with GreatFairy_* ($7F57E0)"
+assert PunchGoron_LastInd < $7F57F2, "Workspace NPC transient WRAM collided with DekuBaba_* ($7F57F2)"
 DekuBaba_VramState         = $7F57F2 ; 0=idle, $80..$83=4-stage NMI DMA, $01=live
 DekuBaba_LastArea          = $7F57F3 ; cached $8A (OW) or $A0 low byte (UW)
 DekuBaba_LastInd           = $7F57F4 ; cached $00 (OW) or $80|($A1&1) (UW)
