@@ -276,9 +276,9 @@ def build_side_hulls() -> dict[str, Grid]:
 # DOWN HULL (24 x 42, facing South):
 #   Tile windows: (4,0), (0,16), (8,16), (4,26) -> exact 4 x 16x16 = 512 B!
 #   - Rows 0..16 and 32..41 stay strictly inside x=4..19 (zero clip on -1px bob!).
-#   - V3.9: Authentic 3/4 top-down perspective looking DOWN onto the smooth crimson dragon
-#     head crown, fluffy white lion-mane ruff, and sleek twin golden Viking horns (ZERO eyes,
-#     mouth, or nose-ball face clutter — clean sculpted figurehead silhouette matching Up/Side!).
+#   - V3.10: Sleek 18px hull beam matching Up's slimmed 18px beam! Clean Wind Waker top-down
+#     dragon head with twin golden Viking horns, subtle golden eyes, and compact yellow nose tip
+#     (strictly NO mouth — unmistakable King of Red Lions without blob or derp!).
 DOWN_HULL_BASE = [
     # 0         1         2
     # 012345678901234567890123
@@ -299,22 +299,22 @@ DOWN_HULL_BASE = [
     "....krwddrrrrrrddwrk....",  # 14
     "....krwddkkkkkkddwrk....",  # 15
     "....krwddddddddddwrk....",  # 16 (stays in x=4..19 for -1 bob -> row 15!)
-    "...krrwddddddddddwrrk...",  # 17 graceful midship flare
-    "..krrswddddddddddwsrrk..",  # 18 20px beam (starboard mast anchors y=18..19!)
-    "..krrswddrrrrrrddwsrrk..",  # 19 forward cockpit thwart
+    "...krrwddddddddddwrrk...",  # 17 sleek 18px beam (matches slimmed Up beam!)
+    "...krrwddddddddddwrrk...",  # 18 18px midship beam (starboard mast anchors y=18..19!)
+    "...krrwddrrrrrrddwrrk...",  # 19 forward cockpit thwart
     "...krrwddddddddddwrrk...",  # 20 clean forward taper into bow collar
     "..kk.krrwwwwwwwwrrk.kk..",  # 21 slender sweeping golden Viking horn tips (100% clear of sail!)
     ".kggk.kwwrrrrrrwwk.kggk.",  # 22 twin curved golden horns + ivory bow collar
     ".kggk..krrrrrrrrk..kggk.",  # 23 horns sweep cleanly into smooth crimson crown
     "..kggk.kwwrrrrwwk.kggk..",  # 24 horn bases meet white top-mane collar & red head
-    "...kggkwwrrrrrrwwkggk...",  # 25 smooth crimson head crown + golden horn roots
-    "...kwwwrrrrrrrrrrwwwk...",  # 26 clean top-down crimson brow + soft white lion-mane ruff
-    "..kwwssrrrrrrrrrrsswwk..",  # 27 graceful white side-mane ears framing smooth red snout!
-    "..ksswwrrrrrrrrrrwwssk..",  # 28 clean foreshortened crimson snout top (zero derp face!)
-    "...kksswrrrrrrrrwsskk...",  # 29 smooth tapered snout bevel + white mane tuck
-    "....kkswrrrrrrrrwskk....",  # 30 sculpted crimson snout ridge
-    ".....kkrrrrrrrrrrkk.....",  # 31 clean forward snout tip
-    "......krrrrddrrrrk......",  # 32 (x=4..19!) underside shadow curve of figurehead prow
+    "...kggkwwrrrrrrwwkggk...",  # 25 smooth crimson brow + golden horn roots
+    "...kwwwrkgrrrrgkrwwwk...",  # 26 clean subtle golden eyes + white lion-mane ruff!
+    "..kwwssrrrrrrrrrrsswwk..",  # 27 graceful white side-mane ears framing sleek red snout
+    "..ksswwrrrrggrrrrwwssk..",  # 28 foreshortened red snout + compact yellow nose top!
+    "...kksswrrggggrrwsskk...",  # 29 iconic yellow/gold nose ball (NO mouth, zero derp!)
+    "....kkswrrggggrrwskk....",  # 30 bright yellow snout tip + white cheek bevel
+    ".....kkrrrrrrrrrrkk.....",  # 31 clean crimson prow underside (no mouth line!)
+    "......krrrrddrrrrk......",  # 32 (x=4..19!) smooth hull bow curve
     ".......krrddddrrk.......",  # 33 tapered crimson prow stem
     "........kddddddk........",  # 34 lower prow waterline shade
     ".........kddddk.........",  # 35 waterline keel
@@ -391,17 +391,17 @@ UP_HULL_BASE = [
     ".......kwwrrrrwwk.......",  # 11 neck flares cleanly into ivory bow collar
     "......krrwddddwrrk......",  # 12 forward bow sheer
     "....kkrrwddddddwrrkk....",  # 13 (stays in x=4..19 for -1 bob)
-    "...krrwddrrrrrrddwrrk...",  # 14 forward mast-step thwart
-    "..krrswddrrkkrrddwsrrk..",  # 15 center mast socket (20px beam)
-    "..krrswddkkkkkkddwsrrk..",  # 16
-    "..krrswddddddddddwsrrk..",  # 17 cockpit floor
-    "..krrswddddddddddwsrrk..",  # 18
-    "..krrswddrrrrrrddwsrrk..",  # 19 midship seating bench
-    "..krrswddrrrrrrddwsrrk..",  # 20
-    "..krrswddkkkkkkddwsrrk..",  # 21
-    "..krrswddddddddddwsrrk..",  # 22
-    "..krrswddddddddddwsrrk..",  # 23
-    "..krrswddrrrrrrddwsrrk..",  # 24 rear seating bench
+    "...krrwddrrrrrrddwrrk...",  # 14 forward mast-step thwart (sleek 18px beam matching Down!)
+    "...krrwddrrkkrrddwrrk...",  # 15 center mast socket (slimmed 18px beam!)
+    "...krrwddkkkkkkddwrrk...",  # 16
+    "...krrwddddddddddwrrk...",  # 17 cockpit floor
+    "...krrwddddddddddwrrk...",  # 18
+    "...krrwddrrrrrrddwrrk...",  # 19 midship seating bench
+    "...krrwddrrrrrrddwrrk...",  # 20
+    "...krrwddkkkkkkddwrrk...",  # 21
+    "...krrwddddddddddwrrk...",  # 22
+    "...krrwddddddddddwrrk...",  # 23
+    "...krrwddrrrrrrddwrrk...",  # 24 rear seating bench
     "...krrwddrrrrrrddwrrk...",  # 25 smooth aft taper
     "...krrwddkkkkkkddwrrk...",  # 26
     "....krwddddddddddwrk....",  # 27
