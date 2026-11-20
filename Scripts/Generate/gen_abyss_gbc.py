@@ -376,8 +376,9 @@ class Donor:
             im = Image.open(png_path).convert("RGBA")
             ox, oy = int(pg["kit_origin"][0]), int(pg["kit_origin"][1])
             wall_rgb4 = [tuple(int(ch) for ch in c) for c in pg["wall_rgb4"]]
-            floor_rgb4 = [tuple(int(ch) for ch in c) for c in pg.get("floor_pal_rgb4", wall_rgb4)]
-            w5 = [_rgb8_to_5(c) for c in wall_rgb4]
+            wall_pal_rgb4 = [tuple(int(ch) for ch in c) for c in pg.get("wall_pal_rgb4", wall_rgb4)]
+            floor_rgb4 = [tuple(int(ch) for ch in c) for c in pg.get("floor_pal_rgb4", wall_pal_rgb4)]
+            w5 = [_rgb8_to_5(c) for c in wall_pal_rgb4]
             f5 = [_rgb8_to_5(c) for c in floor_rgb4]
             self.pal = {2: w5, 3: w5, 4: f5, 5: f5, 6: w5, 7: w5}
             if "accent_pal_rgb4" in pg:

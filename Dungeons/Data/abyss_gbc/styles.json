@@ -89,17 +89,18 @@
     },
     {
       "name": "finale",
-      "notes": "Beat 3 Ganondorf / Nightmare Ganon sanctum and approach $00/$10 (b19/p32; SodaComa NEW Dungeons v2 Silver/Shadow Citadel with gold/sapphire Triforce mosaic).",
+      "notes": "Beat 3 Ganon GBC chamber and approach $00/$10 (b19/p32; SodaComa NEW Dungeons v2 Sacred Gold Citadel with royal lapis-blue & gold Triforce dais).",
       "donor": {
         "png_grid": {
           "png": "NEW Dungeons (v2).png",
           "kit_origin": [42, 14],
           "wall_rgb4": [[216, 220, 232], [168, 168, 176], [100, 101, 128], [0, 0, 0]],
+          "wall_pal_rgb4": [[248, 224, 128], [208, 152, 40], [128, 72, 24], [0, 0, 0]],
           "floor_tile": [44, 19],
           "throne_tile": [44, 19],
           "accent_tile": [43, 18],
-          "floor_pal_rgb4": [[144, 146, 168], [110, 112, 138], [74, 76, 104], [0, 0, 0]],
-          "accent_pal_rgb4": [[96, 144, 232], [48, 84, 184], [24, 44, 112], [0, 0, 0]],
+          "floor_pal_rgb4": [[168, 128, 56], [128, 88, 32], [80, 48, 16], [0, 0, 0]],
+          "accent_pal_rgb4": [[88, 136, 232], [40, 72, 168], [16, 32, 88], [0, 0, 0]],
           "floor_shade_remap": {"0": 0, "1": 1, "2": 2, "3": 2}
         }
       },
@@ -108,7 +109,7 @@
       "row_pal": {"2": 3, "3": 4, "4": 4, "5": 4, "6": 4, "7": 3},
       "posterize_like": "0x00C",
       "accent": {"2": 7},
-      "triforce_gold_rgb": [248, 208, 64],
+      "triforce_gold_rgb": [248, 232, 88],
       "accent_floors": {
         "0x0E1": {
           "meta": "0xA2",
