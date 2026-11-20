@@ -462,6 +462,11 @@ incsrc "Sprites/Enemies/night_poe.asm"
 incsrc "Overworld/consumable_harvest.asm"
 %log_end("consumable_harvest", !LOG_OVERWORLD)
 
+; Running Man ($74) Epona anti-loop & anti-cheese hooks. Bank $32; 0 bytes in Bank $2B.
+%log_start("running_man_epona", !LOG_SPRITES)
+incsrc "Sprites/NPCs/running_man_epona.asm"
+%log_end("running_man_epona", !LOG_SPRITES)
+
 ; A file that orgs into a vanilla bank must pushpc/pullpc, or the next incsrc
 ; lands on vanilla code (fortune_teller.asm put ranch_girl/cloud_bridge on the
 ; vanilla fortune teller at $0DC92E until 2026-09-26).
