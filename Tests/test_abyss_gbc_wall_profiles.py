@@ -46,6 +46,9 @@ LAKESNES_CANDIDATES = [
 ]
 
 SHARED_KALYXO_ABYSS_ROOMS = (0x102, 0x107, 0x10E, 0x114, 0x11E, 0x122, 0x124)
+# Ganon finale chamber ($000) & approach ($010) intentionally keep full 32px
+# double-course ALTTP citadel wall grammar (profile 0) with custom GBC sheets.
+FULL_WALL_ABYSS_ROOMS = (0x000, 0x010)
 ABYSS_PROFILE_NAMES = (
     "abyss_gbc_ee_p5",
     "abyss_gbc_ee_p3",
@@ -197,8 +200,10 @@ class AbyssGbcWallProfileDataTests(unittest.TestCase):
     def test_exact_phase1_and_phase2_abyss_partition_and_wsr1_safety(self) -> None:
         _, _, styles, _ = gag.load_styles_config(ABYSS_STYLES)
         all_styled = {r for s in styles for r in s["rooms"] + s["more_rooms"]}
-        expected_abyss_excl = all_styled - set(SHARED_KALYXO_ABYSS_ROOMS)
-        self.assertEqual(len(expected_abyss_excl), 46)
+        expected_abyss_excl = (
+            all_styled - set(SHARED_KALYXO_ABYSS_ROOMS) - set(FULL_WALL_ABYSS_ROOMS)
+        )
+        self.assertEqual(len(expected_abyss_excl), 44)
 
         profiles, groups, room_profile, _ = gw.load_config()
         by_name = {p["name"]: p for p in profiles}
@@ -212,9 +217,17 @@ class AbyssGbcWallProfileDataTests(unittest.TestCase):
         # Every unconditional entry in WallSel_RoomProfile stays strictly <= profile_count (WSR1/Yaze safe)
         self.assertTrue(all(0 <= pid <= len(profiles) for pid in room_profile))
 
-        # Every Abyss-exclusive room resolves unconditionally to profiles 4..7
+        # Every single-course Abyss-exclusive room resolves unconditionally to profiles 4..7
         bound_abyss = {r for r, pid in enumerate(room_profile) if pid in abyss_pids}
         self.assertEqual(bound_abyss, expected_abyss_excl)
+
+        # Ganon finale ($000/$010) stays profile 0 (full 32px citadel walls, not shrunk single-course)
+        for r in FULL_WALL_ABYSS_ROOMS:
+            self.assertEqual(
+                room_profile[r], 0,
+                f"Finale room ${r:03X} must stay profile 0 for full 32px double-course citadel walls",
+            )
+            self.assertNotIn(r, abyss_shared)
 
         # Every shared Kalyxo/Abyss room stays 0 in WallSel_RoomProfile (LW/WSR1 vanilla)
         # and binds in WallSel_AbyssOnlyRooms ($7EF3CA == $40) to its floor-matched profile
@@ -226,8 +239,8 @@ class AbyssGbcWallProfileDataTests(unittest.TestCase):
             )
             self.assertIn(abyss_shared[r], abyss_pids)
 
-        # Unconditional + Abyss-gated cover 100% of all 53 styled Eon Abyss rooms
-        self.assertEqual(bound_abyss | set(abyss_shared.keys()), all_styled)
+        # Single-course unconditional + Abyss-gated + full-wall finale cover 100% of all 53 styled Eon Abyss rooms
+        self.assertEqual(bound_abyss | set(abyss_shared.keys()) | set(FULL_WALL_ABYSS_ROOMS), all_styled)
         self.assertEqual(room_profile[0x111], 0)
         self.assertNotIn(0x111, abyss_shared)
 
@@ -324,7 +337,7 @@ class AbyssGbcWallProfileCompiledCpuTests(unittest.TestCase):
     def test_all_four_abyss_profiles_deliver_exact_words_via_sub1_and_sub2(self) -> None:
         samples = [
             (0x00C, "abyss_gbc_ee_p5"),
-            (0x000, "abyss_gbc_ee_p5"),
+            (0x002, "abyss_gbc_ee_p5"),
             (0x005, "abyss_gbc_ee_p5"),
             (0x014, "abyss_gbc_ee_p5"),
             (0x0D0, "abyss_gbc_ee_p5"),

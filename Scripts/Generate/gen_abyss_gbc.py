@@ -248,6 +248,10 @@ def load_styles_config(path: Path = DEFAULT_STYLES) -> tuple[dict, dict, list[di
                 raise ValueError(f"{path}: style {name!r} invalid triforce_gold_rgb {tg!r}")
             triforce_gold_rgb = (int(tg[0]), int(tg[1]), int(tg[2]))
 
+        accent_half = str(entry.get("accent_half", "both"))
+        if accent_half not in ("both", "low", "high"):
+            raise ValueError(f"{path}: style {name!r} invalid accent_half {accent_half!r}")
+
         norm = {
             "name": name,
             "notes": entry.get("notes", ""),
@@ -259,6 +263,7 @@ def load_styles_config(path: Path = DEFAULT_STYLES) -> tuple[dict, dict, list[di
             "row_pal": row_pal,
             "extra_pal": extra_pal,
             "accent": accent,
+            "accent_half": accent_half,
             "accent_floors": accent_floors,
             "inlays": inlays,
             "posterize_like": parse_int(entry["posterize_like"]) if "posterize_like" in entry else None,
@@ -378,9 +383,13 @@ class Donor:
             wall_rgb4 = [tuple(int(ch) for ch in c) for c in pg["wall_rgb4"]]
             wall_pal_rgb4 = [tuple(int(ch) for ch in c) for c in pg.get("wall_pal_rgb4", wall_rgb4)]
             floor_rgb4 = [tuple(int(ch) for ch in c) for c in pg.get("floor_pal_rgb4", wall_pal_rgb4)]
+            trim_rgb4 = [tuple(int(ch) for ch in c) for c in pg.get("trim_pal_rgb4", floor_rgb4)]
+            void_rgb4 = [tuple(int(ch) for ch in c) for c in pg.get("void_pal_rgb4", wall_pal_rgb4)]
             w5 = [_rgb8_to_5(c) for c in wall_pal_rgb4]
             f5 = [_rgb8_to_5(c) for c in floor_rgb4]
-            self.pal = {2: w5, 3: w5, 4: f5, 5: f5, 6: w5, 7: w5}
+            t5 = [_rgb8_to_5(c) for c in trim_rgb4]
+            v5 = [_rgb8_to_5(c) for c in void_rgb4]
+            self.pal = {2: w5, 3: w5, 4: f5, 5: t5, 6: v5, 7: w5}
             if "accent_pal_rgb4" in pg:
                 self.pal[7] = [_rgb8_to_5(tuple(int(ch) for ch in c)) for c in pg["accent_pal_rgb4"]]
 
@@ -405,6 +414,7 @@ class Donor:
             floor_remap = {int(k): int(v) for k, v in pg.get("floor_shade_remap", {}).items()} or None
             stairs_tx, stairs_ty = pg.get("stairs_tile", [6, 5])
 
+            cx, cy = (int(pg["convex_origin"][0]), int(pg["convex_origin"][1])) if "convex_origin" in pg else (ox + 3, oy)
             tiles: dict[int, tuple[list[list[int]], int]] = {
                 0xB0: tile_from_kit(1, 0, 3),
                 0xB1: tile_from_kit(2, 1, 3),
@@ -415,10 +425,10 @@ class Donor:
                 0xBA: tile_from_kit(0, 2, 3),
                 0xBB: tile_from_kit(2, 2, 3),
                 # Verified convex inner corner orientation vs Bank $01 $104-$107
-                0xB7: tile_from_kit(4, 1, 3),
-                0xB5: tile_from_kit(4, 0, 3),
-                0xB6: tile_from_kit(3, 1, 3),
-                0xB4: tile_from_kit(3, 0, 3),
+                0xB7: tile_abs(cx + 1, cy + 1, 3),
+                0xB5: tile_abs(cx + 1, cy + 0, 3),
+                0xB6: tile_abs(cx + 0, cy + 1, 3),
+                0xB4: tile_abs(cx + 0, cy + 0, 3),
                 0x38: tile_from_kit(1, 0, 3),
                 0x39: tile_from_kit(2, 1, 3),
                 0x3A: tile_from_kit(1, 2, 3),
@@ -439,7 +449,7 @@ class Donor:
                 tiles[0xA1] = tiles[0xA0]
             if "accent_tile" in pg:
                 ax, ay = int(pg["accent_tile"][0]), int(pg["accent_tile"][1])
-                tiles[0xA2] = tile_abs(ax, ay, 4, by_luma=False)
+                tiles[0xA2] = tile_abs(ax, ay, 4, by_luma=bool(pg.get("accent_by_luma", False)))
             else:
                 tiles[0xA2] = tiles[0xA1]
             self._png_grid_tiles = tiles
@@ -817,16 +827,25 @@ def generate_artifacts(
         pix = {**inv, **{4 + k: i for k, i in enumerate(spare)}}
         words = []
         triforce_gold = style.get("triforce_gold_rgb")
+        accent_half = style.get("accent_half", "both")
         for r in range(2, 8):
             cols = donor.pal[row_pal[r]]
-            half = [cols[quant[i] - 1] for i in range(1, 8)]
+            base_half = [cols[quant[i] - 1] for i in range(1, 8)]
+            lo_half = list(base_half)
+            hi_half = list(base_half)
             if r in accent:
                 acc = sorted(donor.pal[accent[r]][:3], key=lambda c: -lum(c5(c)))
-                for k, i in enumerate(spare):
-                    half[i - 1] = acc[k]
-                if triforce_gold is not None:
-                    half[inv[0] - 1] = _rgb8_to_5(triforce_gold)
-            row = half + [cols[0]] + half
+                targets = []
+                if accent_half in ("both", "low"):
+                    targets.append(lo_half)
+                if accent_half in ("both", "high"):
+                    targets.append(hi_half)
+                for target in targets:
+                    for k, i in enumerate(spare):
+                        target[i - 1] = acc[k]
+                    if triforce_gold is not None:
+                        target[inv[0] - 1] = _rgb8_to_5(triforce_gold)
+            row = lo_half + [cols[0]] + hi_half
             for c in row:
                 words.append(c[0] | (c[1] << 5) | (c[2] << 10))
         palettes.append(words)

@@ -258,12 +258,12 @@ AbyssGbc_Pal:
   dw $0000, $10CB, $10CB, $25D4, $1950, $25D4, $1950, $25D4, $0000, $10CB, $10CB, $25D4, $1950, $25D4, $1950
   dw $0000, $10CB, $10CB, $25D4, $1950, $25D4, $1950, $25D4, $0000, $10CB, $10CB, $25D4, $1950, $25D4, $1950
   dw $0000, $10D0, $10D0, $5B3A, $21F5, $5B3A, $21F5, $5B3A, $0000, $10D0, $10D0, $5B3A, $21F5, $5B3A, $21F5
-  dw $0000, $0D30, $2C82, $2F9E, $1659, $722B, $5125, $437E, $0000, $0D30, $2C82, $2F9E, $1659, $722B, $5125
-  dw $0000, $08CA, $08CA, $1E14, $1170, $1E14, $1170, $1E14, $0000, $08CA, $08CA, $1E14, $1170, $1E14, $1170
-  dw $0000, $08CA, $08CA, $1E14, $1170, $1E14, $1170, $1E14, $0000, $08CA, $08CA, $1E14, $1170, $1E14, $1170
-  dw $0000, $08CA, $08CA, $1E14, $1170, $1E14, $1170, $1E14, $0000, $08CA, $08CA, $1E14, $1170, $1E14, $1170
-  dw $0000, $08CA, $08CA, $1E14, $1170, $1E14, $1170, $1E14, $0000, $08CA, $08CA, $1E14, $1170, $1E14, $1170
-  dw $0000, $0D30, $0D30, $437E, $1659, $437E, $1659, $437E, $0000, $0D30, $0D30, $437E, $1659, $437E, $1659
+  dw $0000, $0D30, $3082, $2F9E, $1659, $764B, $5525, $437E, $0000, $0D30, $0D30, $437E, $1659, $437E, $1659
+  dw $0000, $106C, $106C, $3B1D, $1915, $3B1D, $1915, $3B1D, $0000, $106C, $106C, $3B1D, $1915, $3B1D, $1915
+  dw $0000, $28E8, $28E8, $49F0, $396C, $49F0, $396C, $49F0, $0000, $28E8, $28E8, $49F0, $396C, $49F0, $396C
+  dw $0000, $28E8, $28E8, $49F0, $396C, $49F0, $396C, $49F0, $0000, $28E8, $28E8, $49F0, $396C, $49F0, $396C
+  dw $0000, $106C, $106C, $3B1D, $1915, $3B1D, $1915, $3B1D, $0000, $106C, $106C, $3B1D, $1915, $3B1D, $1915
+  dw $0000, $0C22, $0C22, $1C85, $1443, $1C85, $1443, $1C85, $0000, $0C22, $0C22, $1C85, $1443, $1C85, $1443
   dw $0000, $2924, $3DCA, $4A90, $2924, $3DCA, $4A90, $4A90, $0000, $2924, $3DCA, $4A90, $2924, $3DCA, $4A90
   dw $0000, $2924, $3DCA, $4A90, $2924, $3DCA, $4A90, $4A90, $0000, $2924, $3DCA, $4A90, $2924, $3DCA, $4A90
   dw $0000, $2924, $3DCA, $4A90, $2924, $3DCA, $4A90, $4A90, $0000, $2924, $3DCA, $4A90, $2924, $3DCA, $4A90
@@ -318,9 +318,9 @@ AbyssGbc_finale_0E: incbin "Dungeons/Data/abyss_gbc/finale.0E.lz2"
 AbyssGbc_finale_2A: incbin "Dungeons/Data/abyss_gbc/finale.2A.lz2"
 AbyssGbc_finale_17: incbin "Dungeons/Data/abyss_gbc/finale.17.lz2"
 AbyssGbc_palace_00: incbin "Dungeons/Data/abyss_gbc/palace.00.lz2"
-AbyssGbc_palace_0A: incbin "Dungeons/Data/abyss_gbc/palace.0A.lz2"
 assert pc() <= $5B0000, "Abyss GBC bank $5A overrun"
 org $5B8000
+AbyssGbc_palace_0A: incbin "Dungeons/Data/abyss_gbc/palace.0A.lz2"
 AbyssGbc_palace_01: incbin "Dungeons/Data/abyss_gbc/palace.01.lz2"
 AbyssGbc_palace_10: incbin "Dungeons/Data/abyss_gbc/palace.10.lz2"
 AbyssGbc_palace_15: incbin "Dungeons/Data/abyss_gbc/palace.15.lz2"

@@ -81,6 +81,8 @@ class WallKitComboAuditTests(unittest.TestCase):
         # Gold walls: R > G > B on all three non-black shades
         for r, g, b in wpal[:3]:
             self.assertTrue(r > g > b, f"Expected gold wall shade, got {(r, g, b)}")
+        # Lapis accent stays strictly on Row 2 LOW (Triforce dais), never leaking blue onto Row 2 HIGH walls
+        self.assertEqual(finale.get("accent_half"), "low")
 
 
 if __name__ == "__main__":

@@ -12,7 +12,7 @@
 ; group d1_shrine23_extra -> d1_grotto_floor: 007 017 032 033 043 053 063
 ; group glacia_estate -> glacia_frozen_timber: 0DB 0CB 0BB 0BC 0BD 0AD 0AC 0CC
 ; group glacia_cave -> glacia_cave_art17: 09E 09F 0AE 0AF 0BE 0BF 0CD 0CE 0CF 0DC 0DD
-; group abyss_gbc_fortress_finale -> abyss_gbc_ee_p5: 00C 01C 04C 05C 06B 06D 04D 05D 06C 07B 07C 07D 08B 08D 09B 09D 000 010 002
+; group abyss_gbc_fortress_finale -> abyss_gbc_ee_p5: 00C 01C 04C 05C 06B 06D 04D 05D 06C 07B 07C 07D 08B 08D 09B 09D 002
 ; group abyss_gbc_origins -> abyss_gbc_ee_p5: 005
 ; group abyss_gbc_volcanic -> abyss_gbc_ee_p5: 004 013 014 015 023 024
 ; group abyss_gbc_caves -> abyss_gbc_ee_p5: 0D0 0D1 0D2 0F6 112 117 123 125
@@ -51,8 +51,8 @@ WallSel_Sub2Class:  ; indexed by obj-$100
   db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
 ; profile per room ID ($A0), 0 = none
 WallSel_RoomProfile:
-  db $04, $00, $04, $00, $04, $04, $00, $01, $00, $01, $01, $01, $04, $06, $00, $06
-  db $04, $00, $00, $04, $04, $04, $00, $01, $00, $01, $01, $01, $04, $07, $00, $00
+  db $00, $00, $04, $00, $04, $04, $00, $01, $00, $01, $01, $01, $04, $06, $00, $06
+  db $00, $00, $00, $04, $04, $04, $00, $01, $00, $01, $01, $01, $04, $07, $00, $00
   db $00, $00, $00, $04, $04, $00, $00, $00, $00, $00, $01, $01, $00, $05, $00, $00
   db $00, $01, $01, $01, $00, $00, $00, $00, $00, $00, $01, $01, $00, $05, $00, $00
   db $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $01, $01, $04, $04, $00, $00

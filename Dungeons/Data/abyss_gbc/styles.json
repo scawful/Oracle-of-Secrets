@@ -89,26 +89,32 @@
     },
     {
       "name": "finale",
-      "notes": "Beat 3 Ganon GBC chamber and approach $00/$10 (b19/p32; SodaComa NEW Dungeons v2 Sacred Gold Citadel with royal lapis-blue & gold Triforce dais).",
+      "notes": "Beat 3 Ganon GBC chamber and approach $00/$10 (b19/p32; Old Tilesets/Dungeons.png 32px Double-Tier Royal Brick Citadel in Sacred Gold, Crimson-Gold sanctuary trim, dark Obsidian-Slate ancient flagstones, Midnight Obsidian void, and Royal Lapis-Blue & Gold Triforce dais on Row 2 LOW only).",
       "donor": {
         "png_grid": {
-          "png": "NEW Dungeons (v2).png",
-          "kit_origin": [42, 14],
-          "wall_rgb4": [[216, 220, 232], [168, 168, 176], [100, 101, 128], [0, 0, 0]],
+          "png": "../Old Tilesets/Dungeons.png",
+          "kit_origin": [27, 9],
+          "convex_origin": [30, 8],
+          "wall_rgb4": [[192, 192, 168], [176, 128, 96], [120, 80, 80], [0, 0, 0]],
           "wall_pal_rgb4": [[248, 224, 128], [208, 152, 40], [128, 72, 24], [0, 0, 0]],
-          "floor_tile": [44, 19],
-          "throne_tile": [44, 19],
-          "accent_tile": [43, 18],
-          "floor_pal_rgb4": [[168, 128, 56], [128, 88, 32], [80, 48, 16], [0, 0, 0]],
-          "accent_pal_rgb4": [[88, 136, 232], [40, 72, 168], [16, 32, 88], [0, 0, 0]],
+          "floor_tile": [24, 10],
+          "throne_tile": [24, 10],
+          "accent_tile": [25, 7],
+          "floor_by_luma": true,
+          "accent_by_luma": true,
+          "floor_pal_rgb4": [[128, 120, 144], [96, 88, 112], [64, 56, 80], [0, 0, 0]],
+          "trim_pal_rgb4": [[240, 200, 112], [176, 64, 48], [96, 24, 32], [0, 0, 0]],
+          "void_pal_rgb4": [[40, 32, 56], [24, 16, 40], [16, 8, 24], [0, 0, 0]],
+          "accent_pal_rgb4": [[88, 144, 240], [40, 72, 176], [16, 32, 96], [0, 0, 0]],
           "floor_shade_remap": {"0": 0, "1": 1, "2": 2, "3": 2}
         }
       },
       "rooms": ["0x000", "0x010"],
       "floor_meta": "0xA1",
-      "row_pal": {"2": 3, "3": 4, "4": 4, "5": 4, "6": 4, "7": 3},
+      "row_pal": {"2": 3, "3": 5, "4": 4, "5": 4, "6": 5, "7": 6},
       "posterize_like": "0x00C",
       "accent": {"2": 7},
+      "accent_half": "low",
       "triforce_gold_rgb": [248, 232, 88],
       "accent_floors": {
         "0x0E1": {
