@@ -8,8 +8,8 @@
       "sprite_sheet": "0x64",
       "source": "spr64.png",
       "base_sha256": "82e96ef7c766cdaba10516effb28ddfc1c5beb74817cdaadf421168cf74b42fa",
-      "identity": true,
-      "why": "Identity override: Impa follower sheet; no pixel or palette change."
+      "identity": false,
+      "why": "Impa follower + NPC $76 V4 ALTTP Classic Sheik Blue redesign (scawful 2026-11-20): preserved front face, ALTTP Sheikah hood back/side, belted front/back body (0% H-flip flicker), and longer-sleeve Scawful side body."
     },
     {
       "sprite_sheet": "0x40",

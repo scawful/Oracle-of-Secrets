@@ -191,8 +191,9 @@ endif
   LDY.w #$000C
   .loop
     PHY
+    TYX : LDA.l $1BD264, X : PHA      ; Restore MainSpr OBJ3B (Impa Classic Sheik Blue)
     TYA : CLC : ADC.w #$0172 : TAX
-    LDA.w #$14A5                      ; MainSpr SP-3[9..15] uniform fill
+    PLA
     JSL LoadDayNightPaletteEffect
     REP #$30
     PLX
