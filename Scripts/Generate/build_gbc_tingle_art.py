@@ -244,7 +244,16 @@ def parse_block(rows: list[str], legend: dict[str, int]) -> list[list[int]]:
     return [[legend[ch] for ch in r] for r in rows]
 
 
-def build_bytes() -> bytes:
+def build_bytes(*, use_builtin: bool = False) -> bytes:
+    if not use_builtin:
+        _gen_dir = str(Path(__file__).resolve().parent)
+        if _gen_dir not in sys.path:
+            sys.path.insert(0, _gen_dir)
+        import sync_yaze_editable_art as _yaze_sync
+
+        packed = _yaze_sync.try_pack_from_editable_png("gbc_tingle")
+        if packed is not None:
+            return packed
     out = bytearray()
     for _, rows, legend, _ in BLOCKS:
         g = parse_block(rows, legend)
@@ -316,10 +325,11 @@ def render_preview(out_path: Path) -> None:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--check", action="store_true", help="Verify Data/graphics/npcs/gbc_tingle.4bpp matches generator")
+    ap.add_argument("--from-builtin", action="store_true", help="Build from built-in ASCII grids instead of Yaze editable PNG")
     ap.add_argument("--preview", type=Path, help="Write 4x preview PNG")
     args = ap.parse_args(argv)
 
-    data = build_bytes()
+    data = build_bytes(use_builtin=args.from_builtin)
     if args.check:
         if not OUT_4BPP.exists():
             print(f"MISSING: {OUT_4BPP}", file=sys.stderr)

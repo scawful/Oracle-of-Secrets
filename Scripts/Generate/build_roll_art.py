@@ -718,7 +718,16 @@ def encode_two_tile_frame(spec: RollFrameSpec) -> bytes:
     )
 
 
-def build_4bpp() -> bytes:
+def build_4bpp(*, use_builtin: bool = False) -> bytes:
+    if not use_builtin:
+        _gen_dir = str(Path(__file__).resolve().parent)
+        if _gen_dir not in sys.path:
+            sys.path.insert(0, _gen_dir)
+        import sync_yaze_editable_art as _yaze_sync
+
+        packed = _yaze_sync.try_pack_from_editable_png("tap_roll")
+        if packed is not None:
+            return packed
     out = bytearray()
     for spec in ALL_FRAMES:
         chunk = encode_two_tile_frame(spec)
@@ -885,11 +894,12 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", type=Path, default=OUT_4BPP, help="Output 4BPP path")
     ap.add_argument("--check", action="store_true", help="Verify output matches generator")
+    ap.add_argument("--from-builtin", action="store_true", help="Build from built-in ASCII grids instead of Yaze editable PNG")
     ap.add_argument("--preview", type=Path, default=None, help="Write zoomed RGBA preview sheet PNG")
     ap.add_argument("--scale", type=int, default=4, help="Preview integer pixel scale (default 4)")
     args = ap.parse_args(argv)
 
-    data = build_4bpp()
+    data = build_4bpp(use_builtin=args.from_builtin)
     if args.preview is not None:
         render_preview(args.preview, scale=args.scale)
 

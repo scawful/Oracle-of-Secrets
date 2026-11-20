@@ -370,7 +370,16 @@ def _encode_utility_block() -> bytes:
     )
 
 
-def build_4bpp_bytes() -> bytes:
+def build_4bpp_bytes(*, use_builtin: bool = False) -> bytes:
+    if not use_builtin:
+        _gen_dir = str(Path(__file__).resolve().parent)
+        if _gen_dir not in sys.path:
+            sys.path.insert(0, _gen_dir)
+        import sync_yaze_editable_art as _yaze_sync
+
+        packed = _yaze_sync.try_pack_from_editable_png("deku_baba")
+        if packed is not None:
+            return packed
     payload = (
         _encode_16x16_block(KALYXO_BUSH_16X16, BUSH_LEGEND, "KALYXO_BUSH_16X16")
         + _encode_16x16_block(APPEAR_BUD_16X16, HEAD_LEGEND, "APPEAR_BUD_16X16")
@@ -506,10 +515,11 @@ def _write_preview(out_path: Path) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="Verify Data/graphics/enemies/deku_baba.4bpp matches generator")
+    parser.add_argument("--from-builtin", action="store_true", help="Build from built-in ASCII grids instead of Yaze editable PNG")
     parser.add_argument("--preview", type=Path, default=None, help="Optional 4x PNG preview output path")
     args = parser.parse_args(argv)
 
-    payload = build_4bpp_bytes()
+    payload = build_4bpp_bytes(use_builtin=args.from_builtin)
     if args.preview is not None:
         _write_preview(args.preview)
 

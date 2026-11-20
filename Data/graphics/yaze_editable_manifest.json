@@ -1,0 +1,376 @@
+{
+  "schema_version": 1,
+  "description": "Canonical manifest of Yaze-editable custom SNES 4BPP sprite graphics for Oracle of Secrets. Managed by Scripts/Generate/sync_yaze_editable_art.py.",
+  "yaze_page_bytes": 2048,
+  "yaze_sheet_width": 128,
+  "assets": [
+    {
+      "id": "korl",
+      "label": "King of Red Lions (Boat + Wind Waker Sail)",
+      "compiled_4bpp": "Data/graphics/mounts/korl_sparse.4bpp",
+      "compiled_extra": [
+        "Data/graphics/mounts/korl_sparse_tables.asm",
+        "Data/graphics/mounts/korl_palette.bin"
+      ],
+      "editable_png": "Data/graphics/mounts/korl_editable_sheet.png",
+      "yaze_4bpp_bin": "Data/graphics/mounts/korl_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/mounts/korl_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_korl_art.py",
+      "palette_spec": {
+        "primary": "korl_sp3_custom",
+        "label": "Custom SP-3[9..15] (Bank $60 korl_palette.bin)",
+        "editable_palette": true
+      },
+      "tile_layout": {
+        "kind": "custom_script",
+        "module": "build_korl_art",
+        "sheet_width": 128,
+        "sheet_height": 256,
+        "pages": [
+          {"offset": 0, "hex": "0x0000", "palette": "primary", "label": "Side Cruise Hulls (+ Docked Side)"},
+          {"offset": 2048, "hex": "0x0800", "palette": "primary", "label": "Side Boost Hulls"},
+          {"offset": 4096, "hex": "0x1000", "palette": "primary", "label": "Down Hulls Top (0x1400 = Bottom)"},
+          {"offset": 7168, "hex": "0x1C00", "palette": "primary", "label": "Up Hulls Top (0x2000 = Bottom)"},
+          {"offset": 10240, "hex": "0x2800", "palette": "primary", "label": "Side Sails (Cruise + Boost)"},
+          {"offset": 12288, "hex": "0x3000", "palette": "primary", "label": "Down Sails (Cruise + Boost)"},
+          {"offset": 14336, "hex": "0x3800", "palette": "primary", "label": "Up Sails (Cruise + Boost)"}
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 12288,
+        "allowed_indices": [0, 9, 10, 11, 12, 13, 14, 15],
+        "dma_budget": "960 B worst-case NMI DMA (Bank $60 sparse dictionary <= 12288 B)"
+      }
+    },
+    {
+      "id": "feather_flip",
+      "label": "Minish Cap Roc's Feather 2-Tile Somersault (15 poses)",
+      "compiled_4bpp": "Data/graphics/link/feather_flip.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/feather_flip/feather_flip_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/feather_flip/feather_flip_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/feather_flip/feather_flip_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_feather_flip_art.py",
+      "palette_spec": {
+        "primary": "sp7_green_mail",
+        "label": "Link SP-7 Mail (Green Mail preview; indices 9..12 auto-tint Blue/Red Mail)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "block_map",
+        "sheet_width": 128,
+        "sheet_height": 96,
+        "compiled_bytes": 3840,
+        "pages": [
+          {"offset": 0, "hex": "0x0000", "palette": "primary", "label": "Down Somersault (5 poses: T0|T1 32x16)"},
+          {"offset": 2048, "hex": "0x0800", "palette": "primary", "label": "Side Left Somersault (5 poses; H-flipped Right)"},
+          {"offset": 4096, "hex": "0x1000", "palette": "primary", "label": "Up Somersault (5 poses: T0|T1 32x16)"}
+        ],
+        "blocks": [
+          {"name": "down0_tuck",   "src_offset": 0,    "sheet_x": 0,  "sheet_y": 0,  "width": 32, "height": 16, "palette": "primary"},
+          {"name": "down1_pitch",  "src_offset": 256,  "sheet_x": 32, "sheet_y": 0,  "width": 32, "height": 16, "palette": "primary"},
+          {"name": "down2_dive",   "src_offset": 512,  "sheet_x": 64, "sheet_y": 0,  "width": 32, "height": 16, "palette": "primary"},
+          {"name": "down3_invert", "src_offset": 768,  "sheet_x": 96, "sheet_y": 0,  "width": 32, "height": 16, "palette": "primary"},
+          {"name": "down4_unroll", "src_offset": 1024, "sheet_x": 0,  "sheet_y": 16, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "side0_tuck",   "src_offset": 1280, "sheet_x": 0,  "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "side1_pitch",  "src_offset": 1536, "sheet_x": 32, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "side2_dive",   "src_offset": 1792, "sheet_x": 64, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "side3_invert", "src_offset": 2048, "sheet_x": 96, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "side4_unroll", "src_offset": 2304, "sheet_x": 0,  "sheet_y": 48, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "up0_tuck",     "src_offset": 2560, "sheet_x": 0,  "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "up1_pitch",    "src_offset": 2816, "sheet_x": 32, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "up2_dive",     "src_offset": 3072, "sheet_x": 64, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "up3_invert",   "src_offset": 3328, "sheet_x": 96, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "up4_unroll",   "src_offset": 3584, "sheet_x": 0,  "sheet_y": 80, "width": 32, "height": 16, "palette": "primary"}
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 3840,
+        "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+        "dma_budget": "256 B/pose (2 x 128 B bursts to Link Head/Body VRAM $4000/$4100)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "tap_roll",
+      "label": "Minish Cap Tap-to-Roll 2-Tile Ground Roll (21 poses)",
+      "compiled_4bpp": "Data/graphics/link/tap_roll.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/tap_roll/tap_roll_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/tap_roll/tap_roll_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/tap_roll/tap_roll_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_roll_art.py",
+      "palette_spec": {
+        "primary": "sp7_green_mail",
+        "label": "Link SP-7 Mail (Green Mail preview; indices 9..12 auto-tint Blue/Red Mail)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "block_map",
+        "sheet_width": 128,
+        "sheet_height": 96,
+        "compiled_bytes": 5376,
+        "pages": [
+          {"offset": 0, "hex": "0x0000", "palette": "primary", "label": "Down Roll (7 poses: T0|T1 32x16)"},
+          {"offset": 2048, "hex": "0x0800", "palette": "primary", "label": "Side Left Roll (7 poses; H-flipped Right)"},
+          {"offset": 4096, "hex": "0x1000", "palette": "primary", "label": "Up Roll (7 poses: T0|T1 32x16)"}
+        ],
+        "blocks": [
+          {"name": "down0_dive",    "src_offset": 0,    "sheet_x": 0,  "sheet_y": 0,  "width": 32, "height": 16, "palette": "primary"},
+          {"name": "down1_tuck",    "src_offset": 256,  "sheet_x": 32, "sheet_y": 0,  "width": 32, "height": 16, "palette": "primary"},
+          {"name": "down2_roll90",  "src_offset": 512,  "sheet_x": 64, "sheet_y": 0,  "width": 32, "height": 16, "palette": "primary"},
+          {"name": "down3_invert",  "src_offset": 768,  "sheet_x": 96, "sheet_y": 0,  "width": 32, "height": 16, "palette": "primary"},
+          {"name": "down4_roll270", "src_offset": 1024, "sheet_x": 0,  "sheet_y": 16, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "down5_unroll",  "src_offset": 1280, "sheet_x": 32, "sheet_y": 16, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "down6_kneel",   "src_offset": 1536, "sheet_x": 64, "sheet_y": 16, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "side0_dive",    "src_offset": 1792, "sheet_x": 0,  "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "side1_tuck",    "src_offset": 2048, "sheet_x": 32, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "side2_roll90",  "src_offset": 2304, "sheet_x": 64, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "side3_invert",  "src_offset": 2560, "sheet_x": 96, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "side4_roll270", "src_offset": 2816, "sheet_x": 0,  "sheet_y": 48, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "side5_unroll",  "src_offset": 3072, "sheet_x": 32, "sheet_y": 48, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "side6_kneel",   "src_offset": 3328, "sheet_x": 64, "sheet_y": 48, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "up0_dive",      "src_offset": 3584, "sheet_x": 0,  "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "up1_tuck",      "src_offset": 3840, "sheet_x": 32, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "up2_roll90",    "src_offset": 4096, "sheet_x": 64, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "up3_invert",    "src_offset": 4352, "sheet_x": 96, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "up4_roll270",   "src_offset": 4608, "sheet_x": 0,  "sheet_y": 80, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "up5_unroll",    "src_offset": 4864, "sheet_x": 32, "sheet_y": 80, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "up6_kneel",     "src_offset": 5120, "sheet_x": 64, "sheet_y": 80, "width": 32, "height": 16, "palette": "primary"}
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 5376,
+        "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+        "dma_budget": "256 B/pose (2 x 128 B bursts to Link Head/Body VRAM $4000/$4100)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "deku_flower",
+      "label": "Majora's Mask Ground Deku Flower Pad (Open + Burrowed Bud)",
+      "compiled_4bpp": "Data/graphics/items/deku_flower_pad.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/deku_flower/deku_flower_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/deku_flower/deku_flower_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/deku_flower/deku_flower_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_deku_flower_art.py",
+      "palette_spec": {
+        "primary": "sp1_universal",
+        "label": "Universal OAM Palette 1 (SP1, attr $23 / $63 H-flip)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "block_map",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 512,
+        "pages": [
+          {"offset": 0, "hex": "0x0000", "palette": "primary", "label": "Open Pad Left 16x32 (0,0) + Coiled Bud Left 16x32 (32,0)"}
+        ],
+        "blocks": [
+          {"name": "open_pad_top_left",   "src_offset": 0,   "sheet_x": 0,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
+          {"name": "open_pad_bot_left",   "src_offset": 128, "sheet_x": 0,  "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"},
+          {"name": "coiled_bud_top_left", "src_offset": 256, "sheet_x": 32, "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
+          {"name": "coiled_bud_bot_left", "src_offset": 384, "sheet_x": 32, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"}
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 512,
+        "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        "dma_budget": "512 B total in 2 NMI stages <= 256 B/f (CHR $80/$82/$A0/$A2)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "deku_baba",
+      "label": "Minish Cap Deku Baba Enemy + Wooden Stick Drop ($86)",
+      "compiled_4bpp": "Data/graphics/enemies/deku_baba.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/deku_baba/deku_baba_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/deku_baba/deku_baba_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/deku_baba/deku_baba_yaze_palette.pal",
+      "companion_pals": {
+        "sp1": "Data/graphics/editable/deku_baba/deku_baba_sp1_palette.pal"
+      },
+      "generator_script": "Scripts/Generate/build_deku_baba_art.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "secondary": {
+          "sp1": "sp1_universal"
+        },
+        "label": "Dual palette: Page 0 (0x0000) LW SP4 Heads/Chins/Stick; Page 1 (0x0800) SP1 Kalyxo Bush/Stems",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "block_map",
+        "sheet_width": 128,
+        "sheet_height": 64,
+        "compiled_bytes": 1024,
+        "pages": [
+          {"offset": 0, "hex": "0x0000", "palette": "primary", "label": "LW SP4: Bud, Front/Side Heads, Chins ($AA/$AB), Deku Stick ($AC)"},
+          {"offset": 2048, "hex": "0x0800", "palette": "sp1", "label": "SP1: Kalyxo Bush Base ($84) + Vert/Horiz Stems ($BA/$BB)"}
+        ],
+        "blocks": [
+          {"name": "kalyxo_bush",       "src_offset": 0,   "sheet_x": 0,  "sheet_y": 32, "width": 16, "height": 16, "palette": "sp1"},
+          {"name": "appear_bud",        "src_offset": 128, "sheet_x": 0,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
+          {"name": "front_idle_head",   "src_offset": 256, "sheet_x": 16, "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
+          {"name": "front_chomp_upper", "src_offset": 384, "sheet_x": 32, "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
+          {"name": "side_idle_head",    "src_offset": 512, "sheet_x": 48, "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
+          {"name": "side_chomp_upper",  "src_offset": 640, "sheet_x": 64, "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
+          {"name": "front_chomp_chin",  "src_offset": 768, "sheet_x": 32, "sheet_y": 16, "width": 8,  "height": 8,  "palette": "primary"},
+          {"name": "side_chomp_chin",   "src_offset": 800, "sheet_x": 64, "sheet_y": 16, "width": 8,  "height": 8,  "palette": "primary"},
+          {"name": "stem_vert",         "src_offset": 832, "sheet_x": 16, "sheet_y": 32, "width": 8,  "height": 8,  "palette": "sp1"},
+          {"name": "stem_horiz",        "src_offset": 864, "sheet_x": 24, "sheet_y": 32, "width": 8,  "height": 8,  "palette": "sp1"},
+          {"name": "deku_stick_pickup", "src_offset": 896, "sheet_x": 80, "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"}
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 1024,
+        "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        "dma_budget": "1024 B total in 4 NMI stages <= 256 B/f (CHR $84-$8E/$AA/$AC)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "great_fairy",
+      "label": "Custom Green Great Fairy ($C8, 2 symmetric 29x48 frames)",
+      "compiled_4bpp": "Data/graphics/npcs/great_fairy.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/great_fairy/great_fairy_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/great_fairy/great_fairy_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/great_fairy/great_fairy_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_great_fairy_art.py",
+      "palette_spec": {
+        "primary": "aux3_03_obj5",
+        "label": "Live ROM aux3[$03] (OBJ5 Emerald, colors 1..7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "block_map",
+        "sheet_width": 128,
+        "sheet_height": 64,
+        "compiled_bytes": 768,
+        "pages": [
+          {"offset": 0, "hex": "0x0000", "palette": "primary", "label": "Frame 1 (0,0) & Frame 2 (32,0) Left Halves Top+Mid (16x32; 0x0400 = Mid+Bot)"},
+          {"offset": 2048, "hex": "0x0800", "palette": "primary", "label": "Frame 1 (0,32) & Frame 2 (32,32) Bottom Gown Hem (16x16)"}
+        ],
+        "blocks": [
+          {"name": "f1_left_top", "src_offset": 0,   "sheet_x": 0,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
+          {"name": "f1_left_mid", "src_offset": 128, "sheet_x": 0,  "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"},
+          {"name": "f1_left_bot", "src_offset": 256, "sheet_x": 0,  "sheet_y": 32, "width": 16, "height": 16, "palette": "primary"},
+          {"name": "f2_left_top", "src_offset": 384, "sheet_x": 32, "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
+          {"name": "f2_left_mid", "src_offset": 512, "sheet_x": 32, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"},
+          {"name": "f2_left_bot", "src_offset": 640, "sheet_x": 32, "sheet_y": 32, "width": 16, "height": 16, "palette": "primary"}
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 768,
+        "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7],
+        "dma_budget": "768 B total in 3 NMI stages <= 256 B/f (CHR $80-$8A)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "gbc_tingle",
+      "label": "GBC World Tingle ($22, 4 assembled poses + Heart Balloon + Sparkles)",
+      "compiled_4bpp": "Data/graphics/npcs/gbc_tingle.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/gbc_tingle/gbc_tingle_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/gbc_tingle/gbc_tingle_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/gbc_tingle/gbc_tingle_yaze_palette.pal",
+      "companion_pals": {
+        "sp1": "Data/graphics/editable/gbc_tingle/gbc_tingle_sp1_palette.pal"
+      },
+      "generator_script": "Scripts/Generate/build_gbc_tingle_art.py",
+      "palette_spec": {
+        "primary": "dw_sp4_universal",
+        "secondary": {
+          "sp1": "sp1_universal"
+        },
+        "label": "Dual palette: Page 0 (0x0000) DW SP4 Tingle+Sparkles; Page 1 (0x0800) SP1 Red Heart Balloon",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "block_map",
+        "sheet_width": 128,
+        "sheet_height": 64,
+        "compiled_bytes": 1024,
+        "pages": [
+          {"offset": 0, "hex": "0x0000", "palette": "primary", "label": "DW SP4: 4 assembled 16x24 poses (Idle/Cheer/Side1/Side2) + Sparkles (96,8)"},
+          {"offset": 2048, "hex": "0x0800", "palette": "sp1", "label": "SP1: Red Heart Balloon 16x16 (0,32)"}
+        ],
+        "blocks": [
+          {"name": "idle_body",     "src_offset": 0,   "sheet_x": 0,  "sheet_y": 8,  "width": 16, "height": 16, "palette": "primary"},
+          {"name": "cheer_body",    "src_offset": 128, "sheet_x": 24, "sheet_y": 8,  "width": 16, "height": 16, "palette": "primary"},
+          {"name": "side1_body",    "src_offset": 256, "sheet_x": 48, "sheet_y": 8,  "width": 16, "height": 16, "palette": "primary"},
+          {"name": "side2_body",    "src_offset": 384, "sheet_x": 72, "sheet_y": 8,  "width": 16, "height": 16, "palette": "primary"},
+          {"name": "heart_balloon", "src_offset": 512, "sheet_x": 0,  "sheet_y": 32, "width": 16, "height": 16, "palette": "sp1"},
+          {"name": "idle_hat",      "src_offset": 640, "sheet_x": 0,  "sheet_y": 0,  "width": 16, "height": 8,  "palette": "primary"},
+          {"name": "cheer_hat",     "src_offset": 704, "sheet_x": 24, "sheet_y": 0,  "width": 16, "height": 8,  "palette": "primary"},
+          {"name": "side1_hat",     "src_offset": 768, "sheet_x": 48, "sheet_y": 0,  "width": 16, "height": 8,  "palette": "primary"},
+          {"name": "side2_hat",     "src_offset": 832, "sheet_x": 72, "sheet_y": 0,  "width": 16, "height": 8,  "palette": "primary"},
+          {"name": "pop_sparkles",  "src_offset": 896, "sheet_x": 96, "sheet_y": 8,  "width": 16, "height": 16, "palette": "primary"}
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 1024,
+        "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        "dma_budget": "1024 B total in 4 NMI stages <= 256 B/f (CHR $C8-$CE/$E0-$E6)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "punching_goron",
+      "label": "Minish Cap Punching Goron ($F2 Sub2: 3 full 32x32 stances + Dust)",
+      "compiled_4bpp": "Data/graphics/npcs/punching_goron.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/punching_goron/punching_goron_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/punching_goron/punching_goron_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/punching_goron/punching_goron_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_punching_goron_art.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (ROM $1BD272, attr $29 / $69)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "block_map",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 1792,
+        "pages": [
+          {"offset": 0, "hex": "0x0000", "palette": "primary", "label": "Ready (0,0) + Windup (32,0) + Smash (64,0) 32x32 + Dust A/B (96,0)/(112,0)"}
+        ],
+        "blocks": [
+          {"name": "ready_tl",  "src_offset": 0,    "sheet_x": 0,   "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
+          {"name": "ready_tr",  "src_offset": 128,  "sheet_x": 16,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
+          {"name": "ready_bl",  "src_offset": 256,  "sheet_x": 0,   "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"},
+          {"name": "ready_br",  "src_offset": 384,  "sheet_x": 16,  "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"},
+          {"name": "windup_tl", "src_offset": 512,  "sheet_x": 32,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
+          {"name": "windup_tr", "src_offset": 640,  "sheet_x": 48,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
+          {"name": "windup_bl", "src_offset": 768,  "sheet_x": 32,  "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"},
+          {"name": "windup_br", "src_offset": 896,  "sheet_x": 48,  "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"},
+          {"name": "smash_tl",  "src_offset": 1024, "sheet_x": 64,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
+          {"name": "smash_tr",  "src_offset": 1152, "sheet_x": 80,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
+          {"name": "smash_bl",  "src_offset": 1280, "sheet_x": 64,  "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"},
+          {"name": "smash_br",  "src_offset": 1408, "sheet_x": 80,  "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"},
+          {"name": "dust_a",    "src_offset": 1536, "sheet_x": 96,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
+          {"name": "dust_b",    "src_offset": 1664, "sheet_x": 112, "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"}
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 1792,
+        "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        "dma_budget": "1792 B total in 7 NMI stages <= 256 B/f (CHR $C0-$CE/$E0-$EA)",
+        "strict_gutters": true
+      }
+    }
+  ]
+}
