@@ -33,7 +33,7 @@
 ;   0x1A4 - Default dialogue (face forward)
 ;   0x1A5 - Alternative dialogue (face sideways)
 ;   0x1A6 - Post-D4 dialogue (Crystals bit 5 set)
-;   Flippers gift: shrine keeper in room $9A, no Flippers, 0x1A4 then item $1E
+;   Flippers gift: shrine keeper in room $9A, no Flippers, 0x22E then item $1E
 ;
 ; FLAGS READ:
 ;   Flippers - gift given once
@@ -176,8 +176,8 @@ Zora_HandleDialogue:
 {
   ; Flippers gift (decisions.org 2026-11-18): the shrine keeper in Shrine of
   ; Wisdom room $9A gives them when Link has none.
-  ; $1A4 plays first (placeholder text); the item is given on the next active
-  ; frame, after the message box closes. SprMiscE = gift pending.
+  ; $22E plays first (approved Flippers gift line); the item is given on the
+  ; next active frame, after the message box closes. SprMiscE = gift pending.
   LDA.w SprMiscE, X : BEQ .no_pending
     STZ.w SprMiscE, X
     LDA.l Flippers : BNE .no_pending
@@ -191,7 +191,7 @@ Zora_HandleDialogue:
   SEP #$20
   BNE .no_gift
   LDA.l Flippers : BNE .no_gift
-    %ShowSolicitedMessage($01A4)
+    %ShowSolicitedMessage($022E)
     BCC +
       LDA.b #$01 : STA.w SprMiscE, X
     +

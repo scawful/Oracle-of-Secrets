@@ -1,6 +1,6 @@
 {
   "counts": {
-    "expanded": 161,
+    "expanded": 162,
     "vanilla": 0
   },
   "format": "yaze-message-bundle",
@@ -809,6 +809,11 @@
       "bank": "expanded",
       "id": 160,
       "text": "Five in a row!  Haven't seen[2]shooting like that in years.[3]Take this ring.[K][V]Vasu in town can tell you[V]what it does!"
+    },
+    {
+      "bank": "expanded",
+      "id": 161,
+      "text": "The deep waters ahead will[2]test any land dweller.  Take[3]these Zora Flippers.[K][V]Swim north into the inner[V]sanctum, and claim the[V]Pendant of Wisdom!"
     }
   ],
   "version": 1
