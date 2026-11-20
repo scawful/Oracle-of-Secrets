@@ -113,7 +113,7 @@ org $1BE3DC ; @hook module=Dungeons kind=data protected_size=180
   dw read2($1BDA88), read2($1BDA8A), read2($1BDA8C), read2($1BDA8E), read2($1BDA90), read2($1BDA92)
   dw read2($1BDA94), read2($1BDA96), read2($1BDA98), $24A3, $4566, $5E2A
   dw $6EEE, $6EAC, $7B73, $7FFB, read2($1BDAA8), read2($1BDAAA)
-  dw read2($1BDAAC), read2($1BDAAE), read2($1BDAB0), read2($1BDAB2), read2($1BDAB4), read2($1BDAB6)
+  dw read2($1BDAAC), read2($1BDAAE), read2($1BDAB0), read2($1BDAB2), $34A4, $4527
 assert pc() == $1BE490, "kit palette must be exactly 90 words"
 pullpc
 
@@ -135,21 +135,21 @@ pullpc
 assert read2($1BEC53) == $02D0, "kit glacia_estate_timber palette source $08 offset moved"
 pushpc
 org $1BE490 ; @hook module=Dungeons kind=data protected_size=180
-  dw read2($1BDA04), read2($1BDA06), read2($1BDA08), read2($1BDA0A), read2($1BDA0C), read2($1BDA0E)
-  dw read2($1BDA10), read2($1BDA12), read2($1BDA14), read2($1BDA16), read2($1BDA18), read2($1BDA1A)
-  dw read2($1BDA1C), read2($1BDA1E), read2($1BDA20), read2($1BDA22), read2($1BDA24), read2($1BDA26)
-  dw read2($1BDA28), read2($1BDA2A), read2($1BDA2C), read2($1BDA2E), read2($1BDA30), read2($1BDA32)
-  dw read2($1BDA34), read2($1BDA36), read2($1BDA38), read2($1BDA3A), read2($1BDA3C), read2($1BDA3E)
+  dw read2($1BDA04), $51AA, $6AD2, $7B99, $7FFE, $5E51
+  dw $55EE, read2($1BDA12), read2($1BDA14), $51AA, $6AD2, $7B99
+  dw $7FFE, $5E51, $4DAC, read2($1BDA22), read2($1BDA24), read2($1BDA26)
+  dw read2($1BDA28), read2($1BDA2A), read2($1BDA2C), read2($1BDA2E), read2($1BDA30), $20C4
+  dw $3127, $3D8A, $4A0D, $5670, $6B14, $7FBB
   dw read2($1BDA40), read2($1BDA42), read2($1BDA44), read2($1BDA46), read2($1BDA48), read2($1BDA4A)
-  dw read2($1BDA4C), read2($1BDA4E), read2($1BDA50), read2($1BDA52), read2($1BDA54), read2($1BDA56)
-  dw read2($1BDA58), read2($1BDA5A), read2($1BDA5C), read2($1BDA5E), read2($1BDA60), read2($1BDA62)
-  dw read2($1BDA64), read2($1BDA66), read2($1BDA68), read2($1BDA6A), read2($1BDA6C), read2($1BDA6E)
+  dw read2($1BDA4C), read2($1BDA4E), $1C83, $28E6, $3548, $41AA
+  dw $4E0D, $62B1, $7B77, read2($1BDA5E), read2($1BDA60), read2($1BDA62)
+  dw read2($1BDA64), read2($1BDA66), read2($1BDA68), read2($1BDA6A), read2($1BDA6C), $28C5
   dw read2($1BDA70), read2($1BDA72), read2($1BDA74), read2($1BDA76), read2($1BDA78), read2($1BDA7A)
   dw read2($1BDA7C), read2($1BDA7E), read2($1BDA80), read2($1BDA82), read2($1BDA84), read2($1BDA86)
   dw read2($1BDA88), read2($1BDA8A), read2($1BDA8C), read2($1BDA8E), read2($1BDA90), read2($1BDA92)
-  dw read2($1BDA94), read2($1BDA96), read2($1BDA98), read2($1BDA9A), read2($1BDA9C), read2($1BDA9E)
-  dw read2($1BDAA0), read2($1BDAA2), read2($1BDAA4), read2($1BDAA6), read2($1BDAA8), read2($1BDAAA)
-  dw read2($1BDAAC), read2($1BDAAE), read2($1BDAB0), read2($1BDAB2), read2($1BDAB4), read2($1BDAB6)
+  dw read2($1BDA94), read2($1BDA96), read2($1BDA98), $24A3, $4566, $5E2A
+  dw $6EEE, $6EAC, $7B73, $7FFB, read2($1BDAA8), read2($1BDAAA)
+  dw read2($1BDAAC), read2($1BDAAE), read2($1BDAB0), read2($1BDAB2), $34A4, $4527
 assert pc() == $1BE544, "kit palette must be exactly 90 words"
 pullpc
 

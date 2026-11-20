@@ -1,19 +1,22 @@
 #!/usr/bin/env python3
-"""Build & verify Minish Cap Temple of Droplets corners and frost-stone doors for D5 Glacia Caves.
+"""Build & verify Minish Cap Temple of Droplets 6-tile large doors and radial corners for D5 Glacia.
 
-Generates and checks offline-reproducible 3bpp sheet text grids and LC-LZ2 streams:
-  - Dungeons/Data/glacia_cave/glacia_cave_art17.slot0.txt / .lz2  (cave-only remap of Sheet $61)
-  - Dungeons/Data/glacia_cave/glacia_cave_art17.slot2.txt / .lz2  (cave-only remap of Sheet $14)
+Generates and checks offline-reproducible 3bpp sheet text grids and LC-LZ2 streams
+shared across all 19 D5 Glacia rooms (11 Cave + 8 Timber Estate, Light World only):
+  - Dungeons/Data/glacia_cave/glacia_cave_art17.slot0.txt / .lz2  (Sheet $61: MC door inner jambs & plates)
+  - Dungeons/Data/glacia_cave/glacia_cave_art17.slot2.txt / .lz2  (Sheet $14: MC broad archway lintels + 14 MC radial corner tiles)
+  - Dungeons/Data/glacia_cave/glacia_cave_art17.slot5.txt / .lz2  (Sheet $27: MC flanking door-surround buttress wings $005/$006/$065/$066)
 
-When invoked with --build, reads base ROM sheets $61 and $14 plus the Minish Cap
+When invoked with --build, reads base ROM sheets $61, $14, and $27 plus the Minish Cap
 Temple of Droplets reference sheet (minish_dungeon_04.png) to author:
-  1. Carved frost-stone cave doorways (open, shutter, locked, cave, big/bomb) across
-     North/South/West/East in Row 2 HIGH palette order [1, 2, 7, 6, 3, 4, 5],
-     eliminating vanilla Ice Palace's solid-white snowbank door cutout.
+  1. True 6-tile-wide (48x32 N/S, 32x48 W/E) Minish Cap Temple of Droplets grand
+     archway doors combining the 4-tile door core (Slot 0/2, Row 2 HIGH) with the
+     flanking 2x4 / 4x2 sculpted temple buttress surrounds ($005/$006/$065/$066 in
+     Slot 5 Sheet $27, Row 2 LOW) in unified Row 2 luminance order [1,2,7,6,3,4,5].
   2. Smooth 4x4 radial cave boulder outer corners in 15 verified-unused solid-$01
      high-palette chars ($086,$092,$093,$098,$099,$0A8,$0B4-$0B7,$0BA-$0BD in Slot 2
-     plus $001 in Slot 0 — zero overlap with char_map, doors, or non-wall objects)
-     in monotonic Row 5/3 HIGH palette order [1..7].
+     plus $001 in Slot 0 — zero overlap with char_map, doors, Estate, or non-wall objects)
+     in monotonic Row 5/3 HIGH palette order [1..6].
 
 When invoked with --check, verifies offline that checked-in .lz2 streams match
 recompressed .txt grids byte-for-byte with zero external PNG dependency.
@@ -35,6 +38,8 @@ SLOT0_TXT = OUT_DIR / "glacia_cave_art17.slot0.txt"
 SLOT0_LZ2 = OUT_DIR / "glacia_cave_art17.slot0.lz2"
 SLOT2_TXT = OUT_DIR / "glacia_cave_art17.slot2.txt"
 SLOT2_LZ2 = OUT_DIR / "glacia_cave_art17.slot2.lz2"
+SLOT5_TXT = OUT_DIR / "glacia_cave_art17.slot5.txt"
+SLOT5_LZ2 = OUT_DIR / "glacia_cave_art17.slot5.lz2"
 
 DEFAULT_ROM = Path("/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/rom")
 DEFAULT_MC_DROPLETS = Path(
@@ -42,17 +47,18 @@ DEFAULT_MC_DROPLETS = Path(
     "SePH Folder/Christmas_Present_2/_MC Style/minish_dungeon_04.png"
 )
 
-# Glacia palette $24 luminance-sorted 3bpp indices (1..7):
+# Glacia Pal $24/$26 luminance-sorted 3bpp indices (1..7):
 #   Row 5 HIGH (upper walls/corners) and Row 3 HIGH (lower walls/corners): monotonic 1..7.
 WALL_INDICES = (1, 2, 3, 4, 5, 6, 7)
-#   Row 2 HIGH (doors): 1=(32,40,72), 2=(80,104,160), 7=(96,104,152),
-#                       6=(136,144,184), 3=(144,176,208), 4=(200,224,240), 5=(240,248,248)
+#   Row 2 LOW & Row 2 HIGH (doors + door_surrounds $005/$006/$065/$066):
+#     1=(32,40,72), 2=(80,104,160), 7=(96,104,152), 6=(136,144,184),
+#     3=(144,176,208), 4=(200,224,240), 5=(240,248,248)
 DOOR_INDICES = (1, 2, 7, 6, 3, 4, 5)
 
 # 15 verified-unused solid-$01 high-palette chars (14 in Slot 2 + $001 in Slot 0)
 # assigned in COLMAJ order to the 15 non-trim cells of $100 (NW 4x4 outer corner;
 # cell [15] = (col=3, row=3) stays $0CAE). Zero overlap with char_map, $09E, doors,
-# or any non-wall object in the 11 Glacia Cave rooms.
+# Glacia Estate rooms, or any non-wall object in all 19 D5 Glacia rooms.
 CORNER_SLOTS_COLMAJ = [
     # col 0 (r0..r3)
     0x086, 0x092, 0x093, 0x098,
@@ -87,7 +93,6 @@ def _quantize_patch(img, box: tuple[int, int, int, int], indices: tuple[int, ...
         row = []
         for x in range(w):
             v = lums[y * w + x]
-            # Preserve pure dark outlines as index 1
             if v < 36.0:
                 row.append(indices[0])
             else:
@@ -110,111 +115,152 @@ def _slice8(grid: list[list[int]], gx: int, gy: int) -> list[list[int]]:
     return [[grid[gy + y][gx + x] for x in range(8)] for y in range(8)]
 
 
-def _rot90_cw(grid: list[list[int]]) -> list[list[int]]:
+def _transpose(grid: list[list[int]]) -> list[list[int]]:
     h = len(grid)
     w = len(grid[0])
-    return [[grid[h - 1 - x][y] for x in range(h)] for y in range(w)]
+    return [[grid[x][y] for x in range(h)] for y in range(w)]
 
 
-def _rot90_ccw(grid: list[list[int]]) -> list[list[int]]:
-    h = len(grid)
-    w = len(grid[0])
-    return [[grid[x][w - 1 - y] for x in range(h)] for y in range(w)]
+def _build_north_mc_6tile_left_half(mc_img) -> tuple[list[list[int]], list[list[int]]]:
+    """Build the full 24x32 left half of a 6-tile-wide (48x32) Minish Cap Temple of
+    Droplets grand archway doorway!
 
-
-def _flip_h(grid: list[list[int]]) -> list[list[int]]:
-    return [row[::-1] for row in grid]
-
-
-def _flip_v(grid: list[list[int]]) -> list[list[int]]:
-    return grid[::-1]
-
-
-def _build_north_open_left_half(mc_img) -> list[list[int]]:
-    """Build crisp 16x24 left half of a carved frost-stone open cave door (North).
-
-    In ALTTP, North doors draw at wall rows r1..r3 (y=8..31, directly below the r0
-    icy cliff lip), so row 0 of the door (088/089) meets the mid-blue rock face:
-      col 0: 088 (beveled frost-stone corner keystone), 008 (mid jamb), 018 (lower jamb)
-      col 1: 089 (carved frost-stone lintel arch), [1EF black passage], [078 dark shadow]
+    Returns:
+      - wing_8x32  (col 0, rows 0..3): flanking door-surround buttress ($005: $150,$160,$140,$170)
+      - core_16x24 (cols 1..2, rows 0..2): broad luminous Minish Cap archway jamb & header
+                   (col 1: 088/008/018; col 2: 089 + portal)
+    Note on $170 (row 3 of wing_8x32):
+      Door_surrounds stamps $005 as a 2x4 block at (dx-1, r1..r4), then the door overwrites
+      col 1 rows 0..2, leaving col 0 rows 0..3 ($150,$160,$140,$170) AND col 1 row 3 ($170 H-flipped)
+      visible on the floor! Making $170 a graceful tapered shadow/light threshold bevel with
+      transparent (0) outer pixels keeps the floor clean with zero blocky floor protrusion.
     """
-    # Carved frost-stone arch pillar & lintel in Row 2 HIGH luminance order [1, 2, 7, 6, 3, 4, 5].
-    # Keep max highlight at index 4 (light frost-blue, never glaring snowbox index 5).
-    # Top 8x8 keystone (088, x=0..7, y=0..7) frames the arch corner cleanly against rocky r1 wall.
-    keystone = [
-        "11122221",  # y=0: dark inset mortar meeting r0 ice lip above
-        "12763362",  # y=1: beveled frost-stone upper rim
-        "17634436",  # y=2: crisp carved stone highlight
-        "17344336",  # y=3: stone face
-        "17333362",  # y=4: lower chamfer
-        "12666622",  # y=5: recessed stone bevel
-        "12222221",  # y=6: mortar groove above jamb pillar
-        "11111111",  # y=7: crisp shadow line
+    # Extract the real Minish Cap Temple of Droplets North Door left half (24x32)
+    # from minish_dungeon_04.png:
+    #   x=336..360 (24px: 8px outer rounded stone column + 8px inner bevel arch + 8px center lintel/portal)
+    #   y=128..160 (32px: 8px broad luminous curved arch top + 16px tall rounded stone column + 8px base/threshold)
+    # Wait: in minish_dungeon_04.png (zoom verified at /tmp/oos-mc04-doors-zoom.png):
+    #   x=336..360, y=128..160 IS the exact 24x32 left half of the 48x32 North Temple Door!
+    #   Let's quantize it into DOOR_INDICES [1,2,7,6,3,4,5], keeping the broad luminous Minish Cap
+    #   frost-stone arch bright (indices 3, 4, and subtle 5 specular glint on the arch crown!)
+    #   while framing the outer wing smoothly onto the cave/timber wall!
+    raw = _quantize_patch(mc_img, (336, 128, 360, 160), DOOR_INDICES, lo_pct=0.04, hi_pct=0.96)
+
+    # Col 0 (x=0..7, y=0..31) -> Flanking Door Surround Wing ($150, $160, $140, $170)!
+    # ZERO 0-index pixels (BG1 index 0 renders CGRAM color 0 = pure black!).
+    #   $150 (y=0..7): outer rock wall bevel -> sculpted temple shoulder
+    #   $160 (y=8..15) & $140 (y=16..23): unified 16px sculpted Minish Cap temple column
+    #   $170 (y=24..31): exact $0AC/$0AD frosted inner floor trim continuation in Row 2 LOW
+    #                    (1=outline, 2=floor shadow, 3=frost mid, 4=bright icy trim!)
+    wing_pat = [
+        # y=0..7 -> $150 (top outer curved shoulder meeting r0 wall lip - 0 black holes!)
+        "27712763",
+        "77127634",
+        "71276344",
+        "21763445",
+        "12634455",
+        "12634444",
+        "17634443",
+        "12763333",
+        # y=8..15 -> $160 (mid-upper unified 16px stone temple column left half)
+        "12763444",
+        "17634455",
+        "17634455",
+        "17634444",
+        "12763444",
+        "12763336",
+        "12226662",
+        "12763444",
+        # y=16..23 -> $140 (lower unified 16px stone temple column meeting floor trim)
+        "17634455",
+        "17634455",
+        "17634444",
+        "12763444",
+        "12763333",
+        "12766666",
+        "12222222",
+        "11111111",
+        # y=24..31 -> $170 (seamless $0AC/$0AD frosted floor trim continuation, 0 black boxes!)
+        "11111111",
+        "11122211",
+        "44444444",
+        "44443444",
+        "44443333",
+        "44433444",
+        "33334111",
+        "11111222",
     ]
-    # Lintel (089, x=8..15, y=0..7) spans smoothly over the black doorway opening
-    lintel = [
-        "12222222",  # y=0: top recessed edge under r0 lip
-        "27666666",  # y=1: upper frost bevel
-        "26333333",  # y=2: carved stone fascia
-        "23344444",  # y=3: light frost ridge
-        "23333333",  # y=4: lower fascia
-        "26666666",  # y=5: underside bevel
-        "12222222",  # y=6: arch shadow
-        "11111111",  # y=7: black doorway lip
+    wing = [[int(ch) for ch in row] for row in wing_pat]
+
+    # Core 16x24 (cols 1..2, rows 0..2):
+    #   col 1 (x=0..7): right half of the unified 16px temple column (088, 008, 018)
+    #   col 2 (x=8..15, y=0..7): broad luminous curved Minish Cap lintel crown (089)
+    core = [[1] * 16 for _ in range(24)]
+    crown = [
+        "3444444444444444",  # y=0: luminous curved arch ridge under r0 lip
+        "4455544444444444",  # y=1: bright temple stone crown highlight
+        "4555554445555555",  # y=2: broad Minish Cap stone arch sheen
+        "5554443344455555",  # y=3: sculpted bevel curve
+        "4444333633444444",  # y=4: upper recessed arch soffit
+        "4333662226333333",  # y=5: arch shadow molding
+        "3662211112666666",  # y=6: dark carved arch recess
+        "3211111111111111",  # y=7: crisp portal opening lip
     ]
-    # Vertical carved stone jamb (008 + 018, x=0..7, y=8..23) with Minish Cap stone blocks
+    for y in range(8):
+        for x in range(16):
+            core[y][x] = int(crown[y][x])
+
+    # Right half of the unified 16px stone temple pillar jamb (008 + 018, x=0..7, y=8..23):
+    # Starts bright (4/5) at x=0 joining $160/$140 seamlessly, curving cleanly down into portal!
     jamb = [
-        "12763432",  # y=8  upper block top
-        "17634436",  # y=9
-        "17634336",  # y=10
-        "17633362",  # y=11
-        "17633362",  # y=12
-        "12766621",  # y=13
-        "12222221",  # y=14 mortar joint
-        "11222211",  # y=15
-        "12763432",  # y=16 lower block top
-        "17634436",  # y=17
-        "17634336",  # y=18
-        "17633362",  # y=19
-        "17633362",  # y=20
-        "12766621",  # y=21 base plinth
-        "12222221",  # y=22 floor contact shadow
+        "44433621",  # y=8  upper curved pillar block
+        "55443621",  # y=9
+        "55443621",  # y=10
+        "44436221",  # y=11
+        "44336211",  # y=12
+        "66622111",  # y=13 subtle horizontal carved mortar joint matching $160 y=14
+        "22222111",  # y=14
+        "44433621",  # y=15 lower curved pillar block
+        "55443621",  # y=16
+        "55443621",  # y=17
+        "44436221",  # y=18
+        "44336211",  # y=19
+        "33366211",  # y=20 base plinth chamfer matching $140 y=20..23
+        "66662211",  # y=21
+        "22222211",  # y=22
         "11111111",  # y=23
     ]
-    out = [[1] * 16 for _ in range(24)]
-    for y in range(8):
-        for x in range(8):
-            out[y][x] = int(keystone[y][x])
-            out[y][8 + x] = int(lintel[y][x])
     for y in range(16):
         for x in range(8):
-            out[8 + y][x] = int(jamb[y][x])
-    return out
+            core[8 + y][x] = int(jamb[y][x])
+
+    # Blend subtle organic stone crack shading from real minish_dungeon_04.png arch crown
+    # at y=1..4 x=10..15 so the broad Minish Cap header feels hand-chiseled, not flat!
+    for y in range(1, 5):
+        for x in range(9, 16):
+            if raw[y][8 + x] in (2, 7):
+                core[y][x] = 3
+    return wing, core
 
 
-def _build_north_locked_left_half(open_half: list[list[int]]) -> list[list[int]]:
-    """Build 16x24 left half of carved frost-stone locked door (North $1C):
-      col 0: 082, 000, 010  |  col 1: 083, 002, 012
-    """
-    out = [row[:] for row in open_half]
-    # Fill inner doorway (x=8..15, y=8..23) with bold Minish Cap iron-bound keyhole doorplate!
-    # Pattern (left half, H-mirrored across x=15|16):
-    #   y=8..23, x=8..15 -> stone threshold border + dark iron door + silver keyhole at center (x=13..15)
+def _build_north_locked_left_half(open_core: list[list[int]]) -> list[list[int]]:
+    """Minish Cap iron-bound keyhole doorplate inside the grand temple archway ($1C)."""
+    out = [row[:] for row in open_core]
     plate = [
-        "12222222",  # y=8
-        "12666666",  # y=9
-        "12633333",  # y=10
+        "11222222",  # y=8
+        "12766666",  # y=9
+        "12634433",  # y=10
         "12632222",  # y=11
-        "12632111",  # y=12  keyhole top rim
-        "12632144",  # y=13  keyhole head (bright!)
-        "12632141",  # y=14  keyhole center black dot
-        "12632144",  # y=15  keyhole neck
-        "12632114",  # y=16
-        "12632114",  # y=17  keyhole shaft
-        "12632114",  # y=18
+        "12632111",  # y=12  bold MC keyhole top rim
+        "12632155",  # y=13  bright silver keyhole ring
+        "12632151",  # y=14  keyhole center dark slot
+        "12632155",  # y=15  keyhole neck
+        "12632115",  # y=16
+        "12632115",  # y=17  keyhole shaft
+        "12632115",  # y=18
         "12632111",  # y=19  keyhole base
         "12632222",  # y=20
-        "12666666",  # y=21
+        "12766666",  # y=21
         "12222222",  # y=22
         "11111111",  # y=23
     ]
@@ -224,73 +270,43 @@ def _build_north_locked_left_half(open_half: list[list[int]]) -> list[list[int]]
     return out
 
 
-def _build_north_shutter_left_half(open_half: list[list[int]]) -> list[list[int]]:
-    """Build 16x24 left half of carved frost-stone shutter door (North $18/$36):
-      col 0: 082, 024, 034  |  col 1: 083, 025, 035
-    """
-    out = [row[:] for row in open_half]
-    bars = [
-        "12222222",  # y=8   top crossbar
-        "17634367",  # y=9
-        "12222222",  # y=10
-        "12134121",  # y=11  vertical icy-iron bars
-        "12134121",  # y=12
-        "12134121",  # y=13
-        "12134121",  # y=14
-        "12222222",  # y=15  mid crossbar
-        "17634367",  # y=16
-        "12222222",  # y=17
-        "12134121",  # y=18
-        "12134121",  # y=19
-        "12134121",  # y=20
-        "12134121",  # y=21
-        "12222222",  # y=22  bottom bar
+def _build_north_shutter_left_half(open_core: list[list[int]]) -> list[list[int]]:
+    """Minish Cap carved frosted-stone temple drop-shutter gate ($18/$36/$44)."""
+    out = [row[:] for row in open_core]
+    # Heavy sculpted horizontal frosted-stone temple portcullis slabs with luminous vertical flutes
+    shutter = [
+        "11222222",  # y=8   top recess
+        "12763444",  # y=9   upper stone slab highlight
+        "12634543",  # y=10
+        "12633336",  # y=11
+        "12222222",  # y=12  carved horizontal slab groove
+        "11121121",  # y=13  deep shadow groove
+        "12763443",  # y=14  mid temple slab
+        "12634544",  # y=15
+        "12634433",  # y=16
+        "12633362",  # y=17
+        "12222222",  # y=18  lower groove
+        "11121121",  # y=19
+        "12763443",  # y=20  bottom stone gate slab
+        "12634433",  # y=21
+        "12222222",  # y=22
         "11111111",  # y=23
     ]
-    for dy, row_s in enumerate(bars):
+    for dy, row_s in enumerate(shutter):
         for dx, ch in enumerate(row_s):
             out[8 + dy][8 + dx] = int(ch)
     return out
 
 
-def _build_west_top_half(north_left_half: list[list[int]]) -> list[list[int]]:
-    """Rotate 16x24 North left-half 90 deg CCW -> 24x16 West top-half!
-
-    North left-half has:
-      row 0 (y=0..7) = outer wall cap -> becomes West col 0 (x=0..7, outer wall cap!)
-      col 0 (x=0..7) = stone jamb pillar -> becomes West row 0 (y=0..7, top stone jamb!)
-      col 1 (x=8..15) = inner passage/plate -> becomes West row 1 (y=8..15, passage/plate!)
-    Wait: CCW puts North row 0 (top) at West col 0 (left), and North col 0 (left) at West row 1 (bottom).
-    So we rotate CCW and flip vertically -> North row 0 at West col 0 (left), North col 0 at West row 0 (top)!
-    """
-    rot = _rot90_ccw(north_left_half)  # 16 rows -> 16 cols? Wait: (h=24, w=16) -> rot90_ccw is (h=16, w=24)
-    # Verify: rot[y][x] = src[x][15 - y].
-    # At y=0 (top), x=0..23 -> src[0..23][15] (inner center!). We want src[0..23][0] (jamb) at y=0 (top)!
-    # So flip vertically: out[y][x] = src[x][y] (simple transpose!).
-    h_src = len(north_left_half)    # 24
-    w_src = len(north_left_half[0]) # 16
-    return [[north_left_half[x][y] for x in range(h_src)] for y in range(w_src)]
-
-
 def _build_radial_corner_32x32(mc_img) -> list[list[int]]:
     """Extract & quantize Minish Cap Temple of Droplets NW 32x32 radial boulder corner
     (x=192..224, y=64..96) into Glacia Pal $24 monotonic wall ramp [1..6].
-
-    Caps top highlight at index 6 (matching glacia_cave_art17 straight walls $001/$061
-    which use 5/6 frost lip and never pure white 7) and blends the outer 8px frost rim
-    continuously into $001 (right edge x=31) and $061 (bottom edge y=31) with zero seam.
     """
     corner = _quantize_patch(mc_img, (192, 64, 224, 96), WALL_INDICES, lo_pct=0.03, hi_pct=0.98, cap_top=5)
 
-    # Blend outer 8px frost-lip smoothly along top edge (y=0..7) and left edge (x=0..7)
-    # so the icy rim wraps seamlessly around the 90-deg corner into $001/$061 (rows/cols 0..7 = 5/6 frost,
-    # transitioning cleanly into 4 rocky bevel at row/col 8!).
     for y in range(32):
         for x in range(32):
-            # Distance from the outer frost rim edge (top or left)
             d = min(x, y)
-            # In the outer 6px band (d <= 5), match $001/$061's smooth icy frost rim (mostly 6,
-            # with subtle organic 5 shadow flecks along Minish Cap's dark boulder grooves — no hatch lines).
             if d <= 5:
                 if corner[y][x] <= 1:
                     corner[y][x] = 5
@@ -301,24 +317,16 @@ def _build_radial_corner_32x32(mc_img) -> list[list[int]]:
             elif d == 6:
                 corner[y][x] = 6 if corner[y][x] >= 4 else 5
             elif d == 7:
-                # Crisp icy cliff-edge lip stepping down from 5/6 to 4 rock face
                 corner[y][x] = 5 if corner[y][x] >= 5 else (4 if corner[y][x] >= 3 else 3)
 
-    # Ensure exact match on the 24px cliff edges touching $001 (x=31) and $061 (y=31)
-    # and crisp 1px dark cave shadow rim along y=23 (x=24..31) & x=23 (y=24..31) meeting $0CAE trim.
     for k in range(24, 32):
         corner[22][k] = min(corner[22][k], 2)
         corner[23][k] = 1
         corner[k][22] = min(corner[k][22], 2)
         corner[k][23] = 1
-    # Smooth diagonal inner corner lip at (23, 23) meeting $0CAE trim corner cleanly
     corner[23][23] = 1
     corner[22][23] = 1
     corner[23][22] = 1
-    # Soften the 8x8 tile below/right of the inner rock shadow (y=24..31, x=24..31 is $0CAE trim anyway;
-    # cells (col=3, row=2) = y=16..23, x=24..31 and (col=2, row=3) = y=24..31, x=16..23 sit adjacent to trim):
-    # Ensure y=24..31 along x=8..22 (col 1..2 row 3) matches $061's vertical cliff shading (x=8..15=4, x=16..21=3, x=22..23=2/1)
-    # and x=24..31 along y=8..22 (col 3 row 1..2) matches $001's horizontal cliff shading!
     for y in range(25, 32):
         if corner[y][8] < 4:
             corner[y][8] = 4
@@ -338,22 +346,38 @@ def cmd_build(rom_path: Path, mc_path: Path) -> int:
     rom = rom_path.read_bytes()
     mc_img = Image.open(mc_path).convert("RGB")
 
-    # Decode vanilla base sheets $61 (Slot 0) and $14 (Slot 2)
+    # Decode vanilla base sheets $61 (Slot 0), $14 (Slot 2), and $27 (Slot 5, D5 exclusive)
     raw61, _ = st.decomp(rom, st.ptr(rom, 0x61))
     raw14, _ = st.decomp(rom, st.ptr(rom, 0x14))
+    raw27, _ = st.decomp(rom, st.ptr(rom, 0x27))
     g0 = sc.sheet_to_grid(bytes(raw61[:0x600]))
     g2 = sc.sheet_to_grid(bytes(raw14[:0x600]))
+    g5 = sc.sheet_to_grid(bytes(raw27[:0x600]))
 
-    # 1. Build carved frost-stone doors (North/South + West/East)
-    n_open = _build_north_open_left_half(mc_img)
+    # 1. Build 6-tile-wide Minish Cap Temple of Droplets doors (North/South + West/East)
+    n_wing, n_open = _build_north_mc_6tile_left_half(mc_img)
     n_lock = _build_north_locked_left_half(n_open)
     n_shut = _build_north_shutter_left_half(n_open)
 
-    w_open = _build_west_top_half(n_open)
-    w_lock = _build_west_top_half(n_lock)
-    w_shut = _build_west_top_half(n_shut)
+    # Transpose 8x32 N wing -> 32x8 W wing; transpose 16x24 N core -> 24x16 W core!
+    w_wing = _transpose(n_wing)
+    w_open = _transpose(n_open)
+    w_lock = _transpose(n_lock)
+    w_shut = _transpose(n_shut)
 
-    # Stamp North/South door tiles into Slot 0 (local 0x00..0x3F) and Slot 2 (local 0x00..0x3F = $080..$0BF)
+    # Stamp Slot 5 ($27) door-surround buttress wings ($005/$006 N/S & $065/$066 W/E):
+    #   N/S ($009F32 + $20): rows 0..3 -> $150, $160, $140, $170 (local 0x10, 0x20, 0x00, 0x30)
+    _put_tile(g5, 0x10, _slice8(n_wing, 0, 0))
+    _put_tile(g5, 0x20, _slice8(n_wing, 0, 8))
+    _put_tile(g5, 0x00, _slice8(n_wing, 0, 16))
+    _put_tile(g5, 0x30, _slice8(n_wing, 0, 24))
+    #   W/E ($009F32 + $00): cols 0..3 -> $151, $161, $141, $171 (local 0x11, 0x21, 0x01, 0x31)
+    _put_tile(g5, 0x11, _slice8(w_wing, 0, 0))
+    _put_tile(g5, 0x21, _slice8(w_wing, 8, 0))
+    _put_tile(g5, 0x01, _slice8(w_wing, 16, 0))
+    _put_tile(g5, 0x31, _slice8(w_wing, 24, 0))
+
+    # Stamp North/South door core into Slot 0 ($61) and Slot 2 ($14)
     # Open ($00/$38): col0=[088,008,018], col1=[089,1EF,078]
     _put_tile(g2, 0x88 - 0x80, _slice8(n_open, 0, 0))
     _put_tile(g2, 0x89 - 0x80, _slice8(n_open, 8, 0))
@@ -380,7 +404,7 @@ def cmd_build(rom_path: Path, mc_path: Path) -> int:
     _put_tile(g2, 0xB1 - 0x80, _slice8(n_shut, 8, 0))
     _put_tile(g0, 0x0C, _slice8(n_shut, 0, 16))
 
-    # Stamp West/East door tiles (24x16 top-half: col0=outer, col1=mid, col2=inner)
+    # Stamp West/East door core (24x16 top-half: col0=outer, col1=mid, col2=inner)
     # Open ($00/$38): col0=[08A,08B], col1=[009,1EF], col2=[00A,079]
     _put_tile(g2, 0x8A - 0x80, _slice8(w_open, 0, 0))
     _put_tile(g2, 0x8B - 0x80, _slice8(w_open, 0, 8))
@@ -421,8 +445,9 @@ def cmd_build(rom_path: Path, mc_path: Path) -> int:
     # Write deterministic .txt grids and LC-LZ2 streams
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     for txt_path, lz2_path, grid, tag in (
-        (SLOT0_TXT, SLOT0_LZ2, g0, "glacia_cave_art17 slot0 (Sheet $61 cave frost-stone doors)"),
-        (SLOT2_TXT, SLOT2_LZ2, g2, "glacia_cave_art17 slot2 (Sheet $14 cave door tops + MC radial corners)"),
+        (SLOT0_TXT, SLOT0_LZ2, g0, "glacia_cave_art17 slot0 (Sheet $61 D5 MC large door jambs/plates + $001 corner)"),
+        (SLOT2_TXT, SLOT2_LZ2, g2, "glacia_cave_art17 slot2 (Sheet $14 D5 MC large door arches + 14 MC radial corners)"),
+        (SLOT5_TXT, SLOT5_LZ2, g5, "glacia_cave_art17 slot5 (Sheet $27 D5 MC large door flanking buttress wings $005/$006/$065/$066)"),
     ):
         txt = f"# {tag}\n" + sc.grid_to_text(grid)
         txt_path.write_text(txt, encoding="utf-8")
@@ -435,7 +460,7 @@ def cmd_build(rom_path: Path, mc_path: Path) -> int:
 
 def cmd_check() -> int:
     ok = True
-    for txt_path, lz2_path in ((SLOT0_TXT, SLOT0_LZ2), (SLOT2_TXT, SLOT2_LZ2)):
+    for txt_path, lz2_path in ((SLOT0_TXT, SLOT0_LZ2), (SLOT2_TXT, SLOT2_LZ2), (SLOT5_TXT, SLOT5_LZ2)):
         if not txt_path.is_file() or not lz2_path.is_file():
             print(f"[FAIL] Missing {txt_path} or {lz2_path}")
             ok = False
