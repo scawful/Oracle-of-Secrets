@@ -188,16 +188,9 @@ def paint_spans(g: Grid, y_row: int, segments: Sequence[tuple[int, int, str]]) -
 #   Tile windows: (0,12), (16,12), (32,12), (40,0) -> exact 4 x 16x16 = 512 B!
 #   - Rows 0..12 in x=0..39 are empty so -1px wave-bob NEVER clips at y=12.
 #   - Rows 16..27 in x=48..55 are empty (open water under overhanging dragon jaw).
-#   - Sleek Joshr_691-inspired Wind Waker King of Red Lions silhouette with crisp
-#     Minish Cap / ALTTP dark mahogany-crimson (`k`) outlining:
-#       * Flowing crimson-and-gold lion-tail rudder sweeping behind stern (x=0..9, y=19..25)
-#       * Curled crimson stern scroll + tiller (x=7..14, y=15..20)
-#       * Low, graceful curved red skiff hull with dipping ivory gunwale (x=11..44, y=16..25)
-#       * Pointed upward-sweeping crimson prow flare (x=42..46, y=16..20)
-#       * Slender curving diagonal red-and-white striped neck (x=40..45, y=9..16)
-#       * Forward-jutting expressive dragon head (x=40..55, y=1..11): tall sweeping golden
-#         horns, twin golden back-mane tufts, fluffy ivory lion-mane cheek ruff, crimson
-#         snout bridge, round golden nose ball, and sharp crimson open lower jaw!
+#   - Hybrid V3.6: V3.5's expressive Joshr-inspired forward-jutting Wind Waker dragon
+#     head + slender curving red/white striped neck (y=1..13) grafted seamlessly onto
+#     V3.4's compact, sturdy ALTTP/MC-scale red skiff hull & gold stern scroll (y=14..25)!
 SIDE_HULL_BASE = [
     # 0         1         2         3         4         5
     # 01234567890123456789012345678901234567890123456789012345
@@ -214,19 +207,19 @@ SIDE_HULL_BASE = [
     ".........................................kwwrrwwkrrrk...",  # 10 RED/WHITE STRIPED NECK + sharp red jaw!
     ".........................................krrk.kkkrrk....",  # 11 SLENDER NECK + wide air gap under chin!
     ".........................................kwwk....kk.....",  # 12 crisp white neck stripe (slender!)
-    ".........................................krrrk..........",  # 13 neck curves gracefully into prow!
-    ".........kkkk..........................krrwwk..kk.......",  # 14 stern tiller + bow sweep + prow tip!
-    ".......kkrrrk.kkkk...................kkrrrrwkkkrk.......",  # 15 curled stern scroll + upward prow flare!
-    "......krrkkwwwwwwkkkkkkkkkkkkkkkkkkkkwwwwwwrrrrk........",  # 16 stern curl + sweeping white gunwale + prow!
-    "......krrkwsssssswwwwwwwwwwwwwwwwwwwssssssrrrrk.........",  # 17 sleek low-slung gunwale dip + curved bow!
-    ".......krrkrrrrrrsssssssssssssssssssrrrrrrrrrk..........",  # 18 sleek crimson upper hull strake!
-    "..kk...krrrkkkkkkkkrrrrrrrrrrrrrrrrrrrrrrrrrrrrk........",  # 19 lion-tail tip + stern scroll base + hull
-    ".kggkk..krrrrrrkrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrk.........",  # 20 golden tail crest sweeping from stern!
-    "kgggggkkkrrrrrrdrrrrddddrrrrrrrrrrrrrrrrddrrrk..........",  # 21 flowing gold & crimson lion-tail rudder!
-    ".krrggggkrrrrrrdrrrddddddddddddddddddddddrrrk...........",  # 22 sculpted lower hull curve!
-    "..krrrrgkkrrrrkdddddddddddddddddddddddddddkk............",  # 23 crimson lion-tail belly + deep keel!
-    "...krrrrrkkddkddddddddddddddddddddddddddkk..............",  # 24 curved rocker keel!
-    "....kkkkkk.kkkkkkkkkkkkkkkkkkkkkkkkkkkkk................",  # 25 sleek waterline silhouette!
+    "....kkk..................................krrrk..........",  # 13 stern peak + slender neck sweeps into bow!
+    "...kggwk..kkk.........................kkrrrrrrk.........",  # 14 compact stern gold trim + tiller + bow sheer
+    "...kwwwkkkdddkkkkkkkkkkkkkkkkkkkkkkkkkdddddwwwrk........",  # 15 curved far rim + compact sweeping bow rim
+    "....kwwwwwwwddddddddddddddddddddddddwwwwwwssrrk.........",  # 16 compact graceful curved ivory gunwale!
+    ".....ksssssswwwwwwwwwwwwwwwwwwwwwwwwsssssrrrrk..........",  # 17 midship sheer dip + gunwale bevel
+    ".....krrrrrrssssssssssssssssssssssssrrrrrrrrrk..........",  # 18 bright crimson upper strake
+    "....kkrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrk...........",  # 19 sculpted compact wooden hull side
+    "..kkggkrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrk...........",  # 20 compact curled gold stern scroll
+    ".kggggkkrrrddrrrrrrrrrrrrrrrrrrrrrrrrddrrrrk............",  # 21 subtle plank shading
+    ".kgggkk.krrrrddddddddddddddddddddddddrrrrrk.............",  # 22 curved lower hull belly
+    "..kkkk..kddddddddddddddddddddddddddddddddk..............",  # 23 deep keel shade
+    ".........kkddddddddddddddddddddddddddddkk...............",  # 24 gentle curved rocker keel
+    "...........kkkkkkkkkkkkkkkkkkkkkkkkkkkk.................",  # 25 sleek compact waterline keel
     "........................................................",  # 26 waterline foam row
     "........................................................",  # 27 waterline wake row
 ]
@@ -283,19 +276,16 @@ def build_side_hulls() -> dict[str, Grid]:
 # DOWN HULL (24 x 42, facing South):
 #   Tile windows: (4,0), (0,13), (8,13), (4,26) -> exact 4 x 16x16 = 512 B!
 #   - Rows 0..13 and 29..41 stay strictly inside x=4..19 (zero clip on -1px bob!).
-#   - Joshr_691-inspired sleek tapered silhouette with lush golden lion-tail rudder
-#     peeking at stern, curved ivory gunwale collar, slender striped neck, and big
-#     expressive Wind Waker dragon head (tall golden horns, fluffy white cheek mane,
-#     crimson forehead, bold round golden nose ball, and sharp crimson lower jaw)!
+#   - Restored compact V3.4 skiff body & stern scroll with sculpted dragon prow!
 DOWN_HULL_BASE = [
     # 0         1         2
     # 012345678901234567890123
     "........................",  # 00 (bob headroom)
-    ".........kkkkkk.........",  # 01 flowing golden lion-tail tip!
-    "........krrggrrk........",  # 02 crimson-bordered gold lion tail
-    "........kggggggk........",  # 03 lush gold rudder crest
-    ".......kkwwwwwwkk.......",  # 04 curved ivory stern rim
-    "......kwwrrrrrrwwk......",  # 05 stern bench highlight
+    "........................",  # 01
+    "..........kkkk..........",  # 02 stern tip
+    ".........kggggk.........",  # 03 gold stern scroll/rudder
+    "........kkwwwwkk........",  # 04 curved ivory stern rim
+    ".......kwwrrrrwwk.......",  # 05 stern bench highlight
     "......kwwddddddwwk......",  # 06 rear cockpit shadow
     ".....kwwddkkkkddwwk.....",  # 07 stern seating thwart edge
     ".....kwddrrrrrrddwk.....",  # 08 wooden stern bench
@@ -313,23 +303,23 @@ DOWN_HULL_BASE = [
     "..krrswddddddddddwsrrk..",  # 20
     "..krrswddrrrrrrddwsrrk..",  # 21 forward mast-step thwart!
     "..krrswddrrkkrrddwsrrk..",  # 22 center mast step socket
-    "..kkggkrrwwwwwwrrkggkk..",  # 23 curved fluffy ivory bow collar + horn tips!
-    "..kgggkrrwddddwrrkgggk..",  # 24 tall sweeping golden Viking horns!
-    "..kgggkrrwwwwwwrrkgggk..",  # 25 slender red/white striped neck collar
-    "...kggkrrrrrrrrrrkggk...",  # 26 golden horn bases + rich crimson crown
-    "...kkggkwwrrrrwwkggkk...",  # 27 crimson brow + golden ear fins + white ruff
-    "....kwwwrrrrrrrrwwwk....",  # 28 BIG crimson dragon face + fluffy white cheek mane!
-    "....kwwwkgrrrrgkwwwk....",  # 29 bright golden eyes + fluffy white lion cheeks!
-    "....ksswwrrrrrrwwssk....",  # 30 rich red muzzle + sculpted white mane ruff!
-    "....kwwwrrggggrrwwwk....",  # 31 BOLD ROUND GOLDEN NOSE BALL!
-    "....kkswrrggggrrwskk....",  # 32 golden nose ball + white chin tufts
-    ".....kwwkkkkkkkkwwk.....",  # 33 crisp dark open dragon mouth!
-    ".....kssrrrrrrrrssk.....",  # 34 sharp vivid crimson lower jaw!
-    "......krrrrrrrrrrk......",  # 35 crimson jaw tip
-    ".......krrrrrrrrk.......",  # 36 tapered crimson prow breastplate!
-    "........krrrrrrk........",  # 37
+    "..krrswddkkkkkkddwsrrk..",  # 23 forward deck beam
+    "..kkggkrrwddddwrrkggkk..",  # 24 LONGER sweeping golden antennas/horns!
+    "...kgggkrrwwwwrrkgggk...",  # 25 tall golden horns + striped neck collar
+    "...kgggkrrrrrrrrkgggk...",  # 26 taller thicker horns + rich crimson brow
+    "...kkggkwwrrrrwwkggkk...",  # 27 crimson crown + golden horn bases
+    "....kwwrrrrkrrrrrwwk....",  # 28 BIGGER crimson face + white outer mane!
+    "....kwwrkgrrrrgrkwwk....",  # 29 bold golden eyes in rich crimson face!
+    "....kswwrrrrrrrrwwsk....",  # 30 rich red dragon cheeks + white lion ruff
+    "....kwwwrrggggrrwwwk....",  # 31 bold golden snout bridge + red nose!
+    "....ksswggggggggwssk....",  # 32 wide iconic golden dragon snout!
+    "....kkwwkkkkkkkkwwkk....",  # 33 bold open dark dragon mouth + white ruff
+    ".....kssrrrrrrrrssk.....",  # 34 BIG vivid crimson lower jaw!
+    ".....kwwrrrrrrrrwwk.....",  # 35 bold crimson jaw + white chin tufts
+    "......krrrrrrrrrrk......",  # 36 fuller crimson chin
+    ".......krrrrrrrrk.......",  # 37 crimson prow stem
     "........kkddddkk........",  # 38 waterline prow keel
-    ".........kkkkkk.........",  # 39 prow tip
+    ".........kkkkkk.........",  # 39 wider prow tip
     "........................",  # 40 water ripple row
     "........................",  # 41 water wake row
 ]
@@ -381,26 +371,24 @@ def build_down_hulls() -> dict[str, Grid]:
 
 # UP HULL (24 x 42, facing North):
 #   Tile windows: (4,0), (0,13), (8,13), (4,26) -> exact 4 x 16x16 = 512 B!
-#   - Joshr_691-inspired back view: expressive dragon head atop slender red/white
-#     striped neck, curved fluffy ivory bow collar, sleek tapered crimson skiff,
-#     and lush flame-shaped crimson-and-gold lion-tail rudder sweeping astern!
+#   - Restored compact V3.4 back view with slender striped neck & compact gold rudder!
 UP_HULL_BASE = [
     # 0         1         2
     # 012345678901234567890123
     "........................",  # 00 (bob headroom)
-    "....kkk..........kkk....",  # 01 tall curving twin gold Viking horns!
-    "....kggk........kggk....",  # 02
-    "....kgggkrrrrrrkgggk....",  # 03 horns meet rich crimson crown!
-    "....kggkrrrrrrrrkggk....",  # 04 fuller head + golden ear fins
-    "....kwwwrrkggkrrwwwk....",  # 05 fluffy white mane ears + gold dorsal crest
-    "....ksswrrkggkrrwssk....",  # 06
-    "....kkksswkggkwsskkk....",  # 07 clean neck taper beneath head!
-    "........krkggkrk........",  # 08 SLENDER VISIBLE RED/WHITE STRIPED NECK!
-    "........kwkggkwk........",  # 09 white neck stripe (open water sides!)
+    "....kkk..........kkk....",  # 01 LONGER wide twin curving gold antennas!
+    "....kggk........kggk....",  # 02 tall sweeping twin horns
+    "....kgggkrrrrrrkgggk....",  # 03 horns meet rich crimson dragon crown!
+    "....kggkrrrrrrrrkggk....",  # 04 BIGGER crimson head + fuller horns
+    "....kwwrrrkggkrrrwwk....",  # 05 richer red head + flared white mane cheeks
+    "....ksswrrkggkrrwssk....",  # 06 flared white mane ears + gold dorsal crest
+    "....kkksswkggkwsskkk....",  # 07 neck tapers cleanly beneath larger head!
+    "........krkggkrk........",  # 08 SLENDER VISIBLE RED/WHITE NECK + gold dorsal mane!
+    "........kwkggkwk........",  # 09 white collar stripe on neck (open water sides!)
     "........krkggkrk........",  # 10 red neck stripe
-    "......kkwwwwwwwwkk......",  # 11 flared curved ivory lion-mane bow collar!
-    ".....krrwwddddwwrrk.....",  # 12 forward bow sheer
-    "....krrwddddddddwrrk....",  # 13 (stays in x=4..19 for -1 bob)
+    ".......kwwrrrrwwk.......",  # 11 neck flares cleanly into ivory bow collar
+    "......krrwddddwrrk......",  # 12 forward bow sheer
+    "....kkrrwddddddwrrkk....",  # 13 (stays in x=4..19 for -1 bob)
     "...krrwddrrrrrrddwrrk...",  # 14 forward mast-step thwart
     "..krrswddrrkkrrddwsrrk..",  # 15 center mast socket (20px beam)
     "..krrswddkkkkkkddwsrrk..",  # 16
@@ -417,15 +405,15 @@ UP_HULL_BASE = [
     "....krwddddddddddwrk....",  # 27
     "....krwddddddddddwrk....",  # 28
     "....krwddrrrrrrddwrk....",  # 29 stern shelf
-    ".....kwwddddddddwwk.....",  # 30
-    ".....krrwwwwwwwwrrk.....",  # 31 curved ivory stern collar!
-    "......krrrrrrrrrrk......",  # 32 flared crimson stern hips
-    ".......krrddddrrk.......",  # 33 stern scroll base
-    "........krrggrrk........",  # 34 LUSH JOSHR-STYLE LION-TAIL RUDDER!
-    ".......krrggggrrk.......",  # 35 broad flame-shaped gold/crimson tail!
-    ".......krggggggrk.......",  # 36 glowing golden tail plume!
-    "........krggggrk........",  # 37
-    ".........krrrrk.........",  # 38 crimson tail tip!
+    ".....kwddddddddddwk.....",  # 30
+    ".....kwwddddddddwwk.....",  # 31 rear cockpit rail
+    "......kwwrrrrrrwwk......",  # 32
+    "......krrwwwwwwrrk......",  # 33 curved ivory stern transom
+    ".......krrrrrrrrk.......",  # 34 crimson stern hull
+    ".......kddddddddk.......",  # 35 waterline stern shade
+    "........kkggggkk........",  # 36 scrolled golden rudder base
+    ".........kggggk.........",  # 37 golden rudder fin
+    "..........kggk..........",  # 38 rudder tip
     "..........kkkk..........",  # 39
     "........................",  # 40 wake row
     "........................",  # 41 wake row
