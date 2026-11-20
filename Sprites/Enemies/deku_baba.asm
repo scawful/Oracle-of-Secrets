@@ -23,16 +23,18 @@
 ;         5 = Recovery / Punish Window (24f cooldown before next strike/burrow)
 ;   1 = Sprite_DekuStickDrop (Bouncing Deku Stick Pickup):
 ;       Spawned automatically on first frame of Subtype 0 death (SprState == $06).
-;       Uses resident Page-0 Deku Stick tile $1A (SP1 $32) + Sprite_DrawShadow
-;       (0 extra VRAM). Pops up with parabolic Z-bounce; Link touch or Boomerang
-;       ($0C4A == $05) adds +1 to DekuSticks ($7EF395, cap $0A) + SFX3.$0B!
+;       Uses dedicated 16x16 Page-1 Wooden Deku Stick tile $AC (SP1 $33) +
+;       Sprite_DrawShadow (streamed in Stage 4 at $5AC0/$5BC0, 0 extra stages!).
+;       Pops up with parabolic Z-bounce; Link touch or Boomerang ($0C4A == $05)
+;       adds +1 to DekuSticks ($7EF395, cap $0A) + SFX3.$0B!
 ;
 ; VRAM (4-stage NMI DMA <= 256 B/frame, tail-called from DekuLeaf_NmiUpload
 ; in Bank $32 — 0 bytes in Bank $2B, 4-cycle fast exit when idle/resident):
 ;   Stage 1 ($80 -> $81, 256 B): $5840/$5940 ($84 Kalyxo Bush)  & $5860/$5960 ($86 Bud)
 ;   Stage 2 ($81 -> $82, 256 B): $5880/$5980 ($88 Front Idle)   & $58A0/$59A0 ($8A Front Chomp)
 ;   Stage 3 ($82 -> $83, 256 B): $58C0/$59C0 ($8C Side Idle)    & $58E0/$59E0 ($8E Side Chomp)
-;   Stage 4 ($83 -> $01, 128 B): $5AA0/$5BA0 ($AA/$AB Chins + $BA/$BB Stems)
+;   Stage 4 ($83 -> $01, 256 B): $5AA0/$5BA0 ($AA/$AB Chins + $BA/$BB Stems) &
+;                                $5AC0/$5BC0 ($AC 16x16 Wooden Deku Stick w/ Leaf)
 ; Zero VRAM overlap with Deku Flower ($80/$82/$A0/$A2), Magic Bean ($A4/$A6/$A8),
 ; Night Poe ($EC/$EE), Lyra Sea ($C8/$CA/$E8/$EA), Pig Moblin ($C0-$CE/$E0-$E6),
 ; Whirlpool ($C4/$C6/$E4/$E6), or Epona ($5000-$51FF).
@@ -97,8 +99,9 @@ Sprite_DekuBaba_Prep:
   RTL
 
 .prep_stick
-  ; --- Subtype 1: Bouncing Deku Stick Pickup (Page-0 resident $1A, 0 VRAM) ---
+  ; --- Subtype 1: Bouncing Deku Stick Pickup (Page-1 $AC wooden stick w/ leaf) ---
   JSR DekuBaba_InitStickSlot
+  JSR DekuBaba_EnsureVram
   PLB
   RTL
 }
@@ -507,6 +510,7 @@ DekuBaba_CheckHeadDamageToPlayer:
 ; ------------------------------------------------------------------------------
 DekuBaba_StickMain:
 {
+  JSR DekuBaba_EnsureVram
   ; Parabolic Z-height bounce updated every 2 frames
   LDA.b $1A : AND.b #$01 : BNE .check_timer
   LDA.w SprHeight, X : ORA.w SprMiscB, X : BEQ .check_timer
@@ -792,10 +796,12 @@ Sprite_DekuBaba_Draw:
   JMP DekuBaba_EmitPiece
 }
 
-; Draw Subtype 1 Bouncing Deku Stick pickup (resident Page-0 tile $1A, SP1 $32)
-; plus Sprite_DrawShadow (preserves DP $00-$05 from Sprite_PrepOamCoord!).
+; Draw Subtype 1 Bouncing Deku Stick pickup (dedicated 16x16 Page-1 wooden stick
+; tile $AC, SP1 $33) plus Sprite_DrawShadow (preserves DP $00-$05 from PrepOamCoord!).
 DekuBaba_DrawStick:
 {
+  ; Never flash unuploaded VRAM if spawned standalone before Stage 4 completes
+  LDA.l DekuBaba_VramState : CMP.b #$01 : BNE .skip
   ; Blink during final 60 frames of phase 1 before despawn
   LDA.w SprMiscC, X : BEQ .vis
   LDA.w SprTimerA, X : CMP.b #$3C : BCS .vis
@@ -820,11 +826,11 @@ DekuBaba_DrawStick:
   SEP #$20
 
   LDY.b #$00
-  LDA.b #$32 : STA.b $0A ; Priority 3, SP1 ($02), Page 0 ($00)
-  LDA.b #$1A : STA.b $0B ; Resident Page-0 diagonal Deku Stick tile
-  LDA.b #$04 : STA.b $0C ; centered in 16x16 cell
-  LDA.b #$04 : STA.b $0D
-  STZ.b $0E              ; 8x8
+  LDA.b #$39 : STA.b $0A ; Priority 3, SP4 ($08), Page 1 ($01) -> authentic brown wood + green leaf!
+  LDA.b #$AC : STA.b $0B ; Dedicated 16x16 Wooden Deku Stick w/ Green Leaf ($5AC0/$5BC0)
+  STZ.b $0C              ; aligned cleanly in 16x16 cell
+  STZ.b $0D
+  LDA.b #$02 : STA.b $0E ; 16x16
   JSR DekuBaba_EmitPiece
 
   JSL Sprite_DrawShadow
@@ -967,9 +973,11 @@ DekuBaba_NmiUpload:
   BRA .restore
 
 .stage4
-  ; --- Stage 4 ($83 -> $01, 128 B): Jaw Chins ($AA/$AB) + Stems ($BA/$BB) ---
+  ; --- Stage 4 ($83 -> $01, 256 B): Chins/Stems ($AA) + Wooden Deku Stick ($AC) ---
   LDX.w #$5AA0 : LDY.w #DekuBaba_GfxStart+$0300 : JSR .dma_row
   LDX.w #$5BA0 : LDY.w #DekuBaba_GfxStart+$0340 : JSR .dma_row
+  LDX.w #$5AC0 : LDY.w #DekuBaba_GfxStart+$0380 : JSR .dma_row
+  LDX.w #$5BC0 : LDY.w #DekuBaba_GfxStart+$03C0 : JSR .dma_row
   LDA.b #$01 : STA.l DekuBaba_VramState
 
 .restore
@@ -990,13 +998,13 @@ DekuBaba_NmiUpload:
   RTS
 }
 
-; 896 bytes = 7 x 16x16 blocks (Kalyxo Bush SP1 + Minish Cap Heads SP4 + Chins/Stems).
+; 1024 bytes = 8 x 16x16 blocks (Kalyxo Bush SP1 + Minish Cap Heads SP4 + Chins/Stems + Deku Stick SP1).
 ; Generated & verified by Scripts/Generate/build_deku_baba_art.py.
 DekuBaba_GfxStart:
   incbin "Data/graphics/enemies/deku_baba.4bpp"
 DekuBaba_GfxEnd:
 
-assert DekuBaba_GfxEnd-DekuBaba_GfxStart == $0380, "Deku Baba GFX must be 896 bytes (7 x 16x16)"
+assert DekuBaba_GfxEnd-DekuBaba_GfxStart == $0400, "Deku Baba GFX must be 1024 bytes (8 x 16x16)"
 assert (DekuBaba_GfxStart>>16) == ((DekuBaba_GfxEnd-1)>>16), "Deku Baba DMA source crossed bank"
 
 DekuBaba_CodeEnd:

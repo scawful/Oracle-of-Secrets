@@ -394,12 +394,12 @@ class CompiledDekuBabaTests(unittest.TestCase):
 
     def test_art_binary_matches_generator_and_check_cli(self):
         expected = baba_art.build_4bpp_bytes()
-        self.assertEqual(len(expected), 896)
+        self.assertEqual(len(expected), 1024)
         actual = (ROOT / "Data/graphics/enemies/deku_baba.4bpp").read_bytes()
         self.assertEqual(actual, expected)
-        # All 7 blocks must be distinct
-        blocks = [expected[i * 128:(i + 1) * 128] for i in range(7)]
-        self.assertEqual(len(set(blocks)), 7)
+        # All 8 blocks must be distinct
+        blocks = [expected[i * 128:(i + 1) * 128] for i in range(8)]
+        self.assertEqual(len(set(blocks)), 8)
         # Verify CLI --check passes
         res = subprocess.run(
             [sys.executable, str(ROOT / "Scripts/Generate/build_deku_baba_art.py"), "--check"],
@@ -437,6 +437,8 @@ class CompiledDekuBabaTests(unittest.TestCase):
 
         # Subtype 1 (Bouncing Deku Stick pickup)
         h.reset()
+        h.put(0x001B, 0x00)
+        h.put(0x008A, 0xA8)
         h.set_spr(SPR_SUBTYPE, 1, slot=3)
         h.call("Sprite_DekuBaba_Prep", slot=3)
         self.assertEqual(h.spr(SPR_SUBTYPE, 3), 1)
@@ -446,7 +448,7 @@ class CompiledDekuBabaTests(unittest.TestCase):
         self.assertEqual(h.spr(SPR_BULLETPROOF, 3), 0xFF)
         self.assertEqual(h.spr(SPR_HEIGHT, 3), 6)
         self.assertEqual(h.spr(SPR_TIMERA, 3), 0xFF)
-        self.assertEqual(h.get(BABA_VRAM_STATE), 0x00, "Stick drop needs 0 VRAM DMA")
+        self.assertEqual(h.get(BABA_VRAM_STATE), 0x80, "Standalone stick drop arms Page-1 $AC VRAM stream")
 
     def test_4stage_nmi_upload_chain_and_dma_safety(self):
         expected_gfx = baba_art.build_4bpp_bytes()
@@ -472,7 +474,7 @@ class CompiledDekuBabaTests(unittest.TestCase):
             (0x81, [(0x5840, 64), (0x5940, 64), (0x5860, 64), (0x5960, 64)]),
             (0x82, [(0x5880, 64), (0x5980, 64), (0x58A0, 64), (0x59A0, 64)]),
             (0x83, [(0x58C0, 64), (0x59C0, 64), (0x58E0, 64), (0x59E0, 64)]),
-            (0x01, [(0x5AA0, 64), (0x5BA0, 64)]),
+            (0x01, [(0x5AA0, 64), (0x5BA0, 64), (0x5AC0, 64), (0x5BC0, 64)]),
         ]
         streamed = bytearray()
         for next_state, exp_addrs in expected_stages:
@@ -694,11 +696,12 @@ class CompiledDekuBabaTests(unittest.TestCase):
         self.assertEqual(h.spr(SPR_HEIGHT, 1), 10)
         self.assertEqual(h.spr(SPR_MISCB, 1), 3)
 
-        # Draw Subtype 1: resident Page-0 $1A (SP1 $32, 8x8) + Sprite_DrawShadow with DP $00-$05 intact
+        # Draw Subtype 1: dedicated Page-1 16x16 wooden stick $AC (SP4 $39) + Sprite_DrawShadow with DP $00-$05 intact
+        h.put(BABA_VRAM_STATE, 0x01)
         h.clear_oam()
         h.call("Sprite_DekuBaba_Draw", slot=1, long=False)
         slot0 = h.read_oam(1)[0]
-        self.assertEqual(slot0, (128 + 4, 112 - 10 + 4, 0x1A, 0x32, 0x00))
+        self.assertEqual(slot0, (128, 112 - 10, 0xAC, 0x39, 0x02))
         self.assertEqual(h.shadow_dp, (128, 0x28))
 
         # Link touches stick -> DekuSticks ($7EF395) increments 0 -> 1, SFX3.$0B, SprState cleared

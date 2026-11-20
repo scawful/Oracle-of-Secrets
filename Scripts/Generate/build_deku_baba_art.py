@@ -2,7 +2,7 @@
 """Generate or verify the 4BPP Minish Cap Deku Baba enemy art (Sprite $86).
 
 Output:
-  Data/graphics/enemies/deku_baba.4bpp (896 bytes = $0380 = 7 x 16x16 blocks)
+  Data/graphics/enemies/deku_baba.4bpp (1024 bytes = $0400 = 8 x 16x16 blocks)
 
 Each 128-byte block is stored in SNES 16x16 OBJ row-major DMA order:
   +$00..$3F (64 B): Top 8x8 tile pair (TL 32B + TR 32B)
@@ -18,21 +18,21 @@ Block map (streamed during VBlank by DekuBaba_NmiUpload in Bank $32, <= 256B/fra
   Stage 3 ($82 -> $83, 256 B):
     4 (+$200): Side Idle Head (R/L*) -> VRAM $58C0/$59C0 (CHR $8C, SP4 $29/$69)
     5 (+$280): Side Chomp Upper(R/L*)-> VRAM $58E0/$59E0 (CHR $8E, SP4 $29/$69)
-  Stage 4 ($83 -> $01, 128 B):
+  Stage 4 ($83 -> $01, 256 B):
     6 (+$300): Utility 4 x 8x8 Block -> VRAM $5AA0/$5BA0 (CHR $AA/$AB/$BA/$BB):
       - $AA (TL 8x8, SP4 $29)    : Front Chomp Lower Jaw Chin + Fangs
       - $AB (TR 8x8, SP4 $29/$69): Side Chomp Lower Jaw Chin + Fangs (H-flip L)
       - $BA (BL 8x8, SP1 $23)    : Kalyxo-Emerald Vertical Stem
       - $BB (BR 8x8, SP1 $23/$63): Kalyxo-Emerald Horizontal Stem
+    7 (+$380): Deku Stick Pickup     -> VRAM $5AC0/$5BC0 (CHR $AC, SP4 $39, 16x16)
 
 Palette invariants (zero custom palettes, zero Aux SP5/SP6 area risk):
-  - Bush Base ($84) + Stems ($BA/$BB): Universal OAM Palette 1 (SP1, ROM $1BD218)
+  - Bush Base ($84) & Stems ($BA/$BB): Universal OAM Palette 1 (SP1, ROM $1BD218)
     matching Kalyxo Overworld bushes, Business Scrub bush style, and Deku Flower V3.6.
-  - Deku Baba Heads ($86/$88/$8A/$8C/$8E) + Lower Chins ($AA/$AB):
-    Universal OAM Palette 4 (SP4, ROM $1BD272) for royal indigo-purple crown +
-    crimson-red jaws + gleaming white fangs + deep black throat.
-  - Subtype 1 Dropped Deku Stick pickup reuses resident Page-0 tile $1A/$09 (SP1 $32)
-    with zero additional VRAM.
+  - Deku Baba Heads ($86/$88/$8A/$8C/$8E), Lower Chins ($AA/$AB), & Wooden Deku
+    Stick Drop ($AC): Universal OAM Palette 4 (SP4, ROM $1BD272) for royal
+    indigo-purple crown, crimson jaws, white fangs, plus earthy brown wood bark
+    (#B06028/#F0A068/#B88820) and vibrant Deku green leaf (#489030/#98D070)!
 
 Usage:
   python3 Scripts/Generate/build_deku_baba_art.py [--check] [--preview OUT.png]
@@ -46,51 +46,64 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 OUT_4BPP = ROOT / "Data/graphics/enemies/deku_baba.4bpp"
 
-# Universal OAM Palette 1 (SP1, ROM $1BD218 / PC 0x0DD218, OAM attr $23 / $63)
+# Universal OAM Palette 1 (SP1, ROM $1BD218 / PC 0x0DD218, OAM attr $23 / $33 / $63)
 BUSH_LEGEND: dict[str, int] = {
     ".": 0,   # transparent
-    "w": 1,   # #FFFFFF crisp Kalyxo bush leaf glint (matches Business Scrub $84)
-    "g": 3,   # #398439 deep Kalyxo forest emerald bush foliage
-    "l": 4,   # #52B594 sunlit Kalyxo emerald-mint leaf puff highlight
-    "k": 5,   # #292929 ALTTP charcoal outline & dark leaf crevice
+    "w": 1,   # #F8F8F8 crisp Kalyxo bush leaf glint (matches Business Scrub $84)
+    "g": 3,   # #388038 deep Kalyxo forest emerald foliage / Deku Stick leaf
+    "l": 4,   # #50B090 sunlit Kalyxo emerald-mint leaf puff highlight
+    "k": 5,   # #282828 ALTTP charcoal outline & dark leaf crevice
+    "y": 6,   # #F8C820 sunlit golden-tan Deku Stick bark highlight
+    "o": 7,   # #F87030 warm amber-brown wood bevel
     "B": 8,   # #000000 deep interior leaf shadow
+    "b": 10,  # #C85830 rich chestnut wooden Deku Stick bark
+    "d": 11,  # #B02828 deep mahogany wood underside shade
 }
 
-# Universal OAM Palette 4 (SP4, ROM $1BD272 / PC 0x0DD272, OAM attr $29 / $69)
+# Universal OAM Palette 4 (SP4, ROM $1BD272 / PC 0x0DD272, OAM attr $29 / $39 / $69)
 HEAD_LEGEND: dict[str, int] = {
     ".": 0,   # transparent
-    "w": 1,   # #FFFFFF gleaming white fangs
-    "c": 2,   # #DE6363 warm coral inner-lip highlight
-    "b": 3,   # #B56329 dark crimson-brown inner mouth / tongue depth
-    "k": 5,   # #292929 ALTTP charcoal outline & dark violet shade
-    "l": 6,   # #B594FF sunlit lavender-purple crown highlight
-    "p": 7,   # #5273CE rich royal indigo-purple head dome
-    "B": 8,   # #000000 pitch-black abyssal throat
-    "r": 10,  # #CE3118 vivid crimson-red jaws & lips
+    "w": 1,   # #F8F8F8 gleaming white fangs / leaf glint
+    "c": 2,   # #D86060 warm coral inner-lip highlight
+    "b": 3,   # #B06028 earthy wooden Deku Stick bark / dark inner mouth
+    "t": 4,   # #F0A068 warm light-tan wooden stick bevel highlight
+    "k": 5,   # #282828 ALTTP charcoal outline & dark crevice
+    "l": 6,   # #B090F8 sunlit lavender-purple crown highlight
+    "p": 7,   # #5070C8 rich royal indigo-purple head dome
+    "B": 8,   # #000000 pitch-black abyssal throat / dark bark knot
+    "r": 10,  # #C83018 vivid crimson-red jaws & lips
+    "g": 11,  # #489030 vibrant Deku Stick green leaf
+    "m": 12,  # #98D070 bright sunlit lime-green leaf highlight
+    "o": 15,  # #B88820 rich ochre-brown wood grain midtone
 }
 
 SP1_RGB: dict[int, tuple[int, int, int, int]] = {
     0:  (0, 0, 0, 0),
-    1:  (255, 255, 255, 255),
-    3:  (57, 132, 57, 255),
-    4:  (82, 181, 148, 255),
-    5:  (41, 41, 41, 255),
-    6:  (255, 206, 33, 255),
-    7:  (255, 115, 49, 255),
+    1:  (248, 248, 248, 255),
+    3:  (56, 128, 56, 255),
+    4:  (80, 176, 144, 255),
+    5:  (40, 40, 40, 255),
+    6:  (248, 200, 32, 255),
+    7:  (248, 112, 48, 255),
     8:  (0, 0, 0, 255),
-    10: (206, 90, 49, 255),
+    10: (200, 88, 48, 255),
+    11: (176, 40, 40, 255),
 }
 
 SP4_RGB: dict[int, tuple[int, int, int, int]] = {
     0:  (0, 0, 0, 0),
-    1:  (255, 255, 255, 255),
-    2:  (222, 99, 99, 255),
-    3:  (181, 99, 41, 255),
-    5:  (41, 41, 41, 255),
-    6:  (181, 148, 255, 255),
-    7:  (82, 115, 206, 255),
+    1:  (248, 248, 248, 255),
+    2:  (216, 96, 96, 255),
+    3:  (176, 96, 40, 255),
+    4:  (240, 160, 104, 255),
+    5:  (40, 40, 40, 255),
+    6:  (176, 144, 248, 255),
+    7:  (80, 112, 200, 255),
     8:  (0, 0, 0, 255),
-    10: (206, 49, 24, 255),
+    10: (200, 48, 24, 255),
+    11: (72, 144, 48, 255),
+    12: (152, 208, 112, 255),
+    15: (184, 136, 32, 255),
 }
 
 # ------------------------------------------------------------------------------
@@ -283,6 +296,31 @@ STEM_HORIZ_8X8: list[str] = [
     "........",  # 07
 ]
 
+# ------------------------------------------------------------------------------
+# Block 7 ($AC, SP4): Diagonal Wooden Deku Stick Pickup w/ Green Leaf (16x16)
+# Dedicated Page-1 pickup block ($5AC0/$5BC0, attr $39) in Universal SP4 so
+# Subtype 1 drops ALWAYS render a crisp earthy-brown wooden Deku branch
+# (#B06028 / #F0A068 / #B88820) with a bright sprouting Deku leaf (#489030/#98D070)!
+# ------------------------------------------------------------------------------
+DEKU_STICK_16X16: list[str] = [
+    "................",  # 00
+    ".........kkk....",  # 01 crisp sprouting green Deku leaf tip
+    "........kmmgk...",  # 02 sunlit lime-green leaf blade
+    ".......kmwggkkk.",  # 03 bright leaf glint + stick tip outline
+    ".......kggkkttk.",  # 04 leaf stem meets beveled tan-bark wood tip
+    "........kktobbk.",  # 05 diagonal wooden branch (tan/ochre/earthy-brown)
+    ".......kktobbk..",  # 06
+    "......kktobbk...",  # 07
+    ".....kktoBbk....",  # 08 natural dark bark knot texture
+    "....kktobbk.....",  # 09
+    "...kktobbk......",  # 10
+    "..kktobbk.......",  # 11
+    ".kktobbk........",  # 12
+    ".ktobbk.........",  # 13 wooden butt end
+    ".kbbkk..........",  # 14
+    "..kk............",  # 15
+]
+
 
 def _encode_8x8_4bpp(grid: list[list[int]], ox: int = 0, oy: int = 0) -> bytes:
     out = bytearray(32)
@@ -341,8 +379,9 @@ def build_4bpp_bytes() -> bytes:
         + _encode_16x16_block(SIDE_IDLE_16X16, HEAD_LEGEND, "SIDE_IDLE_16X16")
         + _encode_16x16_block(SIDE_CHOMP_16X16, HEAD_LEGEND, "SIDE_CHOMP_16X16")
         + _encode_utility_block()
+        + _encode_16x16_block(DEKU_STICK_16X16, HEAD_LEGEND, "DEKU_STICK_16X16")
     )
-    assert len(payload) == 896, f"Expected 896 bytes, got {len(payload)}"
+    assert len(payload) == 1024, f"Expected 1024 bytes, got {len(payload)}"
     return payload
 
 
@@ -375,6 +414,7 @@ def _write_preview(out_path: Path) -> None:
     s_chin_l = _render_grid(SIDE_CHIN_8X8, HEAD_LEGEND, SP4_RGB, hflip=True)
     stem_v = _render_grid(STEM_VERT_8X8, BUSH_LEGEND, SP1_RGB)
     stem_h = _render_grid(STEM_HORIZ_8X8, BUSH_LEGEND, SP1_RGB)
+    stick = _render_grid(DEKU_STICK_16X16, HEAD_LEGEND, SP4_RGB)
 
     # Composite exact in-game OAM poses matching Sprites/Enemies/deku_baba.asm!
     # Origin (bx, by) = leaf base top-left inside a 36x44 frame canvas
@@ -405,7 +445,7 @@ def _write_preview(out_path: Path) -> None:
 
     draw.rectangle([0, 0, W, 44], fill=(16, 20, 28, 255))
     draw.text((16, 8), "MINISH CAP DEKU BABA V2 -- KALYXO BUSH (SP1 $23) + ROYAL-PURPLE/CRIMSON HEAD (SP4 $29/$69) [4x]", fill=(255, 214, 70, 255))
-    draw.text((16, 24), "Sprite $86 (Bank $32) | 7 x 16x16 = 896 B at Page 1 $84-$8E,$AA | 4 NMI Stages <= 256 B/f | Drops Deku Stick ($86 Sub1 -> $7EF395 +1)", fill=(175, 205, 225, 255))
+    draw.text((16, 24), "Sprite $86 (Bank $32) | 8 x 16x16 = 1024 B at Page 1 $84-$8E,$AA,$AC | 4 NMI Stages <= 256 B/f | Drops Wooden Deku Stick ($86 Sub1 -> $7EF395 +1)", fill=(175, 205, 225, 255))
 
     # Row 1: Exact in-game OAM poses over Kalyxo grass turf (#4A9C4A)
     for i, (label, fr, full_turf) in enumerate(poses):
@@ -418,8 +458,8 @@ def _write_preview(out_path: Path) -> None:
         big = fr.resize((fr.width * scale, fr.height * scale), Image.Resampling.NEAREST)
         canvas.alpha_composite(big, (x0 + (col_w - 8 - big.width) // 2, y0 + 22))
 
-    # Row 2: All 7 raw 16x16 VRAM blocks (896 B) + palette legend
-    draw.text((16, 274), "EXACT 896-BYTE VRAM PACK (Page 1 Slot 2: $84-$8E, $AA -- Zero Overlap w/ Deku Flower $80/$82/$A0/$A2 & Magic Bean $A4-$A8):", fill=(156, 214, 115, 255))
+    # Row 2: All 8 raw 16x16 VRAM blocks (1024 B) + palette legend
+    draw.text((16, 274), "EXACT 1024-BYTE VRAM PACK (Page 1 Slot 2: $84-$8E, $AA, $AC -- Zero Overlap w/ Deku Flower $80/$82/$A0/$A2 & Magic Bean $A4-$A8):", fill=(156, 214, 115, 255))
     util_preview = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
     util_preview.alpha_composite(f_chin, (0, 0))
     util_preview.alpha_composite(s_chin_r, (8, 0))
@@ -434,6 +474,7 @@ def _write_preview(out_path: Path) -> None:
         ("$8C Side Idle*",  s_idle_r, "SP4 $29/$69"),
         ("$8E Side Chomp*", s_chomp_r, "SP4 $29/$69"),
         ("$AA Chins+Stems", util_preview, "SP4 / SP1"),
+        ("$AC Deku Stick",  stick, "SP4 $39"),
     ]
     for i, (tlabel, tim, pal_tag) in enumerate(blocks):
         tx = 16 + i * 136
@@ -444,20 +485,19 @@ def _write_preview(out_path: Path) -> None:
         canvas.alpha_composite(tim.resize((64, 64), Image.Resampling.NEAREST), (tx + 31, ty + 42))
 
     # Right summary box next to blocks
-    rx = 16 + 7 * 136
-    draw.rectangle([rx, 294, W - 16, 422], fill=(30, 36, 48, 255), outline=(255, 206, 33, 255))
-    draw.text((rx + 10, 302), "KALYXO BUSH + DROP SPEC", fill=(255, 214, 70, 255))
-    lines = [
-        "Bush ($84): SP1 [3,4,5,1]",
-        "  Matches Scrub $B8/$84 &",
-        "  Kalyxo OW bushes!",
-        "Head ($86-$8E): SP4 LW",
-        "  Royal purple + crimson",
-        "Death Drop ($86 Sub 1):",
-        "  Page-0 $1A/$09 -> $7EF395+1",
-    ]
-    for li, ln in enumerate(lines):
-        draw.text((rx + 10, 320 + li * 14), ln, fill=(215, 226, 240, 255))
+    rx = 16 + 8 * 136
+    if rx + 110 < W - 16:
+        draw.rectangle([rx, 294, W - 16, 422], fill=(30, 36, 48, 255), outline=(255, 206, 33, 255))
+        draw.text((rx + 10, 302), "KALYXO BUSH + DROP", fill=(255, 214, 70, 255))
+        lines = [
+            "Bush ($84): SP1",
+            "Head ($86-$8E): SP4",
+            "Drop ($AC): SP4 $39",
+            "  Wooden Stick+Leaf",
+            "  -> $7EF395 +1",
+        ]
+        for li, ln in enumerate(lines):
+            draw.text((rx + 10, 322 + li * 16), ln, fill=(215, 226, 240, 255))
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     canvas.save(out_path)
