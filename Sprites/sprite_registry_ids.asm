@@ -72,6 +72,7 @@ Sprite_Pedestal = $B3 ; Magic Pedestal Plaque (hooks vanilla $B3 at $1E:E05F)
 Sprite_D8SkyBoss = $C3 ; D8 Sky Temple 3-stage Somaria boss (d8_boss.asm locally equates Sprite_D8Boss=$C3)
 Sprite_GreatFairy = $C8 ; Green Great Fairy vanilla Fairy Fountain / Wishing Pond wrapper (hooks $06:BFF4 & $1D:C5D0)
 Sprite_Goron = $F2 ; Kalyxo Goron mine guard (WORLDFLAG==0; Rock Meat quest)
+Sprite_WaywardVillager = $30 ; Horse & Lon Lon Milk Cart (48x32 2-frame NMI SP1; Ranch<->Wayward traveler)
 
 ; ---------------------------------------------------------
 ; Named Subtype Constants (SprSubtype, X)
@@ -102,6 +103,8 @@ Sprite_Goron = $F2 ; Kalyxo Goron mine guard (WORLDFLAG==0; Rock Meat quest)
 !Sub_Goriya_Green = $04 ; $2C Goriya (Green)
 !Sub_Goriya_Sand = $05 ; $2C Goriya (Sand)
 !Sub_Goriya_Gold = $06 ; $2C Goriya (Gold)
+!Sub_Wayward_MilkCart = $00 ; $30 Horse & Lon Lon Milk Cart [LW / OW $00/$11/$23]
+!Sub_Wayward_MalonMarket = $01 ; $30 Malon (Wayward Milk Stand) [LW / OW $11/$23]
 !Sub_GanonBall_Orb = $00 ; $46 Ganon Ball (Energy Volley) [UW / Room $0000]
 !Sub_GanonBall_Bat = $01 ; $46 Ganon Ball (Fire Bat) [UW / Room $0000]
 !Sub_Farore_Default = $00 ; $73 Farore (Oracle of Secrets) [LW / Overworld]

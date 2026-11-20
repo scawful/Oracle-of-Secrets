@@ -123,7 +123,11 @@ ChickenLady:
   .main
   LDA.b #$01 : STA.w SprMiscC, X
 
+if defined("WAYWARD_NPC_DRAW_MALON")
+  JSL WaywardNpc_EnsureAndDrawMalon
+else
   JSL SpriteDraw_RaceGameLady
+endif
   JSR Sprite_CheckIfActive_Bank1A
 
   LDA.w SprTimerA, X : CMP.b #$01 : BNE .no_message

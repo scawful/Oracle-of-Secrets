@@ -23,6 +23,9 @@ HUD_ClockDisplay:
   ; never ran: thrown pot/bush debris (garnish $16) froze invisibly (2026-09-26).
   SEP #$30
     JSL RichardQuest_Tick ; Overworld/richard_quest.asm
+  if !DISABLE_SPRITES == 0
+    JSL WaywardTravel_Tick ; Sprites/NPCs/wayward_villager.asm (Bank $34)
+  endif
   JSL $09B06E ; Restore Garnish_ExecuteUpperSlots_long
   PLP
   RTL

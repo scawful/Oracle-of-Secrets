@@ -319,8 +319,16 @@ GbcTingle_LastInd          = $7F57E6 ; cached $00 (OW) or $80|($A1&1) (UW)
 PunchGoron_VramState       = $7F57E7 ; 0=idle, $80..$86=7-stage NMI DMA, $01=live ($5C00-$5EBF)
 PunchGoron_LastArea        = $7F57E8 ; cached $8A (OW) or $A0 low byte (UW)
 PunchGoron_LastInd         = $7F57E9 ; cached $00 (OW) or $80|($A1&1) (UW)
+WaywardNpc_VramState       = $7F57EA ; 0=idle, $80..$87=8-stage NMI DMA, $01=live ($5400-$57FF)
+WaywardNpc_LastArea        = $7F57EB ; cached $8A (OW) or $A0 low byte (UW)
+WaywardNpc_LastInd         = $7F57EC ; cached $00 (OW) or $80|($A1&1) (UW)
+WaywardTravel_LastArea     = $7F57ED ; cached $8A (OW) for WaywardTravel_Tick
+WaywardTravel_LastInd      = $7F57EE ; cached $1B (indoors) for WaywardTravel_Tick
+WaywardTravel_LastHour     = $7F57EF ; cached TimeState.Hours ($FF=force resync)
+WaywardTravel_LastFlags    = $7F57F0 ; cached SideQuestProg2 & !SideQuest2_RanchGirl
+!WAYWARD_WRAM_DEFINED      = 1
 assert Horse_CgiCache_End < GreatFairy_VramState, "Epona transient WRAM collided with GreatFairy_* ($7F57E0)"
-assert PunchGoron_LastInd < $7F57F2, "Workspace NPC transient WRAM collided with DekuBaba_* ($7F57F2)"
+assert WaywardTravel_LastFlags < $7F57F2, "Wayward NPC transient WRAM collided with DekuBaba_* ($7F57F2)"
 DekuBaba_VramState         = $7F57F2 ; 0=idle, $80..$83=4-stage NMI DMA, $01=live
 DekuBaba_LastArea          = $7F57F3 ; cached $8A (OW) or $A0 low byte (UW)
 DekuBaba_LastInd           = $7F57F4 ; cached $00 (OW) or $80|($A1&1) (UW)

@@ -385,6 +385,15 @@ incsrc "Sprites/Bosses/arrghus.asm"
 incsrc "Sprites/NPCs/fortune_teller.asm"
 %log_end("fortune_teller", !LOG_SPRITES)
 
+; Wayward Village <-> Loom Ranch Wave 1 traveling NPCs ($30 Horse & Milk Cart +
+; Malon Market, $3C Ranch Girl V2 Malon upgrade, WaywardTravel_Tick): owns Bank $34
+; slice $34B800-$34DFFF (pushpc/pullpc -> 0 bytes in Bank $32 and Bank $2B).
+; Included before ranch_girl.asm and punching_goron_gfx.asm so !WAYWARD_NPC_DRAW_MALON
+; and !WAYWARD_NPC_NMI_UPLOAD are defined for both integrations.
+%log_start("wayward_villager", !LOG_SPRITES)
+incsrc "Sprites/NPCs/wayward_villager.asm"
+%log_end("wayward_villager", !LOG_SPRITES)
+
 %log_start("ranch_girl", !LOG_SPRITES)
 incsrc "Sprites/NPCs/ranch_girl.asm"
 incsrc "Sprites/NPCs/ranch_milk.asm"

@@ -254,7 +254,11 @@ PunchGoron_NmiUpload:
   CMP.b #$0B : BEQ .mod_ok
 .fast_exit
   PLA : PLP
+if defined("WAYWARD_NPC_NMI_UPLOAD")
+  JML WaywardNpc_NmiUpload
+else
   RTL
+endif
 
 .mod_ok
   PHX : PHY

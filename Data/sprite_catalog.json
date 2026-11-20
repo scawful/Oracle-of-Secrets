@@ -3,11 +3,11 @@
   "schema_version": 1,
   "generated_from": "Sprites/registry.csv",
   "summary": {
-    "base_sprite_ids": 61,
-    "total_entries": 153,
-    "multi_variant_ids": 37,
+    "base_sprite_ids": 62,
+    "total_entries": 155,
+    "multi_variant_ids": 38,
     "parameterized_ids": 3,
-    "subtype_constants": 106
+    "subtype_constants": 108
   },
   "sprites": {
     "$03": {
@@ -667,6 +667,48 @@
           "subtype_const": "",
           "notes": "Shared sprite id $2D with Epona; floater sets SprMiscA to $F1",
           "placement_notes": "Dynamically spawned by Items/fishing_rod.asm with SprMiscA=$F1; do not hand-place"
+        }
+      ]
+    },
+    "$30": {
+      "id_hex": "$30",
+      "id_dec": 48,
+      "primary_name": "Sprite_WaywardVillager",
+      "asm_names": [
+        "Sprite_WaywardVillager"
+      ],
+      "yaze_label": "Horse & Lon Lon Milk Cart / Malon (Wayward Milk Stand)",
+      "group": "wayward_villager",
+      "paths": [
+        "Sprites/NPCs/wayward_villager.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype",
+        "room_or_area"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_WaywardVillager",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "LW",
+          "room_scope": "OW $00/$11/$23",
+          "display_label": "Horse & Lon Lon Milk Cart",
+          "subtype_const": "!Sub_Wayward_MilkCart",
+          "notes": "Horse & Lon Lon Milk Cart (48x32 2-frame NMI SP1; Ranch<->Wayward traveler)",
+          "placement_notes": "Spawned by WaywardTravel_Tick on $00 (AM/Night/pre-cure) / $23 (Midday) / $11 (Dusk); LW SP4 ($29/$69); 0 CGRAM writes; NMI Slot 1 $40-$6A"
+        },
+        {
+          "name": "Sprite_WaywardVillager",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "LW",
+          "room_scope": "OW $11/$23",
+          "display_label": "Malon (Wayward Milk Stand)",
+          "subtype_const": "!Sub_Wayward_MalonMarket",
+          "notes": "Malon Market Vendor (16x24 MC Malon; Wayward Midday & Ranch Path Dusk milk seller)",
+          "placement_notes": "Spawned beside Milk Cart once Ranch Girl is cured; reuses RanchGirl_SellMilk_Long (30r milk); LW SP4 ($29/$69); NMI Slot 1 $48-$4E/$6C-$7F"
         }
       ]
     },
@@ -3116,6 +3158,26 @@
       "world_scope": "Any",
       "room_scope": "Any"
     },
+    "!Sub_Wayward_MilkCart": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$30",
+      "sprite_id_dec": 48,
+      "sprite_name": "Sprite_WaywardVillager",
+      "display_label": "Horse & Lon Lon Milk Cart",
+      "world_scope": "LW",
+      "room_scope": "OW $00/$11/$23"
+    },
+    "!Sub_Wayward_MalonMarket": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$30",
+      "sprite_id_dec": 48,
+      "sprite_name": "Sprite_WaywardVillager",
+      "display_label": "Malon (Wayward Milk Stand)",
+      "world_scope": "LW",
+      "room_scope": "OW $11/$23"
+    },
     "!Sub_GanonBall_Orb": {
       "value_hex": "$00",
       "value_dec": 0,
@@ -3941,6 +4003,7 @@
     "37": "Village Dog (Stray) / Eon Dog (Abyss) / Village Dog (Richard's Dog)",
     "44": "Goriya (Auto Palette) / Goriya Boomerang (Projectile) / Goriya (Red) (+4 more)",
     "45": "Horse NPC (Epona) / Fishing Rod Floater",
+    "48": "Horse & Lon Lon Milk Cart / Malon (Wayward Milk Stand)",
     "57": "Zora Baby",
     "70": "Ganon Ball (Energy Volley / Fire Bat)",
     "82": "Collectible (Pineapple & Seashell / Meadow Blade / Rock Meat)",
@@ -4004,6 +4067,7 @@
     "0x25": "Village Dog (Stray) / Eon Dog (Abyss) / Village Dog (Richard's Dog)",
     "0x2C": "Goriya (Auto Palette) / Goriya Boomerang (Projectile) / Goriya (Red) (+4 more)",
     "0x2D": "Horse NPC (Epona) / Fishing Rod Floater",
+    "0x30": "Horse & Lon Lon Milk Cart / Malon (Wayward Milk Stand)",
     "0x39": "Zora Baby",
     "0x46": "Ganon Ball (Energy Volley / Fire Bat)",
     "0x52": "Collectible (Pineapple & Seashell / Meadow Blade / Rock Meat)",
