@@ -444,7 +444,7 @@ def decode_overworld_palette_128(rom: bytes, area_id: int) -> list[tuple[int, in
         world = 2
     elif parent in (0x43, 0x45, 0x47):
         world = 3
-    if v >= 2 and parent < 0xA0 and rom[PC_ZS_MAIN_PAL_EN] not in (0, 0xFF):
+    if v >= 2 and parent < 0xA0 and rom[PC_ZS_MAIN_PAL_EN] != 0:
         mp = rom[PC_ZS_MAIN_PAL_ARR + parent]
         if mp != 0xFF:
             world = mp
@@ -479,7 +479,7 @@ def decode_overworld_palette_128(rom: bytes, area_id: int) -> list[tuple[int, in
 
     # Background BG0 color (area-specific BGR in ZSv2+ if enabled, else main[0])
     bg_rgb = main_cols[0]
-    if v >= 2 and parent < 0xA0 and rom[PC_ZS_CUSTOM_BG_EN] not in (0, 0xFF):
+    if v >= 2 and parent < 0xA0 and rom[PC_ZS_CUSTOM_BG_EN] != 0:
         w = read_u16(rom, PC_ZS_CUSTOM_BG_PAL + parent * 2)
         if w != 0:
             bg_rgb = bgr555_to_rgb(w)
