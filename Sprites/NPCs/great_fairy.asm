@@ -33,10 +33,10 @@
 
 pushpc
 
-; Bump Sprite $C8 OAM slot budget from 4 -> 7 (6 mirrored 16x16 tiles + shadow)
+; Bump Sprite $C8 OAM slot budget from 4 -> 8 (6 mirrored 16x16 body tiles + 2x 8x8 shadow)
 assert read1($0DB080+$C8) == $04, "Vanilla Sprite $C8 OAM count moved"
 org $0DB080+$C8 ; @hook module=Sprites name=GreatFairy_OamSlots kind=data protected_size=1
-  db $07
+  db $08
 
 ; Intercept Sprite $C8 main trampoline ($06:BFF4: JSL $1DC21A : RTS)
 assert read4($06BFF4) == $1DC21A22 && read1($06BFF8) == $60, "Vanilla Sprite $C8 main trampoline moved"
@@ -266,7 +266,8 @@ GreatFairy_DrawCore:
   JSL Sprite_OAM_AllocateDeferToPlayer
 
   ; Compute screen coords ($00/$01 = X, $02/$03 = Y) = SprWorld - Camera ($E2/$E8)
-  ; including SprHeight,X ($0F70,X) hover elevation just like vanilla BigFairy!
+  ; Save ground-plane screen Y on stack before applying hover elevation/bob so the
+  ; 2x 8x8 shadow oval stays anchored smoothly on the fountain water surface!
   LDA.w SprX, X : STA.b $00
   LDA.w SprXH, X : STA.b $01
   LDA.w SprY, X : STA.b $02
@@ -274,6 +275,7 @@ GreatFairy_DrawCore:
   REP #$20
   LDA.b $00 : SEC : SBC.b $E2 : STA.b $00
   LDA.b $02 : SEC : SBC.b $E8 : STA.b $02
+  PHA ; Save un-elevated ground screen Y for shadow
   SEP #$20
 
   ; Subtract SprHeight,X ($0F70,X) so rising/floating fairies elevate smoothly
@@ -339,8 +341,23 @@ GreatFairy_DrawCore:
   INX : CPX.b #$03 : BNE .row_loop
   PLX
 
-  ; Preserve vanilla shadow draw ($1D:C5E9 -> JSL $06DC54)
-  JSL !GreatFairy_VanillaShadow
+  ; Emit crisp 16x8 oval ground shadow as 2 x 8x8 Page-0 tiles ($6C left, $6D right)
+  ; with fixed Prio 2 ($28) so it stays rock-steady above blue fountain water and
+  ; never draws the indoor lower row ($7C/$7D) of vanilla's 16x16 $6C shadow tile!
+  REP #$20
+  PLA : CLC : ADC.w #$000A : STA.b $0A ; Y = groundY + 10 (matches vanilla $06DC54)
+  LDA.b $00 : STA.b $08                ; Left shadow half at baseX
+  SEP #$20
+  STZ.b $0C                            ; 8x8 OAM size
+  LDA.b #$28 : STA.b $0D               ; Prio 2 | SP4 ($08) | Page 0 ($00)
+  LDA.b #$6C : STA.b $0E               ; Page-0 shadow oval left 8x8
+  JSR WorkspaceNpc_EmitOam
+
+  REP #$20
+  LDA.b $00 : CLC : ADC.w #$0008 : STA.b $08 ; Right shadow half at baseX + 8
+  SEP #$20
+  LDA.b #$6D : STA.b $0E               ; Page-0 shadow oval right 8x8
+  JSR WorkspaceNpc_EmitOam
   RTS
 
 .hover_bob

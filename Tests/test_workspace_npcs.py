@@ -404,7 +404,7 @@ class TestWorkspaceNpcs(unittest.TestCase):
         self.assertEqual(self.rom[pg_pc:pg_pc + 1792], pg_bytes)
 
         # Verify Great Fairy hooks
-        self.assertEqual(self.rom[lorom_pc(0x0DB080 + 0xC8)], 0x07)
+        self.assertEqual(self.rom[lorom_pc(0x0DB080 + 0xC8)], 0x08)
         self.assertEqual(self.rom[lorom_pc(0x06BFF4)], 0x22)  # JSL GreatFairy_Long
         self.assertEqual(self.rom[lorom_pc(0x06BFF8)], 0x60)  # RTS
         self.assertEqual(self.rom[lorom_pc(0x1DC5D0)], 0x22)  # JSL GreatFairy_DrawLong
@@ -473,9 +473,10 @@ class TestWorkspaceNpcs(unittest.TestCase):
         self.assertEqual(h.get(0x7EF36E), 0x80)  # Full Magic restored
         self.assertEqual(h.sfx2_log, [0x31])
         self.assertEqual(h.get(SPR_ACTION), 1)
-        self.assertIn("Vanilla_Sprite_DrawShadow", h.calls)
+        # Clean 2x 8x8 shadow replaces vanilla $06DC54 (avoids indoor $7C/$7D bleed & priority flicker)
+        self.assertNotIn("Vanilla_Sprite_DrawShadow", h.calls)
 
-        # Verify 6 mirrored 16x16 OAM entries (Frame 0: $80/$82/$84, Left x=114 $2B, Right x=127 $6B)
+        # Verify 6 mirrored 16x16 body tiles + 2x 8x8 ground shadow tiles ($6C/$6D, Prio 2 $28)
         expected_y = [100 - 16 - 24, 100 - 16 - 8, 100 - 16 + 8]
         expected_chr = [0x80, 0x82, 0x84]
         for row in range(3):
@@ -483,6 +484,8 @@ class TestWorkspaceNpcs(unittest.TestCase):
             rx, ry, rchr, rprop, rhi = h.oam_entry(row * 2 + 1)
             self.assertEqual((lx, ly, lchr, lprop, lhi), (114, expected_y[row], expected_chr[row], 0x2B, 0x02))
             self.assertEqual((rx, ry, rchr, rprop, rhi), (127, expected_y[row], expected_chr[row], 0x6B, 0x02))
+        self.assertEqual(h.oam_entry(6), (120, 110, 0x6C, 0x28, 0x00))
+        self.assertEqual(h.oam_entry(7), (128, 110, 0x6D, 0x28, 0x00))
 
         # Verify Frame 1 selects $86/$88/$8A AND negative hover bob ($1A=$28 -> idx 5 -> -2px) sign-extends properly
         h.put(SPR_GFX, 0x02)
