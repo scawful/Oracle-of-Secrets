@@ -190,27 +190,28 @@ def paint_spans(g: Grid, y_row: int, segments: Sequence[tuple[int, int, str]]) -
 #   - Rows 16..27 in x=48..55 are empty (open water under overhanging dragon jaw).
 #   - Curved wooden skiff sheer: rises gently at stern (y=13..15) and bow (y=13..15),
 #     dips smoothly midship (y=16..17), with warm crimson planks & curved rocker keel!
-#   - Regal King of Red Lions figurehead (x=42..55, y=2..15 = 14w x 14h): curved
-#     golden crown horns, crimson mane crest, sculpted squared lion snout & beard.
+#   - Regal King of Red Lions figurehead (x=40..55, y=1..15 = 16w x 15h): proud
+#     swept golden crown horns, full crimson mane crest, larger sculpted squared
+#     ivory lion snout, expressive gold eye, and flowing white lion beard.
 SIDE_HULL_BASE = [
     # 0         1         2         3         4         5
     # 01234567890123456789012345678901234567890123456789012345
     "........................................................",  # 00 (bob headroom)
-    "........................................................",  # 01
-    "..........................................kk............",  # 02 swept gold horn tip
-    ".........................................kggkk..........",  # 03 curved crown horn
-    "..........................................kgggk.........",  # 04
-    "...........................................kggwkk.......",  # 05 horn meets proud brow
-    "..........................................krrwwwwkk.....",  # 06 crimson crest + ivory brow
-    ".........................................krrkwkgwwkk....",  # 07 fierce gold eye + bridge
-    ".........................................krrkwwgwwwwk...",  # 08 sculpted squared lion snout
-    "..........................................krkwwwwwkgk...",  # 09 golden nose tip + muzzle
-    "..........................................krrwwssddwk...",  # 10 warm crimson smile crease
-    "..........................................krrwwwswwwk...",  # 11 flowing white lion beard
-    ".........................................krrrrwwwssk....",  # 12 crimson neck + mane collar
-    "....kkk.................................krrrrrwwsk......",  # 13 curved stern peak + rising bow
-    "...kggwk..kkk.........................kkrrdddwwk........",  # 14 stern gold trim + tiller + bow sheer
-    "...kwwwkkkdddkkkkkkkkkkkkkkkkkkkkkkkkkddddwwwwk.........",  # 15 curved far rim + sweeping bow rim
+    "..........................................kkk...........",  # 01 taller swept gold horn tip (x>=40)
+    ".........................................kgggk..........",  # 02 proud curved crown horn
+    "..........................................kgggk.........",  # 03
+    "..........................................krrggkk.......",  # 04 crimson mane crest + horn base
+    ".........................................krrrwwwwkk.....",  # 05 high sculpted ivory brow
+    "........................................krrrkwwkgwwkk...",  # 06 bold golden eye + snout bridge
+    "........................................krrkkwwkgwwwwk..",  # 07 fierce eye + full squared snout!
+    "........................................krrrkwwwwwwwggk.",  # 08 prominent ivory muzzle + gold nose
+    ".........................................krrkwwwwwwwggk.",  # 09 rich muzzle depth
+    ".........................................krrkwwssddddwk.",  # 10 expressive crimson mouth/jaw line
+    ".........................................krrrwwwwswwwwk.",  # 11 fuller sculpted white lion beard
+    "........................................krrrrrwwwwsswk..",  # 12 flowing lion mane beard + neck
+    "....kkk................................krrrrrrrwwwssk...",  # 13 curved stern peak + proud bow neck
+    "...kggwk..kkk.........................kkrrrddddwwwk.....",  # 14 stern gold trim + tiller + bow sheer
+    "...kwwwkkkdddkkkkkkkkkkkkkkkkkkkkkkkkkdddddwwwwwsk......",  # 15 curved far rim + sweeping bow rim
     "....kwwwwwwwddddddddddddddddddddddddwwwwwwssrk..........",  # 16 graceful curved ivory gunwale!
     ".....ksssssswwwwwwwwwwwwwwwwwwwwwwwwsssssrrrrk..........",  # 17 midship sheer dip + gunwale bevel
     ".....krrrrrrssssssssssssssssssssssssrrrrrrrrrk..........",  # 18 bright crimson upper strake
@@ -309,17 +310,17 @@ DOWN_HULL_BASE = [
     "..krrswddkkkkkkddwsrrk..",  # 23 forward deck beam
     "...krrwddddddddddwrrk...",  # 24 smooth taper toward bow
     "...krrwddrrrrrrddwrrk...",  # 25 forward bow deck
-    "....kggkrrrrrrrrkggk....",  # 26 curved twin gold horn tips
-    "....kggkrkrrrrkrkggk....",  # 27 gold horns + crimson crown crest
-    ".....kggkwwrrwwkggk.....",  # 28 horns curving into lion brow
-    ".....kkwwwwrrwwwwkk.....",  # 29 sculpted lion brow + crest
-    "......kwwkwwwwkwwk......",  # 30 fierce brow ridge
-    "......kwkgwwwwgkwk......",  # 31 bright golden lion eyes
-    "......kswwkwwkwwsk......",  # 32 carved nose bridge
-    "......kwwwwggwwwwk......",  # 33 regal squared lion snout + gold nose
-    ".......kwwkddkwwk.......",  # 34 warm crimson smile crease
-    ".......ksswwwwssk.......",  # 35 white lion chin beard
-    "........kwwsswwk........",  # 36 tapered lion beard tip
+    "...kggkkrrrrrrrrkkggk...",  # 26 wider curved twin gold horn tips
+    "...kggkrrkrrrrkrrkggk...",  # 27 fuller gold horns + crimson crown crest
+    "....kggkwwwrrwwwkggk....",  # 28 horns curving into proud lion brow
+    "....kkwwwwwrrwwwwwkk....",  # 29 broader sculpted lion brow + crest
+    ".....kwwwkwwwwkwwwk.....",  # 30 fierce brow ridge
+    ".....kwkggwwwwggkwk.....",  # 31 larger bright golden lion eyes
+    ".....kswwwkwwkwwwsk.....",  # 32 carved nose bridge
+    ".....kwwwwwggwwwwwk.....",  # 33 regal squared lion snout + gold nose
+    "......kwwwkddkwwwk......",  # 34 warm crimson smile crease
+    "......ksswwwwwwssk......",  # 35 fuller white lion chin beard
+    ".......kwwwsswwwk.......",  # 36 tapered lion beard tip
     "........krrrrrrk........",  # 37 crimson prow stem
     ".........kddddk.........",  # 38 waterline prow keel
     "..........kkkk..........",  # 39 pointed bow tip
@@ -381,17 +382,17 @@ UP_HULL_BASE = [
     # 0         1         2
     # 012345678901234567890123
     "........................",  # 00 (bob headroom)
-    "........................",  # 01
-    "..........kkkk..........",  # 02 north dragon snout tip
-    ".........kwwwwk.........",  # 03 symmetric sculpted ivory snout
-    "........kwwwwwwk........",  # 04
-    "....kk..kwwrrwwk..kk....",  # 05 outward-curving gold horn tips
-    "....kggkwwwrrwwwkggk....",  # 06 twin curved gold horns + crimson crest
-    "....kggkwwsrrswwkggk....",  # 07
-    ".....kggkwwrrwwkggk.....",  # 08 horns join dragon brow
-    "......kkkwwrrwwkkk......",  # 09
-    "......krrwwrrwwrrk......",  # 10 crimson neck & mane crest
-    ".....krrrwwwwwwrrrk.....",  # 11 ivory bow collar
+    ".........kkkkkk.........",  # 01 taller bold north dragon snout tip
+    "........kwwwwwwk........",  # 02 broader sculpted ivory snout
+    ".......kwwwwwwwwk.......",  # 03
+    "....kkkwwssrrsswwkkk....",  # 04 outward-curving taller gold horn tips
+    "....kggkwwwrrwwwkggk....",  # 05 twin curved gold horns + crimson crest
+    "....kggkwwsrrswwkggk....",  # 06
+    ".....kggkwwrrwwkggk.....",  # 07 horns join fuller dragon brow
+    ".....kkkkwwrrwwkkkk.....",  # 08
+    ".....krrrwwrrwwrrrk.....",  # 09 fuller crimson neck & mane crest
+    ".....krrrwwwwwwrrrk.....",  # 10
+    "....krrrrwwwwwwrrrrk....",  # 11 ivory bow collar
     ".....krrwddrrddwrrk.....",  # 12 forward bow deck
     "....krrwddddddddwrrk....",  # 13 (stays in x=4..19 for -1 bob)
     "...krrwddrrrrrrddwrrk...",  # 14 forward mast-step thwart
@@ -515,8 +516,8 @@ def build_mc_riders(mc_sheet_path: Path) -> dict[str, Grid]:
     side_head = decode_mc_tile16(sheet, 0, 0)
     side_body = decode_mc_tile16(sheet, 2, 0)
     side = new_grid(16, 16, 0)
-    overlay_grid(side, side_body, ox=1, oy=10, src_y0=4, src_y1=10)
-    overlay_grid(side, side_head, ox=0, oy=0, src_y0=1, src_y1=14)
+    overlay_grid(side, side_body, ox=1, oy=9, src_y0=3, src_y1=11)
+    overlay_grid(side, side_head, ox=0, oy=0, src_y0=1, src_y1=13)
 
     down_head = decode_mc_tile16(sheet, 0, 2)
     down_body = decode_mc_tile16(sheet, 2, 6)
@@ -550,7 +551,7 @@ def build_mc_riders(mc_sheet_path: Path) -> dict[str, Grid]:
 #     (~21px wide taut convex curve + 1px wind-bent upper mast + lively 8f gust!).
 # ---------------------------------------------------------------------------
 
-# --- SIDE SAIL: CRUISE (upright mast, sleek calm-breeze sail, curled Wind Waker spiral!) ---
+# --- SIDE SAIL: CRUISE (upright mast, smooth billowy Wind Waker sail, crisp spiral!) ---
 SAIL_SIDE_CRUISE_A = [
     # 0         1         2
     # 012345678901234567890123
@@ -558,26 +559,26 @@ SAIL_SIDE_CRUISE_A = [
     "...kkk..................",  # 01 masthead finial
     "..ktttk.................",  # 02 emerald-teal mast top
     "..krttkk................",  # 03 crimson top ring
-    "..kttwwkk...............",  # 04 trimmer cruise sail profile
-    "..kttwwwwkk.............",  # 05
-    "..kttwwwwwwk............",  # 06
-    "..kttwwwwwwwk...........",  # 07 (x<=15)
-    "..kttswwwwwwwk..........",  # 08
-    "..kttswwttttwwk.........",  # 09 iconic curled Wind Waker spiral!
-    "..kttswttwwttwwk........",  # 10
-    "..kttswttwttwwswk.......",  # 11
-    "..kttswttwwtwwswk.......",  # 12
-    "..kttswwttwwwsswk.......",  # 13
-    "..kttswttwwwttswk.......",  # 14 sweeping outer swirl tail!
-    "..kttswwtttttwswk.......",  # 15
-    "..kttswwwwwwwsswk.......",  # 16
-    "..kttsswwwwwsswk........",  # 17
-    "..kttssswwwsswk.........",  # 18
-    "..kttssssssssk..........",  # 19
-    "..krrssssssrrk..........",  # 20 crimson corner ties
-    "..kggggggggggk..........",  # 21 crisp golden boom
-    "..kgggggggggkk..........",  # 22
-    "..kttkkkkkkkk...........",  # 23 mast collar
+    "..kttwwwkk..............",  # 04 smooth convex top leech
+    "..kttwwwwwwkk...........",  # 05
+    "..kttwwwwwwwwkk.........",  # 06 (x<=15! smooth transition into row 7)
+    "..kttswwwwwwwwwwk.......",  # 07 butter-smooth curve (no stair-step!)
+    "..kttswwwwwwwwwwwk......",  # 08
+    "..kttswwwttttwwwwsk.....",  # 09 crisp Wind Waker spiral crest!
+    "..kttswwttwwttwwwsk.....",  # 10
+    "..kttswttwwwwttwwsk.....",  # 11
+    "..kttswttwttwttwwsk.....",  # 12 clean inner curl
+    "..kttswttwtwwwtwwsk.....",  # 13
+    "..kttswwttwwwwwwssk.....",  # 14
+    "..kttswwwtttttwwssk.....",  # 15 clean sweeping outer swirl
+    "..kttswwwwwwwwwssk......",  # 16
+    "..kttsswwwwwwwssk.......",  # 17
+    "..kttssswwwwwssk........",  # 18
+    "..kttsssssssssk.........",  # 19
+    "..krrsssssssrrk.........",  # 20 crimson corner ties
+    "..kgggggggggggk.........",  # 21 crisp golden boom
+    "..kggggggggggkk.........",  # 22
+    "..kttkkkkkkkkk..........",  # 23 mast collar
     "..kttk..................",  # 24 mast stepping cleanly into deck!
     "..kttk..................",  # 25
     "..kttk..................",  # 26
@@ -593,25 +594,25 @@ SAIL_SIDE_CRUISE_B = [
     "...kkk..................",  # 01
     "..ktttk.................",  # 02
     "..krttkk................",  # 03
-    "..kttwwwkk..............",  # 04 gentle +1px calm-breeze flutter
-    "..kttwwwwwkk............",  # 05
-    "..kttwwwwwwwk...........",  # 06
-    "..kttwwwwwwwwk..........",  # 07 (x<=15)
-    "..kttswwwwwwwwk.........",  # 08
-    "..kttswwwttttwwk........",  # 09
-    "..kttswtttwwttwwk.......",  # 10
-    "..kttswwttwttwwswk......",  # 11
-    "..kttswwttwwtwwswk......",  # 12
-    "..kttswwwttwwwsswk......",  # 13
-    "..kttswwttwwwttswk......",  # 14
-    "..kttswwwtttttwswk......",  # 15
-    "..kttswwwwwwwwsswk......",  # 16
-    "..kttsswwwwwwsswk.......",  # 17
-    "..kttssswwwwsswk........",  # 18
-    "..kttsssssssssk.........",  # 19
-    "..krrsssssssrrk.........",  # 20
-    "..kgggggggggggk.........",  # 21
-    "..kggggggggggkk.........",  # 22
+    "..kttwwwwkk.............",  # 04 gentle +1px calm-breeze flutter
+    "..kttwwwwwwwkk..........",  # 05
+    "..kttwwwwwwwwwk.........",  # 06 (x<=15)
+    "..kttswwwwwwwwwwwk......",  # 07
+    "..kttswwwwwwwwwwwwk.....",  # 08
+    "..kttswwwwttttwwwwsk....",  # 09
+    "..kttswwwttwwttwwwsk....",  # 10
+    "..kttswwttwwwwttwwsk....",  # 11
+    "..kttswwttwttwttwwsk....",  # 12
+    "..kttswwttwtwwwtwwsk....",  # 13
+    "..kttswwwttwwwwwwssk....",  # 14
+    "..kttswwwwtttttwwssk....",  # 15
+    "..kttswwwwwwwwwwssk.....",  # 16
+    "..kttsswwwwwwwwssk......",  # 17
+    "..kttssswwwwwwssk.......",  # 18
+    "..kttssssssssssk........",  # 19
+    "..krrssssssssrrk........",  # 20
+    "..kggggggggggggk........",  # 21
+    "..kgggggggggggkk........",  # 22
     "..kttkkkkkkkkk..........",  # 23
     "..kttk..................",  # 24
     "..kttk..................",  # 25
@@ -624,34 +625,33 @@ SAIL_SIDE_CRUISE_B = [
 ]
 
 # --- SIDE SAIL: BOOST (full wind-filled billowing forward-leaning Wind Waker sail!) ---
-# Narrow 8x16 sits at y=7..22 (x=16..23), giving a butter-smooth diagonal leading arc!
 SAIL_SIDE_BOOST_A = [
     # 0         1         2
     # 012345678901234567890123
     "....kkk.................",  # 00 +1px forward wind-bent masthead!
     "...ktttk................",  # 01
     "...krttkk...............",  # 02 crimson ring + sweeping top spar
-    "...kttwwwkk.............",  # 03
+    "...kttwwwwkk............",  # 03
     "...kttwwwwwwkk..........",  # 04
-    "...kttwwwwwwwwkk........",  # 05
-    "..kttwwwwwwwwwwk........",  # 06 (x<=15! smooth diagonal transition into row 7!)
-    "..kttswwwwwwwwwwwkk.....",  # 07 butter-smooth diagonal leading arc!
-    "..kttswwwwwwwwwwwwwk....",  # 08 FULL WIND-FILLED BILLOW (x=16..22!)
-    "..kttswwwwtttttwwwwwk...",  # 09 bold Wind Waker ocean spiral!
-    "..kttswwwttwwwttwwwwwk..",  # 10
-    "..kttswtttwwttwwtwwwwsk.",  # 11 taut sunlit white belly!
-    "..kttswwttwwttwwtwwwwsk.",  # 12
-    "..kttswwttwwwttwwwwwssk.",  # 13
-    "..kttswwwttwwwwtttwwssk.",  # 14 sweeping vortex tail!
-    "..kttswwwttwwwttttwssk..",  # 15
-    "..kttswwwwtttttttwwssk..",  # 16
-    "..kttsswwwwwwwwwwwssk...",  # 17 deep luminous billow curve
-    "..kttssswwwwwwwwwssk....",  # 18
-    "..kttsssssssssssssk.....",  # 19
-    "..krrsssssssssssrrk.....",  # 20 crimson corner lashings
-    "..kgggggggggggggggk.....",  # 21 taut extended golden boom
-    "..kggggggggggggggkk.....",  # 22 (narrow band ends cleanly here!)
-    "..kttkkkkkkkkkkk........",  # 23 (x<=15! mast collar)
+    "...kttwwwwwwwwkk........",  # 05 (x<=15)
+    "..kttwwwwwwwwwwk........",  # 06 (x<=15! butter-smooth parabolic arc!)
+    "..kttswwwwwwwwwwwwk.....",  # 07
+    "..kttswwwwwwwwwwwwwwk...",  # 08 full wind-filled billow!
+    "..kttswwwwtttttwwwwwwk..",  # 09 razor-clean Wind Waker spiral!
+    "..kttswwwttwwwttwwwwsk..",  # 10
+    "..kttswwttwwwwwttwwwsk..",  # 11 taut sunlit white belly!
+    "..kttswwttwwttwttwwwsk..",  # 12 crisp inner swirl curl!
+    "..kttswwttwwtwwwtwwwsk..",  # 13
+    "..kttswwwttwwwwwwwwssk..",  # 14
+    "..kttswwwwttttttwwwssk..",  # 15 clean sweeping tail!
+    "..kttswwwwwwwwwwwwssk...",  # 16
+    "..kttsswwwwwwwwwwssk....",  # 17 deep luminous billow curve
+    "..kttssswwwwwwwwssk.....",  # 18
+    "..kttssssssssssssk......",  # 19
+    "..krrssssssssssrrk......",  # 20 crimson corner lashings
+    "..kggggggggggggggk......",  # 21 taut extended golden boom
+    "..kgggggggggggggkk......",  # 22 (narrow band ends cleanly here!)
+    "..kttkkkkkkkkkk.........",  # 23 (x<=15! mast collar)
     "..kttk..................",  # 24
     "..kttk..................",  # 25
     "..kttk..................",  # 26
@@ -665,28 +665,28 @@ SAIL_SIDE_BOOST_A = [
 SAIL_SIDE_BOOST_B = [
     "....kkk.................",  # 00
     "...ktttk................",  # 01
-    "...krttkkk..............",  # 02 +1..2px dynamic gale gust surge!
-    "...kttwwwwkk............",  # 03
+    "...krttkkk..............",  # 02 +1px dynamic gale gust surge!
+    "...kttwwwwwkk...........",  # 03
     "...kttwwwwwwwkk.........",  # 04
-    "...kttwwwwwwwwwk........",  # 05
-    "..kttwwwwwwwwwww........",  # 06 -> keep outline inside x<=15 below
-    "..kttswwwwwwwwwwwwkk....",  # 07 butter-smooth gale arc!
-    "..kttswwwwwwwwwwwwwwk...",  # 08
-    "..kttswwwwwtttttwwwwwk..",  # 09
-    "..kttswwwwttwwwttwwwwwk.",  # 10
-    "..kttswwwttwwttwwtwwwwsk",  # 11 FULL 24px wind-caught belly!
-    "..kttswwwttwwttwwtwwwwsk",  # 12
-    "..kttswwwttwwwttwwwwwssk",  # 13
-    "..kttswwwwttwwwwtttwwssk",  # 14
-    "..kttswwwwttwwwttttwssk.",  # 15
-    "..kttswwwwwtttttttwwssk.",  # 16
-    "..kttsswwwwwwwwwwwwssk..",  # 17
-    "..kttssswwwwwwwwwwssk...",  # 18
-    "..kttssssssssssssssk....",  # 19
-    "..krrssssssssssssrrk....",  # 20
-    "..kggggggggggggggggk....",  # 21
-    "..kgggggggggggggggkk....",  # 22
-    "..kttkkkkkkkkkkk........",  # 23 (x<=15!)
+    "...kttwwwwwwwwwk........",  # 05 (x<=15)
+    "..kttwwwwwwwwwwk........",  # 06 (x<=15)
+    "..kttswwwwwwwwwwwwwk....",  # 07
+    "..kttswwwwwwwwwwwwwwwk..",  # 08
+    "..kttswwwwwtttttwwwwwwk.",  # 09
+    "..kttswwwwttwwwttwwwwsk.",  # 10
+    "..kttswwwttwwwwwttwwwsk.",  # 11
+    "..kttswwwttwwttwttwwwsk.",  # 12
+    "..kttswwwttwwtwwwtwwwsk.",  # 13
+    "..kttswwwwttwwwwwwwwssk.",  # 14
+    "..kttswwwwwttttttwwwssk.",  # 15
+    "..kttswwwwwwwwwwwwwssk..",  # 16
+    "..kttsswwwwwwwwwwwssk...",  # 17
+    "..kttssswwwwwwwwwssk....",  # 18
+    "..kttsssssssssssssk.....",  # 19
+    "..krrsssssssssssrrk.....",  # 20
+    "..kgggggggggggggggk.....",  # 21
+    "..kggggggggggggggkk.....",  # 22
+    "..kttkkkkkkkkkk.........",  # 23 (x<=15)
     "..kttk..................",  # 24
     "..kttk..................",  # 25
     "..kttk..................",  # 26
@@ -696,148 +696,17 @@ SAIL_SIDE_BOOST_B = [
     "..kttk..................",  # 30
     "..kttk..................",  # 31
 ]
-SAIL_SIDE_BOOST_B[6] = "..kttwwwwwwwwwwk........"
 
 # --- DOWN SAIL (starboard-billowing Wind Waker sail; Up is exact horizontal mirror!) ---
-SAIL_DOWN_CRUISE_A = [
-    "........................",  # 00
-    "...kkk..................",  # 01
-    "..ktttk.................",  # 02
-    "..kttrkk................",  # 03
-    "..kttwwkk...............",  # 04
-    "..kttwwwwkk.............",  # 05
-    "..kttwwwwwwk............",  # 06
-    "..kttwwwwwwwk...........",  # 07 (x<=15)
-    "..kttswwwwwwwk..........",  # 08
-    "..kttswwttttwwk.........",  # 09 iconic curled Wind Waker spiral!
-    "..kttswttwwttwwk........",  # 10
-    "..kttswttwttwwswk.......",  # 11
-    "..kttswttwwtwwswk.......",  # 12
-    "..kttswwttwwwsswk.......",  # 13
-    "..kttswttwwwttswk.......",  # 14
-    "..kttswwtttttwswk.......",  # 15
-    "..kttswwwwwwwsswk.......",  # 16
-    "..kttsswwwwwsswk........",  # 17
-    "..kttssswwwsswk.........",  # 18
-    "..kttssssssssk..........",  # 19
-    "..krrssssssrrk..........",  # 20
-    "..kggggggggggk..........",  # 21
-    "..kgggggggggkk..........",  # 22
-    "..kttkkkkkkkk...........",  # 23
-    "..kttk..................",  # 24
-    "..kttk..................",  # 25
-    "..kttk..................",  # 26
-    "..kttk..................",  # 27
-    "..kttk..................",  # 28
-    "..kttk..................",  # 29
-    "..kggk..................",  # 30 gold mast collar on deck thwart!
-    "..kkkk..................",  # 31
-]
+def _down_sail_from_side(rows: list[str], ring_row: int) -> list[str]:
+    out = list(rows[:-2]) + ["..kggk..................", "..kkkk.................."]
+    out[ring_row] = out[ring_row].replace("krtt", "kttr", 1)
+    return out
 
-SAIL_DOWN_CRUISE_B = [
-    "........................",  # 00
-    "...kkk..................",  # 01
-    "..ktttk.................",  # 02
-    "..kttrkk................",  # 03
-    "..kttwwwkk..............",  # 04
-    "..kttwwwwwkk............",  # 05
-    "..kttwwwwwwwk...........",  # 06
-    "..kttwwwwwwwwk..........",  # 07 (x<=15)
-    "..kttswwwwwwwwk.........",  # 08
-    "..kttswwwttttwwk........",  # 09
-    "..kttswtttwwttwwk.......",  # 10
-    "..kttswwttwttwwswk......",  # 11
-    "..kttswwttwwtwwswk......",  # 12
-    "..kttswwwttwwwsswk......",  # 13
-    "..kttswwttwwwttswk......",  # 14
-    "..kttswwwtttttwswk......",  # 15
-    "..kttswwwwwwwwsswk......",  # 16
-    "..kttsswwwwwwsswk.......",  # 17
-    "..kttssswwwwsswk........",  # 18
-    "..kttsssssssssk.........",  # 19
-    "..krrsssssssrrk.........",  # 20
-    "..kgggggggggggk.........",  # 21
-    "..kggggggggggkk.........",  # 22
-    "..kttkkkkkkkkk..........",  # 23
-    "..kttk..................",  # 24
-    "..kttk..................",  # 25
-    "..kttk..................",  # 26
-    "..kttk..................",  # 27
-    "..kttk..................",  # 28
-    "..kttk..................",  # 29
-    "..kggk..................",  # 30
-    "..kkkk..................",  # 31
-]
-
-SAIL_DOWN_BOOST_A = [
-    "....kkk.................",  # 00
-    "...ktttk................",  # 01
-    "...kttrkk...............",  # 02
-    "...kttwwwkk.............",  # 03
-    "...kttwwwwwwkk..........",  # 04
-    "...kttwwwwwwwwkk........",  # 05
-    "..kttwwwwwwwwwwk........",  # 06 (x<=15)
-    "..kttswwwwwwwwwwwkk.....",  # 07 butter-smooth diagonal arc!
-    "..kttswwwwwwwwwwwwwk....",  # 08
-    "..kttswwwwtttttwwwwwk...",  # 09
-    "..kttswwwttwwwttwwwwwk..",  # 10
-    "..kttswtttwwttwwtwwwwsk.",  # 11
-    "..kttswwttwwttwwtwwwwsk.",  # 12
-    "..kttswwttwwwttwwwwwssk.",  # 13
-    "..kttswwwttwwwwtttwwssk.",  # 14
-    "..kttswwwttwwwttttwssk..",  # 15
-    "..kttswwwwtttttttwwssk..",  # 16
-    "..kttsswwwwwwwwwwwssk...",  # 17
-    "..kttssswwwwwwwwwssk....",  # 18
-    "..kttsssssssssssssk.....",  # 19
-    "..krrsssssssssssrrk.....",  # 20
-    "..kgggggggggggggggk.....",  # 21
-    "..kggggggggggggggkk.....",  # 22
-    "..kttkkkkkkkkkkk........",  # 23 (x<=15)
-    "..kttk..................",  # 24
-    "..kttk..................",  # 25
-    "..kttk..................",  # 26
-    "..kttk..................",  # 27
-    "..kttk..................",  # 28
-    "..kttk..................",  # 29
-    "..kggk..................",  # 30
-    "..kkkk..................",  # 31
-]
-
-SAIL_DOWN_BOOST_B = [
-    "....kkk.................",  # 00
-    "...ktttk................",  # 01
-    "...kttrkkk..............",  # 02
-    "...kttwwwwkk............",  # 03
-    "...kttwwwwwwwkk.........",  # 04
-    "...kttwwwwwwwwwk........",  # 05
-    "..kttwwwwwwwwwwk........",  # 06 (x<=15)
-    "..kttswwwwwwwwwwwwkk....",  # 07 butter-smooth gale arc!
-    "..kttswwwwwwwwwwwwwwk...",  # 08
-    "..kttswwwwwtttttwwwwwk..",  # 09
-    "..kttswwwwttwwwttwwwwwk.",  # 10
-    "..kttswwwttwwttwwtwwwwsk",  # 11
-    "..kttswwwttwwttwwtwwwwsk",  # 12
-    "..kttswwwttwwwttwwwwwssk",  # 13
-    "..kttswwwwttwwwwtttwwssk",  # 14
-    "..kttswwwwttwwwttttwssk.",  # 15
-    "..kttswwwwwtttttttwwssk.",  # 16
-    "..kttsswwwwwwwwwwwwssk..",  # 17
-    "..kttssswwwwwwwwwwssk...",  # 18
-    "..kttssssssssssssssk....",  # 19
-    "..krrssssssssssssrrk....",  # 20
-    "..kggggggggggggggggk....",  # 21
-    "..kgggggggggggggggkk....",  # 22
-    "..kttkkkkkkkkkkk........",  # 23 (x<=15)
-    "..kttk..................",  # 24
-    "..kttk..................",  # 25
-    "..kttk..................",  # 26
-    "..kttk..................",  # 27
-    "..kttk..................",  # 28
-    "..kttk..................",  # 29
-    "..kggk..................",  # 30
-    "..kkkk..................",  # 31
-]
+SAIL_DOWN_CRUISE_A = _down_sail_from_side(SAIL_SIDE_CRUISE_A, 3)
+SAIL_DOWN_CRUISE_B = _down_sail_from_side(SAIL_SIDE_CRUISE_B, 3)
+SAIL_DOWN_BOOST_A  = _down_sail_from_side(SAIL_SIDE_BOOST_A, 2)
+SAIL_DOWN_BOOST_B  = _down_sail_from_side(SAIL_SIDE_BOOST_B, 2)
 
 SAIL_UP_CRUISE_A = [row[::-1] for row in SAIL_DOWN_CRUISE_A]
 SAIL_UP_CRUISE_B = [row[::-1] for row in SAIL_DOWN_CRUISE_B]
@@ -959,9 +828,9 @@ def build_all(
     }
     # Authentic Minish Cap Link 16x16 rider placement (Right-facing for side; H-flipped for Left)
     RIDER_POS = {
-        "down": (4, 8),    # Centered in cockpit looking South over compact dragon prow
-        "up":   (4, 17),   # Centered in aft cockpit facing North behind mast & prow
-        "side": (10, 4),   # Seated comfortably in rear cockpit holding stern tiller!
+        "down": (4, 8),    # Centered in cockpit looking South over proud dragon prow
+        "up":   (4, 13),   # Nudged 4px forward into midship cockpit facing North!
+        "side": (10, 1),   # Raised 3px so Link's head & green tunic sit proudly above gunwale!
     }
     # Wind Waker Sail 24x32 placement relative to hull top-left:
     #   Side mast local x=3..5 -> world x=28..30 (center-forward deck, clear of Link & figurehead!)
