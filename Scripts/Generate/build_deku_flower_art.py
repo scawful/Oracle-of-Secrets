@@ -63,74 +63,79 @@ SP1_PREVIEW_RGB: dict[int, tuple[int, int, int, int]] = {
 }
 
 # Open Majora's Mask 32x32 Deku Flower Launch Pad (left 16x32 half; right half is H-flipped)
+# V3 polish: radial golden petal veins, sunlit highlights, detailed emerald leaf midribs,
+# coral-pink scalloped ruffles, and warm amber depth rim around the dark oval burrow pit.
 MM_OPEN_LEFT: list[str] = [
-    "...........kkkkk",  # 00
-    ".........kkppppw",  # 01
-    "........kppwwyyy",  # 02
-    "....kkkkkpwyyyyy",  # 03
-    "...klllgkpyyyyyy",  # 04
-    "..klggggkyyyyyyy",  # 05
-    "..kggglgkkyyyooo",  # 06
-    ".kkgggk.kkyyoooy",  # 07
-    "kkpppk.kkkyoottt",  # 08
+    "...........kkkkk",  # 00 top-center petal crest
+    ".........kkprppw",  # 01 coral-pink ruffle + specular
+    "........kppwwywy",  # 02 sunlit highlight arc
+    "....kkkkkpwyyyyo",  # 03 emerald upper-left sepal + golden petal vein
+    "...klglgkpyyyyoy",  # 04 leaf midrib vein + bright yellow petal
+    "..kglgggkkyyyoyy",  # 05
+    "..kgglggkkyyooyt",  # 06 shaded inner vein + funnel lip
+    ".kkgglgk.kkyooty",  # 07
+    "kkprpk.kkkyottyt",  # 08 upper-side petal + funnel rim
     "kppwwkkppyyotkkk",  # 09
-    "kpwyyyyyyyyokBBB",  # 10
-    "kpwyyyyyyyokBBBB",  # 11
-    "kpyyyyyyyookBBBB",  # 12
-    "kryyyyyyyookBBBB",  # 13
-    "kpryyyyyoookBBBB",  # 14
-    ".krryyyooookBBBB",  # 15
-    ".kkryyyooootkBBB",  # 16
-    "..kkkyyyooootkkk",  # 17
-    "..kllkkyyooootyy",  # 18
-    ".klggkppyyoooyyy",  # 19
-    ".kgggkppwyyyyyoo",  # 20
-    ".kgggkpyyyyyyyoo",  # 21
-    "..kggkpyyyyyyyok",  # 22
-    "..kkkppyyyyyyook",  # 23
-    "...kppwyyyyyoook",  # 24
-    "...kpryyyyoookgg",  # 25
-    "....kpryyoookggl",  # 26
-    "....kkrrrokkggll",  # 27
-    ".....kkrrkkggglk",  # 28
-    ".......kkkkgggk.",  # 29
+    "kpwyywypyyyokBBB",  # 10 sunlit upper-side petal + oval dark burrow
+    "kpwyyyyyooookBBB",  # 11 radial amber petal fold
+    "kpyyyyyyooookBBB",  # 12
+    "krpyyyyoootkkBBB",  # 13
+    "kpryyyoootkkkBBB",  # 14
+    ".krryyyoootkkBBB",  # 15
+    ".kkryyyoootkkBBB",  # 16 burrow ends cleanly
+    "..kkkyyyooootkkk",  # 17 warm ochre lower burrow lip
+    "..klgkkyyoootyoy",  # 18 lower-side emerald sepal peeks cleanly
+    ".kglgkppyyooyyoy",  # 19 lower-left petal curves out with radial vein
+    ".kgglkppwyyyyyoy",  # 20
+    ".kgglkpyywwyyyoo",  # 21 crisp sunlit highlight + fold
+    "..kggkpyyyyyyook",  # 22
+    "..kkkppyyyooookk",  # 23
+    "...kppwyyyoookgg",  # 24 lower grounded emerald sepal with midrib!
+    "...kpryyoookkggl",  # 25
+    "....kpryoookgglg",  # 26
+    "....kkrrokkgglgg",  # 27
+    ".....kkrrkgglggk",  # 28
+    ".......kkkggggk.",  # 29
     ".........kkggkk.",  # 30
     "..........kkkk..",  # 31
 ]
 
 # Burrowed / Coiled Majora's Mask 32x32 Deku Flower Bud (left 16x32 half; right half is H-flipped)
+# V3.2 polish: outer emerald leaves stay flat & down in the exact Open Pad ground footprint;
+# the 5 golden-pink petals fold inward over the burrow into a compact, layered closed rosette
+# (crisp golden-yellow petals with coral-pink tips and delicate fold seams, no large orange mass).
 MM_COILED_LEFT: list[str] = [
     "................",  # 00
     "................",  # 01
     "................",  # 02
-    "...........kkkkk",  # 03
-    ".........kkppwwp",  # 04
-    "........kppwwyyy",  # 05
-    ".......kppwyyyyo",  # 06
-    "......kprwyyyoot",  # 07
-    ".....kpryyyyooty",  # 08
-    ".....kpyyyyyotyy",  # 09
-    "....kkpyyyyootyy",  # 10
-    "...kllkpyyyooyyo",  # 11
-    "..klggkkyyyooyoo",  # 12
-    "..kggllkkyyoooot",  # 13
-    "..kggglkkkyoooot",  # 14
-    "..kggglk.kkoootk",  # 15
-    "...kggglk.kkotkg",  # 16
-    "...kgggglkkklkgg",  # 17
-    "...kggggllkllggl",  # 18
-    "....kgggglllggll",  # 19
-    "....kkggggggggll",  # 20
-    ".....kkggggggglg",  # 21
-    "......kkgggggggg",  # 22
-    ".......kkkgggggg",  # 23
-    "........kklggggg",  # 24
-    ".........kkkgggg",  # 25
-    "...........kkkkk",  # 26
-    "................",  # 27
-    "................",  # 28
-    "................",  # 29
-    "................",  # 30
+    "................",  # 03
+    "....kkkk........",  # 04 upper-left flat emerald sepal (stays down!)
+    "...klglgk...kkkk",  # 05 top folded petal rim
+    "..kglgggkkkppwwp",  # 06 coral-pink ruffle + sunlit highlight
+    "..kgglggkpwwyyyy",  # 07
+    "...kkggkpyyywyoy",  # 08 compact folded golden-yellow petals
+    ".....kkpyyyyoyyo",  # 09
+    "....kppwyyyoyyyo",  # 10 folded side petal curving inward to center
+    "...kppwyyyyoyykk",  # 11
+    "...kpwyyyyooykpp",  # 12 neat inner petal crown meeting at center!
+    "...kpyyyyyookpww",  # 13
+    "...krpyyyoookpyy",  # 14
+    "....kryyyoookyoy",  # 15
+    "....kkryyoooyyoy",  # 16
+    "...kllkkyyoooyyy",  # 17 lower-side emerald sepal stays flat & down!
+    "..klggkpyyyyoyyo",  # 18
+    "..kgglkpyyywyyoo",  # 19 lower folded petal curving cleanly down
+    "..kgglkpryyyyook",  # 20
+    "...kggkkrryyoook",  # 21
+    "...kkggkkrroookk",  # 22
+    "....kkggkkrrkkgg",  # 23 bottom grounded emerald sepal matches Open Pad!
+    ".....kkggkkkgglg",  # 24
+    ".......kkkkgglgg",  # 25
+    ".........kgglggg",  # 26
+    ".........kgglggk",  # 27
+    "..........kggggk",  # 28
+    "..........kkggkk",  # 29
+    "...........kkkk.",  # 30
     "................",  # 31
 ]
 
