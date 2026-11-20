@@ -192,26 +192,26 @@ def paint_spans(g: Grid, y_row: int, segments: Sequence[tuple[int, int, str]]) -
 #     dips smoothly midship (y=16..17), with warm crimson planks & curved rocker keel!
 #   - Iconic Wind Waker King of Red Lions figurehead (x=40..55, y=1..15 = 16w x 15h):
 #     distinct red-and-white striped diagonal dragon neck with golden back-mane tufts
-#     rising cleanly out of the bow (open air beneath chin!), topped by the broad
-#     bearded dragon face (tall curving gold horn, white lion mane ruff, crimson brow,
-#     gold eye, golden upper snout, open crimson lower jaw).
+#     rising cleanly out of the bow (open air beneath chin!), topped by a LARGER, bolder
+#     bearded dragon face (tall thick curving gold horn, full white lion mane ruff,
+#     crimson brow, bold eye, larger golden upper snout, prominent crimson lower jaw).
 SIDE_HULL_BASE = [
     # 0         1         2         3         4         5
     # 01234567890123456789012345678901234567890123456789012345
     "........................................................",  # 00 (bob headroom)
-    "............................................kk..........",  # 01 tall swept Wind Waker gold horn
-    "...........................................kggk.........",  # 02 curving gold Viking horn
-    "............................................kggk........",  # 03
-    "............................................kgggk.......",  # 04 horn base meets crown
-    "..........................................kkkrrgkkk.....",  # 05 fluffy white mane + crimson crown
-    ".........................................kwwwrrwwwwk....",  # 06 iconic bearded dragon brow
-    "........................................kggwwrwkwwggk...",  # 07 gold neck tuft + sharp eye + gold snout!
-    ".........................................kwwsrrwwwgggk..",  # 08 flared white cheek + protruding gold muzzle
-    "........................................kggkwwsswkkkk...",  # 09 gold neck spine + white beard + open mouth
-    ".........................................krrwkkwwwrrk...",  # 10 RED/WHITE NECK + white beard + crimson jaw
-    "........................................kggkrrwkwwwk....",  # 11 slender diagonal striped neck + open chin!
-    "........................................krrwwrrk.kk.....",  # 12 clear red/white neck + air gap under jaw!
-    "....kkk.................................kwwrrddk........",  # 13 curved stern peak + striped neck base
+    "...........................................kkk..........",  # 01 fuller tall swept gold horn
+    "..........................................kgggk.........",  # 02 thicker curved Viking horn
+    "...........................................kgggk........",  # 03
+    "..........................................kkgggrkk......",  # 04 fuller crown + crimson brow
+    ".........................................kwwwrrrwwwkk...",  # 05 larger sculpted dragon forehead
+    "........................................kggwwrrkwgwwwk..",  # 06 bold golden neck tuft + eye + brow
+    "........................................kwwwsrrkwwwwggk.",  # 07 larger broad face + gold nose bridge!
+    "........................................kggwwsrrwwwwgggk",  # 08 prominent golden snout + fluffy cheek!
+    ".........................................kwwsswwwkkkkkk.",  # 09 fuller white lion mane + open mouth
+    "........................................kggkwwsswwrrrrk.",  # 10 bold crimson lower jaw + white beard!
+    "........................................krrwkwwwswwwwk..",  # 11 STRIPED RED/WHITE NECK + fuller chin!
+    "........................................kwwrrk.kkkkkk...",  # 12 clear red/white neck + air gap under chin!
+    "....kkk.................................krrwddk.........",  # 13 curved stern peak + striped neck base
     "...kggwk..kkk........................kkrrrrddddk........",  # 14 stern gold trim + tiller + bow sheer
     "...kwwwkkkdddkkkkkkkkkkkkkkkkkkkkkkkkkdddddwwwrsk.......",  # 15 curved far rim + sweeping bow rim
     "....kwwwwwwwddddddddddddddddddddddddwwwwwwssrrk.........",  # 16 graceful curved ivory gunwale!
@@ -312,20 +312,20 @@ DOWN_HULL_BASE = [
     "..krrswddkkkkkkddwsrrk..",  # 23 forward deck beam
     "...krrwddddddddddwrrk...",  # 24 smooth taper toward bow
     "...krrwddrrrrrrddwrrk...",  # 25 forward bow deck
-    "....kggkrrwwwwrrkggk....",  # 26 twin upright gold horns + red/white neck collar!
-    "....kggkwwwrrwwwkggk....",  # 27 tall horns + crimson forehead stripe
-    "....kggkwwwrrwwwkggk....",  # 28 horns join brow
-    "....kkwwwwwrrwwwwwkk....",  # 29 broad white lion-mane brow + red stripe
-    "....kwwkggwrrwggkwwk....",  # 30 flared white cheeks + crisp dragon eyes!
-    "....kswwwkrrrrkwwwsk....",  # 31 flared white lion mane + crimson nose bridge
-    "....kwwwwggggggwwwwk....",  # 32 broad iconic golden upper dragon snout!
-    ".....ksswggggggwssk.....",  # 33 golden upper lip + white whisker cheeks
-    "......kwwkkkkkkwwk......",  # 34 open dark dragon mouth
-    "......kssrrrrrrssk......",  # 35 vivid crimson lower dragon jaw + white chin ruff
-    ".......kwwrrrrwwk.......",  # 36 tapered jaw & beard
-    "........krrrrrrk........",  # 37 crimson chin/prow stem
-    ".........kddddk.........",  # 38 waterline prow keel
-    "..........kkkk..........",  # 39 pointed bow tip
+    "...kgggkrrwwwwrrkgggk...",  # 26 bolder wide twin gold horns + neck collar
+    "...kgggkwwwrrwwwkgggk...",  # 27 taller thicker horns + crimson brow stripe
+    "...kkggkwwwrrwwwkggkk...",  # 28 horns join wide sculpted dragon brow
+    "....kwwwwwwrrwwwwwwk....",  # 29 LARGER broad white lion-mane cheeks (x=4..19)
+    "....kwwkggwrrwggkwwk....",  # 30 bold dragon eyes + wide flared cheeks
+    "....kswwwkrrrrkwwwsk....",  # 31 broad white mane + crimson nose bridge
+    "....kwwwwggggggwwwwk....",  # 32 prominent golden dragon snout!
+    "....ksswwggggggwwssk....",  # 33 golden upper lip + fuller white whiskers
+    "....kkwwwkkkkkkwwwkk....",  # 34 bold open dark dragon mouth + wider beard!
+    ".....ksswrrrrrrwssk.....",  # 35 vivid larger crimson lower jaw + white beard
+    ".....kwwwrrrrrrwwwk.....",  # 36 fuller bearded dragon chin
+    "......krrrrrrrrrrk......",  # 37 bolder crimson chin/prow stem
+    ".......kkddddddkk.......",  # 38 waterline prow keel
+    ".........kkkkkk.........",  # 39 wider prow tip
     "........................",  # 40 water ripple row
     "........................",  # 41 water wake row
 ]
@@ -384,13 +384,13 @@ UP_HULL_BASE = [
     # 0         1         2
     # 012345678901234567890123
     "........................",  # 00 (bob headroom)
-    "......kk........kk......",  # 01 tall twin curving gold horns (open sky between!)
-    ".....kggk......kggk.....",  # 02 twin horns
-    ".....kggkkwwwwkkggk.....",  # 03 horns meet white dragon crown
-    ".....kggkwwrrwwkggk.....",  # 04 crimson head crest + horns
-    "....kkwwwwkggkwwwwkk....",  # 05 broad flared white lion-mane cheek tufts!
-    "....ksswwwkggkwwwssk....",  # 06 white flared mane ears + gold dorsal crest
-    ".....kksswkggkwsskk.....",  # 07 neck tapers cleanly beneath head!
+    ".....kkk........kkk.....",  # 01 bolder wide twin curving gold horns!
+    "....kgggk......kgggk....",  # 02 thicker twin horns
+    "....kgggkwwwwwwkgggk....",  # 03 horns meet wider white dragon crown
+    "....kggkwwwrrwwwkggk....",  # 04 crimson head crest + fuller horns
+    "....kwwwwkkggkkwwwwk....",  # 05 LARGER broad flared white lion-mane cheeks (x=4..19)
+    "....ksswwwkggkwwwssk....",  # 06 wide flared mane ears + gold dorsal crest
+    "....kkksswkggkwsskkk....",  # 07 neck tapers cleanly beneath larger head!
     "........krkggkrk........",  # 08 SLENDER VISIBLE RED/WHITE NECK + gold dorsal mane!
     "........kwkggkwk........",  # 09 white collar stripe on neck (open water sides!)
     "........krkggkrk........",  # 10 red neck stripe
