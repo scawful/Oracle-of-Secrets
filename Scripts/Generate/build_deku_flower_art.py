@@ -113,38 +113,38 @@ def _overlay_art(base: list[str], overlay: list[str]) -> list[str]:
 
 
 # Open Majora's Mask 32x32 Deku Flower Petals (composited over static MM_LEAF_BASE_LEFT):
-# SIX crisp, SHARP-POINTED hexagonal flower petals (12, 2, 4, 6, 8, 10 o'clock — ZERO
-# starfish silhouette!) with golden-yellow bodies, coral-pink pointed tips, warm ochre
-# floral collar, and smooth rounded oval dark burrow pit.
+# SIX EVENLY-WEIGHTED sharp pointed hexagonal petals (12, 2, 4, 6, 8, 10 o'clock):
+# slimmed vertical 12/6 petals (6px wide) & fuller diagonal 10/8/2/4 petals (matching 6px
+# visual weight!) around the warm ochre floral collar and smooth rounded oval dark burrow.
 MM_OPEN_PETALS_LEFT: list[str] = [
-    "..............kk",  # 00 sharp 12-o'clock top petal point!
+    "..............kk",  # 00 crisp 6px-wide 12-o'clock top petal point!
     ".............kpp",  # 01
     "............kprw",  # 02 pointed coral-pink tip
-    "...........kpwyw",  # 03
-    "..kk......kpwyyy",  # 04 sharp 10-o'clock upper-left petal tip starts!
-    ".kppkk....kpyyyo",  # 05
-    "kprwwpkk..kpyyoy",  # 06
-    "kpwyyyykk.kpyoot",  # 07 sleek pointed 10-o'clock petal!
-    ".kpwyyyyykkpyoty",  # 08
-    "..kpyyyyyykyotyt",  # 09
-    "...kpyyyyyyotkkk",  # 10
-    "....kkyyyyoootBB",  # 11 rounded oval dark burrow opening!
-    ".....kkpyyooBBBB",  # 12 (Wait: 16 chars! keep exact 16-char width!)
+    "............kpwy",  # 03 slimmer balanced vertical petal
+    "..kk........kpyy",  # 04 sharp 10-o'clock diagonal petal starts!
+    ".kppkk.....kpyyo",  # 05
+    "kprwwpkk...kpyoy",  # 06 FULLER 10-o'clock diagonal petal body!
+    "kpwyyyykk..kyoot",  # 07
+    "kpwyyyyyykkpyoty",  # 08 plump balanced diagonal petal!
+    ".kpwyyyyyykyotyt",  # 09
+    "..kpyyyyyyyotkkk",  # 10
+    "...kkyyyyyoootBB",  # 11 rounded oval dark burrow opening!
+    ".....kkpyyooBBBB",  # 12
     "......kkyyokBBBB",  # 13
     "......kkyyokBBBB",  # 14
     ".....kkpyyooBBBB",  # 15
-    "....kkyyyyoootBB",  # 16
-    "...kpyyyyyyotkkk",  # 17 sharp 8-o'clock lower-left petal mirrors cleanly!
-    "..kpyyyyyykyotyt",  # 18
-    ".kpwyyyyykkpyoty",  # 19
-    "kpwyyyykk.kpyoot",  # 20 sleek pointed 8-o'clock petal!
-    "kprwwpkk..kpyyoy",  # 21
-    ".kppkk....kpyyyo",  # 22
-    "..kk......kpwyyy",  # 23 sharp 6-o'clock bottom petal descends cleanly!
-    "...........kpwyw",  # 24
+    "...kkyyyyyoootBB",  # 16
+    "..kpyyyyyyyotkkk",  # 17 FULLER 8-o'clock diagonal petal mirrors cleanly!
+    ".kpwyyyyyykyotyt",  # 18
+    "kpwyyyyyykkpyoty",  # 19
+    "kpwyyyykk..kyoot",  # 20
+    "kprwwpkk...kpyoy",  # 21
+    ".kppkk.....kpyyo",  # 22
+    "..kk........kpyy",  # 23 slimmer balanced 6-o'clock vertical petal!
+    "............kpwy",  # 24
     "............kprw",  # 25
     ".............kpp",  # 26
-    "..............kk",  # 27 sharp 6-o'clock bottom petal point!
+    "..............kk",  # 27 crisp 6-o'clock bottom petal point!
     "................",  # 28
     "................",  # 29
     "................",  # 30
