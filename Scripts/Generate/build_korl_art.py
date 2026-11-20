@@ -306,9 +306,9 @@ DOWN_HULL_BASE = [
     ".kggk.kwwrrrrrrwwk.kggk.",  # 22 curved horns + crimson crown
     ".kggk..krrrrrrrrk..kggk.",  # 23 sleek crimson forehead crown
     "..kggkkwwrrrrrrwwkkggk..",  # 24 horn roots + white lion temple tufts
-    "..kwwwrrkkrrrrkkrrwwwk..",  # 25 bold white cheek tufts + dark brow arches!
-    "..kwwwrkwwkrrkwwkrwwwk..",  # 26 fuller white sideburn fur + BIG 2x2 WHITE+GOLD EYES!
-    "..ksswwkgwkrrkwgkwwssk..",  # 27 lower half of BIG 2x2 eyes + white cheek-beard sweeping inward!
+    "..kwwwrrkkrrrrkkrrwwwk..",  # 25 ONE single dark brow line for calm accentuation (no bug-eye box!)
+    "..kwwwrrggrrrrggrrwwwk..",  # 26 calm regal Wind Waker golden lion eyes resting naturally in crimson!
+    "..ksswwrrrrrrrrrrwwssk..",  # 27 clean smooth crimson cheek bridge + white cheek-beard sweeping inward!
     "...kkwwsrrrrrrrrswwkk...",  # 28 lush white Wind Waker lion mustache/beard framing snout!
     "....kwwsrggggggrswwk....",  # 29 white lion beard framing BIG ROUND GOLDEN NOSE BALL!
     ".....kwwsggggggswwk.....",  # 30 sculpted white beard wrapping cleanly around chin!
