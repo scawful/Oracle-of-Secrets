@@ -44,9 +44,12 @@
     "196",
     "199",
     "1A4",
-    "1A5"
+    "1A5",
+    "1A6",
+    "1A7",
+    "1A8"
    ],
-   "decoded_sha256": "1fb1a788f27e1f7ba30fa8173a3460e38e0bc281d90cd57e4513809237c25bbc"
+   "decoded_sha256": "a7aae99d47a248496f1451df33406e54b4ac20b2f6c75f3f6a9b8a815a9d1b45"
   }
  ],
  "char_map": {
@@ -90,7 +93,11 @@
   "095": "199",
   "09A": "0C8",
   "09C": "1A4",
-  "09F": "1A5"
+  "09F": "1A5",
+  "087": "1A6",
+  "08C": "1A7",
+  "08F": "1A8",
+  "119": "1A9"
  },
  "in_place": [
   "0F5"
@@ -131,7 +138,11 @@
   "196": "0x28",
   "199": "0x28",
   "1A4": "0x04",
-  "1A5": "0x04"
+  "1A5": "0x04",
+  "1A6": "0x01",
+  "1A7": "0x18",
+  "1A8": "0x10",
+  "1A9": "0x01"
  },
  "palette": {
   "id": "0x24",
@@ -209,33 +220,21 @@
   "10C",
   "10D",
   "10E",
-  "10F"
+  "10F",
+  "009",
+  "00A",
+  "00B",
+  "00C",
+  "00D",
+  "00E",
+  "00F",
+  "010",
+  "011",
+  "012",
+  "013",
+  "014"
  ],
  "blocked": [
-  {
-   "item": "object 00D",
-   "reason": "not a selector class: the candidate draws other words in rooms 09E 0BF 0DD"
-  },
-  {
-   "item": "object 00E",
-   "reason": "not a selector class: the candidate draws other words in rooms 0AE 0BE 0DD"
-  },
-  {
-   "item": "object 00F",
-   "reason": "not a selector class: the candidate draws other words in rooms 09E 0DD"
-  },
-  {
-   "item": "object 010",
-   "reason": "not a selector class: the candidate draws other words in rooms 0AE 0BF"
-  },
-  {
-   "item": "object 011",
-   "reason": "not a selector class: the candidate draws other words in rooms 0BE"
-  },
-  {
-   "item": "object 014",
-   "reason": "not a selector class: the candidate draws other words in rooms 0DD"
-  },
   {
    "item": "object 090",
    "reason": "not a selector class: the candidate draws other words in rooms 09E 09F 0AE 0AF 0BE 0CD 0CF 0DC 0DD"
@@ -274,5 +273,5 @@
   }
  ],
  "free_slot3_left": 0,
- "note": "Glacia ice-house cave ART17 walls (glacia-minish-matched-v1 phase-v17-thin-pits, manifest 8dea8bff) Native sheet-0B floor glyphs restored; displaced wall glyphs retain their high palette half in static slot-6 cells. Slot-6 animation $1B0-$1BF is preserved."
+ "note": "Glacia ice-house cave ART17 walls (glacia-minish-matched-v1 phase-v17-thin-pits, manifest 8dea8bff). Native sheet-0B floor glyphs restored; displaced wall glyphs retain their high palette half in static slot-6 cells. Diagonals 009-014 use ART17 glyphs 087/08C/08F (high pal, 1A6/1A7/1A8) and 119 (low pal, 1A9). Slot-6 animation $1B0-$1BF is preserved."
 }

@@ -5,13 +5,7 @@
 
 ; d1_grotto_floor (N1) [routed]: Palette only: D1 grass floor (chars 0EE/0EF/0FE/0FF body, 0AC-0AF fringe, row 3) in the overworld main green $2669 with its dark shade $19C6. Walls, walkways and water keep palette $10.
 ; dragon_ship_timber (N5) [in_base]: Dragon ship timber (b9296cc0) is identical to base 5d6b461b for these rooms: 0 edited selector classes, 0 slot-3 glyph changes, 0 palette words (extract-kit probe 2026-11-08). Nothing to route; the base already draws it.
-; glacia_cave_art17 (N9) [partial]: Glacia ice-house cave ART17 walls (glacia-minish-matched-v1 phase-v17-thin-pits, manifest 8dea8bff) Native sheet-0B floor glyphs restored; displaced wall glyphs retain their high palette half in static slot-6 cells. Slot-6 animation $1B0-$1BF is preserved.
-;   blocked object 00D: not a selector class: the candidate draws other words in rooms 09E 0BF 0DD
-;   blocked object 00E: not a selector class: the candidate draws other words in rooms 0AE 0BE 0DD
-;   blocked object 00F: not a selector class: the candidate draws other words in rooms 09E 0DD
-;   blocked object 010: not a selector class: the candidate draws other words in rooms 0AE 0BF
-;   blocked object 011: not a selector class: the candidate draws other words in rooms 0BE
-;   blocked object 014: not a selector class: the candidate draws other words in rooms 0DD
+; glacia_cave_art17 (N9) [partial]: Glacia ice-house cave ART17 walls (glacia-minish-matched-v1 phase-v17-thin-pits, manifest 8dea8bff). Native sheet-0B floor glyphs restored; displaced wall glyphs retain their high palette half in static slot-6 cells. Diagonals 009-014 use ART17 glyphs 087/08C/08F (high pal, 1A6/1A7/1A8) and 119 (low pal, 1A9). Slot-6 animation $1B0-$1BF is preserved.
 ;   blocked object 090: not a selector class: the candidate draws other words in rooms 09E 09F 0AE 0AF 0BE 0CD 0CF 0DC 0DD
 ;   blocked object 091: not a selector class: the candidate draws other words in rooms 09E 09F 0AE 0AF 0BE 0BF 0CD 0DC 0DD
 ;   blocked object 0B6: not a selector class: the candidate draws other words in rooms 09E 09F 0AE 0AF 0BE 0CD 0CE 0CF 0DC 0DD

@@ -81,9 +81,24 @@ class WallKitMaskSchemaTest(unittest.TestCase):
         self.assertIn('dl WallSel_KitHighPalette',asm)
         for kit in profiles.load_kits():
             if kit['_row'] is not None:
-                # Estate timber also owns the 12 five-word diagonals 009-014.
-                want=36 if kit['kit']=='glacia_estate_timber' else 24
+                # Both Glacia kits own the 12 five-word diagonals 009-014.
+                want=36 if kit['kit'] in ('glacia_estate_timber','glacia_cave_art17') else 24
                 self.assertEqual(len(kit['classes']),want)
                 self.assertTrue({int(c,16) for c in kit['classes']}<=set(profiles.CLASSES))
+
+    def test_glacia_cave_art17_diagonals_and_palette_halves(self):
+        kits={k['kit']:k for k in profiles.load_kits()}
+        cave=kits['glacia_cave_art17']
+        for obj in range(0x009,0x015):
+            self.assertIn(f'{obj:03X}',cave['classes'])
+        self.assertEqual(cave['char_map']['087'],'1A6')
+        self.assertEqual(cave['char_map']['08C'],'1A7')
+        self.assertEqual(cave['char_map']['08F'],'1A8')
+        self.assertEqual(cave['char_map']['119'],'1A9')
+        slot6_high=set(cave['sheets'][1]['high_palette_chars'])
+        self.assertTrue({'1A6','1A7','1A8'}<=slot6_high)
+        self.assertNotIn('1A9',slot6_high)
+        self.assertEqual(cave['tile_types']['1A7'],'0x18')
+        self.assertEqual(cave['tile_types']['1A8'],'0x10')
 
 if __name__=='__main__':unittest.main()
