@@ -80,6 +80,13 @@ endif
         RTL
 
   .end
+if defined("TAP_ROLL_WRAM_DEFINED")
+  if !DISABLE_ITEMS == 0
+    LDA.l TapRoll_Active : BEQ .not_roll
+      JML TapRoll_GetSubVel
+    .not_roll
+  endif
+endif
   LDA.l SubVelocityValues, X ; load native speed values
   CLC
   RTL

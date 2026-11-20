@@ -328,10 +328,20 @@ FeatherFlip_DrawPoseHook:
 
   ; If Link just landed / hit water / switched form between FrameTick and LinkOAM_Main,
   ; disarm immediately so NMI restores vanilla Link Head+Body on this exact frame!
-  LDA.l FeatherFlip_Marker   : CMP.b #(!FEATHER_FLIP_MAGIC&$FF) : BNE .vanilla
-  LDA.l FeatherFlip_Marker+1 : CMP.b #(!FEATHER_FLIP_MAGIC>>8)  : BNE .vanilla
-  LDA.l FeatherFlip_Active : BEQ .vanilla
+  LDA.l FeatherFlip_Marker   : CMP.b #(!FEATHER_FLIP_MAGIC&$FF) : BNE .chk_roll
+  LDA.l FeatherFlip_Marker+1 : CMP.b #(!FEATHER_FLIP_MAGIC>>8)  : BNE .chk_roll
+  LDA.l FeatherFlip_Active : BEQ .chk_roll
     JSR FeatherFlip_Clear
+  .chk_roll
+if defined("TAP_ROLL_DEFINED")
+  JSL TapRoll_IsActive : BCC .chk_roll_disarm
+    JML TapRoll_DrawPose
+  .chk_roll_disarm
+  LDA.l TapRoll_Marker   : CMP.b #(!TAP_ROLL_MAGIC&$FF) : BNE .vanilla
+  LDA.l TapRoll_Marker+1 : CMP.b #(!TAP_ROLL_MAGIC>>8)  : BNE .vanilla
+  LDA.l TapRoll_Active : BEQ .vanilla
+    LDA.b #$00 : STA.l TapRoll_State : STA.l TapRoll_Timer : STA.l TapRoll_Active
+endif
   .vanilla
   REP #$30
   LDX.b $72
@@ -488,10 +498,18 @@ FeatherFlip_NmiUpload:
   PHP : PHA
   SEP #$20
   LDA.l FeatherFlip_Active : BNE .chk_valid
+if defined("TAP_ROLL_DEFINED")
+    PLA : PLP : JML TapRoll_NmiUpload
+else
     PLA : PLP : RTL
+endif
   .chk_valid
   JSL FeatherFlip_IsActive : BCS .upload
+if defined("TAP_ROLL_DEFINED")
+    PLA : PLP : JML TapRoll_NmiUpload
+else
     PLA : PLP : RTL
+endif
 
   .upload
   REP #$10

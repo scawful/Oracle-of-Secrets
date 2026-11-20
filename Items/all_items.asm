@@ -14,6 +14,7 @@ incsrc "Items/bottle_net.asm"
 
 ; Starts Expanded Bank 0x2B
 incsrc "Items/ocarina.asm"
+incsrc "Items/tap_roll.asm"
 incsrc "Items/jump_feather.asm"
 incsrc "Items/book_of_secrets.asm"
 incsrc "Items/sword_collect.asm"

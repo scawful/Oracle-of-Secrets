@@ -388,6 +388,22 @@ DreamPower_WakeLine  = $7FF37A ; word: !DreamPower_WakeLive = Maple says D2.06 i
 ; it: the boss attack token, rest, hit grace, cooldowns and 8 boss bytes.
 ; Attract storybook (Core/Cutscene/attract_storybook.asm) uses $7FF3A0-$7FF3AF.
 ;
+; Minish Cap Tap-to-Roll volatile state (Items/tap_roll.asm).
+; Uses 11 bytes of vanilla-free UNUSED_7FF180 ($7FF3B0-$7FF3BA, strictly < $7FF3C0),
+; between attract_storybook ($7FF3AF) and DBG_REINIT ($7FF3C0). Guarded by $524C ('RL').
+!TAP_ROLL_WRAM_DEFINED = 1
+TapRoll_Marker     = $7FF3B0 ; word: $524C ('RL') cold-init sentinel
+TapRoll_State      = $7FF3B2 ; byte: 0=idle, 1=A-tap-arming, 2=active roll, 3=kneel recovery
+TapRoll_Timer      = $7FF3B3 ; byte: state 1=hold frames (1..12); state 2=18..1; state 3=6..1
+TapRoll_Dir        = $7FF3B4 ; byte: latched roll facing ($00=U, $02=D, $04=L, $06=R)
+TapRoll_Frame      = $7FF3B5 ; byte: active 2-tile visual pose index (0..20)
+TapRoll_Active     = $7FF3B6 ; byte: 1=roll visual+velocity armed (states 2..3), 0=native Link
+TapRoll_LastFrame  = $7FF3B7 ; byte: $1A continuity stamp (cancels arming across NPC/menu/scroll)
+TapRoll_PrevX      = $7FF3B8 ; byte: previous frame Link X low byte ($22) for wall-stall abort
+TapRoll_PrevY      = $7FF3B9 ; byte: previous frame Link Y low byte ($20) for wall-stall abort
+TapRoll_StallCount = $7FF3BA ; byte: consecutive zero-displacement roll frames (>=2 aborts)
+assert TapRoll_StallCount < $7FF3C0, "TapRoll WRAM block reached DBG mailbox ($7FF3C0)"
+;
 ; Debug tools mailbox (!ENABLE_DEBUG_TOOLS, Util/item_cheat.asm): WRAM
 ; $7FF3C0-$7FF3CF (reserved block $7FF3C0-$7FF3DF before 2P PoC $7FF400).
 ; Relocated from legacy $7E0730-$7E075F which overlapped minecart track tables.
