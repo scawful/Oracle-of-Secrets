@@ -1,58 +1,154 @@
-name,id,paths,group,notes,allow_dupe
-Sprite_Farore,$73,Sprites/NPCs/farore.asm,Sprite_Farore,,
-Sprite_KydrogNPC,$7B,Sprites/Bosses/kydrog.asm,Sprite_KydrogNPC,,
-Sprite_MakuTree,$9E,Sprites/NPCs/maku_tree.asm,Sprite_MakuTree,,
-Sprite_MaskSalesman,$E8,Sprites/NPCs/mask_salesman.asm,Sprite_MaskSalesman,,
-Sprite_WindmillGuy,$B2,Sprites/NPCs/windmill_guy.asm,windmill_guy,,
-Sprite_BeanVendor,$07,Sprites/NPCs/village_elder.asm;Sprites/NPCs/bean_vendor.asm,village_elder,,1
-Sprite_VillageElder,$07,Sprites/NPCs/village_elder.asm;Sprites/NPCs/bean_vendor.asm,village_elder,,1
-Sprite_Mermaid,$F0,Sprites/NPCs/mermaid.asm,mermaid,,1
-Sprite_Maple,$F0,Sprites/NPCs/mermaid.asm,mermaid,Subtype 1,1
-Sprite_Librarian,$F0,Sprites/NPCs/mermaid.asm,mermaid,Subtype 2,1
-Sprite_Manhandla,$88,Sprites/Bosses/manhandla.asm,manhandla,,
-Sprite_BusinessScrub,$14,Sprites/Enemies/business_scrub.asm,business_scrub,,
-Sprite_Goriya,$2C,Sprites/Enemies/goriya.asm,goriya,,
-Sprite_Darknut,$1D,Sprites/Enemies/darknut.asm,darknut,,
-Sprite_SeaUrchin,$AE,Sprites/Enemies/sea_urchin.asm,sea_urchin,,
-Sprite_Korok,$F1,Sprites/NPCs/korok.asm,korok,,
-Sprite_Vasu,$D7,Sprites/NPCs/vasu.asm,vasu,,
-Sprite_KydrogBoss,$CB,Sprites/Bosses/kydrog_boss.asm,kydrog_boss,,
-Sprite_DekuScrubNPCs,$A0,Sprites/NPCs/deku_scrub.asm,deku_scrub,,
-Sprite_AntiKirby,$A8,Sprites/Enemies/anti_kirby.asm,anti_kirby,,
-Sprite_HelmetChuchu,$05,Sprites/Enemies/helmet_chuchu.asm,helmet_chuchu,,
-Sprite_Booki,$CC,Sprites/Enemies/booki.asm,booki,,
-Sprite_ThunderGhost,$CD,Sprites/Enemies/thunder_ghost.asm,thunder_ghost,,
-Sprite_SwitchTrack,$B0,Sprites/Objects/switch_track.asm,switch_track,,
-Sprite_Mineswitch,$AF,Sprites/Objects/mineswitch.asm,mineswitch,,
-Sprite_VillageDog,$25,Sprites/NPCs/village_dog.asm,village_dog,,
-Sprite_Minecart,$A3,Sprites/Objects/minecart.asm,minecart,,
-Sprite_DarkLink,$C1,Sprites/Bosses/dark_link.asm,dark_link,,
-Sprite_Puffstool,$B1,Sprites/Enemies/puffstool.asm,puffstool,,
-Sprite_DekuLeaf,$77,Sprites/Objects/deku_leaf.asm,deku_leaf,,
-Sprite_Portal,$03,Sprites/Objects/portal_sprite.asm,portal_sprite,,
-Sprite_Poltergeist,$EF,Sprites/Enemies/poltergeist.asm,poltergeist,,
-Sprite_PolsVoice,$A4,Sprites/Enemies/pols_voice.asm,pols_voice,,
-Sprite_Wolfos,$A9,Sprites/Bosses/wolfos.asm,wolfos,,
-Sprite_IceBlock,$D5,Sprites/Objects/ice_block.asm,ice_block,,
-Sprite_SwapDiamond,$8E,Sprites/Objects/swap_diamond.asm,swap_diamond,Switch Hook target,
-Sprite_Twinrova,$CE,Sprites/Bosses/twinrova.asm,twinrova,,
-Sprite_Kydreeok,$7A,Sprites/Bosses/kydreeok.asm,kydreeok,,
-Sprite_KydreeokHead,$CF,Sprites/Bosses/kydreeok_head.asm,kydreeok_head,,
-Sprite_CloudBridge,$D2,Sprites/Objects/cloud_bridge.asm,cloud_bridge,,
-Sprite_EonOwl,$0A,Sprites/NPCs/eon_owl.asm,eon_owl,,1
-Sprite_KaeporaGaebora,$0A,Sprites/NPCs/eon_owl.asm,eon_owl,,1
-Sprite_ZoraPrincess,$B8,Sprites/NPCs/eon_zora.asm;Sprites/NPCs/eon_zora_elder.asm;Sprites/NPCs/zora.asm;Sprites/NPCs/zora_princess.asm,zora_princess,,
-Sprite_VampireBat,$11,Sprites/Bosses/vampire_bat.asm,vampire_bat,Keese subtype 02 miniboss,
-Sprite_Ganondorf,$D3,Sprites/Bosses/ganondorf.asm,ganondorf,Finale phase 1 (code spawn in room $00),
-Sprite_GanonBall,$46,Sprites/Bosses/ganondorf.asm,ganondorf,Ganondorf energy ball (volley),
-Sprite_DungeonWeb,$B7,Sprites/Objects/dungeon_web.asm,dungeon_web,Doorway web (0=horiz 32x16; 1=vert 16x32),
-Sprite_HorseNPC,$2D,Sprites/NPCs/horse.asm,horse,Toto Ranch Epona; SprMiscA $F1 dispatches to the fishing floater,1
-Sprite_FishingFloater,$2D,Items/fishing_rod.asm,fishing_rod,Shared sprite id $2D with Epona; floater sets SprMiscA to $F1,1
-Sprite_LilyPad,$AD,Sprites/Objects/lily_pad.asm,lily_pad,Rideable Gust Jar lily pad (D4 Zora & Lyra Sea),
-Sprite_NightPoe,$B4,Sprites/Enemies/night_poe.asm,night_poe,Nighttime EoW Lantern Poe (sub 0=night OW/always UW+Abyss; sub 1=always),
-Sprite_CheepCheep,$AB,Sprites/Enemies/lyra_sea_enemies.asm,lyra_sea_enemies,Lyra Sea leaping Cheep-Cheep (sub 0; GameyFireBro art),1
-Sprite_Blooper,$AB,Sprites/Enemies/lyra_sea_enemies.asm,lyra_sea_enemies,Lyra Sea darting Blooper (sub 1; GameyFireBro art),1
-Sprite_PigMoblin,$9C,Sprites/Enemies/pig_moblin.asm,pig_moblin,Endgame armed Pig Moblin Green Fortress Guard (sub 0; GameyFireBro art),1
-Sprite_BlueMoblin,$9C,Sprites/Enemies/pig_moblin.asm,pig_moblin,Endgame armed Pig Moblin Blue Elite Captain (sub 1; GameyFireBro art),1
-Sprite_DekuBaba,$86,Sprites/Enemies/deku_baba.asm,deku_baba,Minish Cap Deku Baba in Kalyxo bush (sub 0; drops Deku Stick),1
-Sprite_DekuStickDrop,$86,Sprites/Enemies/deku_baba.asm,deku_baba,Bouncing Deku Stick pickup dropped by defeated Deku Baba (sub 1 -> $7EF395),1
+name,id,paths,group,notes,allow_dupe,subtype,world_scope,room_scope,display_label,subtype_const,placement_notes
+Sprite_Farore,$73,Sprites/NPCs/farore.asm,Sprite_Farore,Oracle of Secrets outdoors,1,$00,LW,Overworld,Farore (Oracle of Secrets),!Sub_Farore_Default,Outdoors intro/Hall of Secrets; Slot 3 $B5/$C3; despawns when $7EF300 != 0
+Sprite_Farore,$73,Sprites/NPCs/farore.asm;Sprites/NPCs/hyrule_dream.asm,Sprite_Farore,Indoor Hyrule Dream actors (Zelda/King/Soldier by ROOM),1,$00,Any,Indoors,Hyrule Dream Actors (By Room),,Indoors $1B != 0 routes by ROOM ($51=King; $60=Soldier; else Zelda)
+Sprite_Farore,$73,Sprites/NPCs/dream_wisdom.asm;Sprites/NPCs/hyrule_dream.asm,Sprite_Farore,Wisdom Dream Captain actor (code-spawned),1,$D1,UW,Room $0051,Dream Actor (Wisdom Captain),!Sub_Farore_DreamWisdomCaptain,Staged by DreamWisdom_Stage in Room $0051; do not hand-place
+Sprite_Farore,$73,Sprites/NPCs/dream_wisdom.asm;Sprites/NPCs/hyrule_dream.asm,Sprite_Farore,Wisdom Dream Farore director (code-spawned),1,$D2,UW,Room $0051,Dream Actor (Wisdom Farore Director),!Sub_Farore_DreamWisdomFarore,Staged by DreamWisdom_Stage in Room $0051; drives Wisdom dream script
+Sprite_Farore,$73,Sprites/NPCs/dream_power.asm;Sprites/NPCs/hyrule_dream.asm,Sprite_Farore,Power Dream King actor (code-spawned),1,$D3,UW,Room $0000,Dream Actor (Power King),!Sub_Farore_DreamPowerKing,Staged by DreamPower_Stage in Room $0000; swaps sheet $35 into Slot 2
+Sprite_Farore,$73,Sprites/NPCs/dream_power.asm;Sprites/NPCs/hyrule_dream.asm,Sprite_Farore,Power Dream / Wisdom Fall Farore director (code-spawned),1,$D4,UW,Rooms $0000/$0051,Dream Actor (Power Farore Director),!Sub_Farore_DreamPowerFarore,Staged by DreamPower_Stage; also runs Wisdom Fall shots 3-5 in Room $0051
+Sprite_Farore,$73,Sprites/NPCs/dream_power.asm;Sprites/NPCs/hyrule_dream.asm,Sprite_Farore,Wisdom Fall soldier actors ($D5-$D7 code-spawned),1,$D5,UW,Room $0051,Dream Actor (Wisdom Fall Soldier 0-2),!Sub_Farore_DreamWisdomMan0,Subtypes $D5/$D6/$D7 are Captain's 3 men spawned by !DP_OpSpawnMen
+Sprite_Farore,$73,Sprites/NPCs/dream_power.asm;Sprites/NPCs/hyrule_dream.asm,Sprite_Farore,Wisdom Fall Kydrog black silhouette (code-spawned),1,$D8,UW,Room $0051,Dream Actor (Kydrog Silhouette),!Sub_Farore_DreamWisdomSilhouette,Room $0051 only; note subtype $D8 is also D8Farore_Subtype in D8 rooms $90-$A6
+Sprite_Farore,$73,Sprites/NPCs/farore_d8_companion.asm;Sprites/NPCs/farore_d8_follow.asm,Sprite_Farore,D8 Sky Temple Farore companion (code-spawned),1,$D8,UW,D8 Rooms $0090-$00A6,Farore (D8 Companion),!Sub_Farore_D8Companion,Staged by D8Farore_Stage when !ENABLE_D8_FARORE_GRAPHICS=1; checked before INDOORS
+Sprite_KydrogNPC,$7B,Sprites/Bosses/kydrog.asm,Sprite_KydrogNPC,Cutscene Kydrog NPC,1,$00,Any,Any,Kydrog (Cutscene NPC),!Sub_KydrogNPC_Default,Slot 0 $C4/$B3; despawns when $7EF300 != 0
+Sprite_KydrogNPC,$7B,Sprites/Bosses/kydrog.asm,Sprite_KydrogNPC,Glade ambush Stalfos actor (!ENABLE_GLADE_AMBUSH=1),1,$01,SpecialOW,OW $80,Kydrog Glade Ambush Stalfos,!Sub_KydrogNPC_GladeStalfos,Code-spawned by Kydrog in Forest Glade ($80) when !ENABLE_GLADE_AMBUSH=1
+Sprite_KydrogNPC,$7B,Sprites/Bosses/kydrog.asm,Sprite_KydrogNPC,Glade ambush patrol Stalfos (!ENABLE_GLADE_AMBUSH=1),1,$02,SpecialOW,OW $80,Kydrog Glade Patrol Stalfos,!Sub_KydrogNPC_GladePatrol,Code-spawned patrol Stalfos in Forest Glade ($80) when !ENABLE_GLADE_AMBUSH=1
+Sprite_MakuTree,$9E,Sprites/NPCs/maku_tree.asm,Sprite_MakuTree,Hall of Secrets quest hub and essence tracker,,$00,LW,Any,Maku Tree,,Slot 2 $C8; Hall of Secrets quest hub
+Sprite_MaskSalesman,$E8,Sprites/NPCs/mask_salesman.asm,Sprite_MaskSalesman,Happy Mask Salesman (Song of Healing / mask shop),,$00,LW,Any,Happy Mask Salesman,,Tail Pond / Happy Mask Shop Room $011F; teaches Song of Healing and sells masks
+Sprite_WindmillGuy,$B2,Sprites/NPCs/windmill_guy.asm,windmill_guy,Windmill Guy NPC,,$00,UW,Room $00C9,Windmill Guy,,Room $00C9 header spriteset $22 keeps Slot 3 sheet $AB
+Sprite_BeanVendor,$07,Sprites/NPCs/village_elder.asm;Sprites/NPCs/bean_vendor.asm,village_elder,Magic Bean Vendor and soil planting spot,1,$00,Any,Any,Bean Vendor & Soil Spot,!Sub_BeanVendor_Default,Sells Magic Beans (10r); on bean-spot coords turns into Magic Bean sprout/flower
+Sprite_VillageElder,$07,Sprites/NPCs/village_elder.asm;Sprites/NPCs/bean_vendor.asm,village_elder,Wayward Village Elder (nonzero subtype fallback),1,$01,Any,Default,Village Elder,!Sub_BeanVendor_VillageElder,Tutorial NPC; sets OOSPROG bit 4; Note: Room $0119 Mayor Ruul uses sub 2 and falls through here
+Sprite_BeanVendor,$07,Sprites/NPCs/village_elder.asm;Sprites/NPCs/bean_vendor.asm,village_elder,Part00 Link's House Villager (strictly Room $0104),1,$02,UW,Room $0104,House Villager (Link's House),!Sub_BeanVendor_HouseVillager,Strictly gated to Room $0104 so Mayor Ruul in Room $0119 (sub 2) is unaffected
+Sprite_Mermaid,$F0,Sprites/NPCs/mermaid.asm,mermaid,Mermaid NPC (default fallback subtype),1,$00,Any,Any,Mermaid,!Sub_Mermaid_Default,Fallback for unknown $F0 subtypes; Yaze SpriteCatalog v1 family oracle.mermaid_family
+Sprite_Maple,$F0,Sprites/NPCs/mermaid.asm,mermaid,Subtype 1,1,$01,Any,Any,Maple,!Sub_Mermaid_Maple,Maple Dream Hut NPC (Room $000F); uses oracle_maple_v1 draw driver in Yaze
+Sprite_Librarian,$F0,Sprites/NPCs/mermaid.asm,mermaid,Subtype 2,1,$02,Any,Any,Librarian,!Sub_Mermaid_Librarian,Village Library NPC (Room $0107); scroll translation system
+Sprite_Manhandla,$88,Sprites/Bosses/manhandla.asm,manhandla,D1 Mushroom Grotto boss (runtime spawns petal/vine subtypes $03/$08/$0A),,$00,UW,Room $005A,Manhandla (D1 Boss),,Room $005A loads Manhandla graphics/palette via Graphics_Transfer; do not hand-place child subtypes
+Sprite_BusinessScrub,$14,Sprites/Enemies/business_scrub.asm,business_scrub,Kalyxo Business Scrub (LW Slot 2 $B8),1,$00,LW,Any,Business Scrub (Kalyxo),!Sub_BusinessScrub_Default,Kalyxo OW Slot 2 sheet $B8; deflect/barrier mechanic; liftable when subdued
+Sprite_BusinessScrub,$14,Sprites/Enemies/business_scrub.asm;Sprites/Enemies/eon_scrub.asm,business_scrub,Eon Abyss 8-bit Scrub (WORLDFLAG!=0 Slot 0 $89),1,$00,Eon,Any,Eon Scrub (8-bit Abyss),!Sub_BusinessScrub_Default,Auto-selected when WORLDFLAG != 0; requires Slot 0 sheet $89
+Sprite_BusinessScrub,$14,Sprites/Enemies/business_scrub.asm;Sprites/Enemies/business_scrub_shield.asm,business_scrub,Spawned Deku Nut / Pea Shot projectile,1,$01,Any,Any,Business Scrub Pea Shot,!Sub_BusinessScrub_PeaShot,Dynamically spawned projectile child; do not hand-place
+Sprite_Goriya,$2C,Sprites/Enemies/goriya.asm,goriya,Auto-palette Goriya (Red/Blue or Desert Sand/Red on OW $36),1,$00,Any,Any,Goriya (Auto Palette),!Sub_Goriya_Auto,Alternates Red (Pal 3)/Blue (Pal 4) by slot parity; Sand (Pal 6)/Red on OW $36
+Sprite_Goriya,$2C,Sprites/Enemies/goriya.asm,goriya,Thrown Boomerang child projectile,1,$01,Any,Any,Goriya Boomerang (Projectile),!Sub_Goriya_Boomerang,Dynamically spawned boomerang child; parent slot in SprMiscA; do not hand-place
+Sprite_Goriya,$2C,Sprites/Enemies/goriya.asm,goriya,Explicit Red Goriya (OAM Pal 3),1,$02,Any,Any,Goriya (Red),!Sub_Goriya_Red,Explicit OAM Pal 3 ($06)
+Sprite_Goriya,$2C,Sprites/Enemies/goriya.asm,goriya,Explicit Blue/Teal Goriya (OAM Pal 4),1,$03,Any,Any,Goriya (Blue / Teal),!Sub_Goriya_Blue,Explicit OAM Pal 4 ($08; Teal in Eon Abyss)
+Sprite_Goriya,$2C,Sprites/Enemies/goriya.asm,goriya,Explicit Green Goriya (OAM Pal 5),1,$04,Any,Any,Goriya (Green),!Sub_Goriya_Green,Explicit OAM Pal 5 ($0A)
+Sprite_Goriya,$2C,Sprites/Enemies/goriya.asm,goriya,Explicit Sand Goriya (OAM Pal 6),1,$05,Any,Any,Goriya (Sand),!Sub_Goriya_Sand,Explicit OAM Pal 6 ($0C)
+Sprite_Goriya,$2C,Sprites/Enemies/goriya.asm,goriya,Explicit Gold Goriya (OAM Pal 1),1,$06,Any,Any,Goriya (Gold),!Sub_Goriya_Gold,Explicit OAM Pal 1 ($02)
+Sprite_Darknut,$1D,Sprites/Enemies/darknut.asm,darknut,Dungeon Darknut enemy,,$00,UW,Any,Darknut,,Uses darknut_weapon_hitbox.asm; alerted on damage
+Sprite_SeaUrchin,$AE,Sprites/Enemies/sea_urchin.asm,sea_urchin,Kalyxo coastal Sea Urchin,1,$00,LW,Any,Sea Urchin (Kalyxo),,Place on coastal/shallow water; warns on dry land in check_sprite_sheet_compat
+Sprite_SeaUrchin,$AE,Sprites/Enemies/sea_urchin.asm,sea_urchin,Eon Abyss Sea Urchin (WORLDFLAG!=0),1,$00,Eon,Any,Sea Urchin (Eon Abyss),,Auto-selected via WORLDFLAG != 0; place on coastal/shallow water
+Sprite_Korok,$F1,Sprites/NPCs/korok.asm,korok,Makar forest spirit (Prep hashes placement coords to 0..2),1,$00,Any,Any,Korok (Makar),!Sub_Korok_Makar,Slot 3 $B7 (loaded via ApplyKorokSpriteSheets); Prep assigns ((X+Y)>>5)&3 (3->1)
+Sprite_Korok,$F1,Sprites/NPCs/korok.asm,korok,Hollo forest spirit (Prep hashes placement coords to 0..2),1,$01,Any,Any,Korok (Hollo),!Sub_Korok_Hollo,Slot 3 $B7; Prep overwrites SprSubtype from placement coords
+Sprite_Korok,$F1,Sprites/NPCs/korok.asm,korok,Rown forest spirit (Prep hashes placement coords to 0..2),1,$02,Any,Any,Korok (Rown),!Sub_Korok_Rown,Slot 3 $B7; Prep overwrites SprSubtype from placement coords
+Sprite_Vasu,$D7,Sprites/NPCs/vasu.asm,vasu,Ring Shop appraiser NPC,1,$00,Any,Any,Vasu (Ring Appraiser),!Sub_Vasu_Appraiser,Appraises Magic Rings in Ring Shop
+Sprite_Vasu,$D7,Sprites/NPCs/vasu.asm,vasu,I am Error easter egg NPC,1,$01,Any,Any,Error (Easter Egg NPC),!Sub_Vasu_Error,Any nonzero subtype draws Sprite_Error_Draw and enters Error_Idle
+Sprite_KydrogBoss,$CB,Sprites/Bosses/kydrog_boss.asm,kydrog_boss,D7 Dragon Ship boss,,$00,UW,Room $00A4,Kydrog (D7 Boss),,Dragon Ship Boss Chamber; dynamically spawns Stalfos offspring ($A7/$85)
+Sprite_DekuScrubNPCs,$A0,Sprites/NPCs/deku_scrub.asm,deku_scrub,Withering Deku Scrub (Song of Healing -> Deku Mask; OW $2E/$2F auto-peacetime),1,$00,Any,Any,Deku Scrub (Withering),!Sub_DekuScrub_Withering,Slot 0 $A6/$BE/$B0; OW $2E overrides to Butler peacetime and OW $2F to Princess peacetime
+Sprite_DekuScrubNPCs,$A0,Sprites/NPCs/deku_scrub.asm,deku_scrub,Tail Palace Deku Butler (despawns when Tail Palace crystal bit $10 set),1,$01,Any,Any,Deku Butler,!Sub_DekuScrub_Butler,Tail Palace servant; despawns after D2 crystal ($7EF37A & $10)
+Sprite_DekuScrubNPCs,$A0,Sprites/NPCs/deku_scrub.asm,deku_scrub,Tail Palace Deku Princess (despawns when Tail Palace crystal bit $10 set),1,$02,Any,Any,Deku Princess,!Sub_DekuScrub_Princess,Tail Palace royalty; despawns after D2 crystal ($7EF37A & $10)
+Sprite_AntiKirby,$A8,Sprites/Enemies/anti_kirby.asm,anti_kirby,Eon Abyss Anti-Kirby (runtime stores stolen shield in SprSubtype),,$00,Eon,Any,Anti Kirby,,Sucks Link in and steals shield level in SprSubtype at runtime
+Sprite_HelmetChuchu,$05,Sprites/Enemies/helmet_chuchu.asm,helmet_chuchu,Dungeon Helmet Chuchu (Hookshot removes helmet),,$00,UW,Any,Helmet Chuchu,,Hookshot removes protective helmet
+Sprite_Booki,$CC,Sprites/Enemies/booki.asm,booki,Nighttime overworld ghost enemy,,$00,OW,Any,Booki,,Night-only spawn on Overworld; relocated to Bank $35 tail
+Sprite_ThunderGhost,$CD,Sprites/Enemies/thunder_ghost.asm,thunder_ghost,Field/mountain Thunder Ghost enemy,1,$00,Any,Any,Thunder Ghost,!Sub_ThunderGhost_Default,16-bit Kalyxo ghost; spawns left ($03) and right ($04) lightning bolts
+Sprite_ThunderGhost,$CD,Sprites/Enemies/thunder_ghost.asm,thunder_ghost,Spawned left lightning bolt child,1,$03,Any,Any,Thunder Ghost Bolt (Left),!Sub_ThunderGhost_BoltLeft,Dynamically spawned by SpawnLightningAttack; do not hand-place
+Sprite_ThunderGhost,$CD,Sprites/Enemies/thunder_ghost.asm,thunder_ghost,Spawned right lightning bolt child,1,$04,Any,Any,Thunder Ghost Bolt (Right),!Sub_ThunderGhost_BoltRight,Dynamically spawned by SpawnLightningAttack; do not hand-place
+Sprite_SwitchTrack,$B0,Sprites/Objects/switch_track.asm,switch_track,D6 rotating minecart switch track (subtype = SwitchRam channel 0..N),,*,UW,Any,Switch Track (Channel Index),,Parameterized subtype = SwitchRam channel paired with $AF Mineswitch; place directly on tiles $D0-$D3
+Sprite_Mineswitch,$AF,Sprites/Objects/mineswitch.asm,mineswitch,D6 minecart lever switch (subtype = SwitchRam channel 0..N),,*,UW,Any,Mineswitch (Channel Index),,Parameterized subtype = SwitchRam channel 0..N; Rooms $0D7/$0D9 run stationary Bombchu switch mode
+Sprite_VillageDog,$25,Sprites/NPCs/village_dog.asm,village_dog,Wayward Village stray dog (sleeps 18:00-05:59; LW Slot 0 $9E),1,$00,LW,Any,Village Dog (Stray),!Sub_VillageDog_Stray,Slot 0 sheet $9E; Minish/Wolf interactions; curls up at night outdoors
+Sprite_VillageDog,$25,Sprites/NPCs/village_dog.asm;Sprites/NPCs/village_animals.asm,village_dog,Richard's dog (stays awake; Wolf-form hint),1,$01,LW,Any,Village Dog (Richard's Dog),!Sub_VillageDog_Richard,Nonzero subtype stays awake at night and delivers Richard Wolf-form hint
+Sprite_VillageDog,$25,Sprites/NPCs/village_dog.asm,village_dog,Eon Abyss dog (WORLDFLAG!=0 Slot 3 $8C),1,$00,Eon,Any,Eon Dog (Abyss),!Sub_VillageDog_Stray,Auto-selected when WORLDFLAG != 0; requires Slot 3 sheet $8C
+Sprite_Minecart,$A3,Sprites/Objects/minecart.asm,minecart,D6 rideable minecart (subtype = route/track index 0..N),,*,UW,Any,Minecart (Route Index),,Parameterized subtype = MinecartTrackData route index (NOT character subtype); persists via !MinecartTrackCache
+Sprite_DarkLink,$C1,Sprites/Bosses/dark_link.asm,dark_link,D8/Temporal Pyramid Dark Link boss,1,$00,UW,Any,Dark Link (Boss),!Sub_DarkLink_Boss,Custom boss; spawns Sword hitbox ($01) and Ganon shadow controller ($05)
+Sprite_DarkLink,$C1,Sprites/Bosses/dark_link.asm,dark_link,Dark Link sword attack child hitbox,1,$01,UW,Any,Dark Link (Sword Hitbox Child),!Sub_DarkLink_SwordChild,Dynamically spawned sword child; do not hand-place
+Sprite_DarkLink,$C1,Sprites/Bosses/dark_link.asm,dark_link,Ganon shadow controller phase,1,$05,UW,Any,Dark Link (Ganon Shadow Phase),!Sub_DarkLink_GanonShadow,Dynamically spawned Ganon controller child; do not hand-place
+Sprite_Puffstool,$B1,Sprites/Enemies/puffstool.asm,puffstool,Forest mushroom enemy,1,$00,Any,Any,Puffstool,!Sub_Puffstool_Default,Spawns spore cloud children (sub $01) when disturbed
+Sprite_Puffstool,$B1,Sprites/Enemies/puffstool.asm,puffstool,Puffstool spore cloud projectile,1,$01,Any,Any,Puffstool Spore (Projectile),!Sub_Puffstool_Spore,Dynamically spawned spore child; do not hand-place
+Sprite_DekuLeaf,$77,Sprites/Objects/deku_leaf.asm;Sprites/Objects/deku_flower_gfx.asm,deku_leaf,Majora's Mask ground Deku Flower (burrow and launch in Deku form),1,$00,Any,Default,Deku Flower,,NMI VRAM streamed ($80/$82/$A0/$A2); burrow/launch in Deku Mask form
+Sprite_DekuLeaf,$77,Sprites/Objects/deku_leaf.asm,deku_leaf,Loom Beach whirlpool warp (auto-selected on OW $3D),1,$00,LW,OW $3D,Beach Whirlpool (OW $3D),,Auto-selected when outdoors ($1B=0) on Area $3D; uses Whirlpool tiles ($C4/$C6/$E4/$E6)
+Sprite_Portal,$03,Sprites/Objects/portal_sprite.asm,portal_sprite,Portal Rod bolt / auto-color spawn,1,$00,Any,Any,Portal (Auto),!Sub_Portal_Auto,Spawned by Items/portal_rod.asm; assigns Orange ($01) or Blue ($02) on land
+Sprite_Portal,$03,Sprites/Objects/portal_sprite.asm,portal_sprite,Orange Portal endpoint (runtime assigned),1,$01,Any,Any,Portal (Orange),!Sub_Portal_Orange,Runtime subtype assigned by StateHandler; pairs with Blue ($02)
+Sprite_Portal,$03,Sprites/Objects/portal_sprite.asm,portal_sprite,Blue Portal endpoint (runtime assigned),1,$02,Any,Any,Portal (Blue),!Sub_Portal_Blue,Runtime subtype assigned by StateHandler; pairs with Orange ($01)
+Sprite_Poltergeist,$EF,Sprites/Enemies/poltergeist.asm,poltergeist,Haunted Chair (default furniture subtype),1,$00,UW,Any,Poltergeist (Chair),!Sub_Poltergeist_Chair,Haunted dungeon furniture; NEVER use subtypes $07 or $0F (Overlord encoding hazard)
+Sprite_Poltergeist,$EF,Sprites/Enemies/poltergeist.asm,poltergeist,Haunted Lantern,1,$01,UW,Any,Poltergeist (Lantern),!Sub_Poltergeist_Lantern,Haunted dungeon furniture; avoids $07/$0F Overlord hazard
+Sprite_Poltergeist,$EF,Sprites/Enemies/poltergeist.asm,poltergeist,Haunted Pot,1,$03,UW,Any,Poltergeist (Pot),!Sub_Poltergeist_Pot,Haunted dungeon furniture (note $02 peg switch has bad colors)
+Sprite_Poltergeist,$EF,Sprites/Enemies/poltergeist.asm,poltergeist,Haunted Alt Chair 1,1,$04,UW,Any,Poltergeist (Alt Chair 1),!Sub_Poltergeist_AltChair1,Haunted dungeon furniture
+Sprite_Poltergeist,$EF,Sprites/Enemies/poltergeist.asm,poltergeist,Haunted Alt Chair 2,1,$05,UW,Any,Poltergeist (Alt Chair 2),!Sub_Poltergeist_AltChair2,Haunted dungeon furniture
+Sprite_Poltergeist,$EF,Sprites/Enemies/poltergeist.asm,poltergeist,Haunted Plate,1,$06,UW,Any,Poltergeist (Plate),!Sub_Poltergeist_Plate,Haunted dungeon furniture
+Sprite_Poltergeist,$EF,Sprites/Enemies/poltergeist.asm,poltergeist,Haunted Block,1,$08,UW,Any,Poltergeist (Block),!Sub_Poltergeist_Block,Haunted dungeon furniture (2nd set)
+Sprite_Poltergeist,$EF,Sprites/Enemies/poltergeist.asm,poltergeist,Haunted Pillar,1,$09,UW,Any,Poltergeist (Pillar),!Sub_Poltergeist_Pillar,Haunted dungeon furniture (2nd set)
+Sprite_Poltergeist,$EF,Sprites/Enemies/poltergeist.asm,poltergeist,Haunted Barrel,1,$0A,UW,Any,Poltergeist (Barrel),!Sub_Poltergeist_Barrel,Haunted dungeon furniture (2nd set)
+Sprite_Poltergeist,$EF,Sprites/Enemies/poltergeist.asm,poltergeist,Haunted Small Vase,1,$0B,UW,Any,Poltergeist (Small Vase),!Sub_Poltergeist_Vase,Haunted dungeon furniture (2nd set)
+Sprite_Poltergeist,$EF,Sprites/Enemies/poltergeist.asm,poltergeist,Haunted Right Wall Window,1,$0C,UW,Any,Poltergeist (Right Wall Window),!Sub_Poltergeist_WindowRight,Haunted dungeon furniture (2nd set)
+Sprite_Poltergeist,$EF,Sprites/Enemies/poltergeist.asm,poltergeist,Haunted Left Wall Window,1,$0D,UW,Any,Poltergeist (Left Wall Window),!Sub_Poltergeist_WindowLeft,Haunted dungeon furniture (2nd set; $0E unused; $0F Overlord hazard)
+Sprite_Poltergeist,$EF,Sprites/Enemies/poltergeist.asm,poltergeist,Haunted Picture Frame,1,$10,UW,Any,Poltergeist (Picture Frame),!Sub_Poltergeist_PictureFrame,Wall-mounted picture frame (triggers within 80 px)
+Sprite_Poltergeist,$EF,Sprites/Enemies/poltergeist.asm,poltergeist,Haunted Axe,1,$11,UW,Any,Poltergeist (Axe),!Sub_Poltergeist_Axe,Flying haunted axe (8 OAM slots)
+Sprite_Poltergeist,$EF,Sprites/Enemies/poltergeist.asm,poltergeist,Haunted Knife,1,$12,UW,Any,Poltergeist (Knife),!Sub_Poltergeist_Knife,Flying haunted knife
+Sprite_Poltergeist,$EF,Sprites/Enemies/poltergeist.asm,poltergeist,Haunted Fork,1,$13,UW,Any,Poltergeist (Fork),!Sub_Poltergeist_Fork,Flying haunted fork
+Sprite_Poltergeist,$EF,Sprites/Enemies/poltergeist.asm,poltergeist,Haunted Bed,1,$14,UW,Any,Poltergeist (Bed),!Sub_Poltergeist_Bed,Haunted bed (10 OAM slots)
+Sprite_Poltergeist,$EF,Sprites/Enemies/poltergeist.asm,poltergeist,Haunted Shutter Door,1,$15,UW,Any,Poltergeist (Shutter Door),!Sub_Poltergeist_ShutterDoor,Haunted shutter door (8 OAM slots; shifted +8X/-12Y)
+Sprite_PolsVoice,$A4,Sprites/Enemies/pols_voice.asm,pols_voice,Dungeon Pols Voice enemy,,$00,UW,Any,Pols Voice,,Relocated to Bank $35 tail
+Sprite_Wolfos,$A9,Sprites/Bosses/wolfos.asm,wolfos,Auto-detect Wolfos (Snowpeak->Ice; Castle->Quest; Room $120->Alpha; else Blue),1,$00,Any,Any,Wolfos (Auto-Detect),!Sub_Wolfos_Auto,OW $03-$07=Ice; OW $0B/$1A-$1C=Quest Grey; Room $0120=Alpha Ice; else Standard Blue
+Sprite_Wolfos,$A9,Sprites/Bosses/wolfos.asm,wolfos,Explicit Roving Ice Wolfos (36 HP Pal 6),1,$01,Any,Any,Wolfos (Ice Roving),!Sub_Wolfos_IceRoving,36 HP; OAM Pal 6; weak to Fire Rod/Lamp/Bombos; immune to Ice Rod
+Sprite_Wolfos,$A9,Sprites/Bosses/wolfos.asm,wolfos,Explicit Alpha Ice Wolfos Mini-Boss (48 HP enrage + dual shards),1,$02,Any,Any,Wolfos (Alpha Ice Mini-Boss),!Sub_Wolfos_IceAlpha,48 HP; frost enrage at <=24 HP; opens Room $0120 shutter
+Sprite_Wolfos,$A9,Sprites/Bosses/wolfos.asm,wolfos,Explicit Standard Blue Enemy Wolfos (30 HP Pal 5),1,$03,Any,Any,Wolfos (Standard Blue),!Sub_Wolfos_StdBlue,30 HP; OAM Pal 5; never despawns on Wolf Mask
+Sprite_Wolfos,$A9,Sprites/Bosses/wolfos.asm,wolfos,Explicit Castle Mask-Quest Grey Wolfos (Song of Healing -> Wolf Mask),1,$04,Any,Any,Wolfos (Quest Grey),!Sub_Wolfos_QuestGrey,Subdues for Song of Healing -> Wolf Mask ($7EF358); despawns once owned
+Sprite_Wolfos,$A9,Sprites/Bosses/wolfos.asm,wolfos,Child 8x8 Frost Shard projectile (bit 7 set),1,$80,Any,Any,Wolfos Frost Shard (Projectile),!Sub_Wolfos_IceShard,Dynamically spawned projectile (SprSubtype bit 7 set); do not hand-place
+Sprite_IceBlock,$D5,Sprites/Objects/ice_block.asm,ice_block,D5 Glacia Estate pushable sliding puzzle block,,$00,UW,Any,Ice Block,,Relocated to Bank $3A ($3AA000); direction-locked sliding puzzle block
+Sprite_SwapDiamond,$8E,Sprites/Objects/swap_diamond.asm,swap_diamond,Switch Hook target,,$00,Any,Any,Swap Diamond,,Fixed Switch Hook swap target; solid and indestructible
+Sprite_Twinrova,$CE,Sprites/Bosses/twinrova.asm,twinrova,D5 Glacia Estate boss,,$00,UW,Room $00AC,Twinrova (D5 Boss),,Glacia Estate Boss Chamber
+Sprite_Kydreeok,$7A,Sprites/Bosses/kydreeok.asm,kydreeok,D7 Dragon Ship boss body,,$00,UW,Room $00A4,Kydreeok (Body),,Spawns Left ($00) and Right ($01) $CF KydreeokHead children
+Sprite_KydreeokHead,$CF,Sprites/Bosses/kydreeok_head.asm,kydreeok_head,Kydreeok Left Head (200 HP),1,$00,UW,Room $00A4,Kydreeok Head (Left),!Sub_KydreeokHead_Left,Spawned by Kydreeok_SpawnHead; left shoulder anchor (dx=-20 dy=-28)
+Sprite_KydreeokHead,$CF,Sprites/Bosses/kydreeok_head.asm,kydreeok_head,Kydreeok Right Head (200 HP),1,$01,UW,Room $00A4,Kydreeok Head (Right),!Sub_KydreeokHead_Right,Spawned by Kydreeok_SpawnHead; right shoulder anchor (dx=+20 dy=-28)
+Sprite_CloudBridge,$D2,Sprites/Objects/cloud_bridge.asm,cloud_bridge,Moving sky/overworld cloud bridge platform,,$00,Any,Any,Cloud Bridge,,Bank $30 tail; bank-neutral moving platform
+Sprite_EonOwl,$0A,Sprites/NPCs/eon_owl.asm,eon_owl,Eon Abyss Owl warp/guide,1,$00,Any,Default,Eon Owl,!Sub_EonOwl_Default,OW $40 arrival swaps Slot 0 sheet $16 -> $42 via EonOwl_ArrivalSheet
+Sprite_KaeporaGaebora,$0A,Sprites/NPCs/eon_owl.asm,eon_owl,Hall of Secrets Kaepora Gaebora (teaches Song of Soaring),1,$01,LW,OW $0E,Kaepora Gaebora (Hall of Secrets),!Sub_EonOwl_KaeporaGaebora,OW $0E only after 6 essences ($7EF37A & $77 == $77) and before Song of Soaring
+Sprite_ZoraPrincess,$B8,Sprites/NPCs/eon_zora.asm;Sprites/NPCs/eon_zora_elder.asm;Sprites/NPCs/zora.asm;Sprites/NPCs/zora_princess.asm,zora_princess,Legacy D4 Zora Princess (Room $0105; Song of Healing -> Zora Mask),1,$00,LW,Room $0105,Zora Princess (Legacy Room $0105),,Room $0105 only; Slot 3 $C9/$E7; hidden when !ENABLE_D4_ZORA_REDESIGN=1
+Sprite_SeaZora,$B8,Sprites/NPCs/zora.asm;Sprites/NPCs/lyra_temple_zora.asm,zora_princess,Kalyxo Sea Zora NPC (OW $90 draws River front; Room $9A gifts Flippers),1,$00,LW,Default,Sea Zora (Kalyxo / Lyra),!Sub_Zora_Sea,Slot 3 $C9/$E7; OW $90 uses LyraTempleZora ($E7); Room $009A keeper gifts Flippers
+Sprite_SeaZora,$B8,Sprites/NPCs/eon_zora.asm;Sprites/NPCs/zora.asm,zora_princess,Eon Abyss Zora NPC (WORLDFLAG!=0 Slot 1 $CA; random ring drops),1,$00,Eon,Default,Eon Zora (Abyss),!Sub_Zora_Sea,Auto-selected when WORLDFLAG != 0 (except Room $009A); requires Slot 1 sheet $CA
+Sprite_SeaZora,$B8,Sprites/NPCs/eon_zora_elder.asm;Sprites/NPCs/zora.asm,zora_princess,Eon Zora Elder (reached when WORLDFLAG==0 or Room $009A),1,$01,LW,Default,Eon Zora Elder,!Sub_Zora_EonElder,Note: zora.asm checks WORLDFLAG before SprSubtype so sub $01 only runs when WORLDFLAG==0 or Room $9A
+Sprite_SeaZora,$B8,Sprites/Bosses/d4_pressure_warden.asm;Sprites/NPCs/zora.asm,zora_princess,D4 Zora Protector (Room $0046 rescue actor; !ENABLE_D4_ZORA_REDESIGN=1),1,$02,UW,Room $0046,D4 Zora Protector (Room $0046),!Sub_Zora_D4Protector,Room $0046 only; Slot 3 custom sheet $E2; despawns once Zora Mask owned
+Sprite_SeaZora,$B8,Sprites/Bosses/d4_pressure_warden.asm;Sprites/NPCs/zora.asm,zora_princess,D4 Living Zora Princess (Room $0046 rescue actor; !ENABLE_D4_ZORA_REDESIGN=1),1,$03,UW,Room $0046,D4 Living Zora Princess (Room $0046),!Sub_Zora_D4LivingPrincess,Room $0046 only; active rescue counterpart to Protector ($02)
+Sprite_SeaZora,$B8,Sprites/Bosses/d4_pressure_warden.asm;Sprites/NPCs/zora.asm,zora_princess,D4 Refuge River Zora Witness (Room $0105; !ENABLE_D4_ZORA_REDESIGN=1),1,$04,UW,Room $0105,D4 Refuge River Witness,!Sub_Zora_RefugeRiverWitness,Room $0105 only; draws River Zora from custom sheet $E7; msgs $211-$213
+Sprite_SeaZora,$B8,Sprites/Bosses/d4_pressure_warden.asm;Sprites/NPCs/zora.asm,zora_princess,D4 Refuge Sea Caretaker (Room $0105; !ENABLE_D4_ZORA_REDESIGN=1),1,$05,UW,Room $0105,D4 Refuge Sea Caretaker,!Sub_Zora_RefugeCaretaker,Room $0105 only; Sea Zora draw; msgs $214-$216
+Sprite_SeaZora,$B8,Sprites/Bosses/d4_pressure_warden.asm;Sprites/NPCs/zora.asm,zora_princess,D4 Refuge Sea Water Keeper (Room $0105; !ENABLE_D4_ZORA_REDESIGN=1),1,$06,UW,Room $0105,D4 Refuge Sea Water Keeper,!Sub_Zora_RefugeWaterKeeper,Room $0105 only; Sea Zora draw; msgs $217-$219
+Sprite_VampireBat,$11,Sprites/Bosses/vampire_bat.asm,vampire_bat,Keese subtype 02 miniboss,1,$02,Any,Any,Vampire Bat (Miniboss),!Sub_Keese_VampireBat,32 HP miniboss; spawns Fire Keese ($01) helpers
+Sprite_Keese,$11,Sprites/Enemies/keese.asm,keese,Ice Keese (default $11 enemy),1,$00,Any,Any,Keese (Ice),!Sub_Keese_Ice,1 HP flying bat enemy; Prize pack $03
+Sprite_Keese,$11,Sprites/Enemies/keese.asm,keese,Fire Keese (also spawned by Vampire Bat),1,$01,Any,Any,Keese (Fire),!Sub_Keese_Fire,1 HP flame bat enemy; Prize pack $03
+Sprite_Keese,$11,Sprites/Enemies/keese.asm;Sprites/Bosses/d4_pressure_warden.asm,keese,D4 Pressure Warden miniboss (Room $0046; !ENABLE_D4_ZORA_REDESIGN=1),1,$03,UW,Room $0046,D4 Pressure Warden (Room $0046),!Sub_Keese_D4PressureWarden,Room $0046 only; uses custom D4 sheets $DF-$E2; opens Room $46 shutter on death
+Sprite_Ganondorf,$D3,Sprites/Bosses/ganondorf.asm,ganondorf,Finale phase 1 (code spawn in room $00),,$00,UW,Room $0000,Ganondorf (Finale Phase 1),,Code-spawned in Room $0000; retires vanilla terrain Stal secret at $06:8203
+Sprite_GanonBall,$46,Sprites/Bosses/ganondorf.asm,ganondorf,Ganondorf energy ball (volley),1,$00,UW,Room $0000,Ganon Ball (Energy Volley),!Sub_GanonBall_Orb,Volley orb spawned by Ganondorf; SprMiscA tracks rally count
+Sprite_GanonBall,$46,Sprites/Bosses/ganondorf.asm;Sprites/Bosses/ganondorf_magic.asm,ganondorf,Ganondorf fire bat projectile,1,$01,UW,Room $0000,Ganon Ball (Fire Bat),!Sub_GanonBall_Bat,Spawned by ganondorf_magic.asm; do not hand-place
+Sprite_DungeonWeb,$B7,Sprites/Objects/dungeon_web.asm,dungeon_web,Doorway web (0=horiz 32x16; 1=vert 16x32),1,$00,UW,Any,Dungeon Web (Horizontal 32x16),!Sub_DungeonWeb_Horiz,Burnable (Lit Stick/Fire Rod/Lamp) and Gust Jar shreddable; OBJ Pal 1; persists in $7ECA00
+Sprite_DungeonWeb,$B7,Sprites/Objects/dungeon_web.asm,dungeon_web,Vertical doorway web (16x32),1,$01,UW,Any,Dungeon Web (Vertical 16x32),!Sub_DungeonWeb_Vert,Two stacked 16x16 solid cells; burnable and Gust Jar shreddable
+Sprite_DungeonWeb,$B7,Sprites/Objects/dungeon_web.asm,dungeon_web,Outdoor / D8 sky-web (32x16 wind-flutter),1,$02,Any,Any,Dungeon Web (Sky 32x16),!Sub_DungeonWeb_Sky,Overworld persistence indexed by area $8A; burnable and Gust Jar shreddable
+Sprite_HorseNPC,$2D,Sprites/NPCs/horse.asm,horse,Toto Ranch Epona; SprMiscA $F1 dispatches to the fishing floater,1,$00,LW,OW $00 / Parked,Horse NPC (Epona),,Bank $53; SP-3; mounts Horse Form (#$09) after curing Ranch Girl; SprMiscA != $F1
+Sprite_FishingFloater,$2D,Items/fishing_rod.asm,fishing_rod,Shared sprite id $2D with Epona; floater sets SprMiscA to $F1,1,$00,Any,Runtime (SprMiscA=$F1),Fishing Rod Floater,,Dynamically spawned by Items/fishing_rod.asm with SprMiscA=$F1; do not hand-place
+Sprite_LilyPad,$AD,Sprites/Objects/lily_pad.asm,lily_pad,Rideable Gust Jar lily pad (D4 Zora & Lyra Sea),,$00,Any,D4 / Lyra Sea ($90-$BF),Lily Pad (Gust Jar Rideable),,Common OBJ tiles $42/$43/$52/$53/$7C/$7D uploaded in UW ($0AA4=$0A) and Lyra Sea ($90-$BF)
+Sprite_NightPoe,$B4,Sprites/Enemies/night_poe.asm,night_poe,Nighttime EoW Lantern Poe (sub 0=night OW/always UW+Abyss; sub 1=always),1,$00,Any,Any,Night Poe (Nighttime OW),!Sub_NightPoe_NightOW,6 HP; Gust Jar pullable; universal Pal 4; NMI SP3 $EC/$EE; despawns 06:00-17:59 on LW/SW OW
+Sprite_NightPoe,$B4,Sprites/Enemies/night_poe.asm,night_poe,Always-active EoW Lantern Poe (graveyard/dungeons/haunts),1,$01,Any,Any,Night Poe (Always Active),!Sub_NightPoe_Always,6 HP; ignores time of day; universal Pal 4; NMI SP3 $EC/$EE
+Sprite_CheepCheep,$AB,Sprites/Enemies/lyra_sea_enemies.asm,lyra_sea_enemies,Lyra Sea leaping Cheep-Cheep (sub 0; GameyFireBro art),1,$00,Any,Lyra Sea / D4 Water,Cheep-Cheep (Lyra Sea),!Sub_LyraSea_CheepCheep,4 HP; parabolic water leap; universal Pal 1; NMI SP3 $E8/$EA; place in water
+Sprite_Blooper,$AB,Sprites/Enemies/lyra_sea_enemies.asm,lyra_sea_enemies,Lyra Sea darting Blooper (sub 1; GameyFireBro art),1,$01,Any,Lyra Sea / D4 Water,Blooper (Lyra Sea),!Sub_LyraSea_Blooper,4 HP; diagonal jet-dash squid; universal Pal 2; NMI SP3 $C8/$CA; place in water
+Sprite_PigMoblin,$9C,Sprites/Enemies/pig_moblin.asm,pig_moblin,Endgame armed Pig Moblin Green Fortress Guard (sub 0; GameyFireBro art),1,$00,Any,Any,Pig Moblin (Green Fortress Guard),!Sub_PigMoblin_Green,12 HP; half-heart bump; universal Pal 4; NMI SP3 $C0-$CE/$E0-$E6; invariant LW/UW/Eon
+Sprite_BlueMoblin,$9C,Sprites/Enemies/pig_moblin.asm,pig_moblin,Endgame armed Pig Moblin Blue Elite Captain (sub 1; GameyFireBro art),1,$01,Any,Any,Pig Moblin (Blue Elite Captain),!Sub_PigMoblin_Blue,20 HP; full-heart bump; brisker lunge; universal Pal 2; NMI SP3 $C0-$CE/$E0-$E6
+Sprite_DekuBaba,$86,Sprites/Enemies/deku_baba.asm,deku_baba,Minish Cap Deku Baba in Kalyxo bush (sub 0; drops Deku Stick),1,$00,Any,Any,Deku Baba (Kalyxo Bush),!Sub_DekuBaba_Enemy,6 HP; Gust Jar pullable; universal SP1 bush + SP4 head; NMI SP2 $84-$8E/$AA-$BB; 0 CGRAM writes
+Sprite_DekuStickDrop,$86,Sprites/Enemies/deku_baba.asm,deku_baba,Bouncing Deku Stick pickup dropped by defeated Deku Baba (sub 1 -> $7EF395),1,$01,Any,Any,Deku Stick Drop,!Sub_DekuBaba_StickDrop,Harmless bouncing pickup; Page-0 resident tile $1A (0 VRAM); adds +1 to $7EF395 (cap 10)
+Sprite_Octorok,$08,Sprites/Enemies/octorok.asm,octorok,Kalyxo Land Octorok (16-bit; auto-converts to sub 1 on water tiles $08/$09),1,$00,LW,Any,Octorok (Kalyxo Land),!Sub_Octorok_Land,2 HP; auto-converts to Water Octorok on water tiletypes $08/$09
+Sprite_Octorok,$08,Sprites/Enemies/octorok.asm,octorok,Eon Abyss 8-bit Land Octorok (WORLDFLAG!=0),1,$00,Eon,Any,Octorok (Eon 8-bit Land),!Sub_Octorok_Land,Auto-selected when WORLDFLAG != 0; 8-bit Abyss draw & palette
+Sprite_Octorok,$08,Sprites/Enemies/octorok.asm,octorok,Kalyxo Water Octorok (16-bit with water ripple),1,$01,LW,Any,Octorok (Kalyxo Water),!Sub_Octorok_Water,2 HP; draws Sprite_DrawWaterRipple; place in water
+Sprite_Octorok,$08,Sprites/Enemies/octorok.asm,octorok,Eon Abyss 8-bit Water Octorok (WORLDFLAG!=0),1,$01,Eon,Any,Octorok (Eon 8-bit Water),!Sub_Octorok_Water,Auto-selected when WORLDFLAG != 0; place in water
+Sprite_Piratian,$0E,Sprites/NPCs/piratian.asm,piratian,Piratian (friendly peacetime / hostile combat),,$00,Any,Any,Piratian,,Bank $32; scales HP with Sword tier ($08/$0A/$0C/$0F)
+Sprite_Tingle,$22,Sprites/NPCs/tingle.asm,tingle,Kalyxo Light World Tingle map merchant (WORLDFLAG==0),1,$00,LW,Any,Tingle (Kalyxo Light World),,Sells 7 dungeon maps (TingleId/TingleMaps); LW sheet $C9
+Sprite_Tingle,$22,Sprites/NPCs/tingle.asm;Sprites/NPCs/gbc_tingle_gfx.asm,tingle,Eon Abyss GBC World Tingle (WORLDFLAG!=0; NMI VRAM streamed),1,$00,Eon,Any,Tingle (Eon Abyss GBC),,Auto-selected when WORLDFLAG != 0; universal DW SP4 + SP1 heart balloon; NMI SP3 $C8-$CE/$E0-$E6
+Sprite_ZoraBaby,$39,Sprites/NPCs/followers.asm,followers,Zora Baby NPC/follower (hooks vanilla Locksmith $39),,$00,Any,Any,Zora Baby,,Vanilla $39 hook; pulls D4 switches and becomes follower $09
+Sprite_Collectible,$52,Sprites/Objects/collectible.asm,collectible,Overworld Pineapple / Seashell pickup (default areas),1,$00,Any,Default,Collectible (Pineapple & Seashell),,AreaIndex-routed pickup; default areas spawn Pineapple/Seashell
+Sprite_Collectible,$52,Sprites/Objects/collectible.asm,collectible,Meadow Blade Sword & Shield (Forest of Dreams OW $58),1,$00,Eon,OW $58,Collectible (Meadow Blade),,OW $58 only; despawns once Sword ($7EF359) != 0; triggers SwordWarp_Spin
+Sprite_Collectible,$52,Sprites/Objects/collectible.asm,collectible,Rock Meat / Sirloin (Lupo Mtn $5E and Lyra Shrine $B0-$B1/$B8-$B9),1,$00,Any,OW $5E/$B0-$B1/$B8-$B9,Collectible (Rock Meat),,Auto-selected on OW $5E and Lyra $B0/$B1/$B8/$B9; requires Power Gloves for Goron quest
+Sprite_DesertGaro,$57,Sprites/NPCs/garo.asm,garo,Desert Garo NPC (hooks vanilla Desert Statue $57 on OW $36),,$00,LW,OW $36,Desert Garo NPC,,OW $36 only; Song of Healing grants Garo Mask (GaroMaskOwned); vanilla $57 elsewhere
+Sprite_Impa,$76,Sprites/NPCs/impa.asm;Sprites/NPCs/impa_hints.asm,impa,Sheikah intro guide / Hall of Secrets sage (hooks vanilla Zelda $76),,$00,Any,Any,Impa (Sheikah Guide),,ROM hooks on vanilla $76 Zelda; intro follower cleared by Kydrog
+Sprite_Octoboss,$A2,Sprites/Bosses/octoboss.asm,octoboss,D2/Abyss Octoboss (hooks vanilla Kholdstare $A2 at $1E:9518),,$00,Any,Any,Octoboss,,Overrides vanilla $A2; drops Quake Medallion if defeated without $7EF349
+Sprite_Pedestal,$B3,Sprites/Objects/pedestal.asm,pedestal,Magic Pedestal Plaque (hooks vanilla $B3 at $1E:E05F),,$00,OW,OW $1E/$36/$4B,Magic Pedestal Plaque,,Song of Zora / Book interaction on Zora Temple ($1E); Goron Desert ($36); Fortress ($4B)
+Sprite_D8SkyBoss,$C3,Sprites/Bosses/d8_boss.asm;Sprites/Bosses/d8_boss_draw.asm,d8_boss,D8 Sky Temple 3-stage Somaria boss (d8_boss.asm locally equates Sprite_D8Boss=$C3),,$00,UW,Room $0096,D8 Sky Boss (Room $0096),,Room $0096; Bank $2E ($2EB800); 3-stage Somaria socket fight
+Sprite_GreatFairy,$C8,Sprites/NPCs/great_fairy.asm,great_fairy,Green Great Fairy vanilla Fairy Fountain / Wishing Pond wrapper (hooks $06:BFF4 & $1D:C5D0),1,$00,Any,Rooms $008/$02C/$114-$116/$72,Green Great Fairy (Vanilla Fountain),!Sub_GreatFairy_VanillaFountain,Preserves 100% vanilla healing & Wishing Pond with emerald 29x48 art; NMI SP2 $80-$8A; syncs OBJ5 C1-C7
+Sprite_GreatFairy,$C8,Sprites/NPCs/great_fairy.asm,great_fairy,Custom Green Great Fairy Blessing (full HP + full Magic + room msg table),1,$01,Any,Any,Green Great Fairy (Blessing),!Sub_GreatFairy_Blessing,Place in any room/OW; solicited dialogue (GreatFairy_CustomMsgTable default $015A) + full HP/Magic + chime
+Sprite_GreatFairy,$C8,Sprites/NPCs/great_fairy.asm,great_fairy,Custom Green Great Fairy Event Hook (extensible story/reward slot; SprMiscB=1 latch),1,$02,Any,Any,Green Great Fairy (Custom Event),!Sub_GreatFairy_CustomEvent,Extensible story/reward slot; sets SprMiscB=1 on talk + full HP/Magic restore
+Sprite_Goron,$F2,Sprites/NPCs/goron.asm,goron,Kalyxo Goron mine guard (WORLDFLAG==0; Rock Meat quest),1,$00,LW,Default,Goron (Kalyxo Guard),!Sub_Goron_Guard,OW $36 Rock Meat trade (5 pieces opens D6 mines); Slot 2 Kalyxo Goron sheet
+Sprite_Goron,$F2,Sprites/NPCs/goron.asm,goron,Eon Abyss Goron (WORLDFLAG!=0; Shrine of Power hints; OW $55 sings),1,$00,Eon,Default,Goron (Eon Abyss),!Sub_Goron_Guard,Auto-selected when WORLDFLAG != 0; OW $55 sings ($01B2); random idle/punch elsewhere ($01B0/$01B1)
+Sprite_Goron,$F2,Sprites/NPCs/goron.asm;Dungeons/d6_cart_circuit.asm,goron,D6/D7 Stationary Bombchu Circuit Goron (Rooms $0D7/$0D9),1,$00,UW,Rooms $0D7/$0D9,Goron (D6/D7 Stationary),!Sub_Goron_Guard,Stationary mode via D6ChuActor_IsRoom in Rooms $0D7/$0D9 (note sub $01 currently falls through to default)
+Sprite_Goron,$F2,Sprites/NPCs/goron.asm;Sprites/NPCs/punching_goron_gfx.asm,goron,Minish Cap Punching Goron (4-frame smash + sparks/dust; NMI SP3),1,$02,Any,Any,Goron (MC Punching),!Sub_Goron_Punching,Place on Kalyxo OW/D6; universal LW SP4 ($29); 0 CGRAM writes; NMI SP3 $C0-$CE/$E0-$EA

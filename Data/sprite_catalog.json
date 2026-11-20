@@ -1,0 +1,4056 @@
+{
+  "format": "oracle_sprite_catalog_v1",
+  "schema_version": 1,
+  "generated_from": "Sprites/registry.csv",
+  "summary": {
+    "base_sprite_ids": 61,
+    "total_entries": 153,
+    "multi_variant_ids": 37,
+    "parameterized_ids": 3,
+    "subtype_constants": 106
+  },
+  "sprites": {
+    "$03": {
+      "id_hex": "$03",
+      "id_dec": 3,
+      "primary_name": "Sprite_Portal",
+      "asm_names": [
+        "Sprite_Portal"
+      ],
+      "yaze_label": "Portal (Auto / Orange / Blue)",
+      "group": "portal_sprite",
+      "paths": [
+        "Sprites/Objects/portal_sprite.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_Portal",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Portal (Auto)",
+          "subtype_const": "!Sub_Portal_Auto",
+          "notes": "Portal Rod bolt / auto-color spawn",
+          "placement_notes": "Spawned by Items/portal_rod.asm; assigns Orange ($01) or Blue ($02) on land"
+        },
+        {
+          "name": "Sprite_Portal",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Portal (Orange)",
+          "subtype_const": "!Sub_Portal_Orange",
+          "notes": "Orange Portal endpoint (runtime assigned)",
+          "placement_notes": "Runtime subtype assigned by StateHandler; pairs with Blue ($02)"
+        },
+        {
+          "name": "Sprite_Portal",
+          "subtype": 2,
+          "subtype_hex": "$02",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Portal (Blue)",
+          "subtype_const": "!Sub_Portal_Blue",
+          "notes": "Blue Portal endpoint (runtime assigned)",
+          "placement_notes": "Runtime subtype assigned by StateHandler; pairs with Orange ($01)"
+        }
+      ]
+    },
+    "$05": {
+      "id_hex": "$05",
+      "id_dec": 5,
+      "primary_name": "Sprite_HelmetChuchu",
+      "asm_names": [
+        "Sprite_HelmetChuchu"
+      ],
+      "yaze_label": "Helmet Chuchu",
+      "group": "helmet_chuchu",
+      "paths": [
+        "Sprites/Enemies/helmet_chuchu.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [],
+      "variants": [
+        {
+          "name": "Sprite_HelmetChuchu",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "UW",
+          "room_scope": "Any",
+          "display_label": "Helmet Chuchu",
+          "subtype_const": "",
+          "notes": "Dungeon Helmet Chuchu (Hookshot removes helmet)",
+          "placement_notes": "Hookshot removes protective helmet"
+        }
+      ]
+    },
+    "$07": {
+      "id_hex": "$07",
+      "id_dec": 7,
+      "primary_name": "Sprite_BeanVendor",
+      "asm_names": [
+        "Sprite_BeanVendor",
+        "Sprite_VillageElder"
+      ],
+      "yaze_label": "Bean Vendor & Soil Spot / Village Elder / House Villager (Link's House)",
+      "group": "village_elder",
+      "paths": [
+        "Sprites/NPCs/village_elder.asm",
+        "Sprites/NPCs/bean_vendor.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype",
+        "world",
+        "room_or_area"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_BeanVendor",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Bean Vendor & Soil Spot",
+          "subtype_const": "!Sub_BeanVendor_Default",
+          "notes": "Magic Bean Vendor and soil planting spot",
+          "placement_notes": "Sells Magic Beans (10r); on bean-spot coords turns into Magic Bean sprout/flower"
+        },
+        {
+          "name": "Sprite_VillageElder",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "Any",
+          "room_scope": "Default",
+          "display_label": "Village Elder",
+          "subtype_const": "!Sub_BeanVendor_VillageElder",
+          "notes": "Wayward Village Elder (nonzero subtype fallback)",
+          "placement_notes": "Tutorial NPC; sets OOSPROG bit 4; Note: Room $0119 Mayor Ruul uses sub 2 and falls through here"
+        },
+        {
+          "name": "Sprite_BeanVendor",
+          "subtype": 2,
+          "subtype_hex": "$02",
+          "world_scope": "UW",
+          "room_scope": "Room $0104",
+          "display_label": "House Villager (Link's House)",
+          "subtype_const": "!Sub_BeanVendor_HouseVillager",
+          "notes": "Part00 Link's House Villager (strictly Room $0104)",
+          "placement_notes": "Strictly gated to Room $0104 so Mayor Ruul in Room $0119 (sub 2) is unaffected"
+        }
+      ]
+    },
+    "$08": {
+      "id_hex": "$08",
+      "id_dec": 8,
+      "primary_name": "Sprite_Octorok",
+      "asm_names": [
+        "Sprite_Octorok"
+      ],
+      "yaze_label": "Octorok (Kalyxo Land / Eon 8-bit Land / Kalyxo Water / Eon 8-bit Water)",
+      "group": "octorok",
+      "paths": [
+        "Sprites/Enemies/octorok.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype",
+        "world"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_Octorok",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "LW",
+          "room_scope": "Any",
+          "display_label": "Octorok (Kalyxo Land)",
+          "subtype_const": "!Sub_Octorok_Land",
+          "notes": "Kalyxo Land Octorok (16-bit; auto-converts to sub 1 on water tiles $08/$09)",
+          "placement_notes": "2 HP; auto-converts to Water Octorok on water tiletypes $08/$09"
+        },
+        {
+          "name": "Sprite_Octorok",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Eon",
+          "room_scope": "Any",
+          "display_label": "Octorok (Eon 8-bit Land)",
+          "subtype_const": "!Sub_Octorok_Land",
+          "notes": "Eon Abyss 8-bit Land Octorok (WORLDFLAG!=0)",
+          "placement_notes": "Auto-selected when WORLDFLAG != 0; 8-bit Abyss draw & palette"
+        },
+        {
+          "name": "Sprite_Octorok",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "LW",
+          "room_scope": "Any",
+          "display_label": "Octorok (Kalyxo Water)",
+          "subtype_const": "!Sub_Octorok_Water",
+          "notes": "Kalyxo Water Octorok (16-bit with water ripple)",
+          "placement_notes": "2 HP; draws Sprite_DrawWaterRipple; place in water"
+        },
+        {
+          "name": "Sprite_Octorok",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "Eon",
+          "room_scope": "Any",
+          "display_label": "Octorok (Eon 8-bit Water)",
+          "subtype_const": "!Sub_Octorok_Water",
+          "notes": "Eon Abyss 8-bit Water Octorok (WORLDFLAG!=0)",
+          "placement_notes": "Auto-selected when WORLDFLAG != 0; place in water"
+        }
+      ]
+    },
+    "$0A": {
+      "id_hex": "$0A",
+      "id_dec": 10,
+      "primary_name": "Sprite_EonOwl",
+      "asm_names": [
+        "Sprite_EonOwl",
+        "Sprite_KaeporaGaebora"
+      ],
+      "yaze_label": "Eon Owl / Kaepora Gaebora (Hall of Secrets)",
+      "group": "eon_owl",
+      "paths": [
+        "Sprites/NPCs/eon_owl.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype",
+        "world",
+        "room_or_area"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_EonOwl",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "Default",
+          "display_label": "Eon Owl",
+          "subtype_const": "!Sub_EonOwl_Default",
+          "notes": "Eon Abyss Owl warp/guide",
+          "placement_notes": "OW $40 arrival swaps Slot 0 sheet $16 -> $42 via EonOwl_ArrivalSheet"
+        },
+        {
+          "name": "Sprite_KaeporaGaebora",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "LW",
+          "room_scope": "OW $0E",
+          "display_label": "Kaepora Gaebora (Hall of Secrets)",
+          "subtype_const": "!Sub_EonOwl_KaeporaGaebora",
+          "notes": "Hall of Secrets Kaepora Gaebora (teaches Song of Soaring)",
+          "placement_notes": "OW $0E only after 6 essences ($7EF37A & $77 == $77) and before Song of Soaring"
+        }
+      ]
+    },
+    "$0E": {
+      "id_hex": "$0E",
+      "id_dec": 14,
+      "primary_name": "Sprite_Piratian",
+      "asm_names": [
+        "Sprite_Piratian"
+      ],
+      "yaze_label": "Piratian",
+      "group": "piratian",
+      "paths": [
+        "Sprites/NPCs/piratian.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [],
+      "variants": [
+        {
+          "name": "Sprite_Piratian",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Piratian",
+          "subtype_const": "",
+          "notes": "Piratian (friendly peacetime / hostile combat)",
+          "placement_notes": "Bank $32; scales HP with Sword tier ($08/$0A/$0C/$0F)"
+        }
+      ]
+    },
+    "$11": {
+      "id_hex": "$11",
+      "id_dec": 17,
+      "primary_name": "Sprite_VampireBat",
+      "asm_names": [
+        "Sprite_VampireBat",
+        "Sprite_Keese"
+      ],
+      "yaze_label": "Keese (Ice) / Keese (Fire) / Vampire Bat (Miniboss) / D4 Pressure Warden (Room $0046)",
+      "group": "vampire_bat",
+      "paths": [
+        "Sprites/Bosses/vampire_bat.asm",
+        "Sprites/Enemies/keese.asm",
+        "Sprites/Bosses/d4_pressure_warden.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype",
+        "world",
+        "room_or_area"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_Keese",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Keese (Ice)",
+          "subtype_const": "!Sub_Keese_Ice",
+          "notes": "Ice Keese (default $11 enemy)",
+          "placement_notes": "1 HP flying bat enemy; Prize pack $03"
+        },
+        {
+          "name": "Sprite_Keese",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Keese (Fire)",
+          "subtype_const": "!Sub_Keese_Fire",
+          "notes": "Fire Keese (also spawned by Vampire Bat)",
+          "placement_notes": "1 HP flame bat enemy; Prize pack $03"
+        },
+        {
+          "name": "Sprite_VampireBat",
+          "subtype": 2,
+          "subtype_hex": "$02",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Vampire Bat (Miniboss)",
+          "subtype_const": "!Sub_Keese_VampireBat",
+          "notes": "Keese subtype 02 miniboss",
+          "placement_notes": "32 HP miniboss; spawns Fire Keese ($01) helpers"
+        },
+        {
+          "name": "Sprite_Keese",
+          "subtype": 3,
+          "subtype_hex": "$03",
+          "world_scope": "UW",
+          "room_scope": "Room $0046",
+          "display_label": "D4 Pressure Warden (Room $0046)",
+          "subtype_const": "!Sub_Keese_D4PressureWarden",
+          "notes": "D4 Pressure Warden miniboss (Room $0046; !ENABLE_D4_ZORA_REDESIGN=1)",
+          "placement_notes": "Room $0046 only; uses custom D4 sheets $DF-$E2; opens Room $46 shutter on death"
+        }
+      ]
+    },
+    "$14": {
+      "id_hex": "$14",
+      "id_dec": 20,
+      "primary_name": "Sprite_BusinessScrub",
+      "asm_names": [
+        "Sprite_BusinessScrub"
+      ],
+      "yaze_label": "Business Scrub (Kalyxo) / Eon Scrub (8-bit Abyss) / Business Scrub Pea Shot",
+      "group": "business_scrub",
+      "paths": [
+        "Sprites/Enemies/business_scrub.asm",
+        "Sprites/Enemies/eon_scrub.asm",
+        "Sprites/Enemies/business_scrub_shield.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype",
+        "world"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_BusinessScrub",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "LW",
+          "room_scope": "Any",
+          "display_label": "Business Scrub (Kalyxo)",
+          "subtype_const": "!Sub_BusinessScrub_Default",
+          "notes": "Kalyxo Business Scrub (LW Slot 2 $B8)",
+          "placement_notes": "Kalyxo OW Slot 2 sheet $B8; deflect/barrier mechanic; liftable when subdued"
+        },
+        {
+          "name": "Sprite_BusinessScrub",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Eon",
+          "room_scope": "Any",
+          "display_label": "Eon Scrub (8-bit Abyss)",
+          "subtype_const": "!Sub_BusinessScrub_Default",
+          "notes": "Eon Abyss 8-bit Scrub (WORLDFLAG!=0 Slot 0 $89)",
+          "placement_notes": "Auto-selected when WORLDFLAG != 0; requires Slot 0 sheet $89"
+        },
+        {
+          "name": "Sprite_BusinessScrub",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Business Scrub Pea Shot",
+          "subtype_const": "!Sub_BusinessScrub_PeaShot",
+          "notes": "Spawned Deku Nut / Pea Shot projectile",
+          "placement_notes": "Dynamically spawned projectile child; do not hand-place"
+        }
+      ]
+    },
+    "$1D": {
+      "id_hex": "$1D",
+      "id_dec": 29,
+      "primary_name": "Sprite_Darknut",
+      "asm_names": [
+        "Sprite_Darknut"
+      ],
+      "yaze_label": "Darknut",
+      "group": "darknut",
+      "paths": [
+        "Sprites/Enemies/darknut.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [],
+      "variants": [
+        {
+          "name": "Sprite_Darknut",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "UW",
+          "room_scope": "Any",
+          "display_label": "Darknut",
+          "subtype_const": "",
+          "notes": "Dungeon Darknut enemy",
+          "placement_notes": "Uses darknut_weapon_hitbox.asm; alerted on damage"
+        }
+      ]
+    },
+    "$22": {
+      "id_hex": "$22",
+      "id_dec": 34,
+      "primary_name": "Sprite_Tingle",
+      "asm_names": [
+        "Sprite_Tingle"
+      ],
+      "yaze_label": "Tingle (Kalyxo Light World / Eon Abyss GBC)",
+      "group": "tingle",
+      "paths": [
+        "Sprites/NPCs/tingle.asm",
+        "Sprites/NPCs/gbc_tingle_gfx.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "world"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_Tingle",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "LW",
+          "room_scope": "Any",
+          "display_label": "Tingle (Kalyxo Light World)",
+          "subtype_const": "",
+          "notes": "Kalyxo Light World Tingle map merchant (WORLDFLAG==0)",
+          "placement_notes": "Sells 7 dungeon maps (TingleId/TingleMaps); LW sheet $C9"
+        },
+        {
+          "name": "Sprite_Tingle",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Eon",
+          "room_scope": "Any",
+          "display_label": "Tingle (Eon Abyss GBC)",
+          "subtype_const": "",
+          "notes": "Eon Abyss GBC World Tingle (WORLDFLAG!=0; NMI VRAM streamed)",
+          "placement_notes": "Auto-selected when WORLDFLAG != 0; universal DW SP4 + SP1 heart balloon; NMI SP3 $C8-$CE/$E0-$E6"
+        }
+      ]
+    },
+    "$25": {
+      "id_hex": "$25",
+      "id_dec": 37,
+      "primary_name": "Sprite_VillageDog",
+      "asm_names": [
+        "Sprite_VillageDog"
+      ],
+      "yaze_label": "Village Dog (Stray) / Eon Dog (Abyss) / Village Dog (Richard's Dog)",
+      "group": "village_dog",
+      "paths": [
+        "Sprites/NPCs/village_dog.asm",
+        "Sprites/NPCs/village_animals.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype",
+        "world"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_VillageDog",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "LW",
+          "room_scope": "Any",
+          "display_label": "Village Dog (Stray)",
+          "subtype_const": "!Sub_VillageDog_Stray",
+          "notes": "Wayward Village stray dog (sleeps 18:00-05:59; LW Slot 0 $9E)",
+          "placement_notes": "Slot 0 sheet $9E; Minish/Wolf interactions; curls up at night outdoors"
+        },
+        {
+          "name": "Sprite_VillageDog",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Eon",
+          "room_scope": "Any",
+          "display_label": "Eon Dog (Abyss)",
+          "subtype_const": "!Sub_VillageDog_Stray",
+          "notes": "Eon Abyss dog (WORLDFLAG!=0 Slot 3 $8C)",
+          "placement_notes": "Auto-selected when WORLDFLAG != 0; requires Slot 3 sheet $8C"
+        },
+        {
+          "name": "Sprite_VillageDog",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "LW",
+          "room_scope": "Any",
+          "display_label": "Village Dog (Richard's Dog)",
+          "subtype_const": "!Sub_VillageDog_Richard",
+          "notes": "Richard's dog (stays awake; Wolf-form hint)",
+          "placement_notes": "Nonzero subtype stays awake at night and delivers Richard Wolf-form hint"
+        }
+      ]
+    },
+    "$2C": {
+      "id_hex": "$2C",
+      "id_dec": 44,
+      "primary_name": "Sprite_Goriya",
+      "asm_names": [
+        "Sprite_Goriya"
+      ],
+      "yaze_label": "Goriya (Auto Palette) / Goriya Boomerang (Projectile) / Goriya (Red) (+4 more)",
+      "group": "goriya",
+      "paths": [
+        "Sprites/Enemies/goriya.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_Goriya",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Goriya (Auto Palette)",
+          "subtype_const": "!Sub_Goriya_Auto",
+          "notes": "Auto-palette Goriya (Red/Blue or Desert Sand/Red on OW $36)",
+          "placement_notes": "Alternates Red (Pal 3)/Blue (Pal 4) by slot parity; Sand (Pal 6)/Red on OW $36"
+        },
+        {
+          "name": "Sprite_Goriya",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Goriya Boomerang (Projectile)",
+          "subtype_const": "!Sub_Goriya_Boomerang",
+          "notes": "Thrown Boomerang child projectile",
+          "placement_notes": "Dynamically spawned boomerang child; parent slot in SprMiscA; do not hand-place"
+        },
+        {
+          "name": "Sprite_Goriya",
+          "subtype": 2,
+          "subtype_hex": "$02",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Goriya (Red)",
+          "subtype_const": "!Sub_Goriya_Red",
+          "notes": "Explicit Red Goriya (OAM Pal 3)",
+          "placement_notes": "Explicit OAM Pal 3 ($06)"
+        },
+        {
+          "name": "Sprite_Goriya",
+          "subtype": 3,
+          "subtype_hex": "$03",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Goriya (Blue / Teal)",
+          "subtype_const": "!Sub_Goriya_Blue",
+          "notes": "Explicit Blue/Teal Goriya (OAM Pal 4)",
+          "placement_notes": "Explicit OAM Pal 4 ($08; Teal in Eon Abyss)"
+        },
+        {
+          "name": "Sprite_Goriya",
+          "subtype": 4,
+          "subtype_hex": "$04",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Goriya (Green)",
+          "subtype_const": "!Sub_Goriya_Green",
+          "notes": "Explicit Green Goriya (OAM Pal 5)",
+          "placement_notes": "Explicit OAM Pal 5 ($0A)"
+        },
+        {
+          "name": "Sprite_Goriya",
+          "subtype": 5,
+          "subtype_hex": "$05",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Goriya (Sand)",
+          "subtype_const": "!Sub_Goriya_Sand",
+          "notes": "Explicit Sand Goriya (OAM Pal 6)",
+          "placement_notes": "Explicit OAM Pal 6 ($0C)"
+        },
+        {
+          "name": "Sprite_Goriya",
+          "subtype": 6,
+          "subtype_hex": "$06",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Goriya (Gold)",
+          "subtype_const": "!Sub_Goriya_Gold",
+          "notes": "Explicit Gold Goriya (OAM Pal 1)",
+          "placement_notes": "Explicit OAM Pal 1 ($02)"
+        }
+      ]
+    },
+    "$2D": {
+      "id_hex": "$2D",
+      "id_dec": 45,
+      "primary_name": "Sprite_HorseNPC",
+      "asm_names": [
+        "Sprite_HorseNPC",
+        "Sprite_FishingFloater"
+      ],
+      "yaze_label": "Horse NPC (Epona) / Fishing Rod Floater",
+      "group": "horse",
+      "paths": [
+        "Sprites/NPCs/horse.asm",
+        "Items/fishing_rod.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "world",
+        "spr_misc_a",
+        "room_or_area"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_HorseNPC",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "LW",
+          "room_scope": "OW $00 / Parked",
+          "display_label": "Horse NPC (Epona)",
+          "subtype_const": "",
+          "notes": "Toto Ranch Epona; SprMiscA $F1 dispatches to the fishing floater",
+          "placement_notes": "Bank $53; SP-3; mounts Horse Form (#$09) after curing Ranch Girl; SprMiscA != $F1"
+        },
+        {
+          "name": "Sprite_FishingFloater",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "Runtime (SprMiscA=$F1)",
+          "display_label": "Fishing Rod Floater",
+          "subtype_const": "",
+          "notes": "Shared sprite id $2D with Epona; floater sets SprMiscA to $F1",
+          "placement_notes": "Dynamically spawned by Items/fishing_rod.asm with SprMiscA=$F1; do not hand-place"
+        }
+      ]
+    },
+    "$39": {
+      "id_hex": "$39",
+      "id_dec": 57,
+      "primary_name": "Sprite_ZoraBaby",
+      "asm_names": [
+        "Sprite_ZoraBaby"
+      ],
+      "yaze_label": "Zora Baby",
+      "group": "followers",
+      "paths": [
+        "Sprites/NPCs/followers.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [],
+      "variants": [
+        {
+          "name": "Sprite_ZoraBaby",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Zora Baby",
+          "subtype_const": "",
+          "notes": "Zora Baby NPC/follower (hooks vanilla Locksmith $39)",
+          "placement_notes": "Vanilla $39 hook; pulls D4 switches and becomes follower $09"
+        }
+      ]
+    },
+    "$46": {
+      "id_hex": "$46",
+      "id_dec": 70,
+      "primary_name": "Sprite_GanonBall",
+      "asm_names": [
+        "Sprite_GanonBall"
+      ],
+      "yaze_label": "Ganon Ball (Energy Volley / Fire Bat)",
+      "group": "ganondorf",
+      "paths": [
+        "Sprites/Bosses/ganondorf.asm",
+        "Sprites/Bosses/ganondorf_magic.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype",
+        "room_or_area"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_GanonBall",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "UW",
+          "room_scope": "Room $0000",
+          "display_label": "Ganon Ball (Energy Volley)",
+          "subtype_const": "!Sub_GanonBall_Orb",
+          "notes": "Ganondorf energy ball (volley)",
+          "placement_notes": "Volley orb spawned by Ganondorf; SprMiscA tracks rally count"
+        },
+        {
+          "name": "Sprite_GanonBall",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "UW",
+          "room_scope": "Room $0000",
+          "display_label": "Ganon Ball (Fire Bat)",
+          "subtype_const": "!Sub_GanonBall_Bat",
+          "notes": "Ganondorf fire bat projectile",
+          "placement_notes": "Spawned by ganondorf_magic.asm; do not hand-place"
+        }
+      ]
+    },
+    "$52": {
+      "id_hex": "$52",
+      "id_dec": 82,
+      "primary_name": "Sprite_Collectible",
+      "asm_names": [
+        "Sprite_Collectible"
+      ],
+      "yaze_label": "Collectible (Pineapple & Seashell / Meadow Blade / Rock Meat)",
+      "group": "collectible",
+      "paths": [
+        "Sprites/Objects/collectible.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "world",
+        "room_or_area"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_Collectible",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "Default",
+          "display_label": "Collectible (Pineapple & Seashell)",
+          "subtype_const": "",
+          "notes": "Overworld Pineapple / Seashell pickup (default areas)",
+          "placement_notes": "AreaIndex-routed pickup; default areas spawn Pineapple/Seashell"
+        },
+        {
+          "name": "Sprite_Collectible",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Eon",
+          "room_scope": "OW $58",
+          "display_label": "Collectible (Meadow Blade)",
+          "subtype_const": "",
+          "notes": "Meadow Blade Sword & Shield (Forest of Dreams OW $58)",
+          "placement_notes": "OW $58 only; despawns once Sword ($7EF359) != 0; triggers SwordWarp_Spin"
+        },
+        {
+          "name": "Sprite_Collectible",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "OW $5E/$B0-$B1/$B8-$B9",
+          "display_label": "Collectible (Rock Meat)",
+          "subtype_const": "",
+          "notes": "Rock Meat / Sirloin (Lupo Mtn $5E and Lyra Shrine $B0-$B1/$B8-$B9)",
+          "placement_notes": "Auto-selected on OW $5E and Lyra $B0/$B1/$B8/$B9; requires Power Gloves for Goron quest"
+        }
+      ]
+    },
+    "$57": {
+      "id_hex": "$57",
+      "id_dec": 87,
+      "primary_name": "Sprite_DesertGaro",
+      "asm_names": [
+        "Sprite_DesertGaro"
+      ],
+      "yaze_label": "Desert Garo NPC",
+      "group": "garo",
+      "paths": [
+        "Sprites/NPCs/garo.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [],
+      "variants": [
+        {
+          "name": "Sprite_DesertGaro",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "LW",
+          "room_scope": "OW $36",
+          "display_label": "Desert Garo NPC",
+          "subtype_const": "",
+          "notes": "Desert Garo NPC (hooks vanilla Desert Statue $57 on OW $36)",
+          "placement_notes": "OW $36 only; Song of Healing grants Garo Mask (GaroMaskOwned); vanilla $57 elsewhere"
+        }
+      ]
+    },
+    "$73": {
+      "id_hex": "$73",
+      "id_dec": 115,
+      "primary_name": "Sprite_Farore",
+      "asm_names": [
+        "Sprite_Farore"
+      ],
+      "yaze_label": "Farore (Oracle of Secrets) / Hyrule Dream Actors (By Room) / Dream Actor (Wisdom Captain) (+6 more)",
+      "group": "Sprite_Farore",
+      "paths": [
+        "Sprites/NPCs/farore.asm",
+        "Sprites/NPCs/hyrule_dream.asm",
+        "Sprites/NPCs/dream_wisdom.asm",
+        "Sprites/NPCs/dream_power.asm",
+        "Sprites/NPCs/farore_d8_companion.asm",
+        "Sprites/NPCs/farore_d8_follow.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype",
+        "world",
+        "room_or_area"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_Farore",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "LW",
+          "room_scope": "Overworld",
+          "display_label": "Farore (Oracle of Secrets)",
+          "subtype_const": "!Sub_Farore_Default",
+          "notes": "Oracle of Secrets outdoors",
+          "placement_notes": "Outdoors intro/Hall of Secrets; Slot 3 $B5/$C3; despawns when $7EF300 != 0"
+        },
+        {
+          "name": "Sprite_Farore",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "Indoors",
+          "display_label": "Hyrule Dream Actors (By Room)",
+          "subtype_const": "",
+          "notes": "Indoor Hyrule Dream actors (Zelda/King/Soldier by ROOM)",
+          "placement_notes": "Indoors $1B != 0 routes by ROOM ($51=King; $60=Soldier; else Zelda)"
+        },
+        {
+          "name": "Sprite_Farore",
+          "subtype": 209,
+          "subtype_hex": "$D1",
+          "world_scope": "UW",
+          "room_scope": "Room $0051",
+          "display_label": "Dream Actor (Wisdom Captain)",
+          "subtype_const": "!Sub_Farore_DreamWisdomCaptain",
+          "notes": "Wisdom Dream Captain actor (code-spawned)",
+          "placement_notes": "Staged by DreamWisdom_Stage in Room $0051; do not hand-place"
+        },
+        {
+          "name": "Sprite_Farore",
+          "subtype": 210,
+          "subtype_hex": "$D2",
+          "world_scope": "UW",
+          "room_scope": "Room $0051",
+          "display_label": "Dream Actor (Wisdom Farore Director)",
+          "subtype_const": "!Sub_Farore_DreamWisdomFarore",
+          "notes": "Wisdom Dream Farore director (code-spawned)",
+          "placement_notes": "Staged by DreamWisdom_Stage in Room $0051; drives Wisdom dream script"
+        },
+        {
+          "name": "Sprite_Farore",
+          "subtype": 211,
+          "subtype_hex": "$D3",
+          "world_scope": "UW",
+          "room_scope": "Room $0000",
+          "display_label": "Dream Actor (Power King)",
+          "subtype_const": "!Sub_Farore_DreamPowerKing",
+          "notes": "Power Dream King actor (code-spawned)",
+          "placement_notes": "Staged by DreamPower_Stage in Room $0000; swaps sheet $35 into Slot 2"
+        },
+        {
+          "name": "Sprite_Farore",
+          "subtype": 212,
+          "subtype_hex": "$D4",
+          "world_scope": "UW",
+          "room_scope": "Rooms $0000/$0051",
+          "display_label": "Dream Actor (Power Farore Director)",
+          "subtype_const": "!Sub_Farore_DreamPowerFarore",
+          "notes": "Power Dream / Wisdom Fall Farore director (code-spawned)",
+          "placement_notes": "Staged by DreamPower_Stage; also runs Wisdom Fall shots 3-5 in Room $0051"
+        },
+        {
+          "name": "Sprite_Farore",
+          "subtype": 213,
+          "subtype_hex": "$D5",
+          "world_scope": "UW",
+          "room_scope": "Room $0051",
+          "display_label": "Dream Actor (Wisdom Fall Soldier 0-2)",
+          "subtype_const": "!Sub_Farore_DreamWisdomMan0",
+          "notes": "Wisdom Fall soldier actors ($D5-$D7 code-spawned)",
+          "placement_notes": "Subtypes $D5/$D6/$D7 are Captain's 3 men spawned by !DP_OpSpawnMen"
+        },
+        {
+          "name": "Sprite_Farore",
+          "subtype": 216,
+          "subtype_hex": "$D8",
+          "world_scope": "UW",
+          "room_scope": "Room $0051",
+          "display_label": "Dream Actor (Kydrog Silhouette)",
+          "subtype_const": "!Sub_Farore_DreamWisdomSilhouette",
+          "notes": "Wisdom Fall Kydrog black silhouette (code-spawned)",
+          "placement_notes": "Room $0051 only; note subtype $D8 is also D8Farore_Subtype in D8 rooms $90-$A6"
+        },
+        {
+          "name": "Sprite_Farore",
+          "subtype": 216,
+          "subtype_hex": "$D8",
+          "world_scope": "UW",
+          "room_scope": "D8 Rooms $0090-$00A6",
+          "display_label": "Farore (D8 Companion)",
+          "subtype_const": "!Sub_Farore_D8Companion",
+          "notes": "D8 Sky Temple Farore companion (code-spawned)",
+          "placement_notes": "Staged by D8Farore_Stage when !ENABLE_D8_FARORE_GRAPHICS=1; checked before INDOORS"
+        }
+      ]
+    },
+    "$76": {
+      "id_hex": "$76",
+      "id_dec": 118,
+      "primary_name": "Sprite_Impa",
+      "asm_names": [
+        "Sprite_Impa"
+      ],
+      "yaze_label": "Impa (Sheikah Guide)",
+      "group": "impa",
+      "paths": [
+        "Sprites/NPCs/impa.asm",
+        "Sprites/NPCs/impa_hints.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [],
+      "variants": [
+        {
+          "name": "Sprite_Impa",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Impa (Sheikah Guide)",
+          "subtype_const": "",
+          "notes": "Sheikah intro guide / Hall of Secrets sage (hooks vanilla Zelda $76)",
+          "placement_notes": "ROM hooks on vanilla $76 Zelda; intro follower cleared by Kydrog"
+        }
+      ]
+    },
+    "$77": {
+      "id_hex": "$77",
+      "id_dec": 119,
+      "primary_name": "Sprite_DekuLeaf",
+      "asm_names": [
+        "Sprite_DekuLeaf"
+      ],
+      "yaze_label": "Deku Flower / Beach Whirlpool (OW $3D)",
+      "group": "deku_leaf",
+      "paths": [
+        "Sprites/Objects/deku_leaf.asm",
+        "Sprites/Objects/deku_flower_gfx.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "world",
+        "room_or_area"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_DekuLeaf",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "Default",
+          "display_label": "Deku Flower",
+          "subtype_const": "",
+          "notes": "Majora's Mask ground Deku Flower (burrow and launch in Deku form)",
+          "placement_notes": "NMI VRAM streamed ($80/$82/$A0/$A2); burrow/launch in Deku Mask form"
+        },
+        {
+          "name": "Sprite_DekuLeaf",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "LW",
+          "room_scope": "OW $3D",
+          "display_label": "Beach Whirlpool (OW $3D)",
+          "subtype_const": "",
+          "notes": "Loom Beach whirlpool warp (auto-selected on OW $3D)",
+          "placement_notes": "Auto-selected when outdoors ($1B=0) on Area $3D; uses Whirlpool tiles ($C4/$C6/$E4/$E6)"
+        }
+      ]
+    },
+    "$7A": {
+      "id_hex": "$7A",
+      "id_dec": 122,
+      "primary_name": "Sprite_Kydreeok",
+      "asm_names": [
+        "Sprite_Kydreeok"
+      ],
+      "yaze_label": "Kydreeok (Body)",
+      "group": "kydreeok",
+      "paths": [
+        "Sprites/Bosses/kydreeok.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [],
+      "variants": [
+        {
+          "name": "Sprite_Kydreeok",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "UW",
+          "room_scope": "Room $00A4",
+          "display_label": "Kydreeok (Body)",
+          "subtype_const": "",
+          "notes": "D7 Dragon Ship boss body",
+          "placement_notes": "Spawns Left ($00) and Right ($01) $CF KydreeokHead children"
+        }
+      ]
+    },
+    "$7B": {
+      "id_hex": "$7B",
+      "id_dec": 123,
+      "primary_name": "Sprite_KydrogNPC",
+      "asm_names": [
+        "Sprite_KydrogNPC"
+      ],
+      "yaze_label": "Kydrog (Cutscene NPC) / Kydrog Glade Ambush Stalfos / Kydrog Glade Patrol Stalfos",
+      "group": "Sprite_KydrogNPC",
+      "paths": [
+        "Sprites/Bosses/kydrog.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype",
+        "world",
+        "room_or_area"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_KydrogNPC",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Kydrog (Cutscene NPC)",
+          "subtype_const": "!Sub_KydrogNPC_Default",
+          "notes": "Cutscene Kydrog NPC",
+          "placement_notes": "Slot 0 $C4/$B3; despawns when $7EF300 != 0"
+        },
+        {
+          "name": "Sprite_KydrogNPC",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "SpecialOW",
+          "room_scope": "OW $80",
+          "display_label": "Kydrog Glade Ambush Stalfos",
+          "subtype_const": "!Sub_KydrogNPC_GladeStalfos",
+          "notes": "Glade ambush Stalfos actor (!ENABLE_GLADE_AMBUSH=1)",
+          "placement_notes": "Code-spawned by Kydrog in Forest Glade ($80) when !ENABLE_GLADE_AMBUSH=1"
+        },
+        {
+          "name": "Sprite_KydrogNPC",
+          "subtype": 2,
+          "subtype_hex": "$02",
+          "world_scope": "SpecialOW",
+          "room_scope": "OW $80",
+          "display_label": "Kydrog Glade Patrol Stalfos",
+          "subtype_const": "!Sub_KydrogNPC_GladePatrol",
+          "notes": "Glade ambush patrol Stalfos (!ENABLE_GLADE_AMBUSH=1)",
+          "placement_notes": "Code-spawned patrol Stalfos in Forest Glade ($80) when !ENABLE_GLADE_AMBUSH=1"
+        }
+      ]
+    },
+    "$86": {
+      "id_hex": "$86",
+      "id_dec": 134,
+      "primary_name": "Sprite_DekuBaba",
+      "asm_names": [
+        "Sprite_DekuBaba",
+        "Sprite_DekuStickDrop"
+      ],
+      "yaze_label": "Deku Baba (Kalyxo Bush) / Deku Stick Drop",
+      "group": "deku_baba",
+      "paths": [
+        "Sprites/Enemies/deku_baba.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_DekuBaba",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Deku Baba (Kalyxo Bush)",
+          "subtype_const": "!Sub_DekuBaba_Enemy",
+          "notes": "Minish Cap Deku Baba in Kalyxo bush (sub 0; drops Deku Stick)",
+          "placement_notes": "6 HP; Gust Jar pullable; universal SP1 bush + SP4 head; NMI SP2 $84-$8E/$AA-$BB; 0 CGRAM writes"
+        },
+        {
+          "name": "Sprite_DekuStickDrop",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Deku Stick Drop",
+          "subtype_const": "!Sub_DekuBaba_StickDrop",
+          "notes": "Bouncing Deku Stick pickup dropped by defeated Deku Baba (sub 1 -> $7EF395)",
+          "placement_notes": "Harmless bouncing pickup; Page-0 resident tile $1A (0 VRAM); adds +1 to $7EF395 (cap 10)"
+        }
+      ]
+    },
+    "$88": {
+      "id_hex": "$88",
+      "id_dec": 136,
+      "primary_name": "Sprite_Manhandla",
+      "asm_names": [
+        "Sprite_Manhandla"
+      ],
+      "yaze_label": "Manhandla (D1 Boss)",
+      "group": "manhandla",
+      "paths": [
+        "Sprites/Bosses/manhandla.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [],
+      "variants": [
+        {
+          "name": "Sprite_Manhandla",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "UW",
+          "room_scope": "Room $005A",
+          "display_label": "Manhandla (D1 Boss)",
+          "subtype_const": "",
+          "notes": "D1 Mushroom Grotto boss (runtime spawns petal/vine subtypes $03/$08/$0A)",
+          "placement_notes": "Room $005A loads Manhandla graphics/palette via Graphics_Transfer; do not hand-place child subtypes"
+        }
+      ]
+    },
+    "$8E": {
+      "id_hex": "$8E",
+      "id_dec": 142,
+      "primary_name": "Sprite_SwapDiamond",
+      "asm_names": [
+        "Sprite_SwapDiamond"
+      ],
+      "yaze_label": "Swap Diamond",
+      "group": "swap_diamond",
+      "paths": [
+        "Sprites/Objects/swap_diamond.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [],
+      "variants": [
+        {
+          "name": "Sprite_SwapDiamond",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Swap Diamond",
+          "subtype_const": "",
+          "notes": "Switch Hook target",
+          "placement_notes": "Fixed Switch Hook swap target; solid and indestructible"
+        }
+      ]
+    },
+    "$9C": {
+      "id_hex": "$9C",
+      "id_dec": 156,
+      "primary_name": "Sprite_PigMoblin",
+      "asm_names": [
+        "Sprite_PigMoblin",
+        "Sprite_BlueMoblin"
+      ],
+      "yaze_label": "Pig Moblin (Green Fortress Guard / Blue Elite Captain)",
+      "group": "pig_moblin",
+      "paths": [
+        "Sprites/Enemies/pig_moblin.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_PigMoblin",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Pig Moblin (Green Fortress Guard)",
+          "subtype_const": "!Sub_PigMoblin_Green",
+          "notes": "Endgame armed Pig Moblin Green Fortress Guard (sub 0; GameyFireBro art)",
+          "placement_notes": "12 HP; half-heart bump; universal Pal 4; NMI SP3 $C0-$CE/$E0-$E6; invariant LW/UW/Eon"
+        },
+        {
+          "name": "Sprite_BlueMoblin",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Pig Moblin (Blue Elite Captain)",
+          "subtype_const": "!Sub_PigMoblin_Blue",
+          "notes": "Endgame armed Pig Moblin Blue Elite Captain (sub 1; GameyFireBro art)",
+          "placement_notes": "20 HP; full-heart bump; brisker lunge; universal Pal 2; NMI SP3 $C0-$CE/$E0-$E6"
+        }
+      ]
+    },
+    "$9E": {
+      "id_hex": "$9E",
+      "id_dec": 158,
+      "primary_name": "Sprite_MakuTree",
+      "asm_names": [
+        "Sprite_MakuTree"
+      ],
+      "yaze_label": "Maku Tree",
+      "group": "Sprite_MakuTree",
+      "paths": [
+        "Sprites/NPCs/maku_tree.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [],
+      "variants": [
+        {
+          "name": "Sprite_MakuTree",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "LW",
+          "room_scope": "Any",
+          "display_label": "Maku Tree",
+          "subtype_const": "",
+          "notes": "Hall of Secrets quest hub and essence tracker",
+          "placement_notes": "Slot 2 $C8; Hall of Secrets quest hub"
+        }
+      ]
+    },
+    "$A0": {
+      "id_hex": "$A0",
+      "id_dec": 160,
+      "primary_name": "Sprite_DekuScrubNPCs",
+      "asm_names": [
+        "Sprite_DekuScrubNPCs"
+      ],
+      "yaze_label": "Deku Scrub (Withering) / Deku Butler / Deku Princess",
+      "group": "deku_scrub",
+      "paths": [
+        "Sprites/NPCs/deku_scrub.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_DekuScrubNPCs",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Deku Scrub (Withering)",
+          "subtype_const": "!Sub_DekuScrub_Withering",
+          "notes": "Withering Deku Scrub (Song of Healing -> Deku Mask; OW $2E/$2F auto-peacetime)",
+          "placement_notes": "Slot 0 $A6/$BE/$B0; OW $2E overrides to Butler peacetime and OW $2F to Princess peacetime"
+        },
+        {
+          "name": "Sprite_DekuScrubNPCs",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Deku Butler",
+          "subtype_const": "!Sub_DekuScrub_Butler",
+          "notes": "Tail Palace Deku Butler (despawns when Tail Palace crystal bit $10 set)",
+          "placement_notes": "Tail Palace servant; despawns after D2 crystal ($7EF37A & $10)"
+        },
+        {
+          "name": "Sprite_DekuScrubNPCs",
+          "subtype": 2,
+          "subtype_hex": "$02",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Deku Princess",
+          "subtype_const": "!Sub_DekuScrub_Princess",
+          "notes": "Tail Palace Deku Princess (despawns when Tail Palace crystal bit $10 set)",
+          "placement_notes": "Tail Palace royalty; despawns after D2 crystal ($7EF37A & $10)"
+        }
+      ]
+    },
+    "$A2": {
+      "id_hex": "$A2",
+      "id_dec": 162,
+      "primary_name": "Sprite_Octoboss",
+      "asm_names": [
+        "Sprite_Octoboss"
+      ],
+      "yaze_label": "Octoboss",
+      "group": "octoboss",
+      "paths": [
+        "Sprites/Bosses/octoboss.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [],
+      "variants": [
+        {
+          "name": "Sprite_Octoboss",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Octoboss",
+          "subtype_const": "",
+          "notes": "D2/Abyss Octoboss (hooks vanilla Kholdstare $A2 at $1E:9518)",
+          "placement_notes": "Overrides vanilla $A2; drops Quake Medallion if defeated without $7EF349"
+        }
+      ]
+    },
+    "$A3": {
+      "id_hex": "$A3",
+      "id_dec": 163,
+      "primary_name": "Sprite_Minecart",
+      "asm_names": [
+        "Sprite_Minecart"
+      ],
+      "yaze_label": "Minecart (Route Index)",
+      "group": "minecart",
+      "paths": [
+        "Sprites/Objects/minecart.asm"
+      ],
+      "parameterized": true,
+      "dispatch_axes": [
+        "subtype_parameter"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_Minecart",
+          "subtype": null,
+          "subtype_hex": "*",
+          "world_scope": "UW",
+          "room_scope": "Any",
+          "display_label": "Minecart (Route Index)",
+          "subtype_const": "",
+          "notes": "D6 rideable minecart (subtype = route/track index 0..N)",
+          "placement_notes": "Parameterized subtype = MinecartTrackData route index (NOT character subtype); persists via !MinecartTrackCache"
+        }
+      ]
+    },
+    "$A4": {
+      "id_hex": "$A4",
+      "id_dec": 164,
+      "primary_name": "Sprite_PolsVoice",
+      "asm_names": [
+        "Sprite_PolsVoice"
+      ],
+      "yaze_label": "Pols Voice",
+      "group": "pols_voice",
+      "paths": [
+        "Sprites/Enemies/pols_voice.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [],
+      "variants": [
+        {
+          "name": "Sprite_PolsVoice",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "UW",
+          "room_scope": "Any",
+          "display_label": "Pols Voice",
+          "subtype_const": "",
+          "notes": "Dungeon Pols Voice enemy",
+          "placement_notes": "Relocated to Bank $35 tail"
+        }
+      ]
+    },
+    "$A8": {
+      "id_hex": "$A8",
+      "id_dec": 168,
+      "primary_name": "Sprite_AntiKirby",
+      "asm_names": [
+        "Sprite_AntiKirby"
+      ],
+      "yaze_label": "Anti Kirby",
+      "group": "anti_kirby",
+      "paths": [
+        "Sprites/Enemies/anti_kirby.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [],
+      "variants": [
+        {
+          "name": "Sprite_AntiKirby",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Eon",
+          "room_scope": "Any",
+          "display_label": "Anti Kirby",
+          "subtype_const": "",
+          "notes": "Eon Abyss Anti-Kirby (runtime stores stolen shield in SprSubtype)",
+          "placement_notes": "Sucks Link in and steals shield level in SprSubtype at runtime"
+        }
+      ]
+    },
+    "$A9": {
+      "id_hex": "$A9",
+      "id_dec": 169,
+      "primary_name": "Sprite_Wolfos",
+      "asm_names": [
+        "Sprite_Wolfos"
+      ],
+      "yaze_label": "Wolfos (Auto-Detect) / Wolfos (Ice Roving) / Wolfos (Alpha Ice Mini-Boss) (+3 more)",
+      "group": "wolfos",
+      "paths": [
+        "Sprites/Bosses/wolfos.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_Wolfos",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Wolfos (Auto-Detect)",
+          "subtype_const": "!Sub_Wolfos_Auto",
+          "notes": "Auto-detect Wolfos (Snowpeak->Ice; Castle->Quest; Room $120->Alpha; else Blue)",
+          "placement_notes": "OW $03-$07=Ice; OW $0B/$1A-$1C=Quest Grey; Room $0120=Alpha Ice; else Standard Blue"
+        },
+        {
+          "name": "Sprite_Wolfos",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Wolfos (Ice Roving)",
+          "subtype_const": "!Sub_Wolfos_IceRoving",
+          "notes": "Explicit Roving Ice Wolfos (36 HP Pal 6)",
+          "placement_notes": "36 HP; OAM Pal 6; weak to Fire Rod/Lamp/Bombos; immune to Ice Rod"
+        },
+        {
+          "name": "Sprite_Wolfos",
+          "subtype": 2,
+          "subtype_hex": "$02",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Wolfos (Alpha Ice Mini-Boss)",
+          "subtype_const": "!Sub_Wolfos_IceAlpha",
+          "notes": "Explicit Alpha Ice Wolfos Mini-Boss (48 HP enrage + dual shards)",
+          "placement_notes": "48 HP; frost enrage at <=24 HP; opens Room $0120 shutter"
+        },
+        {
+          "name": "Sprite_Wolfos",
+          "subtype": 3,
+          "subtype_hex": "$03",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Wolfos (Standard Blue)",
+          "subtype_const": "!Sub_Wolfos_StdBlue",
+          "notes": "Explicit Standard Blue Enemy Wolfos (30 HP Pal 5)",
+          "placement_notes": "30 HP; OAM Pal 5; never despawns on Wolf Mask"
+        },
+        {
+          "name": "Sprite_Wolfos",
+          "subtype": 4,
+          "subtype_hex": "$04",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Wolfos (Quest Grey)",
+          "subtype_const": "!Sub_Wolfos_QuestGrey",
+          "notes": "Explicit Castle Mask-Quest Grey Wolfos (Song of Healing -> Wolf Mask)",
+          "placement_notes": "Subdues for Song of Healing -> Wolf Mask ($7EF358); despawns once owned"
+        },
+        {
+          "name": "Sprite_Wolfos",
+          "subtype": 128,
+          "subtype_hex": "$80",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Wolfos Frost Shard (Projectile)",
+          "subtype_const": "!Sub_Wolfos_IceShard",
+          "notes": "Child 8x8 Frost Shard projectile (bit 7 set)",
+          "placement_notes": "Dynamically spawned projectile (SprSubtype bit 7 set); do not hand-place"
+        }
+      ]
+    },
+    "$AB": {
+      "id_hex": "$AB",
+      "id_dec": 171,
+      "primary_name": "Sprite_CheepCheep",
+      "asm_names": [
+        "Sprite_CheepCheep",
+        "Sprite_Blooper"
+      ],
+      "yaze_label": "Cheep-Cheep (Lyra Sea) / Blooper (Lyra Sea)",
+      "group": "lyra_sea_enemies",
+      "paths": [
+        "Sprites/Enemies/lyra_sea_enemies.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype",
+        "room_or_area"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_CheepCheep",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "Lyra Sea / D4 Water",
+          "display_label": "Cheep-Cheep (Lyra Sea)",
+          "subtype_const": "!Sub_LyraSea_CheepCheep",
+          "notes": "Lyra Sea leaping Cheep-Cheep (sub 0; GameyFireBro art)",
+          "placement_notes": "4 HP; parabolic water leap; universal Pal 1; NMI SP3 $E8/$EA; place in water"
+        },
+        {
+          "name": "Sprite_Blooper",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "Any",
+          "room_scope": "Lyra Sea / D4 Water",
+          "display_label": "Blooper (Lyra Sea)",
+          "subtype_const": "!Sub_LyraSea_Blooper",
+          "notes": "Lyra Sea darting Blooper (sub 1; GameyFireBro art)",
+          "placement_notes": "4 HP; diagonal jet-dash squid; universal Pal 2; NMI SP3 $C8/$CA; place in water"
+        }
+      ]
+    },
+    "$AD": {
+      "id_hex": "$AD",
+      "id_dec": 173,
+      "primary_name": "Sprite_LilyPad",
+      "asm_names": [
+        "Sprite_LilyPad"
+      ],
+      "yaze_label": "Lily Pad (Gust Jar Rideable)",
+      "group": "lily_pad",
+      "paths": [
+        "Sprites/Objects/lily_pad.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [],
+      "variants": [
+        {
+          "name": "Sprite_LilyPad",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "D4 / Lyra Sea ($90-$BF)",
+          "display_label": "Lily Pad (Gust Jar Rideable)",
+          "subtype_const": "",
+          "notes": "Rideable Gust Jar lily pad (D4 Zora & Lyra Sea)",
+          "placement_notes": "Common OBJ tiles $42/$43/$52/$53/$7C/$7D uploaded in UW ($0AA4=$0A) and Lyra Sea ($90-$BF)"
+        }
+      ]
+    },
+    "$AE": {
+      "id_hex": "$AE",
+      "id_dec": 174,
+      "primary_name": "Sprite_SeaUrchin",
+      "asm_names": [
+        "Sprite_SeaUrchin"
+      ],
+      "yaze_label": "Sea Urchin (Kalyxo / Eon Abyss)",
+      "group": "sea_urchin",
+      "paths": [
+        "Sprites/Enemies/sea_urchin.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "world"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_SeaUrchin",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "LW",
+          "room_scope": "Any",
+          "display_label": "Sea Urchin (Kalyxo)",
+          "subtype_const": "",
+          "notes": "Kalyxo coastal Sea Urchin",
+          "placement_notes": "Place on coastal/shallow water; warns on dry land in check_sprite_sheet_compat"
+        },
+        {
+          "name": "Sprite_SeaUrchin",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Eon",
+          "room_scope": "Any",
+          "display_label": "Sea Urchin (Eon Abyss)",
+          "subtype_const": "",
+          "notes": "Eon Abyss Sea Urchin (WORLDFLAG!=0)",
+          "placement_notes": "Auto-selected via WORLDFLAG != 0; place on coastal/shallow water"
+        }
+      ]
+    },
+    "$AF": {
+      "id_hex": "$AF",
+      "id_dec": 175,
+      "primary_name": "Sprite_Mineswitch",
+      "asm_names": [
+        "Sprite_Mineswitch"
+      ],
+      "yaze_label": "Mineswitch (Channel Index)",
+      "group": "mineswitch",
+      "paths": [
+        "Sprites/Objects/mineswitch.asm"
+      ],
+      "parameterized": true,
+      "dispatch_axes": [
+        "subtype_parameter"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_Mineswitch",
+          "subtype": null,
+          "subtype_hex": "*",
+          "world_scope": "UW",
+          "room_scope": "Any",
+          "display_label": "Mineswitch (Channel Index)",
+          "subtype_const": "",
+          "notes": "D6 minecart lever switch (subtype = SwitchRam channel 0..N)",
+          "placement_notes": "Parameterized subtype = SwitchRam channel 0..N; Rooms $0D7/$0D9 run stationary Bombchu switch mode"
+        }
+      ]
+    },
+    "$B0": {
+      "id_hex": "$B0",
+      "id_dec": 176,
+      "primary_name": "Sprite_SwitchTrack",
+      "asm_names": [
+        "Sprite_SwitchTrack"
+      ],
+      "yaze_label": "Switch Track (Channel Index)",
+      "group": "switch_track",
+      "paths": [
+        "Sprites/Objects/switch_track.asm"
+      ],
+      "parameterized": true,
+      "dispatch_axes": [
+        "subtype_parameter"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_SwitchTrack",
+          "subtype": null,
+          "subtype_hex": "*",
+          "world_scope": "UW",
+          "room_scope": "Any",
+          "display_label": "Switch Track (Channel Index)",
+          "subtype_const": "",
+          "notes": "D6 rotating minecart switch track (subtype = SwitchRam channel 0..N)",
+          "placement_notes": "Parameterized subtype = SwitchRam channel paired with $AF Mineswitch; place directly on tiles $D0-$D3"
+        }
+      ]
+    },
+    "$B1": {
+      "id_hex": "$B1",
+      "id_dec": 177,
+      "primary_name": "Sprite_Puffstool",
+      "asm_names": [
+        "Sprite_Puffstool"
+      ],
+      "yaze_label": "Puffstool / Puffstool Spore (Projectile)",
+      "group": "puffstool",
+      "paths": [
+        "Sprites/Enemies/puffstool.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_Puffstool",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Puffstool",
+          "subtype_const": "!Sub_Puffstool_Default",
+          "notes": "Forest mushroom enemy",
+          "placement_notes": "Spawns spore cloud children (sub $01) when disturbed"
+        },
+        {
+          "name": "Sprite_Puffstool",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Puffstool Spore (Projectile)",
+          "subtype_const": "!Sub_Puffstool_Spore",
+          "notes": "Puffstool spore cloud projectile",
+          "placement_notes": "Dynamically spawned spore child; do not hand-place"
+        }
+      ]
+    },
+    "$B2": {
+      "id_hex": "$B2",
+      "id_dec": 178,
+      "primary_name": "Sprite_WindmillGuy",
+      "asm_names": [
+        "Sprite_WindmillGuy"
+      ],
+      "yaze_label": "Windmill Guy",
+      "group": "windmill_guy",
+      "paths": [
+        "Sprites/NPCs/windmill_guy.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [],
+      "variants": [
+        {
+          "name": "Sprite_WindmillGuy",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "UW",
+          "room_scope": "Room $00C9",
+          "display_label": "Windmill Guy",
+          "subtype_const": "",
+          "notes": "Windmill Guy NPC",
+          "placement_notes": "Room $00C9 header spriteset $22 keeps Slot 3 sheet $AB"
+        }
+      ]
+    },
+    "$B3": {
+      "id_hex": "$B3",
+      "id_dec": 179,
+      "primary_name": "Sprite_Pedestal",
+      "asm_names": [
+        "Sprite_Pedestal"
+      ],
+      "yaze_label": "Magic Pedestal Plaque",
+      "group": "pedestal",
+      "paths": [
+        "Sprites/Objects/pedestal.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [],
+      "variants": [
+        {
+          "name": "Sprite_Pedestal",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "OW",
+          "room_scope": "OW $1E/$36/$4B",
+          "display_label": "Magic Pedestal Plaque",
+          "subtype_const": "",
+          "notes": "Magic Pedestal Plaque (hooks vanilla $B3 at $1E:E05F)",
+          "placement_notes": "Song of Zora / Book interaction on Zora Temple ($1E); Goron Desert ($36); Fortress ($4B)"
+        }
+      ]
+    },
+    "$B4": {
+      "id_hex": "$B4",
+      "id_dec": 180,
+      "primary_name": "Sprite_NightPoe",
+      "asm_names": [
+        "Sprite_NightPoe"
+      ],
+      "yaze_label": "Night Poe (Nighttime OW / Always Active)",
+      "group": "night_poe",
+      "paths": [
+        "Sprites/Enemies/night_poe.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_NightPoe",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Night Poe (Nighttime OW)",
+          "subtype_const": "!Sub_NightPoe_NightOW",
+          "notes": "Nighttime EoW Lantern Poe (sub 0=night OW/always UW+Abyss; sub 1=always)",
+          "placement_notes": "6 HP; Gust Jar pullable; universal Pal 4; NMI SP3 $EC/$EE; despawns 06:00-17:59 on LW/SW OW"
+        },
+        {
+          "name": "Sprite_NightPoe",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Night Poe (Always Active)",
+          "subtype_const": "!Sub_NightPoe_Always",
+          "notes": "Always-active EoW Lantern Poe (graveyard/dungeons/haunts)",
+          "placement_notes": "6 HP; ignores time of day; universal Pal 4; NMI SP3 $EC/$EE"
+        }
+      ]
+    },
+    "$B7": {
+      "id_hex": "$B7",
+      "id_dec": 183,
+      "primary_name": "Sprite_DungeonWeb",
+      "asm_names": [
+        "Sprite_DungeonWeb"
+      ],
+      "yaze_label": "Dungeon Web (Horizontal 32x16 / Vertical 16x32 / Sky 32x16)",
+      "group": "dungeon_web",
+      "paths": [
+        "Sprites/Objects/dungeon_web.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype",
+        "world"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_DungeonWeb",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "UW",
+          "room_scope": "Any",
+          "display_label": "Dungeon Web (Horizontal 32x16)",
+          "subtype_const": "!Sub_DungeonWeb_Horiz",
+          "notes": "Doorway web (0=horiz 32x16; 1=vert 16x32)",
+          "placement_notes": "Burnable (Lit Stick/Fire Rod/Lamp) and Gust Jar shreddable; OBJ Pal 1; persists in $7ECA00"
+        },
+        {
+          "name": "Sprite_DungeonWeb",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "UW",
+          "room_scope": "Any",
+          "display_label": "Dungeon Web (Vertical 16x32)",
+          "subtype_const": "!Sub_DungeonWeb_Vert",
+          "notes": "Vertical doorway web (16x32)",
+          "placement_notes": "Two stacked 16x16 solid cells; burnable and Gust Jar shreddable"
+        },
+        {
+          "name": "Sprite_DungeonWeb",
+          "subtype": 2,
+          "subtype_hex": "$02",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Dungeon Web (Sky 32x16)",
+          "subtype_const": "!Sub_DungeonWeb_Sky",
+          "notes": "Outdoor / D8 sky-web (32x16 wind-flutter)",
+          "placement_notes": "Overworld persistence indexed by area $8A; burnable and Gust Jar shreddable"
+        }
+      ]
+    },
+    "$B8": {
+      "id_hex": "$B8",
+      "id_dec": 184,
+      "primary_name": "Sprite_ZoraPrincess",
+      "asm_names": [
+        "Sprite_ZoraPrincess",
+        "Sprite_SeaZora"
+      ],
+      "yaze_label": "Zora Princess (Legacy Room $0105) / Sea Zora (Kalyxo / Lyra) / Eon Zora (Abyss) (+6 more)",
+      "group": "zora_princess",
+      "paths": [
+        "Sprites/NPCs/eon_zora.asm",
+        "Sprites/NPCs/eon_zora_elder.asm",
+        "Sprites/NPCs/zora.asm",
+        "Sprites/NPCs/zora_princess.asm",
+        "Sprites/NPCs/lyra_temple_zora.asm",
+        "Sprites/Bosses/d4_pressure_warden.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype",
+        "world",
+        "room_or_area"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_ZoraPrincess",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "LW",
+          "room_scope": "Room $0105",
+          "display_label": "Zora Princess (Legacy Room $0105)",
+          "subtype_const": "",
+          "notes": "Legacy D4 Zora Princess (Room $0105; Song of Healing -> Zora Mask)",
+          "placement_notes": "Room $0105 only; Slot 3 $C9/$E7; hidden when !ENABLE_D4_ZORA_REDESIGN=1"
+        },
+        {
+          "name": "Sprite_SeaZora",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "LW",
+          "room_scope": "Default",
+          "display_label": "Sea Zora (Kalyxo / Lyra)",
+          "subtype_const": "!Sub_Zora_Sea",
+          "notes": "Kalyxo Sea Zora NPC (OW $90 draws River front; Room $9A gifts Flippers)",
+          "placement_notes": "Slot 3 $C9/$E7; OW $90 uses LyraTempleZora ($E7); Room $009A keeper gifts Flippers"
+        },
+        {
+          "name": "Sprite_SeaZora",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Eon",
+          "room_scope": "Default",
+          "display_label": "Eon Zora (Abyss)",
+          "subtype_const": "!Sub_Zora_Sea",
+          "notes": "Eon Abyss Zora NPC (WORLDFLAG!=0 Slot 1 $CA; random ring drops)",
+          "placement_notes": "Auto-selected when WORLDFLAG != 0 (except Room $009A); requires Slot 1 sheet $CA"
+        },
+        {
+          "name": "Sprite_SeaZora",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "LW",
+          "room_scope": "Default",
+          "display_label": "Eon Zora Elder",
+          "subtype_const": "!Sub_Zora_EonElder",
+          "notes": "Eon Zora Elder (reached when WORLDFLAG==0 or Room $009A)",
+          "placement_notes": "Note: zora.asm checks WORLDFLAG before SprSubtype so sub $01 only runs when WORLDFLAG==0 or Room $9A"
+        },
+        {
+          "name": "Sprite_SeaZora",
+          "subtype": 2,
+          "subtype_hex": "$02",
+          "world_scope": "UW",
+          "room_scope": "Room $0046",
+          "display_label": "D4 Zora Protector (Room $0046)",
+          "subtype_const": "!Sub_Zora_D4Protector",
+          "notes": "D4 Zora Protector (Room $0046 rescue actor; !ENABLE_D4_ZORA_REDESIGN=1)",
+          "placement_notes": "Room $0046 only; Slot 3 custom sheet $E2; despawns once Zora Mask owned"
+        },
+        {
+          "name": "Sprite_SeaZora",
+          "subtype": 3,
+          "subtype_hex": "$03",
+          "world_scope": "UW",
+          "room_scope": "Room $0046",
+          "display_label": "D4 Living Zora Princess (Room $0046)",
+          "subtype_const": "!Sub_Zora_D4LivingPrincess",
+          "notes": "D4 Living Zora Princess (Room $0046 rescue actor; !ENABLE_D4_ZORA_REDESIGN=1)",
+          "placement_notes": "Room $0046 only; active rescue counterpart to Protector ($02)"
+        },
+        {
+          "name": "Sprite_SeaZora",
+          "subtype": 4,
+          "subtype_hex": "$04",
+          "world_scope": "UW",
+          "room_scope": "Room $0105",
+          "display_label": "D4 Refuge River Witness",
+          "subtype_const": "!Sub_Zora_RefugeRiverWitness",
+          "notes": "D4 Refuge River Zora Witness (Room $0105; !ENABLE_D4_ZORA_REDESIGN=1)",
+          "placement_notes": "Room $0105 only; draws River Zora from custom sheet $E7; msgs $211-$213"
+        },
+        {
+          "name": "Sprite_SeaZora",
+          "subtype": 5,
+          "subtype_hex": "$05",
+          "world_scope": "UW",
+          "room_scope": "Room $0105",
+          "display_label": "D4 Refuge Sea Caretaker",
+          "subtype_const": "!Sub_Zora_RefugeCaretaker",
+          "notes": "D4 Refuge Sea Caretaker (Room $0105; !ENABLE_D4_ZORA_REDESIGN=1)",
+          "placement_notes": "Room $0105 only; Sea Zora draw; msgs $214-$216"
+        },
+        {
+          "name": "Sprite_SeaZora",
+          "subtype": 6,
+          "subtype_hex": "$06",
+          "world_scope": "UW",
+          "room_scope": "Room $0105",
+          "display_label": "D4 Refuge Sea Water Keeper",
+          "subtype_const": "!Sub_Zora_RefugeWaterKeeper",
+          "notes": "D4 Refuge Sea Water Keeper (Room $0105; !ENABLE_D4_ZORA_REDESIGN=1)",
+          "placement_notes": "Room $0105 only; Sea Zora draw; msgs $217-$219"
+        }
+      ]
+    },
+    "$C1": {
+      "id_hex": "$C1",
+      "id_dec": 193,
+      "primary_name": "Sprite_DarkLink",
+      "asm_names": [
+        "Sprite_DarkLink"
+      ],
+      "yaze_label": "Dark Link (Boss / Sword Hitbox Child / Ganon Shadow Phase)",
+      "group": "dark_link",
+      "paths": [
+        "Sprites/Bosses/dark_link.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_DarkLink",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "UW",
+          "room_scope": "Any",
+          "display_label": "Dark Link (Boss)",
+          "subtype_const": "!Sub_DarkLink_Boss",
+          "notes": "D8/Temporal Pyramid Dark Link boss",
+          "placement_notes": "Custom boss; spawns Sword hitbox ($01) and Ganon shadow controller ($05)"
+        },
+        {
+          "name": "Sprite_DarkLink",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "UW",
+          "room_scope": "Any",
+          "display_label": "Dark Link (Sword Hitbox Child)",
+          "subtype_const": "!Sub_DarkLink_SwordChild",
+          "notes": "Dark Link sword attack child hitbox",
+          "placement_notes": "Dynamically spawned sword child; do not hand-place"
+        },
+        {
+          "name": "Sprite_DarkLink",
+          "subtype": 5,
+          "subtype_hex": "$05",
+          "world_scope": "UW",
+          "room_scope": "Any",
+          "display_label": "Dark Link (Ganon Shadow Phase)",
+          "subtype_const": "!Sub_DarkLink_GanonShadow",
+          "notes": "Ganon shadow controller phase",
+          "placement_notes": "Dynamically spawned Ganon controller child; do not hand-place"
+        }
+      ]
+    },
+    "$C3": {
+      "id_hex": "$C3",
+      "id_dec": 195,
+      "primary_name": "Sprite_D8SkyBoss",
+      "asm_names": [
+        "Sprite_D8SkyBoss"
+      ],
+      "yaze_label": "D8 Sky Boss (Room $0096)",
+      "group": "d8_boss",
+      "paths": [
+        "Sprites/Bosses/d8_boss.asm",
+        "Sprites/Bosses/d8_boss_draw.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [],
+      "variants": [
+        {
+          "name": "Sprite_D8SkyBoss",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "UW",
+          "room_scope": "Room $0096",
+          "display_label": "D8 Sky Boss (Room $0096)",
+          "subtype_const": "",
+          "notes": "D8 Sky Temple 3-stage Somaria boss (d8_boss.asm locally equates Sprite_D8Boss=$C3)",
+          "placement_notes": "Room $0096; Bank $2E ($2EB800); 3-stage Somaria socket fight"
+        }
+      ]
+    },
+    "$C8": {
+      "id_hex": "$C8",
+      "id_dec": 200,
+      "primary_name": "Sprite_GreatFairy",
+      "asm_names": [
+        "Sprite_GreatFairy"
+      ],
+      "yaze_label": "Green Great Fairy (Vanilla Fountain / Blessing / Custom Event)",
+      "group": "great_fairy",
+      "paths": [
+        "Sprites/NPCs/great_fairy.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype",
+        "room_or_area"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_GreatFairy",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "Rooms $008/$02C/$114-$116/$72",
+          "display_label": "Green Great Fairy (Vanilla Fountain)",
+          "subtype_const": "!Sub_GreatFairy_VanillaFountain",
+          "notes": "Green Great Fairy vanilla Fairy Fountain / Wishing Pond wrapper (hooks $06:BFF4 & $1D:C5D0)",
+          "placement_notes": "Preserves 100% vanilla healing & Wishing Pond with emerald 29x48 art; NMI SP2 $80-$8A; syncs OBJ5 C1-C7"
+        },
+        {
+          "name": "Sprite_GreatFairy",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Green Great Fairy (Blessing)",
+          "subtype_const": "!Sub_GreatFairy_Blessing",
+          "notes": "Custom Green Great Fairy Blessing (full HP + full Magic + room msg table)",
+          "placement_notes": "Place in any room/OW; solicited dialogue (GreatFairy_CustomMsgTable default $015A) + full HP/Magic + chime"
+        },
+        {
+          "name": "Sprite_GreatFairy",
+          "subtype": 2,
+          "subtype_hex": "$02",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Green Great Fairy (Custom Event)",
+          "subtype_const": "!Sub_GreatFairy_CustomEvent",
+          "notes": "Custom Green Great Fairy Event Hook (extensible story/reward slot; SprMiscB=1 latch)",
+          "placement_notes": "Extensible story/reward slot; sets SprMiscB=1 on talk + full HP/Magic restore"
+        }
+      ]
+    },
+    "$CB": {
+      "id_hex": "$CB",
+      "id_dec": 203,
+      "primary_name": "Sprite_KydrogBoss",
+      "asm_names": [
+        "Sprite_KydrogBoss"
+      ],
+      "yaze_label": "Kydrog (D7 Boss)",
+      "group": "kydrog_boss",
+      "paths": [
+        "Sprites/Bosses/kydrog_boss.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [],
+      "variants": [
+        {
+          "name": "Sprite_KydrogBoss",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "UW",
+          "room_scope": "Room $00A4",
+          "display_label": "Kydrog (D7 Boss)",
+          "subtype_const": "",
+          "notes": "D7 Dragon Ship boss",
+          "placement_notes": "Dragon Ship Boss Chamber; dynamically spawns Stalfos offspring ($A7/$85)"
+        }
+      ]
+    },
+    "$CC": {
+      "id_hex": "$CC",
+      "id_dec": 204,
+      "primary_name": "Sprite_Booki",
+      "asm_names": [
+        "Sprite_Booki"
+      ],
+      "yaze_label": "Booki",
+      "group": "booki",
+      "paths": [
+        "Sprites/Enemies/booki.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [],
+      "variants": [
+        {
+          "name": "Sprite_Booki",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "OW",
+          "room_scope": "Any",
+          "display_label": "Booki",
+          "subtype_const": "",
+          "notes": "Nighttime overworld ghost enemy",
+          "placement_notes": "Night-only spawn on Overworld; relocated to Bank $35 tail"
+        }
+      ]
+    },
+    "$CD": {
+      "id_hex": "$CD",
+      "id_dec": 205,
+      "primary_name": "Sprite_ThunderGhost",
+      "asm_names": [
+        "Sprite_ThunderGhost"
+      ],
+      "yaze_label": "Thunder Ghost / Thunder Ghost Bolt (Left) / Thunder Ghost Bolt (Right)",
+      "group": "thunder_ghost",
+      "paths": [
+        "Sprites/Enemies/thunder_ghost.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_ThunderGhost",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Thunder Ghost",
+          "subtype_const": "!Sub_ThunderGhost_Default",
+          "notes": "Field/mountain Thunder Ghost enemy",
+          "placement_notes": "16-bit Kalyxo ghost; spawns left ($03) and right ($04) lightning bolts"
+        },
+        {
+          "name": "Sprite_ThunderGhost",
+          "subtype": 3,
+          "subtype_hex": "$03",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Thunder Ghost Bolt (Left)",
+          "subtype_const": "!Sub_ThunderGhost_BoltLeft",
+          "notes": "Spawned left lightning bolt child",
+          "placement_notes": "Dynamically spawned by SpawnLightningAttack; do not hand-place"
+        },
+        {
+          "name": "Sprite_ThunderGhost",
+          "subtype": 4,
+          "subtype_hex": "$04",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Thunder Ghost Bolt (Right)",
+          "subtype_const": "!Sub_ThunderGhost_BoltRight",
+          "notes": "Spawned right lightning bolt child",
+          "placement_notes": "Dynamically spawned by SpawnLightningAttack; do not hand-place"
+        }
+      ]
+    },
+    "$CE": {
+      "id_hex": "$CE",
+      "id_dec": 206,
+      "primary_name": "Sprite_Twinrova",
+      "asm_names": [
+        "Sprite_Twinrova"
+      ],
+      "yaze_label": "Twinrova (D5 Boss)",
+      "group": "twinrova",
+      "paths": [
+        "Sprites/Bosses/twinrova.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [],
+      "variants": [
+        {
+          "name": "Sprite_Twinrova",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "UW",
+          "room_scope": "Room $00AC",
+          "display_label": "Twinrova (D5 Boss)",
+          "subtype_const": "",
+          "notes": "D5 Glacia Estate boss",
+          "placement_notes": "Glacia Estate Boss Chamber"
+        }
+      ]
+    },
+    "$CF": {
+      "id_hex": "$CF",
+      "id_dec": 207,
+      "primary_name": "Sprite_KydreeokHead",
+      "asm_names": [
+        "Sprite_KydreeokHead"
+      ],
+      "yaze_label": "Kydreeok Head (Left / Right)",
+      "group": "kydreeok_head",
+      "paths": [
+        "Sprites/Bosses/kydreeok_head.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype",
+        "room_or_area"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_KydreeokHead",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "UW",
+          "room_scope": "Room $00A4",
+          "display_label": "Kydreeok Head (Left)",
+          "subtype_const": "!Sub_KydreeokHead_Left",
+          "notes": "Kydreeok Left Head (200 HP)",
+          "placement_notes": "Spawned by Kydreeok_SpawnHead; left shoulder anchor (dx=-20 dy=-28)"
+        },
+        {
+          "name": "Sprite_KydreeokHead",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "UW",
+          "room_scope": "Room $00A4",
+          "display_label": "Kydreeok Head (Right)",
+          "subtype_const": "!Sub_KydreeokHead_Right",
+          "notes": "Kydreeok Right Head (200 HP)",
+          "placement_notes": "Spawned by Kydreeok_SpawnHead; right shoulder anchor (dx=+20 dy=-28)"
+        }
+      ]
+    },
+    "$D2": {
+      "id_hex": "$D2",
+      "id_dec": 210,
+      "primary_name": "Sprite_CloudBridge",
+      "asm_names": [
+        "Sprite_CloudBridge"
+      ],
+      "yaze_label": "Cloud Bridge",
+      "group": "cloud_bridge",
+      "paths": [
+        "Sprites/Objects/cloud_bridge.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [],
+      "variants": [
+        {
+          "name": "Sprite_CloudBridge",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Cloud Bridge",
+          "subtype_const": "",
+          "notes": "Moving sky/overworld cloud bridge platform",
+          "placement_notes": "Bank $30 tail; bank-neutral moving platform"
+        }
+      ]
+    },
+    "$D3": {
+      "id_hex": "$D3",
+      "id_dec": 211,
+      "primary_name": "Sprite_Ganondorf",
+      "asm_names": [
+        "Sprite_Ganondorf"
+      ],
+      "yaze_label": "Ganondorf (Finale Phase 1)",
+      "group": "ganondorf",
+      "paths": [
+        "Sprites/Bosses/ganondorf.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [],
+      "variants": [
+        {
+          "name": "Sprite_Ganondorf",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "UW",
+          "room_scope": "Room $0000",
+          "display_label": "Ganondorf (Finale Phase 1)",
+          "subtype_const": "",
+          "notes": "Finale phase 1 (code spawn in room $00)",
+          "placement_notes": "Code-spawned in Room $0000; retires vanilla terrain Stal secret at $06:8203"
+        }
+      ]
+    },
+    "$D5": {
+      "id_hex": "$D5",
+      "id_dec": 213,
+      "primary_name": "Sprite_IceBlock",
+      "asm_names": [
+        "Sprite_IceBlock"
+      ],
+      "yaze_label": "Ice Block",
+      "group": "ice_block",
+      "paths": [
+        "Sprites/Objects/ice_block.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [],
+      "variants": [
+        {
+          "name": "Sprite_IceBlock",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "UW",
+          "room_scope": "Any",
+          "display_label": "Ice Block",
+          "subtype_const": "",
+          "notes": "D5 Glacia Estate pushable sliding puzzle block",
+          "placement_notes": "Relocated to Bank $3A ($3AA000); direction-locked sliding puzzle block"
+        }
+      ]
+    },
+    "$D7": {
+      "id_hex": "$D7",
+      "id_dec": 215,
+      "primary_name": "Sprite_Vasu",
+      "asm_names": [
+        "Sprite_Vasu"
+      ],
+      "yaze_label": "Vasu (Ring Appraiser) / Error (Easter Egg NPC)",
+      "group": "vasu",
+      "paths": [
+        "Sprites/NPCs/vasu.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_Vasu",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Vasu (Ring Appraiser)",
+          "subtype_const": "!Sub_Vasu_Appraiser",
+          "notes": "Ring Shop appraiser NPC",
+          "placement_notes": "Appraises Magic Rings in Ring Shop"
+        },
+        {
+          "name": "Sprite_Vasu",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Error (Easter Egg NPC)",
+          "subtype_const": "!Sub_Vasu_Error",
+          "notes": "I am Error easter egg NPC",
+          "placement_notes": "Any nonzero subtype draws Sprite_Error_Draw and enters Error_Idle"
+        }
+      ]
+    },
+    "$E8": {
+      "id_hex": "$E8",
+      "id_dec": 232,
+      "primary_name": "Sprite_MaskSalesman",
+      "asm_names": [
+        "Sprite_MaskSalesman"
+      ],
+      "yaze_label": "Happy Mask Salesman",
+      "group": "Sprite_MaskSalesman",
+      "paths": [
+        "Sprites/NPCs/mask_salesman.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [],
+      "variants": [
+        {
+          "name": "Sprite_MaskSalesman",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "LW",
+          "room_scope": "Any",
+          "display_label": "Happy Mask Salesman",
+          "subtype_const": "",
+          "notes": "Happy Mask Salesman (Song of Healing / mask shop)",
+          "placement_notes": "Tail Pond / Happy Mask Shop Room $011F; teaches Song of Healing and sells masks"
+        }
+      ]
+    },
+    "$EF": {
+      "id_hex": "$EF",
+      "id_dec": 239,
+      "primary_name": "Sprite_Poltergeist",
+      "asm_names": [
+        "Sprite_Poltergeist"
+      ],
+      "yaze_label": "Poltergeist (18 variants: Chair / Lantern / Pot / ...)",
+      "group": "poltergeist",
+      "paths": [
+        "Sprites/Enemies/poltergeist.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_Poltergeist",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "UW",
+          "room_scope": "Any",
+          "display_label": "Poltergeist (Chair)",
+          "subtype_const": "!Sub_Poltergeist_Chair",
+          "notes": "Haunted Chair (default furniture subtype)",
+          "placement_notes": "Haunted dungeon furniture; NEVER use subtypes $07 or $0F (Overlord encoding hazard)"
+        },
+        {
+          "name": "Sprite_Poltergeist",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "UW",
+          "room_scope": "Any",
+          "display_label": "Poltergeist (Lantern)",
+          "subtype_const": "!Sub_Poltergeist_Lantern",
+          "notes": "Haunted Lantern",
+          "placement_notes": "Haunted dungeon furniture; avoids $07/$0F Overlord hazard"
+        },
+        {
+          "name": "Sprite_Poltergeist",
+          "subtype": 3,
+          "subtype_hex": "$03",
+          "world_scope": "UW",
+          "room_scope": "Any",
+          "display_label": "Poltergeist (Pot)",
+          "subtype_const": "!Sub_Poltergeist_Pot",
+          "notes": "Haunted Pot",
+          "placement_notes": "Haunted dungeon furniture (note $02 peg switch has bad colors)"
+        },
+        {
+          "name": "Sprite_Poltergeist",
+          "subtype": 4,
+          "subtype_hex": "$04",
+          "world_scope": "UW",
+          "room_scope": "Any",
+          "display_label": "Poltergeist (Alt Chair 1)",
+          "subtype_const": "!Sub_Poltergeist_AltChair1",
+          "notes": "Haunted Alt Chair 1",
+          "placement_notes": "Haunted dungeon furniture"
+        },
+        {
+          "name": "Sprite_Poltergeist",
+          "subtype": 5,
+          "subtype_hex": "$05",
+          "world_scope": "UW",
+          "room_scope": "Any",
+          "display_label": "Poltergeist (Alt Chair 2)",
+          "subtype_const": "!Sub_Poltergeist_AltChair2",
+          "notes": "Haunted Alt Chair 2",
+          "placement_notes": "Haunted dungeon furniture"
+        },
+        {
+          "name": "Sprite_Poltergeist",
+          "subtype": 6,
+          "subtype_hex": "$06",
+          "world_scope": "UW",
+          "room_scope": "Any",
+          "display_label": "Poltergeist (Plate)",
+          "subtype_const": "!Sub_Poltergeist_Plate",
+          "notes": "Haunted Plate",
+          "placement_notes": "Haunted dungeon furniture"
+        },
+        {
+          "name": "Sprite_Poltergeist",
+          "subtype": 8,
+          "subtype_hex": "$08",
+          "world_scope": "UW",
+          "room_scope": "Any",
+          "display_label": "Poltergeist (Block)",
+          "subtype_const": "!Sub_Poltergeist_Block",
+          "notes": "Haunted Block",
+          "placement_notes": "Haunted dungeon furniture (2nd set)"
+        },
+        {
+          "name": "Sprite_Poltergeist",
+          "subtype": 9,
+          "subtype_hex": "$09",
+          "world_scope": "UW",
+          "room_scope": "Any",
+          "display_label": "Poltergeist (Pillar)",
+          "subtype_const": "!Sub_Poltergeist_Pillar",
+          "notes": "Haunted Pillar",
+          "placement_notes": "Haunted dungeon furniture (2nd set)"
+        },
+        {
+          "name": "Sprite_Poltergeist",
+          "subtype": 10,
+          "subtype_hex": "$0A",
+          "world_scope": "UW",
+          "room_scope": "Any",
+          "display_label": "Poltergeist (Barrel)",
+          "subtype_const": "!Sub_Poltergeist_Barrel",
+          "notes": "Haunted Barrel",
+          "placement_notes": "Haunted dungeon furniture (2nd set)"
+        },
+        {
+          "name": "Sprite_Poltergeist",
+          "subtype": 11,
+          "subtype_hex": "$0B",
+          "world_scope": "UW",
+          "room_scope": "Any",
+          "display_label": "Poltergeist (Small Vase)",
+          "subtype_const": "!Sub_Poltergeist_Vase",
+          "notes": "Haunted Small Vase",
+          "placement_notes": "Haunted dungeon furniture (2nd set)"
+        },
+        {
+          "name": "Sprite_Poltergeist",
+          "subtype": 12,
+          "subtype_hex": "$0C",
+          "world_scope": "UW",
+          "room_scope": "Any",
+          "display_label": "Poltergeist (Right Wall Window)",
+          "subtype_const": "!Sub_Poltergeist_WindowRight",
+          "notes": "Haunted Right Wall Window",
+          "placement_notes": "Haunted dungeon furniture (2nd set)"
+        },
+        {
+          "name": "Sprite_Poltergeist",
+          "subtype": 13,
+          "subtype_hex": "$0D",
+          "world_scope": "UW",
+          "room_scope": "Any",
+          "display_label": "Poltergeist (Left Wall Window)",
+          "subtype_const": "!Sub_Poltergeist_WindowLeft",
+          "notes": "Haunted Left Wall Window",
+          "placement_notes": "Haunted dungeon furniture (2nd set; $0E unused; $0F Overlord hazard)"
+        },
+        {
+          "name": "Sprite_Poltergeist",
+          "subtype": 16,
+          "subtype_hex": "$10",
+          "world_scope": "UW",
+          "room_scope": "Any",
+          "display_label": "Poltergeist (Picture Frame)",
+          "subtype_const": "!Sub_Poltergeist_PictureFrame",
+          "notes": "Haunted Picture Frame",
+          "placement_notes": "Wall-mounted picture frame (triggers within 80 px)"
+        },
+        {
+          "name": "Sprite_Poltergeist",
+          "subtype": 17,
+          "subtype_hex": "$11",
+          "world_scope": "UW",
+          "room_scope": "Any",
+          "display_label": "Poltergeist (Axe)",
+          "subtype_const": "!Sub_Poltergeist_Axe",
+          "notes": "Haunted Axe",
+          "placement_notes": "Flying haunted axe (8 OAM slots)"
+        },
+        {
+          "name": "Sprite_Poltergeist",
+          "subtype": 18,
+          "subtype_hex": "$12",
+          "world_scope": "UW",
+          "room_scope": "Any",
+          "display_label": "Poltergeist (Knife)",
+          "subtype_const": "!Sub_Poltergeist_Knife",
+          "notes": "Haunted Knife",
+          "placement_notes": "Flying haunted knife"
+        },
+        {
+          "name": "Sprite_Poltergeist",
+          "subtype": 19,
+          "subtype_hex": "$13",
+          "world_scope": "UW",
+          "room_scope": "Any",
+          "display_label": "Poltergeist (Fork)",
+          "subtype_const": "!Sub_Poltergeist_Fork",
+          "notes": "Haunted Fork",
+          "placement_notes": "Flying haunted fork"
+        },
+        {
+          "name": "Sprite_Poltergeist",
+          "subtype": 20,
+          "subtype_hex": "$14",
+          "world_scope": "UW",
+          "room_scope": "Any",
+          "display_label": "Poltergeist (Bed)",
+          "subtype_const": "!Sub_Poltergeist_Bed",
+          "notes": "Haunted Bed",
+          "placement_notes": "Haunted bed (10 OAM slots)"
+        },
+        {
+          "name": "Sprite_Poltergeist",
+          "subtype": 21,
+          "subtype_hex": "$15",
+          "world_scope": "UW",
+          "room_scope": "Any",
+          "display_label": "Poltergeist (Shutter Door)",
+          "subtype_const": "!Sub_Poltergeist_ShutterDoor",
+          "notes": "Haunted Shutter Door",
+          "placement_notes": "Haunted shutter door (8 OAM slots; shifted +8X/-12Y)"
+        }
+      ]
+    },
+    "$F0": {
+      "id_hex": "$F0",
+      "id_dec": 240,
+      "primary_name": "Sprite_Mermaid",
+      "asm_names": [
+        "Sprite_Mermaid",
+        "Sprite_Maple",
+        "Sprite_Librarian"
+      ],
+      "yaze_label": "Mermaid / Maple / Librarian",
+      "group": "mermaid",
+      "paths": [
+        "Sprites/NPCs/mermaid.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_Mermaid",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Mermaid",
+          "subtype_const": "!Sub_Mermaid_Default",
+          "notes": "Mermaid NPC (default fallback subtype)",
+          "placement_notes": "Fallback for unknown $F0 subtypes; Yaze SpriteCatalog v1 family oracle.mermaid_family"
+        },
+        {
+          "name": "Sprite_Maple",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Maple",
+          "subtype_const": "!Sub_Mermaid_Maple",
+          "notes": "Subtype 1",
+          "placement_notes": "Maple Dream Hut NPC (Room $000F); uses oracle_maple_v1 draw driver in Yaze"
+        },
+        {
+          "name": "Sprite_Librarian",
+          "subtype": 2,
+          "subtype_hex": "$02",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Librarian",
+          "subtype_const": "!Sub_Mermaid_Librarian",
+          "notes": "Subtype 2",
+          "placement_notes": "Village Library NPC (Room $0107); scroll translation system"
+        }
+      ]
+    },
+    "$F1": {
+      "id_hex": "$F1",
+      "id_dec": 241,
+      "primary_name": "Sprite_Korok",
+      "asm_names": [
+        "Sprite_Korok"
+      ],
+      "yaze_label": "Korok (Makar / Hollo / Rown)",
+      "group": "korok",
+      "paths": [
+        "Sprites/NPCs/korok.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_Korok",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Korok (Makar)",
+          "subtype_const": "!Sub_Korok_Makar",
+          "notes": "Makar forest spirit (Prep hashes placement coords to 0..2)",
+          "placement_notes": "Slot 3 $B7 (loaded via ApplyKorokSpriteSheets); Prep assigns ((X+Y)>>5)&3 (3->1)"
+        },
+        {
+          "name": "Sprite_Korok",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Korok (Hollo)",
+          "subtype_const": "!Sub_Korok_Hollo",
+          "notes": "Hollo forest spirit (Prep hashes placement coords to 0..2)",
+          "placement_notes": "Slot 3 $B7; Prep overwrites SprSubtype from placement coords"
+        },
+        {
+          "name": "Sprite_Korok",
+          "subtype": 2,
+          "subtype_hex": "$02",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Korok (Rown)",
+          "subtype_const": "!Sub_Korok_Rown",
+          "notes": "Rown forest spirit (Prep hashes placement coords to 0..2)",
+          "placement_notes": "Slot 3 $B7; Prep overwrites SprSubtype from placement coords"
+        }
+      ]
+    },
+    "$F2": {
+      "id_hex": "$F2",
+      "id_dec": 242,
+      "primary_name": "Sprite_Goron",
+      "asm_names": [
+        "Sprite_Goron"
+      ],
+      "yaze_label": "Goron (Kalyxo Guard / Eon Abyss / D6/D7 Stationary / MC Punching)",
+      "group": "goron",
+      "paths": [
+        "Sprites/NPCs/goron.asm",
+        "Dungeons/d6_cart_circuit.asm",
+        "Sprites/NPCs/punching_goron_gfx.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype",
+        "world",
+        "room_or_area"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_Goron",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "LW",
+          "room_scope": "Default",
+          "display_label": "Goron (Kalyxo Guard)",
+          "subtype_const": "!Sub_Goron_Guard",
+          "notes": "Kalyxo Goron mine guard (WORLDFLAG==0; Rock Meat quest)",
+          "placement_notes": "OW $36 Rock Meat trade (5 pieces opens D6 mines); Slot 2 Kalyxo Goron sheet"
+        },
+        {
+          "name": "Sprite_Goron",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Eon",
+          "room_scope": "Default",
+          "display_label": "Goron (Eon Abyss)",
+          "subtype_const": "!Sub_Goron_Guard",
+          "notes": "Eon Abyss Goron (WORLDFLAG!=0; Shrine of Power hints; OW $55 sings)",
+          "placement_notes": "Auto-selected when WORLDFLAG != 0; OW $55 sings ($01B2); random idle/punch elsewhere ($01B0/$01B1)"
+        },
+        {
+          "name": "Sprite_Goron",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "UW",
+          "room_scope": "Rooms $0D7/$0D9",
+          "display_label": "Goron (D6/D7 Stationary)",
+          "subtype_const": "!Sub_Goron_Guard",
+          "notes": "D6/D7 Stationary Bombchu Circuit Goron (Rooms $0D7/$0D9)",
+          "placement_notes": "Stationary mode via D6ChuActor_IsRoom in Rooms $0D7/$0D9 (note sub $01 currently falls through to default)"
+        },
+        {
+          "name": "Sprite_Goron",
+          "subtype": 2,
+          "subtype_hex": "$02",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Goron (MC Punching)",
+          "subtype_const": "!Sub_Goron_Punching",
+          "notes": "Minish Cap Punching Goron (4-frame smash + sparks/dust; NMI SP3)",
+          "placement_notes": "Place on Kalyxo OW/D6; universal LW SP4 ($29); 0 CGRAM writes; NMI SP3 $C0-$CE/$E0-$EA"
+        }
+      ]
+    }
+  },
+  "subtype_constants": {
+    "!Sub_Portal_Auto": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$03",
+      "sprite_id_dec": 3,
+      "sprite_name": "Sprite_Portal",
+      "display_label": "Portal (Auto)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_Portal_Orange": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$03",
+      "sprite_id_dec": 3,
+      "sprite_name": "Sprite_Portal",
+      "display_label": "Portal (Orange)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_Portal_Blue": {
+      "value_hex": "$02",
+      "value_dec": 2,
+      "sprite_id": "$03",
+      "sprite_id_dec": 3,
+      "sprite_name": "Sprite_Portal",
+      "display_label": "Portal (Blue)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_BeanVendor_Default": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$07",
+      "sprite_id_dec": 7,
+      "sprite_name": "Sprite_BeanVendor",
+      "display_label": "Bean Vendor & Soil Spot",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_BeanVendor_VillageElder": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$07",
+      "sprite_id_dec": 7,
+      "sprite_name": "Sprite_VillageElder",
+      "display_label": "Village Elder",
+      "world_scope": "Any",
+      "room_scope": "Default"
+    },
+    "!Sub_BeanVendor_HouseVillager": {
+      "value_hex": "$02",
+      "value_dec": 2,
+      "sprite_id": "$07",
+      "sprite_id_dec": 7,
+      "sprite_name": "Sprite_BeanVendor",
+      "display_label": "House Villager (Link's House)",
+      "world_scope": "UW",
+      "room_scope": "Room $0104"
+    },
+    "!Sub_Octorok_Land": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$08",
+      "sprite_id_dec": 8,
+      "sprite_name": "Sprite_Octorok",
+      "display_label": "Octorok (Kalyxo Land)",
+      "world_scope": "LW",
+      "room_scope": "Any"
+    },
+    "!Sub_Octorok_Water": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$08",
+      "sprite_id_dec": 8,
+      "sprite_name": "Sprite_Octorok",
+      "display_label": "Octorok (Kalyxo Water)",
+      "world_scope": "LW",
+      "room_scope": "Any"
+    },
+    "!Sub_EonOwl_Default": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$0A",
+      "sprite_id_dec": 10,
+      "sprite_name": "Sprite_EonOwl",
+      "display_label": "Eon Owl",
+      "world_scope": "Any",
+      "room_scope": "Default"
+    },
+    "!Sub_EonOwl_KaeporaGaebora": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$0A",
+      "sprite_id_dec": 10,
+      "sprite_name": "Sprite_KaeporaGaebora",
+      "display_label": "Kaepora Gaebora (Hall of Secrets)",
+      "world_scope": "LW",
+      "room_scope": "OW $0E"
+    },
+    "!Sub_Keese_Ice": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$11",
+      "sprite_id_dec": 17,
+      "sprite_name": "Sprite_Keese",
+      "display_label": "Keese (Ice)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_Keese_Fire": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$11",
+      "sprite_id_dec": 17,
+      "sprite_name": "Sprite_Keese",
+      "display_label": "Keese (Fire)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_Keese_VampireBat": {
+      "value_hex": "$02",
+      "value_dec": 2,
+      "sprite_id": "$11",
+      "sprite_id_dec": 17,
+      "sprite_name": "Sprite_VampireBat",
+      "display_label": "Vampire Bat (Miniboss)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_Keese_D4PressureWarden": {
+      "value_hex": "$03",
+      "value_dec": 3,
+      "sprite_id": "$11",
+      "sprite_id_dec": 17,
+      "sprite_name": "Sprite_Keese",
+      "display_label": "D4 Pressure Warden (Room $0046)",
+      "world_scope": "UW",
+      "room_scope": "Room $0046"
+    },
+    "!Sub_BusinessScrub_Default": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$14",
+      "sprite_id_dec": 20,
+      "sprite_name": "Sprite_BusinessScrub",
+      "display_label": "Business Scrub (Kalyxo)",
+      "world_scope": "LW",
+      "room_scope": "Any"
+    },
+    "!Sub_BusinessScrub_PeaShot": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$14",
+      "sprite_id_dec": 20,
+      "sprite_name": "Sprite_BusinessScrub",
+      "display_label": "Business Scrub Pea Shot",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_VillageDog_Stray": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$25",
+      "sprite_id_dec": 37,
+      "sprite_name": "Sprite_VillageDog",
+      "display_label": "Village Dog (Stray)",
+      "world_scope": "LW",
+      "room_scope": "Any"
+    },
+    "!Sub_VillageDog_Richard": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$25",
+      "sprite_id_dec": 37,
+      "sprite_name": "Sprite_VillageDog",
+      "display_label": "Village Dog (Richard's Dog)",
+      "world_scope": "LW",
+      "room_scope": "Any"
+    },
+    "!Sub_Goriya_Auto": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$2C",
+      "sprite_id_dec": 44,
+      "sprite_name": "Sprite_Goriya",
+      "display_label": "Goriya (Auto Palette)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_Goriya_Boomerang": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$2C",
+      "sprite_id_dec": 44,
+      "sprite_name": "Sprite_Goriya",
+      "display_label": "Goriya Boomerang (Projectile)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_Goriya_Red": {
+      "value_hex": "$02",
+      "value_dec": 2,
+      "sprite_id": "$2C",
+      "sprite_id_dec": 44,
+      "sprite_name": "Sprite_Goriya",
+      "display_label": "Goriya (Red)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_Goriya_Blue": {
+      "value_hex": "$03",
+      "value_dec": 3,
+      "sprite_id": "$2C",
+      "sprite_id_dec": 44,
+      "sprite_name": "Sprite_Goriya",
+      "display_label": "Goriya (Blue / Teal)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_Goriya_Green": {
+      "value_hex": "$04",
+      "value_dec": 4,
+      "sprite_id": "$2C",
+      "sprite_id_dec": 44,
+      "sprite_name": "Sprite_Goriya",
+      "display_label": "Goriya (Green)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_Goriya_Sand": {
+      "value_hex": "$05",
+      "value_dec": 5,
+      "sprite_id": "$2C",
+      "sprite_id_dec": 44,
+      "sprite_name": "Sprite_Goriya",
+      "display_label": "Goriya (Sand)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_Goriya_Gold": {
+      "value_hex": "$06",
+      "value_dec": 6,
+      "sprite_id": "$2C",
+      "sprite_id_dec": 44,
+      "sprite_name": "Sprite_Goriya",
+      "display_label": "Goriya (Gold)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_GanonBall_Orb": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$46",
+      "sprite_id_dec": 70,
+      "sprite_name": "Sprite_GanonBall",
+      "display_label": "Ganon Ball (Energy Volley)",
+      "world_scope": "UW",
+      "room_scope": "Room $0000"
+    },
+    "!Sub_GanonBall_Bat": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$46",
+      "sprite_id_dec": 70,
+      "sprite_name": "Sprite_GanonBall",
+      "display_label": "Ganon Ball (Fire Bat)",
+      "world_scope": "UW",
+      "room_scope": "Room $0000"
+    },
+    "!Sub_Farore_Default": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$73",
+      "sprite_id_dec": 115,
+      "sprite_name": "Sprite_Farore",
+      "display_label": "Farore (Oracle of Secrets)",
+      "world_scope": "LW",
+      "room_scope": "Overworld"
+    },
+    "!Sub_Farore_DreamWisdomCaptain": {
+      "value_hex": "$D1",
+      "value_dec": 209,
+      "sprite_id": "$73",
+      "sprite_id_dec": 115,
+      "sprite_name": "Sprite_Farore",
+      "display_label": "Dream Actor (Wisdom Captain)",
+      "world_scope": "UW",
+      "room_scope": "Room $0051"
+    },
+    "!Sub_Farore_DreamWisdomFarore": {
+      "value_hex": "$D2",
+      "value_dec": 210,
+      "sprite_id": "$73",
+      "sprite_id_dec": 115,
+      "sprite_name": "Sprite_Farore",
+      "display_label": "Dream Actor (Wisdom Farore Director)",
+      "world_scope": "UW",
+      "room_scope": "Room $0051"
+    },
+    "!Sub_Farore_DreamPowerKing": {
+      "value_hex": "$D3",
+      "value_dec": 211,
+      "sprite_id": "$73",
+      "sprite_id_dec": 115,
+      "sprite_name": "Sprite_Farore",
+      "display_label": "Dream Actor (Power King)",
+      "world_scope": "UW",
+      "room_scope": "Room $0000"
+    },
+    "!Sub_Farore_DreamPowerFarore": {
+      "value_hex": "$D4",
+      "value_dec": 212,
+      "sprite_id": "$73",
+      "sprite_id_dec": 115,
+      "sprite_name": "Sprite_Farore",
+      "display_label": "Dream Actor (Power Farore Director)",
+      "world_scope": "UW",
+      "room_scope": "Rooms $0000/$0051"
+    },
+    "!Sub_Farore_DreamWisdomMan0": {
+      "value_hex": "$D5",
+      "value_dec": 213,
+      "sprite_id": "$73",
+      "sprite_id_dec": 115,
+      "sprite_name": "Sprite_Farore",
+      "display_label": "Dream Actor (Wisdom Fall Soldier 0-2)",
+      "world_scope": "UW",
+      "room_scope": "Room $0051"
+    },
+    "!Sub_Farore_D8Companion": {
+      "value_hex": "$D8",
+      "value_dec": 216,
+      "sprite_id": "$73",
+      "sprite_id_dec": 115,
+      "sprite_name": "Sprite_Farore",
+      "display_label": "Farore (D8 Companion)",
+      "world_scope": "UW",
+      "room_scope": "D8 Rooms $0090-$00A6"
+    },
+    "!Sub_Farore_DreamWisdomSilhouette": {
+      "value_hex": "$D8",
+      "value_dec": 216,
+      "sprite_id": "$73",
+      "sprite_id_dec": 115,
+      "sprite_name": "Sprite_Farore",
+      "display_label": "Dream Actor (Kydrog Silhouette)",
+      "world_scope": "UW",
+      "room_scope": "Room $0051"
+    },
+    "!Sub_KydrogNPC_Default": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$7B",
+      "sprite_id_dec": 123,
+      "sprite_name": "Sprite_KydrogNPC",
+      "display_label": "Kydrog (Cutscene NPC)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_KydrogNPC_GladeStalfos": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$7B",
+      "sprite_id_dec": 123,
+      "sprite_name": "Sprite_KydrogNPC",
+      "display_label": "Kydrog Glade Ambush Stalfos",
+      "world_scope": "SpecialOW",
+      "room_scope": "OW $80"
+    },
+    "!Sub_KydrogNPC_GladePatrol": {
+      "value_hex": "$02",
+      "value_dec": 2,
+      "sprite_id": "$7B",
+      "sprite_id_dec": 123,
+      "sprite_name": "Sprite_KydrogNPC",
+      "display_label": "Kydrog Glade Patrol Stalfos",
+      "world_scope": "SpecialOW",
+      "room_scope": "OW $80"
+    },
+    "!Sub_DekuBaba_Enemy": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$86",
+      "sprite_id_dec": 134,
+      "sprite_name": "Sprite_DekuBaba",
+      "display_label": "Deku Baba (Kalyxo Bush)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_DekuBaba_StickDrop": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$86",
+      "sprite_id_dec": 134,
+      "sprite_name": "Sprite_DekuStickDrop",
+      "display_label": "Deku Stick Drop",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_PigMoblin_Green": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$9C",
+      "sprite_id_dec": 156,
+      "sprite_name": "Sprite_PigMoblin",
+      "display_label": "Pig Moblin (Green Fortress Guard)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_PigMoblin_Blue": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$9C",
+      "sprite_id_dec": 156,
+      "sprite_name": "Sprite_BlueMoblin",
+      "display_label": "Pig Moblin (Blue Elite Captain)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_DekuScrub_Withering": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$A0",
+      "sprite_id_dec": 160,
+      "sprite_name": "Sprite_DekuScrubNPCs",
+      "display_label": "Deku Scrub (Withering)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_DekuScrub_Butler": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$A0",
+      "sprite_id_dec": 160,
+      "sprite_name": "Sprite_DekuScrubNPCs",
+      "display_label": "Deku Butler",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_DekuScrub_Princess": {
+      "value_hex": "$02",
+      "value_dec": 2,
+      "sprite_id": "$A0",
+      "sprite_id_dec": 160,
+      "sprite_name": "Sprite_DekuScrubNPCs",
+      "display_label": "Deku Princess",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_Wolfos_Auto": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$A9",
+      "sprite_id_dec": 169,
+      "sprite_name": "Sprite_Wolfos",
+      "display_label": "Wolfos (Auto-Detect)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_Wolfos_IceRoving": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$A9",
+      "sprite_id_dec": 169,
+      "sprite_name": "Sprite_Wolfos",
+      "display_label": "Wolfos (Ice Roving)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_Wolfos_IceAlpha": {
+      "value_hex": "$02",
+      "value_dec": 2,
+      "sprite_id": "$A9",
+      "sprite_id_dec": 169,
+      "sprite_name": "Sprite_Wolfos",
+      "display_label": "Wolfos (Alpha Ice Mini-Boss)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_Wolfos_StdBlue": {
+      "value_hex": "$03",
+      "value_dec": 3,
+      "sprite_id": "$A9",
+      "sprite_id_dec": 169,
+      "sprite_name": "Sprite_Wolfos",
+      "display_label": "Wolfos (Standard Blue)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_Wolfos_QuestGrey": {
+      "value_hex": "$04",
+      "value_dec": 4,
+      "sprite_id": "$A9",
+      "sprite_id_dec": 169,
+      "sprite_name": "Sprite_Wolfos",
+      "display_label": "Wolfos (Quest Grey)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_Wolfos_IceShard": {
+      "value_hex": "$80",
+      "value_dec": 128,
+      "sprite_id": "$A9",
+      "sprite_id_dec": 169,
+      "sprite_name": "Sprite_Wolfos",
+      "display_label": "Wolfos Frost Shard (Projectile)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_LyraSea_CheepCheep": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$AB",
+      "sprite_id_dec": 171,
+      "sprite_name": "Sprite_CheepCheep",
+      "display_label": "Cheep-Cheep (Lyra Sea)",
+      "world_scope": "Any",
+      "room_scope": "Lyra Sea / D4 Water"
+    },
+    "!Sub_LyraSea_Blooper": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$AB",
+      "sprite_id_dec": 171,
+      "sprite_name": "Sprite_Blooper",
+      "display_label": "Blooper (Lyra Sea)",
+      "world_scope": "Any",
+      "room_scope": "Lyra Sea / D4 Water"
+    },
+    "!Sub_Puffstool_Default": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$B1",
+      "sprite_id_dec": 177,
+      "sprite_name": "Sprite_Puffstool",
+      "display_label": "Puffstool",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_Puffstool_Spore": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$B1",
+      "sprite_id_dec": 177,
+      "sprite_name": "Sprite_Puffstool",
+      "display_label": "Puffstool Spore (Projectile)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_NightPoe_NightOW": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$B4",
+      "sprite_id_dec": 180,
+      "sprite_name": "Sprite_NightPoe",
+      "display_label": "Night Poe (Nighttime OW)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_NightPoe_Always": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$B4",
+      "sprite_id_dec": 180,
+      "sprite_name": "Sprite_NightPoe",
+      "display_label": "Night Poe (Always Active)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_DungeonWeb_Horiz": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$B7",
+      "sprite_id_dec": 183,
+      "sprite_name": "Sprite_DungeonWeb",
+      "display_label": "Dungeon Web (Horizontal 32x16)",
+      "world_scope": "UW",
+      "room_scope": "Any"
+    },
+    "!Sub_DungeonWeb_Vert": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$B7",
+      "sprite_id_dec": 183,
+      "sprite_name": "Sprite_DungeonWeb",
+      "display_label": "Dungeon Web (Vertical 16x32)",
+      "world_scope": "UW",
+      "room_scope": "Any"
+    },
+    "!Sub_DungeonWeb_Sky": {
+      "value_hex": "$02",
+      "value_dec": 2,
+      "sprite_id": "$B7",
+      "sprite_id_dec": 183,
+      "sprite_name": "Sprite_DungeonWeb",
+      "display_label": "Dungeon Web (Sky 32x16)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_Zora_Sea": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$B8",
+      "sprite_id_dec": 184,
+      "sprite_name": "Sprite_SeaZora",
+      "display_label": "Sea Zora (Kalyxo / Lyra)",
+      "world_scope": "LW",
+      "room_scope": "Default"
+    },
+    "!Sub_Zora_EonElder": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$B8",
+      "sprite_id_dec": 184,
+      "sprite_name": "Sprite_SeaZora",
+      "display_label": "Eon Zora Elder",
+      "world_scope": "LW",
+      "room_scope": "Default"
+    },
+    "!Sub_Zora_D4Protector": {
+      "value_hex": "$02",
+      "value_dec": 2,
+      "sprite_id": "$B8",
+      "sprite_id_dec": 184,
+      "sprite_name": "Sprite_SeaZora",
+      "display_label": "D4 Zora Protector (Room $0046)",
+      "world_scope": "UW",
+      "room_scope": "Room $0046"
+    },
+    "!Sub_Zora_D4LivingPrincess": {
+      "value_hex": "$03",
+      "value_dec": 3,
+      "sprite_id": "$B8",
+      "sprite_id_dec": 184,
+      "sprite_name": "Sprite_SeaZora",
+      "display_label": "D4 Living Zora Princess (Room $0046)",
+      "world_scope": "UW",
+      "room_scope": "Room $0046"
+    },
+    "!Sub_Zora_RefugeRiverWitness": {
+      "value_hex": "$04",
+      "value_dec": 4,
+      "sprite_id": "$B8",
+      "sprite_id_dec": 184,
+      "sprite_name": "Sprite_SeaZora",
+      "display_label": "D4 Refuge River Witness",
+      "world_scope": "UW",
+      "room_scope": "Room $0105"
+    },
+    "!Sub_Zora_RefugeCaretaker": {
+      "value_hex": "$05",
+      "value_dec": 5,
+      "sprite_id": "$B8",
+      "sprite_id_dec": 184,
+      "sprite_name": "Sprite_SeaZora",
+      "display_label": "D4 Refuge Sea Caretaker",
+      "world_scope": "UW",
+      "room_scope": "Room $0105"
+    },
+    "!Sub_Zora_RefugeWaterKeeper": {
+      "value_hex": "$06",
+      "value_dec": 6,
+      "sprite_id": "$B8",
+      "sprite_id_dec": 184,
+      "sprite_name": "Sprite_SeaZora",
+      "display_label": "D4 Refuge Sea Water Keeper",
+      "world_scope": "UW",
+      "room_scope": "Room $0105"
+    },
+    "!Sub_DarkLink_Boss": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$C1",
+      "sprite_id_dec": 193,
+      "sprite_name": "Sprite_DarkLink",
+      "display_label": "Dark Link (Boss)",
+      "world_scope": "UW",
+      "room_scope": "Any"
+    },
+    "!Sub_DarkLink_SwordChild": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$C1",
+      "sprite_id_dec": 193,
+      "sprite_name": "Sprite_DarkLink",
+      "display_label": "Dark Link (Sword Hitbox Child)",
+      "world_scope": "UW",
+      "room_scope": "Any"
+    },
+    "!Sub_DarkLink_GanonShadow": {
+      "value_hex": "$05",
+      "value_dec": 5,
+      "sprite_id": "$C1",
+      "sprite_id_dec": 193,
+      "sprite_name": "Sprite_DarkLink",
+      "display_label": "Dark Link (Ganon Shadow Phase)",
+      "world_scope": "UW",
+      "room_scope": "Any"
+    },
+    "!Sub_GreatFairy_VanillaFountain": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$C8",
+      "sprite_id_dec": 200,
+      "sprite_name": "Sprite_GreatFairy",
+      "display_label": "Green Great Fairy (Vanilla Fountain)",
+      "world_scope": "Any",
+      "room_scope": "Rooms $008/$02C/$114-$116/$72"
+    },
+    "!Sub_GreatFairy_Blessing": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$C8",
+      "sprite_id_dec": 200,
+      "sprite_name": "Sprite_GreatFairy",
+      "display_label": "Green Great Fairy (Blessing)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_GreatFairy_CustomEvent": {
+      "value_hex": "$02",
+      "value_dec": 2,
+      "sprite_id": "$C8",
+      "sprite_id_dec": 200,
+      "sprite_name": "Sprite_GreatFairy",
+      "display_label": "Green Great Fairy (Custom Event)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_ThunderGhost_Default": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$CD",
+      "sprite_id_dec": 205,
+      "sprite_name": "Sprite_ThunderGhost",
+      "display_label": "Thunder Ghost",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_ThunderGhost_BoltLeft": {
+      "value_hex": "$03",
+      "value_dec": 3,
+      "sprite_id": "$CD",
+      "sprite_id_dec": 205,
+      "sprite_name": "Sprite_ThunderGhost",
+      "display_label": "Thunder Ghost Bolt (Left)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_ThunderGhost_BoltRight": {
+      "value_hex": "$04",
+      "value_dec": 4,
+      "sprite_id": "$CD",
+      "sprite_id_dec": 205,
+      "sprite_name": "Sprite_ThunderGhost",
+      "display_label": "Thunder Ghost Bolt (Right)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_KydreeokHead_Left": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$CF",
+      "sprite_id_dec": 207,
+      "sprite_name": "Sprite_KydreeokHead",
+      "display_label": "Kydreeok Head (Left)",
+      "world_scope": "UW",
+      "room_scope": "Room $00A4"
+    },
+    "!Sub_KydreeokHead_Right": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$CF",
+      "sprite_id_dec": 207,
+      "sprite_name": "Sprite_KydreeokHead",
+      "display_label": "Kydreeok Head (Right)",
+      "world_scope": "UW",
+      "room_scope": "Room $00A4"
+    },
+    "!Sub_Vasu_Appraiser": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$D7",
+      "sprite_id_dec": 215,
+      "sprite_name": "Sprite_Vasu",
+      "display_label": "Vasu (Ring Appraiser)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_Vasu_Error": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$D7",
+      "sprite_id_dec": 215,
+      "sprite_name": "Sprite_Vasu",
+      "display_label": "Error (Easter Egg NPC)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_Poltergeist_Chair": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$EF",
+      "sprite_id_dec": 239,
+      "sprite_name": "Sprite_Poltergeist",
+      "display_label": "Poltergeist (Chair)",
+      "world_scope": "UW",
+      "room_scope": "Any"
+    },
+    "!Sub_Poltergeist_Lantern": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$EF",
+      "sprite_id_dec": 239,
+      "sprite_name": "Sprite_Poltergeist",
+      "display_label": "Poltergeist (Lantern)",
+      "world_scope": "UW",
+      "room_scope": "Any"
+    },
+    "!Sub_Poltergeist_Pot": {
+      "value_hex": "$03",
+      "value_dec": 3,
+      "sprite_id": "$EF",
+      "sprite_id_dec": 239,
+      "sprite_name": "Sprite_Poltergeist",
+      "display_label": "Poltergeist (Pot)",
+      "world_scope": "UW",
+      "room_scope": "Any"
+    },
+    "!Sub_Poltergeist_AltChair1": {
+      "value_hex": "$04",
+      "value_dec": 4,
+      "sprite_id": "$EF",
+      "sprite_id_dec": 239,
+      "sprite_name": "Sprite_Poltergeist",
+      "display_label": "Poltergeist (Alt Chair 1)",
+      "world_scope": "UW",
+      "room_scope": "Any"
+    },
+    "!Sub_Poltergeist_AltChair2": {
+      "value_hex": "$05",
+      "value_dec": 5,
+      "sprite_id": "$EF",
+      "sprite_id_dec": 239,
+      "sprite_name": "Sprite_Poltergeist",
+      "display_label": "Poltergeist (Alt Chair 2)",
+      "world_scope": "UW",
+      "room_scope": "Any"
+    },
+    "!Sub_Poltergeist_Plate": {
+      "value_hex": "$06",
+      "value_dec": 6,
+      "sprite_id": "$EF",
+      "sprite_id_dec": 239,
+      "sprite_name": "Sprite_Poltergeist",
+      "display_label": "Poltergeist (Plate)",
+      "world_scope": "UW",
+      "room_scope": "Any"
+    },
+    "!Sub_Poltergeist_Block": {
+      "value_hex": "$08",
+      "value_dec": 8,
+      "sprite_id": "$EF",
+      "sprite_id_dec": 239,
+      "sprite_name": "Sprite_Poltergeist",
+      "display_label": "Poltergeist (Block)",
+      "world_scope": "UW",
+      "room_scope": "Any"
+    },
+    "!Sub_Poltergeist_Pillar": {
+      "value_hex": "$09",
+      "value_dec": 9,
+      "sprite_id": "$EF",
+      "sprite_id_dec": 239,
+      "sprite_name": "Sprite_Poltergeist",
+      "display_label": "Poltergeist (Pillar)",
+      "world_scope": "UW",
+      "room_scope": "Any"
+    },
+    "!Sub_Poltergeist_Barrel": {
+      "value_hex": "$0A",
+      "value_dec": 10,
+      "sprite_id": "$EF",
+      "sprite_id_dec": 239,
+      "sprite_name": "Sprite_Poltergeist",
+      "display_label": "Poltergeist (Barrel)",
+      "world_scope": "UW",
+      "room_scope": "Any"
+    },
+    "!Sub_Poltergeist_Vase": {
+      "value_hex": "$0B",
+      "value_dec": 11,
+      "sprite_id": "$EF",
+      "sprite_id_dec": 239,
+      "sprite_name": "Sprite_Poltergeist",
+      "display_label": "Poltergeist (Small Vase)",
+      "world_scope": "UW",
+      "room_scope": "Any"
+    },
+    "!Sub_Poltergeist_WindowRight": {
+      "value_hex": "$0C",
+      "value_dec": 12,
+      "sprite_id": "$EF",
+      "sprite_id_dec": 239,
+      "sprite_name": "Sprite_Poltergeist",
+      "display_label": "Poltergeist (Right Wall Window)",
+      "world_scope": "UW",
+      "room_scope": "Any"
+    },
+    "!Sub_Poltergeist_WindowLeft": {
+      "value_hex": "$0D",
+      "value_dec": 13,
+      "sprite_id": "$EF",
+      "sprite_id_dec": 239,
+      "sprite_name": "Sprite_Poltergeist",
+      "display_label": "Poltergeist (Left Wall Window)",
+      "world_scope": "UW",
+      "room_scope": "Any"
+    },
+    "!Sub_Poltergeist_PictureFrame": {
+      "value_hex": "$10",
+      "value_dec": 16,
+      "sprite_id": "$EF",
+      "sprite_id_dec": 239,
+      "sprite_name": "Sprite_Poltergeist",
+      "display_label": "Poltergeist (Picture Frame)",
+      "world_scope": "UW",
+      "room_scope": "Any"
+    },
+    "!Sub_Poltergeist_Axe": {
+      "value_hex": "$11",
+      "value_dec": 17,
+      "sprite_id": "$EF",
+      "sprite_id_dec": 239,
+      "sprite_name": "Sprite_Poltergeist",
+      "display_label": "Poltergeist (Axe)",
+      "world_scope": "UW",
+      "room_scope": "Any"
+    },
+    "!Sub_Poltergeist_Knife": {
+      "value_hex": "$12",
+      "value_dec": 18,
+      "sprite_id": "$EF",
+      "sprite_id_dec": 239,
+      "sprite_name": "Sprite_Poltergeist",
+      "display_label": "Poltergeist (Knife)",
+      "world_scope": "UW",
+      "room_scope": "Any"
+    },
+    "!Sub_Poltergeist_Fork": {
+      "value_hex": "$13",
+      "value_dec": 19,
+      "sprite_id": "$EF",
+      "sprite_id_dec": 239,
+      "sprite_name": "Sprite_Poltergeist",
+      "display_label": "Poltergeist (Fork)",
+      "world_scope": "UW",
+      "room_scope": "Any"
+    },
+    "!Sub_Poltergeist_Bed": {
+      "value_hex": "$14",
+      "value_dec": 20,
+      "sprite_id": "$EF",
+      "sprite_id_dec": 239,
+      "sprite_name": "Sprite_Poltergeist",
+      "display_label": "Poltergeist (Bed)",
+      "world_scope": "UW",
+      "room_scope": "Any"
+    },
+    "!Sub_Poltergeist_ShutterDoor": {
+      "value_hex": "$15",
+      "value_dec": 21,
+      "sprite_id": "$EF",
+      "sprite_id_dec": 239,
+      "sprite_name": "Sprite_Poltergeist",
+      "display_label": "Poltergeist (Shutter Door)",
+      "world_scope": "UW",
+      "room_scope": "Any"
+    },
+    "!Sub_Mermaid_Default": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$F0",
+      "sprite_id_dec": 240,
+      "sprite_name": "Sprite_Mermaid",
+      "display_label": "Mermaid",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_Mermaid_Maple": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$F0",
+      "sprite_id_dec": 240,
+      "sprite_name": "Sprite_Maple",
+      "display_label": "Maple",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_Mermaid_Librarian": {
+      "value_hex": "$02",
+      "value_dec": 2,
+      "sprite_id": "$F0",
+      "sprite_id_dec": 240,
+      "sprite_name": "Sprite_Librarian",
+      "display_label": "Librarian",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_Korok_Makar": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$F1",
+      "sprite_id_dec": 241,
+      "sprite_name": "Sprite_Korok",
+      "display_label": "Korok (Makar)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_Korok_Hollo": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$F1",
+      "sprite_id_dec": 241,
+      "sprite_name": "Sprite_Korok",
+      "display_label": "Korok (Hollo)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_Korok_Rown": {
+      "value_hex": "$02",
+      "value_dec": 2,
+      "sprite_id": "$F1",
+      "sprite_id_dec": 241,
+      "sprite_name": "Sprite_Korok",
+      "display_label": "Korok (Rown)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_Goron_Guard": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$F2",
+      "sprite_id_dec": 242,
+      "sprite_name": "Sprite_Goron",
+      "display_label": "Goron (Kalyxo Guard)",
+      "world_scope": "LW",
+      "room_scope": "Default"
+    },
+    "!Sub_Goron_Punching": {
+      "value_hex": "$02",
+      "value_dec": 2,
+      "sprite_id": "$F2",
+      "sprite_id_dec": 242,
+      "sprite_name": "Sprite_Goron",
+      "display_label": "Goron (MC Punching)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    }
+  },
+  "yaze_labels_sprite": {
+    "3": "Portal (Auto / Orange / Blue)",
+    "5": "Helmet Chuchu",
+    "7": "Bean Vendor & Soil Spot / Village Elder / House Villager (Link's House)",
+    "8": "Octorok (Kalyxo Land / Eon 8-bit Land / Kalyxo Water / Eon 8-bit Water)",
+    "10": "Eon Owl / Kaepora Gaebora (Hall of Secrets)",
+    "14": "Piratian",
+    "17": "Keese (Ice) / Keese (Fire) / Vampire Bat (Miniboss) / D4 Pressure Warden (Room $0046)",
+    "20": "Business Scrub (Kalyxo) / Eon Scrub (8-bit Abyss) / Business Scrub Pea Shot",
+    "29": "Darknut",
+    "34": "Tingle (Kalyxo Light World / Eon Abyss GBC)",
+    "37": "Village Dog (Stray) / Eon Dog (Abyss) / Village Dog (Richard's Dog)",
+    "44": "Goriya (Auto Palette) / Goriya Boomerang (Projectile) / Goriya (Red) (+4 more)",
+    "45": "Horse NPC (Epona) / Fishing Rod Floater",
+    "57": "Zora Baby",
+    "70": "Ganon Ball (Energy Volley / Fire Bat)",
+    "82": "Collectible (Pineapple & Seashell / Meadow Blade / Rock Meat)",
+    "87": "Desert Garo NPC",
+    "115": "Farore (Oracle of Secrets) / Hyrule Dream Actors (By Room) / Dream Actor (Wisdom Captain) (+6 more)",
+    "118": "Impa (Sheikah Guide)",
+    "119": "Deku Flower / Beach Whirlpool (OW $3D)",
+    "122": "Kydreeok (Body)",
+    "123": "Kydrog (Cutscene NPC) / Kydrog Glade Ambush Stalfos / Kydrog Glade Patrol Stalfos",
+    "134": "Deku Baba (Kalyxo Bush) / Deku Stick Drop",
+    "136": "Manhandla (D1 Boss)",
+    "142": "Swap Diamond",
+    "156": "Pig Moblin (Green Fortress Guard / Blue Elite Captain)",
+    "158": "Maku Tree",
+    "160": "Deku Scrub (Withering) / Deku Butler / Deku Princess",
+    "162": "Octoboss",
+    "163": "Minecart (Route Index)",
+    "164": "Pols Voice",
+    "168": "Anti Kirby",
+    "169": "Wolfos (Auto-Detect) / Wolfos (Ice Roving) / Wolfos (Alpha Ice Mini-Boss) (+3 more)",
+    "171": "Cheep-Cheep (Lyra Sea) / Blooper (Lyra Sea)",
+    "173": "Lily Pad (Gust Jar Rideable)",
+    "174": "Sea Urchin (Kalyxo / Eon Abyss)",
+    "175": "Mineswitch (Channel Index)",
+    "176": "Switch Track (Channel Index)",
+    "177": "Puffstool / Puffstool Spore (Projectile)",
+    "178": "Windmill Guy",
+    "179": "Magic Pedestal Plaque",
+    "180": "Night Poe (Nighttime OW / Always Active)",
+    "183": "Dungeon Web (Horizontal 32x16 / Vertical 16x32 / Sky 32x16)",
+    "184": "Zora Princess (Legacy Room $0105) / Sea Zora (Kalyxo / Lyra) / Eon Zora (Abyss) (+6 more)",
+    "193": "Dark Link (Boss / Sword Hitbox Child / Ganon Shadow Phase)",
+    "195": "D8 Sky Boss (Room $0096)",
+    "200": "Green Great Fairy (Vanilla Fountain / Blessing / Custom Event)",
+    "203": "Kydrog (D7 Boss)",
+    "204": "Booki",
+    "205": "Thunder Ghost / Thunder Ghost Bolt (Left) / Thunder Ghost Bolt (Right)",
+    "206": "Twinrova (D5 Boss)",
+    "207": "Kydreeok Head (Left / Right)",
+    "210": "Cloud Bridge",
+    "211": "Ganondorf (Finale Phase 1)",
+    "213": "Ice Block",
+    "215": "Vasu (Ring Appraiser) / Error (Easter Egg NPC)",
+    "232": "Happy Mask Salesman",
+    "239": "Poltergeist (18 variants: Chair / Lantern / Pot / ...)",
+    "240": "Mermaid / Maple / Librarian",
+    "241": "Korok (Makar / Hollo / Rown)",
+    "242": "Goron (Kalyxo Guard / Eon Abyss / D6/D7 Stationary / MC Punching)"
+  },
+  "oracle_resource_labels_sprite": {
+    "0x03": "Portal (Auto / Orange / Blue)",
+    "0x05": "Helmet Chuchu",
+    "0x07": "Bean Vendor & Soil Spot / Village Elder / House Villager (Link's House)",
+    "0x08": "Octorok (Kalyxo Land / Eon 8-bit Land / Kalyxo Water / Eon 8-bit Water)",
+    "0x0A": "Eon Owl / Kaepora Gaebora (Hall of Secrets)",
+    "0x0E": "Piratian",
+    "0x11": "Keese (Ice) / Keese (Fire) / Vampire Bat (Miniboss) / D4 Pressure Warden (Room $0046)",
+    "0x14": "Business Scrub (Kalyxo) / Eon Scrub (8-bit Abyss) / Business Scrub Pea Shot",
+    "0x1D": "Darknut",
+    "0x22": "Tingle (Kalyxo Light World / Eon Abyss GBC)",
+    "0x25": "Village Dog (Stray) / Eon Dog (Abyss) / Village Dog (Richard's Dog)",
+    "0x2C": "Goriya (Auto Palette) / Goriya Boomerang (Projectile) / Goriya (Red) (+4 more)",
+    "0x2D": "Horse NPC (Epona) / Fishing Rod Floater",
+    "0x39": "Zora Baby",
+    "0x46": "Ganon Ball (Energy Volley / Fire Bat)",
+    "0x52": "Collectible (Pineapple & Seashell / Meadow Blade / Rock Meat)",
+    "0x57": "Desert Garo NPC",
+    "0x73": "Farore (Oracle of Secrets) / Hyrule Dream Actors (By Room) / Dream Actor (Wisdom Captain) (+6 more)",
+    "0x76": "Impa (Sheikah Guide)",
+    "0x77": "Deku Flower / Beach Whirlpool (OW $3D)",
+    "0x7A": "Kydreeok (Body)",
+    "0x7B": "Kydrog (Cutscene NPC) / Kydrog Glade Ambush Stalfos / Kydrog Glade Patrol Stalfos",
+    "0x86": "Deku Baba (Kalyxo Bush) / Deku Stick Drop",
+    "0x88": "Manhandla (D1 Boss)",
+    "0x8E": "Swap Diamond",
+    "0x9C": "Pig Moblin (Green Fortress Guard / Blue Elite Captain)",
+    "0x9E": "Maku Tree",
+    "0xA0": "Deku Scrub (Withering) / Deku Butler / Deku Princess",
+    "0xA2": "Octoboss",
+    "0xA3": "Minecart (Route Index)",
+    "0xA4": "Pols Voice",
+    "0xA8": "Anti Kirby",
+    "0xA9": "Wolfos (Auto-Detect) / Wolfos (Ice Roving) / Wolfos (Alpha Ice Mini-Boss) (+3 more)",
+    "0xAB": "Cheep-Cheep (Lyra Sea) / Blooper (Lyra Sea)",
+    "0xAD": "Lily Pad (Gust Jar Rideable)",
+    "0xAE": "Sea Urchin (Kalyxo / Eon Abyss)",
+    "0xAF": "Mineswitch (Channel Index)",
+    "0xB0": "Switch Track (Channel Index)",
+    "0xB1": "Puffstool / Puffstool Spore (Projectile)",
+    "0xB2": "Windmill Guy",
+    "0xB3": "Magic Pedestal Plaque",
+    "0xB4": "Night Poe (Nighttime OW / Always Active)",
+    "0xB7": "Dungeon Web (Horizontal 32x16 / Vertical 16x32 / Sky 32x16)",
+    "0xB8": "Zora Princess (Legacy Room $0105) / Sea Zora (Kalyxo / Lyra) / Eon Zora (Abyss) (+6 more)",
+    "0xC1": "Dark Link (Boss / Sword Hitbox Child / Ganon Shadow Phase)",
+    "0xC3": "D8 Sky Boss (Room $0096)",
+    "0xC8": "Green Great Fairy (Vanilla Fountain / Blessing / Custom Event)",
+    "0xCB": "Kydrog (D7 Boss)",
+    "0xCC": "Booki",
+    "0xCD": "Thunder Ghost / Thunder Ghost Bolt (Left) / Thunder Ghost Bolt (Right)",
+    "0xCE": "Twinrova (D5 Boss)",
+    "0xCF": "Kydreeok Head (Left / Right)",
+    "0xD2": "Cloud Bridge",
+    "0xD3": "Ganondorf (Finale Phase 1)",
+    "0xD5": "Ice Block",
+    "0xD7": "Vasu (Ring Appraiser) / Error (Easter Egg NPC)",
+    "0xE8": "Happy Mask Salesman",
+    "0xEF": "Poltergeist (18 variants: Chair / Lantern / Pot / ...)",
+    "0xF0": "Mermaid / Maple / Librarian",
+    "0xF1": "Korok (Makar / Hollo / Rown)",
+    "0xF2": "Goron (Kalyxo Guard / Eon Abyss / D6/D7 Stationary / MC Punching)"
+  }
+}

@@ -1,0 +1,341 @@
+# Oracle of Secrets — Custom Sprite & Subtype Catalog
+
+> **Auto-generated from `Sprites/registry.csv`. Do not edit by hand.**  
+> Regenerate all outputs: `python3 Scripts/Generate/generate_sprite_registry.py --emit-all`  
+> Validate strictly: `python3 Scripts/Validate/validate_sprite_registry.py --strict`
+
+## Summary
+
+| Metric | Count |
+|---|---:|
+| Tracked Custom / Hooked Sprite IDs | 61 |
+| Total Tracked Sprite + Subtype / World Entries | 153 |
+| Multi-Variant / Multi-World / Parameterized IDs | 37 |
+| Parameterized Encounter-Index Sprites (`subtype=*`) | 3 |
+| Named ASM Subtype Constants (`!Sub_*`) | 106 |
+
+## Multi-Variant & Subtype Families (Quick Lookup)
+
+Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room overrides, or parameterized subtype indices:
+
+| ID (Hex / Dec) | Yaze Label | Dispatch Axes | Variants & Subtypes |
+|---|---|---|---|
+| `$03` (3) | Portal (Auto / Orange / Blue) | `subtype` | `$00` Portal (Auto) (`!Sub_Portal_Auto`)<br>`$01` Portal (Orange) (`!Sub_Portal_Orange`)<br>`$02` Portal (Blue) (`!Sub_Portal_Blue`) |
+| `$07` (7) | Bean Vendor & Soil Spot / Village Elder / House Villager (Link's House) | `subtype`, `world`, `room_or_area` | `$00` Bean Vendor & Soil Spot (`!Sub_BeanVendor_Default`)<br>`$01` Village Elder (`!Sub_BeanVendor_VillageElder`)<br>`$02` House Villager (Link's House) [UW / Room $0104] (`!Sub_BeanVendor_HouseVillager`) |
+| `$08` (8) | Octorok (Kalyxo Land / Eon 8-bit Land / Kalyxo Water / Eon 8-bit Water) | `subtype`, `world` | `$00` Octorok (Kalyxo Land) [LW] (`!Sub_Octorok_Land`)<br>`$00` Octorok (Eon 8-bit Land) [Eon] (`!Sub_Octorok_Land`)<br>`$01` Octorok (Kalyxo Water) [LW] (`!Sub_Octorok_Water`)<br>`$01` Octorok (Eon 8-bit Water) [Eon] (`!Sub_Octorok_Water`) |
+| `$0A` (10) | Eon Owl / Kaepora Gaebora (Hall of Secrets) | `subtype`, `world`, `room_or_area` | `$00` Eon Owl (`!Sub_EonOwl_Default`)<br>`$01` Kaepora Gaebora (Hall of Secrets) [LW / OW $0E] (`!Sub_EonOwl_KaeporaGaebora`) |
+| `$11` (17) | Keese (Ice) / Keese (Fire) / Vampire Bat (Miniboss) / D4 Pressure Warden (Room $0046) | `subtype`, `world`, `room_or_area` | `$00` Keese (Ice) (`!Sub_Keese_Ice`)<br>`$01` Keese (Fire) (`!Sub_Keese_Fire`)<br>`$02` Vampire Bat (Miniboss) (`!Sub_Keese_VampireBat`)<br>`$03` D4 Pressure Warden (Room $0046) [UW / Room $0046] (`!Sub_Keese_D4PressureWarden`) |
+| `$14` (20) | Business Scrub (Kalyxo) / Eon Scrub (8-bit Abyss) / Business Scrub Pea Shot | `subtype`, `world` | `$00` Business Scrub (Kalyxo) [LW] (`!Sub_BusinessScrub_Default`)<br>`$00` Eon Scrub (8-bit Abyss) [Eon] (`!Sub_BusinessScrub_Default`)<br>`$01` Business Scrub Pea Shot (`!Sub_BusinessScrub_PeaShot`) |
+| `$22` (34) | Tingle (Kalyxo Light World / Eon Abyss GBC) | `world` | `$00` Tingle (Kalyxo Light World) [LW]<br>`$00` Tingle (Eon Abyss GBC) [Eon] |
+| `$25` (37) | Village Dog (Stray) / Eon Dog (Abyss) / Village Dog (Richard's Dog) | `subtype`, `world` | `$00` Village Dog (Stray) [LW] (`!Sub_VillageDog_Stray`)<br>`$00` Eon Dog (Abyss) [Eon] (`!Sub_VillageDog_Stray`)<br>`$01` Village Dog (Richard's Dog) [LW] (`!Sub_VillageDog_Richard`) |
+| `$2C` (44) | Goriya (Auto Palette) / Goriya Boomerang (Projectile) / Goriya (Red) (+4 more) | `subtype` | `$00` Goriya (Auto Palette) (`!Sub_Goriya_Auto`)<br>`$01` Goriya Boomerang (Projectile) (`!Sub_Goriya_Boomerang`)<br>`$02` Goriya (Red) (`!Sub_Goriya_Red`)<br>`$03` Goriya (Blue / Teal) (`!Sub_Goriya_Blue`)<br>`$04` Goriya (Green) (`!Sub_Goriya_Green`)<br>`$05` Goriya (Sand) (`!Sub_Goriya_Sand`)<br>`$06` Goriya (Gold) (`!Sub_Goriya_Gold`) |
+| `$2D` (45) | Horse NPC (Epona) / Fishing Rod Floater | `world`, `spr_misc_a`, `room_or_area` | `$00` Horse NPC (Epona) [LW / OW $00 / Parked]<br>`$00` Fishing Rod Floater [Runtime (SprMiscA=$F1)] |
+| `$46` (70) | Ganon Ball (Energy Volley / Fire Bat) | `subtype`, `room_or_area` | `$00` Ganon Ball (Energy Volley) [UW / Room $0000] (`!Sub_GanonBall_Orb`)<br>`$01` Ganon Ball (Fire Bat) [UW / Room $0000] (`!Sub_GanonBall_Bat`) |
+| `$52` (82) | Collectible (Pineapple & Seashell / Meadow Blade / Rock Meat) | `world`, `room_or_area` | `$00` Collectible (Pineapple & Seashell)<br>`$00` Collectible (Meadow Blade) [Eon / OW $58]<br>`$00` Collectible (Rock Meat) [OW $5E/$B0-$B1/$B8-$B9] |
+| `$73` (115) | Farore (Oracle of Secrets) / Hyrule Dream Actors (By Room) / Dream Actor (Wisdom Captain) (+6 more) | `subtype`, `world`, `room_or_area` | `$00` Farore (Oracle of Secrets) [LW / Overworld] (`!Sub_Farore_Default`)<br>`$00` Hyrule Dream Actors (By Room) [Indoors]<br>`$D1` Dream Actor (Wisdom Captain) [UW / Room $0051] (`!Sub_Farore_DreamWisdomCaptain`)<br>`$D2` Dream Actor (Wisdom Farore Director) [UW / Room $0051] (`!Sub_Farore_DreamWisdomFarore`)<br>`$D3` Dream Actor (Power King) [UW / Room $0000] (`!Sub_Farore_DreamPowerKing`)<br>`$D4` Dream Actor (Power Farore Director) [UW / Rooms $0000/$0051] (`!Sub_Farore_DreamPowerFarore`)<br>`$D5` Dream Actor (Wisdom Fall Soldier 0-2) [UW / Room $0051] (`!Sub_Farore_DreamWisdomMan0`)<br>`$D8` Dream Actor (Kydrog Silhouette) [UW / Room $0051] (`!Sub_Farore_DreamWisdomSilhouette`)<br>`$D8` Farore (D8 Companion) [UW / D8 Rooms $0090-$00A6] (`!Sub_Farore_D8Companion`) |
+| `$77` (119) | Deku Flower / Beach Whirlpool (OW $3D) | `world`, `room_or_area` | `$00` Deku Flower<br>`$00` Beach Whirlpool (OW $3D) [LW / OW $3D] |
+| `$7B` (123) | Kydrog (Cutscene NPC) / Kydrog Glade Ambush Stalfos / Kydrog Glade Patrol Stalfos | `subtype`, `world`, `room_or_area` | `$00` Kydrog (Cutscene NPC) (`!Sub_KydrogNPC_Default`)<br>`$01` Kydrog Glade Ambush Stalfos [SpecialOW / OW $80] (`!Sub_KydrogNPC_GladeStalfos`)<br>`$02` Kydrog Glade Patrol Stalfos [SpecialOW / OW $80] (`!Sub_KydrogNPC_GladePatrol`) |
+| `$86` (134) | Deku Baba (Kalyxo Bush) / Deku Stick Drop | `subtype` | `$00` Deku Baba (Kalyxo Bush) (`!Sub_DekuBaba_Enemy`)<br>`$01` Deku Stick Drop (`!Sub_DekuBaba_StickDrop`) |
+| `$9C` (156) | Pig Moblin (Green Fortress Guard / Blue Elite Captain) | `subtype` | `$00` Pig Moblin (Green Fortress Guard) (`!Sub_PigMoblin_Green`)<br>`$01` Pig Moblin (Blue Elite Captain) (`!Sub_PigMoblin_Blue`) |
+| `$A0` (160) | Deku Scrub (Withering) / Deku Butler / Deku Princess | `subtype` | `$00` Deku Scrub (Withering) (`!Sub_DekuScrub_Withering`)<br>`$01` Deku Butler (`!Sub_DekuScrub_Butler`)<br>`$02` Deku Princess (`!Sub_DekuScrub_Princess`) |
+| `$A3` (163) | Minecart (Route Index) | `subtype_parameter` | `*` Minecart (Route Index) [UW] |
+| `$A9` (169) | Wolfos (Auto-Detect) / Wolfos (Ice Roving) / Wolfos (Alpha Ice Mini-Boss) (+3 more) | `subtype` | `$00` Wolfos (Auto-Detect) (`!Sub_Wolfos_Auto`)<br>`$01` Wolfos (Ice Roving) (`!Sub_Wolfos_IceRoving`)<br>`$02` Wolfos (Alpha Ice Mini-Boss) (`!Sub_Wolfos_IceAlpha`)<br>`$03` Wolfos (Standard Blue) (`!Sub_Wolfos_StdBlue`)<br>`$04` Wolfos (Quest Grey) (`!Sub_Wolfos_QuestGrey`)<br>`$80` Wolfos Frost Shard (Projectile) (`!Sub_Wolfos_IceShard`) |
+| `$AB` (171) | Cheep-Cheep (Lyra Sea) / Blooper (Lyra Sea) | `subtype`, `room_or_area` | `$00` Cheep-Cheep (Lyra Sea) [Lyra Sea / D4 Water] (`!Sub_LyraSea_CheepCheep`)<br>`$01` Blooper (Lyra Sea) [Lyra Sea / D4 Water] (`!Sub_LyraSea_Blooper`) |
+| `$AE` (174) | Sea Urchin (Kalyxo / Eon Abyss) | `world` | `$00` Sea Urchin (Kalyxo) [LW]<br>`$00` Sea Urchin (Eon Abyss) [Eon] |
+| `$AF` (175) | Mineswitch (Channel Index) | `subtype_parameter` | `*` Mineswitch (Channel Index) [UW] |
+| `$B0` (176) | Switch Track (Channel Index) | `subtype_parameter` | `*` Switch Track (Channel Index) [UW] |
+| `$B1` (177) | Puffstool / Puffstool Spore (Projectile) | `subtype` | `$00` Puffstool (`!Sub_Puffstool_Default`)<br>`$01` Puffstool Spore (Projectile) (`!Sub_Puffstool_Spore`) |
+| `$B4` (180) | Night Poe (Nighttime OW / Always Active) | `subtype` | `$00` Night Poe (Nighttime OW) (`!Sub_NightPoe_NightOW`)<br>`$01` Night Poe (Always Active) (`!Sub_NightPoe_Always`) |
+| `$B7` (183) | Dungeon Web (Horizontal 32x16 / Vertical 16x32 / Sky 32x16) | `subtype`, `world` | `$00` Dungeon Web (Horizontal 32x16) [UW] (`!Sub_DungeonWeb_Horiz`)<br>`$01` Dungeon Web (Vertical 16x32) [UW] (`!Sub_DungeonWeb_Vert`)<br>`$02` Dungeon Web (Sky 32x16) (`!Sub_DungeonWeb_Sky`) |
+| `$B8` (184) | Zora Princess (Legacy Room $0105) / Sea Zora (Kalyxo / Lyra) / Eon Zora (Abyss) (+6 more) | `subtype`, `world`, `room_or_area` | `$00` Zora Princess (Legacy Room $0105) [LW / Room $0105]<br>`$00` Sea Zora (Kalyxo / Lyra) [LW] (`!Sub_Zora_Sea`)<br>`$00` Eon Zora (Abyss) [Eon] (`!Sub_Zora_Sea`)<br>`$01` Eon Zora Elder [LW] (`!Sub_Zora_EonElder`)<br>`$02` D4 Zora Protector (Room $0046) [UW / Room $0046] (`!Sub_Zora_D4Protector`)<br>`$03` D4 Living Zora Princess (Room $0046) [UW / Room $0046] (`!Sub_Zora_D4LivingPrincess`)<br>`$04` D4 Refuge River Witness [UW / Room $0105] (`!Sub_Zora_RefugeRiverWitness`)<br>`$05` D4 Refuge Sea Caretaker [UW / Room $0105] (`!Sub_Zora_RefugeCaretaker`)<br>`$06` D4 Refuge Sea Water Keeper [UW / Room $0105] (`!Sub_Zora_RefugeWaterKeeper`) |
+| `$C1` (193) | Dark Link (Boss / Sword Hitbox Child / Ganon Shadow Phase) | `subtype` | `$00` Dark Link (Boss) [UW] (`!Sub_DarkLink_Boss`)<br>`$01` Dark Link (Sword Hitbox Child) [UW] (`!Sub_DarkLink_SwordChild`)<br>`$05` Dark Link (Ganon Shadow Phase) [UW] (`!Sub_DarkLink_GanonShadow`) |
+| `$C8` (200) | Green Great Fairy (Vanilla Fountain / Blessing / Custom Event) | `subtype`, `room_or_area` | `$00` Green Great Fairy (Vanilla Fountain) [Rooms $008/$02C/$114-$116/$72] (`!Sub_GreatFairy_VanillaFountain`)<br>`$01` Green Great Fairy (Blessing) (`!Sub_GreatFairy_Blessing`)<br>`$02` Green Great Fairy (Custom Event) (`!Sub_GreatFairy_CustomEvent`) |
+| `$CD` (205) | Thunder Ghost / Thunder Ghost Bolt (Left) / Thunder Ghost Bolt (Right) | `subtype` | `$00` Thunder Ghost (`!Sub_ThunderGhost_Default`)<br>`$03` Thunder Ghost Bolt (Left) (`!Sub_ThunderGhost_BoltLeft`)<br>`$04` Thunder Ghost Bolt (Right) (`!Sub_ThunderGhost_BoltRight`) |
+| `$CF` (207) | Kydreeok Head (Left / Right) | `subtype`, `room_or_area` | `$00` Kydreeok Head (Left) [UW / Room $00A4] (`!Sub_KydreeokHead_Left`)<br>`$01` Kydreeok Head (Right) [UW / Room $00A4] (`!Sub_KydreeokHead_Right`) |
+| `$D7` (215) | Vasu (Ring Appraiser) / Error (Easter Egg NPC) | `subtype` | `$00` Vasu (Ring Appraiser) (`!Sub_Vasu_Appraiser`)<br>`$01` Error (Easter Egg NPC) (`!Sub_Vasu_Error`) |
+| `$EF` (239) | Poltergeist (18 variants: Chair / Lantern / Pot / ...) | `subtype` | `$00` Poltergeist (Chair) [UW] (`!Sub_Poltergeist_Chair`)<br>`$01` Poltergeist (Lantern) [UW] (`!Sub_Poltergeist_Lantern`)<br>`$03` Poltergeist (Pot) [UW] (`!Sub_Poltergeist_Pot`)<br>`$04` Poltergeist (Alt Chair 1) [UW] (`!Sub_Poltergeist_AltChair1`)<br>`$05` Poltergeist (Alt Chair 2) [UW] (`!Sub_Poltergeist_AltChair2`)<br>`$06` Poltergeist (Plate) [UW] (`!Sub_Poltergeist_Plate`)<br>`$08` Poltergeist (Block) [UW] (`!Sub_Poltergeist_Block`)<br>`$09` Poltergeist (Pillar) [UW] (`!Sub_Poltergeist_Pillar`)<br>`$0A` Poltergeist (Barrel) [UW] (`!Sub_Poltergeist_Barrel`)<br>`$0B` Poltergeist (Small Vase) [UW] (`!Sub_Poltergeist_Vase`)<br>`$0C` Poltergeist (Right Wall Window) [UW] (`!Sub_Poltergeist_WindowRight`)<br>`$0D` Poltergeist (Left Wall Window) [UW] (`!Sub_Poltergeist_WindowLeft`)<br>`$10` Poltergeist (Picture Frame) [UW] (`!Sub_Poltergeist_PictureFrame`)<br>`$11` Poltergeist (Axe) [UW] (`!Sub_Poltergeist_Axe`)<br>`$12` Poltergeist (Knife) [UW] (`!Sub_Poltergeist_Knife`)<br>`$13` Poltergeist (Fork) [UW] (`!Sub_Poltergeist_Fork`)<br>`$14` Poltergeist (Bed) [UW] (`!Sub_Poltergeist_Bed`)<br>`$15` Poltergeist (Shutter Door) [UW] (`!Sub_Poltergeist_ShutterDoor`) |
+| `$F0` (240) | Mermaid / Maple / Librarian | `subtype` | `$00` Mermaid (`!Sub_Mermaid_Default`)<br>`$01` Maple (`!Sub_Mermaid_Maple`)<br>`$02` Librarian (`!Sub_Mermaid_Librarian`) |
+| `$F1` (241) | Korok (Makar / Hollo / Rown) | `subtype` | `$00` Korok (Makar) (`!Sub_Korok_Makar`)<br>`$01` Korok (Hollo) (`!Sub_Korok_Hollo`)<br>`$02` Korok (Rown) (`!Sub_Korok_Rown`) |
+| `$F2` (242) | Goron (Kalyxo Guard / Eon Abyss / D6/D7 Stationary / MC Punching) | `subtype`, `world`, `room_or_area` | `$00` Goron (Kalyxo Guard) [LW] (`!Sub_Goron_Guard`)<br>`$00` Goron (Eon Abyss) [Eon] (`!Sub_Goron_Guard`)<br>`$00` Goron (D6/D7 Stationary) [UW / Rooms $0D7/$0D9] (`!Sub_Goron_Guard`)<br>`$02` Goron (MC Punching) (`!Sub_Goron_Punching`) |
+
+## Complete Custom Sprite & Subtype Registry (`$03`–`$F2`)
+
+| ID | Dec | ASM Symbol | Subtype | Subtype Constant | World | Room / Area Scope | Display Label | Placement & Graphics Notes |
+|---|---:|---|---|---|---|---|---|---|
+| `$03` | 3 | `Sprite_Portal` | `$00` | `!Sub_Portal_Auto` | `Any` | Any | Portal (Auto) | Spawned by Items/portal_rod.asm; assigns Orange ($01) or Blue ($02) on land |
+| `$03` | 3 | `Sprite_Portal` | `$01` | `!Sub_Portal_Orange` | `Any` | Any | Portal (Orange) | Runtime subtype assigned by StateHandler; pairs with Blue ($02) |
+| `$03` | 3 | `Sprite_Portal` | `$02` | `!Sub_Portal_Blue` | `Any` | Any | Portal (Blue) | Runtime subtype assigned by StateHandler; pairs with Orange ($01) |
+| `$05` | 5 | `Sprite_HelmetChuchu` | `$00` | — | `UW` | Any | Helmet Chuchu | Hookshot removes protective helmet |
+| `$07` | 7 | `Sprite_BeanVendor` | `$00` | `!Sub_BeanVendor_Default` | `Any` | Any | Bean Vendor & Soil Spot | Sells Magic Beans (10r); on bean-spot coords turns into Magic Bean sprout/flower |
+| `$07` | 7 | `Sprite_VillageElder` | `$01` | `!Sub_BeanVendor_VillageElder` | `Any` | Default | Village Elder | Tutorial NPC; sets OOSPROG bit 4; Note: Room $0119 Mayor Ruul uses sub 2 and falls through here |
+| `$07` | 7 | `Sprite_BeanVendor` | `$02` | `!Sub_BeanVendor_HouseVillager` | `UW` | Room $0104 | House Villager (Link's House) | Strictly gated to Room $0104 so Mayor Ruul in Room $0119 (sub 2) is unaffected |
+| `$08` | 8 | `Sprite_Octorok` | `$00` | `!Sub_Octorok_Land` | `LW` | Any | Octorok (Kalyxo Land) | 2 HP; auto-converts to Water Octorok on water tiletypes $08/$09 |
+| `$08` | 8 | `Sprite_Octorok` | `$00` | `!Sub_Octorok_Land` | `Eon` | Any | Octorok (Eon 8-bit Land) | Auto-selected when WORLDFLAG != 0; 8-bit Abyss draw & palette |
+| `$08` | 8 | `Sprite_Octorok` | `$01` | `!Sub_Octorok_Water` | `LW` | Any | Octorok (Kalyxo Water) | 2 HP; draws Sprite_DrawWaterRipple; place in water |
+| `$08` | 8 | `Sprite_Octorok` | `$01` | `!Sub_Octorok_Water` | `Eon` | Any | Octorok (Eon 8-bit Water) | Auto-selected when WORLDFLAG != 0; place in water |
+| `$0A` | 10 | `Sprite_EonOwl` | `$00` | `!Sub_EonOwl_Default` | `Any` | Default | Eon Owl | OW $40 arrival swaps Slot 0 sheet $16 -> $42 via EonOwl_ArrivalSheet |
+| `$0A` | 10 | `Sprite_KaeporaGaebora` | `$01` | `!Sub_EonOwl_KaeporaGaebora` | `LW` | OW $0E | Kaepora Gaebora (Hall of Secrets) | OW $0E only after 6 essences ($7EF37A & $77 == $77) and before Song of Soaring |
+| `$0E` | 14 | `Sprite_Piratian` | `$00` | — | `Any` | Any | Piratian | Bank $32; scales HP with Sword tier ($08/$0A/$0C/$0F) |
+| `$11` | 17 | `Sprite_Keese` | `$00` | `!Sub_Keese_Ice` | `Any` | Any | Keese (Ice) | 1 HP flying bat enemy; Prize pack $03 |
+| `$11` | 17 | `Sprite_Keese` | `$01` | `!Sub_Keese_Fire` | `Any` | Any | Keese (Fire) | 1 HP flame bat enemy; Prize pack $03 |
+| `$11` | 17 | `Sprite_VampireBat` | `$02` | `!Sub_Keese_VampireBat` | `Any` | Any | Vampire Bat (Miniboss) | 32 HP miniboss; spawns Fire Keese ($01) helpers |
+| `$11` | 17 | `Sprite_Keese` | `$03` | `!Sub_Keese_D4PressureWarden` | `UW` | Room $0046 | D4 Pressure Warden (Room $0046) | Room $0046 only; uses custom D4 sheets $DF-$E2; opens Room $46 shutter on death |
+| `$14` | 20 | `Sprite_BusinessScrub` | `$00` | `!Sub_BusinessScrub_Default` | `LW` | Any | Business Scrub (Kalyxo) | Kalyxo OW Slot 2 sheet $B8; deflect/barrier mechanic; liftable when subdued |
+| `$14` | 20 | `Sprite_BusinessScrub` | `$00` | `!Sub_BusinessScrub_Default` | `Eon` | Any | Eon Scrub (8-bit Abyss) | Auto-selected when WORLDFLAG != 0; requires Slot 0 sheet $89 |
+| `$14` | 20 | `Sprite_BusinessScrub` | `$01` | `!Sub_BusinessScrub_PeaShot` | `Any` | Any | Business Scrub Pea Shot | Dynamically spawned projectile child; do not hand-place |
+| `$1D` | 29 | `Sprite_Darknut` | `$00` | — | `UW` | Any | Darknut | Uses darknut_weapon_hitbox.asm; alerted on damage |
+| `$22` | 34 | `Sprite_Tingle` | `$00` | — | `LW` | Any | Tingle (Kalyxo Light World) | Sells 7 dungeon maps (TingleId/TingleMaps); LW sheet $C9 |
+| `$22` | 34 | `Sprite_Tingle` | `$00` | — | `Eon` | Any | Tingle (Eon Abyss GBC) | Auto-selected when WORLDFLAG != 0; universal DW SP4 + SP1 heart balloon; NMI SP3 $C8-$CE/$E0-$E6 |
+| `$25` | 37 | `Sprite_VillageDog` | `$00` | `!Sub_VillageDog_Stray` | `LW` | Any | Village Dog (Stray) | Slot 0 sheet $9E; Minish/Wolf interactions; curls up at night outdoors |
+| `$25` | 37 | `Sprite_VillageDog` | `$00` | `!Sub_VillageDog_Stray` | `Eon` | Any | Eon Dog (Abyss) | Auto-selected when WORLDFLAG != 0; requires Slot 3 sheet $8C |
+| `$25` | 37 | `Sprite_VillageDog` | `$01` | `!Sub_VillageDog_Richard` | `LW` | Any | Village Dog (Richard's Dog) | Nonzero subtype stays awake at night and delivers Richard Wolf-form hint |
+| `$2C` | 44 | `Sprite_Goriya` | `$00` | `!Sub_Goriya_Auto` | `Any` | Any | Goriya (Auto Palette) | Alternates Red (Pal 3)/Blue (Pal 4) by slot parity; Sand (Pal 6)/Red on OW $36 |
+| `$2C` | 44 | `Sprite_Goriya` | `$01` | `!Sub_Goriya_Boomerang` | `Any` | Any | Goriya Boomerang (Projectile) | Dynamically spawned boomerang child; parent slot in SprMiscA; do not hand-place |
+| `$2C` | 44 | `Sprite_Goriya` | `$02` | `!Sub_Goriya_Red` | `Any` | Any | Goriya (Red) | Explicit OAM Pal 3 ($06) |
+| `$2C` | 44 | `Sprite_Goriya` | `$03` | `!Sub_Goriya_Blue` | `Any` | Any | Goriya (Blue / Teal) | Explicit OAM Pal 4 ($08; Teal in Eon Abyss) |
+| `$2C` | 44 | `Sprite_Goriya` | `$04` | `!Sub_Goriya_Green` | `Any` | Any | Goriya (Green) | Explicit OAM Pal 5 ($0A) |
+| `$2C` | 44 | `Sprite_Goriya` | `$05` | `!Sub_Goriya_Sand` | `Any` | Any | Goriya (Sand) | Explicit OAM Pal 6 ($0C) |
+| `$2C` | 44 | `Sprite_Goriya` | `$06` | `!Sub_Goriya_Gold` | `Any` | Any | Goriya (Gold) | Explicit OAM Pal 1 ($02) |
+| `$2D` | 45 | `Sprite_HorseNPC` | `$00` | — | `LW` | OW $00 / Parked | Horse NPC (Epona) | Bank $53; SP-3; mounts Horse Form (#$09) after curing Ranch Girl; SprMiscA != $F1 |
+| `$2D` | 45 | `Sprite_FishingFloater` | `$00` | — | `Any` | Runtime (SprMiscA=$F1) | Fishing Rod Floater | Dynamically spawned by Items/fishing_rod.asm with SprMiscA=$F1; do not hand-place |
+| `$39` | 57 | `Sprite_ZoraBaby` | `$00` | — | `Any` | Any | Zora Baby | Vanilla $39 hook; pulls D4 switches and becomes follower $09 |
+| `$46` | 70 | `Sprite_GanonBall` | `$00` | `!Sub_GanonBall_Orb` | `UW` | Room $0000 | Ganon Ball (Energy Volley) | Volley orb spawned by Ganondorf; SprMiscA tracks rally count |
+| `$46` | 70 | `Sprite_GanonBall` | `$01` | `!Sub_GanonBall_Bat` | `UW` | Room $0000 | Ganon Ball (Fire Bat) | Spawned by ganondorf_magic.asm; do not hand-place |
+| `$52` | 82 | `Sprite_Collectible` | `$00` | — | `Any` | Default | Collectible (Pineapple & Seashell) | AreaIndex-routed pickup; default areas spawn Pineapple/Seashell |
+| `$52` | 82 | `Sprite_Collectible` | `$00` | — | `Eon` | OW $58 | Collectible (Meadow Blade) | OW $58 only; despawns once Sword ($7EF359) != 0; triggers SwordWarp_Spin |
+| `$52` | 82 | `Sprite_Collectible` | `$00` | — | `Any` | OW $5E/$B0-$B1/$B8-$B9 | Collectible (Rock Meat) | Auto-selected on OW $5E and Lyra $B0/$B1/$B8/$B9; requires Power Gloves for Goron quest |
+| `$57` | 87 | `Sprite_DesertGaro` | `$00` | — | `LW` | OW $36 | Desert Garo NPC | OW $36 only; Song of Healing grants Garo Mask (GaroMaskOwned); vanilla $57 elsewhere |
+| `$73` | 115 | `Sprite_Farore` | `$00` | `!Sub_Farore_Default` | `LW` | Overworld | Farore (Oracle of Secrets) | Outdoors intro/Hall of Secrets; Slot 3 $B5/$C3; despawns when $7EF300 != 0 |
+| `$73` | 115 | `Sprite_Farore` | `$00` | — | `Any` | Indoors | Hyrule Dream Actors (By Room) | Indoors $1B != 0 routes by ROOM ($51=King; $60=Soldier; else Zelda) |
+| `$73` | 115 | `Sprite_Farore` | `$D1` | `!Sub_Farore_DreamWisdomCaptain` | `UW` | Room $0051 | Dream Actor (Wisdom Captain) | Staged by DreamWisdom_Stage in Room $0051; do not hand-place |
+| `$73` | 115 | `Sprite_Farore` | `$D2` | `!Sub_Farore_DreamWisdomFarore` | `UW` | Room $0051 | Dream Actor (Wisdom Farore Director) | Staged by DreamWisdom_Stage in Room $0051; drives Wisdom dream script |
+| `$73` | 115 | `Sprite_Farore` | `$D3` | `!Sub_Farore_DreamPowerKing` | `UW` | Room $0000 | Dream Actor (Power King) | Staged by DreamPower_Stage in Room $0000; swaps sheet $35 into Slot 2 |
+| `$73` | 115 | `Sprite_Farore` | `$D4` | `!Sub_Farore_DreamPowerFarore` | `UW` | Rooms $0000/$0051 | Dream Actor (Power Farore Director) | Staged by DreamPower_Stage; also runs Wisdom Fall shots 3-5 in Room $0051 |
+| `$73` | 115 | `Sprite_Farore` | `$D5` | `!Sub_Farore_DreamWisdomMan0` | `UW` | Room $0051 | Dream Actor (Wisdom Fall Soldier 0-2) | Subtypes $D5/$D6/$D7 are Captain's 3 men spawned by !DP_OpSpawnMen |
+| `$73` | 115 | `Sprite_Farore` | `$D8` | `!Sub_Farore_DreamWisdomSilhouette` | `UW` | Room $0051 | Dream Actor (Kydrog Silhouette) | Room $0051 only; note subtype $D8 is also D8Farore_Subtype in D8 rooms $90-$A6 |
+| `$73` | 115 | `Sprite_Farore` | `$D8` | `!Sub_Farore_D8Companion` | `UW` | D8 Rooms $0090-$00A6 | Farore (D8 Companion) | Staged by D8Farore_Stage when !ENABLE_D8_FARORE_GRAPHICS=1; checked before INDOORS |
+| `$76` | 118 | `Sprite_Impa` | `$00` | — | `Any` | Any | Impa (Sheikah Guide) | ROM hooks on vanilla $76 Zelda; intro follower cleared by Kydrog |
+| `$77` | 119 | `Sprite_DekuLeaf` | `$00` | — | `Any` | Default | Deku Flower | NMI VRAM streamed ($80/$82/$A0/$A2); burrow/launch in Deku Mask form |
+| `$77` | 119 | `Sprite_DekuLeaf` | `$00` | — | `LW` | OW $3D | Beach Whirlpool (OW $3D) | Auto-selected when outdoors ($1B=0) on Area $3D; uses Whirlpool tiles ($C4/$C6/$E4/$E6) |
+| `$7A` | 122 | `Sprite_Kydreeok` | `$00` | — | `UW` | Room $00A4 | Kydreeok (Body) | Spawns Left ($00) and Right ($01) $CF KydreeokHead children |
+| `$7B` | 123 | `Sprite_KydrogNPC` | `$00` | `!Sub_KydrogNPC_Default` | `Any` | Any | Kydrog (Cutscene NPC) | Slot 0 $C4/$B3; despawns when $7EF300 != 0 |
+| `$7B` | 123 | `Sprite_KydrogNPC` | `$01` | `!Sub_KydrogNPC_GladeStalfos` | `SpecialOW` | OW $80 | Kydrog Glade Ambush Stalfos | Code-spawned by Kydrog in Forest Glade ($80) when !ENABLE_GLADE_AMBUSH=1 |
+| `$7B` | 123 | `Sprite_KydrogNPC` | `$02` | `!Sub_KydrogNPC_GladePatrol` | `SpecialOW` | OW $80 | Kydrog Glade Patrol Stalfos | Code-spawned patrol Stalfos in Forest Glade ($80) when !ENABLE_GLADE_AMBUSH=1 |
+| `$86` | 134 | `Sprite_DekuBaba` | `$00` | `!Sub_DekuBaba_Enemy` | `Any` | Any | Deku Baba (Kalyxo Bush) | 6 HP; Gust Jar pullable; universal SP1 bush + SP4 head; NMI SP2 $84-$8E/$AA-$BB; 0 CGRAM writes |
+| `$86` | 134 | `Sprite_DekuStickDrop` | `$01` | `!Sub_DekuBaba_StickDrop` | `Any` | Any | Deku Stick Drop | Harmless bouncing pickup; Page-0 resident tile $1A (0 VRAM); adds +1 to $7EF395 (cap 10) |
+| `$88` | 136 | `Sprite_Manhandla` | `$00` | — | `UW` | Room $005A | Manhandla (D1 Boss) | Room $005A loads Manhandla graphics/palette via Graphics_Transfer; do not hand-place child subtypes |
+| `$8E` | 142 | `Sprite_SwapDiamond` | `$00` | — | `Any` | Any | Swap Diamond | Fixed Switch Hook swap target; solid and indestructible |
+| `$9C` | 156 | `Sprite_PigMoblin` | `$00` | `!Sub_PigMoblin_Green` | `Any` | Any | Pig Moblin (Green Fortress Guard) | 12 HP; half-heart bump; universal Pal 4; NMI SP3 $C0-$CE/$E0-$E6; invariant LW/UW/Eon |
+| `$9C` | 156 | `Sprite_BlueMoblin` | `$01` | `!Sub_PigMoblin_Blue` | `Any` | Any | Pig Moblin (Blue Elite Captain) | 20 HP; full-heart bump; brisker lunge; universal Pal 2; NMI SP3 $C0-$CE/$E0-$E6 |
+| `$9E` | 158 | `Sprite_MakuTree` | `$00` | — | `LW` | Any | Maku Tree | Slot 2 $C8; Hall of Secrets quest hub |
+| `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$00` | `!Sub_DekuScrub_Withering` | `Any` | Any | Deku Scrub (Withering) | Slot 0 $A6/$BE/$B0; OW $2E overrides to Butler peacetime and OW $2F to Princess peacetime |
+| `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$01` | `!Sub_DekuScrub_Butler` | `Any` | Any | Deku Butler | Tail Palace servant; despawns after D2 crystal ($7EF37A & $10) |
+| `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$02` | `!Sub_DekuScrub_Princess` | `Any` | Any | Deku Princess | Tail Palace royalty; despawns after D2 crystal ($7EF37A & $10) |
+| `$A2` | 162 | `Sprite_Octoboss` | `$00` | — | `Any` | Any | Octoboss | Overrides vanilla $A2; drops Quake Medallion if defeated without $7EF349 |
+| `$A3` | 163 | `Sprite_Minecart` | `*` | — | `UW` | Any | Minecart (Route Index) | Parameterized subtype = MinecartTrackData route index (NOT character subtype); persists via !MinecartTrackCache |
+| `$A4` | 164 | `Sprite_PolsVoice` | `$00` | — | `UW` | Any | Pols Voice | Relocated to Bank $35 tail |
+| `$A8` | 168 | `Sprite_AntiKirby` | `$00` | — | `Eon` | Any | Anti Kirby | Sucks Link in and steals shield level in SprSubtype at runtime |
+| `$A9` | 169 | `Sprite_Wolfos` | `$00` | `!Sub_Wolfos_Auto` | `Any` | Any | Wolfos (Auto-Detect) | OW $03-$07=Ice; OW $0B/$1A-$1C=Quest Grey; Room $0120=Alpha Ice; else Standard Blue |
+| `$A9` | 169 | `Sprite_Wolfos` | `$01` | `!Sub_Wolfos_IceRoving` | `Any` | Any | Wolfos (Ice Roving) | 36 HP; OAM Pal 6; weak to Fire Rod/Lamp/Bombos; immune to Ice Rod |
+| `$A9` | 169 | `Sprite_Wolfos` | `$02` | `!Sub_Wolfos_IceAlpha` | `Any` | Any | Wolfos (Alpha Ice Mini-Boss) | 48 HP; frost enrage at <=24 HP; opens Room $0120 shutter |
+| `$A9` | 169 | `Sprite_Wolfos` | `$03` | `!Sub_Wolfos_StdBlue` | `Any` | Any | Wolfos (Standard Blue) | 30 HP; OAM Pal 5; never despawns on Wolf Mask |
+| `$A9` | 169 | `Sprite_Wolfos` | `$04` | `!Sub_Wolfos_QuestGrey` | `Any` | Any | Wolfos (Quest Grey) | Subdues for Song of Healing -> Wolf Mask ($7EF358); despawns once owned |
+| `$A9` | 169 | `Sprite_Wolfos` | `$80` | `!Sub_Wolfos_IceShard` | `Any` | Any | Wolfos Frost Shard (Projectile) | Dynamically spawned projectile (SprSubtype bit 7 set); do not hand-place |
+| `$AB` | 171 | `Sprite_CheepCheep` | `$00` | `!Sub_LyraSea_CheepCheep` | `Any` | Lyra Sea / D4 Water | Cheep-Cheep (Lyra Sea) | 4 HP; parabolic water leap; universal Pal 1; NMI SP3 $E8/$EA; place in water |
+| `$AB` | 171 | `Sprite_Blooper` | `$01` | `!Sub_LyraSea_Blooper` | `Any` | Lyra Sea / D4 Water | Blooper (Lyra Sea) | 4 HP; diagonal jet-dash squid; universal Pal 2; NMI SP3 $C8/$CA; place in water |
+| `$AD` | 173 | `Sprite_LilyPad` | `$00` | — | `Any` | D4 / Lyra Sea ($90-$BF) | Lily Pad (Gust Jar Rideable) | Common OBJ tiles $42/$43/$52/$53/$7C/$7D uploaded in UW ($0AA4=$0A) and Lyra Sea ($90-$BF) |
+| `$AE` | 174 | `Sprite_SeaUrchin` | `$00` | — | `LW` | Any | Sea Urchin (Kalyxo) | Place on coastal/shallow water; warns on dry land in check_sprite_sheet_compat |
+| `$AE` | 174 | `Sprite_SeaUrchin` | `$00` | — | `Eon` | Any | Sea Urchin (Eon Abyss) | Auto-selected via WORLDFLAG != 0; place on coastal/shallow water |
+| `$AF` | 175 | `Sprite_Mineswitch` | `*` | — | `UW` | Any | Mineswitch (Channel Index) | Parameterized subtype = SwitchRam channel 0..N; Rooms $0D7/$0D9 run stationary Bombchu switch mode |
+| `$B0` | 176 | `Sprite_SwitchTrack` | `*` | — | `UW` | Any | Switch Track (Channel Index) | Parameterized subtype = SwitchRam channel paired with $AF Mineswitch; place directly on tiles $D0-$D3 |
+| `$B1` | 177 | `Sprite_Puffstool` | `$00` | `!Sub_Puffstool_Default` | `Any` | Any | Puffstool | Spawns spore cloud children (sub $01) when disturbed |
+| `$B1` | 177 | `Sprite_Puffstool` | `$01` | `!Sub_Puffstool_Spore` | `Any` | Any | Puffstool Spore (Projectile) | Dynamically spawned spore child; do not hand-place |
+| `$B2` | 178 | `Sprite_WindmillGuy` | `$00` | — | `UW` | Room $00C9 | Windmill Guy | Room $00C9 header spriteset $22 keeps Slot 3 sheet $AB |
+| `$B3` | 179 | `Sprite_Pedestal` | `$00` | — | `OW` | OW $1E/$36/$4B | Magic Pedestal Plaque | Song of Zora / Book interaction on Zora Temple ($1E); Goron Desert ($36); Fortress ($4B) |
+| `$B4` | 180 | `Sprite_NightPoe` | `$00` | `!Sub_NightPoe_NightOW` | `Any` | Any | Night Poe (Nighttime OW) | 6 HP; Gust Jar pullable; universal Pal 4; NMI SP3 $EC/$EE; despawns 06:00-17:59 on LW/SW OW |
+| `$B4` | 180 | `Sprite_NightPoe` | `$01` | `!Sub_NightPoe_Always` | `Any` | Any | Night Poe (Always Active) | 6 HP; ignores time of day; universal Pal 4; NMI SP3 $EC/$EE |
+| `$B7` | 183 | `Sprite_DungeonWeb` | `$00` | `!Sub_DungeonWeb_Horiz` | `UW` | Any | Dungeon Web (Horizontal 32x16) | Burnable (Lit Stick/Fire Rod/Lamp) and Gust Jar shreddable; OBJ Pal 1; persists in $7ECA00 |
+| `$B7` | 183 | `Sprite_DungeonWeb` | `$01` | `!Sub_DungeonWeb_Vert` | `UW` | Any | Dungeon Web (Vertical 16x32) | Two stacked 16x16 solid cells; burnable and Gust Jar shreddable |
+| `$B7` | 183 | `Sprite_DungeonWeb` | `$02` | `!Sub_DungeonWeb_Sky` | `Any` | Any | Dungeon Web (Sky 32x16) | Overworld persistence indexed by area $8A; burnable and Gust Jar shreddable |
+| `$B8` | 184 | `Sprite_ZoraPrincess` | `$00` | — | `LW` | Room $0105 | Zora Princess (Legacy Room $0105) | Room $0105 only; Slot 3 $C9/$E7; hidden when !ENABLE_D4_ZORA_REDESIGN=1 |
+| `$B8` | 184 | `Sprite_SeaZora` | `$00` | `!Sub_Zora_Sea` | `LW` | Default | Sea Zora (Kalyxo / Lyra) | Slot 3 $C9/$E7; OW $90 uses LyraTempleZora ($E7); Room $009A keeper gifts Flippers |
+| `$B8` | 184 | `Sprite_SeaZora` | `$00` | `!Sub_Zora_Sea` | `Eon` | Default | Eon Zora (Abyss) | Auto-selected when WORLDFLAG != 0 (except Room $009A); requires Slot 1 sheet $CA |
+| `$B8` | 184 | `Sprite_SeaZora` | `$01` | `!Sub_Zora_EonElder` | `LW` | Default | Eon Zora Elder | Note: zora.asm checks WORLDFLAG before SprSubtype so sub $01 only runs when WORLDFLAG==0 or Room $9A |
+| `$B8` | 184 | `Sprite_SeaZora` | `$02` | `!Sub_Zora_D4Protector` | `UW` | Room $0046 | D4 Zora Protector (Room $0046) | Room $0046 only; Slot 3 custom sheet $E2; despawns once Zora Mask owned |
+| `$B8` | 184 | `Sprite_SeaZora` | `$03` | `!Sub_Zora_D4LivingPrincess` | `UW` | Room $0046 | D4 Living Zora Princess (Room $0046) | Room $0046 only; active rescue counterpart to Protector ($02) |
+| `$B8` | 184 | `Sprite_SeaZora` | `$04` | `!Sub_Zora_RefugeRiverWitness` | `UW` | Room $0105 | D4 Refuge River Witness | Room $0105 only; draws River Zora from custom sheet $E7; msgs $211-$213 |
+| `$B8` | 184 | `Sprite_SeaZora` | `$05` | `!Sub_Zora_RefugeCaretaker` | `UW` | Room $0105 | D4 Refuge Sea Caretaker | Room $0105 only; Sea Zora draw; msgs $214-$216 |
+| `$B8` | 184 | `Sprite_SeaZora` | `$06` | `!Sub_Zora_RefugeWaterKeeper` | `UW` | Room $0105 | D4 Refuge Sea Water Keeper | Room $0105 only; Sea Zora draw; msgs $217-$219 |
+| `$C1` | 193 | `Sprite_DarkLink` | `$00` | `!Sub_DarkLink_Boss` | `UW` | Any | Dark Link (Boss) | Custom boss; spawns Sword hitbox ($01) and Ganon shadow controller ($05) |
+| `$C1` | 193 | `Sprite_DarkLink` | `$01` | `!Sub_DarkLink_SwordChild` | `UW` | Any | Dark Link (Sword Hitbox Child) | Dynamically spawned sword child; do not hand-place |
+| `$C1` | 193 | `Sprite_DarkLink` | `$05` | `!Sub_DarkLink_GanonShadow` | `UW` | Any | Dark Link (Ganon Shadow Phase) | Dynamically spawned Ganon controller child; do not hand-place |
+| `$C3` | 195 | `Sprite_D8SkyBoss` | `$00` | — | `UW` | Room $0096 | D8 Sky Boss (Room $0096) | Room $0096; Bank $2E ($2EB800); 3-stage Somaria socket fight |
+| `$C8` | 200 | `Sprite_GreatFairy` | `$00` | `!Sub_GreatFairy_VanillaFountain` | `Any` | Rooms $008/$02C/$114-$116/$72 | Green Great Fairy (Vanilla Fountain) | Preserves 100% vanilla healing & Wishing Pond with emerald 29x48 art; NMI SP2 $80-$8A; syncs OBJ5 C1-C7 |
+| `$C8` | 200 | `Sprite_GreatFairy` | `$01` | `!Sub_GreatFairy_Blessing` | `Any` | Any | Green Great Fairy (Blessing) | Place in any room/OW; solicited dialogue (GreatFairy_CustomMsgTable default $015A) + full HP/Magic + chime |
+| `$C8` | 200 | `Sprite_GreatFairy` | `$02` | `!Sub_GreatFairy_CustomEvent` | `Any` | Any | Green Great Fairy (Custom Event) | Extensible story/reward slot; sets SprMiscB=1 on talk + full HP/Magic restore |
+| `$CB` | 203 | `Sprite_KydrogBoss` | `$00` | — | `UW` | Room $00A4 | Kydrog (D7 Boss) | Dragon Ship Boss Chamber; dynamically spawns Stalfos offspring ($A7/$85) |
+| `$CC` | 204 | `Sprite_Booki` | `$00` | — | `OW` | Any | Booki | Night-only spawn on Overworld; relocated to Bank $35 tail |
+| `$CD` | 205 | `Sprite_ThunderGhost` | `$00` | `!Sub_ThunderGhost_Default` | `Any` | Any | Thunder Ghost | 16-bit Kalyxo ghost; spawns left ($03) and right ($04) lightning bolts |
+| `$CD` | 205 | `Sprite_ThunderGhost` | `$03` | `!Sub_ThunderGhost_BoltLeft` | `Any` | Any | Thunder Ghost Bolt (Left) | Dynamically spawned by SpawnLightningAttack; do not hand-place |
+| `$CD` | 205 | `Sprite_ThunderGhost` | `$04` | `!Sub_ThunderGhost_BoltRight` | `Any` | Any | Thunder Ghost Bolt (Right) | Dynamically spawned by SpawnLightningAttack; do not hand-place |
+| `$CE` | 206 | `Sprite_Twinrova` | `$00` | — | `UW` | Room $00AC | Twinrova (D5 Boss) | Glacia Estate Boss Chamber |
+| `$CF` | 207 | `Sprite_KydreeokHead` | `$00` | `!Sub_KydreeokHead_Left` | `UW` | Room $00A4 | Kydreeok Head (Left) | Spawned by Kydreeok_SpawnHead; left shoulder anchor (dx=-20 dy=-28) |
+| `$CF` | 207 | `Sprite_KydreeokHead` | `$01` | `!Sub_KydreeokHead_Right` | `UW` | Room $00A4 | Kydreeok Head (Right) | Spawned by Kydreeok_SpawnHead; right shoulder anchor (dx=+20 dy=-28) |
+| `$D2` | 210 | `Sprite_CloudBridge` | `$00` | — | `Any` | Any | Cloud Bridge | Bank $30 tail; bank-neutral moving platform |
+| `$D3` | 211 | `Sprite_Ganondorf` | `$00` | — | `UW` | Room $0000 | Ganondorf (Finale Phase 1) | Code-spawned in Room $0000; retires vanilla terrain Stal secret at $06:8203 |
+| `$D5` | 213 | `Sprite_IceBlock` | `$00` | — | `UW` | Any | Ice Block | Relocated to Bank $3A ($3AA000); direction-locked sliding puzzle block |
+| `$D7` | 215 | `Sprite_Vasu` | `$00` | `!Sub_Vasu_Appraiser` | `Any` | Any | Vasu (Ring Appraiser) | Appraises Magic Rings in Ring Shop |
+| `$D7` | 215 | `Sprite_Vasu` | `$01` | `!Sub_Vasu_Error` | `Any` | Any | Error (Easter Egg NPC) | Any nonzero subtype draws Sprite_Error_Draw and enters Error_Idle |
+| `$E8` | 232 | `Sprite_MaskSalesman` | `$00` | — | `LW` | Any | Happy Mask Salesman | Tail Pond / Happy Mask Shop Room $011F; teaches Song of Healing and sells masks |
+| `$EF` | 239 | `Sprite_Poltergeist` | `$00` | `!Sub_Poltergeist_Chair` | `UW` | Any | Poltergeist (Chair) | Haunted dungeon furniture; NEVER use subtypes $07 or $0F (Overlord encoding hazard) |
+| `$EF` | 239 | `Sprite_Poltergeist` | `$01` | `!Sub_Poltergeist_Lantern` | `UW` | Any | Poltergeist (Lantern) | Haunted dungeon furniture; avoids $07/$0F Overlord hazard |
+| `$EF` | 239 | `Sprite_Poltergeist` | `$03` | `!Sub_Poltergeist_Pot` | `UW` | Any | Poltergeist (Pot) | Haunted dungeon furniture (note $02 peg switch has bad colors) |
+| `$EF` | 239 | `Sprite_Poltergeist` | `$04` | `!Sub_Poltergeist_AltChair1` | `UW` | Any | Poltergeist (Alt Chair 1) | Haunted dungeon furniture |
+| `$EF` | 239 | `Sprite_Poltergeist` | `$05` | `!Sub_Poltergeist_AltChair2` | `UW` | Any | Poltergeist (Alt Chair 2) | Haunted dungeon furniture |
+| `$EF` | 239 | `Sprite_Poltergeist` | `$06` | `!Sub_Poltergeist_Plate` | `UW` | Any | Poltergeist (Plate) | Haunted dungeon furniture |
+| `$EF` | 239 | `Sprite_Poltergeist` | `$08` | `!Sub_Poltergeist_Block` | `UW` | Any | Poltergeist (Block) | Haunted dungeon furniture (2nd set) |
+| `$EF` | 239 | `Sprite_Poltergeist` | `$09` | `!Sub_Poltergeist_Pillar` | `UW` | Any | Poltergeist (Pillar) | Haunted dungeon furniture (2nd set) |
+| `$EF` | 239 | `Sprite_Poltergeist` | `$0A` | `!Sub_Poltergeist_Barrel` | `UW` | Any | Poltergeist (Barrel) | Haunted dungeon furniture (2nd set) |
+| `$EF` | 239 | `Sprite_Poltergeist` | `$0B` | `!Sub_Poltergeist_Vase` | `UW` | Any | Poltergeist (Small Vase) | Haunted dungeon furniture (2nd set) |
+| `$EF` | 239 | `Sprite_Poltergeist` | `$0C` | `!Sub_Poltergeist_WindowRight` | `UW` | Any | Poltergeist (Right Wall Window) | Haunted dungeon furniture (2nd set) |
+| `$EF` | 239 | `Sprite_Poltergeist` | `$0D` | `!Sub_Poltergeist_WindowLeft` | `UW` | Any | Poltergeist (Left Wall Window) | Haunted dungeon furniture (2nd set; $0E unused; $0F Overlord hazard) |
+| `$EF` | 239 | `Sprite_Poltergeist` | `$10` | `!Sub_Poltergeist_PictureFrame` | `UW` | Any | Poltergeist (Picture Frame) | Wall-mounted picture frame (triggers within 80 px) |
+| `$EF` | 239 | `Sprite_Poltergeist` | `$11` | `!Sub_Poltergeist_Axe` | `UW` | Any | Poltergeist (Axe) | Flying haunted axe (8 OAM slots) |
+| `$EF` | 239 | `Sprite_Poltergeist` | `$12` | `!Sub_Poltergeist_Knife` | `UW` | Any | Poltergeist (Knife) | Flying haunted knife |
+| `$EF` | 239 | `Sprite_Poltergeist` | `$13` | `!Sub_Poltergeist_Fork` | `UW` | Any | Poltergeist (Fork) | Flying haunted fork |
+| `$EF` | 239 | `Sprite_Poltergeist` | `$14` | `!Sub_Poltergeist_Bed` | `UW` | Any | Poltergeist (Bed) | Haunted bed (10 OAM slots) |
+| `$EF` | 239 | `Sprite_Poltergeist` | `$15` | `!Sub_Poltergeist_ShutterDoor` | `UW` | Any | Poltergeist (Shutter Door) | Haunted shutter door (8 OAM slots; shifted +8X/-12Y) |
+| `$F0` | 240 | `Sprite_Mermaid` | `$00` | `!Sub_Mermaid_Default` | `Any` | Any | Mermaid | Fallback for unknown $F0 subtypes; Yaze SpriteCatalog v1 family oracle.mermaid_family |
+| `$F0` | 240 | `Sprite_Maple` | `$01` | `!Sub_Mermaid_Maple` | `Any` | Any | Maple | Maple Dream Hut NPC (Room $000F); uses oracle_maple_v1 draw driver in Yaze |
+| `$F0` | 240 | `Sprite_Librarian` | `$02` | `!Sub_Mermaid_Librarian` | `Any` | Any | Librarian | Village Library NPC (Room $0107); scroll translation system |
+| `$F1` | 241 | `Sprite_Korok` | `$00` | `!Sub_Korok_Makar` | `Any` | Any | Korok (Makar) | Slot 3 $B7 (loaded via ApplyKorokSpriteSheets); Prep assigns ((X+Y)>>5)&3 (3->1) |
+| `$F1` | 241 | `Sprite_Korok` | `$01` | `!Sub_Korok_Hollo` | `Any` | Any | Korok (Hollo) | Slot 3 $B7; Prep overwrites SprSubtype from placement coords |
+| `$F1` | 241 | `Sprite_Korok` | `$02` | `!Sub_Korok_Rown` | `Any` | Any | Korok (Rown) | Slot 3 $B7; Prep overwrites SprSubtype from placement coords |
+| `$F2` | 242 | `Sprite_Goron` | `$00` | `!Sub_Goron_Guard` | `LW` | Default | Goron (Kalyxo Guard) | OW $36 Rock Meat trade (5 pieces opens D6 mines); Slot 2 Kalyxo Goron sheet |
+| `$F2` | 242 | `Sprite_Goron` | `$00` | `!Sub_Goron_Guard` | `Eon` | Default | Goron (Eon Abyss) | Auto-selected when WORLDFLAG != 0; OW $55 sings ($01B2); random idle/punch elsewhere ($01B0/$01B1) |
+| `$F2` | 242 | `Sprite_Goron` | `$00` | `!Sub_Goron_Guard` | `UW` | Rooms $0D7/$0D9 | Goron (D6/D7 Stationary) | Stationary mode via D6ChuActor_IsRoom in Rooms $0D7/$0D9 (note sub $01 currently falls through to default) |
+| `$F2` | 242 | `Sprite_Goron` | `$02` | `!Sub_Goron_Punching` | `Any` | Any | Goron (MC Punching) | Place on Kalyxo OW/D6; universal LW SP4 ($29); 0 CGRAM writes; NMI SP3 $C0-$CE/$E0-$EA |
+
+## ASM Subtype Constant Index (`!Sub_*`)
+
+Defined automatically in `Sprites/sprite_registry_ids.asm` (included at the top of `Sprites/all_sprites.asm`).
+
+| Constant | Value | Sprite ID | Display Label | Scope |
+|---|---|---|---|---|
+| `!Sub_Portal_Auto` | `$00` | `$03` (`Sprite_Portal`) | Portal (Auto) | Any |
+| `!Sub_Portal_Orange` | `$01` | `$03` (`Sprite_Portal`) | Portal (Orange) | Any |
+| `!Sub_Portal_Blue` | `$02` | `$03` (`Sprite_Portal`) | Portal (Blue) | Any |
+| `!Sub_BeanVendor_Default` | `$00` | `$07` (`Sprite_BeanVendor`) | Bean Vendor & Soil Spot | Any |
+| `!Sub_BeanVendor_VillageElder` | `$01` | `$07` (`Sprite_VillageElder`) | Village Elder | Any |
+| `!Sub_BeanVendor_HouseVillager` | `$02` | `$07` (`Sprite_BeanVendor`) | House Villager (Link's House) | UW / Room $0104 |
+| `!Sub_Octorok_Land` | `$00` | `$08` (`Sprite_Octorok`) | Octorok (Kalyxo Land) | LW |
+| `!Sub_Octorok_Water` | `$01` | `$08` (`Sprite_Octorok`) | Octorok (Kalyxo Water) | LW |
+| `!Sub_EonOwl_Default` | `$00` | `$0A` (`Sprite_EonOwl`) | Eon Owl | Any |
+| `!Sub_EonOwl_KaeporaGaebora` | `$01` | `$0A` (`Sprite_KaeporaGaebora`) | Kaepora Gaebora (Hall of Secrets) | LW / OW $0E |
+| `!Sub_Keese_Ice` | `$00` | `$11` (`Sprite_Keese`) | Keese (Ice) | Any |
+| `!Sub_Keese_Fire` | `$01` | `$11` (`Sprite_Keese`) | Keese (Fire) | Any |
+| `!Sub_Keese_VampireBat` | `$02` | `$11` (`Sprite_VampireBat`) | Vampire Bat (Miniboss) | Any |
+| `!Sub_Keese_D4PressureWarden` | `$03` | `$11` (`Sprite_Keese`) | D4 Pressure Warden (Room $0046) | UW / Room $0046 |
+| `!Sub_BusinessScrub_Default` | `$00` | `$14` (`Sprite_BusinessScrub`) | Business Scrub (Kalyxo) | LW |
+| `!Sub_BusinessScrub_PeaShot` | `$01` | `$14` (`Sprite_BusinessScrub`) | Business Scrub Pea Shot | Any |
+| `!Sub_VillageDog_Stray` | `$00` | `$25` (`Sprite_VillageDog`) | Village Dog (Stray) | LW |
+| `!Sub_VillageDog_Richard` | `$01` | `$25` (`Sprite_VillageDog`) | Village Dog (Richard's Dog) | LW |
+| `!Sub_Goriya_Auto` | `$00` | `$2C` (`Sprite_Goriya`) | Goriya (Auto Palette) | Any |
+| `!Sub_Goriya_Boomerang` | `$01` | `$2C` (`Sprite_Goriya`) | Goriya Boomerang (Projectile) | Any |
+| `!Sub_Goriya_Red` | `$02` | `$2C` (`Sprite_Goriya`) | Goriya (Red) | Any |
+| `!Sub_Goriya_Blue` | `$03` | `$2C` (`Sprite_Goriya`) | Goriya (Blue / Teal) | Any |
+| `!Sub_Goriya_Green` | `$04` | `$2C` (`Sprite_Goriya`) | Goriya (Green) | Any |
+| `!Sub_Goriya_Sand` | `$05` | `$2C` (`Sprite_Goriya`) | Goriya (Sand) | Any |
+| `!Sub_Goriya_Gold` | `$06` | `$2C` (`Sprite_Goriya`) | Goriya (Gold) | Any |
+| `!Sub_GanonBall_Orb` | `$00` | `$46` (`Sprite_GanonBall`) | Ganon Ball (Energy Volley) | UW / Room $0000 |
+| `!Sub_GanonBall_Bat` | `$01` | `$46` (`Sprite_GanonBall`) | Ganon Ball (Fire Bat) | UW / Room $0000 |
+| `!Sub_Farore_Default` | `$00` | `$73` (`Sprite_Farore`) | Farore (Oracle of Secrets) | LW / Overworld |
+| `!Sub_Farore_DreamWisdomCaptain` | `$D1` | `$73` (`Sprite_Farore`) | Dream Actor (Wisdom Captain) | UW / Room $0051 |
+| `!Sub_Farore_DreamWisdomFarore` | `$D2` | `$73` (`Sprite_Farore`) | Dream Actor (Wisdom Farore Director) | UW / Room $0051 |
+| `!Sub_Farore_DreamPowerKing` | `$D3` | `$73` (`Sprite_Farore`) | Dream Actor (Power King) | UW / Room $0000 |
+| `!Sub_Farore_DreamPowerFarore` | `$D4` | `$73` (`Sprite_Farore`) | Dream Actor (Power Farore Director) | UW / Rooms $0000/$0051 |
+| `!Sub_Farore_DreamWisdomMan0` | `$D5` | `$73` (`Sprite_Farore`) | Dream Actor (Wisdom Fall Soldier 0-2) | UW / Room $0051 |
+| `!Sub_Farore_D8Companion` | `$D8` | `$73` (`Sprite_Farore`) | Farore (D8 Companion) | UW / D8 Rooms $0090-$00A6 |
+| `!Sub_Farore_DreamWisdomSilhouette` | `$D8` | `$73` (`Sprite_Farore`) | Dream Actor (Kydrog Silhouette) | UW / Room $0051 |
+| `!Sub_KydrogNPC_Default` | `$00` | `$7B` (`Sprite_KydrogNPC`) | Kydrog (Cutscene NPC) | Any |
+| `!Sub_KydrogNPC_GladeStalfos` | `$01` | `$7B` (`Sprite_KydrogNPC`) | Kydrog Glade Ambush Stalfos | SpecialOW / OW $80 |
+| `!Sub_KydrogNPC_GladePatrol` | `$02` | `$7B` (`Sprite_KydrogNPC`) | Kydrog Glade Patrol Stalfos | SpecialOW / OW $80 |
+| `!Sub_DekuBaba_Enemy` | `$00` | `$86` (`Sprite_DekuBaba`) | Deku Baba (Kalyxo Bush) | Any |
+| `!Sub_DekuBaba_StickDrop` | `$01` | `$86` (`Sprite_DekuStickDrop`) | Deku Stick Drop | Any |
+| `!Sub_PigMoblin_Green` | `$00` | `$9C` (`Sprite_PigMoblin`) | Pig Moblin (Green Fortress Guard) | Any |
+| `!Sub_PigMoblin_Blue` | `$01` | `$9C` (`Sprite_BlueMoblin`) | Pig Moblin (Blue Elite Captain) | Any |
+| `!Sub_DekuScrub_Withering` | `$00` | `$A0` (`Sprite_DekuScrubNPCs`) | Deku Scrub (Withering) | Any |
+| `!Sub_DekuScrub_Butler` | `$01` | `$A0` (`Sprite_DekuScrubNPCs`) | Deku Butler | Any |
+| `!Sub_DekuScrub_Princess` | `$02` | `$A0` (`Sprite_DekuScrubNPCs`) | Deku Princess | Any |
+| `!Sub_Wolfos_Auto` | `$00` | `$A9` (`Sprite_Wolfos`) | Wolfos (Auto-Detect) | Any |
+| `!Sub_Wolfos_IceRoving` | `$01` | `$A9` (`Sprite_Wolfos`) | Wolfos (Ice Roving) | Any |
+| `!Sub_Wolfos_IceAlpha` | `$02` | `$A9` (`Sprite_Wolfos`) | Wolfos (Alpha Ice Mini-Boss) | Any |
+| `!Sub_Wolfos_StdBlue` | `$03` | `$A9` (`Sprite_Wolfos`) | Wolfos (Standard Blue) | Any |
+| `!Sub_Wolfos_QuestGrey` | `$04` | `$A9` (`Sprite_Wolfos`) | Wolfos (Quest Grey) | Any |
+| `!Sub_Wolfos_IceShard` | `$80` | `$A9` (`Sprite_Wolfos`) | Wolfos Frost Shard (Projectile) | Any |
+| `!Sub_LyraSea_CheepCheep` | `$00` | `$AB` (`Sprite_CheepCheep`) | Cheep-Cheep (Lyra Sea) | Lyra Sea / D4 Water |
+| `!Sub_LyraSea_Blooper` | `$01` | `$AB` (`Sprite_Blooper`) | Blooper (Lyra Sea) | Lyra Sea / D4 Water |
+| `!Sub_Puffstool_Default` | `$00` | `$B1` (`Sprite_Puffstool`) | Puffstool | Any |
+| `!Sub_Puffstool_Spore` | `$01` | `$B1` (`Sprite_Puffstool`) | Puffstool Spore (Projectile) | Any |
+| `!Sub_NightPoe_NightOW` | `$00` | `$B4` (`Sprite_NightPoe`) | Night Poe (Nighttime OW) | Any |
+| `!Sub_NightPoe_Always` | `$01` | `$B4` (`Sprite_NightPoe`) | Night Poe (Always Active) | Any |
+| `!Sub_DungeonWeb_Horiz` | `$00` | `$B7` (`Sprite_DungeonWeb`) | Dungeon Web (Horizontal 32x16) | UW |
+| `!Sub_DungeonWeb_Vert` | `$01` | `$B7` (`Sprite_DungeonWeb`) | Dungeon Web (Vertical 16x32) | UW |
+| `!Sub_DungeonWeb_Sky` | `$02` | `$B7` (`Sprite_DungeonWeb`) | Dungeon Web (Sky 32x16) | Any |
+| `!Sub_Zora_Sea` | `$00` | `$B8` (`Sprite_SeaZora`) | Sea Zora (Kalyxo / Lyra) | LW |
+| `!Sub_Zora_EonElder` | `$01` | `$B8` (`Sprite_SeaZora`) | Eon Zora Elder | LW |
+| `!Sub_Zora_D4Protector` | `$02` | `$B8` (`Sprite_SeaZora`) | D4 Zora Protector (Room $0046) | UW / Room $0046 |
+| `!Sub_Zora_D4LivingPrincess` | `$03` | `$B8` (`Sprite_SeaZora`) | D4 Living Zora Princess (Room $0046) | UW / Room $0046 |
+| `!Sub_Zora_RefugeRiverWitness` | `$04` | `$B8` (`Sprite_SeaZora`) | D4 Refuge River Witness | UW / Room $0105 |
+| `!Sub_Zora_RefugeCaretaker` | `$05` | `$B8` (`Sprite_SeaZora`) | D4 Refuge Sea Caretaker | UW / Room $0105 |
+| `!Sub_Zora_RefugeWaterKeeper` | `$06` | `$B8` (`Sprite_SeaZora`) | D4 Refuge Sea Water Keeper | UW / Room $0105 |
+| `!Sub_DarkLink_Boss` | `$00` | `$C1` (`Sprite_DarkLink`) | Dark Link (Boss) | UW |
+| `!Sub_DarkLink_SwordChild` | `$01` | `$C1` (`Sprite_DarkLink`) | Dark Link (Sword Hitbox Child) | UW |
+| `!Sub_DarkLink_GanonShadow` | `$05` | `$C1` (`Sprite_DarkLink`) | Dark Link (Ganon Shadow Phase) | UW |
+| `!Sub_GreatFairy_VanillaFountain` | `$00` | `$C8` (`Sprite_GreatFairy`) | Green Great Fairy (Vanilla Fountain) | Rooms $008/$02C/$114-$116/$72 |
+| `!Sub_GreatFairy_Blessing` | `$01` | `$C8` (`Sprite_GreatFairy`) | Green Great Fairy (Blessing) | Any |
+| `!Sub_GreatFairy_CustomEvent` | `$02` | `$C8` (`Sprite_GreatFairy`) | Green Great Fairy (Custom Event) | Any |
+| `!Sub_ThunderGhost_Default` | `$00` | `$CD` (`Sprite_ThunderGhost`) | Thunder Ghost | Any |
+| `!Sub_ThunderGhost_BoltLeft` | `$03` | `$CD` (`Sprite_ThunderGhost`) | Thunder Ghost Bolt (Left) | Any |
+| `!Sub_ThunderGhost_BoltRight` | `$04` | `$CD` (`Sprite_ThunderGhost`) | Thunder Ghost Bolt (Right) | Any |
+| `!Sub_KydreeokHead_Left` | `$00` | `$CF` (`Sprite_KydreeokHead`) | Kydreeok Head (Left) | UW / Room $00A4 |
+| `!Sub_KydreeokHead_Right` | `$01` | `$CF` (`Sprite_KydreeokHead`) | Kydreeok Head (Right) | UW / Room $00A4 |
+| `!Sub_Vasu_Appraiser` | `$00` | `$D7` (`Sprite_Vasu`) | Vasu (Ring Appraiser) | Any |
+| `!Sub_Vasu_Error` | `$01` | `$D7` (`Sprite_Vasu`) | Error (Easter Egg NPC) | Any |
+| `!Sub_Poltergeist_Chair` | `$00` | `$EF` (`Sprite_Poltergeist`) | Poltergeist (Chair) | UW |
+| `!Sub_Poltergeist_Lantern` | `$01` | `$EF` (`Sprite_Poltergeist`) | Poltergeist (Lantern) | UW |
+| `!Sub_Poltergeist_Pot` | `$03` | `$EF` (`Sprite_Poltergeist`) | Poltergeist (Pot) | UW |
+| `!Sub_Poltergeist_AltChair1` | `$04` | `$EF` (`Sprite_Poltergeist`) | Poltergeist (Alt Chair 1) | UW |
+| `!Sub_Poltergeist_AltChair2` | `$05` | `$EF` (`Sprite_Poltergeist`) | Poltergeist (Alt Chair 2) | UW |
+| `!Sub_Poltergeist_Plate` | `$06` | `$EF` (`Sprite_Poltergeist`) | Poltergeist (Plate) | UW |
+| `!Sub_Poltergeist_Block` | `$08` | `$EF` (`Sprite_Poltergeist`) | Poltergeist (Block) | UW |
+| `!Sub_Poltergeist_Pillar` | `$09` | `$EF` (`Sprite_Poltergeist`) | Poltergeist (Pillar) | UW |
+| `!Sub_Poltergeist_Barrel` | `$0A` | `$EF` (`Sprite_Poltergeist`) | Poltergeist (Barrel) | UW |
+| `!Sub_Poltergeist_Vase` | `$0B` | `$EF` (`Sprite_Poltergeist`) | Poltergeist (Small Vase) | UW |
+| `!Sub_Poltergeist_WindowRight` | `$0C` | `$EF` (`Sprite_Poltergeist`) | Poltergeist (Right Wall Window) | UW |
+| `!Sub_Poltergeist_WindowLeft` | `$0D` | `$EF` (`Sprite_Poltergeist`) | Poltergeist (Left Wall Window) | UW |
+| `!Sub_Poltergeist_PictureFrame` | `$10` | `$EF` (`Sprite_Poltergeist`) | Poltergeist (Picture Frame) | UW |
+| `!Sub_Poltergeist_Axe` | `$11` | `$EF` (`Sprite_Poltergeist`) | Poltergeist (Axe) | UW |
+| `!Sub_Poltergeist_Knife` | `$12` | `$EF` (`Sprite_Poltergeist`) | Poltergeist (Knife) | UW |
+| `!Sub_Poltergeist_Fork` | `$13` | `$EF` (`Sprite_Poltergeist`) | Poltergeist (Fork) | UW |
+| `!Sub_Poltergeist_Bed` | `$14` | `$EF` (`Sprite_Poltergeist`) | Poltergeist (Bed) | UW |
+| `!Sub_Poltergeist_ShutterDoor` | `$15` | `$EF` (`Sprite_Poltergeist`) | Poltergeist (Shutter Door) | UW |
+| `!Sub_Mermaid_Default` | `$00` | `$F0` (`Sprite_Mermaid`) | Mermaid | Any |
+| `!Sub_Mermaid_Maple` | `$01` | `$F0` (`Sprite_Maple`) | Maple | Any |
+| `!Sub_Mermaid_Librarian` | `$02` | `$F0` (`Sprite_Librarian`) | Librarian | Any |
+| `!Sub_Korok_Makar` | `$00` | `$F1` (`Sprite_Korok`) | Korok (Makar) | Any |
+| `!Sub_Korok_Hollo` | `$01` | `$F1` (`Sprite_Korok`) | Korok (Hollo) | Any |
+| `!Sub_Korok_Rown` | `$02` | `$F1` (`Sprite_Korok`) | Korok (Rown) | Any |
+| `!Sub_Goron_Guard` | `$00` | `$F2` (`Sprite_Goron`) | Goron (Kalyxo Guard) | LW |
+| `!Sub_Goron_Punching` | `$02` | `$F2` (`Sprite_Goron`) | Goron (MC Punching) | Any |
+
+## Yaze & Tooling Integration
+
+- **Single Source of Truth:** `Sprites/registry.csv` (12 columns; first 6 columns preserve 100% compatibility with Yaze's `ResourceLabelProvider::ImportOracleSpriteRegistry` and existing test suites).
+- **ASM Equates:** `Sprites/sprite_registry_ids.asm` emits base `Sprite_* = $XX` IDs and `!Sub_* = $XX` subtype constants.
+- **Machine Catalog:** `Data/sprite_catalog.json` provides structured ID/subtype/world/room metadata plus `yaze_labels_sprite` (decimal keys for `project.yaze` `[labels_sprite]`) and `oracle_resource_labels_sprite` (`0xXX` keys for `Docs/Dev/Planning/oracle_resource_labels.json`).
+- **Read-Only Yaze Label Preview / Diff:**
+  ```bash
+  python3 Scripts/Generate/generate_sprite_registry.py --emit-yaze-labels
+  python3 Scripts/Generate/generate_sprite_registry.py --emit-yaze-labels --yaze-project /path/to/Oracle-of-Secrets.yazeproj/project.yaze
+  ```

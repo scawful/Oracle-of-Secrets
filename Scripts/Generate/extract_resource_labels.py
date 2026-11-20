@@ -56,9 +56,20 @@ def extract_room_labels(root: Path) -> dict:
 
 def extract_sprite_labels(root: Path) -> dict:
     """
-    Parse sprite_registry_ids.asm for ID assignments,
-    then clean up names to human-readable form.
+    Prefer Data/sprite_catalog.json (generated from Sprites/registry.csv) for rich
+    human-readable sprite + subtype labels; fall back to Sprites/sprite_registry_ids.asm.
     """
+    catalog_path = root / "Data" / "sprite_catalog.json"
+    if catalog_path.exists():
+        try:
+            with open(catalog_path, encoding="utf-8") as f:
+                catalog = json.load(f)
+            catalog_labels = catalog.get("oracle_resource_labels_sprite")
+            if isinstance(catalog_labels, dict) and catalog_labels:
+                return dict(catalog_labels)
+        except Exception as exc:
+            print(f"  WARN: failed to read {catalog_path}: {exc}", file=sys.stderr)
+
     registry_path = root / "Sprites" / "sprite_registry_ids.asm"
     labels = {}
 
