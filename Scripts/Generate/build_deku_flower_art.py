@@ -62,82 +62,134 @@ SP1_PREVIEW_RGB: dict[int, tuple[int, int, int, int]] = {
     12: (230, 115, 115, 255),
 }
 
-# Open Majora's Mask 32x32 Deku Flower Launch Pad (left 16x32 half; right half is H-flipped)
-# V3 polish: radial golden petal veins, sunlit highlights, detailed emerald leaf midribs,
-# coral-pink scalloped ruffles, and warm amber depth rim around the dark oval burrow pit.
-MM_OPEN_LEFT: list[str] = [
-    "...........kkkkk",  # 00 top-center petal crest
-    ".........kkprppw",  # 01 coral-pink ruffle + specular
-    "........kppwwywy",  # 02 sunlit highlight arc
-    "....kkkkkpwyyyyo",  # 03 emerald upper-left sepal + golden petal vein
-    "...klglgkpyyyyoy",  # 04 leaf midrib vein + bright yellow petal
-    "..kglgggkkyyyoyy",  # 05
-    "..kgglggkkyyooyt",  # 06 shaded inner vein + funnel lip
-    ".kkgglgk.kkyooty",  # 07
-    "kkprpk.kkkyottyt",  # 08 upper-side petal + funnel rim
-    "kppwwkkppyyotkkk",  # 09
-    "kpwyywypyyyokBBB",  # 10 sunlit upper-side petal + oval dark burrow
-    "kpwyyyyyooookBBB",  # 11 radial amber petal fold
-    "kpyyyyyyooookBBB",  # 12
-    "krpyyyyoootkkBBB",  # 13
-    "kpryyyoootkkkBBB",  # 14
-    ".krryyyoootkkBBB",  # 15
-    ".kkryyyoootkkBBB",  # 16 burrow ends cleanly
-    "..kkkyyyooootkkk",  # 17 warm ochre lower burrow lip
-    "..klgkkyyoootyoy",  # 18 lower-side emerald sepal peeks cleanly
-    ".kglgkppyyooyyoy",  # 19 lower-left petal curves out with radial vein
-    ".kgglkppwyyyyyoy",  # 20
-    ".kgglkpyywwyyyoo",  # 21 crisp sunlit highlight + fold
-    "..kggkpyyyyyyook",  # 22
-    "..kkkppyyyooookk",  # 23
-    "...kppwyyyoookgg",  # 24 lower grounded emerald sepal with midrib!
-    "...kpryyoookkggl",  # 25
-    "....kpryoookgglg",  # 26
-    "....kkrrokkgglgg",  # 27
-    ".....kkrrkgglggk",  # 28
-    ".......kkkggggk.",  # 29
-    ".........kkggkk.",  # 30
-    "..........kkkk..",  # 31
+# STATIC 32x32 Pointed Emerald Leaf Calyx (left 16x32 half; right half is H-flipped).
+# Shared BYTE-FOR-BYTE between Open Pad and Bundled Bud so the leaves underneath NEVER
+# move when the flower petals bundle up; instead, much more of the pointy green leaf
+# star is revealed around the tightly closed central bud!
+MM_LEAF_BASE_LEFT: list[str] = [
+    "................",  # 00
+    ".....kk.........",  # 01 sharp upper-diagonal leaf tip!
+    "....klgk........",  # 02
+    "....kgglk.......",  # 03
+    "...kggglgk......",  # 04 pointed upper-left emerald leaf w/ midrib
+    "...kgglgggk.....",  # 05
+    "...kglgggggk....",  # 06
+    "....kgggggggk...",  # 07
+    "....kggggggggkk.",  # 08
+    ".....kgggggggggg",  # 09 wide flat emerald calyx (seamless center!)
+    ".....kgglggggggg",  # 10
+    "....kggglggggggg",  # 11
+    "...kgggglggggggg",  # 12
+    "..kggggglggggggg",  # 13
+    ".kgggggglggggggg",  # 14
+    "kglggggggggggggg",  # 15 sharp lower-left flaring leaf spine
+    "klgggggggggggggg",  # 16
+    ".kggggglgggggggg",  # 17
+    "..kggglggggggggg",  # 18
+    "...kklgggggggggg",  # 19
+    "....kggggggggggg",  # 20
+    "...kgggggggggggg",  # 21 lower-left sharp leaf lobe!
+    "..kggglggggggggg",  # 22
+    "..kgglgggggggggg",  # 23
+    ".kgglggggggggggl",  # 24 center bottom leaf midrib starts cleanly!
+    ".klggggggggggggl",  # 25 sharp lower-left point + bottom center point!
+    "..kgggkggggggggl",  # 26
+    "...kkk.kgggggggl",  # 27 bottom-center sharp pointed leaf!
+    "........kggggggl",  # 28
+    ".........kgggggl",  # 29
+    "..........kggggl",  # 30
+    "...........kkkkk",  # 31 crisp sharp bottom leaf point!
 ]
 
-# Burrowed / Coiled Majora's Mask 32x32 Deku Flower Bud (left 16x32 half; right half is H-flipped)
-# V3.2 polish: outer emerald leaves stay flat & down in the exact Open Pad ground footprint;
-# the 5 golden-pink petals fold inward over the burrow into a compact, layered closed rosette
-# (crisp golden-yellow petals with coral-pink tips and delicate fold seams, no large orange mass).
-MM_COILED_LEFT: list[str] = [
+
+def _overlay_art(base: list[str], overlay: list[str]) -> list[str]:
+    """Composite non-transparent ('.' = keep base) overlay pixels onto static leaf base."""
+    assert len(base) == 32 and len(overlay) == 32
+    out: list[str] = []
+    for br, orow in zip(base, overlay):
+        assert len(br) == 16 and len(orow) == 16
+        out.append("".join(bc if oc == "." else oc for bc, oc in zip(br, orow)))
+    return out
+
+
+# Open Majora's Mask 32x32 Deku Flower Petals (composited over static MM_LEAF_BASE_LEFT):
+# Five crisp, SHARP-POINTED star petals (golden-yellow body + coral-pink pointed tips,
+# NOT bulbous circles!) radiating around the warm ochre collar and smooth oval burrow pit.
+MM_OPEN_PETALS_LEFT: list[str] = [
+    "..............kk",  # 00 sharp top petal point!
+    ".............kpp",  # 01
+    "............kprw",  # 02 pointed coral-pink tip
+    "...........kpwyw",  # 03
+    "..........kpwyyy",  # 04 sleek tapered top petal
+    "..........kpyyyo",  # 05
+    ".........kpyyyoy",  # 06
+    ".........kpyyooy",  # 07
+    "........kkyyooty",  # 08
+    "..kk....kpyottyt",  # 09 sharp upper-side petal tip starts!
+    ".kppkk..kpyotkkk",  # 10
+    "kprwwpkkpyyoktBB",  # 11 rounded oval dark burrow opening!
+    "kpwyyyyypyyokBBB",  # 12
+    ".kpwyyyyyoookBBB",  # 13
+    "..kpyyyyyoookBBB",  # 14
+    "...kpyyyoootkBBB",  # 15
+    "....kkyyoootktBB",  # 16 rounded oval burrow bottom
+    "......kkyoootkkk",  # 17 warm ochre lower burrow lip
+    "......kpyoottyoy",  # 18
+    ".....kpyyoooyyoy",  # 19 sleek pointed lower-diagonal petal
+    "....kpyyywyyyooy",  # 20
+    "...kppwyyyyyyook",  # 21
+    "..kppwyyyyooook.",  # 22
+    "..kpryyyyoook...",  # 23
+    ".kprwyyoook.....",  # 24 sharp lower-diagonal petal point!
+    ".kprryook.......",  # 25
+    "..kkrkk.........",  # 26
+    "...kk...........",  # 27 (bottom-center sharp green leaf shows clearly below!)
+    "................",  # 28
+    "................",  # 29
+    "................",  # 30
+    "................",  # 31
+]
+
+# Burrowed / Bundled Majora's Mask 32x32 Deku Flower Bud (composited over EXACT SAME
+# static MM_LEAF_BASE_LEFT!): petals fold tightly inward into a sharp pointed compact bud
+# over the burrow, revealing the full static pointed emerald leaf star underneath!
+MM_COILED_PETALS_LEFT: list[str] = [
     "................",  # 00
     "................",  # 01
     "................",  # 02
     "................",  # 03
-    "....kkkk........",  # 04 upper-left flat emerald sepal (stays down!)
-    "...klglgk...kkkk",  # 05 top folded petal rim
-    "..kglgggkkkppwwp",  # 06 coral-pink ruffle + sunlit highlight
-    "..kgglggkpwwyyyy",  # 07
-    "...kkggkpyyywyoy",  # 08 compact folded golden-yellow petals
-    ".....kkpyyyyoyyo",  # 09
-    "....kppwyyyoyyyo",  # 10 folded side petal curving inward to center
-    "...kppwyyyyoyykk",  # 11
-    "...kpwyyyyooykpp",  # 12 neat inner petal crown meeting at center!
-    "...kpyyyyyookpww",  # 13
-    "...krpyyyoookpyy",  # 14
-    "....kryyyoookyoy",  # 15
-    "....kkryyoooyyoy",  # 16
-    "...kllkkyyoooyyy",  # 17 lower-side emerald sepal stays flat & down!
-    "..klggkpyyyyoyyo",  # 18
-    "..kgglkpyyywyyoo",  # 19 lower folded petal curving cleanly down
-    "..kgglkpryyyyook",  # 20
-    "...kggkkrryyoook",  # 21
-    "...kkggkkrroookk",  # 22
-    "....kkggkkrrkkgg",  # 23 bottom grounded emerald sepal matches Open Pad!
-    ".....kkggkkkgglg",  # 24
-    ".......kkkkgglgg",  # 25
-    ".........kgglggg",  # 26
-    ".........kgglggk",  # 27
-    "..........kggggk",  # 28
-    "..........kkggkk",  # 29
-    "...........kkkk.",  # 30
+    "................",  # 04
+    "..............kk",  # 05 sharp pointed closed bud apex!
+    ".............kpp",  # 06
+    "............kprw",  # 07
+    "...........kpwyw",  # 08 tight tapered pointed tulip bud
+    "..........kpwyyy",  # 09
+    ".........kppyyoy",  # 10 vertical folded pointed petal creases
+    "........kprwyyoy",  # 11
+    "........kpwyyoyy",  # 12
+    "........kpyyyoyw",  # 13 crisp folded golden-pink bud body
+    "........kpyyyoyy",  # 14
+    "........krpyyoyy",  # 15
+    ".........krpyoyo",  # 16
+    ".........kkrpyyo",  # 17
+    "..........kkpyoo",  # 18
+    "...........kkrok",  # 19 compact tapered bud base (exposes full static leaf star!)
+    "............kkkk",  # 20
+    "................",  # 21
+    "................",  # 22
+    "................",  # 23
+    "................",  # 24
+    "................",  # 25
+    "................",  # 26
+    "................",  # 27
+    "................",  # 28
+    "................",  # 29
+    "................",  # 30
     "................",  # 31
 ]
+
+MM_OPEN_LEFT: list[str] = _overlay_art(MM_LEAF_BASE_LEFT, MM_OPEN_PETALS_LEFT)
+MM_COILED_LEFT: list[str] = _overlay_art(MM_LEAF_BASE_LEFT, MM_COILED_PETALS_LEFT)
 
 
 def _encode_8x8_4bpp(grid: list[list[int]], ox: int, oy: int) -> bytes:
