@@ -110,11 +110,36 @@ class SceneIntentToolsTest(unittest.TestCase):
         self.assertEqual(c_se["quadrant"], "SE")
 
         # Entrance E49 enters West Wing; SE has no entrance from E49.
-        e49_comp = P.map_point_to_component(comps, 120, 464)
-        e4a_comp = P.map_point_to_component(comps, 376, 464)
+        e49_comp, _, _ = P.locate_entrance(comps, 120, 464)
+        e4a_comp, _, _ = P.locate_entrance(comps, 376, 464)
         self.assertEqual(e49_comp, c_main["component_id"])
         self.assertEqual(e4a_comp, c_se["component_id"])
         self.assertNotEqual(e49_comp, e4a_comp)
+
+    def test_entrance_on_dividing_wall_is_not_assigned_to_either_floor(self):
+        grid = [[0x01] * 64 for _ in range(64)]
+        for y in range(8, 12):
+            grid[y][5:9] = [0] * 4
+            grid[y][10:14] = [0] * 4
+        opts = dict(labels={}, ledger_map={}, ow_reports_by_id={}, staged_rom=None,
+                    z3ed_bin=None, z3ed_cmds=set(), injected_grid=grid)
+        on_wall = {"entrance": 1, "x": 76, "y": 76}
+        room = P.analyze_room(b"", 1, **opts, injected_entrances=[on_wall])
+        entrance = room["entrances_mapped"][0]
+        self.assertIsNone(entrance["component_id"])
+        self.assertEqual(entrance["nearby_component_ids"], [0, 1])
+        self.assertEqual(entrance["nearest_tile_center_px"], 8)
+        self.assertEqual(P.entrance_component_label(entrance), "unassigned (C0, C1 at 8px)")
+        self.assertEqual(room["partition_flags"], [])
+        self.assertEqual([c["entrances"] for c in room["subroom_components"]], [[], []])
+
+        on_floor = {"entrance": 2, "x": 68, "y": 76}
+        room = P.analyze_room(b"", 1, **opts, injected_entrances=[on_floor, on_wall])
+        self.assertEqual(room["partition_flags"], [])
+        self.assertEqual([c["entrances"] for c in room["subroom_components"]], [["0x02"], []])
+        comps = P.partition_room_grid(grid)
+        self.assertEqual(P.locate_entrance(comps, 73, 76), (None, [0], 5))
+        self.assertEqual(P.locate_entrance(comps, 0, 0), (None, [], None))
 
     def test_exterior_building_footprint(self):
         # 32x32 OW map on parent 0x00: house tiles around local (10, 6..8).

@@ -137,7 +137,7 @@ def run_static_gates(
     require_symbols: bool = False,
     repo_root: Path = ROOT,
 ) -> tuple[bool, list[dict[str, Any]]]:
-    """Run all 6 static release gates and return (all_passed, results)."""
+    """Run all 7 static release gates and return (all_passed, results)."""
     py = sys.executable
     gates_spec: list[tuple[str, list[str] | None, str]] = []
 
@@ -147,10 +147,17 @@ def run_static_gates(
             [py, str(repo_root / "Scripts/Build/check_zscream_overlap.py"), "--symbols", str(symbols_path)],
             "",
         ))
+        gates_spec.append((
+            "bank_overlap",
+            [py, str(repo_root / "Scripts/Build/check_bank_overlap.py"), "--symbols", str(symbols_path)],
+            "",
+        ))
     elif require_symbols:
         gates_spec.append(("zscream_overlap", None, "Required .sym file missing"))
+        gates_spec.append(("bank_overlap", None, "Required .sym file missing"))
     else:
         gates_spec.append(("zscream_overlap", None, "No sibling .sym file provided; skipped"))
+        gates_spec.append(("bank_overlap", None, "No sibling .sym file provided; skipped"))
 
     gates_spec.extend([
         (
@@ -539,7 +546,7 @@ def main(argv: list[str] | None = None) -> int:
         help="Path to canonical vanilla US ALTTP 1.0 .sfc",
     )
     ap.add_argument("--rom", type=Path, help="Optional already-built rev5 ROM (skips isolated build)")
-    ap.add_argument("--symbols", type=Path, help="Optional .sym file for check_zscream_overlap.py")
+    ap.add_argument("--symbols", type=Path, help="Optional .sym file for check_zscream_overlap.py and check_bank_overlap.py")
     ap.add_argument("--project", type=Path, default=DEFAULT_YAZE_PROJECT, help="Path to .yazeproj/project.yaze")
     ap.add_argument("--version", type=int, default=168, help="Numeric ROM version (default: 168)")
     ap.add_argument("--enable", default=DEFAULT_BETA_ENABLE_FLAGS, help="CSV feature flags to enable")

@@ -56,6 +56,7 @@ class BuildPipelineReceiptTest(unittest.TestCase):
                    'import pathlib,sys\npathlib.Path(sys.argv[sys.argv.index("-o")+1]).write_text("fixture label")\n')
         self.write('Scripts/Generate/gen_wall_profiles.py', 'import sys\nsys.exit(0)\n')
         self.write('Scripts/Build/check_zscream_overlap.py', 'import sys\nsys.exit(0)\n')
+        self.write('Scripts/Build/check_bank_overlap.py', 'import sys\nsys.exit(0)\n')
         self.write('Scripts/Build/check_overlay_tile16.py', 'import sys\nsys.exit(0)\n')
         self.assembler = self.write('tools/fake-asar', f'#!{sys.executable}\n' + '''import json,hashlib,os,pathlib,sys
 sys.exit(int(os.environ['FIXTURE_ASM_EXIT'])) if os.getenv('FIXTURE_ASM_EXIT') else None
@@ -522,6 +523,17 @@ if '--constants' in args:
                 self.assertNotEqual(self.build().returncode, 0)
                 self.assertEqual(self.check('hooks')['status'], 'failed')
                 self.assertNotIn('manifest', self.receipt['artifacts'])
+
+    def test_bank_overlap_failure_fails_build_and_rolls_back(self):
+        output = self.write('Roms/oos999x.sfc', 'previous candidate')
+        self.write('Scripts/Build/check_bank_overlap.py', 'import sys\nsys.exit(5)\n')
+        result = self.build()
+        self.assertEqual(result.returncode, 5, result.stderr)
+        check = self.check('bank_overlap')
+        self.assertTrue(check['required'])
+        self.assertEqual(check['status'], 'failed')
+        self.assertEqual(output.read_text(), 'previous candidate')
+        self.assertEqual(self.check('output_rollback')['status'], 'passed')
 
 
 if __name__ == '__main__':

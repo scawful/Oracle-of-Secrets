@@ -87,6 +87,37 @@ class DungeonLayoutPreflight(unittest.TestCase):
         self.assertEqual(result["checked"]["owner_expectations"], 4)
         self.assertIn("not room approval", result["scope"])
 
+    def test_same_family_wall_moved_over_protected_contact(self):
+        path = FIXTURES / "oracle25_closed_walls.json"
+        contact = {"name": "north wall start", "bg": 0, "x": 13, "y": 25,
+                   "allowed_object_ids": [0x003], "allowed_object_indices": [44]}
+        plan = contract(path)
+        plan.update(room_id=0x25, owner_expectations=[contact])
+        self.assertEqual(self.run_check(plan, path)["status"], "PASS")
+
+        data = json.loads(path.read_text())
+        self.move_wall(next(c for c in data["cases"] if c["object_index"] == 45), -32, 0)
+        path = self.save("overlapping-walls.json", data)
+        plan["provenance"]["candidate_trace_sha256"] = sha(path)
+        result = self.run_check(plan, path)
+        self.assertEqual(result["status"], "BLOCKED")
+        error, = result["errors"]
+        self.assertEqual((error["code"], error["allowed_object_indices"], error["actual"]["object_index"]),
+                         ("WRONG_FINAL_OWNER", [44], 45))
+        contact["allowed_object_indices"] = [44, 45]
+        self.assertEqual(self.run_check(plan, path)["status"], "PASS")
+        contact["allowed_object_ids"] = [0x004]
+        self.assertEqual(self.run_check(plan, path)["status"], "BLOCKED")
+
+    def test_bad_owner_index_lists_are_rejected(self):
+        path = FIXTURES / "v11_good.json"
+        for invalid in ([], [84, 84], [True], 84):
+            with self.subTest(invalid=invalid):
+                plan = contract(path)
+                plan["owner_expectations"][0]["allowed_object_indices"] = invalid
+                with self.assertRaisesRegex(preflight.InputError, "allowed_object_indices"):
+                    self.run_check(plan, path)
+
     def test_trace_json_order_does_not_replace_native_pass_order(self):
         original = FIXTURES / "v10_bad.json"
         data = json.loads(original.read_text())

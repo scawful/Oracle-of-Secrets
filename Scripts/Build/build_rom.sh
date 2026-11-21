@@ -14,7 +14,7 @@ usage() {
   echo "  --persist-flags   Keep the generated Config/feature_flags.asm (otherwise it is restored after build)." >&2
   echo "  --experimental-page-tile16  Explicit revision5 semantic Build; requires the selected Yaze project and managed export." >&2
   echo "Verification: OOS_REQUIRE_CHECKS=analysis,smoke,... requires named checks even when skipped/unavailable." >&2
-  echo "  Names: flags,menu,overlap,hooks,sprites,analysis,smoke,annotations." >&2
+  echo "  Names: flags,menu,overlap,bank_overlap,hooks,sprites,analysis,smoke,annotations." >&2
   echo "  OOS_ANALYZER=<path> selects an analyzer; OOS_TEST_SOCKET=<owned socket> enables exact-ROM current-state smoke." >&2
   echo "  Receipt: Roms/oos<version>x.build.json (override OOS_BUILD_RECEIPT)." >&2
   echo "  OOS_MANIFEST_OUTPUT selects only Roms/oos<version>x.manifest.json; default Roms/hack_manifest.json." >&2
@@ -624,8 +624,10 @@ fi
 # Run ZScream overlap check
 if [[ $emit_symbols -eq 1 ]]; then
   run_check overlap 1 python3 "$repo_root/Scripts/Build/check_zscream_overlap.py" --symbols "$symbols_path"
+  run_check bank_overlap 1 python3 "$repo_root/Scripts/Build/check_bank_overlap.py" --symbols "$symbols_path"
 else
   omit_check overlap skipped "$(check_required overlap 0)" "--no-symbols requested; no fresh emission map"
+  omit_check bank_overlap skipped "$(check_required bank_overlap 0)" "--no-symbols requested; no fresh emission map"
 fi
 
 # Generate annotations.json if requested (ASM @watch/@assert tags)

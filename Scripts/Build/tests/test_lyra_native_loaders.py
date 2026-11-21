@@ -213,6 +213,38 @@ class Revision3DirectoryEncodingTest(unittest.TestCase):
         image[N.DIRECTORY_PC:N.DIRECTORY_PC + N.DIRECTORY_SIZE] = directory
         return bytes(image)
 
+    def test_tile16_allocator_keeps_tail_placements_after_runtime_hooks(self):
+        import check_tile16_pins as pins
+
+        image = bytearray(self.image)
+        families = {f.name: f for f in N.current_table_layout(N.TABLE_BASE)}
+        # Only page $BF references Map32 #1, whose top-left Tile16 is $123.
+        for name, address, value in (('map32_high', 0x488000, 0),
+                                     ('map32_low', 0x488004, 1)):
+            pos = N.pc(families[name].snes) + 3 * 0xBF
+            image[pos:pos + 3] = address.to_bytes(3, 'little')
+            pos = N.pc(address)
+            image[pos:pos + 4] = bytes([0xE4, 0xFF, value, 0xFF])  # LZ2 fill 256
+        top_left = N.pc(N.CURRENT_DICTIONARIES[401])
+        image[top_left + 1] = 0x23
+        image[top_left + 4] = 0x01
+        self.image = bytes(image)
+        compiled = bytearray(self.installed_image())
+        compiled[N.pc(N.TILE16_LONG_READERS[0][0]) - 1] = 0x22  # compiled JSL
+        capacity, usage = pins.decode_all_maps_usage(bytes(compiled))
+        self.assertEqual(capacity, 192)
+        self.assertEqual(usage[0x123]['maps'], {0xBF})
+        self.assertEqual(usage[0x123]['total'], 256)
+
+    def test_tile16_allocator_distinguishes_ordinary_and_damaged_directories(self):
+        import check_tile16_pins as pins
+
+        self.assertEqual(pins._native_table_addresses(self.image), (160, {}))
+        damaged = bytearray(self.installed_image())
+        damaged[N.DIRECTORY_PC + 28] ^= 1
+        with self.assertRaisesRegex(ValueError, 'directory CRC differs'):
+            pins.find_free_ranges(bytes(damaged), min_run=1)
+
     def test_read_and_constants_never_emit_authored_payload(self):
         image = self.installed_image()
         capacity, bank, records = N.read_revision3_directory(image)
