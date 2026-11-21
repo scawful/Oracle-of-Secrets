@@ -223,6 +223,41 @@ class SceneIntentToolsTest(unittest.TestCase):
         statuses = [q["status"] for q in res["quadrants"]]
         self.assertEqual(statuses, ["target_reused", "vanilla_reusable", "marginal_new", "intra_deduped"])
 
+    def test_room_packet_quotes_exact_decision_lines_and_distinguishes_sprite_ids(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "knowledge" / "planning" / "decisions.org"
+            source.parent.mkdir(parents=True)
+            ruling = '  2. Room $2A: Keep the "Wait here" marker.  Preserve its spacing.'
+            follow_up = "  Question: Can room 0x002a use the other door?"
+            parenthesized = "  Boss Room ($2A) has a north entrance."
+            code_span = "  Room `$2A` uses the timber set."
+            source.write_text("\n".join([
+                "* DECIDED Enemy behavior", "  Boss ($2A) uses sprite $2A in room $61.",
+                "* DECIDED Cabin route", "  Old summary." * 30, ruling,
+                "* OPEN Second entrance", follow_up, parenthesized, code_span,
+            ]), encoding="utf-8")
+            rom = root / "fixture.sfc"
+            rom.write_bytes(b"")
+            with patch.object(P, "_ledger_summary_for_sheets", return_value={}):
+                packet = P.build_preflight_packet(
+                    rom_path=rom, ow_ids=[], room_ids=[0x2A], afs_root=root,
+                    proposals_dirs=[], repo_root=root, z3ed_bin=None, offline=True,
+                    max_rare=2, out_dir=None,
+                )
+            cabin, entrance, enemy = packet["intent"]["decisions"]
+            self.assertNotIn(ruling, cabin["excerpt"])
+            self.assertEqual(cabin["matched_room_lines"], [{"line": 5, "text": ruling}])
+            self.assertEqual(entrance["matched_room_lines"], [
+                {"line": 7, "text": follow_up}, {"line": 8, "text": parenthesized},
+                {"line": 9, "text": code_span},
+            ])
+            self.assertNotIn("matched_room_lines", enemy)
+            markdown = P.render_markdown_packet(packet)
+            self.assertIn(f"[decisions.org:5](<{source.resolve()}:5>) {ruling}", markdown)
+            self.assertIn(f"[decisions.org:7](<{source.resolve()}:7>) {follow_up}", markdown)
+            self.assertIn("Related text match · [DECIDED] Enemy behavior", markdown)
+
     def test_intent_collectors_and_blast_radius(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

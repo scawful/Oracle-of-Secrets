@@ -133,11 +133,22 @@ def _area_search_tokens(ow_ids: list[int], room_ids: list[int],
     return compiled, list(dict.fromkeys(human_terms))
 
 
-def collect_decisions(afs_root: Path, patterns: list[re.Pattern[str]]) -> list[dict[str, Any]]:
+def collect_decisions(afs_root: Path, patterns: list[re.Pattern[str]], *,
+                      room_ids: list[int] | None = None) -> list[dict[str, Any]]:
     """Extract matching DECIDED/OPEN rulings from decisions.org."""
     dec_path = afs_root / "knowledge" / "planning" / "decisions.org"
-    if not dec_path.is_file() or not patterns:
+    if not dec_path.is_file() or not (patterns or room_ids):
         return []
+    # Bare hex values are also used for sprites, bosses, maps and graphics.
+    # Keep those search results as context. Quote lines as room evidence only
+    # when the prose actually identifies the room or places something in it.
+    room_reference = None
+    if room_ids:
+        ids = "|".join(f"{rid:X}" for rid in room_ids)
+        room_reference = re.compile(
+            rf"\b(?:rooms?(?:\s+ID)?\s*[:#]?\s*|(?:chest|door|switch|shutter)\s+in\s+)"
+            rf"(?:\(\s*)?`?(?:\$|0x)0*(?:{ids})\b", re.IGNORECASE,
+        )
     lines = dec_path.read_text(encoding="utf-8", errors="replace").splitlines()
     sections: list[tuple[int, str, list[str]]] = []
     cur_start, cur_head, cur_body = 0, "", []
@@ -155,7 +166,14 @@ def collect_decisions(afs_root: Path, patterns: list[re.Pattern[str]]) -> list[d
     for ln, head, body in sections:
         text = head + "\n" + "\n".join(body)
         hits = sum(1 for p in patterns if p.search(text))
-        if hits == 0:
+        room_lines = []
+        if room_reference:
+            room_lines = [
+                {"line": number, "text": line}
+                for number, line in enumerate([head, *body], ln)
+                if room_reference.search(line)
+            ]
+        if not (hits or room_lines):
             continue
         status = "DECIDED" if head.startswith("* DECIDED") else ("OPEN" if head.startswith("* OPEN") else "OTHER")
         doc_ref = ""
@@ -176,8 +194,11 @@ def collect_decisions(afs_root: Path, patterns: list[re.Pattern[str]]) -> list[d
             "match_score": hits,
             "excerpt": " ".join(summary_lines)[:260],
         })
-    matches.sort(key=lambda m: (m["status"] != "DECIDED", -m["match_score"], m["line"]))
-    return matches[:25]
+        if room_lines:
+            matches[-1].update(source=str(dec_path.resolve()), matched_room_lines=room_lines)
+    matches.sort(key=lambda m: (not m.get("matched_room_lines"), m["status"] != "DECIDED",
+                                -m["match_score"], m["line"]))
+    return [m for index, m in enumerate(matches) if index < 25 or m.get("matched_room_lines")]
 
 
 def collect_design_proposals(proposals_dirs: list[Path],
@@ -1179,7 +1200,7 @@ def build_preflight_packet(
     all_ent_ids = sorted(set(all_ent_ids))
 
     patterns, human_terms = _area_search_tokens(ow_ids, room_ids, labels, all_ent_ids)
-    decisions = collect_decisions(afs_root, patterns)
+    decisions = collect_decisions(afs_root, patterns, room_ids=room_ids if not ow_ids else None)
     proposals = collect_design_proposals(proposals_dirs, patterns, ow_ids)
     asm_hooks = collect_asm_overlays_and_hooks(repo_root, ow_ids, room_ids)
     messages = collect_message_refs(repo_root, patterns, area_msg_ids)
@@ -1230,8 +1251,17 @@ def render_markdown_packet(pkt: dict[str, Any]) -> str:
             lines.append(f"  - `{dp['path']}` — {dp['title']}")
     if pkt["intent"]["decisions"]:
         lines.append(f"- Matched decisions.org entries ({len(pkt['intent']['decisions'])}):")
-        for d in pkt["intent"]["decisions"][:10]:
-            lines.append(f"  - [{d['status']}] {d['heading']} (L{d['line']})")
+        room_only = bool(pkt["targets"]["rooms"]) and not pkt["targets"]["overworld_areas"]
+        for index, d in enumerate(pkt["intent"]["decisions"]):
+            room_lines = d.get("matched_room_lines", [])
+            if index >= 10 and not room_lines:
+                continue
+            label = "Related text match · " if room_only and not room_lines else ""
+            heading = d["heading"].removeprefix(d["status"] + " ")
+            lines.append(f"  - {label}[{d['status']}] {heading} (L{d['line']})")
+            for match in room_lines:
+                number = match["line"]
+                lines.append(f"    - [decisions.org:{number}](<{d['source']}:{number}>) {match['text']}")
     if pkt["intent"]["asm_overlays_and_hooks"]["asm_hooks"]:
         lines.append("- ASM area/room hooks:")
         for h in pkt["intent"]["asm_overlays_and_hooks"]["asm_hooks"][:8]:
