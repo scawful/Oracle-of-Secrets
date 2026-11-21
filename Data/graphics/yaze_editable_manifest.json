@@ -1205,6 +1205,61 @@
       "category": "npcs"
     },
     {
+      "id": "mm_deku_cast",
+      "label": "MM Deku Royal Cast ($A0 Sub 3-5: Deku King 24x32, Palace Guard, Swamp Explorer)",
+      "compiled_4bpp": "Data/graphics/npcs/mm_deku_cast.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/npcs/mm_deku_cast_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/mm_deku_cast_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/mm_deku_cast_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_mm_deku_cast_art.py",
+      "palette_spec": {
+        "primary": "mm_deku_cast",
+        "label": "MM Deku Cast SP-6 (15-color Day/Night Synced, attr $2D / $6D H-flip)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "block_map",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 1 CHR $40-$7F ($5400-$57FF): Deku King 24x32 (F0/F1) + Palace Guard + Swamp Explorer"
+          }
+        ],
+        "blocks": [
+          { "name": "king_tl_f0", "src_offset": 0, "sheet_x": 0, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary" },
+          { "name": "king_tr_scepter_f0_f1", "src_offset": 128, "sheet_x": 16, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary" },
+          { "name": "guard_down_top", "src_offset": 256, "sheet_x": 32, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary" },
+          { "name": "guard_up_top", "src_offset": 384, "sheet_x": 48, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary" },
+          { "name": "guard_left_top", "src_offset": 512, "sheet_x": 64, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary" },
+          { "name": "explorer_down_top", "src_offset": 640, "sheet_x": 80, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary" },
+          { "name": "explorer_up_top", "src_offset": 768, "sheet_x": 96, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary" },
+          { "name": "explorer_left_top", "src_offset": 896, "sheet_x": 112, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary" },
+          { "name": "king_bl_f0", "src_offset": 1024, "sheet_x": 0, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary" },
+          { "name": "king_br_scepter_f0_f1", "src_offset": 1152, "sheet_x": 16, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary" },
+          { "name": "guard_du_bot", "src_offset": 1280, "sheet_x": 32, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary" },
+          { "name": "guard_left_f0_f1_bot", "src_offset": 1408, "sheet_x": 48, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary" },
+          { "name": "explorer_du_bot", "src_offset": 1536, "sheet_x": 64, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary" },
+          { "name": "explorer_left_f0_f1_bot", "src_offset": 1664, "sheet_x": 80, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary" },
+          { "name": "king_tl_f1_blink", "src_offset": 1792, "sheet_x": 96, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary" },
+          { "name": "king_bl_f1_sway", "src_offset": 1920, "sheet_x": 112, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary" }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        "dma_budget": "2048 B total in 8 NMI stages <= 256 B/f (Slot 1 CHR $40-$7F, $5400-$57FF)",
+        "strict_gutters": true
+      },
+      "category": "npcs"
+    },
+    {
       "id": "hylian_guard",
       "label": "Multi-Tier Minish Cap Hylian Spear Guards ($BC: Emerald / Cobalt / Midnight Indigo + SP1 Helm/Halberd)",
       "compiled_4bpp": "Data/graphics/enemies/hylian_guard.4bpp",

@@ -4,10 +4,10 @@
   "generated_from": "Sprites/registry.csv",
   "summary": {
     "base_sprite_ids": 62,
-    "total_entries": 161,
+    "total_entries": 164,
     "multi_variant_ids": 38,
     "parameterized_ids": 3,
-    "subtype_constants": 114
+    "subtype_constants": 117
   },
   "sprites": {
     "$03": {
@@ -1385,10 +1385,11 @@
       "asm_names": [
         "Sprite_DekuScrubNPCs"
       ],
-      "yaze_label": "Deku Scrub (Withering) / Deku Butler / Deku Princess",
+      "yaze_label": "Deku Scrub (Withering) / Deku Butler / Deku Princess (+3 more)",
       "group": "deku_scrub",
       "paths": [
-        "Sprites/NPCs/deku_scrub.asm"
+        "Sprites/NPCs/deku_scrub.asm",
+        "Sprites/NPCs/mm_deku_cast.asm"
       ],
       "parameterized": false,
       "dispatch_axes": [
@@ -1427,6 +1428,39 @@
           "subtype_const": "!Sub_DekuScrub_Princess",
           "notes": "Tail Palace Deku Princess (despawns when Tail Palace crystal bit $10 set)",
           "placement_notes": "Tail Palace royalty; despawns after D2 crystal ($7EF37A & $10)"
+        },
+        {
+          "name": "Sprite_DekuScrubNPCs",
+          "subtype": 3,
+          "subtype_hex": "$03",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Deku King (MM Royal)",
+          "subtype_const": "!Sub_DekuScrub_King",
+          "notes": "MM Deku King NPC (24x32 Bank $65; Slot 1 $5400-$57FF NMI streamer + SP-6)",
+          "placement_notes": "Slot 1 Pack mm_deku_cast ($5400-$57FF); 24x32 SP-6 monarch; auto-assigned on SW $A8 court"
+        },
+        {
+          "name": "Sprite_DekuScrubNPCs",
+          "subtype": 4,
+          "subtype_hex": "$04",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Deku Palace Guard",
+          "subtype_const": "!Sub_DekuScrub_PalaceGuard",
+          "notes": "MM Deku Palace Guard NPC (16x24 patrol Bank $65; Slot 1 $5400-$57FF + SP-6)",
+          "placement_notes": "Slot 1 Pack mm_deku_cast ($5400-$57FF); 16x24 SP-6 sentinel; auto-assigned on SW $A8 / OW $2F"
+        },
+        {
+          "name": "Sprite_DekuScrubNPCs",
+          "subtype": 5,
+          "subtype_hex": "$05",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Swamp Explorer Scrub",
+          "subtype_const": "!Sub_DekuScrub_SwampExplorer",
+          "notes": "MM Swamp Explorer Scrub NPC (16x24 Bank $65; Slot 1 $5400-$57FF + SP-6)",
+          "placement_notes": "Slot 1 Pack mm_deku_cast ($5400-$57FF); 16x24 SP-6 swamp traveler; auto-assigned on SW $A8"
         }
       ]
     },
@@ -3505,6 +3539,36 @@
       "world_scope": "Any",
       "room_scope": "Any"
     },
+    "!Sub_DekuScrub_King": {
+      "value_hex": "$03",
+      "value_dec": 3,
+      "sprite_id": "$A0",
+      "sprite_id_dec": 160,
+      "sprite_name": "Sprite_DekuScrubNPCs",
+      "display_label": "Deku King (MM Royal)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_DekuScrub_PalaceGuard": {
+      "value_hex": "$04",
+      "value_dec": 4,
+      "sprite_id": "$A0",
+      "sprite_id_dec": 160,
+      "sprite_name": "Sprite_DekuScrubNPCs",
+      "display_label": "Deku Palace Guard",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_DekuScrub_SwampExplorer": {
+      "value_hex": "$05",
+      "value_dec": 5,
+      "sprite_id": "$A0",
+      "sprite_id_dec": 160,
+      "sprite_name": "Sprite_DekuScrubNPCs",
+      "display_label": "Swamp Explorer Scrub",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
     "!Sub_Wolfos_Auto": {
       "value_hex": "$00",
       "value_dec": 0,
@@ -4145,7 +4209,7 @@
     "142": "Swap Diamond",
     "156": "Pig Moblin (Green Fortress Guard / Blue Elite Captain)",
     "158": "Maku Tree",
-    "160": "Deku Scrub (Withering) / Deku Butler / Deku Princess",
+    "160": "Deku Scrub (Withering) / Deku Butler / Deku Princess (+3 more)",
     "162": "Octoboss",
     "163": "Minecart (Route Index)",
     "164": "Pols Voice",
@@ -4209,7 +4273,7 @@
     "0x8E": "Swap Diamond",
     "0x9C": "Pig Moblin (Green Fortress Guard / Blue Elite Captain)",
     "0x9E": "Maku Tree",
-    "0xA0": "Deku Scrub (Withering) / Deku Butler / Deku Princess",
+    "0xA0": "Deku Scrub (Withering) / Deku Butler / Deku Princess (+3 more)",
     "0xA2": "Octoboss",
     "0xA3": "Minecart (Route Index)",
     "0xA4": "Pols Voice",

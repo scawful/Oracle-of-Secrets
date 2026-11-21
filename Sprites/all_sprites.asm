@@ -50,6 +50,9 @@ incsrc "Sprites/NPCs/windmill_guy.asm"
 ; WaywardTravel_Tick): owns Bank $34 slice $34B800-$34DFFF (pushpc/pullpc ->
 ; 0 bytes in Bank $30, Bank $32, and Bank $2B). Included before bean_vendor.asm,
 ; ranch_girl.asm, and punching_goron_gfx.asm so all !WAYWARD_* guards are active.
+%log_start("mm_deku_cast", !LOG_SPRITES)
+incsrc "Sprites/NPCs/mm_deku_cast.asm"
+%log_end("mm_deku_cast", !LOG_SPRITES)
 %log_start("wayward_villager", !LOG_SPRITES)
 incsrc "Sprites/NPCs/wayward_villager.asm"
 %log_end("wayward_villager", !LOG_SPRITES)

@@ -315,6 +315,15 @@ WaywardQuest_AnjuMaskLo    = $7F57AD ; bitmask of Cucco sprite slots 0..7 counte
 WaywardQuest_AnjuMaskHi    = $7F57AE ; bitmask of Cucco sprite slots 8..15 counted this visit
 WaywardQuest_GrannyFed     = $7F57AF ; per-visit flag (0=ready to heal +2 hearts, 1=done)
 WaywardQuest_VisitArea     = $7F57B0 ; cached $8A (resets per-visit Anju/Granny latches)
+; $7F57B1..$7F57B6 reserved for GoronCast (Bank $64)
+!MM_DEKU_WRAM_DEFINED      = 1
+MmDeku_VramState           = $7F57B7 ; 0=idle, $80..$87=8-stage NMI DMA, $01=live ($5400-$57FF)
+MmDeku_LastArea            = $7F57B8 ; cached $8A (OW) or $A0 low byte (UW)
+MmDeku_LastInd             = $7F57B9 ; cached $00 (OW) or $80|($A1&1) (UW)
+MmDeku_PalSynced           = $7F57BA ; cached room/area low byte synced to PAL_SPR6A+2..+30
+MmDeku_PalInd              = $7F57BB ; cached $00/$80|($A1&1) for SP-6 sync
+MmDeku_PalHour             = $7F57BC ; cached TimeState.Hours ($FF=force resync)
+assert MmDeku_PalHour < $7F57D8, "MM Deku transient WRAM collided with HylianGuard_* ($7F57D8)"
 !HYLIAN_GUARD_WRAM_DEFINED = 1
 HylianGuard_VramState      = $7F57D8 ; 0=idle, $80..$87=8-stage NMI DMA, $01=live ($5400-$57FF)
 HylianGuard_LastArea       = $7F57D9 ; cached $8A (OW) or $A0 low byte (UW)
