@@ -14,6 +14,16 @@ org $018264 ; Object ID 0x32 ; @hook module=Dungeons
 org $0182A8 ; Object ID 0x54 ; @hook module=Dungeons
   dw SpriteBodyObjects
 
+assert read4($0182AE) == $971A971A && read4($0182B2) == $971A971A, "Type-1 object slots 0x57-0x5A already occupied"
+org $0182AE ; Object ID 0x57 ; @hook module=Dungeons name=MinecartTrack_LR_Pit kind=data
+  dw TrackObject_Dispatch
+org $0182B0 ; Object ID 0x58 ; @hook module=Dungeons name=MinecartTrack_UD_Pit kind=data
+  dw TrackObject_Dispatch
+org $0182B2 ; Object ID 0x59 ; @hook module=Dungeons name=MinecartTrack_LR_Floor kind=data
+  dw TrackObject_Dispatch
+org $0182B4 ; Object ID 0x5A ; @hook module=Dungeons name=MinecartTrack_UD_Floor kind=data
+  dw TrackObject_Dispatch
+
 ; RoomDraw_WeirdUglyPot
 org $018650 ; Object ID 230 ; @hook module=Dungeons
   dw HeavyPot
@@ -41,6 +51,10 @@ org $01B53C ; @hook module=Dungeons
     ; Preserve Oracle's $1111 pot attribute; graphics still use object $230.
     LDA.w #$1111
     JMP.w DrawBigGraySegment
+
+  TrackObject_Dispatch:
+    JSL MinecartTrack_Draw
+    RTS
 
 assert pc() <= $01B560
 
@@ -324,6 +338,9 @@ CustomObjectHandler2:
 
 ; Bank $2C cursor after the object handler. together_warp_tag.asm orgs here.
 ObjectHandler_CodeResume = pc()
+
+; Resizable straight minecart track objects ($57-$5A, Bank $6C + Bank $01 hook, pushpc/pullpc isolated)
+incsrc "Dungeons/Objects/minecart_track_objects.asm"
 
 ; Item ID 22B
 org $00A9AC

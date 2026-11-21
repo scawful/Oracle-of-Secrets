@@ -1196,3 +1196,10 @@ Fireball_SpawnTrailGarnish = $09B020
 
 SpriteSFX_QueueSFX2WithPan = $0DBB7C
 SpriteSFX_QueueSFX3WithPan = $0DBB8A
+
+; Resizable straight minecart track objects 0x57-0x5A (Dungeons/Objects/minecart_track_objects.asm).
+; Bounded inside @dungeon-tooling's UNUSED_7F5F02 slice ($7F5F82..$7F5FA1, Core/ram.asm:6119).
+MinecartTrack_Magic   = $7F5F82 ; word: $5452 ("TR") armed when a 0x57-0x5A track draws
+MinecartTrack_RoomTag = $7F5F84 ; word: room ID ($A0) matching the armed draw pass
+assert MinecartTrack_Magic >= $7F5F82 && MinecartTrack_RoomTag+2 <= $7F5FA2, "MinecartTrack WRAM escaped $7F5F82-$7F5FA1"
+
