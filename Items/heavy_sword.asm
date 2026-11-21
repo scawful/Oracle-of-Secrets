@@ -56,10 +56,12 @@ HeavySword_SwingTimer:
 }
 
 ; $06F18B (projectile block) and $0596CB (fireball block), M=8: shield level
-; read. Heavy reports 0 (sets Z) so the shield never blocks.
+; read. Heavy sword and Playable Farore ($0A) report 0 (sets Z) so no shield blocks.
 HeavySword_ShieldLevel:
 {
+  LDA.l $7E02B2 : CMP.b #$0A : BEQ .no_shield
   JSL HeavySword_Active : BCC +
+  .no_shield
   LDA.b #$00
   RTL
 +

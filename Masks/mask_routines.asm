@@ -1625,6 +1625,7 @@ LinkOAM_CheckForDrawShield:
 if !ENABLE_HORSE_FORM == 1
   CMP.w #$0009 : BEQ .no_shield
 endif
+  CMP.w #$000A : BEQ .no_shield ; Playable Farore: no shield draw
   JSL HeavySword_Active : BCS .no_shield  ; heavy sword: no shield draw
 if !DISABLE_ITEMS == 0
   JSL FeatherFlip_IsActive : BCS .no_shield ; Roc's Feather flip: hide shield

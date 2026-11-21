@@ -61,6 +61,16 @@ class TestFarorePlayable(unittest.TestCase):
         self.assertIn("CMP.b #$0A : BEQ .refresh", gbc_form)
         self.assertIn("CMP.b #$0A : BEQ .return", gbc_form)
 
+    def test_farore_no_shield_and_meadow_blade_sword(self) -> None:
+        routines = (ROOT / "Masks/mask_routines.asm").read_text()
+        self.assertIn("CMP.w #$000A : BEQ .no_shield", routines)
+        heavy = (ROOT / "Items/heavy_sword.asm").read_text()
+        self.assertIn("LDA.l $7E02B2 : CMP.b #$0A : BEQ .no_shield", heavy)
+        farore_asm = (ROOT / "Masks/farore_form.asm").read_text()
+        self.assertIn("org $1BED05", farore_asm)
+        self.assertIn("JSL Farore_ResolveSwordLevelForPalette", farore_asm)
+        self.assertIn("LDA.l $1BD636 : STA.l $7EC6B2 : STA.l $7EC4B2", farore_asm)
+
     def test_body_variant_hashes_are_distinct(self) -> None:
         hashes = {}
         for bid in ("saria", "maiden", "marin"):
