@@ -48,7 +48,7 @@
 ; =========================================================
 
 !SPRID              = $F2
-!NbrTiles           = 06  ; Max 5 Punching Goron OAM slots (2x2 body + rock dust) + shadow
+!NbrTiles           = 05  ; Max 5 Punching Goron OAM slots (2x2 body + rock dust; shadow is +1); Prep trims LW=4 / DW=2
 !Harmless           = 01  ; 00 = Sprite is Harmful,  01 = Sprite is Harmless
 !HVelocity          = 00  ; Is your sprite going super fast? put 01 if it is
 !Health             = 00  ; Number of Health the sprite have
@@ -104,6 +104,7 @@ Sprite_Goron_Prep:
 {
   PHB : PHK : PLB
   JSL D6ChuActor_IsLoadedRoom : BCC .ordinary_prep
+    LDA.b #$04 : JSR Goron_SetOamSlots
     LDA.w $0E60,X : ORA.b #$40 : STA.w $0E60,X
     LDA.w SprDefl,X : ORA.b #$80 : STA.w SprDefl,X
     LDA.w $0F60,X : ORA.b #$20 : STA.w $0F60,X
@@ -112,6 +113,7 @@ Sprite_Goron_Prep:
     PLB : RTL
   .ordinary_prep
   LDA.w SprSubtype, X : CMP.b #$02 : BNE .not_punch_prep
+    LDA.b #$05 : JSR Goron_SetOamSlots
     STZ.w SprMiscA, X
     STZ.w SprFrame, X
     LDA.b #$06 : STA.w SprAction, X
@@ -119,6 +121,7 @@ Sprite_Goron_Prep:
     PLB : RTL
   .not_punch_prep
   LDA.w WORLDFLAG : BEQ +
+    LDA.b #$02 : JSR Goron_SetOamSlots
     LDA.w AreaIndex : CMP.b #$55 : BNE .not_sing
       LDA.b #$04 : STA.w SprAction, X
     .not_sing
@@ -129,6 +132,7 @@ Sprite_Goron_Prep:
     LDA.b #$03 : STA.w SprAction, X
     JMP ++
   +
+  LDA.b #$04 : JSR Goron_SetOamSlots
   PHX
   LDX $8A
   if !SPECIAL_OVERWORLD_NATIVE == 1
@@ -148,6 +152,15 @@ Sprite_Goron_Prep:
   LDA.b #$02 : STA.w SprAction, X
   PLB
   RTL
+}
+
+; Set exact per-variant OAM slot count in $0E40,X (preserving top 3 flags $E0):
+;   EonGoron (DW) = 2, KalyxoGoron (LW/D6) = 4, PunchingGoron (Sub 2) = 5.
+Goron_SetOamSlots:
+{
+  STA.b $00
+  LDA.w SprNbrOAM, X : AND.b #$E0 : ORA.b $00 : STA.w SprNbrOAM, X
+  RTS
 }
 
 Sprite_Goron_Main:

@@ -402,6 +402,18 @@ HylianGuard_TryDrawCore:
 
 .clear_rest
   JSR HylianGuard_HideRemainingSlots
+  ; Trim SprNbrOAM ($0E40,X, preserving top 3 flags $E0) to exact drawn count:
+  ;   2 slots unarmed ($4B / friendly NPC / $48 post-throw), 4 slots armed!
+  ; Guard_DrawShadow runs right after TryDrawCore at slot N (offset N*4), while
+  ; HideRemainingSlots above already hid any prior slots up to old_N*4.
+  LDA.b $04 : AND.b #$08 : BEQ .oam_armed
+    LDA.b #$02 : BRA .oam_apply
+.oam_armed
+  LDA.b #$04
+.oam_apply
+  STA.b $0F
+  LDX.b $06
+  LDA.w SprNbrOAM, X : AND.b #$E0 : ORA.b $0F : STA.w SprNbrOAM, X
 
 .finish_ok
   LDX.b $06

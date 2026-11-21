@@ -49,7 +49,7 @@
 ; =========================================================
 
 !SPRID              = $22
-!NbrTiles           = 06  ; Max 5 GBC Tingle OAM slots (balloon+body+hat2+sparkle) + shadow
+!NbrTiles           = 05  ; Max 5 GBC Tingle OAM slots (balloon+body+hat2+sparkle; shadow is +1); Prep trims LW=2
 !Harmless           = 01  ; 00 = Sprite is Harmful,  01 = Sprite is Harmless
 !HVelocity          = 00  ; Is your sprite going super fast? put 01 if it is
 !Health             = 00  ; Number of Health the sprite have
@@ -99,7 +99,15 @@ Sprite_Tingle_Long:
 Sprite_Tingle_Prep:
 {
   PHB : PHK : PLB
-
+  ; Per-world OAM slot budget ($0E40,X, preserving top 3 flags $E0):
+  ;   Light World = 2 tiles (+ shadow), Eon Abyss GBC Tingle = 5 tiles (+ shadow).
+  LDA.w WORLDFLAG : BNE .dw_oam
+    LDA.b #$02 : BRA .set_oam
+  .dw_oam
+  LDA.b #$05
+  .set_oam
+  STA.b $00
+  LDA.w SprNbrOAM, X : AND.b #$E0 : ORA.b $00 : STA.w SprNbrOAM, X
   PLB
   RTL
 }

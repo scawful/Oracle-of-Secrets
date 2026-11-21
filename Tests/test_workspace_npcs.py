@@ -675,6 +675,43 @@ class TestWorkspaceNpcs(unittest.TestCase):
         h.call_jsl(h.addr("PunchGoron_Draw"), x=0)
         self.assertEqual(h.oam_entry(4), (128 + 18, 120 - 18, 0xEA, 0x29, 0x02))
 
+    def test_08_per_variant_oam_slot_trims_for_goron_and_tingle(self):
+        SPR_NBROAM = 0x0E40
+        # Tingle LW -> 2 slots, DW -> 5 slots (preserving top 3 flags $80)
+        h = self.make_harness()
+        h.put(SPR_NBROAM, 0x85)
+        h.put(WORLDFLAG, 0x00)
+        h.call_jsl(h.addr("Sprite_Tingle_Prep"), x=0)
+        self.assertEqual(h.get(SPR_NBROAM), 0x82)
+
+        h.put(SPR_NBROAM, 0x85)
+        h.put(WORLDFLAG, 0x40)
+        h.call_jsl(h.addr("Sprite_Tingle_Prep"), x=0)
+        self.assertEqual(h.get(SPR_NBROAM), 0x85)
+
+        # Goron: Eon (DW) -> 2, Kalyxo (LW) -> 4, D6 Bombchu -> 4, PunchingGoron (Sub 2) -> 5
+        h.put(SPR_NBROAM, 0x85)
+        h.put(SPR_SUBTYPE, 0x00)
+        h.put(WORLDFLAG, 0x40)
+        h.call_jsl(h.addr("Sprite_Goron_Prep"), x=0)
+        self.assertEqual(h.get(SPR_NBROAM), 0x82)
+
+        h.put(SPR_NBROAM, 0x85)
+        h.put(WORLDFLAG, 0x00)
+        h.call_jsl(h.addr("Sprite_Goron_Prep"), x=0)
+        self.assertEqual(h.get(SPR_NBROAM), 0x84)
+
+        h.put(SPR_NBROAM, 0x85)
+        h.d6_chu_room = True
+        h.call_jsl(h.addr("Sprite_Goron_Prep"), x=0)
+        self.assertEqual(h.get(SPR_NBROAM), 0x84)
+        h.d6_chu_room = False
+
+        h.put(SPR_NBROAM, 0x85)
+        h.put(SPR_SUBTYPE, 0x02)
+        h.call_jsl(h.addr("Sprite_Goron_Prep"), x=0)
+        self.assertEqual(h.get(SPR_NBROAM), 0x85)
+
 
 if __name__ == "__main__":
     unittest.main()

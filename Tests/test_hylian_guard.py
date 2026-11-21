@@ -925,6 +925,46 @@ class TestHylianGuard(unittest.TestCase):
         self.assertEqual(oam[1]["y"], 0xF0)
         self.assertEqual(h.illegal_bank_accesses, [])
 
+    def test_09_per_subtype_oam_slot_trim_preserves_flags_and_stalfos(self) -> None:
+        h = self._harness()
+        h.put(0x001B, 0x00)
+        h.put(0x008A, 0x10)
+        h.put(0x0AA3, 0x03)  # Sheet $BC Hylian
+        h.put(VRAM_STATE, 0x80)
+        h.put(LAST_AREA, 0x10)
+        h.put(LAST_IND, 0x00)
+        h.stream_all_vram()
+
+        # Armed $42 guard: $0E40 trims 8 -> 4 while preserving top 3 flags ($A0)
+        h.setup_oam(sx=100, sy=100, prop=0x20, slots=8, slot=0)
+        h.put(SPR_NBROAM, 0xA8)
+        h.put(SPR_TYPE, 0x42)
+        h.put(SPR_SUBTYPE, 0x00)
+        h.put(SPR_MISCC, 2)
+        h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
+        self.assertEqual(h.get(SPR_NBROAM), 0xA4)
+        # Old slots 4..7 were hidden ($F0) before trimming
+        for s in range(4, 8):
+            self.assertEqual(h.read_oam_slots(8)[s]["y"], 0xF0)
+
+        # Unarmed friendly NPC guard (SprSubtype & $08): trims 8 -> 2 while preserving flags ($80)
+        h.setup_oam(sx=100, sy=100, prop=0x20, slots=8, slot=1)
+        h.put(SPR_NBROAM + 1, 0x88)
+        h.put(SPR_TYPE + 1, 0x41)
+        h.put(SPR_SUBTYPE + 1, 0x08)
+        h.put(SPR_MISCC + 1, 2)
+        h.call_jsl(self.labels["HylianGuard_TryDraw"], x=1, db=0x05)
+        self.assertEqual(h.get(SPR_NBROAM + 1), 0x82)
+
+        # Sheet $80 Stalfos untouched (returns C=0, keeps full 8 slots)
+        h.put(0x0AA3, 0x0E)  # Sheet $80 Stalfos
+        h.setup_oam(sx=100, sy=100, prop=0x20, slots=0x08, slot=2)
+        h.put(SPR_TYPE + 2, 0x42)
+        res = h.call_jsl(self.labels["HylianGuard_TryDraw"], x=2, db=0x05)
+        self.assertEqual(res["c"], 0)
+        self.assertEqual(h.get(SPR_NBROAM + 2), 0x08)
+        self.assertEqual(h.illegal_bank_accesses, [])
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
