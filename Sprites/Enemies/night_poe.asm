@@ -408,6 +408,9 @@ NightPoe_NmiUpload:
   LDX.w #$5FE0 : LDY.w #NightPoe_LanternBot : JSR .dma_row
 
   LDA.b #$01 : STA.l NightPoe_VramState
+if defined("NMI_CUSTOM_DMA_WRAM_DEFINED")
+  STA.l Nmi_CustomDmaUsed
+endif
 
   ; Restore animated BG DMA defaults for $008B5C
   LDA.b #$7E : STA.w $4304

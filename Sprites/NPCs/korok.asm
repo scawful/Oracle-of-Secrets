@@ -132,7 +132,6 @@ Sprite_Korok_EnsureSheets:
     PHX
     JSL ApplyKorokSpriteSheets
     PLX
-    LDA.b #$01 : STA.w $0AA5
   +
   RTS
 }

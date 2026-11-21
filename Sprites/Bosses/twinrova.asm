@@ -1134,8 +1134,8 @@ ApplyTwinrovaGraphics:
     LDX.b #TwinrovaGraphics>>16 : STX $4304
     LDA   #$2000 : STA $4305                ; Size of the transfer 4 sheets of $800 each
     LDX   #$01 : STX $420B                  ; Do the DMA
-    LDX #$0F : STX $2100                    ; Turn the screen back on
     SEP #$30
+    LDA.b $13 : STA.w $2100                 ; Restore mirrored INIDISP ($13)
     PLX
     RTL
 }

@@ -1723,6 +1723,61 @@ Horse_RanchActorsSafe:
     DEX : BPL .scan
   REP #$30 : PLX : PLA : PLB : PLP : SEC : RTL
 }
+
+if not(defined("HORSE_ANIM_CACHE_WRAM_DEFINED"))
+  !HORSE_ANIM_CACHE_WRAM_DEFINED = 1
+  Horse_AnimCacheValid = $7F57B1
+  Horse_AnimCacheSrc   = $7F57B2
+  Horse_AnimCacheVram  = $7F57B4
+  Horse_AnimCacheSet   = $7F57B6
+  Horse_AnimCacheArea  = $7F57B8
+  Horse_AnimCacheMod   = $7F57B9
+  Nmi_CustomDmaUsed    = $7F57BA
+endif
+
+; Bank $5E AnimBG cache + crowded-frame yield helper for Horse_NmiUpload.
+; Entry: M=8, X=16, DBR=$00.
+; Exit : C=1 skip 1,024 B AnimBG DMA; C=0 upload AnimBG DMA. Preserves M=8, X=16, DBR=$00.
+Horse_AnimBgShouldSkip:
+{
+  LDA.b $17 : ORA.b $15 : ORA.b $14 : ORA.l Nmi_CustomDmaUsed
+  BEQ .not_crowded
+    LDA.b $11 : BEQ .skip
+      LDA.b #$00 : STA.l Horse_AnimCacheValid
+  .skip
+    SEC
+    RTL
+
+  .not_crowded
+  LDA.b $11 : BEQ .steady
+    LDA.b #$00 : STA.l Horse_AnimCacheValid
+    CLC
+    RTL
+
+  .steady
+  LDA.l Horse_AnimCacheValid : CMP.b #$5A : BNE .miss
+  REP #$20
+  LDA.w $0ADC : CMP.l Horse_AnimCacheSrc  : BNE .miss_16
+  LDA.w $0134 : CMP.l Horse_AnimCacheVram : BNE .miss_16
+  LDA.w $0FC0 : CMP.l Horse_AnimCacheSet  : BNE .miss_16
+  SEP #$20
+  LDA.b $8A   : CMP.l Horse_AnimCacheArea : BNE .miss
+  LDA.b $10   : CMP.l Horse_AnimCacheMod  : BEQ .skip
+
+  .miss
+  REP #$20
+  .miss_16
+  LDA.w $0ADC : STA.l Horse_AnimCacheSrc
+  LDA.w $0134 : STA.l Horse_AnimCacheVram
+  LDA.w $0FC0 : STA.l Horse_AnimCacheSet
+  SEP #$20
+  LDA.b $8A   : STA.l Horse_AnimCacheArea
+  LDA.b $10   : STA.l Horse_AnimCacheMod
+  LDA.b #$5A  : STA.l Horse_AnimCacheValid
+  CLC
+  RTL
+}
+
 HorseBank5EHelpers_End:
 assert pc() <= $5F0000, "Epona Bank $5E extension slice exceeded $5EFFFF"
 pullpc

@@ -84,8 +84,8 @@ TransferDungeonMapGfx:
   LDX.b #MapGfx>>16 : STX $4304
   LDA #$2000 : STA $4305
   LDX #$01 : STX $420B
-  LDX #$0F : STX $2100
   SEP #$30
+  LDA.b $13 : STA.w $2100 ; Restore mirrored INIDISP instead of forcing screen on
 
   LDA.b #$09 : STA.b $14
   RTL

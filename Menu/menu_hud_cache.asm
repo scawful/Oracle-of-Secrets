@@ -44,6 +44,30 @@ HUD_Update_Impl:
       PLP
       RTL
     .draw_with_item
+  SEP #$20
+  LDA.l HudBufferDirty : BNE .item_box_only
+    REP #$20
+    LDA.l $7EC776 : PHA
+    LDA.l $7EC778 : PHA
+    LDA.l $7EC7B6 : PHA
+    LDA.l $7EC7B8 : PHA
+    SEP #$20
+    JSL HUD_UpdateItemBox_long
+    REP #$20
+    PLA : CMP.l $7EC7B8 : BNE .item_dirty_3
+    PLA : CMP.l $7EC7B6 : BNE .item_dirty_2
+    PLA : CMP.l $7EC778 : BNE .item_dirty_1
+    PLA : CMP.l $7EC776 : BNE .item_dirty_0
+    SEP #$20
+    BRA .after_item_box
+  .item_dirty_3 : PLA
+  .item_dirty_2 : PLA
+  .item_dirty_1 : PLA
+  .item_dirty_0
+    SEP #$20
+    LDA.b #$01 : STA.l HudBufferDirty
+    BRA .after_item_box
+  .item_box_only
   JSL HUD_UpdateItemBox_long
   BRA .after_item_box
 
@@ -71,6 +95,7 @@ HUD_Update_Impl:
   LDA.b #$00 : STA.l HudCache_Init
 
   .draw_hearts
+  LDA.b #$01 : STA.l HudBufferDirty
   ; need to draw partial heart still though.
   LDA.b #$FD : STA $0A
   LDA.b #$F9 : STA $0B
@@ -147,6 +172,7 @@ HUD_Update_Impl:
   LDA.l $7EF36E : CMP.l HudCache_Magic : BEQ .magic_done
 
   .draw_magic
+  LDA.b #$01 : STA.l HudBufferDirty
   LDA.l $7EF37B : STA.l HudCache_MagicCap
   LDA.l $7EF36E : STA.l HudCache_Magic
   REP #$30
@@ -222,6 +248,7 @@ HUD_Update_Impl:
   .draw_codex
   PLA : STA.l HudCache_CodexOwn
   PLA : STA.l HudCache_CodexAmmo
+  LDA.b #$01 : STA.l HudBufferDirty
   LDA.l $7E0000+!CurrentMask : STA.l HudCache_CodexMask
   LDA.l $7EF3CC : STA.l HudCache_CodexFoll
   LDA.l ItemBindingSavedVersion : STA.l HudCache_CodexVer
@@ -248,6 +275,7 @@ HUD_Update_Impl:
   LDA.l $7EF362 : CMP.l HudCache_Rupees : BEQ .rupees_done
 
   .draw_rupees
+  LDA.b #$01 : STA.l HudBufferDirty
   REP #$30
   LDA.l $7EF362 : STA.l HudCache_Rupees
   JSL HexToDecimal_long
@@ -294,6 +322,7 @@ HUD_Update_Impl:
   .draw_ammo
   TXA : STA.l HudCache_AmmoItem
   PLA : STA.l HudCache_AmmoVal
+  LDA.b #$01 : STA.l HudBufferDirty
   REP #$30
 
   ; Clear digit tiles
@@ -319,6 +348,7 @@ HUD_Update_Impl:
   LDA.l $7EF36F : CMP.l HudCache_Keys : BEQ .keys_done
 
   .draw_keys
+  LDA.b #$01 : STA.l HudBufferDirty
   LDA.l $7EF36F : STA.l HudCache_Keys
   REP #$30
   LDA.w #$007F : STA $05

@@ -2080,6 +2080,9 @@ endif
   LDA.w #$0040 : STA.w $4305
   SEP #$20
   LDA.b #$01 : STA.w $420B
+if defined("NMI_CUSTOM_DMA_WRAM_DEFINED")
+  STA.l Nmi_CustomDmaUsed
+endif
   RTS
 }
 

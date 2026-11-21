@@ -794,6 +794,9 @@ endif
   LDA.b #$01 : STA.l HylianGuard_VramState
 
 .restore
+if defined("NMI_CUSTOM_DMA_WRAM_DEFINED")
+  LDA.b #$01 : STA.l Nmi_CustomDmaUsed
+endif
   LDA.b #$7E : STA.w $4304
   REP #$20
   LDA.w $0ADC : STA.w $4302

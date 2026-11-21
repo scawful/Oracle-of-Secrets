@@ -305,6 +305,9 @@ SpecialOverworldAnimationStage:
 .mark
   SEP #$20
   LDA.b #$FF : STA.l $7E0FC0
+if defined("HORSE_ANIM_CACHE_WRAM_DEFINED")
+  LDA.b #$00 : STA.l Horse_AnimCacheValid
+endif
 .done
   REP #$30
   TSC : CLC : ADC.w #$0010 : TCS

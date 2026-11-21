@@ -256,8 +256,8 @@ ApplyBeastGraphics:
   LDX.b #BeastGraphics>>16 : STX.w $4304
   LDA.w #$1800 : STA.w $4305
   LDX.b #$01 : STX.w $420B
-  LDX.b #$0F : STX.w $2100
   SEP #$30
+  LDA.b $13 : STA.w $2100
   PLX
   RTS
 }

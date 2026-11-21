@@ -183,7 +183,7 @@ def assemble_fixture(folder: Path) -> tuple[bytes, dict[str, int]]:
 class KorokFixture(Fixture):
     def __init__(self, lib, rom: bytes, labels: dict[str, int]):
         super().__init__(lib, rom, labels)
-        for name in ("GetRandomInt", "Sprite_ShowSolicitedMessageIfPlayerFacing"):
+        for name in ("GetRandomInt", "Sprite_ShowSolicitedMessageIfPlayerFacing", "ApplyKorokSpriteSheets"):
             addr = self.addr(name)
             if addr is None:
                 raise AssertionError(f"missing stub label {name}")
@@ -212,6 +212,9 @@ class KorokFixture(Fixture):
             self.cpu.a = (self.cpu.a & 0xFF00) | (value & 0xFF)
             self.cpu.z = (value & 0xFF) == 0
             self.cpu.n = bool(value & 0x80)
+            return
+        if name == "ApplyKorokSpriteSheets":
+            self.ram[0x0AA5] = 1
             return
         super().stub(name)
 
