@@ -1,0 +1,23 @@
+{
+  "base_sha1": "59bf8df64b6102936463cfd97c496a33e29765c3",
+  "task": "OW $00 Toto Ranch camera drift (Epona gallop camera 647..726 while Link 606..656): UnderworldExitData entry 46 (room $003 -> OW $00) has stale camera triggers.",
+  "note": "Every other exit satisfies camera_trigger_y = vertical_scroll + $6F and camera_trigger_x = horizontal_scroll + $7F ($02E51D seeds $0618/$061C from these). Entry 46 has vs=$0239 hs=$0150 but cy=$006F cx=$00CF, so after leaving room $003 the vanilla scroll window sits far from the camera and Overworld_OperateCameraScroll ratchets east/south without scrolling back. No ASM writes these bytes; same values in Roms/oos168.sfc and the live .yazeproj/rom.",
+  "edits": [
+    {
+      "id": "exit46-camera-trigger-y",
+      "pc": "0x161E9",
+      "snes": "$02E1E9",
+      "before": "6F 00",
+      "after": "A8 02",
+      "why": "UnderworldExitData camera_trigger_y[46]: $006F -> $02A8 (= vertical_scroll $0239 + $6F)"
+    },
+    {
+      "id": "exit46-camera-trigger-x",
+      "pc": "0x16287",
+      "snes": "$02E287",
+      "before": "CF 00",
+      "after": "CF 01",
+      "why": "UnderworldExitData camera_trigger_x[46]: $00CF -> $01CF (= horizontal_scroll $0150 + $7F)"
+    }
+  ]
+}
