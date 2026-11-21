@@ -455,3 +455,4 @@ Ferryman_ProcessState:
 }
 
 Ferryman_Bank6B_End:
+assert pc() <= $6B9000, "Ferryman overlapped Garo Bank $6B slice ($6B9000)"

@@ -74,11 +74,12 @@ Garo_IsMinesNPC:
 
 ; ---------------------------------------------------------
 ; Bank $6B Garo "Last Watchman" 3-Hit Duel State Machine (Q-OOS-12)
-; Placed sequentially in Bank $6B after Ferryman_Bank6B_End (zero Bank $2B or
-; Bank $31 code bloat). Runs with DBR=$00 so all WRAM accesses hit LowRAM.
+; Placed in Bank $6B ($6B9000..$6B9FFF, after Ferryman <= $6B9000; zero Bank $2B
+; or Bank $31 code bloat). Runs with DBR=$00 so all WRAM accesses hit LowRAM.
 ; ---------------------------------------------------------
 pushpc
-org Ferryman_Bank6B_End ; @manifest-org-bank=$6B
+assert Ferryman_Bank6B_End <= $6B9000, "Ferryman overran Garo Bank $6B slice ($6B9000)"
+org $6B9000 ; @manifest-org-bank=$6B
 
 !GaroDuel_MaxHits         = 3
 !GaroDuel_BlinkFrames     = $10

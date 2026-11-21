@@ -182,13 +182,12 @@ namespace Oracle
   if !DISABLE_PATCHES == 0
     incsrc "Core/patches.asm"
 
-; Bank $6B: Post-Beta-1 Quest Custody (zero bytes in Bank $2B)
+; Bank $6B: Post-Beta-1 Quest Custody ($6BA000..$6BFFFF, zero bytes in Bank $2B)
 pushpc
 if !DISABLE_SPRITES == 0
-  org Garo_Bank6B_End ; @manifest-org-bank=$6B
-else
-  org $6B8000 ; @manifest-org-bank=$6B
+  assert Garo_Bank6B_End <= $6BA000, "Garo overran CrescentThieves Bank $6B slice ($6BA000)"
 endif
+org $6BA000 ; @manifest-org-bank=$6B
   incsrc "Items/crescent_thieves.asm"
   Bank6B_FreeSpaceStart:
   print "Bank6B Free Space: ", dec($6C0000-Bank6B_FreeSpaceStart), " bytes"
