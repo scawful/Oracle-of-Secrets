@@ -233,6 +233,51 @@ class HeavyLockTest(unittest.TestCase):
         self.assertFalse(extra.exists())
         self.assertEqual(len(list(hl.ARCHIVE.glob("*-owner.json"))), 1)
 
+    def test_external_flock_regular_file_blocks_without_crashing(self):
+        holder = subprocess.Popen(
+            [
+                sys.executable,
+                "-c",
+                (
+                    "import fcntl, sys; "
+                    "f = open(sys.argv[1], 'a+'); "
+                    "fcntl.flock(f, fcntl.LOCK_EX); "
+                    "sys.stdout.write('locked\\n'); sys.stdout.flush(); "
+                    "sys.stdin.read()"
+                ),
+                str(hl.LOCK),
+            ],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            self.assertEqual(holder.stdout.readline().strip(), "locked")
+            self.assertEqual(hl.status()["state"], "held")
+            self.assertIsNone(hl.read_owner())
+            self.assertIsNone(hl.reclaim_if_stale())
+            self.assertIsNone(hl.acquire("t", "unit test", wait=0))
+        finally:
+            if holder.stdin:
+                holder.stdin.close()
+            holder.wait(timeout=5)
+        self.assertEqual(hl.status()["state"], "stale")
+        token = hl.acquire("t", "unit test", wait=0)
+        self.assertIsNotNone(token)
+        self.assertTrue(hl.LOCK.is_dir())
+        self.assertTrue(hl.release(token))
+
+    def test_stale_unlocked_regular_file_reclaimed(self):
+        hl.LOCK.write_text("", encoding="utf-8")
+        self.assertEqual(hl.status()["state"], "stale")
+        token = hl.acquire("t", "unit test", wait=0)
+        self.assertIsNotNone(token)
+        self.assertTrue(hl.LOCK.is_dir())
+        reasons = list(hl.ARCHIVE.glob("*-reason.txt"))
+        self.assertEqual(len(reasons), 1)
+        self.assertIn("regular file", reasons[0].read_text())
+        self.assertTrue(hl.release(token))
+
 
 if __name__ == "__main__":
     unittest.main()

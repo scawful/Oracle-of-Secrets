@@ -123,11 +123,39 @@ def slot_paths() -> list[Path]:
     return [LOCK] + [LOCK.with_name(f"{LOCK.name}.{i}") for i in range(1, count)]
 
 
+def _regular_file_flock_held(path: Path) -> bool:
+    """Return True if an external process actively holds flock on a non-dir lock path."""
+    handle = None
+    for open_mode in ("r+b", "rb"):
+        try:
+            handle = path.open(open_mode)
+            break
+        except PermissionError:
+            if open_mode == "rb":
+                return True
+        except (FileNotFoundError, IsADirectoryError):
+            return False
+    if handle is None:
+        return False
+    try:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+        try:
+            fcntl.flock(handle, fcntl.LOCK_UN)
+        except OSError:
+            pass
+        return False
+    finally:
+        handle.close()
+
+
 def read_owner(path: Path | None = None) -> dict | None:
     path = LOCK if path is None else path
     try:
         text = (path / "owner").read_text(encoding="utf-8")
-    except FileNotFoundError:
+    except (FileNotFoundError, NotADirectoryError):
         return None
     try:
         data = json.loads(text)
@@ -149,6 +177,12 @@ def slot_status(path: Path) -> dict:
     """{'state': 'free'|'held'|'stale', 'reason': str, 'owner': dict|None} for one slot."""
     if not path.exists():
         return {"state": "free", "reason": "no lock", "owner": None}
+    if not path.is_dir():
+        if _regular_file_flock_held(path):
+            return {"state": "held", "reason": "regular file lock held by external flock process",
+                    "owner": None}
+        return {"state": "stale", "reason": "stale regular file at lock path (expected directory)",
+                "owner": None}
     owner = read_owner(path)
     if owner is None:
         try:
@@ -193,6 +227,13 @@ def _reclaim_if_stale(path: Path | None = None) -> dict | None:
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     receipt = f"{stamp}-{uuid.uuid4().hex}"
     ARCHIVE.mkdir(parents=True, exist_ok=True)
+    if not path.is_dir():
+        if _regular_file_flock_held(path):
+            return None
+        with (ARCHIVE / f"{receipt}-reason.txt").open("x") as out:
+            out.write(st["reason"] + "\n")
+        path.unlink(missing_ok=True)
+        return st
     # Preserve receipts before removing the lease. Exclusive creation avoids loss.
     owner_text = (path / "owner").read_text() if (path / "owner").exists() else None
     if owner_text is not None:
