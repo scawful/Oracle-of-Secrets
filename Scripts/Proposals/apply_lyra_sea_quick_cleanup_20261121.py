@@ -172,9 +172,26 @@ def _validate_ownership_guards() -> None:
             raise AssertionError(f"Ownership violation ({tag}): forbidden coord 0x{map_id:02X} ({x},{y})")
 
 
-def plan_changes(rom_bytes: bytes) -> dict:
+def _parse_exclude_maps(raw: str | None) -> frozenset[int]:
+    if not raw:
+        return frozenset()
+    out: set[int] = set()
+    for token in raw.split(","):
+        tok = token.strip()
+        if not tok:
+            continue
+        out.add(int(tok, 16) if tok.lower().startswith("0x") else int(tok, 16))
+    return frozenset(out)
+
+
+def plan_changes(
+    rom_bytes: bytes,
+    *,
+    exclude_maps: frozenset[int] | set[int] = frozenset(),
+) -> dict:
     """Compute exact tile and mosaic changes against rom_bytes without mutating it."""
     _validate_ownership_guards()
+    excluded = frozenset(exclude_maps)
     ctx = cos.OverworldContext(rom_bytes)
     nt = ctp._native_table_addresses(rom_bytes)[1]
     grids: dict[int, list[list[int]]] = {}
@@ -182,6 +199,8 @@ def plan_changes(rom_bytes: bytes) -> dict:
     tile_diffs: list[dict] = []
     seen_coords: dict[tuple[int, int, int], dict] = {}
     for tag, map_id, x, y, after in TILE_PLAN:
+        if map_id in excluded:
+            continue
         if map_id not in grids:
             grids[map_id] = ctx.screen_grid(map_id)
         before = grids[map_id][y][x]
@@ -203,6 +222,8 @@ def plan_changes(rom_bytes: bytes) -> dict:
 
     mosaic_diffs: list[dict] = []
     for child, expected_parent, target in MOSAIC_FIXES:
+        if child in excluded:
+            continue
         parent = rom_bytes[nt["parent"] + child]
         if parent != expected_parent:
             raise RuntimeError(
@@ -226,6 +247,7 @@ def plan_changes(rom_bytes: bytes) -> dict:
 
     return {
         "in_sha256": hashlib.sha256(rom_bytes).hexdigest(),
+        "excluded_maps": [f"0x{m:02X}" for m in sorted(excluded)],
         "tile_writes": tile_diffs,
         "mosaic_updates": mosaic_diffs,
         "optional_recommendations": OPTIONAL_RECOMMENDATIONS,
@@ -278,10 +300,11 @@ def apply_cleanup(
     *,
     dry_run: bool = False,
     stage_dir: Path | None = None,
+    exclude_maps: frozenset[int] | set[int] = frozenset(),
 ) -> tuple[dict, Path | None]:
     """Plan and optionally write Lyra Sea quick cleanup fixes to stage_dir or disposable source_rom."""
     rom_bytes = source_rom.read_bytes()
-    plan = plan_changes(rom_bytes)
+    plan = plan_changes(rom_bytes, exclude_maps=exclude_maps) if exclude_maps else plan_changes(rom_bytes)
     plan["source_rom"] = str(source_rom)
     plan["dry_run"] = dry_run
 
@@ -373,9 +396,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--stage-dir", type=Path, default=None, help="Copy source ROM to DIR and apply fixes safely inside DIR")
     ap.add_argument("--out-json", type=Path, default=None, help="Optional JSON receipt output path")
     ap.add_argument("--verify", action="store_true", help="Run z3ed overworld-validate and seam checks on staged output")
+    ap.add_argument("--exclude-maps", default="", help="Comma-separated hex map IDs to skip (e.g. Yaze-edited maps)")
     args = ap.parse_args(argv)
 
-    plan, target = apply_cleanup(args.rom, dry_run=args.dry_run, stage_dir=args.stage_dir)
+    exclude_maps = _parse_exclude_maps(args.exclude_maps)
+    plan, target = apply_cleanup(
+        args.rom,
+        dry_run=args.dry_run,
+        stage_dir=args.stage_dir,
+        exclude_maps=exclude_maps,
+    )
     if args.verify and target is not None:
         plan["verification"] = _verify_staged(target)
     if args.out_json is not None:

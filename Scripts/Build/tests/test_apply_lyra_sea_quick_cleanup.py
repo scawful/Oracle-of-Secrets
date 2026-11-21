@@ -112,6 +112,44 @@ class TestApplyLyraSeaQuickCleanup(unittest.TestCase):
             receipt = json.loads((tmp / "out.json").read_text())
             self.assertEqual(receipt["target_rom"], str(staged))
 
+    def test_exclude_maps_skips_14_yaze_edited_maps(self):
+        scawful_14 = {
+            0x82, 0x83, 0x8A, 0x8B, 0x90, 0x91, 0x92,
+            0x98, 0xA0, 0xAB, 0xB2, 0xB5, 0xBA, 0xBD,
+        }
+        fake_rom = bytearray(0x240000)
+        parent_off = 0x230B40
+        mosaic_off = 0x230240
+        fake_rom[parent_off + 0x81] = 0x81
+        fake_rom[parent_off + 0x82] = 0x81
+        fake_rom[parent_off + 0x8A] = 0x81
+        fake_rom[parent_off + 0x83] = 0x83
+        fake_rom[parent_off + 0x8B] = 0x83
+        fake_rom[mosaic_off + 0x81] = 0x01
+        fake_rom[mosaic_off + 0x83] = 0x01
+        fake_nt = {"parent": parent_off, "mosaic": mosaic_off}
+        grids = {m: [[0x000] * 32 for _ in range(32)] for m in {m for _t, m, *_ in cleanup.TILE_PLAN}}
+
+        class _FakeCtx:
+            def __init__(self, _bytes):
+                pass
+
+            def screen_grid(self, map_id):
+                return grids[map_id]
+
+        parsed = cleanup._parse_exclude_maps(",".join(f"0x{m:02X}" for m in sorted(scawful_14)))
+        self.assertEqual(parsed, scawful_14)
+
+        with mock.patch.object(cleanup.cos, "OverworldContext", _FakeCtx), mock.patch.object(
+            cleanup.ctp, "_native_table_addresses", return_value=({}, fake_nt)
+        ):
+            plan = cleanup.plan_changes(bytes(fake_rom), exclude_maps=parsed)
+
+        self.assertEqual(set(plan["excluded_maps"]), {f"0x{m:02X}" for m in scawful_14})
+        self.assertEqual({w["map_int"] for w in plan["tile_writes"]} & scawful_14, set())
+        self.assertEqual({mu["child_int"] for mu in plan["mosaic_updates"]} & scawful_14, set())
+        self.assertGreater(len(plan["tile_writes"]), 0)
+
 
 if __name__ == "__main__":
     unittest.main()
