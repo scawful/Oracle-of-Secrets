@@ -801,23 +801,34 @@ def partition_room_grid(grid: list[list[int]],
     return comps
 
 
-def map_point_to_component(comps: list[dict[str, Any]], px: int, py: int,
-                           *, max_snap_tiles: int = 3) -> int | None:
-    """Find component_id containing (px, py) or within max_snap_tiles of doorway/mat."""
+def locate_entrance(comps: list[dict[str, Any]], px: int, py: int,
+                    *, radius_px: int = 24) -> tuple[int | None, list[int], float | None]:
+    """Return the containing component, or nearby candidates measured to tile centers."""
     tx, ty = px // 8, py // 8
-    best_id = None
-    best_dist = (max_snap_tiles * 8) ** 2 + 1
+    candidates: list[int] = []
+    best_dist = radius_px ** 2
     for c in comps:
         if (tx, ty) in c["_points"]:
-            return c["component_id"]
+            return c["component_id"], [], None
         x0, y0, x1, y1 = c["px_bbox"]
-        if x0 - max_snap_tiles * 8 <= px <= x1 + max_snap_tiles * 8 and y0 - max_snap_tiles * 8 <= py <= y1 + max_snap_tiles * 8:
-            for cx, cy in c["_points"]:
-                d2 = (cx * 8 + 4 - px) ** 2 + (cy * 8 + 4 - py) ** 2
-                if d2 < best_dist:
-                    best_dist = d2
-                    best_id = c["component_id"]
-    return best_id
+        if not (x0 - radius_px <= px <= x1 + radius_px and y0 - radius_px <= py <= y1 + radius_px):
+            continue
+        dist = min((cx * 8 + 4 - px) ** 2 + (cy * 8 + 4 - py) ** 2 for cx, cy in c["_points"])
+        if dist < best_dist:
+            candidates.clear()
+            best_dist = dist
+        if dist == best_dist:
+            candidates.append(c["component_id"])
+    return None, sorted(candidates), round(math.sqrt(best_dist), 2) if candidates else None
+
+
+def entrance_component_label(entrance: dict[str, Any]) -> str:
+    if entrance["component_id"] is not None:
+        return f"C{entrance['component_id']}"
+    nearby = ", ".join(f"C{cid}" for cid in entrance.get("nearby_component_ids", []))
+    if nearby:
+        return f"unassigned ({nearby} at {entrance['nearest_tile_center_px']:g}px)"
+    return "unassigned"
 
 
 def compute_room_blast_radius(rom: bytes, room_id: int,
@@ -949,9 +960,11 @@ def _render_room_partition_png(
         dr.text((lx + 4, ly + 2), tag, font=f_lbl, fill=(255, 255, 255, 255))
     for em in entrances_mapped:
         lx, ly = em["room_local_px"]
-        dr.ellipse([lx - 6, ly - 6, lx + 6, ly + 6], fill=(74, 222, 128, 230), outline=(16, 19, 27, 255), width=2)
-        elbl = f"E{em['entrance_id'][2:]} -> C{em['component_id']}"
-        dr.text((lx + 8, max(2, ly - 14)), elbl, font=f_lbl, fill=(74, 222, 128, 255))
+        color = UI_GREEN if em["component_id"] is not None else UI_AMBER
+        dr.ellipse([lx - 6, ly - 6, lx + 6, ly + 6], fill=(*color, 230), outline=(16, 19, 27, 255), width=2)
+        elbl = f"E{em['entrance_id'][2:]} -> {entrance_component_label(em)}"
+        label_x = max(2, min(lx + 8, base.width - dr.textlength(elbl, font=f_lbl) - 2))
+        dr.text((label_x, max(2, ly - 14)), elbl, font=f_lbl, fill=(*color, 255))
     composed = Image.alpha_composite(base, overlay).convert("RGB")
     composed.save(out_path)
     return str(out_path), graphics
@@ -1041,7 +1054,7 @@ def analyze_room(
         eid = C.parse_hex_int(ent["entrance"])
         ex = int(ent["x"]) & 0x1FF
         ey = int(ent["y"]) & 0x1FF
-        cid = map_point_to_component(comps, ex, ey) if comps else None
+        cid, nearby, distance = locate_entrance(comps, ex, ey)
         ow_footprint = None
         if eid in ow_ent_lookup:
             ow_id, oe = ow_ent_lookup[eid]
@@ -1054,6 +1067,8 @@ def analyze_room(
             "entrance_id": f"0x{eid:02X}",
             "room_local_px": [ex, ey],
             "component_id": cid,
+            "nearby_component_ids": nearby,
+            "nearest_tile_center_px": distance,
             "component_quadrant": comps[cid]["quadrant"] if cid is not None and cid < len(comps) else None,
             "ow_exterior_footprint": ow_footprint,
         })
@@ -1062,16 +1077,17 @@ def analyze_room(
     primary_cid = next((e["component_id"] for e in entrances_mapped if e["component_id"] is not None), None)
     flags: list[str] = []
     seen_cids = {em["component_id"] for em in entrances_mapped if em["component_id"] is not None}
+    nearby_cids = {cid for em in entrances_mapped for cid in em["nearby_component_ids"]}
     for c in comps:
         cid = c["component_id"]
         c["entrances"] = [em["entrance_id"] for em in entrances_mapped if em["component_id"] == cid]
-        if primary_cid is not None and cid not in seen_cids:
+        if primary_cid is not None and cid not in seen_cids and cid not in nearby_cids:
             c["disconnected_flag"] = True
             flags.append(
                 f"NO_DIRECT_ENTRANCE: Room 0x{room_id:03X} C{cid} ({c['quadrant']}, "
                 f"px {c['px_bbox']}, {c['tile_count']} tiles) contains no direct entrance row"
             )
-        elif primary_cid is not None and cid != primary_cid:
+        elif primary_cid is not None and cid in seen_cids and cid != primary_cid:
             c["disconnected_flag"] = True
             e_list = ", ".join(c["entrances"])
             e_prim = ", ".join(comps[primary_cid].get("entrances", [])) if primary_cid < len(comps) else "?"
@@ -1120,7 +1136,8 @@ def analyze_room(
         "render_graphics": render_graphics,
         "observed": {**{key: key in room_desc for key in ("doors", "sprites", "chests")},
                      "tile_components": grid is not None, "direct_entrances": observed_entrances},
-        "partition_evidence": ("Single-plane tile components. Direct entrances supply start points where present. "
+        "partition_evidence": ("Single-plane tile components. Only exact entrance tiles establish component membership. "
+                               "Nearby candidates give distances to floor tile centers. "
                                "Doors, items, actors and runtime state can change traversal."
                                if grid is not None else "Tile components were unavailable. Traversal was not assessed."),
     }
@@ -1325,11 +1342,13 @@ def render_markdown_packet(pkt: dict[str, Any]) -> str:
         lines += ["", "| Comp | Quadrant | Tiles | Px BBox | Entrances | Flag |", "|---|---|---|---|---|---|"]
         for c in rm["subroom_components"]:
             ents = ", ".join(c.get("entrances", [])) or "-"
-            lines.append(f"| C{c['component_id']} | {c['quadrant']} | {c['tile_count']} | `{c['px_bbox']}` | `{ents}` | {'FLAG' if c.get('disconnected_flag') else 'ok'} |")
+            lines.append(f"| C{c['component_id']} | {c['quadrant']} | {c['tile_count']} | `{c['px_bbox']}` | `{ents}` | {'FLAG' if c.get('disconnected_flag') else '-'} |")
         for em in rm["entrances_mapped"]:
             fp = em.get("ow_exterior_footprint")
+            line = f"- Entrance `{em['entrance_id']}` at {em['room_local_px']} -> {entrance_component_label(em)}"
             if fp and fp.get("building_found"):
-                lines.append(f"- Entrance `{em['entrance_id']}` -> `C{em['component_id']}` | OW `{fp['ow_area']}` exterior footprint: `{fp['width_tiles']}x{fp['height_tiles']}` Tile16 (`{fp['width_px']}x{fp['height_px']}px`)")
+                line += f" | OW `{fp['ow_area']}` exterior footprint: `{fp['width_tiles']}x{fp['height_tiles']}` Tile16 (`{fp['width_px']}x{fp['height_px']}px`)"
+            lines.append(line)
     return "\n".join(lines) + "\n"
 
 
