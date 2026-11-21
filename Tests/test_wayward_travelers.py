@@ -720,29 +720,27 @@ class WaywardTravelersTest(unittest.TestCase):
             (0x23, 13, 1, 0, [(SUB_MILK_CART, 0x01, 0x06F0, 0x0930), (SUB_MALON_MARKET, 0x00, 0x0720, 0x0930)]),
             (0x11, 18, 1, 0, [(SUB_MILK_CART, 0x00, 0x0380, 0x0568), (SUB_MALON_MARKET, 0x00, 0x03A0, 0x0580)]),
             (0x00, 22, 1, 0, [(SUB_MILK_CART, 0x01, 0x0220, 0x01E8)]),
-            # Pack 1 (Wave 2; Pack Peddler schedule disabled for now)
+            # Pack 1 (Wave 2; Pack Peddler & Master Carpenter schedules disabled for now)
             (0x23, 8,  1, 1, [
                 (SUB_POSTMAN,      0x00, 0x06B0, 0x0B00),
                 (SUB_ANJU,         0x00, 0x08B0, 0x09C0),
                 (SUB_SWEET_GRANNY, 0x00, 0x0960, 0x0AC0),
             ]),
             (0x23, 18, 1, 1, [
-                (SUB_CARPENTER,    0x00, 0x08E0, 0x0AC0),
                 (SUB_ANJU,         0x00, 0x08B0, 0x09C0),
                 (SUB_SWEET_GRANNY, 0x00, 0x0740, 0x0B00),
             ]),
             (0x23, 22, 1, 1, [
                 (SUB_POSTMAN,      0x00, 0x06B0, 0x0B00),
-                (SUB_CARPENTER,    0x00, 0x08E0, 0x0AC0),
                 (SUB_ANJU,         0x00, 0x08B0, 0x09C0),
                 (SUB_SWEET_GRANNY, 0x00, 0x0740, 0x0B00),
             ]),
             (0x11, 12, 1, 1, [(SUB_POSTMAN,      0x00, 0x0388, 0x0570)]),
             (0x1A, 17, 1, 1, [(SUB_POSTMAN,      0x00, 0x04E0, 0x0710)]),
-            (0x12, 7,  1, 1, [(SUB_CARPENTER,    0x00, 0x0550, 0x0520)]),
+            (0x12, 7,  1, 0, []),
             (0x12, 13, 1, 0, []),
             (0x0A, 20, 1, 0, []),
-            (0x2A, 13, 1, 1, [(SUB_CARPENTER,    0x00, 0x0520, 0x0B00)]),
+            (0x2A, 13, 1, 0, []),
         ]
         for area, hr, cured, exp_pack, expected in expectations:
             hc = self.new_harness()

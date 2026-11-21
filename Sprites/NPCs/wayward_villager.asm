@@ -1687,7 +1687,7 @@ WaywardTravel_ScheduleTable:
   db !Sub_Wayward_MilkCart,    $11, 17, 19, $01, $00 : dw $0380, $0568 ; Dusk Ranch Path (clear of statue, HUD & east edge!)
   db !Sub_Wayward_MalonMarket, $11, 17, 19, $01, $00 : dw $03A0, $0580 ; Dusk Ranch Path (clear of statue, HUD & east edge!)
 
-  ; ---- Pack 1 (Wave 2: Postman, Carpenter, Anju, Sweet Granny; Pack Peddler disabled for now) ----
+  ; ---- Pack 1 (Wave 2: Postman, Anju, Sweet Granny; Pack Peddler & Master Carpenter disabled for now) ----
   ; Temporarily disabled from overworld spawning while Goron Pack Peddler art & perf are reworked:
   ; db !Sub_Wayward_PackPeddler, $23,  6,  9, $00, $01 : dw $06F0, $0930
   ; db !Sub_Wayward_PackPeddler, $12, 10, 16, $00, $00 : dw $0500, $0510
@@ -1698,10 +1698,10 @@ WaywardTravel_ScheduleTable:
   db !Sub_Wayward_Postman,     $11, 10, 14, $00, $00 : dw $0388, $0570
   db !Sub_Wayward_Postman,     $1A, 15, 19, $00, $00 : dw $04E0, $0710
 
-  ; Master Carpenter ($04): $12 Crossroads AM -> $2A Village Rd Midday -> $23 SE Dusk/Night
-  db !Sub_Wayward_Carpenter,   $12,  6,  9, $00, $00 : dw $0550, $0520
-  db !Sub_Wayward_Carpenter,   $2A, 10, 16, $00, $00 : dw $0520, $0B00
-  db !Sub_Wayward_Carpenter,   $23, 17,  5, $00, $00 : dw $08E0, $0AC0
+  ; Master Carpenter ($04) temporarily disabled from overworld spawning pending sprite rework:
+  ; db !Sub_Wayward_Carpenter,   $12,  6,  9, $00, $00 : dw $0550, $0520
+  ; db !Sub_Wayward_Carpenter,   $2A, 10, 16, $00, $00 : dw $0520, $0B00
+  ; db !Sub_Wayward_Carpenter,   $23, 17,  5, $00, $00 : dw $08E0, $0AC0
 
   ; Anju Cucco Keeper ($06): $23 East Cucco Yard ($24 local 11,28) 17..09
   db !Sub_Wayward_Anju,        $23, 17,  9, $00, $00 : dw $08B0, $09C0
