@@ -1,0 +1,31 @@
+{
+  "base_sha1": "bb9b89b485ec2606cb9e9c0df00b0fa427206bc3",
+  "task": "Give Glacia Estate room $BF a west retreat to $BE after a misplaced ice block. The south shutter to $CF still requires the floor switch.",
+  "note": "Rev 5 unheadered authoring ROM. The first two entries check the door table and room pointer. The final entry checks both directions, both types and the terminator. Only PC $052B96 changes. Apply to a private authoring copy with Scripts/Build/apply_rom_byte_patch.py before Build Project.",
+  "edits": [
+    {
+      "id": "door-table-pointer",
+      "pc": "0x00B6CC",
+      "snes": "$01B6CC",
+      "before": "C0 83 1F",
+      "after": "C0 83 1F",
+      "why": "The engine must still read door pointers from $1F83C0."
+    },
+    {
+      "id": "room-bf-door-pointer",
+      "pc": "0x0F85FD",
+      "snes": "$1F85FD",
+      "before": "95 AB 8A",
+      "after": "95 AB 8A",
+      "why": "Room $BF must still own the door list at $8AAB95."
+    },
+    {
+      "id": "room-bf-west-retreat",
+      "pc": "0x052B95",
+      "snes": "$8AAB95",
+      "before": "22 18 81 38 FF FF",
+      "after": "22 00 81 38 FF FF",
+      "why": "West (2,47) becomes a normal door. South (46,58) keeps type $38 under room tag $16."
+    }
+  ]
+}
