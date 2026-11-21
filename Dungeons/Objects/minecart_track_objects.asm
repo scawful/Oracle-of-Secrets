@@ -308,7 +308,7 @@ MinecartTrack_StampObject:
   RTS
 }
 
-assert pc() <= $6D0000, "MinecartTrack objects overflowed Bank $6C"
+assert pc() <= $6CC000, "MinecartTrack objects overlapped ColorSub LUT ($6CC000)"
 print "End of minecart_track_objects.asm ", pc
 
 pullpc

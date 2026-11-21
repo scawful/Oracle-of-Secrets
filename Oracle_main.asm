@@ -400,7 +400,7 @@ pullpc
     endif
 
     MidframeGuards_Bank69End:
-    assert pc() <= $6A0000, "MidframeGuards Bank $69 NMI streamer overflowed bank $69"
+    assert pc() <= $69C000, "MidframeGuards Bank $69 NMI streamer overlapped ColorSub LUT ($69C000)"
     pullpc
   endif
 
