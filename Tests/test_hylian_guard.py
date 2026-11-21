@@ -1,0 +1,937 @@
+#!/usr/bin/env python3
+"""Asar + LakeSnes compiled 65816 tests for Multi-Tier Minish Cap Hylian Spear Guards."""
+from __future__ import annotations
+
+import argparse
+import ctypes as C
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from PIL import Image, ImageDraw
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from d4_compiled_fight_check import Cpu  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "Scripts" / "Generate"))
+import build_hylian_guard_art as guard_art  # noqa: E402
+import yaze_4bpp_kit as kit  # noqa: E402
+
+SPR_Y, SPR_X, SPR_YH, SPR_XH = 0x0D00, 0x0D10, 0x0D20, 0x0D30
+SPR_YSPD, SPR_XSPD = 0x0D40, 0x0D50
+SPR_ACTION, SPR_FRAME = 0x0D80, 0x0D90
+SPR_GFX, SPR_MISCC = 0x0DC0, 0x0DE0
+SPR_TYPE, SPR_SUBTYPE, SPR_NBROAM = 0x0E20, 0x0E30, 0x0E40
+SPR_FLASH = 0x0B89
+SPR_ROOM = 0x0E90  # SprMiscD / SprRoom in stalfos_patrol
+
+OAM_BUF = 0x0800
+OAM_HI_BUF = 0x0A20
+
+VRAM_STATE = 0x7F57D8
+LAST_AREA = 0x7F57D9
+LAST_IND = 0x7F57DA
+PAL_SYNCED = 0x7F57DB
+PAL_IND = 0x7F57DC
+
+PALB_SPR5A = 0x7EC4A0
+PALB_SPR5B = 0x7EC4B0
+PAL_SPR5A = 0x7EC6A0
+
+EXPECTED_INDIGO_WORDS = (0x7FFF, 0x32FB, 0x1D93, 0x369E, 0x14A5, 0x69AE, 0x40E7)
+
+
+def find_lakesnes() -> Path | None:
+    for cand in (
+        ROOT.parent / "lakesnes",
+        ROOT.parent.parent / "lakesnes",
+        Path("/Users/scawful/src/hobby/lakesnes"),
+    ):
+        if (cand / "snes" / "cpu.c").is_file():
+            return cand
+    return None
+
+
+def parse_sym(sym_path: Path) -> dict[str, int]:
+    labels: dict[str, int] = {}
+    for line in sym_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+        m = re.match(r"^([0-9A-Fa-f]{2}):([0-9A-Fa-f]{4})\s+(\S+)$", line.strip())
+        if m and ":" not in m.group(3):
+            labels[m.group(3)] = (int(m.group(1), 16) << 16) | int(m.group(2), 16)
+    return labels
+
+
+def lorom_pc(addr: int) -> int:
+    return ((addr >> 16) & 0x7F) * 0x8000 + (addr & 0x7FFF)
+
+
+HARNESS_ASM = r"""
+lorom
+!DISABLE_ITEMS = 0
+incsrc "Config/feature_flags.asm"
+incsrc "Config/module_flags.asm"
+
+incsrc "Core/structs.asm"
+incsrc "Core/sram.asm"
+incsrc "Core/symbols.asm"
+PALB_SPR5A = $7EC4A0
+PAL_SPR5A  = $7EC6A0
+incsrc "Core/sprite_macros.asm"
+
+; Stub D3 capture wrapper if enabled in feature_flags.asm
+if !ENABLE_D3_PRISON_SEQUENCE == 1
+  Guard_CheckDamageToLink_CaptureWrapper = $30FE10
+endif
+
+org $318000
+incsrc "Sprites/Enemies/hylian_guard.asm"
+incsrc "Sprites/Enemies/stalfos_patrol.asm"
+"""
+
+
+def build_test_rom() -> tuple[bytes, dict[str, int], str]:
+    asar = shutil.which("asar")
+    if not asar:
+        raise AssertionError("asar binary required")
+    with tempfile.TemporaryDirectory(prefix="oos-hylian-asm-") as tmp:
+        td = Path(tmp)
+        src, rom_path, sym = td / "main.asm", td / "test.sfc", td / "test.sym"
+        src.write_text(HARNESS_ASM, encoding="utf-8")
+
+        # 4MB LoROM image (covers Bank $5E at PC 0x2F0000..0x2F7FFF)
+        base = bytearray(0x400000)
+
+        # Seed exact vanilla Bank $05 guard bytes asserted by hylian_guard.asm
+        # $05:CCD8 ($44 draw): LDY #$0C : JSR $B160
+        base[lorom_pc(0x05CCD8) : lorom_pc(0x05CCD8) + 5] = bytes([0xA0, 0x0C, 0x20, 0x60, 0xB1])
+        # $05:D195 ($48 draw): LDY #$0C : JSR $B160
+        base[lorom_pc(0x05D195) : lorom_pc(0x05D195) + 5] = bytes([0xA0, 0x0C, 0x20, 0x60, 0xB1])
+        # $05:BD81 ($4B draw): LDA $0DC0, X : STA $06
+        base[lorom_pc(0x05BD81) : lorom_pc(0x05BD81) + 5] = bytes([0xBD, 0xC0, 0x0D, 0x85, 0x06])
+        # $05:C67F: RTL (used by Bank $05 RTS trampoline in stalfos_patrol & Draw44/Draw48)
+        base[lorom_pc(0x05C67F)] = 0x6B
+
+        # Seed realistic SpriteBlockset entries at $00DB57 (4 bytes/entry, Slot 1 = byte +1):
+        #   $03 OW Castle Field  -> Slot 1 = $49 (Sheet $BC Hylian)
+        #   $04 OW Garrison      -> Slot 1 = $49 (Sheet $BC Hylian)
+        #   $0E OW Ph2 Stalfos   -> Slot 1 = $0D (Sheet $80 Stalfos)
+        #   $11 OW Wayward Ph0   -> Slot 1 = $0D (Sheet $80 Stalfos)
+        #   $41 UW Castle $D0    -> Slot 1 = $49 (Sheet $BC Hylian)
+        #   $61 UW Kalyxo Castle -> Slot 1 = $49 (Sheet $BC Hylian, >= $40 tests 16-bit X!)
+        #   $64 UW Dragon Ship   -> Slot 1 = $0D (Sheet $80 Stalfos, >= $40!)
+        blk_pc = lorom_pc(0x00DB57)
+        for ss, slot1 in (
+            (0x03, 0x49), (0x04, 0x49), (0x0E, 0x0D), (0x11, 0x0D),
+            (0x41, 0x49), (0x61, 0x49), (0x64, 0x0D),
+        ):
+            base[blk_pc + ss * 4 + 1] = slot1
+
+        rom_path.write_bytes(base)
+        res = subprocess.run(
+            [asar, "--no-title-check", "-I" + str(ROOT), "--symbols=wla",
+             f"--symbols-path={sym}", str(src), str(rom_path)],
+            cwd=str(ROOT), capture_output=True, text=True, errors="replace",
+        )
+        if res.returncode != 0:
+            raise AssertionError(f"asar failed:\n{res.stdout}\n{res.stderr}")
+        return rom_path.read_bytes(), parse_sym(sym), res.stdout + res.stderr
+
+
+_LIB = None
+_TMP = None
+
+
+def lakesnes_lib():
+    global _LIB, _TMP
+    if _LIB is not None:
+        return _LIB
+    src = find_lakesnes()
+    if src is None:
+        return None
+    _TMP = tempfile.TemporaryDirectory(prefix="oos-hylian-lakesnes-")
+    so = Path(_TMP.name) / "libcpu.dylib"
+    subprocess.run(
+        ["cc", "-shared", "-fPIC", "-O2",
+         str(src / "snes" / "cpu.c"), str(src / "snes" / "statehandler.c"),
+         "-o", str(so)],
+        check=True,
+    )
+    lib = C.CDLL(str(so))
+    lib.cpu_init.argtypes = [C.c_void_p, C.c_void_p, C.c_void_p, C.c_void_p]
+    lib.cpu_init.restype = C.POINTER(Cpu)
+    lib.cpu_runOpcode.argtypes = [C.POINTER(Cpu)]
+    lib.cpu_runOpcode.restype = C.c_int
+    _LIB = lib
+    return lib
+
+
+class Harness:
+    def __init__(self, lib, rom: bytes, labels: dict[str, int]):
+        self.lib = lib
+        self.rom = rom
+        self.labels = labels
+        self.ram = bytearray(0x20000)
+        self.vram = bytearray(0x10000)
+        self.io: dict[int, int] = {}
+        self.dma_transfers: list[tuple[int, int, int, bytes]] = []
+        self.stubs: dict[int, str] = {}
+        self.stub_ops: dict[int, int] = {}
+        self.calls: list[str] = []
+        self.illegal_bank_accesses: list[tuple[str, int]] = []
+        self._read_cb = C.CFUNCTYPE(C.c_uint8, C.c_void_p, C.c_uint32)(lambda _, a: self.read(a))
+        self._write_cb = C.CFUNCTYPE(None, C.c_void_p, C.c_uint32, C.c_uint8)(lambda _, a, v: self.write(a, v))
+        self._idle_cb = C.CFUNCTYPE(None, C.c_void_p, C.c_bool)(lambda *_: None)
+        self.p = lib.cpu_init(None, self._read_cb, self._write_cb, self._idle_cb)
+        self.cpu = self.p.contents
+        self._install_stubs()
+
+    def _install_stubs(self) -> None:
+        # JSL/JML targets returning RTL ($6B)
+        for addr, name in (
+            (0x06EB5E, "Guard_ParrySwordAttacks"),
+            (0x06F121, "Sprite_CheckDamageToLink_long"),
+            (0x30FE10, "Guard_CheckDamageToLink_CaptureWrapper"),
+            (0x05CCE5, "Guard44_ShadowTail"),
+            (0x05D1A9, "Guard48_ShadowTail"),
+            (0x05BE05, "Guard4B_ShadowTail"),
+            (0x05C68C, "Guard_DrawShadow"),
+        ):
+            self.stubs[addr] = name
+            self.stub_ops[addr] = 0x6B
+        # Bank $05 RTS targets returning RTS ($60)
+        for addr, name in (
+            (0x05B160, "Vanilla44_48_HeadDraw"),
+            (0x05C6DE, "Guard_AnimateHead"),
+            (0x05CA09, "Guard_AnimateBody"),
+            (0x05CB64, "Guard_AnimateWeapon"),
+        ):
+            self.stubs[addr] = name
+            self.stub_ops[addr] = 0x60
+
+    @staticmethod
+    def ram_offset(addr: int) -> int | None:
+        bank = (addr >> 16) & 0xFF
+        lo = addr & 0xFFFF
+        if bank in (0x7E, 0x7F):
+            return addr - 0x7E0000
+        # Strict LoROM hardware rule: ONLY banks $00-$3F and $80-$BF mirror low WRAM!
+        if (bank & 0x7F) < 0x40 and lo < 0x2000:
+            return lo
+        return None
+
+    def read(self, addr: int) -> int:
+        if addr in self.stubs:
+            self.calls.append(self.stubs[addr])
+            return self.stub_ops[addr]
+        off = self.ram_offset(addr)
+        if off is not None:
+            return self.ram[off]
+        bank = (addr >> 16) & 0xFF
+        lo = addr & 0xFFFF
+        if (bank & 0x7F) < 0x40 and 0x2100 <= lo <= 0x43FF:
+            return self.io.get(lo, 0)
+        if (bank & 0x7F) >= 0x40 and lo < 0x8000 and bank not in (0x7E, 0x7F):
+            self.illegal_bank_accesses.append(("R", addr))
+            return 0
+        if lo >= 0x8000:
+            pc = lorom_pc(addr)
+            return self.rom[pc] if pc < len(self.rom) else 0
+        return 0
+
+    def write(self, addr: int, val: int) -> None:
+        val &= 0xFF
+        off = self.ram_offset(addr)
+        if off is not None:
+            self.ram[off] = val
+            return
+        bank = (addr >> 16) & 0xFF
+        lo = addr & 0xFFFF
+        if (bank & 0x7F) < 0x40 and 0x2100 <= lo <= 0x43FF:
+            self.io[lo] = val
+            if lo == 0x420B and (val & 0x01):
+                vm_word = self.io.get(0x2116, 0) | (self.io.get(0x2117, 0) << 8)
+                src = (
+                    self.io.get(0x4302, 0)
+                    | (self.io.get(0x4303, 0) << 8)
+                    | (self.io.get(0x4304, 0) << 16)
+                )
+                sz = self.io.get(0x4305, 0) | (self.io.get(0x4306, 0) << 8)
+                data = bytes(self.read(src + i) for i in range(sz))
+                self.dma_transfers.append((vm_word, src, sz, data))
+                vbyte = (vm_word * 2) & 0xFFFF
+                self.vram[vbyte : vbyte + sz] = data
+            return
+        if (bank & 0x7F) >= 0x40 and lo < 0x8000 and bank not in (0x7E, 0x7F):
+            self.illegal_bank_accesses.append(("W", addr))
+
+    def get(self, addr: int) -> int:
+        return self.read(addr)
+
+    def put(self, addr: int, val: int) -> None:
+        self.write(addr, val)
+
+    def get16(self, addr: int) -> int:
+        return self.get(addr) | (self.get(addr + 1) << 8)
+
+    def put16(self, addr: int, val: int) -> None:
+        self.put(addr, val & 0xFF)
+        self.put(addr + 1, (val >> 8) & 0xFF)
+
+    def call_jsl(
+        self,
+        addr: int,
+        *,
+        a: int = 0,
+        x: int = 0,
+        y: int = 0,
+        db: int = 0x05,
+        m8: bool = True,
+        x8: bool = True,
+        nested_return: bool = False,
+        max_steps: int = 8000,
+    ) -> dict[str, int]:
+        c = self.cpu
+        c.e = False
+        c.mf = m8
+        c.xf = x8
+        c.c = False
+        c.z = False
+        c.n = False
+        c.v = False
+        c.d = False
+        c.i = True
+        c.dp = 0x0000
+        c.db = db
+        c.a = a & (0xFF if m8 else 0xFFFF)
+        c.x = x & (0xFF if x8 else 0xFFFF)
+        c.y = y & (0xFF if x8 else 0xFFFF)
+        # Push sentinel RTL return address $00:F000 (pc-1 = $EFFF)
+        sp = 0x1FFF
+        if nested_return:
+            self.ram[sp] = 0x00
+            self.ram[sp - 1] = 0xEF
+            self.ram[sp - 2] = 0xFF
+            sp -= 3
+        self.ram[sp] = 0x00
+        self.ram[sp - 1] = 0xEF
+        self.ram[sp - 2] = 0xFF
+        c.sp = sp - 3
+        c.k = (addr >> 16) & 0xFF
+        c.pc = addr & 0xFFFF
+
+        for _ in range(max_steps):
+            if c.k == 0x00 and c.pc == 0xF000:
+                return {
+                    "a": c.a, "x": c.x, "y": c.y, "db": c.db,
+                    "c": int(bool(c.c)), "mf": int(bool(c.mf)), "xf": int(bool(c.xf)),
+                    "sp": c.sp,
+                }
+            self.lib.cpu_runOpcode(self.p)
+        raise AssertionError(f"Timeout calling ${addr:06X}, stopped at ${c.k:02X}:{c.pc:04X}")
+
+    def setup_oam(self, sx: int = 100, sy: int = 100, prop: int = 0x20, slots: int = 8, slot: int = 0) -> None:
+        self.put16(0x0000, sx & 0xFFFF)
+        self.put16(0x0002, sy & 0xFFFF)
+        self.put(0x0005, prop)
+        self.put16(0x0090, OAM_BUF)
+        self.put16(0x0092, OAM_HI_BUF)
+        self.put(SPR_NBROAM + slot, slots)
+        # Pre-fill OAM with sentinel garbage to ensure unused slots get cleanly hidden
+        for i in range(slots * 4):
+            self.put(OAM_BUF + i, 0xAA)
+        for i in range(slots):
+            self.put(OAM_HI_BUF + i, 0x00)
+        # Sentinel on shadow slot right after allocated slots
+        self.put(OAM_BUF + slots * 4 + 1, 0x77)
+
+    def read_oam_slots(self, count: int) -> list[dict[str, int]]:
+        out = []
+        for i in range(count):
+            b = OAM_BUF + i * 4
+            hi = self.get(OAM_HI_BUF + i)
+            x_lo = self.get(b)
+            x9 = x_lo | ((hi & 1) << 8)
+            if x9 >= 256:
+                x9 -= 512
+            out.append({
+                "slot": i,
+                "x": x9,
+                "y": self.get(b + 1),
+                "chr": self.get(b + 2),
+                "prop": self.get(b + 3),
+                "size": (hi >> 1) & 1,
+                "hi": hi,
+            })
+        return out
+
+    def stream_all_vram(self) -> None:
+        self.put(0x0010, 0x07)  # Indoor/Gameplay module
+        self.put16(0x0ADC, 0x1234)
+        for _ in range(8):
+            self.call_jsl(self.labels["HylianGuard_NmiUpload"], db=0x00, m8=True, x8=False)
+
+
+def render_snes_oam_canvas(
+    vram: bytes,
+    oam_entries: list[dict[str, int]],
+    indigo_words: tuple[int, ...],
+    *,
+    ox: int,
+    oy: int,
+    w: int = 36,
+    h: int = 40,
+) -> Image.Image:
+    """Software-render real LakeSnes OAM entries using real DMA'd VRAM + live SNES palettes."""
+    pals = {
+        1: kit.palette_words_to_rgb(guard_art.SP1_WORDS),
+        2: kit.palette_words_to_rgb(guard_art.LW_SP2_WORDS),
+        4: kit.palette_words_to_rgb(guard_art.LW_SP4_WORDS),
+        5: kit.palette_words_to_rgb((0,) + indigo_words + (0,) * 8),
+    }
+    cv = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    px = cv.load()
+
+    # SNES priority: lower OAM slot draws ON TOP -> paint in reverse slot order!
+    for ent in reversed(oam_entries):
+        if ent["y"] == 0xF0:
+            continue
+        pal_id = (ent["prop"] >> 1) & 0x07
+        pal = pals.get(pal_id, pals[1])
+        hflip = bool(ent["prop"] & 0x40)
+        vflip = bool(ent["prop"] & 0x80)
+        page = ent["prop"] & 0x01
+        size = 16 if ent["size"] else 8
+        chr_base = ent["chr"]
+        base_x = ent["x"] - ox
+        base_y = ent["y"] - oy
+
+        # Decode 1x1 (8x8) or 2x2 (16x16) tiles directly from VRAM!
+        grid = kit.new_grid(size, size, 0)
+        sub_dim = 2 if size == 16 else 1
+        for ty in range(sub_dim):
+            for tx in range(sub_dim):
+                tid = (chr_base + ty * 16 + tx) & 0xFF
+                voff = (0x4000 + page * 0x1000) * 2 + tid * 32
+                t = kit.decode_tile_4bpp(vram, voff)
+                for r in range(8):
+                    grid[ty * 8 + r][tx * 8 : tx * 8 + 8] = t[r]
+
+        for y in range(size):
+            sy = (size - 1 - y) if vflip else y
+            for x in range(size):
+                sx = (size - 1 - x) if hflip else x
+                v = grid[sy][sx]
+                if v:
+                    dx, dy = base_x + x, base_y + y
+                    if 0 <= dx < w and 0 <= dy < h:
+                        px[dx, dy] = pal[v] + (255,)
+    return cv
+
+
+def render_compiled_preview(out_path: Path) -> None:
+    """Drive real LakeSnes 65816 code (NMI DMA + TryDraw/Draw44/Draw48/Draw4B) -> 4x PNG."""
+    lib = lakesnes_lib()
+    assert lib is not None, "LakeSnes library required for compiled preview"
+    rom, labels, _ = build_test_rom()
+    h = Harness(lib, rom, labels)
+    h.put(0x001B, 0x01)
+    h.put(0x00A0, 0x71)
+    h.put(0x00A1, 0x00)
+    h.put(0x0AA3, 0x61)  # Kalyxo Castle Sheet $BC
+    # Natural game lifecycle: first TryDraw arms VRAM ($80), then 8 VBlank frames stream -> $01
+    h.setup_oam(sx=100, sy=100, prop=0x20, slots=8, slot=0)
+    h.put(SPR_TYPE, 0x42)
+    h.call_jsl(labels["HylianGuard_TryDraw"], x=0, db=0x05)
+    assert h.get(VRAM_STATE) == 0x80
+    h.stream_all_vram()
+    assert h.get(VRAM_STATE) == 0x01
+
+    tiers = [
+        ("Tier 1 -- Emerald Royal Guard ($42 / $4B | LW SP4 + SP1, 0 CGRAM writes)", 0x42, (74, 150, 74, 255)),
+        ("Tier 2 -- Royal Cobalt & Silver Guard ($41 / $44 | LW SP2 + SP1, 0 CGRAM writes)", 0x41, (92, 96, 112, 255)),
+        ("Tier 3 -- Midnight Indigo Royal Elite ($43 / $45 / $48 | SP5 C1..C7 + SP1)", 0x43, (82, 86, 104, 255)),
+    ]
+    scenarios = [
+        ("Down Patrol",  2, 0, 0, 0, 0),
+        ("Left Patrol",  1, 0, 0, 0, 0),
+        ("Right Walk*",  0, 0, 0, 1, 0),
+        ("Up Patrol",    3, 0, 0, 0, 0),
+        ("Alert Raise",  2, 3, 0, 0, 0),
+        ("Lunge Left",   1, 4, 0, 1, 0),
+        ("Lunge Right",  0, 4, 0, 1, 0),
+        ("Lunge Down",   2, 4, 0, 0, 0),
+        ("Lunge Up",     3, 4, 0, 0, 0),
+        ("Unarmed NPC",  2, 0, 8, 0, 0),
+    ]
+
+    scale = 4
+    cw, ch = 36 * scale + 8, 40 * scale + 26
+    W = 24 + len(scenarios) * cw
+    H = 54 + len(tiers) * (ch + 24)
+    board = Image.new("RGBA", (W, H), (18, 22, 32, 255))
+    dr = ImageDraw.Draw(board)
+    dr.rectangle([0, 0, W, 42], fill=(12, 16, 24, 255))
+    dr.text((16, 8), "COMPILED 65816 + LAKESNES OAM/VRAM/CGRAM VERIFICATION -- HYLIAN SPEAR GUARDS V3 (4x)", fill=(255, 222, 102, 255))
+    dr.text((16, 24), "Rendered directly from Asar Bank $5E ($5EE000) -> 8-stage NMI DMA ($5400-$57FF) -> HylianGuard_TryDraw OAM + PALB_SPR5A!", fill=(176, 208, 232, 255))
+
+    for ti, (tlabel, sid, bg) in enumerate(tiers):
+        ry = 50 + ti * (ch + 24)
+        dr.text((16, ry), tlabel, fill=(196, 232, 255, 255))
+        for pi, (plabel, facing, action, sub, moving, flash) in enumerate(scenarios):
+            h.setup_oam(sx=100, sy=100, prop=0x20, slots=8, slot=0)
+            h.put(SPR_TYPE, sid)
+            h.put(SPR_MISCC, facing)
+            h.put(SPR_ACTION, action)
+            h.put(SPR_SUBTYPE, sub)
+            h.put(SPR_XSPD, 16 if moving else 0)
+            h.put(SPR_YSPD, 0)
+            h.put(0x001A, 0x08 if moving else 0x00)
+            h.put(SPR_FLASH, flash)
+            res = h.call_jsl(labels["HylianGuard_TryDraw"], x=0, db=0x05)
+            assert res["c"] == 1
+            assert not h.illegal_bank_accesses
+
+            indigo_live = tuple(h.get16(PALB_SPR5A + 2 + i * 2) for i in range(7))
+            oam = h.read_oam_slots(8)
+            fr = render_snes_oam_canvas(bytes(h.vram), oam, indigo_live, ox=90, oy=86)
+            px0 = 16 + pi * cw
+            py0 = ry + 16
+            dr.rectangle([px0, py0, px0 + cw - 6, py0 + ch - 6], fill=bg, outline=(56, 66, 84, 255))
+            dr.text((px0 + 4, py0 + 3), plabel, fill=(248, 250, 255, 255))
+            board.alpha_composite(fr.resize((fr.width * scale, fr.height * scale), Image.Resampling.NEAREST), (px0 + 2, py0 + 18))
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    board.save(out_path)
+
+
+class TestHylianGuard(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.rom, cls.labels, cls.asm_log = build_test_rom()
+        cls.lib = lakesnes_lib()
+
+    def _harness(self) -> Harness:
+        if self.lib is None:
+            self.skipTest("LakeSnes library not found")
+        return Harness(self.lib, self.rom, self.labels)
+
+    def test_01_art_generator_and_yaze_roundtrip(self) -> None:
+        self.assertEqual(guard_art.check_sync(), 0)
+        raw = guard_art.OUT_4BPP.read_bytes()
+        self.assertEqual(len(raw), 2048)
+
+        # Round-trip test via temp edited PNG and Yaze .bin (no mutation of repo files!)
+        sheet = kit.compiled_4bpp_to_sheet(raw, guard_art.BLOCK_MAP, sheet_height=guard_art.SHEET_HEIGHT)
+        with tempfile.TemporaryDirectory(prefix="oos-hylian-yaze-") as td:
+            p = Path(td)
+            tmp_png = p / "edit.png"
+            tmp_bin = p / "edit.bin"
+            # Toggle one pixel inside helm_down (page 1: x=8, y=36) from 1 -> 14
+            sheet_mod = [row[:] for row in sheet]
+            sheet_mod[36][8] = 14 if sheet_mod[36][8] != 14 else 1
+            kit.save_editable_png(sheet_mod, tmp_png, guard_art.primary_strip_palette(), include_strip=True)
+            dec_png = kit.decode_editable_png(tmp_png, guard_art.SHEET_HEIGHT, guard_art.primary_strip_palette())
+            self.assertEqual(dec_png, sheet_mod)
+
+            bin_bytes = kit.encode_yaze_4bpp_sheet(sheet_mod)
+            self.assertEqual(len(bin_bytes), 4096)
+            tmp_bin.write_bytes(bin_bytes)
+            dec_bin = kit.decode_yaze_4bpp_sheet(tmp_bin.read_bytes(), expected_height=guard_art.SHEET_HEIGHT)
+            self.assertEqual(dec_bin, sheet_mod)
+
+            repacked = kit.sheet_to_compiled_4bpp(dec_bin, guard_art.BLOCK_MAP, compiled_bytes=2048, strict_gutters=True)
+            self.assertNotEqual(repacked, raw)
+            guard_art.validate_compiled_guardrails(repacked)
+
+        # Verify guardrails reject red shoes/faces (SP4 idx 2/10, SP2 idx 10) & SP5 idx >= 8
+        for name, x, y, bad_idx in (
+            ("t1_red", 4, 4, 10),
+            ("t1_coral", 4, 4, 2),
+            ("t2_pink", 68, 4, 10),
+            ("t3_hi_sp5", 4, 20, 9),
+        ):
+            bad_sheet = [row[:] for row in sheet]
+            bad_sheet[y][x] = bad_idx
+            with self.subTest(bad=name):
+                with self.assertRaises(ValueError):
+                    bad_raw = kit.sheet_to_compiled_4bpp(
+                        bad_sheet, guard_art.BLOCK_MAP, compiled_bytes=2048, strict_gutters=True
+                    )
+                    guard_art.validate_compiled_guardrails(bad_raw)
+
+    def test_02_bank5e_slice_and_stalfos_headroom(self) -> None:
+        self.assertEqual(self.labels["HylianGuard_CodeStart"], 0x5EE000)
+        self.assertLessEqual(self.labels["HylianGuard_CodeEnd"], 0x5EF000)
+        gfx_len = self.labels["HylianGuard_GfxEnd"] - self.labels["HylianGuard_GfxStart"]
+        self.assertEqual(gfx_len, 0x0800)
+
+    def test_03_sheet_80_stalfos_completely_untouched(self) -> None:
+        h = self._harness()
+        h.put(0x7EF3C5, 0x02)  # GameState >= 2 so IntroPatrol routes to .vanilla
+        h.put(0x001B, 0x01)
+        h.put(0x00A0, 0xD5)    # Dragon Ship Room $0D5
+        # Seed sentinel on PALB_SPR5A
+        for i in range(16):
+            h.put(PALB_SPR5A + i, 0x5A)
+
+        for ss in (0x64, 0x0E, 0x11, 0x90, 0xFF):
+            with self.subTest(sprset1=hex(ss)):
+                h.put(0x0AA3, ss)
+                h.put(SPR_TYPE, 0x43)  # Red Spear on Stalfos sheet $80
+                h.setup_oam(sx=80, sy=90, prop=0x20, slots=8)
+                res = h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
+                self.assertEqual(res["c"], 0, f"SPRSET1=${ss:02X} must NOT trigger HylianGuard")
+                self.assertEqual(h.get(VRAM_STATE), 0)
+                self.assertEqual(h.get(0x0015), 0)
+                self.assertEqual(bytes(h.ram[PALB_SPR5A - 0x7E0000 : PALB_SPR5A - 0x7E0000 + 16]), b"\x5A" * 16)
+                self.assertEqual(h.illegal_bank_accesses, [])
+
+    def test_04_nmi_8_stage_dma_bit_exact_and_register_restore(self) -> None:
+        h = self._harness()
+        h.put(VRAM_STATE, 0x80)
+        h.put16(0x0ADC, 0xABCD)
+
+        # Blocked on non-gameplay module $00
+        h.put(0x0010, 0x00)
+        res = h.call_jsl(self.labels["HylianGuard_NmiUpload"], a=0x42, x=0x1357, y=0x2468, db=0x00, m8=True, x8=False)
+        self.assertEqual(len(h.dma_transfers), 0)
+        self.assertEqual(h.get(VRAM_STATE), 0x80)
+        self.assertEqual((res["a"], res["x"], res["y"], res["db"]), (0x42, 0x1357, 0x2468, 0x00))
+
+        # Stream 8 stages across gameplay modules $07, $09, $0B
+        mods = (0x07, 0x09, 0x0B, 0x07, 0x09, 0x0B, 0x07, 0x09)
+        for stage, mod in enumerate(mods):
+            h.put(0x0010, mod)
+            before = len(h.dma_transfers)
+            res = h.call_jsl(self.labels["HylianGuard_NmiUpload"], a=0x77, x=0x1122, y=0x3344, db=0x00, m8=True, x8=False)
+            stage_dmas = h.dma_transfers[before:]
+            self.assertEqual(len(stage_dmas), 4)
+            self.assertEqual(sum(t[2] for t in stage_dmas), 256)
+            self.assertEqual(h.io.get(0x4304), 0x7E)
+            self.assertEqual(h.io.get(0x4302) | (h.io.get(0x4303) << 8), 0xABCD)
+            self.assertEqual((res["a"], res["x"], res["y"], res["db"]), (0x77, 0x1122, 0x3344, 0x00))
+            expected_state = 0x01 if stage == 7 else (0x81 + stage)
+            self.assertEqual(h.get(VRAM_STATE), expected_state)
+            self.assertEqual(h.illegal_bank_accesses, [])
+
+        # Frame 9 must be a no-op
+        before = len(h.dma_transfers)
+        h.call_jsl(self.labels["HylianGuard_NmiUpload"], db=0x00, m8=True, x8=False)
+        self.assertEqual(len(h.dma_transfers), before)
+
+        # Verify every single 16x16 block in VRAM ($5400-$57FF) matches hylian_guard.4bpp bit-for-bit!
+        raw = guard_art.OUT_4BPP.read_bytes()
+        for blk_idx in range(16):
+            row = blk_idx // 8
+            col = blk_idx % 8
+            v_top = (0x5400 + row * 0x200 + col * 0x20) * 2
+            v_bot = v_top + 0x200
+            got_block = bytes(h.vram[v_top : v_top + 64]) + bytes(h.vram[v_bot : v_bot + 64])
+            exp_block = raw[blk_idx * 128 : (blk_idx + 1) * 128]
+            self.assertEqual(got_block, exp_block, f"VRAM block {blk_idx} mismatch")
+
+    def test_05_multi_tier_palettes_and_mirror_shield_preservation(self) -> None:
+        h = self._harness()
+        h.put(0x001B, 0x01)
+        h.put(0x00A0, 0x71)  # Kalyxo Castle Room $071 ($41 + $42 + $43 + $4B all coexist!)
+        h.put(0x00A1, 0x00)
+        h.put(0x0AA3, 0x61)  # Sheet $BC (indoor >= $40)
+
+        # Seed Mirror Shield PALB_SPR5B ($7EC4B0..$7EC4BF) & PALB_SPR5A[0..1] sentinels
+        for i in range(16):
+            h.put(PALB_SPR5B + i, 0xA5)
+            h.put(PALB_SPR5A + i, 0x33)
+
+        # First call arms VRAM and hides OAM (zero half-DMA flash)
+        h.setup_oam(sx=100, sy=100, prop=0x20, slots=8)
+        h.put(SPR_TYPE, 0x42)
+        res = h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
+        self.assertEqual(res["c"], 1)
+        self.assertEqual(h.get(VRAM_STATE), 0x80)
+        for ent in h.read_oam_slots(8):
+            self.assertEqual(ent["y"], 0xF0, "Must hide OAM until 8-stage DMA completes")
+        # Tier 1 Emerald MUST NOT touch PALB_SPR5A or $15!
+        self.assertEqual(h.get(0x0015), 0)
+        self.assertEqual(h.get(PALB_SPR5A + 2), 0x33)
+
+        # Finish 8-stage DMA
+        h.stream_all_vram()
+        self.assertEqual(h.get(VRAM_STATE), 0x01)
+
+        # Tier 1 Emerald ($42) -> Body SP4 ($29), Helmet SP1 ($23), 0 CGRAM writes
+        h.setup_oam(sx=100, sy=100, prop=0x20, slots=8)
+        h.put(SPR_TYPE, 0x42)
+        h.put(SPR_MISCC, 2)  # South
+        res = h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
+        self.assertEqual(res["c"], 1)
+        oam = h.read_oam_slots(8)
+        self.assertEqual((oam[0]["chr"], oam[0]["prop"]), (0x46, 0x23))  # Halberd top front
+        self.assertEqual((oam[1]["chr"], oam[1]["prop"]), (0x48, 0x23))  # Halberd shaft
+        self.assertEqual((oam[2]["chr"], oam[2]["prop"]), (0x40, 0x23))  # Steel helm SP1
+        self.assertEqual((oam[3]["chr"], oam[3]["prop"]), (0x4A, 0x29))  # Emerald body SP4
+        self.assertEqual(h.get(0x0015), 0)
+
+        # Tier 2 Cobalt ($41) -> Body SP2 ($25), Helmet SP1 ($23), 0 CGRAM writes
+        h.setup_oam(sx=100, sy=100, prop=0x20, slots=8)
+        h.put(SPR_TYPE, 0x41)
+        h.put(SPR_MISCC, 2)
+        h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
+        oam = h.read_oam_slots(8)
+        self.assertEqual((oam[2]["chr"], oam[2]["prop"]), (0x40, 0x23))
+        self.assertEqual((oam[3]["chr"], oam[3]["prop"]), (0x62, 0x25))  # Cobalt body SP2
+        self.assertEqual(h.get(0x0015), 0)
+
+        # Tier 3 Midnight Indigo ($43) -> Body SP5 ($2B), syncs PALB_SPR5A+2..+15 ONCE, preserves PALB_SPR5B!
+        h.setup_oam(sx=100, sy=100, prop=0x20, slots=8)
+        h.put(SPR_TYPE, 0x43)
+        h.put(SPR_MISCC, 2)
+        h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
+        oam = h.read_oam_slots(8)
+        self.assertEqual((oam[2]["chr"], oam[2]["prop"]), (0x40, 0x23))
+        self.assertEqual((oam[3]["chr"], oam[3]["prop"]), (0x6A, 0x2B))  # Indigo body SP5
+        self.assertEqual(h.get(0x0015), 1)
+        for i, w in enumerate(EXPECTED_INDIGO_WORDS):
+            self.assertEqual(h.get16(PALB_SPR5A + 2 + i * 2), w)
+            self.assertEqual(h.get16(PAL_SPR5A + 2 + i * 2), w)
+        # Mirror Shield PALB_SPR5B ($7EC4B0..$7EC4BF) and C0 ($7EC4A0..A1) untouched!
+        self.assertEqual(h.get(PALB_SPR5A), 0x33)
+        self.assertEqual(h.get(PALB_SPR5A + 1), 0x33)
+        self.assertEqual(bytes(h.ram[PALB_SPR5B - 0x7E0000 : PALB_SPR5B - 0x7E0000 + 16]), b"\xA5" * 16)
+
+        # Second render in same room must NOT bump $15 again
+        h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
+        self.assertEqual(h.get(0x0015), 1)
+
+        # Moving from UW Room $000B -> OW Area $0B MUST re-arm VRAM and re-sync palette (no OW/UW aliasing!)
+        h.put(0x001B, 0x01)
+        h.put(0x00A0, 0x0B)
+        h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
+        self.assertEqual(h.get(0x0015), 2)
+        h.stream_all_vram()
+        h.put(0x001B, 0x00)
+        h.put(0x008A, 0x0B)
+        h.put(0x0AA3, 0x03)  # OW Castle Field $0B (Sheet $BC)
+        h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
+        self.assertEqual(h.get(VRAM_STATE), 0x80)
+        self.assertEqual(h.get(0x0015), 3)
+        self.assertEqual(h.illegal_bank_accesses, [])
+
+    def test_06_directions_walk_alert_lunge_and_hitboxes(self) -> None:
+        h = self._harness()
+        h.put(0x001B, 0x00)
+        h.put(0x008A, 0x0B)
+        h.put(0x0AA3, 0x03)
+        h.put(VRAM_STATE, 0x80)
+        h.put(LAST_AREA, 0x0B)
+        h.put(LAST_IND, 0x00)
+        h.stream_all_vram()
+
+        # North Patrol: Helmet (slot 0) + Body (slot 1) BEFORE Halberd (slots 2, 3) -> Halberd BEHIND!
+        h.setup_oam(sx=100, sy=100, prop=0x20, slots=8)
+        h.put(SPR_TYPE, 0x41)
+        h.put(SPR_MISCC, 3)  # North
+        h.put(SPR_ACTION, 1)
+        h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
+        oam = h.read_oam_slots(8)
+        self.assertEqual(oam[0]["chr"], 0x44)  # Helm Up
+        self.assertEqual(oam[1]["chr"], 0x68)  # Cobalt Body Up
+        self.assertEqual((oam[2]["chr"], oam[2]["prop"]), (0x46, 0x63))  # Halberd behind, H-flipped
+        self.assertEqual((oam[3]["chr"], oam[3]["prop"]), (0x48, 0x63))
+        for i in range(4, 8):
+            self.assertEqual(oam[i]["y"], 0xF0)
+
+        # Alert (SprAction == 3): raises upright halberd -2px Y
+        h.setup_oam(sx=100, sy=100, prop=0x20, slots=8)
+        h.put(SPR_TYPE, 0x42)
+        h.put(SPR_MISCC, 2)  # South
+        h.put(SPR_ACTION, 3)
+        h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
+        oam = h.read_oam_slots(8)
+        self.assertEqual(oam[0]["y"], 100 - 9 - 2)  # Raised -2px!
+
+        # East Walk Step 2 (moving + $1A & 8): 1px bob up + H-flip + Side2 CHR ($4E)
+        h.setup_oam(sx=100, sy=100, prop=0x20, slots=8)
+        h.put(SPR_TYPE, 0x42)
+        h.put(SPR_MISCC, 0)  # East
+        h.put(SPR_ACTION, 1)
+        h.put(SPR_XSPD, 16)
+        h.put(0x001A, 0x08)
+        h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
+        oam = h.read_oam_slots(8)
+        self.assertEqual((oam[2]["chr"], oam[2]["prop"], oam[2]["y"]), (0x42, 0x63, 100 - 14 - 1))
+        self.assertEqual((oam[3]["chr"], oam[3]["prop"], oam[3]["y"]), (0x4E, 0x69, 100 - 1))
+
+        # Pursuit Lunge (SprAction == 4) in all 4 directions -> thrust CHR + extended $0FAB/$0FAA
+        expected_lunge = {
+            0: (0x58, 0x63, 0x49, 0x63, 16, 5),     # East
+            1: (0x58, 0x23, 0x49, 0x23, 0xF4, 5),   # West (-12, +5)
+            2: (0x59, 0xA3, 0x48, 0x23, 0xFC, 16),  # South (-4, +16), V-flip tip!
+            3: (0x59, 0x63, 0x48, 0x63, 10, 0xF4),  # North (+10, -12)
+        }
+        for d, (t_chr, t_prop, r_chr, r_prop, hx, hy) in expected_lunge.items():
+            with self.subTest(lunge_dir=d):
+                h.setup_oam(sx=100, sy=100, prop=0x20, slots=8)
+                h.put(SPR_TYPE, 0x43)
+                h.put(SPR_MISCC, d)
+                h.put(SPR_ACTION, 4)
+                h.put(SPR_XSPD, 0)
+                h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
+                oam = h.read_oam_slots(8)
+                t_slot, r_slot = (2, 3) if d == 3 else (0, 1)
+                self.assertEqual((oam[t_slot]["chr"], oam[t_slot]["prop"], oam[t_slot]["size"]), (t_chr, t_prop, 0))
+                self.assertEqual((oam[r_slot]["chr"], oam[r_slot]["prop"], oam[r_slot]["size"]), (r_chr, r_prop, 0))
+                self.assertEqual(h.get(0x0FAB), hx)
+                self.assertEqual(h.get(0x0FAA), hy)
+                self.assertEqual(h.illegal_bank_accesses, [])
+
+    def test_07_draw44_draw48_draw4b_and_unarmed_friendly_npc(self) -> None:
+        h = self._harness()
+        h.put(0x7EF3C5, 0x02)  # GameState >= 2
+        h.put(0x001B, 0x01)
+        h.put(0x00A0, 0x49)
+        h.put(0x0AA3, 0x61)  # Sheet $BC
+        h.put(VRAM_STATE, 0x80)
+        h.put(LAST_AREA, 0x49)
+        h.put(LAST_IND, 0x80)
+        h.stream_all_vram()
+
+        # $4B Green Recruit (2-slot OAM budget): draws Helmet + Emerald Body ONLY, preserves shadow slot!
+        h.setup_oam(sx=100, sy=100, prop=0x20, slots=2)
+        h.put(SPR_TYPE, 0x4B)
+        h.put(SPR_MISCC, 2)
+        h.calls.clear()
+        res = h.call_jsl(self.labels["HylianGuard_Draw4B"], x=0, db=0x05, nested_return=True)
+        self.assertEqual(res["sp"], 0x1FFF)
+        self.assertIn("Guard4B_ShadowTail", h.calls)
+        oam2 = h.read_oam_slots(2)
+        self.assertEqual((oam2[0]["chr"], oam2[0]["prop"]), (0x40, 0x23))
+        self.assertEqual((oam2[1]["chr"], oam2[1]["prop"]), (0x4A, 0x29))
+        self.assertEqual(h.get(OAM_BUF + 2 * 4 + 1), 0x77, "Shadow slot must not be clobbered")
+
+        # $44 Blue Barrier (6-slot OAM budget): draws Cobalt Guard + jumps to $05CCE5
+        h.setup_oam(sx=100, sy=100, prop=0x20, slots=6)
+        h.put(SPR_TYPE, 0x44)
+        h.put(SPR_MISCC, 1)
+        h.calls.clear()
+        res = h.call_jsl(self.labels["HylianGuard_Draw44"], x=0, db=0x05, nested_return=True)
+        self.assertEqual(res["sp"], 0x1FFF)
+        self.assertIn("Guard44_ShadowTail", h.calls)
+        oam6 = h.read_oam_slots(6)
+        self.assertEqual(oam6[3]["chr"], 0x64)  # Cobalt Side1
+        self.assertEqual((oam6[4]["y"], oam6[5]["y"]), (0xF0, 0xF0))
+        self.assertEqual(h.get(OAM_BUF + 6 * 4 + 1), 0x77)
+
+        # $48 Red Javelin (6-slot OAM budget): draws Indigo Guard + jumps to $05D1A9
+        h.setup_oam(sx=100, sy=100, prop=0x20, slots=6)
+        h.put(SPR_TYPE, 0x48)
+        h.put(SPR_MISCC, 2)
+        h.put(SPR_GFX, 0x00)
+        h.calls.clear()
+        res = h.call_jsl(self.labels["HylianGuard_Draw48"], x=0, db=0x05, nested_return=True)
+        self.assertEqual(res["sp"], 0x1FFF)
+        self.assertIn("Guard48_ShadowTail", h.calls)
+        oam6 = h.read_oam_slots(6)
+        self.assertEqual((oam6[3]["chr"], oam6[3]["prop"]), (0x6A, 0x2B))  # Indigo Down
+
+        # $44 fallback on Sheet $80 calls Vanilla44_48_HeadDraw ($05B160) cleanly!
+        h.put(0x0AA3, 0x64)  # Sheet $80
+        h.calls.clear()
+        res = h.call_jsl(self.labels["HylianGuard_Draw44"], x=0, db=0x05, nested_return=True)
+        self.assertEqual(res["sp"], 0x1FFC)
+        self.assertIn("Vanilla44_48_HeadDraw", h.calls)
+        self.assertNotIn("Guard44_ShadowTail", h.calls)
+
+        # Friendly Unarmed NPC (SprSubtype & #$08 on Sheet $BC): 2 OAM tiles + parry/contact skipped!
+        h.put(0x0AA3, 0x61)
+        h.setup_oam(sx=100, sy=100, prop=0x20, slots=8)
+        h.put(SPR_TYPE, 0x41)
+        h.put(SPR_SUBTYPE, 0x08)
+        h.put(SPR_MISCC, 2)
+        h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
+        oam8 = h.read_oam_slots(8)
+        self.assertEqual((oam8[0]["chr"], oam8[0]["prop"]), (0x40, 0x23))  # Helmet only
+        self.assertEqual((oam8[1]["chr"], oam8[1]["prop"]), (0x62, 0x25))  # Cobalt Body only
+        for i in range(2, 8):
+            self.assertEqual(oam8[i]["y"], 0xF0)
+
+        h.calls.clear()
+        h.call_jsl(self.labels["IntroPatrol_GuardParry"], x=0, db=0x05)
+        self.assertEqual(h.calls, [], "Friendly NPC must skip Guard_ParrySwordAttacks")
+        res = h.call_jsl(self.labels["IntroPatrol_GuardContact"], x=0, db=0x05)
+        self.assertEqual(h.calls, [], "Friendly NPC must skip contact damage & D3 capture")
+        self.assertEqual(res["c"], 0)
+
+        # Hostile guard (SprSubtype == 0) STILL calls vanilla parry & contact!
+        h.put(SPR_SUBTYPE, 0x00)
+        h.calls.clear()
+        h.call_jsl(self.labels["IntroPatrol_GuardParry"], x=0, db=0x05)
+        self.assertEqual(h.calls, ["Guard_ParrySwordAttacks"])
+        h.calls.clear()
+        h.call_jsl(self.labels["IntroPatrol_GuardContact"], x=0, db=0x05)
+        self.assertEqual(len(h.calls), 1)
+        self.assertEqual(h.illegal_bank_accesses, [])
+
+    def test_08_damage_flash_priority_clipping_and_dp_preservation(self) -> None:
+        h = self._harness()
+        h.put(0x001B, 0x01)
+        h.put(0x00A0, 0x71)
+        h.put(0x0AA3, 0x61)
+        h.put(VRAM_STATE, 0x80)
+        h.put(LAST_AREA, 0x71)
+        h.put(LAST_IND, 0x80)
+        h.stream_all_vram()
+
+        # Priority $30 + SprFlash = 3 (flash_xor = $06) + caller $04 sentinel ($AB)
+        h.setup_oam(sx=120, sy=96, prop=0x30, slots=8, slot=3)
+        h.put(0x0004, 0xAB)
+        h.put(SPR_TYPE + 3, 0x42)
+        h.put(SPR_MISCC + 3, 2)
+        h.put(SPR_SUBTYPE + 3, 0x08)
+        h.put(SPR_FLASH + 3, 0x03)
+        res = h.call_jsl(self.labels["HylianGuard_TryDraw"], x=3, db=0x05)
+        self.assertEqual(res["c"], 1)
+        self.assertEqual(res["x"], 3)
+        self.assertEqual(res["db"], 0x05)
+        self.assertEqual(h.get(0x0004), 0xAB, "Caller $04 must be preserved")
+        self.assertEqual(h.get16(0x0000), 120)
+        self.assertEqual(h.get16(0x0002), 96)
+        self.assertEqual(h.get(0x0005), 0x30)
+        oam = h.read_oam_slots(4)
+        # Base ($30 | $01) EOR $06 = $37; Helm SP1 ($02) -> $35; Body SP4 ($08) -> $3F
+        self.assertEqual(oam[0]["prop"], 0x35)
+        self.assertEqual(oam[1]["prop"], 0x3F)
+
+        # True 9-bit negative X clipping: sx = -8 visible (hi bit0=1), sx = -20 hidden (Y=$F0)
+        h.setup_oam(sx=-8, sy=80, prop=0x20, slots=8, slot=0)
+        h.put(SPR_TYPE, 0x42)
+        h.put(SPR_MISCC, 2)
+        h.put(SPR_SUBTYPE, 0x08)
+        h.put(SPR_FLASH, 0x00)
+        h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
+        oam = h.read_oam_slots(2)
+        self.assertEqual(oam[1]["x"], -8)
+        self.assertEqual(oam[1]["y"], 80)
+        self.assertEqual(oam[1]["hi"], 0x03)  # size=16x16 ($02) | X9=$01
+
+        h.setup_oam(sx=-20, sy=80, prop=0x20, slots=8, slot=0)
+        h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
+        oam = h.read_oam_slots(2)
+        self.assertEqual(oam[0]["y"], 0xF0)
+        self.assertEqual(oam[1]["y"], 0xF0)
+        self.assertEqual(h.illegal_bank_accesses, [])
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--render-preview", type=Path, default=None)
+    args, remaining = parser.parse_known_args()
+    if args.render_preview is not None:
+        render_compiled_preview(args.render_preview)
+        print(f"Rendered compiled LakeSnes preview -> {args.render_preview}")
+        raise SystemExit(0)
+    unittest.main(argv=[sys.argv[0]] + remaining)

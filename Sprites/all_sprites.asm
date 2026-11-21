@@ -54,6 +54,14 @@ incsrc "Sprites/NPCs/windmill_guy.asm"
 incsrc "Sprites/NPCs/wayward_villager.asm"
 %log_end("wayward_villager", !LOG_SPRITES)
 
+; Multi-tier authentic Minish Cap Hylian Spear Guards ($BC / Slot 1 == $49):
+; owns Bank $5E slice $5EE000-$5EEFFF (pushpc/pullpc -> 0 B in Banks $30/$32/$2B).
+; Included after wayward_villager.asm (tail chain) and before stalfos_patrol.asm
+; and punching_goron_gfx.asm so !HYLIAN_GUARD_NMI_UPLOAD is active for both.
+%log_start("hylian_guard", !LOG_SPRITES)
+incsrc "Sprites/Enemies/hylian_guard.asm"
+%log_end("hylian_guard", !LOG_SPRITES)
+
 %log_start("village_elder", !LOG_SPRITES)
 incsrc "Sprites/NPCs/village_elder.asm"
 incsrc "Sprites/NPCs/bean_vendor.asm"

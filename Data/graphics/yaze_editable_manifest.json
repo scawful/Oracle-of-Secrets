@@ -469,6 +469,63 @@
         "dma_budget": "2048 B total in 8 NMI stages <= 256 B/f (Slot 1 Pack 1 CHR $40-$7F)",
         "strict_gutters": true
       }
+    },
+    {
+      "id": "hylian_guard",
+      "label": "Multi-Tier Minish Cap Hylian Spear Guards ($BC: Emerald / Cobalt / Midnight Indigo + SP1 Helm/Halberd)",
+      "compiled_4bpp": "Data/graphics/enemies/hylian_guard.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/hylian_guard/hylian_guard_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/hylian_guard/hylian_guard_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/hylian_guard/hylian_guard_yaze_palette.pal",
+      "companion_pals": {
+        "sp1": "Data/graphics/editable/hylian_guard/hylian_guard_sp1_palette.pal"
+      },
+      "generator_script": "Scripts/Generate/build_hylian_guard_art.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "secondary": {
+          "sp1": "sp1_universal",
+          "sp2": "lw_sp2_universal",
+          "sp5": "hylian_guard_indigo_sp5"
+        },
+        "label": "Tier 1 LW SP4 + Tier 2 LW SP2 + Tier 3 SP5 C1..C7 + Shared SP1 Steel Helm/Halberd",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "block_map",
+        "sheet_width": 128,
+        "sheet_height": 64,
+        "compiled_bytes": 2048,
+        "pages": [
+          {"offset": 0,    "hex": "0x0000", "palette": "primary", "label": "Page 0: Tier 1 Emerald (SP4) + Tier 2 Cobalt (SP2) + Tier 3 Indigo (SP5 C1..C7) bodies"},
+          {"offset": 2048, "hex": "0x0800", "palette": "sp1",     "label": "Page 1: Shared SP1 Steel Helmets (D/S/U) & Halberd Top + Thrust Utility"}
+        ],
+        "blocks": [
+          {"name": "helm_down",     "src_offset": 0,    "sheet_x": 0,   "sheet_y": 32, "width": 16, "height": 16, "palette": "sp1"},
+          {"name": "helm_side",     "src_offset": 128,  "sheet_x": 16,  "sheet_y": 32, "width": 16, "height": 16, "palette": "sp1"},
+          {"name": "helm_up",       "src_offset": 256,  "sheet_x": 32,  "sheet_y": 32, "width": 16, "height": 16, "palette": "sp1"},
+          {"name": "halberd_top",   "src_offset": 384,  "sheet_x": 48,  "sheet_y": 32, "width": 16, "height": 16, "palette": "sp1"},
+          {"name": "halberd_util",  "src_offset": 512,  "sheet_x": 64,  "sheet_y": 32, "width": 16, "height": 16, "palette": "sp1"},
+          {"name": "t1_body_down",  "src_offset": 640,  "sheet_x": 0,   "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
+          {"name": "t1_body_side1", "src_offset": 768,  "sheet_x": 16,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
+          {"name": "t1_body_side2", "src_offset": 896,  "sheet_x": 32,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
+          {"name": "t1_body_up",    "src_offset": 1024, "sheet_x": 48,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
+          {"name": "t2_body_down",  "src_offset": 1152, "sheet_x": 64,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "sp2"},
+          {"name": "t2_body_side1", "src_offset": 1280, "sheet_x": 80,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "sp2"},
+          {"name": "t2_body_side2", "src_offset": 1408, "sheet_x": 96,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "sp2"},
+          {"name": "t2_body_up",    "src_offset": 1536, "sheet_x": 112, "sheet_y": 0,  "width": 16, "height": 16, "palette": "sp2"},
+          {"name": "t3_body_down",  "src_offset": 1664, "sheet_x": 0,   "sheet_y": 16, "width": 16, "height": 16, "palette": "sp5", "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7]},
+          {"name": "t3_body_side",  "src_offset": 1792, "sheet_x": 16,  "sheet_y": 16, "width": 16, "height": 16, "palette": "sp5", "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7]},
+          {"name": "t3_body_up",    "src_offset": 1920, "sheet_x": 32,  "sheet_y": 16, "width": 16, "height": 16, "palette": "sp5", "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7]}
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        "dma_budget": "2048 B total in 8 NMI stages <= 256 B/f (Slot 1 CHR $40-$7F, Sheet $BC only)",
+        "strict_gutters": true
+      }
     }
   ]
 }

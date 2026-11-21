@@ -162,6 +162,9 @@ IntroPatrol_GuardParry:
   LDA.b $1B : BNE .vanilla
   LDA.w SprRoom, X : CMP.b #!IntroPatrol_Area : BEQ .patrol
   .vanilla
+  if defined("HYLIAN_GUARD_NMI_UPLOAD")
+    JSL HylianGuard_IsFriendlyNpc : BCS .done
+  endif
   JML IntroPatrol_ParrySwordAttacks
 
   .patrol
@@ -184,6 +187,11 @@ IntroPatrol_GuardContact:
   LDA.b $1B : BNE .vanilla
   LDA.w SprRoom, X : CMP.b #!IntroPatrol_Area : BEQ .patrol
   .vanilla
+  if defined("HYLIAN_GUARD_NMI_UPLOAD")
+    JSL HylianGuard_IsFriendlyNpc : BCC +
+      CLC : RTL
+    +
+  endif
   if !ENABLE_D3_PRISON_SEQUENCE == 1
     JML Guard_CheckDamageToLink_CaptureWrapper
   else
@@ -341,6 +349,11 @@ IntroPatrol_DrawParts:
   LDA.b $1B : BNE .vanilla
   LDA.w SprRoom, X : CMP.b #!IntroPatrol_Area : BEQ .pirate
   .vanilla
+  if defined("HYLIAN_GUARD_NMI_UPLOAD")
+    JSL HylianGuard_TryDraw : BCC +
+      RTL
+    +
+  endif
   LDA.w $0E20, X : CMP.b #$46 : BCS .vanilla_slow
     JSR IntroPatrol_DrawVanillaFast
     RTL

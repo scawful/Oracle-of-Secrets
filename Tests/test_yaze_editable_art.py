@@ -46,6 +46,7 @@ EXPECTED_ASSET_IDS = [
     "punching_goron",
     "wayward_wave1",
     "wayward_wave2",
+    "hylian_guard",
 ]
 
 # Locked shipped .4bpp SHA-256 hashes (must remain 100% bit-exact, zero drift)
@@ -60,6 +61,7 @@ LOCKED_COMPILED_SHA256 = {
     "punching_goron": "609b966bcc5889228ad7cd62554ff9129bd0888cfc60ba63f915047a20321b61",
     "wayward_wave1": "dc81c8fbfb95a7d06aa06ee8e2b16b64db1a613ad630c85706a906fae0414b17",
     "wayward_wave2": "0d3301c2dd0166535bff34c89e695f8d9660da04a610d2acb3f5959622f4e25d",
+    "hylian_guard": "4cd80fbc7f09c5e478e102edca7a0f5549908bc1647dcc1c486cfb17873f3475",
 }
 
 
@@ -97,7 +99,7 @@ class TestYazeEditableArt(unittest.TestCase):
             text=True,
         )
         self.assertEqual(res_check.returncode, 0, f"--check failed:\n{res_check.stdout}\n{res_check.stderr}")
-        self.assertIn("All 10 Yaze-editable 4BPP assets verified 100% bit-exact", res_check.stdout)
+        self.assertIn("All 11 Yaze-editable 4BPP assets verified 100% bit-exact", res_check.stdout)
 
         res_list = subprocess.run(
             [sys.executable, str(GEN_DIR / "sync_yaze_editable_art.py"), "--list"],
