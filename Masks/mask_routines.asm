@@ -1740,6 +1740,9 @@ LinkMain_FrameHook:
 if !ENABLE_HORSE_FORM == 1
   JSL HorseForm_FrameTick
 endif
+if !ENABLE_BETA1_TEMP_UNLOCKS == 1 ; [BETA1_TEMP_REMOVE_FOR_1_0]
+  JSL Beta1_TempUnlocks_Tick ; [BETA1_TEMP_REMOVE_FOR_1_0]
+endif ; [BETA1_TEMP_REMOVE_FOR_1_0]
 if defined("KORL_MOUNT_DEFINED")
   JSL KORL_FrameTick
 endif

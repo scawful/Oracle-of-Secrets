@@ -152,6 +152,14 @@ assert KORL_Graphics_End-KORL_Graphics == !KORL_DictionaryBytes, "KORL sparse di
 assert pc() <= $60C000, "King of Red Lions exceeded its bounded Bank $60 slice ($608000-$60BFFF)"
 print "End of Masks/korl_mount.asm       ", pc
 
+; Temporary Beta 1 in-game unlock/activation rules in Bank $60 free slice ($60C000-$60FFFF) ; [BETA1_TEMP_REMOVE_FOR_1_0]
+if !ENABLE_BETA1_TEMP_UNLOCKS == 1 ; [BETA1_TEMP_REMOVE_FOR_1_0]
+org $60C000 ; [BETA1_TEMP_REMOVE_FOR_1_0]
+  incsrc "Core/beta1_temp_unlocks.asm" ; [BETA1_TEMP_REMOVE_FOR_1_0]
+assert pc() <= $610000, "Core/beta1_temp_unlocks.asm exceeded Bank $60 free slice ($60C000-$60FFFF)" ; [BETA1_TEMP_REMOVE_FOR_1_0]
+print "End of Core/beta1_temp_unlocks.asm ", pc ; [BETA1_TEMP_REMOVE_FOR_1_0]
+endif ; [BETA1_TEMP_REMOVE_FOR_1_0]
+
 ; Playable Farore Form in dedicated empty bank $61 ($618000-$61FFFF, PC 0x308000-0x30FFFF;
 ; outside $51-$5F special-overworld atlas/resource span and ZScream regions).
 ; Uses the existing $BC bank-select loader (!CurrentMask = #$0A -> $BC = #$61); zero base-ROM overwrite.
