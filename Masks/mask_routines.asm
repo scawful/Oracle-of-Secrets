@@ -184,6 +184,7 @@ Palette_ArmorAndGloves:
 if !ENABLE_HORSE_FORM == 1
                      CMP.b #$09 : BEQ .horse_form
 endif
+                     CMP.b #$0A : BEQ .farore_form
                         JMP   .original_sprite
 
   .deku_mask
@@ -228,6 +229,11 @@ if !ENABLE_HORSE_FORM == 1
   JSL UpdateHorsePalette
   JMP .original_palette
 endif
+
+  .farore_form
+  LDA.b #$61 : STA.b $BC
+  JSL UpdateFarorePalette
+  RTL
 
   .original_sprite
   ; Load Original Sprite Location

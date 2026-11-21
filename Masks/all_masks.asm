@@ -11,6 +11,8 @@
 ; 06 = GBC Form
 ; 07 = Moosh Form
 ; 08 = Garo Master
+; 09 = Horse Form
+; 0A = Playable Farore Form (Bank $61)
 !CurrentMask  = $02B2
 
 ; Indexed by the bank number
@@ -149,3 +151,14 @@ assert KORL_Graphics_End-KORL_Graphics == !KORL_DictionaryBytes, "KORL sparse di
   incsrc "Masks/korl_mount.asm"
 assert pc() <= $60C000, "King of Red Lions exceeded its bounded Bank $60 slice ($608000-$60BFFF)"
 print "End of Masks/korl_mount.asm       ", pc
+
+; Playable Farore Form in dedicated empty bank $61 ($618000-$61FFFF, PC 0x308000-0x30FFFF;
+; outside $51-$5F special-overworld atlas/resource span and ZScream regions).
+; Uses the existing $BC bank-select loader (!CurrentMask = #$0A -> $BC = #$61); zero base-ROM overwrite.
+org $618000
+FaroreLinkGraphics:
+  incbin "gfx/farore_link.4bpp"
+assert pc() == $61F000, "Farore Playable must use the complete $7000-byte Link sheet"
+  incsrc "Masks/farore_form.asm"
+assert pc() <= $620000, "Farore Form exceeded Bank $61"
+print "End of Masks/farore_form.asm      ", pc

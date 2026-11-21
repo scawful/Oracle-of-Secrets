@@ -5763,6 +5763,593 @@
         "dma_budget": "8192 B linear 4BPP (4 Yaze page(s))",
         "strict_gutters": true
       }
+    },
+    {
+      "id": "farore_link",
+      "category": "masks",
+      "label": "Farore Playable Form - Active In-Game Sheet (Saria Body, Bank $61)",
+      "compiled_4bpp": "Masks/gfx/farore_link.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/farore_link/farore_link_editable.png",
+      "yaze_4bpp_bin": "Masks/gfx/farore_link.4bpp",
+      "yaze_pal": "Data/graphics/editable/farore_link/farore_link_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_farore_playable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import farore_link --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "farore_mask",
+        "label": "Farore SP-7 (Masks/farore_form.asm; Slots 1..7 = Live Follower Aux[03])",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 448,
+        "compiled_bytes": 28672,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Page 2 (y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Page 3 (y=96..127)"
+          },
+          {
+            "offset": 8192,
+            "hex": "0x2000",
+            "palette": "primary",
+            "label": "Page 4 (y=128..159)"
+          },
+          {
+            "offset": 10240,
+            "hex": "0x2800",
+            "palette": "primary",
+            "label": "Page 5 (y=160..191)"
+          },
+          {
+            "offset": 12288,
+            "hex": "0x3000",
+            "palette": "primary",
+            "label": "Page 6 (y=192..223)"
+          },
+          {
+            "offset": 14336,
+            "hex": "0x3800",
+            "palette": "primary",
+            "label": "Page 7 (y=224..255)"
+          },
+          {
+            "offset": 16384,
+            "hex": "0x4000",
+            "palette": "primary",
+            "label": "Page 8 (y=256..287)"
+          },
+          {
+            "offset": 18432,
+            "hex": "0x4800",
+            "palette": "primary",
+            "label": "Page 9 (y=288..319)"
+          },
+          {
+            "offset": 20480,
+            "hex": "0x5000",
+            "palette": "primary",
+            "label": "Page 10 (y=320..351)"
+          },
+          {
+            "offset": 22528,
+            "hex": "0x5800",
+            "palette": "primary",
+            "label": "Page 11 (y=352..383)"
+          },
+          {
+            "offset": 24576,
+            "hex": "0x6000",
+            "palette": "primary",
+            "label": "Page 12 (y=384..415)"
+          },
+          {
+            "offset": 26624,
+            "hex": "0x6800",
+            "palette": "primary",
+            "label": "Page 13 (y=416..447)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 28672,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "28672 B linear 4BPP (14 Yaze page(s), Bank $61)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "farore_body_saria",
+      "category": "masks",
+      "label": "Farore Body Variant - Saria Kokiri Tunic (Editable 14-page 4BPP)",
+      "compiled_4bpp": "Data/graphics/editable/farore_bodies/farore_saria.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/farore_bodies/farore_saria_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/farore_bodies/farore_saria.4bpp",
+      "yaze_pal": "Data/graphics/editable/farore_bodies/farore_saria_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_farore_playable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import farore_body_saria --from-yaze-4bpp && python3 Scripts/Generate/build_farore_playable_art.py --use-body saria",
+      "palette_spec": {
+        "primary": "farore_mask",
+        "label": "Farore SP-7 (Saria Kokiri Tunic + Gold Belt + Brown Boots)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 448,
+        "compiled_bytes": 28672,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Page 2 (y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Page 3 (y=96..127)"
+          },
+          {
+            "offset": 8192,
+            "hex": "0x2000",
+            "palette": "primary",
+            "label": "Page 4 (y=128..159)"
+          },
+          {
+            "offset": 10240,
+            "hex": "0x2800",
+            "palette": "primary",
+            "label": "Page 5 (y=160..191)"
+          },
+          {
+            "offset": 12288,
+            "hex": "0x3000",
+            "palette": "primary",
+            "label": "Page 6 (y=192..223)"
+          },
+          {
+            "offset": 14336,
+            "hex": "0x3800",
+            "palette": "primary",
+            "label": "Page 7 (y=224..255)"
+          },
+          {
+            "offset": 16384,
+            "hex": "0x4000",
+            "palette": "primary",
+            "label": "Page 8 (y=256..287)"
+          },
+          {
+            "offset": 18432,
+            "hex": "0x4800",
+            "palette": "primary",
+            "label": "Page 9 (y=288..319)"
+          },
+          {
+            "offset": 20480,
+            "hex": "0x5000",
+            "palette": "primary",
+            "label": "Page 10 (y=320..351)"
+          },
+          {
+            "offset": 22528,
+            "hex": "0x5800",
+            "palette": "primary",
+            "label": "Page 11 (y=352..383)"
+          },
+          {
+            "offset": 24576,
+            "hex": "0x6000",
+            "palette": "primary",
+            "label": "Page 12 (y=384..415)"
+          },
+          {
+            "offset": 26624,
+            "hex": "0x6800",
+            "palette": "primary",
+            "label": "Page 13 (y=416..447)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 28672,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "28672 B linear 4BPP (14 Yaze page(s); run --use-body saria to activate)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "farore_body_maiden",
+      "category": "masks",
+      "label": "Farore Body Variant - Maiden Classic Dress (Editable 14-page 4BPP)",
+      "compiled_4bpp": "Data/graphics/editable/farore_bodies/farore_maiden.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/farore_bodies/farore_maiden_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/farore_bodies/farore_maiden.4bpp",
+      "yaze_pal": "Data/graphics/editable/farore_bodies/farore_maiden_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_farore_playable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import farore_body_maiden --from-yaze-4bpp && python3 Scripts/Generate/build_farore_playable_art.py --use-body maiden",
+      "palette_spec": {
+        "primary": "farore_mask",
+        "label": "Farore SP-7 (Maiden Classic Emerald/White Dress)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 448,
+        "compiled_bytes": 28672,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Page 2 (y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Page 3 (y=96..127)"
+          },
+          {
+            "offset": 8192,
+            "hex": "0x2000",
+            "palette": "primary",
+            "label": "Page 4 (y=128..159)"
+          },
+          {
+            "offset": 10240,
+            "hex": "0x2800",
+            "palette": "primary",
+            "label": "Page 5 (y=160..191)"
+          },
+          {
+            "offset": 12288,
+            "hex": "0x3000",
+            "palette": "primary",
+            "label": "Page 6 (y=192..223)"
+          },
+          {
+            "offset": 14336,
+            "hex": "0x3800",
+            "palette": "primary",
+            "label": "Page 7 (y=224..255)"
+          },
+          {
+            "offset": 16384,
+            "hex": "0x4000",
+            "palette": "primary",
+            "label": "Page 8 (y=256..287)"
+          },
+          {
+            "offset": 18432,
+            "hex": "0x4800",
+            "palette": "primary",
+            "label": "Page 9 (y=288..319)"
+          },
+          {
+            "offset": 20480,
+            "hex": "0x5000",
+            "palette": "primary",
+            "label": "Page 10 (y=320..351)"
+          },
+          {
+            "offset": 22528,
+            "hex": "0x5800",
+            "palette": "primary",
+            "label": "Page 11 (y=352..383)"
+          },
+          {
+            "offset": 24576,
+            "hex": "0x6000",
+            "palette": "primary",
+            "label": "Page 12 (y=384..415)"
+          },
+          {
+            "offset": 26624,
+            "hex": "0x6800",
+            "palette": "primary",
+            "label": "Page 13 (y=416..447)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 28672,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "28672 B linear 4BPP (14 Yaze page(s); run --use-body maiden to activate)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "farore_body_marin",
+      "category": "masks",
+      "label": "Farore Body Variant - Marin Oracle Cyan Dress (Editable 14-page 4BPP)",
+      "compiled_4bpp": "Data/graphics/editable/farore_bodies/farore_marin.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/farore_bodies/farore_marin_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/farore_bodies/farore_marin.4bpp",
+      "yaze_pal": "Data/graphics/editable/farore_bodies/farore_marin_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_farore_playable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import farore_body_marin --from-yaze-4bpp && python3 Scripts/Generate/build_farore_playable_art.py --use-body marin",
+      "palette_spec": {
+        "primary": "farore_mask",
+        "label": "Farore SP-7 (Marin Oracle Cyan/Aqua Dress + Gold Collar)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 448,
+        "compiled_bytes": 28672,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Page 2 (y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Page 3 (y=96..127)"
+          },
+          {
+            "offset": 8192,
+            "hex": "0x2000",
+            "palette": "primary",
+            "label": "Page 4 (y=128..159)"
+          },
+          {
+            "offset": 10240,
+            "hex": "0x2800",
+            "palette": "primary",
+            "label": "Page 5 (y=160..191)"
+          },
+          {
+            "offset": 12288,
+            "hex": "0x3000",
+            "palette": "primary",
+            "label": "Page 6 (y=192..223)"
+          },
+          {
+            "offset": 14336,
+            "hex": "0x3800",
+            "palette": "primary",
+            "label": "Page 7 (y=224..255)"
+          },
+          {
+            "offset": 16384,
+            "hex": "0x4000",
+            "palette": "primary",
+            "label": "Page 8 (y=256..287)"
+          },
+          {
+            "offset": 18432,
+            "hex": "0x4800",
+            "palette": "primary",
+            "label": "Page 9 (y=288..319)"
+          },
+          {
+            "offset": 20480,
+            "hex": "0x5000",
+            "palette": "primary",
+            "label": "Page 10 (y=320..351)"
+          },
+          {
+            "offset": 22528,
+            "hex": "0x5800",
+            "palette": "primary",
+            "label": "Page 11 (y=352..383)"
+          },
+          {
+            "offset": 24576,
+            "hex": "0x6000",
+            "palette": "primary",
+            "label": "Page 12 (y=384..415)"
+          },
+          {
+            "offset": 26624,
+            "hex": "0x6800",
+            "palette": "primary",
+            "label": "Page 13 (y=416..447)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 28672,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "28672 B linear 4BPP (14 Yaze page(s); run --use-body marin to activate)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "gbc_farore",
+      "category": "npcs",
+      "label": "GBC Farore + Farore's Memory Book (Official Capcom Oracles 4BPP)",
+      "compiled_4bpp": "Data/graphics/editable/gbc_farore/gbc_farore.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/gbc_farore/gbc_farore_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/gbc_farore/gbc_farore_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/gbc_farore/gbc_farore_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_farore_playable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import gbc_farore --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "gbc_link",
+        "label": "GBC Link SP-7 (Masks/gbc_form.asm; native Eon Abyss GBC palette)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 1024,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "GBC Farore Front/Back/Side/Walk/Side-R + Book"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 1024,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "1024 B linear 4BPP (1 Yaze page)",
+        "strict_gutters": true
+      }
     }
   ]
 }

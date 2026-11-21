@@ -58,6 +58,7 @@ LinkState_GameboyInDungeonEntrance:
   ; Cosmetic GBC transitions must not replace an active mask form.
   LDA.w !CurrentMask : BEQ +
   CMP.b #$08 : BEQ .return
+  CMP.b #$0A : BEQ .return
   CMP.b #$05 : BCC .return
   +
   ; if link is in the dark world, change his sprite to the gbc one
@@ -98,6 +99,7 @@ LoadOverworld_CheckForGbcLink:
   ; Cosmetic GBC transitions must not replace an active mask form.
   LDA.w !CurrentMask : BEQ +
   CMP.b #$08 : BEQ .refresh
+  CMP.b #$0A : BEQ .refresh
   CMP.b #$05 : BCC .refresh
   +
   ; SavedWorld, not $0FFF: on file load and continue Sprite_Main has not run
@@ -124,6 +126,7 @@ OverworldTransition_CheckForGbcLink:
   ; Cosmetic GBC transitions must not replace an active mask form.
   LDA.w !CurrentMask : BEQ +
   CMP.b #$08 : BEQ .return
+  CMP.b #$0A : BEQ .return
   CMP.b #$05 : BCC .return
   +
   LDA.l SavedWorld : BEQ .return
