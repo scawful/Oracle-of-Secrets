@@ -224,17 +224,6 @@ def load_page_tile16_overrides(rom: bytes, capacity: int) -> dict[tuple[int, int
 
 def resolve_native_tables(rom: bytes) -> tuple[int, dict[str, int]]:
     """Return (map_capacity, {table_name: pc_addr}) for both base and compiled rev3/4/5 ROMs."""
-    try:
-        info = lnl.read_native_directory(rom, experimental_page_tile16=True)
-        if info is not None:
-            capacity, bank, entries = info
-            tables: dict[str, int] = {"_tail_actor_bank": bank}
-            for family in lnl.current_table_layout(lnl.TABLE_BASE):
-                if family.id in entries:
-                    tables[family.name] = ctp.snes_to_pc(entries[family.id][0])
-            return capacity, tables
-    except Exception:
-        pass
     return ctp._native_table_addresses(rom)
 
 

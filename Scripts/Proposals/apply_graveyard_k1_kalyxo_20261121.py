@@ -392,7 +392,7 @@ def _apply_bundle_a_graveyard_and_church(
     tile16 = sic.decode_tile16_table(rom)
     # Check free King's Tomb Tile16 slots $D28..$D36 are unused across all 192 maps
     map32 = ctp.decode_map32_table(rom)
-    nt = ctp._native_table_addresses(rom)[1]
+    nt = ctp.table_family_addresses(entries_map)
     used_t16: set[int] = set()
     for m in range(192):
         for row in ctp.decode_map16_grid(rom, m, map32, nt):
@@ -618,7 +618,7 @@ def _apply_bundle_b_korok_cove_k1(
     sprite_ops: list[dict],
 ) -> dict:
     map32 = ctp.decode_map32_table(rom)
-    nt = ctp._native_table_addresses(rom)[1]
+    nt = ctp.table_family_addresses(entries_map)
     g81 = [
         ctp.decode_map16_grid(rom, 0x81, map32, nt)[r]
         + ctp.decode_map16_grid(rom, 0x82, map32, nt)[r]
@@ -811,7 +811,7 @@ def _apply_bundle_c_kalyxo_polish(
     sprite_ops: list[dict],
 ) -> dict:
     map32 = ctp.decode_map32_table(rom)
-    nt = ctp._native_table_addresses(rom)[1]
+    nt = ctp.table_family_addresses(entries_map)
 
     # 1. Replace obsolete volcano warp pads ($0212 -> $007A)
     volcano_pads = ((0x03, 10, 5), (0x07, 7, 5), (0x07, 25, 6))
