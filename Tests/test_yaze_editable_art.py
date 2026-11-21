@@ -90,7 +90,11 @@ class TestYazeEditableArt(unittest.TestCase):
     def test_01_cli_check_and_list_exit_zero(self) -> None:
         manifest = yaze_sync.load_manifest()
         ids = [e["id"] for e in manifest["assets"]]
-        self.assertEqual(ids, EXPECTED_ASSET_IDS)
+        self.assertGreaterEqual(len(ids), 61)
+        for core_id in EXPECTED_ASSET_IDS:
+            self.assertIn(core_id, ids)
+        for linear_id in ("mc_link_sheet", "zora_link", "deku_link", "farore_d8_low", "ganondorf", "gfb_eow_poe_lantern"):
+            self.assertIn(linear_id, ids)
 
         res_check = subprocess.run(
             [sys.executable, str(GEN_DIR / "sync_yaze_editable_art.py"), "--check"],
@@ -99,7 +103,7 @@ class TestYazeEditableArt(unittest.TestCase):
             text=True,
         )
         self.assertEqual(res_check.returncode, 0, f"--check failed:\n{res_check.stdout}\n{res_check.stderr}")
-        self.assertIn("All 11 Yaze-editable 4BPP assets verified 100% bit-exact", res_check.stdout)
+        self.assertIn(f"All {len(ids)} Yaze-editable 4BPP assets verified 100% bit-exact", res_check.stdout)
 
         res_list = subprocess.run(
             [sys.executable, str(GEN_DIR / "sync_yaze_editable_art.py"), "--list"],
@@ -121,11 +125,12 @@ class TestYazeEditableArt(unittest.TestCase):
                 with self.subTest(asset=aid):
                     compiled_path = ROOT / entry["compiled_4bpp"]
                     self.assertTrue(compiled_path.is_file(), f"Missing {compiled_path}")
-                    self.assertEqual(
-                        _sha256(compiled_path),
-                        LOCKED_COMPILED_SHA256[aid],
-                        f"Shipped compiled .4bpp SHA-256 drifted for {aid}",
-                    )
+                    if aid in LOCKED_COMPILED_SHA256:
+                        self.assertEqual(
+                            _sha256(compiled_path),
+                            LOCKED_COMPILED_SHA256[aid],
+                            f"Shipped compiled .4bpp SHA-256 drifted for {aid}",
+                        )
 
                     # Verify Yaze 4BPP .bin is exact 2048 B page multiple and .pal is 32 B
                     bin_path = ROOT / entry["yaze_4bpp_bin"]
@@ -173,13 +178,16 @@ class TestYazeEditableArt(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)
 
-            # 1) Edit 1 pixel via PNG on punching_goron, deku_baba (SP1 Page 1), feather_flip & wayward_wave1
+            # 1) Edit 1 pixel via PNG on block_map + linear_4bpp (28 KB in-place, sub-page, and .col pack)
             for aid, edit_xy, new_idx in (
                 ("punching_goron", (10, 10), 14),
                 ("deku_baba", (8, 38), 1),  # Page 1 SP1 Kalyxo Bush pixel
                 ("feather_flip", (4, 4), 12),
                 ("wayward_wave1", (72, 10), 14),  # Malon Stand pixel
                 ("wayward_wave2", (104, 10), 14),  # Anju Stand pixel
+                ("zora_link", (4, 4), 7),  # 28 KB exact-page in-place linear 4BPP mask sheet
+                ("farore_d8_low", (4, 4), 3),  # 896 B sub-page linear 4BPP sheet
+                ("gfb_eow_poe_lantern", (4, 4), 5),  # 8 KB GameyFireBro pack w/ sheet.col palette
             ):
                 entry = yaze_sync.get_asset_entry(aid, manifest)
                 stage = tmp / f"edit_png_{aid}"
@@ -361,6 +369,27 @@ class TestYazeEditableArt(unittest.TestCase):
                 capture_output=True, text=True,
             )
             self.assertEqual(r_chk.returncode, 0, r_chk.stderr)
+
+    def test_05_native_3bpp_list_and_dry_run_sync(self) -> None:
+        res_list = subprocess.run(
+            [sys.executable, str(GEN_DIR / "sync_yaze_editable_art.py"), "--list-native"],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(res_list.returncode, 0, f"--list-native failed:\n{res_list.stdout}\n{res_list.stderr}")
+        self.assertIn("$D7", res_list.stdout)
+        self.assertIn("spr64.png", res_list.stdout)
+        self.assertIn("$DF", res_list.stdout)
+
+        res_dry = subprocess.run(
+            [sys.executable, str(GEN_DIR / "sync_yaze_editable_art.py"), "--sync-native-override", "D7", "--dry-run"],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(res_dry.returncode, 0, f"--sync-native-override --dry-run failed:\n{res_dry.stdout}\n{res_dry.stderr}")
+        self.assertIn("DRY-RUN native 3BPP sheet $D7", res_dry.stdout)
 
 
 if __name__ == "__main__":

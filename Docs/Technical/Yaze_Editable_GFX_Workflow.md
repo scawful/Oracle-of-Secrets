@@ -27,6 +27,21 @@ For King of Red Lions-specific 12-frame hull/sail window details and `SP-3[9..15
 | `wayward_wave2` | `Data/graphics/npcs/wayward_wave2_editable.png`<br>`Data/graphics/npcs/wayward_wave2_yaze_4bpp.bin` | `128x32` (1p): `0x0000` Slot 1 Pack 1 CHR `$40-$7F` — Peddler `32x32`, Postman, Carpenter, Anju, Granny, Wise Elder (`16 x 16x16`) | Universal `LW SP4` (`wayward_wave2_yaze_palette.pal`) | `0..15` |
 | `hylian_guard` | `Data/graphics/editable/hylian_guard/hylian_guard_editable.png`<br>`Data/graphics/editable/hylian_guard/hylian_guard_yaze_4bpp.bin` | `128x64` (2p): `0x0000` Tier 1 Emerald (`SP4`) + Tier 2 Cobalt (`SP2`) + Tier 3 Indigo (`SP5 C1..C7`) bodies; `0x0800` Shared Steel Helmets & Halberd (`SP1`) | `LW SP4` + `LW SP2` + `SP5 C1..C7` + `SP1` (`hylian_guard_sp1_palette.pal`) | `0..15` (`0..7` on Tier 3) |
 
+### Expanded Linear 4BPP Catalog (`+50` Assets -> `61` Total Registered!)
+In addition to the 11 custom-packed `block_map` / `custom_script` sheets above, `Data/graphics/yaze_editable_manifest.json` registers **50 linear 4BPP sheets** across 6 categories (`--list --category <cat>`):
+- **`player` & `masks` (10 full 28 KB `14`-page sheets):** `mc_link_sheet`, `bunny_link`, `deku_link`, `zora_link`, `wolf_link`, `minish_link`, `garo_master`, `gbc_link`, `gbc_dark_link`, `moosh` (in-place `yaze_4bpp_bin == compiled_4bpp` + authentic Mask BGR555 `.pal` companions!).
+- **`items` (15 sheets):** `deku_flower_wings`, `gust_jar_world`, `bombchu_world`, `vanilla_shields_lw`, `gbc_shields_dw`, `switch_hook_receipt`, `gbc_travel_bird`, `magic_bubble`, `fishing_rod_gfx`, `floater_gfx`, `magic_bean_gfx`, `morningstar_gfx`, `cane_gfx`, `hammer_gfx`, `block_gfx`.
+- **`enemies` & `npcs` (3 sheets):** `ice_wolfos`, `farore_d8_low`, `farore_reach`.
+- **`bosses` (12 sheets):** `dark_link`, `ganondorf`, `ganon_beast`, `ganondorf_floor`, `kydreeok`, `kydreeok_phase2`, `manhandla`, `twinrova`, `d8_boss_stage1..3`, `d8_boss_death`.
+- **`packs` (10 GameyFireBro packs with live `.col` BGR555 palettes):** `gfb_eow_poe_lantern`, `gfb_pig_moblins`, `gfb_chain_chomp`, `gfb_gibdo`, `gfb_gibdo_front`, `gfb_cheep_blooper`, `gfb_cheep_anim`, `gfb_blooper_anim`, `gfb_red_octorok`, `gfb_red_octorok_modular`.
+
+### Native 3BPP Source-Backed Sheets (`$D7` Impa, `$B3/$B6/$BA`, `$DF..$F9`)
+Inspect or re-LZ2-pack any source-backed native 3BPP sheet without mutating base `rom`:
+```bash
+python3 Scripts/Generate/sync_yaze_editable_art.py --list-native
+python3 Scripts/Generate/sync_yaze_editable_art.py --sync-native-override D7 --dry-run
+```
+
 Run `python3 Scripts/Generate/sync_yaze_editable_art.py --list` at any time to see every registered asset, its Scratch Pad offsets, and live sync status.
 
 ---

@@ -71,6 +71,35 @@ BUILTIN_PALETTES_BGR555: dict[str, tuple[int, ...]] = {
         0x0000, 0x7FFF, 0x32FB, 0x1D93, 0x369E, 0x14A5, 0x69AE, 0x40E7,
         0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000,
     ),
+    # Authentic Mask Form SP-7 Palettes (from Masks/*.asm)
+    "bunny_mask": (
+        0x0000, 0x7FFF, 0x2F7D, 0x19B5, 0x3A9C, 0x14A5, 0x19FD, 0x14B6,
+        0x55BB, 0x362A, 0x3F4E, 0x162B, 0x22D0, 0x2E5A, 0x1970, 0x7616,
+    ),
+    "deku_mask": (
+        0x0000, 0x15C5, 0x150E, 0x26C9, 0x17AA, 0x21F4, 0x17DF, 0x42DB,
+        0x14A5, 0x14BC, 0x14B2, 0x14A5, 0x7FFF, 0x7A18, 0x178C, 0x0000,
+    ),
+    "zora_mask": (
+        0x0000, 0x7FFF, 0x2F7D, 0x19B5, 0x3A9C, 0x14A5, 0x4E48, 0x3582,
+        0x55BB, 0x6EF7, 0x7BDE, 0x55C7, 0x6ECD, 0x2E5A, 0x1970, 0x7616,
+    ),
+    "wolf_mask": (
+        0x0000, 0x7FFF, 0x2F7D, 0x19B5, 0x3A9C, 0x14A5, 0x1A3D, 0x14B6,
+        0x4650, 0x362A, 0x3F4E, 0x162B, 0x318A, 0x39CC, 0x1CE7, 0x76D1,
+    ),
+    "garo_mask": (
+        0x0000, 0x7FFF, 0x237E, 0x11B7, 0x369E, 0x14A5, 0x01FF, 0x1078,
+        0x599D, 0x7D34, 0x7D3C, 0x0A4A, 0x12EF, 0x2A5C, 0x1571, 0x7A18,
+    ),
+    "gbc_link": (
+        0x0000, 0x7FFF, 0x237E, 0x3711, 0x369E, 0x14A5, 0x01FF, 0x1078,
+        0x46FF, 0x22A2, 0x3B68, 0x0A4A, 0x12EF, 0x2A5C, 0x1571, 0x7A18,
+    ),
+    "moosh_mask": (
+        0x0000, 0x7FFF, 0x237E, 0x46FF, 0x369E, 0x14A5, 0x01FF, 0x1078,
+        0x6E25, 0x7AEF, 0x6759, 0x0A4A, 0x12EF, 0x2A5C, 0x1571, 0x7A18,
+    ),
 }
 
 
@@ -615,6 +644,65 @@ def sheet_to_compiled_4bpp(
                     )
 
     return bytes(out)
+
+
+def load_col_palette_row(col_path: Path, row: int = 0) -> tuple[int, ...]:
+    """Read 16 little-endian SNES BGR555 words from a `.col` palette bank (forcing index 0 = 0x0000)."""
+    raw = col_path.read_bytes()
+    off = row * 32
+    if off < 0 or off + 32 > len(raw):
+        raise ValueError(f"Palette row {row} out of range for {col_path} ({len(raw)} B)")
+    words = list(struct.unpack("<16H", raw[off : off + 32]))
+    words[0] = 0x0000
+    return tuple(w & 0x7FFF for w in words)
+
+
+def linear_4bpp_to_sheet(raw_4bpp: bytes, *, sheet_height: int) -> Grid:
+    """Decode a raw linear 4BPP sheet (any multiple of 32 B) onto a `128 x sheet_height` grid."""
+    if len(raw_4bpp) % TILE_BYTES_4BPP != 0:
+        raise ValueError(f"Linear 4BPP size {len(raw_4bpp)} B is not a multiple of 32 B")
+    if sheet_height <= 0 or sheet_height % YAZE_PAGE_HEIGHT != 0:
+        raise ValueError(f"sheet_height {sheet_height} must be a positive multiple of {YAZE_PAGE_HEIGHT}")
+    max_bytes = (sheet_height // YAZE_PAGE_HEIGHT) * YAZE_PAGE_BYTES
+    if len(raw_4bpp) > max_bytes:
+        raise ValueError(f"Linear 4BPP size {len(raw_4bpp)} B exceeds {max_bytes} B sheet capacity")
+    padded = raw_4bpp + bytes(max_bytes - len(raw_4bpp))
+    return decode_yaze_4bpp_sheet(padded, expected_height=sheet_height)
+
+
+def sheet_to_linear_4bpp(
+    grid: Grid,
+    *,
+    compiled_bytes: int,
+    allowed_indices: Iterable[int] = range(16),
+    strict_padding: bool = True,
+) -> bytes:
+    """Validate and repack a `128 x H` Yaze-editable grid into a linear `.4bpp` binary."""
+    if compiled_bytes <= 0 or compiled_bytes % TILE_BYTES_4BPP != 0:
+        raise ValueError(f"compiled_bytes {compiled_bytes} must be a positive multiple of 32 B")
+    sheet_height = len(grid)
+    sheet_width = len(grid[0]) if sheet_height else 0
+    if sheet_width != YAZE_SHEET_WIDTH:
+        raise ValueError(f"Expected sheet width {YAZE_SHEET_WIDTH}, got {sheet_width}")
+    allowed = set(allowed_indices)
+    tile_count = compiled_bytes // TILE_BYTES_4BPP
+    for y, row in enumerate(grid):
+        ty = y // 8
+        for x, v in enumerate(row):
+            tx = x // 8
+            t_idx = ty * 16 + tx
+            if t_idx < tile_count:
+                if v not in allowed:
+                    raise ValueError(
+                        f"Linear tile #{t_idx} pixel ({x},{y}) uses forbidden index {v} "
+                        f"(allowed: {sorted(allowed)})"
+                    )
+            elif strict_padding and v != 0:
+                raise ValueError(
+                    f"Non-transparent pixel (index {v}) in trailing pad tile #{t_idx} at ({x},{y})"
+                )
+    encoded = encode_yaze_4bpp_sheet(grid)
+    return encoded[:compiled_bytes]
 
 
 def render_sheet_truecolor_preview(

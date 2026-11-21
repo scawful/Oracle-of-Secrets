@@ -28,20 +28,65 @@
         "sheet_width": 128,
         "sheet_height": 256,
         "pages": [
-          {"offset": 0, "hex": "0x0000", "palette": "primary", "label": "Side Cruise Hulls (+ Docked Side)"},
-          {"offset": 2048, "hex": "0x0800", "palette": "primary", "label": "Side Boost Hulls"},
-          {"offset": 4096, "hex": "0x1000", "palette": "primary", "label": "Down Hulls Top (0x1400 = Bottom)"},
-          {"offset": 7168, "hex": "0x1C00", "palette": "primary", "label": "Up Hulls Top (0x2000 = Bottom)"},
-          {"offset": 10240, "hex": "0x2800", "palette": "primary", "label": "Side Sails (Cruise + Boost)"},
-          {"offset": 12288, "hex": "0x3000", "palette": "primary", "label": "Down Sails (Cruise + Boost)"},
-          {"offset": 14336, "hex": "0x3800", "palette": "primary", "label": "Up Sails (Cruise + Boost)"}
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Side Cruise Hulls (+ Docked Side)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Side Boost Hulls"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Down Hulls Top (0x1400 = Bottom)"
+          },
+          {
+            "offset": 7168,
+            "hex": "0x1C00",
+            "palette": "primary",
+            "label": "Up Hulls Top (0x2000 = Bottom)"
+          },
+          {
+            "offset": 10240,
+            "hex": "0x2800",
+            "palette": "primary",
+            "label": "Side Sails (Cruise + Boost)"
+          },
+          {
+            "offset": 12288,
+            "hex": "0x3000",
+            "palette": "primary",
+            "label": "Down Sails (Cruise + Boost)"
+          },
+          {
+            "offset": 14336,
+            "hex": "0x3800",
+            "palette": "primary",
+            "label": "Up Sails (Cruise + Boost)"
+          }
         ]
       },
       "guardrails": {
         "max_bytes": 12288,
-        "allowed_indices": [0, 9, 10, 11, 12, 13, 14, 15],
+        "allowed_indices": [
+          0,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
         "dma_budget": "960 B worst-case NMI DMA (Bank $60 sparse dictionary <= 12288 B)"
-      }
+      },
+      "category": "mounts"
     },
     {
       "id": "feather_flip",
@@ -64,34 +109,186 @@
         "sheet_height": 96,
         "compiled_bytes": 3840,
         "pages": [
-          {"offset": 0, "hex": "0x0000", "palette": "primary", "label": "Down Somersault (5 poses: T0|T1 32x16)"},
-          {"offset": 2048, "hex": "0x0800", "palette": "primary", "label": "Side Left Somersault (5 poses; H-flipped Right)"},
-          {"offset": 4096, "hex": "0x1000", "palette": "primary", "label": "Up Somersault (5 poses: T0|T1 32x16)"}
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Down Somersault (5 poses: T0|T1 32x16)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Side Left Somersault (5 poses; H-flipped Right)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Up Somersault (5 poses: T0|T1 32x16)"
+          }
         ],
         "blocks": [
-          {"name": "down0_tuck",   "src_offset": 0,    "sheet_x": 0,  "sheet_y": 0,  "width": 32, "height": 16, "palette": "primary"},
-          {"name": "down1_pitch",  "src_offset": 256,  "sheet_x": 32, "sheet_y": 0,  "width": 32, "height": 16, "palette": "primary"},
-          {"name": "down2_dive",   "src_offset": 512,  "sheet_x": 64, "sheet_y": 0,  "width": 32, "height": 16, "palette": "primary"},
-          {"name": "down3_invert", "src_offset": 768,  "sheet_x": 96, "sheet_y": 0,  "width": 32, "height": 16, "palette": "primary"},
-          {"name": "down4_unroll", "src_offset": 1024, "sheet_x": 0,  "sheet_y": 16, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "side0_tuck",   "src_offset": 1280, "sheet_x": 0,  "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "side1_pitch",  "src_offset": 1536, "sheet_x": 32, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "side2_dive",   "src_offset": 1792, "sheet_x": 64, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "side3_invert", "src_offset": 2048, "sheet_x": 96, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "side4_unroll", "src_offset": 2304, "sheet_x": 0,  "sheet_y": 48, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "up0_tuck",     "src_offset": 2560, "sheet_x": 0,  "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "up1_pitch",    "src_offset": 2816, "sheet_x": 32, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "up2_dive",     "src_offset": 3072, "sheet_x": 64, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "up3_invert",   "src_offset": 3328, "sheet_x": 96, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "up4_unroll",   "src_offset": 3584, "sheet_x": 0,  "sheet_y": 80, "width": 32, "height": 16, "palette": "primary"}
+          {
+            "name": "down0_tuck",
+            "src_offset": 0,
+            "sheet_x": 0,
+            "sheet_y": 0,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "down1_pitch",
+            "src_offset": 256,
+            "sheet_x": 32,
+            "sheet_y": 0,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "down2_dive",
+            "src_offset": 512,
+            "sheet_x": 64,
+            "sheet_y": 0,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "down3_invert",
+            "src_offset": 768,
+            "sheet_x": 96,
+            "sheet_y": 0,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "down4_unroll",
+            "src_offset": 1024,
+            "sheet_x": 0,
+            "sheet_y": 16,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side0_tuck",
+            "src_offset": 1280,
+            "sheet_x": 0,
+            "sheet_y": 32,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side1_pitch",
+            "src_offset": 1536,
+            "sheet_x": 32,
+            "sheet_y": 32,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side2_dive",
+            "src_offset": 1792,
+            "sheet_x": 64,
+            "sheet_y": 32,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side3_invert",
+            "src_offset": 2048,
+            "sheet_x": 96,
+            "sheet_y": 32,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side4_unroll",
+            "src_offset": 2304,
+            "sheet_x": 0,
+            "sheet_y": 48,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "up0_tuck",
+            "src_offset": 2560,
+            "sheet_x": 0,
+            "sheet_y": 64,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "up1_pitch",
+            "src_offset": 2816,
+            "sheet_x": 32,
+            "sheet_y": 64,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "up2_dive",
+            "src_offset": 3072,
+            "sheet_x": 64,
+            "sheet_y": 64,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "up3_invert",
+            "src_offset": 3328,
+            "sheet_x": 96,
+            "sheet_y": 64,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "up4_unroll",
+            "src_offset": 3584,
+            "sheet_x": 0,
+            "sheet_y": 80,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          }
         ]
       },
       "guardrails": {
         "max_bytes": 3840,
-        "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14
+        ],
         "dma_budget": "256 B/pose (2 x 128 B bursts to Link Head/Body VRAM $4000/$4100)",
         "strict_gutters": true
-      }
+      },
+      "category": "player"
     },
     {
       "id": "tap_roll",
@@ -114,40 +311,240 @@
         "sheet_height": 96,
         "compiled_bytes": 5376,
         "pages": [
-          {"offset": 0, "hex": "0x0000", "palette": "primary", "label": "Down Roll (7 poses: T0|T1 32x16)"},
-          {"offset": 2048, "hex": "0x0800", "palette": "primary", "label": "Side Left Roll (7 poses; H-flipped Right)"},
-          {"offset": 4096, "hex": "0x1000", "palette": "primary", "label": "Up Roll (7 poses: T0|T1 32x16)"}
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Down Roll (7 poses: T0|T1 32x16)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Side Left Roll (7 poses; H-flipped Right)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Up Roll (7 poses: T0|T1 32x16)"
+          }
         ],
         "blocks": [
-          {"name": "down0_dive",    "src_offset": 0,    "sheet_x": 0,  "sheet_y": 0,  "width": 32, "height": 16, "palette": "primary"},
-          {"name": "down1_tuck",    "src_offset": 256,  "sheet_x": 32, "sheet_y": 0,  "width": 32, "height": 16, "palette": "primary"},
-          {"name": "down2_roll90",  "src_offset": 512,  "sheet_x": 64, "sheet_y": 0,  "width": 32, "height": 16, "palette": "primary"},
-          {"name": "down3_invert",  "src_offset": 768,  "sheet_x": 96, "sheet_y": 0,  "width": 32, "height": 16, "palette": "primary"},
-          {"name": "down4_roll270", "src_offset": 1024, "sheet_x": 0,  "sheet_y": 16, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "down5_unroll",  "src_offset": 1280, "sheet_x": 32, "sheet_y": 16, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "down6_kneel",   "src_offset": 1536, "sheet_x": 64, "sheet_y": 16, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "side0_dive",    "src_offset": 1792, "sheet_x": 0,  "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "side1_tuck",    "src_offset": 2048, "sheet_x": 32, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "side2_roll90",  "src_offset": 2304, "sheet_x": 64, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "side3_invert",  "src_offset": 2560, "sheet_x": 96, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "side4_roll270", "src_offset": 2816, "sheet_x": 0,  "sheet_y": 48, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "side5_unroll",  "src_offset": 3072, "sheet_x": 32, "sheet_y": 48, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "side6_kneel",   "src_offset": 3328, "sheet_x": 64, "sheet_y": 48, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "up0_dive",      "src_offset": 3584, "sheet_x": 0,  "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "up1_tuck",      "src_offset": 3840, "sheet_x": 32, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "up2_roll90",    "src_offset": 4096, "sheet_x": 64, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "up3_invert",    "src_offset": 4352, "sheet_x": 96, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "up4_roll270",   "src_offset": 4608, "sheet_x": 0,  "sheet_y": 80, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "up5_unroll",    "src_offset": 4864, "sheet_x": 32, "sheet_y": 80, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "up6_kneel",     "src_offset": 5120, "sheet_x": 64, "sheet_y": 80, "width": 32, "height": 16, "palette": "primary"}
+          {
+            "name": "down0_dive",
+            "src_offset": 0,
+            "sheet_x": 0,
+            "sheet_y": 0,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "down1_tuck",
+            "src_offset": 256,
+            "sheet_x": 32,
+            "sheet_y": 0,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "down2_roll90",
+            "src_offset": 512,
+            "sheet_x": 64,
+            "sheet_y": 0,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "down3_invert",
+            "src_offset": 768,
+            "sheet_x": 96,
+            "sheet_y": 0,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "down4_roll270",
+            "src_offset": 1024,
+            "sheet_x": 0,
+            "sheet_y": 16,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "down5_unroll",
+            "src_offset": 1280,
+            "sheet_x": 32,
+            "sheet_y": 16,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "down6_kneel",
+            "src_offset": 1536,
+            "sheet_x": 64,
+            "sheet_y": 16,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side0_dive",
+            "src_offset": 1792,
+            "sheet_x": 0,
+            "sheet_y": 32,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side1_tuck",
+            "src_offset": 2048,
+            "sheet_x": 32,
+            "sheet_y": 32,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side2_roll90",
+            "src_offset": 2304,
+            "sheet_x": 64,
+            "sheet_y": 32,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side3_invert",
+            "src_offset": 2560,
+            "sheet_x": 96,
+            "sheet_y": 32,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side4_roll270",
+            "src_offset": 2816,
+            "sheet_x": 0,
+            "sheet_y": 48,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side5_unroll",
+            "src_offset": 3072,
+            "sheet_x": 32,
+            "sheet_y": 48,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side6_kneel",
+            "src_offset": 3328,
+            "sheet_x": 64,
+            "sheet_y": 48,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "up0_dive",
+            "src_offset": 3584,
+            "sheet_x": 0,
+            "sheet_y": 64,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "up1_tuck",
+            "src_offset": 3840,
+            "sheet_x": 32,
+            "sheet_y": 64,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "up2_roll90",
+            "src_offset": 4096,
+            "sheet_x": 64,
+            "sheet_y": 64,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "up3_invert",
+            "src_offset": 4352,
+            "sheet_x": 96,
+            "sheet_y": 64,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "up4_roll270",
+            "src_offset": 4608,
+            "sheet_x": 0,
+            "sheet_y": 80,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "up5_unroll",
+            "src_offset": 4864,
+            "sheet_x": 32,
+            "sheet_y": 80,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "up6_kneel",
+            "src_offset": 5120,
+            "sheet_x": 64,
+            "sheet_y": 80,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          }
         ]
       },
       "guardrails": {
         "max_bytes": 5376,
-        "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14
+        ],
         "dma_budget": "256 B/pose (2 x 128 B bursts to Link Head/Body VRAM $4000/$4100)",
         "strict_gutters": true
-      }
+      },
+      "category": "player"
     },
     {
       "id": "deku_flower",
@@ -170,21 +567,76 @@
         "sheet_height": 32,
         "compiled_bytes": 512,
         "pages": [
-          {"offset": 0, "hex": "0x0000", "palette": "primary", "label": "Open Pad Left 16x32 (0,0) + Coiled Bud Left 16x32 (32,0)"}
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Open Pad Left 16x32 (0,0) + Coiled Bud Left 16x32 (32,0)"
+          }
         ],
         "blocks": [
-          {"name": "open_pad_top_left",   "src_offset": 0,   "sheet_x": 0,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "open_pad_bot_left",   "src_offset": 128, "sheet_x": 0,  "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"},
-          {"name": "coiled_bud_top_left", "src_offset": 256, "sheet_x": 32, "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "coiled_bud_bot_left", "src_offset": 384, "sheet_x": 32, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"}
+          {
+            "name": "open_pad_top_left",
+            "src_offset": 0,
+            "sheet_x": 0,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "open_pad_bot_left",
+            "src_offset": 128,
+            "sheet_x": 0,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "coiled_bud_top_left",
+            "src_offset": 256,
+            "sheet_x": 32,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "coiled_bud_bot_left",
+            "src_offset": 384,
+            "sheet_x": 32,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          }
         ]
       },
       "guardrails": {
         "max_bytes": 512,
-        "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
         "dma_budget": "512 B total in 2 NMI stages <= 256 B/f (CHR $80/$82/$A0/$A2)",
         "strict_gutters": true
-      }
+      },
+      "category": "items"
     },
     {
       "id": "deku_baba",
@@ -212,29 +664,145 @@
         "sheet_height": 64,
         "compiled_bytes": 1024,
         "pages": [
-          {"offset": 0, "hex": "0x0000", "palette": "primary", "label": "LW SP4: Bud, Front/Side Heads, Chins ($AA/$AB), Deku Stick ($AC)"},
-          {"offset": 2048, "hex": "0x0800", "palette": "sp1", "label": "SP1: Kalyxo Bush Base ($84) + Vert/Horiz Stems ($BA/$BB)"}
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "LW SP4: Bud, Front/Side Heads, Chins ($AA/$AB), Deku Stick ($AC)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "sp1",
+            "label": "SP1: Kalyxo Bush Base ($84) + Vert/Horiz Stems ($BA/$BB)"
+          }
         ],
         "blocks": [
-          {"name": "kalyxo_bush",       "src_offset": 0,   "sheet_x": 0,  "sheet_y": 32, "width": 16, "height": 16, "palette": "sp1"},
-          {"name": "appear_bud",        "src_offset": 128, "sheet_x": 0,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "front_idle_head",   "src_offset": 256, "sheet_x": 16, "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "front_chomp_upper", "src_offset": 384, "sheet_x": 32, "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "side_idle_head",    "src_offset": 512, "sheet_x": 48, "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "side_chomp_upper",  "src_offset": 640, "sheet_x": 64, "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "front_chomp_chin",  "src_offset": 768, "sheet_x": 32, "sheet_y": 16, "width": 8,  "height": 8,  "palette": "primary"},
-          {"name": "side_chomp_chin",   "src_offset": 800, "sheet_x": 64, "sheet_y": 16, "width": 8,  "height": 8,  "palette": "primary"},
-          {"name": "stem_vert",         "src_offset": 832, "sheet_x": 16, "sheet_y": 32, "width": 8,  "height": 8,  "palette": "sp1"},
-          {"name": "stem_horiz",        "src_offset": 864, "sheet_x": 24, "sheet_y": 32, "width": 8,  "height": 8,  "palette": "sp1"},
-          {"name": "deku_stick_pickup", "src_offset": 896, "sheet_x": 80, "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"}
+          {
+            "name": "kalyxo_bush",
+            "src_offset": 0,
+            "sheet_x": 0,
+            "sheet_y": 32,
+            "width": 16,
+            "height": 16,
+            "palette": "sp1"
+          },
+          {
+            "name": "appear_bud",
+            "src_offset": 128,
+            "sheet_x": 0,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "front_idle_head",
+            "src_offset": 256,
+            "sheet_x": 16,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "front_chomp_upper",
+            "src_offset": 384,
+            "sheet_x": 32,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side_idle_head",
+            "src_offset": 512,
+            "sheet_x": 48,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side_chomp_upper",
+            "src_offset": 640,
+            "sheet_x": 64,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "front_chomp_chin",
+            "src_offset": 768,
+            "sheet_x": 32,
+            "sheet_y": 16,
+            "width": 8,
+            "height": 8,
+            "palette": "primary"
+          },
+          {
+            "name": "side_chomp_chin",
+            "src_offset": 800,
+            "sheet_x": 64,
+            "sheet_y": 16,
+            "width": 8,
+            "height": 8,
+            "palette": "primary"
+          },
+          {
+            "name": "stem_vert",
+            "src_offset": 832,
+            "sheet_x": 16,
+            "sheet_y": 32,
+            "width": 8,
+            "height": 8,
+            "palette": "sp1"
+          },
+          {
+            "name": "stem_horiz",
+            "src_offset": 864,
+            "sheet_x": 24,
+            "sheet_y": 32,
+            "width": 8,
+            "height": 8,
+            "palette": "sp1"
+          },
+          {
+            "name": "deku_stick_pickup",
+            "src_offset": 896,
+            "sheet_x": 80,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          }
         ]
       },
       "guardrails": {
         "max_bytes": 1024,
-        "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
         "dma_budget": "1024 B total in 4 NMI stages <= 256 B/f (CHR $84-$8E/$AA/$AC)",
         "strict_gutters": true
-      }
+      },
+      "category": "enemies"
     },
     {
       "id": "great_fairy",
@@ -257,24 +825,92 @@
         "sheet_height": 64,
         "compiled_bytes": 768,
         "pages": [
-          {"offset": 0, "hex": "0x0000", "palette": "primary", "label": "Frame 1 (0,0) & Frame 2 (32,0) Left Halves Top+Mid (16x32; 0x0400 = Mid+Bot)"},
-          {"offset": 2048, "hex": "0x0800", "palette": "primary", "label": "Frame 1 (0,32) & Frame 2 (32,32) Bottom Gown Hem (16x16)"}
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Frame 1 (0,0) & Frame 2 (32,0) Left Halves Top+Mid (16x32; 0x0400 = Mid+Bot)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Frame 1 (0,32) & Frame 2 (32,32) Bottom Gown Hem (16x16)"
+          }
         ],
         "blocks": [
-          {"name": "f1_left_top", "src_offset": 0,   "sheet_x": 0,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "f1_left_mid", "src_offset": 128, "sheet_x": 0,  "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"},
-          {"name": "f1_left_bot", "src_offset": 256, "sheet_x": 0,  "sheet_y": 32, "width": 16, "height": 16, "palette": "primary"},
-          {"name": "f2_left_top", "src_offset": 384, "sheet_x": 32, "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "f2_left_mid", "src_offset": 512, "sheet_x": 32, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"},
-          {"name": "f2_left_bot", "src_offset": 640, "sheet_x": 32, "sheet_y": 32, "width": 16, "height": 16, "palette": "primary"}
+          {
+            "name": "f1_left_top",
+            "src_offset": 0,
+            "sheet_x": 0,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "f1_left_mid",
+            "src_offset": 128,
+            "sheet_x": 0,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "f1_left_bot",
+            "src_offset": 256,
+            "sheet_x": 0,
+            "sheet_y": 32,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "f2_left_top",
+            "src_offset": 384,
+            "sheet_x": 32,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "f2_left_mid",
+            "src_offset": 512,
+            "sheet_x": 32,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "f2_left_bot",
+            "src_offset": 640,
+            "sheet_x": 32,
+            "sheet_y": 32,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          }
         ]
       },
       "guardrails": {
         "max_bytes": 768,
-        "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7],
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
         "dma_budget": "768 B total in 3 NMI stages <= 256 B/f (CHR $80-$8A)",
         "strict_gutters": true
-      }
+      },
+      "category": "npcs"
     },
     {
       "id": "gbc_tingle",
@@ -302,28 +938,136 @@
         "sheet_height": 64,
         "compiled_bytes": 1024,
         "pages": [
-          {"offset": 0, "hex": "0x0000", "palette": "primary", "label": "DW SP4: 4 assembled 16x24 poses (Idle/Cheer/Side1/Side2) + Sparkles (96,8)"},
-          {"offset": 2048, "hex": "0x0800", "palette": "sp1", "label": "SP1: Red Heart Balloon 16x16 (0,32)"}
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "DW SP4: 4 assembled 16x24 poses (Idle/Cheer/Side1/Side2) + Sparkles (96,8)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "sp1",
+            "label": "SP1: Red Heart Balloon 16x16 (0,32)"
+          }
         ],
         "blocks": [
-          {"name": "idle_body",     "src_offset": 0,   "sheet_x": 0,  "sheet_y": 8,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "cheer_body",    "src_offset": 128, "sheet_x": 24, "sheet_y": 8,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "side1_body",    "src_offset": 256, "sheet_x": 48, "sheet_y": 8,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "side2_body",    "src_offset": 384, "sheet_x": 72, "sheet_y": 8,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "heart_balloon", "src_offset": 512, "sheet_x": 0,  "sheet_y": 32, "width": 16, "height": 16, "palette": "sp1"},
-          {"name": "idle_hat",      "src_offset": 640, "sheet_x": 0,  "sheet_y": 0,  "width": 16, "height": 8,  "palette": "primary"},
-          {"name": "cheer_hat",     "src_offset": 704, "sheet_x": 24, "sheet_y": 0,  "width": 16, "height": 8,  "palette": "primary"},
-          {"name": "side1_hat",     "src_offset": 768, "sheet_x": 48, "sheet_y": 0,  "width": 16, "height": 8,  "palette": "primary"},
-          {"name": "side2_hat",     "src_offset": 832, "sheet_x": 72, "sheet_y": 0,  "width": 16, "height": 8,  "palette": "primary"},
-          {"name": "pop_sparkles",  "src_offset": 896, "sheet_x": 96, "sheet_y": 8,  "width": 16, "height": 16, "palette": "primary"}
+          {
+            "name": "idle_body",
+            "src_offset": 0,
+            "sheet_x": 0,
+            "sheet_y": 8,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "cheer_body",
+            "src_offset": 128,
+            "sheet_x": 24,
+            "sheet_y": 8,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side1_body",
+            "src_offset": 256,
+            "sheet_x": 48,
+            "sheet_y": 8,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side2_body",
+            "src_offset": 384,
+            "sheet_x": 72,
+            "sheet_y": 8,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "heart_balloon",
+            "src_offset": 512,
+            "sheet_x": 0,
+            "sheet_y": 32,
+            "width": 16,
+            "height": 16,
+            "palette": "sp1"
+          },
+          {
+            "name": "idle_hat",
+            "src_offset": 640,
+            "sheet_x": 0,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 8,
+            "palette": "primary"
+          },
+          {
+            "name": "cheer_hat",
+            "src_offset": 704,
+            "sheet_x": 24,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 8,
+            "palette": "primary"
+          },
+          {
+            "name": "side1_hat",
+            "src_offset": 768,
+            "sheet_x": 48,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 8,
+            "palette": "primary"
+          },
+          {
+            "name": "side2_hat",
+            "src_offset": 832,
+            "sheet_x": 72,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 8,
+            "palette": "primary"
+          },
+          {
+            "name": "pop_sparkles",
+            "src_offset": 896,
+            "sheet_x": 96,
+            "sheet_y": 8,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          }
         ]
       },
       "guardrails": {
         "max_bytes": 1024,
-        "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
         "dma_budget": "1024 B total in 4 NMI stages <= 256 B/f (CHR $C8-$CE/$E0-$E6)",
         "strict_gutters": true
-      }
+      },
+      "category": "npcs"
     },
     {
       "id": "punching_goron",
@@ -346,31 +1090,166 @@
         "sheet_height": 32,
         "compiled_bytes": 1792,
         "pages": [
-          {"offset": 0, "hex": "0x0000", "palette": "primary", "label": "Ready (0,0) + Windup (32,0) + Smash (64,0) 32x32 + Dust A/B (96,0)/(112,0)"}
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Ready (0,0) + Windup (32,0) + Smash (64,0) 32x32 + Dust A/B (96,0)/(112,0)"
+          }
         ],
         "blocks": [
-          {"name": "ready_tl",  "src_offset": 0,    "sheet_x": 0,   "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "ready_tr",  "src_offset": 128,  "sheet_x": 16,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "ready_bl",  "src_offset": 256,  "sheet_x": 0,   "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"},
-          {"name": "ready_br",  "src_offset": 384,  "sheet_x": 16,  "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"},
-          {"name": "windup_tl", "src_offset": 512,  "sheet_x": 32,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "windup_tr", "src_offset": 640,  "sheet_x": 48,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "windup_bl", "src_offset": 768,  "sheet_x": 32,  "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"},
-          {"name": "windup_br", "src_offset": 896,  "sheet_x": 48,  "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"},
-          {"name": "smash_tl",  "src_offset": 1024, "sheet_x": 64,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "smash_tr",  "src_offset": 1152, "sheet_x": 80,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "smash_bl",  "src_offset": 1280, "sheet_x": 64,  "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"},
-          {"name": "smash_br",  "src_offset": 1408, "sheet_x": 80,  "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"},
-          {"name": "dust_a",    "src_offset": 1536, "sheet_x": 96,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "dust_b",    "src_offset": 1664, "sheet_x": 112, "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"}
+          {
+            "name": "ready_tl",
+            "src_offset": 0,
+            "sheet_x": 0,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "ready_tr",
+            "src_offset": 128,
+            "sheet_x": 16,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "ready_bl",
+            "src_offset": 256,
+            "sheet_x": 0,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "ready_br",
+            "src_offset": 384,
+            "sheet_x": 16,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "windup_tl",
+            "src_offset": 512,
+            "sheet_x": 32,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "windup_tr",
+            "src_offset": 640,
+            "sheet_x": 48,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "windup_bl",
+            "src_offset": 768,
+            "sheet_x": 32,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "windup_br",
+            "src_offset": 896,
+            "sheet_x": 48,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "smash_tl",
+            "src_offset": 1024,
+            "sheet_x": 64,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "smash_tr",
+            "src_offset": 1152,
+            "sheet_x": 80,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "smash_bl",
+            "src_offset": 1280,
+            "sheet_x": 64,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "smash_br",
+            "src_offset": 1408,
+            "sheet_x": 80,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "dust_a",
+            "src_offset": 1536,
+            "sheet_x": 96,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "dust_b",
+            "src_offset": 1664,
+            "sheet_x": 112,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          }
         ]
       },
       "guardrails": {
         "max_bytes": 1792,
-        "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
         "dma_budget": "1792 B total in 7 NMI stages <= 256 B/f (CHR $C0-$CE/$E0-$EA)",
         "strict_gutters": true
-      }
+      },
+      "category": "npcs"
     },
     {
       "id": "wayward_wave1",
@@ -393,33 +1272,184 @@
         "sheet_height": 32,
         "compiled_bytes": 2048,
         "pages": [
-          {"offset": 0, "hex": "0x0000", "palette": "primary", "label": "Slot 1 CHR $40-$7F: Milk Cart F0/F1 (0..95) + Malon 4 poses (64..127)"}
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 1 CHR $40-$7F: Milk Cart F0/F1 (0..95) + Malon 4 poses (64..127)"
+          }
         ],
         "blocks": [
-          {"name": "cart_tl_f0",            "src_offset": 0,    "sheet_x": 0,   "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "cart_tm_churns_l",      "src_offset": 128,  "sheet_x": 16,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "cart_tr_churns_r",      "src_offset": 256,  "sheet_x": 32,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "cart_tl_f1_nod",        "src_offset": 384,  "sheet_x": 48,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "malon_stand_top",       "src_offset": 512,  "sheet_x": 64,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "malon_wave_top",        "src_offset": 640,  "sheet_x": 80,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "malon_side1_top",       "src_offset": 768,  "sheet_x": 96,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "malon_side2_top",       "src_offset": 896,  "sheet_x": 112, "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "cart_bl_f0",            "src_offset": 1024, "sheet_x": 0,   "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"},
-          {"name": "cart_bm_f0",            "src_offset": 1152, "sheet_x": 16,  "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"},
-          {"name": "cart_br_f0",            "src_offset": 1280, "sheet_x": 32,  "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"},
-          {"name": "cart_bl_f1_hoof",       "src_offset": 1408, "sheet_x": 48,  "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"},
-          {"name": "cart_bm_f1",            "src_offset": 1536, "sheet_x": 64,  "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"},
-          {"name": "cart_br_f1_wheel",      "src_offset": 1664, "sheet_x": 80,  "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"},
-          {"name": "malon_stand_wave_bot",  "src_offset": 1792, "sheet_x": 96,  "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"},
-          {"name": "malon_side1_side2_bot", "src_offset": 1920, "sheet_x": 112, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"}
+          {
+            "name": "cart_tl_f0",
+            "src_offset": 0,
+            "sheet_x": 0,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "cart_tm_churns_l",
+            "src_offset": 128,
+            "sheet_x": 16,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "cart_tr_churns_r",
+            "src_offset": 256,
+            "sheet_x": 32,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "cart_tl_f1_nod",
+            "src_offset": 384,
+            "sheet_x": 48,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "malon_stand_top",
+            "src_offset": 512,
+            "sheet_x": 64,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "malon_wave_top",
+            "src_offset": 640,
+            "sheet_x": 80,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "malon_side1_top",
+            "src_offset": 768,
+            "sheet_x": 96,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "malon_side2_top",
+            "src_offset": 896,
+            "sheet_x": 112,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "cart_bl_f0",
+            "src_offset": 1024,
+            "sheet_x": 0,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "cart_bm_f0",
+            "src_offset": 1152,
+            "sheet_x": 16,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "cart_br_f0",
+            "src_offset": 1280,
+            "sheet_x": 32,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "cart_bl_f1_hoof",
+            "src_offset": 1408,
+            "sheet_x": 48,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "cart_bm_f1",
+            "src_offset": 1536,
+            "sheet_x": 64,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "cart_br_f1_wheel",
+            "src_offset": 1664,
+            "sheet_x": 80,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "malon_stand_wave_bot",
+            "src_offset": 1792,
+            "sheet_x": 96,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "malon_side1_side2_bot",
+            "src_offset": 1920,
+            "sheet_x": 112,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          }
         ]
       },
       "guardrails": {
         "max_bytes": 2048,
-        "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
         "dma_budget": "2048 B total in 8 NMI stages <= 256 B/f (Slot 1 CHR $40-$7F)",
         "strict_gutters": true
-      }
+      },
+      "category": "npcs"
     },
     {
       "id": "wayward_wave2",
@@ -442,33 +1472,184 @@
         "sheet_height": 32,
         "compiled_bytes": 2048,
         "pages": [
-          {"offset": 0, "hex": "0x0000", "palette": "primary", "label": "Slot 1 Pack 1 CHR $40-$7F: Peddler 32x32 + Postman/Carpenter/Anju/Granny/Elder 16x24"}
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 1 Pack 1 CHR $40-$7F: Peddler 32x32 + Postman/Carpenter/Anju/Granny/Elder 16x24"
+          }
         ],
         "blocks": [
-          {"name": "peddler_tl",             "src_offset": 0,    "sheet_x": 0,   "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "peddler_tr",             "src_offset": 128,  "sheet_x": 16,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "postman_f0_top",         "src_offset": 256,  "sheet_x": 32,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "postman_f1_top",         "src_offset": 384,  "sheet_x": 48,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "carpenter_f0_top",       "src_offset": 512,  "sheet_x": 64,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "carpenter_f1_top",       "src_offset": 640,  "sheet_x": 80,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "anju_stand_top",         "src_offset": 768,  "sheet_x": 96,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "anju_cheer_top",         "src_offset": 896,  "sheet_x": 112, "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "peddler_bl",             "src_offset": 1024, "sheet_x": 0,   "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"},
-          {"name": "peddler_br",             "src_offset": 1152, "sheet_x": 16,  "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"},
-          {"name": "postman_f0_f1_bot",      "src_offset": 1280, "sheet_x": 32,  "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"},
-          {"name": "carpenter_f0_f1_bot",    "src_offset": 1408, "sheet_x": 48,  "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"},
-          {"name": "anju_granny_bot",        "src_offset": 1536, "sheet_x": 64,  "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"},
-          {"name": "granny_top",             "src_offset": 1664, "sheet_x": 80,  "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"},
-          {"name": "elder_top",              "src_offset": 1792, "sheet_x": 96,  "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"},
-          {"name": "elder_f0_f1_bot",        "src_offset": 1920, "sheet_x": 112, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"}
+          {
+            "name": "peddler_tl",
+            "src_offset": 0,
+            "sheet_x": 0,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "peddler_tr",
+            "src_offset": 128,
+            "sheet_x": 16,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "postman_f0_top",
+            "src_offset": 256,
+            "sheet_x": 32,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "postman_f1_top",
+            "src_offset": 384,
+            "sheet_x": 48,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "carpenter_f0_top",
+            "src_offset": 512,
+            "sheet_x": 64,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "carpenter_f1_top",
+            "src_offset": 640,
+            "sheet_x": 80,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "anju_stand_top",
+            "src_offset": 768,
+            "sheet_x": 96,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "anju_cheer_top",
+            "src_offset": 896,
+            "sheet_x": 112,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "peddler_bl",
+            "src_offset": 1024,
+            "sheet_x": 0,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "peddler_br",
+            "src_offset": 1152,
+            "sheet_x": 16,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "postman_f0_f1_bot",
+            "src_offset": 1280,
+            "sheet_x": 32,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "carpenter_f0_f1_bot",
+            "src_offset": 1408,
+            "sheet_x": 48,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "anju_granny_bot",
+            "src_offset": 1536,
+            "sheet_x": 64,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "granny_top",
+            "src_offset": 1664,
+            "sheet_x": 80,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "elder_top",
+            "src_offset": 1792,
+            "sheet_x": 96,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "elder_f0_f1_bot",
+            "src_offset": 1920,
+            "sheet_x": 112,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          }
         ]
       },
       "guardrails": {
         "max_bytes": 2048,
-        "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
         "dma_budget": "2048 B total in 8 NMI stages <= 256 B/f (Slot 1 Pack 1 CHR $40-$7F)",
         "strict_gutters": true
-      }
+      },
+      "category": "npcs"
     },
     {
       "id": "hylian_guard",
@@ -498,32 +1679,4088 @@
         "sheet_height": 64,
         "compiled_bytes": 2048,
         "pages": [
-          {"offset": 0,    "hex": "0x0000", "palette": "primary", "label": "Page 0: Tier 1 Emerald (SP4) + Tier 2 Cobalt (SP2) + Tier 3 Indigo (SP5 C1..C7) bodies"},
-          {"offset": 2048, "hex": "0x0800", "palette": "sp1",     "label": "Page 1: Shared SP1 Steel Helmets (D/S/U) & Halberd Top + Thrust Utility"}
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0: Tier 1 Emerald (SP4) + Tier 2 Cobalt (SP2) + Tier 3 Indigo (SP5 C1..C7) bodies"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "sp1",
+            "label": "Page 1: Shared SP1 Steel Helmets (D/S/U) & Halberd Top + Thrust Utility"
+          }
         ],
         "blocks": [
-          {"name": "helm_down",     "src_offset": 0,    "sheet_x": 0,   "sheet_y": 32, "width": 16, "height": 16, "palette": "sp1"},
-          {"name": "helm_side",     "src_offset": 128,  "sheet_x": 16,  "sheet_y": 32, "width": 16, "height": 16, "palette": "sp1"},
-          {"name": "helm_up",       "src_offset": 256,  "sheet_x": 32,  "sheet_y": 32, "width": 16, "height": 16, "palette": "sp1"},
-          {"name": "halberd_top",   "src_offset": 384,  "sheet_x": 48,  "sheet_y": 32, "width": 16, "height": 16, "palette": "sp1"},
-          {"name": "halberd_util",  "src_offset": 512,  "sheet_x": 64,  "sheet_y": 32, "width": 16, "height": 16, "palette": "sp1"},
-          {"name": "t1_body_down",  "src_offset": 640,  "sheet_x": 0,   "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "t1_body_side1", "src_offset": 768,  "sheet_x": 16,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "t1_body_side2", "src_offset": 896,  "sheet_x": 32,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "t1_body_up",    "src_offset": 1024, "sheet_x": 48,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "primary"},
-          {"name": "t2_body_down",  "src_offset": 1152, "sheet_x": 64,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "sp2"},
-          {"name": "t2_body_side1", "src_offset": 1280, "sheet_x": 80,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "sp2"},
-          {"name": "t2_body_side2", "src_offset": 1408, "sheet_x": 96,  "sheet_y": 0,  "width": 16, "height": 16, "palette": "sp2"},
-          {"name": "t2_body_up",    "src_offset": 1536, "sheet_x": 112, "sheet_y": 0,  "width": 16, "height": 16, "palette": "sp2"},
-          {"name": "t3_body_down",  "src_offset": 1664, "sheet_x": 0,   "sheet_y": 16, "width": 16, "height": 16, "palette": "sp5", "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7]},
-          {"name": "t3_body_side",  "src_offset": 1792, "sheet_x": 16,  "sheet_y": 16, "width": 16, "height": 16, "palette": "sp5", "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7]},
-          {"name": "t3_body_up",    "src_offset": 1920, "sheet_x": 32,  "sheet_y": 16, "width": 16, "height": 16, "palette": "sp5", "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7]}
+          {
+            "name": "helm_down",
+            "src_offset": 0,
+            "sheet_x": 0,
+            "sheet_y": 32,
+            "width": 16,
+            "height": 16,
+            "palette": "sp1"
+          },
+          {
+            "name": "helm_side",
+            "src_offset": 128,
+            "sheet_x": 16,
+            "sheet_y": 32,
+            "width": 16,
+            "height": 16,
+            "palette": "sp1"
+          },
+          {
+            "name": "helm_up",
+            "src_offset": 256,
+            "sheet_x": 32,
+            "sheet_y": 32,
+            "width": 16,
+            "height": 16,
+            "palette": "sp1"
+          },
+          {
+            "name": "halberd_top",
+            "src_offset": 384,
+            "sheet_x": 48,
+            "sheet_y": 32,
+            "width": 16,
+            "height": 16,
+            "palette": "sp1"
+          },
+          {
+            "name": "halberd_util",
+            "src_offset": 512,
+            "sheet_x": 64,
+            "sheet_y": 32,
+            "width": 16,
+            "height": 16,
+            "palette": "sp1"
+          },
+          {
+            "name": "t1_body_down",
+            "src_offset": 640,
+            "sheet_x": 0,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "t1_body_side1",
+            "src_offset": 768,
+            "sheet_x": 16,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "t1_body_side2",
+            "src_offset": 896,
+            "sheet_x": 32,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "t1_body_up",
+            "src_offset": 1024,
+            "sheet_x": 48,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "t2_body_down",
+            "src_offset": 1152,
+            "sheet_x": 64,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "sp2"
+          },
+          {
+            "name": "t2_body_side1",
+            "src_offset": 1280,
+            "sheet_x": 80,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "sp2"
+          },
+          {
+            "name": "t2_body_side2",
+            "src_offset": 1408,
+            "sheet_x": 96,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "sp2"
+          },
+          {
+            "name": "t2_body_up",
+            "src_offset": 1536,
+            "sheet_x": 112,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "sp2"
+          },
+          {
+            "name": "t3_body_down",
+            "src_offset": 1664,
+            "sheet_x": 0,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "sp5",
+            "allowed_indices": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ]
+          },
+          {
+            "name": "t3_body_side",
+            "src_offset": 1792,
+            "sheet_x": 16,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "sp5",
+            "allowed_indices": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ]
+          },
+          {
+            "name": "t3_body_up",
+            "src_offset": 1920,
+            "sheet_x": 32,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "sp5",
+            "allowed_indices": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ]
+          }
         ]
       },
       "guardrails": {
         "max_bytes": 2048,
-        "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
         "dma_budget": "2048 B total in 8 NMI stages <= 256 B/f (Slot 1 CHR $40-$7F, Sheet $BC only)",
+        "strict_gutters": true
+      },
+      "category": "enemies"
+    },
+    {
+      "id": "mc_link_sheet",
+      "category": "player",
+      "label": "Minish Cap Human Link (Full 14-page 28 KB 4BPP Sheet)",
+      "compiled_4bpp": "Data/graphics/link/mc_link_sheet.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_link_sheet/mc_link_sheet_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/link/mc_link_sheet.4bpp",
+      "yaze_pal": "Data/graphics/editable/mc_link_sheet/mc_link_sheet_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import mc_link_sheet --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "sp7_green_mail",
+        "label": "Link SP-7 Green Mail (ROM $1BD308)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 448,
+        "compiled_bytes": 28672,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Page 2 (y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Page 3 (y=96..127)"
+          },
+          {
+            "offset": 8192,
+            "hex": "0x2000",
+            "palette": "primary",
+            "label": "Page 4 (y=128..159)"
+          },
+          {
+            "offset": 10240,
+            "hex": "0x2800",
+            "palette": "primary",
+            "label": "Page 5 (y=160..191)"
+          },
+          {
+            "offset": 12288,
+            "hex": "0x3000",
+            "palette": "primary",
+            "label": "Page 6 (y=192..223)"
+          },
+          {
+            "offset": 14336,
+            "hex": "0x3800",
+            "palette": "primary",
+            "label": "Page 7 (y=224..255)"
+          },
+          {
+            "offset": 16384,
+            "hex": "0x4000",
+            "palette": "primary",
+            "label": "Page 8 (y=256..287)"
+          },
+          {
+            "offset": 18432,
+            "hex": "0x4800",
+            "palette": "primary",
+            "label": "Page 9 (y=288..319)"
+          },
+          {
+            "offset": 20480,
+            "hex": "0x5000",
+            "palette": "primary",
+            "label": "Page 10 (y=320..351)"
+          },
+          {
+            "offset": 22528,
+            "hex": "0x5800",
+            "palette": "primary",
+            "label": "Page 11 (y=352..383)"
+          },
+          {
+            "offset": 24576,
+            "hex": "0x6000",
+            "palette": "primary",
+            "label": "Page 12 (y=384..415)"
+          },
+          {
+            "offset": 26624,
+            "hex": "0x6800",
+            "palette": "primary",
+            "label": "Page 13 (y=416..447)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 28672,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "28672 B linear 4BPP (14 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "bunny_link",
+      "category": "masks",
+      "label": "Bunny Hood Link Form (14-page 28 KB 4BPP Sheet)",
+      "compiled_4bpp": "Masks/gfx/bunny_link.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/bunny_link/bunny_link_editable.png",
+      "yaze_4bpp_bin": "Masks/gfx/bunny_link.4bpp",
+      "yaze_pal": "Data/graphics/editable/bunny_link/bunny_link_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import bunny_link --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "bunny_mask",
+        "label": "Bunny Mask SP-7 (Masks/bunny_hood.asm)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 448,
+        "compiled_bytes": 28672,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Page 2 (y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Page 3 (y=96..127)"
+          },
+          {
+            "offset": 8192,
+            "hex": "0x2000",
+            "palette": "primary",
+            "label": "Page 4 (y=128..159)"
+          },
+          {
+            "offset": 10240,
+            "hex": "0x2800",
+            "palette": "primary",
+            "label": "Page 5 (y=160..191)"
+          },
+          {
+            "offset": 12288,
+            "hex": "0x3000",
+            "palette": "primary",
+            "label": "Page 6 (y=192..223)"
+          },
+          {
+            "offset": 14336,
+            "hex": "0x3800",
+            "palette": "primary",
+            "label": "Page 7 (y=224..255)"
+          },
+          {
+            "offset": 16384,
+            "hex": "0x4000",
+            "palette": "primary",
+            "label": "Page 8 (y=256..287)"
+          },
+          {
+            "offset": 18432,
+            "hex": "0x4800",
+            "palette": "primary",
+            "label": "Page 9 (y=288..319)"
+          },
+          {
+            "offset": 20480,
+            "hex": "0x5000",
+            "palette": "primary",
+            "label": "Page 10 (y=320..351)"
+          },
+          {
+            "offset": 22528,
+            "hex": "0x5800",
+            "palette": "primary",
+            "label": "Page 11 (y=352..383)"
+          },
+          {
+            "offset": 24576,
+            "hex": "0x6000",
+            "palette": "primary",
+            "label": "Page 12 (y=384..415)"
+          },
+          {
+            "offset": 26624,
+            "hex": "0x6800",
+            "palette": "primary",
+            "label": "Page 13 (y=416..447)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 28672,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "28672 B linear 4BPP (14 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "deku_link",
+      "category": "masks",
+      "label": "Deku Mask Link Form (14-page 28 KB 4BPP Sheet)",
+      "compiled_4bpp": "Masks/gfx/deku_link.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/deku_link/deku_link_editable.png",
+      "yaze_4bpp_bin": "Masks/gfx/deku_link.bin",
+      "yaze_pal": "Data/graphics/editable/deku_link/deku_link_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import deku_link --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "deku_mask",
+        "label": "Deku Mask SP-7 (Masks/deku_mask.asm)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 448,
+        "compiled_bytes": 28672,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Page 2 (y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Page 3 (y=96..127)"
+          },
+          {
+            "offset": 8192,
+            "hex": "0x2000",
+            "palette": "primary",
+            "label": "Page 4 (y=128..159)"
+          },
+          {
+            "offset": 10240,
+            "hex": "0x2800",
+            "palette": "primary",
+            "label": "Page 5 (y=160..191)"
+          },
+          {
+            "offset": 12288,
+            "hex": "0x3000",
+            "palette": "primary",
+            "label": "Page 6 (y=192..223)"
+          },
+          {
+            "offset": 14336,
+            "hex": "0x3800",
+            "palette": "primary",
+            "label": "Page 7 (y=224..255)"
+          },
+          {
+            "offset": 16384,
+            "hex": "0x4000",
+            "palette": "primary",
+            "label": "Page 8 (y=256..287)"
+          },
+          {
+            "offset": 18432,
+            "hex": "0x4800",
+            "palette": "primary",
+            "label": "Page 9 (y=288..319)"
+          },
+          {
+            "offset": 20480,
+            "hex": "0x5000",
+            "palette": "primary",
+            "label": "Page 10 (y=320..351)"
+          },
+          {
+            "offset": 22528,
+            "hex": "0x5800",
+            "palette": "primary",
+            "label": "Page 11 (y=352..383)"
+          },
+          {
+            "offset": 24576,
+            "hex": "0x6000",
+            "palette": "primary",
+            "label": "Page 12 (y=384..415)"
+          },
+          {
+            "offset": 26624,
+            "hex": "0x6800",
+            "palette": "primary",
+            "label": "Page 13 (y=416..447)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 28672,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "28672 B linear 4BPP (14 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "zora_link",
+      "category": "masks",
+      "label": "Zora Mask Link Form (14-page 28 KB 4BPP Sheet)",
+      "compiled_4bpp": "Masks/gfx/zora_link.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/zora_link/zora_link_editable.png",
+      "yaze_4bpp_bin": "Masks/gfx/zora_link.4bpp",
+      "yaze_pal": "Data/graphics/editable/zora_link/zora_link_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import zora_link --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "zora_mask",
+        "label": "Zora Mask SP-7 (Masks/zora_mask.asm)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 448,
+        "compiled_bytes": 28672,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Page 2 (y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Page 3 (y=96..127)"
+          },
+          {
+            "offset": 8192,
+            "hex": "0x2000",
+            "palette": "primary",
+            "label": "Page 4 (y=128..159)"
+          },
+          {
+            "offset": 10240,
+            "hex": "0x2800",
+            "palette": "primary",
+            "label": "Page 5 (y=160..191)"
+          },
+          {
+            "offset": 12288,
+            "hex": "0x3000",
+            "palette": "primary",
+            "label": "Page 6 (y=192..223)"
+          },
+          {
+            "offset": 14336,
+            "hex": "0x3800",
+            "palette": "primary",
+            "label": "Page 7 (y=224..255)"
+          },
+          {
+            "offset": 16384,
+            "hex": "0x4000",
+            "palette": "primary",
+            "label": "Page 8 (y=256..287)"
+          },
+          {
+            "offset": 18432,
+            "hex": "0x4800",
+            "palette": "primary",
+            "label": "Page 9 (y=288..319)"
+          },
+          {
+            "offset": 20480,
+            "hex": "0x5000",
+            "palette": "primary",
+            "label": "Page 10 (y=320..351)"
+          },
+          {
+            "offset": 22528,
+            "hex": "0x5800",
+            "palette": "primary",
+            "label": "Page 11 (y=352..383)"
+          },
+          {
+            "offset": 24576,
+            "hex": "0x6000",
+            "palette": "primary",
+            "label": "Page 12 (y=384..415)"
+          },
+          {
+            "offset": 26624,
+            "hex": "0x6800",
+            "palette": "primary",
+            "label": "Page 13 (y=416..447)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 28672,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "28672 B linear 4BPP (14 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "wolf_link",
+      "category": "masks",
+      "label": "Wolf Mask Link Form (14-page 28 KB 4BPP Sheet)",
+      "compiled_4bpp": "Masks/gfx/wolf_link.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/wolf_link/wolf_link_editable.png",
+      "yaze_4bpp_bin": "Masks/gfx/wolf_link.4bpp",
+      "yaze_pal": "Data/graphics/editable/wolf_link/wolf_link_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import wolf_link --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "wolf_mask",
+        "label": "Wolf Mask SP-7 (Masks/wolf_mask.asm)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 448,
+        "compiled_bytes": 28672,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Page 2 (y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Page 3 (y=96..127)"
+          },
+          {
+            "offset": 8192,
+            "hex": "0x2000",
+            "palette": "primary",
+            "label": "Page 4 (y=128..159)"
+          },
+          {
+            "offset": 10240,
+            "hex": "0x2800",
+            "palette": "primary",
+            "label": "Page 5 (y=160..191)"
+          },
+          {
+            "offset": 12288,
+            "hex": "0x3000",
+            "palette": "primary",
+            "label": "Page 6 (y=192..223)"
+          },
+          {
+            "offset": 14336,
+            "hex": "0x3800",
+            "palette": "primary",
+            "label": "Page 7 (y=224..255)"
+          },
+          {
+            "offset": 16384,
+            "hex": "0x4000",
+            "palette": "primary",
+            "label": "Page 8 (y=256..287)"
+          },
+          {
+            "offset": 18432,
+            "hex": "0x4800",
+            "palette": "primary",
+            "label": "Page 9 (y=288..319)"
+          },
+          {
+            "offset": 20480,
+            "hex": "0x5000",
+            "palette": "primary",
+            "label": "Page 10 (y=320..351)"
+          },
+          {
+            "offset": 22528,
+            "hex": "0x5800",
+            "palette": "primary",
+            "label": "Page 11 (y=352..383)"
+          },
+          {
+            "offset": 24576,
+            "hex": "0x6000",
+            "palette": "primary",
+            "label": "Page 12 (y=384..415)"
+          },
+          {
+            "offset": 26624,
+            "hex": "0x6800",
+            "palette": "primary",
+            "label": "Page 13 (y=416..447)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 28672,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "28672 B linear 4BPP (14 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "minish_link",
+      "category": "masks",
+      "label": "Minish Link Form (14-page 28 KB 4BPP Sheet)",
+      "compiled_4bpp": "Masks/gfx/minish_link.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/minish_link/minish_link_editable.png",
+      "yaze_4bpp_bin": "Masks/gfx/minish_link.4bpp",
+      "yaze_pal": "Data/graphics/editable/minish_link/minish_link_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import minish_link --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "sp7_green_mail",
+        "label": "Link SP-7 Green Mail",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 448,
+        "compiled_bytes": 28672,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Page 2 (y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Page 3 (y=96..127)"
+          },
+          {
+            "offset": 8192,
+            "hex": "0x2000",
+            "palette": "primary",
+            "label": "Page 4 (y=128..159)"
+          },
+          {
+            "offset": 10240,
+            "hex": "0x2800",
+            "palette": "primary",
+            "label": "Page 5 (y=160..191)"
+          },
+          {
+            "offset": 12288,
+            "hex": "0x3000",
+            "palette": "primary",
+            "label": "Page 6 (y=192..223)"
+          },
+          {
+            "offset": 14336,
+            "hex": "0x3800",
+            "palette": "primary",
+            "label": "Page 7 (y=224..255)"
+          },
+          {
+            "offset": 16384,
+            "hex": "0x4000",
+            "palette": "primary",
+            "label": "Page 8 (y=256..287)"
+          },
+          {
+            "offset": 18432,
+            "hex": "0x4800",
+            "palette": "primary",
+            "label": "Page 9 (y=288..319)"
+          },
+          {
+            "offset": 20480,
+            "hex": "0x5000",
+            "palette": "primary",
+            "label": "Page 10 (y=320..351)"
+          },
+          {
+            "offset": 22528,
+            "hex": "0x5800",
+            "palette": "primary",
+            "label": "Page 11 (y=352..383)"
+          },
+          {
+            "offset": 24576,
+            "hex": "0x6000",
+            "palette": "primary",
+            "label": "Page 12 (y=384..415)"
+          },
+          {
+            "offset": 26624,
+            "hex": "0x6800",
+            "palette": "primary",
+            "label": "Page 13 (y=416..447)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 28672,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "28672 B linear 4BPP (14 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "garo_master",
+      "category": "masks",
+      "label": "Garo Master Mask Form (14-page 28 KB 4BPP Sheet)",
+      "compiled_4bpp": "Masks/gfx/garo_master.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/garo_master/garo_master_editable.png",
+      "yaze_4bpp_bin": "Masks/gfx/garo_master.4bpp",
+      "yaze_pal": "Data/graphics/editable/garo_master/garo_master_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import garo_master --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "garo_mask",
+        "label": "Garo Master SP-7 (Masks/garo_mask.asm)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 448,
+        "compiled_bytes": 28672,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Page 2 (y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Page 3 (y=96..127)"
+          },
+          {
+            "offset": 8192,
+            "hex": "0x2000",
+            "palette": "primary",
+            "label": "Page 4 (y=128..159)"
+          },
+          {
+            "offset": 10240,
+            "hex": "0x2800",
+            "palette": "primary",
+            "label": "Page 5 (y=160..191)"
+          },
+          {
+            "offset": 12288,
+            "hex": "0x3000",
+            "palette": "primary",
+            "label": "Page 6 (y=192..223)"
+          },
+          {
+            "offset": 14336,
+            "hex": "0x3800",
+            "palette": "primary",
+            "label": "Page 7 (y=224..255)"
+          },
+          {
+            "offset": 16384,
+            "hex": "0x4000",
+            "palette": "primary",
+            "label": "Page 8 (y=256..287)"
+          },
+          {
+            "offset": 18432,
+            "hex": "0x4800",
+            "palette": "primary",
+            "label": "Page 9 (y=288..319)"
+          },
+          {
+            "offset": 20480,
+            "hex": "0x5000",
+            "palette": "primary",
+            "label": "Page 10 (y=320..351)"
+          },
+          {
+            "offset": 22528,
+            "hex": "0x5800",
+            "palette": "primary",
+            "label": "Page 11 (y=352..383)"
+          },
+          {
+            "offset": 24576,
+            "hex": "0x6000",
+            "palette": "primary",
+            "label": "Page 12 (y=384..415)"
+          },
+          {
+            "offset": 26624,
+            "hex": "0x6800",
+            "palette": "primary",
+            "label": "Page 13 (y=416..447)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 28672,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "28672 B linear 4BPP (14 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "gbc_link",
+      "category": "masks",
+      "label": "GBC Oracle Link Form (14-page 28 KB 4BPP Sheet)",
+      "compiled_4bpp": "Masks/gfx/gbc_link.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/gbc_link/gbc_link_editable.png",
+      "yaze_4bpp_bin": "Masks/gfx/gbc_link.4bpp",
+      "yaze_pal": "Data/graphics/editable/gbc_link/gbc_link_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import gbc_link --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "gbc_link",
+        "label": "GBC Link SP-7 (Masks/gbc_form.asm)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 448,
+        "compiled_bytes": 28672,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Page 2 (y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Page 3 (y=96..127)"
+          },
+          {
+            "offset": 8192,
+            "hex": "0x2000",
+            "palette": "primary",
+            "label": "Page 4 (y=128..159)"
+          },
+          {
+            "offset": 10240,
+            "hex": "0x2800",
+            "palette": "primary",
+            "label": "Page 5 (y=160..191)"
+          },
+          {
+            "offset": 12288,
+            "hex": "0x3000",
+            "palette": "primary",
+            "label": "Page 6 (y=192..223)"
+          },
+          {
+            "offset": 14336,
+            "hex": "0x3800",
+            "palette": "primary",
+            "label": "Page 7 (y=224..255)"
+          },
+          {
+            "offset": 16384,
+            "hex": "0x4000",
+            "palette": "primary",
+            "label": "Page 8 (y=256..287)"
+          },
+          {
+            "offset": 18432,
+            "hex": "0x4800",
+            "palette": "primary",
+            "label": "Page 9 (y=288..319)"
+          },
+          {
+            "offset": 20480,
+            "hex": "0x5000",
+            "palette": "primary",
+            "label": "Page 10 (y=320..351)"
+          },
+          {
+            "offset": 22528,
+            "hex": "0x5800",
+            "palette": "primary",
+            "label": "Page 11 (y=352..383)"
+          },
+          {
+            "offset": 24576,
+            "hex": "0x6000",
+            "palette": "primary",
+            "label": "Page 12 (y=384..415)"
+          },
+          {
+            "offset": 26624,
+            "hex": "0x6800",
+            "palette": "primary",
+            "label": "Page 13 (y=416..447)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 28672,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "28672 B linear 4BPP (14 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "gbc_dark_link",
+      "category": "masks",
+      "label": "GBC Dark Link Form (14-page 28 KB 4BPP Sheet)",
+      "compiled_4bpp": "Masks/gfx/gbc_dark_link.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/gbc_dark_link/gbc_dark_link_editable.png",
+      "yaze_4bpp_bin": "Masks/gfx/gbc_dark_link.4bpp",
+      "yaze_pal": "Data/graphics/editable/gbc_dark_link/gbc_dark_link_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import gbc_dark_link --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "gbc_link",
+        "label": "GBC Link SP-7",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 448,
+        "compiled_bytes": 28672,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Page 2 (y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Page 3 (y=96..127)"
+          },
+          {
+            "offset": 8192,
+            "hex": "0x2000",
+            "palette": "primary",
+            "label": "Page 4 (y=128..159)"
+          },
+          {
+            "offset": 10240,
+            "hex": "0x2800",
+            "palette": "primary",
+            "label": "Page 5 (y=160..191)"
+          },
+          {
+            "offset": 12288,
+            "hex": "0x3000",
+            "palette": "primary",
+            "label": "Page 6 (y=192..223)"
+          },
+          {
+            "offset": 14336,
+            "hex": "0x3800",
+            "palette": "primary",
+            "label": "Page 7 (y=224..255)"
+          },
+          {
+            "offset": 16384,
+            "hex": "0x4000",
+            "palette": "primary",
+            "label": "Page 8 (y=256..287)"
+          },
+          {
+            "offset": 18432,
+            "hex": "0x4800",
+            "palette": "primary",
+            "label": "Page 9 (y=288..319)"
+          },
+          {
+            "offset": 20480,
+            "hex": "0x5000",
+            "palette": "primary",
+            "label": "Page 10 (y=320..351)"
+          },
+          {
+            "offset": 22528,
+            "hex": "0x5800",
+            "palette": "primary",
+            "label": "Page 11 (y=352..383)"
+          },
+          {
+            "offset": 24576,
+            "hex": "0x6000",
+            "palette": "primary",
+            "label": "Page 12 (y=384..415)"
+          },
+          {
+            "offset": 26624,
+            "hex": "0x6800",
+            "palette": "primary",
+            "label": "Page 13 (y=416..447)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 28672,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "28672 B linear 4BPP (14 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "moosh",
+      "category": "masks",
+      "label": "Moosh Companion Form (14-page 28 KB 4BPP Sheet)",
+      "compiled_4bpp": "Masks/gfx/moosh.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/moosh/moosh_editable.png",
+      "yaze_4bpp_bin": "Masks/gfx/moosh.4bpp",
+      "yaze_pal": "Data/graphics/editable/moosh/moosh_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import moosh --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "moosh_mask",
+        "label": "Moosh SP-7 (Masks/moosh.asm)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 448,
+        "compiled_bytes": 28672,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Page 2 (y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Page 3 (y=96..127)"
+          },
+          {
+            "offset": 8192,
+            "hex": "0x2000",
+            "palette": "primary",
+            "label": "Page 4 (y=128..159)"
+          },
+          {
+            "offset": 10240,
+            "hex": "0x2800",
+            "palette": "primary",
+            "label": "Page 5 (y=160..191)"
+          },
+          {
+            "offset": 12288,
+            "hex": "0x3000",
+            "palette": "primary",
+            "label": "Page 6 (y=192..223)"
+          },
+          {
+            "offset": 14336,
+            "hex": "0x3800",
+            "palette": "primary",
+            "label": "Page 7 (y=224..255)"
+          },
+          {
+            "offset": 16384,
+            "hex": "0x4000",
+            "palette": "primary",
+            "label": "Page 8 (y=256..287)"
+          },
+          {
+            "offset": 18432,
+            "hex": "0x4800",
+            "palette": "primary",
+            "label": "Page 9 (y=288..319)"
+          },
+          {
+            "offset": 20480,
+            "hex": "0x5000",
+            "palette": "primary",
+            "label": "Page 10 (y=320..351)"
+          },
+          {
+            "offset": 22528,
+            "hex": "0x5800",
+            "palette": "primary",
+            "label": "Page 11 (y=352..383)"
+          },
+          {
+            "offset": 24576,
+            "hex": "0x6000",
+            "palette": "primary",
+            "label": "Page 12 (y=384..415)"
+          },
+          {
+            "offset": 26624,
+            "hex": "0x6800",
+            "palette": "primary",
+            "label": "Page 13 (y=416..447)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 28672,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "28672 B linear 4BPP (14 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "deku_flower_wings",
+      "category": "items",
+      "label": "Deku Flower Launch/Hover Propeller Leaves (4BPP)",
+      "compiled_4bpp": "Data/graphics/items/deku_flower_wings.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/deku_flower_wings/deku_flower_wings_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/deku_flower_wings/deku_flower_wings_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/deku_flower_wings/deku_flower_wings_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import deku_flower_wings --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "sp1_universal",
+        "label": "Universal SP1",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 1536,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 1536,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "1536 B linear 4BPP (1 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "gust_jar_world",
+      "category": "items",
+      "label": "Minish Cap Gust Jar & Wind Cyclone World GFX (4BPP)",
+      "compiled_4bpp": "Data/graphics/items/gust_jar_world.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/gust_jar_world/gust_jar_world_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/gust_jar_world/gust_jar_world_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/gust_jar_world/gust_jar_world_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import gust_jar_world --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "sp1_universal",
+        "label": "Universal SP1",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 1280,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 1280,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "1280 B linear 4BPP (1 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "bombchu_world",
+      "category": "items",
+      "label": "Bombchu World Sprite GFX (4BPP)",
+      "compiled_4bpp": "Data/graphics/items/bombchu_world.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/bombchu_world/bombchu_world_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/bombchu_world/bombchu_world_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/bombchu_world/bombchu_world_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import bombchu_world --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "sp1_universal",
+        "label": "Universal SP1",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 512,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 512,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "512 B linear 4BPP (1 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "vanilla_shields_lw",
+      "category": "items",
+      "label": "Light World Mirror & Upgraded Shields GFX (4BPP)",
+      "compiled_4bpp": "Data/graphics/items/vanilla_shields_lw.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/vanilla_shields_lw/vanilla_shields_lw_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/vanilla_shields_lw/vanilla_shields_lw_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/vanilla_shields_lw/vanilla_shields_lw_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import vanilla_shields_lw --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "sp7_green_mail",
+        "label": "Link SP-7",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 1152,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 1152,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "1152 B linear 4BPP (1 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "gbc_shields_dw",
+      "category": "items",
+      "label": "Eon Abyss GBC Shields GFX (4BPP)",
+      "compiled_4bpp": "Data/graphics/items/gbc_shields_dw.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/gbc_shields_dw/gbc_shields_dw_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/gbc_shields_dw/gbc_shields_dw_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/gbc_shields_dw/gbc_shields_dw_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import gbc_shields_dw --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "gbc_link",
+        "label": "GBC Link SP-7",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 1152,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 1152,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "1152 B linear 4BPP (1 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "switch_hook_receipt",
+      "category": "items",
+      "label": "Switch Hook Item Receipt Icon (4BPP)",
+      "compiled_4bpp": "Data/graphics/items/switch_hook_receipt.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/switch_hook_receipt/switch_hook_receipt_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/switch_hook_receipt/switch_hook_receipt_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/switch_hook_receipt/switch_hook_receipt_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import switch_hook_receipt --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "sp1_universal",
+        "label": "Universal SP1",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 128,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 128,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "128 B linear 4BPP (1 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "gbc_travel_bird",
+      "category": "items",
+      "label": "Eon Abyss GBC Flying Rooster Travel Bird (4BPP)",
+      "compiled_4bpp": "Items/gfx/gbc_travel_bird.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/gbc_travel_bird/gbc_travel_bird_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/gbc_travel_bird/gbc_travel_bird_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/gbc_travel_bird/gbc_travel_bird_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import gbc_travel_bird --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "sp1_universal",
+        "label": "Universal SP1",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 512,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 512,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "512 B linear 4BPP (1 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "magic_bubble",
+      "category": "items",
+      "label": "Magic Bubble Shield GFX (4BPP)",
+      "compiled_4bpp": "Masks/gfx/magic_bubble.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/magic_bubble/magic_bubble_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/magic_bubble/magic_bubble_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/magic_bubble/magic_bubble_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import magic_bubble --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "sp1_universal",
+        "label": "Universal SP1",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 512,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 512,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "512 B linear 4BPP (1 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "fishing_rod_gfx",
+      "category": "items",
+      "label": "Fishing Rod World GFX (4BPP)",
+      "compiled_4bpp": "Items/gfx/fishingrod.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/fishing_rod_gfx/fishing_rod_gfx_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/fishing_rod_gfx/fishing_rod_gfx_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/fishing_rod_gfx/fishing_rod_gfx_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import fishing_rod_gfx --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "sp1_universal",
+        "label": "Universal SP1",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 448,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 448,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "448 B linear 4BPP (1 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "floater_gfx",
+      "category": "items",
+      "label": "Fishing Bobber / Floater GFX (4BPP)",
+      "compiled_4bpp": "Items/gfx/floatergfx.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/floater_gfx/floater_gfx_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/floater_gfx/floater_gfx_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/floater_gfx/floater_gfx_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import floater_gfx --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "sp1_universal",
+        "label": "Universal SP1",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 512,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 512,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "512 B linear 4BPP (1 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "magic_bean_gfx",
+      "category": "items",
+      "label": "Magic Bean Sprout GFX (4BPP)",
+      "compiled_4bpp": "Items/gfx/magic_bean.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/magic_bean_gfx/magic_bean_gfx_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/magic_bean_gfx/magic_bean_gfx_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/magic_bean_gfx/magic_bean_gfx_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import magic_bean_gfx --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 448,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 448,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "448 B linear 4BPP (1 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "morningstar_gfx",
+      "category": "items",
+      "label": "Morningstar Flail GFX (4BPP)",
+      "compiled_4bpp": "Items/gfx/morningstar.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/morningstar_gfx/morningstar_gfx_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/morningstar_gfx/morningstar_gfx_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/morningstar_gfx/morningstar_gfx_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import morningstar_gfx --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "sp1_universal",
+        "label": "Universal SP1",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 128,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 128,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "128 B linear 4BPP (1 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "cane_gfx",
+      "category": "items",
+      "label": "Cane World GFX (4BPP)",
+      "compiled_4bpp": "Items/gfx/canegfx.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/cane_gfx/cane_gfx_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/cane_gfx/cane_gfx_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/cane_gfx/cane_gfx_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import cane_gfx --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "sp1_universal",
+        "label": "Universal SP1",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 512,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 512,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "512 B linear 4BPP (1 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "hammer_gfx",
+      "category": "items",
+      "label": "Hammer World GFX (4BPP)",
+      "compiled_4bpp": "Items/gfx/hammergfx.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/hammer_gfx/hammer_gfx_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/hammer_gfx/hammer_gfx_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/hammer_gfx/hammer_gfx_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import hammer_gfx --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "sp1_universal",
+        "label": "Universal SP1",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 512,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 512,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "512 B linear 4BPP (1 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "block_gfx",
+      "category": "items",
+      "label": "Somaria Block GFX (4BPP)",
+      "compiled_4bpp": "Items/gfx/blockgfx.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/block_gfx/block_gfx_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/block_gfx/block_gfx_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/block_gfx/block_gfx_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import block_gfx --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "sp1_universal",
+        "label": "Universal SP1",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 512,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 512,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "512 B linear 4BPP (1 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "ice_wolfos",
+      "category": "enemies",
+      "label": "3-Variant Wolfos / Alpha Ice Wolfos Sheet (4BPP)",
+      "compiled_4bpp": "Data/graphics/sprites/ice_wolfos.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/ice_wolfos/ice_wolfos_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/sprites/ice_wolfos.4bpp",
+      "yaze_pal": "Data/graphics/editable/ice_wolfos/ice_wolfos_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import ice_wolfos --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "lw_sp2_universal",
+        "label": "Universal LW SP2",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 64,
+        "compiled_bytes": 4096,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 4096,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "4096 B linear 4BPP (2 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "farore_d8_low",
+      "category": "npcs",
+      "label": "Farore D8 Companion & Playable Base Sheet (4BPP)",
+      "compiled_4bpp": "Sprites/NPCs/Data/farore_d8_low.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/farore_d8_low/farore_d8_low_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/farore_d8_low/farore_d8_low_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/farore_d8_low/farore_d8_low_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import farore_d8_low --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "aux3_03_obj5",
+        "label": "Aux3[$03] OBJ5 Emerald (colors 1..7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 896,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 896,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "896 B linear 4BPP (1 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "farore_reach",
+      "category": "npcs",
+      "label": "Farore Cutscene Reach Pose (4BPP)",
+      "compiled_4bpp": "Sprites/NPCs/gfx/farore_reach.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/farore_reach/farore_reach_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/farore_reach/farore_reach_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/farore_reach/farore_reach_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import farore_reach --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "aux3_03_obj5",
+        "label": "Aux3[$03] OBJ5 Emerald",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 160,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 160,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "160 B linear 4BPP (1 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "dark_link",
+      "category": "bosses",
+      "label": "Dark Link Fortress Boss Sheet (4p 8 KB 4BPP)",
+      "compiled_4bpp": "Sprites/Bosses/dark_link.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/dark_link/dark_link_editable.png",
+      "yaze_4bpp_bin": "Sprites/Bosses/dark_link.bin",
+      "yaze_pal": "Data/graphics/editable/dark_link/dark_link_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import dark_link --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "sp7_green_mail",
+        "label": "SP-7 / Boss Palette",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 128,
+        "compiled_bytes": 8192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Page 2 (y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Page 3 (y=96..127)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 8192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "8192 B linear 4BPP (4 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "ganondorf",
+      "category": "bosses",
+      "label": "Ganondorf Finale Boss Sheet (3p 6 KB 4BPP)",
+      "compiled_4bpp": "Sprites/Bosses/ganondorf.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/ganondorf/ganondorf_editable.png",
+      "yaze_4bpp_bin": "Sprites/Bosses/ganondorf.bin",
+      "yaze_pal": "Data/graphics/editable/ganondorf/ganondorf_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import ganondorf --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Boss Dynamic SP Palette",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 96,
+        "compiled_bytes": 6144,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Page 2 (y=64..95)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 6144,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "6144 B linear 4BPP (3 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "ganon_beast",
+      "category": "bosses",
+      "label": "Ganon Beast Finale Boss Sheet (3p 6 KB 4BPP)",
+      "compiled_4bpp": "Sprites/Bosses/ganon_beast.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/ganon_beast/ganon_beast_editable.png",
+      "yaze_4bpp_bin": "Sprites/Bosses/ganon_beast.bin",
+      "yaze_pal": "Data/graphics/editable/ganon_beast/ganon_beast_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import ganon_beast --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Boss Dynamic SP Palette",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 96,
+        "compiled_bytes": 6144,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Page 2 (y=64..95)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 6144,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "6144 B linear 4BPP (3 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "ganondorf_floor",
+      "category": "bosses",
+      "label": "Ganondorf Floor Effects Sheet (1p 2 KB 4BPP)",
+      "compiled_4bpp": "Sprites/Bosses/ganondorf_floor.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/ganondorf_floor/ganondorf_floor_editable.png",
+      "yaze_4bpp_bin": "Sprites/Bosses/ganondorf_floor.bin",
+      "yaze_pal": "Data/graphics/editable/ganondorf_floor/ganondorf_floor_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import ganondorf_floor --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "sp1_universal",
+        "label": "Universal SP1",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "2048 B linear 4BPP (1 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "kydreeok",
+      "category": "bosses",
+      "label": "Kydreeok Phase 1 Boss Sheet (4p 8 KB 4BPP)",
+      "compiled_4bpp": "Sprites/Bosses/kydreeok.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/kydreeok/kydreeok_editable.png",
+      "yaze_4bpp_bin": "Sprites/Bosses/kydreeok.bin",
+      "yaze_pal": "Data/graphics/editable/kydreeok/kydreeok_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import kydreeok --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Boss Dynamic SP Palette",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 128,
+        "compiled_bytes": 8192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Page 2 (y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Page 3 (y=96..127)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 8192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "8192 B linear 4BPP (4 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "kydreeok_phase2",
+      "category": "bosses",
+      "label": "Kydreeok Phase 2 Boss Sheet (4p 8 KB 4BPP)",
+      "compiled_4bpp": "Sprites/Bosses/kydreeok_phase2.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/kydreeok_phase2/kydreeok_phase2_editable.png",
+      "yaze_4bpp_bin": "Sprites/Bosses/kydreeok_phase2.bin",
+      "yaze_pal": "Data/graphics/editable/kydreeok_phase2/kydreeok_phase2_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import kydreeok_phase2 --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Boss Dynamic SP Palette",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 128,
+        "compiled_bytes": 8192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Page 2 (y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Page 3 (y=96..127)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 8192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "8192 B linear 4BPP (4 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "manhandla",
+      "category": "bosses",
+      "label": "Manhandla D1 Boss Sheet (4p 8 KB 4BPP)",
+      "compiled_4bpp": "Sprites/Bosses/manhandla.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/manhandla/manhandla_editable.png",
+      "yaze_4bpp_bin": "Sprites/Bosses/manhandla.bin",
+      "yaze_pal": "Data/graphics/editable/manhandla/manhandla_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import manhandla --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 128,
+        "compiled_bytes": 8192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Page 2 (y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Page 3 (y=96..127)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 8192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "8192 B linear 4BPP (4 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "twinrova",
+      "category": "bosses",
+      "label": "Twinrova D5 Boss Sheet (4p 8 KB 4BPP)",
+      "compiled_4bpp": "Sprites/Bosses/twinrova.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/twinrova/twinrova_editable.png",
+      "yaze_4bpp_bin": "Sprites/Bosses/twinrova.bin",
+      "yaze_pal": "Data/graphics/editable/twinrova/twinrova_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import twinrova --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Boss Dynamic SP Palette",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 128,
+        "compiled_bytes": 8192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Page 2 (y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Page 3 (y=96..127)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 8192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "8192 B linear 4BPP (4 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "d8_boss_stage1",
+      "category": "bosses",
+      "label": "D8 Sky Boss Stage 1 Sheet (2p 3 KB 4BPP)",
+      "compiled_4bpp": "Sprites/Bosses/d8_boss_stage1.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/d8_boss_stage1/d8_boss_stage1_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/d8_boss_stage1/d8_boss_stage1_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/d8_boss_stage1/d8_boss_stage1_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d8_boss_stage1 --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "sp1_universal",
+        "label": "D8 Boss SP Palette",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 64,
+        "compiled_bytes": 3072,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 3072,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "3072 B linear 4BPP (2 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "d8_boss_stage2",
+      "category": "bosses",
+      "label": "D8 Sky Boss Stage 2 Sheet (2p 3 KB 4BPP)",
+      "compiled_4bpp": "Sprites/Bosses/d8_boss_stage2.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/d8_boss_stage2/d8_boss_stage2_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/d8_boss_stage2/d8_boss_stage2_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/d8_boss_stage2/d8_boss_stage2_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d8_boss_stage2 --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "sp1_universal",
+        "label": "D8 Boss SP Palette",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 64,
+        "compiled_bytes": 3072,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 3072,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "3072 B linear 4BPP (2 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "d8_boss_stage3",
+      "category": "bosses",
+      "label": "D8 Sky Boss Stage 3 Sheet (2p 3 KB 4BPP)",
+      "compiled_4bpp": "Sprites/Bosses/d8_boss_stage3.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/d8_boss_stage3/d8_boss_stage3_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/d8_boss_stage3/d8_boss_stage3_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/d8_boss_stage3/d8_boss_stage3_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d8_boss_stage3 --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "sp1_universal",
+        "label": "D8 Boss SP Palette",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 64,
+        "compiled_bytes": 3072,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 3072,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "3072 B linear 4BPP (2 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "d8_boss_death",
+      "category": "bosses",
+      "label": "D8 Sky Boss Death Sequence Sheet (2p 2.2 KB 4BPP)",
+      "compiled_4bpp": "Sprites/Bosses/d8_boss_death.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/d8_boss_death/d8_boss_death_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/d8_boss_death/d8_boss_death_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/d8_boss_death/d8_boss_death_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d8_boss_death --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "sp1_universal",
+        "label": "D8 Boss SP Palette",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 64,
+        "compiled_bytes": 2208,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2208,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "2208 B linear 4BPP (2 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "gfb_eow_poe_lantern",
+      "category": "packs",
+      "label": "GameyFireBro: EoW Poe & Lantern (4p 8 KB 4BPP)",
+      "compiled_4bpp": "Data/graphics/sprites/gameyfirebro/eow_poe_lantern/sheet.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/gfb_eow_poe_lantern/gfb_eow_poe_lantern_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/sprites/gameyfirebro/eow_poe_lantern/sheet.4bpp",
+      "yaze_pal": "Data/graphics/editable/gfb_eow_poe_lantern/gfb_eow_poe_lantern_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import gfb_eow_poe_lantern --from-yaze-4bpp",
+      "palette_spec": {
+        "col_file": "Data/graphics/sprites/gameyfirebro/eow_poe_lantern/sheet.col",
+        "col_row": 0,
+        "label": "eow_poe_lantern/sheet.col row 0",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 128,
+        "compiled_bytes": 8192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Page 2 (y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Page 3 (y=96..127)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 8192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "8192 B linear 4BPP (4 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "gfb_pig_moblins",
+      "category": "packs",
+      "label": "GameyFireBro: Pig Moblins Green & Blue (8p 16 KB 4BPP)",
+      "compiled_4bpp": "Data/graphics/sprites/gameyfirebro/pig_moblins/sheet.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/gfb_pig_moblins/gfb_pig_moblins_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/sprites/gameyfirebro/pig_moblins/sheet.4bpp",
+      "yaze_pal": "Data/graphics/editable/gfb_pig_moblins/gfb_pig_moblins_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import gfb_pig_moblins --from-yaze-4bpp",
+      "palette_spec": {
+        "col_file": "Data/graphics/sprites/gameyfirebro/pig_moblins/sheet.col",
+        "col_row": 0,
+        "label": "pig_moblins/sheet.col row 0",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 256,
+        "compiled_bytes": 16384,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Page 2 (y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Page 3 (y=96..127)"
+          },
+          {
+            "offset": 8192,
+            "hex": "0x2000",
+            "palette": "primary",
+            "label": "Page 4 (y=128..159)"
+          },
+          {
+            "offset": 10240,
+            "hex": "0x2800",
+            "palette": "primary",
+            "label": "Page 5 (y=160..191)"
+          },
+          {
+            "offset": 12288,
+            "hex": "0x3000",
+            "palette": "primary",
+            "label": "Page 6 (y=192..223)"
+          },
+          {
+            "offset": 14336,
+            "hex": "0x3800",
+            "palette": "primary",
+            "label": "Page 7 (y=224..255)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 16384,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "16384 B linear 4BPP (8 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "gfb_chain_chomp",
+      "category": "packs",
+      "label": "GameyFireBro: Animated Chain Chomp (4p 8 KB 4BPP)",
+      "compiled_4bpp": "Data/graphics/sprites/gameyfirebro/chain_chomp/sheet.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/gfb_chain_chomp/gfb_chain_chomp_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/sprites/gameyfirebro/chain_chomp/sheet.4bpp",
+      "yaze_pal": "Data/graphics/editable/gfb_chain_chomp/gfb_chain_chomp_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import gfb_chain_chomp --from-yaze-4bpp",
+      "palette_spec": {
+        "col_file": "Data/graphics/sprites/gameyfirebro/chain_chomp/sheet.col",
+        "col_row": 0,
+        "label": "chain_chomp/sheet.col row 0",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 128,
+        "compiled_bytes": 8192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Page 2 (y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Page 3 (y=96..127)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 8192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "8192 B linear 4BPP (4 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "gfb_gibdo",
+      "category": "packs",
+      "label": "GameyFireBro: Gibdo Full Sheet (4p 8 KB 4BPP)",
+      "compiled_4bpp": "Data/graphics/sprites/gameyfirebro/gibdo/sheet.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/gfb_gibdo/gfb_gibdo_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/sprites/gameyfirebro/gibdo/sheet.4bpp",
+      "yaze_pal": "Data/graphics/editable/gfb_gibdo/gfb_gibdo_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import gfb_gibdo --from-yaze-4bpp",
+      "palette_spec": {
+        "col_file": "Data/graphics/sprites/gameyfirebro/gibdo/sheet.col",
+        "col_row": 0,
+        "label": "gibdo/sheet.col row 0",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 128,
+        "compiled_bytes": 8192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Page 2 (y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Page 3 (y=96..127)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 8192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "8192 B linear 4BPP (4 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "gfb_gibdo_front",
+      "category": "packs",
+      "label": "GameyFireBro: Gibdo Front Variant (4p 8 KB 4BPP)",
+      "compiled_4bpp": "Data/graphics/sprites/gameyfirebro/gibdo_front/sheet.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/gfb_gibdo_front/gfb_gibdo_front_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/sprites/gameyfirebro/gibdo_front/sheet.4bpp",
+      "yaze_pal": "Data/graphics/editable/gfb_gibdo_front/gfb_gibdo_front_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import gfb_gibdo_front --from-yaze-4bpp",
+      "palette_spec": {
+        "col_file": "Data/graphics/sprites/gameyfirebro/gibdo_front/sheet.col",
+        "col_row": 0,
+        "label": "gibdo_front/sheet.col row 0",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 128,
+        "compiled_bytes": 8192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Page 2 (y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Page 3 (y=96..127)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 8192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "8192 B linear 4BPP (4 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "gfb_cheep_blooper",
+      "category": "packs",
+      "label": "GameyFireBro: Lyra Sea Cheep-Cheep & Blooper (4p 8 KB 4BPP)",
+      "compiled_4bpp": "Data/graphics/sprites/gameyfirebro/cheep_blooper/sheet.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/gfb_cheep_blooper/gfb_cheep_blooper_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/sprites/gameyfirebro/cheep_blooper/sheet.4bpp",
+      "yaze_pal": "Data/graphics/editable/gfb_cheep_blooper/gfb_cheep_blooper_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import gfb_cheep_blooper --from-yaze-4bpp",
+      "palette_spec": {
+        "col_file": "Data/graphics/sprites/gameyfirebro/cheep_blooper/sheet.col",
+        "col_row": 0,
+        "label": "cheep_blooper/sheet.col row 0",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 128,
+        "compiled_bytes": 8192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Page 2 (y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Page 3 (y=96..127)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 8192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "8192 B linear 4BPP (4 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "gfb_cheep_anim",
+      "category": "packs",
+      "label": "GameyFireBro: Cheep-Cheep Swim Anim (4p 8 KB 4BPP)",
+      "compiled_4bpp": "Data/graphics/sprites/gameyfirebro/cheep_anim/sheet.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/gfb_cheep_anim/gfb_cheep_anim_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/sprites/gameyfirebro/cheep_anim/sheet.4bpp",
+      "yaze_pal": "Data/graphics/editable/gfb_cheep_anim/gfb_cheep_anim_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import gfb_cheep_anim --from-yaze-4bpp",
+      "palette_spec": {
+        "col_file": "Data/graphics/sprites/gameyfirebro/cheep_anim/sheet.col",
+        "col_row": 0,
+        "label": "cheep_anim/sheet.col row 0",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 128,
+        "compiled_bytes": 8192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Page 2 (y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Page 3 (y=96..127)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 8192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "8192 B linear 4BPP (4 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "gfb_blooper_anim",
+      "category": "packs",
+      "label": "GameyFireBro: Blooper Swim Anim (4p 8 KB 4BPP)",
+      "compiled_4bpp": "Data/graphics/sprites/gameyfirebro/blooper_anim/sheet.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/gfb_blooper_anim/gfb_blooper_anim_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/sprites/gameyfirebro/blooper_anim/sheet.4bpp",
+      "yaze_pal": "Data/graphics/editable/gfb_blooper_anim/gfb_blooper_anim_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import gfb_blooper_anim --from-yaze-4bpp",
+      "palette_spec": {
+        "col_file": "Data/graphics/sprites/gameyfirebro/blooper_anim/sheet.col",
+        "col_row": 0,
+        "label": "blooper_anim/sheet.col row 0",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 128,
+        "compiled_bytes": 8192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Page 2 (y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Page 3 (y=96..127)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 8192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "8192 B linear 4BPP (4 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "gfb_red_octorok",
+      "category": "packs",
+      "label": "GameyFireBro: 16-bit Red Octorok Compact (1p 1 KB 4BPP)",
+      "compiled_4bpp": "Data/graphics/sprites/gameyfirebro/red_octorok/sheet.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/gfb_red_octorok/gfb_red_octorok_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/gfb_red_octorok/gfb_red_octorok_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/gfb_red_octorok/gfb_red_octorok_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import gfb_red_octorok --from-yaze-4bpp",
+      "palette_spec": {
+        "col_file": "Data/graphics/sprites/gameyfirebro/red_octorok/sheet.col",
+        "col_row": 0,
+        "label": "red_octorok/sheet.col row 0",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 1024,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 1024,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "1024 B linear 4BPP (1 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "gfb_red_octorok_modular",
+      "category": "packs",
+      "label": "GameyFireBro: 16-bit Red Octorok Modular (4p 8 KB 4BPP)",
+      "compiled_4bpp": "Data/graphics/sprites/gameyfirebro/red_octorok_modular/sheet.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/gfb_red_octorok_modular/gfb_red_octorok_modular_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/sprites/gameyfirebro/red_octorok_modular/sheet.4bpp",
+      "yaze_pal": "Data/graphics/editable/gfb_red_octorok_modular/gfb_red_octorok_modular_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import gfb_red_octorok_modular --from-yaze-4bpp",
+      "palette_spec": {
+        "col_file": "Data/graphics/sprites/gameyfirebro/red_octorok_modular/sheet.col",
+        "col_row": 0,
+        "label": "red_octorok_modular/sheet.col row 0",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 128,
+        "compiled_bytes": 8192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Page 2 (y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Page 3 (y=96..127)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 8192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "8192 B linear 4BPP (4 Yaze page(s))",
         "strict_gutters": true
       }
     }

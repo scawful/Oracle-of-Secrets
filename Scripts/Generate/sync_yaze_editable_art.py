@@ -17,9 +17,11 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib
 import json
 from pathlib import Path
+import subprocess
 import sys
 from typing import Any
 
@@ -87,6 +89,18 @@ def _palette_words(pal_key: str) -> tuple[int, ...]:
     return kit.BUILTIN_PALETTES_BGR555[pal_key]
 
 
+def _entry_primary_palette_words(entry: dict[str, Any], *, root: Path = ROOT) -> tuple[int, ...]:
+    pspec = entry["palette_spec"]
+    if "col_file" in pspec:
+        col_path = _resolve(root, pspec["col_file"])
+        if not col_path.is_file():
+            col_path = _resolve(ROOT, pspec["col_file"])
+        return kit.load_col_palette_row(col_path, int(pspec.get("col_row", 0)))
+    if "bgr555_words" in pspec:
+        return tuple(int(w) & 0x7FFF for w in pspec["bgr555_words"])
+    return _palette_words(pspec["primary"])
+
+
 def _used_indices_in_grid(grid: kit.Grid) -> set[int]:
     used: set[int] = set()
     for row in grid:
@@ -96,9 +110,10 @@ def _used_indices_in_grid(grid: kit.Grid) -> set[int]:
     return used
 
 
-def _primary_strip_palette(entry: dict[str, Any], grid: kit.Grid | None = None) -> list[kit.Rgb]:
-    pal_key = entry["palette_spec"]["primary"]
-    words = _palette_words(pal_key)
+def _primary_strip_palette(
+    entry: dict[str, Any], grid: kit.Grid | None = None, *, root: Path = ROOT
+) -> list[kit.Rgb]:
+    words = _entry_primary_palette_words(entry, root=root)
     allowed = set(entry["guardrails"]["allowed_indices"]) - {0}
     preferred = (_used_indices_in_grid(grid) & allowed) if grid is not None else allowed
     # Always prefer low active indices (1..8, 10..12, 14..15) before unused duplicates (9, 13)
@@ -106,10 +121,10 @@ def _primary_strip_palette(entry: dict[str, Any], grid: kit.Grid | None = None) 
     return kit.make_unique_strip_palette(words, preferred_indices=preferred)
 
 
-def _all_palettes_rgb(entry: dict[str, Any]) -> dict[str, list[kit.Rgb]]:
+def _all_palettes_rgb(entry: dict[str, Any], *, root: Path = ROOT) -> dict[str, list[kit.Rgb]]:
     pspec = entry["palette_spec"]
     pals: dict[str, list[kit.Rgb]] = {
-        "primary": kit.palette_words_to_rgb(_palette_words(pspec["primary"]))
+        "primary": kit.palette_words_to_rgb(_entry_primary_palette_words(entry, root=root))
     }
     for name, key in pspec.get("secondary", {}).items():
         pals[name] = kit.palette_words_to_rgb(_palette_words(key))
@@ -154,18 +169,25 @@ def export_asset(
             f"[{entry['id']}] Compiled 4BPP size mismatch: {len(raw_4bpp)} B != expected {expected_bytes} B"
         )
 
-    blocks = _parse_blocks(entry)
     sheet_h = int(layout["sheet_height"])
-    grid = kit.compiled_4bpp_to_sheet(raw_4bpp, blocks, sheet_height=sheet_h)
-
-    # Validate existing compiled art obeys palette guardrails too.
-    repacked = kit.sheet_to_compiled_4bpp(
-        grid,
-        blocks,
-        compiled_bytes=expected_bytes,
-        allowed_indices=entry["guardrails"]["allowed_indices"],
-        strict_gutters=bool(entry["guardrails"].get("strict_gutters", True)),
-    )
+    if layout["kind"] == "linear_4bpp":
+        grid = kit.linear_4bpp_to_sheet(raw_4bpp, sheet_height=sheet_h)
+        repacked = kit.sheet_to_linear_4bpp(
+            grid,
+            compiled_bytes=expected_bytes,
+            allowed_indices=entry["guardrails"]["allowed_indices"],
+            strict_padding=bool(entry["guardrails"].get("strict_gutters", True)),
+        )
+    else:
+        blocks = _parse_blocks(entry)
+        grid = kit.compiled_4bpp_to_sheet(raw_4bpp, blocks, sheet_height=sheet_h)
+        repacked = kit.sheet_to_compiled_4bpp(
+            grid,
+            blocks,
+            compiled_bytes=expected_bytes,
+            allowed_indices=entry["guardrails"]["allowed_indices"],
+            strict_gutters=bool(entry["guardrails"].get("strict_gutters", True)),
+        )
     if repacked != raw_4bpp:
         raise AssertionError(f"[{entry['id']}] Internal non-bijective export detected!")
 
@@ -173,16 +195,18 @@ def export_asset(
     bin_path = _resolve(root, entry["yaze_4bpp_bin"])
     pal_path = _resolve(root, entry["yaze_pal"])
 
-    strip_rgb = _primary_strip_palette(entry, grid)
+    strip_rgb = _primary_strip_palette(entry, grid, root=root)
     kit.save_editable_png(grid, png_path, strip_rgb, include_strip=True)
 
-    bin_path.parent.mkdir(parents=True, exist_ok=True)
-    bin_path.write_bytes(kit.encode_yaze_4bpp_sheet(grid))
+    encoded_yaze_bin = kit.encode_yaze_4bpp_sheet(grid)
+    if bin_path.resolve() != compiled_path.resolve():
+        bin_path.parent.mkdir(parents=True, exist_ok=True)
+        bin_path.write_bytes(encoded_yaze_bin)
 
     pal_path.parent.mkdir(parents=True, exist_ok=True)
-    pal_path.write_bytes(kit.encode_bgr555_pal(_palette_words(entry["palette_spec"]["primary"])))
+    pal_path.write_bytes(kit.encode_bgr555_pal(_entry_primary_palette_words(entry, root=root)))
 
-    written = [png_path, bin_path, pal_path]
+    written = [png_path, pal_path] if bin_path.resolve() == compiled_path.resolve() else [png_path, bin_path, pal_path]
     secondary_specs = entry["palette_spec"].get("secondary", {})
     for sec_name, rel_pal in entry.get("companion_pals", {}).items():
         sec_path = _resolve(root, rel_pal)
@@ -233,22 +257,31 @@ def import_asset(
     sheet_h = int(layout["sheet_height"])
     expected_bytes = int(layout["compiled_bytes"])
     max_bytes = int(entry["guardrails"]["max_bytes"])
-    blocks = _parse_blocks(entry)
+    is_linear = layout["kind"] == "linear_4bpp"
+    blocks = [] if is_linear else _parse_blocks(entry)
 
     if from_png is not None:
-        fallback_rgb = _primary_strip_palette(entry, None)
+        fallback_rgb = _primary_strip_palette(entry, None, root=root)
         grid = kit.decode_editable_png(from_png, sheet_h, fallback_palette_rgb=fallback_rgb)
     else:
         assert from_yaze_4bpp is not None
         grid = kit.decode_yaze_4bpp_sheet(from_yaze_4bpp.read_bytes(), expected_height=sheet_h)
 
-    raw_4bpp = kit.sheet_to_compiled_4bpp(
-        grid,
-        blocks,
-        compiled_bytes=expected_bytes,
-        allowed_indices=entry["guardrails"]["allowed_indices"],
-        strict_gutters=bool(entry["guardrails"].get("strict_gutters", True)),
-    )
+    if is_linear:
+        raw_4bpp = kit.sheet_to_linear_4bpp(
+            grid,
+            compiled_bytes=expected_bytes,
+            allowed_indices=entry["guardrails"]["allowed_indices"],
+            strict_padding=bool(entry["guardrails"].get("strict_gutters", True)),
+        )
+    else:
+        raw_4bpp = kit.sheet_to_compiled_4bpp(
+            grid,
+            blocks,
+            compiled_bytes=expected_bytes,
+            allowed_indices=entry["guardrails"]["allowed_indices"],
+            strict_gutters=bool(entry["guardrails"].get("strict_gutters", True)),
+        )
     if len(raw_4bpp) > max_bytes:
         raise ValueError(f"[{entry['id']}] Repacked size {len(raw_4bpp)} B exceeds max_bytes {max_bytes} B")
 
@@ -261,12 +294,13 @@ def import_asset(
     bin_path = _resolve(root, entry["yaze_4bpp_bin"])
     pal_path = _resolve(root, entry["yaze_pal"])
 
-    strip_rgb = _primary_strip_palette(entry, grid)
+    strip_rgb = _primary_strip_palette(entry, grid, root=root)
     kit.save_editable_png(grid, png_path, strip_rgb, include_strip=True)
-    bin_path.parent.mkdir(parents=True, exist_ok=True)
-    bin_path.write_bytes(kit.encode_yaze_4bpp_sheet(grid))
+    if bin_path.resolve() != compiled_path.resolve():
+        bin_path.parent.mkdir(parents=True, exist_ok=True)
+        bin_path.write_bytes(kit.encode_yaze_4bpp_sheet(grid))
     pal_path.parent.mkdir(parents=True, exist_ok=True)
-    pal_path.write_bytes(kit.encode_bgr555_pal(_palette_words(entry["palette_spec"]["primary"])))
+    pal_path.write_bytes(kit.encode_bgr555_pal(_entry_primary_palette_words(entry, root=root)))
 
     secondary_specs = entry["palette_spec"].get("secondary", {})
     for sec_name, rel_pal in entry.get("companion_pals", {}).items():
@@ -274,10 +308,15 @@ def import_asset(
         sec_path.parent.mkdir(parents=True, exist_ok=True)
         sec_path.write_bytes(kit.encode_bgr555_pal(_palette_words(secondary_specs[sec_name])))
 
+    detail = (
+        f"{sheet_h // kit.YAZE_PAGE_HEIGHT} Yaze page(s), linear 4BPP synced"
+        if is_linear
+        else f"{sheet_h // kit.YAZE_PAGE_HEIGHT} Yaze page(s), {len(blocks)} blocks synced"
+    )
     return {
         "id": entry["id"],
         "compiled_bytes": len(raw_4bpp),
-        "detail": f"{sheet_h // kit.YAZE_PAGE_HEIGHT} Yaze page(s), {len(blocks)} blocks synced",
+        "detail": detail,
     }
 
 
@@ -359,20 +398,33 @@ def check_asset(entry: dict[str, Any], *, root: Path = ROOT) -> tuple[bool, str]
     if len(raw_4bpp) != expected_bytes:
         return False, f"{aid}: compiled size {len(raw_4bpp)} B != expected {expected_bytes} B"
 
-    blocks = _parse_blocks(entry)
+    is_linear = layout["kind"] == "linear_4bpp"
+    blocks = [] if is_linear else _parse_blocks(entry)
     sheet_h = int(layout["sheet_height"])
     allowed = entry["guardrails"]["allowed_indices"]
     strict_gutters = bool(entry["guardrails"].get("strict_gutters", True))
 
-    expected_grid = kit.compiled_4bpp_to_sheet(raw_4bpp, blocks, sheet_height=sheet_h)
+    expected_grid = (
+        kit.linear_4bpp_to_sheet(raw_4bpp, sheet_height=sheet_h)
+        if is_linear
+        else kit.compiled_4bpp_to_sheet(raw_4bpp, blocks, sheet_height=sheet_h)
+    )
     expected_yaze_bin = kit.encode_yaze_4bpp_sheet(expected_grid)
-    expected_pal = kit.encode_bgr555_pal(_palette_words(entry["palette_spec"]["primary"]))
+    expected_pal = kit.encode_bgr555_pal(_entry_primary_palette_words(entry, root=root))
 
     # 1. Verify editable PNG decodes cleanly and repacks bit-exact to compiled_4bpp
     try:
-        png_grid = kit.decode_editable_png(png_path, sheet_h, fallback_palette_rgb=_primary_strip_palette(entry, expected_grid))
-        repacked_from_png = kit.sheet_to_compiled_4bpp(
-            png_grid, blocks, compiled_bytes=expected_bytes, allowed_indices=allowed, strict_gutters=strict_gutters
+        png_grid = kit.decode_editable_png(
+            png_path, sheet_h, fallback_palette_rgb=_primary_strip_palette(entry, expected_grid, root=root)
+        )
+        repacked_from_png = (
+            kit.sheet_to_linear_4bpp(
+                png_grid, compiled_bytes=expected_bytes, allowed_indices=allowed, strict_padding=strict_gutters
+            )
+            if is_linear
+            else kit.sheet_to_compiled_4bpp(
+                png_grid, blocks, compiled_bytes=expected_bytes, allowed_indices=allowed, strict_gutters=strict_gutters
+            )
         )
     except Exception as exc:
         return False, f"{aid}: PNG decode/repack error: {exc}"
@@ -385,8 +437,14 @@ def check_asset(entry: dict[str, Any], *, root: Path = ROOT) -> tuple[bool, str]
         return False, f"{aid}: {bin_path.name} is out of sync with {compiled_path.name}"
     try:
         bin_grid = kit.decode_yaze_4bpp_sheet(actual_bin, expected_height=sheet_h)
-        repacked_from_bin = kit.sheet_to_compiled_4bpp(
-            bin_grid, blocks, compiled_bytes=expected_bytes, allowed_indices=allowed, strict_gutters=strict_gutters
+        repacked_from_bin = (
+            kit.sheet_to_linear_4bpp(
+                bin_grid, compiled_bytes=expected_bytes, allowed_indices=allowed, strict_padding=strict_gutters
+            )
+            if is_linear
+            else kit.sheet_to_compiled_4bpp(
+                bin_grid, blocks, compiled_bytes=expected_bytes, allowed_indices=allowed, strict_gutters=strict_gutters
+            )
         )
     except Exception as exc:
         return False, f"{aid}: Yaze 4BPP decode/repack error: {exc}"
@@ -430,10 +488,14 @@ def render_preview(
         return
 
     raw_4bpp = _resolve(root, entry["compiled_4bpp"]).read_bytes()
-    blocks = _parse_blocks(entry)
     sheet_h = int(layout["sheet_height"])
-    grid = kit.compiled_4bpp_to_sheet(raw_4bpp, blocks, sheet_height=sheet_h)
-    pals = _all_palettes_rgb(entry)
+    if layout["kind"] == "linear_4bpp":
+        grid = kit.linear_4bpp_to_sheet(raw_4bpp, sheet_height=sheet_h)
+        blocks = [kit.BlockSpec("full_sheet", 0, 0, 0, kit.YAZE_SHEET_WIDTH, sheet_h, palette="primary")]
+    else:
+        blocks = _parse_blocks(entry)
+        grid = kit.compiled_4bpp_to_sheet(raw_4bpp, blocks, sheet_height=sheet_h)
+    pals = _all_palettes_rgb(entry, root=root)
     title = f"{entry['id']} -- {layout['sheet_width']}x{sheet_h} ({scale}x true-palette preview)"
     im = kit.render_sheet_truecolor_preview(grid, blocks, pals, title=title, scale=scale)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -471,13 +533,129 @@ def try_pack_from_editable_png(asset_id: str, *, root: Path = ROOT) -> bytes | N
 
 
 # ---------------------------------------------------------------------------
+# Native 3BPP Source-Override Helpers (`source_sprite_sheets.json` / `d4_zora_sprite_sheets.json`)
+# ---------------------------------------------------------------------------
+DEFAULT_NATIVE_SPEC = ROOT / "Data/graphics/d4_zora_sprite_sheets.json"
+
+
+def _parse_hex_id(raw: str) -> int:
+    s = raw.strip().lower()
+    if s.startswith("$"):
+        s = "0x" + s[1:]
+    return int(s, 16 if s.startswith("0x") else 16)
+
+
+def _sheet_global_id(entry: dict[str, Any]) -> int:
+    if "global_sheet" in entry:
+        return _parse_hex_id(str(entry["global_sheet"]))
+    if "sprite_sheet" in entry:
+        return 0x73 + _parse_hex_id(str(entry["sprite_sheet"]))
+    raise ValueError(f"Native sheet entry missing global_sheet/sprite_sheet: {entry}")
+
+
+def list_native_overrides(spec_path: Path, *, root: Path = ROOT) -> list[dict[str, Any]]:
+    """Inspect all native 3BPP source-backed sheets in a sprite-sheet spec JSON (read-only)."""
+    data = json.loads(spec_path.read_text())
+    spec_dir = spec_path.parent
+    rows: list[dict[str, Any]] = []
+    for entry in data.get("sheets", []):
+        gid = _sheet_global_id(entry)
+        src_rel = str(entry["source"])
+        src_path = (spec_dir / src_rel).resolve()
+        if not src_path.is_file():
+            src_path = (root / "Data/graphics" / src_rel).resolve()
+        tier = "expanded_bank47" if gid >= 0xDF else "legacy_bank40"
+        rows.append(
+            {
+                "global_id": gid,
+                "global_hex": f"${gid:02X}",
+                "sprite_hex": f"${gid - 0x73:02X}" if gid >= 0x73 else "-",
+                "tier": tier,
+                "source": str(src_path.relative_to(root)) if src_path.is_relative_to(root) else str(src_path),
+                "exists": src_path.is_file(),
+                "flag": entry.get("flag", ""),
+                "has_decoded_pin": "decoded_sha256" in entry,
+                "why": str(entry.get("why", "")),
+            }
+        )
+    return rows
+
+
+def sync_native_override(
+    sheet_hex: str,
+    *,
+    spec_path: Path,
+    base_rom: Path | None,
+    root: Path = ROOT,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Refresh `decoded_sha256` (when pinned) and re-LZ2-pack a native 3BPP source sheet."""
+    target_gid = _parse_hex_id(sheet_hex)
+    data = json.loads(spec_path.read_text())
+    matched = [e for e in data.get("sheets", []) if _sheet_global_id(e) == target_gid]
+    if not matched:
+        raise KeyError(f"Native 3BPP sheet ${target_gid:02X} not found in {spec_path}")
+
+    sheet_codec_mod = importlib.import_module("sheet_codec")
+    spec_dir = spec_path.parent
+    updated_pins: list[tuple[str, str, str]] = []
+    for entry in matched:
+        src_path = (spec_dir / entry["source"]).resolve()
+        if not src_path.is_file():
+            raise FileNotFoundError(f"Native 3BPP source missing: {src_path}")
+        grid = (
+            sheet_codec_mod.png_to_grid(src_path)
+            if src_path.suffix.lower() == ".png"
+            else sheet_codec_mod.text_to_grid(src_path.read_text())
+        )
+        decoded = sheet_codec_mod.grid_to_sheet(grid)
+        new_sha = hashlib.sha256(decoded).hexdigest()
+        old_sha = entry.get("decoded_sha256", "")
+        if "decoded_sha256" in entry and old_sha != new_sha:
+            updated_pins.append((entry["source"], old_sha, new_sha))
+            if not dry_run:
+                entry["decoded_sha256"] = new_sha
+
+    if updated_pins and not dry_run:
+        spec_path.write_text(json.dumps(data, indent=2) + "\n")
+
+    resolved_base = base_rom or (root / "Roms/oos168.sfc")
+    out_dir = root / "Core/Generated" / spec_path.stem
+    cmd = [
+        sys.executable,
+        str(SCRIPT_DIR / "sheet_overrides.py"),
+        "--root",
+        str(root),
+        "--base-rom",
+        str(resolved_base),
+        "--out-dir",
+        str(out_dir),
+        str(spec_path),
+    ]
+    if not dry_run:
+        res = subprocess.run(cmd, cwd=str(root), capture_output=True, text=True)
+        if res.returncode != 0:
+            raise RuntimeError(f"sheet_overrides.py failed (rc={res.returncode}):\n{res.stdout}\n{res.stderr}")
+    return {
+        "global_hex": f"${target_gid:02X}",
+        "spec": str(spec_path),
+        "updated_pins": updated_pins,
+        "dry_run": dry_run,
+        "command": " ".join(cmd),
+    }
+
+
+# ---------------------------------------------------------------------------
 # CLI Entrypoint
 # ---------------------------------------------------------------------------
-def _print_list(manifest: dict[str, Any], root: Path) -> None:
-    header = f"{'ID':<16} {'COMPILED':>9} {'SHEET':>9} {'PAGES (OFFSETS)':<26} {'STATUS':<10} PALETTE"
+def _print_list(manifest: dict[str, Any], root: Path, category: str | None = None) -> None:
+    header = f"{'ID':<24} {'CAT':<9} {'COMPILED':>9} {'SHEET':>9} {'PAGES (OFFSETS)':<22} {'STATUS':<9} PALETTE"
     print(header)
     print("-" * len(header) + "-" * 24)
     for entry in manifest["assets"]:
+        cat = str(entry.get("category", "custom"))
+        if category and cat != category:
+            continue
         layout = entry["tile_layout"]
         w = int(layout["sheet_width"])
         h = int(layout["sheet_height"])
@@ -485,16 +663,18 @@ def _print_list(manifest: dict[str, Any], root: Path) -> None:
         compiled_path = _resolve(root, entry["compiled_4bpp"])
         csize = f"{compiled_path.stat().st_size} B" if compiled_path.is_file() else "MISSING"
         page_hexes = [p["hex"] for p in layout.get("pages", [])]
-        if len(page_hexes) <= 3:
+        if not page_hexes:
+            page_summary = f"{pages}p (0x0000..0x{(pages - 1) * 0x800:04X})" if pages > 1 else "1p (0x0000)"
+        elif len(page_hexes) <= 2:
             page_summary = f"{pages}p ({','.join(page_hexes)})"
         else:
             page_summary = f"{pages}p ({page_hexes[0]}..{page_hexes[-1]})"
         ok, _ = check_asset(entry, root=root)
         status = "IN SYNC" if ok else "STALE"
-        pal_label = entry["palette_spec"]["primary"]
+        pal_label = entry["palette_spec"].get("primary") or Path(entry["palette_spec"]["col_file"]).parent.name + ".col"
         if entry.get("companion_pals"):
             pal_label += "+" + "+".join(entry["companion_pals"].keys())
-        print(f"{entry['id']:<16} {csize:>9} {f'{w}x{h}':>9} {page_summary:<26} {status:<10} {pal_label}")
+        print(f"{entry['id']:<24} {cat:<9} {csize:>9} {f'{w}x{h}':>9} {page_summary:<22} {status:<9} {pal_label}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -502,6 +682,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST, help="Path to yaze_editable_manifest.json")
     ap.add_argument("--root", type=Path, default=ROOT, help="Repository root directory")
     ap.add_argument("--list", action="store_true", help="List all registered Yaze-editable 4BPP assets and status")
+    ap.add_argument("--category", default=None, help="Optional category filter for --list/--check")
+    ap.add_argument("--list-native", action="store_true", help="List all native 3BPP source-backed sheets ($D7, $B3, $DF..$F9)")
+    ap.add_argument("--sync-native-override", metavar="SHEET_HEX", default=None, help="Refresh decoded_sha256 & repack Core/Generated/* for a native 3BPP sheet (e.g. D7)")
+    ap.add_argument("--native-spec", type=Path, default=None, help="Path to native 3BPP sprite sheet spec JSON (default: Data/graphics/d4_zora_sprite_sheets.json)")
+    ap.add_argument("--base-rom", type=Path, default=None, help="Base ROM path for --sync-native-override")
+    ap.add_argument("--dry-run", action="store_true", help="Preview --sync-native-override without writing files")
     ap.add_argument("--export-all", action="store_true", help="Export editable PNG, Yaze 4BPP .bin, and .pal for all assets")
     ap.add_argument("--export", metavar="ID", default=None, help="Export editable files for one asset ID")
     ap.add_argument("--import", dest="import_id", metavar="ID", default=None, help="Import edited art for one asset ID")
@@ -534,11 +720,39 @@ def main(argv: list[str] | None = None) -> int:
     did_action = False
 
     if args.list:
-        _print_list(manifest, root)
+        _print_list(manifest, root, category=args.category)
+        did_action = True
+
+    if args.list_native:
+        spec = args.native_spec or (root / "Data/graphics/d4_zora_sprite_sheets.json")
+        rows = list_native_overrides(spec, root=root)
+        print(f"{'GLOBAL':<8} {'SPR':<6} {'TIER':<16} {'EXISTS':<7} {'FLAG':<28} SOURCE")
+        print("-" * 100)
+        for r in rows:
+            print(
+                f"{r['global_hex']:<8} {r['sprite_hex']:<6} {r['tier']:<16} "
+                f"{'OK' if r['exists'] else 'MISS':<7} {r['flag'] or '-':<28} {r['source']}"
+            )
+        print(f"[ok] Listed {len(rows)} native 3BPP source-backed sheets from {spec}")
+        did_action = True
+
+    if args.sync_native_override is not None:
+        spec = args.native_spec or (root / "Data/graphics/d4_zora_sprite_sheets.json")
+        res = sync_native_override(
+            args.sync_native_override,
+            spec_path=spec,
+            base_rom=args.base_rom,
+            root=root,
+            dry_run=args.dry_run,
+        )
+        mode = "DRY-RUN" if res["dry_run"] else "SYNCED"
+        print(f"[ok] {mode} native 3BPP sheet {res['global_hex']} ({len(res['updated_pins'])} pin update(s))")
         did_action = True
 
     if args.export_all:
         for entry in manifest["assets"]:
+            if args.category and entry.get("category") != args.category:
+                continue
             written = export_asset(entry, root=root)
             rel_list = ", ".join(str(p.relative_to(root)) if p.is_relative_to(root) else str(p) for p in written)
             print(f"[ok] Exported {entry['id']}: {rel_list}")
@@ -590,6 +804,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.check:
         entries = [get_asset_entry(args.check_id, manifest)] if args.check_id else manifest["assets"]
+        if args.category:
+            entries = [e for e in entries if e.get("category") == args.category]
         failed = 0
         for entry in entries:
             ok, msg = check_asset(entry, root=root)
