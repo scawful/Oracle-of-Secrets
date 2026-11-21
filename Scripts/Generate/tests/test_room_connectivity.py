@@ -96,6 +96,26 @@ class RoomConnectivityTest(unittest.TestCase):
     def setUp(self):
         self.mod = load_extractor()
 
+    def test_room_profile_preserves_rom_selectors_beside_registry_metadata(self):
+        registry = make_synthetic_registry([{
+            "id": "D6", "name": "Mine", "rooms": [
+                {"id": "0x78", "name": "Arena", "grid_row": 0, "grid_col": 0,
+                 "tag1": 50, "palette": 4}
+            ],
+        }])
+        rom = make_synthetic_rom({0x78: {"palette": 0x44, "blockset": 4,
+                                         "spriteset": 11, "tag2": 8}})
+        report = self.mod.build_connectivity_report(rom, registry)
+        dungeon = report["dungeons"][0]
+        self.assertEqual(dungeon["rooms"][0]["tag1"], 50)
+        self.assertEqual(dungeon["rooms"][0]["palette"], 4)
+        self.assertEqual(dungeon["rom_header_profiles"]["0x78"], {
+            "palette": 0x44, "blockset": 4, "spriteset": 11, "tag1": 0, "tag2": 8,
+        })
+        text = self.mod.format_text(report)
+        self.assertIn("palette=$44", text)
+        self.assertIn("Registry tag1=50 differs from ROM $00", text)
+
     def test_grid_neighbors_remain_candidates_and_non_neighbors_absent(self):
         """Grid neighbors with no door data remain candidates; non-neighbors are absent."""
         registry = make_synthetic_registry([

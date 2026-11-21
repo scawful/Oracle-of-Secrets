@@ -27,6 +27,7 @@ except (AttributeError, ValueError):
 
 ROOM_HEADER_POINTER_OFFSET = 0xB5DD
 ROOM_HEADER_BANK_OFFSET = 0xB5E7
+ROOM_PROFILE_FIELDS = ("palette", "blockset", "spriteset", "tag1", "tag2")
 
 
 def snes_to_pc(addr: int) -> int:
@@ -115,7 +116,7 @@ def extract_room_header(rom: bytes, loc: int, room_id: int) -> dict:
     return {
         "room_id": room_id,
         "bg2_collision": rom[loc],
-        "palette": rom[loc + 1] & 0x3F,
+        "palette": rom[loc + 1],
         "blockset": rom[loc + 2],
         "spriteset": rom[loc + 3],
         "effect": rom[loc + 4],
@@ -391,6 +392,7 @@ def build_connectivity_report(
     for dungeon in registry["dungeons"]:
         did = dungeon["id"]
         rooms_enriched = []
+        rom_header_profiles = {}
         dungeon_header_destinations = []
 
         for room in dungeon["rooms"]:
@@ -399,18 +401,13 @@ def build_connectivity_report(
             loc = room_locs[rid]
             header = extract_room_header(rom, loc, rid)
 
-            # Preserve all room metadata from input registry exactly
+            # Keep the original registry view for its callers. Room design needs
+            # the selected ROM's selectors even when a registry row disagrees.
             room_entry = dict(room)
-            if "palette" not in room_entry:
-                room_entry["palette"] = header["palette"]
-            if "blockset" not in room_entry:
-                room_entry["blockset"] = header["blockset"]
-            if "spriteset" not in room_entry:
-                room_entry["spriteset"] = header["spriteset"]
-            if "tag1" not in room_entry:
-                room_entry["tag1"] = header["tag1"]
-            if "tag2" not in room_entry:
-                room_entry["tag2"] = header["tag2"]
+            profile = {field: header[field] for field in ROOM_PROFILE_FIELDS}
+            rom_header_profiles[f"0x{rid:02X}"] = profile
+            for field, value in profile.items():
+                room_entry.setdefault(field, value)
 
             rooms_enriched.append(room_entry)
 
@@ -426,6 +423,7 @@ def build_connectivity_report(
             "name": dungeon["name"],
             "vanilla_name": dungeon.get("vanilla_name", ""),
             "rooms": rooms_enriched,
+            "rom_header_profiles": rom_header_profiles,
             "adjacency_candidates": adjacency_candidates,
             "header_destinations": dungeon_header_destinations,
         }
@@ -464,6 +462,14 @@ def format_text(result: dict) -> str:
             lines.append(
                 f"  {room['id']} {room['name']}{rtype}{floor}  (row={room['grid_row']}, col={room['grid_col']})"
             )
+            room_key = f"0x{parse_room_id(room['id']):02X}"
+            profile = dungeon.get("rom_header_profiles", {}).get(room_key)
+            if profile:
+                fields = " ".join(f"{key}=${value:02X}" for key, value in profile.items())
+                lines.append(f"    ROM header: {fields}")
+                for key, value in profile.items():
+                    if room[key] != value:
+                        lines.append(f"    Registry {key}={room[key]!r} differs from ROM ${value:02X}")
 
         candidates = dungeon.get("adjacency_candidates", [])
         lines.append(f"\nGrid adjacency candidates ({len(candidates)}):")
