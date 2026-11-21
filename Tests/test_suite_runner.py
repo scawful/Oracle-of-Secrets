@@ -64,12 +64,14 @@ def _checkpoints() -> dict:
 class ScriptedRuntime:
     """Stands in for Mesen2. Checkpoint bytes land in SRAM on Save & Quit."""
 
-    def __init__(self, *, fail_module: int | None = None):
+    def __init__(self, *, fail_module: int | None = None, fail_msg_sub: int = 0):
         self.mem: dict[int, int] = {}
         self.sram = bytes(8192)
         self.area = 0
         self.room = 0
         self.fail_module = fail_module
+        self.fail_msg_sub = fail_msg_sub
+        self.last_message = 0
         self.captures: list[Path] = []
 
     def boot(self):
@@ -125,18 +127,45 @@ class ScriptedRuntime:
             return suite.GBC_PREVIEW_WORD
         return 0x0C43
 
-    def reload_file(self):
+    def reopen_file_select_after_reset(self):
+        return self.open_file_select()
+
+    def reload_file(self, *, choice: int = 0):
         info = suite.slot_report(self.sram)
         module = self.fail_module if self.fail_module is not None else 0x09
+        if info["saved_world"] == 0x40 and choice == 0:
+            return self._world(
+                module, area=99, room=201, indoors=0,
+                saved_world=0x40, mask=0x06, link_gfx=0x3B,
+            )
+        if info["saved_world"] == 0x40 and info["game_state"] >= 3 and choice == 1:
+            return self._world(
+                0x07 if self.fail_module is None else module,
+                area=0, room=260, indoors=1,
+                saved_world=0, mask=0, link_gfx=0x10,
+            )
         gbc = info["gbc"]
-        return self._world(module, mask=0x06 if gbc else 0, link_gfx=0x3B if gbc else 0x10)
+        return self._world(
+            module, saved_world=info["saved_world"],
+            mask=0x06 if gbc else 0, link_gfx=0x3B if gbc else 0x10,
+        )
+
+    def start_entrance_cutscene(self, entrance, room):
+        self.room = room
+        return self._world(0x0D, room=room, indoors=1, msg_sub=1)
+
+    def wait_natural_dialogue(self, message_id):
+        self.last_message = message_id
+        return self._world(0x0C, room=self.room, indoors=1, message=message_id, msg_sub=1)
 
     def arm_message(self, message_id):
-        return {"module": 0x0E, "sub": 0x02, "message": message_id, "black": 0,
+        self.last_message = message_id
+        return {"module": 0x0E, "sub": 0x02, "message": message_id, "msg_sub": 1, "black": 0,
                 "bright": 0x0F, "forced_blank": False, "x": 0, "y": 0, "area": 0, "room": self.room}
 
-    def close_message(self):
-        return self._world(0x09, message=0)
+    def close_message(self, *, dismiss_followups: bool = False):
+        module = 0x07 if dismiss_followups else 0x09
+        return self._world(module, message=self.last_message or 0x0201, msg_sub=self.fail_msg_sub)
 
     def hold(self, buttons, frames):
         return {
@@ -173,7 +202,8 @@ class ScriptedRuntime:
         state = {
             "module": module, "sub": 0, "bright": 0x0F, "indoors": 0,
             "area": self.area, "room": self.room, "x": 64, "y": 72,
-            "mask": 0, "link_gfx": 0x10, "message": 0, "black": 0, "forced_blank": False,
+            "mask": 0, "link_gfx": 0x10, "saved_world": 0, "msg_sub": 0,
+            "choice": 0, "message": 0, "black": 0, "forced_blank": False,
         }
         state.update(extra)
         return state
@@ -424,10 +454,10 @@ class StateContractTest(unittest.TestCase):
         runtime.mem[0x2D8291] = 0x2C
         runtime.mem[0x2D8292] = 0x65
         runtime.mem[0x2D8293] = 0x2C
-        runtime.mem[0x2BCDA1] = 0x8A
-        runtime.mem[0x2BCDA2] = 0x24
-        runtime.mem[0x2BCDA8] = 0x65
-        runtime.mem[0x2BCDA9] = 0x24
+        runtime.mem[0x2BCE91] = 0x8A
+        runtime.mem[0x2BCE92] = 0x24
+        runtime.mem[0x2BCE98] = 0x65
+        runtime.mem[0x2BCE99] = 0x24
         runtime.mem[0x2DAD0A] = 0x9C
         runtime.mem[0x2DAD0B] = 0x0B
         runtime.mem[0x2DAD0C] = 0x02
@@ -436,6 +466,87 @@ class StateContractTest(unittest.TestCase):
             rom=None, rom_sha=None, dry_run=False, baseline=None, runtime=runtime)
         self.assertEqual(report["failed"], 0)
         self.assertEqual(report["passed"], 2)
+
+    def test_wla_symbol_resolution_overrides_stale_fallback_addr(self):
+        document = _suite()
+        sword = json.loads(json.dumps(
+            next(item for item in document["scenarios"] if item["id"] == "sword_lv4_goronblade")
+        ))
+        # Poison fallback addr on one marker item so only .sym resolution can pass.
+        sword["expect_mem"][2]["addr"] = "0x2B0000"
+        sword["expect_mem"][3]["addr"] = "0x2B0007"
+        with tempfile.TemporaryDirectory() as tmp:
+            sym_path = Path(tmp) / "test.sym"
+            sym_path.write_text(
+                "[labels]\n"
+                "2D:8278 Oracle_SwordGFX\n"
+                "2B:CE7E Oracle_SwordSlots_MarkerSlot_owned\n"
+                "[definitions]\n"
+                "2B:0000 IgnoredSectionEntry\n",
+                encoding="utf-8",
+            )
+            symbols = suite.load_wla_symbols(sym_path)
+        runtime = ScriptedRuntime()
+        runtime.mem[0x2D8290] = 0x8A
+        runtime.mem[0x2D8291] = 0x2C
+        runtime.mem[0x2D8292] = 0x65
+        runtime.mem[0x2D8293] = 0x2C
+        runtime.mem[0x2BCE91] = 0x8A
+        runtime.mem[0x2BCE92] = 0x24
+        runtime.mem[0x2BCE98] = 0x65
+        runtime.mem[0x2BCE99] = 0x24
+        report = suite.run_suite(
+            document, checkpoints=_checkpoints(), scenarios=[sword],
+            rom=None, rom_sha=None, dry_run=False, baseline=None,
+            runtime=runtime, symbols=symbols)
+        self.assertEqual(report["failed"], 0)
+        self.assertEqual(report["findings"], [])
+
+    def test_save_quit_continue_branches_check_destination_and_form(self):
+        document = _suite()
+        scenario = next(item for item in document["scenarios"] if item["id"] == "sq_abyss_post_farore")
+        report = suite.run_suite(
+            document, checkpoints=_checkpoints(), scenarios=[scenario],
+            rom=None, rom_sha=None, dry_run=False, baseline=None,
+            runtime=ScriptedRuntime())
+        self.assertEqual(report["failed"], 0)
+        self.assertEqual(report["findings"], [])
+
+        class BrokenKalyxoRuntime(ScriptedRuntime):
+            def reload_file(self, *, choice: int = 0):
+                return self._world(
+                    0x09, area=99, room=201, indoors=0,
+                    saved_world=0x40, mask=0x06, link_gfx=0x3B,
+                )
+
+        broken = suite.run_suite(
+            document, checkpoints=_checkpoints(), scenarios=[scenario],
+            rom=None, rom_sha=None, dry_run=False, baseline=None,
+            runtime=BrokenKalyxoRuntime())
+        self.assertEqual(broken["failed"], 1)
+        keys = [item["finding_key"] for item in broken["findings"]]
+        self.assertIn("save_quit_matrix.sq_abyss_post_farore.reload_form_kalyxo", keys)
+        self.assertIn("save_quit_matrix.sq_abyss_post_farore.reload_dest_kalyxo", keys)
+
+    def test_dialogue_natural_flow_requires_msg_sub_clear_not_zero_message_id(self):
+        document = _suite()
+        scenario = next(item for item in document["scenarios"] if item["id"] == "dlg_boot_intro_box")
+        ok_report = suite.run_suite(
+            document, checkpoints=_checkpoints(), scenarios=[scenario],
+            rom=None, rom_sha=None, dry_run=False, baseline=None,
+            runtime=ScriptedRuntime())
+        self.assertEqual(ok_report["failed"], 0)
+        self.assertEqual(ok_report["findings"], [])
+
+        stuck_report = suite.run_suite(
+            document, checkpoints=_checkpoints(), scenarios=[scenario],
+            rom=None, rom_sha=None, dry_run=False, baseline=None,
+            runtime=ScriptedRuntime(fail_msg_sub=1))
+        self.assertEqual(stuck_report["failed"], 1)
+        self.assertEqual(
+            stuck_report["findings"][0]["finding_key"],
+            "dialogue_trigger.dlg_boot_intro_box.close",
+        )
 
     def test_chain_chomp_room_uses_the_dungeon_path(self):
         document = _suite()

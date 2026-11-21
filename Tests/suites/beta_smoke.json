@@ -98,7 +98,26 @@
       "expect": {
         "file_select_form": "link",
         "saved_world": 64,
-        "game_state": 3
+        "game_state": 3,
+        "continue_branches": [
+          {
+            "name": "abyss",
+            "choice": 0,
+            "form": "gbc",
+            "saved_world": 64,
+            "area": 99,
+            "room": 201,
+            "indoors": 0
+          },
+          {
+            "name": "kalyxo",
+            "choice": 1,
+            "form": "link",
+            "saved_world": 0,
+            "room": 260,
+            "indoors": 1
+          }
+        ]
       },
       "jump_target": {
         "kind": "overworld",
@@ -106,7 +125,7 @@
         "x": 744,
         "y": 536
       },
-      "note": "d8-entrance sets GameState $03 (!GameState_FaroreRescued) while SavedWorld stays $40. File Select must show normal Link."
+      "note": "d8-entrance sets GameState $03 (!GameState_FaroreRescued) while SavedWorld stays $40. File Select renders normal Link. Continuing tests both spawn-menu choices via real inputs: choice 0 lands in Eon Abyss ($63/$0C9, GBC mask $06/gfx $3B, SavedWorld $40) and choice 1 returns to Kalyxo (Link's House $0104, mask $00/gfx $10, SavedWorld $00)."
     },
     {
       "id": "ent_d6_goron",
@@ -273,14 +292,16 @@
       "checkpoint": "intro-bed",
       "entrance": 1,
       "room": 260,
-      "message_id": 37,
+      "message_id": 31,
+      "skip_experiment": true,
+      "dismiss_followups": true,
       "jump_target": {
         "kind": "message",
-        "id": 37,
+        "id": 31,
         "x": 0,
         "y": 0
       },
-      "note": "intro-bed warps into room $0104 (entrance $01) with GameState 0 so the plea can run. Message $0025 is Impa's Loom Beach line; the runner arms $1CF0 when the box is not already that id."
+      "note": "intro-bed enters room $0104 (entrance $01) with GameState 0, triggering Experiment ($0D). Pressing Start skips to Arrival ($0C) where msg $001F opens naturally, then A dismisses the intro sequence through wake-up into playable Light World (MSG_SUB == 0)."
     },
     {
       "id": "ent_d1_grotto",
@@ -867,11 +888,15 @@
           "name": "ice_rod_owned"
         },
         {
+          "symbol": "Oracle_Menu_Exit",
+          "offset": 69,
           "addr": "0x2DAD0A",
           "value": 156,
           "name": "menu_exit_stz"
         },
         {
+          "symbol": "Oracle_Menu_Exit",
+          "offset": 70,
           "addr": "0x2DAD0B",
           "le16": "0x020B",
           "name": "menu_exit_clears_cursor"
@@ -911,22 +936,30 @@
       },
       "expect_mem": [
         {
+          "symbol": "Oracle_SwordGFX",
+          "offset": 24,
           "addr": "0x2D8290",
           "le16": "0x2C8A",
           "name": "lv4_master_tl"
         },
         {
+          "symbol": "Oracle_SwordGFX",
+          "offset": 26,
           "addr": "0x2D8292",
           "le16": "0x2C65",
           "name": "lv4_master_tr"
         },
         {
-          "addr": "0x2BCDA1",
+          "symbol": "Oracle_SwordSlots_MarkerSlot_owned",
+          "offset": 19,
+          "addr": "0x2BCE91",
           "le16": "0x248A",
           "name": "goronblade_tl"
         },
         {
-          "addr": "0x2BCDA8",
+          "symbol": "Oracle_SwordSlots_MarkerSlot_owned",
+          "offset": 26,
+          "addr": "0x2BCE98",
           "le16": "0x2465",
           "name": "goronblade_tr"
         }
@@ -937,7 +970,7 @@
         "x": 0,
         "y": 0
       },
-      "note": "SwordGFX level 4 at $2D8290 is blue ($2C8A, $2C65). SwordSlots_MarkerSlot owned path at $2BCDA0 writes the reforged Goronblade as orange ($248A, $2465).",
+      "note": "SwordGFX level 4 (Oracle_SwordGFX+$18) is blue ($2C8A, $2C65). Oracle_SwordSlots_MarkerSlot_owned writes the reforged Goronblade as orange ($248A, $2465), resolved via WLA .sym when present with $2BCE91/$2BCE98 fallback.",
       "frames": 1
     }
   ]

@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import shutil
 import struct
 import sys
@@ -84,11 +85,16 @@ ROOM = 0x7E00A0
 LINK_GFX = 0x7E00BC
 SWIMMING = 0x7E0345
 MASK = 0x7E02B2
+TEXT_SUB = 0x7E1CD4
+MSG_SUB = 0x7E1CD8
 CHOICE = 0x7E1CE8
+CHOICE_TIMER = 0x7E1CE9
 MESSAGE = 0x7E1CF0
 GAME_STATE = 0x7EF3C5
 SAVED_WORLD = 0x7EF3CA
 SRAM_BASE = 0x7EF000
+
+WLA_LABEL_RE = re.compile(r"^([0-9A-Fa-f]{2}):([0-9A-Fa-f]{4})\s+(\S+)$")
 
 DEFAULT_SEED = Path.home() / "src/hobby/oracle-of-secrets-scratch/claude-d8-boss-20261116/fixture.srm"
 MESEN_CLIENT = Path("/Users/scawful/src/hobby/mesen2-oos/tools/oos_client")
@@ -232,6 +238,71 @@ def load_json(path: Path) -> dict:
     if not isinstance(data, dict):
         raise ValueError(f"{path} is not a JSON object")
     return data
+
+
+def load_wla_symbols(path: Path) -> dict[str, int]:
+    """Parse WLA-DX .sym [labels] entries as SNES address integers."""
+    symbols: dict[str, int] = {}
+    in_labels = False
+    for raw_line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith(";"):
+            continue
+        if line.startswith("["):
+            in_labels = line.lower() == "[labels]"
+            continue
+        if not in_labels:
+            continue
+        match = WLA_LABEL_RE.match(line)
+        if not match:
+            continue
+        bank_hex, offset_hex, name = match.groups()
+        symbols[name] = (int(bank_hex, 16) << 16) | int(offset_hex, 16)
+    return symbols
+
+
+def discover_symbols(rom: Path | None, rom_sha: str | None, explicit: Path | None = None) -> dict[str, int]:
+    """Load WLA symbols from --symbols, a matching build receipt, or sibling .sym."""
+    if explicit is not None:
+        if not explicit.is_file():
+            raise ValueError(f"symbols file not found: {explicit}")
+        return load_wla_symbols(explicit)
+    if rom is None:
+        return {}
+    receipt_path = rom.with_suffix(".build.json")
+    if receipt_path.is_file():
+        receipt = load_json(receipt_path)
+        artifacts = receipt.get("artifacts") if isinstance(receipt.get("artifacts"), dict) else {}
+        out_rom = artifacts.get("output_rom") if isinstance(artifacts.get("output_rom"), dict) else {}
+        if out_rom.get("sha256") != rom_sha:
+            return {}
+        sym_meta = artifacts.get("symbols") if isinstance(artifacts.get("symbols"), dict) else {}
+        sym_raw = sym_meta.get("path")
+        if isinstance(sym_raw, str) and Path(sym_raw).is_file():
+            return load_wla_symbols(Path(sym_raw))
+    sibling = rom.with_suffix(".sym")
+    if sibling.is_file():
+        return load_wla_symbols(sibling)
+    return {}
+
+
+def resolve_mem_addr(item: dict, symbols: dict[str, int] | None = None) -> tuple[int, str]:
+    """Resolve an expect_mem address from WLA symbol+offset when loaded, else fallback addr."""
+    sym_name = item.get("symbol")
+    offset = parse_int(item.get("offset", 0)) if item.get("offset") is not None else 0
+    if sym_name and symbols:
+        if sym_name in symbols:
+            addr = symbols[sym_name] + offset
+            return addr, f"{sym_name}+{offset}" if offset else str(sym_name)
+        prefixed = f"Oracle_{sym_name}"
+        if prefixed in symbols:
+            addr = symbols[prefixed] + offset
+            return addr, f"{prefixed}+{offset}" if offset else prefixed
+        raise ValueError(f"symbol {sym_name!r} not found in symbol table")
+    if "addr" not in item:
+        raise ValueError(f"expect_mem item missing addr (and symbol {sym_name!r} unavailable)")
+    addr = parse_int(item["addr"])
+    return addr, f"0x{addr:06X}"
 
 
 def checkpoint_table(path: Path) -> dict[str, dict]:
@@ -499,6 +570,31 @@ def validate_scenario(scenario: dict, checkpoints: dict[str, dict]) -> list[str]
                     parse_int(expect.get(key))
                 except (ValueError, TypeError):
                     errors.append(f"expect.{key} must be an integer")
+            branches = expect.get("continue_branches")
+            if branches is not None:
+                if not isinstance(branches, list) or not branches:
+                    errors.append("expect.continue_branches must be a non-empty list")
+                else:
+                    for index, branch in enumerate(branches):
+                        if not isinstance(branch, dict):
+                            errors.append(f"expect.continue_branches[{index}] must be an object")
+                            continue
+                        if not isinstance(branch.get("name"), str) or not branch["name"].strip():
+                            errors.append(f"expect.continue_branches[{index}].name is required")
+                        if branch.get("form") not in FORMS:
+                            errors.append(f"expect.continue_branches[{index}].form must be link or gbc")
+                        try:
+                            choice = parse_int(branch.get("choice"))
+                            if choice not in (0, 1):
+                                errors.append(f"expect.continue_branches[{index}].choice must be 0 or 1")
+                        except (ValueError, TypeError):
+                            errors.append(f"expect.continue_branches[{index}].choice must be an integer")
+                        for key in ("saved_world", "area", "room", "indoors"):
+                            if key in branch or key == "saved_world":
+                                try:
+                                    parse_int(branch.get(key))
+                                except (ValueError, TypeError):
+                                    errors.append(f"expect.continue_branches[{index}].{key} must be an integer")
         errors.extend(_write_errors(scenario.get("preserve"), "preserve"))
     elif kind == "entrance_roundtrip":
         errors.extend(_require_checkpoint(scenario, checkpoints))
@@ -554,6 +650,8 @@ def validate_scenario(scenario: dict, checkpoints: dict[str, dict]) -> list[str]
             errors.extend(_require_checkpoint(scenario, checkpoints))
     elif kind == "dialogue_trigger":
         errors.extend(_require_checkpoint(scenario, checkpoints))
+        if scenario.get("writes") is not None:
+            errors.extend(_write_errors(scenario.get("writes"), "writes"))
         try:
             parse_int(scenario.get("message_id"))
         except (ValueError, TypeError):
@@ -627,13 +725,23 @@ def _state_errors(scenario: dict) -> list[str]:
         errors.append("expect_mem must be a non-empty list")
         return errors
     for index, item in enumerate(expects):
-        if not isinstance(item, dict) or "addr" not in item:
-            errors.append(f"expect_mem[{index}] needs addr")
+        if not isinstance(item, dict) or ("addr" not in item and "symbol" not in item):
+            errors.append(f"expect_mem[{index}] needs addr or symbol")
             continue
-        try:
-            parse_int(item.get("addr"))
-        except (ValueError, TypeError):
-            errors.append(f"expect_mem[{index}].addr must be an integer")
+        if "addr" in item:
+            try:
+                parse_int(item.get("addr"))
+            except (ValueError, TypeError):
+                errors.append(f"expect_mem[{index}].addr must be an integer")
+        if "symbol" in item:
+            sym = item.get("symbol")
+            if not isinstance(sym, str) or not sym.strip():
+                errors.append(f"expect_mem[{index}].symbol must be a non-empty string")
+        if "offset" in item:
+            try:
+                parse_int(item.get("offset"))
+            except (ValueError, TypeError):
+                errors.append(f"expect_mem[{index}].offset must be an integer")
         modes = [key for key in ("value", "le16", "min", "max") if key in item]
         if not modes:
             errors.append(f"expect_mem[{index}] needs value, le16, min, or max")
@@ -711,6 +819,52 @@ def _screen_findings(scenario: dict, check: str, probe: dict, location: str, max
     return findings
 
 
+def _check_resumed_branch(
+    scenario: dict,
+    resumed: dict,
+    *,
+    label: str | None,
+    want_gbc: bool,
+    branch: dict | None = None,
+) -> list[dict]:
+    findings: list[dict] = []
+    suffix = f"_{label}" if label else ""
+    if resumed.get("module") in (0, None) or resumed.get("module") not in PLAYABLE:
+        findings.append(make_finding(
+            scenario, f"reload{suffix}", "critical" if resumed.get("module") in (0, None) else "error",
+            f"reload{f' ({label})' if label else ''} is not playable ({_probe_location(resumed)})",
+            "module:$10"))
+        return findings
+    if want_gbc and (resumed.get("mask") != 0x06 or resumed.get("link_gfx") != 0x3B):
+        key = f"reload_form{suffix}" if label else "reload_gbc"
+        findings.append(make_finding(
+            scenario, key, "error",
+            f"Abyss reload{f' ({label})' if label else ''} mask ${resumed.get('mask', 0):02X} gfx ${resumed.get('link_gfx', 0):02X}",
+            "wram:0x02B2"))
+    if not want_gbc and (resumed.get("mask") not in (0, None) or resumed.get("link_gfx") not in (0x10, None)):
+        key = f"reload_form{suffix}" if label else "reload_link"
+        findings.append(make_finding(
+            scenario, key, "error",
+            f"Light World reload{f' ({label})' if label else ''} mask ${resumed.get('mask', 0):02X} gfx ${resumed.get('link_gfx', 0):02X}",
+            "wram:0x02B2"))
+    if branch is not None:
+        mismatches = []
+        want_sw = parse_int(branch["saved_world"])
+        if resumed.get("saved_world") != want_sw:
+            mismatches.append(f"SW=${resumed.get('saved_world')}!=${want_sw:02X}")
+        for key in ("area", "room", "indoors"):
+            if key in branch:
+                want_val = parse_int(branch[key])
+                if resumed.get(key) != want_val:
+                    mismatches.append(f"{key}={resumed.get(key)}!={want_val}")
+        if mismatches:
+            findings.append(make_finding(
+                scenario, f"reload_dest{suffix}", "error",
+                f"continue branch {label} destination mismatch ({', '.join(mismatches)}; {_probe_location(resumed)})",
+                "sram:0x3CA"))
+    return findings
+
+
 def handle_save_quit(scenario: dict, runtime, checkpoints: dict[str, dict]) -> list[dict]:
     expect = scenario["expect"]
     spawn = scenario["spawn"]
@@ -765,22 +919,28 @@ def handle_save_quit(scenario: dict, runtime, checkpoints: dict[str, dict]) -> l
             "cgram:0x7EC604"))
     if _bad(findings):
         return findings
-    resumed = runtime.reload_file()
-    if resumed.get("module") in (0, None) or resumed.get("module") not in PLAYABLE:
-        findings.append(make_finding(
-            scenario, "reload", "critical" if resumed.get("module") in (0, None) else "error",
-            f"reload is not playable ({_probe_location(resumed)})", "module:$10"))
+    branches = expect.get("continue_branches")
+    if not branches:
+        resumed = runtime.reload_file(choice=0 if want_gbc else 1)
+        findings.extend(_check_resumed_branch(scenario, resumed, label=None, want_gbc=want_gbc))
         return findings
-    if want_gbc and (resumed.get("mask") != 0x06 or resumed.get("link_gfx") != 0x3B):
-        findings.append(make_finding(
-            scenario, "reload_gbc", "error",
-            f"Abyss reload mask ${resumed.get('mask', 0):02X} gfx ${resumed.get('link_gfx', 0):02X}",
-            "wram:0x02B2"))
-    if not want_gbc and (resumed.get("mask") not in (0, None) or resumed.get("link_gfx") not in (0x10, None)):
-        findings.append(make_finding(
-            scenario, "reload_link", "error",
-            f"Light World reload mask ${resumed.get('mask', 0):02X} gfx ${resumed.get('link_gfx', 0):02X}",
-            "wram:0x02B2"))
+    for index, branch in enumerate(branches):
+        if index > 0:
+            reopened = runtime.reopen_file_select_after_reset()
+            if reopened.get("module") != 0x01:
+                findings.append(make_finding(
+                    scenario, f"file_select_reopen_{branch['name']}", "error",
+                    f"File Select did not reopen before branch {branch['name']} ({_probe_location(reopened)})",
+                    "module:0x01"))
+                continue
+        resumed = runtime.reload_file(choice=parse_int(branch["choice"]))
+        findings.extend(_check_resumed_branch(
+            scenario,
+            resumed,
+            label=str(branch["name"]),
+            want_gbc=(branch["form"] == "gbc"),
+            branch=branch,
+        ))
     return findings
 
 
@@ -901,12 +1061,12 @@ def handle_vblank(scenario: dict, runtime, _checkpoints: dict[str, dict]) -> lis
     return findings
 
 
-def _memory_matches(item: dict, runtime) -> tuple[bool, str]:
-    addr = parse_int(item["addr"])
+def _memory_matches(item: dict, runtime, symbols: dict[str, int] | None = None) -> tuple[bool, str, int]:
+    addr, _label = resolve_mem_addr(item, symbols)
     if "le16" in item:
         got = runtime.u16(addr) & 0xFFFF
         want = parse_int(item["le16"]) & 0xFFFF
-        return got == want, f"${got:04X} != ${want:04X}"
+        return got == want, f"${got:04X} != ${want:04X}", addr
     got = runtime.u8(addr) & 0xFF
     if "mask" in item:
         got &= parse_int(item["mask"]) & 0xFF
@@ -914,15 +1074,20 @@ def _memory_matches(item: dict, runtime) -> tuple[bool, str]:
         want = parse_int(item["value"]) & 0xFF
         if "mask" in item:
             want &= parse_int(item["mask"]) & 0xFF
-        return got == want, f"${got:02X} != ${want:02X}"
+        return got == want, f"${got:02X} != ${want:02X}", addr
     if "min" in item and got < (parse_int(item["min"]) & 0xFF):
-        return False, f"${got:02X} < ${parse_int(item['min']) & 0xFF:02X}"
+        return False, f"${got:02X} < ${parse_int(item['min']) & 0xFF:02X}", addr
     if "max" in item and got > (parse_int(item["max"]) & 0xFF):
-        return False, f"${got:02X} > ${parse_int(item['max']) & 0xFF:02X}"
-    return True, f"${got:02X}"
+        return False, f"${got:02X} > ${parse_int(item['max']) & 0xFF:02X}", addr
+    return True, f"${got:02X}", addr
 
 
-def handle_state(scenario: dict, runtime, checkpoints: dict[str, dict]) -> list[dict]:
+def handle_state(
+    scenario: dict,
+    runtime,
+    checkpoints: dict[str, dict],
+    symbols: dict[str, int] | None = None,
+) -> list[dict]:
     land = scenario["land"]
     runtime.boot()
     if scenario.get("checkpoint"):
@@ -953,13 +1118,18 @@ def handle_state(scenario: dict, runtime, checkpoints: dict[str, dict]) -> list[
     if frames is not None:
         runtime.hold(str(scenario.get("buttons") or ""), parse_int(frames))
     for item in scenario["expect_mem"]:
-        ok, detail = _memory_matches(item, runtime)
+        try:
+            ok, detail, addr = _memory_matches(item, runtime, symbols)
+        except ValueError as exc:
+            name = item.get("name") or item.get("symbol") or "expect_mem"
+            findings.append(make_finding(scenario, str(name), "error", str(exc), f"sym:{name}"))
+            continue
         if ok:
             continue
-        name = item.get("name") or f"${parse_int(item['addr']):06X}"
+        name = item.get("name") or f"${addr:06X}"
         findings.append(make_finding(
             scenario, str(name), "error",
-            f"{name} {detail}", f"wram:0x{parse_int(item['addr']):06X}"))
+            f"{name} {detail}", f"wram:0x{addr:06X}"))
     return findings
 
 
@@ -967,28 +1137,49 @@ def handle_dialogue(scenario: dict, runtime, checkpoints: dict[str, dict]) -> li
     message = parse_int(scenario["message_id"])
     runtime.boot()
     runtime.apply_writes(resolve_writes(checkpoints, scenario["checkpoint"]))
-    if "entrance" in scenario:
-        runtime.enter_entrance(parse_int(scenario["entrance"]), parse_int(scenario["room"]))
-    else:
-        spawn = scenario["spawn"]
-        runtime.load_overworld(parse_int(spawn["via_room"]), parse_int(spawn["area"]))
-    opened = runtime.arm_message(message)
+    if scenario.get("writes"):
+        runtime.apply_writes(scenario["writes"])
+    natural = bool(scenario.get("skip_experiment") or scenario.get("natural"))
+    dismiss_followups = bool(scenario.get("dismiss_followups"))
     findings = []
     location = f"msg:0x{message:04X}"
-    if opened.get("module") != 0x0E or int(opened.get("message") or 0) != message:
+    if scenario.get("skip_experiment"):
+        intro = runtime.start_entrance_cutscene(parse_int(scenario["entrance"]), parse_int(scenario["room"]))
+        if intro.get("forced_blank"):
+            findings.append(make_finding(
+                scenario, "experiment_blank", "error", "boot cutscene frame is a solid blank", location))
+        opened = runtime.wait_natural_dialogue(message)
+    else:
+        if "entrance" in scenario:
+            runtime.enter_entrance(parse_int(scenario["entrance"]), parse_int(scenario["room"]))
+        else:
+            spawn = scenario["spawn"]
+            runtime.load_overworld(parse_int(spawn["via_room"]), parse_int(spawn["area"]))
+        opened = runtime.wait_natural_dialogue(message) if natural else runtime.arm_message(message)
+    if natural:
+        open_ok = (int(opened.get("message") or 0) == message
+                   and (opened.get("msg_sub") == 1 or opened.get("module") == 0x0E))
+    else:
+        open_ok = opened.get("module") == 0x0E and int(opened.get("message") or 0) == message
+    if not open_ok:
         findings.append(make_finding(
             scenario, "open", "error",
-            f"message ${message:04X} did not open ({_probe_location(opened)} msg ${opened.get('message', 0):04X})",
+            (f"message ${message:04X} did not open ({_probe_location(opened)} "
+             f"msg ${opened.get('message', 0):04X} msub={opened.get('msg_sub')})"),
             location))
         return findings
     if opened.get("forced_blank"):
         findings.append(make_finding(
             scenario, "garbage", "error", "message frame is a solid blank", location))
-    closed = runtime.close_message()
-    if closed.get("module") == 0x0E or int(closed.get("message") or 0) not in (0,):
+    closed = runtime.close_message(dismiss_followups=dismiss_followups)
+    msg_sub = closed.get("msg_sub")
+    still_open = closed.get("module") == 0x0E or (msg_sub not in (0, None))
+    unsettled = dismiss_followups and closed.get("module") not in PLAYABLE
+    if still_open or unsettled:
         findings.append(make_finding(
             scenario, "close", "error",
-            f"message box did not close ({_probe_location(closed)} msg ${closed.get('message', 0):04X})",
+            (f"message box did not close ({_probe_location(closed)} "
+             f"msg ${closed.get('message', 0):04X} msub={msg_sub})"),
             location))
     if closed.get("module") in (0, None):
         findings.append(make_finding(
@@ -1170,6 +1361,9 @@ class MesenRuntime:
             "y": self.u16(LINK_Y),
             "mask": self.u8(MASK),
             "link_gfx": self.u8(LINK_GFX),
+            "saved_world": self.u8(SAVED_WORLD),
+            "msg_sub": self.u8(MSG_SUB),
+            "choice": self.u8(CHOICE),
             "message": self.u16(MESSAGE),
             "black": 0,
             "forced_blank": False,
@@ -1229,15 +1423,40 @@ class MesenRuntime:
             raise RuntimeError(f"boot stalled at {_probe_location(state)}")
         return state
 
-    def _leave_spawn_select(self) -> None:
-        """Module $1B is the continue/spawn menu. Accept the highlighted choice."""
-        for _ in range(8):
-            if self.u8(MODULE) in PLAYABLE and self.u8(SUB) == 0 and self.u8(BRIGHT) == 0x0F:
-                return
-            self.tap("A", 8, 16)
+    def _select_spawn_choice(self, choice: int = 0) -> None:
+        """Select option `choice` on Module $1B once RenderText finishes initializing the prompt."""
         self._until(
-            lambda: self.u8(MODULE) in PLAYABLE and self.u8(SUB) == 0 and self.u8(BRIGHT) == 0x0F,
-            1800, 16)
+            lambda: self.u8(MODULE) != 0x1B
+            or (self.u8(MSG_SUB) == 1 and self.u8(TEXT_SUB) == 3 and self.u8(CHOICE_TIMER) == 0),
+            600, 4)
+        if self.u8(MODULE) != 0x1B:
+            return
+        if choice:
+            for _ in range(3):
+                if self.u8(CHOICE) == choice or self.u8(MODULE) != 0x1B:
+                    break
+                self.tap("Down", 6, 12)
+        if self.u8(MODULE) == 0x1B:
+            self.tap("A", 6, 16)
+
+    def _is_settled_playable(self, *, quiet_message: bool = False) -> bool:
+        return (
+            self.u8(MODULE) in PLAYABLE
+            and self.u8(SUB) == 0
+            and self.u8(BRIGHT) == 0x0F
+            and (not quiet_message or self.u8(MSG_SUB) == 0)
+        )
+
+    def _leave_spawn_select(self) -> None:
+        """Module $1B is the continue/spawn menu. Accept choice 0 via real inputs."""
+        for _ in range(4):
+            if self._is_settled_playable():
+                return
+            if self.u8(MODULE) == 0x1B:
+                self._select_spawn_choice(0)
+            self._until(
+                lambda: self._is_settled_playable() or self.u8(MODULE) == 0x1B,
+                600, 8)
 
     def load_overworld(self, via_room: int, area: int) -> dict:
         self._pause()
@@ -1331,22 +1550,60 @@ class MesenRuntime:
         self.step(4)
         return self.probe(shot=True)
 
-    def reload_file(self) -> dict:
+    def reopen_file_select_after_reset(self) -> dict:
+        if not self.bridge.reset():
+            raise RuntimeError("Mesen2 reset was rejected")
+        self._pause()
+        self.step(120)
+        return self.open_file_select()
+
+    def reload_file(self, *, choice: int = 0) -> dict:
         if self.u8(MODULE) == 0x01:
             self.tap("Start", 4, 16)
         self._until(
-            lambda: self.u8(MODULE) in PLAYABLE + (0x1B,) and self.u8(SUB) == 0 and self.u8(BRIGHT) == 0x0F
-            or self.u8(MODULE) == 0x1B,
+            lambda: self._is_settled_playable() or self.u8(MODULE) == 0x1B,
             1800, 8)
-        if self.u8(MODULE) == 0x1B:
-            # Choice 0 is the Abyss (GBC) spawn. Choice 1 continues as normal Link.
-            self.w8(CHOICE, 1)
-            self._leave_spawn_select()
-        # A story box on the landing pad is still a live game; dismiss it.
+        for index in range(3):
+            if self._is_settled_playable():
+                break
+            if self.u8(MODULE) == 0x1B:
+                # Primary $1B prompt uses `choice`; optional follow-up prompt ($0184/$0185) defaults to 0.
+                self._select_spawn_choice(choice if index == 0 else 0)
+            self._until(
+                lambda: self._is_settled_playable() or self.u8(MODULE) == 0x1B,
+                1200, 8)
+        # A story box on the landing pad is still a live game; dismiss it naturally.
         for _ in range(8):
-            if self.u8(MODULE) != 0x0E:
+            if self.u8(MODULE) != 0x0E and self.u8(MSG_SUB) == 0:
                 break
             self.tap("A", 6, 10)
+        self.step(4)
+        return self.probe(shot=True)
+
+    def start_entrance_cutscene(self, entrance: int, room: int) -> dict:
+        self._pause()
+        self.w8(0x7E010E, entrance & 0xFF)
+        self.w8(0x7E010F, 0)
+        self.w8(0x7E010A, 1)
+        self.w8(0x7E04AA, 0)
+        self.w8(INDOORS, 1)
+        self.w8(SUB, 0)
+        self.w8(0x7E00B0, 0)
+        self.w8(MODULE, 0x05)
+        self._until(
+            lambda: (self.u8(MODULE) == 0x0D and self.u8(MSG_SUB) == 1)
+            or (self.u8(MODULE) == 0x07 and self.u8(SUB) == 0 and self.u16(ROOM) == room),
+            900, 8)
+        self.step(8)
+        state = self.probe(shot=True)
+        if self.u8(MODULE) == 0x0D:
+            self.tap("Start", 6, 16)
+        return state
+
+    def wait_natural_dialogue(self, message_id: int) -> dict:
+        self._until(
+            lambda: self.u8(MSG_SUB) == 1 and self.u16(MESSAGE) == message_id,
+            900, 4)
         self.step(4)
         return self.probe(shot=True)
 
@@ -1361,12 +1618,23 @@ class MesenRuntime:
             self.step(16)
         return self.probe(shot=True)
 
-    def close_message(self) -> dict:
-        for _ in range(16):
-            if self.u8(MODULE) not in (0x0E, 0x0D) and self.u16(MESSAGE) == 0:
-                break
-            self.tap("A", 6, 8)
-        self.step(4)
+    def close_message(self, *, dismiss_followups: bool = False) -> dict:
+        if not dismiss_followups:
+            for _ in range(16):
+                if self.u8(MSG_SUB) == 0 and self.u8(MODULE) not in (0x0E, 0x0D):
+                    break
+                self.tap("A", 6, 8)
+            self.step(4)
+            return self.probe(shot=True)
+        for _ in range(90):
+            if self._is_settled_playable(quiet_message=True):
+                self.step(20)
+                if self._is_settled_playable(quiet_message=True):
+                    break
+            if self.u8(MSG_SUB) != 0 or self.u8(MODULE) == 0x0E:
+                self.tap("A", 6, 8)
+            else:
+                self.step(12)
         return self.probe(shot=True)
 
     def hold(self, buttons: str, frames: int) -> dict:
@@ -1456,7 +1724,8 @@ def _scenario_failed(findings: list[dict]) -> bool:
 
 def run_suite(suite: dict, *, checkpoints: dict[str, dict], scenarios: list[dict],
               rom: Path | None, rom_sha: str | None, dry_run: bool, baseline: dict | None,
-              runtime=None, export_dir: Path | None = None) -> dict:
+              runtime=None, export_dir: Path | None = None,
+              symbols: dict[str, int] | None = None) -> dict:
     grouped: dict[str, list[dict]] = {}
     order = []
     for scenario in scenarios:
@@ -1485,7 +1754,10 @@ def run_suite(suite: dict, *, checkpoints: dict[str, dict], scenarios: list[dict
             if grouped[name] or dry_run:
                 continue
             try:
-                grouped[name] = HANDLERS[scenario["kind"]](scenario, runtime, checkpoints)
+                if scenario["kind"] == "state_contract":
+                    grouped[name] = handle_state(scenario, runtime, checkpoints, symbols=symbols)
+                else:
+                    grouped[name] = HANDLERS[scenario["kind"]](scenario, runtime, checkpoints)
             except Exception as exc:  # noqa: BLE001 - recorded per scenario; session still closes
                 grouped[name] = [make_finding(
                     scenario, "exception", "critical", f"{type(exc).__name__}: {exc}", "runtime")]
@@ -1549,6 +1821,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--strict", action="store_true")
     parser.add_argument("--export-retroid-cards", type=Path)
     parser.add_argument("--seed", type=Path, default=None)
+    parser.add_argument("--symbols", type=Path, default=None)
     args = parser.parse_args(argv)
 
     try:
@@ -1558,6 +1831,7 @@ def main(argv: list[str] | None = None) -> int:
         wanted = [item.strip() for item in args.scenario.split(",") if item.strip()] or None
         chosen, missing = _select(suite, wanted)
         rom_sha = sha256_file(args.rom) if args.rom and args.rom.is_file() else None
+        symbols = discover_symbols(args.rom, rom_sha, args.symbols)
         baseline = load_json(args.baseline) if args.baseline else None
     except (OSError, ValueError, KeyError, json.JSONDecodeError) as exc:
         print(f"{TOOL}: {exc}", file=sys.stderr)
@@ -1578,7 +1852,7 @@ def main(argv: list[str] | None = None) -> int:
         report = run_suite(
             suite, checkpoints=checkpoints, scenarios=chosen + missing,
             rom=args.rom, rom_sha=rom_sha, dry_run=args.dry_run, baseline=baseline,
-            export_dir=args.export_retroid_cards)
+            export_dir=args.export_retroid_cards, symbols=symbols)
     except Exception as exc:  # noqa: BLE001 - CLI boundary
         name = type(exc).__name__
         if name == "SessionInterrupted":
