@@ -8,11 +8,11 @@
 
 | Metric | Count |
 |---|---:|
-| Tracked Custom / Hooked Sprite IDs | 62 |
-| Total Tracked Sprite + Subtype / World Entries | 164 |
-| Multi-Variant / Multi-World / Parameterized IDs | 38 |
+| Tracked Custom / Hooked Sprite IDs | 63 |
+| Total Tracked Sprite + Subtype / World Entries | 168 |
+| Multi-Variant / Multi-World / Parameterized IDs | 39 |
 | Parameterized Encounter-Index Sprites (`subtype=*`) | 3 |
-| Named ASM Subtype Constants (`!Sub_*`) | 117 |
+| Named ASM Subtype Constants (`!Sub_*`) | 121 |
 
 ## Multi-Variant & Subtype Families (Quick Lookup)
 
@@ -31,6 +31,7 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$2C` (44) | Goriya (Auto Palette) / Goriya Boomerang (Projectile) / Goriya (Red) (+4 more) | `subtype` | `$00` Goriya (Auto Palette) (`!Sub_Goriya_Auto`)<br>`$01` Goriya Boomerang (Projectile) (`!Sub_Goriya_Boomerang`)<br>`$02` Goriya (Red) (`!Sub_Goriya_Red`)<br>`$03` Goriya (Blue / Teal) (`!Sub_Goriya_Blue`)<br>`$04` Goriya (Green) (`!Sub_Goriya_Green`)<br>`$05` Goriya (Sand) (`!Sub_Goriya_Sand`)<br>`$06` Goriya (Gold) (`!Sub_Goriya_Gold`) |
 | `$2D` (45) | Horse NPC (Epona) / Fishing Rod Floater | `world`, `spr_misc_a`, `room_or_area` | `$00` Horse NPC (Epona) [LW / OW $00 / Parked]<br>`$00` Fishing Rod Floater [Runtime (SprMiscA=$F1)] |
 | `$30` (48) | Horse & Lon Lon Milk Cart / Malon (Wayward Milk Stand) / Pack Peddler (Curio Merchant) (+5 more) | `subtype`, `world`, `room_or_area` | `$00` Horse & Lon Lon Milk Cart [LW / OW $00/$11/$23] (`!Sub_Wayward_MilkCart`)<br>`$01` Malon (Wayward Milk Stand) [LW / OW $11/$23] (`!Sub_Wayward_MalonMarket`)<br>`$02` Pack Peddler (Curio Merchant) [LW / OW $0A/$12/$23] (`!Sub_Wayward_PackPeddler`)<br>`$03` Postman (Express Courier) [LW / OW $11/$1A/$23] (`!Sub_Wayward_Postman`)<br>`$04` Master Carpenter (Bridge Builder) [LW / OW $12/$2A/$23] (`!Sub_Wayward_Carpenter`)<br>`$06` Anju (Cucco Keeper) [LW / OW $23] (`!Sub_Wayward_Anju`)<br>`$0B` Sweet Granny (Village Elder) [LW / OW $23] (`!Sub_Wayward_SweetGranny`)<br>`$0F` Wise Staff Elder [Any / Room $119] (`!Sub_Wayward_WiseElder`) |
+| `$34` (52) | River Zora (6 variants: Coral-Teal Walk / Coral-Teal Swim / Swamp Jade Walk / ...) | `subtype` | `$00` River Zora (Coral-Teal Walk) (`!Sub_RiverZora_Walk`)<br>`$01` River Zora (Coral-Teal Swim) (`!Sub_RiverZora_Swim`)<br>`$02` River Zora (Swamp Jade Walk) (`!Sub_RiverZora_JadeWalk`)<br>`$03` River Zora (Swamp Jade Swim) (`!Sub_RiverZora_JadeSwim`)<br>`$04` River Zora (Cobalt Walk) (`!Sub_RiverZora_CobaltWalk`)<br>`$05` River Zora (Cobalt Swim) (`!Sub_RiverZora_CobaltSwim`) |
 | `$46` (70) | Ganon Ball (Energy Volley / Fire Bat) | `subtype`, `room_or_area` | `$00` Ganon Ball (Energy Volley) [UW / Room $0000] (`!Sub_GanonBall_Orb`)<br>`$01` Ganon Ball (Fire Bat) [UW / Room $0000] (`!Sub_GanonBall_Bat`) |
 | `$52` (82) | Collectible (Pineapple & Seashell / Meadow Blade / Rock Meat) | `world`, `room_or_area` | `$00` Collectible (Pineapple & Seashell)<br>`$00` Collectible (Meadow Blade) [Eon / OW $58]<br>`$00` Collectible (Rock Meat) [OW $5E/$B0-$B1/$B8-$B9] |
 | `$73` (115) | Farore (Oracle of Secrets) / Hyrule Dream Actors (By Room) / Dream Actor (Wisdom Captain) (+6 more) | `subtype`, `world`, `room_or_area` | `$00` Farore (Oracle of Secrets) [LW / Overworld] (`!Sub_Farore_Default`)<br>`$00` Hyrule Dream Actors (By Room) [Indoors]<br>`$D1` Dream Actor (Wisdom Captain) [UW / Room $0051] (`!Sub_Farore_DreamWisdomCaptain`)<br>`$D2` Dream Actor (Wisdom Farore Director) [UW / Room $0051] (`!Sub_Farore_DreamWisdomFarore`)<br>`$D3` Dream Actor (Power King) [UW / Room $0000] (`!Sub_Farore_DreamPowerKing`)<br>`$D4` Dream Actor (Power Farore Director) [UW / Rooms $0000/$0051] (`!Sub_Farore_DreamPowerFarore`)<br>`$D5` Dream Actor (Wisdom Fall Soldier 0-2) [UW / Room $0051] (`!Sub_Farore_DreamWisdomMan0`)<br>`$D8` Dream Actor (Kydrog Silhouette) [UW / Room $0051] (`!Sub_Farore_DreamWisdomSilhouette`)<br>`$D8` Farore (D8 Companion) [UW / D8 Rooms $0090-$00A6] (`!Sub_Farore_D8Companion`) |
@@ -38,7 +39,7 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$7B` (123) | Kydrog (Cutscene NPC) / Kydrog Glade Ambush Stalfos / Kydrog Glade Patrol Stalfos | `subtype`, `world`, `room_or_area` | `$00` Kydrog (Cutscene NPC) (`!Sub_KydrogNPC_Default`)<br>`$01` Kydrog Glade Ambush Stalfos [SpecialOW / OW $80] (`!Sub_KydrogNPC_GladeStalfos`)<br>`$02` Kydrog Glade Patrol Stalfos [SpecialOW / OW $80] (`!Sub_KydrogNPC_GladePatrol`) |
 | `$86` (134) | Deku Baba (Kalyxo Bush) / Deku Stick Drop | `subtype` | `$00` Deku Baba (Kalyxo Bush) (`!Sub_DekuBaba_Enemy`)<br>`$01` Deku Stick Drop (`!Sub_DekuBaba_StickDrop`) |
 | `$9C` (156) | Pig Moblin (Green Fortress Guard / Blue Elite Captain) | `subtype` | `$00` Pig Moblin (Green Fortress Guard) (`!Sub_PigMoblin_Green`)<br>`$01` Pig Moblin (Blue Elite Captain) (`!Sub_PigMoblin_Blue`) |
-| `$A0` (160) | Deku Scrub (Withering) / Deku Butler / Deku Princess (+3 more) | `subtype` | `$00` Deku Scrub (Withering) (`!Sub_DekuScrub_Withering`)<br>`$01` Deku Butler (`!Sub_DekuScrub_Butler`)<br>`$02` Deku Princess (`!Sub_DekuScrub_Princess`)<br>`$03` Deku King (MM Royal) (`!Sub_DekuScrub_King`)<br>`$04` Deku Palace Guard (`!Sub_DekuScrub_PalaceGuard`)<br>`$05` Swamp Explorer Scrub (`!Sub_DekuScrub_SwampExplorer`) |
+| `$A0` (160) | Deku Scrub (Withering) / Deku Butler / Deku Princess / Deku King (MM Royal) | `subtype` | `$00` Deku Scrub (Withering) (`!Sub_DekuScrub_Withering`)<br>`$01` Deku Butler (`!Sub_DekuScrub_Butler`)<br>`$02` Deku Princess (`!Sub_DekuScrub_Princess`)<br>`$03` Deku King (MM Royal) (`!Sub_DekuScrub_King`) |
 | `$A3` (163) | Minecart (Route Index) | `subtype_parameter` | `*` Minecart (Route Index) [UW] |
 | `$A9` (169) | Wolfos (Auto-Detect) / Wolfos (Ice Roving) / Wolfos (Alpha Ice Mini-Boss) (+3 more) | `subtype` | `$00` Wolfos (Auto-Detect) (`!Sub_Wolfos_Auto`)<br>`$01` Wolfos (Ice Roving) (`!Sub_Wolfos_IceRoving`)<br>`$02` Wolfos (Alpha Ice Mini-Boss) (`!Sub_Wolfos_IceAlpha`)<br>`$03` Wolfos (Standard Blue) (`!Sub_Wolfos_StdBlue`)<br>`$04` Wolfos (Quest Grey) (`!Sub_Wolfos_QuestGrey`)<br>`$80` Wolfos Frost Shard (Projectile) (`!Sub_Wolfos_IceShard`) |
 | `$AB` (171) | Cheep-Cheep (Lyra Sea) / Blooper (Lyra Sea) | `subtype`, `room_or_area` | `$00` Cheep-Cheep (Lyra Sea) [Lyra Sea / D4 Water] (`!Sub_LyraSea_CheepCheep`)<br>`$01` Blooper (Lyra Sea) [Lyra Sea / D4 Water] (`!Sub_LyraSea_Blooper`) |
@@ -107,6 +108,12 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$30` | 48 | `Sprite_WaywardVillager` | `$06` | `!Sub_Wayward_Anju` | `LW` | OW $23 | Anju (Cucco Keeper) | Wayward East Cucco Yard (AM/Dusk/Night); counts 3 unique $0B Cuccos brought within 48px for +50r; LW SP4 ($29/$69); Pack 1 $4C/$4E/$68/$69 |
 | `$30` | 48 | `Sprite_WaywardVillager` | `$0B` | `!Sub_Wayward_SweetGranny` | `LW` | OW $23 | Sweet Granny (Village Elder) | Wayward SE (AM) & SW Plaza (Dusk/Night); restores +2 hearts once per area visit if damaged; LW SP4 ($29/$69); Pack 1 $6A/$78/$79 |
 | `$30` | 48 | `Sprite_WaywardVillager` | `$0F` | `!Sub_Wayward_WiseElder` | `Any` | Any / Room $119 | Wise Staff Elder | Placeable anywhere as $30 sub $0F and direct visual upgrade for $07 sub $01 Village Elder in Room $119; LW SP4 ($29/$69); Pack 1 $6C/$6E/$7E |
+| `$34` | 52 | `Sprite_RiverZora` | `$00` | `!Sub_RiverZora_Walk` | `Any` | Any | River Zora (Coral-Teal Walk) | Standalone ID $34 (0 OW/0 UW vanilla); Bank $65; Slot 1 $5400-$57FF; Coral-Teal unified SP-6 (Deku King compatible); auto-swims on water tiles |
+| `$34` | 52 | `Sprite_RiverZora` | `$01` | `!Sub_RiverZora_Swim` | `Any` | Any | River Zora (Coral-Teal Swim) | Standalone ID $34; Bank $65; Slot 1 $5400-$57FF; emerging water bob + ripple ($6A/$7A) + mouth-open talk ($4E) |
+| `$34` | 52 | `Sprite_RiverZora` | `$02` | `!Sub_RiverZora_JadeWalk` | `Any` | Any | River Zora (Swamp Jade Walk) | Standalone ID $34; Bank $65; Slot 1 $5400-$57FF; Swamp Jade & Ruby SP-6 Preset 1 |
+| `$34` | 52 | `Sprite_RiverZora` | `$03` | `!Sub_RiverZora_JadeSwim` | `Any` | Any | River Zora (Swamp Jade Swim) | Standalone ID $34; Bank $65; Slot 1 $5400-$57FF; Swamp Jade & Ruby SP-6 Preset 1 |
+| `$34` | 52 | `Sprite_RiverZora` | `$04` | `!Sub_RiverZora_CobaltWalk` | `Any` | Any | River Zora (Cobalt Walk) | Standalone ID $34; Bank $65; Slot 1 $5400-$57FF; Deep Cobalt & Copper-Amber SP-6 Preset 2 |
+| `$34` | 52 | `Sprite_RiverZora` | `$05` | `!Sub_RiverZora_CobaltSwim` | `Any` | Any | River Zora (Cobalt Swim) | Standalone ID $34; Bank $65; Slot 1 $5400-$57FF; Deep Cobalt & Copper-Amber SP-6 Preset 2 |
 | `$39` | 57 | `Sprite_ZoraBaby` | `$00` | — | `Any` | Any | Zora Baby | Vanilla $39 hook; pulls D4 switches and becomes follower $09 |
 | `$46` | 70 | `Sprite_GanonBall` | `$00` | `!Sub_GanonBall_Orb` | `UW` | Room $0000 | Ganon Ball (Energy Volley) | Volley orb spawned by Ganondorf; SprMiscA tracks rally count |
 | `$46` | 70 | `Sprite_GanonBall` | `$01` | `!Sub_GanonBall_Bat` | `UW` | Room $0000 | Ganon Ball (Fire Bat) | Spawned by ganondorf_magic.asm; do not hand-place |
@@ -140,9 +147,7 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$00` | `!Sub_DekuScrub_Withering` | `Any` | Any | Deku Scrub (Withering) | Slot 0 $A6/$BE/$B0; OW $2E overrides to Butler peacetime and OW $2F to Princess peacetime |
 | `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$01` | `!Sub_DekuScrub_Butler` | `Any` | Any | Deku Butler | Tail Palace servant; despawns after D2 crystal ($7EF37A & $10) |
 | `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$02` | `!Sub_DekuScrub_Princess` | `Any` | Any | Deku Princess | Tail Palace royalty; despawns after D2 crystal ($7EF37A & $10) |
-| `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$03` | `!Sub_DekuScrub_King` | `Any` | Any | Deku King (MM Royal) | Slot 1 Pack mm_deku_cast ($5400-$57FF); 24x32 SP-6 monarch; auto-assigned on SW $A8 court |
-| `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$04` | `!Sub_DekuScrub_PalaceGuard` | `Any` | Any | Deku Palace Guard | Slot 1 Pack mm_deku_cast ($5400-$57FF); 16x24 SP-6 sentinel; auto-assigned on SW $A8 / OW $2F |
-| `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$05` | `!Sub_DekuScrub_SwampExplorer` | `Any` | Any | Swamp Explorer Scrub | Slot 1 Pack mm_deku_cast ($5400-$57FF); 16x24 SP-6 swamp traveler; auto-assigned on SW $A8 |
+| `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$03` | `!Sub_DekuScrub_King` | `Any` | Any | Deku King (MM Royal) | Slot 1 Pack mm_deku_cast ($5400-$57FF); 24x32 SP-6 monarch; auto-assigned on SW $A8/$A9 court |
 | `$A2` | 162 | `Sprite_Octoboss` | `$00` | — | `Any` | Any | Octoboss | Overrides vanilla $A2; drops Quake Medallion if defeated without $7EF349 |
 | `$A3` | 163 | `Sprite_Minecart` | `*` | — | `UW` | Any | Minecart (Route Index) | Parameterized subtype = MinecartTrackData route index (NOT character subtype); persists via !MinecartTrackCache |
 | `$A4` | 164 | `Sprite_PolsVoice` | `$00` | — | `UW` | Any | Pols Voice | Relocated to Bank $35 tail |
@@ -267,6 +272,12 @@ Defined automatically in `Sprites/sprite_registry_ids.asm` (included at the top 
 | `!Sub_Wayward_Anju` | `$06` | `$30` (`Sprite_WaywardVillager`) | Anju (Cucco Keeper) | LW / OW $23 |
 | `!Sub_Wayward_SweetGranny` | `$0B` | `$30` (`Sprite_WaywardVillager`) | Sweet Granny (Village Elder) | LW / OW $23 |
 | `!Sub_Wayward_WiseElder` | `$0F` | `$30` (`Sprite_WaywardVillager`) | Wise Staff Elder | Any / Room $119 |
+| `!Sub_RiverZora_Walk` | `$00` | `$34` (`Sprite_RiverZora`) | River Zora (Coral-Teal Walk) | Any |
+| `!Sub_RiverZora_Swim` | `$01` | `$34` (`Sprite_RiverZora`) | River Zora (Coral-Teal Swim) | Any |
+| `!Sub_RiverZora_JadeWalk` | `$02` | `$34` (`Sprite_RiverZora`) | River Zora (Swamp Jade Walk) | Any |
+| `!Sub_RiverZora_JadeSwim` | `$03` | `$34` (`Sprite_RiverZora`) | River Zora (Swamp Jade Swim) | Any |
+| `!Sub_RiverZora_CobaltWalk` | `$04` | `$34` (`Sprite_RiverZora`) | River Zora (Cobalt Walk) | Any |
+| `!Sub_RiverZora_CobaltSwim` | `$05` | `$34` (`Sprite_RiverZora`) | River Zora (Cobalt Swim) | Any |
 | `!Sub_GanonBall_Orb` | `$00` | `$46` (`Sprite_GanonBall`) | Ganon Ball (Energy Volley) | UW / Room $0000 |
 | `!Sub_GanonBall_Bat` | `$01` | `$46` (`Sprite_GanonBall`) | Ganon Ball (Fire Bat) | UW / Room $0000 |
 | `!Sub_Farore_Default` | `$00` | `$73` (`Sprite_Farore`) | Farore (Oracle of Secrets) | LW / Overworld |
@@ -288,8 +299,6 @@ Defined automatically in `Sprites/sprite_registry_ids.asm` (included at the top 
 | `!Sub_DekuScrub_Butler` | `$01` | `$A0` (`Sprite_DekuScrubNPCs`) | Deku Butler | Any |
 | `!Sub_DekuScrub_Princess` | `$02` | `$A0` (`Sprite_DekuScrubNPCs`) | Deku Princess | Any |
 | `!Sub_DekuScrub_King` | `$03` | `$A0` (`Sprite_DekuScrubNPCs`) | Deku King (MM Royal) | Any |
-| `!Sub_DekuScrub_PalaceGuard` | `$04` | `$A0` (`Sprite_DekuScrubNPCs`) | Deku Palace Guard | Any |
-| `!Sub_DekuScrub_SwampExplorer` | `$05` | `$A0` (`Sprite_DekuScrubNPCs`) | Swamp Explorer Scrub | Any |
 | `!Sub_Wolfos_Auto` | `$00` | `$A9` (`Sprite_Wolfos`) | Wolfos (Auto-Detect) | Any |
 | `!Sub_Wolfos_IceRoving` | `$01` | `$A9` (`Sprite_Wolfos`) | Wolfos (Ice Roving) | Any |
 | `!Sub_Wolfos_IceAlpha` | `$02` | `$A9` (`Sprite_Wolfos`) | Wolfos (Alpha Ice Mini-Boss) | Any |

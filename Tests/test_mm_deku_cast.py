@@ -1,29 +1,36 @@
 #!/usr/bin/env python3
-"""Compiled 65816 LakeSnes CPU + asset contract suite for MM Deku Royal Cast (Lane B Option 1).
+"""Compiled 65816 LakeSnes CPU + asset contract suite for MM Deku King & River Zora Cast (Lane B).
 
 Verifies:
   1. Art & Yaze manifest contract (`build_mm_deku_cast_art.py --check`, exact 2048 B Slot 1 sheet).
-  2. Standalone Asar compilation of `deku_scrub.asm` + `mm_deku_cast.asm` strictly in Bank `$65`
-     (`$658000-$65FFFF`), 0 bytes in Banks `$2B/$30/$31/$32/$64/$66/$67` from `mm_deku_cast.asm`.
+  2. Standalone Asar compilation of `deku_scrub.asm` hook + `mm_deku_cast.asm` (`$A0 sub $03`
+     MM Deku King + `$34 sub $00-$05` Animated River Zora NPC) strictly in Bank `$65`
+     (`$658000-$65FFFF`), 0 bytes in Banks `$2B/$30/$31/$32/$64/$66/$67` from `mm_deku_cast.asm`,
+     plus valid `$34` `%Set_Sprite_Properties` pointers & harmless/impervious flags.
   3. Non-mirroring Bank `$65` DBR safety (`dbr = 0x65` on entry -> 0 invalid Bank `$65` WRAM/IO writes,
-     caller DBR preserved cleanly on RTL across all 4 entrypoints).
+     caller DBR preserved cleanly on RTL across all entrypoints).
   4. Native `$A0` Subtypes `0..2` & Sheet `0x33` preservation (`OW $2D/$2E/$2F` Withering/Butler/Princess
      never redirected to Slot 1 or `MmDeku_VramState`).
-  5. Overworld Subtype Resolution (`MMDekuCast_ResolveOwSubtype_Long`):
-     - Live `SW $A8` `(15,15)->3`, `(6,25)->4`, `(18,21)->5`
-     - Staged `SW $A9` `(41,17)->3` (Wide 64x32 `$03FF` X mask!), `(28,17)->4`, `(16,17)->5`, `OW $2F (19,10)->4`
+  5. Overworld Subtype Resolution (`MMDekuCast_ResolveOwSubtype_Long` & `RiverZora_Prep_Long`):
+     - `$A0` King court coords: live `SW $A8 (15,15)->3`, staged `SW $A9 (41,17)->3` (Wide 64x32 `$03FF` X)
+     - `$34` River Zora water/shore coords: `SW $A8 (28,17)->0`, `OW $2E (30,28)->3`,
+       `OW $2E (27,26)->2`, `OW $2F (1,29)->5`, `OW $2F (4,26)->4`
      - Leaves indoors (`$1B=1`) and explicit non-zero `SprSubtype` untouched.
   6. 8-Stage Slot-1 (`$5400-$57FF`) NMI Streamer (`MmDeku_NmiUpload`):
      - Transfers exact 2048 bytes (`8 x 256 B`) matching `mm_deku_cast.4bpp`
      - Zero writes at or above VRAM `$5800` (Deku Flower `$77` & Deku Baba `$86` untouched)
      - Mutual exclusion clears `HylianGuard_VramState`, `WaywardNpc_VramState`, `GoronCast_VramState`
-     - Preserves/restores `$4304 = #$7E`, `$4302 = $0ADC`, `A, X, Y, P, DBR`.
+     - Preserves/restores `$4304 = #$7E`, `$4302 = $0ADC`, `A, X, Y, P, DBR` (including `M=16/X=16`).
   7. OAM geometry & behavior under LakeSnes 65816 execution:
-     - Deku King (`$03`): invisible while `MmDeku_VramState != 1`; when `$01`, emits 7 OAM slots
+     - MM Deku King (`$A0 sub $03`): invisible while `MmDeku_VramState != 1`; when `$01`, emits 7 OAM slots
        (`2x16x16` + `4x8x8` + `1x16x16` shadow CHR `$6C`), toggles F0/F1 tiles & R H-flip `$6D`
-     - Palace Guard (`$04`) & Swamp Explorer (`$05`): emit 4 OAM slots across R/L/D/U & F0/F1 stride,
-       halt/face Link within 36 px, bounce cleanly off wall collision, trigger `$01B9/$01BA/$00AD`
-     - SP-6 15-color Day/Night palette sync (`LoadDayNightPaletteEffect` at `$01C2..$01DE` + `PAL_SPR6A+2`)
+     - Animated River Zora (`$34 sub $00-$05`):
+       * Land Walkers (`$00/$02/$04`): emit 4 OAM slots across Front (`$44`), Back (`$48`),
+         Side L/R (`$4A`, `$2D`/`$6D`) + F0/F1 stride + Shadow `$6C`, trigger Mouth-Open Talk (`$46`) on talk!
+       * Water Swimmers (`$01/$03/$05`): emit 3 OAM slots (`$4C` closed / `$4E` splash/talk + `$6A/$6B`
+         <-> `$7A/$7B` 2-frame water ripple ring with head priority first!), reverse safely at collision!
+       * 3 Custom SP-6 Day/Night palette presets (`Coral-Teal Preset 0`, `Swamp Jade Preset 1`,
+         `Cobalt River Preset 2`) routed via `LoadDayNightPaletteEffect` at `$01C2..$01DE` without ping-pong!
   8. Staged swamp proposal safety guards (`_refuse_if_unsafe_target` rejects live `.yazeproj` & `Roms/`).
 """
 from __future__ import annotations
@@ -78,7 +85,9 @@ SPR_SUB = 0x7E0E30
 SPR_NBROAM = 0x7E0E40
 SPR_GFX = 0x7E0E60
 SPR_COLL = 0x7E0E70
+SPR_MISCD = 0x7E0E90
 SPR_DEFL = 0x7E0EA0
+SPR_MISCE = 0x7E0EB0
 
 PAL_SPR6A = 0x7EC6C0
 TIME_HOUR = 0x7E0300  # arbitrary test location bound to TimeState.Hours
@@ -89,6 +98,7 @@ LAST_IND = 0x7F57B9
 PAL_SYNCED = 0x7F57BA
 PAL_IND = 0x7F57BB
 PAL_HOUR = 0x7F57BC
+PAL_PRESET = 0x7F57BD
 
 GORON_VRAM = 0x7F57B1
 GUARD_VRAM = 0x7F57D8
@@ -411,7 +421,11 @@ SprSubtype = $0E30
 SprNbrOAM = $0E40
 SprGfxProps = $0E60
 SprCollision = $0E70
+SprMiscD = $0E90
 SprDefl = $0EA0
+SprMiscE = $0EB0
+
+Sprite_RiverZora = $34
 
 !HYLIAN_GUARD_WRAM_DEFINED = 1
 HylianGuard_VramState = ${GUARD_VRAM:06X}
@@ -433,8 +447,10 @@ Sprite_MoveLong = $1D808C
 Sprite_CheckTileCollision = $06E496
 Sprite_ShowSolicitedMessageIfPlayerFacing = $05E1A7
 LoadDayNightPaletteEffect = $09F000
+NewMainSprFunction = $06FFF8
+NewSprPrepFunction = $068EB9
 
-; deku_scrub.asm helper labels not exercised by Subtypes 3-5
+; deku_scrub.asm helper labels not exercised by Subtype $03
 Sprite_ShowMessageFromPlayerContact = $06E100
 Sprite_Get_16_bit_Coords = $0684BD
 DekuScrub_DespawnIfCrystal = $06F000
@@ -443,9 +459,21 @@ LinkState_Deku = $03
 org $008000
   NOP
 
+incsrc "{ROOT.as_posix()}/Core/sprite_macros.asm"
+
+org $308000
+NewSprRoutinesLong:
+  fillbyte $00
+  fill $2FD
+NewSprPrepRoutinesLong:
+  fillbyte $00
+  fill $2FD
+TableEndBank30:
+
 org $318000
   ; Minimal deku_scrub hook wrapper exercising identical guard/branch logic to deku_scrub.asm:93-120
   incsrc "{ROOT.as_posix()}/Sprites/NPCs/mm_deku_cast.asm"
+EndBank31:
 
 TestDekuScrub_Prep:
 {{
@@ -541,18 +569,31 @@ class TestMmDekuCast(unittest.TestCase):
         b_end = self.labels["MmDekuCast_BankEnd"]
         self.assertGreaterEqual(b_start, 0x658000)
         self.assertLessEqual(b_end, 0x660000)
+        self.assertEqual(self.labels["EndBank31"], 0x318000, "mm_deku_cast.asm leaked bytes outside Bank $65!")
+        self.assertEqual(self.labels["TableEndBank30"], 0x3085FA, "Set_Sprite_Properties grew Bank $30 tables!")
+
+        # Verify Sprite_RiverZora ($34) pointers cleanly land in Bank $65
+        prep_ptr_pc = lorom_pc(self.labels["NewSprPrepRoutinesLong"] + 0x34 * 3)
+        main_ptr_pc = lorom_pc(self.labels["NewSprRoutinesLong"] + 0x34 * 3)
+        prep_ptr = int.from_bytes(self.rom[prep_ptr_pc : prep_ptr_pc + 3], "little")
+        main_ptr = int.from_bytes(self.rom[main_ptr_pc : main_ptr_pc + 3], "little")
+        self.assertEqual(prep_ptr, self.labels["RiverZora_Prep_Long"])
+        self.assertEqual(main_ptr, self.labels["RiverZora_Long"])
+
         # Zero bytes emitted into sibling banks $2B, $64, $66, $67
         for bank in (0x2B, 0x64, 0x66, 0x67):
             pc0 = bank * 0x8000
             self.assertEqual(sum(self.rom[pc0 : pc0 + 0x8000]), 0, f"Unexpected bytes in Bank ${bank:02X}")
 
-        # Verify ASM palette words match yaze_4bpp_kit mm_deku_cast C1..C15 bit-exact
-        pal_pc = lorom_pc(self.labels["MMDeku_PalData"])
-        asm_words = [
-            self.rom[pal_pc + i * 2] | (self.rom[pal_pc + i * 2 + 1] << 8)
-            for i in range(15)
-        ]
-        self.assertEqual(tuple(asm_words), kit.BUILTIN_PALETTES_BGR555["mm_deku_cast"][1:16])
+        # Verify all 3 ASM SP-6 palette presets match yaze_4bpp_kit C1..C15 bit-exact
+        pal_pc = lorom_pc(self.labels["MMDeku_PalPresets"])
+        for idx, pkey in enumerate(("mm_deku_cast", "mm_deku_cast_zora_jade", "mm_deku_cast_zora_cobalt")):
+            base = pal_pc + idx * 30
+            asm_words = [
+                self.rom[base + i * 2] | (self.rom[base + i * 2 + 1] << 8)
+                for i in range(15)
+            ]
+            self.assertEqual(tuple(asm_words), kit.BUILTIN_PALETTES_BGR555[pkey][1:16], pkey)
 
     def test_02_subtypes_0_to_2_and_native_ow_untouched(self) -> None:
         for area, tx, ty, sub in (
@@ -580,19 +621,16 @@ class TestMmDekuCast(unittest.TestCase):
                     h.close()
 
     def test_03_ow_subtype_selector_including_wide_a8(self) -> None:
+        # 1. Deku King ($A0) Overworld selector
         cases = (
             (0xA8, 0, 15 * 16, 2800, 0, 3),        # Live SW $A8 King
-            (0xA8, 0, 6 * 16, 2960, 0, 4),         # Live SW $A8 Guard
-            (0xA8, 0, 18 * 16, 2896, 0, 5),        # Live SW $A8 Explorer
             (0xA8, 0, 41 * 16, 2832, 0, 3),        # Staged SW $A9 King (tx=41 > 31 wide mask!)
-            (0xA8, 0, 28 * 16, 2832, 0, 4),        # Staged SW $A8 Guard
-            (0xA8, 0, 16 * 16, 2832, 0, 5),        # Staged SW $A8 Explorer
-            (0x2F, 0, 3584 + 19 * 16, 2720, 0, 4), # Staged OW $2F Guard
+            (0xA8, 0, 28 * 16, 2832, 0, 0),        # Non-King $A0 coord left 0 (no Guard override)
             (0xA8, 1, 15 * 16, 2800, 0, 0),        # Indoors stays 0
             (0xA8, 0, 15 * 16, 2800, 2, 2),        # Explicit subtype preserved
         )
         for area, ind, wx, wy, start_sub, exp_sub in cases:
-            with self.subTest(area=hex(area), ind=ind, wx=wx, wy=wy):
+            with self.subTest(actor="deku", area=hex(area), ind=ind, wx=wx, wy=wy):
                 h = self._harness()
                 try:
                     h.put(AREA_IDX, area)
@@ -600,6 +638,29 @@ class TestMmDekuCast(unittest.TestCase):
                     h.put(SPR_SUB + 3, start_sub)
                     h.set_spr_pos(wx, wy, 3)
                     h.call_jsl("MMDekuCast_ResolveOwSubtype_Long", x=3, dbr=0x65)
+                    self.assertEqual(h.get(SPR_SUB + 3), exp_sub)
+                finally:
+                    h.close()
+
+        # 2. River Zora ($34) Overworld water/shore subtype & clan preset selector
+        zora_cases = (
+            (0xA8, 0, 28 * 16, 2832, 0, 0),            # SW $A8 Coral-Teal Walker
+            (0x2E, 0, 3072 + 30 * 16, 2560 + 28 * 16, 0, 3),  # OW $2E Jade Swimmer
+            (0x2E, 0, 3072 + 27 * 16, 2560 + 26 * 16, 0, 2),  # OW $2E Jade Walker
+            (0x2F, 0, 3584 +  1 * 16, 2560 + 29 * 16, 0, 5),  # OW $2F Cobalt Swimmer
+            (0x2F, 0, 3584 +  4 * 16, 2560 + 26 * 16, 0, 4),  # OW $2F Cobalt Walker
+            (0x2E, 1, 3072 + 30 * 16, 2560 + 28 * 16, 0, 0),  # Indoors stays 0
+            (0x2E, 0, 3072 + 30 * 16, 2560 + 28 * 16, 1, 1),  # Explicit subtype preserved
+        )
+        for area, ind, wx, wy, start_sub, exp_sub in zora_cases:
+            with self.subTest(actor="river_zora", area=hex(area), ind=ind, wx=wx, wy=wy):
+                h = self._harness()
+                try:
+                    h.put(AREA_IDX, area)
+                    h.put(INDOORS, ind)
+                    h.put(SPR_SUB + 3, start_sub)
+                    h.set_spr_pos(wx, wy, 3)
+                    h.call_jsl("RiverZora_Prep_Long", x=3, dbr=0x65)
                     self.assertEqual(h.get(SPR_SUB + 3), exp_sub)
                 finally:
                     h.close()
@@ -693,10 +754,10 @@ class TestMmDekuCast(unittest.TestCase):
         finally:
             h.close()
 
-    def test_05_king_guard_explorer_oam_and_daynight_palette(self) -> None:
+    def test_05_king_and_river_zora_states_oam_and_palettes(self) -> None:
         h = self._harness()
         try:
-            # --- 1. King ($03): gated while VramState != 1 ---
+            # --- 1. MM Deku King ($A0 sub $03): gated while VramState != 1 ---
             h.put(AREA_IDX, 0xA8)
             h.set_spr_pos(120, 100, 3)
             h.put(SPR_SUB + 3, 0x03)
@@ -704,9 +765,10 @@ class TestMmDekuCast(unittest.TestCase):
             self.assertEqual(h.get(SPR_NBROAM + 3), 0x87)
             self.assertEqual(h.get(SPR_GFX + 3), 0xCD)
 
-            # First frame before NMI finishes: draws 0 tiles (OAM cleared) + syncs 15 SP-6 colors!
+            # First frame before NMI finishes: draws 0 tiles + syncs 15 SP-6 Preset 0 colors!
             h.call_jsl("TestDekuScrub_Long", x=3, dbr=0x65)
             self.assertEqual(h.get(VRAM_STATE), 0x80)
+            self.assertEqual(h.get(PAL_PRESET), 0x00)
             self.assertEqual(len(h.pal_writes), 15)
             self.assertEqual([x for x, _ in h.pal_writes], [0x01C2 + i * 2 for i in range(15)])
             self.assertEqual([c for _, c in h.pal_writes], list(kit.BUILTIN_PALETTES_BGR555["mm_deku_cast"][1:16]))
@@ -716,7 +778,7 @@ class TestMmDekuCast(unittest.TestCase):
             h.pal_writes.clear()
             h.put(VRAM_STATE, 0x01)
             h.face_dir = 2  # Down -> normal $2D
-            h.put(FRAME_CTR, 0x00)  # Frame 0
+            h.put(FRAME_CTR, 0x00)
             h.call_jsl("TestDekuScrub_Long", x=3, dbr=0x65)
             self.assertEqual(len(h.pal_writes), 0)
             oam_f0 = h.read_oam(7)
@@ -727,8 +789,8 @@ class TestMmDekuCast(unittest.TestCase):
             # Hour changes -> triggers Day/Night SP-6 resync; idle frame F1 (SprTimerA=0, $1A=$20)
             h.put(TIME_HOUR, 18)
             h.put(SPR_TMRA + 3, 0x00)
-            h.put(FRAME_CTR, 0x20)  # ($1A >> 5) & 1 == 1 -> Main sets SprFrame=1; next Draw renders F1
-            h.face_dir = 0          # Right -> H-flip $6D
+            h.put(FRAME_CTR, 0x20)
+            h.face_dir = 0  # Right -> H-flip $6D
             h.call_jsl("TestDekuScrub_Long", x=3, dbr=0x65)
             self.assertEqual(len(h.pal_writes), 15)
             h.pal_writes.clear()
@@ -742,38 +804,138 @@ class TestMmDekuCast(unittest.TestCase):
             h.call_jsl("TestDekuScrub_Long", x=3, dbr=0x65)
             self.assertIn(0x01B9, h.msg_log)
 
-            # --- 2. Palace Guard ($04) & Explorer ($05) ---
-            for sub, exp_msg, dirs_expected in (
-                (4, 0x01BA, {0: (0x48, 0x6D), 1: (0x48, 0x2D), 2: (0x44, 0x2D), 3: (0x46, 0x2D)}),
-                (5, 0x00AD, {0: (0x4E, 0x6D), 1: (0x4E, 0x2D), 2: (0x4A, 0x2D), 3: (0x4C, 0x2D)}),
+            # --- 2. Animated River Zora Land Walkers ($34 sub $00 Coral, $02 Jade, $04 Cobalt) ---
+            h.put(INDOORS, 1)  # verify explicit subtypes without OW coord table collision
+            for sub, exp_preset, pal_key, exp_msg in (
+                (0x00, 0, "mm_deku_cast", 0x01A4),
+                (0x02, 1, "mm_deku_cast_zora_jade", 0x01A6),
+                (0x04, 2, "mm_deku_cast_zora_cobalt", 0x01A6),
             ):
-                h.put(SPR_SUB + 3, sub)
-                h.call_jsl("TestDekuScrub_Prep", x=3, dbr=0x65)
-                self.assertEqual(h.get(SPR_NBROAM + 3), 0x84)
-                h.set_spr_pos(120, 100, 3)
-                h.put16(LINK_X, 128)
-                h.put16(LINK_Y, 104)  # close -> faces player!
-                h.msg_log.clear()
-                h.talk_accept = True
-                for d, (exp_top, exp_prop) in dirs_expected.items():
-                    h.face_dir = d
-                    h.call_jsl("TestDekuScrub_Long", x=3, dbr=0x65)
-                    h.call_jsl("TestDekuScrub_Long", x=3, dbr=0x65)
-                    tiles = h.read_oam(4)
-                    self.assertEqual(tiles[0][2], exp_top)
-                    self.assertEqual(tiles[0][3], exp_prop)
-                    self.assertEqual(tiles[3][2], 0x6C)  # shadow
-                self.assertIn(exp_msg, h.msg_log)
+                with self.subTest(zora_walk_sub=sub):
+                    h.put(0x7E00A0, 0x20 + sub)  # distinct UW room per test
+                    h.put(PAL_SYNCED, 0xFF)
+                    h.pal_writes.clear()
+                    h.msg_log.clear()
+                    h.talk_accept = False
+                    h.tile_blocked = False
+                    h.put(SPR_SUB + 3, sub)
+                    h.set_spr_pos(120, 100, 3)
+                    h.call_jsl("RiverZora_Prep_Long", x=3, dbr=0x65)
+                    self.assertEqual(h.get(SPR_NBROAM + 3), 0x84)
+                    self.assertEqual(h.get(SPR_MISCD + 3), 0)
 
-                # Collision safety while patrolling far from player
-                h.put16(LINK_X, 400)
-                h.put16(LINK_Y, 400)
-                h.put(SPR_TMRA + 3, 0)
-                h.put(SPR_ACT + 3, 0)
-                h.tile_blocked = True
-                h.call_jsl("TestDekuScrub_Long", x=3, dbr=0x65)
-                self.assertEqual(h.get(SPR_ACT + 3), 0)
-                self.assertEqual(h.get(SPR_XSPD + 3), 0)
+                    # First frame on new area kicks Slot-1 VRAM ($80) and syncs 15 SP-6 colors before OAM draw
+                    h.put16(LINK_X, 128)
+                    h.put16(LINK_Y, 104)
+                    h.call_jsl("RiverZora_Long", x=3, dbr=0x65)
+                    self.assertEqual(h.get(VRAM_STATE), 0x80)
+                    self.assertEqual(h.get(PAL_PRESET), exp_preset)
+                    self.assertEqual([c for _, c in h.pal_writes], list(kit.BUILTIN_PALETTES_BGR555[pal_key][1:16]))
+                    h.put(VRAM_STATE, 0x01)
+
+                    # Proximity faces Link across Right ($4A/$6D), Left ($4A/$2D), Down/Front ($44/$2D), Up/Back ($48/$2D)
+                    for d, exp_top, exp_prop, exp_bl, exp_br in (
+                        (0, 0x4A, 0x6D, 0x68, 0x69),  # Side Right (H-flipped)
+                        (1, 0x4A, 0x2D, 0x68, 0x69),  # Side Left
+                        (2, 0x44, 0x2D, 0x64, 0x65),  # Front Walk F0
+                        (3, 0x48, 0x2D, 0x66, 0x67),  # Back Walk F0
+                    ):
+                        h.face_dir = d
+                        h.call_jsl("RiverZora_Long", x=3, dbr=0x65)
+                        h.call_jsl("RiverZora_Long", x=3, dbr=0x65)
+                        tiles = h.read_oam(4)
+                        self.assertEqual(tiles[0][2], exp_top)
+                        self.assertEqual(tiles[0][3], exp_prop)
+                        self.assertEqual((tiles[1][2], tiles[2][2]), (exp_bl, exp_br))
+                        self.assertEqual(tiles[3][2], 0x6C)  # Ground shadow
+
+                    # Trigger Mouth-Open Talk ($46) burst when Link speaks
+                    h.talk_accept = True
+                    h.face_dir = 2
+                    h.put(FRAME_CTR, 0x04)  # $1A & $0C != 0 -> open mouth active!
+                    h.call_jsl("RiverZora_Long", x=3, dbr=0x65)
+                    self.assertIn(exp_msg, h.msg_log)
+                    self.assertGreater(h.get(SPR_MISCE + 3), 0)
+                    h.call_jsl("RiverZora_Long", x=3, dbr=0x65)
+                    talk_tiles = h.read_oam(4)
+                    self.assertEqual(talk_tiles[0][2], 0x46)  # Mouth-Open Talk!
+
+                    # Patrol stride F1 & collision halt when far from Link
+                    h.talk_accept = False
+                    h.put(SPR_MISCE + 3, 0)
+                    h.put16(LINK_X, 400)
+                    h.put16(LINK_Y, 400)
+                    h.put(SPR_ACT + 3, 1)
+                    h.put(SPR_MISCC + 3, 2)   # Down walk
+                    h.put(FRAME_CTR, 0x08)    # ($1A >> 3) & 1 == 1
+                    h.call_jsl("RiverZora_Long", x=3, dbr=0x65)  # sets SprFrame=1
+                    h.call_jsl("RiverZora_Long", x=3, dbr=0x65)  # draws Front F1 ($6D leg swap)
+                    walk_f1 = h.read_oam(4)
+                    self.assertEqual(walk_f1[0][2], 0x44)
+                    self.assertEqual(walk_f1[1][3], 0x6D)  # H-flipped bottom stride F1!
+                    h.tile_blocked = True
+                    h.call_jsl("RiverZora_Long", x=3, dbr=0x65)
+                    self.assertEqual(h.get(SPR_ACT + 3), 0)
+                    self.assertEqual(h.get(SPR_XSPD + 3), 0)
+
+            # --- 3. Animated River Zora Water Swimmers ($34 sub $01/$03/$05) ---
+            for sub, exp_preset, exp_msg in ((0x01, 0, 0x01A5), (0x03, 1, 0x01A6), (0x05, 2, 0x01A6)):
+                with self.subTest(zora_swim_sub=sub):
+                    h.put(0x7E00A0, 0x40 + sub)  # distinct UW room per test
+                    h.put(PAL_SYNCED, 0xFF)
+                    h.pal_writes.clear()
+                    h.msg_log.clear()
+                    h.tile_blocked = False
+                    h.put(SPR_SUB + 3, sub)
+                    h.set_spr_pos(160, 120, 3)
+                    h.call_jsl("RiverZora_Prep_Long", x=3, dbr=0x65)
+                    self.assertEqual(h.get(SPR_NBROAM + 3), 0x83)
+                    self.assertEqual(h.get(SPR_MISCD + 3), 1)
+
+                    # Frame 0 closed swim head ($4C) + ripple F0 ($6A/$6B), 3 OAM slots total (no ground shadow)
+                    h.talk_accept = False
+                    h.put(FRAME_CTR, 0x00)
+                    h.put16(LINK_X, 160)
+                    h.put16(LINK_Y, 124)
+                    h.call_jsl("RiverZora_Long", x=3, dbr=0x65)
+                    self.assertEqual(h.get(VRAM_STATE), 0x80)
+                    h.put(VRAM_STATE, 0x01)
+                    h.call_jsl("RiverZora_Long", x=3, dbr=0x65)
+                    sw0 = h.read_oam(3)
+                    self.assertEqual([t[2] for t in sw0], [0x4C, 0x6A, 0x6B])
+                    self.assertEqual([t[3] for t in sw0], [0x2D, 0x2D, 0x2D])
+
+                    # Periodic splash / ripple F1 ($7A/$7B) + Mouth-Open Talk ($4E) when spoken to
+                    h.put(FRAME_CTR, 0x10)  # ripple F1
+                    h.talk_accept = True
+                    h.call_jsl("RiverZora_Long", x=3, dbr=0x65)
+                    self.assertIn(exp_msg, h.msg_log)
+                    h.put(FRAME_CTR, 0x14)  # ripple F1 + $1A&$0C!=0 -> Mouth-Open Swim!
+                    h.call_jsl("RiverZora_Long", x=3, dbr=0x65)
+                    sw1 = h.read_oam(3)
+                    self.assertEqual([t[2] for t in sw1], [0x4E, 0x7A, 0x7B])
+
+            # --- 4. Verify NO SP-6 preset ping-pong when King (Preset 0) & Jade Zora (Preset 1) coexist ---
+            h.put(INDOORS, 0)
+            h.put(AREA_IDX, 0xA8)
+            h.put(PAL_SYNCED, 0xFF)
+            h.put(SPR_SUB + 3, 0x03)
+            h.call_jsl("TestDekuScrub_Prep", x=3, dbr=0x65)
+            h.call_jsl("TestDekuScrub_Long", x=3, dbr=0x65)
+            self.assertEqual(h.get(PAL_PRESET), 0)
+            # Jade Zora promotes Preset 0 -> 1 once
+            h.pal_writes.clear()
+            h.put(SPR_SUB + 3, 0x02)
+            h.call_jsl("RiverZora_Prep_Long", x=3, dbr=0x65)
+            h.call_jsl("RiverZora_Long", x=3, dbr=0x65)
+            self.assertEqual(h.get(PAL_PRESET), 1)
+            self.assertEqual(len(h.pal_writes), 15)
+            # Next frame Deku King does NOT stomp Preset 1 back to 0!
+            h.pal_writes.clear()
+            h.put(SPR_SUB + 3, 0x03)
+            h.call_jsl("TestDekuScrub_Long", x=3, dbr=0x65)
+            self.assertEqual(h.get(PAL_PRESET), 1)
+            self.assertEqual(len(h.pal_writes), 0)
         finally:
             h.close()
 

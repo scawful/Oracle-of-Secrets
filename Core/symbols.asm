@@ -323,7 +323,8 @@ MmDeku_LastInd             = $7F57B9 ; cached $00 (OW) or $80|($A1&1) (UW)
 MmDeku_PalSynced           = $7F57BA ; cached room/area low byte synced to PAL_SPR6A+2..+30
 MmDeku_PalInd              = $7F57BB ; cached $00/$80|($A1&1) for SP-6 sync
 MmDeku_PalHour             = $7F57BC ; cached TimeState.Hours ($FF=force resync)
-assert MmDeku_PalHour < $7F57D8, "MM Deku transient WRAM collided with HylianGuard_* ($7F57D8)"
+MmDeku_PalPreset           = $7F57BD ; active SP-6 preset (0=Coral-Teal/King, 1=Jade, 2=Cobalt)
+assert MmDeku_PalPreset < $7F57D8, "MM Deku transient WRAM collided with HylianGuard_* ($7F57D8)"
 !HYLIAN_GUARD_WRAM_DEFINED = 1
 HylianGuard_VramState      = $7F57D8 ; 0=idle, $80..$87=8-stage NMI DMA, $01=live ($5400-$57FF)
 HylianGuard_LastArea       = $7F57D9 ; cached $8A (OW) or $A0 low byte (UW)

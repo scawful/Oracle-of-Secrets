@@ -1206,7 +1206,7 @@
     },
     {
       "id": "mm_deku_cast",
-      "label": "MM Deku Royal Cast ($A0 Sub 3-5: Deku King 24x32, Palace Guard, Swamp Explorer)",
+      "label": "MM Deku King ($A0 Sub 3) + Animated River Zora NPC ($34 Sub 0-5)",
       "compiled_4bpp": "Data/graphics/npcs/mm_deku_cast.4bpp",
       "compiled_extra": [],
       "editable_png": "Data/graphics/npcs/mm_deku_cast_editable.png",
@@ -1216,7 +1216,11 @@
       "generator_script": "Scripts/Generate/build_mm_deku_cast_art.py",
       "palette_spec": {
         "primary": "mm_deku_cast",
-        "label": "MM Deku Cast SP-6 (15-color Day/Night Synced, attr $2D / $6D H-flip)",
+        "secondary": {
+          "zora_jade": "mm_deku_cast_zora_jade",
+          "zora_cobalt": "mm_deku_cast_zora_cobalt"
+        },
+        "label": "MM Deku King + River Zora SP-6 (Coral-Teal Default + Swamp Jade + Cobalt River presets, attr $2D / $6D H-flip)",
         "editable_palette": false
       },
       "tile_layout": {
@@ -1229,24 +1233,24 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "primary",
-            "label": "Slot 1 CHR $40-$7F ($5400-$57FF): Deku King 24x32 (F0/F1) + Palace Guard + Swamp Explorer"
+            "label": "Slot 1 CHR $40-$7F ($5400-$57FF): MM Deku King 24x32 (F0/F1) + Animated River Zora NPC (Walk/Talk/Back/Side/Swim)"
           }
         ],
         "blocks": [
           { "name": "king_tl_f0", "src_offset": 0, "sheet_x": 0, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary" },
           { "name": "king_tr_scepter_f0_f1", "src_offset": 128, "sheet_x": 16, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary" },
-          { "name": "guard_down_top", "src_offset": 256, "sheet_x": 32, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary" },
-          { "name": "guard_up_top", "src_offset": 384, "sheet_x": 48, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary" },
-          { "name": "guard_left_top", "src_offset": 512, "sheet_x": 64, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary" },
-          { "name": "explorer_down_top", "src_offset": 640, "sheet_x": 80, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary" },
-          { "name": "explorer_up_top", "src_offset": 768, "sheet_x": 96, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary" },
-          { "name": "explorer_left_top", "src_offset": 896, "sheet_x": 112, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary" },
+          { "name": "zora_front_top", "src_offset": 256, "sheet_x": 32, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary" },
+          { "name": "zora_talk_top", "src_offset": 384, "sheet_x": 48, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary" },
+          { "name": "zora_back_top", "src_offset": 512, "sheet_x": 64, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary" },
+          { "name": "zora_side_top", "src_offset": 640, "sheet_x": 80, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary" },
+          { "name": "zora_swim_closed", "src_offset": 768, "sheet_x": 96, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary" },
+          { "name": "zora_swim_talk", "src_offset": 896, "sheet_x": 112, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary" },
           { "name": "king_bl_f0", "src_offset": 1024, "sheet_x": 0, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary" },
           { "name": "king_br_scepter_f0_f1", "src_offset": 1152, "sheet_x": 16, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary" },
-          { "name": "guard_du_bot", "src_offset": 1280, "sheet_x": 32, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary" },
-          { "name": "guard_left_f0_f1_bot", "src_offset": 1408, "sheet_x": 48, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary" },
-          { "name": "explorer_du_bot", "src_offset": 1536, "sheet_x": 64, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary" },
-          { "name": "explorer_left_f0_f1_bot", "src_offset": 1664, "sheet_x": 80, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary" },
+          { "name": "zora_front_bot_f0_f1", "src_offset": 1280, "sheet_x": 32, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary" },
+          { "name": "zora_back_bot_f0_f1", "src_offset": 1408, "sheet_x": 48, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary" },
+          { "name": "zora_side_bot_f0_f1", "src_offset": 1536, "sheet_x": 64, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary" },
+          { "name": "zora_swim_ripple_f0_f1", "src_offset": 1664, "sheet_x": 80, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary" },
           { "name": "king_tl_f1_blink", "src_offset": 1792, "sheet_x": 96, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary" },
           { "name": "king_bl_f1_sway", "src_offset": 1920, "sheet_x": 112, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary" }
         ]

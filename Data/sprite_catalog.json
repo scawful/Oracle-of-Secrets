@@ -3,11 +3,11 @@
   "schema_version": 1,
   "generated_from": "Sprites/registry.csv",
   "summary": {
-    "base_sprite_ids": 62,
-    "total_entries": 164,
-    "multi_variant_ids": 38,
+    "base_sprite_ids": 63,
+    "total_entries": 168,
+    "multi_variant_ids": 39,
     "parameterized_ids": 3,
-    "subtype_constants": 117
+    "subtype_constants": 121
   },
   "sprites": {
     "$03": {
@@ -779,6 +779,91 @@
         }
       ]
     },
+    "$34": {
+      "id_hex": "$34",
+      "id_dec": 52,
+      "primary_name": "Sprite_RiverZora",
+      "asm_names": [
+        "Sprite_RiverZora"
+      ],
+      "yaze_label": "River Zora (6 variants: Coral-Teal Walk / Coral-Teal Swim / Swamp Jade Walk / ...)",
+      "group": "mm_deku_cast",
+      "paths": [
+        "Sprites/NPCs/mm_deku_cast.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_RiverZora",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "River Zora (Coral-Teal Walk)",
+          "subtype_const": "!Sub_RiverZora_Walk",
+          "notes": "Animated River Zora NPC land walker/speaker (4-way Walk + Mouth-Open Talk; Coral-Teal SP-6 Preset 0)",
+          "placement_notes": "Standalone ID $34 (0 OW/0 UW vanilla); Bank $65; Slot 1 $5400-$57FF; Coral-Teal unified SP-6 (Deku King compatible); auto-swims on water tiles"
+        },
+        {
+          "name": "Sprite_RiverZora",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "River Zora (Coral-Teal Swim)",
+          "subtype_const": "!Sub_RiverZora_Swim",
+          "notes": "Animated River Zora NPC swimmer (Swim + 2-frame ripple + Mouth-Open Talk; Coral-Teal SP-6 Preset 0)",
+          "placement_notes": "Standalone ID $34; Bank $65; Slot 1 $5400-$57FF; emerging water bob + ripple ($6A/$7A) + mouth-open talk ($4E)"
+        },
+        {
+          "name": "Sprite_RiverZora",
+          "subtype": 2,
+          "subtype_hex": "$02",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "River Zora (Swamp Jade Walk)",
+          "subtype_const": "!Sub_RiverZora_JadeWalk",
+          "notes": "Animated River Zora NPC Swamp Jade walker (4-way Walk + Mouth-Open Talk; Jade-Ruby SP-6 Preset 1)",
+          "placement_notes": "Standalone ID $34; Bank $65; Slot 1 $5400-$57FF; Swamp Jade & Ruby SP-6 Preset 1"
+        },
+        {
+          "name": "Sprite_RiverZora",
+          "subtype": 3,
+          "subtype_hex": "$03",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "River Zora (Swamp Jade Swim)",
+          "subtype_const": "!Sub_RiverZora_JadeSwim",
+          "notes": "Animated River Zora NPC Swamp Jade swimmer (Swim + 2-frame ripple + Mouth-Open Talk; Jade-Ruby SP-6 Preset 1)",
+          "placement_notes": "Standalone ID $34; Bank $65; Slot 1 $5400-$57FF; Swamp Jade & Ruby SP-6 Preset 1"
+        },
+        {
+          "name": "Sprite_RiverZora",
+          "subtype": 4,
+          "subtype_hex": "$04",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "River Zora (Cobalt Walk)",
+          "subtype_const": "!Sub_RiverZora_CobaltWalk",
+          "notes": "Animated River Zora NPC Cobalt River walker (4-way Walk + Mouth-Open Talk; Cobalt SP-6 Preset 2)",
+          "placement_notes": "Standalone ID $34; Bank $65; Slot 1 $5400-$57FF; Deep Cobalt & Copper-Amber SP-6 Preset 2"
+        },
+        {
+          "name": "Sprite_RiverZora",
+          "subtype": 5,
+          "subtype_hex": "$05",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "River Zora (Cobalt Swim)",
+          "subtype_const": "!Sub_RiverZora_CobaltSwim",
+          "notes": "Animated River Zora NPC Cobalt River swimmer (Swim + 2-frame ripple + Mouth-Open Talk; Cobalt SP-6 Preset 2)",
+          "placement_notes": "Standalone ID $34; Bank $65; Slot 1 $5400-$57FF; Deep Cobalt & Copper-Amber SP-6 Preset 2"
+        }
+      ]
+    },
     "$39": {
       "id_hex": "$39",
       "id_dec": 57,
@@ -1385,7 +1470,7 @@
       "asm_names": [
         "Sprite_DekuScrubNPCs"
       ],
-      "yaze_label": "Deku Scrub (Withering) / Deku Butler / Deku Princess (+3 more)",
+      "yaze_label": "Deku Scrub (Withering) / Deku Butler / Deku Princess / Deku King (MM Royal)",
       "group": "deku_scrub",
       "paths": [
         "Sprites/NPCs/deku_scrub.asm",
@@ -1438,29 +1523,7 @@
           "display_label": "Deku King (MM Royal)",
           "subtype_const": "!Sub_DekuScrub_King",
           "notes": "MM Deku King NPC (24x32 Bank $65; Slot 1 $5400-$57FF NMI streamer + SP-6)",
-          "placement_notes": "Slot 1 Pack mm_deku_cast ($5400-$57FF); 24x32 SP-6 monarch; auto-assigned on SW $A8 court"
-        },
-        {
-          "name": "Sprite_DekuScrubNPCs",
-          "subtype": 4,
-          "subtype_hex": "$04",
-          "world_scope": "Any",
-          "room_scope": "Any",
-          "display_label": "Deku Palace Guard",
-          "subtype_const": "!Sub_DekuScrub_PalaceGuard",
-          "notes": "MM Deku Palace Guard NPC (16x24 patrol Bank $65; Slot 1 $5400-$57FF + SP-6)",
-          "placement_notes": "Slot 1 Pack mm_deku_cast ($5400-$57FF); 16x24 SP-6 sentinel; auto-assigned on SW $A8 / OW $2F"
-        },
-        {
-          "name": "Sprite_DekuScrubNPCs",
-          "subtype": 5,
-          "subtype_hex": "$05",
-          "world_scope": "Any",
-          "room_scope": "Any",
-          "display_label": "Swamp Explorer Scrub",
-          "subtype_const": "!Sub_DekuScrub_SwampExplorer",
-          "notes": "MM Swamp Explorer Scrub NPC (16x24 Bank $65; Slot 1 $5400-$57FF + SP-6)",
-          "placement_notes": "Slot 1 Pack mm_deku_cast ($5400-$57FF); 16x24 SP-6 swamp traveler; auto-assigned on SW $A8"
+          "placement_notes": "Slot 1 Pack mm_deku_cast ($5400-$57FF); 24x32 SP-6 monarch; auto-assigned on SW $A8/$A9 court"
         }
       ]
     },
@@ -3339,6 +3402,66 @@
       "world_scope": "Any",
       "room_scope": "Any / Room $119"
     },
+    "!Sub_RiverZora_Walk": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$34",
+      "sprite_id_dec": 52,
+      "sprite_name": "Sprite_RiverZora",
+      "display_label": "River Zora (Coral-Teal Walk)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_RiverZora_Swim": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$34",
+      "sprite_id_dec": 52,
+      "sprite_name": "Sprite_RiverZora",
+      "display_label": "River Zora (Coral-Teal Swim)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_RiverZora_JadeWalk": {
+      "value_hex": "$02",
+      "value_dec": 2,
+      "sprite_id": "$34",
+      "sprite_id_dec": 52,
+      "sprite_name": "Sprite_RiverZora",
+      "display_label": "River Zora (Swamp Jade Walk)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_RiverZora_JadeSwim": {
+      "value_hex": "$03",
+      "value_dec": 3,
+      "sprite_id": "$34",
+      "sprite_id_dec": 52,
+      "sprite_name": "Sprite_RiverZora",
+      "display_label": "River Zora (Swamp Jade Swim)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_RiverZora_CobaltWalk": {
+      "value_hex": "$04",
+      "value_dec": 4,
+      "sprite_id": "$34",
+      "sprite_id_dec": 52,
+      "sprite_name": "Sprite_RiverZora",
+      "display_label": "River Zora (Cobalt Walk)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_RiverZora_CobaltSwim": {
+      "value_hex": "$05",
+      "value_dec": 5,
+      "sprite_id": "$34",
+      "sprite_id_dec": 52,
+      "sprite_name": "Sprite_RiverZora",
+      "display_label": "River Zora (Cobalt Swim)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
     "!Sub_GanonBall_Orb": {
       "value_hex": "$00",
       "value_dec": 0,
@@ -3546,26 +3669,6 @@
       "sprite_id_dec": 160,
       "sprite_name": "Sprite_DekuScrubNPCs",
       "display_label": "Deku King (MM Royal)",
-      "world_scope": "Any",
-      "room_scope": "Any"
-    },
-    "!Sub_DekuScrub_PalaceGuard": {
-      "value_hex": "$04",
-      "value_dec": 4,
-      "sprite_id": "$A0",
-      "sprite_id_dec": 160,
-      "sprite_name": "Sprite_DekuScrubNPCs",
-      "display_label": "Deku Palace Guard",
-      "world_scope": "Any",
-      "room_scope": "Any"
-    },
-    "!Sub_DekuScrub_SwampExplorer": {
-      "value_hex": "$05",
-      "value_dec": 5,
-      "sprite_id": "$A0",
-      "sprite_id_dec": 160,
-      "sprite_name": "Sprite_DekuScrubNPCs",
-      "display_label": "Swamp Explorer Scrub",
       "world_scope": "Any",
       "room_scope": "Any"
     },
@@ -4195,6 +4298,7 @@
     "44": "Goriya (Auto Palette) / Goriya Boomerang (Projectile) / Goriya (Red) (+4 more)",
     "45": "Horse NPC (Epona) / Fishing Rod Floater",
     "48": "Horse & Lon Lon Milk Cart / Malon (Wayward Milk Stand) / Pack Peddler (Curio Merchant) (+5 more)",
+    "52": "River Zora (6 variants: Coral-Teal Walk / Coral-Teal Swim / Swamp Jade Walk / ...)",
     "57": "Zora Baby",
     "70": "Ganon Ball (Energy Volley / Fire Bat)",
     "82": "Collectible (Pineapple & Seashell / Meadow Blade / Rock Meat)",
@@ -4209,7 +4313,7 @@
     "142": "Swap Diamond",
     "156": "Pig Moblin (Green Fortress Guard / Blue Elite Captain)",
     "158": "Maku Tree",
-    "160": "Deku Scrub (Withering) / Deku Butler / Deku Princess (+3 more)",
+    "160": "Deku Scrub (Withering) / Deku Butler / Deku Princess / Deku King (MM Royal)",
     "162": "Octoboss",
     "163": "Minecart (Route Index)",
     "164": "Pols Voice",
@@ -4259,6 +4363,7 @@
     "0x2C": "Goriya (Auto Palette) / Goriya Boomerang (Projectile) / Goriya (Red) (+4 more)",
     "0x2D": "Horse NPC (Epona) / Fishing Rod Floater",
     "0x30": "Horse & Lon Lon Milk Cart / Malon (Wayward Milk Stand) / Pack Peddler (Curio Merchant) (+5 more)",
+    "0x34": "River Zora (6 variants: Coral-Teal Walk / Coral-Teal Swim / Swamp Jade Walk / ...)",
     "0x39": "Zora Baby",
     "0x46": "Ganon Ball (Energy Volley / Fire Bat)",
     "0x52": "Collectible (Pineapple & Seashell / Meadow Blade / Rock Meat)",
@@ -4273,7 +4378,7 @@
     "0x8E": "Swap Diamond",
     "0x9C": "Pig Moblin (Green Fortress Guard / Blue Elite Captain)",
     "0x9E": "Maku Tree",
-    "0xA0": "Deku Scrub (Withering) / Deku Butler / Deku Princess (+3 more)",
+    "0xA0": "Deku Scrub (Withering) / Deku Butler / Deku Princess / Deku King (MM Royal)",
     "0xA2": "Octoboss",
     "0xA3": "Minecart (Route Index)",
     "0xA4": "Pols Voice",

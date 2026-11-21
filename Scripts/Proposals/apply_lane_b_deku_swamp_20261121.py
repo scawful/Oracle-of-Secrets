@@ -20,11 +20,13 @@ Technical Contract:
     (PC $310000..$317FFF, SNES $E2:8000+) and updates both legacy + ZSOW sheet pointer tables.
   - Allocates 6 globally unused, unpinned Tile16 IDs ($09D9-$09DE).
   - Applies curated, walkability-verified scenic placements on OW $2E, OW $2F, and SW $A8/$A9,
-    plus staged $A0 Deku Royal Cast placements queued for z3ed overworld-add-sprite:
-      * SW $A9 (41, 17) -> $A0 Deku King (Sub $03 via MMDeku_OwSubtypeTable)
-      * SW $A8 (28, 17) -> $A0 Palace Guard (Sub $04 via MMDeku_OwSubtypeTable)
-      * SW $A8 (16, 17) -> $A0 Swamp Explorer (Sub $05 via MMDeku_OwSubtypeTable)
-      * OW $2F (19, 10) -> $A0 Palace Guard (Sub $04 via MMDeku_OwSubtypeTable)
+    plus staged MM Deku King ($A0) & Animated River Zora ($34) placements queued for z3ed:
+      * SW $A9 (41, 17) -> $A0 MM Deku King (Sub $03 via MMDeku_OwSubtypeTable)
+      * SW $A8 (28, 17) -> $34 River Zora Coral-Teal Walker (Sub $00 via MMDeku_ZoraOwTable)
+      * OW $2E (30, 28) -> $34 River Zora Swamp Jade Swimmer (Sub $03 in deep water)
+      * OW $2E (27, 26) -> $34 River Zora Swamp Jade Walker (Sub $02 on riverbank)
+      * OW $2F ( 1, 29) -> $34 River Zora Cobalt River Swimmer (Sub $05 in deep water)
+      * OW $2F ( 4, 26) -> $34 River Zora Cobalt River Walker (Sub $04 on eastern bank)
 """
 from __future__ import annotations
 
@@ -432,13 +434,15 @@ def _curate_placements(ctx: cos.OverworldContext) -> tuple[list[tuple[int, int, 
     ):
         queue_if_expected(0x2E, lx, ly, {0xAA3, 0x152, 0x034}, tid)
 
-    # --- D. Staged $A0 Royal Court Sprites (resolved by MMDeku_OwSubtypeTable) ---
+    # --- D. Staged MM Deku King ($A0) + Animated River Zora ($34) Sprites ---
     # z3ed overworld-add-sprite expects parent-area coordinates (0..63 on Wide SW $A8)!
     sprite_ops = [
         {"action": "add", "screen": 0xA8, "x": 41, "y": 17, "sid": 0xA0, "phases": (1, 2), "label": "MM Deku King (SW $A8/A9 41,17)"},
-        {"action": "add", "screen": 0xA8, "x": 28, "y": 17, "sid": 0xA0, "phases": (1, 2), "label": "Palace Guard (SW $A8 28,17)"},
-        {"action": "add", "screen": 0xA8, "x": 16, "y": 17, "sid": 0xA0, "phases": (1, 2), "label": "Swamp Explorer (SW $A8 16,17)"},
-        {"action": "add", "screen": 0x2F, "x": 19, "y": 10, "sid": 0xA0, "phases": (1, 2), "label": "Palace Guard (OW $2F 19,10)"},
+        {"action": "add", "screen": 0xA8, "x": 28, "y": 17, "sid": 0x34, "phases": (1, 2), "label": "River Zora Coral-Teal Walker (SW $A8 28,17)"},
+        {"action": "add", "screen": 0x2E, "x": 30, "y": 28, "sid": 0x34, "phases": (1, 2), "label": "River Zora Swamp Jade Swimmer (OW $2E 30,28 water)"},
+        {"action": "add", "screen": 0x2E, "x": 27, "y": 26, "sid": 0x34, "phases": (1, 2), "label": "River Zora Swamp Jade Walker (OW $2E 27,26 bank)"},
+        {"action": "add", "screen": 0x2F, "x":  1, "y": 29, "sid": 0x34, "phases": (1, 2), "label": "River Zora Cobalt Swimmer (OW $2F 1,29 water)"},
+        {"action": "add", "screen": 0x2F, "x":  4, "y": 26, "sid": 0x34, "phases": (1, 2), "label": "River Zora Cobalt Walker (OW $2F 4,26 bank)"},
     ]
     return tile_writes, sprite_ops
 
@@ -824,7 +828,7 @@ def run_proposal(
     _, _, post_a8 = post_ctx.area_grid(0xA8)
     reach_a8 = _bfs_reachable(post_a8, post_ctx, 0xA8, (16, 17))
     if (41, 17) not in reach_a8 or (28, 17) not in reach_a8:
-        raise RuntimeError("BFS walkability broken between Explorer (16,17), Guard (28,17), and King (41,17)!")
+        raise RuntimeError("BFS walkability broken between court Plaza (16,17), River Zora Envoy (28,17), and MM Deku King (41,17)!")
 
     summary["work_rom"] = str(work_rom_path)
     summary["work_sha256"] = _sha256(work_rom_path)
