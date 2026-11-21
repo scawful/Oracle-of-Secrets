@@ -65,11 +65,44 @@ GfxSheet_GetPtr_SprCA:
 }
 
 ; Y = background sheet ID -> $C8-$CA (Decompress_background_arbitrary).
+!GfxSheet_DragonShipFA   #= (read1($23FD00+$FA)<<16)|(read1($23FE00+$FA)<<8)|read1($23FF00+$FA)
+!GfxSheet_DragonShipFB   #= (read1($23FD00+$FB)<<16)|(read1($23FE00+$FB)<<8)|read1($23FF00+$FB)
+!GfxSheet_DragonShipFAPc #= !GfxSheet_DragonShipFA&$7FFFFF
+!GfxSheet_DragonShipFBPc #= !GfxSheet_DragonShipFB&$7FFFFF
+!GfxSheet_PreserveDragonShip = 0
+if !GfxSheet_DragonShipFA&$FFFF >= $8000 && !GfxSheet_DragonShipFB&$FFFF >= $8000
+  if !GfxSheet_DragonShipFA != $FFFFFF && !GfxSheet_DragonShipFB != $FFFFFF
+    if !GfxSheet_DragonShipFAPc < $23FC00 || !GfxSheet_DragonShipFAPc >= $240000
+      if !GfxSheet_DragonShipFBPc < $23FC00 || !GfxSheet_DragonShipFBPc >= $240000
+        !GfxSheet_PreserveDragonShip = 1
+      endif
+    endif
+  endif
+endif
+
 GfxSheet_GetPtr_BgCA:
 {
   PHP : SEP #$30 : PHX : REP #$10
   TYX
   %GfxSheetCopy($C8, $C9, $CA, 0)
+  if !GfxSheet_PreserveDragonShip == 1
+    ; Preserve Dragon Ship BG sheets ($FA/$FB) on SW $B5/$BD when sprite overrides occupy rows $FA/$FB.
+    LDA.l $7E001B : BNE .dragon_ship_done
+    LDA.l $7E008A : CMP.b #$B5 : BEQ .dragon_ship_chk
+                    CMP.b #$BD : BNE .dragon_ship_done
+    .dragon_ship_chk
+    CPX.w #$00FA : BEQ .dragon_ship_fa
+    CPX.w #$00FB : BNE .dragon_ship_done
+      LDA.b #(!GfxSheet_DragonShipFB)&$FF      : STA.b $C8
+      LDA.b #((!GfxSheet_DragonShipFB)>>8)&$FF : STA.b $C9
+      LDA.b #((!GfxSheet_DragonShipFB)>>16)&$FF : STA.b $CA
+      BRA .dragon_ship_done
+    .dragon_ship_fa
+      LDA.b #(!GfxSheet_DragonShipFA)&$FF      : STA.b $C8
+      LDA.b #((!GfxSheet_DragonShipFA)>>8)&$FF : STA.b $C9
+      LDA.b #((!GfxSheet_DragonShipFA)>>16)&$FF : STA.b $CA
+    .dragon_ship_done
+  endif
   JSL Oracle_AbyssGbc_RemapBg
   SEP #$10 : PLX : PLP
   RTL
