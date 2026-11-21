@@ -371,6 +371,7 @@ def run_isolated_rev5_build(
 def render_discord_draft(manifest: dict[str, Any]) -> str:
     """Generate a ready-to-review Discord Beta Announcement draft (never auto-posted)."""
     label = manifest["label"]
+    rom_stem = f"oracle-of-secrets-{label}"
     patch_file = manifest["bps_patch"]["file"]
     patch_kb = manifest["bps_patch"]["size"] / 1024.0
     srm_file = manifest["showcase_srm"]["file"]
@@ -402,11 +403,15 @@ def render_discord_draft(manifest: dict[str, Any]) -> str:
         "1. **Browser (easiest — RomPatcher.js):**",
         f"   - Open RomPatcher.js, select your clean US ALTTP 1.0 `.sfc` as **ROM file** and `{patch_file}` as **Patch file**, then click **Apply patch**.",
         "2. **Desktop (Flips):**",
-        f"   - Run `flips --apply {patch_file} alttp_usa.sfc oracle-of-secrets-{label}.sfc` (or use the Flips GUI -> *Apply Patch*).",
+        f"   - Run `flips --apply {patch_file} alttp_usa.sfc {rom_stem}.sfc` (or use the Flips GUI -> *Apply Patch*).",
         f"3. **Optional — Verify Patched Output SHA-256:** `{target['sha256']}` (CRC32 `{target['crc32']}`).",
         "",
         "## Optional Showcase Save (`" + srm_file + "`)",
-        "Rename the `.srm` to match your patched `.sfc` filename (e.g. `oracle-of-secrets.srm`) to jump straight in, or start a fresh **New Game** on any slot:",
+        "1. Close the game. Use a separate beta save folder or profile to preserve any existing playthrough.",
+        f"2. For the ROM `{rom_stem}.sfc`, copy `{srm_file}` into your emulator's battery-save folder as `{rom_stem}.srm`. If your patcher chose another ROM name, use that same name before `.srm`.",
+        "3. Start the ROM from the title screen with auto-resume off. At file select, look for **LINK**, **LYRA**, and **ABYSS**.",
+        "4. To play a fresh **New Game**, start the ROM in a separate empty save folder or profile. All three showcase slots are occupied.",
+        "",
         "- **Slot 1 (`LINK`):** Light World Kalyxo & Full Kit — Wayward Village / Link's House spawn with Gust Jar (Y), Ocarina + all 6 songs (X), Garo Mask (R), all masks/bottles/rings, Master Sword + Red Mail + Mirror Shield, all Kalyxo soaring spots unlocked.",
         "- **Slot 2 (`LYRA`):** Special Overworld & Lyra Sea Tour — spawns outdoors in East Kalyxo with Ocarina (Y), Gust Jar (X), Zora Mask (R), Boat & Special/Sky Soaring ready immediately.",
         "- **Slot 3 (`ABYSS`):** Eon Abyss GBC Tour — Dark World spawn chooser outside Abyss Windmill (`$63`) with GBC Mirror Shield, Golden Sword, full kit, Breach Portal & Twin Brothers ready.",
