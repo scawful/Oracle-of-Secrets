@@ -75,7 +75,7 @@ EXPECTED_TILE_TYPES = {
     0x0D5: 0x10,
     0x0D6: 0x2A,
 }
-EXPECTED_PALETTE_WORDS = ["$0884", "$1C85", "$2907", "$3168", "$39CA", "$3E0D", "$4A4F"]
+EXPECTED_PALETTE_WORDS = ["$1062", "$1C63", "$2884", "$34E5", "$4126", "$4988", "$51EA"]
 
 
 def _assemble_d4_wallsel_and_gfx(folder: Path) -> tuple[bytes, dict[str, int], int]:

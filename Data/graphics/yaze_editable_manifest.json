@@ -6534,13 +6534,13 @@
         "primary": "zora_dark_v10_row4",
         "bgr555_words": [
           0,
-          2180,
-          7301,
-          10503,
-          12648,
-          14794,
-          15885,
-          19023,
+          4194,
+          7267,
+          10372,
+          13541,
+          16678,
+          18824,
+          20970,
           0,
           0,
           0,
@@ -6551,7 +6551,7 @@
           0
         ],
         "secondary": {},
-        "label": "D4 Zora Dark v10 Row 4 HI (Pal $1A indices 0-7)",
+        "label": "D4 Zora Dark v10 Deep Royal-Navy Row 4 HI (Pal $1A indices 0-7)",
         "editable_palette": false
       },
       "tile_layout": {
