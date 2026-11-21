@@ -1,39 +1,35 @@
 ; ==============================================================================
 ; Sprites/NPCs/great_fairy.asm — Custom Green Great Fairy (Sprite $C8)
 ; ==============================================================================
-; Modular custom wrapper + 29x48 2-frame emerald Great Fairy renderer + 3-stage
-; NMI VRAM streamer in Bank $32 (0 bytes in Bank $2B, 0 spriteset edits, 0
-; conflict with Arrghus on g=$AC).
+; Modular custom wrapper + 29x48 2-frame emerald Great Fairy renderer backed by
+; NATIVE 3BPP Sheet $AC (spr39, cols 10-15: $8A/$8C/$8E F0, $AA/$AC/$AE F1) via
+; Data/graphics/source_sprite_sheets.json — ZERO NMI DMA, ZERO Bank $32 GFX art,
+; ZERO Bank $2B bytes, ZERO conflict with Arrghus (cols 0-9 preserved bit-exact!).
 ;
 ; Architecture:
 ;   - Hooks $06:BFF4 (vanilla Sprite $C8 main trampoline -> $1DC21A) and
-;     $1D:C5D0 (vanilla BigFairy_Draw), and bumps $0DB080+$C8 OAM slots $04->$07
-;     (6 x 16x16 body tiles + shadow headroom).
+;     $1D:C5D0 (vanilla BigFairy_Draw), and sets $0DB080+$C8 OAM slots $04->$08
+;     (exact 6 mirrored 16x16 body tiles + 2x 8x8 oval water shadow tiles).
 ;   - Subtype 0 (default — existing Fairy Fountain rooms $008, $02C, $114, $115,
-;     $116 and $72 Wishing Pond spawns): preserves 100% of vanilla healing,
-;     Wishing Pond upgrade, sparkle spawning, and dialogue flow via JML $1DC21A,
-;     while rendering our 29x48 emerald Green Great Fairy via $1D:C5D0 hook!
+;     $116 and $72 Wishing Pond spawns, all spriteset $07 -> Slot 2 = spr39/$AC):
+;     preserves 100% of vanilla healing, Wishing Pond upgrade, sparkle spawning,
+;     and dialogue flow via JML $1DC21A while rendering the 29x48 emerald Great
+;     Fairy directly from native 3BPP Slot 2 on Frame 1!
 ;   - Subtype 1 (Custom OOS Fountain Blessing): standalone custom state machine
 ;     with animated 2-frame wings, solicited dialogue (room-extensible via
 ;     GreatFairy_CustomMsgTable), full HP + full Magic restore, and Fairy chime.
 ;   - Subtype 2 (Custom OOS Event Hook): extensible subtype slot for future
 ;     custom Great Fairy story/reward events.
 ;
-; Palette: Exact 7-for-7 match with live ROM aux3[$03] (OBJ5, attr $2B/$6B).
+; Palette: Exact 7-for-7 3BPP match with live ROM aux3[$03] (OBJ5, attr $2B/$6B).
 ; GreatFairy_SyncPalette copies the 7 BGR555 words into PALB_SPR5A+2
 ; ($7EC4A2..$7EC4AF) and PAL_SPR5A+2 ($7EC6A2..$7EC6AF) + INC $15 once per room,
 ; leaving PALB_SPR5B ($7EC4B0, Mirror Shield C8/C12-C15) completely untouched.
-;
-; VRAM: 768 bytes (6 x 16x16 mirrored left-half blocks) streamed into Page 1
-; Slot 2 ($5800-$59BF, CHR $80/$82/$84 F1, $86/$88/$8A F2) in 3 VBlank frames
-; (<= 256 B/frame).
 ; ==============================================================================
-
-!GREAT_FAIRY_NMI_UPLOAD = 1
 
 pushpc
 
-; Bump Sprite $C8 OAM slot budget from 4 -> 8 (6 mirrored 16x16 body tiles + 2x 8x8 shadow)
+; Set Sprite $C8 OAM slot budget from 4 -> 8 (exact 6 mirrored 16x16 body + 2x 8x8 shadow)
 assert read1($0DB080+$C8) == $04, "Vanilla Sprite $C8 OAM count moved"
 org $0DB080+$C8 ; @hook module=Sprites name=GreatFairy_OamSlots kind=data protected_size=1
   db $08
@@ -59,13 +55,12 @@ GreatFairy_CodeStart:
 
 ; ------------------------------------------------------------------------------
 ; Main entry intercepted from $06:BFF4 (M=8, X=8).
-; Arms VRAM & OBJ5 emerald palette, then dispatches Subtype 0 -> vanilla $1DC21A
-; or Subtype 1..2 -> custom OOS Great Fairy event handlers.
+; Syncs OBJ5 emerald palette once per room/area, then dispatches Subtype 0 ->
+; vanilla $1DC21A or Subtype 1..2 -> custom OOS Great Fairy event handlers.
 ; ------------------------------------------------------------------------------
 GreatFairy_Long:
 {
   PHB : PHK : PLB
-  JSR GreatFairy_EnsureVram
   JSR GreatFairy_SyncPalette
 
   ; Subtype 0 = preserve vanilla Fairy Fountain / Wishing Pond ($72) behavior
@@ -80,28 +75,6 @@ GreatFairy_Long:
 }
 
 ; ------------------------------------------------------------------------------
-; Ensure GreatFairy 4BPP VRAM upload is armed for current room/area.
-; Preserves X.
-; ------------------------------------------------------------------------------
-GreatFairy_EnsureVram:
-{
-  LDA.l GreatFairy_VramState : BEQ .need
-  JSR WorkspaceNpc_GetAreaKey
-  CMP.l GreatFairy_LastArea : BNE .need
-  TYA : CMP.l GreatFairy_LastInd : BNE .need
-  RTS
-
-.need
-  JSR WorkspaceNpc_GetAreaKey
-  STA.l GreatFairy_LastArea
-  TYA : STA.l GreatFairy_LastInd
-  LDA.b #$80 : STA.l GreatFairy_VramState
-  ; Force OBJ5 emerald palette sync on the new room/area
-  LDA.b #$FF : STA.l GreatFairy_PalSynced
-  RTS
-}
-
-; ------------------------------------------------------------------------------
 ; Sync OBJ5 C1..C7 ($7EC4A2..$7EC4AF & $7EC6A2..$7EC6AF) to live ROM aux3[$03]
 ; once per room/area so all 5 Fairy Fountains ($008/$02C/$114/$115/$116) glow
 ; radiant emerald without touching PALB_SPR5B ($7EC4B0, Mirror Shield).
@@ -110,8 +83,12 @@ GreatFairy_EnsureVram:
 GreatFairy_SyncPalette:
 {
   JSR WorkspaceNpc_GetAreaKey
-  CMP.l GreatFairy_PalSynced : BEQ .already_synced
+  CMP.l GreatFairy_PalSynced : BNE .do_sync
+  TYA : CMP.l GreatFairy_PalInd : BEQ .already_synced
+.do_sync
+  JSR WorkspaceNpc_GetAreaKey
   STA.l GreatFairy_PalSynced
+  TYA : STA.l GreatFairy_PalInd
 
   PHX
   LDX.b #$00
@@ -256,10 +233,8 @@ GreatFairy_DrawLong:
 ; ------------------------------------------------------------------------------
 GreatFairy_DrawCore:
 {
-  ; Gate on completed 3-stage NMI VRAM upload (zero garbage flash).
-  LDA.l GreatFairy_VramState : CMP.b #$01 : BNE .skip
+  ; Native 3BPP Sheet $AC (spr39, Slot 2) is loaded by room/area load — draws on Frame 1!
   JSL Sprite_PrepOamCoord : BCC .on_screen
-.skip
   RTS
 
 .on_screen
@@ -295,7 +270,7 @@ GreatFairy_DrawCore:
   LDA.b $02 : CLC : ADC.b $04 : STA.b $02
   SEP #$20
 
-  ; Pick Frame 0 ($80/$82/$84) or Frame 1 ($86/$88/$8A) from SprGfx,X ($0DC0,X) bit 1
+  ; Pick Frame 0 ($8A/$8C/$8E) or Frame 1 ($AA/$AC/$AE) from SprGfx,X ($0DC0,X) bit 1
   LDA.w SprGfx, X : AND.b #$02 : BEQ .frame0
     LDA.b #$03 : STA.b $06 ; Offset into .row_chr for Frame 1
     BRA .emit_rows
@@ -365,90 +340,9 @@ GreatFairy_DrawCore:
 .row_dy
   dw -24, -8, 8
 .row_chr
-  db $80, $82, $84 ; Frame 0: Wings Up
-  db $86, $88, $8A ; Frame 1: Wings Sweep & Dress Flare
+  db $8A, $8C, $8E ; Frame 0: Wings Up (native 3BPP spr39/$AC cols 10-15)
+  db $AA, $AC, $AE ; Frame 1: Wings Sweep & Dress Flare
 }
-
-; ------------------------------------------------------------------------------
-; 3-Frame Staged NMI VRAM Streamer — tail-called from DekuBaba_NmiUpload.
-; Entry: M=8, X=16, DBR=$00; DMA0=$1801, VMAIN=$80. Peak DMA <= 256 B/frame.
-; Exit : A, X, Y, P, DBR preserved; $4304=$7E, $4302=$0ADC restored cleanly.
-; ------------------------------------------------------------------------------
-GreatFairy_NmiUpload:
-{
-  PHP : PHA
-  LDA.l GreatFairy_VramState : BPL .fast_exit
-
-  LDA.b $10 : CMP.b #$07 : BEQ .mod_ok
-  CMP.b #$09 : BEQ .mod_ok
-  CMP.b #$0B : BEQ .mod_ok
-.fast_exit
-  PLA : PLP
-  if defined("GBC_TINGLE_NMI_UPLOAD")
-    JML GbcTingle_NmiUpload
-  else
-    RTL
-  endif
-
-.mod_ok
-  PHX : PHY
-  LDA.b #GreatFairy_GfxStart>>16 : STA.w $4304
-
-  LDA.l GreatFairy_VramState
-  CMP.b #$81 : BEQ .stage2
-  CMP.b #$82 : BEQ .stage3
-
-  ; Stage 1 ($80 -> $81): Frame 1 Top ($80) + Mid ($82)
-  LDX.w #$5800 : LDY.w #GreatFairy_GfxStart+$0000 : JSR .dma_row
-  LDX.w #$5900 : LDY.w #GreatFairy_GfxStart+$0040 : JSR .dma_row
-  LDX.w #$5820 : LDY.w #GreatFairy_GfxStart+$0080 : JSR .dma_row
-  LDX.w #$5920 : LDY.w #GreatFairy_GfxStart+$00C0 : JSR .dma_row
-  LDA.b #$81 : STA.l GreatFairy_VramState
-  BRA .restore
-
-.stage2
-  ; Stage 2 ($81 -> $82): Frame 1 Bot ($84) + Frame 2 Top ($86)
-  LDX.w #$5840 : LDY.w #GreatFairy_GfxStart+$0100 : JSR .dma_row
-  LDX.w #$5940 : LDY.w #GreatFairy_GfxStart+$0140 : JSR .dma_row
-  LDX.w #$5860 : LDY.w #GreatFairy_GfxStart+$0180 : JSR .dma_row
-  LDX.w #$5960 : LDY.w #GreatFairy_GfxStart+$01C0 : JSR .dma_row
-  LDA.b #$82 : STA.l GreatFairy_VramState
-  BRA .restore
-
-.stage3
-  ; Stage 3 ($82 -> $01): Frame 2 Mid ($88) + Frame 2 Bot ($8A)
-  LDX.w #$5880 : LDY.w #GreatFairy_GfxStart+$0200 : JSR .dma_row
-  LDX.w #$5980 : LDY.w #GreatFairy_GfxStart+$0240 : JSR .dma_row
-  LDX.w #$58A0 : LDY.w #GreatFairy_GfxStart+$0280 : JSR .dma_row
-  LDX.w #$59A0 : LDY.w #GreatFairy_GfxStart+$02C0 : JSR .dma_row
-  LDA.b #$01 : STA.l GreatFairy_VramState
-
-.restore
-  LDA.b #$7E : STA.w $4304
-  REP #$20
-  LDA.w $0ADC : STA.w $4302
-  SEP #$20
-  PLY : PLX : PLA : PLP
-  RTL
-
-.dma_row
-  STX.w $2116
-  STY.w $4302
-  REP #$20
-  LDA.w #$0040 : STA.w $4305
-  SEP #$20
-  LDA.b #$01 : STA.w $420B
-  RTS
-}
-
-; 768 bytes = 6 x 16x16 blocks (Frame 1 & Frame 2 mirrored left halves, aux3[$03]).
-; Generated & verified by Scripts/Generate/build_great_fairy_art.py.
-GreatFairy_GfxStart:
-  incbin "Data/graphics/npcs/great_fairy.4bpp"
-GreatFairy_GfxEnd:
-
-assert GreatFairy_GfxEnd-GreatFairy_GfxStart == $0300, "GreatFairy GFX must be 768 bytes (6 x 16x16)"
-assert (GreatFairy_GfxStart>>16) == ((GreatFairy_GfxEnd-1)>>16), "GreatFairy DMA source crossed bank"
 
 GreatFairy_CodeEnd:
 print "Great Fairy bytes: ", dec(GreatFairy_CodeEnd-GreatFairy_CodeStart)

@@ -11,6 +11,7 @@ SourceSpriteSheet_47: incbin "sheets/spr47.bin"
 SourceSpriteSheet_0F: incbin "sheets/spr0F.bin"
 SourceSpriteSheet_38: incbin "sheets/spr38.bin"
 SourceSpriteSheet_33: incbin "sheets/spr33.bin"
+SourceSpriteSheet_39: incbin "sheets/spr39.bin"
 assert pc() <= $410000 || pc() == $418000, "Source sprite sheets crossed bank $40"
 org $478000
 SourceGlobalSheet_E3: incbin "sheets/gE3.bin"
@@ -220,6 +221,13 @@ org $23FEF9 ; @hook module=Core kind=data protected_size=1
   db $A8
 org $23FFF9 ; @hook module=Core kind=data protected_size=1
   db $5E
+; Sprite $39, global $AC: Custom Emerald Great Fairy ($C8) migrated off NMI 4BPP into native 3BPP Sheet $AC (spr39) cols 10-15 ($8A/$8C/$8E F0, $AA/$AC/$AE F1, aux3[$03] 7/7 lossless); Arrghus cols 0-9 preserved bit-for-bit.
+org $23FDAC ; @hook module=Core kind=data protected_size=1
+  db $C0
+org $23FEAC ; @hook module=Core kind=data protected_size=1
+  db $EC
+org $23FFAC ; @hook module=Core kind=data protected_size=1
+  db $9B
 ; Global $DF (sprite-relative $6C): D4 complete private warden/protector fight; preserves Princess and Baby upload slots.
 org $23FDDF ; @hook module=Core kind=data protected_size=1
   db $C7

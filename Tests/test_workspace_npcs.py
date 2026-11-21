@@ -49,7 +49,7 @@ PALB_SPR5A = 0x7EC4A0
 PALB_SPR5B = 0x7EC4B0
 PAL_SPR5A = 0x7EC6A0
 
-GF_VRAM_STATE, GF_LAST_AREA, GF_LAST_IND, GF_PAL_SYNCED = 0x7F57E0, 0x7F57E1, 0x7F57E2, 0x7F57E3
+GF_PAL_SYNCED, GF_PAL_IND = 0x7F57E0, 0x7F57E1
 GT_VRAM_STATE, GT_LAST_AREA, GT_LAST_IND = 0x7F57E4, 0x7F57E5, 0x7F57E6
 PG_VRAM_STATE, PG_LAST_AREA, PG_LAST_IND = 0x7F57E7, 0x7F57E8, 0x7F57E9
 DB_VRAM_STATE = 0x7F57F2
@@ -389,17 +389,18 @@ class TestWorkspaceNpcs(unittest.TestCase):
     # 1. Asset & ROM Byte Fidelity
     # ------------------------------------------------------------------
     def test_01_4bpp_assets_and_hooks_match_generators(self):
-        gf_bytes = gfx_gf.build_bytes()
+        # Great Fairy migrated to native 3BPP Sheet $AC (spr39.png) — 0 NMI DMA, 0 Bank $32 GFX!
+        self.assertEqual(gfx_gf.main(["--check"]), 0)
+        self.assertNotIn("GreatFairy_NmiUpload", self.labels)
+        self.assertNotIn("GreatFairy_GfxStart", self.labels)
+
         gt_bytes = gfx_tingle.build_bytes()
         pg_bytes = gfx_goron.build_bytes()
-        self.assertEqual(len(gf_bytes), 768)
         self.assertEqual(len(gt_bytes), 1024)
         self.assertEqual(len(pg_bytes), 1792)
 
-        gf_pc = lorom_pc(self.labels["GreatFairy_GfxStart"])
         gt_pc = lorom_pc(self.labels["GbcTingle_GfxStart"])
         pg_pc = lorom_pc(self.labels["PunchGoron_GfxStart"])
-        self.assertEqual(self.rom[gf_pc:gf_pc + 768], gf_bytes)
         self.assertEqual(self.rom[gt_pc:gt_pc + 1024], gt_bytes)
         self.assertEqual(self.rom[pg_pc:pg_pc + 1792], pg_bytes)
 
@@ -411,7 +412,7 @@ class TestWorkspaceNpcs(unittest.TestCase):
         self.assertEqual(self.rom[lorom_pc(0x1DC5D4)], 0x60)  # RTS
 
     # ------------------------------------------------------------------
-    # 2. Custom Green Great Fairy ($C8)
+    # 2. Custom Green Great Fairy ($C8 — Native 3BPP Sheet $AC / spr39)
     # ------------------------------------------------------------------
     def test_02_great_fairy_vanilla_preservation_and_emerald_palette_sync(self):
         h = self.make_harness()
@@ -425,13 +426,13 @@ class TestWorkspaceNpcs(unittest.TestCase):
         h.call_jsl(h.addr("GreatFairy_Long"), x=0)
         # Dispatched to vanilla BigFairy_Main for Subtype 0
         self.assertIn("Vanilla_BigFairy_Main", h.calls)
-        # Armed 3-stage NMI upload
-        self.assertEqual(h.get(GF_VRAM_STATE), 0x80)
         # Synced all 7 OBJ5 emerald words to BOTH PALB_SPR5A+2 and PAL_SPR5A+2 + INC $15
         for i, w in enumerate(AUX3_03_WORDS):
             self.assertEqual(h.get16(PALB_SPR5A + 2 + i * 2), w)
             self.assertEqual(h.get16(PAL_SPR5A + 2 + i * 2), w)
         self.assertEqual(h.get(0x15), 1)
+        self.assertEqual(h.get(GF_PAL_SYNCED), 0x08)
+        self.assertEqual(h.get(GF_PAL_IND), 0x80)
         # Mirror Shield high-half untouched!
         self.assertEqual(h.get16(PALB_SPR5B), 0x7B13)
         self.assertEqual(h.get16(PALB_SPR5B + 8), 0x373C)
@@ -440,12 +441,13 @@ class TestWorkspaceNpcs(unittest.TestCase):
         h.call_jsl(h.addr("GreatFairy_Long"), x=0)
         self.assertEqual(h.get(0x15), 1)
 
-        # Transition to Room $115 re-arms VRAM and re-syncs palette
+        # Transition to Room $115 re-syncs palette cleanly
         h.put(0xA0, 0x15)
         h.put(0xA1, 0x01)
         h.call_jsl(h.addr("GreatFairy_Long"), x=0)
-        self.assertEqual(h.get(GF_VRAM_STATE), 0x80)
         self.assertEqual(h.get(0x15), 2)
+        self.assertEqual(h.get(GF_PAL_SYNCED), 0x15)
+        self.assertEqual(h.get(GF_PAL_IND), 0x81)
 
     def test_03_great_fairy_custom_subtypes_and_draw_6_mirrored_tiles(self):
         h = self.make_harness()
@@ -460,11 +462,9 @@ class TestWorkspaceNpcs(unittest.TestCase):
         h.put(0x7EF372, 0x20)     # Pending fill
         h.set_spr_pos(120, 100)
         h.put(SPR_HEIGHT, 16)
-        h.put(GF_VRAM_STATE, 0x01)
-        h.put(GF_LAST_AREA, 0x15)
-        h.put(GF_LAST_IND, 0x81)
         h.talk_accept = True
 
+        # Draws immediately on Frame 1 from native 3BPP Slot 2 (spr39/$AC) with 0 NMI wait!
         h.call_jsl(h.addr("GreatFairy_Long"), x=0)
         self.assertNotIn("Vanilla_BigFairy_Main", h.calls)
         self.assertEqual(h.msg_log, [0x015A])
@@ -476,9 +476,9 @@ class TestWorkspaceNpcs(unittest.TestCase):
         # Clean 2x 8x8 shadow replaces vanilla $06DC54 (avoids indoor $7C/$7D bleed & priority flicker)
         self.assertNotIn("Vanilla_Sprite_DrawShadow", h.calls)
 
-        # Verify 6 mirrored 16x16 body tiles + 2x 8x8 ground shadow tiles ($6C/$6D, Prio 2 $28)
+        # Verify 6 mirrored 16x16 body tiles ($8A/$8C/$8E in spr39/$AC) + 2x 8x8 ground shadow ($6C/$6D)
         expected_y = [100 - 16 - 24, 100 - 16 - 8, 100 - 16 + 8]
-        expected_chr = [0x80, 0x82, 0x84]
+        expected_chr = [0x8A, 0x8C, 0x8E]
         for row in range(3):
             lx, ly, lchr, lprop, lhi = h.oam_entry(row * 2)
             rx, ry, rchr, rprop, rhi = h.oam_entry(row * 2 + 1)
@@ -487,11 +487,11 @@ class TestWorkspaceNpcs(unittest.TestCase):
         self.assertEqual(h.oam_entry(6), (120, 110, 0x6C, 0x28, 0x00))
         self.assertEqual(h.oam_entry(7), (128, 110, 0x6D, 0x28, 0x00))
 
-        # Verify Frame 1 selects $86/$88/$8A AND negative hover bob ($1A=$28 -> idx 5 -> -2px) sign-extends properly
+        # Verify Frame 1 selects $AA/$AC/$AE AND negative hover bob ($1A=$28 -> idx 5 -> -2px) sign-extends properly
         h.put(SPR_GFX, 0x02)
         h.put(0x1A, 0x28)  # ($28 >> 3) & 7 = 5 -> hover_bob[5] = -2 ($FE)
         h.call_jsl(h.addr("GreatFairy_DrawLong"), x=0)
-        self.assertEqual([h.oam_entry(r * 2)[2] for r in range(3)], [0x86, 0x88, 0x8A])
+        self.assertEqual([h.oam_entry(r * 2)[2] for r in range(3)], [0xAA, 0xAC, 0xAE])
         self.assertEqual(h.oam_entry(0)[1], 100 - 16 - 2 - 24)  # 58 (NOT hidden $F0!)
 
         # Verify 9-bit left-edge X clipping: SprX = 2 -> Left tile X = -4 ($FC, HI=$03), Right tile X = +9 (HI=$02)
@@ -510,25 +510,15 @@ class TestWorkspaceNpcs(unittest.TestCase):
         h.call_jsl(h.addr("GreatFairy_Long"), x=0)
         self.assertEqual(h.get(SPR_MISCB), 0x01)
 
-    def test_04_great_fairy_3stage_nmi_dma(self):
+    def test_04_great_fairy_zero_nmi_dma_and_deku_baba_tail_chain(self):
+        # Verify DekuBaba_NmiUpload skips GreatFairy (0 NMI DMA) and chains directly to GbcTingle!
         h = self.make_harness()
-        h.put(0x10, 0x07)  # Indoors
+        h.put(0x10, 0x09)
         h.put16(0x0ADC, 0x3456)
-        h.put(GF_VRAM_STATE, 0x80)
-        gfx_base = h.addr("GreatFairy_GfxStart")
-
-        expected_stages = [
-            (0x81, [(0x5800, 0x000), (0x5900, 0x040), (0x5820, 0x080), (0x5920, 0x0C0)]),
-            (0x82, [(0x5840, 0x100), (0x5940, 0x140), (0x5860, 0x180), (0x5960, 0x1C0)]),
-            (0x01, [(0x5880, 0x200), (0x5980, 0x240), (0x58A0, 0x280), (0x59A0, 0x2C0)]),
-        ]
-        for next_state, pairs in expected_stages:
-            h.dma_transfers.clear()
-            h.call_jsl(h.addr("GreatFairy_NmiUpload"), mf=True, xf=False)
-            self.assertEqual(h.get(GF_VRAM_STATE), next_state)
-            self.assertEqual(h.dma_transfers, [(vm, gfx_base + off, 0x40) for vm, off in pairs])
-            self.assertEqual(h.io[0x4304], 0x7E)
-            self.assertEqual(h.io[0x4302] | (h.io[0x4303] << 8), 0x3456)
+        h.put(GT_VRAM_STATE, 0x80)
+        h.call_jsl(h.addr("DekuBaba_NmiUpload"), mf=True, xf=False)
+        self.assertEqual(h.get(GT_VRAM_STATE), 0x81)
+        self.assertEqual(len(h.dma_transfers), 4)
 
     # ------------------------------------------------------------------
     # 3. GBC World Tingle ($22)
@@ -558,7 +548,6 @@ class TestWorkspaceNpcs(unittest.TestCase):
         h2.put(0x10, 0x09)
         h2.put16(0x0ADC, 0x2222)
         h2.put(DB_VRAM_STATE, 0x00)
-        h2.put(GF_VRAM_STATE, 0x00)
         for st in (0x81, 0x82, 0x83, 0x01):
             h2.dma_transfers.clear()
             h2.call_jsl(h2.addr("DekuBaba_NmiUpload"), mf=True, xf=False)

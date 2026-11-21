@@ -2226,7 +2226,7 @@
           "display_label": "Green Great Fairy (Vanilla Fountain)",
           "subtype_const": "!Sub_GreatFairy_VanillaFountain",
           "notes": "Green Great Fairy vanilla Fairy Fountain / Wishing Pond wrapper (hooks $06:BFF4 & $1D:C5D0)",
-          "placement_notes": "Preserves 100% vanilla healing & Wishing Pond with emerald 29x48 art; NMI SP2 $80-$8A; syncs OBJ5 C1-C7"
+          "placement_notes": "Preserves 100% vanilla healing & Wishing Pond with native 3BPP emerald 29x48 art (spr39/$AC cols 10-15: $8A-$8E/$AA-$AE; 0 NMI DMA); syncs OBJ5 C1-C7"
         },
         {
           "name": "Sprite_GreatFairy",

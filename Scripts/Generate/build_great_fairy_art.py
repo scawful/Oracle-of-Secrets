@@ -1,35 +1,33 @@
 #!/usr/bin/env python3
-"""Generate or verify the 4BPP Custom Green Great Fairy art (Sprite $C8).
+"""Generate or verify the native 3BPP Custom Green Great Fairy art in Sheet $AC (spr39).
 
-Source: Master pixel-art workspace (29x48 px, 2 symmetric frames, 7 colors).
-Output: Data/graphics/npcs/great_fairy.4bpp (768 bytes = $0300 = 6 x 16x16 blocks)
+Source: Master pixel-art workspace (29x48 px, 2 symmetric frames, 7 colors 1..7).
+Output: Data/graphics/spr39.png (128x32 indexed 3BPP PNG -> Bank $40 tail via source_sprite_sheets.json)
+  - cols 0..9  (x=0..79):   Arrghus ($8C/$8D) preserved 100% bit-for-bit from base ROM.
+  - cols 10..15 (x=80..127): 6 x 16x16 mirrored left-half Great Fairy blocks:
+      Row 0: $8A (F1 Top), $8C (F1 Mid), $8E (F1 Bot)
+      Row 1: $AA (F2 Top), $AC (F2 Mid), $AE (F2 Bot)
 
-Each 128-byte block is stored in SNES 16x16 OBJ row-major DMA order:
-  +$00..$3F (64 B): Top 8x8 tile pair (TL 32B + TR 32B)
-  +$40..$7F (64 B): Bottom 8x8 tile pair (BL 32B + BR 32B)
-
-Because both frames are 100% horizontally symmetric (0 mirror diff pixels),
-only the left 15 columns (x=0..14, padded at x=15) are stored in VRAM and the
-right half is drawn H-flipped at x+13 (exact 29x48 reconstruction, 6 OAM slots):
-  Stage 1 ($80 -> $81, 256 B): F1 Top ($80) + F1 Mid ($82) -> $5800/$5900, $5820/$5920
-  Stage 2 ($81 -> $82, 256 B): F1 Bot ($84) + F2 Top ($86) -> $5840/$5940, $5860/$5960
-  Stage 3 ($82 -> $01, 256 B): F2 Mid ($88) + F2 Bot ($8A) -> $5880/$5980, $58A0/$59A0
+Zero NMI DMA, zero Bank $32 GFX art: loaded natively in Slot 2 by all 5 Fairy Fountain
+rooms ($008/$02C/$114/$115/$116, spriteset $07 -> Slot 2 = spr39/$AC).
 
 Palette: Live ROM aux3[$03] (OBJ5, attr $2B normal / $6B H-flip; synced into
 PALB_SPR5A+2 / PAL_SPR5A+2 on fountain load so all 5 Fairy Fountains glow emerald):
   1=#FFFFFF, 2=#F6DE41, 3=#AC5A20, 4=#F6A46A, 5=#292929, 6=#8BDE31, 7=#009C39.
 
 Usage:
-  python3 Scripts/Generate/build_great_fairy_art.py [--check] [--preview OUT.png]
+  python3 Scripts/Generate/build_great_fairy_art.py [--check] [--base-rom ROM] [--preview OUT.png]
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT_4BPP = ROOT / "Data/graphics/npcs/great_fairy.4bpp"
+OUT_PNG = ROOT / "Data/graphics/spr39.png"
+ARRGHUS_COLS0_9_SHA256 = "ee52e20ae318f422319513fa83e284591d8c074c78b8bc130e26b96eac28303e"
 
 # Exact 7-for-7 bijection with live ROM aux3[$03] (OBJ5, PC 0x0DD50A)
 LEGEND: dict[str, int] = {
@@ -196,25 +194,63 @@ def parse_block(rows: list[str]) -> list[list[int]]:
     return [[LEGEND[ch] for ch in r] for r in rows]
 
 
-def build_bytes(*, use_builtin: bool = False) -> bytes:
-    if not use_builtin:
-        _gen_dir = str(Path(__file__).resolve().parent)
-        if _gen_dir not in sys.path:
-            sys.path.insert(0, _gen_dir)
-        import sync_yaze_editable_art as _yaze_sync
+def expected_fairy_blocks_grid() -> list[list[int]]:
+    """Return 48x32 pixel grid for cols 10..15 ($8A/$8C/$8E row 0, $AA/$AC/$AE row 1)."""
+    sub = [[0] * 48 for _ in range(32)]
+    placements = [
+        (0,  0, F1_LEFT_TOP),
+        (16, 0, F1_LEFT_MID),
+        (32, 0, F1_LEFT_BOT),
+        (0,  16, F2_LEFT_TOP),
+        (16, 16, F2_LEFT_MID),
+        (32, 16, F2_LEFT_BOT),
+    ]
+    for ox, oy, rows in placements:
+        blk = parse_block(rows)
+        for dy in range(16):
+            for dx in range(16):
+                sub[oy + dy][ox + dx] = blk[dy][dx]
+    return sub
 
-        packed = _yaze_sync.try_pack_from_editable_png("great_fairy")
-        if packed is not None:
-            return packed
-    out = bytearray()
-    for _, rows in BLOCKS:
-        g = parse_block(rows)
-        out.extend(encode_tile_4bpp(g, 0, 0))
-        out.extend(encode_tile_4bpp(g, 8, 0))
-        out.extend(encode_tile_4bpp(g, 0, 8))
-        out.extend(encode_tile_4bpp(g, 8, 8))
-    assert len(out) == 768
-    return bytes(out)
+
+def build_spr39_grid(base_rom: Path | None = None) -> list[list[int]]:
+    """Build full 128x32 native 3BPP grid for spr39 ($AC), preserving Arrghus cols 0..9."""
+    gen_dir = str(Path(__file__).resolve().parent)
+    if gen_dir not in sys.path:
+        sys.path.insert(0, gen_dir)
+    import sheet_codec
+
+    if base_rom is not None and base_rom.is_file():
+        import sheet_table
+        rom = base_rom.read_bytes()
+        raw, _ = sheet_table.decomp(rom, sheet_table.ptr(rom, 0xAC))
+        grid = sheet_codec.sheet_to_grid(raw)
+    else:
+        grid = sheet_codec.png_to_grid(OUT_PNG)
+
+    arrghus_sha = hashlib.sha256(bytes(grid[y][x] for y in range(32) for x in range(80))).hexdigest()
+    if arrghus_sha != ARRGHUS_COLS0_9_SHA256:
+        raise ValueError(f"spr39 cols 0..9 (Arrghus) changed: {arrghus_sha}")
+
+    sub = expected_fairy_blocks_grid()
+    for y in range(32):
+        for x in range(48):
+            grid[y][80 + x] = sub[y][x]
+    return grid
+
+
+def write_spr39_png(grid: list[list[int]], out_path: Path = OUT_PNG) -> None:
+    from PIL import Image
+    im = Image.new("P", (128, 32), 0)
+    pal: list[int] = []
+    for i in range(8):
+        r, g, b, _ = AUX3_03_RGB[i]
+        pal.extend([r, g, b])
+    pal.extend([0] * (256 * 3 - len(pal)))
+    im.putpalette(pal)
+    im.frombytes(bytes(grid[y][x] for y in range(32) for x in range(128)))
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    im.save(out_path, format="PNG", transparency=0, optimize=False)
 
 
 def render_preview(out_path: Path) -> None:
@@ -277,25 +313,36 @@ def render_preview(out_path: Path) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--check", action="store_true", help="Verify Data/graphics/npcs/great_fairy.4bpp matches generator")
-    ap.add_argument("--from-builtin", action="store_true", help="Build from built-in ASCII grids instead of Yaze editable PNG")
+    ap.add_argument("--check", action="store_true", help="Verify Data/graphics/spr39.png preserves Arrghus + matches Great Fairy 3BPP")
+    ap.add_argument("--base-rom", type=Path, default=None, help="Optional base ROM to re-extract Arrghus cols 0..9")
     ap.add_argument("--preview", type=Path, help="Write 4x preview PNG")
     args = ap.parse_args(argv)
 
-    data = build_bytes(use_builtin=args.from_builtin)
+    gen_dir = str(Path(__file__).resolve().parent)
+    if gen_dir not in sys.path:
+        sys.path.insert(0, gen_dir)
+    import sheet_codec
+
     if args.check:
-        if not OUT_4BPP.exists():
-            print(f"MISSING: {OUT_4BPP}", file=sys.stderr)
+        if not OUT_PNG.exists():
+            print(f"MISSING: {OUT_PNG}", file=sys.stderr)
             return 1
-        actual = OUT_4BPP.read_bytes()
-        if actual != data:
-            print(f"MISMATCH: {OUT_4BPP} ({len(actual)} B vs expected {len(data)} B)", file=sys.stderr)
+        actual_grid = sheet_codec.png_to_grid(OUT_PNG)
+        arrghus_sha = hashlib.sha256(bytes(actual_grid[y][x] for y in range(32) for x in range(80))).hexdigest()
+        if arrghus_sha != ARRGHUS_COLS0_9_SHA256:
+            print(f"MISMATCH: Arrghus cols 0..9 changed ({arrghus_sha})", file=sys.stderr)
             return 1
-        print(f"OK: {OUT_4BPP} ({len(data)} bytes verified)")
+        sub = expected_fairy_blocks_grid()
+        for y in range(32):
+            for x in range(48):
+                if actual_grid[y][80 + x] != sub[y][x]:
+                    print(f"MISMATCH: Great Fairy pixel at ({80+x},{y})", file=sys.stderr)
+                    return 1
+        print(f"OK: {OUT_PNG} (native 3BPP spr39/$AC: Arrghus cols 0..9 preserved + Great Fairy cols 10..15 verified)")
     else:
-        OUT_4BPP.parent.mkdir(parents=True, exist_ok=True)
-        OUT_4BPP.write_bytes(data)
-        print(f"Wrote {OUT_4BPP} ({len(data)} bytes)")
+        grid = build_spr39_grid(args.base_rom)
+        write_spr39_png(grid, OUT_PNG)
+        print(f"Wrote {OUT_PNG} (native 3BPP 128x32 spr39/$AC)")
 
     if args.preview:
         render_preview(args.preview)

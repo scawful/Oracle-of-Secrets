@@ -191,6 +191,13 @@
       "why": "Shrine of Power main door art (door 5, scawful DECIDED 2026-11-16): War-mask facade chars for the $B0 group slot 3 ($B0/$B1/$B8/$B9)."
     },
     {
+      "sprite_sheet": "0x39",
+      "source": "spr39.png",
+      "base_sha256": "0b520ee136775a2e2985556c0e9c9f97a7e492b1b3c789000170aff4b7d1f104",
+      "identity": false,
+      "why": "Custom Emerald Great Fairy ($C8) migrated off NMI 4BPP into native 3BPP Sheet $AC (spr39) cols 10-15 ($8A/$8C/$8E F0, $AA/$AC/$AE F1, aux3[$03] 7/7 lossless); Arrghus cols 0-9 preserved bit-for-bit."
+    },
+    {
       "global_sheet": "0xDF",
       "source": "d4_zora/atlas-DF.txt",
       "decoded_sha256": "6d2a93a0e280c54a54bc020ec5be5a78913952a3f5f916f7f5750033cb7d53f0",

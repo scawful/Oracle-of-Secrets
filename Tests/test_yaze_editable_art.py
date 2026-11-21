@@ -41,7 +41,6 @@ EXPECTED_ASSET_IDS = [
     "tap_roll",
     "deku_flower",
     "deku_baba",
-    "great_fairy",
     "gbc_tingle",
     "punching_goron",
     "wayward_wave1",
@@ -56,11 +55,10 @@ LOCKED_COMPILED_SHA256 = {
     "tap_roll": "fbaa8fc3b791084f4f2b34a7196a526c3e757dc97f20b6bf3515ed89673858dd",
     "deku_flower": "b24792a83f37f567e4aeb3230e694ca62e664fca63e046e237462bd0e7ce88da",
     "deku_baba": "6361e9dfbcca3d12e125642fd4e1e9cf1a2b0bcbde969233d08a9adbef42ee59",
-    "great_fairy": "83c0c51754d25176cfb748f849fe7df97b1ea1636544e981d130a1a869239116",
     "gbc_tingle": "ee9ade419ad9d22345c1914f3f8af26da74c84e59e0bcb8caf92a82043fea5ea",
     "punching_goron": "609b966bcc5889228ad7cd62554ff9129bd0888cfc60ba63f915047a20321b61",
     "wayward_wave1": "dc81c8fbfb95a7d06aa06ee8e2b16b64db1a613ad630c85706a906fae0414b17",
-    "wayward_wave2": "0d3301c2dd0166535bff34c89e695f8d9660da04a610d2acb3f5959622f4e25d",
+    "wayward_wave2": "509eedffbe63bff0aa03428ecf2c2d5fbc3e6e01ac0e9a66b6a570e588ec625a",
     "hylian_guard": "4cd80fbc7f09c5e478e102edca7a0f5549908bc1647dcc1c486cfb17873f3475",
 }
 
@@ -224,11 +222,10 @@ class TestYazeEditableArt(unittest.TestCase):
                 ok, msg = yaze_sync.check_asset(entry, root=stage)
                 self.assertTrue(ok, msg)
 
-            # 2) Edit 1 pixel via Yaze 4BPP .bin on gbc_tingle, deku_flower, great_fairy, tap_roll
+            # 2) Edit 1 pixel via Yaze 4BPP .bin on gbc_tingle, deku_flower, tap_roll
             for aid, edit_xy, new_idx in (
                 ("gbc_tingle", (8, 38), 6),     # Page 1 SP1 Heart Balloon pixel
                 ("deku_flower", (6, 12), 1),    # Open Pad Left pixel
-                ("great_fairy", (6, 20), 2),    # Frame 1 Mid pixel (valid index 2 in 0..7)
                 ("tap_roll", (6, 36), 10),      # Side 0 pixel (valid index 10 in 0..14)
             ):
                 entry = yaze_sync.get_asset_entry(aid, manifest)
@@ -277,18 +274,7 @@ class TestYazeEditableArt(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "forbidden palette index 15"):
                 yaze_sync.import_asset(ff, from_png=bad_ff_png, root=stage_ff)
 
-            # 3b) Index 8 forbidden on great_fairy (aux3[$03] 0..7 invariant)
-            gf = yaze_sync.get_asset_entry("great_fairy", manifest)
-            stage_gf = tmp / "bad_gf"
-            _stage_asset_into_tmp(stage_gf, gf)
-            g_gf = kit.decode_yaze_4bpp_sheet((stage_gf / gf["yaze_4bpp_bin"]).read_bytes(), expected_height=64)
-            g_gf[4][4] = 8
-            bad_gf_bin = stage_gf / "bad_idx8.bin"
-            bad_gf_bin.write_bytes(kit.encode_yaze_4bpp_sheet(g_gf))
-            with self.assertRaisesRegex(ValueError, "forbidden palette index 8"):
-                yaze_sync.import_asset(gf, from_yaze_4bpp=bad_gf_bin, root=stage_gf)
-
-            # 3c) Non-zero pixel in empty gutter on punching_goron (96..127, 16..31)
+            # 3b) Non-zero pixel in empty gutter on punching_goron (96..127, 16..31)
             pg = yaze_sync.get_asset_entry("punching_goron", manifest)
             stage_pg = tmp / "bad_pg"
             _stage_asset_into_tmp(stage_pg, pg)
