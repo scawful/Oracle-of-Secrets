@@ -51,7 +51,9 @@ MmDekuCast_BankStart:
 ; ------------------------------------------------------------------------------
 MmDeku_NmiUpload:
 {
-  PHP : PHA
+  PHP
+  REP #$30
+  PHA : PHX : PHY
   SEP #$20
   LDA.l MmDeku_VramState : BPL .fast_exit
 
@@ -60,7 +62,9 @@ MmDeku_NmiUpload:
   CMP.b #$09 : BEQ .mod_ok
   CMP.b #$0B : BEQ .mod_ok
 .fast_exit
-  PLA : PLP
+  REP #$30
+  PLY : PLX : PLA
+  PLP
   RTL
 
 .mod_ok
@@ -74,8 +78,6 @@ if defined("GORON_CAST_WRAM_DEFINED")
   LDA.b #$00 : STA.l GoronCast_VramState
 endif
 
-  REP #$10
-  PHX : PHY
   PHB : PEA.w $0000 : PLB : PLB ; Bank $65 invariant: force DBR = $00 for I/O + $0ADC!
 
   LDA.b #$80 : STA.w $2115 ; VMAIN word inc on high write
@@ -127,7 +129,10 @@ endif
   LDA.w $0ADC : STA.w $4302
   SEP #$20
 
-  PLB : PLY : PLX : PLA : PLP
+  PLB
+  REP #$30
+  PLY : PLX : PLA
+  PLP
   RTL
 
 .dma_row

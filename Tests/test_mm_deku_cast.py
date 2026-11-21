@@ -344,6 +344,7 @@ class Harness:
                 assert not self.bad_writes, f"{name} performed forbidden non-WRAM/IO writes (DBR leak?): {self.bad_writes}"
                 assert c.sp == 0x1FF0, f"{name} stack imbalance: sp=0x{c.sp:04X}"
                 assert c.db == dbr, f"{name} corrupted DBR: got 0x{c.db:02X}, expected 0x{dbr:02X}"
+                assert c.mf == mf and c.xf == xf, f"{name} corrupted M/X flags: mf={c.mf} xf={c.xf} expected {mf}/{xf}"
                 return ops
             if pc24 in self.stubs:
                 sname = self.stubs[pc24]
@@ -626,19 +627,38 @@ class TestMmDekuCast(unittest.TestCase):
             h.call_jsl("TestDekuScrub_Long", x=3, dbr=0x65)
             self.assertEqual(h.get(VRAM_STATE), 0x80)
 
-            # Non-gameplay mode ($10=$01) must fast-exit without DMA or register changes
+            # Non-gameplay mode ($10=$01) must fast-exit without DMA or register changes (both M=8 & M=16!)
             h.put(MOD_IDX, 0x01)
             h.call_jsl("MmDeku_NmiUpload", a=0x5A, x=0x12, y=0x34, dbr=0x65)
             self.assertEqual(len(h.dma_transfers), 0)
             self.assertEqual(h.cpu.a & 0xFF, 0x5A)
+            h.call_jsl("MmDeku_NmiUpload", a=0xBEEF, x=0x1234, y=0x5678, mf=False, xf=False, dbr=0x65)
+            self.assertEqual(len(h.dma_transfers), 0)
+            self.assertEqual(h.cpu.a, 0xBEEF)
+            self.assertEqual(h.cpu.x, 0x1234)
+            self.assertEqual(h.cpu.y, 0x5678)
 
-            # Gameplay mode ($10=$09): step 8 NMI stages ($80..$87 -> $01)
+            # Gameplay mode ($10=$09): step 8 NMI stages ($80..$87 -> $01), starting stage 0 in M=16/X=16!
             h.put(MOD_IDX, 0x09)
             for stage in range(8):
-                h.call_jsl("MmDeku_NmiUpload", a=0x77, x=0x03, y=0x99, dbr=0x65)
-                self.assertEqual(h.cpu.a & 0xFF, 0x77)
-                self.assertEqual(h.cpu.x & 0xFF, 0x03)
-                self.assertEqual(h.cpu.y & 0xFF, 0x99)
+                is_m16 = (stage == 0)
+                h.call_jsl(
+                    "MmDeku_NmiUpload",
+                    a=0xCAFE if is_m16 else 0x77,
+                    x=0x0303 if is_m16 else 0x03,
+                    y=0x0909 if is_m16 else 0x99,
+                    mf=not is_m16,
+                    xf=not is_m16,
+                    dbr=0x65,
+                )
+                if is_m16:
+                    self.assertEqual(h.cpu.a, 0xCAFE)
+                    self.assertEqual(h.cpu.x, 0x0303)
+                    self.assertEqual(h.cpu.y, 0x0909)
+                else:
+                    self.assertEqual(h.cpu.a & 0xFF, 0x77)
+                    self.assertEqual(h.cpu.x & 0xFF, 0x03)
+                    self.assertEqual(h.cpu.y & 0xFF, 0x99)
                 self.assertEqual(h.io[0x4304], 0x7E)
                 self.assertEqual(h.io[0x4302] | (h.io[0x4303] << 8), 0x3456)
 
@@ -762,6 +782,23 @@ class TestMmDekuCast(unittest.TestCase):
             swamp_prop._refuse_if_unsafe_target(Path.home() / "Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj")
         with self.assertRaises(PermissionError):
             swamp_prop._refuse_if_unsafe_target(ROOT / "Roms/oos168x.sfc")
+
+    def test_07_reverse_slot1_exclusion_from_hylian_guard(self) -> None:
+        sys.path.insert(0, str(ROOT / "Tests"))
+        import test_hylian_guard as hg_test  # noqa: E402
+
+        hg_rom, hg_labels, _ = hg_test.build_test_rom()
+        h = hg_test.Harness(self.lib, hg_rom, hg_labels)
+        h.put(MOD_IDX, 0x09)
+        h.put(GUARD_VRAM, 0x80)
+        h.put(WAYWARD_VRAM, 0x01)
+        h.put(VRAM_STATE, 0x01)
+        h.put(0x7E0ADC, 0x22)
+        h.put(0x7E0ADD, 0x22)
+        h.call_jsl(hg_labels["HylianGuard_NmiUpload"], db=0x00, m8=True, x8=False)
+        self.assertEqual(h.get(GUARD_VRAM), 0x81)
+        self.assertEqual(h.get(WAYWARD_VRAM), 0x00)
+        self.assertEqual(h.get(VRAM_STATE), 0x00, "HylianGuard_NmiUpload must invalidate MmDeku_VramState")
 
 
 if __name__ == "__main__":
