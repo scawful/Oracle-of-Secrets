@@ -157,6 +157,9 @@ Sprite_Wolfos_Long:
   ; Child Ice Shard projectile dispatches before Wolfos body logic.
   LDA.w SprSubtype, X : BMI .ice_shard
 
+  ; Guard SP-5/SP-6 against hourly TimeSystem_UpdatePalettes / Aux3 clobbers.
+  JSR Wolfos_SyncPalette
+
   ; Skip body draw during vanilla dying poof (SprState == $06).
   LDA.w SprState, X : CMP.b #$06 : BEQ .dying
     JSR Sprite_Wolfos_Draw
@@ -1598,6 +1601,46 @@ Wolfos_ApplyIcePalette:
   LDA.b #$01 : STA.b $15
   PLX
   RTS
+}
+
+; Keep active Wolfos SP-5 / SP-6 intact if TimeSystem_UpdatePalettes or Aux3 overwrites
+; back buffer ($7EC4xx) or live CGRAM ($7EC6xx at full brightness $13==$0F). Preserves X.
+Wolfos_SyncPalette:
+{
+  PHX
+  LDA.w SprMiscA, X
+  BIT.b #!WolfosFlag_Ice : BNE .ice
+  BIT.b #!WolfosFlag_Quest : BNE .quest
+  LDY.b #$00 : LDX.b #$AE : BRA .check
+.quest
+  LDY.b #$02 : LDX.b #$AC : BRA .check
+.ice
+  LDY.b #$04 : LDX.b #$CC
+.check
+  REP #$30
+  TXA : AND.w #$00FF : TAX
+  TYA : AND.w #$00FF : TAY
+  LDA.l $7EC400, X : CMP.w .sentinels, Y : BNE .resync
+  SEP #$20
+  LDA.b $13 : CMP.b #$0F : BNE .ok
+  REP #$20
+  LDA.l $7EC600, X : CMP.w .sentinels, Y : BNE .resync
+.ok
+  SEP #$30
+  PLX
+  RTS
+.resync
+  SEP #$30
+  PLX
+  CPY.b #$04 : BEQ .do_ice
+  CPY.b #$02 : BEQ .do_quest
+    JMP Wolfos_ApplyBluePalette
+.do_quest
+    JMP Wolfos_ApplyQuestPalette
+.do_ice
+    JMP Wolfos_ApplyIcePalette
+.sentinels
+  dw $65CA, $5694, $7FDD
 }
 
 ; DMA GameyFireBro's unified 4BPP Wolfos/Ice Wolfos sheets (4,096 B = $1000)

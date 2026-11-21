@@ -438,6 +438,12 @@ class OverworldContext:
 
     def read_entrances(self) -> list[dict[str, Any]]:
         """Read all active Overworld Entrance trigger records (0..128)."""
+        # Base loader at $02:D99F (PC 0x01599F) JSLs $0F:F008 then reads $0F:8000,X (PC 0x078000)
+        # when ZSCustomOverworld expanded entrance tables are installed; otherwise $02:C813 (0x014813).
+        expanded_rooms = (
+            self.rom[0x01599F:0x0159A6] == b"\x22\x08\xf0\x0f\xbd\x00\x80"
+        )
+        room_table_pc = 0x078000 if expanded_rooms else 0x014813
         entrances: list[dict[str, Any]] = []
         for i in range(129):
             scr = ctp.read_u16(self.rom, 0x0DB96F + i * 2)
@@ -451,7 +457,7 @@ class OverworldContext:
             idx = (tile & 0x7FFF) // 2
             cx = idx % 64
             cy = idx // 64
-            room = ctp.read_u16(self.rom, 0x14813 + eid * 2)
+            room = ctp.read_u16(self.rom, room_table_pc + eid * 2)
             entrances.append({
                 "ow_ent_index": i,
                 "entrance_id": eid,

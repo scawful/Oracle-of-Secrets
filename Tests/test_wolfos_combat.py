@@ -1117,6 +1117,49 @@ class TestWolfosCombat(unittest.TestCase):
         h2.call_jsl("Sprite_Wolfos_Long", x=0)
         self.assertEqual(h2.get(SPR_ACTION + 0), ACT_STALK, "260px away must NOT wrap 8-bit and trigger lunge!")
 
+    def test_long_resyncs_palette_after_timesystem_overwrite(self):
+        # Blue Wolfos restores SP-5 C1..C7 when back buffer or live CGRAM (at $13==$0F) is clobbered,
+        # without clobbering Link's sword colors (C9..C11) or fighting mid-fade CGRAM ($13!=$0F).
+        h = self.make()
+        h.put(INIDISPQ, 0x0F)
+        h.put(INDOORS, 0)
+        h.put(OW_AREA, 0xAD)
+        h.put(SPR_STATE + 0, 0x09)
+        h.set_spr_pos(0, 0x0080, 0x0080)
+        h.call_jsl("Sprite_Wolfos_Prep", x=0)
+        h.put16(0x7EC6B2, 0x2468)
+        for off in range(0x02, 0x10, 2):
+            h.put16(0x7EC4A0 + off, 0x15E1)
+            h.put16(0x7EC6A0 + off, 0x15E1)
+        h.put(0x15, 0)
+        h.call_jsl("Sprite_Wolfos_Long", x=0)
+        self.assertEqual(h.get16(0x7EC6AE), 0x65CA)
+        self.assertEqual(h.get16(0x7EC4AE), 0x65CA)
+        self.assertEqual(h.get16(0x7EC6B2), 0x2468)
+        self.assertEqual(h.get(0x15), 1)
+
+        # Mid-fade ($13 != $0F): dimmed CGRAM alone must not force full-brightness overwrite.
+        h.put(INIDISPQ, 0x05)
+        h.put16(0x7EC6AE, 0x2108)
+        h.put(0x15, 0)
+        h.call_jsl("Sprite_Wolfos_Long", x=0)
+        self.assertEqual(h.get16(0x7EC6AE), 0x2108)
+        self.assertEqual(h.get(0x15), 0)
+
+        # Ice Wolfos restores SP-6 C1..C7 after Snowpeak hourly overwrite.
+        h2 = self.make()
+        h2.put(INIDISPQ, 0x0F)
+        h2.put(INDOORS, 0)
+        h2.put(OW_AREA, 0x04)
+        h2.put(SPR_STATE + 1, 0x09)
+        h2.set_spr_pos(1, 0x0080, 0x0080)
+        h2.call_jsl("Sprite_Wolfos_Prep", x=1)
+        h2.put16(0x7EC4CC, 0x0000)
+        h2.put16(0x7EC6CC, 0x0000)
+        h2.call_jsl("Sprite_Wolfos_Long", x=1)
+        self.assertEqual(h2.get16(0x7EC6CC), 0x7FDD)
+        self.assertEqual(h2.get16(0x7EC4CC), 0x7FDD)
+
 
 if __name__ == "__main__":
     unittest.main()
