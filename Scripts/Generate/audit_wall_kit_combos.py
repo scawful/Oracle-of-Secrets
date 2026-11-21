@@ -153,8 +153,10 @@ def audit_kits(rom_bytes: bytes | None = None) -> dict:
             wdoc = json.loads((gw.DATA_DIR / profile["words"]).read_text(encoding="utf-8"))
             cls_words = {gw.hx(k): [gw.hx(w) for w in v] for k, v in wdoc["classes"].items()}
 
-            def inspect_rims(rim_map: dict[int, tuple[int, ...]], tier: str) -> set[int]:
-                pals: set[int] = set()
+            def inspect_rims(rim_map: dict[int, tuple[int, ...]], tier: str) -> tuple[set[int], bool]:
+                trim_pals: set[int] = set()
+                solid_pals: set[int] = set()
+                uses_dynamic_solid = False
                 for cid, slots in rim_map.items():
                     ws = cls_words.get(cid)
                     if not ws:
@@ -164,27 +166,36 @@ def audit_kits(rom_bytes: bytes | None = None) -> dict:
                         raw_ch = w & 0x3FF
                         remapped = cmap.get(raw_ch, raw_ch)
                         pal = (w >> 10) & 7
-                        pals.add(pal)
-                        # R1: Check whether a non-trim glyph sits at a $00 walkable rim slot.
+                        # R1: A rim slot must either be a walkable trim glyph ($00) OR
+                        # explicitly patched solid/slope by WallSel_LoadTileAttr ($01/$04/$10-$13/$18).
                         is_vanilla_trim = remapped in VANILLA_TRIM_CHARS
                         is_custom_diag_trim = (0x009 <= cid <= 0x014 and raw_ch in cmap and tt_map.get(remapped, 0) == 0)
-                        if not (is_vanilla_trim or is_custom_diag_trim):
+                        is_dynamic_solid = (remapped in tt_map and tt_map[remapped] in {0x01, 0x04, 0x10, 0x11, 0x12, 0x13, 0x18})
+                        if is_dynamic_solid:
+                            uses_dynamic_solid = True
+                            solid_pals.add(pal)
+                        elif is_vanilla_trim or is_custom_diag_trim:
+                            trim_pals.add(pal)
+                        else:
                             add("error", "R1_TRIM_COLLISION_PARITY", f"{kname}:${cid:03X}[{idx}]",
                                 f"{tier} walkable rim uses non-trim glyph ${raw_ch:03X}->${remapped:03X} "
-                                f"(disagrees with $00 collision and vanilla wall decals)")
-                if len(pals) > 1:
+                                f"(disagrees with $00 collision and lacks dynamic WallSel tile_type)")
+                if len(trim_pals) > 1:
                     add("error", "R2_TRIM_DECAL_PALETTE_PARITY", f"{kname}:{tier}",
-                        f"{tier} wall/corner/diagonal rim trims mix multiple palettes {sorted(pals)}")
-                return pals
+                        f"{tier} walkable wall/corner/diagonal rim trims mix multiple palettes {sorted(trim_pals)}")
+                if len(solid_pals) > 1:
+                    add("error", "R2_TRIM_DECAL_PALETTE_PARITY", f"{kname}:{tier}:solid",
+                        f"{tier} dynamic solid rock rim slots mix multiple palettes {sorted(solid_pals)}")
+                return trim_pals, uses_dynamic_solid
 
-            upper_pals = inspect_rims(UPPER_RIM_SLOTS, "upper")
-            lower_pals = inspect_rims(LOWER_RIM_SLOTS, "lower")
-            if upper_pals and upper_pals != {3} and "glacia" in kname:
+            upper_pals, upper_dyn = inspect_rims(UPPER_RIM_SLOTS, "upper")
+            lower_pals, lower_dyn = inspect_rims(LOWER_RIM_SLOTS, "lower")
+            if upper_pals and upper_pals != {3} and "glacia" in kname and not upper_dyn:
                 # Vanilla ice decals $090/$091/$0B6/$0B7 always emit $0AC/$0AD on p3.
                 add("warning", "R2_TRIM_DECAL_PALETTE_PARITY", f"{kname}:upper",
                     f"upper wall trim uses palette {sorted(upper_pals)}, while room ice decals "
                     f"$090/$091/$0B6/$0B7 use p3")
-            if lower_pals and lower_pals != {4}:
+            if lower_pals and lower_pals != {4} and not lower_dyn:
                 add("warning", "R2_TRIM_DECAL_PALETTE_PARITY", f"{kname}:lower",
                     f"lower wall trim uses palette {sorted(lower_pals)} (vanilla lower trim is p4)")
 
@@ -282,10 +293,11 @@ def audit_kits(rom_bytes: bytes | None = None) -> dict:
                         full[f + i] = gw.hx(w)
                 # Check Row 3 HIGH (23..29), Row 4 HIGH (38..44), Row 7 LOW (75..81) for cool/ice kits!
                 if "glacia" in kname:
+                    allow_plum_wall = bool(kit.get("allow_plum_wall_row", False))
                     for row_label, base_idx, check_purple in [
                         ("Row3_HIGH", 23, True),
                         ("Row4_HIGH", 38, True),
-                        ("Row5_HIGH", 53, True),
+                        ("Row5_HIGH", 53, not allow_plum_wall),
                     ]:
                         rgbs = [snes_to_rgb(full[base_idx + i]) for i in range(7)]
                         lums = [luma(c) for c in rgbs]

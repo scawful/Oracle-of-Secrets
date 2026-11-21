@@ -19,8 +19,9 @@
 ; original JSR/RTS stack contract through a four-byte bank-$01 bridge.
 ; The two displaced INC $BA instructions run after the original draw.
 ;
-; Ordinary upper types only: $00 normal, $18 shutter, $1C key, $1E big key.
-; Lower/split doors and special entrances need their own material profile.
+; Ordinary upper types: $00 normal, $18 shutter, $1C key, $1E big key,
+; $36 bottom-sided shutter, $38 top-sided shutter. Lower/split doors and
+; special entrances need their own material profile.
 ; Raw source words retain their palette, H/V, priority and tile classes.
 ; Enable byte $00 skips the room. Byte $01 uses the Glacia-qualified
 ; inward placement (one tile toward the floor). Authored faces and the
@@ -102,7 +103,9 @@ Oracle_DoorSurrounds_DrawStoredDoor:
   CMP.w #$0000 : BEQ .ordinary
   CMP.w #$0018 : BEQ .ordinary
   CMP.w #$001C : BEQ .ordinary
-  CMP.w #$001E : BNE .return
+  CMP.w #$001E : BEQ .ordinary
+  CMP.w #$0036 : BEQ .ordinary
+  CMP.w #$0038 : BNE .return
 
 .ordinary
   LDA.b $00 : AND.w #$00F0 : LSR #4 : STA.b $06

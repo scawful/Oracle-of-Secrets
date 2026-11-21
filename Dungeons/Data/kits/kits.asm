@@ -5,7 +5,7 @@
 
 ; d1_grotto_floor (N1) [routed]: Palette only: D1 grass floor (chars 0EE/0EF/0FE/0FF body, 0AC-0AF fringe, row 3) in the overworld main green $2669 with its dark shade $19C6. Walls, walkways and water keep palette $10.
 ; dragon_ship_timber (N5) [in_base]: Dragon ship timber (b9296cc0) is identical to base 5d6b461b for these rooms: 0 edited selector classes, 0 slot-3 glyph changes, 0 palette words (extract-kit probe 2026-11-08). Nothing to route; the base already draws it.
-; glacia_cave_art17 (N9) [partial]: Glacia ice-house cave ART17 walls (glacia-minish-matched-v1 phase-v17-thin-pits, manifest 8dea8bff). Native sheet-0B floor glyphs restored; displaced wall glyphs retain their high palette half in static slot-6 cells. Diagonals 009-014 use ART17 glyphs 087/08C/08F (high pal, 1A6/1A7/1A8) and 119 (low pal, 1A9). Slot-6 animation $1B0-$1BF is preserved.
+; glacia_cave_art17 (N9) [partial]: Literal Minish Cap Temple of Droplets C1 kit (glacia_droplets_cave): 1:1 md04/ex24 full 4-tile trimless faceted rock walls with dynamic WallSel row-4 solid collision ($01), preserved lower-ledge jump rims ($28/$2A), seamless 45-deg rock diagonals (0 $0CAB cyan), 6-tile pale-marble doors & iron-slat shutters, and R1 frosted stone ceiling ($3C15).
 ;   blocked object 090: not a selector class: the candidate draws other words in rooms 09E 09F 0AE 0AF 0BE 0CD 0CF 0DC 0DD
 ;   blocked object 091: not a selector class: the candidate draws other words in rooms 09E 09F 0AE 0AF 0BE 0BF 0CD 0DC 0DD
 ;   blocked object 0B6: not a selector class: the candidate draws other words in rooms 09E 09F 0AE 0AF 0BE 0CD 0CE 0CF 0DC 0DD
@@ -99,21 +99,21 @@ pullpc
 assert read2($1BEC53) == $02D0, "kit glacia_cave_art17 palette source $08 offset moved"
 pushpc
 org $1BE3DC ; @hook module=Dungeons kind=data protected_size=180
-  dw read2($1BDA04), $51AA, $6AD2, $7B99, $7FFE, $5E51
-  dw $55EE, read2($1BDA12), read2($1BDA14), $51AA, $6AD2, $7B99
-  dw $7FFE, $5E51, $4DAC, read2($1BDA22), read2($1BDA24), read2($1BDA26)
+  dw $20C7, $494E, $5DF3, $6A58, $76DC, $7B9E
+  dw $7FFF, read2($1BDA12), $20C7, $494E, $5DF3, $6A58
+  dw $76DC, $7B9E, $7FFF, read2($1BDA22), read2($1BDA24), read2($1BDA26)
   dw read2($1BDA28), read2($1BDA2A), read2($1BDA2C), read2($1BDA2E), read2($1BDA30), $1C83
-  dw $28E6, $3548, $41AA, $4E0D, $6AF3, $7FBB
+  dw $2CE7, $3D6A, $4E0E, $5EB2, $6F56, $7FBB
   dw read2($1BDA40), read2($1BDA42), read2($1BDA44), read2($1BDA46), read2($1BDA48), read2($1BDA4A)
-  dw read2($1BDA4C), read2($1BDA4E), $1862, $24C4, $3106, $3D68
-  dw $49CB, $6290, $7B77, read2($1BDA5E), read2($1BDA60), read2($1BDA62)
-  dw read2($1BDA64), read2($1BDA66), read2($1BDA68), read2($1BDA6A), read2($1BDA6C), $28C5
-  dw $51AA, $5A0D, $626F, $6EF3, $7B78, read2($1BDA7A)
+  dw read2($1BDA4C), read2($1BDA4E), $1862, $28C5, $3949, $49EC
+  dw $5A90, $6B34, $7B77, read2($1BDA5E), read2($1BDA60), read2($1BDA62)
+  dw read2($1BDA64), read2($1BDA66), read2($1BDA68), read2($1BDA6A), read2($1BDA6C), $20C7
+  dw $350B, $494E, $59B2, $6636, $6AD7, $733B
   dw read2($1BDA7C), read2($1BDA7E), read2($1BDA80), read2($1BDA82), read2($1BDA84), read2($1BDA86)
   dw read2($1BDA88), read2($1BDA8A), read2($1BDA8C), read2($1BDA8E), read2($1BDA90), read2($1BDA92)
-  dw read2($1BDA94), read2($1BDA96), read2($1BDA98), $24A3, $4566, $5E2A
-  dw $6EEE, $6EAC, $7B73, $7FFB, read2($1BDAA8), read2($1BDAAA)
-  dw read2($1BDAAC), read2($1BDAAE), read2($1BDAB0), read2($1BDAB2), read2($1BDAB4), read2($1BDAB6)
+  dw read2($1BDA94), read2($1BDA96), read2($1BDA98), $24A4, $5188, $69CB
+  dw $7A6E, $7EF2, $7F79, $7FFE, read2($1BDAA8), read2($1BDAAA)
+  dw read2($1BDAAC), read2($1BDAAE), read2($1BDAB0), read2($1BDAB2), $6AD7, $733B
 assert pc() == $1BE490, "kit palette must be exactly 90 words"
 pullpc
 

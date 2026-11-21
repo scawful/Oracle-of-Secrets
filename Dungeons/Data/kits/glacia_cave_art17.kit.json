@@ -28,7 +28,7 @@
    "sheet": "0xFD",
    "copy_of": "0x0B",
    "source": "glacia_cave_art17.slot3.txt",
-   "decoded_sha256": "7b15f7068e60d8329441a2a85a3b7047ef21f123d87bb3c99c351ac0613d7eac"
+   "decoded_sha256": "d48e1ddde10c0f6ef95bb6f47170588c728dfc3cbd5869a34d2fbfe52e91f96d"
   },
   {
    "slot": 6,
@@ -39,17 +39,23 @@
     "184",
     "185",
     "186",
+    "18C",
     "194",
     "195",
     "196",
     "199",
+    "19B",
+    "19C",
     "1A4",
     "1A5",
     "1A6",
     "1A7",
-    "1A8"
+    "1A8",
+    "1A9",
+    "1AE",
+    "1AF"
    ],
-   "decoded_sha256": "cccf99f5085db311ca2191b1c2c262fd0025690df9bb6bb5010d42927d4c53b7"
+   "decoded_sha256": "0b4f58716bd340f409063c61b06279fec5f27d80f0116bb7439aa6153f2ef7eb"
   }
  ],
  "char_map": {
@@ -97,52 +103,68 @@
   "087": "1A6",
   "08C": "1A7",
   "08F": "1A8",
-  "119": "1A9"
+  "119": "1A9",
+  "07A": "18C",
+  "07B": "19B",
+  "07C": "19C",
+  "07D": "1AE",
+  "07E": "1AF"
  },
  "in_place": [
   "0F5"
  ],
  "tile_types": {
   "0C0": "0x01",
-  "0C2": "0x04",
+  "0C2": "0x01",
+  "0C3": "0x01",
   "0C4": "0x01",
-  "0C5": "0x04",
+  "0C5": "0x01",
   "0C7": "0x01",
+  "0C8": "0x01",
   "0CA": "0x01",
   "0CB": "0x01",
-  "0CC": "0x04",
+  "0CC": "0x01",
+  "0CD": "0x01",
   "0CE": "0x01",
-  "0CF": "0x04",
+  "0CF": "0x01",
+  "0D1": "0x01",
   "0D7": "0x01",
   "0D8": "0x01",
   "0DA": "0x01",
   "0DB": "0x01",
-  "0DC": "0x04",
+  "0DC": "0x01",
   "0DD": "0x01",
   "0DE": "0x01",
-  "0DF": "0x00",
+  "0DF": "0x01",
+  "0E6": "0x01",
   "0E7": "0x01",
-  "0E8": "0x2A",
+  "0E8": "0x01",
   "0E9": "0x01",
-  "0EA": "0x04",
+  "0EA": "0x01",
   "0F5": "0x01",
-  "0F6": "0x28",
+  "0F6": "0x01",
+  "0F7": "0x01",
   "0F8": "0x01",
-  "0F9": "0x2A",
-  "0FA": "0x2A",
-  "186": "0x28",
-  "194": "0x01",
-  "195": "0x04",
+  "0F9": "0x01",
+  "0FA": "0x01",
   "184": "0x01",
   "185": "0x01",
-  "196": "0x28",
-  "199": "0x28",
-  "1A4": "0x04",
-  "1A5": "0x04",
+  "186": "0x01",
+  "18C": "0x00",
+  "194": "0x01",
+  "195": "0x01",
+  "196": "0x01",
+  "199": "0x01",
+  "19B": "0x28",
+  "19C": "0x28",
+  "1A4": "0x01",
+  "1A5": "0x01",
   "1A6": "0x01",
   "1A7": "0x18",
   "1A8": "0x10",
-  "1A9": "0x01"
+  "1A9": "0x01",
+  "1AE": "0x2A",
+  "1AF": "0x2A"
  },
  "palette": {
   "id": "0x24",
@@ -150,36 +172,38 @@
   "copy_offset": "0x02D0",
   "splices": [
    {
-    "first": 1,
+    "first": 0,
     "words": [
-     "$51AA",
-     "$6AD2",
-     "$7B99",
-     "$7FFE",
-     "$5E51",
-     "$55EE"
+     "$20C7",
+     "$494E",
+     "$5DF3",
+     "$6A58",
+     "$76DC",
+     "$7B9E",
+     "$7FFF"
     ]
    },
    {
-    "first": 9,
+    "first": 8,
     "words": [
-     "$51AA",
-     "$6AD2",
-     "$7B99",
-     "$7FFE",
-     "$5E51",
-     "$4DAC"
+     "$20C7",
+     "$494E",
+     "$5DF3",
+     "$6A58",
+     "$76DC",
+     "$7B9E",
+     "$7FFF"
     ]
    },
    {
     "first": 23,
     "words": [
      "$1C83",
-     "$28E6",
-     "$3548",
-     "$41AA",
-     "$4E0D",
-     "$6AF3",
+     "$2CE7",
+     "$3D6A",
+     "$4E0E",
+     "$5EB2",
+     "$6F56",
      "$7FBB"
     ]
    },
@@ -187,35 +211,43 @@
     "first": 38,
     "words": [
      "$1862",
-     "$24C4",
-     "$3106",
-     "$3D68",
-     "$49CB",
-     "$6290",
+     "$28C5",
+     "$3949",
+     "$49EC",
+     "$5A90",
+     "$6B34",
      "$7B77"
     ]
    },
    {
     "first": 53,
     "words": [
-     "$28C5",
-     "$51AA",
-     "$5A0D",
-     "$626F",
-     "$6EF3",
-     "$7B78"
+     "$20C7",
+     "$350B",
+     "$494E",
+     "$59B2",
+     "$6636",
+     "$6AD7",
+     "$733B"
     ]
    },
    {
     "first": 75,
     "words": [
-     "$24A3",
-     "$4566",
-     "$5E2A",
-     "$6EEE",
-     "$6EAC",
-     "$7B73",
-     "$7FFB"
+     "$24A4",
+     "$5188",
+     "$69CB",
+     "$7A6E",
+     "$7EF2",
+     "$7F79",
+     "$7FFE"
+    ]
+   },
+   {
+    "first": 88,
+    "words": [
+     "$6AD7",
+     "$733B"
     ]
    }
   ]
@@ -297,6 +329,8 @@
   }
  ],
  "free_slot3_left": 0,
- "note": "Glacia ice-house cave ART17 walls (glacia-minish-matched-v1 phase-v17-thin-pits, manifest 8dea8bff). Native sheet-0B floor glyphs restored; displaced wall glyphs retain their high palette half in static slot-6 cells. Diagonals 009-014 use ART17 glyphs 087/08C/08F (high pal, 1A6/1A7/1A8) and 119 (low pal, 1A9). Slot-6 animation $1B0-$1BF is preserved.",
- "notes": "Glacia ice-house cave ART17 walls with proper ALTTP inner floor trim ($0AC-$0AF/$0AB), textured lower outer corner caps ($0F8/$0F9/$196), non-purple cold glacier-slate floors (Pal 3/4 HIGH), and sparkling crystal ice floor palette (Pal 7 LOW, Sheet $5D). Diagonals 009-014 use ART17 glyphs 087/08C/08F (high pal, 1A6/1A7/1A8) and 119 (low pal, 1A9). Slot-6 animation $1B0-$1BF is preserved."
+ "note": "Literal Minish Cap Temple of Droplets C1 kit (glacia_droplets_cave): 1:1 md04/ex24 full 4-tile trimless faceted rock walls with dynamic WallSel row-4 solid collision ($01), preserved lower-ledge jump rims ($28/$2A), seamless 45-deg rock diagonals (0 $0CAB cyan), 6-tile pale-marble doors & iron-slat shutters, and R1 frosted stone ceiling ($3C15).",
+ "notes": "Glacia ice-house cave ART17 walls with proper ALTTP inner floor trim ($0AC-$0AF/$0AB), textured lower outer corner caps ($0F8/$0F9/$196), non-purple cold glacier-slate floors (Pal 3/4 HIGH), and sparkling crystal ice floor palette (Pal 7 LOW, Sheet $5D). Diagonals 009-014 use ART17 glyphs 087/08C/08F (high pal, 1A6/1A7/1A8) and 119 (low pal, 1A9). Slot-6 animation $1B0-$1BF is preserved.",
+ "mc_kit": "glacia_droplets_cave",
+ "allow_plum_wall_row": true
 }
