@@ -472,6 +472,17 @@ TimeSystem_UpdatePalettes:
     JSL Oracle_SpecialOverworldPaletteCompleteBuffer
     endif
     JSL PaletteBufferToEffective	; update effective palette
+    if !DISABLE_MASKS == 0
+      ; Hourly dusk/dawn transitions: PaletteBufferToEffective skips SP-7 while
+      ; a mask is active ($7E02B2), so re-tint via LoadDayNightPaletteEffect.
+      LDA.l $7E02B2 : BEQ .skip_mask_tint
+      CMP.b #$09 : BEQ .skip_mask_tint
+        PHP : PHX : PHY
+        SEP #$30
+        JSL Palette_ArmorAndGloves
+        PLY : PLX : PLP
+      .skip_mask_tint
+    endif
 
     ; Refresh explicitly even in diagnostic builds with Masks disabled.
     ; An hourly tint change does not change overlays: keep $1C/$1D, $99/$9A,

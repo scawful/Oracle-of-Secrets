@@ -235,12 +235,18 @@ class LiftablesPaletteCompiledTests(unittest.TestCase):
                 "A0 C7 0D A2 02 00 C9 36 00 F0 16 A2 04 00 A0 C8 0D C9 2A 07 F0 0B "
                 "C9 7E 03 D0 45 A0 C5 0D A2 03 00"
             ),
+            0x02ACDA: bytes.fromhex(
+                "A8 0D A9 0D AA 0D AB 0D AC 0D AD 0D AE 0D AF 0D "
+                "B0 0D B1 0D B2 0D B3 0D"
+            ),
             0x02AD0A: bytes.fromhex(
                 "D3 0D D4 0D D5 0D D6 0D D7 0D D8 0D D9 0D DA 0D "
                 "D1 0D D2 0D D3 0D D4 0D D1 0D D2 0D D7 0D D8 0D "
                 "18 09 19 09 1A 09 1B 09 "
                 "DB 0D DC 0D DD 0D DE 0D D1 0D D2 0D DB 0D DC 0D"
             ),
+            0x08EE0D: bytes.fromhex("A9 10 22 84 BA 0D"),  # LDA.b #$10 : JSL $0DBA84
+            0x0DBA84: bytes.fromhex("8F FE 1F 7E 6B"),     # stub: STA.l $7E1FFE : RTL
         }
         for snes_addr, raw in patches.items():
             pc = snes_to_pc(snes_addr)
@@ -597,6 +603,64 @@ class LiftablesPaletteCompiledTests(unittest.TestCase):
             0x0DD1, 0x0DD2, 0x0F83, 0x0F84,  # Grave 14 pit top
         ]
         self.assertEqual(words, expected)
+
+    def test_ancilla24_gravestone_syncs_bg6_hi_to_sp6_lo_on_ow0f_only(self):
+        target = self.labels["Liftables_SyncGraveStonePal"]
+        bg6_hi_aux = [0x4110, 0x4552, 0x4994, 0x4DD6, 0x5218, 0x565A, 0x5A9C]
+        bg6_hi_live = [0x2088, 0x24AA, 0x28CC, 0x2CEE, 0x3110, 0x3532, 0x3954]
+        sp6_lo_vanilla = [0x77BD, 0x4ED8, 0x29D1, 0x1111, 0x2222, 0x3333, 0x4444]
+        sp6_hi_sentinels = [0x7001, 0x7002, 0x7003, 0x7004, 0x7005, 0x7006, 0x7007]
+
+        def make_seeded_harness(indoors: int, area: int):
+            h = self.make_harness()
+            h.put(0x1B, indoors)
+            h.put(0x8A, area)
+            h.put(0x15, 0)
+            h.put(0x7E1FFE, 0)
+            for idx in range(7):
+                src_off = 0x00D2 + idx * 2
+                dst_lo = 0x01C2 + idx * 2
+                dst_hi = 0x01D2 + idx * 2
+                h.put_word(0x7EC300 + src_off, bg6_hi_aux[idx])
+                h.put_word(0x7EC500 + src_off, bg6_hi_live[idx])
+                h.put_word(0x7EC300 + dst_lo, sp6_lo_vanilla[idx])
+                h.put_word(0x7EC500 + dst_lo, sp6_lo_vanilla[idx])
+                h.put_word(0x7EC300 + dst_hi, sp6_hi_sentinels[idx])
+                h.put_word(0x7EC500 + dst_hi, sp6_hi_sentinels[idx])
+            return h
+
+        # Case 1: OW $0F outdoors ($1B = 0) -> syncs BG[6][9..15] to SP6[1..7], preserves SP6[9..15]
+        h = make_seeded_harness(indoors=0, area=0x0F)
+        h.call_jsl(target, x=0x03, y=0x05, db=0x08, m8=True, x8=True)
+        self.assertEqual(h.get(0x7E1FFE), 0x10)
+        self.assertEqual(h.cpu.x, 0x03)
+        self.assertEqual(h.cpu.y, 0x05)
+        self.assertEqual(h.cpu.db, 0x08)
+        self.assertTrue(h.cpu.mf and h.cpu.xf)
+        self.assert_dp_preserved(h)
+        self.assertEqual(h.get(0x15), 1)
+        self.assertEqual([h.get_word(0x7EC4C2 + i * 2) for i in range(7)], bg6_hi_aux)
+        self.assertEqual([h.get_word(0x7EC6C2 + i * 2) for i in range(7)], bg6_hi_live)
+        self.assertEqual(h.read_spr_right(6, 0x7EC300), sp6_hi_sentinels)
+        self.assertEqual(h.read_spr_right(6, 0x7EC500), sp6_hi_sentinels)
+
+        # Second call with identical live CGRAM leaves $15 at 1 (lazy dirty flag)
+        h.put(0x7E1FFE, 0)
+        h.call_jsl(target, x=0x03, y=0x05, db=0x08, m8=True, x8=True)
+        self.assertEqual(h.get(0x7E1FFE), 0x10)
+        self.assertEqual(h.get(0x15), 1)
+
+        # Case 2 ($1B = 1 indoors on $0F) and Case 3 ($1B = 0 outdoors on $0E) -> no CGRAM changes
+        for indoors, area in ((1, 0x0F), (0, 0x0E)):
+            h = make_seeded_harness(indoors=indoors, area=area)
+            h.call_jsl(target, x=0x03, y=0x05, db=0x08, m8=True, x8=True)
+            self.assertEqual(h.get(0x7E1FFE), 0x10)
+            self.assert_dp_preserved(h)
+            self.assertEqual(h.get(0x15), 0)
+            self.assertEqual([h.get_word(0x7EC4C2 + i * 2) for i in range(7)], sp6_lo_vanilla)
+            self.assertEqual([h.get_word(0x7EC6C2 + i * 2) for i in range(7)], sp6_lo_vanilla)
+            self.assertEqual(h.read_spr_right(6, 0x7EC300), sp6_hi_sentinels)
+            self.assertEqual(h.read_spr_right(6, 0x7EC500), sp6_hi_sentinels)
 
 
 if __name__ == "__main__":

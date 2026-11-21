@@ -231,7 +231,11 @@ class TestChainChompOptAndGbcDungeon(unittest.TestCase):
         cc_img.write_bytes(raw)
         cc_asm = base / "cc.asm"
         cc_asm.write_text(
-            f'lorom\norg $328000\nincsrc "{ROOT / "Sprites/Enemies/chain_chomp_opt.asm"}"\n',
+            'lorom\n'
+            '!LOG_SPRITES = 0\n'
+            'macro sprite_log_begin(name, flag)\nendmacro\n'
+            'macro sprite_log_end(name, flag)\nendmacro\n'
+            f'org $328000\nincsrc "{ROOT / "Sprites/Enemies/chain_chomp_opt.asm"}"\n',
             encoding="utf-8",
         )
         res = subprocess.run(
@@ -247,12 +251,14 @@ class TestChainChompOptAndGbcDungeon(unittest.TestCase):
 
         # Assemble Masks/gbc_form.asm LinkState_GameboyInDungeonEntrance
         gbc_src = (ROOT / "Masks" / "gbc_form.asm").read_text(encoding="utf-8")
+        routines_src = (ROOT / "Masks" / "mask_routines.asm").read_text(encoding="utf-8")
         tunic_src = (ROOT / "Menu" / "menu_tunic.asm").read_text(encoding="utf-8")
         m0 = tunic_src.index("macro Tunic_Resolve")
         m1 = tunic_src.index("endmacro", m0) + len("endmacro")
         gbc_body = "\n".join([
             tunic_src[m0:m1],
             _extract_block(tunic_src, "Tunic_GetWorn"),
+            _extract_block(routines_src, "Mask_LoadSp7PaletteTimed"),
             _extract_block(gbc_src, "UpdateGbcPalette"),
             _extract_data_table(gbc_src, "GameboyLinkPalette"),
             _extract_data_table(gbc_src, "GameboyLinkBlueMail"),
@@ -271,6 +277,10 @@ class TestChainChompOptAndGbcDungeon(unittest.TestCase):
             "SavedWorld = $7EF3CA\n"
             "LinkGraphics_ApplyD8Base = $018110\n"
             "ShieldWorld_SyncBoth = $018130\n"
+            "org $018150\n"
+            "LoadDayNightPaletteEffect:\n"
+            "  STA.l $7EC300, X\n"
+            "  RTL\n"
             "org $2C8000\n" + gbc_body + "\n",
             encoding="utf-8",
         )

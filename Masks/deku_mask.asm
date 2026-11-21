@@ -9,26 +9,17 @@
 
 UpdateDekuPalette:
 {
-  REP #$30   ; change 16bit mode
-  LDX #$001E
-
-  .loop
-  LDA.l deku_palette, X
-  PHX
-  STA.l TimeState.SubColor
-  JSL ColorSubEffect
-  PLX
-  STA $7EC6E0, X
-  DEX : DEX : BPL .loop
-
-  SEP #$30 ; go back to 8 bit mode
-  INC $15  ; update the palette
-  RTL      ; or RTS depending on where you need it
+  PHP : REP #$10 : SEP #$20
+  LDX.w #deku_palette&$FFFF
+  LDA.b #deku_palette>>16
+  JSL Mask_LoadSp7PaletteTimed
+  PLP
+  RTL
 }
 
 deku_palette:
   dw $6739, $15C5, $150E, $26C9, $17AA, $21F4, $17DF, $42DB
-  dw $14A5, $14BC, $14B2, $14A5, $7FFF, $7A18, $178C
+  dw $14A5, $14BC, $14B2, $14A5, $7FFF, $7A18, $178C, $0000
 
 ; =========================================================
 ; Majora's Mask Overhead Deku Flower-Leaf Propellers (Bank $35 code + Bank $38 GFX)

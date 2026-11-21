@@ -368,6 +368,9 @@ incsrc "Masks/horse_mounted_bow.asm"
 
 org $07F800
 pushpc
+org $37F000
+Mask_LoadSp7PaletteTimed:
+  RTL
 incsrc "Masks/bunny_hood.asm"
 pullpc
 """

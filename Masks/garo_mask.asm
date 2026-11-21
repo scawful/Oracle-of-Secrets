@@ -57,14 +57,10 @@ GaroMask_FrameTick:
 
 UpdateGaroPalette:
 {
-  PHP : REP #$30
-  PHX
-  LDX.w #$001E
-  .loop
-  LDA.l GaroMasterPalette, X : STA.l $7EC6E0, X
-  DEX : DEX : BPL .loop
-  PLX : SEP #$20
-  INC.b $15
+  PHP : REP #$10 : SEP #$20
+  LDX.w #GaroMasterPalette&$FFFF
+  LDA.b #GaroMasterPalette>>16
+  JSL Mask_LoadSp7PaletteTimed
   PLP
   RTL
 }

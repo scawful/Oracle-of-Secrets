@@ -248,9 +248,7 @@ incsrc "Sprites/Bosses/kydrog_boss.asm"
 incsrc "Sprites/NPCs/deku_scrub.asm"
 %log_end("deku_scrub", !LOG_SPRITES)
 
-%log_start("anti_kirby", !LOG_SPRITES)
-incsrc "Sprites/Enemies/anti_kirby.asm"
-%log_end("anti_kirby", !LOG_SPRITES)
+; anti_kirby moved to Bank $32 (2026-11-21) for Bank $31 headroom.
 
 %log_start("helmet_chuchu", !LOG_SPRITES)
 incsrc "Sprites/Enemies/helmet_chuchu.asm"
@@ -282,9 +280,7 @@ incsrc "Sprites/Objects/minecart.asm"
 incsrc "Sprites/Bosses/dark_link.asm"
 %log_end("dark_link", !LOG_SPRITES)
 
-%log_start("puffstool", !LOG_SPRITES)
-incsrc "Sprites/Enemies/puffstool.asm"
-%log_end("puffstool", !LOG_SPRITES)
+; puffstool moved to Bank $32 (2026-11-21) for Bank $31 headroom.
 
 %log_start("deku_leaf", !LOG_SPRITES)
 ; Also beach whirlpool
@@ -354,7 +350,7 @@ incsrc "Sprites/Enemies/business_scrub_shield.asm"
 ; full: the occupancy check is emitted in Items/all_items.asm (bank $2B).
 incsrc "Sprites/Objects/minecart_shared_stop.asm"
 
-assert pc() <= $328000, "Bank $31 sprite region overflow"
+assert pc() <= $320000, "Bank $31 sprite region overflow"
 assert pc() >= $318000, "Bank $31 sprite code left its bank (org without pushpc/pullpc?)"
 print "Bank31 Free Space: ", dec($320000-pc()), " bytes"
 
@@ -512,6 +508,15 @@ incsrc "Overworld/consumable_harvest.asm"
 %log_start("running_man_epona", !LOG_SPRITES)
 incsrc "Sprites/NPCs/running_man_epona.asm"
 %log_end("running_man_epona", !LOG_SPRITES)
+
+; Relocated from Bank $31 (2026-11-21) to keep Bank $31 strictly under $320000.
+%log_start("anti_kirby", !LOG_SPRITES)
+incsrc "Sprites/Enemies/anti_kirby.asm"
+%log_end("anti_kirby", !LOG_SPRITES)
+
+%log_start("puffstool", !LOG_SPRITES)
+incsrc "Sprites/Enemies/puffstool.asm"
+%log_end("puffstool", !LOG_SPRITES)
 
 ; A file that orgs into a vanilla bank must pushpc/pullpc, or the next incsrc
 ; lands on vanilla code (fortune_teller.asm put ranch_girl/cloud_bridge on the

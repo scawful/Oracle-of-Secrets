@@ -21,21 +21,12 @@
 
 UpdateBunnyPalette:
 {
-  REP #$30   ; change 16bit mode
-  LDX #$001E
-
-  .loop
-  LDA.l bunny_palette, X
-  PHX
-  STA.l TimeState.SubColor
-  JSL ColorSubEffect
-  PLX
-  STA $7EC6E0, X
-  DEX : DEX : BPL .loop
-
-  SEP #$30 ; go back to 8 bit mode
-  INC $15  ; update the palette
-  RTL      ; or RTS depending on where you need it
+  PHP : REP #$10 : SEP #$20
+  LDX.w #bunny_palette&$FFFF
+  LDA.b #bunny_palette>>16
+  JSL Mask_LoadSp7PaletteTimed
+  PLP
+  RTL
 }
 
 ; =========================================================

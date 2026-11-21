@@ -6768,6 +6768,24 @@ Sprite_LoadGfxProperties_Interupt:
     PHP : PHB : PHD : PHX : PHY
     PEA.w $0000 : PLD
     SEP #$30
+    ; Reset all dynamic NMI VRAM & palette caches when sprite VRAM ($5000-$5FFF)
+    ; reloads so leaving a house/dungeon back onto the same $8A area re-streams.
+    if defined("DYNAMIC_VRAM_WRAM_DEFINED")
+      LDA.b #$00
+      STA.l Oracle_NightPoe_VramState
+      STA.l Oracle_LyraSea_VramState
+      STA.l Oracle_DekuBaba_VramState
+      STA.l Oracle_DekuLeaf_VramState
+      STA.l Oracle_PigMoblin_VramState
+      if defined("HYLIAN_GUARD_WRAM_DEFINED")
+        STA.l Oracle_HylianGuard_VramState
+        STA.l Oracle_WorkspaceNpc_Obj5PalTag
+        LDA.b #$FF : STA.l Oracle_HylianGuard_PalSynced
+      endif
+      if defined("WAYWARD_WRAM_DEFINED")
+        LDA.b #$00 : STA.l Oracle_WaywardNpc_VramState
+      endif
+    endif
     JSL Oracle_CheckIfNight
     REP #$30
     AND.w #$00FF

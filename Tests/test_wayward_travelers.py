@@ -1097,6 +1097,34 @@ class WaywardTravelersTest(unittest.TestCase):
         he.call_jsl(self.labels["Sprite_BeanVendor_Long"], x=el, dbr=0x00)
         self.assertEqual([c for _, _, c, _, _ in he.read_oam(4)], [0x6C, 0x7E, 0x7F, 0x6C])
 
+    def test_14_mapwide_slot1_soldier_thinning_outside_corridor(self) -> None:
+        h = self.new_harness()
+        h.put(0x10, 0x09)
+        h.put(0x8A, 0x23)  # Wayward Village (NOT a corridor road -> $07 == 0!)
+        h.put(TIME_HOURS, 18)
+
+        # Live $30 traveler placed in village
+        h.put(SPR_STATE + 10, 0x09)
+        h.put(SPR_TYPE + 10, SPR_ID_WAYWARD)
+        h.set_spr_pos(0x06B0, 0x0B00, 10)
+
+        # Friendly-tagged / distant Slot-1 soldiers ($41-$45, $48, $4B) across the map
+        for slot, sid in ((0, 0x41), (1, 0x44), (2, 0x48), (3, 0x4B)):
+            h.put(SPR_STATE + slot, 0x09)
+            h.put(SPR_TYPE + slot, sid)
+            h.set_spr_pos(0x0200, 0x0200, slot)  # > 1000 px away
+            h.put(SPR_PROPS0 + slot, 0x80)      # Bit 7 set ($0E40 < 0)
+
+        # Generic enemy on $23 ($07 == 0) is untouched
+        h.put(SPR_STATE + 4, 0x09)
+        h.put(SPR_TYPE + 4, 0x08)
+        h.set_spr_pos(0x06B8, 0x0B08, 4)
+
+        h.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
+        for cleared in (0, 1, 2, 3):
+            self.assertEqual(h.get(SPR_STATE + cleared), 0x00, f"Slot {cleared} soldier must clear map-wide!")
+        self.assertEqual(h.get(SPR_STATE + 4), 0x09)
+
 
 if __name__ == "__main__":
     unittest.main()

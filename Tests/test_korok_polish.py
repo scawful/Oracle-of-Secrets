@@ -95,9 +95,13 @@ SpriteSFX_QueueSFX2WithPan = $0DBB7C
 Link_ReceiveItem = $0791B3
 GetRandomInt = $0DBA71
 Sprite_ShowSolicitedMessageIfPlayerFacing = $05E1A7
+Sprite_SpawnSparkleGarnish = $058008
 ApplyKorokSpriteSheets = $018000
 Sprite_DrawShadow = $06DC54
 Sprite_CheckActive = $06E400
+KorokCoveQuestFlags = $7EF43C
+!KorokCove_FoundMask = $1F
+!KorokCove_RewardClaimed = $20
 
 org $008781
 JumpTableLocal:
@@ -533,6 +537,72 @@ class KorokPolishTests(unittest.TestCase):
         fix.ram[0x1A] = 0x00  # distance=0 must fall through to front flavor ($00), not turn
         fix.invoke("Sprite_Korok_PolishMain")
         self.assertEqual(fix.ram[0x0D90], 0x00)
+        fix.close()
+
+    def test_korok_cove_k1_hide_and_seek_quest_and_radar(self):
+        cove_x_lows = (0xB0, 0x10, 0x70, 0x80, 0x30)
+
+        # 1. Unfound SW $81 Korok expands Deku Mask radar to $60px; found/other reverts to $30px
+        fix = self.fixture()
+        fix.ram[0x8A] = 0x81
+        fix.ram[0x0DA0] = cove_x_lows[0]
+        fix.ram[0x02B2] = 0x01
+        fix.ram[0x0DF0] = 0x20
+        fix.put(0x7EF43C, 0x00)
+        fix.distance = 0x50  # Between $31..$60: excites ONLY while unfound!
+        fix.invoke("Sprite_Korok_PolishMain")
+        self.assertEqual(fix.ram[0x0E90], 1, "Unfound Cove Korok must hop within $60px under Deku Mask")
+        self.assertEqual(fix.sfx2_calls, [0x2A])
+
+        # Once this Korok's bit ($01) is found, $50px stops hopping (back to $30px threshold)
+        fix.put(0x7EF43C, 0x01)
+        fix.ram[0x1A] = 0x00
+        fix.invoke("Sprite_Korok_PolishMain")
+        self.assertEqual(fix.ram[0x0E90], 0, "Already-found Cove Korok uses normal $30px radius")
+        fix.close()
+
+        # 2. Talking to all 5 SW $81 Koroks sets bits $01..$10; 5/5 grants 100r (clamped 999),
+        #    full Magic ($80), full HP, SFX3.$1B ($012F), and is idempotent on repeat talk.
+        fix = self.fixture()
+        fix.stubs[0x058008] = "Sprite_SpawnSparkleGarnish"
+        fix.ram[0x8A] = 0x81
+        fix.ram[0x1B] = 0x00
+        fix.put(0x7EF43C, 0x00)
+        fix.put(0x7EF360, 50 & 0xFF)
+        fix.put(0x7EF361, 0)
+        fix.put(0x7EF36C, 0x60)  # Max HP = 12 hearts
+        fix.put(0x7EF36D, 0x18)  # Damaged HP
+        fix.put(0x7EF36E, 0x10)  # Partial Magic
+        fix.message_open = True
+
+        for i, x_lo in enumerate(cove_x_lows[:4]):
+            fix.ram[0x0DA0] = x_lo
+            fix.invoke("Sprite_Korok_SolicitDialogue")
+            self.assertEqual(fix.get(0x7EF43C), (1 << (i + 1)) - 1)
+            self.assertEqual(fix.get(0x7EF36E), 0x10)
+
+        # 5th Korok completes Hide-and-Seek -> sets $3F, awards +100r (->150), refills HP/Magic, SFX3.$1B
+        fix.ram[0x0DA0] = cove_x_lows[4]
+        fix.invoke("Sprite_Korok_SolicitDialogue")
+        self.assertEqual(fix.get(0x7EF43C), 0x3F)
+        self.assertEqual(fix.get(0x7EF360) | (fix.get(0x7EF361) << 8), 150)
+        self.assertEqual(fix.get(0x7EF36D), 0x60)
+        self.assertEqual(fix.get(0x7EF36E), 0x80)
+        self.assertEqual(fix.get(0x012F), 0x1B)
+        self.assertIn("Sprite_SpawnSparkleGarnish", fix.calls)
+
+        # Repeat talk does NOT re-award Rupees; test 999 rupee clamp too
+        fix.calls.clear()
+        fix.invoke("Sprite_Korok_SolicitDialogue")
+        self.assertEqual(fix.get(0x7EF360) | (fix.get(0x7EF361) << 8), 150)
+        self.assertNotIn("Sprite_SpawnSparkleGarnish", fix.calls)
+
+        fix.put(0x7EF43C, 0x1E)
+        fix.put(0x7EF360, 950 & 0xFF)
+        fix.put(0x7EF361, 950 >> 8)
+        fix.ram[0x0DA0] = cove_x_lows[0]
+        fix.invoke("Sprite_Korok_SolicitDialogue")
+        self.assertEqual(fix.get(0x7EF360) | (fix.get(0x7EF361) << 8), 999)
         fix.close()
 
 

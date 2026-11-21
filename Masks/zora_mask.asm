@@ -53,20 +53,11 @@ endif
 
 UpdateZoraPalette:
 {
-  REP #$30
-  LDX #$001E
-
-  .loop
-  LDA.l zora_palette, X
-  PHX
-  STA.l TimeState.SubColor
-  JSL ColorSubEffect
-  PLX
-  STA $7EC6E0, X
-  DEX : DEX : BPL .loop
-
-  SEP #$30
-  INC $15
+  PHP : REP #$10 : SEP #$20
+  LDX.w #zora_palette&$FFFF
+  LDA.b #zora_palette>>16
+  JSL Mask_LoadSp7PaletteTimed
+  PLP
   RTL
 }
 

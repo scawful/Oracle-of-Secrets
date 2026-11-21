@@ -138,6 +138,17 @@ org $02AD32 ; @hook module=Overworld name=Liftables_GraveyardRevealsPit kind=pat
   dw $0DD1, $0DD2, $0F83, $0F84 ; open grave with pit top half
 assert pc() == $02AD42
 
+; 5. Ancilla24_Gravestone ($08EE0D, 6B):
+;    Replaces: LDA.b #$10 : JSL $0DBA84 (OAM_AllocateFromRegionB).
+;    Syncs SP6[1..7] ($01C2..$01CE, 3BPP Sheet $81 low half) from live BG Row 6 HI
+;    ($00D2..$00DE) on OW $0F so the sliding Minish Cap purple gravestone sprite
+;    matches static $38C-$38F day & night.
+assert read4($08EE0D) == $842210A9 && read2($08EE11) == $0DBA, "Ancilla24_Gravestone OAM alloc moved"
+org $08EE0D ; @hook module=Overworld name=Liftables_SyncGraveStonePal kind=jsl target=Liftables_SyncGraveStonePal expected_m=8 expected_x=8 protected_size=6
+  JSL Liftables_SyncGraveStonePal
+  NOP #2
+assert pc() == $08EE13
+
 pullpc
 
 ; =============================================================================
@@ -167,6 +178,29 @@ Liftables_ApplyDrawPalette:
   STA $01,S
   PLA
   STA.b ($90),Y
+  RTL
+}
+
+; Entry: M=8, X=8, DB=$08. Preserves X/Y/DB; replays displaced `LDA.b #$10 : JSL $0DBA84`.
+Liftables_SyncGraveStonePal:
+{
+  PHX : PHY : PHB
+  PHK : PLB
+  LDA.l $7E001B : BNE .skip
+  LDA.l $7E008A : CMP.b #$0F : BNE .skip
+    REP #$30
+    LDX.w #Liftables_Pairs_LW_GraveStone
+    JSR Liftables_SyncPairsRun
+    BEQ .done_16
+      SEP #$20
+      LDA.l $7E0015 : INC A : STA.l $7E0015
+      REP #$20
+    .done_16
+    SEP #$30
+  .skip
+  PLB : PLY : PLX
+  LDA.b #$10
+  JSL $0DBA84
   RTL
 }
 
@@ -372,6 +406,16 @@ Liftables_Pairs_DW_HeavyRock:
   dw $0042, $0112                     ; BG[2][1] -> SP0[9]  (outline)
   dw $0044, $0116                     ; BG[2][2] -> SP0[11] (heavy skull dark)
   dw $0048, $0118                     ; BG[2][4] -> SP0[12] (heavy skull highlight)
+  dw $0000
+
+Liftables_Pairs_LW_GraveStone:
+  dw $00D2, $01C2                     ; BG[6][9]  -> SP6[1]
+  dw $00D4, $01C4                     ; BG[6][10] -> SP6[2]
+  dw $00D6, $01C6                     ; BG[6][11] -> SP6[3]
+  dw $00D8, $01C8                     ; BG[6][12] -> SP6[4]
+  dw $00DA, $01CA                     ; BG[6][13] -> SP6[5]
+  dw $00DC, $01CC                     ; BG[6][14] -> SP6[6]
+  dw $00DE, $01CE                     ; BG[6][15] -> SP6[7]
   dw $0000
 
 ; =============================================================================

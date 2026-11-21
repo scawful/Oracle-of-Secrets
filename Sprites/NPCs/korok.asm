@@ -190,12 +190,22 @@ Sprite_Korok_PolishMain:
     LDA.w SprTimerA, X : BEQ .choose
     .flavor
     ; Proximity reactivity:
-    ;   - Wearing Deku Mask ($02B2=1) within $30px: face Link, hop excitedly (SprMiscD=1),
-    ;     and play a rate-limited Korok chirp (SFX2.$2A).
+    ;   - Wearing Deku Mask ($02B2=1):
+    ;     - Unfound SW $81 Hide-and-Seek Korok expands radar radius to $60px.
+    ;     - Otherwise (or already found) hops excitedly within $30px and chirps.
     ;   - Shy Rown (Sub 2) unmasked within 1..$30px: turn toward approaching Link.
     JSL GetDistance8bit_Long
     LDY.w $02B2 : CPY.b #$01 : BNE .not_deku_mask
+      PHA
+      JSR Sprite_Korok_GetCoveBit : BCC .radar_default
+      AND.l KorokCoveQuestFlags : BNE .radar_default
+        PLA
+        CMP.b #$61 : BCS .clear_excited
+        BRA .deku_excited
+      .radar_default
+      PLA
       CMP.b #$31 : BCS .clear_excited
+      .deku_excited
         LDA.b #$01 : STA.w SprMiscD, X
         JSL Sprite_DirectionToFacePlayer
         LDA.w Sprite_Korok_FaceFrame, Y : STA.w SprFrame, X
@@ -308,30 +318,98 @@ Sprite_Korok_PolishPickDir:
   RTS
 }
 
-; Routes the 5 SW $81 Korok Grove placements (matched by home X low byte) to
-; their pre-authored lore messages $01F0..$01F4; falls back to $001D elsewhere.
-Sprite_Korok_SolicitDialogue:
+; Matches SW $81 Korok Cove placements by home X low byte (SprMiscA, X).
+; Exit: C=1 and Y = 0..4 on match; C=0 otherwise. Preserves X and DBR.
+Sprite_Korok_MatchCoveIndex:
 {
-  LDA.b $1B : BNE .default_msg
-  LDA.b $8A : CMP.b #$81 : BNE .default_msg
+  LDA.b $1B : BNE .miss
+  LDA.b $8A : CMP.b #$81 : BNE .miss
     LDY.b #$04
     LDA.w SprMiscA, X
-  .cove_scan
-    CMP.w .korok_cove_x_low, Y : BEQ .cove_hit
-    DEY : BPL .cove_scan
+  .scan
+    CMP.w Sprite_Korok_CoveXLow, Y : BEQ .hit
+    DEY : BPL .scan
+  .miss
+  CLC
+  RTS
+  .hit
+  SEC
+  RTS
+}
+
+; Returns Cove Hide-and-Seek bitmask in A ($01/$02/$04/$08/$10) and C=1 when in SW $81.
+; Exit: C=0 and A=0 outside SW $81 or on unmatched coordinates. Preserves X.
+Sprite_Korok_GetCoveBit:
+{
+  JSR Sprite_Korok_MatchCoveIndex : BCC .none
+    LDA.w Sprite_Korok_CoveBits, Y
+    SEC
+    RTS
+  .none
+  LDA.b #$00
+  CLC
+  RTS
+}
+
+; Records Cove Korok index Y (0..4) in KorokCoveQuestFlags ($7EF43C). When all 5
+; Koroks are found for the first time, awards +100 Rupees (capped at 999),
+; refills Magic & HP, plays SFX3.$1B chime, and spawns celebration sparkles.
+; Entry: M=8, X=8, Y=0..4, X=sprite slot. Preserves X and returns C=1.
+Sprite_Korok_MarkCoveFound:
+{
+  LDA.w Sprite_Korok_CoveBits, Y
+  ORA.l KorokCoveQuestFlags
+  STA.l KorokCoveQuestFlags
+  AND.b #!KorokCove_FoundMask : CMP.b #!KorokCove_FoundMask : BNE .done
+  LDA.l KorokCoveQuestFlags : BIT.b #!KorokCove_RewardClaimed : BNE .done
+    ORA.b #!KorokCove_RewardClaimed : STA.l KorokCoveQuestFlags
+    LDA.b #$1B : STA.w $012F
+    PHX
+    JSL Sprite_SpawnSparkleGarnish
+    PLX
+    REP #$20
+    LDA.l $7EF360 : CLC : ADC.w #$0064
+    CMP.w #$03E8 : BCC .rupees_ok
+      LDA.w #$03E7
+    .rupees_ok
+    STA.l $7EF360
+    SEP #$20
+    LDA.b #$80 : STA.l $7EF36E
+    LDA.l $7EF36C : STA.l $7EF36D
+  .done
+  SEC
+  RTS
+}
+
+; SW $81 placements: (688,480), (784,544), (880,736), (1152,608), (1328,592)
+Sprite_Korok_CoveXLow:
+  db $B0, $10, $70, $80, $30
+Sprite_Korok_CoveBits:
+  db $01, $02, $04, $08, $10
+
+; Routes the 5 SW $81 Korok Grove placements (matched by home X low byte) to
+; their pre-authored lore messages $01F0..$01F4 and tracks Hide-and-Seek flags;
+; falls back to $001D elsewhere.
+Sprite_Korok_SolicitDialogue:
+{
+  JSR Sprite_Korok_MatchCoveIndex : BCS .cove_hit
   .default_msg
   %ShowSolicitedMessage($001D)
   RTS
 
   .cove_hit
-  TYA : CLC : ADC.b #$F0
+  TYA : PHA
+  CLC : ADC.b #$F0
   LDY.b #$01
   JSL Sprite_ShowSolicitedMessageIfPlayerFacing
+  PLA : TAY
+  BCC .not_spoken
+    JSR Sprite_Korok_MarkCoveFound
+    SEC
+    RTS
+  .not_spoken
+  CLC
   RTS
-
-  ; SW $81 placements: (688,480), (784,544), (880,736), (1152,608), (1328,592)
-  .korok_cove_x_low
-    db $B0, $10, $70, $80, $30
 }
 
 ; Idle poses while SprTimerA is running. One branch on subtype, no tile loop.

@@ -1041,6 +1041,23 @@ class TestHylianGuard(unittest.TestCase):
         self.assertEqual(res_on_00["c"], 0)
         self.assertEqual(h.illegal_bank_accesses, [])
 
+    def test_11_zscustomoverworld_resets_all_dynamic_vram_caches(self) -> None:
+        zso_src = (ROOT / "Overworld/ZSCustomOverworld.asm").read_text(encoding="utf-8")
+        sym_src = (ROOT / "Core/symbols.asm").read_text(encoding="utf-8")
+        self.assertIn("!DYNAMIC_VRAM_WRAM_DEFINED = 1", sym_src)
+        for sym in (
+            "Oracle_NightPoe_VramState",
+            "Oracle_LyraSea_VramState",
+            "Oracle_DekuBaba_VramState",
+            "Oracle_DekuLeaf_VramState",
+            "Oracle_PigMoblin_VramState",
+            "Oracle_HylianGuard_VramState",
+            "Oracle_WorkspaceNpc_Obj5PalTag",
+            "Oracle_HylianGuard_PalSynced",
+            "Oracle_WaywardNpc_VramState",
+        ):
+            self.assertIn(f"STA.l {sym}", zso_src, f"Missing reset store for {sym} in Sprite_LoadGfxProperties_Interupt")
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()

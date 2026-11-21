@@ -931,7 +931,13 @@ WaywardQuestFlags         = $7EF43B
 !WaywardQuest_CarpDone    = $10 ; bit 4 - Master Carpenter Hammer inspection complete
 !WaywardQuest_PeddlerMet  = $20 ; bit 5 - Pack Peddler first mountain/Shrine hint seen
 ; bits 6-7 ($40, $80) reserved for Wayward Wave 3 NPC quests
-FreeBlock_Dreams   = $7EF43C  ; 99 bytes [F43C,F49F)
+; Korok Cove 5-Korok Hide-and-Seek Quest ($7EF43C).
+; Allocated 2026-11-21 from FreeBlock_Dreams: bits 0..4 ($01..$10) track the
+; 5 SW $81 Koroks ($01F0..$01F4); bit 5 ($20) marks 5/5 completion reward.
+KorokCoveQuestFlags       = $7EF43C
+!KorokCove_FoundMask      = $1F
+!KorokCove_RewardClaimed  = $20
+FreeBlock_Dreams   = $7EF43D  ; 98 bytes [F43D,F49F)
 ; $7EF49F-4BF reserved: special-event marker $7EF49F and areas 80-9F flags
 ; $7EF4A0-4BF (SPECIAL_EVENT_NAMESPACE_PROPOSAL01). Not free.
 ; Root-owned current-build A0-BF event flags and migration marker. The native
@@ -950,7 +956,7 @@ FreeBlock_DreamsTail   = $7EF4E1 ; 29 bytes [F4E1,F4FE)
 ; | $7EF3A0  | $7EF3A0  | bits  | Wolf dig: bit 0 used |
 ; | $7EF3B3  | $7EF3B3  | 1     | Large prefix       |
 ; | $7EF3C3  | $7EF3C3  | 1     | Large remainder    |
-; | $7EF43C  | $7EF49E  | 99    | Dreams prefix      |
+; | $7EF43D  | $7EF49E  | 98    | Dreams prefix      |
 ; | $7EF4E1  | $7EF4FD  | 29    | Dreams remainder   |
 ; |----------|----------|-------|--------------------|
 ; | Free-list comments describe candidates, not allocation grants.     |

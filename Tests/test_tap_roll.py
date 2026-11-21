@@ -317,6 +317,8 @@ org $079C4C
 org $07F800
 pushpc
 org $37F000
+Mask_LoadSp7PaletteTimed:
+  RTL
 incsrc "{(ROOT / 'Masks/bunny_hood.asm').as_posix()}"
 pullpc
 

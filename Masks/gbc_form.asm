@@ -4,36 +4,22 @@
 
 UpdateGbcPalette:
 {
-  REP #$30   ; change 16bit mode
-  LDX #$001E
-
+  PHP : REP #$30 : PHX
   JSL Tunic_GetWorn                  ; worn colour (Menu/menu_tunic.asm)
   CMP #$0001 : BEQ .blue_mail
   CMP #$0002 : BEQ .red_mail
-
-  .loop
-  ; Write both live CGRAM ($7EC6E0) and aux/fade target ($7EC4E0) so fades,
-  ; spotlights, and menu/map exits never revert GBC Link to normal Link colors.
-  LDA.l GameboyLinkPalette, X : STA.l $7EC6E0, X : STA.l $7EC4E0, X
-  DEX : DEX : BPL .loop
-  SEP #$30 ; go back to 8 bit mode
-  INC.b $15 ; update the palette
-  RTL
+    LDX.w #GameboyLinkPalette&$FFFF
+    BRA .apply
   .blue_mail
-  LDX #$001E
-    .loop2
-    LDA.l GameboyLinkBlueMail, X : STA.l $7EC6E0, X : STA.l $7EC4E0, X
-    DEX : DEX : BPL .loop2
-  SEP #$30 ; go back to 8 bit mode
-  INC.b $15 ; update the palette
-  RTL
+    LDX.w #GameboyLinkBlueMail&$FFFF
+    BRA .apply
   .red_mail
-  LDX #$001E
-    .loop3
-    LDA.l GameboyLinkRedMail, X : STA.l $7EC6E0, X : STA.l $7EC4E0, X
-    DEX : DEX : BPL .loop3
-  SEP #$30 ; go back to 8 bit mode
-  INC.b $15 ; update the palette
+    LDX.w #GameboyLinkRedMail&$FFFF
+  .apply
+  SEP #$20
+  LDA.b #GameboyLinkPalette>>16
+  JSL Mask_LoadSp7PaletteTimed
+  REP #$30 : PLX : PLP
   RTL
 }
 

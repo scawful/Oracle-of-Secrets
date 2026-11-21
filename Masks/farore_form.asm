@@ -29,19 +29,29 @@ Farore_ResolveSwordLevelForPalette:
 
 UpdateFarorePalette:
 {
-  PHP : REP #$30
-  PHX
-  LDX.w #$001E
-  .loop
-  LDA.l FaroreLinkPalette, X : STA.l $7EC6E0, X : STA.l $7EC4E0, X
-  DEX : DEX : BPL .loop
-  ; Always sync SP-5 sword colors ($7EC6B2/$7EC4B2) to Lv2 Meadow Blade ($1BD636).
-  LDA.l $1BD636 : STA.l $7EC6B2 : STA.l $7EC4B2
-  LDA.l $1BD638 : STA.l $7EC6B4 : STA.l $7EC4B4
-  LDA.l $1BD63A : STA.l $7EC6B6 : STA.l $7EC4B6
-  PLX : SEP #$20
+  PHP : PHD : REP #$30 : PHX : PHY
+  PEA.w $0000 : PLD
+  SEP #$20
+  LDX.w #FaroreLinkPalette&$FFFF
+  LDA.b #FaroreLinkPalette>>16
+  JSL Mask_LoadSp7PaletteTimed
+  ; Always sync SP-5 sword colors ($7EC6B2/$7EC4B2) to Lv2 Meadow Blade ($1BD636),
+  ; routed through LoadDayNightPaletteEffect for outdoor dusk/night parity.
+  REP #$30
+  LDY.w #$0004
+  .sword_loop
+    PHY
+    TYX : LDA.l $1BD636, X : PHA
+    TYA : CLC : ADC.w #$01B2 : TAX
+    PLA
+    JSL LoadDayNightPaletteEffect
+    REP #$30
+    PLY
+    TYX : STA.l $7EC6B2, X
+    DEY : DEY : BPL .sword_loop
+  SEP #$20
   INC.b $15
-  PLP
+  REP #$10 : PLY : PLX : PLD : PLP
   RTL
 }
 

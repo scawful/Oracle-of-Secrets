@@ -1359,19 +1359,24 @@ WaywardTravel_Tick:
   RTL
 }
 
-; Run road-enemy thinning iff current map is a corridor road ($0A/$11/$12/$1A/$2A)
-; AND at least one live Sprite_WaywardVillager ($30) is active on screen.
+; Clear Slot-1 $BC guards on ANY map with an active $30 traveler (even if
+; off the 5 corridor roads or marked harmless in $0E40), and thin corridor
+; enemies within 128 px on the 5 corridor roads ($0A/$11/$12/$1A/$2A).
 WaywardTravel_MaybeThinCorridor:
 {
-  LDA.b $8A
-  CMP.b #$0A : BEQ .road_ok
-  CMP.b #$11 : BEQ .road_ok
-  CMP.b #$12 : BEQ .road_ok
-  CMP.b #$1A : BEQ .road_ok
-  CMP.b #$2A : BNE .no_thin
-.road_ok
   JSR WaywardTravel_GetLivePack : BMI .no_thin ; no live $30 traveler
-    JMP WaywardTravel_ThinRoadEnemies
+    LDA.b $8A
+    CMP.b #$0A : BEQ .road_ok
+    CMP.b #$11 : BEQ .road_ok
+    CMP.b #$12 : BEQ .road_ok
+    CMP.b #$1A : BEQ .road_ok
+    CMP.b #$2A : BNE .soldiers_only
+  .road_ok
+    LDA.b #$01 : STA.b $07 ; $07=1: clear Slot-1 soldiers AND <=128px road enemies
+    BRA WaywardTravel_ThinRoadEnemies
+  .soldiers_only
+    STZ.b $07               ; $07=0: clear Slot-1 soldiers only
+    BRA WaywardTravel_ThinRoadEnemies
 .no_thin
   RTS
 }
@@ -1408,10 +1413,12 @@ WaywardTravel_HasSubtype:
 }
 
 ; ------------------------------------------------------------------------------
-; Thin hostile road enemies against EVERY active $30 traveler on a corridor map!
-; Clears Slot-1 $BC soldiers ($41-$45/$4B) and any harmful non-boss enemy within
-; 128 px (|dx|<$80 && |dy|<$80) of ANY live $30 traveler, while strictly preserving
-; harmless NPCs, pickups, Epona, Dog, Cuccos, NightPoe, bosses, and distant foes.
+; Thin Slot-1 soldiers & corridor road enemies against EVERY active $30 traveler!
+; Unconditionally clears Slot-1 $BC soldiers ($41-$45, $48, $4B) across the
+; entire map whenever any $30 traveler is live (preventing >128px Slot-1 fallback
+; corruption on vanilla Guard_Draw), and when $07 != 0 clears harmful non-boss
+; enemies within 128 px (|dx|<$80 && |dy|<$80) of any live $30 traveler.
+; Preserves harmless NPCs, pickups, Epona, Dog, Cuccos, NightPoe, bosses, etc.
 ; ------------------------------------------------------------------------------
 WaywardTravel_ThinRoadEnemies:
 {
@@ -1419,11 +1426,22 @@ WaywardTravel_ThinRoadEnemies:
 .slot_loop
   LDA.w SprState, Y : BEQ .skip_slot
   LDA.w SprType, Y : CMP.b #Sprite_WaywardVillager : BEQ .skip_slot
+  STA.b $00
 
+  ; Always clear Slot-1 $BC guards ($41-$45, $48, $4B) before $0E40/radius checks
+  ; so >128 px or friendly-tagged guards never share Slot 1 with $30 travelers.
+  CMP.b #$48 : BEQ .force_clear_soldier
+  CMP.b #$4B : BEQ .force_clear_soldier
+  CMP.b #$41 : BCC .check_proximity
+  CMP.b #$46 : BCS .check_proximity
+.force_clear_soldier
+  JMP .clear_enemy
+
+.check_proximity
+  LDA.b $07 : BEQ .skip_slot
   LDA.w $0E40, Y : BMI .skip_slot
   LDA.w $0B6B, Y : AND.b #$02 : BNE .skip_slot
 
-  LDA.w SprType, Y : STA.b $00
   LDX.b #$00
 .prot_loop
   LDA.w .protected_ids, X : CMP.b #$FF : BEQ .prot_done
@@ -1432,15 +1450,6 @@ WaywardTravel_ThinRoadEnemies:
 .skip_slot
   JMP .next
 .prot_done
-
-  ; Always clear Slot-1 $BC guards ($41-$45, $48, $4B) on an active traveler corridor road
-  LDA.b $00
-  CMP.b #$48 : BEQ .clear_enemy
-  CMP.b #$4B : BEQ .clear_enemy
-  CMP.b #$41 : BCC .check_all_travelers
-  CMP.b #$46 : BCC .clear_enemy
-
-.check_all_travelers
   ; Cache candidate enemy position ($02/$03 = X, $04/$05 = Y)
   LDA.w SprX, Y  : STA.b $02
   LDA.w SprXH, Y : STA.b $03

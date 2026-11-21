@@ -69,7 +69,9 @@ class TestFarorePlayable(unittest.TestCase):
         farore_asm = (ROOT / "Masks/farore_form.asm").read_text()
         self.assertIn("org $1BED05", farore_asm)
         self.assertIn("JSL Farore_ResolveSwordLevelForPalette", farore_asm)
-        self.assertIn("LDA.l $1BD636 : STA.l $7EC6B2 : STA.l $7EC4B2", farore_asm)
+        self.assertIn("JSL Mask_LoadSp7PaletteTimed", farore_asm)
+        self.assertIn("JSL LoadDayNightPaletteEffect", farore_asm)
+        self.assertIn("STA.l $7EC6B2, X", farore_asm)
 
     def test_body_variant_hashes_are_distinct(self) -> None:
         hashes = {}

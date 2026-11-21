@@ -111,6 +111,19 @@ def _assemble_fixture(folder: Path) -> tuple[bytes, dict[str, int]]:
     chk_end = next(i for i in range(chk_start + 1, len(minecart_lines)) if minecart_lines[i].strip() == "}")
     check_on_src = "\n".join(minecart_lines[chk_start:chk_end + 1])
 
+    # Extract real Mask_LoadSp7PaletteTimed from Masks/mask_routines.asm
+    mr_lines = (ROOT / "Masks/mask_routines.asm").read_text().splitlines()
+    mp_start = next(i for i, ln in enumerate(mr_lines) if ln.strip() == "Mask_LoadSp7PaletteTimed:")
+    mp_depth, mp_end = 0, mp_start
+    for i in range(mp_start, len(mr_lines)):
+        mp_depth += mr_lines[i].count("{") - mr_lines[i].count("}")
+        if "{" in mr_lines[i] and mp_depth > 0:
+            pass
+        if mp_depth == 0 and i > mp_start and "}" in mr_lines[i]:
+            mp_end = i
+            break
+    mask_pal_helper = "\n".join(mr_lines[mp_start:mp_end + 1])
+
     asm = folder / "deku_fixture.asm"
     asm.write_text(f"""lorom
 !DEBUG = 0
@@ -261,8 +274,27 @@ JumpTableLocal:
 Horse_RanchActorsSafe:
   SEC : RTL
 
+; Synthetic LoadDayNightPaletteEffect matching Overworld/time_system.asm ABI (M=16, X=16):
+; writes raw word outdoors at daytime/indoors/pause, or halves brightness at night hour $14 outdoors.
+org $30FE20
+LoadDayNightPaletteEffect:
+  PHA
+  SEP #$20
+  LDA.b $1B : BNE .raw
+  LDA.b $10 : CMP.b #$05 : BCC .raw : CMP.b #$12 : BCS .raw
+  LDA.l $7EE000 : CMP.b #$14 : BNE .raw
+    REP #$20 : PLA
+    AND.w #$7BDE : LSR A
+    STA.l $7EC300, X
+    RTL
+.raw
+  REP #$20 : PLA
+  STA.l $7EC300, X
+  RTL
+
 ; Bank $35: real Masks/deku_mask.asm Bank-$35 code + Data/graphics/items/deku_flower_wings.4bpp
 org $35F000
+{mask_pal_helper}
 incsrc "{deku_b35_asm.as_posix()}"
 
 ; Bank $31: real Sprites/Objects/deku_leaf.asm & Sprites/NPCs/deku_scrub.asm + CheckIfPlayerIsOn
@@ -1362,6 +1394,26 @@ class DekuPolishTests(unittest.TestCase):
         _, _, low_addr, hi_addr = fx.oam_allocs[0]
         slots = fx.read_oam_slots(low_addr, hi_addr, 4)
         self.assertEqual([s[2] for s in slots], [0x22, 0x02, 0x00, 0x20])
+
+    def test_mask_load_sp7_palette_timed_day_night_and_indoor(self):
+        # UpdateDekuPalette must route through Mask_LoadSp7PaletteTimed:
+        #   - Outdoors night ($1B=0, $10=9, Hour=$14): halves BGR555 words
+        #   - Indoors night ($1B=1, $10=9, Hour=$14): keeps full brightness
+        #   - Word 15 ($0000) always skips ColorSubEffect and stays $0000
+        fx = self.make_fx()
+        word_at = lambda addr: fx.get(addr) | (fx.get(addr + 1) << 8)
+        fx.ram[0x10] = 0x09
+        fx.ram[0x1B] = 0x00
+        fx.put(0x7EE000, 0x14)
+        fx.run_jsl("UpdateDekuPalette", db=0x35)
+        self.assertEqual(word_at(0x7EC6E0), (0x6739 & 0x7BDE) >> 1)
+        self.assertEqual(word_at(0x7EC4E0), (0x6739 & 0x7BDE) >> 1)
+        self.assertEqual(word_at(0x7EC6E0 + 30), 0x0000)
+
+        fx.ram[0x1B] = 0x01
+        fx.run_jsl("UpdateDekuPalette", db=0x35)
+        self.assertEqual(word_at(0x7EC6E0), 0x6739)
+        self.assertEqual(word_at(0x7EC4E0), 0x6739)
 
 
 if __name__ == "__main__":

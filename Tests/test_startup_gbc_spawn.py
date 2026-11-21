@@ -266,16 +266,19 @@ class StartupGbcSpawnTests(unittest.TestCase):
         )
 
         gbc_src = (ROOT / "Masks" / "gbc_form.asm").read_text(encoding="utf-8")
+        routines_src = (ROOT / "Masks" / "mask_routines.asm").read_text(encoding="utf-8")
         tunic_src = (ROOT / "Menu" / "menu_tunic.asm").read_text(encoding="utf-8")
         tunic_macro_start = tunic_src.index("macro Tunic_Resolve")
         tunic_macro_end = tunic_src.index("endmacro", tunic_macro_start) + len("endmacro")
         tunic_macro = tunic_src[tunic_macro_start:tunic_macro_end] + "\n"
         tunic_fn = _extract_block(tunic_src, "Tunic_GetWorn")
+        mask_pal_helper = _extract_block(routines_src, "Mask_LoadSp7PaletteTimed")
         fs_tunic_start = tunic_src.index("Tunic_FileSelectSlot1:")
         fs_tunic_end = tunic_src.index("RTL", tunic_src.index("Tunic_FileSelectReturn:")) + len("RTL")
         fs_tunic_fns = tunic_src[fs_tunic_start:fs_tunic_end] + "\n"
 
         gbc_body = "\n".join([
+            mask_pal_helper,
             _extract_block(gbc_src, "UpdateGbcPalette"),
             _extract_data_table(gbc_src, "GameboyLinkPalette"),
             _extract_data_table(gbc_src, "GameboyLinkBlueMail"),
@@ -306,6 +309,10 @@ class StartupGbcSpawnTests(unittest.TestCase):
             "Link_HandleMovingAnimation_FullLongEntry = $018120\n"
             "ShieldWorld_SyncBoth = $018130\n"
             "org $018130 : RTL\n"
+            "org $018150\n"
+            "LoadDayNightPaletteEffect:\n"
+            "  STA.l $7EC300, X\n"
+            "  RTL\n"
             "org $2C8000\n"
             + tunic_macro
             + tunic_fn

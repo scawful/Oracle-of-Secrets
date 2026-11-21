@@ -291,6 +291,47 @@ endif
   RTL
 }
 
+; Shared Day/Night + Indoor ($1B) aware SP-7 mask palette loader.
+; Entry: M=8, X=16, X = 16-bit source palette table offset, A = 8-bit source bank.
+; Writes 16 BGR555 words to aux ($7EC4E0..$7EC4FF) and live ($7EC6E0..$7EC6FF)
+; CGRAM buffers, skipping ColorSubEffect on literal $0000 (transparent/black),
+; and increments $15. Preserves DP, DBR, $00-$01, X, Y, and P.
+Mask_LoadSp7PaletteTimed:
+{
+  PHP : PHD : PHB
+  SEP #$20 : REP #$10
+  PHA : PLB
+  PEA.w $0000 : PLD
+  REP #$30
+  PHX : PHY
+  LDA.b $00 : PHA
+  STX.b $00
+  LDY.w #$001E
+  .loop
+    LDA ($00), Y
+    BEQ .store_black
+    PHY
+    PHA
+    TYA : CLC : ADC.w #$01E0 : TAX
+    PLA
+    JSL LoadDayNightPaletteEffect
+    REP #$30
+    PLY
+    TYX : STA.l $7EC6E0, X
+    BRA .next
+  .store_black
+    TYX : STA.l $7EC4E0, X : STA.l $7EC6E0, X
+  .next
+    DEY : DEY : BPL .loop
+  PLA : STA.b $00
+  SEP #$20
+  INC.b $15
+  REP #$30
+  PLY : PLX
+  PLB : PLD : PLP
+  RTL
+}
+
 ; =========================================================
 ; Overworld Palette Persist
 
