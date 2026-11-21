@@ -315,6 +315,14 @@ WaywardQuest_AnjuMaskLo    = $7F57AD ; bitmask of Cucco sprite slots 0..7 counte
 WaywardQuest_AnjuMaskHi    = $7F57AE ; bitmask of Cucco sprite slots 8..15 counted this visit
 WaywardQuest_GrannyFed     = $7F57AF ; per-visit flag (0=ready to heal +2 hearts, 1=done)
 WaywardQuest_VisitArea     = $7F57B0 ; cached $8A (resets per-visit Anju/Granny latches)
+!GORON_CAST_WRAM_DEFINED   = 1
+GoronCast_VramState        = $7F57B1 ; 0=idle, $80..$87=8-stage NMI DMA, $01=live ($5400-$57FF)
+GoronCast_LastArea         = $7F57B2 ; cached $A0/$8A low byte matching Slot 1 load
+GoronCast_LastInd          = $7F57B3 ; cached $1B indoors/outdoors flag
+GoronCast_PalSynced        = $7F57B4 ; cached room/area low byte synced to PALB_SPR6A+2..+30
+GoronCast_PalInd           = $7F57B5 ; cached $1B indoors/outdoors flag for SP6 sync
+GoronCast_PalHour          = $7F57B6 ; cached TimeState.Hours for Day/Night tinting
+; $7F57B7..$7F57D7 (33 B) reserved free before HylianGuard_VramState ($7F57D8)
 !HYLIAN_GUARD_WRAM_DEFINED = 1
 HylianGuard_VramState      = $7F57D8 ; 0=idle, $80..$87=8-stage NMI DMA, $01=live ($5400-$57FF)
 HylianGuard_LastArea       = $7F57D9 ; cached $8A (OW) or $A0 low byte (UW)
@@ -336,6 +344,7 @@ WaywardTravel_LastHour     = $7F57EF ; cached TimeState.Hours ($FF=force resync)
 WaywardTravel_LastFlags    = $7F57F0 ; cached SideQuestProg2 & !SideQuest2_RanchGirl
 WaywardNpc_VramPack        = $7F57F1 ; active Slot 1 pack (0=Wave 1, 1=Wave 2)
 !WAYWARD_WRAM_DEFINED      = 1
+assert GoronCast_PalHour < HylianGuard_VramState, "GoronCast transient WRAM collided with HylianGuard_* ($7F57D8)"
 assert WaywardQuest_VisitArea < HylianGuard_VramState, "WaywardQuest transient WRAM collided with HylianGuard_* ($7F57D8)"
 assert HylianGuard_PalInd < WorkspaceNpc_Obj5PalTag, "HylianGuard transient WRAM collided with WorkspaceNpc_* ($7F57E0)"
 assert WaywardNpc_VramPack < $7F57F2, "Wayward NPC transient WRAM collided with DekuBaba_* ($7F57F2)"

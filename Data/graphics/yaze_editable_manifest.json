@@ -6517,6 +6517,76 @@
         "dma_budget": "2x 3BPP staged dungeon template pages (indices 0..7 only)",
         "strict_gutters": true
       }
+    },
+    {
+      "id": "goron_villager_cast",
+      "label": "Goron Villager Cast (Bank $64 Slot 1 SP-6: Elder, Merchant, Guard, Child)",
+      "compiled_4bpp": "Data/graphics/npcs/goron_villager_cast.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/npcs/goron_villager_cast_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/goron_villager_cast_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/goron_villager_cast_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_goron_villager_cast_art.py",
+      "palette_spec": {
+        "bgr555_words": [
+          0,
+          5820,
+          2616,
+          4535,
+          5489,
+          5285,
+          11764,
+          9617,
+          7468,
+          5353,
+          25368,
+          22197,
+          15855,
+          31942,
+          30336,
+          25895
+        ],
+        "label": "Exact 15-color MC Goron Cast SP-6 (OAM attr $2D / $6D H-flip, Day/Night tinted)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 1 CHR $40-$7F: Sub 3 Elder / Sub 4 Merchant / Sub 5 Guard / Sub 6 Child (Front+Side+Wings)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "8 NMI stages x 256 B/f -> VRAM $5400-$57FF",
+        "strict_gutters": false
+      }
     }
   ]
 }

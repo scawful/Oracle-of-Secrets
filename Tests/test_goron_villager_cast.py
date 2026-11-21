@@ -1,0 +1,667 @@
+#!/usr/bin/env python3
+"""Compiled 65816 LakeSnes tests for Approved Option 1 Goron Villager Cast (Bank $64):
+  - Data/graphics/npcs/goron_villager_cast.4bpp + Yaze manifest parity check
+  - Bank $64 placement ($648000-$64FFFF), zero PHK:PLB, zero bytes outside Bank $64
+  - 8-stage Slot 1 NMI linear DMA ($5400-$57FF, 256 B/f, DekuBaba -> HylianGuard
+    -> WaywardNpc -> GoronCast), DBR=$00 / $4304=$7E / $4302=$0ADC preservation
+  - Mutual exclusion on Slot 1 ($5400-$57FF) between GoronCast, WaywardNpc, HylianGuard
+  - SP-6 15-color palette sync ($7EC4C2..$7EC4DE / $7EC6C2..$7EC6DE) + Day/Night tinting
+    and zero contamination of SP-5 Mirror Shield ($7EC4B0) or C0 ($7EC4C0)
+  - Pixel-lossless OAM emission & H-flip for all 4 villagers (Subtypes 3..6 Front + Side),
+    idle breathe bob without shadow jitter, shadow gating during 8-frame VRAM load
+  - Overworld runtime subtype selector (GoronCast_ResolveOwSubtype) + regression safety
+    (D6Chu, WORLDFLAG!=0 Eon, Subtype 2 PunchingGoron, and unlisted Kalyxo RockMeat guard)
+  - Staged proposal dry-run safety guards (Scripts/Proposals/apply_lane_a_goron_biome_20261121.py)
+"""
+from __future__ import annotations
+
+import ctypes as C
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from d4_compiled_fight_check import Cpu  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "Scripts" / "Generate"))
+sys.path.insert(0, str(ROOT / "Scripts" / "Proposals"))
+import build_goron_villager_cast_art as gfx_cast  # noqa: E402
+import sync_yaze_editable_art as ysync  # noqa: E402
+import apply_lane_a_goron_biome_20261121 as proposal  # noqa: E402
+
+SPR_Y, SPR_X, SPR_YH, SPR_XH = 0x0D00, 0x0D10, 0x0D20, 0x0D30
+SPR_ACTION, SPR_FRAME, SPR_MISCA, SPR_MISCB = 0x0D80, 0x0D90, 0x0DA0, 0x0DB0
+SPR_STATE, SPR_SUBTYPE, SPR_PROPS0 = 0x0DD0, 0x0E30, 0x0E40
+CAM_X, CAM_Y = 0x00E2, 0x00E8
+LINK_Y, LINK_X = 0x0020, 0x0022
+OAM, OAM_HI = 0x0800, 0x0A20
+
+WORLDFLAG = 0x7E0FFF
+PALB_SPR5B = 0x7EC4B0
+PALB_SPR6A = 0x7EC4C0
+PAL_SPR6A = 0x7EC6C0
+TIME_HOURS = 0x7EE000
+
+GC_VRAM_STATE = 0x7F57B1
+GC_LAST_AREA = 0x7F57B2
+GC_LAST_IND = 0x7F57B3
+GC_PAL_SYNCED = 0x7F57B4
+GC_PAL_IND = 0x7F57B5
+GC_PAL_HOUR = 0x7F57B6
+WW_VRAM_STATE = 0x7F57EA
+HG_VRAM_STATE = 0x7F57D8
+DB_VRAM_STATE = 0x7F57F2
+
+SUB_ELDER = 0x03
+SUB_MERCHANT = 0x04
+SUB_GUARD = 0x05
+SUB_CHILD = 0x06
+
+
+def find_lakesnes() -> Path | None:
+    for cand in (
+        ROOT.parent / "lakesnes",
+        ROOT.parent.parent / "lakesnes",
+        Path("/Users/scawful/src/hobby/lakesnes"),
+    ):
+        if (cand / "snes" / "cpu.c").is_file():
+            return cand
+    return None
+
+
+def parse_sym(sym_path: Path) -> dict[str, int]:
+    labels: dict[str, int] = {}
+    for line in sym_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+        m = re.match(r"^([0-9A-Fa-f]{2}):([0-9A-Fa-f]{4})\s+(\S+)$", line.strip())
+        if m and ":" not in m.group(3):
+            labels[m.group(3)] = (int(m.group(1), 16) << 16) | int(m.group(2), 16)
+    return labels
+
+
+def lorom_pc(addr: int) -> int:
+    return ((addr >> 16) & 0x7F) * 0x8000 + (addr & 0x7FFF)
+
+
+HARNESS_ASM = r"""
+lorom
+incsrc "Util/macros.asm"
+incsrc "Config/feature_flags.asm"
+incsrc "Config/module_flags.asm"
+!DISABLE_ITEMS = 0
+!SPECIAL_OVERWORLD_NATIVE = 0
+incsrc "Core/sram.asm"
+incsrc "Core/structs.asm"
+incsrc "Core/symbols.asm"
+incsrc "Core/sprite_macros.asm"
+incsrc "Sprites/sprite_registry_ids.asm"
+
+WORLDFLAG   = $7E0FFF
+LASTSPRSET3 = $7EC2FF
+PALB_SPR5A  = $7EC4A0
+PAL_SPR5A   = $7EC6A0
+PALB_SPR6A  = $7EC4C0
+PAL_SPR6A   = $7EC6C0
+
+Sprite_CheckActive      = $30FE00
+D6ChuActor_IsRoom       = $30FE10
+D6ChuActor_IsLoadedRoom = $30FE14
+RanchGirl_SellMilk_Long = $30FE30
+TapRoll_IsRolling       = $30FE34
+Hook_ApplyOverworldSpeed = $30FE38
+
+org $30FE20
+LoadDayNightPaletteEffect:
+  PHA
+  SEP #$20
+  LDA.b $1B : BNE .raw
+  LDA.b $10 : CMP.b #$05 : BCC .raw : CMP.b #$12 : BCS .raw
+  LDA.l TimeState.Hours : CMP.b #$14 : BNE .raw
+    REP #$20 : PLA
+    AND.w #$7BDE : LSR A
+    STA.l $7EC300, X
+    RTL
+.raw
+  REP #$20 : PLA
+  STA.l $7EC300, X
+  RTL
+
+org $308000
+incsrc "Core/sprite_new_table.asm"
+
+org $328000
+incsrc "Sprites/NPCs/punching_goron_gfx.asm"
+incsrc "Sprites/NPCs/goron_villager_cast.asm"
+incsrc "Sprites/NPCs/wayward_villager.asm"
+incsrc "Sprites/Enemies/hylian_guard.asm"
+incsrc "Sprites/Enemies/deku_baba.asm"
+
+org $2C8000
+incsrc "Sprites/NPCs/goron.asm"
+"""
+
+_LIB = None
+_TMP = None
+
+
+def lakesnes_lib():
+    global _LIB, _TMP
+    if _LIB is not None:
+        return _LIB
+    src = find_lakesnes()
+    if src is None:
+        return None
+    _TMP = tempfile.TemporaryDirectory(prefix="oos-goron-lakesnes-")
+    so = Path(_TMP.name) / "libcpu.dylib"
+    subprocess.run(
+        ["cc", "-shared", "-fPIC", "-O2",
+         str(src / "snes" / "cpu.c"), str(src / "snes" / "statehandler.c"),
+         "-o", str(so)],
+        check=True,
+    )
+    lib = C.CDLL(str(so))
+    lib.cpu_init.argtypes = [C.c_void_p, C.c_void_p, C.c_void_p, C.c_void_p]
+    lib.cpu_init.restype = C.POINTER(Cpu)
+    lib.cpu_runOpcode.argtypes = [C.POINTER(Cpu)]
+    lib.cpu_runOpcode.restype = C.c_int
+    _LIB = lib
+    return lib
+
+
+def build_rom() -> tuple[bytes, dict[str, int], str]:
+    asar = shutil.which("asar")
+    if not asar:
+        raise AssertionError("asar binary required")
+    with tempfile.TemporaryDirectory(prefix="oos-goron-cast-") as tmp:
+        td = Path(tmp)
+        src, rom, sym = td / "main.asm", td / "test.sfc", td / "test.sym"
+        src.write_text(HARNESS_ASM, encoding="utf-8")
+        # Allocate 4 MiB LoROM so Bank $64 ($320000..$327FFF) fits cleanly
+        buf = bytearray(0x400000)
+        buf[lorom_pc(0x00E33A)] = 0x6B
+        buf[lorom_pc(0x00E772)] = 0x22
+        buf[lorom_pc(0x00DFB8):lorom_pc(0x00DFBA)] = bytes([0x84, 0x0C])
+        buf[lorom_pc(0x00DEFF)] = 0xAE
+        buf[lorom_pc(0x0DB080 + 0x3D)] = 0x82
+        buf[lorom_pc(0x0DB080 + 0x4B)] = 0x04
+        buf[lorom_pc(0x0DB080 + 0x41)] = 0x02
+        buf[lorom_pc(0x05CCD8):lorom_pc(0x05CCDD)] = bytes([0xA0, 0x0C, 0x20, 0x60, 0xB1])
+        buf[lorom_pc(0x05D195):lorom_pc(0x05D19A)] = bytes([0xA0, 0x0C, 0x20, 0x60, 0xB1])
+        buf[lorom_pc(0x05BD81):lorom_pc(0x05BD86)] = bytes([0xBD, 0xC0, 0x0D, 0x85, 0x06])
+        rom.write_bytes(buf)
+        res = subprocess.run(
+            [asar, "--no-title-check", "-I" + str(ROOT), "--symbols=wla",
+             f"--symbols-path={sym}", str(src), str(rom)],
+            cwd=str(ROOT), capture_output=True, text=True, errors="replace",
+        )
+        if res.returncode != 0:
+            raise AssertionError(f"asar failed:\n{res.stdout}\n{res.stderr}")
+        return rom.read_bytes(), parse_sym(sym), res.stdout + res.stderr
+
+
+class Harness:
+    def __init__(self, lib, rom: bytes, labels: dict[str, int]):
+        self.lib = lib
+        self.rom = bytearray(rom)
+        self.labels = labels
+        self.ram = bytearray(0x20000)
+        self.stubs: dict[int, str] = {}
+        self.rts_stubs: set[int] = set()
+        self.handlers: dict[str, object] = {}
+        self.calls: list[str] = []
+        self.dma_transfers: list[tuple[int, int, int]] = []
+        self.vram = bytearray(0x10000)
+        self.io: dict[int, int] = {}
+        self.talk_accept = False
+        self.d6_chu_room = False
+        self.msg_log: list[int] = []
+        self.shadow_coords: list[tuple[int, int]] = []
+        self._read_cb = C.CFUNCTYPE(C.c_uint8, C.c_void_p, C.c_uint32)(lambda _, a: self.read(a))
+        self._write_cb = C.CFUNCTYPE(None, C.c_void_p, C.c_uint32, C.c_uint8)(lambda _, a, v: self.write(a, v))
+        self._idle_cb = C.CFUNCTYPE(None, C.c_void_p, C.c_bool)(lambda *_: None)
+        self.p = lib.cpu_init(None, self._read_cb, self._write_cb, self._idle_cb)
+        self.cpu = self.p.contents
+        self._install_stubs()
+
+    def addr(self, name: str) -> int:
+        return self.labels[name]
+
+    @staticmethod
+    def ram_offset(addr: int) -> int | None:
+        bank = (addr >> 16) & 0xFF
+        lo = addr & 0xFFFF
+        if bank in (0x7E, 0x7F):
+            return addr - 0x7E0000
+        if (bank & 0x7F) < 0x40 and lo < 0x2000:
+            return lo
+        return None
+
+    def read(self, addr: int) -> int:
+        if addr in self.stubs:
+            return 0x60 if addr in self.rts_stubs else 0x6B
+        off = self.ram_offset(addr)
+        if off is not None:
+            return self.ram[off]
+        bank = (addr >> 16) & 0xFF
+        lo = addr & 0xFFFF
+        if (bank & 0x7F) < 0x40 and lo in self.io:
+            return self.io[lo]
+        if addr & 0x8000:
+            pc = lorom_pc(addr)
+            return self.rom[pc] if pc < len(self.rom) else 0
+        return 0
+
+    def write(self, addr: int, val: int) -> None:
+        val &= 0xFF
+        off = self.ram_offset(addr)
+        if off is not None:
+            self.ram[off] = val
+            return
+        bank = (addr >> 16) & 0xFF
+        lo = addr & 0xFFFF
+        # Enforce real LoROM Bank $40-$6F constraint: MMIO ONLY exists on banks < $40 (DBR=$00)!
+        if (bank & 0x7F) >= 0x40:
+            raise AssertionError(f"Illegal MMIO write ${val:02X} to ${addr:06X} (DBR >= $40!)")
+        if 0x2100 <= lo <= 0x43FF:
+            self.io[lo] = val
+            if lo == 0x420B and (val & 0x01):
+                vm = self.io.get(0x2116, 0) | (self.io.get(0x2117, 0) << 8)
+                src = (self.io.get(0x4302, 0)
+                       | (self.io.get(0x4303, 0) << 8)
+                       | (self.io.get(0x4304, 0) << 16))
+                sz = self.io.get(0x4305, 0) | (self.io.get(0x4306, 0) << 8)
+                self.dma_transfers.append((vm, src, sz))
+                # Copy actual ROM bytes into simulated VRAM byte array
+                vbyte = vm * 2
+                pc0 = lorom_pc(src)
+                self.vram[vbyte:vbyte + sz] = self.rom[pc0:pc0 + sz]
+
+    def get(self, addr: int) -> int:
+        return self.read(addr)
+
+    def get16(self, addr: int) -> int:
+        return self.get(addr) | (self.get(addr + 1) << 8)
+
+    def put(self, addr: int, val: int) -> None:
+        self.write(addr, val)
+
+    def put16(self, addr: int, val: int) -> None:
+        self.put(addr, val & 0xFF)
+        self.put(addr + 1, (val >> 8) & 0xFF)
+
+    def set_spr_pos(self, x: int, y: int, slot: int = 0) -> None:
+        self.put(SPR_X + slot, x & 0xFF)
+        self.put(SPR_XH + slot, (x >> 8) & 0xFF)
+        self.put(SPR_Y + slot, y & 0xFF)
+        self.put(SPR_YH + slot, (y >> 8) & 0xFF)
+
+    def add_stub_addr(self, addr: int, name: str, handler) -> None:
+        self.stubs[addr] = name
+        self.handlers[name] = handler
+
+    def add_stub(self, name: str, handler) -> None:
+        self.add_stub_addr(self.addr(name), name, handler)
+
+    def _install_stubs(self) -> None:
+        def nop(h: "Harness") -> None:
+            return None
+
+        def check_active(h: "Harness") -> None:
+            h.cpu.c = h.get(SPR_STATE + (h.cpu.x & 0xFF)) == 0x09
+
+        def prep_oam(h: "Harness") -> None:
+            h.cpu.c = False
+            h.put16(0x90, OAM)
+            h.put16(0x92, OAM_HI)
+            slot = h.cpu.x & 0xFF
+            sx = (h.get(SPR_X + slot) | (h.get(SPR_XH + slot) << 8)) - h.get16(CAM_X)
+            sy = (h.get(SPR_Y + slot) | (h.get(SPR_YH + slot) << 8)) - h.get16(CAM_Y)
+            h.put16(0x00, sx & 0xFFFF)
+            h.put16(0x02, sy & 0xFFFF)
+
+        def solicit_msg(h: "Harness") -> None:
+            msg_id = (h.cpu.a & 0xFF) | ((h.cpu.y & 0xFF) << 8)
+            if h.talk_accept:
+                h.msg_log.append(msg_id)
+                h.cpu.c = True
+            else:
+                h.cpu.c = False
+
+        def d6_chu(h: "Harness") -> None:
+            h.cpu.c = h.d6_chu_room
+
+        def jump_table_local(h: "Harness") -> None:
+            idx = (h.cpu.a & 0xFF) * 2
+            sp = h.cpu.sp
+            ret_lo = h.ram[sp + 1]
+            ret_hi = h.ram[sp + 2]
+            ret_bk = h.ram[sp + 3]
+            h.cpu.sp = (sp + 3) & 0xFFFF
+            tbl_addr = (ret_bk << 16) | (((ret_lo | (ret_hi << 8)) + 1) & 0xFFFF)
+            target = h.read(tbl_addr + idx) | (h.read(tbl_addr + idx + 1) << 8)
+            h.cpu.k = ret_bk
+            h.cpu.pc = target
+
+        def draw_shadow(h: "Harness") -> None:
+            h.shadow_coords.append((h.get16(0x00), h.get16(0x02)))
+
+        for name, addr, fn in [
+            ("Sprite_CheckActive", self.addr("Sprite_CheckActive"), check_active),
+            ("D6ChuActor_IsRoom", self.addr("D6ChuActor_IsRoom"), d6_chu),
+            ("D6ChuActor_IsLoadedRoom", self.addr("D6ChuActor_IsLoadedRoom"), d6_chu),
+            ("Sprite_PrepOamCoord", self.addr("Sprite_PrepOamCoord"), prep_oam),
+            ("Sprite_OAM_AllocateDeferToPlayer", self.addr("Sprite_OAM_AllocateDeferToPlayer"), nop),
+            ("Sprite_PlayerCantPassThrough", self.addr("Sprite_PlayerCantPassThrough"), nop),
+            ("Sprite_ShowSolicitedMessageIfPlayerFacing", self.addr("Sprite_ShowSolicitedMessageIfPlayerFacing"), solicit_msg),
+            ("Sprite_DrawShadow", self.addr("Sprite_DrawShadow"), draw_shadow),
+            ("JumpTableLocal", self.addr("JumpTableLocal"), jump_table_local),
+            ("GetRandomInt", self.addr("GetRandomInt"), nop),
+            ("Graphics_IncrementalVRAMUpload", 0x00DEFF, nop),
+        ]:
+            self.add_stub_addr(addr, name, fn)
+        self.add_stub_addr(0x00E772, "Decompress_sprite_arbitrary", nop)
+        self.rts_stubs.add(0x00E772)
+        self.add_stub_addr(0x00DFB8, "Do3To4Low16Bit", nop)
+        self.rts_stubs.add(0x00DFB8)
+
+    def run_jsl(self, addr: int, *, a=0, x=0, y=0, m8=True, x8=True, dp=0, dbr=0) -> None:
+        c = self.cpu
+        c.e = False
+        c.mf, c.xf = m8, x8
+        c.a = a & 0xFFFF
+        c.x = (x & 0xFF) if x8 else (x & 0xFFFF)
+        c.y = (y & 0xFF) if x8 else (y & 0xFFFF)
+        c.dp = dp
+        c.db = dbr
+        c.sp = 0x1FFF
+        self.ram[0x1FFD] = 0xAD
+        self.ram[0x1FFE] = 0xFE
+        self.ram[0x1FFF] = 0x30
+        c.sp = 0x1FFC
+        c.k = (addr >> 16) & 0xFF
+        c.pc = addr & 0xFFFF
+        sentinel = 0x30FEAE
+        for _ in range(300000):
+            pc24 = (c.k << 16) | c.pc
+            if pc24 == sentinel:
+                return
+            if pc24 in self.stubs:
+                name = self.stubs[pc24]
+                self.calls.append(name)
+                self.handlers[name](self)
+            self.lib.cpu_runOpcode(self.p)
+        raise AssertionError(f"Timeout running ${addr:06X}, last pc=${c.k:02X}:{c.pc:04X}")
+
+    def oam_slots(self, count: int) -> list[tuple[int, int, int, int, int]]:
+        out = []
+        for i in range(count):
+            base = OAM + i * 4
+            x = self.get(base + 0)
+            y = self.get(base + 1)
+            chr_id = self.get(base + 2)
+            prop = self.get(base + 3)
+            hi = (self.get(OAM_HI + (i >> 2)) >> ((i & 3) * 2)) & 0x03
+            out.append((x, y, chr_id, prop, hi))
+        return out
+
+
+class GoronVillagerCastTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.rom, cls.labels, cls.log = build_rom()
+        cls.lib = lakesnes_lib()
+
+    def make_h(self) -> Harness:
+        if self.lib is None:
+            self.skipTest("lakesnes not found")
+        return Harness(self.lib, self.rom, self.labels)
+
+    def test_art_and_manifest_parity(self):
+        self.assertEqual(gfx_cast.check_outputs(gfx_cast.builtin_sheet_grid()), 0)
+        entry = ysync.get_asset_entry("goron_villager_cast")
+        ok, detail = ysync.check_asset(entry, root=ROOT)
+        self.assertTrue(ok, detail)
+
+    def test_bank64_placement_and_zero_phk_plb(self):
+        asm_src = (ROOT / "Sprites/NPCs/goron_villager_cast.asm").read_text()
+        code_only = "\n".join(line.split(";", 1)[0] for line in asm_src.splitlines())
+        self.assertNotIn("PHK : PLB", code_only)
+        self.assertNotIn("PHK:PLB", code_only)
+        start = self.labels["GoronCast_Bank64Start"]
+        end = self.labels["GoronCast_Bank64End"]
+        self.assertGreaterEqual(start, 0x648000)
+        self.assertLessEqual(end, 0x650000)
+        gfx_pc = lorom_pc(self.labels["GoronCast_GfxStart"])
+        expected_4bpp = (ROOT / "Data/graphics/npcs/goron_villager_cast.4bpp").read_bytes()
+        self.assertEqual(bytes(self.rom[gfx_pc:gfx_pc + 2048]), expected_4bpp)
+
+    def test_nmi_8_stage_dma_and_mutual_exclusion(self):
+        h = self.make_h()
+        h.put(0x10, 0x09)  # Overworld gameplay module
+        h.put(0x1B, 0x00)
+        h.put(0x8A, 0x36)
+        h.put(SPR_SUBTYPE, SUB_ELDER)
+        h.put(SPR_STATE, 0x09)
+        h.put16(0x0ADC, 0x1234)
+        h.put(0x4304, 0x7E)
+
+        h.run_jsl(self.labels["Sprite_Goron_Prep"], x=0)
+        self.assertEqual(h.get(SPR_PROPS0) & 0x1F, 0x08)
+        self.assertEqual(h.get(GC_VRAM_STATE), 0x80)
+        self.assertEqual(h.get(GC_LAST_AREA), 0x36)
+
+        # Simulate stale Wayward / HylianGuard Slot-1 states — GoronCast NMI must clear them
+        h.put(WW_VRAM_STATE, 0x01)
+        h.put(HG_VRAM_STATE, 0x01)
+
+        # Non-gameplay module ($0E dialogue) must fast-exit without DMA
+        h.put(0x10, 0x0E)
+        h.run_jsl(self.labels["DekuBaba_NmiUpload"], dbr=0x00)
+        self.assertEqual(len(h.dma_transfers), 0)
+        self.assertEqual(h.get(GC_VRAM_STATE), 0x80)
+
+        # Switch back to gameplay module ($09) -> 8 NMI ticks stream 2,048 B linear to $5400-$57FF
+        h.put(0x10, 0x09)
+        for step in range(8):
+            h.run_jsl(self.labels["DekuBaba_NmiUpload"], dbr=0x00)
+            self.assertEqual(h.get(0x4304), 0x7E)
+            self.assertEqual(h.get16(0x4302), 0x1234)
+            expected_vm = 0x5400 + (step << 7)
+            vm, src, sz = h.dma_transfers[-1]
+            self.assertEqual((vm, sz), (expected_vm, 0x0100))
+            if step == 0:
+                self.assertEqual(h.get(WW_VRAM_STATE), 0x00)
+                self.assertEqual(h.get(HG_VRAM_STATE), 0x00)
+
+        self.assertEqual(h.get(GC_VRAM_STATE), 0x01)
+        expected_4bpp = (ROOT / "Data/graphics/npcs/goron_villager_cast.4bpp").read_bytes()
+        self.assertEqual(bytes(h.vram[0xA800:0xB000]), expected_4bpp)
+
+        # Mutual exclusion in reverse: WaywardNpc NMI & HylianGuard NMI must clear GoronCast_VramState
+        h.put(WW_VRAM_STATE, 0x80)
+        h.run_jsl(self.labels["DekuBaba_NmiUpload"], dbr=0x00)
+        self.assertEqual(h.get(GC_VRAM_STATE), 0x00)
+
+        h.put(GC_VRAM_STATE, 0x01)
+        h.put(HG_VRAM_STATE, 0x80)
+        h.run_jsl(self.labels["DekuBaba_NmiUpload"], dbr=0x00)
+        self.assertEqual(h.get(GC_VRAM_STATE), 0x00)
+
+    def test_zscustomoverworld_resets_goron_cast_vram_and_palette(self):
+        zs_src = (ROOT / "Overworld/ZSCustomOverworld.asm").read_text()
+        self.assertIn('defined("GORON_CAST_WRAM_DEFINED")', zs_src)
+        self.assertIn("STA.l Oracle_GoronCast_VramState", zs_src)
+        self.assertIn("STA.l Oracle_GoronCast_PalSynced", zs_src)
+
+    def test_sp6_palette_and_day_night_tint(self):
+        h = self.make_h()
+        h.put(0x10, 0x09)
+        h.put(0x1B, 0x00)
+        h.put(0x8A, 0x36)
+        h.put(TIME_HOURS, 12)
+        h.put(PALB_SPR5B, 0xAA)  # Mirror Shield sentinel
+        h.put(PALB_SPR6A, 0x55)  # SP-6 C0 sentinel
+        h.put(SPR_SUBTYPE, SUB_MERCHANT)
+
+        h.run_jsl(self.labels["Sprite_Goron_Prep"], x=0)
+        self.assertEqual(h.get(PALB_SPR5B), 0xAA)
+        self.assertEqual(h.get(PALB_SPR6A), 0x55)
+        for i in range(1, 16):
+            self.assertEqual(h.get16(PALB_SPR6A + i * 2), gfx_cast.GORON_SP6_WORDS[i])
+            self.assertEqual(h.get16(PAL_SPR6A + i * 2), gfx_cast.GORON_SP6_WORDS[i])
+
+        # Night hour ($14 = 20:00) outdoors triggers re-tint via LoadDayNightPaletteEffect
+        h.put(TIME_HOURS, 0x14)
+        h.run_jsl(self.labels["GoronCast_LongHook"], x=0, dbr=0x2C)
+        self.assertEqual(h.get(GC_PAL_HOUR), 0x14)
+        self.assertEqual(h.get16(PALB_SPR6A + 2), (gfx_cast.GORON_SP6_WORDS[1] & 0x7BDE) >> 1)
+
+    def test_all_four_subtypes_oam_and_hflip(self):
+        h = self.make_h()
+        h.put(0x10, 0x09)
+        h.put(0x1B, 0x00)
+        h.put(0x8A, 0x36)
+        h.put(SPR_STATE, 0x09)
+        h.put16(CAM_X, 0x0100)
+        h.put16(CAM_Y, 0x0100)
+        h.set_spr_pos(0x0150, 0x0160, slot=0)
+        h.put16(LINK_X, 0x0150)
+        h.put16(LINK_Y, 0x0190)  # Link below Goron -> Front facing
+
+        # 1) While VRAM is NOT live ($80), no OAM tiles or shadow must draw
+        h.put(SPR_SUBTYPE, SUB_ELDER)
+        h.run_jsl(self.labels["Sprite_Goron_Prep"], x=0)
+        h.put16(OAM, 0xDEAD)
+        h.run_jsl(self.labels["Sprite_Goron_Long"], x=0)
+        self.assertNotIn("Sprite_DrawShadow", h.calls)
+        self.assertEqual(h.get16(OAM), 0xDEAD)
+
+        # Mark Slot 1 live directly after verifying Prep armed $80
+        h.put(GC_VRAM_STATE, 0x01)
+
+        # Expected non-hidden tile specs per (subtype, spr_misc_a facing)
+        cases = [
+            (SUB_ELDER, 0, [(0x50, 0x58, 0x40, 0x2D, 2), (0x50, 0x68, 0x60, 0x2D, 0), (0x58, 0x68, 0x61, 0x2D, 0),
+                            (0x48, 0x65, 0x70, 0x2D, 0), (0x60, 0x65, 0x70, 0x6D, 0),
+                            (0x48, 0x5C, 0x71, 0x2D, 0), (0x60, 0x5C, 0x71, 0x6D, 0)]),
+            (SUB_ELDER, 1, [(0x50, 0x58, 0x42, 0x2D, 2), (0x50, 0x68, 0x62, 0x2D, 0), (0x58, 0x68, 0x63, 0x2D, 0),
+                            (0x50, 0x50, 0x72, 0x2D, 0)]),
+            (SUB_ELDER, 2, [(0x50, 0x58, 0x42, 0x6D, 2), (0x58, 0x68, 0x62, 0x6D, 0), (0x50, 0x68, 0x63, 0x6D, 0),
+                            (0x58, 0x50, 0x72, 0x6D, 0)]),
+            (SUB_MERCHANT, 1, [(0x50, 0x58, 0x46, 0x2D, 2), (0x50, 0x68, 0x66, 0x2D, 0), (0x58, 0x68, 0x67, 0x2D, 0),
+                               (0x58, 0x50, 0x73, 0x2D, 0)]),
+            (SUB_MERCHANT, 2, [(0x50, 0x58, 0x46, 0x6D, 2), (0x58, 0x68, 0x66, 0x6D, 0), (0x50, 0x68, 0x67, 0x6D, 0),
+                               (0x50, 0x50, 0x73, 0x6D, 0)]),
+            (SUB_GUARD, 0, [(0x50, 0x58, 0x48, 0x2D, 2), (0x50, 0x68, 0x68, 0x2D, 0), (0x58, 0x68, 0x69, 0x2D, 0),
+                            (0x48, 0x65, 0x70, 0x2D, 0), (0x60, 0x65, 0x70, 0x6D, 0)]),
+            (SUB_CHILD, 0, [(0x50, 0x58, 0x4C, 0x2D, 2), (0x50, 0x68, 0x6C, 0x2D, 0), (0x58, 0x68, 0x6D, 0x2D, 0),
+                            (0x48, 0x60, 0x71, 0x2D, 0), (0x60, 0x60, 0x71, 0x6D, 0)]),
+            (SUB_CHILD, 1, [(0x50, 0x58, 0x4E, 0x2D, 2), (0x50, 0x68, 0x6E, 0x2D, 0), (0x58, 0x68, 0x6F, 0x2D, 0)]),
+        ]
+        for sub, facing, expected in cases:
+            h.calls.clear()
+            h.put(SPR_SUBTYPE, sub)
+            h.put(SPR_MISCA, facing)
+            h.put(0x1A, 0x00)  # breathe phase 0
+            h.put(SPR_FRAME, 0)
+            h.run_jsl(self.labels["GoronCast_LongHook"], x=0, dbr=0x2C)
+            self.assertIn("Sprite_DrawShadow", h.calls)
+            got = h.oam_slots(7)
+            self.assertEqual(got[:len(expected)], expected, f"Mismatch sub={sub} facing={facing}")
+            for _, y, _, _, _ in got[len(expected):]:
+                self.assertEqual(y, 0xF0)
+
+    def test_ow_subtype_selector_and_regression_preservation(self):
+        h = self.make_h()
+        h.put(0x10, 0x09)
+        h.put(0x1B, 0x00)
+        h.put(0x8A, 0x36)
+
+        # 1) Unlisted OW Subtype 0 stays Subtype 0 (existing OW $36 RockMeat guard safe!)
+        h.put(SPR_SUBTYPE, 0)
+        h.set_spr_pos(0x0210, 0x0420, slot=0)
+        h.run_jsl(self.labels["Sprite_Goron_Prep"], x=0)
+        self.assertEqual(h.get(SPR_SUBTYPE), 0)
+        self.assertEqual(h.get(SPR_PROPS0) & 0x1F, 4)  # KalyxoGoron = 4 OAM slots
+        self.assertEqual(h.get(GC_VRAM_STATE), 0x00)
+
+        # 2) Patch test OW selector table entry in disposable ROM copy & verify match
+        tbl_pc = lorom_pc(self.labels["GoronCast_OwAreaTable"])
+        # db area=$36, sub=SUB_GUARD, facing=1, dw wx=$0250, wy=$0380, db $FF
+        h.rom[tbl_pc:tbl_pc + 8] = bytes([0x36, SUB_GUARD, 0x01, 0x50, 0x02, 0x80, 0x03, 0xFF])
+        h.set_spr_pos(0x0255, 0x037C, slot=1)  # within +-15 px tolerance
+        h.put(SPR_SUBTYPE + 1, 0)
+        h.run_jsl(self.labels["Sprite_Goron_Prep"], x=1)
+        self.assertEqual(h.get(SPR_SUBTYPE + 1), SUB_GUARD)
+        self.assertEqual(h.get(SPR_MISCA + 1), 0x01)
+        self.assertEqual(h.get(GC_VRAM_STATE), 0x80)
+
+        # 3) Subtype 2 PunchingGoron & WORLDFLAG=1 EonGoron preserve existing paths
+        h.put(GC_VRAM_STATE, 0x00)
+        h.put(SPR_SUBTYPE + 2, 2)
+        h.run_jsl(self.labels["Sprite_Goron_Prep"], x=2)
+        self.assertEqual(h.get(SPR_ACTION + 2), 0x06)
+        self.assertEqual(h.get(SPR_PROPS0 + 2) & 0x1F, 5)
+        self.assertEqual(h.get(GC_VRAM_STATE), 0x00)
+
+        h.put(WORLDFLAG, 1)
+        h.put(SPR_SUBTYPE + 3, 0)
+        h.run_jsl(self.labels["Sprite_Goron_Prep"], x=3)
+        self.assertEqual(h.get(SPR_PROPS0 + 3) & 0x1F, 2)
+        self.assertEqual(h.get(GC_VRAM_STATE), 0x00)
+
+    def test_proposal_staging_safeguards(self):
+        # Strictly forbid writing inside live .yazeproj or Roms/
+        with self.assertRaises(RuntimeError):
+            proposal.validate_safe_write_target(Path("/tmp/Oracle-of-Secrets.yazeproj/rom"))
+        with self.assertRaises(RuntimeError):
+            proposal.validate_safe_write_target(ROOT / "Roms" / "staged.sfc")
+        with self.assertRaises(RuntimeError):
+            proposal.validate_safe_write_target(ROOT / "staged_out")
+        kits_summary = proposal.verify_staged_kits_and_refs()
+        self.assertIn("mc_mine_timber", kits_summary["kits"])
+        self.assertIn("mc_deepwood_lava", kits_summary["kits"])
+        self.assertIn("mc_earth_boulders", kits_summary["kits"])
+        self.assertIn("mc_sandstone", kits_summary["kits"])
+
+    def test_ai_facing_idle_bob_and_solicited_dialogue(self):
+        h = self.make_h()
+        h.put(0x10, 0x09)
+        h.put(0x1B, 0x00)
+        h.put(0x8A, 0x36)
+        h.put(GC_VRAM_STATE, 0x01)
+        h.put(GC_LAST_AREA, 0x36)
+        h.put(SPR_STATE, 0x09)
+        h.put16(CAM_X, 0x0100)
+        h.put16(CAM_Y, 0x0100)
+        h.set_spr_pos(0x0150, 0x0160, slot=0)
+        h.talk_accept = True
+
+        # Walk Link around Goron: right -> facing 1, left -> facing 2, below -> facing 0
+        for sub, lx, ly, exp_face, exp_msg in [
+            (SUB_ELDER, 0x0168, 0x0160, 1, 0x01B0),
+            (SUB_MERCHANT, 0x0138, 0x0160, 2, 0x01B1),
+            (SUB_GUARD, 0x0150, 0x0178, 0, 0x01A7),
+            (SUB_CHILD, 0x0150, 0x0178, 0, 0x01A8),
+        ]:
+            h.msg_log.clear()
+            h.shadow_coords.clear()
+            h.put(SPR_SUBTYPE, sub)
+            h.put(0x1A, 0x20)  # breathe bob frame 1 ($20 >> 5 & 1 == 1)
+            h.put(SPR_FRAME, 1)
+            h.put16(LINK_X, lx)
+            h.put16(LINK_Y, ly)
+            h.run_jsl(self.labels["GoronCast_LongHook"], x=0, dbr=0x2C)
+            self.assertEqual(h.get(SPR_MISCA), exp_face)
+            self.assertEqual(h.msg_log, [exp_msg])
+            # Grounded shadow coords at Sprite_DrawShadow stay at $0050,$0060 while body bobs -1px ($58->$57)
+            self.assertEqual(h.shadow_coords, [(0x0050, 0x0060)])
+            self.assertEqual(h.oam_slots(1)[0][1], 0x57)
+
+
+if __name__ == "__main__":
+    unittest.main()
