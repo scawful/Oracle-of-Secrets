@@ -281,6 +281,9 @@ MenuMapTravel_Draw:
   REP #$30
   JSR Menu_DrawBigChestKey
   JSL MenuFlow_MapDraw                  ; mini-map, divider, MAP + 6 spoils, cursor, footer
+if !DISABLE_ITEMS == 0
+  JSL TradingQuest_DrawMenuSlot_Long
+endif
   RTS
 .title_text
   dw "_MAP_SPOILS_"

@@ -400,4 +400,5 @@ pushpc
 ; League of its own
 incsrc "Items/ice_rod.asm"
 %log_end("Items/ice_rod.asm", !LOG_ITEMS)
+incsrc "Items/trading_quest.asm"
 pullpc
