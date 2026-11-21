@@ -159,13 +159,19 @@ class BuildOverlapDispatchTest(unittest.TestCase):
             "ARG:/fixture repo/Scripts/Build/check_zscream_overlap.py",
             "ARG:--symbols",
             "ARG:/fixture repo/Roms/oos999x.sym",
+            "ARG:/fixture repo/Scripts/Build/check_bank_overlap.py",
+            "ARG:--symbols",
+            "ARG:/fixture repo/Roms/oos999x.sym",
         ])
 
     def test_no_symbols_skips_checker_explicitly(self):
         result = self.dispatch(0)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn("ARG:", result.stdout)
-        self.assertIn("Skipping ZScream overlap check: --no-symbols requested", result.stdout)
+        self.assertEqual(
+            result.stdout.count("Skipping ZScream overlap check: --no-symbols requested"),
+            2,
+        )
 
 
 if __name__ == "__main__":
