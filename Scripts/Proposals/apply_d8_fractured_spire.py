@@ -117,18 +117,48 @@ class SafetyError(RuntimeError):
     """Raised when a forbidden live/shared path is targeted."""
 
 
-def assert_safe_rom_path(path: Path) -> None:
-    resolved = path.resolve()
+def _is_shared_roms_path(resolved: Path) -> bool:
     text = str(resolved)
-    if (
-        ".yazeproj" in text
-        or "/Roms/" in text
+    return (
+        "/Roms/" in text
         or resolved.parent.name == "Roms"
         or (ROOT / "Roms").resolve() in resolved.parents
-    ):
+    )
+
+
+def find_yazeproj_dir(path: Path) -> Path | None:
+    resolved = path.resolve()
+    for anc in (resolved, *resolved.parents):
+        if anc.name.endswith(".yazeproj"):
+            return anc
+    return None
+
+
+def assert_no_editor_lock(rom_path: Path) -> None:
+    resolved = rom_path.resolve()
+    proj_dir = find_yazeproj_dir(resolved)
+    candidates = [resolved.parent / ".rom-editor.lock"]
+    if proj_dir is not None:
+        candidates.append(proj_dir.parent / ".rom-editor.lock")
+    for lock_path in candidates:
+        if lock_path.exists():
+            raise SafetyError(
+                f"Refusing live ROM write while editor lock is active: {lock_path}\n"
+                "Close Yaze so it releases .rom-editor.lock before applying Phase 3."
+            )
+
+
+def assert_safe_rom_path(path: Path, *, allow_yazeproj: bool = False) -> None:
+    resolved = path.resolve()
+    if _is_shared_roms_path(resolved):
+        raise SafetyError(
+            f"Refusing to mutate shared Roms/ target: {resolved}\n"
+            "Target a private copy or authorized .yazeproj bundle with backup."
+        )
+    if not allow_yazeproj and (".yazeproj" in str(resolved) or find_yazeproj_dir(resolved) is not None):
         raise SafetyError(
             f"Refusing to mutate live/shared ROM target: {resolved}\n"
-            "Target a private copy (e.g. /tmp/...) for Phase 2 testing."
+            "Target a private copy (e.g. /tmp/...) for Phase 2 testing, or pass --allow-live-rom-with-backup."
         )
 
 
@@ -426,11 +456,14 @@ def build_room_96_objects() -> tuple[list[bytes], list[bytes]]:
         # Bridge W/E cliff rims alongside S6 shuttle entrance (extend y=58..63 to overwrite inner 0x2E/0x2D caps)
         encode_type1(0x6B, 11, 58, 5),
         encode_type1(0x6A, 20, 58, 5),
-        # Subtle corner braziers inside the floating dais (Somaria socket (8,55) unobstructed)
+        # Corner/bridge-flanking braziers (south braziers at (10,56) & (20,56) flank S6
+        # and clear !D8Boss_SocketX=64, !D8Boss_SocketY=440 +/-8px at tx=6..9, ty=53..56)
         encode_type2(0x120, 7, 41),
         encode_type2(0x120, 24, 41),
-        encode_type2(0x120, 7, 56),
-        encode_type2(0x120, 24, 56),
+        encode_type2(0x120, 10, 56),
+        encode_type2(0x120, 20, 56),
+        # Native pressure-plate floor marker dead-center on Somaria socket (64, 440)
+        encode_type3(0xFD0, 7, 54),
     ]
     doors = [bytes.fromhex("6118")]
     return objs, doors
@@ -456,9 +489,54 @@ def _verify_expected_baseline(rom: bytes) -> None:
     W.expect(mr.pc(mr.word(dm.TMPL_PTRS + MAP_SLOT * 2)) == SLOT2_TMPL_PC, "slot 2 tmpl_pc drifted")
 
 
-def apply_phase2(rom_bytes: bytes, out_rom: Path | None = None, dry_run: bool = False) -> dict:
+def _sync_yazeproj_hash(proj_dir: Path, rom_bytes: bytes) -> dict:
+    sha1 = hashlib.sha1(rom_bytes).hexdigest()
+    py_path = proj_dir / "project.yaze"
+    if not py_path.is_file():
+        raise SafetyError(f"Missing project.yaze under {proj_dir}")
+    py_lines = py_path.read_text(encoding="utf-8").splitlines(keepends=True)
+    updated_py = []
+    replaced = False
+    for line in py_lines:
+        if line.startswith("expected_hash="):
+            nl = "\r\n" if line.endswith("\r\n") else ("\n" if line.endswith("\n") else "")
+            updated_py.append(f"expected_hash={sha1}{nl}")
+            replaced = True
+        else:
+            updated_py.append(line)
+    if not replaced:
+        raise SafetyError(f"Could not find expected_hash= in {py_path}")
+    py_path.write_text("".join(updated_py), encoding="utf-8")
+
+    mf_path = proj_dir / "manifest.json"
+    if mf_path.is_file():
+        mf_data = json.loads(mf_path.read_text(encoding="utf-8"))
+        mf_data["romChecksum"] = sha1
+        mf_path.write_text(json.dumps(mf_data, indent=2) + "\n", encoding="utf-8")
+
+    return {"project_yaze": str(py_path), "manifest_json": str(mf_path) if mf_path.is_file() else None, "sha1": sha1}
+
+
+def apply_phase2(
+    rom_bytes: bytes,
+    out_rom: Path | None = None,
+    dry_run: bool = False,
+    *,
+    allow_live_backup: Path | None = None,
+    sync_project_hash: bool = False,
+) -> dict:
     if out_rom is not None and not dry_run:
-        assert_safe_rom_path(out_rom)
+        if allow_live_backup is not None:
+            assert_safe_rom_path(out_rom, allow_yazeproj=True)
+            assert_no_editor_lock(out_rom)
+            bkp_res = allow_live_backup.resolve()
+            out_res = out_rom.resolve()
+            if bkp_res == out_res or find_yazeproj_dir(bkp_res) is not None or _is_shared_roms_path(bkp_res):
+                raise SafetyError(f"Backup path must stay outside .yazeproj and Roms/ and not alias out-rom: {bkp_res}")
+        else:
+            if sync_project_hash:
+                raise SafetyError("--sync-project-hash requires --allow-live-rom-with-backup")
+            assert_safe_rom_path(out_rom)
 
     rom = bytearray(rom_bytes)
     _verify_expected_baseline(rom)
@@ -594,11 +672,26 @@ def apply_phase2(rom_bytes: bytes, out_rom: Path | None = None, dry_run: bool = 
         rom[SLOT2_TMPL_PC + i] = 0xFF
 
     out_bytes = bytes(rom)
+    backup_info = None
+    sync_info = None
     if out_rom is not None and not dry_run:
+        if allow_live_backup is not None:
+            pre_bytes = out_rom.read_bytes() if out_rom.exists() else rom_bytes
+            pre_sha256 = hashlib.sha256(pre_bytes).hexdigest()
+            allow_live_backup.parent.mkdir(parents=True, exist_ok=True)
+            allow_live_backup.write_bytes(pre_bytes)
+            if hashlib.sha256(allow_live_backup.read_bytes()).hexdigest() != pre_sha256:
+                raise SafetyError(f"Backup SHA-256 verification failed for {allow_live_backup}")
+            backup_info = {"path": str(allow_live_backup), "sha256": pre_sha256}
         out_rom.parent.mkdir(parents=True, exist_ok=True)
         out_rom.write_bytes(out_bytes)
+        if sync_project_hash:
+            proj_dir = find_yazeproj_dir(out_rom)
+            if proj_dir is None:
+                raise SafetyError(f"--sync-project-hash requires out_rom inside a .yazeproj bundle: {out_rom}")
+            sync_info = _sync_yazeproj_hash(proj_dir, out_bytes)
 
-    return {
+    result = {
         "mode": "apply",
         "dry_run": dry_run,
         "in_sha256": hashlib.sha256(rom_bytes).hexdigest(),
@@ -614,6 +707,11 @@ def apply_phase2(rom_bytes: bytes, out_rom: Path | None = None, dry_run: bool = 
             "room_count": len(tmpl_bytes),
         },
     }
+    if backup_info is not None:
+        result["backup"] = backup_info
+    if sync_info is not None:
+        result["project_hash_sync"] = sync_info
+    return result
 
 
 def revert_phase2(in_rom: Path, baseline_rom: Path, out_rom: Path) -> dict:
@@ -702,10 +800,21 @@ def patch_sandbox_asm(sandbox_src: Path) -> dict:
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--in-rom", type=Path, help="Input baseline private ROM")
-    ap.add_argument("--out-rom", type=Path, help="Output private ROM")
+    ap.add_argument("--out-rom", type=Path, help="Output ROM path")
     ap.add_argument("--mode", choices=("apply", "revert", "patch-sandbox-asm"), required=True)
     ap.add_argument("--baseline-rom", type=Path, help="Baseline ROM for --mode revert")
     ap.add_argument("--sandbox-src", type=Path, help="Isolated source copy for --mode patch-sandbox-asm")
+    ap.add_argument(
+        "--allow-live-rom-with-backup",
+        type=Path,
+        default=None,
+        help="Explicit Phase 3 override for a .yazeproj ROM (requires unlocked editor, writes & verifies backup first)",
+    )
+    ap.add_argument(
+        "--sync-project-hash",
+        action="store_true",
+        help="Update project.yaze expected_hash and manifest.json romChecksum after live .yazeproj apply",
+    )
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args(argv)
 
@@ -722,7 +831,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.mode == "apply":
             if not args.dry_run and args.out_rom is None:
                 ap.error("--out-rom is required unless --dry-run")
-            res = apply_phase2(args.in_rom.read_bytes(), args.out_rom, dry_run=args.dry_run)
+            res = apply_phase2(
+                args.in_rom.read_bytes(),
+                args.out_rom,
+                dry_run=args.dry_run,
+                allow_live_backup=args.allow_live_rom_with_backup,
+                sync_project_hash=args.sync_project_hash,
+            )
         else:
             if args.baseline_rom is None or args.out_rom is None:
                 ap.error("--baseline-rom and --out-rom are required for --mode revert")

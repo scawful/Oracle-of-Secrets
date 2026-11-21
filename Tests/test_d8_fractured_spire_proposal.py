@@ -111,6 +111,35 @@ class D8FracturedSpireProposalTests(unittest.TestCase):
             self.assertIn("protected_size=128", pit_txt)
             self.assertIn("dw $0093, $0094, $0095, $00A0, $00B0, $00A7, $00A6, $0096", pit_txt)
 
+    def test_room_96_somaria_socket_marker_and_clearance(self):
+        objs, _doors = P.build_room_96_objects()
+        decoded = [P.decode_any(rec) for rec in objs]
+        self.assertIn((0xFD0, 7, 54, 0), decoded)
+        braziers = [(x, y) for oid, x, y, _ in decoded if oid == 0x120]
+        self.assertEqual(len(braziers), 4)
+        for bx, by in braziers:
+            brazier_tiles = {(bx + dx, by + dy) for dx in (0, 1) for dy in (0, 1)}
+            socket_box = {(tx, ty) for tx in range(6, 10) for ty in range(53, 57)}
+            self.assertEqual(
+                brazier_tiles & socket_box,
+                set(),
+                f"Brazier at ({bx},{by}) overlaps Boss $C3 Somaria socket zone {sorted(brazier_tiles & socket_box)}",
+            )
+
+    def test_live_rom_lock_guard_refuses_when_editor_lock_exists(self):
+        with tempfile.TemporaryDirectory(prefix="oos-d8-lock-test-") as td:
+            root = Path(td)
+            proj = root / "Sample.yazeproj"
+            proj.mkdir()
+            rom = proj / "rom"
+            rom.write_bytes(b"\x00" * 16)
+            lock = root / ".rom-editor.lock"
+            lock.write_text("{\"pid\": 123}\n", encoding="utf-8")
+            with self.assertRaises(P.SafetyError):
+                P.assert_no_editor_lock(rom)
+            lock.unlink()
+            P.assert_no_editor_lock(rom)
+
 
 if __name__ == "__main__":
     unittest.main()
