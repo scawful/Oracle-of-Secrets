@@ -780,11 +780,13 @@ if defined("GORON_CAST_WRAM_DEFINED")
   LDA.b #$00 : STA.l GoronCast_VramState
 endif
 if defined("MM_DEKU_WRAM_DEFINED")
-  ; Slot 1 mutual exclusion: invalidate any stale MM Deku Cast cache before streaming.
   LDA.b #$00 : STA.l MmDeku_VramState
 endif
 if defined("SEA_ZORA_CAST_WRAM_DEFINED")
   LDA.b #$00 : STA.l SeaZoraCast_VramState
+endif
+if defined("MM_HMS_WRAM_DEFINED")
+  LDA.b #$00 : STA.l MmHms_VramState
 endif
   REP #$30
   PHA : PHX : PHY

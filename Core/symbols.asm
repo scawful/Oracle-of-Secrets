@@ -177,9 +177,11 @@ HudCarrotBotBuffer  = HudCarrotTopBuffer+10  ; $7EC870..$7EC879 (5 tiles = 10 by
 HudCarrotBufferEnd  = HudCarrotBotBuffer+10  ; $7EC87A
 HudChrCache         = HudCarrotBufferEnd     ; $7EC87A: bits0-1 Sun(1)/Moon(2), bit7 Carrots CHR resident
 HudChrContext       = HudChrCache+1          ; $7EC87B: cached $10 module for CHR invalidation
-HudChrCacheEnd      = HudChrCache+2          ; $7EC87C (keeps $7EC87C..$7EC87F free for TradingQuestChrCache)
+HudChrCacheEnd      = HudChrCache+2          ; $7EC87C
+!TRADING_QUEST_CHR_CACHE_DEFINED = 1
+TradingQuestChrCache = HudChrCacheEnd        ; $7EC87C: cached step ($02..$0A) for VRAM $7A28/$7A40
 assert HudCarrotTopBuffer == $7EC866 && HudCarrotBotBuffer == $7EC870
-assert HudChrCacheEnd <= $7EC880
+assert TradingQuestChrCache+1 <= $7EC880
 
 !HUD_DIRTY_WRAM_DEFINED = 1
 HudBufferDirty      = $7EC9D7                ; non-zero when tilemap buffer $7EC700 needs $16 upload (after HudCache_CodexFoll)
@@ -344,7 +346,12 @@ SeaZoraCast_LastInd        = $7F57C0 ; cached $00 (OW) or ($80|($A1&1)) (UW)
 SeaZoraCast_PalSynced      = $7F57C1 ; reserved SP2 tint sync ($FF=unset)
 SeaZoraCast_PalInd         = $7F57C2
 SeaZoraCast_PalHour        = $7F57C3
-assert SeaZoraCast_PalHour < $7F57C8, "SeaZoraCast transient WRAM collided with Horse_AnimCacheValid ($7F57C8)"
+!MM_HMS_WRAM_DEFINED       = 1
+MmHms_VramState            = $7F57C4 ; 0=idle, $80..$87=8-stage NMI DMA, $01=live ($5400-$57FF)
+MmHms_LastArea             = $7F57C5 ; cached $A0 low byte (indoor room)
+MmHms_LastInd              = $7F57C6 ; cached ($80|($A1&1)) (indoor high-byte)
+MmHms_PalSynced            = $7F57C7 ; 0=unsynced, 1=synced SP6 C1..C15 for current room
+assert MmHms_PalSynced < $7F57C8, "Slot-1 cast transient WRAM collided with Horse_AnimCacheValid ($7F57C8)"
 !HORSE_ANIM_CACHE_WRAM_DEFINED = 1
 Horse_AnimCacheValid       = $7F57C8 ; $5A when cached $0ADC->$0134 matches current area/set/mode
 Horse_AnimCacheSrc         = $7F57C9 ; word: cached $0ADC WRAM staging pointer
@@ -379,14 +386,13 @@ WaywardTravel_LastHour     = $7F57EF ; cached TimeState.Hours ($FF=force resync)
 WaywardTravel_LastFlags    = $7F57F0 ; cached SideQuestProg2 & !SideQuest2_RanchGirl
 WaywardNpc_VramPack        = $7F57F1 ; active Slot 1 pack (0=Wave 1, 1=Wave 2)
 !WAYWARD_WRAM_DEFINED      = 1
-assert GoronCast_PalHour < HylianGuard_VramState, "GoronCast transient WRAM collided with HylianGuard_* ($7F57D8)"
-assert WaywardQuest_VisitArea < HylianGuard_VramState, "WaywardQuest transient WRAM collided with HylianGuard_* ($7F57D8)"
-<<<<<<< HEAD
+assert WaywardQuest_VisitArea < GoronCast_VramState, "WaywardQuest transient WRAM collided with GoronCast_* ($7F57B1)"
+assert GoronCast_PalHour < MmDeku_VramState, "GoronCast transient WRAM collided with MmDeku_* ($7F57B7)"
+assert MmDeku_PalPreset < SeaZoraCast_VramState, "MmDeku transient WRAM collided with SeaZoraCast_* ($7F57BE)"
+assert SeaZoraCast_PalHour < MmHms_VramState, "SeaZoraCast transient WRAM collided with MmHms_* ($7F57C4)"
+assert MmHms_PalSynced < Horse_AnimCacheValid, "MmHms transient WRAM collided with Horse_AnimCacheValid ($7F57C8)"
+assert MmHms_PalSynced < HylianGuard_VramState, "MmHms transient WRAM collided with HylianGuard_* ($7F57D8)"
 assert HylianGuard_CacheVal < WorkspaceNpc_Obj5PalTag, "HylianGuard transient WRAM collided with WorkspaceNpc_* ($7F57E0)"
-=======
-assert SeaZoraCast_PalHour < HylianGuard_VramState, "SeaZoraCast transient WRAM collided with HylianGuard_* ($7F57D8)"
-assert HylianGuard_PalInd < WorkspaceNpc_Obj5PalTag, "HylianGuard transient WRAM collided with WorkspaceNpc_* ($7F57E0)"
->>>>>>> swarm/lane-c-shrine-20261121
 assert WaywardNpc_VramPack < $7F57F2, "Wayward NPC transient WRAM collided with DekuBaba_* ($7F57F2)"
 DekuBaba_VramState         = $7F57F2 ; 0=idle, $80..$83=4-stage NMI DMA, $01=live
 DekuBaba_LastArea          = $7F57F3 ; cached $8A (OW) or $A0 low byte (UW)

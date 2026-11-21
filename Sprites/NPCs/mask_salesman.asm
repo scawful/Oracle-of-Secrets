@@ -1,66 +1,40 @@
 ; =========================================================
-; Happy Mask Salesman
+; Happy Mask Salesman / Curio Peddler Split ($E8)
+; =========================================================
+; Indoor Real Happy Mask Salesman (Room $011F / $1B != 0 && SprSubtype == 0):
+;   - Streams 2,048 B linear 4BPP sheet (Data/graphics/npcs/mm_hms.4bpp) via
+;     8-stage Slot 1 NMI DMA ($5400-$57FF, <= 256 B/frame) from Bank $66.
+;   - Loads 30 B BGR555 C1-A Royal Violet + Deep Ink (#181020) palette into
+;     conflict-free SP6 Row 14 ($7EC4C2/$7EC6C2, OAM attr $2D; never touches
+;     Link SP7 or Sword/Shield SP5).
+;   - Draws outlined MM HMS (F0/F1) + Giant Backpack (8 x 16x16 OAM slots)
+;     and preserves the Song of Healing / Bunny Hood / Stone Mask states 0..10.
 ;
-; NARRATIVE ROLE: Mysterious merchant who teaches Link the Song of Healing
-;   and sells transformation masks. Key NPC in the mask/transformation
-;   quest chain. Asks for an Ocarina; after the Ranch Girl's Ocarina
-;   (beat 10) he teaches the Song of Healing.
-;
-; TERMINOLOGY: "Mask Salesman" = MaskSalesman
-;   - Teaches Song of Healing (required for Deku/Zora mask quests)
-;   - Sells Bunny Hood (100 rupees) and Stone Mask (850 rupees)
-;   - $7EF34C tracks Ocarina/song progress
-;
-; STATES:
-;   0: InquiryHandler - Check Ocarina status, branch accordingly
-;   1: NoOcarina - Tell player to get Ocarina first
-;   2: HasOcarina - Recognize Ocarina, transition to teaching
-;   3: TeachLinkSong - Award Song of Healing ($7EF34C = 2, first song)
-;   4: OfferBunnyHood - Offer Bunny Hood purchase
-;   5: OfferStoneMask - Offer Stone Mask purchase
-;   6: PlayerSaidNoToMask - Rejection dialogue
-;   7: PlayerHasAllMasks - Sold out dialogue
-;   8: BoughtBunnyHood - Process Bunny Hood purchase
-;   9: BoughtStoneMask - Process Stone Mask purchase
-;   10: NotEnoughMoney - Insufficient rupees dialogue
-;
-; MESSAGES:
-;   0x28 - All masks purchased
-;   0x29 - Not enough rupees
-;   0x55 - Stone Mask received
-;   0x63 - Bunny Hood received
-;   0x7F - Bunny Hood offer (100 rupees)
-;   0x81 - Recognize Ocarina ("Oh! You got it!")
-;   0x82 - Stone Mask offer (850 rupees)
-;   0xE5 - Initial greeting/inquiry
-;   0xE8 - Player declined
-;   0xE9 - No Ocarina yet
-;
-; INVENTORY CHECKS:
-;   $7EF34C - Ocarina slot (0=none, 1=Ocarina, 2=Song of Healing)
-;   $7EF348 - Bunny Hood slot
-;   $7EF352 - Stone Mask slot
-;
-; FLAGS WRITTEN:
-;   SideQuestProg |= 0x01 - Met Mask Salesman (if no Ocarina)
-;   SideQuestProg2 |= 0x04 - Taught Song of Healing
-;   $7EF34C = 2 - Song of Healing learned
-;
-; ITEMS GIVEN:
-;   0x10 - Bunny Hood (100 rupees)
-;   0x19 - Stone Mask (850 rupees)
-;
-; CHOICE HANDLING:
-;   $1CE8 - Player response (0 = yes, non-zero = no)
-;
-; RELATED:
-;   - ranch_girl.asm (gives Ocarina, prerequisite)
-;   - deku_scrub.asm (uses Song of Healing)
-;   - zora_princess.asm (uses Song of Healing)
+; Curio Peddler (OW $10 / outdoors $1B == 0 OR SprSubtype != 0):
+;   - Draws existing Mask Salesman sheet $4E tiles ($80/$82/$84/$A0, SP4)
+;     without touching Slot 1 or SP6.
+;   - Dispatches Yoshi Doll Step $01 starter via Items/trading_quest.asm
+;     using existing vanilla placeholder message IDs only (zero dialogue prose).
 ; =========================================================
 
+!MM_HMS_NMI_UPLOAD = 1
+
+if not(defined("MM_HMS_WRAM_DEFINED"))
+  MmHms_VramState = $7F57C4
+  MmHms_LastArea  = $7F57C5
+  MmHms_LastInd   = $7F57C6
+  MmHms_PalSynced = $7F57C7
+endif
+!MmHms_PalBufSp6   = $7EC4C0 ; PALB_SPR6A
+!MmHms_PalCgramSp6 = $7EC6C0 ; PAL_SPR6A
+
+; Existing harmless placeholder message ID constants for Curio Peddler.
+!PeddlerMsg_OfferYoshi   = $00E5
+!PeddlerMsg_HoldingYoshi = $00E9
+!PeddlerMsg_PostTrade    = $0028
+
 !SPRID              = Sprite_MaskSalesman
-!NbrTiles           = 02 ; Number of tiles used in a frame
+!NbrTiles           = 07 ; 8 OAM slots (4 HMS 16x16 + 4 Pack 16x16; Peddler uses 4)
 !Harmless           = 01  ; 00 = Sprite is Harmful,  01 = Sprite is Harmless
 !HVelocity          = 00  ; Is your sprite going super fast? put 01 if it is
 !Health             = 00  ; Number of Health the sprite have
@@ -69,7 +43,7 @@
 !ImperviousAll      = 01  ; 00 = Can be attack, 01 = attack will clink on it
 !SmallShadow        = 01  ; 01 = small shadow, 00 = no shadow
 !Shadow             = 01  ; 00 = don't draw shadow, 01 = draw a shadow
-!Palette            = 00  ; Unused in this MaskSalesman (can be 0 to 7)
+!Palette            = 04  ; Universal SP4 fallback for Peddler (MM HMS uses SP6 $2D)
 !Hitbox             = 02  ; 00 to 31, can be viewed in sprite draw tool
 !Persist            = 00  ; 01 = your sprite continue to live offscreen
 !Statis             = 00  ; 00 = is sprite is alive?, (kill all enemies room)
@@ -92,9 +66,17 @@
 Sprite_MaskSalesman_Long:
 {
   PHB : PHK : PLB
+  LDA.b $1B : BEQ .peddler
+  LDA.w SprSubtype, X : BNE .peddler
+    JSL MmHms_Draw_Long
+    JSL Sprite_CheckActive : BCC .SpriteIsNotActive
+      JSR Sprite_MaskSalesman_Main
+    BRA .SpriteIsNotActive
+.peddler
   JSR Sprite_MaskSalesman_Draw
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
-    JSR Sprite_MaskSalesman_Main
+    %PlayAnimation(0, 1, 16)
+    JSL MmHms_PeddlerMain_Long
   .SpriteIsNotActive
   PLB
   RTL
@@ -103,6 +85,10 @@ Sprite_MaskSalesman_Long:
 Sprite_MaskSalesman_Prep:
 {
   PHB : PHK : PLB
+  LDA.b $1B : BEQ .done
+  LDA.w SprSubtype, X : BNE .done
+    JSL MmHms_Prep_Long
+.done
   PLB
   RTL
 }
@@ -315,7 +301,9 @@ Sprite_MaskSalesman_Main:
 
 Sprite_MaskSalesman_Draw:
 {
-  JSL Sprite_PrepOamCoord
+  JSL Sprite_PrepOamCoord : BCC .on_screen
+    RTS
+.on_screen
   JSL Sprite_OAM_AllocateDeferToPlayer
 
   LDA $0DC0, X : CLC : ADC $0D90, X : TAY;Animation Frame
@@ -390,3 +378,251 @@ Sprite_MaskSalesman_Draw:
   db $02, $02, $02, $02
 
 }
+
+; =========================================================
+; Bank $66 MM HMS (+Pack) & Curio Peddler Implementation
+; =========================================================
+; Bank $66 never mirrors low WRAM or PPU/DMA I/O into $0000-$7FFF.
+; Every routine avoids PHK : PLB and uses 24-bit .l addressing
+; (or PEA.w $0000 : PLB : PLB around direct-page OAM / engine calls).
+; =========================================================
+pushpc
+org $66C000 ; @manifest-org-bank=$66
+if defined("TradingQuest_BankEnd")
+  assert TradingQuest_BankEnd <= $66C000, "TradingQuest Bank $66 overlapped MM HMS ($66C000)"
+endif
+
+MmHms_Bank66Start:
+
+; ---------------------------------------------------------
+; Sync 30-byte BGR555 C1-A palette into SP6 Row 14 C1..C15
+; (PALB_SPR6A+2 & PAL_SPR6A+2) + INC $7E0015.
+; Preserves X, Y, DBR. Entry/exit: M=8, X=8.
+; ---------------------------------------------------------
+MmHms_SyncPalette_Near:
+{
+  PHX
+  REP #$30
+  LDX.w #$0000
+.loop
+  LDA.l MmHms_PaletteStart, X
+  STA.l !MmHms_PalBufSp6+2, X
+  STA.l !MmHms_PalCgramSp6+2, X
+  INX : INX
+  CPX.w #$001E : BCC .loop
+  SEP #$30
+  PLX
+  LDA.b #$01 : STA.l MmHms_PalSynced
+  LDA.l $7E0015 : INC : STA.l $7E0015
+  RTS
+}
+
+; ---------------------------------------------------------
+; Prep entry for Indoor Real HMS (forces fresh Slot 1 DMA & SP6 sync).
+; Preserves X, Y, DBR. Entry/exit: M=8, X=8.
+; ---------------------------------------------------------
+MmHms_Prep_Long:
+{
+  SEP #$30
+  LDA.l $7E00A0 : STA.l MmHms_LastArea
+  LDA.l $7E00A1 : AND.b #$01 : ORA.b #$80 : STA.l MmHms_LastInd
+  LDA.b #$80 : STA.l MmHms_VramState
+  JSR MmHms_SyncPalette_Near
+  RTL
+}
+
+; ---------------------------------------------------------
+; Ensure indoor Slot 1 DMA & SP6 palette match current room ($A0/$A1).
+; Preserves X, Y, DBR. Entry/exit: M=8, X=8.
+; ---------------------------------------------------------
+MmHms_EnsureVramAndPal_Near:
+{
+  LDA.l MmHms_VramState : BEQ .need_arm
+  LDA.l $7E00A0 : CMP.l MmHms_LastArea : BNE .need_arm
+  LDA.l $7E00A1 : AND.b #$01 : ORA.b #$80
+  CMP.l MmHms_LastInd : BNE .need_arm
+  LDA.l MmHms_PalSynced : BNE .ok
+    JSR MmHms_SyncPalette_Near
+.ok
+  RTS
+
+.need_arm
+  LDA.l $7E00A0 : STA.l MmHms_LastArea
+  LDA.l $7E00A1 : AND.b #$01 : ORA.b #$80 : STA.l MmHms_LastInd
+  LDA.b #$80 : STA.l MmHms_VramState
+  JSR MmHms_SyncPalette_Near
+  RTS
+}
+
+; ---------------------------------------------------------
+; Draw Outlined MM HMS (F0/F1) + Giant Backpack via 8 x 16x16 OAM slots.
+; OAM 0..3 = HMS (in front), OAM 4..7 = Giant Pack (behind), SP6 ($2D).
+; Gated on MmHms_VramState == #$01 so zero half-uploaded tiles ever render.
+; Entry/exit: M=8, X=8, caller DBR preserved.
+; ---------------------------------------------------------
+MmHms_Draw_Long:
+{
+  SEP #$30
+  PHB : PEA.w $0000 : PLB : PLB
+  JSR MmHms_EnsureVramAndPal_Near
+  LDA.l MmHms_VramState : CMP.b #$01 : BNE .not_ready
+  JSL Sprite_PrepOamCoord : BCS .not_ready
+  JSL Sprite_OAM_AllocateDeferToPlayer
+
+  LDA.w SprFrame, X : AND.b #$01
+  BEQ .f0
+    LDA.b #$08
+.f0
+  STA.b $06
+  PHX ; save sprite slot X
+
+  LDX.b #$00
+  LDY.b #$00
+.tile_loop
+  PHX ; tile slot 0..7
+  TXA : ASL A : TAX
+  REP #$20
+  LDA.b $00 : CLC : ADC.l MmHms_XOffsets, X : STA.b ($90), Y
+  AND.w #$0100 : STA.b $0E
+  INY
+  LDA.b $02 : CLC : ADC.l MmHms_YOffsets, X : STA.b ($90), Y
+  CLC : ADC.w #$0010 : CMP.w #$0100
+  SEP #$20
+  BCC .y_ok
+    LDA.b #$F0 : STA.b ($90), Y
+.y_ok
+  INY
+  LDA.b $01, S
+  CLC : ADC.b $06 : TAX
+  LDA.l MmHms_TileChr, X : STA.b ($90), Y
+  INY
+  LDA.b #$2D : STA.b ($90), Y ; Pri 2 | SP6 ($0C) | Page 1 ($01)
+  PHY
+  TYA : LSR #2 : TAY
+  LDA.b #$02 : ORA.b $0F : STA.b ($92), Y
+  PLY : INY
+  PLX : INX : CPX.b #$08 : BCC .tile_loop
+
+  PLX ; restore sprite slot X
+.not_ready
+  PLB
+  RTL
+}
+
+; ---------------------------------------------------------
+; Curio Peddler interaction (OW $10 / outdoors OR SprSubtype != 0).
+; Triggers TradingQuest_Start_Long (Step $00 -> $01 Yoshi Doll) via
+; existing placeholder message ID constants (zero dialogue prose).
+; Preserves X, caller DBR. Entry/exit: M=8, X=8.
+; ---------------------------------------------------------
+MmHms_PeddlerMain_Long:
+{
+  SEP #$30
+  PHB : PEA.w $0000 : PLB : PLB
+  JSL Sprite_PlayerCantPassThrough
+  JSL TradingQuest_GetStep_Long
+  BNE .already_started
+    %ShowSolicitedMessage(!PeddlerMsg_OfferYoshi) : BCC .done
+      JSL TradingQuest_Start_Long
+      BRA .done
+.already_started
+  CMP.b #!TradeStep_YoshiDoll : BNE .post_trade
+    %ShowSolicitedMessage(!PeddlerMsg_HoldingYoshi)
+    BRA .done
+.post_trade
+  %ShowSolicitedMessage(!PeddlerMsg_PostTrade)
+.done
+  PLB
+  RTL
+}
+
+; ---------------------------------------------------------
+; 8-Frame Staged Slot 1 NMI VRAM Streamer (<= 256 B/frame).
+; Tail-called from WaywardNpc_NmiUpload (Bank $34).
+; Uploads 2,048 B linear mm_hms.4bpp -> VRAM $5400-$57FF across $80..$87 -> $01.
+; Preserves A, X, Y, P, DBR; restores $4304=$7E, $4302=$0ADC cleanly.
+; ---------------------------------------------------------
+MmHms_NmiUpload:
+{
+  PHP : SEP #$20 : PHA
+  LDA.l MmHms_VramState : BPL .fast_exit
+  LDA.l $7E0010 : CMP.b #$07 : BNE .fast_exit
+  LDA.l $7E001B : BNE .mod_ok
+.fast_exit
+  PLA : PLP
+  RTL
+
+.mod_ok
+if defined("HYLIAN_GUARD_WRAM_DEFINED")
+  LDA.b #$00 : STA.l HylianGuard_VramState
+endif
+if defined("WAYWARD_WRAM_DEFINED")
+  LDA.b #$00 : STA.l WaywardNpc_VramState
+endif
+  REP #$30
+  PHA : PHX : PHY
+  SEP #$20
+
+  LDA.b #$80 : STA.l $002115
+  LDA.b #MmHms_GfxStart>>16 : STA.l $004304
+
+  LDA.l MmHms_VramState : AND.b #$07
+  PHA ; save stage 0..7
+  REP #$20
+  AND.w #$0007
+  PHA
+  ASL A : TAX
+  PLA : XBA : CLC : ADC.w #MmHms_GfxStart&$FFFF : TAY
+  LDA.l .stage_vram, X : STA.l $002116
+  LDA.w #$1801 : STA.l $004300
+  TYA : STA.l $004302
+  LDA.w #$0100 : STA.l $004305
+  SEP #$20
+  LDA.b #$01 : STA.l $00420B
+
+  PLA
+  CMP.b #$07 : BEQ .mark_live
+    ORA.b #$80 : INC A : STA.l MmHms_VramState
+    BRA .restore
+.mark_live
+  LDA.b #$01 : STA.l MmHms_VramState
+
+.restore
+  LDA.b #$7E : STA.l $004304
+  REP #$20
+  LDA.l $7E0ADC : STA.l $004302
+  REP #$30
+  PLY : PLX : PLA
+  SEP #$20
+  PLA : PLP
+  RTL
+
+.stage_vram
+  dw $5400, $5480, $5500, $5580, $5600, $5680, $5700, $5780
+}
+
+MmHms_XOffsets:
+  dw -3, 13, -3, 13, 5, 21, 5, 21
+MmHms_YOffsets:
+  dw -16, -16, 0, 0, -16, -16, 0, 0
+MmHms_TileChr:
+  ; Frame 0 (HMS $40/$42/$60/$62, Pack $48/$4A/$68/$6A)
+  db $40, $42, $60, $62, $48, $4A, $68, $6A
+  ; Frame 1 (HMS $44/$46/$64/$66, Pack $48/$4A/$68/$6A)
+  db $44, $46, $64, $66, $48, $4A, $68, $6A
+
+MmHms_GfxStart:
+  incbin "Data/graphics/npcs/mm_hms.4bpp"
+MmHms_GfxEnd:
+assert MmHms_GfxEnd-MmHms_GfxStart == $0800, "mm_hms.4bpp must be 2048 bytes"
+assert (MmHms_GfxStart>>16) == ((MmHms_GfxEnd-1)>>16), "MmHms DMA source crossed bank"
+
+MmHms_PaletteStart:
+  incbin "Data/graphics/npcs/mm_hms_palette.bin"
+MmHms_PaletteEnd:
+assert MmHms_PaletteEnd-MmHms_PaletteStart == $001E, "mm_hms_palette.bin must be 30 bytes (C1..C15)"
+
+MmHms_Bank66End:
+print "Bank66 MmHms End: ", pc, " (", dec($670000-pc()), " bytes free)"
+assert pc() <= $670000, "Sprites/NPCs/mask_salesman.asm Bank $66 slice exceeded Bank $66"
+pullpc

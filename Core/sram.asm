@@ -937,7 +937,27 @@ WaywardQuestFlags         = $7EF43B
 KorokCoveQuestFlags       = $7EF43C
 !KorokCove_FoundMask      = $1F
 !KorokCove_RewardClaimed  = $20
-FreeBlock_Dreams   = $7EF43D  ; 98 bytes [F43D,F49F)
+; Yoshi Doll Trading Quest Chain ($7EF43D).
+; Allocated 2026-11-21 from FreeBlock_Dreams: inside the vanilla five-page
+; save/checksum/new-file clear block ($7EF000-$7EF4FF, checksummed to $7EF4FD).
+; New files and pre-existing Beta 1 saves hold $00 (not started).
+; Valid range: $00..!TradeStep_Max ($0A). Out-of-range values clamp to $00.
+TradingQuestStep          = $7EF43D
+!TradeStep_None           = $00
+!TradeStep_YoshiDoll      = $01
+!TradeStep_VelvetCloak    = $02
+!TradeStep_PocketWatch    = $03
+!TradeStep_GhostShroom    = $04
+!TradeStep_ChateauBrew    = $05
+!TradeStep_SecretDiary    = $06
+!TradeStep_LostMelody     = $07
+!TradeStep_OwlQuill       = $08
+!TradeStep_MothLantern    = $09
+!TradeStep_SecretsSeal    = $0A
+!TradeStep_Complete       = $0A
+!TradeStep_Max            = $0A
+assert TradingQuestStep == $7EF43D
+FreeBlock_Dreams   = $7EF43E  ; 97 bytes [F43E,F49F)
 ; $7EF49F-4BF reserved: special-event marker $7EF49F and areas 80-9F flags
 ; $7EF4A0-4BF (SPECIAL_EVENT_NAMESPACE_PROPOSAL01). Not free.
 ; Root-owned current-build A0-BF event flags and migration marker. The native
@@ -956,7 +976,7 @@ FreeBlock_DreamsTail   = $7EF4E1 ; 29 bytes [F4E1,F4FE)
 ; | $7EF3A0  | $7EF3A0  | bits  | Wolf dig: bit 0 used |
 ; | $7EF3B3  | $7EF3B3  | 1     | Large prefix       |
 ; | $7EF3C3  | $7EF3C3  | 1     | Large remainder    |
-; | $7EF43D  | $7EF49E  | 98    | Dreams prefix      |
+; | $7EF43E  | $7EF49E  | 97    | Dreams prefix      |
 ; | $7EF4E1  | $7EF4FD  | 29    | Dreams remainder   |
 ; |----------|----------|-------|--------------------|
 ; | Free-list comments describe candidates, not allocation grants.     |

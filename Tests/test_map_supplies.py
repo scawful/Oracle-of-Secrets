@@ -62,16 +62,19 @@ class MapSuppliesLayoutTest(unittest.TestCase):
         ]
 
     def test_table_sizes_and_alignment(self):
-        # 10 hoverable cells: 0=Map, 1..6=Spoils, 7=ChestKey, 8=BigKey, 9=Treasure
-        self.assertEqual(len(self.map_pos), 10)
+        # 11 hoverable cells (Option M1 uniform 3-tile bottom stride):
+        # 0=Map, 1..6=Spoils (cols 6,9,12,15,18,21), 7=ChestKey, 8=BigKey, 9=Treasure,
+        # 10=TradingQuest (col 24, beside Deku Stick).
+        self.assertEqual(len(self.map_pos), 11)
         self.assertEqual(self.map_pos[0], (11, 11))   # abs (15, 15)
         self.assertEqual(self.map_pos[7], (11, 14))   # abs (15, 18)
         self.assertEqual(self.map_pos[8], (11, 17))   # abs (15, 21)
         self.assertEqual(self.map_pos[9], (11, 20))   # abs (15, 24)
+        self.assertEqual(self.map_pos[10], (17, 20))  # abs (21, 24)
         for i in range(1, 7):
             self.assertEqual(self.map_pos[i][0], 17, f"spoil cell {i} row")
         self.assertEqual(
-            [c for _, c in self.map_pos[1:7]], [2, 5, 9, 13, 17, 20]
+            [c for _, c in self.map_pos[1:7]], [2, 5, 8, 11, 14, 17]
         )
 
         gfx_m = re.search(r"MenuFlow_MapGfx:\s*\n(.*?)\n\n", CURSOR_FLOW, re.S)
@@ -183,24 +186,27 @@ class MapSuppliesLayoutTest(unittest.TestCase):
             self.assertEqual(len(lbl), 14)
             self.assertIn(f'dw "{lbl}"', V5_EXT)
 
-        # RecordTurn treats 0 and 7..9 as top row (ordinal 0), 1..6 as bottom row (ordinal 3).
+        # RecordTurn treats 0 and 7..9 as top row (ordinal 0), 1..6 and 10 as bottom row (ordinal 3).
+        self.assertIn("CMP.b #$0A : BEQ .map_bot", CURSOR_FLOW)
         self.assertIn("CMP.b #$07 : BCS .map_top", CURSOR_FLOW)
         self.assertIn("LDA.b #$03 : BRA .store", CURSOR_FLOW)
 
     def test_2d_navigation_model(self):
-        """Model MenuMap_Move_Long 2D navigation for outdoors and dungeon subsets."""
+        """Model MenuMap_Move_Long 2D navigation for outdoors, dungeon subsets, and Option M1 cell 10."""
         top_cells = [0, 7, 8, 9]
         top_cols = [15, 18, 21, 24]
-        bot_cols = [6, 9, 13, 17, 21, 24]
+        bot_cols = [6, 9, 12, 15, 18, 21, 24]  # cells 1..6 + cell 10
 
-        def step(cur: int, direction: str, owned_dng: set[int]):
-            owned = {0, 1, 2, 3, 4, 5, 6} | owned_dng
+        def step(cur: int, direction: str, owned_dng: set[int], trade_active: bool = False):
+            owned = {0, 1, 2, 3, 4, 5, 6} | owned_dng | ({10} if trade_active else set())
             if direction in ("U", "D"):
                 if cur == 0:
-                    return 3, None
-                if cur >= 7:
-                    return cur - 3, None
-                src = bot_cols[cur - 1]
+                    return 4, None
+                if 7 <= cur <= 9:
+                    if cur == 9:
+                        return (10 if 10 in owned else 6), None
+                    return cur - 2, None
+                src = bot_cols[6 if cur == 10 else cur - 1]
                 best_d, best_c = 255, 0
                 for tc, col in zip(top_cells, top_cols):
                     if tc in owned:
@@ -210,8 +216,12 @@ class MapSuppliesLayoutTest(unittest.TestCase):
                 return best_c, None
             if 1 <= cur <= 6:
                 if direction == "R":
-                    return (cur, "R") if cur == 6 else (cur + 1, None)
+                    if cur == 6:
+                        return (10, None) if 10 in owned else (6, "R")
+                    return cur + 1, None
                 return (cur, "L") if cur == 1 else (cur - 1, None)
+            if cur == 10:
+                return (cur, "R") if direction == "R" else (6, None)
             idx = 0 if cur == 0 else cur - 6
             delta = 1 if direction == "R" else -1
             while True:
@@ -223,30 +233,35 @@ class MapSuppliesLayoutTest(unittest.TestCase):
                 if top_cells[idx] in owned:
                     return top_cells[idx], None
 
-        # Outdoors: no dungeon icons owned -> Map L/R turns pages, Down->3, any spoil Up->0.
+        # Outdoors (trade inactive): Map L/R turns pages, Down->4 (col 15), spoils 1..6 step and wrap.
         self.assertEqual(step(0, "R", set()), (0, "R"))
         self.assertEqual(step(0, "L", set()), (0, "L"))
-        self.assertEqual(step(0, "D", set()), (3, None))
+        self.assertEqual(step(0, "D", set()), (4, None))
+        self.assertEqual(step(6, "R", set()), (6, "R"))
         for s in range(1, 7):
             self.assertEqual(step(s, "U", set()), (0, None))
 
-        # Indoors with ChestKey (7) + Treasure (9) only (BigKey 8 skipped cleanly!):
+        # Indoors with ChestKey (7) + Treasure (9), trade inactive:
         self.assertEqual(step(0, "R", {7, 9}), (7, None))
         self.assertEqual(step(7, "R", {7, 9}), (9, None))
         self.assertEqual(step(9, "R", {7, 9}), (9, "R"))
         self.assertEqual(step(9, "L", {7, 9}), (7, None))
         self.assertEqual(step(7, "L", {7, 9}), (0, None))
         self.assertEqual(step(0, "L", {7, 9}), (0, "L"))
-        self.assertEqual(step(7, "D", {7, 9}), (4, None))
+        self.assertEqual(step(7, "D", {7, 9}), (5, None))
         self.assertEqual(step(9, "D", {7, 9}), (6, None))
-        self.assertEqual(step(5, "U", {7, 9}), (7, None))  # col 21: |18-21|=3 vs |24-21|=3, tie favors left
-        self.assertEqual(step(6, "U", {7, 9}), (9, None))
+        self.assertEqual(step(5, "U", {7, 9}), (7, None))   # col 18 == ChestKey col 18
+        self.assertEqual(step(6, "U", {7, 9}), (7, None))   # col 21: |18-21|=3 vs |24-21|=3, tie favors left
 
-        # Indoors with all 3 dungeon icons owned:
-        self.assertEqual(step(4, "U", {7, 8, 9}), (7, None))
-        self.assertEqual(step(5, "U", {7, 8, 9}), (8, None))
-        self.assertEqual(step(6, "U", {7, 8, 9}), (9, None))
-        self.assertEqual(step(8, "D", {7, 8, 9}), (5, None))
+        # Indoors with all 3 dungeon icons + trade active (Option M1):
+        self.assertEqual(step(6, "R", {7, 8, 9}, trade_active=True), (10, None))
+        self.assertEqual(step(10, "R", {7, 8, 9}, trade_active=True), (10, "R"))
+        self.assertEqual(step(10, "L", {7, 8, 9}, trade_active=True), (6, None))
+        self.assertEqual(step(10, "U", {7, 8, 9}, trade_active=True), (9, None))
+        self.assertEqual(step(9, "D", {7, 8, 9}, trade_active=True), (10, None))
+        self.assertEqual(step(5, "U", {7, 8, 9}, trade_active=True), (7, None))
+        self.assertEqual(step(6, "U", {7, 8, 9}, trade_active=True), (8, None))
+        self.assertEqual(step(8, "D", {7, 8, 9}, trade_active=True), (6, None))
 
 
 if __name__ == "__main__":
