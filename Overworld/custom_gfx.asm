@@ -53,6 +53,11 @@ ApplyGraphics2:
   RTS
 }
 
+if not(defined("DEKU_LEAF_WRAM_DEFINED"))
+  !DEKU_LEAF_WRAM_DEFINED = 1
+  DekuLeaf_VramState = $7F57F5
+endif
+
 ApplyKorokSpriteSheets:
 {
   PHP
@@ -73,6 +78,7 @@ ApplyKorokSpriteSheets:
   LDA.b #$01 : STA.w $420B
   STA.l Korok_VramState
   STA.l $7E0AA5
+  LDA.b #$00 : STA.l DekuLeaf_VramState
   PLB
   PLP
   RTL
@@ -96,8 +102,12 @@ Korok_NmiUpload:
   LDA.l Korok_VramState
   BPL .idle
   CMP.b #$98 : BCS .mark_ready
-  LDA.l Nmi_CustomDmaUsed : BNE .idle
+  LDA.l Nmi_CustomDmaUsed : BEQ .run_dma
+  .idle
+  PLP
+  RTL
 
+  .run_dma
   PHB : LDA.b #$00 : PHA : PLB
   LDA.l Korok_VramState : SEC : SBC.b #$80  ; A = 0..23
   TAX
@@ -133,7 +143,7 @@ Korok_NmiUpload:
   LDA.b #$01
   STA.l Korok_VramState
   STA.l $7E0AA5
-  .idle
+  LDA.b #$00 : STA.l DekuLeaf_VramState
   PLP
   RTL
 }

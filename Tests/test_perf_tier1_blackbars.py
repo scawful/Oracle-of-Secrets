@@ -403,6 +403,7 @@ incsrc "Overworld/custom_gfx.asm"
 
             # 3. Stream all 24 x 256 B chunks into VRAM $5000..$5BFF bit-exact and restore DMA0 ($4304=$7E, $4302=$0ADC)!
             h.put16(0x0ADC, 0x9080)
+            h.put(0x7F57F5, 0x01)
             vram = bytearray(0x10000)
             for stage in range(24):
                 h.put(0x7F57D1, 0x00)
@@ -423,12 +424,13 @@ incsrc "Overworld/custom_gfx.asm"
                 else:
                     self.assertEqual(h.get(0x7F57D2), 0x01)
                     self.assertEqual(h.get(0x7E0AA5), 0x01)
+                    self.assertEqual(h.get(0x7F57F5), 0x00, "Korok upload completion must invalidate DekuLeaf_VramState")
             self.assertEqual(bytes(vram[:6144]), expected_art, "24-stage VRAM payload must match korok_spirits.4bpp")
             self.assertEqual(writes_2100, [])
 
             # 4. Normal load on SW $81 under forced blank ($13 = #$80): immediate 6,144 B DMA, 0 $2100 writes!
             h.put(0x1B, 0x00); h.put(0x8A, 0x81); h.put(0x13, 0x80)
-            h.put(0x7E0AA5, 0x00); h.put(0x7F57D2, 0x00)
+            h.put(0x7E0AA5, 0x00); h.put(0x7F57D2, 0x00); h.put(0x7F57F5, 0x01)
             h.dmas.clear()
             h.call_jsl(normal_fn, db=0x02, mf=True, xf=True)
             self.assertEqual(writes_2100, [], "Normal load must NOT touch $2100")
@@ -438,6 +440,7 @@ incsrc "Overworld/custom_gfx.asm"
             self.assertEqual(h.dmas[0]["data"], expected_art)
             self.assertEqual(h.get(0x7E0AA5), 0x01)
             self.assertEqual(h.get(0x7F57D2), 0x01)
+            self.assertEqual(h.get(0x7F57F5), 0x00, "Forced-blank Korok DMA must invalidate DekuLeaf_VramState")
         finally:
             self.lib.cpu_free(h.p)
 

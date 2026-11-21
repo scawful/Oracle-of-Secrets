@@ -362,6 +362,7 @@ assert WaywardNpc_VramPack < $7F57F2, "Wayward NPC transient WRAM collided with 
 DekuBaba_VramState         = $7F57F2 ; 0=idle, $80..$83=4-stage NMI DMA, $01=live
 DekuBaba_LastArea          = $7F57F3 ; cached $8A (OW) or $A0 low byte (UW)
 DekuBaba_LastInd           = $7F57F4 ; cached $00 (OW) or $80|($A1&1) (UW)
+!DEKU_LEAF_WRAM_DEFINED    = 1
 DekuLeaf_VramState         = $7F57F5 ; 0=idle, $80=stage1 OpenPad, $81=stage2 CoiledBud, $01=live
 DekuLeaf_LastArea          = $7F57F6 ; cached $8A (OW) or $A0 low byte (UW)
 DekuLeaf_LastInd           = $7F57F7 ; cached $00 (OW) or $80|($A1&1) (UW)
