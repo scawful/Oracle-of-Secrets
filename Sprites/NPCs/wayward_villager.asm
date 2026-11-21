@@ -7,7 +7,7 @@
 ; + 4 playable mechanical NPC quest loops + Granny warmth heal!
 ;
 ; All code, schedule/message tables, and both 2,048 B 4BPP packs live in
-; Bank $34 ($34B800-$34DFFF) — 0 bytes in Bank $2B, 0 bytes added to Bank $32
+; Bank $34 ($34BC00-$34DFFF) — 0 bytes in Bank $2B, 0 bytes added to Bank $32
 ; code body (beyond existing 4-byte hooks in ranch_girl & punching_goron_gfx).
 ;
 ; Wave 1 Subtypes (Pack 0 — Data/graphics/npcs/wayward_wave1.4bpp, 2,048 B):
@@ -161,9 +161,11 @@ assert read1($0DB080+$3D) == $82, "Vanilla Sprite $3D OAM count moved"
 org $0DB080+$3D ; @hook module=Sprites name=RanchGirl_MalonOamSlots kind=data protected_size=1
   db $84
 
-org $34B800 ; @manifest-org-bank=$34
-if defined("Overworld_Bank34CodeEnd")
-  assert Overworld_Bank34CodeEnd <= $34B800, "Overworld Bank $34 code overlapped Wayward Villager ($34B800)"
+org $34BC00 ; @manifest-org-bank=$34
+; Overworld/overworld.asm sets this define beside Overworld_Bank34CodeEnd;
+; asar defined() does not see labels, so test the define, not the label.
+if defined("OVERWORLD_BANK34_END_DEFINED")
+  assert Overworld_Bank34CodeEnd <= $34BC00, "Overworld Bank $34 code overlapped Wayward Villager ($34BC00)"
 endif
 
 WaywardVillager_CodeStart:
@@ -1658,7 +1660,7 @@ assert WaywardWave2_GfxEnd-WaywardWave2_GfxStart == $0800, "Wayward Wave 2 GFX m
 assert (WaywardWave1_GfxStart>>16) == ((WaywardWave2_GfxEnd-1)>>16), "Wayward Wave 1/2 DMA source crossed bank"
 
 WaywardVillager_CodeEnd:
-assert pc() <= $34E000, "Wayward Villager exceeded Bank $34 slice ($34B800-$34DFFF)"
+assert pc() <= $34E000, "Wayward Villager exceeded Bank $34 slice ($34BC00-$34DFFF)"
 print "Bank34 Wayward Villager End:      ", pc, " (", dec($34E000-pc()), " B free in slice, used ", dec(WaywardVillager_CodeEnd-WaywardVillager_CodeStart), " B)"
 
 pullpc

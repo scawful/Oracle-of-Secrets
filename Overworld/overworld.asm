@@ -213,8 +213,12 @@ incsrc "Overworld/village_bar_exit.asm"
 incsrc "Overworld/liftables_palette_fix.asm"
 
 Overworld_Bank34CodeEnd:
-print "Bank34 Free Space: ", dec($34FFFF-pc()), " bytes"
-assert pc() <= $34FFFF, "Overworld code exceeds bank $34"
+; Wayward Villager (Sprites/NPCs/wayward_villager.asm) owns $34BC00-$34DFFF and
+; assembles later, so an overrun here is silently overwritten (b68: the bush-cut
+; hook landed in Wayward code and crashed). asar defined() only sees !defines.
+!OVERWORLD_BANK34_END_DEFINED = 1
+print "Bank34 Free Space: ", dec($34BC00-pc()), " bytes (before Wayward slice $34BC00)"
+assert pc() <= $34BC00, "Overworld bank $34 code overlaps Wayward Villager slice ($34BC00)"
 
 incsrc "Overworld/great_sea_music.asm"
 
