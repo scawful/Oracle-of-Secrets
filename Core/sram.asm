@@ -963,5 +963,41 @@ FreeBlock_DreamsTail   = $7EF4E1 ; 29 bytes [F4E1,F4FE)
 ; ---------------------------------------------------------
 
 ; =========================================================
+; POST-BETA-1 QUEST CUSTODY & DUEL LATCHES ($7EF440..$7EF447)
+; Exclusive 8-byte block inside FreeBlock_Dreams ($7EF43D..$7EF49E),
+; leaving $7EF43D..$7EF43F untouched. Covered by SaveGameFile checksum.
+; =========================================================
+assert FreeBlock_Dreams <= $7EF440, "Dreams reservation overlapped $7EF440"
+
+; Garo "Last Watchman" persistent state ($7EF440)
+;   Bits 0-1 ($03): blink count on OW $36 (0..2)
+;   Bit 2    ($04): talked after 2 blinks
+;   Bit 3    ($08): 3-hit melee duel won (awaiting Song of Healing)
+;   Bit 4    ($10): persistent completion latch (set alongside GaroMaskOwned)
+GaroQuestFlags            = $7EF440
+  !GaroQuest_BlinkMask    = $03
+  !GaroQuest_Talked       = $04
+  !GaroQuest_DuelWon      = $08
+  !GaroQuest_Complete     = $10
+
+; Crescent Island Thieves Gear Custody ($7EF441..$7EF447)
+; Decided return order: Trade -> Shield, Camp Game -> Roc's Feather, Fist Duel -> Sword.
+CrescentGearFlags         = $7EF441
+  !Crescent_StolenActive    = $01
+  !Crescent_ShieldReturned  = $02
+  !Crescent_FeatherReturned = $04
+  !Crescent_SwordReturned   = $08
+  !Crescent_QuestComplete   = $10
+
+CrescentStashedSword      = $7EF442 ; exact $7EF359 level
+CrescentStashedStoryBlade = $7EF443 ; exact SwordStoryBlade ($7EF3BC)
+CrescentStashedSwordFlags = $7EF444 ; exact SwordSlotFlags ($7EF3BD)
+CrescentStashedShield     = $7EF445 ; exact $7EF35A level
+CrescentStashedFeather    = $7EF446 ; exact $7EF34D level
+CrescentCustodyGuard      = $7EF447 ; $C7 = active custody, $CE = cleanly settled
+  !Crescent_GuardActive     = $C7
+  !Crescent_GuardDone       = $CE
+
+; =========================================================
 ; END OF SRAM DEFINITIONS
 ; =========================================================

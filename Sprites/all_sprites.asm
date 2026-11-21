@@ -10,6 +10,12 @@ org    $308000
 
 incsrc Core/sprite_new_table.asm
 
+; Bank $6B: Ferryman NPC & Overworld dock staging (zero bytes in Bank $2B/$30-$32)
+pushpc
+org $6B8000
+  incsrc "Sprites/NPCs/ferryman.asm"
+pullpc
+
 %log_start("Sprite_Farore", !LOG_SPRITES)
 incsrc "Sprites/NPCs/farore.asm"
 %log_end("Sprite_Farore", !LOG_SPRITES)

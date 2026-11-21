@@ -63,3 +63,252 @@ FaroreLinkPalette:
   dw $0000, $7FFF, $237E, $1175, $369E, $14A5, $1B71, $1E60
   dw $1180, $4FF5, $2E7B, $08D1, $7790, $5E45, $1571, $7A18
 assert pc()-FaroreLinkPalette == $20
+
+; ==============================================================================
+; Playable Farore L-Swap Partner State Machine (Bank $61)
+; ==============================================================================
+; Allows swapping between Link (!CurrentMask $00 / $06 DW) and Playable Farore
+; (!CurrentMask #$0A, !LinkGraphics #$61) with a rising-edge L press ($F6 & $20)
+; strictly inside partner-active scenes / D8, without disturbing Pause/Map ($0E)
+; L/R page switching, cutscenes, solo rooms, or existing masks ($01..$05,$07..$09).
+; ==============================================================================
+
+if not(defined("POST_B1_WRAM_DEFINED"))
+  !POST_B1_WRAM_DEFINED = 1
+  Ferryman_MenuState        = $7F5F62
+  Ferryman_DestStop         = $7F5F63
+  Ferryman_OriginStop       = $7F5F64
+  Ferryman_StagedArea       = $7F5F65
+  Ferryman_SprSlot          = $7F5F66
+  GaroDuel_State            = $7F5F67
+  GaroDuel_Hits             = $7F5F68
+  GaroDuel_Timer            = $7F5F69
+  GaroDuel_IFrames          = $7F5F6A
+  GaroDuel_AreaStamp        = $7F5F6B
+  Crescent_DuelState        = $7F5F6C
+  Crescent_DuelHits         = $7F5F6D
+  Crescent_TempScratch      = $7F5F6E
+  FaroreSwap_Active         = $7F5F6F
+  FaroreSwap_PartnerReady   = $7F5F70
+  FaroreSwap_Cooldown       = $7F5F71
+  FaroreSwap_SavedMask      = $7F5F72
+  FaroreSwap_SavedGfx       = $7F5F73
+  FaroreSwap_AnchorX        = $7F5F74
+  FaroreSwap_AnchorY        = $7F5F76
+  FaroreSwap_AnchorRoom     = $7F5F78
+  FaroreSwap_AllowOverride  = $7F5F7A
+  FaroreSwap_InputPrev      = $7F5F7B
+endif
+
+!FaroreSwap_MaskId          = $0A
+!FaroreSwap_GfxBank         = $61
+!FaroreSwap_SpriteId        = $73        ; Sprite_Farore
+!FaroreSwap_CooldownFrames  = $10
+
+; Hook Link_Main ($078005: `LDA.b $22 : STA.w $0FC2`, M=16, X=8, DBR=$07)
+; before LinkMain_FrameHook ($07800F) so L-swap executes once per active frame.
+pushpc
+assert read4($078005) == $C28D22A5 && read1($078009) == $0F, "FaroreSwap: Link_Main $078005 preimage moved"
+org $078005 ; @hook module=Masks name=FaroreSwap_LinkFramePre kind=jsl target=FaroreSwap_LinkFramePre expected_m=16 expected_x=8 expected_exit_m=16 expected_exit_x=8 protected_size=5
+  JSL FaroreSwap_LinkFramePre
+  NOP
+assert pc() == $07800A
+pullpc
+
+; Entry: M=16, X=8, DBR=$07. Preserves A/X/Y/P/DBR and replays LDA $22 : STA $0FC2.
+FaroreSwap_LinkFramePre:
+{
+  PHP : REP #$30 : PHA : PHX : PHY : PHB
+  SEP #$30
+  LDA.b #$00 : PHA : PLB                 ; DBR=$00 for LowRAM safety
+  JSL FaroreSwap_FrameTick
+  PLB : REP #$30 : PLY : PLX : PLA : PLP
+  LDA.b $22
+  STA.w $0FC2
+  RTL
+}
+
+; Scans active sprite slots 0..15 for a live Farore NPC ($73).
+; Requires DBR=$00, M/X=8. Out: C=1 with Y=slot if found, C=0 otherwise.
+FaroreSwap_FindPartnerSlot:
+{
+  LDY.b #$0F
+.scan
+  LDA.w $0DD0, Y : BEQ .next             ; SprState != 0
+  LDA.w $0E20, Y : CMP.b #!FaroreSwap_SpriteId : BEQ .found
+.next
+  DEY : BPL .scan
+  CLC
+  RTS
+.found
+  SEC
+  RTS
+}
+
+; Checks whether L-swap is currently permitted in this scene/state.
+; Requires DBR=$00, M/X=8. Out: C=1 eligible, C=0 blocked.
+FaroreSwap_IsEligible:
+{
+  ; Only ordinary Indoors ($07) or Overworld ($09) gameplay (never Pause $0E)
+  LDA.b $10
+  CMP.b #$07 : BEQ .mod_ok
+  CMP.b #$09 : BNE .no
+.mod_ok
+  ; Disallow during transitions, locks, cutscenes, or carrying/special actions
+  LDA.b $11 : ORA.w $0FC1 : ORA.w $02E4 : ORA.l InCutScene : BNE .no
+  LDA.b $5D : ORA.w $0308 : BNE .no
+
+  ; Preserve all other masks (Deku/Zora/Wolf/Bunny/Minish/Moosh/Garo/Horse)
+  LDA.w !CurrentMask
+  BEQ .mask_ok                           ; Human Link ($00)
+  CMP.b #$06 : BEQ .mask_ok              ; DW GBC Link ($06)
+  CMP.b #!FaroreSwap_MaskId : BNE .no    ; Playable Farore ($0A)
+.mask_ok
+
+  ; Require partner-active scene: explicit override, live Farore NPC, or D8 pre-crystal
+  LDA.l FaroreSwap_AllowOverride : BNE .yes
+  LDA.l FaroreSwap_PartnerReady  : BNE .yes
+  JSR FaroreSwap_FindPartnerSlot : BCS .yes
+  JSL LinkGraphics_IsD8 : BCC .no
+  LDA.l Crystals : AND.b #$80 : BNE .no  ; D8 Sky crystal already cleared -> solo
+
+.yes
+  SEC
+  RTS
+.no
+  CLC
+  RTS
+}
+
+; Swaps Link world (X,Y) with companion Farore slot Y when placed (SprMiscB,Y != 0).
+; Also updates FaroreSwap_AnchorX/Y. Requires DBR=$00, M/X=8, Y = partner slot.
+FaroreSwap_SwapActorPositions:
+{
+  LDA.w SprMiscB, Y : BEQ .no_move       ; not placed on floor yet -> transform in place
+  LDA.w SprX, Y  : STA.b $00
+  LDA.w SprXH, Y : STA.b $01
+  LDA.w SprY, Y  : STA.b $02
+  LDA.w SprYH, Y : STA.b $03
+
+  LDA.b $22 : STA.w SprX, Y  : STA.l FaroreSwap_AnchorX
+  LDA.b $23 : STA.w SprXH, Y : STA.l FaroreSwap_AnchorX+1
+  LDA.b $20 : STA.w SprY, Y  : STA.l FaroreSwap_AnchorY
+  LDA.b $21 : STA.w SprYH, Y : STA.l FaroreSwap_AnchorY+1
+
+  LDA.b $00 : STA.b $22
+  LDA.b $01 : STA.b $23
+  LDA.b $02 : STA.b $20
+  LDA.b $03 : STA.b $21
+  RTL
+.no_move
+  LDA.b $22 : STA.l FaroreSwap_AnchorX
+  LDA.b $23 : STA.l FaroreSwap_AnchorX+1
+  LDA.b $20 : STA.l FaroreSwap_AnchorY
+  LDA.b $21 : STA.l FaroreSwap_AnchorY+1
+  RTL
+}
+
+; Swaps player form between Link and Playable Farore ($0A / Bank $61).
+; Requires DBR=$00, M/X=8. Out: C=1 swapped, C=0 kept unchanged.
+FaroreSwap_Toggle:
+{
+  LDA.w !CurrentMask : CMP.b #!FaroreSwap_MaskId : BEQ .to_link
+
+  ; --- Enter Playable Farore ($0A) ---
+  STA.l FaroreSwap_SavedMask
+  LDA.b !LinkGraphics : STA.l FaroreSwap_SavedGfx
+
+  JSR FaroreSwap_FindPartnerSlot : BCC .no_slot_enter
+    JSL FaroreSwap_SwapActorPositions
+    BRA .apply_farore
+.no_slot_enter
+  LDA.b $22 : STA.l FaroreSwap_AnchorX
+  LDA.b $23 : STA.l FaroreSwap_AnchorX+1
+  LDA.b $20 : STA.l FaroreSwap_AnchorY
+  LDA.b $21 : STA.l FaroreSwap_AnchorY+1
+.apply_farore
+  LDA.b #!FaroreSwap_MaskId : STA.w !CurrentMask
+  LDA.b #!FaroreSwap_GfxBank : STA.b !LinkGraphics
+  LDA.b #$01 : STA.l FaroreSwap_Active
+  LDA.b #!FaroreSwap_CooldownFrames : STA.l FaroreSwap_Cooldown
+  JSL PlayerTransform
+  JSL Palette_ArmorAndGloves
+  SEC
+  RTL
+
+.to_link
+  JSL FaroreSwap_RestoreLink
+  LDA.b #!FaroreSwap_CooldownFrames : STA.l FaroreSwap_Cooldown
+  JSL PlayerTransform
+  SEC
+  RTL
+}
+
+; Restores Link cleanly from L-swapped Playable Farore state.
+; Requires DBR=$00, M/X=8.
+FaroreSwap_RestoreLink:
+{
+  LDA.l FaroreSwap_Active : BEQ .apply_reset
+  JSR FaroreSwap_FindPartnerSlot : BCC .apply_reset
+    JSL FaroreSwap_SwapActorPositions
+.apply_reset
+  LDA.b #$00 : STA.l FaroreSwap_Active
+  JSL ResetToLinkGraphics
+  JSL Palette_ArmorAndGloves
+  RTL
+}
+
+; Per-frame L-Swap state machine tick.
+; Safe from any caller (sets DBR=$00, M/X=8).
+FaroreSwap_FrameTick:
+{
+  PHP : PHB
+  LDA.b #$00 : PHA : PLB
+  SEP #$30
+
+  ; Keep AnchorRoom & FaroreSwap_Active synchronized if form was reset externally
+  LDA.w !CurrentMask : CMP.b #!FaroreSwap_MaskId : BEQ .check_cooldown
+    LDA.b #$00 : STA.l FaroreSwap_Active
+
+.check_cooldown
+  LDA.l FaroreSwap_Cooldown : BEQ .check_scene
+    DEC : STA.l FaroreSwap_Cooldown
+
+.check_scene
+  JSR FaroreSwap_IsEligible : BCS .eligible
+    ; Left partner scene cleanly while swapped -> return player to Link form
+    LDA.l FaroreSwap_Active : BEQ .clear_input
+      LDA.b $10 : CMP.b #$07 : BEQ .exit_scene
+      CMP.b #$09 : BNE .clear_input
+.exit_scene
+      LDA.b $11 : BNE .clear_input
+      JSL FaroreSwap_RestoreLink
+.clear_input
+    LDA.b $F6 : AND.b #$20 : STA.l FaroreSwap_InputPrev
+    BRA .done
+
+.eligible
+  ; Rising-edge L button check ($F6 bit 5 = $20) with cooldown gate
+  LDA.b $F6 : AND.b #$20 : BEQ .no_press
+  PHA
+  LDA.l FaroreSwap_InputPrev : BNE .held
+  LDA.l FaroreSwap_Cooldown : BNE .held
+  PLA
+  STA.l FaroreSwap_InputPrev
+  JSL FaroreSwap_Toggle
+  BRA .done
+
+.held
+  PLA
+  STA.l FaroreSwap_InputPrev
+  BRA .done
+
+.no_press
+  LDA.b #$00 : STA.l FaroreSwap_InputPrev
+
+.done
+  PLB : PLP
+  RTL
+}
+
+assert pc() <= $620000, "Masks/farore_form.asm exceeded Bank $61"
