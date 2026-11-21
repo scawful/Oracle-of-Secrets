@@ -79,19 +79,19 @@ FARORE_PAL_RGB = [kit.bgr555_to_rgb(w) for w in FARORE_PAL_WORDS]
 SARIA_REMAP = {
     0: 0,
     1: 1,   # White -> White
-    2: 8,   # Deep Forest -> Deep Forest
+    2: 8,   # Deep Forest -> Deep Forest (boots remapped to warm brown 3 below)
     3: 4,   # Light Peach -> Peach
     4: 4,   # Peach -> Peach
     5: 5,   # Charcoal -> Charcoal (#292929)
-    6: 3,   # Warm Brown Boots -> Warm Brown
+    6: 3,   # Warm Brown -> Warm Brown
     7: 10,  # Amber/Gold Shade -> Warm Boot Tan/Amber
     8: 8,   # Dark Emerald -> Deep Forest
     9: 7,   # Rich Emerald -> Farore Emerald
     10: 6,  # Bright Lime -> Farore Lime
     11: 9,  # Bright Lime Shine -> Bright Lime Shine
-    12: 2,  # Golden Belt -> Farore Gold/Yellow!
-    13: 1,  # Soft Cream -> White
-    14: 11, # Dark Trim -> Deep Umber
+    12: 2,  # Golden Belt Buckle -> Farore Gold/Yellow!
+    13: 6,  # Arms/Sleeves (D) -> Farore Lime GREEN!
+    14: 2,  # Belt/Trim (E) -> context-mapped below (waist=2 Yellow, shoulders=7 Emerald, boots=3 Brown)
     15: 15, # Blade/Shield Steel -> Blade Steel
 }
 
@@ -291,14 +291,33 @@ def build_body_sheet_from_zspr(
     src_pal_words = [struct.unpack_from("<H", raw, pal_off + i * 2)[0] for i in range(15)]
     rmap = _auto_remap_zspr_palette(src_pal_words, body_id)
 
-    # Decode entire 128x448 sheet into 2D grid with remapped palette indices
+    # Decode entire 128x448 sheet into 2D grid with remapped palette indices.
+    # For Saria, apply exact role-based coloring per 16x16 body block so her arms/sleeves
+    # are Farore Lime green (6), waist belt + buckle are Golden Yellow (2), shoulders are
+    # Emerald (7), and boots are Warm Brown (3)!
     sheet: kit.Grid = [[0] * 128 for _ in range(448)]
     for tr in range(56):
         for tc in range(16):
             tile = _dec_tile_4bpp(gfx, (tr * 16 + tc) * 32)
+            by_in_16 = (tr % 2) * 8
+            bx_in_16 = (tc % 2) * 8
             for y in range(8):
+                ly = by_in_16 + y
                 for x in range(8):
-                    sheet[tr * 8 + y][tc * 8 + x] = rmap[tile[y][x]]
+                    lx = bx_in_16 + x
+                    v = tile[y][x]
+                    if body_id == "saria":
+                        if v == 14:  # Saria E: waist belt -> Gold (2), shoulders -> Emerald (7), boots -> Brown (3)
+                            nv = 2 if 7 <= ly <= 10 else (7 if ly <= 6 else 3)
+                        elif v == 2:  # Saria 2: boots -> Warm Brown (3), torso crease -> Deep Forest (8)
+                            nv = 3 if ly >= 11 else 8
+                        elif v == 1 and 8 <= ly <= 10 and 6 <= lx <= 9:
+                            nv = 2  # Belt buckle center -> crisp Gold (2)
+                        else:
+                            nv = rmap[v]
+                    else:
+                        nv = rmap[v]
+                    sheet[tr * 8 + y][tc * 8 + x] = nv
 
     # Shift standing/walking/action body blocks down 1px when row 15 is empty so
     # Farore's full 16px-tall $A8 head connects cleanly at exact SNES LinkOAM dy=8!
