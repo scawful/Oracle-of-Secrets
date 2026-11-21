@@ -169,7 +169,11 @@ def audit_kits(rom_bytes: bytes | None = None) -> dict:
                         # R1: A rim slot must either be a walkable trim glyph ($00) OR
                         # explicitly patched solid/slope by WallSel_LoadTileAttr ($01/$04/$10-$13/$18).
                         is_vanilla_trim = remapped in VANILLA_TRIM_CHARS
-                        is_custom_diag_trim = (0x009 <= cid <= 0x014 and raw_ch in cmap and tt_map.get(remapped, 0) == 0)
+                        is_custom_diag_trim = (
+                            0x009 <= cid <= 0x014
+                            and (raw_ch in cmap or remapped in tt_map)
+                            and tt_map.get(remapped, 0) == 0
+                        )
                         is_dynamic_solid = (remapped in tt_map and tt_map[remapped] in {0x01, 0x04, 0x10, 0x11, 0x12, 0x13, 0x18})
                         if is_dynamic_solid:
                             uses_dynamic_solid = True
@@ -282,7 +286,7 @@ def audit_kits(rom_bytes: bytes | None = None) -> dict:
                             f"slot-6 glyph ${dst:03X} missing explicit tile_type")
 
         # R3c + R4: Audit private palette splices & full 90-word palette when ROM is supplied.
-        pal_spec = kit.get("palette")
+        pal_spec = kit.get("palette") or kit.get("expanded_palette")
         if pal_spec:
             splices = pal_spec.get("splices", [])
             if rom_bytes is not None:

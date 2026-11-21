@@ -164,7 +164,20 @@ AbyssGbc_PalWrap:
   EOR.l !AbyssGbc_PalStyle : PHA           ; nonzero = style changed since last load
   TYA : STA.l !AbyssGbc_PalStyle
   CPY.b #$00 : BEQ .sync
-  BMI .sync                                ; bit-7 LW sheet-only styles ($81) keep WallSel palette
+  BMI .lw_pal                              ; bit-7 LW styles ($81-$83 keep WallSel pal; $84 loads expanded pal)
+  BRA .abyss_pal
+.lw_pal
+  if defined("WALLSEL_GFX")
+    if !WALLSEL_GFX == 1
+      JSL WallSel_LoadExpandedPal
+    endif
+  elseif defined("ENABLE_WALL_PROFILE_SELECTOR")
+    if !ENABLE_WALL_PROFILE_SELECTOR == 1
+      JSL WallSel_LoadExpandedPal
+    endif
+  endif
+  BRA .sync
+.abyss_pal
   REP #$30
   AND.w #$00FF : DEC : ASL : TAX
   LDA.l AbyssGbc_PalOffset,X : TAX        ; X = source offset (bytes)
@@ -213,9 +226,23 @@ AbyssGbc_GetStyle:
   LDA.l $7E001B : BEQ .none
   LDA.l $7EF3CA : CMP.b #$40 : BEQ .abyss
   LDA.l $7E00A1 : BNE .none
-  LDA.l $7E00A0 : SEC : SBC.b #$9E : CMP.b #$40 : BCS .none
+  LDA.l $7E00A0 : SEC : SBC.b #$9E : CMP.b #$40 : BCS .wallsel_sync
   TAX
-  LDA.l GlaciaCave_RoomStyle,X
+  LDA.l GlaciaCave_RoomStyle,X : BNE .glacia_hit
+.wallsel_sync
+  if defined("WALLSEL_GFX")
+    if !WALLSEL_GFX == 1
+      JSL WallSel_GetSyncStyle
+      RTS
+    endif
+  elseif defined("ENABLE_WALL_PROFILE_SELECTOR")
+    if !ENABLE_WALL_PROFILE_SELECTOR == 1
+      JSL WallSel_GetSyncStyle
+      RTS
+    endif
+  endif
+  LDA.b #$00
+.glacia_hit
   RTS
 .abyss
   REP #$30
