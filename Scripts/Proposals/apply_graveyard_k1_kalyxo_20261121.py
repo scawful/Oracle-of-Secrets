@@ -1006,7 +1006,7 @@ def _flush_z3ed_sprite_ops(rom_path: Path, sprite_ops: list[dict]) -> int:
     return executed
 
 
-def apply_all(rom_path: Path, *, dry_run: bool = False) -> dict:
+def apply_all(rom_path: Path, *, dry_run: bool = False, skip_bundle_b: bool = False) -> dict:
     raw_in = rom_path.read_bytes()
     rom = bytearray(raw_in)
     raw_dir = bytes(rom[lnl.DIRECTORY_PC : lnl.DIRECTORY_PC + lnl.DIRECTORY_SIZE])
@@ -1023,7 +1023,11 @@ def apply_all(rom_path: Path, *, dry_run: bool = False) -> dict:
     sprite_ops: list[dict] = []
 
     res_a = _apply_bundle_a_graveyard_and_church(rom, tile_writes, entries_map, dry_run=dry_run)
-    res_b = _apply_bundle_b_korok_cove_k1(rom, tile_writes, entries_map, sprite_ops)
+    res_b = (
+        {"skipped": "bundle_b_skipped_by_flag"}
+        if skip_bundle_b
+        else _apply_bundle_b_korok_cove_k1(rom, tile_writes, entries_map, sprite_ops)
+    )
     res_c = _apply_bundle_c_kalyxo_polish(rom, tile_writes, entries_map, sprite_ops)
 
     summary = {
@@ -1145,6 +1149,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--rom", type=Path, help="Staged ROM copy to validate or mutate")
     ap.add_argument("--dry-run", action="store_true", help="Verify preimages and allocations without writing")
     ap.add_argument(
+        "--skip-bundle-b",
+        action="store_true",
+        help="Skip Bundle B (Korok Cove SW $81 K1 + Deku Flowers) when preserving Yaze SW edits",
+    )
+    ap.add_argument(
         "--promote-to-project",
         action="store_true",
         help="Validate, back up, promote to live .yazeproj/rom, and sync manifest hashes (only when Yaze is closed)",
@@ -1162,7 +1171,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.dry_run:
         _refuse_if_unsafe_direct_path(args.rom)
 
-    out = apply_all(args.rom, dry_run=args.dry_run)
+    out = apply_all(args.rom, dry_run=args.dry_run, skip_bundle_b=args.skip_bundle_b)
     print(json.dumps(out, indent=2))
     return 0
 

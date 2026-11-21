@@ -88,18 +88,27 @@ class IntroDoorsProposalUnitTests(unittest.TestCase):
             self.assertEqual(dry["sha256_before"], sha_orig)
             self.assertEqual(dry["sha256_after"], sha_orig)
             self.assertEqual(hashlib.sha256(rom_copy.read_bytes()).hexdigest(), sha_orig)
-            self.assertEqual(len(dry["actions"]), 11)
 
-            res1 = prop.plan_and_apply(rom_copy, apply=True, z3ed="z3ed")
-            self.assertEqual(res1["mode"], "apply")
-            self.assertEqual(res1["ow_tile_writes"], 22)
-            self.assertEqual(res1["room_ab_sprites_placed"], 3)
+            # Post-promotion LIVE_ROM carries the Two-Deck Ship Rm $00AB stream (\xe1\x14)
+            # and already-cleared Rm $0109 dark flag; pre-promotion carries the original stream.
+            is_promoted_two_deck = (
+                rom_copy.read_bytes()[prop.ROOM_AB_STREAM_PC : prop.ROOM_AB_STREAM_PC + 2] == b"\xe1\x14"
+            )
+            if is_promoted_two_deck:
+                self.assertEqual(dry["actions"], [])
+            else:
+                self.assertEqual(len(dry["actions"]), 11)
 
-            res2 = prop.plan_and_apply(rom_copy, apply=True, z3ed="z3ed")
-            self.assertEqual(res2["actions"], [])
-            self.assertEqual(res2["ow_tile_writes"], 0)
-            self.assertEqual(res2["room_ab_sprites_placed"], 0)
-            self.assertEqual(res2["sha256_before"], res2["sha256_after"])
+                res1 = prop.plan_and_apply(rom_copy, apply=True, z3ed="z3ed")
+                self.assertEqual(res1["mode"], "apply")
+                self.assertEqual(res1["ow_tile_writes"], 22)
+                self.assertEqual(res1["room_ab_sprites_placed"], 3)
+
+                res2 = prop.plan_and_apply(rom_copy, apply=True, z3ed="z3ed")
+                self.assertEqual(res2["actions"], [])
+                self.assertEqual(res2["ow_tile_writes"], 0)
+                self.assertEqual(res2["room_ab_sprites_placed"], 0)
+                self.assertEqual(res2["sha256_before"], res2["sha256_after"])
 
             final = rom_copy.read_bytes()
             self.assertIsNotNone(lnl.read_native_directory(final, experimental_page_tile16=True))
