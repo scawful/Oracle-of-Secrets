@@ -322,6 +322,8 @@ HylianGuard_LastInd        = $7F57DA ; cached $00 (OW) or $80|($A1&1) (UW)
 HylianGuard_PalSynced      = $7F57DB ; cached room/area low byte synced to PALB_SPR5A+2..+15
 HylianGuard_PalInd         = $7F57DC ; cached $00/$80|($A1&1) for Tier 3 Indigo SP5 sync
 HylianGuard_PalHour        = $7F57DD ; cached TimeState.Hours ($FF=force resync)
+HylianGuard_CacheFrame     = $7F57DE ; cached ($1A ^ $0AA3) key for IsHylianSheet
+HylianGuard_CacheVal       = $7F57DF ; 0=invalid, $80=cached C=0, $81=cached C=1
 WorkspaceNpc_Obj5PalTag    = $7F57E0 ; 0=none, 1=Emerald aux3[$03] (GreatFairy/GbcTingle), 2=Goron 7c
 GreatFairy_PalSynced       = $7F57E1 ; cached room/area low byte synced to OBJ5 Low C1..C7
 GreatFairy_PalInd          = $7F57E2 ; cached $00 (OW) or $80|($A1&1) (UW) for OBJ5 Low sync
@@ -337,7 +339,7 @@ WaywardTravel_LastFlags    = $7F57F0 ; cached SideQuestProg2 & !SideQuest2_Ranch
 WaywardNpc_VramPack        = $7F57F1 ; active Slot 1 pack (0=Wave 1, 1=Wave 2)
 !WAYWARD_WRAM_DEFINED      = 1
 assert WaywardQuest_VisitArea < HylianGuard_VramState, "WaywardQuest transient WRAM collided with HylianGuard_* ($7F57D8)"
-assert HylianGuard_PalInd < WorkspaceNpc_Obj5PalTag, "HylianGuard transient WRAM collided with WorkspaceNpc_* ($7F57E0)"
+assert HylianGuard_CacheVal < WorkspaceNpc_Obj5PalTag, "HylianGuard transient WRAM collided with WorkspaceNpc_* ($7F57E0)"
 assert WaywardNpc_VramPack < $7F57F2, "Wayward NPC transient WRAM collided with DekuBaba_* ($7F57F2)"
 DekuBaba_VramState         = $7F57F2 ; 0=idle, $80..$83=4-stage NMI DMA, $01=live
 DekuBaba_LastArea          = $7F57F3 ; cached $8A (OW) or $A0 low byte (UW)

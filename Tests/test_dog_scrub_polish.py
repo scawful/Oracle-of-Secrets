@@ -434,6 +434,7 @@ class DogScrubFixture(Fixture):
         self.sfx2: list[int] = []
         self.dmg_to_player_calls: int = 0
         self.dmg_from_player = False
+        self.dmg_kill_state: int | None = None
         self.next_spawn_slot = 4
         self.spawned: list[tuple[int, int]] = []
         self.oam_base = 0x0800
@@ -607,6 +608,8 @@ class DogScrubFixture(Fixture):
             c.c = hit_x and hit_y
         elif name == "dmg_from_player":
             c.c = self.dmg_from_player
+            if self.dmg_from_player and self.dmg_kill_state is not None:
+                self.put(0x0DD0 + slot, self.dmg_kill_state)
         elif name == "dmg_to_same":
             self.dmg_to_player_calls += 1
             c.c = True
@@ -841,11 +844,86 @@ def case_dog_fresh_throw_hops_and_lands_wagging(f: DogScrubFixture):
     assert f.get(0x0D80 + slot) == 0x00
 
 
+def case_dog_prep_brown_coat_and_cpu_throttles(f: DogScrubFixture):
+    slot = 2
+    f.put(0x0FFF, 0x00)
+    f.put(0x001B, 0x00)       # Outdoors Overworld
+    f.put(0x0AAE, 0x0A)       # Village Aux2 (previously triggered random SP6 cream coat!)
+    f.put(0x0E30 + slot, 0x00)  # Stray dog
+    f.put(0x0ED0 + slot, 0x0A)  # Pre-seed stale SP6 coat mask
+    f.call_jsl("Sprite_VillageDog_Prep", x=slot)
+    assert f.get(0x0ED0 + slot) == 0x00, "Prep must keep stray Village Dogs on SP3 ($00 mask)"
+
+    f.clear_oam()
+    f.put(0x0DD0 + slot, 0x09)
+    f.put(0x0D90 + slot, 8)
+    f.put(0x002F, 0x02)
+    f.call_jsl("Sprite_VillageDog_Long", x=slot)
+    _, _, _, prop, _ = f.oam_tiles(1)[0]
+    assert (prop & 0x0F) == 0x07, f"Stray dog must emit warm brown SP3 ($37), got {prop:#04x}"
+
+    # RichardDog_Main is skipped inline when SprSubtype == 0, called when SprSubtype != 0.
+    f.calls.clear()
+    f._set_spr_xy(slot, 0x0100, 0x0100)
+    f.word(0x22, 0x0150); f.word(0x20, 0x0150)  # Far from Link (> $22 px)
+    f.put(0x0D80 + slot, 0x00)
+    f.call_jsl("VillageDog_MainWrap", x=slot, db=0x31)
+    assert "richard_main" not in f.calls
+    assert "check_lifted" not in f.calls, "Far dog must skip Sprite_CheckIfLifted via Dog_NearPlayer(#$22)"
+
+    f.calls.clear()
+    f.put(0x02B2, 0x03)  # Wolf Link form while still far (> $22 px)
+    f.call_jsl("VillageDog_MainWrap", x=slot, db=0x31)
+    assert "dog_form_int" not in f.calls, "Far dog must skip VillageDog_FormInteractLong via Dog_NearPlayer(#$22)"
+
+    # Within $22 px: LiftOrTalk dispatches cleanly by Link form.
+    f.put(0x02B2, 0x00)
+    f.word(0x22, 0x0110); f.word(0x20, 0x0100)  # 16px away
+    f.calls.clear()
+    f.call_jsl("VillageDog_MainWrap", x=slot, db=0x31)
+    assert "check_lifted" in f.calls
+
+    f.put(0x02B2, 0x03)
+    f.calls.clear()
+    f.call_jsl("VillageDog_MainWrap", x=slot, db=0x31)
+    assert "dog_form_int" in f.calls
+    f.put(0x02B2, 0x00)
+
+    # Nonzero subtype DOES call RichardDog_Main.
+    f.put(0x0E30 + slot, 0x01)
+    f.calls.clear()
+    f.call_jsl("VillageDog_MainWrap", x=slot, db=0x31)
+    assert "richard_main" in f.calls
+    f.put(0x0E30 + slot, 0x00)
+
+    # Dog_MoveCommon throttles Sprite_ApplySpeedTowardsPlayer to (X ^ $1A) & 3 == 0.
+    f._set_spr_xy(slot, 0x0100, 0x0100)
+    f.word(0x22, 0x0140); f.word(0x20, 0x0100)  # 64px right (> $16 stop radius)
+    f.put(0x0D80 + slot, 0x04)  # Dog_MoveRightTowardsLink
+    f.put(0x0EE0 + slot, 0x40)  # Nonzero SprTimerD
+    f.put(0x0D50 + slot, 0x08)
+    f.put(0x0D40 + slot, 0x00)
+    apply_frames = []
+    for frame in range(8):
+        f.put(0x001A, frame)
+        f.calls.clear()
+        f.call_jsl("VillageDog_MainWrap", x=slot, db=0x31)
+        if "apply_speed" in f.calls:
+            apply_frames.append(frame)
+    assert apply_frames == [2, 6], f"Slot {slot} should update velocity only on frames [2, 6], got {apply_frames}"
+
+
 # =====================================================================
-# 2. Business Scrub & Eon Scrub Behind-Approach, Lift/Throw & Multi-Scrub
+# 2. Business Scrub & Eon Scrub Direct Kill, Deflect & Gift Poof
 # =====================================================================
 
-def case_scrub_behind_approach_and_duck(f: DogScrubFixture):
+def case_scrub_no_lift_and_duck(f: DogScrubFixture):
+    src_bus = (ROOT / "Sprites/Enemies/business_scrub.asm").read_text(encoding="utf-8")
+    src_eon = (ROOT / "Sprites/Enemies/eon_scrub.asm").read_text(encoding="utf-8")
+    assert "!Harmless           = 00" in src_bus
+    assert "Sprite_CheckIfLifted" not in src_bus and "Sprite_CheckIfLifted" not in src_eon
+    assert "Sprite_CheckDamageToPlayer" not in src_bus and "Sprite_CheckDamageToPlayer" not in src_eon
+
     for world_name, worldflag in (("LW", 0x00), ("DW_Eon", 0x40)):
         slot = 2
         f.put(0x0FFF, worldflag)
@@ -853,250 +931,139 @@ def case_scrub_behind_approach_and_duck(f: DogScrubFixture):
         f.put(0x0E30 + slot, 0x00)
         f.put(0x0EB0 + slot, 0xFF)
         f.put(0x0DD0 + slot, 0x09)
-
-        # Scrub at (0x100, 0x100)
         f._set_spr_xy(slot, 0x0100, 0x0100)
 
-        # (a) Attack ($01), Link walks NORTH/behind (0x100, 0x0D0) -> ducks to $00 without shooting!
+        # (a) Attack ($01), Link north/behind -> ducks to $00 without firing
         f.spawned.clear()
-        f.word(0x22, 0x0100); f.word(0x20, 0x00D0)  # Link 48px north (behind)
-        f.put(0x0D80 + slot, 0x01)
-        f.put(0x0DF0 + slot, 0x00)  # Timer ready to shoot!
-        f.call_jsl("Sprite_BusinessScrub_Long", x=slot)
-        assert f.get(0x0D80 + slot) == 0x00, f"{world_name}: Attack must duck when Link is behind!"
-        assert not f.spawned, f"{world_name}: Must NOT fire downward when Link is behind!"
-
-        # (b) Attack ($01), Link south/front but too close (< $20: 24px south) -> ducks to $00!
-        f.word(0x22, 0x0100); f.word(0x20, 0x0118)  # Link 24px south (< $20)
+        f.word(0x22, 0x0100); f.word(0x20, 0x00D0)
         f.put(0x0D80 + slot, 0x01)
         f.put(0x0DF0 + slot, 0x00)
         f.call_jsl("Sprite_BusinessScrub_Long", x=slot)
-        assert f.get(0x0D80 + slot) == 0x00, f"{world_name}: Attack must duck when Link < $20!"
+        assert f.get(0x0D80 + slot) == 0x00, f"{world_name}: Attack must duck when Link is behind!"
         assert not f.spawned
 
-        # (c) PostAttack ($02), Link walks behind (north) with long timer -> ducks immediately!
+        # (b) Attack ($01), Link south < $20 -> ducks to $00 without firing
+        f.word(0x22, 0x0100); f.word(0x20, 0x0118)
+        f.put(0x0D80 + slot, 0x01)
+        f.put(0x0DF0 + slot, 0x00)
+        f.call_jsl("Sprite_BusinessScrub_Long", x=slot)
+        assert f.get(0x0D80 + slot) == 0x00
+        assert not f.spawned
+
+        # (c) PostAttack ($02), Link north/behind or close -> ducks immediately
         f.word(0x22, 0x0100); f.word(0x20, 0x00D0)
         f.put(0x0D80 + slot, 0x02)
         f.put(0x0DF0 + slot, 0x80)
         f.call_jsl("Sprite_BusinessScrub_Long", x=slot)
-        assert f.get(0x0D80 + slot) == 0x00, f"{world_name}: PostAttack must duck when Link is behind!"
+        assert f.get(0x0D80 + slot) == 0x00
 
-        # (d) PostAttack ($02), Link approaches close (< $20) from front -> ducks immediately!
         f.word(0x22, 0x0100); f.word(0x20, 0x0118)
         f.put(0x0D80 + slot, 0x02)
         f.put(0x0DF0 + slot, 0x80)
         f.call_jsl("Sprite_BusinessScrub_Long", x=slot)
-        assert f.get(0x0D80 + slot) == 0x00, f"{world_name}: PostAttack must duck when Link < $20!"
+        assert f.get(0x0D80 + slot) == 0x00
 
-        # (e) Hiding ($00), Link behind -> stays $00, solid, liftable, NO ThrownSprite call!
+        # (d) Hiding/Stalking ($00), Link behind -> stays $00, solid, NEVER liftable!
         f.calls.clear()
-        f.word(0x22, 0x0100); f.word(0x20, 0x00E8)  # Link 24px north (behind)
+        f.word(0x22, 0x0100); f.word(0x20, 0x00E8)
         f.put(0x0D80 + slot, 0x00)
+        f.put(0x0F80 + slot, 0x04)  # Even stray SprTimerF must NOT enter dropped Action 8
+        f.lift_trigger = True
         f.call_jsl("Sprite_BusinessScrub_Long", x=slot)
         assert f.get(0x0D80 + slot) == 0x00
+        assert f.get(0x0DD0 + slot) == 0x09
         assert "cant_pass" in f.calls
-        assert "check_lifted" in f.calls
-        assert "thrown_interact" not in f.calls, f"{world_name}: Hiding must not call ThrownSprite!"
+        assert "check_lifted" not in f.calls
+        assert "dmg_from_player" in f.calls
+        f.lift_trigger = False
 
-        # (f) Hiding ($00), Link south & >= $24 -> pops up to Attack ($01)!
-        f.word(0x22, 0x0100); f.word(0x20, 0x0130)  # Link 48px south
+        # (e) Hiding/Stalking ($00), Link south >= $24 -> pops up to Attack ($01)
+        f.word(0x22, 0x0100); f.word(0x20, 0x0130)
         f.put(0x0D80 + slot, 0x00)
         f.call_jsl("Sprite_BusinessScrub_Long", x=slot)
-        assert f.get(0x0D80 + slot) == 0x01, f"{world_name}: Must pop up when Link is south >= $24!"
-
-        # (g) HidingDefeated ($07) -> solid + liftable, NO ThrownSprite call!
-        f.calls.clear()
-        f.put(0x0D80 + slot, 0x07)
-        f.call_jsl("Sprite_BusinessScrub_Long", x=slot)
-        assert "cant_pass" in f.calls, f"{world_name}: Defeated scrub must be solid!"
-        assert "check_lifted" in f.calls
-        assert "thrown_interact" not in f.calls
+        assert f.get(0x0D80 + slot) == 0x01
 
 
-def case_scrub_carried_squirm_and_region_c_oam(f: DogScrubFixture):
-    configs = [
-        ("LW",     0x00, 13, (8, 9),   0x10, 4),
-        ("DW_Eon", 0x40,  0, (11, 12), 0x08, 2),
-    ]
-    for name, worldflag, init_frame, squirm_frames, alloc_bytes, tile_count in configs:
-        slot = 3
-        f.put(0x0FFF, worldflag)
-        f.put(0x0E20 + slot, 0x14)
-        f.put(0x0E30 + slot, 0x00)
-        f.put(0x0DD0 + slot, 0x0A)  # Carried!
-        f.put(0x0D90 + slot, init_frame)
-        f.put(0x0DC0 + slot, 0x03)  # Stale SprGfx
-        f.put(0x0E00 + slot, 0x0A)  # Nonzero SprTimerB (must still snap frame immediately!)
-        f.put(0x0D50 + slot, 0x10)
-        f.put(0x0D40 + slot, 0xF0)
-        f.screen = (120, 100)
-
-        for floor, expected_pri in ((0, 0x20), (1, 0x30)):
-            f.clear_oam()
-            f.region_c_allocs.clear()
-            f.defer_allocs = 0
-            f.shadow_calls = 0
-            f.put(0x0F20 + slot, floor)
-            f.call_jsl("Sprite_BusinessScrub_Long", x=slot)
-            assert f.region_c_allocs == [alloc_bytes], (name, f.region_c_allocs)
-            assert f.defer_allocs == 0
-            assert f.shadow_calls == 0
-            assert f.get(0x0DC0 + slot) == 0
-            assert f.get(0x0D50 + slot) == 0 and f.get(0x0D40 + slot) == 0
-            assert f.get(0x0D90 + slot) == squirm_frames[0], (name, f.get(0x0D90 + slot))
-            for tx, ty, ch, prop, sz in f.oam_tiles(tile_count):
-                assert ty <= f.screen[1], f"{name}: carried tile overhangs below Y ({ty} > {f.screen[1]})"
-                assert (prop & 0x30) == expected_pri, (name, floor, hex(prop))
-
-        # Expire SprTimerB -> advances to second squirm frame, then wraps back
-        f.put(0x0E00 + slot, 0x00)
-        f.call_jsl("Sprite_BusinessScrub_Long", x=slot)
-        assert f.get(0x0D90 + slot) == squirm_frames[1], (name, f.get(0x0D90 + slot))
-        f.put(0x0E00 + slot, 0x00)
-        f.call_jsl("Sprite_BusinessScrub_Long", x=slot)
-        assert f.get(0x0D90 + slot) == squirm_frames[0], (name, f.get(0x0D90 + slot))
-
-
-def case_scrub_throw_all_4_directions_and_subdue_flow(f: DogScrubFixture):
-    directions = [
-        ("NORTH", 0x00, 0xC2, 0, -1),  # The critical bug direction (used to float frozen!)
-        ("SOUTH", 0x00, 0x3E, 0, +1),
-        ("WEST",  0xC2, 0x00, -1, 0),
-        ("EAST",  0x3E, 0x00, +1, 0),
-    ]
+def case_scrub_direct_kill_early_return_all_active_states(f: DogScrubFixture):
     for world_name, worldflag in (("LW", 0x00), ("DW_Eon", 0x40)):
-        for dir_name, vx, vy, sign_x, sign_y in directions:
+        for action in (0x00, 0x01, 0x02):
             slot = 2
             f.put(0x0FFF, worldflag)
             f.put(0x0E20 + slot, 0x14)
             f.put(0x0E30 + slot, 0x00)
             f.put(0x0EB0 + slot, 0xFF)
-            f.put(0x0EC0 + slot, 0x00)  # SprMiscF = 0 (unsubdued)
             f.put(0x0DD0 + slot, 0x09)
-            f.put(0x0D80 + slot, 0x00)  # Was hiding before lift
-            f.put(0x0F70 + slot, 0x10)  # Carry height 16
-            f.put(0x0F80 + slot, 0x04)  # Fresh throw SprTimerF = +4
-            f.put(0x0D50 + slot, vx)
-            f.put(0x0D40 + slot, vy)
-            f.put(0x0D60 + slot, 0)
-            f.put(0x0D70 + slot, 0)
-            f.put(0x0F90 + slot, 0)
+            f.put(0x0D80 + slot, action)
+            f.put(0x0DF0 + slot, 0x00)  # Would pop up or spawn PeaShot if not aborted!
             f._set_spr_xy(slot, 0x0100, 0x0100)
-            # Link is south of the scrub (Sprite_IsBelowPlayer == 0) — exactly where old NORTH throw froze!
-            f.word(0x22, 0x0100); f.word(0x20, 0x0120)
-            f.sfx2.clear()
+            f.word(0x22, 0x0100); f.word(0x20, 0x0130)  # Link south >= $24
 
-            # Frame 0: must enter Action 8 (Thrown)
+            f.calls.clear()
+            f.spawned.clear()
+            f.dmg_from_player = True
+            f.dmg_kill_state = 0x06
             f.call_jsl("Sprite_BusinessScrub_Long", x=slot)
-            assert f.get(0x0D80 + slot) == 0x08, f"{world_name} {dir_name}: must enter Action 8"
+            f.dmg_from_player = False
+            f.dmg_kill_state = None
 
-            # Tick until landed
-            landed = False
-            for _ in range(80):
-                f.tick_timers(slot)
-                f.call_jsl("Sprite_BusinessScrub_Long", x=slot)
-                if f.get(0x0D80 + slot) == 0x03:  # Recoil
-                    landed = True
-                    break
-            assert landed, f"{world_name} {dir_name}: thrown scrub never landed into Recoil! (h={f.get(0x0F70+slot)}, vz={f.get(0x0F80+slot)})"
-            assert f.get(0x0F70 + slot) == 0 and f.get(0x0F80 + slot) == 0
-            assert f.get(0x0D50 + slot) == 0 and f.get(0x0D40 + slot) == 0
-            assert 0x21 in f.sfx2, f"{world_name} {dir_name}: expected bonk SFX $21"
-            assert f.get(0x0DF0 + slot) == 0x20
+            assert "dmg_from_player" in f.calls, (world_name, action)
+            assert "dmg_to_same" not in f.calls, "Body contact must not hurt Link!"
+            assert f.get(0x0DD0 + slot) == 0x06
+            assert f.get(0x0D80 + slot) == action, f"{world_name} action {action}: killed scrub must return early!"
+            assert not f.spawned, f"{world_name} action {action}: killed scrub must not spawn PeaShot!"
 
-            end_x, end_y = f._spr_xy(slot)
-            if sign_x < 0:
-                assert end_x < 0x00E0, f"{world_name} {dir_name}: expected west travel, got {end_x:#x}"
-            elif sign_x > 0:
-                assert end_x > 0x0120, f"{world_name} {dir_name}: expected east travel, got {end_x:#x}"
-            if sign_y < 0:
-                assert end_y < 0x00E0, f"{world_name} {dir_name}: expected NORTH travel, got {end_y:#x}"
-            elif sign_y > 0:
-                assert end_y > 0x0120, f"{world_name} {dir_name}: expected south travel, got {end_y:#x}"
 
-        # Follow Recoil ($03) -> Dazed ($04) -> Subdued ($05) -> Talk ($12D + prize) -> Defeated ($07)
+def case_scrub_recoil_subdue_gift_and_poof_away(f: DogScrubFixture):
+    for world_name, worldflag in (("LW", 0x00), ("DW_Eon", 0x40)):
         slot = 2
+        child = 4
+        f.put(0x0FFF, worldflag)
+        f.put(0x0E20 + slot, 0x14)
+        f.put(0x0E30 + slot, 0x00)
+        f.put(0x0EB0 + slot, child)
+        f.put(0x0EC0 + slot, 0x00)  # SprMiscF = 0
+        f.put(0x0BE0 + slot, 0x03)  # Pre-existing SprPrize (must be cleared on gift!)
+        f.put(0x0E40 + slot, 0x04)  # Non-harmless initially
+        f.put(0x0DD0 + slot, 0x09)
+        f.put(0x0D80 + slot, 0x01)  # Attack
+        f._set_spr_xy(slot, 0x0100, 0x0100)
+        f.word(0x22, 0x0100); f.word(0x20, 0x0130)
+
+        # Spawn reflected PeaShot child hitting parent scrub
+        f.put(0x0DD0 + child, 0x09)
+        f.put(0x0E20 + child, 0x14)
+        f.put(0x0E30 + child, 0x01)
+        f.put(0x0D40 + child, 0xF0)  # Upward reflected
+        f._set_spr_xy(child, 0x0100, 0x0100)
+
         f.messages.clear()
         f.items_received.clear()
         f.talk_accept = True
         for _ in range(200):
             f.tick_timers(slot)
             f.call_jsl("Sprite_BusinessScrub_Long", x=slot)
-            if f.get(0x0D80 + slot) == 0x07:
+            if f.get(0x0DD0 + slot) == 0x06:
                 break
-        assert f.get(0x0D80 + slot) == 0x07, f"{world_name}: failed to complete Recoil->Dazed->Subdued->Defeated"
-        assert f.messages == [0x012D], f"{world_name}: expected message $12D, got {f.messages}"
+        assert f.get(0x0DD0 + slot) == 0x06, f"{world_name}: Subdued gift must transition to SprState=$06 smoke poof!"
+        assert f.get(0x0DF0 + slot) == 0x1F, f"{world_name}: Subdued poof must arm SprTimerA=$1F"
+        assert f.get(0x0BE0 + slot) == 0x00, f"{world_name}: Subdued poof must clear SprPrize (no duplicate drop)"
+        assert (f.get(0x0E40 + slot) & 0x80) == 0x80, f"{world_name}: Dazed must mark subdued scrub %SetHarmless(1)"
+        assert f.messages == [0x012D]
         assert len(f.items_received) == 1
-        assert f.get(0x0EC0 + slot) == 0x01, f"{world_name}: SprMiscF subdued flag must be 1"
+        assert f.get(0x0EC0 + slot) == 0x01
 
-
-def case_scrub_already_subdued_re_lift_no_reprize(f: DogScrubFixture):
-    """Regression check: vanilla Sprite_CheckIfLifted ($06F27C) zeroes SprMiscD ($0E90,X).
-    Using SprMiscF ($0EC0,X) ensures re-lifting and throwing an already-subdued scrub
-    returns cleanly to HidingDefeated ($07) without re-triggering Recoil or infinite prizes!
-    """
-    for world_name, worldflag in (("LW", 0x00), ("DW_Eon", 0x40)):
-        slot = 2
-        f.put(0x0FFF, worldflag)
-        f.put(0x0E20 + slot, 0x14)
-        f.put(0x0E30 + slot, 0x00)
-        f.put(0x0EB0 + slot, 0xFF)
-        f.put(0x0EC0 + slot, 0x01)  # Already subdued!
-        f.put(0x0E90 + slot, 0x01)  # Even if legacy SprMiscD was set...
-        f.put(0x0DD0 + slot, 0x09)
-        f.put(0x0D80 + slot, 0x07)  # HidingDefeated / EonScrub_Defeated
-        f.put(0x0D50 + slot, 0x00)
-        f.put(0x0D40 + slot, 0x00)
-        f._set_spr_xy(slot, 0x0100, 0x0100)
-
-        # Lift from HidingDefeated -> stub zeroes $0E90 (SprMiscD) just like vanilla!
-        f.lift_trigger = True
+        # While SprState==$06 and SprTimerA >= $0A, keeps drawing body without Sprite_OAM_AllocateDeferToPlayer;
+        # once SprTimerA < $0A, skips drawing cleanly so vanilla smoke poof finishes.
+        f.calls.clear()
+        f.defer_allocs = 0
+        f.put(0x0DF0 + slot, 0x18)
         f.call_jsl("Sprite_BusinessScrub_Long", x=slot)
-        assert f.get(0x0DD0 + slot) == 0x0A
-        assert f.get(0x0E90 + slot) == 0x00, "Sanity: vanilla lift clears SprMiscD"
-        assert f.get(0x0EC0 + slot) == 0x01, "SprMiscF must survive vanilla Sprite_CheckIfLifted!"
-
-        # Carry frame -> squirms overhead
+        assert "prep_oam" in f.calls
+        assert f.defer_allocs == 0
+        f.calls.clear()
+        f.put(0x0DF0 + slot, 0x09)
         f.call_jsl("Sprite_BusinessScrub_Long", x=slot)
-        assert f.get(0x0DD0 + slot) == 0x0A
-
-        # Throw north
-        f.put(0x0DD0 + slot, 0x09)
-        f.put(0x0F70 + slot, 0x10)
-        f.put(0x0F80 + slot, 0x04)
-        f.put(0x0D50 + slot, 0x00)
-        f.put(0x0D40 + slot, 0xC2)
-        f.sfx2.clear()
-
-        for _ in range(80):
-            f.tick_timers(slot)
-            f.call_jsl("Sprite_BusinessScrub_Long", x=slot)
-            if f.get(0x0D80 + slot) == 0x07 and f.get(0x0F70 + slot) == 0 and f.get(0x0F80 + slot) == 0:
-                break
-        assert f.get(0x0D80 + slot) == 0x07, f"{world_name}: already-subdued toss must return to Action 7!"
-        assert 0x21 not in f.sfx2, f"{world_name}: already-subdued landing must not play bonk/recoil SFX"
-
-
-def case_scrub_pit_or_water_aborts_recoil(f: DogScrubFixture):
-    for worldflag in (0x00, 0x40):
-        for hazard_state in (0x01, 0x03):  # 01 = pit fall, 03 = water splash
-            slot = 2
-            f.put(0x0FFF, worldflag)
-            f.put(0x0E20 + slot, 0x14)
-            f.put(0x0E30 + slot, 0x00)
-            f.put(0x0EC0 + slot, 0x00)
-            f.put(0x0DD0 + slot, 0x09)
-            f.put(0x0D80 + slot, 0x08)  # Already in Thrown
-            f.put(0x0F70 + slot, 0x01)
-            f.put(0x0F80 + slot, 0xF0)  # Falling fast -> lands this frame
-            f.thrown_hazard_state = hazard_state
-            f.sfx2.clear()
-
-            f.call_jsl("Sprite_BusinessScrub_Long", x=slot)
-            assert f.get(0x0DD0 + slot) == hazard_state
-            assert f.get(0x0D80 + slot) == 0x08, "Pit/water hazard must not transition to Recoil!"
-            assert not f.sfx2
-    f.thrown_hazard_state = None
+        assert "prep_oam" not in f.calls
 
 
 def case_scrub_per_slot_child_tracking_and_isolation(f: DogScrubFixture):
@@ -1239,18 +1206,17 @@ def case_shield_reflects_both_lw_and_eon_peashots(f: DogScrubFixture):
 
 
 ALL_CASES = [
-    ("dog_carried_region_c_and_no_shadow",         case_dog_carried_region_c_and_no_shadow),
-    ("dog_grounded_defer_to_player_and_shadow",    case_dog_grounded_defer_to_player_and_shadow),
-    ("dog_carried_bg_priority_layer_and_palettes", case_dog_carried_bg_priority_layer_and_palettes),
-    ("dog_carried_compact_pose_and_freeze",        case_dog_carried_compact_pose_and_freeze),
-    ("dog_fresh_throw_hops_and_lands_wagging",     case_dog_fresh_throw_hops_and_lands_wagging),
-    ("scrub_behind_approach_and_duck",             case_scrub_behind_approach_and_duck),
-    ("scrub_carried_squirm_and_region_c_oam",      case_scrub_carried_squirm_and_region_c_oam),
-    ("scrub_throw_all_4_directions_and_subdue",    case_scrub_throw_all_4_directions_and_subdue_flow),
-    ("scrub_already_subdued_re_lift_no_reprize",   case_scrub_already_subdued_re_lift_no_reprize),
-    ("scrub_pit_or_water_aborts_recoil",           case_scrub_pit_or_water_aborts_recoil),
-    ("scrub_per_slot_child_tracking_isolation",    case_scrub_per_slot_child_tracking_and_isolation),
-    ("shield_reflects_both_lw_and_eon_peashots",   case_shield_reflects_both_lw_and_eon_peashots),
+    ("dog_carried_region_c_and_no_shadow",                  case_dog_carried_region_c_and_no_shadow),
+    ("dog_grounded_defer_to_player_and_shadow",             case_dog_grounded_defer_to_player_and_shadow),
+    ("dog_carried_bg_priority_layer_and_palettes",          case_dog_carried_bg_priority_layer_and_palettes),
+    ("dog_carried_compact_pose_and_freeze",                 case_dog_carried_compact_pose_and_freeze),
+    ("dog_fresh_throw_hops_and_lands_wagging",              case_dog_fresh_throw_hops_and_lands_wagging),
+    ("dog_prep_brown_coat_and_cpu_throttles",               case_dog_prep_brown_coat_and_cpu_throttles),
+    ("scrub_no_lift_and_duck",                              case_scrub_no_lift_and_duck),
+    ("scrub_direct_kill_early_return_all_active_states",    case_scrub_direct_kill_early_return_all_active_states),
+    ("scrub_recoil_subdue_gift_and_poof_away",              case_scrub_recoil_subdue_gift_and_poof_away),
+    ("scrub_per_slot_child_tracking_isolation",             case_scrub_per_slot_child_tracking_and_isolation),
+    ("shield_reflects_both_lw_and_eon_peashots",            case_shield_reflects_both_lw_and_eon_peashots),
 ]
 
 
@@ -1317,24 +1283,20 @@ def test_dog_fresh_throw_hops_and_lands_wagging():
     _run_case("dog_fresh_throw_hops_and_lands_wagging")
 
 
-def test_scrub_behind_approach_and_duck():
-    _run_case("scrub_behind_approach_and_duck")
+def test_dog_prep_brown_coat_and_cpu_throttles():
+    _run_case("dog_prep_brown_coat_and_cpu_throttles")
 
 
-def test_scrub_carried_squirm_and_region_c_oam():
-    _run_case("scrub_carried_squirm_and_region_c_oam")
+def test_scrub_no_lift_and_duck():
+    _run_case("scrub_no_lift_and_duck")
 
 
-def test_scrub_throw_all_4_directions_and_subdue():
-    _run_case("scrub_throw_all_4_directions_and_subdue")
+def test_scrub_direct_kill_early_return_all_active_states():
+    _run_case("scrub_direct_kill_early_return_all_active_states")
 
 
-def test_scrub_already_subdued_re_lift_no_reprize():
-    _run_case("scrub_already_subdued_re_lift_no_reprize")
-
-
-def test_scrub_pit_or_water_aborts_recoil():
-    _run_case("scrub_pit_or_water_aborts_recoil")
+def test_scrub_recoil_subdue_gift_and_poof_away():
+    _run_case("scrub_recoil_subdue_gift_and_poof_away")
 
 
 def test_scrub_per_slot_child_tracking_isolation():

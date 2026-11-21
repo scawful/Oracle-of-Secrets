@@ -73,10 +73,7 @@ Sprite_VillageDog_Prep:
   .village
   TXA : AND.b #$03 : STA.w SprMiscD, X ; Stagger initial idle phase per slot
   TXA : ASL #4 : ORA.b #$28 : STA.w SprTimerD, X
-  LDA.b $1B : BNE .done ; Coat variation is Overworld outdoors only
-  LDA.w $0AAE : CMP.b #$0A : BNE .done ; Only use SP6 cream-taupe when Village Aux2 ($0A) is loaded
-    JSL GetRandomInt : AND.b #$01 : BEQ .done
-      LDA.b #$0A : STA.w SprMiscG, X ; Palette 6 ($3D/$7D) cream-taupe coat (never SP7 Link palette)
+  STZ.w SprMiscG, X ; Keep stray Village Dogs warm brown SP3 ($37/$77); Richard uses RichardDog_PaletteMask.
   .done
   PLB
   RTL
@@ -92,6 +89,7 @@ HandleTossedDog:
 
 LiftOrTalk:
 {
+  LDA.b #$22 : JSR Dog_NearPlayer : BCC .skip
   LDA.w $02B2
   CMP.b #$03 : BEQ .talk
   CMP.b #$05 : BEQ .talk
@@ -101,6 +99,7 @@ LiftOrTalk:
     RTS
   .talk
   JSL VillageDog_FormInteractLong
+  .skip
   RTS
 }
 
@@ -194,8 +193,9 @@ Dog_UpdateCarried:
 
 Sprite_VillageDog_Main:
 {
-  JSL RichardDog_Main : BCC .richard_vanilla ; Overworld/richard_quest.asm
-    RTS
+  LDA.w SprSubtype, X : BEQ .richard_vanilla
+    JSL RichardDog_Main : BCC .richard_vanilla ; Overworld/richard_quest.asm
+      RTS
   .richard_vanilla
   LDA.w SprState, X : CMP.b #$0A : BNE .not_carried
     JSR Dog_UpdateCarried
@@ -352,11 +352,13 @@ Sprite_VillageDog_Main:
     JSL Sprite_CheckTileCollision
     LDA.w $0E70, X : BNE .settle
     LDA.w SprTimerD, X : BEQ .settle
+      TXA : EOR.b $1A : AND.b #$03 : BNE .keep_vel
       LDA.b #$0C
       LDY.w $02B2 : CPY.b #$05 : BNE +
         LDA.b #$08 ; Gentle curious trot toward Minish Link
       +
       JSL Sprite_ApplySpeedTowardsPlayer
+      .keep_vel
       STZ.b $06 : STZ.b $07
       JSL Sprite_MoveLong
       JSR LiftOrTalk

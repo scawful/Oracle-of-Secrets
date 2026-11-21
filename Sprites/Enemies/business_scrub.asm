@@ -3,7 +3,7 @@
 
 !SPRID              = Sprite_BusinessScrub
 !NbrTiles           = 08  ; 4 death poof + max 4 body + 1 shadow (allocates 9 slots)
-!Harmless           = 01  ; 00 = Sprite is Harmful,  01 = Sprite is Harmless
+!Harmless           = 00  ; 00 = Sprite is Harmful,  01 = Sprite is Harmless
 !HVelocity          = 00  ; Is your sprite going super fast? put 01 if it is
 !Health             = 08  ; Number of Health the sprite have
 !Damage             = 04  ; (08 is a whole heart), 04 is half heart
@@ -36,21 +36,8 @@ Sprite_BusinessScrub_Long:
   PHB : PHK : PLB
   ; Keep drawing the body while SpriteModule_Die ($0DD0 == 6) counts SprTimerA
   ; down from $1F to $0A (in Region A slots after SpriteDeath_DrawPoof).
-  LDA.w SprState, X : CMP.b #$06 : BNE .not_dying
+  LDA.w SprState, X : CMP.b #$06 : BNE .draw_body
     LDA.w SprTimerA, X : CMP.b #$0A : BCC .normal_scrub
-    BRA .draw_body
-  .not_dying
-  ; While carried ($0A), Sprite_CheckActive returns CLC (requires SprState == $09),
-  ; so update the parent scrub's squirming pose here before drawing so frame 0
-  ; immediately switches out of hiding into the overhead animation.
-  CMP.b #$0A : BNE .draw_body
-    LDA.w SprSubtype, X : BNE .draw_body
-    LDA.w SprFreeze : ORA.b $11 : BNE .draw_body
-      LDA.w WORLDFLAG : BNE .carried_eon
-        JSR BusinessScrub_UpdateCarried
-        BRA .draw_body
-      .carried_eon
-        JSR EonScrub_UpdateCarried
   .draw_body
   LDA.w WORLDFLAG : BNE .draw_eon
     JSR Sprite_BusinessScrub_Draw
@@ -81,7 +68,7 @@ Sprite_BusinessScrub_Prep:
   PHB : PHK : PLB
   LDA.w SprSubtype, X : CMP.b #$01 : BEQ .pea_shot
     LDA.b #$FF : STA.w SprMiscE, X ; No active PeaShot child yet
-    STZ.w SprMiscF, X              ; Not subdued yet (survives Sprite_CheckIfLifted)
+    STZ.w SprMiscF, X              ; Not subdued yet
     BRA .done
   .pea_shot
     LDA.b #$06 : STA.w SprAction, X ; Pea Shot State
@@ -93,54 +80,14 @@ Sprite_BusinessScrub_Prep:
 
 ; =========================================================
 
-; Clean carried overhead squirm pose for LW Business Scrub (frames 8..9, max y_offset <= 0).
-BusinessScrub_UpdateCarried:
-{
-  STZ.w SprXSpeed, X
-  STZ.w SprYSpeed, X
-  STZ.w SprGfx, X
-  ; If re-lifted mid-air out of Action 8, clear SprAction so re-throw triggers fresh throw.
-  LDA.w SprAction, X : CMP.b #$08 : BNE .action_ok
-    STZ.w SprAction, X
-  .action_ok
-  LDA.w SprFrame, X
-  CMP.b #$08 : BCC .clamp
-  CMP.b #$0A : BCC .anim
-  .clamp
-    LDA.b #$08 : STA.w SprFrame, X
-    LDA.b #$06 : STA.w SprTimerB, X
-    RTS
-  .anim
-  %PlayAnimation(8, 9, 6)
-  RTS
-}
-
 ; 0-2 - Spitting
 ; 3-6 - Spinning
 ; 7-7 - Crouching
-; 8-9 - Dazed / Carried Squirm
+; 8-9 - Dazed
 ; 10-12 - Pea Shooter Anim
 ; 13 - Hiding
 Sprite_BusinessScrub_Main:
 {
-  LDA.w SprSubtype, X : BNE .dispatch ; PeaShot (subtype 1) skips carry/throw checks
-  LDA.w SprState, X : CMP.b #$0A : BNE .not_carried
-    JSR BusinessScrub_UpdateCarried
-    RTS
-  .not_carried
-  ; Detect a fresh throw from vanilla CarriedSprite_CheckForThrow ($06DF6D),
-  ; which restores SprState to $09 and sets SprTimerF = +4 and XY throw speed.
-  LDA.w SprTimerF, X : BEQ .dispatch
-    LDA.w SprAction, X : CMP.b #$08 : BEQ .dispatch
-      ; Halve pot-throw XY speed (signed) so the scrub lands in clear view
-      ; (~4 tiles) with a crisp upward hop arc (SprTimerF = #$18).
-      LDA.w SprXSpeed, X : CMP.b #$80 : ROR A : STA.w SprXSpeed, X
-      LDA.w SprYSpeed, X : CMP.b #$80 : ROR A : STA.w SprYSpeed, X
-      LDA.b #$18 : STA.w SprTimerF, X
-      LDA.b #$03 : STA.w SprFrame, X
-      LDA.b #$04 : STA.w SprTimerB, X
-      %GotoAction(8)
-  .dispatch
   LDA.w SprAction, X
   JSL JumpTableLocal
 
@@ -153,7 +100,6 @@ Sprite_BusinessScrub_Main:
 
   dw BusinessScrub_PeaShot        ; 06
   dw BusinessScrub_HidingDefeated ; 07
-  dw BusinessScrub_Thrown         ; 08
 
   ; 0x00
   BusinessScrub_Hiding:
@@ -162,21 +108,19 @@ Sprite_BusinessScrub_Main:
     %PlayAnimation(13,13,1)
 
     JSL Sprite_PlayerCantPassThrough
+    JSL Sprite_CheckDamageFromPlayer
+    LDA.w SprState, X : CMP.b #$09 : BNE .done
     JSR CheckForPeaShotRedirect
+    LDA.w SprAction, X : BNE .done
 
     JSL Sprite_IsBelowPlayer : TYA
-    BNE .is_below_player
+    BNE .done
       ; Player is south (in front of scrub): pop up if far enough away.
-      JSL GetDistance8bit_Long : CMP.b #$24 : BCC .too_close
+      JSL GetDistance8bit_Long : CMP.b #$24 : BCC .done
         LDA.b #$20 : STA.w SprTimerA, X
         STZ.w SprFrame, X
         %GotoAction(1)
-      .too_close
-      RTS
-    .is_below_player
-    ; Player is north (behind scrub): stay crouched and allow lifting out of bush.
-    ; Action 8 (BusinessScrub_Thrown) owns thrown physics.
-    JSL Sprite_CheckIfLifted
+    .done
     RTS
   }
 
@@ -187,6 +131,8 @@ Sprite_BusinessScrub_Main:
     %PlayAnimation(0,2,8)
 
     JSL Sprite_PlayerCantPassThrough
+    JSL Sprite_CheckDamageFromPlayer
+    LDA.w SprState, X : CMP.b #$09 : BNE .done
     JSR CheckForPeaShotRedirect
     LDA.w SprAction, X : CMP.b #$01 : BNE .done
 
@@ -213,6 +159,8 @@ Sprite_BusinessScrub_Main:
     %PlayAnimation(0,0,4)
 
     JSL Sprite_PlayerCantPassThrough
+    JSL Sprite_CheckDamageFromPlayer
+    LDA.w SprState, X : CMP.b #$09 : BNE .done
     JSR CheckForPeaShotRedirect
     LDA.w SprAction, X : CMP.b #$02 : BNE .done
 
@@ -267,13 +215,13 @@ Sprite_BusinessScrub_Main:
     %PlayAnimation(7,7,1)
     JSL Sprite_PlayerCantPassThrough
 
-    ; Track subdued status in SprMiscF ($0EC0,X): vanilla Sprite_CheckIfLifted
-    ; ($06F27C) zeroes SprMiscD ($0E90,X), so SprMiscF survives re-lifting.
     LDA.w SprMiscF, X : BNE .no_talk
       %ShowSolicitedMessage($12D) : BCC .no_talk
         JSR DekuScrub_GiveRandomPrize
         LDA.b #$01 : STA.w SprMiscF, X
-        %GotoAction(7)
+        STZ.w SprPrize, X
+        LDA.b #$06 : STA.w SprState, X
+        LDA.b #$1F : STA.w SprTimerA, X
     .no_talk
 
     RTS
@@ -307,35 +255,7 @@ Sprite_BusinessScrub_Main:
     %PlayAnimation(13,13,1)
 
     JSL Sprite_PlayerCantPassThrough
-    JSL Sprite_CheckIfLifted
 
-    RTS
-  }
-
-  ; 0x08 - Airborne after being lifted and thrown in any direction.
-  BusinessScrub_Thrown:
-  {
-    %StartOnFrame(3)
-    %PlayAnimation(3, 6, 4)
-
-    JSL Sprite_Move
-    JSL Sprite_CheckTileCollision
-    JSL ThrownSprite_TileAndSpriteInteraction_long
-
-    ; Abort landing transition if thrown into a pit/water or re-lifted mid-air.
-    LDA.w SprState, X : CMP.b #$09 : BNE .aloft
-    LDA.w SprHeight, X : ORA.w SprTimerF, X : BNE .aloft
-      STZ.w SprXSpeed, X
-      STZ.w SprYSpeed, X
-      LDA.w SprMiscF, X : BNE .already_subdued
-        LDA.b #$21 : JSL SpriteSFX_QueueSFX2WithPan
-        LDA.b #$20 : STA.w SprTimerA, X
-        %GotoAction(3) ; Unsubdued toss -> Recoil -> Dazed -> Subdued
-        RTS
-      .already_subdued
-      LDA.b #$0D : STA.w SprFrame, X
-      %GotoAction(7) ; Already subdued -> HidingDefeated
-    .aloft
     RTS
   }
 }
@@ -435,23 +355,9 @@ Sprite_BusinessScrub_Draw:
       SEC
       RTS
     .onscreen
-    LDA.w SprState, X : CMP.b #$0A : BNE .alloc_defer
-      LDA.b #$10 : JSL OAM_AllocateFromRegionC ; Carried: 4 tiles max above Link
-      BRA .alloc_done
-    .alloc_defer
-      CMP.b #$06 : BEQ .alloc_done
-        JSL Sprite_OAM_AllocateDeferToPlayer
-    .alloc_done
-    ; Base .properties are pri 2 ($2B/$6B), matching Link on layer 0 ($20).
-    ; If carried on layer 1 (SprFloor != 0), promote to pri 3 ($3B/$7B).
     STZ.b $0C
-    LDA.w SprState, X : CMP.b #$0A : BNE .have_pri
-      LDA.w SprFloor, X : BNE .not_ground
-        BRA .have_pri
-      .not_ground
-        LDA.b #$10 : STA.b $0C
-    .have_pri
     LDA.w SprState, X : CMP.b #$06 : BEQ .dying_flash
+      JSL Sprite_OAM_AllocateDeferToPlayer
       LDA.w $0B89, X : ASL A : BRA .apply_flash ; SprFlash
     .dying_flash
       LDA.w $0B89, X

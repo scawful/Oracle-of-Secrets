@@ -38,6 +38,8 @@ LAST_AREA = 0x7F57D9
 LAST_IND = 0x7F57DA
 PAL_SYNCED = 0x7F57DB
 PAL_IND = 0x7F57DC
+CACHE_FRAME = 0x7F57DE
+CACHE_VAL = 0x7F57DF
 
 PALB_SPR5A = 0x7EC4A0
 PALB_SPR5B = 0x7EC4B0
@@ -344,12 +346,12 @@ class Harness:
         c.k = (addr >> 16) & 0xFF
         c.pc = addr & 0xFFFF
 
-        for _ in range(max_steps):
+        for steps in range(max_steps):
             if c.k == 0x00 and c.pc == 0xF000:
                 return {
                     "a": c.a, "x": c.x, "y": c.y, "db": c.db,
                     "c": int(bool(c.c)), "mf": int(bool(c.mf)), "xf": int(bool(c.xf)),
-                    "sp": c.sp,
+                    "sp": c.sp, "steps": steps,
                 }
             self.lib.cpu_runOpcode(self.p)
         raise AssertionError(f"Timeout calling ${addr:06X}, stopped at ${c.k:02X}:{c.pc:04X}")
@@ -1024,7 +1026,8 @@ class TestHylianGuard(unittest.TestCase):
             self.assertEqual(h.get16(PALB_SPR5A + 2 + i * 2), want)
             self.assertEqual(h.get16(PAL_SPR5A + 2 + i * 2), want)
 
-        # Live Wayward Traveler ($30) in slot 5 DOES yield Slot 1 outdoors!
+        # Live Wayward Traveler ($30) in slot 5 DOES yield Slot 1 outdoors on next frame!
+        h.put(0x001A, 0x01)
         h.put(0x0DD0 + 5, 0x09)
         h.put(SPR_TYPE + 5, 0x30)
         res_yield = h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
@@ -1032,10 +1035,12 @@ class TestHylianGuard(unittest.TestCase):
         h.put(0x0DD0 + 5, 0x00)
 
         # Live Ranch Girl ($3D) yields Slot 1 on OW $00 only, not on OW $12
+        h.put(0x001A, 0x02)
         h.put(0x0DD0 + 6, 0x09)
         h.put(SPR_TYPE + 6, 0x3D)
         res_not_00 = h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
         self.assertEqual(res_not_00["c"], 1)
+        h.put(0x001A, 0x03)
         h.put(0x008A, 0x00)
         res_on_00 = h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
         self.assertEqual(res_on_00["c"], 0)
@@ -1052,11 +1057,79 @@ class TestHylianGuard(unittest.TestCase):
             "Oracle_DekuLeaf_VramState",
             "Oracle_PigMoblin_VramState",
             "Oracle_HylianGuard_VramState",
+            "Oracle_HylianGuard_CacheVal",
             "Oracle_WorkspaceNpc_Obj5PalTag",
             "Oracle_HylianGuard_PalSynced",
             "Oracle_WaywardNpc_VramState",
         ):
             self.assertIn(f"STA.l {sym}", zso_src, f"Missing reset store for {sym} in Sprite_LoadGfxProperties_Interupt")
+
+    def test_12_per_frame_cache_friendly_fastpath_and_oam_trim_budget(self) -> None:
+        h = self._harness()
+        h.put(0x0010, 0x09)
+        h.put(0x001B, 0x00)
+        h.put(0x008A, 0x10)
+        h.put(0x0AA3, 0x03)  # Sheet $BC Hylian
+        h.put(0x001A, 0x00)
+        h.put(VRAM_STATE, 0x80)
+        h.put(LAST_AREA, 0x10)
+        h.put(LAST_IND, 0x00)
+        h.stream_all_vram()
+
+        # Hostile soldier (SprSubtype == 0) checks subtype BEFORE IsHylianSheet and never touches cache!
+        h.put(SPR_SUBTYPE, 0x00)
+        res_hostile = h.call_jsl(self.labels["HylianGuard_IsFriendlyNpc"], x=0, db=0x05)
+        self.assertEqual(res_hostile["c"], 0)
+        self.assertLessEqual(res_hostile["steps"], 6)
+        self.assertEqual(h.get(CACHE_VAL), 0x00)
+
+        # Unarmed friendly NPC guard evaluates IsHylianSheet when frame=0 even on fresh zeroed cache!
+        h.put(SPR_SUBTYPE, 0x08)
+        res_friendly = h.call_jsl(self.labels["HylianGuard_IsFriendlyNpc"], x=0, db=0x05)
+        self.assertEqual(res_friendly["c"], 1)
+        self.assertEqual(h.get(CACHE_VAL), 0x81)
+        self.assertEqual(h.get(CACHE_FRAME), 0x00 ^ 0x03)
+
+        # Mutate slot 5 to Wayward ($30) on SAME frame: cache hits without re-scanning sprite table!
+        h.put(0x0DD0 + 5, 0x09)
+        h.put(SPR_TYPE + 5, 0x30)
+        res_cached = h.call_jsl(self.labels["HylianGuard_IsFriendlyNpc"], x=0, db=0x05)
+        self.assertEqual(res_cached["c"], 1)
+        self.assertLess(res_cached["steps"], res_friendly["steps"])
+
+        # Clearing CACHE_VAL (transition reset) invalidates cache even when $1A/$0AA3 stay equal!
+        h.put(CACHE_VAL, 0x00)
+        res_reset = h.call_jsl(self.labels["HylianGuard_IsFriendlyNpc"], x=0, db=0x05)
+        self.assertEqual(res_reset["c"], 0)
+        self.assertEqual(h.get(CACHE_VAL), 0x80)
+
+        # Removing Wayward and advancing $1A re-evaluates to C=1; swapping $0AA3 on same frame re-evaluates to C=0!
+        h.put(0x0DD0 + 5, 0x00)
+        h.put(0x001A, 0x04)
+        res_next = h.call_jsl(self.labels["HylianGuard_IsFriendlyNpc"], x=0, db=0x05)
+        self.assertEqual(res_next["c"], 1)
+        h.put(0x0AA3, 0x0E)  # Sheet $80 Stalfos on SAME frame $1A=0x04!
+        res_blk = h.call_jsl(self.labels["HylianGuard_IsFriendlyNpc"], x=0, db=0x05)
+        self.assertEqual(res_blk["c"], 0)
+
+        # Armed TryDraw steady-state + $92 high-byte page-crossing wrap check ($0AFE -> $0B02 -> $0AFE)!
+        h.put(0x0AA3, 0x03)
+        h.put(0x001A, 0x05)
+        h.put(SPR_TYPE, 0x42)
+        h.put(SPR_SUBTYPE, 0x00)
+        h.put(SPR_MISCC, 2)
+        h.setup_oam(sx=100, sy=100, prop=0x20, slots=4)
+        h.put16(0x0092, 0x0AFE)
+        res_miss = h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
+        self.assertEqual(res_miss["c"], 1)
+        self.assertEqual(h.get16(0x0092), 0x0AFE, "$92/$93 must be restored cleanly across page wrap")
+        # Armed patrol order: 16x16 Halberd Top ($02), 8x8 Shaft ($00), 16x16 Helmet ($02), 16x16 Body ($02)
+        self.assertEqual([h.get(0x0AFE + i) for i in range(4)], [0x02, 0x00, 0x02, 0x02])
+
+        res_hit = h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
+        self.assertEqual(res_hit["c"], 1)
+        self.assertLess(res_hit["steps"], res_miss["steps"])
+        self.assertEqual(h.illegal_bank_accesses, [])
 
 
 if __name__ == "__main__":

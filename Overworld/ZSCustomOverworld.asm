@@ -6779,6 +6779,7 @@ Sprite_LoadGfxProperties_Interupt:
       STA.l Oracle_PigMoblin_VramState
       if defined("HYLIAN_GUARD_WRAM_DEFINED")
         STA.l Oracle_HylianGuard_VramState
+        STA.l Oracle_HylianGuard_CacheVal
         STA.l Oracle_WorkspaceNpc_Obj5PalTag
         LDA.b #$FF : STA.l Oracle_HylianGuard_PalSynced
       endif

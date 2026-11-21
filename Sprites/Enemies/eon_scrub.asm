@@ -9,45 +9,8 @@
 ; 7-10 - Getting Stunned
 ; 11-12 - Dazed
 
-; Clean carried overhead squirm pose for DW Eon Scrub (frames 11..12, max y_offset <= 0).
-EonScrub_UpdateCarried:
-{
-  STZ.w SprXSpeed, X
-  STZ.w SprYSpeed, X
-  STZ.w SprGfx, X
-  ; If re-lifted mid-air out of Action 8, clear SprAction so re-throw triggers fresh throw.
-  LDA.w SprAction, X : CMP.b #$08 : BNE .action_ok
-    STZ.w SprAction, X
-  .action_ok
-  LDA.w SprFrame, X
-  CMP.b #$0B : BCC .clamp
-  CMP.b #$0D : BCC .anim
-  .clamp
-    LDA.b #$0B : STA.w SprFrame, X
-    LDA.b #$06 : STA.w SprTimerB, X
-    RTS
-  .anim
-  %PlayAnimation(11, 12, 6)
-  RTS
-}
-
 Sprite_EonScrub_Main:
 {
-  LDA.w SprSubtype, X : BNE .dispatch ; PeaShot (subtype 1) skips carry/throw checks
-  LDA.w SprState, X : CMP.b #$0A : BNE .not_carried
-    JSR EonScrub_UpdateCarried
-    RTS
-  .not_carried
-  ; Detect a fresh throw from vanilla CarriedSprite_CheckForThrow ($06DF6D).
-  LDA.w SprTimerF, X : BEQ .dispatch
-    LDA.w SprAction, X : CMP.b #$08 : BEQ .dispatch
-      LDA.w SprXSpeed, X : CMP.b #$80 : ROR A : STA.w SprXSpeed, X
-      LDA.w SprYSpeed, X : CMP.b #$80 : ROR A : STA.w SprYSpeed, X
-      LDA.b #$18 : STA.w SprTimerF, X
-      LDA.b #$07 : STA.w SprFrame, X
-      LDA.b #$04 : STA.w SprTimerB, X
-      %GotoAction(8)
-  .dispatch
   LDA.w SprAction, X
   JSL JumpTableLocal
 
@@ -60,27 +23,25 @@ Sprite_EonScrub_Main:
 
   dw EonScrub_PeaShot             ; 06
   dw EonScrub_Defeated            ; 07
-  dw EonScrub_Thrown              ; 08
 
   EonScrub_Stalking:
   {
     %PlayAnimation(0,1,16)
 
     JSL Sprite_PlayerCantPassThrough
+    JSL Sprite_CheckDamageFromPlayer
+    LDA.w SprState, X : CMP.b #$09 : BNE .done
     JSR CheckForPeaShotRedirect
+    LDA.w SprAction, X : BNE .done
 
     JSL Sprite_IsBelowPlayer : TYA
-    BNE .is_below_player
+    BNE .done
       ; Player is south (in front of scrub): pop up if far enough away.
-      JSL GetDistance8bit_Long : CMP.b #$24 : BCC .too_close
+      JSL GetDistance8bit_Long : CMP.b #$24 : BCC .done
         LDA.b #$20 : STA.w SprTimerA, X
         LDA.b #$02 : STA.w SprFrame, X
         %GotoAction(1)
-      .too_close
-      RTS
-    .is_below_player
-    ; Player is north (behind scrub): stay crouched and allow lifting out of bush.
-    JSL Sprite_CheckIfLifted
+    .done
     RTS
   }
 
@@ -89,6 +50,8 @@ Sprite_EonScrub_Main:
     %PlayAnimation(2,6,16)
 
     JSL Sprite_PlayerCantPassThrough
+    JSL Sprite_CheckDamageFromPlayer
+    LDA.w SprState, X : CMP.b #$09 : BNE .done
     JSR CheckForPeaShotRedirect
     LDA.w SprAction, X : CMP.b #$01 : BNE .done
 
@@ -113,6 +76,8 @@ Sprite_EonScrub_Main:
   {
     %PlayAnimation(2,2,16)
     JSL Sprite_PlayerCantPassThrough
+    JSL Sprite_CheckDamageFromPlayer
+    LDA.w SprState, X : CMP.b #$09 : BNE .done
     JSR CheckForPeaShotRedirect
     LDA.w SprAction, X : CMP.b #$02 : BNE .done
 
@@ -165,13 +130,13 @@ Sprite_EonScrub_Main:
 
     JSL Sprite_PlayerCantPassThrough
 
-    ; Track subdued status in SprMiscF ($0EC0,X) so it survives Sprite_CheckIfLifted.
     LDA.w SprMiscF, X : BNE .no_talk
       %ShowSolicitedMessage($12D) : BCC .no_talk
       JSR DekuScrub_GiveRandomPrize
       LDA.b #$01 : STA.w SprMiscF, X
-      STZ.w SprFrame, X
-      %GotoAction(7)
+      STZ.w SprPrize, X
+      LDA.b #$06 : STA.w SprState, X
+      LDA.b #$1F : STA.w SprTimerA, X
     .no_talk
     RTS
   }
@@ -200,34 +165,6 @@ Sprite_EonScrub_Main:
   {
     %PlayAnimation(0,1,16)
     JSL Sprite_PlayerCantPassThrough
-    JSL Sprite_CheckIfLifted
-    RTS
-  }
-
-  ; 0x08 - Airborne after being lifted and thrown in any direction.
-  EonScrub_Thrown:
-  {
-    %StartOnFrame(7)
-    %PlayAnimation(7, 10, 4)
-
-    JSL Sprite_Move
-    JSL Sprite_CheckTileCollision
-    JSL ThrownSprite_TileAndSpriteInteraction_long
-
-    ; Abort landing transition if thrown into a pit/water or re-lifted mid-air.
-    LDA.w SprState, X : CMP.b #$09 : BNE .aloft
-    LDA.w SprHeight, X : ORA.w SprTimerF, X : BNE .aloft
-      STZ.w SprXSpeed, X
-      STZ.w SprYSpeed, X
-      LDA.w SprMiscF, X : BNE .already_subdued
-        LDA.b #$21 : JSL SpriteSFX_QueueSFX2WithPan
-        LDA.b #$20 : STA.w SprTimerA, X
-        %GotoAction(3) ; Unsubdued toss -> Recoil -> Dazed -> Subdued
-        RTS
-      .already_subdued
-      STZ.w SprFrame, X
-      %GotoAction(7) ; Already subdued -> EonScrub_Defeated
-    .aloft
     RTS
   }
 }
@@ -246,21 +183,9 @@ Sprite_EonScrub_Draw:
     SEC
     RTS
   .onscreen
-  LDA.w SprState, X : CMP.b #$0A : BNE .alloc_defer
-    LDA.b #$08 : JSL OAM_AllocateFromRegionC ; Carried: 2 tiles max above Link
-    BRA .alloc_done
-  .alloc_defer
-    CMP.b #$06 : BEQ .alloc_done
-      JSL Sprite_OAM_AllocateDeferToPlayer
-  .alloc_done
-  ; Base .properties are pri 3 ($33/$73). When carried on layer 0 (SprFloor == 0),
-  ; drop to pri 2 ($23/$63) to match Link under roofs/canopies.
   STZ.b $0C
-  LDA.w SprState, X : CMP.b #$0A : BNE .have_pri
-    LDA.w SprFloor, X : BNE .have_pri
-      LDA.b #$10 : STA.b $0C
-  .have_pri
   LDA.w SprState, X : CMP.b #$06 : BEQ .dying_flash
+    JSL Sprite_OAM_AllocateDeferToPlayer
     LDA.w $0B89, X : ASL A : BRA .apply_flash ; SprFlash
   .dying_flash
     LDA.w $0B89, X
