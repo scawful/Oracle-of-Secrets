@@ -591,34 +591,27 @@ SpecialOverworld_ReadByScreen:
 ;   the mosaic path ($11=$0D start, $0E silence, $0F Module09_LoadAuxGFX) and
 ;   the mirror path ($11=$23). Until then BG1, $1C/$1D, and COLDATA stay on
 ;   the outgoing picture.
-;   Unsafe backdrops (either side, LW and DW): $93 curtain, $94 bridge/sky,
-;   $95 sky, $96 pyramid, $97 fog, $9C lava, $9D fog. CGADSUB for these is
-;   selected only inside the reload ($72 for $93/$94/$97/$9D, $20 for
-;   $95/$96/$9C, $60 for the sky-cloud profile of $94).
-;   $9E tree canopy and $9F rain are NOT unsafe. Both use CGADSUB $72, and
-;   Docks_ShouldHideSubscreen returns SEC on parent $30-$32 when Song of
-;   Storms ($7EE00E) is clear and the Part 0 storm is off. $0BFEB6 then
-;   clears $1D and keeps $8C, which is the smooth canopy/rain fade on
-;   $28/$29 <-> $30 <-> $32. The north return ($28/$29, both < $30) keeps
-;   BG1. Mosaic on $9E/$9F would blank that crossing.
-;   Any overlay mismatch mosaics when either parent is SW ($80-$BF), including
-;   cross-world LW <-> SW. SW has no docks hide predicate.
-;   Main palette: the smooth branch calls Palette_OverworldBgMain2 (live
-;   CGRAM). The mosaic branch calls Palette_OverworldBgMain (buffer only)
-;   and PaletteFilter fades it in. A mismatch mosaics on every world.
-;   Main BG sheets are Gfx0/1/2/7 (LoadTransMainGFX). Gfx3 is aux sheet 3
-;   ("variable 0") with Gfx4/5/6 inside NewLoadTransAuxGFX; those four are
-;   double-buffered and must keep scrolling. Gfx7's animated half is separate
-;   from the Animated table below.
+;   Overlay: any overlay mismatch mosaics across all 192 maps ($00-$BF) so
+;   Overworld_ReloadSubscreenOverlay runs cleanly (Docks_ShouldHideSubscreen
+;   still hides $9F on post-storm $30-$32 and restores $9E on $28/$29).
+;   Palette: the smooth branch writes MainPalette and PaletteSet (aux BG
+;   palette) straight into live CGRAM (Palette_OverworldBgMain2 +
+;   SpecialPaletteLoadCompleteBoth/Overworld_LoadPalettes) before the scroll
+;   starts. Any MainPalette or PaletteSet mismatch mosaics on every world.
+;   BG sheets (0..7): BlockGFXCheck uploads Gfx3..6 (aux) into live VRAM
+;   $2000-$2FFF at $11=$02 before $11=$04 scrolls off the old screen, while
+;   LoadTransMainGFX + PrepTransMainGFX overwrite Gfx0/1/2/7. Any resolved
+;   mismatch across slots 0..7 ($FF resolved via Pool_DefaultGFXGroups)
+;   mosaics on every world.
 ;   Animated: ReadAnimatedTable turns $00 and $FF into Pool_DefaultGFXGroups
 ;   sheet 7 for that world (LW $5B at $288987, DW $59 at $28898F, SW $5B at
-;   $288997). A resolved mismatch mosaics because the non-mosaic branch of
-;   CheckForChangeGraphicsTransitionLoad decompresses the new set into the
-;   live window while the old screen is still showing.
+;   $288997). A resolved mismatch mosaics because CheckForChangeGraphicsTransitionLoad
+;   decompresses the new set while the old screen is still showing.
 ;   Resident Transfer / packed palette pointers are $80-$BF only. Sky hosts
 ;   $87 and $8C-$8F still smooth-scroll a resident-pointer change when the
 ;   sky overlay profile is on (sky_overlay_transition.asm rebuilds BG1 at
-;   stage $08). Main palette, main sheets, and animated still mosaic there.
+;   stage $08). Main palette, aux palette set, sheets, and animated still
+;   mosaic there.
 SpecialOverworld_ShouldMosaic:
 {
   PHX : PHY
@@ -642,7 +635,8 @@ SpecialOverworld_ShouldMosaic:
     JMP .no
   .diff_parent
 
-  ; 3. Overlay. Stack: 1,S = saved Y, 2,S = saved X (old parent).
+  ; 3. Overlay, every world, both directions.
+  ; Stack: 1,S = saved Y, 2,S = saved X (old parent).
   REP #$30
   LDA $02,S : AND.w #$00FF : ASL : TAX
   JSL Lyra_ReadOverlay
@@ -650,18 +644,12 @@ SpecialOverworld_ShouldMosaic:
   LDA.b $8A : AND.w #$00FF : ASL : TAX
   JSL Lyra_ReadOverlay                ; A = new overlay word
   CMP $01,S : BEQ .overlay_done
-    JSR .is_unsafe : BCS .overlay_yes
-    LDA $01,S : JSR .is_unsafe : BCS .overlay_yes
-    LDA $04,S : BIT.w #$0080 : BNE .overlay_yes ; old parent is SW ($80-$BF)
-    LDA.b $8A : BIT.w #$0080 : BNE .overlay_yes ; new parent is SW (includes LW <-> SW)
+    PLA
+    SEP #$30
+    JMP .yes
   .overlay_done
   PLA
   SEP #$30
-  BRA .check_palette
-  .overlay_yes
-  PLA
-  SEP #$30
-  JMP .yes
 
   .check_palette
   ; 4. Main palette, every world, both directions.
@@ -676,27 +664,39 @@ SpecialOverworld_ShouldMosaic:
   .same_main_pal
   PLA
 
-  ; 5. Main BG sheets 0, 1, 2, 7. Slots 3-6 stay on NewLoadTransAuxGFX.
-  ; Compact 4-slot loop resolves $FF -> Pool_DefaultGFXGroups[world*8 + slot].
+  ; 4b. Aux palette set (PSet), every world, both directions.
+  LDA $02,S : TAX
+  JSL Lyra_ReadPaletteSet
+  PHA
+  LDX.b $8A
+  JSL Lyra_ReadPaletteSet
+  CMP $01,S : BEQ .same_pal_set
+    PLA
+    JMP .yes
+  .same_pal_set
+  PLA
+
+  ; 5. All 8 BG sheets (0..7: main 0/1/2/7 and aux 3/4/5/6).
+  ; Resolves $FF -> Pool_DefaultGFXGroups[world*8 + slot] ($288980).
   REP #$30
-  LDA $02,S : AND.w #$00FF : ASL #3 : PHA ; $05,S inside loop = dst*8
-  LDA.b $8A : AND.w #$00FF : ASL #3 : PHA ; $03,S inside loop = src*8
-  LDA.w #$0006                            ; loop idx 6, 4, 2, 0 -> slots 7, 2, 1, 0
+  LDA $02,S : AND.w #$00FF : ASL #3 : PHA ; $05,S inside loop = old*8
+  LDA.b $8A : AND.w #$00FF : ASL #3 : PHA ; $03,S inside loop = new*8
+  LDA.w #$0007                            ; slot 7 down to 0
   .gfx_loop
-    PHA                                   ; $01,S = idx
+    PHA                                   ; $01,S = slot
     TAX
     LDA $05,S
-    JSR .read_and_resolve                 ; returns M=8/X=16, A = resolved dst
-    PHA                                   ; $01,S = dst_sh (1B)
+    JSR .read_and_resolve                 ; returns M=8/X=16, A = resolved old
+    PHA                                   ; $01,S = old_sh (1B)
     REP #$20
-    LDA $02,S : TAX                       ; X = idx
-    LDA $04,S                             ; A = src*8
-    JSR .read_and_resolve                 ; returns M=8/X=16, A = resolved src
+    LDA $02,S : TAX                       ; X = slot
+    LDA $04,S                             ; A = new*8
+    JSR .read_and_resolve                 ; returns M=8/X=16, A = resolved new
     CMP $01,S : BNE .gfx_loop_diff
     PLA
     REP #$20
     PLA
-    DEC #2 : BPL .gfx_loop
+    DEC : BPL .gfx_loop
   PLA : PLA
   SEP #$20
   BRA .check_anim
@@ -808,20 +808,6 @@ endif
   LDA.b #$01
   RTL
 
-  ; M=16. A = overlay word. C set when smooth scroll cannot rebuild it.
-  ; $9E canopy and $9F rain return C clear (docks hide path, see header).
-  .is_unsafe
-  CMP.w #$0093 : BEQ .unsafe_yes
-  CMP.w #$0094 : BEQ .unsafe_yes
-  CMP.w #$0095 : BEQ .unsafe_yes
-  CMP.w #$0096 : BEQ .unsafe_yes
-  CMP.w #$0097 : BEQ .unsafe_yes
-  CMP.w #$009C : BEQ .unsafe_yes
-  CMP.w #$009D : BEQ .unsafe_yes
-  CLC : RTS
-  .unsafe_yes
-  SEC : RTS
-
   ; M=8, X=16 parent. A = raw Animated byte in, resolved sheet out. X kept.
   ; $00 and $FF match ReadAnimatedTable: world sheet 7 at $288987 + (world<<3).
   .resolve_anim
@@ -837,29 +823,22 @@ endif
   .anim_keep
   RTS
 
-  ; Entry: M=16, X=16, X = loop idx (0,2,4,6), A = area*8.
-  ; Exit:  M=8, X=16, A = sheet byte ($FF resolved via $288980 + world*8 + slot).
+  ; Entry: M=16, X=16, X = slot (0..7), A = area*8 ($0000..$05F8).
+  ; Exit:  M=8,  X=16, A = sheet byte ($FF resolved via $288980 + world*8 + slot).
   .read_and_resolve
-  PHX : PHA : TAY
+  PHX : PHA
+  CLC : ADC $03,S : TAX                   ; X = area*8 + slot
   SEP #$20
-  JSR (.gfx_call, X)
+  JSL Lyra_ReadGfx0
   CMP.b #$FF : BNE .rr_done
     REP #$20
-    LDA $01,S : AND.w #$0600 : XBA : ASL #2 : PHA
-    LDA $05,S : TAX
-    PLA : CLC : ADC.l .gfx_slot, X : TAX
+    LDA $01,S : AND.w #$0600 : XBA : ASL #2 ; A = world*8 (0, 8, 16)
+    CLC : ADC $03,S : TAX                 ; X = world*8 + slot
     SEP #$20
     LDA.l $288980, X
   .rr_done
   PLX : PLX
   RTS
-
-  .gfx_call: dw .r0, .r1, .r2, .r7
-  .gfx_slot: dw 0, 1, 2, 7
-  .r0: TYX : JSL Lyra_ReadGfx0 : RTS
-  .r1: TYX : JSL Lyra_ReadGfx1 : RTS
-  .r2: TYX : JSL Lyra_ReadGfx2 : RTS
-  .r7: TYX : JSL Lyra_ReadGfx7 : RTS
 
 if defined("SPECIAL_OVERWORLD_SKY_OVERLAY_RESIDENT_COUNT")
 if !SPECIAL_OVERWORLD_SKY_OVERLAY_RESIDENT_COUNT > 0

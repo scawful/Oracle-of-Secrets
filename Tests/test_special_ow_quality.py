@@ -154,6 +154,14 @@ def _build_quality_harness(tmp_dir: Path) -> tuple[bytes, dict[str, int]]:
     # Seed distinct LW/DW world map palettes
     put_bytes(0x0ADB27, b"".join(((0x1000 + i) & 0x7FFF).to_bytes(2, "little") for i in range(128)))
     put_bytes(0x0ADC27, b"".join(((0x2000 + i) & 0x7FFF).to_bytes(2, "little") for i in range(128)))
+    put_bytes(
+        0x288980,
+        bytes.fromhex(
+            "3A 3B 3C 3D 53 4D 3E 5B "
+            "42 43 44 45 2F 30 3F 59 "
+            "3A 3B 3C 3D 47 48 3E 5B"
+        ),
+    )
 
     asm_src = f"""
 lorom
@@ -201,6 +209,8 @@ Lyra_ReadMosaic:
   LDA.l $7F0200, X : RTL
 Lyra_ReadMainPalette:
   LDA.l $7F0300, X : RTL
+Lyra_ReadPaletteSet:
+  LDA.l $7F1400, X : RTL
 Lyra_ReadOverlay:
   LDA.l $7F0400, X : RTL
 Lyra_ReadGfx0:
@@ -415,6 +425,7 @@ class SpecialOverworldQualityTests(unittest.TestCase):
             for k, b in enumerate((0x3A, 0x3B, 0x3C, 0x3D, 0x47, 0x48, 0x3E, 0x5B)):
                 f.put(0x7F0600 + m * 8 + k, b)
             f.put(0x7F1300 + m, 0x00)
+            f.put(0x7F1400 + m, 0x00)
             f.word(0x7F3000 + m * 2, 0x0000)
         for idx in range(0x40):
             base = 0x7F3400 + idx * 3

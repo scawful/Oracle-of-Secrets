@@ -174,6 +174,9 @@ Lyra_ReadMosaic:
 Lyra_ReadMainPalette:
   LDA.l $7F0300, X
   RTL
+Lyra_ReadPaletteSet:
+  LDA.l $7F1400, X
+  RTL
 Lyra_ReadOverlay:
   LDA.l $7F0400, X
   RTL
@@ -359,6 +362,7 @@ class SpecialOverworldTransitionsTests(unittest.TestCase):
             for k, b in enumerate((0x3A, 0x3B, 0x3C, 0x3D, 0x47, 0x48, 0x3E, 0x5B)):
                 f.put(0x7F0600 + m * 8 + k, b)
             f.put(0x7F1300 + m, 0x00)
+            f.put(0x7F1400 + m, 0x00)
         # Configure the real Special Overworld & seam LW multi-area structures
         multi_areas = [
             # LW Col 7 seam parents
@@ -613,24 +617,41 @@ class SpecialOverworldTransitionsTests(unittest.TestCase):
             f.put(0x7F0300 + 0x0B, 0x04)
             f.word(0x7F0400 + 0x0D * 2, 0x0095)
             f.put(0x7F1300 + 0x06, 0xFF)
-            # Docks canopy/rain: $9E and $9F are the smooth-hide overlays, not
-            # the unsafe backdrop set. $28/$29 <-> $30 and $30 <-> $32 stay smooth.
+            # Docks canopy/rain ($9E/$9F <-> $FF) and other overlays now mosaic in
+            # both directions so Overworld_ReloadSubscreenOverlay runs cleanly.
             f.word(0x7F0400 + 0x28 * 2, 0x009E)
             f.word(0x7F0400 + 0x29 * 2, 0x009E)
             f.word(0x7F0400 + 0x32 * 2, 0x009F)
+            # Wayward ($23) <-> Tail Pond ($2D) & Castle ($1B): aux sheets Gfx4/5 + PSet differ.
+            for k, b in enumerate((0x3A, 0x3B, 0x3C, 0x3D, 0x2F, 0x30, 0x3E, 0x5B)):
+                f.put(0x7F0600 + 0x23 * 8 + k, b)
+                f.put(0x7F0600 + 0x25 * 8 + k, b)
+            f.put(0x7F1400 + 0x23, 0x08)
+            f.put(0x7F1400 + 0x25, 0x08)
+            for k, b in enumerate((0x3A, 0x3B, 0x3C, 0x3D, 0x51, 0x4E, 0x3E, 0x5B)):
+                f.put(0x7F0600 + 0x2D * 8 + k, b)
+            f.put(0x7F1400 + 0x2D, 0x0B)
+            for k, b in enumerate((0x3A, 0x3B, 0x3C, 0x3D, 0x52, 0x49, 0x3E, 0x5B)):
+                f.put(0x7F0600 + 0x1B * 8 + k, b)
+                f.put(0x7F0600 + 0x1C * 8 + k, b)
+            f.put(0x7F1400 + 0x1B, 0x02)
+            f.put(0x7F1400 + 0x1C, 0x02)
+            # PSet-only mismatch: $33 (PSet $01) <-> $35 (PSet $08), identical Gfx0..7/MPal/Ov.
+            f.put(0x7F1400 + 0x33, 0x01)
+            f.put(0x7F1400 + 0x35, 0x08)
             # Pyramid $96 cannot rebuild on $11=$01-$08.
             f.word(0x7F0400 + 0x2A * 2, 0x0096)
             # DW: $50 main sheet 0, $43 explicit animated, $5E main sheet 7.
             f.put(0x7F0600 + 0x50 * 8, 0x42)
             f.put(0x7F1300 + 0x43, 0x11)
             f.put(0x7F0600 + 0x5E * 8 + 7, 0x59)
-            # Aux sheet 3 (Gfx3) differs on a compatible sea pair and must not mosaic.
+            # Aux sheet 3 (Gfx3) differs on $A3 and must mosaic against $A2.
             f.put(0x7F0600 + 0xA3 * 8 + 3, 0x99)
 
             # (old_parent, new_parent, dir_bit, dir_idx_0418, expect_mosaic)
             # $0418: 0=Up($08), 1=Down($04), 2=Left($02), 3=Right($01)
             cases = [
-                # LW MosaicTable, palette, unsafe overlay. $05<->$06 stays smooth.
+                # LW MosaicTable, palette, overlay. $05<->$06 stays smooth.
                 (0x02, 0x03, 0x01, 3, True),
                 (0x03, 0x02, 0x02, 2, True),
                 (0x03, 0x0B, 0x04, 1, True),
@@ -639,13 +660,20 @@ class SpecialOverworldTransitionsTests(unittest.TestCase):
                 (0x0D, 0x05, 0x08, 0, True),
                 (0x05, 0x06, 0x01, 3, False),
                 (0x06, 0x05, 0x02, 2, False),
-                # Docks $9E/$9F smooth fade, both directions.
-                (0x28, 0x30, 0x04, 1, False),
-                (0x30, 0x28, 0x08, 0, False),
-                (0x29, 0x30, 0x04, 1, False),
-                (0x30, 0x29, 0x08, 0, False),
-                (0x30, 0x32, 0x01, 3, False),
-                (0x32, 0x30, 0x02, 2, False),
+                # Docks $9E/$9F overlay mismatches mosaic in both directions.
+                (0x28, 0x30, 0x04, 1, True),
+                (0x30, 0x28, 0x08, 0, True),
+                (0x29, 0x30, 0x04, 1, True),
+                (0x30, 0x29, 0x08, 0, True),
+                (0x30, 0x32, 0x01, 3, True),
+                (0x32, 0x30, 0x02, 2, True),
+                # Wayward <-> Tail Pond & Castle N/S, plus PSet-only mismatch.
+                (0x23, 0x2D, 0x01, 3, True),
+                (0x2D, 0x23, 0x02, 2, True),
+                (0x23, 0x1B, 0x08, 0, True),
+                (0x1B, 0x23, 0x04, 1, True),
+                (0x33, 0x35, 0x01, 3, True),
+                (0x35, 0x33, 0x02, 2, True),
                 # Pyramid backdrop still mosaics.
                 (0x2A, 0x2B, 0x01, 3, True),
                 (0x2B, 0x2A, 0x02, 2, True),
@@ -658,7 +686,7 @@ class SpecialOverworldTransitionsTests(unittest.TestCase):
                 (0x43, 0x42, 0x02, 2, True),
                 (0x56, 0x5E, 0x04, 1, True),
                 (0x5E, 0x56, 0x08, 0, True),
-                # SW MosaicTable, fog overlay, palette, sky gfx.
+                # SW MosaicTable, fog overlay, palette, sky gfx, aux sheet 3.
                 (0x81, 0x83, 0x01, 3, True),
                 (0x83, 0x81, 0x02, 2, True),
                 (0x81, 0x92, 0x04, 1, True),
@@ -672,12 +700,17 @@ class SpecialOverworldTransitionsTests(unittest.TestCase):
                 (0xA6, 0xA5, 0x02, 2, True),
                 (0x90, 0xA0, 0x04, 1, True),
                 (0xA0, 0x90, 0x08, 0, True),
+                # Aux sheet 3 mismatch ($A2 <-> $A3) now mosaics cleanly.
+                (0xA2, 0xA3, 0x01, 3, True),
+                (0xA3, 0xA2, 0x02, 2, True),
                 # Cross-world LW <-> SW: $90 gfx0=$5E, $1E gfx0=$3A.
                 (0x1E, 0x90, 0x01, 3, True),
                 (0x90, 0x1E, 0x02, 2, True),
-                # Compatible sea / sky-isle / aux-only Gfx3. Must not mosaic.
-                (0xA2, 0xA3, 0x01, 3, False),
-                (0xA3, 0xA2, 0x02, 2, False),
+                # Matching-biome smooth-scroll controls. Must not mosaic.
+                (0x23, 0x25, 0x01, 3, False),
+                (0x25, 0x23, 0x02, 2, False),
+                (0x1B, 0x1C, 0x01, 3, False),
+                (0x1C, 0x1B, 0x02, 2, False),
                 (0xA0, 0xA2, 0x01, 3, False),
                 (0xA8, 0xB0, 0x04, 1, False),
                 (0x8C, 0x8D, 0x01, 3, False),
@@ -813,34 +846,33 @@ class SpecialOverworldTransitionsTests(unittest.TestCase):
     def test_gfx_slot_ff_default_resolution_across_all_worlds(self) -> None:
         f = self._fresh()
         try:
-            # $05 explicit LW defaults vs $06 $FF defaults in slots 0, 1, 2, 7
-            for i, sh in enumerate((0x3A, 0x3B, 0x3C)):
+            # $05 explicit LW defaults (all 8 slots 0..7) vs $06 all-$FF defaults
+            for i, sh in enumerate((0x3A, 0x3B, 0x3C, 0x3D, 0x53, 0x4D, 0x3E, 0x5B)):
                 f.put(0x7F0600 + 0x05 * 8 + i, sh)
                 f.put(0x7F0600 + 0x06 * 8 + i, 0xFF)
-            f.put(0x7F0600 + 0x05 * 8 + 7, 0x5B)
-            f.put(0x7F0600 + 0x06 * 8 + 7, 0xFF)
 
-            # $50 explicit DW defaults vs $51 $FF defaults in slots 0, 1, 2, 7
-            for i, sh in enumerate((0x42, 0x43, 0x44)):
+            # $50 explicit DW defaults (all 8 slots 0..7) vs $51 all-$FF defaults
+            for i, sh in enumerate((0x42, 0x43, 0x44, 0x45, 0x2F, 0x30, 0x3F, 0x59)):
                 f.put(0x7F0600 + 0x50 * 8 + i, sh)
                 f.put(0x7F0600 + 0x51 * 8 + i, 0xFF)
-            f.put(0x7F0600 + 0x50 * 8 + 7, 0x59)
-            f.put(0x7F0600 + 0x51 * 8 + 7, 0xFF)
 
-            # $92 explicit SW defaults vs $93 $FF defaults, plus $1E LW <-> $9F SW cross-world
+            # $92 explicit SW defaults vs $93 all-$FF defaults; $1E LW <-> $9F SW cross-world
             for area in (0x92, 0x9F):
-                for i, sh in enumerate((0x3A, 0x3B, 0x3C)):
+                for i, sh in enumerate((0x3A, 0x3B, 0x3C, 0x3D, 0x47, 0x48, 0x3E, 0x5B)):
                     f.put(0x7F0600 + area * 8 + i, sh)
-                f.put(0x7F0600 + area * 8 + 7, 0x5B)
-            for area in (0x1E, 0x93):
-                for i in (0, 1, 2, 7):
-                    f.put(0x7F0600 + area * 8 + i, 0xFF)
+            for i in range(8):
+                f.put(0x7F0600 + 0x93 * 8 + i, 0xFF)
+            # $1E all-$FF resolves aux slots 4/5 to LW defaults ($53/$4D) vs SW $9F ($47/$48) -> mosaic!
+            for i in range(8):
+                f.put(0x7F0600 + 0x1E * 8 + i, 0xFF)
+            # $1F with $FF main slots (0,1,2,7) + matching aux (3..6 = 3D,47,48,3E) vs SW $9F -> smooth!
+            for i in (0, 1, 2, 7):
+                f.put(0x7F0600 + 0x1F * 8 + i, 0xFF)
 
             # $90 genuine custom slot0 ($5E != $3A default) vs $93 ($FF -> $3A) MUST still mosaic
             f.put(0x7F0600 + 0x90 * 8 + 0, 0x5E)
-            f.put(0x7F0600 + 0x90 * 8 + 1, 0xFF)
-            f.put(0x7F0600 + 0x90 * 8 + 2, 0xFF)
-            f.put(0x7F0600 + 0x90 * 8 + 7, 0xFF)
+            for i in range(1, 8):
+                f.put(0x7F0600 + 0x90 * 8 + i, 0xFF)
 
             for old_p, new_p, dbit, didx, expect in (
                 (0x05, 0x06, 0x01, 3, False),
@@ -849,8 +881,10 @@ class SpecialOverworldTransitionsTests(unittest.TestCase):
                 (0x51, 0x50, 0x02, 2, False),
                 (0x92, 0x93, 0x01, 3, False),
                 (0x93, 0x92, 0x02, 2, False),
-                (0x1E, 0x9F, 0x01, 3, False),
-                (0x9F, 0x1E, 0x02, 2, False),
+                (0x1E, 0x9F, 0x01, 3, True),
+                (0x9F, 0x1E, 0x02, 2, True),
+                (0x1F, 0x9F, 0x01, 3, False),
+                (0x9F, 0x1F, 0x02, 2, False),
                 (0x90, 0x93, 0x01, 3, True),
                 (0x93, 0x90, 0x02, 2, True),
             ):
