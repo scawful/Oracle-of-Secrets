@@ -83,7 +83,12 @@ def _parse_blocks(entry: dict[str, Any]) -> list[kit.BlockSpec]:
     return out
 
 
-def _palette_words(pal_key: str) -> tuple[int, ...]:
+def _palette_words(pal_key: str | list[int] | tuple[int, ...]) -> tuple[int, ...]:
+    if isinstance(pal_key, (list, tuple)):
+        words = [int(w) & 0x7FFF for w in pal_key]
+        if len(words) < 16:
+            words.extend([0] * (16 - len(words)))
+        return tuple(words[:16])
     if pal_key not in kit.BUILTIN_PALETTES_BGR555:
         raise ValueError(f"Unknown palette key '{pal_key}'")
     return kit.BUILTIN_PALETTES_BGR555[pal_key]

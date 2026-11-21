@@ -151,6 +151,56 @@ class McDungeonKitGlaciaC1Test(unittest.TestCase):
             self.assertEqual(png_tiles, txt_tiles, f"Roundtrip mismatch on {png_name}")
             self.assertEqual(mck.tiles_to_txt(png_tiles), txt_path.read_text(encoding="utf-8"))
 
+    def test_staged_dungeon_kits_distinct_outer_inner_corners_and_mask_coverage(self) -> None:
+        manifest = json.loads((ROOT / "Data/graphics/yaze_editable_manifest.json").read_text(encoding="utf-8"))
+        by_id = {a["id"]: a for a in manifest["assets"]}
+
+        # Every mask/player form (00..0A) must be present in Yaze editable manifest
+        for mask_id in (
+            "mc_link_sheet",
+            "bunny_link",
+            "deku_link",
+            "zora_link",
+            "wolf_link",
+            "minish_link",
+            "garo_master",
+            "gbc_link",
+            "gbc_dark_link",
+            "moosh",
+            "horse_form",
+            "farore_link",
+        ):
+            self.assertIn(mask_id, by_id, f"Missing mask/player form '{mask_id}' in yaze_editable_manifest.json")
+
+        # Glacia + all 4 Capcom MC staged wall kits must be registered under dungeon_kits with 3BPP indices 0..7
+        for kit_id in (
+            "glacia_droplets_cave",
+            "mc_mine_timber",
+            "mc_sandstone",
+            "mc_deepwood_lava",
+            "mc_earth_boulders",
+        ):
+            self.assertIn(kit_id, by_id, f"Missing dungeon_kit '{kit_id}' in yaze_editable_manifest.json")
+            entry = by_id[kit_id]
+            self.assertEqual(entry.get("category"), "dungeon_kits")
+            self.assertEqual(entry["guardrails"]["allowed_indices"], [0, 1, 2, 3, 4, 5, 6, 7])
+            self.assertTrue((ROOT / entry["yaze_4bpp_bin"]).is_file())
+            self.assertTrue((ROOT / entry["yaze_pal"]).is_file())
+
+        # All 4 staged MC templates must have disjoint outer ($100) and inner ($104) corner tiles
+        for kit_id in ("mc_mine_timber", "mc_sandstone", "mc_deepwood_lava", "mc_earth_boulders"):
+            wpath = ROOT / f"Data/graphics/editable/mc_kits/{kit_id}/{kit_id}.words.json"
+            self.assertTrue(wpath.is_file(), f"Missing {wpath}")
+            classes = json.loads(wpath.read_text(encoding="utf-8"))["classes"]
+            outer_ids = {int(w.lstrip("$"), 16) & 0x3FF for w in classes["100"]}
+            inner_ids = {int(w.lstrip("$"), 16) & 0x3FF for w in classes["104"]}
+            self.assertEqual(len(outer_ids), 16)
+            self.assertEqual(len(inner_ids), 16)
+            self.assertTrue(
+                outer_ids.isdisjoint(inner_ids),
+                f"{kit_id}: outer ($100) and inner ($104) corners must not share tile IDs",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

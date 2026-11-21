@@ -5903,6 +5903,620 @@
         "dma_budget": "1024 B linear 4BPP (1 Yaze page)",
         "strict_gutters": true
       }
+    },
+    {
+      "id": "horse_form",
+      "category": "masks",
+      "label": "Horse Mount Form \u2014 Sparse Dictionary Sheet (7p 13.5 KB 4BPP, Bank $53)",
+      "compiled_4bpp": "Masks/gfx/horse_sparse.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/horse_form/horse_form_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/horse_form/horse_form_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/horse_form/horse_form_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import horse_form --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "horse_combined",
+        "bgr555_words": [
+          0,
+          32767,
+          924,
+          18138,
+          24479,
+          5285,
+          10939,
+          4216,
+          32070,
+          4200,
+          6518,
+          6417,
+          20151,
+          18628,
+          6610,
+          9119
+        ],
+        "label": "Link SP-7[1..8] + Horse SP-3[9..15] (Masks/gfx/horse_palette.bin)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 224,
+        "compiled_bytes": 13824,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Horse Sparse Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Horse Sparse Page 1 (y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Horse Sparse Page 2 (y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Horse Sparse Page 3 (y=96..127)"
+          },
+          {
+            "offset": 8192,
+            "hex": "0x2000",
+            "palette": "primary",
+            "label": "Horse Sparse Page 4 (y=128..159)"
+          },
+          {
+            "offset": 10240,
+            "hex": "0x2800",
+            "palette": "primary",
+            "label": "Horse Sparse Page 5 (y=160..191)"
+          },
+          {
+            "offset": 12288,
+            "hex": "0x3000",
+            "palette": "primary",
+            "label": "Horse Sparse Page 6 (y=192..223)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 13824,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "13824 B sparse horse tile dictionary in Bank $53 (last 16 tiles padded 0)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "glacia_droplets_cave",
+      "category": "dungeon_kits",
+      "label": "D5 Glacia Caves \u2014 MC Temple of Droplets Wall, Door & Crystal Ice Kit (6p 3BPP)",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/glacia_droplets_cave/glacia_droplets_cave_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/glacia_droplets_cave/glacia_droplets_cave_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/glacia_droplets_cave/glacia_droplets_cave_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/glacia_droplets_cave/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/glacia_droplets_cave/doors_row2.pal",
+        "ice": "Data/graphics/editable/mc_kits/glacia_droplets_cave/ice_row7.pal"
+      },
+      "generator_script": "Scripts/Generate/stage_wall_kit.py",
+      "sync_command": "python3 Scripts/Generate/stage_wall_kit.py sync glacia_droplets_cave",
+      "palette_spec": {
+        "primary": "glacia_walls_row5",
+        "bgr555_words": [
+          0,
+          8391,
+          13579,
+          18766,
+          22962,
+          26166,
+          27351,
+          29499,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            8391,
+            18766,
+            24051,
+            27224,
+            30428,
+            31646,
+            32767,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "ice": [
+            0,
+            9380,
+            20872,
+            27083,
+            31342,
+            32498,
+            32633,
+            32766,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "Glacia Caves Row 5 HI Walls + Row 2 HI Marble Doors + Row 7 LO Crystal Ice (3BPP indices 0-7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 192,
+        "compiled_bytes": 12288,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 3 \u2014 Faceted Walls & Trimless Curbs ($0C0-$0FF)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 6 \u2014 Outer/Inner Corners & 45-Deg Diagonals ($180-$1BF)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "doors",
+            "label": "Slot 0 \u2014 MC Doors, Iron Shutters & Keyholes ($000-$03F)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "doors",
+            "label": "Slot 2 \u2014 MC Door Arches & Overlays ($080-$0BF)"
+          },
+          {
+            "offset": 8192,
+            "hex": "0x2000",
+            "palette": "doors",
+            "label": "Slot 5 \u2014 Door Buttresses & Rock Dividers ($140-$17F)"
+          },
+          {
+            "offset": 10240,
+            "hex": "0x2800",
+            "palette": "ice",
+            "label": "Anim $5D \u2014 3-Frame Glossy Crystal Ice ($1BA-$1BD)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 12288,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "6x 3BPP LZ2 dungeon sheets (indices 0..7 only)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "mc_mine_timber",
+      "category": "dungeon_kits",
+      "label": "MC Wall Kit Template: Cave of Flames Mine Timber (md02)",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/mc_mine_timber/mc_mine_timber_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/mc_mine_timber/mc_mine_timber_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/mc_mine_timber/mc_mine_timber_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/mc_mine_timber/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/mc_mine_timber/doors_row2.pal"
+      },
+      "generator_script": "Scripts/Generate/stage_wall_kit.py",
+      "sync_command": "python3 Scripts/Generate/stage_wall_kit.py sync mc_mine_timber",
+      "palette_spec": {
+        "primary": "mc_mine_timber_row5",
+        "bgr555_words": [
+          0,
+          2148,
+          4298,
+          5424,
+          7605,
+          11866,
+          17149,
+          23455,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            3171,
+            6376,
+            11661,
+            15922,
+            21207,
+            26491,
+            31743,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "Muted Terracotta Earth Ramp (Row 5 HI, 3BPP indices 0-7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 96,
+        "compiled_bytes": 6144,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 3 \u2014 Straight Walls (N/S/W) & Seamless 45-Deg Diagonals ($0C0-$0FF)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 6 \u2014 Outer Corners ($180-$1A3) & Inner Corners ($188-$1AB)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "doors",
+            "label": "Door Stencil \u2014 Literal Capcom Open & Key Doors (cols 0-5 & 8-13)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 6144,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "3x 3BPP staged dungeon template pages (indices 0..7 only)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "mc_sandstone",
+      "category": "dungeon_kits",
+      "label": "MC Wall Kit Template: Wind Ruins Sandstone (md03)",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/mc_sandstone/mc_sandstone_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/mc_sandstone/mc_sandstone_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/mc_sandstone/mc_sandstone_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/mc_sandstone/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/mc_sandstone/doors_row2.pal"
+      },
+      "generator_script": "Scripts/Generate/stage_wall_kit.py",
+      "sync_command": "python3 Scripts/Generate/stage_wall_kit.py sync mc_sandstone",
+      "palette_spec": {
+        "primary": "mc_sandstone_row5",
+        "bgr555_words": [
+          0,
+          2148,
+          3307,
+          4465,
+          6679,
+          10939,
+          16190,
+          23487,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            3171,
+            6376,
+            11661,
+            15922,
+            21207,
+            26491,
+            31743,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "Golden Sun-Sandstone Ramp (Row 5 HI, 3BPP indices 0-7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 96,
+        "compiled_bytes": 6144,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 3 \u2014 Straight Walls (N/S/W) & Seamless 45-Deg Diagonals ($0C0-$0FF)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 6 \u2014 Outer Corners ($180-$1A3) & Inner Corners ($188-$1AB)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "doors",
+            "label": "Door Stencil \u2014 Literal Capcom Open & Key Doors (cols 0-5 & 8-13)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 6144,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "3x 3BPP staged dungeon template pages (indices 0..7 only)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "mc_deepwood_lava",
+      "category": "dungeon_kits",
+      "label": "MC Wall Kit Template: Hewn Temple Stone (md01)",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/mc_deepwood_lava/mc_deepwood_lava_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/mc_deepwood_lava/mc_deepwood_lava_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/mc_deepwood_lava/mc_deepwood_lava_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/mc_deepwood_lava/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/mc_deepwood_lava/doors_row2.pal"
+      },
+      "generator_script": "Scripts/Generate/stage_wall_kit.py",
+      "sync_command": "python3 Scripts/Generate/stage_wall_kit.py sync mc_deepwood_lava",
+      "palette_spec": {
+        "primary": "mc_deepwood_lava_row5",
+        "bgr555_words": [
+          0,
+          3171,
+          5320,
+          7469,
+          9650,
+          13911,
+          19195,
+          25502,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            3171,
+            6376,
+            11661,
+            15922,
+            21207,
+            26491,
+            31743,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "Burnt Sienna Hewn Stone Ramp (Row 5 HI, 3BPP indices 0-7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 96,
+        "compiled_bytes": 6144,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 3 \u2014 Straight Walls (N/S/W) & Seamless 45-Deg Diagonals ($0C0-$0FF)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 6 \u2014 Outer Corners ($180-$1A3) & Inner Corners ($188-$1AB)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "doors",
+            "label": "Door Stencil \u2014 Literal Capcom Open & Key Doors (cols 0-5 & 8-13)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 6144,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "3x 3BPP staged dungeon template pages (indices 0..7 only)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "mc_earth_boulders",
+      "category": "dungeon_kits",
+      "label": "MC Wall Kit Template: Natural Earth Boulders (MinishCave2)",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/mc_earth_boulders/mc_earth_boulders_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/mc_earth_boulders/mc_earth_boulders_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/mc_earth_boulders/mc_earth_boulders_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/mc_earth_boulders/walls_row5.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/stage_wall_kit.py",
+      "sync_command": "python3 Scripts/Generate/stage_wall_kit.py sync mc_earth_boulders",
+      "palette_spec": {
+        "primary": "mc_earth_boulders_row5",
+        "bgr555_words": [
+          0,
+          2115,
+          4297,
+          6446,
+          8627,
+          11831,
+          17115,
+          22398,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {},
+        "label": "Rich Walnut-Umber Cave Ramp (Row 5 HI, 3BPP indices 0-7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 64,
+        "compiled_bytes": 4096,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 3 \u2014 Straight Walls (N/S/W) & Seamless 45-Deg Diagonals ($0C0-$0FF)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 6 \u2014 Outer Corners ($180-$1A3) & Inner Corners ($188-$1AB)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 4096,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "2x 3BPP staged dungeon template pages (indices 0..7 only)",
+        "strict_gutters": true
+      }
     }
   ]
 }
