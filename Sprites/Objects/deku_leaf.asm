@@ -131,6 +131,7 @@ Sprite_DekuLeaf_Main:
           LDA.b $F6 : BPL .stay_burrowed
           .manual_unburrow
           JSR DekuLeaf_ClearBurrowHide
+          JSR DekuLeaf_CancelGrabRace
           PHX
           LDA.b #$21 : JSL SpriteSFX_QueueSFX2WithPan
           PLX
@@ -151,6 +152,7 @@ Sprite_DekuLeaf_Main:
         ; Pressing A ($F6 bit 7) burrows inside and closes the coiled bud.
         LDA.b $F6 : BPL .done_on
           LDA.b $4B : CMP.b #$0C : BEQ .done_on
+            JSR DekuLeaf_CancelGrabRace
             LDA.b #$0C : STA.b $4B
             LDA.b #$01 : STA.w SprMiscE, X
             REP #$20
@@ -235,11 +237,16 @@ Sprite_DekuLeaf_Main:
 }
 
 ; Returns Carry SET when Link is calm & grounded (eligible to burrow inside Coiled Bud):
-;   $5D == 0 (normal), $4D == 0 (no recoil/hop/pit), $0C4E == 0 (no mask transform),
+;   $4D == 0 (no recoil/hop/pit), $0C4E == 0 (no mask transform),
+;   $5D == 0 (or $5D == $11 same-frame Grab race on fresh A-press $F6 bit 7),
 ;   and grounded ($24 == 0 or $24 >= $F0 [$FF ground sentinel]).
 DekuLeaf_CanBurrow:
 {
-  LDA.b $5D : ORA.b $4D : ORA.w $0C4E : BNE .no
+  LDA.b $4D : ORA.w $0C4E : BNE .no
+  LDA.b $5D : BEQ .check_ground
+  CMP.b #$11 : BNE .no
+    LDA.b $F6 : BPL .no
+  .check_ground
   LDA.b $24 : BEQ .yes
   CMP.b #$F0 : BCS .yes
   .no
@@ -247,6 +254,20 @@ DekuLeaf_CanBurrow:
   RTS
   .yes
   SEC
+  RTS
+}
+
+; Cancels same-frame Player_Main Grab/Dash ($5D=$11) started on A-press before
+; Sprite_DekuLeaf_Main could handle A-burrow/unburrow.
+DekuLeaf_CancelGrabRace:
+{
+  LDA.b $5D : CMP.b #$11 : BNE .done
+    STZ.b $5D
+    STZ.b $5E
+    STZ.w $0372
+    STZ.w $0374
+    LDA.b #$01 : TRB.b $50
+  .done
   RTS
 }
 
