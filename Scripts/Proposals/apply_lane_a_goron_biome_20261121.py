@@ -145,6 +145,17 @@ def audit_dungeon_rooms(rom: bytes) -> dict[str, Any]:
     shrine_blk_all = [r for r, _ in by_blk.get(0x0D, [])]
     caves_blk_all = by_blk.get(0x06, [])
 
+    wp = json.loads((ROOT / "Dungeons/Data/wall_profiles/wall_profiles.json").read_text())
+    abyss_rooms: set[int] = set(ABYSS_VOLCANIC_EXCLUDED)
+    for grp in wp.get("groups", []):
+        if "abyss" in grp.get("name", "").lower():
+            for r_hex in grp.get("rooms", []):
+                abyss_rooms.add(int(r_hex, 16))
+    # Ensure ZERO Abyss rooms appear in any Lane A D6, Shrine, Goron Cave, or Desert Ruins list
+    lane_a_rooms = set(D6_ROOMS) | set(SHRINE_ROOMS) | set(GORON_CAVE_SCOPED_ROOMS)
+    overlap = lane_a_rooms & abyss_rooms
+    assert not overlap, f"Lane A must NEVER touch Eon Abyss rooms: {[hex(r) for r in sorted(overlap)]}"
+
     assert d6_actual == D6_ROOMS, f"D6 room census mismatch: {d6_actual}"
     for sr in SHRINE_ROOMS:
         assert sr in shrine_blk_all, f"Shrine room 0x{sr:03X} missing from Blk $0D"
@@ -161,9 +172,11 @@ def audit_dungeon_rooms(rom: bytes) -> dict[str, Any]:
         "d6_rooms": [f"0x{r:03X}" for r in D6_ROOMS],
         "shrine_blk0D_total": len(shrine_blk_all),
         "shrine_scoped_rooms": [f"0x{r:03X}" for r in SHRINE_ROOMS],
-        "abyss_volcanic_excluded": [f"0x{r:03X}" for r in ABYSS_VOLCANIC_EXCLUDED],
+        "abyss_volcanic_excluded": [f"0x{r:03X}" for r in sorted(abyss_rooms)],
         "goron_caves_blk06_total": len(caves_blk_all),
         "goron_caves_scoped": [f"0x{r:03X}" for r in GORON_CAVE_SCOPED_ROOMS],
+        "zero_abyss_rooms_verified": True,
+        "interior_world_scope": "Light World Kalyxo & Special Overworld ONLY (ZERO Eon Abyss rooms)",
     }
 
 
@@ -189,10 +202,11 @@ def verify_staged_kits_and_refs() -> dict[str, Any]:
             "d6_mc_mine_timber": {"row": "0x19", "palette": "0x1A", "rooms": len(D6_ROOMS)},
             "shrine_mc_deepwood_lava": {"row": "0x1A", "palette": "0x22", "rooms": len(SHRINE_ROOMS)},
             "goron_caves_mc_earth_boulders": {
+                "scope": "Light World Kalyxo ONLY (ZERO Eon Abyss rooms)",
                 "hook": "Bank $64 AbyssGbc_RemapBg room filter",
                 "rooms": [f"0x{r:03X}" for r in GORON_CAVE_SCOPED_ROOMS],
             },
-            "sandstone_reserve": "mc_sandstone (Bank $64 staged stream; WallSel KIT_SHEETS left = 0)",
+            "sandstone_reserve": "mc_sandstone (Light World Desert Ruins & Special Overworld ONLY, ZERO Eon Abyss; Bank $64 staged stream)",
         },
         "has_kit_sheets_free_0_note": "KIT_SHEETS = []" in gen_wp or "KIT_SHEETS" in gen_wp,
         "mc_reference_pngs_present": mc_refs,
@@ -227,8 +241,8 @@ def build_staging_plan(rom: bytes) -> dict[str, Any]:
         "dungeon_audit": dun_audit,
         "mc_kits_and_wallsel": kits_audit,
         "option_d1_notes": (
-            "$35 east waterfall gorge bridge -> mid-bridge mosaic -> pure Mt. Crenel "
-            "red sandstone cliffs (no OW $36 top-left grass) -> Amphitheater Goron "
+            "$35 east bridge extends across cliff gap -> mid-bridge mosaic -> pure Mt. Crenel "
+            "red sandstone cliffs (ZERO OW $36 top-left grass, no plunge pool) -> Amphitheater Goron "
             "Village -> D6 mines -> SW $B0 obsidian lava-vent rift -> Shrine of Power."
         ),
     }

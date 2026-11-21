@@ -627,6 +627,9 @@ class GoronVillagerCastTests(unittest.TestCase):
         self.assertIn("mc_deepwood_lava", kits_summary["kits"])
         self.assertIn("mc_earth_boulders", kits_summary["kits"])
         self.assertIn("mc_sandstone", kits_summary["kits"])
+        self.assertEqual(set(proposal.GORON_CAVE_SCOPED_ROOMS) & set(proposal.ABYSS_VOLCANIC_EXCLUDED), set())
+        self.assertEqual(set(proposal.SHRINE_ROOMS) & set(proposal.ABYSS_VOLCANIC_EXCLUDED), set())
+        self.assertEqual(set(proposal.D6_ROOMS) & set(proposal.ABYSS_VOLCANIC_EXCLUDED), set())
 
     def test_ai_facing_idle_bob_and_solicited_dialogue(self):
         h = self.make_h()
