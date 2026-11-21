@@ -38,6 +38,70 @@ class WallKitMaskSchemaTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'disagree'):
             profiles.room_object_table(data,[0xDB])
 
+    def test_compiled_d4_state_room_floor_chars(self):
+        data = bytearray(0x300000)
+        data[0x8745:0x8751] = bytes.fromhex('22 00 80 50 EA EA EA EA EA EA EA EA')
+        prefix = bytes.fromhex('AF A0 00 7E C9 25 00 F0 17 C9 26 00 F0 3A C9 37 00 F0 59')
+        fallback = bytes.fromhex('BF 01 80 1F 85 B8 BF 00 80 1F 85 B7 6B')
+
+        def ptr_load(snes_addr: int) -> bytes:
+            lo = snes_addr & 0xFF
+            mid = (snes_addr >> 8) & 0xFF
+            bank = (snes_addr >> 16) & 0xFF
+            return bytes([0xC2, 0x20, 0xA9, mid, bank, 0x85, 0xB8, 0xA9, lo, mid, 0x85, 0xB7, 0x6B])
+
+        ptrs = {
+            "25_high": 0x2A8000,
+            "25_low": 0x2A8010,
+            "26_high": 0x2A8020,
+            "26_low": 0x2A8030,
+            "37_open": 0x2A8040,
+            "37_closed": 0x2A8050,
+            "other": 0x2A8060,
+        }
+        disp = (
+            prefix
+            + fallback
+            + bytes.fromhex('E2 20 64 AD AF 11 F4 7E 29 04 F0 0D')
+            + ptr_load(ptrs["25_high"])
+            + bytes.fromhex('64 AD')
+            + ptr_load(ptrs["25_low"])
+            + bytes.fromhex('E2 20 AF 11 F4 7E 29 04 F0 0D')
+            + ptr_load(ptrs["26_high"])
+            + ptr_load(ptrs["26_low"])
+            + bytes.fromhex('E2 20 AF 11 F4 7E 29 10 D0 0D')
+            + ptr_load(ptrs["37_open"])
+            + bytes.fromhex('C2 20 4C 13 80')
+        )
+        data[0x280000:0x280000 + len(disp)] = disp
+        t_pc = profiles.snes_pc(0x1F8000)
+        data[t_pc + 3 * 0x37:t_pc + 3 * 0x37 + 3] = ptrs["37_closed"].to_bytes(3, "little")
+        data[t_pc + 3 * 0x06:t_pc + 3 * 0x06 + 3] = ptrs["other"].to_bytes(3, "little")
+
+        for key, floor_byte in (
+            ("25_high", 0x01),
+            ("25_low", 0x23),
+            ("26_high", 0x01),
+            ("26_low", 0x01),
+            ("37_open", 0x01),
+            ("37_closed", 0x01),
+            ("other", 0x01),
+        ):
+            data[profiles.snes_pc(ptrs[key])] = floor_byte
+        for f, ch in ((0, 0x100), (1, 0x101), (2, 0x0C8), (3, 0x0D5)):
+            for k in range(8):
+                word = ch.to_bytes(2, "little")
+                off = profiles.OBJ_TABLE_PC + f * 16 + 2 * k
+                data[off:off + 2] = word
+
+        table, states = profiles._d4_state_room_pointers(data)
+        self.assertEqual(table, 0x1F8000)
+        self.assertEqual(states[0x25], [ptrs["25_high"], ptrs["25_low"]])
+        self.assertEqual(states[0x26], [ptrs["26_high"], ptrs["26_low"]])
+        self.assertEqual(states[0x37], [ptrs["37_open"], ptrs["37_closed"]])
+        self.assertEqual(profiles.floor_chars(data, [0x06, 0x26, 0x37]), {0x100, 0x101})
+        self.assertEqual(profiles.floor_chars(data, [0x25]), {0x0C8, 0x0D5, 0x100, 0x101})
+
     def test_final_glyph_guard_rejects_floor_door_animation_and_unowned_changes(self):
         import sheet_table
         for char,protected_floor,owned,ok in ((0x180,set(),True,True),

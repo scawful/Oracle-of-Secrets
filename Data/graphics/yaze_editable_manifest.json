@@ -6517,6 +6517,72 @@
         "dma_budget": "2x 3BPP staged dungeon template pages (indices 0..7 only)",
         "strict_gutters": true
       }
+    },
+    {
+      "id": "d4_zora_dark_v10",
+      "category": "dungeon_kits",
+      "label": "D4 Zora Temple Dark completion-v10 Slot-3 Walls ($0C0-$0FF, Pal $1A Row 4 HI)",
+      "compiled_4bpp": "Data/graphics/editable/d4_zora_dark_v10/d4_zora_dark_v10_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/d4_zora_dark_v10/d4_zora_dark_v10_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/d4_zora_dark_v10/d4_zora_dark_v10_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/d4_zora_dark_v10/walls_row4.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/gen_wall_profiles.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --asset d4_zora_dark_v10",
+      "palette_spec": {
+        "primary": "zora_dark_v10_row4",
+        "bgr555_words": [
+          0,
+          2180,
+          7301,
+          10503,
+          12648,
+          14794,
+          15885,
+          19023,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {},
+        "label": "D4 Zora Dark v10 Row 4 HI (Pal $1A indices 0-7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 3 \u2014 D4 Zora Dark v10 Walls, Lower Rims ($0D2/$0D6) & Diagonals ($0C1/$0C8/$0D4/$0D5)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "1x 3BPP LZ2 dungeon sheet (indices 0..7 only)",
+        "strict_gutters": true
+      }
     }
   ]
 }

@@ -195,6 +195,55 @@ def room_object_table(data: bytes, rooms: list[int]) -> int:
     return table
 
 
+def _d4_state_room_pointers(data: bytes) -> tuple[int, dict[int, list[int]]]:
+    """Decode D4Water_SelectObjects ($50:8000) to inspect all water-state room pointers."""
+    hook, disp = snes_pc(0x018745), snes_pc(0x508000)
+    prefix = bytes.fromhex("AF A0 00 7E C9 25 00 F0 17 C9 26 00 F0 3A C9 37 00 F0 59")
+    if (
+        len(data) < disp + 128
+        or data[hook:hook + 12] != bytes.fromhex("22 00 80 50 EA EA EA EA EA EA EA EA")
+        or data[disp:disp + len(prefix)] != prefix
+    ):
+        raise ValueError("kit floor ownership requires D4 state-specific room inspection")
+    fb = data[disp + len(prefix):disp + len(prefix) + 13]
+    if len(fb) != 13 or fb[0] != 0xBF or fb[4:7] != bytes.fromhex("85 B8 BF") or fb[10:] != bytes.fromhex("85 B7 6B"):
+        raise ValueError("unsupported compiled D4 fallback")
+    table = int.from_bytes(fb[7:10], "little")
+    if int.from_bytes(fb[1:4], "little") != table + 1:
+        raise ValueError("compiled D4 fallback pointer operands disagree")
+
+    def decode_ptr_load(pos: int) -> int:
+        # REP #$20; LDA.w #ptr>>8; STA.b $B8; LDA.w #ptr; STA.b $B7; RTL
+        b = data[pos:pos + 13]
+        if (
+            len(b) != 13
+            or b[0:3] != bytes.fromhex("C2 20 A9")
+            or b[5:8] != bytes.fromhex("85 B8 A9")
+            or b[10:13] != bytes.fromhex("85 B7 6B")
+            or b[3] != b[9]
+        ):
+            raise ValueError("kit floor ownership requires D4 state-specific room inspection")
+        return (b[4] << 16) | (b[3] << 8) | b[8]
+
+    dam, res, spill = disp + 32, disp + 72, disp + 108
+    if (
+        data[dam:dam + 12] != bytes.fromhex("E2 20 64 AD AF 11 F4 7E 29 04 F0 0D")
+        or data[dam + 25:dam + 27] != bytes.fromhex("64 AD")
+        or data[res:res + 10] != bytes.fromhex("E2 20 AF 11 F4 7E 29 04 F0 0D")
+        or data[spill:spill + 10] != bytes.fromhex("E2 20 AF 11 F4 7E 29 10 D0 0D")
+        or data[spill + 23:spill + 28] != bytes.fromhex("C2 20 4C 13 80")
+    ):
+        raise ValueError("kit floor ownership requires D4 state-specific room inspection")
+
+    orig_37_p = snes_pc(table + 3 * 0x37)
+    orig_37 = int.from_bytes(data[orig_37_p:orig_37_p + 3], "little")
+    return table, {
+        0x25: [decode_ptr_load(dam + 12), decode_ptr_load(dam + 27)],
+        0x26: [decode_ptr_load(res + 10), decode_ptr_load(res + 23)],
+        0x37: [decode_ptr_load(spill + 10), orig_37],
+    }
+
+
 def floor_chars(base: bytes, rooms: list[int]) -> set[int]:
     """Chars of the two floor fills (RoomDraw_DrawFloors) of each room.
 
@@ -202,14 +251,25 @@ def floor_chars(base: bytes, rooms: list[int]) -> set[int]:
     (low nibble, BG1); each draws the 8 words at RoomDrawObjectData + nibble*16.
     z3ed object traces do not include these fills.
     """
-    table = room_object_table(base, rooms)
+    state_ptrs: dict[int, list[int]] = {}
+    try:
+        table = room_object_table(base, rooms)
+    except ValueError as exc:
+        if "D4 state-specific" not in str(exc):
+            raise
+        table, state_ptrs = _d4_state_room_pointers(base)
     out = set()
     for r in rooms:
-        p = snes_pc(table + 3 * r)
-        b = base[snes_pc(int.from_bytes(base[p:p + 3], "little"))]
-        for f in (b >> 4, b & 0xF):
-            for k in range(8):
-                out.add(rom_word(base, OBJ_TABLE_PC + f * 16 + 2 * k) & 0x3FF)
+        if r in state_ptrs:
+            ptrs = state_ptrs[r]
+        else:
+            p = snes_pc(table + 3 * r)
+            ptrs = [int.from_bytes(base[p:p + 3], "little")]
+        for ptr_val in ptrs:
+            b = base[snes_pc(ptr_val)]
+            for f in (b >> 4, b & 0xF):
+                for k in range(8):
+                    out.add(rom_word(base, OBJ_TABLE_PC + f * 16 + 2 * k) & 0x3FF)
     return out
 
 
@@ -541,14 +601,18 @@ def load_kits() -> list[dict]:
             raise SystemExit(f"{f.name}: only routed/partial kits may claim a row or palette")
         slots_seen = set()
         for s in sheets:
-            sid, slot = hx(s["sheet"]), int(s["slot"])
-            if sid not in KIT_SHEETS:
-                raise SystemExit(f"{f.name}: sheet ${sid:02X} is not an available wall-kit row ($F3-$FE excluding Sky $F5)")
-            if sid in sheets_seen:
-                raise SystemExit(f"{f.name}: sheet ${sid:02X} is also used by {sheets_seen[sid]}")
+            sid, slot = hx(s.get("sheet")), int(s["slot"])
+            remap_from = hx(s.get("remap_from"))
+            if sid is not None:
+                if sid not in KIT_SHEETS:
+                    raise SystemExit(f"{f.name}: sheet ${sid:02X} is not an available wall-kit row ($F3-$FE excluding Sky $F5)")
+                if sid in sheets_seen:
+                    raise SystemExit(f"{f.name}: sheet ${sid:02X} is also used by {sheets_seen[sid]}")
+                sheets_seen[sid] = name
+            elif remap_from is None or row is None or remap_from != hx(s.get("copy_of")):
+                raise SystemExit(f"{f.name}: sheet slot {slot} needs either a KIT_SHEETS id or remap_from == copy_of on a private_row")
             if not 3 <= slot <= 6 or slot in slots_seen:
                 raise SystemExit(f"{f.name}: sheet slot must be a unique 3-6")
-            sheets_seen[sid] = name
             slots_seen.add(slot)
             high = [hx(c) for c in s.get("high_palette_chars", [])]
             if high and (slot != 6 or any(c < 0x180 or c >= 0x1B0 for c in high)):
@@ -884,7 +948,12 @@ def render_kits() -> str:
             vals = []
             for i in range(4):
                 s = sheets.get(3 + i)
-                vals.append(f"${hx(s['sheet']):02X}" if s else f"read1(${src_a + i:06X})")
+                if s is None:
+                    vals.append(f"read1(${src_a + i:06X})")
+                elif s.get("sheet") is not None:
+                    vals.append(f"${hx(s['sheet']):02X}")
+                else:
+                    vals.append(f"${hx(s['remap_from']):02X}")
             E("  db " + ", ".join(vals))
             E("pullpc")
         if k.get("palette"):
@@ -913,12 +982,35 @@ def render_kits() -> str:
           "\"gfx sheet arrays moved\"")
         E("pushpc")
         E(f"org ${KIT_SHEET_ORG:06X}")
+        remaps = []
         for k, s in all_sheets:
-            E(f"WallSel_KitSheet_{hx(s['sheet']):02X}:  ; {k['kit']} slot {s['slot']}")
+            sid = hx(s.get("sheet"))
+            label = f"WallSel_KitSheet_{sid:02X}" if sid is not None else f"WallSel_KitRemap_{k['kit']}_slot{int(s['slot'])}"
+            E(f"{label}:  ; {k['kit']} slot {s['slot']}")
             E(f"  incbin \"Dungeons/Data/kits/{stream_name(k, s)}\"")
+            if sid is None:
+                remaps.append((k, s, label))
+        E("; ---- kit-row sheet remaps inside Bank $45 (preserves global $DF-$FE budget) ----")
+        E("WallSel_RemapBg:")
+        if remaps:
+            E("  LDA.l $7E001B : BEQ .done")
+            E("  LDA.l $7E0AA2")
+            for idx, (k, s, label) in enumerate(remaps):
+                rf = hx(s["remap_from"])
+                E(f"  CMP.b #${k['_row']:02X} : BNE .next_{idx}")
+                E(f"  CPX.w #${rf:04X} : BNE .next_{idx}")
+                E(f"  LDA.b #{label}&$FF : STA.b $C8")
+                E(f"  LDA.b #({label}>>8)&$FF : STA.b $C9")
+                E(f"  LDA.b #({label}>>16)&$FF : STA.b $CA")
+                E("  RTL")
+                E(f".next_{idx}")
+        E(".done")
+        E("  RTL")
         E(f"assert pc() <= ${KIT_SHEET_END:06X}, \"kit sheet streams exceeded ${KIT_SHEET_ORG:06X}-${KIT_SHEET_END - 1:06X}\"")
         for k, s in all_sheets:
-            sid = hx(s["sheet"])
+            sid = hx(s.get("sheet"))
+            if sid is None:
+                continue
             E(f"assert ${sid:02X} < !GfxSheet_Rows, \"kit sheet ${sid:02X} is past the sheet table\"")
             for arr, shift in ((0x23FD00, 16), (0x23FE00, 8), (0x23FF00, 0)):
                 E(f"org ${arr + sid:06X} ; @hook module=Dungeons kind=data protected_size=1")
@@ -1015,6 +1107,7 @@ def verify_palette_ownership(data: bytes) -> dict:
 
 def verify_kit_glyph_ownership(data: bytes) -> dict:
     """Preserve native floors/animation and protect doors in the new mask slot."""
+    import lz2
     from sheet_table import decomp, ptr
     doors = door_chars(data)
     sheets_checked = 0
@@ -1023,13 +1116,27 @@ def verify_kit_glyph_ownership(data: bytes) -> dict:
         protected = floor_chars(data, rooms) | set(range(0x1B0, 0x1D0))
         owned = set(kit["_cmap"].values()) | {hx(c) for c in kit.get("in_place", [])}
         for sheet in kit.get("sheets", []):
-            sid, source, slot = hx(sheet["sheet"]), hx(sheet["copy_of"]), sheet["slot"]
-            actual = bytes(decomp(data, ptr(data, sid))[0])
+            sid, source, slot = hx(sheet.get("sheet")), hx(sheet["copy_of"]), sheet["slot"]
+            if sid is not None:
+                actual = bytes(decomp(data, ptr(data, sid))[0])
+                tag = f"sheet ${sid:02X}"
+            else:
+                rf = hx(sheet["remap_from"])
+                row = kit["_row"]
+                aa2_byte = data[snes_pc(AA2_ROWS) + row * 4 + (slot - 3)]
+                if aa2_byte != rf:
+                    raise ValueError(f"kit {kit['kit']} row ${row:02X} slot {slot} is ${aa2_byte:02X} != remap_from ${rf:02X}")
+                comp = (KITS_DIR / stream_name(kit, sheet)).read_bytes()
+                region = data[snes_pc(KIT_SHEET_ORG):snes_pc(KIT_SHEET_END)]
+                if comp not in region:
+                    raise ValueError(f"kit {kit['kit']} remap stream {stream_name(kit, sheet)} not in compiled bank $45")
+                actual = bytes(lz2.decompress(comp)[0])
+                tag = f"remap row ${row:02X} slot {slot} (${rf:02X})"
             original = bytes(decomp(data, ptr(data, source))[0])
             if len(actual) != 1536 or len(original) != 1536:
-                raise ValueError(f"kit {kit['kit']} sheet ${sid:02X} is not 3bpp")
+                raise ValueError(f"kit {kit['kit']} {tag} is not 3bpp")
             if hashlib.sha256(actual).hexdigest() != sheet["decoded_sha256"]:
-                raise ValueError(f"kit {kit['kit']} sheet ${sid:02X} differs from source")
+                raise ValueError(f"kit {kit['kit']} {tag} differs from source")
             high = {hx(c) for c in sheet.get("high_palette_chars", [])}
             for tile in range(64):
                 char = slot * 64 + tile

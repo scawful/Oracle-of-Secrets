@@ -8,6 +8,7 @@
 ; profile 5 abyss_gbc_ee_p3: 42 classes, source ROM 78f4fa69, base 78f4fa69
 ; profile 6 abyss_gbc_ec_p5: 42 classes, source ROM 78f4fa69, base 78f4fa69
 ; profile 7 abyss_gbc_ec_p3: 42 classes, source ROM 78f4fa69, base 78f4fa69
+; profile 8 d4_zora_dark: 24 classes, source ROM 9ec76573, base 0812365e, kit zora_dark_v10
 ; group d1 -> d1_grotto_floor: 009 00A 00B 019 01A 01B 02A 02B 031 03A 03B 04A 04B 05A 05B 06A
 ; group d1_shrine23_extra -> d1_grotto_floor: 007 017 032 033 043 053 063
 ; group glacia_estate -> glacia_frozen_timber: 0DB 0CB 0BB 0BC 0BD 0AD 0AC 0CC
@@ -23,8 +24,9 @@
 ; group abyss_gbc_shared_houses -> abyss_gbc_ec_p5: 102 107
 ; group abyss_gbc_shared_fortune -> abyss_gbc_ee_p3: 122
 ; group abyss_gbc_shared_caves -> abyss_gbc_ee_p5: 10E 114 11E 124
+; group d4_zora -> d4_zora_dark: 006 016 018 025 026 027 028 034 035 036 037 038 044 045 046 10B
 !WALLSEL_CLASS_COUNT = 42
-!WALLSEL_PROFILE_COUNT = 7
+!WALLSEL_PROFILE_COUNT = 8
 
 ; class index per subtype-1 object ($FF = vanilla). Indexed by obj.
 WallSel_Sub1Class:
@@ -51,11 +53,11 @@ WallSel_Sub2Class:  ; indexed by obj-$100
   db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
 ; profile per room ID ($A0), 0 = none
 WallSel_RoomProfile:
-  db $00, $00, $04, $00, $04, $04, $00, $01, $00, $01, $01, $01, $04, $06, $00, $06
-  db $00, $00, $00, $04, $04, $04, $00, $01, $00, $01, $01, $01, $04, $07, $00, $00
-  db $00, $00, $00, $04, $04, $00, $00, $00, $00, $00, $01, $01, $00, $05, $00, $00
-  db $00, $01, $01, $01, $00, $00, $00, $00, $00, $00, $01, $01, $00, $05, $00, $00
-  db $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $01, $01, $04, $04, $00, $00
+  db $00, $00, $04, $00, $04, $04, $08, $01, $00, $01, $01, $01, $04, $06, $00, $06
+  db $00, $00, $00, $04, $04, $04, $08, $01, $08, $01, $01, $01, $04, $07, $00, $00
+  db $00, $00, $00, $04, $04, $08, $08, $08, $08, $00, $01, $01, $00, $05, $00, $00
+  db $00, $01, $01, $01, $08, $08, $08, $08, $08, $00, $01, $01, $00, $05, $00, $00
+  db $00, $00, $00, $01, $08, $08, $08, $00, $00, $00, $01, $01, $04, $04, $00, $00
   db $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $01, $01, $04, $04, $00, $00
   db $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $01, $04, $04, $04, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $04, $04, $04, $00, $00
@@ -67,7 +69,7 @@ WallSel_RoomProfile:
   db $04, $04, $04, $00, $00, $00, $00, $00, $00, $00, $00, $02, $03, $03, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
   db $00, $00, $00, $00, $06, $06, $04, $00, $00, $00, $00, $00, $00, $00, $00, $00
-  db $06, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $06, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $08, $00, $00, $00, $00
   db $06, $00, $04, $00, $00, $00, $05, $04, $00, $00, $00, $00, $06, $00, $00, $00
   db $00, $00, $00, $04, $00, $04, $00, $00
 ; Abyss-only ($7EF3CA == $40) shared-room bindings: (dw room, db profile), $FFFF end.
@@ -83,7 +85,7 @@ WallSel_AbyssOnlyRooms:
   dw $0124 : db $04
   dw $FFFF
 WallSel_ProfileBase:  ; (profile-1)*CLASS_COUNT*2
-  dw $0000, $0054, $00A8, $00FC, $0150, $01A4, $01F8
+  dw $0000, $0054, $00A8, $00FC, $0150, $01A4, $01F8, $024C
 WallSel_SlotSrc:  ; byte offset of LAST word in WallSel_Data, $FFFF = vanilla
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
@@ -114,7 +116,11 @@ WallSel_SlotSrc:  ; byte offset of LAST word in WallSel_Data, $FFFF = vanilla
   dw $060E, $0626, $063E, $0656, $063E, $0656, $0E6E, $0E8E, $0EAE, $0ECE
   dw $0EEE, $0F0E, $0F2E, $0F4E, $0F6E, $0F8E, $0FAE, $0FCE, $0FEE, $100E
   dw $102E, $104E, $1058, $1062, $106C, $1076, $1058, $1062, $106C, $1076
-  dw $1058, $1062, $106C, $1076
+  dw $1058, $1062, $106C, $1076, $1086, $1096, $10A6, $10B6, $10C6, $10D6
+  dw $10E6, $10F6, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $1116, $1136
+  dw $1156, $1176, $FFFF, $FFFF, $FFFF, $FFFF, $1196, $11B6, $11D6, $11F6
+  dw $1216, $1236, $1256, $1276, $FFFF, $FFFF, $FFFF, $FFFF, $1280, $128A
+  dw $1294, $129E, $FFFF, $FFFF, $FFFF, $FFFF
 WallSel_SlotLen:  ; span bytes - 2
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
@@ -145,8 +151,12 @@ WallSel_SlotLen:  ; span bytes - 2
   dw $0016, $0016, $0016, $0016, $0016, $0016, $001E, $001E, $001E, $001E
   dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
   dw $001E, $001E, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008
-WallSel_Data:  ; 2108 words
+  dw $0008, $0008, $0008, $0008, $000E, $000E, $000E, $000E, $000E, $000E
+  dw $000E, $000E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $001E, $001E
+  dw $001E, $001E, $FFFF, $FFFF, $FFFF, $FFFF, $001E, $001E, $001E, $001E
+  dw $001E, $001E, $001E, $001E, $FFFF, $FFFF, $FFFF, $FFFF, $0008, $0008
+  dw $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF
+WallSel_Data:  ; 2384 words
   dw $54D2, $14D3, $D4D4, $10AD, $54D2, $14D5, $54D6, $90AD
   dw $50AD, $94D4, $54D3, $14D2, $D0AD, $14D6, $54D5, $14D2
   dw $D4C1, $14CB, $D4C7, $10AC, $94C1, $14C8, $94CA, $50AC
@@ -410,7 +420,41 @@ WallSel_Data:  ; 2108 words
   dw $0CEC, $8870, $C857, $4844, $0CED, $8870, $8860, $C856
   dw $0880, $0881, $089A, $089B, $0CFD, $0CFD, $889B, $889A
   dw $8881, $8880, $4880, $4881, $489A, $489B, $0CFD, $0CFD
-  dw $C89B, $C89A, $C881, $C880
+  dw $C89B, $C89A, $C881, $C880, $0892, $0898, $08A4, $0CAD
+  dw $0892, $0899, $08A5, $8CAD, $4CAD, $48A4, $4898, $4892
+  dw $CCAD, $48A5, $4899, $4892, $0890, $0896, $08A2, $0CAC
+  dw $4890, $0897, $08A3, $4CAC, $8CAC, $88A2, $8896, $C890
+  dw $CCAC, $88A3, $8897, $8890, $10D6, $1098, $10A4, $90AD
+  dw $10D6, $1099, $10A5, $10AD, $D0AD, $50A4, $5098, $50D6
+  dw $50AD, $50A5, $5099, $50D6, $10D2, $1096, $10A2, $50AC
+  dw $50D2, $1097, $10A3, $10AC, $D0AC, $90A2, $9096, $90D2
+  dw $90AC, $90A3, $9097, $D0D2, $C89E, $489E, $0894, $0892
+  dw $889E, $089E, $08B6, $0899, $4893, $08B5, $08A6, $08B7
+  dw $0890, $0897, $08B3, $0CAE, $0892, $8894, $C89E, $489E
+  dw $0899, $88B6, $889E, $089E, $88B7, $88A6, $88B5, $C893
+  dw $8CAE, $88B3, $8897, $8890, $0890, $0896, $48B3, $4CAE
+  dw $0893, $48B5, $48A6, $48B7, $C89E, $489E, $48B6, $4899
+  dw $889E, $089E, $4894, $4892, $CCAE, $C8B3, $8896, $8890
+  dw $C8B7, $C8A6, $C8B5, $8893, $4898, $C8B6, $C89E, $489E
+  dw $4892, $C894, $889E, $089E, $D09E, $10D6, $10D6, $10D6
+  dw $10D2, $109E, $1099, $1098, $50D2, $1097, $10A6, $10A4
+  dw $10D2, $1096, $10A2, $10AE, $90D6, $90D6, $90D6, $509E
+  dw $9098, $9099, $909E, $90D2, $90A4, $90A6, $9097, $D0D2
+  dw $90AE, $90A2, $9096, $90D2, $50D2, $5096, $50A2, $50AE
+  dw $10D2, $5097, $50A6, $50A4, $50D2, $509E, $5099, $5098
+  dw $909E, $50D6, $50D6, $50D6, $D0AE, $D0A2, $D096, $D0D2
+  dw $D0A4, $D0A6, $D097, $90D2, $D098, $D099, $D09E, $D0D2
+  dw $D0D6, $D0D6, $D0D6, $109E, $1095, $1097, $10A3, $10AC
+  dw $1099, $109F, $10A2, $50AC, $10A5, $10A4, $10A7, $10AC
+  dw $10AD, $90AD, $10AD, $10AF, $90AC, $90A3, $9097, $9095
+  dw $D0AC, $90A2, $909F, $9099, $90AC, $90A7, $90A4, $90A5
+  dw $90AF, $90AD, $10AD, $90AD, $50AD, $D0AD, $50AD, $50AF
+  dw $50A5, $50A4, $50A7, $50AC, $5099, $509F, $50A2, $10AC
+  dw $5095, $5097, $50A3, $50AC, $D0AF, $D0AD, $50AD, $D0AD
+  dw $D0AC, $D0A7, $D0A4, $D0A5, $90AC, $D0A2, $D09F, $D099
+  dw $D0AC, $D0A3, $D097, $D095, $08C1, $08C8, $08D4, $08D5
+  dw $0CAB, $8CAB, $88D5, $88D4, $88C8, $88C1, $48C1, $48C8
+  dw $48D4, $48D5, $4CAB, $CCAB, $C8D5, $C8D4, $C8C8, $C8C1
 WallSel_Data_End:
 
 ; ---- kit graphics routes (Dungeons/Data/kits/kits.asm writes the rows,
@@ -419,15 +463,16 @@ WallSel_Data_End:
 ; kit dragon_ship_timber [in_base] profile -: no route
 ; kit glacia_cave_art17 [partial] profile glacia_cave_art17: row $18 (kit 1), palette $24
 ; kit glacia_estate_timber [routed] profile glacia_frozen_timber: row $17 (kit 0), palette $26
+; kit zora_dark_v10 [routed] profile d4_zora_dark: row $19 (kit 2), palette $1A
 !WALLSEL_GFX = 1
 !WALLSEL_KIT_ROW0 = $17
-!WALLSEL_KIT_COUNT = 2
+!WALLSEL_KIT_COUNT = 3
 WallSel_ProfileBlockset:  ; private row per profile-1, $FF = keep the header blockset
-  db $FF, $17, $18, $FF, $FF, $FF, $FF
+  db $FF, $17, $18, $FF, $FF, $FF, $FF, $19
 WallSel_ProfilePalette:  ; BG palette id*2 for $0AB6 per profile-1, $FF = keep
-  db $22, $26, $24, $FF, $FF, $FF, $FF
+  db $22, $26, $24, $FF, $FF, $FF, $FF, $1A
 WallSel_KitBase:  ; base blockset per kit (row-!WALLSEL_KIT_ROW0)
-  db $0B, $0B
+  db $0B, $0B, $01
 WallSel_KitHighPalette:  ; 64 bytes per kit; slot-6 tile index, 0=low/1=high
   db $01, $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
   db $01, $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
@@ -437,10 +482,14 @@ WallSel_KitHighPalette:  ; 64 bytes per kit; slot-6 tile index, 0=low/1=high
   db $00, $00, $00, $00, $01, $01, $01, $00, $00, $01, $00, $01, $01, $00, $00, $00
   db $00, $00, $00, $00, $01, $01, $01, $01, $01, $01, $00, $00, $00, $00, $01, $01
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
 WallSel_RenderMetadata:  ; compiled read-only view of the SAME selector tables
   db "WSR1"
   dw $0128
-  db 42, 7, $17, 2
+  db 42, 8, $17, 3
   dl WallSel_RoomProfile
   dl WallSel_Sub1Class
   dl WallSel_Sub2Class
@@ -561,5 +610,18 @@ WallSel_KitPatch1:  ; glacia_cave_art17: 51 chars
   STA.l $7EFE00+$1AE
   STA.l $7EFE00+$1AF
   RTS
+WallSel_KitPatch2:  ; zora_dark_v10: 6 chars
+  LDA.b #$01
+  STA.l $7EFE00+$0C1
+  STA.l $7EFE00+$0C8
+  LDA.b #$10
+  STA.l $7EFE00+$0D5
+  LDA.b #$18
+  STA.l $7EFE00+$0D4
+  LDA.b #$28
+  STA.l $7EFE00+$0D2
+  LDA.b #$2A
+  STA.l $7EFE00+$0D6
+  RTS
 WallSel_KitPatchPtr:
-  dw WallSel_KitPatch0, WallSel_KitPatch1
+  dw WallSel_KitPatch0, WallSel_KitPatch1, WallSel_KitPatch2
