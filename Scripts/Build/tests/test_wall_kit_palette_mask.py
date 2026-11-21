@@ -134,7 +134,7 @@ class WallKitPaletteMaskTest(unittest.TestCase):
         transition = routine((ROOT/'Dungeons/wall_profile_selector.asm').read_text(), 'WallSel_MaskTransitionGraphics')
         with tempfile.TemporaryDirectory() as directory:
             p = Path(directory); asm = p/'probe.asm'; rom = p/'probe.sfc'
-            asm.write_text('lorom\n!WALLSEL_KIT_ROW0 = $17\n!WALLSEL_KIT_COUNT = 2\norg $44E000\nWallSel_RenderMetadata: db 0\nWallSel_KitHighPalette: db '+','.join(str(x) for x in masks)+'\norg $44E200\nProbe:\n{\n'+body+'\n}\norg $44E400\nTransitionProbe:\n{\n'+transition+'\n}\n')
+            asm.write_text('lorom\n!WALLSEL_KIT_ROW0 = $17\n!WALLSEL_KIT_COUNT = '+str(len(cls.kits))+'\norg $44E000\nWallSel_RenderMetadata: db 0\nWallSel_KitHighPalette: db '+','.join(str(x) for x in masks)+'\norg $44E200\nProbe:\n{\n'+body+'\n}\norg $44E400\nTransitionProbe:\n{\n'+transition+'\n}\n')
             rom.write_bytes(bytes(0x240000))
             result = subprocess.run(['asar','--no-title-check','--fix-checksum=off',str(asm),str(rom)],capture_output=True,text=True)
             if result.returncode: raise AssertionError(result.stdout+result.stderr)
@@ -142,9 +142,13 @@ class WallKitPaletteMaskTest(unittest.TestCase):
 
     def test_actual_converter_preserves_every_unmasked_pixel_and_transparency(self):
         for kit in self.kits:
-            s = next(s for s in kit['sheets'] if s['slot'] == 6)
-            raw = sheet_codec.grid_to_sheet(sheet_codec.text_to_grid((profiles.KITS_DIR/s['source']).read_text()))
-            high = {profiles.hx(c)&63 for c in s['high_palette_chars']}
+            s = next((s for s in kit['sheets'] if s['slot'] == 6), None)
+            if s is None:
+                raw = bytes(1536)
+                high = set()
+            else:
+                raw = sheet_codec.grid_to_sheet(sheet_codec.text_to_grid((profiles.KITS_DIR/s['source']).read_text()))
+                high = {profiles.hx(c)&63 for c in s.get('high_palette_chars', [])}
             vm = Converter(self.rom, raw, row=kit['_row']).run()
             expected = bytearray()
             for t in range(64):
@@ -174,7 +178,7 @@ class WallKitPaletteMaskTest(unittest.TestCase):
                         for y in range(8): before[0x1800+t*32+17+y*2]=0
                     vm.mem.update({0x7F0000+i:v for i,v in enumerate(before)})
                     expected=bytearray(before)
-                    if indoor and row in (0x17,0x18):
+                    if indoor and 0x17 <= row < 0x17 + len(self.kits):
                         k=self.kits[row-0x17]
                         high={profiles.hx(c)&63 for s in k['sheets'] for c in s.get('high_palette_chars',[])}
                         for t in high:
@@ -185,14 +189,14 @@ class WallKitPaletteMaskTest(unittest.TestCase):
                     self.assertEqual(bytes(vm.read(0x7F0000+i) for i in range(8192)),expected)
                     self.assertEqual((vm.a,vm.x,vm.y,vm.p,vm.d,vm.db),(0xABCD,0,255,status,0,0))
                     self.assertEqual(vm.stack,[0x5A,0xC3])
-                    allowed={0x7F1800+t*32+16+y*2+b for t in (high if indoor and row in (0x17,0x18) else ()) for y in range(8) for b in (0,1)}
+                    allowed={0x7F1800+t*32+16+y*2+b for t in (high if indoor and 0x17 <= row < 0x17 + len(self.kits) else ()) for y in range(8) for b in (0,1)}
                     self.assertTrue(vm.writes <= allowed)
 
     def test_other_slots_rows_and_overworld_keep_native_dispatch(self):
         for row in (0,0x0B,0x17,0x18,0x19,255):
             for slot in range(8):
                 for indoor in (0,1):
-                    if row in (0x17,0x18) and slot==1 and indoor:continue
+                    if 0x17 <= row < 0x17 + len(self.kits) and slot==1 and indoor:continue
                     vm=Converter(self.rom,bytes(1536),row=row,slot=slot,indoor=indoor).run()
                     self.assertEqual(vm.pc,0xE5AF if slot>=4 else 0xE63C)
                     self.assertEqual(vm.words,[])

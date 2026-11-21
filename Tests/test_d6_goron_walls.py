@@ -1,0 +1,530 @@
+#!/usr/bin/env python3
+"""Schema, art-guard, and compiled 65816 CPU tests for D6 Goron Mines split walls/doors + S1 sand."""
+from __future__ import annotations
+
+import ctypes as C
+import json
+import os
+from pathlib import Path
+import re
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "Tests"))
+sys.path.insert(0, str(ROOT / "Scripts" / "Generate"))
+
+from d4_compiled_fight_check import Cpu, Fixture  # noqa: E402
+import audit_wall_kit_combos as aw  # noqa: E402
+import gen_wall_profiles as gw  # noqa: E402
+
+PROFILES_DIR = ROOT / "Dungeons" / "Data" / "wall_profiles"
+KITS_DIR = ROOT / "Dungeons" / "Data" / "kits"
+WALLSEL_BUFFER = 0x7E1EA9
+D6_F1_ROOMS = (0x077, 0x078, 0x079, 0x087, 0x088, 0x089, 0x097, 0x098, 0x099)
+D6_LOWER_ROOMS = (0x069, 0x0A8, 0x0A9, 0x0B8, 0x0B9, 0x0C8, 0x0D7, 0x0D8, 0x0D9, 0x0DA)
+D6_EXCLUDED_ROOM = 0x093
+S1_SAND_WORDS = ["$110C", "$1DB2", "$2E57", "$42FB"]
+
+LAKESNES_CANDIDATES = [
+    Path(os.environ["LAKESNES_DIR"]) if "LAKESNES_DIR" in os.environ else None,
+    ROOT.parent / "lakesnes",
+    Path("/Users/scawful/src/hobby/lakesnes"),
+]
+
+
+def _find_lakesnes() -> Path:
+    for cand in LAKESNES_CANDIDATES:
+        if cand is not None and (cand / "snes" / "cpu.c").is_file():
+            return cand
+    raise RuntimeError("LakeSnes checkout not found (set LAKESNES_DIR)")
+
+
+def _build_cpu_lib(temp_dir: Path) -> C.CDLL:
+    lakesnes = _find_lakesnes()
+    dll = temp_dir / "cpu.dylib"
+    subprocess.run(
+        [
+            "cc", "-shared", "-fPIC", "-O2",
+            str(lakesnes / "snes" / "cpu.c"),
+            str(lakesnes / "snes" / "statehandler.c"),
+            "-o", str(dll),
+        ],
+        check=True,
+    )
+    lib = C.CDLL(str(dll))
+    lib.cpu_init.restype = C.POINTER(Cpu)
+    lib.cpu_runOpcode.argtypes = [C.POINTER(Cpu)]
+    lib.cpu_free.argtypes = [C.POINTER(Cpu)]
+    return lib
+
+
+def _snes_to_pc(addr: int) -> int:
+    return ((addr >> 16) & 0x7F) * 0x8000 + (addr & 0x7FFF)
+
+
+def _assemble_d6_full_module(folder: Path) -> tuple[bytes, dict[str, int]]:
+    """Compile Core/gfx_sheet_table + wall_profile_selector + wall_profile_gfx + abyss_gbc_interiors."""
+    folder.mkdir(parents=True, exist_ok=True)
+    image = bytearray(b"\xFF" * 0x400000)
+
+    # wall_profile_selector.asm vanilla hook assertions
+    image[_snes_to_pc(0x018979):_snes_to_pc(0x01897E)] = bytes([0xBF, 0x00, 0x80, 0x01, 0xAA])
+    image[_snes_to_pc(0x0189AE):_snes_to_pc(0x0189B3)] = bytes([0xBF, 0xF0, 0x83, 0x01, 0xAA])
+    image[_snes_to_pc(0x00E636):_snes_to_pc(0x00E63C)] = bytes([0xA6, 0x0F, 0xE0, 0x04, 0xB0, 0xF7])
+    struct.pack_into("<I", image, _snes_to_pc(0x00DF1A), 0x02857EA9)
+    image[_snes_to_pc(0x0E97F5):_snes_to_pc(0x0E97FD)] = bytes([0xBF, 0x19, 0x97, 0x0E, 0x9F, 0xC0, 0xFE, 0x7E])
+    image[_snes_to_pc(0x01B641):_snes_to_pc(0x01B647)] = bytes([0xC8, 0xB7, 0x0D, 0x8D, 0xA2, 0x0A])
+
+    # Vanilla sub1 / sub2 word-table offsets
+    for obj in range(0xF8):
+        struct.pack_into("<H", image, _snes_to_pc(0x018000) + obj * 2, 0x1000 + obj * 2)
+    for obj in range(0x40):
+        struct.pack_into("<H", image, _snes_to_pc(0x0183F0) + obj * 2, 0x2000 + obj * 2)
+
+    # Vanilla UnderworldTileTypes table ($0E9719 read3($0E97F6))
+    for i in range(0x200):
+        image[_snes_to_pc(0x0E9719) + i] = (0xA0 + (i & 0x1F)) & 0xFF
+    struct.pack_into("<I", image, _snes_to_pc(0x0E97F5), 0x0E9719BF & 0xFFFFFFFF)
+    image[_snes_to_pc(0x0E97F5)] = 0xBF
+    image[_snes_to_pc(0x0E97F6)] = 0x19
+    image[_snes_to_pc(0x0E97F7)] = 0x97
+    image[_snes_to_pc(0x0E97F8)] = 0x0E
+    image[_snes_to_pc(0x0E97F9)] = 0x9F
+    image[_snes_to_pc(0x0E97FA)] = 0xC0
+    image[_snes_to_pc(0x0E97FB)] = 0xFE
+    image[_snes_to_pc(0x0E97FC)] = 0x7E
+
+    # Private blockset rows ($00DDF3..$00DE02) & active base rows ($04, $0B)
+    image[_snes_to_pc(0x00DDF3):_snes_to_pc(0x00DDF7)] = bytes([0x09, 0x00, 0x24, 0x1B])  # row $17
+    image[_snes_to_pc(0x00DDF7):_snes_to_pc(0x00DDFB)] = bytes([0x08, 0x00, 0x22, 0x1B])  # row $18
+    image[_snes_to_pc(0x00DDFB):_snes_to_pc(0x00DDFF)] = bytes([0x09, 0x00, 0x25, 0x1B])  # row $19
+    image[_snes_to_pc(0x00DDFF):_snes_to_pc(0x00DE03)] = bytes([0x09, 0x00, 0x26, 0x1B])  # row $1A
+
+    # Main group table ($00E073 + blk*8): blk $04 -> [02, 03, 12, ...], blk $0B -> [00, 01, 10, ...]
+    image[_snes_to_pc(0x00E093):_snes_to_pc(0x00E096)] = bytes([0x02, 0x03, 0x12])
+    # Aux group table ($00DD97 + blk*4): blk $04 -> [09, 27, 29, C1], blk $0B -> [0B, 27, 29, 1D]
+    image[_snes_to_pc(0x00DDA7):_snes_to_pc(0x00DDAB)] = bytes([0x09, 0x27, 0x29, 0xC1])
+    image[_snes_to_pc(0x00DDC3):_snes_to_pc(0x00DDC7)] = bytes([0x0B, 0x27, 0x29, 0x1D])
+
+    # Vanilla GfxSheet pointer tables ($00CF80, $00D05F, $00D13E)
+    for sid in range(0xDF):
+        addr = 0x108000 + sid * 0x100
+        image[_snes_to_pc(0x00CF80) + sid] = (addr >> 16) & 0xFF
+        image[_snes_to_pc(0x00D05F) + sid] = (addr >> 8) & 0xFF
+        image[_snes_to_pc(0x00D13E) + sid] = addr & 0xFF
+
+    # Vanilla palette index ($1BEC53..$1BEC72) + base palette words
+    struct.pack_into("<H", image, _snes_to_pc(0x1BEC53), 0x02D0)  # pal $08
+    struct.pack_into("<H", image, _snes_to_pc(0x1BEC59), 0x04EC)  # pal $0E
+    struct.pack_into("<H", image, _snes_to_pc(0x1BEC5B), 0x05A0)  # pal $10
+    struct.pack_into("<H", image, _snes_to_pc(0x1BEC65), 0x0924)  # pal $1A
+    struct.pack_into("<H", image, _snes_to_pc(0x1BEC6D), 0x0BF4)  # pal $22
+    struct.pack_into("<H", image, _snes_to_pc(0x1BEC6F), 0x0CA8)  # pal $24
+    struct.pack_into("<H", image, _snes_to_pc(0x1BEC71), 0x0D5C)  # pal $26
+    for i in range(90):
+        struct.pack_into("<H", image, _snes_to_pc(0x1BDC20) + i * 2, 0x3100 + i)
+
+    # Seed 296 clean dummy room headers at $228000 / $220000 + palette set table at $0ED460
+    # pal_set 0->02, 1->08, 2->0E, 3->10
+    for ps, pid in ((0, 0x02), (1, 0x08), (2, 0x0E), (3, 0x10)):
+        image[_snes_to_pc(0x0ED460) + ps * 4] = pid
+    d1_rooms = {0x007, 0x009, 0x00A, 0x00B, 0x017, 0x019, 0x01A, 0x01B,
+                0x02A, 0x02B, 0x031, 0x032, 0x033, 0x03A, 0x03B, 0x043,
+                0x04A, 0x04B, 0x053, 0x05A, 0x05B, 0x063, 0x06A}
+    glacia_all = {0x09E, 0x09F, 0x0AE, 0x0AF, 0x0BE, 0x0BF, 0x0CD, 0x0CE, 0x0CF, 0x0DC, 0x0DD,
+                  0x0AC, 0x0AD, 0x0BB, 0x0BC, 0x0BD, 0x0CB, 0x0CC, 0x0DB}
+    d6_all = set(D6_F1_ROOMS) | set(D6_LOWER_ROOMS)
+    for r in range(0x128):
+        hdr_off = 0x8400 + r * 4
+        struct.pack_into("<H", image, _snes_to_pc(0x228000) + r * 2, hdr_off)
+        if r in d6_all:
+            ps, blk = 2, 0x04
+        elif r in glacia_all:
+            ps, blk = 1, 0x0B
+        elif r in d1_rooms:
+            ps, blk = 3, 0x05
+        else:
+            ps, blk = 0, 0x01
+        image[_snes_to_pc(0x220000 | hdr_off) + 1] = ps
+        image[_snes_to_pc(0x220000 | hdr_off) + 2] = blk
+
+    # abyss_gbc_interiors.asm vanilla hook assertions
+    struct.pack_into("<I", image, _snes_to_pc(0x00E219), 0x00A930C2)
+    struct.pack_into("<I", image, _snes_to_pc(0x00E21D), 0x21168D20)
+    struct.pack_into("<I", image, _snes_to_pc(0x028A63), 0x00D6F922)
+    struct.pack_into("<I", image, _snes_to_pc(0x028CED), 0x00D66E22)
+    struct.pack_into("<I", image, _snes_to_pc(0x02940F), 0x00D66E22)
+    struct.pack_into("<H", image, _snes_to_pc(0x1BEE74), 0x21C2)
+    image[_snes_to_pc(0x1BEE76)] = 0xAE
+    struct.pack_into("<H", image, _snes_to_pc(0x1BEE77), 0x0AB6)
+
+    rom_path = folder / "d6_fixture.sfc"
+    rom_path.write_bytes(image)
+
+    asm_path = folder / "harness.asm"
+    asm_path.write_text(
+        "lorom\n"
+        "!DISABLE_SPRITES = 0\n"
+        f"WallSel_Buffer = ${WALLSEL_BUFFER:06X}\n"
+        "Dungeon_LoadCustomTileAttr = $0E9430\n"
+        "org $0E9430 : RTL\n"
+        "org $0E9500\n"
+        "Oracle_EonOwl_ArrivalSheet: RTL\n"
+        "org $1BEE79\n"
+        "VanillaPalLoad:\n"
+        "  REP #$30\n"
+        "  LDA.l $7E0AA8 : CLC : ADC.w #$0042 : TAX\n"
+        "  LDA.w #$0005 : STA.b $08\n"
+        ".vrow:\n"
+        "  PHX : LDA.w #$000E : STA.b $06\n"
+        ".vcol:\n"
+        "  LDA.w #$2468 : STA.l $7EC300,X : INX #2 : DEC.b $06 : BPL .vcol\n"
+        "  PLA : CLC : ADC.w #$0020 : TAX : DEC.b $08 : BPL .vrow\n"
+        "  SEP #$30 : RTL\n"
+        "org $00E221 : SEP #$30 : PLB : RTL\n"
+        "org $00D337 : RTL\n"
+        "org $02811E : db $5D, $5D, $5D, $5D, $5D, $5D, $5D, $5F\n"
+        "namespace Oracle\n"
+        f'incsrc "{(ROOT / "Dungeons" / "wall_profile_selector.asm").as_posix()}"\n'
+        f'incsrc "{(ROOT / "Dungeons" / "abyss_gbc_interiors.asm").as_posix()}"\n'
+        "namespace off\n"
+        f'incsrc "{(ROOT / "Core" / "gfx_sheet_table.asm").as_posix()}"\n'
+        f'incsrc "{(ROOT / "Dungeons" / "wall_profile_gfx.asm").as_posix()}"\n',
+        encoding="utf-8",
+    )
+
+    proc = subprocess.run(
+        [
+            "asar", "--no-title-check", "--fix-checksum=off", "--symbols=wla",
+            f"-I{ROOT.as_posix()}", str(asm_path), str(rom_path),
+        ],
+        capture_output=True, text=True, cwd=ROOT,
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    labels = {
+        m[3]: int(m[1] + m[2], 16)
+        for m in re.finditer(
+            r"(?m)^([\da-fA-F]{2}):([\da-fA-F]{4}) (\S+)$",
+            rom_path.with_suffix(".sym").read_text(encoding="utf-8"),
+        )
+    }
+    return rom_path.read_bytes(), labels
+
+
+def _run_call(
+    f: Fixture, entry: str, *, long_return: bool = True,
+    m8: bool = True, x8: bool = True, a: int = 0, x: int = 0, y: int = 0,
+) -> None:
+    c = f.cpu
+    addr = f.addr(entry)
+    sp = c.sp
+    c.k = addr >> 16
+    c.pc = addr & 0xFFFF
+    c.mf = m8
+    c.xf = x8
+    c.a = a & (0xFF if m8 else 0xFFFF)
+    c.x = x & (0xFF if x8 else 0xFFFF)
+    c.y = y & (0xFF if x8 else 0xFFFF)
+    ret_addr = (addr & 0xFF0000) | 0x7000
+    if long_return:
+        f.put(sp, addr >> 16)
+        f.put(sp - 1, 0x6F)
+        f.put(sp - 2, 0xFF)
+        c.sp -= 3
+    else:
+        f.put(sp, 0x6F)
+        f.put(sp - 1, 0xFF)
+        c.sp -= 2
+    for _ in range(50000):
+        pc = (c.k << 16) | c.pc
+        if pc == ret_addr:
+            assert c.sp == sp, f"Unbalanced stack in {entry}: {c.sp:#x} != {sp:#x}"
+            return
+        if pc in f.stubs:
+            f.stub(f.stubs[pc])
+        f.lib.cpu_runOpcode(f.p)
+    raise AssertionError(f"Instruction ceiling reached in {entry}")
+
+
+class D6GoronSchemaAndDataTests(unittest.TestCase):
+    def test_partition_guardrails_and_zero_global_sheets(self) -> None:
+        cfg = json.loads((PROFILES_DIR / "wall_profiles.json").read_text())
+        groups = {g["name"]: g for g in cfg["groups"]}
+        self.assertEqual(groups["d6_goron_f1"]["profile"], "d6_goron_timber")
+        self.assertEqual([int(r, 16) for r in groups["d6_goron_f1"]["rooms"]], list(D6_F1_ROOMS))
+        self.assertEqual(groups["d6_goron_lower"]["profile"], "d6_goron_faceted")
+        self.assertEqual([int(r, 16) for r in groups["d6_goron_lower"]["rooms"]], list(D6_LOWER_ROOMS))
+
+        all_grouped = {int(r, 16) for g in cfg["groups"] for r in g["rooms"]}
+        self.assertNotIn(D6_EXCLUDED_ROOM, all_grouped)
+        self.assertNotIn(0x055, all_grouped)
+        self.assertNotIn("mc_earth_boulders", (PROFILES_DIR / "wall_profiles.json").read_text())
+
+        f1_kit = json.loads((KITS_DIR / "d6_goron_timber.kit.json").read_text())
+        lo_kit = json.loads((KITS_DIR / "d6_goron_faceted.kit.json").read_text())
+        for kit, ledges in (
+            (f1_kit, (("0E9", "0x28"), ("0EA", "0x28"), ("0EB", "0x2A"), ("0F5", "0x2A"))),
+            (lo_kit, (("0D3", "0x28"), ("0D4", "0x28"), ("0D5", "0x2A"), ("0D6", "0x2A"))),
+        ):
+            self.assertEqual(kit["stream_bank"], "0x63")
+            slots = [s["slot"] for s in kit["sheets"]]
+            self.assertEqual(slots, [0, 1, 2, 3, 5], f"Slot 6/4 must stay untouched in {kit['kit']}")
+            self.assertTrue(all(s["sheet"] is None and s["remap_from"] for s in kit["sheets"]))
+            for ch, tt in ledges:
+                self.assertEqual(kit["tile_types"][ch], tt)
+
+        self.assertEqual(f1_kit["private_row"], "0x19")
+        self.assertEqual(f1_kit["sync_style"], "0x83")
+        self.assertEqual(f1_kit["palette"]["id"], "0x1A")
+        self.assertEqual(f1_kit["palette"]["splices"][-2], {"first": 68, "words": S1_SAND_WORDS})
+
+        self.assertEqual(lo_kit["private_row"], "0x1A")
+        self.assertEqual(lo_kit["sync_style"], "0x84")
+        self.assertIsNone(lo_kit["palette"])
+        self.assertEqual(lo_kit["expanded_palette"]["copy_of"], "0x0E")
+        self.assertEqual(lo_kit["expanded_palette"]["splices"][-2], {"first": 68, "words": S1_SAND_WORDS})
+
+    def test_slot5_minecart_tracks_identical_between_f1_and_lower(self) -> None:
+        # Both Slot 5 sheets derive from base $29 (0x31 tracks); only door frame tiles (cols 0..1, rows 0..3) differ.
+        import sheet_codec
+        g_f1 = sheet_codec.text_to_grid((KITS_DIR / "d6_goron_timber.slot5.txt").read_text())
+        g_lo = sheet_codec.text_to_grid((KITS_DIR / "d6_goron_faceted.slot5.txt").read_text())
+        for ty in range(4):
+            for tx in range(2, 16):
+                for py in range(8):
+                    r = ty * 8 + py
+                    self.assertEqual(
+                        g_f1[r][tx * 8:(tx + 1) * 8],
+                        g_lo[r][tx * 8:(tx + 1) * 8],
+                        f"Non-door tile ({tx},{ty}) in Slot 5 diverged between F1 and Lower",
+                    )
+
+    def test_generators_and_combo_audit_zero_d6_errors(self) -> None:
+        for script in ("Scripts/Generate/build_d6_goron_kits.py", "Scripts/Generate/gen_wall_profiles.py"):
+            args = [sys.executable, str(ROOT / script)]
+            if "gen_wall_profiles" in script:
+                args += ["build", "--check"]
+            else:
+                args += ["--check"]
+            res = subprocess.run(args, cwd=ROOT, capture_output=True, text=True)
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
+        sync = subprocess.run(
+            [sys.executable, str(ROOT / "Scripts/Generate/sync_yaze_editable_art.py"), "--check"],
+            cwd=ROOT, capture_output=True, text=True,
+        )
+        self.assertEqual(sync.returncode, 0, sync.stdout + sync.stderr)
+
+        report = aw.audit_kits()
+        d6_errs = [
+            f for f in report["findings"]
+            if f["severity"] == "error" and "d6_goron" in json.dumps(f)
+        ]
+        self.assertEqual(d6_errs, [], f"D6 audit errors: {d6_errs}")
+
+
+class D6GoronCompiled65816Tests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._td = tempfile.TemporaryDirectory(prefix="oos-d6-cpu-")
+        td = Path(cls._td.name)
+        cls.lib = _build_cpu_lib(td)
+        cls.rom, cls.labels = _assemble_d6_full_module(td)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls._td.cleanup()
+
+    def _fixture(self) -> Fixture:
+        return Fixture(self.lib, self.rom, self.labels)
+
+    def _read_words(self, f: Fixture, n_words: int) -> list[int]:
+        out = []
+        for i in range(n_words):
+            lo = f.ram[(WALLSEL_BUFFER & 0x1FFFF) + i * 2]
+            hi = f.ram[(WALLSEL_BUFFER & 0x1FFFF) + i * 2 + 1]
+            out.append(lo | (hi << 8))
+        return out
+
+    def _expected_kit_palette(self, kit_path: Path, pal_section_key: str) -> list[int]:
+        kit = json.loads(kit_path.read_text())
+        pal_section = kit[pal_section_key]
+        words = [0x3100 + i for i in range(90)]
+        for sp in pal_section["splices"]:
+            for i, w in enumerate(sp["words"]):
+                words[sp["first"] + i] = int(w.lstrip("$"), 16)
+        return words
+
+    def test_header_sub_collision_for_f1_lower_and_controls(self) -> None:
+        f1_words = {
+            int(k, 16): [int(v.lstrip("$"), 16) for v in ws]
+            for k, ws in json.loads((PROFILES_DIR / "d6_goron_timber.words.json").read_text())["classes"].items()
+        }
+        lo_words = {
+            int(k, 16): [int(v.lstrip("$"), 16) for v in ws]
+            for k, ws in json.loads((PROFILES_DIR / "d6_goron_faceted.words.json").read_text())["classes"].items()
+        }
+        f = self._fixture()
+        try:
+            for room in D6_F1_ROOMS + D6_LOWER_ROOMS:
+                is_f1 = room in D6_F1_ROOMS
+                want_row = 0x19 if is_f1 else 0x1A
+                want_pal = 0x1A if is_f1 else 0x0E
+                want_words = f1_words if is_f1 else lo_words
+                with self.subTest(room=f"0x{room:03X}", tier="F1" if is_f1 else "Lower"):
+                    # WallSel_HeaderGfx: sets $0AA2 and $0AB6
+                    f.put(0x00A0, room & 0xFF)
+                    f.put(0x00A1, (room >> 8) & 0xFF)
+                    f.put(0x000D, 0x00)
+                    f.put(0x000E, 0x80)
+                    f.put(0x000F, 0x7E)
+                    f.put(0x7E8002, 0x04)
+                    f.put(0x0AB6, 0x0E)
+                    f.put(0x0AA2, 0x04)
+                    _run_call(f, "WallSel_HeaderGfx", m8=True, x8=False, y=1)
+                    self.assertEqual(f.get(0x0AA2), want_row)
+                    self.assertEqual(f.get(0x0AB6), want_pal)
+
+                    # WallSel_Sub1 / Sub2 sample wall & door classes
+                    for oid, expected in ((0x001, want_words[0x001]), (0x061, want_words[0x061]),
+                                          (0x003, want_words[0x003]), (0x009, want_words[0x009])):
+                        _run_call(f, "WallSel_Sub1", m8=False, x8=False, x=oid * 2)
+                        self.assertEqual(f.cpu.a, 0x8357)
+                        self.assertEqual(self._read_words(f, len(expected)), expected)
+                    for oid in (0x100, 0x108):
+                        _run_call(f, "WallSel_Sub2", m8=False, x8=False, x=(oid & 0x3F) * 2)
+                        self.assertEqual(f.cpu.a, 0x8357)
+                        self.assertEqual(self._read_words(f, len(want_words[oid])), want_words[oid])
+
+                    # WallSel_LoadTileAttr: dynamic jumpable rims $28/$2A + wood/rock wall $01
+                    f.ram[0x1FE00:0x20000] = b"\x99" * 0x200
+                    _run_call(f, "WallSel_LoadTileAttr", m8=True, x8=True)
+                    self.assertEqual(f.get(0x0AA2), want_row)
+                    rim_chars = (0xE9, 0xEA, 0xEB, 0xF5) if is_f1 else (0xD3, 0xD4, 0xD5, 0xD6)
+                    slope_chars = (0x64, 0x66) if is_f1 else (0x5E, 0x5F)
+                    self.assertEqual(f.get(0x7EFE00 + rim_chars[0]), 0x28)
+                    self.assertEqual(f.get(0x7EFE00 + rim_chars[1]), 0x28)
+                    self.assertEqual(f.get(0x7EFE00 + rim_chars[2]), 0x2A)
+                    self.assertEqual(f.get(0x7EFE00 + rim_chars[3]), 0x2A)
+                    self.assertEqual(f.get(0x7EFE00 + slope_chars[0]), 0x18)
+                    self.assertEqual(f.get(0x7EFE00 + slope_chars[1]), 0x10)
+
+            # Entering control room $0093 / $0055 restores vanilla tile types & keeps header untouched
+            for ctrl in (D6_EXCLUDED_ROOM, 0x055):
+                f.put(0x00A0, ctrl & 0xFF)
+                f.put(0x00A1, (ctrl >> 8) & 0xFF)
+                f.put(0x0AA2, 0x04 if ctrl == D6_EXCLUDED_ROOM else 0x01)
+                f.put(0x0AB6, 0x0E if ctrl == D6_EXCLUDED_ROOM else 0x02)
+                _run_call(f, "WallSel_LoadTileAttr", m8=True, x8=True)
+                self.assertEqual(f.get(0x7EFED3), self.rom[_snes_to_pc(0x0E9719) + 0xD3 - 0x80])
+                _run_call(f, "WallSel_Sub1", m8=False, x8=False, x=0x001 * 2)
+                self.assertEqual(f.cpu.a, 0x1002)
+        finally:
+            f.close()
+
+    def test_remap_bg_slots_0_1_2_3_5_and_keep_slot6_and_outdoors(self) -> None:
+        f = self._fixture()
+        try:
+            for row, kit_name in ((0x19, "d6_goron_timber"), (0x1A, "d6_goron_faceted")):
+                f.put(0x001B, 0x01)
+                f.put(0x0AA2, row)
+                for slot, sheet in ((0, 0x02), (1, 0x03), (2, 0x12), (3, 0x09), (5, 0x29)):
+                    f.put(0x00C8, 0x00)
+                    f.put(0x00C9, 0x00)
+                    f.put(0x00CA, 0x00)
+                    _run_call(f, "GfxSheet_GetPtr_BgCA", m8=True, x8=False, y=sheet)
+                    got = f.get(0x00C8) | (f.get(0x00C9) << 8) | (f.get(0x00CA) << 16)
+                    self.assertEqual(got, self.labels[f"WallSel_KitRemap_{kit_name}_slot{slot}"])
+                    self.assertEqual(got >> 16, 0x63)
+
+                # Slot 6 ($C1) & Slot 4 ($27) stay native GfxSheet pointers
+                for sheet in (0xC1, 0x27):
+                    _run_call(f, "GfxSheet_GetPtr_BgCA", m8=True, x8=False, y=sheet)
+                    got = f.get(0x00C8) | (f.get(0x00C9) << 8) | (f.get(0x00CA) << 16)
+                    self.assertEqual(got, 0x108000 + sheet * 0x100)
+
+                # Outdoors ($1B=0) does NOT remap
+                f.put(0x001B, 0x00)
+                _run_call(f, "GfxSheet_GetPtr_BgCA", m8=True, x8=False, y=0x09)
+                got = f.get(0x00C8) | (f.get(0x00C9) << 8) | (f.get(0x00CA) << 16)
+                self.assertEqual(got, 0x108000 + 0x09 * 0x100)
+        finally:
+            f.close()
+
+    def test_sync_style_expanded_pal_and_floor_boundary_copy(self) -> None:
+        exp_f1 = self._expected_kit_palette(KITS_DIR / "d6_goron_timber.kit.json", "palette")
+        rom_f1 = [
+            struct.unpack_from("<H", self.rom, _snes_to_pc(0x1BE058) + i * 2)[0]
+            for i in range(90)
+        ]
+        self.assertEqual(rom_f1, exp_f1, "ROM Palette $1A bytes must match d6_goron_timber S1+timber palette")
+        exp_lower = self._expected_kit_palette(KITS_DIR / "d6_goron_faceted.kit.json", "expanded_palette")
+
+        f = self._fixture()
+        try:
+            # Enter F1 Rm $0098 ($1B=1, LW $7EF3CA=0)
+            f.put(0x001B, 0x01)
+            f.put(0x7EF3CA, 0x00)
+            f.put(0x00A0, 0x98)
+            f.put(0x00A1, 0x00)
+            _run_call(f, "AbyssGbc_GetStyle", long_return=False, m8=True, x8=True)
+            self.assertEqual(f.cpu.a & 0xFF, 0x83)
+
+            f.put(0x0AA8, 0x00)
+            f.put(0x0AA9, 0x00)
+            f.put(0x0010, 0x07)
+            f.put(0x0011, 0x00)
+            f.put(0x7EC005, 0x00)
+            f.put(0x7F5409, 0x00)
+            _run_call(f, "AbyssGbc_PalWrap", m8=True, x8=True)
+            self.assertEqual(f.get(0x7F5409), 0x83)
+            # F1 uses WallSel Palette $1A directly (VanillaPalLoad writes $2468 untouched)
+            self.assertEqual(f.get(0x7EC342) | (f.get(0x7EC343) << 8), 0x2468)
+
+            # Same-floor door transition ($0098 -> $0088) keeps $15=0
+            f.put(0x00A0, 0x88)
+            f.put(0x0011, 0x02)
+            f.put(0x0015, 0x00)
+            _run_call(f, "AbyssGbc_PalWrap", m8=True, x8=True)
+            self.assertEqual(f.get(0x7F5409), 0x83)
+            self.assertEqual(f.get(0x0015), 0x00)
+
+            # Floor transition F1 ($83) -> B1 Rm $00A8 ($84): loads expanded pal & copies aux->main CGRAM + INC $15
+            f.put(0x00A0, 0xA8)
+            f.put(0x0011, 0x02)
+            f.put(0x0015, 0x00)
+            _run_call(f, "AbyssGbc_GetStyle", long_return=False, m8=True, x8=True)
+            self.assertEqual(f.cpu.a & 0xFF, 0x84)
+            _run_call(f, "AbyssGbc_PalWrap", m8=True, x8=True)
+            self.assertEqual(f.get(0x7F5409), 0x84)
+            self.assertEqual(f.get(0x0015), 0x01)
+
+            got_aux = []
+            got_main = []
+            for row in range(6):
+                for col in range(15):
+                    off = row * 0x20 + col * 2
+                    got_aux.append(f.get(0x7EC342 + off) | (f.get(0x7EC343 + off) << 8))
+                    got_main.append(f.get(0x7EC542 + off) | (f.get(0x7EC543 + off) << 8))
+            self.assertEqual(got_aux, exp_lower)
+            self.assertEqual(got_main, exp_lower)
+
+            # Control rooms $0093 / $0055 return style 0 and keep vanilla sentinel $2468
+            for ctrl in (D6_EXCLUDED_ROOM, 0x055):
+                f.put(0x00A0, ctrl)
+                f.put(0x0011, 0x00)
+                _run_call(f, "AbyssGbc_GetStyle", long_return=False, m8=True, x8=True)
+                self.assertEqual(f.cpu.a & 0xFF, 0x00)
+                _run_call(f, "AbyssGbc_PalWrap", m8=True, x8=True)
+                self.assertEqual(f.get(0x7F5409), 0x00)
+                self.assertEqual(f.get(0x7EC342) | (f.get(0x7EC343) << 8), 0x2468)
+        finally:
+            f.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

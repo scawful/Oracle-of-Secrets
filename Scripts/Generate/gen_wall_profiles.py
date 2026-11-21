@@ -71,6 +71,7 @@ PRIVATE_ROWS = {0x17: (0x09, 0x00, 0x24, 0x1B), 0x18: (0x08, 0x00, 0x22, 0x1B),
 PRIVATE_PALETTES = {0x1A: 0x0924, 0x22: 0x0BF4, 0x24: 0x0CA8, 0x26: 0x0D5C}
 KIT_SHEETS = frozenset(range(0xF3, 0xFF)) - {0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0xFA, 0xFB, 0xFC}  # $F5 is Sky slot 1; $F6 is the map $22 pit sheet; $F7/$F8 are the Abyss $63 windmill; $F9 is the Shrine of Power door 5 sheet; $FA-$FC are Lyra/Tail OW sheets; $F3/$F4 remain Glacia-owned.
 KIT_SHEET_ORG, KIT_SHEET_END = 0x458000, 0x45F000
+REMAP_BANK_ORG, REMAP_BANK_END = 0x638000, 0x63C000
 VERDICTS = ("routed", "partial", "words_only", "in_base")
 
 
@@ -527,6 +528,7 @@ def load_kits() -> list[dict]:
             raise SystemExit(f"{f.name}: verdict must be one of {VERDICTS}")
         row = hx(k.get("private_row"))
         pal = k.get("palette")
+        epal = k.get("expanded_palette")
         sheets = k.get("sheets") or []
         cmap = {int(c, 16): int(n, 16) for c, n in (k.get("char_map") or {}).items()}
         types = {int(c, 16): hx(t) for c, t in (k.get("tile_types") or {}).items()}
@@ -535,26 +537,38 @@ def load_kits() -> list[dict]:
         if row is not None and row not in PRIVATE_ROWS:
             raise SystemExit(f"{f.name}: private_row must be one of "
                              + ", ".join(f"${r:02X}" for r in PRIVATE_ROWS))
-        if (row is not None or pal) and not k.get("profile"):
+        if (row is not None or pal or epal) and not k.get("profile"):
             raise SystemExit(f"{f.name}: a kit with a private row or palette needs a profile")
-        if (row is not None or pal) and k["verdict"] not in ("routed", "partial"):
+        if (row is not None or pal or epal) and k["verdict"] not in ("routed", "partial"):
             raise SystemExit(f"{f.name}: only routed/partial kits may claim a row or palette")
         slots_seen = set()
         for s in sheets:
-            sid, slot = hx(s["sheet"]), int(s["slot"])
-            if sid not in KIT_SHEETS:
-                raise SystemExit(f"{f.name}: sheet ${sid:02X} is not an available wall-kit row ($F3-$FE excluding Sky $F5)")
-            if sid in sheets_seen:
-                raise SystemExit(f"{f.name}: sheet ${sid:02X} is also used by {sheets_seen[sid]}")
-            if not 3 <= slot <= 6 or slot in slots_seen:
-                raise SystemExit(f"{f.name}: sheet slot must be a unique 3-6")
-            sheets_seen[sid] = name
+            sid, rf, slot = hx(s.get("sheet")), hx(s.get("remap_from")), int(s["slot"])
+            if sid is not None:
+                if sid not in KIT_SHEETS:
+                    raise SystemExit(f"{f.name}: sheet ${sid:02X} is not an available wall-kit row ($F3-$FE excluding Sky $F5)")
+                if sid in sheets_seen:
+                    raise SystemExit(f"{f.name}: sheet ${sid:02X} is also used by {sheets_seen[sid]}")
+                if not 3 <= slot <= 6 or slot in slots_seen:
+                    raise SystemExit(f"{f.name}: sheet slot must be a unique 3-6")
+                sheets_seen[sid] = name
+            else:
+                if rf is None:
+                    raise SystemExit(f"{f.name}: sheet slot {slot} needs either sheet or remap_from")
+                if slot not in (0, 1, 2, 3, 5, 6) or slot in slots_seen:
+                    raise SystemExit(f"{f.name}: remap_from sheet slot must be a unique 0-3 or 5-6")
             slots_seen.add(slot)
             high = [hx(c) for c in s.get("high_palette_chars", [])]
             if high and (slot != 6 or any(c < 0x180 or c >= 0x1B0 for c in high)):
                 raise SystemExit(f"{f.name}: high_palette_chars only supports static slot-6 chars $180-$1AF")
             if len(set(high)) != len(high) or any(c not in cmap.values() or c not in types for c in high):
                 raise SystemExit(f"{f.name}: high_palette_chars needs unique mapped chars with tile types")
+        sync_st = hx(k.get("sync_style"))
+        if sync_st is not None and not 0x80 <= sync_st <= 0xFF:
+            raise SystemExit(f"{f.name}: sync_style must be $80-$FF (Light-World sheet-only sync)")
+        sb = hx(k.get("stream_bank"))
+        if sb is not None and sb != 0x63:
+            raise SystemExit(f"{f.name}: unsupported stream_bank ${sb:02X}")
         for c, n in cmap.items():
             if c >= 0x200 or (n >> 6) not in slots_seen:
                 raise SystemExit(f"{f.name}: char {c:03X} -> {n:03X} needs a kit sheet in slot {n >> 6}")
@@ -573,6 +587,17 @@ def load_kits() -> list[dict]:
                 rng = set(range(sp["first"], sp["first"] + len(sp["words"])))
                 if used & rng or max(rng) >= PAL_WORDS:
                     raise SystemExit(f"{f.name}: palette splices overlap or exceed {PAL_WORDS} words")
+                used |= rng
+        if epal:
+            if pal:
+                raise SystemExit(f"{f.name}: cannot specify both palette and expanded_palette")
+            if hx(k.get("sync_style")) is None:
+                raise SystemExit(f"{f.name}: expanded_palette requires sync_style")
+            used = set()
+            for sp in epal["splices"]:
+                rng = set(range(sp["first"], sp["first"] + len(sp["words"])))
+                if used & rng or max(rng) >= PAL_WORDS:
+                    raise SystemExit(f"{f.name}: expanded_palette splices overlap or exceed {PAL_WORDS} words")
                 used |= rng
         k["_row"], k["_cmap"], k["_types"] = row, cmap, types
         kits.append(k)
@@ -744,10 +769,16 @@ def render() -> str:
     E("WallSel_SlotLen:  ; span bytes - 2")
     for i in range(0, len(ln), 10):
         E("  dw " + ", ".join(f"${v:04X}" for v in ln[i:i + 10]))
+    E("")
+    E("; Place WallSel_Data in Bank $63 ($63C000-$63E7FF) so $44E000-$44FFFF keeps headroom and Bank $55 stays free for Yaze PageTile16 spill.")
+    E("pushpc")
+    E("org $63C000")
     E(f"WallSel_Data:  ; {len(data)} words")
     for i in range(0, len(data), 8):
         E("  dw " + ", ".join(f"${v:04X}" for v in data[i:i + 8]))
     E("WallSel_Data_End:")
+    E("assert pc() <= $63E800, \"WallSel_Data exceeded $63C000-$63E7FF\"")
+    E("pullpc")
     E("")
     E("; ---- kit graphics routes (Dungeons/Data/kits/kits.asm writes the rows,")
     E("; palettes and sheets; Dungeons/wall_profile_selector.asm swaps them in)")
@@ -816,6 +847,36 @@ def render() -> str:
         E("  RTS")
     E("WallSel_KitPatchPtr:")
     E("  dw " + ", ".join(f"WallSel_KitPatch{k['_index']}" for k in routed))
+    sync_style = [0] * ROOM_COUNT
+    for p, _doc, _cls, k in words_by_profile:
+        st = hx(k.get("sync_style")) if k else None
+        if st is not None:
+            for r in range(ROOM_COUNT):
+                if room_profile[r] == p["id"]:
+                    sync_style[r] = st
+    E("")
+    E("pushpc")
+    E("org $63E800")
+    E("; Light-World sheet-only sync style per room ($00 = none, $80+ = reload 8 BG slots on boundary).")
+    E("WallSel_RoomSyncStyle:")
+    for i in range(0, ROOM_COUNT, 16):
+        E("  db " + ", ".join(f"${v:02X}" for v in sync_style[i:i + 16]))
+    E("; Entry/exit M=8 X=8 -> A = sync style for room $A0.")
+    E("WallSel_GetSyncStyle:")
+    E("  PHP : REP #$30")
+    E("  LDA.l $7E00A0 : CMP.w #$0128 : BCS .none")
+    E("  TAX")
+    E("  SEP #$20")
+    E("  LDA.l WallSel_RoomSyncStyle,X")
+    E("  PLP")
+    E("  CMP.b #$00")
+    E("  RTL")
+    E(".none")
+    E("  PLP")
+    E("  LDA.b #$00")
+    E("  RTL")
+    E("assert pc() <= $63F000, \"WallSel_RoomSyncStyle exceeded $63E800-$63EFFF\"")
+    E("pullpc")
     return "\n".join(out) + "\n"
 
 
@@ -875,16 +936,25 @@ def render_kits() -> str:
             sheets = {int(s["slot"]): s for s in k.get("sheets") or []}
             for slot, s in sorted(sheets.items()):
                 cp = hx(s["copy_of"])
-                # Strict: a $00 row byte would show the room's main-group sheet,
-                # which depends on the entrance ($0AA1), so it is not accepted.
-                E(f"assert read1(${src_a + slot - 3:06X}) == ${cp:02X}, "
-                  f"\"kit {k['kit']} slot {slot} source is not sheet ${cp:02X}\"")
+                if slot < 3:
+                    E(f"assert read1(${MAIN_GROUPS + base_bs * 8 + slot:06X}) == ${cp:02X}, "
+                      f"\"kit {k['kit']} slot {slot} source is not sheet ${cp:02X}\"")
+                else:
+                    # Strict: a $00 row byte would show the room's main-group sheet,
+                    # which depends on the entrance ($0AA1), so it is not accepted.
+                    E(f"assert read1(${src_a + slot - 3:06X}) == ${cp:02X}, "
+                      f"\"kit {k['kit']} slot {slot} source is not sheet ${cp:02X}\"")
             E("pushpc")
             E(f"org ${row_a:06X} ; @hook module=Dungeons kind=data protected_size=4")
             vals = []
             for i in range(4):
                 s = sheets.get(3 + i)
-                vals.append(f"${hx(s['sheet']):02X}" if s else f"read1(${src_a + i:06X})")
+                if s is None:
+                    vals.append(f"read1(${src_a + i:06X})")
+                elif s.get("sheet") is not None:
+                    vals.append(f"${hx(s['sheet']):02X}")
+                else:
+                    vals.append(f"${hx(s['remap_from']):02X}")
             E("  db " + ", ".join(vals))
             E("pullpc")
         if k.get("palette"):
@@ -907,18 +977,105 @@ def render_kits() -> str:
             E("pullpc")
         E("")
     all_sheets = [(k, s) for k in kits for s in sorted(k.get("sheets") or [], key=lambda s: int(s["slot"]))]
+    bank45 = [(k, s) for k, s in all_sheets if hx(k.get("stream_bank")) != 0x63]
+    bank63 = [(k, s) for k, s in all_sheets if hx(k.get("stream_bank")) == 0x63]
     if all_sheets:
         E("; ---- kit sheet streams (3bpp LC-LZ2) and their pointer rows ----")
         E("assert GfxSheet_Bank == $23FD00 && GfxSheet_High == $23FE00 && GfxSheet_Low == $23FF00, "
           "\"gfx sheet arrays moved\"")
+        remaps: dict[int, list[tuple[dict, dict, str]]] = collections.defaultdict(list)
+        def _emit_remap_bg() -> None:
+            E("; ---- kit-row sheet remaps (preserves global $DF-$FE & Bank $45 budget) ----")
+            E("WallSel_RemapBg:")
+            if remaps:
+                E("  LDA.l $7E001B : BNE .in_uw")
+                E("  RTL")
+                E(".in_uw")
+                E("  LDA.l $7E0AA2")
+                for r_idx, row in enumerate(sorted(remaps)):
+                    E(f"  CMP.b #${row:02X} : BNE .next_row_{r_idx}")
+                    for s_idx, (k, s, label) in enumerate(remaps[row]):
+                        rf = hx(s["remap_from"])
+                        E(f"  CPX.w #${rf:04X} : BNE .next_{r_idx}_{s_idx}")
+                        E(f"  LDA.b #{label}&$FF : STA.b $C8")
+                        E(f"  LDA.b #({label}>>8)&$FF : STA.b $C9")
+                        E(f"  LDA.b #({label}>>16)&$FF : STA.b $CA")
+                        E("  RTL")
+                        E(f".next_{r_idx}_{s_idx}")
+                    E("  RTL")
+                    E(f".next_row_{r_idx}")
+            E(".done")
+            E("  RTL")
+
         E("pushpc")
-        E(f"org ${KIT_SHEET_ORG:06X}")
-        for k, s in all_sheets:
-            E(f"WallSel_KitSheet_{hx(s['sheet']):02X}:  ; {k['kit']} slot {s['slot']}")
-            E(f"  incbin \"Dungeons/Data/kits/{stream_name(k, s)}\"")
-        E(f"assert pc() <= ${KIT_SHEET_END:06X}, \"kit sheet streams exceeded ${KIT_SHEET_ORG:06X}-${KIT_SHEET_END - 1:06X}\"")
-        for k, s in all_sheets:
-            sid = hx(s["sheet"])
+        if bank45:
+            E(f"org ${KIT_SHEET_ORG:06X}")
+            for k, s in bank45:
+                sid = hx(s.get("sheet"))
+                label = f"WallSel_KitSheet_{sid:02X}" if sid is not None else f"WallSel_KitRemap_{k['kit']}_slot{int(s['slot'])}"
+                E(f"{label}:  ; {k['kit']} slot {s['slot']}")
+                E(f"  incbin \"Dungeons/Data/kits/{stream_name(k, s)}\"")
+                if sid is None:
+                    remaps[k["_row"]].append((k, s, label))
+            if not bank63:
+                _emit_remap_bg()
+            E(f"assert pc() <= ${KIT_SHEET_END:06X}, \"kit sheet streams exceeded ${KIT_SHEET_ORG:06X}-${KIT_SHEET_END - 1:06X}\"")
+        if bank63:
+            E(f"org ${REMAP_BANK_ORG:06X}")
+            for k, s in bank63:
+                sid = hx(s.get("sheet"))
+                label = f"WallSel_KitRemap_{k['kit']}_slot{int(s['slot'])}"
+                E(f"{label}:  ; {k['kit']} slot {s['slot']}")
+                E(f"  incbin \"Dungeons/Data/kits/{stream_name(k, s)}\"")
+                if sid is None:
+                    remaps[k["_row"]].append((k, s, label))
+            _emit_remap_bg()
+            # Expanded 90-word palettes (used when PRIVATE_PALETTES $1A/$22/$24/$26 are exhausted)
+            epal_kits = [k for k in kits if k.get("expanded_palette")]
+            for k in epal_kits:
+                ep = k["expanded_palette"]
+                cp, cp_off = hx(ep["copy_of"]), hx(ep["copy_offset"])
+                E(f"assert read2(${PAL_INDEX + cp:06X}) == ${cp_off:04X}, "
+                  f"\"kit {k['kit']} expanded palette source ${cp:02X} offset moved\"")
+                words: list[str | None] = [None] * PAL_WORDS
+                for sp in ep["splices"]:
+                    for i, w in enumerate(sp["words"]):
+                        words[sp["first"] + i] = w
+                E(f"WallSel_ExpandedPal_{k['kit']}:")
+                for i in range(0, PAL_WORDS, 6):
+                    E("  dw " + ", ".join(
+                        w if w else f"read2(${PAL_DATA + cp_off + 2 * j:06X})"
+                        for j, w in ((j, words[j]) for j in range(i, min(i + 6, PAL_WORDS)))))
+            E("; Entry/exit M=8 X=8, A=Y=sync_style ($80+); loads 90 words into $7EC300+$42+$0AA8.")
+            E("WallSel_LoadExpandedPal:")
+            if epal_kits:
+                E("  TYA")
+                for idx, k in enumerate(epal_kits):
+                    st = hx(k["sync_style"])
+                    lbl = f"WallSel_ExpandedPal_{k['kit']}"
+                    E(f"  CMP.b #${st:02X} : BNE .ep_next_{idx}")
+                    E("  PHY : REP #$30")
+                    E(f"  LDX.w #$0000")
+                    E("  LDA.l $7E0AA8 : CLC : ADC.w #$0042 : TAY")
+                    E("  LDA.w #$0005 : STA.b $08")
+                    E(f".ep_row_{idx}")
+                    E("  PHY")
+                    E("  LDA.w #$000E : STA.b $06")
+                    E(f".ep_col_{idx}")
+                    E(f"  LDA.l {lbl},X")
+                    E("  PHX : TYX : STA.l $7EC300,X : PLX")
+                    E("  INX #2 : INY #2")
+                    E(f"  DEC.b $06 : BPL .ep_col_{idx}")
+                    E("  PLA : CLC : ADC.w #$0020 : TAY")
+                    E(f"  DEC.b $08 : BPL .ep_row_{idx}")
+                    E("  SEP #$30 : PLY : RTL")
+                    E(f".ep_next_{idx}")
+            E("  RTL")
+            E(f"assert pc() <= ${REMAP_BANK_END:06X}, \"bank $63 kit streams exceeded ${REMAP_BANK_ORG:06X}-${REMAP_BANK_END - 1:06X}\"")
+        for k, s in bank45:
+            sid = hx(s.get("sheet"))
+            if sid is None:
+                continue
             E(f"assert ${sid:02X} < !GfxSheet_Rows, \"kit sheet ${sid:02X} is past the sheet table\"")
             for arr, shift in ((0x23FD00, 16), (0x23FE00, 8), (0x23FF00, 0)):
                 E(f"org ${arr + sid:06X} ; @hook module=Dungeons kind=data protected_size=1")
@@ -1015,6 +1172,7 @@ def verify_palette_ownership(data: bytes) -> dict:
 
 def verify_kit_glyph_ownership(data: bytes) -> dict:
     """Preserve native floors/animation and protect doors in the new mask slot."""
+    import lz2
     from sheet_table import decomp, ptr
     doors = door_chars(data)
     sheets_checked = 0
@@ -1023,13 +1181,35 @@ def verify_kit_glyph_ownership(data: bytes) -> dict:
         protected = floor_chars(data, rooms) | set(range(0x1B0, 0x1D0))
         owned = set(kit["_cmap"].values()) | {hx(c) for c in kit.get("in_place", [])}
         for sheet in kit.get("sheets", []):
-            sid, source, slot = hx(sheet["sheet"]), hx(sheet["copy_of"]), sheet["slot"]
-            actual = bytes(decomp(data, ptr(data, sid))[0])
+            sid, source, slot = hx(sheet.get("sheet")), hx(sheet["copy_of"]), sheet["slot"]
+            if sid is not None:
+                actual = bytes(decomp(data, ptr(data, sid))[0])
+                tag = f"sheet ${sid:02X}"
+            else:
+                rf = hx(sheet["remap_from"])
+                row = kit["_row"]
+                if slot < 3:
+                    bs = hx(kit["base_blockset"])
+                    mg_byte = data[snes_pc(MAIN_GROUPS) + bs * 8 + slot]
+                    if mg_byte != rf:
+                        raise ValueError(f"kit {kit['kit']} blockset ${bs:02X} slot {slot} is ${mg_byte:02X} != remap_from ${rf:02X}")
+                else:
+                    aa2_byte = data[snes_pc(AA2_ROWS) + row * 4 + (slot - 3)]
+                    if aa2_byte != rf:
+                        raise ValueError(f"kit {kit['kit']} row ${row:02X} slot {slot} is ${aa2_byte:02X} != remap_from ${rf:02X}")
+                comp = (KITS_DIR / stream_name(kit, sheet)).read_bytes()
+                bank_org, bank_end = ((REMAP_BANK_ORG, REMAP_BANK_END) if hx(kit.get("stream_bank")) == 0x63
+                                      else (KIT_SHEET_ORG, KIT_SHEET_END))
+                region = data[snes_pc(bank_org):snes_pc(bank_end)]
+                if comp not in region:
+                    raise ValueError(f"kit {kit['kit']} remap stream {stream_name(kit, sheet)} not in compiled bank ${bank_org >> 16:02X}")
+                actual = bytes(lz2.decompress(comp)[0])
+                tag = f"remap row ${row:02X} slot {slot} (${rf:02X})"
             original = bytes(decomp(data, ptr(data, source))[0])
             if len(actual) != 1536 or len(original) != 1536:
-                raise ValueError(f"kit {kit['kit']} sheet ${sid:02X} is not 3bpp")
+                raise ValueError(f"kit {kit['kit']} {tag} is not 3bpp")
             if hashlib.sha256(actual).hexdigest() != sheet["decoded_sha256"]:
-                raise ValueError(f"kit {kit['kit']} sheet ${sid:02X} differs from source")
+                raise ValueError(f"kit {kit['kit']} {tag} differs from source")
             high = {hx(c) for c in sheet.get("high_palette_chars", [])}
             for tile in range(64):
                 char = slot * 64 + tile

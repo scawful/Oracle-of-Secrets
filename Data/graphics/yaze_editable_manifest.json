@@ -6517,6 +6517,266 @@
         "dma_budget": "2x 3BPP staged dungeon template pages (indices 0..7 only)",
         "strict_gutters": true
       }
+    },
+    {
+      "id": "d6_goron_timber",
+      "category": "dungeon_kits",
+      "label": "D6 Goron Mines F1 \u2014 MC Mine Timber Walls, Wood Doors & S1 Sand",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/d6_goron_timber/d6_goron_timber_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/d6_goron_timber/d6_goron_timber_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/d6_goron_timber/d6_goron_timber_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/d6_goron_timber/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/d6_goron_timber/doors_row2.pal",
+        "sand": "Data/graphics/editable/mc_kits/d6_goron_timber/sand_row6.pal"
+      },
+      "generator_script": "Scripts/Generate/build_d6_goron_kits.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d6_goron_timber --from-png",
+      "palette_spec": {
+        "primary": "d6_goron_timber_row5",
+        "bgr555_words": [
+          0,
+          2148,
+          4332,
+          6514,
+          9751,
+          15035,
+          21310,
+          27615,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            2115,
+            4264,
+            6448,
+            9684,
+            13944,
+            19227,
+            24478,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sand": [
+            0,
+            4364,
+            7602,
+            11863,
+            17147,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "d6_goron_timber Row 5 HI Walls + Row 2 HI Doors + S1 Row 6 HI Sand (3BPP 0..7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 160,
+        "compiled_bytes": 10240,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "doors",
+            "label": "Slot 0 ($02 remap) \u2014 d6_goron_timber Door Jambs, Key Plates & Shutters"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 1 ($03 remap) \u2014 d6_goron_timber Walls & Corners (34-42 Free High-Half Cells)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Slot 2 ($12 remap) \u2014 d6_goron_timber Wall Cells, Bomb Cracks & Door Arches"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Slot 3 ($09 remap) \u2014 d6_goron_timber Wall/Diag Cells (Preserves Floors & $0C1)"
+          },
+          {
+            "offset": 8192,
+            "hex": "0x2000",
+            "palette": "doors",
+            "label": "Slot 5 ($29 remap) \u2014 Door Surrounds $140-$171 Only (Preserves All 0x31 Tracks)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 10240,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "5x 3BPP Bank-$63 WallSel_RemapBg sheets (0 global $DF-$FE sheets used)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "d6_goron_faceted",
+      "category": "dungeon_kits",
+      "label": "D6 Goron Mines B1/B2 \u2014 MC Faceted Rock Walls, Stone Doors & S1 Sand",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/d6_goron_faceted/d6_goron_faceted_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/d6_goron_faceted/d6_goron_faceted_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/d6_goron_faceted/d6_goron_faceted_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/d6_goron_faceted/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/d6_goron_faceted/doors_row2.pal",
+        "sand": "Data/graphics/editable/mc_kits/d6_goron_faceted/sand_row6.pal"
+      },
+      "generator_script": "Scripts/Generate/build_d6_goron_kits.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d6_goron_faceted --from-png",
+      "palette_spec": {
+        "primary": "d6_goron_faceted_row5",
+        "bgr555_words": [
+          0,
+          2148,
+          4298,
+          6447,
+          9652,
+          13912,
+          18172,
+          24478,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            2148,
+            5288,
+            7438,
+            10643,
+            14903,
+            19163,
+            24414,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sand": [
+            0,
+            4364,
+            7602,
+            11863,
+            17147,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "d6_goron_faceted Row 5 HI Walls + Row 2 HI Doors + S1 Row 6 HI Sand (3BPP 0..7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 160,
+        "compiled_bytes": 10240,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "doors",
+            "label": "Slot 0 ($02 remap) \u2014 d6_goron_faceted Door Jambs, Key Plates & Shutters"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 1 ($03 remap) \u2014 d6_goron_faceted Walls & Corners (34-42 Free High-Half Cells)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Slot 2 ($12 remap) \u2014 d6_goron_faceted Wall Cells, Bomb Cracks & Door Arches"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Slot 3 ($09 remap) \u2014 d6_goron_faceted Wall/Diag Cells (Preserves Floors & $0C1)"
+          },
+          {
+            "offset": 8192,
+            "hex": "0x2000",
+            "palette": "doors",
+            "label": "Slot 5 ($29 remap) \u2014 Door Surrounds $140-$171 Only (Preserves All 0x31 Tracks)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 10240,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "5x 3BPP Bank-$63 WallSel_RemapBg sheets (0 global $DF-$FE sheets used)",
+        "strict_gutters": true
+      }
     }
   ]
 }

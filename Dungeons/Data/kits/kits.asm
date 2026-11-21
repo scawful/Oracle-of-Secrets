@@ -4,6 +4,8 @@
 ; asar evaluates left to right without precedence: keep the parentheses.
 
 ; d1_grotto_floor (N1) [routed]: Palette only: D1 grass floor (chars 0EE/0EF/0FE/0FF body, 0AC-0AF fringe, row 3) in the overworld main green $2669 with its dark shade $19C6. Walls, walkways and water keep palette $10.
+; d6_goron_faceted (D6B) [routed]: D6 Goron Mines B1/B2 — MC Faceted Rock Walls, Stone Doors & S1 Sand
+; d6_goron_timber (D6F1) [routed]: D6 Goron Mines F1 — MC Mine Timber Walls, Wood Doors & S1 Sand
 ; dragon_ship_timber (N5) [in_base]: Dragon ship timber (b9296cc0) is identical to base 5d6b461b for these rooms: 0 edited selector classes, 0 slot-3 glyph changes, 0 palette words (extract-kit probe 2026-11-08). Nothing to route; the base already draws it.
 ; glacia_cave_art17 (N9) [partial]: Literal Minish Cap Temple of Droplets C1 kit (glacia_droplets_cave): 1:1 md04/ex24 full 4-tile trimless faceted rock walls with dynamic WallSel row-4 solid collision ($01), preserved lower-ledge jump rims ($28/$2A), seamless 45-deg rock diagonals (0 $0CAB cyan), 6-tile pale-marble doors & iron-slat shutters, and R1 frosted stone ceiling ($3C15).
 ;   blocked object 090: not a selector class: the candidate draws other words in rooms 09E 09F 0AE 0AF 0BE 0CD 0CF 0DC 0DD
@@ -76,6 +78,67 @@ org $1BE328 ; @hook module=Dungeons kind=data protected_size=180
   dw read2($1BDD70), read2($1BDD72), read2($1BDD74), read2($1BDD76), read2($1BDD78), read2($1BDD7A)
   dw read2($1BDD7C), read2($1BDD7E), read2($1BDD80), read2($1BDD82), read2($1BDD84), read2($1BDD86)
 assert pc() == $1BE3DC, "kit palette must be exactly 90 words"
+pullpc
+
+; ---- kit d6_goron_faceted -> profile 9 d6_goron_faceted ----
+assert read1(($220000|read2($228000+$0D2))+2) == $04, "room $069 header no longer matches kit d6_goron_faceted"
+assert read1(($220000|read2($228000+$150))+2) == $04, "room $0A8 header no longer matches kit d6_goron_faceted"
+assert read1(($220000|read2($228000+$152))+2) == $04, "room $0A9 header no longer matches kit d6_goron_faceted"
+assert read1(($220000|read2($228000+$170))+2) == $04, "room $0B8 header no longer matches kit d6_goron_faceted"
+assert read1(($220000|read2($228000+$172))+2) == $04, "room $0B9 header no longer matches kit d6_goron_faceted"
+assert read1(($220000|read2($228000+$190))+2) == $04, "room $0C8 header no longer matches kit d6_goron_faceted"
+assert read1(($220000|read2($228000+$1AE))+2) == $04, "room $0D7 header no longer matches kit d6_goron_faceted"
+assert read1(($220000|read2($228000+$1B0))+2) == $04, "room $0D8 header no longer matches kit d6_goron_faceted"
+assert read1(($220000|read2($228000+$1B2))+2) == $04, "room $0D9 header no longer matches kit d6_goron_faceted"
+assert read1(($220000|read2($228000+$1B4))+2) == $04, "room $0DA header no longer matches kit d6_goron_faceted"
+assert read1($00E093) == $02, "kit d6_goron_faceted slot 0 source is not sheet $02"
+assert read1($00E094) == $03, "kit d6_goron_faceted slot 1 source is not sheet $03"
+assert read1($00E095) == $12, "kit d6_goron_faceted slot 2 source is not sheet $12"
+assert read1($00DDA7) == $09, "kit d6_goron_faceted slot 3 source is not sheet $09"
+assert read1($00DDA9) == $29, "kit d6_goron_faceted slot 5 source is not sheet $29"
+pushpc
+org $00DDFF ; @hook module=Dungeons kind=data protected_size=4
+  db $09, read1($00DDA8), $29, read1($00DDAA)
+pullpc
+
+; ---- kit d6_goron_timber -> profile 8 d6_goron_timber ----
+assert read1(($220000|read2($228000+$0EE))+2) == $04 && read1($0ED460+(read1(($220000|read2($228000+$0EE))+1)*4)) == $0E, "room $077 header no longer matches kit d6_goron_timber"
+assert read1(($220000|read2($228000+$0F0))+2) == $04 && read1($0ED460+(read1(($220000|read2($228000+$0F0))+1)*4)) == $0E, "room $078 header no longer matches kit d6_goron_timber"
+assert read1(($220000|read2($228000+$0F2))+2) == $04 && read1($0ED460+(read1(($220000|read2($228000+$0F2))+1)*4)) == $0E, "room $079 header no longer matches kit d6_goron_timber"
+assert read1(($220000|read2($228000+$10E))+2) == $04 && read1($0ED460+(read1(($220000|read2($228000+$10E))+1)*4)) == $0E, "room $087 header no longer matches kit d6_goron_timber"
+assert read1(($220000|read2($228000+$110))+2) == $04 && read1($0ED460+(read1(($220000|read2($228000+$110))+1)*4)) == $0E, "room $088 header no longer matches kit d6_goron_timber"
+assert read1(($220000|read2($228000+$112))+2) == $04 && read1($0ED460+(read1(($220000|read2($228000+$112))+1)*4)) == $0E, "room $089 header no longer matches kit d6_goron_timber"
+assert read1(($220000|read2($228000+$12E))+2) == $04 && read1($0ED460+(read1(($220000|read2($228000+$12E))+1)*4)) == $0E, "room $097 header no longer matches kit d6_goron_timber"
+assert read1(($220000|read2($228000+$130))+2) == $04 && read1($0ED460+(read1(($220000|read2($228000+$130))+1)*4)) == $0E, "room $098 header no longer matches kit d6_goron_timber"
+assert read1(($220000|read2($228000+$132))+2) == $04 && read1($0ED460+(read1(($220000|read2($228000+$132))+1)*4)) == $0E, "room $099 header no longer matches kit d6_goron_timber"
+assert read1($00E093) == $02, "kit d6_goron_timber slot 0 source is not sheet $02"
+assert read1($00E094) == $03, "kit d6_goron_timber slot 1 source is not sheet $03"
+assert read1($00E095) == $12, "kit d6_goron_timber slot 2 source is not sheet $12"
+assert read1($00DDA7) == $09, "kit d6_goron_timber slot 3 source is not sheet $09"
+assert read1($00DDA9) == $29, "kit d6_goron_timber slot 5 source is not sheet $29"
+pushpc
+org $00DDFB ; @hook module=Dungeons kind=data protected_size=4
+  db $09, read1($00DDA8), $29, read1($00DDAA)
+pullpc
+assert read2($1BEC59) == $04EC, "kit d6_goron_timber palette source $0E offset moved"
+pushpc
+org $1BE058 ; @hook module=Dungeons kind=data protected_size=180
+  dw $0843, $10A8, $1930, $25D4, $3678, $4B1B
+  dw $5F9E, read2($1BDC2E), $0843, $10A8, $1930, $25D4
+  dw $3678, $4B1B, $5F9E, read2($1BDC3E), read2($1BDC40), read2($1BDC42)
+  dw read2($1BDC44), read2($1BDC46), read2($1BDC48), read2($1BDC4A), read2($1BDC4C), $0843
+  dw $10AA, $1930, $25B5, $3239, $42DC, $577E
+  dw read2($1BDC5C), read2($1BDC5E), read2($1BDC60), read2($1BDC62), read2($1BDC64), read2($1BDC66)
+  dw read2($1BDC68), read2($1BDC6A), $0843, $10A7, $190B, $216F
+  dw $14C8, $29B1, $190C, read2($1BDC7A), read2($1BDC7C), read2($1BDC7E)
+  dw read2($1BDC80), read2($1BDC82), read2($1BDC84), read2($1BDC86), read2($1BDC88), $0864
+  dw $10EC, $1972, $2617, $3ABB, $533E, $6BDF
+  dw read2($1BDC98), read2($1BDC9A), read2($1BDC9C), read2($1BDC9E), read2($1BDCA0), read2($1BDCA2)
+  dw read2($1BDCA4), read2($1BDCA6), $110C, $1DB2, $2E57, $42FB
+  dw read2($1BDCB0), read2($1BDCB2), read2($1BDCB4), read2($1BDCB6), read2($1BDCB8), read2($1BDCBA)
+  dw read2($1BDCBC), read2($1BDCBE), read2($1BDCC0), read2($1BDCC2), read2($1BDCC4), $0C63
+  dw $14A7, $1D0B, $254F, $29B3, $0843, $0843
+assert pc() == $1BE10C, "kit palette must be exactly 90 words"
 pullpc
 
 ; ---- kit glacia_cave_art17 -> profile 3 glacia_cave_art17 ----
@@ -166,6 +229,140 @@ WallSel_KitSheet_FE:  ; glacia_estate_timber slot 3
 WallSel_KitSheet_F3:  ; glacia_estate_timber slot 6
   incbin "Dungeons/Data/kits/glacia_estate_timber.slot6.lz2"
 assert pc() <= $45F000, "kit sheet streams exceeded $458000-$45EFFF"
+org $638000
+WallSel_KitRemap_d6_goron_faceted_slot0:  ; d6_goron_faceted slot 0
+  incbin "Dungeons/Data/kits/d6_goron_faceted.slot0.lz2"
+WallSel_KitRemap_d6_goron_faceted_slot1:  ; d6_goron_faceted slot 1
+  incbin "Dungeons/Data/kits/d6_goron_faceted.slot1.lz2"
+WallSel_KitRemap_d6_goron_faceted_slot2:  ; d6_goron_faceted slot 2
+  incbin "Dungeons/Data/kits/d6_goron_faceted.slot2.lz2"
+WallSel_KitRemap_d6_goron_faceted_slot3:  ; d6_goron_faceted slot 3
+  incbin "Dungeons/Data/kits/d6_goron_faceted.slot3.lz2"
+WallSel_KitRemap_d6_goron_faceted_slot5:  ; d6_goron_faceted slot 5
+  incbin "Dungeons/Data/kits/d6_goron_faceted.slot5.lz2"
+WallSel_KitRemap_d6_goron_timber_slot0:  ; d6_goron_timber slot 0
+  incbin "Dungeons/Data/kits/d6_goron_timber.slot0.lz2"
+WallSel_KitRemap_d6_goron_timber_slot1:  ; d6_goron_timber slot 1
+  incbin "Dungeons/Data/kits/d6_goron_timber.slot1.lz2"
+WallSel_KitRemap_d6_goron_timber_slot2:  ; d6_goron_timber slot 2
+  incbin "Dungeons/Data/kits/d6_goron_timber.slot2.lz2"
+WallSel_KitRemap_d6_goron_timber_slot3:  ; d6_goron_timber slot 3
+  incbin "Dungeons/Data/kits/d6_goron_timber.slot3.lz2"
+WallSel_KitRemap_d6_goron_timber_slot5:  ; d6_goron_timber slot 5
+  incbin "Dungeons/Data/kits/d6_goron_timber.slot5.lz2"
+; ---- kit-row sheet remaps (preserves global $DF-$FE & Bank $45 budget) ----
+WallSel_RemapBg:
+  LDA.l $7E001B : BNE .in_uw
+  RTL
+.in_uw
+  LDA.l $7E0AA2
+  CMP.b #$19 : BNE .next_row_0
+  CPX.w #$0002 : BNE .next_0_0
+  LDA.b #WallSel_KitRemap_d6_goron_timber_slot0&$FF : STA.b $C8
+  LDA.b #(WallSel_KitRemap_d6_goron_timber_slot0>>8)&$FF : STA.b $C9
+  LDA.b #(WallSel_KitRemap_d6_goron_timber_slot0>>16)&$FF : STA.b $CA
+  RTL
+.next_0_0
+  CPX.w #$0003 : BNE .next_0_1
+  LDA.b #WallSel_KitRemap_d6_goron_timber_slot1&$FF : STA.b $C8
+  LDA.b #(WallSel_KitRemap_d6_goron_timber_slot1>>8)&$FF : STA.b $C9
+  LDA.b #(WallSel_KitRemap_d6_goron_timber_slot1>>16)&$FF : STA.b $CA
+  RTL
+.next_0_1
+  CPX.w #$0012 : BNE .next_0_2
+  LDA.b #WallSel_KitRemap_d6_goron_timber_slot2&$FF : STA.b $C8
+  LDA.b #(WallSel_KitRemap_d6_goron_timber_slot2>>8)&$FF : STA.b $C9
+  LDA.b #(WallSel_KitRemap_d6_goron_timber_slot2>>16)&$FF : STA.b $CA
+  RTL
+.next_0_2
+  CPX.w #$0009 : BNE .next_0_3
+  LDA.b #WallSel_KitRemap_d6_goron_timber_slot3&$FF : STA.b $C8
+  LDA.b #(WallSel_KitRemap_d6_goron_timber_slot3>>8)&$FF : STA.b $C9
+  LDA.b #(WallSel_KitRemap_d6_goron_timber_slot3>>16)&$FF : STA.b $CA
+  RTL
+.next_0_3
+  CPX.w #$0029 : BNE .next_0_4
+  LDA.b #WallSel_KitRemap_d6_goron_timber_slot5&$FF : STA.b $C8
+  LDA.b #(WallSel_KitRemap_d6_goron_timber_slot5>>8)&$FF : STA.b $C9
+  LDA.b #(WallSel_KitRemap_d6_goron_timber_slot5>>16)&$FF : STA.b $CA
+  RTL
+.next_0_4
+  RTL
+.next_row_0
+  CMP.b #$1A : BNE .next_row_1
+  CPX.w #$0002 : BNE .next_1_0
+  LDA.b #WallSel_KitRemap_d6_goron_faceted_slot0&$FF : STA.b $C8
+  LDA.b #(WallSel_KitRemap_d6_goron_faceted_slot0>>8)&$FF : STA.b $C9
+  LDA.b #(WallSel_KitRemap_d6_goron_faceted_slot0>>16)&$FF : STA.b $CA
+  RTL
+.next_1_0
+  CPX.w #$0003 : BNE .next_1_1
+  LDA.b #WallSel_KitRemap_d6_goron_faceted_slot1&$FF : STA.b $C8
+  LDA.b #(WallSel_KitRemap_d6_goron_faceted_slot1>>8)&$FF : STA.b $C9
+  LDA.b #(WallSel_KitRemap_d6_goron_faceted_slot1>>16)&$FF : STA.b $CA
+  RTL
+.next_1_1
+  CPX.w #$0012 : BNE .next_1_2
+  LDA.b #WallSel_KitRemap_d6_goron_faceted_slot2&$FF : STA.b $C8
+  LDA.b #(WallSel_KitRemap_d6_goron_faceted_slot2>>8)&$FF : STA.b $C9
+  LDA.b #(WallSel_KitRemap_d6_goron_faceted_slot2>>16)&$FF : STA.b $CA
+  RTL
+.next_1_2
+  CPX.w #$0009 : BNE .next_1_3
+  LDA.b #WallSel_KitRemap_d6_goron_faceted_slot3&$FF : STA.b $C8
+  LDA.b #(WallSel_KitRemap_d6_goron_faceted_slot3>>8)&$FF : STA.b $C9
+  LDA.b #(WallSel_KitRemap_d6_goron_faceted_slot3>>16)&$FF : STA.b $CA
+  RTL
+.next_1_3
+  CPX.w #$0029 : BNE .next_1_4
+  LDA.b #WallSel_KitRemap_d6_goron_faceted_slot5&$FF : STA.b $C8
+  LDA.b #(WallSel_KitRemap_d6_goron_faceted_slot5>>8)&$FF : STA.b $C9
+  LDA.b #(WallSel_KitRemap_d6_goron_faceted_slot5>>16)&$FF : STA.b $CA
+  RTL
+.next_1_4
+  RTL
+.next_row_1
+.done
+  RTL
+assert read2($1BEC59) == $04EC, "kit d6_goron_faceted expanded palette source $0E offset moved"
+WallSel_ExpandedPal_d6_goron_faceted:
+  dw $0864, $14A8, $1D0E, $2993, $3A37, $4ADB
+  dw $5F5E, read2($1BDC2E), $0864, $14A8, $1D0E, $2993
+  dw $3A37, $4ADB, $5F5E, read2($1BDC3E), read2($1BDC40), read2($1BDC42)
+  dw read2($1BDC44), read2($1BDC46), read2($1BDC48), read2($1BDC4A), read2($1BDC4C), $0843
+  dw $10A8, $150D, $1D71, $25F5, $3698, $4B3B
+  dw read2($1BDC5C), read2($1BDC5E), read2($1BDC60), read2($1BDC62), read2($1BDC64), read2($1BDC66)
+  dw read2($1BDC68), read2($1BDC6A), $0843, $10A7, $190B, $216F
+  dw $14C8, $29B1, $190C, read2($1BDC7A), read2($1BDC7C), read2($1BDC7E)
+  dw read2($1BDC80), read2($1BDC82), read2($1BDC84), read2($1BDC86), read2($1BDC88), $0864
+  dw $10CA, $192F, $25B4, $3658, $46FC, $5F9E
+  dw read2($1BDC98), read2($1BDC9A), read2($1BDC9C), read2($1BDC9E), read2($1BDCA0), read2($1BDCA2)
+  dw read2($1BDCA4), read2($1BDCA6), $110C, $1DB2, $2E57, $42FB
+  dw read2($1BDCB0), read2($1BDCB2), read2($1BDCB4), read2($1BDCB6), read2($1BDCB8), read2($1BDCBA)
+  dw read2($1BDCBC), read2($1BDCBE), read2($1BDCC0), read2($1BDCC2), read2($1BDCC4), $0C63
+  dw $14A7, $1D0B, $254F, $29B3, $0843, $0843
+; Entry/exit M=8 X=8, A=Y=sync_style ($80+); loads 90 words into $7EC300+$42+$0AA8.
+WallSel_LoadExpandedPal:
+  TYA
+  CMP.b #$84 : BNE .ep_next_0
+  PHY : REP #$30
+  LDX.w #$0000
+  LDA.l $7E0AA8 : CLC : ADC.w #$0042 : TAY
+  LDA.w #$0005 : STA.b $08
+.ep_row_0
+  PHY
+  LDA.w #$000E : STA.b $06
+.ep_col_0
+  LDA.l WallSel_ExpandedPal_d6_goron_faceted,X
+  PHX : TYX : STA.l $7EC300,X : PLX
+  INX #2 : INY #2
+  DEC.b $06 : BPL .ep_col_0
+  PLA : CLC : ADC.w #$0020 : TAY
+  DEC.b $08 : BPL .ep_row_0
+  SEP #$30 : PLY : RTL
+.ep_next_0
+  RTL
+assert pc() <= $63C000, "bank $63 kit streams exceeded $638000-$63BFFF"
 assert $FD < !GfxSheet_Rows, "kit sheet $FD is past the sheet table"
 org $23FDFD ; @hook module=Dungeons kind=data protected_size=1
   db WallSel_KitSheet_FD>>16

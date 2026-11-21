@@ -71,6 +71,15 @@ GfxSheet_GetPtr_BgCA:
   TYX
   %GfxSheetCopy($C8, $C9, $CA, 0)
   JSL Oracle_AbyssGbc_RemapBg
+  if defined("WALLSEL_GFX")
+    if !WALLSEL_GFX == 1
+      JSL WallSel_RemapBg
+    endif
+  elseif defined("ENABLE_WALL_PROFILE_SELECTOR")
+    if !ENABLE_WALL_PROFILE_SELECTOR == 1
+      JSL WallSel_RemapBg
+    endif
+  endif
   SEP #$10 : PLX : PLP
   RTL
 }
