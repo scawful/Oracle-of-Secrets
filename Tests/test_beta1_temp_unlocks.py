@@ -782,49 +782,76 @@ class TestBeta1TempUnlocks(unittest.TestCase):
         self.assertEqual(fx.get(SRAM_BYRNA_OWNED), 0x02)
 
     def test_phase2_late_songs_and_sky_soaring(self):
-        # Positive triggers: Rm $0012, OW $23, Special OW $80..$BF when Flute == $04
-        for is_uw, loc in ((True, 0x0012), (False, 0x23), (False, 0x80), (False, 0xBF)):
-            with self.subTest(uw=is_uw, loc=f"${loc:04X}"):
-                fx = self.make_fx()
-                fx.put(0x1B, 0x01 if is_uw else 0x00)
-                fx.put(0x10, 0x07 if is_uw else 0x09)
-                fx.put(0x11, 0x00)
-                if is_uw:
-                    fx.word(0xA0, loc)
-                else:
-                    fx.put(0x8A, loc)
-                fx.put(SRAM_FLUTE, 0x04)
-                fx.put(SRAM_SKY_SOARING, 0x00)
-                fx.run_jsl("Beta1_TempUnlocks_Tick", mf=True, xf=True)
-                self.assertEqual(fx.get(SRAM_FLUTE), 0x06)
-                self.assertEqual(fx.get(SRAM_SKY_SOARING), SKY_SOARING_LEARNED)
+        # Positive triggers: Rm $0012, OW $23, Special OW $80..$BF when Flute is $04 or $05
+        for flute_in in (0x04, 0x05):
+            for is_uw, loc in ((True, 0x0012), (False, 0x23), (False, 0x80), (False, 0xBF)):
+                with self.subTest(flute=flute_in, uw=is_uw, loc=f"${loc:04X}"):
+                    fx = self.make_fx()
+                    fx.put(0x1B, 0x01 if is_uw else 0x00)
+                    fx.put(0x10, 0x07 if is_uw else 0x09)
+                    fx.put(0x11, 0x00)
+                    if is_uw:
+                        fx.word(0xA0, loc)
+                    else:
+                        fx.put(0x8A, loc)
+                    fx.put(SRAM_FLUTE, flute_in)
+                    fx.put(SRAM_SKY_SOARING, 0x00)
+                    fx.run_jsl("Beta1_TempUnlocks_Tick", mf=True, xf=True)
+                    self.assertEqual(fx.get(SRAM_FLUTE), 0x06)
+                    self.assertEqual(fx.get(SRAM_SKY_SOARING), SKY_SOARING_LEARNED)
 
-        # Negative locations keep Flute == 4 and SkySoaring == 0
-        for is_uw, loc in ((False, 0x22), (False, 0xC0), (True, 0x0109)):
-            with self.subTest(neg_loc=f"${loc:04X}"):
-                fx = self.make_fx()
-                fx.put(0x1B, 0x01 if is_uw else 0x00)
-                fx.put(0x10, 0x07 if is_uw else 0x09)
-                fx.put(0x11, 0x00)
-                if is_uw:
-                    fx.word(0xA0, loc)
-                else:
-                    fx.put(0x8A, loc)
-                fx.put(SRAM_FLUTE, 0x04)
-                fx.run_jsl("Beta1_TempUnlocks_Tick", mf=True, xf=True)
-                self.assertEqual(fx.get(SRAM_FLUTE), 0x04)
-                self.assertEqual(fx.get(SRAM_SKY_SOARING), 0x00)
+        # Flute == $06 (missing SkySoaringLearned) -> grants SkySoaringLearned=$A5, keeps Flute=$06
+        fx = self.make_fx()
+        fx.put(0x1B, 0x00)
+        fx.put(0x10, 0x09)
+        fx.put(0x8A, 0x23)
+        fx.put(SRAM_FLUTE, 0x06)
+        fx.put(SRAM_SKY_SOARING, 0x00)
+        fx.run_jsl("Beta1_TempUnlocks_Tick", mf=True, xf=True)
+        self.assertEqual(fx.get(SRAM_FLUTE), 0x06)
+        self.assertEqual(fx.get(SRAM_SKY_SOARING), SKY_SOARING_LEARNED)
 
-        # Other Flute values (0..3, 5, 7) are neither promoted early nor downgraded
-        for flute_in in (0x00, 0x01, 0x02, 0x03, 0x05, 0x07):
+        # Flute == $07 preserved and SkySoaringLearned=$A5 ensured
+        fx = self.make_fx()
+        fx.put(0x1B, 0x00)
+        fx.put(0x10, 0x09)
+        fx.put(0x8A, 0x23)
+        fx.put(SRAM_FLUTE, 0x07)
+        fx.put(SRAM_SKY_SOARING, 0x00)
+        fx.run_jsl("Beta1_TempUnlocks_Tick", mf=True, xf=True)
+        self.assertEqual(fx.get(SRAM_FLUTE), 0x07)
+        self.assertEqual(fx.get(SRAM_SKY_SOARING), SKY_SOARING_LEARNED)
+
+        # Negative locations keep Flute == 4/5 and SkySoaring == 0
+        for flute_in in (0x04, 0x05):
+            for is_uw, loc in ((False, 0x22), (False, 0xC0), (True, 0x0109)):
+                with self.subTest(flute=flute_in, neg_loc=f"${loc:04X}"):
+                    fx = self.make_fx()
+                    fx.put(0x1B, 0x01 if is_uw else 0x00)
+                    fx.put(0x10, 0x07 if is_uw else 0x09)
+                    fx.put(0x11, 0x00)
+                    if is_uw:
+                        fx.word(0xA0, loc)
+                    else:
+                        fx.put(0x8A, loc)
+                    fx.put(SRAM_FLUTE, flute_in)
+                    fx.put(SRAM_SKY_SOARING, 0x00)
+                    fx.run_jsl("Beta1_TempUnlocks_Tick", mf=True, xf=True)
+                    self.assertEqual(fx.get(SRAM_FLUTE), flute_in)
+                    self.assertEqual(fx.get(SRAM_SKY_SOARING), 0x00)
+
+        # Early Flute values (0..3) are untouched on New Game / pre-Soaring saves
+        for flute_in in (0x00, 0x01, 0x02, 0x03):
             with self.subTest(flute_in=flute_in):
                 fx = self.make_fx()
                 fx.put(0x1B, 0x00)
                 fx.put(0x10, 0x09)
                 fx.put(0x8A, 0x23)
                 fx.put(SRAM_FLUTE, flute_in)
+                fx.put(SRAM_SKY_SOARING, 0x00)
                 fx.run_jsl("Beta1_TempUnlocks_Tick", mf=True, xf=True)
                 self.assertEqual(fx.get(SRAM_FLUTE), flute_in)
+                self.assertEqual(fx.get(SRAM_SKY_SOARING), 0x00)
 
     def test_phase2_bow_gloves_mirror_shield_red_boomerang_bottles(self):
         # Bow Lv1 ($7EF340=1, Arrows>=10) on Pendants or Crystals in both OW & UW
