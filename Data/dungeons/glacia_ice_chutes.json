@@ -1,0 +1,94 @@
+{
+  "0xAF": {
+    "before": "7e2f66dfbdad4c5d2950ae3a1577a38698bdd6db97bfc68d2acbb02cfb8b117a",
+    "after": "e291ccb75373be0464b10e152f55f967d887e09ba26f7e03ab56e7c6f2e361db",
+    "remove": [48, 53, 54, 55, 57, 58, 60, 61, 62],
+    "replace": {},
+    "append": [
+      {"id": 94, "x": 42, "y": 49, "size": 0, "list": 0},
+      {"id": 164, "x": 22, "y": 24, "size": 0, "list": 0},
+      {"id": 4062, "x": 18, "y": 45, "size": 11, "list": 0},
+      {"id": 4062, "x": 20, "y": 45, "size": 11, "list": 0},
+      {"id": 4062, "x": 19, "y": 44, "size": 11, "list": 0},
+      {"id": 164, "x": 33, "y": 27, "size": 0, "list": 0},
+      {"id": 94, "x": 38, "y": 19, "size": 0, "list": 0},
+      {"id": 94, "x": 44, "y": 21, "size": 0, "list": 0},
+      {"id": 164, "x": 32, "y": 19, "size": 0, "list": 0},
+      {"id": 164, "x": 40, "y": 15, "size": 0, "list": 0},
+      {"id": 164, "x": 46, "y": 46, "size": 0, "list": 0}
+    ],
+    "move_sprites": [
+      {"index": 0, "identity": [213, 0, 0], "from": [15, 8], "to": [17, 12]}
+    ]
+  },
+  "0xBF": {
+    "before": "a4dfbd9291a6cf6ed65ec709e724f601af54c5049606f9ca388d90a6082f8d7b",
+    "after": "e4f61d95a564603e1fe407accdb1aeacb82627d5de7abfb80667a5396b4925af",
+    "remove": [35, 36, 38, 42, 43, 44, 45, 46, 47, 48, 54],
+    "replace": {},
+    "append": [
+      {"id": 188, "x": 8, "y": 44, "size": 0, "list": 0},
+      {"id": 188, "x": 10, "y": 44, "size": 0, "list": 0},
+      {"id": 188, "x": 8, "y": 47, "size": 0, "list": 0},
+      {"id": 4062, "x": 14, "y": 41, "size": 11, "list": 0},
+      {"id": 4062, "x": 16, "y": 41, "size": 11, "list": 0},
+      {"id": 4062, "x": 15, "y": 40, "size": 11, "list": 0},
+      {"id": 164, "x": 22, "y": 24, "size": 0, "list": 0},
+      {"id": 164, "x": 30, "y": 30, "size": 0, "list": 0},
+      {"id": 164, "x": 36, "y": 24, "size": 0, "list": 0},
+      {"id": 4062, "x": 49, "y": 10, "size": 11, "list": 0},
+      {"id": 4062, "x": 51, "y": 10, "size": 11, "list": 0},
+      {"id": 4062, "x": 50, "y": 9, "size": 11, "list": 0},
+      {"id": 4062, "x": 18, "y": 44, "size": 11, "list": 0},
+      {"id": 4062, "x": 20, "y": 44, "size": 11, "list": 0},
+      {"id": 4062, "x": 19, "y": 43, "size": 11, "list": 0},
+      {"id": 188, "x": 12, "y": 50, "size": 0, "list": 0},
+      {"id": 188, "x": 14, "y": 50, "size": 0, "list": 0},
+      {"id": 94, "x": 32, "y": 12, "size": 0, "list": 0},
+      {"id": 94, "x": 42, "y": 14, "size": 0, "list": 0},
+      {"id": 164, "x": 26, "y": 15, "size": 0, "list": 0},
+      {"id": 164, "x": 54, "y": 15, "size": 0, "list": 0}
+    ],
+    "move_sprites": [
+      {"index": 4, "identity": [167, 0, 0], "from": [12, 12], "to": [13, 12]},
+      {"index": 5, "identity": [213, 0, 0], "from": [12, 16], "to": [16, 12]}
+    ]
+  },
+  "0xAE": {
+    "before": "8416c64c52357ad5f7e29e027766e4f4bd4d84b2b93c7c1a505e5d5af647933f",
+    "after": "dc6e21c89fbec2f2ea8d87c945b21dc647930c9cf954dea538a26fd5c26520fd",
+    "remove": [],
+    "replace": {},
+    "append": [
+      {"id": 164, "x": 40, "y": 54, "size": 0, "list": 0},
+      {"id": 94, "x": 42, "y": 48, "size": 0, "list": 0}
+    ],
+    "move_sprites": []
+  },
+  "0xCF": {
+    "before": "822d50d0dafffa6d5d85c4eded8e184141a9618ab6f02e4c35c80ad758176af3",
+    "after": "1b06f78ad6cf19c338caa6e9dd3535a9962eb912c088af71cd67d5a58894f6a7",
+    "remove": [56, 63],
+    "replace": {},
+    "append": [
+      {"id": 164, "x": 36, "y": 14, "size": 0, "list": 0},
+      {"id": 105, "x": 13, "y": 16, "size": 3, "list": 0},
+      {"id": 137, "x": 40, "y": 12, "size": 0, "list": 0},
+      {"id": 164, "x": 28, "y": 8, "size": 0, "list": 0}
+    ],
+    "move_sprites": []
+  },
+  "0xDD": {
+    "before": "7d6daac3e6da949f9d869f33763c11c196c4cd4441231d70dda6635764855c66",
+    "after": "7d35b780c07778cba5fd6fa949a79f5f3aac79a0432e34bd4be0300129295e4c",
+    "remove": [61, 62],
+    "replace": {},
+    "append": [
+      {"id": 164, "x": 43, "y": 39, "size": 0, "list": 0},
+      {"id": 94, "x": 44, "y": 52, "size": 0, "list": 0},
+      {"id": 94, "x": 46, "y": 46, "size": 0, "list": 0},
+      {"id": 164, "x": 44, "y": 54, "size": 0, "list": 0}
+    ],
+    "move_sprites": []
+  }
+}
