@@ -1781,3 +1781,56 @@ Horse_AnimBgShouldSkip:
 HorseBank5EHelpers_End:
 assert pc() <= $5F0000, "Epona Bank $5E extension slice exceeded $5EFFFF"
 pullpc
+
+; =========================================================
+; Overworld Camera BG1H/BG1V Sync on No-Overlay Areas ($8C == $FF, e.g. OW $00)
+; Hooks the exit tails at $02BD4C (Bank $02) and $0EAFDC (Bank $0E) right after
+; ZSCustomOverworld's OverlayDrift_FogOrSnow ($02BD07 / $0EAF97) jumps into them.
+; ZSCustomOverworld leaves $02BD4C and $0EAFDC untouched, so syncing BG1H=BG2H
+; and BG1V=BG2V when overlay $8C == $FF eliminates 0.5x drift across x=512
+; without affecting fog ($97), snow ($9D), lava ($9C), or clouds ($94/$95).
+; =========================================================
+if defined("ENABLE_OW_AUX_EXTENSION")
+pushpc
+assert read4($02BD4C) == $81C9A0A5, "Unexpected $02BD4C camera tail hook site"
+org $02BD4C ; @hook module=Masks name=OverworldCam_TailSyncBG1Bank02 kind=jml target=OverworldCam_TailSyncBG1_Bank02 expected_m=16 expected_x=8
+  JML.l OverworldCam_TailSyncBG1_Bank02
+  NOP
+assert pc() == $02BD51
+
+assert read4($0EAFDC) == $81C9A0A5, "Unexpected $0EAFDC camera tail hook site"
+org $0EAFDC ; @hook module=Masks name=OverworldCam_TailSyncBG1Bank0E kind=jml target=OverworldCam_TailSyncBG1_Bank0E expected_m=16 expected_x=8
+  JML.l OverworldCam_TailSyncBG1_Bank0E
+  NOP
+assert pc() == $0EAFE1
+
+org $6AB000
+; Shared body entered with M=16, X=8; preserves Room $0181 BG1 offset override.
+OverworldCam_OverlayDriftAndSyncBG1:
+{
+  LDX.b $8C
+  CPX.b #$FF : BNE .after_sync
+    LDA.b $E2 : STA.b $E0
+    LDA.b $E8 : STA.b $E6
+.after_sync
+  LDA.b $A0 : CMP.w #$0181 : BNE .done
+    LDA.b $E8 : ORA.w #$0100 : STA.b $E6
+    LDA.b $E2 : STA.b $E0
+.done
+  RTS
+}
+
+OverworldCam_TailSyncBG1_Bank02:
+{
+  JSR OverworldCam_OverlayDriftAndSyncBG1
+  JML.l $02BD5E ; SEP #$20 : PLB : RTS
+}
+
+OverworldCam_TailSyncBG1_Bank0E:
+{
+  JSR OverworldCam_OverlayDriftAndSyncBG1
+  JML.l $0EAFEE ; SEP #$20 : PLB : RTL
+}
+assert pc() <= $6AC000
+pullpc
+endif

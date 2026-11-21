@@ -90,3 +90,32 @@ SkyWatchLog_Finalize:
 }
 assert pc() <= $2BE000, "Watch-log lifecycle code reached the D8 boss owner"
 endif
+
+; =========================================================
+; Garrison Owl ($8B) Sky Soaring Unlock Helper (Bank $6A)
+; Grants SkySoaringLearned ($7EF3B2 = $A5) when Song of Soaring
+; ($7EF34C >= 4) is owned, with NO Sword Lv4 guard (decisions.org:280-302).
+; Entry/Exit: M/X preserved. Returns C=1 if owned/granted, C=0 if missing Soaring.
+; =========================================================
+if defined("ENABLE_SKY_OVERWORLD_ROUTE") || defined("SKY_WATCH_LOG_GARRISON_HELPER")
+pushpc
+org $6A9000
+SkyWatchLog_GrantFromGarrisonOwl:
+{
+  PHP
+  SEP #$30
+  LDA.l $7EF34C : CMP.b #$04 : BCC .no_song ; Flute ($7EF34C) >= 4 -> Song of Soaring owned
+  LDA.l SkySoaringLearned : CMP.b #!SKY_SOARING_LEARNED : BEQ .learned
+    LDA.b #!SKY_SOARING_LEARNED : STA.l SkySoaringLearned
+  .learned
+  PLP
+  SEC
+  RTL
+  .no_song
+  PLP
+  CLC
+  RTL
+}
+assert pc() <= $6A9100
+pullpc
+endif

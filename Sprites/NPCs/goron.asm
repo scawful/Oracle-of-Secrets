@@ -215,7 +215,7 @@ Sprite_Goron_Main:
   EonGoron_Main:
   {
     %PlayAnimation(0, 1, 10)
-    %ShowSolicitedMessage($01B0)
+    JSL HeavySword_LupoGoronTalk
     RTS
   }
 

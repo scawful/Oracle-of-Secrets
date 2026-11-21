@@ -62,3 +62,16 @@ org $08DC7C ; @hook module=Items name=ByrnaSelectedItem kind=jsl target=Byrna_Is
   JSL Byrna_IsSelected : NOP
 assert pc() == $08DC81
 pullpc
+
+; =========================================================
+; Decouple Item $18 (Cane of Byrna) receipt from CustomRods ($7EF351).
+; Item $18 writes $01 to ByrnaOwned ($7EF3AC), leaving Maple's
+; Fishing Rod (1) -> Portal Rod (2) upgrade path on $7EF351 intact.
+; Note: Bank $2B is frozen; only the 2-byte Bank $09 table slot changes.
+; =========================================================
+pushpc
+assert read2($098518) == $F351, "Item $18 SRAM target at $09:8518 moved"
+org $098518 ; @hook module=Items name=Byrna_Item18SramTarget kind=data protected_size=2
+  dw ByrnaOwned&$FFFF
+assert pc() == $09851A
+pullpc

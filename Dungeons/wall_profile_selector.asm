@@ -301,11 +301,13 @@ WallSel_LoadTileAttr:
   PLX
   TXA : ASL : TAX
   JSR (WallSel_KitPatchPtr,X)
+  JSL WallSel_RefreshSub0EPalette
   SEP #$30
   RTL
 .plain
   JSL Dungeon_LoadCustomTileAttr
   JSR WallSel_RestoreTypes
+  JSL WallSel_RefreshSub0EPalette
   SEP #$30
   RTL
 }
@@ -371,4 +373,43 @@ assert WallSel_Data_End-WallSel_Data <= $8000, "WallSel data too large"
 assert (WallSel_Data&$FF0000) == ((WallSel_Data_End-1)&$FF0000), "WallSel_Data crosses a bank"
 assert pc() <= $450000, "WallSel exceeded its 8 KiB slot $44E000-$44FFFF"
 print "End of wall_profile_selector.asm  ", pc
+pullpc
+
+; =========================================================
+; SUB=$0E / SUB=$03 Underworld Palette Refresh (Bank $6A)
+; Fixes D5 Rm $00DB (pal $26) -> Rm $00BF (pal $24) CGRAM palette leak
+; across intra-dungeon stair transitions where WallSel_HeaderGfx updates
+; $0AB6 and WallSel_LoadTileAttr runs, but Palettes_Load_UnderworldSet ($1BEE74)
+; was previously skipped.
+; =========================================================
+pushpc
+org $6AA000
+; Entry/Exit: M=8, X=8. Preserves A/X/Y.
+WallSel_RefreshSub0EPalette:
+{
+  PHP
+  SEP #$30
+  LDA.b $10 : CMP.b #$07 : BNE .skip
+  LDA.b $11 : CMP.b #$0E : BEQ .refresh
+  CMP.b #$03 : BNE .skip
+.refresh
+  PHA : PHX : PHY
+  JSL $1BEE74
+  LDA.l $7EC007 : BNE .faded
+    REP #$30
+    LDX.w #$00FE
+  .copy_loop
+    LDA.l $7EC300, X : STA.l $7EC500, X
+    LDA.l $7EC400, X : STA.l $7EC600, X
+    DEX #2
+    BPL .copy_loop
+    SEP #$30
+    LDA.b #$01 : STA.b $15
+  .faded
+  PLY : PLX : PLA
+.skip
+  PLP
+  RTL
+}
+assert pc() <= $6AB000
 pullpc
