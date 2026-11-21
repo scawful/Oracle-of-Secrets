@@ -30,8 +30,10 @@ sys.path.insert(0, str(ROOT / "Scripts/Generate"))
 import mc_dungeon_kit as mck  # noqa: E402
 
 SPEC_PATH = ROOT / "Dungeons/Data/mc_kits/glacia_droplets_cave.mc_kit.json"
+ESTATE_SPEC_PATH = ROOT / "Dungeons/Data/mc_kits/glacia_estate_timber.mc_kit.json"
 KIT_PATH = ROOT / "Dungeons/Data/kits/glacia_cave_art17.kit.json"
 ESTATE_KIT_PATH = ROOT / "Dungeons/Data/kits/glacia_estate_timber.kit.json"
+ESTATE_WORDS_PATH = ROOT / "Dungeons/Data/wall_profiles/glacia_frozen_timber.words.json"
 WORDS_PATH = ROOT / "Dungeons/Data/wall_profiles/glacia_cave_art17.words.json"
 WALL_PROFILES_ASM = ROOT / "Dungeons/Data/wall_profiles/wall_profiles.asm"
 ABYSS_INTERIORS_ASM = ROOT / "Dungeons/abyss_gbc_interiors.asm"
@@ -127,12 +129,43 @@ class McDungeonKitGlaciaC1Test(unittest.TestCase):
             val = bytes_list[room - 0x9E]
             if room in CAVE_ROOMS:
                 self.assertEqual(val, 0x81, f"Cave room ${room:03X} must be style $81")
+            elif room in ESTATE_ROOMS:
+                self.assertEqual(val, 0x82, f"Estate room ${room:03X} must be style $82")
             else:
-                self.assertEqual(val, 0x00, f"Non-cave room ${room:03X} must stay $00 (Estate isolated)")
+                self.assertEqual(val, 0x00, f"Unstyled room ${room:03X} must stay $00")
 
         est = json.loads(ESTATE_KIT_PATH.read_text(encoding="utf-8"))
         self.assertEqual(est["private_row"], "0x17")
         self.assertEqual(est["palette"]["id"], "0x26")
+
+    def test_glacia_estate_mc_kit_doors_diagonals_and_sync(self) -> None:
+        proc = subprocess.run(
+            [sys.executable, str(ROOT / "Scripts/Generate/mc_dungeon_kit.py"), str(ESTATE_SPEC_PATH), "--check"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+        est_spec = json.loads(ESTATE_SPEC_PATH.read_text(encoding="utf-8"))
+        stream_dir = ROOT / est_spec["stream_dir"]
+        s0 = mck.txt_to_tiles((stream_dir / "glacia_estate_timber.slot0.txt").read_text(encoding="utf-8"))
+        s2 = mck.txt_to_tiles((stream_dir / "glacia_estate_timber.slot2.txt").read_text(encoding="utf-8"))
+        s5 = mck.txt_to_tiles((stream_dir / "glacia_estate_timber.slot5.txt").read_text(encoding="utf-8"))
+        mck.verify_slot5_no_black_holes(s5)
+        # N/S shutter ($025/$035) distinct from key ($002/$012), bigkey ($001/$011) and open ($008/$018)
+        self.assertNotEqual(s0[0x25], s0[0x02])
+        self.assertNotEqual(s0[0x25], s0[0x01])
+        self.assertNotEqual(s0[0x25], s0[0x08])
+        # Bombable W/E planks/cracks ($092/$0BC) distinct from W/E key ($005) and shutters ($036)
+        self.assertNotEqual(s2[0x12], s2[0x08])
+        self.assertNotEqual(s2[0x3C], s2[0x0A])
+        # Diagonal coping $1A8 uses Row 7 HIGH (pal 7) across 009..014 so roof pixels match $3C15
+        ewords = json.loads(ESTATE_WORDS_PATH.read_text(encoding="utf-8"))["classes"]
+        for cid in ("009", "00A", "00B", "00C", "00D", "00E", "00F", "010", "011", "012", "013", "014"):
+            match_1a8 = [int(w.lstrip("$"), 16) for w in ewords[cid] if (int(w.lstrip("$"), 16) & 0x3FF) == 0x09C]
+            self.assertEqual(len(match_1a8), 1, f"Expected one $09C($1A8) in {cid}")
+            self.assertEqual((match_1a8[0] >> 10) & 7, 7, f"Diagonal {cid} $1A8 must use pal=7 (Row 7 HI)")
 
     def test_editable_png_roundtrip_is_bit_exact(self) -> None:
         spec = json.loads(SPEC_PATH.read_text(encoding="utf-8"))
@@ -175,6 +208,7 @@ class McDungeonKitGlaciaC1Test(unittest.TestCase):
         # Glacia + all 4 Capcom MC staged wall kits must be registered under dungeon_kits with 3BPP indices 0..7
         for kit_id in (
             "glacia_droplets_cave",
+            "glacia_estate_timber",
             "mc_mine_timber",
             "mc_sandstone",
             "mc_deepwood_lava",
