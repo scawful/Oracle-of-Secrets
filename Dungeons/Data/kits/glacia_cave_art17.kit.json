@@ -28,7 +28,7 @@
    "sheet": "0xFD",
    "copy_of": "0x0B",
    "source": "glacia_cave_art17.slot3.txt",
-   "decoded_sha256": "d48e1ddde10c0f6ef95bb6f47170588c728dfc3cbd5869a34d2fbfe52e91f96d"
+   "decoded_sha256": "43bc25779667eb1373d3468ffbf39ce6f069a2d618e7aeeeacfca0fa1562fdf0"
   },
   {
    "slot": 6,
@@ -111,6 +111,13 @@
   "07E": "1AF"
  },
  "in_place": [
+  "0E0",
+  "0E1",
+  "0E2",
+  "0E3",
+  "0F0",
+  "0F1",
+  "0F3",
   "0F5"
  ],
  "tile_types": {

@@ -61,7 +61,8 @@ AbyssGbc_RemapBg:
   LDA.l $7E001B : BEQ .early_done
   LDA.l $7EF3CA : CMP.b #$40 : BEQ .abyss
   ; Light-World D5 Glacia Caves (11 rooms $9E-$DD, style $81):
-  ; Minish Cap 6-tile pale marble doors & surrounds (Slot 0 $61, Slot 2 $14, Slot 5 $27).
+  ; Minish Cap 6-tile pale marble doors & surrounds (Slot 0 $61, Slot 2 $14, Slot 5 $27)
+  ; plus sleek 3-frame glossy crystal ice floor (Anim Sheet $5D -> VRAM $1BA-$1BD).
   ; D5 Timber Estate ($AC-$DB) stays $00 (100% isolated).
   LDA.l $7E00A1 : BNE .early_done
   LDA.l $7E00A0 : SEC : SBC.b #$9E : CMP.b #$40 : BCS .early_done
@@ -71,7 +72,14 @@ AbyssGbc_RemapBg:
   LDA 1,S                       ; sheet ID (low byte of the pushed X)
   CMP.b #$61 : BEQ .glacia_s0
   CMP.b #$14 : BEQ .glacia_s2
-  CMP.b #$27 : BNE .pop_early
+  CMP.b #$27 : BEQ .glacia_s5
+  CMP.b #$5D : BNE .pop_early
+  REP #$20
+  LDA.w #GlaciaCave_Anim_5D : STA.b $C8
+  SEP #$20
+  LDA.b #GlaciaCave_Anim_5D>>16 : STA.b $CA
+  BRA .pop_early
+.glacia_s5
   REP #$20
   LDA.w #GlaciaCave_Slot5_27 : STA.b $C8
   SEP #$20
@@ -239,6 +247,11 @@ AbyssGbc_SyncStyle:
   JML $00E219
 .ret
   SEP #$30
+  ; Refresh animated dungeon tiles (Sheet $5D -> WRAM $7EA680) across style boundaries
+  ; so D5 Glacia Caves crystal ice <-> Estate water swaps cleanly on door/stair transitions.
+  LDA.l $7E0AA1 : TAX
+  LDA.l $02811E,X : TAY
+  JSL $00D337                      ; DecompressAnimatedUnderworldTiles
   PLA : STA.b $13
 .done
   REP #$30
@@ -261,10 +274,11 @@ AbyssGbc_AuxTrans:
 
 incsrc "Dungeons/Data/abyss_gbc/abyss_gbc.asm"
 
-; Light-World D5 Glacia Caves Minish Cap 6-tile marble doors & surrounds (tail of Bank $5B).
+; Light-World D5 Glacia Caves Minish Cap doors, surrounds & animated crystal ice (tail of Bank $5B).
 GlaciaCave_Slot0_61: incbin "Dungeons/Data/mc_kits/glacia_droplets_cave/glacia_droplets_cave.slot0.lz2"
 GlaciaCave_Slot2_14: incbin "Dungeons/Data/mc_kits/glacia_droplets_cave/glacia_droplets_cave.slot2.lz2"
 GlaciaCave_Slot5_27: incbin "Dungeons/Data/mc_kits/glacia_droplets_cave/glacia_droplets_cave.slot5.lz2"
-assert pc() <= $5C0000, "Glacia Cave door sheets bank $5B overrun"
+GlaciaCave_Anim_5D:  incbin "Dungeons/Data/mc_kits/glacia_droplets_cave/glacia_droplets_cave.anim5d.lz2"
+assert pc() <= $5C0000, "Glacia Cave door/ice sheets bank $5B overrun"
 
 pullpc

@@ -458,5 +458,5 @@
    "$CD19"
   ]
  },
- "notes": "Literal Minish Cap Temple of Droplets C1 walls/corners/diagonals ($009-$014) with dynamic WallSel row-4 solid collision ($01), lower-ledge jump rims ($28/$2A), and zero vanilla $0CAB-$0CAF cyan trim."
+ "notes": "Literal Minish Cap Temple of Droplets C1 walls/corners/diagonals ($009-$014) with dynamic WallSel row-4 solid collision ($01), lower-ledge jump rims ($28/$2A), unified marble doors & continuous iron shutters, trimless curbs/dividers, sleek 3-frame crystal ice ($5D), and zero vanilla $0CAB-$0CAF cyan trim."
 }

@@ -353,6 +353,171 @@ def build_seamless_mc_diagonals(north_tiles: list[list[list[list[int]]]]) -> tup
     return rock_tiles[0], rock_tiles[1], rock_tiles[2], rock_tiles[3], w4
 
 
+def _parse_8x8(rows: list[str]) -> list[list[int]]:
+    assert len(rows) == 8 and all(len(r) == 8 for r in rows)
+    return [[0 if ch == "." else int(ch) for ch in row] for row in rows]
+
+
+def _transpose_8x8(g: list[list[int]]) -> list[list[int]]:
+    return [[g[x][y] for x in range(8)] for y in range(8)]
+
+
+def _flip_8x8(g: list[list[int]], fh: bool = False, fv: bool = False) -> list[list[int]]:
+    return [
+        [g[7 - y if fv else y][7 - x if fh else x] for x in range(8)]
+        for y in range(8)
+    ]
+
+
+def build_crystal_ice_anim_sheet(base_5d: list[list[list[int]]]) -> list[list[list[int]]]:
+    """Return a 64-tile D5-Glacia-only copy of animated dungeon Sheet $5D where
+    cols 10..13 across all 3 frames ($0A-$0D, $1A-$1D, $2A-$2D -> VRAM $1BA-$1BD,
+    used by $0C8 and $0D1 ice floors) are smooth glossy Capcom Temple-of-Droplets
+    crystal ice with sleek 45-degree diagonal white specular glare streaks and
+    subtle 3-frame diamond glints (zero horizontal water ripples!).
+    All other animated tiles (torches/stars/waterfalls) stay 100% untouched.
+    """
+    out = [[row[:] for row in tile] for tile in base_5d]
+    ice_base_16 = [
+        "5555556765555555",
+        "5555567655555555",
+        "5555676555554455",
+        "5556765555545555",
+        "5567655555455555",
+        "5566555555555555",
+        "5555555555555565",
+        "5555555555555675",
+        "5555555555556765",
+        "5555555555567655",
+        "5545555555665555",
+        "5455555555555555",
+        "5555555555555555",
+        "5555555566555555",
+        "5555555676555555",
+        "5555556765555555",
+    ]
+    # Delicate 1-tile crystal twinkle per frame (sleek frozen glass, zero noisy wave!)
+    sparkles = [(12, 2), (2, 13), (8, 7)]
+    for fi, (sx, sy) in enumerate(sparkles):
+        buf = [[int(ch) for ch in row] for row in ice_base_16]
+        for y in range(16):
+            for x in range(16):
+                if (x + y) == 21 and 8 <= x <= 13:
+                    buf[y][x] = 4
+                elif (x + y) == 5 and 1 <= x <= 3:
+                    buf[y][x] = 4
+        buf[sy][sx] = 7
+        for dx, dy in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+            nx, ny = (sx + dx) & 15, (sy + dy) & 15
+            if buf[ny][nx] < 6:
+                buf[ny][nx] = 6
+        tl = [buf[y][0:8] for y in range(8)]
+        tr = [buf[y][8:16] for y in range(8)]
+        bl = [buf[y][0:8] for y in range(8, 16)]
+        br = [buf[y][8:16] for y in range(8, 16)]
+        row_off = fi * 16
+        out[row_off + 0x0A] = tl
+        out[row_off + 0x0B] = tr
+        out[row_off + 0x0C] = bl
+        out[row_off + 0x0D] = br
+    return out
+
+
+def apply_trimless_curbs_and_dividers(
+    slot3: list[list[list[int]]],
+    slot2: list[list[list[int]]],
+    slot5: list[list[list[int]]],
+    north_tiles: list[list[list[list[int]]]],
+    west_tiles: list[list[list[list[int]]]],
+) -> None:
+    """Replace residual vanilla palace border trim on D5 Glacia Caves private sheets:
+      - Slot 3 $0E0-$0E3, $0F0-$0F3 ($022 31x, $069 26x): smooth Minish Cap frosted stone curbs
+      - Slot 5 $142-$145, $152-$155, $162-$165 ($03A/$03B/$076/$077/$081/$082 16x): chiseled rock dividers
+      - Slot 5 $146-$149, $156-$159, $166-$169 + Slot 2 $0AC/$0AD ($090/$091/$0B6/$0B7 88x Freezor walls):
+        harmonized frosted cave rock pockets so they blend cleanly into md04 cave walls!
+    """
+    # 1) Slot 3 $0E0-$0E3 & $0F0-$0F3 (local 0x20..0x23, 0x30..0x33):
+    #    Clean faceted frosted stone ledge/curb (zero sharp palace border line trim!)
+    curb_h = _parse_8x8([  # $0E1/$0E2 horizontal frosted curb
+        "22222222",
+        "45554554",
+        "34443443",
+        "33433343",
+        "23332332",
+        "22222222",
+        "12221221",
+        "11111111",
+    ])
+    curb_v = _transpose_8x8(curb_h)  # $0E3 vertical frosted curb
+    curb_c_nw = _parse_8x8([  # $0E0 NW rounded stone curb corner
+        "22222222",
+        "24554554",
+        "25443443",
+        "25433343",
+        "24332332",
+        "24322222",
+        "23221221",
+        "22211111",
+    ])
+    curb_c_sw = _flip_8x8(curb_c_nw, fv=True)  # $0F0 SW rounded stone curb corner
+    curb_cap = _parse_8x8([  # $0F1/$0F3 inner stone step bevel
+        "33333333",
+        "34443443",
+        "34543453",
+        "34443443",
+        "23332332",
+        "22322232",
+        "12221221",
+        "11111111",
+    ])
+    slot3[0x20] = curb_c_nw   # $0E0
+    slot3[0x21] = curb_h      # $0E1
+    slot3[0x22] = curb_h      # $0E2
+    slot3[0x23] = curb_v      # $0E3
+    slot3[0x30] = curb_c_sw   # $0F0
+    slot3[0x31] = curb_cap    # $0F1
+    slot3[0x33] = curb_cap    # $0F3
+
+    # 2) Slot 5 $142-$145, $152-$155, $162-$165 ($03A/$03B/$076/$077/$081/$082 raised railings -> chiseled rock!)
+    #    Sampled straight from md04 straight north/west wall facets (zero bright lilac palace trim!)
+    def clamp_rock(g: list[list[int]], max_v: int = 5) -> list[list[int]]:
+        return [[min(max_v, max(1, v)) for v in row] for row in g]
+
+    # $03A/$03B horizontal divider (3 rows: $142/$143 top cap, $162/$163 mid face, $152/$153 base)
+    slot5[0x02] = clamp_rock(north_tiles[0][0], 5)  # $142
+    slot5[0x03] = clamp_rock(north_tiles[0][1], 5)  # $143
+    slot5[0x22] = clamp_rock(north_tiles[1][0], 5)  # $162
+    slot5[0x23] = clamp_rock(north_tiles[1][1], 5)  # $163
+    slot5[0x12] = clamp_rock(north_tiles[2][0], 4)  # $152
+    slot5[0x13] = clamp_rock(north_tiles[2][1], 4)  # $153
+    # $076/$077/$081/$082 vertical divider (3 cols: $144/$154 outer, $164/$165 mid, $145/$155 inner)
+    slot5[0x04] = clamp_rock(west_tiles[0][0], 5)   # $144
+    slot5[0x14] = clamp_rock(west_tiles[1][0], 5)   # $154
+    slot5[0x24] = clamp_rock(west_tiles[0][1], 5)   # $164
+    slot5[0x25] = clamp_rock(west_tiles[1][1], 5)   # $165
+    slot5[0x05] = clamp_rock(west_tiles[0][2], 4)   # $145
+    slot5[0x15] = clamp_rock(west_tiles[1][2], 4)   # $155
+
+    # 3) Slot 5 $146-$149, $156-$159, $166-$169 + Slot 2 $0AC/$0AD ($090/$091/$0B6/$0B7 Freezor walls):
+    #    Harmonize into subtle frosted cave rock facets matching md04 straight walls (no clashing palace arches!)
+    #    $0B6/$0B7 (N/S): $146/$147 top, $166/$167 mid, $156/$157 lower, $0AC base
+    slot5[0x06] = clamp_rock(north_tiles[0][0], 5)  # $146
+    slot5[0x07] = clamp_rock(north_tiles[0][1], 5)  # $147
+    slot5[0x26] = clamp_rock(north_tiles[1][0], 5)  # $166
+    slot5[0x27] = clamp_rock(north_tiles[1][1], 5)  # $167
+    slot5[0x16] = clamp_rock(north_tiles[2][0], 4)  # $156
+    slot5[0x17] = clamp_rock(north_tiles[2][1], 4)  # $157
+    slot2[0x2C] = clamp_rock(north_tiles[3][0], 4)  # $0AC
+    #    $090/$091 (W/E): $148/$149 outer, $168/$169 mid, $158/$159 inner, $0AD floor edge
+    slot5[0x08] = clamp_rock(west_tiles[0][0], 5)   # $148
+    slot5[0x09] = clamp_rock(west_tiles[1][0], 5)   # $149
+    slot5[0x28] = clamp_rock(west_tiles[0][1], 5)   # $168
+    slot5[0x29] = clamp_rock(west_tiles[1][1], 5)   # $169
+    slot5[0x18] = clamp_rock(west_tiles[0][2], 4)   # $158
+    slot5[0x19] = clamp_rock(west_tiles[1][2], 4)   # $159
+    slot2[0x2D] = clamp_rock(west_tiles[0][3], 4)   # $0AD
+
+
 def verify_slot5_no_black_holes(slot5: list[list[list[int]]]) -> None:
     for ch_idx in [0x00, 0x10, 0x20, 0x30, 0x01, 0x11, 0x21, 0x31]:
         zeros = sum(1 for row in slot5[ch_idx] for v in row if v == 0)
@@ -605,6 +770,12 @@ def extract_glacia_droplets(spec: dict, rom_path: Path):
     new_tt[f"{cmap[0x07E]:03X}"] = "0x2A"
     kit["tile_types"] = dict(sorted(new_tt.items()))
 
+    # Declare in-place owned Slot-3 curb/wall glyphs ($0E0-$0E3, $0F0/$0F1/$0F3, $0F5)
+    # so gen_wall_profiles.py verify_kit_glyph_ownership verifies explicit ownership!
+    in_place = set(kit.get("in_place", []))
+    in_place.update(["0E0", "0E1", "0E2", "0E3", "0F0", "0F1", "0F3", "0F5"])
+    kit["in_place"] = sorted(in_place)
+
     # Mark metadata flags for audit_wall_kit_combos.py
     kit["mc_kit"] = spec["id"]
     if spec.get("allow_plum_wall_row"):
@@ -621,6 +792,17 @@ def extract_glacia_droplets(spec: dict, rom_path: Path):
         "6-tile pale-marble doors & iron-slat shutters, and R1 frosted stone ceiling ($3C15)."
     )
 
+    # --- H. UNIFIED 6-TILE MINISH CAP PALE MARBLE DOORS, CONTINUOUS IRON SHUTTERS,
+    #        TRIMLESS CURBS/DIVIDERS & REAL CRYSTAL ICE ($5D -> $1BA-$1BD) ---
+    slot0 = load_rom_sheet_3bpp(rom, parse_word(spec["base_door_sheets"]["slot0"]))
+    slot2 = load_rom_sheet_3bpp(rom, parse_word(spec["base_door_sheets"]["slot2"]))
+    slot5 = load_rom_sheet_3bpp(rom, parse_word(spec["base_door_sheets"]["slot5"]))
+    anim5d = build_crystal_ice_anim_sheet(load_rom_sheet_3bpp(rom, 0x5D))
+
+    # Apply trimless frosted curbs (Slot 3 $0E0-$0F3), chiseled rock dividers (Slot 5 $142-$165),
+    # and cave-harmonized Freezor wall pockets (Slot 5 $146-$169 + Slot 2 $0AC/$0AD)
+    apply_trimless_curbs_and_dividers(slot3, slot2, slot5, north_tiles, west_tiles)
+
     # Write updated Slot 3 & Slot 6 .txt + .kit.json + .words.json!
     slot3_txt_path.write_text(tiles_to_txt(slot3))
     slot6_txt_path.write_text(tiles_to_txt(slot6))
@@ -630,144 +812,125 @@ def extract_glacia_droplets(spec: dict, rom_path: Path):
     words_doc["notes"] = (
         "Literal Minish Cap Temple of Droplets C1 walls/corners/diagonals ($009-$014) "
         "with dynamic WallSel row-4 solid collision ($01), lower-ledge jump rims ($28/$2A), "
-        "and zero vanilla $0CAB-$0CAF cyan trim."
+        "unified marble doors & continuous iron shutters, trimless curbs/dividers, "
+        "sleek 3-frame crystal ice ($5D), and zero vanilla $0CAB-$0CAF cyan trim."
     )
     words_path.write_text(json.dumps(words_doc, indent=1) + "\n")
 
-    # --- H. 6-TILE MINISH CAP PALE MARBLE DOORS & IRON SHUTTERS (Slot 0 $61, Slot 2 $14, Slot 5 $27) ---
+    # 1) 100% LITERAL CAPCOM MINISH CAP TEMPLE OF DROPLETS DOORS (ex24 + md04)
+    #    North/South Open 6x4 from ex24 (208, 16) — exact Capcom pale-marble sweeping arch & buttresses!
+    #    Row-3 surround $170 keeps Capcom's exact dark base rock without bright white teeth under jambs!
     door_ramp = ramps["Row2_HI"]
-    slot0 = load_rom_sheet_3bpp(rom, parse_word(spec["base_door_sheets"]["slot0"]))
-    slot2 = load_rom_sheet_3bpp(rom, parse_word(spec["base_door_sheets"]["slot2"]))
-    slot5 = load_rom_sheet_3bpp(rom, parse_word(spec["base_door_sheets"]["slot5"]))
-
-    # 1) North/South Open 6x4 (48x32) from ex24 (208, 16)
     dn = spec["door_donors"]["north_open_6x4"]
     dn_t = crop_tiles(donors[dn["donor"]], dn["x"], dn["y"], 6, 4, door_ramp, forbid_zero=True)
-    # Outer flank col 0 (r=0..3) -> Slot 5 $150, $160, $140, $170 (local 0x10, 0x20, 0x00, 0x30)
-    slot5[0x10] = dn_t[0][0]  # $150
-    slot5[0x20] = dn_t[1][0]  # $160
-    slot5[0x00] = dn_t[2][0]  # $140
-    slot5[0x30] = dn_t[3][0]  # $170
-    # Inner arch cols 1..2 (r=0..2) -> Slot 2 $088/$089 + Slot 0 $008/$018
-    slot2[0x08] = dn_t[0][1]  # $088
-    slot2[0x09] = dn_t[0][2]  # $089
-    slot0[0x08] = dn_t[1][1]  # $008
-    slot0[0x18] = dn_t[2][1]  # $018
+    slot5[0x10] = dn_t[0][0]  # $150: literal Capcom top outer marble buttress
+    slot5[0x20] = dn_t[1][0]  # $160: literal Capcom upper outer marble buttress
+    slot5[0x00] = dn_t[2][0]  # $140: literal Capcom lower outer marble buttress
+    slot5[0x30] = [[2 if v >= 4 else v for v in row] for row in dn_t[3][0]]  # $170: flush shadow base (0 white fangs!)
+    slot2[0x08] = dn_t[0][1]  # $088: literal Capcom open arch outer
+    slot2[0x09] = dn_t[0][2]  # $089: literal Capcom open arch center
+    slot0[0x08] = dn_t[1][1]  # $008: literal Capcom open upper jamb
+    slot0[0x18] = dn_t[2][1]  # $018: literal Capcom open lower jamb
 
-    # 2) North/South Locked ($1C) from md04 (336, 128) — marble arch + dark iron lock plate w/ gleaming silver keyhole!
+    # 2) North/South Locked ($1C) from md04 (336, 128, 6x4) — literal Capcom marble arch + lock plate + silver keyhole!
     dl = spec["door_donors"]["north_locked_6x4"]
     dl_arch = crop_tiles(donors[dl["donor"]], dl["x"], dl["y"], 6, 4, door_ramp, forbid_zero=True)
     dl_lock = crop_iron_tiles(donors[dl["donor"]], dl["x"], dl["y"], 6, 4, preserve_bright_keyhole=True)
-    # Header row 0 cols 1..2 -> Slot 2 $082/$083 (shared by $18 shutter, $1C key, $1E big key, $36/$38!)
-    slot2[0x02] = dl_arch[0][1]
-    slot2[0x03] = dl_arch[0][2]
-    # Small Key ($1C): col1=$000/$010 (marble jamb + lock edge), col2=$002/$012 (dark plate + bright silver keyhole!)
-    slot0[0x00] = dl_lock[1][1]
-    slot0[0x10] = dl_lock[2][1]
-    slot0[0x02] = dl_lock[1][2]
-    slot0[0x12] = dl_lock[2][2]
+    slot2[0x02] = dl_arch[0][1]  # $082: shared closed arch outer
+    slot2[0x03] = dl_arch[0][2]  # $083: shared closed arch center
+    slot0[0x00] = dl_lock[1][1]  # $000: literal Capcom lock plate outer upper
+    slot0[0x10] = dl_lock[2][1]  # $010: literal Capcom lock plate outer lower
+    slot0[0x02] = dl_lock[1][2]  # $002: literal Capcom keyhole upper
+    slot0[0x12] = dl_lock[2][2]  # $012: literal Capcom keyhole lower
 
-    # 3) North/South Big Key ($1E) from md04 (416, 160) — ornate carved crest!
+    # 3) North/South Big Key ($1E) from md04 (416, 160)
     dbk = spec["door_donors"]["north_bigkey_6x4"]
     dbk_t = crop_iron_tiles(donors[dbk["donor"]], dbk["x"], dbk["y"], 6, 4, preserve_bright_keyhole=True)
-    slot0[0x01] = dbk_t[1][2]
-    slot0[0x11] = dbk_t[2][2]
+    slot0[0x01] = dbk_t[1][2]  # $001
+    slot0[0x11] = dbk_t[2][2]  # $011
 
-    # 4) North/South CLOSED SHUTTER ($18 / $36 / $38 / $44):
-    #    DoorGFXDataOffset_North $18/$36: Row0=$082/$083, Row1=$024/$025, Row2=$034/$035!
-    #    Use pale marble jambs ($024/$034 = dn_t[1..2][1]) flanking Capcom's literal horizontal iron-slat
-    #    shutter gate from md04 (400, 0, 32x16 -> cols 0..1)!
+    # 4) North/South Shutter ($18/$36/$38/$44) — literal Capcom ex24 marble jambs + md04 (400, 0) horizontal gate!
+    #    Join left frame edge (x=0..1 of col 0) with seamless center slats (x=2..7 of col 1) so H-flip has 0 seam!
     dns = spec["door_donors"]["north_shutter_4x2"]
     ns_t = crop_iron_tiles(donors[dns["donor"]], dns["x"], dns["y"], 4, 2, preserve_bright_keyhole=False)
-    slot0[0x24] = dn_t[1][1]   # $024: crisp pale marble left jamb
-    slot0[0x34] = dn_t[2][1]   # $034: crisp pale marble lower-left jamb
-    slot0[0x25] = ns_t[0][0]   # $025: literal Capcom upper horizontal shutter bar track (H-mirrors cleanly!)
-    slot0[0x35] = ns_t[1][0]   # $035: literal Capcom lower horizontal shutter bar track (H-mirrors cleanly!)
+    slot0[0x24] = dn_t[1][1]  # $024: literal Capcom marble left jamb
+    slot0[0x34] = dn_t[2][1]  # $034: literal Capcom marble lower-left jamb
+    slot0[0x25] = [ns_t[0][0][y][:2] + ns_t[0][1][y][2:] for y in range(8)]  # $025: literal Capcom upper shutter
+    slot0[0x35] = [ns_t[1][0][y][:2] + ns_t[1][1][y][2:] for y in range(8)]  # $035: literal Capcom lower shutter
 
-    # 5) North/South Lower Normal ($40) & One-Sided Shutter ($44):
-    #    $40 uses $02C/$02D/$008/$00D; $44 uses $0B0/$0B1/$024/$00C/$025/$035
-    slot0[0x2C] = dn_t[0][1]   # $02C
-    slot0[0x2D] = dn_t[0][2]   # $02D
-    slot0[0x0D] = dn_t[2][1]   # $00D
+    # 5) North/South Lower Normal ($40) & One-Sided Shutter ($44)
+    slot0[0x2C] = dn_t[0][1]     # $02C
+    slot0[0x2D] = dn_t[0][2]     # $02D
+    slot0[0x0D] = dn_t[2][1]     # $00D
     slot2[0x30] = dl_arch[0][1]  # $0B0
     slot2[0x31] = dl_arch[0][2]  # $0B1
-    slot0[0x0C] = dn_t[2][1]   # $00C
+    slot0[0x0C] = dn_t[2][1]     # $00C
 
-    # 6) West/East Open 4x6 (32x48) from ex24 (272, 80) — H-flipped to West orientation!
+    # 6) West/East Open 4x6 from ex24 (272, 80) H-flipped to West — literal Capcom pale-marble arch & buttresses!
     de = spec["door_donors"]["east_open_4x6"]
     dw_t = crop_tiles(donors[de["donor"]], de["x"], de["y"], 4, 6, door_ramp, hflip=True, forbid_zero=True)
-    # Top outer flank row 0 (cols 0..3) -> Slot 5 $151, $161, $141, $171 (local 0x11, 0x21, 0x01, 0x31)
-    slot5[0x11] = dw_t[0][0]  # $151
-    slot5[0x21] = dw_t[0][1]  # $161
-    slot5[0x01] = dw_t[0][2]  # $141
-    slot5[0x31] = dw_t[0][3]  # $171
-    # Inner arch rows 1..2 (cols 0..2) -> Slot 2 $08A/$08B + Slot 0 $009/$00A
-    slot2[0x0A] = dw_t[1][0]  # $08A
-    slot2[0x0B] = dw_t[2][0]  # $08B
-    slot0[0x09] = dw_t[1][1]  # $009
-    slot0[0x0A] = dw_t[1][2]  # $00A
+    slot5[0x11] = dw_t[0][0]  # $151: literal Capcom outer marble buttress col 0
+    slot5[0x21] = dw_t[0][1]  # $161: literal Capcom outer marble buttress col 1
+    slot5[0x01] = dw_t[0][2]  # $141: literal Capcom outer marble buttress col 2
+    slot5[0x31] = [[2 if v >= 4 else v for v in row] for row in dw_t[0][3]]  # $171: flush shadow base (0 white fangs!)
+    slot2[0x0A] = dw_t[1][0]  # $08A: literal Capcom open arch outer
+    slot2[0x0B] = dw_t[2][0]  # $08B: literal Capcom open arch center
+    slot0[0x09] = dw_t[1][1]  # $009: literal Capcom open inner jamb col 1
+    slot0[0x0A] = dw_t[1][2]  # $00A: literal Capcom open inner jamb col 2
 
-    # 7) West/East Locked ($1C) & BigKey ($1E) from md04 (384, 80)
-    dwl = spec["door_donors"]["west_locked_4x6"]
-    dwl_arch = crop_tiles(donors[dwl["donor"]], dwl["x"], dwl["y"], 4, 6, door_ramp, forbid_zero=True)
-    dwl_lock = crop_iron_tiles(donors[dwl["donor"]], dwl["x"], dwl["y"], 4, 6, preserve_bright_keyhole=True)
-    # Shared W/E header col 0 for $18/$1C/$36/$38 -> Slot 2 $084/$085 (pale marble outer arch!)
-    slot2[0x04] = dw_t[1][0]   # $084
-    slot2[0x05] = dw_t[2][0]   # $085
-    # West/East Small Key ($1C): Col1=$003/$005/$005V/$003V, Col2=$004/$006/$006V/$004V!
-    slot0[0x03] = dw_t[1][1]      # $003: top marble jamb (col 1)
-    slot0[0x05] = dwl_lock[2][1]  # $005: outer vertical lock plate (col 1)
-    slot0[0x04] = dw_t[1][2]      # $004: inner marble jamb (col 2)
-    slot0[0x06] = dwl_lock[2][2]  # $006: gleaming silver keyhole plate (col 2)!
-    # Keep $013/$014 synced cleanly too
-    slot0[0x13] = dwl_lock[2][1]
-    slot0[0x14] = dwl_lock[2][2]
+    # 7) West/East Locked ($1C) from md04 (448, 80, 3x6) — EXACT pixel-aligned literal Capcom West key door!
+    #    col 0 = x=448 (marble arch), col 1 = x=456 (lock plate), col 2 = x=464 (gleaming silver keyhole)!
+    dwl_arch = crop_tiles(donors["md04"], 448, 80, 3, 6, door_ramp, forbid_zero=True)
+    dwl_lock = crop_iron_tiles(donors["md04"], 448, 80, 3, 6, preserve_bright_keyhole=True)
+    slot2[0x04] = dw_t[1][0]      # $084: shared W/E closed arch outer (matches ex24 shutter & md04 key!)
+    slot2[0x05] = dw_t[2][0]      # $085: shared W/E closed arch center
+    slot0[0x03] = dwl_arch[1][1]  # $003: literal Capcom top marble jamb col 1
+    slot0[0x04] = dwl_arch[1][2]  # $004: literal Capcom top marble jamb col 2
+    slot0[0x05] = dwl_lock[2][1]  # $005: literal Capcom trapezoidal lock plate outer
+    slot0[0x06] = dwl_lock[2][2]  # $006: literal Capcom gleaming silver keyhole!
+    slot0[0x13] = dwl_lock[2][1]  # $013
+    slot0[0x14] = dwl_lock[2][2]  # $014
 
-    # 8) West/East CLOSED SHUTTER ($18 / $36 / $38 / $44):
-    #    DoorGFXDataOffset_West $18/$36: Col0=$084/$085, Col1=$026/$036, Col2=$027/$037!
-    #    Use crisp pale marble jambs ($026/$027 = dw_t[1][1..2]) framing Capcom's literal vertical
-    #    double-slotted iron shutter slab from md04 (384, 0, 16x32)!
-    dws = spec["door_donors"]["west_shutter_2x4"]
-    ws_t = crop_iron_tiles(donors[dws["donor"]], dws["x"], dws["y"], 2, 4, preserve_bright_keyhole=False)
-    slot0[0x26] = dw_t[1][1]   # $026: upper-outer marble arch jamb
-    slot0[0x36] = ws_t[1][0]   # $036: literal Capcom vertical shutter bar (outer half, V-mirrors cleanly!)
-    slot0[0x27] = dw_t[1][2]   # $027: upper-inner marble arch jamb
-    slot0[0x37] = ws_t[1][1]   # $037: literal Capcom vertical shutter bar (inner half, V-mirrors cleanly!)
+    # 8) West/East Shutter ($18/$36/$38/$44) from ex24 (24, 104, 3x6) — EXACT literal Capcom West shutter door!
+    ew_arch = crop_tiles(donors["ex24"], 24, 104, 3, 6, door_ramp, forbid_zero=True)
+    ew_shut = crop_iron_tiles(donors["ex24"], 24, 104, 3, 6, preserve_bright_keyhole=False)
+    slot0[0x26] = ew_arch[1][1]  # $026: literal Capcom West shutter upper marble jamb col 1
+    slot0[0x27] = ew_arch[1][2]  # $027: literal Capcom West shutter upper marble jamb col 2
+    slot0[0x36] = ew_shut[2][1]  # $036: literal Capcom West shutter vertical panel outer (V-mirrors seamlessly!)
+    slot0[0x37] = ew_shut[2][2]  # $037: literal Capcom West shutter vertical panel inner (V-mirrors seamlessly!)
 
-    # 9) West/East BigKey ($1E): Col0=$092/$0A8/$0A8V/$093, Col1=$0BB/$0BC/$0BD/$0BBV, Col2=$0AA/$0BE/$0BF/$0AAV
-    slot2[0x12] = dwl_arch[1][0]  # $092
-    slot2[0x28] = dwl_arch[2][0]  # $0A8
-    slot2[0x13] = dwl_arch[4][0]  # $093
-    slot2[0x3B] = dw_t[1][1]      # $0BB
+    # 9) West/East BigKey ($1E) & Lower Normal ($40) / One-Sided ($44)
+    slot2[0x12] = dw_t[1][0]      # $092
+    slot2[0x28] = dw_t[2][0]      # $0A8
+    slot2[0x13] = dw_t[4][0]      # $093
+    slot2[0x3B] = dwl_arch[1][1]  # $0BB
     slot2[0x3C] = dwl_lock[2][1]  # $0BC
     slot2[0x3D] = dwl_lock[3][1]  # $0BD
-    slot2[0x2A] = dw_t[1][2]      # $0AA
+    slot2[0x2A] = dwl_arch[1][2]  # $0AA
     slot2[0x3E] = dwl_lock[2][2]  # $0BE
     slot2[0x3F] = dwl_lock[3][2]  # $0BF
 
-    # 10) West/East Lower Normal ($40) & One-Sided Shutter ($44):
-    #     $40: Col0=$03C/$03D, Col2=$01D; $44: Col0=$0B2/$0B3, Col2=$01C (shares $026/$036/$037!)
-    slot0[0x3C] = dw_t[1][0]   # $03C
-    slot0[0x3D] = dw_t[2][0]   # $03D
-    slot0[0x1D] = dw_t[1][2]   # $01D
-    slot2[0x32] = dw_t[1][0]   # $0B2
-    slot2[0x33] = dw_t[2][0]   # $0B3
-    slot0[0x1C] = dw_t[1][2]   # $01C
+    slot0[0x3C] = dw_t[1][0]      # $03C
+    slot0[0x3D] = dw_t[2][0]      # $03D
+    slot0[0x1D] = dw_t[1][2]      # $01D
+    slot2[0x32] = dw_t[1][0]      # $0B2
+    slot2[0x33] = dw_t[2][0]      # $0B3
+    slot0[0x1C] = dw_t[1][2]      # $01C
 
     verify_slot5_no_black_holes(slot5)
 
-    # Write door stream .txt + .lz2 under Dungeons/Data/mc_kits/<theme>/
+    # Write door + animated crystal ice stream .txt + .lz2 under Dungeons/Data/mc_kits/<theme>/
     stream_dir = REPO / spec["stream_dir"]
     stream_dir.mkdir(parents=True, exist_ok=True)
-    for nm, tiles in [("slot0", slot0), ("slot2", slot2), ("slot5", slot5)]:
+    for nm, tiles in [("slot0", slot0), ("slot2", slot2), ("slot5", slot5), ("anim5d", anim5d)]:
         txt_p = stream_dir / f"{spec['id']}.{nm}.txt"
         lz2_p = stream_dir / f"{spec['id']}.{nm}.lz2"
         txt_p.write_text(tiles_to_txt(tiles))
         lz2_bytes = lz2_mod.compress(tiles_to_3bpp_bytes(tiles))
         lz2_p.write_bytes(lz2_bytes)
-        print(f"[OK] {lz2_p.name}: {len(lz2_bytes)} B LZ2 (0 BG1 black holes)")
+        print(f"[OK] {lz2_p.name}: {len(lz2_bytes)} B LZ2")
 
-    # Export Yaze/Aseprite-editable indexed PNGs (+ 8px bottom swatch strip) + .pal!
+    # Export 6 Yaze/Aseprite-editable indexed PNGs (+ 8px bottom swatch strip) + .pal!
     edit_dir = REPO / spec["editable_dir"]
     edit_dir.mkdir(parents=True, exist_ok=True)
     export_editable_png(slot3, ramps["Row5_HI"], edit_dir / "slot3_walls_editable.png")
@@ -775,17 +938,20 @@ def extract_glacia_droplets(spec: dict, rom_path: Path):
     export_editable_png(slot0, ramps["Row2_HI"], edit_dir / "slot0_doors_editable.png")
     export_editable_png(slot2, ramps["Row2_HI"], edit_dir / "slot2_doors_editable.png")
     export_editable_png(slot5, ramps["Row2_LO"], edit_dir / "slot5_surrounds_editable.png")
-    for pname, rkey in [("walls_row5.pal", "Row5_HI"), ("doors_row2.pal", "Row2_HI")]:
+    export_editable_png(anim5d, ramps["Row7_LO"], edit_dir / "anim5d_ice_editable.png")
+    for pname, rkey in [("walls_row5.pal", "Row5_HI"), ("doors_row2.pal", "Row2_HI"), ("ice_row7.pal", "Row7_LO")]:
         pal_words = [0] + [parse_word(w) for sp in spec["palette_splices"] if
-                           (sp["first"] == 53 and rkey == "Row5_HI") or (sp["first"] == 8 and rkey == "Row2_HI")
+                           (sp["first"] == 53 and rkey == "Row5_HI")
+                           or (sp["first"] == 8 and rkey == "Row2_HI")
+                           or (sp["first"] == 75 and rkey == "Row7_LO")
                            for w in sp["words"]]
         pal_words += [0] * (16 - len(pal_words))
         (edit_dir / pname).write_bytes(struct.pack("<16H", *pal_words[:16]))
-    print(f"[OK] Exported 5 Yaze-editable indexed PNGs + 2 .pal files to {edit_dir}")
+    print(f"[OK] Exported 6 Yaze-editable indexed PNGs + 3 .pal files to {edit_dir}")
 
 
 def repack_from_png(spec: dict) -> None:
-    """Repack edited Yaze/Aseprite indexed PNGs back into kit .txt/.kit.json & door .txt/.lz2."""
+    """Repack edited Yaze/Aseprite indexed PNGs back into kit .txt/.kit.json & door/ice .txt/.lz2."""
     edit_dir = REPO / spec["editable_dir"]
     stream_dir = REPO / spec["stream_dir"]
     kit_path = REPO / "Dungeons/Data/kits" / f"{spec['target_kit']}.kit.json"
@@ -798,6 +964,7 @@ def repack_from_png(spec: dict) -> None:
     slot0 = import_editable_png(edit_dir / "slot0_doors_editable.png")
     slot2 = import_editable_png(edit_dir / "slot2_doors_editable.png")
     slot5 = import_editable_png(edit_dir / "slot5_surrounds_editable.png")
+    anim5d = import_editable_png(edit_dir / "anim5d_ice_editable.png")
     verify_slot5_no_black_holes(slot5)
 
     slot3_txt_path.write_text(tiles_to_txt(slot3))
@@ -807,10 +974,10 @@ def repack_from_png(spec: dict) -> None:
     kit_path.write_text(json.dumps(kit, indent=1) + "\n")
 
     stream_dir.mkdir(parents=True, exist_ok=True)
-    for nm, tiles in [("slot0", slot0), ("slot2", slot2), ("slot5", slot5)]:
+    for nm, tiles in [("slot0", slot0), ("slot2", slot2), ("slot5", slot5), ("anim5d", anim5d)]:
         (stream_dir / f"{spec['id']}.{nm}.txt").write_text(tiles_to_txt(tiles))
         (stream_dir / f"{spec['id']}.{nm}.lz2").write_bytes(lz2_mod.compress(tiles_to_3bpp_bytes(tiles)))
-    print(f"[OK] Repacked all 5 editable PNGs for {spec['id']}")
+    print(f"[OK] Repacked all 6 editable PNGs for {spec['id']}")
 
 
 def check_sync(spec: dict) -> int:
@@ -826,6 +993,7 @@ def check_sync(spec: dict) -> int:
         (edit_dir / "slot0_doors_editable.png", stream_dir / f"{spec['id']}.slot0.txt", stream_dir / f"{spec['id']}.slot0.lz2", None),
         (edit_dir / "slot2_doors_editable.png", stream_dir / f"{spec['id']}.slot2.txt", stream_dir / f"{spec['id']}.slot2.lz2", None),
         (edit_dir / "slot5_surrounds_editable.png", stream_dir / f"{spec['id']}.slot5.txt", stream_dir / f"{spec['id']}.slot5.lz2", None),
+        (edit_dir / "anim5d_ice_editable.png", stream_dir / f"{spec['id']}.anim5d.txt", stream_dir / f"{spec['id']}.anim5d.lz2", None),
     ]
     errors = []
     for png_p, txt_p, lz2_p, want_sha in pairs:
@@ -850,7 +1018,7 @@ def check_sync(spec: dict) -> int:
         for e in errors:
             print(f"[FAIL] {e}", file=sys.stderr)
         return 1
-    print(f"[OK] {spec['id']}: all 5 Yaze-editable PNGs, .txt, .kit.json hashes, and .lz2 streams IN SYNC (0 drift)")
+    print(f"[OK] {spec['id']}: all 6 Yaze-editable PNGs, .txt, .kit.json hashes, and .lz2 streams IN SYNC (0 drift)")
     return 0
 
 

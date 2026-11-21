@@ -142,6 +142,11 @@ def _assemble_real_abyss_module(folder: Path) -> tuple[bytes, dict[str, int]]:
         "  LDA.b #$5A : STA.l $7E0270\n"  # breadcrumb proving full BG reload executed
         "  PLB\n"
         "  RTL\n"
+        "org $00D337\n"
+        "  TYA : STA.l $7E0271\n"  # breadcrumb proving animated tiles refresh executed
+        "  RTL\n"
+        "org $02811E\n"
+        "  db $5D, $5D, $5D, $5D, $5D, $5D, $5D, $5F\n"
         f'incsrc "{(ROOT / "Dungeons" / "abyss_gbc_interiors.asm").as_posix()}"\n',
         encoding="utf-8",
     )
