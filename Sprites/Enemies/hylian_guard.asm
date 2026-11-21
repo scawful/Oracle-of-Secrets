@@ -88,9 +88,8 @@ assert pc() == $05BD86
 ; Bank $5E Resident Slice ($5EE000..$5EEFFF, 4,096 B budget)
 ; ------------------------------------------------------------------------------
 org $5EE000 ; @manifest-org-bank=$5E
-if defined("TapRoll_CodeEnd")
-  assert TapRoll_CodeEnd <= $5EE000, "TapRoll Bank $5E code overlapped HylianGuard ($5EE000)"
-endif
+; TapRoll ($5E9000) assembles after this file (Items/ after Sprites/), so its own
+; end assert in Items/tap_roll.asm (pc() <= $5EE000) is the guard for this boundary.
 
 HylianGuard_CodeStart:
 
