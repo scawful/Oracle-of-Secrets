@@ -6517,6 +6517,57 @@
         "dma_budget": "2x 3BPP staged dungeon template pages (indices 0..7 only)",
         "strict_gutters": true
       }
+    },
+    {
+      "id": "sea_zora_cast",
+      "category": "npcs",
+      "label": "Sea Zora + Shipyard Docker Cast (Bank $67 Slot 1 LW SP2: Elder, Guitarist, Citizen, Sentinel/Swimmer, Docker)",
+      "compiled_4bpp": "Data/graphics/npcs/sea_zora_cast.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/npcs/sea_zora_cast_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/sea_zora_cast_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/sea_zora_cast_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_sea_zora_cast_art.py",
+      "palette_spec": {
+        "primary": "lw_sp2_universal",
+        "label": "Universal LW SP2 (OAM Pal 2 attr $25 / $65 H-flip; Sea Zora + Fishbone Guitar + Shipyard Docker)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 1 CHR $40-$7F: Sub $07 Elder / Sub $08 Guitarist / Sub $09 Citizen / Sub $0A Sentinel+Swimmer / Sub $0B Docker (64/64 tiles)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          10,
+          11,
+          12,
+          14,
+          15
+        ],
+        "dma_budget": "8 NMI stages x 256 B/f -> VRAM $5400-$57FF",
+        "strict_gutters": true
+      }
     }
   ]
 }

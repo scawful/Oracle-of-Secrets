@@ -315,6 +315,14 @@ WaywardQuest_AnjuMaskLo    = $7F57AD ; bitmask of Cucco sprite slots 0..7 counte
 WaywardQuest_AnjuMaskHi    = $7F57AE ; bitmask of Cucco sprite slots 8..15 counted this visit
 WaywardQuest_GrannyFed     = $7F57AF ; per-visit flag (0=ready to heal +2 hearts, 1=done)
 WaywardQuest_VisitArea     = $7F57B0 ; cached $8A (resets per-visit Anju/Granny latches)
+; $7F57B1..$7F57BC reserved for sibling cast lanes (GoronCast / MmDeku)
+!SEA_ZORA_CAST_WRAM_DEFINED = 1
+SeaZoraCast_VramState      = $7F57BD ; 0=idle, $80..$87=8-stage NMI DMA, $01=live ($5400-$57FF)
+SeaZoraCast_LastArea       = $7F57BE ; cached $8A (OW) or $A0 low byte (UW)
+SeaZoraCast_LastInd        = $7F57BF ; cached $00 (OW) or ($80|($A1&1)) (UW)
+SeaZoraCast_PalSynced      = $7F57C0 ; reserved SP2 tint sync ($FF=unset)
+SeaZoraCast_PalInd         = $7F57C1
+SeaZoraCast_PalHour        = $7F57C2
 !HYLIAN_GUARD_WRAM_DEFINED = 1
 HylianGuard_VramState      = $7F57D8 ; 0=idle, $80..$87=8-stage NMI DMA, $01=live ($5400-$57FF)
 HylianGuard_LastArea       = $7F57D9 ; cached $8A (OW) or $A0 low byte (UW)
@@ -337,6 +345,7 @@ WaywardTravel_LastFlags    = $7F57F0 ; cached SideQuestProg2 & !SideQuest2_Ranch
 WaywardNpc_VramPack        = $7F57F1 ; active Slot 1 pack (0=Wave 1, 1=Wave 2)
 !WAYWARD_WRAM_DEFINED      = 1
 assert WaywardQuest_VisitArea < HylianGuard_VramState, "WaywardQuest transient WRAM collided with HylianGuard_* ($7F57D8)"
+assert SeaZoraCast_PalHour < HylianGuard_VramState, "SeaZoraCast transient WRAM collided with HylianGuard_* ($7F57D8)"
 assert HylianGuard_PalInd < WorkspaceNpc_Obj5PalTag, "HylianGuard transient WRAM collided with WorkspaceNpc_* ($7F57E0)"
 assert WaywardNpc_VramPack < $7F57F2, "Wayward NPC transient WRAM collided with DekuBaba_* ($7F57F2)"
 DekuBaba_VramState         = $7F57F2 ; 0=idle, $80..$83=4-stage NMI DMA, $01=live

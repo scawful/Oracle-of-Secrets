@@ -1560,12 +1560,29 @@ WaywardNpc_NmiUpload:
   CMP.b #$0B : BEQ .mod_ok
 .fast_exit
   PLA : PLP
-  RTL
+  if defined("GORON_CAST_NMI_UPLOAD")
+    JML GoronCast_NmiUpload
+  elseif defined("MM_DEKU_CAST_NMI_UPLOAD")
+    JML MmDeku_NmiUpload
+  elseif defined("SEA_ZORA_CAST_NMI_UPLOAD")
+    JML SeaZoraCast_NmiUpload
+  else
+    RTL
+  endif
 
 .mod_ok
 if defined("HYLIAN_GUARD_WRAM_DEFINED")
   ; Slot 1 mutual exclusion: invalidate any stale HylianGuard cache before streaming.
   LDA.b #$00 : STA.l HylianGuard_VramState
+endif
+if defined("GORON_CAST_WRAM_DEFINED")
+  LDA.b #$00 : STA.l GoronCast_VramState
+endif
+if defined("MM_DEKU_CAST_WRAM_DEFINED")
+  LDA.b #$00 : STA.l MmDeku_VramState
+endif
+if defined("SEA_ZORA_CAST_WRAM_DEFINED")
+  LDA.b #$00 : STA.l SeaZoraCast_VramState
 endif
   REP #$10
   PHX : PHY : PHB

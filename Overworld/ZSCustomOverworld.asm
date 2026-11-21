@@ -6785,6 +6785,10 @@ Sprite_LoadGfxProperties_Interupt:
       if defined("WAYWARD_WRAM_DEFINED")
         LDA.b #$00 : STA.l Oracle_WaywardNpc_VramState
       endif
+      if defined("SEA_ZORA_CAST_WRAM_DEFINED")
+        LDA.b #$00 : STA.l Oracle_SeaZoraCast_VramState
+        LDA.b #$FF : STA.l Oracle_SeaZoraCast_PalSynced
+      endif
     endif
     JSL Oracle_CheckIfNight
     REP #$30
