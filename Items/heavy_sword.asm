@@ -354,3 +354,88 @@ org $078102 ; @hook module=Items name=HeavySword_ControlFrameHook kind=jsl targe
   JSL HeavySword_ControlFrameHook
   assert pc() == $078106
 pullpc
+
+; =========================================================
+; Post-Beta-1 Wiring (Bank $6A, zero bytes added to Bank $2B)
+; - Lupo Mountain (OW $5E north Goron) broken Greatblade gift,
+;   gated on Abyss beach smith partner rescue ($7EF3C9 & $20).
+; - Smiths Hut (Rm $0121) Dwarven Swordsmith reforge of Broken Greatblade.
+; =========================================================
+!HEAVY_SWORD_RESCUE_GATE_MSG = $01B0 ; placeholder until final story binding
+!HEAVY_SWORD_GRANT_MSG       = $01B2 ; placeholder until final story binding
+!HEAVY_SWORD_GRANTED_MSG     = $01B0 ; placeholder until final story binding
+!HEAVY_SWORD_REFORGE_MSG     = $00DE ; placeholder until final story binding
+
+pushpc
+org $06B404 ; @hook module=Items name=HeavySword_SmithState0Hook kind=jml target=HeavySword_SmithState0Hook expected_m=8 expected_x=8 protected_size=8
+  assert read4($06B404) == $7EF3C9AF && read4($06B408) == $11F02029, "Smith state 0 $7EF3C9 check moved"
+  JML HeavySword_SmithState0Hook
+  NOP #4
+assert pc() == $06B40C
+
+org $6A8000
+; Called from Sprites/NPCs/goron.asm EonGoron_Main (M=8, X=8, X=sprite slot).
+HeavySword_LupoGoronTalk:
+{
+  LDA.b $8A : CMP.b #$5E : BNE .default_talk
+  LDA.w SprYH, X : CMP.b #$07 : BCS .default_talk
+
+  ; Already owns Greatblade (broken or reforged): never re-grant/downgrade.
+  LDA.l SwordSlotFlags : AND.b #!SwordSlot_HeavyOwned : BNE .already_owned
+
+  ; Gate Broken Greatblade gift on Abyss beach smith rescue ($7EF3C9 bit 5).
+  LDA.l $7EF3C9 : AND.b #$20 : BEQ .need_rescue
+
+  LDY.b #(!HEAVY_SWORD_GRANT_MSG>>8)
+  LDA.b #(!HEAVY_SWORD_GRANT_MSG&$FF)
+  JSL Sprite_ShowSolicitedMessage
+  BCC .done
+    JSL HeavySword_GrantBroken
+  .done
+  RTL
+
+  .need_rescue
+  LDY.b #(!HEAVY_SWORD_RESCUE_GATE_MSG>>8)
+  LDA.b #(!HEAVY_SWORD_RESCUE_GATE_MSG&$FF)
+  JSL Sprite_ShowSolicitedMessage
+  RTL
+
+  .already_owned
+  LDY.b #(!HEAVY_SWORD_GRANTED_MSG>>8)
+  LDA.b #(!HEAVY_SWORD_GRANTED_MSG&$FF)
+  JSL Sprite_ShowSolicitedMessage
+  RTL
+
+  .default_talk
+  LDY.b #$01
+  LDA.b #$B0
+  JSL Sprite_ShowSolicitedMessage
+  RTL
+}
+
+; Hooks Rm $0121 Sprite_Smith ($06:B404, M=8, X=8, X=sprite slot).
+; Preserves vanilla Smith flows while adding Broken Greatblade -> L3 reforge.
+HeavySword_SmithState0Hook:
+{
+  LDA.l $7EF3C9 : AND.b #$20 : BEQ .not_rescued
+  LDA.l SwordSlotFlags
+  AND.b #!SwordSlot_HeavyOwned|!SwordSlot_HeavyReforged
+  CMP.b #!SwordSlot_HeavyOwned
+  BNE .vanilla_rescued
+
+  LDY.b #(!HEAVY_SWORD_REFORGE_MSG>>8)
+  LDA.b #(!HEAVY_SWORD_REFORGE_MSG&$FF)
+  JSL Sprite_ShowSolicitedMessage
+  BCC .done
+    JSL HeavySword_Reforge
+  .done
+  JML $06B41C
+
+  .vanilla_rescued
+  JML $06B40C
+
+  .not_rescued
+  JML $06B41D
+}
+assert pc() <= $6A9000
+pullpc

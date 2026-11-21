@@ -126,7 +126,7 @@ Sprite_EonOwl_Prep:
     LDA.l EonOwlFlags : AND.b #!EonOwl_ArrivalTalked : BEQ .not_arrival
     .no_arrival_owl
       STZ.w SprState, X
-  .not_arrival
+  .not_arrival : JSL EonOwl_Garrison_Prep
   PLB
   RTL
 }
@@ -144,7 +144,7 @@ Sprite_EonOwl_Main:
 
   dw KaeporaGaebora
   dw KaeporaGaebora_Respond
-  dw KaeporaGaebora_FlyAway
+  dw KaeporaGaebora_FlyAway : dw EonOwl_Garrison
 
   EonOwl_Idle:
   {
@@ -421,3 +421,55 @@ Sprite_KaeporaGaebora_Draw:
   .sizes
   db $02, $02, $02, $02
 }
+
+  EonOwl_Garrison:
+  {
+    %PlayAnimation(0,1,16)
+    JSL EonOwl_Garrison_Main
+    RTS
+  }
+
+; =========================================================
+; Garrison Owl ($8B) Bank $6A Helpers (decisions.org:280-302)
+; =========================================================
+!EonOwl_Garrison_SoaringMsg     = $0146 ; placeholder until Owl Text A is bound in messages.org
+!EonOwl_Garrison_NeedSoaringMsg = $00E6 ; placeholder until Garrison pre-Soaring hint is bound
+
+pushpc
+org $6A9100
+; Called from Sprite_EonOwl_Prep (.not_arrival), M=8, X=8, DB=$37.
+EonOwl_Garrison_Prep:
+{
+  LDA.b $8A : CMP.b #$8B : BEQ .is_garrison
+  CMP.b #$83 : BNE .not_garrison
+.is_garrison
+  LDA.b #$06 : STA.w SprAction, X
+.not_garrison
+  RTL
+}
+
+; Called from EonOwl_Garrison (SprAction 6), M=8, X=8, X=sprite slot.
+; Grants SkySoaringLearned ($7EF3B2 = $A5) when Song of Soaring ($7EF34C >= 4)
+; is owned, with NO Sword Lv4 guard.
+EonOwl_Garrison_Main:
+{
+  LDA.b $8A : CMP.b #$8B : BEQ .area_ok
+  CMP.b #$83 : BNE .done
+  LDA.w $040A : CMP.b #$8B : BNE .done
+.area_ok
+  LDA.l Flute : CMP.b #$04 : BCC .need_soaring
+  LDY.b #(!EonOwl_Garrison_SoaringMsg>>8)
+  LDA.b #(!EonOwl_Garrison_SoaringMsg&$FF)
+  JSL Sprite_ShowSolicitedMessage
+  BCC .done
+    JSL SkyWatchLog_GrantFromGarrisonOwl
+  RTL
+.need_soaring
+  LDY.b #(!EonOwl_Garrison_NeedSoaringMsg>>8)
+  LDA.b #(!EonOwl_Garrison_NeedSoaringMsg&$FF)
+  JSL Sprite_ShowSolicitedMessage
+.done
+  RTL
+}
+assert pc() <= $6AA000
+pullpc
