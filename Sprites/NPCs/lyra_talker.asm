@@ -105,6 +105,9 @@ LyraTalker_Main:
   ; Same idle animation as the Light World clerk: body frame flips every 16 frames.
   LDA.b $1A : LSR #4 : AND.b #$01 : STA.w $0DC0,X
 
+  LDA.w SprMiscA,X : CMP.b #$04 : BNE .plain_talker
+    JML Ferryman_LyraTalkerInteract
+  .plain_talker
   PHB : PHK : PLB
   LDA.w SprMiscA,X : ASL A : TAY
   LDA.w LyraTalker_Messages,Y : PHA

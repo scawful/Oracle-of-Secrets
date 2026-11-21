@@ -181,6 +181,19 @@ namespace Oracle
 
   if !DISABLE_PATCHES == 0
     incsrc "Core/patches.asm"
+
+; Bank $6B: Post-Beta-1 Quest Custody (zero bytes in Bank $2B)
+pushpc
+if !DISABLE_SPRITES == 0
+  org Garo_Bank6B_End
+else
+  org $6B8000
+endif
+  incsrc "Items/crescent_thieves.asm"
+  Bank6B_FreeSpaceStart:
+  print "Bank6B Free Space: ", dec($6C0000-Bank6B_FreeSpaceStart), " bytes"
+  assert pc() <= $6C0000, "Bank $6B allocations exceeded $6BFFFF!"
+pullpc
   else
     print "*** PATCHES DISABLED ***"
   endif

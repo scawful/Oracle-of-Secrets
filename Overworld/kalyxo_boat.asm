@@ -513,6 +513,89 @@ Boat_CacheOffsets: dw $0000, $0032
 Boat_MoveY: dw -1, 1, 0, 0
 Boat_MoveX: dw 0, 0, -1, 1
 Boat_Directions: db 8, 4, 2, 1
+
+; Boat_HasStop (long helper for Ferryman / post-B1 fast travel)
+; In: A = candidate native boat stop index (M=8).
+; Out: C=1 if within !Boat_StopCount and basic world preconditions hold ($1B==0,
+;      no follower $7EF3CC, SavedWorld $7EF3CA==0), C=0 otherwise. Preserves A/X/Y.
+Boat_HasStop:
+{
+  PHP : SEP #$20 : PHA
+  CMP.b #!Boat_StopCount : BCS .no
+  LDA.b $1B : BNE .no
+  LDA.l $7EF3CC : BNE .no                ; FollowerId
+  LDA.l $7EF3CA : BNE .no                ; SavedWorld
+  PLA : PLP : SEC : RTL
+.no
+  PLA : PLP : CLC : RTL
+}
+
+; Boat_StartCrossingFromDock
+; Multi-stop dock crossing entrypoint (invokes Boat_StartCrossingFromNpc when on
+; native $0030/$0099, and cleanly starts Module $0C crossing to dest stop 0|1
+; when departing from extended Ferryman piers such as $A0 or $31).
+; In: A = destination stop index (0..!Boat_StopCount-1), M=8.
+; Out: C=1 crossing started ($10=$0C), C=0 blocked/refused.
+Boat_StartCrossingFromDock:
+{
+  PHP : SEP #$30 : PHA
+  ; Native $0030 / $0099 docks use exact Boat_StartCrossingFromNpc
+  LDA.b $1B : BEQ + : JMP .refuse : +
+  REP #$20
+  LDA.b $8A
+  CMP.w #$0030 : BEQ .native
+  CMP.w #$0099 : BEQ .native
+  SEP #$20
+
+  ; Extended pier (e.g. $A0 Fishing Village, $31 Kalyxo East Pier)
+  PLA
+  JSL Boat_HasStop : BCC .refuse_after_pop
+  PHA
+  JSR Boat_TravelBlocked : BCC .dock_ok
+    PLA
+    BRA .refuse_after_pop
+.dock_ok
+  PLA
+  PHP : REP #$30 : PHX : PHY : PHB
+  PHK : PLB
+  SEP #$20
+  AND.b #$0F
+  ASL A                                  ; word offset (0|2) into Boat_ArrivalFaces & Boat_CacheOffsets
+  TAX
+  LDA.l Boat_ArrivalFaces, X : EOR.b #$02 : STA.l Boat_Face
+  TXA : ASL #4 : STA.l Boat_Endpoint     ; high nibble = dest word offset ($00|$20), low = $00
+  LDA.b #$00 : STA.l Boat_PlankChanged
+  LDA.b $10 : STA.l Boat_SourceModule
+  REP #$20
+  LDA.b $20 : STA.l Boat_SaveY
+  LDA.b $22 : STA.l Boat_SaveX
+  LDA.w #!Boat_Magic : STA.l Boat_Marker
+  LDA.w #$0000 : STA.l Boat_Timer : STA.l Boat_LoadTries
+  SEP #$20
+  LDA.b #$02 : STA.l Boat_State          ; depart directly (fade -> copy target cache)
+  LDA.b #$0C : STA.b $10
+  PLB : REP #$30 : PLY : PLX : PLP
+  PLP
+  SEC
+  RTL
+
+.native
+  SEP #$20
+  PLA
+  JSL Boat_StartCrossingFromNpc
+  BCS .ok
+    PLP : CLC : RTL
+.ok
+  PLP : SEC : RTL
+
+.refuse
+  PLA
+.refuse_after_pop
+  PLP
+  CLC
+  RTL
+}
+
 Boat_CodeEnd:
 assert pc() <= $3AE000, "Ferry exceeds opening stream bound"
 

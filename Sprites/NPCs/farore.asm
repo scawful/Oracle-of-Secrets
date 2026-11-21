@@ -86,7 +86,16 @@ Sprite_Farore_Long:
   PHB : PHK : PLB
 if !ENABLE_D8_FARORE_GRAPHICS == 1
   LDA.w SprSubtype,X : CMP.b #D8Farore_Subtype : BNE +
+    ; Park companion silently only while actively L-swapped into Farore ($0A)
+    LDA.l $7F5F6F : CMP.b #$01 : BNE .d8_follow
+    LDA.l $7E02B2 : CMP.b #$0A : BNE .d8_follow
+      LDA.w SprMiscD,X : CMP.b $A0 : BNE .d8_follow
+      LDA.w SprMiscE,X : CMP.b $A1 : BNE .d8_follow
+        LDA.b #$01 : STA.l $7F5F70      ; FaroreSwap_PartnerReady
+        BRA .SpriteIsNotActive
+    .d8_follow
     JSL D8Farore_Frame : BCC .SpriteIsNotActive
+    LDA.b #$01 : STA.l $7F5F70          ; FaroreSwap_PartnerReady
     JSR Sprite_Farore_Draw
     JSL D8Farore_DrawGroundShadow ; native glyph/palette at this body's foot anchor
     BRA .SpriteIsNotActive
