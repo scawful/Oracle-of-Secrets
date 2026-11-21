@@ -66,6 +66,7 @@ OWNED_REGIONS = (
         "Music/all_music.asm",
         "Core/music_macros.asm",
         "Music/lost_woods_v2.asm",
+        "Music/lost_woods_v2_aux.asm",
         "Music/deku_theme.asm",
         "Music/great_sea.asm",
         "Music/frozen_hyrule.asm",

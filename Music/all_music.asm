@@ -23,6 +23,9 @@ print  "End of Music/deku_theme.asm       ", pc
 incsrc "Music/great_sea.asm"
 print  "End of Music/great_sea.asm        ", pc
 
+incsrc "Music/lost_woods_v2_aux.asm"
+print  "End of Music/lost_woods_v2_aux.asm", pc
+
 OWSongChainEnd:
   dw $0000, $0800
 assert owaux_aram(OWSongChainEnd) <= !SongAuxAramOWLimit, "OW aux block overruns sample-pointer ARAM"
