@@ -52,6 +52,7 @@ if not(defined("HYLIAN_GUARD_WRAM_DEFINED"))
   HylianGuard_LastInd   = $7F57DA ; last synced $00 (OW) or ($80|($A1&1)) (UW)
   HylianGuard_PalSynced = $7F57DB ; $FF=unsynced, else synced area/room key
   HylianGuard_PalInd    = $7F57DC ; synced indoor/outdoor key for Indigo SP5
+  HylianGuard_PalHour   = $7F57DD ; synced TimeState.Hours for Indigo SP5
 endif
 
 pushpc
@@ -112,15 +113,26 @@ HylianGuard_IsHylianSheet:
   PLX
   CMP.b #$49 : BNE .no
 if defined("WAYWARD_WRAM_DEFINED")
-  ; Yield Slot 1 ($5400-$57FF) cleanly whenever Wayward Travelers own it on this OW map!
+  ; Yield Slot 1 ($5400-$57FF) cleanly whenever a live Wayward Traveler ($30,
+  ; or Ranch Girl $3D on OW $00) is active outdoors (live scan, never stale area cache).
   LDA.b $1B : BNE .no_wayward_clash
-  LDA.l WaywardNpc_VramState : BEQ .no_wayward_clash
-  LDA.l WaywardNpc_LastInd : BNE .no_wayward_clash
-  LDA.l WaywardNpc_LastArea : CMP.b $8A : BEQ .no
+  PHY
+  LDY.b #$0F
+.wayward_scan
+  LDA.w SprState, Y : BEQ .scan_next
+  LDA.w SprType, Y
+  CMP.b #Sprite_WaywardVillager : BEQ .wayward_live
+  CMP.b #$3D : BNE .scan_next
+    LDA.b $8A : BEQ .wayward_live
+.scan_next
+  DEY : BPL .wayward_scan
+  PLY
 .no_wayward_clash
 endif
   SEC
   RTS
+.wayward_live
+  PLY
 .no
   CLC
   RTS
@@ -179,13 +191,14 @@ HylianGuard_EnsureVram:
   TYA : STA.l HylianGuard_LastInd
   LDA.b #$80 : STA.l HylianGuard_VramState
   ; Force Indigo SP5 palette re-sync on new area/room ($FF is impossible for PalInd)
-  LDA.b #$FF : STA.l HylianGuard_PalSynced : STA.l HylianGuard_PalInd
+  LDA.b #$FF : STA.l HylianGuard_PalSynced : STA.l HylianGuard_PalInd : STA.l HylianGuard_PalHour
   RTS
 }
 
 ; ------------------------------------------------------------------------------
 ; Sync Tier 3 Midnight Indigo SP5 Low (C1..C7 -> PALB_SPR5A+2 / PAL_SPR5A+2 + INC $15)
-; once per room/area. Leaves PALB_SPR5B ($7EC4B0, Mirror Shield/Sword) 100% untouched!
+; routed through LoadDayNightPaletteEffect (respecting outdoors hour tint), once
+; per room/area/hour. Leaves PALB_SPR5B ($7EC4B0, Mirror Shield/Sword) 100% untouched!
 ; Preserves X, Y, DBR.
 ; ------------------------------------------------------------------------------
 HylianGuard_SyncIndigoPalette:
@@ -193,20 +206,30 @@ HylianGuard_SyncIndigoPalette:
   PHY
   JSR HylianGuard_GetAreaKey
   CMP.l HylianGuard_PalSynced : BNE .do_sync
-  TYA : CMP.l HylianGuard_PalInd : BEQ .already_synced
+  TYA : CMP.l HylianGuard_PalInd : BNE .do_sync
+  LDA.b $1B : BNE .already_synced
+  LDA.l TimeState.Hours : CMP.l HylianGuard_PalHour : BEQ .already_synced
 
 .do_sync
   JSR HylianGuard_GetAreaKey
   STA.l HylianGuard_PalSynced
   TYA : STA.l HylianGuard_PalInd
+  LDA.l TimeState.Hours : STA.l HylianGuard_PalHour
 
   PHX
-  LDX.b #$00
+  REP #$30
+  LDY.w #$0000
 .pal_loop
-  LDA.l HylianGuard_IndigoPal, X
-  STA.l PALB_SPR5A+2, X
+  TYX
+  LDA.l HylianGuard_IndigoPal, X : PHA
+  TYA : CLC : ADC.w #$01A2 : TAX
+  PLA
+  JSL LoadDayNightPaletteEffect
+  TYX
   STA.l PAL_SPR5A+2, X
-  INX : CPX.b #14 : BNE .pal_loop
+  INY #2
+  CPY.w #14 : BNE .pal_loop
+  SEP #$30
   PLX
   INC.b $15 ; NMICGRAM: request CGRAM DMA on next VBlank
 
@@ -740,6 +763,10 @@ HylianGuard_NmiUpload:
   endif
 
 .mod_ok
+if defined("WAYWARD_WRAM_DEFINED")
+  ; Slot 1 mutual exclusion: invalidate any stale Wayward NPC cache before streaming.
+  LDA.b #$00 : STA.l WaywardNpc_VramState
+endif
   REP #$30
   PHA : PHX : PHY
   SEP #$20

@@ -105,9 +105,9 @@ Sprite_DekuLeaf_Main:
       SEP #$20
     .proximity_done
 
-    JSR CheckIfPlayerIsOn : BCC .not_on_flower
+    JSR CheckIfPlayerIsOn : BCS + : JMP .not_on_flower : +
       LDA.b #$01 : STA.b $71
-      LDA.w $02B2 : CMP.b #$01 : BNE .mark_on_only
+      LDA.w $02B2 : CMP.b #$01 : BEQ + : JMP .mark_on_only : +
         ; Launching out of the flower ($5D == $0A): unhide Link immediately & trigger burst once.
         LDA.b $5D : CMP.b #$0A : BNE .not_launching_on
           JSR DekuLeaf_ClearBurrowHide
@@ -118,30 +118,49 @@ Sprite_DekuLeaf_Main:
 
         .not_launching_on
         ; Non-burrowable states (recoil, transforming, airborne descent, etc.): unhide Link & keep open.
-        JSR DekuLeaf_CanBurrow : BCS .burrow_active
+        JSR DekuLeaf_CanBurrow : BCS .burrowable
           JSR DekuLeaf_ClearBurrowHide
           LDA.b #$01 : STA.w SprMiscA, X
           RTS
 
-        .burrow_active
-        ; Hide Link inside the closed coiled bud ($4B = $0C) and latch ownership in SprMiscE.
-        ; Never clobber an unrelated cutscene's $4B == $0C unless this flower owns the hide.
-        LDA.w SprMiscE, X : BNE .hide_latched
-          LDA.b $4B : CMP.b #$0C : BEQ .hide_latched
-            LDA.b #$0C : STA.b $4B
-            LDA.b #$01 : STA.w SprMiscE, X
-        .hide_latched
-        ; Detect burrow entry (0 -> 1) for a crisp sparkle cue (no white dust puff).
-        LDA.w SprMiscA, X : BNE .idle_burrow_rustle
-          LDA.b #$01 : STA.w SprMiscA, X
-          JSL Sprite_SpawnSparkleGarnish
+        .burrowable
+        LDA.b #$01 : STA.w SprMiscA, X
+        ; Already burrowed inside this flower? Check manual unburrow (B or A) first.
+        LDA.w SprMiscE, X : BEQ .standing_open
+          LDA.b $F4 : BMI .manual_unburrow
+          LDA.b $F6 : BPL .stay_burrowed
+          .manual_unburrow
+          JSR DekuLeaf_ClearBurrowHide
+          PHX
+          LDA.b #$21 : JSL SpriteSFX_QueueSFX2WithPan
+          PLX
           RTS
 
-        .idle_burrow_rustle
-        ; Subtle periodic sparkle cue every 32 frames while burrowed inside the flower.
-        LDA.b FrameCounter : AND.b #$1F : BNE .done_on
-          JSL Sprite_SpawnSparkleGarnish
-        .done_on
+          .stay_burrowed
+          LDA.b $4B : CMP.b #$0C : BEQ .idle_burrow_rustle
+            LDA.b #$0C : STA.b $4B
+          .idle_burrow_rustle
+          ; Subtle periodic sparkle cue every 32 frames while burrowed inside the flower.
+          LDA.b FrameCounter : AND.b #$1F : BNE .done_on
+            JSL Sprite_SpawnSparkleGarnish
+          .done_on
+          RTS
+
+        .standing_open
+        ; Walking onto the flower keeps Link visible on the open pad (Y can still launch).
+        ; Pressing A ($F6 bit 7) burrows inside and closes the coiled bud.
+        LDA.b $F6 : BPL .done_on
+          LDA.b $4B : CMP.b #$0C : BEQ .done_on
+            LDA.b #$0C : STA.b $4B
+            LDA.b #$01 : STA.w SprMiscE, X
+            REP #$20
+            LDA.w SprCachedX : STA.b $22
+            LDA.w SprCachedY : STA.b $20
+            SEP #$20
+            PHX
+            LDA.b #$21 : JSL SpriteSFX_QueueSFX2WithPan
+            PLX
+            JSL Sprite_SpawnSparkleGarnish
         RTS
 
       .mark_on_only
@@ -261,8 +280,8 @@ Sprite_DekuLeaf_Draw:
       BRA .draw_normal
 
   .not_launching
-  ; Coiled Bud (Frame 4) draws ONLY while Deku Link is calmly burrowed & hidden inside.
-  LDA.w SprMiscA, X : BEQ .check_approach
+  ; Coiled Bud (Frame 4) draws ONLY while Deku Link is manually burrowed (SprMiscE) & hidden inside.
+  LDA.w SprMiscE, X : BEQ .check_approach
   LDA.w $02B2 : CMP.b #$01 : BNE .check_approach
   JSR DekuLeaf_CanBurrow : BCC .check_approach
     LDA.b FrameCounter : AND.b #$08 : BEQ .burrow_steady

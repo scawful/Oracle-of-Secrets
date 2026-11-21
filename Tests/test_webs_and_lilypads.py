@@ -65,9 +65,10 @@ def lorom_pc(addr: int) -> int:
 
 HARNESS_ASM = r"""
 lorom
-!DISABLE_ITEMS = 0
+incsrc "Util/macros.asm"
 incsrc "Config/feature_flags.asm"
 incsrc "Config/module_flags.asm"
+!DISABLE_ITEMS = 0
 
 incsrc "Core/symbols.asm"
 incsrc "Core/sprite_macros.asm"
@@ -390,11 +391,12 @@ class CompiledWebLilyTests(unittest.TestCase):
         self.assertLess(gust_start, 0x320000)
         self.assertLess(self.labels["LilyPad_CodeEnd"], 0x330000)
         self.assertGreaterEqual(self.labels["LilyPad_Tile42"], self.labels["LilyPad_CodeStart"])
-        # Six distinct 4bpp tiles (192 bytes) encoded for universal OAM Palette 1.
+        # Four distinct 4bpp tiles (128 bytes) encoded for universal OAM Palette 1.
         self.assertNotEqual(self.rom[lorom_pc(self.labels["LilyPad_Tile42"])], 0)
 
     def test_common_art_vram_upload_gates_uw_lyra_and_lw_without_clobbering_60(self):
-        # 1. Underworld ($0AA4=$0A): uploads DungeonWeb ($44C0/$45C0) AND LilyPad ($4420/$4520/$47C0).
+        # 1. Underworld ($0AA4=$0A): uploads DungeonWeb ($44C0/$45C0) AND LilyPad ($4420/$4520),
+        # never touching $47C0-$47FF (CHR $7C-$7F = lower half of vanilla 16x16 shadow $6C).
         h = self.harness()
         h.reset_ram()
         h.put(0x0010, 0x07)
@@ -403,13 +405,14 @@ class CompiledWebLilyTests(unittest.TestCase):
         h.call("DungeonWeb_UploadCommonArt", slot=0x05, long=True)
         self.assertEqual(h.cpu.x & 0xFF, 0x05)
         self.assertEqual(h.vmaddr, 0x4800)
-        for base in (0x44C0, 0x45C0, 0x4420, 0x4520, 0x47C0):
+        for base in (0x44C0, 0x45C0, 0x4420, 0x4520):
             for off in range(0x20):
                 self.assertIn(base + off, h.vram_writes, f"missing VRAM word ${base+off:04X}")
-        for forbidden in range(0x4600, 0x4660):
-            self.assertNotIn(forbidden, h.vram_writes, f"must never clobber pickup slot ${forbidden:04X}")
+        for forbidden in list(range(0x4600, 0x4660)) + list(range(0x47C0, 0x4800)):
+            self.assertNotIn(forbidden, h.vram_writes, f"must never clobber pickup/shadow slot ${forbidden:04X}")
 
-        # 2. Lyra Sea ($1B=0, $8A=$A3, $0AA4=$01): uploads ONLY LilyPad ($4420/$4520/$47C0).
+        # 2. Lyra Sea ($1B=0, $8A=$A3, $0AA4=$01): uploads ONLY LilyPad ($4420/$4520),
+        # leaving $47C0 ($6C lower shadow) untouched.
         h.reset_ram()
         h.put(0x0010, 0x0B)
         h.put(0x001B, 0x00)
@@ -418,9 +421,10 @@ class CompiledWebLilyTests(unittest.TestCase):
         h.call("DungeonWeb_UploadCommonArt", slot=0x03, long=True)
         self.assertEqual(h.cpu.x & 0xFF, 0x03)
         self.assertEqual(h.vmaddr, 0x4800)
-        for base in (0x4420, 0x4520, 0x47C0):
+        for base in (0x4420, 0x4520):
             self.assertIn(base, h.vram_writes)
         self.assertNotIn(0x44C0, h.vram_writes)
+        self.assertNotIn(0x47C0, h.vram_writes)
 
         # 3. Light World Kalyxo ($1B=0, $8A=$10): writes ZERO VRAM (signposts preserved).
         h.reset_ram()

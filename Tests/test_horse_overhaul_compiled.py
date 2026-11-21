@@ -136,6 +136,14 @@ macro x8()
   SEP #$10
 endmacro
 
+macro sprite_log_begin(name, flag)
+endmacro
+
+macro sprite_log_end(name, flag)
+endmacro
+
+!LOG_OVERWORLD = 0
+
 ; Feature flags & core aliases matching Defaults + Overhaul
 !ENABLE_HORSE_FORM = 1
 !ENABLE_HORSE_PARK_ANYWHERE = 1
@@ -1180,6 +1188,29 @@ class TestHorseOverhaul(unittest.TestCase):
         nx = fx.get(0x0D10) | (fx.get(0x0D30) << 8)
         ny = fx.get(0x0D00) | (fx.get(0x0D20) << 8)
         self.assertEqual((nx, ny), (0x01C0, 0x0294))
+
+    def test_npc_restores_nonuniform_ow00_palette_and_preserves_x(self):
+        # Non-uniform SP-3 (e.g. $1BD264 Impa SheikBluePalLW on OW $00) has
+        # $7EC67C != $7EC67E. Sprite_HorseNPC_Main must restore SP-3[9..15] via
+        # Horse_LoadNpcPalette and keep 8-bit X untouched for downstream tables.
+        fx = self.make_fixture()
+        fx.put(0x13, 0x0F)        # full brightness
+        fx.put(0x1B, 0x00)        # outdoors
+        fx.put(0x8A, 0x00)        # OW $00
+        fx.put(0x7EE000, 10)      # TimeState.Hours = 10
+        fx.put(0x7F568E, 0)       # Horse_PalCacheValid = 0
+        # Seed corrupted SheikBluePalLW-style non-uniform colors in CGRAM $7EC67C..$7EC67E
+        fx.put16(0x7EC67C, 0x7FFF)
+        fx.put16(0x7EC67E, 0x1084)
+        fx.put16(0x0022, 0x0100)
+        fx.put16(0x0020, 0x0294)
+        fx.put(0x0EC0 + 3, 12)
+        fx.run_jsr("Sprite_HorseNPC_Main", x=3, db=0x30)
+        self.assertEqual(fx.cpu.x & 0xFF, 3, "X slot index must be preserved across palette sync")
+        self.assertEqual(fx.get(0x7F568E), 1, "Horse_PalCacheValid must latch")
+        self.assertEqual(fx.get(0x7F568D), 10, "Horse_PalCachedHour must track TimeState.Hours")
+        self.assertEqual(fx.get16(0x7EC67E), fx.get16(0x7F568B), "Horse_LoadNpcPalette must overwrite stale $7EC67E")
+        self.assertNotEqual(fx.get16(0x7EC67E), 0x1084)
 
     def test_up_down_stride_cadence_and_tall_grass_water_foot_oam(self):
         # 1. Up ($2F=0 -> [4,3,5,3]) & Down ($2F=2 -> [1,0,2,0]) 4-beat gallop synced to 24 ticks

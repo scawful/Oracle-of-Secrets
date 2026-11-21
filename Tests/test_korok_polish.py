@@ -36,6 +36,13 @@ DRAW = (
 FACE_FRAMES = (0x09, 0x06, 0x00, 0x03)
 
 FIXTURE_ASM = r"""lorom
+!LOG_SPRITES = 0
+
+macro sprite_log_begin(name, flag)
+endmacro
+
+macro sprite_log_end(name, flag)
+endmacro
 
 macro Set_Sprite_Properties(prep, main)
 endmacro
@@ -70,6 +77,7 @@ SprTimerA = $0DF0
 SprTimerB = $0E00
 SprSubtype = $0E30
 SprCollision = $0E70
+SprMiscD = $0E90
 SprTimerD = $0EE0
 
 Sprite_PrepOamCoord = $06E416
@@ -183,6 +191,7 @@ class KorokFixture(Fixture):
         self.message_open = False
         self.random_q: list[int] = []
         self.direction = 2
+        self.solicited_msgs: list[int] = []
 
     def stub(self, name):
         if name == "Sprite_PrepOamCoord":
@@ -191,6 +200,7 @@ class KorokFixture(Fixture):
             self.cpu.c = bool(self.prep_carry)
             return
         if name == "Sprite_ShowSolicitedMessageIfPlayerFacing":
+            self.solicited_msgs.append((self.cpu.a & 0xFF) | ((self.cpu.y & 0xFF) << 8))
             self.cpu.c = bool(self.message_open)
             return
         if name == "GetRandomInt":
@@ -222,7 +232,7 @@ class KorokFixture(Fixture):
         for addr in (
             0x0D00, 0x0D10, 0x0D20, 0x0D30, 0x0D40, 0x0D50,
             0x0D80, 0x0D90, 0x0DA0, 0x0DB0, 0x0DC0, 0x0DE0,
-            0x0DF0, 0x0E00, 0x0E30, 0x0E70, 0x0EE0,
+            0x0DF0, 0x0E00, 0x0E30, 0x0E70, 0x0E90, 0x0EE0,
         ):
             self.ram[addr + slot] = 0
         self.ram[0x0DA0 + slot] = HOME
@@ -231,10 +241,16 @@ class KorokFixture(Fixture):
         self.ram[0x0D00 + slot] = HOME
         self.ram[0x10] = 0x09
         self.ram[0x1A] = 0
+        self.ram[0x1B] = 0
+        self.ram[0x8A] = 0x00
+        self.ram[0x02B2] = 0x00
         self.message_open = False
         self.prep_carry = False
         self.random_q = []
         self.direction = 2
+        self.distance = 0x80
+        self.solicited_msgs = []
+        self.sfx2_calls = []
 
 
 class KorokPolishTests(unittest.TestCase):
@@ -446,6 +462,77 @@ class KorokPolishTests(unittest.TestCase):
         fix.clear_oam()
         fix.invoke("Sprite_Korok_DrawHollo")
         self.assertEqual(fix.tiles(1)[0][1], SCREEN_Y - 2)
+        fix.close()
+
+    def test_korok_cove_lore_routing_and_deku_shy_proximity(self):
+        # 1. SW $81 5 placements map to pre-authored $01F0..$01F4; others fall back to $001D
+        cove_cases = (
+            (0x00, 0x81, 0xB0, 0x01F0),
+            (0x00, 0x81, 0x10, 0x01F1),
+            (0x00, 0x81, 0x70, 0x01F2),
+            (0x00, 0x81, 0x80, 0x01F3),
+            (0x00, 0x81, 0x30, 0x01F4),
+            (0x00, 0x81, 0x55, 0x001D),  # unmatched home X on $81
+            (0x00, 0x80, 0xB0, 0x001D),  # non-$81 map
+            (0x01, 0x81, 0xB0, 0x001D),  # indoors
+        )
+        for indoors, area, home_x_lo, exp_msg in cove_cases:
+            fix = self.fixture()
+            fix.ram[0x1B] = indoors
+            fix.ram[0x8A] = area
+            fix.ram[0x0DA0] = home_x_lo
+            fix.ram[0x0DF0] = 0x20
+            fix.message_open = False
+            fix.invoke("Sprite_Korok_PolishMain")
+            self.assertEqual(fix.solicited_msgs, [exp_msg], (indoors, hex(area), hex(home_x_lo)))
+            fix.close()
+
+        # 2. Deku Mask ($02B2=1) within $30px: faces Link, hops excitedly (SprMiscD=1 -> -2px), rate-limited $2A chirp
+        fix = self.fixture()
+        fix.ram[0x02B2] = 0x01
+        fix.ram[0x0DF0] = 0x20
+        fix.ram[0x0E30] = 0x02  # even Rown gets excited hop under Deku Mask!
+        fix.distance = 0x24
+        fix.direction = 0  # face right -> frame $09
+        fix.invoke("Sprite_Korok_PolishMain")
+        self.assertEqual(fix.ram[0x0E90], 1)
+        self.assertEqual(fix.ram[0x0D90], 0x09)
+        self.assertEqual(fix.sfx2_calls, [0x2A])
+        self.assertEqual(fix.ram[0x0EE0], 0x60)
+
+        # Draw on FrameCounter & $08 == $08 raises Rown by -2px
+        fix.screen_x = SCREEN_X
+        fix.screen_y = SCREEN_Y
+        fix.ram[0x1A] = 0x08
+        fix.clear_oam()
+        fix.invoke("Sprite_Korok_DrawRown")
+        self.assertEqual(fix.tiles(1)[0][1], SCREEN_Y - 2)
+
+        # Next frame while SprTimerD > 0 does not spam SFX2.$2A
+        fix.invoke("Sprite_Korok_PolishMain")
+        self.assertEqual(fix.sfx2_calls, [0x2A])
+
+        # Stepping outside $30px clears SprMiscD and resumes normal flavor
+        fix.distance = 0x40
+        fix.ram[0x1A] = 0x00
+        fix.invoke("Sprite_Korok_PolishMain")
+        self.assertEqual(fix.ram[0x0E90], 0)
+        fix.close()
+
+        # 3. Shy Rown (Sub 2) unmasked within 1..$30px faces Link without hopping; distance=0 ignores
+        fix = self.fixture()
+        fix.ram[0x0E30] = 0x02
+        fix.ram[0x0DF0] = 0x20
+        fix.distance = 0x20
+        fix.direction = 0  # face right -> frame $09
+        fix.invoke("Sprite_Korok_PolishMain")
+        self.assertEqual(fix.ram[0x0E90], 0)
+        self.assertEqual(fix.ram[0x0D90], 0x09)
+        self.assertEqual(fix.sfx2_calls, [])
+        fix.distance = 0x00
+        fix.ram[0x1A] = 0x00  # distance=0 must fall through to front flavor ($00), not turn
+        fix.invoke("Sprite_Korok_PolishMain")
+        self.assertEqual(fix.ram[0x0D90], 0x00)
         fix.close()
 
 

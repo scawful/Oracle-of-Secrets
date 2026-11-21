@@ -228,6 +228,30 @@ AbyssVortex_ConsumeOnEnter:
   RTL
 }
 
+; Korok Cove ($81 via Exit #77 room $0182) camera & arrival Y guard (M=8, X=8).
+; Lifts legacy PlayerY=$03D8 -> $03E8 so Overworld_FinalizeEntryOntoScreen lands at
+; $03E0 on the first step, clamps $E8/$E6/$0122/$0124 <= $0602, and syncs $0618/$061A.
+SpecialOverworld_KorokArrivalGuard:
+{
+  LDA.b $8A : CMP.b #$81 : BNE .done
+    REP #$20
+    LDA.b $A0 : CMP.w #$0182 : BNE .done_m16
+      LDA.b $20 : CMP.w #$03D8 : BNE .y_ok
+        LDA.w #$03E8 : STA.b $20
+      .y_ok
+      LDA.w $0602 : BEQ .done_m16
+      LDA.b $E8 : CMP.w $0602 : BCC .cam_ok
+        LDA.w $0602
+        STA.b $E8 : STA.b $E6 : STA.w $0122 : STA.w $0124
+      .cam_ok
+      CLC : ADC.w #$006F : STA.w $0618
+      DEC #2 : STA.w $061A
+    .done_m16
+    SEP #$20
+  .done
+  RTL
+}
+
 SpecialOverworld_QualityCodeEnd:
 print "Bank5F Quality Code End:          ", pc, " (", dec($5FFFFF-pc()), " B free)"
 assert pc() <= $5FFFFF, "Special Overworld quality code exceeds bank $5F"

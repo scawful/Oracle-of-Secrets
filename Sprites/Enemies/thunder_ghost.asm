@@ -29,6 +29,11 @@
 !ImperviousArrow    = 00  ; 01 = Impervious to arrows
 !ImpervSwordHammer  = 00  ; 01 = Impervious to sword and hammer attacks
 !Boss               = 00  ; 00 = normal sprite, 01 = sprite is a boss
+!TG_HOURS_RAM    = $7EE000 ; TimeState.Hours
+!TG_PALB_SPR5A  = $7EC4A0 ; Back buffer SP5 Low
+!TG_PAL_SPR5A   = $7EC6A0 ; Active CGRAM buffer SP5 Low
+!TG_PALETTE_AUX1 = $1BECC5 ; ZSCustomOverworld Palette_SpriteAux1 (uses LoadDayNightPaletteEffect)
+
 %Set_Sprite_Properties(Sprite_ThunderGhost_Prep, Sprite_ThunderGhost_Long)
 
 ; =========================================================
@@ -36,6 +41,11 @@
 Sprite_ThunderGhost_Long:
 {
   PHB : PHK : PLB
+  ; Outdoors Day/Night guard: restore area SpriteAux1 SP-5 if Wayward/Guard shifted it.
+  LDA.w SprState, X : CMP.b #$06 : BEQ .check_draw
+  LDA.w SprAction, X : CMP.b #$03 : BCS .check_draw
+    JSR ThunderGhost_SyncDayNightPal
+  .check_draw
   ; Keep drawing the body while SpriteModule_Die ($0DD0 == 6) counts SprTimerA
   ; down from $1F to $0A (in Region A slots after SpriteDeath_DrawPoof).
   LDA.w SprState, X : CMP.b #$06 : BNE .draw
@@ -52,6 +62,33 @@ Sprite_ThunderGhost_Long:
   RTL
 }
 
+ThunderGhost_SyncDayNightPal:
+{
+  LDA.b $1B : BNE .done
+  LDA.l WorkspaceNpc_Obj5PalTag : BNE .do_sync
+  LDA.l HylianGuard_PalSynced : CMP.b #$FF : BNE .do_sync
+  LDA.l !TG_HOURS_RAM : CMP.w SprMiscF, X : BEQ .done
+.do_sync
+  LDA.b #$00 : STA.l WorkspaceNpc_Obj5PalTag
+  LDA.b #$FF : STA.l HylianGuard_PalSynced
+  LDA.l !TG_HOURS_RAM : STA.w SprMiscF, X
+  PHX : PHY : PHB
+  PEA.w $1B1B : PLB : PLB
+  JSL !TG_PALETTE_AUX1
+  REP #$30
+  LDX.w #$000C
+-
+    LDA.l !TG_PALB_SPR5A+2, X
+    STA.l !TG_PAL_SPR5A+2, X
+    DEX #2
+    BPL -
+  SEP #$30
+  PLB : PLY : PLX
+  INC.b $15
+.done
+  RTS
+}
+
 Sprite_ThunderGhost_Prep:
 {
   PHB : PHK : PLB
@@ -62,6 +99,11 @@ Sprite_ThunderGhost_Prep:
   LDA.w .health, Y : STA.w SprHealth, X
   LDA.b #$08 : STA.w SprTimerB, X
   LDA.b #$08 : STA.w SprTimerA, X
+  LDA.b #$30 : STA.w SprTimerC, X
+  STZ.w SprMiscC, X
+  STZ.w SprMiscD, X
+  STZ.w SprMiscE, X
+  LDA.b #$FF : STA.w SprMiscF, X
   PLB
   RTL
 
@@ -160,19 +202,43 @@ Sprite_ThunderGhost_Move:
   JSL Sprite_PlayerCantPassThrough
   JSL Sprite_DamageFlash_Long
   JSL Sprite_CheckIfRecoiling
-  LDA.w SprTimerC, X : BNE ++
-    JSL GetRandomInt : AND #$3F : BNE ++
-      LDA.b #$40 : STA.w SprTimerC, X
+
+  ; Gentle hover bob cadence (8-step phase incremented every 4 frames)
+  LDA.b $1A : AND.b #$03 : BNE .no_bob_step
+    LDA.w SprMiscE, X : INC A : AND.b #$07 : STA.w SprMiscE, X
+  .no_bob_step
+
+  ; 20-frame charge-up telegraph before spawning lightning bolt + thunder SFX2.$2B
+  LDA.w SprMiscD, X : BEQ .not_charging
+    STZ.w SprXSpeed, X
+    STZ.w SprYSpeed, X
+    JSR ThunderGhost_FacePlayer
+    DEC.w SprMiscD, X
+    BNE .damage_only
+      LDA.b #$58 : STA.w SprTimerC, X
+      PHX
+      LDA.b #$2B : JSL SpriteSFX_QueueSFX2WithPan
+      PLX
       JSR SpawnLightningAttack
-  ++
+    .damage_only
+    JSL Sprite_CheckDamageFromPlayer
+    JSL Sprite_CheckDamageToPlayer
+    RTS
+
+  .not_charging
+  LDA.w SprTimerC, X : BNE .cooldown_active
+    JSL GetDistance8bit_Long : CMP.b #$90 : BCS .cooldown_active
+    JSL GetRandomInt : AND.b #$1F : BNE .cooldown_active
+      LDA.b #$14 : STA.w SprMiscD, X
+      JSL GetRandomInt : AND.b #$01 : STA.w SprMiscC, X
+      STZ.w SprXSpeed, X
+      STZ.w SprYSpeed, X
+      JSR ThunderGhost_FacePlayer
+      BRA .damage_only
+  .cooldown_active
 
   LDA.w SprTimerA, X : BNE .Continue
-    JSL Sprite_IsToRightOfPlayer : CPY.b #$01 : BNE .ToRight
-      %GotoAction(1)
-      BRA .ResetFaceTimer
-    .ToRight
-    %GotoAction(2)
-  .ResetFaceTimer
+    JSR ThunderGhost_FacePlayer
     LDA.b #$20 : STA.w SprTimerA, X
   .Continue
 
@@ -181,10 +247,41 @@ Sprite_ThunderGhost_Move:
 
   dw ThunderGhostMove
 
+  ThunderGhost_FacePlayer:
+  {
+    JSL Sprite_IsToRightOfPlayer : CPY.b #$01 : BNE .ToRight
+      %GotoAction(1)
+      RTS
+    .ToRight
+    %GotoAction(2)
+    RTS
+  }
+
   ThunderGhostMove:
   {
-    JSL GetRandomInt : AND.b #$03
-    JSL Sprite_ApplySpeedTowardsPlayer
+    LDA.b $1A : AND.b #$07 : BNE .skip_steer
+      JSL GetDistance8bit_Long
+      CMP.b #$2C : BCC .retreat
+      CMP.b #$60 : BCS .approach
+        ; Mid-range standoff ($2C..$5F): project approach vector and rotate 90 degrees to orbit
+        LDA.b #$0C : JSL Sprite_ApplySpeedTowardsPlayer
+        LDA.w SprXSpeed, X : PHA
+        LDA.w SprMiscC, X : AND.b #$01 : BNE .orbit_ccw
+          LDA.w SprYSpeed, X : EOR.b #$FF : INC A : STA.w SprXSpeed, X
+          PLA : STA.w SprYSpeed, X
+          BRA .skip_steer
+        .orbit_ccw
+          LDA.w SprYSpeed, X : STA.w SprXSpeed, X
+          PLA : EOR.b #$FF : INC A : STA.w SprYSpeed, X
+          BRA .skip_steer
+      .retreat
+        LDA.b #$0C : JSL Sprite_ApplySpeedTowardsPlayer
+        LDA.w SprXSpeed, X : EOR.b #$FF : INC A : STA.w SprXSpeed, X
+        LDA.w SprYSpeed, X : EOR.b #$FF : INC A : STA.w SprYSpeed, X
+        BRA .skip_steer
+      .approach
+        LDA.b #$10 : JSL Sprite_ApplySpeedTowardsPlayer
+    .skip_steer
     JSL Sprite_CheckTileCollision
 
     JSL Sprite_CheckDamageFromPlayer
@@ -273,6 +370,23 @@ Sprite_ThunderGhost_Draw:
     LDA.w SprFlash, X
   .apply_flash
   AND.b #$0E : STA $08
+  ; Ghost body only (SprAction < 3): hover bob + charge-up telegraph jitter/flicker
+  LDA.w SprAction, X : CMP.b #$03 : BCS .no_body_fx
+    LDA.w SprMiscE, X : AND.b #$07 : ASL A
+    PHX
+    TAX
+    REP #$20
+    LDA.w .bob_offsets, X
+    CLC : ADC.b $02 : STA.b $02
+    SEP #$20
+    PLX
+    LDA.w SprMiscD, X : BEQ .no_body_fx
+      LDA.b $1A : AND.b #$02 : BEQ .no_body_fx
+        LDA.b $08 : EOR.b #$08 : STA.b $08
+        REP #$20
+        LDA.b $00 : EOR.w #$0001 : STA.b $00
+        SEP #$20
+  .no_body_fx
   PHX
   LDX .nbr_of_tiles, Y
   LDY.b #$00
@@ -304,6 +418,9 @@ Sprite_ThunderGhost_Draw:
   PLX
   CLC
   RTS
+
+  .bob_offsets
+  dw 0, -1, -2, -3, -2, -1, 0, 1
 
   .start_index
   db $00, $03, $06, $09, $0C, $0F, $12, $15

@@ -72,9 +72,10 @@ def lorom_pc(addr: int) -> int:
 
 HARNESS_ASM = r"""
 lorom
-!DISABLE_ITEMS = 0
+incsrc "Util/macros.asm"
 incsrc "Config/feature_flags.asm"
 incsrc "Config/module_flags.asm"
+!DISABLE_ITEMS = 0
 
 incsrc "Core/structs.asm"
 incsrc "Core/sram.asm"
@@ -82,11 +83,30 @@ incsrc "Core/symbols.asm"
 PALB_SPR5A = $7EC4A0
 PAL_SPR5A  = $7EC6A0
 incsrc "Core/sprite_macros.asm"
+incsrc "Sprites/sprite_registry_ids.asm"
 
 ; Stub D3 capture wrapper if enabled in feature_flags.asm
 if !ENABLE_D3_PRISON_SEQUENCE == 1
   Guard_CheckDamageToLink_CaptureWrapper = $30FE10
 endif
+
+; Synthetic LoadDayNightPaletteEffect matching Overworld/time_system.asm ABI (M=16, X=16):
+; writes raw word outdoors at daytime/indoors/pause, or halves brightness at night hour $14 outdoors.
+org $30FE20
+LoadDayNightPaletteEffect:
+  PHA
+  SEP #$20
+  LDA.b $1B : BNE .raw
+  LDA.b $10 : CMP.b #$05 : BCC .raw : CMP.b #$12 : BCS .raw
+  LDA.l TimeState.Hours : CMP.b #$14 : BNE .raw
+    REP #$20 : PLA
+    AND.w #$7BDE : LSR A
+    STA.l $7EC300, X
+    RTL
+.raw
+  REP #$20 : PLA
+  STA.l $7EC300, X
+  RTL
 
 org $318000
 incsrc "Sprites/Enemies/hylian_guard.asm"
@@ -963,6 +983,62 @@ class TestHylianGuard(unittest.TestCase):
         res = h.call_jsl(self.labels["HylianGuard_TryDraw"], x=2, db=0x05)
         self.assertEqual(res["c"], 0)
         self.assertEqual(h.get(SPR_NBROAM + 2), 0x08)
+        self.assertEqual(h.illegal_bank_accesses, [])
+
+    def test_10_slot1_live_wayward_yield_invalidation_and_day_night_sp5(self) -> None:
+        WW_VRAM_STATE = 0x7F57EA
+        WW_LAST_AREA = 0x7F57EB
+        TIME_HOURS = 0x7EE000
+
+        h = self._harness()
+        h.put(0x0010, 0x09)
+        h.put(0x001B, 0x00)
+        h.put(0x008A, 0x12)
+        h.put(0x0AA3, 0x03)  # Sheet $BC
+        h.put(TIME_HOURS, 0x0C)  # Noon daytime
+
+        # Stale Wayward cache WITHOUT a live $30 sprite MUST NOT suppress HylianGuard on $12!
+        h.put(WW_VRAM_STATE, 0x01)
+        h.put(WW_LAST_AREA, 0x12)
+        h.put(VRAM_STATE, 0x80)
+        h.put(LAST_AREA, 0x12)
+        h.put(LAST_IND, 0x00)
+        h.stream_all_vram()
+        self.assertEqual(h.get(WW_VRAM_STATE), 0x00, "HylianGuard_NmiUpload must invalidate WaywardNpc_VramState!")
+
+        h.setup_oam(sx=100, sy=100, prop=0x20, slots=8, slot=0)
+        h.put(SPR_TYPE, 0x43)
+        h.put(SPR_MISCC, 2)
+        res = h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
+        self.assertEqual(res["c"], 1)
+        for i, w in enumerate(EXPECTED_INDIGO_WORDS):
+            self.assertEqual(h.get16(PALB_SPR5A + 2 + i * 2), w)
+
+        # Hour roll to $14 (8 PM night) outdoors re-tints Indigo SP5 via LoadDayNightPaletteEffect!
+        nm_before = h.get(0x0015)
+        h.put(TIME_HOURS, 0x14)
+        h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
+        self.assertEqual(h.get(0x0015), nm_before + 1)
+        for i, w in enumerate(EXPECTED_INDIGO_WORDS):
+            want = (w & 0x7BDE) >> 1
+            self.assertEqual(h.get16(PALB_SPR5A + 2 + i * 2), want)
+            self.assertEqual(h.get16(PAL_SPR5A + 2 + i * 2), want)
+
+        # Live Wayward Traveler ($30) in slot 5 DOES yield Slot 1 outdoors!
+        h.put(0x0DD0 + 5, 0x09)
+        h.put(SPR_TYPE + 5, 0x30)
+        res_yield = h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
+        self.assertEqual(res_yield["c"], 0)
+        h.put(0x0DD0 + 5, 0x00)
+
+        # Live Ranch Girl ($3D) yields Slot 1 on OW $00 only, not on OW $12
+        h.put(0x0DD0 + 6, 0x09)
+        h.put(SPR_TYPE + 6, 0x3D)
+        res_not_00 = h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
+        self.assertEqual(res_not_00["c"], 1)
+        h.put(0x008A, 0x00)
+        res_on_00 = h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
+        self.assertEqual(res_on_00["c"], 0)
         self.assertEqual(h.illegal_bank_accesses, [])
 
 

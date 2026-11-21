@@ -124,13 +124,33 @@ endif
   BRL .despawn
   .area_ok
 
-  ; Keep SP-3[9..15] palette crisp if area palette reload overwrote it with uniform fill.
+  ; Keep SP-3[9..15] synced to Epona's day/night-tinted HorsePalette[6] at full
+  ; brightness ($13=$0F), catching non-uniform overrides (e.g. $1BD264 Impa
+  ; SheikBluePalLW) and outdoor hourly shifts. Mirrors HorseForm check cleanly.
+  LDA.b $13 : CMP.b #$0F : BNE .pal_ok
+  LDA.l Horse_PalCacheValid : BEQ .pal_recompute
+  LDA.l TimeState.Hours : CMP.l Horse_PalCachedHour : BNE .pal_recompute
   REP #$20
-  LDA.l $7EC67C : CMP.l $7EC67E : BNE +
-    SEP #$20
-    JSL Horse_LoadNpcPalette
-  +
+  LDA.l $7EC67E : CMP.l Horse_PalCachedColor : BEQ .pal_ok
+.pal_recompute
+  REP #$30
+  PHX
+  LDA.l HorsePalette+12 : LDX.w #$017E
+  JSL LoadDayNightPaletteEffect
+  REP #$30
+  STA.l Horse_PalCachedColor
   SEP #$20
+  LDA.l TimeState.Hours : STA.l Horse_PalCachedHour
+  LDA.b #$01 : STA.l Horse_PalCacheValid
+  REP #$20
+  LDA.l Horse_PalCachedColor : CMP.l $7EC67E : BEQ .pal_pop_ok
+    SEP #$30
+    JSL Horse_LoadNpcPalette
+.pal_pop_ok
+  REP #$30
+  PLX
+.pal_ok
+  SEP #$30
 
   ; Uses SprMiscF (not SprTimerB, which the sprite engine auto-decrements every frame).
   ; In-place idle + subtle graze/head-bob cycle (0..191); never modifies SprX/SprY.

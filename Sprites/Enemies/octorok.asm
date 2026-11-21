@@ -468,12 +468,13 @@ Sprite_Octorok_Draw:
   TAY ; Animation Frame
 
   ; 8-bit WORLDFLAG palette split before entering 16-bit OAM coordinate math:
-  ; - Kalyxo & Special OW (WORLDFLAG == 0): Universal OBJ Pal 3 ($06) for land
-  ;   Octoroks and Universal OBJ Pal 2 ($04) for Water Octoroks (no aux-pal drift).
+  ; - Kalyxo & Special OW (WORLDFLAG == 0): Universal OBJ Pal 4 ($08) for land
+  ;   Octoroks (clean coral-red/tan, matching vanilla Octorok) and Universal
+  ;   OBJ Pal 2 ($04) for Water Octoroks (no aux-pal or SP-3 green-blotch drift).
   ; - Eon Abyss (WORLDFLAG != 0): Area Aux OBJ Pal 6 ($0C) for skull sheet $18.
   LDA.w WORLDFLAG : BNE .abyss_pal
     LDA.w SprSubtype, X : BNE .water_pal
-      LDA.b #$06 ; Universal OBJ Pal 3 (red/tan)
+      LDA.b #$08 ; Universal OBJ Pal 4 (coral-red/tan)
       BRA .combine_flash
     .water_pal
       LDA.b #$04 ; Universal OBJ Pal 2 (blue/cyan)

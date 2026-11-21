@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import os
 import sys
 import unittest
 
@@ -21,10 +22,13 @@ sys.path.insert(0, str(ROOT / "Scripts" / "Tools"))
 
 from test_finale_ganon_credits import (  # noqa: E402
     Compiled65816Harness,
-    ROM_PATH,
-    SYM_PATH,
+    ROM_PATH as _DEFAULT_ROM_PATH,
+    SYM_PATH as _DEFAULT_SYM_PATH,
     load_symbols,
 )
+
+ROM_PATH = Path(os.environ.get("OOS_TEST_ROM") or _DEFAULT_ROM_PATH)
+SYM_PATH = Path(os.environ.get("OOS_TEST_SYM") or _DEFAULT_SYM_PATH)
 
 LIVE_PROJ_ROM = Path("/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/rom")
 SPARKLE_CHRS = {0x83, 0xC7, 0x80, 0xB7}
@@ -308,47 +312,56 @@ class CompiledFinaleBreachAndPacingTests(unittest.TestCase):
                 h.put16(0x22, x)
                 h.put16(0x20, y)
 
-            # 1. Locked LW $0B at ($07C0, $0400): silent normal walk (no warp, no buzz)
-            h.put(0x7EF3D4, 0x00)
-            h.put(0x7EF3D6, 0x00)
-            h.put(0x7EF280 + 0x4B, 0x00)
-            h.put(0x7E012E, 0x00)
-            setup_spot(0x0B)
-            stop = h.call_until("FinaleBreach_TrySpotWarp", {0x07D156}, long_return=True, db=0x07)
-            self.assertNotEqual(stop, 0x07D156, "Locked LW $0B spot must not warp")
-            self.assertEqual(h.cpu.a & 0xFF, 0x05, "Must preserve displaced LDA.w $0357 in A")
-            self.assertEqual(h.get(0x7E012E), 0x00, "Unpainted locked castle road must not buzz")
+            # 1..5: Invisible spot-warp hook is flagged off by default (!ENABLE_FINALE_BREACH_SPOT_WARP=0).
+            hook_pc = ((0x07 << 15) | (0xD15C & 0x7FFF))
+            if self.labels.get("FinaleBreach_TrySpotWarp") is None:
+                self.assertEqual(
+                    list(self.rom[hook_pc : hook_pc + 6]),
+                    [0x9C, 0xDB, 0x02, 0xAD, 0x57, 0x03],
+                    "With !ENABLE_FINALE_BREACH_SPOT_WARP=0, $07D15C must stay vanilla STZ $02DB : LDA $0357",
+                )
+            else:
+                # 1. Locked LW $0B at ($07C0, $0400): silent normal walk (no warp, no buzz)
+                h.put(0x7EF3D4, 0x00)
+                h.put(0x7EF3D6, 0x00)
+                h.put(0x7EF280 + 0x4B, 0x00)
+                h.put(0x7E012E, 0x00)
+                setup_spot(0x0B)
+                stop = h.call_until("FinaleBreach_TrySpotWarp", {0x07D156}, long_return=True, db=0x07)
+                self.assertNotEqual(stop, 0x07D156, "Locked LW $0B spot must not warp")
+                self.assertEqual(h.cpu.a & 0xFF, 0x05, "Must preserve displaced LDA.w $0357 in A")
+                self.assertEqual(h.get(0x7E012E), 0x00, "Unpainted locked castle road must not buzz")
 
-            # 2. Unlocked LW $0B at ($07C0, $0400): jumps cleanly to $07D156 (JSR Mirror_TryToWarp)
-            h.put(0x7EF3D4, 0x02)
-            setup_spot(0x0B)
-            sp_before = h.cpu.sp
-            stop = h.call_until("FinaleBreach_TrySpotWarp", {0x07D156}, long_return=True, db=0x07)
-            self.assertEqual(stop, 0x07D156, "Unlocked LW $0B breach spot must jump to $07D156")
-            self.assertEqual(h.cpu.sp, sp_before, "JSL return must be cleanly popped before JML $07D156")
+                # 2. Unlocked LW $0B at ($07C0, $0400): jumps cleanly to $07D156 (JSR Mirror_TryToWarp)
+                h.put(0x7EF3D4, 0x02)
+                setup_spot(0x0B)
+                sp_before = h.cpu.sp
+                stop = h.call_until("FinaleBreach_TrySpotWarp", {0x07D156}, long_return=True, db=0x07)
+                self.assertEqual(stop, 0x07D156, "Unlocked LW $0B breach spot must jump to $07D156")
+                self.assertEqual(h.cpu.sp, sp_before, "JSL return must be cleanly popped before JML $07D156")
 
-            # 3. DW $4B at ($07C0, $0400) with all flags clear: ALWAYS warps back to LW $0B
-            h.put(0x7EF3D4, 0x00)
-            h.put(0x7EF3D6, 0x00)
-            h.put(0x7EF280 + 0x4B, 0x00)
-            setup_spot(0x4B)
-            stop = h.call_until("FinaleBreach_TrySpotWarp", {0x07D156}, long_return=True, db=0x07)
-            self.assertEqual(stop, 0x07D156, "DW $4B breach spot must always trigger warp to LW $0B")
+                # 3. DW $4B at ($07C0, $0400) with all flags clear: ALWAYS warps back to LW $0B
+                h.put(0x7EF3D4, 0x00)
+                h.put(0x7EF3D6, 0x00)
+                h.put(0x7EF280 + 0x4B, 0x00)
+                setup_spot(0x4B)
+                stop = h.call_until("FinaleBreach_TrySpotWarp", {0x07D156}, long_return=True, db=0x07)
+                self.assertEqual(stop, 0x07D156, "DW $4B breach spot must always trigger warp to LW $0B")
 
-            # 4. Post-warp cooldown ($031F = $90 on arrival): latches NOWARP=1, prevents ping-pong
-            setup_spot(0x4B)
-            h.put(0x031F, 0x90)
-            stop = h.call_until("FinaleBreach_TrySpotWarp", {0x07D156}, long_return=True, db=0x07)
-            self.assertNotEqual(stop, 0x07D156)
-            self.assertEqual(h.get(0x02DB), 0x01, "Arrival cooldown must latch NOWARP=1 against ping-pong")
-            self.assertEqual(h.cpu.a & 0xFF, 0x05)
+                # 4. Post-warp cooldown ($031F = $90 on arrival): latches NOWARP=1, prevents ping-pong
+                setup_spot(0x4B)
+                h.put(0x031F, 0x90)
+                stop = h.call_until("FinaleBreach_TrySpotWarp", {0x07D156}, long_return=True, db=0x07)
+                self.assertNotEqual(stop, 0x07D156)
+                self.assertEqual(h.get(0x02DB), 0x01, "Arrival cooldown must latch NOWARP=1 against ping-pong")
+                self.assertEqual(h.cpu.a & 0xFF, 0x05)
 
-            # 5. Stepping off the spot clears NOWARP=0
-            setup_spot(0x4B, x=0x07E0, y=0x0400)
-            h.put(0x02DB, 0x01)
-            stop = h.call_until("FinaleBreach_TrySpotWarp", {0x07D156}, long_return=True, db=0x07)
-            self.assertNotEqual(stop, 0x07D156)
-            self.assertEqual(h.get(0x02DB), 0x00, "Stepping off breach spot must clear NOWARP")
+                # 5. Stepping off the spot clears NOWARP=0
+                setup_spot(0x4B, x=0x07E0, y=0x0400)
+                h.put(0x02DB, 0x01)
+                stop = h.call_until("FinaleBreach_TrySpotWarp", {0x07D156}, long_return=True, db=0x07)
+                self.assertNotEqual(stop, 0x07D156)
+                self.assertEqual(h.get(0x02DB), 0x00, "Stepping off breach spot must clear NOWARP")
 
             # 6. Full Mirror_TryToWarp ($07A95C) + A4 AbyssVortex_CaptureOrigin on LW $0B -> DW $4B
             setup_spot(0x0B)

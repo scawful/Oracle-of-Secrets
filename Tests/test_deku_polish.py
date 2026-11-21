@@ -77,6 +77,7 @@ STUB_CHECK_ACTIVE = 0x06E400
 STUB_COLOR_SUB = 0x35F7E0
 STUB_JUMP_TABLE = 0x008781
 STUB_RESET_GFX = 0x3A8100
+STUB_SFX2_PAN = 0x0DBB7C
 
 
 def _assemble_fixture(folder: Path) -> tuple[bytes, dict[str, int]]:
@@ -113,10 +114,15 @@ def _assemble_fixture(folder: Path) -> tuple[bytes, dict[str, int]]:
     asm = folder / "deku_fixture.asm"
     asm.write_text(f"""lorom
 !DEBUG = 0
+!LOG_SPRITES = 0
 !ENABLE_HORSE_FORM = 1
 !ENABLE_HORSE_PARK_ANYWHERE = 0
 !ENABLE_OCARINA_SONG_TINT = 0
 
+macro sprite_log_begin(name, flag)
+endmacro
+macro sprite_log_end(name, flag)
+endmacro
 macro a8()
   SEP #$20
 endmacro
@@ -235,6 +241,7 @@ Sprite_CheckActive = ${STUB_CHECK_ACTIVE:06X}
 ColorSubEffect = ${STUB_COLOR_SUB:06X}
 ResetToLinkGraphics = ${STUB_RESET_GFX:06X}
 Link_ReceiveItem = ${STUB_RESET_GFX:06X}
+SpriteSFX_QueueSFX2WithPan = ${STUB_SFX2_PAN:06X}
 
 ; Vanilla JumpTableLocal ($008781): M=8, X=8, A=index; stack = [ret_lo, ret_hi, ret_bank]
 org ${STUB_JUMP_TABLE:06X}
@@ -325,7 +332,9 @@ class DekuFixture(Fixture):
             STUB_CHECK_ACTIVE: "check_active",
             STUB_COLOR_SUB: "color_sub",
             STUB_RESET_GFX: "reset_gfx",
+            STUB_SFX2_PAN: "sfx2",
         }
+        self.sfx2: list[int] = []
         self.oam_allocs: list[tuple[str, int, int, int]] = []
         self._oam_b_off = 0x0180
         self._oam_c_off = 0x0000
@@ -432,6 +441,8 @@ class DekuFixture(Fixture):
             self.cpu.c = False
         elif kind == "check_active":
             self.cpu.c = True
+        elif kind == "sfx2":
+            self.sfx2.append(self.cpu.a & 0xFF)
 
     def close(self) -> None:
         if self.p:
@@ -955,16 +966,23 @@ class DekuPolishTests(unittest.TestCase):
         fx.ram[0x22] = 160; fx.ram[0x23] = 0
         fx.ram[0x20] = 160; fx.ram[0x21] = 0
 
-        # Frame 1: Deku Link steps onto Flower 0 -> sets $71=1, SprMiscA=1, spawns 1 entry sparkle (0 poof!)
+        # Frame 1: Deku Link walks onto Flower 0 without pressing A -> $71=1, SprMiscA=1,
+        # stays visible on the open pad ($4B=0, SprMiscE=0, Open Pad tiles $80/$82)
         fx.ram[0x0FD8] = 160; fx.ram[0x0FD9] = 0
         fx.ram[0x0FDA] = 160; fx.ram[0x0FDB] = 0
+        fx.ram[0x22] = 162; fx.ram[0x20] = 161
         fx.ram[0x1A] = 1
+        fx.oam_allocs.clear()
         fx.run_jsl("Sprite_DekuLeaf_Long", x=slot0, db=0x31)
         self.assertEqual(fx.ram[0x71], 1)
+        self.assertEqual(fx.ram[0x4B], 0)
         self.assertEqual(fx.ram[0x0DA0 + slot0], 1)  # SprMiscA
         self.assertEqual(fx.ram[0x0DE0 + slot0], 1)  # SprMiscC (within 40px)
-        self.assertEqual(fx.poof_count, 0, "Standing on flower must use sparkle, not dust puff")
-        self.assertEqual(fx.sparkle_count, 1)
+        self.assertEqual(fx.ram[0x0EB0 + slot0], 0)  # SprMiscE (not burrowed yet)
+        self.assertEqual(fx.poof_count, 0)
+        self.assertEqual(fx.sparkle_count, 0)
+        _, _, b_walk, hi_walk = fx.oam_allocs[0]
+        self.assertEqual([s[2] for s in fx.read_oam_slots(b_walk, hi_walk, 4)], [0x80, 0x80, 0x82, 0x82])
 
         # Same frame: Flower 1 (far away) runs -> must NOT clobber $71!
         fx.ram[0x0FD8] = 240; fx.ram[0x0FD9] = 0
@@ -973,16 +991,30 @@ class DekuPolishTests(unittest.TestCase):
         self.assertEqual(fx.ram[0x71], 1, "Unrelated flower must not clobber $71")
         self.assertEqual(fx.ram[0x0DE0 + slot1], 0, "Far flower proximity flag must stay 0")
 
-        # Frame 2: Still standing on Flower 0 at FrameCounter=2 -> sparkle throttled (no spam!)
+        # Frame 2: Press A ($F6=$80) on Flower 0 -> burrows inside, snaps to flower center,
+        # plays SFX2 $21, spawns 1 sparkle (0 poof!) and draws Coiled Bud ($A0/$A2)
         fx.ram[0x0FD8] = 160; fx.ram[0x0FDA] = 160
+        fx.ram[0xF6] = 0x80
         fx.ram[0x1A] = 2
+        fx.oam_allocs.clear()
+        fx.run_jsl("Sprite_DekuLeaf_Long", x=slot0, db=0x31)
+        fx.ram[0xF6] = 0x00
+        self.assertEqual(fx.ram[0x4B], 0x0C)
+        self.assertEqual(fx.ram[0x0EB0 + slot0], 1)  # SprMiscE burrowed
+        self.assertEqual((fx.ram[0x22], fx.ram[0x20]), (160, 160))
+        self.assertEqual(fx.poof_count, 0, "Burrowing must use sparkle, not dust puff")
+        self.assertEqual(fx.sparkle_count, 1)
+        self.assertEqual(fx.sfx2, [0x21])
+
+        # Frame 3: Still burrowed at FrameCounter=3 -> sparkle throttled (no spam!)
+        fx.ram[0x1A] = 3
         fx.run_jsl("Sprite_DekuLeaf_Long", x=slot0, db=0x31)
         self.assertEqual(fx.poof_count, 0)
-        self.assertEqual(fx.sparkle_count, 1, "Standing sparkle must throttle instead of firing every frame")
+        self.assertEqual(fx.sparkle_count, 1, "Burrowed sparkle must throttle instead of firing every frame")
 
-        # Frame 3: Deku Link launches ($5D = $0A) -> triggers launch burst ONCE (SprMiscD = $18, poof+sparkle)
+        # Frame 4: Deku Link launches ($5D = $0A) -> triggers launch burst ONCE (SprMiscD = $18, poof+sparkle)
         fx.ram[0x5D] = 0x0A
-        fx.ram[0x1A] = 3
+        fx.ram[0x1A] = 4
         fx.oam_allocs.clear()
         fx.run_jsl("Sprite_DekuLeaf_Long", x=slot0, db=0x31)
         self.assertEqual(fx.ram[0x0DB0 + slot0], 1)     # SprMiscB latched
@@ -1028,11 +1060,18 @@ class DekuPolishTests(unittest.TestCase):
             fx.ram[0x0FD8] = 160; fx.ram[0x0FDA] = 160
             fx.ram[0x1A] = 1
             fx.run_jsl("Sprite_DekuLeaf_Prep", x=slot0, db=0x31)
-            # Frame 1: enter burrow -> sets $71=1, SprMiscA=1, SprMiscE=1, $4B=$0C (Link hidden!)
+            # Frame 1: walk onto flower -> stays open & visible ($4B=0, SprMiscE=0, $71=1)
             fx.run_jsl("Sprite_DekuLeaf_Long", x=slot0, db=0x31)
+            self.assertEqual(fx.ram[0x71], 1)
+            self.assertEqual(fx.ram[0x4B], 0x00)
+            self.assertEqual(fx.ram[0x0EB0 + slot0], 0)
+            # Frame 2: press A ($F6=$80) -> burrows inside (SprMiscE=1, $4B=$0C)
+            fx.ram[0xF6] = 0x80
+            fx.run_jsl("Sprite_DekuLeaf_Long", x=slot0, db=0x31)
+            fx.ram[0xF6] = 0x00
             self.assertEqual(fx.ram[0x4B], 0x0C)
             self.assertEqual(fx.ram[0x0EB0 + slot0], 1)
-            # Frame 2: steady burrow -> Flower 0 draws Coiled Bud ($A0/$A2) with Link hidden ($4B=$0C)
+            # Frame 3: steady burrow -> Flower 0 draws Coiled Bud ($A0/$A2) with Link hidden ($4B=$0C)
             fx.oam_allocs.clear()
             fx.ram[0x1A] = 2
             fx.run_jsl("Sprite_DekuLeaf_Long", x=slot0, db=0x31)
@@ -1109,18 +1148,40 @@ class DekuPolishTests(unittest.TestCase):
                 _, _, low_e, hi_e = fx_e.oam_allocs[0]
                 self.assertEqual([s[2] for s in fx_e.read_oam_slots(low_e, hi_e, 4)], [0x80, 0x80, 0x82, 0x82])
 
-        # E. Pre-existing external cutscene $4B=$0C is never clobbered when walking over & off flower
+        # E. Pre-existing external cutscene $4B=$0C is never clobbered when walking over, pressing A, & leaving
         fx_cut = self.make_fx()
         fx_cut.ram[0x8A] = 0x2D
         fx_cut.ram[0x02B2] = 0x01
         fx_cut.ram[0x4B] = 0x0C  # already hidden by an unrelated cutscene
         fx_cut.ram[0x22] = 160; fx_cut.ram[0x20] = 160
         fx_cut.ram[0x0FD8] = 160; fx_cut.ram[0x0FDA] = 160
+        fx_cut.ram[0xF6] = 0x80
         fx_cut.run_jsl("Sprite_DekuLeaf_Long", x=slot0, db=0x31)
+        fx_cut.ram[0xF6] = 0x00
         self.assertEqual(fx_cut.ram[0x0EB0 + slot0], 0, "Must not claim ownership of external $4B=$0C")
         fx_cut.ram[0x22] = 200
         fx_cut.run_jsl("Sprite_DekuLeaf_Long", x=slot0, db=0x31)
         self.assertEqual(fx_cut.ram[0x4B], 0x0C, "Must not clobber external cutscene $4B=$0C on exit")
+
+        # F. Manual unburrow with B ($F4=$80) or A ($F6=$80) pops Link back out onto Open Pad without launching
+        for btn_label, reg in (("B", 0xF4), ("A", 0xF6)):
+            with self.subTest(unburrow_btn=btn_label):
+                fx_u = setup_burrowed()
+                fx_u.ram[reg] = 0x80
+                fx_u.run_jsl("Sprite_DekuLeaf_Long", x=slot0, db=0x31)
+                fx_u.ram[reg] = 0x00
+                self.assertEqual(fx_u.ram[0x4B], 0x00, f"{btn_label}: unburrow must unhide Link")
+                self.assertEqual(fx_u.ram[0x0EB0 + slot0], 0x00, f"{btn_label}: unburrow must clear SprMiscE")
+                self.assertEqual(fx_u.ram[0x71], 0x01, f"{btn_label}: $71 must stay armed for Y launch")
+                self.assertEqual(fx_u.ram[0x5D], 0x00, f"{btn_label}: unburrow must not launch")
+                # Next frame draw confirms Open Pad ($80/$82) and stays open (no accidental re-burrow)
+                fx_u.oam_allocs.clear()
+                fx_u.run_jsl("Sprite_DekuLeaf_Long", x=slot0, db=0x31)
+                _, _, low_u, hi_u = fx_u.oam_allocs[0]
+                self.assertEqual([s[2] for s in fx_u.read_oam_slots(low_u, hi_u, 4)], [0x80, 0x80, 0x82, 0x82],
+                                 f"{btn_label}: unburrow must reopen flower on next draw")
+                self.assertEqual(fx_u.ram[0x0EB0 + slot0], 0x00)
+                self.assertEqual(fx_u.ram[0x4B], 0x00)
 
     def test_deku_leaf_whirlpool_path_untouched(self):
         fx = self.make_fx()
@@ -1186,9 +1247,11 @@ class DekuPolishTests(unittest.TestCase):
         fx.run_jsl("DekuLeaf_NmiUpload", db=0x00, xf=False)
         self.assertEqual(fx.dma_transfers, [])
 
-        # Deku Link burrows in -> Frame 4 Coiled Bud ($A0/$A2, $23/$63)
+        # Deku Link presses A -> sets SprMiscE=1, then next frame draws Coiled Bud ($A0/$A2, $23/$63)
         fx.ram[0x22] = 160; fx.ram[0x20] = 160
-        fx.ram[0x0DA0 + slot] = 1  # SprMiscA = burrowed
+        fx.ram[0xF6] = 0x80
+        fx.run_jsl("Sprite_DekuLeaf_Long", x=slot, db=0x31)
+        fx.ram[0xF6] = 0x00
         fx.oam_allocs.clear()
         fx.run_jsl("Sprite_DekuLeaf_Long", x=slot, db=0x31)
         _, _, b_low2, b_hi2 = fx.oam_allocs[0]

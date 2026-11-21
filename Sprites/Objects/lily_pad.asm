@@ -17,8 +17,9 @@
 ;     Gust Blast (!GustJarState==2), opposite !GustJarDir, speed =
 ;     min(tier,3)*2 px/frame (2/4/6). Inhale (!GustJarState==1) builds tier
 ;     without premature recoil. Glide decays by 1 px/frame.
-;   - Draw: 12 8x8 tiles (32x24) from CHR $42/$43/$52/$53/$7C/$7D, OAM
-;     priority under Link (Region B, priority 2, universal OAM palette 1:
+;   - Draw: 12 8x8 tiles (32x24) from CHR $42/$43/$52/$53 (row 2 reuses V-flipped
+;     $42/$43 so VRAM $47C0 / CHR $7C/$7D stays untouched for vanilla $6C shadow),
+;     OAM priority under Link (Region B, priority 2, universal OAM palette 1:
 ;     emerald leaf green in LW/UW/Lyra, olive-moss in DW/Abyss). True 9-bit
 ;     SNES OAM X clipping: screen X in 0..255 uses X-MSB=0, X in -7..-1 uses
 ;     X-MSB=1 for smooth left-edge clip, and X <= -8 or X >= 256 hides the
@@ -27,11 +28,11 @@
 ; Gust Jar WRAM (Items/gust_jar.asm, not modified):
 ;   $0273 state, $0276 tier, $0277 dir, $027F flags.
 ;
-; Graphics: six 4bpp tiles (192 bytes) uploaded during forced blank via
+; Graphics: four 4bpp tiles (128 bytes) uploaded during forced blank via
 ; LilyPad_UploadTiles (chained from DungeonWeb_UploadCommonArt at $00E726) to
-; VRAM words $4420 ($42/$43), $4520 ($52/$53), and $47C0 ($7C/$7D) — verified
-; 100% blank on UW GFX_7D ($0AA4=$0A) and gated to Lyra Sea ($8A in $90..$BF)
-; outdoors so Kalyxo LW/DW wooden signposts and $60-$65 pickups stay intact.
+; VRAM words $4420 ($42/$43) and $4520 ($52/$53) — verified 100% blank on UW
+; GFX_7D ($0AA4=$0A) and gated to Lyra Sea ($8A in $90..$BF) outdoors so
+; Kalyxo LW/DW wooden signposts, $60-$65 pickups, and $6C shadows stay intact.
 ; ==============================================================================
 
 !SPRID              = Sprite_LilyPad
@@ -563,16 +564,18 @@ Sprite_LilyPad_Draw:
 LilyPad_DrawChr:
   db $42, $43, $43, $42
   db $52, $53, $53, $52
-  db $7C, $7D, $7D, $7C
+  db $42, $43, $43, $42 ; Reuse top rim V-flipped so $7C/$7D ($6C lower shadow) stays clean
 LilyPad_DrawProp:
   db $22, $22, $62, $62 ; Priority 2, Universal OAM Pal 1, H-flip right half
   db $22, $22, $62, $62
-  db $22, $22, $62, $62
+  db $A2, $A2, $E2, $E2 ; Priority 2, Pal 1, V-flip (+ H-flip right half)
 
 ; ------------------------------------------------------------------------------
-; 4bpp OBJ tiles $42/$43/$52/$53/$7C/$7D (192 bytes, left half mirrored to 32x24).
+; 4bpp OBJ tiles $42/$43/$52/$53 (128 bytes, left half mirrored to 32x24).
 ; Universal OAM Palette 1: 5=#282828 outline, 3=#388038 emerald leaf,
 ; 4=#50B090 sunlit mint rim & veins (LW/UW/Lyra; warm olive-moss in DW/Abyss).
+; NOTE: CHR $7C/$7D ($47C0) is the bottom half of vanilla 16x16 shadow $6C and
+; MUST NOT be overwritten here (indoor/boss shadow corruption fix).
 ; ------------------------------------------------------------------------------
 LilyPad_Tile42: ; top-left rim + curve
   db $07,$00,$18,$00,$20,$00,$4F,$0F,$5E,$1E,$BF,$3F,$B3,$33,$BC,$3C
@@ -586,17 +589,12 @@ LilyPad_Tile52: ; mid-left rim + veins
 LilyPad_Tile53: ; mid-inner leaf hub
   db $6E,$6E,$B4,$B4,$D9,$D9,$67,$67,$9C,$9C,$EB,$EB,$DF,$DF,$BF,$BF
   db $91,$00,$4B,$00,$26,$00,$98,$00,$63,$00,$14,$00,$20,$00,$40,$00
-LilyPad_Tile7C: ; bottom-left curve
-  db $FF,$7F,$7E,$3E,$7F,$3F,$3F,$1F,$1F,$0F,$0F,$03,$03,$00,$00,$00
-  db $80,$00,$41,$00,$40,$00,$20,$00,$10,$00,$0C,$00,$03,$00,$00,$00
-LilyPad_Tile7D: ; bottom-inner rim
-  db $7F,$7F,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$7F,$7F,$00
-  db $80,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$80,$00,$7F,$00
 
 ; Entry: M=8, X=8, DBR may be anything (chained from DungeonWeb_UploadCommonArt
-; during LoadCommonSprites forced blank with VMAIN=$80). Writes 6 tiles (192 B)
-; to verified-safe OBJ slots $42/$43 ($4420), $52/$53 ($4520), $7C/$7D ($47C0),
-; restores VMADDR = $4800 for GFX_79/GFX_7A, and preserves X, DBR, P.
+; during LoadCommonSprites forced blank with VMAIN=$80). Writes 4 tiles (128 B)
+; to verified-safe OBJ slots $42/$43 ($4420) and $52/$53 ($4520), preserving
+; $47C0 ($7C/$7D, lower half of vanilla 16x16 shadow $6C), restores VMADDR = $4800
+; for GFX_79/GFX_7A, and preserves X, DBR, P.
 LilyPad_UploadTiles:
 {
   PHP
@@ -617,13 +615,6 @@ LilyPad_UploadTiles:
   LDA.w LilyPad_Tile52, X : STA.w $2118
   INX #2
   CPX.w #$0040 : BCC .row1
-
-  LDA.w #$47C0 : STA.w $2116
-  LDX.w #$0000
-.row2
-  LDA.w LilyPad_Tile7C, X : STA.w $2118
-  INX #2
-  CPX.w #$0040 : BCC .row2
 
   LDA.w #$4800 : STA.w $2116
   PLX

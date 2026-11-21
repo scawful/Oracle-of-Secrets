@@ -84,10 +84,11 @@ def lorom_pc(addr: int) -> int:
 
 HARNESS_ASM = r"""
 lorom
-!DISABLE_ITEMS = 0
-!SPECIAL_OVERWORLD_NATIVE = 0
+incsrc "Util/macros.asm"
 incsrc "Config/feature_flags.asm"
 incsrc "Config/module_flags.asm"
+!DISABLE_ITEMS = 0
+!SPECIAL_OVERWORLD_NATIVE = 0
 incsrc "Core/sram.asm"
 incsrc "Core/structs.asm"
 incsrc "Core/symbols.asm"
@@ -103,6 +104,22 @@ PAL_SPR5A   = $7EC6A0
 Sprite_CheckActive = $30FE00
 D6ChuActor_IsRoom = $30FE10
 D6ChuActor_IsLoadedRoom = $30FE14
+
+org $30FE20
+LoadDayNightPaletteEffect:
+  PHA
+  SEP #$20
+  LDA.b $1B : BNE .raw
+  LDA.b $10 : CMP.b #$05 : BCC .raw : CMP.b #$12 : BCS .raw
+  LDA.l TimeState.Hours : CMP.b #$14 : BNE .raw
+    REP #$20 : PLA
+    AND.w #$7BDE : LSR A
+    STA.l $7EC300, X
+    RTL
+.raw
+  REP #$20 : PLA
+  STA.l $7EC300, X
+  RTL
 
 org $308000
 incsrc "Core/sprite_new_table.asm"

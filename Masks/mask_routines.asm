@@ -792,10 +792,18 @@ DekuLink_HoverBasedOnInput:
 
     STY.b $3A
     STZ.b $5E
-    ; Set height at end of hover
-    ; This makes it so the landing animation timer looks correct
-    ; Floating for a bit, then slowly landing on the ground
-    LDA.b #$12 : STA $24
+    ; Cap hover-end height <= $0C (clearing $FFxx grounded sentinel) and impart
+    ; crisp downward velocity ($D8) so ending hover falls cleanly in ~4-6 frames.
+    LDA.b $24 : CMP.b #$F0 : BCC .hover_end_cap
+      LDA.b #$00
+      BRA .hover_end_store
+    .hover_end_cap
+    CMP.b #$0D : BCC .hover_end_store
+      LDA.b #$0C
+    .hover_end_store
+    STA.b $24
+    STZ.b $25
+    LDA.b #$D8 : STA.b $29
   .no_cancel
 
   PLB

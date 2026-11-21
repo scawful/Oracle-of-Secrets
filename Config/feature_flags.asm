@@ -10,6 +10,7 @@
 !ENABLE_D6_CHU_GATE_97             = 1
 !ENABLE_D8_FARORE_GRAPHICS         = 0
 !ENABLE_DEBUG_TOOLS                = 0
+!ENABLE_FINALE_BREACH_SPOT_WARP    = 0
 !ENABLE_GLADE_AMBUSH               = 0
 !ENABLE_HORSE_FORM                 = 1
 !ENABLE_HORSE_PARK_ANYWHERE        = 1

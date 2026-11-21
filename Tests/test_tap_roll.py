@@ -154,6 +154,7 @@ def _assemble_tap_roll_rom(folder: Path) -> tuple[bytes, dict[str, int]]:
     put_rom(0x078020, bytes.fromhex("6B"))  # vanilla Bank $07 RTL trampoline
     put_rom(0x0680FA, bytes.fromhex("8B 4B AB A5"))  # vanilla Prepare_ApplyRumbleToSprites
     put_rom(0x0993F3, bytes.fromhex("8B 4B AB 20"))  # vanilla AncillaAdd_DashTremor
+    put_rom(0x098FBA, bytes.fromhex("8B 4B AB A2"))  # vanilla AncillaAdd_DashDust
     put_rom(0x008A5C, bytes.fromhex("A9 7E 8D 04 43"))  # vanilla $008A5C Link DMA continuation
 
     # Vanilla SubVelocityValues at $07E227 (mirrored at $87E227)
@@ -372,6 +373,14 @@ Test_AncillaAdd_DashTremor:
     PLB : CLC : RTL
   .full
   PLB : SEC : RTL
+
+org $098FBA
+Test_AncillaAdd_DashDust:
+  PHB : PHK : PLB
+  STA.l $7E1FA1                         ; Test_DashDustArgA (expect $1E)
+  TYA : STA.l $7E1FA2                   ; Test_DashDustArgY (expect $00)
+  LDA.l $7E1FA0 : INC A : STA.l $7E1FA0 ; Test_DashDustCallCount
+  PLB : CLC : RTL
 
 ; $008A0C In-Place Link DMA Prefix continuation harnesses (installed AFTER preimage asserts):
 org $008A12
@@ -825,6 +834,8 @@ class TapRollTests(unittest.TestCase):
 
                 # Frame 25: recovery timer hits 0 -> restores native Link & $008A12 fallback!
                 f.tick_roll()
+                self.assertEqual(f.ram[0x1FA0], 1, "Entering dry-ground recovery must spawn 1 dash-dust puff")
+                self.assertEqual((f.ram[0x1FA1], f.ram[0x1FA2]), (0x1E, 0x00))
                 self.assertEqual(f.ram[0x10000 + (TAP_STATE & 0xFFFF)], 0)
                 self.assertEqual(f.ram[0x10000 + (TAP_ACTIVE & 0xFFFF)], 0)
                 self.assertEqual(f.query_subvel(0x00), 0x18, "Vanilla walk velocity $18 must restore")
@@ -837,6 +848,21 @@ class TapRollTests(unittest.TestCase):
                 self.assertEqual(vm_out, 0x4100)
                 self.assertEqual(dmas, [])
                 self.assertEqual(f.ram[0x10000 + (FLIP_ROLL_TAG & 0xFFFF)], 0xFF)
+
+        # Shallow water / tall grass ($0351 != 0) must skip DashDust on recovery
+        f_wet = self.make_fixture()
+        f_wet.reset_mc_human(direction=0x00)
+        f_wet.put(0x7E0351, 0x01)
+        f_wet.press_a_hook(action_x=0x02, ability_a=0x00)
+        f_wet.put(0x7E00F2, 0x00)
+        f_wet.tick_roll()
+        for step in range(TAP_ACTIVE_FRAMES - 1):
+            f_wet.put(0x7E0020, (f_wet.ram[0x0020] - 2) & 0xFF)
+            f_wet.tick_roll()
+        f_wet.put(0x7E0020, (f_wet.ram[0x0020] - 2) & 0xFF)
+        f_wet.tick_roll()
+        self.assertEqual(f_wet.ram[0x10000 + (TAP_STATE & 0xFFFF)], 3)
+        self.assertEqual(f_wet.ram[0x1FA0], 0, "Shallow water / tall grass ($0351 != 0) must skip dash dust")
 
     def test_hold_a_skips_roll_and_enters_tuned_pegasus_boots_charge(self) -> None:
         # Case 1: Holding A past 11f window with Pegasus Boots enters Link_PerformDash with $0374=$22!

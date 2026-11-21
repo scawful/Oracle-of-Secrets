@@ -796,6 +796,15 @@ MagicBean_BitMask:
 MagicBean_InvBitMask:
   db $FE, $FD, $FB
 
+; 16-entry inline CHR low-nibble masks for OAM Page-1 occupancy scan (avoids per-slot JSR).
+MagicBean_ChrMask8:
+  db $01, $01, $02, $02, $04, $04, $08, $08
+  db $10, $10, $20, $20, $40, $40, $80, $80
+
+MagicBean_ChrMask16:
+  db $01, $03, $02, $06, $04, $0C, $08, $18
+  db $10, $30, $20, $60, $40, $C0, $80, $81
+
 ; Row allocation preference: Sheet 2 (4,5), Sheet 3 non-KoRL (7), Sheet 1 (2,3),
 ; Sheet 0 non-Horse (1), KoRL row (6), Epona row (0).
 MagicBean_RowOrder:
@@ -1121,65 +1130,79 @@ MagicBean_FrameEndScan_Long:
       LDA.b #$FF : STA.w !MB_Occ+6
   +
 
-  REP #$10 ; X=16 for $0000..$01FC OAM buffer scan
+  STZ.w !MB_Scratch2                  ; keep high byte $00 for 16-bit table/row X loads
+  REP #$10                            ; M=8, X=16 for $0000..$01FC OAM buffer scan
   LDX.w #$0000
+  LDY.w #$0000
+  BRA .oam_scan
+  .oam_skip
+    INY
+    INX #4
+    CPX.w #$0200 : BCC .oam_scan
+    JMP .oam_scan_done
   .oam_scan
-    LDA.w $0801, X : CMP.b #$F0 : BNE + : JMP .oam_next : +
-    LDA.w $0803, X : LSR : BCS + : JMP .oam_next : +
+    LDA.w $0801, X : CMP.b #$F0 : BEQ .oam_skip
+    LDA.w $0803, X : LSR : BCC .oam_skip
 
     LDA.w !MB_TrackCount : BEQ .oam_not_ours
-      STA.w !MB_Scratch0
-      PHX
-      REP #$20 : TXA : STA.w !MB_Scratch2
-      LDX.w #$0000
-      .ours_loop
-        LDA.w !MB_Scratch2
-        CMP.w !MB_TrackOff, X : BCC .ours_next
-        CMP.w !MB_TrackEnd, X : BCC .ours_hit
-        .ours_next
-        INX #2
+    CMP.b #$01 : BNE .ours_multi
+      REP #$20
+      TXA
+      CMP.w !MB_TrackOff : BCC .ours_miss1
+      CMP.w !MB_TrackEnd : BCS .ours_miss1
         SEP #$20
-        DEC.w !MB_Scratch0 : BEQ .ours_done
-        REP #$20
-        BRA .ours_loop
+        BRA .oam_skip
+      .ours_miss1
+      SEP #$20
+      BRA .oam_not_ours
+
+    .ours_multi
+      ASL A : STA.w !MB_Scratch1      ; byte limit = TrackCount * 2 (!MB_Scratch2 == $00)
+      PHY
+      LDY.w #$0000
+      REP #$20
+      TXA
+      .ours_loop
+        CMP.w !MB_TrackOff, Y : BCC .ours_next
+        CMP.w !MB_TrackEnd, Y : BCC .ours_hit
+        .ours_next
+        INY #2
+        CPY.w !MB_Scratch1 : BCC .ours_loop
+      SEP #$20
+      PLY
+      BRA .oam_not_ours
       .ours_hit
       SEP #$20
-      PLX
-      JMP .oam_next
-      .ours_done
-      SEP #$20
-      PLX
+      PLY
+      BRA .oam_skip
+
     .oam_not_ours
-
+    PHX : PHY
     LDA.w $0802, X : STA.w !MB_Scratch0
-    REP #$20 : TXA : LSR #2 : TAY : SEP #$20
-    LDA.w $0A20, Y : AND.b #$02 : STA.w !MB_Scratch1
-    PHX
-    SEP #$10 ; X=8 for helpers
-    LDA.w !MB_Scratch0 : LSR #5 : STA.w !MB_Scratch2
-    LDA.w !MB_Scratch0 : LSR : JSR MagicBean_GetBitMask_Near : STA.w !MB_Scratch3
-    LDA.w !MB_Scratch2 : JSR MagicBean_AddOccBit_Near
-
-    LDA.w !MB_Scratch1 : BEQ .occ_done
-      LDA.w !MB_Scratch0 : BIT.b #$01 : BEQ .no_odd_col
-        LDA.w !MB_Scratch3 : PHA
-        LDA.w !MB_Scratch0 : LSR : INC : JSR MagicBean_GetBitMask_Near : STA.w !MB_Scratch3
-        LDA.w !MB_Scratch2 : JSR MagicBean_AddOccBit_Near
-        PLA : STA.w !MB_Scratch3
-      .no_odd_col
+    AND.b #$0F : STA.w !MB_Scratch1
+    LDX.w !MB_Scratch1
+    LDA.w $0A20, Y : AND.b #$02 : BNE .occ_16x16
+      LDA.l MagicBean_ChrMask8, X : STA.w !MB_Scratch3
+      LDA.w !MB_Scratch0 : LSR #5 : STA.w !MB_Scratch1
+      LDX.w !MB_Scratch1
+      LDA.w !MB_Occ, X : ORA.w !MB_Scratch3 : STA.w !MB_Occ, X
+      BRA .occ_done
+    .occ_16x16
+      LDA.l MagicBean_ChrMask16, X : STA.w !MB_Scratch3
+      LDA.w !MB_Scratch0 : LSR #5 : STA.w !MB_Scratch1
+      LDX.w !MB_Scratch1
+      LDA.w !MB_Occ, X : ORA.w !MB_Scratch3 : STA.w !MB_Occ, X
       LDA.w !MB_Scratch0 : BIT.b #$10 : BEQ .occ_done
-        LDA.w !MB_Scratch2 : INC : AND.b #$07 : STA.w !MB_Scratch2
-        JSR MagicBean_AddOccBit_Near
-        LDA.w !MB_Scratch0 : BIT.b #$01 : BEQ .occ_done
-          LDA.w !MB_Scratch0 : LSR : INC : JSR MagicBean_GetBitMask_Near : STA.w !MB_Scratch3
-          LDA.w !MB_Scratch2 : JSR MagicBean_AddOccBit_Near
+        LDA.w !MB_Scratch1 : INC : AND.b #$07 : STA.w !MB_Scratch1
+        LDX.w !MB_Scratch1
+        LDA.w !MB_Occ, X : ORA.w !MB_Scratch3 : STA.w !MB_Occ, X
     .occ_done
-    REP #$10
-    PLX
+    PLY : PLX
 
-    .oam_next
+    INY
     INX #4
     CPX.w #$0200 : BCS + : JMP .oam_scan : +
+  .oam_scan_done
   SEP #$10 ; back to X=8
 
   ; Single-pass sheet verification, collision/idle check, and remaining-block Occ reservation.

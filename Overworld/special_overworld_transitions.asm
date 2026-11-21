@@ -227,6 +227,9 @@ SpecialOverworld_FinishSpecialEntry:
     .keep_song
     PLX
   .done_music
+  ; Offload Korok Cove arrival camera & Y guard into Bank $5F Quality slice ($5FD900+)
+  ; so SpecialOverworld_TransitionsCodeEnd stays safely under $5FD900.
+  JSL SpecialOverworld_KorokArrivalGuard
   LDA.b #$09 : STA.b $10
   LDA.b #$08 : STA.b $11
   STZ.b $B0

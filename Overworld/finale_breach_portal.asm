@@ -66,6 +66,7 @@ FinaleBreach_IsUnlocked:
   RTL
 }
 
+if !ENABLE_FINALE_BREACH_SPOT_WARP == 1
 ; ---------------------------------------------------------
 ; Hook at $07D15C (TileDetect_MainHandler .no_warp_tile).
 ; Replaces 6 bytes: STZ.w $02DB : LDA.w $0357.
@@ -118,6 +119,7 @@ FinaleBreach_TrySpotWarp:
   LDA.w $0357
   RTL
 }
+endif
 
 ; ---------------------------------------------------------
 ; Hook at $028192 (Module05_LoadFile) wrapping LoadCheckpointOrWorld.
@@ -160,10 +162,12 @@ endif
 
 pushpc
 
+if !ENABLE_FINALE_BREACH_SPOT_WARP == 1
 ; TileDetect_MainHandler (.no_warp_tile): STZ.w $02DB : LDA.w $0357 (6 bytes).
 assert read4($07D15C) == $AD02DB9C && read2($07D160) == $0357, "TileDetect_MainHandler .no_warp_tile moved"
 org $07D15C ; @hook module=Overworld name=FinaleBreach_TrySpotWarp kind=jsl target=FinaleBreach_TrySpotWarp expected_m=8 expected_x=8 protected_size=6
   JSL FinaleBreach_TrySpotWarp : NOP #2
 assert pc() == $07D162
+endif
 
 pullpc

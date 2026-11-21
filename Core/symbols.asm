@@ -320,10 +320,12 @@ HylianGuard_LastArea       = $7F57D9 ; cached $8A (OW) or $A0 low byte (UW)
 HylianGuard_LastInd        = $7F57DA ; cached $00 (OW) or $80|($A1&1) (UW)
 HylianGuard_PalSynced      = $7F57DB ; cached room/area low byte synced to PALB_SPR5A+2..+15
 HylianGuard_PalInd         = $7F57DC ; cached $00/$80|($A1&1) for Tier 3 Indigo SP5 sync
+HylianGuard_PalHour        = $7F57DD ; cached TimeState.Hours ($FF=force resync)
 WorkspaceNpc_Obj5PalTag    = $7F57E0 ; 0=none, 1=Emerald aux3[$03] (GreatFairy/GbcTingle), 2=Goron 7c
 GreatFairy_PalSynced       = $7F57E1 ; cached room/area low byte synced to OBJ5 Low C1..C7
 GreatFairy_PalInd          = $7F57E2 ; cached $00 (OW) or $80|($A1&1) (UW) for OBJ5 Low sync
-; ($7F57E3-$7F57E9 freed: GreatFairy/GbcTingle/PunchGoron all migrated to native 3BPP sheets $AC/$FA/$FB!)
+WorkspaceNpc_Obj5PalHour   = $7F57E3 ; cached TimeState.Hours ($FF=force resync)
+; ($7F57E4-$7F57E9 freed: GreatFairy/GbcTingle/PunchGoron all migrated to native 3BPP sheets $AC/$FA/$FB!)
 WaywardNpc_VramState       = $7F57EA ; 0=idle, $80..$87=8-stage NMI DMA, $01=live ($5400-$57FF)
 WaywardNpc_LastArea        = $7F57EB ; cached $8A (OW) or $A0 low byte (UW)
 WaywardNpc_LastInd         = $7F57EC ; cached $00 (OW) or $80|($A1&1) (UW)

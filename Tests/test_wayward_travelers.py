@@ -135,11 +135,12 @@ def extract_ranch_actors_safe_asm() -> str:
 def make_harness_asm() -> str:
     return r"""
 lorom
+incsrc "Util/macros.asm"
+incsrc "Config/feature_flags.asm"
+incsrc "Config/module_flags.asm"
 !DISABLE_ITEMS = 0
 !DISABLE_SPRITES = 0
 !SPECIAL_OVERWORLD_NATIVE = 0
-incsrc "Config/feature_flags.asm"
-incsrc "Config/module_flags.asm"
 incsrc "Core/sram.asm"
 incsrc "Core/structs.asm"
 incsrc "Core/symbols.asm"
@@ -573,9 +574,9 @@ class WaywardTravelersTest(unittest.TestCase):
         h.put(WW_VRAM_STATE, 0x01)
         h.put(SPR_GFX + slot, 0x00)
         h.call_jsl(self.labels["ChickenLady"], x=slot, dbr=0x05)
-        oam = h.read_oam(3)
+        oam = h.read_oam(4)
         self.assertEqual([(c, p, hi) for _, _, c, p, hi in oam], [
-            (0x48, 0x29, 0x02), (0x6C, 0x29, 0x00), (0x6D, 0x29, 0x00),
+            (0x48, 0x29, 0x02), (0x6C, 0x29, 0x00), (0x6D, 0x29, 0x00), (0x6C, 0x28, 0x02),
         ])
 
         # Verify curse Ocarina + milk sale preserved
@@ -608,9 +609,9 @@ class WaywardTravelersTest(unittest.TestCase):
         h.put(SPR_MISCA + slot, 0x00)
         h.put(SPR_GFX + slot, 0x00)
         h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=slot, dbr=0x00)
-        oam_l = h.read_oam(3)
-        self.assertEqual([(c, p) for _, _, c, p, _ in oam_l], [(0x48, 0x29), (0x6C, 0x29), (0x6D, 0x29)])
-        self.assertEqual([x for x, _, _, _, _ in oam_l], [0xA0, 0xA0, 0xA8])
+        oam_l = h.read_oam(4)
+        self.assertEqual([(c, p) for _, _, c, p, _ in oam_l], [(0x48, 0x29), (0x6C, 0x29), (0x6D, 0x29), (0x6C, 0x28)])
+        self.assertEqual([x for x, _, _, _, _ in oam_l], [0xA0, 0xA0, 0xA8, 0xA0])
 
         # Facing Right (SprMiscA == 1): emits prop == $69 and swaps bottom 8x8 X offsets
         h.put(SPR_MISCA + slot, 0x01)
@@ -619,9 +620,9 @@ class WaywardTravelersTest(unittest.TestCase):
         h.talk_accept = True
         solid_before = h.solid_count
         h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=slot, dbr=0x00)
-        oam_r = h.read_oam(3)
-        self.assertEqual([(c, p) for _, _, c, p, _ in oam_r], [(0x4C, 0x69), (0x6E, 0x69), (0x6F, 0x69)])
-        self.assertEqual([x for x, _, _, _, _ in oam_r], [0xA0, 0xA8, 0xA0])
+        oam_r = h.read_oam(4)
+        self.assertEqual([(c, p) for _, _, c, p, _ in oam_r], [(0x4C, 0x69), (0x6E, 0x69), (0x6F, 0x69), (0x6C, 0x28)])
+        self.assertEqual([x for x, _, _, _, _ in oam_r], [0xA0, 0xA8, 0xA0, 0xA0])
         self.assertEqual(h.solid_count, solid_before)
         self.assertEqual(h.msg_log, [])
 
@@ -669,20 +670,20 @@ class WaywardTravelersTest(unittest.TestCase):
         h.call_jsl(self.labels["Sprite_WaywardVillager_Prep"], x=slot, dbr=0x00)
         h.put(WW_VRAM_STATE, 0x01)
 
-        # Frame 0 Left ($29), then Frame 1 Right ($69)
+        # Frame 0 Left ($29), then Frame 1 Right ($69) + 2x 16x16 ground shadows
         h.put(SPR_MISCA + slot, 0x00)
         h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=slot, dbr=0x00)
-        oam = h.read_oam(6)
-        self.assertEqual([c for _, _, c, _, _ in oam], [0x40, 0x42, 0x44, 0x60, 0x62, 0x64])
-        self.assertEqual([p for _, _, _, p, _ in oam], [0x29] * 6)
+        oam = h.read_oam(8)
+        self.assertEqual([c for _, _, c, _, _ in oam], [0x40, 0x42, 0x44, 0x60, 0x62, 0x64, 0x6C, 0x6C])
+        self.assertEqual([p for _, _, _, p, _ in oam], [0x29] * 6 + [0x28] * 2)
 
         h.put(SPR_MISCA + slot, 0x01)
         h.put(SPR_FRAME + slot, 0x01)
         h.put(0x1A, 0x20)
         h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=slot, dbr=0x00)
-        oam = h.read_oam(6)
-        self.assertEqual([c for _, _, c, _, _ in oam], [0x46, 0x42, 0x44, 0x66, 0x68, 0x6A])
-        self.assertEqual([p for _, _, _, p, _ in oam], [0x69] * 6)
+        oam = h.read_oam(8)
+        self.assertEqual([c for _, _, c, _, _ in oam], [0x46, 0x42, 0x44, 0x66, 0x68, 0x6A, 0x6C, 0x6C])
+        self.assertEqual([p for _, _, _, p, _ in oam], [0x69] * 6 + [0x28] * 2)
 
         # Epona yield ($02B2 == $09)
         solid_before = h.solid_count
@@ -707,18 +708,18 @@ class WaywardTravelersTest(unittest.TestCase):
         h.put(TIME_HOURS, 0)
         h.put(SIDEQUEST2, 0x00)
         h.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
-        self.assertEqual(self._active_wayward(h), [(SUB_MILK_CART, 0x01, 0x0258, 0x01C4)])
+        self.assertEqual(self._active_wayward(h), [(SUB_MILK_CART, 0x01, 0x0220, 0x01E8)])
         self.assertEqual(h.get(WW_VRAM_PACK), 0x00)
-        # Verify per-subtype OAM allocation efficiency ($0E40,X & $1F): MilkCart=6!
-        self.assertEqual(h.get(0x7E0E40 + 15) & 0x1F, 6)
+        # Verify per-subtype OAM allocation efficiency ($0E40,X & $1F): MilkCart=8 (6 body + 2 shadow)!
+        self.assertEqual(h.get(0x7E0E40 + 15) & 0x1F, 8)
 
         # 2. Full 24h Wave 1 + Wave 2 schedule verification (dual-ROM coords!)
         expectations = [
             # Pack 0 (Wave 1)
-            (0x00, 7,  1, 0, [(SUB_MILK_CART, 0x01, 0x0258, 0x01C4)]),
+            (0x00, 7,  1, 0, [(SUB_MILK_CART, 0x01, 0x0220, 0x01E8)]),
             (0x23, 13, 1, 0, [(SUB_MILK_CART, 0x01, 0x06F0, 0x0930), (SUB_MALON_MARKET, 0x00, 0x0720, 0x0930)]),
             (0x11, 18, 1, 0, [(SUB_MILK_CART, 0x00, 0x0380, 0x0568), (SUB_MALON_MARKET, 0x00, 0x03A0, 0x0580)]),
-            (0x00, 22, 1, 0, [(SUB_MILK_CART, 0x01, 0x0258, 0x01C4)]),
+            (0x00, 22, 1, 0, [(SUB_MILK_CART, 0x01, 0x0220, 0x01E8)]),
             # Pack 1 (Wave 2)
             (0x23, 8,  1, 1, [
                 (SUB_PACK_PEDDLER, 0x01, 0x06F0, 0x0930),
@@ -756,7 +757,7 @@ class WaywardTravelersTest(unittest.TestCase):
             for slot in range(16):
                 if hc.get(SPR_STATE + slot) and hc.get(SPR_TYPE + slot) == SPR_ID_WAYWARD:
                     sub = hc.get(SPR_SUBTYPE + slot)
-                    want_oam = 6 if sub == SUB_MILK_CART else (4 if sub == SUB_PACK_PEDDLER else 3)
+                    want_oam = 8 if sub == SUB_MILK_CART else (6 if sub == SUB_PACK_PEDDLER else 4)
                     self.assertEqual(hc.get(0x7E0E40 + slot) & 0x1F, want_oam, f"OAM alloc mismatch sub=${sub:02X}")
 
         # 3. Pack Coherence Guard: if Pack 1 is live on $23 at 09:00 and hour rolls to 10:00,
@@ -809,14 +810,23 @@ class WaywardTravelersTest(unittest.TestCase):
         for kept in (3, 4, 5, 6, 7, 8):
             self.assertEqual(h.get(SPR_STATE + kept), 0x09, f"Slot {kept} must be preserved!")
 
-        # Periodic scrolled-in enemy thinning on steady cached frame!
+        # Continuous per-frame scrolled-in enemy thinning on steady cached frame!
         seed(9, 0x0D, 0x03D8, 0x0548)  # Newly scrolled-in Buzzblob right beside Cart
-        h.put(0x1A, 0x05)  # Non-multiple of 16 -> fast-path skips
+        seed(11, 0x41, 0x0260, 0x0500) # Newly scrolled-in Slot-1 guard on corridor
+        h.put(0x1A, 0x05)  # Even on non-multiple of 16 frame, thins immediately!
         h.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
-        self.assertEqual(h.get(SPR_STATE + 9), 0x09)
-        h.put(0x1A, 0x10)  # ($1A & $0F) == 0 -> periodic corridor thinning clears it!
-        h.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
-        self.assertEqual(h.get(SPR_STATE + 9), 0x00, "Scrolled-in road enemy must be thinned on 16f tick!")
+        self.assertEqual(h.get(SPR_STATE + 9), 0x00, "Scrolled-in road enemy must be thinned immediately!")
+        self.assertEqual(h.get(SPR_STATE + 11), 0x00, "Scrolled-in Slot-1 guard must be thinned every frame!")
+
+        # Mutual Slot 1 invalidation: WaywardNpc_NmiUpload clears HylianGuard_VramState ($7F57D8)
+        HG_VRAM_STATE = 0x7F57D8
+        h.put(HG_VRAM_STATE, 0x01)
+        h.put(WW_VRAM_STATE, 0x80)
+        h.put(WW_VRAM_PACK, 0x00)
+        h.put(0x10, 0x09)
+        h.put16(0x0ADC, 0x1234)
+        h.call_jsl(self.labels["WaywardNpc_NmiUpload"], mf=True, xf=False, dbr=0x00)
+        self.assertEqual(h.get(HG_VRAM_STATE), 0x00)
 
     def test_09_quest1_anju_cucco_roundup(self) -> None:
         h = self.new_harness()
@@ -833,9 +843,9 @@ class WaywardTravelersTest(unittest.TestCase):
         h.put(WW_LAST_AREA, 0x23)
         h.put16(RUPEES, 100)
 
-        # Idle OAM = Stand ($4C/$68/$69)
+        # Idle OAM = Stand ($4C/$68/$69 + $6C shadow)
         h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=anju, dbr=0x00)
-        self.assertEqual([(c, p) for _, _, c, p, _ in h.read_oam(3)], [(0x4C, 0x29), (0x68, 0x29), (0x69, 0x29)])
+        self.assertEqual([(c, p) for _, _, c, p, _ in h.read_oam(4)], [(0x4C, 0x29), (0x68, 0x29), (0x69, 0x29), (0x6C, 0x28)])
 
         # Cucco #1 walking nearby ($09, slot 1) + distant Cucco (slot 4, > 48px away)
         h.put(SPR_STATE + 1, 0x09); h.put(SPR_TYPE + 1, 0x0B); h.set_spr_pos(0x08C0, 0x09C8, 1)
@@ -864,9 +874,9 @@ class WaywardTravelersTest(unittest.TestCase):
         self.assertEqual(h.get(0x012F), 0x29)
         self.assertEqual(h.msg_log[-1], 0x0188)
 
-        # Next frame draws Anju Wave ($4E/$68/$69)!
+        # Next frame draws Anju Wave ($4E/$68/$69 + $6C shadow)!
         h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=anju, dbr=0x00)
-        self.assertEqual([c for _, _, c, _, _ in h.read_oam(3)], [0x4E, 0x68, 0x69])
+        self.assertEqual([c for _, _, c, _, _ in h.read_oam(4)], [0x4E, 0x68, 0x69, 0x6C])
 
     def test_10_quest2_postman_ranch_village_delivery(self) -> None:
         h = self.new_harness()
@@ -883,14 +893,14 @@ class WaywardTravelersTest(unittest.TestCase):
         h.put(WW_LAST_AREA, 0x23)
         h.put16(RUPEES, 200)
 
-        # Verify 2-frame jog OAM ($44/$64/$65 <-> $46/$74/$75)
+        # Verify 2-frame jog OAM ($44/$64/$65 <-> $46/$74/$75 + $6C shadow)
         h.put(0x1A, 0x00)
         h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=pm, dbr=0x00)
-        self.assertEqual([c for _, _, c, _, _ in h.read_oam(3)], [0x44, 0x64, 0x65])
+        self.assertEqual([c for _, _, c, _, _ in h.read_oam(4)], [0x44, 0x64, 0x65, 0x6C])
         h.put(0x1A, 0x10)
         h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=pm, dbr=0x00)
         h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=pm, dbr=0x00)
-        self.assertEqual([c for _, _, c, _, _ in h.read_oam(3)], [0x46, 0x74, 0x75])
+        self.assertEqual([c for _, _, c, _, _ in h.read_oam(4)], [0x46, 0x74, 0x75, 0x6C])
 
         # State 0: Accept parcel
         h.talk_accept = True
@@ -945,7 +955,7 @@ class WaywardTravelersTest(unittest.TestCase):
         # Without Hammer ($7EF34B == 0)
         h.put(HAMMER_FLAG, 0x00)
         h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=cp, dbr=0x00)
-        self.assertEqual([c for _, _, c, _, _ in h.read_oam(3)], [0x48, 0x66, 0x67])
+        self.assertEqual([c for _, _, c, _, _ in h.read_oam(4)], [0x48, 0x66, 0x67, 0x6C])
         self.assertEqual(h.msg_log[-1], 0x00AD)
         self.assertEqual(h.get(QUEST_FLAGS) & WQ_CARP_DONE, 0)
         self.assertEqual(h.get16(RUPEES), 50)
@@ -961,12 +971,12 @@ class WaywardTravelersTest(unittest.TestCase):
         self.assertEqual(h.get(SPR_TIMERA + cp), 0x3C)
         self.assertEqual(h.msg_log[-1], 0x0188)
 
-        # Frame 1 draws hammer raised ($4A/$76/$77) and repeat talk does not re-award
+        # Frame 1 draws hammer raised ($4A/$76/$77 + $6C shadow) and repeat talk does not re-award
         h.put(0x10, 0x09)
         h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=cp, dbr=0x00)
         h.put(0x10, 0x09)
         h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=cp, dbr=0x00)
-        self.assertEqual([c for _, _, c, _, _ in h.read_oam(3)], [0x4A, 0x76, 0x77])
+        self.assertEqual([c for _, _, c, _, _ in h.read_oam(4)], [0x4A, 0x76, 0x77, 0x6C])
         self.assertEqual(h.msg_log[-1], 0x0019)
         self.assertEqual(h.get16(RUPEES), 100)
 
@@ -985,11 +995,13 @@ class WaywardTravelersTest(unittest.TestCase):
         h.put(WW_LAST_AREA, 0x0A)
         h.talk_accept = True
 
-        # Verify 32x32 OAM (4x 16x16 $40/$42/$60/$62) & first-talk Goron/Shrine hint ($01B0)
+        # Verify 32x32 OAM (4x 16x16 $40/$42/$60/$62 + 2x $6C shadow) & first-talk Goron/Shrine hint ($01B0)
         h.put(CRYSTALS, 0x00)
         h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=pd, dbr=0x00)
-        oam = h.read_oam(4)
-        self.assertEqual([(c, p) for _, _, c, p, _ in oam], [(0x40, 0x29), (0x42, 0x29), (0x60, 0x29), (0x62, 0x29)])
+        oam = h.read_oam(6)
+        self.assertEqual([(c, p) for _, _, c, p, _ in oam], [
+            (0x40, 0x29), (0x42, 0x29), (0x60, 0x29), (0x62, 0x29), (0x6C, 0x28), (0x6C, 0x28),
+        ])
         self.assertEqual(h.msg_log[-1], 0x01B0)
         self.assertEqual(h.get(QUEST_FLAGS) & WQ_PEDDLER_MET, WQ_PEDDLER_MET)
 
@@ -1039,7 +1051,7 @@ class WaywardTravelersTest(unittest.TestCase):
         h.talk_accept = True
 
         h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=gr, dbr=0x00)
-        self.assertEqual([c for _, _, c, _, _ in h.read_oam(3)], [0x6A, 0x78, 0x79])
+        self.assertEqual([c for _, _, c, _, _ in h.read_oam(4)], [0x6A, 0x78, 0x79, 0x6C])
         self.assertEqual(h.get(HEART_REFILL), 0x10)
         self.assertEqual(h.get(WQ_GRANNY_FED), 0x01)
         self.assertEqual(h.msg_log[-1], 0x0188)
@@ -1077,13 +1089,13 @@ class WaywardTravelersTest(unittest.TestCase):
         he.put(WW_VRAM_STATE, 0x01)
         he.put(SPR_FRAME + el, 0x02)
         he.call_jsl(self.labels["Sprite_BeanVendor_Long"], x=el, dbr=0x00)
-        self.assertEqual([(c, p) for _, _, c, p, _ in he.read_oam(3)], [(0x6C, 0x29), (0x6E, 0x29), (0x6F, 0x29)])
+        self.assertEqual([(c, p) for _, _, c, p, _ in he.read_oam(4)], [(0x6C, 0x29), (0x6E, 0x29), (0x6F, 0x29), (0x6C, 0x28)])
         self.assertEqual(he.msg_log[-1], 0x0019)  # Preserves VillageElder default greeting!
 
         he.put(0x10, 0x09)
         he.put(SPR_FRAME + el, 0x03)  # Odd -> F1 ($6C/$7E/$7F)
         he.call_jsl(self.labels["Sprite_BeanVendor_Long"], x=el, dbr=0x00)
-        self.assertEqual([c for _, _, c, _, _ in he.read_oam(3)], [0x6C, 0x7E, 0x7F])
+        self.assertEqual([c for _, _, c, _, _ in he.read_oam(4)], [0x6C, 0x7E, 0x7F, 0x6C])
 
 
 if __name__ == "__main__":

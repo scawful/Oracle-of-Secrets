@@ -42,7 +42,14 @@ STUB_ADDRS = {
 }
 
 HEADER = """lorom
+!LOG_SPRITES = 0
 !SideQuest2_BeanstalkGrown = $40
+
+macro sprite_log_begin(name, flag)
+endmacro
+
+macro sprite_log_end(name, flag)
+endmacro
 SideQuestProg2 = $7EF3D8
 Sprite_BeanVendor = $07
 LinkSomaria = $02F5

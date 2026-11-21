@@ -106,7 +106,7 @@ DungeonWeb_CodeStart:
 ; Entry: M=8, X=8, DBR=$00 (inside LoadCommonSprites during forced blank, VMAIN=$80).
 ; Preserves X, Y, DBR, DP, and VMADDR ($4800); exits with M=8, X=8 and flags
 ; set for `LDA.b $10 : CMP.b #$01` so $00E72A `BEQ .in_file_select` is unchanged.
-; Also chains LilyPad_UploadTiles ($42/$43/$52/$53/$7C/$7D) in Underworld
+; Also chains LilyPad_UploadTiles ($42/$43/$52/$53) in Underworld
 ; ($0AA4 == $0A, verified 100% blank on GFX_7D) and Lyra Sea ($1B == 0,
 ; $8A in $90..$BF), leaving Kalyxo LW/DW wooden signposts untouched.
 DungeonWeb_UploadCommonArt:
@@ -135,7 +135,7 @@ DungeonWeb_UploadCommonArt:
 
   SEP #$30
   PLX
-  ; Chain lily pad tiles ($42/$43/$52/$53/$7C/$7D) and restore VMADDR=$4800.
+  ; Chain lily pad tiles ($42/$43/$52/$53) and restore VMADDR=$4800.
   JSL LilyPad_UploadTiles
   BRA .done
 

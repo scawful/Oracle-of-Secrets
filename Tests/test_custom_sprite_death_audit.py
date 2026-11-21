@@ -224,6 +224,7 @@ def build_all_enemies_rom() -> CompiledPack:
 
     asm_source = f"""lorom
 !DISABLE_MASKS = 0
+incsrc "Util/macros.asm"
 incsrc "Config/feature_flags.asm"
 incsrc "Core/sram.asm"
 incsrc "Core/symbols.asm"
@@ -250,6 +251,9 @@ Sprite_VampireBat_Draw:
 Sprite_VampireBat_Main:
   RTS
 {JUMP_TABLE_LOCAL_ASM}
+org $1BECC5
+  SEP #$30
+  RTL
 {chr(10).join(inc_lines)}
 """
 
@@ -788,11 +792,11 @@ class CustomSpriteDeathCompiledTests(unittest.TestCase):
             r.call_jsr(draw_entry, x=2)
             return r.ram[0x0803]
 
-        self.assertEqual(check_prop(0, 0, 9, 0), 0x27)  # Land: priority 2, Pal 3 ($06)
+        self.assertEqual(check_prop(0, 0, 9, 0), 0x29)  # Land: priority 2, Pal 4 ($08)
         self.assertEqual(check_prop(0, 1, 9, 0), 0x35)  # Water: priority 3, Pal 2 ($04)
         self.assertEqual(check_prop(1, 0, 9, 0), 0x2D)  # Eon Abyss: Aux Pal 6 ($0C)
-        self.assertEqual(check_prop(0, 0, 9, 3), 0x21 | ((3 << 1) ^ 0x06))  # Active raw flash 3 -> 0
-        self.assertEqual(check_prop(0, 0, 6, 0x26), 0x21 | (0x06 ^ 0x06))  # Dying pre-shifted flash $26 -> no double ASL
+        self.assertEqual(check_prop(0, 0, 9, 3), 0x21 | ((3 << 1) ^ 0x08))  # Active raw flash 3 -> Pal 7
+        self.assertEqual(check_prop(0, 0, 6, 0x26), 0x21 | (0x06 ^ 0x08))  # Dying pre-shifted flash $26 -> no double ASL
 
         # 3. Water Octorok ripple advances $90 by +4 so body slot 0 ($0800) is NOT clobbered
         r.ram[:] = b"\x00" * len(r.ram)

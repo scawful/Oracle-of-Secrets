@@ -95,6 +95,9 @@ endif
 ; Overworld $80-$BF cached-exit load and dungeon room fall). Default off so
 ; shipping ROM bytes are unchanged; opt in with --enable ENABLE_DEBUG_TOOLS.
 !ENABLE_DEBUG_TOOLS                 = 0
+; Invisible Kalyxo Castle ($0B <-> $4B) breach spot warp at ($07C0, $0400):
+; Flagged off until physical breach tile/event is placed and wired.
+!ENABLE_FINALE_BREACH_SPOT_WARP     = 0
 
 ; --- Section-specific Log Flags ---
 ; Set these to 1 to see detailed logs for that section, or 0 to hide them.

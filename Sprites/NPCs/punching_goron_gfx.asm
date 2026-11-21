@@ -68,27 +68,39 @@ WorkspaceNpc_SyncObj5Pal:
   CMP.l WorkspaceNpc_Obj5PalTag : BNE .do_sync
   JSR WorkspaceNpc_GetAreaKey
   CMP.l GreatFairy_PalSynced : BNE .do_sync
-  TYA : CMP.l GreatFairy_PalInd : BEQ .done
+  TYA : CMP.l GreatFairy_PalInd : BNE .do_sync
+  LDA.b $1B : BNE .done
+  LDA.l TimeState.Hours : CMP.l WorkspaceNpc_Obj5PalHour : BEQ .done
 
 .do_sync
   LDA.b 1, S : STA.l WorkspaceNpc_Obj5PalTag
   JSR WorkspaceNpc_GetAreaKey
   STA.l GreatFairy_PalSynced
   TYA : STA.l GreatFairy_PalInd
+  LDA.l TimeState.Hours : STA.l WorkspaceNpc_Obj5PalHour
 
-  ; Select palette table offset: tag 1 -> 0 (Emerald), tag 2 -> 14 (Goron)
+  ; Select palette table offset: tag 1 -> 0 (Emerald), tag 2 -> 14 (Goron), routed through Day/Night tint
   PHX
-  LDA.b 2, S : CMP.b #!WorkspaceNpc_PalGoron : BEQ .use_goron
-    LDY.b #$00 : BRA .copy
+  LDA.b $00 : PHA : LDA.b $01 : PHA
+  LDA.b 4, S : CMP.b #!WorkspaceNpc_PalGoron : BEQ .use_goron
+    LDA.b #$00 : BRA .base_ok
 .use_goron
-  LDY.b #14
-.copy
-  LDX.b #$00
+  LDA.b #14
+.base_ok
+  REP #$30
+  AND.w #$00FF : STA.b $00
+  LDY.w #$0000
 .pal_loop
-  LDA.w WorkspaceNpc_Obj5PalTables, Y
-  STA.l PALB_SPR5A+2, X
+  TYA : CLC : ADC.b $00 : TAX
+  LDA.l WorkspaceNpc_Obj5PalTables, X : PHA
+  TYA : CLC : ADC.w #$01A2 : TAX
+  PLA
+  JSL LoadDayNightPaletteEffect
+  TYX
   STA.l PAL_SPR5A+2, X
-  INY : INX : CPX.b #14 : BNE .pal_loop
+  INY #2 : CPY.w #14 : BNE .pal_loop
+  SEP #$30
+  PLA : STA.b $01 : PLA : STA.b $00
   PLX
   INC.b $15 ; NMICGRAM: request CGRAM DMA on next VBlank
 

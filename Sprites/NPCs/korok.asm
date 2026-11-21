@@ -119,6 +119,7 @@ Sprite_Korok_Prep:
     ; Home position (low bytes) for the wander leash.
     LDA.w SprX, X : STA.w SprMiscA, X
     LDA.w SprY, X : STA.w SprMiscB, X
+    STZ.w SprMiscD, X
     JSL GetRandomInt : AND.b #$3F : ORA.b #$40 : STA.w SprTimerA, X
   PLB
   RTL
@@ -145,8 +146,9 @@ KorokPolishLeash     = $10 ; px from home before the next stroll turns back
 ; SprMiscC = 1 while the talk pose is latched. $10 = $0E while text is up.
 Sprite_Korok_PolishMain:
 {
-  %ShowSolicitedMessage($001D) : BCC .no_talk
+  JSR Sprite_Korok_SolicitDialogue : BCC .no_talk
     STZ.w SprAction, X
+    STZ.w SprMiscD, X
     STZ.w SprXSpeed, X
     STZ.w SprYSpeed, X
     LDA.b #$01 : STA.w SprMiscC, X
@@ -187,6 +189,34 @@ Sprite_Korok_PolishMain:
     .free
     LDA.w SprTimerA, X : BEQ .choose
     .flavor
+    ; Proximity reactivity:
+    ;   - Wearing Deku Mask ($02B2=1) within $30px: face Link, hop excitedly (SprMiscD=1),
+    ;     and play a rate-limited Korok chirp (SFX2.$2A).
+    ;   - Shy Rown (Sub 2) unmasked within 1..$30px: turn toward approaching Link.
+    JSL GetDistance8bit_Long
+    LDY.w $02B2 : CPY.b #$01 : BNE .not_deku_mask
+      CMP.b #$31 : BCS .clear_excited
+        LDA.b #$01 : STA.w SprMiscD, X
+        JSL Sprite_DirectionToFacePlayer
+        LDA.w Sprite_Korok_FaceFrame, Y : STA.w SprFrame, X
+        LDA.w SprTimerD, X : BNE .done_flavor
+          PHX
+          LDA.b #$2A : JSL SpriteSFX_QueueSFX2WithPan
+          PLX
+          LDA.b #$60 : STA.w SprTimerD, X
+        .done_flavor
+        RTS
+    .not_deku_mask
+      STZ.w SprMiscD, X
+      CMP.b #$00 : BEQ .use_flavor
+      CMP.b #$31 : BCS .use_flavor
+      LDA.w SprSubtype, X : CMP.b #$02 : BNE .use_flavor
+        JSL Sprite_DirectionToFacePlayer
+        LDA.w Sprite_Korok_FaceFrame, Y : STA.w SprFrame, X
+        RTS
+    .clear_excited
+      STZ.w SprMiscD, X
+    .use_flavor
     JSR Sprite_Korok_PolishIdleFlavor
     RTS
     .choose
@@ -278,6 +308,32 @@ Sprite_Korok_PolishPickDir:
   RTS
 }
 
+; Routes the 5 SW $81 Korok Grove placements (matched by home X low byte) to
+; their pre-authored lore messages $01F0..$01F4; falls back to $001D elsewhere.
+Sprite_Korok_SolicitDialogue:
+{
+  LDA.b $1B : BNE .default_msg
+  LDA.b $8A : CMP.b #$81 : BNE .default_msg
+    LDY.b #$04
+    LDA.w SprMiscA, X
+  .cove_scan
+    CMP.w .korok_cove_x_low, Y : BEQ .cove_hit
+    DEY : BPL .cove_scan
+  .default_msg
+  %ShowSolicitedMessage($001D)
+  RTS
+
+  .cove_hit
+  TYA : CLC : ADC.b #$F0
+  LDY.b #$01
+  JSL Sprite_ShowSolicitedMessageIfPlayerFacing
+  RTS
+
+  ; SW $81 placements: (688,480), (784,544), (880,736), (1152,608), (1328,592)
+  .korok_cove_x_low
+    db $B0, $10, $70, $80, $30
+}
+
 ; Idle poses while SprTimerA is running. One branch on subtype, no tile loop.
 ; Makar rocks the two front frames. Hollo lifts the crest for a short hop.
 ; Rown glances to his left, then back to the front.
@@ -308,6 +364,13 @@ Sprite_Korok_ApplyIdleBob:
 {
   LDA.w SprAction, X : BNE .done
   LDA.w SprMiscC, X : BNE .done
+  LDA.w SprMiscD, X : BEQ .normal_bob
+    LDA.b $1A : AND.b #$08 : BEQ .done
+      REP #$20
+      LDA.b $02 : SEC : SBC.w #$0002 : STA.b $02
+      SEP #$20
+      RTS
+  .normal_bob
   LDA.w SprSubtype, X : BEQ .makar
   CMP.b #$01 : BNE .done
     LDA.b $1A : AND.b #$3F : CMP.b #$08 : BCS .done

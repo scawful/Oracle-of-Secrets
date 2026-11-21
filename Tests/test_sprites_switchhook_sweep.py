@@ -659,12 +659,12 @@ class Compiled65816ExecutionTests(unittest.TestCase):
             r.call_jsr(draw_addr, x=slot)
             return r.get(0x0803)  # OAM property byte
 
-        self.assertEqual(run_draw(0, 0, 0, 0), 0x27)  # Kalyxo/Special OW land: Pal 3 ($06) | $21
+        self.assertEqual(run_draw(0, 0, 0, 0), 0x29)  # Kalyxo/Special OW land: Pal 4 ($08) | $21
         self.assertEqual(run_draw(0, 1, 8, 0), 0x35)  # Kalyxo/Special OW water: Pal 2 ($04) | $31
         self.assertEqual(run_draw(1, 0, 0, 0), 0x2D)  # Eon Abyss: Aux Pal 6 ($0C) | $21
         # Damage flash shifts by 1, preserving bit 0 (NT=1) & priority ($20)
         flashed = run_draw(0, 0, 0, 3)
-        self.assertEqual(flashed, 0x21 | ((3 << 1) ^ 0x06))
+        self.assertEqual(flashed, 0x21 | ((3 << 1) ^ 0x08))
         self.assertEqual(flashed & 1, 1)
         # Offscreen clip leaves OAM untouched (0)
         self.assertEqual(run_draw(0, 0, 0, 0, offscreen=True), 0x00)

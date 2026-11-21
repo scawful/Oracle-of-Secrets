@@ -104,6 +104,15 @@ def build_test_harness(directory: Path) -> tuple[bytes, dict[str, int]]:
 
     # Build a self-contained test harness including special_overworld_transitions.asm
     # and RAM-backed Lyra_Read* stubs so tests can configure any 192-map layout dynamically!
+    qual_src = (ROOT / "Overworld/special_overworld_quality.asm").read_text(encoding="utf-8")
+    korok_guard_match = re.search(
+        r"(SpecialOverworld_KorokArrivalGuard:\s*\{.*?\n\})",
+        qual_src,
+        re.S,
+    )
+    assert korok_guard_match, "SpecialOverworld_KorokArrivalGuard not found in special_overworld_quality.asm"
+    korok_guard_asm = korok_guard_match.group(1)
+
     asm_src = f"""
 lorom
 !SPECIAL_OVERWORLD_NATIVE = 1
@@ -225,6 +234,8 @@ SWPalettes:
   incbin "{ROOT}/Overworld/world_map/sw_palette.bin"
 
 incsrc "{ROOT}/Overworld/special_overworld_transitions.asm"
+org $5FD900
+{korok_guard_asm}
 """
     asm_path.write_text(asm_src, encoding="utf-8")
     proc = subprocess.run(
@@ -701,6 +712,32 @@ class SpecialOverworldTransitionsTests(unittest.TestCase):
             f.put(0x10, 0x09)
             _run_jsl(f, self.labels["SpecialOverworld_NormalizeModule09"])
             self.assertEqual(f.get(0x10), 0x09)
+
+            # Korok Cove ($81, Exit #77 $0182): normalizes $03D8 -> $03E8 and clamps $E8/$E6/$0122/$0124 <= $0602
+            f.put(0x8A, 0x81)
+            f.word(0xA0, 0x0182)
+            f.word(0x20, 0x03D8)
+            f.word(0x0602, 0x031E)
+            f.word(0xE8, 0x0320)
+            f.word(0xE6, 0x0320)
+            f.word(0x0122, 0x0320)
+            f.word(0x0124, 0x0320)
+            _run_jsl(f, self.labels["SpecialOverworld_FinishSpecialEntry"])
+            rd16 = lambda a: f.get(a) | (f.get(a + 1) << 8)
+            self.assertEqual(rd16(0x20), 0x03E8)
+            for addr in (0xE8, 0xE6, 0x0122, 0x0124):
+                self.assertEqual(rd16(addr), 0x031E)
+            self.assertEqual(rd16(0x0618), 0x038D)
+            self.assertEqual(rd16(0x061A), 0x038B)
+
+            # Other areas / rooms must stay untouched
+            f.put(0x8A, 0x80)
+            f.word(0xA0, 0x0182)
+            f.word(0x20, 0x03D8)
+            f.word(0xE8, 0x0320)
+            _run_jsl(f, self.labels["SpecialOverworld_FinishSpecialEntry"])
+            self.assertEqual(rd16(0x20), 0x03D8)
+            self.assertEqual(rd16(0xE8), 0x0320)
         finally:
             f.close()
 
@@ -715,6 +752,7 @@ class SpecialOverworldTransitionsTests(unittest.TestCase):
         self.assertEqual(len(pal), 256)
         self.assertLess(max(gfx), 128, "Mode 7 pixels must remain in BG palette 0..127")
         self.assertLessEqual(self.labels["SWPalettes"] + len(pal), 0x5FD200)
+        self.assertLessEqual(self.labels["SpecialOverworld_TransitionsCodeEnd"], 0x5FD900)
         self.assertLessEqual(self.labels["SpecialOverworld_TransitionsCodeEnd"], 0x5FFFFF)
 
         # 2. Link dot save/restore preserves Korok Cove return cache on $80-$BF

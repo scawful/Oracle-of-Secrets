@@ -63,6 +63,7 @@
 !TAP_ROLL_BONK_SFX       = $03    ; SFX3.$03 classic ALTTP wall/tree bonk thud
 !TAP_ROLL_APPLY_RUMBLE   = $0680FA ; vanilla Prepare_ApplyRumbleToSprites (shakes OW tree apples/bees/fairies)
 !TAP_ROLL_ADD_TREMOR     = $0993F3 ; vanilla AncillaAdd_DashTremor (ANCILLA 1D micro screen-shake)
+!TAP_ROLL_ADD_DASH_DUST  = $098FBA ; vanilla AncillaAdd_DashDust (ANCILLA 1E cloud dash puff)
 !TAP_ROLL_FRAME_COUNT    = 21     ; 3 dirs (Down 0..6, Side 7..13, Up 14..20) x 7 poses
 !FlipRoll_UploadedTag    = $7FF3BB ; shared 1-byte dedup cache: $FF=vanilla, $00-$0E=Flip, $80-$94=Roll
 
@@ -107,6 +108,7 @@ org $079C36 ; @hook module=Items name=TapRoll_OnAPressHook kind=jsl target=TapRo
   assert read1($078020) == $6B, "Expected Bank $07 RTL trampoline at $078020"
   assert read4(!TAP_ROLL_APPLY_RUMBLE) == $A5AB4B8B, "Expected Prepare_ApplyRumbleToSprites at $0680FA"
   assert read4(!TAP_ROLL_ADD_TREMOR)   == $20AB4B8B, "Expected AncillaAdd_DashTremor at $0993F3"
+  assert read4(!TAP_ROLL_ADD_DASH_DUST) == $A2AB4B8B, "Expected AncillaAdd_DashDust at $098FBA"
   assert read2($008A5C) == $7EA9 && read3($008A5E) == $43048D, "Expected vanilla Link DMA continuation (LDA #$7E : STA $4304) at $008A5C"
   JSL TapRoll_OnAPressHook
   NOP
@@ -448,6 +450,12 @@ TapRoll_FrameTick:
   LDA.b #!TAP_ROLL_RECOVER_FRAMES : STA.l TapRoll_Timer
   JSR TapRoll_ComputeFrame            ; pose 6 = one-knee landing settle
   LDA.b #$01 : STA.l TapRoll_Active
+  ; Dry ground only ($0351 == 0): puff one dash dust cloud on entering landing recovery.
+  LDA.l $7E0351 : BNE .recover_no_dust
+    LDY.b #$00 : LDA.b #$1E
+    JSL !TAP_ROLL_ADD_DASH_DUST
+    SEP #$30
+  .recover_no_dust
   BRL .apply_roll_controls
 
   .enter_bonk

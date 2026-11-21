@@ -509,6 +509,16 @@ WaywardNpc_Draw16x24Core:
   LDA.b $07 : STA.b $0D
   LDA.b $06 : STA.b $0E
   JSR WaywardNpc_EmitOam
+
+  ; Tile 3: 16x16 Ground Shadow (CHR $6C, Page 0 SP4 prop $28) at (x, y + 10)
+  REP #$20
+  LDA.b $00 : STA.b $08
+  LDA.b $02 : CLC : ADC.w #$000A : STA.b $0A
+  SEP #$20
+  LDA.b #$02 : STA.b $0C
+  LDA.b #$28 : STA.b $0D
+  LDA.b #$6C : STA.b $0E
+  JSR WaywardNpc_EmitOam
 .skip
   RTS
 }
@@ -597,6 +607,20 @@ WaywardNpc_DrawMilkCartLocal:
   JSR WaywardNpc_EmitOam
   INX : CPX.b #$06 : BNE .tile_loop
   PLX
+
+  ; Emit 2x 16x16 Ground Shadows (CHR $6C, Page 0 SP4 prop $28) under horse & cart
+  LDA.b #$02 : STA.b $0C
+  LDA.b #$28 : STA.b $0D
+  LDA.b #$6C : STA.b $0E
+  REP #$20
+  LDA.b $02 : CLC : ADC.w #$000A : STA.b $0A
+  LDA.b $00 : SEC : SBC.w #$000A : STA.b $08
+  SEP #$20
+  JSR WaywardNpc_EmitOam
+  REP #$20
+  LDA.b $00 : CLC : ADC.w #$000C : STA.b $08
+  SEP #$20
+  JSR WaywardNpc_EmitOam
   RTS
 
 .dx_tbl
@@ -660,6 +684,20 @@ WaywardNpc_DrawPeddlerLocal:
   JSR WaywardNpc_EmitOam
   INX : CPX.b #$04 : BNE .loop
   PLX
+
+  ; Emit 2x 16x16 Ground Shadows (CHR $6C, Page 0 SP4 prop $28) across 32px boots & pack
+  LDA.b #$02 : STA.b $0C
+  LDA.b #$28 : STA.b $0D
+  LDA.b #$6C : STA.b $0E
+  REP #$20
+  LDA.b $02 : CLC : ADC.w #$000A : STA.b $0A
+  LDA.b $00 : SEC : SBC.w #$0006 : STA.b $08
+  SEP #$20
+  JSR WaywardNpc_EmitOam
+  REP #$20
+  LDA.b $00 : CLC : ADC.w #$0006 : STA.b $08
+  SEP #$20
+  JSR WaywardNpc_EmitOam
   RTS
 
 .dx_tbl
@@ -727,17 +765,18 @@ WaywardNpc_DrawWave2Villager:
 ; Sprite_WaywardVillager ($30) Prep & Main Entrypoints
 ; ==============================================================================
 ; Set efficient per-subtype OAM slot count in $0E40,Y (preserving top 3 flags $E0):
-;   MilkCart ($00) = 6, PackPeddler ($02) = 4, 16x24 villagers = 3 (-50% OAM slots!).
+;   MilkCart ($00) = 8 (6 body + 2 shadow), PackPeddler ($02) = 6 (4 body + 2 shadow),
+;   16x24 villagers = 4 (3 body + 1 shadow).
 ; In: A = SprSubtype, Y = sprite slot index. Preserves X, Y.
 WaywardNpc_SetSubtypeOamY:
 {
-  CMP.b #!Sub_Wayward_MilkCart : BEQ .six
-  CMP.b #!Sub_Wayward_PackPeddler : BEQ .four
-    LDA.b #$03 : BRA .apply
+  CMP.b #!Sub_Wayward_MilkCart : BEQ .eight
+  CMP.b #!Sub_Wayward_PackPeddler : BEQ .six
+    LDA.b #$04 : BRA .apply
+.eight
+  LDA.b #$08 : BRA .apply
 .six
-  LDA.b #$06 : BRA .apply
-.four
-  LDA.b #$04
+  LDA.b #$06
 .apply
   STA.b $00
   LDA.w $0E40, Y : AND.b #$E0 : ORA.b $00 : STA.w $0E40, Y
@@ -1218,9 +1257,8 @@ WaywardTravel_Tick:
   LDA.b $8A : CMP.l WaywardTravel_LastArea : BNE .resync
   LDA.b $0F : CMP.l WaywardTravel_LastHour : BNE .resync
   LDA.b $0E : CMP.l WaywardTravel_LastFlags : BNE .resync
-    ; Cheap 16-frame periodic thinning for newly scrolled-in corridor road enemies
-    LDA.b $1A : AND.b #$0F : BNE .exit_early
-      JSR WaywardTravel_MaybeThinCorridor
+    ; Continuous per-frame thinning on corridor roads so scrolled-in guards/enemies never arm Slot 1
+    JSR WaywardTravel_MaybeThinCorridor
 .exit_early
     PLY : PLX : PLB : PLP
     RTL
@@ -1463,9 +1501,9 @@ WaywardTravel_ThinRoadEnemies:
 ; ==============================================================================
 WaywardTravel_ScheduleTable:
   ; ---- Pack 0 (Wave 1: Malon & Lon Lon Milk Cart) ----
-  db !Sub_Wayward_MilkCart,    $00,  0, 23, $81, $01 : dw $0258, $01C4 ; Pre-cure Ranch lawn (clear of Grandma, Ranch Girl & Epona!)
-  db !Sub_Wayward_MilkCart,    $00,  6,  9, $01, $01 : dw $0258, $01C4 ; AM Ranch lawn (clear of Grandma, Ranch Girl & Epona!)
-  db !Sub_Wayward_MilkCart,    $00, 20,  5, $01, $01 : dw $0258, $01C4 ; Night Ranch lawn (clear of Grandma, Ranch Girl & Epona!)
+  db !Sub_Wayward_MilkCart,    $00,  0, 23, $81, $01 : dw $0220, $01E8 ; Pre-cure Ranch open pasture (clear of stairs/Grandma/Malon!)
+  db !Sub_Wayward_MilkCart,    $00,  6,  9, $01, $01 : dw $0220, $01E8 ; AM Ranch open pasture (clear of stairs/Grandma/Malon!)
+  db !Sub_Wayward_MilkCart,    $00, 20,  5, $01, $01 : dw $0220, $01E8 ; Night Ranch open pasture (clear of stairs/Grandma/Malon!)
   db !Sub_Wayward_MilkCart,    $23, 10, 16, $01, $01 : dw $06F0, $0930 ; Midday Wayward Plaza
   db !Sub_Wayward_MalonMarket, $23, 10, 16, $01, $00 : dw $0720, $0930 ; Midday Wayward Plaza
   db !Sub_Wayward_MilkCart,    $11, 17, 19, $01, $00 : dw $0380, $0568 ; Dusk Ranch Path (clear of statue, HUD & east edge!)
@@ -1516,6 +1554,10 @@ WaywardNpc_NmiUpload:
   RTL
 
 .mod_ok
+if defined("HYLIAN_GUARD_WRAM_DEFINED")
+  ; Slot 1 mutual exclusion: invalidate any stale HylianGuard cache before streaming.
+  LDA.b #$00 : STA.l HylianGuard_VramState
+endif
   REP #$10
   PHX : PHY : PHB
   PHK : PLB ; DBR = $34 (low WRAM & I/O $21xx/$42xx/$43xx still mirror cleanly!)
