@@ -1023,12 +1023,18 @@ KORL_NmiUpload:
   LDX.w #HorseItemRestore+256 : STX.w $4302
   LDX.w #$43A0 : STX.w $2116 : STY.w $4305 : STA.w $420B
   LDA.b #$FF : STA.l KORL_UploadedFrame
+if defined("NMI_ARBITER_DEFINED")
+  REP #$20 : LDA.w #256 : JSL NmiArbiter_ForceSpend : SEP #$20
+endif
   PLY
   SEC : RTL
 
   .mounted
   ; Consume same-NMI grant bit 7; preserve palette bit 0.
   AND.b #$7F : STA.l KORL_PalLoaded
+if defined("NMI_ARBITER_DEFINED")
+  JSL NmiArbiter_CreditLinkSavings
+endif
   ; Clamp desired frame -> A (0..11, fallback 4 = Side Cruise A).
   LDA.l KORL_Frame : CMP.b #!KORL_FrameCount : BCC + : LDA.b #4 : +
   CMP.l KORL_UploadedFrame : BNE .upload
@@ -1187,6 +1193,9 @@ KORL_NmiUpload:
   REP #$20 : PLA : SEP #$20           ; pop old_off word
   LDA.b #$7E : STA.w $4314            ; restore native DMA1 bank invariant
   LDA.b $06  : STA.l KORL_UploadedFrame
+if defined("NMI_ARBITER_DEFINED")
+  REP #$20 : LDA.w #!KORL_MaxDmaBytes : JSL NmiArbiter_ForceSpend : SEP #$20
+endif
   PLY
   SEC : RTL                           ; skip 1 KB animated tiles on KORL upload frame!
 }
@@ -1515,7 +1524,7 @@ KORL_NmiDockedBoat:
 
   ; Safe Overworld-overlay $0E (Pause Menu / Dialogue / Save Menu): hold $5C00/$5D00 untouched!
   LDA.b $10 : CMP.b #$0E : BNE .not_overlay
-    JSL Horse_IsSafeOverlay : BCC .unwant
+    JSL Horse_IsSafeOverlay : BCS + : BRL .unwant : +
     CLC : RTL
   .not_overlay
   CMP.b #$09 : BEQ .mod_ok
@@ -1566,6 +1575,12 @@ endif
 
   ; Save Page 1 $5C00-$5C7F (256B+2B prefetch) + $5D00-$5D7F (256B+2B prefetch) = 516 B!
   .save_vram
+if defined("NMI_ARBITER_DEFINED")
+  JSL NmiArbiter_TrySpend516
+  BCC +
+    CLC : RTL
+  +
+endif
   PHY
   LDA.b #$81 : STA.w $4300            ; B->A VRAM read ($2139/$213A)
   LDA.b #$39 : STA.w $4301
@@ -1587,6 +1602,12 @@ endif
 
   ; Upload 4 x 16x16 empty hull -> Page 1 $5C00/$5D00 (512 B in 2 hardware auto-inc bursts!)
   .upload_hull
+if defined("NMI_ARBITER_DEFINED")
+  JSL NmiArbiter_TrySpend512
+  BCC +
+    CLC : RTL
+  +
+endif
   PHY
   REP #$20
   AND.w #$00FF : STA.b $06
@@ -1610,6 +1631,12 @@ KORL_DockRestoreVram:
 {
   LDA.l KORL_DockState : CMP.b #$A2 : BNE .done_no_dma
   LDA.l $7EC2FF : CMP.l KORL_DockSheet : BNE .done_no_dma
+if defined("NMI_ARBITER_DEFINED")
+  JSL NmiArbiter_TrySpend512
+  BCC +
+    CLC : RTL
+  +
+endif
   PHY
   LDA.b #KORL_DockBuf0>>16 : STA.w $4304
   LDY.w #$0100 : LDA.b #$01
@@ -1670,8 +1697,15 @@ if !ENABLE_HORSE_FORM == 1
   LDA.l Horse_NpcActive : BNE .hide_tramp
 endif
 
-  ; Reset previous-frame OAM record before scanning finished OAM buffer for Page 1 $C0-$C7/$D0-$D7 conflicts!
+  ; Reset previous-frame OAM record before viewport cull / scanning finished OAM buffer!
   LDA.b #$00 : STA.l KORL_DockOam : STA.l KORL_DockOam+1
+  ; 16-bit screen bounding-box early-cull: docked KORL outside viewport skips 128-slot OAM scan (~30k mc/f).
+  REP #$20
+  LDA.l KORL_AnchorX : SEC : SBC.b $E2
+  CLC : ADC.w #$0028 : CMP.w #$0140 : BCS .offscreen_cull
+  LDA.l KORL_AnchorY : SEC : SBC.b $E8
+  CLC : ADC.w #$0020 : CMP.w #$0128 : BCS .offscreen_cull
+  SEP #$20
   REP #$10
   LDX.w #$01FC
   .scan_oam
@@ -1682,6 +1716,8 @@ endif
     DEX #4
     BPL .scan_oam
   BRA .scan_clean
+  .offscreen_cull
+  SEP #$20
   .hide_tramp
     BRL .hide_reset
   .scan_clean
@@ -1690,8 +1726,8 @@ endif
   LDA.l KORL_DockClear : INC : BEQ + : STA.l KORL_DockClear : +
 
   ; Only draw docked OAM once Page 1 $5C00/$5D00 tiles are resident (KORL_DockState == $A2 & Uploaded < 6)!
-  LDA.l KORL_DockState : CMP.b #$A2 : BNE .exit_near
-  LDA.l KORL_DockUploaded : CMP.b #$06 : BCS .exit_near
+  LDA.l KORL_DockState : CMP.b #$A2 : BEQ + : BRL .exit : +
+  LDA.l KORL_DockUploaded : CMP.b #$06 : BCC + : BRL .exit : +
   STA.b $0D                           ; DP $0D = resident docked empty-hull frame (0..5)
 
   ; Find 4 contiguous free OAM slots (Y == #$F0), scanning backwards from $09F0 down to $0900

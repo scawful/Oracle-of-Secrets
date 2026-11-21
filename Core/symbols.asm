@@ -1215,3 +1215,44 @@ Fireball_SpawnTrailGarnish = $09B020
 
 SpriteSFX_QueueSFX2WithPan = $0DBB7C
 SpriteSFX_QueueSFX3WithPan = $0DBB8A
+
+; =========================================================
+; NMI Arbiter & VBlank Byte-Budget State (Option 1A)
+; Verified free LowRAM tail ($7E022C-$7E023F in UNUSED_7E0224) +
+; extended WRAM ($7F5F02-$7F5F21 in UNUSED_7F5F02); avoids $7F57B1-$7F57FF
+; and $7F5800+ (ANC_7F5800 / Items/goldstar.asm).
+; =========================================================
+!NMI_ARBITER_WRAM_DEFINED = 1
+!NMI_VBLANK_BUDGET        = 3072    ; $0C00 B total VBlank DMA budget per frame
+
+!Slot1Owner_None          = $00
+!Slot1Owner_HylianGuard   = $01
+!Slot1Owner_WaywardNpc    = $02
+!Slot1Owner_GoronCast     = $03     ; Held post-Beta-1 registration slot
+!Slot1Owner_MmDeku        = $04     ; Held post-Beta-1 registration slot
+!Slot1Owner_SeaZoraCast   = $05     ; Held post-Beta-1 registration slot
+!Slot1Owner_MmHms         = $06     ; Held post-Beta-1 registration slot
+!Slot1Owner_Count         = $07
+
+Slot1_ActiveOwner         = $7E022C ; 1B: 0=none, 1..6=registered Slot-1 owner ID
+Slot1_Stage               = $7E022D ; 1B: $00=idle/resident, $80..$87=active streaming chunk
+Slot1_SubState            = $7E022E ; 1B: active lane pack/sub-pack index (e.g. Wayward pack 0/1)
+Slot1_ArbiterActive       = $7E022F ; 1B: $01 while NmiArbiter_BeginVBlank initialized this frame
+VBlank_BudgetRem          = $7E0230 ; 2B: signed remaining VBlank DMA bytes in current frame
+VBlank_FrameSpent         = $7E0232 ; 2B: total VBlank DMA bytes accounted this frame
+VBlank_MandatoryBytes     = $7E0234 ; 2B: Priority-1 mandatory DMA reserved at NMI start
+VBlank_YieldMask          = $7E0236 ; 1B: bit0=AnimBG yielded, bit1=Slot1 yielded, bit2=KORL yielded
+VBlank_LinkAdjusted       = $7E0237 ; 1B: bit0=+$340 (+832B) shortened Link prefix credit applied
+Slot1_TransferBytes       = $7E0238 ; 2B: requested byte budget for active Slot-1 stage
+Slot1_ArbiterSpare        = $7E023A ; 6B reserved ($7E023A..$7E023F)
+assert Slot1_ArbiterSpare+6 <= $7E0268, "NMI arbiter LowRAM collided with switch_hook ($0268)"
+
+Slot1_LaneVramMirror      = $7F5F02 ; 8B: per-owner stage/state mirror indexed by owner 0..7
+Slot1_LaneAreaCache       = $7F5F0A ; 8B: per-owner last area/room key indexed by owner 0..7
+Slot1_LaneIndCache        = $7F5F12 ; 8B: per-owner last indoor flag indexed by owner 0..7
+NmiArbiter_YieldCount     = $7F5F1A ; 2B: cumulative Slot-1 yields (P2 mutex or budget overrun)
+NmiArbiter_Slot1XferCnt   = $7F5F1C ; 2B: cumulative Slot-1 256B stage transfers executed
+NmiArbiter_AnimYieldCnt   = $7F5F1E ; 2B: cumulative AnimBG yields
+NmiArbiter_DiagFlags      = $7F5F20 ; 2B: diagnostic status flags ($7F5F20..$7F5F21)
+assert NmiArbiter_DiagFlags+2 <= $7F5F22, "NMI arbiter WRAM block exceeded 32 bytes ($7F5F02..$7F5F21)"
+

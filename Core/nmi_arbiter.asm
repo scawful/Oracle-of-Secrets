@@ -1,0 +1,659 @@
+; =========================================================
+; Centralized VBlank Byte-Budget & Unified Slot-1 NMI Arbiter (Option 1A)
+;
+; Resides in ROM Bank $68 ($688000..$68EFFF, 28 KB slice; $68F000-$68FFFF
+; reserved for ColorSubEffect_Full64KLUT dispatcher in Overworld/colorsub_lut.asm).
+;
+; Coordinates VBlank DMA under a hard <= 3,072 B ($0C00 B) NTSC ceiling:
+;   Priority 1 (Mandatory, pre-reserved at $0089E0):
+;     OAM (544 B) + native Link ($0710==0 -> 1,280 B + bird 128 B + GustJar 256 B)
+;     + CGRAM $15 (512 B) + HUD $16 (330/356 B) + Stripes $14 (256 B)
+;     + Arb $18 (512 B) + Inc $19 (512 B) + Mode $17 lookup table.
+;   Priority 2 (Active player/item/enemy): sets Nmi_CustomDmaUsed = 1 (or Horse/KORL
+;     prefix saves +832 B vs 1,280 B native Link via NmiArbiter_CreditLinkSavings).
+;   Priority 3 (Slot-1 shared VRAM $5400-$56FF): 6-owner unified dispatcher
+;     (1=HylianGuard, 2=WaywardNpc, 3=GoronCast, 4=MmDeku, 5=SeaZoraCast, 6=MmHms),
+;     each streaming 256 B/frame only if Nmi_CustomDmaUsed == 0 and BudgetRem >= 256.
+;   Priority 4 (Opportunistic background/parked): KORL docked boat (516/512 B) and
+;     AnimBG ($0ADC->$0134, 1,024 B); yielding AnimBG clears Horse_AnimCacheValid
+;     so the next uncrowded frame retries cleanly.
+;
+; IMPORTANT Hardware Constraint (SNES LoROM Bank $68):
+;   Banks $40-$7D do NOT mirror LowRAM ($0000-$1FFF) or IO ($21xx/$42xx/$43xx).
+;   Never use PHK : PLB here; always keep DBR = $00 for short LowRAM/IO accesses
+;   and use 24-bit `.l` addressing for Bank $68 ROM tables and $7E/$7F WRAM.
+; =========================================================
+if not(defined("NMI_ARBITER_DEFINED"))
+  !NMI_ARBITER_DEFINED = 1
+endif
+!NMI_MODE17_COUNT    = 25
+
+pushpc
+
+; Hook NMI_DoUpdates header ($0089E0..$0089E6, 7 B: REP #$10 : LDA #$80 : STA $2115).
+org $0089E0 ; @hook module=Core name=NmiArbiter_BeginVBlankHook kind=jsl target=NmiArbiter_BeginVBlank expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=16 protected_size=7
+  assert read4($0089E0) == $80A910C2 && read3($0089E4) == $21158D, "Vanilla NMI_DoUpdates header moved"
+  JSL NmiArbiter_BeginVBlank
+  NOP #3
+assert pc() == $0089E7
+
+org $688000 ; @manifest-org-bank=$68
+
+NmiArbiter_CodeStart:
+
+; ---------------------------------------------------------
+; BeginVBlank: Replay displaced $0089E0 VMAIN setup and compute the frame's
+; remaining VBlank DMA budget under the 3,072 B ceiling.
+; In:  M=8, X=8, DBR=$00 (from $0089E0).
+; Out: M=8, X=16, DBR=$00, preserves Y.
+; ---------------------------------------------------------
+NmiArbiter_BeginVBlank:
+{
+  REP #$10
+  LDA.b #$80 : STA.w $2115
+
+  PHB : PHY
+  LDA.b #$00 : PHA : PLB                ; DBR = $00 for LowRAM & IO
+
+  LDA.b #$01 : STA.w Slot1_ArbiterActive&$FFFF
+  STZ.w VBlank_YieldMask&$FFFF
+  STZ.w VBlank_LinkAdjusted&$FFFF
+  LDA.b #$00 : STA.l Nmi_CustomDmaUsed
+
+  REP #$20
+  LDY.w #544                            ; Mandatory OAM DMA ($008BC2)
+
+  ; Native Link DMA ($008A0C..$008B4D) only runs when $0710 == 0
+  LDA.w $0710 : AND.w #$00FF : BNE .after_link
+    TYA : CLC : ADC.w #1280 : TAY
+    LDA.w $0AF4 : AND.w #$00FF : BEQ .no_bird
+      TYA : CLC : ADC.w #128 : TAY
+    .no_bird
+    LDA.w $0273 : AND.w #$00FF : BEQ .after_link
+      TYA : CLC : ADC.w #256 : TAY      ; Gust Jar active Priority-2 DMA
+  .after_link
+
+  ; CGRAM $15 (512 B)
+  LDA.b $15 : AND.w #$00FF : BEQ .no_cgram
+    TYA : CLC : ADC.w #512 : TAY
+  .no_cgram
+
+  ; HUD BG3 $16 (330 B in module $0E overlay, 356 B normally)
+  LDA.b $16 : AND.w #$00FF : BEQ .no_hud
+    LDA.b $10 : AND.w #$00FF : CMP.w #$000E : BNE .hud_full
+      TYA : CLC : ADC.w #330 : TAY
+      BRA .no_hud
+    .hud_full
+      TYA : CLC : ADC.w #356 : TAY
+  .no_hud
+
+  ; Stripes $14 (256 B)
+  LDA.b $14 : AND.w #$00FF : BEQ .no_stripes
+    TYA : CLC : ADC.w #256 : TAY
+  .no_stripes
+
+  ; Arb DMA queue $18 (512 B)
+  LDA.b $18 : AND.w #$00FF : BEQ .no_arb
+    TYA : CLC : ADC.w #512 : TAY
+  .no_arb
+
+  ; Incremental VRAM $19 (512 B)
+  LDA.b $19 : AND.w #$00FF : BEQ .no_inc
+    TYA : CLC : ADC.w #512 : TAY
+  .no_inc
+
+  ; Mode $17 dispatch reservation
+  LDA.b $17 : AND.w #$00FF : BEQ .after_m17
+    CMP.w #!NMI_MODE17_COUNT : BCC .m17_lookup
+      TYA : CLC : ADC.w #1024 : TAY
+      BRA .after_m17
+    .m17_lookup
+      ASL : TAX
+      TYA : CLC : ADC.l NmiArbiter_Mode17Bytes, X : TAY
+  .after_m17
+
+  STY.w VBlank_MandatoryBytes&$FFFF
+  STY.w VBlank_FrameSpent&$FFFF
+  LDA.w #!NMI_VBLANK_BUDGET
+  SEC : SBC.w VBlank_MandatoryBytes&$FFFF
+  STA.w VBlank_BudgetRem&$FFFF
+
+  SEP #$20
+  PLY : PLB
+  RTL
+}
+
+; Mandatory byte estimate for NMI_DoUpdates $17 modes $00..$18 ($008C7E).
+NmiArbiter_Mode17Bytes:
+  dw 0                                  ; $00 NMI_NoTileUpdates
+  dw 2048                               ; $01 NMI_UploadTilemap
+  dw 2016                               ; $02 NMI_UploadBG3Text ($07E0)
+  dw 256                                ; $03 NMI_UpdateOWScroll
+  dw 2048                               ; $04 NMI_UpdateSubscreenOverlay
+  dw 1024                               ; $05 NMI_UpdateBG1Wall
+  dw 0                                  ; $06 NMI_TilemapNothing
+  dw 2048                               ; $07 NMI_UpdateLoadLightWorldMap
+  dw 1024                               ; $08 NMI_UpdateBG2Left
+  dw 1024, 1024, 1024, 2048, 1024       ; $09..$0D BGChar / Subscreen halves
+  dw 1024, 1024, 1024, 1024             ; $0E..$11 BGChar0..3
+  dw 1024, 1024, 1024                   ; $12..$14 ObjChar0/2/3
+  dw 2048                               ; $15 NMI_UploadDarkWorldMap
+  dw 512                                ; $16 NMI_UploadGameOverText
+  dw 512, 512                           ; $17..$18 PegTiles / StarTiles
+assert pc()-NmiArbiter_Mode17Bytes == !NMI_MODE17_COUNT*2
+
+; ---------------------------------------------------------
+; CreditLinkSavings: Add +832 B ($0340) once per frame when Horse_LinkDmaPrefix
+; or KORL_LinkDmaPrefix replaces 896 B of native Link DMA with 64 B.
+; Preserves P, A, X, Y, DBR.
+; ---------------------------------------------------------
+NmiArbiter_CreditLinkSavings:
+{
+  PHP : SEP #$20 : PHA
+  LDA.l Slot1_ArbiterActive : BEQ .done
+  LDA.l VBlank_LinkAdjusted : AND.b #$01 : BNE .done
+    LDA.l VBlank_LinkAdjusted : ORA.b #$01 : STA.l VBlank_LinkAdjusted
+    REP #$20
+    LDA.l VBlank_BudgetRem : CLC : ADC.w #832 : STA.l VBlank_BudgetRem
+    LDA.l VBlank_FrameSpent : SEC : SBC.w #832
+    BCS + : LDA.w #0 : +
+    STA.l VBlank_FrameSpent
+    SEP #$20
+  .done
+  PLA : PLP
+  RTL
+}
+
+; ---------------------------------------------------------
+; TrySpend: Request A (16-bit) DMA bytes from current VBlank budget.
+; In:  A = byte count (16-bit when called in M=16; pass REP #$20 beforehand).
+; Out: C=0 -> GRANTED (VBlank_BudgetRem -= A, VBlank_FrameSpent += A);
+;      C=1 -> DENIED  (insufficient budget; caller must yield).
+; Preserves A, X, Y, DBR, caller M/X widths (Carry set after PLP).
+; ---------------------------------------------------------
+NmiArbiter_TrySpend:
+{
+  PHP : REP #$20 : PHA                  ; 1,S = requested byte count
+  LDA.l Slot1_ArbiterActive : AND.w #$00FF : BEQ .grant
+  LDA.l VBlank_BudgetRem
+  BMI .deny                             ; already over budget
+  SEC : SBC 1, S
+  BMI .deny                             ; would cross 3,072 B ceiling
+    STA.l VBlank_BudgetRem
+    LDA.l VBlank_FrameSpent : CLC : ADC 1, S : STA.l VBlank_FrameSpent
+  .grant
+  PLA : PLP
+  CLC : RTL
+  .deny
+  PLA : PLP
+  SEC : RTL
+}
+
+; ---------------------------------------------------------
+; ForceSpend: Account A (16-bit) Priority-1/2 non-yieldable DMA bytes into
+; VBlank_BudgetRem / VBlank_FrameSpent. Preserves A, X, Y, DBR, P.
+; ---------------------------------------------------------
+NmiArbiter_ForceSpend:
+{
+  PHP : REP #$20 : PHA
+  LDA.l Slot1_ArbiterActive : AND.w #$00FF : BEQ .done
+    LDA.l VBlank_BudgetRem : SEC : SBC 1, S : STA.l VBlank_BudgetRem
+    LDA.l VBlank_FrameSpent : CLC : ADC 1, S : STA.l VBlank_FrameSpent
+  .done
+  PLA : PLP
+  RTL
+}
+
+; ---------------------------------------------------------
+; TrySpendAnimBg: Gate the 1,024 B ($0400) AnimBG ($0ADC->$0134) DMA.
+; When yielded, clears Horse_AnimCacheValid so the next uncrowded NMI uploads
+; the pending tile frame instead of treating it as cached.
+; Out: C=0 -> run 1,024 B AnimBG DMA; C=1 -> yielded (skip DMA).
+; Preserves X, Y, DBR, M/X widths.
+; ---------------------------------------------------------
+NmiArbiter_TrySpendAnimBg:
+{
+  PHP : REP #$20 : PHA
+  LDA.l Slot1_ArbiterActive : AND.w #$00FF : BEQ .grant
+  LDA.l Nmi_CustomDmaUsed : AND.w #$00FF : BNE .yield
+  LDA.w #$0400
+  JSL NmiArbiter_TrySpend : BCS .yield
+  .grant
+  PLA : PLP
+  CLC : RTL
+
+  .yield
+  SEP #$20
+  if defined("HORSE_MOUNTED_HELPERS_WRAM") || defined("Horse_AnimCacheValid")
+    LDA.b #$00 : STA.l Horse_AnimCacheValid
+  else
+    LDA.b #$00 : STA.l $7F57C8
+  endif
+  LDA.l VBlank_YieldMask : ORA.b #$01 : STA.l VBlank_YieldMask
+  REP #$20
+  LDA.l NmiArbiter_AnimYieldCnt : INC : STA.l NmiArbiter_AnimYieldCnt
+  PLA : PLP
+  SEC : RTL
+}
+
+; ---------------------------------------------------------
+; TrySpendKorlDock: Budget gate helper for KORL docked boat 516 B save /
+; 512 B hull upload / 512 B VRAM restore. Sets VBlank_YieldMask bit 2 on yield.
+; Out: C=0 -> granted; C=1 -> yielded. Preserves A, X, Y, DBR, M/X widths.
+; ---------------------------------------------------------
+NmiArbiter_TrySpend516:
+{
+  PHP : REP #$20 : PHA
+  LDA.w #516
+  BRA NmiArbiter_TrySpendKorlShared
+}
+
+NmiArbiter_TrySpend512:
+{
+  PHP : REP #$20 : PHA
+  LDA.w #512
+NmiArbiter_TrySpendKorlShared:
+  JSL NmiArbiter_TrySpend : BCS .yield
+  PLA : PLP
+  CLC : RTL
+  .yield
+  SEP #$20
+  LDA.l VBlank_YieldMask : ORA.b #$04 : STA.l VBlank_YieldMask
+  REP #$20
+  PLA : PLP
+  SEC : RTL
+}
+
+; =========================================================
+; Unified Slot-1 Mutual Exclusion & Stage Arbiter (VRAM $5400-$56FF)
+; =========================================================
+
+; 16-bit offsets in WRAM Bank $7F for each owner's legacy *_VramState byte
+; (0 = lane not linked in this build). Allows uniform sibling invalidation &
+; legacy fallback detection with zero Bank $7F collision on master.
+Slot1_LegacyWram7FAddr:
+  dw $0000                              ; 0 = None
+  if defined("HYLIAN_GUARD_WRAM_DEFINED")
+    assert (HylianGuard_VramState>>16) == $7F
+    dw HylianGuard_VramState&$FFFF      ; 1 = HylianGuard ($7F57D8)
+  else
+    dw $0000
+  endif
+  if defined("WAYWARD_WRAM_DEFINED")
+    assert (WaywardNpc_VramState>>16) == $7F
+    dw WaywardNpc_VramState&$FFFF       ; 2 = WaywardNpc ($7F57EA)
+  else
+    dw $0000
+  endif
+  if defined("GORON_CAST_WRAM_DEFINED")
+    assert (GoronCast_VramState>>16) == $7F
+    dw GoronCast_VramState&$FFFF        ; 3 = GoronCast ($7F57B1)
+  else
+    dw $0000
+  endif
+  if defined("MM_DEKU_WRAM_DEFINED")
+    assert (MmDeku_VramState>>16) == $7F
+    dw MmDeku_VramState&$FFFF           ; 4 = MmDeku ($7F57B7)
+  else
+    dw $0000
+  endif
+  if defined("SEA_ZORA_CAST_WRAM_DEFINED")
+    assert (SeaZoraCast_VramState>>16) == $7F
+    dw SeaZoraCast_VramState&$FFFF      ; 5 = SeaZoraCast ($7F57BE)
+  else
+    dw $0000
+  endif
+  if defined("MM_HMS_WRAM_DEFINED")
+    assert (MmHms_VramState>>16) == $7F
+    dw MmHms_VramState&$FFFF            ; 6 = MmHms ($7F57C4)
+  else
+    dw $0000
+  endif
+assert pc()-Slot1_LegacyWram7FAddr == !Slot1Owner_Count*2
+
+Slot1_ChunkBytes:
+  dw 0, 256, 256, 256, 256, 256, 256
+assert pc()-Slot1_ChunkBytes == !Slot1Owner_Count*2
+
+; ---------------------------------------------------------
+; Slot1_InvalidateAll: Clear Slot-1 ownership & sibling legacy caches.
+; In:  A (low 8 bits) = keep_owner ($00 clears all 6 lanes; 1..6 preserves only that lane).
+; Preserves A, X, Y, DBR, caller M/X widths.
+; ---------------------------------------------------------
+Slot1_InvalidateAll:
+{
+  PHP : REP #$30 : PHA : PHX : PHY
+  ; Stack: 1,S=Y, 3,S=X, 5,S=A (5,S lo = keep_owner), 7,S=P
+  LDA 5, S : AND.w #$00FF : TAY         ; Y = keep_owner (0..6)
+
+  LDX.w #(!Slot1Owner_Count-1)          ; X = 6 down to 1
+  .loop
+    PHY
+    TYA : SEP #$20
+    CMP.b #$00 : BEQ .clear_lane
+    REP #$20
+    TXA : CMP 1, S : BEQ .next_lane     ; skip keep_owner
+    .clear_lane
+    SEP #$20
+    LDA.b #$00 : STA.l Slot1_LaneVramMirror, X
+    REP #$20
+    TXA : ASL : TAX
+    LDA.l Slot1_LegacyWram7FAddr, X : BEQ .next_pop
+      PHX
+      TAX
+      SEP #$20
+      LDA.b #$00 : STA.l $7F0000, X     ; zero sibling legacy *_VramState
+      REP #$20
+      PLX
+    .next_pop
+    TXA : LSR : TAX
+    .next_lane
+    PLY
+    DEX : BNE .loop
+
+  ; Reset active Slot-1 header if keep_owner == 0 or keep_owner != Slot1_ActiveOwner
+  SEP #$20
+  TYA : BEQ .clear_header
+  CMP.l Slot1_ActiveOwner : BEQ .done
+  .clear_header
+    LDA.b #$00
+    STA.l Slot1_ActiveOwner
+    STA.l Slot1_Stage
+    STA.l Slot1_SubState
+  .done
+  REP #$30
+  PLY : PLX : PLA : PLP
+  RTL
+}
+
+; ---------------------------------------------------------
+; Slot1_Acquire: Register or verify a Slot-1 owner for the current room/area.
+; Invalidates all 5 sibling owners cleanly on any miss/preemption!
+; In:  A (low 8b) = owner_id (1..6)
+;      X (16-bit) = (ind_flag << 8) | area_key
+;      Y (16-bit) = substate (low byte, e.g. Wayward pack 0/1)
+; Out: C=0 -> Cache HIT (already active & matching; no streaming needed)
+;      C=1 -> Cache MISS (siblings cleared, Slot1_Stage = #$80 armed)
+; Preserves A, X, Y, DBR, caller M/X widths (Carry set after PLP).
+; ---------------------------------------------------------
+Slot1_Acquire:
+{
+  PHP : REP #$30 : PHA : PHX : PHY
+  ; Stack: 1,S=substate(Y), 3,S=area|ind(X), 5,S=owner(A), 7,S=P
+  LDA 5, S : AND.w #$00FF
+  BEQ .invalid
+  CMP.w #!Slot1Owner_Count : BCS .invalid
+  TAX                                   ; X = owner_id (1..6)
+
+  ; Cache HIT check: owner, substate, mirror, legacy byte, area, ind must all agree
+  SEP #$20
+  CMP.l Slot1_ActiveOwner : BNE .miss
+  LDA 1, S : CMP.l Slot1_SubState : BNE .miss
+  LDA.l Slot1_LaneVramMirror, X : BEQ .miss
+  LDA 3, S : CMP.l Slot1_LaneAreaCache, X : BNE .miss
+  LDA 4, S : CMP.l Slot1_LaneIndCache, X : BNE .miss
+
+  ; Verify legacy *_VramState wasn't externally zeroed (e.g. ZSCustomOverworld OW reset)
+  REP #$20
+  TXA : ASL : TAX
+  LDA.l Slot1_LegacyWram7FAddr, X : BEQ .hit
+  TAX
+  SEP #$20
+  LDA.l $7F0000, X : BEQ .miss
+
+.hit
+  REP #$30
+  PLY : PLX : PLA : PLP
+  CLC : RTL
+
+.invalid
+  REP #$30
+  PLY : PLX : PLA : PLP
+  CLC : RTL
+
+.miss
+  ; Invalidate all 5 sibling Slot-1 lanes first, keeping only our owner slot
+  SEP #$20
+  LDA 5, S
+  JSL Slot1_InvalidateAll
+
+  REP #$20
+  LDA 5, S : AND.w #$00FF : TAX         ; X = owner_id
+  SEP #$20
+  TXA : STA.l Slot1_ActiveOwner
+  LDA.b #$80
+  STA.l Slot1_Stage
+  STA.l Slot1_LaneVramMirror, X
+  LDA 1, S : STA.l Slot1_SubState
+  LDA 3, S : STA.l Slot1_LaneAreaCache, X
+  LDA 4, S : STA.l Slot1_LaneIndCache, X
+
+  ; Sync legacy *_VramState = #$80 for compatibility with existing draw/cleanup paths
+  REP #$20
+  TXA : ASL : TAX
+  LDA.l Slot1_LegacyWram7FAddr, X : BEQ .done_miss
+    TAX
+    SEP #$20
+    LDA.b #$80 : STA.l $7F0000, X
+.done_miss
+  REP #$30
+  PLY : PLX : PLA : PLP
+  SEC : RTL
+}
+
+; ---------------------------------------------------------
+; NmiArbiter_RunSlot1: Unified Priority-3 Slot-1 NMI Arbiter (JML target).
+; Handles all 6 Slot-1 lanes uniformly, checks ZSCustomOverworld external resets,
+; honors Nmi_CustomDmaUsed (Priority-2 mutex) & <= 3,072 B VBlank budget,
+; and chains Korok_NmiUpload cleanly when Slot 1 has no active/budgeted work.
+; Preserves P, A, X, Y, DBR.
+; ---------------------------------------------------------
+NmiArbiter_RunSlot1:
+{
+  PHP : PHB : REP #$30 : PHA : PHX : PHY
+  SEP #$20
+  LDA.b #$00 : PHA : PLB                ; DBR = $00 for LowRAM & DMA IO
+
+  ; Fast verify Slot1_Stage/ActiveOwner against legacy *_VramState (handles external
+  ; resets such as ZSCustomOverworld OW transitions zeroing HylianGuard/WaywardNpc_VramState).
+  LDA.l Slot1_Stage : BPL .scan_legacy
+  LDA.l Slot1_ActiveOwner : BEQ .clear_stale
+  CMP.b #!Slot1Owner_Count : BCS .clear_stale
+    REP #$20
+    AND.w #$00FF : ASL : TAX
+    LDA.l Slot1_LegacyWram7FAddr, X : BEQ .owner_ready
+      TAX
+      SEP #$20
+      LDA.l $7F0000, X : BMI .owner_ready
+      ; External reset cleared legacy state -> clear arbiter header
+    .clear_stale
+    SEP #$20
+    LDA.b #$00
+    STA.l Slot1_ActiveOwner
+    STA.l Slot1_Stage
+    BRA .scan_legacy
+
+.owner_ready
+  SEP #$20
+  BRA .have_owner
+
+.scan_legacy
+  ; Fallback: if a legacy/held lane wrote bit 7 directly to *_VramState without
+  ; calling Slot1_Acquire, adopt it cleanly and invalidate siblings.
+  LDX.w #1
+  .scan_loop
+    REP #$20
+    TXA : ASL : TAX
+    LDA.l Slot1_LegacyWram7FAddr, X : BEQ .scan_none
+      PHX
+      TAX
+      SEP #$20
+      LDA.l $7F0000, X
+      BMI .adopt_legacy
+      PLX
+    .scan_none
+    REP #$20 : TXA : LSR : TAX
+    .scan_next
+    INX
+    CPX.w #!Slot1Owner_Count : BCC .scan_loop
+  BRL .idle_chain_korok
+
+.adopt_legacy
+  ; Stack: 1,S = (owner*2); A = legacy VramState ($80..$87)
+  PHA                                   ; 1,S = state, 2,S = owner*2
+  REP #$20
+  LDA 2, S : LSR                        ; owner (1..6)
+  SEP #$20
+  JSL Slot1_InvalidateAll
+  STA.l Slot1_ActiveOwner
+  TAX                                   ; X = owner
+  PLA                                   ; A = legacy state
+  STA.l Slot1_Stage
+  STA.l Slot1_LaneVramMirror, X
+  PLX                                   ; discard (owner*2)
+
+.have_owner
+  ; Restrict Slot-1 VRAM streaming to active gameplay ($07 UW, $09 OW, $0B Special).
+  LDA.b $10 : CMP.b #$07 : BEQ .mod_ok
+  CMP.b #$09 : BEQ .mod_ok
+  CMP.b #$0B : BEQ .mod_ok
+    BRL .idle_chain_korok
+
+.mod_ok
+  ; Respect Priority-2 mutual exclusion & <= 3,072 B VBlank budget.
+  LDA.l Nmi_CustomDmaUsed : BNE .yield
+  LDA.l Slot1_ActiveOwner : AND.b #$07
+  REP #$20
+  AND.w #$00FF : ASL : TAX
+  LDA.l Slot1_ChunkBytes, X : BEQ .idle_chain_korok
+  JSL NmiArbiter_TrySpend : BCS .yield
+
+  ; Dispatch 1 stage (256 B) to the active owner's Bank-local stage DMA handler.
+  ; Handler contract: Entry M=8, X=16, DBR=$00; returns new legacy state in 8-bit A.
+  SEP #$20
+  LDA.l Slot1_ActiveOwner : AND.b #$07
+  REP #$20 : AND.w #$00FF : ASL : TAX
+  SEP #$20
+  JMP (.stage_dispatch, X)
+
+.after_stage
+  ; A = updated legacy VramState ($81..$87 or $01 when complete)
+  PHA
+  LDA.l Slot1_ActiveOwner : AND.b #$07
+  REP #$20 : AND.w #$00FF : TAX
+  SEP #$20
+  PLA
+  STA.l Slot1_LaneVramMirror, X
+  BPL .stage_complete
+    STA.l Slot1_Stage
+    BRA .bump_stat
+  .stage_complete
+    LDA.b #$00 : STA.l Slot1_Stage
+  .bump_stat
+  REP #$20
+  LDA.l NmiArbiter_Slot1XferCnt : INC : STA.l NmiArbiter_Slot1XferCnt
+  SEP #$20
+  BRA .exit_rtl
+
+.yield
+  SEP #$20
+  LDA.l VBlank_YieldMask : ORA.b #$02 : STA.l VBlank_YieldMask
+  REP #$20
+  LDA.l NmiArbiter_YieldCount : INC : STA.l NmiArbiter_YieldCount
+  BRA .exit_rtl
+
+.idle_chain_korok
+if defined("KOROK_NMI_DEFINED")
+  SEP #$20
+  LDA.l Nmi_CustomDmaUsed : BNE .exit_rtl
+  LDA.l Korok_VramState
+  BPL .do_chain_korok
+  CMP.b #$98 : BCS .do_chain_korok
+    ; Active Korok 256 B DMA needed: verify VBlank budget before chaining!
+    REP #$20
+    LDA.w #256
+    JSL NmiArbiter_TrySpend : BCS .korok_yield
+  .do_chain_korok
+  REP #$30
+  PLY : PLX : PLA : PLB : PLP
+  JML Korok_NmiUpload
+  .korok_yield
+  SEP #$20
+  LDA.l VBlank_YieldMask : ORA.b #$02 : STA.l VBlank_YieldMask
+endif
+
+.exit_rtl
+  REP #$30
+  PLY : PLX : PLA : PLB : PLP
+  RTL
+
+; --- Per-Owner Stage Dispatch Trampolines (M=8, X=16, DBR=$00) ---
+.stage_dispatch
+  dw .call_none
+  dw .call_guard
+  dw .call_wayward
+  dw .call_goron
+  dw .call_mmdeku
+  dw .call_seazora
+  dw .call_mmhms
+  dw .call_none
+
+.call_guard
+if defined("HYLIAN_GUARD_NMI_UPLOAD")
+  JSL HylianGuard_ArbiterStage
+  JMP .after_stage
+else
+  BRA .call_none
+endif
+
+.call_wayward
+if defined("WAYWARD_NPC_NMI_UPLOAD")
+  JSL WaywardNpc_ArbiterStage
+  JMP .after_stage
+else
+  BRA .call_none
+endif
+
+.call_goron
+if defined("GORON_CAST_NMI_DEFINED")
+  JSL GoronCast_ArbiterStage
+  JMP .after_stage
+else
+  BRA .call_none
+endif
+
+.call_mmdeku
+if defined("MM_DEKU_NMI_DEFINED")
+  JSL MmDeku_ArbiterStage
+  JMP .after_stage
+else
+  BRA .call_none
+endif
+
+.call_seazora
+if defined("SEA_ZORA_CAST_NMI_DEFINED")
+  JSL SeaZoraCast_ArbiterStage
+  JMP .after_stage
+else
+  BRA .call_none
+endif
+
+.call_mmhms
+if defined("MM_HMS_NMI_DEFINED")
+  JSL MmHms_ArbiterStage
+  JMP .after_stage
+else
+  BRA .call_none
+endif
+
+.call_none
+  LDA.b #$00
+  JMP .after_stage
+}
+
+!NMI_ARBITER_CODE_END_DEFINED = 1
+NmiArbiter_Bank68End:
+assert pc() <= $68F000, "NmiArbiter Bank $68 code overlapped ColorSub LUT dispatcher ($68F000)"
+print "Bank68 NmiArbiter End:            ", pc, " (", dec($68F000-pc()), " B free in slice)"
+
+pullpc

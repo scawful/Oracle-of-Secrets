@@ -251,6 +251,9 @@ Horse_NmiUpload:
   BRL .not_mounted
 
   .mounted
+if defined("NMI_ARBITER_DEFINED")
+  JSL NmiArbiter_CreditLinkSavings
+endif
   LDA.w Horse_NpcUploadedFrame&$FFFF : CMP.b #$FF : BEQ .steady
   JSL Horse_RanchProfileReady : BCC .profile_changed
   LDA.w Horse_UploadedFrame&$FFFF : CMP.b #$FF : BEQ .first_mounted
@@ -394,6 +397,9 @@ endif
   ; Restore DMA1 bank to $7E (native $008A5C invariant) and commit frame ID.
   LDA.b #$7E : STA.w $4314
   LDA.b $06  : STA.w Horse_UploadedFrame&$FFFF
+if defined("NMI_ARBITER_DEFINED")
+  REP #$20 : LDA.w #1024 : JSL NmiArbiter_ForceSpend : SEP #$20
+endif
   BRL .replay_skip_anim ; skip 1KB animated tiles on horse upload frame
 
   .not_mounted
@@ -436,16 +442,16 @@ endif
   LDA.l InCutScene : BNE .restore_npc
   JSL Horse_RanchActorsSafe : BCC .restore_npc
   LDA.w Horse_NpcFrame&$FFFF : CMP.w Horse_NpcUploadedFrame&$FFFF : BNE .npc_rows_budget
-  BRA .not_mounted_exit
+  BRL .not_mounted_exit
 
   .restore_npc
   LDA.w Horse_NpcUploadedFrame&$FFFF : CMP.b #$FF : BEQ .not_mounted_exit
     JSR Horse_RestoreNpcCells
-    BRA .replay_skip_anim
+    BRL .replay_skip_anim
 
   .npc_rows_budget
   ; Never stack 1KB NPC upload on the same NMI as Horse_RestoreItemCells.
-  LDA.b $04 : BNE .replay_skip_anim
+  LDA.b $04 : BEQ + : BRL .replay_skip_anim : +
   ; Native DMA0/1 are already mode1->VRAM. Two channels concatenate the
   ; first-four and last-four 256-byte rows; a second burst emits their bottoms.
   ; Hardware increments both source addresses and VRAM between bursts.
@@ -477,6 +483,9 @@ endif
   ; Native prefix set DMA1 bank $7E; preserve it for subsequent native consumers.
   LDA.b #$7E : STA.w $4314
   LDA.w Horse_NpcFrame&$FFFF : STA.w Horse_NpcUploadedFrame&$FFFF
+if defined("NMI_ARBITER_DEFINED")
+  REP #$20 : LDA.w #1024 : JSL NmiArbiter_ForceSpend : SEP #$20
+endif
   BRA .replay_skip_anim
 
   .not_mounted_exit
@@ -489,6 +498,10 @@ if defined("KORL_MOUNT_DEFINED")
 endif
   LDA.w Horse_DismountCooldown&$FFFF : BNE .replay_skip_anim
   JSL Horse_AnimBgShouldSkip
+if defined("NMI_ARBITER_DEFINED")
+  BCS .replay_skip_anim
+  JSL NmiArbiter_TrySpendAnimBg
+endif
   BRA .replay_epilogue
   .replay_skip_anim
   SEC
@@ -532,6 +545,9 @@ Horse_RestoreItemCells:
   STX.w $2116 : LDY.w #$0040 : STY.w $4305 : LDA.b #$01 : STA.w $420B
   REP #$20 : TXA : CLC : ADC.w #$0040 : STA.w $2116 : SEP #$20
   LDY.w #$0080 : STY.w $4305 : LDA.b #$01 : STA.w $420B
+if defined("NMI_ARBITER_DEFINED")
+  REP #$20 : LDA.w #192 : JSL NmiArbiter_ForceSpend : SEP #$20
+endif
   RTS
 }
 
@@ -544,5 +560,8 @@ Horse_RestoreNpcCells:
   LDX.w #$0400 : STX.w $4305
   LDA.b #1 : STA.w $420B
   LDA.b #$FF : STA.w Horse_NpcUploadedFrame&$FFFF
+if defined("NMI_ARBITER_DEFINED")
+  REP #$20 : LDA.w #1024 : JSL NmiArbiter_ForceSpend : SEP #$20
+endif
   RTS
 }
