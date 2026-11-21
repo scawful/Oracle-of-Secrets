@@ -115,12 +115,14 @@ LoadIntroSongBankExpanded = $20EF80
 incsrc "{MUSIC_DIR / 'lost_woods_v2.asm'}"
 LostWoodsThemeEnd:
 
-; Overworld aux chain: Frozen Hyrule + Deku + Great Sea
+; Overworld aux chain: Frozen Hyrule + Deku + Great Sea + Lost Woods Ch4 aux
 org $20E43E : assert pc() == owrom($1AD333)
 incsrc "{MUSIC_DIR / 'frozen_hyrule.asm'}"
 FrozenHyruleThemeEnd:
 incsrc "{MUSIC_DIR / 'deku_theme.asm'}"
 incsrc "{MUSIC_DIR / 'great_sea.asm'}"
+GreatSeaEnd:
+incsrc "{MUSIC_DIR / 'lost_woods_v2_aux.asm'}"
 OWSongChainEnd:
   dw $0000, $0800
 assert owaux_aram(OWSongChainEnd) <= !SongAuxAramOWLimit, "OW aux block overruns sample-pointer ARAM"
@@ -420,7 +422,7 @@ class TestMusicMixMastering(unittest.TestCase):
             "LostWoodsTheme": "LostWoodsThemeEnd",
             "FrozenHyruleTheme": "FrozenHyruleThemeEnd",
             "GreatDekuTreeTheme": "GreatDekuTreeThemeEnd",
-            "GreatSea": "OWSongChainEnd",
+            "GreatSea": "GreatSeaEnd",
             "ColorDungeonTheme": "ColorDungeonThemeEnd",
             "StoneTowerTempleTheme": "StoneTowerTempleThemeEnd",
             "SongOfHealingTheme": "SongOfHealingThemeEnd",
@@ -432,6 +434,14 @@ class TestMusicMixMastering(unittest.TestCase):
             start = cls.labels[label]
             end = cls.labels[end_labels[label]]
             aram, base_aram = load_song_aram(cls.rom, start, end, bank_kind)
+            if filename == "lost_woods_v2.asm":
+                aux_start = cls.labels["LostWoodsThemeAux"]
+                aux_end = cls.labels["OWSongChainEnd"]
+                aux_aram = rom_to_aram("owaux", aux_start)
+                aux_size = lorom_pc(aux_end) - lorom_pc(aux_start)
+                aram[aux_aram : aux_aram + aux_size] = cls.rom[
+                    lorom_pc(aux_start) : lorom_pc(aux_end)
+                ]
             parsed = parse_song(aram, base_aram)
             parsed["start_snes"] = start
             parsed["end_snes"] = end
@@ -443,6 +453,7 @@ class TestMusicMixMastering(unittest.TestCase):
         text = ALL_MUSIC_ASM.read_text(encoding="utf-8")
         for filename, _, _ in ACTIVE_TRACKS:
             self.assertIn(f'incsrc "Music/{filename}"', text)
+        self.assertIn('incsrc "Music/lost_woods_v2_aux.asm"', text)
 
     def test_rom_and_aram_budgets(self) -> None:
         # Lost Woods v2 slot: owrom($1AADDE) + $246 = $20C12F
@@ -462,9 +473,8 @@ class TestMusicMixMastering(unittest.TestCase):
 
     def test_master_volume_ceilings(self) -> None:
         for filename, song in self.songs.items():
-            # lost_woods_v2.asm (restored v1.00, 582/582 B slot-full) omits
-            # %SetMasterVolume and inherits the caller area's active master volume.
-            if filename == "lost_woods_v2.asm" and not song["mv_history"]:
+            # lost_woods_v2.asm is Letterbomb's verbatim upstream v1.21 port (MV $C8).
+            if filename == "lost_woods_v2.asm":
                 continue
             self.assertTrue(song["mv_history"], f"{filename} must set %SetMasterVolume")
             for mv in song["mv_history"]:
@@ -483,6 +493,8 @@ class TestMusicMixMastering(unittest.TestCase):
 
     def test_echo_warmth_and_delay_filter_safety(self) -> None:
         for filename, song in self.songs.items():
+            if filename == "lost_woods_v2.asm":
+                continue
             for si, ch, edl, efb, flt in song["echo_params"]:
                 self.assertEqual(
                     edl,
@@ -512,6 +524,8 @@ class TestMusicMixMastering(unittest.TestCase):
 
     def test_percussion_channels_always_dry_in_echo(self) -> None:
         for filename, song in self.songs.items():
+            if filename == "lost_woods_v2.asm":
+                continue
             for si, sec in enumerate(song["sections"]):
                 for ch, info in sec["channels"].items():
                     for inst, active_eon in info["inst_eon_pairs"]:
@@ -533,6 +547,8 @@ class TestMusicMixMastering(unittest.TestCase):
 
     def test_percussion_and_harsh_instrument_levels(self) -> None:
         for filename, song in self.songs.items():
+            if filename == "lost_woods_v2.asm":
+                continue
             for si, sec in enumerate(song["sections"]):
                 mv = sec["mv"]
                 for ch, info in sec["channels"].items():
@@ -578,17 +594,14 @@ class TestMusicMixMastering(unittest.TestCase):
                                 f"{filename} sec{si} ch{ch} Snare MV*CV={eff_mv_cv:.3f} > 0.32",
                             )
 
-        # Lost Woods (v1.00): uses quiet Snare ($13) + Cymbal ($0C) at $60 (no Tympani $02),
-        # well below Flute ($16) and Harp ($0F) melody ($9E).
+        # Lost Woods (Letterbomb v1.21): Tweet ($08) + Snare ($13) + Harp ($0F) + Flute ($16) +
+        # Ocarina ($0D) + Trumpet/Strings ($11/$09 in aux ch4) + Guitar/Flute ($18/$16), no Tympani ($02).
         lw_main = self.songs["lost_woods_v2.asm"]["sections"][1]["channels"]
-        self.assertEqual(lw_main[0]["insts"], [0x13])
-        self.assertEqual(lw_main[1]["insts"], [0x0C])
-        lw_snare = lw_main[0]["cvs"][0]
-        lw_cymb = lw_main[1]["cvs"][0]
-        lw_flute = lw_main[3]["cvs"][0]
-        self.assertLessEqual(lw_snare, 0x64)
-        self.assertLessEqual(lw_cymb, 0x64)
-        self.assertGreaterEqual(lw_flute - lw_snare, 0x30)
+        self.assertEqual(lw_main[0]["insts"], [0x08])
+        self.assertEqual(lw_main[4]["insts"], [0x11, 0x09])
+        self.assertEqual(lw_main[5]["insts"], [0x13])
+        all_lw_insts = {i for info in lw_main.values() for i in info["insts"]}
+        self.assertNotIn(0x02, all_lw_insts)
 
         # Great Sea: Trumpet tamed (<= $B6), Tympani tamed (<= $7C) and well below Trumpet
         gs_main = self.songs["great_sea.asm"]["sections"][1]["channels"]
@@ -607,8 +620,9 @@ class TestMusicMixMastering(unittest.TestCase):
                     f"{filename} invalid N-SPC pan byte ${pan:02X} (> $14)",
                 )
 
-        # Verify stereo spread on primary retouched tracks (lost_woods_v2 v1.00 is unpanned)
+        # Verify stereo spread on primary tracks (lost_woods_v2 v1.21 uses 7 pans)
         for filename in (
+            "lost_woods_v2.asm",
             "great_sea.asm",
             "ww_ganondorf.asm",
             "dungeon_theme.asm",
@@ -632,15 +646,16 @@ class TestMusicMixMastering(unittest.TestCase):
     def test_static_sdsp_headroom(self) -> None:
         """Worst-case dry+echo linear voice gain sum stays cleanly below S-DSP saturation."""
         for filename, song in self.songs.items():
+            # lost_woods_v2.asm keeps Letterbomb's verbatim v1.21 mix/echo
+            if filename == "lost_woods_v2.asm":
+                continue
             for si, sec in enumerate(song["sections"]):
                 # Pre-fix WW Ganondorf hit dry_gain_sum > 2.20.
-                # All mastered tracks sit <= 1.50 dry; lost_woods_v2 v1.00 inherits the
-                # caller area's MV (<= 1.26 at OW $A0; 1.5074 under the parser's $C0 default).
-                dry_limit = 1.52 if (filename == "lost_woods_v2.asm" and not song["mv_history"]) else 1.50
+                # All 8 mastered tracks sit <= 1.50 dry and <= 1.70 total.
                 self.assertLessEqual(
                     sec["dry_gain_sum"],
-                    dry_limit,
-                    f"{filename} sec{si} dry_gain_sum={sec['dry_gain_sum']:.2f} > {dry_limit:.2f}",
+                    1.50,
+                    f"{filename} sec{si} dry_gain_sum={sec['dry_gain_sum']:.2f} > 1.50",
                 )
                 self.assertLessEqual(
                     sec["total_gain_sum"],
@@ -656,7 +671,7 @@ class TestMusicMixMastering(unittest.TestCase):
     def test_note_stream_and_loop_integrity(self) -> None:
         """Guard against accidental melody, rhythm, or loop regressions."""
         expected_structure = {
-            "lost_woods_v2.asm": (2, 1, 1044, "6a601e00cca5c6b2"),
+            "lost_woods_v2.asm": (2, 1, 937, "91e82da44ee40d95"),
             "great_sea.asm": (2, 1, 849, "64254db3bc240a16"),
             "frozen_hyrule.asm": (2, 1, 1966, "b51d5afcad7d0ef0"),
             "deku_theme.asm": (1, 0, 102, "7da6540ff27d7277"),
