@@ -233,11 +233,11 @@ SkyRoom_Subscreen:
   db $00, $01, $01, $FF, $01, $01, $01, $01
 
 SkyRoom_List:
-  dw $0090, $0091, $0092, $0093, $0094, $0095, $00A0, $00B0, $00A7
+  dw $0093, $0094, $0095, $00A0, $00B0, $00A7, $00A6, $0096
 SkyRoom_List_end:
 
 SkyRoom_Enclosed:
-  dw $008C, $0096, $00A6, $009B, $009C, $009D
+  dw $008C, $0090, $0091, $0092, $009B, $009C, $009D
 SkyRoom_Enclosed_end:
 
 ; Vanilla pit-lip chars $1DA-$1DF -> sunlit Sky sandstone cliff chars (Pal 3 HIGH).

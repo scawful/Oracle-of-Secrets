@@ -15,16 +15,16 @@ ROOT = Path(__file__).resolve().parents[1]
 SKY = (ROOT / "Dungeons" / "sky_room_sky.asm").read_text(encoding="utf-8")
 DATA = (ROOT / "Dungeons" / "sky_room_sky_data.asm").read_text(encoding="utf-8")
 
-OPEN_ROOMS = (0x90, 0x91, 0x92, 0x93, 0x94, 0x95, 0xA0, 0xB0, 0xA7)
-ENCLOSED_ROOMS = (0x8C, 0x96, 0xA6, 0x9B, 0x9C, 0x9D)
+OPEN_ROOMS = (0x93, 0x94, 0x95, 0xA0, 0xB0, 0xA7, 0xA6, 0x96)
+ENCLOSED_ROOMS = (0x8C, 0x90, 0x91, 0x92, 0x9B, 0x9C, 0x9D)
 # Header layer type ($0414) after Underworld_LoadHeader, before ArmLayer.
 # Taken from the read-only yaze ROM audit (dungeon-room-header).
 HEADER_LAYER = {
     0x8C: 0x03,
-    0x90: 0x01, 0x91: 0x01, 0x92: 0x01, 0x93: 0x01, 0x94: 0x01, 0x95: 0x01,
+    0x90: 0x00, 0x91: 0x00, 0x92: 0x00, 0x93: 0x01, 0x94: 0x01, 0x95: 0x01,
     0x96: 0x06,
     0x9B: 0x00, 0x9C: 0x00, 0x9D: 0x00,
-    0xA0: 0x01, 0xA6: 0x00, 0xA7: 0x01, 0xB0: 0x01,
+    0xA0: 0x01, 0xA6: 0x01, 0xA7: 0x01, 0xB0: 0x01,
 }
 PLAIN_SKY = 0x1D80
 BLANK = 0x01E9
@@ -277,7 +277,7 @@ class SkyRoomTransferTests(unittest.TestCase):
         state = LayerState(layer=0x01, cgadsub=0x60, cgwsel=0x00, tm=0x17, ts=0x00,
                            e2=0x0100, e0=0x0080, e8=0x0200, e6=0x0100)
         bg1 = [0] * 0x1000
-        kind = load_room(0x90, state, [PIT] + [0] * 0x0FFF, bg1)
+        kind = load_room(0x93, state, [PIT] + [0] * 0x0FFF, bg1)
         self.assertEqual(kind, 1)
         self.assertEqual(state.layer, 0x06)
         self.assertEqual(state.cgwsel, 0x02)
@@ -304,36 +304,42 @@ class SkyRoomTransferTests(unittest.TestCase):
             self.assertEqual(state.e6, 0x0080, hex(room))
 
     def test_open_to_enclosed_restores_layer3_main_screen(self):
-        """$8C is layer 3: BG1 returns to the main screen and the subscreen drops."""
+        """$8C is layer 3 and $90 is layer 0: BG1 returns to the main screen and the subscreen drops."""
         state = LayerState()
-        load_room(0x90, state, None, [0] * 0x1000)
+        load_room(0x93, state, None, [0] * 0x1000)
         self.assertEqual(state.ts, 0x01)
         load_room(0x8C, state, None, [0] * 0x1000)
         self.assertEqual(state.layer, 0x03)
         self.assertEqual((state.tm, state.ts), (0x17, 0x00))
         self.assertEqual(state.cgadsub, 0x20)
         self.assertEqual(state.cgwsel, 0x02)
+        kind_90 = load_room(0x90, state, None, [0] * 0x1000)
+        self.assertEqual(kind_90, 2)
+        self.assertEqual(state.layer, 0x00)
+        self.assertEqual((state.tm, state.ts), (0x16, 0x00))
 
     def test_enclosed_to_open_clears_parallax_on_both_axes(self):
         """A stair or pit can arrive with only one axis already copied."""
         state = LayerState(e2=0x0300, e0=0x0300, e8=0x0180, e6=0x00C0, cgadsub=0xB3)
-        load_room(0x9B, state, None, [0] * 0x1000)
-        self.assertEqual(state.layer, 0x00)
-        self.assertEqual(state.ts, 0x00)
-        self.assertEqual(state.e6, 0x0180)
-        # $96 keeps a moving-floor effect the header stored in $0428.
         state.effect = 0x05
         state.off_x = 0x0010
-        load_room(0x96, state, None, [0] * 0x1000)
-        self.assertEqual(state.layer, 0x06)
+        load_room(0x90, state, None, [0] * 0x1000)
+        self.assertEqual(state.layer, 0x00)
+        self.assertEqual(state.ts, 0x00)
         self.assertEqual(state.effect, 0x05)
         self.assertEqual(state.off_x, 0x0010)
-        self.assertEqual(state.ts, 0x01)
-        load_room(0xA7, state, None, [0] * 0x1000)
-        self.assertEqual(state.effect, 0)
-        self.assertEqual(state.off_x, 0)
-        self.assertEqual(state.e0, state.e2)
-        self.assertEqual(state.e6, state.e8)
+        self.assertEqual(state.e6, 0x0180)
+        # Open rooms $96 and $A7 clear any prior moving-floor effect and sync parallax.
+        for open_room in (0x96, 0xA7):
+            state.effect = 0x05
+            state.off_x = 0x0010
+            load_room(open_room, state, None, [0] * 0x1000)
+            self.assertEqual(state.layer, 0x06, hex(open_room))
+            self.assertEqual(state.effect, 0, hex(open_room))
+            self.assertEqual(state.off_x, 0, hex(open_room))
+            self.assertEqual(state.ts, 0x01, hex(open_room))
+            self.assertEqual(state.e0, state.e2, hex(open_room))
+            self.assertEqual(state.e6, state.e8, hex(open_room))
 
     def test_non_d8_room_is_left_alone(self):
         state = LayerState(cgadsub=0x62, e0=0x11, e2=0x22)
@@ -346,7 +352,7 @@ class SkyRoomTransferTests(unittest.TestCase):
 
     def test_entrance_bypass_still_arms_color_math(self):
         """Stairs, pits and door loads do not pass through entrance $29."""
-        for room, caller in ((0x90, "special"), (0x95, "stairs"), (0xB0, "door")):
+        for room, caller in ((0x93, "special"), (0x95, "stairs"), (0xB0, "door"), (0x96, "boss")):
             state = LayerState(cgwsel=0x00, cgadsub=0xB3, tm=0x17, ts=0x00)
             load_room(room, state, None, [0] * 0x1000)
             self.assertEqual(state.cgwsel, 0x02, caller)

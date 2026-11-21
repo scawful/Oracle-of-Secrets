@@ -126,6 +126,22 @@ class D8FracturedSpireProposalTests(unittest.TestCase):
                 f"Brazier at ({bx},{by}) overlaps Boss $C3 Somaria socket zone {sorted(brazier_tiles & socket_box)}",
             )
 
+        wiped = set()
+        for oid, x, y, sz in decoded:
+            if oid == 0xC2:
+                w = ((sz >> 2) + 1) * 4
+                h = ((sz & 3) + 1) * 4
+                wiped |= {(x + dx, y + dy) for dx in range(w) for dy in range(h)}
+            elif oid == 0xC3:
+                w = ((sz >> 2) + 1) * 3
+                h = ((sz & 3) + 1) * 3
+                wiped |= {(x + dx, y + dy) for dx in range(w) for dy in range(h)}
+        expected_wiped = (
+            {(x, y) for x in range(32) for y in range(32, 64)}
+            - ({(x, y) for x in range(6, 26) for y in range(40, 58)} | {(x, y) for x in range(12, 20) for y in range(58, 64)})
+        )
+        self.assertEqual(wiped, expected_wiped)
+
     def test_live_rom_lock_guard_refuses_when_editor_lock_exists(self):
         with tempfile.TemporaryDirectory(prefix="oos-d8-lock-test-") as td:
             root = Path(td)

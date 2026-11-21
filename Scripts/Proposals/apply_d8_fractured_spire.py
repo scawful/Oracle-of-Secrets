@@ -430,16 +430,14 @@ def build_room_96_objects() -> tuple[list[bytes], list[bytes]]:
         # Wipe all outer SW quadrant walls & surrounding sky margin leaving:
         #   - Dais floor: x=6..25, y=40..57 (exact Boss $C3 arena x 48..207, y 320..463)
         #   - South S6 floating sky-bridge: x=12..19, y=58..63
-        encode_type1(0xC2, 0, 32, (3 << 2) | 1),   # x=0..15, y=32..39
-        encode_type1(0xC2, 16, 32, (3 << 2) | 1),  # x=16..31, y=32..39
-        encode_type1(0xC3, 0, 40, (2 << 2) | 3),   # x=0..5, y=40..47
-        encode_type1(0xC3, 0, 48, (2 << 2) | 3),   # x=0..5, y=48..55
-        encode_type1(0xC3, 0, 56, (2 << 2) | 3),   # x=0..5, y=56..63
-        encode_type1(0xC3, 26, 40, (2 << 2) | 3),  # x=26..31, y=40..47
-        encode_type1(0xC3, 26, 48, (2 << 2) | 3),  # x=26..31, y=48..55
-        encode_type1(0xC3, 26, 56, (2 << 2) | 3),  # x=26..31, y=56..63
-        encode_type1(0xC3, 6, 58, (2 << 2) | 2),   # x=6..11, y=58..63
-        encode_type1(0xC3, 20, 58, (2 << 2) | 2),  # x=20..25, y=58..63
+        encode_type1(0xC2, 0, 32, (3 << 2) | 1),   # x=0..15, y=32..39 (16x8)
+        encode_type1(0xC2, 16, 32, (3 << 2) | 1),  # x=16..31, y=32..39 (16x8)
+        encode_type1(0xC3, 0, 40, (1 << 2) | 3),   # x=0..5, y=40..51 (6x12)
+        encode_type1(0xC3, 0, 52, (1 << 2) | 3),   # x=0..5, y=52..63 (6x12)
+        encode_type1(0xC3, 26, 40, (1 << 2) | 3),  # x=26..31, y=40..51 (6x12)
+        encode_type1(0xC3, 26, 52, (1 << 2) | 3),  # x=26..31, y=52..63 (6x12)
+        encode_type1(0xC3, 6, 58, (1 << 2) | 1),   # x=6..11, y=58..63 (6x6)
+        encode_type1(0xC3, 20, 58, (1 << 2) | 1),  # x=20..25, y=58..63 (6x6)
         # North cliff rim across x=5..26, y=39:
         # 0x29 checks existing tile against $01DD before placing NW outer cap $09DF, so overlapping
         # a second 0x29 at x=18 suppresses the inner seam and lands NE outer cap $49DF cleanly at x=26.
