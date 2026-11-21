@@ -24,4 +24,14 @@ dw $0289
 org $02E14B
 dw $01C8
 
+; camera_trigger_y[$2E] @ $02E18D + $5C = vertical_scroll + $6F.
+; $02E51D seeds the scroll window $0618/$061C from these; a stale window makes
+; the camera ratchet east/south while riding Epona on the Ranch.
+org $02E1E9
+dw $02A8
+
+; camera_trigger_x[$2E] @ $02E22B + $5C = horizontal_scroll + $7F
+org $02E287
+dw $01CF
+
 pullpc
