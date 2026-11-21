@@ -93,6 +93,13 @@
 Sprite_DekuScrub_Long:
 {
   PHB : PHK : PLB
+if defined("MM_DEKU_CAST_DEFINED")
+  LDA.w SprSubtype, X
+  CMP.b #$03 : BCC .mm_native_draw
+    PLB
+    JML MMDekuCast_Long
+  .mm_native_draw
+endif
   JSR Sprite_DekuScrub_Draw
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
     JSR Sprite_DekuScrub_Main
@@ -105,6 +112,14 @@ Sprite_DekuScrub_Prep:
 {
   PHB : PHK : PLB
   LDA.b #$80 : STA.w SprDefl, X
+if defined("MM_DEKU_CAST_DEFINED")
+  JSL MMDekuCast_ResolveOwSubtype_Long
+  LDA.w SprSubtype, X
+  CMP.b #$03 : BCC .mm_native_prep
+    PLB
+    JML MMDekuCast_Prep_Long
+  .mm_native_prep
+endif
 
   ; Peacetime Deku Scrub NPCs
   LDA.b AreaIndex : CMP.b #$2E : BNE .check_next

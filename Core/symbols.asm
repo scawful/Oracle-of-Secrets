@@ -329,7 +329,15 @@ GoronCast_LastInd          = $7F57B3 ; cached $1B indoors/outdoors flag
 GoronCast_PalSynced        = $7F57B4 ; cached room/area low byte synced to PALB_SPR6A+2..+30
 GoronCast_PalInd           = $7F57B5 ; cached $1B indoors/outdoors flag for SP6 sync
 GoronCast_PalHour          = $7F57B6 ; cached TimeState.Hours for Day/Night tinting
-assert GoronCast_PalHour < $7F57C8, "GoronCast transient WRAM collided with Horse_AnimCacheValid ($7F57C8)"
+!MM_DEKU_WRAM_DEFINED      = 1
+MmDeku_VramState           = $7F57B7 ; 0=idle, $80..$87=8-stage NMI DMA, $01=live ($5400-$57FF)
+MmDeku_LastArea            = $7F57B8 ; cached $8A (OW) or $A0 low byte (UW)
+MmDeku_LastInd             = $7F57B9 ; cached $00 (OW) or $80|($A1&1) (UW)
+MmDeku_PalSynced           = $7F57BA ; cached room/area low byte synced to PAL_SPR6A+2..+30
+MmDeku_PalInd              = $7F57BB ; cached $00/$80|($A1&1) for SP-6 sync
+MmDeku_PalHour             = $7F57BC ; cached TimeState.Hours ($FF=force resync)
+MmDeku_PalPreset           = $7F57BD ; active SP-6 preset (0=Coral-Teal/King, 1=Jade, 2=Cobalt)
+assert MmDeku_PalPreset < $7F57C8, "MM Deku transient WRAM collided with Horse_AnimCacheValid ($7F57C8)"
 !HORSE_ANIM_CACHE_WRAM_DEFINED = 1
 Horse_AnimCacheValid       = $7F57C8 ; $5A when cached $0ADC->$0134 matches current area/set/mode
 Horse_AnimCacheSrc         = $7F57C9 ; word: cached $0ADC WRAM staging pointer
