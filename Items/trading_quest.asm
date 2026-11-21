@@ -566,5 +566,6 @@ assert pc()-TradingQuest_DynIconChr == (!TradeStep_Max)*64, "TradingQuest_DynIco
 
 TradingQuest_BankEnd:
 print "Bank66 TradingQuest End: ", pc, " (", dec($670000-pc()), " bytes free)"
+assert pc() <= $66C000, "Items/trading_quest.asm reached MM HMS Bank $66 slice ($66C000)"
 assert pc() <= $670000, "Items/trading_quest.asm exceeded Bank $66"
 pullpc

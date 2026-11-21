@@ -6517,6 +6517,62 @@
         "dma_budget": "2x 3BPP staged dungeon template pages (indices 0..7 only)",
         "strict_gutters": true
       }
+    },
+    {
+      "id": "mm_hms",
+      "category": "npcs",
+      "label": "Majora's Mask Happy Mask Salesman (+Pack, Outlined C1-A)",
+      "compiled_4bpp": "Data/graphics/npcs/mm_hms.4bpp",
+      "compiled_extra": [
+        "Data/graphics/npcs/mm_hms_palette.bin"
+      ],
+      "editable_png": "Data/graphics/npcs/mm_hms_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/mm_hms_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/mm_hms_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_mm_hms_art.py",
+      "palette_spec": {
+        "primary": "mm_hms_sp6_c1a",
+        "label": "Editable C1-A Royal Violet + Deep Ink (#181020) SP-6 Row 14 (Bank $66 mm_hms_palette.bin)",
+        "editable_palette": true
+      },
+      "tile_layout": {
+        "kind": "custom_script",
+        "module": "build_mm_hms_art",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 1 ($5400-$57FF) — HMS F0 ($40/$42/$60/$62), HMS F1 ($44/$46/$64/$66), Giant Pack ($48/$4A/$68/$6A)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "8-stage NMI DMA x 256 B/frame (2,048 B linear Slot 1 $5400-$57FF)",
+        "strict_gutters": true
+      }
     }
   ]
 }

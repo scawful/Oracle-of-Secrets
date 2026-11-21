@@ -153,6 +153,8 @@ def export_asset(
     layout = entry["tile_layout"]
     if layout["kind"] == "custom_script":
         mod = _load_custom_module(entry)
+        if hasattr(mod, "sync_export"):
+            return mod.sync_export(entry, root=root)
         out_dir = _resolve(root, entry["editable_png"]).parent
         mc_sheet = root / "Data/graphics/link/mc_link_sheet.4bpp"
         if not mc_sheet.is_file():
@@ -236,6 +238,14 @@ def import_asset(
     layout = entry["tile_layout"]
     if layout["kind"] == "custom_script":
         mod = _load_custom_module(entry)
+        if hasattr(mod, "sync_import"):
+            return mod.sync_import(
+                entry,
+                from_png=from_png,
+                from_yaze_4bpp=from_yaze_4bpp,
+                palette_override=palette_override,
+                root=root,
+            )
         out_dir = _resolve(root, entry["compiled_4bpp"]).parent
         mc_sheet = root / "Data/graphics/link/mc_link_sheet.4bpp"
         if not mc_sheet.is_file():
@@ -332,6 +342,8 @@ def check_asset(entry: dict[str, Any], *, root: Path = ROOT) -> tuple[bool, str]
 
     if layout["kind"] == "custom_script":
         mod = _load_custom_module(entry)
+        if hasattr(mod, "sync_check"):
+            return mod.sync_check(entry, root=root)
         out_dir = _resolve(root, entry["compiled_4bpp"]).parent
         mc_sheet = root / "Data/graphics/link/mc_link_sheet.4bpp"
         if not mc_sheet.is_file():
@@ -484,6 +496,9 @@ def render_preview(
     layout = entry["tile_layout"]
     if layout["kind"] == "custom_script":
         mod = _load_custom_module(entry)
+        if hasattr(mod, "sync_preview"):
+            mod.sync_preview(entry, out_path, scale=scale, root=root)
+            return
         out_dir = _resolve(root, entry["compiled_4bpp"]).parent
         mc_sheet = root / "Data/graphics/link/mc_link_sheet.4bpp"
         if not mc_sheet.is_file():

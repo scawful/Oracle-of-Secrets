@@ -1560,12 +1560,19 @@ WaywardNpc_NmiUpload:
   CMP.b #$0B : BEQ .mod_ok
 .fast_exit
   PLA : PLP
-  RTL
+  if defined("MM_HMS_NMI_UPLOAD")
+    JML MmHms_NmiUpload
+  else
+    RTL
+  endif
 
 .mod_ok
 if defined("HYLIAN_GUARD_WRAM_DEFINED")
   ; Slot 1 mutual exclusion: invalidate any stale HylianGuard cache before streaming.
   LDA.b #$00 : STA.l HylianGuard_VramState
+endif
+if defined("MM_HMS_WRAM_DEFINED")
+  LDA.b #$00 : STA.l MmHms_VramState
 endif
   REP #$10
   PHX : PHY : PHB
