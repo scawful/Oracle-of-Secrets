@@ -81,6 +81,11 @@ class D8FracturedSpireProposalTests(unittest.TestCase):
         self.assertEqual(P.INVERTED_SLOT2_BOSS_FLOOR, -3)
         floor_names = [name for name, _ in P.INVERTED_SLOT2_GRIDS]
         self.assertEqual(floor_names, ["B3", "B2", "B1", "1F"])
+        by_floor = dict(P.INVERTED_SLOT2_GRIDS)
+        self.assertEqual(by_floor["B3"], {(1, 2): 0x96, (2, 2): 0xA6})
+        self.assertEqual(by_floor["B2"], {(1, 2): 0xA7, (2, 2): 0xA0, (3, 2): 0xB0})
+        self.assertEqual(by_floor["B1"], {(2, 1): 0x93, (2, 2): 0x94, (2, 3): 0x95})
+        self.assertEqual(by_floor["1F"], {(2, 1): 0x90, (2, 2): 0x91, (2, 3): 0x92})
         placed = []
         for _fname, cells in P.INVERTED_SLOT2_GRIDS:
             for (r, c), rid in cells.items():
@@ -92,6 +97,29 @@ class D8FracturedSpireProposalTests(unittest.TestCase):
         # Ensure stale D9 rooms are absent
         for d9 in (0x8C, 0x9B, 0x9C, 0x9D):
             self.assertNotIn(d9, placed)
+
+    def test_room_A6_has_no_wrapping_zero_size_walls(self):
+        with tempfile.TemporaryDirectory(prefix="oos-d8-a6-unit-") as td:
+            bak = Path("/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Backups/pre-d8-phase3-20261120/rom.bak")
+            if not bak.is_file():
+                self.skipTest("pre-Phase-3 backup ROM unavailable")
+            out_rom = Path(td) / "out.sfc"
+            P.apply_phase2(bak.read_bytes(), out_rom=out_rom)
+            rom_after = out_rom.read_bytes()
+            wrap_oids = {0x000, 0x001, 0x002, 0x060, 0x061, 0x062}
+            for rid in (0x90, 0x91, 0x92, 0x93, 0x94, 0x95, 0xA0, 0xA7, 0xA6, 0x96):
+                _, stream, _, _ = P.read_room_stream(rom_after, rid)
+                for rec in stream.lists[0]:
+                    oid, x, y, sz = P.decode_any(rec)
+                    if oid in wrap_oids:
+                        self.assertNotEqual(
+                            sz,
+                            0,
+                            f"Room ${rid:02X} has size=0 special-wrap wall oid=0x{oid:03X} at ({x},{y})",
+                        )
+            _, st_a6, _, _ = P.read_room_stream(rom_after, 0xA6)
+            dec_a6 = [P.decode_any(r) for r in st_a6.lists[0]]
+            self.assertNotIn((0x001, 58, 14, 0), dec_a6)
 
     def test_patch_sandbox_asm_modifies_only_sandbox_and_balances_tables(self):
         with tempfile.TemporaryDirectory(prefix="oos-d8-p2-test-") as td:

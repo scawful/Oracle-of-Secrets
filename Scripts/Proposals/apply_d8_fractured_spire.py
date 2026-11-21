@@ -84,15 +84,15 @@ SLOT2_ROOMS_PC = 0x570E8
 SLOT2_TMPL_PC = 0x5757A
 SLOT2_TMPL_CAPACITY = 15
 
-# Inverted 4-floor grids (lowest floor first: B3, B2, B1, 1F; $0F = empty)
+# Inverted 4-floor grids (lowest floor first: B3, B2, B1, 1F; $0F = empty; centered on col 2)
 INVERTED_SLOT2_BASEMENTS = 3
 INVERTED_SLOT2_UPPERS = 1
 INVERTED_SLOT2_BOSS_FLOOR = -3  # $FD
 INVERTED_SLOT2_GRIDS: tuple[tuple[str, dict[tuple[int, int], int]], ...] = (
-    ("B3", {(1, 4): 0x96, (2, 4): 0xA6}),
-    ("B2", {(1, 4): 0xA7, (2, 4): 0xA0, (3, 4): 0xB0}),
-    ("B1", {(2, 2): 0x93, (2, 3): 0x94, (2, 4): 0x95}),
-    ("1F", {(2, 0): 0x90, (2, 1): 0x91, (2, 2): 0x92}),
+    ("B3", {(1, 2): 0x96, (2, 2): 0xA6}),
+    ("B2", {(1, 2): 0xA7, (2, 2): 0xA0, (3, 2): 0xB0}),
+    ("B1", {(2, 1): 0x93, (2, 2): 0x94, (2, 3): 0x95}),
+    ("1F", {(2, 1): 0x90, (2, 2): 0x91, (2, 3): 0x92}),
 )
 INVERTED_ROOM_TEMPLATES = {
     0x90: 0xA2,
@@ -410,8 +410,7 @@ def build_room_A6_objects(objs: list[bytes]) -> tuple[list[bytes], list[bytes]]:
         encode_type1(0x0C0, 56, 6, 5),               # NE lower ceiling fill x=56..63, y=6..13 (before walls!)
         encode_type2(0x102, 54, 4),                  # NE north wall corner at (54,4)
         encode_type1(0x062, 54, 8, 3),               # east wall down (54,8..13) matching vanilla s=3
-        encode_type2(0x106, 54, 14),                 # outer convex turn -> east cutout at (54,14)
-        encode_type1(0x001, 58, 14, 0),              # north wall across (58..59,14) to existing (58,14) corner
+        encode_type2(0x106, 54, 14),                 # outer convex turn at x=54..57, meeting existing 0x102 (58,14) flush
         encode_type2(0x138, 46, 4),                  # matching 0x138 UP stair -> B2 $A0 (46,4)
         # B3 Apex sky cracks revealing open cloud sky below
         sky_crack_obj(0x0C, 38, 16),
