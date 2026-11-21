@@ -82,7 +82,7 @@ assert pc() == $0DA94F
 ; (Note: Items/ocarina.asm pushed Bank $2B before this file, and
 ; Items/book_of_secrets.asm pops it after, so Bank $2B stays untouched.)
 
-if defined("SpecialSoaring_CodeEnd")
+if defined("SPECIAL_SOARING_END_DEFINED")
   assert SpecialSoaring_CodeEnd <= $5FE800, "SpecialSoaring_CodeEnd overruns FeatherFlip Bank $5F slot ($5FE800)"
 endif
 org $5FE800 ; @manifest-org-bank=$5F

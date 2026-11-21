@@ -981,6 +981,46 @@ def _render_room_partition_png(
     return str(out_path), graphics
 
 
+def parse_room_contact(value: str) -> tuple[int, int]:
+    """Parse decimal room-local Tile8 coordinates for argparse."""
+    match = re.fullmatch(r"\s*(\d+)\s*,\s*(\d+)\s*", value)
+    if match and all(int(part) < 64 for part in match.groups()):
+        return int(match[1]), int(match[2])
+    raise argparse.ArgumentTypeError("expected room-local Tile8 X,Y, each in 0..63")
+
+
+def read_room_contact_planes(payload: dict[str, Any], room_id: int) -> dict[str, list[list[int]]]:
+    try:
+        returned_room = C.parse_hex_int(str(payload.get("room_id")))
+    except ValueError:
+        returned_room = None
+    if returned_room != room_id:
+        raise ValueError(f"Room 0x{room_id:03X} collision readback returned the wrong room")
+    if not all(isinstance(payload.get(key), str) and payload[key].strip() for key in ("model", "load_state")):
+        raise ValueError(f"Room 0x{room_id:03X} collision readback omitted its model or load state")
+    layers = payload.get("layers")
+    if not isinstance(layers, list):
+        raise ValueError(f"Room 0x{room_id:03X} collision readback omitted its planes")
+    planes = {}
+    row_format = re.compile(r"[0-9a-fA-F]{2}(?:[ \t]+[0-9a-fA-F]{2}){63}")
+    for name in ("upper", "lower"):
+        matches = [layer for layer in layers if isinstance(layer, dict) and layer.get("layer") == name]
+        if len(matches) != 1:
+            raise ValueError(f"Room 0x{room_id:03X} requires exactly one {name} collision plane")
+        rows = matches[0].get("rows")
+        if not isinstance(rows, list) or len(rows) != 64:
+            raise ValueError(f"Room 0x{room_id:03X} {name} plane requires 64 rows")
+        plane = []
+        for y, row in enumerate(rows):
+            if not isinstance(row, str) or not row_format.fullmatch(row.strip()):
+                raise ValueError(f"Room 0x{room_id:03X} {name} row {y} requires 64 hexadecimal bytes")
+            plane.append(list(bytes.fromhex(row.strip())))
+        planes[name] = plane
+    if len(layers) != len(planes):
+        raise ValueError(f"Room 0x{room_id:03X} collision readback included an unexpected plane")
+    return planes
+
+
 def analyze_room(
     rom: bytes,
     room_id: int,
@@ -997,6 +1037,7 @@ def analyze_room(
     relationships: bool = False,
     project_context: Path | None = None,
     graphics_entrance: int | None = None,
+    room_contacts: tuple[tuple[int, int], ...] = (),
 ) -> dict[str, Any]:
     """Run partition flood-fill, entrance mapping, footprint check, and blast-radius audit."""
     room_lbl = labels.get("room", {}).get(f"0x{room_id:02x}") or labels.get("room", {}).get(f"0x{room_id:03x}") or f"Room ${room_id:03X}"
@@ -1004,6 +1045,12 @@ def analyze_room(
     room_desc: dict[str, Any] = {}
     context_args = [f"--project-context={project_context}"] if project_context else []
     grid = injected_grid
+    contact_report = None
+    if room_contacts:
+        if not (staged_rom and z3ed_bin and "dungeon-tile-types" in z3ed_cmds):
+            raise ValueError("--room-contact requires z3ed dungeon-tile-types")
+        if any(type(n) is not int or not 0 <= n < 64 for x, y in room_contacts for n in (x, y)):
+            raise ValueError("--room-contact coordinates must be room-local Tile8 values in 0..63")
     if staged_rom and z3ed_bin:
         if "dungeon-describe-room" in z3ed_cmds:
             d, error = C.run_z3ed_json(z3ed_bin, [
@@ -1021,13 +1068,26 @@ def analyze_room(
                                      f"{error or 'room, schema or ROM body identity mismatch'}")
                 if project_context and Path(inspection.get("project_context", "")).resolve() != project_context.resolve():
                     raise ValueError(f"Room 0x{room_id:03X} relationship project context mismatch")
-        if grid is None and "dungeon-tile-types" in z3ed_cmds:
-            tt, _ = C.run_z3ed_json(z3ed_bin, [
+        if (grid is None or room_contacts) and "dungeon-tile-types" in z3ed_cmds:
+            tt, error = C.run_z3ed_json(z3ed_bin, [
                 "dungeon-tile-types", f"--rom={staged_rom}", f"--room=0x{room_id:03X}",
-                "--format=json", *context_args,
+                "--layer=both" if room_contacts else "--layer=upper", "--format=json", *context_args,
             ])
-            if isinstance(tt, dict) and tt.get("layers"):
-                rows = tt["layers"][0].get("rows", [])
+            if room_contacts:
+                if not isinstance(tt, dict):
+                    raise ValueError(f"Room 0x{room_id:03X} contact readback failed: {error or 'no tile data'}")
+                planes = read_room_contact_planes(tt, room_id)
+                if grid is None:
+                    grid = planes["upper"]
+                contact_report = {
+                    "model": tt["model"], "load_state": tt["load_state"],
+                    "custom_tile_types": tt.get("custom_tile_types"),
+                    "cells": [{"tile_x": x, "tile_y": y, "upper": f"0x{planes['upper'][y][x]:02X}",
+                               "lower": f"0x{planes['lower'][y][x]:02X}"} for x, y in room_contacts],
+                }
+            elif isinstance(tt, dict) and tt.get("layers"):
+                upper = next((layer for layer in tt["layers"] if layer.get("layer") == "upper"), {})
+                rows = upper.get("rows", [])
                 if len(rows) == 64:
                     grid = [[int(tok, 16) for tok in r.split()] for r in rows]
 
@@ -1152,6 +1212,8 @@ def analyze_room(
                                "Doors, items, actors and runtime state can change traversal."
                                if grid is not None else "Tile components were unavailable. Traversal was not assessed."),
     }
+    if contact_report is not None:
+        report["room_contacts"] = contact_report
     if relationships:
         for key in ("inspection", "properties", "objects", "direct_entrances",
                     "staircases", "staircase_resolution", "shared_palette", "chest_mapping", "pot_items"):
@@ -1178,7 +1240,10 @@ def build_preflight_packet(
     out_dir: Path | None,
     project_context: Path | None = None,
     graphics_entrance: int | None = None,
+    room_contacts: tuple[tuple[int, int], ...] = (),
 ) -> dict[str, Any]:
+    if room_contacts and not room_ids:
+        raise ValueError("--room-contact requires at least one --room")
     labels = C.load_resource_labels(repo_root)
     z3ed = None if offline else z3ed_bin
     z3ed_cmds = C.z3ed_supported_commands(z3ed)
@@ -1212,6 +1277,7 @@ def build_preflight_packet(
                 rom, rid, labels=labels, ledger_map=ledger_map, ow_reports_by_id=ow_reports,
                 staged_rom=active_staged, z3ed_bin=z3ed, z3ed_cmds=z3ed_cmds, out_dir=out_dir,
                 relationships=relationships, project_context=project_context, graphics_entrance=graphics_entrance,
+                room_contacts=room_contacts,
             )
 
     all_ent_ids: list[int] = []
@@ -1346,6 +1412,14 @@ def render_markdown_packet(pkt: dict[str, Any]) -> str:
                          f"{pots.get('item_count', 'unknown')} pot drops, stair resolution and direct entrances.")
         else:
             lines.append("- Detailed room relationships unavailable from the selected CLI.")
+        if contacts := rm.get("room_contacts"):
+            lines.append(f"- Collision model `{contacts['model']}`. Load state `{contacts['load_state']}`.")
+            if contacts.get("custom_tile_types"):
+                lines.append(f"- Tile type source `{contacts['custom_tile_types']}`.")
+            lines += ["", "| Room Tile8 (x,y) | Upper byte | Lower byte |", "|---|---|---|"]
+            for cell in contacts["cells"]:
+                lines.append(f"| ({cell['tile_x']},{cell['tile_y']}) | `{cell['upper']}` | `{cell['lower']}` |")
+            lines.append("")
         if rm["partition_flags"]:
             lines.append("- **PARTITION GATE FLAGS:**")
             for f in rm["partition_flags"]:
@@ -1367,6 +1441,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--ow", action="append", default=[], help="Overworld area ID in hex (repeatable, e.g. 0x23)")
     ap.add_argument("--room", action="append", default=[], help="Dungeon/interior room ID in hex (repeatable, e.g. 0x0107)")
+    ap.add_argument("--room-contact", metavar="X,Y", action="append", type=parse_room_contact, default=[],
+                    help="Read both collision bytes at room-local decimal Tile8 X,Y in each selected room (repeatable)")
     ap.add_argument("--rom", type=Path, default=C.DEFAULT_PROJ_ROM, help="Source ROM path (never modified)")
     ap.add_argument("--z3ed", type=Path, help="Optional z3ed binary override")
     ap.add_argument("--project-context", type=Path, help="Room graphics and label descriptor (.yaze); inferred for bundle ROMs")
@@ -1409,6 +1485,7 @@ def main(argv: list[str] | None = None) -> int:
         out_dir=args.out_dir,
         project_context=args.project_context,
         graphics_entrance=args.graphics_entrance,
+        room_contacts=tuple(args.room_contact),
     )
     md = render_markdown_packet(pkt)
 
