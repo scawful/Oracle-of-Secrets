@@ -119,6 +119,12 @@ BallChain_ExtraCollisionLogic:
 }
 
 ; =========================================================
+!GOLDSTAR_NMI_UPLOAD = 1
+if not(defined("MIDFRAME_NMI_WRAM_DEFINED"))
+  Goldstar_NmiPending = $7F5F26
+  Goldstar_HandleSrc  = $7F5F27
+endif
+
 ;; 22D520
 LinkItem_BallChain_GfxTransfer:
 {
@@ -131,8 +137,7 @@ LinkItem_BallChain_GfxTransfer:
       MVN $2B, $7E
       LDA #$0040 : LDX #GFX_D640 : LDY #$9B40
       MVN $2B, $7E
-      PLB :        LDA #GFX_D6A0 : STA $4302
-      JMP .transfer_handle_and_links ; D574
+      PLB :        LDA #GFX_D6A0 : BRA .queue_nmi
 
   .transfer_gfx_sideways ; $22D553
     REP #$30
@@ -140,29 +145,14 @@ LinkItem_BallChain_GfxTransfer:
     MVN $2B, $7E
     LDA #$0040 : LDX #GFX_D640 : LDY #$9B80
     MVN $2B, $7E
-    PLB :        LDA #GFX_D6C0 : STA $4302
+    PLB :        LDA #GFX_D6C0
 
-  .transfer_handle_and_links ; $22D574
-    LDA #$41E0 : STA $2116
-    LDA #$1801 : STA $4300
+  .queue_nmi
+    ; Stage 64B VRAM ($41E0 handle + $40E0 chains) through VBlank NMI instead
+    ; of blocking active display in a $4212 HV-status spin loop.
+    STA.l Goldstar_HandleSrc
     SEP #$30
-
-    LDA #$80 : STA $2115
-    .transfer_loop
-      LDA $4212 : AND #$80
-      BEQ .transfer_loop
-    LDA #$2B : STA $4304
-    LDA #$20 : STA $4305
-    LDA #$01 : STA $420B
-
-    REP #$30
-    LDA #$40E0 : STA $2116
-    LDA #GFX_D680 : STA $4302
-    SEP #$30
-
-    LDA #$20 : STA $4305
-    LDA #$2B : STA $4304
-    LDA #$01 : STA $420B
+    LDA.b #$01 : STA.l Goldstar_NmiPending
     RTL
 }
 
@@ -216,7 +206,9 @@ GoldstarHandleGfx:
     db $87, $06, $7E, $00, $00, $00, $00, $00
     db $00, $00, $00, $00, $7E, $00, $C5, $5E
     db $F9, $7E, $7E, $00, $00, $00, $00, $00
+  GFX_D6C0End:
 }
+assert GFX_D680>>16 == (GFX_D6C0End-1)>>16, "Goldstar handle/link tiles crossed a 64 KiB ROM bank boundary"
 
 ; =========================================================
 

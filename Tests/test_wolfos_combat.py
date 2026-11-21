@@ -75,6 +75,7 @@ SONG_FLAG      = 0x030F  # read dynamically from labels["SongFlag"]
 WOLF_MASK      = 0x7EF358
 IN_CUTSCENE    = 0x7EF303
 DMGTABLE_A9    = 0x7F6A90
+WOLFOS_VRAM_STATE = 0x7F5F22
 
 # Wolfos constants matching Sprites/Bosses/wolfos.asm
 FLAG_ICE       = 0x01
@@ -534,14 +535,12 @@ class TestWolfosCombat(unittest.TestCase):
         self.assertEqual(h.get16(0x7EC6A8), 0x460D)  # C4 slate-steel mane (Grey Quest!)
         self.assertEqual(h.get16(0x7EC6AC), 0x5694)  # C6 silver-grey fur
         self.assertEqual(h.get16(0x7EC6B2), 0x1234, "Must never clobber Link Sword SP-5 C9..C11!")
-        # Verify VRAM DMA to $5800 for $1000 bytes and INIDISP restored to $13 ($0F)
+        # Live active display (INIDISPQ=$0F): zero $2100 writes and zero immediate DMA;
+        # Wolfos_ApplyGraphics arms the 16-stage VBlank NMI stream instead.
         inidisp_writes = [v for reg, v in h.hw_writes if reg == 0x2100]
-        self.assertEqual(inidisp_writes, [0x80, 0x0F])
-        self.assertIn((0x2116, 0x00), h.hw_writes)
-        self.assertIn((0x2117, 0x58), h.hw_writes)
-        self.assertIn((0x4305, 0x00), h.hw_writes)
-        self.assertIn((0x4306, 0x10), h.hw_writes)
-        self.assertIn((0x420B, 0x01), h.hw_writes)
+        self.assertEqual(inidisp_writes, [])
+        self.assertNotIn((0x420B, 0x01), h.hw_writes)
+        self.assertEqual(h.get(WOLFOS_VRAM_STATE), 0x80)
 
         # Variant 1 — Standard Enemy Wolfos (non-Castle / non-Snowpeak OW $25): Oracle Cobalt Blue in OAM Pal 5!
         hb = self.make()
@@ -562,7 +561,7 @@ class TestWolfosCombat(unittest.TestCase):
         self.assertEqual(hb.get16(0x7EC4AE), 0x65CA)  # Fade buffer mirrored!
         self.assertEqual(hb.get16(0x7EC6B2), 0x9ABC, "Must never clobber Link Sword SP-5 C9..C11!")
 
-        # Variant 3 — Ice Wolfos (Snowpeak $04): OAM Pal 6 C1..C7; INIDISPQ=$80 fade-in preserved!
+        # Variant 3 — Ice Wolfos (Snowpeak $04): OAM Pal 6 C1..C7; INIDISPQ=$80 blanked fast path!
         h2 = self.make()
         h2.put(INIDISPQ, 0x80)
         h2.put(INDOORS, 0)
@@ -575,7 +574,13 @@ class TestWolfosCombat(unittest.TestCase):
         self.assertEqual(h2.get16(0x7EC6CC), 0x7FDD)  # Snow-white fur!
         self.assertEqual(h2.get16(0x7EC4C8), 0x7E56)  # Fade buffer mirrored!
         self.assertEqual(h2.get16(0x7EC6D2), 0x5678, "C8..C15 must stay untouched!")
-        self.assertEqual([v for reg, v in h2.hw_writes if reg == 0x2100], [0x80, 0x80])
+        self.assertEqual([v for reg, v in h2.hw_writes if reg == 0x2100], [])
+        self.assertIn((0x2116, 0x00), h2.hw_writes)
+        self.assertIn((0x2117, 0x58), h2.hw_writes)
+        self.assertIn((0x4305, 0x00), h2.hw_writes)
+        self.assertIn((0x4306, 0x10), h2.hw_writes)
+        self.assertIn((0x420B, 0x01), h2.hw_writes)
+        self.assertEqual(h2.get(WOLFOS_VRAM_STATE), 0x01)
 
     def test_explicit_subtypes_override_location_autodetect(self):
         # Subtype $03 forces Standard Blue Enemy even on Castle $1B (and ignores WolfMask!)
@@ -1017,6 +1022,7 @@ class TestWolfosCombat(unittest.TestCase):
 
     def test_draw_wolf_mask_single_tile_no_oob_and_proper_flash_palette(self):
         h = self.make()
+        h.put(INIDISPQ, 0x80)  # Room fade-in blank fast path completes art residency cleanly
         h.put(INDOORS, 0)
         h.put(OW_AREA, 0x1B)
         h.put(SPR_STATE + 0, 0x09)

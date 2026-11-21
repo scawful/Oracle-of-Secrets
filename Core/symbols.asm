@@ -1256,3 +1256,17 @@ NmiArbiter_AnimYieldCnt   = $7F5F1E ; 2B: cumulative AnimBG yields
 NmiArbiter_DiagFlags      = $7F5F20 ; 2B: diagnostic status flags ($7F5F20..$7F5F21)
 assert NmiArbiter_DiagFlags+2 <= $7F5F22, "NMI arbiter WRAM block exceeded 32 bytes ($7F5F02..$7F5F21)"
 
+; =============================================================================
+; Staged VBlank NMI Upload State (exclusive slice $7F5F22..$7F5F41)
+; Eliminates mid-frame $2100=#$80 forced blanking & $4212 active spin-waits.
+; =============================================================================
+!MIDFRAME_NMI_WRAM_DEFINED = 1
+MidframeGuards_WramBase  = $7F5F22
+Wolfos_VramState         = $7F5F22 ; $00=idle, $80..$8F=16 VBlank 256B stages, $01=loaded
+Wolfos_LastArea          = $7F5F23 ; Cached $8A world area for Wolfos art residency
+Wolfos_LastInd           = $7F5F24 ; Cached $1B indoor flag for Wolfos art residency
+D8Boss_NmiState          = $7F5F25 ; $00=idle, $80..$93=Stage3(20x256B), $01=Stage3 done, $C0..$C8=Death(9 stages), $02=Death done
+Goldstar_NmiPending      = $7F5F26 ; $00=idle, $01=queue 64B directional handle/link DMA ($41E0/$40E0)
+Goldstar_HandleSrc       = $7F5F27 ; 2B ($7F5F27..$7F5F28): 16-bit ROM offset (GFX_D6A0/C0)
+MidframeGuards_WramEnd   = $7F5F29
+assert MidframeGuards_WramEnd <= $7F5F42, "Midframe NMI WRAM exceeded $7F5F22..$7F5F41"
