@@ -2,8 +2,9 @@
 """Focused unit tests for scene_intent_common, scene_intent_preflight, and donor_formation_audition."""
 from __future__ import annotations
 
-import json
+import argparse
 import hashlib
+import json
 from pathlib import Path
 import sys
 import tempfile
@@ -41,6 +42,53 @@ def _encode_3bpp_tile8(px: tuple[int, ...]) -> bytes:
 
 
 class SceneIntentToolsTest(unittest.TestCase):
+    def test_room_contacts_follow_named_planes_and_partition_only_upper(self):
+        upper = {"layer": "upper", "rows": [" ".join(["01"] * 64)] * 64}
+        lower = {"layer": "lower", "rows": [" ".join(["00"] * 64)] * 64}
+        upper["rows"][18] = " ".join(["01"] * 21 + ["4B"] + ["01"] * 42)
+        payload = {"room_id": "0x03E", "model": "attribute replay", "load_state": "new file",
+                   "custom_tile_types": "vanilla table", "layers": [lower, upper]}
+        opts = dict(labels={}, ledger_map={}, ow_reports_by_id={}, staged_rom=Path("copy.sfc"),
+                    z3ed_bin=Path("z3ed"), z3ed_cmds={"dungeon-tile-types"})
+        with patch.object(C, "run_z3ed_json", return_value=(payload, "")) as query:
+            room = P.analyze_room(b"", 0x3E, **opts, room_contacts=((21, 18), (63, 63)))
+        self.assertIn("--layer=both", query.call_args.args[1])
+        self.assertEqual(room["subroom_components"], [])
+        self.assertEqual(room["room_contacts"], {
+            "model": "attribute replay", "load_state": "new file", "custom_tile_types": "vanilla table",
+            "cells": [{"tile_x": 21, "tile_y": 18, "upper": "0x4B", "lower": "0x00"},
+                      {"tile_x": 63, "tile_y": 63, "upper": "0x01", "lower": "0x00"}],
+        })
+        with patch.object(C, "run_z3ed_json", return_value=(payload, "")):
+            default = P.analyze_room(b"", 0x3E, **opts)
+        self.assertTrue(default["observed"]["tile_components"])
+        self.assertEqual(default["subroom_components"], [])
+        self.assertNotIn("room_contacts", default)
+        self.assertEqual(P.parse_room_contact("21,18"), (21, 18))
+        for coord in ("-1,0", "0,64", "12", "12,13,14"):
+            with self.subTest(coord=coord), self.assertRaises(argparse.ArgumentTypeError):
+                P.parse_room_contact(coord)
+
+    def test_room_contacts_reject_incomplete_collision_readback(self):
+        rows = [" ".join(["00"] * 64)] * 64
+        upper = {"layer": "upper", "rows": rows}
+        lower = {"layer": "lower", "rows": rows}
+        payload = dict(room_id=0x3E, model="replay", load_state="new file", layers=[upper, lower])
+        for invalid, reason in (
+            ({"room_id": 0x3F}, "wrong room"), ({"room_id": None}, "wrong room"),
+            ({"model": ""}, "model or load state"), ({"load_state": None}, "model or load state"),
+            ({"layers": [upper]}, "one lower"), ({"layers": [lower, upper, upper]}, "one upper"),
+            ({"layers": [upper, lower, {"layer": "unknown"}]}, "unexpected plane"),
+            ({"layers": [upper, {**lower, "rows": rows[:-1]}]}, "64 rows"),
+            ({"layers": [upper, {**lower, "rows": ["00 01"] + rows[1:]}]}, "64 hexadecimal bytes"),
+            ({"layers": [upper, {**lower, "rows": [rows[0][:-2] + "GG"] + rows[1:]}]}, "64 hexadecimal bytes"),
+        ):
+            with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
+                P.read_room_contact_planes({**payload, **invalid}, 0x3E)
+        with self.assertRaisesRegex(ValueError, "requires z3ed dungeon-tile-types"):
+            P.analyze_room(b"", 0x3E, labels={}, ledger_map={}, ow_reports_by_id={},
+                           staged_rom=None, z3ed_bin=None, z3ed_cmds=set(), room_contacts=((0, 0),))
+
     def test_relationships_use_the_requested_room_and_image(self):
         body = b"room fixture"
         inspection = {"schema_version": 1, "rom_body_sha256": hashlib.sha256(body).hexdigest(),
@@ -110,11 +158,36 @@ class SceneIntentToolsTest(unittest.TestCase):
         self.assertEqual(c_se["quadrant"], "SE")
 
         # Entrance E49 enters West Wing; SE has no entrance from E49.
-        e49_comp = P.map_point_to_component(comps, 120, 464)
-        e4a_comp = P.map_point_to_component(comps, 376, 464)
+        e49_comp, _, _ = P.locate_entrance(comps, 120, 464)
+        e4a_comp, _, _ = P.locate_entrance(comps, 376, 464)
         self.assertEqual(e49_comp, c_main["component_id"])
         self.assertEqual(e4a_comp, c_se["component_id"])
         self.assertNotEqual(e49_comp, e4a_comp)
+
+    def test_entrance_on_dividing_wall_is_not_assigned_to_either_floor(self):
+        grid = [[0x01] * 64 for _ in range(64)]
+        for y in range(8, 12):
+            grid[y][5:9] = [0] * 4
+            grid[y][10:14] = [0] * 4
+        opts = dict(labels={}, ledger_map={}, ow_reports_by_id={}, staged_rom=None,
+                    z3ed_bin=None, z3ed_cmds=set(), injected_grid=grid)
+        on_wall = {"entrance": 1, "x": 76, "y": 76}
+        room = P.analyze_room(b"", 1, **opts, injected_entrances=[on_wall])
+        entrance = room["entrances_mapped"][0]
+        self.assertIsNone(entrance["component_id"])
+        self.assertEqual(entrance["nearby_component_ids"], [0, 1])
+        self.assertEqual(entrance["nearest_tile_center_px"], 8)
+        self.assertEqual(P.entrance_component_label(entrance), "unassigned (C0, C1 at 8px)")
+        self.assertEqual(room["partition_flags"], [])
+        self.assertEqual([c["entrances"] for c in room["subroom_components"]], [[], []])
+
+        on_floor = {"entrance": 2, "x": 68, "y": 76}
+        room = P.analyze_room(b"", 1, **opts, injected_entrances=[on_floor, on_wall])
+        self.assertEqual(room["partition_flags"], [])
+        self.assertEqual([c["entrances"] for c in room["subroom_components"]], [["0x02"], []])
+        comps = P.partition_room_grid(grid)
+        self.assertEqual(P.locate_entrance(comps, 73, 76), (None, [0], 5))
+        self.assertEqual(P.locate_entrance(comps, 0, 0), (None, [], None))
 
     def test_exterior_building_footprint(self):
         # 32x32 OW map on parent 0x00: house tiles around local (10, 6..8).

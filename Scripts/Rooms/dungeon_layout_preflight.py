@@ -511,6 +511,12 @@ def check(contract, trace_path, contract_directory):
                    for v in expectation["allowed_object_ids"]]
         if not allowed:
             raise InputError("allowed_object_ids must not be empty")
+        requested = {"allowed_object_ids": allowed}
+        if "allowed_object_indices" in expectation:
+            allowed_indices = indices(expectation["allowed_object_indices"], "allowed_object_indices")
+            if not allowed_indices:
+                raise InputError("allowed_object_indices must not be empty")
+            requested["allowed_object_indices"] = allowed_indices
         actual = owners.get(key)
         if key in late_cells:
             unsupported.append({"name": expectation["name"], "reason": "Global-table draw pass/source flags are absent from trace",
@@ -518,9 +524,11 @@ def check(contract, trace_path, contract_directory):
         elif actual is not None and len(actual[1]) != 1:
             unsupported.append({"name": expectation["name"], "reason": "Trace loses intra-object write order",
                                 "cell": list(key)})
-        elif actual is None or actual[0]["object_id_dec"] not in allowed:
+        elif (actual is None or actual[0]["object_id_dec"] not in allowed
+              or ("allowed_object_indices" in requested
+                  and actual[0]["object_index"] not in requested["allowed_object_indices"])):
             errors.append({"code": "WRONG_FINAL_OWNER", "name": expectation["name"],
-                           "cell": list(key), "allowed_object_ids": allowed, "actual": describe(actual)})
+                           "cell": list(key), **requested, "actual": describe(actual)})
     if not checked and not checked_boundaries and not expectations:
         unsupported.append({"name": "evidence", "reason": "No native assembly or tile-owner assertion was checked"})
     return {"schema_version": 1, "status": "BLOCKED" if errors else "UNSUPPORTED" if unsupported else "PASS",

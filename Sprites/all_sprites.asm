@@ -47,7 +47,7 @@ incsrc "Sprites/NPCs/windmill_guy.asm"
 
 ; Wayward Village <-> Loom Ranch Waves 1 & 2 ($30 traveling NPCs + quests,
 ; $3D Ranch Girl Malon upgrade, $07 Sub $01 Wise Staff Elder upgrade,
-; WaywardTravel_Tick): owns Bank $34 slice $34B800-$34DFFF (pushpc/pullpc ->
+; WaywardTravel_Tick): owns Bank $34 slice $34BC00-$34DFFF (pushpc/pullpc ->
 ; 0 bytes in Bank $30, Bank $32, and Bank $2B). Included before bean_vendor.asm,
 ; ranch_girl.asm, and punching_goron_gfx.asm so all !WAYWARD_* guards are active.
 %log_start("wayward_villager", !LOG_SPRITES)

@@ -28,6 +28,11 @@ import sys
 from pathlib import Path
 from typing import Any
 
+BUILD_DIR = str(Path(__file__).resolve().parent)
+if BUILD_DIR not in sys.path:
+    sys.path.insert(0, BUILD_DIR)
+import lyra_native_loaders as lnl  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_PINS = ROOT / "Data" / "tile16_pins.json"
 ORACLE_MAIN = ROOT / "Oracle_main.asm"
@@ -212,23 +217,27 @@ def decode_map32_table(rom: bytes) -> list[tuple[int, int, int, int]]:
     return table
 
 
-def _native_table_addresses(rom: bytes) -> tuple[int, dict[str, int]]:
-    """Return (map_capacity, {table_name: pc_addr}) supporting rev3/4/5 OOSOW192 ROMs."""
-    try:
-        sys.path.insert(0, str(ROOT / "Scripts" / "Build"))
-        import lyra_native_loaders as lnl  # type: ignore
+def table_family_addresses(entries: dict[int, tuple[int, int]]) -> dict[str, int]:
+    """Resolve named table families from verified native directory entries."""
+    # The Tile16 and Map32 decoders use this engine's fixed dictionary banks.
+    for entry_id, expected in lnl.CURRENT_DICTIONARIES.items():
+        if snes_to_pc(entries[entry_id][0]) != snes_to_pc(expected):
+            raise ValueError(f"Unsupported native dictionary location for record {entry_id}")
+    return {
+        family.name: snes_to_pc(entries[family.id][0])
+        for family in lnl.current_table_layout(lnl.TABLE_BASE)
+    }
 
-        info = lnl.read_native_directory(rom, experimental_page_tile16=True)
-        if info is not None:
-            capacity, bank, _entries = info
-            txt = lnl.native_reader_constants(rom, experimental_page_tile16=True)
-            tables: dict[str, int] = {"_tail_actor_bank": bank}
-            for m in re.finditer(r"!LYRA_CURRENT_TABLE_(\w+)\s*=\s*\$([0-9A-Fa-f]+)", txt):
-                tables[m.group(1)] = snes_to_pc(int(m.group(2), 16))
-            return capacity, tables
-    except Exception:
-        pass
-    return 160, {}
+
+def _native_table_addresses(rom: bytes) -> tuple[int, dict[str, int]]:
+    """Resolve authoring and compiled map tables. Only an absent directory means legacy."""
+    info = lnl.read_native_directory(bytes(rom), experimental_page_tile16=True)
+    if info is None:
+        return 160, {}
+    capacity, bank, entries = info
+    tables = table_family_addresses(entries)
+    tables["_tail_actor_bank"] = bank
+    return capacity, tables
 
 
 def decode_map16_grid(
@@ -702,7 +711,11 @@ def main(argv: list[str] | None = None) -> int:
     rom = args.rom.read_bytes()
 
     if args.free_range is not None:
-        report = find_free_ranges(rom, max(1, args.free_range))
+        try:
+            report = find_free_ranges(rom, max(1, args.free_range))
+        except ValueError as error:
+            print(f"Tile16 allocation audit failed: {error}", file=sys.stderr)
+            return 1
         if args.json:
             print(json.dumps(report, indent=2))
         else:
