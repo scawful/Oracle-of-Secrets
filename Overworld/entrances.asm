@@ -332,8 +332,41 @@ endif
       JMP FindEntrance
   .not_sw80_maku
 
+  ; Docks Boat Cabin & Deck Hatch ($30) 2-tile-wide entrances:
+  ; Because .check_right_neighbor loads Tile[Y+2] ($7E2002, X) into ($00, $02):
+  ; - Boat Cabin ([43..44, 18], $0956/$0958): cx=43 reads $04F3 ($011B/$011A);
+  ;   cx=44 reads $04F4 ($00D2/$00D8) -> normalize $0958 to $0956 (Ent $83).
+  ; - Deck Hatch ([43..44, 23], $0BD6/$0BD8): cx=43 reads $0573 ($00FE/$0114);
+  ;   cx=44 reads $058A ($010D/$010D) -> normalize $0BD8 to $0BD6 (Ent $08).
+  LDA.w $040A : CMP.w #$0030 : BNE .not_docks_boat_doors
+    CPY.w #$0958 : BNE .docks_check_hatch_left
+      LDA.b $00 : CMP.w #$00D2 : BNE .docks_cabin_semantic
+      LDA.b $02 : CMP.w #$00D8 : BEQ .docks_cabin_enter
+      .docks_cabin_semantic
+      LDA.b $00 : CMP.w #$011B : BNE .not_docks_boat_doors
+      LDA.b $02 : CMP.w #$011A : BNE .not_docks_boat_doors
+      .docks_cabin_enter
+      LDY.w #$0956
+      JMP FindEntrance
+    .docks_check_hatch_left
+    CPY.w #$0BD6 : BNE .docks_check_hatch_right
+      LDA.b $00 : CMP.w #$00FE : BNE .not_docks_boat_doors
+      LDA.b $02 : CMP.w #$0114 : BNE .not_docks_boat_doors
+      JMP FindEntrance
+    .docks_check_hatch_right
+    CPY.w #$0BD8 : BNE .not_docks_boat_doors
+      LDA.b $00 : CMP.w #$010D : BNE .docks_hatch_semantic
+      LDA.b $02 : CMP.w #$010D : BEQ .docks_hatch_enter
+      .docks_hatch_semantic
+      LDA.b $00 : CMP.w #$00FE : BNE .not_docks_boat_doors
+      LDA.b $02 : CMP.w #$0114 : BNE .not_docks_boat_doors
+      .docks_hatch_enter
+      LDY.w #$0BD6
+      JMP FindEntrance
+  .not_docks_boat_doors
+
   ; Size of ValidDoorTypes
-  LDX.w #$0068
+  LDX.w #$006A
 
   .check_next
     LDA.b $00 : CMP.l ValidDoorTypesExpanded_low, X : BNE .low_byte_fail
@@ -594,7 +627,7 @@ ValidDoorTypesExpanded_low:
  dw $0173, $00FE, $0113, $0177 ; 10:
  dw $00EA, $013B, $0174, $011B ; 11: Lava Land Large, Lava Land Small, Goron Mines, Docks Boat Door
   dw $0114, $00C5, $00E9, $01A4  ; 12: Docks Deck Hatch 0x572, Wisdom 0x7CD, Power 0xFF6, Windmill Arch 0xFE6/0xFE8 (BL)
-  dw $0139                       ; 13: Windmill Right-Arch East Jamb 0xFE9 (BL)
+  dw $0139, $011A                 ; 13: Windmill Right-Arch East Jamb 0xFE9 (BL), Docks Boat Door Left 0x4F2 (BL)
 
 ValidDoorTypesExpanded_high:
  dw $014A, $00C4, $014F, $0115 ; ???, House Door, ???, ???
@@ -610,11 +643,11 @@ ValidDoorTypesExpanded_high:
  dw $0172, $01BD, $0152, $0167 ; 10:
  dw $00EB, $013A, $0174, $011A
  dw $00FE, $00C5, $00EA, $01A4  ; 12: Docks Deck Hatch 0x572, Wisdom 0x7CD, Power 0xFF6, Windmill Arch 0xFE6/0xFE8 (BR)
- dw $0138                       ; 13: Windmill Right-Arch East Jamb 0xFE9 (BR)
+ dw $0138, $011B                 ; 13: Windmill Right-Arch East Jamb 0xFE9 (BR), Docks Boat Door Left 0x4F2 (BR)
 ValidDoorTypesExpanded_end:
 
-assert ValidDoorTypesExpanded_high-ValidDoorTypesExpanded_low == $6A
-assert ValidDoorTypesExpanded_end-ValidDoorTypesExpanded_high == $6A
+assert ValidDoorTypesExpanded_high-ValidDoorTypesExpanded_low == $6C
+assert ValidDoorTypesExpanded_end-ValidDoorTypesExpanded_high == $6C
 
 pushpc
 
