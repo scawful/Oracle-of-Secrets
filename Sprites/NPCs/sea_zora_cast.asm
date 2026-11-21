@@ -698,6 +698,18 @@ SeaZoraCast_OwAreaTable:
 SeaZoraCast_OwAreaTableEnd:
 assert SeaZoraCast_OwAreaTableEnd-SeaZoraCast_OwAreaTable == 64
 
+; Locked Slide 6 IZ-1 Indigo-Go Band (Lulu & Mikau) Yaze-editable assets (Bank $67)
+IndigoGoZoras_GfxStart:
+  incbin "Data/graphics/npcs/indigogo_zoras.4bpp"
+IndigoGoZoras_GfxEnd:
+assert IndigoGoZoras_GfxEnd-IndigoGoZoras_GfxStart == $0800, "IndigoGoZoras GFX must be 2048 bytes (128x32 linear)"
+assert (IndigoGoZoras_GfxStart>>16) == ((IndigoGoZoras_GfxEnd-1)>>16), "IndigoGoZoras GFX DMA source crossed bank"
+
+IndigoGoZoras_PaletteStart:
+  incbin "Data/graphics/npcs/indigogo_zoras_palette.bin"
+IndigoGoZoras_PaletteEnd:
+assert IndigoGoZoras_PaletteEnd-IndigoGoZoras_PaletteStart == 30, "IndigoGoZoras palette must be 30 bytes (15 x BGR555)"
+
 SeaZoraCast_Bank67End:
 print "SeaZoraCast Bank $67 end PC: ", pc, " (", dec(SeaZoraCast_Bank67End-SeaZoraCast_Bank67Start), " bytes)"
 assert pc() <= $680000, "SeaZoraCast exceeded reserved Bank $67 ($678000-$67FFFF)"

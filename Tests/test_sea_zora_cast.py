@@ -16,13 +16,17 @@
 from __future__ import annotations
 
 import ctypes as C
+import json
 from pathlib import Path
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
 import unittest
+
+from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from d4_compiled_fight_check import Cpu  # noqa: E402
@@ -30,10 +34,12 @@ from d4_compiled_fight_check import Cpu  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "Scripts/Generate"))
 sys.path.insert(0, str(ROOT / "Scripts/Proposals"))
+import build_indigogo_zoras_art as iz_art  # noqa: E402
 import build_sea_zora_cast_art as sea_art  # noqa: E402
 import build_docks_e6_props as docks_props  # noqa: E402
 import sheet_codec  # noqa: E402
 import sync_yaze_editable_art as ysync  # noqa: E402
+import yaze_4bpp_kit as kit  # noqa: E402
 import apply_lane_c_wisdom_coast_20261121 as proposal  # noqa: E402
 
 SPR_Y, SPR_X, SPR_YH, SPR_XH = 0x0D00, 0x0D10, 0x0D20, 0x0D30
@@ -698,6 +704,118 @@ class SeaZoraCastTests(unittest.TestCase):
         self.assertEqual(contracts["edge_guard_invariants"]["0x92"], "!EG_U")
         self.assertEqual(contracts["sea_zora_cast_4bpp_bytes"], 2048)
         self.assertTrue(contracts["docks_e6_kalyxo_synced"])
+
+    def test_indigogo_zoras_editable_art_palette_roundtrip_and_bank67(self):
+        # 1. Manifest registration & Bank $67 ROM embedding parity
+        manifest = ysync.load_manifest()
+        entry = ysync.get_asset_entry("indigogo_zoras", manifest)
+        self.assertEqual(entry["category"], "npcs")
+        self.assertTrue(entry["palette_spec"]["editable_palette"])
+        self.assertEqual(entry["compiled_extra"], ["Data/graphics/npcs/indigogo_zoras_palette.bin"])
+        self.assertEqual(entry["tile_layout"]["kind"], "custom_script")
+
+        ok, msg = ysync.check_asset(entry, root=ROOT)
+        self.assertTrue(ok, msg)
+
+        gfx_addr = self.labels["IndigoGoZoras_GfxStart"]
+        pal_addr = self.labels["IndigoGoZoras_PaletteStart"]
+        self.assertEqual((gfx_addr >> 16) & 0xFF, 0x67)
+        self.assertEqual((pal_addr >> 16) & 0xFF, 0x67)
+        gfx_pc = lorom_pc(gfx_addr)
+        pal_pc = lorom_pc(pal_addr)
+        self.assertEqual(self.rom[gfx_pc : gfx_pc + 2048], (ROOT / entry["compiled_4bpp"]).read_bytes())
+        self.assertEqual(self.rom[pal_pc : pal_pc + 30], (ROOT / entry["compiled_extra"][0]).read_bytes())
+
+        # 2. Isolated round-trip edits: PNG pixel edit, Yaze 4BPP .bin edit, direct .pal edit, --palette, & PNG strip edit
+        with tempfile.TemporaryDirectory(prefix="oos-iz1-test-") as td:
+            stage = Path(td)
+            for rel in (
+                entry["compiled_4bpp"],
+                *entry["compiled_extra"],
+                entry["editable_png"],
+                entry["yaze_4bpp_bin"],
+                entry["yaze_pal"],
+            ):
+                src = ROOT / rel
+                dst = stage / rel
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src, dst)
+
+            sync_cli = [sys.executable, str(ROOT / "Scripts/Generate/sync_yaze_editable_art.py"), "--root", str(stage)]
+
+            # A) 1px edit in PNG (--from-png) -> updates .4bpp, preserves _palette.bin, syncs .bin
+            before_4bpp = (stage / entry["compiled_4bpp"]).read_bytes()
+            before_pal30 = (stage / entry["compiled_extra"][0]).read_bytes()
+            grid = kit.decode_editable_png(stage / entry["editable_png"], 32)
+            grid[4][80] = 15  # spare tile region pixel
+            edited_png = stage / "edited_px.png"
+            kit.save_editable_png(grid, edited_png, iz_art.make_strip_rgb(iz_art.IZ1_PALETTE_WORDS, grid))
+            res = subprocess.run([*sync_cli, "--import", "indigogo_zoras", "--from-png", str(edited_png)], capture_output=True, text=True)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertNotEqual((stage / entry["compiled_4bpp"]).read_bytes(), before_4bpp)
+            self.assertEqual((stage / entry["compiled_extra"][0]).read_bytes(), before_pal30)
+            ok, msg = ysync.check_asset(entry, root=stage)
+            self.assertTrue(ok, msg)
+
+            # B) 1px edit in Yaze 4BPP .bin (--from-yaze-4bpp) -> updates .4bpp & PNG
+            mid_4bpp = (stage / entry["compiled_4bpp"]).read_bytes()
+            bin_grid = kit.decode_yaze_4bpp_sheet((stage / entry["yaze_4bpp_bin"]).read_bytes(), expected_height=32)
+            bin_grid[6][84] = 14
+            edited_bin = stage / "edited.bin"
+            edited_bin.write_bytes(kit.encode_yaze_4bpp_sheet(bin_grid))
+            res = subprocess.run([*sync_cli, "--import", "indigogo_zoras", "--from-yaze-4bpp", str(edited_bin)], capture_output=True, text=True)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertNotEqual((stage / entry["compiled_4bpp"]).read_bytes(), mid_4bpp)
+            ok, msg = ysync.check_asset(entry, root=stage)
+            self.assertTrue(ok, msg)
+
+            # C) Direct .pal edit + bare `Save & Sync` (--import indigogo_zoras) -> updates _palette.bin (30 B) & PNG strip
+            words = list(iz_art.load_palette_words(stage / entry["yaze_pal"]))
+            words[11] = 0x7E0C  # tweak C11 Indigo Gown Mid
+            (stage / entry["yaze_pal"]).write_bytes(kit.encode_bgr555_pal(words))
+            stale_ok, _ = ysync.check_asset(entry, root=stage)
+            self.assertFalse(stale_ok)
+            res = subprocess.run([*sync_cli, "--import", "indigogo_zoras"], capture_output=True, text=True)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            updated_pal30 = (stage / entry["compiled_extra"][0]).read_bytes()
+            self.assertEqual(struct.unpack("<15H", updated_pal30)[10], 0x7E0C)
+            ok, msg = ysync.check_asset(entry, root=stage)
+            self.assertTrue(ok, msg)
+
+            # D) Explicit --from-yaze-4bpp + --palette <custom.pal>
+            words2 = list(words)
+            words2[13] = 0x1E9F  # tweak C13 Coral Sash
+            custom_pal = stage / "custom.pal"
+            custom_pal.write_bytes(kit.encode_bgr555_pal(words2))
+            res = subprocess.run(
+                [*sync_cli, "--import", "indigogo_zoras", "--from-yaze-4bpp", "--palette", str(custom_pal)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertEqual(struct.unpack("<15H", (stage / entry["compiled_extra"][0]).read_bytes())[12], 0x1E9F)
+            ok, msg = ysync.check_asset(entry, root=stage)
+            self.assertTrue(ok, msg)
+
+            # E) RGBA + 8px strip edit (--from-png without --palette) updates both .pal & _palette.bin
+            rgba_im = Image.open(stage / entry["editable_png"]).convert("RGBA")
+            px = rgba_im.load()
+            new_c15_rgb = kit.bgr555_to_rgb(kit.rgb_to_bgr555(255, 131, 65))
+            old_c15_rgb = rgba_im.getpixel((80, 4))
+            for py in range(32):
+                for ppx in range(128):
+                    if px[ppx, py] == old_c15_rgb:
+                        px[ppx, py] = (*new_c15_rgb, 255)
+            for sy in range(32, 40):
+                for sx in range(15 * 8, 16 * 8):
+                    px[sx, sy] = (*new_c15_rgb, 255)  # C15 -> 0x221F
+            strip_png = stage / "strip_edit.png"
+            rgba_im.save(strip_png)
+            res = subprocess.run([*sync_cli, "--import", "indigogo_zoras", "--from-png", str(strip_png)], capture_output=True, text=True)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertEqual(iz_art.load_palette_words(stage / entry["yaze_pal"])[15], kit.rgb_to_bgr555(255, 131, 65))
+            ok, msg = ysync.check_asset(entry, root=stage)
+            self.assertTrue(ok, msg)
 
 
 if __name__ == "__main__":

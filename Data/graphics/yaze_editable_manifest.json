@@ -6568,6 +6568,64 @@
         "dma_budget": "8 NMI stages x 256 B/f -> VRAM $5400-$57FF",
         "strict_gutters": true
       }
+    },
+    {
+      "id": "indigogo_zoras",
+      "category": "npcs",
+      "label": "Indigo-Go Band (Slide 6 IZ-1: Lulu & Mikau, Editable 4BPP + Palette)",
+      "compiled_4bpp": "Data/graphics/npcs/indigogo_zoras.4bpp",
+      "compiled_extra": [
+        "Data/graphics/npcs/indigogo_zoras_palette.bin"
+      ],
+      "editable_png": "Data/graphics/npcs/indigogo_zoras_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/indigogo_zoras_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/indigogo_zoras_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_indigogo_zoras_art.py",
+      "palette_spec": {
+        "primary": "iz1_indigogo_custom",
+        "pal_file": "Data/graphics/npcs/indigogo_zoras_yaze_palette.pal",
+        "label": "Custom IZ-1 (editable .pal -> 30 B indigogo_zoras_palette.bin; safe indoor SP4/SP6, never SP7)",
+        "editable_palette": true
+      },
+      "tile_layout": {
+        "kind": "custom_script",
+        "module": "build_indigogo_zoras_art",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "CHR $40-$47/$60-$67: Lulu ($40/$42/$60/$62) & Mikau ($44/$46/$64/$66) + spare tiles ($48-$4E/$68-$6E)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "1 Yaze page linear 4BPP (2048 B) + 30 B BGR555 palette in Bank $67",
+        "strict_gutters": true
+      }
     }
   ]
 }
