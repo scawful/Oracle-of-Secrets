@@ -86,6 +86,14 @@ Sprite_Goron_Long:
     JSL PunchGoron_Draw
     JMP +
   .not_punch_sub
+  if defined("GORON_CAST_NMI_UPLOAD")
+    LDA.w SprSubtype, X : CMP.b #$03 : BCC .not_cast_sub
+    CMP.b #$07 : BCS .not_cast_sub
+      JSL GoronCast_LongHook
+      PLB
+      RTL
+    .not_cast_sub
+  endif
   LDA.w WORLDFLAG : BEQ .kalyxo
     JSR Sprite_EonGoron_Draw
     JMP +
@@ -120,6 +128,11 @@ Sprite_Goron_Prep:
     JSL PunchGoron_EnsureVram
     PLB : RTL
   .not_punch_prep
+  if defined("GORON_CAST_NMI_UPLOAD")
+    JSL GoronCast_PrepHook : BCC .not_cast_prep
+      PLB : RTL
+    .not_cast_prep
+  endif
   LDA.w WORLDFLAG : BEQ +
     LDA.b #$02 : JSR Goron_SetOamSlots
     LDA.w AreaIndex : CMP.b #$55 : BNE .not_sing

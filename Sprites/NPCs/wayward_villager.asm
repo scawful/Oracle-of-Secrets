@@ -1772,6 +1772,9 @@ if defined("HYLIAN_GUARD_WRAM_DEFINED")
   ; Slot 1 mutual exclusion: invalidate any stale HylianGuard cache before streaming.
   LDA.b #$00 : STA.l HylianGuard_VramState
 endif
+if defined("GORON_CAST_WRAM_DEFINED")
+  LDA.b #$00 : STA.l GoronCast_VramState
+endif
   REP #$10
   PHX : PHY : PHB
 endif

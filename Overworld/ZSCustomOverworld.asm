@@ -6756,11 +6756,19 @@ Sprite_LoadGfxProperties_Interupt:
       STA.l Oracle_DekuBaba_VramState
       STA.l Oracle_DekuLeaf_VramState
       STA.l Oracle_PigMoblin_VramState
+      if defined("GORON_CAST_WRAM_DEFINED")
+        STA.l Oracle_GoronCast_VramState
+      endif
       if defined("HYLIAN_GUARD_WRAM_DEFINED")
         STA.l Oracle_HylianGuard_VramState
         STA.l Oracle_HylianGuard_CacheVal
         STA.l Oracle_WorkspaceNpc_Obj5PalTag
         LDA.b #$FF : STA.l Oracle_HylianGuard_PalSynced
+        if defined("GORON_CAST_WRAM_DEFINED")
+          STA.l Oracle_GoronCast_PalSynced
+        endif
+      elseif defined("GORON_CAST_WRAM_DEFINED")
+        LDA.b #$FF : STA.l Oracle_GoronCast_PalSynced
       endif
       if defined("WAYWARD_WRAM_DEFINED")
         LDA.b #$00 : STA.l Oracle_WaywardNpc_VramState

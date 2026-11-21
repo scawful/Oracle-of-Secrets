@@ -776,6 +776,9 @@ if defined("WAYWARD_WRAM_DEFINED")
   ; Slot 1 mutual exclusion: invalidate any stale Wayward NPC cache before streaming.
   LDA.b #$00 : STA.l WaywardNpc_VramState
 endif
+if defined("GORON_CAST_WRAM_DEFINED")
+  LDA.b #$00 : STA.l GoronCast_VramState
+endif
   REP #$30
   PHA : PHX : PHY
   SEP #$20

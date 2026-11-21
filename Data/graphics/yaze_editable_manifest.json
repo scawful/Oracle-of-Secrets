@@ -6965,6 +6965,76 @@
         "dma_budget": "5x 3BPP Bank-$63 WallSel_RemapBg sheets (0 global $DF-$FE sheets used)",
         "strict_gutters": true
       }
+    },
+    {
+      "id": "goron_villager_cast",
+      "label": "Goron Villager Cast (Bank $64 Slot 1 SP-6: Elder, MM Kalyxo, Darmani III Staged, Elder's Son)",
+      "compiled_4bpp": "Data/graphics/npcs/goron_villager_cast.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/npcs/goron_villager_cast_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/goron_villager_cast_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/goron_villager_cast_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_goron_villager_cast_art.py",
+      "palette_spec": {
+        "bgr555_words": [
+          0,
+          5285,
+          5390,
+          8692,
+          17115,
+          24479,
+          32767,
+          12763,
+          21151,
+          7433,
+          9547,
+          13775,
+          14798,
+          20117,
+          26459,
+          10570
+        ],
+        "label": "Exact 15-color MM2 Snowhead + MM Kalyxo Goron SP-6 (OAM attr $2D / $6D H-flip, Day/Night tinted)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 1 CHR $40-$7F: Sub 3 Elder / Sub 4 MM Kalyxo / Sub 5 Darmani (staged) / Sub 6 Elder Son (44/64 tiles)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "8 NMI stages x 256 B/f -> VRAM $5400-$57FF",
+        "strict_gutters": false
+      }
     }
   ]
 }
