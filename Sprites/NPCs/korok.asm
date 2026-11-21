@@ -822,16 +822,17 @@ Sprite_Korok_DrawRown:
 
   RTS
 
-  ; Korok Rown (polish): whole 16x24 frames from its own tiles.
-  ; Front $82/$80, back $8A/$8C/$8E, left $84/$86/$88, right mirrored.
+  ; Korok Rown (polish): front frames 0/1/2 reuse byte-identical $40/$41/$42/$50 tiles
+  ; to avoid colliding with DekuLeaf_NmiUpload at $80/$82/$90/$92 ($5800-$593F) on SW $81.
+  ; Back $8A/$8C/$8E, left $84/$86/$88, right mirrored.
   .start_index
-  db $00, $02, $04, $06, $08, $0A, $0C, $0E, $10, $12, $14, $16
+  db $00, $03, $05, $08, $0A, $0C, $0E, $10, $12, $14, $16, $18
   .nbr_of_tiles
-  db 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
+  db 2, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1
   .x_offsets
+  dw 0, 0, 8
   dw 0, 0
-  dw 0, 0
-  dw 0, 0
+  dw 0, 0, 8
   dw 0, 0
   dw 0, 0
   dw 0, 0
@@ -842,9 +843,9 @@ Sprite_Korok_DrawRown:
   dw 0, 0
   dw 0, 0
   .y_offsets
+  dw 0, -8, -8
   dw -8, 0
-  dw -8, 0
-  dw -8, 0
+  dw 0, -8, -8
   dw -8, 0
   dw -8, 0
   dw -8, 0
@@ -855,9 +856,9 @@ Sprite_Korok_DrawRown:
   dw -8, 0
   dw -8, 0
   .chr
-  db $82, $92
-  db $80, $90
-  db $82, $92
+  db $42, $40, $41
+  db $40, $50
+  db $42, $40, $41
   db $8A, $9A
   db $8C, $9C
   db $8E, $9E
@@ -868,9 +869,9 @@ Sprite_Korok_DrawRown:
   db $86, $96
   db $88, $98
   .properties
+  db $27, $27, $27
   db $27, $27
-  db $27, $27
-  db $27, $27
+  db $27, $27, $27
   db $27, $27
   db $27, $27
   db $27, $27
@@ -881,9 +882,9 @@ Sprite_Korok_DrawRown:
   db $67, $67
   db $67, $67
   .sizes
+  db $02, $00, $00
   db $02, $02
-  db $02, $02
-  db $02, $02
+  db $02, $00, $00
   db $02, $02
   db $02, $02
   db $02, $02

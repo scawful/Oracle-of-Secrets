@@ -1218,6 +1218,55 @@ class DekuPolishTests(unittest.TestCase):
                 self.assertEqual(fx_u.ram[0x0EB0 + slot0], 0x00)
                 self.assertEqual(fx_u.ram[0x4B], 0x00)
 
+        # G. Same-frame Player_Main Grab ($5D=$11) race when A ($F6=$80) is pressed on Open Pad or while burrowed
+        fx_race = self.make_fx()
+        fx_race.ram[0x8A] = 0x2D
+        fx_race.ram[0x02B2] = 0x01
+        fx_race.ram[0x24] = 0xFF; fx_race.ram[0x25] = 0xFF
+        fx_race.ram[0x22] = 160; fx_race.ram[0x20] = 160
+        fx_race.ram[0x0FD8] = 160; fx_race.ram[0x0FDA] = 160
+        fx_race.run_jsl("Sprite_DekuLeaf_Prep", x=slot0, db=0x31)
+        # Simulate Player_Main entering $5D=$11 Grab before Sprite_DekuLeaf_Long runs on same frame A is pressed
+        fx_race.ram[0x5D] = 0x11
+        fx_race.ram[0x5E] = 0x01
+        fx_race.ram[0x50] = 0x01
+        fx_race.ram[0x0372] = 0x01
+        fx_race.ram[0x0374] = 0x01
+        fx_race.ram[0xF6] = 0x80
+        fx_race.run_jsl("Sprite_DekuLeaf_Long", x=slot0, db=0x31)
+        fx_race.ram[0xF6] = 0x00
+        self.assertEqual(fx_race.ram[0x0EB0 + slot0], 1, "Same-frame $5D=$11 Grab race must still burrow on A")
+        self.assertEqual(fx_race.ram[0x4B], 0x0C)
+        self.assertEqual((fx_race.ram[0x5D], fx_race.ram[0x5E], fx_race.ram[0x50]), (0, 0, 0))
+        self.assertEqual((fx_race.ram[0x0372], fx_race.ram[0x0374]), (0, 0))
+        self.assertEqual(fx_race.sfx2, [0x21])
+
+        # Pressing A while already burrowed with same-frame $5D=$11 must unburrow cleanly
+        fx_race.ram[0x5D] = 0x11
+        fx_race.ram[0x5E] = 0x01
+        fx_race.ram[0x50] = 0x01
+        fx_race.ram[0x0372] = 0x01
+        fx_race.ram[0x0374] = 0x01
+        fx_race.ram[0xF6] = 0x80
+        fx_race.run_jsl("Sprite_DekuLeaf_Long", x=slot0, db=0x31)
+        fx_race.ram[0xF6] = 0x00
+        self.assertEqual(fx_race.ram[0x0EB0 + slot0], 0, "Same-frame $5D=$11 Grab race must still unburrow on A")
+        self.assertEqual(fx_race.ram[0x4B], 0x00)
+        self.assertEqual((fx_race.ram[0x5D], fx_race.ram[0x5E], fx_race.ram[0x50]), (0, 0, 0))
+        self.assertEqual((fx_race.ram[0x0372], fx_race.ram[0x0374]), (0, 0))
+        self.assertEqual(fx_race.sfx2, [0x21, 0x21])
+
+        # Steady $5D=$11 with $F6=0 (no fresh A press) must clear burrow hide & refuse burrow
+        fx_steady = setup_burrowed()
+        fx_steady.ram[0x5D] = 0x11
+        fx_steady.ram[0xF6] = 0x00
+        fx_steady.oam_allocs.clear()
+        fx_steady.run_jsl("Sprite_DekuLeaf_Long", x=slot0, db=0x31)
+        self.assertEqual(fx_steady.ram[0x0EB0 + slot0], 0, "Steady $5D=$11 without A press must clear burrow")
+        self.assertEqual(fx_steady.ram[0x4B], 0x00)
+        _, _, low_st, hi_st = fx_steady.oam_allocs[0]
+        self.assertEqual([s[2] for s in fx_steady.read_oam_slots(low_st, hi_st, 4)], [0x80, 0x80, 0x82, 0x82])
+
     def test_deku_leaf_whirlpool_path_untouched(self):
         fx = self.make_fx()
         fx.ram[0x8A] = 0x3D  # Beach Whirlpool area

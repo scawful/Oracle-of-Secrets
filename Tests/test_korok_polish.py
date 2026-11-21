@@ -227,6 +227,8 @@ class KorokFixture(Fixture):
     def clear_oam(self):
         for i in range(64):
             self.ram[OAM_BASE + i] = 0xEE
+        for i in range(16):
+            self.ram[0x0A00 + i] = 0xEE
 
     def tiles(self, count: int) -> list[tuple[int, int, int, int]]:
         out = []
@@ -234,6 +236,9 @@ class KorokFixture(Fixture):
             o = OAM_BASE + i * 4
             out.append(tuple(self.ram[o:o + 4]))  # type: ignore[arg-type]
         return out
+
+    def sizes(self, count: int) -> list[int]:
+        return [self.ram[0x0A00 + i] for i in range(count)]
 
     def reset_actor(self, slot: int = SLOT):
         for addr in (
@@ -318,7 +323,6 @@ class KorokPolishTests(unittest.TestCase):
         expected_chr = {
             "Sprite_Korok_DrawMakar": (0x00, 0x10),
             "Sprite_Korok_DrawHollo": (0x40, 0x50),
-            "Sprite_Korok_DrawRown": (0x82, 0x92),
         }
         # The tile loop counts down, so OAM order is the reverse of the table.
         for name, chrs in expected_chr.items():
@@ -338,6 +342,42 @@ class KorokPolishTests(unittest.TestCase):
                 name,
             )
             fix.close()
+
+        # Rown frame 0: 3-tile split ($42 body 16x16 + $40/$41 8x8 crest), off Deku Flower $80/$82 VRAM.
+        fix = self.fixture()
+        fix.screen_x = SCREEN_X
+        fix.screen_y = SCREEN_Y
+        fix.ram[0x0D80] = 1
+        fix.clear_oam()
+        fix.invoke("Sprite_Korok_DrawRown")
+        self.assertEqual(
+            fix.tiles(3),
+            [
+                (SCREEN_X + 8, SCREEN_Y - 8, 0x41, 0x27),
+                (SCREEN_X, SCREEN_Y - 8, 0x40, 0x27),
+                (SCREEN_X, SCREEN_Y, 0x42, 0x27),
+            ],
+        )
+        self.assertEqual(fix.sizes(3), [0x00, 0x00, 0x02])
+        fix.close()
+
+        # Rown frame 1: 2-tile front ($40/$50 16x16), off Deku Flower $80/$82 VRAM.
+        fix = self.fixture()
+        fix.screen_x = SCREEN_X
+        fix.screen_y = SCREEN_Y
+        fix.ram[0x0D80] = 1
+        fix.ram[0x0D90] = 1
+        fix.clear_oam()
+        fix.invoke("Sprite_Korok_DrawRown")
+        self.assertEqual(
+            fix.tiles(2),
+            [
+                (SCREEN_X, SCREEN_Y, 0x50, 0x27),
+                (SCREEN_X, SCREEN_Y - 8, 0x40, 0x27),
+            ],
+        )
+        self.assertEqual(fix.sizes(2), [0x02, 0x02])
+        fix.close()
 
         # Makar walk-down frame 2: feet $20/$21 at x+0 and x+8, unflipped palette 3.
         fix = self.fixture()
@@ -607,6 +647,43 @@ class KorokPolishTests(unittest.TestCase):
         fix.invoke("Sprite_Korok_SolicitDialogue")
         self.assertEqual(fix.get(0x7EF360) | (fix.get(0x7EF361) << 8), 999)
         fix.close()
+
+    def test_no_korok_frame_collides_with_deku_flower_vram(self):
+        deku_flower_tiles = {
+            0x80, 0x81, 0x82, 0x83,
+            0x90, 0x91, 0x92, 0x93,
+            0xA0, 0xA1, 0xA2, 0xA3,
+            0xB0, 0xB1, 0xB2, 0xB3,
+        }
+        for name in DRAW:
+            for frame in range(12):
+                fix = self.fixture()
+                fix.screen_x = SCREEN_X
+                fix.screen_y = SCREEN_Y
+                fix.ram[0x0D80] = 1
+                fix.ram[0x0D90] = frame
+                fix.clear_oam()
+                fix.invoke(name)
+                used_tiles = set()
+                for i in range(16):
+                    o = OAM_BASE + i * 4
+                    entry = tuple(fix.ram[o:o + 4])
+                    if entry == (0xEE, 0xEE, 0xEE, 0xEE):
+                        break
+                    ch = entry[2]
+                    sz = fix.ram[0x0A00 + i]
+                    self.assertNotEqual(sz, 0xEE, (name, frame, i))
+                    if sz & 0x02:
+                        used_tiles.update((ch, ch + 1, ch + 16, ch + 17))
+                    else:
+                        used_tiles.add(ch)
+                overlap = used_tiles & deku_flower_tiles
+                self.assertEqual(
+                    overlap,
+                    set(),
+                    (name, frame, [hex(t) for t in sorted(overlap)]),
+                )
+                fix.close()
 
 
 if __name__ == "__main__":
