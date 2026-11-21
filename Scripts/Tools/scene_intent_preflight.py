@@ -8,10 +8,8 @@ covering:
   2. Graphics sheet ledger integration (Scripts/Build/gfx_ledger.py) + z3ed
      overworld-tile-catalog / overworld-tile16-reuse-audit (or pure-Python fallback)
      with exact Tile8 headroom per slot and visual <=2x rare Tile16 eviction sheets.
-  3. Dungeon room collision-map flood-fill partitioning (COLMAPA $7F2000), entrance &
-     door component mapping, Overworld exterior building footprint extraction,
-     off-limits / disconnected wing detection, and shared blockset/palette/spriteset
-     blast radius across all 0x000..0x127 rooms.
+  3. Dungeon room tile components, direct entrance mapping, shared resources and
+     room-object, reward and staircase relationships when supported by z3ed.
 
 Strictly read-only on source ROMs (copies to scratch tempfiles for z3ed runs and
 verifies unchanged SHA-256).
@@ -20,12 +18,15 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, defaultdict, deque
+import hashlib
 import json
 import math
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
+import tempfile
 from typing import Any
 
 from PIL import Image, ImageDraw, ImageFont
@@ -800,7 +801,8 @@ def map_point_to_component(comps: list[dict[str, Any]], px: int, py: int,
 
 def compute_room_blast_radius(rom: bytes, room_id: int,
                               labels: dict[str, dict[str, str]],
-                              ledger_map: dict[int, dict[str, Any]]) -> dict[str, Any]:
+                              ledger_map: dict[int, dict[str, Any]],
+                              main_blockset: int | None = None) -> dict[str, Any]:
     """Find every room sharing blockset, spriteset, or palette, plus follower DMA conflicts."""
     hdr = C.read_room_header(rom, room_id)
     if hdr is None:
@@ -821,10 +823,13 @@ def compute_room_blast_radius(rom: bytes, room_id: int,
         if rh["spriteset"] == ss:
             same_ss.append(rec)
 
-    # Extract sheets loaded by main_blocksets[bs] and room_blocksets[bs] + spritesets[ss].
+    # The entrance selects the main group independently of the room header.
     gfx_main_pc = C.read_u16(rom, 0x6237)
     main_base = C.snes_to_pc(gfx_main_pc) if gfx_main_pc >= 0x8000 else C.PC_GFX_GROUPS2
-    bs_sheets = list(rom[main_base + bs * 8:main_base + bs * 8 + 8]) if main_base + bs * 8 + 8 <= len(rom) else []
+    bs_sheets = []
+    if main_blockset is not None:
+        offset = main_base + main_blockset * 8
+        bs_sheets = list(rom[offset:offset + 8])
     rb_sheets = list(rom[C.PC_GFX_GROUPS1 + bs * 4:C.PC_GFX_GROUPS1 + bs * 4 + 4]) if C.PC_GFX_GROUPS1 + bs * 4 + 4 <= len(rom) else []
     ss_raw = list(rom[0x5B57 + ss * 4:0x5B57 + ss * 4 + 4]) if 0x5B57 + ss * 4 + 4 <= len(rom) else []
     ss_sheets = [v + 0x73 for v in ss_raw]
@@ -845,6 +850,7 @@ def compute_room_blast_radius(rom: bytes, room_id: int,
         "blockset": f"0x{bs:02X}",
         "palette": f"0x{pal:02X}",
         "spriteset": f"0x{ss:02X}",
+        "main_blockset": f"0x{main_blockset:02X}" if main_blockset is not None else None,
         "main_blockset_sheets": [f"0x{s:02X}" for s in bs_sheets],
         "room_blockset_sheets": [f"0x{s:02X}" for s in rb_sheets],
         "spriteset_sheets": [f"0x{s:02X}" for s in ss_sheets],
@@ -865,19 +871,30 @@ def _render_room_partition_png(
     z3ed_bin: Path | None,
     z3ed_cmds: set[str],
     staged_rom: Path | None,
-    out_path: Path,
-) -> str | None:
+    out_path: Path | None,
+    render_context: list[str],
+) -> tuple[str | None, dict[str, Any]]:
     """Overlay sub-room flood-fill bounds & entrance pins on genuine z3ed dungeon-render."""
     if not (staged_rom and z3ed_bin and "dungeon-render" in z3ed_cmds):
-        return None
-    raw_png = out_path.parent / f".tmp_ppu_room_{room_id:03X}.png"
-    proc = C.run_z3ed_json(z3ed_bin, [
-        "dungeon-render", f"--rom={staged_rom}", f"--room=0x{room_id:03X}", f"--output={raw_png}"
-    ])
-    if not raw_png.is_file():
-        return None
-    base = Image.open(raw_png).convert("RGBA")
-    raw_png.unlink(missing_ok=True)
+        return None, {}
+    with tempfile.TemporaryDirectory(dir=out_path.parent if out_path else None) as render_dir:
+        raw_png = Path(render_dir) / "room.png"
+        metadata, error = C.run_z3ed_json(z3ed_bin, [
+            "dungeon-render", f"--rom={staged_rom}", f"--room=0x{room_id:03X}",
+            f"--output={raw_png}", "--format=json", *render_context,
+        ])
+        if not isinstance(metadata, dict) or not raw_png.is_file():
+            return None, {"error": error or "Renderer did not produce a PNG and metadata"}
+        if C.parse_hex_int(metadata.get("room_id", -1)) != room_id:
+            raise ValueError(f"Render readback returned the wrong room for 0x{room_id:03X}")
+        graphics = {key: metadata[key] for key in (
+            "main_blockset", "slots", "graphics_entrance_id", "default_entrance_id", "default_entrance_source",
+            "default_entrance_via_room", "default_main_blockset", "entrance_candidates", "wall_kit_profile", "warning",
+        ) if key in metadata}
+        if out_path is None:
+            return None, graphics
+        with Image.open(raw_png) as room_image:
+            base = room_image.convert("RGBA")
     overlay = Image.new("RGBA", base.size, (0, 0, 0, 0))
     dr = ImageDraw.Draw(overlay)
     f_lbl = _load_font(12, mono=True)
@@ -903,7 +920,7 @@ def _render_room_partition_png(
         x0, y0, _, _ = c["px_bbox"]
         tag = f"C{cid} {c['quadrant']} ({c['tile_count']}t)"
         if c.get("disconnected_flag"):
-            tag += " [DISCONNECTED]"
+            tag += " [OTHER COMPONENT]"
         tag_w = int(dr.textlength(tag, font=f_lbl)) + 10
         lx = max(2, min(x0 + 2, base.width - tag_w - 2))
         ly = max(2, min(y0 + 2, base.height - 20))
@@ -916,7 +933,7 @@ def _render_room_partition_png(
         dr.text((lx + 8, max(2, ly - 14)), elbl, font=f_lbl, fill=(74, 222, 128, 255))
     composed = Image.alpha_composite(base, overlay).convert("RGB")
     composed.save(out_path)
-    return str(out_path)
+    return str(out_path), graphics
 
 
 def analyze_room(
@@ -932,23 +949,37 @@ def analyze_room(
     out_dir: Path | None = None,
     injected_grid: list[list[int]] | None = None,
     injected_entrances: list[dict[str, Any]] | None = None,
+    relationships: bool = False,
+    project_context: Path | None = None,
+    graphics_entrance: int | None = None,
 ) -> dict[str, Any]:
     """Run partition flood-fill, entrance mapping, footprint check, and blast-radius audit."""
     room_lbl = labels.get("room", {}).get(f"0x{room_id:02x}") or labels.get("room", {}).get(f"0x{room_id:03x}") or f"Room ${room_id:03X}"
-    blast = compute_room_blast_radius(rom, room_id, labels, ledger_map)
 
     room_desc: dict[str, Any] = {}
+    context_args = [f"--project-context={project_context}"] if project_context else []
     grid = injected_grid
     if staged_rom and z3ed_bin:
         if "dungeon-describe-room" in z3ed_cmds:
-            d, _ = C.run_z3ed_json(z3ed_bin, [
-                "dungeon-describe-room", f"--rom={staged_rom}", f"--room=0x{room_id:03X}", "--format=json"
+            d, error = C.run_z3ed_json(z3ed_bin, [
+                "dungeon-describe-room", f"--rom={staged_rom}", f"--room=0x{room_id:03X}", "--format=json",
+                *context_args, *(["--include-relationships"] if relationships else []),
             ])
             if isinstance(d, dict):
                 room_desc = d
+            if relationships:
+                inspection = room_desc.get("inspection", {})
+                if (room_desc.get("room_id") != room_id or
+                        inspection.get("rom_body_sha256") != hashlib.sha256(rom).hexdigest() or
+                        inspection.get("schema_version") != 1):
+                    raise ValueError(f"Room 0x{room_id:03X} relationship readback failed: "
+                                     f"{error or 'room, schema or ROM body identity mismatch'}")
+                if project_context and Path(inspection.get("project_context", "")).resolve() != project_context.resolve():
+                    raise ValueError(f"Room 0x{room_id:03X} relationship project context mismatch")
         if grid is None and "dungeon-tile-types" in z3ed_cmds:
             tt, _ = C.run_z3ed_json(z3ed_bin, [
-                "dungeon-tile-types", f"--rom={staged_rom}", f"--room=0x{room_id:03X}", "--format=json"
+                "dungeon-tile-types", f"--rom={staged_rom}", f"--room=0x{room_id:03X}",
+                "--format=json", *context_args,
             ])
             if isinstance(tt, dict) and tt.get("layers"):
                 rows = tt["layers"][0].get("rows", [])
@@ -956,13 +987,25 @@ def analyze_room(
                     grid = [[int(tok, 16) for tok in r.split()] for r in rows]
 
     comps = partition_room_grid(grid) if grid is not None else []
-    raw_entrances: list[dict[str, Any]] = list(injected_entrances or [])
-    if not raw_entrances and staged_rom and z3ed_bin and "dungeon-list-entrances" in z3ed_cmds:
+    observed_entrances = injected_entrances is not None
+    raw_entrances: list[dict[str, Any]] = []
+    if injected_entrances is not None:
+        raw_entrances = injected_entrances
+    elif relationships:
+        direct = room_desc.get("direct_entrances", {}).get("entrances")
+        if not isinstance(direct, list):
+            raise ValueError(f"Room 0x{room_id:03X} omitted its direct entrance rows")
+        raw_entrances = direct
+        observed_entrances = True
+    elif staged_rom and z3ed_bin and "dungeon-list-entrances" in z3ed_cmds:
         ed, _ = C.run_z3ed_json(z3ed_bin, [
             "dungeon-list-entrances", f"--rom={staged_rom}", f"--room=0x{room_id:03X}", "--format=json"
         ])
         if isinstance(ed, dict):
-            raw_entrances = ed.get("Dungeon Entrances", {}).get("entrances", [])
+            direct = ed.get("Dungeon Entrances", {}).get("entrances")
+            if isinstance(direct, list):
+                raw_entrances = direct
+                observed_entrances = True
 
     # Cross-reference OW entrances on any analyzed OW areas.
     ow_ent_lookup: dict[int, tuple[int, dict[str, Any]]] = {}
@@ -995,17 +1038,17 @@ def analyze_room(
         })
 
     # Detect disconnected components & partitioned entrances.
-    primary_cid = entrances_mapped[0]["component_id"] if entrances_mapped else (0 if comps else None)
+    primary_cid = next((e["component_id"] for e in entrances_mapped if e["component_id"] is not None), None)
     flags: list[str] = []
     seen_cids = {em["component_id"] for em in entrances_mapped if em["component_id"] is not None}
     for c in comps:
         cid = c["component_id"]
         c["entrances"] = [em["entrance_id"] for em in entrances_mapped if em["component_id"] == cid]
-        if cid not in seen_cids:
+        if primary_cid is not None and cid not in seen_cids:
             c["disconnected_flag"] = True
             flags.append(
-                f"DISCONNECTED_SUBROOM: Room 0x{room_id:03X} C{cid} ({c['quadrant']}, "
-                f"px {c['px_bbox']}, {c['tile_count']} tiles) has no entrance in this partition"
+                f"NO_DIRECT_ENTRANCE: Room 0x{room_id:03X} C{cid} ({c['quadrant']}, "
+                f"px {c['px_bbox']}, {c['tile_count']} tiles) contains no direct entrance row"
             )
         elif primary_cid is not None and cid != primary_cid:
             c["disconnected_flag"] = True
@@ -1018,20 +1061,30 @@ def analyze_room(
         else:
             c["disconnected_flag"] = False
 
-    if len(seen_cids) > 1 and any(em["ow_exterior_footprint"] for em in entrances_mapped):
-        # Flag separate entrances inside one superdungeon room vs primary wing.
-        pass
-
     partition_png = None
-    if out_dir is not None and comps:
-        out_dir.mkdir(parents=True, exist_ok=True)
-        partition_png = _render_room_partition_png(
+    render_graphics: dict[str, Any] = {}
+    if out_dir is not None or graphics_entrance is not None:
+        if out_dir is not None:
+            out_dir.mkdir(parents=True, exist_ok=True)
+        render_context = list(context_args)
+        if graphics_entrance is not None:
+            render_context.append(f"--graphics-entrance=0x{graphics_entrance:02X}")
+        partition_png, render_graphics = _render_room_partition_png(
             room_id, room_lbl, comps, entrances_mapped, z3ed_bin, z3ed_cmds,
-            staged_rom, out_dir / f"room_{room_id:03X}_partition.png",
+            staged_rom, out_dir / f"room_{room_id:03X}_partition.png" if out_dir else None,
+            render_context,
         )
+        if graphics_entrance is not None and z3ed_bin:
+            actual_entrance = C.parse_hex_int(render_graphics.get("graphics_entrance_id", -1))
+            if actual_entrance != graphics_entrance:
+                reason = render_graphics.get("error", "renderer did not confirm the requested entrance")
+                raise ValueError(f"Room 0x{room_id:03X} graphics entrance 0x{graphics_entrance:02X}: {reason}")
 
     clean_comps = [{k: v for k, v in c.items() if k != "_points"} for c in comps]
-    return {
+    main_blockset = render_graphics.get("main_blockset")
+    blast = compute_room_blast_radius(rom, room_id, labels, ledger_map,
+                                     C.parse_hex_int(main_blockset) if main_blockset is not None else None)
+    report = {
         "room_id": f"0x{room_id:03X}",
         "name": room_lbl,
         "doors": room_desc.get("doors", []),
@@ -1042,7 +1095,21 @@ def analyze_room(
         "entrances_mapped": entrances_mapped,
         "partition_flags": flags,
         "partition_png": partition_png,
+        "graphics_entrance": graphics_entrance,
+        "render_graphics": render_graphics,
+        "observed": {**{key: key in room_desc for key in ("doors", "sprites", "chests")},
+                     "tile_components": grid is not None, "direct_entrances": observed_entrances},
+        "partition_evidence": ("Single-plane tile components. Direct entrances supply start points where present. "
+                               "Doors, items, actors and runtime state can change traversal."
+                               if grid is not None else "Tile components were unavailable. Traversal was not assessed."),
     }
+    if relationships:
+        for key in ("inspection", "properties", "objects", "direct_entrances",
+                    "staircases", "staircase_resolution", "shared_palette", "chest_mapping", "pot_items"):
+            if key not in room_desc:
+                raise ValueError(f"Room 0x{room_id:03X} relationship readback omitted {key}")
+            report[key] = room_desc[key]
+    return report
 
 
 # ---------------------------------------------------------------------------
@@ -1060,13 +1127,26 @@ def build_preflight_packet(
     offline: bool,
     max_rare: int,
     out_dir: Path | None,
+    project_context: Path | None = None,
+    graphics_entrance: int | None = None,
 ) -> dict[str, Any]:
-    rom = C.load_rom_bytes(rom_path)
     labels = C.load_resource_labels(repo_root)
     z3ed = None if offline else z3ed_bin
     z3ed_cmds = C.z3ed_supported_commands(z3ed)
+    relationships = False
+    if room_ids and "dungeon-describe-room" in z3ed_cmds:
+        help_result = subprocess.run([str(z3ed), "help", "dungeon-describe-room"],
+                                     capture_output=True, text=True)
+        relationships = help_result.returncode == 0 and "--include-relationships" in help_result.stdout
+    if project_context is None and rom_path.name == "rom" and rom_path.parent.suffix == ".yazeproj":
+        descriptor = rom_path.with_name("project.yaze")
+        if descriptor.is_file():
+            project_context = descriptor
+    if project_context and z3ed and room_ids:
+        project_context = project_context.resolve(strict=True)
 
     with C.staged_ro_rom(rom_path) as (staged_rom, rom_sha):
+        rom = C.load_rom_bytes(staged_rom)
         active_staged = staged_rom if z3ed else None
         ledger_map = _ledger_summary_for_sheets(rom, active_staged, z3ed, repo_root)
 
@@ -1082,6 +1162,7 @@ def build_preflight_packet(
             room_reports[rid] = analyze_room(
                 rom, rid, labels=labels, ledger_map=ledger_map, ow_reports_by_id=ow_reports,
                 staged_rom=active_staged, z3ed_bin=z3ed, z3ed_cmds=z3ed_cmds, out_dir=out_dir,
+                relationships=relationships, project_context=project_context, graphics_entrance=graphics_entrance,
             )
 
     all_ent_ids: list[int] = []
@@ -1111,7 +1192,8 @@ def build_preflight_packet(
 
     return {
         "rom": {"path": str(rom_path), "sha256": rom_sha},
-        "z3ed": {"bin": str(z3ed) if z3ed else None, "wave1b_catalog": "overworld-tile-catalog" in z3ed_cmds},
+        "z3ed": {"bin": str(z3ed) if z3ed else None, "wave1b_catalog": "overworld-tile-catalog" in z3ed_cmds,
+                 "room_relationships": relationships},
         "targets": {
             "overworld_areas": [f"0x{x:02X}" for x in ow_ids],
             "rooms": [f"0x{x:03X}" for x in room_ids],
@@ -1177,16 +1259,35 @@ def render_markdown_packet(pkt: dict[str, Any]) -> str:
 
     for rm in pkt["rooms"]:
         br = rm["blast_radius"]
-        lines += [
-            "",
-            f"## 3. Room {rm['room_id']} — {rm['name']}",
-            "",
-            f"- Header: `blockset={br['blockset']}`, `palette={br['palette']}`, `spriteset={br['spriteset']}`",
-            f"- Blast radius: **{br['rooms_sharing_blockset_count']}** rooms share `{br['blockset']}` ({', '.join(br['dungeons_or_non_house_sharing_blockset'][:8]) or 'none'})",
-            f"- Off-limits/DMA warnings: `{br['off_limits_sheet_warnings'] or 'none'}`",
-        ]
+        lines += ["", f"## 3. Room {rm['room_id']} — {rm['name']}", ""]
+        if "error" in br:
+            lines.append(f"- Header unavailable. {br['error']}")
+        else:
+            lines += [
+                f"- Header: `blockset={br['blockset']}`, `palette={br['palette']}`, `spriteset={br['spriteset']}`",
+                f"- Blast radius: **{br['rooms_sharing_blockset_count']}** rooms share `{br['blockset']}` ({', '.join(br['dungeons_or_non_house_sharing_blockset'][:8]) or 'none'})",
+                f"- Off-limits/DMA warnings: `{br['off_limits_sheet_warnings'] or 'none'}`",
+            ]
         if rm["partition_png"]:
-            lines.append(f"- Partition PPU overlay PNG: `{rm['partition_png']}`")
+            lines.append(f"- Editor render with tile components: `{rm['partition_png']}`")
+        if rm.get("partition_evidence"):
+            lines.append(f"- Coverage: {rm['partition_evidence']}")
+        unseen = [key for key, observed in rm.get("observed", {}).items() if not observed]
+        if unseen:
+            lines.append(f"- Uninspected fields: {', '.join(unseen)}.")
+        if rm.get("render_graphics", {}).get("error"):
+            lines.append(f"- Render unavailable. {rm['render_graphics']['error']}")
+        elif rm.get("render_graphics"):
+            lines.append(f"- Rendered main blockset: `{rm['render_graphics'].get('main_blockset', 'unknown')}`. "
+                         "See the resolved graphics slots in the JSON.")
+        if "inspection" in rm:
+            props, palette, pots = rm["properties"], rm["shared_palette"], rm["pot_items"]
+            lines.append(f"- Header tags: `0x{props['tag1']:02X}` / `0x{props['tag2']:02X}`. "
+                         f"Palette set 0x{props['palette']:02X}: {palette.get('affected_room_count', 'unknown')} global-palette consumers.")
+            lines.append(f"- Relationships in JSON: {len(rm['objects'])} room object records, "
+                         f"{pots.get('item_count', 'unknown')} pot drops, stair resolution and direct entrances.")
+        else:
+            lines.append("- Detailed room relationships unavailable from the selected CLI.")
         if rm["partition_flags"]:
             lines.append("- **PARTITION GATE FLAGS:**")
             for f in rm["partition_flags"]:
@@ -1208,6 +1309,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--room", action="append", default=[], help="Dungeon/interior room ID in hex (repeatable, e.g. 0x0107)")
     ap.add_argument("--rom", type=Path, default=C.DEFAULT_PROJ_ROM, help="Source ROM path (never modified)")
     ap.add_argument("--z3ed", type=Path, help="Optional z3ed binary override")
+    ap.add_argument("--project-context", type=Path, help="Room graphics and label descriptor (.yaze); inferred for bundle ROMs")
+    ap.add_argument("--graphics-entrance", type=C.parse_hex_int, help="Entrance supplying graphics for room renders (e.g. 0x27)")
     ap.add_argument("--offline", action="store_true", help="Disable z3ed subprocesses and run pure-Python mode")
     ap.add_argument("--afs-root", type=Path, default=C.DEFAULT_AFS_ROOT, help="Oracle AFS root")
     ap.add_argument("--proposals-dir", action="append", type=Path, default=[], help="Extra design-proposals roots")
@@ -1223,13 +1326,15 @@ def main(argv: list[str] | None = None) -> int:
 
     ow_ids = [C.parse_hex_int(x) for x in args.ow]
     room_ids = [C.parse_hex_int(x) for x in args.room]
+    if any(rid < 0 or rid >= C.ROOM_COUNT for rid in room_ids):
+        ap.error(f"Room IDs must be between 0 and 0x{C.ROOM_COUNT - 1:03X}")
     prop_dirs = list(args.proposals_dir) + [
         C.REPO_ROOT / "Docs" / "Planning",
         C.REPO_ROOT.parent / "design-proposals",
         Path.home() / "src/hobby/oracle-of-secrets-scratch/design-proposals",
         args.afs_root / "scratchpad" / "handoffs",
     ]
-    z3ed_bin = C.find_z3ed_bin(args.z3ed, C.REPO_ROOT)
+    z3ed_bin = None if args.offline else C.find_z3ed_bin(args.z3ed, C.REPO_ROOT)
 
     pkt = build_preflight_packet(
         rom_path=args.rom,
@@ -1242,6 +1347,8 @@ def main(argv: list[str] | None = None) -> int:
         offline=args.offline,
         max_rare=args.max_rare,
         out_dir=args.out_dir,
+        project_context=args.project_context,
+        graphics_entrance=args.graphics_entrance,
     )
     md = render_markdown_packet(pkt)
 
@@ -1259,4 +1366,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    except (FileNotFoundError, ValueError) as exc:
+        sys.exit(str(exc))

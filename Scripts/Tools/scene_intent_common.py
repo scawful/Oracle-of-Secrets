@@ -708,13 +708,17 @@ def load_resource_labels(repo_root: Path = REPO_ROOT) -> dict[str, dict[str, str
 
 
 def find_z3ed_bin(explicit: str | Path | None = None, repo_root: Path = REPO_ROOT) -> Path | None:
-    """Resolve best available z3ed binary (explicit > OOS_Z3ED_BIN > locator > qualified > PATH)."""
-    candidates: list[Path] = []
-    if explicit:
-        candidates.append(Path(explicit).expanduser())
-    if os.environ.get("OOS_Z3ED_BIN"):
-        candidates.append(Path(os.environ["OOS_Z3ED_BIN"]).expanduser())
-    # Qualified bundles & built worktrees ordered newest mtime first so Wave 1B wins automatically.
+    """Use the requested tool or daily install before looking for development builds."""
+    requested = explicit or os.environ.get("OOS_Z3ED_BIN")
+    if requested:
+        binary = Path(requested).expanduser()
+        if not binary.is_file() or not os.access(binary, os.X_OK):
+            raise ValueError(f"Requested z3ed is not executable: {binary}")
+        return binary.resolve()
+    on_path = shutil.which("z3ed")
+    for binary in (Path.home() / ".local/bin/z3ed", Path(on_path) if on_path else None):
+        if binary and binary.is_file() and os.access(binary, os.X_OK):
+            return binary.resolve()
     discovered: list[Path] = []
     qual_dir = Path.home() / ".yaze" / "qualified"
     if qual_dir.is_dir():
@@ -723,7 +727,7 @@ def find_z3ed_bin(explicit: str | Path | None = None, repo_root: Path = REPO_ROO
         if wt_root.is_dir():
             discovered.extend(p for p in wt_root.glob("*/build*/**/z3ed") if p.is_file())
     discovered.sort(key=lambda p: p.stat().st_mtime, reverse=True)
-    candidates.extend(discovered)
+    candidates = discovered
     # Standard z3ed_locator.sh order fallback
     candidates.extend([
         repo_root.parent / "yaze/scripts/z3ed",
@@ -733,9 +737,6 @@ def find_z3ed_bin(explicit: str | Path | None = None, repo_root: Path = REPO_ROO
         Path.home() / ".local/yaze/bin/z3ed",
         Path.home() / ".local/yaze/z3ed",
     ])
-    on_path = shutil.which("z3ed")
-    if on_path:
-        candidates.append(Path(on_path))
     for c in candidates:
         if c.is_file() and os.access(c, os.X_OK):
             return c

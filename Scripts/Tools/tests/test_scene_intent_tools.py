@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+import hashlib
 from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 TOOLS_DIR = Path(__file__).resolve().parents[1]
 if str(TOOLS_DIR) not in sys.path:
@@ -39,6 +41,50 @@ def _encode_3bpp_tile8(px: tuple[int, ...]) -> bytes:
 
 
 class SceneIntentToolsTest(unittest.TestCase):
+    def test_relationships_use_the_requested_room_and_image(self):
+        body = b"room fixture"
+        inspection = {"schema_version": 1, "rom_body_sha256": hashlib.sha256(body).hexdigest(),
+                      "runtime_qualified": False}
+        fields = {"room_id": 0x99, "inspection": inspection, "objects": [], "properties": {},
+                  "direct_entrances": {"entrances": []}, "staircases": [], "staircase_resolution": {},
+                  "shared_palette": {}, "chest_mapping": {"status": "ok"},
+                  "pot_items": {"items": [{"liftable_slot": 1}]}}
+        options = dict(labels={}, ledger_map={}, ow_reports_by_id={}, staged_rom=Path("copy.sfc"),
+                       z3ed_bin=Path("z3ed"), z3ed_cmds={"dungeon-describe-room"}, relationships=True)
+        with patch.object(C, "run_z3ed_json", return_value=(fields, "")) as describe:
+            report = P.analyze_room(body, 0x99, **options)
+            self.assertEqual(report["pot_items"]["items"][0]["liftable_slot"], 1)
+            self.assertEqual(report["chest_mapping"], fields["chest_mapping"])
+            self.assertIn("--include-relationships", describe.call_args.args[1])
+            for image, rid in ((b"another ROM", 0x99), (body, 0x78)):
+                with self.assertRaisesRegex(ValueError, "identity mismatch"):
+                    P.analyze_room(image, rid, **options)
+            with self.assertRaisesRegex(ValueError, "project context mismatch"):
+                P.analyze_room(body, 0x99, project_context=Path("other.yaze"), **options)
+
+    def test_explicit_missing_z3ed_is_not_replaced_by_a_development_build(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with self.assertRaisesRegex(ValueError, "Requested z3ed"):
+                C.find_z3ed_bin(Path(tmpdir) / "absent")
+
+    def test_interior_without_direct_entrance_keeps_traversal_unqualified(self):
+        opts = dict(labels={}, ledger_map={}, ow_reports_by_id={}, staged_rom=None,
+                    z3ed_bin=None, z3ed_cmds=set())
+        room = P.analyze_room(b"", 0x87, **opts, injected_grid=[[0] * 64 for _ in range(64)],
+                              injected_entrances=[])
+        self.assertTrue(room["subroom_components"])
+        self.assertEqual(room["partition_flags"], [])
+        self.assertTrue(room["observed"]["direct_entrances"])
+        offline = P.analyze_room(b"", 0x87, **opts)
+        self.assertFalse(any(offline["observed"].values()))
+
+    def test_renderer_must_confirm_explicit_graphics_entrance(self):
+        with patch.object(P, "_render_room_partition_png", return_value=(None, {"graphics_entrance_id": "0x10"})):
+            with self.assertRaisesRegex(ValueError, "graphics entrance 0x27"):
+                P.analyze_room(b"", 0x87, labels={}, ledger_map={}, ow_reports_by_id={},
+                               staged_rom=Path("copy.sfc"), z3ed_bin=Path("z3ed"),
+                               z3ed_cmds={"dungeon-render"}, graphics_entrance=0x27)
+
     def test_room_partition_gate_detects_disconnected_subroom(self):
         # Model 64x64 grid: L-shaped Library West+NE + isolated SE Pot Room.
         grid = [[0x01 for _ in range(64)] for _ in range(64)]
@@ -220,7 +266,10 @@ class SceneIntentToolsTest(unittest.TestCase):
             self.assertEqual(len(pdocs), 1)
             self.assertIn("wayward-village01/PROPOSAL.md", pdocs[0]["path"])
 
-            br = P.compute_room_blast_radius(bytes(rom), 0x107, labels, {0xD7: {"status": "OFF-LIMITS", "reason": "follower DMA"}})
+            ledger = {0xD7: {"status": "OFF-LIMITS", "reason": "follower DMA"}}
+            unbound = P.compute_room_blast_radius(bytes(rom), 0x107, labels, ledger)
+            self.assertEqual(unbound["main_blockset_sheets"], [])
+            br = P.compute_room_blast_radius(bytes(rom), 0x107, labels, ledger, main_blockset=3)
             self.assertEqual(br["blockset"], "0x03")
             self.assertGreaterEqual(br["rooms_sharing_blockset_count"], 3)
             self.assertTrue(any("0xD7" in w for w in br["off_limits_sheet_warnings"]))
