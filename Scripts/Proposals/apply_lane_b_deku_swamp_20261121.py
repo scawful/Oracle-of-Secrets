@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Lane B Staged Proposal: Deku Swamp BG Polish (OW $2E/$2F + SW $A8/$A9) & MM Deku Cast Staging.
+"""Lane B Staged Proposal: Special OW Deku Village Polish (SW $A8/$A9) & MM Deku/River Zora Cast.
 
 STRICTLY DRY-RUN / ISOLATED STAGING ONLY:
   - NEVER writes live ~/Zelda/Projects/.../*.yazeproj or Roms/!
   - Only writes inside an explicit isolated `--work-dir` copy (and supports `--mode revert`).
+  - Existing Tail Palace maps (OW $2E / OW $2F) remain 100% untouched.
 
 Technical Contract:
   - Target graphics: Private Sheet $2B (area_graphics=$40, slot 4 -> global Tile8 $100..$13F),
-    exclusively loaded by OW $2E, OW $2F, SW $A8, SW $A9 (zero impact anywhere else).
+    verified free across all 4 sharing maps (OW $2E/$2F + SW $A8/$A9) with zero writes to $2E/$2F.
   - Packs 11 verified-free, pixel-blank Tile8 slots in Sheet $2B whose native
     OverworldTileTypes already match their semantics (0 edits to PC_TILETYPE):
       * $0A (tt=$00 walkable): Carved Mossy Stepping Flagstone ($09DD, Pal 3 HI)
@@ -19,14 +20,11 @@ Technical Contract:
   - Compresses modified Sheet $2B with lz2 into verified-empty Bank $62
     (PC $310000..$317FFF, SNES $E2:8000+) and updates both legacy + ZSOW sheet pointer tables.
   - Allocates 6 globally unused, unpinned Tile16 IDs ($09D9-$09DE).
-  - Applies curated, walkability-verified scenic placements on OW $2E, OW $2F, and SW $A8/$A9,
-    plus staged MM Deku King ($A0) & Animated River Zora ($34) placements queued for z3ed:
+  - Applies curated, walkability-verified scenic placements strictly on SW $A8/$A9,
+    plus staged Special OW Deku Village MM Deku King ($A0) & River Zora ($34) placements:
       * SW $A9 (41, 17) -> $A0 MM Deku King (Sub $03 via MMDeku_OwSubtypeTable)
       * SW $A8 (28, 17) -> $34 River Zora Coral-Teal Walker (Sub $00 via MMDeku_ZoraOwTable)
-      * OW $2E (30, 28) -> $34 River Zora Swamp Jade Swimmer (Sub $03 in deep water)
-      * OW $2E (27, 26) -> $34 River Zora Swamp Jade Walker (Sub $02 on riverbank)
-      * OW $2F ( 1, 29) -> $34 River Zora Cobalt River Swimmer (Sub $05 in deep water)
-      * OW $2F ( 4, 26) -> $34 River Zora Cobalt River Walker (Sub $04 on eastern bank)
+      * SW $A8 (26, 12) -> $34 River Zora Coral-Teal Swimmer (Sub $01 in lagoon)
 """
 from __future__ import annotations
 
@@ -64,7 +62,8 @@ BANK62_PC_START = 0x310000
 BANK62_PC_END = 0x318000
 SHEET_2B_ID = 0x2B
 NEW_TILE16_IDS = (0x09D9, 0x09DA, 0x09DB, 0x09DC, 0x09DD, 0x09DE)
-TARGET_MAPS = (0x2E, 0x2F, 0xA8, 0xA9)
+TARGET_MAPS = (0xA8, 0xA9)
+SHEET_2B_SHARED_MAPS = (0x2E, 0x2F, 0xA8, 0xA9)
 
 # Verified free & pixel-blank local chars inside Sheet $2B (global Tile8 = $100 + c)
 # paired with their existing OverworldTileTypes byte (0 PC_TILETYPE mutations!).
@@ -411,38 +410,13 @@ def _curate_placements(ctx: cos.OverworldContext) -> tuple[list[tuple[int, int, 
     ):
         queue_if_expected(0xA8, lx, ly, {0x034, 0xAA3, 0xAAD}, tid)
 
-    # --- B. OW $2F (Tail Palace Exterior & Princess Court) ---
-    # Frame Tail Palace grand entrance plaza safely outside (18..22, 8..13) warp/stairway:
-    for lx, ly, tid in (
-        (15, 13, 0x09D9), (15, 14, 0x09DA),
-        (25, 13, 0x09D9), (25, 14, 0x09DA),
-        (27, 10, 0x09DB), (28, 12, 0x09DE), (27, 14, 0x09DD),
-        (19, 14, 0x09DD), (21, 14, 0x09DD),
-        # Princess SW sanctuary around (8, 21)
-        (6, 19, 0x09DD), (11, 19, 0x09DD), (6, 25, 0x09DE), (11, 24, 0x09DD),
-        (8, 23, 0x09DD),
-    ):
-        queue_if_expected(0x2F, lx, ly, {0xAA3, 0xAAD}, tid)
-
-    # --- C. OW $2E (Western Butler Swamp Approach) ---
-    # Strictly dry tan banks (0x152) and Butler bridge stone landing (0xAA3) — never pond water (0xA6A)!
-    for lx, ly, tid in (
-        (26, 22, 0x09DD), (27, 23, 0x09DD), (26, 24, 0x09DD),
-        (24, 15, 0x09DE), (28, 10, 0x09DB),
-        (28, 4, 0x09DB), (4, 4, 0x09DE), (16, 4, 0x09DB),
-        (4, 16, 0x09DB), (12, 23, 0x09DE),
-    ):
-        queue_if_expected(0x2E, lx, ly, {0xAA3, 0x152, 0x034}, tid)
-
-    # --- D. Staged MM Deku King ($A0) + Animated River Zora ($34) Sprites ---
+    # Tail Palace maps (OW $2E / OW $2F) remain 100% untouched.
+    # --- B. Staged Special OW Deku Village ($A8/$A9) MM Deku King ($A0) + River Zora ($34) ---
     # z3ed overworld-add-sprite expects parent-area coordinates (0..63 on Wide SW $A8)!
     sprite_ops = [
         {"action": "add", "screen": 0xA8, "x": 41, "y": 17, "sid": 0xA0, "phases": (1, 2), "label": "MM Deku King (SW $A8/A9 41,17)"},
         {"action": "add", "screen": 0xA8, "x": 28, "y": 17, "sid": 0x34, "phases": (1, 2), "label": "River Zora Coral-Teal Walker (SW $A8 28,17)"},
-        {"action": "add", "screen": 0x2E, "x": 30, "y": 28, "sid": 0x34, "phases": (1, 2), "label": "River Zora Swamp Jade Swimmer (OW $2E 30,28 water)"},
-        {"action": "add", "screen": 0x2E, "x": 27, "y": 26, "sid": 0x34, "phases": (1, 2), "label": "River Zora Swamp Jade Walker (OW $2E 27,26 bank)"},
-        {"action": "add", "screen": 0x2F, "x":  1, "y": 29, "sid": 0x34, "phases": (1, 2), "label": "River Zora Cobalt Swimmer (OW $2F 1,29 water)"},
-        {"action": "add", "screen": 0x2F, "x":  4, "y": 26, "sid": 0x34, "phases": (1, 2), "label": "River Zora Cobalt Walker (OW $2F 4,26 bank)"},
+        {"action": "add", "screen": 0xA8, "x": 26, "y": 12, "sid": 0x34, "phases": (1, 2), "label": "River Zora Coral-Teal Lagoon Swimmer (SW $A8 26,12)"},
     ]
     return tile_writes, sprite_ops
 
@@ -490,7 +464,7 @@ def run_proposal(
 
     ctx = cos.OverworldContext(bytes(src_bytes), ROOT)
     used_chrs_in_4 = set()
-    for m in TARGET_MAPS:
+    for m in SHEET_2B_SHARED_MAPS:
         for row in ctx.screen_grid(m):
             for tid in row:
                 for q in ctx.tile16_words(m, tid):
@@ -838,7 +812,7 @@ def run_proposal(
     if render_dir is not None:
         render_dir.mkdir(parents=True, exist_ok=True)
         rendered: list[str] = []
-        for m in (0x2E, 0x2F, 0xA8):
+        for m in (0xA8,):
             out_png = render_dir / f"map_{m:02X}_polished.png"
             subprocess.run(
                 [

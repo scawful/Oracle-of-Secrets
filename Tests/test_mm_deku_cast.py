@@ -13,9 +13,9 @@ Verifies:
      never redirected to Slot 1 or `MmDeku_VramState`).
   5. Overworld Subtype Resolution (`MMDekuCast_ResolveOwSubtype_Long` & `RiverZora_Prep_Long`):
      - `$A0` King court coords: live `SW $A8 (15,15)->3`, staged `SW $A9 (41,17)->3` (Wide 64x32 `$03FF` X)
-     - `$34` River Zora water/shore coords: `SW $A8 (28,17)->0`, `OW $2E (30,28)->3`,
-       `OW $2E (27,26)->2`, `OW $2F (1,29)->5`, `OW $2F (4,26)->4`
-     - Leaves indoors (`$1B=1`) and explicit non-zero `SprSubtype` untouched.
+     - `$34` River Zora Special OW village coords (`SW $A8` exclusive, `OW $2E/$2F` untouched):
+       `SW $A8 (28,17)->0` Coral-Teal Walker, `SW $A8 (26,12)->1` Coral-Teal Swimmer
+     - Leaves indoors (`$1B=1`), `OW $2E/$2F`, and explicit non-zero `SprSubtype` untouched.
   6. 8-Stage Slot-1 (`$5400-$57FF`) NMI Streamer (`MmDeku_NmiUpload`):
      - Transfers exact 2048 bytes (`8 x 256 B`) matching `mm_deku_cast.4bpp`
      - Zero writes at or above VRAM `$5800` (Deku Flower `$77` & Deku Baba `$86` untouched)
@@ -642,15 +642,14 @@ class TestMmDekuCast(unittest.TestCase):
                 finally:
                     h.close()
 
-        # 2. River Zora ($34) Overworld water/shore subtype & clan preset selector
+        # 2. River Zora ($34) Special OW Deku Village ($A8/$A9) selector (OW $2E/$2F untouched)
         zora_cases = (
             (0xA8, 0, 28 * 16, 2832, 0, 0),            # SW $A8 Coral-Teal Walker
-            (0x2E, 0, 3072 + 30 * 16, 2560 + 28 * 16, 0, 3),  # OW $2E Jade Swimmer
-            (0x2E, 0, 3072 + 27 * 16, 2560 + 26 * 16, 0, 2),  # OW $2E Jade Walker
-            (0x2F, 0, 3584 +  1 * 16, 2560 + 29 * 16, 0, 5),  # OW $2F Cobalt Swimmer
-            (0x2F, 0, 3584 +  4 * 16, 2560 + 26 * 16, 0, 4),  # OW $2F Cobalt Walker
-            (0x2E, 1, 3072 + 30 * 16, 2560 + 28 * 16, 0, 0),  # Indoors stays 0
-            (0x2E, 0, 3072 + 30 * 16, 2560 + 28 * 16, 1, 1),  # Explicit subtype preserved
+            (0xA8, 0, 26 * 16, 2752, 0, 1),            # SW $A8 Coral-Teal Lagoon Swimmer
+            (0x2E, 0, 3072 + 30 * 16, 2560 + 28 * 16, 0, 0),  # OW $2E left untouched -> default 0
+            (0x2F, 0, 3584 +  1 * 16, 2560 + 29 * 16, 0, 0),  # OW $2F left untouched -> default 0
+            (0xA8, 1, 26 * 16, 2752, 0, 0),            # Indoors stays 0
+            (0xA8, 0, 28 * 16, 2832, 2, 2),            # Explicit subtype preserved
         )
         for area, ind, wx, wy, start_sub, exp_sub in zora_cases:
             with self.subTest(actor="river_zora", area=hex(area), ind=ind, wx=wx, wy=wy):

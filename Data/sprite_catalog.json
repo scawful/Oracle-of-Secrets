@@ -805,7 +805,7 @@
           "display_label": "River Zora (Coral-Teal Walk)",
           "subtype_const": "!Sub_RiverZora_Walk",
           "notes": "Animated River Zora NPC land walker/speaker (4-way Walk + Mouth-Open Talk; Coral-Teal SP-6 Preset 0)",
-          "placement_notes": "Standalone ID $34 (0 OW/0 UW vanilla); Bank $65; Slot 1 $5400-$57FF; Coral-Teal unified SP-6 (Deku King compatible); auto-swims on water tiles"
+          "placement_notes": "Standalone ID $34 (0 OW/0 UW vanilla); Bank $65; Slot 1 $5400-$57FF; Coral-Teal unified SP-6 (Deku King compatible); Special OW SW $A8/$A9 village scope (OW $2E/$2F untouched)"
         },
         {
           "name": "Sprite_RiverZora",

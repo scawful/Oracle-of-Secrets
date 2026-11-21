@@ -1066,13 +1066,10 @@ MMDeku_OwSubtypeTable:
   db $A8, 41, 17, $03 ; Staged SW $A9 royal shrine court -> MM Deku King
   db $FF
 
-; Auto-remap staged OW River Zora ($34) water/shore coordinates (AreaIndex, tx, ty, subtype):
+; Auto-remap staged Special OW Deku Village ($A8/$A9) River Zora ($34) coords:
 MMDeku_ZoraOwTable:
   db $A8, 28, 17, $00 ; Staged SW $A8 court plaza -> River Zora Coral-Teal Walker (Unified SP-6)
-  db $2E, 30, 28, $03 ; Staged OW $2E swamp river canal -> River Zora Swamp Jade Swimmer
-  db $2E, 27, 26, $02 ; Staged OW $2E swamp riverbank -> River Zora Swamp Jade Walker
-  db $2F,  1, 29, $05 ; Staged OW $2F river basin -> River Zora Cobalt River Swimmer
-  db $2F,  4, 26, $04 ; Staged OW $2F eastern bank -> River Zora Cobalt River Walker
+  db $A8, 26, 12, $01 ; Staged SW $A8 north lagoon -> River Zora Coral-Teal Swimmer (Unified SP-6)
   db $FF
 
 MmDeku_GfxStart:
