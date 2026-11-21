@@ -14,6 +14,12 @@ DUNGEONS_ASM = ROOT / "Dungeons" / "dungeons.asm"
 DUNGEONS_JSON = ROOT / "Docs" / "Dev" / "Planning" / "dungeons.json"
 ROOM_LIMIT = 0x110
 OWNERS = {"D4", "D5", "D6"}
+# D5 Glacia Timber Estate rooms use custom MC frozen-timber door arches & pilasters
+# (style $82 in Dungeons/abyss_gbc_interiors.asm); enabling stone stalagmite
+# door_surrounds ($009F32) on them smashes Slot 5 timber ornaments & slices 0x003A gargoyles.
+GLACIA_ESTATE_TIMBER_ROOMS = frozenset(
+    {0x0AC, 0x0AD, 0x0BB, 0x0BC, 0x0BD, 0x0CB, 0x0CC, 0x0DB}
+)
 
 
 def _owners() -> dict[int, set[str]]:
@@ -67,9 +73,11 @@ class DoorSurroundPolicyTest(unittest.TestCase):
             room
             for room, own in owners.items()
             if own <= OWNERS and len(own) == 1 and room < ROOM_LIMIT
-        }
+        } - GLACIA_ESTATE_TIMBER_ROOMS
         got = {i for i, byte in enumerate(enabled) if byte}
         self.assertEqual(got, expected)
+        for estate_room in sorted(GLACIA_ESTATE_TIMBER_ROOMS):
+            self.assertNotIn(estate_room, got)
         self.assertIn(0x10B, got)  # D4 dam entrance
         self.assertNotIn(0x00, got)
         self.assertNotIn(0x012, got)

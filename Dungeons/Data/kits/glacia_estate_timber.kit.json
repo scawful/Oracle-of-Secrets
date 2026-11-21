@@ -41,7 +41,7 @@
     "1A7",
     "1A8"
    ],
-   "decoded_sha256": "ce014b56be8abc5139534bbd919fad4bbafc151b21cfb593f51852c6e8747f1e"
+   "decoded_sha256": "591aaa4ccd6e2e06bf5c0bda0ce86bdb51ba5ceac189d4bbab92e6e090fc7b50"
   }
  ],
  "char_map": {
@@ -123,7 +123,45 @@
   "id": "0x26",
   "copy_of": "0x08",
   "copy_offset": "0x02D0",
-  "splices": []
+  "splices": [
+   {
+    "first": 0,
+    "words": [
+     "$30E5",
+     "$4D6A",
+     "$55AC",
+     "$5DEE",
+     "$6AB3",
+     "$7B58",
+     "$7FFF"
+    ]
+   },
+   {
+    "first": 8,
+    "words": [
+     "$30E5",
+     "$4D6A",
+     "$55AC",
+     "$5DEE",
+     "$6AB3",
+     "$7B58",
+     "$7FFF"
+    ]
+   },
+   {
+    "first": 53,
+    "words": [
+     "$30E5"
+    ]
+   },
+   {
+    "first": 85,
+    "words": [
+     "$5DEE",
+     "$7B58"
+    ]
+   }
+  ]
  },
  "classes": [
   "061",

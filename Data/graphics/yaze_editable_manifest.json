@@ -6517,6 +6517,117 @@
         "dma_budget": "2x 3BPP staged dungeon template pages (indices 0..7 only)",
         "strict_gutters": true
       }
+    },
+    {
+      "id": "glacia_estate_timber",
+      "category": "dungeon_kits",
+      "label": "D5 Glacia Estate \u2014 MC Frozen-Timber Walls, Doors & House Pilasters Kit (5p 3BPP)",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/glacia_estate_timber/glacia_estate_timber_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/glacia_estate_timber/glacia_estate_timber_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/glacia_estate_timber/glacia_estate_timber_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/glacia_estate_timber/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/glacia_estate_timber/doors_row2.pal"
+      },
+      "generator_script": "Scripts/Generate/stage_wall_kit.py",
+      "sync_command": "python3 Scripts/Generate/stage_wall_kit.py sync glacia_estate_timber",
+      "palette_spec": {
+        "primary": "glacia_estate_walls_row5",
+        "bgr555_words": [
+          0,
+          12517,
+          19818,
+          21932,
+          24046,
+          27315,
+          31576,
+          32767,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            12517,
+            19818,
+            21932,
+            24046,
+            27315,
+            31576,
+            32767,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "Glacia Estate Row 5 HI Frozen-Timber Walls + Row 2 Frozen-Timber Doors & Pilasters (3BPP indices 0-7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 160,
+        "compiled_bytes": 10240,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 3 \u2014 Frozen-Timber Straight Walls & Beams ($0C0-$0FF)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 6 \u2014 Outer/Inner Corners & 45-Deg Diagonals ($180-$1BF)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "doors",
+            "label": "Slot 0 \u2014 MC Timber Doors, Shutters & Keyholes ($000-$03F)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "doors",
+            "label": "Slot 2 \u2014 MC Timber Arches & Bombable Planks ($080-$0BF)"
+          },
+          {
+            "offset": 8192,
+            "hex": "0x2000",
+            "palette": "doors",
+            "label": "Slot 5 \u2014 Timber Pilasters & Preserved Gargoyles ($140-$17F)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 10240,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "5x 3BPP LZ2 dungeon sheets (indices 0..7 only)",
+        "strict_gutters": true
+      }
     }
   ]
 }

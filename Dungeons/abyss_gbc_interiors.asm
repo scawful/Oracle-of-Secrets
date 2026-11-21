@@ -58,17 +58,18 @@ org $5A8000
 ; Exit: same widths, X preserved, $C8-$CA replaced when the room style maps it.
 AbyssGbc_RemapBg:
 {
-  LDA.l $7E001B : BEQ .early_done
-  LDA.l $7EF3CA : CMP.b #$40 : BEQ .abyss
-  ; Light-World D5 Glacia Caves (11 rooms $9E-$DD, style $81):
-  ; Minish Cap 6-tile pale marble doors & surrounds (Slot 0 $61, Slot 2 $14, Slot 5 $27)
-  ; plus sleek 3-frame glossy crystal ice floor (Anim Sheet $5D -> VRAM $1BA-$1BD).
-  ; D5 Timber Estate ($AC-$DB) stays $00 (100% isolated).
-  LDA.l $7E00A1 : BNE .early_done
-  LDA.l $7E00A0 : SEC : SBC.b #$9E : CMP.b #$40 : BCS .early_done
+  LDA.l $7E001B : BNE + : RTL : +
+  LDA.l $7EF3CA : CMP.b #$40 : BNE + : JMP .abyss : +
+  ; Light-World D5 Glacia Caves ($81) and Glacia Estate House ($82):
+  ;   $81: MC pale marble doors & surrounds (Slot 0 $61, Slot 2 $14, Slot 5 $27) + Anim $5D ice floor.
+  ;   $82: MC frozen-timber doors, bombable planks & house pilasters (Slot 0/2/5); $5D stays vanilla.
+  LDA.l $7E00A1 : BEQ + : RTL : +
+  LDA.l $7E00A0 : SEC : SBC.b #$9E : CMP.b #$40 : BCC + : RTL : +
   PHX
   REP #$20 : AND.w #$00FF : TAX : SEP #$20
-  LDA.l GlaciaCave_RoomStyle,X : BEQ .pop_early
+  LDA.l GlaciaCave_RoomStyle,X : BNE + : JMP .pop_early : +
+  CMP.b #$82 : BNE + : JMP .estate : +
+  CMP.b #$81 : BEQ + : JMP .pop_early : +
   LDA 1,S                       ; sheet ID (low byte of the pushed X)
   CMP.b #$61 : BEQ .glacia_s0
   CMP.b #$14 : BEQ .glacia_s2
@@ -96,10 +97,31 @@ AbyssGbc_RemapBg:
   LDA.w #GlaciaCave_Slot0_61 : STA.b $C8
   SEP #$20
   LDA.b #GlaciaCave_Slot0_61>>16 : STA.b $CA
+  BRA .pop_early
+.estate
+  LDA 1,S                       ; sheet ID (low byte of the pushed X)
+  CMP.b #$61 : BEQ .estate_s0
+  CMP.b #$14 : BEQ .estate_s2
+  CMP.b #$27 : BNE .pop_early
+  REP #$20
+  LDA.w #GlaciaEstate_Slot5_27 : STA.b $C8
+  SEP #$20
+  LDA.b #GlaciaEstate_Slot5_27>>16 : STA.b $CA
+  BRA .pop_early
+.estate_s2
+  REP #$20
+  LDA.w #GlaciaEstate_Slot2_14 : STA.b $C8
+  SEP #$20
+  LDA.b #GlaciaEstate_Slot2_14>>16 : STA.b $CA
+  BRA .pop_early
+.estate_s0
+  REP #$20
+  LDA.w #GlaciaEstate_Slot0_61 : STA.b $C8
+  SEP #$20
+  LDA.b #GlaciaEstate_Slot0_61>>16 : STA.b $CA
 .pop_early
   SEP #$20
   PLX
-.early_done
   RTL
 .abyss
   PHX
@@ -181,9 +203,10 @@ AbyssGbc_PalWrap:
 }
 
 ; Exit: A (8-bit) = style of room $A0 under the same gate as AbyssGbc_RemapBg:
-;   $00     = vanilla art (incl. D5 Glacia Timber Estate)
+;   $00     = vanilla art
 ;   $01-$7F = Eon Abyss GBC style (sheets + palette)
-;   $81     = Light-World D5 Glacia Caves (sheet-only: Slot 0/2/5, WallSel Pal $24)
+;   $81     = Light-World D5 Glacia Caves (Slot 0/2/5 + Anim $5D, WallSel Pal $24)
+;   $82     = Light-World D5 Glacia Estate House (Slot 0/2/5, WallSel Pal $26)
 ; Entry M=8, X=8. Clobbers X.
 AbyssGbc_GetStyle:
 {
@@ -208,12 +231,12 @@ AbyssGbc_GetStyle:
   RTS
 }
 
-; 64-byte style table for rooms $009E-$00DD ($81 = D5 Glacia Caves, $00 = Estate/other).
+; 64-byte style table for rooms $009E-$00DD ($81 = Glacia Caves, $82 = Glacia Estate, $00 = other).
 GlaciaCave_RoomStyle:
-  db $81, $81, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $9E-$AD ($9E,$9F)
-  db $81, $81, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $AE-$BD ($AE,$AF)
-  db $81, $81, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $81 ; $BE-$CD ($BE,$BF,$CD)
-  db $81, $81, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $81, $81 ; $CE-$DD ($CE,$CF,$DC,$DD)
+  db $81, $81, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $82 ; $9E-$AD ($9E,$9F cave; $AC,$AD estate)
+  db $81, $81, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $82, $82 ; $AE-$BD ($AE,$AF cave; $BB-$BD estate)
+  db $81, $81, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $82, $81 ; $BE-$CD ($BE,$BF,$CD cave; $CB,$CC estate)
+  db $81, $81, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $81, $81 ; $CE-$DD ($CE,$CF,$DC,$DD cave; $DB estate)
 
 ; Replaces REP #$30 : LDA.w #$2000 : STA.w VMADDR at $00E219. Every full BG
 ; sheet load passes here, so the recorded style always matches VRAM.
@@ -280,5 +303,12 @@ GlaciaCave_Slot2_14: incbin "Dungeons/Data/mc_kits/glacia_droplets_cave/glacia_d
 GlaciaCave_Slot5_27: incbin "Dungeons/Data/mc_kits/glacia_droplets_cave/glacia_droplets_cave.slot5.lz2"
 GlaciaCave_Anim_5D:  incbin "Dungeons/Data/mc_kits/glacia_droplets_cave/glacia_droplets_cave.anim5d.lz2"
 assert pc() <= $5C0000, "Glacia Cave door/ice sheets bank $5B overrun"
+
+; Light-World D5 Glacia Estate House Minish Cap frozen-timber doors & pilasters (Bank $45 free space).
+org $45C000
+GlaciaEstate_Slot0_61: incbin "Dungeons/Data/mc_kits/glacia_estate_timber/glacia_estate_timber.slot0.lz2"
+GlaciaEstate_Slot2_14: incbin "Dungeons/Data/mc_kits/glacia_estate_timber/glacia_estate_timber.slot2.lz2"
+GlaciaEstate_Slot5_27: incbin "Dungeons/Data/mc_kits/glacia_estate_timber/glacia_estate_timber.slot5.lz2"
+assert pc() <= $45F000, "Glacia Estate door/pilaster sheets bank $45 overrun"
 
 pullpc

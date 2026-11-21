@@ -920,9 +920,22 @@ def extract_glacia_droplets(spec: dict, rom_path: Path):
     verify_slot5_no_black_holes(slot5)
 
     # Write door + animated crystal ice stream .txt + .lz2 under Dungeons/Data/mc_kits/<theme>/
+    stream_pairs = [("slot0", slot0), ("slot2", slot2), ("slot5", slot5), ("anim5d", anim5d)]
+    _save_mc_outputs(spec, ramps, slot3, slot6, stream_pairs)
+
+
+def _save_mc_outputs(
+    spec: dict,
+    ramps: dict[str, list[tuple[int, int, int]]],
+    slot3: list[list[list[int]]],
+    slot6: list[list[list[int]]],
+    stream_pairs: list[tuple[str, list[list[list[int]]]]],
+) -> None:
+    """Write .mc_kits streams (.txt/.lz2), Yaze-editable PNGs, and companion .pal files."""
     stream_dir = REPO / spec["stream_dir"]
     stream_dir.mkdir(parents=True, exist_ok=True)
-    for nm, tiles in [("slot0", slot0), ("slot2", slot2), ("slot5", slot5), ("anim5d", anim5d)]:
+    stream_map = dict(stream_pairs)
+    for nm, tiles in stream_pairs:
         txt_p = stream_dir / f"{spec['id']}.{nm}.txt"
         lz2_p = stream_dir / f"{spec['id']}.{nm}.lz2"
         txt_p.write_text(tiles_to_txt(tiles))
@@ -930,16 +943,18 @@ def extract_glacia_droplets(spec: dict, rom_path: Path):
         lz2_p.write_bytes(lz2_bytes)
         print(f"[OK] {lz2_p.name}: {len(lz2_bytes)} B LZ2")
 
-    # Export 6 Yaze/Aseprite-editable indexed PNGs (+ 8px bottom swatch strip) + .pal!
     edit_dir = REPO / spec["editable_dir"]
     edit_dir.mkdir(parents=True, exist_ok=True)
     export_editable_png(slot3, ramps["Row5_HI"], edit_dir / "slot3_walls_editable.png")
     export_editable_png(slot6, ramps["Row5_HI"], edit_dir / "slot6_walls_editable.png")
-    export_editable_png(slot0, ramps["Row2_HI"], edit_dir / "slot0_doors_editable.png")
-    export_editable_png(slot2, ramps["Row2_HI"], edit_dir / "slot2_doors_editable.png")
-    export_editable_png(slot5, ramps["Row2_LO"], edit_dir / "slot5_surrounds_editable.png")
-    export_editable_png(anim5d, ramps["Row7_LO"], edit_dir / "anim5d_ice_editable.png")
-    for pname, rkey in [("walls_row5.pal", "Row5_HI"), ("doors_row2.pal", "Row2_HI"), ("ice_row7.pal", "Row7_LO")]:
+    export_editable_png(stream_map["slot0"], ramps["Row2_HI"], edit_dir / "slot0_doors_editable.png")
+    export_editable_png(stream_map["slot2"], ramps["Row2_HI"], edit_dir / "slot2_doors_editable.png")
+    export_editable_png(stream_map["slot5"], ramps["Row2_LO"], edit_dir / "slot5_surrounds_editable.png")
+    pal_targets = [("walls_row5.pal", "Row5_HI"), ("doors_row2.pal", "Row2_HI")]
+    if "anim5d" in stream_map and "Row7_LO" in ramps:
+        export_editable_png(stream_map["anim5d"], ramps["Row7_LO"], edit_dir / "anim5d_ice_editable.png")
+        pal_targets.append(("ice_row7.pal", "Row7_LO"))
+    for pname, rkey in pal_targets:
         pal_words = [0] + [parse_word(w) for sp in spec["palette_splices"] if
                            (sp["first"] == 53 and rkey == "Row5_HI")
                            or (sp["first"] == 8 and rkey == "Row2_HI")
@@ -947,7 +962,224 @@ def extract_glacia_droplets(spec: dict, rom_path: Path):
                            for w in sp["words"]]
         pal_words += [0] * (16 - len(pal_words))
         (edit_dir / pname).write_bytes(struct.pack("<16H", *pal_words[:16]))
-    print(f"[OK] Exported 6 Yaze-editable indexed PNGs + 3 .pal files to {edit_dir}")
+    print(f"[OK] Exported {2 + len(stream_pairs)} Yaze-editable indexed PNGs + {len(pal_targets)} .pal files to {edit_dir}")
+
+
+def _map_rgb_tile(patch: Image.Image, rgb_map: dict[tuple[int, int, int], int], fallback_ramp: list[tuple[int, int, int]]) -> list[list[int]]:
+    """Map literal donor 8x8 RGB tile via exact RGB->index lookup with fallback ramp."""
+    px = patch.convert("RGB")
+    g = [[1] * 8 for _ in range(8)]
+    for y in range(8):
+        for x in range(8):
+            c = px.getpixel((x, y))
+            if c in rgb_map:
+                g[y][x] = rgb_map[c]
+            else:
+                r, gr, b = c
+                best_i = 1
+                best_d = 10**12
+                for idx, (rr, gg, bb) in enumerate(fallback_ramp, start=1):
+                    d = (r - rr) ** 2 * 2 + (gr - gg) ** 2 * 4 + (b - bb) ** 2 * 3
+                    if d < best_d:
+                        best_d = d
+                        best_i = idx
+                g[y][x] = best_i
+    return g
+
+
+def _plank_for_row2(tile: list[list[int]]) -> list[list[int]]:
+    """Re-tone Slot-3 Estate wall plank indices (Row5 HI) cleanly into Row2 HI door/plank shades."""
+    lut = {0: 1, 1: 1, 2: 2, 3: 4, 4: 4, 5: 5, 6: 6, 7: 7}
+    return [[lut.get(v, 4) for v in row] for row in tile]
+
+
+def _overlay_bomb_crack(plank: list[list[int]], vanilla_crack: list[list[int]]) -> list[list[int]]:
+    """Preserve vanilla bomb-crack fissure contrast cleanly over an Estate timber plank tile."""
+    out = [row[:] for row in plank]
+    for y in range(8):
+        for x in range(8):
+            v = vanilla_crack[y][x]
+            if v <= 1:
+                out[y][x] = 1
+            elif v >= 5:
+                out[y][x] = 7
+    return out
+
+
+def extract_glacia_estate(spec: dict, rom_path: Path) -> None:
+    """Build Yaze-editable Minish Cap frozen-timber door + pilaster sheets for Glacia Estate ($82)."""
+    rom = rom_path.read_bytes()
+    ramps = build_palette_ramps(spec)
+    donors = {k: Image.open(v).convert("RGB") for k, v in spec["donors"].items()}
+
+    kit_path = REPO / "Dungeons/Data/kits" / f"{spec['target_kit']}.kit.json"
+    kit = json.loads(kit_path.read_text())
+    slot3_txt_path = REPO / "Dungeons/Data/kits" / kit["sheets"][0]["source"]
+    slot6_txt_path = REPO / "Dungeons/Data/kits" / kit["sheets"][1]["source"]
+    slot3 = txt_to_tiles(slot3_txt_path.read_text())
+    slot6 = txt_to_tiles(slot6_txt_path.read_text())
+
+    # Update Row 2 LOW/HIGH splices in glacia_estate_timber.kit.json while preserving Row 5 & Row 7 diagonal fixes!
+    by_first = {sp["first"]: sp for sp in kit["palette"]["splices"]}
+    for sp in spec["palette_splices"]:
+        if sp["first"] in (0, 8):
+            by_first[sp["first"]] = {"first": sp["first"], "words": sp["words"]}
+    kit["palette"]["splices"] = [by_first[k] for k in sorted(by_first)]
+    kit_path.write_text(json.dumps(kit, indent=1) + "\n")
+
+    slot0 = load_rom_sheet_3bpp(rom, parse_word(spec["base_door_sheets"]["slot0"]))
+    slot2 = load_rom_sheet_3bpp(rom, parse_word(spec["base_door_sheets"]["slot2"]))
+    slot5 = load_rom_sheet_3bpp(rom, parse_word(spec["base_door_sheets"]["slot5"]))
+    vanilla_s2 = [row[:] if isinstance(row[0], int) else [r[:] for r in row] for row in slot2]
+
+    # 1) Literal Minish Cap Link-house north beam frame (OMEGA PRODUCTIONS linkshouse.PNG rows 8..31)
+    lh_n = donors["linkshouse_north"]
+    wood_map = {
+        (8, 8, 40): 1,
+        (104, 40, 80): 2,
+        (120, 72, 24): 2,
+        (104, 112, 120): 2,
+        (144, 72, 88): 3,
+        (160, 160, 160): 3,
+        (168, 120, 64): 4,
+        (184, 104, 88): 4,
+        (208, 136, 104): 5,
+        (216, 144, 96): 5,
+        (232, 184, 128): 6,
+        (248, 192, 96): 6,
+        (248, 216, 160): 7,
+    }
+    door_ramp = ramps["Row2_HI"]
+    m_088 = _map_rgb_tile(lh_n.crop((0, 8, 8, 16)), wood_map, door_ramp)
+    m_089 = _map_rgb_tile(lh_n.crop((8, 8, 16, 16)), wood_map, door_ramp)
+    m_008 = _map_rgb_tile(lh_n.crop((0, 16, 8, 24)), wood_map, door_ramp)
+    m_018 = _map_rgb_tile(lh_n.crop((0, 24, 8, 32)), wood_map, door_ramp)
+
+    # Normal N/S (0x00), Fancy Exit (0x0A), Top/Bottom Shutter arches
+    slot2[0x08] = m_088  # $088
+    slot2[0x09] = m_089  # $089
+    slot0[0x08] = m_008  # $008
+    slot0[0x18] = m_018  # $018
+    slot2[0x02] = m_088  # $082 shared closed/key/shutter arch outer
+    slot2[0x03] = m_089  # $083 shared closed/key/shutter arch center
+
+    # N/S Key (0x1C) & Big Key (0x1E) using exact MC timber jambs + dark steel/silver lock panels
+    dl_lock = crop_iron_tiles(donors["md04"], 336, 128, 6, 4, preserve_bright_keyhole=True)
+    dbk_t = crop_iron_tiles(donors["md04"], 416, 160, 6, 4, preserve_bright_keyhole=True)
+    slot0[0x00] = m_008         # $000 MC timber jamb upper
+    slot0[0x10] = m_018         # $010 MC timber jamb lower
+    slot0[0x02] = dl_lock[1][2] # $002 keyhole upper
+    slot0[0x12] = dl_lock[2][2] # $012 keyhole lower
+    slot0[0x01] = dbk_t[1][2]   # $001 Big Key crest upper (Rm $00BB)
+    slot0[0x11] = dbk_t[2][2]   # $011 Big Key crest lower (Rm $00BB)
+
+    # N/S Shutter (0x18 / 0x12 / 0x36 / 0x38) — MC timber jambs + seamless horizontal iron slats
+    ns_t = crop_iron_tiles(donors["md04"], 400, 0, 4, 2, preserve_bright_keyhole=False)
+    slot0[0x24] = m_008  # $024
+    slot0[0x34] = m_018  # $034
+    slot0[0x25] = [ns_t[0][0][y][:2] + ns_t[0][1][y][2:] for y in range(8)]  # $025
+    slot0[0x35] = [ns_t[1][0][y][:2] + ns_t[1][1][y][2:] for y in range(8)]  # $035
+
+    # N/S Lower Normal (0x40) & One-Sided Shutter (0x44)
+    slot0[0x2C] = m_088  # $02C
+    slot0[0x2D] = m_089  # $02D
+    slot0[0x0D] = m_018  # $00D
+    slot2[0x30] = m_088  # $0B0
+    slot2[0x31] = m_089  # $0B1
+    slot0[0x0C] = m_018  # $00C
+
+    # 2) Rotated 90-deg CCW (exact transpose) W/E MC timber frames, keys & shutters
+    m_08a = _transpose_8x8(m_088)
+    m_08b = _transpose_8x8(m_089)
+    m_009 = _transpose_8x8(m_008)
+    m_00a = _transpose_8x8(m_018)
+    slot2[0x0A] = m_08a  # $08A
+    slot2[0x0B] = m_08b  # $08B
+    slot0[0x09] = m_009  # $009
+    slot0[0x0A] = m_00a  # $00A
+    slot2[0x04] = m_08a  # $084
+    slot2[0x05] = m_08b  # $085
+
+    dwl_lock = crop_iron_tiles(donors["md04"], 448, 80, 3, 6, preserve_bright_keyhole=True)
+    ew_shut = crop_iron_tiles(donors["ex24"], 24, 104, 3, 6, preserve_bright_keyhole=False)
+    slot0[0x03] = m_009          # $003 W/E key top jamb outer
+    slot0[0x04] = m_00a          # $004 W/E key top jamb inner
+    slot0[0x05] = dwl_lock[2][1] # $005 W/E lock plate
+    slot0[0x06] = dwl_lock[2][2] # $006 W/E keyhole
+    slot0[0x13] = dwl_lock[2][1] # $013
+    slot0[0x14] = dwl_lock[2][2] # $014
+
+    slot0[0x26] = m_009          # $026 W/E shutter top jamb outer
+    slot0[0x27] = m_00a          # $027 W/E shutter top jamb inner
+    slot0[0x36] = ew_shut[2][1]  # $036 W/E shutter vertical slat outer
+    slot0[0x37] = ew_shut[2][2]  # $037 W/E shutter vertical slat inner
+
+    slot0[0x3C] = m_08a          # $03C W/E lower normal
+    slot0[0x3D] = m_08b          # $03D
+    slot0[0x1D] = m_00a          # $01D
+    slot2[0x32] = m_08a          # $0B2 W/E one-sided shutter
+    slot2[0x33] = m_08b          # $0B3
+    slot0[0x1C] = m_00a          # $01C
+
+    # 3) Bombable Walls (0x2E) N/S (Rm $00BD) & W/E (Rm $00CC, Rm $00CB)
+    #    Built from glacia_estate_timber Slot-3 wall planks + preserved vanilla crack fissures!
+    #    Note: $0AC and $0AD remain 100% untouched vanilla wall floor trim!
+    t_c1_hv = _flip_8x8(_plank_for_row2(slot3[0x01]), fh=True, fv=True)
+    t_c1_v = _flip_8x8(_plank_for_row2(slot3[0x01]), fh=False, fv=True)
+    t_cb = _plank_for_row2(slot3[0x0B])
+    t_c8 = _plank_for_row2(slot3[0x08])
+    t_c7_hv = _flip_8x8(_plank_for_row2(slot3[0x07]), fh=True, fv=True)
+    t_ca_v = _flip_8x8(_plank_for_row2(slot3[0x0A]), fh=False, fv=True)
+
+    b_top0, b_top1 = t_c1_hv, t_c1_v
+    b_mid0, b_mid1 = t_cb, t_c8
+    b_bot0, b_bot1 = t_c7_hv, t_ca_v
+    c_8c = _overlay_bomb_crack(t_c8, vanilla_s2[0x0C])
+    c_8d = _overlay_bomb_crack(t_cb, vanilla_s2[0x0D])
+    c_8e = _overlay_bomb_crack(t_ca_v, vanilla_s2[0x0E])
+    c_8f = _overlay_bomb_crack(t_c7_hv, vanilla_s2[0x0F])
+
+    slot2[0x10] = b_top0; slot2[0x11] = b_top1  # $090/$091 N/S outer coping
+    slot2[0x16] = b_mid0; slot2[0x17] = b_mid1  # $096/$097 N/S flank plank
+    slot2[0x22] = b_bot0; slot2[0x23] = b_bot1  # $0A2/$0A3 N/S flank base
+    slot2[0x0C] = c_8c;   slot2[0x0D] = c_8d    # $08C/$08D N/S crack upper
+    slot2[0x0E] = c_8e;   slot2[0x0F] = c_8f    # $08E/$08F N/S crack lower
+
+    slot2[0x12] = _transpose_8x8(b_top0); slot2[0x13] = _transpose_8x8(b_top1)  # $092/$093 W/E outer
+    slot2[0x18] = _transpose_8x8(b_mid0); slot2[0x19] = _transpose_8x8(b_mid1)  # $098/$099 W/E flank mid
+    slot2[0x24] = _transpose_8x8(b_bot0); slot2[0x25] = _transpose_8x8(b_bot1)  # $0A4/$0A5 W/E flank inner
+    slot2[0x3C] = _transpose_8x8(c_8c);   slot2[0x3D] = _transpose_8x8(c_8d)    # $0BC/$0BD W/E crack top/mid
+    slot2[0x3E] = _transpose_8x8(c_8e);   slot2[0x3F] = _transpose_8x8(c_8f)    # $0BE/$0BF W/E crack inner
+
+    # 4) Slot 5 ($27 base): Convert jagged cyan stalagmites 0x00B6/B7/90/91 ($146-$169)
+    #    into symmetrical carved MC frozen-timber house pilasters while keeping gargoyles ($142-$163) intact!
+    pil_top_l = [row[:6] + [row[5], row[4]] for row in m_088]
+    pil_top_l[0] = [3] + [7] * 7
+    pil_top_l[1] = [4] + [6] * 7
+    pil_mid_l = [[1 if x == 0 else (3 if x >= 6 else row[x]) for x in range(6)] + [5, 4] for row in m_008]
+    pil_bot_l = [row[:6] + [4 if row[5] <= 2 else row[5], 4] for row in m_018]
+    pil_bot_l[7] = [1] * 8
+
+    pil_top_r = _flip_8x8(pil_top_l, fh=True)
+    pil_mid_r = _flip_8x8(pil_mid_l, fh=True)
+    pil_bot_r = _flip_8x8(pil_bot_l, fh=True)
+
+    # N/S pilasters ($146/$147 top, $166/$167 mid, $156/$157 lower — verified at $00:2678)
+    slot5[0x06] = pil_top_l; slot5[0x07] = pil_top_r  # $146/$147
+    slot5[0x26] = pil_mid_l; slot5[0x27] = pil_mid_r  # $166/$167
+    slot5[0x16] = pil_bot_l; slot5[0x17] = pil_bot_r  # $156/$157
+    # W/E horizontal pilasters ($148/$149 outer, $168/$169 mid, $158/$159 inner — verified at $00:2698)
+    slot5[0x08] = _transpose_8x8(pil_top_l); slot5[0x09] = _transpose_8x8(pil_top_r)  # $148/$149
+    slot5[0x28] = _transpose_8x8(pil_mid_l); slot5[0x29] = _transpose_8x8(pil_mid_r)  # $168/$169
+    slot5[0x18] = _transpose_8x8(pil_bot_l); slot5[0x19] = _transpose_8x8(pil_bot_r)  # $158/$159
+
+    # Keep $140/$150/$160/$170 & $141/$151/$161/$171 free of index-0 black holes (door_surrounds disabled in Estate)
+    slot5[0x00] = pil_bot_l; slot5[0x10] = pil_top_l; slot5[0x20] = pil_mid_l; slot5[0x30] = pil_bot_l
+    slot5[0x01] = _transpose_8x8(pil_bot_l); slot5[0x11] = _transpose_8x8(pil_top_l)
+    slot5[0x21] = _transpose_8x8(pil_mid_l); slot5[0x31] = _transpose_8x8(pil_bot_l)
+
+    verify_slot5_no_black_holes(slot5)
+    _save_mc_outputs(spec, ramps, slot3, slot6, [("slot0", slot0), ("slot2", slot2), ("slot5", slot5)])
 
 
 def repack_from_png(spec: dict) -> None:
@@ -959,12 +1191,12 @@ def repack_from_png(spec: dict) -> None:
     slot3_txt_path = REPO / "Dungeons/Data/kits" / kit["sheets"][0]["source"]
     slot6_txt_path = REPO / "Dungeons/Data/kits" / kit["sheets"][1]["source"]
 
+    has_anim5d = bool(spec.get("has_anim5d", True))
     slot3 = import_editable_png(edit_dir / "slot3_walls_editable.png")
     slot6 = import_editable_png(edit_dir / "slot6_walls_editable.png")
     slot0 = import_editable_png(edit_dir / "slot0_doors_editable.png")
     slot2 = import_editable_png(edit_dir / "slot2_doors_editable.png")
     slot5 = import_editable_png(edit_dir / "slot5_surrounds_editable.png")
-    anim5d = import_editable_png(edit_dir / "anim5d_ice_editable.png")
     verify_slot5_no_black_holes(slot5)
 
     slot3_txt_path.write_text(tiles_to_txt(slot3))
@@ -973,11 +1205,14 @@ def repack_from_png(spec: dict) -> None:
     kit["sheets"][1]["decoded_sha256"] = hashlib.sha256(tiles_to_3bpp_bytes(slot6)).hexdigest()
     kit_path.write_text(json.dumps(kit, indent=1) + "\n")
 
+    stream_pairs = [("slot0", slot0), ("slot2", slot2), ("slot5", slot5)]
+    if has_anim5d:
+        stream_pairs.append(("anim5d", import_editable_png(edit_dir / "anim5d_ice_editable.png")))
     stream_dir.mkdir(parents=True, exist_ok=True)
-    for nm, tiles in [("slot0", slot0), ("slot2", slot2), ("slot5", slot5), ("anim5d", anim5d)]:
+    for nm, tiles in stream_pairs:
         (stream_dir / f"{spec['id']}.{nm}.txt").write_text(tiles_to_txt(tiles))
         (stream_dir / f"{spec['id']}.{nm}.lz2").write_bytes(lz2_mod.compress(tiles_to_3bpp_bytes(tiles)))
-    print(f"[OK] Repacked all 6 editable PNGs for {spec['id']}")
+    print(f"[OK] Repacked all {2 + len(stream_pairs)} editable PNGs for {spec['id']}")
 
 
 def check_sync(spec: dict) -> int:
@@ -987,14 +1222,16 @@ def check_sync(spec: dict) -> int:
     kit_path = REPO / "Dungeons/Data/kits" / f"{spec['target_kit']}.kit.json"
     kit = json.loads(kit_path.read_text())
 
+    has_anim5d = bool(spec.get("has_anim5d", True))
     pairs = [
         (edit_dir / "slot3_walls_editable.png", REPO / "Dungeons/Data/kits" / kit["sheets"][0]["source"], None, kit["sheets"][0]["decoded_sha256"]),
         (edit_dir / "slot6_walls_editable.png", REPO / "Dungeons/Data/kits" / kit["sheets"][1]["source"], None, kit["sheets"][1]["decoded_sha256"]),
         (edit_dir / "slot0_doors_editable.png", stream_dir / f"{spec['id']}.slot0.txt", stream_dir / f"{spec['id']}.slot0.lz2", None),
         (edit_dir / "slot2_doors_editable.png", stream_dir / f"{spec['id']}.slot2.txt", stream_dir / f"{spec['id']}.slot2.lz2", None),
         (edit_dir / "slot5_surrounds_editable.png", stream_dir / f"{spec['id']}.slot5.txt", stream_dir / f"{spec['id']}.slot5.lz2", None),
-        (edit_dir / "anim5d_ice_editable.png", stream_dir / f"{spec['id']}.anim5d.txt", stream_dir / f"{spec['id']}.anim5d.lz2", None),
     ]
+    if has_anim5d:
+        pairs.append((edit_dir / "anim5d_ice_editable.png", stream_dir / f"{spec['id']}.anim5d.txt", stream_dir / f"{spec['id']}.anim5d.lz2", None))
     errors = []
     for png_p, txt_p, lz2_p, want_sha in pairs:
         if not png_p.is_file() or not txt_p.is_file():
@@ -1018,7 +1255,7 @@ def check_sync(spec: dict) -> int:
         for e in errors:
             print(f"[FAIL] {e}", file=sys.stderr)
         return 1
-    print(f"[OK] {spec['id']}: all 6 Yaze-editable PNGs, .txt, .kit.json hashes, and .lz2 streams IN SYNC (0 drift)")
+    print(f"[OK] {spec['id']}: all {len(pairs)} Yaze-editable PNGs, .txt, .kit.json hashes, and .lz2 streams IN SYNC (0 drift)")
     return 0
 
 
@@ -1034,7 +1271,14 @@ def main() -> int:
     if args.extract:
         if not args.rom:
             ap.error("--extract requires --rom <base.sfc>")
-        extract_glacia_droplets(spec, args.rom)
+        extractors = {
+            "glacia_droplets_cave": extract_glacia_droplets,
+            "glacia_estate_timber": extract_glacia_estate,
+        }
+        fn = extractors.get(spec.get("id"))
+        if fn is None:
+            ap.error(f"Unknown mc_kit extractor for id={spec.get('id')!r}")
+        fn(spec, args.rom)
     elif args.from_png:
         repack_from_png(spec)
     elif args.check:

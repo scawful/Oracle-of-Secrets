@@ -305,90 +305,128 @@ def upsert_manifest_asset(manifest: dict[str, Any], entry: dict[str, Any]) -> No
     assets.append(entry)
 
 
-def export_glacia_to_manifest(manifest: dict[str, Any]) -> dict[str, Any]:
-    """Pack the 6 shipped Glacia Droplets Cave editable PNGs into a 6-page Yaze asset."""
-    spec_path = REPO / "Dungeons/Data/mc_kits/glacia_droplets_cave.mc_kit.json"
+def _export_active_mc_kit_to_manifest(
+    manifest: dict[str, Any],
+    *,
+    kit_id: str,
+    label: str,
+    pal_label: str,
+    pal_primary: str,
+    page_defs: list[tuple[str, str, str]],
+) -> dict[str, Any]:
+    """Pack an active *.mc_kit.json's editable PNGs into a multi-page Yaze asset."""
+    spec_path = REPO / f"Dungeons/Data/mc_kits/{kit_id}.mc_kit.json"
     spec = json.loads(spec_path.read_text())
     edit_dir = REPO / spec["editable_dir"]
 
-    page_files = [
-        ("slot3_walls_editable.png", "primary", "Slot 3 — Faceted Walls & Trimless Curbs ($0C0-$0FF)"),
-        ("slot6_walls_editable.png", "primary", "Slot 6 — Outer/Inner Corners & 45-Deg Diagonals ($180-$1BF)"),
-        ("slot0_doors_editable.png", "doors", "Slot 0 — MC Doors, Iron Shutters & Keyholes ($000-$03F)"),
-        ("slot2_doors_editable.png", "doors", "Slot 2 — MC Door Arches & Overlays ($080-$0BF)"),
-        ("slot5_surrounds_editable.png", "doors", "Slot 5 — Door Buttresses & Rock Dividers ($140-$17F)"),
-        ("anim5d_ice_editable.png", "ice", "Anim $5D — 3-Frame Glossy Crystal Ice ($1BA-$1BD)"),
-    ]
     full_grid: list[list[int]] = []
-    for fname, _, _ in page_files:
+    for fname, _, _ in page_defs:
         tiles = mck.import_editable_png(edit_dir / fname)
         full_grid.extend(tiles64_to_grid32(tiles))
 
-    bin_rel = "Data/graphics/editable/mc_kits/glacia_droplets_cave/glacia_droplets_cave_yaze_4bpp.bin"
-    png_rel = "Data/graphics/editable/mc_kits/glacia_droplets_cave/glacia_droplets_cave_editable.png"
-    pal_walls_rel = "Data/graphics/editable/mc_kits/glacia_droplets_cave/walls_row5.pal"
-    pal_doors_rel = "Data/graphics/editable/mc_kits/glacia_droplets_cave/doors_row2.pal"
-    pal_ice_rel = "Data/graphics/editable/mc_kits/glacia_droplets_cave/ice_row7.pal"
+    bin_rel = f"Data/graphics/editable/mc_kits/{kit_id}/{kit_id}_yaze_4bpp.bin"
+    png_rel = f"Data/graphics/editable/mc_kits/{kit_id}/{kit_id}_editable.png"
+    pal_walls_rel = f"Data/graphics/editable/mc_kits/{kit_id}/walls_row5.pal"
+    pal_doors_rel = f"Data/graphics/editable/mc_kits/{kit_id}/doors_row2.pal"
+    pal_ice_rel = f"Data/graphics/editable/mc_kits/{kit_id}/ice_row7.pal"
 
     raw_4bpp = kit4.encode_yaze_4bpp_sheet(full_grid)
     (REPO / bin_rel).write_bytes(raw_4bpp)
 
     pal_walls = list(struct.unpack("<16H", (REPO / pal_walls_rel).read_bytes()))
     pal_doors = list(struct.unpack("<16H", (REPO / pal_doors_rel).read_bytes()))
-    pal_ice = list(struct.unpack("<16H", (REPO / pal_ice_rel).read_bytes()))
+    companion_pals = {"doors": pal_doors_rel}
+    secondary_words = {"doors": pal_doors}
+    if (REPO / pal_ice_rel).is_file():
+        pal_ice = list(struct.unpack("<16H", (REPO / pal_ice_rel).read_bytes()))
+        companion_pals["ice"] = pal_ice_rel
+        secondary_words["ice"] = pal_ice
 
     pages = [
         {
             "offset": idx * 2048,
             "hex": f"0x{idx * 2048:04X}",
             "palette": pal_key,
-            "label": label,
+            "label": plabel,
         }
-        for idx, (_, pal_key, label) in enumerate(page_files)
+        for idx, (_, pal_key, plabel) in enumerate(page_defs)
     ]
+    sheet_h = 32 * len(page_defs)
+    compiled_bytes = 2048 * len(page_defs)
 
     entry = {
-        "id": "glacia_droplets_cave",
+        "id": kit_id,
         "category": "dungeon_kits",
-        "label": "D5 Glacia Caves — MC Temple of Droplets Wall, Door & Crystal Ice Kit (6p 3BPP)",
+        "label": label,
         "compiled_4bpp": bin_rel,
         "compiled_extra": [],
         "editable_png": png_rel,
         "yaze_4bpp_bin": bin_rel,
         "yaze_pal": pal_walls_rel,
-        "companion_pals": {
-            "doors": pal_doors_rel,
-            "ice": pal_ice_rel,
-        },
+        "companion_pals": companion_pals,
         "generator_script": "Scripts/Generate/stage_wall_kit.py",
-        "sync_command": "python3 Scripts/Generate/stage_wall_kit.py sync glacia_droplets_cave",
+        "sync_command": f"python3 Scripts/Generate/stage_wall_kit.py sync {kit_id}",
         "palette_spec": {
-            "primary": "glacia_walls_row5",
+            "primary": pal_primary,
             "bgr555_words": pal_walls,
-            "secondary": {
-                "doors": pal_doors,
-                "ice": pal_ice,
-            },
-            "label": "Glacia Caves Row 5 HI Walls + Row 2 HI Marble Doors + Row 7 LO Crystal Ice (3BPP indices 0-7)",
+            "secondary": secondary_words,
+            "label": pal_label,
             "editable_palette": False,
         },
         "tile_layout": {
             "kind": "linear_4bpp",
             "sheet_width": 128,
-            "sheet_height": 192,
-            "compiled_bytes": 12288,
+            "sheet_height": sheet_h,
+            "compiled_bytes": compiled_bytes,
             "pages": pages,
         },
         "guardrails": {
-            "max_bytes": 12288,
+            "max_bytes": compiled_bytes,
             "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7],
-            "dma_budget": "6x 3BPP LZ2 dungeon sheets (indices 0..7 only)",
+            "dma_budget": f"{len(page_defs)}x 3BPP LZ2 dungeon sheets (indices 0..7 only)",
             "strict_gutters": True,
         },
     }
     upsert_manifest_asset(manifest, entry)
     ysync.export_asset(entry, root=REPO)
     return entry
+
+
+def export_glacia_to_manifest(manifest: dict[str, Any]) -> dict[str, Any]:
+    """Pack the 6 shipped Glacia Droplets Cave editable PNGs into a 6-page Yaze asset."""
+    return _export_active_mc_kit_to_manifest(
+        manifest,
+        kit_id="glacia_droplets_cave",
+        label="D5 Glacia Caves — MC Temple of Droplets Wall, Door & Crystal Ice Kit (6p 3BPP)",
+        pal_label="Glacia Caves Row 5 HI Walls + Row 2 HI Marble Doors + Row 7 LO Crystal Ice (3BPP indices 0-7)",
+        pal_primary="glacia_walls_row5",
+        page_defs=[
+            ("slot3_walls_editable.png", "primary", "Slot 3 — Faceted Walls & Trimless Curbs ($0C0-$0FF)"),
+            ("slot6_walls_editable.png", "primary", "Slot 6 — Outer/Inner Corners & 45-Deg Diagonals ($180-$1BF)"),
+            ("slot0_doors_editable.png", "doors", "Slot 0 — MC Doors, Iron Shutters & Keyholes ($000-$03F)"),
+            ("slot2_doors_editable.png", "doors", "Slot 2 — MC Door Arches & Overlays ($080-$0BF)"),
+            ("slot5_surrounds_editable.png", "doors", "Slot 5 — Door Buttresses & Rock Dividers ($140-$17F)"),
+            ("anim5d_ice_editable.png", "ice", "Anim $5D — 3-Frame Glossy Crystal Ice ($1BA-$1BD)"),
+        ],
+    )
+
+
+def export_glacia_estate_to_manifest(manifest: dict[str, Any]) -> dict[str, Any]:
+    """Pack the 5 shipped Glacia Estate Timber editable PNGs into a 5-page Yaze asset."""
+    return _export_active_mc_kit_to_manifest(
+        manifest,
+        kit_id="glacia_estate_timber",
+        label="D5 Glacia Estate — MC Frozen-Timber Walls, Doors & House Pilasters Kit (5p 3BPP)",
+        pal_label="Glacia Estate Row 5 HI Frozen-Timber Walls + Row 2 Frozen-Timber Doors & Pilasters (3BPP indices 0-7)",
+        pal_primary="glacia_estate_walls_row5",
+        page_defs=[
+            ("slot3_walls_editable.png", "primary", "Slot 3 — Frozen-Timber Straight Walls & Beams ($0C0-$0FF)"),
+            ("slot6_walls_editable.png", "primary", "Slot 6 — Outer/Inner Corners & 45-Deg Diagonals ($180-$1BF)"),
+            ("slot0_doors_editable.png", "doors", "Slot 0 — MC Timber Doors, Shutters & Keyholes ($000-$03F)"),
+            ("slot2_doors_editable.png", "doors", "Slot 2 — MC Timber Arches & Bombable Planks ($080-$0BF)"),
+            ("slot5_surrounds_editable.png", "doors", "Slot 5 — Timber Pilasters & Preserved Gargoyles ($140-$17F)"),
+        ],
+    )
 
 
 def export_mc_template(kit_id: str, tpl: dict[str, Any], manifest: dict[str, Any]) -> dict[str, Any]:
@@ -607,6 +645,8 @@ def cmd_export_templates() -> int:
     print("[ok] Registered horse_form (masks)")
     export_glacia_to_manifest(manifest)
     print("[ok] Registered glacia_droplets_cave (dungeon_kits, 6p 3BPP)")
+    export_glacia_estate_to_manifest(manifest)
+    print("[ok] Registered glacia_estate_timber (dungeon_kits, 5p 3BPP)")
     for kit_id, tpl in MC_WALL_TEMPLATES.items():
         export_mc_template(kit_id, tpl, manifest)
         print(f"[ok] Registered {kit_id} (dungeon_kits, distinct outer & inner corners)")

@@ -1,0 +1,84 @@
+{
+  "schema": "oos.mc_dungeon_kit.v1",
+  "id": "glacia_estate_timber",
+  "target_kit": "glacia_estate_timber",
+  "target_profile": "glacia_frozen_timber",
+  "style_byte": "0x82",
+  "has_anim5d": false,
+  "rooms": [
+    "0AC",
+    "0AD",
+    "0BB",
+    "0BC",
+    "0BD",
+    "0CB",
+    "0CC",
+    "0DB"
+  ],
+  "isolated_sibling_kits": [
+    "glacia_cave_art17"
+  ],
+  "donors": {
+    "linkshouse_north": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/dungeon_wall_completion_2026-11-05/glacia-door-source-reference-v1/wood-native-north-frame32.png",
+    "linkshouse_south": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/dungeon_wall_completion_2026-11-05/glacia-door-source-reference-v1/wood-native-south-frame32.png",
+    "md04": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_dungeon_04.png",
+    "ex24": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_example_24.png"
+  },
+  "editable_dir": "Data/graphics/editable/mc_kits/glacia_estate_timber",
+  "stream_dir": "Dungeons/Data/mc_kits/glacia_estate_timber",
+  "base_door_sheets": {
+    "slot0": "0x61",
+    "slot2": "0x14",
+    "slot5": "0x27"
+  },
+  "palette_splices": [
+    {
+      "role": "Row 2 LOW - Frozen-Timber Pilasters ($146-$169) & Gargoyle Top Trim ($142-$143)",
+      "first": 0,
+      "words": [
+        "$30E5",
+        "$4D6A",
+        "$55AC",
+        "$5DEE",
+        "$6AB3",
+        "$7B58",
+        "$7FFF"
+      ]
+    },
+    {
+      "role": "Row 2 HIGH - Frozen-Timber Doors, Iron Shutters, Keyholes & Bombable Planks",
+      "first": 8,
+      "words": [
+        "$30E5",
+        "$4D6A",
+        "$55AC",
+        "$5DEE",
+        "$6AB3",
+        "$7B58",
+        "$7FFF"
+      ]
+    },
+    {
+      "role": "Row 5 HIGH - Glacia Estate Frozen-Timber Walls (#283860..#F8F8F8, zero purple drift)",
+      "first": 53,
+      "words": [
+        "$30E5",
+        "$4D6A",
+        "$55AC",
+        "$5DEE",
+        "$6AB3",
+        "$7B58",
+        "$7FFF"
+      ]
+    },
+    {
+      "role": "Row 7 HIGH[3..4] - Diagonal Coping Match Against Cyan Snowy Roof ($3C15)",
+      "first": 85,
+      "words": [
+        "$5DEE",
+        "$7B58"
+      ]
+    }
+  ],
+  "source_attribution": "OMEGA PRODUCTIONS (linkshouse.PNG crop rows 8-31 preserved in scratchpad handoff packet glacia-door-source-reference-v1) + Nintendo/Capcom MC lock/shutter plates from md04/ex24."
+}
