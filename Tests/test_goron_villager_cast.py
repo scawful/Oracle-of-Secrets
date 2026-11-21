@@ -58,9 +58,9 @@ HG_VRAM_STATE = 0x7F57D8
 DB_VRAM_STATE = 0x7F57F2
 
 SUB_ELDER = 0x03
-SUB_MERCHANT = 0x04
-SUB_GUARD = 0x05
-SUB_CHILD = 0x06
+SUB_MM_KALYXO = 0x04
+SUB_DARMANI = 0x05
+SUB_SON = 0x06
 
 
 def find_lakesnes() -> Path | None:
@@ -404,7 +404,7 @@ class Harness:
             y = self.get(base + 1)
             chr_id = self.get(base + 2)
             prop = self.get(base + 3)
-            hi = (self.get(OAM_HI + (i >> 2)) >> ((i & 3) * 2)) & 0x03
+            hi = self.get(OAM_HI + i)
             out.append((x, y, chr_id, prop, hi))
         return out
 
@@ -425,6 +425,7 @@ class GoronVillagerCastTests(unittest.TestCase):
         entry = ysync.get_asset_entry("goron_villager_cast")
         ok, detail = ysync.check_asset(entry, root=ROOT)
         self.assertTrue(ok, detail)
+        self.assertEqual(len(gfx_cast.GORON_SP6_WORDS), 16)
 
     def test_bank64_placement_and_zero_phk_plb(self):
         asm_src = (ROOT / "Sprites/NPCs/goron_villager_cast.asm").read_text()
@@ -438,6 +439,8 @@ class GoronVillagerCastTests(unittest.TestCase):
         gfx_pc = lorom_pc(self.labels["GoronCast_GfxStart"])
         expected_4bpp = (ROOT / "Data/graphics/npcs/goron_villager_cast.4bpp").read_bytes()
         self.assertEqual(bytes(self.rom[gfx_pc:gfx_pc + 2048]), expected_4bpp)
+        ow_tbl_pc = lorom_pc(self.labels["GoronCast_OwAreaTable"])
+        self.assertTrue(all(b == 0xFF for b in self.rom[ow_tbl_pc:ow_tbl_pc + 64]))
 
     def test_nmi_8_stage_dma_and_mutual_exclusion(self):
         h = self.make_h()
@@ -450,7 +453,7 @@ class GoronVillagerCastTests(unittest.TestCase):
         h.put(0x4304, 0x7E)
 
         h.run_jsl(self.labels["Sprite_Goron_Prep"], x=0)
-        self.assertEqual(h.get(SPR_PROPS0) & 0x1F, 0x08)
+        self.assertEqual(h.get(SPR_PROPS0) & 0x1F, 0x07)
         self.assertEqual(h.get(GC_VRAM_STATE), 0x80)
         self.assertEqual(h.get(GC_LAST_AREA), 0x36)
 
@@ -505,7 +508,7 @@ class GoronVillagerCastTests(unittest.TestCase):
         h.put(TIME_HOURS, 12)
         h.put(PALB_SPR5B, 0xAA)  # Mirror Shield sentinel
         h.put(PALB_SPR6A, 0x55)  # SP-6 C0 sentinel
-        h.put(SPR_SUBTYPE, SUB_MERCHANT)
+        h.put(SPR_SUBTYPE, SUB_MM_KALYXO)
 
         h.run_jsl(self.labels["Sprite_Goron_Prep"], x=0)
         self.assertEqual(h.get(PALB_SPR5B), 0xAA)
@@ -540,27 +543,38 @@ class GoronVillagerCastTests(unittest.TestCase):
         self.assertNotIn("Sprite_DrawShadow", h.calls)
         self.assertEqual(h.get16(OAM), 0xDEAD)
 
+        # Verify per-subtype OAM slot reservation counts
+        for sub, exp_oam in [(SUB_ELDER, 7), (SUB_MM_KALYXO, 7), (SUB_DARMANI, 9), (SUB_SON, 4)]:
+            h.put(SPR_SUBTYPE, sub)
+            h.run_jsl(self.labels["Sprite_Goron_Prep"], x=0)
+            self.assertEqual(h.get(SPR_PROPS0) & 0x1F, exp_oam)
+
         # Mark Slot 1 live directly after verifying Prep armed $80
         h.put(GC_VRAM_STATE, 0x01)
 
         # Expected non-hidden tile specs per (subtype, spr_misc_a facing)
         cases = [
-            (SUB_ELDER, 0, [(0x50, 0x58, 0x40, 0x2D, 2), (0x50, 0x68, 0x60, 0x2D, 0), (0x58, 0x68, 0x61, 0x2D, 0),
-                            (0x48, 0x65, 0x70, 0x2D, 0), (0x60, 0x65, 0x70, 0x6D, 0),
-                            (0x48, 0x5C, 0x71, 0x2D, 0), (0x60, 0x5C, 0x71, 0x6D, 0)]),
-            (SUB_ELDER, 1, [(0x50, 0x58, 0x42, 0x2D, 2), (0x50, 0x68, 0x62, 0x2D, 0), (0x58, 0x68, 0x63, 0x2D, 0),
-                            (0x50, 0x50, 0x72, 0x2D, 0)]),
-            (SUB_ELDER, 2, [(0x50, 0x58, 0x42, 0x6D, 2), (0x58, 0x68, 0x62, 0x6D, 0), (0x50, 0x68, 0x63, 0x6D, 0),
-                            (0x58, 0x50, 0x72, 0x6D, 0)]),
-            (SUB_MERCHANT, 1, [(0x50, 0x58, 0x46, 0x2D, 2), (0x50, 0x68, 0x66, 0x2D, 0), (0x58, 0x68, 0x67, 0x2D, 0),
-                               (0x58, 0x50, 0x73, 0x2D, 0)]),
-            (SUB_MERCHANT, 2, [(0x50, 0x58, 0x46, 0x6D, 2), (0x58, 0x68, 0x66, 0x6D, 0), (0x50, 0x68, 0x67, 0x6D, 0),
-                               (0x50, 0x50, 0x73, 0x6D, 0)]),
-            (SUB_GUARD, 0, [(0x50, 0x58, 0x48, 0x2D, 2), (0x50, 0x68, 0x68, 0x2D, 0), (0x58, 0x68, 0x69, 0x2D, 0),
-                            (0x48, 0x65, 0x70, 0x2D, 0), (0x60, 0x65, 0x70, 0x6D, 0)]),
-            (SUB_CHILD, 0, [(0x50, 0x58, 0x4C, 0x2D, 2), (0x50, 0x68, 0x6C, 0x2D, 0), (0x58, 0x68, 0x6D, 0x2D, 0),
-                            (0x48, 0x60, 0x71, 0x2D, 0), (0x60, 0x60, 0x71, 0x6D, 0)]),
-            (SUB_CHILD, 1, [(0x50, 0x58, 0x4E, 0x2D, 2), (0x50, 0x68, 0x6E, 0x2D, 0), (0x58, 0x68, 0x6F, 0x2D, 0)]),
+            (SUB_ELDER, 0, [(0x4C, 0x50, 0x40, 0x2D, 2), (0x4C, 0x60, 0x60, 0x2D, 2),
+                            (0x5C, 0x50, 0x42, 0x2D, 0), (0x5C, 0x58, 0x52, 0x2D, 0),
+                            (0x5C, 0x60, 0x62, 0x2D, 0), (0x5C, 0x68, 0x72, 0x2D, 0)]),
+            (SUB_ELDER, 2, [(0x54, 0x50, 0x40, 0x6D, 2), (0x54, 0x60, 0x60, 0x6D, 2),
+                            (0x4C, 0x50, 0x42, 0x6D, 0), (0x4C, 0x58, 0x52, 0x6D, 0),
+                            (0x4C, 0x60, 0x62, 0x6D, 0), (0x4C, 0x68, 0x72, 0x6D, 0)]),
+            (SUB_MM_KALYXO, 0, [(0x4C, 0x50, 0x43, 0x2D, 2), (0x4C, 0x60, 0x63, 0x2D, 2),
+                                (0x5C, 0x50, 0x45, 0x2D, 0), (0x5C, 0x58, 0x55, 0x2D, 0),
+                                (0x5C, 0x60, 0x65, 0x2D, 0), (0x5C, 0x68, 0x75, 0x2D, 0)]),
+            (SUB_DARMANI, 1, [(0x4C, 0x4E, 0x46, 0x2D, 2), (0x4C, 0x5E, 0x66, 0x2D, 2),
+                              (0x5C, 0x4E, 0x48, 0x2D, 0), (0x5C, 0x56, 0x58, 0x2D, 0),
+                              (0x5C, 0x5E, 0x68, 0x2D, 0), (0x5C, 0x66, 0x78, 0x2D, 0),
+                              (0x54, 0x6E, 0x7E, 0x2D, 0), (0x5C, 0x6E, 0x7F, 0x2D, 0)]),
+            (SUB_DARMANI, 2, [(0x54, 0x4E, 0x46, 0x6D, 2), (0x54, 0x5E, 0x66, 0x6D, 2),
+                              (0x4C, 0x4E, 0x48, 0x6D, 0), (0x4C, 0x56, 0x58, 0x6D, 0),
+                              (0x4C, 0x5E, 0x68, 0x6D, 0), (0x4C, 0x66, 0x78, 0x6D, 0),
+                              (0x54, 0x6E, 0x7E, 0x6D, 0), (0x4C, 0x6E, 0x7F, 0x6D, 0)]),
+            (SUB_SON, 0, [(0x50, 0x5A, 0x49, 0x2D, 2), (0x50, 0x6A, 0x69, 0x2D, 0),
+                          (0x58, 0x6A, 0x6A, 0x2D, 0)]),
+            (SUB_SON, 2, [(0x50, 0x5A, 0x49, 0x6D, 2), (0x58, 0x6A, 0x69, 0x6D, 0),
+                          (0x50, 0x6A, 0x6A, 0x6D, 0)]),
         ]
         for sub, facing, expected in cases:
             h.calls.clear()
@@ -570,10 +584,8 @@ class GoronVillagerCastTests(unittest.TestCase):
             h.put(SPR_FRAME, 0)
             h.run_jsl(self.labels["GoronCast_LongHook"], x=0, dbr=0x2C)
             self.assertIn("Sprite_DrawShadow", h.calls)
-            got = h.oam_slots(7)
-            self.assertEqual(got[:len(expected)], expected, f"Mismatch sub={sub} facing={facing}")
-            for _, y, _, _, _ in got[len(expected):]:
-                self.assertEqual(y, 0xF0)
+            got = h.oam_slots(len(expected))
+            self.assertEqual(got, expected, f"Mismatch sub={sub} facing={facing}")
 
     def test_ow_subtype_selector_and_regression_preservation(self):
         h = self.make_h()
@@ -591,12 +603,12 @@ class GoronVillagerCastTests(unittest.TestCase):
 
         # 2) Patch test OW selector table entry in disposable ROM copy & verify match
         tbl_pc = lorom_pc(self.labels["GoronCast_OwAreaTable"])
-        # db area=$36, sub=SUB_GUARD, facing=1, dw wx=$0250, wy=$0380, db $FF
-        h.rom[tbl_pc:tbl_pc + 8] = bytes([0x36, SUB_GUARD, 0x01, 0x50, 0x02, 0x80, 0x03, 0xFF])
+        # db area=$36, sub=SUB_MM_KALYXO, facing=1, dw wx=$0250, wy=$0380, db $FF
+        h.rom[tbl_pc:tbl_pc + 8] = bytes([0x36, SUB_MM_KALYXO, 0x01, 0x50, 0x02, 0x80, 0x03, 0xFF])
         h.set_spr_pos(0x0255, 0x037C, slot=1)  # within +-15 px tolerance
         h.put(SPR_SUBTYPE + 1, 0)
         h.run_jsl(self.labels["Sprite_Goron_Prep"], x=1)
-        self.assertEqual(h.get(SPR_SUBTYPE + 1), SUB_GUARD)
+        self.assertEqual(h.get(SPR_SUBTYPE + 1), SUB_MM_KALYXO)
         self.assertEqual(h.get(SPR_MISCA + 1), 0x01)
         self.assertEqual(h.get(GC_VRAM_STATE), 0x80)
 
@@ -647,9 +659,9 @@ class GoronVillagerCastTests(unittest.TestCase):
         # Walk Link around Goron: right -> facing 1, left -> facing 2, below -> facing 0
         for sub, lx, ly, exp_face, exp_msg in [
             (SUB_ELDER, 0x0168, 0x0160, 1, 0x01B0),
-            (SUB_MERCHANT, 0x0138, 0x0160, 2, 0x01B1),
-            (SUB_GUARD, 0x0150, 0x0178, 0, 0x01A7),
-            (SUB_CHILD, 0x0150, 0x0178, 0, 0x01A8),
+            (SUB_MM_KALYXO, 0x0138, 0x0160, 2, 0x01B1),
+            (SUB_DARMANI, 0x0150, 0x0178, 0, 0x01A7),
+            (SUB_SON, 0x0150, 0x0178, 0, 0x01A8),
         ]:
             h.msg_log.clear()
             h.shadow_coords.clear()
@@ -661,9 +673,9 @@ class GoronVillagerCastTests(unittest.TestCase):
             h.run_jsl(self.labels["GoronCast_LongHook"], x=0, dbr=0x2C)
             self.assertEqual(h.get(SPR_MISCA), exp_face)
             self.assertEqual(h.msg_log, [exp_msg])
-            # Grounded shadow coords at Sprite_DrawShadow stay at $0050,$0060 while body bobs -1px ($58->$57)
+            # Grounded shadow coords at Sprite_DrawShadow stay at $0050,$0060 while body bobs -1px
             self.assertEqual(h.shadow_coords, [(0x0050, 0x0060)])
-            self.assertEqual(h.oam_slots(1)[0][1], 0x57)
+        self.assertEqual(h.oam_slots(1)[0][1], 0x59)  # SUB_SON Y0-6-1 = 0x60-7 = 0x59
 
 
 if __name__ == "__main__":

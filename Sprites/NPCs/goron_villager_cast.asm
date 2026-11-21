@@ -1,13 +1,13 @@
 ; ==============================================================================
 ; Goron Villager Cast (Bank $64, Slot 1 NMI 4BPP Streamer, $F2 Subtypes 3-6)
 ;
-; Implements Approved Option 1 15-color MC Goron villagers as $F2 subtypes 3..6
-; while preserving Kalyxo ($F2 RockMeat guard), Eon (WORLDFLAG!=0), D6/D7 Bombchu,
-; and Punching Goron (SprSubtype==2, 3BPP $FA) 100% untouched:
-;   - $03 = Goron Elder      (18x24 Front / 15x25 Side)  [Placeholder Msg $01B0]
-;   - $04 = Goron Merchant   (18x23 Front / 14x25 Side)  [Placeholder Msg $01B1]
-;   - $05 = Goron Guard      (18x24 Front / 14x25 Side)  [Placeholder Msg $01A7]
-;   - $06 = Goron Child      (18x20 Front / 14x21 Side)  [Placeholder Msg $01A8]
+; Implements Set B MM Snowhead Gorons + Additional MM Kalyxo Goron as $F2
+; subtypes 3..6 while preserving Set A ($85 Kalyxo RockMeat guard, $8B Eon
+; Goron, D6/D7 Bombchu, and SprSubtype==2 Punching Goron 3BPP $FA) untouched:
+;   - $03 = Goron Elder      (24x31, padded 24x32)       [Placeholder Msg $01B0]
+;   - $04 = MM Kalyxo Goron  (24x32, additional!)        [Placeholder Msg $01B1]
+;   - $05 = Darmani III      (22x34, sprite staged)      [Placeholder Msg $01A7]
+;   - $06 = Elder's Son      (16x22)                     [Placeholder Msg $01A8]
 ;
 ; Hardware & Bank Rules:
 ;   - Entire module lives in LoROM Bank $64 ($648000-$64FFFF) via pushpc/pullpc;
@@ -18,16 +18,17 @@
 ;   - VRAM: 2,048 B linear 128x32 sheet streamed into Slot 1 ($5400-$57FF,
 ;     CHR $40-$7F) in 8 NMI stages x 256 B/f, mutually excluding HylianGuard,
 ;     WaywardNpc, and MmDeku on Slot 1.
-;   - Palette: 15 lossless BGR555 colors synced into SP-6 (PALB_SPR6A+2 /
-;     PAL_SPR6A+2, OAM attr $2D / $6D H-flip) via LoadDayNightPaletteEffect.
+;   - Palette: Dedicated 15 lossless MM2.png BGR555 colors synced into SP-6
+;     (PALB_SPR6A+2 / PAL_SPR6A+2, OAM attr $2D / $6D H-flip) via
+;     LoadDayNightPaletteEffect (zero color compromise vs LW SP3/SP4).
 ; ==============================================================================
 
 !GORON_CAST_NMI_UPLOAD = 1
 
 !Sub_Goron_Elder    = $03
-!Sub_Goron_Merchant = $04
-!Sub_Goron_Guard    = $05
-!Sub_Goron_Child    = $06
+!Sub_Goron_MmKalyxo = $04
+!Sub_Goron_Darmani  = $05
+!Sub_Goron_Son      = $06
 
 !GoronCast_PropRight = $2D ; prio=2 ($20) | SP-6 ($0C) | OBJ page 1 ($01)
 !GoronCast_PropLeft  = $6D ; H-flip ($40) | $2D
@@ -117,12 +118,12 @@ GoronCast_SyncPalette:
   RTS
 }
 
-; 15 exact lossless BGR555 words for SP-6 C1..C15 (C0 transparent untouched)
+; Dedicated 15 exact lossless BGR555 words from MM2.png union for SP-6 C1..C15
 GoronCast_PaletteTable:
-  dw $16BC, $0A38, $11B7, $1571, $14A5 ; C1-C5: gold skin + near-black detail
-  dw $2DF4, $2591, $1D2C, $14E9        ; C6-C9: brown rock shell ramp
-  dw $6318, $56B5, $3DEF               ; C10-C12: gray rock hair / beard ramp
-  dw $7CC6, $7680, $6527               ; C13-C15: blue eye highlights
+  dw $14A5, $150E, $21F4, $42DB, $5F9F ; C1-C5: dark outline + warm ochre/sandstone skin ramp
+  dw $7FFF, $31DB, $529F               ; C6-C8: crisp white beard/crest + Elder coral/rose mouth
+  dw $1D09, $254B, $35CF, $39CE, $4E95 ; C9-C13: Darmani III charcoal -> light silver stone ramp
+  dw $675B, $294A                      ; C14-C15: Darmani pale highlight + spare deep charcoal
 
 ; ------------------------------------------------------------------------------
 ; Overworld Subtype Selector (Area $8A + World X/Y -> Subtype 3..6).
@@ -175,7 +176,7 @@ GoronCast_ResolveOwSubtype:
   PLX
   LDA.b $00
   CMP.b #!Sub_Goron_Elder : BCC .none
-  CMP.b #!Sub_Goron_Child+1 : BCS .none
+  CMP.b #!Sub_Goron_Son+1 : BCS .none
   STA.w SprSubtype, X
   LDA.b $01 : STA.w SprMiscA, X
   SEC
@@ -192,6 +193,13 @@ GoronCast_ResolveOwSubtype:
   RTS
 }
 
+; Per-subtype OAM slot reservations (body pieces + 1 shadow slot)
+GoronCast_SubOamCount:
+  db $07, $07, $09, $04 ; Sub 3 Elder, Sub 4 MM Kalyxo, Sub 5 Darmani, Sub 6 Elder Son
+
+GoronCast_SubPieceOffset:
+  db $00, $1F, $3E, $67 ; Byte offsets into GoronCast_PieceTable
+
 ; ------------------------------------------------------------------------------
 ; Hook called from Sprite_Goron_Prep (after D6Chu and Subtype 2 checks).
 ; Out: Carry Set = handled as Subtypes 3-6 (caller returns PLB : RTL);
@@ -204,7 +212,7 @@ GoronCast_PrepHook:
 
   LDA.w SprSubtype, X
   CMP.b #!Sub_Goron_Elder : BCC .try_ow
-  CMP.b #!Sub_Goron_Child+1 : BCS .not_cast
+  CMP.b #!Sub_Goron_Son+1 : BCS .not_cast
     STZ.w SprMiscA, X
     BRA .handle
 
@@ -213,8 +221,10 @@ GoronCast_PrepHook:
   JSR GoronCast_ResolveOwSubtype : BCC .not_cast
 
 .handle
-  ; Reserve 8 OAM slots (up to 7 body tiles for Elder Front + 1 shadow)
-  LDA.w SprNbrOAM, X : AND.b #$E0 : ORA.b #$08 : STA.w SprNbrOAM, X
+  LDA.w SprSubtype, X : SEC : SBC.b #!Sub_Goron_Elder
+  PHX : TAX : LDA.l GoronCast_SubOamCount, X : PLX
+  STA.b $00
+  LDA.w SprNbrOAM, X : AND.b #$E0 : ORA.b $00 : STA.w SprNbrOAM, X
   STZ.w SprAction, X
   STZ.w SprFrame, X
   STZ.w SprMiscB, X
@@ -245,7 +255,7 @@ GoronCast_LongHook:
 
   LDA.w SprSubtype, X
   CMP.b #!Sub_Goron_Elder : BCC .exit
-  CMP.b #!Sub_Goron_Child+1 : BCS .exit
+  CMP.b #!Sub_Goron_Son+1 : BCS .exit
 
   JSR GoronCast_EnsureVram
   JSR GoronCast_SyncPalette
@@ -313,17 +323,17 @@ GoronCast_Main:
 .idle_done
   LDA.w SprSubtype, X
   CMP.b #!Sub_Goron_Elder    : BEQ .msg_elder
-  CMP.b #!Sub_Goron_Merchant : BEQ .msg_merchant
-  CMP.b #!Sub_Goron_Guard    : BEQ .msg_guard
-  %ShowSolicitedMessage($01A8) ; Sub 6 Child
+  CMP.b #!Sub_Goron_MmKalyxo : BEQ .msg_kalyxo
+  CMP.b #!Sub_Goron_Darmani  : BEQ .msg_darmani
+  %ShowSolicitedMessage($01A8) ; Sub 6 Elder's Son
   RTS
 .msg_elder
   %ShowSolicitedMessage($01B0)
   RTS
-.msg_merchant
+.msg_kalyxo
   %ShowSolicitedMessage($01B1)
   RTS
-.msg_guard
+.msg_darmani
   %ShowSolicitedMessage($01A7)
   RTS
 }
@@ -395,167 +405,117 @@ GoronCast_Draw:
   LDA.b $04 : PHA
   LDA.b $05 : PHA
 
-  ; Compute screen XY in $00/$01 (X0) and $02/$03 (Y0) = SprWorld - Cam ($E2/$E8)
+  ; Compute grounded screen XY in $00/$01 (X0) and $02/$03 (Y0) for shadow & draw
   LDA.w SprX, X : STA.b $00 : LDA.w SprXH, X : STA.b $01
   LDA.w SprY, X : STA.b $02 : LDA.w SprYH, X : STA.b $03
   REP #$20
   LDA.b $00 : SEC : SBC.b $E2 : STA.b $00
   LDA.b $02 : SEC : SBC.b $E8 : STA.b $02
-  ; $06/7 = Y_top = Y0 - 8 - (SprFrame & 1) (keeps grounded $02 intact for shadow)
+  ; $06/7 = Y_base = Y0 - (SprFrame & 1) (keeps grounded $02 intact for shadow)
   SEP #$20
   LDA.w SprFrame, X : AND.b #$01
   REP #$20
   AND.w #$0001 : EOR.w #$FFFF : INC A ; 0 or -1
-  CLC : ADC.b $02 : SEC : SBC.w #$0008
+  CLC : ADC.b $02
   STA.b $06
   SEP #$20
 
-  ; Determine pose_slot = (SprSubtype - 3) * 2 + is_side (0..7)
-  ; $04 = chr_off (pose_slot * 2), $05 = prop ($2D or $6D)
-  LDA.w SprSubtype, X : SEC : SBC.b #!Sub_Goron_Elder : ASL A
-  STA.b $04
-
-  LDA.w SprMiscA, X : AND.b #$03 : BEQ .front
-    INC.b $04 ; side slot
-    CMP.b #$02 : BNE .side_right
-      LDA.b #!GoronCast_PropLeft : BRA .prop_ready
-.side_right
-    LDA.b #!GoronCast_PropRight : BRA .prop_ready
-.front
+  ; Facing 2 (Link to left) sets H-flip ($40) / attr $6D; facing 0/1 uses normal $2D
+  LDA.w SprMiscA, X : AND.b #$03 : CMP.b #$02 : BNE .normal_facing
+    LDA.b #$40              : STA.b $04
+    LDA.b #!GoronCast_PropLeft : BRA .prop_ready
+.normal_facing
+  STZ.b $04
   LDA.b #!GoronCast_PropRight
 .prop_ready
   STA.b $05
-  ASL.b $04 ; $04 = pose_slot * 2 (0,2,4,6,8,10,12,14)
 
+  ; Select piece table offset for subtype 3..6 and switch X to ROM piece offset
+  LDA.w SprSubtype, X : SEC : SBC.b #!Sub_Goron_Elder
+  PHX : TAX : LDA.l GoronCast_SubPieceOffset, X : TAX
   LDY.b #$00
 
-  ; Tile 0: Top 16x16 body at (X0, Y_top)
+.piece_loop
+  LDA.l GoronCast_PieceTable, X : CMP.b #$80 : BEQ .pieces_done
+  LDA.b $04 : BNE .use_dx_flip
+    LDA.l GoronCast_PieceTable+0, X : BRA .dx_ready
+.use_dx_flip
+  LDA.l GoronCast_PieceTable+1, X
+.dx_ready
   REP #$20
-  LDA.b $00 : STA.b $08
-  LDA.b $06 : STA.b $0A
+  AND.w #$00FF
+  BIT.w #$0080 : BEQ .dx_pos
+    ORA.w #$FF00
+.dx_pos
+  CLC : ADC.b $00 : STA.b $08
   SEP #$20
-  LDA.b #$02 : STA.b $0C
-  LDA.b $05  : STA.b $0D
-  LDA.b $04  : CLC : ADC.b #$40 : STA.b $0E
+
+  LDA.l GoronCast_PieceTable+2, X
+  REP #$20
+  AND.w #$00FF
+  BIT.w #$0080 : BEQ .dy_pos
+    ORA.w #$FF00
+.dy_pos
+  CLC : ADC.b $06 : STA.b $0A
+  SEP #$20
+
+  LDA.l GoronCast_PieceTable+4, X : STA.b $0C
+  LDA.b $05                       : STA.b $0D
+  LDA.l GoronCast_PieceTable+3, X : STA.b $0E
   JSR GoronCast_EmitOam
 
-  ; Tile 1: Bottom-left 8x8 at (X0 + (8 if flip), Y_top + 16)
-  LDA.b $05 : AND.b #$40 : BEQ .bot1_norm
-    REP #$20 : LDA.b $00 : CLC : ADC.w #$0008 : STA.b $08 : BRA .bot1_y
-.bot1_norm
-  REP #$20 : LDA.b $00 : STA.b $08
-.bot1_y
-  LDA.b $06 : CLC : ADC.w #$0010 : STA.b $0A
-  SEP #$20
-  STZ.b $0C
-  LDA.b $05 : STA.b $0D
-  LDA.b $04 : CLC : ADC.b #$60 : STA.b $0E
-  JSR GoronCast_EmitOam
+  INX #5
+  BRA .piece_loop
 
-  ; Tile 2: Bottom-right 8x8 at (X0 + (0 if flip else 8), Y_top + 16)
-  LDA.b $05 : AND.b #$40 : BNE .bot2_flip
-    REP #$20 : LDA.b $00 : CLC : ADC.w #$0008 : STA.b $08 : BRA .bot2_y
-.bot2_flip
-  REP #$20 : LDA.b $00 : STA.b $08
-.bot2_y
-  LDA.b $06 : CLC : ADC.w #$0010 : STA.b $0A
-  SEP #$20
-  STZ.b $0C
-  LDA.b $05 : STA.b $0D
-  LDA.b $04 : CLC : ADC.b #$61 : STA.b $0E
-  JSR GoronCast_EmitOam
-
-  ; Pose-specific extra 8x8 wings & top crests (CHR $70-$74)
-  STZ.b $0C
-  LDA.b $04 : LSR A ; 0..7 pose_slot
-  BEQ .pose0_elder_f
-  CMP.b #$01 : BEQ .pose1_elder_s
-  CMP.b #$02 : BEQ .pose2_merch_f
-  CMP.b #$03 : BEQ .pose3_merch_s
-  CMP.b #$04 : BEQ .pose4_guard_f
-  CMP.b #$05 : BEQ .pose5_guard_s
-  CMP.b #$06 : BEQ .pose6_child_f
-  BRA .pad_slots ; pose 7 (Child Side) needs 0 extra tiles
-
-.pose0_elder_f
-  LDA.b #$70 : STA.b $0E
-  REP #$20 : LDA.b $06 : CLC : ADC.w #13 : STA.b $0A : SEP #$20
-  JSR .emit_wing_pair
-  LDA.b #$71 : STA.b $0E
-  REP #$20 : LDA.b $06 : CLC : ADC.w #4  : STA.b $0A : SEP #$20
-  JSR .emit_wing_pair
-  BRA .pad_slots
-
-.pose2_merch_f
-.pose4_guard_f
-  LDA.b #$70 : STA.b $0E
-  REP #$20 : LDA.b $06 : CLC : ADC.w #13 : STA.b $0A : SEP #$20
-  JSR .emit_wing_pair
-  BRA .pad_slots
-
-.pose6_child_f
-  LDA.b #$71 : STA.b $0E
-  REP #$20 : LDA.b $06 : CLC : ADC.w #8  : STA.b $0A : SEP #$20
-  JSR .emit_wing_pair
-  BRA .pad_slots
-
-.pose1_elder_s
-  LDA.b #$72 : STA.b $0E
-  LDA.b #$00
-  JSR .emit_side_crest
-  BRA .pad_slots
-
-.pose3_merch_s
-  LDA.b #$73 : STA.b $0E
-  LDA.b #$08
-  JSR .emit_side_crest
-  BRA .pad_slots
-
-.pose5_guard_s
-  LDA.b #$74 : STA.b $0E
-  LDA.b #$00
-  JSR .emit_side_crest
-
-.pad_slots
-  ; Hide any trailing unused slots (0..6 -> Y < 28) cleanly, leaving slot 7 for Sprite_DrawShadow
-  CPY.b #28 : BCS .draw_done
-    REP #$20 : STZ.b $08 : LDA.w #$00F0 : STA.b $0A : SEP #$20
-    STZ.b $0C
-    LDA.b #!GoronCast_PropRight : STA.b $0D
-    LDA.b #$7F : STA.b $0E
-    JSR GoronCast_EmitOam
-    BRA .pad_slots
-
-.draw_done
+.pieces_done
+  PLX
   PLA : STA.b $05
   PLA : STA.b $04
   SEC
   RTS
-
-; Emit symmetric L/R 8x8 wing pair at current $0A (Y) and $0E (CHR).
-.emit_wing_pair
-  REP #$20 : LDA.b $00 : SEC : SBC.w #$0008 : STA.b $08 : SEP #$20
-  LDA.b #!GoronCast_PropRight : STA.b $0D
-  JSR GoronCast_EmitOam
-  REP #$20 : LDA.b $00 : CLC : ADC.w #$0010 : STA.b $08 : SEP #$20
-  LDA.b #!GoronCast_PropLeft  : STA.b $0D
-  JMP GoronCast_EmitOam
-
-; Emit single 8x8 side crest tip at Y_top - 8. In: A = right-facing dx (0 or 8), $0E = CHR, $05 = prop.
-.emit_side_crest
-  PHA
-  LDA.b $05 : AND.b #$40 : BEQ .crest_norm
-    PLA : EOR.b #$08 : BRA .crest_x
-.crest_norm
-  PLA
-.crest_x
-  REP #$20
-  AND.w #$00FF : CLC : ADC.b $00 : STA.b $08
-  LDA.b $06 : SEC : SBC.w #$0008 : STA.b $0A
-  SEP #$20
-  LDA.b $05 : STA.b $0D
-  JMP GoronCast_EmitOam
 }
+
+; Table-driven OAM pieces: db dx_norm, dx_flip, dy_off, chr, size ($02=16x16, $00=8x8)
+; Terminated per subtype by $80. Offsets verified at assemble time.
+GoronCast_PieceTable:
+GoronCast_PieceElder: ; 6 pieces = 30 B + $80 -> next offset $1F (31)
+  db (-4)&$FF, 4,         (-16)&$FF, $40, $02
+  db (-4)&$FF, 4,         0,         $60, $02
+  db 12,       (-4)&$FF,  (-16)&$FF, $42, $00
+  db 12,       (-4)&$FF,  (-8)&$FF,  $52, $00
+  db 12,       (-4)&$FF,  0,         $62, $00
+  db 12,       (-4)&$FF,  8,         $72, $00
+  db $80
+
+GoronCast_PieceMmKalyxo: ; 6 pieces = 30 B + $80 -> next offset $3E (62)
+  db (-4)&$FF, 4,         (-16)&$FF, $43, $02
+  db (-4)&$FF, 4,         0,         $63, $02
+  db 12,       (-4)&$FF,  (-16)&$FF, $45, $00
+  db 12,       (-4)&$FF,  (-8)&$FF,  $55, $00
+  db 12,       (-4)&$FF,  0,         $65, $00
+  db 12,       (-4)&$FF,  8,         $75, $00
+  db $80
+
+GoronCast_PieceDarmani: ; 8 pieces = 40 B + $80 -> next offset $67 (103)
+  db (-4)&$FF, 4,         (-18)&$FF, $46, $02
+  db (-4)&$FF, 4,         (-2)&$FF,  $66, $02
+  db 12,       (-4)&$FF,  (-18)&$FF, $48, $00
+  db 12,       (-4)&$FF,  (-10)&$FF, $58, $00
+  db 12,       (-4)&$FF,  (-2)&$FF,  $68, $00
+  db 12,       (-4)&$FF,  6,         $78, $00
+  db 4,        4,         14,        $7E, $00
+  db 12,       (-4)&$FF,  14,        $7F, $00
+  db $80
+
+GoronCast_PieceSon: ; 3 pieces = 15 B + $80 -> total 119 B
+  db 0,        0,         (-6)&$FF,  $49, $02
+  db 0,        8,         10,        $69, $00
+  db 8,        0,         10,        $6A, $00
+  db $80
+
+assert GoronCast_PieceMmKalyxo-GoronCast_PieceTable == $1F
+assert GoronCast_PieceDarmani-GoronCast_PieceTable  == $3E
+assert GoronCast_PieceSon-GoronCast_PieceTable      == $67
 
 ; ==============================================================================
 ; 8-Stage NMI Slot 1 Linear 4BPP Uploader (Chained after WaywardNpc_NmiUpload)

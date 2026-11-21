@@ -6520,7 +6520,7 @@
     },
     {
       "id": "goron_villager_cast",
-      "label": "Goron Villager Cast (Bank $64 Slot 1 SP-6: Elder, Merchant, Guard, Child)",
+      "label": "Goron Villager Cast (Bank $64 Slot 1 SP-6: Elder, MM Kalyxo, Darmani III Staged, Elder's Son)",
       "compiled_4bpp": "Data/graphics/npcs/goron_villager_cast.4bpp",
       "compiled_extra": [],
       "editable_png": "Data/graphics/npcs/goron_villager_cast_editable.png",
@@ -6531,23 +6531,23 @@
       "palette_spec": {
         "bgr555_words": [
           0,
-          5820,
-          2616,
-          4535,
-          5489,
           5285,
-          11764,
-          9617,
-          7468,
-          5353,
-          25368,
-          22197,
-          15855,
-          31942,
-          30336,
-          25895
+          5390,
+          8692,
+          17115,
+          24479,
+          32767,
+          12763,
+          21151,
+          7433,
+          9547,
+          13775,
+          14798,
+          20117,
+          26459,
+          10570
         ],
-        "label": "Exact 15-color MC Goron Cast SP-6 (OAM attr $2D / $6D H-flip, Day/Night tinted)",
+        "label": "Exact 15-color MM2 Snowhead + MM Kalyxo Goron SP-6 (OAM attr $2D / $6D H-flip, Day/Night tinted)",
         "editable_palette": false
       },
       "tile_layout": {
@@ -6560,7 +6560,7 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "primary",
-            "label": "Slot 1 CHR $40-$7F: Sub 3 Elder / Sub 4 Merchant / Sub 5 Guard / Sub 6 Child (Front+Side+Wings)"
+            "label": "Slot 1 CHR $40-$7F: Sub 3 Elder / Sub 4 MM Kalyxo / Sub 5 Darmani (staged) / Sub 6 Elder Son (44/64 tiles)"
           }
         ]
       },

@@ -11,20 +11,23 @@ Scope Verified & Staged:
        shared $47/$48 (OW $35/$3D, 37 maps), $6A/$48 (DW $76/$77/$7E/$7F, 16+ maps),
        or $56/$4F (DW $4B/$4C/$53/$54 + room blocksets 34/50).
      - Explicitly excludes OW $38/$39 (Dragon Ship Dock -> D7 $D6).
-  2. Canyon & Waterfall-Bridge .MosaicTable Staging (PC 0x140200, bits udlr):
-     - OW $35 <-> OW $36 (east waterfall gorge bridge seam, mid-bridge transition)
+  2. Canyon & Bridge-Out .MosaicTable Staging (PC 0x140200, bits udlr):
+     - OW $35 <-> OW $36 (east canyon bridge-out seam, mid-bridge transition)
      - OW $3D <-> OW $3E (south desert canyon seam)
      - Preserves OW $38/$39 (.MosaicTable == $00) untouched.
-  3. Dungeon MC Wall Kits & WallSel Wiring (Blk $04, Blk $0D, Blk $06):
-     - D6 Cave of Flames (Blk $04, 19 exclusive rooms) -> mc_mine_timber
+  3. Dungeon MC Wall Kits & WallSel Wiring (Blk $04, Blk $0D, Blk $06; ZERO Abyss):
+     - D6 Cave of Flames (Blk $04, 19 exclusive LW rooms) -> mc_mine_timber
        (WallSel PRIVATE_ROW $19, PRIVATE_PALETTE $1A + Bank $64 staged loader).
-     - Shrine of Power (Blk $0D, 8 rooms ONLY: 073-076, 083-086) -> mc_deepwood_lava
+     - Shrine of Power (Blk $0D, 8 SW rooms ONLY: 073-076, 083-086) -> mc_deepwood_lava
        (WallSel PRIVATE_ROW $1A, PRIVATE_PALETTE $22; explicitly excludes the 6 Abyss
        volcanic rooms 004, 013-015, 023-024 and separates Goron cave 10D).
-     - Goron Caves (Blk $06, 48 total rooms -> scoped strictly to 0ED, 115, 0E7)
-       -> mc_earth_boulders via Bank $64 AbyssGbc_RemapBg room filter.
-     - Desert Ruins Reserve -> mc_sandstone (documented in staged plan; note WallSel
-       KIT_SHEETS remaining == 0 so Bank $64 staged stream carries kit pages).
+     - Goron Caves (Blk $06, 48 total rooms -> scoped strictly to 0ED, 115, 0E7 LW ONLY)
+       -> mc_earth_boulders via Bank $64 AbyssGbc_RemapBg room filter (ZERO Eon Abyss).
+     - Desert Ruins Reserve -> mc_sandstone (LW/SW ONLY, ZERO Eon Abyss; Bank $64
+       staged stream since WallSel KIT_SHEETS remaining == 0).
+  4. Locked D1 Authoring Mandates (Scawful #61):
+     - Full-Art D1 Tile16 Mandate: Complete Mt. Crenel cliff/bridge/corner Tile16 sets.
+     - Kalyxo $3C 3BPP Common Vines Upgrade: Dual top-exit Grass/Rock + rooted-base vines.
 """
 from __future__ import annotations
 
@@ -60,8 +63,8 @@ ABYSS_VOLCANIC_EXCLUDED = (0x004, 0x013, 0x014, 0x015, 0x023, 0x024)
 GORON_CAVE_SCOPED_ROOMS = (0x0ED, 0x115, 0x0E7)
 
 MOSAIC_STAGE_RULES: dict[int, tuple[int, str]] = {
-    0x35: (0x01, "East ($35 -> $36 waterfall bridge mid-span mosaic)"),
-    0x36: (0x02, "West ($36 -> $35 waterfall bridge mid-span mosaic)"),
+    0x35: (0x01, "East ($35 -> $36 cliff bridge-out mid-span mosaic)"),
+    0x36: (0x02, "West ($36 -> $35 cliff bridge-out mid-span mosaic)"),
     0x3D: (0x01, "East ($3D -> $3E desert canyon pass mosaic)"),
     0x3E: (0x02, "West ($3E -> $3D desert canyon pass mosaic)"),
 }
