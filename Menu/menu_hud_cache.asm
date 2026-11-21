@@ -25,7 +25,7 @@ HudCache_CodexAmmo  = $7EC9D2
 HudCache_CodexTile0 = $7EC9D3 ; word at $7EC770 to detect RebuildHUD/blanking of X box
 HudCache_CodexOwn   = $7EC9D5 ; ownership/level byte of ItemBindingSavedX
 HudCache_CodexFoll  = $7EC9D6 ; $7EF3CC follower (gates mounted-bow X visibility)
-assert HudCache_CodexFoll+1 <= $7EC9E0, "HudCache exceeded UNUSED_7EC9C0..DF before BombchuPackPending"
+assert HudCache_CodexFoll+1 <= $7EC9D7, "HudCache exceeded space before HudBufferDirty ($7EC9D7)"
 
 !HudHalfMagic   = $7EC72A             ; row 0, cols 21-22 (magic box top)
 !HudMagicFill   = $7EC766             ; row 1, cols 19-22

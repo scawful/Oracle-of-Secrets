@@ -173,12 +173,12 @@ incsrc "Overworld/custom_gfx.asm"
             h.put16(0x0ADC, 0x9080)
             h.put16(0x0134, 0x3800)
             h.put16(0x0FC0, 0x0001)
-            h.put(0x7F57B1, 0x00)
-            h.put(0x7F57BA, 0x00)
+            h.put(0x7F57C8, 0x00)
+            h.put(0x7F57D1, 0x00)
 
             h.call_jsl(fn, db=0x00, mf=True, xf=False)
             self.assertFalse(h.cpu.c, "Cold frame must trigger AnimBG DMA (C=0)")
-            self.assertEqual(h.get(0x7F57B1), 0x5A)
+            self.assertEqual(h.get(0x7F57C8), 0x5A)
 
             # Steady repeat frame: must skip (C=1)
             h.call_jsl(fn, db=0x00, mf=True, xf=False)
@@ -196,12 +196,12 @@ incsrc "Overworld/custom_gfx.asm"
                 self.assertTrue(h.cpu.c, f"Frame after ${addr:04X} upload must cache-hit")
 
             # Crowded frame yield ($17, $15, $14, or Nmi_CustomDmaUsed): must skip (C=1)
-            for crowd_addr in (0x17, 0x15, 0x14, 0x7F57BA):
+            for crowd_addr in (0x17, 0x15, 0x14, 0x7F57D1):
                 h.put(crowd_addr, 0x01)
                 h.put(0x11, 0x06)  # transition
                 h.call_jsl(fn, db=0x00, mf=True, xf=False)
                 self.assertTrue(h.cpu.c, f"Crowded flag ${crowd_addr:X} must yield AnimBG")
-                self.assertEqual(h.get(0x7F57B1), 0x00, "Crowded transition must leave cache clear")
+                self.assertEqual(h.get(0x7F57C8), 0x00, "Crowded transition must leave cache clear")
                 h.put(crowd_addr, 0x00)
         finally:
             self.lib.cpu_free(h.p)
@@ -225,7 +225,7 @@ incsrc "Overworld/custom_gfx.asm"
             # Execute HUD_NMIUpload (both unmounted and mounted) -> must clear HudBufferDirty & sync last state
             for horse_state in (0x00, 0x85):
                 h.put(0x7F5674, horse_state)
-                h.put(0x7EC87C, 0x01)
+                h.put(0x7EC9D7, 0x01)
                 h.put(0x7EC87A, 0x81 if horse_state else 0x01)
                 h.put(0x7EE000, 0x0C)  # Sun
                 h.vram_addr = 0x6040
@@ -234,10 +234,10 @@ incsrc "Overworld/custom_gfx.asm"
                 h.dma0_size = 0x014A
                 h.dmas.clear()
                 h.call_jsl(nmi_upload, db=0x00, mf=True, xf=False)
-                self.assertEqual(h.get(0x7EC87C), 0x00, f"HUD_NMIUpload must clear HudBufferDirty (Horse_HudState=${horse_state:02X})")
-                self.assertEqual(h.get(0x7EC87D), 0x09)
-                self.assertEqual(h.get(0x7EC87E), 0x00)
-                self.assertEqual(h.get(0x7EC87F), 0x00)
+                self.assertEqual(h.get(0x7EC9D7), 0x00, f"HUD_NMIUpload must clear HudBufferDirty (Horse_HudState=${horse_state:02X})")
+                self.assertEqual(h.get(0x7EC9D8), 0x09)
+                self.assertEqual(h.get(0x7EC9D9), 0x00)
+                self.assertEqual(h.get(0x7EC9DA), 0x00)
 
             # Steady frame with clean buffer skips $16 completely!
             h.put(0x16, 0x00)
@@ -246,7 +246,7 @@ incsrc "Overworld/custom_gfx.asm"
 
             # Any state or dirty flag triggers $16 cleanly
             for label, addr, val in (
-                ("HudBufferDirty", 0x7EC87C, 0x01),
+                ("HudBufferDirty", 0x7EC9D7, 0x01),
                 ("ModeChange", 0x10, 0x07),
                 ("SubChange", 0x11, 0x06),
                 ("HideHUD", 0x7EC73A, 0x7F),
@@ -254,7 +254,7 @@ incsrc "Overworld/custom_gfx.asm"
             ):
                 # Re-baseline clean state
                 h.put(0x10, 0x09); h.put(0x11, 0x00); h.put(0x7EC73A, 0x00); h.put(0x04B4, 0xFF)
-                h.put(0x7EC87C, 0x00); h.put(0x7EC87D, 0x09); h.put(0x7EC87E, 0x00); h.put(0x7EC87F, 0x00)
+                h.put(0x7EC9D7, 0x00); h.put(0x7EC9D8, 0x09); h.put(0x7EC9D9, 0x00); h.put(0x7EC9DA, 0x00)
                 h.put(0x16, 0x00)
                 h.put(addr, val)
                 h.call_jsl(refill_entry, db=0x0D, mf=False, xf=False)
@@ -382,50 +382,53 @@ incsrc "Overworld/custom_gfx.asm"
             # 1. Live unblanked Ensure ($13 = $0F): NEVER writes $2100, arms $80, keeps $0AA5=0
             h.put(0x13, 0x0F)
             h.put(0x7E0AA5, 0x00)
-            h.put(0x7F57BB, 0x00)
+            h.put(0x7F57D2, 0x00)
             h.call_jsl(apply_fn, db=0x30, mf=True, xf=True)
             self.assertEqual(writes_2100, [], "Live ApplyKorokSpriteSheets must NEVER write $2100")
-            self.assertEqual(h.get(0x7F57BB), 0x80)
+            self.assertEqual(h.get(0x7F57D2), 0x80)
             self.assertEqual(h.get(0x7E0AA5), 0x00)
 
             # Repeated Ensure while mid-stream ($84) does NOT reset progress!
-            h.put(0x7F57BB, 0x84)
+            h.put(0x7F57D2, 0x84)
             h.call_jsl(apply_fn, db=0x30, mf=True, xf=True)
-            self.assertEqual(h.get(0x7F57BB), 0x84)
+            self.assertEqual(h.get(0x7F57D2), 0x84)
 
             # 2. Korok_NmiUpload yields if Nmi_CustomDmaUsed != 0
-            h.put(0x7F57BB, 0x80)
-            h.put(0x7F57BA, 0x01)
+            h.put(0x7F57D2, 0x80)
+            h.put(0x7F57D1, 0x01)
             h.dmas.clear()
             h.call_jsl(nmi_fn, db=0x00, mf=True, xf=False)
             self.assertEqual(h.dmas, [], "Korok_NmiUpload must yield if Slot 1 already DMA'd")
-            self.assertEqual(h.get(0x7F57BB), 0x80)
+            self.assertEqual(h.get(0x7F57D2), 0x80)
 
-            # 3. Stream all 24 x 256 B chunks into VRAM $5000..$5BFF bit-exact!
+            # 3. Stream all 24 x 256 B chunks into VRAM $5000..$5BFF bit-exact and restore DMA0 ($4304=$7E, $4302=$0ADC)!
+            h.put16(0x0ADC, 0x9080)
             vram = bytearray(0x10000)
             for stage in range(24):
-                h.put(0x7F57BA, 0x00)
+                h.put(0x7F57D1, 0x00)
                 h.dmas.clear()
                 h.call_jsl(nmi_fn, db=0x00, mf=True, xf=False)
                 self.assertEqual(len(h.dmas), 1, f"Stage {stage} must emit 1 DMA burst")
                 dma = h.dmas[0]
                 self.assertEqual(dma["size"], 256)
                 self.assertEqual(dma["vram_word"], 0x5000 + stage * 0x80)
-                self.assertEqual(h.get(0x7F57BA), 0x01)
+                self.assertEqual(h.get(0x7F57D1), 0x01)
+                self.assertEqual(h.dma0_bank, 0x7E, f"Stage {stage} must restore $4304 = $7E for vanilla AnimBG")
+                self.assertEqual(h.dma0_addr, 0x9080, f"Stage {stage} must restore $4302 = $0ADC for vanilla AnimBG")
                 byte_off = (dma["vram_word"] - 0x5000) * 2
                 vram[byte_off:byte_off + 256] = dma["data"]  # type: ignore[index]
                 if stage < 23:
-                    self.assertEqual(h.get(0x7F57BB), 0x80 + stage + 1)
+                    self.assertEqual(h.get(0x7F57D2), 0x80 + stage + 1)
                     self.assertEqual(h.get(0x7E0AA5), 0x00)
                 else:
-                    self.assertEqual(h.get(0x7F57BB), 0x01)
+                    self.assertEqual(h.get(0x7F57D2), 0x01)
                     self.assertEqual(h.get(0x7E0AA5), 0x01)
             self.assertEqual(bytes(vram[:6144]), expected_art, "24-stage VRAM payload must match korok_spirits.4bpp")
             self.assertEqual(writes_2100, [])
 
             # 4. Normal load on SW $81 under forced blank ($13 = #$80): immediate 6,144 B DMA, 0 $2100 writes!
             h.put(0x1B, 0x00); h.put(0x8A, 0x81); h.put(0x13, 0x80)
-            h.put(0x7E0AA5, 0x00); h.put(0x7F57BB, 0x00)
+            h.put(0x7E0AA5, 0x00); h.put(0x7F57D2, 0x00)
             h.dmas.clear()
             h.call_jsl(normal_fn, db=0x02, mf=True, xf=True)
             self.assertEqual(writes_2100, [], "Normal load must NOT touch $2100")
@@ -434,7 +437,7 @@ incsrc "Overworld/custom_gfx.asm"
             self.assertEqual(h.dmas[0]["vram_word"], 0x5000)
             self.assertEqual(h.dmas[0]["data"], expected_art)
             self.assertEqual(h.get(0x7E0AA5), 0x01)
-            self.assertEqual(h.get(0x7F57BB), 0x01)
+            self.assertEqual(h.get(0x7F57D2), 0x01)
         finally:
             self.lib.cpu_free(h.p)
 

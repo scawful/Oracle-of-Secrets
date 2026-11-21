@@ -1726,13 +1726,13 @@ Horse_RanchActorsSafe:
 
 if not(defined("HORSE_ANIM_CACHE_WRAM_DEFINED"))
   !HORSE_ANIM_CACHE_WRAM_DEFINED = 1
-  Horse_AnimCacheValid = $7F57B1
-  Horse_AnimCacheSrc   = $7F57B2
-  Horse_AnimCacheVram  = $7F57B4
-  Horse_AnimCacheSet   = $7F57B6
-  Horse_AnimCacheArea  = $7F57B8
-  Horse_AnimCacheMod   = $7F57B9
-  Nmi_CustomDmaUsed    = $7F57BA
+  Horse_AnimCacheValid = $7F57C8
+  Horse_AnimCacheSrc   = $7F57C9
+  Horse_AnimCacheVram  = $7F57CB
+  Horse_AnimCacheSet   = $7F57CD
+  Horse_AnimCacheArea  = $7F57CF
+  Horse_AnimCacheMod   = $7F57D0
+  Nmi_CustomDmaUsed    = $7F57D1
 endif
 
 ; Bank $5E AnimBG cache + crowded-frame yield helper for Horse_NmiUpload.

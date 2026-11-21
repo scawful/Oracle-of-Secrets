@@ -115,6 +115,12 @@ Korok_NmiUpload:
   LDA.b #$01 : STA.w $420B
   STA.l Nmi_CustomDmaUsed
 
+  ; Restore DMA0 source bank ($7E) and address ($0ADC) for vanilla $008B5C AnimBG
+  LDA.b #$7E : STA.w $4304
+  REP #$20
+  LDA.w $0ADC : STA.w $4302
+  SEP #$20
+
   TXA : INC A : CMP.b #24 : BCS .complete
     CLC : ADC.b #$80
     STA.l Korok_VramState
