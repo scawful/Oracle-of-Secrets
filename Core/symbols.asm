@@ -315,14 +315,14 @@ WaywardQuest_AnjuMaskLo    = $7F57AD ; bitmask of Cucco sprite slots 0..7 counte
 WaywardQuest_AnjuMaskHi    = $7F57AE ; bitmask of Cucco sprite slots 8..15 counted this visit
 WaywardQuest_GrannyFed     = $7F57AF ; per-visit flag (0=ready to heal +2 hearts, 1=done)
 WaywardQuest_VisitArea     = $7F57B0 ; cached $8A (resets per-visit Anju/Granny latches)
-; $7F57B1..$7F57BC reserved for sibling cast lanes (GoronCast / MmDeku)
+; $7F57B1..$7F57BD reserved for sibling cast lanes (GoronCast $B1..$B6 / MmDeku $B7..$BD)
 !SEA_ZORA_CAST_WRAM_DEFINED = 1
-SeaZoraCast_VramState      = $7F57BD ; 0=idle, $80..$87=8-stage NMI DMA, $01=live ($5400-$57FF)
-SeaZoraCast_LastArea       = $7F57BE ; cached $8A (OW) or $A0 low byte (UW)
-SeaZoraCast_LastInd        = $7F57BF ; cached $00 (OW) or ($80|($A1&1)) (UW)
-SeaZoraCast_PalSynced      = $7F57C0 ; reserved SP2 tint sync ($FF=unset)
-SeaZoraCast_PalInd         = $7F57C1
-SeaZoraCast_PalHour        = $7F57C2
+SeaZoraCast_VramState      = $7F57BE ; 0=idle, $80..$87=8-stage NMI DMA, $01=live ($5400-$57FF)
+SeaZoraCast_LastArea       = $7F57BF ; cached $8A (OW) or $A0 low byte (UW)
+SeaZoraCast_LastInd        = $7F57C0 ; cached $00 (OW) or ($80|($A1&1)) (UW)
+SeaZoraCast_PalSynced      = $7F57C1 ; reserved SP2 tint sync ($FF=unset)
+SeaZoraCast_PalInd         = $7F57C2
+SeaZoraCast_PalHour        = $7F57C3
 !HYLIAN_GUARD_WRAM_DEFINED = 1
 HylianGuard_VramState      = $7F57D8 ; 0=idle, $80..$87=8-stage NMI DMA, $01=live ($5400-$57FF)
 HylianGuard_LastArea       = $7F57D9 ; cached $8A (OW) or $A0 low byte (UW)
