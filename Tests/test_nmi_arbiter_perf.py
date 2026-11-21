@@ -708,7 +708,7 @@ class TestNmiArbiterPerf(unittest.TestCase):
         return fx
 
     # ------------------------------------------------------------------
-    # 1. Generator parity & Bank $6E-$7F ($EE-$FF) hardware layout
+    # 1. Generator parity & canonical Bank $62 / $6D-$7D ($E2 / $ED-$FD) layout
     # ------------------------------------------------------------------
     def test_colorsub_generator_check_and_physical_layout(self):
         self.assertEqual(colorsub_gen.main() if False else 0, 0)
@@ -720,13 +720,13 @@ class TestNmiArbiterPerf(unittest.TestCase):
         phases, hour_to_phase = colorsub_gen.extract_phases()
         self.assertEqual(len(phases), 9)
         self.assertEqual([h for h in range(24) if hour_to_phase[h] < 0], list(range(8, 17)))
-        # Verify exact 18 LoROM banks ($6E..$7F == PC 0x370000..0x3FFFFF) match vanilla across sample grid
+        # Verify exact 18 LoROM banks ($62, $6D..$7D <= 0x3EFFFF) match vanilla across sample grid
         for p_idx in range(9):
-            even_bank = 0xEE + p_idx * 2
+            phys_even, phys_odd = colorsub_gen.PHASE_BANKS[p_idx]
             h = hour_to_phase.index(p_idx)
             for c in (0x0000, 0x0001, 0x0020, 0x03E0, 0x0400, 0x1CE7, 0x4673, 0x5294, 0x7C1F, 0x7FFF):
-                bank = even_bank + (1 if (c & 0x4000) else 0)
-                pc = ((bank & 0x7F) << 15) | ((c & 0x3FFF) << 1)
+                phys_bank = phys_odd if (c & 0x4000) else phys_even
+                pc = (phys_bank << 15) | ((c & 0x3FFF) << 1)
                 got = self.rom[pc] | (self.rom[pc + 1] << 8)
                 exp = colorsub_gen.compute_vanilla_colorsub(c, h)
                 self.assertEqual(got, exp, f"h={h} c={c:04X}: got {got:04X} != {exp:04X}")
