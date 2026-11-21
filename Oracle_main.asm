@@ -81,6 +81,7 @@ namespace Oracle
   assert !DISABLE_OVERWORLD == 0, "Kalyxo ferry requires the overworld module"
   incsrc "Core/message.asm"
   incsrc "Core/progression.asm"
+  !NMI_ARBITER_DEFINED = 1
 
   ; --- Conditionally included modules ---
   ; Toggle !DISABLE_* flags in Util/macros.asm for bug isolation.
@@ -103,6 +104,7 @@ namespace Oracle
 
   if !DISABLE_OVERWORLD == 0
     %log_section("Overworld", !LOG_OVERWORLD)
+    incsrc "Overworld/colorsub_lut.asm"
     incsrc "Overworld/overworld.asm"
     incsrc "Core/credits_text.asm" ; staff-roll names (generate_credits_text.py)
   else
@@ -181,6 +183,7 @@ namespace Oracle
   endif
 
   ; incsrc "Core/capture.asm"
+  incsrc "Core/nmi_arbiter.asm"
 
   print ""
   print "Finished applying patches"

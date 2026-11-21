@@ -323,6 +323,9 @@ WaywardNpc_EnsurePackLocal:
   ; Stack: $01,S = Y, $02,S = pack_id (A), $03,S = caller P
   CMP.l WaywardNpc_VramPack : BNE .need
   LDA.l WaywardNpc_VramState : BEQ .need
+if defined("NMI_ARBITER_DEFINED")
+  LDA.l Slot1_ActiveOwner : CMP.b #!Slot1Owner_WaywardNpc : BNE .need
+endif
   JSR WaywardNpc_GetAreaKey
   CMP.l WaywardNpc_LastArea : BNE .need
   TYA : CMP.l WaywardNpc_LastInd : BNE .need
@@ -334,7 +337,23 @@ WaywardNpc_EnsurePackLocal:
   JSR WaywardNpc_GetAreaKey
   STA.l WaywardNpc_LastArea
   TYA : STA.l WaywardNpc_LastInd
+if defined("NMI_ARBITER_DEFINED")
+  PHX                                   ; save 8-bit X (X=8 active since SEP #$30 above)
+  REP #$30
+  LDA.l WaywardNpc_LastInd : XBA : AND.w #$FF00
+  PHA
+  LDA.l WaywardNpc_LastArea : AND.w #$00FF
+  ORA 1, S : TAX                        ; X = (ind << 8) | area
+  PLA
+  LDA.l WaywardNpc_VramPack : AND.w #$00FF : TAY ; Y = pack_id (0=Wave1, 1=Wave2)
+  SEP #$20
+  LDA.b #!Slot1Owner_WaywardNpc
+  JSL Slot1_Acquire
+  SEP #$30
+  PLX
+else
   LDA.b #$80 : STA.l WaywardNpc_VramState
+endif
 
 .done
   PLY : PLA : PLP
@@ -1721,7 +1740,18 @@ WaywardTravel_ScheduleTable:
 ; Exit : A, X, Y, P, DBR preserved; $4304=$7E, $4302=$0ADC restored cleanly.
 ; ==============================================================================
 WaywardNpc_NmiUpload:
+if defined("NMI_ARBITER_DEFINED")
+  JML NmiArbiter_RunSlot1
+
+; Arbiter-invoked 1-stage (256 B) VRAM uploader.
+; Entry: M=8, X=16, DBR=$00. Returns updated WaywardNpc_VramState in A (M=8, X=16, DBR=$00).
+WaywardNpc_ArbiterStage:
+endif
 {
+if defined("NMI_ARBITER_DEFINED")
+  REP #$10
+  PHX : PHY : PHB
+else
   PHP : PHA
   SEP #$20
   LDA.l WaywardNpc_VramState : BPL .fast_exit
@@ -1744,6 +1774,7 @@ if defined("HYLIAN_GUARD_WRAM_DEFINED")
 endif
   REP #$10
   PHX : PHY : PHB
+endif
   PHK : PLB ; DBR = $34 (low WRAM & I/O $21xx/$42xx/$43xx still mirror cleanly!)
   LDA.b #WaywardWave1_GfxStart>>16 : STA.w $4304
 
@@ -1802,8 +1833,14 @@ endif
   REP #$20
   LDA.w $0ADC : STA.w $4302
   SEP #$20
+if defined("NMI_ARBITER_DEFINED")
+  PLB : PLY : PLX
+  LDA.l WaywardNpc_VramState
+  RTL
+else
   PLB : PLY : PLX : PLA : PLP
   RTL
+endif
 
 .dma_row
   STX.w $2116

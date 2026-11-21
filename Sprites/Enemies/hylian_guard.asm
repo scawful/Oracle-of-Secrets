@@ -88,9 +88,7 @@ assert pc() == $05BD86
 ; Bank $5E Resident Slice ($5EE000..$5EEFFF, 4,096 B budget)
 ; ------------------------------------------------------------------------------
 org $5EE000 ; @manifest-org-bank=$5E
-if defined("TapRoll_CodeEnd")
-  assert TapRoll_CodeEnd <= $5EE000, "TapRoll Bank $5E code overlapped HylianGuard ($5EE000)"
-endif
+assert pc() == $5EE000, "HylianGuard Bank $5E slice misaligned (TapRoll enforces <= $5EE000 at TapRoll_Bank5EEnd)"
 
 HylianGuard_CodeStart:
 
@@ -192,6 +190,9 @@ HylianGuard_GetAreaKey:
 HylianGuard_EnsureVram:
 {
   LDA.l HylianGuard_VramState : BEQ .need
+if defined("NMI_ARBITER_DEFINED")
+  LDA.l Slot1_ActiveOwner : CMP.b #!Slot1Owner_HylianGuard : BNE .need
+endif
   JSR HylianGuard_GetAreaKey
   CMP.l HylianGuard_LastArea : BNE .need
   TYA : CMP.l HylianGuard_LastInd : BNE .need
@@ -201,7 +202,21 @@ HylianGuard_EnsureVram:
   JSR HylianGuard_GetAreaKey
   STA.l HylianGuard_LastArea
   TYA : STA.l HylianGuard_LastInd
+if defined("NMI_ARBITER_DEFINED")
+  PHP : REP #$30 : PHX : PHY
+  LDA.l HylianGuard_LastInd : XBA : AND.w #$FF00
+  PHA
+  LDA.l HylianGuard_LastArea : AND.w #$00FF
+  ORA 1, S : TAX
+  PLA
+  LDY.w #$0000
+  SEP #$20
+  LDA.b #!Slot1Owner_HylianGuard
+  JSL Slot1_Acquire
+  REP #$30 : PLY : PLX : PLP
+else
   LDA.b #$80 : STA.l HylianGuard_VramState
+endif
   ; Force Indigo SP5 palette re-sync on new area/room ($FF is impossible for PalInd)
   LDA.b #$FF : STA.l HylianGuard_PalSynced : STA.l HylianGuard_PalInd : STA.l HylianGuard_PalHour
   RTS
@@ -727,7 +742,19 @@ HylianGuard_EmitOam:
 ; Exit : A, X, Y, P, DBR preserved; $4304=$7E, $4302=$0ADC restored cleanly.
 ; ==============================================================================
 HylianGuard_NmiUpload:
+if defined("NMI_ARBITER_DEFINED")
+  JML NmiArbiter_RunSlot1
+
+; Arbiter-invoked 1-stage (256 B) VRAM uploader.
+; Entry: M=8, X=16, DBR=$00. Returns updated HylianGuard_VramState in A (M=8, X=16, DBR=$00).
+HylianGuard_ArbiterStage:
+endif
 {
+if defined("NMI_ARBITER_DEFINED")
+  REP #$30
+  PHX : PHY
+  SEP #$20
+else
   PHP : SEP #$20 : PHA
   LDA.l HylianGuard_VramState : BPL .fast_exit
 
@@ -750,6 +777,7 @@ endif
   REP #$30
   PHA : PHX : PHY
   SEP #$20
+endif
 
   ; Compute stage index (0..7) -> X = stage * 2, Y = HylianGuard_GfxStart + stage * $0100
   LDA.l HylianGuard_VramState : AND.b #$07
@@ -800,11 +828,19 @@ endif
   LDA.b #$7E : STA.w $4304
   REP #$20
   LDA.w $0ADC : STA.w $4302
+if defined("NMI_ARBITER_DEFINED")
+  REP #$30
+  PLY : PLX
+  SEP #$20
+  LDA.l HylianGuard_VramState
+  RTL
+else
   REP #$30
   PLY : PLX : PLA
   SEP #$20
   PLA : PLP
   RTL
+endif
 
 .dma_row
   STX.w $2116

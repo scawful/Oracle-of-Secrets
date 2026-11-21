@@ -262,6 +262,9 @@ endif
       LDA.b #HUD_StripAndSunTiles>>16 : STA.w $4304
       LDY.w #$0020 : STY.w $4305                ; 32 bytes ($014 strip + $015 icon)
       LDA.b #$01 : STA.w $420B
+if defined("NMI_ARBITER_DEFINED")
+      REP #$20 : LDA.w #32 : JSL NmiArbiter_ForceSpend : SEP #$20
+endif
     .icon_chr_ok
 if defined("ENABLE_HORSE_FORM")
 if !ENABLE_HORSE_FORM == 1
@@ -282,6 +285,9 @@ if !ENABLE_HORSE_FORM == 1
       LDY.w #$632E : STY.w $2116                ; BG3 row 25, cols 14-18 (carrot bodies, contiguous)
       LDY.w #$000A : STY.w $4305
       STA.w $420B
+if defined("NMI_ARBITER_DEFINED")
+      REP #$20 : LDA.w #20 : JSL NmiArbiter_ForceSpend : SEP #$20
+endif
       ; Dirty-flagged 64B Carrot CHR upload ($7A48/$7A10): once per mount/transition.
       LDA.l HudChrCache : BPL +
         JMP .done
@@ -296,6 +302,9 @@ if !ENABLE_HORSE_FORM == 1
         LDY.w #$7A10 : STY.w $2116              ; BG3 tiles $0142-$0143 (empty carrot top/bot)
         LDY.w #$0020 : STY.w $4305
         STA.w $420B
+if defined("NMI_ARBITER_DEFINED")
+        REP #$20 : LDA.w #64 : JSL NmiArbiter_ForceSpend : SEP #$20
+endif
       JMP .done
 
   .maybe_carrots_hidden
@@ -316,6 +325,9 @@ if !ENABLE_HORSE_FORM == 1
     LDY.w #$632E : STY.w $2116
     LDY.w #$000A : STY.w $4305
     STA.w $420B
+if defined("NMI_ARBITER_DEFINED")
+    REP #$20 : LDA.w #20 : JSL NmiArbiter_ForceSpend : SEP #$20
+endif
 else
   .maybe_carrots_hidden
 endif
@@ -716,6 +728,9 @@ LoadDayNightPaletteEffect:
 
 ColorSubEffect:
 {
+if defined("COLORSUB_LUT_DEFINED")
+  JML ColorSubEffect_Full64KLUT
+else
   LDA.l TimeState.Hours : AND #$00FF : CLC : ADC.l TimeState.Hours	; hours * 2
   AND #$00FF : TAX
 
@@ -751,6 +766,7 @@ ColorSubEffect:
 
   LDA.l TimeState.BlueVal : ORA.l TimeState.GreenVal : ORA.l TimeState.RedVal
   RTL
+endif
 
   ; color_sub_tables : 24 * 2 bytes each = 48 bytes
   ; (2 bytes = 1 color sub for each hour)
