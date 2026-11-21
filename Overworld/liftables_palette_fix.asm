@@ -106,7 +106,19 @@ org $1BC176 ; @hook module=Overworld name=Liftables_BombTileMatch kind=jml targe
   NOP #29
 assert pc() == $1BC197
 
-; 3. Map32UpdateTiles Graveyard push reveals ($02AD0A-$02AD41, Q326 Option A):
+; 3. Map32UpdateTiles Sanctuary big-door animation ($02ACDA-$02ACF1):
+;    Base ROM Tile16s $0DA8-$0DB3 were overwritten by Snowpeak/Sky tiles
+;    ($0DA8/$0DA9/$0DAA/$0DB3 still used on SW $8D-$8F). Restore the 6 original
+;    Sanctuary open-door lower halves in globally unreferenced slots $098A-$098F
+;    and reuse identical top arch $0350/$0351.
+assert read4($02ACDA) == $0DA90DA8 && read4($02ACEA) == $0DB10DB0, "Map32UpdateTiles sanctuary doors moved"
+org $02ACDA ; @hook module=Overworld name=Liftables_SanctuaryOpenDoors kind=patch expected_m=16 expected_x=16 protected_size=24
+  dw $0350, $0351, $098A, $098B ; sanc doors half open
+  dw $0350, $0351, $098C, $098D ; sanc doors 2/3 open
+  dw $0350, $0351, $098E, $098F ; sanc doors fully open
+assert pc() == $02ACF2
+
+; 4. Map32UpdateTiles Graveyard push reveals ($02AD0A-$02AD41, Q326 Option A):
 ;    Base ROM Tile16s $0DD3-$0DDE were overwritten by water/cliffs placed 140x on
 ;    SW $87/$B5/$BD. The 12 restored vanilla grave reveals live in globally
 ;    unreferenced slots $0EB1-$0EB8 (corpse dirt + Grave 13 stairs) and

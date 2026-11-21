@@ -5863,6 +5863,18 @@ NewOverworld_SetCameraBounds:
     STA.w $0614
     CLC : ADC.w .trans_target_east_offset, X : STA.w $0616
 
+    ; SW $80 left half (x < $0100) is the Old Maku Tree Grove (256px wide);
+    ; match SetupSpecialCameraBounds index 0 when exiting Hall of Secrets
+    ; (Room $0012 -> Exit #1) so the camera stays locked off the Tree House half.
+    LDA.b $8A : AND.w #$00FF : CMP.w #$0080 : BNE .not_sw80_maku
+    LDA.b $22 : CMP.w #$0100 : BCS .not_sw80_maku
+      LDA.w #$0120 : STA.w $0602
+      STZ.w $0604 : STZ.w $0606
+      LDA.w #$FFFC : STA.w $0612
+      LDA.w #$FF20 : STA.w $0614
+      LDA.w #$0004 : STA.w $0616
+    .not_sw80_maku
+
     SEP #$10
 
     PLB

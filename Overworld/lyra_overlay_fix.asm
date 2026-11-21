@@ -77,6 +77,12 @@ if !ENABLE_SKY_OVERWORLD_ROUTE == 1
   BRA .table
   .weather
 endif
+  ; Exiting Hall of Secrets ($0012 -> Exit #1 -> SW $80 Maku Grove) restores
+  ; SW $80's canopy/sunbeam overlay via ReadOverlayArray (matching $0180).
+  LDA.b $8A : CMP.w #$0080 : BNE .check_rain
+  LDA.b $A0 : CMP.w #$0012 : BNE .check_rain
+    LDA.l $7EF300 : AND.w #$0040 : BEQ .table
+  .check_rain
   LDA.l $7EE00E : AND.w #$00FF : BEQ .special   ; Song of Storms rain off
   LDA.b $A0
   CMP.w #$0180 : BEQ .special           ; master sword mist

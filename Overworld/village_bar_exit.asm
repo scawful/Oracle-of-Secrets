@@ -81,13 +81,39 @@ VillageBar_ExitPrecheck:
   ; Room $0106 (Richard Shed, Entrance $48): $0F:9D90 is $0000 in current
   ; base ROM, skipping OverworldDoor_ExitOpen on OW $23 exit. Supply the
   ; closed door map16 cell $1112 ((9,34) = $00FB/$00FC) only when unset.
-  CMP.w #$0106 : BNE .exit
+  CMP.w #$0106 : BNE .check_hall_of_secrets
     LDA.l $7EC140 : CMP.w #$0023 : BNE .exit
     LDA.w $0696 : BNE .exit
     LDA.w #$1112 : STA.w $0696
     STZ.w $0698
     BRA .exit
+
+  .check_hall_of_secrets
+  ; Room $0012 (Hall of Secrets -> Exit #1 -> SW $80 Old Maku Tree Grove):
+  ; When Link exits Hall of Secrets without a prior OW $2A -> SW $80 walk
+  ; (e.g. Sanctuary/Continue spawn), seed $7EC100-$7EC131 so walking south
+  ; out of SW $80 returns cleanly to OW $2A.
+  CMP.w #$0012 : BNE .exit
+    LDA.l $7EC100 : CMP.w #$002A : BEQ .exit
+    PHB : PHK : PLB
+    PHX
+    LDX.b #$30
+    .copy_sw80_return
+      LDA.w SW80_MakuReturnCache, X
+      STA.l $7EC100, X
+      DEX : DEX
+      BPL .copy_sw80_return
+    PLX
+    PLB
+    BRA .exit
 }
+
+; Captured live $7EC100-$7EC131 (25 words / 50 bytes) on OW $2A -> SW $80.
+SW80_MakuReturnCache:
+  dw $002A, $0016, $0A00, $04A0, $0A63, $0518, $002A, $0014
+  dw $0A6F, $051F, $0A00, $0B1E, $0400, $0500, $0920, $0C00
+  dw $0300, $0600, $2000, $0A3F, $0000, $0000, $0000, $0000
+  dw $0000
 
 ; Captured live $7EC140-$7EC171 (25 words / 50 bytes) on OW $23 -> room $0103.
 BarFrontdoor_Cache:

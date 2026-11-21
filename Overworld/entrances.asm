@@ -316,6 +316,22 @@ endif
     JMP FindEntrance
   .not_dw70_door
 
+  ; SW $80 Old Maku Tree mouth ($CCC/$CCD/$CCE/$CD5 at [7..8, 11..12], row 45 -> Ent $02):
+  ; Walking UP into the mouth hits Y=$058E (Y+2=$CCD -> $014B/$015A) or Y=$0590
+  ; (right-half center, normalize to $058E). Uses $014B instead of $01EF so
+  ; SpecialOverworld_CheckForReturnTrigger never misidentifies the mouth as exit.
+  LDA.w $040A : CMP.w #$0080 : BNE .not_sw80_maku
+    CPY.w #$058E : BNE .sw80_check_right
+      LDA.b $00 : CMP.w #$014B : BNE .not_sw80_maku
+      LDA.b $02 : CMP.w #$015A : BNE .not_sw80_maku
+      JMP FindEntrance
+    .sw80_check_right
+    CPY.w #$0590 : BNE .not_sw80_maku
+      LDA.b $22 : AND.w #$000F : CMP.w #$0008 : BCS .not_sw80_maku
+      DEY : DEY
+      JMP FindEntrance
+  .not_sw80_maku
+
   ; Size of ValidDoorTypes
   LDX.w #$0068
 
@@ -640,7 +656,7 @@ pullpc
 
 ; 0x00 - OW
 ; 0x01 - OW 32 - Link's House
-; 0x02 - OW 0E - Hall of Secrets
+; 0x02 - SW 80 - Hall of Secrets (Old Maku Tree Mouth)
 ; 0x03 - OW 4B - Shrine of Power
 ; 0x04 - OW
 ; 0x05 - OW 4B - Shrine of Power
@@ -731,7 +747,7 @@ pullpc
 ; 0x5A - OW
 ; 0x5B - OW 0F - Hidden Grave
 ; 0x5C - OW 0F - Graveyard Waterfall
-; 0x5D - OW
+; 0x5D - OW 0E - Graveyard Church (Room $011A)
 ; 0x5E - OW
 ; 0x5F - OW 36 - Mines Shed
 ; 0x60 - OW 0A - West Hotel
