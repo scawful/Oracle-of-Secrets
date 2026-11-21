@@ -958,13 +958,24 @@ def _render_room_partition_png(
         ly = max(2, min(y0 + 2, base.height - 20))
         dr.rectangle([lx, ly, lx + tag_w, ly + 18], fill=(16, 19, 27, 215))
         dr.text((lx + 4, ly + 2), tag, font=f_lbl, fill=(255, 255, 255, 255))
-    for em in entrances_mapped:
-        lx, ly = em["room_local_px"]
-        color = UI_GREEN if em["component_id"] is not None else UI_AMBER
+    entries_by_point: dict[tuple[int, int], list[dict[str, Any]]] = defaultdict(list)
+    for entrance in entrances_mapped:
+        lx, ly = entrance["room_local_px"]
+        entries_by_point[lx, ly].append(entrance)
+    for (lx, ly), group in entries_by_point.items():
+        first = group[0]  # Component lookup depends only on the room-local point.
+        color = UI_GREEN if first["component_id"] is not None else UI_AMBER
         dr.ellipse([lx - 6, ly - 6, lx + 6, ly + 6], fill=(*color, 230), outline=(16, 19, 27, 255), width=2)
-        elbl = f"E{em['entrance_id'][2:]} -> {entrance_component_label(em)}"
-        label_x = max(2, min(lx + 8, base.width - dr.textlength(elbl, font=f_lbl) - 2))
-        dr.text((label_x, max(2, ly - 14)), elbl, font=f_lbl, fill=(*color, 255))
+        ids = sorted({entrance["entrance_id"] for entrance in group})
+        names = ", ".join(f"E{eid[2:]}" for eid in ids)
+        label = f"{names}\n{entrance_component_label(first)}"
+        left, top, right, bottom = dr.multiline_textbbox((0, 0), label, font=f_lbl, spacing=2)
+        width, height = right - left + 8, bottom - top + 6
+        label_x = max(2, min(lx + 8, base.width - width - 2))
+        label_y = ly - height - 8 if ly >= height + 10 else ly + 8
+        dr.rectangle((label_x, label_y, label_x + width, label_y + height), fill=(*UI_BG, 245))
+        dr.multiline_text((label_x + 4 - left, label_y + 3 - top), label, font=f_lbl,
+                          fill=(*color, 255), spacing=2)
     composed = Image.alpha_composite(base, overlay).convert("RGB")
     composed.save(out_path)
     return str(out_path), graphics
