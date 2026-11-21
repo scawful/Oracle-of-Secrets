@@ -78,7 +78,7 @@ Garo_IsMinesNPC:
 ; Bank $31 code bloat). Runs with DBR=$00 so all WRAM accesses hit LowRAM.
 ; ---------------------------------------------------------
 pushpc
-org Ferryman_Bank6B_End
+org Ferryman_Bank6B_End ; @manifest-org-bank=$6B
 
 !GaroDuel_MaxHits         = 3
 !GaroDuel_BlinkFrames     = $10
