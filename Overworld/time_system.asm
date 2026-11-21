@@ -206,6 +206,12 @@ if !ENABLE_HORSE_FORM == 1
   .overlay_ret
 endif
 endif
+if defined("HUD_DIRTY_WRAM_DEFINED")
+    LDA.b $10 : STA.l HudNmiLastMode
+    LDA.b $11 : STA.l HudNmiLastSub
+    LDA.l $7EC73A : STA.l HudNmiLastHide
+    LDA.b #$00 : STA.l HudBufferDirty
+endif
     LDA.b #$01 : RTL
 
   .not_overlay
@@ -260,7 +266,7 @@ endif
 if defined("ENABLE_HORSE_FORM")
 if !ENABLE_HORSE_FORM == 1
     LDA.l Horse_HudState : BNE +
-      LDA.b #$01 : RTL
+      JMP .done
     +
     LDA.l Horse_HudState : BMI +
       BRL .carrots_blank
@@ -278,7 +284,7 @@ if !ENABLE_HORSE_FORM == 1
       STA.w $420B
       ; Dirty-flagged 64B Carrot CHR upload ($7A48/$7A10): once per mount/transition.
       LDA.l HudChrCache : BPL +
-        LDA.b #$01 : RTL
+        JMP .done
       +
         ORA.b #$80 : STA.l HudChrCache
         LDA.b #Horse_CarrotFullChr>>16 : STA.w $4304
@@ -290,7 +296,7 @@ if !ENABLE_HORSE_FORM == 1
         LDY.w #$7A10 : STY.w $2116              ; BG3 tiles $0142-$0143 (empty carrot top/bot)
         LDY.w #$0020 : STY.w $4305
         STA.w $420B
-      LDA.b #$01 : RTL
+      JMP .done
 
   .maybe_carrots_hidden
     LDA.l Horse_HudState : BEQ .done
@@ -317,6 +323,17 @@ else
   .maybe_carrots_hidden
 endif
   .done
+if defined("HUD_DIRTY_WRAM_DEFINED")
+  LDA.b $10 : STA.l HudNmiLastMode
+  LDA.b $11 : STA.l HudNmiLastSub
+  LDA.l $7EC73A : STA.l HudNmiLastHide
+  LDA.w $04B4 : CMP.b #$FF : BEQ .timer_off
+    LDA.b #$01 : BRA .store_dirty
+  .timer_off
+  LDA.b #$00
+  .store_dirty
+  STA.l HudBufferDirty
+endif
   LDA.b #$01
   RTL
 }
@@ -953,6 +970,23 @@ RestoreTimeForDungeonMap:
   RTL
 }
 
+; Tail hook for RefillLogic ($0DDD24): skips $16 HUD tilemap DMA on steady frames
+; when HudBufferDirty == 0 and module/submodule/hide-HUD/big-timer state matches.
+Refill_MaybeSetHudDirty:
+{
+  SEP #$30
+  LDA.l HudBufferDirty : BNE .set_16
+  LDA.b $10 : CMP.l HudNmiLastMode : BNE .set_16
+  LDA.b $11 : CMP.l HudNmiLastSub  : BNE .set_16
+  LDA.l $7EC73A : CMP.l HudNmiLastHide : BNE .set_16
+  LDA.l $7E04B4 : CMP.b #$FF : BEQ .skip_16
+.set_16
+  INC.b $16
+.skip_16
+  PLB
+  RTL
+}
+
 pushpc
 
 ; SetBGColorMainBuffer
@@ -1016,3 +1050,9 @@ org $009038 ; @hook module=Overworld name=HUD_GameOverPreserveSheet69 kind=patch
   STZ.w $0710
   RTS
 assert pc() == $00903C
+
+org $0DDD24 ; @hook module=Menu name=Refill_MaybeSetHudDirtyHook kind=jml target=Refill_MaybeSetHudDirty expected_m=16 expected_x=16
+  assert read1($0DDD24) == $E2 && read1($0DDD25) == $30 && read1($0DDD26) == $E6 && read1($0DDD27) == $16 && read1($0DDD28) == $AB && read1($0DDD29) == $6B, "Expected RefillLogic tail SEP #$30 : INC $16 : PLB : RTL at $0DDD24"
+  JML Refill_MaybeSetHudDirty
+  NOP #2
+assert pc() == $0DDD2A

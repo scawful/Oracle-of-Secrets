@@ -274,6 +274,9 @@ JumpTableLocal:
 Horse_RanchActorsSafe:
   SEC : RTL
 
+Horse_AnimBgShouldSkip:
+  CLC : RTL
+
 ; Synthetic LoadDayNightPaletteEffect matching Overworld/time_system.asm ABI (M=16, X=16):
 ; writes raw word outdoors at daytime/indoors/pause, or halves brightness at night hour $14 outdoors.
 org $30FE20

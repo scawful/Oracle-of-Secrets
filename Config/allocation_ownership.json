@@ -3519,12 +3519,12 @@
       "owner": "Korok raw 4bpp DMA sprite sheets relocated from Overworld Bank $34",
       "space": "snes_rom",
       "base": 5881856,
-      "size": 8192,
+      "size": 6144,
       "status": "shared",
       "condition": {
         "DISABLE_OVERWORLD": 0
       },
-      "lifetime": "Read-only 24-bit DMA source tiles ($59C000-$59DFFF KorokSpriteSheets korok.bin 8,192 B) in upper Bank $59 after file_select ($598000-$59AA2D).",
+      "lifetime": "Read-only 24-bit DMA source tiles ($59C000-$59D7FF KorokSpriteSheets Data/graphics/npcs/korok_spirits.4bpp 6,144 B) in upper Bank $59 after file_select ($598000-$59AA2D).",
       "reset": "Build owns this slot; no runtime ROM writes.",
       "save": "No SRAM or save-buffer impact.",
       "provenance": [

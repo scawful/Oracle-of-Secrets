@@ -6,6 +6,13 @@ if !SPECIAL_OVERWORLD_RESOURCES_ENABLED == 1
   ; Existing blanked normal/map-close/Soaring callback owns direct VRAM DMA.
   JSL SpecialOverworldGraphicsNormalLoad
 endif
+  LDA.b $1B : BNE .not_korok_cove
+  LDA.b $8A : CMP.b #$81 : BNE .not_korok_cove
+    JSL ApplyKorokSpriteSheets
+    BRA .check_boat
+  .not_korok_cove
+  LDA.b #$00 : STA.l Korok_VramState
+  .check_boat
   LDA $8A : CMP.b #$38 : BNE .boat_area
   .load
     PHB : PHK : PLB
@@ -48,24 +55,91 @@ ApplyGraphics2:
 
 ApplyKorokSpriteSheets:
 {
-  REP #$20               ; A = 16, XY = 8
-  LDX #$80 : STX $2100   ; turn the screen off (required)
-  LDX #$80 : STX $2115   ; Set the video port register every time we write it increase by 1
-  LDA #$5000 : STA $2116 ; Destination of the DMA $5800 in vram <- this need to be divided by 2
-  LDA #$1801 : STA $4300 ; DMA Transfer Mode and destination register
-  ; "001 => 2 registers write once (2 bytes: p, p+1)"
-  LDA.w #KorokSpriteSheets : STA $4302     ; Source address where you want gfx from ROM
-  LDX.b #KorokSpriteSheets>>16 : STX $4304
-  LDA   #$1800 : STA $4305                 ; size of the transfer 4 sheets of $800 each
-  LDX   #$01 : STX $420B                   ; Do the DMA
-  LDX #$0F : STX $2100                    ; Turn the screen back on
+  PHP
   SEP #$30
+  LDA.b $13 : AND.b #$80 : BEQ .stream_nmi
 
+  ; Screen is genuinely in forced blank ($13 bit 7 set): immediate linear 6 KB DMA.
+  ; Never write INIDISP ($2100) here; ALTTP unblanks after normal load completes.
+  PHB : LDA.b #$00 : PHA : PLB
+  LDA.b #$80 : STA.w $2115
+  REP #$20
+  LDA.w #$5000 : STA.w $2116
+  LDA.w #$1801 : STA.w $4300
+  LDA.w #KorokSpriteSheets : STA.w $4302
+  LDA.w #$1800 : STA.w $4305
+  SEP #$20
+  LDA.b #KorokSpriteSheets>>16 : STA.w $4304
+  LDA.b #$01 : STA.w $420B
+  STA.l Korok_VramState
+  STA.l $7E0AA5
+  PLB
+  PLP
+  RTL
+
+  .stream_nmi
+  ; Display is live: never force-blank mid-frame; stage 24x 256 B/f across NMI.
+  ; Keep active stages ($80..$97) intact if EnsureSheets runs each frame.
+  LDA.l Korok_VramState
+  BMI .already_streaming
+    LDA.b #$80 : STA.l Korok_VramState
+  .already_streaming
+  PLP
+  RTL
+}
+
+!KOROK_NMI_DEFINED = 1
+Korok_NmiUpload:
+{
+  PHP
+  SEP #$30
+  LDA.l Korok_VramState
+  BPL .idle
+  CMP.b #$98 : BCS .mark_ready
+  LDA.l Nmi_CustomDmaUsed : BNE .idle
+
+  PHB : LDA.b #$00 : PHA : PLB
+  LDA.l Korok_VramState : SEC : SBC.b #$80  ; A = 0..23
+  TAX
+  LDA.b #$80 : STA.w $2115
+  REP #$20
+  TXA : AND.w #$00FF
+  XBA                                     ; stage * $0100
+  PHA
+  LSR : CLC : ADC.w #$5000 : STA.w $2116  ; VRAM word $5000 + stage * $80
+  PLA : CLC : ADC.w #KorokSpriteSheets : STA.w $4302
+  LDA.w #$1801 : STA.w $4300
+  LDA.w #$0100 : STA.w $4305
+  SEP #$20
+  LDA.b #KorokSpriteSheets>>16 : STA.w $4304
+  LDA.b #$01 : STA.w $420B
+  STA.l Nmi_CustomDmaUsed
+
+  ; Restore DMA0 source bank ($7E) and address ($0ADC) for vanilla $008B5C AnimBG
+  LDA.b #$7E : STA.w $4304
+  REP #$20
+  LDA.w $0ADC : STA.w $4302
+  SEP #$20
+
+  TXA : INC A : CMP.b #24 : BCS .complete
+    CLC : ADC.b #$80
+    STA.l Korok_VramState
+    PLB
+    PLP
+    RTL
+  .complete
+  PLB
+  .mark_ready
+  LDA.b #$01
+  STA.l Korok_VramState
+  STA.l $7E0AA5
+  .idle
+  PLP
   RTL
 }
 
 ; Relocated from Bank $34 Overworld code stream to dedicated upper asset banks
-; (DMA-only via ApplyGraphics1/2 and ApplyKorokSpriteSheets; saves 24,576 B in Bank $34).
+; (DMA-only via ApplyGraphics1/2 and ApplyKorokSpriteSheets/Korok_NmiUpload; saves 24,576 B in Bank $34).
 pushpc
 org $57C000
 OverworldBoatGfx_DataStart:
@@ -79,7 +153,7 @@ assert pc() <= $580000, "OverworldBoatGfx overflowed $57C000-$57FFFF"
 org $59C000
 KorokSpriteSheets_DataStart:
 KorokSpriteSheets:
-  incbin gfx/korok.bin
+  incbin "Data/graphics/npcs/korok_spirits.4bpp"
 KorokSpriteSheets_DataEnd:
-assert pc() <= $59E000, "KorokSpriteSheets overflowed $59C000-$59DFFF"
+assert pc() <= $59D800, "KorokSpriteSheets overflowed $59C000-$59D7FF"
 pullpc

@@ -6517,6 +6517,83 @@
         "dma_budget": "2x 3BPP staged dungeon template pages (indices 0..7 only)",
         "strict_gutters": true
       }
+    },
+    {
+      "id": "korok_spirits",
+      "category": "npcs",
+      "label": "Korok Spirits Sprite Sheets (3x 4BPP linear pages, 3BPP-compatible indices 0..7)",
+      "compiled_4bpp": "Data/graphics/npcs/korok_spirits.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/korok_spirits/korok_spirits_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/korok_spirits/korok_spirits_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/korok_spirits/korok_spirits_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import korok_spirits --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "korok_sp3_cove",
+        "bgr555_words": [
+          0,
+          32767,
+          6902,
+          5494,
+          13982,
+          5285,
+          16894,
+          9495,
+          0,
+          5285,
+          5285,
+          5285,
+          5285,
+          5285,
+          5285,
+          5285
+        ],
+        "label": "Korok Cove SP-3 (OW SprPal $08)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 96,
+        "compiled_bytes": 6144,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Sheet 0 (VRAM $5000 / CHR $00-$3F, y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Sheet 1 (VRAM $5400 / CHR $40-$7F, y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Sheet 2 (VRAM $5800 / CHR $80-$BF, y=64..95)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 6144,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "6144 B (3x 2KB sprite sheets, 24x 256B NMI stages to VRAM $5000)",
+        "strict_gutters": true
+      }
     }
   ]
 }

@@ -12,6 +12,16 @@
 ;   $4280-$429F/$4380-$439F ($28-$29): PRESERVED Small Shadow ($38) & Heart dropable ($29/$39)
 ;   $42A0-$42DF/$43A0-$43DF ($2A-$2D): Horse parts (Arrow ancillas remapped to $20-$23, restored)
 ;   $42E0-$42FF/$43E0-$43FF ($2E-$2F): PRESERVED Bombchu pickup ($DD)
+if not(defined("HORSE_ANIM_CACHE_WRAM_DEFINED"))
+  !HORSE_ANIM_CACHE_WRAM_DEFINED = 1
+  Horse_AnimCacheValid = $7F57C8
+  Horse_AnimCacheSrc   = $7F57C9
+  Horse_AnimCacheVram  = $7F57CB
+  Horse_AnimCacheSet   = $7F57CD
+  Horse_AnimCacheArea  = $7F57CF
+  Horse_AnimCacheMod   = $7F57D0
+  Nmi_CustomDmaUsed    = $7F57D1
+endif
 HorseMounted_Chr:
   db $00,$02,$04,$06,$26,$2A,$2C,$0A
 
@@ -478,7 +488,8 @@ if defined("KORL_MOUNT_DEFINED")
   BCS .replay_skip_anim
 endif
   LDA.w Horse_DismountCooldown&$FFFF : BNE .replay_skip_anim
-  CLC : BRA .replay_epilogue
+  JSL Horse_AnimBgShouldSkip
+  BRA .replay_epilogue
   .replay_skip_anim
   SEC
   .replay_epilogue
@@ -490,6 +501,7 @@ endif
   LDX.w #$0400 : STX.w $4305
   LDA.b #1 : STA.w $420B
   .replay_done
+  LDA.b #$00 : STA.l Nmi_CustomDmaUsed
   if defined("DEKU_WINGS_NMI_DEFINED")
     JSL DekuWings_NmiUpload
   endif

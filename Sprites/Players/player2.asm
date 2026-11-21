@@ -1372,6 +1372,9 @@ P2_NmiUpload:
     LDA.w #P2_GfxBuf+$C0 : JSR .dma_row
 
     SEP #$20
+if defined("NMI_CUSTOM_DMA_WRAM_DEFINED")
+    LDA.b #$01 : STA.l Nmi_CustomDmaUsed
+endif
     LDA.b #$7E : STA.w $4304                   ; vanilla's next DMA0 reads bank $7E
 
     ; blade art (bank $7E, P1's sword level) into the follower head tiles

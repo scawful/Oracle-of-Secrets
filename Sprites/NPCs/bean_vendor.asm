@@ -1403,6 +1403,9 @@ MagicBean_NmiUpload_Long:
     LDA.l MagicBean_Scratch2 : CLC : ADC.w #$0002 : STA.l MagicBean_Scratch2
     LDA.w #$0042
     JSR MagicBean_DmaPair_Near
+if defined("NMI_CUSTOM_DMA_WRAM_DEFINED")
+    LDA.b #$01 : STA.l Nmi_CustomDmaUsed
+endif
 
     .restore_clear
     LDA.l MagicBean_InvBitMask, X : AND.l MagicBean_PendingRestore : STA.l MagicBean_PendingRestore
@@ -1455,6 +1458,9 @@ MagicBean_NmiUpload_Long:
 
   LDA.l MagicBean_InvBitMask, X : AND.l MagicBean_PendingUpload : STA.l MagicBean_PendingUpload
   LDA.l MagicBean_BitMask, X : ORA.l MagicBean_ResidentMask : STA.l MagicBean_ResidentMask
+if defined("NMI_CUSTOM_DMA_WRAM_DEFINED")
+  LDA.b #$01 : STA.l Nmi_CustomDmaUsed
+endif
 
   .restore_dma_defaults
   LDA.b #$01 : STA.w $4300

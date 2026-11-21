@@ -177,9 +177,16 @@ HudCarrotBotBuffer  = HudCarrotTopBuffer+10  ; $7EC870..$7EC879 (5 tiles = 10 by
 HudCarrotBufferEnd  = HudCarrotBotBuffer+10  ; $7EC87A
 HudChrCache         = HudCarrotBufferEnd     ; $7EC87A: bits0-1 Sun(1)/Moon(2), bit7 Carrots CHR resident
 HudChrContext       = HudChrCache+1          ; $7EC87B: cached $10 module for CHR invalidation
-HudChrCacheEnd      = HudChrCache+2          ; $7EC87C
+HudChrCacheEnd      = HudChrCache+2          ; $7EC87C (keeps $7EC87C..$7EC87F free for TradingQuestChrCache)
 assert HudCarrotTopBuffer == $7EC866 && HudCarrotBotBuffer == $7EC870
 assert HudChrCacheEnd <= $7EC880
+
+!HUD_DIRTY_WRAM_DEFINED = 1
+HudBufferDirty      = $7EC9D7                ; non-zero when tilemap buffer $7EC700 needs $16 upload (after HudCache_CodexFoll)
+HudNmiLastMode      = $7EC9D8                ; cached $10 for HUD_NMIUpload CHR/status transitions
+HudNmiLastSub       = $7EC9D9                ; cached $11 for HUD_NMIUpload mode transitions
+HudNmiLastHide      = $7EC9DA                ; cached $7EC73A hide-HUD flag
+assert HudNmiLastHide+1 <= $7EC9E0           ; must stay strictly below BombchuPackPending ($7EC9E0)
 
 ; Burnable doorway webs (Sprites/Objects/dungeon_web.asm). 16-bit per-room
 ; mask across all 320 underworld rooms ($000-$13F) in vanilla-free UNUSED_7EC900
@@ -315,6 +322,17 @@ WaywardQuest_AnjuMaskLo    = $7F57AD ; bitmask of Cucco sprite slots 0..7 counte
 WaywardQuest_AnjuMaskHi    = $7F57AE ; bitmask of Cucco sprite slots 8..15 counted this visit
 WaywardQuest_GrannyFed     = $7F57AF ; per-visit flag (0=ready to heal +2 hearts, 1=done)
 WaywardQuest_VisitArea     = $7F57B0 ; cached $8A (resets per-visit Anju/Granny latches)
+!HORSE_ANIM_CACHE_WRAM_DEFINED = 1
+Horse_AnimCacheValid       = $7F57C8 ; $5A when cached $0ADC->$0134 matches current area/set/mode
+Horse_AnimCacheSrc         = $7F57C9 ; word: cached $0ADC WRAM staging pointer
+Horse_AnimCacheVram        = $7F57CB ; word: cached $0134 VRAM destination word address
+Horse_AnimCacheSet         = $7F57CD ; word: cached $0FC0 animated tile/area word
+Horse_AnimCacheArea        = $7F57CF ; byte: cached $8A overworld area
+Horse_AnimCacheMod         = $7F57D0 ; byte: cached $10 main game module
+!NMI_CUSTOM_DMA_WRAM_DEFINED = 1
+Nmi_CustomDmaUsed          = $7F57D1 ; byte: non-zero if a custom slot-1 NMI uploader ran DMA this VBlank
+Korok_VramState            = $7F57D2 ; byte: 0=unloaded, $80..$97=24-stage 256B NMI DMA, $01=live ($5000-$5BFF)
+assert Korok_VramState < HylianGuard_VramState
 !HYLIAN_GUARD_WRAM_DEFINED = 1
 HylianGuard_VramState      = $7F57D8 ; 0=idle, $80..$87=8-stage NMI DMA, $01=live ($5400-$57FF)
 HylianGuard_LastArea       = $7F57D9 ; cached $8A (OW) or $A0 low byte (UW)

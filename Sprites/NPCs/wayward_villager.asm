@@ -569,6 +569,76 @@ WaywardNpc_DrawMilkCartLocal:
   JSL Sprite_OAM_AllocateDeferToPlayer
   JSR WaywardNpc_CalcScreenXY
 
+  ; Interior bounding-box fast path: 16 <= SX <= 239 && 16 <= SY <= 213
+  ; guarantees all 6 cart tiles [-16..+16, -16..0] and 2 shadows [-10..+12, +10]
+  ; lie strictly inside [0..255]x[0..223] (zero clipping, high-table always $02).
+  REP #$20
+  LDA.b $00 : SEC : SBC.w #$0010 : CMP.w #$00E0 : BCS .to_slow
+  LDA.b $02 : SEC : SBC.w #$0010 : CMP.w #$00C6 : BCC .fast_interior
+.to_slow
+  JMP .slow_path
+.fast_interior
+
+  ; Pack baseXY = (SY<<8)|SX ($04) and top-row base ((SY-16)<<8)|SX ($06)
+  LDA.b $02 : XBA : ORA.b $00 : STA.b $04
+  CLC : ADC.w #$F000 : STA.b $06
+  SEP #$20
+  LDA.w SprFrame, X : AND.b #$01 : STA.b $0E
+  LDA.w SprMiscA, X : AND.b #$01 : BNE .fast_right
+    REP #$30
+    LDA.w #$FFF0 : STA.b $08
+    LDA.w #$0010 : STA.b $0A
+    LDA.w #$2900 : STA.b $0C
+    BRA .fast_emit
+  .fast_right
+  REP #$30
+  LDA.w #$0010 : STA.b $08
+  LDA.w #$FFF0 : STA.b $0A
+  LDA.w #$6900 : STA.b $0C
+  .fast_emit
+  LDA.b $0E : AND.w #$0001 : BNE .fast_f1
+    LDA.w #$0040 : STA.b $0E
+    LDY.w #$000C
+    LDA.b $04 : CLC : ADC.b $08 : STA.b ($90), Y
+    LDY.w #$000E : LDA.w #$0060 : ORA.b $0C : STA.b ($90), Y
+    LDY.w #$0010 : LDA.b $04 : STA.b ($90), Y
+    LDY.w #$0012 : LDA.w #$0062 : ORA.b $0C : STA.b ($90), Y
+    LDY.w #$0014 : LDA.b $04 : CLC : ADC.b $0A : STA.b ($90), Y
+    LDY.w #$0016 : LDA.w #$0064 : ORA.b $0C : STA.b ($90), Y
+    BRA .fast_common
+  .fast_f1
+  LDA.w #$0046 : STA.b $0E
+  LDY.w #$000C
+  LDA.b $04 : CLC : ADC.b $08 : STA.b ($90), Y
+  LDY.w #$000E : LDA.w #$0066 : ORA.b $0C : STA.b ($90), Y
+  LDY.w #$0010 : LDA.b $04 : STA.b ($90), Y
+  LDY.w #$0012 : LDA.w #$0068 : ORA.b $0C : STA.b ($90), Y
+  LDY.w #$0014 : LDA.b $04 : CLC : ADC.b $0A : STA.b ($90), Y
+  LDY.w #$0016 : LDA.w #$006A : ORA.b $0C : STA.b ($90), Y
+  .fast_common
+  ; Top row tiles 0..2 (Y=0..10; $42 & $44 shared across F0 & F1)
+  LDA.b $06 : CLC : ADC.b $08 : STA.b ($90)
+  LDY.w #$0002 : LDA.b $0E : ORA.b $0C : STA.b ($90), Y
+  LDY.w #$0004 : LDA.b $06 : STA.b ($90), Y
+  LDY.w #$0006 : LDA.w #$0042 : ORA.b $0C : STA.b ($90), Y
+  LDY.w #$0008 : LDA.b $06 : CLC : ADC.b $0A : STA.b ($90), Y
+  LDY.w #$000A : LDA.w #$0044 : ORA.b $0C : STA.b ($90), Y
+  ; Ground shadows 6..7 (Y=24..30)
+  LDY.w #$0018 : LDA.b $04 : CLC : ADC.w #$09F6 : STA.b ($90), Y
+  LDY.w #$001A : LDA.w #$286C : STA.b ($90), Y
+  LDY.w #$001C : LDA.b $04 : CLC : ADC.w #$0A0C : STA.b ($90), Y
+  LDY.w #$001E : LDA.w #$286C : STA.b ($90), Y
+  ; OAM high table 0..7 (all 16x16 positive X -> $02)
+  LDA.w #$0202
+  STA.b ($92)
+  LDY.w #$0002 : STA.b ($92), Y
+  LDY.w #$0004 : STA.b ($92), Y
+  LDY.w #$0006 : STA.b ($92), Y
+  SEP #$30
+  RTS
+
+.slow_path
+  SEP #$20
   LDA.w SprFrame, X : AND.b #$01 : BEQ .f0
     LDA.b #$06 : BRA .chr_ok
 .f0
@@ -1248,6 +1318,13 @@ WaywardTravel_Tick:
   LDA.b $1B : BNE .mark_indoors
   LDA.l $7E0FFF : BNE .mark_indoors
 
+  ; Early-out non-Wayward areas (<5% of LW maps use Wayward schedules/thinning).
+  ; Marks LastInd=$01 so returning to any scheduled area always resyncs.
+  LDA.b $8A
+  CMP.b #$40 : BCS .mark_indoors
+  TAX
+  LDA.w WaywardTravel_AreaLut, X : BEQ .mark_indoors
+
   ; Fast-path cache check: (LastInd==$80, Area, Hour, RanchGirlCured).
   ; Sentinel $80 guarantees cold zero WRAM ($00) ALWAYS resyncs even on Area $00 at 00:00!
   LDA.l SideQuestProg2 : AND.b #!SideQuest2_RanchGirl : STA.b $0E
@@ -1364,21 +1441,17 @@ WaywardTravel_Tick:
 ; enemies within 128 px on the 5 corridor roads ($0A/$11/$12/$1A/$2A).
 WaywardTravel_MaybeThinCorridor:
 {
-  JSR WaywardTravel_GetLivePack : BMI .no_thin ; no live $30 traveler
-    LDA.b $8A
-    CMP.b #$0A : BEQ .road_ok
-    CMP.b #$11 : BEQ .road_ok
-    CMP.b #$12 : BEQ .road_ok
-    CMP.b #$1A : BEQ .road_ok
-    CMP.b #$2A : BNE .soldiers_only
-  .road_ok
-    LDA.b #$01 : STA.b $07 ; $07=1: clear Slot-1 soldiers AND <=128px road enemies
-    BRA WaywardTravel_ThinRoadEnemies
+  LDA.b $8A
+  CMP.b #$40 : BCS .soldiers_only
+    TAX
+    LDA.w WaywardTravel_AreaLut, X
+    CMP.b #$02 : BEQ .road_ok
   .soldiers_only
     STZ.b $07               ; $07=0: clear Slot-1 soldiers only
     BRA WaywardTravel_ThinRoadEnemies
-.no_thin
-  RTS
+  .road_ok
+    LDA.b #$01 : STA.b $07 ; $07=1: clear Slot-1 soldiers AND <=128px road enemies
+    BRA WaywardTravel_ThinRoadEnemies
 }
 
 ; Out: A = active pack (0 or 1) of any live $30 sprite, or $FF if none live. Preserves X.
@@ -1422,78 +1495,174 @@ WaywardTravel_HasSubtype:
 ; ------------------------------------------------------------------------------
 WaywardTravel_ThinRoadEnemies:
 {
+  STZ.b $08 : STZ.b $09
+  STZ.b $0A : STZ.b $0B
+  STZ.b $0C : STZ.b $0D
+  STZ.b $0E
+
   LDY.b #$0F
-.slot_loop
-  LDA.w SprState, Y : BEQ .skip_slot
-  LDA.w SprType, Y : CMP.b #Sprite_WaywardVillager : BEQ .skip_slot
-  STA.b $00
-
-  ; Always clear Slot-1 $BC guards ($41-$45, $48, $4B) before $0E40/radius checks
-  ; so >128 px or friendly-tagged guards never share Slot 1 with $30 travelers.
-  CMP.b #$48 : BEQ .force_clear_soldier
-  CMP.b #$4B : BEQ .force_clear_soldier
-  CMP.b #$41 : BCC .check_proximity
-  CMP.b #$46 : BCS .check_proximity
-.force_clear_soldier
-  JMP .clear_enemy
-
-.check_proximity
-  LDA.b $07 : BEQ .skip_slot
-  LDA.w $0E40, Y : BMI .skip_slot
-  LDA.w $0B6B, Y : AND.b #$02 : BNE .skip_slot
-
-  LDX.b #$00
-.prot_loop
-  LDA.w .protected_ids, X : CMP.b #$FF : BEQ .prot_done
-  CMP.b $00 : BEQ .skip_slot
-  INX : BRA .prot_loop
-.skip_slot
-  JMP .next
-.prot_done
-  ; Cache candidate enemy position ($02/$03 = X, $04/$05 = Y)
-  LDA.w SprX, Y  : STA.b $02
-  LDA.w SprXH, Y : STA.b $03
-  LDA.w SprY, Y  : STA.b $04
-  LDA.w SprYH, Y : STA.b $05
-
-  ; Scan EVERY active $30 traveler slot X = $0F..0
-  LDX.b #$0F
-.trav_loop
-  LDA.w SprState, X : BEQ .next_trav
-  LDA.w SprType, X : CMP.b #Sprite_WaywardVillager : BNE .next_trav
-
-  LDA.w SprXH, X : XBA : LDA.w SprX, X
+.scan_slots
+  LDA.w SprState, Y : BEQ .scan_next
+  LDA.w SprType, Y : TAX
+  LDA.w WaywardTravel_ThinClassLut, X
+  BEQ .maybe_cand
+  BMI .is_trav
+  CMP.b #$01 : BNE .scan_next
+    TYA : ASL A : TAX
+    REP #$20
+    LDA.w .bit_tbl, X : ORA.b $08 : STA.b $08
+    SEP #$20
+    BRA .scan_next
+.is_trav
+  STY.b $0F
+  INC.b $0E
+  TYA : ASL A : TAX
   REP #$20
-  SEC : SBC.b $02
-  BPL + : EOR.w #$FFFF : INC A : +
-  CMP.w #$0080
+  LDA.w .bit_tbl, X : ORA.b $0C : STA.b $0C
   SEP #$20
-  BCS .next_trav
+  BRA .scan_next
+.maybe_cand
+  LDA.b $07 : BEQ .scan_next
+  LDA.w $0E40, Y : BMI .scan_next
+  LDA.w $0B6B, Y : AND.b #$02 : BNE .scan_next
+    TYA : ASL A : TAX
+    REP #$20
+    LDA.w .bit_tbl, X : ORA.b $0A : STA.b $0A
+    SEP #$20
+.scan_next
+  DEY : BPL .scan_slots
 
-  LDA.w SprYH, X : XBA : LDA.w SprY, X
-  REP #$20
-  SEC : SBC.b $04
-  BPL + : EOR.w #$FFFF : INC A : +
-  CMP.w #$0080
-  SEP #$20
-  BCC .clear_enemy
+  LDA.b $0E : BNE +
+    RTS
+  +
 
-.next_trav
-  DEX : BPL .trav_loop
-  BRA .next
+  LDA.b $08 : ORA.b $09 : BEQ .soldiers_done
+  LDY.b #$00
+.soldier_loop
+  LSR.b $09 : ROR.b $08 : BCC .soldier_next
+    LDA.b #$00 : STA.w SprState, Y
+.soldier_next
+  LDA.b $08 : ORA.b $09 : BEQ .soldiers_done
+  INY
+  CPY.b #$10 : BCC .soldier_loop
+.soldiers_done
 
-.clear_enemy
-  LDA.b #$00 : STA.w SprState, Y
+  LDA.b $07 : BEQ .thin_done
+  LDA.b $0A : ORA.b $0B : BEQ .thin_done
 
-.next
-  DEY : BMI .thin_done
-  JMP .slot_loop
+  LDA.b $0E : CMP.b #$01 : BNE .multi_trav_setup
+    LDX.b $0F
+    LDA.w SprX, X  : STA.b $02
+    LDA.w SprXH, X : STA.b $03
+    LDA.w SprY, X  : STA.b $04
+    LDA.w SprYH, X : STA.b $05
+    LDY.b #$00
+  .single_cand_loop
+    LSR.b $0B : ROR.b $0A : BCC .single_cand_next
+      LDA.w SprXH, Y : XBA : LDA.w SprX, Y
+      REP #$20
+      SEC : SBC.b $02
+      BPL + : EOR.w #$FFFF : INC A : +
+      CMP.w #$0080
+      SEP #$20
+      BCS .single_cand_next
+      LDA.w SprYH, Y : XBA : LDA.w SprY, Y
+      REP #$20
+      SEC : SBC.b $04
+      BPL + : EOR.w #$FFFF : INC A : +
+      CMP.w #$0080
+      SEP #$20
+      BCS .single_cand_next
+        LDA.b #$00 : STA.w SprState, Y
+  .single_cand_next
+    LDA.b $0A : ORA.b $0B : BEQ .thin_done
+    INY
+    CPY.b #$10 : BCC .single_cand_loop
 .thin_done
   RTS
 
-.protected_ids
-  db $07, $0B, $25, $2D, $3C, $3D, $74, $75, $AC, $B4, $E3, $EB, $FF
+.multi_trav_setup
+  LDY.b #$00
+.multi_cand_loop
+  LSR.b $0B : ROR.b $0A : BCC .multi_cand_next
+    LDA.w SprX, Y  : STA.b $02
+    LDA.w SprXH, Y : STA.b $03
+    LDA.w SprY, Y  : STA.b $04
+    LDA.w SprYH, Y : STA.b $05
+    LDA.b $0C : STA.b $06
+    LDA.b $0D : STA.b $07
+    LDX.b #$00
+  .multi_trav_loop
+    LSR.b $07 : ROR.b $06 : BCC .multi_trav_next
+      LDA.w SprXH, X : XBA : LDA.w SprX, X
+      REP #$20
+      SEC : SBC.b $02
+      BPL + : EOR.w #$FFFF : INC A : +
+      CMP.w #$0080
+      SEP #$20
+      BCS .multi_trav_next
+      LDA.w SprYH, X : XBA : LDA.w SprY, X
+      REP #$20
+      SEC : SBC.b $04
+      BPL + : EOR.w #$FFFF : INC A : +
+      CMP.w #$0080
+      SEP #$20
+      BCS .multi_trav_next
+        LDA.b #$00 : STA.w SprState, Y
+        BRA .multi_cand_next
+  .multi_trav_next
+    LDA.b $06 : ORA.b $07 : BEQ .multi_cand_next
+    INX
+    CPX.b #$10 : BCC .multi_trav_loop
+.multi_cand_next
+  LDA.b $0A : ORA.b $0B : BEQ .multi_done
+  INY
+  CPY.b #$10 : BCC .multi_cand_loop
+.multi_done
+  RTS
+
+.bit_tbl
+  dw $0001, $0002, $0004, $0008, $0010, $0020, $0040, $0080
+  dw $0100, $0200, $0400, $0800, $1000, $2000, $4000, $8000
 }
+
+; Light World area mask ($00..$3F):
+;   $00 = non-Wayward area (Tick skips immediately)
+;   $01 = Wayward town/ranch ($00, $23)
+;   $02 = Corridor road ($0A, $11, $12, $1A, $2A)
+WaywardTravel_AreaLut:
+  db $01, $00, $00, $00, $00, $00, $00, $00 ; $00-$07 ($00 Ranch)
+  db $00, $00, $02, $00, $00, $00, $00, $00 ; $08-$0F ($0A Crossroads N)
+  db $00, $02, $02, $00, $00, $00, $00, $00 ; $10-$17 ($11 Ranch Path, $12 Crossroads)
+  db $00, $00, $02, $00, $00, $00, $00, $00 ; $18-$1F ($1A South Rd)
+  db $00, $00, $00, $01, $00, $00, $00, $00 ; $20-$27 ($23 Wayward Village)
+  db $00, $00, $02, $00, $00, $00, $00, $00 ; $28-$2F ($2A Village Rd)
+  db $00, $00, $00, $00, $00, $00, $00, $00 ; $30-$37
+  db $00, $00, $00, $00, $00, $00, $00, $00 ; $38-$3F
+WaywardTravel_AreaLut_End:
+assert WaywardTravel_AreaLut_End-WaywardTravel_AreaLut == 64
+
+; 256-byte SprType LUT for WaywardTravel_ThinRoadEnemies:
+;   $00 = clearable road enemy, $01 = Slot-1 $BC guard, $02 = protected ID, $80 = $30 traveler
+WaywardTravel_ThinClassLut:
+  db $00, $00, $00, $00, $00, $00, $00, $02, $00, $00, $00, $02, $00, $00, $00, $00 ; $00-$0F ($07,$0B)
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $10-$1F
+  db $00, $00, $00, $00, $00, $02, $00, $00, $00, $00, $00, $00, $00, $02, $00, $00 ; $20-$2F ($25,$2D)
+  db $80, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $02, $02, $00, $00 ; $30-$3F ($30,$3C,$3D)
+  db $00, $01, $01, $01, $01, $01, $00, $00, $01, $00, $00, $01, $00, $00, $00, $00 ; $40-$4F ($41-$45,$48,$4B)
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $50-$5F
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $60-$6F
+  db $00, $00, $00, $00, $02, $02, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $70-$7F ($74,$75)
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $80-$8F
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $90-$9F
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $02, $00, $00, $00 ; $A0-$AF ($AC)
+  db $00, $00, $00, $00, $02, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $B0-$BF ($B4)
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $C0-$CF
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $D0-$DF
+  db $00, $00, $00, $02, $00, $00, $00, $00, $00, $00, $00, $02, $00, $00, $00, $00 ; $E0-$EF ($E3,$EB)
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $F0-$FF
+WaywardTravel_ThinClassLut_End:
+assert WaywardTravel_ThinClassLut_End-WaywardTravel_ThinClassLut == 256
 
 ; ==============================================================================
 ; Compact ROM Traveling Schedule Table (10 bytes/entry, $FF terminated)
@@ -1560,7 +1729,11 @@ WaywardNpc_NmiUpload:
   CMP.b #$0B : BEQ .mod_ok
 .fast_exit
   PLA : PLP
+if defined("KOROK_NMI_DEFINED")
+  JML Korok_NmiUpload
+else
   RTL
+endif
 
 .mod_ok
 if defined("HYLIAN_GUARD_WRAM_DEFINED")
@@ -1618,6 +1791,9 @@ endif
     LDA.b #$01
 .store_state
   STA.l WaywardNpc_VramState
+if defined("NMI_CUSTOM_DMA_WRAM_DEFINED")
+  LDA.b #$01 : STA.l Nmi_CustomDmaUsed
+endif
 
   ; Restore DMA0 registers cleanly
   LDA.b #$7E : STA.w $4304

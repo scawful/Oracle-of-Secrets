@@ -380,6 +380,9 @@ Bombchu_NmiUpload:
   LDA.w #$43E0 : STA.w $2116
   JSR .row
   SEP #$20
+if defined("NMI_CUSTOM_DMA_WRAM_DEFINED")
+  LDA.b #$01 : STA.l Nmi_CustomDmaUsed
+endif
   LDA.b #$7E : STA.w $4304
   REP #$20
   LDA.w $0ADC : STA.w $4302 ; next DMA is the animated background

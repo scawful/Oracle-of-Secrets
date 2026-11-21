@@ -59,6 +59,16 @@ assert (!LYRA_CURRENT_MAP16_DEFINITIONS&$7FFFFF) == $3D8000, "Resident fallback 
 ; Full hooks also replace the following four-byte native long store.
 macro LyraResidentWord(name, old, quadrant, source, full, destination)
 <name>:
+    ; Fast native bypass for LW/DW (< $80): preserves C/V/D/I, sets N/Z from A.
+    LDA.l $7E008A : AND.w #$0080 : BNE ?special
+if <full> == 1
+    LDA.w <old>, Y
+    STA.l <destination>, X
+else
+    LDA.l <old>, X
+endif
+    RTL
+?special:
     PHP : PHD : PEA.w $0000 : PLD : CLD
 if <full> == 1
     LDA.w <old>, Y
@@ -71,18 +81,24 @@ endif
     BCC ?restore
     STA $07,S
 ?restore:
+if <full> == 1
     PLA : PLY : PLX : PLA : PLD : PLP
     PHA : PLA
-if <full> == 1
     STA.l <destination>, X
-endif
     RTL
+else
+    JMP.w Lyra_ResidentStripeRestore
+endif
 <name>_End:
 endmacro
 
 pushpc
 org !LYRA_CURRENT_RESIDENT_CODE_BASE
 Lyra_ResidentAtlasCodeStart:
+Lyra_ResidentStripeRestore:
+    PLA : PLY : PLX : PLA : PLD : PLP
+    PHA : PLA
+    RTL
 %LyraResidentWord(Lyra_ResidentFull0, $8000, $0000, Lyra_ResidentFullWord, 1, $7F2000)
 %LyraResidentWord(Lyra_ResidentFull1, $8002, $0002, Lyra_ResidentFullWord, 1, $7F2000)
 %LyraResidentWord(Lyra_ResidentFull2, $8004, $0004, Lyra_ResidentFullWord, 1, $7F2040)

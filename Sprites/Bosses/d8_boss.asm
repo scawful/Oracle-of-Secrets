@@ -646,7 +646,8 @@ D8Boss_LoadGfx:
   %D8Boss_DmaObj($5800, D8Boss_Stage1Gfx) ; name table 1, char $80
   %D8Boss_DmaObj($5000, D8Boss_Stage2Gfx) ; name table 1, char $00
   %D8Boss_DmaObj($5600, D8Boss_Row6B1Gfx) ; name table 1, char $60
-  LDX.b #$0F : STX.w $2100
+  SEP #$20
+  LDA.b $13 : STA.w $2100
   .done
   PLP
   RTL
