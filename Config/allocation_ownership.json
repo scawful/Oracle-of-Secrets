@@ -167,6 +167,10 @@
       "source_set": "shared",
       "path": "Overworld/custom_gfx.asm"
     },
+    "shared:Overworld/girl_maku_gfx.asm": {
+      "source_set": "shared",
+      "path": "Overworld/girl_maku_gfx.asm"
+    },
     "shared:Overworld/special_overworld_graphics.asm": {
       "source_set": "shared",
       "path": "Overworld/special_overworld_graphics.asm"
@@ -3792,6 +3796,29 @@
         "org $59E000",
         "MagicBean_TilePayload:",
         "MagicBean_TilePayloadEnd:"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "girl_maku_ow50_gfx_bank59",
+      "owner": "Girl Maku overworld graphics and sprite palette",
+      "space": "snes_rom",
+      "base": 5890560,
+      "size": 7680,
+      "status": "shared",
+      "condition": {
+        "DISABLE_SPRITES": 0
+      },
+      "lifetime": "Read-only raw 4bpp graphics and palette for the OW $50 Girl Maku sprite.",
+      "reset": "ROM allocation is bounded by $5A0000.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Overworld/girl_maku_gfx.asm"
+      ],
+      "anchors": [
+        "org $59E200",
+        "GirlMakuChr:",
+        "GirlMakuAssetsEnd:"
       ],
       "aliases": []
     }

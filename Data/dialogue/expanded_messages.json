@@ -1,6 +1,6 @@
 {
   "counts": {
-    "expanded": 162,
+    "expanded": 163,
     "vanilla": 0
   },
   "format": "yaze-message-bundle",
@@ -814,6 +814,11 @@
       "bank": "expanded",
       "id": 161,
       "text": "The deep waters ahead will[2]test any land dweller.  Take[3]these Zora Flippers.[K][V]Swim north into the inner[V]sanctum, and claim the[V]Pendant of Wisdom!"
+    },
+    {
+      "bank": "expanded",
+      "id": 162,
+      "text": "Oh! A visitor. I'm the Maku Tree.[2]It's good to hear someone's[3]footsteps again."
     }
   ],
   "version": 1

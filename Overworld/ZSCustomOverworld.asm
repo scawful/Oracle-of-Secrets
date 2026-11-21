@@ -1985,7 +1985,7 @@ Overworld_LoadMusicIfNeeded:
     .no_music_load_needed
 
     ; PLACE CUSTOM GFX LOAD HERE!
-    JSL Oracle_DocksNormalLoad
+    JSL Oracle_CheckForChangeGraphicsNormalLoadBoat
 
     RTS
 }
@@ -3361,9 +3361,6 @@ BlockGFXCheck:
         endif
         STA.b $00
         SEP #$10
-        LDX.b $02
-        JSL Oracle_DocksResolveTransitionSheet
-        STA.b $00
         CMP.b #$FF : BNE .notDefaultBlock
             LDX.b $02 : JSR.w ResolveDefaultOWGFXSheet8
             STA.b $00
@@ -3622,7 +3619,7 @@ CheckForChangeGraphicsTransitionLoad:
     ; Whirlpool ($11 == #$2E) runs outside forced blank ($13 = #$0F); never run
     ; direct-VRAM-DMA normal-load callbacks here.
     LDA.b $11 : CMP.b #$2E : BEQ CheckForChangeGraphicsTransitionLoadRetrun
-    JSL Oracle_DocksNormalLoad
+    JSL Oracle_CheckForChangeGraphicsNormalLoadBoat
 
     CheckForChangeGraphicsTransitionLoadRetrun:
 
@@ -3946,7 +3943,7 @@ CheckForChangeGraphicsNormalLoad:
     ;JSL.l DecompOwAnimatedTiles 
 
     ; PLACE CUSTOM GFX LOAD HERE!
-    JSL Oracle_DocksNormalLoad
+    JSL Oracle_CheckForChangeGraphicsNormalLoadBoat
 
     ; TODO: Instead of the place custom gfx load here, pre-allocate a function.
     ; Some free space 
@@ -4011,7 +4008,7 @@ BirdTravel_LoadTargetArea_Interupt:
     STX.w $012C
 
     ; PLACE CUSTOM GFX LOAD HERE!
-    JSL Oracle_DocksNormalLoad
+    JSL Oracle_CheckForChangeGraphicsNormalLoadBoat
         
     RTL
 }
@@ -4604,9 +4601,6 @@ NewLoadTransAuxGFX:
     JSL Oracle_SpecialOverworldGraphicsResolveSheet
     PLX
     endif
-    PHX : SEP #$10
-    LDX.b #$03 : JSL Oracle_DocksResolveTransitionSheet
-    REP #$10 : PLX
     SEP #$10
     CMP.b #$FF : BNE .notDefault3
         LDX.b #$03 : JSR.w ResolveDefaultOWGFXSheet8
@@ -4640,9 +4634,6 @@ NewLoadTransAuxGFX:
     JSL Oracle_SpecialOverworldGraphicsResolveSheet
     PLX
     endif
-    PHX : SEP #$10
-    LDX.b #$04 : JSL Oracle_DocksResolveTransitionSheet
-    REP #$10 : PLX
     SEP #$10
     CMP.b #$FF : BNE .notDefault4
         LDX.b #$04 : JSR.w ResolveDefaultOWGFXSheet8
@@ -4676,9 +4667,6 @@ NewLoadTransAuxGFX:
     JSL Oracle_SpecialOverworldGraphicsResolveSheet
     PLX
     endif
-    PHX : SEP #$10
-    LDX.b #$05 : JSL Oracle_DocksResolveTransitionSheet
-    REP #$10 : PLX
     SEP #$10
     CMP.b #$FF : BNE .notDefault5
         LDX.b #$05 : JSR.w ResolveDefaultOWGFXSheet8
@@ -4712,9 +4700,6 @@ NewLoadTransAuxGFX:
     JSL Oracle_SpecialOverworldGraphicsResolveSheet
     PLX
     endif
-    PHX : SEP #$10
-    LDX.b #$06 : JSL Oracle_DocksResolveTransitionSheet
-    REP #$10 : PLX
     SEP #$10
     CMP.b #$FF : BNE .notDefault6
         LDX.b #$06 : JSR.w ResolveDefaultOWGFXSheet8
@@ -4816,7 +4801,6 @@ NewPrepTransAuxGFX:
         if !SPECIAL_OVERWORLD_RESOURCES_ENABLED == 1
         JSL Oracle_SpecialOverworldGraphicsStageAux
         endif
-        JSL Oracle_DocksPatchSharedDeckBuffer
 
     .dontPrep
 
@@ -5368,14 +5352,9 @@ Whirlpool_LoadDestinationMap_Interupt:
     ; so stale/overwritten $7EA680-$7EB27F tiles never survive a Whirlpool.
     STZ.w AnimatedTileGFXSet
 
-    ; Unconditionally invalidate ALL 8 PriorSheets[0..7] to #$FE on Whirlpool
-    ; arrival (including any #$FF cache-dirty markers from Kalyxo Docks or
-    ; Special Overworld resident pages $80-$BF) so:
-    ;  - *ResolveSheet / DocksResolveTransitionSheet cannot hijack destination
-    ;    $FF slots (e.g. Cliffs $15 Slots 3 & 6) with stale cached sheets;
-    ;  - directly-overwritten VRAM in both aux (3..6) and main/static (0..2, 7)
-    ;    sheets (e.g. Dragon Ship $38 boat DMA or Special OW resident DMA)
-    ;    always reloads cleanly from the destination area's tables.
+    ; Invalidate all eight prior sheets on Whirlpool arrival. Reload the
+    ; destination's tables, including default $FF slots and slots previously
+    ; overwritten by Dragon Ship $38 or special overworld graphics DMA.
     PHX
     LDX.b #$00
     LDA.b #$FE

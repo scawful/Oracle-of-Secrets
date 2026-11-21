@@ -332,22 +332,11 @@ endif
       JMP FindEntrance
   .not_sw80_maku
 
-  ; Docks Boat Cabin & Deck Hatch ($30) 2-tile-wide entrances:
-  ; Because .check_right_neighbor loads Tile[Y+2] ($7E2002, X) into ($00, $02):
-  ; - Boat Cabin ([43..44, 18], $0956/$0958): cx=43 reads $04F3 ($011B/$011A);
-  ;   cx=44 reads $04F4 ($00D2/$00D8) -> normalize $0958 to $0956 (Ent $83).
-  ; - Deck Hatch ([43..44, 23], $0BD6/$0BD8): cx=43 reads $0573 ($00FE/$0114);
-  ;   cx=44 reads $058A ($010D/$010D) -> normalize $0BD8 to $0BD6 (Ent $08).
+  ; The cabin finishes the ship route and is an exit only.
+  ; The hatch still accepts both halves of its 2-tile-wide opening.
   LDA.w $040A : CMP.w #$0030 : BNE .not_docks_boat_doors
-    CPY.w #$0958 : BNE .docks_check_hatch_left
-      LDA.b $00 : CMP.w #$00D2 : BNE .docks_cabin_semantic
-      LDA.b $02 : CMP.w #$00D8 : BEQ .docks_cabin_enter
-      .docks_cabin_semantic
-      LDA.b $00 : CMP.w #$011B : BNE .not_docks_boat_doors
-      LDA.b $02 : CMP.w #$011A : BNE .not_docks_boat_doors
-      .docks_cabin_enter
-      LDY.w #$0956
-      JMP FindEntrance
+    CPY.w #$0956 : BEQ .no_door
+    CPY.w #$0958 : BEQ .no_door
     .docks_check_hatch_left
     CPY.w #$0BD6 : BNE .docks_check_hatch_right
       LDA.b $00 : CMP.w #$00FE : BNE .not_docks_boat_doors

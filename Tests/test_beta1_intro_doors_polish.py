@@ -219,8 +219,6 @@ incsrc "{ROOT}/Overworld/entrances.asm"
 
             for follower in (0x00, 0x01):  # Solo Link and Impa follower
                 for cx, cy, exp_eid in (
-                    (43, 18, 0x83),  # Boat Cabin left
-                    (44, 18, 0x83),  # Boat Cabin right
                     (43, 23, 0x08),  # Deck Hatch left
                     (44, 23, 0x08),  # Deck Hatch right
                 ):
@@ -234,15 +232,15 @@ incsrc "{ROOT}/Overworld/entrances.asm"
                     )
                     self.assertEqual(fx.get(0x7E010C), 0x06)
 
-                # Non-hatch wood deck away from registered cells must NOT falsely enter
-                for cx, cy in ((45, 18), (42, 23)):
+                # Exit-only cabin door ($0956/$0958) and non-hatch wood deck must NOT falsely enter
+                for cx, cy in ((43, 18), (44, 18), (45, 18), (42, 23)):
                     fx = Fixture(lib, rom, labels)
                     setup_ow30(fx, cx, cy, follower)
                     _run_call(fx, entry)
                     self.assertEqual(
                         fx.get(0x7E010E),
                         0x00,
-                        f"Deck tile ({cx},{cy}) must not trigger entrance",
+                        f"Tile ({cx},{cy}) must not trigger entrance",
                     )
 
     def test_dragon_ship_bg_sheets_preserved_alongside_sprite_overrides(self) -> None:

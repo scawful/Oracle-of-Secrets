@@ -78,7 +78,6 @@ incsrc "Overworld/credits_scenes.asm"
 ; Overworld/travel_destinations.asm is included from Items/all_items.asm
 ; (bank $2B): bank $34 has no room once storm/Lupo/Lyra code is on.
 
-incsrc "Overworld/docks_profile.asm"
 pushpc
 
 incsrc "Overworld/world_map.asm"

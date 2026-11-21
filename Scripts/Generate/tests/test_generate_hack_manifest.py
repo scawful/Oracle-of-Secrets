@@ -1994,7 +1994,7 @@ class RepositoryMessageSourceTest(unittest.TestCase):
         self.assertEqual(messages["data_end"], "0x2FFDFF")
         self.assertEqual(
             messages["expanded_range"],
-            {"first": "0x18D", "last": "0x22E", "count": 162},
+            {"first": "0x18D", "last": "0x22F", "count": 163},
         )
         self.assertEqual(
             messages["source"],

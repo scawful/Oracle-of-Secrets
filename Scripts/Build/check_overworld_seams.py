@@ -19,6 +19,10 @@ Checks:
          one passable entry/approach tile (not trapped in solid wall/deep water)
        - Optional ASM cached landings (Boat_Caches, SpecialSoaring_Caches)
 
+This audit compares terrain categories and samples arrivals. To validate a
+specific line of travel for a player's form and equipment, use
+Scripts/Build/check_overworld_route.py.
+
 Usage:
   python3 Scripts/Build/check_overworld_seams.py --rom <rom.sfc>
   python3 Scripts/Build/check_overworld_seams.py --rom <rom.sfc> --region zora-coast
@@ -907,6 +911,8 @@ def format_markdown_report(report: dict[str, Any]) -> str:
     """Format an audit report as concise GitHub-flavored Markdown."""
     lines = [
         f"# Overworld Seam & Arrival Audit (`region={report['region']}`)",
+        "",
+        "Scope is seam and arrival terrain. For player-state routes, run `check_overworld_route.py`.",
         "",
         f"- **ROM map capacity:** {report['maps_capacity']} maps (`$00-${report['maps_capacity'] - 1:02X}`)",
         f"- **Active seams checked:** {report['seams_checked']} (edge-guard skipped: {report['skipped_edge_guard_seams']})",

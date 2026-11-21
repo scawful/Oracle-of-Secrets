@@ -17,6 +17,7 @@ for _rel in ("Scripts/Build", "Scripts/Tools", "Scripts/Agents"):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import check_overworld_route as route  # noqa: E402
 import check_overworld_seams as cos  # noqa: E402
 import check_tile16_pins as ctp  # noqa: E402
 import generate_showcase_srm as gsrm  # noqa: E402
@@ -185,6 +186,42 @@ def _build_synthetic_ow_rom(
             rom[phase_base + m * 2:phase_base + m * 2 + 2] = (0x8000).to_bytes(2, "little")
 
     return bytes(rom)
+
+
+class TestOverworldRoute(unittest.TestCase):
+    state = route.RouteState("gbc", 0, False, False)
+
+    def test_minish_platform_rejected_for_first_visit(self) -> None:
+        grid = [[0] * 32 for _ in range(32)]
+        grid[14][15:17] = [1, 1]
+        rom = bytearray(_build_synthetic_ow_rom({0x50: grid}))
+        rom[sic.PC_TILETYPE + 1] = 0x65
+        route_points = [(248, 256), (248, 104), (248, 256)]
+        blocked = route.audit_route(cos.OverworldContext(bytes(rom)), 0x50, route_points, self.state)
+        self.assertEqual(blocked["status"], "blocked")
+        self.assertEqual(blocked["first_contact"]["link"], [248, 231])
+        self.assertEqual(blocked["first_contact"]["tile_type"], "$65")
+
+        rom[sic.PC_TILETYPE + 1] = 0x00
+        crossed = route.audit_route(cos.OverworldContext(bytes(rom)), 0x50, route_points, self.state)
+        self.assertEqual(crossed["status"], "clear_static")
+
+    def test_right_edge_probe_catches_mixed_tile(self) -> None:
+        grid = [[0] * 32 for _ in range(32)]
+        grid[7][15] = 5  # left half is walkable, right half is solid
+        rom = _build_synthetic_ow_rom({0x50: grid})
+        result = route.audit_route(cos.OverworldContext(rom), 0x50, [(233, 144), (233, 104)], self.state)
+        self.assertEqual(result["status"], "blocked")
+        self.assertEqual(result["first_contact"]["probe"], [248, 127])
+        self.assertEqual(result["first_contact"]["tile8_quadrant"], "BR")
+
+    def test_center_probe_catches_underfoot_terrain_effect(self) -> None:
+        grid = [[0] * 32 for _ in range(32)]
+        grid[7][16] = 2
+        rom = _build_synthetic_ow_rom({0x50: grid})
+        result = route.audit_route(cos.OverworldContext(rom), 0x50, [(248, 102), (248, 101)], self.state)
+        self.assertEqual(result["status"], "blocked")
+        self.assertEqual(result["first_contact"]["probe_role"], "terrain_effect")
 
 
 class TestOverworldSeams(unittest.TestCase):

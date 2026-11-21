@@ -2,8 +2,8 @@
   "format": "oos-message-registry",
   "version": 1,
   "expanded_base": "0x18D",
-  "current_expanded_end": "0x229",
-  "next_append_id": "0x22A",
+  "current_expanded_end": "0x22F",
+  "next_append_id": "0x230",
   "renumber_policy": "freeze-published-ids",
   "ranges": [
     {
@@ -285,6 +285,14 @@
       "expected_content": "authored",
       "owner": "toadstool-woods-and-minigames",
       "purpose": "Toadstool Woods NE Twin Cottage East ($00F3) Forager Elder (0x22A, Sprite $78 at $05F48A), SW Log Cabin Archery intro (0x22B, Sprite $65 at $058292), Lyra Sea $AB Chest Hut 30-Rupee/2-chest offer (0x22C, Sprite $BB at $1EF0A4), Archery 5/5 Power Ring win line (0x22D, Items/magic_rings.asm ArcheryRing_ShowWinMsg), and Shrine of Wisdom Room $009A Sea Zora Keeper Flippers gift line (0x22E, Sprites/NPCs/zora.asm). ALTTP-style punctuation with zero dashes; exact wording approved by scawful 2026-11-20."
+    },
+    {
+      "start": "0x22F",
+      "end": "0x22F",
+      "status": "occupied",
+      "expected_content": "authored",
+      "owner": "girl-maku-tree",
+      "purpose": "Girl Maku Tree on OW $50. Speak to the tree in Yesterwind (Sprites/NPCs/maku_tree.asm)."
     }
   ]
 }

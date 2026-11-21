@@ -83,12 +83,20 @@
 
 ; Maku Seed receipt (see MESSAGES above).
 !MakuSeed_Message   = $01BC
+!GirlMakuCount      = 27
 
 %Set_Sprite_Properties(Sprite_MakuTree_Prep, Sprite_MakuTree_Long)
 
 Sprite_MakuTree_Long:
 {
   PHB : PHK : PLB
+  LDA.b $1B : BNE .old_tree
+  LDA.b $8A : CMP.b #$50 : BNE .old_tree
+    JSR GirlMaku_Draw
+    JSL Sprite_CheckActive : BCC .SpriteIsNotActive
+    JSR GirlMaku_Interact
+    BRA .SpriteIsNotActive
+  .old_tree
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
     JSR Sprite_MakuTree_Main
   .SpriteIsNotActive
@@ -99,16 +107,103 @@ Sprite_MakuTree_Long:
 Sprite_MakuTree_Prep:
 {
   PHB : PHK : PLB
+  LDA.b $1B : BNE .old_tree
+  LDA.b $8A : CMP.b #$50 : BNE .old_tree
+    LDA.b #($80|(!GirlMakuCount-1)) : STA.w SprNbrOAM, X
+    BRA .done
+  .old_tree
   ; Play the Maku Song
   LDA.l OOSPROG2 : AND.b #$04 : BEQ +
     LDA.b #$03 : STA.w $012C
   +
+  .done
   PLB
   RTL
 }
 
 PaletteFilter_StartBlindingWhite = $00EEF1
 ApplyPaletteFilter = $00E914
+
+GirlMaku_Interact:
+{
+  JSL Sprite_PlayerCantPassThrough
+  LDA.b $F6 : BPL .done
+  %ShowSolicitedMessage($022F)
+  .done
+  RTS
+}
+
+GirlMaku_Draw:
+{
+  JSL Sprite_PrepOamCoord : BCC .visible
+    RTS
+  .visible
+  JSR GirlMaku_SelectFace
+  STA.w SprFrame, X : TAY
+  LDA.w .frame_offsets, Y : STA.b $06 : STZ.b $07
+
+  ; Sprite_TimersAndOAM already reserved the full region A allocation.
+  PHX
+  LDX.b #$00
+  LDY.b #$00
+  .next
+    REP #$20
+    LDA.b $00 : CLC : ADC.w .x, X : STA.b ($90), Y
+    AND.w #$0100 : XBA : ORA.w #$0002 : STA.b $08
+    INY
+    LDA.b $02 : CLC : ADC.w .y, X : STA.b ($90), Y
+    CLC : ADC.w #$000F : CMP.w #$00EF
+    SEP #$20
+    BCC .valid_y
+      LDA.b #$F0 : STA.b ($90), Y
+    .valid_y
+    INY
+
+    PHX
+    TXA
+    REP #$30
+    AND.w #$00FF : CLC : ADC.b $06 : TAX
+    LDA.w .oam, X : STA.b ($90), Y
+    SEP #$30
+    PLX
+
+    PHY
+    TYA : LSR #2 : TAY
+    LDA.b $08 : STA.b ($92), Y
+    PLY
+    INY #2 : INX #2
+    CPX.b #!GirlMakuCount*2 : BNE .next
+  PLX
+  RTS
+
+  incsrc "Data/girl_maku/poses.asm"
+}
+
+GirlMaku_SelectFace:
+{
+  LDA.b $10 : CMP.b #$0E : BNE .idle
+  LDA.b $11 : CMP.b #$02 : BNE .idle
+  LDA.w $1CF0 : CMP.b #$2F : BNE .idle
+  LDA.w $1CF1 : CMP.b #$02 : BNE .idle
+    LDA.b $1A : AND.b #$30 : LSR #4 : TAY
+    LDA.w .greeting, Y
+    RTS
+  .idle
+  LDA.b $1A : AND.b #$7F : CMP.b #$70 : BCC .neutral
+  CMP.b #$78 : BCC .blink
+  LDA.l Sword : BNE .blink
+    LDA.b #$04  ; sigh; uses the strip reserved for Epona after the sword
+    RTS
+  .blink
+    LDA.b #$02
+    RTS
+  .neutral
+    LDA.b #$00
+    RTS
+
+  .greeting
+  db $01, $03, $01, $02
+}
 
 Sprite_MakuTree_Main:
 {

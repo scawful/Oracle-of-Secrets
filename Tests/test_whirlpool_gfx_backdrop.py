@@ -25,7 +25,7 @@ with Asar and executes them on the LakeSnes 65816 CPU:
        sets $04=0, preserves TransGFXModuleFrame, and keeps the stack balanced.
      - Whirlpool_LoadDestinationMap_Interupt ($02B490) clears TransGFXModuleFrame
        and AnimatedTileGFXSet ($0FC0) and unconditionally invalidates all 8
-       PriorSheets[0..7] to #$FE (including #$FF Docks/Special-OW cache markers).
+       PriorSheets[0..7] to #$FE (including #$FF special overworld cache markers).
   4. Whirlpool_ReloadSubscreenOverlay_Interupt ($02B47E):
      - Resets stale source R/G fixed-color mirrors ($9C=#$20, $9D=#$40).
      - When destination $8C == #$FF, populates $7F4000..$7F407F with safe BG1 tilemap
@@ -34,10 +34,10 @@ with Asar and executes them on the LakeSnes 65816 CPU:
   5. CheckForChangeGraphicsTransitionLoad ($11=#$2E vs #$02 vs #$0F):
      - Whirlpool ($11=#$2E): routes to buffer-only .mosaic (Palette_OverworldBgMain,
        Oracle_MosaicFix, Oracle_SpecialOverworldPaletteCompleteBuffer) and skips
-       direct-DMA Oracle_DocksNormalLoad.
+       direct-DMA Oracle_CheckForChangeGraphicsNormalLoadBoat.
      - Normal OW scroll ($11=#$02): keeps live Palette_OverworldBgMain2,
        Oracle_BackgroundFix, and CompleteBoth (non-regression).
-     - Mosaic transition ($11=#$0F): runs .mosaic AND Oracle_DocksNormalLoad (non-regression).
+     - Mosaic transition ($11=#$0F): runs .mosaic AND Oracle_CheckForChangeGraphicsNormalLoadBoat (non-regression).
   6. Whirlpool $B0=9 palette/backdrop hooks & ReplaceBGColor:
      - ReplaceBGColor uses Oracle_MosaicFix (buffer-only) for $11=#$2E and
        Oracle_BackgroundFix for non-Whirlpool ($11=#$00/#$02).
@@ -191,7 +191,7 @@ AnimatedTileGFXSet         = $0FC0
 ;   $0F06 = Oracle_MosaicFix count
 ;   $0F08 = Oracle_SpecialOverworldPaletteCompleteBuffer count
 ;   $0F0A = Oracle_SpecialOverworldPaletteCompleteBoth count
-;   $0F0C = Oracle_DocksNormalLoad count
+;   $0F0C = Oracle_CheckForChangeGraphicsNormalLoadBoat count
 ;   $0F0E = Overworld_LoadPalettes count
 ;   $0F10 = Overworld_SetScreenBGColorCacheOnly ($0ED61D) count
 ;   $0F12 = Palette_SetOwBgColor_Long ($0ED618) count
@@ -391,22 +391,8 @@ Oracle_SpecialOverworldPaletteCompleteBoth:
   INC.w $0F0A
   RTL
 
-Oracle_DocksNormalLoad:
+Oracle_CheckForChangeGraphicsNormalLoadBoat:
   INC.w $0F0C
-  RTL
-
-; Authentic Docks/Special-OW cache-restore resolver mock:
-; when table sheet == #$FF, slot in 3..6, and PriorSheets[X] == #$FF, restores $7EC2F5,X.
-Oracle_DocksResolveTransitionSheet:
-  CMP.b #$FF : BNE .done
-  CPX.b #$03 : BCC .done
-  CPX.b #$07 : BCS .done
-  LDA.w TransGFXModule_PriorSheets, X : CMP.b #$FF : BEQ .restore
-    LDA.b #$FF
-    RTL
-  .restore
-  LDA.l $7EC2F5, X
-  .done
   RTL
 
 LoadTransAuxGFX_return = $00D673
@@ -741,7 +727,7 @@ class WhirlpoolGfxBackdropCompiledTests(unittest.TestCase):
         f = self._fx()
         f.put(0x0CF3, 0x05)
         f.put(0x0FC0, 0x5B)  # AnimatedTileGFXSet
-        # Include #$FF Docks/Special-OW cache markers in both main and aux slots:
+        # Include #$FF special overworld cache markers in both main and aux slots:
         # ALL 8 PriorSheets[0..7] must be unconditionally invalidated to #$FE.
         for idx, val in enumerate([0xFF, 0x3B, 0x3C, 0xFF, 0x51, 0xFF, 0xFF, 0xFF]):
             f.put(0x04CB + idx, val)
@@ -755,9 +741,8 @@ class WhirlpoolGfxBackdropCompiledTests(unittest.TestCase):
         self.assertEqual(prior, [0xFE] * 8)
 
     def test_whirlpool_clears_ff_cache_markers_and_reloads_all_8_sheets_cleanly(self) -> None:
-        # End-to-end regression for Docks/Special-OW #$FF cache markers + stale LASTBGSET:
-        # If PriorSheets[3/6] stayed #$FF, Oracle_DocksResolveTransitionSheet would leak
-        # stale Docks $E4/$E3 into FIELD $15's $FF slots.
+        # Verify that inherited FIELD $15 slots load default sheets after
+        # Whirlpool invalidates the prior cache and replaces stale LASTBGSET.
         f = self._fx()
         f.put(0x1B, 0x00)
         f.put(0x11, 0x2E)
@@ -838,7 +823,7 @@ class WhirlpoolGfxBackdropCompiledTests(unittest.TestCase):
         self.assertEqual(words, [0x1400 + i * 0x20 for i in range(64)])
 
     # 5. CheckForChangeGraphicsTransitionLoad ($11=#$2E vs #$02 vs #$0F)
-    def test_check_for_change_gfx_whirlpool_uses_buffer_only_and_skips_docks_dma(self) -> None:
+    def test_check_for_change_gfx_whirlpool_uses_buffer_only_and_skips_direct_dma(self) -> None:
         f = self._fx()
         f.put(0x11, 0x2E)
         f.put(0x8A, 0x15)
@@ -853,7 +838,7 @@ class WhirlpoolGfxBackdropCompiledTests(unittest.TestCase):
         self.assertEqual(f.get(0x0F02), 0)  # NOT Palette_OverworldBgMain2
         self.assertEqual(f.get(0x0F06), 1)  # Oracle_MosaicFix (buffer-only!)
         self.assertEqual(f.get(0x0F04), 0)  # NOT Oracle_BackgroundFix
-        self.assertEqual(f.get(0x0F0C), 0)  # Skipped direct-DMA Oracle_DocksNormalLoad!
+        self.assertEqual(f.get(0x0F0C), 0)  # Skipped direct-DMA Oracle_CheckForChangeGraphicsNormalLoadBoat!
         self.assertEqual(f.get(0x0F08), 1)  # CompleteBuffer
         self.assertEqual(f.get(0x0F0A), 0)  # NOT CompleteBoth
 
@@ -872,7 +857,7 @@ class WhirlpoolGfxBackdropCompiledTests(unittest.TestCase):
         self.assertEqual(f_scroll.get(0x0F00), 0)
         self.assertEqual(f_scroll.get(0x0F06), 0)
 
-        # Mosaic transition ($11 == #$0F): buffer-only + DOES run Oracle_DocksNormalLoad
+        # Mosaic transition ($11 == #$0F): buffer-only + DOES run Oracle_CheckForChangeGraphicsNormalLoadBoat
         f_mos = self._fx()
         f_mos.put(0x11, 0x0F)
         f_mos.put(0x8A, 0x15)
@@ -882,7 +867,7 @@ class WhirlpoolGfxBackdropCompiledTests(unittest.TestCase):
         _call(f_mos, "Test_CallCheckForChangeGraphics", m8=True, x8=True)
         self.assertEqual(f_mos.get(0x0F00), 1)  # Palette_OverworldBgMain
         self.assertEqual(f_mos.get(0x0F06), 1)  # Oracle_MosaicFix
-        self.assertEqual(f_mos.get(0x0F0C), 1)  # Oracle_DocksNormalLoad RUNS for $0F
+        self.assertEqual(f_mos.get(0x0F0C), 1)  # Oracle_CheckForChangeGraphicsNormalLoadBoat RUNS for $0F
         self.assertEqual(f_mos.get(0x0F08), 1)  # CompleteBuffer
 
     # 6. ReplaceBGColor + $02B4D1/$02B4D5/$02B4DD Whirlpool $B0=9 hooks
