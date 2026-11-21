@@ -76,38 +76,15 @@ GreatFairy_Long:
 
 ; ------------------------------------------------------------------------------
 ; Sync OBJ5 C1..C7 ($7EC4A2..$7EC4AF & $7EC6A2..$7EC6AF) to live ROM aux3[$03]
-; once per room/area so all 5 Fairy Fountains ($008/$02C/$114/$115/$116) glow
-; radiant emerald without touching PALB_SPR5B ($7EC4B0, Mirror Shield).
+; once per room/area via shared WorkspaceNpc_SyncObj5Pal so all 5 Fairy Fountains
+; glow radiant emerald without touching PALB_SPR5B ($7EC4B0, Mirror Shield).
 ; Preserves X.
 ; ------------------------------------------------------------------------------
 GreatFairy_SyncPalette:
 {
-  JSR WorkspaceNpc_GetAreaKey
-  CMP.l GreatFairy_PalSynced : BNE .do_sync
-  TYA : CMP.l GreatFairy_PalInd : BEQ .already_synced
-.do_sync
-  JSR WorkspaceNpc_GetAreaKey
-  STA.l GreatFairy_PalSynced
-  TYA : STA.l GreatFairy_PalInd
-
-  PHX
-  LDX.b #$00
-.pal_loop
-  LDA.w GreatFairy_EmeraldPal, X
-  STA.l PALB_SPR5A+2, X
-  STA.l PAL_SPR5A+2, X
-  INX : CPX.b #14 : BNE .pal_loop
-  PLX
-  INC.b $15 ; NMICGRAM: request CGRAM DMA on next VBlank
-
-.already_synced
-  RTS
+  LDA.b #!WorkspaceNpc_PalEmerald
+  JMP WorkspaceNpc_SyncObj5Pal
 }
-
-; Exact live ROM aux3[$03] BGR555 words (PC 0x0DD50A / SNES $1BD50A):
-;   1=#FFFFFF, 2=#F6DE41, 3=#AC5A20, 4=#F6A46A, 5=#292929, 6=#8BDE31, 7=#009C39
-GreatFairy_EmeraldPal:
-  dw $7FFF, $237E, $1175, $369E, $14A5, $1B71, $1E60
 
 ; ------------------------------------------------------------------------------
 ; Modular Custom Event Dispatcher (SprSubtype,X >= 1).

@@ -49,12 +49,13 @@ PALB_SPR5A = 0x7EC4A0
 PALB_SPR5B = 0x7EC4B0
 PAL_SPR5A = 0x7EC6A0
 
-GF_PAL_SYNCED, GF_PAL_IND = 0x7F57E0, 0x7F57E1
-GT_VRAM_STATE, GT_LAST_AREA, GT_LAST_IND = 0x7F57E4, 0x7F57E5, 0x7F57E6
-PG_VRAM_STATE, PG_LAST_AREA, PG_LAST_IND = 0x7F57E7, 0x7F57E8, 0x7F57E9
+OBJ5_PAL_TAG, GF_PAL_SYNCED, GF_PAL_IND = 0x7F57E0, 0x7F57E1, 0x7F57E2
+LASTSPRSET3 = 0x7EC2FF
+UPINCSTEP = 0x0412
 DB_VRAM_STATE = 0x7F57F2
 
 AUX3_03_WORDS = (0x7FFF, 0x237E, 0x1175, 0x369E, 0x14A5, 0x1B71, 0x1E60)
+GORON_OBJ5_WORDS = (0x7FFF, 0x1F5F, 0x1596, 0x369E, 0x14A5, 0x1237, 0x0000)
 
 
 def find_lakesnes() -> Path | None:
@@ -93,9 +94,10 @@ incsrc "Core/symbols.asm"
 incsrc "Core/sprite_macros.asm"
 incsrc "Sprites/sprite_registry_ids.asm"
 
-WORLDFLAG  = $7E0FFF
-PALB_SPR5A = $7EC4A0
-PAL_SPR5A  = $7EC6A0
+WORLDFLAG   = $7E0FFF
+LASTSPRSET3 = $7EC2FF
+PALB_SPR5A  = $7EC4A0
+PAL_SPR5A   = $7EC6A0
 
 ; Stub targets for standalone assembly (intercepted by LakeSnes Harness)
 Sprite_CheckActive = $30FE00
@@ -127,8 +129,12 @@ def build_rom() -> tuple[bytes, dict[str, int], str]:
         td = Path(tmp)
         src, rom, sym = td / "main.asm", td / "test.sfc", td / "test.sym"
         src.write_text(HARNESS_ASM, encoding="utf-8")
-        # Seed pre-patch vanilla bytes expected by great_fairy.asm assertions
+        # Seed pre-patch vanilla bytes expected by great_fairy.asm & punching_goron_gfx.asm assertions
         buf = bytearray(0x200000)
+        buf[lorom_pc(0x00E33A)] = 0x6B  # Bank $00 RTL trampoline
+        buf[lorom_pc(0x00E772)] = 0x22  # Decompress_sprite_arbitrary (JSL GfxSheet_GetPtr_SprCA)
+        buf[lorom_pc(0x00DFB8):lorom_pc(0x00DFBA)] = bytes([0x84, 0x0C])  # Do3To4Low16Bit (STY $0C)
+        buf[lorom_pc(0x00DEFF)] = 0xAE  # Graphics_IncrementalVRAMUpload (LDX.w $0412)
         buf[lorom_pc(0x0DB080 + 0xC8)] = 0x04
         buf[lorom_pc(0x06BFF4):lorom_pc(0x06BFF9)] = bytes([0x22, 0x1A, 0xC2, 0x1D, 0x60])
         buf[lorom_pc(0x1DC5D0):lorom_pc(0x1DC5D4)] = bytes([0xA9, 0x00, 0xEB, 0xBD])
@@ -178,9 +184,13 @@ class Harness:
         self.labels = labels
         self.ram = bytearray(0x20000)
         self.stubs: dict[int, str] = {}
+        self.rts_stubs: set[int] = set()
         self.handlers: dict[str, object] = {}
         self.calls: list[str] = []
         self.dma_transfers: list[tuple[int, int, int]] = []
+        self.decomp_calls: list[tuple[int, int, int, int, int]] = []
+        self.conv_calls: list[tuple[int, int, int, int, int, int]] = []
+        self.inc_uploads: list[int] = []
         self.io: dict[int, int] = {}
         self.talk_accept = False
         self.d6_chu_room = False
@@ -208,7 +218,7 @@ class Harness:
 
     def read(self, addr: int) -> int:
         if addr in self.stubs:
-            return 0x6B
+            return 0x60 if addr in self.rts_stubs else 0x6B
         off = self.ram_offset(addr)
         if off is not None:
             return self.ram[off]
@@ -310,6 +320,26 @@ class Harness:
         def ret_zero_y(h: "Harness") -> None:
             h.cpu.y = 0
 
+        def decomp_spr(h: "Harness") -> None:
+            h.decomp_calls.append((
+                h.cpu.y & 0xFF, h.get(0x00), h.get(0x01), h.get(0x02), h.cpu.db
+            ))
+
+        def conv_3to4(h: "Harness") -> None:
+            h.conv_calls.append((
+                h.cpu.a & 0xFFFF, h.cpu.x & 0xFFFF, h.cpu.y & 0xFFFF,
+                h.get(0x02), h.get(0x05), h.cpu.db
+            ))
+
+        def inc_vram(h: "Harness") -> None:
+            step = h.get(UPINCSTEP)
+            if step < 0x10:
+                h.put(0x19, 0x50 + step)
+                h.put(0x0118, 0x00)
+                h.put(0x0119, (step * 2) & 0xFF)
+                h.put(UPINCSTEP, step + 1)
+                h.inc_uploads.append(step)
+
         self.add_stub("Sprite_CheckActive", check_active)
         self.add_stub("Sprite_PrepOamCoord", prep_oam)
         self.add_stub("Sprite_OAM_AllocateDeferToPlayer", nop)
@@ -325,6 +355,12 @@ class Harness:
         self.add_stub("Sprite_ShowMessageUnconditional", nop)
         self.add_stub_addr(0x1DC21A, "Vanilla_BigFairy_Main", nop)
         self.add_stub_addr(0x06DC54, "Vanilla_Sprite_DrawShadow", nop)
+        # Native 3BPP vanilla ALTTP loader stubs ($00E772/$00DFB8 return via RTS -> $00E33A RTL)
+        self.add_stub_addr(0x00E772, "Decompress_sprite_arbitrary", decomp_spr)
+        self.rts_stubs.add(0x00E772)
+        self.add_stub_addr(0x00DFB8, "Do3To4Low16Bit", conv_3to4)
+        self.rts_stubs.add(0x00DFB8)
+        self.add_stub_addr(0x00DEFF, "Graphics_IncrementalVRAMUpload", inc_vram)
         # JumpTableLocal ($008781) custom direct-dispatch
         self.stubs[0x008781] = "JumpTableLocal"
         self.handlers["JumpTableLocal"] = jump_table_local
@@ -386,23 +422,20 @@ class TestWorkspaceNpcs(unittest.TestCase):
         return Harness(self.lib, self.rom, self.labels)
 
     # ------------------------------------------------------------------
-    # 1. Asset & ROM Byte Fidelity
+    # 1. Native 3BPP Asset Fidelity & Zero Custom NMI Streamers
     # ------------------------------------------------------------------
-    def test_01_4bpp_assets_and_hooks_match_generators(self):
-        # Great Fairy migrated to native 3BPP Sheet $AC (spr39.png) — 0 NMI DMA, 0 Bank $32 GFX!
+    def test_01_native_3bpp_assets_and_hooks_match_generators(self):
+        # All 3 Master Workspace NPCs now live in native 3BPP sheets ($AC, $FA, $FB) —
+        # ZERO custom NMI streamers, ZERO raw 4BPP GFX binaries in Bank $32!
         self.assertEqual(gfx_gf.main(["--check"]), 0)
-        self.assertNotIn("GreatFairy_NmiUpload", self.labels)
-        self.assertNotIn("GreatFairy_GfxStart", self.labels)
-
-        gt_bytes = gfx_tingle.build_bytes()
-        pg_bytes = gfx_goron.build_bytes()
-        self.assertEqual(len(gt_bytes), 1024)
-        self.assertEqual(len(pg_bytes), 1792)
-
-        gt_pc = lorom_pc(self.labels["GbcTingle_GfxStart"])
-        pg_pc = lorom_pc(self.labels["PunchGoron_GfxStart"])
-        self.assertEqual(self.rom[gt_pc:gt_pc + 1024], gt_bytes)
-        self.assertEqual(self.rom[pg_pc:pg_pc + 1792], pg_bytes)
+        self.assertEqual(gfx_tingle.main(["--check"]), 0)
+        self.assertEqual(gfx_goron.main(["--check"]), 0)
+        for removed in (
+            "GreatFairy_NmiUpload", "GreatFairy_GfxStart",
+            "GbcTingle_NmiUpload", "GbcTingle_GfxStart",
+            "PunchGoron_NmiUpload", "PunchGoron_GfxStart",
+        ):
+            self.assertNotIn(removed, self.labels)
 
         # Verify Great Fairy hooks
         self.assertEqual(self.rom[lorom_pc(0x0DB080 + 0xC8)], 0x08)
@@ -510,95 +543,119 @@ class TestWorkspaceNpcs(unittest.TestCase):
         h.call_jsl(h.addr("GreatFairy_Long"), x=0)
         self.assertEqual(h.get(SPR_MISCB), 0x01)
 
-    def test_04_great_fairy_zero_nmi_dma_and_deku_baba_tail_chain(self):
-        # Verify DekuBaba_NmiUpload skips GreatFairy (0 NMI DMA) and chains directly to GbcTingle!
+    def test_04_workspace_npcs_zero_custom_nmi_dma(self):
+        # All 3 Workspace NPCs use native 3BPP (spr39/$AC + $FA/$FB via vanilla $00DEFF);
+        # DekuBaba_NmiUpload exits cleanly with 0 DMAs when DekuBaba is idle!
         h = self.make_harness()
         h.put(0x10, 0x09)
         h.put16(0x0ADC, 0x3456)
-        h.put(GT_VRAM_STATE, 0x80)
+        h.put(DB_VRAM_STATE, 0x00)
         h.call_jsl(h.addr("DekuBaba_NmiUpload"), mf=True, xf=False)
-        self.assertEqual(h.get(GT_VRAM_STATE), 0x81)
-        self.assertEqual(len(h.dma_transfers), 4)
+        self.assertEqual(h.dma_transfers, [])
 
     # ------------------------------------------------------------------
-    # 3. GBC World Tingle ($22)
+    # 3. GBC World Tingle ($22 — Native 3BPP Sheet $FB / spr $88)
     # ------------------------------------------------------------------
     def test_05_tingle_light_world_regression_and_gbc_world_dispatch(self):
-        # Light World (WORLDFLAG = 0): native Tingle draw untouched, GbcTingle VRAM stays 0
+        # Light World (WORLDFLAG = 0): native Tingle draw untouched, LASTSPRSET3 & OBJ5 untouched
         h = self.make_harness()
         h.put(WORLDFLAG, 0x00)
         h.put(SPR_STATE, 0x00)  # inactive so only Draw runs
         h.set_spr_pos(100, 96)
         h.call_jsl(h.addr("Sprite_Tingle_Long"), x=0)
-        self.assertEqual(h.get(GT_VRAM_STATE), 0x00)
+        self.assertEqual(h.decomp_calls, [])
+        self.assertEqual(h.get(OBJ5_PAL_TAG), 0x00)
         # Native Tingle draws $E6/$C6 with prop $3B
         chrs = {h.oam_entry(0)[2], h.oam_entry(1)[2]}
         self.assertEqual(chrs, {0xC6, 0xE6})
         self.assertEqual(h.oam_entry(0)[3], 0x3B)
 
-        # Eon Abyss / GBC World (WORLDFLAG = $40): arms VRAM, draws balloon+body+hats+sparkle!
+        # Eon Abyss / GBC World (WORLDFLAG = $40): waits during transition ($11 != 0)
         h2 = self.make_harness()
         h2.put(WORLDFLAG, 0x40)
         h2.put(0x8A, 0x5B)  # Eon Abyss map
+        h2.put(0x11, 0x02)  # Mid-transition
+        h2.put16(PALB_SPR5B, 0x7B13)  # Mirror Shield sentinel
         h2.set_spr_pos(100, 96)
         h2.call_jsl(h2.addr("Sprite_Tingle_Long"), x=0)
-        self.assertEqual(h2.get(GT_VRAM_STATE), 0x80)
+        self.assertEqual(h2.decomp_calls, [])
+        self.assertEqual(h2.get(LASTSPRSET3), 0x00)
 
-        # Run 4-stage NMI upload via DekuBaba_NmiUpload tail chain!
-        h2.put(0x10, 0x09)
-        h2.put16(0x0ADC, 0x2222)
-        h2.put(DB_VRAM_STATE, 0x00)
-        for st in (0x81, 0x82, 0x83, 0x01):
-            h2.dma_transfers.clear()
-            h2.call_jsl(h2.addr("DekuBaba_NmiUpload"), mf=True, xf=False)
-            self.assertEqual(h2.get(GT_VRAM_STATE), st)
-            self.assertEqual(len(h2.dma_transfers), 4)
-            # Never touches NightPoe VRAM ($5EC0/$5EE0)
-            for vm, _, _ in h2.dma_transfers:
-                self.assertNotIn(vm, (0x5EC0, 0x5FC0, 0x5EE0, 0x5FE0))
+        # Steady gameplay ($11 == 0): decompresses $88 ($FB) -> $7E7800 -> $7F1800 & queues chunk $0C!
+        h2.put(0x11, 0x00)
+        h2.call_jsl(h2.addr("Sprite_Tingle_Long"), x=0)
+        self.assertEqual(h2.decomp_calls, [(0x88, 0x00, 0x78, 0x7E, 0x00)])
+        self.assertEqual(h2.conv_calls, [(0x7800, 0x1800, 0x0040, 0x7E, 0x7E, 0x00)])
+        self.assertEqual(h2.get(LASTSPRSET3), 0x88)
+        self.assertEqual(h2.get(UPINCSTEP), 0x0D)
+        self.assertEqual(h2.get(0x19), 0x5C)
+        self.assertEqual(h2.get(OBJ5_PAL_TAG), 0x01)
+        for i, w in enumerate(AUX3_03_WORDS):
+            self.assertEqual(h2.get16(PALB_SPR5A + 2 + i * 2), w)
+        self.assertEqual(h2.get16(PALB_SPR5B), 0x7B13)  # Mirror Shield untouched!
 
-        # Test Cheer + Sparkle (Action 3 = Talking) and Balloon sinusoidal bob
+        # Same-frame re-entrancy guard ($19 != 0 must NOT advance $0412 or skip chunk!)
+        h2.call_jsl(h2.addr("GbcTingle_EnsureVram"), x=0)
+        self.assertEqual(h2.get(UPINCSTEP), 0x0D)
+        self.assertEqual(h2.inc_uploads, [0x0C])
+
+        # Finish remaining 3 vanilla VBlank chunks ($0D, $0E, $0F -> $10)
+        for _ in range(3):
+            h2.put(0x19, 0x00)  # VBlank flushed previous chunk
+            h2.call_jsl(h2.addr("GbcTingle_EnsureVram"), x=0)
+        self.assertEqual(h2.inc_uploads, [0x0C, 0x0D, 0x0E, 0x0F])
+        self.assertEqual(h2.get(UPINCSTEP), 0x10)
+        self.assertEqual(h2.get(0x19), 0x5F)
+        # While final chunk $19 is still pending VBlank, Draw skips cleanly
+        h2.put(OAM + 2, 0x00)
+        h2.call_jsl(h2.addr("GbcTingle_Draw"), x=0)
+        self.assertEqual(h2.get(OAM + 2), 0x00)
+
+        # Final VBlank completes ($19 = 0) -> Test Cheer + Sparkle (Action 3) and Balloon bob!
+        h2.put(0x19, 0x00)
         h2.put(SPR_ACTION, 0x03)
         h2.put(0x1A, 0x10)  # bob idx = 4 -> -2 px
         h2.call_jsl(h2.addr("GbcTingle_Draw"), x=0)
         # Slot 0: Red Heart Balloon ($E0, SP1 $23) at (102, 96-26-2 = 68)
         self.assertEqual(h2.oam_entry(0), (102, 68, 0xE0, 0x23, 0x02))
-        # Slot 1: Cheer body ($CA, DW SP4 $29) at (100, 96)
-        self.assertEqual(h2.oam_entry(1), (100, 96, 0xCA, 0x29, 0x02))
-        # Slots 2 & 3: Cheer hat ($F2/$F3, 8x8) at y=88
-        self.assertEqual(h2.oam_entry(2), (100, 88, 0xF2, 0x29, 0x00))
-        self.assertEqual(h2.oam_entry(3), (108, 88, 0xF3, 0x29, 0x00))
-        # Slot 4: Sparkle ($E6/$E7/$F6/$F7, 8x8)
+        # Slot 1: Cheer body ($CA, OBJ5 $2B) at (100, 96)
+        self.assertEqual(h2.oam_entry(1), (100, 96, 0xCA, 0x2B, 0x02))
+        # Slots 2 & 3: Cheer hat ($F2/$F3, 8x8, OBJ5 $2B) at y=88
+        self.assertEqual(h2.oam_entry(2), (100, 88, 0xF2, 0x2B, 0x00))
+        self.assertEqual(h2.oam_entry(3), (108, 88, 0xF3, 0x2B, 0x00))
+        # Slot 4: Sparkle ($E6/$E7/$F6/$F7, 8x8, OBJ5 $2B)
         self.assertIn(h2.oam_entry(4)[2], (0xE6, 0xE7, 0xF6, 0xF7))
+        self.assertEqual(h2.oam_entry(4)[3], 0x2B)
 
-        # Test Right Walk (Action 1): H-flipped ($69) swaps hat L/R order ($E5 left, $E4 right)
+        # Test Right Walk (Action 1): H-flipped ($6B) swaps hat L/R order ($E5 left, $E4 right)
         h2.put(SPR_ACTION, 0x01)
         h2.put(0x1A, 0x00)
         h2.call_jsl(h2.addr("GbcTingle_Draw"), x=0)
-        self.assertEqual(h2.oam_entry(1)[2:4], (0xCC, 0x69))
-        self.assertEqual(h2.oam_entry(2)[2:4], (0xE5, 0x69))
-        self.assertEqual(h2.oam_entry(3)[2:4], (0xE4, 0x69))
+        self.assertEqual(h2.oam_entry(1)[2:4], (0xCC, 0x6B))
+        self.assertEqual(h2.oam_entry(2)[2:4], (0xE5, 0x6B))
+        self.assertEqual(h2.oam_entry(3)[2:4], (0xE4, 0x6B))
 
     # ------------------------------------------------------------------
-    # 4. Minish Cap Punching Goron ($F2 Subtype 2) + Existing Goron Safety
+    # 4. Minish Cap Punching Goron ($F2 Subtype 2 — Native 3BPP Sheet $FA / spr $87)
     # ------------------------------------------------------------------
     def test_06_goron_existing_regression_safety(self):
-        # Kalyxo Goron (sub=0, WORLDFLAG=0) draws native $8C/$AC, never arms PunchGoron VRAM
+        # Kalyxo Goron (sub=0, WORLDFLAG=0) draws native $8C/$AC, never loads $FA
         h = self.make_harness()
         h.put(WORLDFLAG, 0x00)
         h.put(SPR_SUBTYPE, 0x00)
         h.set_spr_pos(112, 112)
         h.call_jsl(h.addr("Sprite_Goron_Long"), x=0)
-        self.assertEqual(h.get(PG_VRAM_STATE), 0x00)
+        self.assertEqual(h.decomp_calls, [])
+        self.assertEqual(h.get(OBJ5_PAL_TAG), 0x00)
         self.assertEqual({h.oam_entry(i)[2] for i in range(4)}, {0x8C, 0xAC})
 
-        # Eon Abyss Goron (sub=0, WORLDFLAG=$40) draws native Eon $8C, never arms PunchGoron VRAM
+        # Eon Abyss Goron (sub=0, WORLDFLAG=$40) draws native Eon $8C, never loads $FA
         h2 = self.make_harness()
         h2.put(WORLDFLAG, 0x40)
         h2.put(SPR_SUBTYPE, 0x00)
         h2.set_spr_pos(112, 112)
         h2.call_jsl(h2.addr("Sprite_Goron_Long"), x=0)
-        self.assertEqual(h2.get(PG_VRAM_STATE), 0x00)
+        self.assertEqual(h2.decomp_calls, [])
         self.assertEqual(h2.oam_entry(0)[2], 0x8C)
 
         # D6 Bombchu room guard overrides subtype cleanly
@@ -607,49 +664,53 @@ class TestWorkspaceNpcs(unittest.TestCase):
         h3.put(SPR_SUBTYPE, 0x02)
         h3.set_spr_pos(112, 112)
         h3.call_jsl(h3.addr("Sprite_Goron_Long"), x=0)
-        self.assertEqual(h3.get(PG_VRAM_STATE), 0x00)
+        self.assertEqual(h3.decomp_calls, [])
 
-    def test_07_punching_goron_subtype2_cycle_draw_and_7stage_nmi(self):
+    def test_07_punching_goron_subtype2_cycle_draw_and_native_3bpp(self):
         h = self.make_harness()
         h.put(WORLDFLAG, 0x00)
         h.put(0x8A, 0x36)  # Goron Mines approach
         h.put(SPR_SUBTYPE, 0x02)
         h.put(SPR_STATE, 0x09)
+        h.put16(PALB_SPR5B, 0x7B13)  # Mirror Shield sentinel
         h.set_spr_pos(128, 120)
 
-        # Prep sets Action=6, arms 7-stage NMI upload
+        # Prep sets Action=6, syncs 7/7 lossless Goron OBJ5 pal, decompresses $87 ($FA), queues $0C
         h.call_jsl(h.addr("Sprite_Goron_Prep"), x=0)
         self.assertEqual(h.get(SPR_ACTION), 0x06)
-        self.assertEqual(h.get(PG_VRAM_STATE), 0x80)
+        self.assertEqual(h.decomp_calls, [(0x87, 0x00, 0x78, 0x7E, 0x00)])
+        self.assertEqual(h.conv_calls, [(0x7800, 0x1800, 0x0040, 0x7E, 0x7E, 0x00)])
+        self.assertEqual(h.get(LASTSPRSET3), 0x87)
+        self.assertEqual(h.get(UPINCSTEP), 0x0D)
+        self.assertEqual(h.get(OBJ5_PAL_TAG), 0x02)
+        for i, w in enumerate(GORON_OBJ5_WORDS):
+            self.assertEqual(h.get16(PALB_SPR5A + 2 + i * 2), w)
+            self.assertEqual(h.get16(PAL_SPR5A + 2 + i * 2), w)
+        self.assertEqual(h.get16(PALB_SPR5B), 0x7B13)  # Mirror Shield untouched!
 
-        # Run full 7-stage NMI upload through DekuBaba -> GreatFairy -> GbcTingle -> PunchGoron!
-        h.put(0x10, 0x09)
-        h.put16(0x0ADC, 0x4321)
-        all_vms = []
-        for st in (0x81, 0x82, 0x83, 0x84, 0x85, 0x86, 0x01):
-            h.dma_transfers.clear()
-            h.call_jsl(h.addr("DekuBaba_NmiUpload"), mf=True, xf=False)
-            self.assertEqual(h.get(PG_VRAM_STATE), st)
-            self.assertEqual(len(h.dma_transfers), 4)
-            all_vms.extend(vm for vm, _, _ in h.dma_transfers)
-        self.assertEqual(len(all_vms), 28)  # 14 x 16x16 = 28 x 64B rows = 1,792 B
-        # Never overlaps NightPoe ($5EC0/$5FC0/$5EE0/$5FE0)
-        for forbidden in (0x5EC0, 0x5FC0, 0x5EE0, 0x5FE0):
-            self.assertNotIn(forbidden, all_vms)
+        # Finish remaining 3 vanilla chunks via Sprite_Goron_Long (which calls EnsureVram TWICE per
+        # frame — proves $19 guard ensures strictly 1 chunk/frame with zero skipped chunks!)
+        for _ in range(3):
+            h.put(0x19, 0x00)
+            h.call_jsl(h.addr("Sprite_Goron_Long"), x=0)
+        self.assertEqual(h.inc_uploads, [0x0C, 0x0D, 0x0E, 0x0F])
+        self.assertEqual(h.get(UPINCSTEP), 0x10)
+        h.put(0x19, 0x00)  # Final VBlank done
 
         # Verify full 58-frame punch rhythm + OAM tile output for F0, F1, F2, F3 (Dust A & B)
+        h.put(SPR_MISCA, 0)
         seen_frames = set()
-        for step in range(58):
+        for _ in range(58):
             h.call_jsl(h.addr("PunchGoron_TickAnim"), x=0)
             seen_frames.add(h.get(SPR_FRAME))
         self.assertEqual(seen_frames, {0, 1, 2, 3})
         self.assertEqual(h.get(SPR_MISCA), 0)  # Wrapped cleanly at 58
 
-        # Check F1 (Wind-Up $C8-$CE), F2 (Smash $E0-$E6), F3 Dust A ($E8) & Dust B ($EA)
+        # Check F1 (Wind-Up $C8-$CE), F2 (Smash $E0-$E6), F3 Dust A ($E8) & Dust B ($EA), OBJ5 $2B
         h.put(SPR_FRAME, 1)
         h.call_jsl(h.addr("PunchGoron_Draw"), x=0)
         self.assertEqual([h.oam_entry(i)[2] for i in range(4)], [0xC8, 0xCA, 0xCC, 0xCE])
-        self.assertTrue(all(h.oam_entry(i)[3] == 0x29 for i in range(4)))
+        self.assertTrue(all(h.oam_entry(i)[3] == 0x2B for i in range(4)))
 
         h.put(SPR_FRAME, 2)
         h.call_jsl(h.addr("PunchGoron_Draw"), x=0)
@@ -658,11 +719,11 @@ class TestWorkspaceNpcs(unittest.TestCase):
         h.put(SPR_FRAME, 3)
         h.put(SPR_MISCA, 48)  # Dust A ($E8)
         h.call_jsl(h.addr("PunchGoron_Draw"), x=0)
-        self.assertEqual(h.oam_entry(4), (128 + 14, 120 - 14, 0xE8, 0x29, 0x02))
+        self.assertEqual(h.oam_entry(4), (128 + 14, 120 - 14, 0xE8, 0x2B, 0x02))
 
         h.put(SPR_MISCA, 54)  # Dust B ($EA) drifted up-right
         h.call_jsl(h.addr("PunchGoron_Draw"), x=0)
-        self.assertEqual(h.oam_entry(4), (128 + 18, 120 - 18, 0xEA, 0x29, 0x02))
+        self.assertEqual(h.oam_entry(4), (128 + 18, 120 - 18, 0xEA, 0x2B, 0x02))
 
     def test_08_per_variant_oam_slot_trims_for_goron_and_tingle(self):
         SPR_NBROAM = 0x0E40

@@ -1,10 +1,16 @@
 ; ==============================================================================
 ; Sprites/NPCs/punching_goron_gfx.asm — Minish Cap Punching Goron ($F2 Subtype 2)
 ; ==============================================================================
-; Bank-neutral helper, OAM renderer, 7-stage NMI VRAM streamer, and 4BPP art
-; (Data/graphics/npcs/punching_goron.4bpp, 1,792 bytes = 14 x 16x16 blocks).
-; Included in Bank $32 before gbc_tingle_gfx.asm so !PUNCH_GORON_NMI_UPLOAD is
-; defined for the zero-Bank-$2B NMI tail-call chain.
+; Bank-neutral shared native 3BPP Slot-3 loader, shared OBJ5 Low palette sync,
+; true 9-bit OAM emitter, and Punching Goron renderer (Bank $32, 0 B Bank $2B).
+;
+; Native 3BPP Sheet: Global $FA (sprite-relative $87, Data/graphics/sprites/
+; gFA_punching_goron.txt -> LZ2 compressed in Bank $47/$62 via source_sprite_sheets.json).
+; Loaded on demand into OBJ Page 1 Slot 3 ($5C00-$5FFF) via vanilla ALTTP:
+;   Decompress_sprite_arbitrary ($00E772) -> $7E7800
+;   Do3To4Low16Bit ($00DFB8)              -> $7F1800 (Slot 3 upload buffer)
+;   Graphics_IncrementalVRAMUpload ($00DEFF) -> 4 x 512 B vanilla NMI chunks!
+; ZERO custom NMI streamer, ZERO raw 4BPP art in Bank $32!
 ;
 ; Dispatched from Sprites/NPCs/goron.asm ($F2) ONLY when SprSubtype,X == #$02
 ; (leaving existing OW $36 Rock Meat guard, D6 Room $0D7 Bombchu Goron, and
@@ -16,12 +22,20 @@
 ;   34..45 (12f): Frame 2 = Mega smash + golden sparks & boulders ($E0/$E2/$E4/$E6)
 ;   46..57 (12f): Frame 3 = Follow-through + floating rock dust ($E8 -> $EA)
 ;
-; VRAM: Page 1 Slot 3 ($5C00-$5EBF / $5D00-$5FBF, CHR $C0-$CE, $E0-$EA),
-; leaving NightPoe ($EC/$EE) and Kalyxo Goron Slot 2 ($85) 100% untouched.
-; Palette: Universal LW SP4 (OAM attr $29 — zero CGRAM writes needed).
+; Palette: Exact 7/7 lossless Goron ramp synced into OBJ5 Low (PALB_SPR5A+2,
+; attr $2B), leaving PALB_SPR5B ($7EC4B0, Mirror Shield) 100% untouched.
 ; ==============================================================================
 
-!PUNCH_GORON_NMI_UPLOAD = 1
+!WorkspaceNpc_Bank00RTL  = $00E33A ; RTL at end of InitializeTilesets
+!PunchGoron_SprSheet     = $87     ; Global $FA ($87 + $73 = $FA)
+!GbcTingle_SprSheet      = $88     ; Global $FB ($88 + $73 = $FB)
+!WorkspaceNpc_PalEmerald = $01     ; aux3[$03] (GreatFairy + GbcTingle)
+!WorkspaceNpc_PalGoron   = $02     ; 7/7 lossless Goron (PunchingGoron)
+
+assert read1($00E33A) == $6B, "Bank $00 RTL trampoline moved"
+assert read1($00E772) == $B9 || read1($00E772) == $5C || read1($00E772) == $22, "Decompress_sprite_arbitrary moved"
+assert read2($00DFB8) == $0C84, "Do3To4Low16Bit moved"
+assert read1($00DEFF) == $AE, "Graphics_IncrementalVRAMUpload moved"
 
 PunchGoron_CodeStart:
 
@@ -39,6 +53,115 @@ WorkspaceNpc_GetAreaKey:
 .indoors
   LDA.b $A1 : AND.b #$01 : ORA.b #$80 : TAY
   LDA.b $A0
+  RTS
+}
+
+; ------------------------------------------------------------------------------
+; Shared Bank $32 OBJ5 Low (C1..C7) palette sync (leaves PALB_SPR5B untouched!).
+; In:  A = palette tag (!WorkspaceNpc_PalEmerald=1 or !WorkspaceNpc_PalGoron=2).
+; Preserves X.
+; ------------------------------------------------------------------------------
+WorkspaceNpc_SyncObj5Pal:
+{
+  PHY
+  PHA ; 1,S = requested tag
+  CMP.l WorkspaceNpc_Obj5PalTag : BNE .do_sync
+  JSR WorkspaceNpc_GetAreaKey
+  CMP.l GreatFairy_PalSynced : BNE .do_sync
+  TYA : CMP.l GreatFairy_PalInd : BEQ .done
+
+.do_sync
+  LDA.b 1, S : STA.l WorkspaceNpc_Obj5PalTag
+  JSR WorkspaceNpc_GetAreaKey
+  STA.l GreatFairy_PalSynced
+  TYA : STA.l GreatFairy_PalInd
+
+  ; Select palette table offset: tag 1 -> 0 (Emerald), tag 2 -> 14 (Goron)
+  PHX
+  LDA.b 2, S : CMP.b #!WorkspaceNpc_PalGoron : BEQ .use_goron
+    LDY.b #$00 : BRA .copy
+.use_goron
+  LDY.b #14
+.copy
+  LDX.b #$00
+.pal_loop
+  LDA.w WorkspaceNpc_Obj5PalTables, Y
+  STA.l PALB_SPR5A+2, X
+  STA.l PAL_SPR5A+2, X
+  INY : INX : CPX.b #14 : BNE .pal_loop
+  PLX
+  INC.b $15 ; NMICGRAM: request CGRAM DMA on next VBlank
+
+.done
+  PLA : PLY
+  RTS
+}
+
+; Shared 7-color OBJ5 Low tables (14 bytes each):
+;   [0..13]  Tag 1 — Live ROM aux3[$03] Emerald (GreatFairy $C8 + GbcTingle $22):
+;     1=#FFFFFF, 2=#F6DE41, 3=#AC5A20, 4=#F6A46A, 5=#292929, 6=#8BDE31, 7=#009C39
+;   [14..27] Tag 2 — 7/7 Lossless Minish Cap Goron (PunchingGoron $F2 Sub 2):
+;     1=#FFFFFF, 2=#FFD539, 3=#B46229, 4=#F6A46A, 5=#292929, 6=#BD8B20, 7=#000000
+WorkspaceNpc_Obj5PalTables:
+GreatFairy_EmeraldPal:
+  dw $7FFF, $237E, $1175, $369E, $14A5, $1B71, $1E60
+PunchGoron_Obj5Pal:
+  dw $7FFF, $1F5F, $1596, $369E, $14A5, $1237, $0000
+
+; ------------------------------------------------------------------------------
+; Shared Native 3BPP Slot-3 Loader (mirrors Dungeons/d7_farore_rescue.asm!).
+; Decompresses native 3BPP LZ2 sprite sheet A ($87=$FA or $88=$FB) via vanilla
+; $00E772 -> $7E7800, converts 3BPP->4BPP via $00DFB8 -> $7F1800, sets
+; LASTSPRSET3 ($7EC2FF) & $0412=$0C, and steps vanilla $00DEFF (1 chunk/frame
+; when $19|$16|$14 == 0).
+; In:  A = sprite-relative sheet ID ($87 or $88); M=8, X=8, DBR = Bank $32.
+; Preserves A, X, Y, P, DBR.
+; ------------------------------------------------------------------------------
+WorkspaceNpc_Ensure3bppSlot3:
+{
+  PHP : SEP #$30 : PHX : PHY
+  PHA ; 1,S = desired sprite-relative sheet ID
+  CMP.l LASTSPRSET3 : BEQ .step_upload
+
+  ; Wait until submodule $11 == 0 (steady gameplay) so area transitions finish cleanly
+  LDA.b $11 : BNE .exit
+
+  ; Bank $00 decompression + 3BPP->4BPP conversion needs DBR = $00
+  PHB
+  LDA.b #$00 : PHA : PLB
+
+  ; Decompress_sprite_arbitrary ($00E772, RTS): sheet Y -> $7E7800 (1,536 B 3BPP)
+  STZ.b $00
+  LDA.b #$78 : STA.b $01
+  LDA.b #$7E : STA.b $02
+  LDA.b 2, S : TAY ; desired sheet ID (1,S=saved DBR, 2,S=pushed A)
+  PHK : PEA.w .decoded-1
+  PEA.w !WorkspaceNpc_Bank00RTL-1
+  JML $00E772
+.decoded
+  ; Do3To4Low16Bit ($00DFB8, RTS): 64 tiles, plane 3 = 0 -> Slot 3 buffer $7F1800
+  LDA.b #$7E : STA.b $02 : STA.b $05
+  REP #$31
+  LDA.w #$7800 : LDX.w #$1800 : LDY.w #$0040
+  PHK : PEA.w .converted-1
+  PEA.w !WorkspaceNpc_Bank00RTL-1
+  JML $00DFB8
+.converted
+  SEP #$30
+  PLB
+
+  ; Update Slot 3 sheet cache ($7EC2FF) & arm vanilla 4-chunk upload ($0412=$0C..$0F)
+  LDA.b 1, S : STA.l LASTSPRSET3
+  LDA.b #$0C : STA.w $0412
+
+.step_upload
+  ; Queue at most one 512B chunk per frame when $19 (NMI CHR), $16 (HUD), $14 (BG) are idle
+  LDA.w $0412 : CMP.b #$10 : BCS .exit
+  LDA.b $19 : ORA.b $16 : ORA.b $14 : BNE .exit
+    JSL $00DEFF ; Graphics_IncrementalVRAMUpload
+
+.exit
+  PLA : PLY : PLX : PLP
   RTS
 }
 
@@ -95,7 +218,7 @@ WorkspaceNpc_EmitOam:
 }
 
 ; ------------------------------------------------------------------------------
-; Ensure PunchGoron 4BPP VRAM upload is armed for the current area/room.
+; Ensure PunchGoron native 3BPP Sheet $FA (spr $87) + OBJ5 palette are live.
 ; Preserves A, X, Y, P, DBR.
 ; ------------------------------------------------------------------------------
 PunchGoron_EnsureVram:
@@ -104,19 +227,9 @@ PunchGoron_EnsureVram:
   PHB : PHK : PLB
   SEP #$30
 
-  LDA.l PunchGoron_VramState : BEQ .need
-  JSR WorkspaceNpc_GetAreaKey
-  CMP.l PunchGoron_LastArea : BNE .need
-  TYA : CMP.l PunchGoron_LastInd : BNE .need
-  BRA .done
+  LDA.b #!WorkspaceNpc_PalGoron : JSR WorkspaceNpc_SyncObj5Pal
+  LDA.b #!PunchGoron_SprSheet   : JSR WorkspaceNpc_Ensure3bppSlot3
 
-.need
-  JSR WorkspaceNpc_GetAreaKey
-  STA.l PunchGoron_LastArea
-  TYA : STA.l PunchGoron_LastInd
-  LDA.b #$80 : STA.l PunchGoron_VramState
-
-.done
   PLB : PLY : PLA : PLP
   RTL
 }
@@ -152,14 +265,16 @@ PunchGoron_TickAnim:
 
 ; ------------------------------------------------------------------------------
 ; Draw Minish Cap Punching Goron (2x2 16x16 body + optional floating rock dust).
-; Universal LW SP4 ($29 = Prio 2 | Pal 4 | Page 1).
+; Native 3BPP Sheet $FA ($87) + 7/7 lossless OBJ5 Low ($2B = Prio 2 | Pal 5 | Page 1).
 ; ------------------------------------------------------------------------------
 PunchGoron_Draw:
 {
   PHB : PHK : PLB
 
-  ; Gate until 7-stage NMI upload finishes (never flash uninitialized tiles).
-  LDA.l PunchGoron_VramState : CMP.b #$01 : BNE .skip
+  ; Gate until native 3BPP Slot-3 upload finishes (never flash uninitialized tiles).
+  LDA.l LASTSPRSET3 : CMP.b #!PunchGoron_SprSheet : BNE .skip
+  LDA.w $0412 : CMP.b #$10 : BCC .skip
+  LDA.b $19 : BNE .skip
   JSL Sprite_PrepOamCoord : BCC .on_screen
 .skip
   PLB : RTL
@@ -182,7 +297,7 @@ PunchGoron_Draw:
   LDA.w .frame_base, Y : STA.b $06
 
   LDA.b #$02 : STA.b $0C ; 16x16 OAM size
-  LDA.b #$29 : STA.b $0D ; Prio 2 | Universal LW SP4 ($08) | Page 1 ($01)
+  LDA.b #$2B : STA.b $0D ; Prio 2 | OBJ5 Low ($0A) | Page 1 ($01)
 
   PHX
   LDY.b #$00
@@ -238,129 +353,6 @@ PunchGoron_Draw:
   db $C8, $CA, $CC, $CE ; Frame 1: Wide Wind-Up
   db $E0, $E2, $E4, $E6 ; Frame 2: Mega Smash + Sparks
 }
-
-; ------------------------------------------------------------------------------
-; 7-Frame Staged NMI VRAM Streamer (tail of Bank $32 NMI chain; <= 256 B/frame).
-; Entry: M=8, X=16, DBR=$00; DMA0=$1801, VMAIN=$80.
-; Exit : A, X, Y, P, DBR preserved; $4304=$7E, $4302=$0ADC restored cleanly.
-; ------------------------------------------------------------------------------
-PunchGoron_NmiUpload:
-{
-  PHP : PHA
-  LDA.l PunchGoron_VramState : BPL .fast_exit
-
-  LDA.b $10 : CMP.b #$07 : BEQ .mod_ok
-  CMP.b #$09 : BEQ .mod_ok
-  CMP.b #$0B : BEQ .mod_ok
-.fast_exit
-  PLA : PLP
-if defined("HYLIAN_GUARD_NMI_UPLOAD")
-  JML HylianGuard_NmiUpload
-elseif defined("WAYWARD_NPC_NMI_UPLOAD")
-  JML WaywardNpc_NmiUpload
-else
-  RTL
-endif
-
-.mod_ok
-  PHX : PHY
-  LDA.b #PunchGoron_GfxStart>>16 : STA.w $4304
-
-  LDA.l PunchGoron_VramState
-  CMP.b #$81 : BEQ .stage2
-  CMP.b #$82 : BEQ .stage3
-  CMP.b #$83 : BNE + : JMP .stage4 : +
-  CMP.b #$84 : BNE + : JMP .stage5 : +
-  CMP.b #$85 : BNE + : JMP .stage6 : +
-  CMP.b #$86 : BNE + : JMP .stage7 : +
-
-  ; Stage 1 ($80 -> $81): Ready TL ($C0) + TR ($C2)
-  LDX.w #$5C00 : LDY.w #PunchGoron_GfxStart+$0000 : JSR .dma_row
-  LDX.w #$5D00 : LDY.w #PunchGoron_GfxStart+$0040 : JSR .dma_row
-  LDX.w #$5C20 : LDY.w #PunchGoron_GfxStart+$0080 : JSR .dma_row
-  LDX.w #$5D20 : LDY.w #PunchGoron_GfxStart+$00C0 : JSR .dma_row
-  LDA.b #$81 : STA.l PunchGoron_VramState
-  JMP .restore
-
-.stage2
-  ; Stage 2 ($81 -> $82): Ready BL ($C4) + BR ($C6)
-  LDX.w #$5C40 : LDY.w #PunchGoron_GfxStart+$0100 : JSR .dma_row
-  LDX.w #$5D40 : LDY.w #PunchGoron_GfxStart+$0140 : JSR .dma_row
-  LDX.w #$5C60 : LDY.w #PunchGoron_GfxStart+$0180 : JSR .dma_row
-  LDX.w #$5D60 : LDY.w #PunchGoron_GfxStart+$01C0 : JSR .dma_row
-  LDA.b #$82 : STA.l PunchGoron_VramState
-  JMP .restore
-
-.stage3
-  ; Stage 3 ($82 -> $83): Windup TL ($C8) + TR ($CA)
-  LDX.w #$5C80 : LDY.w #PunchGoron_GfxStart+$0200 : JSR .dma_row
-  LDX.w #$5D80 : LDY.w #PunchGoron_GfxStart+$0240 : JSR .dma_row
-  LDX.w #$5CA0 : LDY.w #PunchGoron_GfxStart+$0280 : JSR .dma_row
-  LDX.w #$5DA0 : LDY.w #PunchGoron_GfxStart+$02C0 : JSR .dma_row
-  LDA.b #$83 : STA.l PunchGoron_VramState
-  JMP .restore
-
-.stage4
-  ; Stage 4 ($83 -> $84): Windup BL ($CC) + BR ($CE)
-  LDX.w #$5CC0 : LDY.w #PunchGoron_GfxStart+$0300 : JSR .dma_row
-  LDX.w #$5DC0 : LDY.w #PunchGoron_GfxStart+$0340 : JSR .dma_row
-  LDX.w #$5CE0 : LDY.w #PunchGoron_GfxStart+$0380 : JSR .dma_row
-  LDX.w #$5DE0 : LDY.w #PunchGoron_GfxStart+$03C0 : JSR .dma_row
-  LDA.b #$84 : STA.l PunchGoron_VramState
-  JMP .restore
-
-.stage5
-  ; Stage 5 ($84 -> $85): Smash TL ($E0) + TR ($E2)
-  LDX.w #$5E00 : LDY.w #PunchGoron_GfxStart+$0400 : JSR .dma_row
-  LDX.w #$5F00 : LDY.w #PunchGoron_GfxStart+$0440 : JSR .dma_row
-  LDX.w #$5E20 : LDY.w #PunchGoron_GfxStart+$0480 : JSR .dma_row
-  LDX.w #$5F20 : LDY.w #PunchGoron_GfxStart+$04C0 : JSR .dma_row
-  LDA.b #$85 : STA.l PunchGoron_VramState
-  BRA .restore
-
-.stage6
-  ; Stage 6 ($85 -> $86): Smash BL ($E4) + BR ($E6)
-  LDX.w #$5E40 : LDY.w #PunchGoron_GfxStart+$0500 : JSR .dma_row
-  LDX.w #$5F40 : LDY.w #PunchGoron_GfxStart+$0540 : JSR .dma_row
-  LDX.w #$5E60 : LDY.w #PunchGoron_GfxStart+$0580 : JSR .dma_row
-  LDX.w #$5F60 : LDY.w #PunchGoron_GfxStart+$05C0 : JSR .dma_row
-  LDA.b #$86 : STA.l PunchGoron_VramState
-  BRA .restore
-
-.stage7
-  ; Stage 7 ($86 -> $01): Rock Dust A ($E8) + Dust B ($EA)
-  LDX.w #$5E80 : LDY.w #PunchGoron_GfxStart+$0600 : JSR .dma_row
-  LDX.w #$5F80 : LDY.w #PunchGoron_GfxStart+$0640 : JSR .dma_row
-  LDX.w #$5EA0 : LDY.w #PunchGoron_GfxStart+$0680 : JSR .dma_row
-  LDX.w #$5FA0 : LDY.w #PunchGoron_GfxStart+$06C0 : JSR .dma_row
-  LDA.b #$01 : STA.l PunchGoron_VramState
-
-.restore
-  LDA.b #$7E : STA.w $4304
-  REP #$20
-  LDA.w $0ADC : STA.w $4302
-  SEP #$20
-  PLY : PLX : PLA : PLP
-  RTL
-
-.dma_row
-  STX.w $2116
-  STY.w $4302
-  REP #$20
-  LDA.w #$0040 : STA.w $4305
-  SEP #$20
-  LDA.b #$01 : STA.w $420B
-  RTS
-}
-
-; 1,792 bytes = 14 x 16x16 blocks (Ready, Wind-Up, Smash+Sparks, Rock Dust A/B).
-; Generated & verified by Scripts/Generate/build_punching_goron_art.py.
-PunchGoron_GfxStart:
-  incbin "Data/graphics/npcs/punching_goron.4bpp"
-PunchGoron_GfxEnd:
-
-assert PunchGoron_GfxEnd-PunchGoron_GfxStart == $0700, "PunchGoron GFX must be 1792 bytes (14 x 16x16)"
-assert (PunchGoron_GfxStart>>16) == ((PunchGoron_GfxEnd-1)>>16), "PunchGoron DMA source crossed bank"
 
 PunchGoron_CodeEnd:
 print "Punching Goron bytes: ", dec(PunchGoron_CodeEnd-PunchGoron_CodeStart)

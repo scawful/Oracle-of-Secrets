@@ -1,21 +1,12 @@
 #!/usr/bin/env python3
-"""Generate or verify the 4BPP Minish Cap Punching Goron art (Sprite $F2, Subtype 2).
+"""Generate or verify the native 3BPP Minish Cap Punching Goron sheet (Global $FA / spr $87).
 
 Source: Master pixel-art workspace (Ready stance) + Minish Cap mc_npc.gif (Wind-up, Smash, Rock Dust).
-Output: Data/graphics/npcs/punching_goron.4bpp (1,792 bytes = $0700 = 14 x 16x16 blocks)
-
-Block map (streamed during VBlank by PunchGoron_NmiUpload in Bank $32, <= 256B/frame):
-  Stage 1 ($80 -> $81, 256 B): Ready TL ($C0) + TR ($C2)      -> $5C00/$5D00, $5C20/$5D20
-  Stage 2 ($81 -> $82, 256 B): Ready BL ($C4) + BR ($C6)      -> $5C40/$5D40, $5C60/$5D60
-  Stage 3 ($82 -> $83, 256 B): Windup TL ($C8) + TR ($CA)     -> $5C80/$5D80, $5CA0/$5DA0
-  Stage 4 ($83 -> $84, 256 B): Windup BL ($CC) + BR ($CE)     -> $5CC0/$5DC0, $5CE0/$5DE0
-  Stage 5 ($84 -> $85, 256 B): Smash TL ($E0) + TR ($E2)      -> $5E00/$5F00, $5E20/$5F20
-  Stage 6 ($85 -> $86, 256 B): Smash BL ($E4) + BR ($E6)      -> $5E40/$5F40, $5E60/$5F60
-  Stage 7 ($86 -> $01, 256 B): Rock Dust A ($E8) + B ($EA)    -> $5E80/$5F80, $5EA0/$5FA0
-
-Leaves NightPoe ($EC/$EE) and native Kalyxo Goron Slot 2 ($85) 100% untouched.
-Palette: Universal LW SP4 (ROM $1BD272, OAM attr $29 / $69) -- 6 exact Goron/rock/spark
-shades natively available in every Light World overworld map and dungeon room (zero CGRAM writes).
+Output: Data/graphics/sprites/gFA_punching_goron.txt (128x32 native 3BPP text grid -> LZ2 in Bank $47/$62)
+  - 14 x 16x16 blocks ($C0-$CE, $E0-$EA), leaving NightPoe ($EC/$EE) completely blank!
+  - Loaded on demand into OBJ Page 1 Slot 3 ($5C00-$5FFF) via vanilla ALTTP
+    Decompress_sprite_arbitrary ($00E772) + Do3To4Low16Bit ($00DFB8) + $00DEFF (0 custom NMI DMA!).
+  - Palette: 7/7 lossless Minish Cap Goron ramp synced into OBJ5 Low (PALB_SPR5A+2, attr $2B).
 
 Usage:
   python3 Scripts/Generate/build_punching_goron_art.py [--check] [--preview OUT.png]
@@ -27,30 +18,34 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT_4BPP = ROOT / "Data/graphics/npcs/punching_goron.4bpp"
+OUT_TXT = ROOT / "Data/graphics/sprites/gFA_punching_goron.txt"
 
-# Universal LW SP4 (ROM $1BD272 / PC 0x0DD272, OAM attr $29 / $69)
-LEGEND: dict[str, int] = {
-    ".": 0,   # transparent
-    "w": 1,   # #FFFFFF white crown highlight & smash flash core
-    "y": 14,  # #FFD539 bright golden sparks & highlight
-    "t": 4,   # #F6A46A warm sandstone tan hide
-    "o": 15,  # #BD8B20 rich Minish Cap golden-ochre hide
-    "b": 3,   # #B46229 deep rocky bronze shadow
-    "k": 5,   # #292929 charcoal outline & umber shade
-    "B": 8,   # #000000 deep crevice shadow
+# Exact 7/7 lossless OBJ5 Low mapping (PALB_SPR5A+2: $7FFF,$1F5F,$1596,$369E,$14A5,$1237,$0000)
+LEGEND_3BPP: dict[str, int] = {
+    ".": 0,  # transparent
+    "w": 1,  # #FFFFFF white crown highlight & smash flash core
+    "y": 2,  # #FFD539 bright golden sparks & highlight
+    "b": 3,  # #B46229 deep rocky bronze shadow
+    "t": 4,  # #F6A46A warm sandstone tan hide
+    "k": 5,  # #292929 charcoal outline & umber shade
+    "o": 6,  # #BD8B20 rich Minish Cap golden-ochre hide
+    "B": 7,  # #000000 deep crevice shadow
 }
 
-LW_SP4_RGB: dict[int, tuple[int, int, int, int]] = {
-    0:  (0, 0, 0, 0),
-    1:  (255, 255, 255, 255),
-    3:  (180, 98, 41, 255),
-    4:  (246, 164, 106, 255),
-    5:  (41, 41, 41, 255),
-    8:  (0, 0, 0, 255),
-    14: (255, 213, 57, 255),
-    15: (189, 139, 32, 255),
+OBJ5_GORON_RGB: dict[int, tuple[int, int, int, int]] = {
+    0: (0, 0, 0, 0),
+    1: (255, 255, 255, 255),
+    2: (255, 213, 57, 255),
+    3: (180, 98, 41, 255),
+    4: (246, 164, 106, 255),
+    5: (41, 41, 41, 255),
+    6: (189, 139, 32, 255),
+    7: (0, 0, 0, 255),
 }
+
+# Back-compat aliases for preview helper
+LEGEND = LEGEND_3BPP
+LW_SP4_RGB = OBJ5_GORON_RGB
 
 READY_TL = [
     "................",
@@ -346,25 +341,25 @@ def parse_block(rows: list[str]) -> list[list[int]]:
     return [[LEGEND[ch] for ch in r] for r in rows]
 
 
-def build_bytes(*, use_builtin: bool = False) -> bytes:
-    if not use_builtin:
-        _gen_dir = str(Path(__file__).resolve().parent)
-        if _gen_dir not in sys.path:
-            sys.path.insert(0, _gen_dir)
-        import sync_yaze_editable_art as _yaze_sync
+def build_3bpp_grid() -> list[list[int]]:
+    """Return 128x32 native 3BPP pixel grid ($C0-$CE, $E0-$EA; NightPoe $EC/$EE blank)."""
+    grid = [[0] * 128 for _ in range(32)]
+    for bi, (_, rows) in enumerate(BLOCKS):
+        bx, by = (bi % 8) * 16, (bi // 8) * 16
+        blk = parse_block(rows)
+        for y in range(16):
+            for x in range(16):
+                grid[by + y][bx + x] = blk[y][x]
+    return grid
 
-        packed = _yaze_sync.try_pack_from_editable_png("punching_goron")
-        if packed is not None:
-            return packed
-    out = bytearray()
-    for _, rows in BLOCKS:
-        g = parse_block(rows)
-        out.extend(encode_tile_4bpp(g, 0, 0))
-        out.extend(encode_tile_4bpp(g, 8, 0))
-        out.extend(encode_tile_4bpp(g, 0, 8))
-        out.extend(encode_tile_4bpp(g, 8, 8))
-    assert len(out) == 1792
-    return bytes(out)
+
+def write_3bpp_txt(grid: list[list[int]], out_path: Path = OUT_TXT) -> None:
+    gen_dir = str(Path(__file__).resolve().parent)
+    if gen_dir not in sys.path:
+        sys.path.insert(0, gen_dir)
+    import sheet_codec
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(sheet_codec.grid_to_text(grid), encoding="utf-8")
 
 
 def render_preview(out_path: Path) -> None:
@@ -423,25 +418,28 @@ def render_preview(out_path: Path) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--check", action="store_true", help="Verify Data/graphics/npcs/punching_goron.4bpp matches generator")
-    ap.add_argument("--from-builtin", action="store_true", help="Build from built-in ASCII grids instead of Yaze editable PNG")
+    ap.add_argument("--check", action="store_true", help="Verify Data/graphics/sprites/gFA_punching_goron.txt matches generator")
     ap.add_argument("--preview", type=Path, help="Write 4x preview PNG")
     args = ap.parse_args(argv)
 
-    data = build_bytes(use_builtin=args.from_builtin)
+    gen_dir = str(Path(__file__).resolve().parent)
+    if gen_dir not in sys.path:
+        sys.path.insert(0, gen_dir)
+    import sheet_codec
+
+    expected = build_3bpp_grid()
     if args.check:
-        if not OUT_4BPP.exists():
-            print(f"MISSING: {OUT_4BPP}", file=sys.stderr)
+        if not OUT_TXT.exists():
+            print(f"MISSING: {OUT_TXT}", file=sys.stderr)
             return 1
-        actual = OUT_4BPP.read_bytes()
-        if actual != data:
-            print(f"MISMATCH: {OUT_4BPP} ({len(actual)} B vs expected {len(data)} B)", file=sys.stderr)
+        actual = sheet_codec.text_to_grid(OUT_TXT.read_text(encoding="utf-8"))
+        if actual != expected:
+            print(f"MISMATCH: {OUT_TXT} differs from generator", file=sys.stderr)
             return 1
-        print(f"OK: {OUT_4BPP} ({len(data)} bytes verified)")
+        print(f"OK: {OUT_TXT} (native 3BPP Global $FA verified)")
     else:
-        OUT_4BPP.parent.mkdir(parents=True, exist_ok=True)
-        OUT_4BPP.write_bytes(data)
-        print(f"Wrote {OUT_4BPP} ({len(data)} bytes)")
+        write_3bpp_txt(expected, OUT_TXT)
+        print(f"Wrote {OUT_TXT} (native 3BPP 128x32 Global $FA)")
 
     if args.preview:
         render_preview(args.preview)

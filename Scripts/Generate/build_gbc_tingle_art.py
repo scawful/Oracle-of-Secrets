@@ -1,26 +1,13 @@
 #!/usr/bin/env python3
-"""Generate or verify the 4BPP GBC World Tingle art (Sprite $22, WORLDFLAG != 0).
+"""Generate or verify the native 3BPP GBC World Tingle sheet (Global $FB / spr $88).
 
 Source: Master pixel-art workspace (complete 5-pose GBC Oracle Tingle + Red Heart Balloon + 4 sparkles).
-Output: Data/graphics/npcs/gbc_tingle.4bpp (1,024 bytes = $0400 = 8 x 16x16 blocks)
-
-Block map (streamed during VBlank by GbcTingle_NmiUpload in Bank $32, <= 256B/frame):
-  Stage 1 ($80 -> $81, 256 B):
-    0 (+$000, CHR $C8): Idle Lower 16x16         -> $5C80/$5D80 (DW SP4 $29)
-    1 (+$080, CHR $CA): Cheer Lower 16x16        -> $5CA0/$5DA0 (DW SP4 $29)
-  Stage 2 ($81 -> $82, 256 B):
-    2 (+$100, CHR $CC): Side Walk 1 / Float 16x16-> $5CC0/$5DC0 (DW SP4 $29/$69)
-    3 (+$180, CHR $CE): Side Walk 2 Lower 16x16  -> $5CE0/$5DE0 (DW SP4 $29/$69)
-  Stage 3 ($82 -> $83, 256 B):
-    4 (+$200, CHR $E0): Red Heart Balloon 16x16  -> $5E00/$5F00 (Universal SP1 $23)
-    5 (+$280, CHR $E2): Hat Tops 16x8 (Idle $E2/$E3, Cheer $F2/$F3) -> $5E20/$5F20 (DW SP4)
-  Stage 4 ($83 -> $01, 256 B):
-    6 (+$300, CHR $E4): Hat Tops 16x8 (Side1 $E4/$E5, Side2 $F4/$F5) -> $5E40/$5F40 (DW SP4)
-    7 (+$380, CHR $E6): 4x Pop Sparkles 8x8 ($E6/$E7/$F6/$F7) -> $5E60/$5F60 (DW SP4)
-
-Zero overlap with NightPoe ($EC/$EE), Eon Goron (Slot 2 $80-$BF), or Eon River Zora (Slot 1 $40-$7F).
-Zero custom palette RAM required: Body+Sparkles use universal DW SP4 (attr $29/$69),
-Heart Balloon uses universal SP1 (attr $23).
+Output: Data/graphics/sprites/gFB_gbc_tingle.txt (128x32 native 3BPP text grid -> LZ2 in Bank $47/$62)
+  - 8 x 16x16 blocks ($C8-$CE, $E0-$E6), leaving $C0-$C6 (32 tiles) and NightPoe ($EC/$EE) blank!
+  - Loaded on demand into OBJ Page 1 Slot 3 ($5C00-$5FFF) via vanilla ALTTP
+    Decompress_sprite_arbitrary ($00E772) + Do3To4Low16Bit ($00DFB8) + $00DEFF (0 custom NMI DMA!).
+  - Palette: Body+Hats+Sparkles use aux3[$03] OBJ5 Low (attr $2B/$6B); Heart Balloon uses universal
+    DW SP1 (attr $23).
 
 Usage:
   python3 Scripts/Generate/build_gbc_tingle_art.py [--check] [--preview OUT.png]
@@ -32,29 +19,33 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT_4BPP = ROOT / "Data/graphics/npcs/gbc_tingle.4bpp"
+OUT_TXT = ROOT / "Data/graphics/sprites/gFB_gbc_tingle.txt"
 
-# Universal DW SP4 (ROM $1BD2EA / PC 0x0DD2EA, OAM attr $29 / $69)
+# Live ROM aux3[$03] OBJ5 Low (0..7 3BPP, attr $2B / $6B)
 BODY_LEGEND: dict[str, int] = {
-    ".": 0,   # transparent
-    "k": 5,   # #292929 crisp outline
-    "g": 3,   # #29A418 GBC Oracle emerald green suit
-    "s": 14,  # #FFD539 warm cream-gold skin & sparkle
+    ".": 0,  # transparent
+    "k": 5,  # #292929 crisp outline
+    "g": 7,  # #009C39 GBC Oracle emerald green suit
+    "s": 2,  # #F6DE41 warm cream-gold skin & sparkle
 }
 
-# Universal SP1 (ROM $1BD218 / $1BD290, OAM attr $23)
+# Universal DW SP1 (0..7 3BPP, attr $23)
 BALLOON_LEGEND: dict[str, int] = {
-    ".": 0,   # transparent
-    "k": 5,   # #292929 crisp outline
-    "r": 2,   # #CD3110 vivid crimson red heart balloon
-    "s": 6,   # #FFCD20 warm specular heart highlight
+    ".": 0,  # transparent
+    "k": 5,  # #292929 crisp outline
+    "r": 2,  # #CD3110 vivid crimson red heart balloon
+    "s": 6,  # #FFCD20 warm specular heart highlight
 }
 
 DW_SP4_RGB: dict[int, tuple[int, int, int, int]] = {
-    0:  (0, 0, 0, 0),
-    3:  (41, 164, 24, 255),
-    5:  (41, 41, 41, 255),
-    14: (255, 213, 57, 255),
+    0: (0, 0, 0, 0),
+    1: (255, 255, 255, 255),
+    2: (246, 222, 65, 255),
+    3: (172, 90, 32, 255),
+    4: (246, 164, 106, 255),
+    5: (41, 41, 41, 255),
+    6: (139, 222, 49, 255),
+    7: (0, 156, 57, 255),
 }
 
 SP1_RGB: dict[int, tuple[int, int, int, int]] = {
@@ -244,25 +235,34 @@ def parse_block(rows: list[str], legend: dict[str, int]) -> list[list[int]]:
     return [[legend[ch] for ch in r] for r in rows]
 
 
-def build_bytes(*, use_builtin: bool = False) -> bytes:
-    if not use_builtin:
-        _gen_dir = str(Path(__file__).resolve().parent)
-        if _gen_dir not in sys.path:
-            sys.path.insert(0, _gen_dir)
-        import sync_yaze_editable_art as _yaze_sync
+def build_3bpp_grid() -> list[list[int]]:
+    """Return 128x32 native 3BPP pixel grid ($C8-$CE, $E0-$E6; $C0-$C6 & $EC/$EE blank)."""
+    positions = [
+        (IDLE_BOT, BODY_LEGEND, 64, 0),
+        (CHEER_BOT, BODY_LEGEND, 80, 0),
+        (SIDE1_BOT, BODY_LEGEND, 96, 0),
+        (SIDE2_BOT, BODY_LEGEND, 112, 0),
+        (BALLOON_16, BALLOON_LEGEND, 0, 16),
+        (HATS_IDLE_CHEER, BODY_LEGEND, 16, 16),
+        (HATS_SIDE1_SIDE2, BODY_LEGEND, 32, 16),
+        (SPARKLES_4X8, BODY_LEGEND, 48, 16),
+    ]
+    grid = [[0] * 128 for _ in range(32)]
+    for rows, leg, ox, oy in positions:
+        blk = parse_block(rows, leg)
+        for y in range(16):
+            for x in range(16):
+                grid[oy + y][ox + x] = blk[y][x]
+    return grid
 
-        packed = _yaze_sync.try_pack_from_editable_png("gbc_tingle")
-        if packed is not None:
-            return packed
-    out = bytearray()
-    for _, rows, legend, _ in BLOCKS:
-        g = parse_block(rows, legend)
-        out.extend(encode_tile_4bpp(g, 0, 0))
-        out.extend(encode_tile_4bpp(g, 8, 0))
-        out.extend(encode_tile_4bpp(g, 0, 8))
-        out.extend(encode_tile_4bpp(g, 8, 8))
-    assert len(out) == 1024
-    return bytes(out)
+
+def write_3bpp_txt(grid: list[list[int]], out_path: Path = OUT_TXT) -> None:
+    gen_dir = str(Path(__file__).resolve().parent)
+    if gen_dir not in sys.path:
+        sys.path.insert(0, gen_dir)
+    import sheet_codec
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(sheet_codec.grid_to_text(grid), encoding="utf-8")
 
 
 def render_preview(out_path: Path) -> None:
@@ -324,25 +324,28 @@ def render_preview(out_path: Path) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--check", action="store_true", help="Verify Data/graphics/npcs/gbc_tingle.4bpp matches generator")
-    ap.add_argument("--from-builtin", action="store_true", help="Build from built-in ASCII grids instead of Yaze editable PNG")
+    ap.add_argument("--check", action="store_true", help="Verify Data/graphics/sprites/gFB_gbc_tingle.txt matches generator")
     ap.add_argument("--preview", type=Path, help="Write 4x preview PNG")
     args = ap.parse_args(argv)
 
-    data = build_bytes(use_builtin=args.from_builtin)
+    gen_dir = str(Path(__file__).resolve().parent)
+    if gen_dir not in sys.path:
+        sys.path.insert(0, gen_dir)
+    import sheet_codec
+
+    expected = build_3bpp_grid()
     if args.check:
-        if not OUT_4BPP.exists():
-            print(f"MISSING: {OUT_4BPP}", file=sys.stderr)
+        if not OUT_TXT.exists():
+            print(f"MISSING: {OUT_TXT}", file=sys.stderr)
             return 1
-        actual = OUT_4BPP.read_bytes()
-        if actual != data:
-            print(f"MISMATCH: {OUT_4BPP} ({len(actual)} B vs expected {len(data)} B)", file=sys.stderr)
+        actual = sheet_codec.text_to_grid(OUT_TXT.read_text(encoding="utf-8"))
+        if actual != expected:
+            print(f"MISMATCH: {OUT_TXT} differs from generator", file=sys.stderr)
             return 1
-        print(f"OK: {OUT_4BPP} ({len(data)} bytes verified)")
+        print(f"OK: {OUT_TXT} (native 3BPP Global $FB verified)")
     else:
-        OUT_4BPP.parent.mkdir(parents=True, exist_ok=True)
-        OUT_4BPP.write_bytes(data)
-        print(f"Wrote {OUT_4BPP} ({len(data)} bytes)")
+        write_3bpp_txt(expected, OUT_TXT)
+        print(f"Wrote {OUT_TXT} (native 3BPP 128x32 Global $FB)")
 
     if args.preview:
         render_preview(args.preview)

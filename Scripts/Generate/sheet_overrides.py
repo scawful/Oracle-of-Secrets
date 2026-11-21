@@ -30,8 +30,9 @@ import sheet_codec
 from sheet_table import N, decomp, pc, ptr
 
 START, CAPACITY = 0x40D000, 0x3000
-# New globals $DF..$FE: one whole bank (scawful 2026-11-02 "Yes, one bank").
+# New globals $DF..$FE: Bank $47 primary + Bank $62 overflow (both all-zero, unowned; Bank $4F/$CF is used by Rev5 special overworld).
 GLOBAL_START, GLOBAL_CAPACITY = 0x478000, 0x8000
+GLOBAL_OVERFLOW_START, GLOBAL_OVERFLOW_CAPACITY = 0x628000, 0x8000
 D4_FRAME_START = 0x47C000
 D4_FRAME_END = 0x47D000
 # Relocated pointer arrays (Core/gfx_sheet_table.asm); the base ROM table is only read.
@@ -128,6 +129,8 @@ def validate_reservation(root, rom):
     require(not any(rom[pc(START):end]), 'source sheet allocation is occupied in the editable base')
     global_begin, global_end = pc(GLOBAL_START), pc(GLOBAL_START)+GLOBAL_CAPACITY
     require(not any(rom[global_begin:global_end]), 'new global sheet bank $47 is occupied in the editable base')
+    ovf_begin, ovf_end = pc(GLOBAL_OVERFLOW_START), pc(GLOBAL_OVERFLOW_START)+GLOBAL_OVERFLOW_CAPACITY
+    require(not any(rom[ovf_begin:ovf_end]), 'new global sheet overflow bank $62 is occupied in the editable base')
     world = root/'Overworld/world_map'
     require(sum((world/name).stat().st_size for name in ('LwMapTileset.bin', 'LwMapGfx.bin')) <= 0x5000, 'Light World map overlaps the source sheet allocation')
     # The map starts at $408000. Other reachable bank-40 writers need an
@@ -142,6 +145,7 @@ def validate_reservation(root, rom):
                 address = int(match[1], 16) & 0x7FFFFF
                 require(address >> 16 != 0x40 or (source == (root/'Overworld/world_map.asm').resolve() and address == 0x408000), 'another reachable source owns bank $40: '+str(source))
                 require(address >> 16 != GLOBAL_START >> 16, 'another reachable source owns bank $47: '+str(source))
+                require(address >> 16 != GLOBAL_OVERFLOW_START >> 16, 'another reachable source owns bank $62: '+str(source))
     # Check consumed stream extents, not just pointer starts, including aliases.
     for global_id in range(N):
         address = ptr(rom, global_id)
@@ -154,6 +158,7 @@ def validate_reservation(root, rom):
             _, used = decomp(rom, address)
         require(not (begin < end and pc(START) < begin+used), 'base graphics stream overlaps source sheet allocation')
         require(not (begin < global_end and global_begin < begin+used), 'base graphics stream overlaps new global sheet bank $47')
+        require(not (begin < ovf_end and ovf_begin < begin+used), 'base graphics stream overlaps new global sheet overflow bank $62')
 
 
 def build(spec_path, base_rom, root=None, *, rom_role="editable_base"):
@@ -194,8 +199,12 @@ def build(spec_path, base_rom, root=None, *, rom_role="editable_base"):
             if (spec_path.name == D4_SPEC.name and address < D4_FRAME_END
                     and address+len(stream) > D4_FRAME_START):
                 address = D4_FRAME_END
-            require(address+len(stream) <= GLOBAL_START+GLOBAL_CAPACITY,
-                    'new global sheet bank $47 is full')
+            if (address >> 16) == (GLOBAL_START >> 16) and address+len(stream) > GLOBAL_START+GLOBAL_CAPACITY:
+                address = GLOBAL_OVERFLOW_START
+            bank_end = (GLOBAL_START+GLOBAL_CAPACITY if (address >> 16) == (GLOBAL_START >> 16)
+                        else GLOBAL_OVERFLOW_START+GLOBAL_OVERFLOW_CAPACITY)
+            require(address+len(stream) <= bank_end,
+                    'new global sheet banks $47/$62 are full')
         else:
             require(address+len(stream) <= START+CAPACITY, 'source sprite sheet allocation is full')
         out.append(dict(s=sheet, g=global_id, new=new_global, raw=raw, stream=stream, snes=address, source=entry['source'], why=entry['why'], flag=entry.get('flag')))
@@ -224,22 +233,35 @@ def asm_text(items):
     for item in legacy:
         lines.append(f'SourceSpriteSheet_{item["s"]:02X}: incbin "sheets/{stream_name(item)}.bin"')
     lines.append('assert pc() <= $410000 || pc() == $418000, "Source sprite sheets crossed bank $40"')
-    # Nothing is written to bank $47 until a new global exists, so ordinary
+    # Nothing is written to bank $47/$62 until a new global exists, so ordinary
     # builds keep their size.
+    def bank_guard(snes_addr):
+        bank = snes_addr >> 16
+        hi = (bank + 1) << 16
+        return f'assert pc() <= ${hi:06X} || pc() == ${hi | 0x8000:06X}, "New global sheets crossed bank ${bank:02X}"'
+
     if new:
-        lines.append(f'org ${GLOBAL_START:06X}')
-        address = GLOBAL_START
+        lines.append(f'org ${new[0]["snes"]:06X}')
+        address = new[0]['snes']
+        cur_bank = address >> 16
         for item in new:
-            if item['snes'] != address:
+            item_bank = item['snes'] >> 16
+            if item_bank != cur_bank:
+                lines.append(bank_guard(cur_bank << 16))
+                cur_bank = item_bank
                 lines.append(f'org ${item["snes"]:06X}')
+                address = item['snes']
+            elif item['snes'] != address:
+                lines.append(f'org ${item["snes"]:06X}')
+                address = item['snes']
             lines.append(f'{global_label(item)}: incbin "sheets/{stream_name(item)}.bin"')
             address = item['snes']+len(item['stream'])
-        lines.append('assert pc() <= $480000 || pc() == $488000, "New global sheets crossed bank $47"')
+        lines.append(bank_guard(cur_bank << 16))
     for item in flagged:
         lines += [f'if !{item["flag"]}',
                   f'  org ${item["snes"]:06X}',
                   f'{global_label(item)}: incbin "sheets/{stream_name(item)}.bin"',
-                  '  assert pc() <= $480000 || pc() == $488000, "New global sheets crossed bank $47"',
+                  f'  {bank_guard(item["snes"])}',
                   'endif']
     lines += ['if not(defined("GfxSheet_TableDone"))', '  error "sheet_overrides.asm must follow Core/gfx_sheet_table.asm"', 'endif']
     lines += [f'assert GfxSheet_Bank == ${NEW_BANK:06X} && GfxSheet_High == ${NEW_HIGH:06X} && GfxSheet_Low == ${NEW_LOW:06X}, "sheet_overrides.asm must follow Core/gfx_sheet_table.asm"']
@@ -329,6 +351,7 @@ def source_metadata(root, *, rom_role="build_output", spec_path=SPEC,
                 global_sheet_ids=[f'0x{g:02X}' for g in globals_],
                 owned_region=dict(start='0x40D000', end='0x418000', end_exclusive=True, pc_start='0x205000', pc_end='0x208000', size=CAPACITY),
                 global_region=dict(start='0x478000', end='0x480000', end_exclusive=True, pc_start='0x238000', pc_end='0x240000', size=GLOBAL_CAPACITY, global_sheet_ids='0xDF-0xFE'),
+                global_overflow_region=dict(start='0x628000', end='0x630000', end_exclusive=True, pc_start='0x310000', pc_end='0x318000', size=GLOBAL_OVERFLOW_CAPACITY, global_sheet_ids='0xDF-0xFE'),
                 generated_include=(Path(output)/'sheet_overrides.asm').as_posix())
 
 

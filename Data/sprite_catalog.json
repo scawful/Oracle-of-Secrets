@@ -470,8 +470,8 @@
           "room_scope": "Any",
           "display_label": "Tingle (Eon Abyss GBC)",
           "subtype_const": "",
-          "notes": "Eon Abyss GBC World Tingle (WORLDFLAG!=0; NMI VRAM streamed)",
-          "placement_notes": "Auto-selected when WORLDFLAG != 0; universal DW SP4 + SP1 heart balloon; NMI SP3 $C8-$CE/$E0-$E6"
+          "notes": "Eon Abyss GBC World Tingle (WORLDFLAG!=0; native 3BPP Sheet $FB)",
+          "placement_notes": "Auto-selected when WORLDFLAG != 0; native 3BPP gFB ($88) via vanilla $00E772/$00DFB8/$00DEFF (0 custom NMI DMA); OBJ5 aux3[$03] ($2B/$6B) + SP1 heart balloon ($23)"
         }
       ]
     },
@@ -2968,8 +2968,8 @@
           "room_scope": "Any",
           "display_label": "Goron (MC Punching)",
           "subtype_const": "!Sub_Goron_Punching",
-          "notes": "Minish Cap Punching Goron (4-frame smash + sparks/dust; NMI SP3)",
-          "placement_notes": "Place on Kalyxo OW/D6; universal LW SP4 ($29); 0 CGRAM writes; NMI SP3 $C0-$CE/$E0-$EA"
+          "notes": "Minish Cap Punching Goron (4-frame smash + sparks/dust; native 3BPP Sheet $FA)",
+          "placement_notes": "Place on Kalyxo OW/D6; native 3BPP gFA ($87) via vanilla $00E772/$00DFB8/$00DEFF (0 custom NMI DMA); 7/7 lossless OBJ5 Low ($2B) leaving PALB_SPR5B untouched"
         }
       ]
     }

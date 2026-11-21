@@ -57,7 +57,7 @@ incsrc "Sprites/NPCs/wayward_villager.asm"
 ; Multi-tier authentic Minish Cap Hylian Spear Guards ($BC / Slot 1 == $49):
 ; owns Bank $5E slice $5EE000-$5EEFFF (pushpc/pullpc -> 0 B in Banks $30/$32/$2B).
 ; Included after wayward_villager.asm (tail chain) and before stalfos_patrol.asm
-; and punching_goron_gfx.asm so !HYLIAN_GUARD_NMI_UPLOAD is active for both.
+; and deku_baba.asm so !HYLIAN_GUARD_NMI_UPLOAD is active for both.
 %log_start("hylian_guard", !LOG_SPRITES)
 incsrc "Sprites/Enemies/hylian_guard.asm"
 %log_end("hylian_guard", !LOG_SPRITES)
@@ -453,10 +453,9 @@ incsrc "Sprites/Objects/dungeon_web.asm"
 incsrc "Sprites/Objects/lily_pad.asm"
 %log_end("lily_pad", !LOG_SPRITES)
 
-; Workspace NPCs (Minish Cap Punching Goron $F2 sub2, GBC World Tingle $22
-; WORLDFLAG!=0, Custom Green Great Fairy $C8): Bank $32, 0 bytes in Bank $2B.
-; Included before deku_baba.asm so !GREAT_FAIRY_NMI_UPLOAD -> !GBC_TINGLE_NMI_UPLOAD
-; -> !PUNCH_GORON_NMI_UPLOAD chain cleanly from DekuBaba_NmiUpload.
+; Workspace NPCs (Minish Cap Punching Goron $F2 sub2 -> native 3BPP $FA,
+; GBC World Tingle $22 WORLDFLAG!=0 -> native 3BPP $FB, Custom Green Great
+; Fairy $C8 -> native 3BPP $AC/spr39): Bank $32, 0 bytes Bank $2B, 0 custom NMI DMA.
 %log_start("punching_goron_gfx", !LOG_SPRITES)
 incsrc "Sprites/NPCs/punching_goron_gfx.asm"
 %log_end("punching_goron_gfx", !LOG_SPRITES)

@@ -41,8 +41,6 @@ EXPECTED_ASSET_IDS = [
     "tap_roll",
     "deku_flower",
     "deku_baba",
-    "gbc_tingle",
-    "punching_goron",
     "wayward_wave1",
     "wayward_wave2",
     "hylian_guard",
@@ -55,8 +53,6 @@ LOCKED_COMPILED_SHA256 = {
     "tap_roll": "fbaa8fc3b791084f4f2b34a7196a526c3e757dc97f20b6bf3515ed89673858dd",
     "deku_flower": "b24792a83f37f567e4aeb3230e694ca62e664fca63e046e237462bd0e7ce88da",
     "deku_baba": "6361e9dfbcca3d12e125642fd4e1e9cf1a2b0bcbde969233d08a9adbef42ee59",
-    "gbc_tingle": "ee9ade419ad9d22345c1914f3f8af26da74c84e59e0bcb8caf92a82043fea5ea",
-    "punching_goron": "609b966bcc5889228ad7cd62554ff9129bd0888cfc60ba63f915047a20321b61",
     "wayward_wave1": "dc81c8fbfb95a7d06aa06ee8e2b16b64db1a613ad630c85706a906fae0414b17",
     "wayward_wave2": "509eedffbe63bff0aa03428ecf2c2d5fbc3e6e01ac0e9a66b6a570e588ec625a",
     "hylian_guard": "4cd80fbc7f09c5e478e102edca7a0f5549908bc1647dcc1c486cfb17873f3475",
@@ -178,7 +174,6 @@ class TestYazeEditableArt(unittest.TestCase):
 
             # 1) Edit 1 pixel via PNG on block_map + linear_4bpp (28 KB in-place, sub-page, and .col pack)
             for aid, edit_xy, new_idx in (
-                ("punching_goron", (10, 10), 14),
                 ("deku_baba", (8, 38), 1),  # Page 1 SP1 Kalyxo Bush pixel
                 ("feather_flip", (4, 4), 12),
                 ("wayward_wave1", (72, 10), 14),  # Malon Stand pixel
@@ -222,11 +217,11 @@ class TestYazeEditableArt(unittest.TestCase):
                 ok, msg = yaze_sync.check_asset(entry, root=stage)
                 self.assertTrue(ok, msg)
 
-            # 2) Edit 1 pixel via Yaze 4BPP .bin on gbc_tingle, deku_flower, tap_roll
+            # 2) Edit 1 pixel via Yaze 4BPP .bin on deku_flower, tap_roll, hylian_guard
             for aid, edit_xy, new_idx in (
-                ("gbc_tingle", (8, 38), 6),     # Page 1 SP1 Heart Balloon pixel
                 ("deku_flower", (6, 12), 1),    # Open Pad Left pixel
                 ("tap_roll", (6, 36), 10),      # Side 0 pixel (valid index 10 in 0..14)
+                ("hylian_guard", (10, 10), 14), # Spear guard pixel
             ):
                 entry = yaze_sync.get_asset_entry(aid, manifest)
                 stage = tmp / f"edit_bin_{aid}"
@@ -274,16 +269,16 @@ class TestYazeEditableArt(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "forbidden palette index 15"):
                 yaze_sync.import_asset(ff, from_png=bad_ff_png, root=stage_ff)
 
-            # 3b) Non-zero pixel in empty gutter on punching_goron (96..127, 16..31)
-            pg = yaze_sync.get_asset_entry("punching_goron", manifest)
-            stage_pg = tmp / "bad_pg"
-            _stage_asset_into_tmp(stage_pg, pg)
-            g_pg = kit.decode_yaze_4bpp_sheet((stage_pg / pg["yaze_4bpp_bin"]).read_bytes(), expected_height=32)
-            g_pg[24][110] = 5
-            bad_pg_bin = stage_pg / "bad_gutter.bin"
-            bad_pg_bin.write_bytes(kit.encode_yaze_4bpp_sheet(g_pg))
+            # 3b) Non-zero pixel in empty gutter on deku_flower (96..127, 16..31)
+            df = yaze_sync.get_asset_entry("deku_flower", manifest)
+            stage_df = tmp / "bad_df"
+            _stage_asset_into_tmp(stage_df, df)
+            g_df = kit.decode_yaze_4bpp_sheet((stage_df / df["yaze_4bpp_bin"]).read_bytes(), expected_height=32)
+            g_df[24][110] = 5
+            bad_df_bin = stage_df / "bad_gutter.bin"
+            bad_df_bin.write_bytes(kit.encode_yaze_4bpp_sheet(g_df))
             with self.assertRaisesRegex(ValueError, "empty gutter"):
-                yaze_sync.import_asset(pg, from_yaze_4bpp=bad_pg_bin, root=stage_pg)
+                yaze_sync.import_asset(df, from_yaze_4bpp=bad_df_bin, root=stage_df)
 
     def test_04_manifest_extensibility_single_entry_for_future_assets(self) -> None:
         """Adding a new asset (e.g. future wayward_wave1) needs only 1 manifest entry."""
@@ -367,6 +362,9 @@ class TestYazeEditableArt(unittest.TestCase):
         self.assertIn("$D7", res_list.stdout)
         self.assertIn("spr64.png", res_list.stdout)
         self.assertIn("$DF", res_list.stdout)
+        self.assertIn("$AC", res_list.stdout)
+        self.assertIn("$FA", res_list.stdout)
+        self.assertIn("$FB", res_list.stdout)
 
         res_dry = subprocess.run(
             [sys.executable, str(GEN_DIR / "sync_yaze_editable_art.py"), "--sync-native-override", "D7", "--dry-run"],

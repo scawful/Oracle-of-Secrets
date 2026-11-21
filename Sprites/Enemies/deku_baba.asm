@@ -931,11 +931,7 @@ DekuBaba_NmiUpload:
   CMP.b #$0B : BEQ .mod_ok
 .fast_exit
   PLA : PLP
-  if defined("GBC_TINGLE_NMI_UPLOAD")
-    JML GbcTingle_NmiUpload
-  elseif defined("PUNCH_GORON_NMI_UPLOAD")
-    JML PunchGoron_NmiUpload
-  elseif defined("HYLIAN_GUARD_NMI_UPLOAD")
+  if defined("HYLIAN_GUARD_NMI_UPLOAD")
     JML HylianGuard_NmiUpload
   elseif defined("WAYWARD_NPC_NMI_UPLOAD")
     JML WaywardNpc_NmiUpload

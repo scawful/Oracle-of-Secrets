@@ -3,7 +3,7 @@
   - Wave 1 ($30 Sub $00 Milk Cart, Sub $01 Malon Market) + $3D Ranch Girl V2 Malon upgrade
   - Wave 2 ($30 Sub $02 Pack Peddler, $03 Postman, $04 Master Carpenter, $06 Anju,
             $0B Sweet Granny, $0F Wise Staff Elder) + $07 Sub $01 Village Elder upgrade
-  - Dynamic Pack 0 <-> Pack 1 8-stage NMI VRAM streaming (tail-chained from PunchGoron_NmiUpload)
+  - Dynamic Pack 0 <-> Pack 1 8-stage NMI VRAM streaming (tail-chained from DekuBaba_NmiUpload)
   - 4 playable mechanical NPC quest loops + Granny +2 heart warmth + WaywardQuestFlags ($7EF43B)
   - Real-PPU bug regression tests:
       Bug #1: $30 Sub $01 Malon Market facing Left emits OAM prop $29 (never clobbered to $00!)
@@ -48,7 +48,7 @@ WQ_ANJU_MASK_LO = 0x7F57AD
 WQ_ANJU_MASK_HI = 0x7F57AE
 WQ_GRANNY_FED = 0x7F57AF
 WQ_VISIT_AREA = 0x7F57B0
-PG_VRAM_STATE = 0x7F57E7
+DB_VRAM_STATE = 0x7F57F2
 WW_VRAM_STATE = 0x7F57EA
 WW_LAST_AREA = 0x7F57EB
 WW_LAST_IND = 0x7F57EC
@@ -175,7 +175,7 @@ incsrc "Sprites/NPCs/bean_vendor.asm"
 org $328000
 incsrc "Sprites/NPCs/ranch_girl.asm"
 incsrc "Sprites/NPCs/ranch_milk.asm"
-incsrc "Sprites/NPCs/punching_goron_gfx.asm"
+incsrc "Sprites/Enemies/deku_baba.asm"
 
 org $368000
 """ + extract_ranch_actors_safe_asm() + "\n"
@@ -500,10 +500,10 @@ class WaywardTravelersTest(unittest.TestCase):
         h.put(0x10, 0x09)
         h.put(0x8A, 0x23)
         h.put16(0x0ADC, 0x1234)
-        h.put(PG_VRAM_STATE, 0x00)
+        h.put(DB_VRAM_STATE, 0x00)
 
-        # Idle fast-exit via PunchGoron_NmiUpload -> JML WaywardNpc_NmiUpload
-        h.call_jsl(self.labels["PunchGoron_NmiUpload"], a=0x5A, x=0x1122, y=0x3344, mf=True, xf=False, dbr=0x00)
+        # Idle fast-exit via DekuBaba_NmiUpload -> JML WaywardNpc_NmiUpload
+        h.call_jsl(self.labels["DekuBaba_NmiUpload"], a=0x5A, x=0x1122, y=0x3344, mf=True, xf=False, dbr=0x00)
         self.assertEqual(h.dma_transfers, [])
         self.assertEqual((h.cpu.a & 0xFF, h.cpu.x, h.cpu.y), (0x5A, 0x1122, 0x3344))
 
@@ -520,7 +520,7 @@ class WaywardTravelersTest(unittest.TestCase):
 
             # Menu ($10 == $0E) must NOT stream
             h.put(0x10, 0x0E)
-            h.call_jsl(self.labels["PunchGoron_NmiUpload"], mf=True, xf=False, dbr=0x00)
+            h.call_jsl(self.labels["DekuBaba_NmiUpload"], mf=True, xf=False, dbr=0x00)
             self.assertEqual(h.dma_transfers, [])
             self.assertEqual(h.get(WW_VRAM_STATE), 0x80)
 
@@ -528,7 +528,7 @@ class WaywardTravelersTest(unittest.TestCase):
             h.put(0x10, 0x09)
             for frame in range(8):
                 before = len(h.dma_transfers)
-                h.call_jsl(self.labels["PunchGoron_NmiUpload"], a=0x77, x=0xCAFE, y=0xBEEF, mf=True, xf=False, dbr=0x00)
+                h.call_jsl(self.labels["DekuBaba_NmiUpload"], a=0x77, x=0xCAFE, y=0xBEEF, mf=True, xf=False, dbr=0x00)
                 fdmas = h.dma_transfers[before:]
                 self.assertEqual(len(fdmas), 4)
                 self.assertEqual(sum(sz for _, _, sz in fdmas), 256)
@@ -547,7 +547,7 @@ class WaywardTravelersTest(unittest.TestCase):
             self.assertTrue(all(b == 0 for b in h.vram[0x5800 * 2:0x6000 * 2]))
 
             # Frame 9 fast-exits with 0 DMAs
-            h.call_jsl(self.labels["PunchGoron_NmiUpload"], mf=True, xf=False, dbr=0x00)
+            h.call_jsl(self.labels["DekuBaba_NmiUpload"], mf=True, xf=False, dbr=0x00)
             self.assertEqual(len(h.dma_transfers), 32)
 
     def test_03_bug4_3d_oam_patch_and_ranch_girl_malon_upgrade(self) -> None:

@@ -1,34 +1,31 @@
 ; ==============================================================================
 ; Sprites/NPCs/gbc_tingle_gfx.asm — GBC World Tingle ($22, WORLDFLAG != 0)
 ; ==============================================================================
-; Bank-neutral OAM renderer, 4-stage NMI VRAM streamer, and 4BPP art
-; (Data/graphics/npcs/gbc_tingle.4bpp, 1,024 bytes = 8 x 16x16 blocks).
-; Included in Bank $32 after punching_goron_gfx.asm and before great_fairy.asm
-; so !GBC_TINGLE_NMI_UPLOAD is defined for the zero-Bank-$2B NMI tail-call chain.
+; Bank-neutral OAM renderer backed by NATIVE 3BPP Global Sheet $FB (spr $88,
+; Data/graphics/sprites/gFB_gbc_tingle.txt -> LZ2 compressed in Bank $47/$62
+; via source_sprite_sheets.json). ZERO custom NMI streamer, ZERO raw 4BPP art!
 ;
 ; Dispatched from Sprites/NPCs/tingle.asm ($22) ONLY when WORLDFLAG != 0
 ; (Eon Abyss / GBC World), leaving Light World Tingle ($C9) 100% untouched.
 ;
 ; Visual features:
 ;   - Complete 5-pose GBC Oracle Tingle (Idle, Cheer, Side Walk 1/2, H-flip Right)
-;     with full uncropped pointy hats (16x8 top pair + 16x16 body) in universal
-;     DW SP4 ($29 normal / $69 H-flip).
-;   - Floating Red Heart Balloon (16x16, CHR $E0) in universal SP1 ($23) with
+;     with full uncropped pointy hats (16x8 top pair + 16x16 body) in OBJ5 Low
+;     aux3[$03] ($2B normal / $6B H-flip; leaves PALB_SPR5B Mirror Shield untouched).
+;   - Floating Red Heart Balloon (16x16, CHR $E0) in universal DW SP1 ($23) with
 ;     smooth 16-step sinusoidal vertical bob above Tingle's head.
-;   - Animated 4-frame pop sparkles ($E6/$E7/$F6/$F7, 8x8, DW SP4) when cheering
+;   - Animated 4-frame pop sparkles ($E6/$E7/$F6/$F7, 8x8, OBJ5) when cheering
 ;     or talking (SprAction >= 3 or idle cheer beat).
 ;
-; VRAM: Page 1 Slot 3 ($5C80-$5CFF/$5D80-$5DFF & $5E00-$5E7F/$5F00-$5F7F,
-; CHR $C8-$CE, $E0-$E6), leaving NightPoe ($EC/$EE), Eon Goron ($80-$BF),
-; and Eon River Zora ($40-$7F) 100% untouched.
+; VRAM: Loaded into OBJ Page 1 Slot 3 ($5C00-$5FFF) via shared native 3BPP
+; loader WorkspaceNpc_Ensure3bppSlot3 ($00E772 + $00DFB8 + $00DEFF).
+; Leaves NightPoe ($EC/$EE) tiles blank in gFB.
 ; ==============================================================================
-
-!GBC_TINGLE_NMI_UPLOAD = 1
 
 GbcTingle_CodeStart:
 
 ; ------------------------------------------------------------------------------
-; Ensure GBC Tingle 4BPP VRAM upload is armed for the current area/room.
+; Ensure GBC Tingle native 3BPP Sheet $FB (spr $88) + OBJ5 aux3[$03] are live.
 ; Preserves A, X, Y, P, DBR.
 ; ------------------------------------------------------------------------------
 GbcTingle_EnsureVram:
@@ -37,33 +34,25 @@ GbcTingle_EnsureVram:
   PHB : PHK : PLB
   SEP #$30
 
-  LDA.l GbcTingle_VramState : BEQ .need
-  JSR WorkspaceNpc_GetAreaKey
-  CMP.l GbcTingle_LastArea : BNE .need
-  TYA : CMP.l GbcTingle_LastInd : BNE .need
-  BRA .done
+  LDA.b #!WorkspaceNpc_PalEmerald : JSR WorkspaceNpc_SyncObj5Pal
+  LDA.b #!GbcTingle_SprSheet      : JSR WorkspaceNpc_Ensure3bppSlot3
 
-.need
-  JSR WorkspaceNpc_GetAreaKey
-  STA.l GbcTingle_LastArea
-  TYA : STA.l GbcTingle_LastInd
-  LDA.b #$80 : STA.l GbcTingle_VramState
-
-.done
   PLB : PLY : PLA : PLP
   RTL
 }
 
 ; ------------------------------------------------------------------------------
-; Draw GBC World Tingle: Red Heart Balloon (SP1) + Body (DW SP4) + Hat (2x 8x8)
-; + Pop Sparkle (8x8 during cheer/dialogue).
+; Draw GBC World Tingle: Red Heart Balloon (SP1) + Body (OBJ5 $2B/$6B) +
+; Hat (2x 8x8) + Pop Sparkle (8x8 during cheer/dialogue).
 ; ------------------------------------------------------------------------------
 GbcTingle_Draw:
 {
   PHB : PHK : PLB
 
-  ; Wait until 4-stage NMI upload finishes (never flash garbage tiles).
-  LDA.l GbcTingle_VramState : CMP.b #$01 : BNE .skip
+  ; Wait until native 3BPP Slot-3 upload finishes (never flash garbage tiles).
+  LDA.l LASTSPRSET3 : CMP.b #!GbcTingle_SprSheet : BNE .skip
+  LDA.w $0412 : CMP.b #$10 : BCC .skip
+  LDA.b $19 : BNE .skip
   JSL Sprite_PrepOamCoord : BCC .on_screen
 .skip
   PLB : RTL
@@ -81,12 +70,12 @@ GbcTingle_Draw:
   LDA.b $02 : SEC : SBC.b $E8 : STA.b $02
   SEP #$20
 
-  ; Choose pose index in $06 (0=Idle, 1=Cheer, 2=Side1, 3=Side2) and prop in $07 ($29 or $69).
+  ; Choose pose index in $06 (0=Idle, 1=Cheer, 2=Side1, 3=Side2) and prop in $07 ($2B or $6B).
   ;   SprAction == 0 (Forward): Cheer for 16f out of every 64f, else Idle
-  ;   SprAction == 1 (Right)  : H-flipped ($69) Side1/Side2 alternating every 16f
-  ;   SprAction == 2 (Left)   : Normal ($29) Side1/Side2 alternating every 16f
+  ;   SprAction == 1 (Right)  : H-flipped ($6B) Side1/Side2 alternating every 16f
+  ;   SprAction == 2 (Left)   : Normal ($2B) Side1/Side2 alternating every 16f
   ;   SprAction >= 3 (Talking): Joyful Cheer ($01) with orbiting sparkles!
-  LDA.b #$29 : STA.b $07 ; Default DW SP4 normal (Prio 2 | Pal 4 | Page 1)
+  LDA.b #$2B : STA.b $07 ; Default OBJ5 Low normal (Prio 2 | Pal 5 | Page 1)
   LDA.w SprAction, X
   BEQ .act_forward
   CMP.b #$01 : BEQ .act_right
@@ -104,7 +93,7 @@ GbcTingle_Draw:
   BRA .pose_ready
 
 .act_right
-  LDA.b #$69 : STA.b $07 ; H-flip DW SP4 for facing right
+  LDA.b #$6B : STA.b $07 ; H-flip OBJ5 for facing right
 .act_left
   LDA.b $1A : AND.b #$10 : BEQ .side1
     LDA.b #$03 : STA.b $06
@@ -113,7 +102,7 @@ GbcTingle_Draw:
   LDA.b #$02 : STA.b $06
 
 .pose_ready
-  ; --- Slot 0: Floating Red Heart Balloon (16x16, CHR $E0, Universal SP1 $23) ---
+  ; --- Slot 0: Floating Red Heart Balloon (16x16, CHR $E0, Universal DW SP1 $23) ---
   ; Sinusoidal bob from $1A >> 2 (16-step smooth wave -2..+1 px), floating at (x+2, y-26+bob).
   LDA.b $1A : LSR #2 : AND.b #$0F : TAY
   LDA.w .balloon_bob, Y
@@ -127,17 +116,17 @@ GbcTingle_Draw:
   LDA.b $02 : CLC : ADC.w #$FFE6 : CLC : ADC.b $04 : STA.b $0A ; y - 26 + bob
   SEP #$20
   LDA.b #$02 : STA.b $0C ; 16x16
-  LDA.b #$23 : STA.b $0D ; Universal SP1 (Prio 2 | Pal 1 | Page 1)
+  LDA.b #$23 : STA.b $0D ; Universal DW SP1 (Prio 2 | Pal 1 | Page 1)
   LDA.b #$E0 : STA.b $0E ; Red Heart Balloon
   JSR WorkspaceNpc_EmitOam
 
-  ; --- Slot 1: Tingle Body Lower (16x16, DW SP4 $29/$69) at (x, y) ---
+  ; --- Slot 1: Tingle Body Lower (16x16, OBJ5 $2B/$6B) at (x, y) ---
   REP #$20
   LDA.b $00 : STA.b $08
   LDA.b $02 : STA.b $0A
   SEP #$20
   LDA.b #$02 : STA.b $0C ; 16x16
-  LDA.b $07 : STA.b $0D  ; DW SP4 normal or H-flip
+  LDA.b $07 : STA.b $0D  ; OBJ5 normal or H-flip
   PHX : LDX.b $06
   LDA.w .body_chr, X : STA.b $0E
   PLX
@@ -196,7 +185,7 @@ GbcTingle_Draw:
     LDA.b $02 : CLC : ADC.b $0A : STA.b $0A
     SEP #$20
     LDA.b #$00 : STA.b $0C ; 8x8
-    LDA.b #$29 : STA.b $0D ; DW SP4 normal
+    LDA.b #$2B : STA.b $0D ; OBJ5 Low normal
     JSR WorkspaceNpc_EmitOam
 
 .done
@@ -217,97 +206,6 @@ GbcTingle_Draw:
 .sparkle_dy
   db $F6, $F2, $FE, $FA ; -10, -14, -2, -6
 }
-
-; ------------------------------------------------------------------------------
-; 4-Frame Staged NMI VRAM Streamer — tail-called from GreatFairy_NmiUpload.
-; Entry: M=8, X=16, DBR=$00; DMA0=$1801, VMAIN=$80. Peak DMA <= 256 B/frame.
-; Exit : A, X, Y, P, DBR preserved; $4304=$7E, $4302=$0ADC restored cleanly.
-; ------------------------------------------------------------------------------
-GbcTingle_NmiUpload:
-{
-  PHP : PHA
-  LDA.l GbcTingle_VramState : BPL .fast_exit
-
-  LDA.b $10 : CMP.b #$07 : BEQ .mod_ok
-  CMP.b #$09 : BEQ .mod_ok
-  CMP.b #$0B : BEQ .mod_ok
-.fast_exit
-  PLA : PLP
-  if defined("PUNCH_GORON_NMI_UPLOAD")
-    JML PunchGoron_NmiUpload
-  else
-    RTL
-  endif
-
-.mod_ok
-  PHX : PHY
-  LDA.b #GbcTingle_GfxStart>>16 : STA.w $4304
-
-  LDA.l GbcTingle_VramState
-  CMP.b #$81 : BEQ .stage2
-  CMP.b #$82 : BEQ .stage3
-  CMP.b #$83 : BNE + : JMP .stage4 : +
-
-  ; Stage 1 ($80 -> $81): Idle ($C8) + Cheer ($CA)
-  LDX.w #$5C80 : LDY.w #GbcTingle_GfxStart+$0000 : JSR .dma_row
-  LDX.w #$5D80 : LDY.w #GbcTingle_GfxStart+$0040 : JSR .dma_row
-  LDX.w #$5CA0 : LDY.w #GbcTingle_GfxStart+$0080 : JSR .dma_row
-  LDX.w #$5DA0 : LDY.w #GbcTingle_GfxStart+$00C0 : JSR .dma_row
-  LDA.b #$81 : STA.l GbcTingle_VramState
-  JMP .restore
-
-.stage2
-  ; Stage 2 ($81 -> $82): Side1 ($CC) + Side2 ($CE)
-  LDX.w #$5CC0 : LDY.w #GbcTingle_GfxStart+$0100 : JSR .dma_row
-  LDX.w #$5DC0 : LDY.w #GbcTingle_GfxStart+$0140 : JSR .dma_row
-  LDX.w #$5CE0 : LDY.w #GbcTingle_GfxStart+$0180 : JSR .dma_row
-  LDX.w #$5DE0 : LDY.w #GbcTingle_GfxStart+$01C0 : JSR .dma_row
-  LDA.b #$82 : STA.l GbcTingle_VramState
-  BRA .restore
-
-.stage3
-  ; Stage 3 ($82 -> $83): Red Heart Balloon ($E0) + Hats Idle/Cheer ($E2/$F2)
-  LDX.w #$5E00 : LDY.w #GbcTingle_GfxStart+$0200 : JSR .dma_row
-  LDX.w #$5F00 : LDY.w #GbcTingle_GfxStart+$0240 : JSR .dma_row
-  LDX.w #$5E20 : LDY.w #GbcTingle_GfxStart+$0280 : JSR .dma_row
-  LDX.w #$5F20 : LDY.w #GbcTingle_GfxStart+$02C0 : JSR .dma_row
-  LDA.b #$83 : STA.l GbcTingle_VramState
-  BRA .restore
-
-.stage4
-  ; Stage 4 ($83 -> $01): Hats Side1/Side2 ($E4/$F4) + 4x Pop Sparkles ($E6/$F6)
-  LDX.w #$5E40 : LDY.w #GbcTingle_GfxStart+$0300 : JSR .dma_row
-  LDX.w #$5F40 : LDY.w #GbcTingle_GfxStart+$0340 : JSR .dma_row
-  LDX.w #$5E60 : LDY.w #GbcTingle_GfxStart+$0380 : JSR .dma_row
-  LDX.w #$5F60 : LDY.w #GbcTingle_GfxStart+$03C0 : JSR .dma_row
-  LDA.b #$01 : STA.l GbcTingle_VramState
-
-.restore
-  LDA.b #$7E : STA.w $4304
-  REP #$20
-  LDA.w $0ADC : STA.w $4302
-  SEP #$20
-  PLY : PLX : PLA : PLP
-  RTL
-
-.dma_row
-  STX.w $2116
-  STY.w $4302
-  REP #$20
-  LDA.w #$0040 : STA.w $4305
-  SEP #$20
-  LDA.b #$01 : STA.w $420B
-  RTS
-}
-
-; 1,024 bytes = 8 x 16x16 blocks (Idle, Cheer, Side1/2, Red Balloon, Hats, Sparkles).
-; Generated & verified by Scripts/Generate/build_gbc_tingle_art.py.
-GbcTingle_GfxStart:
-  incbin "Data/graphics/npcs/gbc_tingle.4bpp"
-GbcTingle_GfxEnd:
-
-assert GbcTingle_GfxEnd-GbcTingle_GfxStart == $0400, "GbcTingle GFX must be 1024 bytes (8 x 16x16)"
-assert (GbcTingle_GfxStart>>16) == ((GbcTingle_GfxEnd-1)>>16), "GbcTingle DMA source crossed bank"
 
 GbcTingle_CodeEnd:
 print "GBC Tingle bytes: ", dec(GbcTingle_CodeEnd-GbcTingle_CodeStart)

@@ -198,6 +198,18 @@
       "why": "Custom Emerald Great Fairy ($C8) migrated off NMI 4BPP into native 3BPP Sheet $AC (spr39) cols 10-15 ($8A/$8C/$8E F0, $AA/$AC/$AE F1, aux3[$03] 7/7 lossless); Arrghus cols 0-9 preserved bit-for-bit."
     },
     {
+      "global_sheet": "0xFA",
+      "source": "sprites/gFA_punching_goron.txt",
+      "decoded_sha256": "eeb3088301aa2afba0b5ff84cc0120b12b1b1b815556308f7339211ff35d79ed",
+      "why": "Minish Cap Punching Goron ($F2 Subtype 2) migrated off NMI 4BPP to native 3BPP Global $FA (spr $87, 14x 16x16 blocks $C0-$EA, 7/7 lossless OBJ5; NightPoe $EC/$EE blank)."
+    },
+    {
+      "global_sheet": "0xFB",
+      "source": "sprites/gFB_gbc_tingle.txt",
+      "decoded_sha256": "eee6b865047f02db6caa1189818529f88c7b52cea6b2a8bafa21d34b6b0b75a5",
+      "why": "GBC World Tingle ($22 WORLDFLAG!=0) migrated off NMI 4BPP to native 3BPP Global $FB (spr $88, 8x 16x16 blocks $C8-$CE/$E0-$E6, aux3[$03] OBJ5 + DW SP1 balloon; $C0-$C6 & $EC/$EE blank)."
+    },
+    {
       "global_sheet": "0xDF",
       "source": "d4_zora/atlas-DF.txt",
       "decoded_sha256": "6d2a93a0e280c54a54bc020ec5be5a78913952a3f5f916f7f5750033cb7d53f0",

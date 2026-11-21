@@ -86,7 +86,7 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$14` | 20 | `Sprite_BusinessScrub` | `$01` | `!Sub_BusinessScrub_PeaShot` | `Any` | Any | Business Scrub Pea Shot | Dynamically spawned projectile child; do not hand-place |
 | `$1D` | 29 | `Sprite_Darknut` | `$00` | — | `UW` | Any | Darknut | Uses darknut_weapon_hitbox.asm; alerted on damage |
 | `$22` | 34 | `Sprite_Tingle` | `$00` | — | `LW` | Any | Tingle (Kalyxo Light World) | Sells 7 dungeon maps (TingleId/TingleMaps); LW sheet $C9 |
-| `$22` | 34 | `Sprite_Tingle` | `$00` | — | `Eon` | Any | Tingle (Eon Abyss GBC) | Auto-selected when WORLDFLAG != 0; universal DW SP4 + SP1 heart balloon; NMI SP3 $C8-$CE/$E0-$E6 |
+| `$22` | 34 | `Sprite_Tingle` | `$00` | — | `Eon` | Any | Tingle (Eon Abyss GBC) | Auto-selected when WORLDFLAG != 0; native 3BPP gFB ($88) via vanilla $00E772/$00DFB8/$00DEFF (0 custom NMI DMA); OBJ5 aux3[$03] ($2B/$6B) + SP1 heart balloon ($23) |
 | `$25` | 37 | `Sprite_VillageDog` | `$00` | `!Sub_VillageDog_Stray` | `LW` | Any | Village Dog (Stray) | Slot 0 sheet $9E; Minish/Wolf interactions; curls up at night outdoors |
 | `$25` | 37 | `Sprite_VillageDog` | `$00` | `!Sub_VillageDog_Stray` | `Eon` | Any | Eon Dog (Abyss) | Auto-selected when WORLDFLAG != 0; requires Slot 3 sheet $8C |
 | `$25` | 37 | `Sprite_VillageDog` | `$01` | `!Sub_VillageDog_Richard` | `LW` | Any | Village Dog (Richard's Dog) | Nonzero subtype stays awake at night and delivers Richard Wolf-form hint |
@@ -223,7 +223,7 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$F2` | 242 | `Sprite_Goron` | `$00` | `!Sub_Goron_Guard` | `LW` | Default | Goron (Kalyxo Guard) | OW $36 Rock Meat trade (5 pieces opens D6 mines); Slot 2 Kalyxo Goron sheet |
 | `$F2` | 242 | `Sprite_Goron` | `$00` | `!Sub_Goron_Guard` | `Eon` | Default | Goron (Eon Abyss) | Auto-selected when WORLDFLAG != 0; OW $55 sings ($01B2); random idle/punch elsewhere ($01B0/$01B1) |
 | `$F2` | 242 | `Sprite_Goron` | `$00` | `!Sub_Goron_Guard` | `UW` | Rooms $0D7/$0D9 | Goron (D6/D7 Stationary) | Stationary mode via D6ChuActor_IsRoom in Rooms $0D7/$0D9 (note sub $01 currently falls through to default) |
-| `$F2` | 242 | `Sprite_Goron` | `$02` | `!Sub_Goron_Punching` | `Any` | Any | Goron (MC Punching) | Place on Kalyxo OW/D6; universal LW SP4 ($29); 0 CGRAM writes; NMI SP3 $C0-$CE/$E0-$EA |
+| `$F2` | 242 | `Sprite_Goron` | `$02` | `!Sub_Goron_Punching` | `Any` | Any | Goron (MC Punching) | Place on Kalyxo OW/D6; native 3BPP gFA ($87) via vanilla $00E772/$00DFB8/$00DEFF (0 custom NMI DMA); 7/7 lossless OBJ5 Low ($2B) leaving PALB_SPR5B untouched |
 
 ## ASM Subtype Constant Index (`!Sub_*`)
 
