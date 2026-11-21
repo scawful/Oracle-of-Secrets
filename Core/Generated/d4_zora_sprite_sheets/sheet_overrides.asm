@@ -187,7 +187,7 @@ org $23FFE8 ; @hook module=Core kind=data protected_size=1
 if !ENABLE_SKY_ROOM_SKY
   db $6C
 else
-  db $DA
+  db $FA
 endif
 ; Global $E9 (sprite-relative $76): Selected Minish Cap A Sky Tower normal background sheet (slot 3, Pal 3 HIGH SkyFloorColors); preserves all 32 used Sky chars and packs 15 walkable D8 Fractured Spire sky-crack/cliff-edge/inlay tiles in verified-unused $07-$0B ($0C7-$0CB), $14-$1B ($0D4-$0DB), and $29-$2A ($0E9-$0EA).
 org $23FDE9 ; @hook module=Core kind=data protected_size=1
@@ -195,35 +195,35 @@ org $23FDE9 ; @hook module=Core kind=data protected_size=1
 org $23FEE9 ; @hook module=Core kind=data protected_size=1
   db $99
 org $23FFE9 ; @hook module=Core kind=data protected_size=1
-  db $34
+  db $54
 ; Global $F6 (sprite-relative $83): Map $22 slot-4 copy of sheet $64 with Kalyxo pit chars $007/$017 copied to solid chars $104/$107 and side char $110.
 org $23FDF6 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $23FEF6 ; @hook module=Core kind=data protected_size=1
-  db $9D
+  db $9E
 org $23FFF6 ; @hook module=Core kind=data protected_size=1
-  db $FB
+  db $1B
 ; Global $F7 (sprite-relative $84): Abyss $63 windmill (screen $64) slot 4: copy of sheet $34 with W2 brown-stone tower and sail chars in locals no other $63 cell uses (scawful picked option 2).
 org $23FDF7 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $23FEF7 ; @hook module=Core kind=data protected_size=1
   db $9F
 org $23FFF7 ; @hook module=Core kind=data protected_size=1
-  db $99
+  db $B9
 ; Global $F8 (sprite-relative $85): Abyss $63 windmill (screen $64) slot 6: copy of sheet $3F (area set 65 default) with brown-stone tower chars in locals no other $63 cell uses.
 org $23FDF8 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $23FEF8 ; @hook module=Core kind=data protected_size=1
   db $A4
 org $23FFF8 ; @hook module=Core kind=data protected_size=1
-  db $1D
+  db $3D
 ; Global $F9 (sprite-relative $86): Shrine of Power main door art (door 5, scawful DECIDED 2026-11-16): War-mask facade chars for the $B0 group slot 3 ($B0/$B1/$B8/$B9).
 org $23FDF9 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $23FEF9 ; @hook module=Core kind=data protected_size=1
   db $A8
 org $23FFF9 ; @hook module=Core kind=data protected_size=1
-  db $5E
+  db $7E
 ; Sprite $39, global $AC: Custom Emerald Great Fairy ($C8) migrated off NMI 4BPP into native 3BPP Sheet $AC (spr39) cols 10-15 ($8A/$8C/$8E F0, $AA/$AC/$AE F1, aux3[$03] 7/7 lossless); Arrghus cols 0-9 preserved bit-for-bit.
 org $23FDAC ; @hook module=Core kind=data protected_size=1
   db $C0
@@ -237,42 +237,42 @@ org $23FDFA ; @hook module=Core kind=data protected_size=1
 org $23FEFA ; @hook module=Core kind=data protected_size=1
   db $AD
 org $23FFFA ; @hook module=Core kind=data protected_size=1
-  db $00
+  db $20
 ; Global $FB (sprite-relative $88): GBC World Tingle ($22 WORLDFLAG!=0) migrated off NMI 4BPP to native 3BPP Global $FB (spr $88, 8x 16x16 blocks $C8-$CE/$E0-$E6, aux3[$03] OBJ5 + DW SP1 balloon; $C0-$C6 & $EC/$EE blank).
 org $23FDFB ; @hook module=Core kind=data protected_size=1
   db $C7
 org $23FEFB ; @hook module=Core kind=data protected_size=1
-  db $B0
+  db $B1
 org $23FFFB ; @hook module=Core kind=data protected_size=1
-  db $E0
+  db $00
 ; Global $DF (sprite-relative $6C): D4 complete private warden/protector fight; preserves Princess and Baby upload slots.
 org $23FDDF ; @hook module=Core kind=data protected_size=1
   db $C7
 org $23FEDF ; @hook module=Core kind=data protected_size=1
   db $B3
 org $23FFDF ; @hook module=Core kind=data protected_size=1
-  db $92
+  db $B2
 ; Global $E0 (sprite-relative $6D): D4 complete private warden/protector fight; preserves Princess and Baby upload slots.
 org $23FDE0 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $23FEE0 ; @hook module=Core kind=data protected_size=1
   db $B6
 org $23FFE0 ; @hook module=Core kind=data protected_size=1
-  db $7C
+  db $9C
 ; Global $E1 (sprite-relative $6E): D4 complete private warden/protector fight; preserves Princess and Baby upload slots.
 org $23FDE1 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $23FEE1 ; @hook module=Core kind=data protected_size=1
-  db $B8
+  db $B9
 org $23FFE1 ; @hook module=Core kind=data protected_size=1
-  db $FD
+  db $1D
 ; Global $E2 (sprite-relative $6F): D4 complete private warden/protector fight; preserves Princess and Baby upload slots.
 org $23FDE2 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $23FEE2 ; @hook module=Core kind=data protected_size=1
   db $BC
 org $23FFE2 ; @hook module=Core kind=data protected_size=1
-  db $4F
+  db $6F
 ; Global $E7 (sprite-relative $74): Private105 refuge: preserves Sea Zora DE/EE cells; accepted River front head/body in C0/C2, with room-specific spriteset4E.
 org $23FDE7 ; @hook module=Core kind=data protected_size=1
   db $C7

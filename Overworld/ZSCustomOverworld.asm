@@ -6777,6 +6777,10 @@ Sprite_LoadGfxProperties_Interupt:
         LDA.b #$00 : STA.l Oracle_MmDeku_VramState
         LDA.b #$FF : STA.l Oracle_MmDeku_PalSynced
       endif
+      if defined("SEA_ZORA_CAST_WRAM_DEFINED")
+        LDA.b #$00 : STA.l Oracle_SeaZoraCast_VramState
+        LDA.b #$FF : STA.l Oracle_SeaZoraCast_PalSynced
+      endif
     endif
     JSL Oracle_CheckIfNight
     REP #$30

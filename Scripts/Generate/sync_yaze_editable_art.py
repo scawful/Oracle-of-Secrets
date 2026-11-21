@@ -101,6 +101,11 @@ def _entry_primary_palette_words(entry: dict[str, Any], *, root: Path = ROOT) ->
         if not col_path.is_file():
             col_path = _resolve(ROOT, pspec["col_file"])
         return kit.load_col_palette_row(col_path, int(pspec.get("col_row", 0)))
+    if "pal_file" in pspec:
+        pal_path = _resolve(root, pspec["pal_file"])
+        if not pal_path.is_file():
+            pal_path = _resolve(ROOT, pspec["pal_file"])
+        return tuple(kit.decode_bgr555_pal(pal_path.read_bytes()))
     if "bgr555_words" in pspec:
         return tuple(int(w) & 0x7FFF for w in pspec["bgr555_words"])
     return _palette_words(pspec["primary"])
@@ -153,6 +158,8 @@ def export_asset(
     layout = entry["tile_layout"]
     if layout["kind"] == "custom_script":
         mod = _load_custom_module(entry)
+        if hasattr(mod, "sync_export"):
+            return mod.sync_export(entry, root=root)
         out_dir = _resolve(root, entry["editable_png"]).parent
         mc_sheet = root / "Data/graphics/link/mc_link_sheet.4bpp"
         if not mc_sheet.is_file():
@@ -229,13 +236,25 @@ def import_asset(
     palette_override: Path | None = None,
     root: Path = ROOT,
 ) -> dict[str, Any]:
-    """Import an edited PNG or Yaze 4BPP .bin, validate guardrails, update compiled .4bpp & sync siblings."""
-    if (from_png is None) == (from_yaze_4bpp is None):
-        raise ValueError("Specify exactly one of from_png or from_yaze_4bpp.")
+    """Import an edited PNG, Yaze 4BPP .bin, or editable .pal; validate guardrails & sync siblings."""
+    if from_png is not None and from_yaze_4bpp is not None:
+        raise ValueError("Specify at most one of from_png or from_yaze_4bpp.")
 
     layout = entry["tile_layout"]
+    editable_pal = bool(entry.get("palette_spec", {}).get("editable_palette"))
+    if from_png is None and from_yaze_4bpp is None and not (palette_override is not None or editable_pal):
+        raise ValueError("Specify exactly one of from_png or from_yaze_4bpp.")
+
     if layout["kind"] == "custom_script":
         mod = _load_custom_module(entry)
+        if hasattr(mod, "sync_import"):
+            return mod.sync_import(
+                entry,
+                from_png=from_png,
+                from_yaze_4bpp=from_yaze_4bpp,
+                palette_override=palette_override,
+                root=root,
+            )
         out_dir = _resolve(root, entry["compiled_4bpp"]).parent
         mc_sheet = root / "Data/graphics/link/mc_link_sheet.4bpp"
         if not mc_sheet.is_file():
@@ -332,6 +351,8 @@ def check_asset(entry: dict[str, Any], *, root: Path = ROOT) -> tuple[bool, str]
 
     if layout["kind"] == "custom_script":
         mod = _load_custom_module(entry)
+        if hasattr(mod, "sync_check"):
+            return mod.sync_check(entry, root=root)
         out_dir = _resolve(root, entry["compiled_4bpp"]).parent
         mc_sheet = root / "Data/graphics/link/mc_link_sheet.4bpp"
         if not mc_sheet.is_file():
@@ -484,6 +505,9 @@ def render_preview(
     layout = entry["tile_layout"]
     if layout["kind"] == "custom_script":
         mod = _load_custom_module(entry)
+        if hasattr(mod, "sync_preview"):
+            mod.sync_preview(entry, out_path, scale=scale, root=root)
+            return
         out_dir = _resolve(root, entry["compiled_4bpp"]).parent
         mc_sheet = root / "Data/graphics/link/mc_link_sheet.4bpp"
         if not mc_sheet.is_file():
@@ -772,7 +796,13 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.import_id is not None:
         entry = get_asset_entry(args.import_id, manifest)
-        if (args.from_png is None) == (args.from_yaze_4bpp is None):
+        has_png = args.from_png is not None
+        has_bin = args.from_yaze_4bpp is not None
+        if has_png and has_bin:
+            print("ERROR: --import requires at most one of --from-png or --from-yaze-4bpp.", file=sys.stderr)
+            return 2
+        editable_pal = bool(entry.get("palette_spec", {}).get("editable_palette"))
+        if not has_png and not has_bin and not (args.palette is not None or editable_pal):
             print("ERROR: --import requires exactly one of --from-png or --from-yaze-4bpp.", file=sys.stderr)
             return 2
         png_src = (

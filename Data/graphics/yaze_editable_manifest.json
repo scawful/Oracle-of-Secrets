@@ -1237,27 +1237,172 @@
           }
         ],
         "blocks": [
-          { "name": "king_tl_f0", "src_offset": 0, "sheet_x": 0, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary" },
-          { "name": "king_tr_scepter_f0_f1", "src_offset": 128, "sheet_x": 16, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary" },
-          { "name": "zora_front_top", "src_offset": 256, "sheet_x": 32, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary" },
-          { "name": "zora_talk_top", "src_offset": 384, "sheet_x": 48, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary" },
-          { "name": "zora_back_top", "src_offset": 512, "sheet_x": 64, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary" },
-          { "name": "zora_side_top", "src_offset": 640, "sheet_x": 80, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary" },
-          { "name": "zora_swim_closed", "src_offset": 768, "sheet_x": 96, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary" },
-          { "name": "zora_swim_talk", "src_offset": 896, "sheet_x": 112, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary" },
-          { "name": "king_bl_f0", "src_offset": 1024, "sheet_x": 0, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary" },
-          { "name": "king_br_scepter_f0_f1", "src_offset": 1152, "sheet_x": 16, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary" },
-          { "name": "zora_front_bot_f0_f1", "src_offset": 1280, "sheet_x": 32, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary" },
-          { "name": "zora_back_bot_f0_f1", "src_offset": 1408, "sheet_x": 48, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary" },
-          { "name": "zora_side_bot_f0_f1", "src_offset": 1536, "sheet_x": 64, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary" },
-          { "name": "zora_swim_ripple_f0_f1", "src_offset": 1664, "sheet_x": 80, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary" },
-          { "name": "king_tl_f1_blink", "src_offset": 1792, "sheet_x": 96, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary" },
-          { "name": "king_bl_f1_sway", "src_offset": 1920, "sheet_x": 112, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary" }
+          {
+            "name": "king_tl_f0",
+            "src_offset": 0,
+            "sheet_x": 0,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "king_tr_scepter_f0_f1",
+            "src_offset": 128,
+            "sheet_x": 16,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "zora_front_top",
+            "src_offset": 256,
+            "sheet_x": 32,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "zora_talk_top",
+            "src_offset": 384,
+            "sheet_x": 48,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "zora_back_top",
+            "src_offset": 512,
+            "sheet_x": 64,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "zora_side_top",
+            "src_offset": 640,
+            "sheet_x": 80,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "zora_swim_closed",
+            "src_offset": 768,
+            "sheet_x": 96,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "zora_swim_talk",
+            "src_offset": 896,
+            "sheet_x": 112,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "king_bl_f0",
+            "src_offset": 1024,
+            "sheet_x": 0,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "king_br_scepter_f0_f1",
+            "src_offset": 1152,
+            "sheet_x": 16,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "zora_front_bot_f0_f1",
+            "src_offset": 1280,
+            "sheet_x": 32,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "zora_back_bot_f0_f1",
+            "src_offset": 1408,
+            "sheet_x": 48,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "zora_side_bot_f0_f1",
+            "src_offset": 1536,
+            "sheet_x": 64,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "zora_swim_ripple_f0_f1",
+            "src_offset": 1664,
+            "sheet_x": 80,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "king_tl_f1_blink",
+            "src_offset": 1792,
+            "sheet_x": 96,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "king_bl_f1_sway",
+            "src_offset": 1920,
+            "sheet_x": 112,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          }
         ]
       },
       "guardrails": {
         "max_bytes": 2048,
-        "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
         "dma_budget": "2048 B total in 8 NMI stages <= 256 B/f (Slot 1 CHR $40-$7F, $5400-$57FF)",
         "strict_gutters": true
       },
@@ -7093,6 +7238,115 @@
         ],
         "dma_budget": "8 NMI stages x 256 B/f -> VRAM $5400-$57FF",
         "strict_gutters": false
+      }
+    },
+    {
+      "id": "sea_zora_cast",
+      "category": "npcs",
+      "label": "Sea Zora + Shipyard Docker Cast (Bank $67 Slot 1 LW SP2: Elder, Guitarist, Citizen, Sentinel/Swimmer, Docker)",
+      "compiled_4bpp": "Data/graphics/npcs/sea_zora_cast.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/npcs/sea_zora_cast_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/sea_zora_cast_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/sea_zora_cast_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_sea_zora_cast_art.py",
+      "palette_spec": {
+        "primary": "lw_sp2_universal",
+        "label": "Universal LW SP2 (OAM Pal 2 attr $25 / $65 H-flip; Sea Zora + Fishbone Guitar + Shipyard Docker)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 1 CHR $40-$7F: Sub $07 Elder / Sub $08 Guitarist / Sub $09 Citizen / Sub $0A Sentinel+Swimmer / Sub $0B Docker (64/64 tiles)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          10,
+          11,
+          12,
+          14,
+          15
+        ],
+        "dma_budget": "8 NMI stages x 256 B/f -> VRAM $5400-$57FF",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "indigogo_zoras",
+      "category": "npcs",
+      "label": "Indigo-Go Band (Slide 6 IZ-1: Lulu & Mikau, Editable 4BPP + Palette)",
+      "compiled_4bpp": "Data/graphics/npcs/indigogo_zoras.4bpp",
+      "compiled_extra": [
+        "Data/graphics/npcs/indigogo_zoras_palette.bin"
+      ],
+      "editable_png": "Data/graphics/npcs/indigogo_zoras_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/indigogo_zoras_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/indigogo_zoras_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_indigogo_zoras_art.py",
+      "palette_spec": {
+        "primary": "iz1_indigogo_custom",
+        "pal_file": "Data/graphics/npcs/indigogo_zoras_yaze_palette.pal",
+        "label": "Custom IZ-1 (editable .pal -> 30 B indigogo_zoras_palette.bin; safe indoor SP4/SP6, never SP7)",
+        "editable_palette": true
+      },
+      "tile_layout": {
+        "kind": "custom_script",
+        "module": "build_indigogo_zoras_art",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "CHR $40-$47/$60-$67: Lulu ($40/$42/$60/$62) & Mikau ($44/$46/$64/$66) + spare tiles ($48-$4E/$68-$6E)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "1 Yaze page linear 4BPP (2048 B) + 30 B BGR555 palette in Bank $67",
+        "strict_gutters": true
       }
     }
   ]

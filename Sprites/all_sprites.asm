@@ -63,6 +63,11 @@ incsrc "Sprites/NPCs/goron_villager_cast.asm"
 %log_start("mm_deku_cast", !LOG_SPRITES)
 incsrc "Sprites/NPCs/mm_deku_cast.asm"
 %log_end("mm_deku_cast", !LOG_SPRITES)
+
+%log_start("sea_zora_cast", !LOG_SPRITES)
+incsrc "Sprites/NPCs/sea_zora_cast.asm"
+%log_end("sea_zora_cast", !LOG_SPRITES)
+
 %log_start("wayward_villager", !LOG_SPRITES)
 incsrc "Sprites/NPCs/wayward_villager.asm"
 %log_end("wayward_villager", !LOG_SPRITES)

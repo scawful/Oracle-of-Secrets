@@ -337,7 +337,14 @@ MmDeku_PalSynced           = $7F57BA ; cached room/area low byte synced to PAL_S
 MmDeku_PalInd              = $7F57BB ; cached $00/$80|($A1&1) for SP-6 sync
 MmDeku_PalHour             = $7F57BC ; cached TimeState.Hours ($FF=force resync)
 MmDeku_PalPreset           = $7F57BD ; active SP-6 preset (0=Coral-Teal/King, 1=Jade, 2=Cobalt)
-assert MmDeku_PalPreset < $7F57C8, "MM Deku transient WRAM collided with Horse_AnimCacheValid ($7F57C8)"
+!SEA_ZORA_CAST_WRAM_DEFINED = 1
+SeaZoraCast_VramState      = $7F57BE ; 0=idle, $80..$87=8-stage NMI DMA, $01=live ($5400-$57FF)
+SeaZoraCast_LastArea       = $7F57BF ; cached $8A (OW) or $A0 low byte (UW)
+SeaZoraCast_LastInd        = $7F57C0 ; cached $00 (OW) or ($80|($A1&1)) (UW)
+SeaZoraCast_PalSynced      = $7F57C1 ; reserved SP2 tint sync ($FF=unset)
+SeaZoraCast_PalInd         = $7F57C2
+SeaZoraCast_PalHour        = $7F57C3
+assert SeaZoraCast_PalHour < $7F57C8, "SeaZoraCast transient WRAM collided with Horse_AnimCacheValid ($7F57C8)"
 !HORSE_ANIM_CACHE_WRAM_DEFINED = 1
 Horse_AnimCacheValid       = $7F57C8 ; $5A when cached $0ADC->$0134 matches current area/set/mode
 Horse_AnimCacheSrc         = $7F57C9 ; word: cached $0ADC WRAM staging pointer
@@ -374,7 +381,12 @@ WaywardNpc_VramPack        = $7F57F1 ; active Slot 1 pack (0=Wave 1, 1=Wave 2)
 !WAYWARD_WRAM_DEFINED      = 1
 assert GoronCast_PalHour < HylianGuard_VramState, "GoronCast transient WRAM collided with HylianGuard_* ($7F57D8)"
 assert WaywardQuest_VisitArea < HylianGuard_VramState, "WaywardQuest transient WRAM collided with HylianGuard_* ($7F57D8)"
+<<<<<<< HEAD
 assert HylianGuard_CacheVal < WorkspaceNpc_Obj5PalTag, "HylianGuard transient WRAM collided with WorkspaceNpc_* ($7F57E0)"
+=======
+assert SeaZoraCast_PalHour < HylianGuard_VramState, "SeaZoraCast transient WRAM collided with HylianGuard_* ($7F57D8)"
+assert HylianGuard_PalInd < WorkspaceNpc_Obj5PalTag, "HylianGuard transient WRAM collided with WorkspaceNpc_* ($7F57E0)"
+>>>>>>> swarm/lane-c-shrine-20261121
 assert WaywardNpc_VramPack < $7F57F2, "Wayward NPC transient WRAM collided with DekuBaba_* ($7F57F2)"
 DekuBaba_VramState         = $7F57F2 ; 0=idle, $80..$83=4-stage NMI DMA, $01=live
 DekuBaba_LastArea          = $7F57F3 ; cached $8A (OW) or $A0 low byte (UW)

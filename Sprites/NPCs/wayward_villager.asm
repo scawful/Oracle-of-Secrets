@@ -1778,6 +1778,9 @@ endif
 if defined("MM_DEKU_WRAM_DEFINED")
   LDA.b #$00 : STA.l MmDeku_VramState
 endif
+if defined("SEA_ZORA_CAST_WRAM_DEFINED")
+  LDA.b #$00 : STA.l SeaZoraCast_VramState
+endif
   REP #$10
   PHX : PHY : PHB
 endif

@@ -62,6 +62,15 @@ if !ENABLE_D4_ZORA_REDESIGN == 1
 endif
   PHB : PHK : PLB
 
+  if defined("SEA_ZORA_CAST_NMI_UPLOAD")
+    LDA.w SprSubtype, X
+    CMP.b #$07 : BCC .not_sea_zora_cast
+    CMP.b #$0C : BCS .not_sea_zora_cast
+      PLB
+      JML SeaZoraCast_LongHook
+    .not_sea_zora_cast
+  endif
+
   ; Check what Zora we are drawing
   REP #$30
   LDA.w ROOM : CMP.w #$0105 : BNE .not_princess
@@ -111,9 +120,13 @@ endif
 
 Sprite_Zora_Prep:
 {
-  PHB : PHK : PLB
-  PLB
-  RTL
+  if defined("SEA_ZORA_CAST_NMI_UPLOAD")
+    JML SeaZoraCast_PrepHook
+  else
+    PHB : PHK : PLB
+    PLB
+    RTL
+  endif
 }
 
 Sprite_Zora_Handler:

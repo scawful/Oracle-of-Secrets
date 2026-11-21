@@ -72,7 +72,7 @@
       "why": "Kalyxo Docks ordinary 3bpp background; native HIGH background slot; no map-specific graphics upload."
     },
     {
-      "decoded_sha256": "c49e94f681f18420697bc53f95a835632acd1724538371651540e0081e90f4c7",
+      "decoded_sha256": "f2bd4760350785a45a244b53e6c832573d88a2aab8b076845d2a4e92759d7fe0",
       "global_sheet": "0xE6",
       "source": "docks/docks_gE6_slot5.txt",
       "why": "Kalyxo Docks ordinary 3bpp background; native HIGH background slot; no map-specific graphics upload."
