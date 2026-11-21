@@ -120,6 +120,11 @@ D8Boss_Qualified = SprMiscC   ; $0DE0: 1 while a block rests on the socket
 D8Boss_Lane      = SprMiscE   ; $0EB0: weight lane 0/1, flips every cycle
 D8Boss_Revive    = SprMiscD   ; $0E90: 1 after Link's HP hit 0 (palette reload due)
 
+!D8BOSS_NMI_UPLOAD = 1
+if not(defined("MIDFRAME_NMI_WRAM_DEFINED"))
+  D8Boss_NmiState = $7F5F25
+endif
+
 ; =========================================================
 ; Sprite properties
 
@@ -205,6 +210,7 @@ Sprite_D8Boss_Prep:
   STZ.w D8Boss_Qualified, X
   STZ.w D8Boss_Lane, X
   STZ.w D8Boss_Revive, X
+  LDA.b #$00 : STA.l D8Boss_NmiState
   LDA.w D8Boss_RestTime : STA.w SprTimerA, X ; stage 0 rest
   JSR D8Boss_LoadPalette
   PLB
@@ -315,6 +321,16 @@ D8Boss_Open:
     LDA.w $037A : AND.b #$10 : BNE .no_credit
       JSR D8Boss_ShatterBlock
       INC.w D8Boss_Hits, X
+      ; Pre-stage Break2/Death VBlank NMI uploads during the 32-frame Recoil
+      ; window (which only draws Stage 2/3 hit tiles) so no frame tears.
+      LDA.w D8Boss_Hits, X : CMP.b #!D8Boss_HitsPerStage : BCC .no_prestage
+        LDA.w D8Boss_Stage, X : CMP.b #$01 : BNE +
+          JSR D8Boss_LoadStage3Gfx
+          BRA .no_prestage
+        +
+        CMP.b #!D8Boss_LastStage : BNE .no_prestage
+          JSR D8Boss_LoadDeathGfx
+      .no_prestage
       STZ.w D8Boss_Qualified, X
       STZ.w SprFrame, X
       LDA.b #!D8Boss_RecoilTime : STA.w SprTimerA, X
@@ -636,6 +652,7 @@ endmacro
 D8Boss_LoadGfx:
 {
   PHP
+  PHB : PHK : PLB
   SEP #$30
   LDA.b $A0 : CMP.b #$96 : BNE .done
   LDA.b $A1 : BNE .done
@@ -646,41 +663,59 @@ D8Boss_LoadGfx:
   %D8Boss_DmaObj($5800, D8Boss_Stage1Gfx) ; name table 1, char $80
   %D8Boss_DmaObj($5000, D8Boss_Stage2Gfx) ; name table 1, char $00
   %D8Boss_DmaObj($5600, D8Boss_Row6B1Gfx) ; name table 1, char $60
-  LDX.b #$0F : STX.w $2100
+  LDX.b $13 : STX.w $2100
+  SEP #$20
+  LDA.b #$00 : STA.l D8Boss_NmiState
   .done
+  PLB
   PLP
   RTL
 }
 
-; Break 2, in game: forced blank for one 5 KB DMA (about 30 black lines on
-; one frame), then the brightness from $13 comes back. Called with 8-bit
-; A/X/Y.
+; Break 2, in game: queues Break2+Stage3 tiles ($5600..$5FFF, 5,120 B) across
+; 20 VBlank NMI bursts (256 B/f) so gameplay never hits $2100 = #$80 mid-fight.
+; Fast path uploads directly when $13 already blanks the screen. Called M8/X8.
 D8Boss_LoadStage3Gfx:
 {
-  PHX
-  REP #$20
-  LDX.b #$80 : STX.w $2100
-  LDX.b #$80 : STX.w $2115
-  LDA.w #$1801 : STA.w $4300
-  %D8Boss_DmaObj($5600, D8Boss_Break2Gfx) ; chars $60-$FF
-  LDX.b $13 : STX.w $2100
-  SEP #$20
-  PLX
+  LDA.l D8Boss_NmiState
+  CMP.b #$01 : BEQ .done
+  AND.b #$C0 : CMP.b #$80 : BEQ .done
+  LDA.b $13 : BPL .queue_nmi
+    PHX
+    REP #$20
+    LDX.b #$80 : STX.w $2115
+    LDA.w #$1801 : STA.w $4300
+    %D8Boss_DmaObj($5600, D8Boss_Break2Gfx) ; chars $60-$FF
+    SEP #$20
+    LDA.b #$01 : STA.l D8Boss_NmiState
+    PLX
+    RTS
+  .queue_nmi
+  LDA.b #$80 : STA.l D8Boss_NmiState
+  .done
   RTS
 }
 
-; Death, in game: same as break 2 with one 2.2 KB DMA (about 13 lines).
+; Death, in game: queues Death tiles ($5000..$544F, 2,208 B) across 9 VBlank
+; NMI bursts (8x256 B + 160 B) without mid-fight blanking. Called M8/X8.
 D8Boss_LoadDeathGfx:
 {
-  PHX
-  REP #$20
-  LDX.b #$80 : STX.w $2100
-  LDX.b #$80 : STX.w $2115
-  LDA.w #$1801 : STA.w $4300
-  %D8Boss_DmaObj($5000, D8Boss_DeathGfx) ; chars $00-$44
-  LDX.b $13 : STX.w $2100
-  SEP #$20
-  PLX
+  LDA.l D8Boss_NmiState
+  CMP.b #$02 : BEQ .done
+  AND.b #$C0 : CMP.b #$C0 : BEQ .done
+  LDA.b $13 : BPL .queue_nmi
+    PHX
+    REP #$20
+    LDX.b #$80 : STX.w $2115
+    LDA.w #$1801 : STA.w $4300
+    %D8Boss_DmaObj($5000, D8Boss_DeathGfx) ; chars $00-$44
+    SEP #$20
+    LDA.b #$02 : STA.l D8Boss_NmiState
+    PLX
+    RTS
+  .queue_nmi
+  LDA.b #$C0 : STA.l D8Boss_NmiState
+  .done
   RTS
 }
 
@@ -743,9 +778,11 @@ D8Boss_Break2Gfx:
   incbin d8_boss_stage3.bin
   incbin d8_boss_rowE_b2.bin
 .end
+assert D8Boss_Break2Gfx>>16 == (D8Boss_Break2Gfx_end-1)>>16, "D8Boss_Break2Gfx crossed a 64 KiB ROM bank boundary"
 D8Boss_DeathGfx:
   incbin d8_boss_death.bin
 .end
+assert D8Boss_DeathGfx>>16 == (D8Boss_DeathGfx_end-1)>>16, "D8Boss_DeathGfx crossed a 64 KiB ROM bank boundary"
 incsrc d8_boss_draw.asm
 assert pc() <= $2F0000, "D8 boss tile and table slot left bank $2E"
 pullpc

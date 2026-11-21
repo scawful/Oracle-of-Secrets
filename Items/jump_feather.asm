@@ -82,10 +82,14 @@ assert pc() == $0DA94F
 ; (Note: Items/ocarina.asm pushed Bank $2B before this file, and
 ; Items/book_of_secrets.asm pops it after, so Bank $2B stays untouched.)
 
-if defined("SpecialSoaring_CodeEnd")
+; Guard against SpecialSoaring tail ($5FDB00..SpecialSoaring_CodeEnd) overrunning
+; our Bank $5F slot at $5FE800. Use !SpecialSoaring_Count (Asar defined() only
+; checks !defines, not labels) and verify pc() directly at slot entry.
+if defined("SpecialSoaring_Count")
   assert SpecialSoaring_CodeEnd <= $5FE800, "SpecialSoaring_CodeEnd overruns FeatherFlip Bank $5F slot ($5FE800)"
 endif
 org $5FE800 ; @manifest-org-bank=$5F
+assert pc() == $5FE800, "FeatherFlip Bank $5F slot did not originate at $5FE800"
 FeatherFlip_Bank5FStart:
 
 LinkItem_JumpFeather:

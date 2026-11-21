@@ -133,6 +133,9 @@ namespace Oracle
   if !DISABLE_ITEMS == 0
     %log_section("Items", !LOG_ITEMS)
     incsrc "Items/all_items.asm"
+    if defined("SpecialSoaring_Count") && defined("FEATHER_FLIP_DEFINED")
+      assert SpecialSoaring_CodeEnd <= FeatherFlip_Bank5FStart, "SpecialSoaring_CodeEnd overruns FeatherFlip_Bank5FStart ($5FE800)"
+    endif
   else
     print "*** ITEMS DISABLED ***"
   endif
@@ -181,6 +184,209 @@ namespace Oracle
   endif
 
   ; incsrc "Core/capture.asm"
+
+  if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8BOSS_NMI_UPLOAD")
+    pushpc
+    org $008B25 ; @hook module=Core name=MidframeGuards_NmiDispatch kind=jml target=MidframeGuards_NmiDispatch
+      assert read4($008B25) == $F00AF4AD && read1($008B29) == $26, "Expected LDA $0AF4 : BEQ $008B50 at $008B25"
+      JML MidframeGuards_NmiDispatch
+      NOP
+
+    org $698000 ; @manifest-org-bank=$69
+    MidframeGuards_Bank69Start:
+
+    ; Entry from $008B25 inside NMI_DoUpdates:
+    ;   M=8, X=16, DBR=$00, VMAIN=$80, DMA0=$1801, X=$0040.
+    ; Keep DBR=$00 throughout so direct $21xx/$42xx/$43xx register accesses
+    ; remain valid (Bank $69 does not mirror hardware I/O) and exit with exact
+    ; $008B50 / $008B2A state ($4304=#$7E, X=#$0040, M=8, X=16).
+    MidframeGuards_NmiDispatch:
+    {
+      if defined("GOLDSTAR_NMI_UPLOAD")
+        LDA.l Goldstar_NmiPending : BNE .check_module
+      endif
+      if defined("WOLFOS_NMI_UPLOAD")
+        LDA.l Wolfos_VramState : BMI .check_module
+      endif
+      if defined("D8BOSS_NMI_UPLOAD")
+        LDA.l D8Boss_NmiState : BMI .check_module
+      endif
+    .vanilla_continue
+      LDA.w $0AF4 : BNE .bird
+        JML $008B50
+      .bird
+        JML $008B2A
+
+    .check_module
+      LDA.b $10
+      CMP.b #$07 : BEQ .module_ok
+      CMP.b #$09 : BEQ .module_ok
+      CMP.b #$0B : BNE .vanilla_continue
+    .module_ok
+      if defined("GOLDSTAR_NMI_UPLOAD")
+        LDA.l Goldstar_NmiPending : BEQ .try_wolfos
+          JSR Goldstar_NmiUpload
+          BRA .done_custom_dma
+      endif
+    .try_wolfos
+      if defined("WOLFOS_NMI_UPLOAD")
+        LDA.l Wolfos_VramState : BPL .try_d8boss
+          JSR Wolfos_NmiUpload
+          BCS .done_custom_dma
+      endif
+    .try_d8boss
+      if defined("D8BOSS_NMI_UPLOAD")
+        LDA.l D8Boss_NmiState : BPL .vanilla_continue
+          JSR D8Boss_NmiUpload
+          BCC .vanilla_continue
+      endif
+    .done_custom_dma
+      if defined("NMI_CUSTOM_DMA_WRAM_DEFINED")
+        LDA.b #$01 : STA.l Nmi_CustomDmaUsed
+      endif
+      SEP #$20
+      REP #$10
+      LDA.b #$7E : STA.w $4304
+      LDX.w #$0040
+      BRA .vanilla_continue
+    }
+
+    if defined("GOLDSTAR_NMI_UPLOAD")
+      Goldstar_NmiUpload:
+      {
+        LDA.b #$80 : STA.w $2115
+        LDA.b #GFX_D680>>16 : STA.w $4304
+        REP #$20
+        LDA.w #$1801 : STA.w $4300
+        LDA.w #$41E0 : STA.w $2116
+        LDA.l Goldstar_HandleSrc : STA.w $4302
+        LDA.w #$0020 : STA.w $4305
+        SEP #$20
+        LDA.b #$01 : STA.w $420B
+
+        REP #$20
+        LDA.w #$40E0 : STA.w $2116
+        LDA.w #GFX_D680 : STA.w $4302
+        LDA.w #$0020 : STA.w $4305
+        SEP #$20
+        LDA.b #$01 : STA.w $420B
+
+        LDA.b #$00 : STA.l Goldstar_NmiPending
+        RTS
+      }
+    endif
+
+    if defined("WOLFOS_NMI_UPLOAD")
+      ; Stream ice_wolfos.4bpp (4,096 B) across 16 VBlanks (256 B/f -> VRAM $5800..$5FFF).
+      ; Returns Carry set if DMA executed, Carry clear if area changed and aborted.
+      Wolfos_NmiUpload:
+      {
+        LDA.l Wolfos_LastArea : CMP.b $8A : BNE .abort
+        LDA.l Wolfos_LastInd  : CMP.b $1B : BNE .abort
+
+        REP #$20
+        LDA.l Wolfos_VramState : AND.w #$000F
+        XBA
+        PHA
+        CLC : ADC.w #Wolfos_Art4bpp : STA.w $4302
+        PLA : LSR : CLC : ADC.w #$5800 : STA.w $2116
+        LDA.w #$1801 : STA.w $4300
+        LDA.w #$0100 : STA.w $4305
+        SEP #$20
+        LDA.b #$80 : STA.w $2115
+        LDA.b #Wolfos_Art4bpp>>16 : STA.w $4304
+        LDA.b #$01 : STA.w $420B
+
+        LDA.l Wolfos_VramState : INC A
+        CMP.b #$90 : BCC .more
+          LDA.b #$01
+        .more
+        STA.l Wolfos_VramState
+        SEC
+        RTS
+
+      .abort
+        LDA.b #$00 : STA.l Wolfos_VramState
+        CLC
+        RTS
+      }
+    endif
+
+    if defined("D8BOSS_NMI_UPLOAD")
+      ; Stream Break2 ($80..$93: 20x256B -> $5600..$5FFF) or Death ($C0..$C8:
+      ; 8x256B+160B -> $5000..$544F). Returns Carry set on DMA, clear on room abort.
+      D8Boss_NmiUpload:
+      {
+        LDA.b $1B : BEQ .abort
+        LDA.b $A0 : CMP.b #$96 : BNE .abort
+        LDA.b $A1 : BEQ .in_room
+      .abort
+        LDA.b #$00 : STA.l D8Boss_NmiState
+        CLC
+        RTS
+
+      .in_room
+        LDA.l D8Boss_NmiState : BIT.b #$40 : BNE .death
+
+        ; Break2 + Stage 3 (5,120 B = 20 x 256 B)
+        REP #$20
+        AND.w #$001F
+        XBA
+        PHA
+        CLC : ADC.w #D8Boss_Break2Gfx : STA.w $4302
+        PLA : LSR : CLC : ADC.w #$5600 : STA.w $2116
+        LDA.w #$1801 : STA.w $4300
+        LDA.w #$0100 : STA.w $4305
+        SEP #$20
+        LDA.b #$80 : STA.w $2115
+        LDA.b #D8Boss_Break2Gfx>>16 : STA.w $4304
+        LDA.b #$01 : STA.w $420B
+
+        LDA.l D8Boss_NmiState : INC A
+        CMP.b #$94 : BCC .stage3_more
+          LDA.b #$01
+        .stage3_more
+        STA.l D8Boss_NmiState
+        SEC
+        RTS
+
+      .death
+        ; Death sequence (2,208 B = 8 x 256 B + 160 B -> $5000..$544F)
+        REP #$20
+        AND.w #$000F
+        PHA
+        XBA
+        PHA
+        CLC : ADC.w #D8Boss_DeathGfx : STA.w $4302
+        PLA : LSR : CLC : ADC.w #$5000 : STA.w $2116
+        LDA.w #$1801 : STA.w $4300
+        PLA : CMP.w #$0008 : BCC .full_death_chunk
+          LDA.w #$00A0 : BRA .set_death_size
+        .full_death_chunk
+          LDA.w #$0100
+        .set_death_size
+        STA.w $4305
+        SEP #$20
+        LDA.b #$80 : STA.w $2115
+        LDA.b #D8Boss_DeathGfx>>16 : STA.w $4304
+        LDA.b #$01 : STA.w $420B
+
+        LDA.l D8Boss_NmiState : INC A
+        CMP.b #$C9 : BCC .death_more
+          LDA.b #$02
+        .death_more
+        STA.l D8Boss_NmiState
+        SEC
+        RTS
+
+
+      }
+    endif
+
+    MidframeGuards_Bank69End:
+    assert pc() <= $6A0000, "MidframeGuards Bank $69 NMI streamer overflowed bank $69"
+    pullpc
+  endif
 
   print ""
   print "Finished applying patches"
