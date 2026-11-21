@@ -2,9 +2,10 @@
 ; Yoshi Doll Trading Quest Core Engine (Bank $66)
 ; =========================================================
 ; Mechanical chain state ($7EF43D, steps $00..$0A), HUD/menu
-; icon lookup (Step 1 = preserved Yoshi Doll $14B-$14E;
-; Steps $02..$0A stream 64-byte 2bpp icon tiles into unused
-; HUD BG3 slots $145/$148/$149/$14A at VRAM $7A28 & $7A40),
+; icon lookup (Steps $01..$0A stream 64-byte 2bpp icon tiles
+; into reclaimed unused blank-pendant BG3 slots $104/$105/$114/$115
+; at VRAM $7820 & $78A0 — zero collision with $14B-$14E TreasureChestGFX
+; / BigChestKeyGFX or $149-$14A Epona carrots),
 ; reusable oddball NPC trade helpers, and Option M1 Map & Spoils
 ; Row 21 Col 24 slot renderer + $7E1692 footer helper.
 ;
@@ -371,9 +372,10 @@ MenuMap_DrawFooter_Long:
 ; ---------------------------------------------------------
 ; NMI BG3 CHR uploader hooked at NMI_UploadMenuTilemap tail ($00:8CDE).
 ; Runs replaced SEP #$20 : STZ $0710 first, invalidates cache outside
-; Pause Menu ($10 != #$0E) so Epona carrot CHR ($7A48) stays coherent,
-; and streams 64 bytes for Steps $02..$0A into unused HUD slots:
-;   $145 (16B -> VRAM $7A28), $148-$14A (48B -> VRAM $7A40..$7A57).
+; Pause Menu ($10 != #$0E), and streams 64 bytes for Steps $01..$0A
+; into reclaimed blank-pendant BG3 slots (zero Chest/Carrots overlap):
+;   $104-$105 (32B -> VRAM $7820..$782F)
+;   $114-$115 (32B -> VRAM $78A0..$78AF)
 ; Uses strictly 24-bit .l PPU/DMA access; zero DP clobbers; preserves Y.
 ; In:  M=16, X=8, DBR=$00. Out: M=8, X=8.
 ; ---------------------------------------------------------
@@ -387,7 +389,7 @@ TradingQuest_NmiMenuChr_Long:
 .in_menu
   LDA.l TradingQuestStep
   JSR TradingQuest_ClampStep_Near
-  CMP.b #$02 : BCS .need_dyn
+  BNE .need_dyn
     STA.l TradingQuestChrCache
     RTL
 .need_dyn
@@ -401,22 +403,22 @@ TradingQuest_NmiMenuChr_Long:
   REP #$20
   LDA.w #$1801 : STA.l $004300
   LDA.l TradingQuestChrCache : AND.w #$00FF
-  SEC : SBC.w #$0002 : ASL #6
+  SEC : SBC.w #$0001 : ASL #6
   CLC : ADC.w #TradingQuest_DynIconChr&$FFFF
   TAY
 
-  ; Tile $145 -> VRAM $7A28 (16 bytes)
-  LDA.w #$7A28 : STA.l $002116
+  ; Tiles $104-$105 (TL/TR) -> VRAM $7820 (32 bytes)
+  LDA.w #$7820 : STA.l $002116
   TYA : STA.l $004302
-  LDA.w #$0010 : STA.l $004305
+  LDA.w #$0020 : STA.l $004305
   SEP #$20
   LDA.b #$01 : STA.l $00420B
 
-  ; Tiles $148-$14A -> VRAM $7A40 (48 bytes)
+  ; Tiles $114-$115 (BL/BR) -> VRAM $78A0 (32 bytes)
   REP #$20
-  LDA.w #$7A40 : STA.l $002116
-  TYA : CLC : ADC.w #$0010 : STA.l $004302
-  LDA.w #$0030 : STA.l $004305
+  LDA.w #$78A0 : STA.l $002116
+  TYA : CLC : ADC.w #$0020 : STA.l $004302
+  LDA.w #$0020 : STA.l $004305
   SEP #$20
   LDA.b #$01 : STA.l $00420B
 
@@ -428,23 +430,22 @@ TradingQuest_NmiMenuChr_Long:
 
 ; ---------------------------------------------------------
 ; Data-driven manifest tables (fixed stride; zero map hardcoding).
-; Step $01 uses preserved spr69.bin Yoshi Doll ($14B-$14E, Pal 7); note legacy
-; TreasureChestGFX ($294B-$294E) / BigChestKeyGFX ($354B/$354C) share those
-; tile IDs in Menu/menu_gfx_table.asm:73,78.
-; Steps $02..$0A use dedicated dynamic VRAM targets $145/$148/$149/$14A.
+; All active Steps $01..$0A use dedicated reclaimed blank-pendant
+; dynamic VRAM targets $104/$105/$114/$115 ($7820/$78A0).
+; Preserves $14B-$14E TreasureChestGFX / BigChestKeyGFX untouched.
 ; ---------------------------------------------------------
 TradingQuest_IconTable:
   dw $20F5, $20F5, $20F5, $20F5 ; $00 None (blank)
-  dw $3D4B, $3D4C, $3D4D, $3D4E ; $01 Yoshi Doll ($14B-$14E, Pal 7)
-  dw $2545, $2548, $2549, $254A ; $02 Velvet Cloak (Dyn $145/$148-A, Pal 1 Crimson)
-  dw $2945, $2948, $2949, $294A ; $03 Pocket Watch (Dyn $145/$148-A, Pal 2 Gold/White)
-  dw $2D45, $2D48, $2D49, $2D4A ; $04 Ghost Shroom (Dyn $145/$148-A, Pal 3 Blue/White)
-  dw $2545, $2548, $2549, $254A ; $05 Chateau Brew (Dyn $145/$148-A, Pal 1 Ruby/White)
-  dw $2545, $2548, $2549, $254A ; $06 Secret Diary (Dyn $145/$148-A, Pal 1 Crimson/White)
-  dw $3545, $3548, $3549, $354A ; $07 Lost Melody  (Dyn $145/$148-A, Pal 5 Gold)
-  dw $2945, $2948, $2949, $294A ; $08 Owl Quill    (Dyn $145/$148-A, Pal 2 Tan/White)
-  dw $2945, $2948, $2949, $294A ; $09 Moth Lantern (Dyn $145/$148-A, Pal 2 Bronze/White)
-  dw $3545, $3548, $3549, $354A ; $0A Secrets Seal (Dyn $145/$148-A, Pal 5 Gold)
+  dw $3D04, $3D05, $3D14, $3D15 ; $01 Yoshi Doll (Dyn $104/$105/$114/$115, Pal 7 Green/White)
+  dw $2504, $2505, $2514, $2515 ; $02 Velvet Cloak (Dyn $104/$105/$114/$115, Pal 1 Crimson)
+  dw $2904, $2905, $2914, $2915 ; $03 Pocket Watch (Dyn $104/$105/$114/$115, Pal 2 Gold/White)
+  dw $2D04, $2D05, $2D14, $2D15 ; $04 Ghost Shroom (Dyn $104/$105/$114/$115, Pal 3 Blue/White)
+  dw $2504, $2505, $2514, $2515 ; $05 Chateau Brew (Dyn $104/$105/$114/$115, Pal 1 Ruby/White)
+  dw $2504, $2505, $2514, $2515 ; $06 Secret Diary (Dyn $104/$105/$114/$115, Pal 1 Crimson/White)
+  dw $3504, $3505, $3514, $3515 ; $07 Lost Melody  (Dyn $104/$105/$114/$115, Pal 5 Gold)
+  dw $2904, $2905, $2914, $2915 ; $08 Owl Quill    (Dyn $104/$105/$114/$115, Pal 2 Tan/White)
+  dw $2904, $2905, $2914, $2915 ; $09 Moth Lantern (Dyn $104/$105/$114/$115, Pal 2 Bronze/White)
+  dw $3504, $3505, $3514, $3515 ; $0A Secrets Seal (Dyn $104/$105/$114/$115, Pal 5 Gold)
 assert pc()-TradingQuest_IconTable == (!TradeStep_Max+1)*8, "TradingQuest_IconTable size mismatch"
 
 ; ---------------------------------------------------------
@@ -508,55 +509,60 @@ assert pc()-TradingQuest_NameTable == (!TradeStep_Max+1)*28, "TradingQuest_NameT
 pulltable
 
 ; ---------------------------------------------------------
-; Dynamic 2bpp CHR payloads (64 bytes per step $02..$0A: TL=$145, TR/BL/BR=$148-$14A).
+; Dynamic 2bpp CHR payloads (64 bytes per step $01..$0A: TL=$104, TR=$105, BL=$114, BR=$115).
 ; ---------------------------------------------------------
 TradingQuest_DynIconChr:
+  ; $01 YOSHI DOLL (Authentic 16x16 Link's Awakening DX, Pal 7 Green/White)
+  db $00,$00,$01,$01,$1A,$1B,$3F,$27,$7F,$41,$7F,$40,$7F,$41,$3E,$27 ; TL $104
+  db $00,$00,$80,$80,$50,$F0,$60,$B0,$78,$98,$E8,$18,$70,$90,$70,$B0 ; TR $105
+  db $18,$1F,$05,$06,$0F,$09,$0E,$0B,$04,$07,$03,$02,$04,$07,$07,$07 ; BL $114
+  db $C0,$40,$FC,$74,$F4,$5C,$F4,$6C,$E4,$1C,$C8,$78,$F0,$30,$E0,$E0 ; BR $115
   ; $02 VELVET CLOAK (Pal 1)
-  db $00,$07,$06,$09,$0C,$03,$1D,$02,$1E,$01,$3F,$00,$3F,$02,$3F,$04 ; TL $145
-  db $00,$E0,$60,$90,$30,$C0,$B8,$40,$78,$80,$FC,$00,$FC,$40,$FC,$20 ; TR $148
-  db $7F,$08,$7E,$09,$7F,$00,$7F,$04,$7F,$08,$0F,$38,$07,$3C,$00,$18 ; BL $149
-  db $FE,$10,$7E,$90,$FE,$00,$FE,$20,$FE,$10,$F0,$1C,$E0,$3C,$00,$18 ; BR $14A
+  db $00,$07,$06,$09,$0C,$03,$1D,$02,$1E,$01,$3F,$00,$3F,$02,$3F,$04 ; TL $104
+  db $00,$E0,$60,$90,$30,$C0,$B8,$40,$78,$80,$FC,$00,$FC,$40,$FC,$20 ; TR $105
+  db $7F,$08,$7E,$09,$7F,$00,$7F,$04,$7F,$08,$0F,$38,$07,$3C,$00,$18 ; BL $114
+  db $FE,$10,$7E,$90,$FE,$00,$FE,$20,$FE,$10,$F0,$1C,$E0,$3C,$00,$18 ; BR $115
   ; $03 POCKET WATCH (Pal 2)
-  db $03,$00,$04,$00,$03,$00,$02,$01,$0F,$00,$18,$07,$31,$0F,$21,$1F ; TL $145
-  db $C0,$00,$20,$00,$C0,$00,$40,$80,$F0,$00,$18,$E0,$8C,$F0,$84,$F8 ; TR $148
-  db $21,$1F,$20,$1F,$20,$1F,$30,$0F,$18,$07,$0F,$00,$03,$00,$00,$00 ; BL $149
-  db $E4,$F8,$64,$F8,$04,$F8,$0C,$F0,$18,$E0,$F0,$00,$C0,$00,$00,$00 ; BR $14A
+  db $03,$00,$04,$00,$03,$00,$02,$01,$0F,$00,$18,$07,$31,$0F,$21,$1F ; TL $104
+  db $C0,$00,$20,$00,$C0,$00,$40,$80,$F0,$00,$18,$E0,$8C,$F0,$84,$F8 ; TR $105
+  db $21,$1F,$20,$1F,$20,$1F,$30,$0F,$18,$07,$0F,$00,$03,$00,$00,$00 ; BL $114
+  db $E4,$F8,$64,$F8,$04,$F8,$0C,$F0,$18,$E0,$F0,$00,$C0,$00,$00,$00 ; BR $115
   ; $04 GHOST SHROOM (Pal 3)
-  db $00,$07,$03,$1C,$0E,$31,$32,$4D,$21,$5E,$61,$1E,$73,$0C,$3F,$00 ; TL $145
-  db $00,$E0,$C0,$38,$70,$8C,$4C,$B2,$84,$7A,$86,$78,$CE,$30,$FC,$00 ; TR $148
-  db $18,$1F,$00,$07,$01,$06,$01,$06,$00,$07,$00,$0F,$08,$07,$07,$00 ; BL $149
-  db $18,$F8,$00,$E0,$80,$60,$80,$60,$00,$E0,$00,$F0,$10,$E0,$E0,$00 ; BR $14A
+  db $00,$07,$03,$1C,$0E,$31,$32,$4D,$21,$5E,$61,$1E,$73,$0C,$3F,$00 ; TL $104
+  db $00,$E0,$C0,$38,$70,$8C,$4C,$B2,$84,$7A,$86,$78,$CE,$30,$FC,$00 ; TR $105
+  db $18,$1F,$00,$07,$01,$06,$01,$06,$00,$07,$00,$0F,$08,$07,$07,$00 ; BL $114
+  db $18,$F8,$00,$E0,$80,$60,$80,$60,$00,$E0,$00,$F0,$10,$E0,$E0,$00 ; BR $115
   ; $05 CHATEAU BREW (Pal 1)
-  db $00,$03,$01,$02,$00,$03,$03,$00,$02,$01,$06,$01,$0C,$03,$19,$06 ; TL $145
-  db $00,$C0,$80,$40,$00,$C0,$C0,$00,$C0,$00,$E0,$00,$F0,$00,$F8,$00 ; TR $148
-  db $1B,$04,$1E,$01,$1C,$03,$1C,$03,$1E,$01,$1F,$00,$0F,$00,$07,$00 ; BL $149
-  db $F8,$00,$18,$E0,$C8,$30,$C8,$30,$18,$E0,$F8,$00,$F0,$00,$E0,$00 ; BR $14A
+  db $00,$03,$01,$02,$00,$03,$03,$00,$02,$01,$06,$01,$0C,$03,$19,$06 ; TL $104
+  db $00,$C0,$80,$40,$00,$C0,$C0,$00,$C0,$00,$E0,$00,$F0,$00,$F8,$00 ; TR $105
+  db $1B,$04,$1E,$01,$1C,$03,$1C,$03,$1E,$01,$1F,$00,$0F,$00,$07,$00 ; BL $114
+  db $F8,$00,$18,$E0,$C8,$30,$C8,$30,$18,$E0,$F8,$00,$F0,$00,$E0,$00 ; BR $115
   ; $06 SECRET DIARY (Pal 1)
-  db $00,$00,$00,$0F,$0F,$10,$1E,$21,$1C,$23,$1C,$23,$1E,$21,$1F,$20 ; TL $145
-  db $00,$00,$00,$F8,$F8,$04,$3C,$C2,$1C,$E2,$9C,$62,$3C,$C2,$FC,$02 ; TR $148
-  db $1C,$23,$1F,$20,$1F,$20,$00,$3F,$1F,$20,$00,$1F,$00,$06,$00,$04 ; BL $149
-  db $1C,$E2,$FC,$02,$FC,$02,$00,$FE,$F8,$04,$00,$F8,$00,$00,$00,$00 ; BR $14A
+  db $00,$00,$00,$0F,$0F,$10,$1E,$21,$1C,$23,$1C,$23,$1E,$21,$1F,$20 ; TL $104
+  db $00,$00,$00,$F8,$F8,$04,$3C,$C2,$1C,$E2,$9C,$62,$3C,$C2,$FC,$02 ; TR $105
+  db $1C,$23,$1F,$20,$1F,$20,$00,$3F,$1F,$20,$00,$1F,$00,$06,$00,$04 ; BL $114
+  db $1C,$E2,$FC,$02,$FC,$02,$00,$FE,$F8,$04,$00,$F8,$00,$00,$00,$00 ; BR $115
   ; $07 LOST MELODY (Pal 5)
-  db $00,$00,$00,$03,$00,$07,$01,$06,$00,$06,$00,$06,$00,$06,$00,$06 ; TL $145
-  db $00,$00,$00,$FC,$00,$FC,$F0,$0C,$00,$0C,$00,$0C,$00,$0C,$00,$0C ; TR $148
-  db $00,$1E,$00,$3E,$08,$76,$18,$66,$3C,$00,$00,$00,$00,$20,$00,$00 ; BL $149
-  db $00,$3C,$00,$7C,$10,$EC,$30,$CC,$78,$00,$00,$00,$00,$08,$00,$00 ; BR $14A
+  db $00,$00,$00,$03,$00,$07,$01,$06,$00,$06,$00,$06,$00,$06,$00,$06 ; TL $104
+  db $00,$00,$00,$FC,$00,$FC,$F0,$0C,$00,$0C,$00,$0C,$00,$0C,$00,$0C ; TR $105
+  db $00,$1E,$00,$3E,$08,$76,$18,$66,$3C,$00,$00,$00,$00,$20,$00,$00 ; BL $114
+  db $00,$3C,$00,$7C,$10,$EC,$30,$CC,$78,$00,$00,$00,$00,$08,$00,$00 ; BR $115
   ; $08 OWL QUILL (Pal 2)
-  db $00,$00,$00,$00,$00,$00,$00,$00,$00,$01,$00,$03,$01,$06,$02,$0D ; TL $145
-  db $00,$1E,$00,$3E,$08,$76,$10,$EC,$20,$D8,$40,$B0,$00,$E0,$00,$C0 ; TR $148
-  db $04,$1B,$19,$06,$32,$0C,$34,$08,$70,$00,$40,$20,$00,$80,$00,$00 ; BL $149
-  db $80,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00 ; BR $14A
+  db $00,$00,$00,$00,$00,$00,$00,$00,$00,$01,$00,$03,$01,$06,$02,$0D ; TL $104
+  db $00,$1E,$00,$3E,$08,$76,$10,$EC,$20,$D8,$40,$B0,$00,$E0,$00,$C0 ; TR $105
+  db $04,$1B,$19,$06,$32,$0C,$34,$08,$70,$00,$40,$20,$00,$80,$00,$00 ; BL $114
+  db $80,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00 ; BR $115
   ; $09 MOTH LANTERN (Pal 2)
-  db $03,$00,$04,$00,$0F,$00,$1C,$03,$10,$03,$32,$07,$20,$07,$20,$07 ; TL $145
-  db $C0,$00,$20,$00,$F0,$00,$38,$C0,$08,$C0,$4C,$E0,$04,$E0,$04,$E0 ; TR $148
-  db $22,$07,$30,$03,$12,$01,$1F,$00,$0F,$00,$18,$07,$0F,$00,$00,$00 ; BL $149
-  db $44,$E0,$0C,$C0,$48,$80,$F8,$00,$F0,$00,$18,$E0,$F0,$00,$00,$00 ; BR $14A
+  db $03,$00,$04,$00,$0F,$00,$1C,$03,$10,$03,$32,$07,$20,$07,$20,$07 ; TL $104
+  db $C0,$00,$20,$00,$F0,$00,$38,$C0,$08,$C0,$4C,$E0,$04,$E0,$04,$E0 ; TR $105
+  db $22,$07,$30,$03,$12,$01,$1F,$00,$0F,$00,$18,$07,$0F,$00,$00,$00 ; BL $114
+  db $44,$E0,$0C,$C0,$48,$80,$F8,$00,$F0,$00,$18,$E0,$F0,$00,$00,$00 ; BR $115
   ; $0A SECRETS SEAL (Pal 5)
-  db $00,$07,$07,$18,$1E,$21,$1C,$23,$3D,$42,$39,$46,$30,$4C,$20,$5E ; TL $145
-  db $00,$E0,$E0,$18,$78,$84,$38,$C4,$BC,$42,$9C,$62,$0C,$32,$04,$7A ; TR $148
-  db $2C,$52,$00,$3E,$1F,$20,$0E,$11,$03,$0C,$00,$07,$02,$01,$00,$00 ; BL $149
-  db $34,$4A,$00,$7C,$F8,$04,$70,$88,$C0,$30,$00,$E0,$40,$80,$00,$00 ; BR $14A
-assert pc()-TradingQuest_DynIconChr == (!TradeStep_Max-1)*64, "TradingQuest_DynIconChr size mismatch"
+  db $00,$07,$07,$18,$1E,$21,$1C,$23,$3D,$42,$39,$46,$30,$4C,$20,$5E ; TL $104
+  db $00,$E0,$E0,$18,$78,$84,$38,$C4,$BC,$42,$9C,$62,$0C,$32,$04,$7A ; TR $105
+  db $2C,$52,$00,$3E,$1F,$20,$0E,$11,$03,$0C,$00,$07,$02,$01,$00,$00 ; BL $114
+  db $34,$4A,$00,$7C,$F8,$04,$70,$88,$C0,$30,$00,$E0,$40,$80,$00,$00 ; BR $115
+assert pc()-TradingQuest_DynIconChr == (!TradeStep_Max)*64, "TradingQuest_DynIconChr size mismatch"
 
 TradingQuest_BankEnd:
 print "Bank66 TradingQuest End: ", pc, " (", dec($670000-pc()), " bytes free)"

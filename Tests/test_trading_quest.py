@@ -14,8 +14,9 @@ Covers:
      - Full step chain transitions $00 -> $01 -> ... -> $0A (!TradeStep_SecretsSeal)
      - Bounds clamping & out-of-range garbage ($0B, $7F, $80, $FF) sanitization
      - TradingQuest_CanTrade_Long, TradingQuest_TryTrade_Long, TradingQuest_CheckNpcStage_Long
-     - TradingQuest_GetIconTiles_Long for steps 0..10 + out-of-range (including
-       preserved Yoshi Doll $14B-$14E on Step 1 -> $3D4B,$3D4C,$3D4D,$3D4E)
+     - TradingQuest_GetIconTiles_Long for steps 0..10 + out-of-range (Steps $01..$0A
+       stream dynamic 2bpp CHR into reclaimed blank-pendant tiles $104/$105/$114/$115
+       at VRAM $7820/$78A0 — zero collision with $14B-$14E Chest/Key or $149-$14A carrots)
      - Upper-bank DBR safety (cpu.db = 0x66, 0x2D, 0x00) with zero non-WRAM writes
      - 5-page SRAM save/checksum/reset/reload persistence
      - Full MenuMapTravel_Draw + TradingQuest_DrawMenuSlot_Long integration on
@@ -48,16 +49,16 @@ TRADE_STEP_MAX = 0x0A
 
 EXPECTED_STEPS: list[tuple[int, str, str, tuple[int, int, int, int]]] = [
     (0x00, "!TradeStep_None", "", (0x20F5, 0x20F5, 0x20F5, 0x20F5)),
-    (0x01, "!TradeStep_YoshiDoll", "YOSHI DOLL", (0x3D4B, 0x3D4C, 0x3D4D, 0x3D4E)),
-    (0x02, "!TradeStep_VelvetCloak", "VELVET CLOAK", (0x2545, 0x2548, 0x2549, 0x254A)),
-    (0x03, "!TradeStep_PocketWatch", "POCKET WATCH", (0x2945, 0x2948, 0x2949, 0x294A)),
-    (0x04, "!TradeStep_GhostShroom", "GHOST SHROOM", (0x2D45, 0x2D48, 0x2D49, 0x2D4A)),
-    (0x05, "!TradeStep_ChateauBrew", "CHATEAU BREW", (0x2545, 0x2548, 0x2549, 0x254A)),
-    (0x06, "!TradeStep_SecretDiary", "SECRET DIARY", (0x2545, 0x2548, 0x2549, 0x254A)),
-    (0x07, "!TradeStep_LostMelody", "LOST MELODY", (0x3545, 0x3548, 0x3549, 0x354A)),
-    (0x08, "!TradeStep_OwlQuill", "OWL QUILL", (0x2945, 0x2948, 0x2949, 0x294A)),
-    (0x09, "!TradeStep_MothLantern", "MOTH LANTERN", (0x2945, 0x2948, 0x2949, 0x294A)),
-    (0x0A, "!TradeStep_SecretsSeal", "SECRETS SEAL", (0x3545, 0x3548, 0x3549, 0x354A)),
+    (0x01, "!TradeStep_YoshiDoll", "YOSHI DOLL", (0x3D04, 0x3D05, 0x3D14, 0x3D15)),
+    (0x02, "!TradeStep_VelvetCloak", "VELVET CLOAK", (0x2504, 0x2505, 0x2514, 0x2515)),
+    (0x03, "!TradeStep_PocketWatch", "POCKET WATCH", (0x2904, 0x2905, 0x2914, 0x2915)),
+    (0x04, "!TradeStep_GhostShroom", "GHOST SHROOM", (0x2D04, 0x2D05, 0x2D14, 0x2D15)),
+    (0x05, "!TradeStep_ChateauBrew", "CHATEAU BREW", (0x2504, 0x2505, 0x2514, 0x2515)),
+    (0x06, "!TradeStep_SecretDiary", "SECRET DIARY", (0x2504, 0x2505, 0x2514, 0x2515)),
+    (0x07, "!TradeStep_LostMelody", "LOST MELODY", (0x3504, 0x3505, 0x3514, 0x3515)),
+    (0x08, "!TradeStep_OwlQuill", "OWL QUILL", (0x2904, 0x2905, 0x2914, 0x2915)),
+    (0x09, "!TradeStep_MothLantern", "MOTH LANTERN", (0x2904, 0x2905, 0x2914, 0x2915)),
+    (0x0A, "!TradeStep_SecretsSeal", "SECRETS SEAL", (0x3504, 0x3505, 0x3514, 0x3515)),
 ]
 
 
@@ -673,20 +674,23 @@ class TradingQuestTest(unittest.TestCase):
                 for w in got:
                     self.assertTrue(w & 0x2000, f"Missing BG3 priority on {w:#06x}")
                     self.assertLess(w & 0x03FF, 0x180, f"Tile {w:#06x} outside HUD sheets")
-                if step >= 2:
-                    self.assertEqual([w & 0x03FF for w in got], [0x145, 0x148, 0x149, 0x14A])
+                tile_ids = [w & 0x03FF for w in got]
+                self.assertEqual(tile_ids, [0x104, 0x105, 0x114, 0x115])
+                self.assertTrue(set(tile_ids).isdisjoint({0x149, 0x14A, 0x14B, 0x14C, 0x14D, 0x14E}))
 
-        # Explicitly verify Step 1 Yoshi Doll preserved tiles $14B-$14E
+        # Verify Step 1 Yoshi Doll uses Pal 7 green ($3D04/$3D05/$3D14/$3D15)
         self.cpu.call("TradingQuest_GetIconTiles_Long", a=1, db=0x66)
-        yoshi_tile_ids = [self.cpu.r16(0x7E0000 + i * 2) & 0x03FF for i in range(4)]
-        self.assertEqual(yoshi_tile_ids, [0x14B, 0x14C, 0x14D, 0x14E])
+        self.assertEqual(
+            [self.cpu.r16(0x7E0000 + i * 2) for i in range(4)],
+            [0x3D04, 0x3D05, 0x3D14, 0x3D15],
+        )
 
-        # Verify every dynamic step $02..$0A has a distinct, non-empty 64-byte CHR payload
+        # Verify every active step $01..$0A has a distinct, non-empty 64-byte CHR payload
         chr_base = self.labels["TradingQuest_DynIconChr"]
         chr_pc = ((chr_base >> 16) & 0x7F) * 0x8000 + (chr_base & 0x7FFF)
         seen_chr = set()
-        for step in range(2, TRADE_STEP_MAX + 1):
-            payload = self.rom[chr_pc + (step - 2) * 64 : chr_pc + (step - 1) * 64]
+        for step in range(1, TRADE_STEP_MAX + 1):
+            payload = self.rom[chr_pc + (step - 1) * 64 : chr_pc + step * 64]
             self.assertEqual(len(payload), 64)
             self.assertTrue(any(payload), f"Step {step} dynamic CHR payload is empty")
             self.assertNotIn(payload, seen_chr, f"Duplicate dynamic CHR payload at step {step}")
@@ -715,28 +719,27 @@ class TradingQuestTest(unittest.TestCase):
         self.assertEqual(self.cpu.r8(WRAM_TRADE_CHR_CACHE), 0xFF)
         self.assertEqual(self.cpu.dma_log, [])
 
-        # 2. Inside menu ($10 == $0E), Steps $00 and $01: zero DMAs ($14B-$14E is static)
+        # 2. Inside menu ($10 == $0E), Step $00: zero DMAs, caches $00
         self.cpu.w8(0x7E0010, 0x0E)
-        for step in (0x00, 0x01):
-            self.cpu.w8(SRAM_TRADING_STEP, step)
-            self.cpu.call("TradingQuest_NmiMenuChr_Long", db=0x00, m8=False, x8=True)
-            self.assertEqual(self.cpu.r8(WRAM_TRADE_CHR_CACHE), step)
-            self.assertEqual(self.cpu.dma_log, [])
+        self.cpu.w8(SRAM_TRADING_STEP, 0x00)
+        self.cpu.call("TradingQuest_NmiMenuChr_Long", db=0x00, m8=False, x8=True)
+        self.assertEqual(self.cpu.r8(WRAM_TRADE_CHR_CACHE), 0x00)
+        self.assertEqual(self.cpu.dma_log, [])
 
-        # 3. Steps $02..$0A inside menu: DMA0 streams 16B to $7A28 ($145) + 48B to $7A40 ($148-$14A)
-        for step in range(2, TRADE_STEP_MAX + 1):
+        # 3. Steps $01..$0A inside menu: DMA0 streams 32B to $7820 ($104-$105) + 32B to $78A0 ($114-$115)
+        for step in range(1, TRADE_STEP_MAX + 1):
             self.cpu.dma_log.clear()
             self.cpu.w8(SRAM_TRADING_STEP, step)
             self.cpu.call("TradingQuest_NmiMenuChr_Long", db=0x00, m8=False, x8=True)
             self.assertEqual(len(self.cpu.dma_log), 2)
-            self.assertEqual((self.cpu.dma_log[0][0], self.cpu.dma_log[0][2]), (0x7A28, 16))
-            self.assertEqual((self.cpu.dma_log[1][0], self.cpu.dma_log[1][2]), (0x7A40, 48))
+            self.assertEqual((self.cpu.dma_log[0][0], self.cpu.dma_log[0][2]), (0x7820, 32))
+            self.assertEqual((self.cpu.dma_log[1][0], self.cpu.dma_log[1][2]), (0x78A0, 32))
             self.assertEqual(self.cpu.r8(WRAM_TRADE_CHR_CACHE), step)
 
-            expected_payload = self.rom[chr_pc + (step - 2) * 64 : chr_pc + (step - 1) * 64]
+            expected_payload = self.rom[chr_pc + (step - 1) * 64 : chr_pc + step * 64]
             got_payload = (
-                bytes(self.cpu.vram[0x7A28 * 2 : 0x7A28 * 2 + 16])
-                + bytes(self.cpu.vram[0x7A40 * 2 : 0x7A40 * 2 + 48])
+                bytes(self.cpu.vram[0x7820 * 2 : 0x7820 * 2 + 32])
+                + bytes(self.cpu.vram[0x78A0 * 2 : 0x78A0 * 2 + 32])
             )
             self.assertEqual(got_payload, expected_payload, f"VRAM CHR mismatch at step {step}")
 
