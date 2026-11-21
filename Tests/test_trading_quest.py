@@ -41,6 +41,7 @@ if str(TESTS_DIR) not in sys.path:
 from d4_compiled_fight_check import Cpu  # noqa: E402
 
 SRAM_TRADING_STEP = 0x7EF43D
+WRAM_TRADE_CHR_CACHE = 0x7EC87C
 PANEL_BLANK = 0x3417
 SPACE_TILE = 0x20F5
 TRADE_STEP_MAX = 0x0A
@@ -48,15 +49,15 @@ TRADE_STEP_MAX = 0x0A
 EXPECTED_STEPS: list[tuple[int, str, str, tuple[int, int, int, int]]] = [
     (0x00, "!TradeStep_None", "", (0x20F5, 0x20F5, 0x20F5, 0x20F5)),
     (0x01, "!TradeStep_YoshiDoll", "YOSHI DOLL", (0x3D4B, 0x3D4C, 0x3D4D, 0x3D4E)),
-    (0x02, "!TradeStep_VelvetCloak", "VELVET CLOAK", (0x2468, 0x6468, 0x2478, 0x6478)),
-    (0x03, "!TradeStep_PocketWatch", "POCKET WATCH", (0x3462, 0x3463, 0x3472, 0x3473)),
-    (0x04, "!TradeStep_GhostShroom", "GHOST SHROOM", (0x2C44, 0x2C45, 0x2C46, 0x2C47)),
-    (0x05, "!TradeStep_ChateauBrew", "CHATEAU BREW", (0x2437, 0x2438, 0x24FB, 0x24FC)),
-    (0x06, "!TradeStep_SecretDiary", "SECRET DIARY", (0x24A5, 0x24A6, 0x24D8, 0x24D9)),
-    (0x07, "!TradeStep_LostMelody", "LOST MELODY", (0x34AA, 0x346B, 0x347A, 0x346A)),
-    (0x08, "!TradeStep_OwlQuill", "OWL QUILL", (0x3440, 0x3441, 0x3442, 0x3443)),
-    (0x09, "!TradeStep_MothLantern", "MOTH LANTERN", (0x28BC, 0x28BD, 0x28CC, 0x28CD)),
-    (0x0A, "!TradeStep_SecretsSeal", "SECRETS SEAL", (0x3502, 0x3503, 0x3512, 0x3513)),
+    (0x02, "!TradeStep_VelvetCloak", "VELVET CLOAK", (0x2545, 0x2548, 0x2549, 0x254A)),
+    (0x03, "!TradeStep_PocketWatch", "POCKET WATCH", (0x2945, 0x2948, 0x2949, 0x294A)),
+    (0x04, "!TradeStep_GhostShroom", "GHOST SHROOM", (0x2D45, 0x2D48, 0x2D49, 0x2D4A)),
+    (0x05, "!TradeStep_ChateauBrew", "CHATEAU BREW", (0x2545, 0x2548, 0x2549, 0x254A)),
+    (0x06, "!TradeStep_SecretDiary", "SECRET DIARY", (0x2545, 0x2548, 0x2549, 0x254A)),
+    (0x07, "!TradeStep_LostMelody", "LOST MELODY", (0x3545, 0x3548, 0x3549, 0x354A)),
+    (0x08, "!TradeStep_OwlQuill", "OWL QUILL", (0x2945, 0x2948, 0x2949, 0x294A)),
+    (0x09, "!TradeStep_MothLantern", "MOTH LANTERN", (0x2945, 0x2948, 0x2949, 0x294A)),
+    (0x0A, "!TradeStep_SecretsSeal", "SECRETS SEAL", (0x3545, 0x3548, 0x3549, 0x354A)),
 ]
 
 
@@ -171,6 +172,9 @@ def assemble_trading_fixture() -> tuple[bytes, dict[str, int], dict[str, list[in
     map_area_name_block = extract_block(menu_map_travel, "MenuMapTravel_AreaName")
     resolve_name_block = extract_block(menu_v5_ext, "MenuMap_ResolveAreaNamePtr_Near")
     draw_area_right_block = extract_block(menu_v5_ext, "MenuMap_DrawAreaNameRight_Long")
+    cell_owned_block = extract_block(menu_v5_ext, "MenuMap_CellOwned_Long")
+    map_move_block = extract_block(menu_v5_ext, "MenuMap_Move_Long")
+    draw_top_footer_block = extract_block(menu_v5_ext, "MenuMap_DrawTopFooter_Long")
 
     with tempfile.TemporaryDirectory(prefix="oos-trade-asm-") as tmp:
         td = Path(tmp)
@@ -187,6 +191,8 @@ def assemble_trading_fixture() -> tuple[bytes, dict[str, int], dict[str, list[in
 function menu_offset(y,x) = (y*64)+(x*2)
 
 incsrc "{ROOT / 'Core' / 'sram.asm'}"
+!TRADING_QUEST_CHR_CACHE_DEFINED = 1
+TradingQuestChrCache = $7EC87C
 
 org $2D8000
 menu_frame:
@@ -196,7 +202,29 @@ Menu_DrawBigKey:
   RTS
 Menu_DrawBigChestKey:
   RTS
+Menu_OracleTreasureOwned_Long:
+  SEP #$30
+  STZ.b $02 : STZ.b $03
+  RTL
+Menu_Quest_Number3_Long:
+  SEP #$30
+  RTL
+Menu_Equipment_CountLow:
+  db $8B,$8D,$8F,$91,$93,$95
+Menu_Equipment_SupplyNames:
+  dw $2551,$2550,$255D,$2550,$255D,$2550,$20F5,$20F5,$20F5,$20F5,$20F5,$20F5,$20F5,$20F5
+  dw $255F,$2558,$255D,$2554,$2550,$255F,$255F,$255B,$2554,$20F5,$20F5,$20F5,$20F5,$20F5
+  dw $2561,$255E,$2552,$255A,$20F5,$255C,$2554,$2550,$2563,$20F5,$20F5,$20F5,$20F5,$20F5
+  dw $2562,$2554,$2550,$2562,$2557,$2554,$255B,$255B,$20F5,$20F5,$20F5,$20F5,$20F5,$20F5
+  dw $2557,$255E,$255D,$2554,$2568,$2552,$255E,$255C,$2551,$20F5,$20F5,$20F5,$20F5,$20F5
+  dw $2553,$2554,$255A,$2564,$20F5,$2562,$2563,$2558,$2552,$255A,$20F5,$20F5,$20F5,$20F5
 MenuFlow_MapDraw:
+  SEP #$30
+  LDA.w $020B : JSL MenuMap_CellOwned_Long : BCS +
+  LDA.b #$00 : STA.w $020B
++
+  STA.b $02
+  JSL MenuMap_DrawFooter_Long
   RTL
 
 ; Map names & MenuMapTravel title in Bank $2D use the menu character table from menu_text.asm
@@ -236,6 +264,9 @@ pulltable
 org $548800
 {resolve_name_block}
 {draw_area_right_block}
+{cell_owned_block}
+{map_move_block}
+{draw_top_footer_block}
 ; SpecialOverworldLocationNameIndex & Names referenced by MenuMap_ResolveAreaNamePtr_Near
 SpecialOverworldLocationNameIndex:
   fillbyte $00 : fill 64
@@ -270,6 +301,10 @@ class TradeCpu:
         self.rom = rom
         self.labels = labels
         self.ram = bytearray(0x20000)
+        self.vram = bytearray(0x10000)
+        self.io_regs: dict[int, int] = {}
+        self.dma_log: list[tuple[int, int, int]] = []
+        self.allow_dma = False
         self.bad_writes: list[tuple[int, int]] = []
         self.read_cb = C.CFUNCTYPE(C.c_uint8, C.c_void_p, C.c_uint32)(lambda _, a: self.read(a))
         self.write_cb = C.CFUNCTYPE(None, C.c_void_p, C.c_uint32, C.c_uint8)(lambda _, a, v: self.write(a, v))
@@ -294,6 +329,10 @@ class TradeCpu:
 
     def reset_ram(self) -> None:
         self.ram[:] = bytes(len(self.ram))
+        self.vram[:] = bytes(len(self.vram))
+        self.io_regs.clear()
+        self.dma_log.clear()
+        self.allow_dma = False
         self.bad_writes.clear()
 
     def close(self) -> None:
@@ -319,12 +358,37 @@ class TradeCpu:
             return self.rom[pc] if pc < len(self.rom) else 0
         return 0
 
+    def _run_dma0(self) -> None:
+        vmadd = self.io_regs.get(0x2116, 0) | (self.io_regs.get(0x2117, 0) << 8)
+        dmap = self.io_regs.get(0x4300, 0)
+        bbad = self.io_regs.get(0x4301, 0)
+        src_lo = self.io_regs.get(0x4302, 0)
+        src_hi = self.io_regs.get(0x4303, 0)
+        src_bnk = self.io_regs.get(0x4304, 0)
+        size = self.io_regs.get(0x4305, 0) | (self.io_regs.get(0x4306, 0) << 8)
+        assert self.io_regs.get(0x2115, 0) == 0x80, "Unexpected VMAIN"
+        assert dmap == 0x01 and bbad == 0x18, f"Expected word DMA0->VRAM ($1801), got {dmap:#x}/{bbad:#x}"
+        src_addr = (src_bnk << 16) | (src_hi << 8) | src_lo
+        self.dma_log.append((vmadd, src_addr, size))
+        vram_byte = (vmadd * 2) & 0xFFFF
+        for i in range(size):
+            self.vram[(vram_byte + i) & 0xFFFF] = self.read(src_addr + i)
+
     def write(self, addr: int, val: int) -> None:
         off = self.ram_offset(addr)
-        if off is None:
-            self.bad_writes.append((addr, val & 0xFF))
+        if off is not None:
+            self.ram[off] = val & 0xFF
             return
-        self.ram[off] = val & 0xFF
+        bank = (addr >> 16) & 0xFF
+        lo = addr & 0xFFFF
+        if self.allow_dma and (bank & 0x7F) < 0x40 and lo in (
+            0x2115, 0x2116, 0x2117, 0x4300, 0x4301, 0x4302, 0x4303, 0x4304, 0x4305, 0x4306, 0x420B
+        ):
+            self.io_regs[lo] = val & 0xFF
+            if lo == 0x420B and (val & 0x01):
+                self._run_dma0()
+            return
+        self.bad_writes.append((addr, val & 0xFF))
 
     def r8(self, addr: int) -> int:
         return self.read(addr)
@@ -462,6 +526,7 @@ class TradingQuestTest(unittest.TestCase):
         self.assertEqual(tq_banks, [0x66], f"Expected strictly Bank $66 emissions, got {tq_banks}")
         for sym in (
             "TradingQuest_GetStep_Long",
+            "TradingQuest_IsActive_Long",
             "TradingQuest_Start_Long",
             "TradingQuest_CanTrade_Long",
             "TradingQuest_Advance_Long",
@@ -469,9 +534,17 @@ class TradingQuestTest(unittest.TestCase):
             "TradingQuest_CheckNpcStage_Long",
             "TradingQuest_GetIconTiles_Long",
             "TradingQuest_DrawMenuSlot_Long",
+            "TradingQuest_DrawFooter_Long",
+            "TradingQuest_NmiMenuChr_Long",
+            "TradingQuest_DynIconChr",
         ):
             self.assertIn(sym, self.labels)
             self.assertEqual(self.labels[sym] >> 16, 0x66, f"{sym} not in Bank $66")
+
+        # Bank $00 NMI hook lives cleanly in Menu/menu_hud.asm (5 bytes at $00:8CDE)
+        hud_txt = (ROOT / "Menu" / "menu_hud.asm").read_text(encoding="utf-8")
+        self.assertIn("org $008CDE", hud_txt)
+        self.assertIn("JSL TradingQuest_NmiMenuChr_Long : NOP", hud_txt)
 
         # End label <= $670000
         self.assertLessEqual(self.labels["TradingQuest_BankEnd"], 0x670000)
@@ -582,7 +655,6 @@ class TradingQuestTest(unittest.TestCase):
 
     def test_icon_lookup_yoshi_doll_and_all_steps(self) -> None:
         self.cpu.reset_ram()
-        seen_icons = set()
         for step, _, _, expected_words in EXPECTED_STEPS:
             a, c, _ = self.cpu.call("TradingQuest_GetIconTiles_Long", a=step, x=0x5A, y=0x3C, db=0x66)
             self.assertEqual((self.cpu.cpu.x & 0xFF, self.cpu.cpu.y & 0xFF), (0x5A, 0x3C))
@@ -597,17 +669,28 @@ class TradingQuestTest(unittest.TestCase):
                 self.assertEqual((a, c), (0x00, False))
             else:
                 self.assertEqual((a, c), (step, True))
-                self.assertNotIn(got, seen_icons, f"Duplicate icon signature at step {step}")
-                seen_icons.add(got)
                 # Every tile ID must fit HUD sheets $6A/$6B/$69 ($000..$17F) with BG3 priority bit ($2000)
                 for w in got:
                     self.assertTrue(w & 0x2000, f"Missing BG3 priority on {w:#06x}")
                     self.assertLess(w & 0x03FF, 0x180, f"Tile {w:#06x} outside HUD sheets")
+                if step >= 2:
+                    self.assertEqual([w & 0x03FF for w in got], [0x145, 0x148, 0x149, 0x14A])
 
         # Explicitly verify Step 1 Yoshi Doll preserved tiles $14B-$14E
         self.cpu.call("TradingQuest_GetIconTiles_Long", a=1, db=0x66)
         yoshi_tile_ids = [self.cpu.r16(0x7E0000 + i * 2) & 0x03FF for i in range(4)]
         self.assertEqual(yoshi_tile_ids, [0x14B, 0x14C, 0x14D, 0x14E])
+
+        # Verify every dynamic step $02..$0A has a distinct, non-empty 64-byte CHR payload
+        chr_base = self.labels["TradingQuest_DynIconChr"]
+        chr_pc = ((chr_base >> 16) & 0x7F) * 0x8000 + (chr_base & 0x7FFF)
+        seen_chr = set()
+        for step in range(2, TRADE_STEP_MAX + 1):
+            payload = self.rom[chr_pc + (step - 2) * 64 : chr_pc + (step - 1) * 64]
+            self.assertEqual(len(payload), 64)
+            self.assertTrue(any(payload), f"Step {step} dynamic CHR payload is empty")
+            self.assertNotIn(payload, seen_chr, f"Duplicate dynamic CHR payload at step {step}")
+            seen_chr.add(payload)
 
         # Out-of-range step lookups clamp to Step 0 blank ($20F5)
         for bad_step in (0x0B, 0x15, 0x80, 0xFF):
@@ -615,6 +698,59 @@ class TradingQuestTest(unittest.TestCase):
             self.assertEqual((a, c), (0x00, False))
             got = tuple(self.cpu.r16(0x7E0000 + i * 2) for i in range(4))
             self.assertEqual(got, (0x20F5, 0x20F5, 0x20F5, 0x20F5))
+
+    def test_dynamic_chr_nmi_dma_and_cache_coherency(self) -> None:
+        self.cpu.reset_ram()
+        self.cpu.allow_dma = True
+        chr_base = self.labels["TradingQuest_DynIconChr"]
+        chr_pc = ((chr_base >> 16) & 0x7F) * 0x8000 + (chr_base & 0x7FFF)
+
+        # Seed $7E0710 = 1 (set before NMI_UploadMenuTilemap runs)
+        # 1. Outside menu ($10 != $0E): clears $0710, invalidates cache to $FF, performs zero DMAs
+        self.cpu.w8(0x7E0710, 0x01)
+        self.cpu.w8(0x7E0010, 0x09)
+        self.cpu.w8(SRAM_TRADING_STEP, 0x03)
+        self.cpu.call("TradingQuest_NmiMenuChr_Long", db=0x00, m8=False, x8=True, y=0x1234)
+        self.assertEqual(self.cpu.r8(0x7E0710), 0x00)
+        self.assertEqual(self.cpu.r8(WRAM_TRADE_CHR_CACHE), 0xFF)
+        self.assertEqual(self.cpu.dma_log, [])
+
+        # 2. Inside menu ($10 == $0E), Steps $00 and $01: zero DMAs ($14B-$14E is static)
+        self.cpu.w8(0x7E0010, 0x0E)
+        for step in (0x00, 0x01):
+            self.cpu.w8(SRAM_TRADING_STEP, step)
+            self.cpu.call("TradingQuest_NmiMenuChr_Long", db=0x00, m8=False, x8=True)
+            self.assertEqual(self.cpu.r8(WRAM_TRADE_CHR_CACHE), step)
+            self.assertEqual(self.cpu.dma_log, [])
+
+        # 3. Steps $02..$0A inside menu: DMA0 streams 16B to $7A28 ($145) + 48B to $7A40 ($148-$14A)
+        for step in range(2, TRADE_STEP_MAX + 1):
+            self.cpu.dma_log.clear()
+            self.cpu.w8(SRAM_TRADING_STEP, step)
+            self.cpu.call("TradingQuest_NmiMenuChr_Long", db=0x00, m8=False, x8=True)
+            self.assertEqual(len(self.cpu.dma_log), 2)
+            self.assertEqual((self.cpu.dma_log[0][0], self.cpu.dma_log[0][2]), (0x7A28, 16))
+            self.assertEqual((self.cpu.dma_log[1][0], self.cpu.dma_log[1][2]), (0x7A40, 48))
+            self.assertEqual(self.cpu.r8(WRAM_TRADE_CHR_CACHE), step)
+
+            expected_payload = self.rom[chr_pc + (step - 2) * 64 : chr_pc + (step - 1) * 64]
+            got_payload = (
+                bytes(self.cpu.vram[0x7A28 * 2 : 0x7A28 * 2 + 16])
+                + bytes(self.cpu.vram[0x7A40 * 2 : 0x7A40 * 2 + 48])
+            )
+            self.assertEqual(got_payload, expected_payload, f"VRAM CHR mismatch at step {step}")
+
+            # Cache hit on repeat call -> zero duplicate DMA
+            self.cpu.dma_log.clear()
+            self.cpu.call("TradingQuest_NmiMenuChr_Long", db=0x00, m8=False, x8=True)
+            self.assertEqual(self.cpu.dma_log, [])
+
+        # 4. TradingQuest_Advance_Long invalidates TradingQuestChrCache ($FF)
+        self.cpu.w8(SRAM_TRADING_STEP, 0x04)
+        self.cpu.w8(WRAM_TRADE_CHR_CACHE, 0x04)
+        self.cpu.call("TradingQuest_Advance_Long", db=0x66)
+        self.assertEqual(self.cpu.r8(SRAM_TRADING_STEP), 0x05)
+        self.assertEqual(self.cpu.r8(WRAM_TRADE_CHR_CACHE), 0xFF)
 
     def test_dbr_independence_and_sram_save_reload_persistence(self) -> None:
         # Execute under all representative caller DBR banks ($66, $2D, $00) + M/X=16 entry
@@ -650,64 +786,94 @@ class TradingQuestTest(unittest.TestCase):
         a, _, _ = self.cpu.call("TradingQuest_GetStep_Long", db=0x66)
         self.assertEqual(a, 0x06)
         self.cpu.call("TradingQuest_DrawMenuSlot_Long", db=0x2D)
-        self.assertEqual(self.cpu.decode_row(10, 9, 22).strip(), "SECRET DIARY")
+        got_icon = (
+            self.cpu.r16(0x7E1000 + 21 * 64 + 24 * 2),
+            self.cpu.r16(0x7E1000 + 21 * 64 + 25 * 2),
+            self.cpu.r16(0x7E1000 + 22 * 64 + 24 * 2),
+            self.cpu.r16(0x7E1000 + 22 * 64 + 25 * 2),
+        )
+        self.assertEqual(got_icon, EXPECTED_STEPS[6][3])
+        self.cpu.call("TradingQuest_DrawFooter_Long", db=0x2D)
+        self.assertEqual(self.cpu.decode_row(26, 9, 22).strip(), "SECRET DIARY")
 
     def test_menu_integration_map_spoils_layout_and_hook_safety(self) -> None:
-        # Run full MenuMapTravel_Draw for step 0, step 1 (Yoshi Doll), step 5, step 10, and transition back to 0
+        # Run full MenuMapTravel_Draw + Bank $54 Option M1 navigation for step 0 and steps 1..10
         for area_id, expected_area in ((0x23, "WAYWARD"), (0x00, "RANCH")):
             self.cpu.reset_ram()
             self.cpu.w8(0x7E001B, 0x00)  # outdoors
             self.cpu.w16(0x7E008A, area_id)
 
-            # Seed DP scratch $00-$09 to ensure TradingQuest_DrawMenuSlot_Long preserves them
-            for i in range(5):
+            # Seed DP scratch $00-$07 to ensure TradingQuest_DrawMenuSlot_Long preserves them
+            for i in range(4):
                 self.cpu.w16(0x7E0000 + i * 2, 0xA000 + i)
 
-            # Step 0 (unstarted): rows 9..10 remain pure PANEL_BLANK ($3417)
+            # Step 0 (unstarted): cell 10 inactive, (21..22, 24..25) remains pure PANEL_BLANK ($3417)
             self.cpu.w8(SRAM_TRADING_STEP, 0x00)
+            a, c, _ = self.cpu.call("TradingQuest_IsActive_Long", db=0x66)
+            self.assertEqual((a, c), (0x00, False))
+            self.cpu.w8(0x7E020B, 0x0A)  # Clamped back to 0 when step == 0
             self.cpu.call("MenuMapTravel_Draw", db=0x2D, long_call=False, m8=False, x8=False)
+            self.assertEqual(self.cpu.r8(0x7E020B), 0x00)
             self.assertEqual(self.cpu.decode_row(6, 10, 21), " MAP SPOILS ")
             self.assertEqual(self.cpu.decode_row(11, 15, 26).strip(), expected_area)
+            # Top ribbon rows 9..10 stay completely open PANEL_BLANK in Option M1
             for r in (9, 10):
-                for c in range(5, 27):
-                    self.assertEqual(self.cpu.r16(0x7E1000 + r * 64 + c * 2), PANEL_BLANK)
+                for c_idx in range(5, 27):
+                    self.assertEqual(self.cpu.r16(0x7E1000 + r * 64 + c_idx * 2), PANEL_BLANK)
+            for r, c_idx in ((21, 24), (21, 25), (22, 24), (22, 25)):
+                self.assertEqual(self.cpu.r16(0x7E1000 + r * 64 + c_idx * 2), PANEL_BLANK)
 
-            # Test every step 1..10 via MenuMapTravel_Draw
+            # Hovering Deku Stick (cell 6) on step 0: Right turns page cleanly
+            self.cpu.w8(0x7E020B, 0x06)
+            self.cpu.w8(0x7E00F4, 0x01)  # D-pad Right
+            a, c, _ = self.cpu.call("MenuMap_Move_Long", db=0x2D)
+            self.assertEqual((a, c), (0x01, True))
+
+            # Test every active step 1..10 via MenuMapTravel_Draw with cell 10 hovered
             for step, _, expected_label, expected_words in EXPECTED_STEPS[1:]:
                 self.cpu.w8(SRAM_TRADING_STEP, step)
+                a, c, _ = self.cpu.call("TradingQuest_IsActive_Long", db=0x66)
+                self.assertEqual((a, c), (step, True))
+
+                # Step 6 -> Right -> Step 10, Left -> Step 6 (Option M1 bottom row 7th slot)
+                self.cpu.w8(0x7E020B, 0x06)
+                self.cpu.w8(0x7E00F4, 0x01)  # Right
+                a, c, _ = self.cpu.call("MenuMap_Move_Long", db=0x2D)
+                self.assertFalse(c)
+                self.assertEqual(self.cpu.r8(0x7E020B), 0x0A)
+
                 self.cpu.call("MenuMapTravel_Draw", db=0x2D, long_call=False, m8=False, x8=False)
 
-                # Icon 2x2 at (9,6), (9,7), (10,6), (10,7)
+                # Icon 2x2 at Option M1 Row 21 Col 24: (21,24), (21,25), (22,24), (22,25)
                 got_icon = (
-                    self.cpu.r16(0x7E1000 + 9 * 64 + 6 * 2),
-                    self.cpu.r16(0x7E1000 + 9 * 64 + 7 * 2),
-                    self.cpu.r16(0x7E1000 + 10 * 64 + 6 * 2),
-                    self.cpu.r16(0x7E1000 + 10 * 64 + 7 * 2),
+                    self.cpu.r16(0x7E1000 + 21 * 64 + 24 * 2),
+                    self.cpu.r16(0x7E1000 + 21 * 64 + 25 * 2),
+                    self.cpu.r16(0x7E1000 + 22 * 64 + 24 * 2),
+                    self.cpu.r16(0x7E1000 + 22 * 64 + 25 * 2),
                 )
                 self.assertEqual(got_icon, expected_words, f"Menu icon mismatch step {step}")
-                self.assertEqual(self.cpu.decode_row(9, 9, 20), "TRADE QUEST:")
-                self.assertEqual(self.cpu.decode_row(10, 9, 22).strip(), expected_label)
-
-                # Adjacent padding & neighboring Map/AreaName/Spoils regions stay 100% untouched
-                self.assertEqual(self.cpu.r16(0x7E1000 + 9 * 64 + 5 * 2), PANEL_BLANK)
-                self.assertEqual(self.cpu.r16(0x7E1000 + 9 * 64 + 8 * 2), PANEL_BLANK)
-                self.assertEqual(self.cpu.r16(0x7E1000 + 10 * 64 + 8 * 2), PANEL_BLANK)
-                self.assertEqual(self.cpu.r16(0x7E1000 + 10 * 64 + 23 * 2), PANEL_BLANK)
+                self.assertEqual(self.cpu.decode_row(26, 9, 22).strip(), expected_label)
+                # Top rows 9..10 remain completely open PANEL_BLANK
+                for r in (9, 10):
+                    for c_idx in range(5, 27):
+                        self.assertEqual(self.cpu.r16(0x7E1000 + r * 64 + c_idx * 2), PANEL_BLANK)
                 self.assertEqual(self.cpu.decode_row(11, 15, 26).strip(), expected_area)
-                # Spoils row 21 remains blank (untouched by TradingQuest_DrawMenuSlot_Long)
-                for c in range(5, 27):
-                    self.assertEqual(self.cpu.r16(0x7E1000 + 21 * 64 + c * 2), PANEL_BLANK)
 
-            # Calling TradingQuest_DrawMenuSlot_Long directly preserves DP $00-$09 and clears back to $3417 on step 0
-            for i in range(5):
+                # Cell 10 -> Left -> Cell 6
+                self.cpu.w8(0x7E00F4, 0x02)  # Left
+                a, c, _ = self.cpu.call("MenuMap_Move_Long", db=0x2D)
+                self.assertFalse(c)
+                self.assertEqual(self.cpu.r8(0x7E020B), 0x06)
+
+            # Calling TradingQuest_DrawMenuSlot_Long directly preserves DP $00-$07 and clears back to $3417 on step 0
+            for i in range(4):
                 self.cpu.w16(0x7E0000 + i * 2, 0xBEE0 + i)
             self.cpu.w8(SRAM_TRADING_STEP, 0x00)
             self.cpu.call("TradingQuest_DrawMenuSlot_Long", db=0x66)
-            for i in range(5):
+            for i in range(4):
                 self.assertEqual(self.cpu.r16(0x7E0000 + i * 2), 0xBEE0 + i)
-            for r in (9, 10):
-                for c in range(6, 23):
-                    self.assertEqual(self.cpu.r16(0x7E1000 + r * 64 + c * 2), PANEL_BLANK)
+            for r, c_idx in ((21, 24), (21, 25), (22, 24), (22, 25)):
+                self.assertEqual(self.cpu.r16(0x7E1000 + r * 64 + c_idx * 2), PANEL_BLANK)
 
 
 if __name__ == "__main__":

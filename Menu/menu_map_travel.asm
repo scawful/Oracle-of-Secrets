@@ -265,7 +265,7 @@ pullpc
 ;           Map icon (15,15) + hoverable Dungeon icons (ChestKey 15,18;
 ;           BigKey 15,21; Treasure 15,24) beneath with zero static prompts.
 ;   Div:    Horizontal wood divider at row 19 (cols 6..25)
-;   Bottom: 6 Magic Bag Spoils on row 21 (cols 6,9,13,17,21,24)
+;   Bottom: 6 Magic Bag Spoils + Trading Quest slot on row 21 (uniform cols 6,9,12,15,18,21,24)
 MenuMapTravel_Draw:
 {
   JSR Menu_DrawBackground

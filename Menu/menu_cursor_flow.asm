@@ -93,7 +93,7 @@ MenuFlow_Frame:
   RTL
 .map
   LDA.b #$03 : STA.l MenuFlow_LastPage
-  LDA.w $020B : CMP.b #$0A : BCS .done
+  LDA.w $020B : CMP.b #$0B : BCS .done
   INC : STA.l MenuFlow_MapCursor
   RTL
 .equip
@@ -133,8 +133,10 @@ MenuFlow_RecordTurn:
   BRA .store
 .map
   LDA.w $020B : BEQ .map_top
+  CMP.b #$0A : BEQ .map_bot
   CMP.b #$07 : BCS .map_top             ; Dungeon icons 7..9 live on top row too
-  LDA.b #$03 : BRA .store               ; Supplies row: bottom row (ordinal 3)
+.map_bot
+  LDA.b #$03 : BRA .store               ; Supplies row (1..6, 10): bottom row (ordinal 3)
 .map_top
   LDA.b #$00 : BRA .store               ; Map/Dungeon icons: top row (ordinal 0)
 .items
@@ -201,13 +203,15 @@ MenuFlow_EquipRestore:
 ; ---------------------------------------------------------
 ; MenuMapTravel_Init: first frame on the Map page. D-pad cross picks top
 ; (0 = Map from left, rightmost owned 9/8/7/0 from right) when source row < 2,
-; else bottom edge supply (1 = Banana from left, 6 = Deku Stick from right).
-; Otherwise restores remembered MenuFlow_MapCursor (1..10 -> 0..9) if owned,
+; else bottom edge supply (1 = Banana from left, 10 = Trading Quest when
+; active or 6 = Deku Stick from right).
+; Otherwise restores remembered MenuFlow_MapCursor (1..11 -> 0..10) if owned,
 ; or defaults to 0. Clears pending and cross state. M/X=8 out.
 MenuFlow_MapInit:
 {
   SEP #$30
   STZ.w $0207
+  LDA.b #$FF : STA.l TradingQuestChrCache
   LDA.b #$00
   STA.l MenuMapTravel_Pending
   LDA.l MenuFlow_CrossRow : BEQ .memory
@@ -218,6 +222,7 @@ MenuFlow_MapInit:
   LDA.l MenuFlow_CrossDir : BNE .right_edge
   LDA.b #$01 : BRA .set
 .right_edge
+  LDA.b #$0A : JSL MenuMap_CellOwned_Long : BCS .set
   LDA.b #$06 : BRA .set
 .top_cross
   LDA.l MenuFlow_CrossDir : BEQ .top
@@ -229,7 +234,7 @@ MenuFlow_MapInit:
   LDA.b #$00 : BRA .set
 .memory
   LDA.l MenuFlow_MapCursor : BEQ .top
-  CMP.b #$0B : BCS .top
+  CMP.b #$0C : BCS .top
   DEC
   JSL MenuMap_CellOwned_Long : BCC .top
 .set
@@ -238,18 +243,20 @@ MenuFlow_MapInit:
 }
 
 ; ---------------------------------------------------------
-; Map & Spoils page cells:
+; Map & Spoils page cells (Option M1: uniform 3-tile stride 7-slot bottom row):
 ;   0     = World/Dungeon Map icon at (15,15) -> menu_offset(11,11)
-;   1..6  = Magic Bag Spoils on row 21, cols 6,9,13,17,21,24 -> menu_offset(17,2/5/9/13/17/20)
+;   1..6  = Magic Bag Spoils on row 21, cols 6,9,12,15,18,21 -> menu_offset(17,2/5/8/11/14/17)
 ;           (4x4 C4 cursor rows 20..23: clear of row 19 divider and row 24 border).
-;   7     = Chest Key at (15,18) -> menu_offset(11,14)
-;   8     = Big Key   at (15,21) -> menu_offset(11,17)
-;   9     = Treasure  at (15,24) -> menu_offset(11,20)
+;   7     = Chest Key     at (15,18) -> menu_offset(11,14)
+;   8     = Big Key       at (15,21) -> menu_offset(11,17)
+;   9     = Treasure      at (15,24) -> menu_offset(11,20)
+;   10    = Trading Quest at (21,24) -> menu_offset(17,20)
 MenuFlow_MapPos:
   dw menu_offset(11,11)
-  dw menu_offset(17,2),menu_offset(17,5),menu_offset(17,9)
-  dw menu_offset(17,13),menu_offset(17,17),menu_offset(17,20)
+  dw menu_offset(17,2),menu_offset(17,5),menu_offset(17,8)
+  dw menu_offset(17,11),menu_offset(17,14),menu_offset(17,17)
   dw menu_offset(11,14),menu_offset(11,17),menu_offset(11,20)
+  dw menu_offset(17,20)
 
 MenuFlow_MapGfx:
   dw MapGFX
@@ -258,8 +265,8 @@ MenuFlow_MapGfx:
 
 ; ---------------------------------------------------------
 ; MenuMapTravel_Move: 2D D-pad navigation across Top row (0=Map, 7..9=Dungeon
-; icons skipping unowned) and Bottom row (1..6=Spoils). Delegated to Bank $54.
-; Out: M/X=8, C set = turn requested (A=$01/$FF), C clear = done.
+; icons skipping unowned) and Bottom row (1..6=Spoils, 10=Trading Quest).
+; Delegated to Bank $54. Out: M/X=8, C set = turn requested, C clear = done.
 MenuFlow_MapMove:
 {
   JSL MenuMap_Move_Long
@@ -269,8 +276,7 @@ MenuFlow_MapMove:
 ; ---------------------------------------------------------
 ; End of MenuMapTravel_Draw (DBR = $2D): draws 8x8 Mini-Map, row 19 horizontal
 ; divider, MAP + 6 supply icons (MenuItemValueSpoof = 1), active 4x4 C4 cursor
-; ($0207 bit 5 == 0) over cells 0..9, and $1692 footer label (Map/Dungeon icon
-; name or Spoil name + 3-digit stock count). Zero static A:MAP / A:USE prompts.
+; ($0207 bit 5 == 0) over cells 0..10, and delegates $1692 footer to Bank $54.
 ; Returns M/X=8.
 MenuFlow_MapDraw:
 {
@@ -311,32 +317,7 @@ MenuFlow_MapDraw:
   JSL Menu_Equipment_Cursor_Long
 .no_cursor
   SEP #$30
-  LDA.b $02 : BEQ .top_footer
-  CMP.b #$07 : BCS .top_footer
-
-  ; Spoils (cells 1..6): name + 3-digit stock count in $1692 footer.
-  DEC : STA.b $02                       ; supply slot 0..5
-  TAX
-  LDA.l Menu_Equipment_CountLow,X : TAX
-  LDA.l $7EF300,X : STA.b $03           ; stock count 0..255
-  REP #$30
-  LDA.b $02 : AND.w #$00FF
-  ASL #2 : STA.b $00
-  ASL #3 : SEC : SBC.b $00 : TAX        ; slot * 28
-  LDY.w #$0000
-.supply_footer
-  LDA.l Menu_Equipment_SupplyNames,X : STA.w $1692,Y
-  INX #2 : INY #2 : CPY.w #$001C : BCC .supply_footer
-
-  LDA.b $03 : AND.w #$00FF
-  LDX.w #$06A6
-  JSL Menu_Quest_Number3_Long
-  SEP #$30
-  RTL
-
-.top_footer
-  JSL MenuMap_DrawTopFooter_Long
-  SEP #$30
+  JSL MenuMap_DrawFooter_Long
   RTL
 }
 

@@ -572,6 +572,13 @@ org $008B82 ; @hook module=Menu name=HUD_NMIUploadHook kind=jsl target=HUD_NMIUp
   JSL HUD_NMIUpload : NOP
 assert pc() == $008B87
 
+if !DISABLE_ITEMS == 0
+org $008CDE ; @hook module=Menu name=TradingQuest_NmiMenuChrHook kind=jsl target=TradingQuest_NmiMenuChr_Long expected_m=16 expected_x=8 expected_exit_m=8 expected_exit_x=8
+  assert read1($008CDE) == $E2 && read1($008CDF) == $20 && read1($008CE0) == $9C && read2($008CE1) == $0710, "Expected NMI_UploadMenuTilemap tail at $008CDE"
+  JSL TradingQuest_NmiMenuChr_Long : NOP
+assert pc() == $008CE3
+endif
+
 ; =========================================================
 
 ; $6FA93-$6FAFC DATA

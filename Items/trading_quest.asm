@@ -2,16 +2,23 @@
 ; Yoshi Doll Trading Quest Core Engine (Bank $66)
 ; =========================================================
 ; Mechanical chain state ($7EF43D, steps $00..$0A), HUD/menu
-; icon lookup (Step 1 = preserved Yoshi Doll $14B-$14E),
-; reusable oddball NPC trade helpers, and Map & Spoils page
-; status card renderer (rows 9..10, cols 6..22).
+; icon lookup (Step 1 = preserved Yoshi Doll $14B-$14E;
+; Steps $02..$0A stream 64-byte 2bpp icon tiles into unused
+; HUD BG3 slots $145/$148/$149/$14A at VRAM $7A28 & $7A40),
+; reusable oddball NPC trade helpers, and Option M1 Map & Spoils
+; Row 21 Col 24 slot renderer + $7E1692 footer helper.
 ;
 ; LoROM Bank $66 ($668000-$66FFFF) does NOT mirror low WRAM
 ; ($7E0000-$7E1FFF) or hardware I/O into $0000-$7FFF.
 ; Every routine here avoids PHK : PLB and accesses SRAM,
-; WRAM tilemaps, and ROM tables via explicit 24-bit long
-; (.l) addressing so callers work safely from any DBR.
+; WRAM tilemaps, PPU/DMA registers, and ROM tables via explicit
+; 24-bit long (.l) addressing so callers work from any DBR.
 ; =========================================================
+
+if not(defined("TRADING_QUEST_CHR_CACHE_DEFINED"))
+  !TRADING_QUEST_CHR_CACHE_DEFINED = 1
+  TradingQuestChrCache = $7EC87C
+endif
 
 pushpc
 org $668000 ; @manifest-org-bank=$66
@@ -46,6 +53,26 @@ TradingQuest_GetStep_Long:
 }
 
 ; ---------------------------------------------------------
+; Check whether Trading Quest is currently active ($01..$0A).
+; In:  any M/X, any DBR.
+; Out: M=8 (X/Y preserved),
+;      C set,   A = step ($01..$0A), Z=0 if active/complete
+;      C clear, A = $00,            Z=1 if unstarted/out-of-range.
+; ---------------------------------------------------------
+TradingQuest_IsActive_Long:
+{
+  SEP #$20
+  LDA.l TradingQuestStep
+  JSR TradingQuest_ClampStep_Near
+  BEQ .inactive
+    SEC
+    RTL
+  .inactive
+  CLC
+  RTL
+}
+
+; ---------------------------------------------------------
 ; Start chain at Step 1 (Yoshi Doll) when clamped step == $00.
 ; Idempotent when already active or complete ($01..$0A).
 ; In:  any M/X, any DBR.
@@ -61,6 +88,8 @@ TradingQuest_Start_Long:
   BNE .already_started
     LDA.b #!TradeStep_YoshiDoll
     STA.l TradingQuestStep
+    LDA.b #$FF : STA.l TradingQuestChrCache
+    LDA.b #!TradeStep_YoshiDoll
     SEC
     RTL
   .already_started
@@ -114,6 +143,8 @@ TradingQuest_Advance_Long:
     BEQ .at_max
       LDA.b #!TradeStep_None
       STA.l TradingQuestStep
+      LDA.b #$FF : STA.l TradingQuestChrCache
+      LDA.b #!TradeStep_None
       CLC
       RTL
     .at_max
@@ -123,6 +154,9 @@ TradingQuest_Advance_Long:
   .can_inc
   INC A
   STA.l TradingQuestStep
+  PHA
+  LDA.b #$FF : STA.l TradingQuestChrCache
+  PLA
   SEC
   RTL
 }
@@ -212,13 +246,13 @@ TradingQuest_GetIconTiles_Long:
 }
 
 ; ---------------------------------------------------------
-; Map & Spoils page display slot (rows 9..10, cols 6..22).
-; Drawn cleanly above Mini-Map (rows 11..18, cols 6..13) and
-; Area Name (rows 11..12, cols 15..26); zero overlap with
-; dungeon icons or the 6 Spoils slots. Preserves DP $00-$09.
-; When TradingQuestStep == 0 (or invalid), clears slot to $3417.
+; Option M1: Map & Spoils bottom-row slot 7 (row 21, col 24).
+; Draws 2x2 icon at abs (21..22, 24..25) directly beside Deku Stick
+; (col 21) without touching C4 cursor corners (20/23, 23/26) or rows 9..18.
+; When TradingQuestStep == 0 (or invalid), clears slot to $3417 PANEL_BLANK.
+; Preserves DP $00-$07.
 ; In:  any M/X, any DBR.
-; Out: M/X=8, DP $00-$09 preserved.
+; Out: M/X=8, DP $00-$07 preserved.
 ; ---------------------------------------------------------
 TradingQuest_DrawMenuSlot_Long:
 {
@@ -227,61 +261,28 @@ TradingQuest_DrawMenuSlot_Long:
   LDA.b $02 : PHA
   LDA.b $04 : PHA
   LDA.b $06 : PHA
-  LDA.b $08 : PHA
 
   JSL TradingQuest_GetStep_Long         ; M=8, A = clamped step ($00..$0A)
   BEQ .clear_slot
 
-  STA.b $08
   JSL TradingQuest_GetIconTiles_Long    ; $00..$07 = TL/TR/BL/BR words
   REP #$30
-
-  ; 2x2 icon at abs (9,6..7) .. (10,6..7)
-  LDA.b $00 : STA.l $7E1000+menu_offset(9,6)
-  LDA.b $02 : STA.l $7E1000+menu_offset(9,7)
-  LDA.b $04 : STA.l $7E1000+menu_offset(10,6)
-  LDA.b $06 : STA.l $7E1000+menu_offset(10,7)
-
-  ; Header "TRADE_QUEST:" on row 9, cols 9..20 (12 tiles)
-  LDX.w #$0016
-.hdr_loop
-  LDA.l TradingQuest_HeaderLabel, X
-  STA.l $7E1000+menu_offset(9,9), X
-  DEX #2 : BPL .hdr_loop
-
-  ; 14-char mechanical item label on row 10, cols 9..22 (28 bytes per entry)
-  LDA.b $08 : AND.w #$00FF
-  ASL #2 : STA.b $00
-  ASL #3 : SEC : SBC.b $00
-  STA.b $02                             ; $02 = source byte offset (step * 28)
-  LDY.w #$0000                          ; Y = dest tilemap byte offset (0..26)
-.name_loop
-  LDX.b $02
-  LDA.l TradingQuest_NameTable, X
-  TYX
-  STA.l $7E1000+menu_offset(10,9), X
-  INC.b $02 : INC.b $02
-  INY #2 : CPY.w #$001C : BCC .name_loop
+  LDA.b $00 : STA.l $7E1000+menu_offset(21,24)
+  LDA.b $02 : STA.l $7E1000+menu_offset(21,25)
+  LDA.b $04 : STA.l $7E1000+menu_offset(22,24)
+  LDA.b $06 : STA.l $7E1000+menu_offset(22,25)
   BRA .done
 
 .clear_slot
   REP #$30
   LDA.w #$3417
-  STA.l $7E1000+menu_offset(9,6)
-  STA.l $7E1000+menu_offset(9,7)
-  STA.l $7E1000+menu_offset(10,6)
-  STA.l $7E1000+menu_offset(10,7)
-  LDX.w #$001A                          ; 14 tiles (cols 9..22 on rows 9..10)
-.clear_loop
-  CPX.w #$0018 : BCS .clear_row10_only
-    STA.l $7E1000+menu_offset(9,9), X
-.clear_row10_only
-  STA.l $7E1000+menu_offset(10,9), X
-  DEX #2 : BPL .clear_loop
+  STA.l $7E1000+menu_offset(21,24)
+  STA.l $7E1000+menu_offset(21,25)
+  STA.l $7E1000+menu_offset(22,24)
+  STA.l $7E1000+menu_offset(22,25)
 
 .done
   REP #$30
-  PLA : STA.b $08
   PLA : STA.b $06
   PLA : STA.b $04
   PLA : STA.b $02
@@ -291,26 +292,164 @@ TradingQuest_DrawMenuSlot_Long:
 }
 
 ; ---------------------------------------------------------
-; Icon tile table (4 SNES BG3 tilemap words per step: TL, TR, BL, BR).
-; Tiles come strictly from existing HUD sheets $6A/$6B/$69; Step 1 uses
-; preserved Yoshi Doll ($14B-$14E).
+; Draw centered 14-char mechanical item label into Map & Spoils footer
+; ($7E1692..$7E16AD) for the current clamped TradingQuestStep ($00..$0A).
+; Step $00 writes 14 blank ($20F5) tiles. Preserves DBR & DP $00-$03.
+; In:  any M/X, any DBR.
+; Out: M/X=8, DP $00-$03 preserved.
+; ---------------------------------------------------------
+TradingQuest_DrawFooter_Long:
+{
+  REP #$30
+  LDA.b $00 : PHA
+  LDA.b $02 : PHA
+
+  JSL TradingQuest_GetStep_Long         ; M=8, A = clamped step ($00..$0A)
+  REP #$30
+  AND.w #$00FF
+  ASL #2 : STA.b $00
+  ASL #3 : SEC : SBC.b $00
+  STA.b $02                             ; $02 = source byte offset (step * 28)
+  LDY.w #$0000                          ; Y = dest byte offset (0..26)
+.loop
+  LDX.b $02
+  LDA.l TradingQuest_NameTable, X
+  TYX
+  STA.l $7E1692, X
+  INC.b $02 : INC.b $02
+  INY #2 : CPY.w #$001C : BCC .loop
+
+  PLA : STA.b $02
+  PLA : STA.b $00
+  SEP #$30
+  RTL
+}
+
+; ---------------------------------------------------------
+; Unified Map & Spoils $7E1692 footer renderer (delegated from MenuFlow_MapDraw).
+; Keeps DBR preserved ($2D for Menu_Quest_Number3_Long) and accesses all
+; ROM/RAM tables via 24-bit .l addressing.
+; In: DP $02 = validated active cell (0..10), DBR = $2D. Out: M/X=8.
+; ---------------------------------------------------------
+MenuMap_DrawFooter_Long:
+{
+  SEP #$30
+  LDA.b $02 : BEQ .top_footer
+  CMP.b #$0A : BEQ .trade_footer
+  CMP.b #$07 : BCS .top_footer
+
+  ; Spoils (cells 1..6): name + 3-digit stock count in $7E1692 footer.
+  DEC : STA.b $02                       ; supply slot 0..5
+  TAX
+  LDA.l Menu_Equipment_CountLow, X : TAX
+  LDA.l $7EF300, X : STA.b $03          ; stock count 0..255
+  REP #$30
+  LDA.b $02 : AND.w #$00FF
+  ASL #2 : STA.b $00
+  ASL #3 : SEC : SBC.b $00 : STA.b $00  ; $00 = slot * 28
+  LDX.w #$0000
+.supply_footer
+  PHX
+  TXA : CLC : ADC.b $00 : TAX
+  LDA.l Menu_Equipment_SupplyNames, X
+  PLX
+  STA.l $7E1692, X
+  INX #2 : CPX.w #$001C : BCC .supply_footer
+
+  LDA.b $03 : AND.w #$00FF
+  LDX.w #$06A6
+  JSL Menu_Quest_Number3_Long
+  SEP #$30
+  RTL
+
+.trade_footer
+  JML TradingQuest_DrawFooter_Long
+.top_footer
+  JML MenuMap_DrawTopFooter_Long
+}
+
+; ---------------------------------------------------------
+; NMI BG3 CHR uploader hooked at NMI_UploadMenuTilemap tail ($00:8CDE).
+; Runs replaced SEP #$20 : STZ $0710 first, invalidates cache outside
+; Pause Menu ($10 != #$0E) so Epona carrot CHR ($7A48) stays coherent,
+; and streams 64 bytes for Steps $02..$0A into unused HUD slots:
+;   $145 (16B -> VRAM $7A28), $148-$14A (48B -> VRAM $7A40..$7A57).
+; Uses strictly 24-bit .l PPU/DMA access; zero DP clobbers; preserves Y.
+; In:  M=16, X=8, DBR=$00. Out: M=8, X=8.
+; ---------------------------------------------------------
+TradingQuest_NmiMenuChr_Long:
+{
+  SEP #$30
+  LDA.b #$00 : STA.l $7E0710
+  LDA.l $7E0010 : CMP.b #$0E : BEQ .in_menu
+    LDA.b #$FF : STA.l TradingQuestChrCache
+    RTL
+.in_menu
+  LDA.l TradingQuestStep
+  JSR TradingQuest_ClampStep_Near
+  CMP.b #$02 : BCS .need_dyn
+    STA.l TradingQuestChrCache
+    RTL
+.need_dyn
+  CMP.l TradingQuestChrCache : BEQ .done
+  STA.l TradingQuestChrCache
+  REP #$10
+  PHY
+  SEP #$20
+  LDA.b #$80 : STA.l $002115
+  LDA.b #TradingQuest_DynIconChr>>16 : STA.l $004304
+  REP #$20
+  LDA.w #$1801 : STA.l $004300
+  LDA.l TradingQuestChrCache : AND.w #$00FF
+  SEC : SBC.w #$0002 : ASL #6
+  CLC : ADC.w #TradingQuest_DynIconChr&$FFFF
+  TAY
+
+  ; Tile $145 -> VRAM $7A28 (16 bytes)
+  LDA.w #$7A28 : STA.l $002116
+  TYA : STA.l $004302
+  LDA.w #$0010 : STA.l $004305
+  SEP #$20
+  LDA.b #$01 : STA.l $00420B
+
+  ; Tiles $148-$14A -> VRAM $7A40 (48 bytes)
+  REP #$20
+  LDA.w #$7A40 : STA.l $002116
+  TYA : CLC : ADC.w #$0010 : STA.l $004302
+  LDA.w #$0030 : STA.l $004305
+  SEP #$20
+  LDA.b #$01 : STA.l $00420B
+
+  PLY
+  SEP #$30
+.done
+  RTL
+}
+
+; ---------------------------------------------------------
+; Data-driven manifest tables (fixed stride; zero map hardcoding).
+; Step $01 uses preserved spr69.bin Yoshi Doll ($14B-$14E, Pal 7); note legacy
+; TreasureChestGFX ($294B-$294E) / BigChestKeyGFX ($354B/$354C) share those
+; tile IDs in Menu/menu_gfx_table.asm:73,78.
+; Steps $02..$0A use dedicated dynamic VRAM targets $145/$148/$149/$14A.
 ; ---------------------------------------------------------
 TradingQuest_IconTable:
   dw $20F5, $20F5, $20F5, $20F5 ; $00 None (blank)
   dw $3D4B, $3D4C, $3D4D, $3D4E ; $01 Yoshi Doll ($14B-$14E, Pal 7)
-  dw $2468, $6468, $2478, $6478 ; $02 Velvet Cloak ($068/$078 + H-flip, Pal 1)
-  dw $3462, $3463, $3472, $3473 ; $03 Pocket Watch ($062/$063/$072/$073, Pal 5)
-  dw $2C44, $2C45, $2C46, $2C47 ; $04 Ghost Shroom ($044-$047, Pal 3)
-  dw $2437, $2438, $24FB, $24FC ; $05 Chateau Brew ($037/$038/$0FB/$0FC, Pal 1)
-  dw $24A5, $24A6, $24D8, $24D9 ; $06 Secret Diary ($0A5/$0A6/$0D8/$0D9, Pal 1)
-  dw $34AA, $346B, $347A, $346A ; $07 Lost Melody ($0AA/$06B/$07A/$06A, Pal 5)
-  dw $3440, $3441, $3442, $3443 ; $08 Owl Quill ($040-$043, Pal 5)
-  dw $28BC, $28BD, $28CC, $28CD ; $09 Moth Lantern ($0BC/$0BD/$0CC/$0CD, Pal 2)
-  dw $3502, $3503, $3512, $3513 ; $0A Secrets Seal ($102/$103/$112/$113, Pal 5)
+  dw $2545, $2548, $2549, $254A ; $02 Velvet Cloak (Dyn $145/$148-A, Pal 1 Crimson)
+  dw $2945, $2948, $2949, $294A ; $03 Pocket Watch (Dyn $145/$148-A, Pal 2 Gold/White)
+  dw $2D45, $2D48, $2D49, $2D4A ; $04 Ghost Shroom (Dyn $145/$148-A, Pal 3 Blue/White)
+  dw $2545, $2548, $2549, $254A ; $05 Chateau Brew (Dyn $145/$148-A, Pal 1 Ruby/White)
+  dw $2545, $2548, $2549, $254A ; $06 Secret Diary (Dyn $145/$148-A, Pal 1 Crimson/White)
+  dw $3545, $3548, $3549, $354A ; $07 Lost Melody  (Dyn $145/$148-A, Pal 5 Gold)
+  dw $2945, $2948, $2949, $294A ; $08 Owl Quill    (Dyn $145/$148-A, Pal 2 Tan/White)
+  dw $2945, $2948, $2949, $294A ; $09 Moth Lantern (Dyn $145/$148-A, Pal 2 Bronze/White)
+  dw $3545, $3548, $3549, $354A ; $0A Secrets Seal (Dyn $145/$148-A, Pal 5 Gold)
 assert pc()-TradingQuest_IconTable == (!TradeStep_Max+1)*8, "TradingQuest_IconTable size mismatch"
 
 ; ---------------------------------------------------------
-; Concise mechanical UI labels (strictly zero story/dialogue prose).
+; Concise centered 14-char mechanical UI footer labels ($20F5 blank fill).
+; Strictly zero story/dialogue prose.
 ; ---------------------------------------------------------
 pushtable
   'A' = $2550
@@ -351,26 +490,73 @@ pushtable
   '7' = $2577
   '8' = $2578
   '9' = $2579
-  '_' = $3417
-
-TradingQuest_HeaderLabel:
-  dw "TRADE_QUEST:"
-assert pc()-TradingQuest_HeaderLabel == 24, "TradingQuest_HeaderLabel must be 12 tiles"
+  '_' = $20F5
 
 TradingQuest_NameTable:
   dw "______________" ; $00 None
-  dw "YOSHI_DOLL____" ; $01
-  dw "VELVET_CLOAK__" ; $02
-  dw "POCKET_WATCH__" ; $03
-  dw "GHOST_SHROOM__" ; $04
-  dw "CHATEAU_BREW__" ; $05
-  dw "SECRET_DIARY__" ; $06
-  dw "LOST_MELODY___" ; $07
-  dw "OWL_QUILL_____" ; $08
-  dw "MOTH_LANTERN__" ; $09
-  dw "SECRETS_SEAL__" ; $0A
+  dw "__YOSHI_DOLL__" ; $01
+  dw "_VELVET_CLOAK_" ; $02
+  dw "_POCKET_WATCH_" ; $03
+  dw "_GHOST_SHROOM_" ; $04
+  dw "_CHATEAU_BREW_" ; $05
+  dw "_SECRET_DIARY_" ; $06
+  dw "_LOST_MELODY__" ; $07
+  dw "__OWL_QUILL___" ; $08
+  dw "_MOTH_LANTERN_" ; $09
+  dw "_SECRETS_SEAL_" ; $0A
 assert pc()-TradingQuest_NameTable == (!TradeStep_Max+1)*28, "TradingQuest_NameTable size mismatch"
 pulltable
+
+; ---------------------------------------------------------
+; Dynamic 2bpp CHR payloads (64 bytes per step $02..$0A: TL=$145, TR/BL/BR=$148-$14A).
+; ---------------------------------------------------------
+TradingQuest_DynIconChr:
+  ; $02 VELVET CLOAK (Pal 1)
+  db $00,$07,$06,$09,$0C,$03,$1D,$02,$1E,$01,$3F,$00,$3F,$02,$3F,$04 ; TL $145
+  db $00,$E0,$60,$90,$30,$C0,$B8,$40,$78,$80,$FC,$00,$FC,$40,$FC,$20 ; TR $148
+  db $7F,$08,$7E,$09,$7F,$00,$7F,$04,$7F,$08,$0F,$38,$07,$3C,$00,$18 ; BL $149
+  db $FE,$10,$7E,$90,$FE,$00,$FE,$20,$FE,$10,$F0,$1C,$E0,$3C,$00,$18 ; BR $14A
+  ; $03 POCKET WATCH (Pal 2)
+  db $03,$00,$04,$00,$03,$00,$02,$01,$0F,$00,$18,$07,$31,$0F,$21,$1F ; TL $145
+  db $C0,$00,$20,$00,$C0,$00,$40,$80,$F0,$00,$18,$E0,$8C,$F0,$84,$F8 ; TR $148
+  db $21,$1F,$20,$1F,$20,$1F,$30,$0F,$18,$07,$0F,$00,$03,$00,$00,$00 ; BL $149
+  db $E4,$F8,$64,$F8,$04,$F8,$0C,$F0,$18,$E0,$F0,$00,$C0,$00,$00,$00 ; BR $14A
+  ; $04 GHOST SHROOM (Pal 3)
+  db $00,$07,$03,$1C,$0E,$31,$32,$4D,$21,$5E,$61,$1E,$73,$0C,$3F,$00 ; TL $145
+  db $00,$E0,$C0,$38,$70,$8C,$4C,$B2,$84,$7A,$86,$78,$CE,$30,$FC,$00 ; TR $148
+  db $18,$1F,$00,$07,$01,$06,$01,$06,$00,$07,$00,$0F,$08,$07,$07,$00 ; BL $149
+  db $18,$F8,$00,$E0,$80,$60,$80,$60,$00,$E0,$00,$F0,$10,$E0,$E0,$00 ; BR $14A
+  ; $05 CHATEAU BREW (Pal 1)
+  db $00,$03,$01,$02,$00,$03,$03,$00,$02,$01,$06,$01,$0C,$03,$19,$06 ; TL $145
+  db $00,$C0,$80,$40,$00,$C0,$C0,$00,$C0,$00,$E0,$00,$F0,$00,$F8,$00 ; TR $148
+  db $1B,$04,$1E,$01,$1C,$03,$1C,$03,$1E,$01,$1F,$00,$0F,$00,$07,$00 ; BL $149
+  db $F8,$00,$18,$E0,$C8,$30,$C8,$30,$18,$E0,$F8,$00,$F0,$00,$E0,$00 ; BR $14A
+  ; $06 SECRET DIARY (Pal 1)
+  db $00,$00,$00,$0F,$0F,$10,$1E,$21,$1C,$23,$1C,$23,$1E,$21,$1F,$20 ; TL $145
+  db $00,$00,$00,$F8,$F8,$04,$3C,$C2,$1C,$E2,$9C,$62,$3C,$C2,$FC,$02 ; TR $148
+  db $1C,$23,$1F,$20,$1F,$20,$00,$3F,$1F,$20,$00,$1F,$00,$06,$00,$04 ; BL $149
+  db $1C,$E2,$FC,$02,$FC,$02,$00,$FE,$F8,$04,$00,$F8,$00,$00,$00,$00 ; BR $14A
+  ; $07 LOST MELODY (Pal 5)
+  db $00,$00,$00,$03,$00,$07,$01,$06,$00,$06,$00,$06,$00,$06,$00,$06 ; TL $145
+  db $00,$00,$00,$FC,$00,$FC,$F0,$0C,$00,$0C,$00,$0C,$00,$0C,$00,$0C ; TR $148
+  db $00,$1E,$00,$3E,$08,$76,$18,$66,$3C,$00,$00,$00,$00,$20,$00,$00 ; BL $149
+  db $00,$3C,$00,$7C,$10,$EC,$30,$CC,$78,$00,$00,$00,$00,$08,$00,$00 ; BR $14A
+  ; $08 OWL QUILL (Pal 2)
+  db $00,$00,$00,$00,$00,$00,$00,$00,$00,$01,$00,$03,$01,$06,$02,$0D ; TL $145
+  db $00,$1E,$00,$3E,$08,$76,$10,$EC,$20,$D8,$40,$B0,$00,$E0,$00,$C0 ; TR $148
+  db $04,$1B,$19,$06,$32,$0C,$34,$08,$70,$00,$40,$20,$00,$80,$00,$00 ; BL $149
+  db $80,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00 ; BR $14A
+  ; $09 MOTH LANTERN (Pal 2)
+  db $03,$00,$04,$00,$0F,$00,$1C,$03,$10,$03,$32,$07,$20,$07,$20,$07 ; TL $145
+  db $C0,$00,$20,$00,$F0,$00,$38,$C0,$08,$C0,$4C,$E0,$04,$E0,$04,$E0 ; TR $148
+  db $22,$07,$30,$03,$12,$01,$1F,$00,$0F,$00,$18,$07,$0F,$00,$00,$00 ; BL $149
+  db $44,$E0,$0C,$C0,$48,$80,$F8,$00,$F0,$00,$18,$E0,$F0,$00,$00,$00 ; BR $14A
+  ; $0A SECRETS SEAL (Pal 5)
+  db $00,$07,$07,$18,$1E,$21,$1C,$23,$3D,$42,$39,$46,$30,$4C,$20,$5E ; TL $145
+  db $00,$E0,$E0,$18,$78,$84,$38,$C4,$BC,$42,$9C,$62,$0C,$32,$04,$7A ; TR $148
+  db $2C,$52,$00,$3E,$1F,$20,$0E,$11,$03,$0C,$00,$07,$02,$01,$00,$00 ; BL $149
+  db $34,$4A,$00,$7C,$F8,$04,$70,$88,$C0,$30,$00,$E0,$40,$80,$00,$00 ; BR $14A
+assert pc()-TradingQuest_DynIconChr == (!TradeStep_Max-1)*64, "TradingQuest_DynIconChr size mismatch"
 
 TradingQuest_BankEnd:
 print "Bank66 TradingQuest End: ", pc, " (", dec($670000-pc()), " bytes free)"

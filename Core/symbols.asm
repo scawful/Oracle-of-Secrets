@@ -178,8 +178,10 @@ HudCarrotBufferEnd  = HudCarrotBotBuffer+10  ; $7EC87A
 HudChrCache         = HudCarrotBufferEnd     ; $7EC87A: bits0-1 Sun(1)/Moon(2), bit7 Carrots CHR resident
 HudChrContext       = HudChrCache+1          ; $7EC87B: cached $10 module for CHR invalidation
 HudChrCacheEnd      = HudChrCache+2          ; $7EC87C
+!TRADING_QUEST_CHR_CACHE_DEFINED = 1
+TradingQuestChrCache = HudChrCacheEnd        ; $7EC87C: cached step ($02..$0A) for VRAM $7A28/$7A40
 assert HudCarrotTopBuffer == $7EC866 && HudCarrotBotBuffer == $7EC870
-assert HudChrCacheEnd <= $7EC880
+assert TradingQuestChrCache+1 <= $7EC880
 
 ; Burnable doorway webs (Sprites/Objects/dungeon_web.asm). 16-bit per-room
 ; mask across all 320 underworld rooms ($000-$13F) in vanilla-free UNUSED_7EC900

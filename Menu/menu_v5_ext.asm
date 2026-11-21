@@ -637,21 +637,23 @@ pulltable
 
 ; =========================================================
 ; Map & Spoils Hoverable Dungeon Icons + 2D Navigation + Footers + Spoils Popup.
-; Cells:
+; Option M1 Cells (uniform 3-tile stride on row 21):
 ;   0     = World/Dungeon Map icon at (15,15)
-;   1..6  = 6 Magic Bag Spoils on row 21 (cols 6,9,13,17,21,24)
-;   7     = Chest Key at (15,18) — hoverable when drawn by Menu_DrawBigChestKey
-;   8     = Big Key   at (15,21) — hoverable when drawn by Menu_DrawBigKey
-;   9     = Treasure  at (15,24) — hoverable when drawn by Menu_DrawBigKey
+;   1..6  = 6 Magic Bag Spoils on row 21 (cols 6,9,12,15,18,21)
+;   7     = Chest Key     at (15,18) — hoverable when drawn by Menu_DrawBigChestKey
+;   8     = Big Key       at (15,21) — hoverable when drawn by Menu_DrawBigKey
+;   9     = Treasure      at (15,24) — hoverable when drawn by Menu_DrawBigKey
+;   10    = Trading Quest at (21,24) — hoverable when TradingQuestStep in $01..$0A
 ; =========================================================
 
-; In: A = cell (0..9), M/X=8. Out: C set = hoverable/owned, C clear = absent.
+; In: A = cell (0..10), M/X=8. Out: C set = hoverable/owned, C clear = absent.
 ; Preserves A, X, Y, and DP $02-$03.
 MenuMap_CellOwned_Long:
 {
   SEP #$30
   CMP.b #$07 : BCC .yes                 ; 0 (Map) and 1..6 (Spoils) always hoverable
-  CMP.b #$0A : BCS .no                  ; >= 10 invalid
+  CMP.b #$0A : BEQ .trade_slot
+  BCS .no                               ; >= 11 invalid
   PHX : PHY : PHA                       ; stack: cell (1,S)
   LDA.l $7E040C : CMP.b #$FF : BEQ .pop_no
   LDA $01,S : CMP.b #$07 : BEQ .chest_key
@@ -671,6 +673,17 @@ MenuMap_CellOwned_Long:
   PLA : STA.b $03 : PLA : STA.b $02
   TXA : BNE .pop_yes
   BRA .pop_no
+.trade_slot
+if defined("DISABLE_ITEMS")
+if !DISABLE_ITEMS == 0
+  PHX : PHY
+  JSL TradingQuest_IsActive_Long
+  PLY : PLX
+  LDA.b #$0A
+  BCS .yes
+endif
+endif
+  CLC : RTL
 .chest_key
   REP #$30
   LDA.l $7E040C : AND.w #$00FF : LSR A : TAX
@@ -690,7 +703,7 @@ MenuMap_CellOwned_Long:
 }
 
 ; Fluid 2D D-pad navigation on Map & Spoils across Top row [0, 7, 8, 9]
-; (skipping unowned dungeon icons) and Bottom row [1..6].
+; (skipping unowned dungeon icons) and Bottom row [1..6, 10] (skipping 10 if inactive).
 ; Out: M/X=8, C set = page turn requested (A=$01 right / $FF left), C clear = done.
 MenuMap_Move_Long:
 {
@@ -703,11 +716,16 @@ MenuMap_Move_Long:
 .has_dir
   STA.b $04                             ; $04 = D-pad bits (1=R, 2=L, 4=D, 8=U)
   BIT.b #$03 : BNE .horiz
-  ; Vertical move between Top row [0, 7, 8, 9] and Bottom row [1..6]
+  ; Vertical move between Top row [0, 7, 8, 9] and Bottom row [1..6, 10]
   LDA.w $020B : BEQ .top_to_bot_0
+  CMP.b #$0A : BEQ .bot_to_top_10
   CMP.b #$07 : BCS .top_to_bot_dng
   ; Bottom row (1..6) -> nearest owned top-row cell by column distance
-  DEC : TAX
+  DEC : BRA .bot_to_top_col
+.bot_to_top_10
+  LDA.b #$06
+.bot_to_top_col
+  TAX
   LDA.l .bot_cols, X : STA.b $06
   LDA.b #$FF : STA.b $07                ; best distance
   LDA.b #$00 : STA.b $05                ; best cell (fallback Map 0)
@@ -722,25 +740,36 @@ MenuMap_Move_Long:
   LDA.l .top_cells, X : STA.b $05
 .next_top
   INX : CPX.b #$04 : BCC .scan_top
-  LDA.b $05 : BRA .accept
+  LDA.b $05 : BRL .accept
 
 .top_to_bot_0
-  LDA.b #$03 : BRA .accept              ; Map (0, col 15) -> Rock Meat (3, col 13)
+  LDA.b #$04 : BRL .accept              ; Map (0, col 15) -> Seashell (4, col 15)
 .top_to_bot_dng
-  SEC : SBC.b #$03                      ; 7->4, 8->5, 9->6
-  BRA .accept
+  CMP.b #$09 : BEQ .dng_9_down
+  SEC : SBC.b #$02                      ; 7 (18)->5 (18), 8 (21)->6 (21)
+  BRL .accept
+.dng_9_down
+  LDA.b #$0A : JSL MenuMap_CellOwned_Long : BCC +
+  BRL .accept
++
+  LDA.b #$06 : BRL .accept              ; 9 (24)->10 (24) if active, else 6 (21)
 
 .horiz
   LDA.w $020B : BEQ .horiz_top_0
+  CMP.b #$0A : BEQ .horiz_bot_10
   CMP.b #$07 : BCS .horiz_top_dng
-  ; Bottom row (1..6): step left/right, turn at edges
+  ; Bottom row (1..6): step left/right, enter cell 10 after 6 if active, else turn
   TAX
   LDA.b $04 : BIT.b #$01 : BNE .bot_right
   DEX : BNE .accept_x
   BRA .turn_left
 .bot_right
   INX : CPX.b #$07 : BCC .accept_x
+  LDA.b #$0A : JSL MenuMap_CellOwned_Long : BCS .accept
   BRA .turn_right
+.horiz_bot_10
+  LDA.b $04 : BIT.b #$01 : BNE .turn_right
+  LDA.b #$06 : BRA .accept
 
 .horiz_top_0
   LDX.b #$00 : BRA .horiz_top_step
@@ -775,7 +804,7 @@ MenuMap_Move_Long:
 .top_cols
   db 15, 18, 21, 24
 .bot_cols
-  db 6, 9, 13, 17, 21, 24
+  db 6, 9, 12, 15, 18, 21, 24
 }
 
 ; Footer label in $7E1692 (14 tiles) when hovering Map (0) or Dungeon icons (7..9).
