@@ -8,7 +8,7 @@ import json
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -445,6 +445,49 @@ class RetroidCardTest(unittest.TestCase):
 
 
 class StateContractTest(unittest.TestCase):
+    def test_receipt_rejects_changed_symbols_before_scenarios(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rom = Path(tmp) / "applied.sfc"
+            rom.write_bytes(b"round-tripped ROM fixture")
+            recorded = Path(tmp) / "built.sym"
+            original = b"[labels]\n2B:CE7E Oracle_SwordSlots_MarkerSlot_owned\n"
+            changed = b"[labels]\n2B:9000 Oracle_SwordSlots_MarkerSlot_owned\n"
+            recorded.write_bytes(original)
+            rom_sha = suite.sha256_file(rom)
+            symbols_sha = suite.sha256_file(recorded)
+            receipt = {"artifacts": {
+                "output_rom": {"sha256": rom_sha},
+                "symbols": {"path": str(recorded), "sha256": symbols_sha},
+            }}
+            rom.with_suffix(".build.json").write_text(json.dumps(receipt), encoding="utf-8")
+            expected = {"Oracle_SwordSlots_MarkerSlot_owned": 0x2BCE7E}
+            self.assertEqual(suite.discover_symbols(rom, rom_sha), expected)
+
+            sibling = rom.with_suffix(".sym")
+            sibling.write_bytes(original)
+            recorded.write_bytes(changed)
+            args = ["--suite", str(SUITE_PATH), "--rom", str(rom), "--dry-run"]
+            for candidate, extra_args in (
+                (recorded, []),
+                (recorded, ["--symbols", str(recorded)]),
+                (sibling, []),
+            ):
+                with self.subTest(candidate=candidate.name, explicit=bool(extra_args)):
+                    if candidate == sibling:
+                        recorded.unlink()
+                        sibling.write_bytes(changed)
+                    stderr = io.StringIO()
+                    with redirect_stderr(stderr), redirect_stdout(io.StringIO()):
+                        self.assertEqual(suite.main(args + extra_args), 2)
+                    self.assertIn("symbols SHA-256 mismatch", stderr.getvalue())
+                    self.assertIn(str(candidate), stderr.getvalue())
+                    self.assertIn(symbols_sha, stderr.getvalue())
+                    self.assertIn(suite.sha256_file(candidate), stderr.getvalue())
+
+            sibling.write_bytes(original)
+            self.assertEqual(suite.discover_symbols(rom, rom_sha), expected)
+            self.assertEqual(suite.discover_symbols(rom, rom_sha, sibling), expected)
+
     def test_sword_words_and_rod_cursor(self):
         document = _suite()
         sword = next(item for item in document["scenarios"] if item["id"] == "sword_lv4_goronblade")

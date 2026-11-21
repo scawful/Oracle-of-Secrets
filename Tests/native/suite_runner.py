@@ -240,11 +240,18 @@ def load_json(path: Path) -> dict:
     return data
 
 
-def load_wla_symbols(path: Path) -> dict[str, int]:
+def load_wla_symbols(path: Path, *, expected_sha256: str | None = None) -> dict[str, int]:
     """Parse WLA-DX .sym [labels] entries as SNES address integers."""
+    data = path.read_bytes()
+    if expected_sha256 is not None:
+        actual_sha256 = hashlib.sha256(data).hexdigest()
+        if actual_sha256 != expected_sha256:
+            raise ValueError(
+                f"symbols SHA-256 mismatch for {path}: expected {expected_sha256}, got {actual_sha256}"
+            )
     symbols: dict[str, int] = {}
     in_labels = False
-    for raw_line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+    for raw_line in data.decode("utf-8", errors="replace").splitlines():
         line = raw_line.strip()
         if not line or line.startswith(";"):
             continue
@@ -262,28 +269,35 @@ def load_wla_symbols(path: Path) -> dict[str, int]:
 
 
 def discover_symbols(rom: Path | None, rom_sha: str | None, explicit: Path | None = None) -> dict[str, int]:
-    """Load WLA symbols from --symbols, a matching build receipt, or sibling .sym."""
-    if explicit is not None:
-        if not explicit.is_file():
-            raise ValueError(f"symbols file not found: {explicit}")
-        return load_wla_symbols(explicit)
+    """Load WLA symbols and enforce the symbol digest of a matching build receipt."""
+    if explicit is not None and not explicit.is_file():
+        raise ValueError(f"symbols file not found: {explicit}")
     if rom is None:
-        return {}
+        return load_wla_symbols(explicit) if explicit is not None else {}
+    sibling = rom.with_suffix(".sym")
     receipt_path = rom.with_suffix(".build.json")
+    artifacts = {}
     if receipt_path.is_file():
         receipt = load_json(receipt_path)
         artifacts = receipt.get("artifacts") if isinstance(receipt.get("artifacts"), dict) else {}
         out_rom = artifacts.get("output_rom") if isinstance(artifacts.get("output_rom"), dict) else {}
-        if out_rom.get("sha256") != rom_sha:
-            return {}
-        sym_meta = artifacts.get("symbols") if isinstance(artifacts.get("symbols"), dict) else {}
-        sym_raw = sym_meta.get("path")
-        if isinstance(sym_raw, str) and Path(sym_raw).is_file():
-            return load_wla_symbols(Path(sym_raw))
-    sibling = rom.with_suffix(".sym")
-    if sibling.is_file():
-        return load_wla_symbols(sibling)
-    return {}
+        if rom_sha is None or out_rom.get("sha256") != rom_sha:
+            return load_wla_symbols(explicit) if explicit is not None else {}
+    if "symbols" not in artifacts:
+        path = explicit if explicit is not None else sibling
+        return load_wla_symbols(path) if path.is_file() else {}
+
+    sym_meta = artifacts["symbols"]
+    expected_sha256 = sym_meta.get("sha256") if isinstance(sym_meta, dict) else None
+    if not isinstance(expected_sha256, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", expected_sha256):
+        raise ValueError(f"{receipt_path}: artifacts.symbols.sha256 must be a SHA-256 digest")
+
+    sym_raw = sym_meta.get("path")
+    recorded = Path(sym_raw) if isinstance(sym_raw, str) else sibling
+    path = explicit if explicit is not None else recorded
+    if explicit is None and not recorded.is_file() and sibling.is_file():
+        path = sibling
+    return load_wla_symbols(path, expected_sha256=expected_sha256.lower())
 
 
 def resolve_mem_addr(item: dict, symbols: dict[str, int] | None = None) -> tuple[int, str]:
