@@ -137,6 +137,12 @@ assert MenuScrollLevelV >= $7E0000+!MinecartCurrent+$02 || SongTintColor < $7E00
 ; Set by Prep for a placed cart; Main reads the stop tile again once.
 !MinecartStopTilePending = SprMiscA
 
+; Transient state on the active cart. 0 = follow the lever, 1 = east arm,
+; 2 = west arm. A trailing wheel holds the points until it clears them.
+!MinecartTrailingPoints = SprMiscE
+; Set only when boarding south from the two-way yard platform.
+!MinecartLeavingYardStop = SprMiscD
+
 ; =========================================================
 ; Collision setup:
 
@@ -229,11 +235,14 @@ Sprite_Minecart_Prep:
   ; If cart isn't appearing in room, check here for values to match
   ; against the MinecartTrack table values.
   ; print "MinecartPrep_CheckCoords ", pc
+  JSR D6Yard_RestoreParkedCart
   LDA.w !MinecartTrackX, Y : CMP.w SprCachedX : BNE .killMinecart
     LDA.w !MinecartTrackY, Y : CMP.w SprCachedY : BNE .killMinecart
       SEP #$20
   .active1
 
+  STZ.w !MinecartTrailingPoints, X
+  STZ.w !MinecartLeavingYardStop, X
   STZ.w SprMiscG, X ; Clear the active tossing flag
   STZ.w !MinecartJunctionLatch, X
   STZ.w !MinecartStopTilePending, X
@@ -452,7 +461,8 @@ Sprite_Minecart_Main:
           ; Adjust player pos
           JSR Minecart_SeatPlayer
 
-          ; Check if the cart is facing north or south
+          ; At the yard platform, Down+B boards toward the room entrance.
+          JSR D6Yard_SelectDeparture
           LDA.w SprMiscB, X : BEQ +
             JSR Minecart_SetDirectionSouth
             %GotoAction(4) ; Minecart_MoveSouth
@@ -478,6 +488,7 @@ Sprite_Minecart_Main:
     JSR InitMovement
 
     LDA.b #-!MinecartSpeed : STA.w SprYSpeed, X
+    JSR D6Cart_ApproachSpeed
 
     JSL Sprite_MoveVert
 
@@ -505,6 +516,7 @@ Sprite_Minecart_Main:
     JSR InitMovement
 
     LDA.b #!MinecartSpeed : STA.w SprXSpeed, X
+    JSR D6Cart_HaulSpeed
 
     JSL Sprite_MoveHoriz
 
@@ -553,6 +565,7 @@ Sprite_Minecart_Main:
     JSR InitMovement
 
     LDA.b #-!MinecartSpeed : STA.w SprXSpeed, X
+    JSR D6Cart_HaulSpeed
 
     JSL Sprite_MoveHoriz
 
@@ -587,6 +600,57 @@ Sprite_Minecart_Main:
 }
 
 ; =========================================================
+
+; Pilot lane speeds in signed 4.4 px/frame. Outside the marked straight or
+; approach the calling movement action has already loaded the ordinary speed.
+!D6CartHaulSpeed = 96            ; 6 px/frame
+!D6CartApproachSpeed = 48        ; 3 px/frame
+
+; Horizontal rail in $87, row 26, columns 20 through 37. Either direction
+; gets an uninterrupted straight. The station and the junction have 6
+; ordinary-speed tiles at their ends. Coordinates are world pixels.
+D6Cart_HaulSpeed:
+{
+  LDA.b $1B : BEQ .done
+  REP #$20
+  LDA.b $A0 : CMP.w #$0087 : BNE .restore
+  LDA.w SprCachedY : AND.w #$FFF8 : CMP.w #$10D0 : BNE .restore
+  LDA.w SprCachedX : CMP.w #$0EA0 : BCC .restore
+  CMP.w #$0F30 : BCS .restore
+  SEP #$20
+  LDA.w SprXSpeed, X : BMI .west
+  LDA.b #!D6CartHaulSpeed : BRA .set
+  .west
+  LDA.b #-!D6CartHaulSpeed
+  .set
+  STA.w SprXSpeed, X
+  RTS
+
+  .restore
+  SEP #$20
+  .done
+  RTS
+}
+
+; Northbound approach in $77, column 44, rows 38 through 48. The slow
+; approach includes the whole decision cell. The exit arm returns to 4.
+D6Cart_ApproachSpeed:
+{
+  LDA.b $1B : BEQ .done
+  REP #$20
+  LDA.b $A0 : CMP.w #$0077 : BNE .restore
+  LDA.w SprCachedX : AND.w #$FFF8 : CMP.w #$0F60 : BNE .restore
+  LDA.w SprCachedY : CMP.w #$0F30 : BCC .restore
+  CMP.w #$0F88 : BCS .restore
+  SEP #$20
+  LDA.b #-!D6CartApproachSpeed : STA.w SprYSpeed, X
+  RTS
+
+  .restore
+  SEP #$20
+  .done
+  RTS
+}
 
 HandlePlayerCameraAndMoveCart:
 {
@@ -641,6 +705,7 @@ StopCart:
   SEP #$20
 
   .stop_sprite
+  STZ.w !MinecartLeavingYardStop, X
   STZ.w !MinecartJunctionLatch, X
   STZ.w SprYSpeed, X
   STZ.w SprXSpeed, X
@@ -773,6 +838,7 @@ HandleTileDirections:
     %GotoAction(6) ; Minecart_Release
     RTS
   .player_on_cart
+  JSR D6Yard_UpdateTrailingPoints
 
   ; Setup Minecart position to look for tile IDs
   ; We use AND #$F8 to clamp to a 8x8 grid.
@@ -847,6 +913,15 @@ CheckForOutOfBounds:
 ; CLC if no stop occured, SEC if stop occured.
 CheckForStopTiles:
 {
+  ; A southbound departure shares its first 8px cell with an arriving
+  ; southbound cart. Ignore only that departure until the wheels leave.
+  LDA.w !MinecartLeavingYardStop, X : BEQ .read_tile
+    LDA.w SPRTILE : CMP.b #$B8 : BNE .left_platform
+    CLC
+    RTS
+    .left_platform
+    STZ.w !MinecartLeavingYardStop, X
+  .read_tile
   LDA.w SPRTILE
   CMP.b #$B7 : BEQ .check_direction
   CMP.b #$B8 : BEQ .check_direction
@@ -1111,6 +1186,117 @@ CheckForCornerTiles:
   }
 }
 
+; $77 has one placed cart per route, both at the west landing. Restore
+; that owner's position when its parked coordinates name either other
+; platform. Ordinary placements and active followers retain their paths.
+; Entry/exit M16, Y = two-byte route index. Preserve slot X and index Y.
+D6Yard_RestoreParkedCart:
+{
+  LDA.b RoomIndex : CMP.w #$0077 : BNE .done
+  CPY.b #$04 : BEQ .route
+  CPY.b #$06 : BNE .done
+  .route
+  LDA.w SprCachedX : CMP.w #$0E80 : BNE .done
+  LDA.w SprCachedY : CMP.w #$0EB0 : BNE .done
+  LDA.w !MinecartTrackX, Y : CMP.w #$0F60 : BEQ .yard
+    CMP.w #$0F98 : BNE .done
+    LDA.w !MinecartTrackY, Y : CMP.w #$0E98 : BNE .done
+    BRA .restore
+  .yard
+  LDA.w !MinecartTrackY, Y : CMP.w #$0F70 : BNE .done
+  .restore
+  SEP #$20
+  LDA.w !MinecartTrackX, Y : STA.w SprX, X
+  LDA.w !MinecartTrackX+1, Y : STA.w SprXH, X
+  LDA.w !MinecartTrackY, Y : STA.w SprY, X
+  LDA.w !MinecartTrackY+1, Y : STA.w SprYH, X
+  JSR UpdateCachedCoords
+  REP #$20
+  .done
+  RTS
+}
+
+D6Yard_SelectDeparture:
+{
+  LDA.b RawJoypad1L : AND.b #$04 : BEQ .done
+  LDA.b $1B : BEQ .done
+  LDA.b $A1 : BNE .done
+  LDA.b RoomIndex : CMP.b #$77 : BNE .done
+  LDA.w SprXH, X : CMP.b #$0F : BNE .done
+  LDA.w SprYH, X : CMP.b #$0F : BNE .done
+  LDA.w SprX, X : AND.b #$F8 : CMP.b #$60 : BNE .done
+  LDA.w SprY, X : AND.b #$F8 : CMP.b #$70 : BNE .done
+  LDA.b #South : STA.w SprMiscB, X
+  LDA.b #$01 : STA.w !MinecartLeavingYardStop, X
+  .done
+  RTS
+}
+
+; The receiving yard turnout is on the $0F60/$0F30 cell. Sample the
+; approaching wheels before they enter it. Retaining the same alignment
+; across the cell prevents a second turn on the following movement tick.
+D6Yard_UpdateTrailingPoints:
+{
+  LDA.b $1B : BEQ .clear
+  LDA.b $A1 : BNE .clear
+  LDA.b RoomIndex : CMP.b #$77 : BNE .clear
+  LDA.w SprXH, X : CMP.b #$0F : BNE .clear
+  LDA.w SprYH, X : CMP.b #$0F : BNE .clear
+  LDA.w SprY, X : CMP.b #$30 : BCC .clear
+                 CMP.b #$48 : BCS .clear
+  LDA.w SprX, X : CMP.b #$60 : BCC .western_arm
+                 CMP.b #$68 : BCS .eastern_arm
+
+  ; Northbound chooses using the lever. Southbound holds through the exit.
+  LDA.w SprMiscB, X : CMP.b #North : BEQ .clear
+  RTS
+
+  .western_arm
+  CMP.b #$48 : BCC .clear
+  LDA.w SprMiscB, X : CMP.b #East : BNE .clear
+  LDA.b #$02 : BRA .approach
+
+  .eastern_arm
+  CMP.b #$80 : BCS .clear
+  LDA.w SprMiscB, X : CMP.b #West : BNE .clear
+  LDA.b #$01
+  .approach
+  LDY.w SprY, X : CPY.b #$38 : BCS .clear
+  STA.w !MinecartTrailingPoints, X
+  RTS
+  .clear
+  STZ.w !MinecartTrailingPoints, X
+  RTS
+}
+
+; X = points sprite, Y = its lever channel. Both graphics and dispatch
+; use the same alignment. Only the turnout in the receiving yard can yield.
+D6Yard_ReadPoints:
+{
+  LDA.b $1B : BEQ .manual
+  LDA.b $A1 : BNE .manual
+  LDA.b RoomIndex : CMP.b #$77 : BNE .manual
+  CPY.b #$00 : BNE .manual
+  LDA.w SprAction, X : BNE .manual
+  LDA.w SprXH, X : CMP.b #$0F : BNE .manual
+  LDA.w SprYH, X : CMP.b #$0F : BNE .manual
+  LDA.w SprX, X : CMP.b #$60 : BNE .manual
+  LDA.w SprY, X : CMP.b #$30 : BNE .manual
+  LDA.b !LinkInCart : BEQ .manual
+  LDA.w !MinecartCurrent : CMP.b #$10 : BCS .manual
+  TAY
+  LDA.w SprType, Y : CMP.b #$A3 : BNE .manual_zero
+  LDA.w SprState, Y : CMP.b #$09 : BNE .manual_zero
+  LDA.w !MinecartTrailingPoints, Y : BEQ .manual_zero
+  DEC
+  RTS
+  .manual_zero
+  LDY.b #$00
+  .manual
+  LDA.w SwitchRam, Y
+  RTS
+}
+
 ; Check for the switch_track sprite and move based on the
 ; state of that sprite.
 HandleDynamicSwitchTileDirections:
@@ -1136,7 +1322,12 @@ HandleDynamicSwitchTileDirections:
   STA.b $07 ; Store the action index in $07
 
   ; Get the subtype of the track so that we can get its on/off state.
-  LDA.w SprSubtype, Y : TAY
+  PHX
+  TYX
+  LDY.w SprSubtype, X
+  JSR D6Yard_ReadPoints
+  PLX
+  CLC : ADC.b $07 : STA.b $07
 
   ; Normalize the tile data and get the type of track (TL, BL, TR, BR) and
   ; x2 so that we can read the correct column in the table.
@@ -1144,7 +1335,7 @@ HandleDynamicSwitchTileDirections:
 
   ; Add the current direction and the state of the switch to determine
   ; which direction we should go next.
-  CLC : ADC.w SwitchRam, Y : CLC : ADC.b $07 : TAY
+  CLC : ADC.b $07 : TAY
   LDA.w .DirectionTileLookup, Y
   CMP.b #$01 : BEQ .move_north
   CMP.b #$02 : BEQ .move_east
