@@ -1429,6 +1429,13 @@ org $068841 ; @hook module=Sprites
 org $1AFC52
   db $06 ; check for maiden instead of zelda
 
+; The follower check at $1AFC4D already requires the Maiden. Only the
+; Glacia library can move its shelf without the Lamp.
+assert read4($1AFC55) == $7EF34AAF, "Castle mantle Lamp check moved"
+org $1AFC55
+  JSL GlaciaLibrary_CheckMantleLamp ; @hook module=Sprites name=GlaciaLibrary_CheckMantleLamp kind=jsl target=GlaciaLibrary_CheckMantleLamp
+  assert pc() == $1AFC59
+
 org $1AFCA7
   ; Tiles
   db $0C, $0E, $0C, $2C, $2E, $2C

@@ -518,6 +518,19 @@ incsrc "Sprites/Enemies/anti_kirby.asm"
 incsrc "Sprites/Enemies/puffstool.asm"
 %log_end("puffstool", !LOG_SPRITES)
 
+; The mantle branches on Z with an 8-bit accumulator. Keep the full room
+; comparison here at the bank tail, leaving existing sprite addresses stable.
+GlaciaLibrary_CheckMantleLamp:
+  REP #$20
+  LDA.b $A0 : CMP.w #$00BD
+  SEP #$20
+  BNE .other_room
+  LDA.b #$01
+  RTL
+.other_room
+  LDA.l $7EF34A
+  RTL
+
 ; A file that orgs into a vanilla bank must pushpc/pullpc, or the next incsrc
 ; lands on vanilla code (fortune_teller.asm put ranch_girl/cloud_bridge on the
 ; vanilla fortune teller at $0DC92E until 2026-09-26).

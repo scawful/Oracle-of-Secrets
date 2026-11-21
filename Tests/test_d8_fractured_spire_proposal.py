@@ -135,9 +135,39 @@ class D8FracturedSpireProposalTests(unittest.TestCase):
 
             self.assertIn("dw $0093, $0094, $0095, $00A0, $00B0, $00A7, $00A6, $0096", sky_txt)
             self.assertIn("dw $008C, $0090, $0091, $0092, $009B, $009C, $009D", sky_txt)
-            self.assertIn("!PIT_DAMAGE_EXT_WORDS = (62+", pit_txt)
-            self.assertIn("protected_size=128", pit_txt)
+            self.assertIn("!PIT_DAMAGE_EXT_WORDS = (63+", pit_txt)
+            for size in (126, 128, 130):
+                self.assertIn(f"protected_size={size} name=RoomsWithPitDamageExt", pit_txt)
+            self.assertEqual(pit_txt.count("dw $0079"), 1)
+            P.patch_sandbox_asm(sb)
+            self.assertEqual((sb / "Dungeons/sky_pit_damage.asm").read_text(encoding="utf-8"), pit_txt)
             self.assertIn("dw $0093, $0094, $0095, $00A0, $00B0, $00A7, $00A6, $0096", pit_txt)
+
+    def test_legacy_nine_sky_rooms_shrink_once_with_their_tail_guards(self):
+        with tempfile.TemporaryDirectory(prefix="oos-d8-p2-test-") as td:
+            sb = Path(td)
+            (sb / "Dungeons").mkdir()
+            shutil.copyfile(ROOT / "Dungeons/sky_room_sky.asm", sb / "Dungeons/sky_room_sky.asm")
+            path = sb / "Dungeons/sky_pit_damage.asm"
+            current = (ROOT / "Dungeons/sky_pit_damage.asm").read_text(encoding="utf-8")
+            # The pre-Phase-3 source had one more sky room and no $0079,
+            # thus the same total extent and tail guards as the current table.
+            legacy = "".join(line for line in current.splitlines(keepends=True)
+                             if not line.startswith("  dw $0079"))
+            legacy = legacy.replace(
+                "dw $0093, $0094, $0095, $00A0, $00B0, $00A7, $00A6, $0096",
+                "dw $0090, $0091, $0092, $0093, $0094, $0095, $00A0, $00B0, $00A7",
+            )
+            path.write_text(legacy, encoding="utf-8")
+            P.patch_sandbox_asm(sb)
+            result = path.read_text(encoding="utf-8")
+            self.assertIn("!PIT_DAMAGE_EXT_WORDS = (62+", result)
+            for size in (124, 126, 128):
+                self.assertIn(f"protected_size={size} name=RoomsWithPitDamageExt", result)
+            self.assertIn("read4($33F8D8) == 0 && read4($33F8DC) == 0", result)
+            self.assertIn("read4($33F8D8) == 0 && read2($33F8DC) == 0", result)
+            P.patch_sandbox_asm(sb)
+            self.assertEqual(path.read_text(encoding="utf-8"), result)
 
     def test_room_96_somaria_socket_marker_and_clearance(self):
         objs, _doors = P.build_room_96_objects()
