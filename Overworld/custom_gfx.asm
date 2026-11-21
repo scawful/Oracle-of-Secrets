@@ -13,11 +13,13 @@ endif
   .not_korok_cove
   LDA.b #$00 : STA.l Korok_VramState
   .check_boat
+if defined("DISABLE_SPRITES")
 if !DISABLE_SPRITES == 0
   LDA.b $1B : BNE .boat
   LDA.b $8A : CMP.b #$50 : BNE .boat
     JSL GirlMaku_BlankedGraphics
   .boat
+endif
 endif
   LDA $8A : CMP.b #$38 : BNE .boat_area
   .load
@@ -174,6 +176,8 @@ KorokSpriteSheets_DataEnd:
 assert pc() <= $59D800, "KorokSpriteSheets overflowed $59C000-$59D7FF"
 pullpc
 
+if defined("DISABLE_SPRITES")
 if !DISABLE_SPRITES == 0
   incsrc "girl_maku_gfx.asm"
+endif
 endif
