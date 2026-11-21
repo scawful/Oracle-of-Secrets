@@ -1518,11 +1518,11 @@ WaywardTravel_ScheduleTable:
   db !Sub_Wayward_MilkCart,    $11, 17, 19, $01, $00 : dw $0380, $0568 ; Dusk Ranch Path (clear of statue, HUD & east edge!)
   db !Sub_Wayward_MalonMarket, $11, 17, 19, $01, $00 : dw $03A0, $0580 ; Dusk Ranch Path (clear of statue, HUD & east edge!)
 
-  ; ---- Pack 1 (Wave 2: Peddler, Postman, Carpenter, Anju, Sweet Granny) ----
-  ; Pack Peddler ($02): $23 AM -> $12 Crossroads Midday -> $0A Mtn Inn Dusk/Night
-  db !Sub_Wayward_PackPeddler, $23,  6,  9, $00, $01 : dw $06F0, $0930
-  db !Sub_Wayward_PackPeddler, $12, 10, 16, $00, $00 : dw $0500, $0510
-  db !Sub_Wayward_PackPeddler, $0A, 17,  5, $00, $00 : dw $0510, $0360
+  ; ---- Pack 1 (Wave 2: Postman, Carpenter, Anju, Sweet Granny; Pack Peddler disabled for now) ----
+  ; Temporarily disabled from overworld spawning while Goron Pack Peddler art & perf are reworked:
+  ; db !Sub_Wayward_PackPeddler, $23,  6,  9, $00, $01 : dw $06F0, $0930
+  ; db !Sub_Wayward_PackPeddler, $12, 10, 16, $00, $00 : dw $0500, $0510
+  ; db !Sub_Wayward_PackPeddler, $0A, 17,  5, $00, $00 : dw $0510, $0360
 
   ; Postman ($03): $23 SW AM/Night -> $11 Ranch Path 10..14 -> $1A South Rd 15..19
   db !Sub_Wayward_Postman,     $23, 20,  9, $00, $00 : dw $06B0, $0B00
