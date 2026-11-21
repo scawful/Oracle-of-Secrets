@@ -98,6 +98,8 @@ endif
 ; Invisible Kalyxo Castle ($0B <-> $4B) breach spot warp at ($07C0, $0400):
 ; Flagged off until physical breach tile/event is placed and wired.
 !ENABLE_FINALE_BREACH_SPOT_WARP     = 0
+; Temporary Beta 1 in-game activation rules & grant hooks (Core/beta1_temp_unlocks.asm).
+!ENABLE_BETA1_TEMP_UNLOCKS          = 1 ; [BETA1_TEMP_REMOVE_FOR_1_0]
 
 ; --- Section-specific Log Flags ---
 ; Set these to 1 to see detailed logs for that section, or 0 to hide them.
