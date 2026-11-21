@@ -363,6 +363,11 @@ class Harness:
             sy = (h.get(SPR_Y + slot) | (h.get(SPR_YH + slot) << 8)) - h.get16(CAM_Y)
             h.put16(0x00, sx & 0xFFFF)
             h.put16(0x02, sy & 0xFFFF)
+            # Match real vanilla Sprite_PrepOamCoord ($06:E416), which clobbers DP $04..$07!
+            h.put(0x04, 0xCC)
+            h.put(0x05, 0xDD)
+            h.put(0x06, 0xEE)
+            h.put(0x07, 0xFF)
 
         def solid_collide(h: "Harness") -> None:
             h.solid_count += 1
@@ -702,16 +707,18 @@ class WaywardTravelersTest(unittest.TestCase):
         h.put(TIME_HOURS, 0)
         h.put(SIDEQUEST2, 0x00)
         h.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
-        self.assertEqual(self._active_wayward(h), [(SUB_MILK_CART, 0x01, 0x0250, 0x0190)])
+        self.assertEqual(self._active_wayward(h), [(SUB_MILK_CART, 0x01, 0x0258, 0x01C4)])
         self.assertEqual(h.get(WW_VRAM_PACK), 0x00)
+        # Verify per-subtype OAM allocation efficiency ($0E40,X & $1F): MilkCart=6!
+        self.assertEqual(h.get(0x7E0E40 + 15) & 0x1F, 6)
 
         # 2. Full 24h Wave 1 + Wave 2 schedule verification (dual-ROM coords!)
         expectations = [
             # Pack 0 (Wave 1)
-            (0x00, 7,  1, 0, [(SUB_MILK_CART, 0x01, 0x0250, 0x0190)]),
+            (0x00, 7,  1, 0, [(SUB_MILK_CART, 0x01, 0x0258, 0x01C4)]),
             (0x23, 13, 1, 0, [(SUB_MILK_CART, 0x01, 0x06F0, 0x0930), (SUB_MALON_MARKET, 0x00, 0x0720, 0x0930)]),
-            (0x11, 18, 1, 0, [(SUB_MILK_CART, 0x00, 0x03C0, 0x0530), (SUB_MALON_MARKET, 0x00, 0x03D0, 0x0550)]),
-            (0x00, 22, 1, 0, [(SUB_MILK_CART, 0x01, 0x0250, 0x0190)]),
+            (0x11, 18, 1, 0, [(SUB_MILK_CART, 0x00, 0x0380, 0x0568), (SUB_MALON_MARKET, 0x00, 0x03A0, 0x0580)]),
+            (0x00, 22, 1, 0, [(SUB_MILK_CART, 0x01, 0x0258, 0x01C4)]),
             # Pack 1 (Wave 2)
             (0x23, 8,  1, 1, [
                 (SUB_PACK_PEDDLER, 0x01, 0x06F0, 0x0930),
@@ -730,7 +737,7 @@ class WaywardTravelersTest(unittest.TestCase):
                 (SUB_ANJU,         0x00, 0x08B0, 0x09C0),
                 (SUB_SWEET_GRANNY, 0x00, 0x0740, 0x0B00),
             ]),
-            (0x11, 12, 1, 1, [(SUB_POSTMAN,      0x00, 0x03C0, 0x0530)]),
+            (0x11, 12, 1, 1, [(SUB_POSTMAN,      0x00, 0x0388, 0x0570)]),
             (0x1A, 17, 1, 1, [(SUB_POSTMAN,      0x00, 0x04E0, 0x0710)]),
             (0x12, 7,  1, 1, [(SUB_CARPENTER,    0x00, 0x0550, 0x0520)]),
             (0x12, 13, 1, 1, [(SUB_PACK_PEDDLER, 0x00, 0x0500, 0x0510)]),
@@ -746,6 +753,11 @@ class WaywardTravelersTest(unittest.TestCase):
             hc.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
             self.assertEqual(self._active_wayward(hc), expected, f"Area ${area:02X} Hour {hr}")
             self.assertEqual(hc.get(WW_VRAM_PACK), exp_pack, f"Pack mismatch on ${area:02X} hr {hr}")
+            for slot in range(16):
+                if hc.get(SPR_STATE + slot) and hc.get(SPR_TYPE + slot) == SPR_ID_WAYWARD:
+                    sub = hc.get(SPR_SUBTYPE + slot)
+                    want_oam = 6 if sub == SUB_MILK_CART else (4 if sub == SUB_PACK_PEDDLER else 3)
+                    self.assertEqual(hc.get(0x7E0E40 + slot) & 0x1F, want_oam, f"OAM alloc mismatch sub=${sub:02X}")
 
         # 3. Pack Coherence Guard: if Pack 1 is live on $23 at 09:00 and hour rolls to 10:00,
         #    MUST NOT spawn Pack 0 (Malon/Cart) or overwrite Pack 1 VRAM mid-visit!

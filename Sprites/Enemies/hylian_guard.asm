@@ -111,6 +111,14 @@ HylianGuard_IsHylianSheet:
   SEP #$10
   PLX
   CMP.b #$49 : BNE .no
+if defined("WAYWARD_WRAM_DEFINED")
+  ; Yield Slot 1 ($5400-$57FF) cleanly whenever Wayward Travelers own it on this OW map!
+  LDA.b $1B : BNE .no_wayward_clash
+  LDA.l WaywardNpc_VramState : BEQ .no_wayward_clash
+  LDA.l WaywardNpc_LastInd : BNE .no_wayward_clash
+  LDA.l WaywardNpc_LastArea : CMP.b $8A : BEQ .no
+.no_wayward_clash
+endif
   SEC
   RTS
 .no

@@ -449,11 +449,22 @@ WaywardNpc_EnsureAndDrawElder:
 ; ------------------------------------------------------------------------------
 WaywardNpc_Draw16x24Core:
 {
+  ; Preserve $04..$07 across vanilla Sprite_PrepOamCoord ($06:E416) and
+  ; Sprite_OAM_AllocateDeferToPlayer, which clobber scratch DP $00..$07!
+  LDA.b $04 : PHA
+  LDA.b $05 : PHA
+  LDA.b $06 : PHA
+  LDA.b $07 : PHA
   JSL Sprite_PrepOamCoord : BCC .on_screen
+    PLA : PLA : PLA : PLA
     RTS
 .on_screen
   JSL Sprite_OAM_AllocateDeferToPlayer
   JSR WaywardNpc_CalcScreenXY
+  PLA : STA.b $07
+  PLA : STA.b $06
+  PLA : STA.b $05
+  PLA : STA.b $04
 
   LDY.b #$00
 
@@ -715,6 +726,24 @@ WaywardNpc_DrawWave2Villager:
 ; ==============================================================================
 ; Sprite_WaywardVillager ($30) Prep & Main Entrypoints
 ; ==============================================================================
+; Set efficient per-subtype OAM slot count in $0E40,Y (preserving top 3 flags $E0):
+;   MilkCart ($00) = 6, PackPeddler ($02) = 4, 16x24 villagers = 3 (-50% OAM slots!).
+; In: A = SprSubtype, Y = sprite slot index. Preserves X, Y.
+WaywardNpc_SetSubtypeOamY:
+{
+  CMP.b #!Sub_Wayward_MilkCart : BEQ .six
+  CMP.b #!Sub_Wayward_PackPeddler : BEQ .four
+    LDA.b #$03 : BRA .apply
+.six
+  LDA.b #$06 : BRA .apply
+.four
+  LDA.b #$04
+.apply
+  STA.b $00
+  LDA.w $0E40, Y : AND.b #$E0 : ORA.b $00 : STA.w $0E40, Y
+  RTS
+}
+
 Sprite_WaywardVillager_Prep:
 {
   PHB : PHK : PLB
@@ -724,6 +753,9 @@ Sprite_WaywardVillager_Prep:
   STZ.w $0DC0, X
   STZ.w SprMiscD, X
   STZ.w SprTimerA, X
+  TXY
+  LDA.w SprSubtype, X
+  JSR WaywardNpc_SetSubtypeOamY
   LDA.w SprSubtype, X
   JSR WaywardNpc_PackForSubtype
   JSR WaywardNpc_EnsurePackLocal
@@ -1261,6 +1293,7 @@ WaywardTravel_Tick:
   ; Populate spawned slot Y from table entry X ($09)
   LDX.b $09
   LDA.w WaywardTravel_ScheduleTable+0, X : STA.w SprSubtype, Y
+  JSR WaywardNpc_SetSubtypeOamY
   LDA.w WaywardTravel_ScheduleTable+5, X : STA.w SprMiscA, Y ; facing (0=L, 1=R)
   LDA.w WaywardTravel_ScheduleTable+6, X : STA.w SprX, Y
   LDA.w WaywardTravel_ScheduleTable+7, X : STA.w SprXH, Y
@@ -1362,8 +1395,9 @@ WaywardTravel_ThinRoadEnemies:
   JMP .next
 .prot_done
 
-  ; Always clear Slot-1 $BC guards ($41-$45, $4B) on an active traveler corridor road
+  ; Always clear Slot-1 $BC guards ($41-$45, $48, $4B) on an active traveler corridor road
   LDA.b $00
+  CMP.b #$48 : BEQ .clear_enemy
   CMP.b #$4B : BEQ .clear_enemy
   CMP.b #$41 : BCC .check_all_travelers
   CMP.b #$46 : BCC .clear_enemy
@@ -1429,13 +1463,13 @@ WaywardTravel_ThinRoadEnemies:
 ; ==============================================================================
 WaywardTravel_ScheduleTable:
   ; ---- Pack 0 (Wave 1: Malon & Lon Lon Milk Cart) ----
-  db !Sub_Wayward_MilkCart,    $00,  0, 23, $81, $01 : dw $0250, $0190 ; Pre-cure Ranch courtyard
-  db !Sub_Wayward_MilkCart,    $00,  6,  9, $01, $01 : dw $0250, $0190 ; AM Ranch courtyard
-  db !Sub_Wayward_MilkCart,    $00, 20,  5, $01, $01 : dw $0250, $0190 ; Night Ranch courtyard
+  db !Sub_Wayward_MilkCart,    $00,  0, 23, $81, $01 : dw $0258, $01C4 ; Pre-cure Ranch lawn (clear of Grandma, Ranch Girl & Epona!)
+  db !Sub_Wayward_MilkCart,    $00,  6,  9, $01, $01 : dw $0258, $01C4 ; AM Ranch lawn (clear of Grandma, Ranch Girl & Epona!)
+  db !Sub_Wayward_MilkCart,    $00, 20,  5, $01, $01 : dw $0258, $01C4 ; Night Ranch lawn (clear of Grandma, Ranch Girl & Epona!)
   db !Sub_Wayward_MilkCart,    $23, 10, 16, $01, $01 : dw $06F0, $0930 ; Midday Wayward Plaza
   db !Sub_Wayward_MalonMarket, $23, 10, 16, $01, $00 : dw $0720, $0930 ; Midday Wayward Plaza
-  db !Sub_Wayward_MilkCart,    $11, 17, 19, $01, $00 : dw $03C0, $0530 ; Dusk Ranch Path (clear of statue!)
-  db !Sub_Wayward_MalonMarket, $11, 17, 19, $01, $00 : dw $03D0, $0550 ; Dusk Ranch Path
+  db !Sub_Wayward_MilkCart,    $11, 17, 19, $01, $00 : dw $0380, $0568 ; Dusk Ranch Path (clear of statue, HUD & east edge!)
+  db !Sub_Wayward_MalonMarket, $11, 17, 19, $01, $00 : dw $03A0, $0580 ; Dusk Ranch Path (clear of statue, HUD & east edge!)
 
   ; ---- Pack 1 (Wave 2: Peddler, Postman, Carpenter, Anju, Sweet Granny) ----
   ; Pack Peddler ($02): $23 AM -> $12 Crossroads Midday -> $0A Mtn Inn Dusk/Night
@@ -1445,7 +1479,7 @@ WaywardTravel_ScheduleTable:
 
   ; Postman ($03): $23 SW AM/Night -> $11 Ranch Path 10..14 -> $1A South Rd 15..19
   db !Sub_Wayward_Postman,     $23, 20,  9, $00, $00 : dw $06B0, $0B00
-  db !Sub_Wayward_Postman,     $11, 10, 14, $00, $00 : dw $03C0, $0530
+  db !Sub_Wayward_Postman,     $11, 10, 14, $00, $00 : dw $0388, $0570
   db !Sub_Wayward_Postman,     $1A, 15, 19, $00, $00 : dw $04E0, $0710
 
   ; Master Carpenter ($04): $12 Crossroads AM -> $2A Village Rd Midday -> $23 SE Dusk/Night
