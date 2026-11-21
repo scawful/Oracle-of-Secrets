@@ -90,29 +90,32 @@ SARIA_REMAP = {
     10: 6,  # Bright Lime -> Farore Lime
     11: 9,  # Bright Lime Shine -> Bright Lime Shine
     12: 2,  # Golden Belt Buckle -> Farore Gold/Yellow!
-    13: 6,  # Arms/Sleeves (D) -> Farore Lime GREEN!
-    14: 2,  # Belt/Trim (E) -> context-mapped below (waist=2 Yellow, shoulders=7 Emerald, boots=3 Brown)
+    13: 4,  # Hands/Skin (D) -> Warm Peach Skin (NOT green!)
+    14: 6,  # Sleeves/Belt/Boots (E) -> context-mapped below (sleeves=6 Lime, waist=2 Yellow, boots=3 Brown)
     15: 15, # Blade/Shield Steel -> Blade Steel
 }
 
-# One-bun $A8-style Side Head facing RIGHT (exact Aux[03] order: 6=Lime, 7=Emerald, 8=DeepForest, 9=BrightLime, 2=Gold, 5=Charcoal!)
+# One-bun $A8-style Side Head facing RIGHT (exact Aux[03] order: 6=Lime, 7=Emerald, 3=WarmBrown, 4=Peach, 2=Gold, 1=White, 5=Charcoal!)
+# Matches $A8 Front Head pixel harmony: dark green (7) bun top, bright lime (6) bun middle & main hair,
+# single-pixel yellow decal (2) in bun (no yellow line), dark green (7) hair outline, warm brown (3)
+# face/ear outline, larger pointed elvish ear, and two white pixels (11) above a 2px-tall dark eye!
 SIDE_HEAD_ONEBUN_ROWS = [
-    "..5555..........",  # 0: big round single pom-pom bun top (exact $A8 bun width!)
-    ".566665..5555...",  # 1: bright lime bun top + smooth round head crown
-    "56967765576675..",  # 2: lush round bun + crown highlight
-    "567777257677775.",  # 3: yellow hair tie (2) anchoring bun to crown
-    "577772357722765.",  # 4: golden band accent matching $A8 Front bangs
-    "5767235777277765",  # 5: bun lower curve + sweeping $A8 bangs
-    ".557757777777675",  # 6: crisp bangs curving over brow
-    "..5577777766775.",  # 7: side hair lock + bang fringe
-    "...577777732775.",  # 8: hairline matching $A8 row 8
-    ".55347774444745.",  # 9: pointed Hylian ear tip + forehead/brow
-    "..5345774415445.",  # 10: ear + ONE crisp tall $A8-style eye (white 1 + dark 5)
-    "...555774415445.",  # 11: ear bottom + vertical eye middle
-    ".....5734415435.",  # 12: cheek + vertical eye bottom (exact 3px height of $A8)
-    "......53444435..",  # 13: rounded peach chin
-    ".......533335...",  # 14: warm brown chin underside (exact $A8 row 14)
-    "........5555....",  # 15: crisp charcoal chin outline (exact $A8 row 15)
+    "..5555..........",  # 0: round single pom-pom bun top outline
+    ".577775..5555...",  # 1: dark green (7) bun top + round head crown
+    "57666675577775..",  # 2: bright lime (6) bun middle + dark green (7) crown outline
+    "566266677666675.",  # 3: single-pixel yellow decal (2) in bun + bright lime (6) hair fill
+    "5766667766666675",  # 4: bun lower curve + bright lime (6) bangs
+    ".576675766666675",  # 5: bright lime (6) hair outlined by dark green (7)
+    "..55757666662675",  # 6: sweeping bright lime (6) bangs + subtle gold headband glint
+    "....57666666675.",  # 7: bright lime (6) side hair + dark green (7) hairline rim
+    "..553576667775..",  # 8: prominent pointed elvish ear tip + dark green (7) hairline
+    ".53443576744435.",  # 9: large elvish ear + dark green side lock + brow + brown face rim (3)
+    "..53443574411435",  # 10: large elvish ear base + TWO WHITE EYE PIXELS (11) ABOVE!
+    "...5335774415435",  # 11: ear underside + dark green sideburn + eye row 1 (2px black high)
+    ".....57344415435",  # 12: warm brown (3) face outline + eye row 2 (NOT 3px black high!)
+    "......534444435.",  # 13: rounded peach cheek + warm brown (3) jaw outline
+    ".......5333335..",  # 14: warm brown (3) chin underside (exact $A8 row 14)
+    "........55555...",  # 15: crisp charcoal chin outline
 ]
 
 # Complete ALTTP 28 KB Link sheet head 16x16 slot table (8x8 tile (row, col) -> head kind):
@@ -307,8 +310,13 @@ def build_body_sheet_from_zspr(
                     lx = bx_in_16 + x
                     v = tile[y][x]
                     if body_id == "saria":
-                        if v == 14:  # Saria E: waist belt -> Gold (2), shoulders -> Emerald (7), boots -> Brown (3)
-                            nv = 2 if 7 <= ly <= 10 else (7 if ly <= 6 else 3)
+                        if v == 14:  # Saria E: boots -> Brown (3), waist belt -> Gold (2), sleeves/arms -> Lime Green (6)
+                            if ly >= 11:
+                                nv = 3
+                            elif 7 <= ly <= 10 and 3 <= lx <= 12:
+                                nv = 2
+                            else:
+                                nv = 6
                         elif v == 2:  # Saria 2: boots -> Warm Brown (3), torso crease -> Deep Forest (8)
                             nv = 3 if ly >= 11 else 8
                         elif v == 1 and 8 <= ly <= 10 and 6 <= lx <= 9:
