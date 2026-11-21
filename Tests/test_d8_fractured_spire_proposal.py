@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Unit and invariant checks for Scripts/Proposals/apply_d8_fractured_spire.py."""
+from __future__ import annotations
+
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "Scripts/Proposals"))
+import apply_d8_fractured_spire as P  # noqa: E402
+
+
+class D8FracturedSpireProposalTests(unittest.TestCase):
+    def test_safety_guards_refuse_live_rom_and_repo_root(self):
+        with self.assertRaises(P.SafetyError):
+            P.assert_safe_rom_path(Path("/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/rom"))
+        with self.assertRaises(P.SafetyError):
+            P.assert_safe_rom_path(ROOT / "Roms" / "oos168x.sfc")
+        with self.assertRaises(P.SafetyError):
+            P.assert_safe_sandbox_dir(ROOT)
+
+        proc = subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "Scripts/Proposals/apply_d8_fractured_spire.py"),
+                "--mode",
+                "patch-sandbox-asm",
+                "--sandbox-src",
+                str(ROOT),
+            ],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(proc.returncode, 3, proc.stderr)
+
+    def test_object_codecs_round_trip_type1_type2_type3(self):
+        samples_t1 = [
+            (0x0C2, 0, 32, 13),
+            (0x029, 18, 39, 6),
+            (0x032, 50, 17, 0x0D),
+            (0x06B, 5, 40, 15),
+        ]
+        for oid, x, y, s in samples_t1:
+            rec = P.encode_type1(oid, x, y, s)
+            self.assertEqual(P.decode_any(rec), (oid, x, y, s))
+
+        samples_t2 = [
+            (0x138, 50, 36),
+            (0x139, 22, 4),
+            (0x138, 46, 4),
+            (0x120, 24, 56),
+        ]
+        for oid, x, y in samples_t2:
+            rec = P.encode_type2(oid, x, y)
+            self.assertEqual(P.decode_any(rec), (oid, x, y, 0))
+
+        for oid, x, y in ((0xFB1, 47, 15), (0xF99, 47, 52)):
+            rec = P.encode_type3(oid, x, y)
+            self.assertEqual(P.decode_any(rec), (oid, x, y, 0))
+
+        with self.assertRaises(ValueError):
+            P.sky_crack_obj(0x0B, 10, 10)
+
+    def test_phase2_open_and_enclosed_sets_partition_d8_and_d9(self):
+        open_set = set(P.PHASE2_OPEN_SKY_ROOMS)
+        enc_set = set(P.PHASE2_ENCLOSED_ROOMS)
+        self.assertEqual(len(open_set & enc_set), 0)
+        # All 11 D8 owned rooms covered across enclosed 1F ($90-$92) + open sky B1-B3 ($93-$95,$A0,$B0,$A7,$A6,$96)
+        self.assertEqual((open_set | enc_set) - {0x8C, 0x9B, 0x9C, 0x9D}, set(P.D8_ROOMS))
+        self.assertEqual(open_set, {0x93, 0x94, 0x95, 0xA0, 0xB0, 0xA7, 0xA6, 0x96})
+        self.assertTrue({0x90, 0x91, 0x92}.issubset(enc_set))
+        self.assertTrue({0x8C, 0x9B, 0x9C, 0x9D}.issubset(enc_set))
+
+    def test_inverted_pause_map_slot2_invariants(self):
+        self.assertEqual(P.INVERTED_SLOT2_BASEMENTS, 3)
+        self.assertEqual(P.INVERTED_SLOT2_UPPERS, 1)
+        self.assertEqual(P.INVERTED_SLOT2_BOSS_FLOOR, -3)
+        floor_names = [name for name, _ in P.INVERTED_SLOT2_GRIDS]
+        self.assertEqual(floor_names, ["B3", "B2", "B1", "1F"])
+        placed = []
+        for _fname, cells in P.INVERTED_SLOT2_GRIDS:
+            for (r, c), rid in cells.items():
+                self.assertIn(r, range(5))
+                self.assertIn(c, range(5))
+                placed.append(rid)
+        self.assertEqual(len(placed), 11)
+        self.assertEqual(set(placed), set(P.D8_ROOMS))
+        # Ensure stale D9 rooms are absent
+        for d9 in (0x8C, 0x9B, 0x9C, 0x9D):
+            self.assertNotIn(d9, placed)
+
+    def test_patch_sandbox_asm_modifies_only_sandbox_and_balances_tables(self):
+        with tempfile.TemporaryDirectory(prefix="oos-d8-p2-test-") as td:
+            sb = Path(td)
+            (sb / "Dungeons").mkdir()
+            shutil.copyfile(ROOT / "Dungeons/sky_room_sky.asm", sb / "Dungeons/sky_room_sky.asm")
+            shutil.copyfile(ROOT / "Dungeons/sky_pit_damage.asm", sb / "Dungeons/sky_pit_damage.asm")
+
+            res = P.patch_sandbox_asm(sb)
+            self.assertEqual(res["sandbox_src"], str(sb))
+            sky_txt = (sb / "Dungeons/sky_room_sky.asm").read_text(encoding="utf-8")
+            pit_txt = (sb / "Dungeons/sky_pit_damage.asm").read_text(encoding="utf-8")
+
+            self.assertIn("dw $0093, $0094, $0095, $00A0, $00B0, $00A7, $00A6, $0096", sky_txt)
+            self.assertIn("dw $008C, $0090, $0091, $0092, $009B, $009C, $009D", sky_txt)
+            self.assertIn("!PIT_DAMAGE_EXT_WORDS = (62+", pit_txt)
+            self.assertIn("protected_size=128", pit_txt)
+            self.assertIn("dw $0093, $0094, $0095, $00A0, $00B0, $00A7, $00A6, $0096", pit_txt)
+
+
+if __name__ == "__main__":
+    unittest.main()
