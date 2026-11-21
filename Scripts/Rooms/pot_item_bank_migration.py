@@ -23,6 +23,7 @@ Report status: "ok"; "refused" (nothing was written); "failed" (a file listed
 under "written" was created or replaced before the error; exit code 1).
 
   dry run   pot_item_bank_migration.py --rom ROM
+  audit     pot_item_bank_migration.py --rom ROM --audit --patches Core/patches.asm --check-manifest
   new file  pot_item_bank_migration.py --rom ROM --expect-sha256 HASH \\
                 --write --output NEW.sfc --rollback BEFORE.sfc
   in place  pot_item_bank_migration.py --rom ROM --expect-sha256 HASH \\
@@ -32,8 +33,10 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
+import struct
 import sys
 from pathlib import Path
 from typing import Any, Sequence
@@ -55,6 +58,14 @@ NEW_END_PC = 0x2E7FFE                    # end of the stream region (exclusive)
 PAD_SENTINEL_PC = 0x2E7FFE               # $5C:FFFE, reserved FFFF for the pad words
 BANK_END_PC = 0x2E8000
 TERMINATOR = b"\xff\xff"
+REV5_DIRECTORY_PC = 0x147000             # OOSOW192 native directory at $28:F000
+REV5_DIRECTORY_SIZE = 1024
+EXPECTED_PATCHES_CLAUSES = (
+    "read1($01E6C7) == $A9 && read1($01E6C9) == $00",
+    "read1($01E6C8) == $5C",
+    "read2($5CFFFE) == $FFFF",
+    "read2($01DDB9) == $FFFE && read2($01DDE5) == $FFFE",
+)
 
 assert PAD_PC + PAD_COUNT * 2 == OLD_START_PC
 
@@ -108,7 +119,245 @@ def room_streams(rom: bytes, bank: int, start: int, end: int) -> list[bytes]:
     return streams
 
 
-def build_plan(rom: bytes) -> tuple[bytes, dict[str, Any]]:
+def _load_repo_helper(rel_dir: str, module_name: str) -> Any:
+    """Import a sibling helper module under Scripts/ when running from the repo."""
+    repo_root = Path(__file__).resolve().parents[2]
+    target_dir = repo_root / rel_dir
+    script_path = target_dir / f"{module_name}.py"
+    expect(script_path.is_file(), f"required helper module missing: {script_path}")
+    dir_str = str(target_dir)
+    added = dir_str not in sys.path
+    if added:
+        sys.path.insert(0, dir_str)
+    try:
+        if module_name in sys.modules:
+            return sys.modules[module_name]
+        spec = importlib.util.spec_from_file_location(module_name, script_path)
+        expect(spec is not None and spec.loader is not None,
+               f"unable to load spec for {script_path}")
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[module_name] = mod
+        spec.loader.exec_module(mod)
+        return mod
+    except PlanError:
+        raise
+    except Exception as exc:
+        raise PlanError(f"failed loading helper {module_name}: {exc}") from exc
+
+
+def verify_patches_invariants(rom: bytes, patches_path: Path | None = None) -> dict[str, Any]:
+    """Verify Core/patches.asm bank-$5C pot-item invariants on `rom` (and optionally source text)."""
+    expect(len(rom) >= BANK_END_PC,
+           f"ROM is 0x{len(rom):X} bytes; bank ${NEW_BANK:02X} checks need 0x{BANK_END_PC:X}")
+    loader = bytes(rom[LOADER_PC:LOADER_PC + 3])
+    expect(loader[0] == 0xA9 and loader[2] == 0x00,
+           f"RevealPotItem bank loader at PC 0x{LOADER_PC:X} is {loader.hex().upper()}, expected A9xx00")
+    expect(loader[1] == NEW_BANK,
+           f"RevealPotItem bank operand at PC 0x{OPERAND_PC:X} is ${loader[1]:02X}, expected ${NEW_BANK:02X}")
+    sentinel = bytes(rom[PAD_SENTINEL_PC:PAD_SENTINEL_PC + 2])
+    expect(sentinel == TERMINATOR,
+           f"pot-item pad sentinel at PC 0x{PAD_SENTINEL_PC:06X} is {sentinel.hex().upper()}, expected FFFF")
+    expected_pad_word = lorom_address(PAD_SENTINEL_PC)
+    pad_first = word(rom, PAD_PC)
+    pad_last = word(rom, PAD_PC + (PAD_COUNT - 1) * 2)
+    expect(pad_first == expected_pad_word and pad_last == expected_pad_word,
+           f"pot-item pad boundary words ($01DDB9=0x{pad_first:04X}, $01DDE5=0x{pad_last:04X}) "
+           f"must equal 0x{expected_pad_word:04X}")
+
+    source_checked = False
+    if patches_path is not None:
+        resolved = patches_path.resolve()
+        expect(resolved.is_file(), f"--patches {patches_path} is not a file")
+        uncommented_lines = [
+            line.split(";", 1)[0].strip()
+            for line in resolved.read_text(encoding="utf-8").splitlines()
+        ]
+        active_text = "\n".join(line for line in uncommented_lines if line)
+        for clause in EXPECTED_PATCHES_CLAUSES:
+            expect(clause in active_text,
+                   f"{resolved} is missing required active assert clause: {clause}")
+        source_checked = True
+
+    return {
+        "loader_hex": loader.hex().upper(),
+        "pad_sentinel_word": f"0x{word(rom, PAD_SENTINEL_PC):04X}",
+        "pad_first_word": f"0x{pad_first:04X}",
+        "pad_last_word": f"0x{pad_last:04X}",
+        "patches_source_checked": source_checked,
+        "patches_path": str(patches_path.resolve()) if patches_path is not None else None,
+    }
+
+
+def inspect_rev5_directory(rom: bytes) -> dict[str, Any]:
+    """Validate any OOSOW192 native overworld directory and check disjointness from pot-$5C ranges."""
+    raw = rom[REV5_DIRECTORY_PC:REV5_DIRECTORY_PC + REV5_DIRECTORY_SIZE]
+    if len(raw) < REV5_DIRECTORY_SIZE and not raw.startswith(b"OOSOW"):
+        return {"present": False}
+    loaders = _load_repo_helper("Scripts/Build", "lyra_native_loaders")
+    try:
+        parsed = loaders.read_native_directory(rom, experimental_page_tile16=True)
+    except Exception as exc:
+        raise PlanError(f"OOSOW192 native directory check failed: {exc}") from exc
+    if parsed is None:
+        return {"present": False}
+
+    capacity, bank, entries = parsed
+    revision, _hsz, _usz, _cap, _mat, count, _bank, _flags, _stride, _sz, crc = (
+        struct.unpack_from("<6HBBHII", raw, 8)
+    )
+    guarded = (
+        ("pot_table_and_pads", TABLE_PC, OLD_START_PC),
+        ("pot_loader", LOADER_PC, LOADER_PC + 3),
+        ("pot_bank_5c", NEW_START_PC, BANK_END_PC),
+    )
+    for entry_id, (address, rows) in entries.items():
+        _kind, _expect_rows, width = loaders.entry_spec(entry_id, capacity, revision)
+        snes_bank = (address >> 16) & 0xFF
+        snes_addr = address & 0xFFFF
+        expect((snes_bank & 0x7F) != NEW_BANK,
+               f"OOSOW192 entry {entry_id} uses pot-item bank ${snes_bank:02X}")
+        if snes_addr >= 0x8000:
+            start_pc = lorom_pc(snes_bank, snes_addr)
+            end_pc = start_pc + rows * width
+            for gname, glo, ghi in guarded:
+                expect(end_pc <= glo or start_pc >= ghi,
+                       f"OOSOW192 entry {entry_id} PC [0x{start_pc:06X}, 0x{end_pc:06X}) "
+                       f"overlaps {gname} [0x{glo:06X}, 0x{ghi:06X})")
+    return {
+        "present": True,
+        "revision": revision,
+        "capacity": capacity,
+        "tail_actor_bank": f"0x{bank:02X}",
+        "entry_count": count,
+        "directory_crc": f"0x{crc:08X}",
+        "bank_5c_overlap": 0,
+        "pot_table_overlap": 0,
+    }
+
+
+def verify_manifest_parity(rom: bytes) -> dict[str, Any]:
+    """Verify Scripts/Generate/generate_hack_manifest.py constants and stream derivation."""
+    manifest_mod = _load_repo_helper("Scripts/Generate", "generate_hack_manifest")
+    const_checks = (
+        ("POT_POINTER_TABLE_PC", manifest_mod.POT_POINTER_TABLE_PC, TABLE_PC),
+        ("POT_PAD_WORDS_PC", manifest_mod.POT_PAD_WORDS_PC, PAD_PC),
+        ("POT_PAD_WORD_COUNT", manifest_mod.POT_PAD_WORD_COUNT, PAD_COUNT),
+        ("POT_BANK_LOADER_PC", manifest_mod.POT_BANK_LOADER_PC, LOADER_PC),
+        ("POT_BANK_OPERAND_PC", manifest_mod.POT_BANK_OPERAND_PC, OPERAND_PC),
+        ("POT_EXPANDED_BANK", manifest_mod.POT_EXPANDED_BANK, NEW_BANK),
+        ("POT_EXPANDED_PAD_SENTINEL_PC", manifest_mod.POT_EXPANDED_PAD_SENTINEL_PC, PAD_SENTINEL_PC),
+        ("POT_DATA_REGIONS_BY_BANK[0x5C]",
+         manifest_mod.POT_DATA_REGIONS_BY_BANK.get(NEW_BANK), (NEW_START_PC, NEW_END_PC)),
+    )
+    for name, actual, expected in const_checks:
+        expect(actual == expected,
+               f"manifest constant drift on {name}: {actual!r} != {expected!r}")
+    try:
+        derived = manifest_mod._derive_dungeon_stream_regions(rom)
+    except Exception as exc:
+        raise PlanError(f"manifest stream derivation failed: {exc}") from exc
+    pot_region = derived.get("pot_items", {})
+    expect(pot_region.get("pointer_bank") == f"0x{NEW_BANK:02X}",
+           f"manifest derived pot pointer_bank={pot_region.get('pointer_bank')!r}, expected 0x{NEW_BANK:02X}")
+    expect(pot_region.get("pointer_table") == f"0x01{lorom_address(TABLE_PC):04X}",
+           f"manifest derived pot pointer_table={pot_region.get('pointer_table')!r}")
+    expect(pot_region.get("data_regions") == [{"start": f"0x{NEW_BANK:02X}8000", "end": f"0x{NEW_BANK:02X}FFFE"}],
+           f"manifest derived pot data_regions={pot_region.get('data_regions')!r}")
+    return derived
+
+
+def _summarize_pot_streams(
+    streams: list[bytes], room_pcs: list[int]
+) -> dict[str, Any]:
+    """Compute stream metrics keyed by distinct stream start PC."""
+    by_pc: dict[int, bytes] = {}
+    for pc, stream in zip(room_pcs, streams):
+        by_pc.setdefault(pc, stream)
+    used_bytes = sum(len(stream) for stream in by_pc.values())
+    max_end = max(pc + len(stream) for pc, stream in by_pc.items())
+    min_start = min(by_pc)
+    return {
+        "rooms": ROOM_COUNT,
+        "rooms_with_pots": sum(1 for stream in streams if len(stream) > 2),
+        "pot_records": sum((len(stream) - 2) // 3 for stream in streams),
+        "distinct_streams": len(by_pc),
+        "min_stream_pc": min_start,
+        "max_stream_end_pc": max_end,
+        "sum_distinct_bytes": used_bytes,
+    }
+
+
+def audit_migrated_rom(
+    rom: bytes,
+    *,
+    patches_path: Path | None = None,
+    check_manifest: bool = False,
+) -> dict[str, Any]:
+    """Verify an already-migrated bank-$5C ROM has zero patches/Rev-5/manifest drift."""
+    expect(len(rom) >= BANK_END_PC,
+           f"ROM is 0x{len(rom):X} bytes; bank ${NEW_BANK:02X} needs 0x{BANK_END_PC:X}")
+    patches_info = verify_patches_invariants(rom, patches_path=patches_path)
+    for slot in range(PAD_COUNT):
+        pad_val = word(rom, PAD_PC + slot * 2)
+        expect(pad_val == lorom_address(PAD_SENTINEL_PC),
+               f"pad word {slot} (PC 0x{PAD_PC + slot * 2:06X}) is 0x{pad_val:04X}, expected 0xFFFE")
+
+    streams = room_streams(rom, NEW_BANK, NEW_START_PC, NEW_END_PC)
+    room_pcs = [lorom_pc(NEW_BANK, word(rom, TABLE_PC + room * 2))
+                for room in range(ROOM_COUNT)]
+    stats = _summarize_pot_streams(streams, room_pcs)
+    high_water = stats["max_stream_end_pc"]
+    expect(high_water <= NEW_END_PC,
+           f"bank ${NEW_BANK:02X} pot streams end at PC 0x{high_water:06X} past 0x{NEW_END_PC:06X}")
+    slack_dirty = sum(
+        1 for value in rom[high_water:NEW_END_PC] if value not in (0x00, 0xFF)
+    )
+    expect(slack_dirty == 0,
+           f"bank ${NEW_BANK:02X} trailing slack [0x{high_water:06X}, 0x{NEW_END_PC:06X}) "
+           f"has {slack_dirty} stray non-00/FF bytes")
+
+    rev5_info = inspect_rev5_directory(rom)
+    manifest_info = verify_manifest_parity(rom) if check_manifest else None
+
+    used_span = high_water - NEW_START_PC
+    report: dict[str, Any] = {
+        "source": {"sha256": sha256(rom), "size": len(rom)},
+        "rooms": ROOM_COUNT,
+        "rooms_with_pots": stats["rooms_with_pots"],
+        "pot_records": stats["pot_records"],
+        "distinct_streams": stats["distinct_streams"],
+        "new_region": {
+            "pc": [f"0x{NEW_START_PC:06X}", f"0x{NEW_END_PC:06X}"],
+            "snes": [f"${NEW_BANK:02X}:8000", f"${NEW_BANK:02X}:FFFE"],
+            "active_pc": [f"0x{stats['min_stream_pc']:06X}", f"0x{high_water:06X}"],
+            "bytes_used": used_span,
+            "bytes_free": NEW_END_PC - high_water,
+            "sum_distinct_bytes": stats["sum_distinct_bytes"],
+        },
+        "pad_sentinel_pc": f"0x{PAD_SENTINEL_PC:06X}",
+        "patches": patches_info,
+        "rev5_directory": rev5_info,
+        "checks": {
+            "migrated_bank": f"${NEW_BANK:02X}",
+            "room_streams_valid": ROOM_COUNT,
+            "pad_words_all_fffe": PAD_COUNT,
+            "trailing_slack_stray_bytes": slack_dirty,
+            "patches_invariants_ok": True,
+            "rev5_no_overlap": True,
+            "manifest_parity_ok": manifest_info is not None,
+        },
+    }
+    if manifest_info is not None:
+        report["manifest_derived_pot_items"] = manifest_info["pot_items"]
+    return report
+
+
+def build_plan(
+    rom: bytes,
+    *,
+    patches_path: Path | None = None,
+    check_manifest: bool = False,
+) -> tuple[bytes, dict[str, Any]]:
     """Return (migrated image, report). Raises PlanError on any mismatch."""
     expect(len(rom) >= BANK_END_PC,
            f"ROM is 0x{len(rom):X} bytes; bank ${NEW_BANK:02X} needs 0x{BANK_END_PC:X}")
@@ -173,6 +422,15 @@ def build_plan(rom: bytes) -> tuple[bytes, dict[str, Any]]:
                       f"bank ${NEW_BANK:02X}; first PC 0x{stray[0] if stray else 0:06X}")
     expect(out[OLD_START_PC:OLD_END_PC] == rom[OLD_START_PC:OLD_END_PC],
            "old bank-$01 data region changed")
+    patches_info = verify_patches_invariants(out, patches_path=patches_path)
+    rev5_before = inspect_rev5_directory(rom)
+    rev5_after = inspect_rev5_directory(out)
+    if rev5_before["present"] or rev5_after["present"]:
+        expect(rev5_before == rev5_after
+               and out[REV5_DIRECTORY_PC:REV5_DIRECTORY_PC + REV5_DIRECTORY_SIZE]
+               == rom[REV5_DIRECTORY_PC:REV5_DIRECTORY_PC + REV5_DIRECTORY_SIZE],
+               "OOSOW192 Rev-5 directory drifted during pot migration")
+    manifest_info = verify_manifest_parity(out) if check_manifest else None
 
     used_bytes = cursor - NEW_START_PC
     report = {
@@ -193,11 +451,18 @@ def build_plan(rom: bytes) -> tuple[bytes, dict[str, Any]]:
         "loader": {"pc": f"0x{LOADER_PC:06X}", "before": loader.hex().upper(),
                    "after": out[LOADER_PC:LOADER_PC + 3].hex().upper()},
         "changed_bytes": sum(1 for a, b in zip(rom, out) if a != b),
+        "patches": patches_info,
+        "rev5_directory": rev5_after,
         "checks": {"room_streams_identical": ROOM_COUNT,
                    "shared_pointers_kept": True,
                    "bytes_changed_outside_allowed_ranges": 0,
-                   "old_region_untouched": True},
+                   "old_region_untouched": True,
+                   "patches_invariants_ok": True,
+                   "rev5_no_overlap": True,
+                   "manifest_parity_ok": manifest_info is not None},
     }
+    if manifest_info is not None:
+        report["manifest_derived_pot_items"] = manifest_info["pot_items"]
     return out, report
 
 
@@ -226,9 +491,15 @@ def new_target(path: Path, label: str, taken: Sequence[Path]) -> Path:
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--rom", type=Path, required=True, help="ROM to migrate")
+    ap.add_argument("--rom", type=Path, required=True, help="ROM to migrate or audit")
     ap.add_argument("--expect-sha256", help="refuse unless --rom has this sha256 "
                                             "(required with --write)")
+    ap.add_argument("--audit", action="store_true",
+                    help="read-only post-migration audit of an already-migrated bank-$5C ROM")
+    ap.add_argument("--patches", type=Path,
+                    help="optional Core/patches.asm path to cross-check bank-$5C assertions")
+    ap.add_argument("--check-manifest", action="store_true",
+                    help="cross-check Scripts/Generate/generate_hack_manifest.py constants and streams")
     ap.add_argument("--write", action="store_true", help="write the result (default: dry run)")
     ap.add_argument("--output", type=Path, help="new migrated ROM path (with --write)")
     ap.add_argument("--in-place", action="store_true",
@@ -237,10 +508,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--report", type=Path, help="new JSON report path (default: stdout only)")
     args = ap.parse_args(argv)
 
-    report: dict[str, Any] = {"tool": TOOL, "mode": "write" if args.write else "dry-run"}
+    mode = "audit" if args.audit else ("write" if args.write else "dry-run")
+    report: dict[str, Any] = {"tool": TOOL, "mode": mode}
     report_path = None
     written: dict[str, str] = {}
     try:
+        expect(not (args.audit and args.write), "--audit cannot be combined with --write")
         input_path = args.rom.resolve()
         expect(input_path.is_file(), f"--rom {args.rom} is not a file")
         rom = input_path.read_bytes()
@@ -268,7 +541,19 @@ def main(argv: Sequence[str] | None = None) -> int:
             expect(args.output is None and args.rollback is None and not args.in_place,
                    "--output/--rollback/--in-place are only accepted with --write")
 
-        out, plan = build_plan(rom)
+        if args.audit:
+            plan = audit_migrated_rom(
+                rom,
+                patches_path=args.patches,
+                check_manifest=args.check_manifest,
+            )
+            out = rom
+        else:
+            out, plan = build_plan(
+                rom,
+                patches_path=args.patches,
+                check_manifest=args.check_manifest,
+            )
         report.update(plan)
         report["source"]["path"] = str(input_path)
 

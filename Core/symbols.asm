@@ -1270,3 +1270,9 @@ Goldstar_NmiPending      = $7F5F26 ; $00=idle, $01=queue 64B directional handle/
 Goldstar_HandleSrc       = $7F5F27 ; 2B ($7F5F27..$7F5F28): 16-bit ROM offset (GFX_D6A0/C0)
 MidframeGuards_WramEnd   = $7F5F29
 assert MidframeGuards_WramEnd <= $7F5F42, "Midframe NMI WRAM exceeded $7F5F22..$7F5F41"
+
+; Resizable straight minecart track objects 0x57-0x5A (Dungeons/Objects/minecart_track_objects.asm).
+; Bounded inside @dungeon-tooling's UNUSED_7F5F02 slice ($7F5F82..$7F5FA1, Core/ram.asm:6119).
+MinecartTrack_Magic   = $7F5F82 ; word: $5452 ("TR") armed when a 0x57-0x5A track draws
+MinecartTrack_RoomTag = $7F5F84 ; word: room ID ($A0) matching the armed draw pass
+assert MinecartTrack_Magic >= $7F5F82 && MinecartTrack_RoomTag+2 <= $7F5FA2, "MinecartTrack WRAM escaped $7F5F82-$7F5FA1"
