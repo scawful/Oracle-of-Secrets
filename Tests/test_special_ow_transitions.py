@@ -95,11 +95,16 @@ def build_test_harness(directory: Path) -> tuple[bytes, dict[str, int]]:
     dw_pal = b"".join(((0x2000 + i) & 0x7FFF).to_bytes(2, "little") for i in range(128))
     put_bytes(0x0ADB27, lw_pal)
     put_bytes(0x0ADC27, dw_pal)
-    # Pool_DefaultGFXGroups sheet 7: LW $5B, DW $59, SW $5B. ReadAnimatedTable
-    # maps Animated $00 and $FF onto these bytes ($288987 + world*8).
-    put_bytes(0x288987, bytes([0x5B]))
-    put_bytes(0x28898F, bytes([0x59]))
-    put_bytes(0x288997, bytes([0x5B]))
+    # Pool_DefaultGFXGroups rows (LW $288980, DW $288988, SW $288990):
+    # ReadAnimatedTable & Oracle_SpecialOverworld_ShouldMosaic map $FF/$00 onto these bytes.
+    put_bytes(
+        0x288980,
+        bytes.fromhex(
+            "3A 3B 3C 3D 53 4D 3E 5B "
+            "42 43 44 45 2F 30 3F 59 "
+            "3A 3B 3C 3D 47 48 3E 5B"
+        ),
+    )
     rom_path.write_bytes(buf)
 
     # Build a self-contained test harness including special_overworld_transitions.asm
@@ -802,6 +807,59 @@ class SpecialOverworldTransitionsTests(unittest.TestCase):
             for idx in range(4):
                 _run_jsl(f, self.labels["SpecialOverworld_SetupMapIcon"], a=idx)
                 self.assertFalse(f.cpu.c, f"Icon {idx} should hide when collected")
+        finally:
+            f.close()
+
+    def test_gfx_slot_ff_default_resolution_across_all_worlds(self) -> None:
+        f = self._fresh()
+        try:
+            # $05 explicit LW defaults vs $06 $FF defaults in slots 0, 1, 2, 7
+            for i, sh in enumerate((0x3A, 0x3B, 0x3C)):
+                f.put(0x7F0600 + 0x05 * 8 + i, sh)
+                f.put(0x7F0600 + 0x06 * 8 + i, 0xFF)
+            f.put(0x7F0600 + 0x05 * 8 + 7, 0x5B)
+            f.put(0x7F0600 + 0x06 * 8 + 7, 0xFF)
+
+            # $50 explicit DW defaults vs $51 $FF defaults in slots 0, 1, 2, 7
+            for i, sh in enumerate((0x42, 0x43, 0x44)):
+                f.put(0x7F0600 + 0x50 * 8 + i, sh)
+                f.put(0x7F0600 + 0x51 * 8 + i, 0xFF)
+            f.put(0x7F0600 + 0x50 * 8 + 7, 0x59)
+            f.put(0x7F0600 + 0x51 * 8 + 7, 0xFF)
+
+            # $92 explicit SW defaults vs $93 $FF defaults, plus $1E LW <-> $9F SW cross-world
+            for area in (0x92, 0x9F):
+                for i, sh in enumerate((0x3A, 0x3B, 0x3C)):
+                    f.put(0x7F0600 + area * 8 + i, sh)
+                f.put(0x7F0600 + area * 8 + 7, 0x5B)
+            for area in (0x1E, 0x93):
+                for i in (0, 1, 2, 7):
+                    f.put(0x7F0600 + area * 8 + i, 0xFF)
+
+            # $90 genuine custom slot0 ($5E != $3A default) vs $93 ($FF -> $3A) MUST still mosaic
+            f.put(0x7F0600 + 0x90 * 8 + 0, 0x5E)
+            f.put(0x7F0600 + 0x90 * 8 + 1, 0xFF)
+            f.put(0x7F0600 + 0x90 * 8 + 2, 0xFF)
+            f.put(0x7F0600 + 0x90 * 8 + 7, 0xFF)
+
+            for old_p, new_p, dbit, didx, expect in (
+                (0x05, 0x06, 0x01, 3, False),
+                (0x06, 0x05, 0x02, 2, False),
+                (0x50, 0x51, 0x01, 3, False),
+                (0x51, 0x50, 0x02, 2, False),
+                (0x92, 0x93, 0x01, 3, False),
+                (0x93, 0x92, 0x02, 2, False),
+                (0x1E, 0x9F, 0x01, 3, False),
+                (0x9F, 0x1E, 0x02, 2, False),
+                (0x90, 0x93, 0x01, 3, True),
+                (0x93, 0x90, 0x02, 2, True),
+            ):
+                with self.subTest(old=f"${old_p:02X}", new=f"${new_p:02X}"):
+                    f.word(0x8A, new_p)
+                    f.put(0x0416, dbit)
+                    f.put(0x0418, didx)
+                    _run_jsl(f, self.labels["SpecialOverworld_ShouldMosaic"], x=old_p, y=0x77)
+                    self.assertEqual(bool(f.cpu.a & 0xFF), expect)
         finally:
             f.close()
 

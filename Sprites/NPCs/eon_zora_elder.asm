@@ -46,16 +46,16 @@ Sprite_EonZoraElder_Main:
     %PlayAnimation(0,1,10)
     RTS
   EonZoraElder_Surprised:
-    %PlayAnimation(2,3,10)
+    %PlayAnimation(2,2,10)
     RTS
   EonZoraElder_WithRod:
-    %PlayAnimation(4,4,10)
+    %PlayAnimation(3,3,10)
     RTS
 }
 
 ; 0-1: Idle
-; 2-3: Surprised
-;   4: With Rod
+;   2: Surprised
+;   3: With Rod
 
 Sprite_EonZoraElder_Draw:
 {

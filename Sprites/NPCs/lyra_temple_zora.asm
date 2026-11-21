@@ -20,12 +20,12 @@ LyraTempleZora_IsActor:
 LyraTempleZora_Draw:
 {
   PHB : PHK : PLB
-  ; Area loads rebuild the palettes after sprite prep: bind the colours
-  ; once in active gameplay (same pattern as D4Refuge_Long).
-  LDA.w SprMiscA, X : BNE .draw
+  ; Area loads and hourly TimeSystem transitions rebuild SP3/SP4; rebind both
+  ; rows in active gameplay whenever TimeState.Hours changes (bit 7 keeps hr 0 != 0).
+  LDA.l TimeState.Hours : ORA.b #$80 : CMP.w SprMiscA, X : BEQ .draw
   JSL Sprite_CheckActive : BCC .draw
   JSR LyraTempleZora_LoadPalettes
-  LDA.b #$01 : STA.w SprMiscA, X
+  LDA.l TimeState.Hours : ORA.b #$80 : STA.w SprMiscA, X
   .draw
   JSR LyraTempleZora_DrawRiver
   PLB : RTL
@@ -49,20 +49,39 @@ LyraTempleZora_DrawRiver:
   db $00, $F8, $C2, $39
 }
 
-; Only the two rows the River front uses (props $37 = row 3, $39 = row 4).
+; Only the two rows the River front uses (props $37 = row 3, $39 = row 4),
+; routed through LoadDayNightPaletteEffect for outdoor dusk/night parity.
 LyraTempleZora_LoadPalettes:
 {
-  PHX
-  REP #$20
-  LDX.b #$0C
+  PHP : PHB
+  SEP #$30
+  LDA.b #$00 : PHA : PLB
+  REP #$30
+  PHX : PHY
+  LDY.w #$000C
   .next
-  LDA.l D4Zora_Palette_protector_head, X
-  STA.l $7EC462, X : STA.l $7EC662, X
-  LDA.l D4Zora_Palette_protector_body, X
-  STA.l $7EC482, X : STA.l $7EC682, X
-  DEX : DEX : BPL .next
+    PHY
+    TYX : LDA.l D4Zora_Palette_protector_head, X : PHA
+    TYA : CLC : ADC.w #$0162 : TAX    ; SP3[1..7] = $0162..$016E ($7EC462..$7EC46E)
+    PLA
+    JSL LoadDayNightPaletteEffect
+    REP #$30
+    TAY                               ; Y = tinted head color
+    LDA $01,S : TAX                   ; X = idx
+    TYA
+    STA.l $7EC662, X
+    LDA.l D4Zora_Palette_protector_body, X : PHA
+    TXA : CLC : ADC.w #$0182 : TAX    ; SP4[1..7] = $0182..$018E ($7EC482..$7EC48E)
+    PLA
+    JSL LoadDayNightPaletteEffect
+    REP #$30
+    PLX
+    STA.l $7EC682, X
+    TXY
+    DEY : DEY : BPL .next
+  PLY : PLX
   SEP #$20
   INC.b $15
-  PLX
+  PLB : PLP
   RTS
 }

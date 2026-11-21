@@ -20,9 +20,10 @@
 ;
 ; ROUTING LOGIC (Sprite_Zora_Long):
 ;   1. Check ROOM = 0x105 → Zora Princess (SprMiscG = 1)
-;   2. Check WORLDFLAG = 1 → Eon Zora (SprMiscG = 2)
-;   3. Check SprSubtype = 1 → Eon Zora Elder (SprMiscG = 3)
-;   4. Default → Sea Zora (SprMiscG = 0)
+;   2. Check ROOM = 0x09A & INDOORS → Keeper Sea Zora (SprMiscG = 0)
+;   3. Check SprSubtype != 0 → Eon Zora Elder (SprMiscG = 3, Abyss & LW)
+;   4. Check WORLDFLAG = 1 → Eon Zora (SprMiscG = 2)
+;   5. Default → Sea Zora / LyraTempleZora on OW $90 (SprMiscG = 0)
 ;
 ; SEA ZORA STATES:
 ;   0: Forward - Face player
@@ -74,8 +75,9 @@ endif
   CMP.w #$009A : BNE .not_keeper
     LDA.w INDOORS : AND.w #$00FF : BNE .eon_draw
   .not_keeper
-  LDA.w WORLDFLAG : AND.w #$00FF : BEQ .eon_draw
-    SEP #$30
+  SEP #$30
+  LDA.w SprSubtype, X : BNE .special_zora
+  LDA.w WORLDFLAG : BEQ .sea_zora
     JSR Sprite_EonZora_Draw
     JSL Sprite_DrawShadow
     LDA.b #$02 : STA.w SprMiscG, X
@@ -83,6 +85,7 @@ endif
   .eon_draw
   SEP #$30
   LDA.w SprSubtype, X : BNE .special_zora
+  .sea_zora
 if !ENABLE_D4_ZORA_REDESIGN == 1
     JSL LyraTempleZora_IsActor : BCC .sea_draw
     JSL LyraTempleZora_Draw

@@ -493,14 +493,14 @@ SpecialOverworld_ReadByScreen:
   ; src_off = src_cell - parent[src_cell]
   TAX
   JSL Lyra_ReadParent : AND.w #$00FF
-  EOR.w #$FFFF : INC : CLC : ADC $01,S ; src_cell - src_parent
+  EOR.w #$FFFF : SEC : ADC $01,S      ; src_cell - src_parent
   STA $01,S                           ; [src_off (1,S), dst_cell (3,S)]
 
   ; dst_parent = parent[dst_cell], dst_off = dst_cell - dst_parent, dst_size = size[dst_parent]
   LDA $03,S : TAX
   JSL Lyra_ReadParent : AND.w #$00FF
   PHA                                 ; [dst_parent (1,S), src_off (3,S), dst_cell (5,S)]
-  EOR.w #$FFFF : INC : CLC : ADC $05,S ; dst_cell - dst_parent
+  EOR.w #$FFFF : SEC : ADC $05,S      ; dst_cell - dst_parent
   STA $05,S                           ; [dst_parent (1,S), src_off (3,S), dst_off (5,S)]
 
   LDA $01,S : TAX
@@ -527,7 +527,7 @@ SpecialOverworld_ReadByScreen:
   ; Check dst_qy (bit 3 of dst_off) vs src_qy (bit 3 of src_off)
   TAY                                 ; Y = base
   LDA $05,S : AND.w #$0008            ; dst_qy << 3 (0 or 8)
-  CMP.w #$0000 : BNE .dst_qy_1
+  BNE .dst_qy_1
     ; dst_qy == 0: if src_qy == 1 -> subtract $1000
     LDA $03,S : AND.w #$0008 : BEQ .done_y
       TYA : SEC : SBC.w #$1000
@@ -652,10 +652,8 @@ SpecialOverworld_ShouldMosaic:
   CMP $01,S : BEQ .overlay_done
     JSR .is_unsafe : BCS .overlay_yes
     LDA $01,S : JSR .is_unsafe : BCS .overlay_yes
-    LDA $04,S : AND.w #$00FF
-    CMP.w #$0080 : BCS .overlay_yes   ; old parent is SW
-    LDA.b $8A : AND.w #$00FF
-    CMP.w #$0080 : BCS .overlay_yes   ; new parent is SW (includes LW <-> SW)
+    LDA $04,S : BIT.w #$0080 : BNE .overlay_yes ; old parent is SW ($80-$BF)
+    LDA.b $8A : BIT.w #$0080 : BNE .overlay_yes ; new parent is SW (includes LW <-> SW)
   .overlay_done
   PLA
   SEP #$30
@@ -679,43 +677,38 @@ SpecialOverworld_ShouldMosaic:
   PLA
 
   ; 5. Main BG sheets 0, 1, 2, 7. Slots 3-6 stay on NewLoadTransAuxGFX.
+  ; Compact 4-slot loop resolves $FF -> Pool_DefaultGFXGroups[world*8 + slot].
   REP #$30
-  LDA $02,S : AND.w #$00FF : ASL #3 : TAX
-  LDA.b $8A : AND.w #$00FF : ASL #3 : TAY
-
+  LDA $02,S : AND.w #$00FF : ASL #3 : PHA ; $05,S inside loop = dst*8
+  LDA.b $8A : AND.w #$00FF : ASL #3 : PHA ; $03,S inside loop = src*8
+  LDA.w #$0006                            ; loop idx 6, 4, 2, 0 -> slots 7, 2, 1, 0
+  .gfx_loop
+    PHA                                   ; $01,S = idx
+    TAX
+    LDA $05,S
+    JSR .read_and_resolve                 ; returns M=8/X=16, A = resolved dst
+    PHA                                   ; $01,S = dst_sh (1B)
+    REP #$20
+    LDA $02,S : TAX                       ; X = idx
+    LDA $04,S                             ; A = src*8
+    JSR .read_and_resolve                 ; returns M=8/X=16, A = resolved src
+    CMP $01,S : BNE .gfx_loop_diff
+    PLA
+    REP #$20
+    PLA
+    DEC #2 : BPL .gfx_loop
+  PLA : PLA
   SEP #$20
-  JSL Lyra_ReadGfx0 : PHA
-  TYX : JSL Lyra_ReadGfx0 : CMP $01,S : BEQ +
-    JMP .gfx_diff
-  +
-  PLA
+  BRA .check_anim
 
+  .gfx_loop_diff
+  PLA
   REP #$20
-  LDA $02,S : AND.w #$00FF : ASL #3 : TAX
-  SEP #$20
-  JSL Lyra_ReadGfx1 : PHA
-  TYX : JSL Lyra_ReadGfx1 : CMP $01,S : BEQ +
-    JMP .gfx_diff
-  +
-  PLA
+  PLA : PLA : PLA
+  SEP #$30
+  JMP .yes
 
-  REP #$20
-  LDA $02,S : AND.w #$00FF : ASL #3 : TAX
-  SEP #$20
-  JSL Lyra_ReadGfx2 : PHA
-  TYX : JSL Lyra_ReadGfx2 : CMP $01,S : BEQ +
-    JMP .gfx_diff
-  +
-  PLA
-
-  REP #$20
-  LDA $02,S : AND.w #$00FF : ASL #3 : TAX
-  SEP #$20
-  JSL Lyra_ReadGfx7 : PHA
-  TYX : JSL Lyra_ReadGfx7 : CMP $01,S : BEQ +
-    JMP .gfx_diff
-  +
-  PLA
+  .check_anim
 
   ; 6. Animated sheet. $00 and $FF resolve like ReadAnimatedTable.
   REP #$30
@@ -755,16 +748,10 @@ endif
 
   ; Resident directories are indexed only for $80-$BF.
   ; JMP, not BCC/BCS: the resident blocks below sit past a short branch.
-  LDA $02,S : CMP.b #$80 : BCS +
+  LDA $02,S : AND.b #$C0 : CMP.b #$80 : BEQ +
     JMP .no
   +
-  CMP.b #$C0 : BCC +
-    JMP .no
-  +
-  LDA.b $8A : CMP.b #$80 : BCS +
-    JMP .no
-  +
-  CMP.b #$C0 : BCC +
+  LDA.b $8A : AND.b #$C0 : CMP.b #$80 : BEQ +
     JMP .no
   +
 
@@ -791,11 +778,11 @@ if defined("SPECIAL_OVERWORLD_PALETTE_ENABLED")
 if !SPECIAL_OVERWORLD_PALETTE_ENABLED == 1
   ; Different packed 256B palette pointers flash the wrong BG colors.
   REP #$30
-  LDA $02,S : AND.w #$00FF : SEC : SBC.w #$0080 : PHA
+  LDA $02,S : AND.w #$003F : PHA
   ASL : CLC : ADC $01,S : TAX : PLA
   LDA.l !SPECIAL_OVERWORLD_RESIDENT_PALETTE_DIRECTORY, X : PHA
   LDA.l !SPECIAL_OVERWORLD_RESIDENT_PALETTE_DIRECTORY+2, X : AND.w #$00FF : PHA
-  LDA.b $8A : AND.w #$00FF : SEC : SBC.w #$0080 : PHA
+  LDA.b $8A : AND.w #$003F : PHA
   ASL : CLC : ADC $01,S : TAX : PLA
   LDA.l !SPECIAL_OVERWORLD_RESIDENT_PALETTE_DIRECTORY+2, X : AND.w #$00FF
   CMP $01,S : BNE .respal_diff
@@ -849,6 +836,30 @@ endif
   PLX
   .anim_keep
   RTS
+
+  ; Entry: M=16, X=16, X = loop idx (0,2,4,6), A = area*8.
+  ; Exit:  M=8, X=16, A = sheet byte ($FF resolved via $288980 + world*8 + slot).
+  .read_and_resolve
+  PHX : PHA : TAY
+  SEP #$20
+  JSR (.gfx_call, X)
+  CMP.b #$FF : BNE .rr_done
+    REP #$20
+    LDA $01,S : AND.w #$0600 : XBA : ASL #2 : PHA
+    LDA $05,S : TAX
+    PLA : CLC : ADC.l .gfx_slot, X : TAX
+    SEP #$20
+    LDA.l $288980, X
+  .rr_done
+  PLX : PLX
+  RTS
+
+  .gfx_call: dw .r0, .r1, .r2, .r7
+  .gfx_slot: dw 0, 1, 2, 7
+  .r0: TYX : JSL Lyra_ReadGfx0 : RTS
+  .r1: TYX : JSL Lyra_ReadGfx1 : RTS
+  .r2: TYX : JSL Lyra_ReadGfx2 : RTS
+  .r7: TYX : JSL Lyra_ReadGfx7 : RTS
 
 if defined("SPECIAL_OVERWORLD_SKY_OVERLAY_RESIDENT_COUNT")
 if !SPECIAL_OVERWORLD_SKY_OVERLAY_RESIDENT_COUNT > 0
