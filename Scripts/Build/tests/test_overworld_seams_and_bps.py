@@ -388,6 +388,7 @@ class TestShowcaseSrm(unittest.TestCase):
             self.assertEqual(p_blk[0x35B], 0x02)      # Red Mail
             self.assertEqual(p_blk[0x412], 0xFF)      # TravelSpotsVisited = $FF
             self.assertEqual(p_blk[0x438], 0x7F)      # SpecialTravelSpotsVisited = $7F
+            self.assertEqual(p_blk[0x439], 0x01)      # KORL_Unlocked (King of Red Lions)
             self.assertEqual(p_blk[0x3B2], 0xA5)      # SkySoaringLearned = $A5
             self.assertEqual(p_blk[0x3C6] & 0x80, 0)  # Part0Storm clear
 
@@ -397,12 +398,14 @@ class TestShowcaseSrm(unittest.TestCase):
         self.assertEqual(s1[0x3C8], 0x00)  # Link's House
         self.assertEqual(s1[0x359], 0x02)  # Master Sword
         self.assertEqual(s1[0x3C4], 0x00)  # RichardQuestFlags fresh
+        self.assertEqual(s1[0x439], 0x01)  # KORL_Unlocked
 
         s2 = srm_a[0x500:0xA00]
         self.assertEqual(s2[0x3CA], 0x00)  # Light World
         self.assertEqual(s2[0x3C5], 0x02)  # GameState=2 (GoronCheckpoint compatible)
         self.assertEqual(s2[0x3C8], 0x07)  # Outdoors East Kalyxo checkpoint
         self.assertEqual(s2[0x3CC], 0x00)  # No follower (Boat compatible)
+        self.assertEqual(s2[0x439], 0x01)  # KORL_Unlocked
 
         s3 = srm_a[0xA00:0xF00]
         self.assertEqual(s3[0x3CA], 0x40)  # Eon Abyss Dark World

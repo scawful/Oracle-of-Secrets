@@ -13,7 +13,8 @@ Slots (ALTTP 6-char file-select names):
              SkySoaringLearned=$A5, zero story-breaking flags corrupted.
   2. LYRA  - Special Overworld & Sea Tour (outdoors East Kalyxo via one-shot
              checkpoint $07): full kit, Ocarina (Y) / Gust Jar (X), Zora Mask
-             (R), Boat & Special/Sky Soaring ready immediately outdoors.
+             (R), King of Red Lions boat unlocked ($7EF439=$01) & Special/Sky
+             Soaring ready immediately outdoors.
   3. ABYSS - Eon Abyss GBC Tour (Dark World $7EF3CA=$40, GameState=3):
              opens the Abyss/Kalyxo spawn chooser directly outside Abyss
              Windmill ($63), GBC Mirror Shield + Golden Sword + full kit,
@@ -214,6 +215,7 @@ def _common_showcase_kit() -> tuple[dict[int, int], dict[int, int]]:
         0x7EF410: 0x07,  # Dreams (all 3)
         0x7EF412: 0xFF,  # TravelSpotsVisited = $FF (all 8 Kalyxo soaring spots unlocked)
         0x7EF438: 0x7F,  # SpecialTravelSpotsVisited = $7F (all 7 Lyra Sea regions + Sky = 8 pins)
+        0x7EF439: 0x01,  # KORL_Unlocked (!KORL_Flag_Unlocked, King of Red Lions boat)
     }
     u16: dict[int, int] = {
         0x7EF360: 999,   # Rupees
@@ -239,7 +241,8 @@ SLOT_SPECS: tuple[dict[str, Any], ...] = (
         "title": "Special Overworld & Lyra Sea Tour (Outdoors East Kalyxo)",
         "summary": (
             "Light World ($7EF3CA=$00), one-shot outdoor East Kalyxo spawn ($36 via SpawnPoint=$07), "
-            "Ocarina (Y) + Gust Jar (X) + Zora Mask (R), Boat & Special/Sky Soaring ready immediately."
+            "Ocarina (Y) + Gust Jar (X) + Zora Mask (R), King of Red Lions boat ($7EF439=$01) & "
+            "Special/Sky Soaring ready immediately."
         ),
     },
     {
