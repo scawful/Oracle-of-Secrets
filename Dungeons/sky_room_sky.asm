@@ -83,23 +83,36 @@ SkyRoom_LoadRoom:
   PHB
   SEP #$20 : LDA.b #$7E : PHA : PLB : REP #$20
 
-  ; Pass 1: plain sky (EA tile 0, palette 7) under BG2 $1E9 pit cells,
-  ; pit-lip chars $1DB-$1DF (sheet 0F, slot 7), and D8 Fractured Spire
-  ; sky-crack chars $0C7-$0CA & $0D4-$0DB (sheet E9, slot 3), whose colour-0
-  ; pixels (tooth gaps, side strips, convex corners, floor fractures) would
-  ; otherwise show the blank backdrop. AND #$03FF keeps palette/flip.
+  ; Pass 1:
+  ;   1) Replace vanilla dark-brown pit-lip BG2 chars $1DA-$1DF (sheet 0F,
+  ;      Pal 2) with our sunlit Sky sandstone cliff-edge chars in $E9
+  ;      (Pal 3 HIGH = $0C00). Top-down lighting requires distinct outer
+  ;      convex corners: $1DF with V=0 -> sunlit top-outer $0CEA; $1DF
+  ;      with V=1 -> unflipped overhanging bottom-outer $0CF9 (keeping H/O).
+  ;   2) Paint plain sky ($1D80) on BG1 under BG2 $1E9 pits, remapped cliff
+  ;      edges, and D8 sky-crack chars $0C7-$0CA, $0D4-$0DB, $0E9-$0EA, $0F9.
   ; Solid cobalt inlay $0CB and every other cell get blank $01E9.
   LDY.w #$1FFE
   .cell
     LDA.w $2000,Y : AND.w #$03FF : CMP.w #$01E9 : BEQ .sky
-    CMP.w #$01DB : BCC .check_crack
-    CMP.w #$01E0 : BCC .sky
-    BRA .blank
+    CMP.w #$01DA : BCC .check_crack
+    CMP.w #$01E0 : BCS .blank
+    SEC : SBC.w #$01DA : ASL : TAX
+    LDA.w $2000,Y : BPL .cliff_keep_v
+    CPX.w #$000A : BNE .cliff_keep_v
+    AND.w #$6000 : ORA.w #$0CF9 : STA.w $2000,Y
+    BRA .sky
+  .cliff_keep_v
+    AND.w #$E000 : ORA.l SkyRoom_CliffRemap,X : STA.w $2000,Y
+    BRA .sky
   .check_crack
     CMP.w #$00C7 : BCC .blank
     CMP.w #$00CB : BCC .sky
     CMP.w #$00D4 : BCC .blank
     CMP.w #$00DC : BCC .sky
+    CMP.w #$00E9 : BCC .blank
+    CMP.w #$00EB : BCC .sky
+    CMP.w #$00F9 : BEQ .sky
   .blank
     LDA.w #$01E9 : BRA .put
   .sky
@@ -226,3 +239,14 @@ SkyRoom_List_end:
 SkyRoom_Enclosed:
   dw $008C, $0096, $00A6, $009B, $009C, $009D
 SkyRoom_Enclosed_end:
+
+; Vanilla pit-lip chars $1DA-$1DF -> sunlit Sky sandstone cliff chars (Pal 3 HIGH).
+; Note: $1DF with V=1 is handled above and maps to unflipped $0CF9 (bottom overhang).
+SkyRoom_CliffRemap:
+  dw $0CD9 ; $1DA -> $0D9 inner NW/NE cliff corner
+  dw $0CDA ; $1DB -> $0DA north overhang cliff edge
+  dw $0CE9 ; $1DC -> $0E9 inner SW/SE cliff corner
+  dw $0CC7 ; $1DD -> $0C7 south sunlit cliff lip
+  dw $0CDB ; $1DE -> $0DB west/east cliff edge
+  dw $0CEA ; $1DF (V=0) -> $0EA top-outer convex cliff corner
+SkyRoom_CliffRemap_end:

@@ -33,7 +33,8 @@ PIT = 0x01E9
 
 def _dw_list(label: str, end: str) -> tuple[int, ...]:
     body = SKY.split(f"{label}:", 1)[1].split(f"{end}:", 1)[0]
-    words = [int(tok, 16) for tok in re.findall(r"\$([0-9A-Fa-f]+)", body)]
+    code = "\n".join(line.split(";", 1)[0] for line in body.splitlines())
+    words = [int(tok, 16) for tok in re.findall(r"\$([0-9A-Fa-f]+)", code)]
     return tuple(words)
 
 
@@ -53,6 +54,7 @@ def _clouds() -> list[tuple[int, int]]:
 
 OPEN = _dw_list("SkyRoom_List", "SkyRoom_List_end")
 ENCLOSED = _dw_list("SkyRoom_Enclosed", "SkyRoom_Enclosed_end")
+CLIFF_REMAP = _dw_list("SkyRoom_CliffRemap", "SkyRoom_CliffRemap_end")
 SUBSCREEN = _subscreen()
 CLOUDS = _clouds()
 
@@ -70,15 +72,22 @@ def cloud_word(tile_byte: int) -> int:
 
 
 def fill_bg1(bg2: list[int]) -> list[int]:
-    """Two-pass fill. bg2 is 0x1000 tilemap words (the $7E2000 buffer)."""
+    """Two-pass fill. bg2 is 0x1000 tilemap words (the $7E2000 buffer; mutated in-place for $1DA-$1DF)."""
     bg1 = [0] * 0x1000
     for index, word in enumerate(bg2):
         char = word & 0x03FF
-        if (
+        if 0x01DA <= char <= 0x01DF:
+            if char == 0x01DF and (word & 0x8000):
+                bg2[index] = (word & 0x6000) | 0x0CF9
+            else:
+                bg2[index] = (word & 0xE000) | CLIFF_REMAP[char - 0x01DA]
+            bg1[index] = PLAIN_SKY
+        elif (
             char == PIT
-            or 0x01DB <= char <= 0x01DF
             or 0x00C7 <= char <= 0x00CA
             or 0x00D4 <= char <= 0x00DB
+            or 0x00E9 <= char <= 0x00EA
+            or char == 0x00F9
         ):
             bg1[index] = PLAIN_SKY
         else:
@@ -204,17 +213,32 @@ class SkyRoomFillTests(unittest.TestCase):
         bg2[0] = PIT
         bg2[1] = 0x09DB
         bg2[2] = 0x49DE
-        bg2[3] = 0x89DF
-        bg2[4] = 0xC9DF
-        bg2[5] = 0x01DA  # one below the lip range
+        bg2[3] = 0x89DF  # SW bottom-outer convex corner (V=1 -> unflipped $0CF9)
+        bg2[4] = 0xC9DF  # SE bottom-outer convex corner (V=1,H=1 -> $4CF9)
+        bg2[5] = 0x01D9  # one below the $1DA-$1DF cliff-lip range
         bg2[6] = 0x01E0  # one above the lip range
         bg2[7] = 0x11E9  # $1E9 with palette bits
+        bg2[9] = 0x49DA  # NE inner cliff corner ($1DA H-flip)
+        bg2[10] = 0x09DC # SW inner cliff corner ($1DC)
+        bg2[11] = 0x09DD # S cliff lip ($1DD)
+        bg2[12] = 0x09DF # NW top-outer convex corner (V=0 -> $0CEA)
+        bg2[13] = 0x69DF # NE top-outer with O+H (V=0 -> $6CEA)
         bg1 = fill_bg1(bg2)
-        for index in (0, 1, 2, 3, 4, 7):
+        for index in (0, 1, 2, 3, 4, 7, 9, 10, 11, 12, 13):
             self.assertNotEqual(bg1[index], BLANK, hex(index))
         self.assertEqual(bg1[5], BLANK)
         self.assertEqual(bg1[6], BLANK)
         self.assertEqual(bg1[8], BLANK)
+        # Verify BG2 vanilla cliff edges remapped to sunlit $E9 sandstone cliff chars
+        self.assertEqual(bg2[1], 0x0CDA)
+        self.assertEqual(bg2[2], 0x4CDB)
+        self.assertEqual(bg2[3], 0x0CF9)
+        self.assertEqual(bg2[4], 0x4CF9)
+        self.assertEqual(bg2[9], 0x4CD9)
+        self.assertEqual(bg2[10], 0x0CE9)
+        self.assertEqual(bg2[11], 0x0CC7)
+        self.assertEqual(bg2[12], 0x0CEA)
+        self.assertEqual(bg2[13], 0x6CEA)
 
     def test_clouds_stamp_only_sky_cells_and_all_four_copies(self):
         bg2 = [0x0000] * 0x1000
@@ -333,13 +357,17 @@ class SkyRoomTransferTests(unittest.TestCase):
 class SkyCrackTileAndCustomObjectTests(unittest.TestCase):
     def test_pass1_source_guards_exact_sky_crack_ranges(self):
         pass1 = SKY.split("LDY.w #$1FFE", 1)[1].split("LDX.w #$0000", 1)[0]
-        for token in ("#$00C7", "#$00CB", "#$00D4", "#$00DC"):
+        for token in (
+            "#$01DA", "SkyRoom_CliffRemap", "#$0CF9",
+            "#$00C7", "#$00CB", "#$00D4", "#$00DC", "#$00E9", "#$00EB", "#$00F9",
+        ):
             self.assertIn(token, pass1)
+        self.assertEqual(CLIFF_REMAP, (0x0CD9, 0x0CDA, 0x0CE9, 0x0CC7, 0x0CDB, 0x0CEA))
 
     def test_sky_crack_chars_get_sky_and_neighbors_stay_blank(self):
         bg2 = [0x0000] * 0x1000
-        sky_chars = list(range(0x00C7, 0x00CB)) + list(range(0x00D4, 0x00DC))
-        non_sky = [0x00C6, 0x00CB, 0x00CC, 0x00D3, 0x00DC, 0x00EE, 0x00FF]
+        sky_chars = list(range(0x00C7, 0x00CB)) + list(range(0x00D4, 0x00DC)) + [0x00E9, 0x00EA, 0x00F9]
+        non_sky = [0x00C6, 0x00CB, 0x00CC, 0x00D3, 0x00DC, 0x00E8, 0x00EB, 0x00EE, 0x00F8, 0x00FA, 0x00FF]
         flips = (0x0C00, 0x4C00, 0x8C00, 0xCC00)
         for i, ch in enumerate(sky_chars):
             bg2[i] = flips[i % len(flips)] | ch
@@ -364,7 +392,7 @@ class SkyCrackTileAndCustomObjectTests(unittest.TestCase):
             ("SkyCrackFissure", "sky_crack_fissure.bin", "0E"),
             ("SkyCrackDiag", "sky_crack_diag.bin", "0F"),
         )
-        allowed_chars = set(range(0x00C7, 0x00CC)) | set(range(0x00D4, 0x00DC)) | {PIT}
+        allowed_chars = set(range(0x00C7, 0x00CC)) | set(range(0x00D4, 0x00DC)) | {0x00E9, 0x00EA, 0x00F9, PIT}
         for label, fname, subtype in expected:
             self.assertIn(f"dw .{label}-.ObjData ; {subtype}", obj_asm)
             self.assertIn(f"incbin Data/{fname}", obj_asm)

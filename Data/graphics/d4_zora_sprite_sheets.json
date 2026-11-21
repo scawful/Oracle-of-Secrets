@@ -86,8 +86,8 @@
     {
       "global_sheet": "0xE9",
       "source": "sky_tower/mcA-sheet-08.txt",
-      "decoded_sha256": "6dd1e327791957154b645df397f0b11240e3514c720bdfebe74b22e983af2b9f",
-      "why": "Selected Minish Cap A Sky Tower normal background sheet (slot 3, Pal 3 HIGH SkyFloorColors); preserves all 32 used Sky chars and packs 13 walkable D8 Fractured Spire sky-crack/inlay tiles in verified-unused $07-$0B ($0C7-$0CB) and $14-$1B ($0D4-$0DB)."
+      "decoded_sha256": "2a0fa82fc0a06f118a8154c7d76430ee82df02de2047e6b1772f12c9602c50d0",
+      "why": "Selected Minish Cap A Sky Tower normal background sheet (slot 3, Pal 3 HIGH SkyFloorColors); preserves all 32 used Sky chars and packs 15 walkable D8 Fractured Spire sky-crack/cliff-edge/inlay tiles in verified-unused $07-$0B ($0C7-$0CB), $14-$1B ($0D4-$0DB), and $29-$2A ($0E9-$0EA)."
     },
     {
       "global_sheet": "0xE8",

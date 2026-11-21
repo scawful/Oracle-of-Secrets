@@ -6,11 +6,12 @@ Hardware contract (verified via live Mesen2-OOS 12-room BG2 audit on blockset $0
   - Slot 3 sheet $E9 (`Data/graphics/sky_tower/mcA-sheet-08.txt`, BG2 $0C0-$0FF)
     decompresses to HIGH palette half -> uses exact `SkyFloorColors` ($1BE13A,
     Palette 3 HIGH: #393141..#FFEEC5 + #3973BD Loomi cobalt) with ZERO palette edits.
-  - All 13 target slots ($07-$0B -> $0C7-$0CB; $14-$1B -> $0D4-$0DB) are:
+  - All 16 target slots ($07-$0B -> $0C7-$0CB; $14-$1B -> $0D4-$0DB;
+    $29-$2A -> $0E9-$0EA; $39 -> $0F9) are:
       (a) 100% unused across all 12 blockset-$0A rooms ($8C,$90-$95,$9C,$A0,$A6,$A7,$B0),
       (b) already collision $00 (walkable floor) in vanilla Slot-3 table $0E9719.
   - Color index 0 ('.') is transparent, revealing BG1 `SkyRoom_Clouds` (#7BACFF..#BDFFFF)
-    under `Dungeons/sky_room_sky.asm` Pass 1 ($00C7-$00CA and $00D4-$00DB).
+    under `Dungeons/sky_room_sky.asm` Pass 1 ($00C7-$00CA, $00D4-$00DB, $00E9-$00EA, $00F9).
 
 Usage:
   python3 Scripts/Generate/build_sky_crack_tiles.py           # apply + report sha256
@@ -143,10 +144,10 @@ SKY_CRACK_TILES: dict[int, tuple[str, list[str]]] = {
         "54444443",
         "54443222",
         "5443211.",
-        "54321...",
+        "54421...",
+        "5431....",
         "5421....",
-        "531.....",
-        "32......",
+        "3321....",
     ]),
     0x1A: ("$0DA Sky-Vent N Edge", [
         "55555553",
@@ -168,12 +169,46 @@ SKY_CRACK_TILES: dict[int, tuple[str, list[str]]] = {
         "5441....",
         "3332....",
     ]),
+    # Block C ($E9 $29-$2A, $39 -> BG2 $0E9-$0EA, $0F9): inner SW, top-outer NW,
+    # and bottom-overhang outer SW cliff corners for 1:1 replacement of vanilla
+    # pit-lip chars $1DC and $1DF (V=0 sunlit top vs V=1 shadowed overhang).
+    0x29: ("$0E9 Cliff SW Inner", [
+        "55431...",
+        "5442....",
+        "54431...",
+        "5444666.",
+        "54455566",
+        "54444455",
+        "54444444",
+        "33333333",
+    ]),
+    0x2A: ("$0EA Cliff Top-Outer NW", [
+        "........",
+        "........",
+        "........",
+        ".....666",
+        "....6556",
+        "...65445",
+        "...24445",
+        "...13333",
+    ]),
+    0x39: ("$0F9 Cliff Bottom-Outer SW", [
+        "....2455",
+        "....1345",
+        "....1344",
+        ".....232",
+        "......11",
+        "........",
+        "........",
+        "........",
+    ]),
 }
 
 # Exact tiles that reveal BG1 SkyRoom_Clouds through color 0 (excludes solid $0CB)
 SKY_REVEAL_CHARS = frozenset({
     0x0C7, 0x0C8, 0x0C9, 0x0CA,
     0x0D4, 0x0D5, 0x0D6, 0x0D7, 0x0D8, 0x0D9, 0x0DA, 0x0DB,
+    0x0E9, 0x0EA, 0x0F9,
 })
 
 
@@ -209,7 +244,7 @@ CUSTOM_OBJECTS: dict[str, list[list[int]]] = {
         [0x0CD9, 0x0CDA, 0x4CDA, 0x4CD9],
         [0x0CDB, 0x01E9, 0x01E9, 0x4CDB],
         [0x8CDB, 0x01E9, 0x01E9, 0xCCDB],
-        [0x8CD9, 0x0CC7, 0x4CC7, 0xCCD9],
+        [0x0CE9, 0x0CC7, 0x4CC7, 0x4CE9],
     ],
     # Subtype 0x0E: 4x3 tileable horizontal sky fissure (N overhang / 1-tile open sky pit / S sunlit lip)
     "sky_crack_fissure.bin": [
