@@ -295,6 +295,28 @@ class TestOverworldSeams(unittest.TestCase):
         self.assertEqual(len(ent_f), 2)
         self.assertEqual({e["kind"] for e in ent_f}, {"entrance_trapped_in_solid_or_deep_water", "entrance_trigger_oob"})
 
+    def test_read_entrances_uses_expanded_room_table_when_hooked(self) -> None:
+        g0 = [[0] * 32 for _ in range(32)]
+        rom = bytearray(_build_synthetic_ow_rom({0x00: g0}))
+        # Populate entrance 0 -> eid=0x83 at (4, 4)
+        rom[0x0DB96F:0x0DB971] = (0x0000).to_bytes(2, "little")
+        rom[0x0DBA71:0x0DBA73] = ((4 * 64 + 4) * 2).to_bytes(2, "little")
+        rom[0x0DBB73] = 0x83
+        # Stale vanilla table ($02C813) holds $0127; expanded table ($0F8000 / PC 0x078000) holds $00AB.
+        rom[0x014813 + 0x83 * 2:0x014813 + 0x83 * 2 + 2] = (0x0127).to_bytes(2, "little")
+        rom[0x078000 + 0x83 * 2:0x078000 + 0x83 * 2 + 2] = (0x00AB).to_bytes(2, "little")
+
+        # Without expanded loader hook at $02:D99F, falls back to vanilla $02:C813.
+        ctx_vanilla = cos.OverworldContext(bytes(rom))
+        ents_vanilla = ctx_vanilla.read_entrances()
+        self.assertEqual(ents_vanilla[0]["room_id"], 0x0127)
+
+        # With ZSCustomOverworld expanded entrance hook (JSL $0FF008 : LDA $8000,X), reads 0x078000.
+        rom[0x01599F:0x0159A6] = b"\x22\x08\xf0\x0f\xbd\x00\x80"
+        ctx_expanded = cos.OverworldContext(bytes(rom))
+        ents_expanded = ctx_expanded.read_entrances()
+        self.assertEqual(ents_expanded[0]["room_id"], 0x00AB)
+
     def test_markdown_report_and_region_filters(self) -> None:
         g0 = [[0] * 32 for _ in range(32)]
         g1 = [[1] * 32 for _ in range(32)]
