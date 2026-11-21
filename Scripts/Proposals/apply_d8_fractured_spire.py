@@ -755,37 +755,39 @@ def patch_sandbox_asm(sandbox_src: Path) -> dict:
     sky_path.write_text(sky_txt, encoding="utf-8")
 
     pit_txt = pit_path.read_text(encoding="utf-8")
-    # 63 -> 62 words (9 old open sky rooms -> 8 open sky rooms $93..$96)
-    pit_txt = pit_txt.replace("!PIT_DAMAGE_EXT_WORDS = (63+", "!PIT_DAMAGE_EXT_WORDS = (62+")
-    pit_txt = re.sub(
-        r"if !ENABLE_D5_AF_PIT_RESET == 1 && !ENABLE_D5_BF_PIT_RESET == 1\s+"
-        r"org \$33F860 ; @hook module=Dungeons kind=data protected_size=\d+ name=RoomsWithPitDamageExt\s+"
-        r"assert[^\n]+\n"
-        r"elseif !ENABLE_D5_AF_PIT_RESET == 1 \|\| !ENABLE_D5_BF_PIT_RESET == 1\s+"
-        r"org \$33F860 ; @hook module=Dungeons kind=data protected_size=\d+ name=RoomsWithPitDamageExt\s+"
-        r"assert[^\n]+\n"
-        r"else\s+"
-        r"org \$33F860 ; @hook module=Dungeons kind=data protected_size=\d+ name=RoomsWithPitDamageExt\s+"
-        r"assert[^\n]+\nendif",
-        (
-            "if !ENABLE_D5_AF_PIT_RESET == 1 && !ENABLE_D5_BF_PIT_RESET == 1\n"
-            "  org $33F860 ; @hook module=Dungeons kind=data protected_size=128 name=RoomsWithPitDamageExt\n"
-            "  assert read4($33F860) == 0 && read4($33F8D8) == 0 && read4($33F8DC) == 0, \"Extended pit-damage table slot in bank $33 is not free\"\n"
-            "elseif !ENABLE_D5_AF_PIT_RESET == 1 || !ENABLE_D5_BF_PIT_RESET == 1\n"
-            "  org $33F860 ; @hook module=Dungeons kind=data protected_size=126 name=RoomsWithPitDamageExt\n"
-            "  assert read4($33F860) == 0 && read4($33F8D8) == 0 && read2($33F8DC) == 0, \"Extended pit-damage table slot in bank $33 is not free\"\n"
-            "else\n"
-            "  org $33F860 ; @hook module=Dungeons kind=data protected_size=124 name=RoomsWithPitDamageExt\n"
-            "  assert read4($33F860) == 0 && read4($33F8D8) == 0, \"Extended pit-damage table slot in bank $33 is not free\"\n"
-            "endif"
-        ),
-        pit_txt,
-        count=1,
-    )
-    pit_txt = pit_txt.replace(
-        "  dw $0090, $0091, $0092, $0093, $0094, $0095, $00A0, $00B0, $00A7\n",
-        "  dw $0093, $0094, $0095, $00A0, $00B0, $00A7, $00A6, $0096\n",
-    )
+    # Only shrink a legacy nine-room sky list. Current tables can include
+    # independent Goron/Glacia rooms, and a repeated Phase 2 pass must keep them.
+    old_sky = "  dw $0090, $0091, $0092, $0093, $0094, $0095, $00A0, $00B0, $00A7\n"
+    if old_sky in pit_txt:
+        new_sky = "  dw " + ", ".join(f"${rid:04X}" for rid in PHASE2_OPEN_SKY_ROOMS) + "\n"
+        pit_txt = pit_txt.replace(old_sky, new_sky, 1)
+        pit_txt, count = re.subn(
+            r"(!PIT_DAMAGE_EXT_WORDS = \()(\d+)(?=\+)",
+            lambda m: m[1] + str(int(m[2]) - 1),
+            pit_txt,
+            count=1,
+        )
+        if count != 1:
+            raise ValueError("Could not resize the legacy sky pit word count")
+
+        def shrink_slot(match: re.Match[str]) -> str:
+            extent = int(match[2]) - 2
+            # The first free-space probe stays at the origin. Every tail probe
+            # follows the end of the table, retaining its original read width.
+            guards = re.sub(
+                r"\$(33F8(?!60)[0-9A-F]{2})(?=\))",
+                lambda word: f"${int(word[1], 16) - 2:06X}",
+                match[4],
+            )
+            return f"{match[1]}{extent}{match[3]}{guards}"
+
+        pit_txt, count = re.subn(
+            r"(  org \$33F860 ; @hook module=Dungeons kind=data protected_size=)"
+            r"(\d+)( name=RoomsWithPitDamageExt)(\n  assert [^\n]+)",
+            shrink_slot, pit_txt,
+        )
+        if count != 3:
+            raise ValueError("Could not resize all three legacy sky pit hook annotations")
     pit_path.write_text(pit_txt, encoding="utf-8")
     return {
         "sandbox_src": str(sandbox_src),
