@@ -170,3 +170,13 @@ assert pc() == $61F000, "Farore Playable must use the complete $7000-byte Link s
   incsrc "Masks/farore_form.asm"
 assert pc() <= $620000, "Farore Form exceeded Bank $61"
 print "End of Masks/farore_form.asm      ", pc
+
+pushpc
+; Shrine of Origins ($05 <-> $F7) runtime: exclusive Bank $62 low half ($628000..$62BFFF).
+org $628000 ; @manifest-org-bank=$62
+  incsrc "Masks/minish_shrine_pots.asm"
+  incsrc "Masks/shrine_origins.asm"
+  incsrc "Sprites/NPCs/shrine_caretaker.asm"
+assert pc() <= $62C000, "Shrine of Origins exceeded Bank $62 low half ($628000-$62BFFF)"
+print "End of Shrine of Origins (Bank $62)", pc
+pullpc

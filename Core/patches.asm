@@ -16,22 +16,45 @@ assert read2($5CFFFE) == $FFFF, "Pot-item pad terminator at $5C:FFFE was overwri
 assert read2($01DDB9) == $FFFE && read2($01DDE5) == $FFFE, "Pot-item table at $01:DB69 is not migrated: pad words do not point at $5C:FFFE"
 
 ; Keep the Shrine pendant rewards reproducible from an unedited base ROM.
-; Guard both the chest record identity and the accepted old/already-fixed item
-; values so a changed chest table fails closed instead of patching a wrong byte.
-assert read2($01E9E6) == $8073, "Room $73 big-chest record moved"
-assert read1($01E9E8) == $39 || read1($01E9E8) == $3A, "Unexpected room $73 big-chest item"
-org $01E9E8 : db $39 ; Pendant of Power: receipt handler sets $7EF374 bit $02
+; The editor compacts this table when a chest is removed. Resolve the big
+; chest by room and reject duplicates, missing rows, and unexpected items.
+!ShrineChestSize #= read2($01EBF6)
+assert !ShrineChestSize > 0 && !ShrineChestSize <= $01F8, "Invalid native chest table size"
+!ShrineChestOff = 0
+!ShrinePowerChest = 0
+!ShrineFlipperChest = 0
+!ShrineWisdomChest = 0
+while !ShrineChestOff < !ShrineChestSize
+  !ShrineChestRecord #= $01E96E+!ShrineChestOff
+  if read2(!ShrineChestRecord) == $8073
+    assert !ShrinePowerChest == 0, "Duplicate room $73 big-chest record"
+    !ShrinePowerChest #= !ShrineChestRecord+2
+  elseif read2(!ShrineChestRecord) == $809A
+    assert !ShrineFlipperChest == 0, "Duplicate room $9A big-chest record"
+    !ShrineFlipperChest #= !ShrineChestRecord+2
+  elseif read2(!ShrineChestRecord) == $807A
+    assert !ShrineWisdomChest == 0, "Duplicate room $7A big-chest record"
+    !ShrineWisdomChest #= !ShrineChestRecord+2
+  endif
+  !ShrineChestOff #= !ShrineChestOff+3
+endwhile
+assert !ShrineChestOff == !ShrineChestSize, "Native chest table ends mid-record"
+assert !ShrinePowerChest != 0 && !ShrineFlipperChest != 0 && !ShrineWisdomChest != 0, "Missing Shrine big-chest record"
+
+assert read1(!ShrinePowerChest) == $39 || read1(!ShrinePowerChest) == $3A, "Unexpected room $73 big-chest item"
+org !ShrinePowerChest ; @manifest-org-bank=$01
+  db $39 ; Pendant of Power: receipt handler sets $7EF374 bit $02
 
 ; Shrine of Wisdom (decisions.org 2026-11-18, "Yes, shrine keeper"): a Sea Zora
 ; keeper in the dry room $9A gives the Flippers (Sprites/NPCs/zora.asm). Link
 ; swims on to $7A for the pendant; the $9A big chest holds a Piece of Heart.
-assert read2($01EA1C) == $809A, "Room $9A big-chest record moved"
-assert read1($01EA1E) == $1E || read1($01EA1E) == $38 || read1($01EA1E) == $17, "Unexpected room $9A big-chest item"
-org $01EA1E : db $17 ; Piece of Heart (the Flippers come from the shrine keeper)
+assert read1(!ShrineFlipperChest) == $1E || read1(!ShrineFlipperChest) == $38 || read1(!ShrineFlipperChest) == $17, "Unexpected room $9A big-chest item"
+org !ShrineFlipperChest ; @manifest-org-bank=$01
+  db $17 ; Piece of Heart (the Flippers come from the shrine keeper)
 
-assert read2($01E9F5) == $807A, "Room $7A big-chest record moved"
-assert read1($01E9F7) == $38 || read1($01E9F7) == $39 || read1($01E9F7) == $17, "Unexpected room $7A big-chest item"
-org $01E9F7 : db $38 ; Pendant of Wisdom: receipt handler sets $7EF374 bit $01
+assert read1(!ShrineWisdomChest) == $38 || read1(!ShrineWisdomChest) == $39 || read1(!ShrineWisdomChest) == $17, "Unexpected room $7A big-chest item"
+org !ShrineWisdomChest ; @manifest-org-bank=$01
+  db $38 ; Pendant of Wisdom: receipt handler sets $7EF374 bit $01
 
 ; Shrine of Wisdom entrance $81 targets room $00CA (layout 4: horizontal split
 ; with solid divider wall at y=28..36 and intra-room doors at (14,36)/(46,36)).
