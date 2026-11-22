@@ -37,6 +37,15 @@ org $0089E0 ; @hook module=Core name=NmiArbiter_BeginVBlankHook kind=jsl target=
   NOP #3
 assert pc() == $0089E7
 
+; Hook Module0E_0B_SaveMenu tail ($00:FA06..$00:FA0A, 5 B: STZ $16 : STZ $0710).
+; Keeps $0710 != 0 across RenderText ($17 != 0) and opening Stripes14 ($B0 < 3)
+; frames so NMI skips Link/AnimBG DMA and avoids blowing VBlank during SELECT.
+org $00FA06 ; @hook module=Core name=SaveMenu_PreserveSkipOamHook kind=jsl target=SaveMenu_PostRenderText expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=5
+  assert read2($00FA06) == $1664 && read3($00FA08) == $07109C, "Module0E_0B_SaveMenu STZ $16 / STZ $0710 moved"
+  JSL SaveMenu_PostRenderText|$800000
+  NOP
+assert pc() == $00FA0B
+
 org $688000 ; @manifest-org-bank=$68
 
 NmiArbiter_CodeStart:
@@ -663,6 +672,27 @@ endif
 .call_none
   LDA.b #$00
   JMP .after_stage
+}
+
+; ---------------------------------------------------------
+; SaveMenu_PostRenderText: Preserve SkipOAM ($0710) while Save Menu uploads text/stripes.
+; Vanilla $00:FA06..FA0A cleared $0710 immediately after RenderText set $17/$0710, and on
+; opening Stripes14 ($14 != 0, $B0 < 3), causing Link/AnimBG DMA to blow VBlank.
+; In:  M=8, X=8; Out: preserves X, Y, M=8, X=8.
+; ---------------------------------------------------------
+SaveMenu_PostRenderText:
+{
+  STZ.b $16
+  LDA.b $11 : BEQ .allow_sprites
+  LDA.b $17 : BNE .skip_sprites
+  LDA.b $14 : BEQ .allow_sprites
+  LDA.b $B0 : CMP.b #$03 : BCS .allow_sprites
+.skip_sprites:
+  LDA.b #$01 : STA.l $7E0710
+  RTL
+.allow_sprites:
+  LDA.b #$00 : STA.l $7E0710
+  RTL
 }
 
 !NMI_ARBITER_CODE_END_DEFINED = 1

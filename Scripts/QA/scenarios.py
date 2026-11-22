@@ -1106,6 +1106,65 @@ def run_vasu_ring_shop_rm0102(rt: LakeSnesRuntime, out_dir: Path | None, run_lab
     return ctx.finalize(f"Rm $0102 Ent $7C sg=0x{p['cur_spr_gfx']:02X} Vasu={len(vasu_main)} Error={len(error_npc)} Ent40_leak={ent40_info['room']}")
 
 
+# ---------------------------------------------------------------------------
+# 12. savemenu_vblank (#78)
+# ---------------------------------------------------------------------------
+def run_savemenu_vblank(rt: LakeSnesRuntime, out_dir: Path | None, run_label: str) -> dict[str, Any]:
+    ctx = ScenarioCtx("savemenu_vblank", rt, out_dir, run_label)
+    rt.boot_to_playable()
+    rt.apply_writes(DEFAULT_POST_INTRO_KALYXO)
+    rt.load_overworld(0x00FE, 0x23)
+    ow_state = rt.save_state()
+
+    def _run_case(name: str, *, force_dirty: bool) -> dict[str, int]:
+        rt.step(2, "SELECT")
+        rt.step(1)
+        max_fb = 0
+        max_vb = 0
+        max_dma = 0
+        for _ in range(31):
+            if force_dirty:
+                rt.w8(0x7E0015, 1)
+                rt.w8(0x7E0016, 1)
+            st = rt.step(1)[0]
+            max_fb = max(max_fb, int(st.midframe_forced_blank_lines))
+            max_vb = max(max_vb, int(st.vblank_end_vpos))
+            max_dma = max(max_dma, int(st.nmi_dma_bytes))
+        ctx.capture(f"savemenu_{name}", f"fb={max_fb} vb={max_vb} dma={max_dma}")
+        if max_fb > 0 or max_vb > 253 or max_dma > 3450:
+            ctx.add_finding(
+                f"savemenu_{name}_vblank_overrun",
+                "critical" if max_fb > 0 else "error",
+                f"SaveMenu ({name}) exceeded VBlank budget: fb={max_fb}, vb={max_vb} (<=253), dma={max_dma} (<=3450)",
+                location="module:0x0E/0x0B",
+                details={"max_fb": max_fb, "max_vb": max_vb, "max_dma": max_dma, "timing_status": TIMING_STATUS_UNCONFIRMED},
+            )
+        rt.step(12)
+        rt.tap("A", 4, 16)
+        rt._until(lambda: rt.u8(WRAM_MODULE) == 0x09 and rt.u8(WRAM_SUB) == 0x00, 120, 4)
+        mod, sub, skip_oam = rt.u8(WRAM_MODULE), rt.u8(WRAM_SUB), rt.u8(0x7E0710)
+        if mod != 0x09 or sub != 0x00 or skip_oam != 0:
+            ctx.add_finding(
+                f"savemenu_{name}_continue_failed",
+                "error",
+                f"SaveMenu ({name}) Continue failed to restore OW cleanly: mod=0x{mod:02X} sub=0x{sub:02X} $0710={skip_oam}",
+                location="module:0x0E/0x0B",
+            )
+        return {"max_fb": max_fb, "max_vb": max_vb, "max_dma": max_dma}
+
+    plain = _run_case("plain", force_dirty=False)
+    rt.load_state(ow_state)
+    dirty = _run_case("dirty", force_dirty=True)
+    ctx.metrics.update({
+        "timing_status": TIMING_STATUS_UNCONFIRMED,
+        "plain": plain,
+        "dirty": dirty,
+    })
+    return ctx.finalize(
+        f"SaveMenu plain(vb={plain['max_vb']},dma={plain['max_dma']}) dirty(vb={dirty['max_vb']},dma={dirty['max_dma']}) [unconfirmed_lakesnes_pending_mesen]"
+    )
+
+
 SCENARIOS: list[ScenarioDef] = [
     ScenarioDef("intro_rain_impa", "Part 0 Storm Rain + Impa Color Math", run_intro_rain_impa),
     ScenarioDef("intro_stalfos_patrol", "Intro OW $23 Stalfos Patrol & Slot-1 Integrity", run_intro_stalfos_patrol),
@@ -1118,6 +1177,7 @@ SCENARIOS: list[ScenarioDef] = [
     ScenarioDef("potion_shop_rm0109", "Potion Shop Rm $0109 Lighting & Dark Bit", run_potion_shop_rm0109),
     ScenarioDef("wayward_talk_dialogue_nmi", "Wayward Talk Dialogue $17=$02 NmiArbiter Yield", run_wayward_talk_dialogue_nmi),
     ScenarioDef("vasu_ring_shop_rm0102", "Vasu Ring Shop Rm $0102 Sheet & OAM", run_vasu_ring_shop_rm0102),
+    ScenarioDef("savemenu_vblank", "SELECT SaveMenu Plain/Dirty VBlank & Continue", run_savemenu_vblank),
 ]
 
 
