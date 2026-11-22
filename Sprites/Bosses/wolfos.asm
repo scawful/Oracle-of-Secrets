@@ -36,7 +36,7 @@
 !NbrTiles           = 03  ; 0-based: 4 OAM tiles max per frame
 !Harmless           = 00  ; 00 = Harmful
 !HVelocity          = 00
-!Health             = 30  ; Base HP ($1E) for Standard Wolfos
+!Health             = 16  ; Base HP ($10) for Standard Blue Wolfos
 !Damage             = 01  ; $08/$04/$02 (1 heart Green / 1/2 Blue / 1/4 Red)
 !DeathAnimation     = 00  ; Normal vanilla death poof
 !ImperviousAll      = 00
@@ -81,6 +81,7 @@ endif
 ; SprMiscB, X ($0DB0,X) bit layout:
 ;   bit 0 ($01): Circle orbit direction (0 = CW, 1 = CCW)
 ;   bit 1 ($02): Circle consecutive wall-hit guard (breaks corner stalls cleanly)
+;   bit 2 ($04): Aggro latch (engages <= $58, disengages >= $98)
 ;   bit 4 ($10): Subdued dialogue ($023) already shown
 
 ; Other Sprite RAM slots:
@@ -108,17 +109,23 @@ endif
 !WolfosAct_HealPulse = $09
 !WolfosAct_GrantMask = $0A
 !WolfosAct_Dismiss   = $0B
+!WolfosAct_Flee      = $0C
+
+; SprMiscB aggro latch & hysteresis thresholds (8-bit Manhattan dist)
+!WolfosMiscB_Aggro    = $04
+!Wolfos_AggroRange    = $59 ; <= $58 engages
+!Wolfos_DisengageRange = $98 ; >= $98 disengages
 
 ; Subtype IDs (SprSubtype, X)
 !WolfosSub_Default   = $00 ; Auto-detect from area/room
 !WolfosSub_IceRoving = $01 ; Explicit Roving Ice Wolfos (White/Ice, 36 HP)
 !WolfosSub_IceAlpha  = $02 ; Explicit Alpha Ice Wolfos (White/Ice, 48 HP, Enrage)
-!WolfosSub_StdBlue   = $03 ; Explicit Standard Enemy Wolfos (Oracle Blue, 30 HP)
+!WolfosSub_StdBlue   = $03 ; Explicit Standard Enemy Wolfos (Oracle Blue, 16 HP)
 !WolfosSub_QuestGrey = $04 ; Explicit Castle Mask-Quest Wolfos (Steel-Grey, Wolf Mask)
 !WolfosSub_IceShard  = $80 ; Child 8x8 frost shard projectile (bit 7 set)
 
 ; Combat Tuning
-!Wolfos_StdHP        = $1E ; 30 HP (Blue Standard Enemy Wolfos)
+!Wolfos_StdHP        = $10 ; 16 HP (Blue Standard Enemy Wolfos)
 !Wolfos_QuestHP      = $32 ; 50 HP total - 20 HP safety buffer = 30 effective HP
 !Wolfos_IceHP        = $24 ; 36 HP (roving Snowpeak Ice Wolfos)
 !Wolfos_AlphaHP      = $30 ; 48 HP (Room $120 Ice Rod Guardian / Subtype 2)
@@ -145,9 +152,11 @@ endif
 !Wolfos_TeleDurRage  = $10 ; 16 frames
 !Wolfos_LungeDurStd  = $16 ; 22 frames (identical all 4 dirs)
 !Wolfos_LungeDurIce  = $1A ; 26 frames (identical all 4 dirs)
-!Wolfos_RecovDurStd  = $22 ; 34 frames punishable window
+!Wolfos_RecovDurStd  = $22 ; 34 frames punishable window (Quest)
+!Wolfos_RecovDurBlue = $2C ; 44 frames punishable window (Blue Std)
 !Wolfos_RecovDurIce  = $1C ; 28 frames punishable window
 !Wolfos_StaggerDur   = $0E ; 14 frames hurt recoil
+!Wolfos_FleeDur      = $28 ; 40 frames pre-Song-of-Healing flee dash
 !Wolfos_HealPulseDur = $50 ; 80 frames Song of Healing shimmer
 !Wolfos_BrandishDur  = $3C ; 60 frames Wolf Mask brandish hold
 
@@ -231,10 +240,10 @@ Sprite_Wolfos_Prep:
       LDA.b #!WolfosFlag_Ice
       BRA .store_flags
     .check_castle_quest
-    ; Outdoors: Kalyxo Castle ($0B) & Castle Quest Grounds ($1A/$1B/$1C) -> Grey Mask-Quest Wolfos
+    ; Outdoors: ONLY Kalyxo Castle ($0B) & Castle Courtyard ($1B) -> Grey Mask-Quest Wolfos.
+    ; OW $1A/$1C spawn standard Blue Wolfos so patrolling packs stay killable.
     CPY.b #$0B : BEQ .is_castle_quest
-    CPY.b #$1A : BCC .store_flags
-    CPY.b #$1D : BCS .store_flags
+    CPY.b #$1B : BNE .store_flags
     .is_castle_quest
       LDA.b #!WolfosFlag_Quest
       BRA .store_flags
@@ -328,9 +337,14 @@ Sprite_Wolfos_CheckIfDefeated:
   LDA.w SprMiscA, X
   BIT.b #!WolfosFlag_Quest : BEQ .check_alpha_enrage
 
-  ; Quest Wolfos: enter Subdued instead of dying when HP drops below 5.
-  LDA.w SprAction, X : CMP.b #!WolfosAct_Subdued : BCS .done
-    LDA.w SprHealth, X : CMP.b #!Wolfos_SubdueHP : BCS .done
+  ; Quest Wolfos: before Song of Healing (Flute < $02), howl & flee cleanly
+  ; without setting OOSPROG bit 5 or WolfMask; otherwise subdue for Song of Healing.
+  LDA.w SprAction, X : CMP.b #!WolfosAct_Subdued : BCC + : RTS : +
+    LDA.w SprHealth, X : CMP.b #!Wolfos_SubdueHP : BCC + : RTS : +
+      LDA.l Flute : CMP.b #$02 : BCS .can_subdue
+        JSR Wolfos_TriggerQuestFlee
+        RTS
+      .can_subdue
       LDA.b #!WolfosAct_Subdued : STA.w SprAction, X
       LDA.b #$09 : STA.w SprState, X    ; Prevent vanilla death poof
       LDA.b #$40 : STA.w SprHealth, X : STA.w SprMiscC, X
@@ -361,7 +375,7 @@ Sprite_Wolfos_CheckIfDefeated:
 }
 
 ; =========================================================
-; Main State Machine ($00..$0B)
+; Main State Machine ($00..$0C)
 ; =========================================================
 
 Sprite_Wolfos_Main:
@@ -381,16 +395,34 @@ Sprite_Wolfos_Main:
   dw Wolfos_Act_HealPulse ; $09 - Song of Healing shimmer & sparkles
   dw Wolfos_Act_GrantMask ; $0A - Wolf Mask brandish hold above Link's hands
   dw Wolfos_Act_Dismiss   ; $0B - Clean finish & despawn
+  dw Wolfos_Act_Flee      ; $0C - Pre-Song-of-Healing howl & run-off
 }
 
 ; ---------------------------------------------------------
-; $00: Stalk — Smooth diagonal prowl with obstacle wall-slide & close-range spacing
+; $00: Stalk — Aggro hysteresis (<= $58 engage / >= $98 disengage) & prowl
 ; ---------------------------------------------------------
 Wolfos_Act_Stalk:
 {
   JSR Wolfos_GuardOff
-  JSR Wolfos_ProcessCombatDamage : BCS .done
+  JSR Wolfos_ProcessCombatDamage : BCC + : RTS : +
   JSL Sprite_CheckDamageToPlayerSameLayer
+
+  JSR Wolfos_ComputeDeltaToPlayer ; A = clamped Manhattan dist ($00..$FF)
+  STA.b $0C
+  LDA.w SprMiscB, X : BIT.b #!WolfosMiscB_Aggro : BNE .already_aggro
+    LDA.b $0C : CMP.b #!Wolfos_AggroRange : BCS .calm_idle
+    LDA.w SprMiscB, X : ORA.b #!WolfosMiscB_Aggro : STA.w SprMiscB, X
+    BRA .engaged
+  .already_aggro
+  LDA.b $0C : CMP.b #!Wolfos_DisengageRange : BCC .engaged
+    LDA.w SprMiscB, X : AND.b #($FF^!WolfosMiscB_Aggro) : STA.w SprMiscB, X
+  .calm_idle
+  STZ.w SprXSpeed, X
+  STZ.w SprYSpeed, X
+  JSR Wolfos_SyncWalkFrame
+  RTS
+
+  .engaged
   JSR Wolfos_FacePlayerSmooth
   JSR Wolfos_CheckTriggerGuard : BCS .done
 
@@ -402,8 +434,9 @@ Wolfos_Act_Stalk:
       RTS
 
   .check_too_close
-  ; If Link crowds inside 28px while cooldown ticks, backhop or circle cleanly!
+  ; Quest & Ice Wolfos backhop if crowded inside 28px; Standard Blue circles cleanly.
   CMP.b #$1C : BCS .check_circle
+    LDA.w SprMiscA, X : BIT.b #(!WolfosFlag_Quest|!WolfosFlag_Ice) : BEQ .quick_circle
     LDA.w SprTimerA, X : BNE .quick_circle
       JSR Wolfos_EnterDodgeHop
       RTS
@@ -633,7 +666,7 @@ Wolfos_Act_Telegraph:
 Wolfos_Act_Lunge:
 {
   JSR Wolfos_GuardOff
-  JSR Wolfos_ProcessCombatDamage : BCS .done
+  JSR Wolfos_ProcessCombatDamage : BCC + : RTS : +
   JSL Sprite_CheckDamageToPlayerSameLayer
   JSR Wolfos_SetLungeFrame
 
@@ -665,6 +698,9 @@ Wolfos_Act_Lunge:
     STZ.w SprYSpeed, X
     JSR Wolfos_GuardOff
     LDA.w SprMiscA, X : BIT.b #!WolfosFlag_Ice : BNE .ice_recov
+    BIT.b #!WolfosFlag_Quest : BNE .quest_recov
+      LDA.b #!Wolfos_RecovDurBlue : BRA .set_recov
+    .quest_recov
       LDA.b #!Wolfos_RecovDurStd : BRA .set_recov
     .ice_recov
       LDA.b #!Wolfos_RecovDurIce
@@ -688,10 +724,13 @@ Wolfos_Act_Recover:
   JSR Wolfos_SetRecoverFrame
 
   LDA.w SprTimerA, X : BNE .done
-    ; Set attack cooldown (faster when enraged Alpha Ice Wolfos)
+    ; Set attack cooldown (Ice fastest, Quest mid, Standard Blue relaxed)
     LDA.w SprMiscA, X
     BIT.b #!WolfosFlag_Enraged : BNE .rage_cd
     BIT.b #!WolfosFlag_Ice : BNE .ice_cd
+    BIT.b #!WolfosFlag_Quest : BNE .quest_cd
+      LDA.b #$38 : BRA .set_cd
+    .quest_cd
       LDA.b #$28 : BRA .set_cd
     .ice_cd
       LDA.b #$1C : BRA .set_cd
@@ -720,7 +759,9 @@ Wolfos_Act_Stagger:
   LDA.w SprHealth, X : STA.w SprMiscC, X
 
   LDA.w SprTimerA, X : BNE .done
+    LDA.w SprMiscA, X : BIT.b #(!WolfosFlag_Quest|!WolfosFlag_Ice) : BEQ .circle_out
     JSL GetRandomInt : AND.b #$01 : BNE .hop_out
+    .circle_out
       LDA.b #$20 : STA.w SprTimerA, X
       LDA.b #!WolfosAct_Circle : STA.w SprAction, X
       RTS
@@ -849,6 +890,46 @@ Wolfos_Act_Dismiss:
   RTS
 }
 
+; Launch pre-Song-of-Healing Quest Wolfos flee without touching OOSPROG or WolfMask.
+Wolfos_TriggerQuestFlee:
+{
+  LDA.b #$40 : STA.w SprHealth, X : STA.w SprMiscC, X
+  %SetHarmless(1)
+  LDA.w $0E60, X : ORA.b #$40 : STA.w $0E60, X ; ImperviousAll while fleeing
+  JSR Wolfos_GuardOff
+  STZ.w SprFlash, X
+  JSR Wolfos_FacePlayer
+  LDA.w SprMiscE, X : EOR.b #$01 : STA.w SprMiscE, X
+  JSR Wolfos_SyncWalkFrame
+  LDA.b #$2C : JSL Sprite_ApplySpeedTowardsPlayer
+  JSL Sprite_InvertSpeed_XY
+  LDA.b #!Wolfos_FleeDur : STA.w SprTimerA, X
+  LDA.b #!WolfosAct_Flee : STA.w SprAction, X
+  LDA.b #$26 : JSL Sound_SetSfx3PanLong ; Fierce flee howl
+  RTS
+}
+
+; ---------------------------------------------------------
+; $0C: Flee — Pre-Song-of-Healing Quest Wolfos dash & despawn
+; ---------------------------------------------------------
+Wolfos_Act_Flee:
+{
+  JSL Sprite_Move
+  JSR Wolfos_AnimateWalk
+  LDA.b $1A : AND.b #$03 : BNE .tick
+    LDA.b #$10 : STA.b $08
+    LDA.b #$03 : STA.b $09
+    LDA.b #$14 : JSL BossKit_FxAtSprite
+  .tick
+  LDA.w SprTimerA, X : BNE .done
+    STZ.w SprXSpeed, X
+    STZ.w SprYSpeed, X
+    STZ.w SprState, X
+    STZ.w SprAction, X
+  .done
+  RTS
+}
+
 ; =========================================================
 ; Combat Transition & Helper Routines
 ; =========================================================
@@ -868,9 +949,11 @@ Wolfos_GuardOff:
 }
 
 ; Check if Link is swinging a normal sword in front of Wolfos -> enter Guard.
+; Standard Blue Wolfos skip Guard to keep regular nighttime packs brisk.
 ; Out: Carry SET if transitioned to Guard, Carry CLEAR otherwise.
 Wolfos_CheckTriggerGuard:
 {
+  LDA.w SprMiscA, X : BIT.b #(!WolfosFlag_Quest|!WolfosFlag_Ice) : BEQ .no_guard
   LDA.w SprTimerD, X : BNE .no_guard  ; Guard cooldown active
   LDA.b $3C : BEQ .no_guard           ; Not swinging
   BIT.b #$F0 : BNE .no_guard          ; Spin attack breaks guard!
@@ -1005,6 +1088,7 @@ Wolfos_ProcessCombatDamage:
     ; Compute damage dealt = prev_hp - new_hp
     LDA.w SprMiscC, X : SEC : SBC.w SprHealth, X : STA.b $0E
     LDA.w SprHealth, X : STA.w SprMiscC, X
+    LDA.w SprMiscB, X : ORA.b #!WolfosMiscB_Aggro : STA.w SprMiscB, X
 
     ; Massive elemental hit (>= 12 HP -> Fire Rod / Lamp / Bombos melt!)
     LDA.w SprMiscA, X : BIT.b #!WolfosFlag_Ice : BEQ .check_alive

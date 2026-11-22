@@ -226,6 +226,43 @@ BossKit_MoveUnlessBlocked:
   RTS
 }
 
+pushpc
+assert read1($09B482) == $A9 && read1($09B483) == $10 && read2($09B484) == $4685 && read3($09B486) == $03738D, "Unexpected Garnish_CheckDamageToLink damage preimage"
+org $09B482 ; @hook module=Sprites name=BossKit_GarnishDamage kind=jsl target=BossKit_GarnishDamage expected_m=8 expected_x=8
+  JSL BossKit_GarnishDamage
+  NOP #3
+assert pc() == $09B489
+pullpc
+
+; Scale Garnish10_GanonBatFlame damage when owned by Vampire Bat ($11 sub 2) or Fire Keese ($11).
+; Entry/Exit: M=8, X=8, X = garnish slot (kept), preserves caller X/Y and handles any DBR.
+BossKit_GarnishDamage:
+{
+  LDA.b #$10 : STA.b $46 ; keep vanilla 16-frame knockback / i-frames
+  PHX
+  LDA.l $7FF92C, X : CMP.b #$10 : BCS .default_dmg
+    TAX
+    LDA.l $7E0DD0, X : BEQ .default_dmg             ; parent sprite alive
+    LDA.l $7E0E20, X : CMP.b #$11 : BNE .default_dmg ; $11 Keese / Vampire Bat
+    LDA.l $7E0E30, X : CMP.b #$02 : BNE .fire_keese
+      ; Vampire Bat ($11 sub $02): 1 heart (8) in Green Mail, 1/2 heart (4) in Blue/Red.
+      LDA.l $7EF35B : BEQ .vampire_green
+        LDA.b #$04
+        BRA .store
+      .vampire_green
+      LDA.b #$08
+      BRA .store
+  .fire_keese
+  LDA.b #$04 ; Fire Keese ($11): 1/2 heart (4)
+  BRA .store
+  .default_dmg
+  LDA.b #$10 ; Vanilla Twinrova / Trinexx / Ganon / unowned callers keep 2 hearts
+  .store
+  STA.l $7E0373
+  PLX
+  RTL
+}
+
 ; Jitter the speed every 8 frames, steer toward the player, bounce off walls.
 ; Same feel as vanilla TrinexxBreath ($1DBC9B), which the old helper copied.
 BossKit_Drift:

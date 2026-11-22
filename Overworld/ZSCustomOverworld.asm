@@ -6800,6 +6800,9 @@ Sprite_LoadGfxProperties_Interupt:
         LDA.b #$00 : JSL Oracle_Slot1_InvalidateAll|$800000
       endif
     endif
+    if defined("MIDFRAME_NMI_WRAM_DEFINED") && not(defined("DYNAMIC_VRAM_WRAM_DEFINED"))
+      LDA.b #$00 : STA.l Oracle_Wolfos_VramState
+    endif
     JSL Oracle_CheckIfNight
     REP #$30
     AND.w #$00FF

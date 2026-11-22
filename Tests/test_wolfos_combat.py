@@ -73,9 +73,13 @@ PLAYER_LOCK    = 0x02E4
 BRANDISH       = 0x02DA
 SONG_FLAG      = 0x030F  # read dynamically from labels["SongFlag"]
 WOLF_MASK      = 0x7EF358
+FLUTE          = 0x7EF34C
+OOSPROG        = 0x7EF3D6
 IN_CUTSCENE    = 0x7EF303
 DMGTABLE_A9    = 0x7F6A90
 WOLFOS_VRAM_STATE = 0x7F5F22
+WOLFOS_LAST_AR = 0x7F5F23
+WOLFOS_LAST_IN = 0x7F5F24
 
 # Wolfos constants matching Sprites/Bosses/wolfos.asm
 FLAG_ICE       = 0x01
@@ -95,6 +99,7 @@ ACT_SUBDUED    = 0x08
 ACT_HEALPULSE  = 0x09
 ACT_GRANTMASK  = 0x0A
 ACT_DISMISS    = 0x0B
+ACT_FLEE       = 0x0C
 
 
 def find_lakesnes() -> Path | None:
@@ -504,7 +509,9 @@ class TestWolfosCombat(unittest.TestCase):
         cls.song_flag_addr = cls.labels["SongFlag"]
 
     def make(self) -> WolfosHarness:
-        return WolfosHarness(self.lib, self.rom, self.labels)
+        h = WolfosHarness(self.lib, self.rom, self.labels)
+        h.put(INIDISPQ, 0x80)  # Default blanked screen load (individual NMI/fade tests override)
+        return h
 
     # --- 1. Art & Palette Contract ---
 
@@ -519,14 +526,16 @@ class TestWolfosCombat(unittest.TestCase):
         pc = lorom_pc(self.labels["Wolfos_Art4bpp"])
         self.assertEqual(self.rom[pc:pc + 4096], art)
 
-    def test_prep_uploads_palettes_safely_and_restores_inidispq(self):
-        # Variant 2 — Castle Mask-Quest Wolfos (Castle $1B): Steel-Grey / Gold in OAM Pal 5; Link Sword C9..C11 untouched!
+    def test_prep_uploads_palettes_safely_and_nmi_streams_without_forced_blank(self):
+        # Active display ($13 = $0F): NEVER writes $2100 forced blank; queues 16-stage NMI stream.
         h = self.make()
+        h.put(0x0010, 0x09)  # Overworld gameplay module
         h.put(INIDISPQ, 0x0F)
         h.put(INDOORS, 0)
         h.put(OW_AREA, 0x1B)
         h.put(SPR_STATE + 2, 0x09)
         h.put16(0x7EC6B2, 0x1234)  # Link sword color sentinel in SP-5 C9
+        h.put16(0x0ADC, 0xABCD)    # AnimBG restore check
         h.call_jsl("Sprite_Wolfos_Prep", x=2)
         self.assertEqual(h.get(SPR_MISCA + 2), FLAG_QUEST)
         self.assertEqual(h.get(SPR_MISCG + 2), 0x0A)
@@ -536,15 +545,37 @@ class TestWolfosCombat(unittest.TestCase):
         self.assertEqual(h.get16(0x7EC6AC), 0x5694)  # C6 silver-grey fur
         self.assertEqual(h.get16(0x7EC6B2), 0x1234, "Must never clobber Link Sword SP-5 C9..C11!")
         # Live active display (INIDISPQ=$0F): zero $2100 writes and zero immediate DMA;
-        # Wolfos_ApplyGraphics arms the 16-stage VBlank NMI stream instead.
+        # Wolfos_ApplyGraphics arms the 16-stage VBlank NMI stream in Bank $69 instead.
         inidisp_writes = [v for reg, v in h.hw_writes if reg == 0x2100]
-        self.assertEqual(inidisp_writes, [])
+        self.assertEqual(inidisp_writes, [], "Active-display Prep must NEVER write $2100 = #$80!")
         self.assertNotIn((0x420B, 0x01), h.hw_writes)
         self.assertEqual(h.get(WOLFOS_VRAM_STATE), 0x80)
+        self.assertEqual(h.get(WOLFOS_LAST_AR), 0x1B)
+        self.assertEqual(h.get(WOLFOS_LAST_IN), 0x00)
 
-        # Variant 1 — Standard Enemy Wolfos (non-Castle / non-Snowpeak OW $25): Oracle Cobalt Blue in OAM Pal 5!
+        # While streaming ($80..$8F), Long must skip Sprite_Wolfos_Draw (no partial garbage tiles!).
+        h.calls.clear()
+        h.set_spr_pos(2, 0x0080, 0x0080)
+        h.call_jsl("Sprite_Wolfos_Long", x=2)
+        self.assertNotIn("Sprite_PrepOamCoord", [c[0] for c in h.calls])
+
+        # Once NMI stream finishes (WOLFOS_VRAM_STATE=0x01; 16-stage Bank $69 DMA verified in test_midframe_nmi_uploads),
+        # re-calling Prep in same area is an instant cache hit (no re-stream), while new room/area re-arms!
+        h.put(WOLFOS_VRAM_STATE, 0x01)
+        h.call_jsl("Sprite_Wolfos_Prep", x=2)
+        self.assertEqual(h.get(WOLFOS_VRAM_STATE), 0x01)
+        h.put(INDOORS, 1)
+        h.put16(ROOM_ID, 0x0051)
+        h.call_jsl("Sprite_Wolfos_Prep", x=2)
+        self.assertEqual(h.get(WOLFOS_VRAM_STATE), 0x80)
+        h.put(WOLFOS_VRAM_STATE, 0x01)
+        h.put16(ROOM_ID, 0x0151)  # High room bit change must NOT alias $0051!
+        h.call_jsl("Sprite_Wolfos_Prep", x=2)
+        self.assertEqual(h.get(WOLFOS_VRAM_STATE), 0x80, "UW Room $0151 vs $0051 must disambiguate cache key!")
+
+        # Variant 1 — Standard Enemy Wolfos (OW $25, blanked load): Oracle Cobalt Blue & 16 HP ($10)!
         hb = self.make()
-        hb.put(INIDISPQ, 0x0F)
+        hb.put(INIDISPQ, 0x80)
         hb.put(INDOORS, 0)
         hb.put(OW_AREA, 0x25)  # Kalyxo Field -> Standard Enemy Blue Wolfos!
         hb.put(WOLF_MASK, 1)   # Must NOT despawn when WolfMask is already owned!
@@ -553,13 +584,20 @@ class TestWolfosCombat(unittest.TestCase):
         hb.call_jsl("Sprite_Wolfos_Prep", x=0)
         self.assertEqual(hb.get(SPR_STATE + 0), 0x09)
         self.assertEqual(hb.get(SPR_MISCA + 0), 0x00, "Standard Enemy Wolfos must have no Quest/Ice flags!")
-        self.assertEqual(hb.get(SPR_HEALTH + 0), 0x1E, "Standard Blue Wolfos must have 30 HP!")
+        self.assertEqual(hb.get(SPR_HEALTH + 0), 0x10, "Standard Blue Wolfos must have 16 HP ($10)!")
         self.assertEqual(hb.get(SPR_MISCG + 0), 0x0A)
         self.assertEqual(hb.get16(0x7EC6A8), 0x4D06)  # C4 deep royal indigo mane!
         self.assertEqual(hb.get16(0x7EC6AC), 0x7ED2)  # C6 bright sky-cobalt fur!
         self.assertEqual(hb.get16(0x7EC6AE), 0x65CA)  # C7 classic Oracle cobalt-blue fur!
         self.assertEqual(hb.get16(0x7EC4AE), 0x65CA)  # Fade buffer mirrored!
         self.assertEqual(hb.get16(0x7EC6B2), 0x9ABC, "Must never clobber Link Sword SP-5 C9..C11!")
+        self.assertEqual(hb.get(WOLFOS_VRAM_STATE), 0x01)
+        self.assertEqual([v for reg, v in hb.hw_writes if reg == 0x2100], [], "Blanked fast path must never write $2100!")
+        self.assertIn((0x2116, 0x00), hb.hw_writes)
+        self.assertIn((0x2117, 0x58), hb.hw_writes)
+        self.assertIn((0x4305, 0x00), hb.hw_writes)
+        self.assertIn((0x4306, 0x10), hb.hw_writes)
+        self.assertIn((0x420B, 0x01), hb.hw_writes)
 
         # Variant 3 — Ice Wolfos (Snowpeak $04): OAM Pal 6 C1..C7; INIDISPQ=$80 blanked fast path!
         h2 = self.make()
@@ -626,14 +664,15 @@ class TestWolfosCombat(unittest.TestCase):
         h4.put(SPR_STATE + 0, 0x09)
         h4.call_jsl("Sprite_Wolfos_Prep", x=0)
         self.assertEqual(h4.get(SPR_MISCA + 0), 0x00)
-        self.assertEqual(h4.get(SPR_HEALTH + 0), 0x1E)
+        self.assertEqual(h4.get(SPR_HEALTH + 0), 0x10)
         self.assertEqual(h4.get16(0x7EC6AE), 0x65CA)
 
     # --- 2. Variant Detection & Bug #1 Despawn Fix ---
 
     def test_castle_quest_wolfos_despawns_when_wolf_mask_owned(self):
-        # Bug #1 regression: InCutSceneFlag=0, WolfMask=1 MUST despawn Castle Wolfos ($0B & $1B)
-        for castle_area in (0x0B, 0x1A, 0x1B, 0x1C):
+        # 2-tier identity: ONLY Kalyxo Castle ($0B) & Castle Courtyard ($1B) spawn Quest Wolfos
+        # and despawn once WolfMask != 0.
+        for castle_area in (0x0B, 0x1B):
             h = self.make()
             h.put(INDOORS, 0)
             h.put(OW_AREA, castle_area)
@@ -641,7 +680,19 @@ class TestWolfosCombat(unittest.TestCase):
             h.put(WOLF_MASK, 1)
             h.put(SPR_STATE + 0, 0x09)
             h.call_jsl("Sprite_Wolfos_Prep", x=0)
-            self.assertEqual(h.get(SPR_STATE + 0), 0x00, f"Castle area ${castle_area:02X} Wolfos must stay gone after WolfMask earned!")
+            self.assertEqual(h.get(SPR_STATE + 0), 0x00, f"Castle area ${castle_area:02X} Quest Wolfos must stay gone after WolfMask earned!")
+
+        # OW $1A & $1C are patrolling Standard Blue Wolfos ($10 HP, never despawn on WolfMask).
+        for pack_area in (0x1A, 0x1C):
+            hb = self.make()
+            hb.put(INDOORS, 0)
+            hb.put(OW_AREA, pack_area)
+            hb.put(WOLF_MASK, 1)
+            hb.put(SPR_STATE + 0, 0x09)
+            hb.call_jsl("Sprite_Wolfos_Prep", x=0)
+            self.assertEqual(hb.get(SPR_STATE + 0), 0x09, f"Area ${pack_area:02X} Standard Blue Wolfos must still spawn!")
+            self.assertEqual(hb.get(SPR_MISCA + 0), 0x00)
+            self.assertEqual(hb.get(SPR_HEALTH + 0), 0x10)
 
         # Conversely, Snowpeak Ice Wolfos MUST still spawn even when WolfMask == 1!
         h2 = self.make()
@@ -803,7 +854,7 @@ class TestWolfosCombat(unittest.TestCase):
         h.put(OW_AREA, 0x25)  # Blue Standard Enemy Wolfos
         h.put(SPR_STATE + 0, 0x09)
         h.set_spr_pos(0, 0x0100, 0x0100)
-        h.set_link_pos(0x0170, 0x0120)  # Far right + slightly below
+        h.set_link_pos(0x0140, 0x0110)  # dist=$50 <= $58 engage -> horizontal wall slides vertically
         h.call_jsl("Sprite_Wolfos_Prep", x=0)
         h.tile_collision = 0x01  # Blocked on right wall
         h.call_jsl("Sprite_Wolfos_Long", x=0)
@@ -961,6 +1012,7 @@ class TestWolfosCombat(unittest.TestCase):
         h = self.make()
         h.put(INDOORS, 0)
         h.put(OW_AREA, 0x1B)
+        h.put(FLUTE, 0x02)  # Song of Healing already learned
         h.put(SPR_STATE + 0, 0x09)
         h.set_spr_pos(0, 0x0100, 0x0100)
         h.set_link_pos(0x0118, 0x0108)  # POSY=$0108 -> tests 16-bit borrow POSY-$10 = $00F8!
@@ -1165,6 +1217,112 @@ class TestWolfosCombat(unittest.TestCase):
         h2.call_jsl("Sprite_Wolfos_Long", x=1)
         self.assertEqual(h2.get16(0x7EC6CC), 0x7FDD)
         self.assertEqual(h2.get16(0x7EC4CC), 0x7FDD)
+
+    def test_aggro_radius_engage_and_disengage_hysteresis(self):
+        h = self.make()
+        h.put(INDOORS, 0)
+        h.put(OW_AREA, 0x1A)  # Standard Blue patrolling pack
+        h.put(SPR_STATE + 0, 0x09)
+        h.set_spr_pos(0, 0x0100, 0x0100)
+        h.set_link_pos(0x0160, 0x0100)  # dist=$60 (> $58) -> calm
+        h.call_jsl("Sprite_Wolfos_Prep", x=0)
+        h.call_jsl("Sprite_Wolfos_Long", x=0)
+        self.assertEqual(h.get(SPR_MISCB + 0) & 0x04, 0x00, "Must stay calm beyond $58 px")
+        self.assertEqual(h.get(SPR_XSPD + 0), 0x00)
+        self.assertEqual(h.get(SPR_YSPD + 0), 0x00)
+
+        # Link approaches to $58 -> engages aggro latch!
+        h.set_link_pos(0x0158, 0x0100)
+        h.call_jsl("Sprite_Wolfos_Long", x=0)
+        self.assertEqual(h.get(SPR_MISCB + 0) & 0x04, 0x04, "Must engage at <= $58 px")
+        self.assertNotEqual(h.get(SPR_XSPD + 0), 0x00)
+
+        # Link steps back to $70 (between $58 and $98) -> hysteresis keeps aggro!
+        h.set_link_pos(0x0170, 0x0100)
+        h.call_jsl("Sprite_Wolfos_Long", x=0)
+        self.assertEqual(h.get(SPR_MISCB + 0) & 0x04, 0x04, "Must keep aggro inside ($58, $98) hysteresis band")
+
+        # Link retreats to >= $98 px from Wolfos's current position -> disengages cleanly!
+        h.set_spr_pos(0, 0x0100, 0x0100)
+        h.set_link_pos(0x0198, 0x0100)
+        h.call_jsl("Sprite_Wolfos_Long", x=0)
+        self.assertEqual(h.get(SPR_MISCB + 0) & 0x04, 0x00, "Must disengage at >= $98 px")
+        self.assertEqual(h.get(SPR_XSPD + 0), 0x00)
+        self.assertEqual(h.get(SPR_YSPD + 0), 0x00)
+
+    def test_standard_blue_simplified_ai_skips_guard_dodgehop_and_relaxes_recovery(self):
+        h = self.make()
+        h.put(INDOORS, 0)
+        h.put(OW_AREA, 0x1A)  # Standard Blue ($10 HP)
+        h.put(SPR_STATE + 0, 0x09)
+        h.set_spr_pos(0, 0x0100, 0x0100)
+        h.set_link_pos(0x0120, 0x0100)  # 32px in front
+        h.call_jsl("Sprite_Wolfos_Prep", x=0)
+        self.assertEqual(h.get(SPR_HEALTH + 0), 0x10)
+
+        # Frontal normal sword swing does NOT raise Guard on Standard Blue!
+        h.put(BFLAG, 0x04)
+        h.put(SPR_TIMERC + 0, 0x20)
+        h.call_jsl("Sprite_Wolfos_Long", x=0)
+        self.assertNotEqual(h.get(SPR_ACTION + 0), ACT_GUARD)
+        self.assertEqual(h.get(SPR_DEFL + 0) & 0x04, 0x00)
+
+        # Crowding inside 28px circles cleanly (no DodgeHop spam), and Stagger skips DodgeHop!
+        h.put(BFLAG, 0x00)
+        h.put(SPR_ACTION + 0, ACT_STALK)
+        h.put(SPR_TIMERA + 0, 0)
+        h.set_link_pos(0x0110, 0x0100)  # 16px crowding
+        h.call_jsl("Sprite_Wolfos_Long", x=0)
+        self.assertEqual(h.get(SPR_ACTION + 0), ACT_CIRCLE)
+
+        h.put(SPR_HEALTH + 0, 0x08)  # Hit -> Stagger
+        h.call_jsl("Sprite_Wolfos_Long", x=0)
+        self.assertEqual(h.get(SPR_ACTION + 0), ACT_STAGGER)
+        h.rng_seq = [1]  # Quest/Ice would DodgeHop here!
+        for _ in range(0x0E):
+            h.tick_timers(0)
+            h.call_jsl("Sprite_Wolfos_Long", x=0)
+        self.assertEqual(h.get(SPR_ACTION + 0), ACT_CIRCLE, "Standard Blue Stagger must enter Circle, not DodgeHop")
+
+        # Lunge -> Recover has relaxed $2C window & $38 post-recovery cooldown!
+        h.put(SPR_ACTION + 0, ACT_LUNGE)
+        h.put(SPR_TIMERA + 0, 0x01)
+        h.tick_timers(0)
+        h.call_jsl("Sprite_Wolfos_Long", x=0)
+        self.assertEqual(h.get(SPR_ACTION + 0), ACT_RECOVER)
+        self.assertEqual(h.get(SPR_TIMERA + 0), 0x2C)
+        for _ in range(0x2C):
+            h.tick_timers(0)
+            h.call_jsl("Sprite_Wolfos_Long", x=0)
+        self.assertEqual(h.get(SPR_TIMERC + 0), 0x38)
+
+    def test_quest_wolfos_pre_healing_howls_and_flees_cleanly(self):
+        h = self.make()
+        h.put(INDOORS, 0)
+        h.put(OW_AREA, 0x1B)  # Castle Courtyard Quest Mini-Boss
+        h.put(FLUTE, 0x01)    # Ocarina owned, NO Song of Healing yet (< $02)
+        h.put(OOSPROG, 0x00)
+        h.put(WOLF_MASK, 0x00)
+        h.put(SPR_STATE + 0, 0x09)
+        h.set_spr_pos(0, 0x0100, 0x0100)
+        h.set_link_pos(0x0120, 0x0100)
+        h.call_jsl("Sprite_Wolfos_Prep", x=0)
+
+        h.put(SPR_HEALTH + 0, 0x05)  # Below SubdueHP ($15)
+        h.call_jsl("Sprite_Wolfos_Long", x=0)
+        self.assertEqual(h.get(SPR_ACTION + 0), ACT_FLEE)
+        self.assertEqual(h.get(SPR_STATE + 0), 0x09)
+        self.assertIn(0x26, h.sfx3, "Pre-healing flee must emit howl SFX!")
+        self.assertEqual(h.messages, [], "Pre-healing flee must not show Subdued dialogue!")
+        self.assertEqual(h.get(OOSPROG), 0x00, "Must never touch OOSPROG!")
+        self.assertEqual(h.get(WOLF_MASK), 0x00, "Must never award WolfMask!")
+
+        for _ in range(0x28):
+            h.tick_timers(0)
+            h.call_jsl("Sprite_Wolfos_Long", x=0)
+        self.assertEqual(h.get(SPR_STATE + 0), 0x00, "Fleeing Quest Wolfos must cleanly despawn")
+        self.assertEqual(h.get(OOSPROG), 0x00)
+        self.assertEqual(h.get(WOLF_MASK), 0x00)
 
 
 if __name__ == "__main__":

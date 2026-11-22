@@ -305,7 +305,7 @@ SwordWarp_Cache:
   dw $0ACF, $0537               ; $0618 / $061C camera triggers
   dw $0A00, $0B1E, $0400, $0500 ; $0600-$0606 camera bounds
   dw $0920, $0C00, $0300, $0600 ; $0610-$0616
-  dw $2000, $0A3F               ; $0AA0-$0AA3 graphics bytes
+  dw $2000, $043F               ; $0AA0-$0AA3 graphics bytes
   dw $0000                      ; $7EC168 (unused)
   dw $0000, $0000, $0000, $0000 ; $0624-$062A scroll offsets
 

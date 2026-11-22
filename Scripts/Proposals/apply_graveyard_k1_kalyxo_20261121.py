@@ -17,7 +17,7 @@ Bundle A — Graveyard ($0F) & Church ($0E) V2 Royal Valley Gothic + Purple MC G
     $50:$0B/$1B), opening the 8-tile corridor (18..25) to Korok Cove and keeping
     ty=9 clear for Hidden Grave $5B.
   - Repacks modified 3BPP sheets ($50, $4B, $81) sequentially into 100%-empty
-    Bank $63 (PC $318000+, SNES $E3:8000+), updating both $00CF80/$D05F/$D13E
+    Bank $5D (PC 0x2EC000..0x2EDFFF, SNES $DD:C000..$DD:DFFF), updating both $00CF80/$D05F/$D13E
     and $23FD00/$FE00/$FF00 and verifying bit-identical lz2 round-trip.
   - Removes the 3 hammer pegs blocking Korok Cove at OW $0F (22..24, 4) -> $0034
     and updates Exit #77 PlayerY at PC 0x0160EB ($03D8 -> $03E8).
@@ -77,9 +77,10 @@ TOMB_PNG = Path(
     ".user_uploaded/media_1795201777110_55f12a77.png"
 )
 
-# Verified empty 32 KiB Bank $63 (PC 0x318000..0x31FFFF, SNES $E3:8000..$E3:FFFF)
-BANK63_PC_START = 0x318000
-BANK63_PC_END = 0x320000
+# Verified empty 8 KiB Bank $5D tail (PC 0x2EC000..0x2EDFFF, SNES $DD:C000..$DD:DFFF);
+# never reuse Bank $63 ($E3:8000+), which wall_profiles/kits.asm writes at compile time.
+BANK63_PC_START = 0x2EC000
+BANK63_PC_END = 0x2EE000
 
 # Verified empty Bank $09 OW sprite tail (PC 0x04D233..0x04D2B2, 127 B of $FF)
 OW_SPR_PTRS_EXPANDED = (0x141438, 0x141578, 0x1416B8)
@@ -383,7 +384,7 @@ def _apply_bundle_a_graveyard_and_church(
                 raise RuntimeError(f"Anim 8 unexpectedly used by area 0x{m:02X} (palGroup 0x{ap:02X})")
 
     if any(b != 0 for b in rom[BANK63_PC_START:BANK63_PC_END]):
-        raise RuntimeError("Bank $63 (PC 0x318000..0x31FFFF) is not empty!")
+        raise RuntimeError("Bank $5D target (PC 0x2EC000..0x2EDFFF) is not empty!")
     exit77_py = _read_u16(rom, EXIT77_PLAYERY_PC)
     if exit77_py not in (0x03D8, 0x03E8):
         raise RuntimeError(
@@ -541,7 +542,7 @@ def _apply_bundle_a_graveyard_and_church(
             row_tids.append(tid)
         tomb_grid_tids.append(row_tids)
 
-    # 3e. Compress modified $50, $4B, $81 into empty Bank $63 (SNES $E3)
+    # 3e. Compress modified $50, $4B, $81 into empty Bank $5D (PC 0x2EC000..0x2EDFFF, SNES $DD:C000+)
     cursor_pc = BANK63_PC_START
     sheet_relocs = {}
     for sid in (0x50, 0x4B, 0x81):
@@ -551,7 +552,7 @@ def _apply_bundle_a_graveyard_and_church(
         if dec != raw or used != len(comp):
             raise RuntimeError(f"Sheet 0x{sid:02X} LZ2 round-trip mismatch")
         if cursor_pc + len(comp) > BANK63_PC_END:
-            raise RuntimeError("Bank $63 exhausted packing $50/$4B/$81")
+            raise RuntimeError("Bank $5D target exhausted packing $50/$4B/$81")
         rom[cursor_pc : cursor_pc + len(comp)] = comp
         bank = 0x80 | (cursor_pc // 0x8000)
         addr = 0x8000 | (cursor_pc & 0x7FFF)

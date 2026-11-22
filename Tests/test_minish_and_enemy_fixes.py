@@ -194,12 +194,18 @@ Call_StillOnPortal:
 
     def test_octorok_draw_split_and_live_allocation(self) -> None:
         src = _text("Sprites/Enemies/octorok.asm")
+        long_body = src.split("Sprite_Octorok_Long:", 1)[1].split("Sprite_Octorok_Draw:", 1)[0]
+        self.assertIn("LDA.w SprNbrOAM, X : PHA", long_body)
+        self.assertIn("PLA : STA.w SprNbrOAM, X", long_body)
         draw = src.split("Sprite_Octorok_Draw:", 1)[1].split("Sprite_Octorok_DrawKalyxo:", 1)[0]
         self.assertIn("JSR Sprite_Octorok_DrawKalyxo", draw)
         self.assertIn("JSR Sprite_Octorok_DrawAbyss", draw)
         self.assertIn("JSL Sprite_PrepOamCoord : BCC .on_screen", draw)
-        self.assertIn("PHA", draw)
+        self.assertIn("ORA.b #$01", draw)
         self.assertIn("ORA.b #$02", draw)
+        shoot = src.split("Octorock_ShootEmUp:", 1)[1].split("Sprite_WaterOctorok_Main:", 1)[0]
+        self.assertIn("LDA.w SprTimerD, X : BNE .four_ways_active", shoot)
+        self.assertLess(shoot.index("STA.w SprTimerD, X"), shoot.index("\n  .four_ways_active"))
         abyss = src.split("Sprite_Octorok_DrawAbyss:", 1)[1].split("Sprite_Octorok_DrawTiles:", 1)[0]
         self.assertIn("STA.b $0B", abyss)
         tiles = src.split("Sprite_Octorok_DrawTiles:", 1)[1]

@@ -60,3 +60,6 @@ And an additional 3 banks at the end of the 2.0MB 0x1E8000 to 0x1FFFFF
 0x2E0000 - 0x2E7FFF: 1 Bank
     Pot-item lists (bank $5C), read by RevealPotItem through the operand at $01:E6C8
     Editor-owned 0x2E0000-0x2E7FFE; FFFF pad terminator at 0x2E7FFE; no ASM allocation
+
+0x2EC000 - 0x2EDFFF: 1 Bank
+    Editor-owned Graveyard/OW 3BPP sheets ($50/$4B/$81) in Bank $5D ($5D:C000-$5D:DFFF / $DD:C000-$DD:DFFF)
