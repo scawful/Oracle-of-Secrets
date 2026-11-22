@@ -239,7 +239,11 @@ class CpuHarness:
         raise AssertionError(f"Routine did not return within {max_steps} steps (stuck at {self.cpu.k:02X}:{self.cpu.pc:04X})")
 
 
-def assemble_snippet(asm_source: str, extra_files: dict[str, bytes] | None = None) -> tuple[bytes, dict[str, int]]:
+def assemble_snippet(
+    asm_source: str,
+    extra_files: dict[str, bytes] | None = None,
+    preimages: dict[int, bytes] | None = None,
+) -> tuple[bytes, dict[str, int]]:
     asar = find_asar()
     assert asar, "asar binary required"
     with tempfile.TemporaryDirectory(prefix="oos-q333-asm-") as td:
@@ -250,7 +254,12 @@ def assemble_snippet(asm_source: str, extra_files: dict[str, bytes] | None = Non
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 dest.write_bytes(content)
         rom_path = tmp / "test.sfc"
-        rom_path.write_bytes(b"\x00" * 0x300000)  # 3 MiB LoROM (covers up to bank $5F)
+        buf = bytearray(0x300000)  # 3 MiB LoROM (covers up to bank $5F)
+        if preimages:
+            for snes_addr, data in preimages.items():
+                pc = (((snes_addr >> 16) & 0x7F) << 15) | (snes_addr & 0x7FFF)
+                buf[pc : pc + len(data)] = data
+        rom_path.write_bytes(bytes(buf))
         src_path = tmp / "main.asm"
         src_path.write_text(asm_source, encoding="utf-8")
         sym_path = tmp / "test.sym"
@@ -387,10 +396,14 @@ HUD_CodexCells = $2B800C
 HUD_NMIUpload = $2B8010
 Ocarina_ValidSong_Long = $2B8014
 DreamWisdom_HUDHidden = $2B8018
+TradingQuest_NmiMenuChr_Long = $2B801C
 Menu_AddressIndex = $0DF000
 {chr(10).join(cleaned_lines)}
 """
-        rom, labels = assemble_snippet(harness)
+        rom, labels = assemble_snippet(
+            harness,
+            preimages={0x008CDE: bytes([0xE2, 0x20, 0x9C, 0x10, 0x07])},
+        )
         h = CpuHarness(self.lib, rom, labels, default_db=0x0D)
         draw_addr = h.addr("HUD_DrawItem")
 
@@ -704,6 +717,7 @@ Sprite_SpawnFireKeese = $318018
 Sprite_CountActiveById = $31801C
 BossKit_FireTrail = $328004
 BossKit_IceTrail = $328008
+GlaciaLibrary_CheckMantleLamp = $318020
 NewMainSprFunction = $06FFF8
 NewSprPrepFunction = $068EB9
 !FinaleContinue_Magic = $A5
@@ -720,7 +734,10 @@ NewSprPrepRoutinesLong:
 org $329000
 {src}
 """
-        cls.rom, cls.labels = assemble_snippet(harness)
+        cls.rom, cls.labels = assemble_snippet(
+            harness,
+            preimages={0x1AFC55: (0x7EF34AAF).to_bytes(4, "little")},
+        )
 
     def _make_harness(self) -> CpuHarness:
         if self.lib is None or find_asar() is None:
