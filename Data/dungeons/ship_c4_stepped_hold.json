@@ -1,0 +1,93 @@
+{
+  "room": "0xC4",
+  "room_decimal": 196,
+  "expected_before_object_count": 100,
+  "expected_before_sprites_count": 7,
+  "expected_doors": [
+    {"tile_x": 2, "tile_y": 47, "type_id": "0x00"},
+    {"tile_x": 30, "tile_y": 4, "type_id": "0x1E"},
+    {"tile_x": 58, "tile_y": 47, "type_id": "0x00"}
+  ],
+  "expected_before_by_index": {
+    "32": {"id": 137, "x": 26, "y": 18, "size": 9, "list": 0},
+    "38": {"id": 137, "x": 44, "y": 28, "size": 7, "list": 0},
+    "39": {"id": 137, "x": 44, "y": 30, "size": 6, "list": 0},
+    "48": {"id": 94, "x": 12, "y": 48, "size": 9, "list": 0},
+    "49": {"id": 94, "x": 14, "y": 48, "size": 9, "list": 0},
+    "51": {"id": 184, "x": 40, "y": 48, "size": 1, "list": 0},
+    "53": {"id": 184, "x": 48, "y": 48, "size": 1, "list": 0},
+    "59": {"id": 146, "x": 26, "y": 52, "size": 2, "list": 0},
+    "60": {"id": 146, "x": 36, "y": 52, "size": 2, "list": 0},
+    "66": {"id": 147, "x": 44, "y": 52, "size": 2, "list": 0},
+    "67": {"id": 147, "x": 52, "y": 52, "size": 2, "list": 0},
+    "87": {"id": 164, "x": 28, "y": 50, "size": 4, "list": 0},
+    "88": {"id": 164, "x": 38, "y": 42, "size": 2, "list": 0},
+    "89": {"id": 146, "x": 10, "y": 52, "size": 2, "list": 0}
+  },
+  "replacements": {
+    "32": [{"id": 137, "x": 26, "y": 18, "size": 8, "list": 0}],
+    "38": [
+      {"id": 137, "x": 44, "y": 28, "size": 3, "list": 0},
+      {"id": 137, "x": 44, "y": 52, "size": 1, "list": 0}
+    ],
+    "39": [
+      {"id": 137, "x": 44, "y": 30, "size": 2, "list": 0},
+      {"id": 137, "x": 44, "y": 46, "size": 1, "list": 0}
+    ],
+    "48": [{"id": 94, "x": 12, "y": 48, "size": 7, "list": 0}],
+    "49": [{"id": 94, "x": 14, "y": 48, "size": 7, "list": 0}],
+    "51": [{"id": 184, "x": 40, "y": 36, "size": 1, "list": 0}],
+    "53": [],
+    "59": [{"id": 146, "x": 26, "y": 52, "size": 1, "list": 0}],
+    "60": [],
+    "66": [{"id": 147, "x": 44, "y": 52, "size": 1, "list": 0}],
+    "67": [{"id": 147, "x": 26, "y": 44, "size": 1, "list": 0}],
+    "87": [
+      {"id": 194, "x": 36, "y": 42, "size": 5, "list": 0},
+      {"id": 194, "x": 28, "y": 50, "size": 13, "list": 0},
+      {"id": 39, "x": 36, "y": 42, "size": 5, "list": 0},
+      {"id": 106, "x": 36, "y": 43, "size": 6, "list": 0},
+      {"id": 46, "x": 28, "y": 50, "size": 6, "list": 0},
+      {"id": 106, "x": 28, "y": 51, "size": 5, "list": 0},
+      {"id": 40, "x": 28, "y": 57, "size": 13, "list": 0},
+      {"id": 107, "x": 43, "y": 43, "size": 13, "list": 0},
+      {"id": 308, "x": 32, "y": 42, "size": 0, "list": 0},
+      {"id": 308, "x": 46, "y": 44, "size": 0, "list": 0},
+      {"id": 176, "x": 44, "y": 48, "size": 0, "list": 0},
+      {"id": 34, "x": 44, "y": 47, "size": 4, "list": 0},
+      {"id": 80, "x": 29, "y": 54, "size": 12, "list": 0},
+      {"id": 3971, "x": 28, "y": 54, "size": 12, "list": 0},
+      {"id": 3971, "x": 43, "y": 54, "size": 12, "list": 0}
+    ],
+    "88": [],
+    "89": [{"id": 147, "x": 10, "y": 52, "size": 2, "list": 0}]
+  },
+  "sprite_moves": [
+    {"index": 1, "sprite_id": "0x1E", "from": [24, 15], "to": [25, 21]},
+    {"index": 5, "sprite_id": "0x15", "from": [20, 26], "to": [20, 10]}
+  ],
+  "pot_item_fix": {
+    "index": 5,
+    "expect_position": "0x174C",
+    "new_position": "0x1144",
+    "expect_item": "0x01",
+    "new_item": "0x01"
+  },
+  "art_graft": {
+    "bg_base_sheet": 35,
+    "bg_rail_donor_sheet": 41,
+    "bg_rail_tile_range": [18, 20],
+    "obj_target_sheet": 41,
+    "obj_donor_sheet": 39,
+    "obj_platform_tiles": [44, 45, 60, 61],
+    "wizzrobe_preserved_tiles": [
+      50, 51,
+      8, 9, 24, 25,
+      6, 7, 22, 23,
+      12, 13, 28, 29,
+      10, 11, 26, 27,
+      36, 37, 52, 53,
+      14, 15, 30, 31
+    ]
+  }
+}
