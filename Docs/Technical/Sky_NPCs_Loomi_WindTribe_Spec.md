@@ -1,6 +1,6 @@
 # Sky Islands NPCs: The Loomi (`$F7`) & The Wind Tribe (`$F8`) — Technical & OAM Integration Spec
 
-**Status:** Preview-first Yaze-editable 3BPP packs + prototype ASM committed on `sky-swarm/sky-sprites-20261122` (0 B Bank `$2B` delta, zero live ROM/master writes). Ready for visual sign-off and OOSG integration once `@gfx-expansion` (`55cdb0ec`) lands disjoint-world `sheet_overrides.py` disambiguation.
+**Status:** Phase 2 runtime ASM + registry + reversible placement stager + live LakeSNES S-PPU hardware proof committed on `sky-swarm/sky-sprites-20261122` (`0 B` Bank `$2B` delta, Bank `$32` free space `2,556 B`, zero live ROM/master writes, Bank `$5D` Graveyard sheets 8,192/8,192 bit-identical).
 
 ---
 
@@ -55,11 +55,18 @@ Verified byte-for-byte against `base_rom.sfc` (`$1BD218` LW Global & `$1BD4E0` A
 
 ---
 
-## 4. Post-Approval Integration Checklist
-1. Merge `@gfx-expansion` (`55cdb0ec`) so `sheet_overrides.py` supports disjoint-world `_w23` naming alongside W1 Windmill `$F7/$F8`.
-2. Add two entries to `Data/graphics/source_sprite_sheets.json`:
-   - `{"global_sheet": "0xF7", "source": "sprites/gF7_loomi.txt", "worlds": [2, 3], "decoded_sha256": "<sha256 of gF7_loomi_yaze_3bpp.bin>", ...}`
-   - `{"global_sheet": "0xF8", "source": "sprites/gF8_wind_tribe.txt", "worlds": [2, 3], "decoded_sha256": "<sha256 of gF8_wind_tribe_yaze_3bpp.bin>", ...}`
-3. Add `$2F Sprite_Loomi` and `$3E Sprite_WindTribe` to `Sprites/registry.csv`, regenerate `Sprites/sprite_registry_ids.asm`, include `sky_loomi.asm` + `sky_wind_tribe.asm` in Bank `$30`/`$31`/`$32` (0 B Bank `$2B`), and add slot rules (`slot 1: {0xF7}`, `slot 2: {0xF8}`) to `Scripts/Build/check_sprite_sheet_compat.py`.
-4. Bind `OW $3E/$3F` and `UW $7B/$7C` in `$00DB57` + `SprPal $01` on Sky maps `$84-$86, $8D-$8E`.
-5. Yaze editing workflow: edit `gF7_loomi_editable.png` / `gF8_wind_tribe_editable.png` (or Yaze Scratch Pad `*_yaze_4bpp.bin`) and run `python3 Scripts/Generate/sync_yaze_editable_art.py --import sky_loomi --from-png` (or `--from-yaze-4bpp`), followed by `sync_yaze_editable_art.py --check`.
+## 4. Phase-2 Runtime Wiring & Reversible Staging (Shipped on Branch)
+1. **OOSG v1 Sheet Overrides:** Registered in `Data/graphics/source_sprite_sheets.json` (`0xF7` `sprites/gF7_loomi.txt` + `0xF8` `sprites/gF8_wind_tribe.txt`, `worlds: [2, 3]`, disjoint from W1 Windmill `$F7/$F8`).
+2. **Sprite Registry & Bank `$32` Wiring:**
+   - `Sprites/registry.csv` -> `Sprites/sprite_registry_ids.asm`, `Data/sprite_catalog.json`, `Docs/Technical/Sprite_Subtype_Catalog.md`: `Sprite_Loomi = $2F` (`!Sub_Loomi_Blue..Feather`, `$00..$08`) & `Sprite_WindTribe = $3E` (`!Sub_WindTribe_Gregal..Scholar`, `$00..$03`).
+   - `Sprites/all_sprites.asm`: includes `Sprites/NPCs/sky_loomi.asm` & `Sprites/NPCs/sky_wind_tribe.asm` in Bank `$32` (`0 B` Bank `$2B` delta), gated by `IsAllowedLocation` (`OW $84-$87/$8C-$8F`, `UW $00F7/$0065/$0129-$012D`) for zero vanilla `$2F`/`$3E` regressions.
+   - `Scripts/Build/check_sprite_sheet_compat.py`: enforces `0x2F SkyLoomi` (Slot 1 `$F7`) and `0x3E SkyWindTribe` (Slot 2 `$F8`) across both OW & UW scopes.
+3. **Reversible ROM Placement Stager (`Scripts/Proposals/stage_sky_npc_placements.py`):**
+   - Refuses live `.yazeproj/`, `Roms/`, `DevBuilds/`, and main checkout (exit `3`); supports `--mode apply|revert|check` with compare-and-swap receipt JSON.
+   - Programs `$00:DB57` Spritesets `$3E/$3F/$7B/$7C -> [$3D,$84,$85,$42]`, `SW SprGfx` (`$84/$85=$3F`, `$86/$8D/$8E=$3E`), `SW SprPal = $01`, and `Room $00F7` header `spriteset = $3B` (`effective $7B`).
+   - Allocates OW sprite lists top-down in Bank `$09` (`0x04D27E..0x04D2B1`, `52 B`, leaving `0x04D233` terminator & low-end `0x04D234..0x04D27D` free for Graveyard/Korok K1; exact `ph0/ph1/ph2` parity):
+     - Wide `$84+$85` (stored in `$84`, `$85=$C881`): 6 Wind Tribe NPCs (`$84`: `(15,10)` Gregal, `(12,13)` Scholar, `(19,16)` Hailey; `$85`: `(15,13)` Hailey, `(22,13)` Gregal, `(16,20)` Siroc).
+     - `$86` Loomi Sky Village: 8 Loomi NPCs (`(9,11)` Gentari, `(16,14)` Blue, `(20,11)` Feather, `(11,19)` Gold, `(19,20)` Pink, `(15,18)` Green, `(29,15)` Blue Lakitu, `(3,21)` Pink Lakitu).
+     - `$8D` West Hub `(10,8)` Blue Lakitu; `$8E` Crossroads `(23,5)` Gold Lakitu.
+   - Allocates `Room $00F7` UW sprite list top-down in Bank `$09` (`0x04EC88..0x04EC9B`, `20 B`, strictly above Wave 6 `0x04EABC..0x04EAED` & below `0x04EC9E`): 1 Loomi Emissary `(5,25)` + 5 Wind Tribe NPCs matching `WIND_TRIBE_TEMPLE_ARCHITECTURE.md` Table 2.1.
+4. **Yaze Editing Workflow:** Edit `gF7_loomi_editable.png` / `gF8_wind_tribe_editable.png` (or Yaze Scratch Pad `*_yaze_4bpp.bin`) and run `python3 Scripts/Generate/sync_yaze_editable_art.py --import sky_loomi --from-png` (or `--from-yaze-4bpp`), followed by `sync_yaze_editable_art.py --check`.

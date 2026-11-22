@@ -215,7 +215,7 @@ SPRITE_SHEET_RULES: dict[int, dict[str, Any]] = {
     0x2B: {"name": "Hobo",                "slot": 2, "sheets": {0xC8, 0xBD, 0x8B}, "scope": "both"},
     0x2C: {"name": "Goriya",              "slot": 3, "sheets": {0xAB}, "scope": "both"},
     0x2E: {"name": "FluteKid",            "slot": 0, "sheets": {0xB5, 0xC2}, "alt_slot": (2, {0xC1}), "scope": "both"},
-    0x2F: {"name": "RaceGameLady",        "slot": 3, "sheets": {0xC3}, "scope": "both"},
+    0x2F: {"name": "SkyLoomi",            "slot": 1, "sheets": {0xF7}, "scope": "both"},
     0x31: {"name": "FortuneTeller",       "slot": 0, "sheets": {0xBE, 0xC3}, "scope": "dungeon"},
     0x32: {"name": "ArgueBros",           "slot": 0, "sheets": {0xC2, 0xBD}, "scope": "dungeon"},
     0x34: {"name": "RiverZora",           "slot": 3, "sheets": {0x84, 0x8C, 0xB7, 0xC9}, "scope": "both"},
@@ -228,7 +228,7 @@ SPRITE_SHEET_RULES: dict[int, dict[str, Any]] = {
     0x3B: {"name": "BonkItem",            "slot": 0, "sheets": {0xC1, 0xBB}, "scope": "both"},
     0x3C: {"name": "KidInKak",            "slot": 3, "sheets": {0xC3}, "scope": "both"},
     0x3D: {"name": "OldSnitch",           "slot": 2, "sheets": {0xBD}, "scope": "both"},
-    0x3E: {"name": "Hoarder_Rock",        "slot": 3, "sheets": {0x84, 0x8C, 0xC9}, "scope": "ow"},
+    0x3E: {"name": "SkyWindTribe",        "slot": 2, "sheets": {0xF8}, "scope": "both"},
     0x3F: {"name": "TutorialGuard",       "slot": 1, "sheets": {0x80, 0xBC}, "scope": "both"},
     0x40: {"name": "LightningGate",       "slot": 3, "sheets": {0x90}, "scope": "dungeon"},
     # --- Soldiers: OoS overwrote sheet $80 with Skeleton Soldiers, so ONLY $BC is valid ---

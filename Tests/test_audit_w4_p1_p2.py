@@ -627,6 +627,8 @@ class AuditW4P1P2Tests(unittest.TestCase):
         self.assertEqual(c.cpu.a & 0xFF, 0x42)
         self.assertTrue(c.cpu.mf)
         self.assertFalse(c.cpu.xf)
+        self.assertEqual(c.cpu.x, 0x1234, "HouseVillager_LoadSheet must preserve 16-bit X across SEP #$30")
+        self.assertEqual(c.cpu.y, 0x5678, "HouseVillager_LoadSheet must preserve 16-bit Y ($0AA3*4 for UW SS >= $40)")
         self.assertEqual(c.get(0x7E0AA5), 0x00)
         self.assertEqual(c.get(KOROK_VRAM_STATE), 0x00)
         self.assertEqual(c.get(DEKU_LEAF_VRAM_STATE), 0x00)
