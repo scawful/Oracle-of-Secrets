@@ -507,19 +507,24 @@ class PostB1QuestsGameplayTests(unittest.TestCase):
     # ------------------------------------------------------------------
     def test_01_ferryman_multistop_staging_choice_and_crossing(self):
         c = self.client
+        def ow_cell(tx, ty):
+            return ((((ty >> 4) << 2) + (tx >> 4)) << 8) | ((ty & 0x0F) << 4) | (tx & 0x0F)
+
         # Verify stop staging on all 4 dock areas ($30, $99, $A0, $31)
         expected_cells = [
-            (0x30, (22 << 6) | 48, 0x01),
-            (0x99, (18 << 6) | 23, 0x00),
-            (0xA0, (29 << 6) | 26, 0x00),
-            (0x31, (22 << 6) | 16, 0x01),
+            (0x30, 0, ow_cell(48, 22), 0x01),
+            (0x99, 2, ow_cell(23, 18), 0x00),
+            (0xA0, 0, ow_cell(26, 29), 0x00),
+            (0x31, 0, ow_cell(48, 22), 0x01),
+            (0x31, 2, ow_cell(16, 22), 0x01),
         ]
-        for area, cell_off, dest_stop in expected_cells:
+        for area, x_hi_orig, cell_off, dest_stop in expected_cells:
             c.reset_wram()
             c.wb(0x7E001B, 0x00)
             c.wb(0x7E008A, area)
+            c.wb(0x7E0FBD, x_hi_orig)
             c.jsl(self.labels["Ferryman_StageCurrentArea"])
-            self.assertEqual(c.rb(0x7FDF80 + cell_off), 0xD1, f"Area ${area:02X} failed to stage $D0+1")
+            self.assertEqual(c.rb(0x7FDF80 + cell_off), 0xD1, f"Area ${area:02X} x_hi={x_hi_orig} failed to stage $D0+1 at ${cell_off:04X}")
 
             # Verify Ferryman_Prep caches row & destination stop
             c.wb(0x7E0DD0 + 2, 0x09)
@@ -533,7 +538,7 @@ class PostB1QuestsGameplayTests(unittest.TestCase):
         c.wb(0x7E001B, 0x01)
         c.wb(0x7E008A, 0x30)
         c.jsl(self.labels["Ferryman_StageCurrentArea"])
-        self.assertEqual(c.rb(0x7FDF80 + ((22 << 6) | 48)), 0x00)
+        self.assertEqual(c.rb(0x7FDF80 + ow_cell(48, 22)), 0x00)
 
         # Extensible stop selector API checks valid range 0..3 and rejects 4
         for idx, exp_dest in [(0, 1), (1, 0), (2, 0), (3, 1)]:

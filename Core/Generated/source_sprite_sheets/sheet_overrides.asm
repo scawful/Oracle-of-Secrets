@@ -86,7 +86,7 @@ if not(defined("GfxSheet_TableDone"))
   error "sheet_overrides.asm must follow Core/gfx_sheet_table.asm"
 endif
 assert GfxSheet_Bank == $23FD00 && GfxSheet_High == $23FE00 && GfxSheet_Low == $23FF00, "sheet_overrides.asm must follow Core/gfx_sheet_table.asm"
-; Sprite $64, global $D7: Impa follower + NPC $76 V4 ALTTP Classic Sheik Blue redesign (scawful 2026-11-20): preserved front face, ALTTP Sheikah hood back/side, belted front/back body (0% H-flip flicker), and longer-sleeve Scawful side body.
+; Sprite $64, global $D7: Identity override: Impa follower sheet; no pixel or palette change.
 org $23FDD7 ; @hook module=Core kind=data protected_size=1
   db $C0
 org $23FED7 ; @hook module=Core kind=data protected_size=1
@@ -99,42 +99,42 @@ org $23FDB3 ; @hook module=Core kind=data protected_size=1
 org $23FEB3 ; @hook module=Core kind=data protected_size=1
   db $D2
 org $23FFB3 ; @hook module=Core kind=data protected_size=1
-  db $4C
+  db $75
 ; Sprite $43, global $B6: Kydrog boss, old pirate art (scawful 2026-10-19): dark outline around the collar and neck; tile $39 kept (not Kydrog).
 org $23FDB6 ; @hook module=Core kind=data protected_size=1
   db $C0
 org $23FEB6 ; @hook module=Core kind=data protected_size=1
   db $D6
 org $23FFB6 ; @hook module=Core kind=data protected_size=1
-  db $50
+  db $79
 ; Sprite $47, global $BA: Kydrog boss, old pirate art (scawful 2026-10-19): dark outline around the collar and neck; room $A4 only.
 org $23FDBA ; @hook module=Core kind=data protected_size=1
   db $C0
 org $23FEBA ; @hook module=Core kind=data protected_size=1
   db $DA
 org $23FFBA ; @hook module=Core kind=data protected_size=1
-  db $47
+  db $70
 ; Sprite $0F, global $82: Goron Mines switch track sprite $B0 (scawful rulings 9/17/19, 2026-11-02): tiles 04/05/14/15 (block $44) carry the room's BG rail corner pixels, indices remapped from BG palette 7 to OBJ palette 6. No other tile changes.
 org $23FD82 ; @hook module=Core kind=data protected_size=1
   db $C0
 org $23FE82 ; @hook module=Core kind=data protected_size=1
   db $DE
 org $23FF82 ; @hook module=Core kind=data protected_size=1
-  db $3F
+  db $68
 ; Sprite $38, global $AB: Windmill Guy ($B2) authentic GBC Oracle of Seasons spr_guruguru (4d10d/4d11e) in blank tiles $0F/$1F/$2F/$3F/$28-$2B/$38-$3B of Room $00C9 sheet $38; all 52 existing tiles preserved.
 org $23FDAB ; @hook module=Core kind=data protected_size=1
   db $C0
 org $23FEAB ; @hook module=Core kind=data protected_size=1
   db $E2
 org $23FFAB ; @hook module=Core kind=data protected_size=1
-  db $7C
+  db $A5
 ; Sprite $33, global $A6: Deku Scrub NPCs ($A0) outline consistency cleanup across F0-F4 and 2-frame idle blink/breathing tiles for Deku Butler ($09/$0A/$19/$1A) and Deku Princess ($29/$2A/$39/$3A); col $B kept free.
 org $23FDA6 ; @hook module=Core kind=data protected_size=1
   db $C0
 org $23FEA6 ; @hook module=Core kind=data protected_size=1
   db $E8
 org $23FFA6 ; @hook module=Core kind=data protected_size=1
-  db $17
+  db $40
 ; Global $E3 (sprite-relative $70): Kalyxo Docks ordinary 3bpp background; shared Secret Beach LOW deck sheet.
 org $23FDE3 ; @hook module=Core kind=data protected_size=1
   db $C7
@@ -224,7 +224,7 @@ org $23FDAC ; @hook module=Core kind=data protected_size=1
 org $23FEAC ; @hook module=Core kind=data protected_size=1
   db $EC
 org $23FFAC ; @hook module=Core kind=data protected_size=1
-  db $9B
+  db $C4
 ; Global $FA (sprite-relative $87): Minish Cap Punching Goron ($F2 Subtype 2) migrated off NMI 4BPP to native 3BPP Global $FA (spr $87, 14x 16x16 blocks $C0-$EA, 7/7 lossless OBJ5; NightPoe $EC/$EE blank).
 org $23FDFA ; @hook module=Core kind=data protected_size=1
   db $C7
