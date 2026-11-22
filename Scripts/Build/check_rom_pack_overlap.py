@@ -90,6 +90,7 @@ CANONICAL_ASM_OWNED_SPANS: tuple[tuple[int, int, str, str], ...] = (
     (0x220000, 0x228000, "Dungeons/wall_profile_selector.asm", "Bank $44 docks/wall_profile_selector/sheet overflow"),
     (0x238000, 0x240000, "Core/Generated/source_sprite_sheets/sheet_overrides.asm", "Bank $47 source sprite sheets & D4 frames"),
     (0x2E8000, 0x2F0000, "Core/gfx_sheet_table.asm", "Bank $5D OOSG v1 per-world window tables & dungeon BG sheets"),
+    (0x310000, 0x318000, "Masks/all_masks.asm", "Bank $62 Shrine of Origins ($628000-$62BFFF) & ship_c3_somaria_chest ($62C000+)"),
     (0x318000, 0x320000, "Dungeons/Data/kits/kits.asm", "Bank $63 WallSel kit streams ($638000-$63BFFF) & wall_profiles.asm ($63C000-$63EFFF)"),
 )
 
