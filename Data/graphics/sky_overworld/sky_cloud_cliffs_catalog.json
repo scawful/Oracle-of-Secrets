@@ -1,0 +1,5637 @@
+{
+  "schema_version": 2,
+  "kit_name": "Unified Sky Islands Kit \u2014 Minish Cap Cloud Cliffs, Loomi Village, Wind Tribe Temple & Grand-Stair Aeranima Tower",
+  "donors": [
+    "MCGFX/Clouds1.png",
+    "MCGFX/MinishVillage11.png",
+    "Home of the Wind Tribe.png",
+    "Minish Village.gif",
+    "Wind Shrine.gif",
+    "SePH Folder/Christmas_Present_2/_Alttp Style/Aeranima/Renascence of Evil/Castle Works/castle2.png"
+  ],
+  "locked_boundaries": {
+    "no_8e_8f_bridge_end_edits": "decisions.org:5885 \u2014 scawful owns $8E/$8F bridge end art",
+    "no_d28_d36_writes": "Used by Light World Map $0F on base_rom.sfc",
+    "no_eb1_ed7_writes": "Q326 graves ($EB1-$EB8), Goron lava ($EB9-$EBC), live $8C Capcom sanctuary ($EBD-$ED7)",
+    "e2_slot7_anim59_guard": "$E2 locals $00..$1F copied verbatim from gF1.txt; static art strictly in $20..$3F",
+    "pset_0f_preserved_for_94": "pset $0F stays untouched for $94; $87 uses 0/192-user pset $19 (Unbeaten) + ASM override (Beaten)"
+  },
+  "aeranima_stats": {
+    "walk_chars": 5,
+    "solid_chars": 61,
+    "upper_chars": 102,
+    "total_hi_chars": 168,
+    "free_hi_headroom": 7,
+    "unique_tower_tile16s": 151,
+    "verified_fg_pixels": 36388
+  },
+  "sky8c_sanctuary_native": {
+    "note": "Already live on gF1.txt (Slot 7) & gEB.txt (Slot 0) with exact SkyTileTypes_WestLanding walkability; plus SKY8C_SLIM_BOLLARD ($DF) & SKY8C_WARP_HOLE_2x2.",
+    "terrace_rims": {
+      "NW": "0xEBD",
+      "N": "0xEBE",
+      "NE": "0xEBF",
+      "W": "0xEC0",
+      "SNOW_DECK": "0xEC1",
+      "E": "0xEC2",
+      "SW_T": "0xEC3",
+      "CLIFF_T": "0xEC4",
+      "CLIFF_B": "0xEC5",
+      "SE_T": "0xEC6",
+      "STEP_W_IN": "0xEC7",
+      "STEP_E_IN": "0xEC8",
+      "RIPPLE_A": "0xEC9",
+      "RIPPLE_B": "0xECA",
+      "NATIVE_BOLLARD": "0xECB",
+      "SW_B": "0xECC",
+      "UNDER_B": "0xECD",
+      "SE_B": "0xECE"
+    },
+    "warp_hole_3x3": [
+      [
+        "0xECF",
+        "0xED0",
+        "0xED1"
+      ],
+      [
+        "0xED2",
+        "0xED3",
+        "0xED4"
+      ],
+      [
+        "0xED5",
+        "0xED6",
+        "0xED7"
+      ]
+    ],
+    "soaring_crest_2x2": [
+      [
+        "0xDA7",
+        "0xDA8"
+      ],
+      [
+        "0xDA9",
+        "0xDAA"
+      ]
+    ],
+    "east_golden_bridge": {
+      "TOP": "0xDBA",
+      "BOT": "0xDBB",
+      "RAIL_N": "0x317",
+      "RAIL_S": "0x3B5"
+    }
+  },
+  "dual_state_palettes": {
+    "0x87": {
+      "unbeaten_twilight_purple": {
+        "palette_set": "0x19",
+        "aux1": "0x27",
+        "aux2": "0x28",
+        "anim": "0x0A",
+        "aux1_pc": "0x22FC1E",
+        "aux2_pc": "0x22FC48"
+      },
+      "beaten_royal_gold": {
+        "asm_override_aux1": "0x29",
+        "asm_override_aux2": "0x2A",
+        "anim": "0x0A",
+        "aux1_pc": "0x22FC72",
+        "aux2_pc": "0x22FC9C",
+        "preview_flag": "--beaten-87"
+      }
+    }
+  },
+  "sheets": {
+    "0xDF": {
+      "source": "sky_overworld/gDF.txt",
+      "editable_png": "gDF_editable.png",
+      "yaze_pal": "gDF.pal",
+      "decoded_sha256": "e3a095f0871d1a001d7f5718504c0a95e59ebf8018ce661f9c529eacab11ad7a",
+      "vram_slot": 3,
+      "palette_half": "HIGH",
+      "used_chars": 48,
+      "worlds": [
+        2
+      ],
+      "why": "Shared Sky Minish Cap Cloud-Cradled Cliffs, Merged Skirts, Fixed Corners, Sky Bridges & $8C Slim Bollard (Slot 3 HIGH)"
+    },
+    "0xE0": {
+      "source": "sky_overworld/gE0.txt",
+      "editable_png": "gE0_editable.png",
+      "yaze_pal": "gE0.pal",
+      "decoded_sha256": "171a2c879e1f03bcf7a6fd1153404a7a3d5901c522bd720dcd04277ce5dbdcec",
+      "vram_slot": 4,
+      "palette_half": "HIGH",
+      "used_chars": 58,
+      "worlds": [
+        2
+      ],
+      "why": "Dedicated Loomi Homes / Minish Sky-Village Cottages, Pot House & Clover Garden (Slot 4 HIGH, $86)"
+    },
+    "0xE1": {
+      "source": "sky_overworld/gE1.txt",
+      "editable_png": "gE1_editable.png",
+      "yaze_pal": "gE1.pal",
+      "decoded_sha256": "a41344bd04b9f95a5d4b49243353a55e7a4808c3b28f7e8396f45377fd89ee3e",
+      "vram_slot": 4,
+      "palette_half": "HIGH",
+      "used_chars": 52,
+      "worlds": [
+        2
+      ],
+      "why": "Dedicated Wind Tribe Temple Facade, Portal, Cloud Base & Stepped Basin Kit (Slot 4 HIGH, $84+$85)"
+    },
+    "0xE2": {
+      "source": "sky_overworld/gE2.txt",
+      "editable_png": "gE2_editable.png",
+      "yaze_pal": "gE2.pal",
+      "decoded_sha256": "7349af2b8fce232436e0b010253a9358f14ab41deec0498202dd1bfdc1e91d42",
+      "vram_slot": 7,
+      "palette_half": "LOW",
+      "used_chars": 59,
+      "worlds": [
+        2
+      ],
+      "why": "$87 Aether Spire Cloud-Cradled Snow-Cliff Skirts & Fixed South Stairs (Slot 7 LOW $20..$3F, anim=$59 safe)"
+    },
+    "0xEA": {
+      "source": "sky_overworld/gEA.txt",
+      "editable_png": "gEA_editable.png",
+      "yaze_pal": "gEA.pal",
+      "decoded_sha256": "edf2ad1924c53af5f5f11f22b3abc4faebe52de76d64f77c8a3e29bc9522732f",
+      "vram_slot": 3,
+      "palette_half": "HIGH",
+      "used_chars": 57,
+      "worlds": [
+        2
+      ],
+      "why": "$87 Monumental Grand-Stair Aeranima Tower HI Bank A + 10 retained $ED locals (Slot 3 HIGH, $87-only)"
+    },
+    "0xFD": {
+      "source": "sky_overworld/gFD.txt",
+      "editable_png": "gFD_editable.png",
+      "yaze_pal": "gFD.pal",
+      "decoded_sha256": "5be7bfcc43cd10c94d0f9147c0fd983ad4d1696b2372a5f1dc74eab4da5c12fd",
+      "vram_slot": 4,
+      "palette_half": "HIGH",
+      "used_chars": 64,
+      "worlds": [
+        2
+      ],
+      "why": "$87 Monumental Grand-Stair Aeranima Tower HI Bank B (Slot 4 HIGH, $87-only)"
+    },
+    "0xFE": {
+      "source": "sky_overworld/gFE.txt",
+      "editable_png": "gFE_editable.png",
+      "yaze_pal": "gFE.pal",
+      "decoded_sha256": "ea1e9b67c336e1fdb8abcfeecb1960d1ad2bca15a09c2b6845c847b9b059fb25",
+      "vram_slot": 5,
+      "palette_half": "HIGH",
+      "used_chars": 64,
+      "worlds": [
+        2
+      ],
+      "why": "$87 Monumental Grand-Stair Aeranima Tower HI Bank C + 7 retained $EF locals (Slot 5 HIGH, $87-only)"
+    }
+  },
+  "palettes": {
+    "aux1_17_r34_cloud_cliffs": {
+      "pc": "0x22F97E",
+      "clone_from_pc": "0x22F97E",
+      "words": 21,
+      "patch_slice": {
+        "start": 7,
+        "values": [
+          "0x10A5",
+          "0x10EA",
+          "0x218D",
+          "0x29F2",
+          "0x1DE5",
+          "0x2669",
+          "0x2F0D",
+          "0x10A5",
+          "0x192B",
+          "0x2190",
+          "0x3257",
+          "0x7ECF",
+          "0x7F77",
+          "0x7FFF"
+        ]
+      },
+      "why": "Populates 0-use Row 3 HI (Grass-Cliff Corners) & Row 4 HI (Minish Cap Cloud-Cliff Merge) in Sky-exclusive Aux1 $17 ($8C-$8F)"
+    },
+    "main_07_r4lo_idx7_fix": {
+      "pc": "0x22F46E",
+      "words": 1,
+      "values": [
+        "0x7ECF"
+      ],
+      "why": "Upgrades 0-use word 20 (Row 4 LO idx 7) of exclusive $87/$94 Main $07 from 0x21AF to #7BB4FF cerulean cloud shadow for $87 cliff-into-cloud skirts"
+    },
+    "main_08_loomi": {
+      "pc": "0x22F48C",
+      "clone_from_pc": "0x22F400",
+      "words": 35,
+      "why": "Clones Main $06 (lush Sky Island grass & cliff browns) into Bank $45 Main $08 for dedicated Loomi Village Island ($86)"
+    },
+    "main_09_wind_tribe": {
+      "pc": "0x22F4D2",
+      "clone_from_pc": "0x22F446",
+      "words": 35,
+      "patch_words": {
+        "12": "0x7FFF",
+        "20": "0x7ECF",
+        "24": "0x7FFF",
+        "25": "0x7FDB",
+        "26": "0x7FFF",
+        "27": "0x7F77"
+      },
+      "why": "Clones Main $07 into Bank $45 Main $09 for Wind Tribe Temple Island ($84+$85) with clean snow-white cliff rims"
+    },
+    "aux1_20_loomi": {
+      "pc": "0x22FAF8",
+      "clone_from_pc": "0x22F97E",
+      "words": 21,
+      "patch_slice": {
+        "start": 7,
+        "values": [
+          "0x10A5",
+          "0x10EA",
+          "0x218D",
+          "0x29F2",
+          "0x1DE5",
+          "0x2669",
+          "0x2F0D",
+          "0x10A5",
+          "0x192B",
+          "0x2190",
+          "0x3257",
+          "0x7ECF",
+          "0x7F77",
+          "0x7FFF"
+        ]
+      },
+      "why": "Loomi Island ($86) Aux1 $20: Row 3 HI Grass-Cliff Corners + Row 4 HI Minish Cap Cloud-Cliff Merge"
+    },
+    "aux2_21_loomi": {
+      "pc": "0x22FB22",
+      "words": 21,
+      "values": [
+        "0x1463",
+        "0x4926",
+        "0x75E9",
+        "0x7F11",
+        "0x2669",
+        "0x77BE",
+        "0x2637",
+        "0x0C65",
+        "0x14D1",
+        "0x1D7A",
+        "0x2A5E",
+        "0x2669",
+        "0x479F",
+        "0x194E",
+        "0x10A3",
+        "0x25E5",
+        "0x36C9",
+        "0x4BB1",
+        "0x2669",
+        "0x77DB",
+        "0x2E57"
+      ],
+      "why": "Loomi Island ($86) Aux2 $21: Row 5 HI Azure Cottage/Pot, Row 6 HI Coral-Gold Cottage, Row 7 HI Mint Cottage & Clover Garden"
+    },
+    "aux1_22_wind_tribe": {
+      "pc": "0x22FB4C",
+      "clone_from_pc": "0x22F97E",
+      "words": 21,
+      "patch_slice": {
+        "start": 7,
+        "values": [
+          "0x10A5",
+          "0x192C",
+          "0x21D1",
+          "0x3277",
+          "0x7ECF",
+          "0x7FDB",
+          "0x7FFF",
+          "0x10A5",
+          "0x192B",
+          "0x2190",
+          "0x3257",
+          "0x7ECF",
+          "0x7F77",
+          "0x7FFF"
+        ]
+      },
+      "why": "Wind Tribe Temple Island ($84+$85) Aux1 $22: Row 3 HI Snow-Cliff Corners + Row 4 HI Minish Cap Cloud-Cliff Merge"
+    },
+    "aux2_23_wind_tribe": {
+      "pc": "0x22FB76",
+      "words": 21,
+      "values": [
+        "0x1464",
+        "0x254E",
+        "0x29F6",
+        "0x32BC",
+        "0x479F",
+        "0x7F11",
+        "0x7FFF",
+        "0x1464",
+        "0x252A",
+        "0x3A11",
+        "0x4EF8",
+        "0x75E9",
+        "0x7F11",
+        "0x7FFF",
+        "0x1464",
+        "0x1D2C",
+        "0x25D3",
+        "0x329A",
+        "0x479F",
+        "0x3269",
+        "0x7FDB"
+      ],
+      "why": "Wind Tribe Temple Island ($84+$85) Aux2 $23: Row 5 HI Sandstone+Cloud Facade, Row 6 HI Stone+Azure Altar/Pillar, Row 7 HI Basin Sandstone+Moss"
+    },
+    "aux1_27_aeranima_unbeaten": {
+      "pc": "0x22FC1E",
+      "clone_from_pc": "0x22FA50",
+      "words": 21,
+      "patch_slice": {
+        "start": 14,
+        "values": [
+          "0x1443",
+          "0x3864",
+          "0x58E7",
+          "0x6D8B",
+          "0x4D2B",
+          "0x61F0",
+          "0x7F7C"
+        ]
+      },
+      "why": "$87 Unbeaten Twilight Purple Aux1 $27 (clones Aux1 $1C; patches Row 4 HI enchanted cobalt-violet domes + shared twilight stone)"
+    },
+    "aux2_28_aeranima_unbeaten": {
+      "pc": "0x22FC48",
+      "clone_from_pc": "0x22FACE",
+      "words": 21,
+      "patch_words": {
+        "0": "0x1443",
+        "1": "0x34A7",
+        "2": "0x4D2B",
+        "3": "0x61F0",
+        "4": "0x7295",
+        "5": "0x7F7C",
+        "6": "0x7BDC",
+        "14": "0x1443",
+        "15": "0x58E7",
+        "16": "0x494D",
+        "17": "0x6213",
+        "18": "0x7F37",
+        "19": "0x7AFA",
+        "20": "0x7FFF"
+      },
+      "why": "$87 Unbeaten Twilight Purple Aux2 $28 (preserves Row 6 HI slate path + ALTTP cloud idx 13/15; Row 5 HI twilight stone + snow; Row 7 HI silver-amethyst eagle)"
+    },
+    "aux1_29_aeranima_beaten": {
+      "pc": "0x22FC72",
+      "clone_from_pc": "0x22FA50",
+      "words": 21,
+      "patch_slice": {
+        "start": 14,
+        "values": [
+          "0x1084",
+          "0x28E3",
+          "0x4585",
+          "0x5628",
+          "0x31CE",
+          "0x3E52",
+          "0x6FBE"
+        ]
+      },
+      "why": "$87 Beaten Royal Gold & Azure Aux1 $29 (clones Aux1 $1C; patches Row 4 HI royal blue domes + shared warm sandstone)"
+    },
+    "aux2_2a_aeranima_beaten": {
+      "pc": "0x22FC9C",
+      "clone_from_pc": "0x22FACE",
+      "words": 21,
+      "patch_words": {
+        "0": "0x1084",
+        "1": "0x2129",
+        "2": "0x31CE",
+        "3": "0x3E52",
+        "4": "0x52F7",
+        "5": "0x6FBE",
+        "6": "0x7BDC",
+        "14": "0x1084",
+        "15": "0x4585",
+        "16": "0x15B2",
+        "17": "0x1E99",
+        "18": "0x7F37",
+        "19": "0x3BBF",
+        "20": "0x7FFF"
+      },
+      "why": "$87 Beaten Royal Gold & Azure Aux2 $2A (preserves Row 6 HI slate path + ALTTP cloud idx 13/15; Row 5 HI warm sandstone + snow; Row 7 HI blazing royal gold eagle)"
+    }
+  },
+  "palette_sets": {
+    "0x0D": {
+      "aux1": "0x22",
+      "aux2": "0x23",
+      "anim": "0x0A",
+      "maps": [
+        "0x84",
+        "0x85"
+      ]
+    },
+    "0x15": {
+      "aux1": "0x20",
+      "aux2": "0x21",
+      "anim": "0x09",
+      "maps": [
+        "0x86"
+      ]
+    },
+    "0x0E": {
+      "aux1": "0x17",
+      "aux2": "0x1E",
+      "anim": "0x09",
+      "maps": [
+        "0x8C",
+        "0x8D",
+        "0x8E",
+        "0x8F"
+      ]
+    },
+    "0x0F": {
+      "aux1": "0x1C",
+      "aux2": "0x1F",
+      "anim": "0x0A",
+      "maps": [
+        "0x94"
+      ]
+    },
+    "0x19": {
+      "aux1": "0x27",
+      "aux2": "0x28",
+      "anim": "0x0A",
+      "maps": [
+        "0x87"
+      ]
+    }
+  },
+  "map_bindings": {
+    "0x84": {
+      "main_palette": "0x09",
+      "palette_set": "0x0D",
+      "gfx_slots": {
+        "1": "0xF5",
+        "2": "0xEC",
+        "3": "0xDF",
+        "4": "0xE1"
+      }
+    },
+    "0x85": {
+      "main_palette": "0x09",
+      "palette_set": "0x0D",
+      "gfx_slots": {
+        "1": "0xF5",
+        "2": "0xEC",
+        "3": "0xDF",
+        "4": "0xE1"
+      }
+    },
+    "0x86": {
+      "main_palette": "0x08",
+      "palette_set": "0x15",
+      "gfx_slots": {
+        "1": "0xF5",
+        "2": "0xEC",
+        "3": "0xDF",
+        "4": "0xE0"
+      }
+    },
+    "0x87": {
+      "main_palette": "0x07",
+      "palette_set": "0x19",
+      "gfx_slots": {
+        "3": "0xEA",
+        "4": "0xFD",
+        "5": "0xFE",
+        "7": "0xE2"
+      }
+    },
+    "0x8C": {
+      "main_palette": "0x06",
+      "palette_set": "0x0E",
+      "gfx_slots": {
+        "3": "0xDF"
+      }
+    },
+    "0x8D": {
+      "main_palette": "0x06",
+      "palette_set": "0x0E",
+      "gfx_slots": {
+        "3": "0xDF"
+      }
+    },
+    "0x8E": {
+      "main_palette": "0x06",
+      "palette_set": "0x0E",
+      "gfx_slots": {
+        "3": "0xDF"
+      }
+    },
+    "0x8F": {
+      "main_palette": "0x06",
+      "palette_set": "0x0E",
+      "gfx_slots": {
+        "3": "0xDF"
+      }
+    }
+  },
+  "in_place_corner_fixes": {
+    "0x7FF": {
+      "global_words": [
+        "0x1CB6",
+        "0x1CB6",
+        "0x0C6F",
+        "0x0C6E"
+      ],
+      "non_sky_users": 0
+    },
+    "0x16E": {
+      "global_words": [
+        "0x1CB6",
+        "0x1CB6",
+        "0x0C6F",
+        "0x0C6E"
+      ],
+      "non_sky_users": 0
+    },
+    "0x8CE": {
+      "global_words": [
+        "0x0C77",
+        "0xCC72",
+        "0x4C4D",
+        "0x4C4E"
+      ],
+      "non_sky_users": 0
+    },
+    "0x8DC": {
+      "global_words": [
+        "0x0CC0",
+        "0x0CCB",
+        "0x0CC1",
+        "0x0CCC"
+      ],
+      "non_sky_users": 0
+    },
+    "0x8F4": {
+      "global_words": [
+        "0x0CCF",
+        "0x0CC2",
+        "0x0CD4",
+        "0x0CD4"
+      ],
+      "non_sky_users": 0
+    }
+  },
+  "tile16_count": 309,
+  "tiles": [
+    {
+      "id": "0xC04",
+      "name": "MC_CLF_IN_SE",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x4CCB",
+        "0x4CC0",
+        "0x4CCC",
+        "0x4CC1"
+      ]
+    },
+    {
+      "id": "0xC05",
+      "name": "MC_CLF_IN_NE",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x4CC2",
+        "0x4CCF",
+        "0x4CD4",
+        "0x4CD4"
+      ]
+    },
+    {
+      "id": "0xC06",
+      "name": "MC_CLF_CLD_SW",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x10C3",
+        "0x10C4",
+        "0x10C5",
+        "0x10C6"
+      ]
+    },
+    {
+      "id": "0xC6B",
+      "name": "MC_CLF_CLD_SE",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x50C4",
+        "0x50C3",
+        "0x50C6",
+        "0x50C5"
+      ]
+    },
+    {
+      "id": "0xC6D",
+      "name": "MC_CLF_CLD_S_A",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x50C4",
+        "0x10C4",
+        "0x50C6",
+        "0x10C6"
+      ]
+    },
+    {
+      "id": "0xC6E",
+      "name": "MC_CLF_CLD_S_B",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x10C7",
+        "0x50C7",
+        "0x10C9",
+        "0x50C9"
+      ]
+    },
+    {
+      "id": "0xC93",
+      "name": "MC_CLF_CLD_IN_SW",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x50C4",
+        "0x10CA",
+        "0x50C6",
+        "0x10CE"
+      ]
+    },
+    {
+      "id": "0xC94",
+      "name": "MC_CLF_CLD_IN_SE",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x50CA",
+        "0x10C4",
+        "0x50CE",
+        "0x10C6"
+      ]
+    },
+    {
+      "id": "0xC9C",
+      "name": "MC_CLF_CLD_STAIR_L",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x50C4",
+        "0x10D0",
+        "0x50C6",
+        "0x10D1"
+      ]
+    },
+    {
+      "id": "0xC9D",
+      "name": "MC_CLF_CLD_STAIR_R",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x50D0",
+        "0x10C4",
+        "0x50D1",
+        "0x10C6"
+      ]
+    },
+    {
+      "id": "0xC9F",
+      "name": "MC_CLD_BELLY_L",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x10D6",
+        "0x10DD",
+        "0x10DF",
+        "0x10E4"
+      ]
+    },
+    {
+      "id": "0xCA4",
+      "name": "MC_CLD_BELLY_R",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x50DD",
+        "0x50D6",
+        "0x50E4",
+        "0x50DF"
+      ]
+    },
+    {
+      "id": "0xCAF",
+      "name": "MC_CLD_BELLY_M_A",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x10DD",
+        "0x10DD",
+        "0x10E4",
+        "0x10E4"
+      ]
+    },
+    {
+      "id": "0xCB4",
+      "name": "MC_CLD_BELLY_M_B",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x10E8",
+        "0x10E8",
+        "0x10EC",
+        "0x10EC"
+      ]
+    },
+    {
+      "id": "0xCB5",
+      "name": "MC_CLD_NW",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x10ED",
+        "0x10EE",
+        "0x10EF",
+        "0x10F7"
+      ]
+    },
+    {
+      "id": "0xCC9",
+      "name": "MC_CLD_N",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x10FB",
+        "0x10FB",
+        "0x10F7",
+        "0x10F7"
+      ]
+    },
+    {
+      "id": "0xCD6",
+      "name": "MC_CLD_NE",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x50EE",
+        "0x50ED",
+        "0x50F7",
+        "0x50EF"
+      ]
+    },
+    {
+      "id": "0xCD8",
+      "name": "MC_CLD_W",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x10FD",
+        "0x10F7",
+        "0x10FD",
+        "0x10F7"
+      ]
+    },
+    {
+      "id": "0xCDD",
+      "name": "MC_CLD_FILL",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x10F7",
+        "0x10F7",
+        "0x10F7",
+        "0x10F7"
+      ]
+    },
+    {
+      "id": "0xCE0",
+      "name": "MC_CLD_E",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x50F7",
+        "0x50FD",
+        "0x50F7",
+        "0x50FD"
+      ]
+    },
+    {
+      "id": "0xCE1",
+      "name": "MC_CLD_SW",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x10D6",
+        "0x10DD",
+        "0x10DF",
+        "0x10E4"
+      ]
+    },
+    {
+      "id": "0xCE2",
+      "name": "MC_CLD_S",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x10DD",
+        "0x10DD",
+        "0x10E4",
+        "0x10E4"
+      ]
+    },
+    {
+      "id": "0xCE3",
+      "name": "MC_CLD_SE",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x50DD",
+        "0x50D6",
+        "0x50E4",
+        "0x50DF"
+      ]
+    },
+    {
+      "id": "0xCED",
+      "name": "MC_CLF_SIDE_W_A",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x10D2",
+        "0x10D3",
+        "0x10D5",
+        "0x10D7"
+      ]
+    },
+    {
+      "id": "0xCEE",
+      "name": "MC_CLF_SIDE_W_B",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x90D5",
+        "0x90D7",
+        "0x90D2",
+        "0x90D3"
+      ]
+    },
+    {
+      "id": "0xCF0",
+      "name": "MC_CLF_SIDE_E_A",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x50D3",
+        "0x50D2",
+        "0x50D7",
+        "0x50D5"
+      ]
+    },
+    {
+      "id": "0xCF1",
+      "name": "MC_CLF_SIDE_E_B",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0xD0D7",
+        "0xD0D5",
+        "0xD0D3",
+        "0xD0D2"
+      ]
+    },
+    {
+      "id": "0xCF2",
+      "name": "MC_BRIDGE_V_L",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x10D8",
+        "0x10FE",
+        "0x10D8",
+        "0x10FE"
+      ]
+    },
+    {
+      "id": "0xCF3",
+      "name": "MC_BRIDGE_V_M",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x10FE",
+        "0x10FE",
+        "0x10FE",
+        "0x10FE"
+      ]
+    },
+    {
+      "id": "0xCF6",
+      "name": "MC_BRIDGE_V_R",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x50FE",
+        "0x50D8",
+        "0x50FE",
+        "0x50D8"
+      ]
+    },
+    {
+      "id": "0xCF9",
+      "name": "MC_BRIDGE_H_TOP",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x10D9",
+        "0x10D9",
+        "0x10FE",
+        "0x10FE"
+      ]
+    },
+    {
+      "id": "0xCFA",
+      "name": "MC_BRIDGE_H_BOT",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x10FE",
+        "0x10FE",
+        "0x10DB",
+        "0x10DB"
+      ]
+    },
+    {
+      "id": "0xCFD",
+      "name": "LOOMI_MUSH_AZURE_R0C0",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1509",
+        "0x150A",
+        "0x150C",
+        "0x150D"
+      ]
+    },
+    {
+      "id": "0xCFE",
+      "name": "LOOMI_MUSH_AZURE_R0C1",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x150E",
+        "0x150F",
+        "0x151C",
+        "0x151D"
+      ]
+    },
+    {
+      "id": "0xD0F",
+      "name": "LOOMI_MUSH_AZURE_R0C2",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x550F",
+        "0x550E",
+        "0x551D",
+        "0x551C"
+      ]
+    },
+    {
+      "id": "0xD10",
+      "name": "LOOMI_MUSH_AZURE_R0C3",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x550A",
+        "0x5509",
+        "0x550D",
+        "0x550C"
+      ]
+    },
+    {
+      "id": "0xD11",
+      "name": "LOOMI_MUSH_AZURE_R1C0",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1500",
+        "0x1501",
+        "0x1503",
+        "0x1504"
+      ]
+    },
+    {
+      "id": "0xD15",
+      "name": "LOOMI_MUSH_AZURE_R1C1",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x151E",
+        "0x151F",
+        "0x1505",
+        "0x1501"
+      ]
+    },
+    {
+      "id": "0xD18",
+      "name": "LOOMI_MUSH_AZURE_R1C2",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x551F",
+        "0x551E",
+        "0x5501",
+        "0x5505"
+      ]
+    },
+    {
+      "id": "0xD1B",
+      "name": "LOOMI_MUSH_AZURE_R1C3",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5501",
+        "0x5500",
+        "0x5504",
+        "0x5503"
+      ]
+    },
+    {
+      "id": "0xD21",
+      "name": "LOOMI_MUSH_AZURE_R2C0",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1506",
+        "0x1507",
+        "0x1508",
+        "0x1510"
+      ]
+    },
+    {
+      "id": "0xD40",
+      "name": "LOOMI_MUSH_AZURE_R2C1",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1511",
+        "0x1501",
+        "0x1512",
+        "0x1513"
+      ]
+    },
+    {
+      "id": "0xD42",
+      "name": "LOOMI_MUSH_AZURE_R2C2",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5501",
+        "0x5511",
+        "0x5513",
+        "0x5512"
+      ]
+    },
+    {
+      "id": "0xD44",
+      "name": "LOOMI_MUSH_AZURE_R2C3",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5507",
+        "0x5506",
+        "0x5510",
+        "0x5508"
+      ]
+    },
+    {
+      "id": "0xD45",
+      "name": "LOOMI_MUSH_AZURE_R3C0",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1514",
+        "0x1515",
+        "0x1516",
+        "0x1517"
+      ]
+    },
+    {
+      "id": "0xD47",
+      "name": "LOOMI_MUSH_AZURE_R3C1",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1518",
+        "0x1519",
+        "0x152A",
+        "0x152B"
+      ]
+    },
+    {
+      "id": "0xD4B",
+      "name": "LOOMI_MUSH_AZURE_R3C2",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5519",
+        "0x5518",
+        "0x552B",
+        "0x552A"
+      ]
+    },
+    {
+      "id": "0xD4D",
+      "name": "LOOMI_MUSH_AZURE_R3C3",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5515",
+        "0x5514",
+        "0x5517",
+        "0x5516"
+      ]
+    },
+    {
+      "id": "0xD4E",
+      "name": "LOOMI_MUSH_CORAL_R0C0",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1909",
+        "0x190A",
+        "0x190C",
+        "0x190D"
+      ]
+    },
+    {
+      "id": "0xD4F",
+      "name": "LOOMI_MUSH_CORAL_R0C1",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x190E",
+        "0x190F",
+        "0x191C",
+        "0x191D"
+      ]
+    },
+    {
+      "id": "0xD59",
+      "name": "LOOMI_MUSH_CORAL_R0C2",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x590F",
+        "0x590E",
+        "0x591D",
+        "0x591C"
+      ]
+    },
+    {
+      "id": "0xDA5",
+      "name": "LOOMI_MUSH_CORAL_R0C3",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x590A",
+        "0x5909",
+        "0x590D",
+        "0x590C"
+      ]
+    },
+    {
+      "id": "0xDC4",
+      "name": "LOOMI_MUSH_CORAL_R1C0",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1900",
+        "0x1901",
+        "0x1903",
+        "0x1904"
+      ]
+    },
+    {
+      "id": "0xEDB",
+      "name": "LOOMI_MUSH_CORAL_R1C1",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x191E",
+        "0x191F",
+        "0x1905",
+        "0x1901"
+      ]
+    },
+    {
+      "id": "0xF26",
+      "name": "LOOMI_MUSH_CORAL_R1C2",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x591F",
+        "0x591E",
+        "0x5901",
+        "0x5905"
+      ]
+    },
+    {
+      "id": "0xF27",
+      "name": "LOOMI_MUSH_CORAL_R1C3",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5901",
+        "0x5900",
+        "0x5904",
+        "0x5903"
+      ]
+    },
+    {
+      "id": "0xF28",
+      "name": "LOOMI_MUSH_CORAL_R2C0",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1906",
+        "0x1907",
+        "0x1908",
+        "0x1910"
+      ]
+    },
+    {
+      "id": "0xF29",
+      "name": "LOOMI_MUSH_CORAL_R2C1",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1911",
+        "0x1901",
+        "0x1912",
+        "0x1913"
+      ]
+    },
+    {
+      "id": "0xF2B",
+      "name": "LOOMI_MUSH_CORAL_R2C2",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5901",
+        "0x5911",
+        "0x5913",
+        "0x5912"
+      ]
+    },
+    {
+      "id": "0xF5C",
+      "name": "LOOMI_MUSH_CORAL_R2C3",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5907",
+        "0x5906",
+        "0x5910",
+        "0x5908"
+      ]
+    },
+    {
+      "id": "0xF89",
+      "name": "LOOMI_MUSH_CORAL_R3C0",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1914",
+        "0x1915",
+        "0x1916",
+        "0x1917"
+      ]
+    },
+    {
+      "id": "0xF8A",
+      "name": "LOOMI_MUSH_CORAL_R3C1",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1918",
+        "0x1919",
+        "0x192A",
+        "0x192B"
+      ]
+    },
+    {
+      "id": "0xFF9",
+      "name": "LOOMI_MUSH_CORAL_R3C2",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5919",
+        "0x5918",
+        "0x592B",
+        "0x592A"
+      ]
+    },
+    {
+      "id": "0xFFA",
+      "name": "LOOMI_MUSH_CORAL_R3C3",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5915",
+        "0x5914",
+        "0x5917",
+        "0x5916"
+      ]
+    },
+    {
+      "id": "0xFFB",
+      "name": "LOOMI_MUSH_MINT_R0C0",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1D09",
+        "0x1D0A",
+        "0x1D0C",
+        "0x1D0D"
+      ]
+    },
+    {
+      "id": "0xFFE",
+      "name": "LOOMI_MUSH_MINT_R0C1",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1D0E",
+        "0x1D0F",
+        "0x1D1C",
+        "0x1D1D"
+      ]
+    },
+    {
+      "id": "0xFFF",
+      "name": "LOOMI_MUSH_MINT_R0C2",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5D0F",
+        "0x5D0E",
+        "0x5D1D",
+        "0x5D1C"
+      ]
+    },
+    {
+      "id": "0x98A",
+      "name": "LOOMI_MUSH_MINT_R0C3",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5D0A",
+        "0x5D09",
+        "0x5D0D",
+        "0x5D0C"
+      ]
+    },
+    {
+      "id": "0x98B",
+      "name": "LOOMI_MUSH_MINT_R1C0",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1D00",
+        "0x1D01",
+        "0x1D03",
+        "0x1D04"
+      ]
+    },
+    {
+      "id": "0x98C",
+      "name": "LOOMI_MUSH_MINT_R1C1",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1D1E",
+        "0x1D1F",
+        "0x1D05",
+        "0x1D01"
+      ]
+    },
+    {
+      "id": "0x98D",
+      "name": "LOOMI_MUSH_MINT_R1C2",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5D1F",
+        "0x5D1E",
+        "0x5D01",
+        "0x5D05"
+      ]
+    },
+    {
+      "id": "0x98E",
+      "name": "LOOMI_MUSH_MINT_R1C3",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5D01",
+        "0x5D00",
+        "0x5D04",
+        "0x5D03"
+      ]
+    },
+    {
+      "id": "0x98F",
+      "name": "LOOMI_MUSH_MINT_R2C0",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1D06",
+        "0x1D07",
+        "0x1D08",
+        "0x1D10"
+      ]
+    },
+    {
+      "id": "0x9A4",
+      "name": "LOOMI_MUSH_MINT_R2C1",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1D11",
+        "0x1D01",
+        "0x1D12",
+        "0x1D13"
+      ]
+    },
+    {
+      "id": "0x9A9",
+      "name": "LOOMI_MUSH_MINT_R2C2",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5D01",
+        "0x5D11",
+        "0x5D13",
+        "0x5D12"
+      ]
+    },
+    {
+      "id": "0x9AD",
+      "name": "LOOMI_MUSH_MINT_R2C3",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5D07",
+        "0x5D06",
+        "0x5D10",
+        "0x5D08"
+      ]
+    },
+    {
+      "id": "0x9AE",
+      "name": "LOOMI_MUSH_MINT_R3C0",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1D14",
+        "0x1D15",
+        "0x1D16",
+        "0x1D17"
+      ]
+    },
+    {
+      "id": "0x9B2",
+      "name": "LOOMI_MUSH_MINT_R3C1",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1D18",
+        "0x1D19",
+        "0x1D2A",
+        "0x1D2B"
+      ]
+    },
+    {
+      "id": "0x9B3",
+      "name": "LOOMI_MUSH_MINT_R3C2",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5D19",
+        "0x5D18",
+        "0x5D2B",
+        "0x5D2A"
+      ]
+    },
+    {
+      "id": "0x9B4",
+      "name": "LOOMI_MUSH_MINT_R3C3",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5D15",
+        "0x5D14",
+        "0x5D17",
+        "0x5D16"
+      ]
+    },
+    {
+      "id": "0x9B8",
+      "name": "LOOMI_POT_R0C0",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x152C",
+        "0x152D",
+        "0x152E",
+        "0x152F"
+      ]
+    },
+    {
+      "id": "0x9B9",
+      "name": "LOOMI_POT_R0C1",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x153A",
+        "0x553A",
+        "0x153B",
+        "0x553B"
+      ]
+    },
+    {
+      "id": "0x9BA",
+      "name": "LOOMI_POT_R0C2",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x552D",
+        "0x552C",
+        "0x552F",
+        "0x552E"
+      ]
+    },
+    {
+      "id": "0x9BC",
+      "name": "LOOMI_POT_R1C0",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x151A",
+        "0x1520",
+        "0x1521",
+        "0x1522"
+      ]
+    },
+    {
+      "id": "0x9BD",
+      "name": "LOOMI_POT_R1C1",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1523",
+        "0x5523",
+        "0x1525",
+        "0x5525"
+      ]
+    },
+    {
+      "id": "0x9BF",
+      "name": "LOOMI_POT_R1C2",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5520",
+        "0x551A",
+        "0x5522",
+        "0x5521"
+      ]
+    },
+    {
+      "id": "0x9C0",
+      "name": "LOOMI_POT_R2C0",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1526",
+        "0x1527",
+        "0x1528",
+        "0x1529"
+      ]
+    },
+    {
+      "id": "0x9C2",
+      "name": "LOOMI_POT_R2C1",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1530",
+        "0x5530",
+        "0x153C",
+        "0x553C"
+      ]
+    },
+    {
+      "id": "0x9CA",
+      "name": "LOOMI_POT_R2C2",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5527",
+        "0x5526",
+        "0x5529",
+        "0x5528"
+      ]
+    },
+    {
+      "id": "0x9D9",
+      "name": "LOOMI_CLOVER_TL",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1D31",
+        "0x1D32",
+        "0x1D33",
+        "0x1D35"
+      ]
+    },
+    {
+      "id": "0x9DA",
+      "name": "LOOMI_CLOVER_TR",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5D32",
+        "0x5D31",
+        "0x5D35",
+        "0x5D33"
+      ]
+    },
+    {
+      "id": "0x9DB",
+      "name": "LOOMI_CLOVER_BL",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x9D33",
+        "0x9D35",
+        "0x9D31",
+        "0x9D32"
+      ]
+    },
+    {
+      "id": "0x9DC",
+      "name": "LOOMI_CLOVER_BR",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0xDD35",
+        "0xDD33",
+        "0xDD32",
+        "0xDD31"
+      ]
+    },
+    {
+      "id": "0x9DD",
+      "name": "LOOMI_BLOSSOM_BUSH",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1D36",
+        "0x5D36",
+        "0x9D36",
+        "0xDD36"
+      ]
+    },
+    {
+      "id": "0x9DE",
+      "name": "LOOMI_STEP_PATH",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1D3D",
+        "0x1D3E",
+        "0x1D3E",
+        "0x1D3D"
+      ]
+    },
+    {
+      "id": "0x9DF",
+      "name": "LOOMI_FENCE_H",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1D37",
+        "0x5D37",
+        "0x1D37",
+        "0x5D37"
+      ]
+    },
+    {
+      "id": "0x9E0",
+      "name": "LOOMI_SIGNPOST",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1D38",
+        "0x5D38",
+        "0x1D39",
+        "0x5D39"
+      ]
+    },
+    {
+      "id": "0x9E3",
+      "name": "WT_TEMPLE_ROOF_L",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x1500",
+        "0x1501",
+        "0x1503",
+        "0x1504"
+      ]
+    },
+    {
+      "id": "0x9E4",
+      "name": "WT_TEMPLE_ROOF_R",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x5501",
+        "0x5500",
+        "0x5504",
+        "0x5503"
+      ]
+    },
+    {
+      "id": "0x9E5",
+      "name": "WT_TEMPLE_ROOF_W",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x5501",
+        "0x1501",
+        "0x5504",
+        "0x1504"
+      ]
+    },
+    {
+      "id": "0x9E7",
+      "name": "WT_TEMPLE_PILASTER_L",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x1505",
+        "0x1506",
+        "0x9505",
+        "0x9506"
+      ]
+    },
+    {
+      "id": "0x9EC",
+      "name": "WT_TEMPLE_PILASTER_R",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x5506",
+        "0x5505",
+        "0xD506",
+        "0xD505"
+      ]
+    },
+    {
+      "id": "0x9ED",
+      "name": "WT_TEMPLE_BRICK_W",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x1507",
+        "0x5507",
+        "0x1508",
+        "0x5508"
+      ]
+    },
+    {
+      "id": "0x9EE",
+      "name": "WT_TEMPLE_WIN_W",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x1510",
+        "0x5510",
+        "0x1511",
+        "0x5511"
+      ]
+    },
+    {
+      "id": "0x9FA",
+      "name": "WT_TEMPLE_BASE_L",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x1512",
+        "0x1513",
+        "0x1514",
+        "0x1515"
+      ]
+    },
+    {
+      "id": "0x9FF",
+      "name": "WT_TEMPLE_BASE_R",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x5513",
+        "0x5512",
+        "0x5515",
+        "0x5514"
+      ]
+    },
+    {
+      "id": "0xA00",
+      "name": "WT_TEMPLE_BASE_W",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x5513",
+        "0x1513",
+        "0x5515",
+        "0x1515"
+      ]
+    },
+    {
+      "id": "0xA08",
+      "name": "WT_TEMPLE_PORTAL_CRN_L",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x1516",
+        "0x1517",
+        "0x1518",
+        "0x1519"
+      ]
+    },
+    {
+      "id": "0xA0C",
+      "name": "WT_TEMPLE_PORTAL_CRN_R",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x5517",
+        "0x5516",
+        "0x5519",
+        "0x5518"
+      ]
+    },
+    {
+      "id": "0xA14",
+      "name": "WT_TEMPLE_PORTAL_LNT_L",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x151A",
+        "0x1520",
+        "0x1521",
+        "0x1522"
+      ]
+    },
+    {
+      "id": "0xA18",
+      "name": "WT_TEMPLE_PORTAL_LNT_R",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x5520",
+        "0x551A",
+        "0x5522",
+        "0x5521"
+      ]
+    },
+    {
+      "id": "0xA21",
+      "name": "WT_TEMPLE_DOOR_L",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x1523",
+        "0x1509",
+        "0x1525",
+        "0x150A"
+      ]
+    },
+    {
+      "id": "0xA22",
+      "name": "WT_TEMPLE_DOOR_R",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x5509",
+        "0x5523",
+        "0x550A",
+        "0x5525"
+      ]
+    },
+    {
+      "id": "0xA23",
+      "name": "WT_TEMPLE_THRESH_L",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x150C",
+        "0x150D",
+        "0x150E",
+        "0x150F"
+      ]
+    },
+    {
+      "id": "0xA24",
+      "name": "WT_TEMPLE_THRESH_R",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x550D",
+        "0x550C",
+        "0x550F",
+        "0x550E"
+      ]
+    },
+    {
+      "id": "0xA2C",
+      "name": "WT_BASIN_NW",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x1D26",
+        "0x1D27",
+        "0x1D28",
+        "0x1D29"
+      ]
+    },
+    {
+      "id": "0xA2D",
+      "name": "WT_BASIN_N",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x1D30",
+        "0x5D30",
+        "0x1D31",
+        "0x5D31"
+      ]
+    },
+    {
+      "id": "0xA34",
+      "name": "WT_BASIN_NE",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x5D27",
+        "0x5D26",
+        "0x5D29",
+        "0x5D28"
+      ]
+    },
+    {
+      "id": "0xA38",
+      "name": "WT_BASIN_W",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x1D28",
+        "0x1D32",
+        "0x1D28",
+        "0x9D32"
+      ]
+    },
+    {
+      "id": "0xA3A",
+      "name": "WT_BASIN_E",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x5D32",
+        "0x5D28",
+        "0xDD32",
+        "0x5D28"
+      ]
+    },
+    {
+      "id": "0xA47",
+      "name": "WT_BASIN_SW",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x1D28",
+        "0x9D29",
+        "0x9D26",
+        "0x9D27"
+      ]
+    },
+    {
+      "id": "0xA4C",
+      "name": "WT_BASIN_S",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x9D31",
+        "0xDD31",
+        "0x9D30",
+        "0xDD30"
+      ]
+    },
+    {
+      "id": "0xA71",
+      "name": "WT_BASIN_SE",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0xDD29",
+        "0x5D28",
+        "0xDD27",
+        "0xDD26"
+      ]
+    },
+    {
+      "id": "0xA76",
+      "name": "WT_BASIN_STEP_L",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x1D33",
+        "0x1D1C",
+        "0x1D33",
+        "0x1D1C"
+      ]
+    },
+    {
+      "id": "0xA78",
+      "name": "WT_BASIN_STEP_M",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x1D0B",
+        "0x1D0B",
+        "0x1D0B",
+        "0x1D0B"
+      ]
+    },
+    {
+      "id": "0xA79",
+      "name": "WT_BASIN_STEP_R",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x5D1C",
+        "0x5D33",
+        "0x5D1C",
+        "0x5D33"
+      ]
+    },
+    {
+      "id": "0xA7A",
+      "name": "WT_PLAZA_PAVE",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x191D",
+        "0x191E",
+        "0x191F",
+        "0x192A"
+      ]
+    },
+    {
+      "id": "0xA89",
+      "name": "WT_RUIN_PILLAR_TOP",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x192B",
+        "0x592B",
+        "0x192C",
+        "0x592C"
+      ]
+    },
+    {
+      "id": "0xA9B",
+      "name": "WT_RUIN_PILLAR_BOT",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x1935",
+        "0x5935",
+        "0x1936",
+        "0x5936"
+      ]
+    },
+    {
+      "id": "0xAAC",
+      "name": "WT_WIND_ALTAR_TL",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x192D",
+        "0x192E",
+        "0x192F",
+        "0x193A"
+      ]
+    },
+    {
+      "id": "0xAB0",
+      "name": "WT_WIND_ALTAR_TR",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x592E",
+        "0x592D",
+        "0x593A",
+        "0x592F"
+      ]
+    },
+    {
+      "id": "0xAB3",
+      "name": "WT_WIND_ALTAR_BL",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x992F",
+        "0x993A",
+        "0x992D",
+        "0x992E"
+      ]
+    },
+    {
+      "id": "0xAB6",
+      "name": "WT_WIND_ALTAR_BR",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0xD93A",
+        "0xD92F",
+        "0xD92E",
+        "0xD92D"
+      ]
+    },
+    {
+      "id": "0xABC",
+      "name": "SPIRE_CLF_CLD_SW",
+      "group": "aether_spire_e2",
+      "sheet": "0xE2",
+      "global_words": [
+        "0x11E0",
+        "0x11E1",
+        "0x11E2",
+        "0x11E4"
+      ]
+    },
+    {
+      "id": "0xABF",
+      "name": "SPIRE_CLF_CLD_SE",
+      "group": "aether_spire_e2",
+      "sheet": "0xE2",
+      "global_words": [
+        "0x51E1",
+        "0x51E0",
+        "0x51E4",
+        "0x51E2"
+      ]
+    },
+    {
+      "id": "0xACB",
+      "name": "SPIRE_CLF_CLD_S_A",
+      "group": "aether_spire_e2",
+      "sheet": "0xE2",
+      "global_words": [
+        "0x11E5",
+        "0x11E6",
+        "0x11EB",
+        "0x11EC"
+      ]
+    },
+    {
+      "id": "0xAE9",
+      "name": "SPIRE_CLF_CLD_S_B",
+      "group": "aether_spire_e2",
+      "sheet": "0xE2",
+      "global_words": [
+        "0x11EE",
+        "0x11F0",
+        "0x11F1",
+        "0x11F3"
+      ]
+    },
+    {
+      "id": "0xB03",
+      "name": "SPIRE_CLD_BELLY_L",
+      "group": "aether_spire_e2",
+      "sheet": "0xE2",
+      "global_words": [
+        "0x1DF4",
+        "0x1DF5",
+        "0x1DF6",
+        "0x1DF8"
+      ]
+    },
+    {
+      "id": "0xB0C",
+      "name": "SPIRE_CLD_BELLY_R",
+      "group": "aether_spire_e2",
+      "sheet": "0xE2",
+      "global_words": [
+        "0x5DF5",
+        "0x5DF4",
+        "0x5DF8",
+        "0x5DF6"
+      ]
+    },
+    {
+      "id": "0xB84",
+      "name": "SPIRE_CLD_BELLY_M",
+      "group": "aether_spire_e2",
+      "sheet": "0xE2",
+      "global_words": [
+        "0x1DF9",
+        "0x1DFA",
+        "0x1DFB",
+        "0x1DFC"
+      ]
+    },
+    {
+      "id": "0xB9C",
+      "name": "SPIRE_STAIR_TOP_L",
+      "group": "aether_spire_e2",
+      "sheet": "0xE2",
+      "global_words": [
+        "0x15FD",
+        "0x15E9",
+        "0x15FE",
+        "0x1D69"
+      ]
+    },
+    {
+      "id": "0xBC6",
+      "name": "SPIRE_STAIR_TOP_M",
+      "group": "aether_spire_e2",
+      "sheet": "0xE2",
+      "global_words": [
+        "0x15E9",
+        "0x15E9",
+        "0x1D69",
+        "0x1D69"
+      ]
+    },
+    {
+      "id": "0xBEB",
+      "name": "SPIRE_STAIR_TOP_R",
+      "group": "aether_spire_e2",
+      "sheet": "0xE2",
+      "global_words": [
+        "0x55E9",
+        "0x55FD",
+        "0x1D69",
+        "0x55FE"
+      ]
+    },
+    {
+      "id": "0x8C6",
+      "name": "SPIRE_STAIR_MID_L",
+      "group": "aether_spire_e2",
+      "sheet": "0xE2",
+      "global_words": [
+        "0x15FE",
+        "0x1D69",
+        "0x15FE",
+        "0x1D69"
+      ]
+    },
+    {
+      "id": "0x8C7",
+      "name": "SPIRE_STAIR_MID_M",
+      "group": "aether_spire_e2",
+      "sheet": "0xE2",
+      "global_words": [
+        "0x1D69",
+        "0x1D69",
+        "0x1D69",
+        "0x1D69"
+      ]
+    },
+    {
+      "id": "0x8CB",
+      "name": "SPIRE_STAIR_MID_R",
+      "group": "aether_spire_e2",
+      "sheet": "0xE2",
+      "global_words": [
+        "0x1D69",
+        "0x55FE",
+        "0x1D69",
+        "0x55FE"
+      ]
+    },
+    {
+      "id": "0x8D3",
+      "name": "SPIRE_STAIR_BOT_L",
+      "group": "aether_spire_e2",
+      "sheet": "0xE2",
+      "global_words": [
+        "0x15FE",
+        "0x1D69",
+        "0x15FF",
+        "0x15E8"
+      ]
+    },
+    {
+      "id": "0x8D4",
+      "name": "SPIRE_STAIR_BOT_M",
+      "group": "aether_spire_e2",
+      "sheet": "0xE2",
+      "global_words": [
+        "0x1D69",
+        "0x1D69",
+        "0x15E8",
+        "0x15E8"
+      ]
+    },
+    {
+      "id": "0x8D5",
+      "name": "SPIRE_STAIR_BOT_R",
+      "group": "aether_spire_e2",
+      "sheet": "0xE2",
+      "global_words": [
+        "0x1D69",
+        "0x55FE",
+        "0x15E8",
+        "0x55FF"
+      ]
+    },
+    {
+      "id": "0x11E",
+      "name": "TR87_BLUE_STAIR_L",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x5954",
+        "0x58FD",
+        "0x5954",
+        "0x58FD"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x11F",
+      "name": "TR87_NE_STEP_OUT",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0xD046",
+        "0xC84C",
+        "0x907D",
+        "0x0C7C"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x123",
+      "name": "TR87_SW_STEP_IN",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x18A0",
+        "0x18A0",
+        "0x9059",
+        "0x9046"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x12E",
+      "name": "TR87_SE_STEP_IN",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x58A0",
+        "0x58A0",
+        "0xD046",
+        "0xD059"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x131",
+      "name": "AERA_TWR_000",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1CB6",
+        "0x1D7C",
+        "0x1CB6",
+        "0x9CC1"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x132",
+      "name": "AERA_TWR_001",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1D7D",
+        "0x1CC0",
+        "0x5CC2",
+        "0x1CC3"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x133",
+      "name": "AERA_TWR_002",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x5CC0",
+        "0x5D7D",
+        "0x5CC3",
+        "0x1CC2"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x135",
+      "name": "AERA_TWR_003",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x5D7C",
+        "0x1CB6",
+        "0xDCC1",
+        "0x1CB6"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x136",
+      "name": "AERA_TWR_004",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1CB6",
+        "0x1CC4",
+        "0x14C8",
+        "0x1CC9"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x137",
+      "name": "AERA_TWR_005",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1CB6",
+        "0x94C5",
+        "0x54C8",
+        "0x1CB6"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x138",
+      "name": "AERA_TWR_006",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x9CC6",
+        "0x9CC7",
+        "0x1CCA",
+        "0x1CCD"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x139",
+      "name": "AERA_TWR_007",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0xDCC7",
+        "0xDCC6",
+        "0x5CCD",
+        "0x5CCA"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x13A",
+      "name": "AERA_TWR_008",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0xD4C5",
+        "0x1CB6",
+        "0x1CB6",
+        "0x14C8"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x13B",
+      "name": "AERA_TWR_009",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1CC4",
+        "0x1CB6",
+        "0x1CC9",
+        "0x54C8"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x13C",
+      "name": "AERA_TWR_010",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1CB6",
+        "0x10CE",
+        "0x1CB6",
+        "0x10D7"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x13D",
+      "name": "AERA_TWR_011",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x10D0",
+        "0x10D1",
+        "0xD0D8",
+        "0x90D9"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x13E",
+      "name": "AERA_TWR_012",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x50D0",
+        "0x5CD2",
+        "0x9CDA",
+        "0x1CDB"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x13F",
+      "name": "AERA_TWR_013",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1CD3",
+        "0xDCD5",
+        "0x9CDE",
+        "0x5CE2"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x140",
+      "name": "AERA_TWR_014",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x9CD5",
+        "0x5CD3",
+        "0x1CE2",
+        "0xDCDE"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x14B",
+      "name": "AERA_TWR_015",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1CD2",
+        "0x10D0",
+        "0x5CDB",
+        "0xDCDA"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x14C",
+      "name": "AERA_TWR_016",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x10D1",
+        "0x50D0",
+        "0x90D9",
+        "0x90D8"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x14D",
+      "name": "AERA_TWR_017",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x50CE",
+        "0x1CB6",
+        "0x50D7",
+        "0x1CB6"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x14E",
+      "name": "AERA_TWR_018",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1CB6",
+        "0x90E5",
+        "0x54C8",
+        "0x1CB6"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x150",
+      "name": "AERA_TWR_019",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x90E6",
+        "0x5CE7",
+        "0x1CF6",
+        "0x1CF8"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x151",
+      "name": "AERA_TWR_020",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0xDCE9",
+        "0xDCEB",
+        "0x5CFC",
+        "0x9D02"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x153",
+      "name": "AERA_TWR_021",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0xDCF0",
+        "0x5CF1",
+        "0x5D0B",
+        "0xD11B"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x157",
+      "name": "AERA_TWR_022",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1CF1",
+        "0x9CF0",
+        "0x911B",
+        "0x1D0B"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x159",
+      "name": "AERA_TWR_023",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x9CEB",
+        "0x9CE9",
+        "0xDD02",
+        "0x1CFC"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x15A",
+      "name": "AERA_TWR_024",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1CE7",
+        "0xD0E6",
+        "0x5CF8",
+        "0x5CF6"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x15D",
+      "name": "AERA_TWR_025",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0xD0E5",
+        "0x1CB6",
+        "0x1CB6",
+        "0x14C8"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x15E",
+      "name": "AERA_TWR_026",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x50D0",
+        "0x5CD2",
+        "0x90D8",
+        "0x1D1D"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x162",
+      "name": "AERA_TWR_027",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1D24",
+        "0xDD34",
+        "0x5D1E",
+        "0x111F"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x163",
+      "name": "AERA_TWR_028",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x9D72",
+        "0xDCF9",
+        "0x1D2A",
+        "0xDD2B"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x181",
+      "name": "AERA_TWR_029",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x9D0F",
+        "0xD11C",
+        "0xDD2C",
+        "0xDD2D"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x187",
+      "name": "AERA_TWR_030",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x911C",
+        "0xDD0F",
+        "0x9D2D",
+        "0x9D2C"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x1A5",
+      "name": "AERA_TWR_031",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x9CF9",
+        "0xDD72",
+        "0x9D2B",
+        "0x5D2A"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x1B0",
+      "name": "AERA_TWR_032",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x9D34",
+        "0x5D24",
+        "0x511F",
+        "0x1D1E"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x1B1",
+      "name": "AERA_TWR_033",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1CD2",
+        "0x10D0",
+        "0x5D1D",
+        "0xD0D8"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x1B5",
+      "name": "AERA_TWR_034",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1CB6",
+        "0x90E5",
+        "0x1CB6",
+        "0x1CB6"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x1B8",
+      "name": "AERA_TWR_035",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x90E6",
+        "0x112E",
+        "0x113E",
+        "0x513F"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x1BF",
+      "name": "AERA_TWR_036",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0xD0E6",
+        "0x912F",
+        "0x5D48",
+        "0xDD4B"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x1CB",
+      "name": "AERA_TWR_037",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x111F",
+        "0xDD3A",
+        "0xD14C",
+        "0x9D4D"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x1CE",
+      "name": "AERA_TWR_038",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0xDCF0",
+        "0x5D3B",
+        "0x5D4E",
+        "0x914F"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x1CF",
+      "name": "AERA_TWR_039",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0xD13C",
+        "0xD13D",
+        "0xD150",
+        "0x5151"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x1D3",
+      "name": "AERA_TWR_040",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x913D",
+        "0x913C",
+        "0x1151",
+        "0x9150"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x1D4",
+      "name": "AERA_TWR_041",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1D3B",
+        "0x9CF0",
+        "0xD14F",
+        "0x1D4E"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x1DB",
+      "name": "AERA_TWR_042",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x9D3A",
+        "0x511F",
+        "0xDD4D",
+        "0x914C"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x1E3",
+      "name": "AERA_TWR_043",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0xD12F",
+        "0x90E6",
+        "0x9D4B",
+        "0x1D48"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x1E9",
+      "name": "AERA_TWR_044",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x112E",
+        "0xD0E6",
+        "0x113F",
+        "0x513E"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x1EC",
+      "name": "AERA_TWR_045",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0xD0E5",
+        "0x1CB6",
+        "0x1CB6",
+        "0x1CB6"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x1EE",
+      "name": "AERA_TWR_046",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1553",
+        "0x9556",
+        "0x1564",
+        "0x9500"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x1F1",
+      "name": "AERA_TWR_047",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1D5B",
+        "0x9D5C",
+        "0x1566",
+        "0x1D67"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x1F7",
+      "name": "AERA_TWR_048",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x515D",
+        "0x10D1",
+        "0xD0D8",
+        "0x90D9"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x1FA",
+      "name": "AERA_TWR_049",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x115E",
+        "0x515F",
+        "0x90D8",
+        "0x5168"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x20E",
+      "name": "AERA_TWR_050",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x5162",
+        "0xD163",
+        "0x5169",
+        "0x516A"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x221",
+      "name": "AERA_TWR_051",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x9163",
+        "0x1162",
+        "0x116A",
+        "0x1169"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x224",
+      "name": "AERA_TWR_052",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x115F",
+        "0x515E",
+        "0x1168",
+        "0xD0D8"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x22C",
+      "name": "AERA_TWR_053",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x10D1",
+        "0x115D",
+        "0x90D9",
+        "0x90D8"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x22D",
+      "name": "AERA_TWR_054",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0xDD5C",
+        "0x5D5B",
+        "0x5D67",
+        "0x5566"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x22E",
+      "name": "AERA_TWR_055",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x9556",
+        "0x5553",
+        "0x9500",
+        "0x5564"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x238",
+      "name": "AERA_TWR_056",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1CB6",
+        "0x14CA",
+        "0x1CB6",
+        "0x1501"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x23A",
+      "name": "AERA_TWR_057",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x956B",
+        "0x956C",
+        "0x9503",
+        "0x9504"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x23B",
+      "name": "AERA_TWR_058",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x156D",
+        "0x116E",
+        "0x157F",
+        "0x54CB"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x23C",
+      "name": "AERA_TWR_059",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x90E6",
+        "0x112E",
+        "0x10CF",
+        "0x10D4"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x23D",
+      "name": "AERA_TWR_060",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0xD0E6",
+        "0x9D6F",
+        "0x50CF",
+        "0xD4D6"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x23E",
+      "name": "AERA_TWR_061",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x9D76",
+        "0x9D76",
+        "0xD4DC",
+        "0x94DC"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x23F",
+      "name": "AERA_TWR_062",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0xDD6F",
+        "0x90E6",
+        "0x94D6",
+        "0x10CF"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x248",
+      "name": "AERA_TWR_063",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x112E",
+        "0xD0E6",
+        "0x10D4",
+        "0x50CF"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x249",
+      "name": "AERA_TWR_064",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x516E",
+        "0x556D",
+        "0x14CB",
+        "0x557F"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x24A",
+      "name": "AERA_TWR_065",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x956C",
+        "0xD56B",
+        "0x9504",
+        "0xD503"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x24B",
+      "name": "AERA_TWR_066",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x54CA",
+        "0x1CB6",
+        "0x5501",
+        "0x1CB6"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x24C",
+      "name": "AERA_TWR_067",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1CB6",
+        "0x9505",
+        "0x1CB6",
+        "0x1510"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x24D",
+      "name": "AERA_TWR_068",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x9506",
+        "0x9500",
+        "0x1511",
+        "0x1512"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x24E",
+      "name": "AERA_TWR_069",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x157F",
+        "0x14E0",
+        "0x1513",
+        "0x14E0"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x24F",
+      "name": "AERA_TWR_070",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x5553",
+        "0x1507",
+        "0x5564",
+        "0xD4E3"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x25F",
+      "name": "AERA_TWR_071",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1508",
+        "0x14E1",
+        "0x9514",
+        "0x1509"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x264",
+      "name": "AERA_TWR_072",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x14E1",
+        "0x5508",
+        "0x5509",
+        "0xD514"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x26C",
+      "name": "AERA_TWR_073",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x5507",
+        "0x1553",
+        "0x94E3",
+        "0x1564"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x26E",
+      "name": "AERA_TWR_074",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x14E0",
+        "0x557F",
+        "0x14E0",
+        "0x5513"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x279",
+      "name": "AERA_TWR_075",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x9500",
+        "0xD506",
+        "0x1512",
+        "0x5511"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x27A",
+      "name": "AERA_TWR_076",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0xD505",
+        "0x1CB6",
+        "0x5510",
+        "0x1CB6"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x27B",
+      "name": "AERA_TWR_077",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1CB6",
+        "0xD515",
+        "0x1CB6",
+        "0x94ED"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x27C",
+      "name": "AERA_TWR_078",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x9516",
+        "0x5517",
+        "0xD520",
+        "0x9516"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x27D",
+      "name": "AERA_TWR_079",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1518",
+        "0x9519",
+        "0x5517",
+        "0x1518"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x27E",
+      "name": "AERA_TWR_080",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0xD56B",
+        "0x94E8",
+        "0xD503",
+        "0x1507"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x27F",
+      "name": "AERA_TWR_081",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0xD51A",
+        "0x150A",
+        "0x1521",
+        "0x150C"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x280",
+      "name": "AERA_TWR_082",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x550A",
+        "0x951A",
+        "0x550C",
+        "0x5521"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x281",
+      "name": "AERA_TWR_083",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0xD4E8",
+        "0x956B",
+        "0x5507",
+        "0x9503"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x284",
+      "name": "AERA_TWR_084",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0xD519",
+        "0x5518",
+        "0x5518",
+        "0x1517"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x285",
+      "name": "AERA_TWR_085",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1517",
+        "0xD516",
+        "0xD516",
+        "0x9520"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x286",
+      "name": "AERA_TWR_086",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x9515",
+        "0x1CB6",
+        "0xD4ED",
+        "0x1CB6"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x287",
+      "name": "AERA_TWR_087",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1CB6",
+        "0x94EE",
+        "0x4CAE",
+        "0x14CA"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x288",
+      "name": "AERA_TWR_088",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x9522",
+        "0xD520",
+        "0x9526",
+        "0x5527"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x28A",
+      "name": "AERA_TWR_089",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x9506",
+        "0x9500",
+        "0x1528",
+        "0x1529"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x28B",
+      "name": "AERA_TWR_090",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0xD506",
+        "0x1523",
+        "0x5530",
+        "0x1531"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x28C",
+      "name": "AERA_TWR_091",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x9525",
+        "0x150C",
+        "0xD532",
+        "0x150C"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x28D",
+      "name": "AERA_TWR_092",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x550C",
+        "0xD525",
+        "0x550C",
+        "0x9532"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x28E",
+      "name": "AERA_TWR_093",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x5523",
+        "0x9506",
+        "0x1531",
+        "0x1530"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x28F",
+      "name": "AERA_TWR_094",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x9500",
+        "0xD506",
+        "0x1529",
+        "0x5528"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x291",
+      "name": "AERA_TWR_095",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x9520",
+        "0xD522",
+        "0x1527",
+        "0xD526"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x2A1",
+      "name": "AERA_TWR_096",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0xD4EE",
+        "0x1CB6",
+        "0x54CA",
+        "0x4CAF"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x2AE",
+      "name": "AERA_TWR_097",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x107E",
+        "0x1501",
+        "0xD8A2",
+        "0x9505"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x2B2",
+      "name": "AERA_TWR_098",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x9503",
+        "0x1533",
+        "0x9506",
+        "0x9500"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x2B3",
+      "name": "AERA_TWR_099",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x9522",
+        "0xD520",
+        "0x1537",
+        "0x5527"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x2B4",
+      "name": "AERA_TWR_100",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x9516",
+        "0x1535",
+        "0xD520",
+        "0xD538"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x2B5",
+      "name": "AERA_TWR_101",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1535",
+        "0x1535",
+        "0x9539",
+        "0xD539"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x2B7",
+      "name": "AERA_TWR_102",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1536",
+        "0x150C",
+        "0x9540",
+        "0x150C"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x2BB",
+      "name": "AERA_TWR_103",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x550C",
+        "0x5536",
+        "0x550C",
+        "0xD540"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x2C1",
+      "name": "AERA_TWR_104",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1535",
+        "0xD516",
+        "0x9538",
+        "0x9520"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x2C8",
+      "name": "AERA_TWR_105",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x9520",
+        "0xD522",
+        "0x1527",
+        "0x5537"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x2CF",
+      "name": "AERA_TWR_106",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x5533",
+        "0xD503",
+        "0x9500",
+        "0xD506"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x2D0",
+      "name": "AERA_TWR_107",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x5501",
+        "0x507F",
+        "0xD505",
+        "0xD8A2"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x2DE",
+      "name": "AERA_TWR_108",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x18A0",
+        "0x1510",
+        "0x18A0",
+        "0xD515"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x2E0",
+      "name": "AERA_TWR_109",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1511",
+        "0x1512",
+        "0x9516",
+        "0x5517"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x2E3",
+      "name": "AERA_TWR_110",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1513",
+        "0x1518",
+        "0x1518",
+        "0x9519"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x2F0",
+      "name": "AERA_TWR_111",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x9522",
+        "0x1541",
+        "0x9526",
+        "0xD544"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x2F4",
+      "name": "AERA_TWR_112",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x5542",
+        "0x1542",
+        "0xD545",
+        "0x9546"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x2F7",
+      "name": "AERA_TWR_113",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x9543",
+        "0x150C",
+        "0x9547",
+        "0x150C"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x2FC",
+      "name": "AERA_TWR_114",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x550C",
+        "0xD543",
+        "0x550C",
+        "0xD547"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x2FD",
+      "name": "AERA_TWR_115",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x5542",
+        "0x1542",
+        "0xD546",
+        "0x9545"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x300",
+      "name": "AERA_TWR_116",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x5541",
+        "0xD522",
+        "0x9544",
+        "0xD526"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x308",
+      "name": "AERA_TWR_117",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x5518",
+        "0x5513",
+        "0xD519",
+        "0x5518"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x309",
+      "name": "AERA_TWR_118",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1512",
+        "0x5511",
+        "0x1517",
+        "0xD516"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x30F",
+      "name": "AERA_TWR_119",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x5510",
+        "0x18A0",
+        "0x9515",
+        "0x18A0"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x310",
+      "name": "AERA_TWR_120",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x18A0",
+        "0x5549",
+        "0x18A0",
+        "0x5555"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x315",
+      "name": "AERA_TWR_121",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0xD520",
+        "0x9516",
+        "0x5560",
+        "0xD520"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x318",
+      "name": "AERA_TWR_122",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x5517",
+        "0x1518",
+        "0x9516",
+        "0x5517"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x319",
+      "name": "AERA_TWR_123",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x9503",
+        "0x9504",
+        "0x9506",
+        "0x9500"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x322",
+      "name": "AERA_TWR_124",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0xD503",
+        "0x1507",
+        "0xD506",
+        "0x1523"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x32F",
+      "name": "AERA_TWR_125",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x154A",
+        "0x150C",
+        "0x1561",
+        "0x150C"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x336",
+      "name": "AERA_TWR_126",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x550C",
+        "0x554A",
+        "0x550C",
+        "0x5561"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x337",
+      "name": "AERA_TWR_127",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x5507",
+        "0x9503",
+        "0x5523",
+        "0x9506"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x34C",
+      "name": "AERA_TWR_128",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x9504",
+        "0xD503",
+        "0x9500",
+        "0xD506"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x355",
+      "name": "AERA_TWR_129",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x5518",
+        "0x1517",
+        "0x1517",
+        "0xD516"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x385",
+      "name": "AERA_TWR_130",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0xD516",
+        "0x9520",
+        "0x9520",
+        "0x1560"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x388",
+      "name": "AERA_TWR_131",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1549",
+        "0x18A0",
+        "0x1555",
+        "0x18A0"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x399",
+      "name": "AERA_TWR_132",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x5555",
+        "0x5560",
+        "0x18A0",
+        "0x5555"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x3A4",
+      "name": "AERA_TWR_133",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1528",
+        "0x1529",
+        "0x9516",
+        "0x1535"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x3A5",
+      "name": "AERA_TWR_134",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x5530",
+        "0x1531",
+        "0x1535",
+        "0x1535"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x3A9",
+      "name": "AERA_TWR_135",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1565",
+        "0x150C",
+        "0x1536",
+        "0x150C"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x3AA",
+      "name": "AERA_TWR_136",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x550C",
+        "0x5565",
+        "0x550C",
+        "0x5536"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x3AD",
+      "name": "AERA_TWR_137",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1531",
+        "0x1530",
+        "0x1535",
+        "0x1535"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x3AE",
+      "name": "AERA_TWR_138",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1529",
+        "0x5528",
+        "0x1535",
+        "0xD516"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x3AF",
+      "name": "AERA_TWR_139",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1560",
+        "0x1555",
+        "0x1555",
+        "0x18A0"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x3B0",
+      "name": "AERA_TWR_140",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0xD520",
+        "0x9570",
+        "0x5560",
+        "0x1574"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x3B2",
+      "name": "AERA_TWR_141",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x9571",
+        "0x9571",
+        "0x1575",
+        "0x1575"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x3B6",
+      "name": "AERA_TWR_142",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x9573",
+        "0x150C",
+        "0x1577",
+        "0x150C"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x3B7",
+      "name": "AERA_TWR_143",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x550C",
+        "0xD573",
+        "0x550C",
+        "0x5577"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x3B8",
+      "name": "AERA_TWR_144",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0xD570",
+        "0x9520",
+        "0x5574",
+        "0x1560"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x3B9",
+      "name": "AERA_TWR_145",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x5555",
+        "0x5578",
+        "0x18A0",
+        "0x18A0"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x3BA",
+      "name": "AERA_TWR_146",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1579",
+        "0x1579",
+        "0x58EF",
+        "0x18E4"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x3BB",
+      "name": "AERA_TWR_147",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x157A",
+        "0x150D",
+        "0x557B",
+        "0x150E"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x3BD",
+      "name": "AERA_TWR_148",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x550D",
+        "0x557A",
+        "0x550E",
+        "0x157B"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x3BE",
+      "name": "AERA_TWR_149",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1579",
+        "0x1579",
+        "0x1832",
+        "0x1959"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x3BF",
+      "name": "AERA_TWR_150",
+      "group": "aeranima_tower_87",
+      "sheet": "0xEA/0xFD/0xFE",
+      "global_words": [
+        "0x1578",
+        "0x1555",
+        "0x18A0",
+        "0x18A0"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x3C0",
+      "name": "SKY8C_SLIM_BOLLARD",
+      "group": "sky8c_sanctuary_helpers",
+      "sheet": "0xDF/0xF1",
+      "global_words": [
+        "0x10DE",
+        "0x50DE",
+        "0x10E6",
+        "0x50E6"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x3C1",
+      "name": "SKY8C_WARP_2x2_TL",
+      "group": "sky8c_sanctuary_helpers",
+      "sheet": "0xDF/0xF1",
+      "global_words": [
+        "0x1DE9",
+        "0x1DEA",
+        "0x1DED",
+        "0x1DF7"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x3C2",
+      "name": "SKY8C_WARP_2x2_TR",
+      "group": "sky8c_sanctuary_helpers",
+      "sheet": "0xDF/0xF1",
+      "global_words": [
+        "0x5DEA",
+        "0x5DE9",
+        "0x5DF7",
+        "0x5DED"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x3C5",
+      "name": "SKY8C_WARP_2x2_BL",
+      "group": "sky8c_sanctuary_helpers",
+      "sheet": "0xDF/0xF1",
+      "global_words": [
+        "0x9DED",
+        "0x9DF7",
+        "0x9DE9",
+        "0x9DEA"
+      ],
+      "reclaimed_from_map": "0x87"
+    },
+    {
+      "id": "0x3C6",
+      "name": "SKY8C_WARP_2x2_BR",
+      "group": "sky8c_sanctuary_helpers",
+      "sheet": "0xDF/0xF1",
+      "global_words": [
+        "0xDDF7",
+        "0xDDED",
+        "0xDDEA",
+        "0xDDE9"
+      ],
+      "reclaimed_from_map": "0x87"
+    }
+  ],
+  "footprints": {
+    "LOOMI_MUSH_AZURE_4x4": {
+      "width": 4,
+      "height": 4,
+      "names": [
+        [
+          "LOOMI_MUSH_AZURE_R0C0",
+          "LOOMI_MUSH_AZURE_R0C1",
+          "LOOMI_MUSH_AZURE_R0C2",
+          "LOOMI_MUSH_AZURE_R0C3"
+        ],
+        [
+          "LOOMI_MUSH_AZURE_R1C0",
+          "LOOMI_MUSH_AZURE_R1C1",
+          "LOOMI_MUSH_AZURE_R1C2",
+          "LOOMI_MUSH_AZURE_R1C3"
+        ],
+        [
+          "LOOMI_MUSH_AZURE_R2C0",
+          "LOOMI_MUSH_AZURE_R2C1",
+          "LOOMI_MUSH_AZURE_R2C2",
+          "LOOMI_MUSH_AZURE_R2C3"
+        ],
+        [
+          "LOOMI_MUSH_AZURE_R3C0",
+          "LOOMI_MUSH_AZURE_R3C1",
+          "LOOMI_MUSH_AZURE_R3C2",
+          "LOOMI_MUSH_AZURE_R3C3"
+        ]
+      ],
+      "tile16_ids": [
+        [
+          "0xCFD",
+          "0xCFE",
+          "0xD0F",
+          "0xD10"
+        ],
+        [
+          "0xD11",
+          "0xD15",
+          "0xD18",
+          "0xD1B"
+        ],
+        [
+          "0xD21",
+          "0xD40",
+          "0xD42",
+          "0xD44"
+        ],
+        [
+          "0xD45",
+          "0xD47",
+          "0xD4B",
+          "0xD4D"
+        ]
+      ]
+    },
+    "LOOMI_MUSH_CORAL_4x4": {
+      "width": 4,
+      "height": 4,
+      "names": [
+        [
+          "LOOMI_MUSH_CORAL_R0C0",
+          "LOOMI_MUSH_CORAL_R0C1",
+          "LOOMI_MUSH_CORAL_R0C2",
+          "LOOMI_MUSH_CORAL_R0C3"
+        ],
+        [
+          "LOOMI_MUSH_CORAL_R1C0",
+          "LOOMI_MUSH_CORAL_R1C1",
+          "LOOMI_MUSH_CORAL_R1C2",
+          "LOOMI_MUSH_CORAL_R1C3"
+        ],
+        [
+          "LOOMI_MUSH_CORAL_R2C0",
+          "LOOMI_MUSH_CORAL_R2C1",
+          "LOOMI_MUSH_CORAL_R2C2",
+          "LOOMI_MUSH_CORAL_R2C3"
+        ],
+        [
+          "LOOMI_MUSH_CORAL_R3C0",
+          "LOOMI_MUSH_CORAL_R3C1",
+          "LOOMI_MUSH_CORAL_R3C2",
+          "LOOMI_MUSH_CORAL_R3C3"
+        ]
+      ],
+      "tile16_ids": [
+        [
+          "0xD4E",
+          "0xD4F",
+          "0xD59",
+          "0xDA5"
+        ],
+        [
+          "0xDC4",
+          "0xEDB",
+          "0xF26",
+          "0xF27"
+        ],
+        [
+          "0xF28",
+          "0xF29",
+          "0xF2B",
+          "0xF5C"
+        ],
+        [
+          "0xF89",
+          "0xF8A",
+          "0xFF9",
+          "0xFFA"
+        ]
+      ]
+    },
+    "LOOMI_MUSH_MINT_4x4": {
+      "width": 4,
+      "height": 4,
+      "names": [
+        [
+          "LOOMI_MUSH_MINT_R0C0",
+          "LOOMI_MUSH_MINT_R0C1",
+          "LOOMI_MUSH_MINT_R0C2",
+          "LOOMI_MUSH_MINT_R0C3"
+        ],
+        [
+          "LOOMI_MUSH_MINT_R1C0",
+          "LOOMI_MUSH_MINT_R1C1",
+          "LOOMI_MUSH_MINT_R1C2",
+          "LOOMI_MUSH_MINT_R1C3"
+        ],
+        [
+          "LOOMI_MUSH_MINT_R2C0",
+          "LOOMI_MUSH_MINT_R2C1",
+          "LOOMI_MUSH_MINT_R2C2",
+          "LOOMI_MUSH_MINT_R2C3"
+        ],
+        [
+          "LOOMI_MUSH_MINT_R3C0",
+          "LOOMI_MUSH_MINT_R3C1",
+          "LOOMI_MUSH_MINT_R3C2",
+          "LOOMI_MUSH_MINT_R3C3"
+        ]
+      ],
+      "tile16_ids": [
+        [
+          "0xFFB",
+          "0xFFE",
+          "0xFFF",
+          "0x98A"
+        ],
+        [
+          "0x98B",
+          "0x98C",
+          "0x98D",
+          "0x98E"
+        ],
+        [
+          "0x98F",
+          "0x9A4",
+          "0x9A9",
+          "0x9AD"
+        ],
+        [
+          "0x9AE",
+          "0x9B2",
+          "0x9B3",
+          "0x9B4"
+        ]
+      ]
+    },
+    "LOOMI_POT_HOUSE_3x3": {
+      "width": 3,
+      "height": 3,
+      "names": [
+        [
+          "LOOMI_POT_R0C0",
+          "LOOMI_POT_R0C1",
+          "LOOMI_POT_R0C2"
+        ],
+        [
+          "LOOMI_POT_R1C0",
+          "LOOMI_POT_R1C1",
+          "LOOMI_POT_R1C2"
+        ],
+        [
+          "LOOMI_POT_R2C0",
+          "LOOMI_POT_R2C1",
+          "LOOMI_POT_R2C2"
+        ]
+      ],
+      "tile16_ids": [
+        [
+          "0x9B8",
+          "0x9B9",
+          "0x9BA"
+        ],
+        [
+          "0x9BC",
+          "0x9BD",
+          "0x9BF"
+        ],
+        [
+          "0x9C0",
+          "0x9C2",
+          "0x9CA"
+        ]
+      ]
+    },
+    "LOOMI_CLOVER_2x2": {
+      "width": 2,
+      "height": 2,
+      "names": [
+        [
+          "LOOMI_CLOVER_TL",
+          "LOOMI_CLOVER_TR"
+        ],
+        [
+          "LOOMI_CLOVER_BL",
+          "LOOMI_CLOVER_BR"
+        ]
+      ],
+      "tile16_ids": [
+        [
+          "0x9D9",
+          "0x9DA"
+        ],
+        [
+          "0x9DB",
+          "0x9DC"
+        ]
+      ]
+    },
+    "WT_TEMPLE_FACADE_6x5": {
+      "width": 6,
+      "height": 5,
+      "names": [
+        [
+          "WT_TEMPLE_ROOF_L",
+          "WT_TEMPLE_ROOF_W",
+          "WT_TEMPLE_ROOF_W",
+          "WT_TEMPLE_ROOF_W",
+          "WT_TEMPLE_ROOF_W",
+          "WT_TEMPLE_ROOF_R"
+        ],
+        [
+          "WT_TEMPLE_PILASTER_L",
+          "WT_TEMPLE_WIN_W",
+          "WT_TEMPLE_PORTAL_CRN_L",
+          "WT_TEMPLE_PORTAL_CRN_R",
+          "WT_TEMPLE_WIN_W",
+          "WT_TEMPLE_PILASTER_R"
+        ],
+        [
+          "WT_TEMPLE_PILASTER_L",
+          "WT_TEMPLE_BRICK_W",
+          "WT_TEMPLE_PORTAL_LNT_L",
+          "WT_TEMPLE_PORTAL_LNT_R",
+          "WT_TEMPLE_BRICK_W",
+          "WT_TEMPLE_PILASTER_R"
+        ],
+        [
+          "WT_TEMPLE_PILASTER_L",
+          "WT_TEMPLE_WIN_W",
+          "WT_TEMPLE_DOOR_L",
+          "WT_TEMPLE_DOOR_R",
+          "WT_TEMPLE_WIN_W",
+          "WT_TEMPLE_PILASTER_R"
+        ],
+        [
+          "WT_TEMPLE_BASE_L",
+          "WT_TEMPLE_BASE_W",
+          "WT_TEMPLE_THRESH_L",
+          "WT_TEMPLE_THRESH_R",
+          "WT_TEMPLE_BASE_W",
+          "WT_TEMPLE_BASE_R"
+        ]
+      ],
+      "tile16_ids": [
+        [
+          "0x9E3",
+          "0x9E5",
+          "0x9E5",
+          "0x9E5",
+          "0x9E5",
+          "0x9E4"
+        ],
+        [
+          "0x9E7",
+          "0x9EE",
+          "0xA08",
+          "0xA0C",
+          "0x9EE",
+          "0x9EC"
+        ],
+        [
+          "0x9E7",
+          "0x9ED",
+          "0xA14",
+          "0xA18",
+          "0x9ED",
+          "0x9EC"
+        ],
+        [
+          "0x9E7",
+          "0x9EE",
+          "0xA21",
+          "0xA22",
+          "0x9EE",
+          "0x9EC"
+        ],
+        [
+          "0x9FA",
+          "0xA00",
+          "0xA23",
+          "0xA24",
+          "0xA00",
+          "0x9FF"
+        ]
+      ]
+    },
+    "WT_TEMPLE_FACADE_8x5": {
+      "width": 8,
+      "height": 5,
+      "names": [
+        [
+          "WT_TEMPLE_ROOF_L",
+          "WT_TEMPLE_ROOF_W",
+          "WT_TEMPLE_ROOF_W",
+          "WT_TEMPLE_ROOF_W",
+          "WT_TEMPLE_ROOF_W",
+          "WT_TEMPLE_ROOF_W",
+          "WT_TEMPLE_ROOF_W",
+          "WT_TEMPLE_ROOF_R"
+        ],
+        [
+          "WT_TEMPLE_PILASTER_L",
+          "WT_TEMPLE_WIN_W",
+          "WT_TEMPLE_BRICK_W",
+          "WT_TEMPLE_PORTAL_CRN_L",
+          "WT_TEMPLE_PORTAL_CRN_R",
+          "WT_TEMPLE_BRICK_W",
+          "WT_TEMPLE_WIN_W",
+          "WT_TEMPLE_PILASTER_R"
+        ],
+        [
+          "WT_TEMPLE_PILASTER_L",
+          "WT_TEMPLE_BRICK_W",
+          "WT_TEMPLE_WIN_W",
+          "WT_TEMPLE_PORTAL_LNT_L",
+          "WT_TEMPLE_PORTAL_LNT_R",
+          "WT_TEMPLE_WIN_W",
+          "WT_TEMPLE_BRICK_W",
+          "WT_TEMPLE_PILASTER_R"
+        ],
+        [
+          "WT_TEMPLE_PILASTER_L",
+          "WT_TEMPLE_WIN_W",
+          "WT_TEMPLE_BRICK_W",
+          "WT_TEMPLE_DOOR_L",
+          "WT_TEMPLE_DOOR_R",
+          "WT_TEMPLE_BRICK_W",
+          "WT_TEMPLE_WIN_W",
+          "WT_TEMPLE_PILASTER_R"
+        ],
+        [
+          "WT_TEMPLE_BASE_L",
+          "WT_TEMPLE_BASE_W",
+          "WT_TEMPLE_BASE_W",
+          "WT_TEMPLE_THRESH_L",
+          "WT_TEMPLE_THRESH_R",
+          "WT_TEMPLE_BASE_W",
+          "WT_TEMPLE_BASE_W",
+          "WT_TEMPLE_BASE_R"
+        ]
+      ],
+      "tile16_ids": [
+        [
+          "0x9E3",
+          "0x9E5",
+          "0x9E5",
+          "0x9E5",
+          "0x9E5",
+          "0x9E5",
+          "0x9E5",
+          "0x9E4"
+        ],
+        [
+          "0x9E7",
+          "0x9EE",
+          "0x9ED",
+          "0xA08",
+          "0xA0C",
+          "0x9ED",
+          "0x9EE",
+          "0x9EC"
+        ],
+        [
+          "0x9E7",
+          "0x9ED",
+          "0x9EE",
+          "0xA14",
+          "0xA18",
+          "0x9EE",
+          "0x9ED",
+          "0x9EC"
+        ],
+        [
+          "0x9E7",
+          "0x9EE",
+          "0x9ED",
+          "0xA21",
+          "0xA22",
+          "0x9ED",
+          "0x9EE",
+          "0x9EC"
+        ],
+        [
+          "0x9FA",
+          "0xA00",
+          "0xA00",
+          "0xA23",
+          "0xA24",
+          "0xA00",
+          "0xA00",
+          "0x9FF"
+        ]
+      ]
+    },
+    "WT_RUIN_PILLAR_1x2": {
+      "width": 1,
+      "height": 2,
+      "names": [
+        [
+          "WT_RUIN_PILLAR_TOP"
+        ],
+        [
+          "WT_RUIN_PILLAR_BOT"
+        ]
+      ],
+      "tile16_ids": [
+        [
+          "0xA89"
+        ],
+        [
+          "0xA9B"
+        ]
+      ]
+    },
+    "WT_WIND_ALTAR_2x2": {
+      "width": 2,
+      "height": 2,
+      "names": [
+        [
+          "WT_WIND_ALTAR_TL",
+          "WT_WIND_ALTAR_TR"
+        ],
+        [
+          "WT_WIND_ALTAR_BL",
+          "WT_WIND_ALTAR_BR"
+        ]
+      ],
+      "tile16_ids": [
+        [
+          "0xAAC",
+          "0xAB0"
+        ],
+        [
+          "0xAB3",
+          "0xAB6"
+        ]
+      ]
+    },
+    "SPIRE_GRAND_STAIRS_4x8": {
+      "width": 4,
+      "height": 8,
+      "names": [
+        [
+          "SPIRE_STAIR_TOP_L",
+          "SPIRE_STAIR_TOP_M",
+          "SPIRE_STAIR_TOP_M",
+          "SPIRE_STAIR_TOP_R"
+        ],
+        [
+          "SPIRE_STAIR_MID_L",
+          "SPIRE_STAIR_MID_M",
+          "SPIRE_STAIR_MID_M",
+          "SPIRE_STAIR_MID_R"
+        ],
+        [
+          "SPIRE_STAIR_MID_L",
+          "SPIRE_STAIR_MID_M",
+          "SPIRE_STAIR_MID_M",
+          "SPIRE_STAIR_MID_R"
+        ],
+        [
+          "SPIRE_STAIR_MID_L",
+          "SPIRE_STAIR_MID_M",
+          "SPIRE_STAIR_MID_M",
+          "SPIRE_STAIR_MID_R"
+        ],
+        [
+          "SPIRE_STAIR_MID_L",
+          "SPIRE_STAIR_MID_M",
+          "SPIRE_STAIR_MID_M",
+          "SPIRE_STAIR_MID_R"
+        ],
+        [
+          "SPIRE_STAIR_MID_L",
+          "SPIRE_STAIR_MID_M",
+          "SPIRE_STAIR_MID_M",
+          "SPIRE_STAIR_MID_R"
+        ],
+        [
+          "SPIRE_STAIR_MID_L",
+          "SPIRE_STAIR_MID_M",
+          "SPIRE_STAIR_MID_M",
+          "SPIRE_STAIR_MID_R"
+        ],
+        [
+          "SPIRE_STAIR_BOT_L",
+          "SPIRE_STAIR_BOT_M",
+          "SPIRE_STAIR_BOT_M",
+          "SPIRE_STAIR_BOT_R"
+        ]
+      ],
+      "tile16_ids": [
+        [
+          "0xB9C",
+          "0xBC6",
+          "0xBC6",
+          "0xBEB"
+        ],
+        [
+          "0x8C6",
+          "0x8C7",
+          "0x8C7",
+          "0x8CB"
+        ],
+        [
+          "0x8C6",
+          "0x8C7",
+          "0x8C7",
+          "0x8CB"
+        ],
+        [
+          "0x8C6",
+          "0x8C7",
+          "0x8C7",
+          "0x8CB"
+        ],
+        [
+          "0x8C6",
+          "0x8C7",
+          "0x8C7",
+          "0x8CB"
+        ],
+        [
+          "0x8C6",
+          "0x8C7",
+          "0x8C7",
+          "0x8CB"
+        ],
+        [
+          "0x8C6",
+          "0x8C7",
+          "0x8C7",
+          "0x8CB"
+        ],
+        [
+          "0x8D3",
+          "0x8D4",
+          "0x8D4",
+          "0x8D5"
+        ]
+      ]
+    },
+    "AERANIMA_TOWER_12x18": {
+      "width": 12,
+      "height": 18,
+      "names": [
+        [
+          "NATIVE_0x128",
+          "NATIVE_0x128",
+          "NATIVE_0x128",
+          "NATIVE_0x128",
+          "NATIVE_0x128",
+          "NATIVE_0x128",
+          "NATIVE_0x128",
+          "NATIVE_0x128",
+          "NATIVE_0x128",
+          "NATIVE_0x128",
+          "NATIVE_0x128",
+          "NATIVE_0x128"
+        ],
+        [
+          "NATIVE_0x128",
+          "NATIVE_0x128",
+          "NATIVE_0x128",
+          "NATIVE_0x128",
+          "AERA_TWR_000",
+          "AERA_TWR_001",
+          "AERA_TWR_002",
+          "AERA_TWR_003",
+          "NATIVE_0x128",
+          "NATIVE_0x128",
+          "NATIVE_0x128",
+          "NATIVE_0x128"
+        ],
+        [
+          "NATIVE_0x128",
+          "NATIVE_0x128",
+          "NATIVE_0x128",
+          "AERA_TWR_004",
+          "AERA_TWR_005",
+          "AERA_TWR_006",
+          "AERA_TWR_007",
+          "AERA_TWR_008",
+          "AERA_TWR_009",
+          "NATIVE_0x128",
+          "NATIVE_0x128",
+          "NATIVE_0x128"
+        ],
+        [
+          "NATIVE_0x128",
+          "NATIVE_0x128",
+          "AERA_TWR_010",
+          "AERA_TWR_011",
+          "AERA_TWR_012",
+          "AERA_TWR_013",
+          "AERA_TWR_014",
+          "AERA_TWR_015",
+          "AERA_TWR_016",
+          "AERA_TWR_017",
+          "NATIVE_0x128",
+          "NATIVE_0x128"
+        ],
+        [
+          "NATIVE_0x128",
+          "AERA_TWR_004",
+          "AERA_TWR_018",
+          "AERA_TWR_019",
+          "AERA_TWR_020",
+          "AERA_TWR_021",
+          "AERA_TWR_022",
+          "AERA_TWR_023",
+          "AERA_TWR_024",
+          "AERA_TWR_025",
+          "AERA_TWR_009",
+          "NATIVE_0x128"
+        ],
+        [
+          "AERA_TWR_010",
+          "AERA_TWR_011",
+          "AERA_TWR_026",
+          "AERA_TWR_027",
+          "AERA_TWR_028",
+          "AERA_TWR_029",
+          "AERA_TWR_030",
+          "AERA_TWR_031",
+          "AERA_TWR_032",
+          "AERA_TWR_033",
+          "AERA_TWR_016",
+          "AERA_TWR_017"
+        ],
+        [
+          "AERA_TWR_034",
+          "AERA_TWR_035",
+          "AERA_TWR_036",
+          "AERA_TWR_037",
+          "AERA_TWR_038",
+          "AERA_TWR_039",
+          "AERA_TWR_040",
+          "AERA_TWR_041",
+          "AERA_TWR_042",
+          "AERA_TWR_043",
+          "AERA_TWR_044",
+          "AERA_TWR_045"
+        ],
+        [
+          "NATIVE_0x128",
+          "AERA_TWR_046",
+          "AERA_TWR_047",
+          "AERA_TWR_048",
+          "AERA_TWR_049",
+          "AERA_TWR_050",
+          "AERA_TWR_051",
+          "AERA_TWR_052",
+          "AERA_TWR_053",
+          "AERA_TWR_054",
+          "AERA_TWR_055",
+          "NATIVE_0x128"
+        ],
+        [
+          "AERA_TWR_056",
+          "AERA_TWR_057",
+          "AERA_TWR_058",
+          "AERA_TWR_059",
+          "AERA_TWR_060",
+          "AERA_TWR_061",
+          "AERA_TWR_061",
+          "AERA_TWR_062",
+          "AERA_TWR_063",
+          "AERA_TWR_064",
+          "AERA_TWR_065",
+          "AERA_TWR_066"
+        ],
+        [
+          "AERA_TWR_067",
+          "AERA_TWR_068",
+          "AERA_TWR_069",
+          "AERA_TWR_046",
+          "AERA_TWR_070",
+          "AERA_TWR_071",
+          "AERA_TWR_072",
+          "AERA_TWR_073",
+          "AERA_TWR_055",
+          "AERA_TWR_074",
+          "AERA_TWR_075",
+          "AERA_TWR_076"
+        ],
+        [
+          "AERA_TWR_077",
+          "AERA_TWR_078",
+          "AERA_TWR_079",
+          "AERA_TWR_057",
+          "AERA_TWR_080",
+          "AERA_TWR_081",
+          "AERA_TWR_082",
+          "AERA_TWR_083",
+          "AERA_TWR_065",
+          "AERA_TWR_084",
+          "AERA_TWR_085",
+          "AERA_TWR_086"
+        ],
+        [
+          "AERA_TWR_087",
+          "AERA_TWR_088",
+          "AERA_TWR_078",
+          "AERA_TWR_089",
+          "AERA_TWR_090",
+          "AERA_TWR_091",
+          "AERA_TWR_092",
+          "AERA_TWR_093",
+          "AERA_TWR_094",
+          "AERA_TWR_085",
+          "AERA_TWR_095",
+          "AERA_TWR_096"
+        ],
+        [
+          "AERA_TWR_097",
+          "AERA_TWR_098",
+          "AERA_TWR_099",
+          "AERA_TWR_100",
+          "AERA_TWR_101",
+          "AERA_TWR_102",
+          "AERA_TWR_103",
+          "AERA_TWR_101",
+          "AERA_TWR_104",
+          "AERA_TWR_105",
+          "AERA_TWR_106",
+          "AERA_TWR_107"
+        ],
+        [
+          "AERA_TWR_108",
+          "AERA_TWR_109",
+          "AERA_TWR_110",
+          "AERA_TWR_111",
+          "AERA_TWR_112",
+          "AERA_TWR_113",
+          "AERA_TWR_114",
+          "AERA_TWR_115",
+          "AERA_TWR_116",
+          "AERA_TWR_117",
+          "AERA_TWR_118",
+          "AERA_TWR_119"
+        ],
+        [
+          "AERA_TWR_120",
+          "AERA_TWR_121",
+          "AERA_TWR_122",
+          "AERA_TWR_123",
+          "AERA_TWR_124",
+          "AERA_TWR_125",
+          "AERA_TWR_126",
+          "AERA_TWR_127",
+          "AERA_TWR_128",
+          "AERA_TWR_129",
+          "AERA_TWR_130",
+          "AERA_TWR_131"
+        ],
+        [
+          "NATIVE_0x034",
+          "AERA_TWR_132",
+          "AERA_TWR_121",
+          "AERA_TWR_133",
+          "AERA_TWR_134",
+          "AERA_TWR_135",
+          "AERA_TWR_136",
+          "AERA_TWR_137",
+          "AERA_TWR_138",
+          "AERA_TWR_130",
+          "AERA_TWR_139",
+          "NATIVE_0x034"
+        ],
+        [
+          "NATIVE_0x034",
+          "NATIVE_0x034",
+          "AERA_TWR_132",
+          "AERA_TWR_140",
+          "AERA_TWR_141",
+          "AERA_TWR_142",
+          "AERA_TWR_143",
+          "AERA_TWR_141",
+          "AERA_TWR_144",
+          "AERA_TWR_139",
+          "NATIVE_0x034",
+          "NATIVE_0x034"
+        ],
+        [
+          "NATIVE_0x034",
+          "NATIVE_0x034",
+          "NATIVE_0x034",
+          "AERA_TWR_145",
+          "AERA_TWR_146",
+          "AERA_TWR_147",
+          "AERA_TWR_148",
+          "AERA_TWR_149",
+          "AERA_TWR_150",
+          "NATIVE_0x034",
+          "NATIVE_0x034",
+          "NATIVE_0x034"
+        ]
+      ],
+      "tile16_ids": [
+        [
+          "0x128",
+          "0x128",
+          "0x128",
+          "0x128",
+          "0x128",
+          "0x128",
+          "0x128",
+          "0x128",
+          "0x128",
+          "0x128",
+          "0x128",
+          "0x128"
+        ],
+        [
+          "0x128",
+          "0x128",
+          "0x128",
+          "0x128",
+          "0x131",
+          "0x132",
+          "0x133",
+          "0x135",
+          "0x128",
+          "0x128",
+          "0x128",
+          "0x128"
+        ],
+        [
+          "0x128",
+          "0x128",
+          "0x128",
+          "0x136",
+          "0x137",
+          "0x138",
+          "0x139",
+          "0x13A",
+          "0x13B",
+          "0x128",
+          "0x128",
+          "0x128"
+        ],
+        [
+          "0x128",
+          "0x128",
+          "0x13C",
+          "0x13D",
+          "0x13E",
+          "0x13F",
+          "0x140",
+          "0x14B",
+          "0x14C",
+          "0x14D",
+          "0x128",
+          "0x128"
+        ],
+        [
+          "0x128",
+          "0x136",
+          "0x14E",
+          "0x150",
+          "0x151",
+          "0x153",
+          "0x157",
+          "0x159",
+          "0x15A",
+          "0x15D",
+          "0x13B",
+          "0x128"
+        ],
+        [
+          "0x13C",
+          "0x13D",
+          "0x15E",
+          "0x162",
+          "0x163",
+          "0x181",
+          "0x187",
+          "0x1A5",
+          "0x1B0",
+          "0x1B1",
+          "0x14C",
+          "0x14D"
+        ],
+        [
+          "0x1B5",
+          "0x1B8",
+          "0x1BF",
+          "0x1CB",
+          "0x1CE",
+          "0x1CF",
+          "0x1D3",
+          "0x1D4",
+          "0x1DB",
+          "0x1E3",
+          "0x1E9",
+          "0x1EC"
+        ],
+        [
+          "0x128",
+          "0x1EE",
+          "0x1F1",
+          "0x1F7",
+          "0x1FA",
+          "0x20E",
+          "0x221",
+          "0x224",
+          "0x22C",
+          "0x22D",
+          "0x22E",
+          "0x128"
+        ],
+        [
+          "0x238",
+          "0x23A",
+          "0x23B",
+          "0x23C",
+          "0x23D",
+          "0x23E",
+          "0x23E",
+          "0x23F",
+          "0x248",
+          "0x249",
+          "0x24A",
+          "0x24B"
+        ],
+        [
+          "0x24C",
+          "0x24D",
+          "0x24E",
+          "0x1EE",
+          "0x24F",
+          "0x25F",
+          "0x264",
+          "0x26C",
+          "0x22E",
+          "0x26E",
+          "0x279",
+          "0x27A"
+        ],
+        [
+          "0x27B",
+          "0x27C",
+          "0x27D",
+          "0x23A",
+          "0x27E",
+          "0x27F",
+          "0x280",
+          "0x281",
+          "0x24A",
+          "0x284",
+          "0x285",
+          "0x286"
+        ],
+        [
+          "0x287",
+          "0x288",
+          "0x27C",
+          "0x28A",
+          "0x28B",
+          "0x28C",
+          "0x28D",
+          "0x28E",
+          "0x28F",
+          "0x285",
+          "0x291",
+          "0x2A1"
+        ],
+        [
+          "0x2AE",
+          "0x2B2",
+          "0x2B3",
+          "0x2B4",
+          "0x2B5",
+          "0x2B7",
+          "0x2BB",
+          "0x2B5",
+          "0x2C1",
+          "0x2C8",
+          "0x2CF",
+          "0x2D0"
+        ],
+        [
+          "0x2DE",
+          "0x2E0",
+          "0x2E3",
+          "0x2F0",
+          "0x2F4",
+          "0x2F7",
+          "0x2FC",
+          "0x2FD",
+          "0x300",
+          "0x308",
+          "0x309",
+          "0x30F"
+        ],
+        [
+          "0x310",
+          "0x315",
+          "0x318",
+          "0x319",
+          "0x322",
+          "0x32F",
+          "0x336",
+          "0x337",
+          "0x34C",
+          "0x355",
+          "0x385",
+          "0x388"
+        ],
+        [
+          "0x034",
+          "0x399",
+          "0x315",
+          "0x3A4",
+          "0x3A5",
+          "0x3A9",
+          "0x3AA",
+          "0x3AD",
+          "0x3AE",
+          "0x385",
+          "0x3AF",
+          "0x034"
+        ],
+        [
+          "0x034",
+          "0x034",
+          "0x399",
+          "0x3B0",
+          "0x3B2",
+          "0x3B6",
+          "0x3B7",
+          "0x3B2",
+          "0x3B8",
+          "0x3AF",
+          "0x034",
+          "0x034"
+        ],
+        [
+          "0x034",
+          "0x034",
+          "0x034",
+          "0x3B9",
+          "0x3BA",
+          "0x3BB",
+          "0x3BD",
+          "0x3BE",
+          "0x3BF",
+          "0x034",
+          "0x034",
+          "0x034"
+        ]
+      ],
+      "anchor_on_87": {
+        "x": 10,
+        "y": 0
+      },
+      "elevated_ent_29_tile16": {
+        "x_range": [
+          15,
+          16
+        ],
+        "y": 9
+      },
+      "grand_stairs_y_range": [
+        10,
+        17
+      ]
+    },
+    "SKY8C_WARP_HOLE_2x2": {
+      "width": 2,
+      "height": 2,
+      "names": [
+        [
+          "SKY8C_WARP_2x2_TL",
+          "SKY8C_WARP_2x2_TR"
+        ],
+        [
+          "SKY8C_WARP_2x2_BL",
+          "SKY8C_WARP_2x2_BR"
+        ]
+      ],
+      "tile16_ids": [
+        [
+          "0x3C1",
+          "0x3C2"
+        ],
+        [
+          "0x3C5",
+          "0x3C6"
+        ]
+      ]
+    },
+    "SKY8C_WARP_HOLE_3x3": {
+      "width": 3,
+      "height": 3,
+      "names": [
+        [
+          "NATIVE_0xECF",
+          "NATIVE_0xED0",
+          "NATIVE_0xED1"
+        ],
+        [
+          "NATIVE_0xED2",
+          "NATIVE_0xED3",
+          "NATIVE_0xED4"
+        ],
+        [
+          "NATIVE_0xED5",
+          "NATIVE_0xED6",
+          "NATIVE_0xED7"
+        ]
+      ],
+      "tile16_ids": [
+        [
+          "0xECF",
+          "0xED0",
+          "0xED1"
+        ],
+        [
+          "0xED2",
+          "0xED3",
+          "0xED4"
+        ],
+        [
+          "0xED5",
+          "0xED6",
+          "0xED7"
+        ]
+      ]
+    }
+  }
+}
