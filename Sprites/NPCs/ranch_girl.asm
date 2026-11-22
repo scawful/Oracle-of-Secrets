@@ -125,11 +125,15 @@ RanchGirl_TeachSong:
   ; Beat 10: the Tail Pond objective starts at the Ocarina receipt.
   LDA.b #!MapIcon_TailPond : STA.l MapIcon
   STZ $030F              ; Clear active song selection
+  STZ.w SprMiscD, X      ; Clear pending Ocarina handoff latch
 
   .not_started
   .running_dialog
   .has_song
   LDA.b $1A : LSR #4 : AND.b #$01 : STA.w $0DC0,X
+if defined("WAYWARD_NPC_DRAW_MALON")
+  JSL WaywardNpc_PowderMalonPostReveal_Long
+endif
 
   RTL
 }

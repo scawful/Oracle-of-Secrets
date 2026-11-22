@@ -186,8 +186,8 @@ def validate_roster(
                             errors.append(
                                 f"{nid}: catalog donor active={npc['active']} disagrees with manifest active={m_entry['active']}"
                             )
-                    elif aid == "wayward_mc_cast" and not bool(m_entry.get("active", False)):
-                        errors.append(f"{nid}: wayward_mc_cast must be active=true in manifest")
+                    elif aid in ("wayward_mc_cast", "ranch_mc_cast") and not bool(m_entry.get("active", False)):
+                        errors.append(f"{nid}: {aid} must be active=true in manifest")
 
             png_path = root / npc["editable_png"]
             if not png_path.is_file():
@@ -217,12 +217,13 @@ def validate_roster(
                     continue
 
                 if npc["active"]:
-                    if npc["pack_id"] < 0 or sub < 0:
+                    row_pack = int(row.get("pack_id", npc["pack_id"]))
+                    if row_pack < 0 or sub < 0:
                         errors.append(f"{nid}: active scheduled NPC requires subtype >= 0 and pack_id >= 0")
                         continue
                     for hr in hrs:
                         for c_state in cured_opts:
-                            occupancy.setdefault((area, hr, c_state), []).append((npc["pack_id"], nid))
+                            occupancy.setdefault((area, hr, c_state), []).append((row_pack, nid))
 
     for (area, hr, c_state), entries in sorted(occupancy.items()):
         packs = {p for p, _ in entries}
