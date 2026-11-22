@@ -1433,7 +1433,7 @@ AnimateMirrorWarp_DecompressAnimatedTiles:
     PHX
 
     ; The decompression function increases it by 1 so subtract 1 here.
-    JSL.l ReadAnimatedTable : DEC : TAY
+    JSL.l ReadAnimatedTable|$800000 : DEC : TAY
 
     PLX
 
@@ -1600,6 +1600,16 @@ ActivateSubScreen:
         BRA .turnOn
         
     .noRain
+
+if defined("LYRA_CURRENT_RESIDENT_OVERLAY_DIRECTORY")
+if !ENABLE_SKY_OVERWORLD_ROUTE == 1
+    JSL.l Oracle_LyraOverlay_ShouldHideSubscreen : BCS .normal
+else
+    JSL.l Docks_ShouldHideSubscreen : BCS .normal
+endif
+else
+    JSL.l Docks_ShouldHideSubscreen : BCS .normal
+endif
     
     ; Get the overlay value for this overworld area.
     ; ReadOverlayArray 
@@ -1715,7 +1725,7 @@ MirrorWarp_BuildDewavingHDMATable_Interupt:
         REP #$30 ; Set A, X, and Y in 16bit mode.
 
         ; Check if we are warping to an area with the pyramid BG.
-        JSL.l ReadOverlayArray : CMP.w #$0096 : BEQ .dont_align_bgs
+        JSL.l ReadOverlayArray|$800000 : CMP.w #$0096 : BEQ .dont_align_bgs
             LDA.b $E2 : STA.b $E0
                         STA.w $0120
                         STA.w $011E
@@ -1818,7 +1828,7 @@ PreOverworld_LoadProperties_Interupt:
     ;LDA.l !OverworldMusicCache, X : LSR #4 : STA.w $012D
     
     ; The decompression function increases it by 1 so subtract 1 here.
-    JSL.l ReadAnimatedTable : DEC : TAY
+    JSL.l ReadAnimatedTable|$800000 : DEC : TAY
     if !SPECIAL_OVERWORLD_RESOURCES_ENABLED == 1
     JSL Oracle_SpecialOverworldAnimationDecompress
     else
@@ -2066,7 +2076,7 @@ org $028632 ; $010632 ; @hook module=Overworld
 Credits_LoadScene_Overworld_PrepGFX_Interupt:
 {
     ; The decompression function increases it by 1 so subtract 1 here.
-    JSL.l ReadAnimatedTable : DEC : TAY
+    JSL.l ReadAnimatedTable|$800000 : DEC : TAY
     if !SPECIAL_OVERWORLD_RESOURCES_ENABLED == 1
     JSL Oracle_SpecialOverworldAnimationDecompress
     else
@@ -2214,7 +2224,7 @@ Spotlight_ConfigureTableAndControl_Interupt:
 
     ; ReadOverlayArray clobbers X (X = $8A * 2); load fixed color AFTER so
     ; cave exits onto Snowpeak ($05/$06/$07) never write stale area*2 to $9C!
-    JSL.l ReadOverlayArray
+    JSL.l ReadOverlayArray|$800000
     LDX.w #$4020
     LDY.w #$8040
 
@@ -2314,7 +2324,7 @@ Overworld_ReloadSubscreenOverlay_Interupt:
             LDA.b $A0 : CMP.w #$0180 : BNE .notMasterSwordArea
                 ; If the Master sword is retrieved, don't do the mist overlay.
                 LDA.l $7EF300 : AND.w #$0040 : BNE .masterSwordRecieved
-                    JSL.l ReadOverlayArray : TAX
+                    JSL.l ReadOverlayArray|$800000 : TAX
 
                     .loadOverlayShortcut
 
@@ -2374,7 +2384,7 @@ Overworld_ReloadSubscreenOverlay_Interupt:
 
     REP #$20 ; Set A in 16bit mode.
 
-    JSL.l ReadOverlayArray : TAX
+    JSL.l ReadOverlayArray|$800000 : TAX
     
     LDA.b $8A : BNE .notForest
         ; Check if we have the master sword.
@@ -2389,20 +2399,7 @@ Overworld_ReloadSubscreenOverlay_Interupt:
     LDA.l Pool_EnableRainMireEvent : BEQ .notMire
         LDA.b $8A : CMP.w #$0070 : BNE .notMire
             ; Has Misery Mire been triggered yet?
-            LDA.l $7EF2F0 : AND.w #$0020 : BNE .notMire
-                ; The rain overlay.
-                LDX.w #$009F
-
-                SEP #$20 ; Set A in 8bit mode.
-
-                ; Load the rain sound effect.
-                ; This is done here because of some jank in the vanilla code in
-                ; this function a bit further down. Basically it loads the
-                ; overlay's ambient sound instead of the acutal areas, which
-                ; only seems to benefit us here.
-                LDA.b #$01 : STA.w $012D
-
-                REP #$20 ; Set A in 16bit mode.
+            LDA.l $7EF2F0 : AND.w #$0020 : BEQ .setRainOverlay
         
     .notMire
 
@@ -2410,10 +2407,12 @@ Overworld_ReloadSubscreenOverlay_Interupt:
     ; (StoryProgress2 bit 7, Overworld/storm.asm) instead of GameState < 2.
     ; Light world only; keeps M/X and X (the overlay ID); clobbers A.
     JSL Oracle_Part0Storm_CarryClearIfStorm : BCS .noRain
+    .setRainOverlay
+        ; Load the rain overlay and SFX1.01 rain sound effect.
         LDX.w #$009F
 
         SEP #$20 ; Set A in 8bit mode.
-        LDA.b #$01 : STA.w $012D ; SFX1.01 rain
+        LDA.b #$01 : STA.w $012D
         REP #$20 ; Set A in 16bit mode.
 
     .noRain
@@ -2427,10 +2426,16 @@ Overworld_ReloadSubscreenOverlay_Interupt:
     ; addition even though the area's palette already has the correct color.
     ; Weather overrides above still load their real overlay IDs normally.
     .checkNoOverlay
-    CPX.w #$00FF : BNE .notFF
-        JMP.w .noSubscreenOverlay
-
-    .notFF
+    CPX.w #$00FF : BEQ .noSubscreenOverlay
+if defined("LYRA_CURRENT_RESIDENT_OVERLAY_DIRECTORY")
+if !ENABLE_SKY_OVERWORLD_ROUTE == 1
+    JSL.l Oracle_LyraOverlay_ShouldHideSubscreen : BCS .noSubscreenOverlay
+else
+    JSL.l Docks_ShouldHideSubscreen : BCS .noSubscreenOverlay
+endif
+else
+    JSL.l Docks_ShouldHideSubscreen : BCS .noSubscreenOverlay
+endif
     
     .loadSubScreenOverlay
 
@@ -2689,7 +2694,7 @@ MirrorWarp_LoadSpritesAndColors_Interupt:
     ; Also set the background color to white.
     STA.l $7EC500
 
-    JSL.l ReadOverlayArray
+    JSL.l ReadOverlayArray|$800000
         
     ; This sets the color to transparent so that we don't see an additional
     ; white layer on top of the pyramid bg.
@@ -2749,7 +2754,7 @@ org $02BC44 ; $013C44 ; @hook module=Overworld
 Overworld_OperateCameraScroll_Interupt:
 {
     ; Check for the pyramid BG.
-    JSL.l ReadOverlayArray : CMP.w #$0096 : BNE .BRANCH_IOTA
+    JSL.l ReadOverlayArray|$800000 : CMP.w #$0096 : BNE .BRANCH_IOTA
         JSL.l BGControl
 
         BRA .BRANCH_IOTA
@@ -2878,7 +2883,7 @@ OverworldScrollTransition_UpdateBG1:
 {
     PHA
     PHY                         ; preserve Y (dir*2) before ReadOverlayArray2 clobbers Y
-    JSL.l ReadOverlayArray2
+    JSL.l ReadOverlayArray2|$800000
     CPY.b #$96 : BEQ .done
     SEP #$20
     LDA.b $11 : CMP.b #$14 : REP #$20 : BEQ .syncDirect
@@ -2935,14 +2940,14 @@ pushpc
 ; Leaves $02BD03/$0EAF93 (CPX #$9C) and $02BD33/$0EAFC3 (DW Lava) untouched.
 assert read1($02BD07) == $E0 || read1($02BD07) == $22
 org $02BD07 ; $013D07 ; @hook module=Overworld name=SnowOverlayDriftBank02 kind=jsl target=OverlayDrift_FogOrSnow expected_m=16 expected_x=8
-    JSL.l OverlayDrift_FogOrSnow
+    JSL.l OverlayDrift_FogOrSnow|$800000
     JMP.w $BD4C
     NOP
 assert pc() == $02BD0F
 
 assert read1($0EAF97) == $E0 || read1($0EAF97) == $22
 org $0EAF97 ; $072F97 ; @hook module=Overworld name=SnowOverlayDriftBank0E kind=jsl target=OverlayDrift_FogOrSnow expected_m=16 expected_x=8
-    JSL.l OverlayDrift_FogOrSnow
+    JSL.l OverlayDrift_FogOrSnow|$800000
     JMP.w $AFDC
     NOP
 assert pc() == $0EAF9F
@@ -3157,7 +3162,7 @@ endif
 if !Func02ABBE == 1
 
 org $02ABBE ; $012BBE ; @hook module=Overworld
-    JSL.l NewOverworld_FinishTransGfx
+    JSL.l NewOverworld_FinishTransGfx|$800000
     NOP : NOP : NOP
 
 assert pc() <= $02ABC5 ; $012BC5
@@ -3453,14 +3458,14 @@ CheckForChangeGraphicsTransitionLoad:
                 ; Just a normal transition, Not a mosaic.
                 if !SPECIAL_OVERWORLD_RESOURCES_ENABLED == 1
                 JSL Oracle_SpecialOverworldAnimationForceTransition : BEQ .nativeAnimatedDecision1
-                JSL.l ReadAnimatedTable
+                JSL.l ReadAnimatedTable|$800000
                 BRA .loadAnimated1
                 .nativeAnimatedDecision1
                 endif
                 LDA.l Pool_EnableAnimated : BEQ .dontUpdateAnimated1
                     ; Check to see if we need to update the animated tiles
                     ; by checking what was previously loaded.
-                    JSL.l ReadAnimatedTable : CMP.w AnimatedTileGFXSet : BEQ .dontUpdateAnimated1
+                    JSL.l ReadAnimatedTable|$800000 : CMP.w AnimatedTileGFXSet : BEQ .dontUpdateAnimated1
                 if !SPECIAL_OVERWORLD_RESOURCES_ENABLED == 1
                 .loadAnimated1
                 endif
@@ -3493,7 +3498,7 @@ CheckForChangeGraphicsTransitionLoad:
 
                         ; Run the modified routine that loads the buffer
                         ; and normal color ram.
-                        JSL.l Palette_OverworldBgMain2
+                        JSL.l Palette_OverworldBgMain2|$800000
 
                 .dontUpdateMain1
 
@@ -3523,11 +3528,11 @@ CheckForChangeGraphicsTransitionLoad:
     ; was previously loaded.
     if !SPECIAL_OVERWORLD_RESOURCES_ENABLED == 1
     JSL Oracle_SpecialOverworldAnimationForceTransition : BEQ .nativeAnimatedDecision2
-    JSL.l ReadAnimatedTable
+    JSL.l ReadAnimatedTable|$800000
     BRA .loadAnimated2
     .nativeAnimatedDecision2
     endif
-    JSL.l ReadAnimatedTable : CMP.w AnimatedTileGFXSet : BEQ .dontUpdateAnimated2
+    JSL.l ReadAnimatedTable|$800000 : CMP.w AnimatedTileGFXSet : BEQ .dontUpdateAnimated2
     if !SPECIAL_OVERWORLD_RESOURCES_ENABLED == 1
     .loadAnimated2
     endif
@@ -3931,7 +3936,7 @@ CheckForChangeGraphicsNormalLoad:
 
     JSL.l InitTilesets ; Replaced code.
 
-    JSL.l ReadAnimatedTable : STA.w AnimatedTileGFXSet
+    JSL.l ReadAnimatedTable|$800000 : STA.w AnimatedTileGFXSet
     if !SPECIAL_OVERWORLD_RESOURCES_ENABLED == 1
     JSL Oracle_SpecialOverworldAnimationStage
     endif
@@ -3966,7 +3971,7 @@ if !Func0AB8F5 == 1
 org $0AB8F5 ; $0538F5 ; @hook module=Overworld
 BirdTravel_LoadTargetArea_Interupt:
 {
-    JSL.l ReadAnimatedTable : STA.w AnimatedTileGFXSet
+    JSL.l ReadAnimatedTable|$800000 : STA.w AnimatedTileGFXSet
     if !SPECIAL_OVERWORLD_RESOURCES_ENABLED == 1
     JSL Oracle_SpecialOverworldAnimationStage
     endif
@@ -4083,7 +4088,7 @@ org $0BFE70 ; $05FE70
 org $0BFEB6 ; $05FEB6 ; @hook module=Overworld
 Overworld_LoadBGColorAndSubscreenOverlay:
 {
-    JSL.l ReplaceBGColor
+    JSL.l ReplaceBGColor|$800000
 
     ; Set fixed color to neutral.
     LDA.w #$4020 : STA.b $9C
@@ -4224,6 +4229,7 @@ endif
     .noSubscreenAndReturn
     SEP #$30
     STZ.b $1D
+    STZ.b $9A
 
     .updatePaletteAndReturn
         
@@ -4407,7 +4413,7 @@ Palette_RestoreFixedColor_Interupt:
         
         ; Change the fixed color depending on our sub screen overlay.
         ; Lost woods and skull woods.
-        JSL.l ReadOverlayArray : CMP.w #$009D : BEQ .noSpecialColor
+        JSL.l ReadOverlayArray|$800000 : CMP.w #$009D : BEQ .noSpecialColor
             CMP.w #$0040 : BEQ .noSpecialColor
                 ; Pyramid area.
                 CMP.w #$0096 : BEQ .specialColor
@@ -4471,7 +4477,7 @@ org $008C8A ; $000C8A ; @hook module=Overworld
 assert pc() <= $008C8C ; $000C8C
 
 org $02ABB4 ; $012BB4 ; @hook module=Overworld
-    JSL.l NewPrepTransAuxGFX
+    JSL.l NewPrepTransAuxGFX|$800000
 
 assert pc() <= $02ABB8 ; $012BB8
 
@@ -5755,7 +5761,7 @@ if !Func02C0C3 == $01
 org $02C0C3 ; $0140C3 ; @hook module=Overworld name=Overworld_SetCameraBounds expected_m=16 expected_x=8
 Overworld_SetCameraBounds_Interupt:
 {
-    JSL.l NewOverworld_SetCameraBounds
+    JSL.l NewOverworld_SetCameraBounds|$800000
 
     RTS
 }
@@ -5957,7 +5963,7 @@ Overworld_LoadMapProperties_Interupt:
     ; phase BEFORE reading $0AA3 or letting downstream palette loaders (scroll,
     ; mosaic, Bird Travel fly-in, house exit, mirror warp, whirlpool, soaring)
     ; read $7EFD40.
-    JSL.l Overworld_SyncSpriteGfxPhase
+    JSL.l Overworld_SyncSpriteGfxPhase|$800000
 
     CPX.b #$80 : BCS .inSW
         ; $0AA3 is the sprite graphics index.
@@ -6025,7 +6031,7 @@ Overworld_LoadMapProperties_Interupt:
 
     REP #$30
 
-    JSL.l AreaSizeCheck
+    JSL.l AreaSizeCheck|$800000
 
     SEP #$30
 
@@ -6441,9 +6447,9 @@ LoadSpecialOverworld_Interupt:
         LSR #3
         STA.w $070C
 
-        JSL.l AreaSizeCheck
+        JSL.l AreaSizeCheck|$800000
 
-        JSL.l NewOverworld_SetCameraBounds
+        JSL.l NewOverworld_SetCameraBounds|$800000
 
         BRA .end
 
@@ -6623,7 +6629,7 @@ endif
 if !Func00FC67 == $01
 
 org $00FC67 ; $007C67 ; @hook module=Overworld
-JSL.l Sprite_LoadGfxProperties_Interupt
+JSL.l Sprite_LoadGfxProperties_Interupt|$800000
 NOP : NOP : NOP
 
 org $0286DB ; $0106DB
@@ -6786,7 +6792,7 @@ Sprite_LoadGfxProperties_Interupt:
         STA.l Oracle_MmHms_PalSynced
       endif
       if defined("NMI_ARBITER_DEFINED")
-        LDA.b #$00 : JSL Oracle_Slot1_InvalidateAll
+        LDA.b #$00 : JSL Oracle_Slot1_InvalidateAll|$800000
       endif
     endif
     JSL Oracle_CheckIfNight

@@ -1662,11 +1662,17 @@ KORL_DockHullChr:
 ; Preserves all registers, widths, DBR, and DP $00-$0F.
 KORL_FrameEndDockedOam:
 {
+  ; Fast exit when KORL is not anchored and no docked OAM cleanup is pending.
+  PHP : SEP #$20 : PHA
+  LDA.l KORL_HasAnchor : ORA.l KORL_DockClear : ORA.l KORL_DockOam : ORA.l KORL_DockOam+1
+  BNE .need_full
+    PLA : PLP : RTL
+  .need_full
+  PLA : PLP
+  JML .fast_entry|$800000
+.fast_entry
   PHP : PHB
   REP #$30 : PHA : PHX : PHY
-  ; Preserve DP $00-$0F cleanly across any module
-  LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA : LDA.b $06 : PHA
-  LDA.b $08 : PHA : LDA.b $0A : PHA : LDA.b $0C : PHA : LDA.b $0E : PHA
   SEP #$20
   LDA.b #$00 : PHA : PLB
 
@@ -1728,7 +1734,6 @@ endif
   ; Only draw docked OAM once Page 1 $5C00/$5D00 tiles are resident (KORL_DockState == $A2 & Uploaded < 6)!
   LDA.l KORL_DockState : CMP.b #$A2 : BEQ + : BRL .exit : +
   LDA.l KORL_DockUploaded : CMP.b #$06 : BCC + : BRL .exit : +
-  STA.b $0D                           ; DP $0D = resident docked empty-hull frame (0..5)
 
   ; Find 4 contiguous free OAM slots (Y == #$F0), scanning backwards from $09F0 down to $0900
   ; (tail of OAM -> Link & HUD always render cleanly IN FRONT of the moored boat!).
@@ -1750,8 +1755,12 @@ endif
   BRL .exit
 
   .got_slots
+  ; Preserve DP $00-$0F only when actually emitting docked OAM (keeps offscreen cull ultra-fast!).
   ; Record absolute OAM address ($0800 + Y) for unsafe-$0E hide guard.
   REP #$20
+  LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA : LDA.b $06 : PHA
+  LDA.b $08 : PHA : LDA.b $0A : PHA : LDA.b $0C : PHA : LDA.b $0E : PHA
+  LDA.l KORL_DockUploaded : AND.w #$00FF : STA.b $0D ; DP $0D = resident docked empty-hull frame (0..5)
   TYA : CLC : ADC.w #$0800 : STA.l KORL_DockOam
   ; Base screen origin: SX16 = AnchorX - $E2, SY16 = AnchorY - $E8 (matches mounted KORL pixel-for-pixel!)
   LDA.l KORL_AnchorX : SEC : SBC.b $E2 : STA.b $00
@@ -1782,8 +1791,10 @@ endif
     JSR KORL_EmitSignedPiece
     PLX : INX
     REP #$20 : TXA : AND.w #$0003 : BNE .emit_loop
-  SEP #$20
-  BRA .exit
+  REP #$30
+  PLA : STA.b $0E : PLA : STA.b $0C : PLA : STA.b $0A : PLA : STA.b $08
+  PLA : STA.b $06 : PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
+  BRA .exit_ready
 
   .conflict
   .hide_reset
@@ -1792,8 +1803,7 @@ endif
 
   .exit
   REP #$30
-  PLA : STA.b $0E : PLA : STA.b $0C : PLA : STA.b $0A : PLA : STA.b $08
-  PLA : STA.b $06 : PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
+  .exit_ready
   PLY : PLX : PLA
   PLB : PLP
   RTL
