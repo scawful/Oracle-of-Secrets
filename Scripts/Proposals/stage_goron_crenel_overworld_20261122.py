@@ -82,7 +82,21 @@ BANK_5C_DEKU_START_PC = 0x2E7000
 BANK_5C_DEKU_END_PC = 0x2E8000
 
 VANILLA_WOOD_LADDERS = frozenset({0x184, 0x185, 0x17E})
-VANILLA_SOLID_CLIFFS = frozenset({0x158, 0x0C9, 0x345, 0x0E3, 0x0C7, 0x0C8, 0x31A, 0x0CA, 0x0DB})
+VANILLA_SOLID_CLIFFS = frozenset({0x158, 0x0C9, 0x0CB, 0x345, 0x0E3, 0x0C7, 0x0C8, 0x31A, 0x0CA, 0x0DB})
+VANILLA_BROWN_CAVES = frozenset({0x0DF, 0x0E0, 0x223, 0x205})
+
+# Locked Pass 4 Wolf Mask Dig Spots (1:1 synced with Masks/wolf_mask.asm WolfDig_CacheTable!)
+# All 4 live in Link-only obstacle alcoves (keeping the 5 core Rock Meat pieces Glove-only!)
+WOLF_DIG_SPOTS: list[dict[str, Any]] = [
+    {"name": "Mt. Crenel NW Vine Overlook", "parent": 0x36, "gx": 21, "gy": 5,
+     "flag": 0x02, "item": 0x36, "reward": "20 Rupees"},
+    {"name": "Garo Desert East Switchback Ruin", "parent": 0x36, "gx": 57, "gy": 36,
+     "flag": 0x04, "item": 0x41, "reward": "50 Rupees"},
+    {"name": "Caldera NW Ridge Alcove", "parent": 0xB0, "gx": 9, "gy": 1,
+     "flag": 0x08, "item": 0x31, "reward": "10 Bombs"},
+    {"name": "Caldera SE Volcanic Shore Ruin", "parent": 0xB0, "gx": 50, "gy": 55,
+     "flag": 0x10, "item": 0x40, "reward": "100 Rupees"},
+]
 
 # All green Kalyxo grass / tree Tile16 IDs purged from NW $36/$37 under Option D1
 GREEN_GRASS_TILES = frozenset({
@@ -334,66 +348,167 @@ def _reskin_mt_crenel_cliffs_and_ladders(
                 grid[y][x] = mc_art.T16_MC_STEP_R
 
 
+def _straighten_b0_lava_channels(grid: list[list[int]], variant: str) -> None:
+    """Pass 4: Eliminate jagged diagonal staircase bends in SW $B0/$B1/$B8/$B9 lava!
+
+    Carves bold, straight horizontal & vertical volcanic lava channels paired with crisp
+    90-degree basalt headlands, preserving ALL 4 Shrine entrances, ALL 5 Rock Meat spots,
+    ALL 6 NPC clearings, BOTH repaired bridges, and outer map seams.
+    """
+    LAVA_SET = {0xF80, 0xF81, 0xF82, 0xF83, 0xF84, 0xF85, 0xF86, 0xF87, 0xF88,
+                mc_art.T16_LAVA_OTL, mc_art.T16_LAVA_OTR, mc_art.T16_LAVA_OBL, mc_art.T16_LAVA_OBR}
+
+    # 1. Straight West Shrine Moat (x=14..16, y=14..25) + Straight North Shrine Canal (y=13..15, x=14..27)
+    #    First clear crooked west-moat diagonals (x=13..18, y=13..26) back to clean ground 0x9C1
+    for y in range(13, 27):
+        for x in range(13, 19):
+            if grid[y][x] in LAVA_SET or (x == 17 and y in (13, 14, 15, 25, 26)):
+                grid[y][x] = 0x9C1
+    # Clean crisp sandstone strip at x=12..13, y=18..24 beside West Wing 0x0B & NPC (11,18)
+    for y in range(18, 25):
+        for x in (12, 13):
+            if grid[y][x] in LAVA_SET or grid[y][x] in (0x539, 0x53E):
+                grid[y][x] = 0x9C1
+    grid[18][13] = 0x9C1  # remove lone leftover cliff sliver floating beside straight West Moat!
+    # Stamp razor-straight West Shrine Moat (x=14..16, y=13..25) & straight North Canal (y=13..15, x=14..27)
+    _set_rect(grid, range(14, 17), range(13, 26), 0xF80)
+    _set_rect(grid, range(14, 28), range(13, 16), 0xF80)
+    # Clean Shrine island west basalt edge (x=17, y=16..24 -> 0x53E walkable right / solid left; x=18 -> 0x152/53E!)
+    for y in range(16, 25):
+        grid[y][17] = 0x9C1 if y >= 23 else 0x53E
+    # Open wide walkable approach plaza south of Shrine steps (x=14..25, y=26..28)
+    _set_rect(grid, range(14, 24), range(26, 29), 0x9C1)
+
+    # 2. Straight Central Shrine-East Lava Canal + Straight Cross-Channel to East Caldera Bridge!
+    #    Clear diagonal stair-step blob in (x=25..42, y=18..36) excluding East Bridge (x=37..42, y=24..27)
+    for y in range(18, 37):
+        for x in range(25, 43):
+            if 24 <= y <= 27 and 37 <= x <= 42:
+                continue  # keep repaired East Caldera Bridge intact!
+            if y >= 29 and x <= 37:
+                continue  # keep Canyon/Mid cliff wall & steps intact!
+            if grid[y][x] in LAVA_SET or grid[y][x] in (0x539, 0x53E):
+                grid[y][x] = 0x9C1
+    # Carve razor-straight East Shrine vertical moat (x=26..28, y=13..26) + straight horizontal cross-channel
+    # (y=20..22, x=26..41) + straight East Caldera Bridge channel (x=38..41, y=20..37, passing right under bridge!)
+    # Keeping y=17..19 open walkable sandstone so NE Highway Connoisseur (41,19) stands cleanly above the lava lip!
+    _set_rect(grid, range(26, 29), range(13, 27), 0xF80)
+    _set_rect(grid, range(26, 42), range(20, 23), 0xF80)
+    for y in range(20, 38):
+        if 24 <= y <= 27:
+            continue  # wooden bridge spans over x=38..41 at y=24..27!
+        for x in range(38, 42):
+            grid[y][x] = 0xF80
+    # Restore crisp walkable landing west of East Bridge (x=29..37, y=23..28) & north of cross-channel (x=29..43, y=17..19)
+    _set_rect(grid, range(29, 37), range(23, 27), 0x9C1)
+    _set_rect(grid, range(29, 44), range(17, 20), 0x9C1)
+    # Keep straight north feeder (x=24..27, y=1..13) aligned cleanly at x=24..27
+    _set_rect(grid, range(24, 28), range(8, 14), 0xF80)
+    # Keep clean basalt wall at x=25, y=16..24 east of Cave of Flames portal (x=19..24)
+    for y in range(16, 24):
+        grid[y][25] = 0x539
+
+    # 3. Straight SE Mid-East Lava Basin (x=38..58, y=34..37) + Straight East Gulf Embankment (x=51..58, y=21..39)
+    #    Clear diagonal stair-step teeth in (x=48..55, y=18..40) first
+    for y in range(18, 41):
+        for x in range(47, 55):
+            if y >= 29 and y <= 32 and x <= 50:
+                continue  # keep East Caldera Vertical Cliff Obstacle Wall (x=45..50, y=29..32)
+            if variant == "v2" and 11 <= y <= 19 and 48 <= x <= 55:
+                continue  # keep v2 Obsidian Promontory
+            if grid[y][x] in LAVA_SET or grid[y][x] in (0x539, 0x53E):
+                grid[y][x] = 0x9C1
+    # Straight vertical East Gulf channel x=54..58 (y=10..20 in v1) and x=51..58 (y=21..39)
+    if variant == "v1":
+        _set_rect(grid, range(54, 59), range(10, 21), 0xF80)
+        # Ensure crisp 1-tile sandstone walkway at x=53, y=10..20 between NE Mesa (45..52) and East Gulf (54..58)
+        for y in range(10, 21):
+            if grid[y][53] in LAVA_SET:
+                grid[y][53] = 0x9C1
+    _set_rect(grid, range(51, 59), range(21, 40), 0xF80)
+    # Straight horizontal SE basin connecting East Caldera channel (x=38..41) -> East Gulf (x=51..58) at y=34..37!
+    _set_rect(grid, range(38, 59), range(34, 38), 0xF80)
+    # Clean continuous walkable terrace south of SE basin (y=38..40, x=36..54) eliminating LANE-002 enclosed pocket
+    # at x=48..54 and straightening the East Gulf southern shore at y=39 (no diagonal lava tail at y=40..43!)
+    _set_rect(grid, range(36, 51), range(38, 41), 0x9C1)
+    _set_rect(grid, range(51, 55), range(40, 41), 0x9C1)
+    for x in range(55, 59):
+        grid[40][x] = 0x158
+        grid[41][x] = 0x0C9
+        grid[42][x] = 0x0C9
+        grid[43][x] = 0x0C9
+
+    # 4. Straight L-Turn South Lava Canyon ($B8):
+    #    Clear crooked diagonal S-curve (x=13..27, y=35..56) excluding South Lava Bridge (x=16..24, y=43..46)!
+    for y in range(35, 57):
+        for x in range(13, 28):
+            if 43 <= y <= 46 and 16 <= x <= 24:
+                continue  # keep repaired South Lava Bridge intact!
+            if grid[y][x] in LAVA_SET or grid[y][x] in (0x539, 0x53E):
+                grid[y][x] = 0x9C1
+    # Carve razor-straight vertical upper south channel (x=24..27, y=27..38) ->
+    # straight 90-degree horizontal bend (y=37..39, x=18..27) ->
+    # razor-straight vertical South Lava Gorge (x=18..22, y=38..56, passing cleanly beneath South Lava Bridge!)
+    _set_rect(grid, range(24, 28), range(27, 39), 0xF80)
+    _set_rect(grid, range(18, 28), range(37, 40), 0xF80)
+    for y in range(38, 57):
+        if 43 <= y <= 46:
+            continue  # wooden bridge spans over x=18..22 at y=43..46!
+        for x in range(18, 23):
+            grid[y][x] = 0xF80
+    # Align south volcanic lavafall cleanly with straight South Lava Gorge (x=18..22, y=57..63)
+    # and seal the old displaced x=15..17 lavafall cleanly into the south crimson mountain rim!
+    for x in range(15, 18):
+        grid[57][x] = 0x158
+        for y in range(58, 62):
+            grid[y][x] = 0x0C9
+        grid[62][x] = 0x345
+        grid[63][x] = 0x158
+    for x in range(18, 23):
+        for y in range(57, 61):
+            grid[y][x] = 0x313  # pouring volcanic lavafall!
+        grid[61][x] = 0x2D6     # molten splash foam
+        grid[62][x] = 0x2C4     # southern lava sea
+        grid[63][x] = 0x2C4
+
+
 def _apply_sunken_volcanic_lava_shores(
     grid: list[list[int]],
     base_grid: list[list[int]],
     *,
     protected_coords: set[tuple[int, int]] | None = None,
 ) -> None:
-    """Auto-tile 3/4 sunken obsidian+ember volcanic lava shores ($F81..$F88 + $F89/$F8A/$ECC/$ECD).
+    """Auto-tile ALL 3/4 sunken obsidian+ember volcanic lava shores ($F81..$F88 + $F89/$F8A/$ECC/$ECD).
 
-    Operates cleanly on all existing lava-shore rim cells (never overwriting wooden bridges,
-    walkable bridge approaches, outer map seams, or protected NPC/Rock Meat/Shrine cells).
+    Operates cleanly across the full lava mask (including Pass 4 straightened channels),
+    never overwriting wooden bridges, outer map seams, or protected cells.
     """
     prot = protected_coords or set()
     ALL_LAVA = frozenset({
         0xF80, 0xF81, 0xF82, 0xF83, 0xF84, 0xF85, 0xF86, 0xF87, 0xF88,
         mc_art.T16_LAVA_OTL, mc_art.T16_LAVA_OTR, mc_art.T16_LAVA_OBL, mc_art.T16_LAVA_OBR,
     })
-    BRIDGE_TILES = frozenset({0xA4A, 0xA4B, 0xA43, 0xBE1})
+    FLOW_TILES = frozenset({0xA4A, 0xA4B, 0xA43, 0x313, 0x2D6, 0x2C4})
 
-    # Restore original base lava-border slots (that Pass 1 temporarily mapped to 0x539/0x53E/0x0C7/0x0C8)
-    # where they still directly touch molten lava (0xF80) and are NOT bridges or outer borders!
     snap = [row[:] for row in grid]
-    shore_mask = [[False] * 64 for _ in range(64)]
-    for y in range(1, 63):
-        for x in range(1, 63):
-            if (x, y) in prot:
-                continue
-            t = snap[y][x]
-            if t in BRIDGE_TILES:
-                continue
-            if t in (0xF81, 0xF82, 0xF83, 0xF84, 0xF85, 0xF86, 0xF87, 0xF88):
-                shore_mask[y][x] = True
-            elif base_grid[y][x] in (0xF83, 0xF84, 0xF85, 0xF86) and t in (
-                0x539, 0x53E, 0x0C7, 0x0C8,
-                mc_art.T16_MC_CLIFF_SIDEW, mc_art.T16_MC_CLIFF_SIDEE,
-                mc_art.T16_MC_CLIFF_TOP, mc_art.T16_MC_CLIFF_BOT,
-                mc_art.T16_MC_CLIFF_NW, mc_art.T16_MC_CLIFF_NE,
-                mc_art.T16_MC_CLIFF_SW, mc_art.T16_MC_CLIFF_SE,
-                mc_art.T16_MC_CLIFF_FACE, mc_art.T16_MC_CLIFF_SHELF,
-            ):
-                # Only convert back to sunken lava shore if adjacent to 0xF80 or another lava shore
-                if any(
-                    snap[y + dy][x + dx] in ALL_LAVA
-                    for dy in (-1, 0, 1) for dx in (-1, 0, 1)
-                    if (dx or dy)
-                ):
-                    shore_mask[y][x] = True
+    lava_mask = [[False] * 64 for _ in range(64)]
+    for y in range(64):
+        for x in range(64):
+            if snap[y][x] in ALL_LAVA:
+                lava_mask[y][x] = True
 
     def is_land(x: int, y: int) -> bool:
         if not (0 <= x < 64 and 0 <= y < 64):
             return False
-        if shore_mask[y][x]:
+        if lava_mask[y][x]:
             return False
-        t = snap[y][x]
-        if t in ALL_LAVA or t in BRIDGE_TILES:
-            return False
+        if snap[y][x] in FLOW_TILES:
+            return False  # lava flows smoothly beneath wooden bridge decks & into lavafalls!
         return True
 
     for y in range(1, 63):
         for x in range(1, 63):
-            if not shore_mask[y][x]:
+            if (x, y) in prot or not lava_mask[y][x]:
                 continue
             ln = is_land(x, y - 1)
             ls = is_land(x, y + 1)
@@ -416,7 +531,7 @@ def _apply_sunken_volcanic_lava_shores(
                 grid[y][x] = mc_art.T16_LAVA_W
             elif le and not lw:
                 grid[y][x] = mc_art.T16_LAVA_E
-            else:
+            elif not (ln or ls or lw or le):
                 # Check diagonal land for convex volcanic island headlands!
                 lse = is_land(x + 1, y + 1)
                 lsw = is_land(x - 1, y + 1)
@@ -432,6 +547,8 @@ def _apply_sunken_volcanic_lava_shores(
                     grid[y][x] = mc_art.T16_LAVA_OBR
                 else:
                     grid[y][x] = 0xF80
+            else:
+                grid[y][x] = 0xF80
 
 
 def _build_b0_grid(
@@ -801,14 +918,34 @@ def _build_b0_grid(
     g[0][27] = 0x0C8
     g[0][53] = 0x0C7
 
-    # 12. Pass 2 Full Mt. Crenel 3BPP Biome Pack + V2 Bare-Rock Vines + 3/4 Sunken Volcanic Lava Shores!
+    # 12. Pass 4 Cave of Flames 6x5 Portal + Straight Lava Channels + Vertical Climbable Obstacle Course!
+    # 12a. Stamp full symmetric 6x5 Cave of Flames Sanctuary Mine Portal at x=19..24, y=17..21 (0x09 -> $84!)
+    for ry, row_tids in enumerate(mc_art.COF_PORTAL_GRID_6X5):
+        for rx, tid in enumerate(row_tids):
+            g[17 + ry][19 + rx] = tid
+
+    # 12b. Replace leftover sealed gray War-Mask walls on $B0/$B8 (x=14..22, y=29..32) with tall vertical
+    #      Mt. Crenel crimson cliff obstacle wall (twin dotted climbable walls + center literal MC vine!)
+    for y in range(29, 33):
+        for x in range(14, 23):
+            g[y][x] = 0x158 if y == 29 else (0x345 if y == 32 else 0x0C9)
+    # Also clean up Canyon Town north terrace apron (y=33..34, x=14..23) with sandstone paving & twin lantern piers
+    for x in range(14, 23):
+        g[33][x] = 0x9C1
+        g[34][x] = 0x9C1
+    g[33][14] = 0xBE1
+    g[33][22] = 0xBE1
+
+    # 12c. Straighten ALL jagged diagonal lava bends into bold straight horizontal/vertical volcanic channels!
+    _straighten_b0_lava_channels(g, variant)
+
     prot_b0: set[tuple[int, int]] = set()
-    # Protect all 4 Shrine of Power arch footprints & direct front entries
+    # Protect all 4 Shrine of Power arch footprints (including full 6x5 Cave of Flames Portal x=19..24, y=17..21!)
     for py in (16, 17):
         for px in (7, 8, 9):
             prot_b0.add((px, py))
-    for py in (19, 20, 21):
-        for px in (20, 21, 22):
+    for py in range(17, 22):
+        for px in range(19, 25):
             prot_b0.add((px, py))
     for py in (3, 4):
         for px in range(29, 35):
@@ -824,17 +961,22 @@ def _build_b0_grid(
         prot_b0.add((sp["x"], sp["y"]))
     for npc in GORON_NPC_CLEARINGS["0xB0"]:
         prot_b0.add((npc["x"], npc["y"]))
+    for wd in WOLF_DIG_SPOTS:
+        if wd["parent"] == 0xB0:
+            prot_b0.add((wd["gx"], wd["gy"]))
 
     _reskin_mt_crenel_cliffs_and_ladders(g, protected_coords=prot_b0)
     _apply_sunken_volcanic_lava_shores(g, base, protected_coords=prot_b0)
 
-    # Hero V2 Ground-Rooted Bare-Rock Vines (ZERO green grass bleed, touching y=15 cleanly!)
+    # Hero Literal 1:1 Capcom Minish Cap Climbing Vines (ZERO green grass bleed, touching y=15 cleanly!)
     _place_vine_column(g, 16, 3, 7, grass=False)    # $B0 NW ridge beside Faceted Steps (12..14,4..7)
-    _place_vine_column(g, 18, 29, 32, grass=False)  # $B0 West-Central caldera cliff above Canyon Town
-    _place_vine_column(g, 46, 29, 32, grass=False)  # $B1 East caldera highway terracotta cliff
+    _place_vine_column(g, 18, 29, 32, grass=False)  # $B0/$B8 Center vertical caldera obstacle wall above Canyon Town
+    _place_vine_column(g, 46, 29, 32, grass=False)  # $B1 East caldera highway vertical cliff obstacle course
 
-    # Hero Minish Cap Dotted Climbable Terracotta Rock Wall (native OverworldTileTypes $22!)
-    _place_climb_wall(g, (48, 49), 29, 32)          # $B1 East caldera climbing wall beside V2 vine
+    # Hero Minish Cap Dotted Climbable Terracotta Rock Walls (native OverworldTileTypes $22 — Link-only tiers!)
+    _place_climb_wall(g, (15, 16), 29, 32)          # $B0/$B8 Canyon Town west climb wall flanking vine
+    _place_climb_wall(g, (20, 21), 29, 32)          # $B0/$B8 Canyon Town east climb wall flanking vine
+    _place_climb_wall(g, (48, 49), 29, 32)          # $B1 East caldera climbing wall beside vine
 
     # Craggy terracotta cave jambs framing bottom doorway row of cliff-cut Shrine West Wing 0x0B (7,17)
     g[17][6] = mc_art.T16_MC_CAVE_L
@@ -845,8 +987,11 @@ def _build_b0_grid(
         if g[py][px] not in (0x152, 0x9C1, 0x20F):
             g[py][px] = mc_art.T16_MC_POINTY
 
-    # Sunlit Mt. Crenel sandstone pebble accents on elevated Rock Meat terraces (walkable tt=0000!)
-    pebble_b0 = [(5, 6), (7, 6), (6, 7), (43, 54), (47, 54), (45, 56)]
+    # Sunlit Mt. Crenel sandstone pebble accents on elevated Rock Meat terraces, Canyon Town & Volcanic Shore
+    pebble_b0 = [
+        (5, 6), (7, 6), (6, 7), (16, 27), (21, 27), (13, 36), (14, 38), (18, 36),
+        (43, 54), (47, 54), (45, 56), (49, 55), (50, 56),
+    ]
     if variant == "v1":
         pebble_b0.extend([(47, 13), (49, 13), (48, 12)])
     else:
@@ -854,6 +999,15 @@ def _build_b0_grid(
     for px, py in pebble_b0:
         if (px, py) not in prot_b0 and g[py][px] in (0x152, 0x9C1):
             g[py][px] = mc_art.T16_MC_SAND_PEB
+
+    # Stamp Pass 4 Link-only Wolf Mask Soft-Ash Dig Spots ($B0 (9,1) 10 Bombs & $B9 (50,55) 100 Rupees!)
+    g[1][9] = mc_art.T16_WOLF_DIG_SPOT
+    g[55][50] = mc_art.T16_WOLF_DIG_SPOT
+    # Ensure open walkable adjacent tiles next to both SW Wolf Dig spots so Link can face & dig cleanly!
+    g[1][10] = 0x152
+    g[2][9] = 0x152
+    g[55][49] = 0x9C1
+    g[56][50] = 0x9C1
 
     return g, neighbor_cells
 
@@ -1142,20 +1296,36 @@ def _build_36_grid(ctx: cos.OverworldContext, variant: str) -> list[list[int]]:
     g[62][63] = 0x0C9
     g[63][63] = 0x158
 
-    # 7. Pass 2 Full Mt. Crenel 3BPP Biome Pack + V2 Bare-Rock Vines + Dotted Climbable Walls!
+    # 7. Pass 4 Full Mt. Crenel 3BPP Biome Pack + Craggy Crimson Caves + D6 Mines & Village Polish + Wolf Dig!
+    # 7a. Replace BOTH weird brown vanilla ALTTP caves (0x1B at (2..3,28..29) & 0x5E at (19..20,3..4))
+    #     with cohesive 2x2 Minish Cap Craggy Crimson-Cliff Mountain Caves (0x0EDE..0x0EE1, exact collision parity!)
+    for cx, cy in ((2, 28), (19, 3)):
+        g[cy][cx] = mc_art.T16_MC_CRAG_CAVE_TL
+        g[cy][cx + 1] = mc_art.T16_MC_CRAG_CAVE_TR
+        g[cy + 1][cx] = mc_art.T16_MC_CRAG_CAVE_BL
+        g[cy + 1][cx + 1] = mc_art.T16_MC_CRAG_CAVE_BR
+
+    # Clean stray 0x786 obstruction at (22,6) on NW Vine Overlook terrace (making room for Wolf Dig Spot #1!)
+    g[6][22] = 0x152
+    # Clean stray 189/BE7 foot clutter directly beside 0x1B (2,28) & 0x5E (19,3) so crimson cliffs seat cleanly!
+    g[29][1] = 0x345
+    g[29][4] = 0x345
+    g[4][18] = 0x345
+    g[4][21] = 0x345
+
     prot_36: set[tuple[int, int]] = set()
-    # Protect cave/mines entrance footprints & outer map border seam cells
+    # Protect ONLY exact entrance portal tiles (NOT broken surrounding cliff tiles, so 0x0CB/0x0C9/0x158 reskin 100%!)
     for py in (28, 29):
-        for px in (15, 16, 17):
+        for px in (14, 15, 16, 17, 18):
             prot_36.add((px, py))
-    for py in (27, 28):
-        for px in (1, 2, 3):
+    for py in (28, 29):
+        for px in (2, 3):
             prot_36.add((px, py))
-    for py in (2, 3):
-        for px in (18, 19, 20):
+    for py in (3, 4):
+        for px in (19, 20):
             prot_36.add((px, py))
     for py in (48, 49):
-        for px in (6, 7, 8):
+        for px in (6, 7, 8, 9):
             prot_36.add((px, py))
     for x in range(64):
         prot_36.add((x, 0))
@@ -1165,10 +1335,33 @@ def _build_36_grid(ctx: cos.OverworldContext, variant: str) -> list[list[int]]:
         prot_36.add((63, y))
     for npc in GORON_NPC_CLEARINGS["0x36"]:
         prot_36.add((npc["x"], npc["y"]))
+    for wd in WOLF_DIG_SPOTS:
+        if wd["parent"] == 0x36:
+            prot_36.add((wd["gx"], wd["gy"]))
 
     _reskin_mt_crenel_cliffs_and_ladders(g, protected_coords=prot_36)
 
-    # Hero V2 Ground-Rooted Bare-Rock Vines (ZERO green grass bleed, touching y=15!)
+    # 7b. Elevate D6 Goron Mines Forecourt (0x27 -> $98 at (16,29)) & seamless 0x1B Craggy Cave shoulders:
+    #     Eliminate abrupt side-edge seams beside 0x1B (2..3,28..29) and D6 Mines (14..18,28..29)!
+    g[28][1] = mc_art.T16_MC_CLIFF_FACE
+    g[28][4] = mc_art.T16_MC_CLIFF_FACE
+    g[28][5] = mc_art.T16_MC_CLIFF_FACE
+    g[29][5] = mc_art.T16_MC_CLIFF_BOT
+    g[28][13] = mc_art.T16_MC_CLIFF_FACE
+    g[29][13] = mc_art.T16_MC_CLIFF_BOT
+    g[28][19] = mc_art.T16_MC_CLIFF_FACE
+    g[29][19] = mc_art.T16_MC_CLIFF_BOT
+    for fx in (12, 13, 19, 20):
+        if g[30][fx] == 0xBE7:
+            g[30][fx] = 0x9C1
+    g[31][13] = 0xBE1
+    g[31][19] = 0xBE1
+    # Clean sandstone apron around Mine Foreman (16,34) & Amphitheater Village entrance
+    for px, py in ((14, 33), (15, 33), (17, 33), (18, 33), (14, 34), (18, 34)):
+        if g[py][px] in (0x9C1, 0x152):
+            g[py][px] = mc_art.T16_MC_SAND_PEB
+
+    # Hero Literal 1:1 Capcom Minish Cap Climbing Vines (ZERO green grass bleed, touching y=15!)
     _place_vine_column(g, 20, 7, 11, grass=False)    # $36 Hero NW Mt. Crenel ridge -> Upper Cave plateau
     _place_vine_column(g, 55, 38, 41, grass=False)   # $3F East upper ridge shortcut vine
     _place_vine_column(g, 52, 51, 53, grass=False)   # $3F Lower desert cliff vine east of Garo Dojo
@@ -1177,23 +1370,27 @@ def _build_36_grid(ctx: cos.OverworldContext, variant: str) -> list[list[int]]:
     _place_climb_wall(g, (23, 24), 7, 11)            # $36 Hero NW Mt. Crenel dotted climb face
     _place_climb_wall(g, (45, 46), 38, 41)           # $3F Upper switchback cliff above Garo Dojo
 
-    # Craggy terracotta cave jambs framing SW Desert Cave 0x5F (7,49) & Upper North Cave 0x5E (19,3)
+    # Craggy terracotta cave jambs framing SW Desert Cave 0x5F (7,49)
     if g[48][5] in (mc_art.T16_MC_CLIFF_TOP, mc_art.T16_MC_CLIFF_FACE, mc_art.T16_MC_CLIFF_BOT, mc_art.T16_MC_CLIFF_SIDEW, mc_art.T16_MC_CLIFF_SIDEE):
         g[48][5] = mc_art.T16_MC_CAVE_L
-    if g[2][17] in (mc_art.T16_MC_CLIFF_TOP, mc_art.T16_MC_CLIFF_FACE, mc_art.T16_MC_CLIFF_BOT, mc_art.T16_MC_CLIFF_NW, mc_art.T16_MC_CLIFF_NE):
-        g[2][17] = mc_art.T16_MC_CAVE_L
-    if g[2][21] in (mc_art.T16_MC_CLIFF_TOP, mc_art.T16_MC_CLIFF_FACE, mc_art.T16_MC_CLIFF_BOT, mc_art.T16_MC_CLIFF_NW, mc_art.T16_MC_CLIFF_NE):
-        g[2][21] = mc_art.T16_MC_CAVE_R
 
-    # Keep tall multi-row upper cliff brows clean (MC_CLIFF_TOP); reserve MC_POINTY for 1-row spires
     # Sunlit Mt. Crenel sandstone pebble accents along Option D1 NW road, Village Amphitheater & Garo Dojo
     for px, py in (
         (3, 13), (5, 14), (7, 13), (15, 13), (17, 12), (26, 13), (38, 13),
-        (13, 41), (19, 41), (14, 45), (19, 45), (16, 38), (18, 38),
+        (13, 41), (19, 41), (14, 45), (19, 45), (16, 38), (18, 38), (14, 41), (18, 41),
         (44, 43), (49, 43), (44, 47), (49, 47), (47, 46),
     ):
         if (px, py) not in prot_36 and g[py][px] in (0x152, 0x9C1):
             g[py][px] = mc_art.T16_MC_SAND_PEB
+
+    # Stamp Pass 4 Link-only Wolf Mask Soft-Ash Dig Spots ($36 (21,5) 20 Rupees & $3F (57,36) 50 Rupees!)
+    g[5][21] = mc_art.T16_WOLF_DIG_SPOT
+    g[36][57] = mc_art.T16_WOLF_DIG_SPOT
+    # Ensure open walkable adjacent tiles next to both LW Wolf Dig spots so Link can face & dig cleanly!
+    g[5][20] = 0x152
+    g[6][21] = 0x152
+    g[36][56] = 0x9C1
+    g[37][57] = 0x9C1
 
     return g
 
@@ -1282,7 +1479,7 @@ def verify_bfs_reachability(rom_bytes: bytes, variant: str) -> dict[str, Any]:
     CLIMBABLE_TILES = frozenset({
         0x184, 0x185, 0x17E, 0x793, 0xA4A, 0xA4B,
         mc_art.T16_MC_STEP_L, mc_art.T16_MC_STEP_M, mc_art.T16_MC_STEP_R,
-        mc_art.T16_MC_SAND_PEB,
+        mc_art.T16_MC_SAND_PEB, mc_art.T16_WOLF_DIG_SPOT,
         mc_art.T16_VINE_TOP_GRASS, mc_art.T16_VINE_TOP_ROCK, mc_art.T16_VINE_MID, mc_art.T16_VINE_BASE,
         mc_art.T16_MC_CLIMB_TOP, mc_art.T16_MC_CLIMB_MID, mc_art.T16_MC_CLIMB_BOT,
     })
@@ -1402,7 +1599,41 @@ def verify_bfs_reachability(rom_bytes: bytes, variant: str) -> dict[str, Any]:
         and (mid >= 0xA0 or (rom_bytes[0x140200 + mid] & mask) == mask)
         for mid, (mask, _note) in MOSAIC_STAGE_RULES.items()
     )
-    all_ok = all_ok and pal_36_ok and mosaic_all_ok
+    # Pass 4 checks: 0 interior vanilla cliff fragments (0x0CB/0x0C9/0x158), 0 vanilla brown caves,
+    # LW $36-$3F Slot 3 == 0xF9, 6x5 Cave of Flames Portal stamped, and all 4 Wolf Dig spots reachable!
+    remaining_interior_vanilla_cliffs = (
+        sum(1 for y in range(1, 63) for x in range(1, 63) if g_36[y][x] in (0x0CB, 0x0C9, 0x158))
+        + sum(1 for y in range(1, 63) for x in range(1, 63) if g_b0[y][x] in (0x0CB, 0x0C9, 0x158))
+    )
+    remaining_brown_caves = (
+        sum(1 for y in range(64) for x in range(64) if g_36[y][x] in VANILLA_BROWN_CAVES)
+        + sum(1 for y in range(64) for x in range(64) if g_b0[y][x] in VANILLA_BROWN_CAVES)
+    )
+    lw_slot3_f9_ok = all(
+        rom_bytes[sic.PC_ZS_TILE_GFX_ARR + a * 8 + 3] == 0xF9 and rom_bytes[nt["gfx"] + a * 8 + 3] == 0xF9
+        for a in mc_art.LW_MT_CRENEL_AREAS
+    )
+    wolf_dig_checks: dict[str, Any] = {}
+    wolf_dig_all_ok = True
+    for wd in WOLF_DIG_SPOTS:
+        gx, gy = wd["gx"], wd["gy"]
+        g_cur, vis_cur = (g_36, vis_36) if wd["parent"] == 0x36 else (g_b0, vis_b0)
+        is_tile = g_cur[gy][gx] == mc_art.T16_WOLF_DIG_SPOT
+        reach = (gx, gy) in vis_cur
+        adj_walk = any((gx + dx, gy + dy) in vis_cur for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+        ok = is_tile and reach and adj_walk
+        wolf_dig_all_ok = wolf_dig_all_ok and ok
+        wolf_dig_checks[wd["name"]] = {"coord": [gx, gy], "tile": f"0x{g_cur[gy][gx]:03X}", "reachable": reach, "adj_walk": adj_walk, "ok": ok}
+
+    all_ok = (
+        all_ok
+        and pal_36_ok
+        and mosaic_all_ok
+        and remaining_interior_vanilla_cliffs == 0
+        and remaining_brown_caves == 0
+        and lw_slot3_f9_ok
+        and wolf_dig_all_ok
+    )
 
     return {
         "all_passed": all_ok,
@@ -1410,10 +1641,15 @@ def verify_bfs_reachability(rom_bytes: bytes, variant: str) -> dict[str, Any]:
         "lw36_reachable_tiles": len(vis_36),
         "remaining_green_nw36": remaining_green,
         "remaining_wood_ladders": remaining_wood_ladders,
+        "remaining_interior_vanilla_cliffs": remaining_interior_vanilla_cliffs,
+        "remaining_brown_caves": remaining_brown_caves,
+        "lw_slot3_f9_ok": lw_slot3_f9_ok,
         "lava_shores_upgraded_row7l": lava_shores_upgraded,
         "bridge_35_36_ok": bridge_35_ok,
         "unified_biome_palette_ok": pal_36_ok,
         "boundary_mosaic_all_ok": mosaic_all_ok,
+        "wolf_dig_all_ok": wolf_dig_all_ok,
+        "wolf_dig_checks": wolf_dig_checks,
         "b0_checks": b0_checks,
         "lw36_checks": lw_checks,
     }
@@ -1781,7 +2017,7 @@ def stage_rom(
 
     receipt: dict[str, Any] = {
         "variant": variant,
-        "pass": 3,
+        "pass": 4,
         "source_rom": str(source_rom),
         "in_sha256": in_sha,
         "staged_rom": str(out_rom),
@@ -1797,6 +2033,7 @@ def stage_rom(
         "mosaic_updates": mosaic_log,
         "b0_sprgfx_alignment": sprgfx_log,
         "rock_meat_spots": spots,
+        "wolf_dig_spots": WOLF_DIG_SPOTS,
         "goron_npc_clearings": GORON_NPC_CLEARINGS,
     }
 

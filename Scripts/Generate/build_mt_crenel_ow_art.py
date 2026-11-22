@@ -65,6 +65,11 @@ MC_REF_DIR = Path(
 )
 CANONICAL_DATA_DIR = ROOT / "Data/graphics/overworld/mt_crenel"
 CANONICAL_CHARS_JSON = CANONICAL_DATA_DIR / "mt_crenel_ow_chars.json"
+GF9_TXT_PATH = ROOT / "Data/graphics/power_shrine/gF9.txt"
+SOURCE_SHEETS_JSON = ROOT / "Data/graphics/source_sprite_sheets.json"
+
+# 6 preserved bridge/track chars in Sheet $F9 (NEVER touch; shared by $36-$3F and $B0-$B9!)
+GF9_PRESERVED_CHARS: frozenset[int] = frozenset({0x16, 0x26, 0x2B, 0x36, 0x3B, 0x3E})
 
 # ASM-unowned Bank $5C mid-window (12 KB: PC 0x2E4000..0x2E6FFF, SNES $DC:C000..$DC:EFFF)
 PACK_PC_START = 0x2E4000
@@ -237,11 +242,47 @@ SHEET_CHAR_SLOTS: dict[int, dict[str, tuple[int, int]]] = {
     },
 }
 
+# Pass 4 Sheet $F9 (Slot 3, base 0x0C0, OOSG worlds [0, 2] — exclusive to LW $36-$3F & SW $B0-$B9!)
+# Preserves 0x16/0x26/0x2B/0x36/0x3B/0x3E (bridges/track) 100% untouched; 0 PC_TILETYPE edits!
+GF9_CHAR_SLOTS: dict[str, tuple[int, int]] = {
+    # 1. Grand 6x5 Cave of Flames Sanctuary Portal ($B0 0x09 -> $84, left half mirrored right!)
+    # Row y=17 (cornice & mountain crown, 12 solid chars)
+    "cof_r0_c0": (0x00, 0x02), "cof_r0_c1": (0x01, 0x02), "cof_r0_c2": (0x02, 0x02),
+    "cof_r0_c3": (0x03, 0x02), "cof_r0_c4": (0x04, 0x01), "cof_r0_c5": (0x05, 0x02),
+    "cof_r1_c0": (0x06, 0x02), "cof_r1_c1": (0x07, 0x02), "cof_r1_c2": (0x08, 0x02),
+    "cof_r1_c3": (0x09, 0x02), "cof_r1_c4": (0x0A, 0x02), "cof_r1_c5": (0x0D, 0x02),
+    # Row y=18 (segmented stone column + recessed frieze + Flame/Goron keystone crest, 12 solid chars)
+    "cof_r2_c0": (0x0E, 0x02), "cof_r2_c1": (0x10, 0x02), "cof_r2_c2": (0x11, 0x01),
+    "cof_r2_c3": (0x12, 0x02), "cof_r2_c4": (0x13, 0x02), "cof_r2_c5": (0x15, 0x01),
+    "cof_r3_c0": (0x18, 0x02), "cof_r3_c1": (0x19, 0x02), "cof_r3_c2": (0x1E, 0x02),
+    "cof_r3_c3": (0x20, 0x02), "cof_r3_c4": (0x22, 0x02), "cof_r3_c5": (0x27, 0x02),
+    # Row y=19 (angled Cave of Flames golden-stone lintel over wide mine mouth, 6 solid chars; c5 reuses c4!)
+    "cof_r4_c2": (0x32, 0x02), "cof_r4_c3": (0x33, 0x02), "cof_r4_c4": (0x38, 0x02),
+    "cof_r5_c2": (0x39, 0x02), "cof_r5_c3": (0x3A, 0x02), "cof_r5_c4": (0x3C, 0x02),
+    # Row y=21 walkable pitch-black cavern entry + subtle threshold (2 walkable tt=0x00 chars!)
+    "cof_door_walk":  (0x0B, 0x00),
+    "cof_door_floor": (0x2E, 0x00),
+    # 2. 3x2 Stone-Lintel Side Mine Entrances (0xFF3..0xFF8, exact existing 12 slots, Row 2R!)
+    "side_r0_c0": (0x0C, 0x00), "side_r0_c1": (0x0F, 0x00), "side_r0_c2": (0x14, 0x00),
+    "side_r1_c0": (0x25, 0x01), "side_r1_c1": (0x30, 0x01), "side_r1_c2": (0x31, 0x01),
+    "side_r2_c0": (0x34, 0x01), "side_r2_c1": (0x1D, 0x00), "side_r2_c2": (0x1F, 0x00),
+    "side_r3_c0": (0x29, 0x02), "side_r3_c1": (0x2A, 0x02), "side_r3_c2": (0x35, 0x01),
+    # 3. 2x2 Craggy Crimson-Cliff Mountain Caves (0x0EDE..0x0EE1, exact vanilla 0DF/0E0/223/205 collision!)
+    "crag_r0_c0": (0x17, 0x02), "crag_r0_c1": (0x1A, 0x02),
+    "crag_r1_c0": (0x1B, 0x02), "crag_r1_c1": (0x2C, 0x00),
+    "crag_r2_c0": (0x1C, 0x01), "crag_r2_c1": (0x2D, 0x00),
+    "crag_r3_c0": (0x21, 0x01), "crag_r3_c1": (0x2F, 0x00),
+    # 4. Wolf Mask Soft-Ash / Cracked-Earth Dig Spot (0x0EDD, 2 native tt=0x00 walkable chars, Row 5R!)
+    "wolf_dig_tl": (0x24, 0x00),
+    "wolf_dig_bl": (0x28, 0x00),
+}
+
 SHEET_BASE_CHAR: dict[int, int] = {
     0x31: 0x100,
     0x32: 0x140,
     0x3C: 0x080,
     0x96: 0x180,
+    0xF9: 0x0C0,
 }
 
 
@@ -257,8 +298,29 @@ def _qw(global_char: int, pal: int, hflip: bool = False, vflip: bool = False, pr
 
 
 def _c(sheet_id: int, name: str) -> int:
+    if sheet_id == 0xF9:
+        return SHEET_BASE_CHAR[0xF9] + GF9_CHAR_SLOTS[name][0]
     return SHEET_BASE_CHAR[sheet_id] + SHEET_CHAR_SLOTS[sheet_id][name][0]
 
+
+# Pass 4 Free & Exclusive Tile16 IDs (0x0EDD..0x0EE5 verified 0-use unpinned; 0xFB0..0xFD4 & 0xFF3..0xFF8 $B0-exclusive!)
+T16_WOLF_DIG_SPOT  = 0x0EDD
+T16_MC_CRAG_CAVE_TL = 0x0EDE
+T16_MC_CRAG_CAVE_TR = 0x0EDF
+T16_MC_CRAG_CAVE_BL = 0x0EE0
+T16_MC_CRAG_CAVE_BR = 0x0EE1
+T16_COF_R19_C4      = 0x0EE2
+T16_COF_R19_C5      = 0x0EE3
+T16_COF_R20_C4      = 0x0EE4
+T16_COF_R20_C5      = 0x0EE5
+
+COF_PORTAL_GRID_6X5: tuple[tuple[int, ...], ...] = (
+    (0x0FB0, 0x0FB1, 0x0FB2, 0x0FB3, 0x0FB4, 0x0FB5),
+    (0x0FB6, 0x0FB7, 0x0FB8, 0x0FB9, 0x0FBA, 0x0FBB),
+    (0x0FBC, 0x0FBD, 0x0FBE, 0x0FBF, T16_COF_R19_C4, T16_COF_R19_C5),
+    (0x0FC3, 0x0FCC, 0x0FCD, 0x0FCE, T16_COF_R20_C4, T16_COF_R20_C5),
+    (0x0FCF, 0x0FD0, 0x0FD1, 0x0FD2, 0x0FD3, 0x0FD4),
+)
 
 # Named Tile16 IDs (strictly globally free 0xEB0..0xECD + exclusive $F81..$F88 + free $F89/$F8A)
 T16_MC_CLIFF_TOP   = 0x0EB0
@@ -485,6 +547,92 @@ def build_tile16_definitions() -> dict[int, tuple[int, int, int, int]]:
             _qw(c96("lava_OBL"), 7, hflip=True), _qw(_LAVA_TR_CHR, 7),
             _qw(_LAVA_BL_CHR, 7), _qw(_LAVA_BR_CHR, 7),
         ),
+        # =====================================================================
+        # Pass 4 Sheet $F9 Portals, Crimson-Cliff Caves & Wolf Dig Spot (Slot 3)
+        # =====================================================================
+        # 1. Wolf Mask Soft-Ash / Cracked-Earth Dig Spot (Row 5R pal=5, native tt=0x00!)
+        T16_WOLF_DIG_SPOT: (
+            _qw(_c(0xF9, "wolf_dig_tl"), 5), _qw(_c(0xF9, "wolf_dig_tl"), 5, hflip=True),
+            _qw(_c(0xF9, "wolf_dig_bl"), 5), _qw(_c(0xF9, "wolf_dig_bl"), 5, hflip=True),
+        ),
+        # 2. 2x2 Minish Cap Craggy Crimson-Cliff Mountain Caves ($36 0x1B & 0x5E, Row 2R pal=2!)
+        T16_MC_CRAG_CAVE_TL: (
+            _qw(_c(0xF9, "crag_r0_c0"), 2), _qw(_c(0xF9, "crag_r0_c1"), 2),
+            _qw(_c(0xF9, "crag_r1_c0"), 2), _qw(_c(0xF9, "crag_r1_c1"), 2),
+        ),
+        T16_MC_CRAG_CAVE_TR: (
+            _qw(_c(0xF9, "crag_r0_c1"), 2, hflip=True), _qw(_c(0xF9, "crag_r0_c0"), 2, hflip=True),
+            _qw(_c(0xF9, "crag_r1_c1"), 2, hflip=True), _qw(_c(0xF9, "crag_r1_c0"), 2, hflip=True),
+        ),
+        T16_MC_CRAG_CAVE_BL: (
+            _qw(_c(0xF9, "crag_r2_c0"), 2), _qw(_c(0xF9, "crag_r2_c1"), 2),
+            _qw(_c(0xF9, "crag_r3_c0"), 2), _qw(_c(0xF9, "crag_r3_c1"), 2),
+        ),
+        T16_MC_CRAG_CAVE_BR: (
+            _qw(_c(0xF9, "crag_r2_c1"), 2, hflip=True), _qw(_c(0xF9, "crag_r2_c0"), 2, hflip=True),
+            _qw(_c(0xF9, "crag_r3_c1"), 2, hflip=True), _qw(_c(0xF9, "crag_r3_c0"), 2, hflip=True),
+        ),
+        # 3. 3x2 Minish Cap Stone-Lintel Side Mine Entrances ($B0 0x0B/0x05/0x03, 0xFF3..0xFF8, Row 2R pal=2!)
+        0x0FF3: (
+            _qw(_c(0xF9, "side_r0_c0"), 2), _qw(_c(0xF9, "side_r0_c1"), 2),
+            _qw(_c(0xF9, "side_r1_c0"), 2), _qw(_c(0xF9, "side_r1_c1"), 2),
+        ),
+        0x0FF4: (
+            _qw(_c(0xF9, "side_r0_c2"), 2), _qw(_c(0xF9, "side_r0_c2"), 2, hflip=True),
+            _qw(_c(0xF9, "side_r1_c2"), 2), _qw(_c(0xF9, "side_r1_c2"), 2, hflip=True),
+        ),
+        0x0FF5: (
+            _qw(_c(0xF9, "side_r0_c1"), 2, hflip=True), _qw(_c(0xF9, "side_r0_c0"), 2, hflip=True),
+            _qw(_c(0xF9, "side_r1_c1"), 2, hflip=True), _qw(_c(0xF9, "side_r1_c0"), 2, hflip=True),
+        ),
+        0x0FF6: (
+            _qw(_c(0xF9, "side_r2_c0"), 2), _qw(_c(0xF9, "side_r2_c1"), 2),
+            _qw(_c(0xF9, "side_r3_c0"), 2), _qw(_c(0xF9, "side_r3_c1"), 2),
+        ),
+        0x0FF7: (
+            _qw(_c(0xF9, "side_r2_c2"), 2), _qw(_c(0xF9, "side_r2_c2"), 2, hflip=True),
+            _qw(_c(0xF9, "side_r3_c2"), 2), _qw(_c(0xF9, "side_r3_c2"), 2, hflip=True),
+        ),
+        0x0FF8: (
+            _qw(_c(0xF9, "side_r2_c1"), 2, hflip=True), _qw(_c(0xF9, "side_r2_c0"), 2, hflip=True),
+            _qw(_c(0xF9, "side_r3_c1"), 2, hflip=True), _qw(_c(0xF9, "side_r3_c0"), 2, hflip=True),
+        ),
+        # 4. Grand 6x5 Minish Cap Cave of Flames Sanctuary Mine Portal ($B0 0x09 -> $84, Row 2R pal=2!)
+        # Row y=17 (Overhanging golden capstone cornice + mountain crown)
+        0x0FB0: (_qw(_c(0xF9, "cof_r0_c0"), 2), _qw(_c(0xF9, "cof_r0_c1"), 2), _qw(_c(0xF9, "cof_r1_c0"), 2), _qw(_c(0xF9, "cof_r1_c1"), 2)),
+        0x0FB1: (_qw(_c(0xF9, "cof_r0_c2"), 2), _qw(_c(0xF9, "cof_r0_c3"), 2), _qw(_c(0xF9, "cof_r1_c2"), 2), _qw(_c(0xF9, "cof_r1_c3"), 2)),
+        0x0FB2: (_qw(_c(0xF9, "cof_r0_c4"), 2), _qw(_c(0xF9, "cof_r0_c5"), 2), _qw(_c(0xF9, "cof_r1_c4"), 2), _qw(_c(0xF9, "cof_r1_c5"), 2)),
+        0x0FB3: (_qw(_c(0xF9, "cof_r0_c5"), 2, hflip=True), _qw(_c(0xF9, "cof_r0_c4"), 2, hflip=True), _qw(_c(0xF9, "cof_r1_c5"), 2, hflip=True), _qw(_c(0xF9, "cof_r1_c4"), 2, hflip=True)),
+        0x0FB4: (_qw(_c(0xF9, "cof_r0_c3"), 2, hflip=True), _qw(_c(0xF9, "cof_r0_c2"), 2, hflip=True), _qw(_c(0xF9, "cof_r1_c3"), 2, hflip=True), _qw(_c(0xF9, "cof_r1_c2"), 2, hflip=True)),
+        0x0FB5: (_qw(_c(0xF9, "cof_r0_c1"), 2, hflip=True), _qw(_c(0xF9, "cof_r0_c0"), 2, hflip=True), _qw(_c(0xF9, "cof_r1_c1"), 2, hflip=True), _qw(_c(0xF9, "cof_r1_c0"), 2, hflip=True)),
+        # Row y=18 (Segmented stone sanctuary columns + carved volcanic-crimson frieze + Flame/Goron keystone)
+        0x0FB6: (_qw(_c(0xF9, "cof_r2_c0"), 2), _qw(_c(0xF9, "cof_r2_c1"), 2), _qw(_c(0xF9, "cof_r3_c0"), 2), _qw(_c(0xF9, "cof_r3_c1"), 2)),
+        0x0FB7: (_qw(_c(0xF9, "cof_r2_c2"), 2), _qw(_c(0xF9, "cof_r2_c3"), 2), _qw(_c(0xF9, "cof_r3_c2"), 2), _qw(_c(0xF9, "cof_r3_c3"), 2)),
+        0x0FB8: (_qw(_c(0xF9, "cof_r2_c4"), 2), _qw(_c(0xF9, "cof_r2_c5"), 2), _qw(_c(0xF9, "cof_r3_c4"), 2), _qw(_c(0xF9, "cof_r3_c5"), 2)),
+        0x0FB9: (_qw(_c(0xF9, "cof_r2_c5"), 2, hflip=True), _qw(_c(0xF9, "cof_r2_c4"), 2, hflip=True), _qw(_c(0xF9, "cof_r3_c5"), 2, hflip=True), _qw(_c(0xF9, "cof_r3_c4"), 2, hflip=True)),
+        0x0FBA: (_qw(_c(0xF9, "cof_r2_c3"), 2, hflip=True), _qw(_c(0xF9, "cof_r2_c2"), 2, hflip=True), _qw(_c(0xF9, "cof_r3_c3"), 2, hflip=True), _qw(_c(0xF9, "cof_r3_c2"), 2, hflip=True)),
+        0x0FBB: (_qw(_c(0xF9, "cof_r2_c1"), 2, hflip=True), _qw(_c(0xF9, "cof_r2_c0"), 2, hflip=True), _qw(_c(0xF9, "cof_r3_c1"), 2, hflip=True), _qw(_c(0xF9, "cof_r3_c0"), 2, hflip=True)),
+        # Row y=19 (Flanking columns + Heavy Angled Cave of Flames Golden-Stone Mine Lintel)
+        0x0FBC: (_qw(_c(0xF9, "cof_r2_c0"), 2), _qw(_c(0xF9, "cof_r2_c1"), 2), _qw(_c(0xF9, "cof_r3_c0"), 2), _qw(_c(0xF9, "cof_r3_c1"), 2)),
+        0x0FBD: (_qw(_c(0xF9, "cof_r4_c2"), 2), _qw(_c(0xF9, "cof_r4_c3"), 2), _qw(_c(0xF9, "cof_r5_c2"), 2), _qw(_c(0xF9, "cof_r5_c3"), 2)),
+        0x0FBE: (_qw(_c(0xF9, "cof_r4_c4"), 2), _qw(_c(0xF9, "cof_r4_c4"), 2, hflip=True), _qw(_c(0xF9, "cof_r5_c4"), 2), _qw(_c(0xF9, "cof_r5_c4"), 2, hflip=True)),
+        0x0FBF: (_qw(_c(0xF9, "cof_r4_c4"), 2), _qw(_c(0xF9, "cof_r4_c4"), 2, hflip=True), _qw(_c(0xF9, "cof_r5_c4"), 2), _qw(_c(0xF9, "cof_r5_c4"), 2, hflip=True)),
+        T16_COF_R19_C4: (_qw(_c(0xF9, "cof_r4_c3"), 2, hflip=True), _qw(_c(0xF9, "cof_r4_c2"), 2, hflip=True), _qw(_c(0xF9, "cof_r5_c3"), 2, hflip=True), _qw(_c(0xF9, "cof_r5_c2"), 2, hflip=True)),
+        T16_COF_R19_C5: (_qw(_c(0xF9, "cof_r2_c1"), 2, hflip=True), _qw(_c(0xF9, "cof_r2_c0"), 2, hflip=True), _qw(_c(0xF9, "cof_r3_c1"), 2, hflip=True), _qw(_c(0xF9, "cof_r3_c0"), 2, hflip=True)),
+        # Row y=20 (Flanking columns + Smooth Tapered Cave of Flames Portal Jambs + Deep Dark Mine Arch, ALL SOLID!)
+        0x0FC3: (_qw(_c(0xF9, "cof_r2_c0"), 2), _qw(_c(0xF9, "cof_r2_c1"), 2), _qw(_c(0xF9, "cof_r3_c0"), 2), _qw(_c(0xF9, "cof_r3_c1"), 2)),
+        0x0FCC: (_qw(_c(0xF9, "side_r2_c0"), 2), _qw(_c(0xF9, "side_r2_c1"), 2), _qw(_c(0xF9, "side_r2_c0"), 2), _qw(_c(0xF9, "side_r2_c1"), 2)),
+        0x0FCD: (_qw(_c(0xF9, "side_r3_c2"), 2), _qw(_c(0xF9, "side_r3_c2"), 2), _qw(_c(0xF9, "side_r3_c2"), 2), _qw(_c(0xF9, "side_r3_c2"), 2)),
+        0x0FCE: (_qw(_c(0xF9, "side_r3_c2"), 2), _qw(_c(0xF9, "side_r3_c2"), 2), _qw(_c(0xF9, "side_r3_c2"), 2), _qw(_c(0xF9, "side_r3_c2"), 2)),
+        T16_COF_R20_C4: (_qw(_c(0xF9, "side_r2_c1"), 2, hflip=True), _qw(_c(0xF9, "side_r2_c0"), 2, hflip=True), _qw(_c(0xF9, "side_r2_c1"), 2, hflip=True), _qw(_c(0xF9, "side_r2_c0"), 2, hflip=True)),
+        T16_COF_R20_C5: (_qw(_c(0xF9, "cof_r2_c1"), 2, hflip=True), _qw(_c(0xF9, "cof_r2_c0"), 2, hflip=True), _qw(_c(0xF9, "cof_r3_c1"), 2, hflip=True), _qw(_c(0xF9, "cof_r3_c0"), 2, hflip=True)),
+        # Row y=21 (Grounded Stone Column Plinths + Tapered Portal Foot + Walkable Dark Mine Entrance!)
+        0x0FCF: (_qw(_c(0xF9, "cof_r2_c0"), 2), _qw(_c(0xF9, "cof_r2_c1"), 2), _qw(_c(0xF9, "side_r3_c0"), 2), _qw(_c(0xF9, "side_r3_c1"), 2)),
+        0x0FD0: (_qw(_c(0xF9, "side_r2_c0"), 2), _qw(_c(0xF9, "side_r2_c1"), 2), _qw(_c(0xF9, "side_r3_c0"), 2), _qw(_c(0xF9, "side_r3_c1"), 2)),
+        0x0FD1: (_qw(_c(0xF9, "cof_door_walk"), 2), _qw(_c(0xF9, "cof_door_walk"), 2), _qw(_c(0xF9, "cof_door_floor"), 2), _qw(_c(0xF9, "cof_door_floor"), 2)),
+        0x0FD2: (_qw(_c(0xF9, "cof_door_walk"), 2), _qw(_c(0xF9, "cof_door_walk"), 2), _qw(_c(0xF9, "cof_door_floor"), 2), _qw(_c(0xF9, "cof_door_floor"), 2)),
+        0x0FD3: (_qw(_c(0xF9, "side_r2_c1"), 2, hflip=True), _qw(_c(0xF9, "side_r2_c0"), 2, hflip=True), _qw(_c(0xF9, "side_r3_c1"), 2, hflip=True), _qw(_c(0xF9, "side_r3_c0"), 2, hflip=True)),
+        0x0FD4: (_qw(_c(0xF9, "cof_r2_c1"), 2, hflip=True), _qw(_c(0xF9, "cof_r2_c0"), 2, hflip=True), _qw(_c(0xF9, "side_r3_c1"), 2, hflip=True), _qw(_c(0xF9, "side_r3_c0"), 2, hflip=True)),
     }
 
 
@@ -654,8 +802,278 @@ def _build_lava_shore_chars_8x8() -> dict[str, list[str]]:
     }
 
 
+def _build_gf9_chars_from_reference(
+    m1: Image.Image,
+    pal_2R: list[tuple[int, int, int]],
+) -> dict[str, list[str]]:
+    """Extract all 54 Pass 4 Sheet $F9 chars literally from minish_mountains_01.png + sculpted accents.
+
+    Covers:
+      1. 3x2 Cave of Flames Stone-Lintel Side Entrances (c27..c29, rows 14..15)
+      2. 2x2 Craggy Crimson-Cliff Mountain Caves (c21..c23 center 32x32, rows 14..15)
+      3. Grand 6x5 Cave of Flames Sanctuary Mine Portal (c18..c20 cornice & columns + c27..c29 angled lintel + carved Goron/Flame keystone)
+      4. Authentic Soft Volcanic-Ash / Cracked-Earth Wolf Mask Dig Spot (Row 5R, native tt=0x00)
+    """
+    cave_map = {**CRIMSON_2R_MAP, (255, 0, 255): 1, (248, 0, 248): 1, (0, 0, 0): 1}
+    qc = lambda x, y: _quantize_tile8(m1, x, y, pal_2R, cave_map)
+
+    out: dict[str, list[str]] = {}
+
+    # 1. 3x2 Minish Cap Stone-Lintel Side Entrances (minish_mountains_01.png c27..c29, rows 14..15!)
+    #    Magenta portal opening quantizes cleanly to c1 (#211010 deep pitch-black cavern depth!)
+    out["side_r0_c0"] = qc(27 * 16 + 0, 14 * 16 + 0)
+    out["side_r0_c1"] = qc(27 * 16 + 8, 14 * 16 + 0)
+    out["side_r0_c2"] = qc(28 * 16 + 0, 14 * 16 + 0)
+    out["side_r1_c0"] = qc(27 * 16 + 0, 14 * 16 + 8)
+    out["side_r1_c1"] = qc(27 * 16 + 8, 14 * 16 + 8)
+    out["side_r1_c2"] = qc(28 * 16 + 0, 14 * 16 + 8)
+    out["side_r2_c0"] = qc(27 * 16 + 0, 15 * 16 + 0)
+    out["side_r2_c1"] = qc(27 * 16 + 8, 15 * 16 + 0)
+    out["side_r2_c2"] = qc(28 * 16 + 0, 15 * 16 + 0)
+    out["side_r3_c0"] = qc(27 * 16 + 0, 15 * 16 + 8)
+    out["side_r3_c1"] = qc(27 * 16 + 8, 15 * 16 + 8)
+    out["side_r3_c2"] = ["11111111"] * 8  # Deep solid volcanic cavern shadow (tt=0x01)
+
+    # 2. 2x2 Minish Cap Craggy Crimson-Cliff Mountain Caves (minish_mountains_01.png c21..c23 center!)
+    #    Blend the top cliff brow smoothly into crimson Mt. Crenel cliff rock (zero yellow horizontal seam!)
+    crag00 = qc(21 * 16 + 8, 14 * 16 + 0)
+    crag01 = qc(22 * 16 + 0, 14 * 16 + 0)
+    out["crag_r0_c0"] = [r.replace("7", "6").replace("4", "6").replace("3", "6") if i < 4 else r for i, r in enumerate(crag00)]
+    out["crag_r0_c1"] = [r.replace("7", "6").replace("4", "6").replace("3", "6") if i < 4 else r for i, r in enumerate(crag01)]
+    out["crag_r1_c0"] = qc(21 * 16 + 8, 14 * 16 + 8)
+    out["crag_r1_c1"] = qc(22 * 16 + 0, 14 * 16 + 8)
+    out["crag_r2_c0"] = qc(21 * 16 + 8, 15 * 16 + 0)
+    out["crag_r2_c1"] = qc(22 * 16 + 0, 15 * 16 + 0)
+    out["crag_r3_c0"] = qc(21 * 16 + 8, 15 * 16 + 8)
+    out["crag_r3_c1"] = qc(22 * 16 + 0, 15 * 16 + 8)
+
+    # 3. Grand 6x5 Cave of Flames Sanctuary Mine Portal ($B0 0x09 -> $84!)
+    # Row y=17: Massive overhanging golden sandstone capstone cornice (from literal c18..c19!)
+    out["cof_r0_c0"] = qc(18 * 16 + 0, 14 * 16 + 0)
+    out["cof_r0_c1"] = qc(18 * 16 + 8, 14 * 16 + 0)
+    out["cof_r0_c2"] = qc(19 * 16 + 0, 14 * 16 + 0)
+    out["cof_r0_c3"] = qc(19 * 16 + 8, 14 * 16 + 0)
+    # Raised central pediment crown capstone (steps cleanly above cornice with bright sunlit ridge!)
+    out["cof_r0_c4"] = [
+        "66551111",
+        "65147777",
+        "51477777",
+        "14777447",
+        "17744444",
+        "14444344",
+        "14433333",
+        "13332233",
+    ]
+    out["cof_r0_c5"] = [
+        "11111111",
+        "77777777",
+        "77777777",
+        "77744477",
+        "44447744",
+        "44344444",
+        "33333433",
+        "33223322",
+    ]
+    out["cof_r1_c0"] = qc(18 * 16 + 0, 14 * 16 + 8)
+    out["cof_r1_c1"] = qc(18 * 16 + 8, 14 * 16 + 8)
+    out["cof_r1_c2"] = qc(19 * 16 + 0, 14 * 16 + 8)
+    out["cof_r1_c3"] = qc(19 * 16 + 8, 14 * 16 + 8)
+    out["cof_r1_c4"] = [
+        "13322222",
+        "12222221",
+        "11111111",
+        "55555144",
+        "55511474",
+        "51144434",
+        "14443323",
+        "14332221",
+    ]
+    out["cof_r1_c5"] = [
+        "22222222",
+        "22222222",
+        "11111111",
+        "44447774",
+        "47747777",
+        "44344774",
+        "33233443",
+        "22212232",
+    ]
+
+    # Row y=18: Segmented Minish Cap Stone Sanctuary Columns (literal c18!) + Carved Volcanic Flame Frieze!
+    out["cof_r2_c0"] = qc(18 * 16 + 0, 15 * 16 + 0)
+    out["cof_r2_c1"] = qc(18 * 16 + 8, 15 * 16 + 0)
+    out["cof_r3_c0"] = qc(18 * 16 + 0, 15 * 16 + 8)
+    out["cof_r3_c1"] = qc(18 * 16 + 8, 15 * 16 + 8)
+    # Recessed crimson stone frieze panel with beveled sandstone frame & volcanic niche
+    out["cof_r2_c2"] = [
+        "15555555",
+        "15111111",
+        "15155566",
+        "15156664",
+        "15156444",
+        "15156433",
+        "15156332",
+        "15155322",
+    ]
+    out["cof_r2_c3"] = [
+        "55555555",
+        "11111111",
+        "66555551",
+        "46655551",
+        "44655111",
+        "34651551",
+        "33651561",
+        "23551561",
+    ]
+    out["cof_r3_c2"] = [
+        "15155322",
+        "15155221",
+        "15155521",
+        "15156651",
+        "15111111",
+        "15555555",
+        "12222222",
+        "11111111",
+    ]
+    out["cof_r3_c3"] = [
+        "23551561",
+        "22551561",
+        "22551551",
+        "55551111",
+        "11111111",
+        "55555555",
+        "22222222",
+        "11111111",
+    ]
+    # Central Carved Volcanic Flame / Goron Ruby Keystone Relief (left half, mirrored right!)
+    out["cof_r2_c4"] = [
+        "55551111",
+        "11114444",
+        "15514774",
+        "15614744",
+        "15614431",
+        "15614315",
+        "15613156",
+        "15511564",
+    ]
+    out["cof_r2_c5"] = [
+        "11111111",
+        "44447777",
+        "47777747",
+        "44744777",
+        "31447777",
+        "15147744",
+        "56147443",
+        "64134433",
+    ]
+    out["cof_r3_c4"] = [
+        "15511564",
+        "15613156",
+        "15614315",
+        "15614431",
+        "11114744",
+        "55554444",
+        "22221111",
+        "11111111",
+    ]
+    out["cof_r3_c5"] = [
+        "64134433",
+        "56147443",
+        "15147744",
+        "31447777",
+        "44744777",
+        "47777747",
+        "11111111",
+        "11111111",
+    ]
+
+    # Row y=19: Heavy Angled Cave of Flames Stone Lintel (literal c27..c28 in solid slots!)
+    out["cof_r4_c2"] = qc(27 * 16 + 0, 14 * 16 + 0)
+    out["cof_r4_c3"] = qc(27 * 16 + 8, 14 * 16 + 0)
+    out["cof_r4_c4"] = qc(28 * 16 + 0, 14 * 16 + 0)
+    out["cof_r5_c2"] = qc(27 * 16 + 0, 14 * 16 + 8)
+    out["cof_r5_c3"] = qc(27 * 16 + 8, 14 * 16 + 8)
+    out["cof_r5_c4"] = qc(28 * 16 + 0, 14 * 16 + 8)
+
+    # Row y=21: Walkable Pitch-Black Mine Doorway + Subtle Grounded Volcanic Threshold (tt=0x00!)
+    out["cof_door_walk"] = ["11111111"] * 8
+    out["cof_door_floor"] = [
+        "11111111",
+        "11111111",
+        "11111111",
+        "11111111",
+        "11111111",
+        "15111151",
+        "52511525",
+        "23255232",
+    ]
+
+    # 4. Wolf Mask Soft-Ash / Cracked-Earth Dig Spot (Row 5R: 3=sunlit sand, 4=sand, 2=ochre, 1=shadow, 7=dark fissure!)
+    #    Matches $9C1 warm sandstone ground seamlessly while showing an unmistakable subtle cracked-ash dig X!
+    out["wolf_dig_tl"] = [
+        "44445444",
+        "44544445",
+        "45422124",
+        "44217712",
+        "42172271",
+        "52721127",
+        "42127112",
+        "42117721",
+    ]
+    out["wolf_dig_bl"] = [
+        "42117721",
+        "42127112",
+        "45272127",
+        "44217271",
+        "44521712",
+        "44442124",
+        "45444454",
+        "44445444",
+    ]
+    return out
+
+
+def write_gf9_and_update_spec(gf9_chars: dict[str, list[str]]) -> dict[str, Any]:
+    """Rewrite Data/graphics/power_shrine/gF9.txt preserving the 6 bridge/track chars byte-identically,
+    and update Data/graphics/source_sprite_sheets.json for OOSG worlds [0, 2] + new decoded_sha256.
+    """
+    orig_lines = GF9_TXT_PATH.read_text(encoding="utf-8").splitlines()
+    assert len(orig_lines) == 32 and all(len(ln) == 128 for ln in orig_lines), "Invalid gF9.txt dimensions"
+    grid = [[0 if ch == "." else int(ch) for ch in ln] for ln in orig_lines]
+
+    # Sanity-check we never overwrite any of the 6 preserved bridge/track chars!
+    for cname, (loc, _tt) in GF9_CHAR_SLOTS.items():
+        if loc in GF9_PRESERVED_CHARS:
+            raise RuntimeError(f"GF9 slot {cname} collides with preserved bridge/track char 0x{loc:02X}")
+        _stamp_8x8(grid, loc, gf9_chars[cname])
+
+    out_lines = ["".join("." if v == 0 else str(v) for v in row) for row in grid]
+    GF9_TXT_PATH.write_text("\n".join(out_lines) + "\n", encoding="utf-8")
+
+    raw_bytes = sheet_codec.grid_to_sheet(grid)
+    decoded_sha = hashlib.sha256(raw_bytes).hexdigest()
+
+    spec = json.loads(SOURCE_SHEETS_JSON.read_text(encoding="utf-8"))
+    found = False
+    for entry in spec.get("sheets", []):
+        if str(entry.get("global_sheet", "")).upper() in ("0XF9", "F9"):
+            entry["decoded_sha256"] = decoded_sha
+            entry["worlds"] = [0, 2]
+            entry["why"] = (
+                "Mt. Crenel & Volcanic Caldera unified Slot-3 sheet ($36-$3F LW world 0 + $B0-$B9 SW world 2): "
+                "Minish Cap Cave of Flames 6x5 sanctuary portal, 3x2 stone-lintel side portals, "
+                "2x2 craggy crimson-cliff mountain caves, Wolf Mask soft-ash dig spot, and preserved bridges."
+            )
+            found = True
+            break
+    if not found:
+        raise RuntimeError("Missing 0xF9 entry in Data/graphics/source_sprite_sheets.json")
+    SOURCE_SHEETS_JSON.write_text(json.dumps(spec, indent=2) + "\n", encoding="utf-8")
+    return {"gF9_decoded_sha256": decoded_sha, "gF9_chars_written": len(GF9_CHAR_SLOTS), "worlds": [0, 2]}
+
+
 def extract_chars_from_reference(rom_bytes: bytes) -> dict[str, dict[str, list[str]]]:
-    """Extract all 43 deterministic 8x8 3BPP tiles literally from minish_mountains_01.png + specs."""
+    """Extract all deterministic Pass 4 8x8 3BPP tiles literally from minish_mountains_01.png + specs."""
     m1_path = MC_REF_DIR / "minish_mountains_01.png"
     if not m1_path.is_file():
         raise FileNotFoundError(f"Minish Cap reference missing: {m1_path}")
@@ -734,12 +1152,14 @@ def extract_chars_from_reference(rom_bytes: bytes) -> dict[str, dict[str, list[s
     }
 
     sh96 = _build_lava_shore_chars_8x8()
+    shf9 = _build_gf9_chars_from_reference(m1, pal_2R)
 
     return {
         "0x31": sh31,
         "0x32": sh32,
         "0x3C": sh3c,
         "0x96": sh96,
+        "0xF9": shf9,
     }
 
 
@@ -819,6 +1239,12 @@ def patch_mt_crenel_art(
                 raise RuntimeError(
                     f"Sheet ${sh_id:02X}[{loc:02X}] ({cname}) tt=0x{actual_tt:02X} != expected 0x{exp_tt:02X}"
                 )
+    for cname, (loc, exp_tt) in GF9_CHAR_SLOTS.items():
+        actual_tt = rom[pc_tt + SHEET_BASE_CHAR[0xF9] + loc]
+        if actual_tt != exp_tt:
+            raise RuntimeError(
+                f"Sheet $F9[{loc:02X}] ({cname}) tt=0x{actual_tt:02X} != expected 0x{exp_tt:02X}"
+            )
 
     # 3. Stamp 8x8 chars, LZ2 compress, verify round-trip, and pack into Bank $5C
     cursor = PACK_PC_START
@@ -890,10 +1316,14 @@ def patch_mt_crenel_art(
     ])
 
     # 5d. Bind LW $36/$37/$3E/$3F across legacy + ZSv3 + Rev 5 tables (Graveyard pattern!)
+    #     AND bind Slot 3 = 0xF9 (OOSG World 0) so LW $36-$3F share Cave of Flames / Craggy Cave / Wolf Dig Sheet $F9!
+    rev5_gfx_pc = lnl.pc(entries_map[6][0])
     rev5_bg_pc = lnl.pc(entries_map[1][0])
     rev5_mp_pc = lnl.pc(entries_map[2][0])
     rev5_ap_pc = lnl.pc(entries_map[31][0])
     for area in LW_MT_CRENEL_AREAS:
+        rom[sic.PC_ZS_TILE_GFX_ARR + area * 8 + 3] = 0xF9
+        rom[rev5_gfx_pc + area * 8 + 3] = 0xF9
         struct.pack_into("<H", rom, sic.PC_ZS_CUSTOM_BG_PAL + area * 2, MT_CRENEL_CUSTOM_BG_WORD)
         struct.pack_into("<H", rom, rev5_bg_pc + area * 2, MT_CRENEL_CUSTOM_BG_WORD)
         rom[sic.PC_ZS_MAIN_PAL_ARR + area] = MT_CRENEL_MAIN_PAL_ID
@@ -964,12 +1394,19 @@ def render_tile16_audit_board(rom_bytes: bytes, chars_by_sheet: dict[int, dict[s
     pal_15 = sic.decode_overworld_palette_128(bytes(rom), 0x15)
 
     char_px: dict[int, list[list[int]]] = {}
-    for sh_id, base in SHEET_BASE_CHAR.items():
+    for sh_id in (0x31, 0x32, 0x3C, 0x96):
+        base = SHEET_BASE_CHAR[sh_id]
         raw, _ = sheet_table.decomp(bytes(rom), sheet_table.ptr(bytes(rom), sh_id))
         g = sheet_codec.sheet_to_grid(raw)
         for c in range(0x40):
             col, row = c & 15, c >> 4
             char_px[base + c] = [g[row * 8 + dy][col * 8 : col * 8 + 8] for dy in range(8)]
+    if GF9_TXT_PATH.is_file():
+        f9_lines = GF9_TXT_PATH.read_text(encoding="utf-8").splitlines()
+        g_f9 = [[0 if ch == "." else int(ch) for ch in ln] for ln in f9_lines]
+        for c in range(0x40):
+            col, row = c & 15, c >> 4
+            char_px[SHEET_BASE_CHAR[0xF9] + c] = [g_f9[row * 8 + dy][col * 8 : col * 8 + 8] for dy in range(8)]
 
     t16_defs = build_tile16_definitions()
     t16_defs[0x0F80] = tuple(struct.unpack_from("<4H", rom, sic.PC_MAP16_EXPANDED + 0x0F80 * 8))
@@ -1058,13 +1495,69 @@ def render_tile16_audit_board(rom_bytes: bytes, chars_by_sheet: dict[int, dict[s
     out_path.parent.mkdir(parents=True, exist_ok=True)
     canvas.save(out_path)
 
+    # Also emit Pass 4 Portals / Crimson Caves / Wolf Dig 4x Audit Board alongside out_path!
+    p4_path = out_path.with_name("audit_p4_portals_4x.png")
+    p4 = Image.new("RGB", (1260, 560), (18, 20, 26))
+    dp = ImageDraw.Draw(p4)
+    dp.text((14, 10), "PASS 4 SHEET $F9 AUDIT (4x) - CAVE OF FLAMES 6x5 PORTAL, 3x2 SIDE MINE ENTRANCE, 2x2 CRAGGY CRIMSON CAVE & WOLF DIG SPOT", fill=(255, 224, 128))
+
+    # A. 6x5 Grand Cave of Flames Portal + 4-wide Crenel Steps underneath (4x = 384x384!)
+    dp.text((14, 38), "A. $B0 0x09 Cave of Flames 6x5 Portal + Crenel Steps (4x)", fill=(140, 245, 160))
+    for gy, row_tids in enumerate(COF_PORTAL_GRID_6X5):
+        for gx, tid in enumerate(row_tids):
+            p4.paste(render_t16(tid, pal_b0).resize((64, 64), Image.NEAREST), (14 + gx * 64, 62 + gy * 64))
+    step_row = (T16_MC_CLIFF_TOP, T16_MC_STEP_L, T16_MC_STEP_M, T16_MC_STEP_M, T16_MC_STEP_R, T16_MC_CLIFF_TOP)
+    for gx, tid in enumerate(step_row):
+        p4.paste(render_t16(tid, pal_b0).resize((64, 64), Image.NEAREST), (14 + gx * 64, 62 + 5 * 64))
+
+    # B. 3x2 Stone-Lintel Side Mine Entrance (0xFF3..0xFF8) surrounded by Mt. Crenel Crimson Cliffs!
+    dp.text((430, 38), "B. 3x2 Stone-Lintel Side Portal (0xFF3..0xFF8, 4x)", fill=(140, 245, 160))
+    side_ctx = [
+        [T16_MC_CLIFF_NW,    T16_MC_CLIFF_TOP, T16_MC_CLIFF_TOP, T16_MC_CLIFF_TOP, T16_MC_CLIFF_NE],
+        [T16_MC_CLIFF_SIDEW, 0x0FF3,           0x0FF4,           0x0FF5,           T16_MC_CLIFF_SIDEE],
+        [T16_MC_CLIFF_SW,    0x0FF6,           0x0FF7,           0x0FF8,           T16_MC_CLIFF_SE],
+    ]
+    for gy, r in enumerate(side_ctx):
+        for gx, tid in enumerate(r):
+            p4.paste(render_t16(tid, pal_b0).resize((64, 64), Image.NEAREST), (430 + gx * 64, 62 + gy * 64))
+
+    # C. 2x2 Craggy Crimson-Cliff Mountain Cave (0x0EDE..0x0EE1) surrounded by Mt. Crenel Crimson Cliffs!
+    dp.text((780, 38), "C. 2x2 Craggy Crimson Cave ($36 0x1B/0x5E, 4x)", fill=(140, 245, 160))
+    crag_ctx = [
+        [T16_MC_CLIFF_NW,    T16_MC_CLIFF_TOP,    T16_MC_CLIFF_TOP,    T16_MC_CLIFF_NE],
+        [T16_MC_CLIFF_SIDEW, T16_MC_CRAG_CAVE_TL, T16_MC_CRAG_CAVE_TR, T16_MC_CLIFF_SIDEE],
+        [T16_MC_CLIFF_SW,    T16_MC_CRAG_CAVE_BL, T16_MC_CRAG_CAVE_BR, T16_MC_CLIFF_SE],
+    ]
+    for gy, r in enumerate(crag_ctx):
+        for gx, tid in enumerate(r):
+            p4.paste(render_t16(tid, pal_b0).resize((64, 64), Image.NEAREST), (780 + gx * 64, 62 + gy * 64))
+
+    # D. Wolf Mask Soft-Ash Dig Spot (0x0EDD) surrounded by pebbled sandstone (0x0EC5) + Literal Donors!
+    dp.text((430, 290), "D. Wolf Mask Soft-Ash Dig Spot (0x0EDD, 4x)", fill=(255, 200, 120))
+    dig_ctx = [
+        [T16_MC_SAND_PEB, T16_MC_SAND_PEB,   T16_MC_SAND_PEB],
+        [T16_MC_SAND_PEB, T16_WOLF_DIG_SPOT, T16_MC_SAND_PEB],
+        [T16_MC_SAND_PEB, T16_MC_SAND_PEB,   T16_MC_SAND_PEB],
+    ]
+    for gy, r in enumerate(dig_ctx):
+        for gx, tid in enumerate(r):
+            p4.paste(render_t16(tid, pal_b0).resize((64, 64), Image.NEAREST), (430 + gx * 64, 316 + gy * 64))
+
+    if m1_path.is_file():
+        dp.text((660, 290), "E. Literal MC Donors (c18..20, c21..23, c27..29 @ 3x)", fill=(190, 225, 250))
+        m1_rgb = Image.open(m1_path).convert("RGB")
+        dp_c = m1_rgb.crop((18 * 16, 14 * 16, 30 * 16, 16 * 16)).resize((12 * 16 * 3, 2 * 16 * 3), Image.NEAREST)
+        p4.paste(dp_c, (660, 316))
+
+    p4.save(p4_path)
+
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Build & verify Mt. Crenel 3BPP overworld art & biome palette pack.")
     ap.add_argument("--rom", type=Path, help="Read-only base ROM (needed for --rebuild-from-ref or --audit-png).")
-    ap.add_argument("--rebuild-from-ref", action="store_true", help="Regenerate Data/graphics/overworld/mt_crenel/mt_crenel_ow_chars.json from Minish Cap ref PNGs.")
-    ap.add_argument("--check", action="store_true", help="Verify canonical JSON structure and integrity.")
-    ap.add_argument("--audit-png", type=Path, help="Write 4x visual audit contact sheet to this path.")
+    ap.add_argument("--rebuild-from-ref", action="store_true", help="Regenerate Data/graphics/overworld/mt_crenel/mt_crenel_ow_chars.json, gF9.txt & source_sprite_sheets.json.")
+    ap.add_argument("--check", action="store_true", help="Verify canonical JSON & Sheet $F9 structure and integrity.")
+    ap.add_argument("--audit-png", type=Path, help="Write 4x visual audit contact sheets to this path.")
     args = ap.parse_args()
 
     if args.rebuild_from_ref:
@@ -1072,8 +1565,9 @@ def main() -> int:
             raise SystemExit("--rom is required for --rebuild-from-ref")
         rom_bytes = args.rom.read_bytes()
         extracted = extract_chars_from_reference(rom_bytes)
+        gf9_meta = write_gf9_and_update_spec(extracted["0xF9"])
         payload = {
-            "version": 3,
+            "version": 4,
             "pack_window_pc": f"0x{PACK_PC_START:06X}..0x{PACK_PC_END:06X}",
             "main_pal_id": MT_CRENEL_MAIN_PAL_ID,
             "aux1_pal_id": MT_CRENEL_AUX1_PAL_ID,
@@ -1082,11 +1576,12 @@ def main() -> int:
             "main_pal_8_words": [f"0x{w:04X}" for w in MT_CRENEL_MAIN_PAL_8_WORDS],
             "aux_pal_3_words": [f"0x{w:04X}" for w in MT_CRENEL_AUX_PAL_3_WORDS],
             "polished_7l_words": [f"0x{w:04X}" for w in POLISHED_7L_WORDS],
+            "gF9": gf9_meta,
             "sheets": extracted,
         }
         CANONICAL_DATA_DIR.mkdir(parents=True, exist_ok=True)
         CANONICAL_CHARS_JSON.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-        print(f"[ok] Wrote Pass 3 canonical 3BPP char & palette specs ({sum(len(v) for v in extracted.values())} chars): {CANONICAL_CHARS_JSON}")
+        print(f"[ok] Wrote Pass 4 canonical 3BPP char & palette specs ({sum(len(v) for v in extracted.values())} chars) + gF9.txt ({gf9_meta['gF9_decoded_sha256'][:16]}): {CANONICAL_CHARS_JSON}")
 
     chars = load_canonical_chars()
     total = 0
@@ -1096,14 +1591,19 @@ def main() -> int:
             rows = chars[sh_id][cname]
             assert len(rows) == 8 and all(len(r) == 8 and all(c in "01234567" for c in r) for r in rows), f"Invalid 8x8 grid {sh_id:02X}:{cname}"
             total += 1
+    assert 0xF9 in chars, "Missing sheet 0xF9"
+    for cname in GF9_CHAR_SLOTS:
+        rows = chars[0xF9][cname]
+        assert len(rows) == 8 and all(len(r) == 8 and all(c in "01234567" for c in r) for r in rows), f"Invalid 8x8 grid F9:{cname}"
+        total += 1
     if args.check:
-        print(f"[ok] Verified {total} deterministic Pass 3 3BPP 8x8 tiles, {len(build_tile16_definitions())} Tile16 defs & MainPal 8 / AuxPal 32 ($20).")
+        print(f"[ok] Verified {total} deterministic Pass 4 3BPP 8x8 tiles (incl. 54 Sheet $F9 portal/cave/dig chars), {len(build_tile16_definitions())} Tile16 defs & MainPal 8 / AuxPal 32 ($20).")
 
     if args.audit_png:
         if args.rom is None:
             raise SystemExit("--rom is required for --audit-png")
         render_tile16_audit_board(args.rom.read_bytes(), chars, args.audit_png)
-        print(f"[ok] Wrote Pass 3 4x Tile16 & Literal MC Vine audit board: {args.audit_png}")
+        print(f"[ok] Wrote Pass 4 4x audit boards: {args.audit_png} + audit_p4_portals_4x.png")
 
     return 0
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Unit tests for Mt. Crenel 3BPP art pack & Goron Overworld Pass 3 staging."""
+"""Unit tests for Mt. Crenel 3BPP art pack & Goron Overworld Pass 4 staging."""
 from __future__ import annotations
 
+import json
 from pathlib import Path
 import struct
 import sys
@@ -97,6 +98,29 @@ class TestGoronCrenelOverworldStaging(unittest.TestCase):
                 total += 1
         self.assertEqual(total, 43)
 
+        # Pass 4 Sheet $F9: 54 deterministic 3BPP chars (total 97!), never colliding with 6 preserved bridge chars!
+        self.assertIn(0xF9, chars)
+        f9_total = 0
+        f9_slots_used: set[int] = set()
+        for cname, (slot, _tt) in mc_art.GF9_CHAR_SLOTS.items():
+            rows = chars[0xF9][cname]
+            self.assertEqual(len(rows), 8)
+            for r in rows:
+                self.assertEqual(len(r), 8)
+                self.assertTrue(all(ch in "01234567" for ch in r))
+            self.assertNotIn(slot, mc_art.GF9_PRESERVED_CHARS)
+            f9_slots_used.add(slot)
+            f9_total += 1
+        self.assertEqual(f9_total, 54)
+        self.assertEqual(len(f9_slots_used), 54)
+        self.assertEqual(total + f9_total, 97)
+
+        # source_sprite_sheets.json binds Sheet $F9 across BOTH Worlds 0 (LW) and 2 (SW)!
+        spec = json.loads(mc_art.SOURCE_SHEETS_JSON.read_text(encoding="utf-8"))
+        f9_entries = [e for e in spec["sheets"] if e.get("global_sheet", "").upper() == "0XF9"]
+        self.assertEqual(len(f9_entries), 1)
+        self.assertEqual(f9_entries[0]["worlds"], [0, 2])
+
         # Pack window strictly inside ASM-unowned Bank $5C mid-window, avoiding Deku $2B & Banks $62/$63
         self.assertEqual(mc_art.PACK_PC_START, 0x2E4000)
         self.assertEqual(mc_art.PACK_PC_END, 0x2E7000)
@@ -115,10 +139,18 @@ class TestGoronCrenelOverworldStaging(unittest.TestCase):
         # Row 6L (MainPal 8) and Row 4R (AuxPal 32) RGB-identical for seamless 2-char asymmetric MC vines!
         self.assertEqual(mc_art.MT_CRENEL_MAIN_PAL_8_WORDS[28:35], mc_art.MT_CRENEL_AUX_PAL_3_WORDS[14:21])
 
-        # Literal 1:1 Minish Cap Asymmetric Vines: Top A (grass, Sheet $3C p6), Top B (bare rock, Sheet $31 p4),
-        # Mid S-curve ($3C[1A] p6 + $32[2A] p4), Grounded Base ($3C[0A] + $31[3F] with root contact at y=7!)
+        # Pass 4 builds 78 deterministic Tile16 defs (37 Pass 2/3 + 41 Pass 4 Cave of Flames / Craggy Caves / Wolf Dig!)
         defs = mc_art.build_tile16_definitions()
-        self.assertEqual(len(defs), 37)
+        self.assertEqual(len(defs), 78)
+        # Cave of Flames 6x5 portal grid + 3x2 side portals + 2x2 craggy caves + Wolf Dig spot all present!
+        for row in mc_art.COF_PORTAL_GRID_6X5:
+            for tid in row:
+                self.assertIn(tid, defs)
+        for tid in (0x0FF3, 0x0FF4, 0x0FF5, 0x0FF6, 0x0FF7, 0x0FF8,
+                    mc_art.T16_MC_CRAG_CAVE_TL, mc_art.T16_MC_CRAG_CAVE_TR,
+                    mc_art.T16_MC_CRAG_CAVE_BL, mc_art.T16_MC_CRAG_CAVE_BR,
+                    mc_art.T16_WOLF_DIG_SPOT):
+            self.assertIn(tid, defs)
         top_grass = defs[mc_art.T16_VINE_TOP_GRASS]
         top_rock = defs[mc_art.T16_VINE_TOP_ROCK]
         mid_vine = defs[mc_art.T16_VINE_MID]
@@ -142,6 +174,22 @@ class TestGoronCrenelOverworldStaging(unittest.TestCase):
         # No collision with @deku-village-npcs Tile16 range (0x9D9..0x9DE)
         self.assertEqual(set(defs.keys()) & set(range(0x9D9, 0x9DF)), set())
 
+    def test_wolf_dig_asm_table_matches_staged_spots(self) -> None:
+        wolf_asm = (REPO / "Masks/wolf_mask.asm").read_text(encoding="utf-8")
+        # Hook at $1B:BDEF admitting Tile16 $0EDD without touching Bank $2B or Core/sram.asm!
+        self.assertIn("org $1BBDEF", wolf_asm)
+        self.assertIn("JML WolfDig_CheckCustomTile", wolf_asm)
+        self.assertIn("!WolfDig_CustomTile16   = $0EDD", wolf_asm)
+        self.assertIn("CMP.w #!WolfDig_CustomTile16", wolf_asm)
+        self.assertIn("WolfDig_CacheTable:", wolf_asm)
+        self.assertEqual(len(st.WOLF_DIG_SPOTS), 4)
+        # Verify every Pass 4 Wolf Dig spot in WOLF_DIG_SPOTS matches its exact ASM table row (pixel coords gx*16, gy*16)!
+        for wd in st.WOLF_DIG_SPOTS:
+            x_px = wd["gx"] * 16
+            y_px = wd["gy"] * 16
+            self.assertIn(f"db ${wd['parent']:02X} : dw ${x_px:04X}, ${y_px:04X}", wolf_asm)
+            self.assertIn(f"${wd['item']:02X}", wolf_asm)
+
     def test_plan_edits_against_private_copy_if_present(self) -> None:
         base = Path(
             "/Users/scawful/src/hobby/oracle-of-secrets-scratch/"
@@ -155,29 +203,33 @@ class TestGoronCrenelOverworldStaging(unittest.TestCase):
             self.assertGreater(plan["sw_tile_edits"], 800)
             self.assertGreater(plan["lw_tile_edits"], 1500)
             b0 = plan["new_b0_grid"]
-            # Zero vanilla wooden ladders left on SW $B0/$B1/$B8/$B9
+            # Zero vanilla wooden ladders or brown caves left on SW $B0/$B1/$B8/$B9
             wood_b0 = sum(1 for r in b0 for t in r if t in st.VANILLA_WOOD_LADDERS)
             self.assertEqual(wood_b0, 0)
-            # Contains real Mt. Crenel terracotta cliffs, faceted steps, V2 vines, dotted climb wall & sunken lava
+            brown_b0 = sum(1 for r in b0 for t in r if t in st.VANILLA_BROWN_CAVES)
+            self.assertEqual(brown_b0, 0)
+            # Contains real Mt. Crenel terracotta cliffs, faceted steps, V2 vines, dotted climb wall,
+            # sunken lava, Cave of Flames 6x5 portal & Wolf Dig soft-ash spot!
             flat_b0 = {t for r in b0 for t in r}
             for must_have in (
                 mc_art.T16_MC_CLIFF_TOP, mc_art.T16_MC_CLIFF_FACE, mc_art.T16_MC_STEP_L,
                 mc_art.T16_VINE_TOP_ROCK, mc_art.T16_VINE_MID, mc_art.T16_VINE_BASE,
                 mc_art.T16_MC_CLIMB_MID, mc_art.T16_LAVA_N, mc_art.T16_LAVA_S,
                 mc_art.T16_LAVA_W, mc_art.T16_LAVA_E,
+                mc_art.T16_COF_R19_C4, mc_art.T16_WOLF_DIG_SPOT,
             ):
                 self.assertIn(must_have, flat_b0)
             # Deku pass on $B1 y=0 lx=12..15 (gx=44..47) preserved as 0x9C1
             for gx in range(44, 48):
                 self.assertEqual(b0[0][gx], 0x9C1)
 
-    def test_staged_and_compiled_p3_roms_bit_identity_if_present(self) -> None:
+    def test_staged_and_compiled_p4_roms_bit_identity_if_present(self) -> None:
         scratch = Path("/Users/scawful/src/hobby/oracle-of-secrets-scratch/super-swarm-20261122/goron-overworld")
         base_p = scratch / "base_7338991e.sfc"
-        s_v1 = scratch / "staged_p3/staged_goron_crenel_v1.sfc"
-        c_v1 = scratch / "compiled_p3/compiled_v1.sfc"
+        s_v1 = scratch / "staged_p4/staged_goron_crenel_v1.sfc"
+        c_v1 = scratch / "compiled_p4/compiled_v1.sfc"
         if not (base_p.is_file() and s_v1.is_file() and c_v1.is_file()):
-            self.skipTest("Pass 3 staged/compiled scratch ROMs not present")
+            self.skipTest("Pass 4 staged/compiled scratch ROMs not present")
 
         bb, sb, cb = base_p.read_bytes(), s_v1.read_bytes(), c_v1.read_bytes()
         # RETRO I: Bank $62, Bank $63 & Bank $5C Deku tail 0 B diff in staged ROM
@@ -191,7 +243,7 @@ class TestGoronCrenelOverworldStaging(unittest.TestCase):
         self.assertEqual(cb[sic.PC_PAL_GROUP + 0x0C * 4 : sic.PC_PAL_GROUP + 0x0D * 4], bb[sic.PC_PAL_GROUP + 0x0C * 4 : sic.PC_PAL_GROUP + 0x0D * 4])
 
         # Compiled Rev 5 100% bit-identity for Bank $5C pack window, Sheets $31/$32/$3C/$96,
-        # MainPal 8 (0x22F48C), AuxPal 32 (0x22FAF8), AreaPal 0x03, LW $36-$3F bindings, MosaicTable & Row 7L!
+        # MainPal 8 (0x22F48C), AuxPal 32 (0x22FAF8), AreaPal 0x03, LW $36-$3F Slot 3=$F9, MosaicTable & Row 7L!
         self.assertEqual(sb[mc_art.PACK_PC_START:mc_art.PACK_PC_END], cb[mc_art.PACK_PC_START:mc_art.PACK_PC_END])
         mp8_pc = mc_art.PC_EXT_MAIN_PAL + (mc_art.MT_CRENEL_MAIN_PAL_ID - 6) * 70
         aux32_pc = mc_art.PC_EXT_AUX_PAL + (mc_art.MT_CRENEL_AUX1_PAL_ID - 20) * 42
@@ -206,6 +258,18 @@ class TestGoronCrenelOverworldStaging(unittest.TestCase):
             self.assertTrue(mc_art.PACK_PC_START <= sheet_table.pc(ps) < mc_art.PACK_PC_END)
             self.assertEqual(sheet_table.decomp(sb, ps)[0], sheet_table.decomp(cb, pc)[0])
 
+        # Pass 4 OOSG v1 header ($0F:FED0 = PC 0x07FED0) + planar tables ($5D:FC00 = PC 0x2EFC00)
+        # bind Sheet $F9 (index 0x1A) across BOTH World 0 (+0x00) & World 2 (+0x40) in Bank $C7!
+        self.assertEqual(cb[0x07FED0:0x07FED4], b"OOSG")
+        f9_w0 = (cb[0x2EFC1A] << 16) | (cb[0x2EFC9A] << 8) | cb[0x2EFD1A]
+        f9_w2 = (cb[0x2EFC5A] << 16) | (cb[0x2EFCDA] << 8) | cb[0x2EFD5A]
+        self.assertEqual(f9_w0, f9_w2)
+        self.assertEqual((f9_w0 >> 16) & 0x7F, 0x47)  # Bank $C7 ($47)
+
+        # Pass 4 Wolf Dig $1B:BDEF hook compiled into Bank $38 (JML $38:xxxx or $B8:xxxx)
+        self.assertEqual(cb[0x0DBDEF], 0x5C)  # JML opcode
+        self.assertEqual(cb[0x0DBDF2] & 0x7F, 0x38)
+
         # Row 7L + unified MainPal 8 / AuxPal 32 sync applies ONLY to $B0/$B1/$B8/$B9 in entries[411]
         _, _, eb = lnl.read_native_directory(bb, experimental_page_tile16=True)
         _, _, ec = lnl.read_native_directory(cb, experimental_page_tile16=True)
@@ -217,6 +281,12 @@ class TestGoronCrenelOverworldStaging(unittest.TestCase):
             pb = lnl.pc(eb[411][0]) + (untouched - 0x80) * 256
             pc = lnl.pc(ec[411][0]) + (untouched - 0x80) * 256
             self.assertEqual(bb[pb : pb + 256], cb[pc : pc + 256])
+
+        # LW $36/$37/$3E/$3F Slot 3 == 0xF9 preserved through Asar!
+        gfx_r5 = lnl.pc(ec[6][0])
+        for area in mc_art.LW_MT_CRENEL_AREAS:
+            self.assertEqual(cb[sic.PC_ZS_TILE_GFX_ARR + area * 8 + 3], 0xF9)
+            self.assertEqual(cb[gfx_r5 + area * 8 + 3], 0xF9)
 
         # Full 14-map boundary MosaicTable preserved through Asar!
         mos_r5 = lnl.pc(ec[3][0])
