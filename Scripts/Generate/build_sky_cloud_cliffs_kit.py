@@ -2066,7 +2066,9 @@ def build_aeranima_sheets_ea_fd_fe(
                 continue
             vram_ch = sl * 64 + loc
             tt = sky_tt[vram_ch]
-            if tt == 0x00:
+            # $16C/$16D are solid ($01) for 0x317 north Sky bridge rails; preserve their
+            # rem_pool upper-crown tail position (past walk_keys=5) so $EA/$FD/$FE stay bit-exact.
+            if tt == 0x00 or vram_ch in (0x16C, 0x16D):
                 free_walk.append((sl, loc, vram_ch))
             elif tt in (0x01, 0x02):
                 free_solid.append((sl, loc, vram_ch))
@@ -2179,6 +2181,10 @@ def build_aeranima_sheets_ea_fd_fe(
             f"Aeranima HI char overflow: walk={len(walk_keys)}/{len(free_walk)}, "
             f"solid={len(solid_keys)}/{len(free_solid)}, upper={len(upper_keys)}/{len(rem_pool)}"
         )
+    # Guardrail: solid bridge-rail chars $16C/$16D must never be assigned to walkable stairs/door.
+    for _, _, vram_ch in free_walk[: len(walk_keys)]:
+        if sky_tt[vram_ch] != 0x00:
+            raise RuntimeError(f"Walkable Aeranima key assigned non-walkable char ${vram_ch:03X} (tt=${sky_tt[vram_ch]:02X})")
 
     alloc_map: dict[tuple[tuple[int, ...], bool], tuple[int, int, int]] = {}
     for keys, pool in ((walk_keys, free_walk), (solid_keys, free_solid), (upper_keys, rem_pool)):
