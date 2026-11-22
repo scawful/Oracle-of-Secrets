@@ -84,6 +84,7 @@ Sprite_Move                    = $30FE60
 Sprite_BounceFromTileCollision = $30FE70
 GetDistance8bit_Long           = $30FE80
 Sprite_FloatTowardPlayer       = $30FE90
+Link_ReceiveItem               = $0799AD
 NewMainSprFunction             = $308000
 NewSprPrepFunction             = $308010
 NewSprRoutinesLong             = $309000
@@ -129,6 +130,9 @@ incsrc "Sprites/Enemies/octorok.asm"
 
 org $328000
 incsrc "Sprites/Bosses/boss_kit.asm"
+
+org $318000
+incsrc "Sprites/NPCs/deku_scrub.asm"
 """
     with tempfile.TemporaryDirectory(prefix="oos-b68-hotfix-asm-") as td:
         tmp = Path(td)
@@ -351,6 +355,86 @@ class TestB68HotfixRoutines(unittest.TestCase):
         h.put(0x7FF92C + 2, 0xFF)
         run_garnish_dmg(h, 2)
         self.assertEqual(h.get(0x0373), 0x10)
+
+    def test_deku_scrub_prep_peacetime_gate(self):
+        # 1. Part 0 (GameState=0, Crystals=$00) outdoors on OW $2E and OW $2F: despawns cleanly!
+        for area in (0x2E, 0x2F):
+            with self.subTest(case=f"part0_ow_{area:02x}"):
+                h = self.make()
+                h.put(0x001B, 0x00)
+                h.put(0x008A, area)
+                h.put(0x7EF3C5, 0x00)  # GameState = 0
+                h.put(0x7EF37A, 0x00)  # Crystals = 0
+                h.put(0x0DD0 + 2, 0x09)
+                h.put(0x0E30 + 2, 0x00)
+                h.call_jsl("Sprite_DekuScrub_Prep", x=2)
+                self.assertEqual(h.get(0x0DD0 + 2), 0x00, f"OW ${area:02X} Part 0 must despawn peacetime scrub")
+
+        # 2. Pre-D2 (GameState=2, Crystals=$00) outdoors on OW $2E and OW $2F: despawns cleanly!
+        for area in (0x2E, 0x2F):
+            with self.subTest(case=f"pred2_ow_{area:02x}"):
+                h = self.make()
+                h.put(0x001B, 0x00)
+                h.put(0x008A, area)
+                h.put(0x7EF3C5, 0x02)  # GameState = 2
+                h.put(0x7EF37A, 0x0F)  # Tail Palace bit $10 NOT set
+                h.put(0x0DD0 + 2, 0x09)
+                h.put(0x0E30 + 2, 0x00)
+                h.call_jsl("Sprite_DekuScrub_Prep", x=2)
+                self.assertEqual(h.get(0x0DD0 + 2), 0x00, f"OW ${area:02X} pre-D2 must despawn peacetime scrub")
+
+        # 3. Post-D2 (GameState=2, Crystals=$10) outdoors on OW $2E: Butler alive Act 7 Frame 3
+        h = self.make()
+        h.put(0x001B, 0x00)
+        h.put(0x008A, 0x2E)
+        h.put(0x7EF3C5, 0x02)
+        h.put(0x7EF37A, 0x10)
+        h.put(0x0DD0 + 2, 0x09)
+        h.put(0x0E30 + 2, 0x00)
+        h.call_jsl("Sprite_DekuScrub_Prep", x=2)
+        self.assertEqual(h.get(0x0DD0 + 2), 0x09)
+        self.assertEqual(h.get(0x0D80 + 2), 0x07)
+        self.assertEqual(h.get(0x0D90 + 2), 0x03)
+
+        # 4. Post-D2 (GameState=2, Crystals=$10) outdoors on OW $2F: Princess alive Act 8 Frame 4
+        h = self.make()
+        h.put(0x001B, 0x00)
+        h.put(0x008A, 0x2F)
+        h.put(0x7EF3C5, 0x02)
+        h.put(0x7EF37A, 0x10)
+        h.put(0x0DD0 + 3, 0x09)
+        h.put(0x0E30 + 3, 0x00)
+        h.call_jsl("Sprite_DekuScrub_Prep", x=3)
+        self.assertEqual(h.get(0x0DD0 + 3), 0x09)
+        self.assertEqual(h.get(0x0D80 + 3), 0x08)
+        self.assertEqual(h.get(0x0D90 + 3), 0x04)
+
+        # 5. Indoor ($1B=1) with AreaIndex=$2E, Subtype=1, Crystals=$00 -> Tail Palace Butler Act 5 alive!
+        h = self.make()
+        h.put(0x001B, 0x01)
+        h.put(0x008A, 0x2E)
+        h.put(0x7EF3C5, 0x02)
+        h.put(0x7EF37A, 0x00)
+        h.put(0x0DD0 + 1, 0x09)
+        h.put(0x0E30 + 1, 0x01)
+        h.call_jsl("Sprite_DekuScrub_Prep", x=1)
+        self.assertEqual(h.get(0x0DD0 + 1), 0x09)
+        self.assertEqual(h.get(0x0D80 + 1), 0x05)
+        self.assertEqual(h.get(0x0D90 + 1), 0x03)
+
+        # 6. Outdoor OW $2D (Tail Pond), Subtype=0, $7EF301=0 -> Withering Scrub Act 0 alive!
+        h = self.make()
+        h.put(0x001B, 0x00)
+        h.put(0x008A, 0x2D)
+        h.put(0x7EF3C5, 0x02)
+        h.put(0x7EF37A, 0x00)
+        h.put(0x7EF301, 0x00)
+        h.put(0x0DD0 + 0, 0x09)
+        h.put(0x0E30 + 0, 0x00)
+        h.put(0x0D80 + 0, 0x00)
+        h.call_jsl("Sprite_DekuScrub_Prep", x=0)
+        self.assertEqual(h.get(0x0DD0 + 0), 0x09)
+        self.assertEqual(h.get(0x0D80 + 0), 0x00)
 
 
 class TestApplyB681StudyRomFixes(unittest.TestCase):
