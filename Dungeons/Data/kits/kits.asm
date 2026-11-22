@@ -19,6 +19,7 @@
 ;   blocked object 117: not a selector class: the candidate draws other words in rooms 0CE
 ;   blocked object FE7: not a selector class: the candidate draws other words in rooms 0AE
 ; glacia_estate_timber (N8) [routed]: Glacia estate frozen timber (ce525155); glyphs copied into free slot-3 chars of a sheet-0B copy. Re-extracted on base 5d6b461b (origin 837bd18c) so the fancy-exit chars stay vanilla. Native sheet-0B floor glyphs restored; displaced wall glyphs retain their high palette half in static slot-6 cells. Slot-6 animation $1B0-$1BF is preserved. Diagonals 009-014 use the v6 donor (4ea40cdb) five-glyph family in free slot-6 cells 190/191/1A6/1A7/1A8; 1A8 coping retinted 1->5 7->4 6->6 (scawful pick 2026-11-15, no white).
+; hos_timber_a (W6-A) [routed]: Option A: Sacred Warm Timber / Maku Heartwood — Wave 6 Gate-3 preview via WallSel_RemapBg (row $1C, sync $87, Bank $45, zero $DF-$FE sheets consumed).
 ; zora_dark_v10 (N2) [routed]: D4 Zora Temple dark completion-v10 walls (N2). Relocates 4 high-palette Slot-0 tiles (01E/01F/022/032 -> 0C8/0D4/0D5/0D6) into free Slot-3 cells and updates 0C1/0D2 in place. Uses WallSel Row $19 + Palette $1A + WallSel_RemapBg Slot-3 redirect ($08 -> Bank $45 stream) so 0 global $DF-$FE sheet IDs are consumed and Kalyxo Castle (blk=$01) + Zora Chambers ($105) have 0 px bleed.
 
 ; ---- private ids: vanilla spare rows, palette offsets, no room uses them ----
@@ -27,13 +28,14 @@ assert read1($00DDF7) == $08 && read1($00DDF8) == $00 && read1($00DDF9) == $22 &
 assert read1($00DDFB) == $09 && read1($00DDFC) == $00 && read1($00DDFD) == $25 && read1($00DDFE) == $1B, "blockset row $19 is not the vanilla spare row"
 assert read1($00DDFF) == $09 && read1($00DE00) == $00 && read1($00DE01) == $26 && read1($00DE02) == $1B, "blockset row $1A is not the vanilla spare row"
 assert read1($00DE03) == $0A && read1($00DE04) == $00 && read1($00DE05) == $27 && read1($00DE06) == $1D, "blockset row $1B is not the vanilla spare row"
+assert read1($00DE07) == $09 && read1($00DE08) == $00 && read1($00DE09) == $28 && read1($00DE0A) == $1E, "blockset row $1C is not the vanilla spare row"
 assert read2($1BEC65) == $0924, "palette $1A offset moved"
 assert read2($1BEC6D) == $0BF4, "palette $22 offset moved"
 assert read2($1BEC6F) == $0CA8, "palette $24 offset moved"
 assert read2($1BEC71) == $0D5C, "palette $26 offset moved"
 !wsk_r = 0
 while !wsk_r < $128
-  assert read1(($220000|read2($228000+(!wsk_r*2)))+2) < $17 || read1(($220000|read2($228000+(!wsk_r*2)))+2) > $1B, "a room header uses a private kit row"
+  assert read1(($220000|read2($228000+(!wsk_r*2)))+2) < $17 || read1(($220000|read2($228000+(!wsk_r*2)))+2) > $1C, "a room header uses a private kit row"
   assert read1($0ED460+(read1(($220000|read2($228000+(!wsk_r*2)))+1)*4)) != $1A && read1($0ED460+(read1(($220000|read2($228000+(!wsk_r*2)))+1)*4)) != $22 && read1($0ED460+(read1(($220000|read2($228000+(!wsk_r*2)))+1)*4)) != $24 && read1($0ED460+(read1(($220000|read2($228000+(!wsk_r*2)))+1)*4)) != $26, "a room palette set uses a private kit palette"
   !wsk_r #= !wsk_r+1
 endwhile
@@ -219,6 +221,17 @@ org $1BE490 ; @hook module=Dungeons kind=data protected_size=180
 assert pc() == $1BE544, "kit palette must be exactly 90 words"
 pullpc
 
+; ---- kit hos_timber_a -> profile 13 hos_timber_a ----
+assert read1(($220000|read2($228000+$024))+2) == $03, "room $012 header no longer matches kit hos_timber_a"
+assert read1(($220000|read2($228000+$044))+2) == $03, "room $022 header no longer matches kit hos_timber_a"
+assert read1($00E08B) == $61, "kit hos_timber_a slot 0 source is not sheet $61"
+assert read1($00E08D) == $13, "kit hos_timber_a slot 2 source is not sheet $13"
+assert read1($00DDA3) == $07, "kit hos_timber_a slot 3 source is not sheet $07"
+pushpc
+org $00DE07 ; @hook module=Dungeons kind=data protected_size=4
+  db $07, read1($00DDA4), read1($00DDA5), read1($00DDA6)
+pullpc
+
 ; ---- kit zora_dark_v10 -> profile 10 d4_zora_dark ----
 assert read1(($220000|read2($228000+$00C))+2) == $01, "room $006 header no longer matches kit zora_dark_v10"
 assert read1(($220000|read2($228000+$02C))+2) == $01, "room $016 header no longer matches kit zora_dark_v10"
@@ -255,6 +268,12 @@ WallSel_KitSheet_FE:  ; glacia_estate_timber slot 3
   incbin "Dungeons/Data/kits/glacia_estate_timber.slot3.lz2"
 WallSel_KitSheet_F3:  ; glacia_estate_timber slot 6
   incbin "Dungeons/Data/kits/glacia_estate_timber.slot6.lz2"
+WallSel_KitRemap_hos_timber_a_slot0:  ; hos_timber_a slot 0
+  incbin "Dungeons/Data/kits/hos_timber_a.slot0.lz2"
+WallSel_KitRemap_hos_timber_a_slot2:  ; hos_timber_a slot 2
+  incbin "Dungeons/Data/kits/hos_timber_a.slot2.lz2"
+WallSel_KitRemap_hos_timber_a_slot3:  ; hos_timber_a slot 3
+  incbin "Dungeons/Data/kits/hos_timber_a.slot3.lz2"
 WallSel_KitRemap_zora_dark_v10_slot3:  ; zora_dark_v10 slot 3
   incbin "Dungeons/Data/kits/zora_dark_v10.slot3.lz2"
 assert pc() <= $45F000, "kit sheet streams exceeded $458000-$45EFFF"
@@ -360,6 +379,27 @@ WallSel_RemapBg:
 .next_2_0
   RTL
 .next_row_2
+  CMP.b #$1C : BNE .next_row_3
+  CPX.w #$0061 : BNE .next_3_0
+  LDA.b #WallSel_KitRemap_hos_timber_a_slot0&$FF : STA.b $C8
+  LDA.b #(WallSel_KitRemap_hos_timber_a_slot0>>8)&$FF : STA.b $C9
+  LDA.b #(WallSel_KitRemap_hos_timber_a_slot0>>16)&$FF : STA.b $CA
+  RTL
+.next_3_0
+  CPX.w #$0013 : BNE .next_3_1
+  LDA.b #WallSel_KitRemap_hos_timber_a_slot2&$FF : STA.b $C8
+  LDA.b #(WallSel_KitRemap_hos_timber_a_slot2>>8)&$FF : STA.b $C9
+  LDA.b #(WallSel_KitRemap_hos_timber_a_slot2>>16)&$FF : STA.b $CA
+  RTL
+.next_3_1
+  CPX.w #$0007 : BNE .next_3_2
+  LDA.b #WallSel_KitRemap_hos_timber_a_slot3&$FF : STA.b $C8
+  LDA.b #(WallSel_KitRemap_hos_timber_a_slot3>>8)&$FF : STA.b $C9
+  LDA.b #(WallSel_KitRemap_hos_timber_a_slot3>>16)&$FF : STA.b $CA
+  RTL
+.next_3_2
+  RTL
+.next_row_3
   PHX : JSL Oracle_WallSel_GetSyncStyle : PLX
   CMP.b #$86 : BNE .oosg_next_0
   CPX.w #$0001 : BNE .oosg_next_0
@@ -404,6 +444,23 @@ WallSel_ExpandedPal_d8_aether_sandstone:
   dw read2($1BD92C), read2($1BD92E), read2($1BD930), $7EAF, $7FD3, $7FF7
   dw read2($1BD938), read2($1BD93A), read2($1BD93C), read2($1BD93E), read2($1BD940), read2($1BD942)
   dw read2($1BD944), read2($1BD946), read2($1BD948), read2($1BD94A), read2($1BD94C), read2($1BD94E)
+assert read2($1BEC61) == $07BC, "kit hos_timber_a expanded palette source $16 offset moved"
+WallSel_ExpandedPal_hos_timber_a:
+  dw read2($1BDEF0), read2($1BDEF2), read2($1BDEF4), read2($1BDEF6), read2($1BDEF8), read2($1BDEFA)
+  dw read2($1BDEFC), read2($1BDEFE), $0843, $0C87, $110C, $1591
+  dw $1E36, $2AFC, $577F, read2($1BDF0E), read2($1BDF10), read2($1BDF12)
+  dw read2($1BDF14), read2($1BDF16), read2($1BDF18), read2($1BDF1A), read2($1BDF1C), $0C43
+  dw $1486, $1928, $21E9, $2E6C, $3F11, $5777
+  dw read2($1BDF2C), read2($1BDF2E), read2($1BDF30), read2($1BDF32), read2($1BDF34), read2($1BDF36)
+  dw read2($1BDF38), read2($1BDF3A), $0843, $10A6, $1509, $196C
+  dw $2610, $32B5, $4F39, read2($1BDF4A), read2($1BDF4C), read2($1BDF4E)
+  dw read2($1BDF50), read2($1BDF52), read2($1BDF54), read2($1BDF56), read2($1BDF58), $1486
+  dw $1CE8, $256C, $35F0, $4674, $5719, $6FBE
+  dw read2($1BDF68), read2($1BDF6A), read2($1BDF6C), read2($1BDF6E), read2($1BDF70), read2($1BDF72)
+  dw read2($1BDF74), read2($1BDF76), read2($1BDF78), read2($1BDF7A), read2($1BDF7C), read2($1BDF7E)
+  dw read2($1BDF80), read2($1BDF82), read2($1BDF84), read2($1BDF86), read2($1BDF88), read2($1BDF8A)
+  dw read2($1BDF8C), read2($1BDF8E), read2($1BDF90), read2($1BDF92), read2($1BDF94), $0C42
+  dw $1505, $1D88, $2A0C, $3A91, $4F16, $677B
 assert read2($1BEC55) == $0384, "kit zora_dark_v10 expanded palette source $0A offset moved"
 WallSel_ExpandedPal_zora_dark_v10:
   dw read2($1BDAB8), read2($1BDABA), read2($1BDABC), read2($1BDABE), read2($1BDAC0), read2($1BDAC2)
@@ -458,7 +515,7 @@ WallSel_LoadExpandedPal:
   DEC.b $08 : BPL .ep_row_1
   SEP #$30 : PLY : RTL
 .ep_next_1
-  CMP.b #$85 : BNE .ep_next_2
+  CMP.b #$87 : BNE .ep_next_2
   PHY : REP #$30
   LDX.w #$0000
   LDA.l $7E0AA8 : CLC : ADC.w #$0042 : TAY
@@ -467,7 +524,7 @@ WallSel_LoadExpandedPal:
   PHY
   LDA.w #$000E : STA.b $06
 .ep_col_2
-  LDA.l WallSel_ExpandedPal_zora_dark_v10,X
+  LDA.l WallSel_ExpandedPal_hos_timber_a,X
   PHX : TYX : STA.l $7EC300,X : PLX
   INX #2 : INY #2
   DEC.b $06 : BPL .ep_col_2
@@ -475,6 +532,23 @@ WallSel_LoadExpandedPal:
   DEC.b $08 : BPL .ep_row_2
   SEP #$30 : PLY : RTL
 .ep_next_2
+  CMP.b #$85 : BNE .ep_next_3
+  PHY : REP #$30
+  LDX.w #$0000
+  LDA.l $7E0AA8 : CLC : ADC.w #$0042 : TAY
+  LDA.w #$0005 : STA.b $08
+.ep_row_3
+  PHY
+  LDA.w #$000E : STA.b $06
+.ep_col_3
+  LDA.l WallSel_ExpandedPal_zora_dark_v10,X
+  PHX : TYX : STA.l $7EC300,X : PLX
+  INX #2 : INY #2
+  DEC.b $06 : BPL .ep_col_3
+  PLA : CLC : ADC.w #$0020 : TAY
+  DEC.b $08 : BPL .ep_row_3
+  SEP #$30 : PLY : RTL
+.ep_next_3
   RTL
 assert pc() <= $63C000, "bank $63 kit streams exceeded $638000-$63BFFF"
 assert $FD < !GfxSheet_Rows, "kit sheet $FD is past the sheet table"

@@ -61,14 +61,15 @@ DOOR_OFFSETS = (0x00CD9E, 0x00CF44)  # DoorGFXDataOffset_* + DoorAnimGFXDataOffs
 FANCY_EXIT_BLOCK = (0x00C1A8, 80)  # obj2656: south fancy dungeon exit, 10 words x 8 rows
 OBJ_PTR_LOAD = 0x01874B  # LDA.l RoomData_ObjectDataPointers+0,X (operand = the table)
 
-# Private ids. Rows $17-$1B and palette ids $1A/$22/$24/$26 are unused by
+# Private ids. Rows $17-$1C and palette ids $1A/$22/$24/$26 are unused by
 # ordinary room headers. Verify both the editable input (kits.asm assertions)
 # and the compiled ROM (verify-rom), since source can replace palette sets.
 # $1C belongs to Sky; $28 is outside the UW offset table, not another palette.
 KIT_ROW0 = 0x17
 PRIVATE_ROWS = {0x17: (0x09, 0x00, 0x24, 0x1B), 0x18: (0x08, 0x00, 0x22, 0x1B),
                 0x19: (0x09, 0x00, 0x25, 0x1B), 0x1A: (0x09, 0x00, 0x26, 0x1B),
-                0x1B: (0x0A, 0x00, 0x27, 0x1D)}
+                0x1B: (0x0A, 0x00, 0x27, 0x1D),
+                0x1C: (0x09, 0x00, 0x28, 0x1E)}
 PRIVATE_PALETTES = {0x1A: 0x0924, 0x22: 0x0BF4, 0x24: 0x0CA8, 0x26: 0x0D5C}
 KIT_SHEETS = frozenset(range(0xF3, 0xFF)) - {0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0xFA, 0xFB, 0xFC}  # $F5 is Sky slot 1; $F6 is the map $22 pit sheet; $F7/$F8 are the Abyss $63 windmill; $F9 is the Shrine of Power door 5 sheet; $FA-$FC are Lyra/Tail OW sheets; $F3/$F4 remain Glacia-owned.
 KIT_SHEET_ORG, KIT_SHEET_END = 0x458000, 0x45F000

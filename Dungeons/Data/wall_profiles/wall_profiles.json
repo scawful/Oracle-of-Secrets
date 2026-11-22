@@ -67,6 +67,12 @@
    "id": 12,
    "name": "castle_beam",
    "words": "castle_beam.words.json"
+  },
+  {
+   "id": 13,
+   "name": "hos_timber_a",
+   "words": "hos_timber_a.words.json",
+   "kit": "hos_timber_a"
   }
  ],
  "groups": [
@@ -367,6 +373,15 @@
     "060",
     "061",
     "062"
+   ]
+  },
+  {
+   "name": "hall_of_secrets_timber",
+   "kind": "room_group",
+   "profile": "hos_timber_a",
+   "rooms": [
+    "012",
+    "022"
    ]
   }
  ]
