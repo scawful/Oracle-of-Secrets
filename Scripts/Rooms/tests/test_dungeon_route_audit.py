@@ -1,0 +1,67 @@
+"""Regression checks for the Oracle room route audit."""
+
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from dungeon_route_audit import (
+    UW_VECTORS, check_route, explore, interaction_approaches, pathfind,
+    room_interactions, tile_behaviors,
+)
+
+
+class RouteAuditTest(unittest.TestCase):
+    def test_rail_uses_the_compiled_handler(self):
+        rom = bytearray(UW_VECTORS + 512)
+
+        def bind(tile, address):
+            offset = UW_VECTORS + tile * 2
+            rom[offset:offset + 2] = address.to_bytes(2, "little")
+
+        bind(0, 0xDC54)
+        bind(0x20, 0xDC8B)
+        bind(0xB0, 0xDC8B)
+        self.assertEqual(tile_behaviors(rom)[0xB0], "pit")
+        bind(0xB0, 0xDC54)
+        self.assertEqual(tile_behaviors(rom)[0xB0], "rail")
+        self.assertEqual(tile_behaviors(rom)[0x20], "pit")
+
+    def test_separate_landings_and_unexpected_access(self):
+        check = {"layer": "upper", "from_px": [8, 0], "to_px": [40, 0],
+                 "expect_walk": False}
+        # One row is narrower than Link, even though a tile-center search could cross it.
+        narrow = pathfind.Grid.from_rows(["#########", "#...#...#", "#.......#",
+                                         "#...#...#", "#########"])
+        wide = pathfind.Grid.from_rows(["#########", "#.......#", "#.......#",
+                                       "#.......#", "#########"])
+        for grid, status in ((narrow, "walk_gate_holds"), (wide, "unexpected_walk_access")):
+            with self.subTest(status=status):
+                result = check_route(check, {"upper": grid}, {"upper": explore(grid)})
+                self.assertEqual(result["status"], status)
+                self.assertEqual(bool(result["path_px"]), status == "unexpected_walk_access")
+        fallback = check_route(check, {"upper": narrow}, {"upper": explore(narrow)},
+                               preview_incomplete=True)
+        self.assertEqual(fallback["status"], "unverified_no_path")
+
+    def test_blocked_exact_endpoint_is_unresolved(self):
+        grid = pathfind.Grid.from_rows(["##..", "##..", "...."])
+        check = {"layer": "upper", "from_px": [8, 0], "to_px": [24, 8], "expect_walk": False}
+        self.assertEqual(check_route(check, {"upper": grid}, {"upper": explore(grid)})["status"],
+                         "unresolved_endpoint")
+
+    def test_peg_and_paired_pot_are_distinct(self):
+        dossier = {"pot_items": {"items": [{"index": 0, "item_id": "0x05"}], "liftables": {"slots": [
+            {"kind": "pot", "slot": 0, "plane": "lower", "tile_x": 3, "tile_y": 5,
+             "drop": "paired", "drop_index": 0},
+            {"kind": "hammer_peg", "slot": 1, "plane": "upper", "tile_x": 4, "tile_y": 5},
+        ]}}}
+        pot, peg = room_interactions(dossier)
+        self.assertEqual((pot["layer"], pot["item"], pot["bounds_px"]), ("lower", "0x05", [24, 40, 16, 16]))
+        self.assertEqual((peg["action"], peg["item"]), ("Hammer", None))
+        full = [1] * pathfind.LAYER_SIZE
+        self.assertEqual(interaction_approaches(pot, {"upper": full, "lower": full}), {"lower": [1]})
+
+
+if __name__ == "__main__":
+    unittest.main()

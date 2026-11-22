@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "room_id": "0x77",
+  "routes": [
+    {
+      "name": "South station to Heart Piece",
+      "layer": "upper",
+      "from_px": [352, 360],
+      "to_px": [304, 104],
+      "expect_walk": true,
+      "intent": "The east reward deck has a foot approach."
+    },
+    {
+      "name": "South station to Map stair",
+      "layer": "upper",
+      "from_px": [352, 360],
+      "to_px": [64, 48],
+      "expect_walk": false,
+      "intent": "The west cart landing should be required for the Map stair."
+    },
+    {
+      "name": "West landing to Map stair",
+      "layer": "upper",
+      "from_px": [120, 168],
+      "to_px": [64, 48],
+      "expect_walk": true,
+      "intent": "Link can walk to the Map stair after taking the west branch."
+    }
+  ]
+}
