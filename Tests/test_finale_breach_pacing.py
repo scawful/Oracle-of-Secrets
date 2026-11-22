@@ -250,21 +250,15 @@ class CompiledFinaleBreachAndPacingTests(unittest.TestCase):
                 h.call("FinaleBreach_IsUnlocked", long_return=True, db=0x07)
                 self.assertTrue(h.cpu.c, f"Expected unlock when {addr:#x} |= {bit:#x}")
 
-            # LupoPadGate_Check: LW $02 requires D5 crystal ($04)
+            # LupoPadGate_Check: LW $02 -> DW $42 is ungated (2026-11-22)
             h.put(0x02DB, 0x00)
             h.put(0x8A, 0x02)
             h.put(0x7EF37A, 0x00)
             h.put(0x7E012E, 0x00)
             stop = h.call_until("LupoPadGate_Check", {0x07D159}, long_return=True, db=0x07)
-            self.assertEqual(stop, 0x07D159, "LW $02 without D5 crystal must refuse")
-            self.assertEqual(h.get(0x02DB), 0x01)
-            self.assertEqual(h.get(0x7E012E), 0x3C)
-
-            h.put(0x02DB, 0x00)
-            h.put(0x7EF37A, 0x04)
-            h.put(0x7E012E, 0x00)
-            stop = h.call_until("LupoPadGate_Check", {0x07D159}, long_return=True, db=0x07)
-            self.assertNotEqual(stop, 0x07D159, "LW $02 with D5 crystal must allow warp")
+            self.assertNotEqual(stop, 0x07D159, "LW $02 must warp without the D5 crystal")
+            self.assertEqual(h.get(0x02DB), 0x00)
+            self.assertEqual(h.get(0x7E012E), 0x00)
 
             # LupoPadGate_Check: LW $0B physical pad locked -> buzz + latch + refuse
             h.put(0x02DB, 0x00)

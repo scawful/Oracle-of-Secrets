@@ -1,15 +1,10 @@
 ; =========================================================
-; Lupo pad gate (!ENABLE_LUPO_PAD_GATE)
+; Overworld pad gate (!ENABLE_LUPO_PAD_GATE; name kept for hooks/tests)
 ;
-; scawful 2026-10-12: "Sure pad the gate, so long as you can access the portal
-; to yesterwind/swamp area for shrine of wisdom".
-;
-; The Hall of Secrets courtyard warp pad (LW $02) lands on Abyss $42 (Lupo
-; Mountain). Until the D5 crystal is set (Crystals $7EF37A bit $04,
-; !Crystal_D5_GlaciaEstate) it refuses: no warp, one error beep (SFX2 $3C,
-; the failed Magic Mirror sound), no text. The check is on the current area
-; only, so every other pad stays vanilla, in particular LW $25 -> DW $65
-; (Yesterwind, Shrine of Wisdom). The Magic Mirror item is not gated.
+; History: 2026-10-12 this file gated the Hall of Secrets courtyard pad
+; (LW $02 -> DW $42) on the D5 crystal. scawful 2026-11-22 removed that gate:
+; "if the player can reach it they can go in". DW $42 is the pyramid area,
+; not Lupo Mountain (Lupo is planned toward $5E in the east).
 ;
 ; Pads are tiles (tile type $4B), not a table; the destination is area ^ $40
 ; at the same X/Y (MirrorWarp_Initialize, $02B236).
@@ -33,27 +28,22 @@
 ; Entry M=8, X=8, DB=$07. Clobbers A. Keeps X, Y and the M/X widths.
 ;
 ; Gates:
-;   - LW $02 -> DW $42 (Lupo Mountain): requires D5 crystal (!Crystal_D5_GlaciaEstate).
 ;   - LW $0B -> DW $4B (Kalyxo Castle -> Fortress of Secrets breach): requires
 ;     FinaleBreach_IsUnlocked (Maku Seed / Fortress opened / Fortress cleared).
 ;   - LW $03 -> DW $43 and LW $07 -> DW $47 (volcano mouths): refuse.
 ;     DW $43/$47 back to the Light World still warp (return-only).
-;   - DW $4B -> LW $0B and all other pads (e.g. LW $25 -> DW $65): always allowed.
+;   - DW $4B -> LW $0B and all other pads (e.g. LW $02 -> DW $42,
+;     LW $25 -> DW $65): always allowed.
 ; 2026-09-27 pad ruling: remove the volcano entries or make them return-only.
 ; The tiles stay until the map edit; this is the return-only code path.
 LupoPadGate_Check:
 {
   LDA.l NOWARP : BNE .no_warp                         ; vanilla: latched
   LDA.b $8A
-  CMP.b #$02 : BEQ .check_lupo                        ; LW $02 -> DW $42
   CMP.b #$0B : BEQ .check_breach                      ; LW $0B -> DW $4B
   CMP.b #$03 : BEQ .refuse                            ; LW $03 -> DW $43 volcano
   CMP.b #$07 : BEQ .refuse                            ; LW $07 -> DW $47 volcano
   BRA .warp                                           ; return pads and the kept shrines stay vanilla
-
-  .check_lupo
-  LDA.l Crystals : AND.b #!Crystal_D5_GlaciaEstate : BNE .warp
-  BRA .refuse
 
   .check_breach
   JSL FinaleBreach_IsUnlocked : BCS .warp
