@@ -163,7 +163,7 @@ class WallKitPaletteMaskTest(unittest.TestCase):
             self.assertTrue(vm.writes <= {0x7E0000,0x7E0001}|set(range(0x7E00BD,0x7E00CF)))
 
     def test_transition_staging_only_changes_selected_plane3_and_preserves_abi(self):
-        for row in (0, 0x0B, 0x17, 0x18, 0x19, 255):
+        for row in (0, 0x0B, 0x17, 0x18, 0x19, 0x1A, 0x1B, 255):
             for indoor in (0, 1):
                 for status in (0x30, 0xB3):
                     vm = Converter(self.rom, bytes(1536), row=row, indoor=indoor)
@@ -183,8 +183,8 @@ class WallKitPaletteMaskTest(unittest.TestCase):
                         high={profiles.hx(c)&63 for s in k['sheets'] for c in s.get('high_palette_chars',[])}
                         for t in high:
                             for y in range(8):
-                                p=0x1800+t*32+y*2
-                                expected[p+17]=before[p]|before[p+1]|before[p+16]
+                                p = 0x1800 + t * 32 + y * 2
+                                expected[p + 17] = before[p] | before[p + 1] | before[p + 16]
                     vm.run()
                     self.assertEqual(bytes(vm.read(0x7F0000+i) for i in range(8192)),expected)
                     self.assertEqual((vm.a,vm.x,vm.y,vm.p,vm.d,vm.db),(0xABCD,0,255,status,0,0))
@@ -193,7 +193,7 @@ class WallKitPaletteMaskTest(unittest.TestCase):
                     self.assertTrue(vm.writes <= allowed)
 
     def test_other_slots_rows_and_overworld_keep_native_dispatch(self):
-        for row in (0,0x0B,0x17,0x18,0x19,255):
+        for row in (0, 0x0B, 0x17, 0x18, 0x19, 0x1A, 0x1B, 255):
             for slot in range(8):
                 for indoor in (0,1):
                     if 0x17 <= row < 0x17 + len(self.kits) and slot==1 and indoor:continue

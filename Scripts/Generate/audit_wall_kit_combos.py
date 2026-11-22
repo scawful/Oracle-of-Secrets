@@ -244,16 +244,18 @@ def audit_kits(rom_bytes: bytes | None = None) -> dict:
                 grid = sheets_by_slot[slot]
                 ti = slope_dst & 0x3F
                 tx, ty = (ti & 15) * 8, (ti >> 4) * 8
-                # Bottom-right triangle (x+y >= 11) must contain bright bevel pixels (>= 6)
+                # Bottom-right triangle (x+y >= 11) must contain bevel highlight pixels
+                # (index >=6 on cave blockset $0B; index >=5 on palace blockset $01 matching $0A2/$0A3).
+                min_bevel = 5 if gw.hx(kit.get("base_blockset")) == 0x01 else 6
                 br_vals = {
                     grid[ty + y][tx + x]
                     for y in range(8) for x in range(8)
                     if x + y >= 11
                 }
-                if not any(v >= 6 for v in br_vals):
+                if not any(v >= min_bevel for v in br_vals):
                     add("error", "R1b_DIAG_BEVEL_COMPLETENESS", f"{kname}:${cid:03X}[3]",
                         f"diagonal slope tile ${slope_raw:03X}->${slope_dst:03X} lacks bright "
-                        f"lower-right bevel pixels (>=6) needed to join $0AB trim cleanly")
+                        f"lower-right bevel pixels (>={min_bevel}) needed to join $0AB trim cleanly")
 
             # R5b: Cave kits must not leave palace banister squares ($09E in $100-$103,
             # or a duplicated outer-corner cap tile in inner corner slot of $108-$10B).

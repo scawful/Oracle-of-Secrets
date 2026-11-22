@@ -50,6 +50,12 @@
    "name": "d6_goron_faceted",
    "words": "d6_goron_faceted.words.json",
    "kit": "d6_goron_faceted"
+  },
+  {
+   "id": 10,
+   "name": "d4_zora_dark",
+   "words": "zora_dark_v10.words.json",
+   "kit": "zora_dark_v10"
   }
  ],
  "groups": [
@@ -285,6 +291,29 @@
     "0D8",
     "0D9",
     "0DA"
+   ]
+  },
+  {
+   "name": "d4_zora",
+   "kind": "dungeon",
+   "profile": "d4_zora_dark",
+   "rooms": [
+    "006",
+    "016",
+    "018",
+    "025",
+    "026",
+    "027",
+    "028",
+    "034",
+    "035",
+    "036",
+    "037",
+    "038",
+    "044",
+    "045",
+    "046",
+    "10B"
    ]
   }
  ]

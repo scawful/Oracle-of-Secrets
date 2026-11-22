@@ -166,8 +166,7 @@ WallSel_LoadMaskedGraphics:
   LDA.l $7E0AA2 : AND.w #$00FF
   SEC : SBC.w #!WALLSEL_KIT_ROW0
   CMP.w #!WALLSEL_KIT_COUNT : BCS .vanilla
-  ASL #6 : TAX
-  PHX                              ; one-byte mask row base, maximum $C0
+  ASL #6 : PHA                     ; two-byte mask row base ($0000..$0100+)
   BRA .tile
 .vanilla
   LDX.b $0F : CPX.b #$04 : BCS .high
@@ -176,9 +175,11 @@ WallSel_LoadMaskedGraphics:
   JML $00E5AF                       ; untouched native high converter
 .tile
   TYA : AND.w #$00FF : EOR.w #$003F
-  CLC : ADC 1,S : AND.w #$00FF : TAX
-  LDA.l WallSel_KitHighPalette,X : AND.w #$00FF
-  PHA                              ; this glyph's high-half opt-in (2 bytes)
+  CLC : ADC 1,S
+  REP #$10 : TAX
+  LDA.l WallSel_KitHighPalette,X
+  SEP #$10
+  AND.w #$00FF : PHA               ; this glyph's high-half opt-in (2 bytes)
   LDX.b #$0E
 .planes01
   LDA.b [$00] : STA.w $2118
@@ -199,7 +200,7 @@ WallSel_LoadMaskedGraphics:
   DEX : DEX : BPL .planes23
   PLA
   DEY : BPL .tile
-  PLX
+  PLA
   LDX.b #$FF                        ; same X/Y and width as native conversion
   SEP #$20
   JML $00E6B6                       ; RTS to InitializeTilesets' original caller

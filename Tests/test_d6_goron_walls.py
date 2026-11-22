@@ -98,15 +98,17 @@ def _assemble_d6_full_module(folder: Path) -> tuple[bytes, dict[str, int]]:
     image[_snes_to_pc(0x0E97FB)] = 0xFE
     image[_snes_to_pc(0x0E97FC)] = 0x7E
 
-    # Private blockset rows ($00DDF3..$00DE02) & active base rows ($04, $0B)
+    # Private blockset rows ($00DDF3..$00DE06) & active base rows ($01, $04, $0B)
     image[_snes_to_pc(0x00DDF3):_snes_to_pc(0x00DDF7)] = bytes([0x09, 0x00, 0x24, 0x1B])  # row $17
     image[_snes_to_pc(0x00DDF7):_snes_to_pc(0x00DDFB)] = bytes([0x08, 0x00, 0x22, 0x1B])  # row $18
     image[_snes_to_pc(0x00DDFB):_snes_to_pc(0x00DDFF)] = bytes([0x09, 0x00, 0x25, 0x1B])  # row $19
     image[_snes_to_pc(0x00DDFF):_snes_to_pc(0x00DE03)] = bytes([0x09, 0x00, 0x26, 0x1B])  # row $1A
+    image[_snes_to_pc(0x00DE03):_snes_to_pc(0x00DE07)] = bytes([0x0A, 0x00, 0x27, 0x1D])  # row $1B
 
     # Main group table ($00E073 + blk*8): blk $04 -> [02, 03, 12, ...], blk $0B -> [00, 01, 10, ...]
     image[_snes_to_pc(0x00E093):_snes_to_pc(0x00E096)] = bytes([0x02, 0x03, 0x12])
-    # Aux group table ($00DD97 + blk*4): blk $04 -> [09, 27, 29, C1], blk $0B -> [0B, 27, 29, 1D]
+    # Aux group table ($00DD97 + blk*4): blk $01 -> [08, ...], blk $04 -> [09, 27, 29, C1], blk $0B -> [0B, 27, 29, 1D]
+    image[_snes_to_pc(0x00DD9B):_snes_to_pc(0x00DD9F)] = bytes([0x08, 0x0E, 0x22, 0x1B])
     image[_snes_to_pc(0x00DDA7):_snes_to_pc(0x00DDAB)] = bytes([0x09, 0x27, 0x29, 0xC1])
     image[_snes_to_pc(0x00DDC3):_snes_to_pc(0x00DDC7)] = bytes([0x0B, 0x27, 0x29, 0x1D])
 
@@ -119,6 +121,7 @@ def _assemble_d6_full_module(folder: Path) -> tuple[bytes, dict[str, int]]:
 
     # Vanilla palette index ($1BEC53..$1BEC72) + base palette words
     struct.pack_into("<H", image, _snes_to_pc(0x1BEC53), 0x02D0)  # pal $08
+    struct.pack_into("<H", image, _snes_to_pc(0x1BEC55), 0x0384)  # pal $0A
     struct.pack_into("<H", image, _snes_to_pc(0x1BEC59), 0x04EC)  # pal $0E
     struct.pack_into("<H", image, _snes_to_pc(0x1BEC5B), 0x05A0)  # pal $10
     struct.pack_into("<H", image, _snes_to_pc(0x1BEC65), 0x0924)  # pal $1A
@@ -129,14 +132,16 @@ def _assemble_d6_full_module(folder: Path) -> tuple[bytes, dict[str, int]]:
         struct.pack_into("<H", image, _snes_to_pc(0x1BDC20) + i * 2, 0x3100 + i)
 
     # Seed 296 clean dummy room headers at $228000 / $220000 + palette set table at $0ED460
-    # pal_set 0->02, 1->08, 2->0E, 3->10
-    for ps, pid in ((0, 0x02), (1, 0x08), (2, 0x0E), (3, 0x10)):
+    # pal_set 0->02, 1->08, 2->0E, 3->10, 4->0A
+    for ps, pid in ((0, 0x02), (1, 0x08), (2, 0x0E), (3, 0x10), (4, 0x0A)):
         image[_snes_to_pc(0x0ED460) + ps * 4] = pid
     d1_rooms = {0x007, 0x009, 0x00A, 0x00B, 0x017, 0x019, 0x01A, 0x01B,
                 0x02A, 0x02B, 0x031, 0x032, 0x033, 0x03A, 0x03B, 0x043,
                 0x04A, 0x04B, 0x053, 0x05A, 0x05B, 0x063, 0x06A}
     glacia_all = {0x09E, 0x09F, 0x0AE, 0x0AF, 0x0BE, 0x0BF, 0x0CD, 0x0CE, 0x0CF, 0x0DC, 0x0DD,
                   0x0AC, 0x0AD, 0x0BB, 0x0BC, 0x0BD, 0x0CB, 0x0CC, 0x0DB}
+    d4_zora_all = {0x006, 0x016, 0x018, 0x025, 0x026, 0x027, 0x028, 0x034,
+                   0x035, 0x036, 0x037, 0x038, 0x044, 0x045, 0x046, 0x10B}
     d6_all = set(D6_F1_ROOMS) | set(D6_LOWER_ROOMS)
     for r in range(0x128):
         hdr_off = 0x8400 + r * 4
@@ -147,6 +152,8 @@ def _assemble_d6_full_module(folder: Path) -> tuple[bytes, dict[str, int]]:
             ps, blk = 1, 0x0B
         elif r in d1_rooms:
             ps, blk = 3, 0x05
+        elif r in d4_zora_all:
+            ps, blk = 4, 0x01
         else:
             ps, blk = 0, 0x01
         image[_snes_to_pc(0x220000 | hdr_off) + 1] = ps

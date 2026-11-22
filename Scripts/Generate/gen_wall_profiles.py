@@ -61,13 +61,14 @@ DOOR_OFFSETS = (0x00CD9E, 0x00CF44)  # DoorGFXDataOffset_* + DoorAnimGFXDataOffs
 FANCY_EXIT_BLOCK = (0x00C1A8, 80)  # obj2656: south fancy dungeon exit, 10 words x 8 rows
 OBJ_PTR_LOAD = 0x01874B  # LDA.l RoomData_ObjectDataPointers+0,X (operand = the table)
 
-# Private ids. Rows $17-$1A and palette ids $1A/$22/$24/$26 are unused by
+# Private ids. Rows $17-$1B and palette ids $1A/$22/$24/$26 are unused by
 # ordinary room headers. Verify both the editable input (kits.asm assertions)
 # and the compiled ROM (verify-rom), since source can replace palette sets.
 # $1C belongs to Sky; $28 is outside the UW offset table, not another palette.
 KIT_ROW0 = 0x17
 PRIVATE_ROWS = {0x17: (0x09, 0x00, 0x24, 0x1B), 0x18: (0x08, 0x00, 0x22, 0x1B),
-                0x19: (0x09, 0x00, 0x25, 0x1B), 0x1A: (0x09, 0x00, 0x26, 0x1B)}
+                0x19: (0x09, 0x00, 0x25, 0x1B), 0x1A: (0x09, 0x00, 0x26, 0x1B),
+                0x1B: (0x0A, 0x00, 0x27, 0x1D)}
 PRIVATE_PALETTES = {0x1A: 0x0924, 0x22: 0x0BF4, 0x24: 0x0CA8, 0x26: 0x0D5C}
 KIT_SHEETS = frozenset(range(0xF3, 0xFF)) - {0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0xFA, 0xFB, 0xFC}  # $F5 is Sky slot 1; $F6 is the map $22 pit sheet; $F7/$F8 are the Abyss $63 windmill; $F9 is the Shrine of Power door 5 sheet; $FA-$FC are Lyra/Tail OW sheets; $F3/$F4 remain Glacia-owned.
 KIT_SHEET_ORG, KIT_SHEET_END = 0x458000, 0x45F000
@@ -196,6 +197,55 @@ def room_object_table(data: bytes, rooms: list[int]) -> int:
     return table
 
 
+def _d4_state_room_pointers(data: bytes) -> tuple[int, dict[int, list[int]]]:
+    """Decode D4Water_SelectObjects ($50:8000) to inspect all water-state room pointers."""
+    hook, disp = snes_pc(0x018745), snes_pc(0x508000)
+    prefix = bytes.fromhex("AF A0 00 7E C9 25 00 F0 17 C9 26 00 F0 3A C9 37 00 F0 59")
+    if (
+        len(data) < disp + 128
+        or data[hook:hook + 12] != bytes.fromhex("22 00 80 50 EA EA EA EA EA EA EA EA")
+        or data[disp:disp + len(prefix)] != prefix
+    ):
+        raise ValueError("kit floor ownership requires D4 state-specific room inspection")
+    fb = data[disp + len(prefix):disp + len(prefix) + 13]
+    if len(fb) != 13 or fb[0] != 0xBF or fb[4:7] != bytes.fromhex("85 B8 BF") or fb[10:] != bytes.fromhex("85 B7 6B"):
+        raise ValueError("unsupported compiled D4 fallback")
+    table = int.from_bytes(fb[7:10], "little")
+    if int.from_bytes(fb[1:4], "little") != table + 1:
+        raise ValueError("compiled D4 fallback pointer operands disagree")
+
+    def decode_ptr_load(pos: int) -> int:
+        # REP #$20; LDA.w #ptr>>8; STA.b $B8; LDA.w #ptr; STA.b $B7; RTL
+        b = data[pos:pos + 13]
+        if (
+            len(b) != 13
+            or b[0:3] != bytes.fromhex("C2 20 A9")
+            or b[5:8] != bytes.fromhex("85 B8 A9")
+            or b[10:13] != bytes.fromhex("85 B7 6B")
+            or b[3] != b[9]
+        ):
+            raise ValueError("kit floor ownership requires D4 state-specific room inspection")
+        return (b[4] << 16) | (b[3] << 8) | b[8]
+
+    dam, res, spill = disp + 32, disp + 72, disp + 108
+    if (
+        data[dam:dam + 12] != bytes.fromhex("E2 20 64 AD AF 11 F4 7E 29 04 F0 0D")
+        or data[dam + 25:dam + 27] != bytes.fromhex("64 AD")
+        or data[res:res + 10] != bytes.fromhex("E2 20 AF 11 F4 7E 29 04 F0 0D")
+        or data[spill:spill + 10] != bytes.fromhex("E2 20 AF 11 F4 7E 29 10 D0 0D")
+        or data[spill + 23:spill + 28] != bytes.fromhex("C2 20 4C 13 80")
+    ):
+        raise ValueError("kit floor ownership requires D4 state-specific room inspection")
+
+    orig_37_p = snes_pc(table + 3 * 0x37)
+    orig_37 = int.from_bytes(data[orig_37_p:orig_37_p + 3], "little")
+    return table, {
+        0x25: [decode_ptr_load(dam + 12), decode_ptr_load(dam + 27)],
+        0x26: [decode_ptr_load(res + 10), decode_ptr_load(res + 23)],
+        0x37: [decode_ptr_load(spill + 10), orig_37],
+    }
+
+
 def floor_chars(base: bytes, rooms: list[int]) -> set[int]:
     """Chars of the two floor fills (RoomDraw_DrawFloors) of each room.
 
@@ -203,14 +253,25 @@ def floor_chars(base: bytes, rooms: list[int]) -> set[int]:
     (low nibble, BG1); each draws the 8 words at RoomDrawObjectData + nibble*16.
     z3ed object traces do not include these fills.
     """
-    table = room_object_table(base, rooms)
+    state_ptrs: dict[int, list[int]] = {}
+    try:
+        table = room_object_table(base, rooms)
+    except ValueError as exc:
+        if "D4 state-specific" not in str(exc):
+            raise
+        table, state_ptrs = _d4_state_room_pointers(base)
     out = set()
     for r in rooms:
-        p = snes_pc(table + 3 * r)
-        b = base[snes_pc(int.from_bytes(base[p:p + 3], "little"))]
-        for f in (b >> 4, b & 0xF):
-            for k in range(8):
-                out.add(rom_word(base, OBJ_TABLE_PC + f * 16 + 2 * k) & 0x3FF)
+        if r in state_ptrs:
+            ptrs = state_ptrs[r]
+        else:
+            p = snes_pc(table + 3 * r)
+            ptrs = [int.from_bytes(base[p:p + 3], "little")]
+        for ptr_val in ptrs:
+            b = base[snes_pc(ptr_val)]
+            for f in (b >> 4, b & 0xF):
+                for k in range(8):
+                    out.add(rom_word(base, OBJ_TABLE_PC + f * 16 + 2 * k) & 0x3FF)
     return out
 
 

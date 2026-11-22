@@ -1,0 +1,107 @@
+{
+ "kit": "zora_dark_v10",
+ "inventory_id": "N2",
+ "verdict": "routed",
+ "profile": "d4_zora_dark",
+ "source_rom_sha256": "9ec76573efbf8a4614868e2c40a46d4b66090a1f316d0f383f07f3f98caa1c80",
+ "origin_rom_sha256": "1eeeb1d1f8afaaeab1c03986786a23b43beb5d560ec830ec9fc33e56b5d76ff0",
+ "base_rom_sha256": "0812365ea681c818e464fb7f526c9c94f267f2f77dbdd1cc7d615068b4d0a4c6",
+ "rooms": [
+  "006",
+  "016",
+  "018",
+  "025",
+  "026",
+  "027",
+  "028",
+  "034",
+  "035",
+  "036",
+  "037",
+  "038",
+  "044",
+  "045",
+  "046",
+  "10B"
+ ],
+ "base_blockset": "0x01",
+ "base_palette": "0x0A",
+ "private_row": "0x1B",
+ "sync_style": "0x85",
+ "sheets": [
+  {
+   "slot": 3,
+   "sheet": null,
+   "remap_from": "0x08",
+   "copy_of": "0x08",
+   "source": "zora_dark_v10.slot3.txt",
+   "decoded_sha256": "a03aeb758260a43f54bc6340eff3ea4c2e57804f8d7ff342f048f0d492cc8e56"
+  }
+ ],
+ "char_map": {
+  "01E": "0C8",
+  "01F": "0D4",
+  "022": "0D5",
+  "032": "0D6"
+ },
+ "in_place": [
+  "0C1",
+  "0D2"
+ ],
+ "tile_types": {
+  "0C1": "0x01",
+  "0C8": "0x01",
+  "0D2": "0x28",
+  "0D4": "0x18",
+  "0D5": "0x10",
+  "0D6": "0x2A"
+ },
+ "palette": null,
+ "expanded_palette": {
+  "copy_of": "0x0A",
+  "copy_offset": "0x0384",
+  "splices": [
+   {
+    "first": 38,
+    "words": [
+     "$1062",
+     "$1C63",
+     "$2884",
+     "$34E5",
+     "$4126",
+     "$4988",
+     "$51EA"
+    ]
+   }
+  ]
+ },
+ "blocked": [],
+ "free_slot3_left": 11,
+ "note": "D4 Zora Temple dark completion-v10 walls (N2). Relocates 4 high-palette Slot-0 tiles (01E/01F/022/032 -> 0C8/0D4/0D5/0D6) into free Slot-3 cells and updates 0C1/0D2 in place. Uses WallSel Row $19 + Palette $1A + WallSel_RemapBg Slot-3 redirect ($08 -> Bank $45 stream) so 0 global $DF-$FE sheet IDs are consumed and Kalyxo Castle (blk=$01) + Zora Chambers ($105) have 0 px bleed.",
+ "classes": [
+  "061",
+  "062",
+  "001",
+  "002",
+  "063",
+  "064",
+  "003",
+  "004",
+  "100",
+  "101",
+  "102",
+  "103",
+  "108",
+  "109",
+  "10A",
+  "10B",
+  "10C",
+  "10D",
+  "10E",
+  "10F",
+  "00D",
+  "00E",
+  "00F",
+  "010"
+ ]
+}
