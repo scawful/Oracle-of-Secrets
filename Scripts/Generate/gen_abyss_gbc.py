@@ -1227,7 +1227,9 @@ def build_anim_sheet_glyphs(
                 tiles[base + 15] = star
         elif sheet_id in (0x5D, 0x5E, 0x5F):
             # $5D/$5E/$5F: 3 frames (0, 16, 32) x 16 chars ($1B0..$1BF)
-            use_lava = (sheet_id == 0x5E) and sname in ("fire", "volcanic", "onox", "rites")
+            use_lava = (sheet_id == 0x5E and sname in ("fire", "onox", "rites")) or (
+                sheet_id in (0x5D, 0x5E) and sname == "volcanic"
+            )
             zero_tile = [[0] * 8 for _ in range(8)]
             for f in range(3):
                 base = f * 16

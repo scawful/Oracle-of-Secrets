@@ -134,7 +134,7 @@ def _assemble_real_abyss_module(folder: Path) -> tuple[bytes, dict[str, int]]:
         "  TYA : STA.l $7E0271\n"  # breadcrumb proving animated tiles refresh executed
         "  RTL\n"
         "org $02811E\n"
-        "  db $5D, $5D, $5D, $5D, $5D, $5D, $5D, $5F, $5D, $5D, $5F, $5D, $5D, $5E, $5E, $5D\n"
+        "  db $5D, $5D, $5D, $5D, $5D, $5D, $5D, $5F, $5D, $5D, $5F, $5D, $5D, $5D, $5E, $5D\n"
         f'incsrc "{(ROOT / "Dungeons" / "abyss_gbc_interiors.asm").as_posix()}"\n',
         encoding="utf-8",
     )
@@ -312,7 +312,7 @@ class AbyssGbcToolingTests(unittest.TestCase):
             "palace": ("5C", "5D"),
             "house": ("5C", "5D", "5E"),
             "windmill": ("5C", "5D"),
-            "volcanic": ("5C", "5E"),
+            "volcanic": ("5C", "5D"),
             "cave": ("5C", "5D"),
             "frost": ("5C", "5E", "5F"),
         }

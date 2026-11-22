@@ -155,7 +155,7 @@ AbyssGbc_SheetMap:
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $43, $00, $00, $00, $00, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $45, $00, $46, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $45, $46, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
@@ -268,7 +268,7 @@ AbyssGbc_Ptr:
   dl AbyssGbc_volcanic_29 : db $00
   dl AbyssGbc_volcanic_16 : db $00
   dl AbyssGbc_volcanic_5C : db $00
-  dl AbyssGbc_volcanic_5E : db $00
+  dl AbyssGbc_volcanic_5D : db $00
   dl AbyssGbc_cave_02 : db $00
   dl AbyssGbc_cave_03 : db $00
   dl AbyssGbc_cave_12 : db $00
@@ -426,7 +426,7 @@ AbyssGbc_volcanic_0E: incbin "Dungeons/Data/abyss_gbc/volcanic.0E.lz2"
 AbyssGbc_volcanic_29: incbin "Dungeons/Data/abyss_gbc/volcanic.29.lz2"
 AbyssGbc_volcanic_16: incbin "Dungeons/Data/abyss_gbc/volcanic.16.lz2"
 AbyssGbc_volcanic_5C: incbin "Dungeons/Data/abyss_gbc/volcanic.5C.lz2"
-AbyssGbc_volcanic_5E: incbin "Dungeons/Data/abyss_gbc/volcanic.5E.lz2"
+AbyssGbc_volcanic_5D: incbin "Dungeons/Data/abyss_gbc/volcanic.5D.lz2"
 AbyssGbc_cave_02: incbin "Dungeons/Data/abyss_gbc/cave.02.lz2"
 AbyssGbc_cave_03: incbin "Dungeons/Data/abyss_gbc/cave.03.lz2"
 AbyssGbc_cave_12: incbin "Dungeons/Data/abyss_gbc/cave.12.lz2"

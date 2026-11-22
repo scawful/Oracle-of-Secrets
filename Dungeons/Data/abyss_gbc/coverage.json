@@ -71,7 +71,7 @@
   "volcanic.29",
   "volcanic.16",
   "volcanic.5C",
-  "volcanic.5E",
+  "volcanic.5D",
   "cave.02",
   "cave.03",
   "cave.12",
@@ -4219,7 +4219,7 @@
      "posterized_chars": 0,
      "stream": "volcanic.5C"
     },
-    "5E": {
+    "5D": {
      "slot": 7,
      "remapped": true,
      "donor_chars": [
@@ -4273,7 +4273,7 @@
       "1BF"
      ],
      "posterized_chars": 0,
-     "stream": "volcanic.5E"
+     "stream": "volcanic.5D"
     }
    }
   },
