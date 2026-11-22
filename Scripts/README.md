@@ -54,6 +54,36 @@ Use `--attributes` to replace the preview with a captured 8192-byte room snapsho
 (COLMAPA followed by COLMAPB) and retain that snapshot's room and state provenance.
 Use `--project-context` to bind the room metadata to a Yaze project descriptor.
 
+For a drop, capture the open upper pit and the arrival plane on the same ROM.
+Export both with `dungeon_route_audit.py --json`, then check the paired footprints.
+
+```bash
+python3 Scripts/Rooms/dungeon_drop_audit.py --source /tmp/room88.json \
+  --destination /tmp/roomB8.json --contract /tmp/drop.json > /tmp/drop-audit.json
+```
+
+The contract describes **Link's sampled room-local origin**, including the Y offset
+from the foot probe to his origin. The following coordinates are illustrative.
+
+```json
+{
+  "schema_version": 1,
+  "source_room": "0x088",
+  "source_layer": "upper",
+  "destination_room": "0x0B8",
+  "destination_layer": "upper",
+  "fall_origins_px": [368, 96, 16, 32],
+  "arrival_offset_px": [0, 0],
+  "return_stance_px": [368, 64]
+}
+```
+
+The audit samples the Tile8-aligned rectangle, checks the source foot tile,
+projects the stated offset, and checks full landing clearance and a walk to the
+return stance. Exit 1 flags a failed sample. Verify the actual destination,
+coordinate translation, plane, and stair or door with controller input on the
+candidate. Use an open-hole capture when the drop depends on a floor change.
+
 ## Scope
 Keep scripts here focused on building, generating, validating, packaging, or debugging the game.
 Device deployment and external tooling live in their own repositories.
