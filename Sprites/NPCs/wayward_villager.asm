@@ -47,6 +47,10 @@
 !WaywardPack_Wave1      = $00
 !WaywardPack_Wave2      = $01
 !WaywardPack_McCast     = $02
+!WaywardPack_RanchMc    = $03
+!Wayward_DekuMaskId     = $01 ; Deku Mask (!CurrentMask == $01 in Masks/all_masks.asm)
+!Wayward_WolfMaskId     = $03 ; Wolf Mask (!CurrentMask == $03 in Masks/all_masks.asm)
+!Wayward_BunnyMaskId    = $04 ; Bunny Hood (!CurrentMask == $04 in Masks/all_masks.asm)
 !Wayward_HorseMaskId    = $09 ; Mounted Epona (!CurrentMask == $09 in Masks/horse_form.asm)
 
 if not(defined("WAYWARD_TRADING_HOOKS"))
@@ -223,9 +227,25 @@ WaywardNpc_GetAreaKey:
 }
 
 ; Return required VRAM pack for SprSubtype in A from data-driven PackLut
-; (0 = Wave 1, 1 = Wave 2, 2 = Wayward McCast Bank $6B). Preserves X, Y.
+; (0 = Wave 1, 1 = Wave 2, 2 = Wayward McCast Bank $6B, 3 = Ranch McCast Bank $6B).
+; Context-aware: Talon uses Pack 3 on OW $00 / indoors (coexisting with Malon &
+; Ranch Dairy Hand!) and Pack 2 on OW $23; indoor Malon uses Pack 3. Preserves X, Y.
 WaywardNpc_PackForSubtype:
 {
+  CMP.b #!Sub_Wayward_Talon : BNE .chk_malon
+    LDA.b $1B : BNE .use_ranch_p3
+    LDA.b $8A : BEQ .use_ranch_p3
+    LDA.b #!WaywardPack_McCast
+    RTS
+.chk_malon
+  CMP.b #!Sub_Wayward_MalonMarket : BNE .lut
+    LDA.b $1B : BNE .use_ranch_p3
+    LDA.b #!WaywardPack_Wave1
+    RTS
+.use_ranch_p3
+  LDA.b #!WaywardPack_RanchMc
+  RTS
+.lut
   PHX
   CMP.b #WaywardRoster_MaxSubtype : BCS .fallback
     TAX
@@ -384,16 +404,27 @@ WaywardNpc_CalcScreenXY:
 }
 
 ; ==============================================================================
-; Direct Visual Upgrades ($3C Ranch Girl Malon & $07 Sub $01 Wise Staff Elder)
+; Direct Visual Upgrades ($3D Sub $01 Powdered-Cucco Malon & $07 Sub $01 Elder)
 ; ==============================================================================
 WaywardNpc_EnsureAndDrawMalon:
 {
   PHB : PHK : PLB
   SEP #$30
+  ; Pack coherence: if Pack 3 (ranch_mc_cast) is already active/streaming
+  ; (e.g. OW $00 midday with Talon/RanchHand or Room $101), keep Pack 3 so
+  ; $3D Sub $01 Powdered Malon never thrashes Slot 1 VRAM!
+  LDA.l WaywardNpc_VramPack : CMP.b #!WaywardPack_RanchMc : BNE .want_p0
+  LDA.l WaywardNpc_VramState : BEQ .want_p0
+    LDA.b #!WaywardPack_RanchMc
+    BRA .ensure
+.want_p0
   LDA.b #!WaywardPack_Wave1
+.ensure
   JSR WaywardNpc_EnsurePackLocal
-  LDA.b #$29 ; $3C Ranch Girl always draws front-facing (never reads SprMiscA,X)
-  JSR WaywardNpc_DrawMalonLocal
+  ; Compute directional facing toward nearby Link (never reads stale SprMiscA,X!):
+  ; Out: A = OAM prop ($29 or $69), Y = pose index (0..3).
+  JSL WaywardNpc_MalonFacingPose_Long
+  JSR WaywardNpc_DrawMalonPoseLocal
   PLB
   RTL
 }
@@ -584,14 +615,31 @@ WaywardNpc_Draw16x24Pack2_Long:
   RTL
 }
 
-; Draw V2 Minish Cap Malon (Pack 0: poses 0..3 from $0DC0, X; prop in A).
+; Gate on Pack 3 (Bank $6B Ranch MC Cast) live before drawing 16x24 Ranch villager.
+WaywardNpc_Draw16x24Pack3_Long:
+{
+  LDA.l WaywardNpc_VramState : CMP.b #$01 : BNE .skip
+  LDA.l WaywardNpc_VramPack  : CMP.b #!WaywardPack_RanchMc : BNE .skip
+    JSR WaywardNpc_Draw16x24Core
+.skip
+  RTL
+}
+
+; Draw Literal 1:1 Minish Cap Malon (Pack 0 Wave1 OR Pack 3 RanchMc; poses 0..3; prop in A).
 WaywardNpc_DrawMalonLocal:
 {
   SEP #$30
+  PHA
+  LDA.w $0DC0, X : AND.b #$03 : TAY
+  PLA
+WaywardNpc_DrawMalonPoseLocal:
+  SEP #$30
   STA.b $07
   LDA.l WaywardNpc_VramState : CMP.b #$01 : BNE .skip
-  LDA.l WaywardNpc_VramPack  : CMP.b #!WaywardPack_Wave1 : BNE .skip
-  LDA.w $0DC0, X : AND.b #$03 : TAY
+  LDA.l WaywardNpc_VramPack
+  CMP.b #!WaywardPack_Wave1   : BEQ .pack_ok
+  CMP.b #!WaywardPack_RanchMc : BNE .skip
+.pack_ok
   LDA.w .top_chr, Y   : STA.b $04
   LDA.w .bot_l_chr, Y : STA.b $05
   LDA.w .bot_r_chr, Y : STA.b $06
@@ -599,7 +647,7 @@ WaywardNpc_DrawMalonLocal:
 .skip
   RTS
 
-.top_chr   : db $48, $4A, $4C, $4E ; Stand, Wave, Side1, Side2
+.top_chr   : db $48, $4A, $4C, $4E ; Stand, Cheer, Side1, Side2
 .bot_l_chr : db $6C, $7C, $6E, $7E
 .bot_r_chr : db $6D, $7D, $6F, $7F
 }
@@ -1042,12 +1090,17 @@ Sprite_WaywardVillager_Prep:
   STZ.w $0DC0, X
   STZ.w SprMiscD, X
   STZ.w SprTimerA, X
+  LDA.b $1B : BEQ .prep_keep
+    JSL RanchIndoor_FilterPrep_Long
+    BCS .prep_despawn
+.prep_keep
   TXY
   LDA.w SprSubtype, X
   JSR WaywardNpc_SetSubtypeOamY
   LDA.w SprSubtype, X
   JSR WaywardNpc_PackForSubtype
   JSR WaywardNpc_EnsurePackLocal
+.prep_despawn
   PLB
   RTL
 }
@@ -1067,6 +1120,7 @@ Sprite_WaywardVillager_Long:
   CMP.b #!Sub_Wayward_PackPeddler  : BEQ .draw_peddler
   CMP.b #!Sub_Wayward_Talon        : BEQ .draw_talon
   CMP.b #!Sub_Wayward_McElder      : BEQ .draw_mc_elder
+  CMP.b #!Sub_Wayward_RanchHand    : BEQ .draw_ranch_hand
     JSR WaywardNpc_DrawWave2Villager
     BRA .draw_done
 
@@ -1093,6 +1147,10 @@ Sprite_WaywardVillager_Long:
 
 .draw_mc_elder
   JSL WaywardNpc_DrawMcElderLocal_Long
+  BRA .draw_done
+
+.draw_ranch_hand
+  JSL WaywardNpc_DrawRanchHandLocal_Long
 
 .draw_done
   JSL Sprite_CheckActive : BCC .inactive
@@ -1119,12 +1177,16 @@ WaywardTravel_Tick:
   SEP #$20
   PHA
 
-  ; Suppress spawning, thinning, and Slot-1 NMI uploads during non-gameplay, indoors,
-  ; DW/Special OW ($8A >= $40 / WORLDFLAG != 0), Part 0 Intro (GameState < 2),
-  ; Part 0 storm ($7EF3C6 & $80), active follower ($7EF3CC), cutscene/input lock ($02E4),
-  ; or active Horse minigame (HorseGame_State).
+  ; Suppress OW spawning/thinning during non-gameplay, transitions, DW/Special OW,
+  ; Part 0 Intro (GameState < 2), Part 0 storm, active follower, input lock, or HorseGame.
+  ; Active indoors ($10 == $07, $11 == $00, $1B != $00): preserve in-flight Slot-1 NMI
+  ; uploads (needed by $3D Sub $01 Powdered Malon in Room $108 & Room $101 Ranch cast!)
+  ; and run deduplicated RanchIndoor_Tick_Long.
   LDA.b $10
-  CMP.b #$0E : BEQ .exit_light
+  CMP.b #$0E : BNE +
+    PLA : PLP : RTL
+  +
+  CMP.b #$07 : BEQ .indoor_active_check
   CMP.b #$09 : BNE .mark_indoors_light
   LDA.b $11 : BNE .mark_indoors_light
   LDA.b $1B : BNE .mark_indoors_light
@@ -1136,6 +1198,21 @@ WaywardTravel_Tick:
   LDA.l $7EF3CC : BNE .mark_indoors_light
   LDA.l $7F5410 : BNE .mark_indoors_light ; HorseGame_State (Masks/horse_minigame.asm)
   BRA .lw_active
+
+.indoor_active_check
+  LDA.b $11 : BNE .mark_indoors_light
+  LDA.b $1B : BEQ .mark_indoors_light
+  LDA.w $02E4 : BNE .mark_indoors_light
+  LDA.l GameState : CMP.b #$02 : BCC .mark_indoors_light
+  LDA.l $7EF3C6 : AND.b #$80 : BNE .mark_indoors_light
+  LDA.l WaywardTravel_AnyLive : BEQ +
+    LDA.b #$00 : STA.l WaywardTravel_AnyLive
+  +
+  LDA.l WaywardTravel_LastInd : CMP.b #$01 : BEQ +
+    LDA.b #$01 : STA.l WaywardTravel_LastInd
+  +
+  JSL RanchIndoor_Tick_Long
+  BRA .exit_light
 
 .mark_indoors_light
   LDA.l WaywardNpc_VramState : BPL +
@@ -1382,7 +1459,8 @@ WaywardTravel_ThinRoadEnemies:
 .scan_next
   DEY : BPL .scan_slots
 
-  ; Merge Cuccos ($0B) into thinning candidates unless Anju ($06) is live.
+  ; Merge Cuccos ($0B) into thinning candidates unless on Loom/Toto Ranch ($8A == $00) or Anju ($06) is live.
+  LDA.b $8A : BEQ .skip_cucco_merge
   LDA.b $06 : BNE .skip_cucco_merge
     LDA.b $02 : ORA.b $0A : STA.b $0A
     LDA.b $03 : ORA.b $0B : STA.b $0B
@@ -1561,6 +1639,8 @@ WaywardTravel_ScheduleTable:
   db !Sub_Wayward_Talon,       $00, 10, 19, $01, $00 : dw $0220, $01E8
   ; --- MC Elder (Village Elder) ($11, Pack 2, active=true) ---
   db !Sub_Wayward_McElder,     $23, 17,  9, $00, $00 : dw $0730, $0930
+  ; --- Ranch Dairy Hand (Toto Ranch) ($12, Pack 3, active=true) ---
+  db !Sub_Wayward_RanchHand,   $00, 10, 19, $01, $00 : dw $0248, $01E8
 ; === END GENERATED WAYWARD SCHEDULE (Data/npcs/npc_roster.json) ===
 
   db $FF ; End of schedule table
@@ -1636,10 +1716,10 @@ endif
   AND.w #$000E : TAX
   LDA.w .stage_vram, X : PHA ; [SP+1..2] = vram_base
 
-  ; Select pack (0=Wave 1 Bank $34, 1=Wave 2 Bank $34, 2=Wayward McCast Bank $6B)
+  ; Select pack (0=Wave 1 Bank $34, 1=Wave 2 Bank $34, 2=Wayward McCast Bank $6B, 3=Ranch McCast Bank $6B)
   SEP #$20
   LDA.l WaywardNpc_VramPack
-  CMP.b #$03 : BCC + : LDA.b #$00 : +
+  CMP.b #$04 : BCC + : LDA.b #$00 : +
   REP #$20
   AND.w #$0003 : TAY
   SEP #$20
@@ -1713,10 +1793,12 @@ endif
   db WaywardWave1_GfxStart>>16
   db WaywardWave2_GfxStart>>16
   db WaywardMcCast_GfxStart>>16
+  db RanchMcCast_GfxStart>>16
 .pack_base
   dw WaywardWave1_GfxStart&$FFFF
   dw WaywardWave2_GfxStart&$FFFF
   dw WaywardMcCast_GfxStart&$FFFF
+  dw RanchMcCast_GfxStart&$FFFF
 }
 
 ; Pack 0: Wave 1 (2,048 B = 16 x 16x16 blocks — Horse & Milk Cart + Malon 4 poses)
@@ -1756,6 +1838,13 @@ WaywardMcCast_GfxStart:
 WaywardMcCast_GfxEnd:
 assert WaywardMcCast_GfxEnd-WaywardMcCast_GfxStart == $0800, "Wayward McCast GFX must be 2048 bytes"
 assert (WaywardMcCast_GfxStart>>16) == ((WaywardMcCast_GfxEnd-1)>>16), "Wayward McCast DMA source crossed bank"
+
+; Pack 3: Toto / Lon Lon Ranch MC Cast (2,048 B = 16 x 16x16 blocks — Talon, Literal MC Malon, Ranch Dairy Hand)
+RanchMcCast_GfxStart:
+  incbin "Data/graphics/npcs/ranch_mc_cast.4bpp"
+RanchMcCast_GfxEnd:
+assert RanchMcCast_GfxEnd-RanchMcCast_GfxStart == $0800, "Ranch McCast GFX must be 2048 bytes"
+assert (RanchMcCast_GfxStart>>16) == ((RanchMcCast_GfxEnd-1)>>16), "Ranch McCast DMA source crossed bank"
 
 %WaywardRoster_EmitBank6BTables()
 
@@ -1884,7 +1973,7 @@ WaywardMc_SextA:
   RTS
 }
 
-; Draw literal 1:1 MC Talon (Pack 2, 24x32 = 2x 16x16 + 4x 8x8 + 2x 8x8 shadow = 8 OAM slots).
+; Draw literal 1:1 MC Talon (Pack 2 Wayward OR Pack 3 Ranch, 24x32 = 8 OAM slots).
 ; Entry: M=8, X=8, X = sprite slot. Preserves X and caller DBR.
 WaywardNpc_DrawTalonLocal_Long:
 {
@@ -1892,7 +1981,10 @@ WaywardNpc_DrawTalonLocal_Long:
   PEA.w $0000 : PLB : PLB
   SEP #$30
   LDA.l WaywardNpc_VramState : CMP.b #$01 : BNE .skip
-  LDA.l WaywardNpc_VramPack  : CMP.b #!WaywardPack_McCast : BNE .skip
+  LDA.l WaywardNpc_VramPack
+  CMP.b #!WaywardPack_McCast  : BEQ .pack_ok
+  CMP.b #!WaywardPack_RanchMc : BNE .skip
+.pack_ok
   JSL Sprite_PrepOamCoord : BCC .on_screen
 .skip
   PLB
@@ -2017,6 +2109,273 @@ WaywardNpc_DrawMcElderLocal_Long:
   RTL
 }
 
+; Draw literal 1:1 MC Ranch Dairy Hand (Pack 3, 16x24 Front F0/F1 + Side L/R = 5 OAM slots).
+; Entry: M=8, X=8, X = sprite slot. Preserves X and caller DBR.
+WaywardNpc_DrawRanchHandLocal_Long:
+{
+  PHB
+  PEA.w $0000 : PLB : PLB
+  SEP #$30
+  LDA.b #$29 : STA.b $07
+  LDA.w SprMiscA, X : AND.b #$01 : BEQ .prop_ok
+    LDA.b #$69 : STA.b $07
+.prop_ok
+  LDA.w $0DC0, X : AND.b #$01 : BEQ .front
+    LDA.b #$66 : STA.b $04
+    LDA.b #$6A : STA.b $05
+    LDA.b #$6B : STA.b $06
+    BRA .draw
+.front
+  LDA.b #$46 : STA.b $04
+  LDA.w SprFrame, X : AND.b #$01 : BNE .f1
+    LDA.b #$68 : STA.b $05
+    LDA.b #$69 : STA.b $06
+    BRA .draw
+.f1
+  LDA.b #$78 : STA.b $05
+  LDA.b #$79 : STA.b $06
+.draw
+  JSL WaywardNpc_Draw16x24Pack3_Long
+  PLB
+  RTL
+}
+
+; Compute directional OAM prop (A=$29/$69) and pose index (Y=0..3) for $3D Sub $01
+; Powdered-Cucco Malon without reading/clobbering SprMiscA,X. Preserves X, caller DBR.
+WaywardNpc_MalonFacingPose_Long:
+{
+  PHB
+  PEA.w $0000 : PLB : PLB
+  SEP #$30
+  LDA.w SprXH, X : XBA : LDA.w SprX, X
+  REP #$20
+  STA.b $00
+  LDA.b $22 : SEC : SBC.b $00 : STA.b $00 ; signed dx = LinkX - SprX
+  BPL + : EOR.w #$FFFF : INC A : +
+  STA.b $02                               ; |dx|
+  CMP.w #48
+  SEP #$20
+  BCS .front
+
+  LDA.w SprYH, X : XBA : LDA.w SprY, X
+  REP #$20
+  STA.b $04
+  LDA.b $20 : SEC : SBC.b $04
+  BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #48 : BCS .front_16
+  CMP.b $02 : BCS .front_16
+    ; |dx| > |dy| within 48 px -> face Side Left/Right toward Link!
+    SEP #$20
+    LDA.b $1A : LSR #4 : AND.b #$01 : ORA.b #$02 : TAY
+    LDA.b $01 : BPL .side_right
+      LDA.b #$29
+      PLB
+      RTL
+.side_right
+    LDA.b #$69
+    PLB
+    RTL
+
+.front_16
+  SEP #$20
+.front
+  LDA.w $0DC0, X : AND.b #$03 : TAY
+  LDA.b #$29
+  PLB
+  RTL
+}
+
+; Play a brief playful SFX2 reaction chime when Link talks to a Ranch NPC wearing
+; Bunny Hood ($04), Wolf Mask ($03), or Deku Mask ($01). DBR=$00, preserves X.
+WaywardNpc_MaskReactionChime:
+{
+  LDA.w $02B2
+  CMP.b #!Wayward_BunnyMaskId : BEQ .chime_bunny
+  CMP.b #!Wayward_WolfMaskId  : BEQ .chime_wolf
+  CMP.b #!Wayward_DekuMaskId  : BEQ .chime_deku
+  RTS
+.chime_bunny
+  LDA.b #$20 : STA.w $012E ; bright upbeat chime
+  RTS
+.chime_wolf
+  LDA.b #$30 : STA.w $012E ; startled cluck/bark reaction
+  RTS
+.chime_deku
+  LDA.b #$2A : STA.w $012E ; cheerful wooden chirp
+  RTS
+}
+
+; Post-reveal solicited talk & mask reaction for $3D Sub $01 Powdered-Cucco Malon
+; (called from RanchGirl_TeachSong once SprTimerA == 0 & Ocarina already owned).
+; Preserves X and caller DBR.
+WaywardNpc_PowderMalonPostReveal_Long:
+{
+  PHB
+  PEA.w $0000 : PLB : PLB
+  SEP #$30
+  LDA.w SprTimerA, X : BNE .done
+  LDA.w SprMiscD, X  : BNE .done
+  LDA.b $10 : CMP.b #$0E : BEQ .done
+  LDA.l $7EF34C : CMP.b #$01 : BCC .done ; wait until initial Ocarina gift finishes
+  LDA.w $02B2 : CMP.b #!Wayward_HorseMaskId : BEQ .done
+
+  LDA.l $7EF37A : AND.b #!Crystal_D5_GlaciaEstate : BNE .post_d5
+    ; Pre-D5: curse reminder ($010E)
+    LDY.b #$01 : LDA.b #$0E
+    JSL Sprite_ShowSolicitedMessageIfPlayerFacing : BCC .done
+      JSL WaywardQuest_OnTalkMalon
+      JSR WaywardNpc_MaskReactionChime
+      BRA .done
+
+.post_d5
+  ; Post-D5: Toto Ranch fresh milk sale offer ($0187 -> SprMiscD = 2)
+  LDY.b #$01 : LDA.b #$87
+  JSL Sprite_ShowSolicitedMessageIfPlayerFacing : BCC .done
+    JSL WaywardQuest_OnTalkMalon
+    JSR WaywardNpc_MaskReactionChime
+    LDA.b #$02 : STA.w SprMiscD, X
+.done
+  PLB
+  RTL
+}
+
+; Helper (DBR=$00, M=8, X=8): Carry set if 10 <= TimeState.Hours <= 19 (midday shift).
+RanchIndoor_IsMidday:
+{
+  LDA.l TimeState.Hours
+  CMP.b #10 : BCC .no
+  CMP.b #20 : BCS .no
+    SEC : RTS
+.no
+  CLC : RTS
+}
+
+; Filter indoor Room $0101 Ranch Girl House placements on room entry so:
+;   - Malon ($01) never spoils her Cucco curse (despawns if uncured) and yields during 10..19 market shift.
+;   - Talon ($10) & RanchHand ($12) yield indoors during their 10..19 cured OW $00 outdoor shift.
+; Out: Carry set if despawned (SprState,X cleared), Carry clear to keep. Preserves X, caller DBR.
+RanchIndoor_FilterPrep_Long:
+{
+  PHB
+  PEA.w $0000 : PLB : PLB
+  SEP #$30
+  REP #$20
+  LDA.b $A0 : CMP.w #$0101
+  SEP #$20
+  BNE .keep
+
+  LDA.w SprSubtype, X
+  CMP.b #!Sub_Wayward_MalonMarket : BEQ .chk_malon
+  CMP.b #!Sub_Wayward_Talon       : BEQ .chk_outdoor_shift
+  CMP.b #!Sub_Wayward_RanchHand   : BEQ .chk_outdoor_shift
+  BRA .keep
+
+.chk_malon
+  LDA.l SideQuestProg2 : AND.b #!SideQuest2_RanchGirl : BEQ .despawn
+  JSR RanchIndoor_IsMidday : BCS .despawn
+  BRA .keep
+
+.chk_outdoor_shift
+  LDA.l SideQuestProg2 : AND.b #!SideQuest2_RanchGirl : BEQ .keep
+  JSR RanchIndoor_IsMidday : BCS .despawn
+
+.keep
+  PLB
+  CLC
+  RTL
+
+.despawn
+  STZ.w SprState, X
+  PLB
+  SEC
+  RTL
+}
+
+; Deduplicated Room $0101 Ranch Girl House dynamic fallback spawner (active indoors $10 == $07).
+; Honors Yaze / staged ROM placements (zero duplicates via subtype check) while keeping
+; Room $101 lively even on unpatched base ROMs. Preserves A, X, Y, P, DBR.
+RanchIndoor_Tick_Long:
+{
+  PHP : PHB : REP #$30 : PHA : PHX : PHY
+  REP #$20
+  LDA.b $A0 : CMP.w #$0101
+  SEP #$30
+  BNE .exit
+
+  PEA.w $0000 : PLB : PLB
+
+  ; Wing dispatch by LinkX ($22/$23): < $0300 = Left Wing ($3E Milk Shed), >= $0300 = Right Wing ($3F Farmhouse)
+  LDA.b $23 : CMP.b #$03 : BCS .farmhouse_wing
+
+  ; Left Wing ($3E Milk Shed): Ranch Dairy Hand ($12) at tile (7,23) = ($0270, $2170) when uncured or non-midday
+  LDA.l SideQuestProg2 : AND.b #!SideQuest2_RanchGirl : BEQ .do_shed_hand
+  JSR RanchIndoor_IsMidday : BCS .exit
+.do_shed_hand
+  LDA.b #!Sub_Wayward_RanchHand : STA.b $09
+  LDA.b #$70 : STA.b $0A : LDA.b #$02 : STA.b $0B
+  LDA.b #$70 : STA.b $0C : LDA.b #$21 : STA.b $0D
+  JSR RanchIndoor_EnsureSubtype
+  BRA .exit
+
+.farmhouse_wing
+  ; Right Wing ($3F Farmhouse): Talon ($10) at tile (25,22) = ($0390, $2160) when uncured or non-midday
+  LDA.l SideQuestProg2 : AND.b #!SideQuest2_RanchGirl : BEQ .do_talon
+  JSR RanchIndoor_IsMidday : BCS .exit
+.do_talon
+  LDA.b #!Sub_Wayward_Talon : STA.b $09
+  LDA.b #$90 : STA.b $0A : LDA.b #$03 : STA.b $0B
+  LDA.b #$60 : STA.b $0C : LDA.b #$21 : STA.b $0D
+  JSR RanchIndoor_EnsureSubtype
+
+  ; Malon ($01) at tile (22,22) = ($0360, $2160) when cured AND non-midday
+  LDA.l SideQuestProg2 : AND.b #!SideQuest2_RanchGirl : BEQ .exit
+  JSR RanchIndoor_IsMidday : BCS .exit
+  LDA.b #!Sub_Wayward_MalonMarket : STA.b $09
+  LDA.b #$60 : STA.b $0A : LDA.b #$03 : STA.b $0B
+  LDA.b #$60 : STA.b $0C : LDA.b #$21 : STA.b $0D
+  JSR RanchIndoor_EnsureSubtype
+
+.exit
+  REP #$30
+  PLY : PLX : PLA : PLB : PLP
+  RTL
+}
+
+; In (DBR=$00, M=8, X=8): $09 = subtype, $0A/$0B = X, $0C/$0D = Y.
+; Spawns Sprite_WaywardVillager if subtype is not already live in any slot.
+RanchIndoor_EnsureSubtype:
+{
+  LDY.b #$0F
+.find
+  LDA.w SprState, Y : BEQ .next
+  LDA.w SprType, Y : CMP.b #Sprite_WaywardVillager : BNE .next
+  LDA.w SprSubtype, Y : CMP.b $09 : BEQ .already
+.next
+  DEY : BPL .find
+
+  LDA.b #Sprite_WaywardVillager
+  JSL Sprite_SpawnDynamically : BMI .already
+  LDA.b $09 : STA.w SprSubtype, Y
+  TAX
+  LDA.l WaywardRoster_OamCountLut, X : STA.b $00
+  LDA.w $0E40, Y : AND.b #$E0 : ORA.b $00 : STA.w $0E40, Y
+  LDA.b $0A : STA.w SprX, Y
+  LDA.b $0B : STA.w SprXH, Y
+  LDA.b $0C : STA.w SprY, Y
+  LDA.b $0D : STA.w SprYH, Y
+  LDA.b #$00
+  STA.w SprFloor, Y
+  STA.w SprMiscA, Y
+  STA.w SprFrame, Y
+  STA.w $0DC0, Y
+  STA.w SprMiscD, Y
+  STA.w SprTimerA, Y
+  LDA.b #!WaywardPack_RanchMc
+  JSL WaywardNpc_EnsurePack
+.already
+  RTS
+}
+
 ; Generic data-driven Trading Quest NPC handler (WaywardRoster_TradeReqLut/TradeMsgTable).
 ; Preserves X. Out: Carry set if subtype has trade_step >= 0.
 WaywardQuest_HandleTradeNpcLocal:
@@ -2137,6 +2496,7 @@ Sprite_WaywardVillager_Main_Long:
   CMP.b #!Sub_Wayward_SweetGranny  : BNE + : JSR WaywardSub_Granny_Main      : BRA .ret : +
   CMP.b #!Sub_Wayward_Talon        : BNE + : JSR WaywardSub_Talon_Main       : BRA .ret : +
   CMP.b #!Sub_Wayward_McElder      : BNE + : JSR WaywardSub_McElder_Main     : BRA .ret : +
+  CMP.b #!Sub_Wayward_RanchHand    : BNE + : JSR WaywardSub_RanchHand_Main   : BRA .ret : +
   JSR WaywardSub_Elder_Main
 .ret
   PLB
@@ -2147,6 +2507,34 @@ WaywardSub_Talon_Main:
 {
   JSR WaywardNpc_FaceLinkIfNear
   JSR WaywardQuest_HandleTradeNpcLocal
+  RTS
+}
+
+WaywardSub_RanchHand_Main:
+{
+  ; Gentle work step during Day (06:00-17:59), quiet watch at Night (18:00-05:59)
+  LDA.l TimeState.Hours
+  CMP.b #$12 : BCS .night_pose
+  CMP.b #$06 : BCC .night_pose
+    LDA.b $1A : LSR #5 : AND.b #$01 : STA.w SprFrame, X
+    BRA .face
+.night_pose
+  STZ.w SprFrame, X
+.face
+  JSR WaywardNpc_FaceLinkIfNear
+  LDA.w $02B2 : CMP.b #!Wayward_HorseMaskId : BEQ .done
+  ; Day vs Night oddball Ranch flavor (existing approved placeholders $0019 / $00AD)
+  LDA.l TimeState.Hours
+  CMP.b #$12 : BCS .night_msg
+  CMP.b #$06 : BCC .night_msg
+    LDY.b #$00 : LDA.b #$19
+    BRA .try_talk
+.night_msg
+  LDY.b #$00 : LDA.b #$AD
+.try_talk
+  JSL Sprite_ShowSolicitedMessageIfPlayerFacing : BCC .done
+    JSR WaywardNpc_MaskReactionChime
+.done
   RTS
 }
 
@@ -2194,6 +2582,7 @@ WaywardSub_MilkCart_Main:
 
   LDA.b #$80 : TRB.b $F6
   LDA.b #$20 : STA.w $012E ; SFX2.$20 soft chime
+  JSR WaywardNpc_MaskReactionChime
   LDA.w SprFrame, X : EOR.b #$01 : STA.w SprFrame, X
   LDA.b #$1E : STA.w SprTimerA, X
 .done
@@ -2212,9 +2601,18 @@ WaywardSub_MalonMarket_Main:
   LDA.w $02B2 : CMP.b #!Wayward_HorseMaskId : BEQ .animate
   LDA.b #!WMsg_MilkOffer : JSR WaywardQuest_ShowSolicitedIdx : BCC .animate
     JSL WaywardQuest_OnTalkMalon
+    JSR WaywardNpc_MaskReactionChime
     LDA.b #$02 : STA.w SprMiscD, X
 
 .animate
+  ; Indoors (Room $101 Farmhouse): turn smoothly to face nearby Link on L/R;
+  ; Outdoors (OW $23/$11): keep existing front wave rhythm cleanly!
+  LDA.b $1B : BEQ .outdoor_anim
+    JSR WaywardNpc_FaceLinkIfNear
+    LDA.w $0DC0, X : BEQ .outdoor_anim
+      LDA.b $1A : LSR #4 : AND.b #$01 : ORA.b #$02 : STA.w $0DC0, X
+      RTS
+.outdoor_anim
   LDA.w SprXH, X : XBA : LDA.w SprX, X
   REP #$20
   SEC : SBC.b $22

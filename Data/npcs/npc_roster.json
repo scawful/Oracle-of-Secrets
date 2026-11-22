@@ -198,7 +198,7 @@
       "editable_png": "Data/graphics/npcs/wayward_wave1_editable.png",
       "compiled_4bpp": "Data/graphics/npcs/wayward_wave1.4bpp",
       "bank": "$34",
-      "donor_source": "Oracle Wave 1 custom (Data/graphics/npcs/wayward_wave1.4bpp)",
+      "donor_source": "Literal 1:1 Capcom Minish Cap Malon (ranch_mc.png + mc_npc2.png Band 30, LW SP4, shared in Pack 0 & Pack 3)",
       "size_px": [
         16,
         24
@@ -230,7 +230,7 @@
           "y": "$0580"
         }
       ],
-      "notes": "Untouched original Wave 1 Malon Market Vendor; shares Pack 0 with MilkCart.",
+      "notes": "Literal 1:1 Minish Cap Malon shared across Pack 0 (OW $23/$11 milk stand + $3D sub $01) and Pack 3 (Room $101 Farmhouse indoors once cured, 20..09).",
       "status": "shipped",
       "region": "wayward_village",
       "world_scope": "LW",
@@ -244,7 +244,7 @@
         "SideQuestProgress2:$01",
         "WaywardQuestFlags:$04"
       ],
-      "spriteset_req": "NMI Slot 1 Pack 0 (Bank $34, wayward_wave1)",
+      "spriteset_req": "NMI Slot 1 Pack 0 (Bank $34, wayward_wave1) + Pack 3 (Bank $6B, ranch_mc_cast)",
       "source_asm": "Sprites/NPCs/wayward_villager.asm",
       "placements": [
         {
@@ -731,6 +731,7 @@
         },
         {
           "area": "$00",
+          "pack_id": 3,
           "start_hour": 10,
           "end_hour": 19,
           "flags_req": "$01",
@@ -739,7 +740,7 @@
           "y": "$01E8"
         }
       ],
-      "notes": "Literal 1:1 Minish Cap Talon active in Pack 2 (Bank $6B); accepts Trade Step $01 (Yoshi Doll -> Velvet Cloak).",
+      "notes": "Literal 1:1 Minish Cap Talon active in Pack 2 on OW $23 and Pack 3 (ranch_mc_cast) on OW $00 & Room $101 Farmhouse (uncured or 20..09); accepts Trade Step $01 (Yoshi Doll -> Velvet Cloak).",
       "status": "shipped",
       "region": "wayward_village",
       "world_scope": "LW",
@@ -750,7 +751,7 @@
       "sram_flags": [
         "TradingQuestStep:$FF"
       ],
-      "spriteset_req": "NMI Slot 1 Pack 2 (Bank $6B, wayward_mc_cast)",
+      "spriteset_req": "NMI Slot 1 Pack 2 (Bank $6B, wayward_mc_cast) + Pack 3 (Bank $6B, ranch_mc_cast)",
       "source_asm": "Sprites/NPCs/wayward_villager.asm",
       "placements": [
         {
@@ -828,6 +829,62 @@
           "kind": "ow",
           "id": "$23",
           "mode": "dynamic"
+        }
+      ]
+    },
+    {
+      "npc_id": "ranch_hand",
+      "label": "Ranch Dairy Hand (Toto Ranch)",
+      "sprite_id": "$30",
+      "subtype": 18,
+      "subtype_hex": "$12",
+      "subtype_const": "!Sub_Wayward_RanchHand",
+      "active": true,
+      "pack_id": 3,
+      "asset_id": "ranch_mc_cast",
+      "editable_png": "Data/graphics/npcs/ranch_mc_cast_editable.png",
+      "compiled_4bpp": "Data/graphics/npcs/ranch_mc_cast.4bpp",
+      "bank": "$6B",
+      "donor_source": "minish_npcs_01.png r0..r3 c3..c5 (Literal 1:1 MC Ranch Dairy Hand; 15x23 Front, 15x23 Step, 16x23 Side)",
+      "size_px": [16, 23],
+      "oam_slots": 5,
+      "npc_role": "villager",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": ["$0019", "$00AD"],
+      "schedule": [
+        {
+          "area": "$00",
+          "start_hour": 10,
+          "end_hour": 19,
+          "flags_req": "$01",
+          "facing": 0,
+          "x": "$0248",
+          "y": "$01E8"
+        }
+      ],
+      "notes": "Literal 1:1 Minish Cap Ranch Dairy Hand active in Pack 3 (ranch_mc_cast, Bank $6B): Room $101 Milk Shed ($3E) @(7,23) uncured/night/morning + OW $00 yard midday alongside Talon.",
+      "status": "shipped",
+      "region": "toto_ranch",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [],
+      "sram_flags": [
+        "SideQuestProgress2:$01"
+      ],
+      "spriteset_req": "NMI Slot 1 Pack 3 (Bank $6B, ranch_mc_cast)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$00",
+          "mode": "dynamic"
+        },
+        {
+          "kind": "room",
+          "id": "$0101",
+          "mode": "staged",
+          "expected_subtype": 18
         }
       ]
     },

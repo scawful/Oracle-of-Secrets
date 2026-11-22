@@ -94,6 +94,7 @@ SUB_ANJU = 0x06
 SUB_SWEET_GRANNY = 0x0B
 SUB_TALON = 0x10
 SUB_MC_ELDER = 0x11
+SUB_RANCH_HAND = 0x12
 SUB_WISE_ELDER = 0x0F
 SPR_ID_WAYWARD = 0x30
 HORSE_MASK_ID = 0x09
@@ -703,9 +704,9 @@ class WaywardTravelersTest(unittest.TestCase):
 
         # 2. Full 24h Wave 1 + Pack 2 MC Cast schedule verification (dual-ROM coords!)
         expectations = [
-            # Pack 0 (Wave 1) & Pack 2 Talon Ranch midday/dusk
+            # Pack 0 (Wave 1) & Pack 3 Ranch MC Cast (Talon + Ranch Dairy Hand) midday/dusk
             (0x00, 7,  1, 0, [(SUB_MILK_CART, 0x01, 0x0220, 0x01E8)]),
-            (0x00, 13, 1, 2, [(SUB_TALON, 0x00, 0x0220, 0x01E8)]),
+            (0x00, 13, 1, 3, [(SUB_TALON, 0x00, 0x0220, 0x01E8), (SUB_RANCH_HAND, 0x00, 0x0248, 0x01E8)]),
             (0x23, 13, 1, 0, [(SUB_MILK_CART, 0x01, 0x06F0, 0x0930), (SUB_MALON_MARKET, 0x00, 0x0720, 0x0930)]),
             (0x11, 18, 1, 0, [(SUB_MILK_CART, 0x00, 0x0380, 0x0568), (SUB_MALON_MARKET, 0x00, 0x03A0, 0x0580)]),
             (0x00, 22, 1, 0, [(SUB_MILK_CART, 0x01, 0x0220, 0x01E8)]),
