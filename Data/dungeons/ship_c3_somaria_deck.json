@@ -1,0 +1,47 @@
+{
+  "room": "0xC3",
+  "room_decimal": 195,
+  "plate_tile8": [15, 16],
+  "plate_tiletype": "0x24",
+  "chest_tile8": [20, 17],
+  "chest_item": "0x32",
+  "sheet07_repair_source": 9,
+  "sheet07_repair_tiles": [18, 19, 43, 59],
+  "sheet13_notes": {
+    "local_tiles": ["0x00", "0x01", "0x1A", "0x1B"],
+    "shared_blocksets": [3, 9, 10, 11, 15, 16, 17],
+    "note": "Diagonal timber glyphs on Sheet $13 remain unbundled; review all shared blockset consumers before altering Sheet $13 globally."
+  },
+  "expected_doors": [
+    {"tile_x": 58, "tile_y": 47, "type_id": "0x00"},
+    {"tile_x": 14, "tile_y": 4, "type_id": "0x00"},
+    {"tile_x": 46, "tile_y": 4, "type_id": "0x00"},
+    {"tile_x": 34, "tile_y": 47, "type_id": "0x36"}
+  ],
+  "edits": [
+    {
+      "op": "replace",
+      "index": 57,
+      "before": {"id": 288, "x": 15, "y": 16, "size": 0, "list": 0},
+      "object": {"id": 4048, "x": 15, "y": 16, "size": 0, "list": 0}
+    },
+    {
+      "op": "replace",
+      "index": 53,
+      "before": {"id": 292, "x": 6, "y": 38, "size": 0, "list": 0},
+      "object": {"id": 224, "x": 12, "y": 13, "size": 5, "list": 0}
+    },
+    {
+      "op": "replace",
+      "index": 29,
+      "before": {"id": 4062, "x": 56, "y": 56, "size": 11, "list": 0},
+      "object": {"id": 4062, "x": 8, "y": 15, "size": 11, "list": 0}
+    },
+    {
+      "op": "replace",
+      "index": 30,
+      "before": {"id": 4062, "x": 38, "y": 56, "size": 11, "list": 0},
+      "object": {"id": 4062, "x": 8, "y": 17, "size": 11, "list": 0}
+    }
+  ]
+}
