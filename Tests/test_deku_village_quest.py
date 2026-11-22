@@ -595,6 +595,20 @@ class TestDekuVillageAndQuest(unittest.TestCase):
         self.assertEqual(h.get(SFX3_PORT), 0x00)
         self.assertEqual(h.bad_writes, [])
 
+    def test_06_sheet_2b_packer_avoids_asm_banks_62_63_and_5d(self) -> None:
+        """RETRO Change I regression guard: Sheet $2B packs into ASM-unowned Bank $5C high tail,
+        never ASM-owned Bank $62 (minish_shrine_pots/ship_c3), Bank $63 (kits), or Bank $5D (OOSG)."""
+        sys.path.insert(0, str(ROOT / "Scripts/Proposals"))
+        import apply_lane_b_deku_swamp_20261121 as lane_b
+
+        start = lane_b.SHEET_2B_PACK_PC_START
+        end = lane_b.SHEET_2B_PACK_PC_END
+        self.assertEqual(start, 0x2E7000)
+        self.assertEqual(end, 0x2E8000)
+        # Strictly outside Bank $5D (0x2E8000..0x2F0000), Bank $62 (0x310000..0x318000), Bank $63 (0x318000..0x320000)
+        for forbidden_lo, forbidden_hi in ((0x2E8000, 0x2F0000), (0x310000, 0x318000), (0x318000, 0x320000)):
+            self.assertTrue(end <= forbidden_lo or start >= forbidden_hi)
+
 
 if __name__ == "__main__":
     unittest.main()

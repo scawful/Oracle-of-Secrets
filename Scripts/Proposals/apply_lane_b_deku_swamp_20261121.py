@@ -17,14 +17,18 @@ Technical Contract:
       * $28, $37 (tt=$02 solid): Carved Deku Royal Totem Pedestal Base ($09DA, Pal 4 HI)
       * $38, $1A (tt=$02/$01 solid): Broad-Leaf Swamp Bush ($09DB, Pal 4 HI)
       * $39, $18 (tt=$01/$02 solid): Ring-Grained Mossy Stump Marker ($09DE, Pal 4 HI)
-  - Compresses modified Sheet $2B with lz2 into verified-empty Bank $62
-    (PC $310000..$317FFF, SNES $E2:8000+) and updates both legacy + ZSOW sheet pointer tables.
+  - Compresses modified Sheet $2B with lz2 into verified-free, ASM-unowned
+    Bank $5C high tail (PC $2E7000..$2E7FFF, SNES $DC:F000+; 26 KB above
+    dungeon pot-item streams at $2E0000..$2E08C6) and updates both legacy +
+    ZSOW sheet pointer tables. (NEVER writes ASM-owned Bank $62
+    [Masks/minish_shrine_pots.asm + Dungeons/ship_c3_somaria_chest.asm] or
+    Bank $63 [kits.asm + wall_profiles.asm] — RETRO Change I verified!)
   - Allocates 6 globally unused, unpinned Tile16 IDs ($09D9-$09DE).
-  - Applies curated, walkability-verified scenic placements strictly on SW $A8/$A9,
-    plus staged Special OW Deku Village MM Deku King ($A0) & River Zora ($34) placements:
-      * SW $A9 (41, 17) -> $A0 MM Deku King (Sub $03 via MMDeku_OwSubtypeTable)
-      * SW $A8 (28, 17) -> $34 River Zora Coral-Teal Walker (Sub $00 via MMDeku_ZoraOwTable)
-      * SW $A8 (26, 12) -> $34 River Zora Coral-Teal Swimmer (Sub $01 in lagoon)
+  - Applies curated, walkability-verified lived-in Deku Village layout on
+    SW $A8/$A9 (Royal Deku Pavilion, Market Hummock, 2 Canopy Hover Trial
+    Islets, Butler Canopy Perch, 4 Deku Flower launch pads on 0x0AA3 plinths,
+    $A9 <-> $B1 south pass gx=44..47) + 15-sprite Day+Night roster + OW $2D
+    Phase 2 solid-statue sprite fixes, leaving OW $2E/$2F 100% untouched.
 """
 from __future__ import annotations
 
@@ -58,8 +62,12 @@ DEFAULT_SOURCE_PROJ = Path.home() / "Zelda/Projects/Oracle-of-Secrets/Oracle-of-
 REF_SWAMP1 = Path("/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Swamp1.png")
 REF_SWAMP2 = Path("/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Swamp2.png")
 
-BANK62_PC_START = 0x310000
-BANK62_PC_END = 0x318000
+# ASM-unowned Bank $5C high tail (PC $2E7000..$2E7FFF, SNES $DC:F000..$DC:FFFF).
+# RETRO Change I verified: Bank $62 is ASM-owned by Masks/minish_shrine_pots.asm
+# ($62:8000) & Dungeons/ship_c3_somaria_chest.asm ($62:C000) and Bank $63 is
+# ASM-owned by kits.asm/wall_profiles.asm, so neither may host ROM-packed sheets.
+SHEET_2B_PACK_PC_START = 0x2E7000
+SHEET_2B_PACK_PC_END = 0x2E8000
 SHEET_2B_ID = 0x2B
 NEW_TILE16_IDS = (0x09D9, 0x09DA, 0x09DB, 0x09DC, 0x09DD, 0x09DE)
 TARGET_MAPS = (0xA8, 0xA9)
@@ -835,10 +843,13 @@ def run_proposal(
     src_bytes = bytearray(src_rom_path.read_bytes())
     src_sha = hashlib.sha256(src_bytes).hexdigest()
 
-    # 1. Verify Bank $62 empty & Tile16 IDs unpinned + unused globally
-    nonzero_b62 = sum(1 for b in src_bytes[BANK62_PC_START:BANK62_PC_END] if b != 0)
-    if nonzero_b62 != 0:
-        raise RuntimeError(f"Bank $62 not empty ({nonzero_b62} non-zero bytes)")
+    # 1. Verify ASM-unowned Bank $5C high tail empty & Tile16 IDs unpinned + unused globally
+    nonzero_pack = sum(1 for b in src_bytes[SHEET_2B_PACK_PC_START:SHEET_2B_PACK_PC_END] if b not in (0x00, 0xFF))
+    if nonzero_pack != 0:
+        raise RuntimeError(
+            f"Bank $5C pack window 0x{SHEET_2B_PACK_PC_START:06X}..0x{SHEET_2B_PACK_PC_END:06X} "
+            f"not empty ({nonzero_pack} non-empty bytes)"
+        )
 
     ctx = cos.OverworldContext(bytes(src_bytes), ROOT)
     used_chrs_in_4 = set()
@@ -965,7 +976,9 @@ def run_proposal(
         "mode": mode,
         "source_rom": str(src_rom_path),
         "source_sha256": src_sha,
-        "sheet_2b_bank62_bytes": len(comp_2b),
+        "sheet_2b_pack_pc": f"0x{SHEET_2B_PACK_PC_START:06X}",
+        "sheet_2b_pack_snes": f"${0x80 | (SHEET_2B_PACK_PC_START // 0x8000):02X}:{0x8000 | (SHEET_2B_PACK_PC_START & 0x7FFF):04X}",
+        "sheet_2b_pack_bytes": len(comp_2b),
         "reserved_2b_chars": {k: f"0x{v:02X}" for k, v in RESERVED_2B_CHARS.items()},
         "new_tile16_ids": [f"0x{t:04X}" for t in NEW_TILE16_IDS],
         "tile_write_count": len(tile_writes),
@@ -990,7 +1003,7 @@ def run_proposal(
         raise ValueError("--work-dir is required in apply mode")
     _refuse_if_unsafe_target(work_rom_path)
 
-    # 3. Apply Sheet $2B relocation into Bank $62 + new Tile16 entries on staged ROM copy
+    # 3. Apply Sheet $2B relocation into ASM-unowned Bank $5C high tail ($DC:F000) + new Tile16 entries
     rom = bytearray(src_bytes)
     raw_dir = bytes(rom[lnl.DIRECTORY_PC : lnl.DIRECTORY_PC + lnl.DIRECTORY_SIZE])
     revision = struct.unpack_from("<H", raw_dir, 8)[0] if raw_dir.startswith(lnl.MAGIC) else 0
@@ -999,10 +1012,14 @@ def run_proposal(
     else:
         capacity, tail_actor_bank, entries_map = 160, 0x4C, None
 
-    b62_cursor = BANK62_PC_START
-    rom[b62_cursor : b62_cursor + len(comp_2b)] = comp_2b
-    snes_bank = 0x80 | (b62_cursor // 0x8000)
-    snes_addr = 0x8000 | (b62_cursor & 0x7FFF)
+    pack_cursor = SHEET_2B_PACK_PC_START
+    if pack_cursor + len(comp_2b) > SHEET_2B_PACK_PC_END:
+        raise RuntimeError(
+            f"Sheet $2B compressed payload ({len(comp_2b)} B) exceeds Bank $5C high tail window"
+        )
+    rom[pack_cursor : pack_cursor + len(comp_2b)] = comp_2b
+    snes_bank = 0x80 | (pack_cursor // 0x8000)
+    snes_addr = 0x8000 | (pack_cursor & 0x7FFF)
     hi = (snes_addr >> 8) & 0xFF
     lo = snes_addr & 0xFF
     for tb, th, tl in (
@@ -1012,14 +1029,14 @@ def run_proposal(
         rom[tb + SHEET_2B_ID] = snes_bank
         rom[th + SHEET_2B_ID] = hi
         rom[tl + SHEET_2B_ID] = lo
-    b62_cursor += (len(comp_2b) + 15) & ~15
+    pack_cursor += (len(comp_2b) + 15) & ~15
 
     for tid, quads in new_t16_defs.items():
         off = sic.PC_MAP16_EXPANDED + tid * 8
         for qi, q in enumerate(quads):
             _write_u16(rom, off + qi * 2, q)
 
-    # Split writes: >= 0xA0 (SW $A8/$A9) via native Map32 + Bank $62; < 0xA0 via z3ed overworld-set-tile
+    # Split writes: >= 0xA0 (SW $A8/$A9) via native Map32 + Bank $5C sheet; < 0xA0 via z3ed overworld-set-tile
     tail_writes: dict[int, list[tuple[int, int, int]]] = {}
     base_writes: list[tuple[int, int, int, int, int]] = []
     for item in tile_writes:
