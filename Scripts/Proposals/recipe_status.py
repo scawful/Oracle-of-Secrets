@@ -133,6 +133,12 @@ PROBES: dict[str, Probe] = {
     "apply_wind_tribe_sky_islands": Probe(
         _IN_OUT, applied_check=False, refusal_exceptions=("RuntimeError",)
     ),
+    "stage_abyss_houses_caves_20261122": Probe(
+        ("--rom", "{rom}", "--output", "{out}", "--z3ed", "{z3ed}"), needs=("z3ed",)
+    ),
+    "stage_abyss_layer1_rosters_20261122": Probe(
+        ("--rom", "{rom}", "--write", "--z3ed", "{z3ed}"), output="{rom}", needs=("z3ed",)
+    ),
     "stage_audit_p1_sprite_placements": Probe(_STAGE_NAMED),
     "stage_expanded_rooms_and_ent85": Probe(("--rom", "{rom}", "--output", "{out}", "--apply")),
     "stage_gfx_sheet_reclaim": Probe(("--rom", "{rom}", "--output", "{out}", "--apply")),
@@ -150,6 +156,7 @@ PROBES: dict[str, Probe] = {
     ),
     "stage_ow51_ordinary_crossing": Probe(_STAGE_NAMED, needs=("z3ed",), applied_check=False),
     "stage_post_b1_night_vram_and_pits": Probe(_STAGE_NAMED),
+    "stage_rm011a_church_palette_20261122": Probe(("--rom", "{rom}", "--output", "{out}", "--apply")),
     "stage_ship_c3_somaria_deck": Probe(
         _MANIFEST, output="{stage}/ship-c3-somaria-deck.sfc", needs=("manifest", "z3ed")
     ),
