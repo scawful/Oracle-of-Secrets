@@ -103,6 +103,20 @@ class RouteAuditTest(unittest.TestCase):
         self.assertEqual(result["status"], "finding")
         self.assertEqual(result["mismatch_tile8"], [(3,2),(4,1)])
 
+    def test_pit_wall_contact_rejects_one_tile_of_floor_between_wall_and_pit(self):
+        upper = bytearray(pathfind.LAYER_SIZE)
+        upper[130:133] = bytes([1, 1, 1])
+        upper[194:197] = bytes([0x20, 0, 0x20])
+        upper[259] = 0x20
+        check = {"wall_tile8": [2, 2], "length": 3, "floor_side": "south",
+                 "layer": "upper", "adjacent": "pit"}
+        kinds = {0: "floor", 1: "solid", 0x20: "pit"}
+        result = check_wall_contact(check, {"upper": upper}, kinds)
+        self.assertEqual(result["status"], "finding")
+        self.assertEqual(result["mismatch_tile8"], [(3, 3)])
+        upper[195] = 0x20
+        self.assertEqual(check_wall_contact(check, {"upper": upper}, kinds)["status"], "passed")
+
     def test_walk_surface_checks_final_lower_owner_only_on_exposed_floor(self):
         upper = bytearray(pathfind.LAYER_SIZE)
         lower = bytearray(pathfind.LAYER_SIZE)

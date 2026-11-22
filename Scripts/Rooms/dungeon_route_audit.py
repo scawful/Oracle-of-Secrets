@@ -319,7 +319,7 @@ def check_rim(check, owners, objects=None):
 
 
 def check_wall_contact(check, attrs, kinds):
-    """Check both rows of a new bank's seam against an existing layout wall."""
+    """Check the layout wall face and the terrain immediately beside it."""
     x, y = check["wall_tile8"]
     length = check["length"]
     dx, dy = {"north": (0, -1), "south": (0, 1), "east": (1, 0), "west": (-1, 0)}[
@@ -327,13 +327,17 @@ def check_wall_contact(check, attrs, kinds):
     if any(type(v) is not int for v in (x, y, length)) or not 0 < length <= GRID:
         raise ValueError("Wall contact requires an integer anchor and positive Tile8 length")
     walls = [(x + abs(dy) * i, y + abs(dx) * i) for i in range(length)]
-    floor = [(col + dx, row + dy) for col, row in walls]
-    if any(not (0 <= col < GRID and 0 <= row < GRID) for col, row in walls + floor):
+    adjacent = [(col + dx, row + dy) for col, row in walls]
+    if any(not (0 <= col < GRID and 0 <= row < GRID) for col, row in walls + adjacent):
         raise ValueError("Wall contact extends beyond the room")
+    allowed = {"walkable": {"floor", "rail"}, "pit": {"pit"}}.get(
+        check.get("adjacent", "walkable"))
+    if allowed is None:
+        raise ValueError("Wall contact adjacent terrain must be walkable or pit")
     grid = attrs[check["layer"]]
-    mismatches = [cell for cells, allowed in ((walls, {"solid"}), (floor, {"floor", "rail"}))
-                  for cell in cells if kinds[grid[cell[1] * GRID + cell[0]]] not in allowed]
-    return {**check, "wall_cells": walls, "mismatch_tile8": mismatches,
+    mismatches = [cell for cells, expected in ((walls, {"solid"}), (adjacent, allowed))
+                  for cell in cells if kinds[grid[cell[1] * GRID + cell[0]]] not in expected]
+    return {**check, "wall_cells": walls, "adjacent_cells": adjacent, "mismatch_tile8": mismatches,
             "status": "finding" if mismatches else "passed"}
 
 
