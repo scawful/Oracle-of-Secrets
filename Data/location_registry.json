@@ -458,6 +458,37 @@
     "fairy_fountain_4": { "name": "Fairy Fountain", "room": "0x116" }
   },
 
+  "worlds": {
+    "_note": "Every place label starts with the world label. Overworld areas use overworld_areas[registry_key] keyed by area & 0x3F. WORLDFLAG $7E0FFF is 1 exactly when $8A is in the eon_abyss range. Read by Scripts/Debug/oos_locations.py and the mesen2-oos client.",
+    "kalyxo": {
+      "label": "Kalyxo",
+      "worldflag": 0,
+      "area_min": "0x00",
+      "area_max": "0x3F",
+      "registry_key": "light_world",
+      "aliases": ["Light World", "LW"]
+    },
+    "eon_abyss": {
+      "label": "Eon Abyss",
+      "worldflag": 1,
+      "area_min": "0x40",
+      "area_max": "0x7F",
+      "registry_key": "dark_world",
+      "aliases": ["Dark World", "DW", "Abyss"]
+    },
+    "lyra_sea": {
+      "label": "Lyra Sea",
+      "worldflag": 0,
+      "area_min": "0x80",
+      "area_max": "0xBF",
+      "registry_key": null,
+      "aliases": ["East Kalyxo", "Kalyxo Coast", "special overworld", "tail maps"],
+      "coastal_label": "East Kalyxo",
+      "coastal_maps": ["0x82", "0x83", "0x90", "0x91", "0x92", "0x98", "0xA0", "0xA8", "0xB0", "0xB8"],
+      "source": "Docs/Technical/terminology_glossary.md#special-overworld-domain-model"
+    }
+  },
+
   "overworld_areas": {
     "light_world": {
       "0x00": "Ranch",
