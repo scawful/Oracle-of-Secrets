@@ -122,8 +122,8 @@ Ferryman_StopTable:
   ; Stop 2: Fishing Village Quay ($A0) -> crosses to Kalyxo Docks (stop 0)
   db $A0, 26, 29, $00
   dw !FerryMsg_Prompt_ToDocks, !FerryMsg_Blocked, !FerryMsg_Declined
-  ; Stop 3: Kalyxo Docks East Pier ($31) -> crosses to Sea Zora Quay (stop 1)
-  db $31, 16, 22, $01
+  ; Stop 3: Kalyxo Docks East Pier ($31) -> parent $30 coords (48,22) -> crosses to Sea Zora Quay (stop 1)
+  db $31, 48, 22, $01
   dw !FerryMsg_Prompt_ToQuay, !FerryMsg_Blocked, !FerryMsg_Declined
   db $FF
 Ferryman_StopTableEnd:
@@ -176,7 +176,9 @@ Ferryman_FindStopByArea:
 ; ---------------------------------------------------------
 ; Ferryman_StageCurrentArea
 ; If on Overworld ($1B == 0) in a registered dock area, writes
-; (!Sprite_Ferryman + 1) to $7FDF80[(tile_y << 6) | tile_x] when empty.
+; (!Sprite_Ferryman + 1) to Overworld_LoadSprites ($09C528) 4x4-block cell key:
+;   (((tile_y >> 4) << 2) | (tile_x >> 4)) << 8 | ((tile_y & $0F) << 4) | (tile_x & $0F)
+; when that cell in $7FDF80 is empty.
 ; On $A0, yields to LyraTalker's ShopMan boatman when !ENABLE_LYRA_TALKERS == 1.
 ; ---------------------------------------------------------
 Ferryman_StageCurrentArea:
@@ -184,29 +186,43 @@ Ferryman_StageCurrentArea:
   PHP : SEP #$30 : PHB
   LDA.b #$00 : PHA : PLB
 
-  LDA.b $1B : BNE .done                  ; Overworld only
+  LDA.b $1B : BEQ + : JMP .done : +      ; Overworld only
   LDA.b $8A
 if !ENABLE_LYRA_TALKERS == 1
-  CMP.b #$A0 : BEQ .done                 ; LyraTalker entry 4 already stands at (26,29)
+  CMP.b #$A0 : BNE + : JMP .done : +     ; LyraTalker entry 4 already stands at (26,29)
 endif
-  JSL Ferryman_FindStopByArea : BCC .done
+  JSL Ferryman_FindStopByArea : BCS + : JMP .done : +
 
   PHA
   TXA : STA.l Ferryman_OriginStop
   PLA
   STA.l Ferryman_StagedArea
 
-  ; Compute 12-bit $7FDF80 cell offset = (tile_y << 6) | tile_x into X (16-bit)
+  ; Preserve caller zero-page scratch $00-$03 across block-key math.
+  LDA.b $00 : PHA : LDA.b $01 : PHA
+  LDA.b $02 : PHA : LDA.b $03 : PHA
+
   TYX
   LDA.l Ferryman_StopTable+2, X          ; tile_y (0..63)
-  REP #$20
-  AND.w #$003F
-  ASL #6                                 ; tile_y << 6
-  STA.b $00
+  AND.b #$3F : STA.b $00
   LDA.l Ferryman_StopTable+1, X          ; tile_x (0..63)
-  AND.w #$003F
-  ORA.b $00
-  REP #$10
+  AND.b #$3F : STA.b $01
+
+  ; Wide $30/$31 shares parent $30 (48,22); if $09C4AC loaded subscreen $31
+  ; ($0FBC = $0200, i.e. $0FBD == $02), adjust tile_x by -32 relative to $0FBC.
+  LDA.b $8A : AND.b #$FE : CMP.b #$30 : BNE .coord_ok
+  LDA.w $0FBD : CMP.b #$02 : BNE .coord_ok
+    LDA.b $01 : SEC : SBC.b #$20 : AND.b #$3F : STA.b $01
+.coord_ok
+  LDA.b $00 : LSR #4 : ASL #2 : STA.b $02 ; (tile_y >> 4) << 2
+  LDA.b $01 : LSR #4 : CLC : ADC.b $02
+  STA.b $03                               ; high byte = block (y>>4)*4 + (x>>4)
+  LDA.b $00 : AND.b #$0F : ASL #4 : STA.b $02
+  LDA.b $01 : AND.b #$0F : ORA.b $02
+  STA.b $02                               ; low byte = ((ty&$0F)<<4)|(tx&$0F)
+
+  REP #$30
+  LDA.b $02
   TAX
   SEP #$20
   LDA.l $7FDF80, X : BNE .skip_write     ; never clobber an authored room actor
@@ -214,6 +230,8 @@ endif
     STA.l $7FDF80, X
 .skip_write
   SEP #$10
+  PLA : STA.b $03 : PLA : STA.b $02
+  PLA : STA.b $01 : PLA : STA.b $00
   LDA.b #$00 : STA.l Ferryman_MenuState
 
 .done
@@ -232,7 +250,9 @@ Ferryman_Prep:
   SEP #$30
 
   LDA.b #$01 : STA.w SprGfx, X           ; stationary ShopMan facing pose
-  LDA.b #$0C : STA.w $0F50, X            ; Shopkeeper OAM props/palette
+  ; Sprite_DrawMultiple ($05DFB2) XORs $05F8FB+$0C (pal 6, page 0) with $04 ($0F50):
+  ; $01 sets bit 0 (VRAM page 1 = Slot 0 $BE) and keeps palette 6 (OBJ6, rain-math safe).
+  LDA.b #$01 : STA.w $0F50, X
   LDA.b #$00
   STA.w SprAction, X
   STA.w SprMiscA, X
