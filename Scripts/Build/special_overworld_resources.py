@@ -82,6 +82,11 @@ def _four_bpp(pixels):
     return bytes(raw)
 
 
+# Window rows that Core/gfx_sheet_table.asm GfxSheetWindowEmit always leaves
+# empty for world 2 (no base pointer is kept for them).
+SPECIAL_WORLD_EMPTY_WINDOW_ROWS = frozenset((0xE3, 0xF6, 0xF7, 0xF8))
+
+
 def _color_bytes(colors):
     return b''.join(b'\x00\x00\x00' if value is None else
                     b'\x01' + struct.pack('<H', value) for value in colors)
@@ -165,7 +170,12 @@ def _graphics_sources(value, graphics_root):
         authenticated[sheet] = (raw, grid, source_record)
     _require(set(provenance) == {'spec', 'spec_sha1', 'sheets'}
              and provenance.get('sheets') == expected, 'GRAPHICS_SOURCE_ROWS_MISMATCH')
-    return authenticated
+    # The provenance rows above name every selected global entry. Pixels for
+    # the special world (world 2) follow GfxSheetWindowEmit instead: an entry
+    # scoped only to other worlds does not own the row here, so the page reads
+    # the base ROM sheet (e.g. $FA/$FB stay the Dragon Ship, not Goron/Tingle).
+    return {sheet: authenticated[sheet] for sheet, entry in selected.items()
+            if not entry.get('worlds') or 2 in entry['worlds']}
 
 
 def selected_sky_overlay_contexts(value, graphics_root):
@@ -713,6 +723,10 @@ def plan_saved_native_terrain(source, exported, *, graphics_root=None,
                 empty = slot.get('empty')
                 _require(type(empty) is bool and type(sheet) is int
                          and (not empty or sheet == 0), 'SLOT_SOURCE_INVALID')
+                # GfxSheetWindowEmit empties these window rows in world 2
+                # unless a world-2 entry claims them; never read base bytes.
+                _require(empty or sheet not in SPECIAL_WORLD_EMPTY_WINDOW_ROWS
+                         or sheet in authenticated, 'SPECIAL_WORLD_WINDOW_ROW_EMPTY')
                 decoded, _ = read_sheet(sheet)
                 _require(slot.get('decoded_sheet_sha256') == _sha(decoded),
                          'SHEET_HASH_MISMATCH')

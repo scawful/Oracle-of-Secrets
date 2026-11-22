@@ -528,6 +528,67 @@ class SavedNativeTerrainResourcesTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'GRAPHICS_SPEC_MISMATCH'):
             R.plan_saved_native_terrain(self.source, self.seal(legacy), graphics_root=root)
 
+    def _decodes(self, sheet):
+        try:
+            R._source_sheets(self.source)[0](sheet)
+        except ValueError:
+            return False
+        return True
+
+    def test_other_world_entry_keeps_base_rom_sheet_for_special_world(self):
+        # $FA/$FB pattern: an entry scoped to worlds 0/1/3 stays in the
+        # provenance rows, but world-2 pages read the base ROM sheet.
+        root, value, _ = self.bound_global()
+        ordinary_path = root / 'Data/graphics/source_sprite_sheets.json'
+        spec_data = json.loads(ordinary_path.read_text())
+        sheet = 0xFA
+        # The fixture has no ship art; give row $FA a real base-ROM pointer.
+        table = R.sheet_table
+        donor = next(g for g in range(0x100) if self._decodes(g))
+        pointer = table.ptr(self.source, donor)
+        source = bytearray(self.source)
+        for name, shift in (('NEW_BANK', 16), ('NEW_HIGH', 8), ('NEW_LOW', 0)):
+            source[table.pc(getattr(table, name)) + sheet] = (pointer >> shift) & 0xFF
+        self.source = bytes(source)
+        value['source_rom_sha256'] = R._sha(self.source)
+        base, _ = R._source_sheets(self.source)[0](sheet)
+        for page in value['pages']:
+            for state in page['resolved_states']:
+                state['slots'][1].update(sheet_id=sheet, empty=False,
+                    decoded_sheet_sha256=R._sha(base), resolved_slot_sha256=R._sha(base))
+        grid = [[5] * 128 for _ in range(32)]
+        raw = R.sheet_codec.grid_to_sheet(grid)
+        (ordinary_path.parent / 'goron.txt').write_text(R.sheet_codec.grid_to_text(grid))
+        spec_data['sheets'].append(dict(global_sheet=hex(sheet), source='goron.txt',
+            worlds=[0, 1, 3], decoded_sha256=R._sha(raw), why='other worlds'))
+        ordinary_path.write_text(json.dumps(spec_data))
+        provenance = value['graphics_source']
+        provenance['spec_sha1'] = hashlib.sha1(ordinary_path.read_bytes()).hexdigest()
+        provenance['sheets'].append(dict(sheet_id=sheet, source='goron.txt', flag=None,
+            decoded_sheet_sha256=R._sha(bytes([5] * 4096))))
+        provenance['sheets'].sort(key=lambda row: row['sheet_id'])
+        result = R.plan_saved_native_terrain(self.source, self.seal(value), graphics_root=root)
+        row, = [s for s in result['decoded_sheets'] if s['sheet_id'] == sheet]
+        self.assertIn('pointer_snes', row)
+        self.assertNotIn('source_provenance', row)
+        # The same rows still authenticate: the entry is not silently dropped.
+        missing = copy.deepcopy(value)
+        missing['graphics_source']['sheets'] = [
+            r for r in missing['graphics_source']['sheets'] if r['sheet_id'] != sheet]
+        with self.assertRaisesRegex(ValueError, 'GRAPHICS_SOURCE_ROWS_MISMATCH'):
+            R.plan_saved_native_terrain(self.source, self.seal(missing), graphics_root=root)
+
+    def test_special_world_refuses_rows_the_runtime_leaves_empty(self):
+        root, value, _ = self.bound_global()
+        for row in sorted(R.SPECIAL_WORLD_EMPTY_WINDOW_ROWS):
+            bad = copy.deepcopy(value)
+            for page in bad['pages']:
+                for state in page['resolved_states']:
+                    state['slots'][1]['sheet_id'] = row
+            with self.subTest(row=hex(row)), self.assertRaisesRegex(
+                    ValueError, 'SPECIAL_WORLD_WINDOW_ROW_EMPTY'):
+                R.plan_saved_native_terrain(self.source, self.seal(bad), graphics_root=root)
+
     def test_canonical_spec_cannot_be_an_internal_symlink_alias(self):
         root, value, _ = self.bound_global()
         path = root / 'Data/graphics/source_sprite_sheets.json'
