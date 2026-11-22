@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from dungeon_route_audit import (
     UW_VECTORS, check_door_access, check_pit_mask, check_rim, check_route,
     check_walk_surface, check_wall_contact, explore,
-    interaction_approaches, pathfind, rim_cells,
+    interaction_approaches, oriented_rim_corners, pathfind, rim_cells,
     room_interactions, tile_behaviors,
 )
 
@@ -144,6 +144,29 @@ class RouteAuditTest(unittest.TestCase):
         attrs[5 * 64 + 4] = 0
         self.assertEqual(check_door_access(check, [door], {"upper": pathfind.Grid(attrs)})["status"],
                          "passed")
+
+    def test_oriented_rim_reports_wrong_piece_at_a_turn(self):
+        vertices = [[2, 2], [6, 2], [6, 4], [8, 4], [8, 8], [2, 8]]
+        expected = {(2, 2): 0x118, (6, 2): 0x11A, (6, 4): 0xFA4,
+                    (8, 4): 0x11A, (8, 8): 0x11B, (2, 8): 0x119}
+        self.assertEqual(oriented_rim_corners(vertices), expected)
+        self.assertEqual(oriented_rim_corners(vertices[::-1]), expected)
+        owners = {(0, *point): expected.get(point, 0x07) for point in rim_cells(vertices)}
+        objects = {
+            i: {"object_x": x, "object_y": y, "object_id_dec": object_id,
+                "tiles": [{"layer": 0}]}
+            for i, ((x, y), object_id) in enumerate(expected.items())
+        }
+        check = {"rim_loop_tile8": vertices, "verify_rim_orientation": True}
+        self.assertEqual(check_rim(check, owners, objects)["rim_orientation_tile8"], [])
+        objects[2]["object_id_dec"] = 0x11A
+        owners[(0, 6, 4)] = 0x11A
+        result = check_rim(check, owners, objects)
+        self.assertEqual(result["rim_gap_tile8"], [])
+        self.assertEqual(result["rim_orientation_issues"], [{
+            "tile8": (6, 4), "expected_object_id": 0xFA4,
+            "placed_object_ids": [0x11A], "visible_object_id": 0x11A,
+        }])
 
 
 if __name__ == "__main__":

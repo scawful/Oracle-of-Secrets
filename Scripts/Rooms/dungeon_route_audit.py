@@ -260,7 +260,32 @@ def rim_cells(points):
     return cells
 
 
-def check_rim(check, owners):
+def oriented_rim_corners(vertices):
+    """Derive the native deep corner family and facing from the closed cut."""
+    area2 = sum(x * ny - nx * y for (x, y), (nx, ny) in
+                zip(vertices, vertices[1:] + vertices[:1]))
+    if not area2:
+        raise ValueError("Oriented rim needs a nonzero enclosed area")
+    winding = 1 if area2 > 0 else -1
+    result = {}
+    for index, (x, y) in enumerate(vertices):
+        px, py = vertices[index - 1]
+        nx, ny = vertices[(index + 1) % len(vertices)]
+        turn = (x - px) * (ny - y) - (y - py) * (nx - x)
+        if not turn:
+            raise ValueError("Oriented rim vertices must be turns")
+        # With a convex pit corner, the two incident edges enclose the
+        # opening. With a concave pit corner, they enclose solid rock.
+        encloses_pit = turn * winding > 0
+        solid_x, solid_y = px + nx - 2 * x, py + ny - 2 * y
+        if encloses_pit:
+            solid_x, solid_y = -solid_x, -solid_y
+        facing = 2 * (solid_x > 0) + (solid_y > 0)
+        result[(x, y)] = (0x118 if encloses_pit else 0xFA2) + facing
+    return result
+
+
+def check_rim(check, owners, objects=None):
     vertices = check["rim_loop_tile8"]
     loop = rim_cells(vertices)
     corners = {tuple(point) for point in vertices}
@@ -272,8 +297,25 @@ def check_rim(check, owners):
         ports.update(dict.fromkeys(points, {int(value, 0) for value in port["object_ids"]}))
     gaps = sorted(point for point in loop if owners.get((0, *point)) not in
                   ports.get(point, DEEP_RIM_CORNERS if point in corners else DEEP_RIM_OBJECTS))
-    return dict(rim_cells=len(loop), rim_gap_tile8=gaps,
-                rim_gap_owners=[owners.get((0, *point)) for point in gaps])
+    result = dict(rim_cells=len(loop), rim_gap_tile8=gaps,
+                  rim_gap_owners=[owners.get((0, *point)) for point in gaps])
+    if check.get("verify_rim_orientation"):
+        placements = {}
+        for obj in (objects or {}).values():
+            if obj["object_id_dec"] in DEEP_RIM_CORNERS and any(
+                    tile["layer"] == 0 for tile in obj["tiles"]):
+                point = (obj["object_x"], obj["object_y"])
+                placements.setdefault(point, []).append(obj["object_id_dec"])
+        issues = []
+        for point, expected in oriented_rim_corners(vertices).items():
+            placed = placements.get(point, [])
+            visible = owners.get((0, *point))
+            if placed != [expected] or (point not in ports and visible != expected):
+                issues.append(dict(tile8=point, expected_object_id=expected,
+                                   placed_object_ids=placed, visible_object_id=visible))
+        result.update(rim_orientation_issues=issues,
+                      rim_orientation_tile8=[issue["tile8"] for issue in issues])
+    return result
 
 
 def check_wall_contact(check, attrs, kinds):
@@ -379,8 +421,8 @@ def inspect_pit_masks(z3ed, rom, room, checks, upper, lower, kinds, project_cont
                for tile in obj["tiles"] if tile["layer"] == 1}
         result = check_pit_mask(check, upper, kinds, painted, bed) | {"trace_sha256": trace_sha}
         if check.get("rim_loop_tile8"):
-            result.update(check_rim(check, owners))
-            if result["rim_gap_tile8"]:
+            result.update(check_rim(check, owners, objects))
+            if result["rim_gap_tile8"] or result.get("rim_orientation_issues"):
                 result["status"] = "finding"
         if check.get("walk_surface_ids"):
             result.update(check_walk_surface(check, upper, lower, kinds, owners))

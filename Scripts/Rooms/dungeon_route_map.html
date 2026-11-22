@@ -78,6 +78,7 @@ const doorAccess = audit.door_access || [];
 const wallContacts = audit.wall_contacts || [];
 const maskMarkers = {missing: ["#fe7770", "missing pit mask"], overdraw: ["#f2bb6b", "unexpected pit mask overdraw"],
   bed_gap: ["#9d8efa", "missing lower bed"], rim_gap: ["#ffd060", "open or overwritten rim"],
+  rim_orientation: ["#ff9877", "wrong rim corner"],
   walk_surface_gap: ["#ef92db", "missing lower walking surface"]};
 let selectedInteraction = null;
 const roomId = audit.room.replace("0x", "$");
@@ -105,7 +106,9 @@ for (const mask of masks) {
   const rim = mask.rim_cells ? ` · ${mask.rim_cells - mask.rim_gap_tile8.length}/${mask.rim_cells} rim cells joined` : "";
   const paving = mask.walk_surface_ids?.length ?
     ` · ${mask.walk_surface_cells - mask.walk_surface_gap_tile8.length}/${mask.walk_surface_cells} lower walk tiles surfaced` : "";
-  item.textContent = `${mask.name} · ${mask.required_cells - mask.missing_tile8.length}/${mask.required_cells} pit cells masked · ${mask.overdraw_tile8.length} unexpected overdraw${bed}${rim}${paving}`;
+  const corners = mask.rim_orientation_issues?.length
+    ? ` · ${mask.rim_orientation_issues.length} wrong rim corners` : "";
+  item.textContent = `${mask.name} · ${mask.required_cells - mask.missing_tile8.length}/${mask.required_cells} pit cells masked · ${mask.overdraw_tile8.length} unexpected overdraw${bed}${rim}${corners}${paving}`;
   element("mask-results").append(item);
 }
 for (const [kind, [color, label]] of Object.entries(maskMarkers)) {
