@@ -34,9 +34,25 @@ Older docs may still reference `./build.sh` or flat `scripts/…` paths. Prefer 
 - Hack manifest: `Scripts/Generate/generate_hack_manifest.py`
 - Yaze project registry outputs: `Scripts/Generate/extract_resource_labels.py`, `Scripts/Generate/extract_overworld_registry.py`
 - Room connectivity evidence report: `Scripts/Generate/extract_room_connectivity.py` (extracts grid adjacency candidates and raw header destinations; schema_version=2 evidence report, does not claim confirmed traversal or usable routes). Registry parsing and its report digest use the same captured bytes; file output uses an exclusively created temporary file and atomic replacement.
+- Dungeon route audit: `Scripts/Rooms/dungeon_route_audit.py` maps both collision planes, walking areas and interaction approaches from z3ed room data. An optional room intent file checks for missing walks or unexpected walking access. Reports are read-only with respect to the ROM.
 - Yaze story events export: `Scripts/Generate/extract_story_events.py`
 - Symbol export: `Scripts/Generate/export_symbols.py`
 - Portable iOS/Mac project bundle: `Scripts/Generate/export_yazeproj_bundle.py --out-icloud`
+
+```bash
+python3 Scripts/Rooms/dungeon_route_audit.py --rom /path/to/candidate.sfc --room 77 \
+  --intent Scripts/Rooms/data/goron_77_route_checks.json --html /tmp/room77.html \
+  --json /tmp/room77.json --fail-on-findings
+```
+
+Intent endpoints are room-local Link pixel coordinates on the named collision plane. Set
+`expect_walk` true for an intended walk or false when a gate should prevent walking access.
+The model checks 16×16 Link clearance on an 8-pixel grid and reads the candidate's
+underworld tile dispatch. It shows interaction locations and nearby areas. Cart motion
+and changes caused by switches, pots, pegs, doors or stairs need separate evidence.
+Use `--attributes` to replace the preview with a captured 8192-byte room snapshot
+(COLMAPA followed by COLMAPB) and retain that snapshot's room and state provenance.
+Use `--project-context` to bind the room metadata to a Yaze project descriptor.
 
 ## Scope
 Keep scripts here focused on building, generating, validating, packaging, or debugging the game.

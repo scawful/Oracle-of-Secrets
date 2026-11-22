@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dungeon route audit</title>
+<style>
+  :root { color-scheme: dark; font: 15px system-ui, sans-serif; background: #121519; color: #e9e8e0; }
+  body { margin: 0 auto; max-width: 1100px; padding: 24px; }
+  h1, h2 { margin: 0 0 12px; }
+  p { color: #b3bec6; line-height: 1.45; }
+  main { display: grid; grid-template-columns: minmax(0, 540px) minmax(220px, 1fr); gap: 28px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; align-items: center; }
+  select, button { padding: 6px 8px; font: inherit; }
+  canvas { width: 100%; height: auto; display: block; border: 1px solid #51616b; image-rendering: pixelated; }
+  #cell, #route-detail { min-height: 1.5em; font-variant-numeric: tabular-nums; }
+  #legend { display: flex; flex-wrap: wrap; gap: 6px 12px; padding-top: 10px; font-size: 0.85rem; }
+  #legend span::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 5px; background: var(--chip); }
+  ul { padding-left: 20px; line-height: 1.5; }
+  #interactions { max-height: 390px; overflow: auto; padding-right: 10px; }
+  .interaction { display: block; width: 100%; text-align: left; margin-bottom: 5px; }
+  .finding { color: #ffb371; }
+  @media (max-width: 730px) { main { grid-template-columns: 1fr; } }
+</style>
+<header><h1 id="heading">Dungeon route audit</h1><p id="binding"></p></header>
+<main>
+  <section aria-label="Room collision and routes">
+    <div class="controls">
+      <label>Plane <select id="plane"><option value="upper">Upper · COLMAPA</option><option value="lower">Lower · COLMAPB</option></select></label>
+      <label>Route <select id="route"><option value="">All walking areas</option></select></label>
+    </div>
+    <canvas id="map" width="512" height="512" aria-label="Room collision, walking areas, and route"></canvas>
+    <div id="legend" aria-label="Map legend"></div>
+    <p id="cell" aria-live="off">Point at the map to inspect a Tile8 cell.</p>
+  </section>
+  <aside>
+    <h2>Route result</h2>
+    <p id="route-detail"></p>
+    <h2>Interactions</h2>
+    <div id="interactions"></div>
+    <p id="interaction-detail" aria-live="polite"></p>
+  </aside>
+</main>
+<p id="limits"></p>
+<script>
+"use strict";
+const audit = /*AUDIT_DATA*/;
+const element = id => document.getElementById(id);
+const map = element("map");
+const ctx = map.getContext("2d");
+const plane = element("plane");
+const route = element("route");
+const colors = { floor:"#283942", rail:"#9f8c51", pit:"#110f20", solid:"#555055",
+  interaction:"#a66143", stairs:"#4d7a9b", door:"#82719c", conditional:"#623a49", hazard:"#75475a" };
+const areaColors = ["#335c52", "#41586d", "#665673", "#685c40"];
+const texts = {
+  walk_route: "Walking route found",
+  unexpected_walk_access: "Unexpected walking route",
+  walk_gate_holds: "No walking route in this model",
+  no_walk_route: "Expected walking route missing",
+  unverified_no_path: "No walking route in the fallback preview",
+  unresolved_endpoint: "A marked stance could not be evaluated"
+};
+const finding = new Set(["unexpected_walk_access", "no_walk_route", "unresolved_endpoint", "unverified_no_path"]);
+let selectedInteraction = null;
+const roomId = audit.room.replace("0x", "$");
+element("heading").textContent = audit.room_name.includes(roomId) ? audit.room_name :
+  `Room ${roomId} · ${audit.room_name}`;
+element("binding").textContent = `${audit.collision.method} · ${audit.collision.state} · ROM ${audit.rom_sha256.slice(0, 12)}`;
+const caveats = audit.collision.custom_tile_types?.includes("unrecognized")
+  ? ["The preview fell back to vanilla custom tile types. A native collision snapshot can resolve this."]
+  : [];
+element("limits").textContent = [...caveats, ...audit.limits].join(" ");
+for (const [kind, color] of Object.entries(colors)) {
+  const chip = document.createElement("span");
+  chip.style.setProperty("--chip", color);
+  chip.textContent = kind === "interaction" ? "pot / peg tile" : kind;
+  element("legend").append(chip);
+}
+for (const [index, check] of audit.routes.entries()) {
+  route.add(new Option(check.name, String(index)));
+}
+function selected() {
+  return route.value === "" ? null : audit.routes[Number(route.value)];
+}
+function point([x, y], color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x + 8, y + 16, 5, 0, Math.PI * 2);
+  ctx.fill();
+}
+function draw() {
+  const current = audit.layers[plane.value];
+  const check = selected();
+  for (const [index, attr] of current.attributes.entries()) {
+    const kind = audit.tile_kinds[attr];
+    const area = current.areas[index];
+    ctx.fillStyle = area && kind === "floor" ? areaColors[(area - 1) % areaColors.length] : colors[kind];
+    if (check?.layer === plane.value && check.from_area && area === check.from_area && kind === "floor") {
+      ctx.fillStyle = "#38806b";
+    }
+    ctx.fillRect((index % 64) * 8, Math.floor(index / 64) * 8, 8, 8);
+  }
+  for (const item of audit.interactions) {
+    if (item.layer && item.layer !== plane.value) continue;
+    ctx.strokeStyle = item === selectedInteraction ? "#fff" : "#f9ca87";
+    ctx.lineWidth = item === selectedInteraction ? 3 : 1;
+    ctx.strokeRect(...item.bounds_px);
+  }
+  const detail = element("route-detail");
+  detail.className = check && finding.has(check.status) ? "finding" : "";
+  if (check?.layer === plane.value) {
+    if (check.path_px.length) {
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = finding.has(check.status) ? "#ff9d51" : "#b1f9cc";
+      ctx.beginPath();
+      check.path_px.forEach(([x, y], index) => {
+        if (index === 0) ctx.moveTo(x + 8, y + 16);
+        else ctx.lineTo(x + 8, y + 16);
+      });
+      ctx.stroke();
+    }
+    point(check.from_px, "#fff");
+    point(check.to_px, "#ffca80");
+    detail.textContent = `${texts[check.status]}. ${check.intent || ""}`;
+  } else {
+    detail.textContent = check ? "This route uses the other collision plane." :
+      `${Object.keys(current.area_sizes).length} connected walking areas on this plane.`;
+  }
+}
+function showInteraction(item) {
+  selectedInteraction = item;
+  const [x, y] = item.bounds_px;
+  const areas = item.nearby_areas[plane.value] || [];
+  const check = selected();
+  const approach = check?.layer === plane.value && check.from_area
+    ? areas.includes(check.from_area) ? "Walking approach from selected start" : "No walking approach from selected start"
+    : "";
+  element("interaction-detail").textContent = [
+    `${item.label} · ${item.action} · Tile8 (${x / 8}, ${y / 8})`,
+    item.item ? `Item ${item.item}` : "",
+    item.destination ? `Destination ${item.destination}` : "",
+    item.subtype !== undefined ? `Subtype ${item.subtype}` : "",
+    item.slot_available === false ? "Engine slot unavailable" : "",
+    approach, `Nearby areas ${areas.join(", ") || "none"}`
+  ].filter(Boolean).join(" · ");
+  draw();
+}
+function updatePlane() {
+  selectedInteraction = null;
+  element("interaction-detail").textContent = "";
+  const list = element("interactions");
+  list.replaceChildren();
+  for (const item of audit.interactions) {
+    if (item.layer && item.layer !== plane.value) continue;
+    const button = document.createElement("button");
+    button.className = "interaction";
+    button.textContent = `${item.label} · ${item.action}`;
+    button.addEventListener("click", () => showInteraction(item));
+    list.append(button);
+  }
+  draw();
+}
+map.addEventListener("pointermove", event => {
+  const bounds = map.getBoundingClientRect();
+  const x = Math.floor((event.clientX - bounds.left) * 64 / bounds.width);
+  const y = Math.floor((event.clientY - bounds.top) * 64 / bounds.height);
+  if (x < 0 || x >= 64 || y < 0 || y >= 64) return;
+  const data = audit.layers[plane.value];
+  const index = y * 64 + x;
+  const attr = data.attributes[index];
+  element("cell").textContent = `Tile8 (${x}, ${y}) · $${attr.toString(16).toUpperCase().padStart(2, "0")} · ${audit.tile_kinds[attr]} · stance area ${data.areas[index] || "—"}`;
+});
+plane.addEventListener("change", updatePlane);
+route.addEventListener("change", () => {
+  if (selected()) plane.value = selected().layer;
+  updatePlane();
+});
+if (audit.routes.length) {
+  const bypass = audit.routes.findIndex(check => check.status === "unexpected_walk_access");
+  const firstFinding = audit.routes.findIndex(check => finding.has(check.status));
+  route.value = String(bypass >= 0 ? bypass : Math.max(0, firstFinding));
+  plane.value = selected().layer;
+}
+updatePlane();
+</script>
+</html>
