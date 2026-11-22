@@ -1,7 +1,14 @@
 ; =========================================================
-; Special Overworld edge guard (native special overworld builds)
+; Overworld Edge Guard (Light World Part 0 Intro + Special Overworld $80-$BF)
 ;
-; Special Overworld ($80-$BF) is an 8x8 grid (rows 0-7 of the screen-id space).
+; 1) Part 0 Intro Light World ($00-$3F) containment:
+;    While GameState ($7EF3C5) < $02 or StoryProgress2 ($7EF3C6) still has
+;    !Story2_Part0Storm ($80) without !Story2_KydrogEncounter ($04), edge
+;    crossings are clamped to the approved Part 0 cluster via .IntroPermissions
+;    (blocking east exits off Loom Beach $34/$3C -> Goron Mines $35-$37 ->
+;    Tail Palace $2F -> Deku Maze $2E, north off Wayward $23/$24, etc.).
+;
+; 2) Special Overworld ($80-$BF) is an 8x8 grid (rows 0-7 of the screen-id space).
 ; OverworldHandleTransitions (ZSCustomOverworld.asm, .transition) adds
 ; +2 / -2 / +$10 / -$10 to the screen id with no row, column, or region clamp,
 ; so an open outer edge or unlinked seam loads the wrong map or an overlay:
@@ -17,8 +24,8 @@
 ; SpecialOverworldEdgeGuard replaces the JSL target at $02A9C4 (.transition).
 ; LyraEdgeGuard is a searchable alias and exports Oracle_LyraEdgeGuard.
 ; The guard runs vanilla Player_IsScreenTransitionPermitted ($07F439) first and returns its
-; refusal unchanged. On any Special Overworld map ($80-$BF), it looks up the
-; physical cell's 4-direction permission mask in .Permissions (indexed via
+; refusal unchanged. On Light World maps during Part 0 intro, or any Special Overworld
+; map ($80-$BF), it looks up the physical cell's 4-direction permission mask (indexed via
 ; ($7E0700 & $7E) >> 1) and refuses disallowed transitions the same way vanilla
 ; refuses one ($07F452-$07F469): clear Link's Y/X velocity and restore the
 ; position Link_Main saved at the start of the frame ($0FC2/$0FC4). Both axes
@@ -27,7 +34,7 @@
 ;
 ; $0700 is Link's own cell * 2, low byte (row << 4) | (column << 1), set from
 ; $20/$22 every frame at $02A5B1. It is not the parent area, so the guard
-; holds inside large, wide, and tall areas ($8A is the parent there).
+; holds inside large, wide, and tall areas ($33/$23/$30 in Part 0; $8A in Lyra).
 ;
 ; Included from Overworld/overworld.asm (bank $34).
 ; JSL entry, RTL exit; operands are direct page, long or immediate.
@@ -39,6 +46,11 @@
 !EG_D    = $04 ; Y = $04 (Down / South)
 !EG_U    = $08 ; Y = $06 (Up / North)
 !EG_ALL  = $0F
+
+!EG_SRAM_GAMESTATE     = $7EF3C5 ; GameState ($00/$01 = Part 0 intro, $02+ = post-Farore)
+!EG_SRAM_STORY2        = $7EF3C6 ; StoryProgress2 (bit 7 = Part0Storm, bit 2 = KydrogEncounter)
+!EG_STORY2_PART0_STORM = $80
+!EG_STORY2_KYDROG_DONE = $04
 
 ; ---------------------------------------------------------
 ; Entry:  M=8, X=8, D=$0000. Y = direction (0 right, 2 left, 4 down, 6 up).
@@ -54,7 +66,8 @@ SpecialOverworldEdgeGuard:
   JSL $07F439 : BCS .done                 ; Player_IsScreenTransitionPermitted
 
   LDA.b $8A
-  CMP.b #$80 : BCC .allow                 ; LW ($00-$3F) & DW ($40-$7F): unchecked
+  CMP.b #$40 : BCC .check_lw_intro        ; LW ($00-$3F): enforce Part 0 intro perimeter
+  CMP.b #$80 : BCC .allow                 ; DW / Eon Abyss ($40-$7F): unchecked
   CMP.b #$C0 : BCS .allow                 ; >= $C0: outside Special Overworld
 
   PHX
@@ -63,6 +76,23 @@ SpecialOverworldEdgeGuard:
   LSR
   TAX                                     ; X = map_id - $80 (0..63)
   LDA.l .Permissions, X
+  BRA .test_dir
+
+  .check_lw_intro
+  LDA.l !EG_SRAM_GAMESTATE : CMP.b #$02 : BCC .intro_active
+  LDA.l !EG_SRAM_STORY2
+  AND.b #(!EG_STORY2_PART0_STORM|!EG_STORY2_KYDROG_DONE)
+  CMP.b #!EG_STORY2_PART0_STORM : BNE .allow
+
+  .intro_active
+  PHX
+  LDA.l $7E0700                           ; ((row << 4) | (col << 1)) for $00-$3F
+  AND.b #$7E                              ; 64-map offset * 2
+  LSR
+  TAX                                     ; X = physical LW map_id ($00..$3F)
+  LDA.l .IntroPermissions, X
+
+  .test_dir
   TYX                                     ; X = Y (0, 2, 4, 6)
   AND.l .DirMask, X
   BNE .permit_pop
@@ -88,6 +118,57 @@ SpecialOverworldEdgeGuard:
 
   .DirMask
   db !EG_R, $00, !EG_L, $00, !EG_D, $00, !EG_U, $00
+
+  ; Per-map allowed screen-transition bitmasks for Light World ($00-$3F) during
+  ; Part 0 intro (before Kydrog's ambush sets !Story2_KydrogEncounter).
+  ; Placed BEFORE .Permissions so check_overworld_seams.py still parses
+  ; .Permissions cleanly up to the closing brace.
+  .IntroPermissions
+  ; Rows 0-3 ($00-$1F): blocked during Part 0 intro
+  db !EG_NONE, !EG_NONE, !EG_NONE, !EG_NONE, !EG_NONE, !EG_NONE, !EG_NONE, !EG_NONE ; $00-$07
+  db !EG_NONE, !EG_NONE, !EG_NONE, !EG_NONE, !EG_NONE, !EG_NONE, !EG_NONE, !EG_NONE ; $08-$0F
+  db !EG_NONE, !EG_NONE, !EG_NONE, !EG_NONE, !EG_NONE, !EG_NONE, !EG_NONE, !EG_NONE ; $10-$17
+  db !EG_NONE, !EG_NONE, !EG_NONE, !EG_NONE, !EG_NONE, !EG_NONE, !EG_NONE, !EG_NONE ; $18-$1F
+
+  ; Row 4 ($20-$27): Wayward NW ($23) <-> Wayward NE ($24) <-> South ($2B/$2C)
+  db !EG_NONE                             ; $20: outside Part 0
+  db !EG_NONE                             ; $21: outside Part 0
+  db !EG_NONE                             ; $22: outside Part 0 ($23 W blocked)
+  db !EG_R|!EG_D                          ; $23: Wayward NW <-> $24 E, $2B S ($22 W / $1B N blocked)
+  db !EG_L|!EG_D                          ; $24: Wayward NE <-> $23 W, $2C S ($25 E / $1C N blocked)
+  db !EG_NONE                             ; $25: outside Part 0
+  db !EG_NONE                             ; $26: outside Part 0
+  db !EG_NONE                             ; $27: outside Part 0
+
+  ; Row 5 ($28-$2F): Maku Meadow ($2A), Wayward SW ($2B), Wayward SE ($2C)
+  db !EG_NONE                             ; $28: outside Part 0 ($30 N blocked)
+  db !EG_NONE                             ; $29: outside Part 0 ($2A W blocked)
+  db !EG_R|!EG_D                          ; $2A: Maku Meadow <-> $2B E, $32 S (SW $80 via trigger; $29 W blocked)
+  db !EG_ALL                              ; $2B: Wayward SW <-> $2C E, $2A W, $33 S, $23 N
+  db !EG_L|!EG_D|!EG_U                    ; $2C: Wayward SE <-> $2B W, $34 S, $24 N ($2D E Tail Pond blocked)
+  db !EG_NONE                             ; $2D: Tail Pond (outside Part 0)
+  db !EG_NONE                             ; $2E: Deku Maze (outside Part 0)
+  db !EG_NONE                             ; $2F: Tail Palace (outside Part 0)
+
+  ; Row 6 ($30-$37): Kalyxo Docks ($30-$31), Maku Beach ($32), Loom Beach N ($33-$34)
+  db !EG_R                                ; $30: Kalyxo Docks W <-> $31 E ($28 N / col 0 W blocked)
+  db !EG_R|!EG_L                          ; $31: Kalyxo Docks E <-> $32 E, $30 W
+  db !EG_R|!EG_L|!EG_U                    ; $32: Maku Beach <-> $33 E, $31 W, $2A N
+  db !EG_ALL                              ; $33: Loom Beach NW <-> $34 E, $32 W, $3B S, $2B N
+  db !EG_L|!EG_D|!EG_U                    ; $34: Loom Beach NE <-> $33 W, $3C S, $2C N ($35 E Goron blocked)
+  db !EG_NONE                             ; $35: East Road to Goron Mines (outside Part 0)
+  db !EG_NONE                             ; $36: Goron Mines / Desert (outside Part 0)
+  db !EG_NONE                             ; $37: East Mountain (outside Part 0)
+
+  ; Row 7 ($38-$3F): Loom Beach S ($3A-$3C)
+  db !EG_NONE                             ; $38: outside Part 0
+  db !EG_NONE                             ; $39: outside Part 0
+  db !EG_R                                ; $3A: Loom Beach SW Sandbar <-> $3B E
+  db !EG_R|!EG_L|!EG_U                    ; $3B: Loom Beach SW <-> $3C E, $3A W, $33 N
+  db !EG_L|!EG_U                          ; $3C: Loom Beach SE <-> $3B W, $34 N ($3D E Goron blocked)
+  db !EG_NONE                             ; $3D: outside Part 0
+  db !EG_NONE                             ; $3E: outside Part 0
+  db !EG_NONE                             ; $3F: outside Part 0
 
   ; Per-map allowed screen-transition bitmasks for Special Overworld ($80-$BF).
   ; Indexed by (physical_map_id - $80) via ($7E0700 & $7E) >> 1.

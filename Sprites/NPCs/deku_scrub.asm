@@ -138,7 +138,7 @@ endif
     LDA.b #$03 : STA.w SprFrame, X
   .check_peacetime_gate
     LDA.l $7EF3C5 : CMP.b #$02 : BCC .despawn_peacetime ; GameState ($7EF3C5)
-    LDA.l Crystals  : AND.b #$10 : BEQ .despawn_peacetime
+    LDA.l Crystals  : AND.b #$10 : BEQ .despawn_peacetime ; !Crystal_D2_TailPalace
     JMP +
   .despawn_peacetime
     STZ.w SprState, X
