@@ -100,7 +100,7 @@ Sprite_Goron_Long:
   .kalyxo
   JSR Sprite_KalyxoGoron_Draw
   +
-  JSL Sprite_DrawShadow
+  BCS + : JSL Sprite_DrawShadow : +
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
     JSR Sprite_Goron_Main
   .SpriteIsNotActive
@@ -257,7 +257,10 @@ Sprite_Goron_Main:
 
 Sprite_KalyxoGoron_Draw:
 {
-  JSL Sprite_PrepOamCoord
+  JSL Sprite_PrepOamCoord : BCC .draw_on_screen
+    SEC
+    RTS
+  .draw_on_screen
   JSL Sprite_OAM_AllocateDeferToPlayer
 
   LDA $0DC0, X : CLC : ADC $0D90, X : TAY;Animation Frame
@@ -309,6 +312,7 @@ Sprite_KalyxoGoron_Draw:
 
   PLX
 
+  CLC
   RTS
 
   .start_index
@@ -335,7 +339,10 @@ Sprite_KalyxoGoron_Draw:
 
 Sprite_EonGoron_Draw:
 {
-  JSL Sprite_PrepOamCoord
+  JSL Sprite_PrepOamCoord : BCC .draw_on_screen
+    SEC
+    RTS
+  .draw_on_screen
   JSL Sprite_OAM_AllocateDeferToPlayer
 
   LDA $0DC0, X : CLC : ADC $0D90, X : TAY;Animation Frame
@@ -387,6 +394,7 @@ Sprite_EonGoron_Draw:
 
   PLX
 
+  CLC
   RTS
 
   .start_index

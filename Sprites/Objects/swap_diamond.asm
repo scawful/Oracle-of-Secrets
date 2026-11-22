@@ -70,7 +70,9 @@ Sprite_SwapDiamond_Prep:
 
 Sprite_SwapDiamond_Draw:
 {
-  JSL Sprite_PrepOamCoord
+  JSL Sprite_PrepOamCoord : BCC .on_screen
+    RTS
+  .on_screen
   JSL Sprite_OAM_AllocateDeferToPlayer
   PHX
   LDX.b #$03

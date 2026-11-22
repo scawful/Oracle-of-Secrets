@@ -87,16 +87,16 @@ Sprite_Korok_Long:
                           CMP.b #$02 : BEQ .draw_rown
     .draw_makar
       JSR Sprite_Korok_DrawMakar
-      BRA .done
+      BRA .after_draw
     .draw_hollo
       JSR Sprite_Korok_DrawHollo
-      BRA .done
+      BRA .after_draw
     .draw_rown
       JSR Sprite_Korok_DrawRown
-      BRA .done
+  .after_draw
+  BCS .done
+    JSL Sprite_DrawShadow
   .done
-
-  JSL Sprite_DrawShadow
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
       JSR Sprite_Korok_PolishMain
   .SpriteIsNotActive
@@ -498,400 +498,240 @@ macro Korok_StoreScreenX()
   ?done
 endmacro
 
+; Packed 16-byte frame record (in OAM slot emission order: slot0, slot1[, slot2]):
+;   +$00: dw (sz2<<8)|count    ($0002 = 2 tiles, $0203 = 3 tiles)
+;   +$02: dw (sz1<<8)|sz0      ($0202 = 2 tiles, $0000 = 3 tiles)
+;   +$04: db dx0, dy0          +$06: db chr0, prop0
+;   +$08: db dx1, dy1          +$0A: db chr1, prop1
+;   +$0C: db dx2, dy2          +$0E: db chr2, prop2
+macro Korok_F2(dx1, dy1, c1, p1, dx0, dy0, c0, p0)
+  dw $0002, $0202
+  db <dx1>, (<dy1>)&$FF, <c1>, <p1>
+  db <dx0>, (<dy0>)&$FF, <c0>, <p0>
+  dw $0000, $0000
+endmacro
+
+macro Korok_F3(dx2, dy2, c2, p2, dx1, dy1, c1, p1, dx0, dy0, c0, p0)
+  dw $0203, $0000
+  db <dx2>, (<dy2>)&$FF, <c2>, <p2>
+  db <dx1>, (<dy1>)&$FF, <c1>, <p1>
+  db <dx0>, (<dy0>)&$FF, <c0>, <p0>
+endmacro
+
 Sprite_Korok_DrawMakar:
-{
-  JSL Sprite_PrepOamCoord : BCC .on_screen
-    RTS
-  .on_screen
-  JSR Sprite_Korok_ApplyIdleBob
-  JSL Sprite_OAM_AllocateDeferToPlayer
-
-  LDA $0DC0, X : CLC : ADC $0D90, X : TAY;Animation Frame
-  LDA .start_index, Y : STA $06
-
-  PHX
-  LDX .nbr_of_tiles, Y ;amount of tiles -1
   LDY.b #$00
-  .nextTile
-
-  PHX ; Save current Tile Index?
-
-  TXA : CLC : ADC $06 ; Add Animation Index Offset
-
-  PHA ; Keep the value with animation index offset?
-
-  ASL A : TAX
-
-  REP #$20
-
-  LDA $00 : CLC : ADC .x_offsets, X
-  %Korok_StoreScreenX() : BCS .x_hidden
-    LDA $02 : CLC : ADC .y_offsets, X : STA ($90), Y
-    CLC : ADC.w #$0010 : CMP.w #$0100
-    SEP #$20
-    BCC .tile_chr
-      LDA.b #$F0 : STA ($90), Y
-      STA.b $0E
-    BRA .tile_chr
-  .x_hidden
-  .tile_chr
-
-  PLX ; Pullback Animation Index Offset (without the *2 not 16bit anymore)
-  INY
-  LDA .chr, X : STA ($90), Y
-  INY
-  ; $27/$67 = priority 2, OBJ palette 3, nametable 1. Same row Hollo and Rown use.
-  LDA .properties, X : STA ($90), Y
-
-  PHY
-
-  TYA : LSR #2 : TAY
-
-  LDA .sizes, X : ORA $0F : STA ($92), Y ; store size in oam buffer
-
-  PLY : INY
-
-  PLX : DEX : BPL .nextTile
-
-  PLX
-
-  RTS
-
-  ; Korok Makar
-  .start_index
-  db $00, $02, $04, $07, $0A, $0D, $10, $13, $16, $19, $1C, $1F
-  .nbr_of_tiles
-  db 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2
-  .x_offsets
-  dw 0, 0
-  dw 0, 0
-  ; Walk-down frame 2: body, then feet $20/$21 left to right (unflipped).
-  dw 0, 0, 8
-  ; Walk up: back view from the unused set ($44/$46/$48 + crest).
-  dw 0, 0, 8
-  dw 0, 0, 8
-  dw 0, 0, 8
-  dw 0, 0, 8
-  dw 0, 0, 8
-  dw 0, 0, 8
-  dw 0, 8, 0
-  dw 0, 8, 0
-  dw 0, 8, 0
-  .y_offsets
-  dw -8, 0
-  dw -8, 0
-  dw -8, 8, 8
-  dw 0, -8, -8
-  dw 0, -8, -8
-  dw 0, -8, -8
-  dw 0, -8, -8
-  dw 0, -8, -8
-  dw 0, -8, -8
-  dw 0, -8, -8
-  dw 0, -8, -8
-  dw 0, -8, -8
-  .chr
-  db $00, $10
-  db $00, $02
-  db $00, $20, $21
-  db $44, $68, $69
-  db $46, $78, $79
-  db $48, $68, $69
-  db $22, $28, $29
-  db $24, $28, $29
-  db $26, $28, $29
-  db $22, $28, $29
-  db $24, $28, $29
-  db $26, $28, $29
-  ; OBJ palette 3 ($27/$67), the Korok Cove row. Palette 5 ($2B) draws teal.
-  .properties
-  db $27, $27
-  db $27, $27
-  db $27, $27, $27
-  db $27, $27, $27
-  db $27, $27, $27
-  db $27, $27, $27
-  db $27, $27, $27
-  db $27, $27, $27
-  db $27, $27, $27
-  db $67, $67, $67
-  db $67, $67, $67
-  db $67, $67, $67
-  .sizes
-  db $02, $02
-  db $02, $02
-  db $02, $00, $00
-  db $02, $00, $00
-  db $02, $00, $00
-  db $02, $00, $00
-  db $02, $00, $00
-  db $02, $00, $00
-  db $02, $00, $00
-  db $02, $00, $00
-  db $02, $00, $00
-  db $02, $00, $00
-}
+  BRA Korok_DrawShared
 
 Sprite_Korok_DrawHollo:
-{
-  JSL Sprite_PrepOamCoord : BCC .on_screen
-    RTS
-  .on_screen
-  JSR Sprite_Korok_ApplyIdleBob
-  JSL Sprite_OAM_AllocateDeferToPlayer
-
-  LDA $0DC0, X : CLC : ADC $0D90, X : TAY;Animation Frame
-  LDA .start_index, Y : STA $06
-
-  PHX
-  LDX .nbr_of_tiles, Y ;amount of tiles -1
-  LDY.b #$00
-  .nextTile
-
-  PHX ; Save current Tile Index?
-
-  TXA : CLC : ADC $06 ; Add Animation Index Offset
-
-  PHA ; Keep the value with animation index offset?
-
-  ASL A : TAX
-
-  REP #$20
-
-  LDA $00 : CLC : ADC .x_offsets, X
-  %Korok_StoreScreenX() : BCS .x_hidden
-    LDA $02 : CLC : ADC .y_offsets, X : STA ($90), Y
-    CLC : ADC.w #$0010 : CMP.w #$0100
-    SEP #$20
-    BCC .tile_chr
-      LDA.b #$F0 : STA ($90), Y
-      STA.b $0E
-    BRA .tile_chr
-  .x_hidden
-  .tile_chr
-
-  PLX ; Pullback Animation Index Offset (without the *2 not 16bit anymore)
-  INY
-  LDA .chr, X : STA ($90), Y
-  INY
-  LDA .properties, X : STA ($90), Y
-
-  PHY
-
-  TYA : LSR #2 : TAY
-
-  LDA .sizes, X : ORA $0F : STA ($92), Y ; store size in oam buffer
-
-  PLY : INY
-
-  PLX : DEX : BPL .nextTile
-
-  PLX
-
-  RTS
-
-  ; Korok Hollo (polish): the unused round-mask set, tiles $40-$79.
-  ; Front $40+$50 / $42 + crest $68,$78; back $44/$46/$48 + crest;
-  ; left $62/$64/$66 + crest $70/$71; right = left mirrored.
-  .start_index
-  db $00, $02, $05, $08, $0B, $0E, $11, $14, $17, $1A, $1D, $20
-  .nbr_of_tiles
-  db 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2
-  .x_offsets
-  dw 0, 0
-  dw 0, 0, 8
-  dw 0, 0, 8
-  dw 0, 0, 8
-  dw 0, 0, 8
-  dw 0, 0, 8
-  dw 0, 0, 8
-  dw 0, 0, 8
-  dw 0, 0, 8
-  dw 0, 8, 0
-  dw 0, 8, 0
-  dw 0, 8, 0
-  .y_offsets
-  dw -8, 0
-  dw 0, -8, -8
-  dw 0, -8, -8
-  dw 0, -8, -8
-  dw 0, -8, -8
-  dw 0, -8, -8
-  dw 0, -8, -8
-  dw 0, -8, -8
-  dw 0, -8, -8
-  dw 0, -8, -8
-  dw 0, -8, -8
-  dw 0, -8, -8
-  .chr
-  db $40, $50
-  db $42, $68, $69
-  db $42, $78, $79
-  db $44, $68, $69
-  db $46, $78, $79
-  db $48, $68, $69
-  db $62, $70, $71
-  db $64, $70, $71
-  db $66, $70, $71
-  db $62, $70, $71
-  db $64, $70, $71
-  db $66, $70, $71
-  .properties
-  db $27, $27
-  db $27, $27, $27
-  db $27, $27, $27
-  db $27, $27, $27
-  db $27, $27, $27
-  db $27, $27, $27
-  db $27, $27, $27
-  db $27, $27, $27
-  db $27, $27, $27
-  db $67, $67, $67
-  db $67, $67, $67
-  db $67, $67, $67
-  .sizes
-  db $02, $02
-  db $02, $00, $00
-  db $02, $00, $00
-  db $02, $00, $00
-  db $02, $00, $00
-  db $02, $00, $00
-  db $02, $00, $00
-  db $02, $00, $00
-  db $02, $00, $00
-  db $02, $00, $00
-  db $02, $00, $00
-  db $02, $00, $00
-}
+  LDY.b #$02
+  BRA Korok_DrawShared
 
 Sprite_Korok_DrawRown:
+  LDY.b #$04
+
+Korok_DrawShared:
 {
+  STY.b $0B
   JSL Sprite_PrepOamCoord : BCC .on_screen
+    SEC
     RTS
   .on_screen
   JSR Sprite_Korok_ApplyIdleBob
   JSL Sprite_OAM_AllocateDeferToPlayer
 
-  LDA $0DC0, X : CLC : ADC $0D90, X : TAY;Animation Frame
-  LDA .start_index, Y : STA $06
+  ; Build 24-bit pointer [$08] to variant packed table in current bank.
+  LDY.b $0B
+  LDA.w Korok_TablePtrs, Y     : STA.b $08
+  LDA.w Korok_TablePtrs+1, Y   : STA.b $09
+  PHK : PLA : STA.b $0A
 
-  PHX
-  LDX .nbr_of_tiles, Y ;amount of tiles -1
-  LDY.b #$00
-  .nextTile
+  ; Clamp frame to [0..11] and compute frame * 16 in $0B.
+  LDA $0DC0, X : CLC : ADC $0D90, X
+  CMP.b #$0C : BCC .frame_ok
+    LDA.b #$00
+  .frame_ok
+  ASL #4 : STA.b $0B
 
-  PHX ; Save current Tile Index?
-
-  TXA : CLC : ADC $06 ; Add Animation Index Offset
-
-  PHA ; Keep the value with animation index offset?
-
-  ASL A : TAX
-
+  ; Interior bounding-box fast path: 0 <= SX <= 247 && 8 <= SY <= 215
+  ; covers all dx in {0, +8} and dy in {-8, 0, +8} with zero clipping.
   REP #$20
+  LDA.b $00 : CMP.w #$00F8 : BCS .to_slow
+  LDA.b $02 : SEC : SBC.w #$0008 : CMP.w #$00D0 : BCC .fast_interior
+.to_slow
+  SEP #$20
+  JMP .slow_path
 
-  LDA $00 : CLC : ADC .x_offsets, X
-  %Korok_StoreScreenX() : BCS .x_hidden
-    LDA $02 : CLC : ADC .y_offsets, X : STA ($90), Y
-    CLC : ADC.w #$0010 : CMP.w #$0100
+.fast_interior
+  LDA.b $02 : XBA : ORA.b $00 : STA.b $04 ; baseXY = (SY<<8)|SX
+  PHX
+  PHB : PEA $0000 : PLB : PLB               ; DBR=$00 so STA.w $0000, X hits OAM directly
+  REP #$30
+  LDA.b $0B : AND.w #$00FF : TAY          ; Y = frame * 16
+  LDA [$08], Y : STA.b $0C                ; $0C = count (2/3), $0D = sz2 ($00/$02)
+  INY : INY
+  LDA [$08], Y : STA.b $0E                ; $0E/$0F = (sz1<<8)|sz0
+  LDX.b $90
+
+  ; Slot 0 & Slot 1
+  INY : INY
+  LDA.b $04 : CLC : ADC [$08], Y : STA.w $0000, X
+  INY : INY
+  LDA [$08], Y : STA.w $0002, X
+  INY : INY
+  LDA.b $04 : CLC : ADC [$08], Y : STA.w $0004, X
+  INY : INY
+  LDA [$08], Y : STA.w $0006, X
+
+  ; Optional Slot 2 (count == 3)
+  LDA.b $0C : BIT.w #$0001 : BEQ .fast_two
+    INY : INY
+    LDA.b $04 : CLC : ADC [$08], Y : STA.w $0008, X
+    INY : INY
+    LDA [$08], Y : STA.w $000A, X
+    LDX.b $92
+    LDA.b $0E : STA.w $0000, X
     SEP #$20
-    BCC .tile_chr
-      LDA.b #$F0 : STA ($90), Y
-      STA.b $0E
-    BRA .tile_chr
-  .x_hidden
-  .tile_chr
+    LDA.b $0D : STA.w $0002, X
+    PLB
+    SEP #$30
+    PLX
+    CLC
+    RTS
 
-  PLX ; Pullback Animation Index Offset (without the *2 not 16bit anymore)
-  INY
-  LDA .chr, X : STA ($90), Y
-  INY
-  LDA .properties, X : STA ($90), Y
-
-  PHY
-
-  TYA : LSR #2 : TAY
-
-  LDA .sizes, X : ORA $0F : STA ($92), Y ; store size in oam buffer
-
-  PLY : INY
-
-  PLX : DEX : BPL .nextTile
-
+  .fast_two
+  LDX.b $92
+  LDA.b $0E : STA.w $0000, X
+  PLB
+  SEP #$30
   PLX
-
+  CLC
   RTS
 
-  ; Korok Rown (polish): front frames 0/1/2 reuse byte-identical $40/$41/$42/$50 tiles
-  ; to avoid colliding with DekuLeaf_NmiUpload at $80/$82/$90/$92 ($5800-$593F) on SW $81.
-  ; Back $8A/$8C/$8E, left $84/$86/$88, right mirrored.
-  .start_index
-  db $00, $03, $05, $08, $0A, $0C, $0E, $10, $12, $14, $16, $18
-  .nbr_of_tiles
-  db 2, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1
-  .x_offsets
-  dw 0, 0, 8
-  dw 0, 0
-  dw 0, 0, 8
-  dw 0, 0
-  dw 0, 0
-  dw 0, 0
-  dw 0, 0
-  dw 0, 0
-  dw 0, 0
-  dw 0, 0
-  dw 0, 0
-  dw 0, 0
-  .y_offsets
-  dw 0, -8, -8
-  dw -8, 0
-  dw 0, -8, -8
-  dw -8, 0
-  dw -8, 0
-  dw -8, 0
-  dw -8, 0
-  dw -8, 0
-  dw -8, 0
-  dw -8, 0
-  dw -8, 0
-  dw -8, 0
-  .chr
-  db $42, $40, $41
-  db $40, $50
-  db $42, $40, $41
-  db $8A, $9A
-  db $8C, $9C
-  db $8E, $9E
-  db $84, $94
-  db $86, $96
-  db $88, $98
-  db $84, $94
-  db $86, $96
-  db $88, $98
-  .properties
-  db $27, $27, $27
-  db $27, $27
-  db $27, $27, $27
-  db $27, $27
-  db $27, $27
-  db $27, $27
-  db $27, $27
-  db $27, $27
-  db $27, $27
-  db $67, $67
-  db $67, $67
-  db $67, $67
-  .sizes
-  db $02, $00, $00
-  db $02, $02
-  db $02, $00, $00
-  db $02, $02
-  db $02, $02
-  db $02, $02
-  db $02, $02
-  db $02, $02
-  db $02, $02
-  db $02, $02
-  db $02, $02
-  db $02, $02
+.slow_path
+  ; Edge / offscreen-wrap clipping path preserving exact %Korok_StoreScreenX behavior.
+  ; Reads the same 16-byte packed record at [$08]+$0B without duplicate tables.
+  LDA.b $0B : TAY                         ; Y = frame * 16
+  LDA [$08], Y : STA.b $0D                ; $0D = tile count (2 or 3)
+  INY : LDA [$08], Y : STA.b $07          ; sz2
+  INY : LDA [$08], Y : STA.b $05          ; sz0
+  INY : LDA [$08], Y : STA.b $06          ; sz1
+  INY : STY.b $0B                         ; $0B = frame*16 + 4 (slot 0 offset)
+  STZ.b $0C                               ; $0C = tile_idx (0..count-1)
+  PHX
+  LDY.b #$00                              ; OAM write cursor
+
+.slow_loop
+  PHY
+  LDA.b $0C : ASL #2 : CLC : ADC.b $0B : TAY
+  LDA [$08], Y                            ; dx in {0, 8}
+  REP #$20
+  AND.w #$00FF
+  CLC : ADC.b $00
+  PLY
+  PHA
+  CLC : ADC.w #$0010 : CMP.w #$0110 : BCC .slow_x_vis
+    PLA
+    SEP #$20
+    LDA.b #$00 : STA ($90), Y
+    INY
+    LDA.b #$F0 : STA ($90), Y
+    STZ.b $0F
+    BRA .slow_chr
+  .slow_x_vis
+  PLA
+  STA ($90), Y
+  AND.w #$0100 : STA.b $0E                ; $0E=0, $0F=X8 bit (0 or 1)
+  INY
+  PHY
+  LDA.b $0C : AND.w #$00FF : ASL #2
+  SEP #$20
+  CLC : ADC.b $0B : INC : TAY             ; tile record + 1 (dy byte)
+  LDA [$08], Y
+  REP #$20
+  AND.w #$00FF
+  BIT.w #$0080 : BEQ .slow_dy_pos
+    ORA.w #$FF00
+  .slow_dy_pos
+  CLC : ADC.b $02
+  PLY
+  STA ($90), Y
+  CLC : ADC.w #$0010 : CMP.w #$0100
+  SEP #$20
+  BCC .slow_chr
+    LDA.b #$F0 : STA ($90), Y
+    STA.b $0E
+  .slow_chr
+  INY
+  PHY
+  LDA.b $0C : ASL #2 : CLC : ADC.b $0B : CLC : ADC.b #$02 : TAY
+  LDA [$08], Y : STA.b $04                ; chr
+  INY
+  LDA [$08], Y                            ; prop
+  PLY
+  PHA
+  LDA.b $04 : STA ($90), Y
+  INY
+  PLA : STA ($90), Y
+  PHY
+  LDX.b $0C
+  LDA.b $05, X : ORA.b $0F : PHA
+  TXA : TAY
+  PLA : STA ($92), Y
+  PLY : INY
+  INC.b $0C
+  LDA.b $0C : CMP.b $0D : BCS .slow_done
+    JMP .slow_loop
+.slow_done
+
+  PLX
+  CLC
+  RTS
 }
+
+Korok_TablePtrs:
+  dw Korok_MakarTable
+  dw Korok_HolloTable
+  dw Korok_RownTable
+
+; OBJ palette 3 ($27/$67), Korok Cove row (ordered slot0, slot1[, slot2] = reverse of old loop).
+Korok_MakarTable:
+  %Korok_F2(0,  0, $10, $27,  0, -8, $00, $27) ; 0: Stand down
+  %Korok_F2(0,  0, $02, $27,  0, -8, $00, $27) ; 1: Walk down 1
+  %Korok_F3(8,  8, $21, $27,  0,  8, $20, $27,  0, -8, $00, $27) ; 2: Walk down 2
+  %Korok_F3(8, -8, $69, $27,  0, -8, $68, $27,  0,  0, $44, $27) ; 3: Walk up 0
+  %Korok_F3(8, -8, $79, $27,  0, -8, $78, $27,  0,  0, $46, $27) ; 4: Walk up 1
+  %Korok_F3(8, -8, $69, $27,  0, -8, $68, $27,  0,  0, $48, $27) ; 5: Walk up 2
+  %Korok_F3(8, -8, $29, $27,  0, -8, $28, $27,  0,  0, $22, $27) ; 6: Walk left 0
+  %Korok_F3(8, -8, $29, $27,  0, -8, $28, $27,  0,  0, $24, $27) ; 7: Walk left 1
+  %Korok_F3(8, -8, $29, $27,  0, -8, $28, $27,  0,  0, $26, $27) ; 8: Walk left 2
+  %Korok_F3(0, -8, $29, $67,  8, -8, $28, $67,  0,  0, $22, $67) ; 9: Walk right 0
+  %Korok_F3(0, -8, $29, $67,  8, -8, $28, $67,  0,  0, $24, $67) ; 10: Walk right 1
+  %Korok_F3(0, -8, $29, $67,  8, -8, $28, $67,  0,  0, $26, $67) ; 11: Walk right 2
+
+Korok_HolloTable:
+  %Korok_F2(0,  0, $50, $27,  0, -8, $40, $27) ; 0: Stand down
+  %Korok_F3(8, -8, $69, $27,  0, -8, $68, $27,  0,  0, $42, $27) ; 1: Walk down 1
+  %Korok_F3(8, -8, $79, $27,  0, -8, $78, $27,  0,  0, $42, $27) ; 2: Walk down 2
+  %Korok_F3(8, -8, $69, $27,  0, -8, $68, $27,  0,  0, $44, $27) ; 3: Walk up 0
+  %Korok_F3(8, -8, $79, $27,  0, -8, $78, $27,  0,  0, $46, $27) ; 4: Walk up 1
+  %Korok_F3(8, -8, $69, $27,  0, -8, $68, $27,  0,  0, $48, $27) ; 5: Walk up 2
+  %Korok_F3(8, -8, $71, $27,  0, -8, $70, $27,  0,  0, $62, $27) ; 6: Walk left 0
+  %Korok_F3(8, -8, $71, $27,  0, -8, $70, $27,  0,  0, $64, $27) ; 7: Walk left 1
+  %Korok_F3(8, -8, $71, $27,  0, -8, $70, $27,  0,  0, $66, $27) ; 8: Walk left 2
+  %Korok_F3(0, -8, $71, $67,  8, -8, $70, $67,  0,  0, $62, $67) ; 9: Walk right 0
+  %Korok_F3(0, -8, $71, $67,  8, -8, $70, $67,  0,  0, $64, $67) ; 10: Walk right 1
+  %Korok_F3(0, -8, $71, $67,  8, -8, $70, $67,  0,  0, $66, $67) ; 11: Walk right 2
+
+Korok_RownTable:
+  %Korok_F3(8, -8, $41, $27,  0, -8, $40, $27,  0,  0, $42, $27) ; 0: Stand down
+  %Korok_F2(0,  0, $50, $27,  0, -8, $40, $27) ; 1: Walk down 1
+  %Korok_F3(8, -8, $41, $27,  0, -8, $40, $27,  0,  0, $42, $27) ; 2: Walk down 2
+  %Korok_F2(0,  0, $9A, $27,  0, -8, $8A, $27) ; 3: Walk up 0
+  %Korok_F2(0,  0, $9C, $27,  0, -8, $8C, $27) ; 4: Walk up 1
+  %Korok_F2(0,  0, $9E, $27,  0, -8, $8E, $27) ; 5: Walk up 2
+  %Korok_F2(0,  0, $94, $27,  0, -8, $84, $27) ; 6: Walk left 0
+  %Korok_F2(0,  0, $96, $27,  0, -8, $86, $27) ; 7: Walk left 1
+  %Korok_F2(0,  0, $98, $27,  0, -8, $88, $27) ; 8: Walk left 2
+  %Korok_F2(0,  0, $94, $67,  0, -8, $84, $67) ; 9: Walk right 0
+  %Korok_F2(0,  0, $96, $67,  0, -8, $86, $67) ; 10: Walk right 1
+  %Korok_F2(0,  0, $98, $67,  0, -8, $88, $67) ; 11: Walk right 2

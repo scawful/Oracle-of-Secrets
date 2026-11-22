@@ -284,7 +284,9 @@ endif
 
 Sprite_DekuScrub_Draw:
 {
-  JSL Sprite_PrepOamCoord
+  JSL Sprite_PrepOamCoord : BCC .on_screen
+    RTS
+  .on_screen
   JSL Sprite_OAM_AllocateDeferToPlayer
 
   LDA $0DC0, X : CLC : ADC $0D90, X : TAY;Animation Frame

@@ -198,7 +198,7 @@ Sprite_EonOwl_Main:
   KaeporaGaebora:
   {
     %PlayAnimation(0,0,1)
-    JSL GetDistance8bit_Long : CMP.b #$50 : BCC .not_ready
+    JSR EonOwl_DistToPlayer : CMP.b #$50 : BCC .not_ready
       LDA.w SprTimerA, X : BNE .not_ready
         %ShowUnconditionalMessage($146)
         %GotoAction(4)
@@ -266,7 +266,9 @@ EonOwl_CarrySetIfLinkNear:
 
 Sprite_EonOwl_Draw:
 {
-  JSL Sprite_PrepOamCoord
+  JSL Sprite_PrepOamCoord : BCC .draw_on_screen
+    RTS
+  .draw_on_screen
   JSL Sprite_OAM_AllocateDeferToPlayer
 
   LDA.w SprFrame,     X : TAY     ;Animation Frame
@@ -354,7 +356,9 @@ Sprite_EonOwl_Draw:
 
 Sprite_KaeporaGaebora_Draw:
 {
-  JSL Sprite_PrepOamCoord
+  JSL Sprite_PrepOamCoord : BCC .draw_on_screen
+    RTS
+  .draw_on_screen
   JSL Sprite_OAM_AllocateDeferToPlayer
 
   LDA $0DC0, X : CLC : ADC $0D90, X : TAY;Animation Frame
@@ -428,6 +432,33 @@ Sprite_KaeporaGaebora_Draw:
     JSL EonOwl_Garrison_Main
     RTS
   }
+
+; 16-bit clamped Manhattan distance: A = min($FF, |SprX16 - POSX16| + |SprY16 - POSY16|).
+EonOwl_DistToPlayer:
+{
+  LDA.w SprXH, X : XBA : LDA.w SprX, X
+  REP #$20
+  SEC : SBC.b POSX
+  BPL +
+    EOR.w #$FFFF : INC A
+  +
+  CMP.w #$0100 : BCS .far_ff
+  STA.b $00
+  SEP #$20
+  LDA.w SprYH, X : XBA : LDA.w SprY, X
+  REP #$20
+  SEC : SBC.b POSY
+  BPL +
+    EOR.w #$FFFF : INC A
+  +
+  CLC : ADC.b $00
+  CMP.w #$0100 : BCC .ok
+  .far_ff
+    LDA.w #$00FF
+  .ok
+  SEP #$20
+  RTS
+}
 
 ; =========================================================
 ; Garrison Owl ($8B) Bank $6A Helpers (decisions.org:280-302)

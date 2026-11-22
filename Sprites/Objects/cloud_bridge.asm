@@ -138,7 +138,9 @@ CloudBridge_FadedProps:
 ; Draw solid cloud (opaque, storms active)
 CloudBridge_DrawSolid:
 {
-  JSL Sprite_PrepOamCoord
+  JSL Sprite_PrepOamCoord : BCC .draw_on_screen
+    RTS
+  .draw_on_screen
   LDA #$18
   JSL OAM_AllocateFromRegionB
 
@@ -180,7 +182,9 @@ CloudBridge_DrawSolid:
 ; Draw faded cloud (translucent mist, no storms)
 CloudBridge_DrawFaded:
 {
-  JSL Sprite_PrepOamCoord
+  JSL Sprite_PrepOamCoord : BCC .draw_on_screen
+    RTS
+  .draw_on_screen
   LDA #$18
   JSL OAM_AllocateFromRegionB
 

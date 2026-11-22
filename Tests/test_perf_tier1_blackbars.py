@@ -315,8 +315,9 @@ incsrc "Overworld/custom_gfx.asm"
             attr = 0x69 if facing else 0x29
             dxs = dx_r if facing else dx_l
             out = [((sx + dxs[i]) & 0xFF, (sy + dy_t[i]) & 0xFF, chrs[i], attr, 0x02) for i in range(6)]
-            out.append(((sx - 10) & 0xFF, (sy + 10) & 0xFF, 0x6C, 0x28, 0x02))
-            out.append(((sx + 12) & 0xFF, (sy + 10) & 0xFF, 0x6C, 0x28, 0x02))
+            sh_dxs = (-14, -3) if facing else (14, 3)
+            out.append(((sx + sh_dxs[0]) & 0xFF, (sy + 10) & 0xFF, 0x6C, 0x28, 0x02))
+            out.append(((sx + sh_dxs[1]) & 0xFF, (sy + 10) & 0xFF, 0x6C, 0x28, 0x02))
             return out
 
         h.put(0x0DD0 + slot, 0x09)

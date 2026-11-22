@@ -296,7 +296,8 @@ Sprite_WaterOctorok_Attack:
       RTS
     +
 
-    JSL GetDistance8bit_Long
+    ; 16-bit clamped Manhattan distance (>= $40) without 8-bit 256px wraparound.
+    JSR Octorok_DistToPlayer
     CMP.b #$40 : BCC .not_close_enough ; LD < 64
       INC.w SprMiscG, X
       %SetTimerA($10)
@@ -467,22 +468,37 @@ Sprite_Octorok_Draw:
   .frame_ok
   TAY ; Animation Frame
 
-  ; 8-bit WORLDFLAG palette split before entering 16-bit OAM coordinate math:
-  ; - Kalyxo & Special OW (WORLDFLAG == 0): Universal OBJ Pal 4 ($08) for land
-  ;   Octoroks (clean coral-red/tan, matching vanilla Octorok) and Universal
-  ;   OBJ Pal 2 ($04) for Water Octoroks (no aux-pal or SP-3 green-blotch drift).
-  ; - Eon Abyss (WORLDFLAG != 0): Area Aux OBJ Pal 6 ($0C) for skull sheet $18.
-  LDA.w WORLDFLAG : BNE .abyss_pal
-    LDA.w SprSubtype, X : BNE .water_pal
-      LDA.b #$08 ; Universal OBJ Pal 4 (coral-red/tan)
-      BRA .combine_flash
-    .water_pal
-      LDA.b #$04 ; Universal OBJ Pal 2 (blue/cyan)
-      BRA .combine_flash
-  .abyss_pal
-    LDA.b #$0C ; Eon Abyss Aux OBJ Pal 6
-  .combine_flash
+  LDA.w WORLDFLAG : BNE .abyss
+    JSR Sprite_Octorok_DrawKalyxo
+    RTS
+  .abyss
+    JSR Sprite_Octorok_DrawAbyss
+    RTS
+}
+
+Sprite_Octorok_DrawKalyxo:
+{
+  STZ.b $0B
+  LDA.w SprSubtype, X : BNE .water_pal
+    LDA.b #$08 ; Universal OBJ Pal 4 (coral-red/tan)
+    BRA .got_pal
+  .water_pal
+    LDA.b #$04 ; Universal OBJ Pal 2 (blue/cyan)
+  .got_pal
   STA.b $07
+  JMP Sprite_Octorok_DrawTiles
+}
+
+Sprite_Octorok_DrawAbyss:
+{
+  LDA.b #$01 : STA.b $0B
+  LDA.b #$0C ; Eon Abyss Aux OBJ Pal 6
+  STA.b $07
+  ; falls into Sprite_Octorok_DrawTiles
+}
+
+Sprite_Octorok_DrawTiles:
+{
   ; Sprite_TimersAndOAM pre-shifts SprFlash during dying ($0DD0 == 6), whereas
   ; Sprite_DamageFlash_Long stores raw 0..7 in SprFlash while active.
   LDA.w SprState, X : CMP.b #$06 : BEQ .dying_flash
@@ -492,89 +508,28 @@ Sprite_Octorok_Draw:
   .apply_flash
   AND.b #$0E : EOR.b $07 : STA.b $08
 
-  ; 16-bit Kalyxo keeps water priority 3. 8-bit Eon Abyss forces priority 2
-  ; so aux palette 6 cannot inherit that bit. Both stay 16x16: chr $80 is the
-  ; top-left of a 16x16 pair, and an 8x8 size would crop three quadrants.
-  LDA.w WORLDFLAG : BNE .draw_abyss
-    JSR Sprite_Octorok_DrawKalyxo
-    BRA .drawn
-  .draw_abyss
-    JSR Sprite_Octorok_DrawAbyss
-  .drawn
-  CLC
-  RTS
-}
+  ; Direct 1-tile 16x16 OAM emit (zero PHX/PHA/PHY loop churn).
+  LDA .chr, Y : STA.b $06
+  LDA .properties, Y : ORA.b $08 : STA.b $07
+  LDA.b $0B : BEQ .keep_priority
+    LDA.b $07 : AND.b #$CF : ORA.b #$20 : STA.b $07
+  .keep_priority
 
-Sprite_Octorok_DrawKalyxo:
-{
-  LDA.b #$02 : STA.b $09
-  STZ.b $0B
-  BRA Sprite_Octorok_DrawTiles
-}
-
-Sprite_Octorok_DrawAbyss:
-{
-  LDA.b #$02 : STA.b $09
-  LDA.b #$01 : STA.b $0B
-  BRA Sprite_Octorok_DrawTiles
-}
-
-Sprite_Octorok_DrawTiles:
-{
-  LDA .start_index, Y : STA.b $06
-  PHX
-  LDX .nbr_of_tiles, Y ;amount of tiles -1
   LDY.b #$00
-  .nextTile
-
-  PHX ; Save current Tile Index?
-  TXA : CLC : ADC $06 ; Add Animation Index Offset
-
-  PHA ; Keep the value with animation index offset?
-
-  ASL A : TAX
-
+  LDA.b $00 : STA ($90), Y
+  LDA.b $01 : AND.b #$01 : ORA.b #$02 : STA ($92), Y
   REP #$20
-
-  LDA $00 : STA ($90), Y
-  AND.w #$0100 : STA $0E
-  INY
-  LDA $02 : STA ($90), Y
-  CLC : ADC #$0010 : CMP.w #$0100
+  LDA.b $02 : INY : STA ($90), Y
+  CLC : ADC.w #$0010 : CMP.w #$0100
   SEP #$20
   BCC .on_screen_y
-
-  LDA.b #$F0 : STA ($90), Y ;Put the sprite out of the way
-  STA $0E
+    LDA.b #$F0 : STA ($90), Y
   .on_screen_y
-
-  PLX ; Pullback Animation Index Offset
-  INY
-  LDA .chr, X : STA ($90), Y
-  INY
-  LDA .properties, X : ORA.b $08 : STA.b $0A
-  LDA.b $0B : BEQ .keep_priority
-    LDA.b $0A : AND.b #$CF : ORA.b #$20 : STA.b $0A
-  .keep_priority
-  LDA.b $0A : STA ($90), Y
-
-  PHY
-  TYA : LSR #2 : TAY
-  LDA.b $09 : ORA.b $0F : STA ($92), Y ; $02 = 16x16, plus the X high bit
-  PLY : INY
-  PLX : DEX : BPL .nextTile
-
-  PLX
+  INY : LDA.b $06 : STA ($90), Y
+  INY : LDA.b $07 : STA ($90), Y
   CLC
   RTS
 
-
-  ; =========================================================
-
-  .start_index
-  db $00, $01, $02, $03, $04, $05, $06, $07, $08
-  .nbr_of_tiles
-  db 0, 0, 0, 0, 0, 0, 0, 0, 0
   .chr
   db $80
   db $80
@@ -596,4 +551,29 @@ Sprite_Octorok_DrawTiles:
   db $61
   db $61
   db $31 ; Water Octorok
+}
+
+; Out: A = min($FF, |SprX16 - POSX16| + |SprY16 - POSY16|), preserves X.
+Octorok_DistToPlayer:
+{
+  LDA.w SprXH, X : XBA : LDA.w SprX, X
+  REP #$20
+  SEC : SBC.b $22
+  BPL .dx_pos
+    EOR.w #$FFFF : INC A
+  .dx_pos
+  STA.b $00
+  SEP #$20
+  LDA.w SprYH, X : XBA : LDA.w SprY, X
+  REP #$20
+  SEC : SBC.b $20
+  BPL .dy_pos
+    EOR.w #$FFFF : INC A
+  .dy_pos
+  CLC : ADC.b $00
+  CMP.w #$0100 : BCC .fit
+    LDA.w #$00FF
+  .fit
+  SEP #$20
+  RTS
 }

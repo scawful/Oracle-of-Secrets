@@ -154,19 +154,22 @@ P2_Tick:
   LDA.l P2_Magic : CMP.b #!P2_MAGIC&$FF : BNE .not_joined
   LDA.l P2_Magic+1 : CMP.b #!P2_MAGIC>>8 : BEQ .joined
 .not_joined:
-  ; Unjoined fast path: check Pad-2 Start edge without PHB/PLB/JSR or P2_SlotsBusy.
-  ; Keep P2_PadHi = the full pad byte every frame (as P2_ReadPad did), so on
-  ; the join frame only Start reads as newly pressed.
-  LDA.l $00421B : AND.b #$10 : BEQ .no_join
-  LDA.l P2_PadHi : AND.b #$10 : BEQ .join_edge
+  ; Unjoined fast path: check Pad-2 Start edge with a single $00421B read on the
+  ; 99.9% non-Start path (no PHB/PLB/JSR or duplicate IO read).
+  LDA.l $00421B : BIT.b #$10 : BEQ .no_join
+    PHA
+    LDA.l P2_PadHi : AND.b #$10 : BEQ .join_edge_pop
+    PLA
 .no_join:
-  LDA.l $00421B : STA.l P2_PadHi
+  STA.l P2_PadHi
   PLA
   PLP
 if !ENABLE_DEBUG_TOOLS == 1
   JSL DebugTools_Tick
 endif
   JML !P2_FollowerMain
+.join_edge_pop:
+  PLA
 .join_edge:
   PLA
   PLP
@@ -220,10 +223,8 @@ P2_ReadPad:
 
 P2_IsJoined:
 {
-  REP #$20
-  LDA.l P2_Magic : CMP.w #!P2_MAGIC
-  SEP #$20
-  BNE .no
+  LDA.l P2_Magic : CMP.b #!P2_MAGIC&$FF : BNE .no
+  LDA.l P2_Magic+1 : CMP.b #!P2_MAGIC>>8 : BNE .no
     SEC
     RTS
   .no
@@ -1336,10 +1337,9 @@ P2_WriteEntry:
 
 P2_NmiUpload:
 {
-  REP #$20
-  LDA.l P2_Magic : CMP.w #!P2_MAGIC            ; power-on WRAM is random
-  SEP #$20
-  BEQ .joined
+  LDA.l P2_Magic : CMP.b #!P2_MAGIC&$FF : BNE .not_joined
+  LDA.l P2_Magic+1 : CMP.b #!P2_MAGIC>>8 : BEQ .joined
+.not_joined
     JMP .done
   .joined
   LDA.l P2_Flags : AND.b #$01 : BNE .requested

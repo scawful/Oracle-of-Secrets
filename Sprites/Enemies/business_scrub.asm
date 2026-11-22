@@ -116,7 +116,7 @@ Sprite_BusinessScrub_Main:
     JSL Sprite_IsBelowPlayer : TYA
     BNE .done
       ; Player is south (in front of scrub): pop up if far enough away.
-      JSL GetDistance8bit_Long : CMP.b #$24 : BCC .done
+      JSR BusinessScrub_DistToPlayer : CMP.b #$24 : BCC .done
         LDA.b #$20 : STA.w SprTimerA, X
         STZ.w SprFrame, X
         %GotoAction(1)
@@ -138,7 +138,7 @@ Sprite_BusinessScrub_Main:
 
     ; Duck back into bush if Link circles behind (north) or gets close (< $20).
     JSL Sprite_IsBelowPlayer : TYA : BNE .duck
-    JSL GetDistance8bit_Long : CMP.b #$20 : BCC .duck
+    JSR BusinessScrub_DistToPlayer : CMP.b #$20 : BCC .duck
 
     LDA.w SprTimerA, X : BNE .done
       JSR SpawnPeaShot
@@ -167,7 +167,7 @@ Sprite_BusinessScrub_Main:
     ; Duck back into bush if Link circles behind (north), approaches close (< $20),
     ; or post-attack timer expires.
     JSL Sprite_IsBelowPlayer : TYA : BNE .duck
-    JSL GetDistance8bit_Long : CMP.b #$20 : BCC .duck
+    JSR BusinessScrub_DistToPlayer : CMP.b #$20 : BCC .duck
     LDA.w SprTimerA, X : BNE .done
     .duck
     %GotoAction(0)
@@ -493,4 +493,30 @@ Sprite_BusinessScrub_Draw:
     db $00
     db $00
     db $02, $02
+}
+; 16-bit clamped Manhattan distance: A = min($FF, |SprX16 - POSX16| + |SprY16 - POSY16|).
+BusinessScrub_DistToPlayer:
+{
+  LDA.w SprXH, X : XBA : LDA.w SprX, X
+  REP #$20
+  SEC : SBC.b POSX
+  BPL +
+    EOR.w #$FFFF : INC A
+  +
+  CMP.w #$0100 : BCS .far_ff
+  STA.b $00
+  SEP #$20
+  LDA.w SprYH, X : XBA : LDA.w SprY, X
+  REP #$20
+  SEC : SBC.b POSY
+  BPL +
+    EOR.w #$FFFF : INC A
+  +
+  CLC : ADC.b $00
+  CMP.w #$0100 : BCC .ok
+  .far_ff
+    LDA.w #$00FF
+  .ok
+  SEP #$20
+  RTS
 }

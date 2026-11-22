@@ -109,7 +109,7 @@ Sprite_Keese_Main:
     STZ.w SprFrame, X
     ; Wait til the player is nearby then fly around
     LDA.w SprTimerC, X : BEQ .move
-    JSL GetDistance8bit_Long : CMP.b #$20 : BCS +
+    JSR Keese_DistToPlayer : CMP.b #$20 : BCS +
       .move
       INC.w SprAction, X
       JSL GetRandomInt : ORA.b #$40 : STA.w SprTimerD, X
@@ -289,4 +289,30 @@ Sprite_Keese_Draw:
   db $02, $02
   db $02, $02
   db $02
+}
+; 16-bit clamped Manhattan distance: A = min($FF, |SprX16 - POSX16| + |SprY16 - POSY16|).
+Keese_DistToPlayer:
+{
+  LDA.w SprXH, X : XBA : LDA.w SprX, X
+  REP #$20
+  SEC : SBC.b POSX
+  BPL +
+    EOR.w #$FFFF : INC A
+  +
+  CMP.w #$0100 : BCS .far_ff
+  STA.b $00
+  SEP #$20
+  LDA.w SprYH, X : XBA : LDA.w SprY, X
+  REP #$20
+  SEC : SBC.b POSY
+  BPL +
+    EOR.w #$FFFF : INC A
+  +
+  CLC : ADC.b $00
+  CMP.w #$0100 : BCC .ok
+  .far_ff
+    LDA.w #$00FF
+  .ok
+  SEP #$20
+  RTS
 }

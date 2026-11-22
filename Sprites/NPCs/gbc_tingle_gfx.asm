@@ -55,6 +55,7 @@ GbcTingle_Draw:
   LDA.b $19 : BNE .skip
   JSL Sprite_PrepOamCoord : BCC .on_screen
 .skip
+  SEC
   PLB : RTL
 
 .on_screen
@@ -189,6 +190,7 @@ GbcTingle_Draw:
     JSR WorkspaceNpc_EmitOam
 
 .done
+  CLC
   PLB : RTL
 
 .balloon_bob

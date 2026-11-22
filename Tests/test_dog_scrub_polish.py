@@ -1205,6 +1205,225 @@ def case_shield_reflects_both_lw_and_eon_peashots(f: DogScrubFixture):
         assert f.dmg_to_player_calls == 1, f"{world_name}: Unshielded nut must call DamageToPlayer!"
 
 
+def case_eon_scrub_recoil_daze_and_animation_parity(f: DogScrubFixture):
+    # (1) Reflected PeaShot sets exact #$20 recoil spin timer in BOTH LW and Eon
+    #     across Attack ($01) AND PostAttack ($02, which carries $F0 timer).
+    for world_name, worldflag in (("LW", 0x00), ("DW_Eon", 0x40)):
+        for action, initial_timer in ((0x01, 0x10), (0x02, 0xF0)):
+            slot, child = 2, 4
+            f.put(0x0FFF, worldflag)
+            f.put(0x0E20 + slot, 0x14)
+            f.put(0x0E30 + slot, 0x00)
+            f.put(0x0EB0 + slot, child)
+            f.put(0x0DD0 + slot, 0x09)
+            f.put(0x0D80 + slot, action)
+            f.put(0x0DF0 + slot, initial_timer)
+            f._set_spr_xy(slot, 0x0100, 0x0100)
+            f.word(0x22, 0x0100); f.word(0x20, 0x0130)  # Link south >= $24
+
+            f.put(0x0DD0 + child, 0x09)
+            f.put(0x0E20 + child, 0x14)
+            f.put(0x0E30 + child, 0x01)
+            f.put(0x0D40 + child, 0xF0)  # Upward reflected
+            f._set_spr_xy(child, 0x0100, 0x0100)
+
+            f.call_jsl("Sprite_BusinessScrub_Long", x=slot)
+            assert f.get(0x0D80 + slot) == 0x03, f"{world_name} act={action}: must enter Recoil"
+            assert f.get(0x0DF0 + slot) == 0x20, (
+                f"{world_name} act={action}: Recoil must set SprTimerA=$20, "
+                f"got ${f.get(0x0DF0 + slot):02X}"
+            )
+
+    # (2) Eon Attack spit windup plays all frames 2..6 within #$20 frames, then
+    #     PostAttack immediately snaps back to idle-forward frame 2.
+    slot = 1
+    f.put(0x0FFF, 0x40)
+    f.put(0x0E20 + slot, 0x14)
+    f.put(0x0E30 + slot, 0x00)
+    f.put(0x0EB0 + slot, 0xFF)
+    f.put(0x0EC0 + slot, 0x00)
+    f.put(0x0DD0 + slot, 0x09)
+    f.put(0x0D80 + slot, 0x00)  # Stalking
+    f.put(0x0D90 + slot, 0x01)
+    f.put(0x0E00 + slot, 0x10)  # Stale Stalking SprTimerB = 16
+    f._set_spr_xy(slot, 0x0100, 0x0100)
+    f.word(0x22, 0x0100); f.word(0x20, 0x0130)  # Link south >= $24 -> pop up
+    f.spawned.clear()
+    f.call_jsl("Sprite_BusinessScrub_Long", x=slot)
+    assert f.get(0x0D80 + slot) == 0x01
+    assert f.get(0x0DF0 + slot) == 0x20
+    assert f.get(0x0D90 + slot) == 2
+    assert f.get(0x0E00 + slot) == 5
+
+    attack_frames = {f.get(0x0D90 + slot)}
+    for _ in range(0x22):
+        f.tick_timers(slot)
+        f.call_jsl("Sprite_BusinessScrub_Long", x=slot)
+        if f.get(0x0D80 + slot) == 0x01:
+            attack_frames.add(f.get(0x0D90 + slot))
+        elif f.get(0x0D80 + slot) == 0x02:
+            break
+    assert f.get(0x0D80 + slot) == 0x02, "Attack must spit and enter PostAttack"
+    assert f.spawned, "Attack must spawn PeaShot when timer reaches 0"
+    assert attack_frames == {2, 3, 4, 5, 6}, f"Incomplete Attack spit animation: {sorted(attack_frames)}"
+
+    # Next PostAttack tick must immediately snap frame (even if >=3 and SprTimerB > 0) to 2
+    f.put(0x0D90 + slot, 6)
+    f.put(0x0E00 + slot, 4)
+    f.call_jsl("Sprite_BusinessScrub_Long", x=slot)
+    assert f.get(0x0D90 + slot) == 2
+
+    # (3) Recoil spin (wait 6, frames 7..10) + #$20 Dazed timer (frames 11..12, wait 11)
+    #     followed by immediate snap to frame 2 on entering Subdued ($05).
+    f.put(0x0D80 + slot, 0x03)
+    f.put(0x0DF0 + slot, 0x20)
+    f.put(0x0E00 + slot, 0x10)  # Even stale timerB=16 gets clamped <= 6
+    f.put(0x0D90 + slot, 0x02)
+    recoil_frames = set()
+    for _ in range(0x25):
+        f.tick_timers(slot)
+        f.call_jsl("Sprite_BusinessScrub_Long", x=slot)
+        if f.get(0x0D80 + slot) == 0x03:
+            fr = f.get(0x0D90 + slot)
+            assert 7 <= fr <= 10, f"Recoil frame out of bounds: {fr}"
+            assert f.get(0x0E00 + slot) <= 6, "Recoil SprTimerB must stay <= 6"
+            recoil_frames.add(fr)
+        elif f.get(0x0D80 + slot) == 0x04:
+            break
+    assert recoil_frames == {7, 8, 9, 10}, f"Recoil did not spin all 4 frames: {sorted(recoil_frames)}"
+    assert f.get(0x0D80 + slot) == 0x04
+    assert f.get(0x0DF0 + slot) == 0x20, f"Eon Dazed timer must be #$20 (got ${f.get(0x0DF0 + slot):02X})"
+
+    daze_frames = set()
+    for _ in range(0x25):
+        f.tick_timers(slot)
+        f.call_jsl("Sprite_BusinessScrub_Long", x=slot)
+        if f.get(0x0D80 + slot) == 0x04:
+            fr = f.get(0x0D90 + slot)
+            assert fr in (11, 12), f"Dazed frame out of bounds: {fr}"
+            assert f.get(0x0E00 + slot) <= 11
+            daze_frames.add(fr)
+        elif f.get(0x0D80 + slot) == 0x05:
+            break
+    assert daze_frames == {11, 12}, f"Dazed did not animate 11..12: {sorted(daze_frames)}"
+    assert f.get(0x0D80 + slot) == 0x05
+
+    # Subdued must snap out of Dazed (11/12) to frame 2 immediately on first Subdued tick
+    f.put(0x0D90 + slot, 12)
+    f.put(0x0E00 + slot, 11)
+    f.talk_accept = False
+    f.call_jsl("Sprite_BusinessScrub_Long", x=slot)
+    assert f.get(0x0D90 + slot) == 2
+
+    # (4) Out-of-range SprFrame guards hold across every active Eon action
+    #     Keep Link north/behind so Stalking ($00) stays in $00 instead of popping up,
+    #     and keep Link south >= $24 for Attack/PostAttack so they stay in $01/$02.
+    guard_cases = [
+        (0x00, 12, {0, 1}, 0x00E8),
+        (0x01, 12, {2},    0x0130),
+        (0x02, 12, {2},    0x0130),
+        (0x03, 12, {7},    0x0130),
+        (0x04, 13, {11},   0x0130),
+        (0x05, 11, {2},    0x0130),
+        (0x07, 11, {0, 1}, 0x0130),
+    ]
+    for action, bad_frame, allowed, link_y in guard_cases:
+        f.word(0x22, 0x0100); f.word(0x20, link_y)
+        f.put(0x0D80 + slot, action)
+        f.put(0x0D90 + slot, bad_frame)
+        f.put(0x0DF0 + slot, 0x20)
+        f.put(0x0E00 + slot, 0x03)
+        f.put(0x0EB0 + slot, 0xFF)
+        f.call_jsl("Sprite_BusinessScrub_Long", x=slot)
+        assert f.get(0x0D90 + slot) in allowed, (
+            f"Action ${action:02X} failed frame guard: frame={f.get(0x0D90 + slot)}"
+        )
+
+    # PeaShot guard (action 0x06, subtype 1) clamps invalid frame 0 or 14 -> 13
+    shot = 3
+    f.put(0x0E20 + shot, 0x14)
+    f.put(0x0E30 + shot, 0x01)
+    f.put(0x0DD0 + shot, 0x09)
+    f.put(0x0D80 + shot, 0x06)
+    f._set_spr_xy(shot, 0x0100, 0x0100)
+    for bad in (0, 14):
+        f.put(0x0D90 + shot, bad)
+        f.put(0x0E00 + shot, 2)
+        f.call_jsl("Sprite_BusinessScrub_Long", x=shot)
+        assert f.get(0x0D90 + shot) == 13
+
+
+def case_eon_scrub_draw_parity_and_oam_preservation(f: DogScrubFixture):
+    slot = 2
+    f.put(0x0FFF, 0x40)
+    f.put(0x0E20 + slot, 0x14)
+    f.put(0x0E30 + slot, 0x00)
+    f.put(0x0DD0 + slot, 0x08)  # Skip Main AI so SprFrame/SprGfx stay under test control
+    f.put(0x0B89 + slot, 0x00)
+    f.screen = (120, 100)
+    f.offscreen = False
+
+    # Check preserved 8-bit Abyss CHR/palette/offsets across key frames
+    expected_tiles = {
+        0:  [(120, 92, 0x0A, 0x33, 2), (120, 100, 0x20, 0x33, 2)],
+        2:  [(120, 88, 0x0A, 0x33, 2), (120, 100, 0x24, 0x33, 2)],
+        11: [(120, 84, 0x0C, 0x33, 2), (120, 100, 0x2C, 0x33, 2)],
+        12: [(120, 84, 0x0C, 0x73, 2), (120, 100, 0x2C, 0x73, 2)],
+        13: [(120, 100, 0x2A, 0x33, 2)],
+    }
+    for frame, want in expected_tiles.items():
+        f.clear_oam()
+        f.put(0x0DD0 + slot, 0x08)
+        f.put(0x0D90 + slot, frame)
+        f.put(0x0DC0 + slot, 0x00)
+        f.put(0x0B89 + slot, 0x00)
+        f.call_jsl("Sprite_BusinessScrub_Long", x=slot)
+        assert f.oam_tiles(len(want)) == want, f"Frame {frame} OAM mismatch: {f.oam_tiles(len(want))}"
+
+    # SprGfx + SprFrame addition parity (1 + 1 -> draws frame 2) and >= $0E fallback -> frame 0
+    f.clear_oam()
+    f.put(0x0D90 + slot, 0x01)
+    f.put(0x0DC0 + slot, 0x01)
+    f.call_jsl("Sprite_BusinessScrub_Long", x=slot)
+    assert f.oam_tiles(2) == expected_tiles[2]
+
+    f.clear_oam()
+    f.put(0x0D90 + slot, 0x0D)
+    f.put(0x0DC0 + slot, 0x01)  # 13 + 1 == $0E -> clamps to frame 0
+    f.call_jsl("Sprite_BusinessScrub_Long", x=slot)
+    assert f.oam_tiles(2) == expected_tiles[0]
+
+    # Active flash shifts SprFlash ($0B89) << 1 ($03 -> $06 XOR), whereas
+    # dying body draw (SprState==6, SprTimerA >= $0A) uses unshifted SprFlash & $0E ($04 XOR)
+    f.clear_oam()
+    f.put(0x0DD0 + slot, 0x08)
+    f.put(0x0D90 + slot, 0x00)
+    f.put(0x0DC0 + slot, 0x00)
+    f.put(0x0B89 + slot, 0x03)
+    f.call_jsl("Sprite_BusinessScrub_Long", x=slot)
+    assert f.oam_tiles(2)[0][3] == (0x33 ^ 0x06)
+
+    f.clear_oam()
+    f.put(0x0DD0 + slot, 0x06)
+    f.put(0x0DF0 + slot, 0x18)
+    f.put(0x0B89 + slot, 0x04)
+    f.defer_allocs = 0
+    f.call_jsl("Sprite_BusinessScrub_Long", x=slot)
+    assert f.defer_allocs == 0
+    assert f.oam_tiles(2)[0][3] == (0x33 ^ 0x04)
+
+    # Offscreen PeaShot must skip Sprite_DrawShadow and Sprite_OAM_AllocateDeferToPlayer
+    f.offscreen = True
+    f.put(0x0DD0 + slot, 0x09)
+    f.put(0x0E30 + slot, 0x01)
+    f.put(0x0D80 + slot, 0x07)  # Non-moving state check
+    f.defer_allocs = 0
+    f.shadow_calls = 0
+    f.call_jsl("Sprite_BusinessScrub_Long", x=slot)
+    assert f.defer_allocs == 0
+    assert f.shadow_calls == 0
+
+
 ALL_CASES = [
     ("dog_carried_region_c_and_no_shadow",                  case_dog_carried_region_c_and_no_shadow),
     ("dog_grounded_defer_to_player_and_shadow",             case_dog_grounded_defer_to_player_and_shadow),
@@ -1217,6 +1436,8 @@ ALL_CASES = [
     ("scrub_recoil_subdue_gift_and_poof_away",              case_scrub_recoil_subdue_gift_and_poof_away),
     ("scrub_per_slot_child_tracking_isolation",             case_scrub_per_slot_child_tracking_and_isolation),
     ("shield_reflects_both_lw_and_eon_peashots",            case_shield_reflects_both_lw_and_eon_peashots),
+    ("eon_scrub_recoil_daze_and_animation_parity",          case_eon_scrub_recoil_daze_and_animation_parity),
+    ("eon_scrub_draw_parity_and_oam_preservation",          case_eon_scrub_draw_parity_and_oam_preservation),
 ]
 
 
@@ -1305,6 +1526,14 @@ def test_scrub_per_slot_child_tracking_isolation():
 
 def test_shield_reflects_both_lw_and_eon_peashots():
     _run_case("shield_reflects_both_lw_and_eon_peashots")
+
+
+def test_eon_scrub_recoil_daze_and_animation_parity():
+    _run_case("eon_scrub_recoil_daze_and_animation_parity")
+
+
+def test_eon_scrub_draw_parity_and_oam_preservation():
+    _run_case("eon_scrub_draw_parity_and_oam_preservation")
 
 
 def main():

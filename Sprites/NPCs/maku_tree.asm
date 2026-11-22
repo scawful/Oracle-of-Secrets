@@ -230,7 +230,7 @@ Sprite_MakuTree_Main:
 
   MakuTree_MeetLink:
   {
-    JSL GetDistance8bit_Long : CMP #$28 : BCS .not_too_close
+    JSR MakuTree_DistToPlayer : CMP #$28 : BCS .not_too_close
       %ShowUnconditionalMessage($20)
       LDA.b #$01 : STA.l MakuTreeQuest
       LDA.b #$01 : STA.l MapIcon ; Mushroom Grotto
@@ -294,4 +294,31 @@ Sprite_MakuTree_Main:
     db $03 : dw $01C6  ; 3+ → mid-game
     db $01 : dw $01C5  ; 1+ → early
     db $00 : dw $0022  ; 0  → vanilla revisit
+}
+
+; 16-bit clamped Manhattan distance: A = min($FF, |SprX16 - POSX16| + |SprY16 - POSY16|).
+MakuTree_DistToPlayer:
+{
+  LDA.w SprXH, X : XBA : LDA.w SprX, X
+  REP #$20
+  SEC : SBC.b POSX
+  BPL +
+    EOR.w #$FFFF : INC A
+  +
+  CMP.w #$0100 : BCS .far_ff
+  STA.b $00
+  SEP #$20
+  LDA.w SprYH, X : XBA : LDA.w SprY, X
+  REP #$20
+  SEC : SBC.b POSY
+  BPL +
+    EOR.w #$FFFF : INC A
+  +
+  CLC : ADC.b $00
+  CMP.w #$0100 : BCC .ok
+  .far_ff
+    LDA.w #$00FF
+  .ok
+  SEP #$20
+  RTS
 }

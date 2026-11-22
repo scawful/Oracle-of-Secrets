@@ -256,6 +256,8 @@ class Harness:
         self.p = lib.cpu_init(None, self._read_cb, self._write_cb, self._idle_cb)
         self.cpu = self.p.contents
         self._install_stubs()
+        # Post-Part-0 Overworld default (GameState = 2); Part 0 tests override to < 2 explicitly.
+        self.ram[0x7EF3C5 - 0x7E0000] = 0x02
 
     def addr(self, name: str) -> int:
         return self.labels[name]
@@ -676,6 +678,8 @@ class WaywardTravelersTest(unittest.TestCase):
         oam = h.read_oam(8)
         self.assertEqual([c for _, _, c, _, _ in oam], [0x40, 0x42, 0x44, 0x60, 0x62, 0x64, 0x6C, 0x6C])
         self.assertEqual([p for _, _, _, p, _ in oam], [0x29] * 6 + [0x28] * 2)
+        sx_mid = oam[1][0]
+        self.assertEqual((oam[6][0], oam[7][0]), ((sx_mid + 14) & 0xFF, (sx_mid + 3) & 0xFF))
 
         h.put(SPR_MISCA + slot, 0x01)
         h.put(SPR_FRAME + slot, 0x01)
@@ -684,6 +688,8 @@ class WaywardTravelersTest(unittest.TestCase):
         oam = h.read_oam(8)
         self.assertEqual([c for _, _, c, _, _ in oam], [0x46, 0x42, 0x44, 0x66, 0x68, 0x6A, 0x6C, 0x6C])
         self.assertEqual([p for _, _, _, p, _ in oam], [0x69] * 6 + [0x28] * 2)
+        sx_mid = oam[1][0]
+        self.assertEqual((oam[6][0], oam[7][0]), ((sx_mid - 14) & 0xFF, (sx_mid - 3) & 0xFF))
 
         # Epona yield ($02B2 == $09)
         solid_before = h.solid_count
@@ -720,9 +726,8 @@ class WaywardTravelersTest(unittest.TestCase):
             (0x23, 13, 1, 0, [(SUB_MILK_CART, 0x01, 0x06F0, 0x0930), (SUB_MALON_MARKET, 0x00, 0x0720, 0x0930)]),
             (0x11, 18, 1, 0, [(SUB_MILK_CART, 0x00, 0x0380, 0x0568), (SUB_MALON_MARKET, 0x00, 0x03A0, 0x0580)]),
             (0x00, 22, 1, 0, [(SUB_MILK_CART, 0x01, 0x0220, 0x01E8)]),
-            # Pack 1 (Wave 2; Pack Peddler & Master Carpenter schedules disabled for now)
+            # Pack 1 (Wave 2: Anju & Sweet Granny; Pack Peddler, Postman & Master Carpenter schedules disabled)
             (0x23, 8,  1, 1, [
-                (SUB_POSTMAN,      0x00, 0x06B0, 0x0B00),
                 (SUB_ANJU,         0x00, 0x08B0, 0x09C0),
                 (SUB_SWEET_GRANNY, 0x00, 0x0960, 0x0AC0),
             ]),
@@ -731,12 +736,11 @@ class WaywardTravelersTest(unittest.TestCase):
                 (SUB_SWEET_GRANNY, 0x00, 0x0740, 0x0B00),
             ]),
             (0x23, 22, 1, 1, [
-                (SUB_POSTMAN,      0x00, 0x06B0, 0x0B00),
                 (SUB_ANJU,         0x00, 0x08B0, 0x09C0),
                 (SUB_SWEET_GRANNY, 0x00, 0x0740, 0x0B00),
             ]),
-            (0x11, 12, 1, 1, [(SUB_POSTMAN,      0x00, 0x0388, 0x0570)]),
-            (0x1A, 17, 1, 1, [(SUB_POSTMAN,      0x00, 0x04E0, 0x0710)]),
+            (0x11, 12, 1, 0, []),
+            (0x1A, 17, 1, 0, []),
             (0x12, 7,  1, 0, []),
             (0x12, 13, 1, 0, []),
             (0x0A, 20, 1, 0, []),
@@ -794,26 +798,30 @@ class WaywardTravelersTest(unittest.TestCase):
         seed(0, 0x41, 0x0200, 0x0500)  # Slot-1 $BC guard (always cleared)
         seed(1, 0x0D, 0x03E0, 0x0560)  # Near Cart/Malon -> cleared
         seed(2, 0x08, 0x0250, 0x0550)  # Near traveler #10 (FAR from Cart/Malon!) -> MUST be cleared!
-        seed(3, 0x08, 0x0300, 0x0400)  # Distant from ALL travelers -> preserved
-        seed(4, 0x0B, 0x03D0, 0x0550)  # Cucco -> preserved
+        seed(3, 0x08, 0x0300, 0x0400)  # Distant from ALL travelers (>160px) -> preserved
+        seed(4, 0x0B, 0x03D0, 0x0550)  # Cucco near Cart/Malon (Anju $06 NOT live) -> thinned ambient!
         seed(5, 0x2D, 0x03C8, 0x0540)  # Epona -> preserved
         seed(6, 0xB4, 0x03D0, 0x0548)  # NightPoe -> preserved
         seed(7, 0x53, 0x03D0, 0x0548, boss=0x02)    # Boss -> preserved
         seed(8, 0x99, 0x03D0, 0x0548, props0=0x80)  # Harmless -> preserved
 
         h.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
-        for cleared in (0, 1, 2):
+        for cleared in (0, 1, 2, 4):
             self.assertEqual(h.get(SPR_STATE + cleared), 0x00, f"Slot {cleared} should be thinned!")
-        for kept in (3, 4, 5, 6, 7, 8):
+        for kept in (3, 5, 6, 7, 8):
             self.assertEqual(h.get(SPR_STATE + kept), 0x09, f"Slot {kept} must be preserved!")
 
-        # Continuous per-frame scrolled-in enemy thinning on steady cached frame!
+        # Steady-frame 16-frame throttle: skips scan on non-multiple-of-16, thins on $1A & $0F == 0!
         seed(9, 0x0D, 0x03D8, 0x0548)  # Newly scrolled-in Buzzblob right beside Cart
         seed(11, 0x41, 0x0260, 0x0500) # Newly scrolled-in Slot-1 guard on corridor
-        h.put(0x1A, 0x05)  # Even on non-multiple of 16 frame, thins immediately!
+        h.put(0x1A, 0x05)  # Non-multiple of 16 throttles scan cleanly!
         h.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
-        self.assertEqual(h.get(SPR_STATE + 9), 0x00, "Scrolled-in road enemy must be thinned immediately!")
-        self.assertEqual(h.get(SPR_STATE + 11), 0x00, "Scrolled-in Slot-1 guard must be thinned every frame!")
+        self.assertEqual(h.get(SPR_STATE + 9), 0x09, "Throttled frame must skip scan!")
+        self.assertEqual(h.get(SPR_STATE + 11), 0x09, "Throttled frame must skip scan!")
+        h.put(0x1A, 0x10)  # Multiple of 16 runs ThinRoadEnemies and clears scrolled-in threats!
+        h.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
+        self.assertEqual(h.get(SPR_STATE + 9), 0x00, "Throttled 16th frame must clear scrolled-in enemy!")
+        self.assertEqual(h.get(SPR_STATE + 11), 0x00, "Throttled 16th frame must clear scrolled-in soldier!")
 
         # Mutual Slot 1 invalidation: WaywardNpc_NmiUpload clears HylianGuard_VramState ($7F57D8)
         HG_VRAM_STATE = 0x7F57D8
@@ -1059,7 +1067,8 @@ class WaywardTravelersTest(unittest.TestCase):
         self.assertEqual(h.get(HEART_REFILL), 0x10)
         self.assertEqual(h.msg_log[-1], 0x0019)
 
-        # 2. Wise Staff Elder upgrade on $07 Sub $01 (Sprite_BeanVendor_Long in Room $119!)
+        # 2. Wise Staff Elder override paused on $07 Sub $01 (draws original sprite until MC Elder ships),
+        #    while WaywardNpc_EnsureAndDrawElder helper stays intact for direct callers.
         he = self.new_harness()
         el = 2
         he.put(0x10, 0x09)
@@ -1071,38 +1080,41 @@ class WaywardTravelersTest(unittest.TestCase):
         he.set_spr_pos(0x0100, 0x0100, el)
         he.put(SPR_STATE + el, 0x09)
         he.put(SPR_SUBTYPE + el, 0x01)  # !Sub_BeanVendor_VillageElder
-        he.put(SPR_FRAME + el, 0x02)    # Even -> F0 ($6C/$6E/$6F)
+        he.put(SPR_FRAME + el, 0x02)    # Even
         he.talk_accept = True
 
-        # Frame 0 arms Pack 1 for Room $119 and runs VillageElder_Main ($143 -> sets OOSPROG bit 4)
+        # Sprite_BeanVendor_Long must NOT arm Pack 1 VRAM and still runs VillageElder_Main ($143 -> sets OOSPROG bit 4)
         he.call_jsl(self.labels["Sprite_BeanVendor_Long"], x=el, dbr=0x00)
-        self.assertEqual(he.get(WW_VRAM_PACK), 0x01)
-        self.assertEqual(he.get(WW_VRAM_STATE), 0x80)
+        self.assertEqual(he.get(WW_VRAM_PACK), 0x00)
+        self.assertEqual(he.get(WW_VRAM_STATE), 0x00)
         self.assertEqual(he.msg_log, [0x0143])
         self.assertEqual(he.get(OOSPROG) & 0x10, 0x10)
+        self.assertNotEqual([c for _, _, c, _, _ in he.read_oam(3)], [0x6C, 0x6E, 0x6F])
 
-        # Once Pack 1 finishes streaming -> draws crisp V2 Wise Staff Elder F0 & F1!
+        # Direct helper check: WaywardNpc_EnsureAndDrawElder arms Pack 1 and draws F0 & F1 cleanly when called directly
         he.put(0x10, 0x09)
+        he.call_jsl(self.labels["WaywardNpc_EnsureAndDrawElder"], x=el, dbr=0x00)
+        self.assertEqual(he.get(WW_VRAM_PACK), 0x01)
+        self.assertEqual(he.get(WW_VRAM_STATE), 0x80)
         he.put(WW_VRAM_STATE, 0x01)
         he.put(SPR_FRAME + el, 0x02)
-        he.call_jsl(self.labels["Sprite_BeanVendor_Long"], x=el, dbr=0x00)
+        he.call_jsl(self.labels["WaywardNpc_EnsureAndDrawElder"], x=el, dbr=0x00)
         self.assertEqual([(c, p) for _, _, c, p, _ in he.read_oam(4)], [(0x6C, 0x29), (0x6E, 0x29), (0x6F, 0x29), (0x6C, 0x28)])
-        self.assertEqual(he.msg_log[-1], 0x0019)  # Preserves VillageElder default greeting!
 
-        he.put(0x10, 0x09)
         he.put(SPR_FRAME + el, 0x03)  # Odd -> F1 ($6C/$7E/$7F)
-        he.call_jsl(self.labels["Sprite_BeanVendor_Long"], x=el, dbr=0x00)
+        he.call_jsl(self.labels["WaywardNpc_EnsureAndDrawElder"], x=el, dbr=0x00)
         self.assertEqual([c for _, _, c, _, _ in he.read_oam(4)], [0x6C, 0x7E, 0x7F, 0x6C])
 
-    def test_14_mapwide_slot1_soldier_thinning_outside_corridor(self) -> None:
+    def test_14_mapwide_slot1_soldier_and_town_enemy_thinning(self) -> None:
         h = self.new_harness()
         h.put(0x10, 0x09)
-        h.put(0x8A, 0x23)  # Wayward Village (NOT a corridor road -> $07 == 0!)
+        h.put(0x8A, 0x23)  # Wayward Village: now thins BOTH map-wide soldiers AND <=160px enemies!
         h.put(TIME_HOURS, 18)
 
         # Live $30 traveler placed in village
         h.put(SPR_STATE + 10, 0x09)
         h.put(SPR_TYPE + 10, SPR_ID_WAYWARD)
+        h.put(SPR_SUBTYPE + 10, 0x03)  # Postman
         h.set_spr_pos(0x06B0, 0x0B00, 10)
 
         # Friendly-tagged / distant Slot-1 soldiers ($41-$45, $48, $4B) across the map
@@ -1112,15 +1124,76 @@ class WaywardTravelersTest(unittest.TestCase):
             h.set_spr_pos(0x0200, 0x0200, slot)  # > 1000 px away
             h.put(SPR_PROPS0 + slot, 0x80)      # Bit 7 set ($0E40 < 0)
 
-        # Generic enemy on $23 ($07 == 0) is untouched
+        # Nearby harmful enemy on $23 (<=160px) IS thinned; distant enemy (>160px) & Dog ($25) kept!
         h.put(SPR_STATE + 4, 0x09)
         h.put(SPR_TYPE + 4, 0x08)
-        h.set_spr_pos(0x06B8, 0x0B08, 4)
+        h.set_spr_pos(0x0740, 0x0B90, 4)  # dx=$90 < $A0, dy=$90 < $A0 -> cleared!
+        h.put(SPR_STATE + 5, 0x09)
+        h.put(SPR_TYPE + 5, 0x08)
+        h.set_spr_pos(0x0500, 0x0D00, 5)  # Distant (>160px from Postman/Granny/Anju) -> preserved!
+        h.put(SPR_STATE + 6, 0x09)
+        h.put(SPR_TYPE + 6, 0x25)         # Village Dog ($25) right beside traveler -> preserved!
+        h.set_spr_pos(0x06B4, 0x0B04, 6)
 
         h.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
-        for cleared in (0, 1, 2, 3):
-            self.assertEqual(h.get(SPR_STATE + cleared), 0x00, f"Slot {cleared} soldier must clear map-wide!")
-        self.assertEqual(h.get(SPR_STATE + 4), 0x09)
+        for cleared in (0, 1, 2, 3, 4):
+            self.assertEqual(h.get(SPR_STATE + cleared), 0x00, f"Slot {cleared} must clear!")
+        for kept in (5, 6):
+            self.assertEqual(h.get(SPR_STATE + kept), 0x09, f"Slot {kept} must stay preserved!")
+
+    def test_15_part0_intro_gamestate_guard_preserves_stalfos_and_slot1(self) -> None:
+        # Part 0 Intro (GameState 0 or 1) on OW $23 or $2A at night MUST NOT spawn Wayward NPCs,
+        # acquire Slot 1 ($5400-$57FF), or delete $42 Intro Stalfos patrols!
+        for gs in (0x00, 0x01):
+            for area, hr in ((0x23, 22), (0x23, 8), (0x2A, 13)):
+                hi = self.new_harness()
+                hi.put(0x7EF3C5, gs)
+                hi.put(0x10, 0x09)
+                hi.put(0x8A, area)
+                hi.put(TIME_HOURS, hr)
+                hi.put(SPR_STATE + 0, 0x09)
+                hi.put(SPR_TYPE + 0, 0x42)  # Intro Stalfos patrol
+                hi.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
+                self.assertEqual(self._active_wayward(hi), [], f"GS={gs} area=${area:02X}: no spawns")
+                self.assertEqual(hi.get(SPR_STATE + 0), 0x09, f"GS={gs} area=${area:02X}: Stalfos must survive")
+                self.assertEqual(hi.get(WW_VRAM_STATE), 0x00, "Slot 1 VRAM must remain unclaimed")
+                self.assertEqual(hi.get(WT_LAST_IND), 0x01, "Intro guard marks LastInd=1 for post-intro sync")
+
+    def test_16_event_section_guards_and_anju_cucco_preservation(self) -> None:
+        # Event-section guards: Part0Storm ($7EF3C6&$80), Follower ($7EF3CC), Lock ($02E4), Area >= $40
+        for label, addr, val in (
+            ("Part0Storm", 0x7EF3C6, 0x80),
+            ("Follower",   0x7EF3CC, 0x01),
+            ("InputLock",  0x02E4,   0x01),
+            ("HorseGame",  0x7F5410, 0x02),
+        ):
+            hg = self.new_harness()
+            hg.put(0x10, 0x09)
+            hg.put(0x8A, 0x23)
+            hg.put(TIME_HOURS, 22)
+            hg.put(WW_VRAM_STATE, 0x82)  # In-flight Slot-1 upload must cancel cleanly
+            hg.put(addr, val)
+            hg.put(SPR_STATE + 0, 0x09)
+            hg.put(SPR_TYPE + 0, 0x41)   # Guard must survive while Wayward suppressed
+            hg.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
+            self.assertEqual(self._active_wayward(hg), [], f"{label}: must suppress Wayward spawns")
+            self.assertEqual(hg.get(WW_VRAM_STATE), 0x00, f"{label}: must cancel Slot-1 upload")
+            self.assertEqual(hg.get(SPR_STATE + 0), 0x09, f"{label}: must suppress thinning")
+
+        # When Anju ($06) IS live on OW $23, $0B Cuccos stay preserved for Roundup quest!
+        ha = self.new_harness()
+        ha.put(0x10, 0x09)
+        ha.put(0x8A, 0x23)
+        ha.put(TIME_HOURS, 22)
+        ha.put(SPR_STATE + 2, 0x09)
+        ha.put(SPR_TYPE + 2, 0x0B)  # Cucco
+        ha.set_spr_pos(0x08B8, 0x09C8, 2)
+        ha.put(SPR_STATE + 3, 0x09)
+        ha.put(SPR_TYPE + 3, 0x08)  # Nearby enemy still cleared!
+        ha.set_spr_pos(0x08B8, 0x09C8, 3)
+        ha.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
+        self.assertEqual(ha.get(SPR_STATE + 2), 0x09, "Cucco ($0B) must stay live when Anju $06 is active!")
+        self.assertEqual(ha.get(SPR_STATE + 3), 0x00, "Nearby enemy still cleared alongside Anju!")
 
 
 if __name__ == "__main__":

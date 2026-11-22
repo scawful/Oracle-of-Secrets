@@ -289,7 +289,7 @@ PunchGoron_Draw:
   LDA.b $19 : BNE .skip
   JSL Sprite_PrepOamCoord : BCC .on_screen
 .skip
-  PLB : RTL
+  PLB : SEC : RTL
 
 .on_screen
   JSL Sprite_OAM_AllocateDeferToPlayer
@@ -352,7 +352,7 @@ PunchGoron_Draw:
     JSR WorkspaceNpc_EmitOam
 
 .done
-  PLB : RTL
+  PLB : CLC : RTL
 
 .frame_base
   db 0, 4, 8, 0
