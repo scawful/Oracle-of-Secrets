@@ -244,6 +244,16 @@ incsrc "Overworld/custom_gfx.asm"
             h.call_jsl(refill_entry, db=0x0D, mf=False, xf=False)
             self.assertEqual(h.get(0x16), 0x00, "Steady HUD frame must NOT increment $16")
 
+            # Negative $04B4 sentinel ($FE written by vanilla $07AABB indoors) must also be treated as timer-off
+            h.put(0x04B4, 0xFE)
+            h.put(0x7EC9D7, 0x01)
+            h.call_jsl(nmi_upload, db=0x00, mf=True, xf=False)
+            self.assertEqual(h.get(0x7EC9D7), 0x00, "HUD_NMIUpload must clear HudBufferDirty when $04B4=$FE")
+            h.put(0x16, 0x00)
+            h.call_jsl(refill_entry, db=0x0D, mf=False, xf=False)
+            self.assertEqual(h.get(0x16), 0x00, "Steady indoor frame with $04B4=$FE must NOT increment $16")
+            h.put(0x04B4, 0xFF)
+
             # Any state or dirty flag triggers $16 cleanly
             for label, addr, val in (
                 ("HudBufferDirty", 0x7EC9D7, 0x01),

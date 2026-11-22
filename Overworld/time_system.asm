@@ -355,7 +355,7 @@ if defined("HUD_DIRTY_WRAM_DEFINED")
   LDA.b $10 : STA.l HudNmiLastMode
   LDA.b $11 : STA.l HudNmiLastSub
   LDA.l $7EC73A : STA.l HudNmiLastHide
-  LDA.w $04B4 : CMP.b #$FF : BEQ .timer_off
+  LDA.w $04B4 : BMI .timer_off
     LDA.b #$01 : BRA .store_dirty
   .timer_off
   LDA.b #$00
@@ -1284,7 +1284,7 @@ Refill_MaybeSetHudDirty:
   LDA.b $10 : CMP.l HudNmiLastMode : BNE .set_16
   LDA.b $11 : CMP.l HudNmiLastSub  : BNE .set_16
   LDA.l $7EC73A : CMP.l HudNmiLastHide : BNE .set_16
-  LDA.l $7E04B4 : CMP.b #$FF : BEQ .skip_16
+  LDA.l $7E04B4 : BMI .skip_16
 .set_16
   INC.b $16
 .skip_16
