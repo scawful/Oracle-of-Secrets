@@ -83,12 +83,14 @@ ExpandedRooms_LoadMessageId:
 ;------------------------------------------------------------------------------
 ; ExpandedRooms_CheckSkipExitY
 ; Hooked at $02:E60B replacing `LDA $A0 : CMP.w #$0124` (5 bytes) right before
-; `BCS .skip_adjust`. Preserves vanilla skip behavior for $0124..$0127 while
-; ensuring expanded rooms ($0128..$013F) apply the standard -$0010 Overworld
-; doorway Y offset just like $0000..$0123 houses/interiors.
+; `BCS .skip_adjust`. Preserves vanilla skip behavior for $0124..$0127 and
+; $0140+ (including Overworld sentinel room IDs like $0151) while ensuring
+; expanded rooms ($0128..$013F) apply the standard -$0010 Overworld doorway Y
+; offset just like $0000..$0123 houses/interiors.
 ;
 ; Entry: M=16 X=8, $A0 = room ID.
-; Exit:  M=16 X=8, Carry set ONLY for $0124..$0127 (all other rooms clear Carry).
+; Exit:  M=16 X=8, Carry clear for $0000..$0123 and $0128..$013F; Carry set for
+;        $0124..$0127 and >= $0140.
 ;------------------------------------------------------------------------------
 ExpandedRooms_CheckSkipExitY:
 {
@@ -96,7 +98,10 @@ ExpandedRooms_CheckSkipExitY:
   CMP.w #$0124
   BCC .apply_offset
   CMP.w #!EXPANDED_ROOMS_BASE
-  BCS .apply_offset
+  BCC .skip_offset
+  CMP.w #!EXPANDED_ROOMS_END
+  BCC .apply_offset
+.skip_offset
   SEC
   RTL
 .apply_offset

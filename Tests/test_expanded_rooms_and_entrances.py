@@ -763,9 +763,18 @@ class ExpandedRoomsAndEntrancesTests(unittest.TestCase):
             r = c.jsl(fn_msg, a=0, x=0x5555, y=0, m8=False, x8=False, db=0x07)
             self.assertEqual(r["A"], expected_102_msg)
 
-            # 3. ExpandedRooms_CheckSkipExitY ($02:E60B): only $0124..$0127 returns Carry=1
+            # 3. ExpandedRooms_CheckSkipExitY ($02:E60B): $0124..$0127 and >= $0140 return Carry=1
             fn_exit_y = self.staged_labels["ExpandedRooms_CheckSkipExitY"]
-            for room, expect_carry in ((0x0102, 0), (0x0123, 0), (0x0124, 1), (0x0127, 1), (0x0128, 0), (0x013F, 0)):
+            for room, expect_carry in (
+                (0x0102, 0),
+                (0x0123, 0),
+                (0x0124, 1),
+                (0x0127, 1),
+                (0x0128, 0),
+                (0x013F, 0),
+                (0x0140, 1),
+                (0x0151, 1),
+            ):
                 c.ww(0x7E00A0, room)
                 r = c.jsl(fn_exit_y, m8=False, x8=True, db=0x02)
                 self.assertEqual(r["C"], expect_carry, f"room=${room:03X}")
