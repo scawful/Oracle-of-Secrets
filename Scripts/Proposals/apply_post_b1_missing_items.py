@@ -15,7 +15,6 @@ Proposed placements / metadata fixes:
   6. Bottle #3 ($16): chest[95] Rm $011E (Overworld Cave Ent $55) $36 -> $16.
   7. Bottle #4 ($16): chest[93] Rm $011C (Overworld Cave/Shop Ent $53/$54) $46 -> $16.
   8. Potion Shop Rm $0109 header dark bit ($22:90FE / PC 0x1110FE): 0x01 -> 0x00 (is_dark = false).
-  9. Exit 55 (Rm $0102 Sick Boy's House) OW parent ($02:DE5F / PC 0x015E5F): 0x5C -> 0x23.
 """
 from __future__ import annotations
 
@@ -36,8 +35,6 @@ CHEST_TABLE_PC = 0x00E96E          # $01:E96E (168 * 3-byte records)
 CHEST_RECORD_COUNT = 168
 ROOM_HDR_PTR_OPERAND_BANK_PC = 0x0B5E7  # $01:B5E7 -> Bank $22
 ROOM_HDR_PTR_TABLE_PC = 0x110000        # $22:8000 (2 bytes/room -> bank offset)
-EXIT_ROOM_TABLE_PC = 0x015D8A           # $02:DD8A (2 bytes/exit)
-EXIT_PARENT_TABLE_PC = 0x015E28         # $02:DE28 (1 byte/exit)
 
 
 @dataclass(frozen=True)
@@ -160,15 +157,6 @@ def build_byte_patches(rom_data: bytearray | bytes) -> tuple[BytePatch, ...]:
             guard_expected=bytes([0x05, 0x03, 0x05]),
             rationale=f"Potion Shop Rm $0109 header byte 0 (PC 0x{rm0109_hdr_pc:06X}): 0x01 -> 0x00 (is_dark = false)",
         ),
-        BytePatch(
-            name="exit55-rm0102-parent-23",
-            pc_offset=EXIT_PARENT_TABLE_PC + 55,
-            expected_before=bytes([0x5C]),
-            new_bytes=bytes([0x23]),
-            guard_offset=EXIT_ROOM_TABLE_PC + 55 * 2,
-            guard_expected=bytes([0x02, 0x01]),
-            rationale="Exit 55 (Rm $0102) OW parent ($02:DE5F): 0x5C -> 0x23 (OW $23)",
-        ),
     )
 
 
@@ -197,7 +185,6 @@ def plan_and_apply(rom_data: bytearray) -> list[dict[str, object]]:
     min_len = max(
         CHEST_TABLE_PC + CHEST_RECORD_COUNT * 3,
         ROOM_HDR_PTR_TABLE_PC + 0x0140 * 2,
-        EXIT_PARENT_TABLE_PC + 56,
     )
     if len(rom_data) < min_len:
         raise ValueError(f"ROM size 0x{len(rom_data):X} smaller than required 0x{min_len:X}")

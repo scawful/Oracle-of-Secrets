@@ -386,11 +386,11 @@ def build_mock_proj_rom() -> bytes:
     hdr_pc = 0x1110FE
     rom[hdr_pc : hdr_pc + 4] = bytes([0x01, 0x05, 0x03, 0x05])
 
-    # Exit 55 -> Rm $0102, parent $5C
-    rm_pc = proposal.EXIT_ROOM_TABLE_PC + 55 * 2
+    # Exit 55 -> Rm $0102, parent $5C (Eon Abyss Vasu — must stay untouched)
+    rm_pc = 0x015D8A + 55 * 2
     rom[rm_pc] = 0x02
     rom[rm_pc + 1] = 0x01
-    rom[proposal.EXIT_PARENT_TABLE_PC + 55] = 0x5C
+    rom[0x015E28 + 55] = 0x5C
     return bytes(rom)
 
 
@@ -449,7 +449,7 @@ class PostB1ProposalScriptTests(unittest.TestCase):
             doc_dry = json.loads(r_dry.stdout)
             self.assertEqual(doc_dry["mode"], "dry-run")
             self.assertIsNone(doc_dry["staged_rom"])
-            self.assertEqual(doc_dry["patch_count"], 9)
+            self.assertEqual(doc_dry["patch_count"], 8)
             self.assertFalse(stage_dir.exists())
             self.assertEqual(hashlib.sha256(src.read_bytes()).hexdigest(), hashlib.sha256(raw).hexdigest())
 
@@ -482,7 +482,7 @@ class PostB1ProposalScriptTests(unittest.TestCase):
             self.assertEqual(out[proposal.CHEST_TABLE_PC + 95 * 3 + 2], 0x16)  # Bottle #3
             self.assertEqual(out[proposal.CHEST_TABLE_PC + 93 * 3 + 2], 0x16)  # Bottle #4
             self.assertEqual(out[0x1110FE], 0x00)                             # Rm $0109 is_dark=false
-            self.assertEqual(out[proposal.EXIT_PARENT_TABLE_PC + 55], 0x23)     # Exit 55 parent $23
+            self.assertEqual(out[0x015E28 + 55], 0x5C)                        # Exit 55 remains Eon Abyss $5C
 
             # 3. Idempotent re-run leaves hash identical
             r_re = subprocess.run(
@@ -525,7 +525,7 @@ class PostB1ProposalScriptTests(unittest.TestCase):
             )
             doc = json.loads(res.stdout)
             self.assertEqual(doc["mode"], "dry-run")
-            self.assertEqual(doc["patch_count"], 9)
+            self.assertEqual(doc["patch_count"], 8)
         after_stat = LIVE_YAZE_ROM.stat()
         self.assertEqual((before_stat.st_mtime_ns, before_stat.st_size),
                          (after_stat.st_mtime_ns, after_stat.st_size))

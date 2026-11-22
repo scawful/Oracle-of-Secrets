@@ -386,26 +386,36 @@ class SourceSheets(unittest.TestCase):
         self.spec['sheets'] = globals_(fit); self.write_spec()
         _, items = sheets.build(self.spec_path, self.base)
         self.assertLessEqual(items[-1]['snes']+len(items[-1]['stream']), 0x480000)
-        # Next sheet cleanly overflows into Bank $62 ($628000) without shifting Bank $47!
+        # Next sheet cleanly overflows into Bank $44 ($448000) without shifting Bank $47!
         self.spec['sheets'] = globals_(fit+1); self.write_spec()
         _, ovf_items = sheets.build(self.spec_path, self.base)
         self.assertEqual(ovf_items[:fit], items)
         self.assertEqual(ovf_items[-1]['snes'], sheets.GLOBAL_OVERFLOW_START)
         include = sheets.asm_text(ovf_items)
-        self.assertIn('org $628000', include)
-        self.assertIn('db $E2', include)
+        self.assertIn('org $448000', include)
+        self.assertIn('db $C4', include)
         self.reservation_root(); sheets.validate_reservation(self.root, self.rom)
+        # Wall profile selector owning $44E000..$44FFFF is permitted cleanly.
+        (self.root/'Dungeons').mkdir(parents=True)
+        (self.root/'Dungeons/wall_profile_selector.asm').write_text('org $44E000\n')
+        (self.root/'Oracle_main.asm').write_text('incsrc "Overworld/world_map.asm"\nincsrc "Dungeons/wall_profile_selector.asm"\n')
+        sheets.validate_reservation(self.root, self.rom)
+        # Wall profile selector crossing into $448000..$44DFFF is refused cleanly.
+        (self.root/'Dungeons/wall_profile_selector.asm').write_text('org $449000\n')
+        with self.assertRaisesRegex(ValueError, 'owns bank \\$44 overflow slot'):
+            sheets.validate_reservation(self.root, self.rom)
+        (self.root/'Dungeons/wall_profile_selector.asm').write_text('org $44E000\n')
         extended = self.rom+bytearray(0x80000); extended[0x238010] = 1
         with self.assertRaisesRegex(ValueError, 'bank \\$47 is occupied'):
             sheets.validate_reservation(self.root, extended)
-        extended_62 = self.rom+bytearray(0x118000); extended_62[0x310010] = 1
-        with self.assertRaisesRegex(ValueError, 'overflow bank \\$62 is occupied'):
-            sheets.validate_reservation(self.root, extended_62)
+        extended_44 = self.rom+bytearray(0x28000); extended_44[0x220010] = 1
+        with self.assertRaisesRegex(ValueError, 'overflow bank \\$44 slot is occupied'):
+            sheets.validate_reservation(self.root, extended_44)
         (self.root/'Overworld/world_map.asm').write_text('org $408000\norg $C7C000\n')
         with self.assertRaisesRegex(ValueError, 'owns bank \\$47'):
             sheets.validate_reservation(self.root, self.rom)
-        (self.root/'Overworld/world_map.asm').write_text('org $408000\norg $E29000\n')
-        with self.assertRaisesRegex(ValueError, 'owns bank \\$62'):
+        (self.root/'Overworld/world_map.asm').write_text('org $408000\norg $C49000\n')
+        with self.assertRaisesRegex(ValueError, 'owns bank \\$44 overflow slot'):
             sheets.validate_reservation(self.root, self.rom)
 
     def test_new_global_schema_guards_and_unsupported_roles(self):
@@ -477,12 +487,12 @@ class SourceSheets(unittest.TestCase):
         self.write_spec()
         _, ovf_items = sheets.build(self.spec_path, self.base)
         self.assertEqual(ovf_items[-1]['snes'], sheets.GLOBAL_OVERFLOW_START)
-        # Exceeding BOTH Bank $47 and Bank $62 (when capped to a small overflow) refuses cleanly
+        # Exceeding BOTH Bank $47 and Bank $44 overflow (when capped to a small overflow) refuses cleanly
         with mock.patch.object(sheets, 'GLOBAL_OVERFLOW_CAPACITY', stream_size):
             self.spec['sheets'].append(dict(self.spec['sheets'][-1],
                                             global_sheet=hex(0xDF+before+after+1)))
             self.write_spec()
-            with self.assertRaisesRegex(ValueError, r'banks \$47/\$62 are full'):
+            with self.assertRaisesRegex(ValueError, r'banks \$47/\$44 are full'):
                 sheets.build(self.spec_path, self.base)
 
     def test_flagged_d4_stream_can_jump_gap_without_changing_unflagged_output(self):

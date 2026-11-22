@@ -30,9 +30,9 @@ import sheet_codec
 from sheet_table import N, decomp, pc, ptr
 
 START, CAPACITY = 0x40D000, 0x3000
-# New globals $DF..$FE: Bank $47 primary + Bank $62 overflow (both all-zero, unowned; Bank $4F/$CF is used by Rev5 special overworld).
+# New globals $DF..$FE: Bank $47 primary + Bank $44 low/mid overflow ($448000..$44DFFF; $44E000..$44FFFF is owned by Dungeons/wall_profile_selector.asm).
 GLOBAL_START, GLOBAL_CAPACITY = 0x478000, 0x8000
-GLOBAL_OVERFLOW_START, GLOBAL_OVERFLOW_CAPACITY = 0x628000, 0x8000
+GLOBAL_OVERFLOW_START, GLOBAL_OVERFLOW_CAPACITY = 0x448000, 0x6000
 D4_FRAME_START = 0x47C000
 D4_FRAME_END = 0x47D000
 # Relocated pointer arrays (Core/gfx_sheet_table.asm); the base ROM table is only read.
@@ -130,12 +130,13 @@ def validate_reservation(root, rom):
     global_begin, global_end = pc(GLOBAL_START), pc(GLOBAL_START)+GLOBAL_CAPACITY
     require(not any(rom[global_begin:global_end]), 'new global sheet bank $47 is occupied in the editable base')
     ovf_begin, ovf_end = pc(GLOBAL_OVERFLOW_START), pc(GLOBAL_OVERFLOW_START)+GLOBAL_OVERFLOW_CAPACITY
-    require(not any(rom[ovf_begin:ovf_end]), 'new global sheet overflow bank $62 is occupied in the editable base')
+    require(not any(rom[ovf_begin:ovf_end]), 'new global sheet overflow bank $44 slot is occupied in the editable base')
     world = root/'Overworld/world_map'
     require(sum((world/name).stat().st_size for name in ('LwMapTileset.bin', 'LwMapGfx.bin')) <= 0x5000, 'Light World map overlaps the source sheet allocation')
     # The map starts at $408000. Other reachable bank-40 writers need an
     # explicit allocation review, even if they happen to write zero bytes.
     from generate_hack_manifest import collect_reachable_asm_sources, ORG_BANK_RE
+    wall_profile_source = (root/'Dungeons/wall_profile_selector.asm').resolve()
     for source in collect_reachable_asm_sources(root):
         if any(source.is_relative_to((root/output).resolve()) for output in (OUTPUT, D4_OUTPUT)):
             continue
@@ -145,7 +146,14 @@ def validate_reservation(root, rom):
                 address = int(match[1], 16) & 0x7FFFFF
                 require(address >> 16 != 0x40 or (source == (root/'Overworld/world_map.asm').resolve() and address == 0x408000), 'another reachable source owns bank $40: '+str(source))
                 require(address >> 16 != GLOBAL_START >> 16, 'another reachable source owns bank $47: '+str(source))
-                require(address >> 16 != GLOBAL_OVERFLOW_START >> 16, 'another reachable source owns bank $62: '+str(source))
+                require(
+                    address >> 16 != GLOBAL_OVERFLOW_START >> 16
+                    or (
+                        source == wall_profile_source
+                        and GLOBAL_OVERFLOW_START + GLOBAL_OVERFLOW_CAPACITY <= address < (GLOBAL_OVERFLOW_START & 0xFF0000) + 0x10000
+                    ),
+                    'another reachable source owns bank $44 overflow slot: '+str(source),
+                )
     # Check consumed stream extents, not just pointer starts, including aliases.
     for global_id in range(N):
         address = ptr(rom, global_id)
@@ -158,7 +166,7 @@ def validate_reservation(root, rom):
             _, used = decomp(rom, address)
         require(not (begin < end and pc(START) < begin+used), 'base graphics stream overlaps source sheet allocation')
         require(not (begin < global_end and global_begin < begin+used), 'base graphics stream overlaps new global sheet bank $47')
-        require(not (begin < ovf_end and ovf_begin < begin+used), 'base graphics stream overlaps new global sheet overflow bank $62')
+        require(not (begin < ovf_end and ovf_begin < begin+used), 'base graphics stream overlaps new global sheet overflow bank $44 slot')
 
 
 def build(spec_path, base_rom, root=None, *, rom_role="editable_base"):
@@ -204,7 +212,7 @@ def build(spec_path, base_rom, root=None, *, rom_role="editable_base"):
             bank_end = (GLOBAL_START+GLOBAL_CAPACITY if (address >> 16) == (GLOBAL_START >> 16)
                         else GLOBAL_OVERFLOW_START+GLOBAL_OVERFLOW_CAPACITY)
             require(address+len(stream) <= bank_end,
-                    'new global sheet banks $47/$62 are full')
+                    'new global sheet banks $47/$44 are full')
         else:
             require(address+len(stream) <= START+CAPACITY, 'source sprite sheet allocation is full')
         out.append(dict(s=sheet, g=global_id, new=new_global, raw=raw, stream=stream, snes=address, source=entry['source'], why=entry['why'], flag=entry.get('flag')))
@@ -351,7 +359,7 @@ def source_metadata(root, *, rom_role="build_output", spec_path=SPEC,
                 global_sheet_ids=[f'0x{g:02X}' for g in globals_],
                 owned_region=dict(start='0x40D000', end='0x418000', end_exclusive=True, pc_start='0x205000', pc_end='0x208000', size=CAPACITY),
                 global_region=dict(start='0x478000', end='0x480000', end_exclusive=True, pc_start='0x238000', pc_end='0x240000', size=GLOBAL_CAPACITY, global_sheet_ids='0xDF-0xFE'),
-                global_overflow_region=dict(start='0x628000', end='0x630000', end_exclusive=True, pc_start='0x310000', pc_end='0x318000', size=GLOBAL_OVERFLOW_CAPACITY, global_sheet_ids='0xDF-0xFE'),
+                global_overflow_region=dict(start='0x448000', end='0x44E000', end_exclusive=True, pc_start='0x220000', pc_end='0x226000', size=GLOBAL_OVERFLOW_CAPACITY, global_sheet_ids='0xDF-0xFE'),
                 generated_include=(Path(output)/'sheet_overrides.asm').as_posix())
 
 
