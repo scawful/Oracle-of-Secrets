@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lane B Staged Proposal: Special OW Deku Village Polish (SW $A8/$A9) & MM Deku/River Zora Cast.
+"""Lane B Staged Proposal: Special OW Deku Village Polish (SW $A8/$A9) & Form-Aware Deku Cast.
 
 STRICTLY DRY-RUN / ISOLATED STAGING ONLY:
   - NEVER writes live ~/Zelda/Projects/.../*.yazeproj or Roms/!
@@ -708,9 +708,9 @@ def _build_deku_village_grid(ctx: cos.OverworldContext) -> list[list[int]]:
         g[y][x] = tid
 
     # 10. Organic Mire Water Life: Lily Pads (A75), Cattails (A74), Shoals (A59/A6E/A6A)
-    # Shallow teal lagoon shoal under River Zora Swimmer (26,11) -> 100% swimmable/walkable ground!
+    # Shallow teal lagoon shoal at (25..27,11) breaking up the northern bog expanse
     g[11][25] = 0x0A59
-    g[11][26] = 0x0A6A  # River Zora Swimmer (26,11) on walkable/swimmable shallow lagoon!
+    g[11][26] = 0x0A6A
     g[11][27] = 0x0A6E
     for x, y, tid in (
         (13, 9, 0x0A75), (14, 9, 0x0A74), (11, 10, 0x0A59), (12, 11, 0x0A75),
@@ -777,6 +777,8 @@ def _curate_placements(ctx: cos.OverworldContext) -> tuple[list[tuple[int, int, 
 
     # Tail Palace maps (OW $2E / OW $2F) remain 100% untouched.
     # Full 15-sprite lived-in Deku Village roster on Wide SW $A8/$A9 (mirrored p1 Day + p2 Night),
+    # 4. Curated Day+Night Deku Village sprite roster (13 sprites/phase: 9 Deku NPCs + 4 Deku Flowers;
+    #    $34 River Zora removed per Scawful 2026-11-22 ruling),
     # plus 2 objective OW $2D Phase 2 solid-statue embedding fixes (zero terrain edits on $2D).
     sprite_ops = [
         # Clear legacy broken/misplaced SW $A8 Phase 1 sprites (including bank-embedded (18,21))
@@ -792,9 +794,6 @@ def _curate_placements(ctx: cos.OverworldContext) -> tuple[list[tuple[int, int, 
         {"action": "add", "screen": 0xA8, "x": 45, "y": 27, "sid": 0xA0, "phases": (1, 2), "label": "Deku Village Citizen #3 ($A0 sub $06, South Goron Pass Guide 45,27)"},
         {"action": "add", "screen": 0xA8, "x": 7,  "y": 14, "sid": 0xA0, "phases": (1, 2), "label": "West Gate Deku Scout ($A0 sub $08, West Arrival Plaza 7,14)"},
         {"action": "add", "screen": 0xA8, "x": 42, "y": 8,  "sid": 0xA0, "phases": (1, 2), "label": "Canopy Glide Trial Goal Steward ($A0 sub $08, Butler Perch 42,8)"},
-        # River Zora Diplomatic Envoys ($34 sub $00-$01, Slot 1 SP-6)
-        {"action": "add", "screen": 0xA8, "x": 28, "y": 16, "sid": 0x34, "phases": (1, 2), "label": "River Zora Envoy Walker ($34 sub $00, Central Boardwalk 28,16)"},
-        {"action": "add", "screen": 0xA8, "x": 26, "y": 11, "sid": 0x34, "phases": (1, 2), "label": "River Zora Lagoon Swimmer ($34 sub $01, North Lagoon 26,11)"},
         # 4 Chained Deku Flower Launch Pads ($77, strictly on 0x0AA3 walkable plinths!)
         {"action": "add", "screen": 0xA8, "x": 18, "y": 14, "sid": 0x77, "phases": (1, 2), "label": "Deku Flower Pad 1 (Market Hummock N -> NW Islet, 96px N)"},
         {"action": "add", "screen": 0xA8, "x": 21, "y": 8,  "sid": 0x77, "phases": (1, 2), "label": "Deku Flower Pad 2 (NW Canopy Islet -> Mid-Lagoon Perch, 96px E)"},

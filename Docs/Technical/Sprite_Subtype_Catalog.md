@@ -153,8 +153,8 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$04` | `!Sub_DekuScrub_VillageButler` | `Any` | Any | Deku Butler (Village) | Slot 0 Sheet $A6 SP-5; SW $A8/$A9 Royal Court Butler hosting Deku Mask Canopy Glide Trial |
 | `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$05` | `!Sub_DekuScrub_VillagePrincess` | `Any` | Any | Deku Princess (Village) | Slot 0 Sheet $A6 SP-5; SW $A8/$A9 Royal Court Noble reacting warmly to Deku Link |
 | `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$06` | `!Sub_DekuScrub_Citizen` | `Any` | Any | Deku Citizen (Village) | Slot 2 Sheet $B8 ($84-$BF) SP-5; zero clash w/ Deku Flower ($80-$83/$A0-$A3); shy burrow when Human approaches |
-| `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$07` | `!Sub_DekuScrub_Merchant` | `Any` | Any | Deku Merchant (Village) | Slot 2 Sheet $B8 ($84-$BF) Universal SP-1; golden-bloom vendor granting Deku-kin supply gift ($7EF450 bit 4) |
-| `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$08` | `!Sub_DekuScrub_Scout` | `Any` | Any | Deku Scout (Village) | Slot 2 Sheet $B8 ($84-$BF) Universal SP-3; crimson-blossom scout; Canopy Perch (tx>=36 & ty<=11) latches TrialWon ($7EF450 bit 2) |
+| `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$07` | `!Sub_DekuScrub_Merchant` | `Any` | Any | Deku Merchant (Village) | Slot 2 Sheet $B8 ($84-$BF) Universal SP-1; golden-bloom vendor granting Deku-kin supply gift ($7EF456 bit 4) |
+| `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$08` | `!Sub_DekuScrub_Scout` | `Any` | Any | Deku Scout (Village) | Slot 2 Sheet $B8 ($84-$BF) Universal SP-3; crimson-blossom scout; Canopy Perch (tx>=36 & ty<=11) latches TrialWon ($7EF456 bit 2) |
 | `$A2` | 162 | `Sprite_Octoboss` | `$00` | — | `Any` | Any | Octoboss | Overrides vanilla $A2; drops Quake Medallion if defeated without $7EF349 |
 | `$A3` | 163 | `Sprite_Minecart` | `*` | — | `UW` | Any | Minecart (Route Index) | Parameterized subtype = MinecartTrackData route index (NOT character subtype); persists via !MinecartTrackCache |
 | `$A4` | 164 | `Sprite_PolsVoice` | `$00` | — | `UW` | Any | Pols Voice | Relocated to Bank $35 tail |

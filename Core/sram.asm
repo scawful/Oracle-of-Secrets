@@ -1033,11 +1033,12 @@ CrescentCustodyGuard      = $7EF447 ; $C7 = active custody, $CE = cleanly settle
 ShipC3PlateFlags          = $7EF44C
   !ShipC3_PlateSolved     = $01
 
-; Deku Village (SW $A8/$A9) Royal Reception & Butler Canopy Glide Trial ($7EF450)
-; Allocated exclusively in FreeBlock_Dreams inside vanilla five-page save checksum ($7EF000-$7EF4FF).
+; Deku Village (SW $A8/$A9) Royal Reception & Butler Canopy Glide Trial ($7EF456)
+; Allocated exclusively in FreeBlock_Dreams inside vanilla five-page save checksum ($7EF000-$7EF4FF),
+; after beta2-converged KeysDungeon1C/1E & GamesDungeon1C/1E ($7EF450..$7EF455).
 ; Read/written by Sprites/NPCs/mm_deku_cast.asm (Bank $65).
 !DEKU_VILLAGE_SRAM_DEFINED  = 1
-DekuVillageQuestFlags       = $7EF450
+DekuVillageQuestFlags       = $7EF456
   !DekuVillage_MetKingDeku  = $01 ; bit 0 - Greeted MM Deku King in Deku Mask form
   !DekuVillage_TrialActive  = $02 ; bit 1 - Accepted Village Deku Butler Canopy Glide Trial
   !DekuVillage_TrialWon     = $04 ; bit 2 - Reached Canopy Perch Goal Steward in Deku Mask form

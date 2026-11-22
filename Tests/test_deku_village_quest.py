@@ -20,7 +20,7 @@ Verifies:
        Merchant (`$07`), Scout / Canopy Trial Goal Steward (`$08`).
      - Shy burrow (`F4` `$84/$94`), cautious peek (`F3` `$9E/$AE`), and cheerful pop-up / hop
        OAM tiles, attributes (`$2B`, `$23`, `$27`, `$3B/$7B`), and zero Bank `$65` DBR errors.
-     - Persistent `DekuVillageQuestFlags` (`$7EF450`) Canopy Glide Trial -> Royal Blessing (+50
+     - Persistent `DekuVillageQuestFlags` (`$7EF456`) Canopy Glide Trial -> Royal Blessing (+50
        Rupees + HP/MP restore, one-time) & Merchant Deku-kin supply gift (+20 Rupees, one-time).
 """
 from __future__ import annotations
@@ -40,7 +40,7 @@ import test_mm_deku_cast as tmc  # noqa: E402
 
 CURRENT_MASK = 0x7E02B2
 SONG_FLAG = 0x7E030F  # wait: check exact SongFlag address in Core/ram.asm below!
-DEKU_QUEST_FLAGS = 0x7EF450
+DEKU_QUEST_FLAGS = 0x7EF456
 RUPEES = 0x7EF360
 MAX_HP = 0x7EF36C
 CUR_HP = 0x7EF36D
@@ -608,6 +608,14 @@ class TestDekuVillageAndQuest(unittest.TestCase):
         # Strictly outside Bank $5D (0x2E8000..0x2F0000), Bank $62 (0x310000..0x318000), Bank $63 (0x318000..0x320000)
         for forbidden_lo, forbidden_hi in ((0x2E8000, 0x2F0000), (0x310000, 0x318000), (0x318000, 0x320000)):
             self.assertTrue(end <= forbidden_lo or start >= forbidden_hi)
+
+    def test_07_deku_village_roster_excludes_river_zora(self) -> None:
+        """Scawful 2026-11-22 ruling: drop $34 River Zora from SW $A8/$A9 Deku Village roster."""
+        src = (ROOT / "Scripts/Proposals/apply_lane_b_deku_swamp_20261121.py").read_text()
+        self.assertNotIn('"sid": 0x34', src)
+        asm = (ROOT / "Sprites/NPCs/mm_deku_cast.asm").read_text()
+        self.assertNotIn("db $A8, 28, 16, $00", asm)
+        self.assertNotIn("db $A8, 26, 11, $01", asm)
 
 
 if __name__ == "__main__":

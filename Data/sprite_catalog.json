@@ -1589,7 +1589,7 @@
           "display_label": "Deku Merchant (Village)",
           "subtype_const": "!Sub_DekuScrub_Merchant",
           "notes": "Deku Village Friendly Merchant Scrub (Bank $65; Slot 2 Sheet $B8 SP-1 golden bloom; shy peek vs Human / Deku-kin supply gift vs Deku Link)",
-          "placement_notes": "Slot 2 Sheet $B8 ($84-$BF) Universal SP-1; golden-bloom vendor granting Deku-kin supply gift ($7EF450 bit 4)"
+          "placement_notes": "Slot 2 Sheet $B8 ($84-$BF) Universal SP-1; golden-bloom vendor granting Deku-kin supply gift ($7EF456 bit 4)"
         },
         {
           "name": "Sprite_DekuScrubNPCs",
@@ -1600,7 +1600,7 @@
           "display_label": "Deku Scout (Village)",
           "subtype_const": "!Sub_DekuScrub_Scout",
           "notes": "Deku Village Scout / Canopy Trial Goal Steward (Bank $65; Slot 2 Sheet $B8 SP-3 crimson bloom; lookout vs Human / hop salute + Trial goal vs Deku Link)",
-          "placement_notes": "Slot 2 Sheet $B8 ($84-$BF) Universal SP-3; crimson-blossom scout; Canopy Perch (tx>=36 & ty<=11) latches TrialWon ($7EF450 bit 2)"
+          "placement_notes": "Slot 2 Sheet $B8 ($84-$BF) Universal SP-3; crimson-blossom scout; Canopy Perch (tx>=36 & ty<=11) latches TrialWon ($7EF456 bit 2)"
         }
       ]
     },

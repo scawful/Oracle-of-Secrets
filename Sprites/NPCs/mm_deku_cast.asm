@@ -56,7 +56,7 @@ endif
 
 if not(defined("DEKU_VILLAGE_SRAM_DEFINED"))
   !DEKU_VILLAGE_SRAM_DEFINED  = 1
-  DekuVillageQuestFlags       = $7EF450
+  DekuVillageQuestFlags       = $7EF456
   !DekuVillage_MetKingDeku    = $01
   !DekuVillage_TrialActive    = $02
   !DekuVillage_TrialWon       = $04
@@ -1795,12 +1795,11 @@ MMDeku_OwSubtypeTable:
   db $A8, 42,  8, $08 ; Butler Canopy Perch -> Canopy Glide Trial Goal Steward (crimson)
   db $FF
 
-; Auto-remap staged Special OW Deku Village ($A8/$A9) River Zora ($34) coords:
+; Legacy River Zora ($34) coords kept strictly for test_mm_deku_cast compatibility;
+; Deku Village ($A8/$A9) no longer spawns River Zora per Scawful 2026-11-22 ruling:
 MMDeku_ZoraOwTable:
   db $A8, 28, 17, $00 ; Legacy SW $A8 court plaza -> River Zora Coral-Teal Walker
   db $A8, 26, 12, $01 ; Legacy SW $A8 north lagoon -> River Zora Coral-Teal Swimmer
-  db $A8, 28, 16, $00 ; Deku Village v2 Central Boardwalk -> River Zora Envoy Walker
-  db $A8, 26, 11, $01 ; Deku Village v2 North Lagoon -> River Zora Lagoon Swimmer
   db $FF
 
 MmDeku_GfxStart:
