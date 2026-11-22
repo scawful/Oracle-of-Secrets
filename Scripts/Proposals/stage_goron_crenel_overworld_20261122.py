@@ -52,11 +52,12 @@ from typing import Any
 sys.dont_write_bytecode = True
 
 ROOT = Path(__file__).resolve().parents[2]
-for _rel in ("Scripts/Build", "Scripts/Tools", "Scripts/Overworld"):
+for _rel in ("Scripts/Build", "Scripts/Generate", "Scripts/Tools", "Scripts/Overworld"):
     _p = str(ROOT / _rel)
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import build_mt_crenel_ow_art as mc_art  # noqa: E402
 import check_overworld_seams as cos  # noqa: E402
 import check_tile16_pins as ctp  # noqa: E402
 import lyra_native_loaders as lnl  # noqa: E402
@@ -69,9 +70,19 @@ import apply_lane_b_deku_swamp_20261121 as _lane_b  # noqa: E402
 
 EXPECTED_BASE_SHA256 = "7338991eab87282ade989dbfa6eb64ed240fd41c2b175735c9fecb3a61061b58"
 
-# Bank $63 physical ROM range (SNES $63:8000..$63:FFFF -> PC 0x318000..0x31FFFF)
+# Protected ROM ranges that MUST stay 100% byte-identical (RETRO Change I):
+# - Bank $62 (0x310000..0x317FFF): ASM-owned (minish_shrine_pots.asm + ship_c3_somaria_chest.asm)
+# - Bank $63 (0x318000..0x31FFFF): ASM-owned (kits.asm + wall_profiles.asm)
+# - Bank $5C high tail (0x2E7000..0x2E7FFF): @deku-village-npcs Sheet $2B slot
+BANK_62_START_PC = 0x310000
+BANK_62_END_PC = 0x318000
 BANK_63_START_PC = 0x318000
 BANK_63_END_PC = 0x320000
+BANK_5C_DEKU_START_PC = 0x2E7000
+BANK_5C_DEKU_END_PC = 0x2E8000
+
+VANILLA_WOOD_LADDERS = frozenset({0x184, 0x185, 0x17E})
+VANILLA_SOLID_CLIFFS = frozenset({0x158, 0x0C9, 0x345, 0x0E3, 0x0C7, 0x0C8, 0x31A, 0x0CA, 0x0DB})
 
 # All green Kalyxo grass / tree Tile16 IDs purged from NW $36/$37 under Option D1
 GREEN_GRASS_TILES = frozenset({
@@ -183,6 +194,228 @@ def _set_rect(grid: list[list[int]], xs, ys, tid: int) -> None:
     for y in ys:
         for x in xs:
             grid[y][x] = tid
+
+
+def _place_vine_column(grid: list[list[int]], x: int, y_top: int, y_bot: int, *, grass: bool = False) -> None:
+    """Stamp a V2 ground-rooted vine column (Top A grass or Top B bare rock -> Mid -> Rooted Base)."""
+    assert y_bot - y_top >= 2
+    grid[y_top][x] = mc_art.T16_VINE_TOP_GRASS if grass else mc_art.T16_VINE_TOP_ROCK
+    for y in range(y_top + 1, y_bot):
+        grid[y][x] = mc_art.T16_VINE_MID
+    grid[y_bot][x] = mc_art.T16_VINE_BASE
+
+
+def _place_climb_wall(grid: list[list[int]], xs, y_top: int, y_bot: int) -> None:
+    """Stamp a Minish Cap dotted climbable terracotta rock wall (native OverworldTileTypes $22)."""
+    assert y_bot - y_top >= 2
+    for x in xs:
+        grid[y_top][x] = mc_art.T16_MC_CLIMB_TOP
+        for y in range(y_top + 1, y_bot):
+            grid[y][x] = mc_art.T16_MC_CLIMB_MID
+        grid[y_bot][x] = mc_art.T16_MC_CLIMB_BOT
+
+
+def _reskin_mt_crenel_cliffs_and_ladders(
+    grid: list[list[int]],
+    *,
+    protected_coords: set[tuple[int, int]] | None = None,
+) -> None:
+    """Upgrade vanilla olive cliffs & wooden ladders into packed Mt. Crenel 3BPP art.
+
+    Preserves 100% of seam collision classes:
+      - Only rewrites full-solid vanilla cliff tiles (`VANILLA_SOLID_CLIFFS`) into full-solid
+        Mt. Crenel terracotta cliffs (`T16_MC_CLIFF_*`, Row 2R).
+      - Replaces ALL vanilla wooden ladders (`0x184/0x17E/0x185`) with faceted sandstone
+        mountain steps (`T16_MC_STEP_L/M/R`, Row 5R, `tt=0x00` walkable).
+      - Never mutates half-walkable ledges (`0x16B`, `0x539`, `0x53E`, `0x303`), doors, bridges,
+        or protected coordinates.
+    """
+    prot = protected_coords or set()
+    snap = [row[:] for row in grid]
+
+    # 1. Context-aware Mt. Crenel Crimson/Terracotta Cliff Auto-Tiler
+    #    Keep outer-border seam rows/cols (0, 63) solid-identical; skip x==0/63 & y==0/63 ONLY if
+    #    a tile wasn't already full-solid (every tile in VANILLA_SOLID_CLIFFS IS full-solid!).
+    def is_cliff(x: int, y: int) -> bool:
+        if not (0 <= x < 64 and 0 <= y < 64):
+            return True
+        return snap[y][x] in VANILLA_SOLID_CLIFFS
+
+    # Precompute vertical run depth from top of each cliff column so multi-row walls alternate
+    # TOP -> FACE -> SHELF -> BOT cleanly!
+    top_dist = [[0] * 64 for _ in range(64)]
+    for x in range(64):
+        d = 0
+        for y in range(64):
+            if snap[y][x] in VANILLA_SOLID_CLIFFS:
+                top_dist[y][x] = d
+                d += 1
+            else:
+                d = 0
+
+    for y in range(64):
+        for x in range(64):
+            if (x, y) in prot:
+                continue
+            orig = snap[y][x]
+            if orig not in VANILLA_SOLID_CLIFFS:
+                continue
+            # Preserve exact map-edge tiles on outer world borders where neighbor maps expect
+            # specific directional edges, EXCEPT clearly interior-facing solid walls.
+            up = is_cliff(x, y - 1) if y > 0 else (orig != 0x31A)
+            dn = is_cliff(x, y + 1) if y < 63 else True
+            lt = is_cliff(x - 1, y) if x > 0 else True
+            rt = is_cliff(x + 1, y) if x < 63 else True
+
+            if orig == 0x31A and not up and not dn:
+                grid[y][x] = mc_art.T16_MC_CLIFF_NRIM
+            elif not up and dn:
+                if not lt and rt:
+                    grid[y][x] = mc_art.T16_MC_CLIFF_NW
+                elif lt and not rt:
+                    grid[y][x] = mc_art.T16_MC_CLIFF_NE
+                else:
+                    grid[y][x] = mc_art.T16_MC_CLIFF_TOP
+            elif up and not dn:
+                if not lt and rt:
+                    grid[y][x] = mc_art.T16_MC_CLIFF_SW
+                elif lt and not rt:
+                    grid[y][x] = mc_art.T16_MC_CLIFF_SE
+                else:
+                    grid[y][x] = mc_art.T16_MC_CLIFF_BOT
+            elif up and dn:
+                if not lt and rt:
+                    grid[y][x] = mc_art.T16_MC_CLIFF_SIDEW
+                elif lt and not rt:
+                    grid[y][x] = mc_art.T16_MC_CLIFF_SIDEE
+                else:
+                    # Rich Minish Cap geology: alternate striated face & ochre mid-strata shelf!
+                    grid[y][x] = (
+                        mc_art.T16_MC_CLIFF_SHELF
+                        if (top_dist[y][x] % 3 == 2)
+                        else mc_art.T16_MC_CLIFF_FACE
+                    )
+            else:
+                # 1-row isolated ridge
+                if orig == 0x0C7:
+                    grid[y][x] = mc_art.T16_MC_CLIFF_SIDEW
+                elif orig == 0x0C8:
+                    grid[y][x] = mc_art.T16_MC_CLIFF_SIDEE
+                elif orig in (0x345, 0x0E3):
+                    grid[y][x] = mc_art.T16_MC_CLIFF_BOT
+                else:
+                    grid[y][x] = mc_art.T16_MC_CLIFF_TOP
+
+    # 2. Replace ALL vanilla wooden ladders (0x184/0x17E/0x185) with faceted sandstone steps!
+    for y in range(64):
+        for x in range(64):
+            t = snap[y][x]
+            if t == 0x184:
+                grid[y][x] = mc_art.T16_MC_STEP_L
+            elif t == 0x17E:
+                grid[y][x] = mc_art.T16_MC_STEP_M
+            elif t == 0x185:
+                grid[y][x] = mc_art.T16_MC_STEP_R
+
+
+def _apply_sunken_volcanic_lava_shores(
+    grid: list[list[int]],
+    base_grid: list[list[int]],
+    *,
+    protected_coords: set[tuple[int, int]] | None = None,
+) -> None:
+    """Auto-tile 3/4 sunken obsidian+ember volcanic lava shores ($F81..$F88 + $F89/$F8A/$ECC/$ECD).
+
+    Operates cleanly on all existing lava-shore rim cells (never overwriting wooden bridges,
+    walkable bridge approaches, outer map seams, or protected NPC/Rock Meat/Shrine cells).
+    """
+    prot = protected_coords or set()
+    ALL_LAVA = frozenset({
+        0xF80, 0xF81, 0xF82, 0xF83, 0xF84, 0xF85, 0xF86, 0xF87, 0xF88,
+        mc_art.T16_LAVA_OTL, mc_art.T16_LAVA_OTR, mc_art.T16_LAVA_OBL, mc_art.T16_LAVA_OBR,
+    })
+    BRIDGE_TILES = frozenset({0xA4A, 0xA4B, 0xA43, 0xBE1})
+
+    # Restore original base lava-border slots (that Pass 1 temporarily mapped to 0x539/0x53E/0x0C7/0x0C8)
+    # where they still directly touch molten lava (0xF80) and are NOT bridges or outer borders!
+    snap = [row[:] for row in grid]
+    shore_mask = [[False] * 64 for _ in range(64)]
+    for y in range(1, 63):
+        for x in range(1, 63):
+            if (x, y) in prot:
+                continue
+            t = snap[y][x]
+            if t in BRIDGE_TILES:
+                continue
+            if t in (0xF81, 0xF82, 0xF83, 0xF84, 0xF85, 0xF86, 0xF87, 0xF88):
+                shore_mask[y][x] = True
+            elif base_grid[y][x] in (0xF83, 0xF84, 0xF85, 0xF86) and t in (
+                0x539, 0x53E, 0x0C7, 0x0C8,
+                mc_art.T16_MC_CLIFF_SIDEW, mc_art.T16_MC_CLIFF_SIDEE,
+                mc_art.T16_MC_CLIFF_TOP, mc_art.T16_MC_CLIFF_BOT,
+                mc_art.T16_MC_CLIFF_NW, mc_art.T16_MC_CLIFF_NE,
+                mc_art.T16_MC_CLIFF_SW, mc_art.T16_MC_CLIFF_SE,
+                mc_art.T16_MC_CLIFF_FACE, mc_art.T16_MC_CLIFF_SHELF,
+            ):
+                # Only convert back to sunken lava shore if adjacent to 0xF80 or another lava shore
+                if any(
+                    snap[y + dy][x + dx] in ALL_LAVA
+                    for dy in (-1, 0, 1) for dx in (-1, 0, 1)
+                    if (dx or dy)
+                ):
+                    shore_mask[y][x] = True
+
+    def is_land(x: int, y: int) -> bool:
+        if not (0 <= x < 64 and 0 <= y < 64):
+            return False
+        if shore_mask[y][x]:
+            return False
+        t = snap[y][x]
+        if t in ALL_LAVA or t in BRIDGE_TILES:
+            return False
+        return True
+
+    for y in range(1, 63):
+        for x in range(1, 63):
+            if not shore_mask[y][x]:
+                continue
+            ln = is_land(x, y - 1)
+            ls = is_land(x, y + 1)
+            lw = is_land(x - 1, y)
+            le = is_land(x + 1, y)
+
+            if ln and lw and not ls and not le:
+                grid[y][x] = mc_art.T16_LAVA_TL
+            elif ln and le and not ls and not lw:
+                grid[y][x] = mc_art.T16_LAVA_TR
+            elif ls and lw and not ln and not le:
+                grid[y][x] = mc_art.T16_LAVA_BL
+            elif ls and le and not ln and not lw:
+                grid[y][x] = mc_art.T16_LAVA_BR
+            elif ln and not ls:
+                grid[y][x] = mc_art.T16_LAVA_N
+            elif ls and not ln:
+                grid[y][x] = mc_art.T16_LAVA_S
+            elif lw and not le:
+                grid[y][x] = mc_art.T16_LAVA_W
+            elif le and not lw:
+                grid[y][x] = mc_art.T16_LAVA_E
+            else:
+                # Check diagonal land for convex volcanic island headlands!
+                lse = is_land(x + 1, y + 1)
+                lsw = is_land(x - 1, y + 1)
+                lne = is_land(x + 1, y - 1)
+                lnw = is_land(x - 1, y - 1)
+                if lse and not lsw and not lne and not lnw:
+                    grid[y][x] = mc_art.T16_LAVA_OTL
+                elif lsw and not lse and not lne and not lnw:
+                    grid[y][x] = mc_art.T16_LAVA_OTR
+                elif lne and not lse and not lsw and not lnw:
+                    grid[y][x] = mc_art.T16_LAVA_OBL
+                elif lnw and not lse and not lsw and not lne:
+                    grid[y][x] = mc_art.T16_LAVA_OBR
+                else:
+                    grid[y][x] = 0xF80
 
 
 def _build_b0_grid(
@@ -402,9 +635,10 @@ def _build_b0_grid(
         # Variant 2: NE Obsidian Lava Promontory jutting into eastern lava gulf at (50..54, 13..18)
         _set_rect(g, range(49, 56), range(11, 20), 0xF80)
         for y in range(11, 20):
-            g[y][48] = 0x539
+            g[y][48] = 0xF83
         for x in range(49, 56):
             g[10][x] = 0xF81
+        g[10][48] = 0xF85
         # 2-row wide basalt causeway bridge across lava at y=15..16 (x=48..50)
         g[14][48] = 0xBE1
         g[14][49] = 0xA4B
@@ -416,12 +650,14 @@ def _build_b0_grid(
         g[17][48] = 0xBE1
         g[17][49] = 0xA43
         g[17][50] = 0xBE1
-        # Promontory platform (x=51..54, y=13..17) framed by dark volcanic cliff lips!
+        # Promontory platform (x=51..54, y=13..17) framed by 3/4 sunken volcanic basalt lips!
         for x in range(51, 55):
             g[12][x] = 0xF82
             g[18][x] = 0xF81
         for y in range(13, 18):
-            g[y][55] = 0x539
+            g[y][55] = 0xF83
+        g[12][55] = 0xF87
+        g[18][55] = 0xF85
         _set_rect(g, range(51, 55), range(13, 18), 0x152)
         g[13][51] = 0xBE1
         g[13][54] = 0xBE1
@@ -548,6 +784,60 @@ def _build_b0_grid(
     g[0][23] = 0x0C7
     g[0][27] = 0x0C8
     g[0][53] = 0x0C7
+
+    # 12. Pass 2 Full Mt. Crenel 3BPP Biome Pack + V2 Bare-Rock Vines + 3/4 Sunken Volcanic Lava Shores!
+    prot_b0: set[tuple[int, int]] = set()
+    # Protect all 4 Shrine of Power arch footprints & direct front entries
+    for py in (16, 17):
+        for px in (7, 8, 9):
+            prot_b0.add((px, py))
+    for py in (19, 20, 21):
+        for px in (20, 21, 22):
+            prot_b0.add((px, py))
+    for py in (3, 4):
+        for px in range(29, 35):
+            prot_b0.add((px, py))
+    # Protect outer map seam rows/cols that carry neighbor-matched half-solid or pass tiles
+    for x in range(64):
+        prot_b0.add((x, 0))
+        prot_b0.add((x, 63))
+    for y in range(64):
+        prot_b0.add((0, y))
+        prot_b0.add((63, y))
+    for sp in (ROCK_MEAT_SPOTS_V1 if variant == "v1" else ROCK_MEAT_SPOTS_V2):
+        prot_b0.add((sp["x"], sp["y"]))
+    for npc in GORON_NPC_CLEARINGS["0xB0"]:
+        prot_b0.add((npc["x"], npc["y"]))
+
+    _reskin_mt_crenel_cliffs_and_ladders(g, protected_coords=prot_b0)
+    _apply_sunken_volcanic_lava_shores(g, base, protected_coords=prot_b0)
+
+    # Hero V2 Ground-Rooted Bare-Rock Vines (ZERO green grass bleed, touching y=15 cleanly!)
+    _place_vine_column(g, 16, 3, 7, grass=False)    # $B0 NW ridge beside Faceted Steps (12..14,4..7)
+    _place_vine_column(g, 18, 29, 32, grass=False)  # $B0 West-Central caldera cliff above Canyon Town
+    _place_vine_column(g, 46, 29, 32, grass=False)  # $B1 East caldera highway terracotta cliff
+
+    # Hero Minish Cap Dotted Climbable Terracotta Rock Wall (native OverworldTileTypes $22!)
+    _place_climb_wall(g, (48, 49), 29, 32)          # $B1 East caldera climbing wall beside V2 vine
+
+    # Craggy terracotta cave jambs framing bottom doorway row of cliff-cut Shrine West Wing 0x0B (7,17)
+    g[17][6] = mc_art.T16_MC_CAVE_L
+    g[17][10] = mc_art.T16_MC_CAVE_R
+
+    # Pointy Mt. Crenel volcanic ridge spires strictly on 1-row top-crown bastions (NW Rock Meat #1 ridge)
+    for px, py in ((3, 3), (4, 3)):
+        if g[py][px] not in (0x152, 0x9C1, 0x20F):
+            g[py][px] = mc_art.T16_MC_POINTY
+
+    # Sunlit Mt. Crenel sandstone pebble accents on elevated Rock Meat terraces (walkable tt=0000!)
+    pebble_b0 = [(5, 6), (7, 6), (6, 7), (43, 54), (47, 54), (45, 56)]
+    if variant == "v1":
+        pebble_b0.extend([(47, 13), (49, 13), (48, 12)])
+    else:
+        pebble_b0.extend([(52, 14), (53, 15), (52, 16)])
+    for px, py in pebble_b0:
+        if (px, py) not in prot_b0 and g[py][px] in (0x152, 0x9C1):
+            g[py][px] = mc_art.T16_MC_SAND_PEB
 
     return g, neighbor_cells
 
@@ -815,6 +1105,59 @@ def _build_36_grid(ctx: cos.OverworldContext, variant: str) -> list[list[int]]:
     g[62][63] = 0x0C9
     g[63][63] = 0x158
 
+    # 7. Pass 2 Full Mt. Crenel 3BPP Biome Pack + V2 Bare-Rock Vines + Dotted Climbable Walls!
+    prot_36: set[tuple[int, int]] = set()
+    # Protect cave/mines entrance footprints & outer map border seam cells
+    for py in (28, 29):
+        for px in (15, 16, 17):
+            prot_36.add((px, py))
+    for py in (27, 28):
+        for px in (1, 2, 3):
+            prot_36.add((px, py))
+    for py in (2, 3):
+        for px in (18, 19, 20):
+            prot_36.add((px, py))
+    for py in (48, 49):
+        for px in (6, 7, 8):
+            prot_36.add((px, py))
+    for x in range(64):
+        prot_36.add((x, 0))
+        prot_36.add((x, 63))
+    for y in range(64):
+        prot_36.add((0, y))
+        prot_36.add((63, y))
+    for npc in GORON_NPC_CLEARINGS["0x36"]:
+        prot_36.add((npc["x"], npc["y"]))
+
+    _reskin_mt_crenel_cliffs_and_ladders(g, protected_coords=prot_36)
+
+    # Hero V2 Ground-Rooted Bare-Rock Vines (ZERO green grass bleed, touching y=15!)
+    _place_vine_column(g, 20, 7, 11, grass=False)    # $36 Hero NW Mt. Crenel ridge -> Upper Cave plateau
+    _place_vine_column(g, 55, 38, 41, grass=False)   # $3F East upper ridge shortcut vine
+    _place_vine_column(g, 52, 51, 53, grass=False)   # $3F Lower desert cliff vine east of Garo Dojo
+
+    # Hero Minish Cap Dotted Climbable Terracotta Rock Walls (native OverworldTileTypes $22!)
+    _place_climb_wall(g, (23, 24), 7, 11)            # $36 Hero NW Mt. Crenel dotted climb face
+    _place_climb_wall(g, (45, 46), 38, 41)           # $3F Upper switchback cliff above Garo Dojo
+
+    # Craggy terracotta cave jambs framing SW Desert Cave 0x5F (7,49) & Upper North Cave 0x5E (19,3)
+    if g[48][5] in (mc_art.T16_MC_CLIFF_TOP, mc_art.T16_MC_CLIFF_FACE, mc_art.T16_MC_CLIFF_BOT, mc_art.T16_MC_CLIFF_SIDEW, mc_art.T16_MC_CLIFF_SIDEE):
+        g[48][5] = mc_art.T16_MC_CAVE_L
+    if g[2][17] in (mc_art.T16_MC_CLIFF_TOP, mc_art.T16_MC_CLIFF_FACE, mc_art.T16_MC_CLIFF_BOT, mc_art.T16_MC_CLIFF_NW, mc_art.T16_MC_CLIFF_NE):
+        g[2][17] = mc_art.T16_MC_CAVE_L
+    if g[2][21] in (mc_art.T16_MC_CLIFF_TOP, mc_art.T16_MC_CLIFF_FACE, mc_art.T16_MC_CLIFF_BOT, mc_art.T16_MC_CLIFF_NW, mc_art.T16_MC_CLIFF_NE):
+        g[2][21] = mc_art.T16_MC_CAVE_R
+
+    # Keep tall multi-row upper cliff brows clean (MC_CLIFF_TOP); reserve MC_POINTY for 1-row spires
+    # Sunlit Mt. Crenel sandstone pebble accents along Option D1 NW road, Village Amphitheater & Garo Dojo
+    for px, py in (
+        (3, 13), (5, 14), (7, 13), (15, 13), (17, 12), (26, 13), (38, 13),
+        (13, 41), (19, 41), (14, 45), (19, 45), (16, 38), (18, 38),
+        (44, 43), (49, 43), (44, 47), (49, 47), (47, 46),
+    ):
+        if (px, py) not in prot_36 and g[py][px] in (0x152, 0x9C1):
+            g[py][px] = mc_art.T16_MC_SAND_PEB
+
     return g
 
 
@@ -825,8 +1168,14 @@ def _run_z3ed(z3ed: Path, args: list[str]) -> subprocess.CompletedProcess[str]:
     return proc
 
 
-def _apply_native_sprgfx_and_reseal(rom_path: Path, maps: tuple[int, ...], spr_gfx_val: int) -> dict[str, Any]:
-    """Update special_sprite_gfx_phase1 & phase2 for $B0 group and reseal OOSOW192 directory."""
+def _apply_mt_crenel_art_sprgfx_and_reseal(
+    rom_path: Path,
+    maps: tuple[int, ...],
+    spr_gfx_val: int,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Pack Mt. Crenel 3BPP sheets ($31/$32/$3C/$96) into Bank $5C, write Tile16 defs,
+    apply 14-byte Row 7L polish on $B0-$B9, align sprGfx=0x19 p1/p2, and reseal OOSOW192 directory.
+    """
     rom = bytearray(rom_path.read_bytes())
     raw_dir = bytes(rom[lnl.DIRECTORY_PC : lnl.DIRECTORY_PC + lnl.DIRECTORY_SIZE])
     if not raw_dir.startswith(lnl.MAGIC):
@@ -835,6 +1184,10 @@ def _apply_native_sprgfx_and_reseal(rom_path: Path, maps: tuple[int, ...], spr_g
     capacity, tail_actor_bank, entries_map = lnl.read_native_directory(bytes(rom), experimental_page_tile16=True)
     _, nt = ctp._native_table_addresses(bytes(rom))
 
+    # 1. Pack Sheets $31/$32/$3C/$96 into ASM-unowned Bank $5C (0x2E4000..0x2E6FFF) + Tile16s + Row 7L polish
+    art_log = mc_art.patch_mt_crenel_art(rom, entries_map=entries_map)
+
+    # 2. Align $B0/$B1/$B8/$B9 sprGfx = 0x19 (Sheet $8B Rock Sirloin!) across Phase 1 & Phase 2
     before: dict[str, dict[str, str]] = {}
     for m in maps:
         p1_pc = nt["special_sprite_gfx_phase1"] + m
@@ -860,12 +1213,20 @@ def _apply_native_sprgfx_and_reseal(rom_path: Path, maps: tuple[int, ...], spr_g
     rom[lnl.DIRECTORY_PC : lnl.DIRECTORY_PC + lnl.DIRECTORY_SIZE] = new_dir
     lnl.read_native_directory(bytes(rom), experimental_page_tile16=True)
     rom_path.write_bytes(bytes(rom))
-    return before
+    return art_log, before
 
 
 def verify_bfs_reachability(rom_bytes: bytes, variant: str) -> dict[str, Any]:
     """BFS reachability proof for $B0/$B1/$B8/$B9 (Glove-only!) and $36/$37/$3E/$3F."""
     ctx = cos.OverworldContext(rom_bytes)
+
+    CLIMBABLE_TILES = frozenset({
+        0x184, 0x185, 0x17E, 0x793, 0xA4A, 0xA4B,
+        mc_art.T16_MC_STEP_L, mc_art.T16_MC_STEP_M, mc_art.T16_MC_STEP_R,
+        mc_art.T16_MC_SAND_PEB,
+        mc_art.T16_VINE_TOP_GRASS, mc_art.T16_VINE_TOP_ROCK, mc_art.T16_VINE_MID, mc_art.T16_VINE_BASE,
+        mc_art.T16_MC_CLIMB_TOP, mc_art.T16_MC_CLIMB_MID, mc_art.T16_MC_CLIMB_BOT,
+    })
 
     def bfs_area(maps: tuple[int, int, int, int], starts: list[tuple[int, int]]) -> tuple[set[tuple[int, int]], list[list[int]]]:
         g = _stitch_area(ctx, maps)
@@ -886,7 +1247,7 @@ def verify_bfs_reachability(rom_bytes: bytes, variant: str) -> dict[str, Any]:
                         ok = True
                     elif tid == 0x20F:  # Basic Power Glove liftable boulder!
                         ok = True
-                    elif tid in (0x184, 0x185, 0x17E, 0x793, 0xA4A, 0xA4B):
+                    elif tid in CLIMBABLE_TILES:
                         ok = True
                     elif dy == 1 and tid == 0x16B:
                         ok = True
@@ -940,18 +1301,27 @@ def verify_bfs_reachability(rom_bytes: bytes, variant: str) -> dict[str, Any]:
     )
     all_ok = all_ok and (remaining_green == 0)
 
-    # Check zero neon-green F83..F86 lava tiles remaining on $B0/$B1/$B8/$B9
-    remaining_f83 = sum(
-        1 for y in range(64) for x in range(64) if g_b0[y][x] in (0xF83, 0xF84, 0xF85, 0xF86)
+    # Check zero vanilla wooden ladders (0x184/0x185/0x17E) left on either 64x64 area!
+    remaining_wood_ladders = (
+        sum(1 for y in range(64) for x in range(64) if g_36[y][x] in VANILLA_WOOD_LADDERS)
+        + sum(1 for y in range(64) for x in range(64) if g_b0[y][x] in VANILLA_WOOD_LADDERS)
     )
-    all_ok = all_ok and (remaining_f83 == 0)
+    all_ok = all_ok and (remaining_wood_ladders == 0)
+
+    # Verify $F81..$F88 lava shores now point to Sheet $96 Row 7L (NO vanilla neon-green Sheet $31 chars!)
+    lava_shores_upgraded = all(
+        all(((w & 0x3FF) >= 0x180 and (w & 0x3FF) < 0x1C0 and ((w >> 10) & 7) == 7) for w in ctx.tile16_words(0xB0, tid))
+        for tid in mc_art.REDEFINED_B0_LAVA_TILE16_IDS
+    )
+    all_ok = all_ok and lava_shores_upgraded
 
     return {
         "all_passed": all_ok,
         "b0_reachable_tiles": len(vis_b0),
         "lw36_reachable_tiles": len(vis_36),
         "remaining_green_nw36": remaining_green,
-        "remaining_f83_f86_b0": remaining_f83,
+        "remaining_wood_ladders": remaining_wood_ladders,
+        "lava_shores_upgraded_row7l": lava_shores_upgraded,
         "b0_checks": b0_checks,
         "lw36_checks": lw_checks,
     }
@@ -1120,12 +1490,32 @@ def stage_rom(
                     pos += 2
             return pos - off + 1
 
-        # Build edited 64x64 LW grid and pack its 4 quadrant 32x32 planes in-place inside Bank $48
-        # (overflowing to trailing Bank $4A 0x257CB0 if needed) on disposable donor_rom ONLY;
-        # z3ed overworld-import-maps then imports & repacks cleanly into out_rom's official storage!
+        # Build edited 64x64 LW grid and bin-pack its 8 quadrant 32x32 LZ2 planes cleanly inside
+        # official OOSOW192 atlas banks (eid=210..213): the 8 freed original slots of $36/$37/$3E/$3F
+        # PLUS Bank $4A trailing pad (0x257CB0..0x258000) & Bank $4B trailing pad (0x25FDC0..0x260000)!
         lw_grid = _build_36_grid(d_ctx, variant)
-        overflow_cursor = 0x257CB0
-        for q_idx, m_id in enumerate((0x36, 0x37, 0x3E, 0x3F)):
+        lw_maps = (0x36, 0x37, 0x3E, 0x3F)
+        free_spans: list[list[int]] = []
+        for m_id in lw_maps:
+            for ptr_tbl_pc in (ctp.MAP32_PTR_HI_PC, ctp.MAP32_PTR_LO_PC):
+                orig_pc = ctp.snes_to_pc(ctp.read_u24(donor_rom, ptr_tbl_pc + m_id * 3))
+                orig_len = _lz2_stream_len(donor_rom, orig_pc)
+                free_spans.append([orig_pc, orig_pc + orig_len])
+        # Merge adjacent original spans (often hi+lo streams are contiguous!)
+        free_spans.sort()
+        merged_spans: list[list[int]] = []
+        for s_pc, e_pc in free_spans:
+            if merged_spans and s_pc <= merged_spans[-1][1]:
+                merged_spans[-1][1] = max(merged_spans[-1][1], e_pc)
+            else:
+                merged_spans.append([s_pc, e_pc])
+        for pad_s, pad_e in ((0x257CB0, 0x258000), (0x25FDC0, 0x260000)):
+            if all(b in (0x00, 0xFF) for b in donor_rom[pad_s:pad_e]):
+                merged_spans.append([pad_s, pad_e])
+
+        # Prepare all 8 compressed planes first, then pack largest-first (best-fit decreasing)
+        planes_to_pack: list[tuple[int, int, bytes]] = []
+        for q_idx, m_id in enumerate(lw_maps):
             ox, oy = (q_idx % 2) * 32, (q_idx // 2) * 32
             hi_bytes = bytearray(256)
             lo_bytes = bytearray(256)
@@ -1154,27 +1544,33 @@ def stage_rom(
                 comp = _lane_b._lz2_compress_ow(raw_plane)
                 if ctp.lz2_decompress_ow(comp, 0, max_output=256) != raw_plane:
                     raise RuntimeError(f"LW map 0x{m_id:02X} LZ2 round-trip check failed")
-                orig_snes = ctp.read_u24(donor_rom, ptr_tbl_pc + m_id * 3)
-                orig_pc = ctp.snes_to_pc(orig_snes)
-                orig_len = _lz2_stream_len(donor_rom, orig_pc)
-                if len(comp) <= orig_len:
-                    dst_pc = orig_pc
-                else:
-                    if overflow_cursor + len(comp) > 0x258000:
-                        raise RuntimeError(f"Bank $4A trailing pad exhausted for LW donor map 0x{m_id:02X}")
-                    dst_pc = overflow_cursor
-                    overflow_cursor += len(comp)
-                donor_rom[dst_pc : dst_pc + len(comp)] = comp
-                snes_bank = 0x80 | (dst_pc // 0x8000)
-                snes_addr = 0x8000 | (dst_pc & 0x7FFF)
-                snes_ptr = (snes_bank << 16) | snes_addr
-                donor_rom[ptr_tbl_pc + m_id * 3] = snes_ptr & 0xFF
-                donor_rom[ptr_tbl_pc + m_id * 3 + 1] = (snes_ptr >> 8) & 0xFF
-                donor_rom[ptr_tbl_pc + m_id * 3 + 2] = (snes_ptr >> 16) & 0xFF
-                nat_tbl = hi_base if ptr_tbl_pc == ctp.MAP32_PTR_HI_PC else lo_base
-                donor_rom[nat_tbl + m_id * 3] = snes_ptr & 0xFF
-                donor_rom[nat_tbl + m_id * 3 + 1] = (snes_ptr >> 8) & 0xFF
-                donor_rom[nat_tbl + m_id * 3 + 2] = (snes_ptr >> 16) & 0xFF
+                planes_to_pack.append((m_id, ptr_tbl_pc, comp))
+
+        planes_to_pack.sort(key=lambda item: -len(item[2]))
+        for m_id, ptr_tbl_pc, comp in planes_to_pack:
+            chosen = None
+            for sp in merged_spans:
+                if sp[1] - sp[0] >= len(comp):
+                    if chosen is None or (sp[1] - sp[0]) < (chosen[1] - chosen[0]):
+                        chosen = sp
+            if chosen is None:
+                raise RuntimeError(
+                    f"Atlas spans exhausted for LW map 0x{m_id:02X} ({len(comp)} B); "
+                    f"remaining={[e - s for s, e in merged_spans]}"
+                )
+            dst_pc = chosen[0]
+            chosen[0] += len(comp)
+            donor_rom[dst_pc : dst_pc + len(comp)] = comp
+            snes_bank = 0x80 | (dst_pc // 0x8000)
+            snes_addr = 0x8000 | (dst_pc & 0x7FFF)
+            snes_ptr = (snes_bank << 16) | snes_addr
+            donor_rom[ptr_tbl_pc + m_id * 3] = snes_ptr & 0xFF
+            donor_rom[ptr_tbl_pc + m_id * 3 + 1] = (snes_ptr >> 8) & 0xFF
+            donor_rom[ptr_tbl_pc + m_id * 3 + 2] = (snes_ptr >> 16) & 0xFF
+            nat_tbl = hi_base if ptr_tbl_pc == ctp.MAP32_PTR_HI_PC else lo_base
+            donor_rom[nat_tbl + m_id * 3] = snes_ptr & 0xFF
+            donor_rom[nat_tbl + m_id * 3 + 1] = (snes_ptr >> 8) & 0xFF
+            donor_rom[nat_tbl + m_id * 3 + 2] = (snes_ptr >> 16) & 0xFF
 
         # Reseal OOSOW192 directory cleanly so z3ed opens & validates 192/192 maps!
         new_dir = lnl._encode_native_directory(
@@ -1209,10 +1605,7 @@ def stage_rom(
             shutil.move(str(tmp_m), str(out_rom))
         mosaic_log.append({"map": f"0x{mid:02X}", "before": f"0x{cur_val:02X}", "after": f"0x{new_val:02X}", "note": note})
 
-    # 4. Align $B0/$B1/$B8/$B9 sprGfx = 0x19 (Sheet $8B Rock Sirloin!) in BOTH Phase 1 & Phase 2
-    sprgfx_log = _apply_native_sprgfx_and_reseal(out_rom, (0xB0, 0xB1, 0xB8, 0xB9), 0x19)
-
-    # 5. Reposition 5 Rock Meat (0x52) in $B0 Phase 1 AND mirror all 5 into Phase 2 (Night)
+    # 4. Reposition 5 Rock Meat (0x52) in $B0 Phase 1 AND mirror all 5 into Phase 2 (Night)
     spots = plan["rock_meat_spots"]
     for sp in spots:
         _run_z3ed(z3ed, [
@@ -1239,7 +1632,7 @@ def stage_rom(
             "--format=json",
         ])
 
-    # 6. Add $F2 Mine Foreman (16,34) & $57 Garo (47,44) to LW $36 Phase 2 (Night parity!)
+    # 5. Add $F2 Mine Foreman (16,34) & $57 Garo (47,44) to LW $36 Phase 2 (Night parity!)
     for sid, sx, sy in ((0xF2, 16, 34), (0x57, 47, 44)):
         _run_z3ed(z3ed, [
             "overworld-add-sprite",
@@ -1253,19 +1646,34 @@ def stage_rom(
             "--format=json",
         ])
 
-    # 7. Hard Bank $63 safety check (byte-identical to source ROM!)
+    # 6. Atomically pack Mt. Crenel 3BPP sheets ($31/$32/$3C/$96) into ASM-unowned Bank $5C
+    #    (0x2E4000..0x2E6FFF), write 37 Tile16 defs into PC_MAP16_EXPANDED, apply 14-byte
+    #    Row 7L volcanic polish on $B0-$B9 entries[411], align sprGfx=0x19 p1/p2, and reseal!
+    art_log, sprgfx_log = _apply_mt_crenel_art_sprgfx_and_reseal(out_rom, (0xB0, 0xB1, 0xB8, 0xB9), 0x19)
+
+    # 7. Hard RETRO Change I protected-bank guards (0 B diff in Bank $62, Bank $63 & Bank $5C Deku tail!)
     final_bytes = out_rom.read_bytes()
+    assert final_bytes[BANK_62_START_PC:BANK_62_END_PC] == rom_bytes[BANK_62_START_PC:BANK_62_END_PC], (
+        "CRITICAL: ASM-owned Bank $62 bytes changed!"
+    )
     assert final_bytes[BANK_63_START_PC:BANK_63_END_PC] == rom_bytes[BANK_63_START_PC:BANK_63_END_PC], (
-        "CRITICAL: Bank $63 bytes changed!"
+        "CRITICAL: ASM-owned Bank $63 bytes changed!"
+    )
+    assert final_bytes[BANK_5C_DEKU_START_PC:BANK_5C_DEKU_END_PC] == rom_bytes[BANK_5C_DEKU_START_PC:BANK_5C_DEKU_END_PC], (
+        "CRITICAL: Bank $5C high tail (0x2E7000..0x2E7FFF, @deku-village-npcs Sheet $2B) changed!"
     )
 
     receipt: dict[str, Any] = {
         "variant": variant,
+        "pass": 2,
         "source_rom": str(source_rom),
         "in_sha256": in_sha,
         "staged_rom": str(out_rom),
         "out_sha256": hashlib.sha256(final_bytes).hexdigest(),
+        "bank62_untouched": True,
         "bank63_untouched": True,
+        "bank5c_deku_tail_untouched": True,
+        "mt_crenel_art_pack": art_log,
         "sw_tile_edits": plan["sw_tile_edits"],
         "lw_tile_edits": plan["lw_tile_edits"],
         "mosaic_updates": mosaic_log,
