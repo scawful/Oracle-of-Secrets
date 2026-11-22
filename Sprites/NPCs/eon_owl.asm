@@ -249,19 +249,20 @@ Sprite_EonOwl_Main:
   {
     LDA.b $10 : CMP.b #$09 : BNE .wait
       REP #$20
-      ; Stay hidden until spot B and the start point are on screen, so the
-      ; fly-in is never culled off-screen (camera X 464-703, Y 336-520).
+      ; Stay hidden until spot B is on screen (camera X 464-703, Y 336-520),
+      ; so the whole descent from the top edge is visible.
       LDA.b $E2 : SEC : SBC.w #!EonOwl_SpotB_X-$F0 : CMP.w #$00F0 : BCS .wait16
       LDA.b $E8 : SEC : SBC.w #!EonOwl_SpotB_Y-$D0 : CMP.w #$00B9 : BCS .wait16
-      LDA.b $E2 : SEC : SBC.w #$0020
+      ; Start above the top screen edge, a little left of spot B.
+      LDA.w #!EonOwl_SpotB_X-$20
       SEP #$20
       STA.w SprX, X : XBA : STA.w SprXH, X
       REP #$20
-      LDA.w #!EonOwl_SpotB_Y-$18
+      LDA.b $E8 : SEC : SBC.w #$0020
       SEP #$20
       STA.w SprY, X : XBA : STA.w SprYH, X
-      LDA.b #$18 : STA.w SprXSpeed, X
-      LDA.b #$05 : STA.w SprYSpeed, X
+      LDA.b #$07 : STA.w SprXSpeed, X
+      LDA.b #$18 : STA.w SprYSpeed, X
       LDA.b #$02 : STA.w SprFrame, X
       %GotoAction(8)
     .wait16
@@ -270,7 +271,7 @@ Sprite_EonOwl_Main:
     RTS
   }
 
-  ; 0x08 - Fly right and down to spot B, then land.
+  ; 0x08 - Swoop down from above the screen onto spot B, then land.
   EonOwl_ArrivalFlyIn:
   {
     %PlayAnimation(2,3,10)
