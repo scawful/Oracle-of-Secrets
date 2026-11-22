@@ -47,6 +47,10 @@
       <h2>Layout wall contacts</h2>
       <ul id="wall-results"></ul>
     </section>
+    <section id="construction-report" hidden>
+      <h2>Room construction</h2>
+      <ul id="construction-results"></ul>
+    </section>
     <h2>Interactions</h2>
     <div id="interactions"></div>
     <p id="interaction-detail" aria-live="polite"></p>
@@ -76,6 +80,7 @@ const finding = new Set(["unexpected_walk_access", "no_walk_route", "unresolved_
 const masks = audit.pit_masks || [];
 const doorAccess = audit.door_access || [];
 const wallContacts = audit.wall_contacts || [];
+const construction = audit.construction;
 const maskMarkers = {missing: ["#fe7770", "missing pit mask"], overdraw: ["#f2bb6b", "unexpected pit mask overdraw"],
   bed_gap: ["#9d8efa", "missing lower bed"], rim_gap: ["#ffd060", "open or overwritten rim"],
   rim_orientation: ["#ff9877", "wrong rim corner"],
@@ -134,6 +139,29 @@ for (const wall of wallContacts) {
     `${wall.length} aligned tiles` : `${wall.mismatch_tile8.length} mismatched tiles`}`;
   element("wall-results").append(item);
 }
+if (construction) {
+  element("construction-report").hidden = false;
+  const rows = [[construction.layout_status,
+    `Layout $${construction.layout_id.toString(16).padStart(2, "0")} · ${construction.inner_doors.length} inner door records`]];
+  for (const face of construction.door_faces) {
+    const objects = [...new Set(face.contacts.map(hit => `${hit.object_id} at (${hit.anchor_tile8.join(",")})`))];
+    rows.push([face.status, `Door ${face.door_index} · ${face.direction}${face.partner ? " partner" : ""} · ${objects.length ? objects.join(", ") : "no prop contact"}`]);
+  }
+  for (const join of construction.wall_joins) {
+    const missing = join.missing_members.length
+      ? ` · missing or ambiguous ${join.missing_members.join(" and ")} piece` : "";
+    rows.push([join.status, `${join.name} · ${join.longest_join}/${join.min_tile8} shared edge tiles${missing}`]);
+  }
+  if (construction.unqualified_doors.length) {
+    rows.push(["review", `Manual review for special door records ${construction.unqualified_doors.join(", ")}`]);
+  }
+  for (const [status, label] of rows) {
+    const item = document.createElement("li");
+    item.className = status === "finding" ? "finding" : "";
+    item.textContent = label;
+    element("construction-results").append(item);
+  }
+}
 function selected() {
   return route.value === "" ? null : audit.routes[Number(route.value)];
 }
@@ -181,6 +209,26 @@ function draw() {
     for (const [x, y] of wall.wall_cells) ctx.strokeRect(x * 8, y * 8, 8, 8);
     ctx.fillStyle = "#fe7770";
     for (const [x, y] of wall.mismatch_tile8) ctx.fillRect(x * 8, y * 8, 8, 8);
+  }
+  for (const face of construction?.door_faces || []) {
+    if (face.status !== "finding") continue;
+    ctx.strokeStyle = "#ff946c";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(...face.frame_tile8.map(value => value * 8));
+    ctx.fillStyle = "#ff946c";
+    for (const hit of face.contacts) {
+      const [x, y] = hit.tile8;
+      ctx.fillRect(x * 8 + 2, y * 8 + 2, 4, 4);
+    }
+  }
+  for (const join of construction?.wall_joins || []) {
+    if (join.status !== "finding") continue;
+    ctx.strokeStyle = "#ffd15e";
+    ctx.lineWidth = 2;
+    for (const member of [join.first, join.second]) {
+      const [x, y] = member.anchor_tile8;
+      ctx.strokeRect(x * 8, y * 8, 8, 8);
+    }
   }
   for (const item of audit.interactions) {
     if (item.layer && item.layer !== plane.value) continue;

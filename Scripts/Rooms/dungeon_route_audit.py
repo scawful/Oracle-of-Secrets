@@ -10,7 +10,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from dungeon_layout_preflight import final_writes, read_trace
+from dungeon_layout_preflight import WALL_OBJECT_IDS, cells, final_writes, read_trace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Agents"))
 from scene_director import pathfind
@@ -30,6 +30,15 @@ INTERACTION_SPRITES = {
     0xAF: ("lever", "Strike"),
     0xB0: ("rail_points", "Set with lever"),
 }
+# Ordinary ranged doors use the dossier's rendered bounds. Fancy exits have
+# their own 10×8 stamp. Other special writers need separate qualification.
+RANGED_DOORS = {0x00, 0x02, 0x18, 0x1C, 0x1E, 0x2E, 0x36, 0x38, 0x44, 0x48, 0x4A}
+FANCY_EXITS = {0x0A, 0x0C}
+# Objects that can occupy a doorway even when a collision preview or position
+# marker makes it look clear. Do not treat floor paint as a prop.
+DOOR_PROPS = {0x38, 0x39, 0x51, 0x52, 0x53, 0x95, 0xBC, 0xBD, 0xDD,
+              0x150, 0xE00, 0xF99, 0xFAF, 0xFB1}
+INWARD = {"North": (0, 1), "South": (0, -1), "West": (1, 0), "East": (-1, 0)}
 
 
 def digest(data):
@@ -344,7 +353,9 @@ def check_wall_contact(check, attrs, kinds):
 def check_door_access(check, doors, grids):
     """Check a straight body-width approach to an authored doorway."""
     index = check["door_index"]
-    door, = [door for door in doors if door["index"] == index]
+    door = next((door for door in doors if door["index"] == index), None)
+    if door is None:
+        raise ValueError(f"Door {index} from the access intent is missing")
     if [door["tile_x"], door["tile_y"]] != check["door_tile8"]:
         raise ValueError(f"Door {index} anchor differs from the door access intent")
     start, end = (tuple(check[key]) for key in ("from_px", "to_px"))
@@ -375,6 +386,122 @@ def check_door_access(check, doors, grids):
             "status": "passed" if not blockers else "finding"}
 
 
+def inner_door(door):
+    return (door["position"] >= 6) == (door["direction"] in ("North", "West"))
+
+
+def door_faces(door, rom):
+    """Yield the primary stamp and any automatically drawn middle partner."""
+    direction, slot = door["direction"], door["position"]
+    kind = int(door["type_id"], 16)
+    if kind in FANCY_EXITS and direction == "South":
+        yield direction, (door["tile_x"] - 3, door["tile_y"] - 4, 10, 8), False
+    elif kind in RANGED_DOORS:
+        bounds = door["bounds_px"]
+        yield direction, tuple(bounds[key] // CELL for key in ("x", "y", "width", "height")), False
+        # Native north/west middle door routines draw the opposite face
+        # using the adjacent SouthMiddle/EastMiddle table at slot - 6.
+        if 6 <= slot < 12 and direction in ("North", "West"):
+            base, partner = (0x1996, "South") if direction == "North" else (0x19C6, "East")
+            entry = base + 2 * (slot - 6)
+            y, x = divmod(int.from_bytes(rom[entry:entry + 2], "little") // 2, GRID)
+            box = (x, y + 1, 4, 3) if partner == "South" else (x + 1, y, 3, 4)
+            yield partner, box, True
+
+
+def inspect_door_props(doors, owners, rom):
+    """Screen actual prop paint in each frame and the first two approach rows."""
+    results = []
+    for door in doors:
+        for direction, box, partner in door_faces(door, rom):
+            x, y, width, height = box
+            dx, dy = INWARD[direction]
+            frame = {(col, row) for col in range(x, x + width) for row in range(y, y + height)}
+            # Follow the central two Tile8 cells into the playable side.
+            cx = x + (width - 2) // 2 if dy else x + (width - 1 if dx > 0 else 0)
+            cy = y + (height - 2) // 2 if dx else y + (height - 1 if dy > 0 else 0)
+            apron = {(cx + abs(dy) * across + dx * depth,
+                      cy + abs(dx) * across + dy * depth)
+                     for across in range(2) for depth in (1, 2)}
+            contacts = []
+            for col, row in sorted(frame | apron, key=lambda pos: (pos[1], pos[0])):
+                for bg in (0, 1):
+                    write = owners.get((bg, col, row))
+                    if write is None:
+                        continue
+                    obj, _ = write
+                    object_id = obj["object_id_dec"]
+                    if object_id in DOOR_PROPS:
+                        contacts.append(dict(tile8=[col, row], bg=bg,
+                                             object_id=f"0x{object_id:03X}",
+                                             object_index=obj["object_index"],
+                                             anchor_tile8=[obj["object_x"], obj["object_y"]]))
+            results.append(dict(door_index=door["index"], type_id=door["type_id"],
+                                direction=direction, partner=partner, frame_tile8=list(box),
+                                contacts=contacts, status="finding" if contacts else "passed"))
+    return results
+
+
+def check_wall_join(check, objects, owners):
+    """Measure the shared edge of two named wall pieces on one physical BG."""
+    bg = check["bg"]
+    side = check["first_side"]
+    dx, dy = {name.lower(): (-x, -y) for name, (x, y) in INWARD.items()}[side]
+    minimum = check["min_tile8"]
+    if type(bg) is not int or bg not in (0, 1) or type(minimum) is not int or not 1 <= minimum <= GRID:
+        raise ValueError("Wall join needs a physical BG (0/1) and a positive minimum edge length")
+    footprints = []
+    missing = []
+    for role in ("first", "second"):
+        member = check[role]
+        object_id = int(member["object_id"], 0)
+        if object_id not in WALL_OBJECT_IDS:
+            raise ValueError("Wall join member must be a wall or corner")
+        matched = [obj for obj in objects.values()
+                   if obj["object_id_dec"] == object_id and
+                   [obj["object_x"], obj["object_y"]] == member["anchor_tile8"] and
+                   obj["object_layer"] == member["list"]]
+        if len(matched) != 1:
+            footprints.append(set())
+            missing.append(role)
+            continue
+        obj, = matched
+        footprints.append({(x, y) for plane, x, y in cells(obj) if plane == bg and
+                           (plane, x, y) in owners and owners[(plane, x, y)][0] is obj})
+    first, second = footprints
+    edge = {(x, y) for x, y in first if (x + dx, y + dy) not in first}
+    attached = {(x, y) for x, y in edge if (x + dx, y + dy) in second}
+    # Require a continuous run. Two disconnected single-cell touches cannot
+    # satisfy a two-cell join.
+    longest = 0
+    for x, y in attached:
+        length = 0
+        while (x, y) in attached:
+            length += 1
+            x, y = x + abs(dy), y + abs(dx)
+        longest = max(longest, length)
+    return {**check, "joined_tile8": sorted(attached), "missing_members": missing,
+            "longest_join": longest, "status": "passed" if longest >= minimum else "finding"}
+
+
+def inspect_construction(dossier, objects, rom, intent):
+    owners = final_writes(objects)
+    doors = dossier.get("doors", [])
+    faces = inspect_door_props(doors, owners, rom)
+    layout = dossier["properties"]["layout"]
+    expected = intent.get("expect_layout")
+    remaining_inner = [door["index"] for door in doors if inner_door(door)]
+    bad_layout = (expected is not None and layout != expected) or (
+        intent.get("outer_doors_only", False) and bool(remaining_inner))
+    return dict(layout_id=layout, expected_layout=expected, inner_doors=remaining_inner,
+                layout_status="finding" if bad_layout else "passed",
+                door_faces=faces,
+                unqualified_doors=[door["index"] for door in doors
+                                  if not any(face["door_index"] == door["index"] for face in faces)],
+                wall_joins=[check_wall_join(check, objects, owners)
+                            for check in intent.get("wall_joins", [])])
+
+
 def check_pit_mask(check, upper, kinds, painted, bed=()):
     bounds = rectangle_cells(check["bounds_tile8"])
     allowed = set().union(*(rectangle_cells(rect)
@@ -403,15 +530,19 @@ def check_walk_surface(check, upper, lower, kinds, owners):
                 walk_surface_gap_owners=[owners.get((1, *point)) for point in missing])
 
 
-def inspect_pit_masks(z3ed, rom, room, checks, upper, lower, kinds, project_context=None):
-    """Read floor-mask paint events from a fresh room-bound renderer trace."""
-    with TemporaryDirectory(prefix="oos-pit-mask-") as directory:
+def room_paint(z3ed, rom, room, project_context):
+    """Read a fresh room-bound trace of ordinary native object writes."""
+    with TemporaryDirectory(prefix="oos-room-paint-") as directory:
         path = Path(directory) / "paint.json"
         options = [f"--project-context={project_context.resolve()}"] if project_context else []
         read_z3ed(z3ed, rom, room, "dungeon-object-validate", f"--trace-out={path}", *options)
         objects, trace_room, _, trace_sha = read_trace(path, digest(path.read_bytes()))
     if trace_room != room:
-        raise ValueError("Pit mask paint trace is bound to a different room")
+        raise ValueError("Object paint trace is bound to a different room")
+    return objects, trace_sha
+
+
+def inspect_pit_masks(objects, trace_sha, checks, upper, lower, kinds):
     painted = {(tile["x_tile"], tile["y_tile"]) for obj in objects.values()
                if obj["object_id_dec"] in RECTANGULAR_PIT_MASKS
                for tile in obj["tiles"] if tile["layer"] == 0}
@@ -436,7 +567,7 @@ def inspect_pit_masks(z3ed, rom, room, checks, upper, lower, kinds, project_cont
     return results
 
 
-def audit(rom, room, z3ed, intent, attributes, project_context=None):
+def audit(rom, room, z3ed, intent, attributes, project_context=None, check_construction=False):
     raw_rom = rom.read_bytes()
     body = raw_rom
     if len(body) % 0x8000 == 512:
@@ -452,6 +583,8 @@ def audit(rom, room, z3ed, intent, attributes, project_context=None):
     attrs, collision = read_collision(z3ed, rom, room, attributes)
     if intent and (intent["schema_version"] != 1 or int(intent["room_id"], 0) != room):
         raise ValueError("Intent schema or room ID does not match")
+    check_construction = check_construction or any(
+        key in intent for key in ("expect_layout", "outer_doors_only", "wall_joins"))
     interactions = room_interactions(dossier)
     # Normal walking admits only no-op handlers. Keep automatic transitions and
     # unknown behavior outside the foot graph, even if they share a background.
@@ -467,9 +600,16 @@ def audit(rom, room, z3ed, intent, attributes, project_context=None):
                    for check in intent.get("door_access", [])]
     wall_contacts = [check_wall_contact(check, attrs, kinds) for check in intent.get("wall_contacts", [])]
     pit_masks = []
+    construction = {}
+    if intent.get("pit_masks") or check_construction:
+        objects, trace_sha = room_paint(z3ed, rom, room, project_context)
     if intent.get("pit_masks"):
-        pit_masks = inspect_pit_masks(z3ed, rom, room, intent["pit_masks"], attrs["upper"], attrs["lower"],
-                                      kinds, project_context)
+        pit_masks = inspect_pit_masks(objects, trace_sha, intent["pit_masks"],
+                                      attrs["upper"], attrs["lower"], kinds)
+    if check_construction:
+        construction["construction"] = inspect_construction(dossier, objects, body, intent) | {
+            "trace_sha256": trace_sha,
+        }
     if rom.read_bytes() != raw_rom:
         raise ValueError("ROM changed during inspection. Retry against a stable copy")
     return {
@@ -481,12 +621,17 @@ def audit(rom, room, z3ed, intent, attributes, project_context=None):
                    for layer in LAYERS},
         "tile_kinds": kinds, "interactions": interactions, "routes": checks,
         "pit_masks": pit_masks, "door_access": door_access, "wall_contacts": wall_contacts,
+        **construction,
         "limits": [
             "Geometry model. Mapped areas can include padding outside the room.",
             "Interaction markers show nearby walking areas. Effects, drops and transitions are not simulated.",
             "Cart movement, enemy motion, dynamic tile changes and sub-tile routes require separate evidence.",
         ] + (["Mask coverage uses renderer tile writes. Check final draw order, hardware priority and occlusion in a native frame."]
-             if pit_masks else []),
+             if pit_masks else []) +
+            (["Door contacts show ordinary object paint in the native frame or its approach. "
+              "Confirm priority, actual occlusion and open/closed behavior in the room. "
+              "Wall joins measure only the declared pieces on the selected physical BG."]
+             if construction else []),
     }
 
 
@@ -496,6 +641,8 @@ def main(argv=None):
     parser.add_argument("--room", required=True, type=lambda text: int(text, 16))
     parser.add_argument("--intent", type=Path, help="Optional room layout and route intent JSON")
     parser.add_argument("--attributes", type=Path, help="Optional binary snapshot of both collision maps")
+    parser.add_argument("--check-construction", action="store_true",
+                        help="Screen door frames and approaches for object paint and measure declared wall joins")
     parser.add_argument("--project-context", type=Path, help="Optional Yaze project descriptor for room metadata")
     parser.add_argument("--z3ed", default="z3ed")
     parser.add_argument("--json", type=Path, help="Write machine-readable report")
@@ -512,7 +659,7 @@ def main(argv=None):
             raise ValueError("Report outputs must be separate from inputs and one another")
         intent = json.loads(args.intent.read_text()) if args.intent else {}
         report = audit(args.rom.resolve(), args.room, args.z3ed, intent, args.attributes,
-                       args.project_context)
+                       args.project_context, args.check_construction)
         if args.html:
             template = Path(__file__).with_name("dungeon_route_map.html").read_text()
             payload = json.dumps(report, separators=(",", ":")).replace("<", r"\u003c")
@@ -525,6 +672,10 @@ def main(argv=None):
                     "unverified_no_path"}
         failed = any(r["status"] in findings for r in report["routes"]) or any(
             r["status"] == "finding" for r in report["pit_masks"] + report["door_access"] + report["wall_contacts"])
+        if "construction" in report:
+            construction = report["construction"]
+            failed |= construction["layout_status"] == "finding" or any(
+                row["status"] == "finding" for row in construction["door_faces"] + construction["wall_joins"])
         return int(args.fail_on_findings and failed)
     except subprocess.CalledProcessError as error:
         print(f"Room inspection failed ({error.returncode}): {error.stderr.strip()}", file=sys.stderr)

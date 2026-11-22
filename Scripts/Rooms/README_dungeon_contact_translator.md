@@ -107,3 +107,29 @@ D4 water state), the walls around the step, the climb end position, camera, NPC/
 throw and hookshot. Fixtures: Zora room 0x25 v5 Low/High streams and RAM replays.
 
 Test: `python3 -m unittest Tests.test_dungeon_contact_translator`.
+## Check new room construction before writing a proposal
+
+Run the route audit on a private candidate with its matching project descriptor.
+The HTML report locates door contacts on the room map and names the object
+ID, anchor, and physical background in its JSON output.
+
+```sh
+python3 Scripts/Rooms/dungeon_route_audit.py --room 0x98 --rom candidate.sfc \
+  --project-context candidate.yazeproj/project.yaze --intent room-intent.json \
+  --check-construction --json construction.json --html construction.html \
+  --fail-on-findings
+```
+
+Door inspection uses ordinary object tile writes in the frame and the central
+two-tile-wide approach, including standard automatic middle-door partners. The
+fancy south exit has a separate 10×8 footprint. Unsupported special door
+records remain in the report for manual review. Inspect actual composition and
+native passage for any reported contact.
+
+Extend a room's existing intent with `expect_layout` and `outer_doors_only` for
+a perimeter conversion. In `wall_joins`, name each piece by `object_id`,
+`anchor_tile8`, and object `list` under `first` and `second`. Set `first_side`,
+`min_tile8`, and physical `bg` (0 or 1). The check needs that many contiguous edge
+tiles with the intended final object owner on each side. Duplicate pieces,
+one-point touches, and another object's paint over the connection fail the join.
+Specify intended corner IDs and orientations from a rendered donor.

@@ -7,10 +7,19 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from dungeon_route_audit import (
     UW_VECTORS, check_door_access, check_pit_mask, check_rim, check_route,
-    check_walk_surface, check_wall_contact, explore,
-    interaction_approaches, oriented_rim_corners, pathfind, rim_cells,
+    check_walk_surface, check_wall_contact, check_wall_join, door_faces, explore,
+    inspect_construction, interaction_approaches, oriented_rim_corners, pathfind, rim_cells,
     room_interactions, tile_behaviors,
 )
+from dungeon_layout_preflight import final_writes
+
+
+def painted(index, object_id, x, y, tiles):
+    return {"object_index": index, "object_id_dec": object_id, "object_layer": 0,
+            "object_x": x, "object_y": y, "tiles": [
+                {"layer": bg, "x_tile": col, "y_tile": row,
+                 "tile_id_dec": 1, "flags": 0} for bg, col, row in tiles
+            ]}
 
 
 class RouteAuditTest(unittest.TestCase):
@@ -158,6 +167,58 @@ class RouteAuditTest(unittest.TestCase):
         attrs[5 * 64 + 4] = 0
         self.assertEqual(check_door_access(check, [door], {"upper": pathfind.Grid(attrs)})["status"],
                          "passed")
+        with self.assertRaisesRegex(ValueError, "Door 0.*missing"):
+            check_door_access(check, [], {"upper": pathfind.Grid(attrs)})
+
+    def test_door_paint_finds_foreground_prop_and_ignores_floor(self):
+        # The lower north entrance in Goron Mines $98 has its anchor at (30,7).
+        door = {"index": 7, "tile_x": 30, "tile_y": 7, "direction": "North",
+                "position": 4, "type_id": "0x02",
+                "bounds_px": {"x": 240, "y": 56, "width": 32, "height": 24}}
+        dossier = {"doors": [door], "properties": {"layout": 4}}
+        objects = {
+            2: painted(2, 0xC5, 30, 10, [(0, 31, 10), (0, 32, 10)]),
+            3: painted(3, 0xDD, 30, 10, [(1, 32, 10), (1, 33, 10)]),
+        }
+        report = inspect_construction(dossier, objects, b"", {"expect_layout": 4})
+        face, = report["door_faces"]
+        self.assertEqual(face["status"], "finding")
+        self.assertEqual(face["contacts"], [{"tile8": [32, 10], "bg": 1,
+                                              "object_id": "0x0DD", "object_index": 3,
+                                              "anchor_tile8": [30, 10]}])
+        self.assertEqual(report["layout_status"], "passed")
+        del objects[3]
+        self.assertEqual(inspect_construction(dossier, objects, b"", {})["door_faces"][0]["status"],
+                         "passed")
+
+    def test_door_uses_fancy_stamp_and_native_middle_partner(self):
+        fancy = {"direction": "South", "position": 7, "type_id": "0x0A",
+                 "tile_x": 30, "tile_y": 58}
+        self.assertEqual(list(door_faces(fancy, b"")), [("South", (27, 54, 10, 8), False)])
+        middle = {"index": 1, "direction": "North", "position": 8, "type_id": "0x00",
+                  "bounds_px": {"x": 368, "y": 288, "width": 32, "height": 24}}
+        rom = bytearray(0x199E)
+        rom[0x199A:0x199C] = bytes.fromhex("5c0d")
+        dossier = {"doors": [middle], "properties": {"layout": 6}}
+        report = inspect_construction(dossier, {}, rom, {"expect_layout": 7, "outer_doors_only": True})
+        self.assertEqual(report["layout_status"], "finding")
+        self.assertEqual(report["inner_doors"], [1])
+        _, partner = report["door_faces"]
+        self.assertTrue(partner["partner"])
+        self.assertEqual((partner["direction"], partner["frame_tile8"]), ("South", [46, 27, 4, 3]))
+
+    def test_wall_join_needs_visible_edge_not_diagonal_contact(self):
+        check = {"bg": 0, "first_side": "south", "min_tile8": 2,
+                 "first": {"object_id": "0x107", "anchor_tile8": [12, 54], "list": 0},
+                 "second": {"object_id": "0x103", "anchor_tile8": [8, 58], "list": 0}}
+        objects = {0: painted(0, 0x107, 12, 54, [(0, 12, 57), (0, 13, 57)])}
+        for second_tiles, expected in (([(0, 10, 58), (0, 11, 58)], 0),
+                                       ([(0, 12, 58), (0, 13, 58)], 2)):
+            objects[1] = painted(1, 0x103, 8, 58, second_tiles)
+            result = check_wall_join(check, objects, final_writes(objects))
+            self.assertEqual(result["longest_join"], expected)
+        objects[2] = painted(2, 0xC5, 13, 58, [(0, 13, 58)])
+        self.assertEqual(check_wall_join(check, objects, final_writes(objects))["status"], "finding")
 
     def test_oriented_rim_reports_wrong_piece_at_a_turn(self):
         vertices = [[2, 2], [6, 2], [6, 4], [8, 4], [8, 8], [2, 8]]
