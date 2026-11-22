@@ -36,10 +36,11 @@
 ; scawful 2026-09-26: about 5 tiles. Tune by feel.
 !EonOwl_TalkDistance = 80
 !EonOwl_ArrivalTalkDistance = $20 ; two tiles; let Link take in the landing
-; Arrival map $40 landing spot (scawful 2026-10-23: spot B, tile (44,34)),
-; two tiles left of where Link lands on the top tier.
-!EonOwl_SpotB_X = $02C0 ; pixel 704
-!EonOwl_SpotB_Y = $0220 ; pixel 544
+; Arrival map $40 landing spot (scawful 2026-11-22): on top of the statue
+; at tile (45,34), just left of the pedestal Link lands on. Y is 10 px
+; above the statue tile so the owl perches on it. (Was spot B, tile (44,34).)
+!EonOwl_SpotB_X = $02D0 ; pixel 720
+!EonOwl_SpotB_Y = $0216 ; pixel 534
 
 Sprite_EonOwl_Long:
 {
