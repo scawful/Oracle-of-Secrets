@@ -5,8 +5,8 @@
     "start_snes": "$699000",
     "end_snes": "$69C000",
     "budget_bytes": 12288,
-    "used_bytes": 8097,
-    "free_bytes": 4191
+    "used_bytes": 8083,
+    "free_bytes": 4205
   },
   "sheets": [
     {
@@ -395,9 +395,9 @@
       "txt_path": "Dungeons/Data/abyss_gbc_sprites/sheet_9A.txt",
       "lz2_path": "Dungeons/Data/abyss_gbc_sprites/sheet_9A.lz2",
       "orig_comp_bytes": 1168,
-      "lz2_bytes": 1003,
-      "lz2_sha256": "5684646c3244d244efd4fb0919612419525bb439817f22c013f27caaea26ac8f",
-      "txt_sha256": "71f409bb0257e1ef6a6c97fd3979ff5946f18bc45f4da6d21139fb21cf442c88",
+      "lz2_bytes": 989,
+      "lz2_sha256": "311b111e841c8bda33111dea42c2e1372f3c9aeafde39cac72fc48a3a28aad29",
+      "txt_sha256": "c48d422b9dba5377cf6262bf61c09c7d0055b3fe66295778cac6ef018059b809",
       "base_tile_sha1_12": [
         "2e598a62bd53",
         "2ac48ba59e61",

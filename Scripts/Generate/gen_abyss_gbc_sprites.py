@@ -385,12 +385,16 @@ def _apply_0x9A(grid: list[list[int]]) -> None:
                 pokey_head[y][x] = 1
     pokey_body = _mirror_lr(_map_palette(_crop(pokey_png, 64, 0, 8, 16), pokey_pal))
 
+    # SpriteDraw_Pokey (bank_1D #_1DC7B7-#_1DC7C7): segment 0 (head) = $A2, other
+    # segments (body) = $A0; when segment spacing $0DA0 < 7 it subtracts $20
+    # (squish): body $80, head $82. GBC Pokey has no squish frame, so the squish
+    # chars reuse the same body/head art.
     _clear_rect(grid, 0, 0, 32, 16)
-    _paste_block(grid, 0, 0, pokey_body)   # $80
-    _paste_block(grid, 16, 0, pokey_body)  # $82 alt
+    _paste_block(grid, 0, 0, pokey_body)   # $80 squish body
+    _paste_block(grid, 16, 0, pokey_head)  # $82 squish head
     _clear_rect(grid, 0, 16, 32, 16)
-    _paste_block(grid, 0, 16, pokey_head)  # $A0
-    _paste_block(grid, 16, 16, pokey_head) # $A2 alt
+    _paste_block(grid, 0, 16, pokey_body)  # $A0 body
+    _paste_block(grid, 16, 16, pokey_head) # $A2 head
     # SpikedRoller ($88/$89/$8E/$9E, 16x16) stays vanilla: the GBC roller is a
     # different shape and a partial paste left it half vanilla.
 
