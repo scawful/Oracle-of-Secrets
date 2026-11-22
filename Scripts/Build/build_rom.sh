@@ -2,10 +2,13 @@
 set -euo pipefail
 
 usage() {
-  echo "Usage: $(basename "$0") <version> [asar_binary] [--reload] [--no-symbols] [--mesen-sync] [--skip-tests] [--asar=<path>] [--enable <csv>] [--disable <csv>] [--profile <defaults|all-on|all-off>] [--persist-flags] [--experimental-page-tile16] [--help]" >&2
+  echo "Usage: $(basename "$0") <version> [asar_binary] [--reload] [--no-symbols] [--mesen-sync] [--skip-tests] [--fast-asm] [--asar=<path>] [--enable <csv>] [--disable <csv>] [--profile <defaults|all-on|all-off>] [--persist-flags] [--experimental-page-tile16] [--help]" >&2
   echo "Base ROM: OOS_BASE_ROM, then YAZE_PROJECT_ROM, then Roms/oos<version>.sfc." >&2
   echo "  An explicit base must match the active Yaze project ROM when both are set." >&2
   echo "  Backward compat: Roms/oos<version>_test2.sfc is used only when the standard base is absent." >&2
+  echo "" >&2
+  echo "Options:" >&2
+  echo "  --fast-asm        Skip slow post-assembly generators (hooks_generation, hack_manifest, export_symbols) for local iteration; stamps build_mode=fast_asm in receipt." >&2
   echo "" >&2
   echo "Feature flag overrides:" >&2
   echo "  --enable  <csv>   Comma-separated feature names to enable (e.g. water_gate_hooks, ENABLE_WATER_GATE_HOOKS)." >&2
@@ -40,6 +43,7 @@ reload=0
 emit_symbols=1
 mesen_sync=0
 skip_tests=0
+fast_asm=0
 asar_bin="${ASAR_BIN:-asar}"
 feat_enable=""
 feat_disable=""
@@ -70,6 +74,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --skip-tests)
       skip_tests=1
+      shift
+      ;;
+    --fast-asm)
+      fast_asm=1
       shift
       ;;
     --enable)
@@ -191,6 +199,36 @@ fi
 source "$repo_root/Scripts/Build/build_checks.sh"
 source "$repo_root/Scripts/Build/z3ed_locator.sh"
 init_build_receipt
+if [[ "$fast_asm" == "1" ]]; then
+  echo "[*] Fast ASM mode (--fast-asm): skipping slow post-assembly generators."
+  python3 - "$receipt_path" <<'PY'
+import json
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+receipt_file = Path(sys.argv[1])
+data = json.loads(receipt_file.read_text(encoding="utf-8"))
+data["build_mode"] = "fast_asm"
+tmp_path = None
+try:
+    with tempfile.NamedTemporaryFile(
+        mode="w",
+        encoding="utf-8",
+        dir=receipt_file.parent,
+        prefix=f".{receipt_file.name}.",
+        delete=False,
+    ) as handle:
+        tmp_path = Path(handle.name)
+        json.dump(data, handle, indent=2, sort_keys=True)
+        handle.write("\n")
+    os.replace(tmp_path, receipt_file)
+finally:
+    if tmp_path is not None:
+        tmp_path.unlink(missing_ok=True)
+PY
+fi
 current_stage="base_rom"
 
 if [[ ! -f "$base_rom" ]]; then
@@ -560,59 +598,76 @@ if [[ "$emit_symbols" == "1" ]]; then
   receipt artifact --name symbols --path "$symbols_path"
 fi
 # Asar metadata is rebuilt from the active include graph on every build.
-if [[ "$asar_bin" != *"z3asm"* ]]; then
-  run_check hooks_generation 1 python3 "$repo_root/Scripts/Generate/generate_hooks_json.py" \
-    --root "$repo_root" --output "$hooks_json" --rom "$patched_rom"
+if [[ "$fast_asm" == "1" ]]; then
+  omit_check hooks_generation skipped "$(check_required hooks 0)" "fast_asm mode: skipped slow hooks_generation"
+  if [[ -f "$hooks_json" ]]; then
+    run_check hooks 1 python3 "$repo_root/Scripts/Validate/verify_hooks_json.py" \
+      --root "$repo_root" --rom "$patched_rom" --hooks "$hooks_json" --identity-only
+    receipt artifact --name hooks --path "$hooks_json"
+  else
+    omit_check hooks skipped "$(check_required hooks 0)" "fast_asm mode: hooks.json skipped with hooks_generation"
+  fi
+else
+  if [[ "$asar_bin" != *"z3asm"* ]]; then
+    run_check hooks_generation 1 python3 "$repo_root/Scripts/Generate/generate_hooks_json.py" \
+      --root "$repo_root" --output "$hooks_json" --rom "$patched_rom"
+  fi
+  run_check hooks 1 python3 "$repo_root/Scripts/Validate/verify_hooks_json.py" \
+    --root "$repo_root" --rom "$patched_rom" --hooks "$hooks_json" --identity-only
+  receipt artifact --name hooks --path "$hooks_json"
 fi
-run_check hooks 1 python3 "$repo_root/Scripts/Validate/verify_hooks_json.py" \
-  --root "$repo_root" --rom "$patched_rom" --hooks "$hooks_json" --identity-only
-receipt artifact --name hooks --path "$hooks_json"
 echo "Assembled patched ROM: $patched_rom"
 
 # Refresh the ignored Yaze integration manifest from the exact source and ROM
 # that produced this build. Fail closed so source-sync never opens against a
 # missing or stale allocation contract.
-echo "[*] Generating Yaze hack manifest..."
-manifest_args=(
-  --root "$repo_root"
-  --output "$manifest_output"
-  --dev-rom "$base_rom"
-  --rom "$patched_rom"
-)
-if [[ "$experimental_page_tile16" == "1" ]]; then
-  manifest_args+=(--experimental-page-tile16)
-fi
-if [[ -n "${OOS_MANIFEST_ROOT:-}" ]]; then
-  manifest_root="$OOS_MANIFEST_ROOT"
-  if [[ "$manifest_root" != /* ]]; then
-    manifest_root="$(cd "$manifest_root" && pwd -P)"
-  fi
-  manifest_args+=(--manifest-root "$manifest_root")
-fi
-# z3asm: exact spans from the hooks.json this build just emitted; the
-# generator rejects it unless its recorded ROM hash matches $patched_rom.
-# asar: explicit source-scan fallback with estimated sizes.
-# Legacy SHA-1-only z3asm metadata passes the identity gate above, but the
-# exact-span manifest contract requires SHA-256. Its fallback remains explicitly
-# estimated. Missing or mismatched digests have already failed closed.
-if [[ "$asar_bin" == *"z3asm"* ]] &&
-  python3 -c 'import json,re,sys; value=json.load(open(sys.argv[1])).get("rom",{}).get("sha256"); sys.exit(0 if isinstance(value,str) and re.fullmatch(r"[0-9a-f]{64}",value) else 1)' "$hooks_json"
-then
-  manifest_hook_args=(--hooks "$hooks_json")
+if [[ "$fast_asm" == "1" ]]; then
+  omit_check manifest skipped 0 "fast_asm mode: skipped slow generate_hack_manifest.py"
 else
-  if [[ "$asar_bin" == *"z3asm"* ]]; then
-    echo "[-] z3asm hooks.json has validated legacy SHA-1 but no SHA-256; using estimated source-scan manifest fallback." >&2
+  echo "[*] Generating Yaze hack manifest..."
+  manifest_args=(
+    --root "$repo_root"
+    --output "$manifest_output"
+    --dev-rom "$base_rom"
+    --rom "$patched_rom"
+  )
+  if [[ "$experimental_page_tile16" == "1" ]]; then
+    manifest_args+=(--experimental-page-tile16)
   fi
-  manifest_hook_args=(--hook-source python-scan)
-fi
-run_check manifest 1 python3 "$repo_root/Scripts/Generate/generate_hack_manifest.py" \
-  "${manifest_args[@]}" \
-  "${manifest_hook_args[@]}"
+  if [[ -n "${OOS_MANIFEST_ROOT:-}" ]]; then
+    manifest_root="$OOS_MANIFEST_ROOT"
+    if [[ "$manifest_root" != /* ]]; then
+      manifest_root="$(cd "$manifest_root" && pwd -P)"
+    fi
+    manifest_args+=(--manifest-root "$manifest_root")
+  fi
+  # z3asm: exact spans from the hooks.json this build just emitted; the
+  # generator rejects it unless its recorded ROM hash matches $patched_rom.
+  # asar: explicit source-scan fallback with estimated sizes.
+  # Legacy SHA-1-only z3asm metadata passes the identity gate above, but the
+  # exact-span manifest contract requires SHA-256. Its fallback remains explicitly
+  # estimated. Missing or mismatched digests have already failed closed.
+  if [[ "$asar_bin" == *"z3asm"* ]] &&
+    python3 -c 'import json,re,sys; value=json.load(open(sys.argv[1])).get("rom",{}).get("sha256"); sys.exit(0 if isinstance(value,str) and re.fullmatch(r"[0-9a-f]{64}",value) else 1)' "$hooks_json"
+  then
+    manifest_hook_args=(--hooks "$hooks_json")
+  else
+    if [[ "$asar_bin" == *"z3asm"* ]]; then
+      echo "[-] z3asm hooks.json has validated legacy SHA-1 but no SHA-256; using estimated source-scan manifest fallback." >&2
+    fi
+    manifest_hook_args=(--hook-source python-scan)
+  fi
+  run_check manifest 1 python3 "$repo_root/Scripts/Generate/generate_hack_manifest.py" \
+    "${manifest_args[@]}" \
+    "${manifest_hook_args[@]}"
 
-receipt artifact --name manifest --path "$manifest_output"
+  receipt artifact --name manifest --path "$manifest_output"
+fi
 
 # Export symbols for yaze + Mesen2.
-if [[ $emit_symbols -eq 1 && -f "$symbols_path" ]]; then
+if [[ "$fast_asm" == "1" ]]; then
+  omit_check symbol_export skipped 0 "fast_asm mode: skipped slow export_symbols.py"
+elif [[ $emit_symbols -eq 1 && -f "$symbols_path" ]]; then
   export_args=("$symbols_path" "-o" "$mlb_path" "--rom-name" "oos${version}x" "--filter" "oracle")
   if [[ $mesen_sync -eq 1 ]]; then
     export_args+=("--sync")
