@@ -44,7 +44,7 @@ emits a `DiagnosticReport` JSON matching `z3ed oracle-doctor`).
 |---|---|---|
 | `entrance_roundtrip` | Enter dungeon/cave entrance, exit back to overworld, verify module/area + black scanlines | `checkpoint`, `entrance`, `room`, `parent_map`, `max_black_scanlines`, `jump_target` |
 | `state_contract` | Land on OW (`via_room`+`area`) or room (`entrance`+`room`), apply `after_land` writes, run `taps` / `buttons`+`frames`, assert `expect_mem` (`addr` or `symbol`, with `value`/`le16`/`min`/`max`/`mask`) | `land`, `checkpoint` (opt), `after_land`, `taps`, `buttons`, `frames`, `expect_mem`, `jump_target` |
-| `vblank_budget` | Exercise mechanic (`deku`, `epona`, `korl`, `zora`, `gust`, `chomp`) for N frames and assert `max_overruns` + `max_black_scanlines` | `mechanic`, `area`+`via_room` (or `entrance`+`room`), `frames`, `max_overruns`, `max_black_scanlines`, `buttons`, `after_land`, `jump_target` |
+| `vblank_budget` | Exercise mechanic (`deku`, `epona`, `korl`, `zora`, `gust`, `chomp`, `garo`, `goron`) for N frames and assert `max_overruns` + `max_black_scanlines` | `mechanic`, `area`+`via_room` (or `entrance`+`room`), `frames`, `max_overruns`, `max_black_scanlines`, `buttons`, `after_land`, `jump_target` |
 | `dialogue_trigger` | Open a specific message ID (natural or armed), verify non-blank render and clean close | `checkpoint`, `message_id`, `entrance`+`room` (or `spawn`), `natural`/`dismiss_followups`, `jump_target` |
 | `warp_landing` | Verify whirlpool / bird / portal transport landing | `transport`, `source_map`, `dest_map`, `via_room`, `submodule`, `jump_target` |
 | `save_quit_matrix` | Verify File Select form, SavedWorld, and Continue branch behavior | `checkpoint`, `spawn`, `preserve`, `expect`, `jump_target` |

@@ -45,6 +45,22 @@ class DeclarativeSuiteTemplatesTest(unittest.TestCase):
         rc = sr.main(["--suite", str(TEMPLATES_PATH), "--dry-run", "--strict"])
         self.assertEqual(rc, 0)
 
+    def test_vblank_budget_accepts_garo_and_goron_mechanics(self) -> None:
+        checkpoints = sr.checkpoint_table(ROOT / "Data/debug/checkpoints.json")
+        for mechanic in ("garo", "goron"):
+            scenario = {
+                "id": f"vblank_{mechanic}_smoke",
+                "kind": "vblank_budget",
+                "mechanic": mechanic,
+                "area": 54,
+                "via_room": 152,
+                "frames": 60,
+                "max_overruns": 0,
+                "max_black_scanlines": 0,
+                "jump_target": {"kind": "overworld", "id": 54, "x": 256, "y": 464},
+            }
+            self.assertEqual(sr.validate_scenario(scenario, checkpoints), [])
+
 
 if __name__ == "__main__":
     unittest.main()
