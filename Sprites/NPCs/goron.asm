@@ -88,7 +88,7 @@ Sprite_Goron_Long:
   .not_punch_sub
   if defined("GORON_CAST_NMI_UPLOAD")
     LDA.w SprSubtype, X : CMP.b #$03 : BCC .not_cast_sub
-    CMP.b #$07 : BCS .not_cast_sub
+    CMP.b #$08 : BCS .not_cast_sub
       JSL GoronCast_LongHook
       PLB
       RTL
@@ -118,9 +118,20 @@ Sprite_Goron_Prep:
     LDA.w $0F60,X : ORA.b #$20 : STA.w $0F60,X
     STZ.w SprAction,X
     STZ.w SprFrame,X
+    STZ.w SprMiscC,X
     PLB : RTL
   .ordinary_prep
-  LDA.w SprSubtype, X : CMP.b #$02 : BNE .not_punch_prep
+  if defined("GORON_CAST_NMI_UPLOAD")
+    LDA.w SprSubtype, X : CMP.b #$02 : BEQ .do_punch_prep
+    JSL GoronCast_PrepHook : BCC .not_cast_prep
+      PLB : RTL
+    .not_cast_prep
+    ; OW selector can resolve an unlisted OW $F2 into Subtype 2 (Punching Trainer)
+    LDA.w SprSubtype, X : CMP.b #$02 : BNE .not_punch_prep
+  else
+    LDA.w SprSubtype, X : CMP.b #$02 : BNE .not_punch_prep
+  endif
+  .do_punch_prep
     LDA.b #$05 : JSR Goron_SetOamSlots
     STZ.w SprMiscA, X
     STZ.w SprFrame, X
@@ -128,16 +139,20 @@ Sprite_Goron_Prep:
     JSL PunchGoron_EnsureVram
     PLB : RTL
   .not_punch_prep
-  if defined("GORON_CAST_NMI_UPLOAD")
-    JSL GoronCast_PrepHook : BCC .not_cast_prep
-      PLB : RTL
-    .not_cast_prep
-  endif
   LDA.w WORLDFLAG : BEQ +
     LDA.b #$02 : JSR Goron_SetOamSlots
     LDA.w AreaIndex : CMP.b #$55 : BNE .not_sing
       LDA.b #$04 : STA.w SprAction, X
+      JMP ++
     .not_sing
+    ; Lupo Mountain ($5E) north Goron (SprYH < $07) owns the post-rescue
+    ; Broken Greatblade gift (HeavySword_LupoGoronTalk) — always start in
+    ; Action 3 (EonGoron_Main) so the gift check never randomly skips!
+    CMP.b #$5E : BNE .eon_rand
+    LDA.w SprYH, X : CMP.b #$07 : BCS .eon_rand
+      LDA.b #$03 : STA.w SprAction, X
+      JMP ++
+    .eon_rand
     JSL GetRandomInt : AND.b #$01 : BEQ .rand
       LDA.b #$05 : STA.w SprAction, X
       JMP ++
@@ -146,6 +161,8 @@ Sprite_Goron_Prep:
     JMP ++
   +
   LDA.b #$04 : JSR Goron_SetOamSlots
+  STZ.w SprMiscC, X
+  STZ.w SprMiscD, X
   PHX
   LDX $8A
   if !SPECIAL_OVERWORLD_NATIVE == 1
@@ -181,6 +198,7 @@ Sprite_Goron_Main:
   JSL Sprite_PlayerCantPassThrough
   JSL D6ChuActor_IsRoom : BCC .ordinary_action
     STZ.w SprFrame,X
+    STZ.w SprMiscC,X
     RTS
   .ordinary_action
 
@@ -197,23 +215,32 @@ Sprite_Goron_Main:
 
   KalyxoGoron_Main:
   {
-    LDA.l RockMeat : BEQ +
-                     CMP.b #$05 : BCC ++
-                     %ShowSolicitedMessage($01A9) : BCC +++
-                     INC.w SprAction, X
-                     +++
-                     RTS
-    +
+    STZ.w SprFrame, X
+    LDA.l RockMeat : BEQ .zero_meat
+    CMP.b #$05 : BCC .some_meat
+      ; 5+ Rock Meat: excited joyful cheer hop (2px every 8f)!
+      LDA.b $1A : LSR #3 : AND.b #$01 : ASL A : STA.w SprMiscC, X
+      %ShowSolicitedMessage($01A9) : BCC .done
+        INC.w SprAction, X
+    .done
+      RTS
+    .zero_meat
+    ; 0 Rock Meat: slow hungry breathe bob (1px every 32f)
+    LDA.b $1A : LSR #5 : AND.b #$01 : STA.w SprMiscC, X
     %ShowSolicitedMessage($01A7)
     RTS
-    ++
+    .some_meat
+    ; 1-4 Rock Meat: eager faster bob (1px every 16f)
+    LDA.b $1A : LSR #4 : AND.b #$01 : STA.w SprMiscC, X
     %ShowSolicitedMessage($01A8)
     RTS
   }
 
   KalyxoGoron_OpenMines:
   {
-    %PlayAnimation(1,1,10)
+    STZ.w SprFrame, X
+    LDA.b #$02 : STA.w SprMiscC, X
+    LDA.b #$50 : STA.w SprMiscD, X ; 80f joyful celebration hop while mines open
     LDA.b #$04 : STA $04C6
     INC.w SprAction, X
     RTS
@@ -221,7 +248,16 @@ Sprite_Goron_Main:
 
   KalyxoGoron_MinesOpened:
   {
-    %PlayAnimation(1,1,10)
+    ; Face Link warmly with celebration cheer while opening, then steady idle bob
+    ; and post-open solicited response (never replays $01A9 or re-triggers $04C6).
+    STZ.w SprFrame, X
+    LDA.w SprMiscD, X : BEQ .post_idle
+      DEC A : STA.w SprMiscD, X
+      LDA.b $1A : LSR #2 : AND.b #$01 : ASL A : STA.w SprMiscC, X
+      RTS
+    .post_idle
+    LDA.b $1A : LSR #5 : AND.b #$01 : STA.w SprMiscC, X
+    %ShowSolicitedMessage($01E2)
     RTS
   }
 
@@ -250,7 +286,11 @@ Sprite_Goron_Main:
   {
     JSL PunchGoron_EnsureVram
     JSL PunchGoron_TickAnim
-    %ShowSolicitedMessage($01B1)
+    if defined("GORON_CAST_NMI_UPLOAD")
+      JSL GoronCast_PunchTalkHook
+    else
+      %ShowSolicitedMessage($01B1)
+    endif
     RTS
   }
 }
@@ -262,6 +302,18 @@ Sprite_KalyxoGoron_Draw:
     RTS
   .draw_on_screen
   JSL Sprite_OAM_AllocateDeferToPlayer
+
+  ; Apply vertical idle/cheer lift (SprMiscC, X = 0..2 px upward) without
+  ; disturbing grounded $02/$03 so Sprite_DrawShadow never jitters!
+  LDA.b $02 : PHA
+  LDA.b $03 : PHA
+  LDA.w SprMiscC, X : BEQ .no_bob
+    REP #$20
+    AND.w #$00FF
+    EOR.w #$FFFF : INC A
+    CLC : ADC.b $02 : STA.b $02
+    SEP #$20
+  .no_bob
 
   LDA $0DC0, X : CLC : ADC $0D90, X : TAY;Animation Frame
   LDA .start_index, Y : STA $06
@@ -312,6 +364,8 @@ Sprite_KalyxoGoron_Draw:
 
   PLX
 
+  PLA : STA.b $03
+  PLA : STA.b $02
   CLC
   RTS
 
