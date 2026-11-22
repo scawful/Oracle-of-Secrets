@@ -114,8 +114,10 @@ ENTRANCE_ROWS = (
     (7, 0x001E, 0x0164, 0x25),   # D4 Zora Temple
     (8, 0x004B, 0x0254, 0x37),   # Fortress of Secrets
     (11, 0x002F, 0x02A8, 0x15),  # D2 Tail Palace
-    (16, 0x00A6, 0x046A, 0x0C),  # Shrine of Courage L
-    (122, 0x00A6, 0x046C, 0x0C), # Shrine of Courage R
+    (16, 0x00A6, 0x046A, 0x0C),  # Shrine of Courage L (legacy cy=8)
+    (122, 0x00A6, 0x046C, 0x0C), # Shrine of Courage R (legacy cy=8)
+    (123, 0x00A6, 0x036A, 0x0C), # Shrine of Courage L (live 7338991e cy=6 arch)
+    (124, 0x00A6, 0x036C, 0x0C), # Shrine of Courage R (live 7338991e cy=6 arch)
     (41, 0x0063, 0x035E, 0x33),  # DW Windmill
     (52, 0x00B0, 0x0AAA, 0x09),  # Shrine of Power Mid
     (53, 0x00B0, 0x088E, 0x0B),  # Shrine of Power W
@@ -291,8 +293,10 @@ incsrc "{ROOT}/Overworld/entrances.asm"
             ("Shrine of Power N-W", 0xB0, True, 29, 4, 0x0FF6, 0x0FF7, 0x05),
             ("Shrine of Power Mid", 0xB0, True, 21, 21, 0x0FD1, 0x0FD2, 0x09),
             ("Shrine of Power W", 0xB0, True, 7, 17, 0x0FF6, 0x0FF7, 0x0B),
-            ("Shrine of Courage L", 0xA6, True, 53, 8, 0x0FA7, 0x0FA8, 0x0C),
-            ("Shrine of Courage R", 0xA6, True, 54, 8, 0x0FA8, 0x0FA5, 0x0C),
+            ("Shrine of Courage L (legacy cy=8)", 0xA6, True, 53, 8, 0x0FA7, 0x0FA8, 0x0C),
+            ("Shrine of Courage R (legacy cy=8)", 0xA6, True, 54, 8, 0x0FA8, 0x0FA5, 0x0C),
+            ("Shrine of Courage L (live cy=6)", 0xA6, True, 53, 6, 0x0FA7, 0x0FA8, 0x0C),
+            ("Shrine of Courage R (live cy=6)", 0xA6, True, 54, 6, 0x0FA8, 0x0FA5, 0x0C),
             ("Fortress of Secrets", 0x4B, True, 42, 4, 0x018C, 0x018C, 0x37),
             ("Pyramid", 0x57, False, 23, 15, 0x0E41, 0x0E41, 0x24),
             ("DW Windmill", 0x63, True, 47, 6, 0x0FE6, 0x0FE7, 0x33),
