@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests for Mt. Crenel 3BPP art pack & Goron Overworld Pass 2 staging."""
+"""Unit tests for Mt. Crenel 3BPP art pack & Goron Overworld Pass 3 staging."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -55,11 +55,24 @@ class TestGoronCrenelOverworldStaging(unittest.TestCase):
         self.assertLess(b0_map["0x05"][1], b0_map["0x0B"][1])
         self.assertLess(b0_map["0x03"][1], b0_map["0x09"][1])
 
-    def test_mosaic_rules_match_lane_a_canyon_seams(self) -> None:
-        self.assertEqual(st.MOSAIC_STAGE_RULES[0x35][0], 0x01)
-        self.assertEqual(st.MOSAIC_STAGE_RULES[0x36][0], 0x02)
-        self.assertEqual(st.MOSAIC_STAGE_RULES[0x3D][0], 0x01)
-        self.assertEqual(st.MOSAIC_STAGE_RULES[0x3E][0], 0x02)
+    def test_mosaic_rules_cover_all_eight_biome_boundaries(self) -> None:
+        expected = {
+            0x2E: 0x04,
+            0x2F: 0x04,
+            0x35: 0x01,
+            0x36: 0x0A,
+            0x37: 0x08,
+            0x3D: 0x01,
+            0x3E: 0x02,
+            0xA8: 0x04,
+            0xA9: 0x04,
+            0xB0: 0x09,
+            0xB1: 0x09,
+            0xB2: 0x02,
+            0xB9: 0x01,
+            0xBA: 0x02,
+        }
+        self.assertEqual({k: v[0] for k, v in st.MOSAIC_STAGE_RULES.items()}, expected)
 
     def test_npc_clearings_do_not_collide_with_rock_meat(self) -> None:
         b0_npcs = {(n["x"], n["y"]) for n in st.GORON_NPC_CLEARINGS["0xB0"]}
@@ -91,18 +104,36 @@ class TestGoronCrenelOverworldStaging(unittest.TestCase):
         self.assertEqual(len(mc_art.POLISHED_7L_WORDS), 8)
         self.assertEqual(
             mc_art.POLISHED_7L_WORDS,
-            (0x2669, 0x0C65, 0x086F, 0x08FA, 0x16BF, 0x10CB, 0x0422, 0x1D71),
+            (0x194D, 0x0C65, 0x086F, 0x08FA, 0x16BF, 0x10CB, 0x0422, 0x1D71),
         )
+        # Private Unified Mt. Crenel Biome Palette contract (disjoint from Graveyard MainPal 5 / AuxPal 14 / AreaPal 0x0C!)
+        self.assertEqual(mc_art.MT_CRENEL_MAIN_PAL_ID, 8)
+        self.assertEqual(mc_art.MT_CRENEL_AUX1_PAL_ID, 32)
+        self.assertEqual(mc_art.MT_CRENEL_AUX2_PAL_ID, 10)  # Crenel Steps untouched!
+        self.assertEqual(mc_art.MT_CRENEL_AREA_PAL_ID, 0x03)
+        self.assertEqual(mc_art.MT_CRENEL_CUSTOM_BG_WORD, 0x194D)
+        # Row 6L (MainPal 8) and Row 4R (AuxPal 32) RGB-identical for seamless 2-char asymmetric MC vines!
+        self.assertEqual(mc_art.MT_CRENEL_MAIN_PAL_8_WORDS[28:35], mc_art.MT_CRENEL_AUX_PAL_3_WORDS[14:21])
 
-        # V2 Dual-Exit Vines: Top A uses grass rim (pal=6, Sheet $3C); Top B uses bare rock rim (pal=4, Sheet $31)
+        # Literal 1:1 Minish Cap Asymmetric Vines: Top A (grass, Sheet $3C p6), Top B (bare rock, Sheet $31 p4),
+        # Mid S-curve ($3C[1A] p6 + $32[2A] p4), Grounded Base ($3C[0A] + $31[3F] with root contact at y=7!)
         defs = mc_art.build_tile16_definitions()
         self.assertEqual(len(defs), 37)
         top_grass = defs[mc_art.T16_VINE_TOP_GRASS]
         top_rock = defs[mc_art.T16_VINE_TOP_ROCK]
+        mid_vine = defs[mc_art.T16_VINE_MID]
+        base_vine = defs[mc_art.T16_VINE_BASE]
         self.assertEqual((top_grass[0] >> 10) & 7, 6)
         self.assertEqual(top_grass[0] & 0x3FF, 0x08C)
         self.assertEqual((top_rock[0] >> 10) & 7, 4)
         self.assertEqual(top_rock[0] & 0x3FF, 0x10A)
+        self.assertEqual(top_rock[1] & 0x3FF, 0x109)
+        self.assertEqual(mid_vine[0] & 0x3FF, 0x09A)  # $3C[1A] native tt=0x22
+        self.assertEqual(mid_vine[1] & 0x3FF, 0x16A)  # $32[2A] native tt=0x22
+        self.assertEqual(base_vine[2] & 0x3FF, 0x08A)  # $3C[0A] grounded root left
+        self.assertEqual(base_vine[3] & 0x3FF, 0x13F)  # $31[3F] grounded root right
+        self.assertTrue(chars[0x3C]["vine_base_bl"][7].endswith("111"))
+        self.assertTrue(chars[0x31]["vine_base_br"][7].startswith("1111"))
         # All 8 redefined lava shores point strictly into Sheet $96 (0x180..0x1BF) with Row 7L (pal=7)
         for tid in mc_art.REDEFINED_B0_LAVA_TILE16_IDS:
             for q in defs[tid]:
@@ -140,41 +171,59 @@ class TestGoronCrenelOverworldStaging(unittest.TestCase):
             for gx in range(44, 48):
                 self.assertEqual(b0[0][gx], 0x9C1)
 
-    def test_staged_and_compiled_p2_roms_bit_identity_if_present(self) -> None:
+    def test_staged_and_compiled_p3_roms_bit_identity_if_present(self) -> None:
         scratch = Path("/Users/scawful/src/hobby/oracle-of-secrets-scratch/super-swarm-20261122/goron-overworld")
         base_p = scratch / "base_7338991e.sfc"
-        s_v1 = scratch / "staged_p2/staged_goron_crenel_v1.sfc"
-        c_v1 = scratch / "compiled_p2/compiled_v1.sfc"
+        s_v1 = scratch / "staged_p3/staged_goron_crenel_v1.sfc"
+        c_v1 = scratch / "compiled_p3/compiled_v1.sfc"
         if not (base_p.is_file() and s_v1.is_file() and c_v1.is_file()):
-            self.skipTest("Pass 2 staged/compiled scratch ROMs not present")
+            self.skipTest("Pass 3 staged/compiled scratch ROMs not present")
 
         bb, sb, cb = base_p.read_bytes(), s_v1.read_bytes(), c_v1.read_bytes()
         # RETRO I: Bank $62, Bank $63 & Bank $5C Deku tail 0 B diff in staged ROM
         self.assertEqual(sb[st.BANK_62_START_PC:st.BANK_62_END_PC], bb[st.BANK_62_START_PC:st.BANK_62_END_PC])
         self.assertEqual(sb[st.BANK_63_START_PC:st.BANK_63_END_PC], bb[st.BANK_63_START_PC:st.BANK_63_END_PC])
         self.assertEqual(sb[st.BANK_5C_DEKU_START_PC:st.BANK_5C_DEKU_END_PC], bb[st.BANK_5C_DEKU_START_PC:st.BANK_5C_DEKU_END_PC])
-        # Zero PC_TILETYPE mutations!
+        # Zero PC_TILETYPE & Graveyard palette mutations!
         self.assertEqual(sb[0x071459:0x071659], bb[0x071459:0x071659])
+        self.assertEqual(cb[sic.PC_OW_MAIN_PAL + 5 * 70 : sic.PC_OW_MAIN_PAL + 6 * 70], bb[sic.PC_OW_MAIN_PAL + 5 * 70 : sic.PC_OW_MAIN_PAL + 6 * 70])
+        self.assertEqual(cb[sic.PC_OW_AUX_PAL + 14 * 42 : sic.PC_OW_AUX_PAL + 15 * 42], bb[sic.PC_OW_AUX_PAL + 14 * 42 : sic.PC_OW_AUX_PAL + 15 * 42])
+        self.assertEqual(cb[sic.PC_PAL_GROUP + 0x0C * 4 : sic.PC_PAL_GROUP + 0x0D * 4], bb[sic.PC_PAL_GROUP + 0x0C * 4 : sic.PC_PAL_GROUP + 0x0D * 4])
 
-        # Compiled Rev 5 bit-identity for Bank $5C pack window, Sheets $31/$32/$3C/$96, 37 Tile16s & Row 7L
+        # Compiled Rev 5 100% bit-identity for Bank $5C pack window, Sheets $31/$32/$3C/$96,
+        # MainPal 8 (0x22F48C), AuxPal 32 (0x22FAF8), AreaPal 0x03, LW $36-$3F bindings, MosaicTable & Row 7L!
         self.assertEqual(sb[mc_art.PACK_PC_START:mc_art.PACK_PC_END], cb[mc_art.PACK_PC_START:mc_art.PACK_PC_END])
+        mp8_pc = mc_art.PC_EXT_MAIN_PAL + (mc_art.MT_CRENEL_MAIN_PAL_ID - 6) * 70
+        aux32_pc = mc_art.PC_EXT_AUX_PAL + (mc_art.MT_CRENEL_AUX1_PAL_ID - 20) * 42
+        self.assertEqual(sb[mp8_pc : mp8_pc + 70], cb[mp8_pc : mp8_pc + 70])
+        self.assertEqual(sb[aux32_pc : aux32_pc + 42], cb[aux32_pc : aux32_pc + 42])
+        self.assertEqual(struct.unpack_from("<35H", cb, mp8_pc), mc_art.MT_CRENEL_MAIN_PAL_8_WORDS)
+        self.assertEqual(struct.unpack_from("<21H", cb, aux32_pc), mc_art.MT_CRENEL_AUX_PAL_3_WORDS)
+
         for sh_id in (0x31, 0x32, 0x3C, 0x96):
             ps, pc = sheet_table.ptr(sb, sh_id), sheet_table.ptr(cb, sh_id)
             self.assertEqual(ps, pc)
             self.assertTrue(mc_art.PACK_PC_START <= sheet_table.pc(ps) < mc_art.PACK_PC_END)
             self.assertEqual(sheet_table.decomp(sb, ps)[0], sheet_table.decomp(cb, pc)[0])
 
-        # Row 7L polish applies ONLY to $B0/$B1/$B8/$B9 in entries[411] (leaves $A6/$A8/$A9/$B2 untouched!)
+        # Row 7L + unified MainPal 8 / AuxPal 32 sync applies ONLY to $B0/$B1/$B8/$B9 in entries[411]
         _, _, eb = lnl.read_native_directory(bb, experimental_page_tile16=True)
         _, _, ec = lnl.read_native_directory(cb, experimental_page_tile16=True)
         for area in (0xB0, 0xB1, 0xB8, 0xB9):
-            pc_7l = lnl.pc(ec[411][0]) + (area - 0x80) * 256 + 7 * 32
-            words = struct.unpack_from("<8H", cb, pc_7l)
-            self.assertEqual(words, mc_art.POLISHED_7L_WORDS)
+            pc_cgram = lnl.pc(ec[411][0]) + (area - 0x80) * 256
+            self.assertEqual(struct.unpack_from("<8H", cb, pc_cgram + 7 * 32), mc_art.POLISHED_7L_WORDS)
+            self.assertEqual(struct.unpack_from("<7H", cb, pc_cgram + (2 * 16 + 1) * 2), mc_art.MT_CRENEL_MAIN_PAL_8_WORDS[0:7])
         for untouched in (0xA6, 0xA8, 0xA9, 0xB2):
-            pb = lnl.pc(eb[411][0]) + (untouched - 0x80) * 256 + 7 * 32
-            pc = lnl.pc(ec[411][0]) + (untouched - 0x80) * 256 + 7 * 32
-            self.assertEqual(bb[pb:pb + 16], cb[pc:pc + 16])
+            pb = lnl.pc(eb[411][0]) + (untouched - 0x80) * 256
+            pc = lnl.pc(ec[411][0]) + (untouched - 0x80) * 256
+            self.assertEqual(bb[pb : pb + 256], cb[pc : pc + 256])
+
+        # Full 14-map boundary MosaicTable preserved through Asar!
+        mos_r5 = lnl.pc(ec[3][0])
+        for mid, (mask, _note) in st.MOSAIC_STAGE_RULES.items():
+            self.assertEqual(cb[mos_r5 + mid] & mask, mask)
+            if mid < 0xA0:
+                self.assertEqual(cb[0x140200 + mid] & mask, mask)
 
 
 if __name__ == "__main__":

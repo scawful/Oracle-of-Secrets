@@ -94,13 +94,29 @@ GREEN_GRASS_TILES = frozenset({
     0x09B, 0x09C, 0x0A8, 0x0B0, 0x0D9, 0x0F1,
 })
 
-# Mosaic staging rules (from apply_lane_a_goron_biome_20261121.py)
+# Full Pass 3 Boundary Mosaic Segmentation (Graveyard/Church pattern — symmetric on parents & child quadrants!)
+# Valid bits (Overworld/ZSCustomOverworld.asm .MosaicTable): .... udlr (0x08=Up, 0x04=Down, 0x02=Left, 0x01=Right)
+# Note: LW Col 7 ($37/$3F) <-> SW Col 0 ($B0/$B8) already triggers unconditional cross-world mosaic in ASM.
 MOSAIC_STAGE_RULES: dict[int, tuple[int, str]] = {
-    0x35: (0x01, "East ($35 -> $36 Mt. Crenel canyon entry mosaic)"),
-    0x36: (0x02, "West ($36 -> $35 Mt. Crenel canyon entry mosaic)"),
-    0x3D: (0x01, "East ($3D -> $3E desert cliff seam mosaic)"),
-    0x3E: (0x02, "West ($3E -> $3D desert cliff seam mosaic)"),
+    0x2E: (0x04, "South ($2E -> $36 north Mt. Crenel biome mosaic)"),
+    0x2F: (0x04, "South ($2F -> $37 north Mt. Crenel biome mosaic)"),
+    0x35: (0x01, "East ($35 -> $36 Option D1 wooden bridge-out canyon mosaic)"),
+    0x36: (0x08 | 0x02, "North+West ($36 parent -> $2E/$2F & $35/$3D biome boundary mosaic)"),
+    0x37: (0x08, "North ($37 -> $2F north Mt. Crenel boundary mosaic parity)"),
+    0x3D: (0x01, "East ($3D -> $3E west desert cliff biome mosaic)"),
+    0x3E: (0x02, "West ($3E -> $3D west desert cliff biome mosaic parity)"),
+    0xA8: (0x04, "South ($A8 parent -> $B0/$B1 Deku Swamp to Caldera mosaic)"),
+    0xA9: (0x04, "South ($A9 -> $B1 Deku Swamp to Caldera mosaic parity)"),
+    0xB0: (0x08 | 0x01, "North+East ($B0 parent -> $A8/$A9 & $B2/$BA Caldera boundary mosaic)"),
+    0xB1: (0x08 | 0x01, "North+East ($B1 -> $A9 & $B2 Caldera boundary mosaic parity)"),
+    0xB2: (0x02, "West ($B2 -> $B1 Lyra Sea to Caldera mosaic)"),
+    0xB9: (0x01, "East ($B9 -> $BA Caldera to Gate 3 headland mosaic parity)"),
+    0xBA: (0x02, "West ($BA -> $B9 Gate 3 headland to Caldera mosaic)"),
 }
+
+# Protected legacy/Graveyard/TileType ranges (0 B diff guaranteed!)
+PC_TILETYPE_START = 0x071459
+PC_TILETYPE_END = 0x071659
 
 # Locked shared coordinates (synced on board #17)
 ROCK_MEAT_SPOTS_V1: list[dict[str, Any]] = [
@@ -842,6 +858,21 @@ def _build_b0_grid(
     return g, neighbor_cells
 
 
+def _build_35_bridge_lip_grid(ctx: cos.OverworldContext) -> list[list[int]]:
+    """Build Option D1 $35 east wooden bridge-out lip (ONLY 12 shared Slot-3 tiles: lx=29..31, ly=12..15).
+
+    Keeps $35's green Kalyxo palette (MainPal 0, AreaPal 0x08) and $47/$48 sheets 100% untouched!
+    Shared Slot-3 ($3D) tiles 0xA4B/0xA4A/0xA43 match $36 lx=0..1, ly=12..15 across the mid-bridge mosaic.
+    """
+    g35 = [row[:] for row in ctx.screen_grid(0x35)]
+    for lx in (29, 30, 31):
+        g35[12][lx] = 0xA4B  # North wooden bridge rail (ssww)
+        g35[13][lx] = 0xA4A  # Walkable wooden bridge deck (wwww)
+        g35[14][lx] = 0xA4A  # Walkable wooden bridge deck (wwww)
+        g35[15][lx] = 0xA43  # South wooden bridge rail (ssss)
+    return g35
+
+
 def _build_36_grid(ctx: cos.OverworldContext, variant: str) -> list[list[int]]:
     """Build redesigned 64x64 LW $36/$37/$3E/$3F grid."""
     base = _stitch_area(ctx, (0x36, 0x37, 0x3E, 0x3F))
@@ -853,11 +884,17 @@ def _build_36_grid(ctx: cos.OverworldContext, variant: str) -> list[list[int]]:
             if g[y][x] in GREEN_GRASS_TILES:
                 g[y][x] = 0x9C1
 
-    # Fix stray 2-tile rock/grass transition borders around the old NW grass shelf
-    # Keep $35 -> $36 road open at x=0, y=12..15 (pure walkable sandstone 0x9C1!)
-    for y in range(12, 16):
-        g[y][0] = 0x9C1
-        g[y][1] = 0x9C1
+    # Option D1 West Arrival Wooden Canyon Bridge (lx=0..2, ly=12..15) meeting $35's east bridge-out lip
+    # across the mid-bridge mosaic! Uses shared Slot-3 0xA4B/0xA4A/0xA43 + Mt. Crenel stone piers 0xBE1 at x=2.
+    for lx in (0, 1):
+        g[12][lx] = 0xA4B  # North wooden bridge rail (ssww)
+        g[13][lx] = 0xA4A  # Walkable wooden bridge deck (wwww)
+        g[14][lx] = 0xA4A  # Walkable wooden bridge deck (wwww)
+        g[15][lx] = 0xA43  # South wooden bridge rail (ssss)
+    g[12][2] = 0xBE1       # Mt. Crenel north sandstone bridgehead pier
+    g[13][2] = 0x9C1       # Walkable sandstone arrival landing
+    g[14][2] = 0x9C1       # Walkable sandstone arrival landing
+    g[15][2] = 0xBE1       # Mt. Crenel south sandstone bridgehead pier
     # Match $35 (31,16) 0x1C2 (wwss) with pure sandstone rock lip 0x3A6 (wwss) -> 0 seam errors!
     g[16][0] = 0x3A6
     # Fix $35 <-> $36 seam water corner at (0,3) (match $35 (31,3) 0x325 dddd with 0x2CE dsds)
@@ -1172,9 +1209,11 @@ def _apply_mt_crenel_art_sprgfx_and_reseal(
     rom_path: Path,
     maps: tuple[int, ...],
     spr_gfx_val: int,
-) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Pack Mt. Crenel 3BPP sheets ($31/$32/$3C/$96) into Bank $5C, write Tile16 defs,
-    apply 14-byte Row 7L polish on $B0-$B9, align sprGfx=0x19 p1/p2, and reseal OOSOW192 directory.
+) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]]]:
+    """Pack Mt. Crenel 3BPP sheets ($31/$32/$3C/$96) into Bank $5C, write 37 Tile16 defs,
+    install Private Unified Biome Palette (MainPal 8, AuxPal 32, AreaPal 0x03, CustomBG 0x194D +
+    SW $B0-$B9 entries[411] + Row 7L polish), arm ALL 14 boundary MosaicTable rules across BOTH
+    legacy 0x140200 and Rev 5 entries[3], align sprGfx=0x19 p1/p2, and reseal OOSOW192 directory.
     """
     rom = bytearray(rom_path.read_bytes())
     raw_dir = bytes(rom[lnl.DIRECTORY_PC : lnl.DIRECTORY_PC + lnl.DIRECTORY_SIZE])
@@ -1184,10 +1223,30 @@ def _apply_mt_crenel_art_sprgfx_and_reseal(
     capacity, tail_actor_bank, entries_map = lnl.read_native_directory(bytes(rom), experimental_page_tile16=True)
     _, nt = ctp._native_table_addresses(bytes(rom))
 
-    # 1. Pack Sheets $31/$32/$3C/$96 into ASM-unowned Bank $5C (0x2E4000..0x2E6FFF) + Tile16s + Row 7L polish
+    # 1. Pack Sheets $31/$32/$3C/$96 into ASM-unowned Bank $5C (0x2E4000..0x2E6FFF) + Tile16s + Unified Biome Palette
     art_log = mc_art.patch_mt_crenel_art(rom, entries_map=entries_map)
 
-    # 2. Align $B0/$B1/$B8/$B9 sprGfx = 0x19 (Sheet $8B Rock Sirloin!) across Phase 1 & Phase 2
+    # 2. Arm ALL 14 symmetric boundary MosaicTable rules in Rev 5 entries[3] (ALL maps) + legacy 0x140200 (< 0xA0)
+    rev5_mos_pc = nt["mosaic"]
+    mosaic_log: list[dict[str, Any]] = []
+    for mid, (mask, note) in sorted(MOSAIC_STAGE_RULES.items()):
+        r5_before = rom[rev5_mos_pc + mid]
+        r5_after = r5_before | mask
+        rom[rev5_mos_pc + mid] = r5_after
+        leg_before = rom[0x140200 + mid] if mid < 0xA0 else None
+        leg_after = (leg_before | mask) if leg_before is not None else None
+        if leg_after is not None:
+            rom[0x140200 + mid] = leg_after
+        mosaic_log.append({
+            "map": f"0x{mid:02X}",
+            "rev5_before": f"0x{r5_before:02X}",
+            "rev5_after": f"0x{r5_after:02X}",
+            "legacy_before": f"0x{leg_before:02X}" if leg_before is not None else "n/a",
+            "legacy_after": f"0x{leg_after:02X}" if leg_after is not None else "n/a",
+            "note": note,
+        })
+
+    # 3. Align $B0/$B1/$B8/$B9 sprGfx = 0x19 (Sheet $8B Rock Sirloin!) across Phase 1 & Phase 2
     before: dict[str, dict[str, str]] = {}
     for m in maps:
         p1_pc = nt["special_sprite_gfx_phase1"] + m
@@ -1213,7 +1272,7 @@ def _apply_mt_crenel_art_sprgfx_and_reseal(
     rom[lnl.DIRECTORY_PC : lnl.DIRECTORY_PC + lnl.DIRECTORY_SIZE] = new_dir
     lnl.read_native_directory(bytes(rom), experimental_page_tile16=True)
     rom_path.write_bytes(bytes(rom))
-    return art_log, before
+    return art_log, before, mosaic_log
 
 
 def verify_bfs_reachability(rom_bytes: bytes, variant: str) -> dict[str, Any]:
@@ -1315,6 +1374,36 @@ def verify_bfs_reachability(rom_bytes: bytes, variant: str) -> dict[str, Any]:
     )
     all_ok = all_ok and lava_shores_upgraded
 
+    # Verify Option D1 $35 <-> $36 wooden bridge-out lip continuity & $35 palette untouched!
+    g_35 = ctx.screen_grid(0x35)
+    bridge_35_ok = all(
+        g_35[12][lx] == 0xA4B and g_35[13][lx] == 0xA4A and g_35[14][lx] == 0xA4A and g_35[15][lx] == 0xA43
+        for lx in (29, 30, 31)
+    ) and all(
+        g_36[12][lx] == 0xA4B and g_36[13][lx] == 0xA4A and g_36[14][lx] == 0xA4A and g_36[15][lx] == 0xA43
+        for lx in (0, 1)
+    ) and g_36[12][2] == 0xBE1 and g_36[15][2] == 0xBE1
+    all_ok = all_ok and bridge_35_ok
+
+    # Verify Private Unified Mt. Crenel Biome Palette + Full Boundary Mosaic Segmentation!
+    _, nt = ctp._native_table_addresses(rom_bytes)
+    pal_36_ok = (
+        all(rom_bytes[sic.PC_ZS_MAIN_PAL_ARR + a] == mc_art.MT_CRENEL_MAIN_PAL_ID for a in mc_art.LW_MT_CRENEL_AREAS)
+        and all(rom_bytes[nt["main_palette"] + a] == mc_art.MT_CRENEL_MAIN_PAL_ID for a in mc_art.LW_MT_CRENEL_AREAS)
+        and all(rom_bytes[mc_art.PC_AREA_PAL_NEW + a] == mc_art.MT_CRENEL_AREA_PAL_ID for a in mc_art.LW_MT_CRENEL_AREAS)
+        and all(rom_bytes[nt["palette_set"] + a] == mc_art.MT_CRENEL_AREA_PAL_ID for a in mc_art.LW_MT_CRENEL_AREAS)
+        and rom_bytes[sic.PC_PAL_GROUP + mc_art.MT_CRENEL_AREA_PAL_ID * 4] == mc_art.MT_CRENEL_AUX1_PAL_ID
+        and rom_bytes[sic.PC_PAL_GROUP + mc_art.MT_CRENEL_AREA_PAL_ID * 4 + 1] == mc_art.MT_CRENEL_AUX2_PAL_ID
+        and rom_bytes[sic.PC_ZS_MAIN_PAL_ARR + 0x35] == 0x00
+        and rom_bytes[mc_art.PC_AREA_PAL_NEW + 0x35] == 0x08
+    )
+    mosaic_all_ok = all(
+        (rom_bytes[nt["mosaic"] + mid] & mask) == mask
+        and (mid >= 0xA0 or (rom_bytes[0x140200 + mid] & mask) == mask)
+        for mid, (mask, _note) in MOSAIC_STAGE_RULES.items()
+    )
+    all_ok = all_ok and pal_36_ok and mosaic_all_ok
+
     return {
         "all_passed": all_ok,
         "b0_reachable_tiles": len(vis_b0),
@@ -1322,6 +1411,9 @@ def verify_bfs_reachability(rom_bytes: bytes, variant: str) -> dict[str, Any]:
         "remaining_green_nw36": remaining_green,
         "remaining_wood_ladders": remaining_wood_ladders,
         "lava_shores_upgraded_row7l": lava_shores_upgraded,
+        "bridge_35_36_ok": bridge_35_ok,
+        "unified_biome_palette_ok": pal_36_ok,
+        "boundary_mosaic_all_ok": mosaic_all_ok,
         "b0_checks": b0_checks,
         "lw36_checks": lw_checks,
     }
@@ -1331,6 +1423,8 @@ def plan_edits(rom_bytes: bytes, variant: str, *, close_deku_seam: bool = False)
     ctx = cos.OverworldContext(rom_bytes)
     base_b0 = _stitch_area(ctx, (0xB0, 0xB1, 0xB8, 0xB9))
     new_b0, neighbor_sw = _build_b0_grid(ctx, variant)
+    base_35 = ctx.screen_grid(0x35)
+    new_35 = _build_35_bridge_lip_grid(ctx)
     base_36 = _stitch_area(ctx, (0x36, 0x37, 0x3E, 0x3F))
     new_36 = _build_36_grid(ctx, variant)
 
@@ -1358,6 +1452,12 @@ def plan_edits(rom_bytes: bytes, variant: str, *, close_deku_seam: bool = False)
             sw_diffs.append({"map": mid, "lx": lx, "ly": ly, "gx": lx, "gy": ly, "before": b, "after": a})
 
     lw_diffs: list[dict[str, Any]] = []
+    for ly in range(32):
+        for lx in range(32):
+            b = base_35[ly][lx]
+            a = new_35[ly][lx]
+            if b != a:
+                lw_diffs.append({"parent": 0x35, "gx": lx, "gy": ly, "before": b, "after": a})
     for gy in range(64):
         for gx in range(64):
             b = base_36[gy][gx]
@@ -1490,11 +1590,12 @@ def stage_rom(
                     pos += 2
             return pos - off + 1
 
-        # Build edited 64x64 LW grid and bin-pack its 8 quadrant 32x32 LZ2 planes cleanly inside
-        # official OOSOW192 atlas banks (eid=210..213): the 8 freed original slots of $36/$37/$3E/$3F
-        # PLUS Bank $4A trailing pad (0x257CB0..0x258000) & Bank $4B trailing pad (0x25FDC0..0x260000)!
+        # Build edited LW grids ($35 12-tile bridge lip + 64x64 $36/$37/$3E/$3F) and bin-pack all 10
+        # 32x32 LZ2 planes cleanly inside official OOSOW192 atlas banks (eid=210..213): the 10 freed
+        # original slots of $35/$36/$37/$3E/$3F PLUS Bank $4A/$4B trailing pads!
+        lw35_grid = _build_35_bridge_lip_grid(d_ctx)
         lw_grid = _build_36_grid(d_ctx, variant)
-        lw_maps = (0x36, 0x37, 0x3E, 0x3F)
+        lw_maps = (0x35, 0x36, 0x37, 0x3E, 0x3F)
         free_spans: list[list[int]] = []
         for m_id in lw_maps:
             for ptr_tbl_pc in (ctp.MAP32_PTR_HI_PC, ctp.MAP32_PTR_LO_PC):
@@ -1513,19 +1614,26 @@ def stage_rom(
             if all(b in (0x00, 0xFF) for b in donor_rom[pad_s:pad_e]):
                 merged_spans.append([pad_s, pad_e])
 
-        # Prepare all 8 compressed planes first, then pack largest-first (best-fit decreasing)
+        # Prepare all 10 compressed planes first, then pack largest-first (best-fit decreasing)
         planes_to_pack: list[tuple[int, int, bytes]] = []
-        for q_idx, m_id in enumerate(lw_maps):
-            ox, oy = (q_idx % 2) * 32, (q_idx // 2) * 32
+        lw_screen_grids: dict[int, list[list[int]]] = {
+            0x35: lw35_grid,
+            0x36: [lw_grid[y][0:32] for y in range(0, 32)],
+            0x37: [lw_grid[y][32:64] for y in range(0, 32)],
+            0x3E: [lw_grid[y][0:32] for y in range(32, 64)],
+            0x3F: [lw_grid[y][32:64] for y in range(32, 64)],
+        }
+        for m_id in lw_maps:
+            sg = lw_screen_grids[m_id]
             hi_bytes = bytearray(256)
             lo_bytes = bytearray(256)
             for idx in range(256):
-                tx0, ty0 = ox + (idx & 15) * 2, oy + (idx >> 4) * 2
+                tx0, ty0 = (idx & 15) * 2, (idx >> 4) * 2
                 quad = (
-                    lw_grid[ty0][tx0],
-                    lw_grid[ty0][tx0 + 1],
-                    lw_grid[ty0 + 1][tx0],
-                    lw_grid[ty0 + 1][tx0 + 1],
+                    sg[ty0][tx0],
+                    sg[ty0][tx0 + 1],
+                    sg[ty0 + 1][tx0],
+                    sg[ty0 + 1][tx0 + 1],
                 )
                 t32 = m32_lookup.get(quad)
                 if t32 is None:
@@ -1585,9 +1693,10 @@ def stage_rom(
         out_rom.write_bytes(bytes(donor_rom))
         donor_path.unlink(missing_ok=True)
 
-    # 3. Stage .MosaicTable rules ($35<->$36, $3D<->$3E) via z3ed overworld-set-mosaic
-    mosaic_log: list[dict[str, Any]] = []
-    for mid, (mask, note) in sorted(MOSAIC_STAGE_RULES.items()):
+    # 3. Stage < 0xA0 legacy .MosaicTable rules via z3ed overworld-set-mosaic (Step 6 also syncs ALL 14 into Rev 5 entries[3]!)
+    for mid, (mask, _note) in sorted(MOSAIC_STAGE_RULES.items()):
+        if mid >= 0xA0:
+            continue
         cur_val = out_rom.read_bytes()[0x140200 + mid]
         new_val = cur_val | mask
         if new_val != cur_val:
@@ -1603,7 +1712,6 @@ def stage_rom(
                 "--format=json",
             ])
             shutil.move(str(tmp_m), str(out_rom))
-        mosaic_log.append({"map": f"0x{mid:02X}", "before": f"0x{cur_val:02X}", "after": f"0x{new_val:02X}", "note": note})
 
     # 4. Reposition 5 Rock Meat (0x52) in $B0 Phase 1 AND mirror all 5 into Phase 2 (Night)
     spots = plan["rock_meat_spots"]
@@ -1647,11 +1755,12 @@ def stage_rom(
         ])
 
     # 6. Atomically pack Mt. Crenel 3BPP sheets ($31/$32/$3C/$96) into ASM-unowned Bank $5C
-    #    (0x2E4000..0x2E6FFF), write 37 Tile16 defs into PC_MAP16_EXPANDED, apply 14-byte
-    #    Row 7L volcanic polish on $B0-$B9 entries[411], align sprGfx=0x19 p1/p2, and reseal!
-    art_log, sprgfx_log = _apply_mt_crenel_art_sprgfx_and_reseal(out_rom, (0xB0, 0xB1, 0xB8, 0xB9), 0x19)
+    #    (0x2E4000..0x2E6FFF), write 37 Tile16 defs, install Private Unified Biome Palette
+    #    (MainPal 8, AuxPal 32, AreaPal 0x03, CustomBG 0x194D + $B0-$B9 entries[411] + Row 7L),
+    #    sync ALL 14 boundary MosaicTable entries into Rev 5 entries[3], align sprGfx=0x19, and reseal!
+    art_log, sprgfx_log, mosaic_log = _apply_mt_crenel_art_sprgfx_and_reseal(out_rom, (0xB0, 0xB1, 0xB8, 0xB9), 0x19)
 
-    # 7. Hard RETRO Change I protected-bank guards (0 B diff in Bank $62, Bank $63 & Bank $5C Deku tail!)
+    # 7. Hard RETRO Change I & zero-bleed protected-range guards (0 B diff in Bank $62, $63, $5C Deku tail, PC_TILETYPE & Graveyard!)
     final_bytes = out_rom.read_bytes()
     assert final_bytes[BANK_62_START_PC:BANK_62_END_PC] == rom_bytes[BANK_62_START_PC:BANK_62_END_PC], (
         "CRITICAL: ASM-owned Bank $62 bytes changed!"
@@ -1662,10 +1771,17 @@ def stage_rom(
     assert final_bytes[BANK_5C_DEKU_START_PC:BANK_5C_DEKU_END_PC] == rom_bytes[BANK_5C_DEKU_START_PC:BANK_5C_DEKU_END_PC], (
         "CRITICAL: Bank $5C high tail (0x2E7000..0x2E7FFF, @deku-village-npcs Sheet $2B) changed!"
     )
+    assert final_bytes[PC_TILETYPE_START:PC_TILETYPE_END] == rom_bytes[PC_TILETYPE_START:PC_TILETYPE_END], (
+        "CRITICAL: OverworldTileTypes table (0x071459..0x071659) mutated!"
+    )
+    # Graveyard MainPal 5 (0x0DE6C8 + 5*70), AuxPal 14 (0x0DE86C + 14*42), AreaPal 0x0C (0x075504 + 0x0C*4) untouched!
+    assert final_bytes[sic.PC_OW_MAIN_PAL + 5 * 70 : sic.PC_OW_MAIN_PAL + 6 * 70] == rom_bytes[sic.PC_OW_MAIN_PAL + 5 * 70 : sic.PC_OW_MAIN_PAL + 6 * 70]
+    assert final_bytes[sic.PC_OW_AUX_PAL + 14 * 42 : sic.PC_OW_AUX_PAL + 15 * 42] == rom_bytes[sic.PC_OW_AUX_PAL + 14 * 42 : sic.PC_OW_AUX_PAL + 15 * 42]
+    assert final_bytes[sic.PC_PAL_GROUP + 0x0C * 4 : sic.PC_PAL_GROUP + 0x0D * 4] == rom_bytes[sic.PC_PAL_GROUP + 0x0C * 4 : sic.PC_PAL_GROUP + 0x0D * 4]
 
     receipt: dict[str, Any] = {
         "variant": variant,
-        "pass": 2,
+        "pass": 3,
         "source_rom": str(source_rom),
         "in_sha256": in_sha,
         "staged_rom": str(out_rom),
@@ -1673,6 +1789,8 @@ def stage_rom(
         "bank62_untouched": True,
         "bank63_untouched": True,
         "bank5c_deku_tail_untouched": True,
+        "tiletypes_untouched": True,
+        "graveyard_palette_untouched": True,
         "mt_crenel_art_pack": art_log,
         "sw_tile_edits": plan["sw_tile_edits"],
         "lw_tile_edits": plan["lw_tile_edits"],
