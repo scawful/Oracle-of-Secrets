@@ -76,7 +76,11 @@ endif
   .has_ocarina
   ; Saves that got the Ocarina before Epona's Song existed learn it here.
   LDA.l SideQuestProg2 : AND.b #!SideQuest2_EponaSong : BNE .knows_epona
+if defined("OCARINA_SONGS_ENGINE_INCLUDED")
+    LDA.b #$06 : JSL Ocarina_GrantSong_Long
+else
     LDA.l SideQuestProg2 : ORA.b #!SideQuest2_EponaSong : STA.l SideQuestProg2
+endif
     LDA.b #$1B : STA.w $012D ; SFX1.$1B Epona's Song learned (SFX1 has no pan bits)
   .knows_epona
   ; D5 (Twinrova) permanently lifts the curse and opens Toto Ranch milk sales.
@@ -121,7 +125,11 @@ RanchGirl_TeachSong:
   LDA #$01 : STA $7EF34C ; Ocarina only (no songs yet)
   ; Epona's Song comes with the Ocarina (song 6; the item fanfare plays).
   ; UpdateFluteSong_Long then selects it as the only learned song.
+if defined("OCARINA_SONGS_ENGINE_INCLUDED")
+  LDA.b #$06 : JSL Ocarina_GrantSong_Long
+else
   LDA.l SideQuestProg2 : ORA.b #!SideQuest2_EponaSong : STA.l SideQuestProg2
+endif
   ; Beat 10: the Tail Pond objective starts at the Ocarina receipt.
   LDA.b #!MapIcon_TailPond : STA.l MapIcon
   STZ $030F              ; Clear active song selection

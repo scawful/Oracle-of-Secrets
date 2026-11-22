@@ -1761,6 +1761,9 @@ if defined("KORL_MOUNT_DEFINED")
   JSL KORL_FrameTick
 endif
   JSL GaroMask_FrameTick
+if defined("OCARINA_SONGS_ENGINE_INCLUDED")
+  JSL Ocarina_FrameTick_Long
+endif
 if !DISABLE_ITEMS == 0
   JSL GustJar_FrameTick
   JSL FeatherFlip_FrameTick

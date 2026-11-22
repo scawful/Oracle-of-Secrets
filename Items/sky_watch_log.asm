@@ -104,9 +104,14 @@ SkyWatchLog_GrantFromGarrisonOwl:
 {
   PHP
   SEP #$30
+if defined("OCARINA_SONGS_ENGINE_INCLUDED")
+  LDA.b #$03 : JSL Ocarina_SongLearned_Bank6A : BCC .no_song
+else
   LDA.l $7EF34C : CMP.b #$04 : BCC .no_song ; Flute ($7EF34C) >= 4 -> Song of Soaring owned
+endif
   LDA.l SkySoaringLearned : CMP.b #!SKY_SOARING_LEARNED : BEQ .learned
     LDA.b #!SKY_SOARING_LEARNED : STA.l SkySoaringLearned
+    LDA.b #$3E : STA.l $7E012E            ; centered Song of Soaring jingle on first Sky unlock
   .learned
   PLP
   SEC

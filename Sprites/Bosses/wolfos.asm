@@ -341,7 +341,11 @@ Sprite_Wolfos_CheckIfDefeated:
   ; without setting OOSPROG bit 5 or WolfMask; otherwise subdue for Song of Healing.
   LDA.w SprAction, X : CMP.b #!WolfosAct_Subdued : BCC + : RTS : +
     LDA.w SprHealth, X : CMP.b #!Wolfos_SubdueHP : BCC + : RTS : +
+if defined("OCARINA_SONGS_ENGINE_INCLUDED")
+      LDA.b #$01 : JSL Ocarina_SongLearned_Bank6A : BCS .can_subdue
+else
       LDA.l Flute : CMP.b #$02 : BCS .can_subdue
+endif
         JSR Wolfos_TriggerQuestFlee
         RTS
       .can_subdue
