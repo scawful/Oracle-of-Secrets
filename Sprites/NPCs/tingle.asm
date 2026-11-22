@@ -81,6 +81,7 @@
 Sprite_Tingle_Long:
 {
   PHB : PHK : PLB
+  LDA.b $1B : BNE .SpriteIsNotActive
   LDA.w WORLDFLAG : BEQ .light_world
     JSL GbcTingle_EnsureVram
     JSL GbcTingle_Draw
@@ -101,6 +102,11 @@ Sprite_Tingle_Long:
 Sprite_Tingle_Prep:
 {
   PHB : PHK : PLB
+  LDA.b $1B : BEQ .outdoors_prep
+    STZ.w SprState, X
+    PLB
+    RTL
+  .outdoors_prep
   ; Per-world OAM slot budget ($0E40,X, preserving top 3 flags $E0):
   ;   Light World = 2 tiles (+ shadow), Eon Abyss GBC Tingle = 5 tiles (+ shadow).
   LDA.w WORLDFLAG : BNE .dw_oam
