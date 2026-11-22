@@ -23,14 +23,21 @@ from d4_compiled_fight_check import Cpu, Fixture
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def assemble(folder, player_source):
+def assemble(folder, player_source, hooks_source=None):
     folder.mkdir()
     defs = '\n'.join(re.findall(r'(?m)^[A-Za-z_][\w]*\s*=\s*\$[\da-fA-F]+',
         (ROOT/'Core/symbols.asm').read_text() + (ROOT/'Core/sram.asm').read_text()))
     (folder/'player2.asm').write_text(player_source)
-    (folder/'player2_hooks.asm').write_bytes((ROOT/'Sprites/Players/player2_hooks.asm').read_bytes())
+    if hooks_source is None:
+        hooks_source = (ROOT/'Sprites/Players/player2_hooks.asm').read_text()
+        if 'P2_ReadLeadPad:' not in player_source:
+            # Historical suspension controls predate the lead-input hook.
+            hooks_source = re.sub(
+                r'(?ms)^; NMI_ReadJoypads:.*?(?=^; Sprite_Main:)', '', hooks_source)
+    (folder/'player2_hooks.asm').write_text(hooks_source)
     asm = folder/'fixture.asm'
-    asm.write_text('lorom\nInCutScene = $7EF303\n' + defs +
+    asm.write_text('lorom\nInCutScene = $7EF303\n!ENABLE_DEBUG_TOOLS = 0\n'
+                   'Tunic_GetWorn = $008000\n' + defs +
                    '\nincsrc "player2.asm"\n')
     image = folder/'fixture.sfc'
     image.write_bytes(b'\xff' * 0x200000)
@@ -46,6 +53,7 @@ class P2Fixture(Fixture):
     def __init__(self, lib, rom, labels):
         self.bus = self.idles = 0
         self.io = []; self.near = {}; self.handlers = {}
+        self.pads = {}
         super().__init__(lib, rom, labels)
         self.stubs = {}
         self.idle_cb = C.CFUNCTYPE(None, C.c_void_p, C.c_bool)(self.idle)
@@ -60,12 +68,14 @@ class P2Fixture(Fixture):
         self.stub_long(0x0683EA, lambda f:None)
         self.stub_long(0x0683E6, lambda f:setattr(f.cpu,'c',True))
         self.stub_long(0x068156, self.spawn)
+        self.stub_long(0x008000, lambda f:f.acc(0))
 
     def idle(self, *_): self.idles += 1
 
     def read(self, address):
         self.bus += 1
         if address in self.near: return 0x60
+        if address in self.pads: return self.pads[address]
         return super().read(address)
 
     def write(self, address, value):
@@ -114,6 +124,7 @@ def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--lakesnes',type=Path,required=True)
     ap.add_argument('--control-source',type=Path,required=True)
+    ap.add_argument('--control-hooks',type=Path)
     ap.add_argument('--output',type=Path,required=True)
     a=ap.parse_args(); cases=[]; control_failures=[]; control_details={}; timings={}
     candidate=(ROOT/'Sprites/Players/player2.asm').read_text()
@@ -121,7 +132,8 @@ def main():
         d=Path(tmp)
         lib=load_lakesnes_lib(lakesnes=a.lakesnes,cpu_cls=Cpu)
         for variant,source in [('control',a.control_source.read_text()),('candidate',candidate)]:
-            rom,labels=assemble(d/variant,source)
+            control_hooks = a.control_hooks.read_text() if a.control_hooks and variant=='control' else None
+            rom,labels=assemble(d/variant,source,control_hooks)
             def fresh():return P2Fixture(lib,rom,labels)
             def check(name,fn,regression=False):
                 f=fresh()
@@ -133,6 +145,57 @@ def main():
                         control_failures.append(name);control_details[name]=str(error) or 'Expected behavioral assertion failed'
                     else:raise
                 finally:f.close()
+            if variant=='candidate':
+                def controller_swap(f):
+                    # Physical pad 1 Right+B, pad 2 Left+L.
+                    f.pads.update({0x4218: 0, 0x4219: 0x81,
+                                   0x421A: 0x20, 0x421B: 0x02})
+                    f.run('P2_ReadLeadPad',long_return=True,db=0)
+                    assert (f.get(0),f.get(1))==(0,0x81)
+                    f.put(0xF0,0x81);f.put(0xF2,0)
+                    f.run('P2_ReadPad')
+                    f.run('P2_Update')
+                    assert f.get(0x7FF462)==1
+                    assert (f.get(0xFA),f.get(0xF8))==(0x20,0x02)
+                    assert (f.get(0x7FF403),f.get(0x7FF402))==(0,0x81)
+                    assert (f.get(0x22),f.get(0x7FF406))==(120,100)
+                    f.run('P2_ReadLeadPad',long_return=True,db=0)
+                    f.run('P2_ReadPad')
+                    assert (f.get(0),f.get(1))==(0x20,0x02)
+                    assert (f.get(0x7FF405),f.get(0x7FF404))==(0,0)
+                    f.pads[0x4218]=0x20
+                    f.run('P2_ReadPad')
+                    f.run('P2_Update')
+                    assert f.get(0x7FF462)==0
+                    assert all(f.get(addr)==0 for addr in (0xF1,0xF3,0xF5,0xF7))
+                check('partner-L-swaps-ports-without-false-edges',controller_swap)
+                def no_swap_cutscene(f):
+                    f.pads.update({0x421A:0x20,0x421B:0})
+                    f.put(0x7EF303,1)
+                    f.run('P2_ReadPad')
+                    assert f.get(0x7FF405)==0
+                    f.put(0x7EF303,0)
+                    f.run('P2_ReadPad')
+                    assert f.get(0x7FF405)==0 and f.get(0x7FF462)==0
+                check('partner-L-held-through-cutscene',no_swap_cutscene)
+                def leave_swapped(f):
+                    f.put(0x7FF462,1)
+                    f.put(0x7FF402,0x30);f.put(0x7FF404,0x10)
+                    f.run('P2_Update')
+                    assert f.get(0x7FF462)==0 and f.get(0x7FF400)==0
+                    assert f.get(0xF8)==0x30
+                check('partner-leave-restores-lead-port-1',leave_swapped)
+                def precision_walk(f):
+                    f.put(0x7FF403,0x10)
+                    f.put(0x7FF402,0x05)
+                    f.put(0x7FF40A,0x80);f.put(0x7FF40B,0x80)
+                    f.run('P2_Move')
+                    assert (f.get(0x7FF406),f.get(0x7FF408))==(101,101)
+                    assert (f.get(0x7FF40A),f.get(0x7FF40B))==(0x80,0x80)
+                    f.put(0x7FF403,0)
+                    f.run('P2_Move')
+                    assert (f.get(0x7FF406),f.get(0x7FF408))==(103,103)
+                check('partner-R-precision-walk-both-axes',precision_walk)
             def busy(f,kind):
                 if kind=='bird':f.put(0xC4A+4,0x27)
                 elif kind in ('hook','receipt'):f.put(0xC4A+4,0x1F if kind=='hook' else 0x22)

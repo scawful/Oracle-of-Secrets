@@ -7,6 +7,11 @@
 
 pushpc
 
+; NMI_ReadJoypads: select the lead pad before the original held/edge filters.
+org $0083D4 ; @hook module=Sprites name=P2_ReadLeadPad kind=jsl target=P2_ReadLeadPad protected_size=10
+  JSL P2_ReadLeadPad : NOP #6
+assert pc() == $0083DE
+
 ; Sprite_Main: JSL Follower_Main -> P2_Tick (tail-jumps to Follower_Main)
 org $068365 ; @hook module=Sprites name=P2_Tick kind=jsl target=P2_Tick
   JSL P2_Tick

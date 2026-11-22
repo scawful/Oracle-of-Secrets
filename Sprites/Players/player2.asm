@@ -9,7 +9,8 @@
 ;
 ; Pad 2: D-pad walk, B sword (punch without one), A lift / throw (bushes,
 ;        pots, rocks, signs), Start pause, Select regroup (warp next to
-;        Link), Select+Start leave. Touching drops collects them for the team.
+;        Link), L trade controller roles, R precision walk, Select+Start leave. Touching drops
+;        collects them for the team. The lead's L remains available to Farore.
 ;
 ; Flag: always enabled (native-2p-poc, shipped default-on).
 ; Design, budgets and known conflicts:
@@ -17,13 +18,13 @@
 ; =========================================================
 
 ; ---------------------------------------------------------
-; WRAM ($7FF400-$7FF461, $7FF500-$7FF5FF). $7FF180-$7FF7FF is free except $7FF300-$7FF331.
+; WRAM ($7FF400-$7FF462, $7FF500-$7FF5FF).
 
 P2_Magic       = $7FF400 ; word, !P2_MAGIC while joined
-P2_PadHi       = $7FF402 ; pad 2 held: BYSTudlr ($421B)
-P2_PadLo       = $7FF403 ; pad 2 held: AXLR---- ($421A)
-P2_NewHi       = $7FF404 ; pad 2 new presses: BYSTudlr
-P2_NewLo       = $7FF405 ; pad 2 new presses: AXLR----
+P2_PadHi       = $7FF402 ; partner held: BYSTudlr
+P2_PadLo       = $7FF403 ; partner held: AXLR----
+P2_NewHi       = $7FF404 ; partner new presses: BYSTudlr
+P2_NewLo       = $7FF405 ; partner new presses: AXLR----
 P2_X           = $7FF406 ; word, world X (same space as $22)
 P2_Y           = $7FF408 ; word, world Y (same space as $20)
 P2_SubX        = $7FF40A ; subpixel accumulators
@@ -69,6 +70,7 @@ P2_SaveY       = $7FF45C ; word, Link's $20 while vanilla lift code runs for P2
 P2_SaveX       = $7FF45E ; word, Link's $22
 P2_Save2F      = $7FF460 ; Link's $2F
 P2_CarryKind   = $7FF461 ; thrown-object kind + 1 P2 carries (0 = none); survives room loads
+P2_LeadPort2   = $7FF462 ; 1 while physical pad 2 controls the lead
 P2_GfxBuf      = $7FF500 ; 256 bytes: head top, head bottom, body top, body bottom
 
 !P2_MAGIC     = $2B7C   ; random power-on WRAM counts as "not joined"
@@ -174,6 +176,7 @@ endif
 .join_edge_pop:
   PLA
 .join_edge:
+  LDA.b #$00 : STA.l P2_LeadPort2
   PLA
   PLP
 .joined:
@@ -201,26 +204,65 @@ endif
 }
 
 ; =========================================================
-; Pad 2 goes to private WRAM, never to the vanilla $F1/$F3/$F5/$F7 slots:
+; The partner goes to private WRAM, never to the vanilla $F1/$F3/$F5/$F7 slots:
 ; vanilla reads $F5 bit 7 (pad-2 B) at $07810C/$0783A4 to toggle P1 no-clip.
 
 P2_ReadPad:
 {
   ; Read the auto-joypad latches once (no $004212 VBlank spin-wait in Sprite_Main).
-  LDA.l $00421B : PHA
+  LDA.l P2_LeadPort2 : BEQ .port2_hi
+  LDA.l $004219 : BRA .read_hi
+.port2_hi
+  LDA.l $00421B
+.read_hi
+  PHA
   EOR.l P2_PadHi : AND $01,S : STA.l P2_NewHi
   PLA : STA.l P2_PadHi
 
-  LDA.l $00421A : PHA
+  LDA.l P2_LeadPort2 : BEQ .port2_lo
+  LDA.l $004218 : BRA .read_lo
+.port2_lo
+  LDA.l $00421A
+.read_lo
+  PHA
   EOR.l P2_PadLo : AND $01,S : STA.l P2_NewLo
   PLA : STA.l P2_PadLo
 
   ; Cutscenes ignore pad 2, like the P1 clamp in Core/patches.asm.
   LDA.l InCutScene : BEQ .done
     LDA.b #$00
-    STA.l P2_PadHi : STA.l P2_PadLo
+    STA.l P2_PadHi
+    ; Retain the low-byte history so holding L through a cutscene cannot swap
+    ; as soon as control returns.
     STA.l P2_NewHi : STA.l P2_NewLo
   .done
+  RTS
+}
+
+; NMI_ReadJoypads has M=8 and DP=$0000. Supply the lead latch in $00/$01
+; for vanilla's existing held and rising-edge filters. Do not touch X/Y/DBR.
+P2_ReadLeadPad:
+{
+  LDA.l P2_LeadPort2 : BEQ .port1
+  JSR P2_IsJoined : BCC .port1
+    LDA.l $00421A : STA.b $00
+    LDA.l $00421B : STA.b $01
+    RTL
+.port1
+  LDA.w $4218 : STA.b $00
+  LDA.w $4219 : STA.b $01
+  RTL
+}
+
+; Swap ownership without moving either actor. Sprite_Main runs while $12
+; is set, so NMI cannot sample between these writes and the next frame.
+P2_TradeControllers:
+{
+  LDA.l P2_PadLo : STA.b $FA
+  LDA.l P2_PadHi : STA.b $F8
+  LDA.b $F2 : STA.l P2_PadLo
+  LDA.b $F0 : STA.l P2_PadHi
+  LDA.l P2_LeadPort2 : EOR.b #$01 : STA.l P2_LeadPort2
   RTS
 }
 
@@ -267,6 +309,7 @@ P2_Update:
       LDA.w #!P2_MAGIC : STA.l P2_Magic
       SEP #$20
       LDA.b #$00 : STA.l P2_Flags
+      STA.l P2_LeadPort2
       STA.l P2_Held : STA.l P2_LiftTimer : STA.l P2_ThrowTimer : STA.l P2_CarryKind
       JSR P2_Spawn
       LDA.b #!P2_SFX_JOIN : STA.w $012F
@@ -299,6 +342,11 @@ P2_Update:
     RTS
   .no_pause
 
+  ; Partner L only. The lead's own L remains the Link/Farore control.
+  LDA.l P2_NewLo : AND.b #$20 : BEQ .no_trade
+    JMP P2_TradeControllers
+  .no_trade
+
   LDA.l P2_NewHi : AND.b #$20 : BEQ .no_regroup ; Select alone: regroup
     JSR P2_Spawn
     LDA.b #!P2_SFX_JOIN : STA.w $012F
@@ -322,6 +370,11 @@ P2_Update:
 P2_Leave:
 {
   JSR P2_Drop
+  LDA.l P2_LeadPort2 : BEQ .default_lead
+    ; The partner is on pad 1. Leaving must restore it without an extra
+    ; Start/Select edge on the lead.
+    JSR P2_TradeControllers
+  .default_lead
   LDA.b #$00
   STA.l P2_Magic : STA.l P2_Magic+1
   STA.l P2_Flags
@@ -518,7 +571,12 @@ P2_Move:
   JSR P2_ChooseDir
 
   LDA.b $0C : AND.b #$03 : BEQ .vertical
+    LDA.l P2_PadLo : AND.b #$10 : BNE .h_precise
     LDA.l P2_SubX : CLC : ADC.b #$80 : STA.l P2_SubX
+    BRA .h_steps
+    .h_precise
+    CLC
+    .h_steps
     LDA.b #$00 : ADC.b #$01 : STA.b $0D        ; 1 px, 2 on carry
     LDA.b #$03 : STA.l P2_MoveDir              ; right
     REP #$20
@@ -545,7 +603,12 @@ P2_Move:
 
   .vertical
   LDA.b $0C : AND.b #$0C : BEQ .animate
+    LDA.l P2_PadLo : AND.b #$10 : BNE .v_precise
     LDA.l P2_SubY : CLC : ADC.b #$80 : STA.l P2_SubY
+    BRA .v_steps
+    .v_precise
+    CLC
+    .v_steps
     LDA.b #$00 : ADC.b #$01 : STA.b $0D
     LDA.b #$01 : STA.l P2_MoveDir              ; down
     REP #$20
