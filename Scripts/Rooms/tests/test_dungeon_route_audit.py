@@ -6,7 +6,8 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from dungeon_route_audit import (
-    UW_VECTORS, check_door_access, check_pit_mask, check_rim, check_route, explore,
+    UW_VECTORS, check_door_access, check_pit_mask, check_rim, check_route,
+    check_walk_surface, explore,
     interaction_approaches, pathfind, rim_cells,
     room_interactions, tile_behaviors,
 )
@@ -89,6 +90,20 @@ class RouteAuditTest(unittest.TestCase):
         self.assertEqual(check_pit_mask(check, upper, kinds, complete, {(1, 1), (2, 1)})["bed_gap_tile8"],
                          [(3, 1)])
         self.assertEqual(check_pit_mask(check, upper, kinds, complete, complete)["status"], "passed")
+
+    def test_walk_surface_checks_final_lower_owner_only_on_exposed_floor(self):
+        upper = bytearray(pathfind.LAYER_SIZE)
+        lower = bytearray(pathfind.LAYER_SIZE)
+        upper[65:68] = bytes([0x20] * 3)
+        lower[67] = 0x01
+        kinds = {0: "floor", 0x01: "wall", 0x20: "pit"}
+        check = {"bounds_tile8": [1, 1, 5, 2], "walk_surface_ids": ["0xE1"]}
+        owners = {(1, 1, 1): 0xE1, (1, 2, 1): 0xE0, (1, 3, 1): 0xE0,
+                  (0, 2, 1): 0xE1}
+        result = check_walk_surface(check, upper, lower, kinds, owners)
+        self.assertEqual(result["walk_surface_cells"], 2)
+        self.assertEqual(result["walk_surface_gap_tile8"], [(2, 1)])
+        self.assertEqual(result["walk_surface_gap_owners"], [0xE0])
 
     def test_rim_detects_missing_turn_and_honors_stair_port(self):
         vertices = [[3, 3], [5, 3], [5, 5], [3, 5]]

@@ -327,7 +327,18 @@ def check_pit_mask(check, upper, kinds, painted, bed=()):
             "status": "passed" if required and not (missing or overdraw or bed_gaps) else "finding"}
 
 
-def inspect_pit_masks(z3ed, rom, room, checks, upper, kinds, project_context=None):
+def check_walk_surface(check, upper, lower, kinds, owners):
+    """Test the last drawn material on lower walkable cells exposed by the pit."""
+    material_ids = {int(value, 0) for value in check["walk_surface_ids"]}
+    cells = {(x, y) for x, y in rectangle_cells(check["bounds_tile8"])
+             if kinds[upper[y * GRID + x]] == "pit"
+             and kinds[lower[y * GRID + x]] == "floor"}
+    missing = sorted(point for point in cells if owners.get((1, *point)) not in material_ids)
+    return dict(walk_surface_cells=len(cells), walk_surface_gap_tile8=missing,
+                walk_surface_gap_owners=[owners.get((1, *point)) for point in missing])
+
+
+def inspect_pit_masks(z3ed, rom, room, checks, upper, lower, kinds, project_context=None):
     """Read floor-mask paint events from a fresh room-bound renderer trace."""
     with TemporaryDirectory(prefix="oos-pit-mask-") as directory:
         path = Path(directory) / "paint.json"
@@ -341,7 +352,7 @@ def inspect_pit_masks(z3ed, rom, room, checks, upper, kinds, project_context=Non
                for tile in obj["tiles"] if tile["layer"] == 0}
     results = []
     owners = {key: obj["object_id_dec"] for key, (obj, _) in final_writes(objects).items()} if any(
-        check.get("rim_loop_tile8") for check in checks) else {}
+        check.get("rim_loop_tile8") or check.get("walk_surface_ids") for check in checks) else {}
     for check in checks:
         bed_ids = {int(value, 0) for value in check.get("bed_object_ids", [])}
         bed = {(tile["x_tile"], tile["y_tile"]) for obj in objects.values()
@@ -351,6 +362,10 @@ def inspect_pit_masks(z3ed, rom, room, checks, upper, kinds, project_context=Non
         if check.get("rim_loop_tile8"):
             result.update(check_rim(check, owners))
             if result["rim_gap_tile8"]:
+                result["status"] = "finding"
+        if check.get("walk_surface_ids"):
+            result.update(check_walk_surface(check, upper, lower, kinds, owners))
+            if not result["walk_surface_cells"] or result["walk_surface_gap_tile8"]:
                 result["status"] = "finding"
         results.append(result)
     return results
@@ -387,8 +402,8 @@ def audit(rom, room, z3ed, intent, attributes, project_context=None):
                    for check in intent.get("door_access", [])]
     pit_masks = []
     if intent.get("pit_masks"):
-        pit_masks = inspect_pit_masks(z3ed, rom, room, intent["pit_masks"], attrs["upper"], kinds,
-                                      project_context)
+        pit_masks = inspect_pit_masks(z3ed, rom, room, intent["pit_masks"], attrs["upper"], attrs["lower"],
+                                      kinds, project_context)
     if rom.read_bytes() != raw_rom:
         raise ValueError("ROM changed during inspection. Retry against a stable copy")
     return {

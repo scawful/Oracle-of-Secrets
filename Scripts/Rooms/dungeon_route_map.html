@@ -72,7 +72,8 @@ const finding = new Set(["unexpected_walk_access", "no_walk_route", "unresolved_
 const masks = audit.pit_masks || [];
 const doorAccess = audit.door_access || [];
 const maskMarkers = {missing: ["#fe7770", "missing pit mask"], overdraw: ["#f2bb6b", "unexpected pit mask overdraw"],
-  bed_gap: ["#9d8efa", "missing lower bed"], rim_gap: ["#ffd060", "open or overwritten rim"]};
+  bed_gap: ["#9d8efa", "missing lower bed"], rim_gap: ["#ffd060", "open or overwritten rim"],
+  walk_surface_gap: ["#ef92db", "missing lower walking surface"]};
 let selectedInteraction = null;
 const roomId = audit.room.replace("0x", "$");
 element("heading").textContent = audit.room_name.includes(roomId) ? audit.room_name :
@@ -97,7 +98,9 @@ for (const mask of masks) {
   item.className = mask.status === "passed" ? "" : "finding";
   const bed = mask.bed_object_ids?.length ? ` · ${mask.bed_gap_tile8.length} lower bed gaps` : "";
   const rim = mask.rim_cells ? ` · ${mask.rim_cells - mask.rim_gap_tile8.length}/${mask.rim_cells} rim cells joined` : "";
-  item.textContent = `${mask.name} · ${mask.required_cells - mask.missing_tile8.length}/${mask.required_cells} pit cells masked · ${mask.overdraw_tile8.length} unexpected overdraw${bed}${rim}`;
+  const paving = mask.walk_surface_ids?.length ?
+    ` · ${mask.walk_surface_cells - mask.walk_surface_gap_tile8.length}/${mask.walk_surface_cells} lower walk tiles surfaced` : "";
+  item.textContent = `${mask.name} · ${mask.required_cells - mask.missing_tile8.length}/${mask.required_cells} pit cells masked · ${mask.overdraw_tile8.length} unexpected overdraw${bed}${rim}${paving}`;
   element("mask-results").append(item);
 }
 for (const [kind, [color, label]] of Object.entries(maskMarkers)) {
@@ -136,12 +139,12 @@ function draw() {
     }
     ctx.fillRect((index % 64) * 8, Math.floor(index / 64) * 8, 8, 8);
   }
-  if (plane.value === "upper") {
-    for (const mask of masks) {
-      for (const [kind, [color]] of Object.entries(maskMarkers)) {
-        ctx.fillStyle = color;
-        for (const [x, y] of mask[`${kind}_tile8`] || []) ctx.fillRect(x * 8, y * 8, 8, 8);
-      }
+  for (const mask of masks) {
+    for (const [kind, [color]] of Object.entries(maskMarkers)) {
+      const markerPlane = kind === "walk_surface_gap" ? "lower" : "upper";
+      if (markerPlane !== plane.value) continue;
+      ctx.fillStyle = color;
+      for (const [x, y] of mask[`${kind}_tile8`] || []) ctx.fillRect(x * 8, y * 8, 8, 8);
     }
   }
   for (const door of doorAccess) {
