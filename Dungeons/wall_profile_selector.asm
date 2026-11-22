@@ -82,7 +82,7 @@ WallSel_Common:
 {
   AND.w #$00FF : CMP.w #$00FF : BEQ .fallback
   ASL : PHA                      ; [class*2]
-  LDA.b $A0 : CMP.w #$0128 : BCS .fallback_pop
+  LDA.b $A0 : CMP.w #$0140 : BCS .fallback_pop
   TAX
   LDA.l WallSel_RoomProfile,X : AND.w #$00FF : BNE .have_profile
   ; Shared LW/Abyss rooms stay 0 in WallSel_RoomProfile (preserving vanilla LW
@@ -267,7 +267,7 @@ WallSel_HeaderGfx:
   INY : LDA.b [$0D],Y : STA.l $7E0AA2
   PHX : PHP
   REP #$30
-  LDA.b $A0 : CMP.w #$0128 : BCS .done
+  LDA.b $A0 : CMP.w #$0140 : BCS .done
   TAX
   LDA.l WallSel_RoomProfile,X : AND.w #$00FF : BEQ .done
   CMP.w #!WALLSEL_PROFILE_COUNT+1 : BCS .done

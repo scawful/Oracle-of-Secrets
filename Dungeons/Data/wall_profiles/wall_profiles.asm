@@ -75,7 +75,8 @@ WallSel_RoomProfile:
   db $00, $00, $00, $00, $06, $06, $04, $00, $00, $00, $00, $00, $00, $00, $00, $00
   db $06, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $0A, $00, $00, $00, $00
   db $06, $00, $04, $00, $00, $00, $05, $04, $00, $00, $00, $00, $06, $00, $00, $00
-  db $00, $00, $00, $04, $00, $04, $00, $00
+  db $00, $00, $00, $04, $00, $04, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
 ; Abyss-only ($7EF3CA == $40) shared-room bindings: (dw room, db profile), $FFFF end.
 ; Kept outside WallSel_RoomProfile so WSR1/Yaze keeps shared LW rooms vanilla.
 !WALLSEL_ABYSS_SHARED_COUNT = 7
@@ -613,7 +614,7 @@ WallSel_KitHighPalette:  ; 64 bytes per kit; slot-6 tile index, 0=low/1=high
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
 WallSel_RenderMetadata:  ; compiled read-only view of the SAME selector tables
   db "WSR1"
-  dw $0128
+  dw $0140
   db 42, 10, $17, 5
   dl WallSel_RoomProfile
   dl WallSel_Sub1Class
@@ -977,11 +978,12 @@ WallSel_RoomSyncStyle:
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $85, $00, $00, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-  db $00, $00, $00, $00, $00, $00, $00, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
 ; Entry/exit M=8 X=8 -> A = sync style for room $A0.
 WallSel_GetSyncStyle:
   PHP : REP #$30
-  LDA.l $7E00A0 : CMP.w #$0128 : BCS .none
+  LDA.l $7E00A0 : CMP.w #$0140 : BCS .none
   TAX
   SEP #$20
   LDA.l WallSel_RoomSyncStyle,X

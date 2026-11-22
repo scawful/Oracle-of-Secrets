@@ -47,7 +47,7 @@ SUB1 = [0x061, 0x062, 0x001, 0x002, 0x063, 0x064, 0x003, 0x004,
 SUB2 = list(range(0x100, 0x110))
 DIAG = list(range(0x009, 0x015))  # 5-word diagonal columns, appended last
 CLASSES = SUB1 + SUB2 + DIAG  # class index = position (0..41)
-ROOM_COUNT = 0x128
+ROOM_COUNT = 0x140
 OBJ_TABLE_PC = 0x1B52  # PC of $00:9B52 (RoomDrawObjectData) in a headerless LoROM
 
 MAIN_GROUPS = 0x00E073     # 8 sheets per main blockset ($0AA1)
@@ -925,7 +925,7 @@ def render() -> str:
     E("; Entry/exit M=8 X=8 -> A = sync style for room $A0.")
     E("WallSel_GetSyncStyle:")
     E("  PHP : REP #$30")
-    E("  LDA.l $7E00A0 : CMP.w #$0128 : BCS .none")
+    E("  LDA.l $7E00A0 : CMP.w #$0140 : BCS .none")
     E("  TAX")
     E("  SEP #$20")
     E("  LDA.l WallSel_RoomSyncStyle,X")
@@ -1215,6 +1215,8 @@ def verify_palette_ownership(data: bytes) -> dict:
     for room in range(ROOM_COUNT):
         pointer = rom_word(data, headers + room * 2)
         if pointer < 0x8000:
+            if room >= 0x128 and pointer == 0x0000:
+                continue
             raise ValueError(f"room ${room:03X} header is not mapped ROM")
         header = snes_pc(0x220000 | pointer)
         if header + 3 > len(data):
