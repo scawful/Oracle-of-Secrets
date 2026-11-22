@@ -325,7 +325,7 @@ def check_route(check, grids, areas, preview_incomplete=False):
 def rectangle_cells(rect):
     if (len(rect) != 4 or any(type(v) is not int for v in rect)
             or not (0 <= rect[0] < rect[2] <= GRID and 0 <= rect[1] < rect[3] <= GRID)):
-        raise ValueError("Pit mask bounds must be [left, top, right, bottom] in Tile8, with exclusive ends")
+        raise ValueError("Bounds must be [left, top, right, bottom] in Tile8, with exclusive ends")
     left, top, right, bottom = rect
     return {(x, y) for y in range(top, bottom) for x in range(left, right)}
 
@@ -605,6 +605,36 @@ def check_pit_mask(check, upper, kinds, painted, bed=()):
             "missing_tile8": sorted(missing), "overdraw_tile8": sorted(overdraw),
             "bed_gap_tile8": sorted(bed_gaps),
             "status": "passed" if required and not (missing or overdraw or bed_gaps) else "finding"}
+
+
+def check_terrain_region(check, attrs, kinds, owners):
+    """Check a declared surface or hazard independently of a pit reveal mask."""
+    expected = check["kind"]
+    if expected not in ("floor", "pit", "solid"):
+        raise ValueError("Terrain region kind must be floor, pit, or solid")
+    cells = sorted(rectangle_cells(check["bounds_tile8"]))
+    attributes = attrs[check["layer"]]
+    collision = []
+    for x, y in cells:
+        attribute = attributes[y * GRID + x]
+        if kinds[attribute] != expected:
+            collision.append({"tile8": [x, y], "attribute": attribute, "kind": kinds[attribute]})
+
+    draw = []
+    if "paint" in check:
+        paint = check["paint"]
+        background = {"BG1": 0, "BG2": 1}[paint["background"]]
+        allowed = {int(oid, 0) for oid in paint["object_ids"]}
+        if not allowed:
+            raise ValueError("Terrain region paint requires at least one object ID")
+        for x, y in cells:
+            owner = owners.get((background, x, y))
+            visible = owner[0]["object_id_dec"] if owner else None
+            if visible not in allowed:
+                draw.append({"tile8": [x, y], "object_id": visible})
+
+    return {**check, "cell_count": len(cells), "collision_mismatches": collision,
+            "paint_mismatches": draw, "status": "finding" if collision or draw else "passed"}
 
 
 def check_walk_surface(check, upper, lower, kinds, owners):
@@ -926,8 +956,11 @@ def report_has_findings(report):
                       "unverified_no_path"}
     if any(r["status"] in route_findings for r in report["routes"]):
         return True
-    if any(r["status"] == "finding"
-           for r in report["pit_masks"] + report["door_access"] + report["wall_contacts"]):
+    if any(
+        row["status"] == "finding"
+        for key in ("pit_masks", "door_access", "wall_contacts", "terrain_regions")
+        for row in report.get(key, [])
+    ):
         return True
     construction = report.get("construction")
     if construction:
@@ -1053,8 +1086,14 @@ def audit(rom, room, z3ed, intent, attributes, project_context=None,
     wall_contacts = [check_wall_contact(check, attrs, kinds) for check in intent.get("wall_contacts", [])]
     pit_masks = []
     construction = {}
-    if intent.get("pit_masks") or check_construction:
+    terrain_checks = intent.get("terrain_regions", [])
+    needs_terrain_paint = any("paint" in check for check in terrain_checks)
+    terrain_owners = {}
+    if intent.get("pit_masks") or check_construction or needs_terrain_paint:
         objects, trace_sha = room_paint(z3ed, rom, room, project_context)
+    if needs_terrain_paint:
+        terrain_owners = final_writes(objects)
+    terrain_regions = [check_terrain_region(check, attrs, kinds, terrain_owners) for check in terrain_checks]
     if intent.get("pit_masks"):
         pit_masks = inspect_pit_masks(objects, trace_sha, intent["pit_masks"],
                                       attrs["upper"], attrs["lower"], kinds)
@@ -1092,6 +1131,7 @@ def audit(rom, room, z3ed, intent, attributes, project_context=None,
                    for layer in LAYERS},
         "tile_kinds": kinds, "interactions": interactions, "routes": checks,
         "pit_masks": pit_masks, "door_access": door_access, "wall_contacts": wall_contacts,
+        "terrain_regions": terrain_regions,
         **construction,
         "limits": limits,
     }
@@ -1122,7 +1162,8 @@ def main(argv=None):
     parser.add_argument("--html", type=Path, help="Write a standalone interactive map (or batch index)")
     parser.add_argument("--out-dir", type=Path, help="Batch output directory for summary.json and per-room reports")
     parser.add_argument("--emit-html", action="store_true", help="In batch mode with --out-dir, write per-room HTML maps and index.html")
-    parser.add_argument("--fail-on-findings", action="store_true", help="Exit 1 on an unexpected or unresolved route or baseline blocker")
+    parser.add_argument("--fail-on-findings", action="store_true",
+                        help="Exit 1 on a route, terrain, or construction finding")
     args = parser.parse_args(argv)
     try:
         inputs = [path.resolve() for path in (args.rom, args.compiled_rom, args.intent, args.attributes, args.project_context) if path]

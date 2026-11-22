@@ -133,3 +133,27 @@ a perimeter conversion. In `wall_joins`, name each piece by `object_id`,
 tiles with the intended final object owner on each side. Duplicate pieces,
 one-point touches, and another object's paint over the connection fail the join.
 Specify intended corner IDs and orientations from a rendered donor.
+
+For a layered room, use `terrain_regions` to declare the lower walking floor
+and the actual hazard independently of the upper reveal mask. For example,
+both of these checks refer to the lower gameplay plane. The optional
+`paint.background` separately selects the hardware background to trace.
+
+```json
+{
+  "terrain_regions": [
+    {"name": "Work floor", "layer": "lower", "kind": "floor",
+     "bounds_tile8": [24, 24, 36, 34],
+     "paint": {"background": "BG2", "object_ids": ["0xE1"]}},
+    {"name": "Shaft", "layer": "lower", "kind": "pit",
+     "bounds_tile8": [36, 42, 40, 55],
+     "paint": {"background": "BG2", "object_ids": ["0xC2"]}}
+  ]
+}
+```
+
+The audit checks every Tile8 cell inside each half-open rectangle. It reports
+collision and final object paint mismatches independently and fails
+`--fail-on-findings` on either. Use native `--attributes` when collision
+changes in play. Review the complete workroom outline and rail or stair
+overlaps in the selected graphics and a native frame.

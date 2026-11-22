@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import dungeon_route_audit
 from dungeon_route_audit import (
     UW_VECTORS, audit, check_door_access, check_pit_mask, check_rim, check_route,
-    check_walk_surface, check_wall_contact, check_wall_join, door_faces, explore,
+    check_terrain_region, check_walk_surface, check_wall_contact, check_wall_join, door_faces, explore,
     inspect_construction, inspect_tile_dispatch, interaction_approaches,
     main as route_main, oriented_rim_corners, pathfind, resolve_dungeon_rooms,
     rim_cells, room_interactions, tile_behaviors,
@@ -88,6 +88,32 @@ class RouteAuditTest(unittest.TestCase):
         self.assertEqual(stair["action"], "Change floor")
         areas = {"upper": [1] * pathfind.LAYER_SIZE, "lower": [2] * pathfind.LAYER_SIZE}
         self.assertEqual(interaction_approaches(stair, areas), {"upper": [1], "lower": [2]})
+
+    def test_terrain_region_uses_the_specified_collision_plane_and_background(self):
+        upper = bytearray(pathfind.LAYER_SIZE)
+        lower = bytearray(pathfind.LAYER_SIZE)
+        lower[64 + 2] = 0x20
+        attrs = {"upper": upper, "lower": lower}
+        kinds = {0: "floor", 0x20: "pit"}
+        objects = {
+            0: painted(0, 0xE1, 1, 1, [(1, 1, 1), (0, 2, 1)]),
+            1: painted(1, 0x007, 2, 1, [(1, 2, 1)]),
+        }
+        owners = final_writes(objects)
+        floor = {"name": "Work floor", "layer": "lower", "kind": "floor",
+                 "bounds_tile8": [1, 1, 3, 2],
+                 "paint": {"background": "BG2", "object_ids": ["0xE1"]}}
+        broken = check_terrain_region(floor, attrs, kinds, owners)
+        self.assertEqual(broken["collision_mismatches"],
+                         [{"tile8": [2, 1], "attribute": 0x20, "kind": "pit"}])
+        self.assertEqual(broken["paint_mismatches"], [{"tile8": [2, 1], "object_id": 0x007}])
+        self.assertTrue(dungeon_route_audit.report_has_findings(
+            {"routes": [], "terrain_regions": [broken]}))
+        self.assertEqual(check_terrain_region(
+            floor | {"bounds_tile8": [1, 1, 2, 2]}, attrs, kinds, owners)["status"], "passed")
+        self.assertEqual(check_terrain_region(
+            {"layer": "lower", "kind": "pit", "bounds_tile8": [2, 1, 3, 2]},
+            attrs, kinds, {})["status"], "passed")
 
     def test_pit_mask_reports_holes_and_unapproved_overdraw(self):
         upper = bytearray(pathfind.LAYER_SIZE)
