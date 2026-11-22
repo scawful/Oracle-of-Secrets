@@ -586,12 +586,22 @@ HexToDecimal:
     RTS
 }
 
-; Clear both dungeon floor indicator cells and trigger BG3 NMI upload ($16).
+; Clear both dungeon floor indicator cells and trigger BG3 NMI upload ($16)
+; only when at least one cell is not already blank ($007F). Skipping redundant
+; $16 writes on steady indoor frames avoids burning 356 B of VBlank budget and
+; starving NmiArbiter AnimBG (1,024 B) indoors.
 ; Entered from FloorIndicator (.hide_indicator, $0AFD90) so Bank $0A stays <= $0AFDA8.
 FloorIndicator_Hide_Impl:
 {
   REP #$20
   LDA.w #$007F
+  CMP.l !FloorTop   : BNE .clear
+  CMP.l !FloorBot   : BNE .clear
+  CMP.l !FloorTop+2 : BNE .clear
+  CMP.l !FloorBot+2 : BNE .clear
+    SEP #$30
+    RTL
+.clear
   STA.l !FloorTop : STA.l !FloorBot : STA.l !FloorTop+2 : STA.l !FloorBot+2
   SEP #$30
   INC.b $16
