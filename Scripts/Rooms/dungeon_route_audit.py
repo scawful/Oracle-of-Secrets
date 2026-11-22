@@ -20,6 +20,22 @@ GRID = pathfind.GRID
 CELL = pathfind.CELL
 # $07:D7D8 is the US ALTTP underworld attribute jump table (LoROM).
 UW_VECTORS = 0x3D7D8
+RAIL_ATTRS = frozenset((*range(0xB0, 0xBF), *range(0xD0, 0xD4)))
+# In vanilla ALTTP, $B0-$BD point to TileBehavior_Pit while $BE and $D0-$D3 are Nothing.
+VANILLA_PIT_RAILS = frozenset(range(0xB0, 0xBE))
+LIFTABLE_ATTRS = frozenset((*range(0x50, 0x57), *range(0x70, 0x80)))
+GATE_CATEGORIES = (
+    ("crystal_peg", frozenset({0x67})),
+    ("crumble_bridge", frozenset({0x0C})),
+    ("minish_tile", frozenset({0x64, 0x65})),
+    ("one_way_ledge", frozenset(range(0x28, 0x30))),
+    ("water_ice_or_terrain", frozenset({0x08, 0x09, 0x0E, 0x0F, 0x40, 0x48, 0x4A, *range(0x68, 0x6C)})),
+    ("stairs_transition", frozenset(pathfind.STAIRS)),
+    ("door_apron", frozenset(pathfind.DOOR)),
+)
+ALL_GATE_ATTRS = frozenset().union(*(attrs for _, attrs in GATE_CATEGORIES))
+# Key, shutter, eye, dash, bombable, exploding, and curtain doors can be closed on static loads.
+GATED_DOOR_TYPES = frozenset({*range(0x18, 0x34, 2), *range(0x34, 0x46, 2), 0x48, 0x4A})
 # Separate-layer south stairs occupy a 4×4 Tile8 footprint on both planes.
 SEPARATE_LAYER_SOUTH_STAIR = 0xF9C
 RECTANGULAR_PIT_MASKS = {0xC2, 0xC3}
@@ -45,6 +61,10 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def strip_smc_header(raw_rom):
+    return raw_rom[512:] if len(raw_rom) % 0x8000 == 512 else raw_rom
+
+
 def read_z3ed(z3ed, rom, room, command, *options):
     result = subprocess.run(
         [z3ed, command, f"--room=0x{room:X}", f"--rom={rom}", "--format=json", *options],
@@ -53,34 +73,80 @@ def read_z3ed(z3ed, rom, room, command, *options):
     return json.loads(result.stdout[result.stdout.index("{"):])
 
 
-def tile_behaviors(rom):
-    """Use the actual ROM handler for floor, pit and solid classification."""
+def inspect_tile_dispatch(rom):
+    """Inspect $07:D7D8 handlers, accepting valid custom bank-$07 hooks cleanly."""
     if len(rom) < UW_VECTORS + 512:
         raise ValueError("ROM is too short for the underworld collision dispatch table")
     vectors = [int.from_bytes(rom[i:i + 2], "little")
                for i in range(UW_VECTORS, UW_VECTORS + 512, 2)]
-    if vectors[0] != 0xDC54 or vectors[0x20] != 0xDC8B:
+    floor_vector = vectors[0]
+    solid_vector = vectors[1]
+    pit_vector = vectors[0x20]
+    if (floor_vector < 0x8000 or pit_vector < 0x8000
+            or floor_vector == pit_vector or solid_vector in (floor_vector, pit_vector)):
         raise ValueError("Unrecognized underworld collision dispatch for US ALTTP / Oracle")
     kinds = {}
+    custom_vectors = {}
     for attr, vector in enumerate(vectors):
-        if vector == 0xDC54:
-            kinds[attr] = "rail" if 0xB0 <= attr <= 0xBE or 0xD0 <= attr <= 0xD3 else "floor"
-        elif vector == 0xDC8B:
+        if vector == floor_vector:
+            kinds[attr] = "rail" if attr in RAIL_ATTRS else "floor"
+        elif vector == pit_vector:
             kinds[attr] = "pit"
         elif 0x70 <= attr <= 0x7F:
             kinds[attr] = "interaction"
         elif pathfind.classify(attr) in ("door", "stairs"):
             kinds[attr] = pathfind.classify(attr)
-        elif vector == vectors[1]:
+        elif vector == solid_vector:
             kinds[attr] = "solid"
+        elif attr in RAIL_ATTRS:
+            # Custom non-pit bank-$07 hook on a rail tile (e.g. directional/spur handler).
+            kinds[attr] = "conditional"
         elif attr in pathfind.HAZARD:
-            kinds[attr] = "hazard"
+            kinds[attr] = "conditional" if vector >= 0xF000 else "hazard"
         else:
             kinds[attr] = "conditional"
-    return kinds
+
+        is_custom_base = (attr == 0 and vector != 0xDC54) or (attr == 0x20 and vector != 0xDC8B)
+        is_patched_rail = attr in VANILLA_PIT_RAILS and vector != pit_vector
+        if is_custom_base or is_patched_rail or vector >= 0xF000:
+            custom_vectors[f"0x{attr:02X}"] = {"vector": f"0x{vector:04X}", "kind": kinds[attr]}
+
+    meta = {
+        "table_snes": "$07:D7D8",
+        "floor_vector": f"0x{floor_vector:04X}",
+        "solid_vector": f"0x{solid_vector:04X}",
+        "pit_vector": f"0x{pit_vector:04X}",
+        "custom_base_vectors": {
+            key: val for key, val in (
+                ("0x00", None if floor_vector == 0xDC54 else f"0x{floor_vector:04X}"),
+                ("0x20", None if pit_vector == 0xDC8B else f"0x{pit_vector:04X}"),
+            ) if val is not None
+        },
+        "custom_vectors": custom_vectors,
+        "has_compiled_hooks": bool(custom_vectors),
+    }
+    return kinds, meta
 
 
-def read_collision(z3ed, rom, room, attributes):
+def tile_behaviors(rom):
+    """Use the actual ROM handler for floor, pit and solid classification."""
+    return inspect_tile_dispatch(rom)[0]
+
+
+def export_all_custom_collision(z3ed, rom):
+    """Export all rooms' custom collision overlays once for batch runs."""
+    with TemporaryDirectory(prefix="oos-route-collision-all-") as directory:
+        out = Path(directory) / "collision_all.json"
+        result = subprocess.run(
+            [z3ed, "dungeon-export-custom-collision-json", f"--rom={rom}", f"--out={out}", "--format=json"],
+            capture_output=True, text=True, check=True,
+        )
+        _ = result.stdout
+        rooms = json.loads(out.read_text()).get("rooms", [])
+    return {int(entry["room_id"], 16): entry["tiles"] for entry in rooms}
+
+
+def read_collision(z3ed, rom, room, attributes, compiled_rom=None, custom_collision_cache=None):
     if attributes:
         raw = attributes.read_bytes()
         if len(raw) != 2 * pathfind.LAYER_SIZE:
@@ -91,7 +157,8 @@ def read_collision(z3ed, rom, room, attributes):
             "attributes_sha256": digest(raw),
             "state": "Caller-supplied room state",
         }
-    report = read_z3ed(z3ed, rom, room, "dungeon-tile-types", "--layer=both")
+    target_rom = compiled_rom or rom
+    report = read_z3ed(z3ed, target_rom, room, "dungeon-tile-types", "--layer=both")
     grids = {}
     for layer in report["layers"]:
         rows = [bytes.fromhex(row) for row in layer["rows"]]
@@ -101,21 +168,30 @@ def read_collision(z3ed, rom, room, attributes):
     if set(grids) != set(LAYERS):
         raise ValueError("Both native collision layers must be present")
     if report["has_custom_collision"]:
-        with TemporaryDirectory(prefix="oos-route-collision-") as directory:
-            out = Path(directory) / "collision.json"
-            read_z3ed(z3ed, rom, room, "dungeon-export-custom-collision-json", f"--out={out}")
-            custom = json.loads(out.read_text())["rooms"]
-        if len(custom) != 1 or int(custom[0]["room_id"], 16) != room:
-            raise ValueError("Custom collision export does not match audited room")
-        for index, attr in custom[0]["tiles"]:
+        if custom_collision_cache is not None:
+            tiles = custom_collision_cache.get(room)
+            if tiles is None:
+                raise ValueError("Custom collision cache is missing the audited room")
+        else:
+            with TemporaryDirectory(prefix="oos-route-collision-") as directory:
+                out = Path(directory) / "collision.json"
+                read_z3ed(z3ed, target_rom, room, "dungeon-export-custom-collision-json", f"--out={out}")
+                custom = json.loads(out.read_text())["rooms"]
+            if len(custom) != 1 or int(custom[0]["room_id"], 16) != room:
+                raise ValueError("Custom collision export does not match audited room")
+            tiles = custom[0]["tiles"]
+        for index, attr in tiles:
             plane, position = divmod(index, pathfind.LAYER_SIZE)
             grids[LAYERS[plane]][position] = attr
-    return grids, {
+    meta = {
         "method": report["model"],
         "state": report["load_state"],
         "custom_tile_types": report["custom_tile_types"],
         "custom_collision_cells": report["custom_collision_cells"],
     }
+    if compiled_rom is not None:
+        meta["source_rom"] = str(compiled_rom)
+    return grids, meta
 
 
 def room_interactions(dossier):
@@ -160,7 +236,8 @@ def room_interactions(dossier):
         bounds = door["bounds_px"]
         add("door", f'{door["direction"]} · {door["type"]}', "Traverse", None,
             [bounds[key] for key in ("x", "y", "width", "height")],
-            direction=door["direction"], type_id=door["type_id"])
+            direction=door["direction"], type_id=door["type_id"],
+            door_index=door.get("index"), door_tile8=[door["tile_x"], door["tile_y"]])
     for sprite in dossier.get("sprites", []):
         role = INTERACTION_SPRITES.get(int(sprite["sprite_id"], 16))
         if role and sprite["coordinate_space"] == "room_tile16":
@@ -567,20 +644,370 @@ def inspect_pit_masks(objects, trace_sha, checks, upper, lower, kinds):
     return results
 
 
-def audit(rom, room, z3ed, intent, attributes, project_context=None, check_construction=False):
+def _nearby_seed_nodes(bounds_px, grid):
+    x, y, width, height = bounds_px
+    seeds = []
+    for col in range(max(0, x // CELL - 3), min(GRID, (x + width) // CELL + 2)):
+        for row in range(max(0, y // CELL - 3), min(GRID, (y + height) // CELL + 2)):
+            left, top = col * CELL, row * CELL
+            dx = max(x - (left + 16), left - (x + width), 0)
+            dy = max(y - (top + 16), top - (y + height), 0)
+            if dx + dy <= CELL and grid.node_fits(col, row):
+                seeds.append((col, row))
+    return seeds
+
+
+def _relaxed_reach_from_walkable(bounds_px, attrs_layer, kinds, base_areas, extra_attrs):
+    grid = pathfind.Grid(bytes(
+        0 if (kinds[a] in ("floor", "rail") or a in extra_attrs) else 1
+        for a in attrs_layer
+    ))
+    seeds = _nearby_seed_nodes(bounds_px, grid)
+    if not seeds:
+        return None
+    frontier = deque(seeds)
+    visited = set(seeds)
+    touched_attrs = set()
+    while frontier:
+        col, row = frontier.popleft()
+        if base_areas[row * GRID + col]:
+            return sorted(touched_attrs)
+        lx, ly = pathfind.node_to_link(col, row)
+        for cx, cy in pathfind.link_cells(lx, ly):
+            attr = attrs_layer[cy * GRID + cx]
+            if attr in extra_attrs:
+                touched_attrs.add(attr)
+        for ncol, nrow in ((col - 1, row), (col + 1, row), (col, row - 1), (col, row + 1)):
+            if (ncol, nrow) not in visited and grid.node_fits(ncol, nrow):
+                visited.add((ncol, nrow))
+                frontier.append((ncol, nrow))
+    return None
+
+
+def _door_baseline_check(door, grids, areas, attrs, kinds):
+    bounds = door["bounds_px"]
+    left, top = bounds["x"], bounds["y"]
+    right, bottom = left + bounds["width"], top + bounds["height"]
+    direction = door["direction"]
+    type_id = int(door["type_id"], 0) if isinstance(door["type_id"], str) else int(door["type_id"])
+    prefer_lower = "(Lower)" in door.get("type", "") or type_id in (0x02, 0x04, 0x06, 0x0C, 0x10)
+    layer_order = ("lower", "upper") if prefer_lower else LAYERS
+
+    if direction in ("North", "South"):
+        aligns = [x for x in (left + CELL, left, left + 2 * CELL) if left <= x and x + 16 <= right]
+    else:
+        aligns = [y for y in (top, top - CELL, top + CELL) if top <= y + CELL and y + 24 <= bottom]
+
+    for layer in layer_order:
+        grid = grids[layer]
+        area_map = areas[layer]
+        layer_attrs = attrs[layer]
+        for align in aligns:
+            blocked_ray = False
+            for gap in range(0, 5 * CELL, CELL):
+                if direction == "North":
+                    px, py = align, bottom - CELL + gap
+                elif direction == "South":
+                    px, py = align, top - 24 - gap
+                elif direction == "West":
+                    px, py = right + gap, align
+                else:
+                    px, py = left - 16 - gap, align
+                if px < 0 or px + 15 >= GRID * CELL or py + CELL < 0 or py + 23 >= GRID * CELL:
+                    break
+                cells = pathfind.link_cells(px, py)
+                cell_kinds = [kinds[layer_attrs[cy * GRID + cx]] for cx, cy in cells]
+                if any(kind not in ("floor", "rail", "door") for kind in cell_kinds):
+                    blocked_ray = True
+                    break
+                if all(kind in ("floor", "rail") for kind in cell_kinds) and grid.link_fits(px, py):
+                    col, row = px // CELL, (py + CELL) // CELL
+                    area = area_map[row * GRID + col]
+                    if area:
+                        return {
+                            "door_index": door["index"],
+                            "door_tile8": [door["tile_x"], door["tile_y"]],
+                            "door_direction": direction,
+                            "door_type": door["type"],
+                            "door_type_id": door["type_id"],
+                            "layer": layer,
+                            "to_px": [px, py],
+                            "gap_px": gap,
+                            "area": area,
+                            "status": "passed",
+                        }
+            if blocked_ray:
+                continue
+
+    # Summarize mouth blockers at gap=0 on the preferred plane for diagnostics.
+    diag_layer = layer_order[0]
+    align = aligns[0] if aligns else (left + CELL if direction in ("North", "South") else top)
+    if direction == "North":
+        px, py = align, min(GRID * CELL - 24, bottom - CELL)
+    elif direction == "South":
+        px, py = align, max(-CELL, top - 24)
+    elif direction == "West":
+        px, py = min(GRID * CELL - 16, right), align
+    else:
+        px, py = max(0, left - 16), align
+    blockers = sorted(
+        (cx, cy) for cx, cy in pathfind.link_cells(px, py)
+        if 0 <= cx < GRID and 0 <= cy < GRID
+        and kinds[attrs[diag_layer][cy * GRID + cx]] not in ("floor", "rail", "door")
+    )
+    return {
+        "door_index": door["index"],
+        "door_tile8": [door["tile_x"], door["tile_y"]],
+        "door_direction": direction,
+        "door_type": door["type"],
+        "door_type_id": door["type_id"],
+        "layer": diag_layer,
+        "blocked_tile8": blockers,
+        "status": "door_gated" if type_id in GATED_DOOR_TYPES else "door_blocked",
+    }
+
+
+def _interaction_baseline_check(interaction, areas, attrs, kinds, dispatch_meta):
+    nearby = interaction["nearby_areas"]
+    base_entry = {
+        "kind": interaction["kind"],
+        "label": interaction["label"],
+        "layer": interaction["layer"],
+        "bounds_px": interaction["bounds_px"],
+        "nearby_areas": nearby,
+    }
+    if any(nearby.values()):
+        return {**base_entry, "status": "reachable"}
+
+    planes = LAYERS if interaction["layer"] is None else (interaction["layer"],)
+    for layer in planes:
+        if _relaxed_reach_from_walkable(
+            interaction["bounds_px"], attrs[layer], kinds, areas[layer], LIFTABLE_ATTRS
+        ) is not None:
+            return {**base_entry, "status": "liftable_chained", "resolved_layer": layer}
+
+    gate_passable = LIFTABLE_ATTRS | ALL_GATE_ATTRS
+    for layer in planes:
+        touched = _relaxed_reach_from_walkable(
+            interaction["bounds_px"], attrs[layer], kinds, areas[layer], gate_passable
+        )
+        if touched is not None:
+            touched_set = set(touched)
+            reasons = [name for name, cat_attrs in GATE_CATEGORIES if touched_set & cat_attrs]
+            if touched_set & LIFTABLE_ATTRS:
+                reasons.append("liftable_or_peg")
+            return {
+                **base_entry,
+                "status": "gated_interaction",
+                "resolved_layer": layer,
+                "gate_reasons": reasons or ["gated_tile"],
+            }
+
+    if interaction["kind"] in ("cart", "rail_points") and not dispatch_meta["has_compiled_hooks"]:
+        for layer in planes:
+            if _relaxed_reach_from_walkable(
+                interaction["bounds_px"], attrs[layer], kinds, areas[layer], LIFTABLE_ATTRS | RAIL_ATTRS
+            ) is not None:
+                return {**base_entry, "status": "rail_uncompiled_pit", "resolved_layer": layer}
+
+    return {**base_entry, "status": "isolated_interaction"}
+
+
+def run_auto_baseline(dossier, interactions, grids, areas, attrs, kinds, dispatch_meta):
+    """Synthesize baseline interior door and interaction reachability checks."""
+    door_checks = [_door_baseline_check(door, grids, areas, attrs, kinds)
+                   for door in dossier.get("doors", [])]
+    interaction_checks = [_interaction_baseline_check(item, areas, attrs, kinds, dispatch_meta)
+                          for item in interactions if item["kind"] != "door"]
+    door_counts = Counter(row["status"] for row in door_checks)
+    inter_counts = Counter(row["status"] for row in interaction_checks)
+    return {
+        "enabled": True,
+        "doors": door_checks,
+        "interactions": interaction_checks,
+        "summary": {
+            "door_total": len(door_checks),
+            "door_passed": door_counts["passed"],
+            "door_gated": door_counts["door_gated"],
+            "door_blocked": door_counts["door_blocked"],
+            "interaction_total": len(interaction_checks),
+            "interaction_reachable": inter_counts["reachable"],
+            "interaction_liftable_chained": inter_counts["liftable_chained"],
+            "interaction_gated": inter_counts["gated_interaction"],
+            "interaction_rail_uncompiled_pit": inter_counts["rail_uncompiled_pit"],
+            "interaction_isolated": inter_counts["isolated_interaction"],
+        },
+    }
+
+
+def parse_rooms_arg(raw):
+    rooms = []
+    seen = set()
+    for token in raw.split(","):
+        text = token.strip()
+        if not text:
+            continue
+        room = int(text, 16)
+        if not 0 <= room < 0x128:
+            raise ValueError(f"Room 0x{room:X} out of valid range 0x000..0x127")
+        if room not in seen:
+            seen.add(room)
+            rooms.append(room)
+    if not rooms:
+        raise ValueError("--rooms must contain at least one room ID")
+    return rooms
+
+
+def resolve_dungeon_rooms(target, rom, z3ed, repo_root=None):
+    """Resolve dungeon ID/name from Oracle planning/registry tables, then z3ed dungeon-group."""
+    root = repo_root or Path(__file__).resolve().parents[2]
+    query = target.strip()
+    norm = query.lower().replace("-", "_").replace(" ", "_")
+    aliases = {"d8": "fos", "hos": "hall_of_secrets"}
+    norm_alias = aliases.get(norm, norm)
+
+    dungeons_path = root / "Docs" / "Dev" / "Planning" / "dungeons.json"
+    if dungeons_path.exists():
+        data = json.loads(dungeons_path.read_text())
+        for entry in data.get("dungeons", []):
+            did = str(entry.get("id", "")).lower()
+            dname = str(entry.get("name", "")).lower().replace("-", "_").replace(" ", "_")
+            if norm_alias == did or norm == did or norm in dname or norm_alias in dname:
+                rooms = [int(r["id"], 16) for r in entry.get("rooms", [])]
+                if rooms:
+                    return entry["id"], rooms
+
+    registry_path = root / "Data" / "location_registry.json"
+    if registry_path.exists():
+        reg = json.loads(registry_path.read_text())
+        for section in ("special", "shrines", "fortress", "dungeons"):
+            for key, entry in reg.get(section, {}).items():
+                if not isinstance(entry, dict) or "rooms" not in entry:
+                    continue
+                k_norm = key.lower()
+                n_norm = str(entry.get("name", "")).lower().replace("-", "_").replace(" ", "_")
+                if norm_alias == k_norm or norm == k_norm or norm in n_norm or norm_alias in n_norm:
+                    raw_rooms = entry["rooms"]
+                    if isinstance(raw_rooms, list):
+                        return key, [int(r, 16) for r in raw_rooms]
+                    if isinstance(raw_rooms, dict):
+                        return key, [int(r, 16) for r in raw_rooms]
+
+    result = subprocess.run(
+        [z3ed, "dungeon-group", f"--dungeon={query}", f"--rom={rom}", "--format=json"],
+        capture_output=True, text=True, check=True,
+    )
+    group = json.loads(result.stdout[result.stdout.index("{"):])
+    rooms = []
+    for key in ("rooms", "room_ids"):
+        if key in group:
+            for item in group[key]:
+                rid = item["id"] if isinstance(item, dict) else item
+                rooms.append(int(rid, 16) if isinstance(rid, str) else int(rid))
+            break
+    if not rooms:
+        raise ValueError(f"Unknown dungeon or empty group: {target!r}")
+    return query, rooms
+
+
+def report_has_findings(report):
+    route_findings = {"unexpected_walk_access", "no_walk_route", "unresolved_endpoint",
+                      "unverified_no_path"}
+    if any(r["status"] in route_findings for r in report["routes"]):
+        return True
+    if any(r["status"] == "finding"
+           for r in report["pit_masks"] + report["door_access"] + report["wall_contacts"]):
+        return True
+    construction = report.get("construction")
+    if construction:
+        if construction["layout_status"] == "finding" or any(
+            row["status"] == "finding"
+            for row in construction["door_faces"] + construction["wall_joins"]
+        ):
+            return True
+    baseline = report.get("baseline")
+    if baseline:
+        if any(d["status"] == "door_blocked" for d in baseline.get("doors", [])):
+            return True
+        if any(i["status"] == "isolated_interaction" for i in baseline.get("interactions", [])):
+            return True
+    return False
+
+
+def write_room_html(report, dest_path):
+    template = Path(__file__).with_name("dungeon_route_map.html").read_text()
+    payload = json.dumps(report, separators=(",", ":")).replace("<", r"\u003c")
+    dest_path.write_text(template.replace("/*AUDIT_DATA*/", payload), encoding="utf-8")
+
+
+def write_batch_html_index(out_dir, summary):
+    rows_html = []
+    for entry in summary["rooms"]:
+        link = f'<a href="{entry["html"]}">{entry["room"]}</a>' if entry.get("html") else entry["room"]
+        base = entry.get("baseline", {})
+        door_str = (f'{base.get("door_passed", 0)}/{base.get("door_total", 0)} '
+                    f'(gated {base.get("door_gated", 0)}, blocked {base.get("door_blocked", 0)})'
+                    if base else "—")
+        inter_str = (f'{base.get("interaction_reachable", 0)}/{base.get("interaction_total", 0)} '
+                     f'(chained {base.get("interaction_liftable_chained", 0)}, '
+                     f'gated {base.get("interaction_gated", 0)}, isolated {base.get("interaction_isolated", 0)})'
+                     if base else "—")
+        err = entry.get("error", "")
+        rows_html.append(
+            f'<tr class="{entry["status"]}">'
+            f'<td>{link}</td><td>{entry.get("room_name", "")}</td>'
+            f'<td>{entry["status"]}</td><td>{door_str}</td><td>{inter_str}</td>'
+            f'<td>{err}</td></tr>'
+        )
+    html = "\n".join([
+        "<!doctype html>",
+        "<html lang=\"en\"><meta charset=\"utf-8\">",
+        "<title>Dungeon Route Audit Batch Summary</title>",
+        "<style>",
+        "body { font: 14px system-ui, sans-serif; background: #121519; color: #e9e8e0; margin: 24px; }",
+        "table { border-collapse: collapse; width: 100%; }",
+        "th, td { border: 1px solid #39444d; padding: 6px 10px; text-align: left; }",
+        "tr.finding td { color: #ffb371; }",
+        "tr.inspection_error td { color: #f28b82; }",
+        "a { color: #8ab4f8; }",
+        "</style>",
+        f"<h1>Dungeon Route Audit Batch ({summary.get('dungeon') or len(summary['requested_rooms'])} rooms)</h1>",
+        f"<p>ROM SHA256: <code>{summary['rom_sha256'][:12]}</code> · Audited: {summary['audited_count']} · Findings: {summary['finding_count']} · Inspection errors: {summary['inspection_error_count']}</p>",
+        "<table><thead><tr><th>Room</th><th>Name</th><th>Status</th><th>Baseline Doors</th><th>Baseline Interactions</th><th>Notes</th></tr></thead>",
+        "<tbody>",
+        *rows_html,
+        "</tbody></table></html>",
+    ])
+    index_path = out_dir / "index.html"
+    index_path.write_text(html, encoding="utf-8")
+    return index_path
+
+
+def audit(rom, room, z3ed, intent, attributes, project_context=None,
+          check_construction=False, *, compiled_rom=None, auto_baseline=False,
+          custom_collision_cache=None):
     raw_rom = rom.read_bytes()
-    body = raw_rom
-    if len(body) % 0x8000 == 512:
-        body = body[512:]
-    kinds = tile_behaviors(body)
+    body = strip_smc_header(raw_rom)
+    rom_sha = digest(body)
+    if compiled_rom is not None:
+        raw_compiled = compiled_rom.read_bytes()
+        compiled_body = strip_smc_header(raw_compiled)
+        compiled_sha = digest(compiled_body)
+        kinds, dispatch_meta = inspect_tile_dispatch(compiled_body)
+    else:
+        raw_compiled = compiled_sha = None
+        kinds, dispatch_meta = inspect_tile_dispatch(body)
+
     options = ["--include-objects", "--include-relationships", "--include-staircase-resolution"]
     if project_context:
         options.append(f"--project-context={project_context.resolve()}")
     dossier = read_z3ed(z3ed, rom, room, "dungeon-describe-room", *options)
-    rom_sha = digest(body)
     if dossier["inspection"]["rom_body_sha256"] != rom_sha:
         raise ValueError("Room inspection is bound to a different ROM body")
-    attrs, collision = read_collision(z3ed, rom, room, attributes)
+    attrs, collision = read_collision(
+        z3ed, rom, room, attributes, compiled_rom=compiled_rom,
+        custom_collision_cache=custom_collision_cache,
+    )
     if intent and (intent["schema_version"] != 1 or int(intent["room_id"], 0) != room):
         raise ValueError("Intent schema or room ID does not match")
     check_construction = check_construction or any(
@@ -593,7 +1020,20 @@ def audit(rom, room, z3ed, intent, attributes, project_context=None, check_const
     areas = {layer: explore(grid) for layer, grid in grids.items()}
     for interaction in interactions:
         interaction["nearby_areas"] = interaction_approaches(interaction, areas)
-    preview_incomplete = "unrecognized" in collision.get("custom_tile_types", "")
+
+    custom_warning = "unrecognized" in collision.get("custom_tile_types", "")
+    all_classified = all(
+        attr in kinds for layer in LAYERS for attr in attrs[layer]
+    )
+    if custom_warning and (compiled_rom is not None or dispatch_meta["has_compiled_hooks"]) and all_classified:
+        preview_incomplete = False
+        collision["dispatch_resolved"] = True
+        collision["vanilla_hook_warning_suppressed"] = True
+    else:
+        preview_incomplete = custom_warning
+        if custom_warning:
+            collision["dispatch_resolved"] = False
+
     checks = [check_route(check, grids, areas, preview_incomplete)
               for check in intent.get("routes", [])]
     door_access = [check_door_access(check, dossier.get("doors", []), grids)
@@ -610,73 +1050,191 @@ def audit(rom, room, z3ed, intent, attributes, project_context=None, check_const
         construction["construction"] = inspect_construction(dossier, objects, body, intent) | {
             "trace_sha256": trace_sha,
         }
-    if rom.read_bytes() != raw_rom:
+    baseline = None
+    if auto_baseline:
+        baseline = run_auto_baseline(dossier, interactions, grids, areas, attrs, kinds, dispatch_meta)
+
+    if rom.read_bytes() != raw_rom or (compiled_rom is not None and compiled_rom.read_bytes() != raw_compiled):
         raise ValueError("ROM changed during inspection. Retry against a stable copy")
-    return {
+    limits = [
+        "Geometry model. Mapped areas can include padding outside the room.",
+        "Interaction markers show nearby walking areas. Effects, drops and transitions are not simulated.",
+        "Cart movement, enemy motion, dynamic tile changes and sub-tile routes require separate evidence.",
+        "Compiled $07:D7D8 dispatch and custom-collision overlays resolve static tiles; live Mesen2 RAM snapshots (--attributes) are still required for room-scoped ASM dynamic tile swaps (D4 water gates, WallSel $7EFE00+ kit char patches, crumble floors, switch/pegs, shutters).",
+    ]
+    if pit_masks:
+        limits.append("Mask coverage uses renderer tile writes. Check final draw order, hardware priority and occlusion in a native frame.")
+    if construction:
+        limits.append(
+            "Door contacts show ordinary object paint in the native frame or its approach. "
+            "Confirm priority, actual occlusion and open/closed behavior in the room. "
+            "Wall joins measure only the declared pieces on the selected physical BG."
+        )
+    report = {
         "room": f"0x{room:03X}", "room_name": dossier["room_name"], "rom_sha256": rom_sha,
         "project_context": dossier["inspection"].get("project_context"),
-        "collision": collision, "model": "Same-plane walking over 16×16 Link footprint at 8-pixel stances",
+        "collision": collision, "dispatch": dispatch_meta,
+        "model": "Same-plane walking over 16×16 Link footprint at 8-pixel stances",
         "layers": {layer: {"attributes": list(attrs[layer]), "areas": areas[layer],
                            "area_sizes": dict(Counter(i for i in areas[layer] if i))}
                    for layer in LAYERS},
         "tile_kinds": kinds, "interactions": interactions, "routes": checks,
         "pit_masks": pit_masks, "door_access": door_access, "wall_contacts": wall_contacts,
         **construction,
-        "limits": [
-            "Geometry model. Mapped areas can include padding outside the room.",
-            "Interaction markers show nearby walking areas. Effects, drops and transitions are not simulated.",
-            "Cart movement, enemy motion, dynamic tile changes and sub-tile routes require separate evidence.",
-        ] + (["Mask coverage uses renderer tile writes. Check final draw order, hardware priority and occlusion in a native frame."]
-             if pit_masks else []) +
-            (["Door contacts show ordinary object paint in the native frame or its approach. "
-              "Confirm priority, actual occlusion and open/closed behavior in the room. "
-              "Wall joins measure only the declared pieces on the selected physical BG."]
-             if construction else []),
+        "limits": limits,
     }
+    if compiled_rom is not None:
+        report["compiled_rom"] = str(compiled_rom)
+        report["compiled_rom_sha256"] = compiled_sha
+    if baseline is not None:
+        report["baseline"] = baseline
+    return report
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rom", required=True, type=Path)
-    parser.add_argument("--room", required=True, type=lambda text: int(text, 16))
-    parser.add_argument("--intent", type=Path, help="Optional room layout and route intent JSON")
-    parser.add_argument("--attributes", type=Path, help="Optional binary snapshot of both collision maps")
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--room", type=lambda text: int(text, 16))
+    group.add_argument("--rooms", help="Comma-separated hex room IDs for batch mode")
+    group.add_argument("--dungeon", help="Dungeon ID/name (e.g. D6, FOS, HoS, 'Goron Mines') for batch mode")
+    parser.add_argument("--compiled-rom", type=Path, help="Optional compiled ROM supplying $07:D7D8 dispatch and custom collision")
+    parser.add_argument("--auto-baseline", action="store_true", help="Synthesize baseline interior door and interaction reachability checks")
     parser.add_argument("--check-construction", action="store_true",
                         help="Screen door frames and approaches for object paint and measure declared wall joins")
+    parser.add_argument("--intent", type=Path, help="Optional room layout and route intent JSON (single-room)")
+    parser.add_argument("--attributes", type=Path, help="Optional binary snapshot of both collision maps (single-room)")
     parser.add_argument("--project-context", type=Path, help="Optional Yaze project descriptor for room metadata")
     parser.add_argument("--z3ed", default="z3ed")
-    parser.add_argument("--json", type=Path, help="Write machine-readable report")
-    parser.add_argument("--html", type=Path, help="Write a standalone interactive map")
-    parser.add_argument("--fail-on-findings", action="store_true", help="Exit 1 on an unexpected or unresolved route")
+    parser.add_argument("--json", type=Path, help="Write machine-readable report (or batch summary)")
+    parser.add_argument("--html", type=Path, help="Write a standalone interactive map (or batch index)")
+    parser.add_argument("--out-dir", type=Path, help="Batch output directory for summary.json and per-room reports")
+    parser.add_argument("--emit-html", action="store_true", help="In batch mode with --out-dir, write per-room HTML maps and index.html")
+    parser.add_argument("--fail-on-findings", action="store_true", help="Exit 1 on an unexpected or unresolved route or baseline blocker")
     args = parser.parse_args(argv)
     try:
-        inputs = [path.resolve() for path in (args.rom, args.intent, args.attributes, args.project_context) if path]
-        outputs = [path.resolve() for path in (args.json, args.html) if path]
+        inputs = [path.resolve() for path in (args.rom, args.compiled_rom, args.intent, args.attributes, args.project_context) if path]
+        outputs = [path.resolve() for path in (args.json, args.html, args.out_dir) if path]
         if set(inputs) & set(outputs) or len(set(outputs)) != len(outputs) or any(
             output.exists() and source.exists() and output.samefile(source)
             for source in inputs for output in outputs
         ):
             raise ValueError("Report outputs must be separate from inputs and one another")
-        intent = json.loads(args.intent.read_text()) if args.intent else {}
-        report = audit(args.rom.resolve(), args.room, args.z3ed, intent, args.attributes,
-                       args.project_context, args.check_construction)
-        if args.html:
-            template = Path(__file__).with_name("dungeon_route_map.html").read_text()
-            payload = json.dumps(report, separators=(",", ":")).replace("<", r"\u003c")
-            args.html.write_text(template.replace("/*AUDIT_DATA*/", payload), encoding="utf-8")
+        rom_path = args.rom.resolve()
+        compiled_path = args.compiled_rom.resolve() if args.compiled_rom else None
+
+        if args.room is not None and args.out_dir is None:
+            intent = json.loads(args.intent.read_text()) if args.intent else {}
+            report = audit(
+                rom_path, args.room, args.z3ed, intent, args.attributes,
+                args.project_context, check_construction=args.check_construction,
+                compiled_rom=compiled_path, auto_baseline=args.auto_baseline,
+            )
+            if args.html:
+                write_room_html(report, args.html)
+            if args.json:
+                args.json.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+            if not outputs:
+                print(json.dumps(report, indent=2))
+            return int(args.fail_on_findings and report_has_findings(report))
+
+        if args.intent or args.attributes:
+            raise ValueError("--intent and --attributes are only supported for single-room audits")
+        if args.rooms:
+            dungeon_label = None
+            rooms = parse_rooms_arg(args.rooms)
+        elif args.dungeon:
+            dungeon_label, rooms = resolve_dungeon_rooms(args.dungeon, rom_path, args.z3ed)
+        else:
+            dungeon_label = None
+            rooms = [args.room]
+
+        collision_source = compiled_path or rom_path
+        custom_cache = export_all_custom_collision(args.z3ed, collision_source)
+        rom_body = strip_smc_header(rom_path.read_bytes())
+        rom_sha = digest(rom_body)
+        compiled_sha = digest(strip_smc_header(compiled_path.read_bytes())) if compiled_path else None
+
+        if args.out_dir:
+            args.out_dir.mkdir(parents=True, exist_ok=True)
+            rooms_dir = args.out_dir / "rooms"
+            rooms_dir.mkdir(parents=True, exist_ok=True)
+        else:
+            rooms_dir = None
+
+        emit_html = bool(args.emit_html or (args.html and args.out_dir))
+        room_summaries = []
+        totals = Counter()
+        finding_count = 0
+        error_count = 0
+
+        for rm in rooms:
+            tag = f"0x{rm:03X}"
+            try:
+                report = audit(
+                    rom_path, rm, args.z3ed, {}, None, args.project_context,
+                    check_construction=args.check_construction,
+                    compiled_rom=compiled_path, auto_baseline=args.auto_baseline,
+                    custom_collision_cache=custom_cache,
+                )
+                has_finding = report_has_findings(report)
+                if has_finding:
+                    finding_count += 1
+                entry = {
+                    "room": report["room"],
+                    "room_name": report["room_name"],
+                    "status": "finding" if has_finding else "passed",
+                }
+                if report.get("baseline"):
+                    base_sum = report["baseline"]["summary"]
+                    entry["baseline"] = base_sum
+                    for k, v in base_sum.items():
+                        totals[k] += v
+                if rooms_dir is not None:
+                    json_rel = f"rooms/room_{tag}.json"
+                    (args.out_dir / json_rel).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+                    entry["json"] = json_rel
+                    if emit_html:
+                        html_rel = f"rooms/room_{tag}.html"
+                        write_room_html(report, args.out_dir / html_rel)
+                        entry["html"] = html_rel
+            except subprocess.CalledProcessError as err:
+                error_count += 1
+                detail = (err.stderr or err.stdout or str(err)).strip().splitlines()
+                entry = {
+                    "room": tag,
+                    "status": "inspection_error",
+                    "error": detail[-1] if detail else f"exit {err.returncode}",
+                }
+            room_summaries.append(entry)
+
+        summary = {
+            "rom": str(rom_path),
+            "rom_sha256": rom_sha,
+            "compiled_rom": str(compiled_path) if compiled_path else None,
+            "compiled_rom_sha256": compiled_sha,
+            "dungeon": dungeon_label,
+            "requested_rooms": [f"0x{r:03X}" for r in rooms],
+            "audited_count": len(rooms) - error_count,
+            "inspection_error_count": error_count,
+            "finding_count": finding_count,
+            "baseline_enabled": bool(args.auto_baseline),
+            "totals": dict(totals),
+            "rooms": room_summaries,
+        }
+        if args.out_dir:
+            (args.out_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+            if emit_html:
+                index_file = write_batch_html_index(args.out_dir, summary)
+                if args.html and args.html.resolve() != index_file.resolve():
+                    args.html.write_text(index_file.read_text(), encoding="utf-8")
         if args.json:
-            args.json.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+            args.json.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
         if not outputs:
-            print(json.dumps(report, indent=2))
-        findings = {"unexpected_walk_access", "no_walk_route", "unresolved_endpoint",
-                    "unverified_no_path"}
-        failed = any(r["status"] in findings for r in report["routes"]) or any(
-            r["status"] == "finding" for r in report["pit_masks"] + report["door_access"] + report["wall_contacts"])
-        if "construction" in report:
-            construction = report["construction"]
-            failed |= construction["layout_status"] == "finding" or any(
-                row["status"] == "finding" for row in construction["door_faces"] + construction["wall_joins"])
-        return int(args.fail_on_findings and failed)
+            print(json.dumps(summary, indent=2))
+        if error_count == len(rooms):
+            return 2
+        return int(args.fail_on_findings and finding_count > 0)
     except subprocess.CalledProcessError as error:
         print(f"Room inspection failed ({error.returncode}): {error.stderr.strip()}", file=sys.stderr)
     except (OSError, ValueError, KeyError, TypeError, IndexError) as error:

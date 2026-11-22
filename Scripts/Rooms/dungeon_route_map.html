@@ -91,7 +91,9 @@ element("heading").textContent = audit.room_name.includes(roomId) ? audit.room_n
   `Room ${roomId} · ${audit.room_name}`;
 element("binding").textContent = `${audit.collision.method} · ${audit.collision.state} · ROM ${audit.rom_sha256.slice(0, 12)}`;
 const caveats = audit.collision.custom_tile_types?.includes("unrecognized")
-  ? ["The preview fell back to vanilla custom tile types. A native collision snapshot can resolve this."]
+  ? [audit.collision.dispatch_resolved
+      ? "Static collision uses compiled $07:D7D8 dispatch and overlays; dynamic ASM swaps still need a native --attributes snapshot."
+      : "The preview fell back to vanilla custom tile types. A native collision snapshot can resolve this."]
   : [];
 element("limits").textContent = [...caveats, ...audit.limits].join(" ");
 for (const [kind, color] of Object.entries(colors)) {
