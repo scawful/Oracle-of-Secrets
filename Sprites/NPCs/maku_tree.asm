@@ -124,11 +124,118 @@ Sprite_MakuTree_Prep:
 PaletteFilter_StartBlindingWhite = $00EEF1
 ApplyPaletteFilter = $00E914
 
+; Girl Maku footprint, in pixels from her origin (SprX/SprY = bottom center
+; between the roots). The 27-tile pose spans x -56..+56, y -64..+16; the
+; roots reach x -50..+50 and the art ends at y +5. The test point is Link's
+; body center x ($22+8) and feet y ($20+16). The vanilla barrier
+; (Sprite_PlayerCantPassThrough) only blocks a fixed ~24 px box at the
+; origin, so Link walked through her art and off the north edge of $50.
+!GirlMaku_BoxL    = -56
+!GirlMaku_BoxR    = 56
+!GirlMaku_BoxT    = -60
+!GirlMaku_BoxB    = 8
+!GirlMaku_TalkPad = 6
+!GirlMaku_PushMax = 4
+
 GirlMaku_Interact:
 {
-  JSL Sprite_PlayerCantPassThrough
+  LDA.b $EE : CMP.w SprFloor, X : BNE .done
+  JSR GirlMaku_LinkOffset
+  JSR GirlMaku_BlockLink
+  JSR GirlMaku_TryTalk
+  .done
+  RTS
+}
+
+; Out: $04 = Link x - SprX, $06 = Link y - SprY (16-bit, signed).
+GirlMaku_LinkOffset:
+{
+  LDA.w SprXH, X : XBA : LDA.w SprX, X
+  REP #$20
+  STA.b $08
+  LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.b $08 : STA.b $04
+  SEP #$20
+  LDA.w SprYH, X : XBA : LDA.w SprY, X
+  REP #$20
+  STA.b $08
+  LDA.b $20 : CLC : ADC.w #$0010 : SEC : SBC.b $08 : STA.b $06
+  SEP #$20
+  RTS
+}
+
+; Push Link out of the footprint through the drag offsets $0B7C/$0B7E.
+; Link applies them next frame in Link_HandleVelocityAndSandDrag, before his
+; tile collision, and updates $30/$31, so the camera follows and walls still
+; hold. Sprite_Main clears both offsets every frame.
+GirlMaku_BlockLink:
+{
+  REP #$20
+  LDA.b $04 : SEC : SBC.w #((!GirlMaku_BoxL)&$FFFF)
+  CMP.w #(!GirlMaku_BoxR-(!GirlMaku_BoxL)) : BCC .inside_x
+  .outside
+  SEP #$20
+  RTS
+
+  .inside_x
+  LDA.b $06 : SEC : SBC.w #((!GirlMaku_BoxT)&$FFFF)
+  CMP.w #(!GirlMaku_BoxB-(!GirlMaku_BoxT)) : BCS .outside
+
+  ; Distance to each edge: $08 left, $0A right, $0C up, $0E down.
+  LDA.b $04 : SEC : SBC.w #((!GirlMaku_BoxL)&$FFFF) : INC A : STA.b $08
+  LDA.w #!GirlMaku_BoxR : SEC : SBC.b $04 : STA.b $0A
+  LDA.b $06 : SEC : SBC.w #((!GirlMaku_BoxT)&$FFFF) : INC A : STA.b $0C
+  LDA.w #!GirlMaku_BoxB : SEC : SBC.b $06 : STA.b $0E
+
+  ; Y = nearest edge: 0 up, 1 down, 2 left, 3 right. $00 = its distance.
+  LDY.b #$00 : LDA.b $0C : STA.b $00
+  LDA.b $0E : CMP.b $00 : BCS .not_down
+    STA.b $00 : LDY.b #$01
+  .not_down
+  LDA.b $08 : CMP.b $00 : BCS .not_left
+    STA.b $00 : LDY.b #$02
+  .not_left
+  LDA.b $0A : CMP.b $00 : BCS .not_right
+    STA.b $00 : LDY.b #$03
+  .not_right
+
+  LDA.b $00 : CMP.w #(!GirlMaku_PushMax+1) : BCC .clamped
+    LDA.w #!GirlMaku_PushMax : STA.b $00
+  .clamped
+
+  ; Up and left push by a negative amount.
+  TYA : AND.w #$0001 : BNE .positive
+    LDA.w #$0000 : SEC : SBC.b $00 : STA.b $00
+  .positive
+  LDA.b $00
+  CPY.b #$02 : BCS .horizontal
+    CLC : ADC.w $0B7E : STA.w $0B7E
+    BRA .pushed
+  .horizontal
+    CLC : ADC.w $0B7C : STA.w $0B7C
+  .pushed
+  SEP #$20
+  JSL Link_CancelDash
+  RTS
+}
+
+; Talk when A is pressed just outside the footprint. The vanilla solicited
+; check uses the small !Hitbox at her origin, which Link can no longer reach.
+GirlMaku_TryTalk:
+{
   LDA.b $F6 : BPL .done
-  %ShowSolicitedMessage($0233)
+  LDA.w $0F10, X : BNE .done
+  JSL CheckIfLinkIsBusy : BCS .done
+  REP #$20
+  LDA.b $04 : SEC : SBC.w #(((!GirlMaku_BoxL)-!GirlMaku_TalkPad)&$FFFF)
+  CMP.w #(!GirlMaku_BoxR-(!GirlMaku_BoxL)+!GirlMaku_TalkPad+!GirlMaku_TalkPad) : BCS .far
+  LDA.b $06 : SEC : SBC.w #(((!GirlMaku_BoxT)-!GirlMaku_TalkPad)&$FFFF)
+  CMP.w #(!GirlMaku_BoxB-(!GirlMaku_BoxT)+!GirlMaku_TalkPad+!GirlMaku_TalkPad) : BCS .far
+  SEP #$20
+  %ShowUnconditionalMessage($0233)
+  LDA.b #$40 : STA.w $0F10, X
+  RTS
+  .far
+  SEP #$20
   .done
   RTS
 }
