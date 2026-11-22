@@ -114,7 +114,11 @@ FinaleBreach_TrySpotWarp:
   .outside_16
   SEP #$20
   .not_breach
+if !SPECIAL_OVERWORLD_NATIVE == 1
+  JML Sky8C_TryCloudDrop
+else
   STZ.w NOWARP
+endif
   .keep_latch
   LDA.w $0357
   RTL

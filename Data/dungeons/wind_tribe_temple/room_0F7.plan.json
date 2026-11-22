@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "room": 247,
+  "rom_sha256": "969a5af7cc0dd815e343c95c55d795eafea8424f3fd825ac6f02a4a4c2ea63f9",
+  "edits": [
+    {"op": "append", "object": {"id": 192, "x": 2, "y": 4, "size": 5, "list": 0}},
+    {"op": "append", "object": {"id": 192, "x": 22, "y": 4, "size": 5, "list": 0}},
+
+    {"op": "append", "object": {"id": 256, "x": 6, "y": 4, "size": 0, "list": 0}},
+    {"op": "append", "object": {"id": 260, "x": 6, "y": 8, "size": 0, "list": 0}},
+    {"op": "append", "object": {"id": 256, "x": 2, "y": 8, "size": 0, "list": 0}},
+    {"op": "append", "object": {"id": 258, "x": 22, "y": 4, "size": 0, "list": 0}},
+    {"op": "append", "object": {"id": 262, "x": 22, "y": 8, "size": 0, "list": 0}},
+    {"op": "append", "object": {"id": 258, "x": 26, "y": 8, "size": 0, "list": 0}},
+
+    {"op": "append", "object": {"id": 97, "x": 8, "y": 0, "size": 2, "list": 0}},
+    {"op": "append", "object": {"id": 98, "x": 20, "y": 0, "size": 2, "list": 0}},
+    {"op": "append", "object": {"id": 260, "x": 8, "y": 4, "size": 0, "list": 0}},
+    {"op": "append", "object": {"id": 262, "x": 20, "y": 4, "size": 0, "list": 0}},
+    {"op": "append", "object": {"id": 194, "x": 12, "y": 0, "size": 5, "list": 0}},
+
+    {"op": "append", "object": {"id": 52, "x": 10, "y": 10, "size": 8, "list": 0}},
+    {"op": "append", "object": {"id": 52, "x": 10, "y": 23, "size": 8, "list": 0}},
+    {"op": "append", "object": {"id": 113, "x": 9, "y": 10, "size": 10, "list": 0}},
+    {"op": "append", "object": {"id": 113, "x": 22, "y": 10, "size": 10, "list": 0}},
+    {"op": "append", "object": {"id": 51, "x": 10, "y": 11, "size": 2, "list": 0}},
+    {"op": "append", "object": {"id": 51, "x": 10, "y": 15, "size": 2, "list": 0}},
+    {"op": "append", "object": {"id": 51, "x": 10, "y": 19, "size": 2, "list": 0}},
+
+    {"op": "append", "object": {"id": 199, "x": 14, "y": 15, "size": 0, "list": 0}},
+    {"op": "append", "object": {"id": 4048, "x": 15, "y": 16, "size": 0, "list": 0}},
+
+    {"op": "append", "object": {"id": 113, "x": 13, "y": 24, "size": 14, "list": 0}},
+    {"op": "append", "object": {"id": 113, "x": 18, "y": 24, "size": 14, "list": 0}},
+    {"op": "append", "object": {"id": 113, "x": 13, "y": 38, "size": 7, "list": 0}},
+    {"op": "append", "object": {"id": 113, "x": 18, "y": 38, "size": 7, "list": 0}},
+    {"op": "append", "object": {"id": 52, "x": 13, "y": 48, "size": 2, "list": 0}},
+    {"op": "append", "object": {"id": 199, "x": 14, "y": 24, "size": 0, "list": 0}},
+    {"op": "append", "object": {"id": 199, "x": 14, "y": 28, "size": 0, "list": 0}},
+    {"op": "append", "object": {"id": 199, "x": 14, "y": 32, "size": 0, "list": 0}},
+    {"op": "append", "object": {"id": 199, "x": 14, "y": 36, "size": 0, "list": 0}},
+    {"op": "append", "object": {"id": 199, "x": 14, "y": 40, "size": 0, "list": 0}},
+    {"op": "append", "object": {"id": 199, "x": 14, "y": 44, "size": 0, "list": 0}},
+
+    {"op": "append", "object": {"id": 117, "x": 8, "y": 26, "size": 0, "list": 0}},
+    {"op": "append", "object": {"id": 117, "x": 22, "y": 26, "size": 0, "list": 0}},
+    {"op": "append", "object": {"id": 117, "x": 8, "y": 32, "size": 0, "list": 0}},
+    {"op": "append", "object": {"id": 117, "x": 22, "y": 32, "size": 0, "list": 0}},
+    {"op": "append", "object": {"id": 117, "x": 8, "y": 42, "size": 0, "list": 0}},
+    {"op": "append", "object": {"id": 117, "x": 22, "y": 42, "size": 0, "list": 0}},
+
+    {"op": "append", "object": {"id": 292, "x": 6, "y": 14, "size": 0, "list": 0}},
+    {"op": "append", "object": {"id": 292, "x": 24, "y": 14, "size": 0, "list": 0}},
+
+    {"op": "append", "object": {"id": 135, "x": 6, "y": 21, "size": 0, "list": 0}},
+    {"op": "append", "object": {"id": 135, "x": 24, "y": 21, "size": 0, "list": 0}},
+    {"op": "append", "object": {"id": 135, "x": 8, "y": 53, "size": 0, "list": 0}},
+    {"op": "append", "object": {"id": 135, "x": 22, "y": 53, "size": 0, "list": 0}},
+
+    {"op": "append", "object": {"id": 4015, "x": 6, "y": 48, "size": 15, "list": 0}},
+    {"op": "append", "object": {"id": 4015, "x": 6, "y": 50, "size": 15, "list": 0}},
+    {"op": "append", "object": {"id": 4015, "x": 24, "y": 48, "size": 15, "list": 0}},
+    {"op": "append", "object": {"id": 4015, "x": 24, "y": 50, "size": 15, "list": 0}}
+  ]
+}
