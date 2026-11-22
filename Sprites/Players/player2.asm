@@ -154,7 +154,7 @@ P2_Tick:
   SEP #$20
   PHA
   LDA.l P2_Magic : CMP.b #!P2_MAGIC&$FF : BNE .not_joined
-  LDA.l P2_Magic+1 : CMP.b #!P2_MAGIC>>8 : BEQ .joined
+  LDA.l P2_Magic+1 : CMP.b #!P2_MAGIC>>8 : BEQ .restore_and_tick
 .not_joined:
   ; Unjoined fast path: check Pad-2 Start edge with a single $00421B read on the
   ; 99.9% non-Start path (no PHB/PLB/JSR or duplicate IO read).
@@ -175,11 +175,11 @@ endif
   JML !P2_FollowerMain
 .join_edge_pop:
   PLA
-.join_edge:
   LDA.b #$00 : STA.l P2_LeadPort2
+.restore_and_tick:
+  ; The magic check and the Start edge share the outer 8-bit save.
   PLA
   PLP
-.joined:
   PHP
   REP #$30
   PHA : PHX : PHY

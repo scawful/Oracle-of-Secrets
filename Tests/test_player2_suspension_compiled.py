@@ -145,6 +145,12 @@ def main():
                         control_failures.append(name);control_details[name]=str(error) or 'Expected behavioral assertion failed'
                     else:raise
                 finally:f.close()
+            def joined_tick(f):
+                f.stub_long(0x099F91, lambda _: None)
+                f.put(0x7EF303,1)  # Preserve the real tick ABI without drawing.
+                f.run('P2_Tick',long_return=True,db=6)
+                assert f.cpu.x==6 and f.cpu.y==7
+            check('joined-tick-balances-follower-return-stack',joined_tick,True)
             if variant=='candidate':
                 def controller_swap(f):
                     # Physical pad 1 Right+B, pad 2 Left+L.
