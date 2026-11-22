@@ -397,7 +397,8 @@ class Harness:
         self.add_stub("Sprite_SpawnDynamically", spawn_dynamically)
         self.add_stub("SpriteDraw_RaceGameLady", nop)
         self.add_stub("HouseVillager_Main", nop)
-        self.add_stub("Wolfos_NmiUpload", nop)
+        if "Wolfos_NmiUpload" in self.labels:
+            self.add_stub("Wolfos_NmiUpload", nop)
 
     def call_jsl(self, target: int, *, a: int = 0, x: int = 0, y: int = 0,
                  mf: bool = True, xf: bool = True, dbr: int = 0, max_ops: int = 50000) -> int:
