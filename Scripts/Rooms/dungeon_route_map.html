@@ -35,6 +35,10 @@
   <aside>
     <h2>Route result</h2>
     <p id="route-detail"></p>
+    <section id="mask-report" hidden>
+      <h2>Pit mask coverage</h2>
+      <ul id="mask-results"></ul>
+    </section>
     <h2>Interactions</h2>
     <div id="interactions"></div>
     <p id="interaction-detail" aria-live="polite"></p>
@@ -61,6 +65,9 @@ const texts = {
   unresolved_endpoint: "A marked stance could not be evaluated"
 };
 const finding = new Set(["unexpected_walk_access", "no_walk_route", "unresolved_endpoint", "unverified_no_path"]);
+const masks = audit.pit_masks || [];
+const maskMarkers = {missing: ["#fe7770", "missing pit mask"], overdraw: ["#f2bb6b", "unexpected pit mask overdraw"],
+  bed_gap: ["#9d8efa", "missing lower bed"]};
 let selectedInteraction = null;
 const roomId = audit.room.replace("0x", "$");
 element("heading").textContent = audit.room_name.includes(roomId) ? audit.room_name :
@@ -78,6 +85,21 @@ for (const [kind, color] of Object.entries(colors)) {
 }
 for (const [index, check] of audit.routes.entries()) {
   route.add(new Option(check.name, String(index)));
+}
+element("mask-report").hidden = masks.length === 0;
+for (const mask of masks) {
+  const item = document.createElement("li");
+  item.className = mask.status === "passed" ? "" : "finding";
+  const bed = mask.bed_object_ids?.length ? ` · ${mask.bed_gap_tile8.length} lower bed gaps` : "";
+  item.textContent = `${mask.name} · ${mask.required_cells - mask.missing_tile8.length}/${mask.required_cells} pit cells masked · ${mask.overdraw_tile8.length} unexpected overdraw${bed}`;
+  element("mask-results").append(item);
+}
+for (const [kind, [color, label]] of Object.entries(maskMarkers)) {
+  if (!masks.some(mask => mask[`${kind}_tile8`].length)) continue;
+  const chip = document.createElement("span");
+  chip.style.setProperty("--chip", color);
+  chip.textContent = label;
+  element("legend").append(chip);
 }
 function selected() {
   return route.value === "" ? null : audit.routes[Number(route.value)];
@@ -99,6 +121,14 @@ function draw() {
       ctx.fillStyle = "#38806b";
     }
     ctx.fillRect((index % 64) * 8, Math.floor(index / 64) * 8, 8, 8);
+  }
+  if (plane.value === "upper") {
+    for (const mask of masks) {
+      for (const [kind, [color]] of Object.entries(maskMarkers)) {
+        ctx.fillStyle = color;
+        for (const [x, y] of mask[`${kind}_tile8`]) ctx.fillRect(x * 8, y * 8, 8, 8);
+      }
+    }
   }
   for (const item of audit.interactions) {
     if (item.layer && item.layer !== plane.value) continue;

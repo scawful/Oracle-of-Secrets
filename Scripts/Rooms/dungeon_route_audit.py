@@ -10,6 +10,8 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
+from dungeon_layout_preflight import read_trace
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Agents"))
 from scene_director import pathfind
 
@@ -20,6 +22,7 @@ CELL = pathfind.CELL
 UW_VECTORS = 0x3D7D8
 # Separate-layer south stairs occupy a 4×4 Tile8 footprint on both planes.
 SEPARATE_LAYER_SOUTH_STAIR = 0xF9C
+RECTANGULAR_PIT_MASKS = {0xC2, 0xC3}
 INTERACTION_SPRITES = {
     0xA3: ("cart", "Board"),
     0xAF: ("lever", "Strike"),
@@ -229,6 +232,53 @@ def check_route(check, grids, areas, preview_incomplete=False):
             "path_px": path}
 
 
+def rectangle_cells(rect):
+    if (len(rect) != 4 or any(type(v) is not int for v in rect)
+            or not (0 <= rect[0] < rect[2] <= GRID and 0 <= rect[1] < rect[3] <= GRID)):
+        raise ValueError("Pit mask bounds must be [left, top, right, bottom] in Tile8, with exclusive ends")
+    left, top, right, bottom = rect
+    return {(x, y) for y in range(top, bottom) for x in range(left, right)}
+
+
+def check_pit_mask(check, upper, kinds, painted, bed=()):
+    bounds = rectangle_cells(check["bounds_tile8"])
+    allowed = set().union(*(rectangle_cells(rect)
+                            for rect in check.get("allow_overdraw_tile8", [])))
+    if not allowed <= bounds:
+        raise ValueError("Allowed pit mask overdraw must lie inside the check bounds")
+    required = {(x, y) for x, y in bounds if kinds[upper[y * GRID + x]] == "pit"}
+    coverage = painted & bounds
+    missing = required - coverage
+    overdraw = coverage - required - allowed
+    bed_gaps = required.difference(bed) if check.get("bed_object_ids") else set()
+    return {**check, "required_cells": len(required), "painted_cells": len(coverage),
+            "missing_tile8": sorted(missing), "overdraw_tile8": sorted(overdraw),
+            "bed_gap_tile8": sorted(bed_gaps),
+            "status": "passed" if required and not (missing or overdraw or bed_gaps) else "finding"}
+
+
+def inspect_pit_masks(z3ed, rom, room, checks, upper, kinds):
+    """Read floor-mask paint events from a fresh room-bound renderer trace."""
+    with TemporaryDirectory(prefix="oos-pit-mask-") as directory:
+        path = Path(directory) / "paint.json"
+        read_z3ed(z3ed, rom, room, "dungeon-object-validate", f"--trace-out={path}")
+        objects, trace_room, _, trace_sha = read_trace(path, digest(path.read_bytes()))
+    if trace_room != room:
+        raise ValueError("Pit mask paint trace is bound to a different room")
+    painted = {(tile["x_tile"], tile["y_tile"]) for obj in objects.values()
+               if obj["object_id_dec"] in RECTANGULAR_PIT_MASKS
+               for tile in obj["tiles"] if tile["layer"] == 0}
+    results = []
+    for check in checks:
+        bed_ids = {int(value, 0) for value in check.get("bed_object_ids", [])}
+        bed = {(tile["x_tile"], tile["y_tile"]) for obj in objects.values()
+               if obj["object_id_dec"] in bed_ids
+               for tile in obj["tiles"] if tile["layer"] == 1}
+        results.append(check_pit_mask(check, upper, kinds, painted, bed)
+                       | {"trace_sha256": trace_sha})
+    return results
+
+
 def audit(rom, room, z3ed, intent, attributes, project_context=None):
     raw_rom = rom.read_bytes()
     body = raw_rom
@@ -256,6 +306,9 @@ def audit(rom, room, z3ed, intent, attributes, project_context=None):
     preview_incomplete = "unrecognized" in collision.get("custom_tile_types", "")
     checks = [check_route(check, grids, areas, preview_incomplete)
               for check in intent.get("routes", [])]
+    pit_masks = []
+    if intent.get("pit_masks"):
+        pit_masks = inspect_pit_masks(z3ed, rom, room, intent["pit_masks"], attrs["upper"], kinds)
     if rom.read_bytes() != raw_rom:
         raise ValueError("ROM changed during inspection. Retry against a stable copy")
     return {
@@ -266,11 +319,13 @@ def audit(rom, room, z3ed, intent, attributes, project_context=None):
                            "area_sizes": dict(Counter(i for i in areas[layer] if i))}
                    for layer in LAYERS},
         "tile_kinds": kinds, "interactions": interactions, "routes": checks,
+        "pit_masks": pit_masks,
         "limits": [
             "Geometry model. Mapped areas can include padding outside the room.",
             "Interaction markers show nearby walking areas. Effects, drops and transitions are not simulated.",
             "Cart movement, enemy motion, dynamic tile changes and sub-tile routes require separate evidence.",
-        ],
+        ] + (["Mask coverage uses renderer tile writes. Check final draw order, hardware priority and occlusion in a native frame."]
+             if pit_masks else []),
     }
 
 
@@ -278,7 +333,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rom", required=True, type=Path)
     parser.add_argument("--room", required=True, type=lambda text: int(text, 16))
-    parser.add_argument("--intent", type=Path, help="Optional JSON room route expectations")
+    parser.add_argument("--intent", type=Path, help="Optional JSON walking-route and pit-mask expectations")
     parser.add_argument("--attributes", type=Path, help="Optional binary snapshot of both collision maps")
     parser.add_argument("--project-context", type=Path, help="Optional Yaze project descriptor for room metadata")
     parser.add_argument("--z3ed", default="z3ed")
@@ -307,7 +362,9 @@ def main(argv=None):
             print(json.dumps(report, indent=2))
         findings = {"unexpected_walk_access", "no_walk_route", "unresolved_endpoint",
                     "unverified_no_path"}
-        return int(args.fail_on_findings and any(r["status"] in findings for r in report["routes"]))
+        failed = any(r["status"] in findings for r in report["routes"]) or any(
+            r["status"] == "finding" for r in report["pit_masks"])
+        return int(args.fail_on_findings and failed)
     except subprocess.CalledProcessError as error:
         print(f"Room inspection failed ({error.returncode}): {error.stderr.strip()}", file=sys.stderr)
     except (OSError, ValueError, KeyError, TypeError, IndexError) as error:

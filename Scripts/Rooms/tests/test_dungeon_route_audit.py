@@ -6,7 +6,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from dungeon_route_audit import (
-    UW_VECTORS, check_route, explore, interaction_approaches, pathfind,
+    UW_VECTORS, check_pit_mask, check_route, explore, interaction_approaches, pathfind,
     room_interactions, tile_behaviors,
 )
 
@@ -70,6 +70,24 @@ class RouteAuditTest(unittest.TestCase):
         self.assertEqual(stair["action"], "Change floor")
         areas = {"upper": [1] * pathfind.LAYER_SIZE, "lower": [2] * pathfind.LAYER_SIZE}
         self.assertEqual(interaction_approaches(stair, areas), {"upper": [1], "lower": [2]})
+
+    def test_pit_mask_reports_holes_and_unapproved_overdraw(self):
+        upper = bytearray(pathfind.LAYER_SIZE)
+        upper[64 + 1:64 + 4] = bytes([0x20] * 3)
+        kinds = {0: "floor", 0x20: "pit"}
+        check = {"bounds_tile8": [1, 1, 5, 3], "allow_overdraw_tile8": [[4, 1, 5, 2]]}
+        painted = {(1, 1), (3, 1), (4, 1), (3, 2)}
+        result = check_pit_mask(check, upper, kinds, painted)
+        self.assertEqual(result["missing_tile8"], [(2, 1)])
+        self.assertEqual(result["overdraw_tile8"], [(3, 2)])
+        self.assertEqual(result["status"], "finding")
+        complete = painted | {(2, 1)}
+        complete.remove((3, 2))
+        self.assertEqual(check_pit_mask(check, upper, kinds, complete)["status"], "passed")
+        check["bed_object_ids"] = ["0xE0"]
+        self.assertEqual(check_pit_mask(check, upper, kinds, complete, {(1, 1), (2, 1)})["bed_gap_tile8"],
+                         [(3, 1)])
+        self.assertEqual(check_pit_mask(check, upper, kinds, complete, complete)["status"], "passed")
 
 
 if __name__ == "__main__":
