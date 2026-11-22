@@ -499,7 +499,8 @@ class StartupGbcSpawnTests(unittest.TestCase):
                     f.close()
 
     def test_load_overworld_preserves_light_world_and_active_masks(self) -> None:
-        # Light World clears mask 0/6 and invokes Palette_ArmorAndGloves
+        # Light World clears mask 0/6 and invokes Palette_ArmorAndGloves,
+        # while preserving active Minish ($05) across house/cave exits.
         f = Fixture(self._lib, self._gbc_rom, self._gbc_labels)
         f.stubs = {0x018100: "Palette_ArmorAndGloves"}
         try:
@@ -508,6 +509,19 @@ class StartupGbcSpawnTests(unittest.TestCase):
             f.put(0x00BC, 0x3B)
             _run_until_stop(f, "LoadOverworld_CheckForGbcLink")
             self.assertEqual(f.get(0x02B2), 0x00)
+            self.assertEqual(f.calls, ["Palette_ArmorAndGloves"])
+        finally:
+            f.close()
+
+        f = Fixture(self._lib, self._gbc_rom, self._gbc_labels)
+        f.stubs = {0x018100: "Palette_ArmorAndGloves"}
+        try:
+            f.put(0x7EF3CA, 0x00)
+            f.put(0x02B2, 0x05)
+            f.put(0x00BC, 0x39)
+            _run_until_stop(f, "LoadOverworld_CheckForGbcLink")
+            self.assertEqual(f.get(0x02B2), 0x05)
+            self.assertEqual(f.get(0x00BC), 0x39)
             self.assertEqual(f.calls, ["Palette_ArmorAndGloves"])
         finally:
             f.close()
