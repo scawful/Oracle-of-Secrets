@@ -367,7 +367,98 @@ DekuLaunch_EnsureLaunchWings:
     LDA.b DekuFloating : BNE .done
       LDA.b #$02 : STA.b DekuFloating
       LDA.b #$FF : STA.b FallTimer
+      ; Snappy MM-style flower spring takeoff for Deku Link only:
+      ; skip vanilla Quake's 54-frame idle spin windup when starting fresh
+      ; ($031D == 0) and launch on a crisp 18-frame apex parabola ($24).
+      LDA.w $031D : BNE .done
+        LDA.b #$09 : STA.w $031D
+        LDA.b #$04 : STA.b $3D
+        LDA.b #$24 : STA.w $0362 : STA.w $0363
   .done
+  RTL
+}
+
+; Returns Carry SET when LinkState_UsingQuake step X should play swish SFX3.$23:
+;   - Step $04 for Moosh / non-Deku forms (vanilla cadence)
+;   - Step $0A for Deku Link (!CurrentMask == #$01) snappy launch ascent
+; Preserves X and Y (M=8, X=8).
+DekuLaunch_CheckSwishSfx:
+{
+  CPX.b #$04 : BEQ .yes
+  CPX.b #$0A : BNE .no
+  LDA.w !CurrentMask : CMP.b #$01 : BEQ .yes
+.no
+  CLC
+  RTL
+.yes
+  SEC
+  RTL
+}
+
+; Shared step-$0B hover start (frees space inside Bank $07 LinkState_UsingQuake).
+DekuLaunch_StartHover:
+{
+  LDA.b #$01 : STA.w $0324 : STA.b DekuFloating
+  LDA.b #$12 : STA.b $24
+  STZ.b $25
+  LDA.b #$FF : STA.b FallTimer
+  RTL
+}
+
+; Called via JSL from LinkState_UsingQuake Step $0A when LinkZ >= 0 and LinkRecoilZ < 0 (apex).
+; For Deku Link (!CurrentMask == #$01), seamlessly enters hover right at the parabola apex
+; (Z=$12, DekuFloating=$01, FallTimer=$FF, $4D=0) instead of dropping back to Z=0 and popping up.
+; Returns Carry SET when Deku hover began (caller exits), Carry CLEAR for Moosh/other forms.
+DekuLaunch_TryApexHover:
+{
+  LDA.w !CurrentMask : CMP.b #$01 : BNE .not_deku
+    LDA.b #$0B : STA.w $031D
+    LDA.b #$01 : STA.w $0324
+    STA.b DekuFloating
+    LDA.b #$FF : STA.b FallTimer
+    LDA.b #$12 : STA.b $24
+    STZ.b $25
+    STZ.b $4D
+    STZ.b $29
+    STZ.w $0362
+    STZ.w $0363
+    STZ.w $0364
+    STZ.w $031C
+    LDA.b #$13 : STA.b $3D
+    SEC
+    RTL
+  .not_deku
+  CLC
+  RTL
+}
+
+; TileBehavior_DeepWater ($07DCB6) hook — M=16, X=16, DBR=$07.
+; While hovering ($5D == #$0A and DekuFloating != 0), suppress Deep Water flag ($0341)
+; so Deku Link glides smoothly over deep water (OW, SW, and Dungeons) without mid-air
+; splash/drown/forced-swim. Resumes normal water behavior immediately on landing.
+DekuHover_TileBehavior_DeepWater:
+{
+  LDA.b $5D : AND.w #$00FF : CMP.w #$000A : BNE .vanilla
+  LDA.b DekuFloating : AND.w #$00FF : BNE .skip
+  .vanilla
+  LDA.b $0A
+  TSB.w $0341
+  .skip
+  RTL
+}
+
+; TileBehavior_SpikeFloor ($07DDCF) hook — M=16, X=16, DBR=$07.
+; While hovering ($5D == #$0A and DekuFloating != 0), return $0080 so BNE .no_damage
+; is taken and hovering Link flies safely above ground spikes without taking floor damage.
+DekuHover_TileBehavior_SpikeFloor:
+{
+  LDA.b $5D : AND.w #$00FF : CMP.w #$000A : BNE .vanilla
+  LDA.b DekuFloating : AND.w #$00FF : BNE .skip
+  .vanilla
+  LDA.w $0403 : AND.w #$0080
+  RTL
+  .skip
+  LDA.w #$0080
   RTL
 }
 
@@ -385,11 +476,15 @@ LinkItem_DekuMask:
     LDA.w $0C4E : BNE .continue
       JSR Link_CheckNewY_ButtonPress : BCC .continue
         LDA $3A : AND.b #$BF : STA $3A
-        LDX.b #$02
-        JSR LinkItem_EvaluateMagicCost : BCC .return
-          JSL DekuLink_ShootBubbleOrStartHover
-          JSL DekuLaunch_EnsureLaunchWings
-          RTS
+        ; Launching from a Deku Flower ($71 != 0) is FREE (0 MP, prevents far-side
+        ; island softlocks & matches Majora's Mask). Bubble shots off-flower still cost MP.
+        LDA.b $71 : BNE .do_deku_action
+          LDX.b #$02
+          JSR LinkItem_EvaluateMagicCost : BCC .return
+        .do_deku_action
+        JSL DekuLink_ShootBubbleOrStartHover
+        JSL DekuLaunch_EnsureLaunchWings
+        RTS
 
   .continue
   ; Don't transform while shooting
@@ -447,11 +542,11 @@ LinkState_UsingQuake:
     LDA.b $24 : STA.w $0364 : BMI .still_ascending
 
       ; End of ASCEND -------------------------------------
-      LDY.b #$00 : LDA.b LinkRecoilZ : BPL .done_ascending
-        LDY.b #$00 ; Thrust Sword Down OAM Frame Set
+      LDA.b LinkRecoilZ : BPL .done_ascending
+        JSL DekuLaunch_TryApexHover : BCS .exit
 
       .done_ascending
-        STY.w $031C : BRA .exit
+        STZ.w $031C : BRA .exit
       ; ---------------------------------------------------
 
   .not_ascending
@@ -460,7 +555,7 @@ LinkState_UsingQuake:
     .still_ascending
     INC.w LinkSpinStep
     LDX.w LinkSpinStep
-    CPX.b #$04 : BNE .skip_swish_sfx
+    JSL DekuLaunch_CheckSwishSfx : BCC .skip_swish_sfx
       PHX : LDA.b #$23 : JSR PlaySFX_Set3 : PLX
     .skip_swish_sfx
     CPX.b #$0C : BNE .dont_reset_step
@@ -472,14 +567,7 @@ LinkState_UsingQuake:
 
     LDA.w $0324 : BNE .special ; Prevent repeat spellcast check
     CPX.b #$0B : BNE .special ; Animation step check
-
-      ; -------------------------------------------------
-      ; Prevent repeat spellcast set
-      LDA.b #$01 : STA.w $0324
-      LDA.b #$12 : STA.b LinkZ
-      LDA.b #$FF : STA.b FallTimer
-      LDA.b #$01 : STA.b DekuFloating
-      ; -------------------------------------------------
+      JSL DekuLaunch_StartHover
 
   .exit
   RTS
@@ -499,3 +587,17 @@ assert pc() <= $07A779
 ; Previously would skip velocity for LinkState 0x0A
 org $07E38B
   LDA.b $5D : CMP.b #$09
+
+; Hover bypass over Deep Water (OW/SW/Dungeons) and Spike Floors
+org $07DCB6 ; @hook module=Masks name=DekuHover_TileBehavior_DeepWater kind=jsl target=DekuHover_TileBehavior_DeepWater expected_m=16 expected_x=16 protected_size=6
+  assert read4($07DCB6) == $410C0AA5 && read2($07DCBA) == $6003, "Expected TileBehavior_DeepWater at $07DCB6"
+  JSL DekuHover_TileBehavior_DeepWater
+  NOP
+  RTS
+assert pc() == $07DCBC
+
+org $07DDCF ; @hook module=Masks name=DekuHover_TileBehavior_SpikeFloor kind=jsl target=DekuHover_TileBehavior_SpikeFloor expected_m=16 expected_x=16 protected_size=6
+  assert read4($07DDCF) == $290403AD && read2($07DDD3) == $0080, "Expected TileBehavior_SpikeFloor $0403 mask at $07DDCF"
+  JSL DekuHover_TileBehavior_SpikeFloor
+  NOP #2
+assert pc() == $07DDD5

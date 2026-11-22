@@ -126,6 +126,23 @@ if !SPECIAL_OVERWORLD_SEMANTIC_ENABLED == 1
 endif
 endif
 endif
+  ; Deku Swamp bog surface (Tile8 $0153, t16=0x0A45 on OW $2E/$2F and SW $A8/$A9):
+  ; vanilla $0E9459 marks $0153 as solid $02, blocking Deku Flower hover across the
+  ; swamp lagoon. Map $0153 -> $08 (Deep Water) exclusively on the 4 Deku Swamp maps
+  ; so walking respects the bog (splash/swim, zero stuck-in-solid) while Deku Hover
+  ; glides cleanly across it.
+  CPX.w #$0153 : BNE .vanilla_table
+  LDA.l $7E001B : AND.w #$00FF : BNE .vanilla_table
+  LDA.l $7E008A : AND.w #$00FF
+  CMP.w #$002E : BEQ .swamp_bog_water
+  CMP.w #$002F : BEQ .swamp_bog_water
+  CMP.w #$00A8 : BEQ .swamp_bog_water
+  CMP.w #$00A9 : BNE .vanilla_table
+.swamp_bog_water
+  PLP
+  LDA.w #$0008
+  RTL
+.vanilla_table
   PLP
   LDA.l $0E9459, X
   RTL

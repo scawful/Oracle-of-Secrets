@@ -338,6 +338,11 @@ jobs:
           printf '\xA5\x72\x91\x90\xC8' | dd of=test.sfc bs=1 seek=$((0x4241B)) conv=notrunc 2>/dev/null  # $08A41B arrow char store (Masks/horse_sparse_runtime.asm)
           printf '\xA0\x00\xA5\x11' | dd of=test.sfc bs=1 seek=$((0x6A191)) conv=notrunc 2>/dev/null  # $0DA191 PlayerOam_Main entry (Masks/horse_form.asm)
           printf '\xA9\x00\xEB\xB9\xCE\x83' | dd of=test.sfc bs=1 seek=$((0x28436)) conv=notrunc 2>/dev/null  # $058436 ArcheryGame_Octo payout load (Items/magic_rings.asm)
+          # Vanilla Bank $07 hover immunity & OW pit-slip preimages (Masks/deku_mask.asm, Masks/mask_routines.asm).
+          printf '\xA5\x5D\xC9\x05' | dd of=test.sfc bs=1 seek=$((0x3BECC)) conv=notrunc 2>/dev/null  # $07BECC OW vertical pit-slip check
+          printf '\xA5\x5D\xC9\x05' | dd of=test.sfc bs=1 seek=$((0x3C903)) conv=notrunc 2>/dev/null  # $07C903 OW horizontal pit-slip check
+          printf '\xA5\x0A\x0C\x41\x03\x60' | dd of=test.sfc bs=1 seek=$((0x3DCB6)) conv=notrunc 2>/dev/null  # $07DCB6 TileBehavior_DeepWater
+          printf '\xAD\x03\x04\x29\x80\x00' | dd of=test.sfc bs=1 seek=$((0x3DDCF)) conv=notrunc 2>/dev/null  # $07DDCF TileBehavior_SpikeFloor
 
           # Grow to the real 4 MiB base size after the seeders, which validate the
           # 2 MiB image. Keeps zero-filled bank $50 in bounds for the D4 water slot

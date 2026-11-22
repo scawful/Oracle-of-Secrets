@@ -108,11 +108,23 @@ Sprite_DekuLeaf_Main:
     JSR CheckIfPlayerIsOn : BCS + : JMP .not_on_flower : +
       LDA.b #$01 : STA.b $71
       LDA.w $02B2 : CMP.b #$01 : BEQ + : JMP .mark_on_only : +
-        ; Launching out of the flower ($5D == $0A): unhide Link immediately & trigger burst once.
+        ; Launching out of OR gliding over a flower ($5D == $0A):
+        ; unhide Link immediately & handle launch burst or chained flower updraft boost.
         LDA.b $5D : CMP.b #$0A : BNE .not_launching_on
           JSR DekuLeaf_ClearBurrowHide
           LDA.b #$01 : STA.w SprMiscA, X
           LDA.w SprMiscB, X : BNE .done_on
+            ; Gliding ($70 == $01) over a fresh second flower (FallTimer < $E0):
+            ; Chained Updraft Boost refreshes FallTimer=$FF, lifts LinkZ=$12, plays SFX2.$21.
+            LDA.b $70 : CMP.b #$01 : BNE .do_launch_burst
+            LDA.b $5C : CMP.b #$E0 : BCS .done_on
+              LDA.b #$FF : STA.b $5C
+              LDA.b #$12 : STA.b $24
+              STZ.b $25
+              PHX
+              LDA.b #$21 : JSL SpriteSFX_QueueSFX2WithPan
+              PLX
+            .do_launch_burst
             JSR DekuLeaf_TriggerLaunchBurst
           RTS
 
@@ -238,13 +250,18 @@ Sprite_DekuLeaf_Main:
 
 ; Returns Carry SET when Link is calm & grounded (eligible to burrow inside Coiled Bud):
 ;   $4D == 0 (no recoil/hop/pit), $0C4E == 0 (no mask transform),
-;   $5D == 0 (or $5D == $11 same-frame Grab race on fresh A-press $F6 bit 7),
+;   $5D == 0 (with $0376 == 0, or same-frame wall-grab $0376 != 0 on fresh A-press $F6 bit 7),
+;   or $5D == $11 same-frame Pegasus Dash race on fresh A-press $F6 bit 7,
 ;   and grounded ($24 == 0 or $24 >= $F0 [$FF ground sentinel]).
 DekuLeaf_CanBurrow:
 {
   LDA.b $4D : ORA.w $0C4E : BNE .no
-  LDA.b $5D : BEQ .check_ground
+  LDA.b $5D : BEQ .chk_wall_grab
   CMP.b #$11 : BNE .no
+    LDA.b $F6 : BPL .no
+    BRA .check_ground
+  .chk_wall_grab
+  LDA.w $0376 : BEQ .check_ground
     LDA.b $F6 : BPL .no
   .check_ground
   LDA.b $24 : BEQ .yes
@@ -257,16 +274,31 @@ DekuLeaf_CanBurrow:
   RTS
 }
 
-; Cancels same-frame Player_Main Grab/Dash ($5D=$11) started on A-press before
-; Sprite_DekuLeaf_Main could handle A-burrow/unburrow.
+; Belt-and-suspenders fallback cancelling same-frame Player_Main Dash ($5D=$11) or
+; wall/bush Grab ($0376 != 0) if Link stepped onto the flower & pressed A on the exact
+; same frame (before $71 was set for TapRoll_OnAPressHook's preemptive guard).
 DekuLeaf_CancelGrabRace:
 {
-  LDA.b $5D : CMP.b #$11 : BNE .done
+  LDA.b $5D : CMP.b #$11 : BNE .chk_grab
     STZ.b $5D
     STZ.b $5E
     STZ.w $0372
     STZ.w $0374
+    STZ.w $02F1
+    STZ.w $036C
+    STZ.w $0306
     LDA.b #$01 : TRB.b $50
+    LDA.b #$80 : TRB.b $3B
+  .chk_grab
+  LDA.w $0376 : BEQ .done
+    STZ.w $0376
+    STZ.w $036C
+    STZ.w $0306
+    STZ.w $030A
+    STZ.w $030B
+    STZ.w $030D
+    LDA.b #$01 : TRB.b $50
+    LDA.b #$80 : TRB.b $3B
   .done
   RTS
 }

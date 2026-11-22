@@ -251,6 +251,23 @@ ZoraSwim_LatchSeaCurrent:
   RTL
 }
 
+; Sea Current / Rough Water tile behavior (M=16, X=16, DBR=$07):
+; Skip current & deep-water flagging while Deku/Moosh hovering ($5D==$0A, $70!=0).
+ZoraSwim_TileBehavior_SeaCurrent:
+{
+  PHA
+  LDA.b $5D : AND.w #$00FF : CMP.w #$000A : BNE .apply
+  LDA.b $70 : AND.w #$00FF : BNE .skip
+.apply
+  PLA
+  TSB.w $03F1
+  LDA.b $0A : TSB.w $0341
+  RTL
+.skip
+  PLA
+  RTL
+}
+
 print "End of Masks/zora_mask.asm Bank36 ", pc
 assert pc() <= $36F200, "Masks/zora_mask.asm Bank $36 helpers reached DungeonWeb ($36F200)"
 
@@ -421,8 +438,7 @@ TileBehavior_SeaCurrent_Right:
   LDA.w #$1000
 
 TileBehavior_SeaCurrent_Common:
-  TSB.w $03F1
-  LDA.b $0A : TSB.w $0341
+  JSL ZoraSwim_TileBehavior_SeaCurrent
   RTS
 
 ; Overworld Rough-Water Zora-Link Swim Gate tile behaviors ($6C-$6F; M=16, X=16, DBR=$07).
