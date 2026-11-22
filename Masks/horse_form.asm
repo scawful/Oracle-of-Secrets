@@ -251,6 +251,12 @@ HorseForm_ClearState:
   STA.l Horse_PrevDpad
   LDA.b #$FF : STA.l Horse_FrameFenceCheckedDir
   STA.l Horse_PrevMoveDir
+if defined("HORSE_MINIGAME_DEFINED")
+  JSL HorseGame_ResetSession
+else
+  LDA.b #$00 : STA.l HorseGame_State
+  LDA.b #$FF : STA.l HorseGame_State+6
+endif
   PLP
   RTL
 }
@@ -983,7 +989,7 @@ Horse_DrawPlayerOam_Long:
   LDY.w $0352
 
   ; Slot 0: Rider Head ($08, SP-7, highest priority).
-  JSR Horse_EmitRiderHead
+  JSL Horse_EmitRiderHead_Long
 
   ; Vanilla-style tall grass / shallow water hoof reaction OAM ($0351) layered in front of hooves.
   JSL Horse_EmitFootReaction_Long
@@ -992,12 +998,12 @@ Horse_DrawPlayerOam_Long:
   ; frame behind Epona's ears; other directions place Rider Body in front of Epona.
   SEP #$20
   LDA.b $2F : CMP.b #$02 : BEQ .south_oam_order
-    JSR Horse_EmitRiderBody
+    JSL Horse_EmitRiderBody_Long
     JSR Horse_EmitEponaBody
     BRA .draw_shadow
   .south_oam_order
     JSR Horse_EmitEponaBody
-    JSR Horse_EmitRiderBody
+    JSL Horse_EmitRiderBody_Long
 
   .draw_shadow
   SEP #$20
@@ -1014,9 +1020,10 @@ Horse_DrawPlayerOam_Long:
   REP #$20
   TYA : SEC : SBC.w $0352 : CMP.w #41 : BCS .shadow_done_m16
   SEP #$20
-  ; Slots 6..7: Ground hoof shadow (two 8x8 tiles $6C at SX16, SY16+12)
+  ; Slots 6..7: Ground hoof shadow (two 8x8 tiles $6C at SX16, SY16+12).
+  ; Keep ground OBJ priority 2 ($28/$68) even when Horse_State sets $65=$30.
+  LDA.b $65 : AND.b #$CF : ORA.b #$28 : STA.b $0A
   LDA.b #$6C : STA.b $0B
-  LDA.b #$08 : ORA.b $65 : STA.b $0A
   LDA.b #$00 : STA.b $0C
   REP #$20
   LDA.b $00 : STA.b $08
@@ -1025,7 +1032,7 @@ Horse_DrawPlayerOam_Long:
   INY #4
 
   SEP #$20
-  LDA.b #$48 : ORA.b $65 : STA.b $0A
+  LDA.b $0A : ORA.b #$40 : STA.b $0A
   REP #$20
   LDA.b $00 : CLC : ADC.w #$0008 : STA.b $08
   JSR HorseOam_WriteSlot
@@ -1060,51 +1067,6 @@ Horse_ApplyFencePriority:
   JMP Horse_ApplyFencePriority_Impl
 }
 
-; Emits 16x16 Rider Head ($08) or Body ($0C) on SP-7 using DP $0D=frame. Returns M=16, X=16.
-Horse_EmitRiderHead:
-{
-  REP #$30
-  LDA.b $0D : AND.w #$00FF : TAX
-  SEP #$20
-  LDA.l HorseRider_HeadX, X : STA.b $08
-  LDA.l HorseRider_HeadY, X : STA.b $09
-  LDA.b #$08 : STA.b $0B
-  BRA Horse_EmitRiderCommon
-}
-
-Horse_EmitRiderBody:
-{
-  REP #$30
-  LDA.b $0D : AND.w #$00FF : TAX
-  SEP #$20
-  LDA.l HorseRider_BodyX, X : STA.b $08
-  LDA.l HorseRider_BodyY, X : STA.b $09
-  LDA.b #$0C : STA.b $0B
-}
-
-Horse_EmitRiderCommon:
-{
-  LDA.b $2F : CMP.b #$04 : BNE .rider_no_flip
-    LDA.l HorseFrame_Width, X : SEC : SBC.b #16 : SEC : SBC.b $08 : STA.b $08 ; mirror actual width
-    LDA.b #$4E : BRA .set_rider_attr        ; H-flip + SP-7
-  .rider_no_flip
-  LDA.b #$0E                                ; SP-7, no flip
-  .set_rider_attr
-  ORA.b $64 : STA.b $0A                     ; DP $0A = rider OAM attr
-  LDA.b #$02 : STA.b $0C                    ; DP $0C = 16x16 size
-
-  ; Compute signed Y ($0E/$0F) before overwriting $09 with Screen X high byte.
-  LDA.b $09 : STA.b $0E
-  BMI + : LDA.b #$00 : BRA ++ : + : LDA.b #$FF : ++ : STA.b $0F
-  BIT.b $08 : BMI + : LDA.b #$00 : BRA ++ : + : LDA.b #$FF : ++ : STA.b $09
-  REP #$20
-  LDA.b $08 : CLC : ADC.b $04 : STA.b $08
-  LDA.b $0E : CLC : ADC.b $06 : STA.b $0E
-  JSR HorseOam_WriteSlot
-  INY #4
-  RTS
-}
-
-; Horse_EmitEponaBody, Horse_EmitPart4Narrow, HorseOam_WriteSlot and HorseOam_HideAll
-; live in Masks/horse_mounted_helpers.asm (same bank $53, $53D000-$53DFFF slice).
+; Horse_EmitRiderHead_Long / Horse_EmitRiderBody_Long live in Masks/horse_mounted_helpers.asm ($5E)
+; alongside Horse_EmitEponaBodyFast5E, HorseOam_WriteSlot, and HorseOam_HideAll.
 incsrc "Masks/horse_ground_clearance.asm"

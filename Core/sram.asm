@@ -575,7 +575,7 @@ SavedWorld              = $7EF3CA
 ReservedSave            = $7EF3CB
 
 ; ---------------------------------------------------------
-; Player Name ($7EF3D9-E0)
+; Player Name ($7EF3D9-3E4) - US 6 characters, 16-bit each
 ; ---------------------------------------------------------
 PlayerName1L            = $7EF3D9
 PlayerName1H            = $7EF3DA
@@ -585,42 +585,46 @@ PlayerName3L            = $7EF3DD
 PlayerName3H            = $7EF3DE
 PlayerName4L            = $7EF3DF
 PlayerName4H            = $7EF3E0
+PlayerName5L            = $7EF3E1
+PlayerName5H            = $7EF3E2
+PlayerName6L            = $7EF3E3
+PlayerName6H            = $7EF3E4
 
 ; ---------------------------------------------------------
-; Checksum ($7EF3E1-E2)
+; Valid Save Marker ($7EF3E5-3E6) - fixed $55AA signature
+; (Actual SRAM checksum lives at $7EF4FE-4FF)
 ; ---------------------------------------------------------
-SaveChecksumL           = $7EF3E1
-SaveChecksumH           = $7EF3E2
+SaveValidMarkerL        = $7EF3E5
+SaveValidMarkerH        = $7EF3E6
+SaveChecksumL           = SaveValidMarkerL
+SaveChecksumH           = SaveValidMarkerH
 
 ; ---------------------------------------------------------
-; Games Played Per Dungeon ($7EF3E3-3FD)
+; Games Played Per Dungeon ($7EF3E7-3FF, indexed by $040C)
 ; ---------------------------------------------------------
-GamesSewer              = $7EF3E3
-GamesHyruleCastle       = $7EF3E5
-GamesEastern            = $7EF3E7
-GamesDesert             = $7EF3E9
-GamesAgahnim            = $7EF3EB
-GamesSwamp              = $7EF3ED
-GamesPalaceOfDarkness   = $7EF3EF
-GamesMiseryMire         = $7EF3F1
-GamesSkullWoods         = $7EF3F3
-GamesIcePalace          = $7EF3F5
-GamesTowerOfHera        = $7EF3F7
-GamesThievesTown        = $7EF3F9
-GamesTurtleRock         = $7EF3FB
-GamesGanonsTower        = $7EF3FD
+GamesSewer              = $7EF3E7
+GamesHyruleCastle       = $7EF3E9
+GamesEastern            = $7EF3EB
+GamesDesert             = $7EF3ED
+GamesAgahnim            = $7EF3EF
+GamesSwamp              = $7EF3F1
+GamesPalaceOfDarkness   = $7EF3F3
+GamesMiseryMire         = $7EF3F5
+GamesSkullWoods         = $7EF3F7
+GamesIcePalace          = $7EF3F9
+GamesTowerOfHera        = $7EF3FB
+GamesThievesTown        = $7EF3FD
+GamesTurtleRock         = $7EF3FF
 
 ; ---------------------------------------------------------
-; Total Games Played ($7EF3FF-401)
+; Total / Current Segment / Death Total ($7EF401-406)
+; (Note: vanilla $040C=$1A Ganon's Tower shares offset $7EF401)
 ; ---------------------------------------------------------
-GamesCurrentSegment     = $7EF3FF
+GamesGanonsTower        = $7EF401
 TotalGamesPlayed        = $7EF401
-
-; ---------------------------------------------------------
-; Misc Save Data ($7EF403-4FF)
-; ---------------------------------------------------------
-ReservedBlock           = $7EF403
+GamesCurrentSegment     = $7EF403
 DeathsMaxed             = $7EF405
+DeathCountTotal         = $7EF405
 
 ; Inverse checksum
 SaveInverseChecksumL    = $7EF4FE
@@ -711,6 +715,8 @@ GPNOW                   = GamesCurrentSegment
 GAMESPLAYED             = TotalGamesPlayed
 SCHKSML                 = SaveChecksumL
 SCHKSMH                 = SaveChecksumH
+SAVEVALIDL              = SaveValidMarkerL
+SAVEVALIDH              = SaveValidMarkerH
 SAVEICKSML              = SaveInverseChecksumL
 SAVEICKSMH              = SaveInverseChecksumH
 NAME1L                  = PlayerName1L
@@ -721,6 +727,10 @@ NAME3L                  = PlayerName3L
 NAME3H                  = PlayerName3H
 NAME4L                  = PlayerName4L
 NAME4H                  = PlayerName4H
+NAME5L                  = PlayerName5L
+NAME5H                  = PlayerName5H
+NAME6L                  = PlayerName6L
+NAME6H                  = PlayerName6H
 RockMeat                = RockMeatCount
 Scrolls                 = DungeonScrolls
 PrevScroll              = PreviousScroll

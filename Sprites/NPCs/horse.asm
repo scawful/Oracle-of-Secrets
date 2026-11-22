@@ -281,17 +281,38 @@ HorseNPC_SelectNpcFrame:
 
 ; =========================================================
 ; Draw Routine (respects Horse_AnchorDir, 16-bit X/Y clip, in-place graze bob)
+; Fast REP #$30 interior implementation lives in exclusive Bank $6C ($6C8800).
 ; =========================================================
 Sprite_HorseNPC_Draw:
 {
-  ; Keep persistent offscreen bit set so horizontal/vertical scroll never runs Sprite_KillSelf.
+  JSL HorseNpc_DrawFast6C
+  RTS
+}
+
+HorseNpc_End:
+if !ENABLE_HORSE_PARK_ANYWHERE == 1
+  incsrc "Masks/horse_park_anywhere.asm"
+  assert pc() <= $53E000, "horse_park_anywhere overlapped mounted clearance allocation"
+endif
+incsrc "Masks/horse_charge.asm"
+assert pc() <= $53E000, "horse_charge overlapped mounted clearance allocation"
+incsrc "Masks/horse_mounted_helpers.asm"
+assert pc() <= $53E000, "Sprite_HorseNPC overlapped mounted clearance allocation"
+pullpc
+
+; Exclusive Wave-3 Bank $6C slice ($6C8800..$6C8FFF) for fast Horse NPC draw.
+pushpc
+org $6C8800
+HorseNpc_DrawFast6C:
+{
+  PHB : SEP #$30
+  LDA.b #$00 : PHA : PLB
   LDA.w $0CAA, X : ORA.b #$80 : STA.w $0CAA, X
-  JSL Sprite_PrepOamCoord             ; $00=X, $02=Y (relative to camera); C=1 if off-screen
+  JSL Sprite_PrepOamCoord
   BCC .coord_ok
     BRL .offscreen_no_oam
   .coord_ok
 
-  ; Optional vertical hop feedback on pre-unlock gentle refusal.
   LDA.w SprTimerA, X : BEQ .no_hop
     LSR #2 : CLC : ADC.b #$01
     REP #$20
@@ -300,8 +321,6 @@ Sprite_HorseNPC_Draw:
     SEP #$20
   .no_hop
 
-  ; Coarse 16-bit bounds check before reserving 8 OAM slots.
-  ; Even with !Persist = 01 (C=0), walking >256 px wraps 8-bit X; skip early if fully outside.
   REP #$20
   LDA.b $00 : CLC : ADC.w #$0030 : CMP.w #$0150 : BCC + : BRL .offscreen_m16 : +
   LDA.b $02 : CLC : ADC.w #$0030 : CMP.w #$0130 : BCC + : BRL .offscreen_m16 : +
@@ -310,37 +329,34 @@ Sprite_HorseNPC_Draw:
   JSL Sprite_OAM_AllocateDeferToPlayer
 if !ENABLE_HORSE_PARK_ANYWHERE == 1
   REP #$20
-  LDA.b $90 : STA.l Horse_OffOam      ; exact 8-slot OAM base [$90..$90+$1F] for HorseScanOam
+  LDA.b $90 : STA.l Horse_OffOam
   SEP #$20
 endif
 
-  ; Compute graze/head-bob offsets from SprMiscF,X (0..191) without moving SprX/SprY:
-  ;   $06 = 16-bit head Y bob (0, 1, or 3; 2 for N/S)
-  ;   $08 = 16-bit head X nod (side graze only: +1 right / -1 left)
-  ;   $0A = 16-bit tail Y sway (side only: 0 or +1)
-  ;   $0C = facing (0=N, 2=S, 4=W, 6=E)
-  ;   $0D = visible tile counter (if 0, clear Horse_OffOam)
-  ;   $04 = tile props ($27 right/N/S, $67 left H-flip)
   STZ.b $06 : STZ.b $07
   STZ.b $08 : STZ.b $09
   STZ.b $0A : STZ.b $0B
   STZ.b $0D
 
-  JSR HorseNPC_GetFacing
-  STA.b $0C
+  LDA.l Horse_AnchorDir
+  CMP.b #$08 : BCC +
+    LDA.b #$06
+  +
+  AND.b #$06 : STA.b $0C
+
   LDA.w SprMiscF, X
   CMP.b #32 : BCC .phase_done
   CMP.b #64 : BCC .phase_breath
   CMP.b #96 : BCC .phase_done
   CMP.b #168 : BCC .phase_graze
-    LDA.b #$01 : STA.b $06            ; 168..191: gentle lift back up
+    LDA.b #$01 : STA.b $06
     BRA .phase_done
   .phase_breath
-    LDA.b #$01 : STA.b $06            ; 32..63: +1px subtle breathing nod & tail sway
+    LDA.b #$01 : STA.b $06
     STA.b $0A
     BRA .phase_done
   .phase_graze
-    LDA.b #$03 : STA.b $06            ; 96..167: graze head dip
+    LDA.b #$03 : STA.b $06
     LDA.b #$01 : STA.b $08
     LDA.w SprMiscF, X
     CMP.b #112 : BCC .phase_done
@@ -348,12 +364,12 @@ endif
       LDA.b #$01 : STA.b $0A
   .phase_done
 
-  LDA.b #$27 : STA.b $04              ; Pal 3, priority 2, page 1, no flip
+  LDA.b #$27 : STA.b $04
   LDA.b $0C
   BEQ .setup_ns
   CMP.b #$02 : BEQ .setup_ns
-  CMP.b #$04 : BNE .setup_loop        ; $06 Right keeps dx_head = +1, props = $27
-    LDA.b #$67 : STA.b $04            ; Left: H-flip bit $40
+  CMP.b #$04 : BNE .setup_loop
+    LDA.b #$67 : STA.b $04
     LDA.b $08 : BEQ .setup_loop
       LDA.b #$FF : STA.b $08 : STA.b $09
     BRA .setup_loop
@@ -364,8 +380,137 @@ endif
       LDA.b #$02 : STA.b $06
 
   .setup_loop
-  PHX                                 ; save sprite slot X across OAM loop
-  LDX.b #$07                          ; eight reserved OAM entries
+  PHX                                                  ; preserve sprite slot X
+  REP #$30
+  LDA.b $00 : SEC : SBC.w #$0014 : CMP.w #$00D9 : BCS .edge_slow_bridge
+  LDA.b $02 : SEC : SBC.w #$0020 : CMP.w #$00AF : BCC .fast_interior
+  .edge_slow_bridge
+  BRL .edge_slow
+
+  .fast_interior
+  LDA.b $04 : AND.w #$00FF : XBA : STA.b $0E           ; $0E = attr << 8 ($2700 or $6700)
+  LDA.b $0C : AND.w #$00FF
+  BNE + : BRL .fast_north : +
+  CMP.w #$0002 : BNE + : BRL .fast_south : +
+  CMP.w #$0004 : BEQ .fast_left
+
+  ; --- Fast Side Right ($0C == 6): 8 tiles, X = 14 down to 0, OAM Y = 0..28 ---
+  LDX.w #$000E
+  LDY.w #$0000
+  .fast_right_loop
+    LDA.l .x_offsets, X
+    CPX.w #$0002 : BEQ .fr_nod
+    CPX.w #$0008 : BNE .fr_xok
+    .fr_nod
+      CLC : ADC.b $08
+    .fr_xok
+    CLC : ADC.b $00 : AND.w #$00FF : STA.b $04         ; save sx byte in $04
+
+    LDA.l .y_offsets, X
+    CPX.w #$0000 : BEQ .fr_head
+    CPX.w #$0002 : BEQ .fr_head
+    CPX.w #$0008 : BEQ .fr_head
+    CPX.w #$000E : BNE .fr_yok
+      CLC : ADC.b $0A : BRA .fr_yok
+    .fr_head
+      CLC : ADC.b $06
+    .fr_yok
+    CLC : ADC.b $02 : XBA : ORA.b $04
+    STA.b ($90), Y
+    INY #2
+    LDA.l .chr_w, X : ORA.b $0E
+    STA.b ($90), Y
+    INY #2
+    DEX : DEX : BPL .fast_right_loop
+  BRA .fast_hi_all
+
+  ; --- Fast Side Left ($0C == 4): mirrored X offsets, attr $67 ---
+  .fast_left
+  LDX.w #$000E
+  LDY.w #$0000
+  .fast_left_loop
+    LDA.l .x_offsets_left, X
+    CPX.w #$0002 : BEQ .fl_nod
+    CPX.w #$0008 : BNE .fl_xok
+    .fl_nod
+      CLC : ADC.b $08
+    .fl_xok
+    CLC : ADC.b $00 : AND.w #$00FF : STA.b $04
+
+    LDA.l .y_offsets, X
+    CPX.w #$0000 : BEQ .fl_head
+    CPX.w #$0002 : BEQ .fl_head
+    CPX.w #$0008 : BEQ .fl_head
+    CPX.w #$000E : BNE .fl_yok
+      CLC : ADC.b $0A : BRA .fl_yok
+    .fl_head
+      CLC : ADC.b $06
+    .fl_yok
+    CLC : ADC.b $02 : XBA : ORA.b $04
+    STA.b ($90), Y
+    INY #2
+    LDA.l .chr_w, X : ORA.b $0E
+    STA.b ($90), Y
+    INY #2
+    DEX : DEX : BPL .fast_left_loop
+  .fast_hi_all
+  LDA.w #$0202
+  LDY.w #$0000 : STA.b ($92), Y
+  LDY.w #$0002 : STA.b ($92), Y
+  LDY.w #$0004 : STA.b ($92), Y
+  LDY.w #$0006 : STA.b ($92), Y
+  SEP #$30
+  PLX : PLB
+  RTL
+
+  ; --- Fast North ($0C == 0): 2 hidden + 6 visible ---
+  .fast_north
+  LDA.w #$F000
+  LDY.w #$0000 : STA.b ($90), Y
+  LDY.w #$0004 : STA.b ($90), Y
+  LDX.w #$000A
+  LDY.w #$0008
+  .fn_loop
+    LDA.l .x_offsets_ns, X : CLC : ADC.b $00 : AND.w #$00FF : STA.b $04
+    LDA.l .y_offsets_n, X
+    CPX.w #$0004 : BCS +
+      CLC : ADC.b $06
+    +
+    CLC : ADC.b $02 : XBA : ORA.b $04
+    STA.b ($90), Y
+    INY #2
+    LDA.l .chr_ns_w, X : ORA.b $0E
+    STA.b ($90), Y
+    INY #2
+    DEX : DEX : BPL .fn_loop
+  BRA .fast_hi_all
+
+  ; --- Fast South ($0C == 2): 2 hidden + 6 visible ---
+  .fast_south
+  LDA.w #$F000
+  LDY.w #$0000 : STA.b ($90), Y
+  LDY.w #$0004 : STA.b ($90), Y
+  LDX.w #$000A
+  LDY.w #$0008
+  .fs_loop
+    LDA.l .x_offsets_ns, X : CLC : ADC.b $00 : AND.w #$00FF : STA.b $04
+    LDA.l .y_offsets_s, X
+    CPX.w #$0004 : BCS +
+      CLC : ADC.b $06
+    +
+    CLC : ADC.b $02 : XBA : ORA.b $04
+    STA.b ($90), Y
+    INY #2
+    LDA.l .chr_ns_w, X : ORA.b $0E
+    STA.b ($90), Y
+    INY #2
+    DEX : DEX : BPL .fs_loop
+  BRL .fast_hi_all
+
+  ; --- Slow edge path (original per-tile 16-bit bounds clipping) ---
+  .edge_slow
+  SEP #$30
+  LDX.b #$07
   LDY.b #$00
   .nextTile
     PHX
@@ -374,11 +519,10 @@ endif
     CMP.b #$02 : BNE .tile_coords
     .check_ns_limit
       TXA : CMP.b #$06 : BCC .tile_coords
-      JMP .hide_tile                  ; N/S only uses 6 tiles (0..5); hide 6..7
+      JMP .hide_tile
 
     .tile_coords
-    TXA : ASL : TAX                   ; word index X*2
-
+    TXA : ASL : TAX
     REP #$20
     LDA.b $0C : AND.w #$00FF
     BEQ .load_x_ns
@@ -397,7 +541,7 @@ endif
     .load_x_ns
       LDA.l .x_offsets_ns, X
     .got_x_off
-    CLC : ADC.b $00                   ; 16-bit screen X
+    CLC : ADC.b $00
     PHA
     CLC : ADC.w #$0010 : CMP.w #$0110
     BCC .x_in_bounds
@@ -406,7 +550,7 @@ endif
     .x_in_bounds
     PLA
     STA ($90), Y
-    AND.w #$0100 : STA.b $0E          ; $0F = bit 8 of screen X
+    AND.w #$0100 : STA.b $0E
 
     LDA.b $0C : AND.w #$00FF
     BEQ .load_y_north
@@ -431,7 +575,7 @@ endif
       CPX.b #$04 : BCS .no_y_mod
         CLC : ADC.b $06
     .no_y_mod
-    CLC : ADC.b $02                   ; 16-bit screen Y
+    CLC : ADC.b $02
     PHA
     CLC : ADC.w #$0010 : CMP.w #$0100
     BCC .y_in_bounds
@@ -443,7 +587,7 @@ endif
     SEP #$20
     STA ($90), Y
 
-    PLX                               ; 0..7 tile index
+    PLX
     INY
     LDA.b $0C
     BEQ .chr_load_ns
@@ -487,7 +631,8 @@ if !ENABLE_HORSE_PARK_ANYWHERE == 1
     LDA.b #$00 : STA.l Horse_OffOam : STA.l Horse_OffOam+1
   +
 endif
-  RTS
+  PLB
+  RTL
 
   .offscreen_m16
   SEP #$20
@@ -495,9 +640,9 @@ endif
 if !ENABLE_HORSE_PARK_ANYWHERE == 1
   LDA.b #$00 : STA.l Horse_OffOam : STA.l Horse_OffOam+1
 endif
-  RTS
+  PLB
+  RTL
 
-  ; Native source standing footprint; part7 is transparent padding.
   .x_offsets
   dw -3,13,-14,2,18,-11,5,-14
   .x_offsets_left
@@ -514,17 +659,10 @@ endif
   db $00,$02,$04,$06,$08,$0A,$0C,$0E
   .chr_ns
   db $00,$02,$04,$06,$08,$0A,$00,$00
-  .props
-  db $27,$27,$27,$27,$27,$27,$27,$27  ; OBJ priority 2: respects BG1 high tiles (arches/roofs)
+  .chr_w
+  dw $0000,$0002,$0004,$0006,$0008,$000A,$000C,$000E
+  .chr_ns_w
+  dw $0000,$0002,$0004,$0006,$0008,$000A,$0000,$0000
 }
-
-HorseNpc_End:
-if !ENABLE_HORSE_PARK_ANYWHERE == 1
-  incsrc "Masks/horse_park_anywhere.asm"
-  assert pc() <= $53E000, "horse_park_anywhere overlapped mounted clearance allocation"
-endif
-incsrc "Masks/horse_charge.asm"
-assert pc() <= $53E000, "horse_charge overlapped mounted clearance allocation"
-incsrc "Masks/horse_mounted_helpers.asm"
-assert pc() <= $53E000, "Sprite_HorseNPC overlapped mounted clearance allocation"
+assert pc() <= $6C9000, "HorseNpc_DrawFast6C exceeded Wave-3 Bank $6C slice ($6C8800-$6C8FFF)"
 pullpc

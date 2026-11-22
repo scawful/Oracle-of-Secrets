@@ -16,8 +16,14 @@ org $0DFC09 ; UpdateHUDBuffer_skip_hearts ; @hook module=Menu
   JSL HUD_Update_ignore_health
   RTS
 
+; Preserve vanilla RefreshIcon_long's JSR UpdateHUD : JSR RebuildHUD ($0DDB85..8A).
+; UpdateHUDBuffer ($0DFB91) already dispatches to JSL HUD_Update cleanly on
+; both paths; a 4-byte JSL here previously left $70 $FA (BVS loop) at $0DDB89
+; and skipped both UpdateEquippedItem ($0303) and RebuildHUD ($0DFA70).
 org $0DDB85 ; RefreshIcon_long ; @hook module=Menu
-  JSL HUD_Update
+  JSR $DFA9 ; UpdateHUD (runs UpdateHUDBuffer -> JSL HUD_Update + updates $0303)
+  JSR $FA70 ; RebuildHUD (copies HUD template, UpdateHUDBuffer, INC $16)
+assert pc() == $0DDB8B
 
 org $0DFDAB ; UpdateHUDBuffer_UpdateHearts ; @hook module=Menu
   JSL HUD_UpdateHearts_long
@@ -47,6 +53,8 @@ if not(defined("HudHalfMagic"))
   !HudKeyIcon     = HudCornerBuffer+$0A ; BG3 row 26, col 28
   !HudKeyDigit    = HudCornerBuffer+$0C ; BG3 row 26, col 29
 endif
+!FloorTop = $7EC7DE                   ; row 3, col 15 (centered, HUD_LAYOUT_02)
+!FloorBot = !FloorTop+$40
 
 ; ==========================================================
 ; Main HUD Update Loop
@@ -565,6 +573,18 @@ HexToDecimal:
     RTS
 }
 
+; Clear both dungeon floor indicator cells and trigger BG3 NMI upload ($16).
+; Entered from FloorIndicator (.hide_indicator, $0AFD90) so Bank $0A stays <= $0AFDA8.
+FloorIndicator_Hide_Impl:
+{
+  REP #$20
+  LDA.w #$007F
+  STA.l !FloorTop : STA.l !FloorBot : STA.l !FloorTop+2 : STA.l !FloorBot+2
+  SEP #$30
+  INC.b $16
+  RTL
+}
+
 pushpc
 
 org $008B82 ; @hook module=Menu name=HUD_NMIUploadHook kind=jsl target=HUD_NMIUpload expected_m=8 expected_x=16
@@ -759,9 +779,7 @@ FloorIndicatorNumberLow:
   dw $E50C, $A50E, $007F
 }
 
-; HUD buffer cells for the floor number: top row and the row below.
-!FloorTop = $7EC7DE                   ; row 3, col 15 (centered, HUD_LAYOUT_02)
-!FloorBot = !FloorTop+$40
+; HUD buffer cells for the floor number: top row and the row below (defined above).
 
 ; *$57D0C-$57DA7 JUMP LOCATION (LONG)
 org $0AFD0C
@@ -829,14 +847,8 @@ FloorIndicator:
 
   .hide_indicator ; *$57D90 ALTERNATE ENTRY POINT
 
-  REP #$20
-
-  ; disable the display of the floor indicator.
-  LDA.w #$007F : STA !FloorTop : STA !FloorBot : STA !FloorTop+2 : STA !FloorBot+2
-
-  SEP #$30
-
-  RTL
+  JML FloorIndicator_Hide_Impl
 }
+assert pc() <= $0AFDA8, "FloorIndicator exceeded vanilla Bank $0A bounds"
 
 pullpc
