@@ -72,22 +72,42 @@ class MinishAndEnemyFixContracts(unittest.TestCase):
 
         # Stub MinishPortal_GetTileType ($00882E) reading a 4-byte quadrant table at $7E1F00:
         # index = ((DP $00 & 8) >> 2) | (DP $02 & 1) -> 0=TL, 1=TR, 2=BL, 3=BR.
+        # Matches real Overworld_GetTileTypeAtLocation ($00882E): rejects wrong X/8
+        # (non-$0024) as solid $02 and clobbers DP $06 ($0934) plus YH via SEP #$30.
         harness_asm = f"""
 lorom
 MinishPortal_GetTileType = $00882E
 org $00882E
+Stub_00882E:
   PHP
+  REP #$20
+  LDA.b $02 : AND.w #$FFFE : CMP.w #$0024 : BEQ .valid_x
+    LDA.w #$0934 : STA.b $06
+    SEP #$30
+    LDA.b #$02
+    PLP
+    RTL
+  .valid_x
   SEP #$30
   LDA.b $00 : AND.b #$08 : LSR #2
   STA.b $0F
   LDA.b $02 : AND.b #$01 : ORA.b $0F
   TAX
   LDA.w $1F00, X
+  PHA
+  REP #$30
+  LDA.w #$0934 : STA.b $06
+  SEP #$30
+  PLA
   PLP
   RTL
 
 org $3A8000
 {routine_src}
+
+Call_StillOnPortal:
+  JSR MinishPortal_StillOnPortal
+  RTL
 """
         with tempfile.TemporaryDirectory(prefix="oos-minish-quad-") as td:
             tmp = Path(td)
@@ -111,8 +131,9 @@ org $3A8000
             ("toadstool_bridge_041F",  (0x48, 0x65, 0x48, 0x65), True),
             ("toadstool_bridge_0113",  (0x65, 0x48, 0x65, 0x48), True),
             ("ground_and_minish",      (0x00, 0x65, 0x00, 0x65), True),
+            ("lost_woods_edge_0033",   (0x02, 0x65, 0x02, 0x65), True),
+            ("lost_woods_edge_0069",   (0x65, 0x02, 0x65, 0x02), True),
             ("abyss_solid_mixed_0330", (0x02, 0x02, 0x02, 0x65), False),
-            ("solid_edge_0033",        (0x02, 0x65, 0x02, 0x65), False),
             ("water_mixed_0069",       (0x08, 0x65, 0x08, 0x65), False),
             ("pit_mixed",              (0x20, 0x65, 0x65, 0x65), False),
         ]
@@ -125,10 +146,31 @@ org $3A8000
                 # Probe from bottom-right quadrant to confirm 16x16 origin masking
                 h.put16(0x7E0000, 0x0128)  # Y = $0128 -> masked to $0120
                 h.put16(0x7E0002, 0x0025)  # X/8 = $0025 -> masked to $0024
+                h.put16(0x7E0006, 0xBEEF)
                 h.call_jsl(fn, db=0x00, mf=False, xf=False)
                 self.assertEqual(bool(h.cpu.c), want_carry, f"{label}: quads={quads}")
                 self.assertEqual(h.get16(0x7E0000), 0x0128)
                 self.assertEqual(h.get16(0x7E0002), 0x0025)
+                self.assertEqual(h.get16(0x7E0006), 0xBEEF)
+
+        # MinishPortal_StillOnPortal: $64 only in quadrant 0 (checked LAST in X=3..0 loop)
+        # must return Carry=1 despite $00882E clobbering DP $06 on X=3,2,1.
+        hold_fn = labels["Call_StillOnPortal"]
+        for label, quads, want_hold in (
+            ("portal_q0_078D_style", (0x64, 0x00, 0x00, 0x00), True),
+            ("portal_q2_078D",       (0x00, 0x00, 0x64, 0x00), True),
+            ("no_portal",            (0x65, 0x65, 0x65, 0x65), False),
+        ):
+            with self.subTest(hold=label):
+                h = CpuHarness(lib, rom, labels, default_db=0x00)
+                h.put(0x7E001B, 0x00)
+                for idx, val in enumerate(quads):
+                    h.put(0x7E1F00 + idx, val)
+                h.put16(0x7E0020, 0x0110)  # +$10 -> $0120
+                h.put16(0x7E0022, 0x0120)  # +8 & $FFF0 >> 3 -> $0024
+                h.call_jsl(hold_fn, db=0x3A, mf=True, xf=True)
+                self.assertEqual(bool(h.cpu.c), want_hold, f"{label}: quads={quads}")
+
 
     def test_volcano_pads_are_return_only(self) -> None:
         src = _text("Overworld/lupo_pad_gate.asm")

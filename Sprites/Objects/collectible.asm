@@ -3,7 +3,7 @@
 ; (Pineapple, Seashell, Sword/Shield, Rock Meat)
 
 !SPRID              = $52
-!NbrTiles           = 03  ; Number of tiles used in a frame
+!NbrTiles           = 04  ; Number of tiles used in a frame
 !Harmless           = 01  ; 00 = Sprite is Harmful,  01 = Sprite is Harmless
 !HVelocity          = 00  ; Is your sprite going super fast? put 01 if it is
 !Health             = 00  ; Number of Health the sprite have
@@ -447,17 +447,17 @@ Sprite_SwordShield_Draw:
   .start_index
   db $00
   .nbr_of_tiles
-  db 2
+  db 3
   .x_offsets
-  dw 0, 8, 8
+  dw 0, 0, 8, 8
   .y_offsets
-  dw 0, 0, 8
+  dw 0, 8, 0, 8
   .chr
-  db $C0, $EC, $FC
+  db $EF, $FF, $EC, $FC
   .properties
-  db $B5, $35, $35
+  db $35, $35, $35, $35
   .sizes
-  db $02, $00, $00
+  db $00, $00, $00, $00
 }
 
 Sprite_RockSirloin_Draw:

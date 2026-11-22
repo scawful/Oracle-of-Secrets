@@ -79,13 +79,37 @@ SPRITE_SHEET_RULES: dict[int, dict[str, Any]] = {
     0x4A: {"name": "RedBombKnight",       "slot": 1, "sheets": {0x80, 0xBC}, "scope": "both"},
     0x4B: {"name": "Knight",              "slot": 1, "sheets": {0x80, 0xBC}, "scope": "both"},
     # --- Overworld enemies with fixed single-slot sheets ---
-    0x0E: {"name": "SnapDragon",          "slot": 2, "sheets": {0x8A},       "scope": "ow"},
-    0x0F: {"name": "OctoBlimp",           "slot": 2, "sheets": {0x7F},       "scope": "ow"},
-    0x4C: {"name": "Geldman",             "slot": 2, "sheets": {0x85},       "scope": "ow"},
+    0x00: {"name": "Raven",               "slot": 3, "sheets": {0x84, 0x8C},       "scope": "ow"},
+    0x01: {"name": "Vulture",             "slot": 2, "sheets": {0x85},             "scope": "ow"},
+    0x05: {"name": "HelmetChuchu",        "slot": 0, "sheets": {0xB0},             "scope": "ow"},
+    0x08: {"name": "Octorok",             "slot": 2, "sheets": {0x7F, 0x8B},       "scope": "ow"},
+    0x0D: {"name": "Buzzblob",            "slot": 3, "sheets": {0x84, 0x8C},       "scope": "ow"},
+    0x0E: {"name": "SnapDragon_Piratian", "slot": 2, "sheets": {0x8A},             "scope": "ow"},
+    0x0F: {"name": "OctoBlimp",           "slot": 2, "sheets": {0x7F},             "scope": "ow"},
+    0x12: {"name": "Moblin",              "slot": 2, "sheets": {0x8A},             "scope": "ow"},
+    0x17: {"name": "Hoarder",             "slot": 3, "sheets": {0x84, 0x8C},       "scope": "ow"},
+    0x19: {"name": "Poe",                 "slot": 3, "sheets": {0x81, 0x88},       "scope": "ow"},
+    0x1D: {"name": "Darknut",             "slot": 3, "sheets": {0x8E},             "scope": "ow"},
+    0x22: {"name": "Tingle",              "slot": 3, "sheets": {0xC9},             "scope": "ow"},
+    0x27: {"name": "Deadrock",            "slot": 3, "sheets": {0x83},             "scope": "ow"},
+    0x2C: {"name": "Goriya",              "slot": 3, "sheets": {0xAB},             "scope": "ow"},
+    0x45: {"name": "RedSpearGuard",       "slot": 1, "sheets": {0x80, 0xBC},       "scope": "both"},
+    0x4C: {"name": "Geldman",             "slot": 2, "sheets": {0x85},             "scope": "ow"},
+    0x51: {"name": "ArmosStatue",         "slot": 3, "sheets": {0x83},             "scope": "ow"},
     0x55: {"name": "FireBallZora",        "slot": 3, "sheets": {0x84, 0x87, 0x88, 0x8C, 0x8D, 0x8E, 0xC9}, "scope": "ow", "alt_slot": (2, {0x7F, 0x8B})},
     0x56: {"name": "WalkingZora",         "slot": 3, "sheets": {0x84, 0x87, 0x88, 0x8C, 0x8D, 0x8E, 0xC9}, "scope": "ow", "alt_slot": (2, {0x7F, 0x8B})},
-    0x58: {"name": "Crab",                "slot": 3, "sheets": {0x84, 0x8C, 0xC9}, "scope": "ow", "alt_slot": (2, {0x7F})},
+    0x58: {"name": "Crab",                "slot": 3, "sheets": {0x84, 0x8C, 0xC9}, "scope": "ow", "alt_slot": (2, {0x7F, 0x8B})},
+    0x59: {"name": "LostWoodsBird",       "slot": 3, "sheets": {0xA9, 0xB5},       "scope": "ow"},
+    0x5A: {"name": "LostWoodsSquirrel",   "slot": 3, "sheets": {0xA9, 0xB5},       "scope": "ow"},
     0x71: {"name": "Leever",              "slot": 2, "sheets": {0x85, 0x8A, 0x8B, 0xA1}, "scope": "both"},
+    0xA8: {"name": "AntiKirby",           "slot": 0, "sheets": {0xB2},             "scope": "ow"},
+    0xAA: {"name": "Pikit",               "slot": 3, "sheets": {0x8E},             "scope": "ow"},
+    0xAE: {"name": "SeaUrchin",           "slot": 3, "sheets": {0x84, 0x8C, 0xC9}, "scope": "ow"},
+    0xB1: {"name": "Puffstool",           "slot": 3, "sheets": {0xAE},             "scope": "ow"},
+    0xC9: {"name": "Tektite",             "slot": 3, "sheets": {0x83},             "scope": "ow"},
+    0xCC: {"name": "Booki",               "slot": 0, "sheets": {0xB0},             "scope": "ow"},
+    0xCD: {"name": "ThunderGhost",        "slot": 0, "sheets": {0xB0},             "scope": "ow"},
+    0xD0: {"name": "Lynel",               "slot": 3, "sheets": {0x87},             "scope": "ow"},
     # --- Dungeon enemies with verified fixed single-slot sheets ---
     0x09: {"name": "Moldorm",             "slot": 1, "sheets": {0x91},       "scope": "dungeon"},
     0x13: {"name": "MiniHelmasaur",       "slot": 0, "sheets": {0x92},       "scope": "dungeon"},
@@ -107,7 +131,7 @@ SPRITE_SHEET_RULES: dict[int, dict[str, Any]] = {
     0xA0: {"name": "DekuScrubNPC",        "slot": 0, "sheets": {0xA6, 0xBE, 0xB0}, "scope": "ow"},
     0x52: {"name": "Goron_ZoraKing",      "slot": 3, "sheets": {0xCF, 0x83, 0x8C, 0x8E, 0xB4, 0xB5}, "scope": "ow"},
     0x73: {"name": "Farore",              "slot": 3, "sheets": {0xB5, 0xC3}, "scope": "ow"},
-    0x7B: {"name": "KydrogNPC",           "slot": 0, "sheets": {0xC4, 0xB3}, "scope": "ow"},
+    0x7B: {"name": "KydrogNPC",           "slot": 3, "sheets": {0xB5},       "scope": "ow"},
     0x9E: {"name": "MakuTree",            "slot": 2, "sheets": {0xC8},       "scope": "ow"},
     0xB2: {"name": "WindmillGuy",         "slot": 3, "sheets": {0xAB},       "scope": "dungeon"},
 }
@@ -257,6 +281,30 @@ def _check_sprite_rule(
     }
 
 
+def _ow_uses_slots_2_or_3(sid: int, context_id: int) -> tuple[list[int], str] | None:
+    """Return (clashed_slots, sprite_name) when an OW sprite draws from OAM Slots 2 or 3."""
+    if sid == 0xBA:
+        return [3], "Whirlpool"
+    if sid == 0x14:
+        return (None if 0x40 <= context_id < 0x80 else ([2], "BusinessScrub"))
+    if sid == 0x25:
+        return ([3], "EonDog") if 0x40 <= context_id < 0x80 else None
+    if sid == 0xB8:
+        return None if 0x40 <= context_id < 0x80 else ([3], "SeaZora_ZoraPrincess")
+    rule = SPRITE_SHEET_RULES.get(sid)
+    if rule is None or rule["scope"] not in ("ow", "both"):
+        return None
+    slots: list[int] = []
+    if rule["slot"] in (2, 3):
+        slots.append(rule["slot"])
+    alt = rule.get("alt_slot")
+    if alt is not None and alt[0] in (2, 3) and alt[0] not in slots:
+        slots.append(alt[0])
+    if not slots:
+        return None
+    return slots, rule["name"]
+
+
 def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
     """Run complete overworld (192 maps x 3 phases) + dungeon (296 rooms) audit."""
     custom_names = load_custom_sprite_names(root)
@@ -318,6 +366,7 @@ def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
     ow_invalid_sheet_fmt: list[dict[str, Any]] = []
     ow_sheet_mismatches: list[dict[str, Any]] = []
     ow_water_terrain: list[dict[str, Any]] = []
+    ow_runtime_dma_clashes: list[dict[str, Any]] = []
     ow_phase_palette_parity: list[dict[str, Any]] = []
     special_ow_table: list[dict[str, Any]] = []
 
@@ -448,6 +497,29 @@ def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
                             "reason": f"coords_oob_for_grid_{len(grid[0])}x{len(grid)}",
                         })
 
+            # Check 6: Wolfos ($A9) runtime VRAM-DMA clash against Slot 2/3 co-residents
+            if 0xA9 in phase_sids[phase]:
+                seen_dma_pos: set[tuple[int, int, int]] = set()
+                for sy, sx, sid in sprs:
+                    if sid == 0xA9 or (sx, sy, sid) in seen_dma_pos:
+                        continue
+                    slot_info = _ow_uses_slots_2_or_3(sid, m)
+                    if slot_info is not None:
+                        seen_dma_pos.add((sx, sy, sid))
+                        clashed_slots, sname = slot_info
+                        ow_runtime_dma_clashes.append({
+                            "map_id": f"0x{m:02X}",
+                            "parent_id": f"0x{parent:02X}",
+                            "phase": phase,
+                            "dma_sprite": "0xA9 (Wolfos)",
+                            "dma_slots": [2, 3],
+                            "sprite_id": f"0x{sid:02X}",
+                            "sprite_name": sname,
+                            "sprite_slots": clashed_slots,
+                            "pos": [sx, sy],
+                            "reason": "wolfos_runtime_dma_overwrites_slots_2_3",
+                        })
+
         # Check 5 (advisory): Day/Night/Peacetime sprite-palette parity audit
         all_sids = sorted({sid for s in phase_sids.values() for sid in s})
         shared_diffs: list[dict[str, Any]] = []
@@ -571,6 +643,7 @@ def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
             "ow_sheet_mismatches": len(ow_sheet_mismatches),
             "ow_water_terrain_errors": sum(1 for x in ow_water_terrain if x["severity"] == "error"),
             "ow_water_terrain_warns": sum(1 for x in ow_water_terrain if x["severity"] == "warn"),
+            "ow_runtime_dma_clashes": len(ow_runtime_dma_clashes),
             "ow_phase_palette_parity_warns": len(ow_phase_palette_parity),
             "dungeon_invalid_sheet_fmt": len(dun_invalid_sheet_fmt),
             "dungeon_sheet_mismatches": len(dun_sheet_mismatches),
@@ -579,6 +652,7 @@ def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
         "ow_invalid_sheet_fmt": ow_invalid_sheet_fmt,
         "ow_sheet_mismatches": ow_sheet_mismatches,
         "ow_water_terrain": ow_water_terrain,
+        "ow_runtime_dma_clashes": ow_runtime_dma_clashes,
         "ow_phase_palette_parity": ow_phase_palette_parity,
         "dungeon_invalid_sheet_fmt": dun_invalid_sheet_fmt,
         "dungeon_sheet_mismatches": dun_sheet_mismatches,
@@ -597,6 +671,7 @@ def format_markdown(report: dict[str, Any]) -> str:
         f"- **OW Invalid Sprite Sheet Format (2bpp/3bpp):** {s['ow_invalid_sheet_fmt']}",
         f"- **OW Sprite-Sheet Mismatches:** {s['ow_sheet_mismatches']}",
         f"- **OW Water Enemies on Dry Land:** {s['ow_water_terrain_errors']} errors, {s['ow_water_terrain_warns']} coastal warns",
+        f"- **OW Runtime VRAM-DMA Slot Clashes (`$A9` Wolfos):** {s['ow_runtime_dma_clashes']}",
         f"- **OW Day/Night/Peacetime Palette Parity:** {s['ow_phase_palette_parity_warns']} warns",
         f"- **Dungeon Invalid Sprite Sheet Format:** {s['dungeon_invalid_sheet_fmt']}",
         f"- **Dungeon Sprite-Sheet Mismatches:** {s['dungeon_sheet_mismatches']}",
@@ -641,6 +716,21 @@ def format_markdown(report: dict[str, Any]) -> str:
             lines.append(
                 f"| {r['severity'].upper()} | `{r['map_id']}` | {r['phase']} | ({r['pos'][0]},{r['pos'][1]}) | "
                 f"`{r['sprite_id']}` ({r['sprite_name']}) | `{r['tile16']}` | `{','.join(r['tile_types'])}` | {r['reason']} |"
+            )
+        lines.append("")
+
+    if report.get("ow_runtime_dma_clashes"):
+        lines += [
+            "## Overworld Runtime VRAM-DMA Slot Clashes (`$A9` Wolfos)",
+            "",
+            "| Map | Phase | Pos | Co-Resident Sprite | Slots | Reason |",
+            "|---|---|---|---|---|---|",
+        ]
+        for r in report["ow_runtime_dma_clashes"]:
+            slots_s = ",".join(str(x) for x in r["sprite_slots"])
+            lines.append(
+                f"| `{r['map_id']}` | {r['phase']} | ({r['pos'][0]},{r['pos'][1]}) | "
+                f"`{r['sprite_id']}` ({r['sprite_name']}) | {slots_s} | {r['reason']} |"
             )
         lines.append("")
 
@@ -701,6 +791,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"    OW invalid sprite sheet format : {s['ow_invalid_sheet_fmt']}")
     print(f"    OW sprite-sheet mismatches     : {s['ow_sheet_mismatches']}")
     print(f"    OW water enemies on dry land   : {s['ow_water_terrain_errors']} errors, {s['ow_water_terrain_warns']} warns")
+    print(f"    OW runtime DMA clashes         : {s['ow_runtime_dma_clashes']}")
     print(f"    OW day/night/peace pal parity  : {s['ow_phase_palette_parity_warns']} warns")
     print(f"    Dungeon invalid sheet format   : {s['dungeon_invalid_sheet_fmt']}")
     print(f"    Dungeon sprite-sheet mismatches: {s['dungeon_sheet_mismatches']}")
@@ -711,6 +802,7 @@ def main(argv: list[str] | None = None) -> int:
             + s["ow_invalid_sheet_fmt"]
             + s["ow_sheet_mismatches"]
             + s["ow_water_terrain_errors"]
+            + s["ow_runtime_dma_clashes"]
             + s["dungeon_invalid_sheet_fmt"]
             + s["dungeon_sheet_mismatches"]
         )
