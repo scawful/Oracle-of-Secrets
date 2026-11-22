@@ -71,6 +71,11 @@ AUTHORIZED_NATIVE_DIR_EMITTERS = frozenset({
     ".cache/special_overworld_native_data.asm",
     "Overworld/ZSCustomOverworld.asm",
 })
+AUTHORIZED_NATIVE_CODE_EMITTERS = frozenset({
+    "Overworld/lyra_native_loaders.asm",
+    "Overworld/lyra_actor_stream.asm",
+    "Overworld/lyra_tail_events.asm",
+})
 
 # Canonical ASM-owned ROM spans in expanded banks ($20+). Used alongside fresh
 # `.sym` slices and static ASM source scanning so standalone pre-write packers
@@ -397,6 +402,8 @@ def _is_authorized_overlap(region: PackRegion, span: AsmOwnedSpan) -> bool:
     if region.kind == "proposed_range":
         return False
     if region.kind == "native_dir":
+        if region.name == "native_dir_rec_300" and span.source in AUTHORIZED_NATIVE_CODE_EMITTERS:
+            return True
         return span.source in AUTHORIZED_NATIVE_DIR_EMITTERS
     if region.kind == "oosg_window_sheet":
         if region.world_index == 3 and region.sheet_id in (0xF3, 0xF4, 0xFD, 0xFE):

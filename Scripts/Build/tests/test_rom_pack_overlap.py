@@ -191,6 +191,51 @@ class RomPackOverlapTest(unittest.TestCase):
             )
             self.assertEqual(rep["violation_count"], 0, rep["violations"])
 
+    def test_native_dir_rec_300_allows_lyra_native_loaders_only(self) -> None:
+        reg_code = crpo.PackRegion(
+            name="native_dir_rec_300",
+            kind="native_dir",
+            start_pc=0x234000,
+            end_pc=0x234C37,
+            snes_addr=0x46C000,
+            detail="record_id=300 len=3127",
+        )
+        reg_table = crpo.PackRegion(
+            name="native_dir_rec_1",
+            kind="native_dir",
+            start_pc=0x230000,
+            end_pc=0x2300C0,
+            snes_addr=0x468000,
+            detail="record_id=1 len=192",
+        )
+        span_loader = crpo.AsmOwnedSpan(
+            start_pc=0x234000,
+            end_pc=0x234C3A,
+            source="Overworld/lyra_native_loaders.asm",
+            start_line=104,
+            last_line=348,
+            kind="sym_slice",
+        )
+        span_rogue = crpo.AsmOwnedSpan(
+            start_pc=0x234000,
+            end_pc=0x234100,
+            source="Overworld/rogue.asm",
+            start_line=1,
+            last_line=10,
+            kind="sym_slice",
+        )
+        span_loader_bad = crpo.AsmOwnedSpan(
+            start_pc=0x230000,
+            end_pc=0x2300C0,
+            source="Overworld/lyra_native_loaders.asm",
+            start_line=1,
+            last_line=10,
+            kind="sym_slice",
+        )
+        self.assertEqual(crpo.check_regions_against_asm_spans([reg_code], [span_loader]), [])
+        self.assertEqual(len(crpo.check_regions_against_asm_spans([reg_table], [span_loader_bad])), 1)
+        self.assertEqual(len(crpo.check_regions_against_asm_spans([reg_code], [span_rogue])), 1)
+
     def test_parse_range_spec_and_list_owned_banks_cli(self) -> None:
         self.assertEqual(crpo.parse_range_spec("0x318000..0x31FFFF"), (0x318000, 0x320000))
         self.assertEqual(crpo.parse_range_spec("0x318000+0x400"), (0x318000, 0x318400))

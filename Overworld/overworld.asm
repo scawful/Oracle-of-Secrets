@@ -209,7 +209,13 @@ if !SPECIAL_OVERWORLD_NATIVE == 1
 incsrc "Overworld/special_overworld/edge_guard.asm"
 endif
 incsrc "Overworld/village_bar_exit.asm"
-incsrc "Overworld/liftables_palette_fix.asm"
+pushpc
+; Keep Bank $34 pre-$34BC00 headroom comfortable by hosting Liftables in unused Bank $6C
+; ($6C:A000..$6C:A7FF, between OOSX $6C:9800..$6C:99FF and ColorSub LUT $6C:C000).
+org $6CA000 ; @manifest-org-bank=$6C
+  incsrc "Overworld/liftables_palette_fix.asm"
+  assert pc() <= $6CA800, "Liftables palette fix exceeded Bank $6C slice ($6CA000-$6CA7FF)"
+pullpc
 
 Overworld_Bank34CodeEnd:
 ; Wayward Villager (Sprites/NPCs/wayward_villager.asm) owns $34BC00-$34DFFF and
