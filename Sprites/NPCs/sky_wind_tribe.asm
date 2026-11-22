@@ -31,7 +31,7 @@
 !Shadow             = 01
 !Palette            = 04  ; Universal LW SP4 ($08)
 !Hitbox             = 02
-!Persist            = 00
+!Persist            = 01  ; Keep NW Dais NPCs alive in tall 2-quadrant Room $00F7 & Wide $84+$85
 !Statis             = 00
 !CollisionLayer     = 00
 !CanFall            = 00

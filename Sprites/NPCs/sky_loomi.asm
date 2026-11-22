@@ -37,7 +37,7 @@
 !Shadow             = 01
 !Palette            = 00  ; Per-instance palette stored in SprMiscG, X (pal << 1)
 !Hitbox             = 02
-!Persist            = 00
+!Persist            = 01  ; Keep offscreen Loomi alive in multi-quadrant Room $00F7 & Sky maps
 !Statis             = 00
 !CollisionLayer     = 00
 !CanFall            = 00
