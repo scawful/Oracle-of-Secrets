@@ -157,8 +157,11 @@ def validate_reservation(root: Path, rom: bytes) -> None:
         for line in source.read_text().splitlines():
             match = ORG_BANK_RE.match(line.split(';', 1)[0])
             if match:
+                # LoROM banks start at $8000, so an org below START cannot
+                # spill into the allocation; other $5D rows (e.g. the OOSG
+                # per-world tables at $5DFC04) are outside it.
                 address = int(match[1], 16) & 0x7FFFFF
-                require(address >> 16 != 0x5D,
+                require(not START <= address < START + CAPACITY,
                         'another reachable source owns bank $5D: ' + str(source))
 
 

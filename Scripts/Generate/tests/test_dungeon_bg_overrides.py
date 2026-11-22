@@ -176,6 +176,9 @@ class DungeonBgOverridesTest(unittest.TestCase):
         (self.root / 'Oracle_main.asm').write_text('org $5D8100\n')
         with self.assertRaisesRegex(ValueError, 'another reachable source owns bank'):
             dbg.validate_reservation(self.root, self.rom)
+        # Rows elsewhere in bank $5D (OOSG per-world tables) do not own it.
+        (self.root / 'Oracle_main.asm').write_text('org $5DFC04\n')
+        dbg.validate_reservation(self.root, self.rom)
 
     def test_check_refuses_stale_output_without_rewriting(self):
         out = self.root / 'generated'
