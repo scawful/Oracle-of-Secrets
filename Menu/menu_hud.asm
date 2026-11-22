@@ -306,7 +306,7 @@ HUD_UpdateItemBox:
   .no_bow
 
   REP #$30
-  JSR HUD_ItemBoxItem : BEQ .no_equipped_item
+  JSR HUD_ItemBoxItem : BNE + : BRL .no_equipped_item : +
     TXY
     LDA.l Menu_AddressIndex-1, X
     AND.w #$00FF : TAX
@@ -365,6 +365,9 @@ HUD_UpdateItemBox:
     LDX.w #$0003 : LDA.w #$0001
     .not_goldstar_cell
     JSR HUD_DrawItem
+if !DISABLE_ITEMS == 0
+    JSL TradingQuest_UpdateHudSlot_Long
+endif
     RTS
 
   .no_equipped_item
@@ -372,6 +375,9 @@ HUD_UpdateItemBox:
   ; when there is no normal item selected (for example, an old mask-only save).
   LDA.w #$20AA
   STA.l $7EC776 : STA.l $7EC778 : STA.l $7EC7B6 : STA.l $7EC7B8
+if !DISABLE_ITEMS == 0
+  JSL TradingQuest_UpdateHudSlot_Long
+endif
   RTS
 }
 

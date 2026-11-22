@@ -144,6 +144,12 @@ class QuestEssenceLayout(unittest.TestCase):
         self.assertEqual(len(songs), 6, "six song notes")
         for index, (y, x) in enumerate(songs):
             item(f"song {index + 1}", int(y), int(x))
+        # V2 Quest screen: Journal / Quest Book at abs (21,24) and Active Trade at abs (10,12).
+        journal_src = (ROOT / "Menu" / "menu_journal.asm").read_text()
+        self.assertIn("LDX.w #menu_offset(21,24)\n  JSL JournalBook_DrawIcon_Long", journal_src)
+        self.assertIn("LDX.w #menu_offset(10,12)\n  JSL TradingQuest_DrawIconAt_Long", journal_src)
+        cells["journal book"] = square((21, 24))
+        cells["trade badge"] = square((10, 12))
         row, col = to_cell(0x1692 - TILEMAP)
         cells["footer (cleared)"] = {(row, col + i) for i in range(0x1C // 2 + 1)}
         return cells
@@ -219,20 +225,21 @@ class QuestEssenceLayout(unittest.TestCase):
                 self.assertFalse(shared, f"{first} overlaps {second} at {sorted(shared)}")
 
     def test_left_column_gear_box_and_songs_on_bottom_row(self):
-        """2x2 passive gear block shifted down 1 row (rows 11..15), Moon Pearl and
-        hearts below it (rows 17..18), leaving row 19 clear above row 21 songs'
-        4x4 C4 cursor (top border row 20)."""
+        """V2 Quest layout: 2x2 passive gear block (rows 10..14), Moon Pearl and
+        hearts below it (rows 16..17), Active Trade badge at (10,12) with 4x4 cursor
+        clearing gear and D7/D8, and Row 21 uniform stride-3: 6 songs (cols 6..21)
+        plus Journal / Quest Book (col 24)."""
         content = self.other_content()
         gear = [cell for n in ("shield", "glove", "boots", "flippers") for cell in content[n]]
         right = max(c for _, c in gear)
         gear_bottom = max(r for r, _ in gear)
-        self.assertEqual(min(r for r, _ in gear), 11, "gear top row shifted down 1 row")
-        self.assertEqual(gear_bottom, 15, "2x2 gear ends at row 15")
+        self.assertEqual(min(r for r, _ in gear), 10, "gear top row at row 10")
+        self.assertEqual(gear_bottom, 14, "2x2 gear ends at row 14")
         icons = [min(content[n]) for n in ("shield", "glove", "boots", "flippers")]
         self.assertEqual(icons[0][0], icons[1][0]); self.assertEqual(icons[2][0], icons[3][0])
         self.assertEqual(icons[0][1], icons[2][1]); self.assertEqual(icons[1][1], icons[3][1])
         pearl, heart = min(content["moon pearl"]), min(content["heart piece"])
-        self.assertEqual({pearl[0], heart[0]}, {17}, "pearl and hearts sit at rows 17..18")
+        self.assertEqual({pearl[0], heart[0]}, {16}, "pearl and hearts sit at rows 16..17")
         self.assertGreater(min(pearl[0], heart[0]), gear_bottom + 1, "blank separator row below gear")
         self.assertLess(max(r for r, _ in content["moon pearl"] | content["heart piece"]), 19,
                         "row 19 stays completely clear above row 21 songs 4x4 cursor (top border row 20)")
@@ -240,16 +247,25 @@ class QuestEssenceLayout(unittest.TestCase):
         ring_left = min(c for _, c in self.crystal_cells())
         self.assertLess(right, ring_left, "gear left of the essence ring")
         self.assertLess(max(c for _, c in content["heart piece"]), ring_left)
+        # Active Trade badge at (10,12): 4x4 cursor (rows 9..12, cols 11..14) clears all icons & essences.
+        trade_cursor = {(r, c) for r in (9, 12) for c in range(11, 15)} | {
+            (r, c) for r in (10, 11) for c in (11, 14)
+        }
+        all_ess = set().union(*(square(c) for c in self.crystal_cells()))
+        all_other_icons = set().union(*(v for k, v in content.items() if k not in ("trade badge", "footer (cleared)")))
+        self.assertFalse(trade_cursor & all_ess, f"trade 4x4 cursor hits essence ring: {trade_cursor & all_ess}")
+        self.assertFalse(trade_cursor & all_other_icons, f"trade 4x4 cursor hits icon: {trade_cursor & all_other_icons}")
         songs = [min(content[f"song {i}"]) for i in range(1, 7)]
         self.assertEqual({row for row, _ in songs}, {21})
-        self.assertEqual([c for _, c in songs], sorted(c for _, c in songs), "songs run left to right")
+        self.assertEqual([c for _, c in songs], [6, 9, 12, 15, 18, 21], "uniform stride-3 songs")
+        self.assertEqual(min(content["journal book"]), (21, 24), "journal book at (21,24)")
         ring_bottom = max(row for row, _ in self.crystal_cells()) + 1
         self.assertGreater(21, ring_bottom, "songs sit below the essence ring")
 
     def test_map_page_dungeon_row(self):
-        """Map & Spoils page: Map cell (15,15) alongside hoverable dungeon icons
-        (ChestKey, BigKey, Chest at (15, 18/21/24)) below the right-hand 2-line
-        Area Name (rows 11..12, cols 15..26), clear of the mini-map, divider, and footer."""
+        """V2 Map & Spoils page: Area Name (rows 10..11, cols 15..26), Top row
+        Map (13,17) + Journal (13,21), Middle Dungeon row (ChestKey 16,16;
+        BigKey 16,19; Treasure 16,22), clear of mini-map, divider, and footer."""
         draw = DRAW.read_text()
         page = (ROOT / "Menu" / "menu_map_travel.asm").read_text()
         body = block(page, "MenuMapTravel_Draw")
@@ -260,14 +276,14 @@ class QuestEssenceLayout(unittest.TestCase):
         found = re.findall(r"LDX\.w #!DungeonRow\+menu_offset\((\d+),\s*(\d+)\) ; Map & Spoils page", draw)
         self.assertEqual(len(found), 3, "chest key, big key, treasure")
         icons = [to_cell(self.offset(dy + int(y), dx + int(x)) + item_base) for y, x in found]
-        self.assertEqual({row for row, _ in icons}, {15})
-        self.assertEqual(sorted(col for _, col in icons), [18, 21, 24])
+        self.assertEqual({row for row, _ in icons}, {16})
+        self.assertEqual(sorted(col for _, col in icons), [16, 19, 22])
         cy, cx = map(int, re.search(r"!MapCellPos = menu_offset\((\d+),(\d+)\)", page).groups())
         cell = to_cell(self.offset(cy, cx) + item_base)
-        self.assertEqual(cell, (15, 15))
-        # Fixed regions: Map icon 2x2, 2-line area name (11..12, 15..26), mini-map, divider, footer
-        taken = square(cell)
-        taken |= {(r, c) for r in (11, 12) for c in range(15, 27)}
+        self.assertEqual(cell, (13, 17))
+        # Fixed regions: Map (13,17), Journal (13,21), 2-line area name (10..11, 15..26), mini-map, divider, footer
+        taken = square(cell) | square((13, 21))
+        taken |= {(r, c) for r in (10, 11) for c in range(15, 27)}
         taken |= {(r, c) for r in range(11, 19) for c in range(6, 14)}  # 8x8 mini-map
         taken |= {(19, c) for c in range(6, 26)}  # horizontal divider
         row, col = to_cell(0x1692 - TILEMAP)

@@ -179,9 +179,11 @@ HudChrCache         = HudCarrotBufferEnd     ; $7EC87A: bits0-1 Sun(1)/Moon(2), 
 HudChrContext       = HudChrCache+1          ; $7EC87B: cached $10 module for CHR invalidation
 HudChrCacheEnd      = HudChrCache+2          ; $7EC87C
 !TRADING_QUEST_CHR_CACHE_DEFINED = 1
-TradingQuestChrCache = HudChrCacheEnd        ; $7EC87C: cached step ($02..$0A) for VRAM $7A28/$7A40
+TradingQuestChrCache = HudChrCacheEnd        ; $7EC87C: cached step ($01..$0A) for menu VRAM $7820/$78A0
+HudTradeChrCache     = TradingQuestChrCache+1 ; $7EC87D: cached step ($01..$0A) for gameplay HUD VRAM $7820/$78A0
+JournalIconChrCache  = HudTradeChrCache+1    ; $7EC87E: 1 when Journal Book CHR ($121/$122/$13B/$13C) resident in menu
 assert HudCarrotTopBuffer == $7EC866 && HudCarrotBotBuffer == $7EC870
-assert TradingQuestChrCache+1 <= $7EC880
+assert JournalIconChrCache+1 <= $7EC880
 
 !HUD_DIRTY_WRAM_DEFINED = 1
 HudBufferDirty      = $7EC9D7                ; non-zero when tilemap buffer $7EC700 needs $16 upload (after HudCache_CodexFoll)
@@ -199,6 +201,12 @@ Ocarina_Cooldown   = $7EC9DD                 ; frames remaining before next Ocar
 Ocarina_BgmDucked  = $7EC9DE                 ; bit 0 set while Ocarina song holds BGM duck ($F2 pending $F3)
 Ocarina_ActiveSong = $7EC9DF                 ; song ID 1..6 currently in cooldown window (0 = idle)
 assert Ocarina_ActiveSong+1 <= $7EC9E0       ; must stay strictly below BombchuPackPending ($7EC9E0)
+
+!JOURNAL_SUBMENU_WRAM_DEFINED = 1
+Journal_Tab               = $7EC9E1          ; active full-screen Journal tab (0=STORY, 1=QUESTS, 2=TRADE; clear of $7EC9DD-$7EC9DF Ocarina & $7EC9E0 Bombchu)
+Journal_Cursor            = $7EC9E2          ; highlighted entry index within active Journal tab
+Journal_Scroll            = $7EC9E3          ; top visible row index within active Journal tab
+assert Journal_Scroll+1 <= $7ECA00           ; strictly inside $7EC9E1..$7EC9FF before DungeonWeb_BurnedMask ($7ECA00)
 
 ; Burnable doorway webs (Sprites/Objects/dungeon_web.asm). 16-bit per-room
 ; mask across all 320 underworld rooms ($000-$13F) in vanilla-free UNUSED_7EC900

@@ -2,28 +2,31 @@
 ; on the left the Moon Pearl, heart pieces and a 2x2 block of passive gear (shield,
 ; glove, boots, flippers). Supplies live on Equipment; the area name heads the Map page.
 ; No ownership or save-format changes. DBR = $2D.
-  !QuestPearlCol = menu_offset(0,3)     ; absolute (17,7)
-  !QuestCountCol = menu_offset(6,9)     ; absolute (19,9-11), under the hearts at (17,10)
+  !QuestPearlCol = menu_offset(0,2)     ; absolute (16,6)
+  !QuestCountCol = menu_offset(6,9)     ; legacy count col
 
 Menu_Quest_Init:
 {
   SEP #$30
   STZ.w $0207
-  JSL QuestSongs_Init                ; pick the song cursor ($020B)
+  JSL QuestMenu_Init_Long               ; songs (0..5), Journal (6), Trade (7)
   RTS
 }
 
 Menu_QuestScreen:
 {
   SEP #$30
-  ; A/Y on a learned song binds it to the Ocarina (consumes A).
-  JSL QuestSongs_Frame : BCS .no_journal
+  ; A/Y on a learned song binds it; A on Journal/Trade opens full-screen Journal.
+  JSL QuestMenu_Frame_Long : BCC .not_consumed
+    LDA.w $0200 : CMP.b #!MENU_STATE_JOURNAL : BEQ .upload
+    BRA .redraw
+.not_consumed
   LDA.b $F4 : BIT.b #$90 : BEQ .no_start
     LDA.b #!MENU_STATE_INIT_SCROLL_DOWN : STA.w $0200
     RTS
 .no_start
   ; Page-loop R is handled by Menu_Page3_StatsScreen. Other L/R routes
-  ; return through the existing scroll-from state; A closes this passive page.
+  ; return through the existing scroll-from state.
   LDA.b $F6 : AND.b #$30 : BEQ .no_lr
     BIT.b #$20 : BEQ .right
     REP #$20
@@ -38,16 +41,11 @@ Menu_QuestScreen:
     LDA.b #$06 : STA.w $012F
     RTS
 .no_lr
-  LDA.b $F6 : BIT.b #$40 : BEQ .no_journal
-    JSR Menu_CheckJournalUnlocked : BCC .no_journal
-    LDA.b #!MENU_STATE_JOURNAL : STA.w $0200
-    REP #$20
-    LDA.w #$0000 : STA.l JournalState
-    JSL Menu_DrawJournal
-    SEP #$30
-    LDA.b #$11 : STA.w $012F
+  LDA.b $F6 : BIT.b #$40 : BEQ .redraw
+    JSR Menu_CheckJournalUnlocked : BCC .redraw
+    JSL Journal_OpenDefault_Long
     BRA .upload
-.no_journal
+.redraw
   JSR Menu_Quest_Draw
 .upload
   LDA.b #$23 : STA.w $0116
@@ -69,10 +67,10 @@ Menu_Quest_Draw:
   JSR Menu_DrawHeartPieces
   JSR Menu_Quest_Progress
   JSR Menu_Quest_Gear
-  ; The dungeon row (map, big chest key, big key, treasure) is on the Map page.
+  ; The dungeon row (chest key, big key, treasure) is on the Map page.
   REP #$30
-  JSR Menu_DrawMusicNotes            ; bottom row: the six songs
-  JSL QuestSongs_DrawCursor          ; bracket + footer song name
+  JSR Menu_DrawMusicNotes            ; bottom row: the six songs (cols 6..21)
+  JSL QuestMenu_DrawExtra_Long       ; Journal (21,24), Trade (10,12), C4 cursor & footer
   SEP #$30
   RTS
 }
@@ -114,9 +112,9 @@ Menu_Quest_Gear:
   RTS
 .gear_slot
   db $13,$0F,$10,$11                    ; shield, glove, boots, flippers
-; DrawMenuItem offsets (absolute minus 4,4): (11,7) (11,10) / (14,7) (14,10)
+; DrawMenuItem offsets (absolute minus 4,4): (10,6) (10,9) / (13,6) (13,9)
 .gear_pos
-  dw menu_offset(7,3),menu_offset(7,6),menu_offset(10,3),menu_offset(10,6)
+  dw menu_offset(6,2),menu_offset(6,5),menu_offset(9,2),menu_offset(9,5)
 .gear_gfx
   dw ShieldGFX,PowerGloveGFX,PegasusBootsGFX,FlippersGFX
 }

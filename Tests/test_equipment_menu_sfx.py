@@ -106,7 +106,7 @@ class Menu:
             elif op == "JSL" and arg == "SwordSlots_Select":
                 # GEAR slot action (Menu/menu_sword_slots.asm); returns M=8, A unused.
                 self.calls.append((arg, self.a))
-            elif op == "JSL" and arg == "MenuFlow_RecordTurn":
+            elif op == "JSL" and arg in ("MenuFlow_RecordTurn", "MenuFlow_RecordTurnV2_Long"):
                 # Saves the landing row for edge crossing; keeps A/X/Y and $0200.
                 self.calls.append((arg, self.a))
             elif op in ("LDA", "PLA"):
