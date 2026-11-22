@@ -10,7 +10,6 @@
     "architecture": "WallSel + AbyssGbc_SyncStyle (0x86) + expanded_palette (copy_of 0x18) + remap_from ($02/$03/$12/$0B/$29)",
     "global_sheets_consumed": 0,
     "asm_unowned_staging_banks": [
-      "0x55",
       "0x52",
       "0x4F",
       "0x4E"
@@ -219,13 +218,13 @@
       {
         "first": 75,
         "words": [
-          "$044D",
-          "$0872",
-          "$0CB9",
-          "$0D5D",
-          "$123F",
-          "$231F",
-          "$4FBF"
+          "$0849",
+          "$086F",
+          "$0CB6",
+          "$0D1C",
+          "$11DF",
+          "$1A9F",
+          "$2B5F"
         ]
       },
       {
@@ -317,13 +316,13 @@
         {
           "first": 75,
           "words": [
-            "$044D",
-            "$0872",
-            "$0CB9",
-            "$0D5D",
-            "$123F",
-            "$231F",
-            "$4FBF"
+            "$0849",
+            "$086F",
+            "$0CB6",
+            "$0D1C",
+            "$11DF",
+            "$1A9F",
+            "$2B5F"
           ]
         },
         {

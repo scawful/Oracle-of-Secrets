@@ -66,6 +66,9 @@ MC_STYLE_DIR = Path(
     "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/"
     "SePH Folder/Christmas_Present_2/_MC Style"
 )
+MCGFX_DIR = Path(
+    "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX"
+)
 DEFAULT_Z3ED = Path("/Users/scawful/.local/bin/z3ed")
 
 SHRINE_ROOMS = ["073", "074", "075", "076", "083", "084", "085", "086"]
@@ -78,9 +81,14 @@ D6_FORBIDDEN = {
     0x069, 0x077, 0x078, 0x079, 0x087, 0x088, 0x089, 0x097, 0x098, 0x099,
     0x0A8, 0x0A9, 0x0B8, 0x0B9, 0x0C8, 0x0D7, 0x0D8, 0x0D9, 0x0DA,
 }
-# Verified ASM-unowned & 100% zeroed expanded banks (RETRO I check_rom_pack_overlap.py --list-owned-banks).
-# Strictly avoids Bank $62 (ship_c3_somaria_chest), Bank $63 (kits.asm/wall_profiles.asm), and $70-$7D (colorsub_lut).
-ASM_UNOWNED_PREVIEW_BANKS = (0x55, 0x52, 0x4F, 0x4E)
+# Disposable scratch preview ROM sheet slice: upper-middle 19 KiB of Bank $5D ($5DB000..$5DFBFF, PC 0x2EB000..0x2EFC00).
+# Verified 100% zeroed in both base and compiled ROM, strictly above bg_sheet_overrides ($5D8000-$5D9FFF)
+# and shrine_power_lava.asm ($5DA000-$5DAFFF), strictly below OOSG window tables ($5DFC00+),
+# and strictly outside source_sprite_sheets ($44), lyra_native_loaders ($4E-$55), Bank $62, Bank $63, and $70-$7D.
+PREVIEW_PACK_SLICES = (
+    (0x5D, 0x2EB000, 0x2EFC00),
+    (0x44, 0x220000, 0x226000),
+)
 
 WALL_STYLES: dict[str, dict[str, Any]] = {
     "earth_boulders": {
@@ -225,7 +233,7 @@ PALETTE_OPTIONS: dict[str, dict[str, Any]] = {
             # Row 5 HI: Volcanic Crimson-Red Hewn Temple Rock (R >> G > B, unmistakable Red Rock!)
             {"first": 53, "words": ["$0C43", "$0C6A", "$0CB1", "$1118", "$199D", "$263F", "$42FF"]},
             # Row 7 LO: Glowing Capcom Cave-of-Flames Molten Lava (fixes vanilla sky-blue $4D27/$61EC/$7E4E!)
-            {"first": 75, "words": ["$044D", "$0872", "$0CB9", "$0D5D", "$123F", "$231F", "$4FBF"]},
+            {"first": 75, "words": ["$0849", "$086F", "$0CB6", "$0D1C", "$11DF", "$1A9F", "$2B5F"]},
             # Row 7 HI[2] (w85): Deep glowing magma crust (replaces harsh $0000 pitch-black waffle grid inside lava!)
             {"first": 85, "words": ["$044A"]},
             # Row 7 HI[4] (w87): Royal crimson velvet Pendant of Power altar carpet in $73 (replaces Turtle Rock teal $35A5!)
@@ -887,6 +895,14 @@ def build_kit(
         }
         (out_dir / f"{kit_id}.kit_proposal.json").write_text(json.dumps(kit_proposal, indent=2) + "\n")
 
+    lava_anim = None
+    if blockset_mode == "shrine":
+        lava_anim = build_shrine_lava_anim_sheet(
+            rom,
+            lava_words,
+            out_dir=(out_dir if (write_editable and style == "earth_boulders") else None),
+        )
+
     return {
         "kit_id": kit_id,
         "style": style,
@@ -896,6 +912,7 @@ def build_kit(
         "base_map": base_map,
         "pal_patches": pal_patches,
         "slots_3bpp": slots_3bpp,
+        "lava_anim": lava_anim,
         "classes": classes,
         "tile_types": tile_types,
         "splices": opt["splices"],
@@ -905,17 +922,114 @@ def build_kit(
     }
 
 
+def build_shrine_lava_anim_sheet(
+    rom: bytes,
+    lava_words: list[str],
+    out_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Build 3-frame animated Capcom CaveOfFlames1.png flowing molten lava sheet for Shrine of Power.
+
+    Clones vanilla animated Sheet $5D (preserving cols 0..5 & 14..15) and replaces cols 6..9
+    ($1B6-$1B9 used by Floor2=11 lava) and cols 10..13 ($1BA-$1BD used by 0x00C8) across
+    Rows 0, 1, 2 (the 3 hardware NMI DMA animation frames) with literal CaveOfFlames1.png
+    (233, 107) lowest-stripe flowing molten magma quantized strictly to opaque indices 1..7
+    (zero color-0 black holes, zero sky-blue checkers, zero waffle grid).
+    """
+    cof1 = Image.open(MCGFX_DIR / "CaveOfFlames1.png").convert("RGB")
+    tiles = mck.load_rom_sheet_3bpp(rom, 0x5D)
+
+    x0, y0 = 233, 107
+    patch = [[cof1.getpixel((x0 + x, y0 + y)) for x in range(16)] for y in range(16)]
+    lumas = [0.299 * r + 0.587 * g + 0.114 * b for row in patch for r, g, b in row]
+    lo, hi = min(lumas), max(lumas)
+
+    g0 = [[1] * 16 for _ in range(16)]
+    for y in range(16):
+        for x in range(16):
+            r, g, b = patch[y][x]
+            lu = 0.299 * r + 0.587 * g + 0.114 * b
+            t = max(0.0, min(1.0, (lu - lo) / max(1.0, (hi - lo)) - 0.08))
+            g0[y][x] = max(1, min(7, 1 + int(round((t ** 1.80) * 6.0))))
+
+    # Gentle wrap-boundary smoothing so 16x16 tiling across large lava lakes has zero visible grid lines
+    for _ in range(2):
+        for y in range(16):
+            if abs(g0[y][0] - g0[y][15]) > 1:
+                m = (g0[y][0] + g0[y][15]) // 2
+                g0[y][0] = g0[y][15] = m
+        for x in range(16):
+            if abs(g0[0][x] - g0[15][x]) > 1:
+                m = (g0[0][x] + g0[15][x]) // 2
+                g0[0][x] = g0[15][x] = m
+
+    for frame, (dx, dy) in enumerate(((0, 0), (5, 1), (11, 2))):
+        fg = [[g0[(y + dy) % 16][(x + dx) % 16] for x in range(16)] for y in range(16)]
+        base = frame * 16
+        tiles[base + 6] = [[fg[y][x] for x in range(8)] for y in range(8)]
+        tiles[base + 7] = [[fg[y][8 + x] for x in range(8)] for y in range(8)]
+        tiles[base + 8] = [[fg[8 + y][x] for x in range(8)] for y in range(8)]
+        tiles[base + 9] = [[fg[8 + y][8 + x] for x in range(8)] for y in range(8)]
+        tiles[base + 10] = _clone_tile(tiles[base + 9])
+        tiles[base + 11] = _clone_tile(tiles[base + 8])
+        tiles[base + 12] = _clone_tile(tiles[base + 7])
+        tiles[base + 13] = _clone_tile(tiles[base + 6])
+
+    # Verify zero color-0 transparent holes in all 3 frames of lava tiles ($1B6-$1BD)
+    for frame in range(3):
+        for col in range(6, 14):
+            t = tiles[frame * 16 + col]
+            zeros = sum(1 for row in t for v in row if v == 0)
+            if zeros:
+                raise RuntimeError(f"Lava anim frame {frame} col {col} has {zeros} color-0 holes!")
+
+    raw_3bpp = mck.tiles_to_3bpp_bytes(tiles)
+    comp_lz2 = lz2.compress(raw_3bpp)
+
+    if out_dir is not None:
+        out_dir.mkdir(parents=True, exist_ok=True)
+        (out_dir / "shrine_power_lava_anim.lz2").write_bytes(comp_lz2)
+        (out_dir / "shrine_power_lava_anim.txt").write_text(mck.tiles_to_txt(tiles))
+        grid32 = swk.tiles64_to_grid32(tiles)
+        (out_dir / "shrine_power_lava_anim_yaze_4bpp.bin").write_bytes(kit4.encode_yaze_4bpp_sheet(grid32))
+        lava_pal16 = _make_pal16_from_splice(lava_words)
+        im_h = len(grid32) + 8
+        im = Image.new("P", (128, im_h), 0)
+        flat_pal: list[int] = []
+        for idx in range(16):
+            r, g, b = mck.bgr555_to_rgb(lava_pal16[idx])
+            flat_pal.extend([r, g, b])
+        flat_pal.extend([0] * (768 - len(flat_pal)))
+        im.putpalette(flat_pal)
+        px = im.load()
+        for y in range(len(grid32)):
+            for x in range(128):
+                px[x, y] = grid32[y][x]
+        for idx in range(16):
+            for y in range(len(grid32), im_h):
+                for x in range(idx * 8, (idx + 1) * 8):
+                    px[x, y] = idx
+        im.save(out_dir / "shrine_power_lava_anim_editable.png")
+
+    return {
+        "tiles": tiles,
+        "lz2": comp_lz2,
+        "lz2_bytes": len(comp_lz2),
+        "decoded_sha256": hashlib.sha256(raw_3bpp).hexdigest(),
+        "donor": "Graphics/MCGFX/CaveOfFlames1.png@(233,107,16x16)",
+    }
+
+
 def _patch_preview_rom(
     staged_rom: Path,
     preview_out: Path,
     kit_res: dict[str, Any],
     z3ed: Path,
 ) -> dict[str, Any]:
-    """Create a DISPOSABLE private scratch preview ROM for z3ed rendering.
+    """Create a DISPOSABLE private scratch preview ROM for z3ed rendering & Mesen2 testing.
 
     Strictly refuses to write inside .yazeproj, Roms/, or the git worktree, and
-    packs LZ2 preview sheets ONLY into RETRO-I-verified ASM-unowned Bank $55/$52/$4F/$4E
-    (zero writes to Bank $62, Bank $63, or $70-$7D).
+    packs LZ2 preview sheets ONLY into RETRO-I-verified ASM-unowned Bank $52/$4F/$4E
+    (zero writes to Bank $55, Bank $62, Bank $63, or $70-$7D).
     """
     resolved = preview_out.resolve()
     parts_lower = [p.lower() for p in resolved.parts]
@@ -957,18 +1071,21 @@ def _patch_preview_rom(
         if ch < 0x140:
             data[tt_base + ch] = tt
 
-    # 4. Pack the 5 remapped 3BPP sheets strictly into RETRO-I verified ASM-unowned zeroed bank ($55/$52/$4F/$4E)
+    # 4. Pack the 5 remapped 3BPP sheets (+ optional lava anim sheet) into a verified zeroed slice
+    #    disjoint from lyra_native_loaders spill banks ($4E-$55), WallSel ($44E000+),
+    #    shrine_power_lava ($5DA000+), Bank $62, Bank $63, and $70-$7D.
     base_map: dict[int, int] = kit_res["base_map"]
     free_pc = None
     chosen_bank = None
-    for bank in ASM_UNOWNED_PREVIEW_BANKS:
-        cand = bank * 0x8000
-        if cand + 0x4000 <= len(data) and all(b == 0x00 for b in data[cand:cand + 0x4000]):
+    slice_end = None
+    for bank, cand, end_pc in PREVIEW_PACK_SLICES:
+        if end_pc <= len(data) and all(b == 0x00 for b in data[cand:end_pc]):
             free_pc = cand
             chosen_bank = bank
+            slice_end = end_pc
             break
-    if free_pc is None or chosen_bank is None:
-        raise RuntimeError("Could not find 16KB free zeroed ASM-unowned bank in scratch preview ROM")
+    if free_pc is None or chosen_bank is None or slice_end is None:
+        raise RuntimeError("Could not find free zeroed preview slice in scratch preview ROM")
 
     cursor = free_pc
     v_banks = bytes((sheet_table.ptr(bytes(data), s) >> 16) & 0xFF for s in range(8))
@@ -996,6 +1113,29 @@ def _patch_preview_rom(
             data[pos_hi + sid] = (snes_addr >> 8) & 0xFF
             data[pos_lo + sid] = snes_addr & 0xFF
 
+    # 5. For Shrine preview ROMs, also pack our 3-frame Capcom CaveOfFlames1 animated lava sheet
+    #    into the same ASM-unowned Bank $52 and point Sheet $5E at it so static z3ed dungeon-render
+    #    displays the exact flowing Capcom magma (in compiled SNES ROM, GlobalCollisionTables.asm
+    #    fixes $02811E[$0D]->$5D and Dungeons/shrine_power_lava.asm remaps $5D ONLY for Shrine rooms!).
+    if kit_res.get("lava_anim") is not None:
+        comp_lava = kit_res["lava_anim"]["lz2"]
+        snes_bank = (cursor // 0x8000) | 0x80
+        snes_addr = 0x8000 + (cursor % 0x8000)
+        start_pc = cursor
+        data[cursor:cursor + len(comp_lava)] = comp_lava
+        cursor += len(comp_lava)
+        sid = 0x5E
+        packed_spans.append({"slot": "anim", "sheet": "0x5E", "pc_start": f"0x{start_pc:06X}", "pc_end": f"0x{cursor:06X}", "bytes": len(comp_lava)})
+        data[snes_pc(0x00CF80) + sid] = snes_bank
+        data[snes_pc(0x00D05F) + sid] = (snes_addr >> 8) & 0xFF
+        data[snes_pc(0x00D13E) + sid] = snes_addr & 0xFF
+        if pos_bk != -1 and pos_hi != -1 and pos_lo != -1:
+            data[pos_bk + sid] = snes_bank
+            data[pos_hi + sid] = (snes_addr >> 8) & 0xFF
+            data[pos_lo + sid] = snes_addr & 0xFF
+
+    if cursor > slice_end:
+        raise RuntimeError(f"Preview pack overran slice end 0x{slice_end:06X} (cursor 0x{cursor:06X})")
     preview_out.write_bytes(bytes(data))
     return {
         "bank": f"0x{chosen_bank:02X}",

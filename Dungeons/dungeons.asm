@@ -195,6 +195,11 @@ incsrc "Dungeons/sky_pit_damage.asm"
 
 incsrc "Dungeons/wall_profile_selector.asm"
 
+; Shrine of Power ($73-$76, $83-$86) Capcom CaveOfFlames1 lava owns bank $5D ($5DA000..$5DAFFF); 0 B in $2C/$2B.
+ShrinePowerLava_Bank2C_Before = pc()
+incsrc "Dungeons/shrine_power_lava.asm"
+assert pc() == ShrinePowerLava_Bank2C_Before, "shrine_power_lava consumed bank $2C"
+
 incsrc "Dungeons/abyss_gbc_interiors.asm"
 
 ; Door surrounds own bank $5E. This include must not move the bank $2C cursor.
