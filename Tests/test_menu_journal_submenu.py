@@ -68,6 +68,8 @@ def decode_tile(w: int) -> str:
         return "."
     if t == 0x16B:
         return ":"
+    if t == 0x111:
+        return "!"
     if t == 0x03F:
         return "-"
     if t in (0x017, 0x0F5, 0x07F):
@@ -445,11 +447,18 @@ class MenuJournalSubmenuTest(unittest.TestCase):
         self.cpu.w8(SRAM_TRADING_STEP, 0)  # No trade item -> only Journal Book uploads
 
         self.cpu.call("TradingQuest_NmiMenuChr_Long", db=0x00, m8=False, x8=True)
-        self.assertEqual([(vm, sz) for vm, _, sz in self.cpu.dma_log], [(0x7908, 32), (0x79D8, 32)])
+        self.assertEqual(
+            [(vm, sz) for vm, _, sz in self.cpu.dma_log],
+            [(0x7908, 32), (0x79D8, 32), (0x7888, 16)],
+        )
         self.assertEqual(self.cpu.r8(0x7EC87E), 1)
-        # Verify VRAM bytes uploaded at $7908 (tiles $121-$122) & $79D8 (tiles $13B-$13C) are non-zero
+        # Verify VRAM bytes uploaded at $7908 ($121-$122), $79D8 ($13B-$13C), and $7888 ($111 '!') are non-zero
         self.assertGreater(sum(self.cpu.vram[0x7908 * 2 : 0x7908 * 2 + 32]), 0)
         self.assertGreater(sum(self.cpu.vram[0x79D8 * 2 : 0x79D8 * 2 + 32]), 0)
+        self.assertEqual(
+            bytes(self.cpu.vram[0x7888 * 2 : 0x7888 * 2 + 16]),
+            bytes([0xCF, 0xFF, 0xCF, 0xFF, 0xCF, 0xFF, 0xCF, 0xFF, 0xFF, 0xFF, 0xCF, 0xFF, 0xCF, 0xFF, 0xFF, 0xFF]),
+        )
         # Disjoint check: Slingshot ($125-$128 = VRAM word $7928..$7947) and HUD divider ($14F = $7A78) untouched!
         self.assertEqual(sum(self.cpu.vram[0x7928 * 2 : 0x7948 * 2]), 0)
         self.assertEqual(sum(self.cpu.vram[0x7A78 * 2 : 0x7A80 * 2]), 0)
@@ -611,6 +620,10 @@ class MenuJournalSubmenuTest(unittest.TestCase):
         self.assertIn("DONE", self.cpu.decode_row(6, 24, 29))
         self.assertIn("POSTMAN PARCEL", self.cpu.decode_row(10, 5, 24))
         self.assertIn("ACTV", self.cpu.decode_row(10, 24, 29))
+        # Entry .q04 (slot 4 -> row 14): "FIND RICHARD!!!" (15 chars, cols 6..20) leaves cols 21..24 clear of status
+        self.assertEqual(self.cpu.decode_row(14, 6, 20), "FIND RICHARD!!!")
+        self.assertEqual(self.cpu.decode_row(14, 21, 24), "    ")
+        self.assertEqual(self.cpu.decode_row(14, 25, 28), "OPEN")
         self.assertIn("KOROK COVE", self.cpu.decode_row(16, 5, 24))
         self.assertIn("3 OF 5", self.cpu.decode_row(16, 22, 29))
         self.assertIn("MAGIC BEANS", self.cpu.decode_row(18, 5, 24))

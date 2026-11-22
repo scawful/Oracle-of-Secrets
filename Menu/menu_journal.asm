@@ -1017,8 +1017,11 @@ Journal_AsciiToTile_Near:
   CMP.b #$2E : BNE .not_dot             ; '.'
     REP #$20 : LDA.w #$016A : ORA.b $06 : RTS
 .not_dot
-  CMP.b #$2D : BNE .space               ; '-'
+  CMP.b #$2D : BNE .not_dash            ; '-'
     REP #$20 : LDA.w #$003F : ORA.b $06 : RTS
+.not_dash
+  CMP.b #$21 : BNE .space               ; '!' (dynamically uploaded to unused tile $111)
+    REP #$20 : LDA.w #$0111 : ORA.b $06 : RTS
 .space
   REP #$20 : LDA.w #$0017 : ORA.b $06 : RTS
 }
@@ -1743,7 +1746,7 @@ assert (pc()-Journal_QuestTable) == !JRN_QUEST_CNT*10
 .q01 db "ANJU CUCCOS",0
 .q02 db "POSTMAN PARCEL",0
 .q03 db "CARPENTER TEST",0
-.q04 db "RICHARDS DOG",0
+.q04 db "FIND RICHARD!!!",0
 .q05 db "KOROK COVE",0
 .q06 db "MAGIC BEANS",0
 .q07 db "GARO WATCHMAN",0

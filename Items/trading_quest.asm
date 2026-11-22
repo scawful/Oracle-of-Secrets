@@ -436,9 +436,10 @@ TradingQuest_NmiMenuChr_Long:
   ; once per Pause Menu session ($0116 == $22 or $23). Leaves unit tests with $0116==0 untouched.
   LDA.l $7E0116
   CMP.b #$22 : BEQ .jchr_active
-  CMP.b #$23 : BNE .done
+  CMP.b #$23 : BEQ .jchr_active
+  RTL
 .jchr_active
-  LDA.l JournalIconChrCache : BNE .done
+  LDA.l JournalIconChrCache : BEQ + : RTL : +
   LDA.b #$01 : STA.l JournalIconChrCache
   REP #$10
   PHY
@@ -460,6 +461,14 @@ TradingQuest_NmiMenuChr_Long:
   LDA.w #$79D8 : STA.l $002116
   LDA.w #(JournalBook_IconChr+32)&$FFFF : STA.l $004302
   LDA.w #$0020 : STA.l $004305
+  SEP #$20
+  LDA.b #$01 : STA.l $00420B
+
+  ; Tile $111 ('!' glyph for Journal text) -> VRAM $7888 (16 bytes)
+  REP #$20
+  LDA.w #$7888 : STA.l $002116
+  LDA.w #JournalBang_Chr&$FFFF : STA.l $004302
+  LDA.w #$0010 : STA.l $004305
   SEP #$20
   LDA.b #$01 : STA.l $00420B
 
@@ -654,6 +663,13 @@ JournalBook_IconChr:
   db $DD,$A3,$C1,$BF,$C1,$BE,$C3,$BD,$FF,$81,$FF,$80,$FF,$F8,$FF,$FF ; BL $13B
   db $BB,$C5,$83,$FD,$83,$7D,$C3,$BD,$FF,$81,$FF,$01,$FF,$1F,$FF,$FF ; BR $13C
 assert pc()-JournalBook_IconChr == 64, "JournalBook_IconChr size mismatch"
+
+; Crisp 16-byte 2bpp '!' exclamation glyph matching HUD font ($150-$179: index-2
+; foreground on opaque index-3 black, 2px stroke rows 0..3 + 2x2 dot rows 5..6).
+; Dynamically streamed to unused blank tile $111 (VRAM $7888) once per menu open.
+JournalBang_Chr:
+  db $CF,$FF,$CF,$FF,$CF,$FF,$CF,$FF,$FF,$FF,$CF,$FF,$CF,$FF,$FF,$FF ; '!' $111
+assert pc()-JournalBang_Chr == 16, "JournalBang_Chr size mismatch"
 
 ; ---------------------------------------------------------
 ; Data-driven manifest tables (fixed stride; zero map hardcoding).
