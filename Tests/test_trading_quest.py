@@ -167,6 +167,7 @@ def assemble_trading_fixture() -> tuple[bytes, dict[str, int], dict[str, list[in
     menu_draw = (ROOT / "Menu" / "menu_draw.asm").read_text(encoding="utf-8")
     menu_v5_ext = (ROOT / "Menu" / "menu_v5_ext.asm").read_text(encoding="utf-8")
     menu_map_names = (ROOT / "Menu" / "menu_map_names.asm").read_text(encoding="utf-8")
+    menu_journal = (ROOT / "Menu" / "menu_journal.asm").read_text(encoding="utf-8")
 
     draw_bg_block = extract_block(menu_draw, "Menu_DrawBackground")
     map_travel_draw_block = extract_block(menu_map_travel, "MenuMapTravel_Draw")
@@ -175,6 +176,7 @@ def assemble_trading_fixture() -> tuple[bytes, dict[str, int], dict[str, list[in
     draw_area_right_block = extract_block(menu_v5_ext, "MenuMap_DrawAreaNameRight_Long")
     cell_owned_block = extract_block(menu_v5_ext, "MenuMap_CellOwned_Long")
     map_move_block = extract_block(menu_v5_ext, "MenuMap_Move_Long")
+    map_move_v2_block = extract_block(menu_journal, "MenuMapV2_Move_Long")
     draw_top_footer_block = extract_block(menu_v5_ext, "MenuMap_DrawTopFooter_Long")
 
     with tempfile.TemporaryDirectory(prefix="oos-trade-asm-") as tmp:
@@ -182,7 +184,7 @@ def assemble_trading_fixture() -> tuple[bytes, dict[str, int], dict[str, list[in
         rom_path = td / "fixture.sfc"
         asm_path = td / "fixture.asm"
         sym_path = td / "fixture.sym"
-        # 4 MiB LoROM covers banks $00..$7F (including Bank $2D, $54, $66).
+        # 4 MiB LoROM covers banks $00..$7F (including Bank $2D, $2E, $54, $66).
         rom_path.write_bytes(bytes(0x400000))
 
         # Copy included files cleanly into temp dir or use relative paths from ROOT
@@ -194,6 +196,9 @@ function menu_offset(y,x) = (y*64)+(x*2)
 incsrc "{ROOT / 'Core' / 'sram.asm'}"
 !TRADING_QUEST_CHR_CACHE_DEFINED = 1
 TradingQuestChrCache = $7EC87C
+HudTradeChrCache     = $7EC87D
+JournalIconChrCache  = $7EC87E
+HudBufferDirty       = $7EC870
 
 org $2D8000
 menu_frame:
@@ -219,6 +224,7 @@ Menu_Equipment_SupplyNames:
   dw $2562,$2554,$2550,$2562,$2557,$2554,$255B,$255B,$20F5,$20F5,$20F5,$20F5,$20F5,$20F5
   dw $2557,$255E,$255D,$2554,$2568,$2552,$255E,$255C,$2551,$20F5,$20F5,$20F5,$20F5,$20F5
   dw $2553,$2554,$255A,$2564,$20F5,$2562,$2563,$2558,$2552,$255A,$20F5,$20F5,$20F5,$20F5
+MenuMapV2_Draw_Long:
 MenuFlow_MapDraw:
   SEP #$30
   LDA.w $020B : JSL MenuMap_CellOwned_Long : BCS +
@@ -261,6 +267,9 @@ pushtable
 {map_area_name_block}
   incsrc "{ROOT / 'Menu' / 'menu_map_names.asm'}"
 pulltable
+
+org $2E8800
+{map_move_v2_block}
 
 org $548800
 {resolve_name_block}
@@ -800,8 +809,9 @@ class TradingQuestTest(unittest.TestCase):
         self.assertEqual(self.cpu.decode_row(26, 9, 22).strip(), "SECRET DIARY")
 
     def test_menu_integration_map_spoils_layout_and_hook_safety(self) -> None:
-        # Run full MenuMapTravel_Draw + Bank $54 Option M1 navigation for step 0 and steps 1..10
-        for area_id, expected_area in ((0x23, "WAYWARD"), (0x00, "RANCH")):
+        # Run full MenuMapTravel_Draw + Bank $54/$2E Option M1/V2 navigation for step 0 and steps 1..10
+        # 2-line Area Name wraps across rows 10..11 (1-line stays on row 11), keeping row 9 open PANEL_BLANK.
+        for area_id, expected_r10, expected_r11 in ((0x23, "WAYWARD", "VILLAGE"), (0x00, "", "RANCH")):
             self.cpu.reset_ram()
             self.cpu.w8(0x7E001B, 0x00)  # outdoors
             self.cpu.w16(0x7E008A, area_id)
@@ -818,11 +828,11 @@ class TradingQuestTest(unittest.TestCase):
             self.cpu.call("MenuMapTravel_Draw", db=0x2D, long_call=False, m8=False, x8=False)
             self.assertEqual(self.cpu.r8(0x7E020B), 0x00)
             self.assertEqual(self.cpu.decode_row(6, 10, 21), " MAP SPOILS ")
-            self.assertEqual(self.cpu.decode_row(11, 15, 26).strip(), expected_area)
-            # Top ribbon rows 9..10 stay completely open PANEL_BLANK in Option M1
-            for r in (9, 10):
-                for c_idx in range(5, 27):
-                    self.assertEqual(self.cpu.r16(0x7E1000 + r * 64 + c_idx * 2), PANEL_BLANK)
+            self.assertEqual(self.cpu.decode_row(10, 15, 26).strip(), expected_r10)
+            self.assertEqual(self.cpu.decode_row(11, 15, 26).strip(), expected_r11)
+            # Top margin row 9 stays completely open PANEL_BLANK (no top trade ribbon)
+            for c_idx in range(5, 27):
+                self.assertEqual(self.cpu.r16(0x7E1000 + 9 * 64 + c_idx * 2), PANEL_BLANK)
             for r, c_idx in ((21, 24), (21, 25), (22, 24), (22, 25)):
                 self.assertEqual(self.cpu.r16(0x7E1000 + r * 64 + c_idx * 2), PANEL_BLANK)
 
@@ -856,11 +866,11 @@ class TradingQuestTest(unittest.TestCase):
                 )
                 self.assertEqual(got_icon, expected_words, f"Menu icon mismatch step {step}")
                 self.assertEqual(self.cpu.decode_row(26, 9, 22).strip(), expected_label)
-                # Top rows 9..10 remain completely open PANEL_BLANK
-                for r in (9, 10):
-                    for c_idx in range(5, 27):
-                        self.assertEqual(self.cpu.r16(0x7E1000 + r * 64 + c_idx * 2), PANEL_BLANK)
-                self.assertEqual(self.cpu.decode_row(11, 15, 26).strip(), expected_area)
+                # Top margin row 9 remains completely open PANEL_BLANK
+                for c_idx in range(5, 27):
+                    self.assertEqual(self.cpu.r16(0x7E1000 + 9 * 64 + c_idx * 2), PANEL_BLANK)
+                self.assertEqual(self.cpu.decode_row(10, 15, 26).strip(), expected_r10)
+                self.assertEqual(self.cpu.decode_row(11, 15, 26).strip(), expected_r11)
 
                 # Cell 10 -> Left -> Cell 6
                 self.cpu.w8(0x7E00F4, 0x02)  # Left

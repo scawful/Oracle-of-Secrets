@@ -110,12 +110,16 @@ SpecialSoaring_CancelCleanup:
 {
   PHP : SEP #$30 : PHX
   JSR Soaring_ClearBirdAncillas
-  ; If the Travel Bird grabbed Link before the 128-frame Ocarina timer ($03F0)
-  ; finished (e.g. near the left screen edge), restore full BGM volume ($F3).
+  ; If the Travel Bird grabbed Link before the Ocarina cooldown/timer
+  ; finished (e.g. near the left screen edge), clear Ocarina state & restore BGM ($F3).
+if defined("OCARINA_SONGS_ENGINE_INCLUDED")
+  JSL Ocarina_ResetState_Long
+else
   LDA.l $7E03F0 : BEQ .no_bgm_restore
     LDA.l $7E012C : BNE .no_bgm_restore
       LDA.b #$F3 : STA.l $7E012C
   .no_bgm_restore
+endif
   LDA.b #$00
   STA.l SpecialSoaring_LoadStep
   STA.l Soaring_MapSwitchPending
@@ -355,8 +359,12 @@ Soaring_ExecuteTransportCommon:
     LDA.b #$01
     STA.l $7E0FFF
   .world_set
+if defined("OCARINA_SONGS_ENGINE_INCLUDED")
+  JSL Ocarina_ResetState_Long
+else
   STZ.w $03F0
   LDA.b $3A : AND.b #$BF : STA.b $3A
+endif
   STZ.w $0300 : STZ.w $0301 : STZ.w $037A
   STZ.w $031F : STZ.w $03EF : STZ.w $0132
   STZ.b $5D

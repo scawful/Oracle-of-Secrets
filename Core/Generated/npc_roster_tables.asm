@@ -4,7 +4,7 @@
 ; Source: Data/npcs/npc_roster.json via Scripts/Generate/gen_npc_roster.py
 ; ==============================================================================
 
-WaywardRoster_MaxSubtype = $12
+WaywardRoster_MaxSubtype = $13
 WaywardRoster_TradeNone  = $FF
 
 ; Subtype fallback equates for newly added roster actors
@@ -38,26 +38,29 @@ endif
 if not(defined("Sub_Wayward_McElder"))
   !Sub_Wayward_McElder = $11
 endif
+if not(defined("Sub_Wayward_RanchHand"))
+  !Sub_Wayward_RanchHand = $12
+endif
 
 macro WaywardRoster_EmitBank6BTables()
 WaywardRoster_PackLut:
-  db $00, $00, $01, $01, $01, $01, $02, $01, $01, $01, $01, $02, $01, $01, $01, $01, $02, $02
+  db $00, $00, $01, $01, $01, $01, $02, $01, $01, $01, $01, $02, $01, $01, $01, $01, $02, $02, $03
 assert pc()-WaywardRoster_PackLut == WaywardRoster_MaxSubtype
 
 WaywardRoster_ActiveLut:
-  db $01, $01, $00, $00, $00, $00, $01, $00, $00, $00, $00, $01, $00, $00, $00, $00, $01, $01
+  db $01, $01, $00, $00, $00, $00, $01, $00, $00, $00, $00, $01, $00, $00, $00, $00, $01, $01, $01
 assert pc()-WaywardRoster_ActiveLut == WaywardRoster_MaxSubtype
 
 WaywardRoster_OamCountLut:
-  db $0A, $05, $08, $05, $05, $05, $05, $05, $05, $05, $05, $05, $05, $05, $05, $05, $08, $05
+  db $0A, $05, $08, $05, $05, $05, $05, $05, $05, $05, $05, $05, $05, $05, $05, $05, $08, $05, $05
 assert pc()-WaywardRoster_OamCountLut == WaywardRoster_MaxSubtype
 
 WaywardRoster_TradeReqLut:
-  db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $01, $02
+  db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $01, $02, $FF
 assert pc()-WaywardRoster_TradeReqLut == WaywardRoster_MaxSubtype
 
 WaywardRoster_TradeGiveLut:
-  db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $02, $03
+  db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $02, $03, $FF
 assert pc()-WaywardRoster_TradeGiveLut == WaywardRoster_MaxSubtype
 
 ; 8-byte stride (4 x 16-bit msg IDs: pre, offer, thanks, post)
@@ -80,5 +83,6 @@ WaywardRoster_TradeMsgTable:
   dw $0019, $0019, $0019, $0019 ; $0F wise_elder
   dw $0019, $00AD, $0188, $0019 ; $10 talon
   dw $0019, $00AD, $0188, $0019 ; $11 mc_elder
+  dw $0019, $0019, $00AD, $00AD ; $12 ranch_hand
 assert pc()-WaywardRoster_TradeMsgTable == (WaywardRoster_MaxSubtype*8)
 endmacro

@@ -542,6 +542,16 @@ incsrc "Sprites/Enemies/anti_kirby.asm"
 incsrc "Sprites/Enemies/puffstool.asm"
 %log_end("puffstool", !LOG_SPRITES)
 
+; Sky Islands NPCs: The Loomi ($2F, OOSG W2/3 $F7 Slot 1) & The Wind Tribe ($3E, OOSG W2/3 $F8 Slot 2).
+; Bank $32; 0 bytes in Bank $2B; 0 custom NMI DMA / 0 custom palette DMA.
+%log_start("sky_loomi", !LOG_SPRITES)
+incsrc "Sprites/NPCs/sky_loomi.asm"
+%log_end("sky_loomi", !LOG_SPRITES)
+
+%log_start("sky_wind_tribe", !LOG_SPRITES)
+incsrc "Sprites/NPCs/sky_wind_tribe.asm"
+%log_end("sky_wind_tribe", !LOG_SPRITES)
+
 ; The mantle branches on Z with an 8-bit accumulator. Keep the full room
 ; comparison here at the bank tail, leaving existing sprite addresses stable.
 GlaciaLibrary_CheckMantleLamp:

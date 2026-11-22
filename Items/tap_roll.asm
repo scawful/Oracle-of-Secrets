@@ -256,9 +256,30 @@ TapRoll_ActiveEligible:
 ; =========================================================
 TapRoll_OnAPressHook:
 {
-  CPX.b #$02 : BNE .vanilla
+  ; Deku Link ($02B2 == $01) standing on a Deku Flower ($71 != 0):
+  ; Preemptively suppress Pegasus Dash (X=2 -> $5D=$11) and wall/bush Grab
+  ; (X=3 -> $0376=1) BEFORE Player_Main dirties $5D/$02F1/$036C/$0306/$0376/$50.
+  ; Leaves $F6 bit 7 intact so Sprite_DekuLeaf_Main handles A-burrow/unburrow
+  ; (and Sprite_Main NPC talk) cleanly with zero 1-frame grab/dash race.
+  ; Signs (X=4), Chests (X=5), Lift (X=1), Prayer (X=0), Statue (X=6), Rupee (X=7) pass through.
+  CPX.b #$02 : BEQ .chk_x2_or_deku
+  CPX.b #$03 : BNE .vanilla
   PHA                                 ; preserve vanilla ability-check result A
+  LDA.l $7E02B2 : CMP.b #$01 : BNE .restore_vanilla
+  LDA.b $71 : BEQ .restore_vanilla
+  PLA
+  PLA : PLA : PLA
+  JML $079C4C
 
+  .chk_x2_or_deku
+  PHA                                 ; preserve vanilla ability-check result A
+  LDA.l $7E02B2 : CMP.b #$01 : BNE .chk_taproll
+  LDA.b $71 : BEQ .chk_taproll
+    PLA
+    PLA : PLA : PLA
+    JML $079C4C
+
+  .chk_taproll
   ; Only arm when idle (or uninitialized cold-boot WRAM)
   LDA.l TapRoll_Marker   : CMP.b #(!TAP_ROLL_MAGIC&$FF) : BNE .can_try_arm
   LDA.l TapRoll_Marker+1 : CMP.b #(!TAP_ROLL_MAGIC>>8)  : BNE .can_try_arm

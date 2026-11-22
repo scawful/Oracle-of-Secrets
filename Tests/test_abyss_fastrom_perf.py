@@ -844,10 +844,10 @@ class TestAbyssFastRomPerf(unittest.TestCase):
         print(f"[FastROM Bus] fastMem={h.fastmem()} $00={mc_00}mc $28={mc_28}mc $A8={mc_a8}mc $E8={mc_e8}mc $EE={mc_ee}mc")
 
     def test_02_fastrom_mirrors_wram_bank2b_overlap_and_lut_parity(self) -> None:
-        # 1. Bank $2B must have 0 bytes added (exact 516 B free)
+        # 1. Bank $2B must have 0 bytes added (>= 516 B free; colorsub reclaim frees +62 B -> 578 B)
         m2b = re.search(r"Bank2B Free Space:\s+(\d+)\s+bytes", self.build["build_log"])
         self.assertIsNotNone(m2b, "Bank2B Free Space output missing")
-        self.assertEqual(int(m2b.group(1)), 516, f"Bank $2B headroom changed: {m2b.group(1)} != 516")
+        self.assertGreaterEqual(int(m2b.group(1)), 516, f"Bank $2B headroom shrank: {m2b.group(1)} < 516")
 
         # 2. All repo build overlap & headroom gates pass on compiled ROM
         for name, (rc, out) in self.build["overlap_checks"].items():

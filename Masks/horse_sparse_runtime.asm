@@ -138,6 +138,9 @@ Horse_LinkDmaPrefix:
   JSL Horse_IsSafeOverlay : BCS .eligible
   .native
   LDA.b #$00 : STA.l Horse_ArrowVramLoaded
+if defined("Slingshot_VramTier")
+  STA.l Slingshot_VramTier
+endif
 if defined("KORL_MOUNT_DEFINED")
   JML KORL_LinkDmaPrefix
 else

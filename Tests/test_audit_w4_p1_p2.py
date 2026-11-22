@@ -316,7 +316,7 @@ class AuditW4P1P2Tests(unittest.TestCase):
     def test_sh2_f9_bank5f_headroom_and_bank2b_zero_delta(self) -> None:
         m2b = re.search(r"Bank2B Free Space:\s*(\d+)\s+bytes", self.build_stdout)
         self.assertIsNotNone(m2b, self.build_stdout)
-        self.assertEqual(int(m2b.group(1)), 516, "Bank $2B delta must remain 0 B (516 B free)")
+        self.assertGreaterEqual(int(m2b.group(1)), 516, "Bank $2B headroom shrank below 516 B baseline")
 
         m5f = re.search(r"Bank5F Transition Code End:\s*([0-9A-Fa-f]+)\s*\((\d+)\s+B free\)", self.build_stdout)
         self.assertIsNotNone(m5f, self.build_stdout)
@@ -627,6 +627,8 @@ class AuditW4P1P2Tests(unittest.TestCase):
         self.assertEqual(c.cpu.a & 0xFF, 0x42)
         self.assertTrue(c.cpu.mf)
         self.assertFalse(c.cpu.xf)
+        self.assertEqual(c.cpu.x, 0x1234, "HouseVillager_LoadSheet must preserve 16-bit X across SEP #$30")
+        self.assertEqual(c.cpu.y, 0x5678, "HouseVillager_LoadSheet must preserve 16-bit Y ($0AA3*4 for UW SS >= $40)")
         self.assertEqual(c.get(0x7E0AA5), 0x00)
         self.assertEqual(c.get(KOROK_VRAM_STATE), 0x00)
         self.assertEqual(c.get(DEKU_LEAF_VRAM_STATE), 0x00)

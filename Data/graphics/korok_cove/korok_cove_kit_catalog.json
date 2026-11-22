@@ -1,0 +1,781 @@
+{
+  "schema_version": 1,
+  "kit_name": "Korok Cove KC-1 Sunken Canopy & Wind-Seed Spring Sanctuary Kit",
+  "donors": [
+    "Graphics/MCGFX/Forest2.png",
+    "Graphics/MCGFX/MinishVillage3.png",
+    "Graphics/MCGFX/DeepwoodShrine2.png",
+    "Graphics/oracle/Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Minish Village.gif",
+    "Graphics/oracle/Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Minish Village (Lake).png"
+  ],
+  "sheets": {
+    "0xE8": {
+      "slot": 5,
+      "worlds": [
+        2
+      ],
+      "file": "Data/graphics/korok_cove/gE8.txt",
+      "editable_png": "Data/graphics/korok_cove/gE8_editable.png",
+      "decoded_sha256": "2834a72b8d09d1b2542f967c0d12c7b9211bacf49e8d83354dd7fb6c24800640",
+      "walk_used": 20,
+      "solid_used": 34
+    },
+    "0xE9": {
+      "slot": 3,
+      "worlds": [
+        2
+      ],
+      "file": "Data/graphics/korok_cove/gE9.txt",
+      "editable_png": "Data/graphics/korok_cove/gE9_editable.png",
+      "decoded_sha256": "0b4ed2f437eb82506d75cf5d14b0c0ee689c165a6894adecd1457d001b33359f",
+      "preserved_slot3_locals": [
+        "0x14",
+        "0x16",
+        "0x26",
+        "0x2B",
+        "0x36",
+        "0x3B",
+        "0x3E"
+      ],
+      "walk_used": 10,
+      "solid_used": 36
+    }
+  },
+  "palettes": {
+    "main_0A_korok": {
+      "pc": "0x22F518",
+      "words": 35,
+      "clone_from_pc": "0x0DE6C8",
+      "patch_words": {}
+    },
+    "aux1_25_korok": {
+      "pc": "0x22FBCA",
+      "words": 21,
+      "values": [
+        "0x14C5",
+        "0x216E",
+        "0x29F3",
+        "0x3677",
+        "0x1CED",
+        "0x2952",
+        "0x46D7",
+        "0x10A4",
+        "0x10EC",
+        "0x1993",
+        "0x2A7A",
+        "0x19C6",
+        "0x2669",
+        "0x2F0F",
+        "0x14A5",
+        "0x194C",
+        "0x21D1",
+        "0x3255",
+        "0x2A04",
+        "0x3AE4",
+        "0x1D82"
+      ]
+    },
+    "aux2_26_korok": {
+      "pc": "0x22FBF4",
+      "words": 21,
+      "values": [
+        "0x21AF",
+        "0x19F3",
+        "0x535B",
+        "0x2656",
+        "0x3253",
+        "0x2669",
+        "0x1084",
+        "0x3253",
+        "0x535B",
+        "0x1084",
+        "0x21AF",
+        "0x21D0",
+        "0x41A8",
+        "0x42D7",
+        "0x14A4",
+        "0x5587",
+        "0x110D",
+        "0x2638",
+        "0x2EC9",
+        "0x5A3E",
+        "0x73DE"
+      ]
+    },
+    "anim_10_korok": {
+      "pc": "0x22FE5C",
+      "words": 7,
+      "values": [
+        "0x14A5",
+        "0x3D26",
+        "0x5587",
+        "0x620B",
+        "0x10E7",
+        "0x620B",
+        "0x192A"
+      ]
+    }
+  },
+  "palette_sets": {
+    "0x18": {
+      "aux1": "0x25",
+      "aux2": "0x26",
+      "anim": "0x10",
+      "maps": [
+        "0x81",
+        "0x82",
+        "0x89",
+        "0x8A"
+      ]
+    }
+  },
+  "map_bindings": {
+    "0x81": {
+      "main_palette": "0x0A",
+      "palette_set": "0x18",
+      "gfx_slots": {
+        "3": "0xE9",
+        "5": "0xE8"
+      }
+    },
+    "0x82": {
+      "main_palette": "0x0A",
+      "palette_set": "0x18",
+      "gfx_slots": {
+        "3": "0xE9",
+        "5": "0xE8"
+      }
+    },
+    "0x89": {
+      "main_palette": "0x0A",
+      "palette_set": "0x18",
+      "gfx_slots": {
+        "3": "0xE9",
+        "5": "0xE8"
+      }
+    },
+    "0x8A": {
+      "main_palette": "0x0A",
+      "palette_set": "0x18",
+      "gfx_slots": {
+        "3": "0xE9",
+        "5": "0xE8"
+      }
+    }
+  },
+  "tile16_count": 42,
+  "tiles": [
+    {
+      "id": "0xEDD",
+      "name": "KOROK_SHRINE_R0C0",
+      "role": "shrine_pavilion",
+      "walkable": "solid",
+      "donor": "Minish Village.gif (88,52)",
+      "global_words": [
+        "0x1540",
+        "0x1541",
+        "0x1542",
+        "0x1543"
+      ]
+    },
+    {
+      "id": "0xEDE",
+      "name": "KOROK_SHRINE_R0C1",
+      "role": "shrine_pavilion",
+      "walkable": "solid",
+      "donor": "Minish Village.gif (104,52)",
+      "global_words": [
+        "0x1544",
+        "0x1545",
+        "0x1546",
+        "0x1547"
+      ]
+    },
+    {
+      "id": "0xEDF",
+      "name": "KOROK_SHRINE_R0C2",
+      "role": "shrine_pavilion",
+      "walkable": "solid",
+      "donor": "Minish Village.gif (H-mirror)",
+      "global_words": [
+        "0x5545",
+        "0x5544",
+        "0x5547",
+        "0x5546"
+      ]
+    },
+    {
+      "id": "0xEE0",
+      "name": "KOROK_SHRINE_R0C3",
+      "role": "shrine_pavilion",
+      "walkable": "solid",
+      "donor": "Minish Village.gif (H-mirror)",
+      "global_words": [
+        "0x5541",
+        "0x5540",
+        "0x5543",
+        "0x5542"
+      ]
+    },
+    {
+      "id": "0xEE1",
+      "name": "KOROK_SHRINE_R1C0",
+      "role": "shrine_pavilion",
+      "walkable": "solid",
+      "donor": "Minish Village.gif (88,68)",
+      "global_words": [
+        "0x154E",
+        "0x1550",
+        "0x1551",
+        "0x1553"
+      ]
+    },
+    {
+      "id": "0xEE2",
+      "name": "KOROK_SHRINE_R1C1",
+      "role": "shrine_pavilion",
+      "walkable": "solid",
+      "donor": "Minish Village.gif (104,68)",
+      "global_words": [
+        "0x1554",
+        "0x1555",
+        "0x1553",
+        "0x1556"
+      ]
+    },
+    {
+      "id": "0xEE3",
+      "name": "KOROK_SHRINE_R1C2",
+      "role": "shrine_pavilion",
+      "walkable": "solid",
+      "donor": "Minish Village.gif (H-mirror)",
+      "global_words": [
+        "0x5555",
+        "0x5554",
+        "0x5556",
+        "0x5553"
+      ]
+    },
+    {
+      "id": "0xEE4",
+      "name": "KOROK_SHRINE_R1C3",
+      "role": "shrine_pavilion",
+      "walkable": "solid",
+      "donor": "Minish Village.gif (H-mirror)",
+      "global_words": [
+        "0x5550",
+        "0x554E",
+        "0x5553",
+        "0x5551"
+      ]
+    },
+    {
+      "id": "0xEE5",
+      "name": "KOROK_SHRINE_R2C0",
+      "role": "shrine_pavilion",
+      "walkable": "solid",
+      "donor": "Minish Village.gif (88,84)",
+      "global_words": [
+        "0x1557",
+        "0x155A",
+        "0x1560",
+        "0x1561"
+      ]
+    },
+    {
+      "id": "0xEE6",
+      "name": "KOROK_SHRINE_R2C1",
+      "role": "shrine_pavilion",
+      "walkable": "solid",
+      "donor": "Minish Village.gif (104,84)",
+      "global_words": [
+        "0x1553",
+        "0x1562",
+        "0x1553",
+        "0x1563"
+      ]
+    },
+    {
+      "id": "0xEE7",
+      "name": "KOROK_SHRINE_R2C2",
+      "role": "shrine_pavilion",
+      "walkable": "solid",
+      "donor": "Minish Village.gif (H-mirror)",
+      "global_words": [
+        "0x5562",
+        "0x5553",
+        "0x5563",
+        "0x5553"
+      ]
+    },
+    {
+      "id": "0xEE8",
+      "name": "KOROK_SHRINE_R2C3",
+      "role": "shrine_pavilion",
+      "walkable": "solid",
+      "donor": "Minish Village.gif (H-mirror)",
+      "global_words": [
+        "0x555A",
+        "0x5557",
+        "0x5561",
+        "0x5560"
+      ]
+    },
+    {
+      "id": "0xEE9",
+      "name": "KOROK_SHRINE_R3C0",
+      "role": "shrine_pavilion",
+      "walkable": "solid",
+      "donor": "Minish Village.gif (88,100)",
+      "global_words": [
+        "0x1540",
+        "0x1564",
+        "0x1540",
+        "0x1566"
+      ]
+    },
+    {
+      "id": "0xEEA",
+      "name": "KOROK_SHRINE_R3C1",
+      "role": "shrine_pavilion",
+      "walkable": "solid",
+      "donor": "Minish Village.gif (104,100)",
+      "global_words": [
+        "0x1567",
+        "0x1568",
+        "0x1569",
+        "0x1570"
+      ]
+    },
+    {
+      "id": "0xEEB",
+      "name": "KOROK_SHRINE_R3C2",
+      "role": "shrine_pavilion",
+      "walkable": "solid",
+      "donor": "Minish Village.gif (H-mirror)",
+      "global_words": [
+        "0x5568",
+        "0x5567",
+        "0x5570",
+        "0x5569"
+      ]
+    },
+    {
+      "id": "0xDAB",
+      "name": "KOROK_SHRINE_R3C3",
+      "role": "shrine_pavilion",
+      "walkable": "solid",
+      "donor": "Minish Village.gif (H-mirror)",
+      "global_words": [
+        "0x5564",
+        "0x5540",
+        "0x5566",
+        "0x5540"
+      ]
+    },
+    {
+      "id": "0xDAC",
+      "name": "KOROK_STUMP_R0C0",
+      "role": "hollow_stump",
+      "walkable": "solid",
+      "donor": "MCGFX/Forest2.png (208,80)",
+      "global_words": [
+        "0x0CC0",
+        "0x0CC1",
+        "0x0CC2",
+        "0x0CC3"
+      ]
+    },
+    {
+      "id": "0xDAD",
+      "name": "KOROK_STUMP_R0C1",
+      "role": "hollow_stump",
+      "walkable": "solid",
+      "donor": "MCGFX/Forest2.png (224,80)",
+      "global_words": [
+        "0x0CC4",
+        "0x0CC5",
+        "0x0CC6",
+        "0x0CC7"
+      ]
+    },
+    {
+      "id": "0xDAE",
+      "name": "KOROK_STUMP_R1C0",
+      "role": "hollow_stump",
+      "walkable": "solid",
+      "donor": "MCGFX/Forest2.png (208,96)",
+      "global_words": [
+        "0x0CC8",
+        "0x0CC9",
+        "0x0CCA",
+        "0x0CCD"
+      ]
+    },
+    {
+      "id": "0xDAF",
+      "name": "KOROK_STUMP_R1C1",
+      "role": "hollow_stump",
+      "walkable": "solid",
+      "donor": "MCGFX/Forest2.png (224,96)",
+      "global_words": [
+        "0x0CCE",
+        "0x0CD0",
+        "0x0CD1",
+        "0x0CD2"
+      ]
+    },
+    {
+      "id": "0xDB0",
+      "name": "KOROK_LOG_BRIDGE_TOP",
+      "role": "log_bridge",
+      "walkable": "solid",
+      "donor": "Minish Village.gif (696,456)",
+      "global_words": [
+        "0x1D71",
+        "0x1D71",
+        "0x1D73",
+        "0x1D73"
+      ]
+    },
+    {
+      "id": "0xDB1",
+      "name": "KOROK_LOG_BRIDGE_DECK",
+      "role": "log_bridge",
+      "walkable": "walkable",
+      "donor": "Minish Village.gif (688,464)",
+      "global_words": [
+        "0x0D4B",
+        "0x0D4B",
+        "0x0D4C",
+        "0x0D4C"
+      ]
+    },
+    {
+      "id": "0xDB2",
+      "name": "KOROK_LOG_BRIDGE_BOT",
+      "role": "log_bridge",
+      "walkable": "solid",
+      "donor": "Minish Village.gif (696,480)",
+      "global_words": [
+        "0x1D76",
+        "0x1D76",
+        "0x1D71",
+        "0x1D71"
+      ]
+    },
+    {
+      "id": "0xD37",
+      "name": "KOROK_LOG_ARCH_L",
+      "role": "log_bridge",
+      "walkable": "walkable",
+      "donor": "Minish Village.gif (644,464)",
+      "global_words": [
+        "0x0D4D",
+        "0x0D4F",
+        "0x0D52",
+        "0x0D5B"
+      ]
+    },
+    {
+      "id": "0xD38",
+      "name": "KOROK_LOG_ARCH_R",
+      "role": "log_bridge",
+      "walkable": "walkable",
+      "donor": "Minish Village.gif (H-mirror)",
+      "global_words": [
+        "0x4D4F",
+        "0x4D4D",
+        "0x4D5B",
+        "0x4D52"
+      ]
+    },
+    {
+      "id": "0xD39",
+      "name": "KOROK_PIER_DECK",
+      "role": "garrison_pier",
+      "walkable": "walkable",
+      "donor": "Minish Village (Lake).png (240,112)",
+      "global_words": [
+        "0x0D5C",
+        "0x0D5C",
+        "0x0D5D",
+        "0x0D5D"
+      ]
+    },
+    {
+      "id": "0xD3A",
+      "name": "KOROK_PIER_EDGE_S",
+      "role": "garrison_pier",
+      "walkable": "solid",
+      "donor": "Minish Village (Lake).png (288,152)",
+      "global_words": [
+        "0x1D77",
+        "0x1D77",
+        "0x1D78",
+        "0x1D78"
+      ]
+    },
+    {
+      "id": "0xD3B",
+      "name": "KOROK_PIER_POST",
+      "role": "garrison_pier",
+      "walkable": "solid",
+      "donor": "Minish Village (Lake).png (336,152)",
+      "global_words": [
+        "0x1D79",
+        "0x1D7A",
+        "0x1CD3",
+        "0x1CD5"
+      ]
+    },
+    {
+      "id": "0xD3C",
+      "name": "KOROK_CLOVER_GROUND",
+      "role": "ground_dressing",
+      "walkable": "walkable",
+      "donor": "Minish Village.gif (128,144)",
+      "global_words": [
+        "0x115E",
+        "0x115F",
+        "0x116B",
+        "0x116C"
+      ]
+    },
+    {
+      "id": "0xDB4",
+      "name": "KOROK_STEP_STONE",
+      "role": "ground_dressing",
+      "walkable": "walkable",
+      "donor": "MCGFX/Forest2.png (208,16)",
+      "global_words": [
+        "0x0D6D",
+        "0x0D6E",
+        "0x0D6F",
+        "0x0D7B"
+      ]
+    },
+    {
+      "id": "0xEB0",
+      "name": "KOROK_WIND_BLOSSOM",
+      "role": "ground_dressing",
+      "walkable": "walkable",
+      "donor": "Minish Village.gif (112,144)",
+      "global_words": [
+        "0x0D7C",
+        "0x0D7D",
+        "0x0D7E",
+        "0x0D7F"
+      ]
+    },
+    {
+      "id": "0xCE6",
+      "name": "KOROK_LILY_STEP",
+      "role": "spring_water",
+      "walkable": "walkable",
+      "donor": "MCGFX/MinishVillage3.png (96,48)",
+      "global_words": [
+        "0x1CCB",
+        "0x1CCC",
+        "0x1CCF",
+        "0x1CDD"
+      ]
+    },
+    {
+      "id": "0x85D",
+      "name": "KOROK_LOTUS_BLOOM",
+      "role": "spring_water",
+      "walkable": "solid",
+      "donor": "MCGFX/MinishVillage3.png (96,80)",
+      "global_words": [
+        "0x1CD7",
+        "0x5CD7",
+        "0x1CD8",
+        "0x5CD8"
+      ]
+    },
+    {
+      "id": "0x86C",
+      "name": "KOROK_LOTUS_PAIR",
+      "role": "spring_water",
+      "walkable": "solid",
+      "donor": "MCGFX/MinishVillage3.png (96,112)",
+      "global_words": [
+        "0x1CD9",
+        "0x5CD9",
+        "0x1CDA",
+        "0x5CDA"
+      ]
+    },
+    {
+      "id": "0x8E4",
+      "name": "KOROK_CARVED_LILY_PAD",
+      "role": "spring_water",
+      "walkable": "solid",
+      "donor": "MCGFX/MinishVillage3.png (96,64)",
+      "global_words": [
+        "0x1CDB",
+        "0x5CDB",
+        "0x1CDC",
+        "0x5CDC"
+      ]
+    },
+    {
+      "id": "0x8F8",
+      "name": "KOROK_IVY_RUIN_WALL",
+      "role": "garrison_transition",
+      "walkable": "solid",
+      "donor": "MCGFX/DeepwoodShrine2.png (80,64)",
+      "global_words": [
+        "0x18DE",
+        "0x18E0",
+        "0x18E1",
+        "0x18E2"
+      ]
+    },
+    {
+      "id": "0x90F",
+      "name": "KOROK_IVY_PLINTH_TOP",
+      "role": "garrison_transition",
+      "walkable": "solid",
+      "donor": "MCGFX/DeepwoodShrine2.png (64,16)",
+      "global_words": [
+        "0x18E5",
+        "0x58E5",
+        "0x18E7",
+        "0x58E7"
+      ]
+    },
+    {
+      "id": "0x913",
+      "name": "KOROK_IVY_PLINTH_BOT",
+      "role": "garrison_transition",
+      "walkable": "solid",
+      "donor": "MCGFX/DeepwoodShrine2.png (64,32)",
+      "global_words": [
+        "0x18E9",
+        "0x58E9",
+        "0x18EA",
+        "0x58EA"
+      ]
+    },
+    {
+      "id": "0x91F",
+      "name": "KOROK_MOSSY_PAVE",
+      "role": "garrison_transition",
+      "walkable": "walkable",
+      "donor": "MCGFX/Forest2.png (192,16)",
+      "global_words": [
+        "0x0CDF",
+        "0x0CE4",
+        "0x0CE8",
+        "0x0CEC"
+      ]
+    },
+    {
+      "id": "0x921",
+      "name": "KOROK_WIND_CREST_TILE",
+      "role": "garrison_transition",
+      "walkable": "walkable",
+      "donor": "MCGFX/Forest2.png (0,96)",
+      "global_words": [
+        "0x0CED",
+        "0x4CED",
+        "0x0CEE",
+        "0x4CEE"
+      ]
+    },
+    {
+      "id": "0x7B2",
+      "name": "KOROK_LANTERN_POST",
+      "role": "sanctuary_props",
+      "walkable": "solid",
+      "donor": "Minish Village.gif (176,174)",
+      "global_words": [
+        "0x0CF0",
+        "0x4CF0",
+        "0x0CF1",
+        "0x4CF1"
+      ]
+    },
+    {
+      "id": "0x7B4",
+      "name": "KOROK_CLOVER_CANOPY",
+      "role": "sanctuary_props",
+      "walkable": "solid",
+      "donor": "Minish Village.gif (400,608)",
+      "global_words": [
+        "0x0CF2",
+        "0x4CF2",
+        "0x0CF3",
+        "0x4CF3"
+      ]
+    }
+  ],
+  "footprints": {
+    "KOROK_SHRINE_4x4": [
+      [
+        "0xEDD",
+        "0xEDE",
+        "0xEDF",
+        "0xEE0"
+      ],
+      [
+        "0xEE1",
+        "0xEE2",
+        "0xEE3",
+        "0xEE4"
+      ],
+      [
+        "0xEE5",
+        "0xEE6",
+        "0xEE7",
+        "0xEE8"
+      ],
+      [
+        "0xEE9",
+        "0xEEA",
+        "0xEEB",
+        "0xDAB"
+      ]
+    ],
+    "KOROK_STUMP_2x2": [
+      [
+        "0xDAC",
+        "0xDAD"
+      ],
+      [
+        "0xDAE",
+        "0xDAF"
+      ]
+    ],
+    "KOROK_LOG_BRIDGE_ROW": {
+      "top": "0xDB0",
+      "deck": "0xDB1",
+      "bot": "0xDB2",
+      "arch_l": "0xD37",
+      "arch_r": "0xD38"
+    },
+    "KOROK_PIER": {
+      "deck": "0xD39",
+      "edge_s": "0xD3A",
+      "post": "0xD3B"
+    },
+    "KOROK_PROPS": {
+      "clover": "0xD3C",
+      "step_stone": "0xDB4",
+      "wind_blossom": "0xEB0",
+      "lily_step": "0xCE6",
+      "lotus_bloom": "0x85D",
+      "lotus_pair": "0x86C",
+      "carved_lily": "0x8E4",
+      "ivy_wall": "0x8F8",
+      "ivy_plinth_top": "0x90F",
+      "ivy_plinth_bot": "0x913",
+      "mossy_pave": "0x91F",
+      "wind_crest": "0x921",
+      "lantern": "0x7B2",
+      "clover_canopy": "0x7B4"
+    }
+  }
+}

@@ -353,8 +353,9 @@ SpecialOverworld_MosaicFBlankHook:
   ; Keep SavedWorld = $00 (Light World / East Kalyxo, never Dark World $40)
   LDA.b #$00 : STA.l SavedWorld
 
-  ; Select landing X, facing ($2F), and finalize direction ($069C/$0418)
+  ; Select landing X/Y, facing ($2F), and finalize direction ($069C/$0418)
   PLA                                 ; A = dst_cell
+  CMP.b #$83 : BEQ .land_garrison_83
   CMP.b #$80 : BCS .land_east
     ; West crossing into LW Col 7: land at $0FE2 -> 1 frame finalize -> $0FE0
     REP #$20
@@ -362,6 +363,17 @@ SpecialOverworld_MosaicFBlankHook:
     SEP #$20
     LDA.b #$04 : STA.b $2F            ; Face Left
     LDA.b #$02 : STA.w $069C : STA.w $0418
+    BRA .coords_set
+  .land_garrison_83
+    ; Cloud-Drop Warp from Sky $8C (13..15, 18..20) -> Garrison $83 (16, 13):
+    ; World X = 3*$200 + 16*16 = $0700, World Y = 0*$200 + 13*16 = $00D0
+    ; ($00C4 -> Down mosaic finalize (+$0C px) -> exact $00D0 in open courtyard).
+    REP #$20
+    LDA.w #$0700 : STA.b $22
+    LDA.w #$00C4 : STA.b $20
+    SEP #$20
+    LDA.b #$02 : STA.b $2F            ; Face Down
+    LDA.b #$01 : STA.w $069C : STA.w $0418
     BRA .coords_set
   .land_east
     ; East crossing into SW Col 0: land at $000E -> 1 frame finalize -> $0010
@@ -859,6 +871,54 @@ endif
   db $04, $08, $01, $02
 }
 
+; ---------------------------------------------------------
+; Sky West Landing ($8C) Cloud-Drop Warp Hole -> Garrison $83 (16, 13)
+; ---------------------------------------------------------
+; Glowing 3x3 Cloud-Drop Warp Hole on $8C sits at Tile16 (13..15, 18..20),
+; center (14, 19) = world ($08E0, $0330), 112 px south of Soaring (14, 12).
+; Hook at $07D15C (TileDetect_MainHandler .no_warp_tile): replaces
+; STZ.w $02DB : LDA.w $0357 (6 bytes). Entry/Exit: M=8, X=8, DB=$07, A=$0357.
+!Sky8C_DropMinX  = $08D0
+!Sky8C_DropSpanX = $0021
+!Sky8C_DropMinY  = $031C
+!Sky8C_DropSpanY = $0021
+
+Sky8C_TryCloudDrop:
+{
+  STZ.w $02DB
+  LDA.b $1B : BNE .normal
+  LDA.b $8A : CMP.b #$8C : BNE .normal
+  LDA.b $10 : CMP.b #$09 : BNE .normal
+  LDA.b $11 : BNE .normal
+  LDA.b $4D : BNE .normal
+  LDA.w $02DA : BNE .normal           ; never fire while Soaring bird carries Link
+  REP #$20
+  LDA.b $22 : SEC : SBC.w #!Sky8C_DropMinX
+  CMP.w #!Sky8C_DropSpanX : BCS .outside_16
+  LDA.b $20 : SEC : SBC.w #!Sky8C_DropMinY
+  CMP.w #!Sky8C_DropSpanY : BCS .outside_16
+  SEP #$20
+
+  ; Launch clean full-screen mosaic rebuild dropping Link onto Garrison $83 (16, 13).
+  LDA.b #$20 : STA.w $012E            ; SFX2.$20 falling swoosh
+  LDA.b #$F1 : STA.w $012C            ; fade Sky music for Garrison track
+  LDA.b #$83 : STA.l SpecialOverworld_CrossWorldDest
+  LDA.b #$09 : STA.b $10
+  LDA.b #$24 : STA.b $11
+  LDA.b #$00 : STA.b $95
+               STA.l $7EC011
+               STA.b $B0
+  STZ.w $031F                         ; clear post-Soaring blink timer so arrival is solid
+  STZ.w $0410 : STZ.w $0416
+  BRA .normal
+
+.outside_16
+  SEP #$20
+.normal
+  LDA.w $0357
+  RTL
+}
+
 endif ; !SPECIAL_OVERWORLD_NATIVE == 1
 
 SpecialOverworld_TransitionsCodeEnd:
@@ -866,8 +926,16 @@ print "Bank5F Transition Code End:       ", pc, " (", dec($5FFFFF-pc()), " B fre
 assert pc() <= $5FFFFF, "Special Overworld transition code exceeds bank $5F"
 
 ; ---------------------------------------------------------
-; Fixed Bank $02 / Bank $0A Hooks
+; Fixed Bank $02 / Bank $07 / Bank $0A Hooks
 ; ---------------------------------------------------------
+
+if !SPECIAL_OVERWORLD_NATIVE == 1 && !ENABLE_FINALE_BREACH_SPOT_WARP == 0
+; TileDetect_MainHandler (.no_warp_tile): STZ.w $02DB : LDA.w $0357 (6 bytes).
+assert read4($07D15C) == $AD02DB9C && read2($07D160) == $0357, "TileDetect_MainHandler .no_warp_tile moved"
+org $07D15C ; @hook module=Overworld name=Sky8C_TryCloudDrop kind=jsl target=Oracle_Sky8C_TryCloudDrop expected_m=8 expected_x=8 protected_size=6
+  JSL Sky8C_TryCloudDrop : NOP #2
+assert pc() == $07D162
+endif
 
 ; Unify Module $0B -> Module $09 after special-area entry ($17..$1C)
 assert read4($02B1B4) == $118508A9 && read2($02B1B8) == $B064, "Module09_1C_02_HandleMusic tail moved"

@@ -297,6 +297,10 @@ Beta1_GrantLateSongsAndSky: ; [BETA1_TEMP_REMOVE_FOR_1_0]
 {
   LDA.l Flute : CMP.b #$04 : BCC .done
     LDA.b #!SKY_SOARING_LEARNED : STA.l SkySoaringLearned
+if defined("OCARINA_SONGS_ENGINE_INCLUDED")
+    LDA.b #$04 : JSL Ocarina_GrantSong_Long
+    LDA.b #$05 : JSL Ocarina_GrantSong_Long
+endif
     LDA.l Flute : CMP.b #$06 : BCS .done
       LDA.b #$06 : STA.l Flute
   .done

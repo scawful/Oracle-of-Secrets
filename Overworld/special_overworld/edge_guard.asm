@@ -179,8 +179,8 @@ SpecialOverworldEdgeGuard:
   ; Row 0 ($80-$87): Korok N ($81-$82), Garrison N ($83), Sky Islands Upper ($84-$87)
   db !EG_NONE                             ; $80: Tail Woods/Swamp (triggers only)
   db !EG_R|!EG_D                          ; $81: Korok Cove NW <-> $82, $89
-  db !EG_R|!EG_L|!EG_D                    ; $82: Korok Cove NE <-> $81, $8A, $83 (Garrison bridge)
-  db !EG_L|!EG_D                          ; $83: Garrison Top <-> $82, $8B
+  db !EG_L|!EG_D                          ; $82: Korok Cove NE <-> $81, $8A (dead east cliff to $83 closed)
+  db !EG_D                                ; $83: Garrison Top <-> $8B (dead west cliff to $82 closed)
   db !EG_R                                ; $84: Wind Tribe Sacred Basin (Wide W <-> $85)
   db !EG_L|!EG_R|!EG_D                    ; $85: Wind Tribe Temple (Wide E <-> $84, E <-> $86, S <-> $8D)
   db !EG_L|!EG_D                          ; $86: Loomi Sky Village (W <-> $85, S <-> $8E)
@@ -198,8 +198,8 @@ SpecialOverworldEdgeGuard:
 
   ; Row 2 ($90-$97): Sea Zora N ($90), Wisdom ($91), Reef ($92), Overlays ($93-$97)
   db !EG_D                                ; $90: Sea Zora N <-> $98 ($88/$91/col 0 W blocked)
-  db !EG_D                                ; $91: Shrine of Wisdom <-> $99 ($89/$90/$92 blocked)
-  db !EG_U                                ; $92: North Reef <-> $8A N channel ($91 W / $9A S / $93 overlay E blocked)
+  db !EG_R|!EG_D                          ; $91: Shrine of Wisdom W <-> $92 (Wide E), $99 ($89/$90 blocked)
+  db !EG_L|!EG_U                          ; $92: Shrine of Wisdom E / North Reef <-> $91 (Wide W), $8A N channel ($9A S / $93 E blocked)
   db !EG_NONE                             ; $93: Overlay (triforce curtain)
   db !EG_NONE                             ; $94: Overlay (under bridge)
   db !EG_NONE                             ; $95: Overlay (sky bg)

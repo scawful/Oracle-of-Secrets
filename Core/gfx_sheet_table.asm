@@ -51,8 +51,12 @@ GfxSheet_GetPtr_Spr:
   SEP #$20
   TYA : CLC : ADC.b #!GfxSheet_SprOffset
   JSR GfxSheet_ResolveDP
-  PLD : REP #$10 : PLX : PLP
-  RTL
+  if !DISABLE_DUNGEON == 0
+    JML Oracle_AbyssGbc_SprTail
+  else
+    PLD : REP #$10 : PLX : PLP
+    RTL
+  endif
 }
 
 ; Y = sprite-relative sheet ID -> $C8-$CA (Decompress_sprite_arbitrary).
@@ -67,15 +71,19 @@ GfxSheet_GetPtr_SprCA:
   PHP : REP #$10 : PHX : PHD
   PEA.w $00C8 : PLD
   SEP #$20
-  TYA : CMP.b #$FF : BEQ .empty
+  TYA : CMP.b #$FF : BNE .lookup
+    JSR GfxSheet_SetEmptyDP
+  .done
+    PLD : REP #$10 : PLX : PLP
+    RTL
+.lookup
   CLC : ADC.b #!GfxSheet_SprOffset
   JSR GfxSheet_ResolveDP
-  BRA .done
-.empty
-  JSR GfxSheet_SetEmptyDP
-.done
-  PLD : REP #$10 : PLX : PLP
-  RTL
+  if !DISABLE_DUNGEON == 0
+    JML Oracle_AbyssGbc_SprTail
+  else
+    BRA .done
+  endif
 }
 
 ; Y = background sheet ID -> $C8-$CA (Decompress_background_arbitrary).

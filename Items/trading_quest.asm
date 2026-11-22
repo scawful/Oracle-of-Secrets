@@ -89,7 +89,8 @@ TradingQuest_Start_Long:
   BNE .already_started
     LDA.b #!TradeStep_YoshiDoll
     STA.l TradingQuestStep
-    LDA.b #$FF : STA.l TradingQuestChrCache
+    LDA.b #$FF : STA.l TradingQuestChrCache : STA.l HudTradeChrCache
+    JSL TradingQuest_UpdateHudSlot_Long
     LDA.b #!TradeStep_YoshiDoll
     SEC
     RTL
@@ -144,7 +145,8 @@ TradingQuest_Advance_Long:
     BEQ .at_max
       LDA.b #!TradeStep_None
       STA.l TradingQuestStep
-      LDA.b #$FF : STA.l TradingQuestChrCache
+      LDA.b #$FF : STA.l TradingQuestChrCache : STA.l HudTradeChrCache
+      JSL TradingQuest_UpdateHudSlot_Long
       LDA.b #!TradeStep_None
       CLC
       RTL
@@ -156,7 +158,8 @@ TradingQuest_Advance_Long:
   INC A
   STA.l TradingQuestStep
   PHA
-  LDA.b #$FF : STA.l TradingQuestChrCache
+  LDA.b #$FF : STA.l TradingQuestChrCache : STA.l HudTradeChrCache
+  JSL TradingQuest_UpdateHudSlot_Long
   PLA
   SEC
   RTL
@@ -385,15 +388,16 @@ TradingQuest_NmiMenuChr_Long:
   LDA.b #$00 : STA.l $7E0710
   LDA.l $7E0010 : CMP.b #$0E : BEQ .in_menu
     LDA.b #$FF : STA.l TradingQuestChrCache
+    LDA.b #$00 : STA.l JournalIconChrCache
     RTL
 .in_menu
   LDA.l TradingQuestStep
   JSR TradingQuest_ClampStep_Near
   BNE .need_dyn
     STA.l TradingQuestChrCache
-    RTL
+    BRL .check_journal_chr
 .need_dyn
-  CMP.l TradingQuestChrCache : BEQ .done
+  CMP.l TradingQuestChrCache : BNE + : BRL .check_journal_chr : +
   STA.l TradingQuestChrCache
   REP #$10
   PHY
@@ -422,11 +426,234 @@ TradingQuest_NmiMenuChr_Long:
   SEP #$20
   LDA.b #$01 : STA.l $00420B
 
+  ; Invalidate gameplay HUD CHR cache so transparent HUD art re-uploads on menu close
+  LDA.b #$FF : STA.l HudTradeChrCache
+  PLY
+  SEP #$30
+
+.check_journal_chr
+  ; Upload bespoke 64B Journal Book 2bpp icon ($121/$122/$13B/$13C -> VRAM $7908/$79D8)
+  ; once per Pause Menu session ($0116 == $22 or $23). Leaves unit tests with $0116==0 untouched.
+  LDA.l $7E0116
+  CMP.b #$22 : BEQ .jchr_active
+  CMP.b #$23 : BNE .done
+.jchr_active
+  LDA.l JournalIconChrCache : BNE .done
+  LDA.b #$01 : STA.l JournalIconChrCache
+  REP #$10
+  PHY
+  SEP #$20
+  LDA.b #$80 : STA.l $002115
+  LDA.b #JournalBook_IconChr>>16 : STA.l $004304
+  REP #$20
+  LDA.w #$1801 : STA.l $004300
+
+  ; Tiles $121-$122 (TL/TR) -> VRAM $7908 (32 bytes)
+  LDA.w #$7908 : STA.l $002116
+  LDA.w #JournalBook_IconChr&$FFFF : STA.l $004302
+  LDA.w #$0020 : STA.l $004305
+  SEP #$20
+  LDA.b #$01 : STA.l $00420B
+
+  ; Tiles $13B-$13C (BL/BR) -> VRAM $79D8 (32 bytes)
+  REP #$20
+  LDA.w #$79D8 : STA.l $002116
+  LDA.w #(JournalBook_IconChr+32)&$FFFF : STA.l $004302
+  LDA.w #$0020 : STA.l $004305
+  SEP #$20
+  LDA.b #$01 : STA.l $00420B
+
   PLY
   SEP #$30
 .done
   RTL
 }
+
+; ---------------------------------------------------------
+; Draw active Trading Quest 2x2 icon at arbitrary BG3 tilemap byte offset X
+; ($7E1000+X: +0/+2/+$40/+$42), or PANEL_BLANK ($3417) when step == 0.
+; In: M/X=16, X = absolute byte offset in $7E1000, any DBR.
+; Out: M/X=16, X/Y preserved.
+; ---------------------------------------------------------
+TradingQuest_DrawIconAt_Long:
+{
+  PHP : REP #$30 : PHX : PHY
+  LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA : LDA.b $06 : PHA
+  SEP #$20
+  LDA.l TradingQuestStep
+  JSR TradingQuest_ClampStep_Near
+  BEQ .blank
+  PHX                                   ; preserve 16-bit X across SEP #$30 inside GetIconTiles
+  JSL TradingQuest_GetIconTiles_Long
+  REP #$30
+  PLX
+  LDA.b $00 : STA.l $7E1000, X
+  LDA.b $02 : STA.l $7E1002, X
+  LDA.b $04 : STA.l $7E1040, X
+  LDA.b $06 : STA.l $7E1042, X
+  BRA .exit
+.blank
+  REP #$30
+  LDA.w #$3417
+  STA.l $7E1000, X : STA.l $7E1002, X
+  STA.l $7E1040, X : STA.l $7E1042, X
+.exit
+  PLA : STA.b $06 : PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
+  PLY : PLX : PLP
+  RTL
+}
+
+; ---------------------------------------------------------
+; Draw bespoke Open Quest Journal / Logbook 2x2 icon ($2921/$2922/$293B/$293C)
+; at arbitrary BG3 tilemap byte offset X ($7E1000+X: +0/+2/+$40/+$42).
+; In: M/X=16, X = absolute byte offset in $7E1000, any DBR.
+; Out: M/X=16, X/Y preserved.
+; ---------------------------------------------------------
+JournalBook_DrawIcon_Long:
+{
+  PHP : REP #$30
+  LDA.w #$2921 : STA.l $7E1000, X
+  LDA.w #$2922 : STA.l $7E1002, X
+  LDA.w #$293B : STA.l $7E1040, X
+  LDA.w #$293C : STA.l $7E1042, X
+  PLP
+  RTL
+}
+
+; ---------------------------------------------------------
+; Overworld / Gameplay HUD Active Trade Slot Updater.
+; Writes 2x2 active Trade item icon into top HUD BG3 rows 1..2, cols 14..15
+; ($7EC75C/$7EC75E/$7EC79C/$7EC79E — strictly clear of 20 Hearts cols 2..11,
+; Magic Meter cols 18..22, X|Y Box cols 23..29, Floor Indicator rows 3..4).
+; Clears to transparent blank ($207F) when TradingQuestStep == 0 or HUD hidden.
+; Called from HUD_UpdateItemBox (Bank $2E) -> 0 B Bank $2B delta!
+; In: any M/X, any DBR. Out: caller P, A, X, Y preserved.
+; ---------------------------------------------------------
+TradingQuest_UpdateHudSlot_Long:
+{
+  PHP : REP #$30 : PHA : PHX : PHY
+  SEP #$20
+  LDA.l $7EC73A : CMP.b #$7F : BEQ .want_blank
+  LDA.l TradingQuestStep
+  JSR TradingQuest_ClampStep_Near
+  BEQ .want_blank
+
+  REP #$30
+  AND.w #$00FF : ASL #3 : TAX
+  LDA.l TradingQuest_HudIconTable+0, X
+  CMP.l $7EC75C : BNE .write_icon
+  LDA.l TradingQuest_HudIconTable+2, X
+  CMP.l $7EC75E : BNE .write_icon
+  LDA.l TradingQuest_HudIconTable+4, X
+  CMP.l $7EC79C : BNE .write_icon
+  LDA.l TradingQuest_HudIconTable+6, X
+  CMP.l $7EC79E : BEQ .exit
+
+.write_icon
+  LDA.l TradingQuest_HudIconTable+0, X : STA.l $7EC75C
+  LDA.l TradingQuest_HudIconTable+2, X : STA.l $7EC75E
+  LDA.l TradingQuest_HudIconTable+4, X : STA.l $7EC79C
+  LDA.l TradingQuest_HudIconTable+6, X : STA.l $7EC79E
+  BRA .mark_dirty
+
+.want_blank
+  REP #$30
+  LDA.w #$207F
+  CMP.l $7EC75C : BNE .write_blank
+  CMP.l $7EC75E : BNE .write_blank
+  CMP.l $7EC79C : BNE .write_blank
+  CMP.l $7EC79E : BEQ .exit
+.write_blank
+  STA.l $7EC75C : STA.l $7EC75E
+  STA.l $7EC79C : STA.l $7EC79E
+
+.mark_dirty
+  SEP #$20
+  LDA.b #$01 : STA.l HudBufferDirty
+  LDA.l $7E0010 : CMP.b #$0E : BEQ .exit
+    LDA.b #$01 : STA.l $7E0016
+.exit
+  REP #$30 : PLY : PLX : PLA : PLP
+  RTL
+}
+
+; ---------------------------------------------------------
+; Gameplay HUD NMI Dynamic CHR Streamer for active Trade item ($104/$105/$114/$115).
+; Called from HUD_NMIUpload (Overworld/time_system.asm) when $10 != $0E and HUD visible.
+; Dirty-flagged via HudTradeChrCache ($7EC87D): 0 DMA bytes on steady gameplay frames!
+; In: M=8, X=16, DBR=$00, VMAIN=$80, DMA0=$1801. Out: M=8, X=16.
+; ---------------------------------------------------------
+TradingQuest_NmiHudChr_Long:
+{
+  SEP #$20
+  REP #$10
+  LDA.l TradingQuestStep
+  JSR TradingQuest_ClampStep_Near
+  BNE .active
+    STA.l HudTradeChrCache
+    RTL
+.active
+  CMP.l HudTradeChrCache : BNE + : RTL : +
+  STA.l HudTradeChrCache
+  PHY
+  LDA.b #$80 : STA.l $002115
+  LDA.b #TradingQuest_HudIconChr>>16 : STA.l $004304
+  REP #$20
+  LDA.w #$1801 : STA.l $004300
+  LDA.l HudTradeChrCache : AND.w #$00FF
+  SEC : SBC.w #$0001 : ASL #6
+  CLC : ADC.w #TradingQuest_HudIconChr&$FFFF
+  TAY
+
+  ; Tiles $104-$105 (TL/TR) -> VRAM $7820 (32 bytes)
+  LDA.w #$7820 : STA.l $002116
+  TYA : STA.l $004302
+  LDA.w #$0020 : STA.l $004305
+  SEP #$20
+  LDA.b #$01 : STA.l $00420B
+
+  ; Tiles $114-$115 (BL/BR) -> VRAM $78A0 (32 bytes)
+  REP #$20
+  LDA.w #$78A0 : STA.l $002116
+  TYA : CLC : ADC.w #$0020 : STA.l $004302
+  LDA.w #$0020 : STA.l $004305
+  SEP #$20
+  LDA.b #$01 : STA.l $00420B
+if defined("NMI_ARBITER_DEFINED")
+  REP #$20 : LDA.w #64 : JSL NmiArbiter_ForceSpend|$800000 : SEP #$20
+endif
+  ; Invalidate menu CHR cache so opaque-black menu art re-uploads on next Pause Menu open
+  LDA.b #$FF : STA.l TradingQuestChrCache
+  PLY
+.done
+  RTL
+}
+
+; Gameplay HUD Trade icon table (swaps Pal 2 <-> Pal 5 vs Menu_Palette to match
+; gameplay HUD CGRAM, identical to HUD_OcarinaIcons in Menu/menu_hud.asm).
+TradingQuest_HudIconTable:
+  dw $207F, $207F, $207F, $207F ; $00 None (transparent HUD blank)
+  dw $3D04, $3D05, $3D14, $3D15 ; $01 Yoshi Doll (Pal 7 Green/White)
+  dw $2504, $2505, $2514, $2515 ; $02 Velvet Cloak (Pal 1 Crimson)
+  dw $3504, $3505, $3514, $3515 ; $03 Pocket Watch (HUD Pal 5 = Menu Pal 2 Gold/White)
+  dw $2D04, $2D05, $2D14, $2D15 ; $04 Ghost Shroom (Pal 3 Blue/White)
+  dw $2504, $2505, $2514, $2515 ; $05 Chateau Brew (Pal 1 Ruby/White)
+  dw $2504, $2505, $2514, $2515 ; $06 Secret Diary (Pal 1 Crimson/White)
+  dw $2904, $2905, $2914, $2915 ; $07 Lost Melody  (HUD Pal 2 = Menu Pal 5 Gold)
+  dw $3504, $3505, $3514, $3515 ; $08 Owl Quill    (HUD Pal 5 = Menu Pal 2 Tan/White)
+  dw $3504, $3505, $3514, $3515 ; $09 Moth Lantern (HUD Pal 5 = Menu Pal 2 Bronze/White)
+  dw $2904, $2905, $2914, $2915 ; $0A Secrets Seal (HUD Pal 2 = Menu Pal 5 Gold)
+assert pc()-TradingQuest_HudIconTable == (!TradeStep_Max+1)*8, "TradingQuest_HudIconTable size mismatch"
+
+; Bespoke 64-byte 2bpp Open Quest Journal / Logbook icon (Pal 2: warm tan leather
+; cover, crisp arched white parchment pages, sepia script lines, dark spine).
+; Dynamically streamed to reclaimed blank-pendant tiles $121/$122/$13B/$13C.
+JournalBook_IconChr:
+  db $FF,$FF,$FF,$FF,$C3,$FF,$C1,$BE,$DD,$A3,$C1,$BF,$DD,$A3,$C1,$BF ; TL $121
+  db $FF,$FF,$FF,$FF,$C3,$FF,$83,$7D,$BB,$C5,$83,$FD,$BB,$C5,$83,$FD ; TR $122
+  db $DD,$A3,$C1,$BF,$C1,$BE,$C3,$BD,$FF,$81,$FF,$80,$FF,$F8,$FF,$FF ; BL $13B
+  db $BB,$C5,$83,$FD,$83,$7D,$C3,$BD,$FF,$81,$FF,$01,$FF,$1F,$FF,$FF ; BR $13C
+assert pc()-JournalBook_IconChr == 64, "JournalBook_IconChr size mismatch"
 
 ; ---------------------------------------------------------
 ; Data-driven manifest tables (fixed stride; zero map hardcoding).
@@ -511,7 +738,62 @@ pulltable
 ; ---------------------------------------------------------
 ; Dynamic 2bpp CHR payloads (64 bytes per step $01..$0A: TL=$104, TR=$105, BL=$114, BR=$115).
 ; ---------------------------------------------------------
+; Menu & Journal Trade 2bpp CHR (opaque jet-black index-3 corners: zero overworld bleed)
 TradingQuest_DynIconChr:
+  ; $01 YOSHI DOLL (Authentic 16x16 Link's Awakening DX, Pal 7 Green/White)
+  db $FF,$FF,$FF,$FF,$FE,$FF,$FF,$E7,$FF,$C1,$FF,$C0,$FF,$C1,$FE,$E7 ; TL $104
+  db $FF,$FF,$FF,$FF,$5F,$FF,$6F,$BF,$7F,$9F,$EF,$1F,$7F,$9F,$7F,$BF ; TR $105
+  db $F8,$FF,$FD,$FE,$FF,$F9,$FE,$FB,$FC,$FF,$FF,$FE,$FC,$FF,$FF,$FF ; BL $114
+  db $FF,$7F,$FF,$77,$F7,$5F,$F7,$6F,$E7,$1F,$CF,$7F,$FF,$3F,$FF,$FF ; BR $115
+  ; $02 VELVET CLOAK (Pal 1)
+  db $F8,$FF,$F6,$F9,$FC,$F3,$FD,$E2,$FE,$E1,$FF,$C0,$FF,$C2,$FF,$C4 ; TL $104
+  db $1F,$FF,$6F,$9F,$3F,$CF,$BF,$47,$7F,$87,$FF,$03,$FF,$43,$FF,$23 ; TR $105
+  db $FF,$88,$FE,$89,$FF,$80,$FF,$84,$FF,$88,$CF,$F8,$C7,$FC,$E7,$FF ; BL $114
+  db $FF,$11,$7F,$91,$FF,$01,$FF,$21,$FF,$11,$F3,$1F,$E3,$3F,$E7,$FF ; BR $115
+  ; $03 POCKET WATCH (Pal 2)
+  db $FF,$FC,$FF,$FB,$FF,$FC,$FE,$FD,$FF,$F0,$F8,$E7,$F1,$CF,$E1,$DF ; TL $104
+  db $FF,$3F,$FF,$DF,$FF,$3F,$7F,$BF,$FF,$0F,$1F,$E7,$8F,$F3,$87,$FB ; TR $105
+  db $E1,$DF,$E0,$DF,$E0,$DF,$F0,$CF,$F8,$E7,$FF,$F0,$FF,$FC,$FF,$FF ; BL $114
+  db $E7,$FB,$67,$FB,$07,$FB,$0F,$F3,$1F,$E7,$FF,$0F,$FF,$3F,$FF,$FF ; BR $115
+  ; $04 GHOST SHROOM (Pal 3)
+  db $F8,$FF,$E3,$FC,$CE,$F1,$B2,$CD,$A1,$DE,$E1,$9E,$F3,$8C,$FF,$C0 ; TL $104
+  db $1F,$FF,$C7,$3F,$73,$8F,$4D,$B3,$85,$7B,$87,$79,$CF,$31,$FF,$03 ; TR $105
+  db $F8,$FF,$F8,$FF,$F9,$FE,$F9,$FE,$F8,$FF,$F0,$FF,$F8,$F7,$FF,$F8 ; BL $114
+  db $1F,$FF,$1F,$FF,$9F,$7F,$9F,$7F,$1F,$FF,$0F,$FF,$1F,$EF,$FF,$1F ; BR $115
+  ; $05 CHATEAU BREW (Pal 1)
+  db $FC,$FF,$FD,$FE,$FC,$FF,$FF,$FC,$FE,$FD,$FE,$F9,$FC,$F3,$F9,$E6 ; TL $104
+  db $3F,$FF,$BF,$7F,$3F,$FF,$FF,$3F,$FF,$3F,$FF,$1F,$FF,$0F,$FF,$07 ; TR $105
+  db $FB,$E4,$FE,$E1,$FC,$E3,$FC,$E3,$FE,$E1,$FF,$E0,$FF,$F0,$FF,$F8 ; BL $114
+  db $FF,$07,$1F,$E7,$CF,$37,$CF,$37,$1F,$E7,$FF,$07,$FF,$0F,$FF,$1F ; BR $115
+  ; $06 SECRET DIARY (Pal 1)
+  db $FF,$FF,$F0,$FF,$EF,$F0,$DE,$E1,$DC,$E3,$DC,$E3,$DE,$E1,$DF,$E0 ; TL $104
+  db $FF,$FF,$07,$FF,$FB,$07,$3D,$C3,$1D,$E3,$9D,$63,$3D,$C3,$FD,$03 ; TR $105
+  db $DC,$E3,$DF,$E0,$DF,$E0,$C0,$FF,$DF,$E0,$E0,$FF,$F9,$FF,$FB,$FF ; BL $114
+  db $1D,$E3,$FD,$03,$FD,$03,$01,$FF,$FB,$07,$07,$FF,$FF,$FF,$FF,$FF ; BR $115
+  ; $07 LOST MELODY (Pal 5)
+  db $FF,$FF,$FC,$FF,$F8,$FF,$F9,$FE,$F9,$FF,$F9,$FF,$F9,$FF,$F9,$FF ; TL $104
+  db $FF,$FF,$03,$FF,$03,$FF,$F3,$0F,$F3,$FF,$F3,$FF,$F3,$FF,$F3,$FF ; TR $105
+  db $E1,$FF,$C1,$FF,$89,$F7,$99,$E7,$FF,$C3,$FF,$FF,$DF,$FF,$FF,$FF ; BL $114
+  db $C3,$FF,$83,$FF,$13,$EF,$33,$CF,$FF,$87,$FF,$FF,$F7,$FF,$FF,$FF ; BR $115
+  ; $08 OWL QUILL (Pal 2)
+  db $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FE,$FF,$FC,$FF,$F9,$FE,$F2,$FD ; TL $104
+  db $E1,$FF,$C1,$FF,$89,$F7,$13,$EF,$27,$DF,$4F,$BF,$1F,$FF,$3F,$FF ; TR $105
+  db $E4,$FB,$F9,$E6,$F3,$CD,$F7,$CB,$FF,$8F,$DF,$BF,$7F,$FF,$FF,$FF ; BL $114
+  db $FF,$7F,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF ; BR $115
+  ; $09 MOTH LANTERN (Pal 2)
+  db $FF,$FC,$FF,$FB,$FF,$F0,$FC,$E3,$FC,$EF,$FA,$CF,$F8,$DF,$F8,$DF ; TL $104
+  db $FF,$3F,$FF,$DF,$FF,$0F,$3F,$C7,$3F,$F7,$5F,$F3,$1F,$FB,$1F,$FB ; TR $105
+  db $FA,$DF,$FC,$CF,$FE,$ED,$FF,$E0,$FF,$F0,$F8,$E7,$FF,$F0,$FF,$FF ; BL $114
+  db $5F,$FB,$3F,$F3,$7F,$B7,$FF,$07,$FF,$0F,$1F,$E7,$FF,$0F,$FF,$FF ; BR $115
+  ; $0A SECRETS SEAL (Pal 5)
+  db $F8,$FF,$E7,$F8,$DE,$E1,$DC,$E3,$BD,$C2,$B9,$C6,$B3,$CF,$A1,$DF ; TL $104
+  db $1F,$FF,$E7,$1F,$7B,$87,$3B,$C7,$BD,$43,$9D,$63,$CD,$F3,$85,$FB ; TR $105
+  db $AD,$D3,$C1,$FF,$DF,$E0,$EE,$F1,$F3,$FC,$F8,$FF,$FE,$FD,$FF,$FF ; BL $114
+  db $B5,$CB,$83,$FF,$FB,$07,$77,$8F,$CF,$3F,$1F,$FF,$7F,$BF,$FF,$FF ; BR $115
+assert pc()-TradingQuest_DynIconChr == (!TradeStep_Max)*64, "TradingQuest_DynIconChr size mismatch"
+
+; Gameplay HUD Trade 2bpp CHR (transparent index-0 corners: floats cleanly over overworld)
+TradingQuest_HudIconChr:
   ; $01 YOSHI DOLL (Authentic 16x16 Link's Awakening DX, Pal 7 Green/White)
   db $00,$00,$01,$01,$1A,$1B,$3F,$27,$7F,$41,$7F,$40,$7F,$41,$3E,$27 ; TL $104
   db $00,$00,$80,$80,$50,$F0,$60,$B0,$78,$98,$E8,$18,$70,$90,$70,$B0 ; TR $105
@@ -562,7 +844,7 @@ TradingQuest_DynIconChr:
   db $00,$E0,$E0,$18,$78,$84,$38,$C4,$BC,$42,$9C,$62,$0C,$32,$04,$7A ; TR $105
   db $2C,$52,$00,$3E,$1F,$20,$0E,$11,$03,$0C,$00,$07,$02,$01,$00,$00 ; BL $114
   db $34,$4A,$00,$7C,$F8,$04,$70,$88,$C0,$30,$00,$E0,$40,$80,$00,$00 ; BR $115
-assert pc()-TradingQuest_DynIconChr == (!TradeStep_Max)*64, "TradingQuest_DynIconChr size mismatch"
+assert pc()-TradingQuest_HudIconChr == (!TradeStep_Max)*64, "TradingQuest_HudIconChr size mismatch"
 
 TradingQuest_BankEnd:
 print "Bank66 TradingQuest End: ", pc, " (", dec($670000-pc()), " bytes free)"

@@ -1,13 +1,16 @@
 ; ==============================================================================
-; Goron Villager Cast (Bank $64, Slot 1 NMI 4BPP Streamer, $F2 Subtypes 3-6)
+; Goron Villager Cast (Bank $64, Slot 1 NMI 4BPP Streamer, $F2 Subtypes 3-7)
 ;
-; Implements Set B MM Snowhead Gorons + Additional MM Kalyxo Goron as $F2
-; subtypes 3..6 while preserving Set A ($85 Kalyxo RockMeat guard, $8B Eon
-; Goron, D6/D7 Bombchu, and SprSubtype==2 Punching Goron 3BPP $FA) untouched:
-;   - $03 = Goron Elder      (24x31, padded 24x32)       [Placeholder Msg $01B0]
-;   - $04 = MM Kalyxo Goron  (24x32, additional!)        [Placeholder Msg $01B1]
-;   - $05 = Darmani III      (22x34, sprite staged)      [Placeholder Msg $01A7]
-;   - $06 = Elder's Son      (16x22)                     [Placeholder Msg $01A8]
+; Implements Set B MM Snowhead Gorons + MM Kalyxo Goron + Capcom MC Curled
+; Boulder Goron as $F2 subtypes 3..7 (plus OW Subtype 2 Punching Trainer
+; selector) while preserving Set A ($85 Kalyxo RockMeat guard, $8B Eon Goron,
+; D6/D7 Bombchu, and explicit Subtype 2 Punching Goron 3BPP $FA) untouched:
+;   - $02 = MC Punching Trainer (resolved on SW $B0 -> Slot 3 $FA + OBJ5 Low)
+;   - $03 = Goron Elder         (24x31, padded 24x32)       [Default $01B0]
+;   - $04 = MM Kalyxo Goron     (24x32, villager/scouts!)   [Default $01B1]
+;   - $05 = Weathered Veteran   (22x34, Darmani silhouette) [Default $01A7]
+;   - $06 = Young Goron         (16x22, Elder's Son)        [Default $01A8]
+;   - $07 = Curled Boulder      (24x24 MC scutes + $4E dust -> uncurls to $04!)
 ;
 ; Hardware & Bank Rules:
 ;   - Entire module lives in LoROM Bank $64 ($648000-$64FFFF) via pushpc/pullpc;
@@ -17,7 +20,7 @@
 ;     all Bank $64 ROM tables via 24-bit LDA.l.
 ;   - VRAM: 2,048 B linear 128x32 sheet streamed into Slot 1 ($5400-$57FF,
 ;     CHR $40-$7F) in 8 NMI stages x 256 B/f, mutually excluding HylianGuard,
-;     WaywardNpc, and MmDeku on Slot 1.
+;     WaywardNpc, MmDeku, SeaZoraCast, and MmHms on Slot 1 via Core/nmi_arbiter.
 ;   - Palette: Dedicated 15 lossless MM2.png BGR555 colors synced into SP-6
 ;     (PALB_SPR6A+2 / PAL_SPR6A+2, OAM attr $2D / $6D H-flip) via
 ;     LoadDayNightPaletteEffect (zero color compromise vs LW SP3/SP4).
@@ -26,13 +29,55 @@
 !GORON_CAST_NMI_UPLOAD  = 1
 !GORON_CAST_NMI_DEFINED = 1
 
+!Sub_Goron_Punching = $02
 !Sub_Goron_Elder    = $03
 !Sub_Goron_MmKalyxo = $04
 !Sub_Goron_Darmani  = $05
 !Sub_Goron_Son      = $06
+!Sub_Goron_Boulder  = $07
+
+; Per-instance behavior/dialogue roles stored in SprMiscB, X (set by OW table).
+; Role 0 preserves direct-subtype defaults for indoor/test spawns.
+!GoronRole_Default      = $00
+!GoronRole_VillageElder = $01 ; Reacts to OW $36 Mines Opened ($7EF2B6 & $20)
+!GoronRole_PunchTrainer = $02 ; Sub 2 on SW $B0; reacts to Gloves ($7EF354)
+!GoronRole_YoungGoron   = $03 ; Bouncy hop near Link; reacts to RockMeat >= 5
+!GoronRole_BoulderNap   = $04 ; Sub 7 curled boulder; shakes/dusts/uncurls near Link
+!GoronRole_ScoutCliffs  = $05 ; Mt. Crenel cliff overlooks Rock Meat scout
+!GoronRole_ScoutShrine  = $06 ; Shrine of Power / caldera Rock Meat connoisseur
+!GoronRole_GaroRumor    = $07 ; Desert Garo phantom rumor; reacts to GaroMaskOwned
+!GoronRole_DesertGuide  = $08 ; NW Goron Desert trail guide; reacts to Mines Opened
+
+; Configurable message IDs — currently wired to verified published expanded IDs.
+; Provisional [PROVISIONAL DRAFT] replacement lines (proposed 0x234..0x242) live
+; in AFS handoffs/super_swarm_2026-11-22/goron-npcs/PROVISIONAL_DIALOGUE_DRAFT.md
+; awaiting scawful approval before touching Data/dialogue/expanded_messages.json.
+!GoronMsg_ElderPreMines   = $01E0
+!GoronMsg_ElderPostMines  = $01E4
+!GoronMsg_TrainerNoGlove  = $01B1
+!GoronMsg_TrainerHasGlove = $01B2
+!GoronMsg_YoungDefault    = $01A8
+!GoronMsg_YoungImpressed  = $01E1
+!GoronMsg_BoulderGreet    = $01B1
+!GoronMsg_ScoutCliffs     = $01B1
+!GoronMsg_ScoutShrine     = $01B2
+!GoronMsg_ScoutAllFound   = $01E1
+!GoronMsg_GaroRumor       = $01B0
+!GoronMsg_GaroPeace       = $01E4
+!GoronMsg_DesertGuidePre  = $01E0
+!GoronMsg_DesertGuidePost = $01E2
 
 !GoronCast_PropRight = $2D ; prio=2 ($20) | SP-6 ($0C) | OBJ page 1 ($01)
 !GoronCast_PropLeft  = $6D ; H-flip ($40) | $2D
+
+!GoronCast_BoulderWakeDist  = 40 ; px radius to wake curled boulder
+!GoronCast_BoulderSleepDist = 84 ; px radius to recurl after Link leaves
+!GoronCast_BoulderShakeLen  = 18 ; frames of rattle + rising dust before pop
+!GoronCast_BoulderPopLen    = 10 ; frames of pop-up settle bounce after uncurl
+!GoronCast_BoulderCurlLen   = 12 ; frames of recurl tuck rattle + dust
+
+!GoronCast_OwEntrySize = 8
+!GoronCast_OwTableBytes = 128 ; 15 x 8-byte entries + $FF terminator + 7B pad
 
 pushpc
 org $648000 ; @manifest-org-bank=$64
@@ -140,27 +185,36 @@ GoronCast_SyncPalette:
 GoronCast_PaletteTable:
   dw $14A5, $150E, $21F4, $42DB, $5F9F ; C1-C5: dark outline + warm ochre/sandstone skin ramp
   dw $7FFF, $31DB, $529F               ; C6-C8: crisp white beard/crest + Elder coral/rose mouth
-  dw $1D09, $254B, $35CF, $39CE, $4E95 ; C9-C13: Darmani III charcoal -> light silver stone ramp
-  dw $675B, $294A                      ; C14-C15: Darmani pale highlight + spare deep charcoal
+  dw $1D09, $254B, $35CF, $39CE, $4E95 ; C9-C13: Darmani/Veteran charcoal -> light silver stone ramp
+  dw $675B, $294A                      ; C14-C15: pale stone highlight + spare deep charcoal
 
 ; ------------------------------------------------------------------------------
-; Overworld Subtype Selector (Area $8A + World X/Y -> Subtype 3..6).
+; Overworld Subtype & Role Selector (Area $8A + World X/Y -> Subtype $02..$07).
 ; OW sprite tables encode (Y, X, ID) without a subtype byte, so staged OW cast
-; placements register here. Unlisted OW $F2 actors (like Kalyxo RockMeat Guard)
-; return Carry Clear and keep vanilla behavior untouched.
+; placements register here. Unlisted OW $F2 actors (like Kalyxo RockMeat Guard
+; at $36 (16,34) or Lupo $5E Eon Gorons) return Carry Clear untouched.
+; Entry format (8 B): db area_id, subtype, facing, role_id : dw world_x, world_y
 ; Entry: X = sprite slot, DBR = $00, M=8, X=8.
-; Out  : C = 1 if resolved & SprSubtype/SprMiscA written; C = 0 otherwise.
+; Out  : C = 1 if resolved as Bank $64 cast ($03..$07) & SprSubtype/MiscA/MiscB set;
+;        C = 0 otherwise (if matched Sub $02 Punching Trainer, SprSubtype=$02 and
+;        SprMiscB=role_id are written so caller runs PunchGoron prep cleanly!).
 ; ------------------------------------------------------------------------------
 GoronCast_ResolveOwSubtype:
 {
-  LDA.b $1B : BNE .none
+  LDA.b $1B : BEQ +
+    JMP .none
+  +
   PHX
   LDY.b #$00
 .scan
   TYX
   LDA.l GoronCast_OwAreaTable, X
-  CMP.b #$FF : BEQ .not_found
-  CMP.b $8A : BNE .next
+  CMP.b #$FF : BNE +
+    JMP .not_found
+  +
+  CMP.b $8A : BEQ +
+    JMP .next
+  +
 
   ; Compare |SprWorldX - entry_wx| < 16
   PLX : PHX
@@ -168,7 +222,7 @@ GoronCast_ResolveOwSubtype:
   LDA.w SprXH, X : STA.b $01
   TYX
   REP #$20
-  LDA.l GoronCast_OwAreaTable+3, X
+  LDA.l GoronCast_OwAreaTable+4, X
   SEC : SBC.b $00
   BPL + : EOR.w #$FFFF : INC A : +
   CMP.w #16
@@ -181,28 +235,42 @@ GoronCast_ResolveOwSubtype:
   LDA.w SprYH, X : STA.b $01
   TYX
   REP #$20
-  LDA.l GoronCast_OwAreaTable+5, X
+  LDA.l GoronCast_OwAreaTable+6, X
   SEC : SBC.b $00
   BPL + : EOR.w #$FFFF : INC A : +
   CMP.w #16
   SEP #$20
   BCS .next
 
-  ; Match found: apply subtype & default facing (clamped to 3..6)
+  ; Match found: read subtype, default facing, role_id
   LDA.l GoronCast_OwAreaTable+1, X : STA.b $00
   LDA.l GoronCast_OwAreaTable+2, X : STA.b $01
+  LDA.l GoronCast_OwAreaTable+3, X : STA.b $02
   PLX
+
   LDA.b $00
+  CMP.b #!Sub_Goron_Punching : BNE .check_cast
+    ; OW Punching Trainer ($02): write subtype/facing/role and return C=0 so
+    ; Sprite_Goron_Prep dispatches straight to PunchGoron_EnsureVram (Slot 3).
+    STA.w SprSubtype, X
+    LDA.b $01 : STA.w SprMiscA, X
+    LDA.b $02 : STA.w SprMiscB, X
+    CLC
+    RTS
+
+.check_cast
   CMP.b #!Sub_Goron_Elder : BCC .none
-  CMP.b #!Sub_Goron_Son+1 : BCS .none
+  CMP.b #!Sub_Goron_Boulder+1 : BCS .none
   STA.w SprSubtype, X
   LDA.b $01 : STA.w SprMiscA, X
+  LDA.b $02 : STA.w SprMiscB, X
   SEC
   RTS
 
 .next
-  TYA : CLC : ADC.b #$07 : TAY
-  BRA .scan
+  TYA : CLC : ADC.b #!GoronCast_OwEntrySize : TAY
+  CMP.b #!GoronCast_OwTableBytes : BCS .not_found
+  JMP .scan
 
 .not_found
   PLX
@@ -211,17 +279,17 @@ GoronCast_ResolveOwSubtype:
   RTS
 }
 
-; Per-subtype OAM slot reservations (body pieces + 1 shadow slot)
+; Per-subtype OAM slot reservations (body pieces + optional dust + 1 shadow slot)
 GoronCast_SubOamCount:
-  db $07, $07, $09, $04 ; Sub 3 Elder, Sub 4 MM Kalyxo, Sub 5 Darmani, Sub 6 Elder Son
+  db $07, $07, $09, $04, $08 ; Sub 3 Elder, Sub 4 MM Kalyxo, Sub 5 Veteran, Sub 6 Son, Sub 7 Boulder
 
 GoronCast_SubPieceOffset:
-  db $00, $1F, $3E, $67 ; Byte offsets into GoronCast_PieceTable
+  db $00, $1F, $3E, $67, $77 ; Byte offsets into GoronCast_PieceTable
 
 ; ------------------------------------------------------------------------------
-; Hook called from Sprite_Goron_Prep (after D6Chu and Subtype 2 checks).
-; Out: Carry Set = handled as Subtypes 3-6 (caller returns PLB : RTL);
-;      Carry Clear = not Subtype 3-6 (caller runs normal WORLDFLAG prep).
+; Hook called from Sprite_Goron_Prep (after D6Chu and explicit Subtype 2 checks).
+; Out: Carry Set = handled as Subtypes 3-7 (caller returns PLB : RTL);
+;      Carry Clear = not Subtype 3-7 (caller checks Subtype 2 / WORLDFLAG prep).
 ; ------------------------------------------------------------------------------
 GoronCast_PrepHook:
 {
@@ -230,8 +298,9 @@ GoronCast_PrepHook:
 
   LDA.w SprSubtype, X
   CMP.b #!Sub_Goron_Elder : BCC .try_ow
-  CMP.b #!Sub_Goron_Son+1 : BCS .not_cast
+  CMP.b #!Sub_Goron_Boulder+1 : BCS .not_cast
     STZ.w SprMiscA, X
+    STZ.w SprMiscB, X
     BRA .handle
 
 .try_ow
@@ -245,7 +314,7 @@ GoronCast_PrepHook:
   LDA.w SprNbrOAM, X : AND.b #$E0 : ORA.b $00 : STA.w SprNbrOAM, X
   STZ.w SprAction, X
   STZ.w SprFrame, X
-  STZ.w SprMiscB, X
+  ; Preserve SprMiscA (facing) and SprMiscB (role_id) resolved from OW table!
   STZ.w SprMiscC, X
   STZ.w SprMiscD, X
   STZ.w SprTimerA, X
@@ -262,8 +331,8 @@ GoronCast_PrepHook:
 }
 
 ; ------------------------------------------------------------------------------
-; Hook called from Sprite_Goron_Long when SprSubtype >= 3.
-; Handles VRAM/palette sync, OAM draw + shadow, and villager AI/dialogue.
+; Hook called from Sprite_Goron_Long when SprSubtype in $03..$07.
+; Handles VRAM/palette sync, OAM draw + shadow, and villager/boulder AI.
 ; Preserves X, caller DBR.
 ; ------------------------------------------------------------------------------
 GoronCast_LongHook:
@@ -273,7 +342,7 @@ GoronCast_LongHook:
 
   LDA.w SprSubtype, X
   CMP.b #!Sub_Goron_Elder : BCC .exit
-  CMP.b #!Sub_Goron_Son+1 : BCS .exit
+  CMP.b #!Sub_Goron_Boulder+1 : BCS .exit
 
   JSR GoronCast_EnsureVram
   JSR GoronCast_SyncPalette
@@ -291,68 +360,297 @@ GoronCast_LongHook:
 }
 
 ; ------------------------------------------------------------------------------
-; Villager AI & Solicited Placeholder Dialogue ($01B0/$01B1/$01A7/$01A8).
-; Faces nearby player cleanly (0=Front, 1=Right, 2=Left) and adds 1px slow
-; idle breathe rhythm in SprFrame, X. Requires DBR=$00, M=8, X=8.
+; Hook called from KalyxoGoron_Punching (Sprites/NPCs/goron.asm) for Subtype 2
+; solicited dialogue. Uses Gloves-aware messages when spawned as OW PunchTrainer
+; (SprMiscB == !GoronRole_PunchTrainer); otherwise keeps vanilla $01B1.
 ; ------------------------------------------------------------------------------
-GoronCast_Main:
+GoronCast_PunchTalkHook:
 {
-  JSL Sprite_PlayerCantPassThrough
+  PHB : PEA.w $0000 : PLB : PLB
+  SEP #$30
 
-  ; Subtle idle breathing bob (~32 frames per toggle)
-  LDA.b $1A : LSR #5 : AND.b #$01 : STA.w SprFrame, X
+  LDA.w SprMiscB, X : CMP.b #!GoronRole_PunchTrainer : BNE .default_punch
+    LDA.l Gloves : BEQ .no_glove
+      %ShowSolicitedMessage(!GoronMsg_TrainerHasGlove)
+      PLB : RTL
+.no_glove
+    %ShowSolicitedMessage(!GoronMsg_TrainerNoGlove)
+    PLB : RTL
 
-  ; Face Link gently when nearby (|dx| < 48 && |dy| < 48)
+.default_punch
+  %ShowSolicitedMessage($01B1)
+  PLB
+  RTL
+}
+
+; ------------------------------------------------------------------------------
+; Compute signed dx ($00/1 = SprX - LinkX), abs(dx) ($02/3), and abs(dy) ($04/5).
+; Preserves X, requires DBR=$00, M=8, X=8.
+; ------------------------------------------------------------------------------
+GoronCast_CalcPlayerDeltas:
+{
   LDA.w SprXH, X : XBA : LDA.w SprX, X
   REP #$20
   SEC : SBC.b $22
   STA.b $00
   BPL + : EOR.w #$FFFF : INC A : +
   STA.b $02
-  CMP.w #48
   SEP #$20
-  BCS .idle_done
 
   LDA.w SprYH, X : XBA : LDA.w SprY, X
   REP #$20
   SEC : SBC.b $20
-  STA.b $04
   BPL + : EOR.w #$FFFF : INC A : +
-  CMP.w #48
+  STA.b $04
   SEP #$20
-  BCS .idle_done
+  RTS
+}
 
-  ; If Link is mostly below/above (|dy| >= |dx|/2) or below sprite, face Front (0);
-  ; otherwise turn Left/Right toward Link ($00 = SprX - LinkX: <0 => Link right => facing 1).
+; ------------------------------------------------------------------------------
+; Update SprMiscA facing (0=Front, 1=Right, 2=Left) when Link within 48 px.
+; Expects $00/1=dx, $02/3=abs(dx), $04/5=abs(dy) from GoronCast_CalcPlayerDeltas.
+; Returns C=1 if Link within 48 px, C=0 otherwise. Preserves X.
+; ------------------------------------------------------------------------------
+GoronCast_FaceNearbyPlayer:
+{
   REP #$20
+  LDA.b $02 : CMP.w #48 : BCS .far
+  LDA.b $04 : CMP.w #48 : BCS .far
+
+  ; If Link is mostly below/above (|dx|/2 < |dy|), face Front (0);
+  ; else turn Right (1, dx < 0) or Left (2, dx >= 0).
   LDA.b $02 : LSR A : CMP.b $04 : BCC .face_front
   LDA.b $00 : BPL .face_left
     SEP #$20
     LDA.b #$01 : STA.w SprMiscA, X
-    BRA .idle_done
+    SEC
+    RTS
 .face_left
   SEP #$20
   LDA.b #$02 : STA.w SprMiscA, X
-  BRA .idle_done
+  SEC
+  RTS
 .face_front
   SEP #$20
   STZ.w SprMiscA, X
+  SEC
+  RTS
 
-.idle_done
+.far
+  SEP #$20
+  CLC
+  RTS
+}
+
+; ------------------------------------------------------------------------------
+; Progress-aware Role Dialogue Dispatch (SprMiscB, X -> Message ID).
+; Role 0 preserves exact Subtype 3..6 defaults ($01B0/$01B1/$01A7/$01A8).
+; Preserves X, requires DBR=$00, M=8, X=8.
+; ------------------------------------------------------------------------------
+GoronCast_ShowRoleMessage:
+{
+  LDA.w SprMiscB, X
+  BEQ .role_default
+  CMP.b #!GoronRole_VillageElder : BNE + : JMP .role_elder : +
+  CMP.b #!GoronRole_YoungGoron   : BNE + : JMP .role_young : +
+  CMP.b #!GoronRole_BoulderNap   : BNE + : JMP .role_boulder : +
+  CMP.b #!GoronRole_ScoutCliffs  : BNE + : JMP .role_scout_cliffs : +
+  CMP.b #!GoronRole_ScoutShrine  : BNE + : JMP .role_scout_shrine : +
+  CMP.b #!GoronRole_GaroRumor    : BNE + : JMP .role_garo_rumor : +
+  CMP.b #!GoronRole_DesertGuide  : BNE + : JMP .role_desert_guide : +
+
+.role_default
   LDA.w SprSubtype, X
-  CMP.b #!Sub_Goron_Elder    : BEQ .msg_elder
-  CMP.b #!Sub_Goron_MmKalyxo : BEQ .msg_kalyxo
-  CMP.b #!Sub_Goron_Darmani  : BEQ .msg_darmani
+  CMP.b #!Sub_Goron_Elder    : BEQ .def_elder
+  CMP.b #!Sub_Goron_MmKalyxo : BEQ .def_kalyxo
+  CMP.b #!Sub_Goron_Darmani  : BEQ .def_darmani
+  CMP.b #!Sub_Goron_Boulder  : BEQ .def_kalyxo
   %ShowSolicitedMessage($01A8) ; Sub 6 Elder's Son
   RTS
-.msg_elder
+.def_elder
   %ShowSolicitedMessage($01B0)
   RTS
-.msg_kalyxo
+.def_kalyxo
   %ShowSolicitedMessage($01B1)
   RTS
-.msg_darmani
+.def_darmani
   %ShowSolicitedMessage($01A7)
+  RTS
+
+.role_elder
+  LDA.l $7EF280+$36 : AND.b #$20 : BNE .elder_post
+    %ShowSolicitedMessage(!GoronMsg_ElderPreMines)
+    RTS
+.elder_post
+  %ShowSolicitedMessage(!GoronMsg_ElderPostMines)
+  RTS
+
+.role_young
+  LDA.l RockMeat : CMP.b #$05 : BCS .young_impressed
+    %ShowSolicitedMessage(!GoronMsg_YoungDefault)
+    RTS
+.young_impressed
+  %ShowSolicitedMessage(!GoronMsg_YoungImpressed)
+  RTS
+
+.role_boulder
+  LDA.l RockMeat : CMP.b #$05 : BCS .scout_all
+    %ShowSolicitedMessage(!GoronMsg_BoulderGreet)
+    RTS
+
+.role_scout_cliffs
+  LDA.l RockMeat : CMP.b #$05 : BCS .scout_all
+    %ShowSolicitedMessage(!GoronMsg_ScoutCliffs)
+    RTS
+
+.role_scout_shrine
+  LDA.l RockMeat : CMP.b #$05 : BCS .scout_all
+    %ShowSolicitedMessage(!GoronMsg_ScoutShrine)
+    RTS
+.scout_all
+  %ShowSolicitedMessage(!GoronMsg_ScoutAllFound)
+  RTS
+
+.role_garo_rumor
+  LDA.l GaroMaskOwned : BNE .garo_peace
+    %ShowSolicitedMessage(!GoronMsg_GaroRumor)
+    RTS
+.garo_peace
+  %ShowSolicitedMessage(!GoronMsg_GaroPeace)
+  RTS
+
+.role_desert_guide
+  LDA.l $7EF280+$36 : AND.b #$20 : BNE .guide_post
+    %ShowSolicitedMessage(!GoronMsg_DesertGuidePre)
+    RTS
+.guide_post
+  %ShowSolicitedMessage(!GoronMsg_DesertGuidePost)
+  RTS
+}
+
+; ------------------------------------------------------------------------------
+; Curled / Rolling Boulder Goron AI ($F2 Subtype 7):
+;   Action 0 = Curled boulder (wakes when Link < 40px OR presses A nearby)
+;   Action 1 = Shaking + rising rock dust puff (18f) -> pops into Action 2
+;   Action 2 = Uncurled friendly MM Kalyxo Goron (settle hop + faces Link + talks)
+;              -> if Link walks >= 84px away, transitions to Action 3
+;   Action 3 = Recurling rattle + dust puff (12f) -> returns to Action 0
+; Requires DBR=$00, M=8, X=8.
+; ------------------------------------------------------------------------------
+GoronCast_BoulderMain:
+{
+  JSR GoronCast_CalcPlayerDeltas
+  LDA.w SprAction, X
+  BEQ .act_curled
+  CMP.b #$01 : BNE + : JMP .act_shaking : +
+  CMP.b #$02 : BNE + : JMP .act_awake : +
+  JMP .act_recurl
+
+.act_curled
+  STZ.w SprFrame, X
+  STZ.w SprMiscC, X
+  ; Wake if Link walks within 40px on both axes
+  REP #$20
+  LDA.b $02 : CMP.w #!GoronCast_BoulderWakeDist : BCS .check_curled_talk
+  LDA.b $04 : CMP.w #!GoronCast_BoulderWakeDist : BCS .check_curled_talk
+  SEP #$20
+  BRA .start_shake
+
+.check_curled_talk
+  SEP #$20
+  ; Also wake if Link presses A ($F6 bit 7) within 56px
+  LDA.b $F6 : BPL .curled_stay
+  REP #$20
+  LDA.b $02 : CMP.w #56 : BCS .curled_stay_16
+  LDA.b $04 : CMP.w #56 : BCS .curled_stay_16
+  SEP #$20
+  BRA .start_shake
+.curled_stay_16
+  SEP #$20
+.curled_stay
+  RTS
+
+.start_shake
+  LDA.b #$01 : STA.w SprAction, X
+  LDA.b #!GoronCast_BoulderShakeLen : STA.w SprMiscD, X
+  LDA.b #$21 : STA.w $012E ; rock rumble / wake thud SFX
+  RTS
+
+.act_shaking
+  LDA.w SprMiscD, X : BEQ .pop_open
+    DEC A : STA.w SprMiscD, X
+    RTS
+.pop_open
+  LDA.b #$02 : STA.w SprAction, X
+  LDA.b #!GoronCast_BoulderPopLen : STA.w SprMiscD, X
+  LDA.b #$20 : STA.w $012E ; cheerful uncurl pop SFX
+  JSR GoronCast_FaceNearbyPlayer
+  RTS
+
+.act_awake
+  LDA.w SprMiscD, X : BEQ .awake_settled
+    DEC A : STA.w SprMiscD, X
+.awake_settled
+  ; Gentle breathing bob once settled
+  LDA.b $1A : LSR #5 : AND.b #$01 : STA.w SprFrame, X
+  JSR GoronCast_FaceNearbyPlayer
+  JSR GoronCast_ShowRoleMessage
+
+  ; Recurl back into a boulder when Link wanders far away (>= 84px) outside dialogue
+  LDA.w SprMiscD, X : BNE .awake_stay
+  LDA.b $10 : CMP.b #$09 : BNE .awake_stay
+  REP #$20
+  LDA.b $02 : CMP.w #!GoronCast_BoulderSleepDist : BCS .start_recurl
+  LDA.b $04 : CMP.w #!GoronCast_BoulderSleepDist : BCS .start_recurl
+  SEP #$20
+.awake_stay
+  RTS
+
+.start_recurl
+  SEP #$20
+  LDA.b #$03 : STA.w SprAction, X
+  LDA.b #!GoronCast_BoulderCurlLen : STA.w SprMiscD, X
+  LDA.b #$21 : STA.w $012E
+  RTS
+
+.act_recurl
+  LDA.w SprMiscD, X : BEQ .back_to_curled
+    DEC A : STA.w SprMiscD, X
+    RTS
+.back_to_curled
+  STZ.w SprAction, X
+  STZ.w SprMiscA, X
+  STZ.w SprFrame, X
+  RTS
+}
+
+; ------------------------------------------------------------------------------
+; Villager AI & Role-Aware Solicited Dialogue.
+; Faces nearby player cleanly (0=Front, 1=Right, 2=Left), adds 1px slow idle
+; breathe rhythm (and 2px cheerful hop for Young Goron role when Link is near),
+; and dispatches Subtype 7 Curled Boulder state machine. Requires DBR=$00.
+; ------------------------------------------------------------------------------
+GoronCast_Main:
+{
+  JSL Sprite_PlayerCantPassThrough
+
+  LDA.w SprSubtype, X : CMP.b #!Sub_Goron_Boulder : BNE .not_boulder
+    JMP GoronCast_BoulderMain
+.not_boulder
+
+  ; Subtle idle breathing bob (~32 frames per toggle)
+  LDA.b $1A : LSR #5 : AND.b #$01 : STA.w SprFrame, X
+  STZ.w SprMiscC, X
+
+  JSR GoronCast_CalcPlayerDeltas
+  JSR GoronCast_FaceNearbyPlayer : BCC .idle_done
+
+  ; Young Goron role gets a playful 2px bounce (16f toggle) when Link stands near!
+  LDA.w SprMiscB, X : CMP.b #!GoronRole_YoungGoron : BNE .idle_done
+    LDA.b $1A : LSR #4 : AND.b #$01 : ASL A : STA.w SprMiscC, X
+
+.idle_done
+  JSR GoronCast_ShowRoleMessage
   RTS
 }
 
@@ -404,7 +702,7 @@ GoronCast_EmitOam:
 }
 
 ; ------------------------------------------------------------------------------
-; Draw active villager (Subtypes 3..6) when Slot 1 VRAM is live ($01).
+; Draw active villager (Subtypes 3..7) when Slot 1 VRAM is live ($01).
 ; Preserves DP $00-$05 (Sprite_PrepOamCoord outputs) so Sprite_DrawShadow aligns.
 ; Out: Carry Set if drawn (caller draws shadow), Carry Clear if hidden/streaming.
 ; ------------------------------------------------------------------------------
@@ -429,18 +727,54 @@ GoronCast_Draw:
   REP #$20
   LDA.b $00 : SEC : SBC.b $E2 : STA.b $00
   LDA.b $02 : SEC : SBC.b $E8 : STA.b $02
-  ; $06/7 = Y_base = Y0 - (SprFrame & 1) (keeps grounded $02 intact for shadow)
-  SEP #$20
-  LDA.w SprFrame, X : AND.b #$01
-  REP #$20
-  AND.w #$0001 : EOR.w #$FFFF : INC A ; 0 or -1
-  CLC : ADC.b $02
-  STA.b $06
   SEP #$20
 
+  ; Compute vertical lift (0..3 px upward) in A:
+  ;   - Sub 7 Boulder: Act 0/1/3 = 0 lift; Act 2 pop bounce = (SprMiscD > 0) ? (SprMiscD >> 2) + 1 : (SprFrame & 1)
+  ;   - Sub 3..6: SprMiscC != 0 (Young Goron bounce) ? SprMiscC : (SprFrame & 1)
+  LDA.w SprSubtype, X : CMP.b #!Sub_Goron_Boulder : BNE .lift_villager
+    LDA.w SprAction, X : CMP.b #$02 : BNE .lift_zero
+    LDA.w SprMiscD, X : BEQ .lift_breathe
+      LSR #2 : INC A ; 1..3 px settle bounce
+      BRA .apply_lift
+.lift_zero
+    LDA.b #$00
+    BRA .apply_lift
+
+.lift_villager
+  LDA.w SprMiscC, X : BNE .apply_lift
+.lift_breathe
+  LDA.w SprFrame, X : AND.b #$01
+
+.apply_lift
+  REP #$20
+  AND.w #$00FF : EOR.w #$FFFF : INC A ; -lift
+  CLC : ADC.b $02
+  STA.b $06 ; $06/7 = Y_base (keeps grounded $02/$03 intact for shadow!)
+  SEP #$20
+
+  ; Check boulder horizontal shake offset during Action 1 (Shaking) or Action 3 (Recurling):
+  ; Temporarily apply +-1 px to $00/$01? No — save grounded $00/$01 on stack if shaking!
+  LDA.b $00 : PHA : LDA.b $01 : PHA
+  LDA.w SprSubtype, X : CMP.b #!Sub_Goron_Boulder : BNE .no_shake_x
+    LDA.w SprAction, X
+    CMP.b #$01 : BEQ .do_shake_x
+    CMP.b #$03 : BNE .no_shake_x
+.do_shake_x
+    LDA.w SprMiscD, X : AND.b #$02 : BEQ .shake_left
+      REP #$20 : INC.b $00 : SEP #$20
+      BRA .no_shake_x
+.shake_left
+    REP #$20 : DEC.b $00 : SEP #$20
+.no_shake_x
+
   ; Facing 2 (Link to left) sets H-flip ($40) / attr $6D; facing 0/1 uses normal $2D
+  ; (Curled boulder Action 0/1/3 always uses unflipped $2D for crisp rock lighting.)
+  LDA.w SprSubtype, X : CMP.b #!Sub_Goron_Boulder : BNE .check_face
+    LDA.w SprAction, X : CMP.b #$02 : BNE .normal_facing
+.check_face
   LDA.w SprMiscA, X : AND.b #$03 : CMP.b #$02 : BNE .normal_facing
-    LDA.b #$40              : STA.b $04
+    LDA.b #$40                 : STA.b $04
     LDA.b #!GoronCast_PropLeft : BRA .prop_ready
 .normal_facing
   STZ.b $04
@@ -448,9 +782,22 @@ GoronCast_Draw:
 .prop_ready
   STA.b $05
 
-  ; Select piece table offset for subtype 3..6 and switch X to ROM piece offset
-  LDA.w SprSubtype, X : SEC : SBC.b #!Sub_Goron_Elder
-  PHX : TAX : LDA.l GoronCast_SubPieceOffset, X : TAX
+  ; Select piece table offset:
+  ;   - Sub 7 Boulder Action 2 (Awake) draws MM Kalyxo ($1F)
+  ;   - Sub 7 Boulder Action 0/1/3 draws Curled Boulder ($77)
+  ;   - Sub 3..6 use GoronCast_SubPieceOffset[sub - 3]
+  LDA.w SprSubtype, X : CMP.b #!Sub_Goron_Boulder : BNE .std_piece
+    LDA.w SprAction, X : CMP.b #$02 : BNE .use_boulder_piece
+      LDA.b #$1F ; GoronCast_PieceMmKalyxo
+      BRA .piece_idx_ready
+.use_boulder_piece
+    LDA.b #$77 ; GoronCast_PieceBoulder
+    BRA .piece_idx_ready
+.std_piece
+  SEC : SBC.b #!Sub_Goron_Elder
+  PHX : TAX : LDA.l GoronCast_SubPieceOffset, X : PLX
+.piece_idx_ready
+  PHX : TAX ; X = ROM piece table byte offset; 1,S = sprite slot
   LDY.b #$00
 
 .piece_loop
@@ -486,7 +833,33 @@ GoronCast_Draw:
   BRA .piece_loop
 
 .pieces_done
-  PLX
+  PLX ; restore sprite slot
+
+  ; Emit 16x16 Rock Dust Puff (CHR $4E) for Sub 7 during Shaking (Act 1),
+  ; Recurling (Act 3), or early pop-up (Act 2 while SprMiscD >= 4)!
+  LDA.w SprSubtype, X : CMP.b #!Sub_Goron_Boulder : BNE .dust_done
+    LDA.w SprAction, X
+    CMP.b #$01 : BEQ .emit_dust
+    CMP.b #$03 : BEQ .emit_dust
+    CMP.b #$02 : BNE .dust_done
+    LDA.w SprMiscD, X : CMP.b #$04 : BCC .dust_done
+.emit_dust
+    ; Rise smoothly upward as SprMiscD counts down
+    LDA.w SprMiscD, X : LSR #2 : STA.b $0C ; temp 0..4
+    REP #$20
+    LDA.b $00 : CLC : ADC.w #$000A : STA.b $08
+    LDA.b $0C : AND.w #$00FF
+    CLC : ADC.b $02 : SEC : SBC.w #$0018 : STA.b $0A
+    SEP #$20
+    LDA.b #$02 : STA.b $0C ; 16x16
+    LDA.b #!GoronCast_PropRight : STA.b $0D
+    LDA.b #$4E : STA.b $0E ; Rock Dust Puff CHR $4E
+    JSR GoronCast_EmitOam
+.dust_done
+
+  ; Restore grounded $00/$01 (X0) and saved $04/$05 for Sprite_DrawShadow
+  PLA : STA.b $01
+  PLA : STA.b $00
   PLA : STA.b $05
   PLA : STA.b $04
   SEC
@@ -525,15 +898,25 @@ GoronCast_PieceDarmani: ; 8 pieces = 40 B + $80 -> next offset $67 (103)
   db 12,       (-4)&$FF,  14,        $7F, $00
   db $80
 
-GoronCast_PieceSon: ; 3 pieces = 15 B + $80 -> total 119 B
+GoronCast_PieceSon: ; 3 pieces = 15 B + $80 -> next offset $77 (119)
   db 0,        0,         (-6)&$FF,  $49, $02
   db 0,        8,         10,        $69, $00
   db 8,        0,         10,        $6A, $00
   db $80
 
+GoronCast_PieceBoulder: ; 6 pieces = 30 B + $80 -> total 150 B
+  db (-4)&$FF, 4,         (-8)&$FF,  $4B, $02
+  db 12,       (-4)&$FF,  (-8)&$FF,  $4D, $00
+  db 12,       (-4)&$FF,  0,         $5D, $00
+  db (-4)&$FF, 12,        8,         $6B, $00
+  db 4,        4,         8,         $6C, $00
+  db 12,       (-4)&$FF,  8,         $6D, $00
+  db $80
+
 assert GoronCast_PieceMmKalyxo-GoronCast_PieceTable == $1F
 assert GoronCast_PieceDarmani-GoronCast_PieceTable  == $3E
 assert GoronCast_PieceSon-GoronCast_PieceTable      == $67
+assert GoronCast_PieceBoulder-GoronCast_PieceTable  == $77
 
 ; ==============================================================================
 ; 8-Stage NMI Slot 1 Linear 4BPP Uploader (Chained after WaywardNpc_NmiUpload)
@@ -659,13 +1042,34 @@ GoronCast_GfxEnd:
 assert GoronCast_GfxEnd-GoronCast_GfxStart == $0800, "GoronCast GFX must be 2048 bytes (128x32 linear)"
 assert (GoronCast_GfxStart>>16) == ((GoronCast_GfxEnd-1)>>16), "GoronCast DMA source crossed bank"
 
-; Reserved OW Subtype Selector table (9 x 7-byte entries + $FF terminator = 64 B,
-; $FF-filled so unlisted OW actors like Kalyxo RockMeat Guard remain unaffected).
-; Entry format: db area_id, subtype, facing : dw world_x, world_y
+; ==============================================================================
+; Overworld Subtype & Role Selector Table (128 B = up to 15 x 8-byte entries).
+; Format: db area_id, subtype, facing, role_id : dw world_x, world_y
+; Coordinates synced 1:1 with redesigned OW $36/$37/$3E/$3F (origin $0C00,$0C00)
+; and SW $B0/$B1/$B8/$B9 (origin $0000,$0C00) walkable clearings.
+; NOTE: OW $36 Mine Foreman (16,34) = ($0D00,$0E20) is intentionally UNLISTED so
+; he keeps native Subtype 0 ($85 Kalyxo Goron Rock-Meat Keeper) untouched!
+; ==============================================================================
 GoronCast_OwAreaTable:
-  fillbyte $FF : fill 64
+  ; --- OW $36/$37/$3E/$3F: Goron Desert & Amphitheater (5 cast NPCs) ---
+  db $36, !Sub_Goron_MmKalyxo, $00, !GoronRole_DesertGuide  : dw $0CC0, $0CD0 ; (12,13) NW Entry Trail Guide
+  db $36, !Sub_Goron_Elder,    $00, !GoronRole_VillageElder : dw $0CD0, $0E70 ; (13,39) $3E Amphitheater Elder
+  db $36, !Sub_Goron_Son,      $02, !GoronRole_YoungGoron   : dw $0D50, $0ED0 ; (21,45) $3E Young Desert Goron
+  db $36, !Sub_Goron_Boulder,  $00, !GoronRole_BoulderNap   : dw $0EC0, $0D50 ; (44,21) $37 Curled Boulder Mesa
+  db $36, !Sub_Goron_Darmani,  $01, !GoronRole_GaroRumor    : dw $0DA0, $0EC0 ; (26,44) $3E Garo-Rumor Veteran
+
+  ; --- SW $B0/$B1/$B8/$B9: Goron Village, Coast & Shrine of Power (6 cast NPCs) ---
+  db $B0, !Sub_Goron_Elder,    $00, !GoronRole_VillageElder : dw $00B0, $0E40 ; (11,36) $B8 Canyon Town Elder
+  db $B0, !Sub_Goron_Punching, $00, !GoronRole_PunchTrainer : dw $0100, $0E40 ; (16,36) $B8 Punching Trainer (Slot 3 $FA)
+  db $B0, !Sub_Goron_Son,      $01, !GoronRole_YoungGoron   : dw $0080, $0E80 ; ( 8,40) $B8 Young Village Goron
+  db $B0, !Sub_Goron_MmKalyxo, $00, !GoronRole_ScoutShrine  : dw $00B0, $0D20 ; (11,18) $B0 Shrine Connoisseur
+  db $B0, !Sub_Goron_MmKalyxo, $02, !GoronRole_ScoutCliffs  : dw $0290, $0D30 ; (41,19) $B1 Mt. Crenel Cliff Scout
+  db $B0, !Sub_Goron_Boulder,  $00, !GoronRole_BoulderNap   : dw $0260, $0E80 ; (38,40) $B9 Caldera Curled Boulder
+
+  ; Terminator + 4 reserved expansion slots (total exactly 128 B = 88 B + 40 B)
+  fillbyte $FF : fill 40
 GoronCast_OwAreaTableEnd:
-assert GoronCast_OwAreaTableEnd-GoronCast_OwAreaTable == 64
+assert GoronCast_OwAreaTableEnd-GoronCast_OwAreaTable == !GoronCast_OwTableBytes
 
 GoronCast_Bank64End:
 print "GoronCast Bank $64 end PC: ", pc, " (", dec(GoronCast_Bank64End-GoronCast_Bank64Start), " bytes)"

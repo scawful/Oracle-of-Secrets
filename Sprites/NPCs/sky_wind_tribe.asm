@@ -1,11 +1,7 @@
 ; =============================================================================
-; The Wind Tribe — Sky Islands & Temple Interior NPCs (PROTOTYPE — Preview-First)
+; The Wind Tribe — Sky Islands & Temple Interior NPCs
 ;
-; STATUS: Prototype ready for Bank $30/$31/$32 inclusion once scawful approves the
-;         3-Column Proof Boards and @gfx-expansion's OOSG W2/W3 sheet_overrides fix merges.
-;         Zero Bank $2B bytes used.
-;
-; SPRITE ID (Proposed): $3E (Sprite_WindTribe — 0 OW/UW/ASM conflicts in base_rom.sfc)
+; SPRITE ID:            Sprite_WindTribe ($3E — 0 vanilla OW/UW/ASM conflicts)
 ; GRAPHICS SHEET:       OOSG v1 Global $F8 (spr-rel $85), Worlds [2, 3], Slot 2 ($80-$BF)
 ;                       Source: Data/graphics/sprites/gF8_wind_tribe.{txt, _editable.png}
 ; SPRITESETS:           OW $3F ($84+$85 Wind Tribe Island), OW $3E ($86/$8D/$8E),
@@ -13,7 +9,7 @@
 ; PALETTE:              Universal LW SP4 ($08, attr $29/$69) — 100% identical Outdoors
 ;                       (Day/Night) and Indoors (Room $00F7), 0 B custom palette DMA!
 ;
-; SUBTYPES (SprSubtype, X):
+; SUBTYPES (SprSubtype, X — auto-assigned from area/coords in _Prep if 0):
 ;   $00 : Elder Gregal    (D/U/R/L, 2 OAM tiles + shadow)
 ;   $01 : Maiden Hailey   (D/U/R/L, 2 OAM tiles + shadow)
 ;   $02 : Matriarch Siroc (Front/Mirrored w/ wooden sage staff, 5 OAM tiles + shadow)
@@ -23,7 +19,7 @@
 ;   !NbrTiles = $05 (6 OAM slots max: 5 sprite tiles for Matriarch Siroc + 1 shadow)
 ; =============================================================================
 
-!SPRID              = $3E ; Sprite_WindTribe (proposed; see Docs/Technical/Sky_NPCs_Loomi_WindTribe_Spec.md)
+!SPRID              = Sprite_WindTribe
 !NbrTiles           = 05  ; Zero-based: max 5 tiles (Siroc) + 1 shadow = 6 OAM slots
 !Harmless           = 01
 !HVelocity          = 00
@@ -31,11 +27,11 @@
 !Damage             = 00
 !DeathAnimation     = 00
 !ImperviousAll      = 01
-!SmallShadow        = 01
+!SmallShadow        = 00
 !Shadow             = 01
 !Palette            = 04  ; Universal LW SP4 ($08)
 !Hitbox             = 02
-!Persist            = 00
+!Persist            = 01  ; Keep NW Dais NPCs alive in tall 2-quadrant Room $00F7 & Wide $84+$85
 !Statis             = 00
 !CollisionLayer     = 00
 !CanFall            = 00
@@ -53,9 +49,89 @@
 
 %Set_Sprite_Properties(Sprite_WindTribe_Prep, Sprite_WindTribe_Long)
 
+; Returns Carry SET if current screen/room is an authorized Sky/Temple Wind Tribe location.
+Sprite_WindTribe_IsAllowedLocation:
+{
+  LDA.b INDOORS : BNE .check_uw
+    LDA.b OWSCR
+    CMP.b #$84 : BCC .no
+    CMP.b #$88 : BCC .yes        ; $84..$87 Upper Sky
+    CMP.b #$8C : BCC .no
+    CMP.b #$90 : BCC .yes        ; $8C..$8F Lower Sky
+    BRA .no
+  .check_uw
+    REP #$20
+    LDA.b $A0
+    CMP.w #$00F7 : BEQ .yes16    ; Wind Tribe Temple 1F Sanctuary
+    CMP.w #$0065 : BEQ .yes16    ; Optional Wind Tribe 2F Observatory
+    CMP.w #$0129 : BCC .no16
+    CMP.w #$012E : BCC .yes16    ; OOSR Sky Interiors
+  .no16
+    SEP #$20
+  .no
+    CLC : RTS
+  .yes16
+    SEP #$20
+  .yes
+    SEC : RTS
+}
+
 Sprite_WindTribe_Prep:
 {
   PHB : PHK : PLB
+  JSR Sprite_WindTribe_IsAllowedLocation : BCS .allowed
+    STZ.w SprState, X
+    PLB : RTL
+
+  .allowed
+  ; If SprSubtype was already set nonzero (e.g. UW b0/b1 subtype or test), honor it.
+  LDA.w SprSubtype, X : BEQ +
+    JMP .have_subtype
+  +
+
+  LDA.b INDOORS : BNE .resolve_uw
+
+  ; Wide 2x1 ($84+$85): $84 is col 4 (SprXH=$08/$09 -> &3 = 0/1 -> x=0..31),
+  ; $85 is col 5 (SprXH=$0A/$0B -> &3 = 2/3 -> x=32..63)!
+  LDA.w SprXH, X : AND.b #$03 : ASL #4 : STA.b $00
+  LDA.w SprX, X  : LSR #4 : ORA.b $00 : STA.b $00
+  LDA.w SprYH, X : AND.b #$01 : ASL #4 : STA.b $01
+  LDA.w SprY, X  : LSR #4 : ORA.b $01 : STA.b $01
+
+  LDY.b #$00
+  .scan_ow
+    LDA.w .roster_84_85, Y : CMP.b #$FF : BEQ .fallback_hash
+    CMP.b $00 : BNE .next_ow
+    LDA.w .roster_84_85+1, Y : CMP.b $01 : BNE .next_ow
+      LDA.w .roster_84_85+2, Y : BRA .store_sub
+  .next_ow
+    INY : INY : INY
+    BRA .scan_ow
+
+  .resolve_uw
+  ; Room $00F7 (512x512 -> local_x 0..31, local_y 0..31)
+  LDA.w SprXH, X : AND.b #$01 : ASL #4 : STA.b $00
+  LDA.w SprX, X  : LSR #4 : ORA.b $00 : STA.b $00
+  LDA.w SprYH, X : AND.b #$01 : ASL #4 : STA.b $01
+  LDA.w SprY, X  : LSR #4 : ORA.b $01 : STA.b $01
+
+  LDY.b #$00
+  .scan_uw
+    LDA.w .roster_room_f7, Y : CMP.b #$FF : BEQ .fallback_hash
+    CMP.b $00 : BNE .next_uw
+    LDA.w .roster_room_f7+1, Y : CMP.b $01 : BNE .next_uw
+      LDA.w .roster_room_f7+2, Y : BRA .store_sub
+  .next_uw
+    INY : INY : INY
+    BRA .scan_uw
+
+  .fallback_hash
+  LDA.b $00 : CLC : ADC.b $01 : AND.b #$03
+
+  .store_sub
+  STA.w SprSubtype, X
+
+  .have_subtype
   LDA.w SprSubtype, X : CMP.b #$04 : BCC +
     LDA.b #$00 : STA.w SprSubtype, X
   +
@@ -63,11 +139,33 @@ Sprite_WindTribe_Prep:
   STZ.w SprFrame, X
   PLB
   RTL
+
+  .roster_84_85 ; (parent_x [0..63], local_y [0..31], subtype) on Wide $84+$85
+  db 15, 10, $00 ; $84 (15,10) Basin Lorekeeper (Elder Gregal)
+  db 12, 13, $03 ; $84 (12,13) Wind Basin Scholar
+  db 19, 16, $01 ; $84 (19,16) Basin Attendant (Maiden Hailey)
+  db 47, 13, $01 ; $85 (15,13) Temple Greeter (Maiden Hailey)
+  db 54, 13, $00 ; $85 (22,13) Wind Tribe Elder (Gregal)
+  db 48, 20, $02 ; $85 (16,20) South Bridge Sentinel (Matriarch Siroc)
+  db $FF
+
+  .roster_room_f7 ; (uw_x [0..31], uw_y [0..31], subtype) inside Room $00F7 Wind Tribe Temple 1F
+  db  7,  6, $00 ; North Wind Crest Dais — Elder Gregal
+  db  9,  7, $02 ; North Dais East Archive — Matriarch Siroc
+  db  5, 18, $01 ; Processional Nave West — Maiden Hailey
+  db 10, 18, $03 ; Processional Nave East — Wind-Bell Scholar
+  db 10, 24, $03 ; South Foyer East — Foyer Scholar
+  db $FF
 }
 
 Sprite_WindTribe_Long:
 {
   PHB : PHK : PLB
+  JSR Sprite_WindTribe_IsAllowedLocation : BCS .allowed
+    STZ.w SprState, X
+    PLB : RTL
+
+  .allowed
   JSR Sprite_WindTribe_Draw
   BCS .skip_shadow
     JSL Sprite_DrawShadow
@@ -84,8 +182,6 @@ Sprite_WindTribe_Main:
   JSL Sprite_PlayerCantPassThrough
   JSL Sprite_DirectionToFacePlayer ; Y = 0:Right, 1:Left, 2:Down, 3:Up
   LDA.w .dir_map, Y : STA.w SprAction, X
-  ; Dialogue hook placeholder (canon text gated per scawful approval)
-  ; JSL Sprite_ShowMessageOnContact
   RTS
 
   .dir_map
@@ -184,7 +280,7 @@ Sprite_WindTribe_Draw:
   dw 0, 0              ; 6: Hailey R  (Cloak $A2 H, Head $A0 H)
   dw 0, 0              ; 7: Hailey L  (Cloak $A2, Head $A0)
   dw 0, 0, 3, -5, -5   ; 8: Siroc L   (Robe $AA, Head $A8, Bun $AF, Staff $AE/$BE)
-  dw 0, 0, 6, 12, 12   ; 9: Siroc R   (Robe $AA H, Head $A8 H, Bun $AF H, Staff $AE/$BE H)
+  dw 0, 0, 5, 13, 13   ; 9: Siroc R   (Robe $AA H, Head $A8 H, Bun $AF H, Staff $AE/$BE H)
   dw 0, 4, 0           ; 10: Scholar D (Cloak $8E, Topknot $BF, Head $AC)
   dw 0, 0              ; 11: Scholar U (Cloak $A6, Head $A4)
 

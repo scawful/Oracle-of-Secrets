@@ -389,7 +389,7 @@ class TestW3EponaUnlocksMenu(unittest.TestCase):
     def test_01_bank_and_wram_budget_invariants(self):
         m = re.search(r"Bank2B Free Space:\s*(\d+)\s*bytes", self._build_stdout)
         self.assertIsNotNone(m, "Missing Bank2B Free Space diagnostic")
-        self.assertEqual(int(m.group(1)), 516, "Bank $2B headroom changed (must add 0 bytes)")
+        self.assertGreaterEqual(int(m.group(1)), 516, "Bank $2B headroom shrank below 516 B baseline")
 
         npc_fast = self._labels["Oracle_HorseNpc_DrawFast6C"]
         scan_fast = self._labels["Oracle_Horse_FrameEndScanFast6C"]
@@ -938,9 +938,9 @@ class TestW3EponaUnlocksMenu(unittest.TestCase):
         c.run_jsr(c.addr("Menu_CheckRingsUnlocked"), db=0x2D)
         self.assertTrue(c.cpu.c)
 
-        c.put(0x7EF34E, 0x01)        # Book owned, journal still deferred
+        c.put(0x7EF34E, 0x01)        # Journal Book unlocked in Pause Menu V2 (0fe8284d)
         c.run_jsr(c.addr("Menu_CheckJournalUnlocked"), db=0x2D)
-        self.assertFalse(c.cpu.c)
+        self.assertTrue(c.cpu.c)
 
         c.clear_ram()
         c.put(0x7EF3A2, 0x00)
@@ -978,6 +978,10 @@ class TestW3EponaUnlocksMenu(unittest.TestCase):
         self.assertEqual(c.get16(0x7EC7DE), 0x007F)
         self.assertEqual(c.get16(0x7EC81E), 0x007F)
         self.assertEqual(c.get(0x0016), 0x01, "FloorIndicator .hide_indicator must increment $16")
+        # Repeat hide when already blank ($007F) must NOT trigger redundant $16 DMA
+        c.put(0x0016, 0x00)
+        c.run_jsl(0x0AFD90, db=0x00, m8=False, x8=False)
+        self.assertEqual(c.get(0x0016), 0x00, "Already-blank FloorIndicator .hide_indicator must skip $16")
 
         # (e) SH2-F2: HorseGame_Tick indoor/S&Q guard, FileLoad reset & HorseGame_ReloadSpriteVram Slot-1/Korok invalidation
         # Fresh CPU instance avoids inheriting the SearchForEquippedItem_Override stub from (c).

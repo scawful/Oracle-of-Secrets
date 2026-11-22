@@ -98,6 +98,7 @@ CANONICAL_ASM_OWNED_SPANS: tuple[tuple[int, int, str, str], ...] = (
     (0x2EFC00, 0x2EFD80, "Core/gfx_sheet_table.asm", "Bank $5D OOSG v1 per-world $DF-$FE window tables ($5DFC00-$5DFD7F)"),
     (0x310000, 0x318000, "Masks/all_masks.asm", "Bank $62 Shrine of Origins ($628000-$62BFFF) & ship_c3_somaria_chest ($62C000+)"),
     (0x318000, 0x320000, "Dungeons/Data/kits/kits.asm", "Bank $63 WallSel kit streams ($638000-$63BFFF) & wall_profiles.asm ($63C000-$63EFFF)"),
+    (0x368000, 0x36CB00, "Overworld/colorsub_lut.asm", "Bank $6D ColorSub Split-Channel (BG10+R5) LUT ($ED8000-$EDCAFF; $6DCB00-$6DFFFF, $6E-$7D, $69C000-$69FFFF, $6CC000-$6CFFFF reclaimed free)"),
 )
 
 ASM_SCAN_DIRS = (

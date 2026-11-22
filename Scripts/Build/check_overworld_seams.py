@@ -8,7 +8,7 @@ page_tile16, and OverworldTileTypes decoding.
 Checks:
   1. Horizontal & Vertical Seam Continuity across adjacent overworld maps
      (ignoring internal seams within the same Large/Wide/Tall parent area and
-     respecting Overworld/lyra_edge_guard.asm on Special Overworld $80-$BF,
+     respecting Overworld/special_overworld/edge_guard.asm on Special Overworld $80-$BF,
      while auditing bidirectional LW Col 7 <-> SW Col 0 cross-world seams):
        - walkable_into_solid : walkable land abutting solid cliff/wall/pit
        - open_sea_cutoff     : deep water abutting dry walkable land
@@ -118,7 +118,7 @@ WALKABLE_TT = frozenset({
 })
 PIT_TT = frozenset({0x20})
 
-# LyraEdgeGuard bitmasks (Overworld/lyra_edge_guard.asm)
+# SpecialOverworldEdgeGuard / LyraEdgeGuard bitmasks (Overworld/special_overworld/edge_guard.asm)
 EG_NONE = 0x00
 EG_R = 0x01
 EG_L = 0x02
@@ -126,12 +126,12 @@ EG_D = 0x04
 EG_U = 0x08
 EG_ALL = 0x0F
 
-# Fallback permissions matching Overworld/lyra_edge_guard.asm if source file is unavailable
+# Fallback permissions matching Overworld/special_overworld/edge_guard.asm if source file is unavailable
 DEFAULT_LYRA_EDGE_PERMS: tuple[int, ...] = (
     # Row 0 ($80-$87)
-    0x00, EG_R | EG_D, EG_R | EG_L | EG_D, EG_L | EG_D, 0x00, 0x00, 0x00, EG_D,
+    0x00, EG_R | EG_D, EG_R | EG_L | EG_D, EG_L | EG_D, EG_R, EG_L | EG_R | EG_D, EG_L | EG_D, EG_D,
     # Row 1 ($88-$8F)
-    0x00, EG_R | EG_U, EG_ALL, EG_L | EG_U, EG_R, EG_R | EG_L, EG_R | EG_L, EG_L | EG_U,
+    0x00, EG_R | EG_U, EG_ALL, EG_L | EG_U, EG_R, EG_R | EG_L | EG_U, EG_R | EG_L | EG_U, EG_L | EG_U,
     # Row 2 ($90-$97)
     EG_D, EG_D, EG_U, 0x00, 0x00, 0x00, 0x00, 0x00,
     # Row 3 ($98-$9F)
@@ -166,8 +166,10 @@ def classify_tiletype(tt: int) -> str:
 
 
 def load_lyra_edge_permissions(root: Path = ROOT) -> tuple[int, ...]:
-    """Parse Special Overworld ($80-$BF) edge transition masks from Overworld/lyra_edge_guard.asm."""
-    asm_path = root / "Overworld" / "lyra_edge_guard.asm"
+    """Parse Special Overworld ($80-$BF) edge transition masks from Overworld/special_overworld/edge_guard.asm."""
+    asm_path = root / "Overworld" / "special_overworld" / "edge_guard.asm"
+    if not asm_path.is_file():
+        asm_path = root / "Overworld" / "lyra_edge_guard.asm"
     if not asm_path.is_file():
         return DEFAULT_LYRA_EDGE_PERMS
     symbols = {

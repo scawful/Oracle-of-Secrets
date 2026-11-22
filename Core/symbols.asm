@@ -179,9 +179,11 @@ HudChrCache         = HudCarrotBufferEnd     ; $7EC87A: bits0-1 Sun(1)/Moon(2), 
 HudChrContext       = HudChrCache+1          ; $7EC87B: cached $10 module for CHR invalidation
 HudChrCacheEnd      = HudChrCache+2          ; $7EC87C
 !TRADING_QUEST_CHR_CACHE_DEFINED = 1
-TradingQuestChrCache = HudChrCacheEnd        ; $7EC87C: cached step ($02..$0A) for VRAM $7A28/$7A40
+TradingQuestChrCache = HudChrCacheEnd        ; $7EC87C: cached step ($01..$0A) for menu VRAM $7820/$78A0
+HudTradeChrCache     = TradingQuestChrCache+1 ; $7EC87D: cached step ($01..$0A) for gameplay HUD VRAM $7820/$78A0
+JournalIconChrCache  = HudTradeChrCache+1    ; $7EC87E: 1 when Journal Book CHR ($121/$122/$13B/$13C) resident in menu
 assert HudCarrotTopBuffer == $7EC866 && HudCarrotBotBuffer == $7EC870
-assert TradingQuestChrCache+1 <= $7EC880
+assert JournalIconChrCache+1 <= $7EC880
 
 !HUD_DIRTY_WRAM_DEFINED = 1
 HudBufferDirty      = $7EC9D7                ; non-zero when tilemap buffer $7EC700 needs $16 upload (after HudCache_CodexFoll)
@@ -191,7 +193,20 @@ HudNmiLastHide      = $7EC9DA                ; cached $7EC73A hide-HUD flag
 !TIMESTATE_MAP_SAVED_WRAM = 1
 TimeState_MapSavedHours   = $7EC9DB          ; saved TimeState.Hours across Dungeon Map overlay (SH2-F8)
 TimeState_MapSavedMinutes = $7EC9DC          ; saved TimeState.Minutes across Dungeon Map overlay (SH2-F8)
-assert TimeState_MapSavedMinutes+1 <= $7EC9E0 ; must stay strictly below BombchuPackPending ($7EC9E0)
+; Ocarina audio cooldown & BGM-ducking guard (Items/ocarina_songs_engine.asm).
+; Volatile WRAM in vanilla-free UNUSED_7EC900 gap directly after TimeState_MapSavedMinutes.
+; Ticked per frame in LinkMain_FrameHook; cleared on transitions, file load, and Soaring cancel.
+!OCARINA_COOLDOWN_WRAM_DEFINED = 1
+Ocarina_Cooldown   = $7EC9DD                 ; frames remaining before next Ocarina cast (0 = ready)
+Ocarina_BgmDucked  = $7EC9DE                 ; bit 0 set while Ocarina song holds BGM duck ($F2 pending $F3)
+Ocarina_ActiveSong = $7EC9DF                 ; song ID 1..6 currently in cooldown window (0 = idle)
+assert Ocarina_ActiveSong+1 <= $7EC9E0       ; must stay strictly below BombchuPackPending ($7EC9E0)
+
+!JOURNAL_SUBMENU_WRAM_DEFINED = 1
+Journal_Tab               = $7EC9E1          ; active full-screen Journal tab (0=STORY, 1=QUESTS, 2=TRADE; clear of $7EC9DD-$7EC9DF Ocarina & $7EC9E0 Bombchu)
+Journal_Cursor            = $7EC9E2          ; highlighted entry index within active Journal tab
+Journal_Scroll            = $7EC9E3          ; top visible row index within active Journal tab
+assert Journal_Scroll+1 <= $7ECA00           ; strictly inside $7EC9E1..$7EC9FF before DungeonWeb_BurnedMask ($7ECA00)
 
 ; Burnable doorway webs (Sprites/Objects/dungeon_web.asm). 16-bit per-room
 ; mask across all 320 underworld rooms ($000-$13F) in vanilla-free UNUSED_7EC900
@@ -1308,8 +1323,23 @@ Wolfos_LastInd           = $7F5F24 ; Cached $1B indoor flag for Wolfos art resid
 D8Boss_NmiState          = $7F5F25 ; $00=idle, $80..$93=Stage3(20x256B), $01=Stage3 done, $C0..$C8=Death(9 stages), $02=Death done
 Goldstar_NmiPending      = $7F5F26 ; $00=idle, $01=queue 64B directional handle/link DMA ($41E0/$40E0)
 Goldstar_HandleSrc       = $7F5F27 ; 2B ($7F5F27..$7F5F28): 16-bit ROM offset (GFX_D6A0/C0)
-MidframeGuards_WramEnd   = $7F5F29
+Slingshot_NmiPending     = $7F5F29 ; $00=idle, $01=upload pebble+drop DMA, $02=restore bow+arrow DMA
+Slingshot_VramTier       = $7F5F2A ; $00=dirty/uninit, $01=Slingshot VRAM+$7E9800, $02=Full Bow
+Slingshot_PrevBowTmp     = $7F5F2B ; Pre-receipt $7EF340 scratch across AncillaAdd_ItemReceipt
+Slingshot_PebbleTimers   = $7F5F2C ; 10B ($7F5F2C..$7F5F35): per-ancilla pebble range countdown
+MidframeGuards_WramEnd   = $7F5F36
 assert MidframeGuards_WramEnd <= $7F5F42, "Midframe NMI WRAM exceeded $7F5F22..$7F5F41"
+
+; Desert Garo NPC ($57 OW $36) VRAM streamer & duel visual state ($7F5F7C..$7F5F81,
+; inside the post-Beta-1 block $7F5F62..$7F5F81 cleared by CrescentThieves_OnFileLoad).
+!GARO_VRAM_WRAM_DEFINED = 1
+Garo_VramState          = $7F5F7C ; 0=idle, $80..$83=4x256B NMI stages -> $5200-$53FF, $01=live
+Garo_LastArea           = $7F5F7D ; cached $8A OW area matching VRAM $5200-$53FF upload
+Garo_LastInd            = $7F5F7E ; cached $1B indoor/outdoor flag
+GaroDuel_AnimTick       = $7F5F7F ; per-frame animation tick (stride / flame / crouch)
+GaroDuel_SubPhase       = $7F5F80 ; duel sub-phase: 0=stalk, 1=telegraph, 2=lunge, 3=recover
+GaroDuel_Facing         = $7F5F81 ; 0=Down, 1=Up, 2=Left, 3=Right
+assert GaroDuel_Facing < $7F5F82, "Garo WRAM overlapped MinecartTrack_Magic ($7F5F82)"
 
 ; Resizable straight minecart track objects 0x57-0x5A (Dungeons/Objects/minecart_track_objects.asm).
 ; Bounded inside @dungeon-tooling's UNUSED_7F5F02 slice ($7F5F82..$7F5FA1, Core/ram.asm:6119).

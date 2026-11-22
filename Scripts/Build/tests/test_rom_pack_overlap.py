@@ -252,6 +252,16 @@ class RomPackOverlapTest(unittest.TestCase):
         self.assertEqual(crpo.main(["--root", str(REPO_ROOT), "--check-snes", "$5DE000..$5DFC00"]), 0)
         self.assertEqual(crpo.main(["--root", str(REPO_ROOT), "--check-snes", "$DDC000..$DDDFFF"]), 0)
 
+    def test_colorsub_split_lut_guards_bank6d_low_and_frees_reclaimed_banks(self) -> None:
+        # Bank $6D:$8000-$CAFF (PC 0x368000..0x36CB00) hosts the 19,008 B Split-Channel LUT.
+        self.assertEqual(crpo.main(["--root", str(REPO_ROOT), "--check-snes", "$ED8000..$EDCA40"]), 1)
+        self.assertEqual(crpo.main(["--root", str(REPO_ROOT), "--check-range", "0x368000..0x36CB00"]), 1)
+        # Reclaimed regions ($6D:CB00..FFFF, $6E..$7D, $69:C000..FFFF, $6C:C000..FFFF) are ASM-free!
+        self.assertEqual(crpo.main(["--root", str(REPO_ROOT), "--check-snes", "$EDCB00..$EDFFFF"]), 0)
+        self.assertEqual(crpo.main(["--root", str(REPO_ROOT), "--check-range", "0x370000..0x3F0000"]), 0)
+        self.assertEqual(crpo.main(["--root", str(REPO_ROOT), "--check-snes", "$69C000..$69FFFF"]), 0)
+        self.assertEqual(crpo.main(["--root", str(REPO_ROOT), "--check-snes", "$6CC000..$6CFFFF"]), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

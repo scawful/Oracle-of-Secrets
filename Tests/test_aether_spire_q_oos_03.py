@@ -18,6 +18,8 @@ SKY_DATA = (ROOT / "Dungeons/sky_room_sky_data.asm").read_text(encoding="utf-8")
 ABYSS_ASM = (ROOT / "Dungeons/abyss_gbc_interiors.asm").read_text(encoding="utf-8")
 
 D8_ROOMS = {0x90, 0x91, 0x92, 0x93, 0x94, 0x95, 0x96, 0xA0, 0xA6, 0xA7, 0xB0}
+WIND_TRIBE_TEMPLE_ROOMS = {0xF7}
+SANDSTONE_ROOMS = D8_ROOMS | WIND_TRIBE_TEMPLE_ROOMS
 PROTECTED_NON_D8 = {0x8C, 0x9C, 0xCA, 0x69, 0x77, 0x78, 0x79, 0x87, 0x88, 0x89, 0x73, 0x74, 0x75, 0x76}
 SLOT4_USED_0E_LOCALS = {0x08, 0x0C, 0x18, 0x20, 0x21, 0x26, 0x27, 0x28, 0x2C, 0x30, 0x31, 0x38, 0x3C}
 SLOT4_CLOUD_LOCALS = (
@@ -115,7 +117,7 @@ class AetherSpireWallProfileIsolationTests(unittest.TestCase):
             if g.get("profile") == "d8_aether_sandstone"
             for r in g.get("rooms", [])
         }
-        self.assertEqual(rooms, D8_ROOMS)
+        self.assertEqual(rooms, SANDSTONE_ROOMS)
         self.assertEqual(rooms & PROTECTED_NON_D8, set())
 
     def test_kit_uses_oosg_world3_ec_and_sync_style_86(self):

@@ -29,7 +29,9 @@
         }
       },
       "rooms": ["0x00C", "0x01C", "0x04C", "0x05C", "0x06B", "0x06D", "0x04D", "0x05D", "0x06C"],
-      "more_rooms": ["0x07B", "0x07C", "0x07D", "0x08B", "0x08D", "0x09B", "0x09D"]
+      "more_rooms": ["0x07B", "0x07C", "0x07D", "0x08D"],
+      "row_pal": {"7": 7},
+      "accent": {"3": 6}
     },
     {
       "name": "fire",
@@ -49,7 +51,9 @@
           ]
         }
       },
-      "rooms": ["0x02D", "0x03D"]
+      "rooms": ["0x02D", "0x03D"],
+      "row_pal": {"2": 3, "3": 4, "4": 4, "5": 4, "6": 4, "7": 7},
+      "accent": {"3": 7}
     },
     {
       "name": "rites",
@@ -65,7 +69,9 @@
         }
       },
       "rooms": ["0x00D", "0x01D"],
-      "row_pal": {"2": 3, "3": 4, "4": 4, "5": 4, "6": 4, "7": 3}
+      "row_pal": {"2": 3, "3": 4, "4": 4, "5": 4, "6": 4, "7": 3},
+      "extra_pal": {"8": [[31, 31, 17], [31, 18, 2], [20, 5, 0], [0, 0, 0]]},
+      "accent": {"3": 8}
     },
     {
       "name": "kydreeok",
@@ -151,7 +157,8 @@
       },
       "rooms": ["0x005"],
       "more_rooms": ["0x116"],
-      "accent": {"6": 6},
+      "row_pal": {"7": 6},
+      "accent": {"3": 5, "6": 6},
       "accent_floors": {
         "0x0C5": {
           "meta": "0xA2",
@@ -174,6 +181,8 @@
         }
       },
       "row_pal": {"2": 3, "3": 3, "4": 3, "5": 4, "6": 4, "7": 3},
+      "extra_pal": {"8": [[31, 31, 17], [31, 18, 2], [20, 5, 0], [0, 0, 0]]},
+      "accent": {"3": 8, "6": 8},
       "rooms": ["0x00F", "0x100"],
       "more_rooms": ["0x0F4", "0x0F5", "0x102", "0x107", "0x110", "0x11C", "0x122"]
     },
@@ -211,7 +220,8 @@
         }
       },
       "rooms": ["0x004", "0x013", "0x014", "0x015", "0x023", "0x024"],
-      "row_pal": {"2": 3, "3": 4, "4": 4, "5": 4, "6": 4, "7": 3}
+      "row_pal": {"2": 3, "3": 4, "4": 4, "5": 4, "6": 4, "7": 3},
+      "accent": {"3": 3, "6": 3}
     },
     {
       "name": "cave",
@@ -233,7 +243,28 @@
         "0x0D0", "0x0D1", "0x0D2", "0x0F6", "0x10E", "0x112",
         "0x114", "0x117", "0x11E", "0x123", "0x124", "0x125"
       ],
-      "row_pal": {"2": 3, "3": 4, "4": 4, "5": 4, "6": 4, "7": 5}
+      "row_pal": {"2": 3, "3": 4, "4": 4, "5": 4, "6": 4, "7": 5},
+      "accent": {"3": 3}
+    },
+    {
+      "name": "frost",
+      "notes": "Fortress of Secrets Frost Wing ($8C/$9C b10 + $8B/$9B/$9D b14; Seasons Sword & Shield Maze Ice tileset $41 + slope45 diagonals).",
+      "donor": {
+        "disasm": {
+          "game": "seasons",
+          "layout": "2a",
+          "palette_label": "paletteData5610",
+          "gfx": [
+            {"file": "gfx_tileset_dungeon_standard_1", "addr": "0x8800"},
+            {"file": "gfx_tileset_dungeon_standard_2", "addr": "0x9000"},
+            {"file": "gfx_tileset_sword_and_shield_maze_ice", "addr": "0x9400"}
+          ]
+        }
+      },
+      "rooms": ["0x08C", "0x09C"],
+      "more_rooms": ["0x08B", "0x09B", "0x09D"],
+      "row_pal": {"2": 3, "3": 3, "4": 4, "5": 4, "6": 6, "7": 3},
+      "accent": {"3": 5}
     }
   ]
 }

@@ -118,6 +118,7 @@ PROBES: dict[str, Probe] = {
         _IN_OUT, applied_check=False, refusal_exceptions=("RuntimeError",)
     ),
     "apply_post_b1_missing_items": Probe(_STAGE_NAMED),
+    "apply_slingshot_bow_chests": Probe(_STAGE_NAMED),
     "apply_snowpeak_glacier": Probe(
         ("--source", "{rom}", "--work-dir", "{stage}"),
         output="{stage}/snowpeak-glacier-proposal.sfc",
@@ -140,6 +141,18 @@ PROBES: dict[str, Probe] = {
         ("--rom", "{rom}", "--write", "--z3ed", "{z3ed}"), output="{rom}", needs=("z3ed",)
     ),
     "stage_audit_p1_sprite_placements": Probe(_STAGE_NAMED),
+    "stage_d8_aether_spire_complete": Probe(
+        ("--rom", "{rom}", "--mode", "apply", "--z3ed", "{z3ed}"),
+        output="{rom}",
+        needs=("z3ed",),
+        applied_check=False,
+        refusal_exceptions=("RuntimeError",),
+    ),
+    "stage_deku_hover_spots_20261122": Probe(
+        ("--rom", "{rom}", "--out", "{out}", "--mode", "live", "--apply", "--z3ed", "{z3ed}"),
+        needs=("z3ed",),
+        refusal_exceptions=("RuntimeError",),
+    ),
     "stage_expanded_rooms_and_ent85": Probe(("--rom", "{rom}", "--output", "{out}", "--apply")),
     "stage_gfx_sheet_reclaim": Probe(("--rom", "{rom}", "--output", "{out}", "--apply")),
     "stage_glacia_ce_magic_pot": Probe(
@@ -148,7 +161,20 @@ PROBES: dict[str, Probe] = {
     "stage_glacia_ice_chutes": Probe(
         _MANIFEST, output="{stage}/glacia-ice-chutes.sfc", needs=("manifest", "z3ed")
     ),
+    "stage_goron_npcs_20261122": Probe(
+        ("--rom", "{rom}", "--out-rom", "{out}", "--z3ed", "{z3ed}"),
+        needs=("z3ed",),
+        applied_check=False,
+        refusal_exceptions=("RuntimeError",),
+    ),
     "stage_intro_docks_fixes": Probe(_STAGE_NAMED),
+    "stage_korok_cove_and_zora_watershed": Probe(
+        ("--rom", "{rom}", "--mode", "apply", "--z3ed", "{z3ed}"),
+        output="{rom}",
+        needs=("z3ed",),
+        applied_check=False,
+        refusal_exceptions=("RuntimeError",),
+    ),
     "stage_ow11_bridge_statue": Probe(
         _STAGE + ("--z3ed", "{z3ed}"),
         output="{stage}/ow11_bridge_statue_staged.sfc",
@@ -156,6 +182,13 @@ PROBES: dict[str, Probe] = {
     ),
     "stage_ow51_ordinary_crossing": Probe(_STAGE_NAMED, needs=("z3ed",), applied_check=False),
     "stage_post_b1_night_vram_and_pits": Probe(_STAGE_NAMED),
+    "stage_ranch_npcs": Probe(
+        ("--source-rom", "{rom}", "--stage-dir", "{stage}", "--apply", "--z3ed", "{z3ed}"),
+        output="{stage}/staged_ranch_npcs.sfc",
+        needs=("z3ed",),
+        applied_check=False,
+        refusal_exceptions=("RuntimeError",),
+    ),
     "stage_rm011a_church_palette_20261122": Probe(("--rom", "{rom}", "--output", "{out}", "--apply")),
     "stage_ship_c3_somaria_deck": Probe(
         _MANIFEST, output="{stage}/ship-c3-somaria-deck.sfc", needs=("manifest", "z3ed")
@@ -167,6 +200,16 @@ PROBES: dict[str, Probe] = {
         _STAGE, output="{stage}/shrine-origins-two-room.sfc", applied_check=False
     ),
     "stage_sky_islands_overworld": Probe(_IN_OUT + ("--mode", "apply"), applied_check=False),
+    "stage_sky_npc_placements": Probe(
+        _IN_OUT + ("--mode", "apply"), applied_check=False, refusal_exceptions=("RuntimeError",)
+    ),
+    "stage_wind_tribe_temple_room": Probe(
+        ("--rom", "{rom}", "--mode", "apply", "--z3ed", "{z3ed}"),
+        output="{rom}",
+        needs=("z3ed",),
+        applied_check=False,
+        refusal_exceptions=("RuntimeError",),
+    ),
     "stage_zora_37_26": Probe(
         _STAGE + ("--z3ed", "{z3ed}"), output="{stage}/zora-37-26.sfc", needs=("z3ed",)
     ),

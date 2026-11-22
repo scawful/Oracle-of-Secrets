@@ -8,11 +8,11 @@
 
 | Metric | Count |
 |---|---:|
-| Tracked Custom / Hooked Sprite IDs | 63 |
-| Total Tracked Sprite + Subtype / World Entries | 170 |
-| Multi-Variant / Multi-World / Parameterized IDs | 39 |
+| Tracked Custom / Hooked Sprite IDs | 65 |
+| Total Tracked Sprite + Subtype / World Entries | 194 |
+| Multi-Variant / Multi-World / Parameterized IDs | 41 |
 | Parameterized Encounter-Index Sprites (`subtype=*`) | 3 |
-| Named ASM Subtype Constants (`!Sub_*`) | 123 |
+| Named ASM Subtype Constants (`!Sub_*`) | 146 |
 
 ## Multi-Variant & Subtype Families (Quick Lookup)
 
@@ -30,16 +30,18 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$25` (37) | Village Dog (Stray) / Eon Dog (Abyss) / Village Dog (Richard's Dog) | `subtype`, `world` | `$00` Village Dog (Stray) [LW] (`!Sub_VillageDog_Stray`)<br>`$00` Eon Dog (Abyss) [Eon] (`!Sub_VillageDog_Stray`)<br>`$01` Village Dog (Richard's Dog) [LW] (`!Sub_VillageDog_Richard`) |
 | `$2C` (44) | Goriya (Auto Palette) / Goriya Boomerang (Projectile) / Goriya (Red) (+4 more) | `subtype` | `$00` Goriya (Auto Palette) (`!Sub_Goriya_Auto`)<br>`$01` Goriya Boomerang (Projectile) (`!Sub_Goriya_Boomerang`)<br>`$02` Goriya (Red) (`!Sub_Goriya_Red`)<br>`$03` Goriya (Blue / Teal) (`!Sub_Goriya_Blue`)<br>`$04` Goriya (Green) (`!Sub_Goriya_Green`)<br>`$05` Goriya (Sand) (`!Sub_Goriya_Sand`)<br>`$06` Goriya (Gold) (`!Sub_Goriya_Gold`) |
 | `$2D` (45) | Horse NPC (Epona) / Fishing Rod Floater | `world`, `spr_misc_a`, `room_or_area` | `$00` Horse NPC (Epona) [LW / OW $00 / Parked]<br>`$00` Fishing Rod Floater [Runtime (SprMiscA=$F1)] |
+| `$2F` (47) | Loomi Villager (Sky-Blue) / Loomi Villager (Dawn-Pink) / Loomi Villager (Sun-Gold) (+6 more) | `subtype`, `room_or_area` | `$00` Loomi Villager (Sky-Blue) [Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D] (`!Sub_Loomi_Blue`)<br>`$01` Loomi Villager (Dawn-Pink) [Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D] (`!Sub_Loomi_Pink`)<br>`$02` Loomi Villager (Sun-Gold) [Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D] (`!Sub_Loomi_Gold`)<br>`$03` Loomi Villager (Meadow-Green) [Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D] (`!Sub_Loomi_Green`)<br>`$04` Loomi Cloud-Rider (Sky-Blue) [Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D] (`!Sub_Loomi_LakituBlue`)<br>`$05` Loomi Cloud-Rider (Dawn-Pink) [Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D] (`!Sub_Loomi_LakituPink`)<br>`$06` Loomi Cloud-Rider (Sun-Gold) [Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D] (`!Sub_Loomi_LakituGold`)<br>`$07` Loomi Elder Gentari [Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D] (`!Sub_Loomi_Elder`)<br>`$08` Loomi Feather-Carrier [Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D] (`!Sub_Loomi_Feather`) |
 | `$30` (48) | Horse & Lon Lon Milk Cart / Malon (Wayward Milk Stand) / Pack Peddler (Curio Merchant) (+7 more) | `subtype`, `world`, `room_or_area` | `$00` Horse & Lon Lon Milk Cart [LW / OW $00/$11/$23] (`!Sub_Wayward_MilkCart`)<br>`$01` Malon (Wayward Milk Stand) [LW / OW $11/$23] (`!Sub_Wayward_MalonMarket`)<br>`$02` Pack Peddler (Curio Merchant) [LW / OW $0A/$12/$23] (`!Sub_Wayward_PackPeddler`)<br>`$03` Postman (Express Courier) [LW / OW $11/$1A/$23] (`!Sub_Wayward_Postman`)<br>`$04` Master Carpenter (Bridge Builder) [LW / OW $12/$2A/$23] (`!Sub_Wayward_Carpenter`)<br>`$06` Anju (Cucco Keeper) [LW / OW $23] (`!Sub_Wayward_Anju`)<br>`$0B` Sweet Granny (Village Elder) [LW / OW $23] (`!Sub_Wayward_SweetGranny`)<br>`$0F` Wise Staff Elder [Any / Room $119] (`!Sub_Wayward_WiseElder`)<br>`$10` Talon (MC Ranch Owner) [LW / OW $00/$23] (`!Sub_Wayward_Talon`)<br>`$11` MC Elder (Village Elder) [LW / OW $23] (`!Sub_Wayward_McElder`) |
 | `$34` (52) | River Zora (6 variants: Coral-Teal Walk / Coral-Teal Swim / Swamp Jade Walk / ...) | `subtype` | `$00` River Zora (Coral-Teal Walk) (`!Sub_RiverZora_Walk`)<br>`$01` River Zora (Coral-Teal Swim) (`!Sub_RiverZora_Swim`)<br>`$02` River Zora (Swamp Jade Walk) (`!Sub_RiverZora_JadeWalk`)<br>`$03` River Zora (Swamp Jade Swim) (`!Sub_RiverZora_JadeSwim`)<br>`$04` River Zora (Cobalt Walk) (`!Sub_RiverZora_CobaltWalk`)<br>`$05` River Zora (Cobalt Swim) (`!Sub_RiverZora_CobaltSwim`) |
+| `$3E` (62) | Wind Tribe Elder Gregal / Wind Tribe Maiden Hailey / Wind Tribe Matriarch Siroc / Wind Tribe Sky Scholar | `subtype`, `room_or_area` | `$00` Wind Tribe Elder Gregal [Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D] (`!Sub_WindTribe_Gregal`)<br>`$01` Wind Tribe Maiden Hailey [Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D] (`!Sub_WindTribe_Hailey`)<br>`$02` Wind Tribe Matriarch Siroc [Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D] (`!Sub_WindTribe_Siroc`)<br>`$03` Wind Tribe Sky Scholar [Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D] (`!Sub_WindTribe_Scholar`) |
 | `$46` (70) | Ganon Ball (Energy Volley / Fire Bat) | `subtype`, `room_or_area` | `$00` Ganon Ball (Energy Volley) [UW / Room $0000] (`!Sub_GanonBall_Orb`)<br>`$01` Ganon Ball (Fire Bat) [UW / Room $0000] (`!Sub_GanonBall_Bat`) |
-| `$52` (82) | Collectible (Pineapple & Seashell / Meadow Blade / Rock Meat) | `world`, `room_or_area` | `$00` Collectible (Pineapple & Seashell)<br>`$00` Collectible (Meadow Blade) [Eon / OW $58]<br>`$00` Collectible (Rock Meat) [OW $5E/$B0-$B1/$B8-$B9] |
+| `$52` (82) | Collectible (Pineapple & Seashell / Meadow Blade / Rock Meat / Early Gust Jar) | `world`, `room_or_area` | `$00` Collectible (Pineapple & Seashell)<br>`$00` Collectible (Meadow Blade) [Eon / OW $58]<br>`$00` Collectible (Rock Meat) [OW $5E/$B0-$B1/$B8-$B9]<br>`$00` Collectible (Early Gust Jar) [SW $A4] |
 | `$73` (115) | Farore (Oracle of Secrets) / Hyrule Dream Actors (By Room) / Dream Actor (Wisdom Captain) (+6 more) | `subtype`, `world`, `room_or_area` | `$00` Farore (Oracle of Secrets) [LW / Overworld] (`!Sub_Farore_Default`)<br>`$00` Hyrule Dream Actors (By Room) [Indoors]<br>`$D1` Dream Actor (Wisdom Captain) [UW / Room $0051] (`!Sub_Farore_DreamWisdomCaptain`)<br>`$D2` Dream Actor (Wisdom Farore Director) [UW / Room $0051] (`!Sub_Farore_DreamWisdomFarore`)<br>`$D3` Dream Actor (Power King) [UW / Room $0000] (`!Sub_Farore_DreamPowerKing`)<br>`$D4` Dream Actor (Power Farore Director) [UW / Rooms $0000/$0051] (`!Sub_Farore_DreamPowerFarore`)<br>`$D5` Dream Actor (Wisdom Fall Soldier 0-2) [UW / Room $0051] (`!Sub_Farore_DreamWisdomMan0`)<br>`$D8` Dream Actor (Kydrog Silhouette) [UW / Room $0051] (`!Sub_Farore_DreamWisdomSilhouette`)<br>`$D8` Farore (D8 Companion) [UW / D8 Rooms $0090-$00A6] (`!Sub_Farore_D8Companion`) |
 | `$77` (119) | Deku Flower / Beach Whirlpool (OW $3D) | `world`, `room_or_area` | `$00` Deku Flower<br>`$00` Beach Whirlpool (OW $3D) [LW / OW $3D] |
 | `$7B` (123) | Kydrog (Cutscene NPC) / Kydrog Glade Ambush Stalfos / Kydrog Glade Patrol Stalfos | `subtype`, `world`, `room_or_area` | `$00` Kydrog (Cutscene NPC) (`!Sub_KydrogNPC_Default`)<br>`$01` Kydrog Glade Ambush Stalfos [SpecialOW / OW $80] (`!Sub_KydrogNPC_GladeStalfos`)<br>`$02` Kydrog Glade Patrol Stalfos [SpecialOW / OW $80] (`!Sub_KydrogNPC_GladePatrol`) |
 | `$86` (134) | Deku Baba (Kalyxo Bush) / Deku Stick Drop | `subtype` | `$00` Deku Baba (Kalyxo Bush) (`!Sub_DekuBaba_Enemy`)<br>`$01` Deku Stick Drop (`!Sub_DekuBaba_StickDrop`) |
 | `$9C` (156) | Pig Moblin (Green Fortress Guard / Blue Elite Captain) | `subtype` | `$00` Pig Moblin (Green Fortress Guard) (`!Sub_PigMoblin_Green`)<br>`$01` Pig Moblin (Blue Elite Captain) (`!Sub_PigMoblin_Blue`) |
-| `$A0` (160) | Deku Scrub (Withering) / Deku Butler / Deku Princess / Deku King (MM Royal) | `subtype` | `$00` Deku Scrub (Withering) (`!Sub_DekuScrub_Withering`)<br>`$01` Deku Butler (`!Sub_DekuScrub_Butler`)<br>`$02` Deku Princess (`!Sub_DekuScrub_Princess`)<br>`$03` Deku King (MM Royal) (`!Sub_DekuScrub_King`) |
+| `$A0` (160) | Deku Scrub (Withering) / Deku Butler / Deku Princess (+6 more) | `subtype` | `$00` Deku Scrub (Withering) (`!Sub_DekuScrub_Withering`)<br>`$01` Deku Butler (`!Sub_DekuScrub_Butler`)<br>`$02` Deku Princess (`!Sub_DekuScrub_Princess`)<br>`$03` Deku King (MM Royal) (`!Sub_DekuScrub_King`)<br>`$04` Deku Butler (Village) (`!Sub_DekuScrub_VillageButler`)<br>`$05` Deku Princess (Village) (`!Sub_DekuScrub_VillagePrincess`)<br>`$06` Deku Citizen (Village) (`!Sub_DekuScrub_Citizen`)<br>`$07` Deku Merchant (Village) (`!Sub_DekuScrub_Merchant`)<br>`$08` Deku Scout (Village) (`!Sub_DekuScrub_Scout`) |
 | `$A3` (163) | Minecart (Route Index) | `subtype_parameter` | `*` Minecart (Route Index) [UW] |
 | `$A9` (169) | Wolfos (Auto-Detect) / Wolfos (Ice Roving) / Wolfos (Alpha Ice Mini-Boss) (+3 more) | `subtype` | `$00` Wolfos (Auto-Detect) (`!Sub_Wolfos_Auto`)<br>`$01` Wolfos (Ice Roving) (`!Sub_Wolfos_IceRoving`)<br>`$02` Wolfos (Alpha Ice Mini-Boss) (`!Sub_Wolfos_IceAlpha`)<br>`$03` Wolfos (Standard Blue) (`!Sub_Wolfos_StdBlue`)<br>`$04` Wolfos (Quest Grey) (`!Sub_Wolfos_QuestGrey`)<br>`$80` Wolfos Frost Shard (Projectile) (`!Sub_Wolfos_IceShard`) |
 | `$AB` (171) | Cheep-Cheep (Lyra Sea) / Blooper (Lyra Sea) | `subtype`, `room_or_area` | `$00` Cheep-Cheep (Lyra Sea) [Lyra Sea / D4 Water] (`!Sub_LyraSea_CheepCheep`)<br>`$01` Blooper (Lyra Sea) [Lyra Sea / D4 Water] (`!Sub_LyraSea_Blooper`) |
@@ -58,7 +60,7 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$EF` (239) | Poltergeist (18 variants: Chair / Lantern / Pot / ...) | `subtype` | `$00` Poltergeist (Chair) [UW] (`!Sub_Poltergeist_Chair`)<br>`$01` Poltergeist (Lantern) [UW] (`!Sub_Poltergeist_Lantern`)<br>`$03` Poltergeist (Pot) [UW] (`!Sub_Poltergeist_Pot`)<br>`$04` Poltergeist (Alt Chair 1) [UW] (`!Sub_Poltergeist_AltChair1`)<br>`$05` Poltergeist (Alt Chair 2) [UW] (`!Sub_Poltergeist_AltChair2`)<br>`$06` Poltergeist (Plate) [UW] (`!Sub_Poltergeist_Plate`)<br>`$08` Poltergeist (Block) [UW] (`!Sub_Poltergeist_Block`)<br>`$09` Poltergeist (Pillar) [UW] (`!Sub_Poltergeist_Pillar`)<br>`$0A` Poltergeist (Barrel) [UW] (`!Sub_Poltergeist_Barrel`)<br>`$0B` Poltergeist (Small Vase) [UW] (`!Sub_Poltergeist_Vase`)<br>`$0C` Poltergeist (Right Wall Window) [UW] (`!Sub_Poltergeist_WindowRight`)<br>`$0D` Poltergeist (Left Wall Window) [UW] (`!Sub_Poltergeist_WindowLeft`)<br>`$10` Poltergeist (Picture Frame) [UW] (`!Sub_Poltergeist_PictureFrame`)<br>`$11` Poltergeist (Axe) [UW] (`!Sub_Poltergeist_Axe`)<br>`$12` Poltergeist (Knife) [UW] (`!Sub_Poltergeist_Knife`)<br>`$13` Poltergeist (Fork) [UW] (`!Sub_Poltergeist_Fork`)<br>`$14` Poltergeist (Bed) [UW] (`!Sub_Poltergeist_Bed`)<br>`$15` Poltergeist (Shutter Door) [UW] (`!Sub_Poltergeist_ShutterDoor`) |
 | `$F0` (240) | Mermaid / Maple / Librarian | `subtype` | `$00` Mermaid (`!Sub_Mermaid_Default`)<br>`$01` Maple (`!Sub_Mermaid_Maple`)<br>`$02` Librarian (`!Sub_Mermaid_Librarian`) |
 | `$F1` (241) | Korok (Makar / Hollo / Rown) | `subtype` | `$00` Korok (Makar) (`!Sub_Korok_Makar`)<br>`$01` Korok (Hollo) (`!Sub_Korok_Hollo`)<br>`$02` Korok (Rown) (`!Sub_Korok_Rown`) |
-| `$F2` (242) | Goron (Kalyxo Guard / Eon Abyss / D6/D7 Stationary / MC Punching) | `subtype`, `world`, `room_or_area` | `$00` Goron (Kalyxo Guard) [LW] (`!Sub_Goron_Guard`)<br>`$00` Goron (Eon Abyss) [Eon] (`!Sub_Goron_Guard`)<br>`$00` Goron (D6/D7 Stationary) [UW / Rooms $0D7/$0D9] (`!Sub_Goron_Guard`)<br>`$02` Goron (MC Punching) (`!Sub_Goron_Punching`) |
+| `$F2` (242) | Goron (9 variants: Kalyxo Guard / Eon Abyss / D6/D7 Stationary / ...) | `subtype`, `world`, `room_or_area` | `$00` Goron (Kalyxo Guard) [LW] (`!Sub_Goron_Guard`)<br>`$00` Goron (Eon Abyss) [Eon] (`!Sub_Goron_Guard`)<br>`$00` Goron (D6/D7 Stationary) [UW / Rooms $0D7/$0D9] (`!Sub_Goron_Guard`)<br>`$02` Goron (MC Punching) (`!Sub_Goron_Punching`)<br>`$03` Goron (Village Elder) (`!Sub_Goron_Elder`)<br>`$04` Goron (MM Kalyxo Villager) (`!Sub_Goron_MmKalyxo`)<br>`$05` Goron (Weathered Veteran) (`!Sub_Goron_Darmani`)<br>`$06` Goron (Young Goron) (`!Sub_Goron_Son`)<br>`$07` Goron (Curled Boulder) (`!Sub_Goron_Boulder`) |
 
 ## Complete Custom Sprite & Subtype Registry (`$03`–`$F2`)
 
@@ -100,6 +102,15 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$2C` | 44 | `Sprite_Goriya` | `$06` | `!Sub_Goriya_Gold` | `Any` | Any | Goriya (Gold) | Explicit OAM Pal 1 ($02) |
 | `$2D` | 45 | `Sprite_HorseNPC` | `$00` | — | `LW` | OW $00 / Parked | Horse NPC (Epona) | Bank $53; SP-3; mounts Horse Form (#$09) after curing Ranch Girl; SprMiscA != $F1 |
 | `$2D` | 45 | `Sprite_FishingFloater` | `$00` | — | `Any` | Runtime (SprMiscA=$F1) | Fishing Rod Floater | Dynamically spawned by Items/fishing_rod.asm with SprMiscA=$F1; do not hand-place |
+| `$2F` | 47 | `Sprite_Loomi` | `$00` | `!Sub_Loomi_Blue` | `Any` | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D | Loomi Villager (Sky-Blue) | Slot 1 sheet $F7 (spr $84); OW SS $3E/$3F & UW SS $7B/$7C; OW SprPal $01; Prep resolves subtype by area/coords when 0 |
+| `$2F` | 47 | `Sprite_Loomi` | `$01` | `!Sub_Loomi_Pink` | `Any` | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D | Loomi Villager (Dawn-Pink) | Slot 1 sheet $F7 (spr $84); universal LW SP3 ($06); Prep assigns on OW $86 (19/20) |
+| `$2F` | 47 | `Sprite_Loomi` | `$02` | `!Sub_Loomi_Gold` | `Any` | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D | Loomi Villager (Sun-Gold) | Slot 1 sheet $F7 (spr $84); SprPal $01 SP6 ($0C); Prep assigns on OW $86 (11/19) |
+| `$2F` | 47 | `Sprite_Loomi` | `$03` | `!Sub_Loomi_Green` | `Any` | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D | Loomi Villager (Meadow-Green) | Slot 1 sheet $F7 (spr $84); SprPal $01 SP5 ($0A; shares Farore palette); Prep assigns on OW $86 (15/18) |
+| `$2F` | 47 | `Sprite_Loomi` | `$04` | `!Sub_Loomi_LakituBlue` | `Any` | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D | Loomi Cloud-Rider (Sky-Blue) | Slot 1 sheet $F7 (spr $84); bobbing +/-3px cumulus cloud (SP2 $04); no ground shadow/collision; OW $86 (29/15) & $8D (10/8) |
+| `$2F` | 47 | `Sprite_Loomi` | `$05` | `!Sub_Loomi_LakituPink` | `Any` | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D | Loomi Cloud-Rider (Dawn-Pink) | Slot 1 sheet $F7 (spr $84); bobbing +/-3px cumulus cloud (SP2 $04); no ground shadow/collision; OW $86 (3/21) |
+| `$2F` | 47 | `Sprite_Loomi` | `$06` | `!Sub_Loomi_LakituGold` | `Any` | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D | Loomi Cloud-Rider (Sun-Gold) | Slot 1 sheet $F7 (spr $84); bobbing +/-3px cumulus cloud (SP2 $04); no ground shadow/collision; OW $8E (23/5) |
+| `$2F` | 47 | `Sprite_Loomi` | `$07` | `!Sub_Loomi_Elder` | `Any` | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D | Loomi Elder Gentari | Slot 1 sheet $F7 (spr $84); universal LW SP4 ($08); 2-frame wave cadence; OW $86 (9/11) |
+| `$2F` | 47 | `Sprite_Loomi` | `$08` | `!Sub_Loomi_Feather` | `Any` | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D | Loomi Feather-Carrier | Slot 1 sheet $F7 (spr $84); SP4 body + SP2 giant feather (4 OAM tiles + shadow); OW $86 (20/11) |
 | `$30` | 48 | `Sprite_WaywardVillager` | `$00` | `!Sub_Wayward_MilkCart` | `LW` | OW $00/$11/$23 | Horse & Lon Lon Milk Cart | Spawned by WaywardTravel_Tick on $00 (AM/Night/pre-cure) / $23 (Midday) / $11 (Dusk); LW SP4 ($29/$69); 0 CGRAM writes; NMI Slot 1 $40-$6A |
 | `$30` | 48 | `Sprite_WaywardVillager` | `$01` | `!Sub_Wayward_MalonMarket` | `LW` | OW $11/$23 | Malon (Wayward Milk Stand) | Spawned beside Milk Cart once Ranch Girl is cured; reuses RanchGirl_SellMilk_Long (30r milk); LW SP4 ($29/$69); NMI Slot 1 Pack 0 $48-$4E/$6C-$7F |
 | `$30` | 48 | `Sprite_WaywardVillager` | `$02` | `!Sub_Wayward_PackPeddler` | `LW` | OW $0A/$12/$23 | Pack Peddler (Curio Merchant) | Travels $23 (AM) -> $12 (Midday) -> $0A (Dusk/Night); Goron/Shrine progress hint + 30r Bombs/Arrows trail refill; LW SP4 ($29/$69); Pack 1 $40/$42/$60/$62 |
@@ -117,11 +128,16 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$34` | 52 | `Sprite_RiverZora` | `$04` | `!Sub_RiverZora_CobaltWalk` | `Any` | Any | River Zora (Cobalt Walk) | Standalone ID $34; Bank $65; Slot 1 $5400-$57FF; Deep Cobalt & Copper-Amber SP-6 Preset 2 |
 | `$34` | 52 | `Sprite_RiverZora` | `$05` | `!Sub_RiverZora_CobaltSwim` | `Any` | Any | River Zora (Cobalt Swim) | Standalone ID $34; Bank $65; Slot 1 $5400-$57FF; Deep Cobalt & Copper-Amber SP-6 Preset 2 |
 | `$39` | 57 | `Sprite_ZoraBaby` | `$00` | — | `Any` | Any | Zora Baby | Vanilla $39 hook; pulls D4 switches and becomes follower $09 |
+| `$3E` | 62 | `Sprite_WindTribe` | `$00` | `!Sub_WindTribe_Gregal` | `Any` | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D | Wind Tribe Elder Gregal | Slot 2 sheet $F8 (spr $85); OW SS $3F/$3E & UW SS $7B (Room $00F7); 4-dir face Link; OW $84 (15/10) & $85 (22/13) & Room $00F7 (7/6) |
+| `$3E` | 62 | `Sprite_WindTribe` | `$01` | `!Sub_WindTribe_Hailey` | `Any` | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D | Wind Tribe Maiden Hailey | Slot 2 sheet $F8 (spr $85); 4-dir face Link; OW $84 (19/16) & $85 (15/13) & Room $00F7 (5/18) |
+| `$3E` | 62 | `Sprite_WindTribe` | `$02` | `!Sub_WindTribe_Siroc` | `Any` | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D | Wind Tribe Matriarch Siroc | Slot 2 sheet $F8 (spr $85); 5 OAM tiles (robe/head/bun/staff) + shadow; OW $85 (16/20) & Room $00F7 (9/7) |
+| `$3E` | 62 | `Sprite_WindTribe` | `$03` | `!Sub_WindTribe_Scholar` | `Any` | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D | Wind Tribe Sky Scholar | Slot 2 sheet $F8 (spr $85); 3 OAM tiles D / 2 OAM tiles U + shadow; OW $84 (12/13) & Room $00F7 (10/18 & 10/24) |
 | `$46` | 70 | `Sprite_GanonBall` | `$00` | `!Sub_GanonBall_Orb` | `UW` | Room $0000 | Ganon Ball (Energy Volley) | Volley orb spawned by Ganondorf; SprMiscA tracks rally count |
 | `$46` | 70 | `Sprite_GanonBall` | `$01` | `!Sub_GanonBall_Bat` | `UW` | Room $0000 | Ganon Ball (Fire Bat) | Spawned by ganondorf_magic.asm; do not hand-place |
 | `$52` | 82 | `Sprite_Collectible` | `$00` | — | `Any` | Default | Collectible (Pineapple & Seashell) | AreaIndex-routed pickup; default areas spawn Pineapple/Seashell |
 | `$52` | 82 | `Sprite_Collectible` | `$00` | — | `Eon` | OW $58 | Collectible (Meadow Blade) | OW $58 only; despawns once Sword ($7EF359) != 0; triggers SwordWarp_Spin |
 | `$52` | 82 | `Sprite_Collectible` | `$00` | — | `Any` | OW $5E/$B0-$B1/$B8-$B9 | Collectible (Rock Meat) | Auto-selected on OW $5E and Lyra $B0/$B1/$B8/$B9; requires Power Gloves for Goron quest |
+| `$52` | 82 | `Sprite_Collectible` | `$00` | — | `Any` | SW $A4 | Collectible (Early Gust Jar) | Auto-selected on SW $A4; despawns once GustJarOwned ($7EF3AE) != 0; grants SwitchHookReceipt_Id ($4D) |
 | `$57` | 87 | `Sprite_DesertGaro` | `$00` | — | `LW` | OW $36 | Desert Garo NPC | OW $36 only; Song of Healing grants Garo Mask (GaroMaskOwned); vanilla $57 elsewhere |
 | `$73` | 115 | `Sprite_Farore` | `$00` | `!Sub_Farore_Default` | `LW` | Overworld | Farore (Oracle of Secrets) | Outdoors intro/Hall of Secrets; Slot 3 $B5/$C3; despawns when $7EF300 != 0 |
 | `$73` | 115 | `Sprite_Farore` | `$00` | — | `Any` | Indoors | Hyrule Dream Actors (By Room) | Indoors $1B != 0 routes by ROOM ($51=King; $60=Soldier; else Zelda) |
@@ -149,7 +165,12 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$00` | `!Sub_DekuScrub_Withering` | `Any` | Any | Deku Scrub (Withering) | Slot 0 $A6/$BE/$B0; OW $2E overrides to Butler peacetime and OW $2F to Princess peacetime |
 | `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$01` | `!Sub_DekuScrub_Butler` | `Any` | Any | Deku Butler | Tail Palace servant; despawns after D2 crystal ($7EF37A & $10) |
 | `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$02` | `!Sub_DekuScrub_Princess` | `Any` | Any | Deku Princess | Tail Palace royalty; despawns after D2 crystal ($7EF37A & $10) |
-| `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$03` | `!Sub_DekuScrub_King` | `Any` | Any | Deku King (MM Royal) | Slot 1 Pack mm_deku_cast ($5400-$57FF); 24x32 SP-6 monarch; auto-assigned on SW $A8/$A9 court |
+| `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$03` | `!Sub_DekuScrub_King` | `Any` | Any | Deku King (MM Royal) | Slot 1 Pack mm_deku_cast ($5400-$57FF); 24x32 SP-6 monarch; auto-assigned on SW $A8/$A9 royal throne dais |
+| `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$04` | `!Sub_DekuScrub_VillageButler` | `Any` | Any | Deku Butler (Village) | Slot 0 Sheet $A6 SP-5; SW $A8/$A9 Royal Court Butler hosting Deku Mask Canopy Glide Trial |
+| `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$05` | `!Sub_DekuScrub_VillagePrincess` | `Any` | Any | Deku Princess (Village) | Slot 0 Sheet $A6 SP-5; SW $A8/$A9 Royal Court Noble reacting warmly to Deku Link |
+| `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$06` | `!Sub_DekuScrub_Citizen` | `Any` | Any | Deku Citizen (Village) | Slot 2 Sheet $B8 ($84-$BF) SP-5; zero clash w/ Deku Flower ($80-$83/$A0-$A3); shy burrow when Human approaches |
+| `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$07` | `!Sub_DekuScrub_Merchant` | `Any` | Any | Deku Merchant (Village) | Slot 2 Sheet $B8 ($84-$BF) Universal SP-1; golden-bloom vendor granting Deku-kin supply gift ($7EF456 bit 4) |
+| `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$08` | `!Sub_DekuScrub_Scout` | `Any` | Any | Deku Scout (Village) | Slot 2 Sheet $B8 ($84-$BF) Universal SP-3; crimson-blossom scout; Canopy Perch (tx>=36 & ty<=11) latches TrialWon ($7EF456 bit 2) |
 | `$A2` | 162 | `Sprite_Octoboss` | `$00` | — | `Any` | Any | Octoboss | Overrides vanilla $A2; drops Quake Medallion if defeated without $7EF349 |
 | `$A3` | 163 | `Sprite_Minecart` | `*` | — | `UW` | Any | Minecart (Route Index) | Parameterized subtype = MinecartTrackData route index (NOT character subtype); persists via !MinecartTrackCache |
 | `$A4` | 164 | `Sprite_PolsVoice` | `$00` | — | `UW` | Any | Pols Voice | Relocated to Bank $35 tail |
@@ -231,9 +252,14 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$F1` | 241 | `Sprite_Korok` | `$01` | `!Sub_Korok_Hollo` | `Any` | Any | Korok (Hollo) | Slot 3 $B7; Prep overwrites SprSubtype from placement coords |
 | `$F1` | 241 | `Sprite_Korok` | `$02` | `!Sub_Korok_Rown` | `Any` | Any | Korok (Rown) | Slot 3 $B7; Prep overwrites SprSubtype from placement coords |
 | `$F2` | 242 | `Sprite_Goron` | `$00` | `!Sub_Goron_Guard` | `LW` | Default | Goron (Kalyxo Guard) | OW $36 Rock Meat trade (5 pieces opens D6 mines); Slot 2 Kalyxo Goron sheet |
-| `$F2` | 242 | `Sprite_Goron` | `$00` | `!Sub_Goron_Guard` | `Eon` | Default | Goron (Eon Abyss) | Auto-selected when WORLDFLAG != 0; OW $55 sings ($01B2); random idle/punch elsewhere ($01B0/$01B1) |
+| `$F2` | 242 | `Sprite_Goron` | `$00` | `!Sub_Goron_Guard` | `Eon` | Default | Goron (Eon Abyss) | Auto-selected when WORLDFLAG != 0; OW $55 sings ($01B2); Lupo $5E north peak always runs Greatblade hook; random idle/punch elsewhere ($01B0/$01B1) |
 | `$F2` | 242 | `Sprite_Goron` | `$00` | `!Sub_Goron_Guard` | `UW` | Rooms $0D7/$0D9 | Goron (D6/D7 Stationary) | Stationary mode via D6ChuActor_IsRoom in Rooms $0D7/$0D9 (note sub $01 currently falls through to default) |
-| `$F2` | 242 | `Sprite_Goron` | `$02` | `!Sub_Goron_Punching` | `Any` | Any | Goron (MC Punching) | Place on Kalyxo OW/D6; native 3BPP gFA ($87) via vanilla $00E772/$00DFB8/$00DEFF (0 custom NMI DMA); 7/7 lossless OBJ5 Low ($2B) leaving PALB_SPR5B untouched |
+| `$F2` | 242 | `Sprite_Goron` | `$02` | `!Sub_Goron_Punching` | `Any` | Any | Goron (MC Punching) | Place on SW $B0/D6 (avoid OW $36 Goriya Slot 3); native 3BPP gFA ($87) via vanilla $00E772/$00DFB8/$00DEFF (0 custom NMI DMA); 7/7 lossless OBJ5 Low ($2B) leaving PALB_SPR5B untouched |
+| `$F2` | 242 | `Sprite_Goron` | `$03` | `!Sub_Goron_Elder` | `Any` | Any | Goron (Village Elder) | Bank $64 Slot 1 4BPP linear ($40-$7F) + 15-color Day/Night SP-6; OW $36/$B0 selector assigns Role 1 (Mines-open aware) |
+| `$F2` | 242 | `Sprite_Goron` | `$04` | `!Sub_Goron_MmKalyxo` | `Any` | Any | Goron (MM Kalyxo Villager) | Bank $64 Slot 1 4BPP linear + SP-6; OW $36/$B0 selector assigns DesertGuide/ScoutCliffs/ScoutShrine roles |
+| `$F2` | 242 | `Sprite_Goron` | `$05` | `!Sub_Goron_Darmani` | `Any` | Any | Goron (Weathered Veteran) | Bank $64 Slot 1 4BPP linear + SP-6; OW $36 tile 26x44 assigns Role 7 Garo-Rumor watcher reacting to GaroMaskOwned |
+| `$F2` | 242 | `Sprite_Goron` | `$06` | `!Sub_Goron_Son` | `Any` | Any | Goron (Young Goron) | Bank $64 Slot 1 4BPP linear + SP-6; OW $36/$B0 selector assigns Role 3 bouncy hop near Link & RockMeat reaction |
+| `$F2` | 242 | `Sprite_Goron` | `$07` | `!Sub_Goron_Boulder` | `Any` | Any | Goron (Curled Boulder) | Curls into 24x24 boulder until Link approaches (<40px) or presses A; shakes + emits $4E rock dust + uncurls into MM Kalyxo Goron; recurls when Link leaves (>=84px) |
 
 ## ASM Subtype Constant Index (`!Sub_*`)
 
@@ -266,6 +292,15 @@ Defined automatically in `Sprites/sprite_registry_ids.asm` (included at the top 
 | `!Sub_Goriya_Green` | `$04` | `$2C` (`Sprite_Goriya`) | Goriya (Green) | Any |
 | `!Sub_Goriya_Sand` | `$05` | `$2C` (`Sprite_Goriya`) | Goriya (Sand) | Any |
 | `!Sub_Goriya_Gold` | `$06` | `$2C` (`Sprite_Goriya`) | Goriya (Gold) | Any |
+| `!Sub_Loomi_Blue` | `$00` | `$2F` (`Sprite_Loomi`) | Loomi Villager (Sky-Blue) | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D |
+| `!Sub_Loomi_Pink` | `$01` | `$2F` (`Sprite_Loomi`) | Loomi Villager (Dawn-Pink) | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D |
+| `!Sub_Loomi_Gold` | `$02` | `$2F` (`Sprite_Loomi`) | Loomi Villager (Sun-Gold) | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D |
+| `!Sub_Loomi_Green` | `$03` | `$2F` (`Sprite_Loomi`) | Loomi Villager (Meadow-Green) | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D |
+| `!Sub_Loomi_LakituBlue` | `$04` | `$2F` (`Sprite_Loomi`) | Loomi Cloud-Rider (Sky-Blue) | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D |
+| `!Sub_Loomi_LakituPink` | `$05` | `$2F` (`Sprite_Loomi`) | Loomi Cloud-Rider (Dawn-Pink) | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D |
+| `!Sub_Loomi_LakituGold` | `$06` | `$2F` (`Sprite_Loomi`) | Loomi Cloud-Rider (Sun-Gold) | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D |
+| `!Sub_Loomi_Elder` | `$07` | `$2F` (`Sprite_Loomi`) | Loomi Elder Gentari | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D |
+| `!Sub_Loomi_Feather` | `$08` | `$2F` (`Sprite_Loomi`) | Loomi Feather-Carrier | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D |
 | `!Sub_Wayward_MilkCart` | `$00` | `$30` (`Sprite_WaywardVillager`) | Horse & Lon Lon Milk Cart | LW / OW $00/$11/$23 |
 | `!Sub_Wayward_MalonMarket` | `$01` | `$30` (`Sprite_WaywardVillager`) | Malon (Wayward Milk Stand) | LW / OW $11/$23 |
 | `!Sub_Wayward_PackPeddler` | `$02` | `$30` (`Sprite_WaywardVillager`) | Pack Peddler (Curio Merchant) | LW / OW $0A/$12/$23 |
@@ -282,6 +317,10 @@ Defined automatically in `Sprites/sprite_registry_ids.asm` (included at the top 
 | `!Sub_RiverZora_JadeSwim` | `$03` | `$34` (`Sprite_RiverZora`) | River Zora (Swamp Jade Swim) | Any |
 | `!Sub_RiverZora_CobaltWalk` | `$04` | `$34` (`Sprite_RiverZora`) | River Zora (Cobalt Walk) | Any |
 | `!Sub_RiverZora_CobaltSwim` | `$05` | `$34` (`Sprite_RiverZora`) | River Zora (Cobalt Swim) | Any |
+| `!Sub_WindTribe_Gregal` | `$00` | `$3E` (`Sprite_WindTribe`) | Wind Tribe Elder Gregal | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D |
+| `!Sub_WindTribe_Hailey` | `$01` | `$3E` (`Sprite_WindTribe`) | Wind Tribe Maiden Hailey | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D |
+| `!Sub_WindTribe_Siroc` | `$02` | `$3E` (`Sprite_WindTribe`) | Wind Tribe Matriarch Siroc | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D |
+| `!Sub_WindTribe_Scholar` | `$03` | `$3E` (`Sprite_WindTribe`) | Wind Tribe Sky Scholar | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D |
 | `!Sub_GanonBall_Orb` | `$00` | `$46` (`Sprite_GanonBall`) | Ganon Ball (Energy Volley) | UW / Room $0000 |
 | `!Sub_GanonBall_Bat` | `$01` | `$46` (`Sprite_GanonBall`) | Ganon Ball (Fire Bat) | UW / Room $0000 |
 | `!Sub_Farore_Default` | `$00` | `$73` (`Sprite_Farore`) | Farore (Oracle of Secrets) | LW / Overworld |
@@ -303,6 +342,11 @@ Defined automatically in `Sprites/sprite_registry_ids.asm` (included at the top 
 | `!Sub_DekuScrub_Butler` | `$01` | `$A0` (`Sprite_DekuScrubNPCs`) | Deku Butler | Any |
 | `!Sub_DekuScrub_Princess` | `$02` | `$A0` (`Sprite_DekuScrubNPCs`) | Deku Princess | Any |
 | `!Sub_DekuScrub_King` | `$03` | `$A0` (`Sprite_DekuScrubNPCs`) | Deku King (MM Royal) | Any |
+| `!Sub_DekuScrub_VillageButler` | `$04` | `$A0` (`Sprite_DekuScrubNPCs`) | Deku Butler (Village) | Any |
+| `!Sub_DekuScrub_VillagePrincess` | `$05` | `$A0` (`Sprite_DekuScrubNPCs`) | Deku Princess (Village) | Any |
+| `!Sub_DekuScrub_Citizen` | `$06` | `$A0` (`Sprite_DekuScrubNPCs`) | Deku Citizen (Village) | Any |
+| `!Sub_DekuScrub_Merchant` | `$07` | `$A0` (`Sprite_DekuScrubNPCs`) | Deku Merchant (Village) | Any |
+| `!Sub_DekuScrub_Scout` | `$08` | `$A0` (`Sprite_DekuScrubNPCs`) | Deku Scout (Village) | Any |
 | `!Sub_Wolfos_Auto` | `$00` | `$A9` (`Sprite_Wolfos`) | Wolfos (Auto-Detect) | Any |
 | `!Sub_Wolfos_IceRoving` | `$01` | `$A9` (`Sprite_Wolfos`) | Wolfos (Ice Roving) | Any |
 | `!Sub_Wolfos_IceAlpha` | `$02` | `$A9` (`Sprite_Wolfos`) | Wolfos (Alpha Ice Mini-Boss) | Any |
@@ -364,6 +408,11 @@ Defined automatically in `Sprites/sprite_registry_ids.asm` (included at the top 
 | `!Sub_Korok_Rown` | `$02` | `$F1` (`Sprite_Korok`) | Korok (Rown) | Any |
 | `!Sub_Goron_Guard` | `$00` | `$F2` (`Sprite_Goron`) | Goron (Kalyxo Guard) | LW |
 | `!Sub_Goron_Punching` | `$02` | `$F2` (`Sprite_Goron`) | Goron (MC Punching) | Any |
+| `!Sub_Goron_Elder` | `$03` | `$F2` (`Sprite_Goron`) | Goron (Village Elder) | Any |
+| `!Sub_Goron_MmKalyxo` | `$04` | `$F2` (`Sprite_Goron`) | Goron (MM Kalyxo Villager) | Any |
+| `!Sub_Goron_Darmani` | `$05` | `$F2` (`Sprite_Goron`) | Goron (Weathered Veteran) | Any |
+| `!Sub_Goron_Son` | `$06` | `$F2` (`Sprite_Goron`) | Goron (Young Goron) | Any |
+| `!Sub_Goron_Boulder` | `$07` | `$F2` (`Sprite_Goron`) | Goron (Curled Boulder) | Any |
 
 ## Yaze & Tooling Integration
 

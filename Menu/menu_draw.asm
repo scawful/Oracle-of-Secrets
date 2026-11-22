@@ -178,12 +178,12 @@ Menu_DrawPendantIcons:
 ; (Menu_DrawMusicNotes), and the dungeon row sits on the Map page under the
 ; Map cell (MenuMapTravel_Draw). Without it the dungeon row is on the Quest
 ; bottom row between Pearl and hearts.
-  !QuestRow = menu_offset(13,0)         ; absolute row 17, below the 2x2 passive gear block
-  !DungeonRow = menu_offset(11,0)       ; Map & Spoils page, absolute row 15
+  !QuestRow = menu_offset(12,0)         ; absolute row 16, below the 2x2 passive gear block
+  !DungeonRow = menu_offset(12,0)       ; Map & Spoils page, absolute row 16
 
 Menu_DrawHeartPieces:
 {
-  !QuestHeart = $1000+!QuestRow+menu_offset(4,10)  ; Quest lower-left row, beside the Pearl: absolute (17,10)
+  !QuestHeart = $1000+!QuestRow+menu_offset(4,9)  ; Quest lower-left row, beside the Pearl: absolute (16,9)
   ; Empty heart container
   LDX.w #$2484 : STX.w !QuestHeart ; top left
   LDX.w #$6484 : STX.w !QuestHeart+2 ; top right
@@ -235,12 +235,13 @@ Menu_DrawMusicNotes:
   PLY : INY : CPY.b #$06 : BCC .notes
   REP #$30
   RTS
-; DrawMenuItem offsets; QuestSongs_DrawCursor (bank $2B) reads this table
+; DrawMenuItem offsets; QuestMenu_DrawExtra_Long (bank $2E) reads this table
 ; long to place its full-size 4x4 C4 cursor. Four-page menu: Quest row 21,
-; cols 6, 9, 13, 17, 21, 24 (4x4 cursor rows 20..23: clear of D5 and border).
+; uniform stride-3 cols 6, 9, 12, 15, 18, 21 (leaving col 24 for Journal Book;
+; 4x4 cursor rows 20..23: clear of D5 and border).
 .positions
-  dw menu_offset(17,2),menu_offset(17,5),menu_offset(17,9)
-  dw menu_offset(17,13),menu_offset(17,17),menu_offset(17,20)
+  dw menu_offset(17,2),menu_offset(17,5),menu_offset(17,8)
+  dw menu_offset(17,11),menu_offset(17,14),menu_offset(17,17)
 }
 
 ; Song order on the row (slot -> song) and its inverse (song - 1 -> slot).
@@ -269,6 +270,11 @@ DrawYItems:
   LDA.w #$7EF340
   LDX.w #menu_offset(7,2)
   LDY.w #BowsGFX
+  if defined("SLINGSHOT_MENU_HOOKS")
+    JSL Slingshot_IsActiveLong : BCC +
+      LDY.w #SlingshotMenuGFX
+    +
+  endif
   JSR DrawMenuItem
 
   LDA.w #$7EF341
@@ -509,7 +515,7 @@ Menu_DrawBigKey:
         LDA.w #$01
         STA.w ShortSpoof
         LDA.w #ShortSpoof
-        LDX.w #!DungeonRow+menu_offset(0,20) ; Map & Spoils page: Chest at (15,24)
+        LDX.w #!DungeonRow+menu_offset(0,18) ; Map & Spoils page: Chest at (16,22)
         LDY.w #TreasureChestGFX
         JSR DrawMenuItem
 
@@ -523,7 +529,7 @@ Menu_DrawBigKey:
       STA.w ShortSpoof
       LDA.w #ShortSpoof
       ; Draw the big key (or big key with chest if we've gotten the treasure) icon
-      LDX.w #!DungeonRow+menu_offset(0,17) ; Map & Spoils page: BigKey at (15,21)
+      LDX.w #!DungeonRow+menu_offset(0,15) ; Map & Spoils page: BigKey at (16,19)
       LDY.w #BigKeyGFX
       JSR DrawMenuItem
 
@@ -701,7 +707,7 @@ Menu_DrawBigChestKey:
       LDA.w #$01
       STA.w ShortSpoof
       LDA.w #ShortSpoof
-      LDX.w #!DungeonRow+menu_offset(0,14) ; Map & Spoils page: ChestKey at (15,18)
+      LDX.w #!DungeonRow+menu_offset(0,12) ; Map & Spoils page: ChestKey at (16,16)
       LDY.w #BigChestKeyGFX
       JSR DrawMenuItem
     .dontHaveCompass

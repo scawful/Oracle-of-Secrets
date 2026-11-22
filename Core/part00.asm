@@ -231,7 +231,10 @@ HouseVillager_LoadSheet:
     ; Both InitializeTilesets ($00E1CF) and LoadNewSpriteGFXSet ($00D739)
     ; reload VRAM $5000 over Korok sheets; clear $0AA5 so Koroks re-DMA
     ; when returning from Garrison ($25) to Korok Cove ($0E).
-    PHP : SEP #$30 : PHA
+    ; CRITICAL (65816): $00E1CF enters with X=16 and Y = $0AA3*4 ($0100+ for
+    ; all UW spritesets >= $40). Save X/Y BEFORE SEP #$30 (which zeroes X/Y
+    ; high bytes on silicon) and restore AFTER PLP so Slots 2-3 never wrap!
+    PHX : PHY : PHP : SEP #$30 : PHA
     LDA.b #$00 : STA.l $7E0AA5
     if defined("NMI_CUSTOM_DMA_WRAM_DEFINED")
       STA.l Korok_VramState
@@ -246,6 +249,9 @@ HouseVillager_LoadSheet:
     if defined("MIDFRAME_NMI_WRAM_DEFINED")
       STA.l Wolfos_VramState
     endif
+    if defined("GARO_VRAM_WRAM_DEFINED")
+      STA.l Garo_VramState
+    endif
     if defined("NMI_ARBITER_DEFINED")
       JSL Slot1_InvalidateAll|$800000
     endif
@@ -254,7 +260,7 @@ HouseVillager_LoadSheet:
         JSL MagicBean_OnSheetReload_Long
       endif
     endif
-    PLA : PLP
+    PLA : PLP : PLY : PLX
   STA.l $7EC2FD
   RTL
   .unchanged

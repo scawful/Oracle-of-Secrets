@@ -153,8 +153,10 @@
     "07C",
     "07D",
     "08B",
+    "08C",
     "08D",
     "09B",
+    "09C",
     "09D",
     "002"
    ]
@@ -338,6 +340,14 @@
     "0A6",
     "0A7",
     "0B0"
+   ]
+  },
+  {
+   "name": "wind_tribe_temple",
+   "kind": "room_group",
+   "profile": "d8_aether_sandstone",
+   "rooms": [
+    "0F7"
    ]
   }
  ]

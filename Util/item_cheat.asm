@@ -139,9 +139,13 @@ if !BetaRelease == 0
   LDA.b #$80 : STA.l MagicPower
 endif
 
-  ; All Ocarina songs (1-5 via Flute=7, song 6 Epona via SideQuestProg2 bit 1)
-  ; plus Sky Soaring token. Preserves Crystals, GameState, OOSPROG & OW events.
+  ; All Ocarina songs (1-5 via Flute=7, song 6 Epona via SideQuestProg2 bit 1,
+  ; plus SongBits=$BF for all 6 songs) and Sky Soaring token.
+  ; Preserves Crystals, GameState, OOSPROG & OW events.
   LDA.b #$07 : STA.l Flute
+if defined("SONG_BITS_DEFINED")
+  LDA.b #$BF : STA.l SongBits
+endif
   LDA.l SideQuestProgress2 : ORA.b #!SideQuest2_EponaSong : STA.l SideQuestProgress2
   LDA.b #!SKY_SOARING_LEARNED : STA.l SkySoaringLearned
 

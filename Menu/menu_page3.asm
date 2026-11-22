@@ -195,7 +195,7 @@ Menu_Page3_ScrollTo:
 Menu_Page3_StatsScreen:
 {
   SEP #$30
-  JSL MenuFlow_Frame                   ; Equipment cursor memory
+  JSL MenuFlow_FrameV2_Long            ; Equipment & Map cursor memory (cells 0..11)
   ; Four-page ring: L/R turn from every right-half page; B/Start keep priority.
   LDA.b $F4 : BIT.b #$90 : BNE .ring_no_lr
   LDA.b $F6 : AND.b #$30 : BEQ .ring_no_lr
@@ -222,13 +222,10 @@ endif
   LDA.w MenuScrollLevelH : BNE .page3
   LDA.b $F4 : BIT.b #$90 : BNE .quest_input
   LDA.b $F6 : AND.b #$B0 : BNE .quest_input
-  LDA.b $F4 : AND.b #$03 : BEQ .quest_input
-  ; Left/right step through learned songs; only a row edge turns the page.
-  JSL QuestSongs_Move : BCS .quest_input
-  LDA.b $F4 : AND.b #$01
-  BNE .quest_turn
-  LDA.b #$FF
-.quest_turn
+  LDA.b $F4 : AND.b #$0F : BEQ .quest_input
+  ; D-pad moves across learned songs (0..5), Journal (6), and active Trade (7);
+  ; only a row edge Left/Right turns the page (C clear, A = $01 right / $FF left).
+  JSL QuestMenu_Move_Long : BCS .quest_input
   JMP Menu_Page3_Turn
 .quest_input
     ; Quest. R goes on to page 3; B/Start and L retain their priority (same order as
@@ -273,17 +270,12 @@ endif
   RTS
   .no_lr
 
-  ; X: Journal. Its A returns here (Menu_Page3_JournalReturn).
+  ; X: Journal. Its B returns here (Menu_Page3_JournalReturn).
   LDA.b $F6 : BIT.b #$40 : BEQ .no_x
     JSR Menu_CheckJournalUnlocked : BCC .no_x
-    LDA.b #!MENU_STATE_JOURNAL : STA.w $0200
-    REP #$20
-    LDA.w #$0000 : STA.l JournalState    ; first page
-    JSL Menu_DrawJournal
-    SEP #$30
+    JSL Journal_OpenDefault_Long
     LDA.b #$23 : STA.w $0116
     LDA.b #$01 : STA.b $17
-    LDA.b #$11 : STA.w $012F
     RTS
   .no_x
 
@@ -305,15 +297,18 @@ endif
 }
 
 ; ---------------------------------------------------------
-; Journal A on the right side: redraw page 3 or the Quest page.
-; Called by Menu_Journal. Out: SEP #$30.
+; Journal exit on the right side: redraw Quest ($00), Map & Spoils ($40),
+; or Equipment ($20) cleanly. Called by Menu_Journal. Out: SEP #$30.
 Menu_Page3_JournalReturn:
 {
   SEP #$30
-  LDA.w MenuScrollLevelH : BNE .page3
-    JMP Menu_RefreshQuestScreen
-  .page3
+  LDA.w MenuScrollLevelH : BEQ .quest
+  CMP.b #$40 : BEQ .map
   JMP Menu_Page3_Draw
+.quest
+  JMP Menu_RefreshQuestScreen
+.map
+  JMP MenuMapTravel_Draw
 }
 
 ; ---------------------------------------------------------

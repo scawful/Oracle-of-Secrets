@@ -134,7 +134,7 @@ def _assemble_real_abyss_module(folder: Path) -> tuple[bytes, dict[str, int]]:
         "  TYA : STA.l $7E0271\n"  # breadcrumb proving animated tiles refresh executed
         "  RTL\n"
         "org $02811E\n"
-        "  db $5D, $5D, $5D, $5D, $5D, $5D, $5D, $5F\n"
+        "  db $5D, $5D, $5D, $5D, $5D, $5D, $5D, $5F, $5D, $5D, $5F, $5D, $5D, $5E, $5E, $5D\n"
         f'incsrc "{(ROOT / "Dungeons" / "abyss_gbc_interiors.asm").as_posix()}"\n',
         encoding="utf-8",
     )
@@ -210,7 +210,7 @@ class AbyssGbcToolingTests(unittest.TestCase):
     def test_styles_json_schema_and_full_abyss_parity(self) -> None:
         _, defaults, styles, _ = gag.load_styles_config(ABYSS_DIR / "styles.json")
         self.assertEqual([s["name"] for s in styles], [
-            "onox", "fire", "rites", "kydreeok", "finale", "palace", "house", "windmill", "volcanic", "cave"
+            "onox", "fire", "rites", "kydreeok", "finale", "palace", "house", "windmill", "volcanic", "cave", "frost"
         ])
         self.assertEqual(defaults["diagonal"], "slope45")
         self.assertTrue(defaults["skip_unchanged_sheets"])
@@ -241,6 +241,8 @@ class AbyssGbcToolingTests(unittest.TestCase):
             self.assertEqual(room_to_style[r], "cave", f"Room 0x{r:03X} expected cave")
         self.assertEqual(room_to_style[0x005], "palace")
         self.assertEqual(room_to_style[0x116], "palace")
+        for r in (0x08B, 0x08C, 0x09B, 0x09C, 0x09D):
+            self.assertEqual(room_to_style[r], "frost", f"Room 0x{r:03X} expected frost")
 
         # Lyra Sea pendant shrines remain SNES (unmapped)
         for r in EXCLUDED_LYRA_SHRINE_ROOMS:
@@ -250,14 +252,15 @@ class AbyssGbcToolingTests(unittest.TestCase):
         import sheet_codec as sc
 
         cov = json.loads((ABYSS_DIR / "coverage.json").read_text(encoding="utf-8"))["styles"]
-        for sname in ("onox", "fire", "rites", "kydreeok", "finale", "palace", "volcanic", "cave"):
+        for sname in ("onox", "fire", "rites", "kydreeok", "finale", "palace", "volcanic", "cave", "frost"):
             centry = cov[sname]
             slot2_sheets = [
                 sh for sh, info in centry["sheets"].items()
                 if isinstance(info, dict) and info.get("slot") == 2 and info.get("remapped", True)
             ]
             self.assertTrue(slot2_sheets, f"{sname} missing remapped slot-2 sheet")
-            g = sc.text_to_grid((ABYSS_DIR / f"{sname}.{slot2_sheets[0]}.txt").read_text(encoding="utf-8"))
+            stem = centry["sheets"][slot2_sheets[0]].get("stream", f"{sname}.{slot2_sheets[0]}")
+            g = sc.text_to_grid((ABYSS_DIR / f"{stem}.txt").read_text(encoding="utf-8"))
 
             def tile_px(char_id: int) -> list[list[int]]:
                 t = char_id - 0x80
@@ -292,6 +295,73 @@ class AbyssGbcToolingTests(unittest.TestCase):
                         self.assertEqual(t9b[y][x], void_pix, f"{sname} $09B ({x},{y}) expected inner outline")
             # Ensure $081 is genuinely 45-degree sloped, not horizontal stripes (top-left void != diagonal bevel at (4,4))
             self.assertNotEqual(t81[0][0], t81[4][4], f"{sname} $081 appears horizontally flat")
+
+    def test_animated_sheets_gbc_doors_and_void_safety(self) -> None:
+        import sheet_codec as sc
+
+        cov = json.loads((ABYSS_DIR / "coverage.json").read_text(encoding="utf-8"))["styles"]
+        wp_doc = json.loads((ROOT / "Dungeons/Data/wall_profiles/abyss_gbc_ee_p5.words.json").read_text(encoding="utf-8"))
+        wp_chars = {int(w.lstrip("$"), 16) & 0x3FF for ws in wp_doc["classes"].values() for w in ws}
+
+        expected_anim = {
+            "onox": ("5C", "5E"),
+            "fire": ("5C", "5E"),
+            "rites": ("5C", "5E"),
+            "kydreeok": ("5C", "5D"),
+            "finale": ("5C", "5D"),
+            "palace": ("5C", "5D"),
+            "house": ("5C", "5D", "5E"),
+            "windmill": ("5C", "5D"),
+            "volcanic": ("5C", "5E"),
+            "cave": ("5C", "5D"),
+            "frost": ("5C", "5E", "5F"),
+        }
+        for sname, anim_sheets in expected_anim.items():
+            centry = cov[sname]
+            for ash in anim_sheets:
+                info = centry["sheets"][ash]
+                self.assertEqual(info["slot"], 7, f"{sname} {ash} expected slot 7")
+                self.assertTrue(info["remapped"], f"{sname} {ash} expected remapped")
+                stem = info.get("stream", f"{sname}.{ash}")
+                g = sc.text_to_grid((ABYSS_DIR / f"{stem}.txt").read_text(encoding="utf-8"))
+                # Row 3 (t=48..63) unused by $00D337 must be all zeroed
+                self.assertTrue(all(g[24 + y][x] == 0 for y in range(8) for x in range(128)))
+                if ash == "5C":
+                    # Single 10px centered flame on ($1C0,$1C1) & ($1C2,$1C3) (left != right)
+                    left_torch = [r[0:8] for r in g[0:8]]
+                    right_torch = [r[8:16] for r in g[0:8]]
+                    self.assertNotEqual(left_torch, right_torch, f"{sname} 5C $1C0/$1C1 must not double-flame")
+                    self.assertTrue(any(v != 0 for r in left_torch for v in r))
+                    self.assertTrue(any(v != 0 for r in right_torch for v in r))
+
+            # Slot 0 void ($013/$015) pure solid shade; door chars present & wall_profiles-clean
+            s0_items = [(sh, info) for sh, info in centry["sheets"].items() if isinstance(info, dict) and info.get("slot") == 0]
+            self.assertTrue(s0_items, f"{sname} missing slot 0")
+            for sh0, info0 in s0_items:
+                self.assertTrue(info0["remapped"], f"{sname} slot 0 {sh0} expected remapped")
+                for req in ("008", "013", "015", "018", "025"):
+                    self.assertIn(req, info0["donor_chars"], f"{sname} {sh0} missing GBC door/void ${req}")
+                stem0 = info0.get("stream", f"{sname}.{sh0}")
+                g0 = sc.text_to_grid((ABYSS_DIR / f"{stem0}.txt").read_text(encoding="utf-8"))
+                for vch in (0x013, 0x015):
+                    tx, ty = (vch % 16) * 8, (vch // 16) * 8
+                    vals = {g0[ty + y][tx + x] for y in range(8) for x in range(8)}
+                    self.assertEqual(len(vals), 1, f"{sname}.{sh0} ${vch:03X} must be solid void")
+
+            s2_items = [(sh, info) for sh, info in centry["sheets"].items() if isinstance(info, dict) and info.get("slot") == 2]
+            for sh2, info2 in s2_items:
+                for req in ("082", "088", "08A", "08C", "0BC"):
+                    self.assertIn(req, info2["donor_chars"], f"{sname} {sh2} missing Slot 2 door ${req}")
+
+            # wall_profiles-owned Slot 2/5 chars must stay intact in donor_chars without door collision
+            if sname not in ("house", "windmill"):
+                s5_items = [(sh, info) for sh, info in centry["sheets"].items() if isinstance(info, dict) and info.get("slot") == 5]
+                for sh5, info5 in s5_items:
+                    for req in ("141", "14D", "14E", "16E", "17E"):
+                        self.assertIn(req, info5["donor_chars"], f"{sname} {sh5} missing Slot 5 GBC exit/void ${req}")
+                    for wp_c in (0x145, 0x152, 0x153, 0x155, 0x162, 0x163, 0x164, 0x165):
+                        if wp_c in wp_chars:
+                            self.assertNotIn(f"{wp_c:03X}", info5["donor_chars"], f"{sname} {sh5} overwrote wall_profile ${wp_c:03X}")
 
     def test_check_mode_passes_clean_and_detects_all_drift_vectors(self) -> None:
         self.assertEqual(gag.main(["--check"]), 0)
@@ -384,17 +454,35 @@ class AbyssGbcCompiled65816Tests(unittest.TestCase):
 
     def test_bank_5a_and_5b_headroom_no_overflow(self) -> None:
         bank5a_syms = [(name, addr) for name, addr in self._labels.items() if (addr >> 16) == 0x5A]
-        bank5b_syms = [(name, addr) for name, addr in self._labels.items() if (addr >> 16) == 0x5B]
+        abyss_5b_syms = [
+            (name, addr) for name, addr in self._labels.items()
+            if (addr >> 16) == 0x5B and name.startswith("AbyssGbc_")
+        ]
+        glacia_5b_syms = [
+            (name, addr) for name, addr in self._labels.items()
+            if (addr >> 16) == 0x5B and name.startswith("GlaciaCave_")
+        ]
+        bank56_syms = [
+            (name, addr) for name, addr in self._labels.items()
+            if (addr >> 16) == 0x56 and name.startswith("AbyssGbc_")
+        ]
+        bank6d_syms = [(name, addr) for name, addr in self._labels.items() if (addr >> 16) == 0x6D]
         self.assertTrue(bank5a_syms, "Expected Bank $5A symbols")
-        self.assertTrue(bank5b_syms, "Expected Bank $5B symbols")
-        max_5a = max(addr for _, addr in bank5a_syms)
-        max_5b = max(addr for _, addr in bank5b_syms)
-        self.assertLess(max_5a, 0x5B0000)
-        self.assertLess(max_5b, 0x5C0000)
+        self.assertTrue(abyss_5b_syms, "Expected Bank $5B AbyssGbc symbols")
+        self.assertTrue(glacia_5b_syms, "Expected Bank $5B GlaciaCave symbols")
+        self.assertTrue(bank56_syms, "Expected Bank $56 upper-tail AbyssGbc symbols")
+        self.assertEqual(bank6d_syms, [], "AbyssGbc must never allocate in Bank $6D")
+        self.assertLess(max(addr for _, addr in bank5a_syms), 0x5B0000)
+        self.assertLess(max(addr for _, addr in abyss_5b_syms), 0x5BEE00)
+        self.assertGreaterEqual(min(addr for _, addr in glacia_5b_syms), 0x5BEE00)
+        self.assertLess(max(addr for _, addr in glacia_5b_syms), 0x5C0000)
+        self.assertGreaterEqual(min(addr for _, addr in bank56_syms), gag.BANK56_START)
+        self.assertLess(max(addr for _, addr in bank56_syms), gag.BANK56_END)
         metrics = self._coverage["bank_metrics"]
         self.assertLessEqual(metrics["bank5a_stream_bytes"], metrics["bank5a_stream_budget"])
-        self.assertLess(metrics["bank5b_stream_bytes"], gag.BANK_CAPACITY)
-        self.assertGreater(metrics["bank5b_free_bytes"], 4096)
+        self.assertLessEqual(metrics["bank5b_stream_bytes"], gag.BANK5B_CAPACITY)
+        self.assertLessEqual(metrics["bank56_stream_bytes"], gag.BANK56_CAPACITY)
+        self.assertGreater(metrics["bank56_free_bytes"], 512)
 
     def test_every_styled_room_activates_gbc_sheets_and_palettes_in_abyss(self) -> None:
         f = self._new_fixture()
@@ -428,12 +516,14 @@ class AbyssGbcCompiled65816Tests(unittest.TestCase):
 
                         # 2. AbyssGbc_RemapBg remaps every modified sheet for this style
                         for sheet in remapped_sheets:
+                            sinfo = centry["sheets"][f"{sheet:02X}"]
+                            stem = sinfo.get("stream", f"{sname}.{sheet:02X}")
                             f.put(0x00C8, 0x11)
                             f.put(0x00C9, 0x22)
                             f.put(0x00CA, 0x33)
                             _run_call(f, "AbyssGbc_RemapBg", long_return=True, m8=True, x8=False, x=sheet)
                             got_ptr = f.get(0x00C8) | (f.get(0x00C9) << 8) | (f.get(0x00CA) << 16)
-                            expected_ptr = self._labels[f"AbyssGbc_{sname}_{sheet:02X}"]
+                            expected_ptr = self._labels[f"AbyssGbc_{stem.replace('.', '_')}"]
                             self.assertEqual(got_ptr, expected_ptr)
                             self.assertEqual(f.cpu.x, sheet)
 
@@ -470,7 +560,7 @@ class AbyssGbcCompiled65816Tests(unittest.TestCase):
             f.close()
 
     def test_shared_and_new_rooms_stay_vanilla_snes_outside_abyss(self) -> None:
-        test_rooms = sorted(set(SHARED_KALYXO_ABYSS_ROOMS) | {0x002, 0x00F, 0x0F4, 0x014, 0x0D0, 0x111, 0x116})
+        test_rooms = sorted(set(SHARED_KALYXO_ABYSS_ROOMS) | {0x002, 0x00F, 0x0F4, 0x014, 0x08C, 0x0D0, 0x111, 0x116})
         # Non-Abyss states: Kalyxo LW ($00), Special OW ($80), arbitrary non-$40 ($C0), and Outdoors ($1B=0)
         non_abyss_states = [
             ("kalyxo_lw", 0x01, 0x00),
@@ -491,8 +581,8 @@ class AbyssGbcCompiled65816Tests(unittest.TestCase):
                         _run_call(f, "AbyssGbc_GetStyle", long_return=False, m8=True, x8=True)
                         self.assertEqual(f.cpu.a & 0xFF, 0)
 
-                        # Test sheets commonly remapped across styles (01, 03, 07, 0B, 10, 12, 13)
-                        for sheet in (0x01, 0x03, 0x07, 0x0B, 0x10, 0x12, 0x13):
+                        # Test static and animated sheets commonly remapped across styles
+                        for sheet in (0x01, 0x03, 0x07, 0x0B, 0x10, 0x12, 0x13, 0x5C, 0x5D, 0x5E, 0x5F):
                             f.put(0x00C8, 0xAA)
                             f.put(0x00C9, 0xBB)
                             f.put(0x00CA, 0xCC)
@@ -597,6 +687,19 @@ class AbyssGbcCompiled65816Tests(unittest.TestCase):
             expected_cave_first = int(self._coverage["styles"]["cave"]["palette_words"][0], 16)
             live_first = f.get(0x7EC542) | (f.get(0x7EC543) << 8)
             self.assertEqual(live_first, expected_cave_first)
+
+            # 5. Cross-style transition into FOS frost b10 ($08C, blockset 10) refreshes $5F anim sheet
+            frost_id = style_ids["frost"]
+            f.put(0x00A0, 0x8C)
+            f.put(0x00A1, 0x00)
+            f.put(0x0AA1, 10)
+            f.put(0x0013, 0x0F)
+            f.put(0x0270, 0x00)
+            f.put(0x0271, 0x00)
+            _run_call(f, "AbyssGbc_SyncStyle", long_return=True, m8=True, x8=True)
+            self.assertEqual(f.get(0x0270), 0x5A)
+            self.assertEqual(f.get(0x0271), 0x5F, "Cross-style transition to $08C b10 must refresh $5F anim")
+            self.assertEqual(f.get(0x7F5408), frost_id)
         finally:
             f.close()
 
