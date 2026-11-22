@@ -196,6 +196,19 @@ OBJECT_ALLOCATION_REGIONS_PC = (
     (0x1486B3, 0x150000),
 )
 CANONICAL_LOROM_ROM_END_PC = 0x3F0000
+YAZE_GFX_RELOCATION_BANK5D_START = 0x5DA000
+YAZE_GFX_RELOCATION_BANK5D_END = 0x5DFC00
+YAZE_GFX_RELOCATION_BANK5D_MIN_ROM_BYTES = 0x2F0000
+YAZE_GFX_RELOCATION_BANK23_REGIONS = (
+    {"start": "0x238000", "end": "0x23C000"},
+    {"start": "0x23D000", "end": "0x23FC00"},
+)
+YAZE_GFX_RELOCATION_BANK5D_REGIONS = (
+    {
+        "start": f"0x{YAZE_GFX_RELOCATION_BANK5D_START:06X}",
+        "end": f"0x{YAZE_GFX_RELOCATION_BANK5D_END:06X}",
+    },
+)
 
 AUDITED_UNRESOLVED_ORG_CONTRACTS = {
     # Native backdrop trampoline patches the existing five-byte bank34 reader;
@@ -511,7 +524,7 @@ def scan_bank_ownership(
         0x23: "Yaze graphics below $23FC00; Oracle helpers/tables at $23FC00-$23FFFF",
         0x28: "ZSCustomOverworld (yaze writes overworld data, ASM patches hooks on top)",
         0x20: "Overworld map data (shared between yaze overworld editor and ASM)",
-        0x5D: "Dungeon BG sheets at $5D8000-$5D9FFF; OOSG v1 per-world $DF-$FE window pointer tables at $5DFC00-$5DFD7F (unclaimed slots Yaze-writable)",
+        0x5D: "Dungeon BG sheets at $5D8000-$5D9FFF; Yaze graphics sheet relocation at $5DA000-$5DFBFF; OOSG v1 per-world $DF-$FE window pointer tables at $5DFC00-$5DFD7F (unclaimed slots Yaze-writable)",
     }
 
     # Banks that are NOT in the dev ROM at all (asar creates them via ROM expansion)
@@ -1131,6 +1144,126 @@ def _validate_disjoint_named_ranges(
                 f"[0x{previous[1]:X}, 0x{previous[2]:X}) conflicts with "
                 f"{current[0]} [0x{current[1]:X}, 0x{current[2]:X})"
             )
+
+
+def _base_rom_extended_sheet_pc_extents(dev_data: bytes) -> list[tuple[str, int, int]]:
+    """Return (label, start_pc, end_pc) for live Bank $23 $DF..$FE base-ROM streams.
+
+    Yaze's gfx_sheet_storage CollectOtherExtents() stops at kGfxSheetCount (223 / $DE),
+    so any $DF..$FE base stream (such as World-2 Dragon Ship $FA/$FB/$FC) sitting inside
+    graphics_sheet_regions.allocation_regions would be invisible to Yaze and clobbered
+    on relocation.
+    """
+    if len(dev_data) < 0x120000:
+        return []
+    matches = 0
+    for sid in range(0xDF):
+        if (
+            dev_data[0x11FD00 + sid] == dev_data[0x004F80 + sid]
+            and dev_data[0x11FE00 + sid] == dev_data[0x00505F + sid]
+            and dev_data[0x11FF00 + sid] == dev_data[0x00513E + sid]
+        ):
+            matches += 1
+    if matches < 0xC0:
+        return []
+    from sheet_table import decomp, pc as sheet_pc
+    extents: list[tuple[str, int, int]] = []
+    for sid in range(0xDF, 0xFF):
+        snes = (
+            (dev_data[0x11FD00 + sid] << 16)
+            | (dev_data[0x11FE00 + sid] << 8)
+            | dev_data[0x11FF00 + sid]
+        )
+        if snes in (0x000000, 0xFFFFFF) or (snes & 0xFFFF) < 0x8000:
+            continue
+        low23 = snes & 0x7FFFFF
+        if 0x23FC00 <= low23 < 0x240000:
+            continue
+        start_pc = sheet_pc(snes)
+        if start_pc >= len(dev_data):
+            continue
+        try:
+            _, consumed = decomp(dev_data, snes)
+        except (IndexError, ValueError):
+            consumed = 1
+        extents.append((f"base_rom_ext_sheet_${sid:02X}", start_pc, start_pc + max(1, consumed)))
+    return extents
+
+
+def _validate_graphics_relocation_regions(
+    manifest: dict,
+    banks: list[dict],
+    *,
+    dev_data: Optional[bytes] = None,
+    has_gfx_sheet_table: bool = False,
+    has_dungeon_bg_sheets: bool = False,
+) -> None:
+    """Fail closed if Yaze graphics relocation overlaps ASM sheet storage or base $DF-$FE streams."""
+    gfx_regions = manifest.get("graphics_sheet_regions")
+    if not isinstance(gfx_regions, dict):
+        return
+    alloc_entries = gfx_regions.get("allocation_regions", [])
+    alloc_ranges: list[tuple[str, int, int]] = []
+    for idx, entry in enumerate(alloc_entries):
+        start_snes = int(entry["start"], 16)
+        end_snes = int(entry["end"], 16)
+        start_pc = _snes_to_pc(start_snes)
+        end_pc = _snes_to_pc(end_snes)
+        if start_pc >= end_pc:
+            raise ManifestGenerationError(
+                f"graphics_sheet_regions.allocation_regions[{idx}] is empty or reversed: {entry}"
+            )
+        if dev_data is not None and end_pc > len(dev_data):
+            raise ManifestGenerationError(
+                f"graphics_sheet_regions.allocation_regions[{idx}] "
+                f"[0x{start_pc:X}, 0x{end_pc:X}) exceeds dev ROM size 0x{len(dev_data):X}"
+            )
+        alloc_ranges.append((f"graphics_sheet_regions.allocation_regions[{idx}]", start_pc, end_pc))
+
+    _validate_disjoint_named_ranges(alloc_ranges, "graphics_sheet_regions.allocation_regions")
+
+    forbidden: list[tuple[str, int, int]] = []
+    for bank in banks:
+        if bank.get("ownership") in OWNED_BANK_TYPES:
+            bnum = int(bank["bank"], 16)
+            forbidden.append((f"owned_bank_0x{bnum:02X}", bnum * 0x8000, (bnum + 1) * 0x8000))
+    for meta_key in ("source_sprite_sheets", "snowpeak_graphics"):
+        meta = manifest.get(meta_key)
+        if not isinstance(meta, dict):
+            continue
+        for rkey in ("owned_region", "global_region", "global_overflow_region", "window_region"):
+            reg = meta.get(rkey)
+            if isinstance(reg, dict) and "pc_start" in reg and "pc_end" in reg:
+                forbidden.append((
+                    f"{meta_key}.{rkey}",
+                    int(reg["pc_start"], 16),
+                    int(reg["pc_end"], 16),
+                ))
+    if has_gfx_sheet_table:
+        forbidden.append(("Core/gfx_sheet_table.asm_tables", 0x11FC00, 0x120000))
+        forbidden.append(("OOSG_window_tables", 0x2EFC00, 0x2EFD80))
+    if has_dungeon_bg_sheets:
+        forbidden.append(("dungeon_bg_sheets", 0x2E8000, 0x2EA000))
+    for stream_name, stream_spec in manifest.get("dungeon_stream_regions", {}).items():
+        if not isinstance(stream_spec, dict):
+            continue
+        for idx, reg in enumerate(stream_spec.get("data_regions", [])):
+            forbidden.append((
+                f"dungeon_stream_regions.{stream_name}.data_regions[{idx}]",
+                _snes_to_pc(int(reg["start"], 16)),
+                _snes_to_pc(int(reg["end"], 16)),
+            ))
+    if dev_data is not None:
+        forbidden.extend(_base_rom_extended_sheet_pc_extents(dev_data))
+
+    for alloc_name, a_start, a_end in alloc_ranges:
+        for f_name, f_start, f_end in forbidden:
+            if a_start < f_end and f_start < a_end:
+                raise ManifestGenerationError(
+                    f"graphics_sheet_regions overlap: {alloc_name} "
+                    f"[0x{a_start:X}, 0x{a_end:X}) conflicts with {f_name} "
+                    f"[0x{f_start:X}, 0x{f_end:X})"
+                )
 
 
 def _dungeon_stream_parse_limit(
@@ -2477,6 +2610,7 @@ def generate_manifest(
             ) from exc
 
     # Also hash the exact editable ROM selected by the build, if it exists.
+    dev_data: Optional[bytes] = None
     if dev_rom_path.exists():
         try:
             dev_data = dev_rom_path.read_bytes()
@@ -2595,14 +2729,31 @@ def generate_manifest(
             " The full $23FC00-$23FFFF helper/table reservation is also "
             "protected, including padding; the mapped endpoint grants no bank $24 storage."
         )
-    # Graphics relocation excludes the selected D3 windows and the top tables.
-    # Existing sheet/source exclusions are retained below; no collision schema changes.
+    # Graphics relocation: expanded 4 MiB OOSG ROMs (Core/gfx_sheet_table.asm active) use
+    # dedicated shared Bank $5D space ($5DA000-$5DFBFF, 23 KiB), completely isolated from
+    # Bank $23 $DF-$FE base streams (Dragon Ship $FA/$FB/$FC), Bank $47/$44 sheet_overrides,
+    # $5D8000-$5D9FFF dungeon BG overrides, and $5DFC00-$5DFD7F OOSG window tables.
+    # Legacy 2 MiB ROMs and non-OOSG manifests retain Bank $23.
+    has_gfx_sheet_table = root / "Core/gfx_sheet_table.asm" in asm_sources
+    use_bank5d_relocation = has_gfx_sheet_table and (
+        dev_data is None or len(dev_data) >= YAZE_GFX_RELOCATION_BANK5D_MIN_ROM_BYTES
+    )
+    if use_bank5d_relocation:
+        gfx_reloc_desc = (
+            "Dedicated Yaze graphics sheet relocation in shared bank $5D ($5DA000-$5DFBFF, 23 KiB); "
+            "isolated from Bank $23 $DF-$FE base streams ($FA/$FB/$FC), D3 sheets ($23C000-$23CFFF), "
+            "Bank $47/$44 sheet_overrides, $5D8000-$5D9FFF dungeon BG overrides, and $5DFC00-$5DFD7F OOSG tables."
+        )
+        gfx_reloc_regions = [dict(r) for r in YAZE_GFX_RELOCATION_BANK5D_REGIONS]
+    else:
+        gfx_reloc_desc = (
+            "Shared bank $23 graphics relocation excludes D3 sheets at $23C000-$23CFFF "
+            "and Oracle helpers/tables at $23FC00-$23FFFF."
+        )
+        gfx_reloc_regions = [dict(r) for r in YAZE_GFX_RELOCATION_BANK23_REGIONS]
     manifest["graphics_sheet_regions"] = {
-        "description": "Shared bank $23 graphics relocation excludes D3 sheets at $23C000-$23CFFF and Oracle helpers/tables at $23FC00-$23FFFF.",
-        "allocation_regions": [
-            {"start": "0x238000", "end": "0x23C000"},
-            {"start": "0x23D000", "end": "0x23FC00"},
-        ],
+        "description": gfx_reloc_desc,
+        "allocation_regions": gfx_reloc_regions,
         "reserved_sheets": ["0x7B", "0x7C", "0x6F", "0x70"],
     }
     sheet_sources = [("source_sprite_sheets", Path("Data/graphics/source_sprite_sheets.json"),
@@ -2681,7 +2832,10 @@ def generate_manifest(
             ],
         }
     dungeon_bg_spec = root / "Data/graphics/dungeon_bg_sheets.json"
-    if dungeon_bg_spec.is_file() and defines.get("DISABLE_DUNGEON", 0) == 0:
+    has_dungeon_bg_sheets = (
+        dungeon_bg_spec.is_file() and defines.get("DISABLE_DUNGEON", 0) == 0
+    )
+    if has_dungeon_bg_sheets:
         import dungeon_bg_overrides
         try:
             bg_spec = dungeon_bg_overrides.read_spec(dungeon_bg_spec)
@@ -2692,6 +2846,14 @@ def generate_manifest(
             gid_hex = f"0x{dungeon_bg_overrides.number(entry['global_sheet']):02X}"
             if gid_hex not in reserved:
                 reserved.append(gid_hex)
+
+    _validate_graphics_relocation_regions(
+        manifest,
+        banks,
+        dev_data=dev_data,
+        has_gfx_sheet_table=(root / "Core/gfx_sheet_table.asm" in asm_sources),
+        has_dungeon_bg_sheets=has_dungeon_bg_sheets,
+    )
 
     manifest["protected_regions"] = {
         "description": protected_description,

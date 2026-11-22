@@ -995,6 +995,39 @@ class ReachableSourceTest(unittest.TestCase):
         manifest_with_bg = generate_manifest(self.fixture.root)
         self.assertTrue({"0x07", "0x1F", "0x22"}.issubset(
             manifest_with_bg["graphics_sheet_regions"]["reserved_sheets"]))
+        # Expanded 4 MiB dev ROMs partition Yaze graphics relocation into dedicated shared Bank $5D
+        # ($5DA000-$5DFBFF, 23 KiB), keeping Bank $23 $DF-$FE base streams ($FA/$FB/$FC) and
+        # Bank $47/$44 sheet_overrides completely disjoint.
+        rom_4m = self.fixture.write_dev_rom(rom_size=0x400000)
+        manifest_4m = generate_manifest(self.fixture.root, dev_rom_path=rom_4m)
+        self.assertEqual(
+            manifest_4m["graphics_sheet_regions"]["allocation_regions"],
+            [{"start": "0x5DA000", "end": "0x5DFC00"}],
+        )
+        # Verify Bank $47 / Bank $44 / $5D8000 / $5DFC00 overlap is refused fail-closed.
+        from generate_hack_manifest import _validate_graphics_relocation_regions
+        for bad_region in (
+            {"start": "0x478000", "end": "0x47FC00"},
+            {"start": "0x448000", "end": "0x44D000"},
+            {"start": "0x5D8000", "end": "0x5DA000"},
+            {"start": "0x5DF000", "end": "0x5DFD00"},
+        ):
+            bad_manifest = json.loads(json.dumps(manifest_4m))
+            bad_manifest["graphics_sheet_regions"]["allocation_regions"] = [bad_region]
+            bad_manifest["source_sprite_sheets"] = {
+                "owned_region": {"pc_start": "0x205000", "pc_end": "0x208000"},
+                "global_region": {"pc_start": "0x238000", "pc_end": "0x240000"},
+                "global_overflow_region": {"pc_start": "0x220000", "pc_end": "0x226000"},
+                "window_region": {"pc_start": "0x2EFC00", "pc_end": "0x2EFD80"},
+            }
+            with self.assertRaisesRegex(ManifestGenerationError, "graphics_sheet_regions overlap"):
+                _validate_graphics_relocation_regions(
+                    bad_manifest,
+                    bad_manifest["owned_banks"]["banks"],
+                    dev_data=rom_4m.read_bytes(),
+                    has_gfx_sheet_table=True,
+                    has_dungeon_bg_sheets=True,
+                )
         objects = manifest["dungeon_stream_regions"]["objects"]
         self.assertEqual(objects["strategy"], "copy_on_write")
         self.assertIn({"start": "0x298000", "end": "0x2A8000"},

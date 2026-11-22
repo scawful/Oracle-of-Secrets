@@ -27,6 +27,18 @@ class BankChecks(unittest.TestCase):
         self.assertEqual(len(out), 1)
         self.assertEqual(g.source_conflicts(g.BANK_CLAIMS, [("Sprites/Bosses/ganondorf.asm", 3, 0x2A)]), [])
 
+    def test_relocation_partition_guards_sheet_banks_and_oosg_tables(self):
+        self.assertEqual(g.check_relocation_partition(g.REPO_ROOT), [])
+        for bad in (
+            [{"start": "0x478000", "end": "0x47FC00"}],
+            [{"start": "0x448000", "end": "0x44E000"}],
+            [{"start": "0x5D8000", "end": "0x5DA000"}],
+            [{"start": "0x5DFA00", "end": "0x5DFD00"}],
+            [{"start": "0x628000", "end": "0x62C000"}],
+        ):
+            errs = g.check_relocation_partition(g.REPO_ROOT, allocation_regions=bad)
+            self.assertTrue(errs, f"expected relocation overlap error for {bad}")
+
 
 class Classify(unittest.TestCase):
     def test_off_limits_beats_owner(self):
