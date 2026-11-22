@@ -17,7 +17,7 @@ UpdateGbcPalette:
     LDX.w #GameboyLinkRedMail&$FFFF
   .apply
   SEP #$20
-  LDA.b #GameboyLinkPalette>>16
+  LDA.b #(GameboyLinkPalette>>16)|$80
   JSL Mask_LoadSp7PaletteTimed
   REP #$30 : PLX : PLP
   RTL
@@ -41,11 +41,10 @@ LinkState_GameboyInDungeonEntrance:
 {
   ; Preserve the actual entrance's world, but never choose GBC base art in D8.
   JSL LinkGraphics_ApplyD8Base : BCS .return
-  ; Cosmetic GBC transitions must not replace an active mask form.
+  ; Cosmetic GBC transitions must not replace any active mask/mount form
+  ; ($01..$05, $07..$0A); only human ($00) and GBC ($06) participate.
   LDA.w !CurrentMask : BEQ +
-  CMP.b #$08 : BEQ .return
-  CMP.b #$0A : BEQ .return
-  CMP.b #$05 : BCC .return
+  CMP.b #$06 : BNE .return
   +
   ; if link is in the dark world, change his sprite to the gbc one
   ; SavedWorld, not $0FFF: Sprite_Main copies it to $0FFF only once sprites
@@ -66,13 +65,12 @@ LinkState_GameboyInDungeonEntrance:
     JSL ShieldWorld_SyncBoth
     BRA .return
   .dark_world
-    LDA.w !CurrentMask : CMP.b #$05 : BEQ .return
-    CMP.b #$06 : BNE .apply_gbc
+    LDA.w !CurrentMask : CMP.b #$06 : BNE .apply_gbc
     LDA.b $BC : CMP.b #$3B : BEQ .return
   .apply_gbc
     LDA.b #$06 : STA.w $02B2
     LDA.b #$3B : STA.b $BC ; change link's sprite
-    JSL UpdateGbcPalette
+    JSL UpdateGbcPalette|$800000
     JSL ShieldWorld_SyncBoth
   .return
   JSL $0AFE80 ; Underworld_HandleLayerEffect
@@ -82,20 +80,18 @@ LinkState_GameboyInDungeonEntrance:
 ; Retain GBC sprite when exiting DW dungeons or loading into the Eon Abyss
 LoadOverworld_CheckForGbcLink:
 {
-  ; Cosmetic GBC transitions must not replace an active mask form.
+  ; Cosmetic GBC transitions must not replace or clear any active mask/mount
+  ; form ($01..$05, $07..$0A); only human ($00) and GBC ($06) switch forms.
   LDA.w !CurrentMask : BEQ +
-  CMP.b #$08 : BEQ .refresh
-  CMP.b #$0A : BEQ .refresh
-  CMP.b #$05 : BCC .refresh
+  CMP.b #$06 : BNE .refresh
   +
   ; SavedWorld, not $0FFF: on file load and continue Sprite_Main has not run
   ; yet, so $0FFF is still 0 here and the spotlight showed normal Link.
   LDA.l SavedWorld : BEQ .return_lw
-    LDA.w !CurrentMask : CMP.b #$05 : BEQ .refresh
-        LDA.b #$06 : STA.w $02B2
-        LDA.b #$3B : STA.b $BC   ; change link's sprite
-        JSL UpdateGbcPalette
-        BRA .done
+    LDA.b #$06 : STA.w $02B2
+    LDA.b #$3B : STA.b $BC   ; change link's sprite
+    JSL UpdateGbcPalette|$800000
+    BRA .done
   .return_lw
   STZ.w $02B2
   .refresh
@@ -109,17 +105,15 @@ LoadOverworld_CheckForGbcLink:
 
 OverworldTransition_CheckForGbcLink:
 {
-  ; Cosmetic GBC transitions must not replace an active mask form.
-  LDA.w !CurrentMask : BEQ +
-  CMP.b #$08 : BEQ .return
-  CMP.b #$0A : BEQ .return
-  CMP.b #$05 : BCC .return
-  +
   LDA.l SavedWorld : BEQ .return
-    LDA.w !CurrentMask : CMP.b #$05 : BEQ .return
-      LDA.b #$3B : STA.b $BC   ; change link's sprite
-      LDA.b #$06 : STA.w $02B2
-      JSL UpdateGbcPalette
+  ; Cosmetic GBC transitions must not replace any active mask/mount form.
+  LDA.w !CurrentMask : BEQ .apply_gbc
+  CMP.b #$06 : BNE .return
+    LDA.b $BC : CMP.b #$3B : BEQ .return
+  .apply_gbc
+    LDA.b #$3B : STA.b $BC   ; change link's sprite
+    LDA.b #$06 : STA.w $02B2
+    JSL UpdateGbcPalette|$800000
   .return
   JSL Link_HandleMovingAnimation_FullLongEntry
   RTL
@@ -137,7 +131,7 @@ MirrorWarp_PearllessArrival:
     LDA.b #$3B : STA.b $BC
     LDA.b #$06 : STA.w $02B2
     ; UpdateGbcPalette updates both live ($7EC6E0) and aux ($7EC4E0) buffers.
-    JSL UpdateGbcPalette
+    JSL UpdateGbcPalette|$800000
     JSL ShieldWorld_SyncBoth
     RTL
   .vanilla
@@ -159,16 +153,14 @@ MirrorWarp_PearlArrival:
   LDA.l SavedWorld : BEQ .done
   ; Without the pearl, MirrorWarp_PearllessArrival sets the form.
   LDA.l $7EF357 : BEQ .done
-  ; Cosmetic GBC transitions must not replace an active mask form.
+  ; Cosmetic GBC transitions must not replace any active mask/mount form.
   LDA.w !CurrentMask : BEQ +
-  CMP.b #$08 : BEQ .done
-  CMP.b #$05 : BCC .done
+  CMP.b #$06 : BNE .done
   +
-  LDA.w !CurrentMask : CMP.b #$05 : BEQ .done
     LDA.b #$3B : STA.b $BC
     LDA.b #$06 : STA.w $02B2
     ; UpdateGbcPalette updates both live ($7EC6E0) and aux ($7EC4E0) buffers.
-    JSL UpdateGbcPalette
+    JSL UpdateGbcPalette|$800000
     JSL ShieldWorld_SyncBoth
   .done
   LDA.l $7EF357
@@ -349,38 +341,40 @@ org $0CD774 : JSL FileSelect_SelectSlotLinkSprite : NOP #17 ; @hook module=Masks
 assert pc() == $0CD789
 
 ; Module08_02_LoadAndAdvance
-org $02EDC0 : JSL LoadOverworld_CheckForGbcLink ; @hook module=Masks name=LoadOverworld_CheckForGbcLink kind=jsl target=LoadOverworld_CheckForGbcLink
+org $02EDC0 : JSL LoadOverworld_CheckForGbcLink|$800000 ; @hook module=Masks name=LoadOverworld_CheckForGbcLink kind=jsl target=LoadOverworld_CheckForGbcLink
 
 ; Overworld_RunScrollTransition
-org $02ABDA : JSL OverworldTransition_CheckForGbcLink ; @hook module=Masks name=OverworldTransition_CheckForGbcLink kind=jsl target=OverworldTransition_CheckForGbcLink
+org $02ABDA : JSL OverworldTransition_CheckForGbcLink|$800000 ; @hook module=Masks name=OverworldTransition_CheckForGbcLink kind=jsl target=OverworldTransition_CheckForGbcLink
 
 ; LinkState_CrossingWorlds
-org $07A9B1 : JSL LinkState_GameboyForm ; @hook module=Masks name=LinkState_GameboyForm kind=jsl target=LinkState_GameboyForm
+org $07A9B1 : JSL LinkState_GameboyForm|$800000 ; @hook module=Masks name=LinkState_GameboyForm kind=jsl target=LinkState_GameboyForm
 
 ; HandleFollowersAfterMirroring (.check_for_pearl, pearl read)
 assert read4($07AB03) == $7EF357AF || read1($07AB03) == $22, "Unexpected pearl check in HandleFollowersAfterMirroring"
-org $07AB03 : JSL MirrorWarp_PearlArrival ; @hook module=Masks name=MirrorWarp_PearlArrival kind=jsl target=MirrorWarp_PearlArrival expected_m=8 expected_x=8
+org $07AB03 : JSL MirrorWarp_PearlArrival|$800000 ; @hook module=Masks name=MirrorWarp_PearlArrival kind=jsl target=MirrorWarp_PearlArrival expected_m=8 expected_x=8
 assert pc() == $07AB07
 
 ; HandleFollowersAfterMirroring (.check_for_pearl, no pearl)
-org $07AB09 : JSL MirrorWarp_PearllessArrival : NOP #4 ; @hook module=Masks name=MirrorWarp_PearllessArrival kind=jsl target=MirrorWarp_PearllessArrival expected_m=8 expected_x=8
+org $07AB09 : JSL MirrorWarp_PearllessArrival|$800000 : NOP #4 ; @hook module=Masks name=MirrorWarp_PearllessArrival kind=jsl target=MirrorWarp_PearllessArrival expected_m=8 expected_x=8
 
 ; Module07_Underworld
-org $0287A4 : JSL LinkState_GameboyInDungeonEntrance ; @hook module=Masks name=LinkState_GameboyInDungeonEntrance kind=jsl target=LinkState_GameboyInDungeonEntrance
+org $0287A4 : JSL LinkState_GameboyInDungeonEntrance|$800000 ; @hook module=Masks name=LinkState_GameboyInDungeonEntrance kind=jsl target=LinkState_GameboyInDungeonEntrance
 
 pullpc
 LinkState_GameboyForm:
 {
   SEP #$30
-  ; A cosmetic world transition must not replace the active Garo form.
-  LDA.w !CurrentMask : CMP.b #$08 : BEQ .return
+  ; Cosmetic world transitions must preserve any active mask/mount form.
+  LDA.w !CurrentMask : BEQ +
+  CMP.b #$06 : BNE .return
+  +
   LDA $02B2 : CMP.b #$06 : BEQ .already_gbc
     LDA.l SavedWorld : BEQ .return ; not in dark world
       .transform
       JSL PlayerTransform
       LDA #$3B : STA $BC   ; change link's sprite
       LDA #$06 : STA $02B2
-      JSL UpdateGbcPalette
+      JSL UpdateGbcPalette|$800000
       BRA .return
 
   .already_gbc

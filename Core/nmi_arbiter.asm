@@ -33,7 +33,7 @@ pushpc
 ; Hook NMI_DoUpdates header ($0089E0..$0089E6, 7 B: REP #$10 : LDA #$80 : STA $2115).
 org $0089E0 ; @hook module=Core name=NmiArbiter_BeginVBlankHook kind=jsl target=NmiArbiter_BeginVBlank expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=16 protected_size=7
   assert read4($0089E0) == $80A910C2 && read3($0089E4) == $21158D, "Vanilla NMI_DoUpdates header moved"
-  JSL NmiArbiter_BeginVBlank
+  JSL NmiArbiter_BeginVBlank|$800000
   NOP #3
 assert pc() == $0089E7
 
@@ -217,7 +217,7 @@ NmiArbiter_TrySpendAnimBg:
   LDA.l Slot1_ArbiterActive : AND.w #$00FF : BEQ .grant
   LDA.l Nmi_CustomDmaUsed : AND.w #$00FF : BNE .yield
   LDA.w #$0400
-  JSL NmiArbiter_TrySpend : BCS .yield
+  JSL NmiArbiter_TrySpend|$800000 : BCS .yield
   .grant
   PLA : PLP
   CLC : RTL
@@ -253,7 +253,7 @@ NmiArbiter_TrySpend512:
   PHP : REP #$20 : PHA
   LDA.w #512
 NmiArbiter_TrySpendKorlShared:
-  JSL NmiArbiter_TrySpend : BCS .yield
+  JSL NmiArbiter_TrySpend|$800000 : BCS .yield
   PLA : PLP
   CLC : RTL
   .yield
@@ -415,7 +415,7 @@ Slot1_Acquire:
   ; Invalidate all 5 sibling Slot-1 lanes first, keeping only our owner slot
   SEP #$20
   LDA 5, S
-  JSL Slot1_InvalidateAll
+  JSL Slot1_InvalidateAll|$800000
 
   REP #$20
   LDA 5, S : AND.w #$00FF : TAX         ; X = owner_id
@@ -449,6 +449,8 @@ Slot1_Acquire:
 ; Preserves P, A, X, Y, DBR.
 ; ---------------------------------------------------------
 NmiArbiter_RunSlot1:
+  JML .fast_entry|$800000
+.fast_entry
 {
   PHP : PHB : REP #$30 : PHA : PHX : PHY
   SEP #$20
@@ -478,39 +480,49 @@ NmiArbiter_RunSlot1:
   BRA .have_owner
 
 .scan_legacy
-  ; Fallback: if a legacy/held lane wrote bit 7 directly to *_VramState without
-  ; calling Slot1_Acquire, adopt it cleanly and invalidate siblings.
-  LDX.w #1
-  .scan_loop
-    REP #$20
-    TXA : ASL : TAX
-    LDA.l Slot1_LegacyWram7FAddr, X : BEQ .scan_none
-      PHX
-      TAX
-      SEP #$20
-      LDA.l $7F0000, X
-      BMI .adopt_legacy
-      PLX
-    .scan_none
-    REP #$20 : TXA : LSR : TAX
-    .scan_next
-    INX
-    CPX.w #!Slot1Owner_Count : BCC .scan_loop
+  ; Fallback: unrolled 6-lane legacy *_VramState check in FastROM $E8 (M=8, X=16)
+  ; matching Slot1Owner 1..6 priority order with zero table/pointer loop overhead.
+  if defined("HYLIAN_GUARD_WRAM_DEFINED")
+    LDA.l HylianGuard_VramState : BPL +
+      LDX.w #1 : BRL .adopt_legacy
+    +
+  endif
+  if defined("WAYWARD_WRAM_DEFINED")
+    LDA.l WaywardNpc_VramState : BPL +
+      LDX.w #2 : BRL .adopt_legacy
+    +
+  endif
+  if defined("GORON_CAST_WRAM_DEFINED")
+    LDA.l GoronCast_VramState : BPL +
+      LDX.w #3 : BRL .adopt_legacy
+    +
+  endif
+  if defined("MM_DEKU_WRAM_DEFINED")
+    LDA.l MmDeku_VramState : BPL +
+      LDX.w #4 : BRL .adopt_legacy
+    +
+  endif
+  if defined("SEA_ZORA_CAST_WRAM_DEFINED")
+    LDA.l SeaZoraCast_VramState : BPL +
+      LDX.w #5 : BRL .adopt_legacy
+    +
+  endif
+  if defined("MM_HMS_WRAM_DEFINED")
+    LDA.l MmHms_VramState : BPL +
+      LDX.w #6 : BRL .adopt_legacy
+    +
+  endif
   BRL .idle_chain_korok
 
 .adopt_legacy
-  ; Stack: 1,S = (owner*2); A = legacy VramState ($80..$87)
-  PHA                                   ; 1,S = state, 2,S = owner*2
-  REP #$20
-  LDA 2, S : LSR                        ; owner (1..6)
-  SEP #$20
-  JSL Slot1_InvalidateAll
+  ; X = owner (1..6), A = legacy VramState ($80..$87)
+  PHA                                   ; 1,S = state
+  TXA
+  JSL Slot1_InvalidateAll|$800000
   STA.l Slot1_ActiveOwner
-  TAX                                   ; X = owner
   PLA                                   ; A = legacy state
   STA.l Slot1_Stage
   STA.l Slot1_LaneVramMirror, X
-  PLX                                   ; discard (owner*2)
 
 .have_owner
   ; Restrict Slot-1 VRAM streaming to active gameplay ($07 UW, $09 OW, $0B Special).
@@ -526,7 +538,7 @@ NmiArbiter_RunSlot1:
   REP #$20
   AND.w #$00FF : ASL : TAX
   LDA.l Slot1_ChunkBytes, X : BEQ .idle_chain_korok
-  JSL NmiArbiter_TrySpend : BCS .yield
+  JSL NmiArbiter_TrySpend|$800000 : BCS .yield
 
   ; Dispatch 1 stage (256 B) to the active owner's Bank-local stage DMA handler.
   ; Handler contract: Entry M=8, X=16, DBR=$00; returns new legacy state in 8-bit A.
@@ -574,7 +586,7 @@ if defined("KOROK_NMI_DEFINED")
     ; Active Korok 256 B DMA needed: verify VBlank budget before chaining!
     REP #$20
     LDA.w #256
-    JSL NmiArbiter_TrySpend : BCS .korok_yield
+    JSL NmiArbiter_TrySpend|$800000 : BCS .korok_yield
   .do_chain_korok
   REP #$30
   PLY : PLX : PLA : PLB : PLP

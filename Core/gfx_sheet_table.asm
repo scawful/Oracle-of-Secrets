@@ -103,7 +103,9 @@ GfxSheet_GetPtr_BgCA:
       LDA.b #((!GfxSheet_DragonShipFA)>>16)&$FF : STA.b $CA
     .dragon_ship_done
   endif
-  JSL Oracle_AbyssGbc_RemapBg
+  LDA.l $7E001B : BEQ .skip_abyss_remap
+    JSL Oracle_AbyssGbc_RemapBg
+  .skip_abyss_remap
   if defined("WALLSEL_GFX")
     if !WALLSEL_GFX == 1
       JSL WallSel_RemapBg
@@ -221,7 +223,7 @@ padbyte $EA
 
 ; LoadItemGFX_sheet0 (Y = 0). Vanilla also stored the bank to $05.
 org $00D53B ; @hook module=Core name=GfxSheet_LoadItemGFX_sheet0 kind=jsl target=GfxSheet_GetPtr_Spr expected_m=8 expected_x=8
-  JSL GfxSheet_GetPtr_Spr
+  JSL GfxSheet_GetPtr_Spr|$800000
   LDA.b $02 : STA.b $05
   pad $00D54C
 
@@ -232,28 +234,28 @@ org $00E2D8 ; @hook module=Core name=GfxSheet_LoadDefaultGraphics kind=jsl targe
 
 ; Graphics_LoadChrHalfSlot. Vanilla also stored the bank to $05.
 org $00E462 ; @hook module=Core name=GfxSheet_LoadChrHalfSlot kind=jsl target=GfxSheet_GetPtr_Spr expected_m=8 expected_x=8
-  JSL GfxSheet_GetPtr_Spr
+  JSL GfxSheet_GetPtr_Spr|$800000
   LDA.b $02 : STA.b $05
   pad $00E473
 
 ; LoadCommonSprites, first sequence (Y = $0AA4).
 org $00E6BA ; @hook module=Core name=GfxSheet_LoadCommonSprites_a kind=jsl target=GfxSheet_GetPtr_Spr expected_m=8 expected_x=8
-  JSL GfxSheet_GetPtr_Spr
+  JSL GfxSheet_GetPtr_Spr|$800000
   pad $00E6C9
 
 ; LoadCommonSprites, second sequence (Y = 6).
 org $00E72E ; @hook module=Core name=GfxSheet_LoadCommonSprites_b kind=jsl target=GfxSheet_GetPtr_Spr expected_m=8 expected_x=8
-  JSL GfxSheet_GetPtr_Spr
+  JSL GfxSheet_GetPtr_Spr|$800000
   pad $00E73D
 
 ; Decompress_sprite_arbitrary. The BRA Decompress at $00E781 is unchanged.
 org $00E772 ; @hook module=Core name=GfxSheet_DecompressSprite kind=jsl target=GfxSheet_GetPtr_SprCA expected_m=8 expected_x=8
-  JSL GfxSheet_GetPtr_SprCA
+  JSL GfxSheet_GetPtr_SprCA|$800000
   pad $00E781
 
 ; Decompress_background_arbitrary. Falls through into Decompress at $00E79E.
 org $00E78F ; @hook module=Core name=GfxSheet_DecompressBackground kind=jsl target=GfxSheet_GetPtr_BgCA expected_m=8 expected_x=8
-  JSL GfxSheet_GetPtr_BgCA
+  JSL GfxSheet_GetPtr_BgCA|$800000
   pad $00E79E
 
 pullpc

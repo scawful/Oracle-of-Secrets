@@ -5,7 +5,7 @@
 ; Stack contract: HUD_ClockDisplay uses PHP/PLP only; RunClock and DrawClockToHud
 ; must not perform unbalanced PHA/PLA/PHX/PLX/PHY/PLY so that PLP restores the same P.
 org $068361 ; @hook module=Overworld
-  JSL HUD_ClockDisplay
+  JSL HUD_ClockDisplay|$800000
 pullpc
 HUD_ClockDisplay:
 {
@@ -14,17 +14,17 @@ HUD_ClockDisplay:
   if !ENABLE_GLADE_AMBUSH == 1
     JSL KydrogLanding_Tick ; Abyss landing pan (Sprites/Bosses/kydrog.asm)
   endif
-  JSL SongTintTick ; After RunClock: repaints over an hourly palette refresh
-    JSL DreamWisdom_HUDHidden : BCS .no_clock ; Wisdom scene: HUD blank
+  JSL SongTintTick|$800000 ; After RunClock: repaints over an hourly palette refresh
+    JSL DreamWisdom_HUDHidden|$800000 : BCS .no_clock ; Wisdom scene: HUD blank
   JSR DrawClockToHud
     .no_clock
   ; Vanilla calls Garnish_ExecuteUpperSlots_long from Sprite_Main with 8-bit
   ; A/X/Y (LDX.b #$1D / CPX.b #$0E). With 16-bit X the upper slots ($0F-$1D)
   ; never ran: thrown pot/bush debris (garnish $16) froze invisibly (2026-09-26).
   SEP #$30
-    JSL RichardQuest_Tick ; Overworld/richard_quest.asm
+    JSL RichardQuest_Tick|$800000 ; Overworld/richard_quest.asm
   if !DISABLE_SPRITES == 0
-    JSL WaywardTravel_Tick ; Sprites/NPCs/wayward_villager.asm (Bank $34)
+    JSL WaywardTravel_Tick|$800000 ; Sprites/NPCs/wayward_villager.asm (Bank $34)
   endif
   JSL $09B06E ; Restore Garnish_ExecuteUpperSlots_long
   PLP
@@ -34,7 +34,7 @@ HUD_ClockDisplay:
 ; Zarby Intro and Credits fix
 pushpc
 org $0CC265 ; Intro_FadeLogoIn ; @hook module=Overworld
-  JSL LogoFadeInSetClock
+  JSL LogoFadeInSetClock|$800000
 pullpc
 LogoFadeInSetClock:
 {
@@ -51,7 +51,7 @@ LogoFadeInSetClock:
 
 pushpc
 org $0CCA59 ; @hook module=Overworld
-  JSL ResetClockTriforceRoom
+  JSL ResetClockTriforceRoom|$800000
 pullpc
 ResetClockTriforceRoom:
 {
@@ -263,7 +263,7 @@ endif
       LDY.w #$0020 : STY.w $4305                ; 32 bytes ($014 strip + $015 icon)
       LDA.b #$01 : STA.w $420B
 if defined("NMI_ARBITER_DEFINED")
-      REP #$20 : LDA.w #32 : JSL NmiArbiter_ForceSpend : SEP #$20
+      REP #$20 : LDA.w #32 : JSL NmiArbiter_ForceSpend|$800000 : SEP #$20
 endif
     .icon_chr_ok
 if defined("ENABLE_HORSE_FORM")
@@ -286,7 +286,7 @@ if !ENABLE_HORSE_FORM == 1
       LDY.w #$000A : STY.w $4305
       STA.w $420B
 if defined("NMI_ARBITER_DEFINED")
-      REP #$20 : LDA.w #20 : JSL NmiArbiter_ForceSpend : SEP #$20
+      REP #$20 : LDA.w #20 : JSL NmiArbiter_ForceSpend|$800000 : SEP #$20
 endif
       ; Dirty-flagged 64B Carrot CHR upload ($7A48/$7A10): once per mount/transition.
       LDA.l HudChrCache : BPL +
@@ -303,7 +303,7 @@ endif
         LDY.w #$0020 : STY.w $4305
         STA.w $420B
 if defined("NMI_ARBITER_DEFINED")
-        REP #$20 : LDA.w #64 : JSL NmiArbiter_ForceSpend : SEP #$20
+        REP #$20 : LDA.w #64 : JSL NmiArbiter_ForceSpend|$800000 : SEP #$20
 endif
       JMP .done
 
@@ -326,7 +326,7 @@ endif
     LDY.w #$000A : STY.w $4305
     STA.w $420B
 if defined("NMI_ARBITER_DEFINED")
-    REP #$20 : LDA.w #20 : JSL NmiArbiter_ForceSpend : SEP #$20
+    REP #$20 : LDA.w #20 : JSL NmiArbiter_ForceSpend|$800000 : SEP #$20
 endif
 else
   .maybe_carrots_hidden
@@ -396,10 +396,52 @@ RunClock:
 
   JSR TimeSystem_UpdateGBCLink
   JSR CheckForSongOfTime
-  
-  JSR TimeSystem_IncrementTime : BCC .return
 
-  JSR TimeSystem_UpdatePalettes
+  if defined("COLORSUB_LUT_DEFINED")
+    LDA.l AbyssFastRom_PalStage : BEQ .normal_tick
+    LDA.b $1B : BNE .abort_stage
+    LDA.b $10 : CMP.b #$09 : BEQ .check_stage
+                CMP.b #$0B : BEQ .check_stage
+  .abort_stage
+    LDA.b #$00 : STA.l AbyssFastRom_PalStage
+    BRA .normal_tick
+  .check_stage
+    LDA.l AbyssFastRom_PalStage
+    CMP.b #$02 : BEQ .run_stage2
+    CMP.b #$03 : BEQ .run_stage3
+    LDA.b #$00 : STA.l AbyssFastRom_PalStage
+  .normal_tick
+    JSR TimeSystem_IncrementTime : BCC .return
+    ; Skip redundant full-CGRAM reloads on hours that keep identical
+    ; ColorSub LUT phase and CheckIfNight boundary ({22,23,0..4}, {8..16}).
+    LDA.l TimeState.Hours
+    BEQ .return
+    CMP.b #$05 : BCC .return
+    CMP.b #$09 : BCC .start_stage1
+    CMP.b #$11 : BCC .return
+    CMP.b #$17 : BEQ .return
+  .start_stage1
+    JSL TimeSystem_PalStage1|$800000
+    RTS
+  .run_stage2
+    JSR TimeSystem_IncrementTime
+    JSL TimeSystem_PalStage2|$800000
+    RTS
+  .run_stage3
+    JSR TimeSystem_IncrementTime : BCC +
+      LDA.l TimeState.Hours
+      BEQ +
+      CMP.b #$05 : BCC +
+      CMP.b #$09 : BCC .start_stage1
+      CMP.b #$11 : BCC +
+      CMP.b #$17 : BEQ +
+    +
+    JSL TimeSystem_PalStage3|$800000
+    RTS
+  else
+    JSR TimeSystem_IncrementTime : BCC .return
+    JSR TimeSystem_UpdatePalettes
+  endif
 
   .return
   RTS
@@ -421,7 +463,7 @@ TimeSystem_CheckCanRun:
     .overworld
     ; Sprite gfx reload gate: TimeSystem_GfxGate (Items/ocarina.asm, bank $2B;
     ; bank $34 has no room). M=8 in and out, X width kept, A clobbered.
-    JSL TimeSystem_GfxGate
+    JSL TimeSystem_GfxGate|$800000
 
     .skip_reload_gfx
     LDA $11 : CMP #$23 : BNE .mosaic ; HDMA transfer? (warping)
@@ -443,15 +485,15 @@ TimeSystem_CheckCanRun:
 
 TimeSystem_UpdateGBCLink:
 {
+  ; Fast-exit before D8 lookup when in LW ($00) or already transformed ($02B2 != 0).
+  LDA.l SavedWorld : BEQ .light_world
+  LDA.l $7E02B2 : BNE .already_gbc_or_minish
   ; The clock also runs indoors. Match the dungeon loader and mask-removal
   ; base-form policy instead of reapplying GBC art from the return's world.
   JSL LinkGraphics_ApplyD8Base : BCS .light_world
-  ; GBC Link code
-  LDA.l SavedWorld : BEQ .light_world
-    LDA $02B2 : BNE .already_gbc_or_minish
-      JSL UpdateGbcPalette
-      LDA.b #$3B : STA $BC   ; change link's sprite
-      LDA.b #$06 : STA $02B2 ; set the form id
+    JSL UpdateGbcPalette|$800000
+    LDA.b #$3B : STA.b $BC   ; change link's sprite
+    LDA.b #$06 : STA.l $7E02B2 ; set the form id
   .light_world
   .already_gbc_or_minish
   RTS
@@ -496,16 +538,30 @@ TimeSystem_UpdatePalettes:
       RTS
     .outdoors
 
-    JSL RomToPaletteBuffer	; update buffer palette
-    if !SPECIAL_OVERWORLD_PALETTE_ENABLED == 1
-    JSL Oracle_SpecialOverworldPaletteCompleteBuffer
+    if defined("COLORSUB_LUT_DEFINED")
+      LDA.b #$01 : STA.l AbyssFastRom_BatchFlag
+      LDA.b #$00 : STA.l AbyssFastRom_BatchFlag+1
+      JSL RomToPaletteBuffer	; load raw buffer palette; batch-tint below
+      if !SPECIAL_OVERWORLD_PALETTE_ENABLED == 1
+      JSL Oracle_SpecialOverworldPaletteCompleteBuffer
+      endif
+      LDA.b #$00 : STA.l AbyssFastRom_BatchFlag
+      JSL BatchTintAuxBuffer|$800000
+    else
+      JSL RomToPaletteBuffer	; update buffer palette
+      if !SPECIAL_OVERWORLD_PALETTE_ENABLED == 1
+      JSL Oracle_SpecialOverworldPaletteCompleteBuffer
+      endif
     endif
     JSL PaletteBufferToEffective	; update effective palette
     if !DISABLE_MASKS == 0
-      ; Hourly dusk/dawn transitions: PaletteBufferToEffective skips SP-7 while
-      ; a mask is active ($7E02B2), so re-tint via LoadDayNightPaletteEffect.
+      ; Hourly dusk/dawn transitions: OverworldLoadScreensPaletteSet ($02C692)
+      ; already ran Palette_ArmorAndGloves ($1BEDF9); for GBC Link ($06),
+      ; UpdateGbcPalette already wrote tinted SP-7 into both $7EC4E0 and
+      ; $7EC6E0 (preserved across PaletteBufferToEffective), so skip a 2nd pass.
       LDA.l $7E02B2 : BEQ .skip_mask_tint
       CMP.b #$09 : BEQ .skip_mask_tint
+      CMP.b #$06 : BEQ .skip_mask_tint
         PHP : PHX : PHY
         SEP #$30
         JSL Palette_ArmorAndGloves
@@ -516,7 +572,7 @@ TimeSystem_UpdatePalettes:
     ; Refresh explicitly even in diagnostic builds with Masks disabled.
     ; An hourly tint change does not change overlays: keep $1C/$1D, $99/$9A,
     ; fixed color and BG scroll exactly as the active overlay configured them.
-    JSL RefreshOverworldBackdrop
+    JSL RefreshOverworldBackdrop|$800000
     LDA.b #$01 : STA.l TimeState.GfxDirty
     INC.b $15
     RTS
@@ -645,6 +701,13 @@ OverworldLoadScreensPaletteSet = $02C692
 ; Change buffer palette of trees,houses,rivers,etc.
 RomToPaletteBuffer:
 {
+  JSR RomToPaletteBuffer_Stage1_Local
+  JSR OverworldLoadScreensPaletteSet
+  RTL
+}
+
+RomToPaletteBuffer_Stage1_Local:
+{
   LDX.b $8A
   if !SPECIAL_OVERWORLD_NATIVE == 1
   LyraCall_SpritePalette_0 = pc()
@@ -661,10 +724,18 @@ RomToPaletteBuffer:
   LDA.l OverworldPalettesScreenToSet_New,X
   endif
   JSL OverworldPalettesLoader
-  JSR Overworld_CopyPalettesToCache
-  JSR OverworldLoadScreensPaletteSet 
-  RTL
+  RTS
 }
+
+RomToPaletteBuffer_Stage1:
+  JSR RomToPaletteBuffer_Stage1_Local
+  RTL
+
+RomToPaletteBuffer_Stage2:
+  JSR OverworldLoadScreensPaletteSet
+  RTL
+
+assert pc() <= $030000, "Bank $02 RomToPaletteBuffer helpers exceeded $02FFFF"
 
 PalBuf300_HUD = $7EC300
 PalBuf340_BG = $7EC340
@@ -675,50 +746,281 @@ PalCgram540_BG = $7EC540
 PalCgram600_Spr = $7EC600
 
 ; Palettes_LoadSingle.next_color
-org $1BEF3D : JSL LoadDayNightPaletteEffect ; @hook module=Overworld name=LoadDayNightPaletteEffect kind=jsl target=LoadDayNightPaletteEffect
+org $1BEF3D : JSL LoadDayNightPaletteEffect|$800000 ; @hook module=Overworld name=LoadDayNightPaletteEffect kind=jsl target=LoadDayNightPaletteEffect
 
 ; Palettes_LoadMultiple.next_color
-org $1BEF61 : JSL LoadDayNightPaletteEffect ; @hook module=Overworld name=LoadDayNightPaletteEffect kind=jsl target=LoadDayNightPaletteEffect
+org $1BEF61 : JSL LoadDayNightPaletteEffect|$800000 ; @hook module=Overworld name=LoadDayNightPaletteEffect kind=jsl target=LoadDayNightPaletteEffect
 
 ; Palettes_LoadMultiple_Arbitrary.next_color
-org $1BEF84 : JSL LoadDayNightPaletteEffect ; @hook module=Overworld name=LoadDayNightPaletteEffect kind=jsl target=LoadDayNightPaletteEffect
+org $1BEF84 : JSL LoadDayNightPaletteEffect|$800000 ; @hook module=Overworld name=LoadDayNightPaletteEffect kind=jsl target=LoadDayNightPaletteEffect
 
 pullpc
+AbyssFastRom_PalSubColor = $7F5F42 ; 2B scratch within W3 WRAM $7F5F42..$7F5F51
+AbyssFastRom_BatchFlag   = $7F5F44 ; 2B batch-tint bypass flag ($0001 during UpdatePalettes)
+AbyssFastRom_PalStage    = $7F5F46 ; 1B staged hourly palette pipeline (0=idle, 2..3=pending)
+assert AbyssFastRom_PalStage+1 <= $7F5F52
+
 LoadDayNightPaletteEffect:
 {
-  STA.l TimeState.SubColor : CPX #$0041 : BPL .title_check
+  CPX.w #$0041 : BCC .write_direct
+  STA.l AbyssFastRom_PalSubColor
+  if defined("COLORSUB_LUT_DEFINED")
+    CPX.w #$01E0 : BCS .no_batch
+    LDA.l AbyssFastRom_BatchFlag : BNE .restore_a
+  .no_batch
+  endif
+  LDA.b $1B : AND.w #$00FF : BNE .restore_a
+  LDA.b $10 : AND.w #$00FF
+  SEC : SBC.w #$0005
+  CMP.w #$000D : BCS .restore_a
+  if defined("COLORSUB_LUT_DEFINED")
+    JML LoadDayNight_LutFast|$800000
+  else
+    LDA.l AbyssFastRom_PalSubColor
+    STA.l TimeState.SubColor
+    PHX
+    JSL ColorSubEffect
+    PLX
     STA.l PalBuf300_HUD, X
     RTL
-  .title_check
-
-  ; title or file select screen ?
-  LDA $10 : AND #$00FF : CMP #$0002	: BCS .outin_check
-    LDA.l TimeState.SubColor
-    STA.l PalBuf300_HUD, X
-    RTL
-  .outin_check
-
-  LDA.b $10 : AND #$00FF : CMP.w #$0005 : BCC .restorecode
-                           CMP.w #$0012 : BCS .restorecode
-    BRA .overworld
-  .restorecode
-  LDA.l TimeState.SubColor
-  STA.l PalBuf300_HUD, X
-  RTL
-
-  .overworld
-  LDA $1B : AND #$00FF : BEQ .outdoors2
-    LDA.l TimeState.SubColor
-    STA.l PalBuf300_HUD,X
-    RTL
-  .outdoors2
-
-  PHX
-  JSL ColorSubEffect
-  PLX
+  endif
+.restore_a
+  LDA.l AbyssFastRom_PalSubColor
+.write_direct
   STA.l PalBuf300_HUD, X
   RTL
 }
+
+if defined("COLORSUB_LUT_DEFINED")
+pushpc
+org $688900 ; @manifest-org-bank=$68
+; FastROM ($E8) ColorSub LUT dispatch for LoadDayNightPaletteEffect.
+; Entry: M=16, X=16, X = CGRAM byte offset,
+;        AbyssFastRom_PalSubColor = input BGR555 color, Y preserved.
+LoadDayNight_LutFast:
+{
+  LDA.l TimeState.Hours : AND.w #$00FF
+  CMP.w #$0018 : BCS .identity
+  ASL
+  PHX
+  TAX
+  JMP (.hour_dispatch, X)
+.identity
+  LDA.l AbyssFastRom_PalSubColor : AND.w #$7FFF
+  STA.l PalBuf300_HUD, X
+  RTL
+.phase0:
+  LDA.l AbyssFastRom_PalSubColor : ASL : BMI .p0_odd
+  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase0_Lo, X
+  PLX : STA.l PalBuf300_HUD, X : RTL
+.p0_odd:
+  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase0_Hi, X
+  PLX : STA.l PalBuf300_HUD, X : RTL
+.phase1:
+  LDA.l AbyssFastRom_PalSubColor : ASL : BMI .p1_odd
+  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase1_Lo, X
+  PLX : STA.l PalBuf300_HUD, X : RTL
+.p1_odd:
+  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase1_Hi, X
+  PLX : STA.l PalBuf300_HUD, X : RTL
+.phase2:
+  LDA.l AbyssFastRom_PalSubColor : ASL : BMI .p2_odd
+  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase2_Lo, X
+  PLX : STA.l PalBuf300_HUD, X : RTL
+.p2_odd:
+  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase2_Hi, X
+  PLX : STA.l PalBuf300_HUD, X : RTL
+.phase3:
+  LDA.l AbyssFastRom_PalSubColor : ASL : BMI .p3_odd
+  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase3_Lo, X
+  PLX : STA.l PalBuf300_HUD, X : RTL
+.p3_odd:
+  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase3_Hi, X
+  PLX : STA.l PalBuf300_HUD, X : RTL
+.phase4:
+  LDA.l AbyssFastRom_PalSubColor : ASL : BMI .p4_odd
+  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase4_Lo, X
+  PLX : STA.l PalBuf300_HUD, X : RTL
+.p4_odd:
+  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase4_Hi, X
+  PLX : STA.l PalBuf300_HUD, X : RTL
+.phase5:
+  LDA.l AbyssFastRom_PalSubColor : ASL : BMI .p5_odd
+  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase5_Lo, X
+  PLX : STA.l PalBuf300_HUD, X : RTL
+.p5_odd:
+  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase5_Hi, X
+  PLX : STA.l PalBuf300_HUD, X : RTL
+.phase6:
+  LDA.l AbyssFastRom_PalSubColor : ASL : BMI .p6_odd
+  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase6_Lo, X
+  PLX : STA.l PalBuf300_HUD, X : RTL
+.p6_odd:
+  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase6_Hi, X
+  PLX : STA.l PalBuf300_HUD, X : RTL
+.phase7:
+  LDA.l AbyssFastRom_PalSubColor : ASL : BMI .p7_odd
+  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase7_Lo, X
+  PLX : STA.l PalBuf300_HUD, X : RTL
+.p7_odd:
+  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase7_Hi, X
+  PLX : STA.l PalBuf300_HUD, X : RTL
+.phase8:
+  LDA.l AbyssFastRom_PalSubColor : ASL : BMI .p8_odd
+  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase8_Lo, X
+  PLX : STA.l PalBuf300_HUD, X : RTL
+.p8_odd:
+  BIT.w #$4000 : BNE .p8_q3
+  AND.w #$3FFE : TAX : LDA.l ColorSubLut_Phase8_Hi_Q2, X
+  PLX : STA.l PalBuf300_HUD, X : RTL
+.p8_q3:
+  AND.w #$3FFE : TAX : LDA.l ColorSubLut_Phase8_Hi_Q3, X
+  PLX : STA.l PalBuf300_HUD, X : RTL
+.day:
+  PLX
+  LDA.l AbyssFastRom_PalSubColor : AND.w #$7FFF
+  STA.l PalBuf300_HUD, X : RTL
+.hour_dispatch:
+  dw .phase0&$FFFF, .phase0&$FFFF, .phase0&$FFFF, .phase0&$FFFF
+  dw .phase0&$FFFF, .phase1&$FFFF, .phase2&$FFFF, .phase3&$FFFF
+  dw .day&$FFFF, .day&$FFFF, .day&$FFFF, .day&$FFFF
+  dw .day&$FFFF, .day&$FFFF, .day&$FFFF, .day&$FFFF
+  dw .day&$FFFF, .phase4&$FFFF, .phase5&$FFFF, .phase6&$FFFF
+  dw .phase7&$FFFF, .phase8&$FFFF, .phase0&$FFFF, .phase0&$FFFF
+}
+
+macro AbyssBatchPhase(lo_tbl, hi_tbl)
+  LDY.w #$0042
+?loop:
+  LDA.w $C300, Y : ASL : BMI ?odd
+  AND.w #$7FFE : TAX : LDA.l <lo_tbl>, X
+  STA.w $C300, Y
+  INY #2 : CPY.w #$01E0 : BCC ?loop
+  JMP .done_plb
+?odd:
+  AND.w #$7FFE : TAX : LDA.l <hi_tbl>, X
+  STA.w $C300, Y
+  INY #2 : CPY.w #$01E0 : BCC ?loop
+  JMP .done_plb
+endmacro
+
+; Batch-tints $7EC342..$7EC4DF once per hour transition when outdoors in $05..$11.
+; Preserves P, X, Y, DBR.
+BatchTintAuxBuffer:
+{
+  PHP : REP #$30 : PHX : PHY
+  LDA.b $1B : AND.w #$00FF : BNE .done
+  LDA.b $10 : AND.w #$00FF
+  SEC : SBC.w #$0005
+  CMP.w #$000D : BCS .done
+  LDA.l TimeState.Hours : AND.w #$00FF
+  CMP.w #$0008 : BCC .active
+  CMP.w #$0011 : BCC .done
+.active
+  CMP.w #$0018 : BCS .done
+  ASL : TAX
+  PHB : PEA.w $7E7E : PLB : PLB
+  JMP (.batch_dispatch, X)
+.done_plb:
+  PLB
+.done:
+  PLY : PLX : PLP
+  RTL
+.p0: %AbyssBatchPhase(ColorSubLut_Phase0_Lo, ColorSubLut_Phase0_Hi)
+.p1: %AbyssBatchPhase(ColorSubLut_Phase1_Lo, ColorSubLut_Phase1_Hi)
+.p2: %AbyssBatchPhase(ColorSubLut_Phase2_Lo, ColorSubLut_Phase2_Hi)
+.p3: %AbyssBatchPhase(ColorSubLut_Phase3_Lo, ColorSubLut_Phase3_Hi)
+.p4: %AbyssBatchPhase(ColorSubLut_Phase4_Lo, ColorSubLut_Phase4_Hi)
+.p5: %AbyssBatchPhase(ColorSubLut_Phase5_Lo, ColorSubLut_Phase5_Hi)
+.p6: %AbyssBatchPhase(ColorSubLut_Phase6_Lo, ColorSubLut_Phase6_Hi)
+.p7: %AbyssBatchPhase(ColorSubLut_Phase7_Lo, ColorSubLut_Phase7_Hi)
+.p8:
+  LDY.w #$0042
+.p8_loop:
+  LDA.w $C300, Y : ASL : BMI .p8_odd
+  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase8_Lo, X
+  STA.w $C300, Y
+  INY #2 : CPY.w #$01E0 : BCC .p8_loop
+  JMP .done_plb
+.p8_odd:
+  BIT.w #$4000 : BNE .p8_q3
+  AND.w #$3FFE : TAX : LDA.l ColorSubLut_Phase8_Hi_Q2, X
+  STA.w $C300, Y
+  INY #2 : CPY.w #$01E0 : BCC .p8_loop
+  JMP .done_plb
+.p8_q3:
+  AND.w #$3FFE : TAX : LDA.l ColorSubLut_Phase8_Hi_Q3, X
+  STA.w $C300, Y
+  INY #2 : CPY.w #$01E0 : BCC .p8_loop
+  JMP .done_plb
+.batch_dispatch:
+  dw .p0&$FFFF, .p0&$FFFF, .p0&$FFFF, .p0&$FFFF
+  dw .p0&$FFFF, .p1&$FFFF, .p2&$FFFF, .p3&$FFFF
+  dw .done_plb&$FFFF, .done_plb&$FFFF, .done_plb&$FFFF, .done_plb&$FFFF
+  dw .done_plb&$FFFF, .done_plb&$FFFF, .done_plb&$FFFF, .done_plb&$FFFF
+  dw .done_plb&$FFFF, .p4&$FFFF, .p5&$FFFF, .p6&$FFFF
+  dw .p7&$FFFF, .p8&$FFFF, .p0&$FFFF, .p0&$FFFF
+}
+
+TimeSystem_PalStage1:
+{
+  if !SPECIAL_OVERWORLD_PALETTE_ENABLED == 1
+  JSL Oracle_SpecialOverworldPaletteBegin
+  endif
+  LDA.b $1B : BEQ .outdoors
+    if !SPECIAL_OVERWORLD_PALETTE_ENABLED == 1
+    JSL Oracle_SpecialOverworldPaletteCompleteBuffer
+    endif
+    LDA.b #$00 : STA.l AbyssFastRom_PalStage
+    RTL
+  .outdoors
+  LDA.b #$01 : STA.l AbyssFastRom_BatchFlag
+  LDA.b #$00 : STA.l AbyssFastRom_BatchFlag+1
+  JSL RomToPaletteBuffer_Stage1
+  LDA.b #$00 : STA.l AbyssFastRom_BatchFlag
+  LDA.b #$02 : STA.l AbyssFastRom_PalStage
+  RTL
+}
+
+TimeSystem_PalStage2:
+{
+  LDA.b #$01 : STA.l AbyssFastRom_BatchFlag
+  LDA.b #$00 : STA.l AbyssFastRom_BatchFlag+1
+  JSL RomToPaletteBuffer_Stage2
+  LDA.b #$00 : STA.l AbyssFastRom_BatchFlag
+  LDA.b #$03 : STA.l AbyssFastRom_PalStage
+  RTL
+}
+
+TimeSystem_PalStage3:
+{
+  LDA.b #$00 : STA.l AbyssFastRom_PalStage
+  if !SPECIAL_OVERWORLD_PALETTE_ENABLED == 1
+  LDA.b #$01 : STA.l AbyssFastRom_BatchFlag
+  LDA.b #$00 : STA.l AbyssFastRom_BatchFlag+1
+  JSL Oracle_SpecialOverworldPaletteCompleteBuffer
+  LDA.b #$00 : STA.l AbyssFastRom_BatchFlag
+  endif
+  JSL BatchTintAuxBuffer|$800000
+  JSL PaletteBufferToEffective
+  if !DISABLE_MASKS == 0
+    LDA.l $7E02B2 : BEQ .skip_mask_tint
+    CMP.b #$09 : BEQ .skip_mask_tint
+    CMP.b #$06 : BEQ .skip_mask_tint
+      PHP : PHX : PHY
+      SEP #$30
+      JSL Palette_ArmorAndGloves
+      PLY : PLX : PLP
+    .skip_mask_tint
+  endif
+  JSL RefreshOverworldBackdrop|$800000
+  LDA.b #$01 : STA.l TimeState.GfxDirty
+  INC.b $15
+  RTL
+}
+assert pc() <= $68F000, "LoadDayNight_LutFast exceeded Bank $68 slice ($688900..$68EFFF)"
+pullpc
+endif
 
 ; =========================================================
 
@@ -803,8 +1105,8 @@ RefreshOverworldBackdrop:
   PHP
   REP #$30
   PHX
-  JSL ReadOverworldBackdropColor
-  JSL BackgroundFix
+  JSL ReadOverworldBackdropColor|$800000
+  JSL BackgroundFix|$800000
   PLX
   PLP
   RTL
@@ -820,13 +1122,13 @@ Lyra_CurrentBackdropLegacy:
   CMP.w #$00A0 : BCS .invalid_area
   CMP.w #$0080 : BNE .area_color
     LDA.b $A0 : CMP.w #$0181 : BNE .reload_area
-      LDA.l $288149 ; Pool_BGColorTable_Bridge
+      LDA.l $288149|$800000 ; Pool_BGColorTable_Bridge
       RTL
   .reload_area
   LDA.b $8A : AND.w #$00FF
   .area_color
   ASL : TAX
-  LDA.l $288000, X ; Pool_BGColorTable
+  LDA.l $288000|$800000, X ; Pool_BGColorTable
   RTL
   .invalid_area
   LDA.w #$0000
@@ -841,7 +1143,11 @@ TintBackdropColor:
   STA.l TimeState.SubColor
   CMP.w #$0000 : BEQ .black
     PHX
-    JSL ColorSubEffect
+    if defined("COLORSUB_LUT_DEFINED")
+      JSL ColorSubEffect_Full64KLUT|$800000
+    else
+      JSL ColorSubEffect
+    endif
     PLX
   .black
   RTL
@@ -893,7 +1199,11 @@ GlovesFix:
 
   .outdoors3:
   PHX
-  JSL ColorSubEffect
+  if defined("COLORSUB_LUT_DEFINED")
+    JSL ColorSubEffect_Full64KLUT|$800000
+  else
+    JSL ColorSubEffect
+  endif
   PLX
   STA GlovePalettePosition
   PHA : SEP #$20 : LDA.b #$01 : STA.l TimeState.GfxDirty : REP #$20 : PLA
@@ -953,7 +1263,11 @@ FixShockPalette:
     PLA
     STA TimeState.SubColor
     PHX
-    JSL ColorSubEffect
+    if defined("COLORSUB_LUT_DEFINED")
+      JSL ColorSubEffect_Full64KLUT|$800000
+    else
+      JSL ColorSubEffect
+    endif
     PLX
     STA.l PalCgram500_HUD, X
     PHA : SEP #$20 : LDA.b #$01 : STA.l TimeState.GfxDirty : REP #$20 : PLA
@@ -1006,7 +1320,7 @@ Refill_MaybeSetHudDirty:
 pushpc
 
 ; SetBGColorMainBuffer
-org $0ED5F9 : JSL ColorBgFix ; @hook module=Overworld name=ColorBgFix kind=jsl target=ColorBgFix
+org $0ED5F9 : JSL ColorBgFix|$800000 ; @hook module=Overworld name=ColorBgFix kind=jsl target=ColorBgFix
 assert pc() <= $0ED5FD ; The remaining vanilla stores must stay intact.
 
 ; OverworldMosaicTransition_HandleScreensAndLoadShroom
@@ -1038,22 +1352,22 @@ org $02AE92 : NOP #6
 ; $1B/EE39 6B          RTL
 
 ; Palettes_Load_LinkGloves
-org $1BEE2D : JSL GlovesFix ; @hook module=Overworld name=GlovesFix kind=jsl target=GlovesFix
+org $1BEE2D : JSL GlovesFix|$800000 ; @hook module=Overworld name=GlovesFix kind=jsl target=GlovesFix
 
 ; org $0ABA5A
 ; TODO: Handle overworld map palette for flashing icons
 
 ; Module0E_03_00_DarkenAndPrep
-org $0ED956 : JSL FixDungeonMapColors ; @hook module=Overworld name=FixDungeonMapColors kind=jsl target=FixDungeonMapColors
+org $0ED956 : JSL FixDungeonMapColors|$800000 ; @hook module=Overworld name=FixDungeonMapColors kind=jsl target=FixDungeonMapColors
 
 ; UnderworldMap_RecoverGFX
-org $0AEFA6 : JSL RestoreTimeForDungeonMap ; @hook module=Overworld name=RestoreTimeForDungeonMap kind=jsl target=RestoreTimeForDungeonMap
+org $0AEFA6 : JSL RestoreTimeForDungeonMap|$800000 ; @hook module=Overworld name=RestoreTimeForDungeonMap kind=jsl target=RestoreTimeForDungeonMap
 
 ; RefreshLinkEquipmentPalettes
-org $0ED745 : JSL FixShockPalette ; @hook module=Overworld name=FixShockPalette kind=jsl target=FixShockPalette
+org $0ED745 : JSL FixShockPalette|$800000 ; @hook module=Overworld name=FixShockPalette kind=jsl target=FixShockPalette
 
 ; GameOver_SaveAndQuit:
-org $09F604 : JSL FixSaveAndQuit ; @hook module=Overworld name=FixSaveAndQuit kind=jsl target=FixSaveAndQuit
+org $09F604 : JSL FixSaveAndQuit|$800000 ; @hook module=Overworld name=FixSaveAndQuit kind=jsl target=FixSaveAndQuit
 
 ; Vanilla NMI_UploadGameOverText ($009038, triggered by $09F430 $17=#$16)
 ; DMAs TILEMAPA ($7E2000/$7E3400) over BG3 CHR $7800-$7BFF (sheet $69,
@@ -1069,6 +1383,6 @@ assert pc() == $00903C
 
 org $0DDD24 ; @hook module=Menu name=Refill_MaybeSetHudDirtyHook kind=jml target=Refill_MaybeSetHudDirty expected_m=16 expected_x=16
   assert read1($0DDD24) == $E2 && read1($0DDD25) == $30 && read1($0DDD26) == $E6 && read1($0DDD27) == $16 && read1($0DDD28) == $AB && read1($0DDD29) == $6B, "Expected RefillLogic tail SEP #$30 : INC $16 : PLB : RTL at $0DDD24"
-  JML Refill_MaybeSetHudDirty
+  JML Refill_MaybeSetHudDirty|$800000
   NOP #2
 assert pc() == $0DDD2A

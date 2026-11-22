@@ -200,11 +200,35 @@ pullpc
   ; incsrc "Core/capture.asm"
   incsrc "Core/nmi_arbiter.asm"
 
+  ; Selective High-Bank FastROM ($420D = #$01, header $7FD5 = $30, $7FD7 = $0C).
+  ; Keeps vanilla banks $00-$3F at 2.68 MHz while running $80+ high banks at 3.58 MHz.
+  pushpc
+  assert read1($00FFD5) == $20 && read1($00FFD7) == $0A, "Unexpected ROM header $FFD5/$FFD7 before FastROM patch"
+  org $00FFD5 : db $30 ; FastROM LoROM
+  org $00FFD7 : db $0C ; 4 MB (32 Mbit)
+
+  org $00802F ; @hook module=Core name=Reset_EnableFastROM kind=jsl target=FastRom_BootInit expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=5
+    assert read4($00802F) == $008D81A9 && read1($008033) == $42, "Reset $4200 init at $00802F moved"
+    JSL FastRom_BootInit|$800000
+    NOP
+    assert pc() == $008034
+
+  org $688800 ; @manifest-org-bank=$68
+  assert NmiArbiter_Bank68End <= $688800, "NmiArbiter Bank $68 overlapped $688800 allocation"
+  FastRom_BootInit:
+  {
+    LDA.b #$01 : STA.l $00420D
+    LDA.b #$81 : STA.l $004200
+    RTL
+  }
+  assert pc() <= $688900, "FastRom_BootInit exceeded $688800..$6888FF"
+  pullpc
+
   if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8BOSS_NMI_UPLOAD")
     pushpc
     org $008B25 ; @hook module=Core name=MidframeGuards_NmiDispatch kind=jml target=MidframeGuards_NmiDispatch
       assert read4($008B25) == $F00AF4AD && read1($008B29) == $26, "Expected LDA $0AF4 : BEQ $008B50 at $008B25"
-      JML MidframeGuards_NmiDispatch
+      JML MidframeGuards_NmiDispatch|$800000
       NOP
 
     org $698000 ; @manifest-org-bank=$69
@@ -285,6 +309,9 @@ pullpc
         LDA.w #$0020 : STA.w $4305
         SEP #$20
         LDA.b #$01 : STA.w $420B
+        if defined("NMI_ARBITER_DEFINED")
+          REP #$20 : LDA.w #64 : JSL NmiArbiter_ForceSpend|$800000 : SEP #$20
+        endif
 
         LDA.b #$00 : STA.l Goldstar_NmiPending
         RTS
@@ -311,6 +338,9 @@ pullpc
         LDA.b #$80 : STA.w $2115
         LDA.b #Wolfos_Art4bpp>>16 : STA.w $4304
         LDA.b #$01 : STA.w $420B
+        if defined("NMI_ARBITER_DEFINED")
+          REP #$20 : LDA.w #256 : JSL NmiArbiter_ForceSpend|$800000 : SEP #$20
+        endif
 
         LDA.l Wolfos_VramState : INC A
         CMP.b #$90 : BCC .more
@@ -356,6 +386,9 @@ pullpc
         LDA.b #$80 : STA.w $2115
         LDA.b #D8Boss_Break2Gfx>>16 : STA.w $4304
         LDA.b #$01 : STA.w $420B
+        if defined("NMI_ARBITER_DEFINED")
+          REP #$20 : LDA.w #256 : JSL NmiArbiter_ForceSpend|$800000 : SEP #$20
+        endif
 
         LDA.l D8Boss_NmiState : INC A
         CMP.b #$94 : BCC .stage3_more
@@ -381,10 +414,16 @@ pullpc
           LDA.w #$0100
         .set_death_size
         STA.w $4305
+        if defined("NMI_ARBITER_DEFINED")
+          PHA
+        endif
         SEP #$20
         LDA.b #$80 : STA.w $2115
         LDA.b #D8Boss_DeathGfx>>16 : STA.w $4304
         LDA.b #$01 : STA.w $420B
+        if defined("NMI_ARBITER_DEFINED")
+          REP #$20 : PLA : JSL NmiArbiter_ForceSpend|$800000 : SEP #$20
+        endif
 
         LDA.l D8Boss_NmiState : INC A
         CMP.b #$C9 : BCC .death_more
