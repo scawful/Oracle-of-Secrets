@@ -9654,6 +9654,171 @@
         "strict_gutters": true
       },
       "category": "npcs"
+    },
+    {
+      "id": "slingshot_receipt",
+      "category": "items",
+      "label": "Conn's Slingshot Item Receipt Icon (4BPP)",
+      "compiled_4bpp": "Data/graphics/items/slingshot_receipt.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/slingshot_receipt/slingshot_receipt_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/slingshot_receipt/slingshot_receipt_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/slingshot_receipt/slingshot_receipt_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import slingshot_receipt --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "sp1_universal",
+        "label": "Universal SP1",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 128,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31): 16x16 Receipt Icon (TL, TR, BL, BR)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 128,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "128 B linear 4BPP (ItemReceipt SP1 $7EBD40)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "slingshot_hand",
+      "category": "items",
+      "label": "Conn's Slingshot In-Hand Link Sprite GFX (4BPP, Tunic-Invariant)",
+      "compiled_4bpp": "Data/graphics/items/slingshot_hand.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/slingshot_hand/slingshot_hand_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/slingshot_hand/slingshot_hand_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/slingshot_hand/slingshot_hand_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import slingshot_hand --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "sp7_green_mail",
+        "label": "Link SP-7 (Green/Blue/Red Mail safe via index 14)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31): 6 tiles copied to $7E:9800..$7E:98BF"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "192 B linear 4BPP ($7E:9800..$7E:98BF)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "slingshot_pebbles",
+      "category": "items",
+      "label": "Conn's Slingshot Pebble Projectile & Pickup Drop GFX (4BPP)",
+      "compiled_4bpp": "Data/graphics/items/slingshot_pebbles.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/slingshot_pebbles/slingshot_pebbles_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/slingshot_pebbles/slingshot_pebbles_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/slingshot_pebbles/slingshot_pebbles_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import slingshot_pebbles --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "lw_sp2_universal",
+        "label": "Universal LW SP2 (Projectile $42A0/$43A0 + Drop $4630/$4730)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 320,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Tiles 0..7: Projectile $42A0-$43D0; Tiles 8..9: Pickup Drop $4630/$4730"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 320,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "320 B linear 4BPP (256 B $42A0/$43A0 + 64 B $4630/$4730 VBlank)",
+        "strict_gutters": true
+      }
     }
   ]
 }

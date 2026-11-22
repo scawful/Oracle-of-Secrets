@@ -10,6 +10,11 @@ HorseForm_SuppressMountedButtons:
   LDA.l $7EF3CC : BNE .block_y              ; follower owns $4200/$4220
   LDA.w $0202 : CMP.b #$01 : BNE .block_y   ; allow Y press only when Bow is on Y
   LDA.l $7EF340 : BEQ .block_y
+  if defined("SLINGSHOT_BOW_FLAGS_DEFINED")
+    LDA.l SlingshotBowFlags : BEQ +
+    BIT.b #!FullBow_Owned : BEQ .block_y
+  +
+  endif
   LDA.l $7EF377 : BEQ .block_y
   STZ.b $3C
   RTS

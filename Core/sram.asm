@@ -897,7 +897,15 @@ ScrollsFound       = $7EF3BF
 MagicBeanSpot1     = $7EF3C0  ; OW $2D Tail Pond
 MagicBeanSpot2     = $7EF3C1  ; OW $15 Mountainside
 MagicBeanSpot3     = $7EF3C2  ; OW $33 Loom Beach
-FreeBlock_Large    = $7EF3C3  ; 1 byte [C3,C4)
+; Conn's Slingshot -> Full Bow progression bitfield ($7EF3C3, last FreeBlock_Large byte).
+; Covered by vanilla five-page save/checksum ($00897B/$00899C) and new-file clear ($0CC321).
+; Old saves with $7EF340 != 0 and $7EF3C3 == 0 lazy-migrate as Full Bow for compatibility.
+SlingshotBowFlags  = $7EF3C3
+!SLINGSHOT_BOW_FLAGS_DEFINED = 1
+!Slingshot_Owned   = $01 ; D1 Mushroom Grotto Slingshot ($4E) collected
+!FullBow_Owned     = $02 ; D3 Kalyxo Castle Full Bow & Arrow ($0B) or Silver ($3B)
+!SlingshotBow_Init = $80 ; Initialized sentinel (0 + Bow!=0 => legacy Full Bow)
+FreeBlock_Large    = $7EF3C4  ; 0 bytes [C4,C4); exhausted by SlingshotBowFlags
 ; Richard quest (Wayward Village lady + night dog), PROPOSED 2026-11-15 by the
 ; richard-quest lane: last byte of the Large remainder, so the menu-gear
 ; lane's B9-BB reservation and the B9 block start stay untouched. Vanilla

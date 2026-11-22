@@ -250,6 +250,9 @@ pullpc
       if defined("D8BOSS_NMI_UPLOAD")
         LDA.l D8Boss_NmiState : BMI .check_module
       endif
+      if defined("SLINGSHOT_NMI_UPLOAD")
+        LDA.l Slingshot_NmiPending : BNE .check_module
+      endif
     .vanilla_continue
       LDA.w $0AF4 : BNE .bird
         JML $008B50
@@ -275,10 +278,17 @@ pullpc
       endif
     .try_d8boss
       if defined("D8BOSS_NMI_UPLOAD")
-        LDA.l D8Boss_NmiState : BPL .vanilla_continue
+        LDA.l D8Boss_NmiState : BPL .try_slingshot
           JSR D8Boss_NmiUpload
-          BCC .vanilla_continue
+          BCS .done_custom_dma
       endif
+    .try_slingshot
+      if defined("SLINGSHOT_NMI_UPLOAD")
+        LDA.l Slingshot_NmiPending : BEQ .vanilla_continue
+          JSL Slingshot_NmiUpload|$800000
+          BCS .done_custom_dma
+      endif
+      BRA .vanilla_continue
     .done_custom_dma
       if defined("NMI_CUSTOM_DMA_WRAM_DEFINED")
         LDA.b #$01 : STA.l Nmi_CustomDmaUsed

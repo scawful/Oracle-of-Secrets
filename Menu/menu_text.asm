@@ -236,8 +236,8 @@ Menu_DrawItemName:
   RTS
   .not_goldstar_cell
   LDA.w $0202
-                CMP.b #$05 : BEQ .mushroom
-                CMP.b #$0D : BEQ .ocarina
+                CMP.b #$05 : BNE + : JMP .mushroom : +
+                CMP.b #$0D : BNE + : JMP .ocarina : +
                 CMP.b #$10 : BEQ .custom_rods
                 CMP.b #$19 : BEQ .portal_rod_cell
   ; Check if it's a bottle
@@ -245,6 +245,12 @@ Menu_DrawItemName:
                 CMP.b #$0C : BEQ .bottle_2
                 CMP.b #$12 : BEQ .bottle_3
                 CMP.b #$18 : BEQ .bottle_4
+  if defined("SLINGSHOT_MENU_HOOKS")
+                CMP.b #$01 : BNE +
+                  JSL Slingshot_TryDrawMenuName : BCC +
+                    RTS
+                +
+  endif
   .draw_item
         REP #$30
         LDA.w $0202 : BEQ .no_items
