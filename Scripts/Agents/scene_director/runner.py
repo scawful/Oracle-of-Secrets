@@ -18,17 +18,19 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
 import sys
 import tempfile
 import time
+import uuid
 from pathlib import Path
 from fractions import Fraction
 from types import SimpleNamespace
 
-from . import pathfind
+from . import checkpoints, detectors, pathfind
 from .scenefile import Scene, SceneError, load_fixture
 
 REPO = Path(__file__).resolve().parents[3]
@@ -78,6 +80,10 @@ class SceneFailed(RuntimeError):
     """A check or wait_until in the scene failed (exit code 1)."""
 
 
+class LockBusyError(RuntimeError):
+    """Required lock lane is held (exit code 3)."""
+
+
 class SceneSession(native.Fixture):
     """Fixture plus the goron97 walker, without the goron97 room-specific checks."""
 
@@ -92,10 +98,11 @@ class SceneSession(native.Fixture):
         super().__init__(args, bridge)
         self.deadline = time.monotonic() + SCENE_DEADLINE
         self.route = {"paths": {}}
-        self.last, self.phase = None, "boot"
+        self.last, self.phase, self.step_kind = None, "boot", "boot"
         self.frame_count, self.last_advance = None, 0
         self.recorder = None
         self.watch = {}
+        self.trace: list[dict] = []
         self.result.update(checks=[], steps=[], walks=[])
         self.log = log_path.open("w")
 
@@ -147,6 +154,14 @@ class SceneSession(native.Fixture):
             self.recorder.capture(self.b, after)
         s = self.snap()
         row = {"phase": self.phase, "button": button, "frames": frames, **s}
+        self.trace.append({
+            "phase": self.phase,
+            "kind": self.step_kind,
+            "button": button,
+            "frames": self.last_advance,
+            "x": s["x"],
+            "y": s["y"],
+        })
         if self.watch:
             row["watch"] = {name: self.evaluate(expr) for name, expr in self.watch.items()}
         self.log.write(json.dumps(row) + "\n")
@@ -199,7 +214,7 @@ class PrivateMesen:
     """One headless instance this process launched; never anything else."""
 
     def __init__(self, rom: Path, work: Path, seed_srm: Path | None, owner: str):
-        self.name = f"scene-{os.getpid()}"
+        self.name = f"scene-{os.getpid()}-{uuid.uuid4().hex[:6]}"
         require(FORBIDDEN not in self.name and FORBIDDEN not in str(work), "refusing the oos-rc-play session")
         self.owner, self.work = owner, work
         self.socket = f"/tmp/mesen2-{self.name}.sock"
@@ -209,6 +224,7 @@ class PrivateMesen:
         self.profile = work / "profile"
         self.rom = work / "scene.sfc"
         self.pid = None
+        self._launched = False
         shutil.copy2(rom, self.rom)
         for folder in ("Saves", "SaveStates"):
             (self.profile / folder).mkdir(parents=True, exist_ok=True)
@@ -219,6 +235,7 @@ class PrivateMesen:
             shutil.copy2(seed_srm, self.profile / "Saves" / "scene.srm")
 
     def launch(self):
+        self._launched = True
         cmd = ["/usr/sbin/taskpolicy", "-b", "nice", "-n", "10", "bash", str(LAUNCHER), "--headless",
                "--no-save-settings", "--no-copy-settings", "--no-register", "--no-seed-project-states",
                "--no-state-set", "--instance", self.name, "--owner", self.owner, "--home", str(self.profile),
@@ -235,12 +252,26 @@ class PrivateMesen:
         require(_owned(self.pid, self.rom), f"pid {self.pid} is not our headless private ROM process")
 
     def stop(self):
+        if self.pid is None and self._launched and self.status.exists():
+            try:
+                self.pid = int(json.loads(self.status.read_text()).get("pid"))
+            except (OSError, ValueError, TypeError):
+                self.pid = None
         if self.pid and _owned(self.pid, self.rom):
-            os.kill(self.pid, signal.SIGTERM)
-            for _ in range(50):
+            for sig, tries in ((signal.SIGTERM, 50), (signal.SIGKILL, 20)):
+                try:
+                    os.kill(self.pid, sig)
+                except ProcessLookupError:
+                    break
+                for _ in range(tries):
+                    if not _owned(self.pid, self.rom):
+                        break
+                    time.sleep(0.1)
                 if not _owned(self.pid, self.rom):
                     break
-                time.sleep(0.1)
+        if self._launched and (self.pid is None or not _owned(self.pid, self.rom)):
+            Path(self.socket).unlink(missing_ok=True)
+            self.status.unlink(missing_ok=True)
 
 
 def _connect(m: PrivateMesen):
@@ -294,9 +325,17 @@ def _align_boot(s: SceneSession, target: int = BOOT_ALIGN_FRAME):
     require(s.frame_count == target, f"boot align ended on frame {s.frame_count}, wanted {target}")
 
 
-def _cold_boot(s: SceneSession):
+def _cold_boot(s: SceneSession, *, after_reset: bool = False):
     """Title -> file select -> file 1, by controller only (boot_native.py pattern)."""
-    _align_boot(s)
+    if after_reset:
+        now = native.number(s.b.get_rom_info()["frameCount"])
+        s.frame_count = now
+        if now < BOOT_ALIGN_FRAME:
+            _align_boot(s)
+        else:
+            s.hold("", 60)
+    else:
+        _align_boot(s)
     _wait(s, lambda v: v["module"] == 0 and v["submodule"] == 8, 2700, "title (module 0/8)")
     s.tap("Start", 120)
     _wait(s, lambda v: v["module"] == 1 and v["submodule"] == 5, 300, "file select (module 1/5)")
@@ -623,31 +662,166 @@ def _run_step(s: SceneSession, step):
         raise SceneError(f"{step.label()}: unexpected step")
 
 
-def run_scene(scene: Scene, rom: Path, out: Path | None = None, record: Path | None = None, log=print):
-    """Run `scene` on a copy of `rom`. Returns the result dict; raises SceneFailed on a failed check."""
+def _load_heavy_lock():
+    agents_dir = str(REPO / "Scripts" / "Agents")
+    if agents_dir not in sys.path:
+        sys.path.insert(0, agents_dir)
+    import heavy_lock
+    return heavy_lock
+
+
+def _acquire_lane_lock(owner: str, purpose: str, lane: str):
+    heavy_lock = _load_heavy_lock()
+    token = heavy_lock.acquire(owner, purpose, pid=os.getpid(), wait=0, lane=lane)
+    if token is None:
+        raise LockBusyError(
+            f"{lane} lock is busy; not starting Mesen "
+            f"(python3 Scripts/Agents/heavy_lock.py status --lane {lane})"
+        )
+    slot = next(
+        p for p in heavy_lock.slot_paths(lane=lane)
+        if (heavy_lock.read_owner(p) or {}).get("token") == token
+    )
+    return heavy_lock, token, slot
+
+
+def _wram_sha256(session: SceneSession) -> str:
+    wram = hashlib.sha256()
+    for offset in range(0, 0x20000, 0x4000):
+        wram.update(session.block(0x7E0000 + offset, 0x4000))
+    return wram.hexdigest()
+
+
+def _run_detectors(
+    session: SceneSession,
+    scene: Scene,
+    before_mask: int,
+    bridge,
+    work: Path,
+    shot: bytes | None,
+) -> list[dict]:
+    findings: list[dict] = []
+    probe = {
+        "module": session.last["module"],
+        "submodule": session.last["submodule"],
+        "011C": session.r8(0x7E011C),
+        "0095": session.r8(0x7E0095),
+        "004B": session.r8(0x7E004B),
+        "0FFC": session.r8(0x7E0FFC),
+    }
+    findings.append(detectors.camera_mosaic_invariants(probe))
+
+    bright = session.r8(0x7E0013)
+    if shot or (probe["module"] in detectors.PLAYABLE_MODULES and probe["submodule"] == 0 and bright == 0x0F):
+        findings.append(detectors.black_bar_detector(shot or b""))
+
+    # Check movement stalls per contiguous directional walk_to / hold segment (>= 4 frames).
+    stuck_results: list[dict] = []
+    idx = 0
+    trace = session.trace
+    while idx < len(trace):
+        row = trace[idx]
+        if row["kind"] not in ("walk_to", "hold"):
+            idx += 1
+            continue
+        phase = row["phase"]
+        end = idx
+        while end + 1 < len(trace) and trace[end + 1]["phase"] == phase:
+            end += 1
+        segment = trace[idx:end + 1]
+        dir_frames = sum(
+            r["frames"] for r in segment
+            if detectors._split_buttons(r["button"]) & detectors.DIRECTION_BUTTONS
+        )
+        if dir_frames >= 4 and len(segment) >= 2:
+            res = detectors.stuck_movement_detector(
+                [(r["x"], r["y"]) for r in segment],
+                [r["button"] for r in segment],
+            )
+            stuck_results.append(res)
+        idx = end + 1
+    if stuck_results:
+        failed_stuck = [r for r in stuck_results if r["anomaly"]]
+        findings.append(failed_stuck[0] if failed_stuck else stuck_results[0])
+
+    oam = bridge.read_block(0, 544, "SnesSpriteRam")
+    cgram = bridge.read_block(0, 512, "SnesCgRam")
+    if oam or cgram:
+        findings.append(detectors.sprite_palette_oob_detector({
+            "oam": bytes(oam) if oam else None,
+            "cgram": bytes(cgram) if cgram else None,
+        }))
+
+    touched_mask = any(
+        step.kind == "poke" and any(addr == 0x7E02B2 for addr, _, _ in step.args["writes"])
+        for step in scene.steps[1:]
+    )
+    if not touched_mask:
+        after_mask = session.r8(0x7E02B2)
+        findings.append(detectors.minish_form_retention_detector(before_mask, after_mask, expected_preserved=True))
+
+    anomalies = [r for r in findings if r["anomaly"]]
+    if anomalies:
+        reason = "; ".join(r["reason"] for r in anomalies if r.get("reason"))
+        repro_path = work / f"{scene.name}.repro.json"
+        detectors.emit_scene_repro(
+            f"{scene.name}-repro",
+            scene.load.args,
+            scene.steps[1:],
+            reason,
+            repro_path,
+        )
+        raise SceneFailed(f"detector anomaly: {reason} (repro: {repro_path})")
+    return findings
+
+
+def _execute_scene(
+    scene: Scene,
+    *,
+    work: Path,
+    rom: Path,
+    rom_sha256: str,
+    sha1: str,
+    mesen: PrivateMesen,
+    bridge,
+    slot: Path,
+    owner: str,
+    record: Path | None = None,
+    checkpoint_bank: checkpoints.CheckpointBank | None = None,
+    run_detectors_flag: bool = False,
+    need_reset: bool = False,
+    allow_stop_mesen_on_record: bool = True,
+    log=print,
+) -> dict:
     load = scene.load
     if load is None:
         raise SceneError("the first step must be load (srm or state)")
-    rom = Path(rom).resolve()
-    require(rom.is_file(), f"ROM not found: {rom}")
-    work = Path(out).resolve() if out else Path(tempfile.mkdtemp(prefix=f"oos-scene-{scene.name}-"))
     work.mkdir(parents=True, exist_ok=True)
-    sys.path.insert(0, str(REPO / "Scripts" / "Agents"))
-    import heavy_lock
-    owner = f"scene-director-{os.getpid()}"
-    token = heavy_lock.acquire(owner, f"scene {scene.name}", pid=os.getpid(), wait=0)
-    if token is None:
-        raise RuntimeError("heavy lock is busy; not starting Mesen (python3 Scripts/Agents/heavy_lock.py status)")
-    slot = next(p for p in heavy_lock.slot_paths() if (heavy_lock.read_owner(p) or {}).get("token") == token)
-    mesen, session = None, None
-    result = {"scene": scene.name, "scene_file": str(scene.path), "rom": str(rom),
-              "rom_sha256": hashlib.sha256(rom.read_bytes()).hexdigest(), "work": str(work), "passed": False}
+    t0 = time.monotonic()
+    result = {
+        "scene": scene.name,
+        "scene_file": str(scene.path),
+        "rom": str(rom),
+        "rom_sha256": rom_sha256,
+        "work": str(work),
+        "passed": False,
+        "boot_mode": None,
+        "checkpoint_used": None,
+        "checkpoint_saved": None,
+        "detectors": [],
+        "duration_ms": 0.0,
+    }
+    session = None
     try:
-        mesen = PrivateMesen(rom, work, load.args.get("srm"), owner)
-        mesen.launch()
-        bridge, sha1 = _connect(mesen)
-        args = SimpleNamespace(socket=mesen.socket, pid=mesen.pid, status_file=mesen.status,
-                               owner_file=slot / "owner", owner=owner, rom_sha1=sha1, output=work)
+        args = SimpleNamespace(
+            socket=mesen.socket,
+            pid=mesen.pid,
+            status_file=mesen.status,
+            owner_file=slot / "owner",
+            owner=owner,
+            rom_sha1=sha1,
+            output=work,
+        )
         session = SceneSession(args, bridge, work / "frames.jsonl")
         session.pending_recorder = None
         session.watch = scene.watch or {}
@@ -655,16 +829,73 @@ def run_scene(scene: Scene, rom: Path, out: Path | None = None, record: Path | N
             mp4 = Path(record).resolve() if record is not None else work / f"{scene.name}.mp4"
             session.pending_recorder = Recorder(work, mp4)
         session.check_owner()
+
         if "state" in load.args:
             require(bridge.load_state(path=str(load.args["state"])), f"load_state failed: {load.args['state']}")
             bridge.pause()
             session.snap()
+            result["boot_mode"] = "load_state"
+            _apply_fixtures(session, load.args["fixtures"])
+            session.neutral(2)
+            if "entrance" in load.args:
+                _load_entrance(session, load.args["entrance"])
         else:
-            _cold_boot(session)
-        _apply_fixtures(session, load.args["fixtures"])
-        session.neutral(2)
-        if "entrance" in load.args:
-            _load_entrance(session, load.args["entrance"])
+            entry = None
+            load_ckpt_name = checkpoints.checkpoint_name_for_load(load.args) if checkpoint_bank is not None else None
+            if checkpoint_bank is not None and load_ckpt_name is not None:
+                entry, reason = checkpoint_bank.explain_lookup(rom_sha256, load_ckpt_name)
+                if entry is None and scene.name != load_ckpt_name:
+                    alt_entry, alt_reason = checkpoint_bank.explain_lookup(rom_sha256, scene.name)
+                    if alt_entry is not None:
+                        entry, reason = alt_entry, alt_reason
+                    elif reason == "missing" and alt_reason != "missing":
+                        reason = alt_reason
+                if entry is None and reason != "missing":
+                    log(f"checkpoint {load_ckpt_name} miss ({reason}); using RESET/cold-boot fallback")
+
+            if entry is not None:
+                require(bridge.load_state(path=str(entry.mss_path)), f"LOAD_STATE failed: {entry.mss_path}")
+                bridge.pause()
+                session.snap()
+                result["boot_mode"] = "checkpoint"
+                result["checkpoint_used"] = entry.name
+            else:
+                if need_reset:
+                    seed_srm = load.args.get("srm")
+                    if seed_srm is not None and Path(seed_srm).is_file():
+                        srm_bytes = Path(seed_srm).read_bytes()
+                        require(len(srm_bytes) == 8192, f"{seed_srm}: expected an 8192-byte SRM")
+                        (mesen.profile / "Saves" / "scene.srm").write_bytes(srm_bytes)
+                        bridge.write_block(0, srm_bytes, memtype="SnesSaveRam")
+                    require(bridge.reset(), "Mesen RESET failed")
+                    bridge.pause()
+                    _cold_boot(session, after_reset=True)
+                    result["boot_mode"] = "reset_cold_boot"
+                else:
+                    _cold_boot(session, after_reset=False)
+                    result["boot_mode"] = "cold_boot"
+                _apply_fixtures(session, load.args["fixtures"])
+                session.neutral(2)
+                if "entrance" in load.args:
+                    _load_entrance(session, load.args["entrance"])
+                if checkpoint_bank is not None and load_ckpt_name is not None:
+                    tmp_mss = work / f".earn-{load_ckpt_name}.mss"
+                    wram_sha = _wram_sha256(session)
+                    if bridge.save_state(path=str(tmp_mss)) and tmp_mss.is_file() and tmp_mss.stat().st_size > 0:
+                        checkpoint_bank.save(
+                            rom_sha256,
+                            load_ckpt_name,
+                            mss_src=tmp_mss,
+                            area=session.r8(0x7E008A),
+                            room=session.last["room"],
+                            game_state=session.r8(0x7EF3C5),
+                            wram_sha256=wram_sha,
+                            extra={"scene": scene.name},
+                        )
+                        tmp_mss.unlink(missing_ok=True)
+                        result["checkpoint_saved"] = load_ckpt_name
+
+        before_mask = session.r8(0x7E02B2)
         if record is not None and not scene.uses_record():
             session.pending_recorder.start(session)  # --record alone: everything after load
             session.recorder = session.pending_recorder
@@ -675,32 +906,53 @@ def run_scene(scene: Scene, rom: Path, out: Path | None = None, record: Path | N
             base = pathfind.colmap_address(start["layer"])
             (work / "colmap-start.bin").write_bytes(session.block(base, pathfind.LAYER_SIZE))
             result["start_colmap"] = f"{base:06X}"
+
         for step in scene.steps[1:]:
             session.phase = step.label()
+            session.step_kind = step.kind
             before = dict(session.last)
             log(f"{step.label()}: {step.args if step.kind not in ('wait_until', 'check') else step.args['label']}")
             _run_step(session, step)
-            session.result["steps"].append({"step": step.index, "kind": step.kind,
-                                            "before": before, "after": dict(session.last)})
+            session.result["steps"].append({
+                "step": step.index,
+                "kind": step.kind,
+                "before": before,
+                "after": dict(session.last),
+            })
+
         if session.recorder is not None:  # no "record stop": capture ran to the end
             session.recorder.stop(session)
             session.recorder = None
-        wram = hashlib.sha256()
-        for offset in range(0, 0x20000, 0x4000):
-            wram.update(session.block(0x7E0000 + offset, 0x4000))
+
+        wram_hex = _wram_sha256(session)
         shot = bridge.screenshot()
         if shot:
             (work / "final.png").write_bytes(shot)
-        result.update(final=session.last, frame_count=session.frame_count, wram_sha256=wram.hexdigest())
+        result.update(final=session.last, frame_count=session.frame_count, wram_sha256=wram_hex)
+        if run_detectors_flag:
+            try:
+                result["detectors"] = _run_detectors(session, scene, before_mask, bridge, work, shot)
+            except SceneFailed:
+                repro_candidate = work / f"{scene.name}.repro.json"
+                if repro_candidate.is_file():
+                    result["repro_path"] = str(repro_candidate)
+                raise
+
         if session.pending_recorder is not None:
-            mesen.stop()  # the AVI/WAV are closed by record stop; check and mux them offline
+            if allow_stop_mesen_on_record:
+                mesen.stop()  # the AVI/WAV are closed by record stop; check and mux them offline
             result["record"] = session.pending_recorder.finish()
         result["passed"] = True
         return result
     finally:
+        result["duration_ms"] = round((time.monotonic() - t0) * 1000.0, 2)
         if session is not None:
-            result.update(checks=session.result["checks"], steps=session.result["steps"],
-                          walks=session.result["walks"], writes=session.result["writes"])
+            result.update(
+                checks=session.result["checks"],
+                steps=session.result["steps"],
+                walks=session.result["walks"],
+                writes=session.result["writes"],
+            )
             try:
                 session.input("")
             except BaseException:  # noqa: BLE001 - cleanup must continue
@@ -712,7 +964,168 @@ def run_scene(scene: Scene, rom: Path, out: Path | None = None, record: Path | N
                     result["record_stop_error"] = str(error)
                 result.setdefault("record", session.pending_recorder.report)
             session.log.close()
+        (work / "result.json").write_text(json.dumps(result, indent=2, default=str) + "\n")
+
+
+def run_scene(
+    scene: Scene,
+    rom: Path,
+    out: Path | None = None,
+    record: Path | None = None,
+    log=print,
+    *,
+    lane: str = "mesen",
+    detectors: bool = False,
+):
+    """Run `scene` on a copy of `rom`. Returns the result dict; raises SceneFailed on a failed check."""
+    load = scene.load
+    if load is None:
+        raise SceneError("the first step must be load (srm or state)")
+    rom = Path(rom).resolve()
+    require(rom.is_file(), f"ROM not found: {rom}")
+    rom_sha256 = hashlib.sha256(rom.read_bytes()).hexdigest()
+    work = Path(out).resolve() if out else Path(tempfile.mkdtemp(prefix=f"oos-scene-{scene.name}-"))
+    work.mkdir(parents=True, exist_ok=True)
+    owner = f"scene-director-{os.getpid()}"
+    heavy_lock, token, slot = _acquire_lane_lock(owner, f"scene {scene.name}", lane)
+    mesen = None
+    try:
+        mesen = PrivateMesen(rom, work, load.args.get("srm"), owner)
+        mesen.launch()
+        bridge, sha1 = _connect(mesen)
+        return _execute_scene(
+            scene,
+            work=work,
+            rom=rom,
+            rom_sha256=rom_sha256,
+            sha1=sha1,
+            mesen=mesen,
+            bridge=bridge,
+            slot=slot,
+            owner=owner,
+            record=record,
+            checkpoint_bank=None,
+            run_detectors_flag=detectors,
+            need_reset=False,
+            allow_stop_mesen_on_record=True,
+            log=log,
+        )
+    finally:
         if mesen is not None:
             mesen.stop()
-        heavy_lock.release(token)
-        (work / "result.json").write_text(json.dumps(result, indent=2, default=str) + "\n")
+        heavy_lock.release(token, lane=lane)
+
+
+def run_batch(
+    scenes: list[Scene],
+    rom: Path,
+    *,
+    checkpoints_dir: Path | None = None,
+    detectors: bool = False,
+    out: Path | None = None,
+    lane: str = "mesen",
+    log=print,
+) -> dict:
+    """Run multiple scenes against ONE persistent headless Mesen2 session under one lock lease."""
+    if not scenes:
+        raise SceneError("batch requires at least one scene")
+    for scene in scenes:
+        if scene.load is None:
+            raise SceneError(f"{scene.path}: the first step must be load (srm or state)")
+    rom = Path(rom).resolve()
+    require(rom.is_file(), f"ROM not found: {rom}")
+    rom_sha256 = hashlib.sha256(rom.read_bytes()).hexdigest()
+    work = Path(out).resolve() if out else Path(tempfile.mkdtemp(prefix="oos-scene-batch-"))
+    work.mkdir(parents=True, exist_ok=True)
+    bank = checkpoints.CheckpointBank(Path(checkpoints_dir).resolve()) if checkpoints_dir is not None else None
+
+    owner = f"scene-batch-{os.getpid()}"
+    heavy_lock, token, slot = _acquire_lane_lock(owner, f"scene-batch ({len(scenes)} scenes)", lane)
+    mesen = None
+    batch_t0 = time.monotonic()
+    per_scene: list[dict] = []
+    try:
+        seed_srm = scenes[0].load.args.get("srm")
+        mesen = PrivateMesen(rom, work, seed_srm, owner)
+        mesen.launch()
+        bridge, sha1 = _connect(mesen)
+
+        for idx, scene in enumerate(scenes):
+            slug = re.sub(r"[^A-Za-z0-9._-]+", "_", scene.name).strip("_") or f"scene-{idx}"
+            scene_work = work / f"{idx:02d}-{slug}"
+            scene_t0 = time.monotonic()
+            try:
+                res = _execute_scene(
+                    scene,
+                    work=scene_work,
+                    rom=rom,
+                    rom_sha256=rom_sha256,
+                    sha1=sha1,
+                    mesen=mesen,
+                    bridge=bridge,
+                    slot=slot,
+                    owner=owner,
+                    record=None,
+                    checkpoint_bank=bank,
+                    run_detectors_flag=detectors,
+                    need_reset=(idx > 0),
+                    allow_stop_mesen_on_record=False,
+                    log=log,
+                )
+                per_scene.append({
+                    "index": idx,
+                    "scene": res["scene"],
+                    "scene_file": res["scene_file"],
+                    "passed": True,
+                    "duration_ms": res["duration_ms"],
+                    "boot_mode": res.get("boot_mode"),
+                    "checkpoint": res.get("checkpoint_used") or res.get("checkpoint_saved"),
+                    "frame_count": res.get("frame_count"),
+                    "wram_sha256": res.get("wram_sha256"),
+                    "work": res["work"],
+                    "detectors": res.get("detectors", []),
+                })
+            except Exception as error:  # noqa: BLE001 - record per-scene failure and continue batch
+                saved_result = {}
+                result_file = scene_work / "result.json"
+                if result_file.is_file():
+                    try:
+                        saved_result = json.loads(result_file.read_text(encoding="utf-8"))
+                    except (OSError, json.JSONDecodeError):
+                        saved_result = {}
+                per_scene.append({
+                    "index": idx,
+                    "scene": scene.name,
+                    "scene_file": str(scene.path),
+                    "passed": False,
+                    "duration_ms": saved_result.get("duration_ms") or round((time.monotonic() - scene_t0) * 1000.0, 2),
+                    "boot_mode": saved_result.get("boot_mode"),
+                    "checkpoint": saved_result.get("checkpoint_used") or saved_result.get("checkpoint_saved"),
+                    "work": str(scene_work),
+                    "repro_path": saved_result.get("repro_path"),
+                    "error": f"{type(error).__name__}: {error}",
+                })
+
+        passed_count = sum(1 for item in per_scene if item["passed"])
+        failed_count = len(per_scene) - passed_count
+        batch_result = {
+            "mode": "batch",
+            "lane": lane,
+            "rom": str(rom),
+            "rom_sha256": rom_sha256,
+            "checkpoints_dir": str(bank.root) if bank is not None else None,
+            "detectors_enabled": bool(detectors),
+            "total": len(scenes),
+            "passed_count": passed_count,
+            "failed_count": failed_count,
+            "passed": failed_count == 0,
+            "duration_ms": round((time.monotonic() - batch_t0) * 1000.0, 2),
+            "work": str(work),
+            "results": per_scene,
+        }
+        (work / "batch_result.json").write_text(json.dumps(batch_result, indent=2, default=str) + "\n")
+        return batch_result
+    finally:
+        if mesen is not None:
+            mesen.stop()
+        heavy_lock.release(token, lane=lane)

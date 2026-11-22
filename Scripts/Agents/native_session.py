@@ -255,15 +255,35 @@ def stop_owned(entries: list[dict], log=print, term_wait: float = TERM_WAIT) -> 
     return result
 
 
+def _effective_lane(requested_lane: str) -> str:
+    if requested_lane not in heavy_lock.LANES:
+        raise ValueError(f"lane must be one of {heavy_lock.LANES}, got {requested_lane!r}")
+    # Preserve pre-lane isolated test behavior that redirects only OOS_HEAVY_LOCK /
+    # heavy_lock.LOCK without redirecting OOS_MESEN_LOCK / heavy_lock.MESEN_LOCK.
+    heavy_overridden = (
+        heavy_lock.LOCK != heavy_lock.DEFAULT_HEAVY_LOCK
+        or "OOS_HEAVY_LOCK" in os.environ
+    )
+    mesen_overridden = (
+        heavy_lock.MESEN_LOCK != heavy_lock.DEFAULT_MESEN_LOCK
+        or "OOS_MESEN_LOCK" in os.environ
+    )
+    if requested_lane == "mesen" and heavy_overridden and not mesen_overridden:
+        return "heavy"
+    return requested_lane
+
+
 class NativeSession:
     def __init__(self, owner: str, purpose: str, run_dir, deadline: float = 600.0,
-                 wait: float = 3600.0, poll: float = 10.0, term_wait: float = TERM_WAIT):
+                 wait: float = 3600.0, poll: float = 10.0, term_wait: float = TERM_WAIT,
+                 lane: str = "mesen"):
         slug = re.sub(r"[^A-Za-z0-9]+", "-", owner).strip("-").lower()[:20] or "agent"
         stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         self.instance = f"{slug}-{stamp}-{uuid.uuid4().hex[:8]}"
         self.owner, self.purpose = owner, purpose
         self.run_dir = Path(run_dir)
         self.deadline, self.wait, self.poll, self.term_wait = deadline, wait, poll, term_wait
+        self.lane = _effective_lane(lane)
         inherited = os.environ.get(REGISTRY_ENV)
         self.nested = inherited is not None
         self.registry = Registry(Path(inherited) if inherited else self.run_dir / "owned_pids.jsonl")
@@ -301,7 +321,7 @@ class NativeSession:
         if threading.current_thread() is not threading.main_thread():
             raise RuntimeError("NativeSession needs the main thread for its signal handlers")
         self.log(f"start: owner {self.owner}, purpose {self.purpose}, pid {os.getpid()}, "
-                 f"deadline {self.deadline:g}s, registry {self.registry.path}"
+                 f"lane {self.lane}, deadline {self.deadline:g}s, registry {self.registry.path}"
                  + (" (nested; the parent session holds the lock)" if self.nested else ""))
         for sig in CANCEL_SIGNALS:
             self._saved_handlers[sig] = signal.signal(sig, self._raise_for)
@@ -310,10 +330,10 @@ class NativeSession:
             if not self.nested:
                 self.token = heavy_lock.acquire(self.owner, f"{self.purpose} [{self.instance}]",
                                                 pid=os.getpid(), wait=self.wait, poll=self.poll,
-                                                log=self.log)
+                                                log=self.log, lane=self.lane)
                 if self.token is None:
-                    raise SessionInterrupted("heavy lock not free before the wait ran out", 3)
-                self.log("heavy lock acquired")
+                    raise SessionInterrupted(f"{self.lane} lock not free before the wait ran out", 3)
+                self.log(f"{self.lane} lock acquired")
             if self.deadline > 0:
                 signal.setitimer(signal.ITIMER_REAL, self.deadline)
         except BaseException:
@@ -376,7 +396,9 @@ class NativeSession:
             elif result["running"]:
                 lock = "lock kept"
             else:
-                lock = "lock released" if heavy_lock.release(self.token) else "lock release refused"
+                lock = ("lock released"
+                        if heavy_lock.release(self.token, lane=self.lane)
+                        else "lock release refused")
             self.teardown_result = dict(result, lock=lock)
             extra = []
             if result["gone"]:
@@ -412,7 +434,7 @@ def cmd_run(args) -> int:
         print("run: give the command after --", file=sys.stderr)
         return 2
     session = NativeSession(args.owner, args.purpose, args.run_dir, deadline=args.deadline,
-                            wait=args.wait, poll=args.poll)
+                            wait=args.wait, poll=args.poll, lane=args.lane)
     try:
         with session:
             env = dict(os.environ, **{REGISTRY_ENV: str(session.registry.path),
@@ -464,6 +486,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--deadline", type=float, default=600)
     r.add_argument("--wait", type=float, default=3600)
     r.add_argument("--poll", type=float, default=10)
+    r.add_argument("--lane", choices=heavy_lock.LANES, default="mesen")
     r.add_argument("command", nargs=argparse.REMAINDER)
     g = sub.add_parser("register")
     g.add_argument("--registry", required=True)

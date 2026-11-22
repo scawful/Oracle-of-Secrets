@@ -24,10 +24,10 @@ Build mode (scawful, 2026-10-26: "restrict the builds when i ask"): the file
 Switching to laptop drains: acquire refuses while any slot is held.
 
 Commands:
-  heavy_lock.py status
+  heavy_lock.py status [--lane heavy|mesen|all]
   heavy_lock.py mode [desk|laptop]
-  heavy_lock.py acquire --owner NAME --purpose TEXT [--pid PID] [--wait SEC] [--poll SEC]
-  heavy_lock.py release --token TOKEN
+  heavy_lock.py acquire --owner NAME --purpose TEXT [--pid PID] [--wait SEC] [--poll SEC] [--lane heavy|mesen]
+  heavy_lock.py release --token TOKEN [--lane heavy|mesen]
 `acquire` prints the token. --pid defaults to the caller's parent process,
 which is the shell or script that ran the command; pass the PID of the process
 that does the heavy work (for example a Mesen window) when it lives longer.
@@ -48,19 +48,67 @@ import time
 import uuid
 from pathlib import Path
 
-LOCK = Path(os.environ.get("OOS_HEAVY_LOCK", "/tmp/oos-heavy.lock"))
-ARCHIVE = Path(os.environ.get("OOS_HEAVY_LOCK_ARCHIVE", "/tmp/oos-heavy-lock-reclaimed"))
-MODE_FILE = Path(os.environ.get("OOS_BUILD_MODE_FILE", "~/.config/oos/build_mode")).expanduser()
-SLOTS = {"laptop": 1, "desk": 3}  # holders allowed at once
+DEFAULT_HEAVY_LOCK = Path("/tmp/oos-heavy.lock")
+DEFAULT_HEAVY_ARCHIVE = Path("/tmp/oos-heavy-lock-reclaimed")
+DEFAULT_MESEN_LOCK = Path("/tmp/oos-mesen-headless.lock")
+DEFAULT_MESEN_ARCHIVE = Path("/tmp/oos-mesen-lock-reclaimed")
+DEFAULT_MODE_FILE = Path("~/.config/oos/build_mode").expanduser()
+
+LOCK = Path(os.environ.get("OOS_HEAVY_LOCK", str(DEFAULT_HEAVY_LOCK)))
+ARCHIVE = Path(os.environ.get("OOS_HEAVY_LOCK_ARCHIVE", str(DEFAULT_HEAVY_ARCHIVE)))
+MESEN_LOCK = Path(os.environ.get("OOS_MESEN_LOCK", str(DEFAULT_MESEN_LOCK)))
+MESEN_ARCHIVE = Path(os.environ.get("OOS_MESEN_LOCK_ARCHIVE", str(DEFAULT_MESEN_ARCHIVE)))
+MODE_FILE = Path(os.environ.get("OOS_BUILD_MODE_FILE", str(DEFAULT_MODE_FILE))).expanduser()
+SLOTS = {"laptop": 1, "desk": 3}  # holders allowed at once (heavy lane)
+MESEN_SLOTS = {"laptop": 1, "desk": 2}  # holders allowed at once (mesen lane)
+LANES = ("heavy", "mesen")
 ORPHAN_AGE = 120  # seconds a lock directory may exist without an owner file
+
+
 class ProcessInspectionError(RuntimeError):
     """Process identity could not be determined safely."""
 
 
+def _effective_mode_file() -> Path:
+    if MODE_FILE == DEFAULT_MODE_FILE and "OOS_BUILD_MODE_FILE" in os.environ:
+        return Path(os.environ["OOS_BUILD_MODE_FILE"]).expanduser()
+    return MODE_FILE
+
+
+def _lane_config(lane: str = "heavy") -> tuple[Path, Path, dict[str, int]]:
+    if lane == "heavy":
+        lock = (
+            Path(os.environ["OOS_HEAVY_LOCK"])
+            if LOCK == DEFAULT_HEAVY_LOCK and "OOS_HEAVY_LOCK" in os.environ
+            else LOCK
+        )
+        archive = (
+            Path(os.environ["OOS_HEAVY_LOCK_ARCHIVE"])
+            if ARCHIVE == DEFAULT_HEAVY_ARCHIVE and "OOS_HEAVY_LOCK_ARCHIVE" in os.environ
+            else ARCHIVE
+        )
+        return lock, archive, SLOTS
+    if lane == "mesen":
+        lock = (
+            Path(os.environ["OOS_MESEN_LOCK"])
+            if MESEN_LOCK == DEFAULT_MESEN_LOCK and "OOS_MESEN_LOCK" in os.environ
+            else MESEN_LOCK
+        )
+        archive = (
+            Path(os.environ["OOS_MESEN_LOCK_ARCHIVE"])
+            if MESEN_ARCHIVE == DEFAULT_MESEN_ARCHIVE and "OOS_MESEN_LOCK_ARCHIVE" in os.environ
+            else MESEN_ARCHIVE
+        )
+        return lock, archive, MESEN_SLOTS
+    raise ValueError(f"lane must be one of {LANES}, got {lane!r}")
+
+
 @contextmanager
-def _critical_section():
+def _critical_section(lane: str = "heavy"):
     # Never unlink this inode: all cooperating writers lock the same file.
-    path = LOCK.with_name(LOCK.name + ".mutex")
+    lock_path, _archive, _slots = _lane_config(lane)
+    path = lock_path.with_name(lock_path.name + ".mutex")
+    path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a+") as handle:
         try:
             fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -101,8 +149,9 @@ def process_start(pid: int) -> str | None:
 
 
 def mode() -> str:
+    mode_file = _effective_mode_file()
     try:
-        value = MODE_FILE.read_text(encoding="utf-8").strip().lower()
+        value = mode_file.read_text(encoding="utf-8").strip().lower()
     except OSError:
         return "laptop"
     return value if value in SLOTS else "laptop"
@@ -111,16 +160,18 @@ def mode() -> str:
 def set_mode(value: str) -> None:
     if value not in SLOTS:
         raise ValueError(f"mode must be one of {sorted(SLOTS)}")
-    MODE_FILE.parent.mkdir(parents=True, exist_ok=True)
-    tmp = MODE_FILE.with_name(MODE_FILE.name + ".tmp")
+    mode_file = _effective_mode_file()
+    mode_file.parent.mkdir(parents=True, exist_ok=True)
+    tmp = mode_file.with_name(mode_file.name + ".tmp")
     tmp.write_text(value + "\n", encoding="utf-8")
-    tmp.replace(MODE_FILE)
+    tmp.replace(mode_file)
 
 
-def slot_paths() -> list[Path]:
-    """Every slot, whatever the mode, so a laptop switch still sees desk holders."""
-    count = max(SLOTS.values())
-    return [LOCK] + [LOCK.with_name(f"{LOCK.name}.{i}") for i in range(1, count)]
+def slot_paths(lane: str = "heavy") -> list[Path]:
+    """Every slot for `lane`, whatever the mode, so a laptop switch still sees desk holders."""
+    lock_path, _archive, lane_slots = _lane_config(lane)
+    count = max(lane_slots.values())
+    return [lock_path] + [lock_path.with_name(f"{lock_path.name}.{i}") for i in range(1, count)]
 
 
 def _regular_file_flock_held(path: Path) -> bool:
@@ -151,8 +202,9 @@ def _regular_file_flock_held(path: Path) -> bool:
         handle.close()
 
 
-def read_owner(path: Path | None = None) -> dict | None:
-    path = LOCK if path is None else path
+def read_owner(path: Path | None = None, lane: str = "heavy") -> dict | None:
+    if path is None:
+        path = _lane_config(lane)[0]
     try:
         text = (path / "owner").read_text(encoding="utf-8")
     except (FileNotFoundError, NotADirectoryError):
@@ -208,62 +260,68 @@ def slot_status(path: Path) -> dict:
     return {"state": "held", "reason": f"pid {pid} is running", "owner": owner}
 
 
-def status() -> dict:
-    """The first slot that is not free (or the free first slot), plus 'mode',
-    'capacity' and per-slot 'slots'."""
-    slots = [dict(slot_status(path), path=str(path)) for path in slot_paths()]
+def status(lane: str = "heavy") -> dict:
+    """For `heavy`/`mesen`: the first non-free slot (or free first slot), plus 'lane',
+    'mode', 'capacity', and 'slots'. For `all`: {'mode': ..., 'lanes': {'heavy': ..., 'mesen': ...}}."""
+    if lane == "all":
+        return {"mode": mode(), "lanes": {name: status(name) for name in LANES}}
+    _lock_path, _archive, lane_slots = _lane_config(lane)
+    current_mode = mode()
+    slots = [dict(slot_status(path), path=str(path)) for path in slot_paths(lane)]
     first = next((s for s in slots if s["state"] != "free"), slots[0])
-    return {"state": first["state"], "reason": first["reason"], "owner": first["owner"],
-            "mode": mode(), "capacity": SLOTS[mode()],
+    return {"lane": lane, "state": first["state"], "reason": first["reason"], "owner": first["owner"],
+            "mode": current_mode, "capacity": lane_slots[current_mode],
             "held": sum(s["state"] != "free" for s in slots), "slots": slots}
 
 
-def _reclaim_if_stale(path: Path | None = None) -> dict | None:
+def _reclaim_if_stale(path: Path | None = None, lane: str = "heavy") -> dict | None:
     """Caller must hold the shared namespace mutex."""
-    path = LOCK if path is None else path
+    lock_path, archive_path, _lane_slots = _lane_config(lane)
+    path = lock_path if path is None else path
     st = slot_status(path)
     if st["state"] != "stale":
         return None
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     receipt = f"{stamp}-{uuid.uuid4().hex}"
-    ARCHIVE.mkdir(parents=True, exist_ok=True)
+    archive_path.mkdir(parents=True, exist_ok=True)
     if not path.is_dir():
         if _regular_file_flock_held(path):
             return None
-        with (ARCHIVE / f"{receipt}-reason.txt").open("x") as out:
+        with (archive_path / f"{receipt}-reason.txt").open("x") as out:
             out.write(st["reason"] + "\n")
         path.unlink(missing_ok=True)
         return st
     # Preserve receipts before removing the lease. Exclusive creation avoids loss.
     owner_text = (path / "owner").read_text() if (path / "owner").exists() else None
     if owner_text is not None:
-        with (ARCHIVE / f"{receipt}-owner.json").open("x") as out:
+        with (archive_path / f"{receipt}-owner.json").open("x") as out:
             out.write(owner_text)
-    with (ARCHIVE / f"{receipt}-reason.txt").open("x") as out:
+    with (archive_path / f"{receipt}-reason.txt").open("x") as out:
         out.write(st["reason"] + "\n")
     shutil.rmtree(path)
     return st
 
 
-def reclaim_if_stale() -> dict | None:
+def reclaim_if_stale(lane: str = "heavy") -> dict | None:
     """Remove confirmed stale leases under the shared namespace mutex; returns the first."""
-    with _critical_section() as locked:
+    with _critical_section(lane) as locked:
         if not locked:
             return None
-        found = [st for st in (_reclaim_if_stale(path) for path in slot_paths()) if st]
+        found = [st for st in (_reclaim_if_stale(path, lane=lane) for path in slot_paths(lane)) if st]
         return found[0] if found else None
 
 
 def acquire(owner: str, purpose: str, pid: int | None = None, wait: float = 0, poll: float = 60,
-            log=None) -> str | None:
-    """Take the lock for `pid` (default: this process). Returns the token, or None
+            log=None, lane: str = "heavy") -> str | None:
+    """Take the lock on `lane` for `pid` (default: this process). Returns the token, or None
     if `wait` seconds pass first."""
+    _lock_path, _archive, lane_slots = _lane_config(lane)
     pid = os.getpid() if pid is None else pid
     if type(pid) is not int or pid <= 0:
         return None
     deadline = time.monotonic() + wait
     while True:
-        with _critical_section() as locked:
+        with _critical_section(lane) as locked:
             if locked:
                 try:
                     start = process_start(pid)
@@ -271,19 +329,20 @@ def acquire(owner: str, purpose: str, pid: int | None = None, wait: float = 0, p
                     return None
                 if start is None:
                     return None
-                paths = slot_paths()
+                paths = slot_paths(lane)
                 for path in paths:
-                    st = _reclaim_if_stale(path) if path.exists() else None
+                    st = _reclaim_if_stale(path, lane=lane) if path.exists() else None
                     if st is not None and log:
                         log(f"reclaimed stale lock: {st['reason']}")
                 free = [path for path in paths if not path.exists()]
-                if len(paths) - len(free) < SLOTS[mode()]:
+                if len(paths) - len(free) < lane_slots[mode()]:
                     slot = free[0]
+                    slot.parent.mkdir(parents=True, exist_ok=True)
                     slot.mkdir()
                     token = str(uuid.uuid4())
                     data = {"owner": owner, "token": token,
                             "acquired_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-                            "purpose": purpose, "pid": pid, "pid_start": start}
+                            "purpose": purpose, "pid": pid, "pid_start": start, "lane": lane}
                     try:
                         tmp = slot / "owner.tmp"
                         tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
@@ -299,11 +358,11 @@ def acquire(owner: str, purpose: str, pid: int | None = None, wait: float = 0, p
         time.sleep(max(0.0, min(poll, deadline - time.monotonic())))
 
 
-def release(token: str) -> bool:
-    with _critical_section() as locked:
+def release(token: str, lane: str = "heavy") -> bool:
+    with _critical_section(lane) as locked:
         if not locked:
             return False
-        for path in slot_paths():
+        for path in slot_paths(lane):
             owner = read_owner(path)
             if owner and owner.get("token") == token:
                 shutil.rmtree(path)
@@ -314,7 +373,8 @@ def release(token: str) -> bool:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("status")
+    s = sub.add_parser("status")
+    s.add_argument("--lane", choices=(*LANES, "all"), default="heavy")
     m = sub.add_parser("mode")
     m.add_argument("value", nargs="?", choices=sorted(SLOTS))
     a = sub.add_parser("acquire")
@@ -323,26 +383,30 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--pid", type=int)
     a.add_argument("--wait", type=float, default=0)
     a.add_argument("--poll", type=float, default=60)
+    a.add_argument("--lane", choices=LANES, default="heavy")
     r = sub.add_parser("release")
     r.add_argument("--token", required=True)
+    r.add_argument("--lane", choices=LANES, default="heavy")
     args = ap.parse_args(argv)
     if args.cmd == "status":
-        print(json.dumps(status(), indent=2))
+        print(json.dumps(status(lane=args.lane), indent=2))
         return 0
     if args.cmd == "mode":
         if args.value:
             set_mode(args.value)
-        print(f"{mode()} ({SLOTS[mode()]} holder{'s' if SLOTS[mode()] > 1 else ''})")
+        cur = mode()
+        print(f"{cur} ({SLOTS[cur]} holder{'s' if SLOTS[cur] > 1 else ''})")
         return 0
     if args.cmd == "acquire":
-        token = acquire(args.owner, args.purpose, os.getppid() if args.pid is None else args.pid, args.wait, args.poll,
-                        log=lambda m: print(m, file=sys.stderr, flush=True))
+        token = acquire(args.owner, args.purpose, os.getppid() if args.pid is None else args.pid,
+                        args.wait, args.poll,
+                        log=lambda m: print(m, file=sys.stderr, flush=True), lane=args.lane)
         if token is None:
-            print("heavy lock not free before --wait ran out", file=sys.stderr)
+            print(f"{args.lane} lock not free before --wait ran out", file=sys.stderr)
             return 3
         print(token)
         return 0
-    if release(args.token):
+    if release(args.token, lane=args.lane):
         return 0
     print("refused: token does not match the current owner", file=sys.stderr)
     return 1
