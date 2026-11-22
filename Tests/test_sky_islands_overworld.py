@@ -118,6 +118,15 @@ class SkyIslandsAutotilerTests(unittest.TestCase):
                 "WT_TEMPLE_FACADE_8x5": {"tile16_ids": [["0x9E3"] * 8 for _ in range(5)]},
                 "LOOMI_MUSH_AZURE_4x4": {"tile16_ids": [["0xCFD"] * 4 for _ in range(4)]},
                 "SPIRE_GRAND_STAIRS_4x8": {"tile16_ids": [["0x8C7"] * 4 for _ in range(8)]},
+                "AERANIMA_TOWER_12x18": {"tile16_ids": [["0x034"] * 12 for _ in range(18)]},
+            },
+            "map_bindings": {
+                "0x87": {"palette_set": "0x19"},
+            },
+            "dual_state_87": {
+                "beaten_aux1": "0x29",
+                "beaten_aux2": "0x2A",
+                "anim": "0x0A",
             },
         }
         with tempfile.TemporaryDirectory() as td:
@@ -133,6 +142,27 @@ class SkyIslandsAutotilerTests(unittest.TestCase):
         self.assertIsNotNone(pal.wt_temple_8x5_stamp)
         self.assertIsNotNone(pal.loomi_cottage_azure_4x4)
         self.assertIsNotNone(pal.spire_stairs_4x8_stamp)
+        self.assertIsNotNone(pal.aeranima_tower_12x18)
+        self.assertEqual(pal.aeranima_pset_unbeaten, 0x19)
+        self.assertEqual(pal.aeranima_beaten_aux1, 0x29)
+        self.assertEqual(pal.aeranima_beaten_aux2, 0x2A)
+
+    def test_clean_capcom_8c_and_aeranima_87_builders(self) -> None:
+        pal = ssio.TilePalette(kit_active=True)
+        g8c = ssio.build_clean_capcom_8c(pal)
+        # Note Wind Crest at (14..15,10..11), walkable TERRACE_SNOW foot at (14,12), 3x3 warp at (13..15,18..20)
+        self.assertEqual(g8c[11][14], ssio.CAPCOM_8C_CREST_2X2[1][0])
+        self.assertEqual(g8c[12][14], ssio.CAPCOM_8C_SNOW)
+        self.assertEqual(g8c[19][14], ssio.CAPCOM_8C_WARP_3X3[1][1])
+        self.assertEqual(g8c[16][31], ssio.CAPCOM_8C_BRIDGE_H_TOP)
+        self.assertEqual(g8c[17][31], ssio.CAPCOM_8C_BRIDGE_H_BOT)
+
+        pal.aeranima_tower_12x18 = tuple(tuple(0x034 for _ in range(12)) for _ in range(18))
+        g87 = ssio.build_aeranima_turtle_rock_87(pal)
+        self.assertEqual(g87[0][10], 0x034)
+        self.assertEqual(g87[18][15], pal.spire_pave)
+        self.assertEqual(g87[20][3], 0x1C5)
+        self.assertEqual(g87[20][28], 0x1D5)
 
 
 class SkyIslandsStagingIntegrationTests(unittest.TestCase):
@@ -218,7 +248,8 @@ class SkyIslandsStagingIntegrationTests(unittest.TestCase):
             self.assertEqual(ver["overworld_validate_rc"], 0)
             self.assertEqual(ver["tile16_pins_rc"], 0)
             self.assertEqual(ver["sky_seam_errors"], 0, ver["sky_seam_details"])
-            self.assertTrue(ver["walkability"]["all_20_landmarks_reachable"])
+            self.assertEqual(ver["sky_cached_soaring_errors"], 0)
+            self.assertTrue(ver["walkability"]["all_landmarks_reachable"])
             for m in ssio.SKY_MAPS:
                 self.assertGreater(ver["walkability"]["per_map_reachable"][f"0x{m:02X}"], 50)
 

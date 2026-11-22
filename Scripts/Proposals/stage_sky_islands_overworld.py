@@ -78,22 +78,52 @@ import scene_intent_common as sic  # noqa: E402
 PLAN_PATH = ROOT / "Data" / "overworld" / "sky_islands_layout_plan.json"
 SKY_MAPS: tuple[int, ...] = (0x84, 0x85, 0x86, 0x87, 0x8C, 0x8D, 0x8E, 0x8F)
 
-# Locked boundaries that MUST NEVER be modified (decisions.org:5885, :5831)
+# Locked boundaries that MUST NEVER be modified (decisions.org:5885)
 LOCKED_BOXES: tuple[tuple[int, int, int, int, int, str], ...] = (
     (0x8E, 22, 13, 31, 18, "decisions.org:5885 locked $8E/$8F bridge east end"),
     (0x8F, 0, 13, 3, 18, "decisions.org:5885 locked $8E/$8F bridge west landing"),
-    (0x87, 10, 0, 21, 18, "decisions.org:5831 preserved $87 Aether Spire facade"),
 )
 
-PROTECTED_CELLS: tuple[tuple[int, int, int, str], ...] = (
+# Preserved only in standalone fallback mode (when Aeranima $87 kit is not loaded)
+LEGACY_87_LOCKED_BOXES: tuple[tuple[int, int, int, int, int, str], ...] = (
+    (0x87, 10, 0, 21, 18, "legacy standalone preserved $87 facade"),
+)
+
+LEGACY_87_PROTECTED_CELLS: tuple[tuple[int, int, int, str], ...] = (
     (0x87, 15, 14, "Ent $29 D8 Aether Spire door L"),
     (0x87, 16, 14, "Ent $29 D8 Aether Spire door R"),
     (0x87, 15, 15, "Ent $29 D8 Aether Spire threshold L"),
     (0x87, 16, 15, "Ent $29 D8 Aether Spire threshold R"),
     (0x87, 16, 17, "Exit #66 D8 Aether Spire return"),
-    (0x8C, 14, 11, "Soaring Pin 8 arrival tile"),
-    (0x8C, 14, 12, "Soaring Pin 8 step-out tile"),
 )
+
+# Clean Capcom $8C Cloud-Cliff Sanctuary Tile16s (live on gF1.txt Slot 7 + gEB.txt Slot 0)
+CAPCOM_8C_NW = 0xEBD
+CAPCOM_8C_RIM_N = 0xEBE
+CAPCOM_8C_NE = 0xEBF
+CAPCOM_8C_RIM_W = 0xEC0
+CAPCOM_8C_SNOW = 0xEC1
+CAPCOM_8C_RIM_E = 0xEC2
+CAPCOM_8C_SW = 0xEC3
+CAPCOM_8C_CLIFF_T = 0xEC4
+CAPCOM_8C_CLIFF_B = 0xEC5
+CAPCOM_8C_SE = 0xEC6
+CAPCOM_8C_IN_SW = 0xEC7
+CAPCOM_8C_IN_SE = 0xEC8
+CAPCOM_8C_WIND_A = 0xEC9
+CAPCOM_8C_WIND_B = 0xECA
+CAPCOM_8C_BOLLARD = 0xECB
+CAPCOM_8C_WARP_3X3: tuple[tuple[int, int, int], ...] = (
+    (0xECF, 0xED0, 0xED1),
+    (0xED2, 0xED3, 0xED4),
+    (0xED5, 0xED6, 0xED7),
+)
+CAPCOM_8C_CREST_2X2: tuple[tuple[int, int], ...] = (
+    (0xDA7, 0xDA8),
+    (0xDA9, 0xDAA),
+)
+CAPCOM_8C_BRIDGE_H_TOP = 0xDBA
+CAPCOM_8C_BRIDGE_H_BOT = 0xDBB
 
 # Proposed 8-map Sky Islands edge-guard permissions (matching sky_islands_layout_plan.json)
 PROPOSED_SKY_EDGE_PERMS: dict[int, int] = {
@@ -235,6 +265,18 @@ class TilePalette:
     spire_seam_8f: int = 0xEC1
     spire_lip_ne: int = 0x16E
 
+    # $87 Monumental 2-Tier Elevated-Entrance Grand-Stair Aeranima Tower ($EA/$FD/$FE + $E2)
+    aeranima_tower_12x18: tuple[tuple[int, ...], ...] | None = None
+    tr87_blue_stair_l: int = 0x527
+    tr87_ne_step_out: int = 0x1D8
+    tr87_sw_step_in: int = 0x3DC
+    tr87_se_step_in: int = 0x424
+    aeranima_pset_unbeaten: int = 0x19
+    aeranima_beaten_aux1: int = 0x29
+    aeranima_beaten_aux2: int = 0x2A
+    aeranima_anim_pal: int = 0x0A
+    capcom_8c_bollard: int = CAPCOM_8C_BOLLARD
+
     @classmethod
     def from_cloud_cliffs_catalog(cls, path: Path | None) -> "TilePalette":
         pal = cls()
@@ -324,6 +366,28 @@ class TilePalette:
         if pal.spire_stairs_4x8_stamp is not None:
             # $8F row 0 x=14..17 meets $87 row 31 SPIRE_STAIR_BOT cleanly (both walkable $00!)
             pal.spire_seam_8f = by_name.get("MC_BRIDGE_V_M", pal.spire_seam_8f)
+
+        # $87 Monumental 2-Tier Elevated-Entrance Aeranima Tower ($EA/$FD/$FE)
+        pal.aeranima_tower_12x18 = (
+            fp("AERANIMA_TOWER_12x18")
+            or fp("AERANIMA_SKY_TOWER_12x18")
+            or fp("SKY87_AERANIMA_TOWER_12x18")
+        )
+        pal.tr87_blue_stair_l = by_name.get("TR87_BLUE_STAIR_L", pal.tr87_blue_stair_l)
+        pal.tr87_ne_step_out = by_name.get("TR87_NE_STEP_OUT", pal.tr87_ne_step_out)
+        pal.tr87_sw_step_in = by_name.get("TR87_SW_STEP_IN", pal.tr87_sw_step_in)
+        pal.tr87_se_step_in = by_name.get("TR87_SE_STEP_IN", pal.tr87_se_step_in)
+        pal.capcom_8c_bollard = by_name.get("SKY8C_SLIM_BOLLARD", CAPCOM_8C_BOLLARD)
+        mb87 = cat.get("map_bindings", {}).get("0x87", {})
+        if "palette_set" in mb87:
+            pal.aeranima_pset_unbeaten = int(mb87["palette_set"], 0)
+        dual87 = cat.get("dual_state_87", {})
+        if "beaten_aux1" in dual87:
+            pal.aeranima_beaten_aux1 = int(dual87["beaten_aux1"], 0)
+        if "beaten_aux2" in dual87:
+            pal.aeranima_beaten_aux2 = int(dual87["beaten_aux2"], 0)
+        if "anim" in dual87:
+            pal.aeranima_anim_pal = int(dual87["anim"], 0)
 
         return pal
 
@@ -939,11 +1003,109 @@ def _upgrade_live_cliff_tiles(
     _add_cloud_belly_under_skirts(grid, pal, locked=locked)
 
 
+def build_clean_capcom_8c(pal: TilePalette) -> list[list[int]]:
+    """Build Clean Capcom Cloud-Cliff Sanctuary on $8C (gF1 Slot 7 + gEB Slot 0).
+
+    Preserves Small (1x1) size, Soaring Pin 8 arrival at (14,11)->(14,12) with Note
+    Wind Crest at (14..15, 10..11) + walkable TERRACE_SNOW foot at (14,12) (cached=0!),
+    3x3 Cloud-Drop Warp Hole at (13..15, 18..20) -> Garrison $83 (16,13), slim Capcom
+    perimeter bollards, and Golden Cloud Bridge east into $8D (y=15..18, 0 seams).
+    """
+    VOID = pal.sky
+    g = [[VOID for _ in range(32)] for _ in range(32)]
+
+    # 3-tier sculpted Capcom cloud amphitheater (exact eec0f5eb silhouette)
+    mask: set[tuple[int, int]] = set()
+    for y in range(5, 14):
+        for x in range(5, 25):
+            mask.add((x, y))
+    for y in range(14, 19):
+        for x in range(7, 24):
+            mask.add((x, y))
+    for y in range(19, 25):
+        for x in range(9, 21):
+            mask.add((x, y))
+
+    # Lower billowing cloud underside below every southern edge
+    for x, y in sorted(mask):
+        if (x, y + 1) not in mask:
+            g[y + 1][x] = CAPCOM_8C_CLIFF_B
+
+    # Deck perimeter & gentle organic feathery wind-ripple scatter
+    for x, y in sorted(mask):
+        n = (x, y - 1) in mask
+        s = (x, y + 1) in mask
+        w = (x - 1, y) in mask
+        e = (x + 1, y) in mask
+        sw_d = (x - 1, y + 1) in mask
+        se_d = (x + 1, y + 1) in mask
+        if not n and not w:
+            tid = CAPCOM_8C_NW
+        elif not n and not e:
+            tid = CAPCOM_8C_NE
+        elif not n:
+            tid = CAPCOM_8C_RIM_N
+        elif not s and not w:
+            tid = CAPCOM_8C_SW
+        elif not s and not e:
+            tid = CAPCOM_8C_SE
+        elif not s:
+            tid = CAPCOM_8C_CLIFF_T
+        elif not w:
+            tid = CAPCOM_8C_RIM_W
+        elif not e:
+            tid = CAPCOM_8C_RIM_E
+        elif not sw_d:
+            tid = CAPCOM_8C_IN_SW
+        elif not se_d:
+            tid = CAPCOM_8C_IN_SE
+        else:
+            # Non-diagonal organic scatter for subtle cloud-deck wind wisps
+            h = ((x * 17) ^ (y * 31) ^ (x * y)) % 17
+            if h == 2:
+                tid = CAPCOM_8C_WIND_A
+            elif h == 11:
+                tid = CAPCOM_8C_WIND_B
+            else:
+                tid = CAPCOM_8C_SNOW
+        g[y][x] = tid
+
+    # Note Wind Crest anchored at (14..15, 10..11) so Pin 8 arrival (14,11) stands on crest
+    # and step-out foot tile (14,12) is pure walkable TERRACE_SNOW (0xEC1, cached=0!)
+    _stamp(g, 14, 10, CAPCOM_8C_CREST_2X2)
+    g[12][14] = CAPCOM_8C_SNOW
+    g[12][15] = CAPCOM_8C_SNOW
+
+    # Glowing 3x3 Cloud-Drop Warp Hole at south-center (13..15, 18..20) -> Garrison $83 (16,13)
+    _stamp(g, 13, 18, CAPCOM_8C_WARP_3X3)
+
+    # Slim Capcom wooden perimeter bollards framing the sanctuary deck
+    for bx, by in (
+        (7, 6), (9, 6), (11, 6), (18, 6), (20, 6), (22, 6),
+        (6, 8), (6, 10), (6, 12),
+        (8, 15), (8, 17),
+        (10, 20), (10, 22), (11, 23), (13, 23), (15, 23), (17, 23), (19, 22), (19, 20),
+        (23, 8), (23, 10), (23, 12),
+    ):
+        g[by][bx] = pal.capcom_8c_bollard
+
+    # Golden Cloud Bridge East into $8D (y=15..18 matches $8D col 0 tile-for-tile, 0 seams!)
+    for x in range(24, 32):
+        g[15][x] = 0x317
+        g[18][x] = 0x3B5
+    for x in range(23, 32):
+        g[16][x] = CAPCOM_8C_BRIDGE_H_TOP
+        g[17][x] = CAPCOM_8C_BRIDGE_H_BOT
+    g[16][22], g[17][22] = CAPCOM_8C_SNOW, CAPCOM_8C_SNOW
+    return g
+
+
 def build_polished_8c(base_grid: list[list[int]], pal: TilePalette) -> list[list[int]]:
-    """Polish $8C Soaring Arrival Sanctuary while preserving (14,11)->(14,12)."""
+    """Build $8C Soaring Arrival Sanctuary (Clean Capcom Cloud-Cliff Sanctuary)."""
+    if pal.kit_active:
+        return build_clean_capcom_8c(pal)
     g = [list(r) for r in base_grid]
     _upgrade_live_cliff_tiles(g, pal)
-    # Clean stray west-edge cliff stub touching $8B Garrison (x=0..1, y=10..13)
     for y in range(10, 14):
         g[y][0] = pal.sky
         g[y][1] = pal.sky
@@ -1003,8 +1165,159 @@ def build_polished_8f(base_grid: list[list[int]], pal: TilePalette) -> list[list
     return g
 
 
+def build_aeranima_turtle_rock_87(pal: TilePalette) -> list[list[int]]:
+    """Build $87 Turtle-Rock Circular Sky Island + Monumental 2-Tier Elevated-Entrance
+    Grand-Stair Aeranima Tower ($EA/$FD/$FE + $E2 snow-cliff cloud skirts & grand stairs).
+
+    - Circular stepped Turtle-Rock alpine snow island (y=11..26, x=3..28)
+    - Monumental 12x18 Aeranima Tower stamped at (10, 0) -> elevated Ent $29 at (15..16, 9)
+      and 7.5-tile grand staircase descending y=10..17 onto clean slate plaza (y=17..24)
+    - Merged $E2 cloud-cradled snow-cliff skirts & cumulus bellies hugging every south bend
+    - Lush organic ALTTP cloud cushions wrapping every curved flank
+    - Seamless south grand stairs (x=14..17, y=24..31) meeting $8F[0] with 0 seam errors
+    """
+    VOID = pal.spire_sky
+    SNOW = pal.spire_snow
+    g = [[VOID for _ in range(32)] for _ in range(32)]
+
+    # 1. Interior snowy circular polygon
+    spans = {
+        12: (9, 22), 13: (9, 22), 14: (9, 25),
+        15: (6, 25), 16: (6, 25), 17: (6, 27),
+        18: (4, 27), 19: (4, 27), 20: (4, 27),
+        21: (7, 24), 22: (7, 24), 23: (10, 21), 24: (10, 21),
+    }
+    for y, (x0, x1) in spans.items():
+        for x in range(x0, x1 + 1):
+            g[y][x] = SNOW
+
+    # 2. North rim hugging behind tower flanks (x=8..23, y=11..12)
+    g[11][8], g[12][8] = 0x166, 0x176
+    for x in range(9, 23):
+        g[11][x], g[12][x] = 0x167, 0x17F
+    g[11][23], g[12][23] = pal.spire_lip_ne, 0x1C4
+    for y in (12, 13):
+        for x in range(11, 21):
+            g[y][x] = SNOW
+
+    # 3. West circular stepped curve (outward at y=14 & y=17; inward bends at y=21 & y=23)
+    g[13][8] = 0x1C5
+    g[14][5], g[14][6], g[14][7], g[14][8] = 0x166, 0x167, 0x167, 0x1D8
+    g[15][5], g[15][6], g[15][7], g[15][8] = 0x176, 0x17F, 0x17F, SNOW
+    g[16][5] = 0x1C5
+    g[17][3], g[17][4], g[17][5] = 0x166, 0x167, 0x1D8
+    g[18][3], g[18][4], g[18][5] = 0x176, 0x17F, SNOW
+    g[19][3] = 0x1C5
+    g[20][3] = 0x1C5
+    g[21][3], g[21][4], g[21][5], g[21][6] = 0x3DC, 0x3DE, 0x3DE, pal.tr87_sw_step_in
+    g[22][3], g[22][4], g[22][5], g[22][6] = pal.spire_skirt_sw, pal.spire_skirt_s_a, pal.spire_skirt_s_b, 0x1C5
+    g[23][6], g[23][7], g[23][8], g[23][9] = 0x3DC, 0x3DE, 0x3DE, pal.tr87_sw_step_in
+    g[24][6], g[24][7], g[24][8], g[24][9] = pal.spire_skirt_sw, pal.spire_skirt_s_a, pal.spire_skirt_s_b, 0x1C5
+    g[25][9] = 0x3DC
+    g[26][9] = pal.spire_skirt_sw
+    for x in range(10, 14):
+        g[25][x] = 0x3DE
+        g[26][x] = pal.spire_skirt_s_a if (x & 1) == 0 else pal.spire_skirt_s_b
+
+    # 4. East circular stepped curve (outward at y=13 & y=16; inward bends at y=21 & y=23)
+    g[13][23], g[13][24], g[13][25], g[13][26] = pal.tr87_ne_step_out, 0x167, 0x167, pal.spire_lip_ne
+    g[14][23], g[14][24], g[14][25], g[14][26] = SNOW, 0x17F, 0x17F, 0x1C4
+    g[15][26] = 0x1D5
+    g[16][26], g[16][27], g[16][28] = pal.tr87_ne_step_out, 0x167, pal.spire_lip_ne
+    g[17][26], g[17][27], g[17][28] = SNOW, 0x17F, 0x1C4
+    g[18][28] = 0x1D5
+    g[19][28] = 0x1D5
+    g[20][28] = 0x1D5
+    g[21][25], g[21][26], g[21][27], g[21][28] = pal.tr87_se_step_in, 0x3DE, 0x3DE, 0x424
+    g[22][25], g[22][26], g[22][27], g[22][28] = 0x1D5, pal.spire_skirt_s_a, pal.spire_skirt_s_b, pal.spire_skirt_se
+    g[23][22], g[23][23], g[23][24], g[23][25] = pal.tr87_se_step_in, 0x3DE, 0x3DE, 0x424
+    g[24][22], g[24][23], g[24][24], g[24][25] = 0x1D5, pal.spire_skirt_s_a, pal.spire_skirt_s_b, pal.spire_skirt_se
+    for x in range(18, 22):
+        g[25][x] = 0x3DE
+        g[26][x] = pal.spire_skirt_s_a if (x & 1) == 0 else pal.spire_skirt_s_b
+    g[25][22] = 0x424
+    g[26][22] = pal.spire_skirt_se
+
+    # 5. Clean original slate central approach (y=17..24) + South Grand Stairs (x=14..17, y=24..31)
+    for py in range(17, 24):
+        g[py][14] = 0x3B3
+        g[py][15] = pal.spire_pave
+        g[py][16] = pal.spire_pave_alt if py % 2 == 0 else pal.spire_pave
+        g[py][17] = 0x3BC if py % 2 == 0 else 0x3B4
+    if pal.spire_stairs_4x8_stamp is not None:
+        _stamp(g, 14, 24, pal.spire_stairs_4x8_stamp)
+    else:
+        g[24][14], g[24][15], g[24][16], g[24][17] = 0x3CE, pal.spire_pave, pal.spire_pave_alt, 0x3D0
+        g[25][14], g[25][15], g[25][16], g[25][17] = 0x3DF, 0x3E0, 0x3E0, 0x421
+        for sy in range(26, 32):
+            g[sy][14] = pal.tr87_blue_stair_l
+            g[sy][15] = 0x3E0
+            g[sy][16] = 0x3E0
+            g[sy][17] = 0x527
+
+    # 6. $E2 Cumulus belly row directly beneath every south snow-cliff cloud skirt!
+    if pal.spire_belly_l >= 0 and pal.spire_belly_m >= 0 and pal.spire_belly_r >= 0:
+        for by, spans_b in (
+            (23, ((3, 5, True, False), (26, 28, False, True))),
+            (25, ((6, 8, True, False), (23, 25, False, True))),
+            (27, ((9, 13, True, False), (18, 22, False, True))),
+        ):
+            for bx0, bx1, is_l, is_r in spans_b:
+                for x in range(bx0, bx1 + 1):
+                    if g[by][x] == VOID:
+                        if is_l and x == bx0:
+                            g[by][x] = pal.spire_belly_l
+                        elif is_r and x == bx1:
+                            g[by][x] = pal.spire_belly_r
+                        else:
+                            g[by][x] = pal.spire_belly_m
+
+    # 7. Stamp Monumental 2-Tier Elevated-Entrance Aeranima Tower (12x18 at x=10..21, y=0..17)!
+    assert pal.aeranima_tower_12x18 is not None
+    _stamp(g, 10, 0, pal.aeranima_tower_12x18)
+
+    # 8. Lush ALTTP sky-cloud cushions wrapping the circular flanks (writes VOID cells only!)
+    clouds = (
+        # West flank cloud bank
+        (4, 12, 0x56B), (5, 12, 0x5CC), (6, 12, 0x5CC), (7, 12, 0x5CC),
+        (3, 13, 0x56B), (4, 13, 0x606), (5, 13, 0x606), (6, 13, 0x606), (7, 13, 0x606),
+        (2, 14, 0x56B), (3, 14, 0x606), (4, 14, 0x606),
+        (1, 15, 0x56B), (2, 15, 0x606), (3, 15, 0x606), (4, 15, 0x606),
+        (1, 16, 0x604), (2, 16, 0x606), (3, 16, 0x606), (4, 16, 0x606),
+        (1, 17, 0x663), (2, 17, 0x664),
+        (0, 20, 0x56B), (1, 20, 0x606), (2, 20, 0x606),
+        (0, 21, 0x604), (1, 21, 0x606), (2, 21, 0x606),
+        (1, 22, 0x663), (2, 22, 0x664),
+        # East flank cloud bank
+        (24, 11, 0x5CC), (25, 11, 0x5CC), (26, 11, 0x5CD),
+        (24, 12, 0x606), (25, 12, 0x606), (26, 12, 0x606), (27, 12, 0x5CD),
+        (27, 13, 0x606), (28, 13, 0x606), (29, 13, 0x5CD),
+        (27, 14, 0x606), (28, 14, 0x606), (29, 14, 0x606), (30, 14, 0x5CD),
+        (27, 15, 0x606), (28, 15, 0x606), (29, 15, 0x606), (30, 15, 0x608),
+        (29, 16, 0x664), (30, 16, 0x7A1),
+        (29, 19, 0x606), (30, 19, 0x606), (31, 19, 0x5CD),
+        (29, 20, 0x606), (30, 20, 0x606), (31, 20, 0x608),
+        (29, 21, 0x6EE), (30, 21, 0x7A1),
+        # High drifting sky puffs framing the 6-turret crown
+        (3, 5, 0x56B), (4, 5, 0x5CC), (5, 5, 0x5CD),
+        (2, 6, 0x604), (3, 6, 0x606), (4, 6, 0x606), (5, 6, 0x606), (6, 6, 0x5CD),
+        (3, 7, 0x663), (4, 7, 0x6EE), (5, 7, 0x673), (6, 7, 0x7A1),
+        (25, 4, 0x56B), (26, 4, 0x5CC), (27, 4, 0x5CD),
+        (24, 5, 0x604), (25, 5, 0x606), (26, 5, 0x606), (27, 5, 0x606), (28, 5, 0x5CD),
+        (25, 6, 0x663), (26, 6, 0x6EE), (27, 6, 0x673), (28, 6, 0x7A1),
+    )
+    for cx, cy, ctid in clouds:
+        if 0 <= cy < 32 and 0 <= cx < 32 and g[cy][cx] == VOID:
+            g[cy][cx] = ctid
+
+    return g
+
+
 def build_polished_87(base_grid: list[list[int]], pal: TilePalette) -> list[list[int]]:
-    """Polish $87 The Aether Spire — preserves facade (x=10..21,y=0..18), Ent $29 & Exit #66."""
+    """Build $87 The Aether Spire (Aeranima Turtle-Rock Tower when kit active, else legacy polish)."""
+    if pal.aeranima_tower_12x18 is not None:
+        return build_aeranima_turtle_rock_87(pal)
+
     g = [list(r) for r in base_grid]
     facade = {(x, y) for y in range(0, 19) for x in range(10, 22)}
 
@@ -1071,8 +1384,12 @@ def build_polished_87(base_grid: list[list[int]], pal: TilePalette) -> list[list
 def _assert_locked_invariants(
     before_grids: dict[int, list[list[int]]],
     after_grids: dict[int, list[list[int]]],
+    pal: TilePalette,
 ) -> None:
-    for m_id, x0, y0, x1, y1, reason in LOCKED_BOXES:
+    boxes = list(LOCKED_BOXES)
+    if pal.aeranima_tower_12x18 is None:
+        boxes.extend(LEGACY_87_LOCKED_BOXES)
+    for m_id, x0, y0, x1, y1, reason in boxes:
         bg = before_grids[m_id]
         ag = after_grids[m_id]
         for y in range(y0, y1 + 1):
@@ -1082,12 +1399,23 @@ def _assert_locked_invariants(
                         f"LOCKED BOUNDARY VIOLATION ({reason}): map 0x{m_id:02X} ({x},{y}) "
                         f"changed 0x{bg[y][x]:03X} -> 0x{ag[y][x]:03X}"
                     )
-    for m_id, x, y, label in PROTECTED_CELLS:
-        if before_grids[m_id][y][x] != after_grids[m_id][y][x]:
-            raise AssertionError(
-                f"PROTECTED CELL VIOLATION ({label}): map 0x{m_id:02X} ({x},{y}) "
-                f"changed 0x{before_grids[m_id][y][x]:03X} -> 0x{after_grids[m_id][y][x]:03X}"
-            )
+    if pal.aeranima_tower_12x18 is None:
+        for m_id, x, y, label in LEGACY_87_PROTECTED_CELLS:
+            if before_grids[m_id][y][x] != after_grids[m_id][y][x]:
+                raise AssertionError(
+                    f"PROTECTED CELL VIOLATION ({label}): map 0x{m_id:02X} ({x},{y}) "
+                    f"changed 0x{before_grids[m_id][y][x]:03X} -> 0x{after_grids[m_id][y][x]:03X}"
+                )
+    if not pal.kit_active:
+        for x, y, label in ((14, 11, "Soaring Pin 8 arrival"), (14, 12, "Soaring Pin 8 step-out")):
+            if before_grids[0x8C][y][x] != after_grids[0x8C][y][x]:
+                raise AssertionError(f"PROTECTED CELL VIOLATION ({label}): 0x8C ({x},{y})")
+    else:
+        # Clean Capcom $8C must keep Note Wind Crest at (14,11) & walkable TERRACE_SNOW at (14,12)
+        if after_grids[0x8C][11][14] != CAPCOM_8C_CREST_2X2[1][0]:
+            raise AssertionError("Clean Capcom $8C missing Note Wind Crest at Soaring Pin 8 (14,11)")
+        if after_grids[0x8C][12][14] != CAPCOM_8C_SNOW:
+            raise AssertionError("Clean Capcom $8C missing walkable TERRACE_SNOW at Soaring foot (14,12)")
 
 
 def _apply_wide_84_85_metadata(rom: bytearray, tables: dict[str, int]) -> None:
@@ -1197,6 +1525,40 @@ def _install_wind_tribe_temple_entrance_exit(rom: bytearray) -> None:
     _write_u16(rom, 0x01622B + ex * 2, cam_x)
     rom[0x0162C9 + ex] = 0x00
     rom[0x016318 + ex] = 0x00
+
+
+def _update_aether_spire_entrance_exit(rom: bytearray) -> None:
+    """Elevate $87 Aether Spire OW Ent #98 ($29) -> (15,9) & Exit #66 -> (15.5,10.5) (delta +0/+0)."""
+    # OW Ent #98 ($29): move from (15,14) mpos=0x071E up to elevated grand-stair doorway (15,9) mpos=0x049E
+    slot = 98
+    cur_area = struct.unpack_from("<H", rom, 0x0DB96F + slot * 2)[0]
+    cur_eid = rom[0x0DBB73 + slot]
+    if cur_area != 0x0087 or cur_eid != 0x29:
+        raise ValueError(
+            f"Unexpected OW Ent #98 state: area=0x{cur_area:04X}, eid=0x{cur_eid:02X} (expected 0x0087 / 0x29)"
+        )
+    _write_u16(rom, 0x0DBA71 + slot * 2, 0x049E)
+
+    # Exit #66 (Room $0090 -> $87): return on top grand-stair landing (15.5, 10.5) with zero-snap scroll/cam
+    ex = 66
+    cur_room = struct.unpack_from("<H", rom, 0x015D8A + ex * 2)[0]
+    cur_ex_area = rom[0x015E28 + ex]
+    if cur_room != 0x0090 or cur_ex_area != 0x87:
+        raise ValueError(
+            f"Unexpected OW Exit #66 state: room=0x{cur_room:04X}, area=0x{cur_ex_area:02X}"
+        )
+    link_x, link_y = 0x0EF8, 0x00A8
+    scroll_x, scroll_y = 0x0E80, 0x0038
+    cam_x, cam_y = scroll_x + 0x7F, scroll_y + 0x6F
+    vram = (((scroll_y & 0x01F0) >> 4) << 6) | ((scroll_x & 0x01F8) >> 3)
+
+    _write_u16(rom, 0x015E77 + ex * 2, vram)
+    _write_u16(rom, 0x015F15 + ex * 2, scroll_y)
+    _write_u16(rom, 0x015FB3 + ex * 2, scroll_x)
+    _write_u16(rom, 0x016051 + ex * 2, link_y)
+    _write_u16(rom, 0x0160EF + ex * 2, link_x)
+    _write_u16(rom, 0x01618D + ex * 2, cam_y)
+    _write_u16(rom, 0x01622B + ex * 2, cam_x)
 
 
 def _write_sky_map32_planes(
@@ -1402,7 +1764,7 @@ def stage_sky_islands(
         0x8F: g8f,
     }
 
-    _assert_locked_invariants(before_grids, after_grids)
+    _assert_locked_invariants(before_grids, after_grids, pal)
 
     tile_deltas = {
         f"0x{m:02X}": sum(
@@ -1411,10 +1773,13 @@ def stage_sky_islands(
         for m in SKY_MAPS
     }
 
+    aeranima_active = pal.aeranima_tower_12x18 is not None
     summary: dict[str, Any] = {
         "mode": "apply",
         "dry_run": dry_run,
         "kit_active": pal.kit_active,
+        "aeranima_87_active": aeranima_active,
+        "capcom_8c_active": pal.kit_active,
         "in_rom": str(in_rom),
         "out_rom": str(out_rom),
         "in_sha256": _sha256_bytes(orig_bytes),
@@ -1422,6 +1787,7 @@ def stage_sky_islands(
         "total_tile_changes": sum(tile_deltas.values()),
         "wide_area": "0x84+0x85 (parent=0x84, size=2)",
         "wind_tribe_entrance": "Ent #111/#3 ($71) -> Room $00F7, Exit #71 -> $85 (18,12)" if with_wind_tribe_entrance else "skipped",
+        "aether_spire_entrance": "Ent #98 ($29) -> (15,9) mpos=0x049E, Exit #66 -> $87 (15.5,10.5) scroll=(0E80,0038)" if aeranima_active else "legacy (15,14)",
     }
     if dry_run:
         return summary
@@ -1433,6 +1799,8 @@ def stage_sky_islands(
     )
     if with_wind_tribe_entrance:
         _install_wind_tribe_temple_entrance_exit(rom)
+    if aeranima_active:
+        _update_aether_spire_entrance_exit(rom)
 
     m32_stats = _write_sky_map32_planes(rom, ctx, tables, after_grids)
     summary["map32"] = m32_stats
@@ -1505,7 +1873,7 @@ def _cell_walkable(
     return all(t in walkable_tt for t in tts)
 
 
-def verify_sky_walkability(rom_bytes: bytes) -> dict[str, Any]:
+def verify_sky_walkability(rom_bytes: bytes, *, aeranima_87: bool = False, capcom_8c: bool = False) -> dict[str, Any]:
     """Run full 8-map cross-island BFS from Soaring Landing $8C (14,12)."""
     ctx = cos.OverworldContext(rom_bytes)
     tile16 = sic.decode_tile16_table(rom_bytes)
@@ -1572,8 +1940,7 @@ def verify_sky_walkability(rom_bytes: bytes) -> dict[str, Any]:
         "8D_west_hub_plaza": (0x8D, 19, 10),
         "8E_crossroads_hub": (0x8E, 15, 14),
         "8F_spire_approach": (0x8F, 15, 10),
-        "87_aether_spire_exit66": (0x87, 16, 17),
-        "87_aether_spire_threshold": (0x87, 15, 15),
+        "87_aether_spire_courtyard": (0x87, 15, 18),
         "85_wind_tribe_exit71": (0x85, 18, 12),
         "85_wind_tribe_threshold": (0x85, 18, 11),
         "84_sacred_wind_basin_center": (0x84, 15, 11),
@@ -1588,10 +1955,34 @@ def verify_sky_walkability(rom_bytes: bytes) -> dict[str, Any]:
         "86_loomi_feather": (0x86, 20, 11),
         "86_loomi_gold_pot": (0x86, 11, 19),
     }
+    if not aeranima_87:
+        targets["87_aether_spire_exit66"] = (0x87, 16, 17)
+        targets["87_aether_spire_threshold"] = (0x87, 15, 15)
+    if capcom_8c:
+        targets["8C_cloud_drop_warp_hole"] = (0x8C, 14, 19)
 
     unreachable = {k: v for k, v in targets.items() if v not in visited}
     if unreachable:
         raise AssertionError(f"Unreachable Sky landmarks from Soaring $8C (14,12): {unreachable}")
+
+    # For Aeranima $87, verify the 16px-wide elevated Grand Staircase at 8x8 Tile8 precision:
+    # right half of x=15 (TR/BR quads) + left half of x=16 (TL/BL quads) must be walkable ($00)
+    # continuously from courtyard y=18 all the way up to elevated Ent $29 doorway y=9, flanked
+    # by solid balustrades on left half of x=15 (TL/BL) & right half of x=16 (TR/BR)!
+    aeranima_stair_rows_verified = 0
+    if aeranima_87:
+        walkable_tt = {0x00, 0x08, 0x09, 0x22, 0x40, 0x48, 0x4B}
+        g87 = grids[0x87]
+        for y in range(9, 18):
+            w15 = [tt_sky[w & 0x1FF] for w in tile16[g87[y][15]]]  # [TL, TR, BL, BR]
+            w16 = [tt_sky[w & 0x1FF] for w in tile16[g87[y][16]]]
+            # Inner 16px stair tread (x=15 TR/BR + x=16 TL/BL) must be walkable
+            if not (w15[1] in walkable_tt and w15[3] in walkable_tt and w16[0] in walkable_tt and w16[2] in walkable_tt):
+                raise AssertionError(f"$87 Aeranima Grand Stair tread blocked at row y={y}: x15={w15} x16={w16}")
+            # Outer stone balustrades (x=15 TL/BL + x=16 TR/BR) must be solid
+            if any(t in walkable_tt for t in (w15[0], w15[2], w16[1], w16[3])):
+                raise AssertionError(f"$87 Aeranima Grand Stair balustrade unsealed at row y={y}: x15={w15} x16={w16}")
+            aeranima_stair_rows_verified += 1
 
     per_map_walkable = {
         f"0x{m:02X}": sum(1 for vm, _, _ in visited if vm == m) for m in SKY_MAPS
@@ -1599,11 +1990,19 @@ def verify_sky_walkability(rom_bytes: bytes) -> dict[str, Any]:
     return {
         "total_reachable_tiles": len(visited),
         "per_map_reachable": per_map_walkable,
-        "all_20_landmarks_reachable": True,
+        "landmarks_checked": len(targets),
+        "aeranima_stair_rows_verified_8x8": aeranima_stair_rows_verified,
+        "all_landmarks_reachable": True,
     }
 
 
-def verify_staged_rom(in_rom: Path, out_rom: Path) -> dict[str, Any]:
+def verify_staged_rom(
+    in_rom: Path,
+    out_rom: Path,
+    *,
+    aeranima_87: bool = False,
+    capcom_8c: bool = False,
+) -> dict[str, Any]:
     z3ed_bin = sic.find_z3ed_bin()
     if z3ed_bin is None:
         raise RuntimeError("z3ed binary not found")
@@ -1645,8 +2044,9 @@ def verify_staged_rom(in_rom: Path, out_rom: Path) -> dict[str, Any]:
 
     sky_hex = {f"0x{m:02X}" for m in SKY_MAPS}
     sky_seams = [s for s in seam_rep["seam_errors"] if s["map_a"] in sky_hex or s["map_b"] in sky_hex]
+    sky_cached = [c for c in seam_rep.get("cached_landing_errors", []) if c.get("map_id") in sky_hex]
 
-    walk = verify_sky_walkability(out_bytes)
+    walk = verify_sky_walkability(out_bytes, aeranima_87=aeranima_87, capcom_8c=capcom_8c)
 
     return {
         "overworld_validate_rc": val.returncode,
@@ -1654,6 +2054,7 @@ def verify_staged_rom(in_rom: Path, out_rom: Path) -> dict[str, Any]:
         "tile16_pins_rc": pins.returncode,
         "sky_seam_errors": len(sky_seams),
         "sky_seam_details": sky_seams,
+        "sky_cached_soaring_errors": len(sky_cached),
         "walkability": walk,
     }
 
@@ -1668,10 +2069,11 @@ def render_comparison_boards(
     project_context: Path,
     out_dir: Path,
     *,
+    pal: TilePalette | None = None,
     brain_dir: Path | None = None,
     subtitle_extra: str = "",
 ) -> dict[str, str]:
-    """Render BEFORE vs PROPOSED AFTER 4x2 Atlas + 2 island close-up boards via z3ed."""
+    """Render unified BEFORE vs PROPOSED AFTER 4x2 Atlas (w/ Unbeaten & Beaten $87) + close-ups via z3ed."""
     from PIL import Image, ImageDraw, ImageFont
 
     z3ed_bin = sic.find_z3ed_bin()
@@ -1738,6 +2140,37 @@ def render_comparison_boards(
     bef_imgs = render_set(in_rom, bef_dir, is_wide_84=False)
     aft_imgs = render_set(out_rom, aft_dir, is_wide_84=True)
 
+    aeranima_active = pal is not None and pal.aeranima_tower_12x18 is not None
+    capcom_8c_active = pal is not None and pal.kit_active
+
+    # Render real z3ed Beaten D8 Royal Gold & Azure $87 via temporary throwaway pset swap
+    # (mirrors runtime ASM hook $0AB4=#$29, $0AB5=#$2A without burning a second pset slot!)
+    beaten_87_im: Image.Image | None = None
+    if aeranima_active and pal is not None:
+        tmp_beaten_rom = aft_dir / "_tmp_beaten_87_preview.sfc"
+        beaten_png = aft_dir / "map_87_beaten_gold.png"
+        try:
+            buf = bytearray(out_rom.read_bytes())
+            # PC_PAL_GROUP ($075504): 4 bytes per palette_set [aux1, aux2, anim, pad]
+            pg_off = 0x075504 + pal.aeranima_pset_unbeaten * 4
+            buf[pg_off] = pal.aeranima_beaten_aux1
+            buf[pg_off + 1] = pal.aeranima_beaten_aux2
+            buf[pg_off + 2] = pal.aeranima_anim_pal
+            tmp_beaten_rom.write_bytes(bytes(buf))
+            subprocess.run(
+                [
+                    str(z3ed_bin), "overworld-render", f"--rom={tmp_beaten_rom}",
+                    f"--project-context={project_context}", "--screen=0x87",
+                    "--overlays=entrances,exits", f"--out={beaten_png}", "--quiet",
+                ],
+                check=True,
+                capture_output=True,
+            )
+            beaten_87_im = Image.open(beaten_png).convert("RGB")
+        finally:
+            if tmp_beaten_rom.exists():
+                tmp_beaten_rom.unlink()
+
     cell = 256
     pad = 8
     hdr = 26
@@ -1745,14 +2178,25 @@ def render_comparison_boards(
     sub_h = 30
     half_w = 4 * cell + 5 * pad
     gap = 24
-    total_w = 2 * half_w + gap
+    extra_col_w = (cell + 2 * pad + gap) if beaten_87_im is not None else 0
+    total_w = 2 * half_w + gap + extra_col_w
     total_h = top_h + sub_h + 2 * (cell + hdr + pad) + pad
 
     atlas = Image.new("RGB", (total_w, total_h), (14, 18, 28))
     draw = ImageDraw.Draw(atlas)
     draw.rectangle([0, 0, total_w, top_h], fill=(22, 28, 44))
-    draw.text((14, 8), "SKY ISLANDS 4x2 REGIONAL ATLAS — BEFORE (base_rom.sfc) vs PROPOSED AFTER (Two-Culture Archipelago)", fill=(255, 226, 130), font=f_title)
-    sub_line = "Wide 2x1 Wind Tribe Island ($84+$85, Ent $71->Rm $00F7) SEPARATE from Loomi Village ($86) | $8E/$8F Bridge LOCKED | 0 Seams | 20/20 Walkable"
+    draw.text(
+        (14, 8),
+        "SKY ISLANDS 4x2 UNIFIED REGIONAL ATLAS — BEFORE (base_rom.sfc) vs PROPOSED AFTER (Two-Culture Archipelago + Dual-State $87)",
+        fill=(255, 226, 130),
+        font=f_title,
+    )
+    sub_line = (
+        "Wide 2x1 Wind Tribe ($84+$85) | Separate Loomi ($86) | Clean Capcom $8C | "
+        "Aeranima $87 (Unbeaten Purple <-> Beaten Gold) | $8E/$8F Bridge LOCKED | 0 Seams"
+        if aeranima_active
+        else "Wide 2x1 Wind Tribe Island ($84+$85, Ent $71->Rm $00F7) SEPARATE from Loomi Village ($86) | $8E/$8F Bridge LOCKED | 0 Seams"
+    )
     if subtitle_extra:
         sub_line += f" | {subtitle_extra}"
     draw.text((14, 32), sub_line, fill=(180, 215, 245), font=f_sub)
@@ -1761,8 +2205,8 @@ def render_comparison_boards(
         0x84: "$84 Ice Basin (unlinked)",
         0x85: "$85 Cloud Ribbon (unlinked)",
         0x86: "$86 Green Bridges (unlinked)",
-        0x87: "$87 Aether Spire (west stub)",
-        0x8C: "$8C Soaring Yard (box clouds)",
+        0x87: "$87 Old Grey Spire (west stub)",
+        0x8C: "$8C Old Stone Yard (box clouds)",
         0x8D: "$8D Causeway W (11 bad corners)",
         0x8E: "$8E Crossroads (box clouds)",
         0x8F: "$8F Approach (broken corners)",
@@ -1771,8 +2215,8 @@ def render_comparison_boards(
         0x84: "$84 Wind Tribe Basin (WIDE W)",
         0x85: "$85 Wind Tribe Temple (WIDE E)",
         0x86: "$86 Loomi Sky Village (SEPARATE)",
-        0x87: "$87 Aether Spire (sealed W)",
-        0x8C: "$8C Soaring Sanctuary (14,11)",
+        0x87: "$87 Aeranima Spire (UNBEATEN)",
+        0x8C: "$8C Capcom Cloud Sanctuary" if capcom_8c_active else "$8C Soaring Sanctuary (14,11)",
         0x8D: "$8D West Hub (+N Wind Bridge)",
         0x8E: "$8E Crossroads ($8E/$8F LOCKED)",
         0x8F: "$8F Spire Approach (0 seams)",
@@ -1781,7 +2225,7 @@ def render_comparison_boards(
 
     for side_idx, (title, col, imgs, lbls) in enumerate((
         ("BEFORE — Live base_rom.sfc (z3ed overworld-render)", (235, 170, 120), bef_imgs, map_labels_bef),
-        ("PROPOSED AFTER — 8-Map Two-Culture Archipelago (z3ed)", (130, 240, 175), aft_imgs, map_labels_aft),
+        ("PROPOSED AFTER — Unified 8-Map Sky Archipelago (Unbeaten D8)", (130, 240, 175), aft_imgs, map_labels_aft),
     )):
         ox = side_idx * (half_w + gap)
         draw.rectangle([ox + pad, top_h + 2, ox + half_w - pad, top_h + sub_h - 2], fill=(26, 34, 52))
@@ -1794,6 +2238,29 @@ def render_comparison_boards(
                 draw.text((x0 + 6, y0 + 5), lbls[m], fill=(235, 240, 255), font=f_sub)
                 thumb = imgs[m].resize((cell, cell), Image.Resampling.NEAREST)
                 atlas.paste(thumb, (x0, y0 + hdr))
+
+    # Optional 3rd column on Unified Atlas: Beaten D8 Royal Gold $87 + 1:1 Crown Split Zoom!
+    if beaten_87_im is not None:
+        ox = 2 * half_w + 2 * gap
+        draw.rectangle([ox + pad, top_h + 2, ox + pad + cell, top_h + sub_h - 2], fill=(38, 34, 22))
+        draw.text((ox + pad + 8, top_h + 7), "BEATEN D8 ($87)", fill=(255, 220, 115), font=f_lbl)
+
+        # Row 0: Full Beaten Royal Gold & Azure $87
+        y0 = top_h + sub_h + pad
+        draw.rectangle([ox + pad, y0, ox + pad + cell, y0 + hdr - 2], fill=(38, 34, 22))
+        draw.text((ox + pad + 6, y0 + 5), "$87 Cleansed (Gold $29/$2A)", fill=(255, 232, 150), font=f_sub)
+        atlas.paste(beaten_87_im.resize((cell, cell), Image.Resampling.NEAREST), (ox + pad, y0 + hdr))
+
+        # Row 1: Split 1:1 Zoom of Tower Crown (Left=Unbeaten Purple | Right=Beaten Royal Gold)
+        y1 = top_h + sub_h + pad + (cell + hdr + pad)
+        draw.rectangle([ox + pad, y1, ox + pad + cell, y1 + hdr - 2], fill=(26, 34, 52))
+        draw.text((ox + pad + 6, y1 + 5), "Crown 1:1 (Purple | Gold)", fill=(200, 225, 255), font=f_sub)
+        # Crop centered 256x256 around tower (x=128..384, y=0..256)
+        u_crop = aft_imgs[0x87].crop((128, 0, 256, 256))
+        b_crop = beaten_87_im.crop((256, 0, 384, 256))
+        atlas.paste(u_crop, (ox + pad, y1 + hdr))
+        atlas.paste(b_crop, (ox + pad + 128, y1 + hdr))
+        draw.line([(ox + pad + 128, y1 + hdr), (ox + pad + 128, y1 + hdr + 256)], fill=(255, 230, 140), width=2)
 
     atlas_path = out_dir / "sky_islands_atlas_before_after.png"
     atlas.save(atlas_path)
@@ -1822,11 +2289,11 @@ def render_comparison_boards(
     ld = ImageDraw.Draw(lo_board)
     ld.rectangle([0, 0, lo_board.width, top_h], fill=(22, 28, 44))
     ld.text((12, 8), "CLOSE-UP 2: DEDICATED LOOMI VILLAGE ($86) & AETHER SPIRE APPROACH ($87 / $8F)", fill=(255, 226, 130), font=f_title)
-    ld.text((12, 32), "$86 Loomi Homes (separate across chasm from Wind Tribe) | $87 Sealed W + Grand Stairs | $8F Fixed Corners + Locked $8E/$8F Bridge", fill=(180, 215, 245), font=f_sub)
+    ld.text((12, 32), "$86 Loomi Homes (separate across chasm from Wind Tribe) | $87 Aeranima Spire (Ent $29 @ 15,9) | $8F Locked $8E/$8F Bridge", fill=(180, 215, 245), font=f_sub)
 
     cols_b = (
         (0x86, "$86 Loomi Sky Village (Separate)"),
-        (0x87, "$87 The Aether Spire (Ent $29 / Exit #66)"),
+        (0x87, "$87 Aeranima Spire (Ent $29 / Exit #66)" if aeranima_active else "$87 The Aether Spire (Ent $29 / Exit #66)"),
         (0x8F, "$8F Spire Approach ($8E/$8F Bridge Locked)"),
     )
     for ri, (pref, c, src_imgs) in enumerate((
@@ -1842,11 +2309,47 @@ def render_comparison_boards(
     lo_path = out_dir / "sky_closeup_loomi_and_spire.png"
     lo_board.save(lo_path)
 
-    outputs = {
+    outputs: dict[str, str] = {
         "atlas": str(atlas_path),
         "wind_tribe_closeup": str(wt_path),
         "loomi_spire_closeup": str(lo_path),
     }
+
+    # Close-up 3 (Unified Unbeaten/Beaten $87 Aeranima Spire + Clean Capcom $8C Sanctuary Showcase!)
+    if beaten_87_im is not None or capcom_8c_active:
+        cu3 = Image.new("RGB", (3 * 512 + 4 * pad, top_h + 2 * (512 + hdr + pad) + pad), (14, 18, 28))
+        d3 = ImageDraw.Draw(cu3)
+        d3.rectangle([0, 0, cu3.width, top_h], fill=(22, 28, 44))
+        d3.text(
+            (12, 8),
+            "CLOSE-UP 3: DUAL-STATE $87 AERANIMA TOWER (PURPLE <-> GOLD) & CLEAN CAPCOM $8C SANCTUARY",
+            fill=(255, 226, 130),
+            font=f_title,
+        )
+        d3.text(
+            (12, 32),
+            "100% real z3ed renders: Unbeaten Twilight Purple ($27/$28) <-> Beaten Royal Gold ($29/$2A) | $8C Note Crest (14,11) + Cloud-Drop -> $83",
+            fill=(180, 215, 245),
+            font=f_sub,
+        )
+        panels3 = [
+            (0, 0, bef_imgs[0x87], "BEFORE $87: Old Grey Church Tower + West Stub", (235, 170, 120)),
+            (0, 1, aft_imgs[0x87], "AFTER $87 UNBEATEN: Twilight Purple (Aux $27/$28)", (195, 170, 255)),
+            (0, 2, beaten_87_im if beaten_87_im is not None else aft_imgs[0x87], "AFTER $87 BEATEN D8: Royal Gold & Azure (Aux $29/$2A)", (255, 220, 115)),
+            (1, 0, bef_imgs[0x8C], "BEFORE $8C: Old Stone Yard + Flat Box Clouds", (235, 170, 120)),
+            (1, 1, aft_imgs[0x8C], "AFTER $8C: Clean Capcom Cloud Sanctuary + Warp -> $83", (130, 240, 175)),
+            (1, 2, aft_imgs[0x8F], "AFTER $8F: Spire Approach ($8E/$8F Bridge LOCKED)", (130, 240, 175)),
+        ]
+        for r, c, im, lbl, col in panels3:
+            x0 = pad + c * (512 + pad)
+            y0 = top_h + pad + r * (512 + hdr + pad)
+            d3.rectangle([x0, y0, x0 + 512, y0 + hdr - 2], fill=(26, 34, 52))
+            d3.text((x0 + 8, y0 + 5), lbl, fill=col, font=f_lbl)
+            cu3.paste(im, (x0, y0 + hdr))
+        cu3_path = out_dir / "sky_closeup_87_aeranima_and_8c_capcom.png"
+        cu3.save(cu3_path)
+        outputs["aeranima_87_capcom_8c_closeup"] = str(cu3_path)
+
     if brain_dir is not None:
         brain_dir.mkdir(parents=True, exist_ok=True)
         for key, p_str in list(outputs.items()):
@@ -1880,6 +2383,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(res, indent=2))
         return 0
 
+    pal = TilePalette.from_cloud_cliffs_catalog(args.cloud_cliffs_catalog)
     res = stage_sky_islands(
         in_rom=args.in_rom,
         out_rom=args.out_rom,
@@ -1889,7 +2393,12 @@ def main(argv: list[str] | None = None) -> int:
         dry_run=args.dry_run,
     )
     if args.verify and not args.dry_run:
-        res["verify"] = verify_staged_rom(args.in_rom, args.out_rom)
+        res["verify"] = verify_staged_rom(
+            args.in_rom,
+            args.out_rom,
+            aeranima_87=bool(res.get("aeranima_87_active")),
+            capcom_8c=bool(res.get("capcom_8c_active")),
+        )
     if args.render_dir and not args.dry_run:
         if not args.project_context:
             ap.error("--project-context is required with --render-dir")
@@ -1899,8 +2408,13 @@ def main(argv: list[str] | None = None) -> int:
             args.out_rom,
             args.project_context,
             args.render_dir,
+            pal=pal,
             brain_dir=args.brain_dir,
-            subtitle_extra="Minish Cap Cloud Cliffs Kit ($DF-$E2) Active" if args.cloud_cliffs_catalog else "Standalone Base ROM",
+            subtitle_extra=(
+                "Aeranima $87 + Cloud Cliffs ($DF-$E2,$EA,$FD,$FE)"
+                if pal.aeranima_tower_12x18 is not None
+                else ("Minish Cap Cloud Cliffs Kit ($DF-$E2)" if args.cloud_cliffs_catalog else "Standalone Base ROM")
+            ),
         )
     print(json.dumps(res, indent=2))
     return 0
