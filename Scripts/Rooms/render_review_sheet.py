@@ -15,14 +15,28 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
-DEFAULT_Z3ED = Path(
-    "/Users/scawful/src/hobby/yaze-worktrees/save-workflow-verify-20261105"
-    "/build/presets/mac-ai/bin/Debug/z3ed")
+
+def find_default_z3ed() -> Path | None:
+    """Locate z3ed via $YAZE_Z3ED, PATH, or ~/.local/bin/z3ed."""
+    env_z3ed = os.environ.get("YAZE_Z3ED")
+    if env_z3ed:
+        return Path(env_z3ed)
+    which_z3ed = shutil.which("z3ed")
+    if which_z3ed:
+        return Path(which_z3ed)
+    local_bin = Path.home() / ".local" / "bin" / "z3ed"
+    if local_bin.is_file() and os.access(local_bin, os.X_OK):
+        return local_bin
+    return None
+
+
+DEFAULT_Z3ED = find_default_z3ed()
 ROLES = ("lower", "upper", "mouth", "arrival")
 ROLE_COLORS = {"lower": (40, 120, 255), "upper": (255, 140, 0),
                "mouth": (230, 30, 200), "arrival": (0, 200, 90)}
@@ -37,6 +51,25 @@ PIXEL_TOLERANCE = 24       # per-pixel luminance difference counted as a match
 
 class ReviewError(RuntimeError):
     pass
+
+
+def resolve_z3ed(explicit: str | Path | None) -> Path:
+    """Resolve z3ed binary or raise ReviewError with guidance."""
+    if explicit:
+        candidate = Path(explicit)
+        if candidate.is_file():
+            return candidate
+        resolved = shutil.which(str(explicit))
+        if resolved:
+            return Path(resolved)
+        raise ReviewError(f"z3ed executable not found: {explicit}")
+    found = find_default_z3ed()
+    if found is None or not found.is_file():
+        raise ReviewError(
+            "z3ed executable not found on PATH or at ~/.local/bin/z3ed; "
+            "pass --z3ed or set YAZE_Z3ED"
+        )
+    return found
 
 
 def sha256(path: Path) -> str:
@@ -286,11 +319,11 @@ def build(args: argparse.Namespace) -> dict:
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     room = parse_hex(args.room)
-    z3ed = Path(args.z3ed)
     entrance = parse_hex(args.graphics_entrance) if args.graphics_entrance else None
     manifest: dict = {"schema_version": 1, "room": f"0x{room:03X}", "title": args.title,
                       "limits": "Static render review only; no ROM/project writes; not a gameplay proof."}
     needs_z3ed = args.rom is not None
+    z3ed = resolve_z3ed(args.z3ed) if needs_z3ed else None
     if needs_z3ed:
         manifest["z3ed"] = {"path": str(z3ed), "sha256": sha256(z3ed)}
     if args.project_context:
@@ -442,7 +475,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--room", required=True, help="room id, hex")
     p.add_argument("--out", required=True, help="output directory (sheet.png, manifest.json)")
     p.add_argument("--rom", help="ROM read by z3ed (never written)")
-    p.add_argument("--z3ed", default=os.environ.get("YAZE_Z3ED", str(DEFAULT_Z3ED)))
+    p.add_argument(
+        "--z3ed",
+        default=os.environ.get("YAZE_Z3ED"),
+        help="path to z3ed (defaults to $YAZE_Z3ED, PATH, or ~/.local/bin/z3ed)",
+    )
     p.add_argument("--project-context", help="read-only .yaze context passed to z3ed")
     p.add_argument("--graphics-entrance", help="entrance the player uses, hex; direct -> --entrance, "
                    "other room -> --graphics-entrance")

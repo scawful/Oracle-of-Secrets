@@ -5,10 +5,12 @@ z3ed is replaced by a small fake executable; no ROM or real renderer is used.
 
 import importlib.util
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 from PIL import Image, ImageDraw
 
@@ -128,6 +130,30 @@ class RenderReviewSheet(unittest.TestCase):
     def test_bad_callout_role_is_rejected(self):
         rc, _ = self.run_sheet("--room", "0x11", "--callout", "floor:1,1")
         self.assertEqual(rc, 2)
+
+    def test_z3ed_discovery_falls_back_to_local_bin_and_errors_when_missing(self):
+        fake_home = self.dir / "home"
+        local_z3ed = fake_home / ".local" / "bin" / "z3ed"
+        local_z3ed.parent.mkdir(parents=True)
+        local_z3ed.write_text("#!/bin/sh\nexit 0\n")
+        local_z3ed.chmod(0o755)
+
+        with mock.patch.dict(os.environ, {"PATH": "", "HOME": str(fake_home)}, clear=False):
+            os.environ.pop("YAZE_Z3ED", None)
+            with mock.patch.object(sheet.shutil, "which", return_value=None):
+                with mock.patch.object(Path, "home", return_value=fake_home):
+                    self.assertEqual(sheet.find_default_z3ed(), local_z3ed)
+                    self.assertEqual(sheet.resolve_z3ed(None), local_z3ed)
+
+        empty_home = self.dir / "empty_home"
+        empty_home.mkdir()
+        with mock.patch.dict(os.environ, {"PATH": ""}, clear=False):
+            os.environ.pop("YAZE_Z3ED", None)
+            with mock.patch.object(sheet.shutil, "which", return_value=None):
+                with mock.patch.object(Path, "home", return_value=empty_home):
+                    self.assertIsNone(sheet.find_default_z3ed())
+                    with self.assertRaisesRegex(sheet.ReviewError, "z3ed executable not found"):
+                        sheet.resolve_z3ed(None)
 
 
 if __name__ == "__main__":
