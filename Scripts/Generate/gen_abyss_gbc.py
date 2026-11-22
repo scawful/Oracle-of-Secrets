@@ -43,7 +43,13 @@ DEFAULT_STYLES = OUT / "styles.json"
 DEFAULT_DISASM = Path("/Users/scawful/src/third_party/oracles-disasm")
 DEFAULT_SODACOMA = Path("/Users/scawful/Zelda/Graphics/New Tileset (v2)")
 BANK_CAPACITY = 0x8000
-CODE_RESERVE = 0x0200  # headroom reserved for Dungeons/abyss_gbc_interiors.asm code in Bank $5A
+BANK5B_CAPACITY = 0x5BEE00 - 0x5B8000  # reserve $5BEE00..$5BFFFF strictly for GlaciaCave_*
+BANK56_START = 0x56B800
+BANK56_END = 0x570000
+BANK56_CAPACITY = BANK56_END - BANK56_START
+CODE_RESERVE = 0x0300  # headroom reserved for Dungeons/abyss_gbc_interiors.asm code in Bank $5A
+DUNG_ANIM_TABLE_SNES = 0x02811E
+SHARED_ANIM_SHEET = 0x5C
 
 # Object -> (donor metatile, shape). Shapes give word k's (col, row) in the object.
 # Draw orders checked against vanilla bank $01 (usdasm):
@@ -281,6 +287,63 @@ def object_words(rom: bytes, obj: int, n: int) -> list[int]:
         pc = gw.OBJ_TABLE_PC + gw.rom_word(rom, 0x84F0 + (obj - 0xF80) * 2)
         return [gw.rom_word(rom, pc + 2 * k) for k in range(n)]
     return gw.class_words(rom, rom, obj)[:n]
+
+
+def _collect_accent_chars(rom: bytes, rooms: list[int], acc_rows: set[int]) -> set[int]:
+    """Return char IDs drawn on an accented palette row inside `rooms` (objects + floors)."""
+    table = gw.room_object_table(rom, rooms)
+    seen_objs: set[int] = set()
+    chars: set[int] = set()
+    for r in rooms:
+        p = gw.snes_pc(table + 3 * r)
+        pc = gw.snes_pc(int.from_bytes(rom[p:p + 3], "little"))
+        b = rom[pc]
+        for f in (b >> 4, b & 0xF):
+            for k in range(8):
+                w = gw.rom_word(rom, gw.OBJ_TABLE_PC + f * 16 + 2 * k)
+                if ((w >> 10) & 7) in acc_rows:
+                    chars.add(w & 0x3FF)
+        pos = pc + 2
+        layer = 0
+        while layer < 3:
+            b0, b1 = rom[pos], rom[pos + 1]
+            if b0 == 0xFF and b1 == 0xFF:
+                pos += 2
+                layer += 1
+                continue
+            if b0 == 0xF0 and b1 == 0xFF:
+                pos += 2
+                while not (rom[pos] == 0xFF and rom[pos + 1] == 0xFF):
+                    pos += 2
+                pos += 2
+                layer += 1
+                continue
+            b2 = rom[pos + 2]
+            pos += 3
+            if b0 >= 0xFC:
+                oid = 0x100 + (b2 & 0x3F)
+            elif b2 >= 0xF8:
+                oid = 0xF80 | ((b2 & 7) << 4) | ((b1 & 3) << 2) | (b0 & 3)
+            else:
+                oid = b2
+            seen_objs.add(oid)
+    for oid in seen_objs:
+        try:
+            ws = gw.class_words(rom, rom, oid) if oid < 0xF80 else object_words(rom, oid, 24)
+        except Exception:
+            continue
+        for w in ws:
+            if ((w >> 10) & 7) in acc_rows and (w & 0x3FF) < 0x1B0:
+                chars.add(w & 0x3FF)
+    return chars
+
+
+# Verified absent across all ROM object definitions ($000-$13F, $F80-$FFF), floors, door tables, and wall_profiles.
+GLOBALLY_UNUSED_SLOT0_4 = frozenset({
+    0x00E, 0x00F, 0x01E, 0x01F, 0x022, 0x023, 0x028, 0x029,
+    0x02A, 0x02B, 0x032, 0x033, 0x038, 0x039, 0x03A, 0x03B,
+    0x10B, 0x10D, 0x10E, 0x11B, 0x12E, 0x12F, 0x13E, 0x13F,
+})
 
 
 def c5(c):
@@ -582,6 +645,649 @@ def synthesize_slope45_diagonals(donor: Donor) -> list[list[list[int]]]:
     return tiles
 
 
+_ANIM_PNG_CACHE: dict[tuple[Path, str, int], list[list[list[int]]]] = {}
+
+
+def _anim_png_tiles(disasm_root: Path | None, game: str, idx: int) -> list[list[list[int]]] | None:
+    """Load 4-shade (0=brightest..3=darkest) 8x8 tiles from oracles-disasm gfx_animations_<idx>.png."""
+    if disasm_root is None:
+        return None
+    key = (disasm_root, game, idx)
+    if key in _ANIM_PNG_CACHE:
+        return _ANIM_PNG_CACHE[key]
+    p = disasm_root / f"gfx/{game}/gfx_animations_{idx}.png"
+    if not p.is_file():
+        return None
+    from PIL import Image
+
+    im = Image.open(p).convert("RGB")
+    px = im.load()
+    cols, rows = im.width // 8, im.height // 8
+    tiles: list[list[list[int]]] = []
+    for tr in range(rows):
+        for tc in range(cols):
+            g = []
+            for y in range(8):
+                row = []
+                for x in range(8):
+                    r, _, _ = px[tc * 8 + x, tr * 8 + y]
+                    row.append(min(3, max(0, (255 - r + 42) // 85)))
+                g.append(row)
+            tiles.append(g)
+    _ANIM_PNG_CACHE[key] = tiles
+    return tiles
+
+
+def _donor_meta_16(donor: Donor, meta: int) -> tuple[list[list[int]], int]:
+    """Reassemble a 16x16 donor metatile from its 4 quadrants."""
+    q00, p0 = donor.quadrant(meta, 0, 0)
+    q10, _ = donor.quadrant(meta, 1, 0)
+    q01, _ = donor.quadrant(meta, 0, 1)
+    q11, _ = donor.quadrant(meta, 1, 1)
+    return [q00[y] + q10[y] for y in range(8)] + [q01[y] + q11[y] for y in range(8)], p0
+
+
+def _tile_subgrid(g: list[list[int]], x0: int, y0: int) -> list[list[int]]:
+    return [[g[y0 + y][x0 + x] for x in range(8)] for y in range(8)]
+
+
+def _flip_h(g: list[list[int]]) -> list[list[int]]:
+    return [row[::-1] for row in g]
+
+
+def _rot90_cw(g: list[list[int]]) -> list[list[int]]:
+    h, w = len(g), len(g[0])
+    return [[g[h - 1 - x][y] for x in range(h)] for y in range(w)]
+
+
+def _paint_rows(canvas: list[list[int]], sprite: list[str], x_off: int, y_off: int, cmap: dict[str, int]) -> None:
+    for dy, ln in enumerate(sprite):
+        yy = y_off + dy
+        if not (0 <= yy < len(canvas)):
+            continue
+        for dx, ch in enumerate(ln):
+            xx = x_off + dx
+            if 0 <= xx < len(canvas[0]) and ch in cmap:
+                canvas[yy][xx] = cmap[ch]
+
+
+def _torch_pair_vertical(frame: int, variant: str) -> tuple[list[list[int]], list[list[int]]]:
+    """8x16 left-half GBC torch ($1C0/$1C1 brazier or $1C2/$1C3 sconce) for H-mirrored 16x16 placement.
+
+    ALTTP objects $120 ($1C0 top, $1C1 bottom) and $03D ($1C2 top, $1C3 bottom)
+    draw left tile + H-flipped left tile side by side with no BG1 floor behind them,
+    so outer pixels use mid/dark stone (1/2) rather than transparent 0.
+    """
+    cmap = {str(i): i for i in range(7)}
+    if variant == "brazier":
+        top_frames = [
+            [
+                "11111113",
+                "11111134",
+                "11111354",
+                "11113654",
+                "11113644",
+                "11113544",
+                "11303655",
+                "13013365",
+            ],
+            [
+                "11111134",
+                "11111354",
+                "11113644",
+                "11136544",
+                "11135444",
+                "11136544",
+                "11303654",
+                "13013365",
+            ],
+            [
+                "11111111",
+                "11111133",
+                "11111354",
+                "11113644",
+                "11136544",
+                "11136444",
+                "11303655",
+                "13013365",
+            ],
+        ]
+        bot_rows = [
+            "13000000",
+            "13111111",
+            "11322222",
+            "11132222",
+            "11131111",
+            "11300011",
+            "11322222",
+            "11333333",
+        ]
+    else:
+        top_frames = [
+            [
+                "22222233",
+                "22222353",
+                "22223644",
+                "22236544",
+                "22235444",
+                "22236544",
+                "22313655",
+                "23013365",
+            ],
+            [
+                "22222234",
+                "22222354",
+                "22223644",
+                "22236544",
+                "22235444",
+                "22236544",
+                "22313654",
+                "23013365",
+            ],
+            [
+                "22222222",
+                "22222233",
+                "22223543",
+                "22223644",
+                "22236544",
+                "22236444",
+                "22313655",
+                "23013365",
+            ],
+        ]
+        bot_rows = [
+            "23000000",
+            "23111111",
+            "22322222",
+            "22231111",
+            "22223122",
+            "22223011",
+            "22223222",
+            "22223333",
+        ]
+    top = [[1] * 8 for _ in range(8)]
+    bot = [[1] * 8 for _ in range(8)]
+    _paint_rows(top, top_frames[frame % 3], 0, 0, cmap)
+    _paint_rows(bot, bot_rows, 0, 0, cmap)
+    return top, bot
+
+
+def _draw_door_lock_face(kind: str, shades: tuple[int, int, int, int] = (0, 1, 2, 3)) -> list[list[int]]:
+    """Build left 16px (x=0..15 of 32px symmetric door) inner lock/shutter face (2 cols x 2 rows = 16x16; col1 is 8px->center seam)."""
+    s0, s1, s2, s3 = shades
+    canvas = [[s2] * 16 for _ in range(16)]
+    # Left 8px (`col 0`: outer door jamb column)
+    for y in range(16):
+        canvas[y][0] = s3
+        canvas[y][1] = s2
+        canvas[y][2] = s1
+        canvas[y][3] = s0
+        canvas[y][4] = s1
+        canvas[y][5] = s2
+        canvas[y][6] = s3
+        canvas[y][7] = s3
+        if y % 4 == 0:
+            canvas[y][2] = s0
+            canvas[y][3] = s0
+            canvas[y][4] = s2
+    # Right 8px (`col 1`: left half of 16px center panel; mirrored to `col 2` right half)
+    if kind == "key":
+        # GBC keyhole slab modeled after Seasons/Ages metatile $70
+        rows = [
+            "33333333",
+            "30000000",
+            "30111111",
+            "30112233",
+            "30112333",
+            "30112333",
+            "30112233",
+            "30111233",
+            "30111233",
+            "30112333",
+            "30112333",
+            "30112333",
+            "30112222",
+            "31222222",
+            "32222222",
+            "33333333",
+        ]
+    elif kind == "boss":
+        # GBC ornate horned skull boss-key door modeled after Seasons/Ages metatile $74
+        rows = [
+            "33333333",
+            "30113330",
+            "30123000",
+            "31230033",
+            "32300330",
+            "32301330",
+            "31301222",
+            "30300110",
+            "30230003",
+            "31233003",
+            "31123333",
+            "30112223",
+            "30011230",
+            "31122222",
+            "32222222",
+            "33333333",
+        ]
+    else:  # "shutter" -> GBC barred shutter gate modeled after Seasons/Ages $78
+        rows = [
+            "33333333",
+            "30000000",
+            "30123012",
+            "30123012",
+            "33333333",
+            "30123012",
+            "30123012",
+            "30123012",
+            "30123012",
+            "30123012",
+            "30123012",
+            "33333333",
+            "30123012",
+            "31233123",
+            "32333233",
+            "33333333",
+        ]
+    _paint_rows(canvas, rows, 8, 0, {"0": s0, "1": s1, "2": s2, "3": s3})
+    return canvas
+
+
+def build_door_glyphs(
+    style: dict,
+    donor: Donor,
+    disasm_root: Path | None,
+) -> dict[int, list[list[int]]]:
+    """Generate authentic GBC door tiles in Slot 0, Slot 2, and Slot 5 without clobbering wall_profiles or house props."""
+    sname = style["name"]
+    is_house = sname in ("house", "windmill")
+    glyphs: dict[int, list[list[int]]] = {}
+
+    # Preserve void/pit black cleanly on EVERY style
+    black_tile = [[3] * 8 for _ in range(8)]
+    glyphs[0x013] = [r[:] for r in black_tile]  # pit black ($094/$0BA/$FC9)
+    glyphs[0x015] = [r[:] for r in black_tile]  # ceiling black ($000/$060/$0C0)
+    if not is_house:
+        for ch in (0x140, 0x150, 0x160, 0x170, 0x141, 0x151, 0x161, 0x171):
+            glyphs[ch] = [r[:] for r in black_tile]  # dungeon void ceiling/wall ($005/$006/$065/$066/$0C0)
+
+    # Extract 16x16 donor wall bricks (0xB0 N, 0xB1 E, 0xB3 W)
+    w_n, _ = _donor_meta_16(donor, 0xB0)
+    w_w, _ = _donor_meta_16(donor, 0xB3)
+
+    # Build crisp GBC N/S jamb pillar (8x24) from donor 0xB0 wall + GBC open-door frame
+    # Note: Open door uses $088 (top jamb), $008 (mid jamb), $018 (bot jamb), $089 (top lintel)
+    if donor._png_grid_tiles is None and 0x34 * 8 + 8 <= len(donor.maps):
+        meta34, _ = _donor_meta_16(donor, 0x34)
+        jamb_col_top = _tile_subgrid(meta34, 0, 0)
+        jamb_col_bot = _tile_subgrid(meta34, 0, 8)
+        lintel_top = _tile_subgrid(meta34, 8, 0)
+    else:
+        jamb_col_top = _tile_subgrid(w_n, 0, 0)
+        jamb_col_bot = _tile_subgrid(w_n, 0, 8)
+        lintel_top = _tile_subgrid(w_n, 8, 0)
+
+    # Ensure outer edges meet room wall cleanly and right doorway edge has a crisp 1px black outline (`3`)
+    ns_top_jamb = [r[:] for r in jamb_col_top]
+    ns_mid_jamb = [r[:] for r in jamb_col_bot]
+    ns_bot_jamb = [r[:] for r in jamb_col_bot]
+    for y in range(8):
+        ns_top_jamb[y][7] = 3
+        ns_mid_jamb[y][7] = 3
+        ns_bot_jamb[y][7] = 3
+        ns_top_jamb[y][6] = 2 if y > 0 else 3
+        ns_mid_jamb[y][6] = 1
+        ns_bot_jamb[y][6] = 2 if y < 6 else 3
+    for x in range(8):
+        ns_top_jamb[0][x] = 3
+        ns_bot_jamb[7][x] = 3
+        ns_bot_jamb[6][x] = min(2, ns_bot_jamb[6][x])
+    ns_lintel = [r[:] for r in lintel_top]
+    for x in range(8):
+        ns_lintel[0][x] = 3
+        ns_lintel[6][x] = 2
+        ns_lintel[7][x] = 3
+
+    glyphs[0x088] = ns_top_jamb
+    glyphs[0x089] = ns_lintel
+    glyphs[0x008] = ns_mid_jamb
+    glyphs[0x018] = ns_bot_jamb
+    glyphs[0x02C] = [r[:] for r in ns_top_jamb]
+    glyphs[0x02D] = [r[:] for r in ns_lintel]
+    glyphs[0x00D] = [r[:] for r in ns_bot_jamb]
+
+    # W/E Open door: col0=$08A(top)/$08B(mid), col1=$009, col2=$00A
+    if donor._png_grid_tiles is None and 0x36 * 8 + 8 <= len(donor.maps):
+        meta36, _ = _donor_meta_16(donor, 0x36)
+        we_out_top = _tile_subgrid(meta36, 0, 0)
+        we_mid_top = _tile_subgrid(meta36, 8, 0)
+    else:
+        we_out_top = _tile_subgrid(w_w, 0, 0)
+        we_mid_top = _tile_subgrid(w_w, 8, 0)
+    we_top_08a = [r[:] for r in we_out_top]
+    we_mid_08b = [[3] * 8 for _ in range(8)]
+    for x in range(8):
+        we_top_08a[7][x] = 3
+        we_top_08a[6][x] = 2 if x > 0 else 3
+        we_mid_08b[0][x] = we_out_top[6][x] if x < 5 else 3
+    we_009 = [r[:] for r in we_mid_top]
+    for x in range(8):
+        we_009[7][x] = 3
+        we_009[6][x] = 2
+    we_00a = [r[:] for r in we_009]
+    for y in range(8):
+        we_00a[y][7] = 3
+    glyphs[0x08A] = we_top_08a
+    glyphs[0x08B] = we_mid_08b
+    glyphs[0x009] = we_009
+    glyphs[0x00A] = we_00a
+    glyphs[0x03C] = [r[:] for r in we_top_08a]
+    glyphs[0x03D] = [r[:] for r in we_mid_08b]
+    glyphs[0x01D] = [r[:] for r in we_00a]
+
+    # Closed / Shutter / House Exit / Key / Boss Doors ($082/$083/$084/$085 + Slot 0)
+    glyphs[0x082] = [r[:] for r in ns_top_jamb]
+    glyphs[0x083] = [r[:] for r in ns_lintel]
+    glyphs[0x084] = [r[:] for r in we_top_08a]
+    glyphs[0x085] = [r[:] for r in we_mid_08b]
+
+    if is_house:
+        # SodaComa wooden/stone cottage doorway ($012 South/North Exit): warm doorway trim + open threshold
+        w_b3 = _tile_subgrid(w_n, 0, 0)
+        jamb_h = [r[:] for r in ns_mid_jamb]
+        jamb_b = [r[:] for r in ns_bot_jamb]
+        # Crisp wooden doorway slats & warm doormat opening for $025/$035
+        plank = [[2 if y in (0, 7) else (0 if x in (1, 2) else 1) for x in range(8)] for y in range(8)]
+        for y in range(8):
+            plank[y][0] = 3
+        mat = [[3 if y == 7 else (2 if x == 0 else (1 if (x + y) % 2 else 0)) for x in range(8)] for y in range(8)]
+        for x in range(8):
+            mat[0][x] = 3
+        glyphs[0x024] = jamb_h
+        glyphs[0x034] = jamb_b
+        glyphs[0x025] = plank
+        glyphs[0x035] = mat
+        glyphs[0x026] = [r[:] for r in we_009]
+        glyphs[0x036] = [r[:] for r in we_00a]
+        glyphs[0x027] = _rot90_cw(plank)
+        glyphs[0x037] = _rot90_cw(mat)
+    else:
+        shutter16 = _draw_door_lock_face("shutter")
+        key16 = _draw_door_lock_face("key")
+        boss16 = _draw_door_lock_face("boss")
+        # Override inner key/shutter/boss panel from authentic Seasons/Ages metatile if available cleanly
+        if donor._png_grid_tiles is None:
+            for kind_name, meta_id, target_c in (("key", 0x70, key16), ("boss", 0x74, boss16), ("shutter", 0x78, shutter16)):
+                if meta_id * 8 + 8 <= len(donor.maps):
+                    m16, _ = _donor_meta_16(donor, meta_id)
+                    # Donor metatile 0x70/0x74/0x78 is 16x16 symmetric; left half (x=0..7) goes cleanly into col1 (x=8..15)
+                    for y in range(16):
+                        for x in range(8):
+                            target_c[y][8 + x] = m16[y][x]
+        # N/S Shutter ($024/$034 jamb, $025/$035 barred gate)
+        glyphs[0x024] = _tile_subgrid(shutter16, 0, 0)
+        glyphs[0x034] = _tile_subgrid(shutter16, 0, 8)
+        glyphs[0x025] = _tile_subgrid(shutter16, 8, 0)
+        glyphs[0x035] = _tile_subgrid(shutter16, 8, 8)
+        # N/S Small Key ($000/$010 jamb, $002/$012 keyhole)
+        glyphs[0x000] = _tile_subgrid(key16, 0, 0)
+        glyphs[0x010] = _tile_subgrid(key16, 0, 8)
+        glyphs[0x002] = _tile_subgrid(key16, 8, 0)
+        glyphs[0x012] = _tile_subgrid(key16, 8, 8)
+        # N/S Big Key ($001/$011 horned boss lock, sharing $000/$010)
+        glyphs[0x001] = _tile_subgrid(boss16, 8, 0)
+        glyphs[0x011] = _tile_subgrid(boss16, 8, 8)
+        # W/E Shutter ($026/$036 trim, $027/$037 gate) & Key ($003/$004 trim, $005/$006 keyhole)
+        # In West door, row 1 is top half of opening (mirror V at center row 2), col1=mid, col2=inner
+        glyphs[0x026] = [r[:] for r in we_009]
+        glyphs[0x036] = [r[:] for r in we_00a]
+        shut_w = _flip_h(_rot90_cw(_tile_subgrid(shutter16, 8, 0) + _tile_subgrid(shutter16, 8, 8)))
+        glyphs[0x027] = _tile_subgrid(shut_w, 0, 0)
+        glyphs[0x037] = _tile_subgrid(shut_w, 8, 0)
+        glyphs[0x003] = [r[:] for r in we_009]
+        glyphs[0x004] = [r[:] for r in we_00a]
+        key_w = _flip_h(_rot90_cw(_tile_subgrid(key16, 8, 0) + _tile_subgrid(key16, 8, 8)))
+        glyphs[0x005] = _tile_subgrid(key_w, 0, 0)
+        glyphs[0x006] = _tile_subgrid(key_w, 8, 0)
+
+    # Low/Boss-door Slot 2 outer frames ($0B0..$0B3)
+    glyphs[0x0B0] = [r[:] for r in ns_top_jamb]
+    glyphs[0x0B1] = [r[:] for r in ns_lintel]
+    glyphs[0x0B2] = [r[:] for r in we_top_08a]
+    glyphs[0x0B3] = [r[:] for r in we_mid_08b]
+
+    # Bombable Cracks ($08C-$08F N/S, $0BC-$0BF W/E) carved cleanly onto donor walls
+    crack_n = [r[:] for r in w_n]
+    for cx, cy in (
+        (6, 3), (7, 4), (8, 4), (9, 3), (7, 5), (8, 5), (6, 6), (8, 6),
+        (9, 7), (7, 7), (6, 8), (7, 8), (8, 9), (10, 8), (6, 10), (8, 10),
+        (7, 11), (9, 11), (8, 12), (7, 13),
+    ):
+        crack_n[cy][cx] = 3
+        if cx + 1 < 16 and crack_n[cy][cx + 1] != 3:
+            crack_n[cy][cx + 1] = 2
+    glyphs[0x08C] = _tile_subgrid(crack_n, 0, 0)
+    glyphs[0x08D] = _tile_subgrid(crack_n, 8, 0)
+    glyphs[0x08E] = _tile_subgrid(crack_n, 0, 8)
+    glyphs[0x08F] = _tile_subgrid(crack_n, 8, 8)
+
+    crack_w = [r[:] for r in w_w]
+    for cy, cx in (
+        (6, 3), (7, 4), (8, 4), (9, 3), (7, 5), (8, 5), (6, 6), (8, 6),
+        (9, 7), (7, 7), (6, 8), (7, 8), (8, 9), (10, 8), (6, 10), (8, 10),
+        (7, 11), (9, 11), (8, 12), (7, 13),
+    ):
+        crack_w[cy][cx] = 3
+        if cy + 1 < 16 and crack_w[cy + 1][cx] != 3:
+            crack_w[cy + 1][cx] = 2
+    glyphs[0x0BC] = _tile_subgrid(crack_w, 0, 0)
+    glyphs[0x0BD] = _tile_subgrid(crack_w, 0, 8)
+    glyphs[0x0BE] = _tile_subgrid(crack_w, 8, 0)
+    glyphs[0x0BF] = _tile_subgrid(crack_w, 8, 8)
+
+    # FancyExit ($2656) & CaveExit ($26F6) & Wall Torch Sconce ($120 -> $14D/$15D/$16D) in Slot 5
+    # Safely avoid house furniture/shelves AND wall_profiles chars {$145,$152,$153,$155,$162,$163,$164,$165}!
+    if not is_house:
+        pillar = [
+            [3, 0, 0, 1, 1, 2, 2, 3],
+            [3, 0, 1, 1, 2, 2, 3, 3],
+            [3, 1, 1, 2, 2, 2, 3, 3],
+            [3, 0, 1, 1, 2, 2, 3, 3],
+            [3, 0, 1, 1, 2, 2, 3, 3],
+            [3, 0, 1, 1, 2, 2, 3, 3],
+            [3, 1, 2, 2, 2, 3, 3, 3],
+            [3, 3, 3, 3, 3, 3, 3, 3],
+        ]
+        # Replace FancyExit pillar with donor E6 / E3 / EC column texture if present
+        if donor._png_grid_tiles is None:
+            for cand_m in (0xE6, 0xE3, 0xEC, 0xE8):
+                if cand_m * 8 + 8 <= len(donor.maps):
+                    pm16, _ = _donor_meta_16(donor, cand_m)
+                    pillar = _tile_subgrid(pm16, 0, 0)
+                    break
+        cap = [
+            [3, 3, 3, 3, 3, 3, 3, 3],
+            [3, 0, 0, 0, 0, 1, 2, 3],
+            [3, 0, 1, 1, 1, 2, 3, 3],
+            [3, 1, 2, 2, 2, 3, 3, 3],
+            [3, 3, 3, 3, 3, 3, 3, 3],
+            [3, 0, 1, 1, 2, 2, 3, 3],
+            [3, 0, 1, 1, 2, 2, 3, 3],
+            [3, 1, 2, 2, 2, 3, 3, 3],
+        ]
+        plinth = [
+            [3, 0, 1, 1, 2, 2, 3, 3],
+            [3, 1, 1, 2, 2, 2, 3, 3],
+            [3, 3, 3, 3, 3, 3, 3, 3],
+            [3, 0, 0, 0, 1, 2, 2, 3],
+            [3, 0, 1, 1, 1, 2, 3, 3],
+            [3, 1, 2, 2, 2, 2, 3, 3],
+            [3, 2, 2, 3, 3, 3, 3, 3],
+            [3, 3, 3, 3, 3, 3, 3, 3],
+        ]
+        sconce = [
+            [3, 0, 1, 2, 2, 1, 0, 3],
+            [3, 1, 2, 3, 3, 2, 1, 3],
+            [3, 1, 2, 2, 2, 2, 1, 3],
+            [-1, 3, 1, 2, 2, 1, 3, -1],
+            [-1, -1, 3, 1, 2, 3, -1, -1],
+            [-1, -1, 3, 1, 2, 3, -1, -1],
+            [-1, -1, -1, 3, 3, -1, -1, -1],
+            [-1, -1, -1, -1, -1, -1, -1, -1],
+        ]
+        for ch in (0x17C, 0x17F):
+            glyphs[ch] = [r[:] for r in cap]
+        for ch in (0x16C, 0x16F, 0x15C, 0x15F):
+            glyphs[ch] = [r[:] for r in pillar]
+        for ch in (0x14C, 0x14F):
+            glyphs[ch] = [r[:] for r in plinth]
+        # $14D/$15D/$16D/$17D are shared between FancyExit pillar inner shafts and $120 wall torch bracket
+        glyphs[0x14D] = [r[:] for r in sconce]
+        glyphs[0x15D] = [r[:] for r in pillar]
+        glyphs[0x16D] = [r[:] for r in pillar]
+        glyphs[0x17D] = [r[:] for r in cap]
+        # $14E/$15E/$16E/$17E = CaveExit ($26F6) stone archway jambs (also pillar edge in FancyExit)
+        glyphs[0x17E] = [r[:] for r in cap]
+        glyphs[0x16E] = [r[:] for r in pillar]
+        glyphs[0x15E] = [r[:] for r in pillar]
+        glyphs[0x14E] = [r[:] for r in plinth]
+
+    return glyphs
+
+
+def build_anim_sheet_glyphs(
+    style: dict,
+    donor: Donor,
+    disasm_root: Path | None,
+    anim_sheets: set[int],
+) -> dict[int, dict[int, list[list[int]]]]:
+    """Build 3-frame (48-tile, rows 0..2) GBC animated tiles for sheets $5C and $5D/$5E/$5F."""
+    sname = style["name"]
+    s1 = _anim_png_tiles(disasm_root, "seasons", 1)
+    s2 = _anim_png_tiles(disasm_root, "seasons", 2)
+    s3 = _anim_png_tiles(disasm_root, "seasons", 3)
+    a1 = _anim_png_tiles(disasm_root, "ages", 1)
+    a2 = _anim_png_tiles(disasm_root, "ages", 2)
+    out: dict[int, dict[int, list[list[int]]]] = {}
+
+    for sheet_id in sorted(anim_sheets):
+        tiles: dict[int, list[list[int]]] = {}
+        if sheet_id == SHARED_ANIM_SHEET:
+            # $5C: 3 frames (0, 16, 32) x 16 chars ($1C0..$1CF)
+            for f in range(3):
+                base = f * 16
+                # $1C0/$1C1 = H-mirrored standing brazier ($120: top=$1C0, bottom=$1C1)
+                t_top, t_bot = _torch_pair_vertical(f, "brazier")
+                tiles[base + 0] = t_top
+                tiles[base + 1] = t_bot
+                # $1C2/$1C3 = H-mirrored wall sconce torch ($03D: top=$1C2, bottom=$1C3)
+                w_top, w_bot = _torch_pair_vertical((f + 1) % 3, "sconce")
+                tiles[base + 2] = w_top
+                tiles[base + 3] = w_bot
+                # $1C4/$1C5 = warp pad / portal glow ($F92)
+                if s3 is not None:
+                    tiles[base + 4] = s3[0x6C + f]
+                    tiles[base + 5] = s3[0x80 + (f % 3)]
+                # $1C6..$1CB = animated waterfall crest/curtain ($055/$056/$07F/$080/$F83)
+                if a1 is not None:
+                    tiles[base + 6] = a1[0xB0 + f * 4]
+                    tiles[base + 7] = a1[0xB1 + f * 4]
+                    tiles[base + 8] = a1[0xC0 + f * 4]
+                    tiles[base + 9] = a1[0xC1 + f * 4]
+                    tiles[base + 10] = a1[0xC2 + f * 4]
+                    tiles[base + 11] = a1[0xC3 + f * 4]
+                # $1CC = floor spikes ($0DF) across 3 shimmer frames
+                tip = 0 if f == 0 else (1 if f == 1 else 0)
+                tiles[base + 12] = [
+                    [-1, -1, -1, 3, 3, -1, -1, -1],
+                    [-1, -1, 3, tip, 1, 3, -1, -1],
+                    [-1, -1, 3, 0, 2, 3, -1, -1],
+                    [-1, 3, 0, 1, 2, 2, 3, -1],
+                    [-1, 3, 0, 1, 2, 3, 3, -1],
+                    [3, 0, 1, 2, 2, 3, 2, 3],
+                    [3, 2, 2, 3, 3, 3, 3, 3],
+                    [-1, 3, 3, 3, 3, 3, 3, -1],
+                ]
+                # $1CD/$1CE = crystal / switch diamond sparkle ($F93/$F96/$0BD)
+                if a2 is not None:
+                    tiles[base + 13] = a2[0x0C + f]
+                    tiles[base + 14] = a2[0x1C + f]
+                # $1CF = twinkling star pad ($FCA)
+                star = [
+                    [2, 2, 2, 0 if f == 1 else 1, 0 if f == 1 else 1, 2, 2, 2],
+                    [2, 3, 2, 1, 1, 2, 3, 2],
+                    [2, 2, 1, 0, 0, 1, 2, 2],
+                    [0 if f == 0 else 1, 1, 0, 0, 0, 0, 1, 0 if f == 0 else 1],
+                    [0 if f == 2 else 1, 1, 0, 0, 0, 0, 1, 0 if f == 2 else 1],
+                    [2, 2, 1, 0, 0, 1, 2, 2],
+                    [2, 3, 2, 1, 1, 2, 3, 2],
+                    [2, 2, 2, 0 if f == 1 else 1, 0 if f == 1 else 1, 2, 2, 2],
+                ]
+                tiles[base + 15] = star
+        elif sheet_id in (0x5D, 0x5E, 0x5F):
+            # $5D/$5E/$5F: 3 frames (0, 16, 32) x 16 chars ($1B0..$1BF)
+            use_lava = (sheet_id == 0x5E) and sname in ("fire", "volcanic", "onox", "rites")
+            zero_tile = [[0] * 8 for _ in range(8)]
+            for f in range(3):
+                base = f * 16
+                # $1B0,$1B1 (shore edge) & $1BE,$1BF (foam ripple)
+                if sname == "house" and sheet_id == 0x5E:
+                    # Room $122 (b17, anim $5E) only uses $1B2 (hearth); zero unused $1B0..$1BF slots
+                    for k in range(16):
+                        tiles[base + k] = zero_tile
+                else:
+                    if a1 is not None:
+                        tiles[base + 0] = a1[0x00 + f * 4]
+                        tiles[base + 1] = a1[0x01 + f * 4]
+                        tiles[base + 14] = a1[0x0C + f * 4]
+                        tiles[base + 15] = a1[0x0D + f * 4]
+                    tiles[base + 2] = zero_tile
+                    tiles[base + 3] = zero_tile
+                    tiles[base + 4] = zero_tile
+                    tiles[base + 5] = zero_tile
+                    # $1B6..$1B9 = Deep Water / Churning Lava ($0C9)
+                    if use_lava and s2 is not None:
+                        for q in range(4):
+                            tiles[base + 6 + q] = s2[0x10 + f * 4 + q]
+                    elif s1 is not None:
+                        for q in range(4):
+                            tiles[base + 6 + q] = s1[0x14 + f * 4 + q]
+                    # $1BA..$1BD = Shallow Water / Magma Ripples ($0C8/$0D1)
+                    if use_lava and s2 is not None:
+                        for q in range(4):
+                            tiles[base + 10 + q] = s2[0x00 + f * 4 + q]
+                    elif a1 is not None:
+                        for q in range(4):
+                            tiles[base + 10 + q] = a1[0x00 + f * 4 + q]
+                # $1B2 = hearth fire in house ($FD4, p6) or sparkling crystal gem in finale ($048, p7)
+                if sname == "house":
+                    hearth = [[3] * 8 for _ in range(8)]
+                    _paint_rows(
+                        hearth,
+                        [
+                            "..3333.." if f == 0 else "...33...",
+                            ".365463." if f == 1 else "..3453..",
+                            ".354453.",
+                            ".365563.",
+                            "36655663",
+                            "36544563",
+                            ".366663.",
+                            "..3333..",
+                        ],
+                        0,
+                        0,
+                        {"3": 3, "4": 4, "5": 5, "6": 6},
+                    )
+                    tiles[base + 2] = hearth
+                elif sname == "finale" and s3 is not None:
+                    tiles[base + 2] = s3[0x7D + f]
+                    tiles[base + 3] = s3[0x80 + f]
+                    tiles[base + 5] = s3[0x8C + f]
+        out[sheet_id] = tiles
+    return out
+
+
 def unflip(g, word):
     """Glyph to store so that drawing it with `word`'s flips shows g."""
     if word & 0x4000:
@@ -645,30 +1351,47 @@ def render_abyss_asm(
             lines.append("  dw " + ", ".join(f"${w:04X}" for w in words[i:i + 15]))
 
     budget_a = bank_5a_stream_budget(len(styles), len(streams))
-    used_a, used_b, bank_b = 0, 0, False
+    if len(streams) > 255:
+        raise ValueError(f"Abyss GBC sheet_map 1-byte stream ID overflow: {len(streams)} > 255")
+
+    used_a, used_b, used_56 = 0, 0, 0
+    cur_bank = 0x5A
     for stem in streams:
         size = stream_sizes[stem]
-        if not bank_b and used_a + size > budget_a:
+        if cur_bank == 0x5A and used_a + size > budget_a:
             lines += ['assert pc() <= $5B0000, "Abyss GBC bank $5A overrun"', "org $5B8000"]
-            bank_b = True
-        if bank_b:
+            cur_bank = 0x5B
+        if cur_bank == 0x5B and used_b + size > BANK5B_CAPACITY:
+            lines += ['assert pc() <= $5BEE00, "Abyss GBC bank $5B overrun (GlaciaCave tail)"', f"org ${BANK56_START:06X}"]
+            cur_bank = 0x56
+        if cur_bank == 0x5A:
+            used_a += size
+        elif cur_bank == 0x5B:
             used_b += size
         else:
-            used_a += size
+            used_56 += size
         lines.append(f'AbyssGbc_{stem.replace(".", "_")}: incbin "Dungeons/Data/abyss_gbc/{stem}.lz2"')
-    if not bank_b:
+
+    if cur_bank == 0x5A:
         lines.append('assert pc() <= $5B0000, "Abyss GBC bank $5A overrun"')
+    elif cur_bank == 0x5B:
+        lines.append('assert pc() <= $5BEE00, "Abyss GBC bank $5B overrun (GlaciaCave tail)"')
     else:
-        lines.append('assert pc() <= $5C0000, "Abyss GBC bank $5B overrun"')
-    if used_b > BANK_CAPACITY:
-        raise ValueError(f"Abyss GBC Bank $5B stream overflow: {used_b} > {BANK_CAPACITY}")
+        lines.append(f'assert pc() <= ${BANK56_END:06X}, "Abyss GBC bank $56 upper-tail overrun"')
+
+    if used_b > BANK5B_CAPACITY:
+        raise ValueError(f"Abyss GBC Bank $5B stream overflow: {used_b} > {BANK5B_CAPACITY}")
+    if used_56 > BANK56_CAPACITY:
+        raise ValueError(f"Abyss GBC Bank $56 upper-tail overflow: {used_56} > {BANK56_CAPACITY}")
 
     metrics = {
         "bank5a_stream_budget": budget_a,
         "bank5a_stream_bytes": used_a,
         "bank5b_stream_bytes": used_b,
-        "bank5b_free_bytes": BANK_CAPACITY - used_b,
-        "total_lz2_bytes": used_a + used_b,
+        "bank5b_free_bytes": BANK5B_CAPACITY - used_b,
+        "bank56_stream_bytes": used_56,
+        "bank56_free_bytes": BANK56_CAPACITY - used_56,
+        "total_lz2_bytes": used_a + used_b + used_56,
     }
     return "\n".join(lines) + "\n", metrics
 
@@ -695,6 +1418,7 @@ def generate_artifacts(
     sheet_map: list[dict[int, int]] = []
     palettes: list[list[int]] = []
     stream_sizes: dict[str, int] = {}
+    seen_lz2: dict[bytes, tuple[str, int]] = {}
     artifacts: dict[str, bytes | str] = {}
     coverage_styles: dict[str, dict] = {}
 
@@ -704,12 +1428,20 @@ def generate_artifacts(
         rooms = style["rooms"] + style["more_rooms"]
 
         slot_sheets: dict[int, set[int]] = defaultdict(set)
+        slot_rooms: dict[tuple[int, int], list[int]] = defaultdict(list)
         pal_ids = []
         for r in rooms:
             bs, pid = gw.room_blockset_palette(rom, r)
             pal_ids.append(pid)
             for slot, s in enumerate(gw.effective_slots(rom, bs)[:7]):
                 slot_sheets[slot].add(s)
+                slot_rooms[(slot, s)].append(r)
+            anim_sheet = rom[gw.snes_pc(DUNG_ANIM_TABLE_SNES) + bs]
+            if anim_sheet:
+                slot_sheets[7].add(anim_sheet)
+                slot_rooms[(7, anim_sheet)].append(r)
+            slot_sheets[7].add(SHARED_ANIM_SHEET)
+            slot_rooms[(7, SHARED_ANIM_SHEET)].append(r)
 
         glyph: dict[int, list] = {}
         votes: dict[int, Counter] = defaultdict(Counter)
@@ -850,6 +1582,17 @@ def generate_artifacts(
                 words.append(c[0] | (c[1] << 5) | (c[2] << 10))
         palettes.append(words)
 
+        for door_c, door_g in build_door_glyphs(style, donor, disasm_root).items():
+            glyph.setdefault(door_c, door_g)
+
+        anim_glyphs = build_anim_sheet_glyphs(style, donor, disasm_root, slot_sheets.get(7, set()))
+        acc_rows = set(accent.keys())
+        if triforce_gold is not None:
+            acc_rows.add(2)
+        global_acc = bool(acc_rows and 2 in acc_rows)
+        spare_set = set(spare)
+        sheet_acc_cache: dict[tuple[int, ...], set[int]] = {}
+
         smap: dict[int, int] = {}
         cov: dict[str, dict | str] = {}
         for slot in sorted(slot_sheets):
@@ -864,39 +1607,80 @@ def generate_artifacts(
                 orig = sc.sheet_to_grid(bytes(data[:0x600]))
                 g = [row[:] for row in orig]
                 donor_chars, fallback = [], []
+                anim_map = anim_glyphs.get(s) if slot == 7 else None
+                acc_chars = None
+                if acc_rows and not global_acc and slot in (5, 6):
+                    rk = tuple(slot_rooms[(slot, s)])
+                    if rk not in sheet_acc_cache:
+                        sheet_acc_cache[rk] = _collect_accent_chars(rom, list(rk), acc_rows)
+                    acc_chars = sheet_acc_cache[rk]
                 for t in range(64):
                     tx, ty = (t % 16) * 8, (t // 16) * 8
                     c = slot * 64 + t
-                    dg = glyph.get(c)
+                    if anim_map is not None:
+                        if t >= 48:
+                            # Row 3 ($48..$63) is unused by $00D337; zero out to maximize LZ2 savings
+                            for y in range(8):
+                                for x in range(8):
+                                    g[ty + y][tx + x] = 0
+                            continue
+                        dg = anim_map.get(t)
+                    else:
+                        dg = glyph.get(c)
+                    if dg is None and c in GLOBALLY_UNUSED_SLOT0_4:
+                        for y in range(8):
+                            for x in range(8):
+                                g[ty + y][tx + x] = 0
+                        continue
+                    # For Slots 5..6 under row-3/6 accents, rewrite only tiles actually rendered on an accented row
+                    # in rooms that load this sheet and touch `spare`; Slots 0..4 stay uniform for LZ2 deduplication.
+                    tile_has_spare = True
+                    if slot in (5, 6) and acc_chars is not None:
+                        tile_has_spare = (c in acc_chars) and any(
+                            g[ty + yy][tx + xx] in spare_set for yy in range(8) for xx in range(8)
+                        )
+                    need_acc = bool(accent) and (anim_map is not None or acc_chars is None or tile_has_spare)
+                    tile_rewrote = False
                     for y in range(8):
                         for x in range(8):
                             v = g[ty + y][tx + x]
                             if dg:
-                                g[ty + y][tx + x] = pix[dg[y][x]]
-                            elif accent and v:
+                                gv = dg[y][x]
+                                g[ty + y][tx + x] = 0 if gv < 0 else pix[gv]
+                            elif need_acc and v:
                                 g[ty + y][tx + x] = inv[quant[v] - 1]
+                                tile_rewrote = True
                     if dg:
-                        donor_chars.append(c)
-                    elif any(g[ty + y][tx + x] for y in range(8) for x in range(8)):
+                        donor_chars.append(c if anim_map is None else ((0x1C0 if s == SHARED_ANIM_SHEET else 0x1B0) + (t % 16)))
+                    elif tile_rewrote and any(g[ty + y][tx + x] for y in range(8) for x in range(8)):
                         fallback.append(c)
 
                 identical = (g == orig)
                 remapped = not (skip_unchanged and identical)
+                canon_stem = None
                 if remapped:
-                    stem = f"{style['name']}.{s:02X}"
-                    txt_data = sc.grid_to_text(g)
                     lz2_data = lz2.compress(sc.grid_to_sheet(g))
-                    artifacts[f"{stem}.txt"] = txt_data
-                    artifacts[f"{stem}.lz2"] = lz2_data
-                    streams.append(stem)
-                    stream_sizes[stem] = len(lz2_data)
-                    smap[s] = len(streams)
-                cov[f"{s:02X}"] = {
+                    if lz2_data in seen_lz2:
+                        canon_stem, sid_num = seen_lz2[lz2_data]
+                    else:
+                        canon_stem = f"{style['name']}.{s:02X}"
+                        txt_data = sc.grid_to_text(g)
+                        artifacts[f"{canon_stem}.txt"] = txt_data
+                        artifacts[f"{canon_stem}.lz2"] = lz2_data
+                        streams.append(canon_stem)
+                        stream_sizes[canon_stem] = len(lz2_data)
+                        sid_num = len(streams)
+                        seen_lz2[lz2_data] = (canon_stem, sid_num)
+                    smap[s] = sid_num
+                entry_cov = {
                     "slot": slot,
                     "remapped": remapped,
                     "donor_chars": [f"{c:03X}" for c in donor_chars],
                     "posterized_chars": len(fallback),
                 }
+                if canon_stem is not None:
+                    entry_cov["stream"] = canon_stem
+                cov[f"{s:02X}"] = entry_cov
         sheet_map.append(smap)
         coverage_styles[style["name"]] = {
             "rooms": [f"{r:02X}" for r in rooms],
@@ -959,7 +1743,8 @@ def cmd_build(a: argparse.Namespace) -> int:
         f"styles={metrics['styles']} rooms={metrics['rooms']} streams={metrics['streams']} "
         f"lz2_bytes={metrics['total_lz2_bytes']} "
         f"bank5A_streams={metrics['bank5a_stream_bytes']}/{metrics['bank5a_stream_budget']} "
-        f"bank5B_streams={metrics['bank5b_stream_bytes']}/{BANK_CAPACITY}"
+        f"bank5B_streams={metrics['bank5b_stream_bytes']}/{BANK5B_CAPACITY} "
+        f"bank56_streams={metrics['bank56_stream_bytes']}/{BANK56_CAPACITY}"
     )
     return 0
 
@@ -1032,7 +1817,7 @@ def cmd_check(a: argparse.Namespace) -> int:
         for shex, sinfo in centry.get("sheets", {}).items():
             if not isinstance(sinfo, dict) or not sinfo.get("remapped", True):
                 continue
-            stem = f"{name}.{shex}"
+            stem = sinfo.get("stream", f"{name}.{shex}")
             expected_stems.add(stem)
             if stem not in stream_index:
                 errors.append(f"Remapped sheet {stem} missing from coverage.json streams list")
@@ -1040,7 +1825,7 @@ def cmd_check(a: argparse.Namespace) -> int:
                 smap[int(shex, 16)] = stream_index[stem]
         sheet_map.append(smap)
 
-    if set(streams) != expected_stems or len(streams) != len(expected_stems):
+    if set(streams) != expected_stems or len(streams) != len(set(streams)):
         errors.append(
             f"Stream list mismatch: streams={len(streams)} expected_remapped={len(expected_stems)}"
         )
@@ -1119,7 +1904,8 @@ def cmd_check(a: argparse.Namespace) -> int:
         f"rooms={sum(len(s['rooms']) + len(s['more_rooms']) for s in styles)} "
         f"streams={len(streams)} lz2_bytes={metrics['total_lz2_bytes']} "
         f"bank5A_streams={metrics['bank5a_stream_bytes']}/{metrics['bank5a_stream_budget']} "
-        f"bank5B_streams={metrics['bank5b_stream_bytes']}/{BANK_CAPACITY}"
+        f"bank5B_streams={metrics['bank5b_stream_bytes']}/{BANK5B_CAPACITY} "
+        f"bank56_streams={metrics['bank56_stream_bytes']}/{BANK56_CAPACITY}"
     )
     return 0
 
@@ -1290,7 +2076,8 @@ def cmd_preview_room(a: argparse.Namespace) -> int:
                     total_donor += d_cnt
                     total_fallback += f_cnt
                     if remapped:
-                        sheet_lz2[s] = (out_dir / f"{sname}.{shex}.lz2").read_bytes()
+                        stem = sinfo.get("stream", f"{sname}.{shex}")
+                        sheet_lz2[s] = (out_dir / f"{stem}.lz2").read_bytes()
                     slot_stats.append({
                         "slot": slot_idx,
                         "sheet": shex,

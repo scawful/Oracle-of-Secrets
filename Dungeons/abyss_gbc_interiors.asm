@@ -325,6 +325,7 @@ AbyssGbc_AuxTrans:
 incsrc "Dungeons/Data/abyss_gbc/abyss_gbc.asm"
 
 ; Light-World D5 Glacia Caves Minish Cap doors, surrounds & animated crystal ice (tail of Bank $5B).
+org $5BEE00
 GlaciaCave_Slot0_61: incbin "Dungeons/Data/mc_kits/glacia_droplets_cave/glacia_droplets_cave.slot0.lz2"
 GlaciaCave_Slot2_14: incbin "Dungeons/Data/mc_kits/glacia_droplets_cave/glacia_droplets_cave.slot2.lz2"
 GlaciaCave_Slot5_27: incbin "Dungeons/Data/mc_kits/glacia_droplets_cave/glacia_droplets_cave.slot5.lz2"

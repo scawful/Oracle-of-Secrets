@@ -203,7 +203,7 @@ class AbyssGbcWallProfileDataTests(unittest.TestCase):
         expected_abyss_excl = (
             all_styled - set(SHARED_KALYXO_ABYSS_ROOMS) - set(FULL_WALL_ABYSS_ROOMS)
         )
-        self.assertEqual(len(expected_abyss_excl), 44)
+        self.assertEqual(len(expected_abyss_excl), 46)
 
         profiles, groups, room_profile, _ = gw.load_config()
         by_name = {p["name"]: p for p in profiles}
@@ -239,7 +239,7 @@ class AbyssGbcWallProfileDataTests(unittest.TestCase):
             )
             self.assertIn(abyss_shared[r], abyss_pids)
 
-        # Single-course unconditional + Abyss-gated + full-wall finale cover 100% of all 53 styled Eon Abyss rooms
+        # Single-course unconditional + Abyss-gated + full-wall finale cover 100% of all 55 styled Eon Abyss rooms
         self.assertEqual(bound_abyss | set(abyss_shared.keys()) | set(FULL_WALL_ABYSS_ROOMS), all_styled)
         self.assertEqual(room_profile[0x111], 0)
         self.assertNotIn(0x111, abyss_shared)
