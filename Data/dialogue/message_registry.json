@@ -2,8 +2,8 @@
   "format": "oos-message-registry",
   "version": 1,
   "expanded_base": "0x18D",
-  "current_expanded_end": "0x22F",
-  "next_append_id": "0x230",
+  "current_expanded_end": "0x233",
+  "next_append_id": "0x234",
   "renumber_policy": "freeze-published-ids",
   "ranges": [
     {
@@ -288,7 +288,15 @@
     },
     {
       "start": "0x22F",
-      "end": "0x22F",
+      "end": "0x232",
+      "status": "occupied",
+      "expected_content": "authored",
+      "owner": "richard-quest",
+      "purpose": "Richard quest lady pacing, delivery, reward, and thanks lines in Wayward Village / room $0106 (Overworld/richard_quest.asm !RichardMsg_*). Provisionally approved by scawful 2026-11-22, pending ridoyie review."
+    },
+    {
+      "start": "0x233",
+      "end": "0x233",
       "status": "occupied",
       "expected_content": "authored",
       "owner": "girl-maku-tree",

@@ -19,8 +19,12 @@ MESSAGE_WRAPPER_PATH = Path("Core/message.asm")
 PROGRESSION_PATH = Path("Core/progression.asm")
 
 FIRST_MESSAGE_ID = 0x18D
-LAST_MESSAGE_ID = 0x22F
-MESSAGE_COUNT = LAST_MESSAGE_ID - FIRST_MESSAGE_ID + 1
+# Messages $18D-$232 shipped before append support. The bank may grow past
+# them (new messages append at the end); it must never shrink below them,
+# because existing code references those IDs. Bank capacity is checked by the
+# fixed $2FFDFF allocation end, not by an ID limit.
+SHIPPED_LAST_MESSAGE_ID = 0x232
+MIN_MESSAGE_COUNT = SHIPPED_LAST_MESSAGE_ID - FIRST_MESSAGE_ID + 1
 MESSAGE_DATA_START = 0x2F8026
 MESSAGE_DATA_END = 0x2FFDFF
 PROGRESSION_DATA_START = MESSAGE_DATA_END + 1
@@ -152,9 +156,11 @@ def _load_bundle(bundle_path: Path) -> tuple[dict[str, Any], bytes, str]:
             "canonical bundle version must be integer 1"
         )
     counts = bundle["counts"]
+    messages = bundle["messages"]
+    declared_count = len(messages) if isinstance(messages, list) else -1
     if (
         not isinstance(counts, dict)
-        or counts != {"expanded": MESSAGE_COUNT, "vanilla": 0}
+        or counts != {"expanded": declared_count, "vanilla": 0}
         or any(
             not isinstance(value, int) or isinstance(value, bool)
             for value in counts.values()
@@ -162,14 +168,16 @@ def _load_bundle(bundle_path: Path) -> tuple[dict[str, Any], bytes, str]:
     ):
         raise MessageSourceContractError(
             "canonical bundle counts must be "
-            f"expanded={MESSAGE_COUNT}, vanilla=0"
+            f"expanded={declared_count} (the message list length), vanilla=0"
         )
 
     messages = bundle["messages"]
-    if not isinstance(messages, list) or len(messages) != MESSAGE_COUNT:
+    if not isinstance(messages, list) or len(messages) < MIN_MESSAGE_COUNT:
         raise MessageSourceContractError(
-            f"canonical bundle must contain exactly {MESSAGE_COUNT} messages"
+            f"canonical bundle must contain at least {MIN_MESSAGE_COUNT} "
+            f"messages (through ${SHIPPED_LAST_MESSAGE_ID:03X})"
         )
+    message_count = len(messages)
     for expected_id, entry in enumerate(messages):
         if not isinstance(entry, dict):
             raise MessageSourceContractError(
@@ -191,7 +199,7 @@ def _load_bundle(bundle_path: Path) -> tuple[dict[str, Any], bytes, str]:
         ):
             raise MessageSourceContractError(
                 "canonical bundle messages must be ordered with contiguous "
-                f"bank-local IDs 0..{MESSAGE_COUNT - 1}"
+                f"bank-local IDs 0..{message_count - 1}"
             )
         if not isinstance(entry["text"], str):
             raise MessageSourceContractError(
@@ -403,13 +411,14 @@ def _parse_asm_include(
                 )
             encoded.append(int(byte_match.group(1), 16))
 
-    expected_ids = list(range(FIRST_MESSAGE_ID, LAST_MESSAGE_ID + 1))
+    last_message_id = FIRST_MESSAGE_ID + len(expected_messages) - 1
+    expected_ids = list(range(FIRST_MESSAGE_ID, last_message_id + 1))
     actual_ids = [message_id for message_id, _ in labels]
     if actual_ids != expected_ids:
         raise MessageSourceContractError(
             "generated include labels must be unique and contiguous from "
             f"Message_{FIRST_MESSAGE_ID:03X} through "
-            f"Message_{LAST_MESSAGE_ID:03X}"
+            f"Message_{last_message_id:03X}"
         )
     if not labels or labels[0][1] != 0:
         raise MessageSourceContractError(

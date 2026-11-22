@@ -128,7 +128,7 @@ GirlMaku_Interact:
 {
   JSL Sprite_PlayerCantPassThrough
   LDA.b $F6 : BPL .done
-  %ShowSolicitedMessage($022F)
+  %ShowSolicitedMessage($0233)
   .done
   RTS
 }
@@ -183,7 +183,7 @@ GirlMaku_SelectFace:
 {
   LDA.b $10 : CMP.b #$0E : BNE .idle
   LDA.b $11 : CMP.b #$02 : BNE .idle
-  LDA.w $1CF0 : CMP.b #$2F : BNE .idle
+  LDA.w $1CF0 : CMP.b #$33 : BNE .idle
   LDA.w $1CF1 : CMP.b #$02 : BNE .idle
     LDA.b $1A : AND.b #$30 : LSR #4 : TAY
     LDA.w .greeting, Y

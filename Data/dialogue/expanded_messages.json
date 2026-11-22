@@ -1,6 +1,6 @@
 {
   "counts": {
-    "expanded": 163,
+    "expanded": 167,
     "vanilla": 0
   },
   "format": "yaze-message-bundle",
@@ -818,6 +818,26 @@
     {
       "bank": "expanded",
       "id": 162,
+      "text": "Richard! Richard, where are[2]you?! Oh! Have you seen my[3]dog? His coat is pale gray.[K][V]He slips out every night and[V]roams the south end of town.[V]Please, bring him home!"
+    },
+    {
+      "bank": "expanded",
+      "id": 163,
+      "text": "Richard! You found him![2]Oh, you silly old mutt, I was[3]worried sick![K][V]Come inside, both of you.[V]I have something for you!"
+    },
+    {
+      "bank": "expanded",
+      "id": 164,
+      "text": "Thank you for bringing[2]Richard home safe. Please,[3]take this. You earned it!"
+    },
+    {
+      "bank": "expanded",
+      "id": 165,
+      "text": "Richard hasn't left my side[2]since you brought him home.[3]Except at dinnertime, ha!"
+    },
+    {
+      "bank": "expanded",
+      "id": 166,
       "text": "Oh! A visitor. I'm the Maku[2]Tree. It's good to hear[3]someone's footsteps again."
     }
   ],

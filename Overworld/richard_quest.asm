@@ -25,25 +25,25 @@
 ;
 ; Save state: RichardQuestFlags ($7EF3C4, Core/sram.asm). Old saves read 00:
 ; quest not started.
-; Dialogue: placeholders only (existing IDs). Story text needs scawful's
-; approval; the draft lives in AFS, not in the ROM.
+; Dialogue: $22F-$232 in Data/dialogue/expanded_messages.json, provisionally
+; approved by scawful 2026-11-22, pending ridoyie review.
 ; Included from Overworld/overworld.asm (bank $34 free space).
 ; =========================================================
 
 !RichardLadyMap      = $23     ; Wayward Village (large area parent)
 !RichardShedRoom     = $0106   ; Richard lady house interior (entrance $48)
 !RichardRewardItem   = $17     ; Piece of Heart (receipt ID)
-!RichardPaletteXor   = $04     ; OAM vhoopppc: $37 (pal 3) -> $33 (pal 1)
+!RichardPaletteXor   = $0A     ; OAM vhoopppc: $37 (pal 3) -> $3D (pal 6, gray outdoors)
+!RichardPaletteXorIn = $0C     ; $37 (pal 3) -> $3B (pal 5, same gray in room $106)
 !RichardLadySpeed    = $18     ; 1.5 px/frame
 !RichardDogSpeed     = $1A
 !RichardRunAction    = $04     ; past the vanilla Snitch jump table (0-3)
 
-; Placeholder message IDs (existing messages). Replace after the dialogue
-; draft is approved and authored.
-!RichardMsg_Pacing   = $00AD
-!RichardMsg_Delivery = $00AD
-!RichardMsg_Reward   = $00AD
-!RichardMsg_Thanks   = $00AD
+; Lady lines are expanded messages $22F-$232; Found reuses vanilla "Bark! Bark!".
+!RichardMsg_Pacing   = $022F
+!RichardMsg_Delivery = $0230
+!RichardMsg_Reward   = $0231
+!RichardMsg_Thanks   = $0232
 !RichardMsg_Found    = $001B
 
 ; Indoor placement, room-local pixels (0-511) in !RichardShedRoom.
@@ -373,11 +373,15 @@ RichardDog_Main:
 }
 
 ; Village dog draw: $0C = OAM property XOR for this dog (0 = vanilla).
+; Richard's gray ramp is one aux sprite palette that lands in a different row
+; outdoors (map $23/$2B, sprite palette set $01) than in room $106.
 RichardDog_PaletteMask:
 {
   STZ.b $0C
   LDA.w SprSubtype, X : BEQ +
     LDA.b #!RichardPaletteXor : STA.b $0C
+    LDA.b $1B : BEQ +
+      LDA.b #!RichardPaletteXorIn : STA.b $0C
   +
   RTL
 }
