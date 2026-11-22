@@ -648,6 +648,9 @@ endif
 ; Complete the shared-stop scan within the existing bank2C tail.
 %Goron88_EmitSharedStopScan()
 
+; Append the Goron Mines door handlers after the existing bank $2C sprites.
+incsrc "Dungeons/d6_hub_gate.asm"
+
 print "Bank2C Free Space: ", dec($2CF700-pc()), " bytes"
 assert pc() <= $2CF700, "Bank $2C sprite stream overlaps Somaria internal landing"
 

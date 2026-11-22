@@ -167,7 +167,11 @@ assert read2($009970) == $00DE, "Base RoomsWithPitDamage entry 50 changed; updat
 assert read2($009972) == $010B, "Base RoomsWithPitDamage entry 51 changed; update the extended copy"
 
 assert read2($0794A6) == $0070, "Unexpected RoomsWithPitDamage scan length"
-org $0794A5 : LDX.w #(RoomsWithPitDamage_Ext_end-RoomsWithPitDamage_Ext)-2 ; @hook module=Dungeons kind=data protected_size=3 name=PitDamageScanLength
+assert read2($0794A8) == $A0A5, "Unexpected RoomsWithPitDamage room load"
+org $0794A5 ; @hook module=Dungeons name=D6HubGate_PitRule kind=jml target=D6HubGate_PitRule expected_m=16 expected_x=16
+  JML D6HubGate_PitRule
+  NOP
+assert pc() == $0794AA
 assert read4($0794AA) == $00990CDF, "Unexpected RoomsWithPitDamage scan compare"
 org $0794AA : CMP.l RoomsWithPitDamage_Ext,X ; @hook module=Dungeons kind=data protected_size=4 name=PitDamageScanTable
 pullpc
