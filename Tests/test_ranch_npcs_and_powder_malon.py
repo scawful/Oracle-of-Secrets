@@ -215,12 +215,14 @@ class RanchNpcsAndPowderMalonTest(unittest.TestCase):
             h.call_jsl(self.labels["WaywardNpc_NmiUpload"], mf=True, xf=False, dbr=0x00)
 
         self.assertEqual(h.get(wt.WW_VRAM_STATE), 0x01)
+        # Room $108 hosts Dairy Hand ($12, Pack 3) alongside Powdered Malon -> Pack 3 streams cleanly!
+        self.assertEqual(h.get(wt.WW_VRAM_PACK), 0x03)
         self.assertEqual(
             bytes(h.vram[0x5400 * 2 : 0x5800 * 2]),
-            gfx_w1.OUT_YAZE_4BPP.read_bytes(),
+            gfx_ranch.OUT_YAZE_4BPP.read_bytes(),
         )
 
-        # Frame 9 renders crisp 5-slot Literal MC Malon OAM!
+        # Frame 9 renders crisp 5-slot Literal MC Malon OAM with zero Pack 3 thrash!
         h.put(wt.SPR_GFX + slot, 0x00)
         h.call_jsl(self.labels["RichardLady_Main"], x=slot, dbr=0x05)
         oam = h.read_oam(5)
@@ -229,6 +231,30 @@ class RanchNpcsAndPowderMalonTest(unittest.TestCase):
             [(0x48, 0x29, 0x02), (0x6C, 0x29, 0x00), (0x6D, 0x29, 0x00), (0x6C, 0x28, 0x00), (0x6D, 0x28, 0x00)],
         )
         self.assertNotIn("SpriteDraw_RaceGameLady", h.calls)
+
+        # Also verify Room $101 Back Room (Malon's Bedroom, Y=$2080) streams Pack 0 cleanly with no indoor $30!
+        hb = self.new_harness()
+        hb.put(0x10, 0x07)
+        hb.put(0x11, 0x00)
+        hb.put(0x1B, 0x01)
+        hb.put16(0xA0, 0x0101)
+        hb.put16(wt.CAM_X, 0x0300)
+        hb.put16(wt.CAM_Y, 0x2000)
+        hb.set_spr_pos(0x0370, 0x2060, 0)
+        hb.put16(wt.LINK_X, 0x0370)
+        hb.put16(wt.LINK_Y, 0x20A0)
+        hb.put(wt.SPR_STATE + 0, 0x09)
+        hb.put(wt.SPR_TYPE + 0, 0x3D)
+        hb.put(wt.SPR_SUBTYPE + 0, 0x01)
+        hb.put(wt.SPR_TIMERA + 0, 0x20)
+        hb.put16(0x0ADC, 0x1234)
+        for _ in range(8):
+            hb.call_jsl(self.labels["RichardLady_Main"], x=0, dbr=0x05)
+            hb.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
+            hb.call_jsl(self.labels["WaywardNpc_NmiUpload"], mf=True, xf=False, dbr=0x00)
+        self.assertEqual(hb.get(wt.WW_VRAM_STATE), 0x01)
+        self.assertEqual(hb.get(wt.WW_VRAM_PACK), 0x00)
+        self.assertEqual(bytes(hb.vram[0x5400 * 2 : 0x5800 * 2]), gfx_w1.OUT_YAZE_4BPP.read_bytes())
 
     def test_03_bug_b_ow00_midday_talon_ranchhand_and_powdered_malon_zero_thrash(self) -> None:
         """Bug B regression: OW $00 midday Talon+RanchHand (Pack 3) + Powdered Malon ($3D Sub $01) never thrash!"""
@@ -354,13 +380,14 @@ class RanchNpcsAndPowderMalonTest(unittest.TestCase):
         self.assertEqual(h.msg_log[-1], 0x010E)
         self.assertEqual(h.get(0x012E), 0x30)
 
-    def test_06_room101_ranch_house_cast_cure_shift_gating_and_dedup(self) -> None:
-        # 1. Uncured in Room $101 Right Wing ($3F Farmhouse): Talon spawns, Malon MUST NOT spoil curse!
+    def test_06_room101_and_room108_ranch_lifecycle_cure_shift_gating_and_dedup(self) -> None:
+        # 1. Uncured in Room $101 Right Wing ($3F Farmhouse South Quad): Talon spawns, Malon MUST NOT spoil curse!
         h = self.new_harness()
         h.put(0x10, 0x07)
         h.put(0x1B, 0x01)
         h.put16(0xA0, 0x0101)
         h.put16(wt.LINK_X, 0x0378)  # Right wing ($3F)
+        h.put16(wt.LINK_Y, 0x21B0)  # South Farmhouse quad
         h.put(wt.SIDEQUEST2, 0x00)  # Uncured!
         h.put(wt.TIME_HOURS, 13)
         h.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
@@ -375,33 +402,81 @@ class RanchNpcsAndPowderMalonTest(unittest.TestCase):
         h.call_jsl(self.labels["Sprite_WaywardVillager_Prep"], x=3, dbr=0x00)
         self.assertEqual(h.get(wt.SPR_STATE + 3), 0x00, "Uncured Malon must despawn in Room $101!")
 
-        # 2. Cured at 08:00 in Right Wing ($3F): BOTH Malon + Talon spawn (zero duplicates on repeat ticks!)
+        # Uncured Back Room (Y < $2100, Malon's Bedroom with cursed pot Cucco) & Milk Shed ($3E, X < $0300): uncluttered!
+        for lx, ly, tag in ((0x0378, 0x2080, "Back Room"), (0x0278, 0x21B0, "Milk Shed")):
+            hb = self.new_harness()
+            hb.put(0x10, 0x07)
+            hb.put(0x1B, 0x01)
+            hb.put16(0xA0, 0x0101)
+            hb.put16(wt.LINK_X, lx)
+            hb.put16(wt.LINK_Y, ly)
+            hb.put(wt.SIDEQUEST2, 0x01)
+            hb.put(wt.TIME_HOURS, 21)
+            hb.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
+            sb = [s for s in range(16) if hb.get(wt.SPR_STATE + s) and hb.get(wt.SPR_TYPE + s) == 0x30]
+            self.assertEqual(sb, [], f"Room $101 {tag} must stay uncluttered!")
+
+        # 2a. Cured Morning (08:00): Malon is OUTSIDE on OW $00 beside Milk Cart (NOT inside Room $101)!
+        hm = self.new_harness()
+        hm.put(0x10, 0x07)
+        hm.put(0x1B, 0x01)
+        hm.put16(0xA0, 0x0101)
+        hm.put16(wt.LINK_X, 0x0378)
+        hm.put16(wt.LINK_Y, 0x21B0)
+        hm.put(wt.SIDEQUEST2, 0x01)
+        hm.put(wt.TIME_HOURS, 8)
+        hm.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
+        subs_m = sorted(hm.get(wt.SPR_SUBTYPE + s) for s in range(16) if hm.get(wt.SPR_STATE + s) and hm.get(wt.SPR_TYPE + s) == 0x30)
+        self.assertEqual(subs_m, [SUB_TALON], "Morning cured Malon must be outside on OW $00, not indoors!")
+
+        # 2b. Cured Night (21:00) in Right Wing ($3F): BOTH Malon + Talon home together (zero duplicates!)
         h2 = self.new_harness()
         h2.put(0x10, 0x07)
         h2.put(0x1B, 0x01)
         h2.put16(0xA0, 0x0101)
         h2.put16(wt.LINK_X, 0x0378)
+        h2.put16(wt.LINK_Y, 0x21B0)
         h2.put(wt.SIDEQUEST2, 0x01)
-        h2.put(wt.TIME_HOURS, 8)
+        h2.put(wt.TIME_HOURS, 21)
         h2.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
         h2.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)  # Dedup check!
         subs2 = sorted(h2.get(wt.SPR_SUBTYPE + s) for s in range(16) if h2.get(wt.SPR_STATE + s) and h2.get(wt.SPR_TYPE + s) == 0x30)
         self.assertEqual(subs2, [SUB_MALON_MARKET, SUB_TALON])
 
-        # 3. Cured at 21:00 in Left Wing ($3E Milk Shed): Ranch Dairy Hand spawns, Day/Night talk & Deku chime!
+        # 2c. Never spawn duplicate $30.$01 Malon in Room $101 if $3D.$01 or pot-spawned $3D.$02 Powdered Malon is live!
+        for pow_sub in (0x01, 0x02):
+            h2b = self.new_harness()
+            h2b.put(0x10, 0x07)
+            h2b.put(0x1B, 0x01)
+            h2b.put16(0xA0, 0x0101)
+            h2b.put16(wt.LINK_X, 0x0378)
+            h2b.put16(wt.LINK_Y, 0x21B0)
+            h2b.put(wt.SIDEQUEST2, 0x01)
+            h2b.put(wt.TIME_HOURS, 21)
+            h2b.put(wt.SPR_STATE + 1, 0x09)
+            h2b.put(wt.SPR_TYPE + 1, 0x3D)
+            h2b.put(wt.SPR_SUBTYPE + 1, pow_sub)
+            h2b.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
+            subs2b = sorted(h2b.get(wt.SPR_SUBTYPE + s) for s in range(16) if h2b.get(wt.SPR_STATE + s) and h2b.get(wt.SPR_TYPE + s) == 0x30)
+            self.assertEqual(subs2b, [SUB_TALON], f"Must not duplicate Malon while $3D.${pow_sub:02X} is live!")
+
+        # 3. Spacious Room $108 Chicken House: Dairy Hand ($12) at (5,24) = ($1050,$2180), Day/Night talk & Deku chime!
         h3 = self.new_harness()
         h3.put(0x10, 0x07)
         h3.put(0x1B, 0x01)
-        h3.put16(0xA0, 0x0101)
-        h3.put16(wt.CAM_X, 0x0200)
-        h3.put16(wt.CAM_Y, 0x2100)
-        h3.put16(wt.LINK_X, 0x0278)  # Left wing ($3E)
+        h3.put16(0xA0, 0x0108)
+        h3.put16(wt.CAM_X, 0x1000)
+        h3.put16(wt.CAM_Y, 0x2110)
+        h3.put16(wt.LINK_X, 0x1050)
         h3.put16(wt.LINK_Y, 0x21C0)
         h3.put(wt.SIDEQUEST2, 0x01)
         h3.put(wt.TIME_HOURS, 21)  # Night
         h3.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
         self._stream_pack_8_frames(h3, module=0x07)
         hand_sl = next(s for s in range(16) if h3.get(wt.SPR_STATE + s) and h3.get(wt.SPR_SUBTYPE + s) == SUB_RANCH_HAND)
+        hx = h3.get(wt.SPR_X + hand_sl) | (h3.get(wt.SPR_XH + hand_sl) << 8)
+        hy = h3.get(wt.SPR_Y + hand_sl) | (h3.get(wt.SPR_YH + hand_sl) << 8)
+        self.assertEqual((hx, hy), (0x1050, 0x2180))
         h3.put(wt.CURRENT_MASK, MASK_DEKU)
         h3.talk_accept = True
         h3.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=hand_sl, dbr=0x00)
@@ -418,6 +493,11 @@ class RanchNpcsAndPowderMalonTest(unittest.TestCase):
         h3.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=hand_sl, dbr=0x00)
         self.assertEqual([c for _, _, c, _, _ in h3.read_oam(5)], [0x46, 0x78, 0x79, 0x6C, 0x6D])
         self.assertEqual(h3.msg_log[-1], 0x0019)
+
+        # Midday cured (13:00) in Room $108: Dairy Hand yields indoors (she is outdoors on OW $00!)
+        h3.put(wt.TIME_HOURS, 13)
+        h3.call_jsl(self.labels["Sprite_WaywardVillager_Prep"], x=hand_sl, dbr=0x00)
+        self.assertEqual(h3.get(wt.SPR_STATE + hand_sl), 0x00, "Midday cured Dairy Hand must yield in Room $108!")
 
     def test_07_bug_c_ow00_ranch_cuccos_protected_from_road_thinning(self) -> None:
         """Bug C regression: Ranch Cuccos ($0B) on OW $00 MUST survive right next to Talon/Milk Cart!"""
@@ -477,6 +557,49 @@ class RanchNpcsAndPowderMalonTest(unittest.TestCase):
             rom_p.write_bytes(b"\x99" * 64)
             with self.assertRaises(ValueError):
                 stager.revert_staging(rom_p, mf_p)
+
+    def test_09_richard_lady_ow23_dedup_prevents_duplicates(self) -> None:
+        """Duplicate Richard Lady fix: RichardLady_Prep deduplicates a 2nd $3D Sub $00 on OW $23."""
+        h = self.new_harness()
+        h.put(0x10, 0x09)
+        h.put(0x1B, 0x00)
+        h.put(0x8A, 0x23)  # Wayward Village
+        h.put(0x7EF3C4, 0x00)  # Not delivered
+
+        # Slot 15 already live (e.g. from RichardQuest_TickHomeLady)
+        h.put(wt.SPR_STATE + 15, 0x09)
+        h.put(wt.SPR_TYPE + 15, 0x3D)
+        h.put(wt.SPR_SUBTYPE + 15, 0x00)
+        h.call_jsl(self.labels["RichardLady_Prep"], x=15, dbr=0x00)
+        self.assertEqual(h.get(wt.SPR_STATE + 15), 0x09, "First Richard Lady must stay alive!")
+
+        # Slot 11 scrolls in from OW $23 ROM list -> MUST deduplicate!
+        h.put(wt.SPR_STATE + 11, 0x08)
+        h.put(wt.SPR_TYPE + 11, 0x3D)
+        h.put(wt.SPR_SUBTYPE + 11, 0x00)
+        h.call_jsl(self.labels["RichardLady_Prep"], x=11, dbr=0x00)
+        self.assertEqual(h.get(wt.SPR_STATE + 11), 0x00, "Duplicate 2nd Richard Lady MUST despawn!")
+        self.assertEqual(h.get(wt.SPR_STATE + 15), 0x09, "Original Richard Lady must remain alive!")
+
+        # Powdered Cucco ($3D Sub $01) on OW $23 is untouched by subtype-0 dedup!
+        h.put(wt.SPR_STATE + 5, 0x09)
+        h.put(wt.SPR_TYPE + 5, 0x3D)
+        h.put(wt.SPR_SUBTYPE + 5, 0x01)
+        h.call_jsl(self.labels["RichardLady_Prep"], x=5, dbr=0x00)
+        self.assertEqual(h.get(wt.SPR_STATE + 5), 0x09, "$3D Sub $01 must never be touched by Richard dedup!")
+
+    def test_10_reoutlined_talon_and_dairy_hand_crisp_charcoal(self) -> None:
+        """Talon and Dairy Hand in ranch_mc_cast_editable.png must carry crisp charcoal (5) crown outlines."""
+        sheet, _ = gfx_ranch.build_ranch_mc_cast_grid(root=ROOT)
+        # Talon Front hair crown top row (y=6, x=9..13) & symmetric shoulders (x=3,19 at y=20)
+        self.assertTrue(all(sheet[6][x] == 5 for x in range(9, 14)), "Talon Front hair crown needs charcoal outline!")
+        self.assertEqual((sheet[20][3], sheet[20][19]), (5, 5), "Talon Front shoulders must be symmetric charcoal!")
+        # Talon Side hair crown top row (y=6, x=33..38) & front overalls edge (x=27, y=21..23)
+        self.assertTrue(all(sheet[6][x] == 5 for x in range(33, 39)), "Talon Side hair crown needs charcoal outline!")
+        self.assertTrue(all(sheet[y][27] == 5 for y in (21, 22, 23)), "Talon Side overalls need charcoal outline!")
+        # Dairy Hand Front hair crown top row (y=1, x=53..57) & Side hair crown (y=17, x=53..58)
+        self.assertTrue(all(sheet[1][x] == 5 for x in range(53, 58)), "Dairy Hand Front crown needs charcoal outline!")
+        self.assertTrue(all(sheet[17][x] == 5 for x in range(53, 59)), "Dairy Hand Side crown needs charcoal outline!")
 
 
 if __name__ == "__main__":

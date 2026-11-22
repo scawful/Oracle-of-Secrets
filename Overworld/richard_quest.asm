@@ -192,15 +192,31 @@ RichardQuest_RunPath:
 
 ; ---------------------------------------------------------
 ; Old Snitch prep. Vanilla first; then the quest-state outdoor changes.
+; Also deduplicates OW $23 subtype-0 Richard Lady so RichardQuest_TickHomeLady
+; and the ROM OW sprite spawner never keep two live Richard Ladies on screen.
 RichardLady_Prep:
 {
   JSL $05E675 ; SpritePrep_Snitch
   LDA.w SprSubtype, X : BNE .done
   LDA.b $1B : BNE .done
   LDA.b $8A : CMP.b #!RichardLadyMap : BNE .done
-  LDA.l RichardQuestFlags : AND.b #!Richard_Delivered : BEQ .not_delivered
-    STZ.w SprState, X ; she lives indoors now
-.not_delivered
+  LDA.l RichardQuestFlags : AND.b #!Richard_Delivered : BNE .despawn
+  PHY
+  STX.b $00
+  LDY.b #$0F
+.dedup_loop
+  CPY.b $00 : BEQ .dedup_next
+  LDA.w SprState, Y : BEQ .dedup_next
+  LDA.w SprType, Y : CMP.b #$3D : BNE .dedup_next
+  LDA.w SprSubtype, Y : BEQ .despawn_ply
+.dedup_next
+  DEY : BPL .dedup_loop
+  PLY
+  RTL
+.despawn_ply
+  PLY
+.despawn
+  STZ.w SprState, X ; lives indoors now, or already live in another slot
 .done
   RTL
 }

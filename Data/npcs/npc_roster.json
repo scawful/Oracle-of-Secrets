@@ -212,6 +212,15 @@
       ],
       "schedule": [
         {
+          "area": "$00",
+          "start_hour": 6,
+          "end_hour": 9,
+          "flags_req": "$01",
+          "facing": 0,
+          "x": "$0248",
+          "y": "$01E8"
+        },
+        {
           "area": "$23",
           "start_hour": 10,
           "end_hour": 16,
@@ -230,7 +239,7 @@
           "y": "$0580"
         }
       ],
-      "notes": "Literal 1:1 Minish Cap Malon shared across Pack 0 (OW $23/$11 milk stand + $3D sub $01) and Pack 3 (Room $101 Farmhouse indoors once cured, 20..09).",
+      "notes": "Literal 1:1 Minish Cap Malon: cursed as Room $101 back-room pot Cucco (23,4) until powdered ($3D sub $01); post-cure outside on OW $00 (06..09 Pack 0 beside Milk Cart), OW $23 market (10..16), OW $11 path (17..19), and home inside Room $101 Farmhouse at Night (20..05 Pack 3).",
       "status": "shipped",
       "region": "wayward_village",
       "world_scope": "LW",
@@ -247,6 +256,11 @@
       "spriteset_req": "NMI Slot 1 Pack 0 (Bank $34, wayward_wave1) + Pack 3 (Bank $6B, ranch_mc_cast)",
       "source_asm": "Sprites/NPCs/wayward_villager.asm",
       "placements": [
+        {
+          "kind": "ow",
+          "id": "$00",
+          "mode": "dynamic"
+        },
         {
           "kind": "ow",
           "id": "$23",
@@ -869,7 +883,7 @@
           "y": "$01E8"
         }
       ],
-      "notes": "Literal 1:1 Minish Cap Ranch Dairy Hand active in Pack 3 (ranch_mc_cast, Bank $6B): Room $101 Milk Shed ($3E) @(7,23) uncured/night/morning + OW $00 yard midday alongside Talon.",
+      "notes": "Literal 1:1 Minish Cap Ranch Dairy Hand (re-outlined Pack 3 ranch_mc_cast, Bank $6B): spacious Room $108 Chicken House @(5,24) uncured/off-midday (20..09) alongside 4 Cuccos + OW $00 yard midday (10..19) alongside Talon.",
       "status": "shipped",
       "region": "toto_ranch",
       "world_scope": "LW",
@@ -888,7 +902,7 @@
         },
         {
           "kind": "room",
-          "id": "$0101",
+          "id": "$0108",
           "mode": "staged",
           "expected_subtype": 18
         }

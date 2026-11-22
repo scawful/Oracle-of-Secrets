@@ -93,6 +93,139 @@ def _fit_pose_16x24(pose: kit.Grid) -> kit.Grid:
     return out
 
 
+def _reoutline_perim(grid: kit.Grid) -> kit.Grid:
+    """Re-ink outer 4-connected dark-brown/ochre/red/blue silhouette pixels to LW SP4 charcoal (5)."""
+    h, w = len(grid), len(grid[0])
+    out = [row[:] for row in grid]
+    for y in range(h):
+        for x in range(w):
+            v = grid[y][x]
+            if v not in (3, 6, 7, 10, 15):
+                continue
+            touch_bg = any(
+                not (0 <= x + dx < w and 0 <= y + dy < h) or grid[y + dy][x + dx] == 0
+                for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1))
+            )
+            if touch_bg:
+                out[y][x] = 5
+    return out
+
+
+def _reoutline_talon_front(grid: kit.Grid) -> kit.Grid:
+    """Crisp 1px #292929 outline matching Capcom Malon while preserving symmetric sleeves/arms (center x=11)."""
+    out = _reoutline_perim(grid)
+    # Restore Talon's symmetric red sleeves & arms enclosed by 1px charcoal outline (center x=11):
+    # Left shoulder x=4..5, right shoulder x=17..18; left arm x=3, right arm x=19.
+    for rx, ry in (
+        (4, 19), (18, 19),
+        (3, 20), (19, 20),
+        (2, 21), (20, 21),
+        (2, 22), (20, 22),
+    ):
+        out[ry][rx] = 5
+    out[19][5] = 10
+    out[19][17] = 10
+    out[20][4] = 10
+    out[20][5] = 10
+    out[20][17] = 10
+    out[20][18] = 10
+    out[21][3] = 3
+    out[21][19] = 3
+    out[22][3] = 3
+    out[22][19] = 3
+    return out
+
+
+def _reoutline_talon_side(grid: kit.Grid) -> kit.Grid:
+    """Crisp 1px #292929 outline on Talon Side hair crown, nose bridge, and front overalls."""
+    out = _reoutline_perim(grid)
+    # Keep front blue overalls (cols 4-5, rows 20-23) crisp inside 1px charcoal at col 3
+    for ry in (20, 21, 22, 23):
+        out[ry][3] = 5
+    out[20][4] = 5
+    out[20][5] = 7
+    out[20][6] = 10
+    out[21][4] = 7
+    out[22][4] = 7
+    out[23][4] = 7
+    # Crisp nose bridge outline
+    out[14][3] = 5
+    out[14][4] = 3
+    return out
+
+
+def _reoutline_dairy_hand_front(grid: kit.Grid, *, step_frame: int) -> kit.Grid:
+    """Crisp 1px #292929 outline on Dairy Hand Front F0/F1 hair crown, sleeves, apron, and hem."""
+    out = _reoutline_perim(grid)
+    # Preserve inner gold shoulder/bodice trim while keeping outer 1px charcoal
+    out[15][2] = 5
+    out[15][3] = 15
+    out[15][4] = 15
+    out[15][11] = 15
+    out[15][12] = 15
+    out[15][13] = 5
+    if step_frame == 0:
+        out[16][2] = 5
+        out[16][3] = 14
+        out[16][4] = 15
+        out[16][11] = 15
+        out[16][12] = 14
+        out[16][13] = 5
+        out[17][1] = 5
+        out[17][2] = 4
+        out[17][3] = 15
+        out[17][12] = 15
+        out[17][13] = 4
+        out[17][14] = 5
+        out[20][2] = 5
+        out[20][3] = 15
+        out[20][12] = 15
+        out[20][13] = 5
+        out[22][4] = 5
+        out[22][11] = 5
+        for x in range(5, 11):
+            out[23][x] = 5
+    else:
+        out[16][2] = 5
+        out[16][3] = 15
+        out[16][4] = 15
+        out[16][13] = 5
+        out[17][2] = 5
+        out[17][3] = 14
+        out[17][13] = 5
+        out[18][1] = 5
+        out[18][2] = 4
+        out[18][3] = 15
+        out[19][1] = 5
+        out[19][2] = 4
+        out[19][12] = 5
+        out[21][3] = 5
+        out[21][11] = 5
+        out[22][4] = 5
+        out[22][5] = 5
+        out[22][10] = 5
+        for x in range(6, 10):
+            out[23][x] = 5
+    return out
+
+
+def _reoutline_dairy_hand_side(grid: kit.Grid) -> kit.Grid:
+    """Crisp 1px #292929 outline on Dairy Hand Side hair dome, back ribbon, and skirt."""
+    out = _reoutline_perim(grid)
+    out[12][15] = 5
+    out[12][14] = 15
+    out[12][13] = 3
+    out[13][14] = 15
+    out[13][13] = 15
+    out[13][12] = 15
+    out[16][13] = 5
+    out[17][13] = 5
+    out[18][13] = 5
+    out[19][2] = 5
+    out[19][3] = 6
+    return out
+
+
 def build_ranch_mc_cast_grid(*, root: Path = ROOT) -> tuple[kit.Grid, bytes]:
     wave1_raw = (root / "Data/graphics/npcs/wayward_wave1.4bpp").read_bytes()
     pack2_raw = (root / "Data/graphics/npcs/wayward_mc_cast.4bpp").read_bytes()
@@ -102,19 +235,24 @@ def build_ranch_mc_cast_grid(*, root: Path = ROOT) -> tuple[kit.Grid, bytes]:
 
     sheet = kit.new_grid(128, 32, 0)
 
-    # 1. Copy Literal 1:1 MC Talon verbatim from Pack 2 ($40/$42/$44/$60/$62/$64 = blocks 0,1,2,8,9,10)
+    # 1. Copy Literal 1:1 MC Talon from Pack 2 ($40/$42/$44/$60/$62/$64) and apply crisp charcoal outline
     for blk, sx, sy in ((0, 0, 0), (1, 16, 0), (2, 32, 0), (8, 0, 16), (9, 16, 16), (10, 32, 16)):
         _copy_rom_block(sheet, pack2_raw, blk, sx, sy)
+    talon_f = _reoutline_talon_front([row[0:24] for row in sheet[0:32]])
+    talon_s = _reoutline_talon_side([row[24:48] for row in sheet[0:32]])
+    for y in range(32):
+        sheet[y][0:24] = talon_f[y]
+        sheet[y][24:48] = talon_s[y]
 
     # 2. Copy Literal 1:1 MC Malon verbatim from Pack 0 ($48/$4A/$4C/$4E/$6C/$6E = blocks 4,5,6,7,14,15)
     for blk, sx, sy in ((4, 64, 0), (5, 80, 0), (6, 96, 0), (7, 112, 0), (14, 96, 16), (15, 112, 16)):
         _copy_rom_block(sheet, wave1_raw, blk, sx, sy)
 
-    # 3. Extract Literal 1:1 MC Ranch Dairy Hand from mc_woman.4bpp (zero cropping: 15x23 F0/F1, 16x23 Side!)
+    # 3. Extract Literal 1:1 MC Ranch Dairy Hand from mc_woman.4bpp (zero cropping!) & apply crisp charcoal outline
     woman_sheet = kit.decode_yaze_4bpp_sheet(woman_raw, expected_height=32)
-    f0 = _fit_pose_16x24(_extract_tight_pose(woman_sheet, 0, 0, 32, 32))
-    f1 = _fit_pose_16x24(_extract_tight_pose(woman_sheet, 32, 0, 32, 32))
-    side = _fit_pose_16x24(_extract_tight_pose(woman_sheet, 64, 0, 32, 32))
+    f0 = _reoutline_dairy_hand_front(_fit_pose_16x24(_extract_tight_pose(woman_sheet, 0, 0, 32, 32)), step_frame=0)
+    f1 = _reoutline_dairy_hand_front(_fit_pose_16x24(_extract_tight_pose(woman_sheet, 32, 0, 32, 32)), step_frame=1)
+    side = _reoutline_dairy_hand_side(_fit_pose_16x24(_extract_tight_pose(woman_sheet, 64, 0, 32, 32)))
 
     # Place Ranch Dairy Hand into $46 (Front Top), $66 (Side Top), $68/$78 (Front F0/F1 Bot), $6A (Side Bot)
     for y in range(16):

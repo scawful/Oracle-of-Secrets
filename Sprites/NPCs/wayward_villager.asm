@@ -1615,6 +1615,7 @@ WaywardTravel_ScheduleTable:
   db !Sub_Wayward_MilkCart,    $23, 10, 16, $01, $01 : dw $06F0, $0930
   db !Sub_Wayward_MilkCart,    $11, 17, 19, $01, $00 : dw $0380, $0568
   ; --- Malon (Wayward Milk Stand) ($01, Pack 0, active=true) ---
+  db !Sub_Wayward_MalonMarket, $00,  6,  9, $01, $00 : dw $0248, $01E8
   db !Sub_Wayward_MalonMarket, $23, 10, 16, $01, $00 : dw $0720, $0930
   db !Sub_Wayward_MalonMarket, $11, 17, 19, $01, $00 : dw $03A0, $0580
   ; --- Pack Peddler ($02, Pack 1, active=false) ---
@@ -2248,9 +2249,35 @@ RanchIndoor_IsMidday:
   CLC : RTS
 }
 
-; Filter indoor Room $0101 Ranch Girl House placements on room entry so:
-;   - Malon ($01) never spoils her Cucco curse (despawns if uncured) and yields during 10..19 market shift.
-;   - Talon ($10) & RanchHand ($12) yield indoors during their 10..19 cured OW $00 outdoor shift.
+; Helper (DBR=$00, M=8, X=8): Carry set if Night (20:00..05:59).
+RanchIndoor_IsNight:
+{
+  LDA.l TimeState.Hours
+  CMP.b #20 : BCS .yes
+  CMP.b #6  : BCC .yes
+    CLC : RTS
+.yes
+  SEC : RTS
+}
+
+; Helper (DBR=$00, M=8, X=8): Carry set if a live Powdered Malon ($3D Sub != $00; $01=normal Cucco, $02=pot Cucco) is in the room.
+RanchIndoor_HasPowderedMalon:
+{
+  LDY.b #$0F
+.loop
+  LDA.w SprState, Y : BEQ .next
+  LDA.w SprType, Y : CMP.b #$3D : BNE .next
+  LDA.w SprSubtype, Y : BEQ .next
+    SEC : RTS
+.next
+  DEY : BPL .loop
+  CLC : RTS
+}
+
+; Filter indoor Room $0101 (Farmhouse) & Room $0108 (Chicken House) placements on room entry so:
+;   - Malon ($01) never spoils her Cucco curse (despawns if uncured) and ONLY appears indoors
+;     in Room $0101 Farmhouse at Night (20..05) — daytime she is outside (OW $00 06..09, $23 10..16, $11 17..19)!
+;   - Talon ($10 in $0101) & RanchHand ($12 in $0108) yield indoors during their 10..19 cured OW $00 shift.
 ; Out: Carry set if despawned (SprState,X cleared), Carry clear to keep. Preserves X, caller DBR.
 RanchIndoor_FilterPrep_Long:
 {
@@ -2258,10 +2285,14 @@ RanchIndoor_FilterPrep_Long:
   PEA.w $0000 : PLB : PLB
   SEP #$30
   REP #$20
-  LDA.b $A0 : CMP.w #$0101
+  LDA.b $A0
+  CMP.w #$0101 : BEQ .ranch_room
+  CMP.w #$0108 : BEQ .ranch_room
   SEP #$20
-  BNE .keep
+  BRA .keep
 
+.ranch_room
+  SEP #$20
   LDA.w SprSubtype, X
   CMP.b #!Sub_Wayward_MalonMarket : BEQ .chk_malon
   CMP.b #!Sub_Wayward_Talon       : BEQ .chk_outdoor_shift
@@ -2270,7 +2301,8 @@ RanchIndoor_FilterPrep_Long:
 
 .chk_malon
   LDA.l SideQuestProg2 : AND.b #!SideQuest2_RanchGirl : BEQ .despawn
-  JSR RanchIndoor_IsMidday : BCS .despawn
+  JSR RanchIndoor_IsNight : BCC .despawn
+  JSR RanchIndoor_HasPowderedMalon : BCS .despawn
   BRA .keep
 
 .chk_outdoor_shift
@@ -2289,48 +2321,70 @@ RanchIndoor_FilterPrep_Long:
   RTL
 }
 
-; Deduplicated Room $0101 Ranch Girl House dynamic fallback spawner (active indoors $10 == $07).
+; Deduplicated Room $0101 (Farmhouse) & Room $0108 (Chicken House) indoor fallback spawner ($10 == $07).
 ; Honors Yaze / staged ROM placements (zero duplicates via subtype check) while keeping
-; Room $101 lively even on unpatched base ROMs. Preserves A, X, Y, P, DBR.
+; Ranch interiors lively even on unpatched base ROMs. Preserves A, X, Y, P, DBR.
+;   - Room $0101 South-Right Farmhouse Quad ($3F: X >= $0300 && Y >= $2100):
+;       Talon ($10) @(25,22) when uncured or off-midday (20..09);
+;       Malon ($01) @(22,22) ONLY when cured AND Night (20..05) AND no live $3D.$01.
+;     (Leaves Left Milk Shed $3E uncluttered & never touches North Back Room Y < $2100 where
+;      the cursed Cucco pot (23,4) lives!)
+;   - Room $0108 Main Chicken House Quad (X < $1100):
+;       Ranch Dairy Hand ($12) @(5,24) = ($1050,$2180) facing right when uncured or off-midday (20..09).
 RanchIndoor_Tick_Long:
 {
   PHP : PHB : REP #$30 : PHA : PHX : PHY
   REP #$20
-  LDA.b $A0 : CMP.w #$0101
+  LDA.b $A0
+  CMP.w #$0101 : BEQ .room_101
+  CMP.w #$0108 : BEQ .room_108
   SEP #$30
-  BNE .exit
+  JMP .exit
 
+.room_108
+  SEP #$30
   PEA.w $0000 : PLB : PLB
-
-  ; Wing dispatch by LinkX ($22/$23): < $0300 = Left Wing ($3E Milk Shed), >= $0300 = Right Wing ($3F Farmhouse)
-  LDA.b $23 : CMP.b #$03 : BCS .farmhouse_wing
-
-  ; Left Wing ($3E Milk Shed): Ranch Dairy Hand ($12) at tile (7,23) = ($0270, $2170) when uncured or non-midday
-  LDA.l SideQuestProg2 : AND.b #!SideQuest2_RanchGirl : BEQ .do_shed_hand
-  JSR RanchIndoor_IsMidday : BCS .exit
-.do_shed_hand
+  ; Main Chicken House quad only (X < $1100; skip east bombable vault X >= $1100)
+  LDA.b $23 : CMP.b #$11 : BCC +
+    JMP .exit
+  +
+  LDA.l SideQuestProg2 : AND.b #!SideQuest2_RanchGirl : BEQ .do_r108_hand
+  JSR RanchIndoor_IsMidday : BCC .do_r108_hand
+    JMP .exit
+.do_r108_hand
   LDA.b #!Sub_Wayward_RanchHand : STA.b $09
-  LDA.b #$70 : STA.b $0A : LDA.b #$02 : STA.b $0B
-  LDA.b #$70 : STA.b $0C : LDA.b #$21 : STA.b $0D
+  LDA.b #$50 : STA.b $0A : LDA.b #$10 : STA.b $0B
+  LDA.b #$80 : STA.b $0C : LDA.b #$21 : STA.b $0D
+  LDA.b #$01 : STA.b $0E ; face right toward dining table & Cuccos
   JSR RanchIndoor_EnsureSubtype
-  BRA .exit
+  JMP .exit
 
-.farmhouse_wing
-  ; Right Wing ($3F Farmhouse): Talon ($10) at tile (25,22) = ($0390, $2160) when uncured or non-midday
+.room_101
+  SEP #$30
+  PEA.w $0000 : PLB : PLB
+  ; Only South-Right Farmhouse Quad ($3F): LinkX >= $0300 AND LinkY >= $2100.
+  ; Leaves Left Wing Milk Shed ($3E, X < $0300) open & Back Room (Y < $2100) for cursed Cucco!
+  LDA.b $23 : CMP.b #$03 : BCC .exit
+  LDA.b $21 : CMP.b #$21 : BCC .exit
+
+  ; Talon ($10) at tile (25,22) = ($0390, $2160) when uncured or non-midday
   LDA.l SideQuestProg2 : AND.b #!SideQuest2_RanchGirl : BEQ .do_talon
   JSR RanchIndoor_IsMidday : BCS .exit
 .do_talon
   LDA.b #!Sub_Wayward_Talon : STA.b $09
   LDA.b #$90 : STA.b $0A : LDA.b #$03 : STA.b $0B
   LDA.b #$60 : STA.b $0C : LDA.b #$21 : STA.b $0D
+  STZ.b $0E
   JSR RanchIndoor_EnsureSubtype
 
-  ; Malon ($01) at tile (22,22) = ($0360, $2160) when cured AND non-midday
+  ; Malon ($01) at tile (22,22) = ($0360, $2160) ONLY when cured AND Night (20..05) AND no live $3D.$01
   LDA.l SideQuestProg2 : AND.b #!SideQuest2_RanchGirl : BEQ .exit
-  JSR RanchIndoor_IsMidday : BCS .exit
+  JSR RanchIndoor_IsNight : BCC .exit
+  JSR RanchIndoor_HasPowderedMalon : BCS .exit
   LDA.b #!Sub_Wayward_MalonMarket : STA.b $09
   LDA.b #$60 : STA.b $0A : LDA.b #$03 : STA.b $0B
   LDA.b #$60 : STA.b $0C : LDA.b #$21 : STA.b $0D
+  STZ.b $0E
   JSR RanchIndoor_EnsureSubtype
 
 .exit
@@ -2339,7 +2393,7 @@ RanchIndoor_Tick_Long:
   RTL
 }
 
-; In (DBR=$00, M=8, X=8): $09 = subtype, $0A/$0B = X, $0C/$0D = Y.
+; In (DBR=$00, M=8, X=8): $09 = subtype, $0A/$0B = X, $0C/$0D = Y, $0E = initial facing (SprMiscA).
 ; Spawns Sprite_WaywardVillager if subtype is not already live in any slot.
 RanchIndoor_EnsureSubtype:
 {
@@ -2361,9 +2415,9 @@ RanchIndoor_EnsureSubtype:
   LDA.b $0B : STA.w SprXH, Y
   LDA.b $0C : STA.w SprY, Y
   LDA.b $0D : STA.w SprYH, Y
+  LDA.b $0E : STA.w SprMiscA, Y
   LDA.b #$00
   STA.w SprFloor, Y
-  STA.w SprMiscA, Y
   STA.w SprFrame, Y
   STA.w $0DC0, Y
   STA.w SprMiscD, Y
