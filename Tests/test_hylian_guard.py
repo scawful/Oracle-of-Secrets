@@ -40,6 +40,7 @@ PAL_SYNCED = 0x7F57DB
 PAL_IND = 0x7F57DC
 CACHE_FRAME = 0x7F57DE
 CACHE_VAL = 0x7F57DF
+PAL_C7 = 0x7F57E4
 
 PALB_SPR5A = 0x7EC4A0
 PALB_SPR5B = 0x7EC4B0
@@ -137,6 +138,12 @@ def build_test_rom() -> tuple[bytes, dict[str, int], str]:
         base[lorom_pc(0x05BD81) : lorom_pc(0x05BD81) + 5] = bytes([0xBD, 0xC0, 0x0D, 0x85, 0x06])
         # $05:C67F: RTL (used by Bank $05 RTS trampoline in stalfos_patrol & Draw44/Draw48)
         base[lorom_pc(0x05C67F)] = 0x6B
+        # $06:E812 (Sprite_CheckTileProperty): PHX : TYX : LDA.l $1DF6CF, X : PLX
+        base[lorom_pc(0x06E812) : lorom_pc(0x06E812) + 7] = bytes([0xDA, 0xBB, 0xBF, 0xCF, 0xF6, 0x1D, 0xFA])
+        # Vanilla GeneralizedSpriteTileInteraction ($1DF6CF): $00=walkable, $01/$09=solid, $08/$4B=00
+        gsti_pc = lorom_pc(0x1DF6CF)
+        for tt, val in ((0x00, 0x00), (0x01, 0x01), (0x08, 0x00), (0x09, 0x01), (0x4B, 0x00)):
+            base[gsti_pc + tt] = val
 
         # Seed realistic SpriteBlockset entries at $00DB57 (4 bytes/entry, Slot 1 = byte +1):
         #   $03 OW Castle Field  -> Slot 1 = $49 (Sheet $BC Hylian)
@@ -1129,6 +1136,102 @@ class TestHylianGuard(unittest.TestCase):
         res_hit = h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
         self.assertEqual(res_hit["c"], 1)
         self.assertLess(res_hit["steps"], res_miss["steps"])
+        self.assertEqual(h.illegal_bank_accesses, [])
+
+    def test_13_indigo_palette_transition_guard_and_self_heal(self) -> None:
+        h = self._harness()
+        h.put(0x0010, 0x09)
+        h.put(0x001B, 0x00)
+        h.put(0x008A, 0x1B)
+        h.put(0x0AA3, 0x03)  # Sheet $BC
+        h.put(0x7EE000, 0x08)  # Daytime 8 AM
+        h.put(VRAM_STATE, 0x80)
+        h.put(LAST_AREA, 0x1B)
+        h.put(LAST_IND, 0x00)
+        h.put(PAL_SYNCED, 0xFF)
+        h.stream_all_vram()
+
+        # Seed Aux1 colors (e.g. OW $1B SpriteAux1 before transition finishes)
+        for i in range(7):
+            h.put16(PALB_SPR5A + 2 + i * 2, 0x1E60)
+            h.put16(PAL_SPR5A + 2 + i * 2, 0x5F47)
+
+        # 1. During active transition ($11 != 0) or palette filter ($7EC005/$7EC007 != 0),
+        #    MUST NOT write CGRAM or latch PAL_SYNCED!
+        h.setup_oam(sx=100, sy=100, prop=0x20, slots=8)
+        h.put(SPR_TYPE, 0x43)  # Tier 3 Midnight Indigo
+        h.put(0x0011, 0x06)
+        h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
+        self.assertEqual(h.get(PAL_SYNCED), 0xFF)
+        self.assertEqual(h.get(0x0015), 0)
+        self.assertEqual(h.get16(PAL_SPR5A + 14), 0x5F47)
+
+        h.put(0x0011, 0x00)
+        h.put(0x7EC005, 0x01)
+        h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
+        self.assertEqual(h.get(PAL_SYNCED), 0xFF)
+        self.assertEqual(h.get(0x0015), 0)
+
+        h.put(0x7EC005, 0x00)
+        h.put(0x7EC007, 0x01)
+        h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
+        self.assertEqual(h.get(PAL_SYNCED), 0xFF)
+        self.assertEqual(h.get(0x0015), 0)
+
+        # 2. Once settled ($11 == 0, filters == 0), sync Indigo + store C7 sentinel
+        h.put(0x7EC007, 0x00)
+        h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
+        self.assertEqual(h.get(PAL_SYNCED), 0x1B)
+        self.assertEqual(h.get16(PAL_C7), 0x40E7)
+        self.assertEqual(h.get(0x0015), 1)
+        for i, w in enumerate(EXPECTED_INDIGO_WORDS):
+            self.assertEqual(h.get16(PALB_SPR5A + 2 + i * 2), w)
+            self.assertEqual(h.get16(PAL_SPR5A + 2 + i * 2), w)
+
+        # Steady repeat frame does NOT re-bump $15
+        h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
+        self.assertEqual(h.get(0x0015), 1)
+
+        # 3. External clobber of PAL_SPR5A+14 or PALB_SPR5A+14 on SAME area/hour self-heals!
+        h.put16(PAL_SPR5A + 14, 0x5F47)
+        h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
+        self.assertEqual(h.get(0x0015), 2)
+        self.assertEqual(h.get16(PAL_SPR5A + 14), 0x40E7)
+
+        h.put16(PALB_SPR5A + 14, 0x1E60)
+        h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
+        self.assertEqual(h.get(0x0015), 3)
+        self.assertEqual(h.get16(PALB_SPR5A + 14), 0x40E7)
+
+        # 4. Night tint ($14): sentinel tracks exact tinted C7 without loop churn
+        h.put(0x7EE000, 0x14)
+        h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
+        self.assertEqual(h.get(0x0015), 4)
+        self.assertEqual(h.get16(PAL_C7), (0x40E7 & 0x7BDE) >> 1)
+        h.call_jsl(self.labels["HylianGuard_TryDraw"], x=0, db=0x05)
+        self.assertEqual(h.get(0x0015), 4)
+        self.assertEqual(h.illegal_bank_accesses, [])
+
+    def test_14_water_collision_blocks_guards_only(self) -> None:
+        h = self._harness()
+        entry = self.labels["HylianGuard_CheckTileSolid"]
+
+        # Guards ($41..$4B) treat deep water $08 and $4B as solid (A=1), preserve slot X
+        for idx, spr_id in enumerate((0x41, 0x42, 0x43, 0x44, 0x45, 0x48, 0x4B)):
+            slot = idx % 16
+            h.put(SPR_TYPE + slot, spr_id)
+            for tt, expected in ((0x00, 0), (0x01, 1), (0x08, 1), (0x09, 1), (0x4B, 1)):
+                res = h.call_jsl(entry, x=slot, y=tt, db=0x06, m8=True, x8=True)
+                self.assertEqual(res["x"], slot, f"Slot X clobbered for spr ${spr_id:02X}")
+                self.assertEqual(res["a"], expected, f"Guard ${spr_id:02X} on tt=${tt:02X}")
+
+        # Non-guards keep exact table values ($08/$4B stay walkable=0, e.g. Octorok $08)
+        for slot, spr_id in enumerate((0x08, 0x09, 0x40, 0x4C, 0xA9)):
+            h.put(SPR_TYPE + slot, spr_id)
+            for tt, expected in ((0x00, 0), (0x01, 1), (0x08, 0), (0x09, 1), (0x4B, 0)):
+                res = h.call_jsl(entry, x=slot, y=tt, db=0x06, m8=True, x8=True)
+                self.assertEqual(res["x"], slot)
+                self.assertEqual(res["a"], expected, f"Non-guard ${spr_id:02X} on tt=${tt:02X}")
         self.assertEqual(h.illegal_bank_accesses, [])
 
 

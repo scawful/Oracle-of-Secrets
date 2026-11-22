@@ -379,7 +379,8 @@ WorkspaceNpc_Obj5PalTag    = $7F57E0 ; 0=none, 1=Emerald aux3[$03] (GreatFairy/G
 GreatFairy_PalSynced       = $7F57E1 ; cached room/area low byte synced to OBJ5 Low C1..C7
 GreatFairy_PalInd          = $7F57E2 ; cached $00 (OW) or $80|($A1&1) (UW) for OBJ5 Low sync
 WorkspaceNpc_Obj5PalHour   = $7F57E3 ; cached TimeState.Hours ($FF=force resync)
-; ($7F57E4-$7F57E9 freed: GreatFairy/GbcTingle/PunchGoron all migrated to native 3BPP sheets $AC/$FA/$FB!)
+HylianGuard_PalC7          = $7F57E4 ; word ($7F57E4-$7F57E5): expected tinted C7 at PALB_SPR5A+14/PAL_SPR5A+14
+; ($7F57E6-$7F57E9 freed: GreatFairy/GbcTingle/PunchGoron all migrated to native 3BPP sheets $AC/$FA/$FB!)
 WaywardNpc_VramState       = $7F57EA ; 0=idle, $80..$87=8-stage NMI DMA, $01=live ($5400-$57FF)
 WaywardNpc_LastArea        = $7F57EB ; cached $8A (OW) or $A0 low byte (UW)
 WaywardNpc_LastInd         = $7F57EC ; cached $00 (OW) or $80|($A1&1) (UW)
@@ -396,6 +397,7 @@ assert SeaZoraCast_PalHour < MmHms_VramState, "SeaZoraCast transient WRAM collid
 assert MmHms_PalSynced < Horse_AnimCacheValid, "MmHms transient WRAM collided with Horse_AnimCacheValid ($7F57C8)"
 assert MmHms_PalSynced < HylianGuard_VramState, "MmHms transient WRAM collided with HylianGuard_* ($7F57D8)"
 assert HylianGuard_CacheVal < WorkspaceNpc_Obj5PalTag, "HylianGuard transient WRAM collided with WorkspaceNpc_* ($7F57E0)"
+assert HylianGuard_PalC7+1 < WaywardNpc_VramState, "HylianGuard_PalC7 collided with WaywardNpc_VramState ($7F57EA)"
 assert WaywardNpc_VramPack < $7F57F2, "Wayward NPC transient WRAM collided with DekuBaba_* ($7F57F2)"
 DekuBaba_VramState         = $7F57F2 ; 0=idle, $80..$83=4-stage NMI DMA, $01=live
 DekuBaba_LastArea          = $7F57F3 ; cached $8A (OW) or $A0 low byte (UW)

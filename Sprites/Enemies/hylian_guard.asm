@@ -55,6 +55,7 @@ if not(defined("HYLIAN_GUARD_WRAM_DEFINED"))
   HylianGuard_PalHour    = $7F57DD ; synced TimeState.Hours for Indigo SP5
   HylianGuard_CacheFrame = $7F57DE ; cached ($1A ^ $0AA3) key for IsHylianSheet
   HylianGuard_CacheVal   = $7F57DF ; 0=invalid, $80=cached C=0, $81=cached C=1
+  HylianGuard_PalC7      = $7F57E4 ; word ($7F57E4-$7F57E5): expected tinted C7 at PALB_SPR5A+14/PAL_SPR5A+14
 endif
 
 pushpc
@@ -83,6 +84,13 @@ org $05BD81 ; @hook module=Sprites name=HylianGuard_Draw4BHook kind=jsl target=H
   JSL HylianGuard_Draw4B
   NOP
 assert pc() == $05BD86
+
+; $06E812 (Sprite_CheckTileProperty): PHX : TYX : LDA.l $1DF6CF, X : PLX (7B)
+assert read4($06E812) == $CFBFBBDA && read3($06E816) == $FA1DF6, "Vanilla Sprite_CheckTileProperty table lookup moved"
+org $06E812 ; @hook module=Sprites name=HylianGuard_WaterCollisionHook kind=jsl target=HylianGuard_CheckTileSolid expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=7
+  JSL HylianGuard_CheckTileSolid
+  NOP #3
+assert pc() == $06E819
 
 ; ------------------------------------------------------------------------------
 ; Bank $5E Resident Slice ($5EE000..$5EEFFF, 4,096 B budget)
@@ -233,11 +241,29 @@ endif
 HylianGuard_SyncIndigoPalette:
 {
   PHY
+  ; Never write CGRAM or latch PalSynced while a scroll/transition or palette filter
+  ; is active ($11 != 0 or $7EC005/$7EC007 != 0), otherwise ZSCustomOverworld transition
+  ; blending overflows Indigo into Aux1. Once settled, self-heal both buffers via PalC7.
+  LDA.b $11 : BNE .early_exit
+  LDA.l $7EC005 : ORA.l $7EC007 : BEQ .settled
+.early_exit
+  PLY
+  RTS
+.settled
   JSR HylianGuard_GetAreaKey
   CMP.l HylianGuard_PalSynced : BNE .do_sync
   TYA : CMP.l HylianGuard_PalInd : BNE .do_sync
-  LDA.b $1B : BNE .already_synced
-  LDA.l TimeState.Hours : CMP.l HylianGuard_PalHour : BEQ .already_synced
+  LDA.b $1B : BNE .check_sentinel
+  LDA.l TimeState.Hours : CMP.l HylianGuard_PalHour : BNE .do_sync
+
+.check_sentinel
+  REP #$20
+  LDA.l PALB_SPR5A+14 : CMP.l HylianGuard_PalC7 : BNE .resync_sep
+  LDA.l PAL_SPR5A+14  : CMP.l HylianGuard_PalC7 : BNE .resync_sep
+  SEP #$20
+  BRA .already_synced
+.resync_sep
+  SEP #$20
 
 .do_sync
   JSR HylianGuard_GetAreaKey
@@ -258,6 +284,7 @@ HylianGuard_SyncIndigoPalette:
   STA.l PAL_SPR5A+2, X
   INY #2
   CPY.w #14 : BNE .pal_loop
+  STA.l HylianGuard_PalC7
   SEP #$30
   PLX
   INC.b $15 ; NMICGRAM: request CGRAM DMA on next VBlank
@@ -867,6 +894,34 @@ endif
 
 .stage_vram
   dw $5400, $5440, $5480, $54C0, $5600, $5640, $5680, $56C0
+}
+
+; ------------------------------------------------------------------------------
+; Treat deep water TileType $08 and $4B as solid specifically for Hyrule Soldiers
+; / Hylian Guards ($41..$4B), without altering GeneralizedSpriteTileInteraction
+; globally (Land Octoroks $08 still enter deep water $08 to transform).
+; Entry: M=8, X=8, DBR=$06, X=sprite slot, Y=tile type ($0FA5).
+; Exit : M=8, X=8, A=tile interaction ($00 walkable, !=0 solid); X preserved.
+; ------------------------------------------------------------------------------
+HylianGuard_CheckTileSolid:
+{
+  PHX
+  TYX
+  LDA.l $1DF6CF, X
+  PLX               ; Note: PLX modifies N/Z flags! Must test A explicitly.
+  CMP.b #$00 : BNE .done
+  CPY.b #$08 : BEQ .check_guard
+  CPY.b #$4B : BNE .done
+.check_guard
+  LDA.w SprType, X
+  CMP.b #$41 : BCC .not_guard
+  CMP.b #$4C : BCS .not_guard
+    LDA.b #$01
+    RTL
+.not_guard
+  LDA.b #$00
+.done
+  RTL
 }
 
 ; 2,048 bytes = 16 x 16x16 blocks (Shared SP1 Helmets+Halberd + 3-Tier Bodies).
