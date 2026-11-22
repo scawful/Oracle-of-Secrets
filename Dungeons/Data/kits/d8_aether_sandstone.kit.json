@@ -1,0 +1,166 @@
+{
+ "kit": "d8_aether_sandstone",
+ "inventory_id": "D8SP",
+ "verdict": "routed",
+ "profile": "d8_aether_sandstone",
+ "stream_bank": "0x63",
+ "sync_style": "0x86",
+ "source_rom_sha256": "7338991eab87282ade989dbfa6eb64ed240fd41c2b175735c9fecb3a61061b58",
+ "origin_rom_sha256": "7338991eab87282ade989dbfa6eb64ed240fd41c2b175735c9fecb3a61061b58",
+ "base_rom_sha256": "7338991eab87282ade989dbfa6eb64ed240fd41c2b175735c9fecb3a61061b58",
+ "rooms": [
+  "090",
+  "091",
+  "092",
+  "093",
+  "094",
+  "095",
+  "096",
+  "0A0",
+  "0A6",
+  "0A7",
+  "0B0"
+ ],
+ "base_blockset": "0x0A",
+ "base_palette": "0x1C",
+ "private_row": null,
+ "sheets": [],
+ "oosg_remaps": [
+  {
+   "slot": 1,
+   "remap_from": "0x01",
+   "oosg_sheet": "0xEC",
+   "world": 3,
+   "source": "Data/graphics/sky_tower/sky_slot1_sandstone_EC.txt",
+   "decoded_sha256": "9ee544c33406d92728dc3522b5a7849b21efce74ee0f0dc39fbc3c083b39a705"
+  }
+ ],
+ "char_map": {},
+ "in_place": [],
+ "tile_types": {
+  "040": "0x01",
+  "041": "0x01",
+  "042": "0x01",
+  "043": "0x01",
+  "044": "0x01",
+  "045": "0x01",
+  "046": "0x04",
+  "047": "0x01",
+  "048": "0x01",
+  "049": "0x01",
+  "04A": "0x04",
+  "04B": "0x04",
+  "04C": "0x01",
+  "04D": "0x01",
+  "04E": "0x04",
+  "04F": "0x01",
+  "050": "0x04",
+  "051": "0x04",
+  "052": "0x01",
+  "053": "0x01",
+  "054": "0x01",
+  "055": "0x01",
+  "056": "0x01",
+  "057": "0x01",
+  "058": "0x01",
+  "059": "0x01",
+  "05A": "0x01",
+  "05B": "0x01",
+  "05C": "0x01",
+  "05D": "0x01",
+  "05E": "0x04",
+  "05F": "0x01",
+  "060": "0x01",
+  "061": "0x01",
+  "062": "0x04",
+  "063": "0x01",
+  "064": "0x01",
+  "065": "0x01",
+  "066": "0x01",
+  "067": "0x01",
+  "068": "0x01",
+  "069": "0x01",
+  "06A": "0x01",
+  "06B": "0x01",
+  "06C": "0x01",
+  "06D": "0x01",
+  "06E": "0x04",
+  "06F": "0x01",
+  "070": "0x01",
+  "071": "0x01",
+  "072": "0x04",
+  "073": "0x04",
+  "074": "0x04",
+  "075": "0x04",
+  "076": "0x04",
+  "077": "0x01"
+ },
+ "palette": null,
+ "expanded_palette": {
+  "copy_of": "0x04",
+  "copy_offset": "0x0168",
+  "splices": [
+   {
+    "first": 23,
+    "words": [
+     "$20C7",
+     "$210C",
+     "$21B4",
+     "$2E79",
+     "$473D",
+     "$63BF",
+     "$5DC7"
+    ]
+   },
+   {
+    "first": 45,
+    "words": [
+     "$0864",
+     "$0CEB",
+     "$1171",
+     "$1A17",
+     "$2ABB",
+     "$3F3E",
+     "$5BBF"
+    ]
+   },
+   {
+    "first": 53,
+    "words": [
+     "$0864",
+     "$0CEB",
+     "$1171",
+     "$1A17",
+     "$2ABB",
+     "$3F3E",
+     "$5BBF"
+    ]
+   },
+   {
+    "first": 75,
+    "words": [
+     "$7EAF",
+     "$7FD3",
+     "$7FF7"
+    ]
+   }
+  ]
+ },
+ "blocked": [],
+ "free_chars_left": 0,
+ "note": "D8 Aether Spire Palace-of-Winds Sandstone kit (OOSG World-3 $EC Slot-1, sync_style $86). Relocates 56 mc_sandstone glyphs into free Slot-1 cells $040..$077 (preserving $078..$07F, 100% of Slot-3 $E9 sky cracks/cliffs/floors, Slot-4 $EB clouds, and Slot-6 $ED pipes). Consumes 0 PRIVATE_ROWS, 0 PRIVATE_PALETTES, and 0 B Bank $2B; AbyssGbc_SyncStyle guarantees full 8-slot reload and palette restore across D8 <-> $8C/$9C/$CA boundaries.",
+ "classes": [
+  "001",
+  "002",
+  "061",
+  "062",
+  "100",
+  "101",
+  "102",
+  "103",
+  "104",
+  "105",
+  "106",
+  "107"
+ ]
+}

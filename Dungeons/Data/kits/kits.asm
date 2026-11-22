@@ -6,6 +6,7 @@
 ; d1_grotto_floor (N1) [routed]: Palette only: D1 grass floor (chars 0EE/0EF/0FE/0FF body, 0AC-0AF fringe, row 3) in the overworld main green $2669 with its dark shade $19C6. Walls, walkways and water keep palette $10.
 ; d6_goron_faceted (D6B) [routed]: D6 Goron Mines B1/B2 — MC Faceted Rock Walls, Stone Doors & S1 Sand
 ; d6_goron_timber (D6F1) [routed]: D6 Goron Mines F1 — MC Mine Timber Walls, Wood Doors & S1 Sand
+; d8_aether_sandstone (D8SP) [routed]: D8 Aether Spire Palace-of-Winds Sandstone kit (OOSG World-3 $EC Slot-1, sync_style $86). Relocates 56 mc_sandstone glyphs into free Slot-1 cells $040..$077 (preserving $078..$07F, 100% of Slot-3 $E9 sky cracks/cliffs/floors, Slot-4 $EB clouds, and Slot-6 $ED pipes). Consumes 0 PRIVATE_ROWS, 0 PRIVATE_PALETTES, and 0 B Bank $2B; AbyssGbc_SyncStyle guarantees full 8-slot reload and palette restore across D8 <-> $8C/$9C/$CA boundaries.
 ; dragon_ship_timber (N5) [in_base]: Dragon ship timber (b9296cc0) is identical to base 5d6b461b for these rooms: 0 edited selector classes, 0 slot-3 glyph changes, 0 palette words (extract-kit probe 2026-11-08). Nothing to route; the base already draws it.
 ; glacia_cave_art17 (N9) [partial]: Literal Minish Cap Temple of Droplets C1 kit (glacia_droplets_cave): 1:1 md04/ex24 full 4-tile trimless faceted rock walls with dynamic WallSel row-4 solid collision ($01), preserved lower-ledge jump rims ($28/$2A), seamless 45-deg rock diagonals (0 $0CAB cyan), 6-tile pale-marble doors & iron-slat shutters, and R1 frosted stone ceiling ($3C15).
 ;   blocked object 090: not a selector class: the candidate draws other words in rooms 09E 09F 0AE 0AF 0BE 0CD 0CF 0DC 0DD
@@ -278,7 +279,7 @@ WallSel_KitRemap_d6_goron_timber_slot3:  ; d6_goron_timber slot 3
   incbin "Dungeons/Data/kits/d6_goron_timber.slot3.lz2"
 WallSel_KitRemap_d6_goron_timber_slot5:  ; d6_goron_timber slot 5
   incbin "Dungeons/Data/kits/d6_goron_timber.slot5.lz2"
-; ---- kit-row sheet remaps (preserves global $DF-$FE & Bank $45 budget) ----
+; ---- kit-row & sync-style OOSG sheet remaps (preserves Bank $45/$63 budget) ----
 WallSel_RemapBg:
   LDA.l $7E001B : BNE .in_uw
   RTL
@@ -359,6 +360,14 @@ WallSel_RemapBg:
 .next_2_0
   RTL
 .next_row_2
+  PHX : JSL Oracle_WallSel_GetSyncStyle : PLX
+  CMP.b #$86 : BNE .oosg_next_0
+  CPX.w #$0001 : BNE .oosg_next_0
+  LDA.l GfxSheet_WindowLow+$6D  : STA.b $C8
+  LDA.l GfxSheet_WindowHigh+$6D : STA.b $C9
+  LDA.l GfxSheet_WindowBank+$6D : STA.b $CA
+  RTL
+.oosg_next_0
 .done
   RTL
 assert read2($1BEC59) == $04EC, "kit d6_goron_faceted expanded palette source $0E offset moved"
@@ -378,6 +387,23 @@ WallSel_ExpandedPal_d6_goron_faceted:
   dw read2($1BDCB0), read2($1BDCB2), read2($1BDCB4), read2($1BDCB6), read2($1BDCB8), read2($1BDCBA)
   dw read2($1BDCBC), read2($1BDCBE), read2($1BDCC0), read2($1BDCC2), read2($1BDCC4), $0C63
   dw $14A7, $1D0B, $254F, $29B3, $0843, $0843
+assert read2($1BEC4F) == $0168, "kit d8_aether_sandstone expanded palette source $04 offset moved"
+WallSel_ExpandedPal_d8_aether_sandstone:
+  dw read2($1BD89C), read2($1BD89E), read2($1BD8A0), read2($1BD8A2), read2($1BD8A4), read2($1BD8A6)
+  dw read2($1BD8A8), read2($1BD8AA), read2($1BD8AC), read2($1BD8AE), read2($1BD8B0), read2($1BD8B2)
+  dw read2($1BD8B4), read2($1BD8B6), read2($1BD8B8), read2($1BD8BA), read2($1BD8BC), read2($1BD8BE)
+  dw read2($1BD8C0), read2($1BD8C2), read2($1BD8C4), read2($1BD8C6), read2($1BD8C8), $20C7
+  dw $210C, $21B4, $2E79, $473D, $63BF, $5DC7
+  dw read2($1BD8D8), read2($1BD8DA), read2($1BD8DC), read2($1BD8DE), read2($1BD8E0), read2($1BD8E2)
+  dw read2($1BD8E4), read2($1BD8E6), read2($1BD8E8), read2($1BD8EA), read2($1BD8EC), read2($1BD8EE)
+  dw read2($1BD8F0), read2($1BD8F2), read2($1BD8F4), $0864, $0CEB, $1171
+  dw $1A17, $2ABB, $3F3E, $5BBF, read2($1BD904), $0864
+  dw $0CEB, $1171, $1A17, $2ABB, $3F3E, $5BBF
+  dw read2($1BD914), read2($1BD916), read2($1BD918), read2($1BD91A), read2($1BD91C), read2($1BD91E)
+  dw read2($1BD920), read2($1BD922), read2($1BD924), read2($1BD926), read2($1BD928), read2($1BD92A)
+  dw read2($1BD92C), read2($1BD92E), read2($1BD930), $7EAF, $7FD3, $7FF7
+  dw read2($1BD938), read2($1BD93A), read2($1BD93C), read2($1BD93E), read2($1BD940), read2($1BD942)
+  dw read2($1BD944), read2($1BD946), read2($1BD948), read2($1BD94A), read2($1BD94C), read2($1BD94E)
 assert read2($1BEC55) == $0384, "kit zora_dark_v10 expanded palette source $0A offset moved"
 WallSel_ExpandedPal_zora_dark_v10:
   dw read2($1BDAB8), read2($1BDABA), read2($1BDABC), read2($1BDABE), read2($1BDAC0), read2($1BDAC2)
@@ -415,7 +441,7 @@ WallSel_LoadExpandedPal:
   DEC.b $08 : BPL .ep_row_0
   SEP #$30 : PLY : RTL
 .ep_next_0
-  CMP.b #$85 : BNE .ep_next_1
+  CMP.b #$86 : BNE .ep_next_1
   PHY : REP #$30
   LDX.w #$0000
   LDA.l $7E0AA8 : CLC : ADC.w #$0042 : TAY
@@ -424,7 +450,7 @@ WallSel_LoadExpandedPal:
   PHY
   LDA.w #$000E : STA.b $06
 .ep_col_1
-  LDA.l WallSel_ExpandedPal_zora_dark_v10,X
+  LDA.l WallSel_ExpandedPal_d8_aether_sandstone,X
   PHX : TYX : STA.l $7EC300,X : PLX
   INX #2 : INY #2
   DEC.b $06 : BPL .ep_col_1
@@ -432,6 +458,23 @@ WallSel_LoadExpandedPal:
   DEC.b $08 : BPL .ep_row_1
   SEP #$30 : PLY : RTL
 .ep_next_1
+  CMP.b #$85 : BNE .ep_next_2
+  PHY : REP #$30
+  LDX.w #$0000
+  LDA.l $7E0AA8 : CLC : ADC.w #$0042 : TAY
+  LDA.w #$0005 : STA.b $08
+.ep_row_2
+  PHY
+  LDA.w #$000E : STA.b $06
+.ep_col_2
+  LDA.l WallSel_ExpandedPal_zora_dark_v10,X
+  PHX : TYX : STA.l $7EC300,X : PLX
+  INX #2 : INY #2
+  DEC.b $06 : BPL .ep_col_2
+  PLA : CLC : ADC.w #$0020 : TAY
+  DEC.b $08 : BPL .ep_row_2
+  SEP #$30 : PLY : RTL
+.ep_next_2
   RTL
 assert pc() <= $63C000, "bank $63 kit streams exceeded $638000-$63BFFF"
 assert $FD < !GfxSheet_Rows, "kit sheet $FD is past the sheet table"

@@ -94,7 +94,8 @@ CANONICAL_ASM_OWNED_SPANS: tuple[tuple[int, int, str, str], ...] = (
     (0x218000, 0x220000, "Core/Generated/menu_icons/menu_icon_overrides.asm", "Bank $43 menu icons"),
     (0x220000, 0x228000, "Dungeons/wall_profile_selector.asm", "Bank $44 docks/wall_profile_selector/sheet overflow"),
     (0x238000, 0x240000, "Core/Generated/source_sprite_sheets/sheet_overrides.asm", "Bank $47 source sprite sheets & D4 frames"),
-    (0x2E8000, 0x2F0000, "Core/gfx_sheet_table.asm", "Bank $5D OOSG v1 per-world window tables & dungeon BG sheets"),
+    (0x2E8000, 0x2EA000, "Core/Generated/dungeon_bg_sheets/bg_sheet_overrides.asm", "Bank $5D Dungeon BG sheets ($5D8000-$5D9FFF)"),
+    (0x2EFC00, 0x2EFD80, "Core/gfx_sheet_table.asm", "Bank $5D OOSG v1 per-world $DF-$FE window tables ($5DFC00-$5DFD7F)"),
     (0x310000, 0x318000, "Masks/all_masks.asm", "Bank $62 Shrine of Origins ($628000-$62BFFF) & ship_c3_somaria_chest ($62C000+)"),
     (0x318000, 0x320000, "Dungeons/Data/kits/kits.asm", "Bank $63 WallSel kit streams ($638000-$63BFFF) & wall_profiles.asm ($63C000-$63EFFF)"),
 )
@@ -112,8 +113,9 @@ ASM_SCAN_DIRS = (
     "Util",
 )
 ORG_HEX_RE = re.compile(r"^\s*org\s+\$([0-9A-Fa-f]{6})\b", re.IGNORECASE)
+HOOK_PROTECTED_SIZE_RE = re.compile(r"\bprotected_size=(\d+)\b")
 ASSERT_PC_END_RE = re.compile(
-    r"^\s*assert\s+pc\(\)\s*<=?\s*\$([0-9A-Fa-f]{6})\b",
+    r"^\s*assert\s+pc\(\)\s*(?:<=?|==)\s*\$([0-9A-Fa-f]{6})\b",
     re.IGNORECASE,
 )
 
@@ -295,6 +297,7 @@ def scan_static_asm_spans(root: Path = REPO_ROOT, *, min_bank: int = DEFAULT_MIN
         cur_org_pc: int | None = None
         cur_org_line = 0
         cur_org_bank = 0
+        cur_org_size: int | None = None
         for lineno, raw in enumerate(lines, 1):
             code = raw.split(";", 1)[0].strip()
             if not code:
@@ -302,10 +305,15 @@ def scan_static_asm_spans(root: Path = REPO_ROOT, *, min_bank: int = DEFAULT_MIN
             m_org = ORG_HEX_RE.match(code)
             if m_org:
                 if cur_org_pc is not None:
-                    # Close previous unbounded org in this file conservatively to at least 1 byte (or bank end if same bank)
+                    est_end = (
+                        cur_org_pc + cur_org_size
+                        if cur_org_size is not None and cur_org_size > 0
+                        else min((cur_org_bank + 1) * 0x8000, cur_org_pc + 0x100)
+                    )
+                    # Close previous unbounded org in this file conservatively to protected_size (or +0x100).
                     spans.append(AsmOwnedSpan(
                         start_pc=cur_org_pc,
-                        end_pc=min((cur_org_bank + 1) * 0x8000, cur_org_pc + 0x100),
+                        end_pc=est_end,
                         source=rel,
                         start_line=cur_org_line,
                         last_line=lineno - 1,
@@ -313,12 +321,15 @@ def scan_static_asm_spans(root: Path = REPO_ROOT, *, min_bank: int = DEFAULT_MIN
                         detail=f"org ${coo.pc_to_snes(cur_org_pc):06X}",
                     ))
                     cur_org_pc = None
+                    cur_org_size = None
                 addr = int(m_org.group(1), 16)
                 pc = snes_to_pc(addr)
                 if pc is not None and (pc >> 15) >= min_bank:
                     cur_org_pc = pc
                     cur_org_line = lineno
                     cur_org_bank = pc >> 15
+                    m_ps = HOOK_PROTECTED_SIZE_RE.search(raw)
+                    cur_org_size = int(m_ps.group(1)) if m_ps else None
                 continue
 
             m_end = ASSERT_PC_END_RE.match(code)
@@ -341,10 +352,16 @@ def scan_static_asm_spans(root: Path = REPO_ROOT, *, min_bank: int = DEFAULT_MIN
                         detail=f"org ${coo.pc_to_snes(cur_org_pc):06X}..assert ${end_addr:06X}",
                     ))
                     cur_org_pc = None
+                    cur_org_size = None
         if cur_org_pc is not None:
+            est_end = (
+                cur_org_pc + cur_org_size
+                if cur_org_size is not None and cur_org_size > 0
+                else min((cur_org_bank + 1) * 0x8000, cur_org_pc + 0x100)
+            )
             spans.append(AsmOwnedSpan(
                 start_pc=cur_org_pc,
-                end_pc=min((cur_org_bank + 1) * 0x8000, cur_org_pc + 0x100),
+                end_pc=est_end,
                 source=rel,
                 start_line=cur_org_line,
                 last_line=len(lines),

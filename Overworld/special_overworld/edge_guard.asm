@@ -176,25 +176,25 @@ SpecialOverworldEdgeGuard:
   ; ($84-$86), isolated Tail Woods ($80), walled North Reef ($92), reserved
   ; Fortress slot ($9B), outer borders, and unlinked seams are hard-blocked.
   .Permissions
-  ; Row 0 ($80-$87): Korok N ($81-$82), Garrison N ($83), Sky Tower ($87)
+  ; Row 0 ($80-$87): Korok N ($81-$82), Garrison N ($83), Sky Islands Upper ($84-$87)
   db !EG_NONE                             ; $80: Tail Woods/Swamp (triggers only)
   db !EG_R|!EG_D                          ; $81: Korok Cove NW <-> $82, $89
   db !EG_R|!EG_L|!EG_D                    ; $82: Korok Cove NE <-> $81, $8A, $83 (Garrison bridge)
   db !EG_L|!EG_D                          ; $83: Garrison Top <-> $82, $8B
-  db !EG_NONE                             ; $84: Sky Ice draft (unlinked)
-  db !EG_NONE                             ; $85: Sky void draft (unlinked)
-  db !EG_NONE                             ; $86: Sky legacy draft (unlinked)
-  db !EG_D                                ; $87: Sky Tower / D8 <-> $8F
+  db !EG_R                                ; $84: Wind Tribe Sacred Basin (Wide W <-> $85)
+  db !EG_L|!EG_R|!EG_D                    ; $85: Wind Tribe Temple (Wide E <-> $84, E <-> $86, S <-> $8D)
+  db !EG_L|!EG_D                          ; $86: Loomi Sky Village (W <-> $85, S <-> $8E)
+  db !EG_D                                ; $87: Aether Spire / D8 <-> $8F
 
-  ; Row 1 ($88-$8F): Korok S ($89-$8A), Garrison S ($8B), Sky chain ($8C-$8F)
+  ; Row 1 ($88-$8F): Korok S ($89-$8A), Garrison S ($8B), Sky Islands Lower ($8C-$8F)
   db !EG_NONE                             ; $88: Dark curtain indoor room
   db !EG_R|!EG_U                          ; $89: Korok Cove SW <-> $81, $8A
   db !EG_ALL                              ; $8A: Korok Cove SE <-> $82, $89, $8B (Garrison), $92 (North Reef channel)
   db !EG_L|!EG_U                          ; $8B: Garrison Bottom <-> $8A, $83 ($8C/$93 blocked)
-  db !EG_R                                ; $8C: Sky West Landing <-> $8D ($94 overlay blocked)
-  db !EG_R|!EG_L                          ; $8D: Sky Bridge W <-> $8C, $8E ($95 overlay blocked)
-  db !EG_R|!EG_L                          ; $8E: Sky Bridge E <-> $8D, $8F ($96 overlay blocked)
-  db !EG_L|!EG_U                          ; $8F: Sky East <-> $8E, $87 ($97 overlay blocked)
+  db !EG_R                                ; $8C: Sky Soaring Sanctuary <-> $8D ($94 overlay blocked)
+  db !EG_R|!EG_L|!EG_U                    ; $8D: Sky West Hub <-> $8C, $8E, $85 ($95 overlay blocked)
+  db !EG_R|!EG_L|!EG_U                    ; $8E: Sky Crossroads Hub <-> $8D, $8F, $86 ($96 overlay blocked)
+  db !EG_L|!EG_U                          ; $8F: Sky Spire Approach <-> $8E, $87 ($97 overlay blocked)
 
   ; Row 2 ($90-$97): Sea Zora N ($90), Wisdom ($91), Reef ($92), Overlays ($93-$97)
   db !EG_D                                ; $90: Sea Zora N <-> $98 ($88/$91/col 0 W blocked)

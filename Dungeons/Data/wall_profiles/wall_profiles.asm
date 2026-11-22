@@ -11,6 +11,7 @@
 ; profile 8 d6_goron_timber: 36 classes, source ROM bd071cef, base bd071cef, kit d6_goron_timber
 ; profile 9 d6_goron_faceted: 36 classes, source ROM bd071cef, base bd071cef, kit d6_goron_faceted
 ; profile 10 d4_zora_dark: 24 classes, source ROM 9ec76573, base 0812365e, kit zora_dark_v10
+; profile 11 d8_aether_sandstone: 12 classes, source ROM 7338991e, base 7338991e, kit d8_aether_sandstone
 ; group d1 -> d1_grotto_floor: 009 00A 00B 019 01A 01B 02A 02B 031 03A 03B 04A 04B 05A 05B 06A
 ; group d1_shrine23_extra -> d1_grotto_floor: 007 017 032 033 043 053 063
 ; group glacia_estate -> glacia_frozen_timber: 0DB 0CB 0BB 0BC 0BD 0AD 0AC 0CC
@@ -29,8 +30,9 @@
 ; group d6_goron_f1 -> d6_goron_timber: 077 078 079 087 088 089 097 098 099
 ; group d6_goron_lower -> d6_goron_faceted: 069 0A8 0A9 0B8 0B9 0C8 0D7 0D8 0D9 0DA
 ; group d4_zora -> d4_zora_dark: 006 016 018 025 026 027 028 034 035 036 037 038 044 045 046 10B
+; group d8_aether_spire -> d8_aether_sandstone: 090 091 092 093 094 095 096 0A0 0A6 0A7 0B0
 !WALLSEL_CLASS_COUNT = 42
-!WALLSEL_PROFILE_COUNT = 10
+!WALLSEL_PROFILE_COUNT = 11
 
 ; class index per subtype-1 object ($FF = vanilla). Indexed by obj.
 WallSel_Sub1Class:
@@ -66,9 +68,9 @@ WallSel_RoomProfile:
   db $00, $00, $00, $01, $00, $00, $00, $00, $00, $09, $01, $04, $04, $04, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $08, $08, $08, $00, $04, $04, $04, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $08, $08, $08, $00, $04, $00, $04, $00, $00
-  db $00, $00, $00, $00, $00, $00, $00, $08, $08, $08, $00, $04, $00, $04, $03, $03
-  db $00, $00, $00, $00, $00, $00, $00, $00, $09, $09, $00, $00, $02, $02, $03, $03
-  db $00, $00, $00, $00, $00, $00, $00, $00, $09, $09, $00, $02, $02, $02, $03, $03
+  db $0B, $0B, $0B, $0B, $0B, $0B, $0B, $08, $08, $08, $00, $04, $00, $04, $03, $03
+  db $0B, $00, $00, $00, $00, $00, $0B, $0B, $09, $09, $00, $00, $02, $02, $03, $03
+  db $0B, $00, $00, $00, $00, $00, $00, $00, $09, $09, $00, $02, $02, $02, $03, $03
   db $00, $00, $00, $00, $00, $00, $00, $00, $09, $06, $00, $02, $02, $03, $03, $03
   db $04, $04, $04, $00, $00, $00, $00, $09, $09, $09, $09, $02, $03, $03, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
@@ -90,7 +92,7 @@ WallSel_AbyssOnlyRooms:
   dw $0124 : db $04
   dw $FFFF
 WallSel_ProfileBase:  ; (profile-1)*CLASS_COUNT*2
-  dw $0000, $0054, $00A8, $00FC, $0150, $01A4, $01F8, $024C, $02A0, $02F4
+  dw $0000, $0054, $00A8, $00FC, $0150, $01A4, $01F8, $024C, $02A0, $02F4, $0348
 WallSel_SlotSrc:  ; byte offset of LAST word in WallSel_Data, $FFFF = vanilla
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
@@ -134,6 +136,11 @@ WallSel_SlotSrc:  ; byte offset of LAST word in WallSel_Data, $FFFF = vanilla
   dw $FFFF, $FFFF, $16A6, $16C6, $16E6, $1706, $FFFF, $FFFF, $FFFF, $FFFF
   dw $1726, $1746, $1766, $1786, $17A6, $17C6, $17E6, $1806, $FFFF, $FFFF
   dw $FFFF, $FFFF, $1810, $181A, $1824, $182E, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $183E, $184E, $185E, $186E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $188E, $18AE, $18CE, $18EE, $190E, $192E
+  dw $194E, $196E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF
 WallSel_SlotLen:  ; span bytes - 2
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
@@ -177,11 +184,16 @@ WallSel_SlotLen:  ; span bytes - 2
   dw $FFFF, $FFFF, $001E, $001E, $001E, $001E, $FFFF, $FFFF, $FFFF, $FFFF
   dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $FFFF, $FFFF
   dw $FFFF, $FFFF, $0008, $0008, $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $000E, $000E, $000E, $000E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $001E, $001E, $001E, $001E, $001E, $001E
+  dw $001E, $001E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF
 
 ; Place WallSel_Data in Bank $63 ($63C000-$63E7FF) so $44E000-$44FFFF keeps headroom and Bank $55 stays free for Yaze PageTile16 spill.
 pushpc
 org $63C000
-WallSel_Data:  ; 3096 words
+WallSel_Data:  ; 3256 words
   dw $54D2, $14D3, $D4D4, $10AD, $54D2, $14D5, $54D6, $90AD
   dw $50AD, $94D4, $54D3, $14D2, $D0AD, $14D6, $54D5, $14D2
   dw $D4C1, $14CB, $D4C7, $10AC, $94C1, $14C8, $94CA, $50AC
@@ -569,6 +581,26 @@ WallSel_Data:  ; 3096 words
   dw $D0AC, $D0A3, $D097, $D095, $08C1, $08C8, $08D4, $08D5
   dw $0CAB, $8CAB, $88D5, $88D4, $88C8, $88C1, $48C1, $48C8
   dw $48D4, $48D5, $4CAB, $CCAB, $C8D5, $C8D4, $C8C8, $C8C1
+  dw $1444, $1445, $1446, $1447, $144C, $144D, $144E, $144F
+  dw $5447, $5446, $5445, $5444, $544F, $544E, $544D, $544C
+  dw $1440, $1448, $1450, $1454, $1441, $1449, $1451, $1455
+  dw $1442, $144A, $1452, $1456, $1443, $144B, $1453, $1457
+  dw $1458, $1468, $1470, $145C, $1459, $1469, $1471, $145D
+  dw $145A, $146A, $1472, $145E, $145B, $146B, $1473, $145F
+  dw $945C, $9470, $9468, $9458, $945D, $9471, $9469, $9459
+  dw $945E, $9472, $946A, $945A, $945F, $9473, $946B, $945B
+  dw $545B, $546B, $5473, $545F, $545A, $546A, $5472, $545E
+  dw $5459, $5469, $5471, $545D, $5458, $5468, $5470, $545C
+  dw $D45F, $D473, $D46B, $D45B, $D45E, $D472, $D46A, $D45A
+  dw $D45D, $D471, $D469, $D459, $D45C, $D470, $D468, $D458
+  dw $1460, $146C, $1474, $1464, $1461, $146D, $1475, $1465
+  dw $1462, $146E, $1476, $1466, $1463, $146F, $1477, $1467
+  dw $9464, $9474, $946C, $9460, $9465, $9475, $946D, $9461
+  dw $9466, $9476, $946E, $9462, $9467, $9477, $946F, $9463
+  dw $5463, $546F, $5477, $5467, $5462, $546E, $5476, $5466
+  dw $5461, $546D, $5475, $5465, $5460, $546C, $5474, $5464
+  dw $D467, $D477, $D46F, $D463, $D466, $D476, $D46E, $D462
+  dw $D465, $D475, $D46D, $D461, $D464, $D474, $D46C, $D460
 WallSel_Data_End:
 assert pc() <= $63E800, "WallSel_Data exceeded $63C000-$63E7FF"
 pullpc
@@ -578,6 +610,7 @@ pullpc
 ; kit d1_grotto_floor [routed] profile d1_grotto_floor: palette $22
 ; kit d6_goron_faceted [routed] profile d6_goron_faceted: row $1A (kit 3)
 ; kit d6_goron_timber [routed] profile d6_goron_timber: row $19 (kit 2), palette $1A
+; kit d8_aether_sandstone [routed] profile d8_aether_sandstone: no route
 ; kit dragon_ship_timber [in_base] profile -: no route
 ; kit glacia_cave_art17 [partial] profile glacia_cave_art17: row $18 (kit 1), palette $24
 ; kit glacia_estate_timber [routed] profile glacia_frozen_timber: row $17 (kit 0), palette $26
@@ -586,9 +619,9 @@ pullpc
 !WALLSEL_KIT_ROW0 = $17
 !WALLSEL_KIT_COUNT = 5
 WallSel_ProfileBlockset:  ; private row per profile-1, $FF = keep the header blockset
-  db $FF, $17, $18, $FF, $FF, $FF, $FF, $19, $1A, $1B
+  db $FF, $17, $18, $FF, $FF, $FF, $FF, $19, $1A, $1B, $FF
 WallSel_ProfilePalette:  ; BG palette id*2 for $0AB6 per profile-1, $FF = keep
-  db $22, $26, $24, $FF, $FF, $FF, $FF, $1A, $FF, $FF
+  db $22, $26, $24, $FF, $FF, $FF, $FF, $1A, $FF, $FF, $FF
 WallSel_KitBase:  ; base blockset per kit (row-!WALLSEL_KIT_ROW0)
   db $0B, $0B, $04, $04, $01
 WallSel_KitHighPalette:  ; 64 bytes per kit; slot-6 tile index, 0=low/1=high
@@ -615,7 +648,7 @@ WallSel_KitHighPalette:  ; 64 bytes per kit; slot-6 tile index, 0=low/1=high
 WallSel_RenderMetadata:  ; compiled read-only view of the SAME selector tables
   db "WSR1"
   dw $0140
-  db 42, 10, $17, 5
+  db 42, 11, $17, 5
   dl WallSel_RoomProfile
   dl WallSel_Sub1Class
   dl WallSel_Sub2Class
@@ -637,6 +670,7 @@ WallSel_RestoreExtra:
   LDA.l read3($0E97F6)-$C0+$042 : STA.l $7EFE00+$042
   LDA.l read3($0E97F6)-$C0+$043 : STA.l $7EFE00+$043
   LDA.l read3($0E97F6)-$C0+$044 : STA.l $7EFE00+$044
+  LDA.l read3($0E97F6)-$C0+$045 : STA.l $7EFE00+$045
   LDA.l read3($0E97F6)-$C0+$046 : STA.l $7EFE00+$046
   LDA.l read3($0E97F6)-$C0+$047 : STA.l $7EFE00+$047
   LDA.l read3($0E97F6)-$C0+$048 : STA.l $7EFE00+$048
@@ -652,9 +686,12 @@ WallSel_RestoreExtra:
   LDA.l read3($0E97F6)-$C0+$052 : STA.l $7EFE00+$052
   LDA.l read3($0E97F6)-$C0+$053 : STA.l $7EFE00+$053
   LDA.l read3($0E97F6)-$C0+$054 : STA.l $7EFE00+$054
+  LDA.l read3($0E97F6)-$C0+$055 : STA.l $7EFE00+$055
   LDA.l read3($0E97F6)-$C0+$056 : STA.l $7EFE00+$056
   LDA.l read3($0E97F6)-$C0+$057 : STA.l $7EFE00+$057
   LDA.l read3($0E97F6)-$C0+$058 : STA.l $7EFE00+$058
+  LDA.l read3($0E97F6)-$C0+$059 : STA.l $7EFE00+$059
+  LDA.l read3($0E97F6)-$C0+$05A : STA.l $7EFE00+$05A
   LDA.l read3($0E97F6)-$C0+$05B : STA.l $7EFE00+$05B
   LDA.l read3($0E97F6)-$C0+$05C : STA.l $7EFE00+$05C
   LDA.l read3($0E97F6)-$C0+$05D : STA.l $7EFE00+$05D
@@ -662,15 +699,28 @@ WallSel_RestoreExtra:
   LDA.l read3($0E97F6)-$C0+$05F : STA.l $7EFE00+$05F
   LDA.l read3($0E97F6)-$C0+$060 : STA.l $7EFE00+$060
   LDA.l read3($0E97F6)-$C0+$061 : STA.l $7EFE00+$061
+  LDA.l read3($0E97F6)-$C0+$062 : STA.l $7EFE00+$062
+  LDA.l read3($0E97F6)-$C0+$063 : STA.l $7EFE00+$063
   LDA.l read3($0E97F6)-$C0+$064 : STA.l $7EFE00+$064
+  LDA.l read3($0E97F6)-$C0+$065 : STA.l $7EFE00+$065
   LDA.l read3($0E97F6)-$C0+$066 : STA.l $7EFE00+$066
+  LDA.l read3($0E97F6)-$C0+$067 : STA.l $7EFE00+$067
   LDA.l read3($0E97F6)-$C0+$068 : STA.l $7EFE00+$068
   LDA.l read3($0E97F6)-$C0+$069 : STA.l $7EFE00+$069
+  LDA.l read3($0E97F6)-$C0+$06A : STA.l $7EFE00+$06A
+  LDA.l read3($0E97F6)-$C0+$06B : STA.l $7EFE00+$06B
+  LDA.l read3($0E97F6)-$C0+$06C : STA.l $7EFE00+$06C
   LDA.l read3($0E97F6)-$C0+$06D : STA.l $7EFE00+$06D
   LDA.l read3($0E97F6)-$C0+$06E : STA.l $7EFE00+$06E
   LDA.l read3($0E97F6)-$C0+$06F : STA.l $7EFE00+$06F
   LDA.l read3($0E97F6)-$C0+$070 : STA.l $7EFE00+$070
   LDA.l read3($0E97F6)-$C0+$071 : STA.l $7EFE00+$071
+  LDA.l read3($0E97F6)-$C0+$072 : STA.l $7EFE00+$072
+  LDA.l read3($0E97F6)-$C0+$073 : STA.l $7EFE00+$073
+  LDA.l read3($0E97F6)-$C0+$074 : STA.l $7EFE00+$074
+  LDA.l read3($0E97F6)-$C0+$075 : STA.l $7EFE00+$075
+  LDA.l read3($0E97F6)-$C0+$076 : STA.l $7EFE00+$076
+  LDA.l read3($0E97F6)-$C0+$077 : STA.l $7EFE00+$077
   LDA.l read3($0E97F6)-$C0+$07D : STA.l $7EFE00+$07D
   LDA.l read3($0E97F6)-$C0+$07E : STA.l $7EFE00+$07E
   LDA.l read3($0E97F6)-$C0+$07F : STA.l $7EFE00+$07F
@@ -955,6 +1005,71 @@ WallSel_KitPatch4:  ; zora_dark_v10: 6 chars
   RTS
 WallSel_KitPatchPtr:
   dw WallSel_KitPatch0, WallSel_KitPatch1, WallSel_KitPatch2, WallSel_KitPatch3, WallSel_KitPatch4
+; Sync-style tile types (for kits with private_row=null, e.g. OOSG World-3 kits). M=8 X=8.
+WallSel_SyncStyleTileAttr:
+  JSL WallSel_GetSyncStyle
+  CMP.b #$86 : BEQ + : BRL .sync_tt_next_0 : +
+  LDA.b #$01
+  STA.l $7EFE00+$040
+  STA.l $7EFE00+$041
+  STA.l $7EFE00+$042
+  STA.l $7EFE00+$043
+  STA.l $7EFE00+$044
+  STA.l $7EFE00+$045
+  STA.l $7EFE00+$047
+  STA.l $7EFE00+$048
+  STA.l $7EFE00+$049
+  STA.l $7EFE00+$04C
+  STA.l $7EFE00+$04D
+  STA.l $7EFE00+$04F
+  STA.l $7EFE00+$052
+  STA.l $7EFE00+$053
+  STA.l $7EFE00+$054
+  STA.l $7EFE00+$055
+  STA.l $7EFE00+$056
+  STA.l $7EFE00+$057
+  STA.l $7EFE00+$058
+  STA.l $7EFE00+$059
+  STA.l $7EFE00+$05A
+  STA.l $7EFE00+$05B
+  STA.l $7EFE00+$05C
+  STA.l $7EFE00+$05D
+  STA.l $7EFE00+$05F
+  STA.l $7EFE00+$060
+  STA.l $7EFE00+$061
+  STA.l $7EFE00+$063
+  STA.l $7EFE00+$064
+  STA.l $7EFE00+$065
+  STA.l $7EFE00+$066
+  STA.l $7EFE00+$067
+  STA.l $7EFE00+$068
+  STA.l $7EFE00+$069
+  STA.l $7EFE00+$06A
+  STA.l $7EFE00+$06B
+  STA.l $7EFE00+$06C
+  STA.l $7EFE00+$06D
+  STA.l $7EFE00+$06F
+  STA.l $7EFE00+$070
+  STA.l $7EFE00+$071
+  STA.l $7EFE00+$077
+  LDA.b #$04
+  STA.l $7EFE00+$046
+  STA.l $7EFE00+$04A
+  STA.l $7EFE00+$04B
+  STA.l $7EFE00+$04E
+  STA.l $7EFE00+$050
+  STA.l $7EFE00+$051
+  STA.l $7EFE00+$05E
+  STA.l $7EFE00+$062
+  STA.l $7EFE00+$06E
+  STA.l $7EFE00+$072
+  STA.l $7EFE00+$073
+  STA.l $7EFE00+$074
+  STA.l $7EFE00+$075
+  STA.l $7EFE00+$076
+  RTS
+.sync_tt_next_0
+  RTS
 
 pushpc
 org $63E800
@@ -969,9 +1084,9 @@ WallSel_RoomSyncStyle:
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $84, $00, $00, $00, $00, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $83, $83, $83, $00, $00, $00, $00, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $83, $83, $83, $00, $00, $00, $00, $00, $00
-  db $00, $00, $00, $00, $00, $00, $00, $83, $83, $83, $00, $00, $00, $00, $00, $00
-  db $00, $00, $00, $00, $00, $00, $00, $00, $84, $84, $00, $00, $00, $00, $00, $00
-  db $00, $00, $00, $00, $00, $00, $00, $00, $84, $84, $00, $00, $00, $00, $00, $00
+  db $86, $86, $86, $86, $86, $86, $86, $83, $83, $83, $00, $00, $00, $00, $00, $00
+  db $86, $00, $00, $00, $00, $00, $86, $86, $84, $84, $00, $00, $00, $00, $00, $00
+  db $86, $00, $00, $00, $00, $00, $00, $00, $84, $84, $00, $00, $00, $00, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $84, $00, $00, $00, $00, $00, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $84, $84, $84, $84, $00, $00, $00, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00

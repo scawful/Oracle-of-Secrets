@@ -243,6 +243,15 @@ class RomPackOverlapTest(unittest.TestCase):
         rc = crpo.main(["--root", str(REPO_ROOT), "--list-owned-banks", "--json"])
         self.assertEqual(rc, 0)
 
+    def test_bank_5d_partition_allows_reloc_and_b68_sheets_while_guarding_asm(self) -> None:
+        # ASM owns $5D:8000-$5D:9FFF (dungeon_bg_sheets) and $5D:FC00-$5D:FD7F (OOSG tables).
+        self.assertEqual(crpo.main(["--root", str(REPO_ROOT), "--check-snes", "$5D8000..$5DA000"]), 1)
+        self.assertEqual(crpo.main(["--root", str(REPO_ROOT), "--check-snes", "$5DFC00..$5DFD80"]), 1)
+        # Yaze relocation ($5DA000-$5DC000, $5DE000-$5DFC00) and b68.1 base Graveyard slot ($5DC000-$5DE000) are ASM-free.
+        self.assertEqual(crpo.main(["--root", str(REPO_ROOT), "--check-snes", "$5DA000..$5DC000"]), 0)
+        self.assertEqual(crpo.main(["--root", str(REPO_ROOT), "--check-snes", "$5DE000..$5DFC00"]), 0)
+        self.assertEqual(crpo.main(["--root", str(REPO_ROOT), "--check-snes", "$DDC000..$DDDFFF"]), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

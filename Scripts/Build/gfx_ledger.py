@@ -721,11 +721,59 @@ def load_claims(extra: Path | None) -> list[dict]:
     return claims
 
 
+def check_relocation_partition(
+    repo_root: Path = REPO_ROOT,
+    allocation_regions: list[dict] | None = None,
+) -> list[str]:
+    """Verify Yaze graphics relocation regions never overlap ASM sheet banks or OOSG tables."""
+    gen_dir = repo_root / "Scripts" / "Generate"
+    if allocation_regions is None:
+        manifest_script = gen_dir / "generate_hack_manifest.py"
+        if not manifest_script.is_file():
+            return []
+        if str(gen_dir) not in sys.path:
+            sys.path.insert(0, str(gen_dir))
+        import generate_hack_manifest as ghm  # noqa: E402
+        allocation_regions = [dict(r) for r in ghm.YAZE_GFX_RELOCATION_BANK5D_REGIONS]
+
+    def _snes_to_pc(snes: int) -> int:
+        return ((snes >> 16) & 0x7F) * 0x8000 + (snes & 0x7FFF)
+
+    asm_sheet_spans = [
+        ("Core/gfx_sheet_table.asm tables ($23FC00-$23FFFF)", 0x11FC00, 0x120000),
+        ("sheet_overrides.py legacy ($40D000-$40FFFF)", 0x205000, 0x208000),
+        ("sheet_overrides.py overflow ($448000-$44DFFF)", 0x220000, 0x226000),
+        ("wall_profile_selector.asm ($44E000-$44FFFF)", 0x226000, 0x228000),
+        ("kits.asm Bank $45 ($458000-$45EFFF)", 0x228000, 0x22F000),
+        ("sheet_overrides.py globals ($478000-$47FFFF)", 0x238000, 0x240000),
+        ("dungeon_bg_overrides.py ($5D8000-$5D9FFF)", 0x2E8000, 0x2EA000),
+        ("b68.1 base ROM Graveyard/Church/Bean sheets ($5DC000-$5DDFFF)", 0x2EC000, 0x2EE000),
+        ("OOSG v1 window tables ($5DFC00-$5DFD7F)", 0x2EFC00, 0x2EFD80),
+        ("Bank $62 Shrine/ShipC3 ($628000-$62FFFF)", 0x310000, 0x318000),
+    ]
+    problems: list[str] = []
+    for idx, reg in enumerate(allocation_regions):
+        a_start = _snes_to_pc(int(str(reg["start"]), 0))
+        a_end = _snes_to_pc(int(str(reg["end"]), 0))
+        if a_start >= a_end:
+            problems.append(f"relocation region[{idx}] is empty or reversed: {reg}")
+            continue
+        for owner_label, f_start, f_end in asm_sheet_spans:
+            if a_start < f_end and f_start < a_end:
+                problems.append(
+                    f"relocation region[{idx}] ({reg['start']}-{reg['end']}, "
+                    f"PC 0x{a_start:06X}-0x{a_end:06X}) overlaps {owner_label} "
+                    f"(PC 0x{f_start:06X}-0x{f_end:06X})"
+                )
+    return problems
+
+
 def check_banks(claims: list[dict], ref: str | None) -> list[str]:
     problems = overlap_conflicts(claims) + source_conflicts(claims, scan_orgs(ref))
     if ref is None:
         _, win_problems = scan_window_claims(REPO_ROOT)
         problems.extend(win_problems)
+        problems.extend(check_relocation_partition(REPO_ROOT))
     return problems
 
 

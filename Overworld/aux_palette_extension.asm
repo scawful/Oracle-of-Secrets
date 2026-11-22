@@ -30,10 +30,43 @@ assert pc() == $1BEF11
 ; Data is initialized once in a private authoring input, not by this include.
 assert read1($45FE3F, $100) != $100, "Aux ABI 1 requires the complete authoring table"
 
+; D8 Aether Spire ($87) Dual-State Aeranima Tower Bank $45 Aux slots:
+;   Unbeaten D8 (Crystals & !Crystal_D8_Sky == 0): Aux1=$27, Aux2=$28 (Twilight Purple)
+;   Beaten   D8 (Crystals & !Crystal_D8_Sky != 0): Aux1=$29, Aux2=$2A (Royal Gold & Azure)
+; Guarded by a non-zero probe of the target Bank $45 42-byte record so un-staged
+; base ROMs (where $27..$2A are still $00) fall through cleanly to $0AB4/$0AB5.
+!SKY87_AUX1_UNBEATEN      = $0027
+!SKY87_AUX2_UNBEATEN      = $0028
+!SKY87_AUX1_BEATEN        = $0029
+!SKY87_AUX2_BEATEN        = $002A
+!SKY87_AUX1_UNBEATEN_ADDR = $45F900+((!SKY87_AUX1_UNBEATEN-$0014)*42)
+!SKY87_AUX2_UNBEATEN_ADDR = $45F900+((!SKY87_AUX2_UNBEATEN-$0014)*42)
+!SKY87_AUX1_BEATEN_ADDR   = $45F900+((!SKY87_AUX1_BEATEN-$0014)*42)
+!SKY87_AUX2_BEATEN_ADDR   = $45F900+((!SKY87_AUX2_BEATEN-$0014)*42)
+
 org $45F000
 AuxPaletteBG1:
 {
   REP #$21
+  LDA.l $7E001B : AND.w #$00FF : BNE .normal
+  LDA.l $7E008A : AND.w #$00FF : CMP.w #$0087 : BNE .normal
+  LDA.l Crystals : AND.w #!Crystal_D8_Sky : BNE .sky87_beaten
+    LDA.l !SKY87_AUX1_UNBEATEN_ADDR
+    ORA.l !SKY87_AUX1_UNBEATEN_ADDR+12
+    ORA.l !SKY87_AUX1_UNBEATEN_ADDR+28
+    ORA.l !SKY87_AUX1_UNBEATEN_ADDR+40
+    BEQ .normal
+    LDA.w #!SKY87_AUX1_UNBEATEN
+    BRA .extension
+  .sky87_beaten
+    LDA.l !SKY87_AUX1_BEATEN_ADDR
+    ORA.l !SKY87_AUX1_BEATEN_ADDR+12
+    ORA.l !SKY87_AUX1_BEATEN_ADDR+28
+    ORA.l !SKY87_AUX1_BEATEN_ADDR+40
+    BEQ .normal
+    LDA.w #!SKY87_AUX1_BEATEN
+    BRA .extension
+  .normal
   LDA.w $0AB4 : AND.w #$00FF
   CMP.w #$0014 : BCS .extension
   JML $1BEEED
@@ -46,6 +79,25 @@ AuxPaletteBG1:
 AuxPaletteBG2:
 {
   REP #$21
+  LDA.l $7E001B : AND.w #$00FF : BNE .normal
+  LDA.l $7E008A : AND.w #$00FF : CMP.w #$0087 : BNE .normal
+  LDA.l Crystals : AND.w #!Crystal_D8_Sky : BNE .sky87_beaten
+    LDA.l !SKY87_AUX2_UNBEATEN_ADDR
+    ORA.l !SKY87_AUX2_UNBEATEN_ADDR+12
+    ORA.l !SKY87_AUX2_UNBEATEN_ADDR+28
+    ORA.l !SKY87_AUX2_UNBEATEN_ADDR+40
+    BEQ .normal
+    LDA.w #!SKY87_AUX2_UNBEATEN
+    BRA .extension
+  .sky87_beaten
+    LDA.l !SKY87_AUX2_BEATEN_ADDR
+    ORA.l !SKY87_AUX2_BEATEN_ADDR+12
+    ORA.l !SKY87_AUX2_BEATEN_ADDR+28
+    ORA.l !SKY87_AUX2_BEATEN_ADDR+40
+    BEQ .normal
+    LDA.w #!SKY87_AUX2_BEATEN
+    BRA .extension
+  .normal
   LDA.w $0AB5 : AND.w #$00FF
   CMP.w #$0014 : BCS .extension
   JML $1BEF11

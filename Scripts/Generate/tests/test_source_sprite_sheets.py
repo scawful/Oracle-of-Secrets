@@ -393,6 +393,7 @@ class SourceSheets(unittest.TestCase):
         self.assertEqual(ovf_items[-1]['snes'], sheets.GLOBAL_OVERFLOW_START)
         include = sheets.asm_text(ovf_items)
         self.assertIn('org $448000', include)
+        self.assertIn('assert pc() <= $44E000', include)
         self.assertIn('db $C4', include)
         self.reservation_root(); sheets.validate_reservation(self.root, self.rom)
         # Wall profile selector owning $44E000..$44FFFF is permitted cleanly.
@@ -443,8 +444,31 @@ class SourceSheets(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'invalid new global sheet keys'):
             sheets.build(self.spec_path, self.base)
         # Same global sheet ID across disjoint worlds is permitted; overlap in a world fails.
-        self.spec['sheets'] = [dict(new, worlds=[0]), dict(new, worlds=[2])]; self.write_spec()
-        sheets.build(self.spec_path, self.base)
+        grid_a = [[1] * 128 for _ in range(32)]
+        grid_b = [[2] * 128 for _ in range(32)]
+        raw_a = codec.grid_to_sheet(grid_a)
+        raw_b = codec.grid_to_sheet(grid_b)
+        (self.root / 'sheet_a.txt').write_text(codec.grid_to_text(grid_a))
+        (self.root / 'sheet_b.txt').write_text(codec.grid_to_text(grid_b))
+        self.spec['sheets'] = [
+            dict(global_sheet='0xF7', worlds=[1], source='sheet_a.txt',
+                 decoded_sha256=hashlib.sha256(raw_a).hexdigest(), why='DW windmill'),
+            dict(global_sheet='0xF7', worlds=[2, 3], source='sheet_b.txt',
+                 decoded_sha256=hashlib.sha256(raw_b).hexdigest(), why='Sky Loomi NPC'),
+        ]
+        self.write_spec()
+        _, disjoint_items = sheets.build(self.spec_path, self.base)
+        disjoint_files = sheets.generated_files(disjoint_items)
+        self.assertIn(Path('sheets/gF7_w1.bin'), disjoint_files)
+        self.assertIn(Path('sheets/gF7_w23.bin'), disjoint_files)
+        self.assertEqual(lz2.decompress(disjoint_files[Path('sheets/gF7_w1.bin')], max_output=0x600)[0], raw_a)
+        self.assertEqual(lz2.decompress(disjoint_files[Path('sheets/gF7_w23.bin')], max_output=0x600)[0], raw_b)
+        disjoint_asm = disjoint_files[Path('sheet_overrides.asm')].decode()
+        self.assertIn('SourceGlobalSheet_F7_w1: incbin "sheets/gF7_w1.bin"', disjoint_asm)
+        self.assertIn('SourceGlobalSheet_F7_w23: incbin "sheets/gF7_w23.bin"', disjoint_asm)
+        for w in (1, 2, 3):
+            idx = w * sheets.WINDOW_COUNT + (0xF7 - sheets.WINDOW_BASE)
+            self.assertIn(f'org ${sheets.WINDOW_BANK+idx:06X}', disjoint_asm)
         self.spec['sheets'] = [dict(new, worlds=[0, 2]), dict(new, worlds=[2])]; self.write_spec()
         with self.assertRaisesRegex(ValueError, 'duplicate'):
             sheets.build(self.spec_path, self.base)

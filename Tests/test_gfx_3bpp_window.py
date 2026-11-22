@@ -34,6 +34,7 @@ for p in (TESTS_DIR, REPO_ROOT / "Scripts" / "Build", REPO_ROOT / "Scripts" / "G
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
+import check_sprite_sheet_compat as cssc  # noqa: E402
 import gfx_ledger  # noqa: E402
 import generate_hack_manifest as ghm  # noqa: E402
 import lz2  # noqa: E402
@@ -151,15 +152,44 @@ def clone_tree_at_ref(dst: Path, ref: str | None) -> None:
 
 
 def build_rom_from_tree(tree_dir: Path, base_rom: Path, asar: Path, out_rom: Path, out_sym: Path) -> str:
+    import hashlib
     z3ed = shutil.which("z3ed") or str(Path.home() / ".local" / "bin" / "z3ed")
     base_copy = out_rom.parent / f"ro_{out_rom.stem}.sfc"
     shutil.copy2(base_rom, base_copy)
+    base_bytes = base_copy.read_bytes()
+    is_rev5 = (
+        len(base_bytes) >= 0x14700A
+        and base_bytes[0x147000:0x147008] == b"OOSOW192"
+        and int.from_bytes(base_bytes[0x147008:0x14700A], "little") == 5
+    )
+    proj_ctx: Path | None = None
+    if is_rev5:
+        spec_rel = "Data/graphics/source_sprite_sheets.json"
+        spec_file = tree_dir / spec_rel
+        proj_ctx = out_rom.parent / f"ctx_{out_rom.stem}.yaze"
+        spec_sha1 = hashlib.sha1(spec_file.read_bytes()).hexdigest() if spec_file.is_file() else ""
+        lines = [
+            "[files]",
+            f"rom_filename={base_copy.name}",
+            f"code_folder={os.path.relpath(tree_dir, proj_ctx.parent)}",
+            "[feature_flags]",
+            "experimental_page_tile16=true",
+        ]
+        if spec_sha1:
+            lines += [
+                "[graphics_sheets]",
+                f"source_spec={spec_rel}",
+                f"source_spec_sha1={spec_sha1}",
+            ]
+        proj_ctx.write_text("\n".join(lines) + "\n", encoding="utf-8")
     lyra_cmd = [
         sys.executable, str(tree_dir / "Scripts" / "Build" / "lyra_native_loaders.py"),
         "--rom", str(base_copy),
         "--constants", str(tree_dir / ".cache" / "special_overworld_reader_constants.asm"),
         "--build-cache", str(tree_dir / ".cache"),
     ]
+    if is_rev5 and proj_ctx is not None:
+        lyra_cmd.extend(["--experimental-page-tile16", "--project-context", str(proj_ctx)])
     d4_cmd = [
         sys.executable, str(tree_dir / "Scripts" / "Rooms" / "d4_water_rooms.py"),
         "--derive-saved", "--root", str(tree_dir),
@@ -170,7 +200,7 @@ def build_rom_from_tree(tree_dir: Path, base_rom: Path, asar: Path, out_rom: Pat
         d4_cmd.extend(["--z3ed", z3ed])
     subprocess.run(lyra_cmd, cwd=tree_dir, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     subprocess.run(d4_cmd, cwd=tree_dir, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    shutil.copy2(base_copy, out_rom)
+    shutil.copyfile(base_copy, out_rom)
     res = subprocess.run(
         [str(asar), "--no-title-check", "--symbols=wla", f"--symbols-path={out_sym}", "Oracle_main.asm", str(out_rom)],
         cwd=tree_dir, check=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
@@ -183,11 +213,13 @@ def build_rom_from_tree(tree_dir: Path, base_rom: Path, asar: Path, out_rom: Pat
             "--rom", str(base_copy), "--seal-compiled", str(out_rom), "--symbols", str(out_sym),
             "--build-cache", str(tree_dir / ".cache"),
         ]
+        if is_rev5 and proj_ctx is not None:
+            seal_cmd.extend(["--experimental-page-tile16", "--project-context", str(proj_ctx)])
         if Path(z3ed).is_file():
             seal_cmd.extend(["--z3ed", z3ed])
         subprocess.run(seal_cmd, cwd=tree_dir, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         if (tree_dir / ".cache" / "binaries" / "special-overworld-directory.bin").is_file():
-            shutil.copy2(base_copy, out_rom)
+            shutil.copyfile(base_copy, out_rom)
             res = subprocess.run(
                 [str(asar), "--no-title-check", "--symbols=wla", f"--symbols-path={out_sym}", "Oracle_main.asm", str(out_rom)],
                 cwd=tree_dir, check=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
@@ -442,6 +474,28 @@ org $5DFD00+(3*32)+0 : db $40
 org $5DFC00+(3*32)+($FE-$DF) : db $C5
 org $5DFC80+(3*32)+($FE-$DF) : db $EE
 org $5DFD00+(3*32)+($FE-$DF) : db $50
+
+; Sky NPC sprite sheets ($F7 Loomi spr-rel $84, $F8 Wind Tribe spr-rel $85) in W2+W3
+; sharing IDs with DW Windmill BG ($F7/$F8) in W1 without collision.
+org $5DFC00+(1*32)+($F7-$DF) : db $C7
+org $5DFC80+(1*32)+($F7-$DF) : db $9F
+org $5DFD00+(1*32)+($F7-$DF) : db $B9
+
+org $5DFC00+(2*32)+($F7-$DF) : db $C4
+org $5DFC80+(2*32)+($F7-$DF) : db $80
+org $5DFD00+(2*32)+($F7-$DF) : db $00
+
+org $5DFC00+(3*32)+($F7-$DF) : db $C4
+org $5DFC80+(3*32)+($F7-$DF) : db $80
+org $5DFD00+(3*32)+($F7-$DF) : db $00
+
+org $5DFC00+(2*32)+($F8-$DF) : db $C4
+org $5DFC80+(2*32)+($F8-$DF) : db $84
+org $5DFD00+(2*32)+($F8-$DF) : db $80
+
+org $5DFC00+(3*32)+($F8-$DF) : db $C4
+org $5DFC80+(3*32)+($F8-$DF) : db $84
+org $5DFD00+(3*32)+($F8-$DF) : db $80
 """
         with tempfile.TemporaryDirectory() as td:
             td_p = Path(td)
@@ -521,6 +575,24 @@ org $5DFD00+(3*32)+($FE-$DF) : db $50
             _run_call(fx, labels["GfxSheet_GetPtr_BgCA"], y=0xFE, m16=False, x16=False, db=0x00)
             self.assertEqual(read24(fx, 0xC8), 0xC5EE50)
 
+            # 3b. Sprite-relative Loomi ($F7 -> Y=$84) & Wind Tribe ($F8 -> Y=$85) resolve cleanly
+            #     in World 2 (Sky Islands) and World 3 (Temple Interior) without colliding with W1 DW Windmill.
+            for indoors, area, spr_y, expected in (
+                (0x00, 0x63, 0xF7 - 0x73, 0xC79FB9),  # W1 DW Windmill
+                (0x00, 0x85, 0xF7 - 0x73, 0xC48000),  # W2 Sky Loomi
+                (0x01, 0x90, 0xF7 - 0x73, 0xC48000),  # W3 Interior Loomi
+                (0x00, 0x87, 0xF8 - 0x73, 0xC48480),  # W2 Sky Wind Tribe
+                (0x01, 0x90, 0xF8 - 0x73, 0xC48480),  # W3 Interior Wind Tribe
+            ):
+                for fn_name, dp in (("GfxSheet_GetPtr_Spr", 0x00), ("GfxSheet_GetPtr_SprCA", 0xC8)):
+                    fx = Fixture(lib, rom, labels)
+                    fx.put(0x7E001B, indoors)
+                    fx.put(0x7E008A, area)
+                    _run_call(fx, labels[fn_name], x=0x3C, y=spr_y, m16=False, x16=False, db=0x00, carry=True)
+                    self.assertEqual(read24(fx, dp), expected, f"{fn_name} in={indoors} area={area:02X} y={spr_y:02X}")
+                    self.assertEqual(fx.cpu.x, 0x3C)
+                    self.assertEqual(fx.cpu.y, spr_y)
+
             # 4. EonOwl, AbyssGbc_RemapBg, WallSel_RemapBg hooks preserved cleanly
             fx = Fixture(lib, rom, labels)
             fx.put(0x7E040A, 0x77)
@@ -572,7 +644,7 @@ incsrc "{REPO_ROOT / 'Core' / 'gfx_sheet_table.asm'}"
 
         with tempfile.TemporaryDirectory() as td:
             work = Path(td) / "reclaim_test.sfc"
-            shutil.copy2(base_rom, work)
+            shutil.copyfile(base_rom, work)
             before_bytes = work.read_bytes()
 
             # Dry-run writes nothing
@@ -614,6 +686,35 @@ incsrc "{REPO_ROOT / 'Core' / 'gfx_sheet_table.asm'}"
                 for ty in range(8):
                     for tx in range(8):
                         self.assertEqual(dst_grid[r * 8 + ty][c * 8 + tx], src_grid[r * 8 + ty][c * 8 + tx])
+
+    def test_world_aware_sprite_sheet_compat_for_sky_and_dungeon_windows(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "Data" / "graphics").mkdir(parents=True)
+            (root / "Data" / "graphics" / "source_sprite_sheets.json").write_text(
+                json.dumps({
+                    "sheets": [
+                        {"global_sheet": "0xDF", "source": "sky_overworld/gDF_cliffs.txt", "worlds": [2]},
+                        {"global_sheet": "0xDF", "source": "d4_zora/atlas-DF.txt", "worlds": [3]},
+                        {"global_sheet": "0xF7", "source": "abyss_windmill/gF7.txt", "worlds": [1]},
+                        {"global_sheet": "0xF7", "source": "sprites/gF7_loomi.txt", "worlds": [2, 3]},
+                        {"global_sheet": "0xF8", "source": "sprites/gF8_wind_tribe.txt", "worlds": [2, 3]},
+                    ]
+                }),
+                encoding="utf-8",
+            )
+            by_world = cssc.load_custom_3bpp_sprite_sheets_by_world(root)
+            self.assertEqual(by_world[0], set())
+            self.assertEqual(by_world[1], set())
+            self.assertEqual(by_world[2], {0xF7, 0xF8})
+            self.assertEqual(by_world[3], {0xDF, 0xF7, 0xF8})
+            # $F7/$F8 pass in W2 and W3 spritesets, but fail in W1 (where $F7/$F8 are BG windmill sheets)
+            self.assertEqual(cssc._check_sheet_format([0xB0, 0x80, 0xF7, 0xF8], by_world[2]), [])
+            self.assertEqual(cssc._check_sheet_format([0xB0, 0x80, 0xF7, 0xF8], by_world[3]), [])
+            self.assertEqual(len(cssc._check_sheet_format([0xB0, 0x80, 0xF7, 0xF8], by_world[1])), 2)
+            # $DF passes in W3 (D4 Zora sprite), fails in W2 (Sky Cloud Cliffs BG)
+            self.assertEqual(cssc._check_sheet_format([0xDF, 0x00, 0x00, 0x00], by_world[3]), [])
+            self.assertEqual(len(cssc._check_sheet_format([0xDF, 0x00, 0x00, 0x00], by_world[2])), 1)
 
     def test_oosg_manifest_and_lakesnes_vram_identical_before_vs_after(self) -> None:
         asar = find_asar()
@@ -678,7 +779,24 @@ incsrc "{REPO_ROOT / 'Core' / 'gfx_sheet_table.asm'}"
             for sid in (0xDF, 0xE0, 0xE1, 0xE2, 0xE7, 0xE8, 0xE9, 0xEA, 0xF3, 0xF4, 0xFA, 0xFB, 0xFD, 0xFE):
                 self.assertIn(sid, ptrs[3])
 
-            manifest = ghm.generate_manifest(after_tree, rom_path=after_rom)
+            is_rev5 = (
+                len(base_rom.read_bytes()) >= 0x14700A
+                and base_rom.read_bytes()[0x147000:0x147008] == b"OOSOW192"
+                and int.from_bytes(base_rom.read_bytes()[0x147008:0x14700A], "little") == 5
+            )
+            manifest = ghm.generate_manifest(
+                after_tree,
+                rom_path=after_rom,
+                dev_rom_path=base_rom,
+                experimental_page_tile16=is_rev5,
+            )
+            self.assertEqual(
+                manifest["graphics_sheet_regions"]["allocation_regions"],
+                [
+                    {"start": "0x5DA000", "end": "0x5DC000"},
+                    {"start": "0x5DE000", "end": "0x5DFC00"},
+                ],
+            )
             win = manifest["graphics_sheet_window"]
             self.assertEqual(win["header_snes"], "0x0FFED0")
             self.assertEqual(win["window_tables_snes"], "0x5DFC00")

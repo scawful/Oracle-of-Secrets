@@ -56,15 +56,22 @@ INVALID_2BPP_SHEETS = {0x71, 0x72, 0xDA, 0xDB, 0xDC, 0xDD, 0xDE}
 # Custom 3bpp sprite sheets allocated in extended range ($DF-$FE)
 # via Data/graphics/source_sprite_sheets.json.
 # World IDs follow OOSG v1: 0=LightWorld, 1=DarkWorld, 2=SpecialWorld, 3=Dungeon.
-DEFAULT_CUSTOM_3BPP_SPRITE_SHEETS = {0xDF, 0xE0, 0xE1, 0xE2, 0xE7, 0xFA, 0xFB}
+CUSTOM_3BPP_SPRITE_SOURCE_PREFIXES = ("d4_zora/", "sprites/", "editable/")
 DEFAULT_CUSTOM_3BPP_SPRITE_WORLDS: dict[int, set[int]] = {
     0xDF: {3},
     0xE0: {3},
     0xE1: {3},
     0xE2: {3},
     0xE7: {2, 3},
+    0xF7: {2, 3},
+    0xF8: {2, 3},
     0xFA: {0, 1, 3},
     0xFB: {1, 3},
+}
+DEFAULT_CUSTOM_3BPP_SPRITE_SHEETS = set(DEFAULT_CUSTOM_3BPP_SPRITE_WORLDS)
+DEFAULT_CUSTOM_3BPP_SPRITE_SHEETS_BY_WORLD: dict[int, set[int]] = {
+    w: {sid for sid, ws in DEFAULT_CUSTOM_3BPP_SPRITE_WORLDS.items() if w in ws}
+    for w in range(4)
 }
 WATER_TILE_TYPES = {0x08, 0x09, 0x0C, 0x0D, 0x0E, 0x0F, 0x4A, 0x80}
 
@@ -357,39 +364,49 @@ SPRITE_SHEET_RULES: dict[int, dict[str, Any]] = {
 }
 
 
-def load_custom_3bpp_sprite_sheets(root: Path = ROOT) -> set[int]:
-    """Load extended ($DF-$FE) custom 3bpp sprite sheet IDs from Data/graphics/source_sprite_sheets.json."""
-    sheets = set(DEFAULT_CUSTOM_3BPP_SPRITE_SHEETS)
+def load_custom_3bpp_sprite_sheets_by_world(root: Path = ROOT) -> dict[int, set[int]]:
+    """Load OOSG per-world ($DF-$FE) custom 3bpp sprite sheet IDs from source_sprite_sheets.json."""
+    by_world: dict[int, set[int]] = {
+        w: set(s) for w, s in DEFAULT_CUSTOM_3BPP_SPRITE_SHEETS_BY_WORLD.items()
+    }
     manifest = root / "Data" / "graphics" / "source_sprite_sheets.json"
     if manifest.exists():
         try:
             data = json.loads(manifest.read_text(encoding="utf-8"))
+            parsed: dict[int, set[int]] = {0: set(), 1: set(), 2: set(), 3: set()}
             for entry in data.get("sheets", []):
                 g = entry.get("global_sheet")
                 src = entry.get("source", "")
-                if g and (src.startswith("d4_zora/") or src.startswith("sprites/")):
-                    sheets.add(int(g, 16))
+                if not g or not src.startswith(CUSTOM_3BPP_SPRITE_SOURCE_PREFIXES):
+                    continue
+                gid = int(str(g), 0)
+                worlds = entry.get("worlds")
+                if isinstance(worlds, list) and worlds:
+                    for w in worlds:
+                        if isinstance(w, int) and w in parsed:
+                            parsed[w].add(gid)
+                else:
+                    for w in parsed:
+                        parsed[w].add(gid)
+            return parsed
         except Exception:
             pass
-    return sheets
+    return by_world
+
+
+def load_custom_3bpp_sprite_sheets(root: Path = ROOT) -> set[int]:
+    """Load union of extended ($DF-$FE) custom 3bpp sprite sheet IDs across all worlds."""
+    by_world = load_custom_3bpp_sprite_sheets_by_world(root)
+    return set().union(*by_world.values())
 
 
 def load_custom_3bpp_sprite_sheet_worlds(root: Path = ROOT) -> dict[int, set[int]]:
     """Load allowed OOSG v1 world IDs (0=LW, 1=DW, 2=Special, 3=Dungeon) per $DF-$FE sprite sheet."""
-    worlds: dict[int, set[int]] = {k: set(v) for k, v in DEFAULT_CUSTOM_3BPP_SPRITE_WORLDS.items()}
-    manifest = root / "Data" / "graphics" / "source_sprite_sheets.json"
-    if manifest.exists():
-        try:
-            data = json.loads(manifest.read_text(encoding="utf-8"))
-            for entry in data.get("sheets", []):
-                g = entry.get("global_sheet")
-                src = entry.get("source", "")
-                if g and (src.startswith("d4_zora/") or src.startswith("sprites/")):
-                    sid = int(g, 16)
-                    if "worlds" in entry:
-                        worlds[sid] = {int(w) for w in entry["worlds"]}
-        except Exception:
-            pass
+    by_world = load_custom_3bpp_sprite_sheets_by_world(root)
+    worlds: dict[int, set[int]] = {}
+    for w, sids in by_world.items():
+        for sid in sids:
+            worlds.setdefault(sid, set()).add(w)
     return worlds
 
 
@@ -669,7 +686,7 @@ def parse_runtime_vram_contracts(root: Path = ROOT) -> dict[str, Any]:
     contracts: dict[str, Any] = {
         "girl_maku_vram": [0x5000, 0x5200, 0x5C00, 0x5CC0, 0x5D00, 0x5DC0],
         "girl_maku_slots": {0, 1, 2, 3},
-        "kydrog_stalfos_slots": [(0, 0xBB), (3, 0x80)],
+        "kydrog_stalfos_slots": [(0, 0xBB), (1, 0x80)],
         "eon_owl_arrival": {"area": 0x40, "spriteset": 0x18, "slot": 0, "sheet": 0xB5},
         "wolfos_slots": {2, 3},
         "korok_slots": {0, 1, 2},
@@ -897,7 +914,6 @@ def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
     if oosg_info is not None and oosg_info["window_bank_pc"] >= 0:
         wb = oosg_info["window_bank_pc"]
         oosg_info["bank_bytes"] = rom[wb:wb + oosg_info["stride"]]
-
     capacity, native_tables = ctp._native_table_addresses(rom)
     tail_bank = native_tables.get("_tail_actor_bank", 0x4C)
     map32 = ctp.decode_map32_table(rom)
