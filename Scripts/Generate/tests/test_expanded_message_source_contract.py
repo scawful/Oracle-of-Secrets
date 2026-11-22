@@ -18,7 +18,7 @@ from validate_expanded_message_source import (  # noqa: E402
     BUNDLE_PATH,
     MESSAGE_DATA_END,
     MESSAGE_DATA_START,
-    MESSAGE_COUNT,
+    MIN_MESSAGE_COUNT,
     MESSAGE_WRAPPER_PATH,
     PROGRESSION_DATA_START,
     PROGRESSION_PATH,
@@ -65,8 +65,12 @@ class ExpandedMessageSourceContractTest(unittest.TestCase):
     def test_repository_contract_is_complete(self) -> None:
         contract = validate_contract(REPO_ROOT)
 
-        self.assertEqual(contract.message_count, MESSAGE_COUNT)
-        self.assertGreater(contract.data_size, MESSAGE_COUNT)
+        repo_bundle = json.loads(
+            (REPO_ROOT / BUNDLE_PATH).read_text(encoding="ascii")
+        )
+        self.assertEqual(contract.message_count, len(repo_bundle["messages"]))
+        self.assertGreaterEqual(contract.message_count, MIN_MESSAGE_COUNT)
+        self.assertGreater(contract.data_size, contract.message_count)
         self.assertEqual(len(contract.bundle_sha256), 64)
 
     def test_bundle_byte_drift_fails_hash_validation(self) -> None:
@@ -127,7 +131,7 @@ class ExpandedMessageSourceContractTest(unittest.TestCase):
 
         contract = validate_contract(root)
 
-        self.assertEqual(contract.message_count, MESSAGE_COUNT)
+        self.assertEqual(contract.message_count, len(bundle["messages"]))
 
     def test_command_arguments_may_equal_terminator_bytes(self) -> None:
         temp, root = self.copy_contract()
@@ -140,7 +144,49 @@ class ExpandedMessageSourceContractTest(unittest.TestCase):
 
         contract = validate_contract(root)
 
-        self.assertEqual(contract.message_count, MESSAGE_COUNT)
+        self.assertEqual(contract.message_count, len(bundle["messages"]))
+
+    def test_appended_message_extends_the_bank(self) -> None:
+        temp, root = self.copy_contract()
+        self.addCleanup(temp.cleanup)
+        bundle = json.loads(
+            (root / BUNDLE_PATH).read_text(encoding="ascii")
+        )
+        new_id = len(bundle["messages"])
+        bundle["messages"].append(
+            {"bank": "expanded", "id": new_id, "text": "New line."}
+        )
+        bundle["counts"]["expanded"] = len(bundle["messages"])
+        self.write_bundle_and_include(root, bundle)
+
+        contract = validate_contract(root)
+
+        self.assertEqual(contract.message_count, new_id + 1)
+
+    def test_bank_must_not_shrink_below_shipped_messages(self) -> None:
+        temp, root = self.copy_contract()
+        self.addCleanup(temp.cleanup)
+        bundle = json.loads(
+            (root / BUNDLE_PATH).read_text(encoding="ascii")
+        )
+        bundle["messages"] = bundle["messages"][: MIN_MESSAGE_COUNT - 1]
+        bundle["counts"]["expanded"] = len(bundle["messages"])
+        self.write_bundle_and_include(root, bundle)
+
+        with self.assertRaisesRegex(MessageSourceContractError, "at least"):
+            validate_contract(root)
+
+    def test_counts_must_match_message_list_length(self) -> None:
+        temp, root = self.copy_contract()
+        self.addCleanup(temp.cleanup)
+        bundle = json.loads(
+            (root / BUNDLE_PATH).read_text(encoding="ascii")
+        )
+        bundle["counts"]["expanded"] = len(bundle["messages"]) + 1
+        self.write_bundle_and_include(root, bundle)
+
+        with self.assertRaisesRegex(MessageSourceContractError, "counts"):
+            validate_contract(root)
 
     def test_command_argument_grammar_matches_source_sync(self) -> None:
         self.assertEqual(
