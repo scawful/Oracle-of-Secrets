@@ -1,19 +1,16 @@
 ; =============================================================================
-; The Loomi — Sky Islands Picori NPCs & Lakitu Cloud-Riders (PROTOTYPE — Preview-First)
+; The Loomi — Sky Islands Picori NPCs & Lakitu Cloud-Riders
 ;
-; STATUS: Prototype ready for Bank $30/$31/$32 inclusion once scawful approves the
-;         3-Column Proof Boards and @gfx-expansion's OOSG W2/W3 sheet_overrides fix merges.
-;         Zero Bank $2B bytes used.
-;
-; SPRITE ID (Proposed): $2F (Sprite_Loomi — 0 OW/UW/ASM conflicts in base_rom.sfc)
+; SPRITE ID:            Sprite_Loomi ($2F — 0 vanilla OW/UW/ASM conflicts)
 ; GRAPHICS SHEET:       OOSG v1 Global $F7 (spr-rel $84), Worlds [2, 3], Slot 1 ($40-$7F)
 ;                       Source: Data/graphics/sprites/gF7_loomi.{txt, _editable.png}
-; SPRITESETS:           OW $3E (Loomi Sky $86/$8D/$8E), OW $3F ($84+$85), UW $7C (hdr $3C)
+; SPRITESETS:           OW $3E (Loomi Sky $86/$8D/$8E), OW $3F ($84+$85),
+;                       UW $7B (hdr $3B, Room $00F7), UW $7C (hdr $3C, Loomi Interiors)
 ; SPRITE PALETTE SET:   OW SprPal $01 (SP5=aux3[$03] Green+Farore, SP6=aux3[$0A] Gold)
 ;                       + Universal LW SP4 (Sky-Blue), SP3 (Dawn-Pink), SP2 (Cloud/Feather)
 ;                       -> 0 B custom CGRAM/palette DMA, 100% Day/Night & interior safe!
 ;
-; SUBTYPES (SprSubtype, X):
+; SUBTYPES (SprSubtype, X — auto-assigned from area/coords in _Prep if 0):
 ;   $00 : Ground Loomi Villager — Sky-Blue   (SP4 $08)
 ;   $01 : Ground Loomi Villager — Dawn-Pink  (SP3 $06)
 ;   $02 : Ground Loomi Villager — Sun-Gold   (SP6 $0C)
@@ -26,10 +23,9 @@
 ;
 ; OAM BUDGET:
 ;   !NbrTiles = $04 (5 OAM slots max: 4 sprite tiles for Feather Loomi + 1 shadow)
-;   Ground Loomi: 2 tiles + shadow | Elder: 2 tiles + shadow | Lakitu: 3 tiles (no ground shadow)
 ; =============================================================================
 
-!SPRID              = $2F ; Sprite_Loomi (proposed; see Docs/Technical/Sky_NPCs_Loomi_WindTribe_Spec.md)
+!SPRID              = Sprite_Loomi
 !NbrTiles           = 04  ; Zero-based: max 4 body/prop tiles + 1 shadow = 5 OAM slots
 !Harmless           = 01
 !HVelocity          = 00
@@ -37,7 +33,7 @@
 !Damage             = 00
 !DeathAnimation     = 00
 !ImperviousAll      = 01
-!SmallShadow        = 01
+!SmallShadow        = 00
 !Shadow             = 01
 !Palette            = 00  ; Per-instance palette stored in SprMiscG, X (pal << 1)
 !Hitbox             = 02
@@ -59,10 +55,80 @@
 
 %Set_Sprite_Properties(Sprite_Loomi_Prep, Sprite_Loomi_Long)
 
+; Returns Carry SET if current screen/room is an authorized Sky/Temple Loomi location.
+Sprite_Loomi_IsAllowedLocation:
+{
+  LDA.b INDOORS : BNE .check_uw
+    LDA.b OWSCR
+    CMP.b #$84 : BCC .no
+    CMP.b #$88 : BCC .yes        ; $84..$87 Upper Sky
+    CMP.b #$8C : BCC .no
+    CMP.b #$90 : BCC .yes        ; $8C..$8F Lower Sky
+    BRA .no
+  .check_uw
+    REP #$20
+    LDA.b $A0
+    CMP.w #$00F7 : BEQ .yes16    ; Wind Tribe Temple 1F Sanctuary
+    CMP.w #$0065 : BEQ .yes16    ; Optional Wind Tribe 2F Observatory
+    CMP.w #$0129 : BCC .no16
+    CMP.w #$012E : BCC .yes16    ; OOSR Loomi Homes Interiors ($0129..$012D)
+  .no16
+    SEP #$20
+  .no
+    CLC : RTS
+  .yes16
+    SEP #$20
+  .yes
+    SEC : RTS
+}
+
 Sprite_Loomi_Prep:
 {
   PHB : PHK : PLB
-  ; Resolve subtype palette -> SprMiscG, X (OAM palette bits ppp << 1)
+  JSR Sprite_Loomi_IsAllowedLocation : BCS .allowed
+    STZ.w SprState, X
+    PLB : RTL
+
+  .allowed
+  ; If SprSubtype was already set nonzero (e.g. dynamic spawner/test), honor it.
+  LDA.w SprSubtype, X : BNE .have_subtype
+
+  ; Compute screen-local 16x16 tile coords: $00 = local_x (0..31), $01 = local_y (0..31)
+  LDA.w SprXH, X : AND.b #$01 : ASL #4 : STA.b $00
+  LDA.w SprX, X  : LSR #4 : ORA.b $00 : STA.b $00
+  LDA.w SprYH, X : AND.b #$01 : ASL #4 : STA.b $01
+  LDA.w SprY, X  : LSR #4 : ORA.b $01 : STA.b $01
+
+  LDA.b INDOORS : BNE .indoor_default
+  LDA.b OWSCR
+  CMP.b #$8D : BEQ .causeway_8d
+  CMP.b #$8E : BEQ .causeway_8e
+  CMP.b #$86 : BNE .fallback_hash
+
+  ; Exact Loomi Sky Village ($86) coordinate -> subtype roster lookup
+  LDY.b #$00
+  .scan_86
+    LDA.w .roster_86, Y : CMP.b #$FF : BEQ .fallback_hash
+    CMP.b $00 : BNE .next_86
+    LDA.w .roster_86+1, Y : CMP.b $01 : BNE .next_86
+      LDA.w .roster_86+2, Y : BRA .store_sub
+  .next_86
+    INY : INY : INY
+    BRA .scan_86
+
+  .causeway_8d
+    LDA.b #$04 : BRA .store_sub  ; Sky-Blue Lakitu Cloud-Rider Greeter
+  .causeway_8e
+    LDA.b #$06 : BRA .store_sub  ; Sun-Gold Lakitu Cloud-Rider Crossroads Guide
+  .indoor_default
+    LDA.b #$00 : BRA .store_sub  ; Sky-Blue Loomi Emissary (Room $00F7)
+  .fallback_hash
+    LDA.b $00 : CLC : ADC.b $01 : AND.b #$03
+
+  .store_sub
+  STA.w SprSubtype, X
+
+  .have_subtype
   LDA.w SprSubtype, X : CMP.b #$09 : BCC +
     LDA.b #$00 : STA.w SprSubtype, X
   +
@@ -70,7 +136,8 @@ Sprite_Loomi_Prep:
   LDA.w .subtype_palette, Y : STA.w SprMiscG, X
   LDA.b #$00 : STA.w SprAction, X        ; Facing: 0=Down, 1=Up, 2=Right, 3=Left
   STA.w SprFrame, X
-  STA.w SprMiscC, X                      ; Bobbing / wave phase counter
+  ; Seed hover/wave phase from X tile so nearby Loomi bob naturally out of sync
+  LDA.w SprX, X : LSR #2 : STA.w SprMiscC, X
   ; Lakitu Cloud-Riders ($04..$06) suppress ground shadow ($0E60 bit 4 = 0)
   TYA : CMP.b #$04 : BCC .ground
   CMP.b #$07 : BCS .ground
@@ -78,6 +145,17 @@ Sprite_Loomi_Prep:
   .ground
   PLB
   RTL
+
+  .roster_86 ; (local_x, local_y, subtype) on OW $86 Loomi Sky Village
+  db  9, 11, $07 ; Sky Elder Gentari (NW Azure Elder Cottage)
+  db 16, 14, $00 ; Sky-Blue Loomi (Clover Commons)
+  db 20, 11, $08 ; Feather-Carrying Sky Loomi (NE Coral Cottage)
+  db 11, 19, $02 ; Sun-Gold Loomi (SW Ceramic Pot House)
+  db 19, 20, $01 ; Dawn-Pink Loomi (East Mint Cottage Overlook)
+  db 15, 18, $03 ; Meadow-Green Loomi (South Commons Path)
+  db 29, 15, $04 ; Sky-Blue Lakitu Cloud-Rider (East Overlook Airlane)
+  db  3, 21, $05 ; Dawn-Pink Lakitu Cloud-Rider (West Chasm Airlane)
+  db $FF
 
   .subtype_palette
   ;     $00  $01  $02  $03  $04  $05  $06  $07  $08
@@ -88,6 +166,11 @@ Sprite_Loomi_Prep:
 Sprite_Loomi_Long:
 {
   PHB : PHK : PLB
+  JSR Sprite_Loomi_IsAllowedLocation : BCS .allowed
+    STZ.w SprState, X
+    PLB : RTL
+
+  .allowed
   JSR Sprite_Loomi_Draw
   BCS .skip_shadow
     ; Ground subtypes ($00-$03, $07-$08) draw vanilla small shadow
@@ -105,18 +188,20 @@ Sprite_Loomi_Long:
 
 Sprite_Loomi_Main:
 {
-  JSL Sprite_PlayerCantPassThrough
+  ; Ground Loomi are solid NPCs; Lakitu Cloud-Riders hover above cloud chasms
+  LDA.w SprSubtype, X : CMP.b #$04 : BCC .solid
+  CMP.b #$07 : BCC .skip_solid
+  .solid
+    JSL Sprite_PlayerCantPassThrough
+  .skip_solid
   INC.w SprMiscC, X
 
-  ; Face Link gently when within 40 px
-  JSL Sprite_DirectionToFacePlayer ; Y = 0:Right, 1:Left, 2:Down, 3:Up
+  ; Face Link cleanly (Y = 0:Right, 1:Left, 2:Down, 3:Up)
+  JSL Sprite_DirectionToFacePlayer
   LDA.w .dir_map, Y : STA.w SprAction, X
 
-  ; Subtle idle bob / wave animation cadence (every 32 frames)
+  ; Gentle wave/idle cadence (every 32 frames)
   LDA.w SprMiscC, X : LSR #5 : AND.b #$01 : STA.w SprFrame, X
-
-  ; Dialogue hook placeholder (canon text gated per scawful approval)
-  ; JSL Sprite_ShowMessageOnContact
   RTS
 
   .dir_map
@@ -234,7 +319,7 @@ Sprite_Loomi_Draw:
   dw 0, -3, 13      ; 4: Lakitu Front (Head $40, CloudCore $6A, CloudCap $6E)
   dw 0, -3, 13      ; 5: Lakitu Back  (Head $46, CloudCore $6A, CloudCap $6E)
   dw 0, -3, 13      ; 6: Lakitu Right (Head $4A, CloudCore $6C, CloudCap $6F)
-  dw 0, -3, -3      ; 7: Lakitu Left  (Head $4A H, CloudCore $6C H, CloudCap $6F H)
+  dw 0, 3, -5       ; 7: Lakitu Left  (Head $4A H, CloudCore $6C H [3..18], CloudCap $6F H [-3..2])
   dw 0, 0           ; 8: Elder Idle   (Robe $62, Head $60)
   dw 0, 0           ; 9: Elder Wave   (Robe $64, Head $60)
   dw -11, -7, 4, 0  ; 10: Feather     (Tip $68 SP2, Taper $7E SP2, CapTip $7F, Body $66)
@@ -244,7 +329,7 @@ Sprite_Loomi_Draw:
   dw 0, -6          ; 1: Ground Up
   dw 0, -8          ; 2: Ground Right
   dw 0, -8          ; 3: Ground Left
-  dw -11, 4, 4      ; 4: Lakitu Front (cloud overlaps collar snugly at dy=+4!)
+  dw -11, 4, 4      ; 4: Lakitu Front (cloud cradles collar snugly at dy=+4!)
   dw -11, 4, 4      ; 5: Lakitu Back
   dw -11, 4, 4      ; 6: Lakitu Right
   dw -11, 4, 4      ; 7: Lakitu Left
