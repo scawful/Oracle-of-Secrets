@@ -580,18 +580,29 @@ def build_from_donors(base_rom: Path) -> tuple[str, str, Image.Image, Image.Imag
     w_pier_post = make_tile16_words(dual, q_pier_post, pal_row=7, walkable=False)
     t_pier_post = add_tile("KOROK_PIER_POST", w_pier_post, "garrison_pier", "Minish Village (Lake).png (336,152)", "solid")
 
-    # 5. Sunlit Clover Ground, Stepping Stone & Glowing Wind-Pollen Trail (3 walkable tiles!)
+    # 5. Sunlit Clover Ground, Organic Forest Stepping Stones & Glowing Wind-Pollen Trail (3 walkable tiles!)
     q_clover = extract_tile16_quads(im_vil, 128, 144, PAL_CANOPY_DOME_HI, bg_target_idx=5)
     w_clover = make_tile16_words(dual, q_clover, pal_row=4, walkable=True)
     t_clover = add_tile("KOROK_CLOVER_GROUND", w_clover, "ground_dressing", "Minish Village.gif (128,144)", "walkable")
 
-    q_step = extract_tile16_quads(im_vil, 624, 560, PAL_BARK_WOOD_HI, bg_target_idx=6)
+    # Organic 3-pebble stepping stones on exact Korok grass (MCGFX/Forest2.png 208,16 -> Row 3 HI warm wood/stone + grass!)
+    q_step = extract_tile16_quads(
+        im_f2, 208, 16, PAL_BARK_WOOD_HI,
+        bg_rgb_set=f2_bg, bg_target_idx=6,
+    )
     w_step = make_tile16_words(dual, q_step, pal_row=3, walkable=True)
-    t_step = add_tile("KOROK_STEP_STONE", w_step, "ground_dressing", "Minish Village.gif (624,560)", "walkable")
+    t_step = add_tile("KOROK_STEP_STONE", w_step, "ground_dressing", "MCGFX/Forest2.png (208,16)", "walkable")
 
-    # Glowing Minish pollen blossom path (from Minish Village.gif 112,144 mapped to golden-emerald!) -> FREE Row 5 HI!
-    q_blossom = extract_tile16_quads(im_vil, 112, 144, PAL_SHRINE_GOLD_HI, bg_target_idx=6)
-    w_blossom = make_tile16_words(dual, q_blossom, pal_row=5, walkable=True)
+    # Glowing sunlit forest clover/flower tuft on exact Korok grass (MCGFX/Forest2.png 160,16 or Minish Village.gif 112,144 with wood background masked to exact Korok grass!)
+    blossom_crop = im_vil.crop((112, 144, 128, 160)).copy()
+    for py in range(16):
+        for px in range(16):
+            r, g, b = blossom_crop.getpixel((px, py))
+            # Mask surrounding wooden porch planks (warm brown/tan where r >= g) to exact Korok grass so zero square edges appear!
+            if r >= g - 4:
+                blossom_crop.putpixel((px, py), grass_rgb)
+    q_blossom = extract_tile16_quads(blossom_crop, 0, 0, PAL_BARK_WOOD_HI, bg_target_idx=6)
+    w_blossom = make_tile16_words(dual, q_blossom, pal_row=3, walkable=True)
     t_blossom = add_tile("KOROK_WIND_BLOSSOM", w_blossom, "ground_dressing", "Minish Village.gif (112,144)", "walkable")
 
     # 6. Floating Lily-Pad Stepping Tile & Lotus Blossoms on Calm Spring Water (4 tiles -> Row 7 HI exact 0x5587 water!)
@@ -646,23 +657,35 @@ def build_from_donors(base_rom: Path) -> tuple[str, str, Image.Image, Image.Imag
     w_ivy_plinth_b = make_tile16_words(dual3, q_ivy_plinth_b, pal_row=6, walkable=False)
     t_ivy_plinth_b = add_tile("KOROK_IVY_PLINTH_BOT", w_ivy_plinth_b, "garrison_transition", "MCGFX/DeepwoodShrine2.png (64,32)", "solid")
 
-    q_ivy_pave = extract_tile16_quads(im_ds2, 160, 80, PAL_IVY_STONE_HI, bg_target_idx=5)
-    w_ivy_pave = make_tile16_words(dual3, q_ivy_pave, pal_row=6, walkable=True)
-    t_ivy_pave = add_tile("KOROK_MOSSY_PAVE", w_ivy_pave, "garrison_transition", "MCGFX/DeepwoodShrine2.png (160,80)", "walkable")
+    # Warm grass-framed mossy stepping slabs (MCGFX/Forest2.png 192,16 -> Row 3 HI, harmonizes with Shrine & meadow!)
+    q_ivy_pave = extract_tile16_quads(
+        im_f2, 192, 16, PAL_BARK_WOOD_HI,
+        bg_rgb_set=f2_bg, bg_target_idx=6,
+    )
+    w_ivy_pave = make_tile16_words(dual3, q_ivy_pave, pal_row=3, walkable=True)
+    t_ivy_pave = add_tile("KOROK_MOSSY_PAVE", w_ivy_pave, "garrison_transition", "MCGFX/Forest2.png (192,16)", "walkable")
 
-    q_ivy_crest = extract_tile16_quads(im_ds2, 96, 16, PAL_IVY_STONE_HI, bg_target_idx=5)
-    w_ivy_crest = make_tile16_words(dual3, q_ivy_crest, pal_row=6, walkable=True)
-    t_ivy_crest = add_tile("KOROK_WIND_CREST_TILE", w_ivy_crest, "garrison_transition", "MCGFX/DeepwoodShrine2.png (96,16)", "walkable")
+    # Carved golden-moss Forest Shrine threshold medallion (MCGFX/Forest2.png 0,96 framed in Korok grass -> Row 3 HI!)
+    crest_crop = im_f2.crop((0, 96, 16, 112)).copy()
+    for p in range(16):
+        crest_crop.putpixel((p, 0), grass_rgb)
+        crest_crop.putpixel((p, 15), grass_rgb)
+        crest_crop.putpixel((0, p), grass_rgb)
+        crest_crop.putpixel((15, p), grass_rgb)
+    q_ivy_crest = extract_tile16_quads(crest_crop, 0, 0, PAL_BARK_WOOD_HI, bg_target_idx=6)
+    w_ivy_crest = make_tile16_words(dual3, q_ivy_crest, pal_row=3, walkable=True)
+    t_ivy_crest = add_tile("KOROK_WIND_CREST_TILE", w_ivy_crest, "garrison_transition", "MCGFX/Forest2.png (0,96)", "walkable")
 
-    # 8. Glowing Amber Minish Toadstool-Lantern (Row 5 HI) & Lush Round Forest Bush Canopy (Row 3 HI w/ Korok grass corners!)
+    # 8. Crisp Warm Amber Minish Toadstool-Lantern (Row 3 HI high-contrast amber/cedar!) & Lush Round Forest Bush Canopy
     lantern_crop = im_vil.crop((176, 174, 192, 190)).copy()
     for y in range(16):
         for x in range(16):
-            if (x <= 1 or x >= 14) and (y <= 2 or y >= 13):
+            dx_l, dy_l = x - 7.5, y - 7.5
+            if dx_l * dx_l + dy_l * dy_l > 54.0:
                 lantern_crop.putpixel((x, y), grass_rgb)
-    q_lantern = extract_tile16_quads(lantern_crop, 0, 0, PAL_SHRINE_GOLD_HI, bg_target_idx=6)
+    q_lantern = extract_tile16_quads(lantern_crop, 0, 0, PAL_BARK_WOOD_HI, bg_target_idx=6)
     q_lantern = [q_lantern[0], hflip_tile8(q_lantern[0]), q_lantern[2], hflip_tile8(q_lantern[2])]
-    w_lantern = make_tile16_words(dual3, q_lantern, pal_row=5, walkable=False)
+    w_lantern = make_tile16_words(dual3, q_lantern, pal_row=3, walkable=False)
     t_lantern = add_tile("KOROK_LANTERN_POST", w_lantern, "sanctuary_props", "Minish Village.gif (176,174)", "solid")
 
     bush_crop = im_vil.crop((400, 608, 416, 624)).copy()

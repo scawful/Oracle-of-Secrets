@@ -16,7 +16,7 @@
       ],
       "file": "Data/graphics/korok_cove/gE8.txt",
       "editable_png": "Data/graphics/korok_cove/gE8_editable.png",
-      "decoded_sha256": "541aa122c426dbd8e3b17f5e6e0886f976c06bc4440cfbf32c366cee546d51b1",
+      "decoded_sha256": "2834a72b8d09d1b2542f967c0d12c7b9211bacf49e8d83354dd7fb6c24800640",
       "walk_used": 20,
       "solid_used": 34
     },
@@ -27,7 +27,7 @@
       ],
       "file": "Data/graphics/korok_cove/gE9.txt",
       "editable_png": "Data/graphics/korok_cove/gE9_editable.png",
-      "decoded_sha256": "3873f43f81a6bace9bca825e07216506a3026bc25e2061335fab7b7a5bac9e03",
+      "decoded_sha256": "0b4ed2f437eb82506d75cf5d14b0c0ee689c165a6894adecd1457d001b33359f",
       "preserved_slot3_locals": [
         "0x14",
         "0x16",
@@ -37,7 +37,7 @@
         "0x3B",
         "0x3E"
       ],
-      "walk_used": 9,
+      "walk_used": 10,
       "solid_used": 36
     }
   },
@@ -547,7 +547,7 @@
       "name": "KOROK_STEP_STONE",
       "role": "ground_dressing",
       "walkable": "walkable",
-      "donor": "Minish Village.gif (624,560)",
+      "donor": "MCGFX/Forest2.png (208,16)",
       "global_words": [
         "0x0D6D",
         "0x0D6E",
@@ -562,10 +562,10 @@
       "walkable": "walkable",
       "donor": "Minish Village.gif (112,144)",
       "global_words": [
-        "0x157C",
-        "0x157D",
-        "0x157E",
-        "0x157F"
+        "0x0D7C",
+        "0x0D7D",
+        "0x0D7E",
+        "0x0D7F"
       ]
     },
     {
@@ -664,12 +664,12 @@
       "name": "KOROK_MOSSY_PAVE",
       "role": "garrison_transition",
       "walkable": "walkable",
-      "donor": "MCGFX/DeepwoodShrine2.png (160,80)",
+      "donor": "MCGFX/Forest2.png (192,16)",
       "global_words": [
-        "0x18DF",
-        "0x18E4",
-        "0x18E8",
-        "0x18E8"
+        "0x0CDF",
+        "0x0CE4",
+        "0x0CE8",
+        "0x0CEC"
       ]
     },
     {
@@ -677,12 +677,12 @@
       "name": "KOROK_WIND_CREST_TILE",
       "role": "garrison_transition",
       "walkable": "walkable",
-      "donor": "MCGFX/DeepwoodShrine2.png (96,16)",
+      "donor": "MCGFX/Forest2.png (0,96)",
       "global_words": [
-        "0x18EC",
-        "0x18ED",
-        "0x18E8",
-        "0x18E8"
+        "0x0CED",
+        "0x4CED",
+        "0x0CEE",
+        "0x4CEE"
       ]
     },
     {
@@ -692,10 +692,10 @@
       "walkable": "solid",
       "donor": "Minish Village.gif (176,174)",
       "global_words": [
-        "0x14F0",
-        "0x54F0",
-        "0x14F1",
-        "0x54F1"
+        "0x0CF0",
+        "0x4CF0",
+        "0x0CF1",
+        "0x4CF1"
       ]
     },
     {
