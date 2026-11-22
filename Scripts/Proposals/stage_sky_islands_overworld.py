@@ -1561,6 +1561,28 @@ def _update_aether_spire_entrance_exit(rom: bytearray) -> None:
     _write_u16(rom, 0x01622B + ex * 2, cam_x)
 
 
+def _harvest_unreferenced_spans(
+    used_bytes: set[int],
+    start_pc: int,
+    end_pc: int,
+    min_len: int = 16,
+) -> list[list[int]]:
+    """Return maximal [start, length] spans in [start_pc, end_pc) disjoint from used_bytes."""
+    spans: list[list[int]] = []
+    run_start: int | None = None
+    for off in range(start_pc, end_pc):
+        if off not in used_bytes:
+            if run_start is None:
+                run_start = off
+        elif run_start is not None:
+            if off - run_start >= min_len:
+                spans.append([run_start, off - run_start])
+            run_start = None
+    if run_start is not None and end_pc - run_start >= min_len:
+        spans.append([run_start, end_pc - run_start])
+    return spans
+
+
 def _write_sky_map32_planes(
     rom: bytearray,
     ctx: cos.OverworldContext,
@@ -1603,15 +1625,14 @@ def _write_sky_map32_planes(
         m32_lookup.setdefault(q, idx)
     free_t32 = [idx for idx in range(len(m32_table)) if idx not in used_t32]
 
+    blocked_bytes = set(other_bytes)
     free_pool: list[list[int]] = []
     for pc_off, ln in sorted(sky_free_runs):
-        if not any(b in other_bytes for b in range(pc_off, pc_off + ln)):
+        if not any(b in blocked_bytes for b in range(pc_off, pc_off + ln)):
             free_pool.append([pc_off, ln])
-    b4b_start = 0x258000
-    if not any(b in other_bytes for b in range(b4b_start, 0x260000)):
-        free_pool.append([b4b_start, 0x8000])
-    else:
-        free_pool.append([0x257CB0, 0x258000 - 0x257CB0])
+            blocked_bytes.update(range(pc_off, pc_off + ln))
+    free_pool.extend(_harvest_unreferenced_spans(blocked_bytes, 0x258000, 0x260000))
+    free_pool.extend(_harvest_unreferenced_spans(blocked_bytes, 0x257CB0, 0x258000))
 
     def alloc_stream(comp: bytes) -> tuple[int, int]:
         ln = len(comp)

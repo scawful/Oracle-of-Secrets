@@ -672,16 +672,17 @@ def _write_watershed_map32_planes(
         m32_lookup.setdefault(q, idx)
     free_t32 = [idx for idx in range(len(m32_table)) if idx not in used_t32]
 
+    blocked_bytes = set(other_bytes)
     free_pool: list[list[int]] = []
     for pc_off, ln in sorted(reclaim_runs):
-        if not any(b in other_bytes for b in range(pc_off, pc_off + ln)):
+        if not any(b in blocked_bytes for b in range(pc_off, pc_off + ln)):
             free_pool.append([pc_off, ln])
-    # Safely claim unused contiguous tail inside Bank $4B (PC 0x258000..0x260000),
-    # stacking cleanly after any previously staged maps (e.g. Sky Islands)!
-    b4b_used = [b for b in other_bytes if 0x258000 <= b < 0x260000]
-    b4b_free_start = (max(b4b_used) + 1) if b4b_used else 0x258000
-    if b4b_free_start < 0x260000:
-        free_pool.append([b4b_free_start, 0x260000 - b4b_free_start])
+            blocked_bytes.update(range(pc_off, pc_off + ln))
+    # Harvest all maximal unreferenced spans in Bank $4B (PC 0x258000..0x260000),
+    # fitting cleanly alongside both earlier staged tail maps and top-of-bank LW pads.
+    b4b_gaps = sky_stage._harvest_unreferenced_spans(blocked_bytes, 0x258000, 0x260000)
+    b4b_free_start = b4b_gaps[0][0] if b4b_gaps else 0x260000
+    free_pool.extend(b4b_gaps)
 
     def alloc_stream(comp: bytes) -> tuple[int, int]:
         ln = len(comp)
