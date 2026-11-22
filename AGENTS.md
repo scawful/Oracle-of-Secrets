@@ -60,6 +60,8 @@ identifier kinds, membership and invariants in current sources. Keep repo and AF
 vocabulary aligned through the existing glossary/index; preserve searchable aliases.
 
 ## Task-specific routes
+Dungeon design: complete the three-reference study in `Docs/World/Dungeons/DUNGEON_TEMPLATE.md` using the `alttp-dungeon-design` skill. Compare scawful's Oracle variants, A Link to the Past, and a Zelda III community hack before selecting a design.
+
 Playtest/versioning, Dev builds, Zelda menu parity, Emacs and knowledge references:
 AFS `scratchpad/operations/oracle.md`; load only the needed section.
 Yaze: its `AGENTS.md` and current `docs/internal/agents/operating-rules.md`;

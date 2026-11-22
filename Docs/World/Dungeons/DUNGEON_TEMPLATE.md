@@ -8,6 +8,20 @@
 
 ---
 
+## Required design references
+
+Complete all three rows in each design brief before choosing the layout.
+Record the exact build, room ID or archive link, observable design choice,
+and what that choice contributes to the Oracle room. Reuse a relevant
+completed comparison for small passes. Include selected-art renders and
+protected routes for major redesigns.
+
+| Source | Build, room, and evidence | Design choice and its effect here |
+| --- | --- | --- |
+| Oracle of Secrets | Current room and scawful's older layouts or private proposals | |
+| Nintendo | A Link to the Past | |
+| Zelda III hacking community | Start with Allhallows Eve, or use another verified hack with a relevant room | |
+
 ## Floor Layout
 
 ### Floor [N] (Main Level) - [Grid size]
