@@ -39,7 +39,7 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$7B` (123) | Kydrog (Cutscene NPC) / Kydrog Glade Ambush Stalfos / Kydrog Glade Patrol Stalfos | `subtype`, `world`, `room_or_area` | `$00` Kydrog (Cutscene NPC) (`!Sub_KydrogNPC_Default`)<br>`$01` Kydrog Glade Ambush Stalfos [SpecialOW / OW $80] (`!Sub_KydrogNPC_GladeStalfos`)<br>`$02` Kydrog Glade Patrol Stalfos [SpecialOW / OW $80] (`!Sub_KydrogNPC_GladePatrol`) |
 | `$86` (134) | Deku Baba (Kalyxo Bush) / Deku Stick Drop | `subtype` | `$00` Deku Baba (Kalyxo Bush) (`!Sub_DekuBaba_Enemy`)<br>`$01` Deku Stick Drop (`!Sub_DekuBaba_StickDrop`) |
 | `$9C` (156) | Pig Moblin (Green Fortress Guard / Blue Elite Captain) | `subtype` | `$00` Pig Moblin (Green Fortress Guard) (`!Sub_PigMoblin_Green`)<br>`$01` Pig Moblin (Blue Elite Captain) (`!Sub_PigMoblin_Blue`) |
-| `$A0` (160) | Deku Scrub (Withering) / Deku Butler / Deku Princess / Deku King (MM Royal) | `subtype` | `$00` Deku Scrub (Withering) (`!Sub_DekuScrub_Withering`)<br>`$01` Deku Butler (`!Sub_DekuScrub_Butler`)<br>`$02` Deku Princess (`!Sub_DekuScrub_Princess`)<br>`$03` Deku King (MM Royal) (`!Sub_DekuScrub_King`) |
+| `$A0` (160) | Deku Scrub (Withering) / Deku Butler / Deku Princess (+6 more) | `subtype` | `$00` Deku Scrub (Withering) (`!Sub_DekuScrub_Withering`)<br>`$01` Deku Butler (`!Sub_DekuScrub_Butler`)<br>`$02` Deku Princess (`!Sub_DekuScrub_Princess`)<br>`$03` Deku King (MM Royal) (`!Sub_DekuScrub_King`)<br>`$04` Deku Butler (Village) (`!Sub_DekuScrub_VillageButler`)<br>`$05` Deku Princess (Village) (`!Sub_DekuScrub_VillagePrincess`)<br>`$06` Deku Citizen (Village) (`!Sub_DekuScrub_Citizen`)<br>`$07` Deku Merchant (Village) (`!Sub_DekuScrub_Merchant`)<br>`$08` Deku Scout (Village) (`!Sub_DekuScrub_Scout`) |
 | `$A3` (163) | Minecart (Route Index) | `subtype_parameter` | `*` Minecart (Route Index) [UW] |
 | `$A9` (169) | Wolfos (Auto-Detect) / Wolfos (Ice Roving) / Wolfos (Alpha Ice Mini-Boss) (+3 more) | `subtype` | `$00` Wolfos (Auto-Detect) (`!Sub_Wolfos_Auto`)<br>`$01` Wolfos (Ice Roving) (`!Sub_Wolfos_IceRoving`)<br>`$02` Wolfos (Alpha Ice Mini-Boss) (`!Sub_Wolfos_IceAlpha`)<br>`$03` Wolfos (Standard Blue) (`!Sub_Wolfos_StdBlue`)<br>`$04` Wolfos (Quest Grey) (`!Sub_Wolfos_QuestGrey`)<br>`$80` Wolfos Frost Shard (Projectile) (`!Sub_Wolfos_IceShard`) |
 | `$AB` (171) | Cheep-Cheep (Lyra Sea) / Blooper (Lyra Sea) | `subtype`, `room_or_area` | `$00` Cheep-Cheep (Lyra Sea) [Lyra Sea / D4 Water] (`!Sub_LyraSea_CheepCheep`)<br>`$01` Blooper (Lyra Sea) [Lyra Sea / D4 Water] (`!Sub_LyraSea_Blooper`) |
@@ -149,7 +149,12 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$00` | `!Sub_DekuScrub_Withering` | `Any` | Any | Deku Scrub (Withering) | Slot 0 $A6/$BE/$B0; OW $2E overrides to Butler peacetime and OW $2F to Princess peacetime |
 | `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$01` | `!Sub_DekuScrub_Butler` | `Any` | Any | Deku Butler | Tail Palace servant; despawns after D2 crystal ($7EF37A & $10) |
 | `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$02` | `!Sub_DekuScrub_Princess` | `Any` | Any | Deku Princess | Tail Palace royalty; despawns after D2 crystal ($7EF37A & $10) |
-| `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$03` | `!Sub_DekuScrub_King` | `Any` | Any | Deku King (MM Royal) | Slot 1 Pack mm_deku_cast ($5400-$57FF); 24x32 SP-6 monarch; auto-assigned on SW $A8/$A9 court |
+| `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$03` | `!Sub_DekuScrub_King` | `Any` | Any | Deku King (MM Royal) | Slot 1 Pack mm_deku_cast ($5400-$57FF); 24x32 SP-6 monarch; auto-assigned on SW $A8/$A9 royal throne dais |
+| `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$04` | `!Sub_DekuScrub_VillageButler` | `Any` | Any | Deku Butler (Village) | Slot 0 Sheet $A6 SP-5; SW $A8/$A9 Royal Court Butler hosting Deku Mask Canopy Glide Trial |
+| `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$05` | `!Sub_DekuScrub_VillagePrincess` | `Any` | Any | Deku Princess (Village) | Slot 0 Sheet $A6 SP-5; SW $A8/$A9 Royal Court Noble reacting warmly to Deku Link |
+| `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$06` | `!Sub_DekuScrub_Citizen` | `Any` | Any | Deku Citizen (Village) | Slot 2 Sheet $B8 ($84-$BF) SP-5; zero clash w/ Deku Flower ($80-$83/$A0-$A3); shy burrow when Human approaches |
+| `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$07` | `!Sub_DekuScrub_Merchant` | `Any` | Any | Deku Merchant (Village) | Slot 2 Sheet $B8 ($84-$BF) Universal SP-1; golden-bloom vendor granting Deku-kin supply gift ($7EF456 bit 4) |
+| `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$08` | `!Sub_DekuScrub_Scout` | `Any` | Any | Deku Scout (Village) | Slot 2 Sheet $B8 ($84-$BF) Universal SP-3; crimson-blossom scout; Canopy Perch (tx>=36 & ty<=11) latches TrialWon ($7EF456 bit 2) |
 | `$A2` | 162 | `Sprite_Octoboss` | `$00` | — | `Any` | Any | Octoboss | Overrides vanilla $A2; drops Quake Medallion if defeated without $7EF349 |
 | `$A3` | 163 | `Sprite_Minecart` | `*` | — | `UW` | Any | Minecart (Route Index) | Parameterized subtype = MinecartTrackData route index (NOT character subtype); persists via !MinecartTrackCache |
 | `$A4` | 164 | `Sprite_PolsVoice` | `$00` | — | `UW` | Any | Pols Voice | Relocated to Bank $35 tail |
@@ -308,6 +313,11 @@ Defined automatically in `Sprites/sprite_registry_ids.asm` (included at the top 
 | `!Sub_DekuScrub_Butler` | `$01` | `$A0` (`Sprite_DekuScrubNPCs`) | Deku Butler | Any |
 | `!Sub_DekuScrub_Princess` | `$02` | `$A0` (`Sprite_DekuScrubNPCs`) | Deku Princess | Any |
 | `!Sub_DekuScrub_King` | `$03` | `$A0` (`Sprite_DekuScrubNPCs`) | Deku King (MM Royal) | Any |
+| `!Sub_DekuScrub_VillageButler` | `$04` | `$A0` (`Sprite_DekuScrubNPCs`) | Deku Butler (Village) | Any |
+| `!Sub_DekuScrub_VillagePrincess` | `$05` | `$A0` (`Sprite_DekuScrubNPCs`) | Deku Princess (Village) | Any |
+| `!Sub_DekuScrub_Citizen` | `$06` | `$A0` (`Sprite_DekuScrubNPCs`) | Deku Citizen (Village) | Any |
+| `!Sub_DekuScrub_Merchant` | `$07` | `$A0` (`Sprite_DekuScrubNPCs`) | Deku Merchant (Village) | Any |
+| `!Sub_DekuScrub_Scout` | `$08` | `$A0` (`Sprite_DekuScrubNPCs`) | Deku Scout (Village) | Any |
 | `!Sub_Wolfos_Auto` | `$00` | `$A9` (`Sprite_Wolfos`) | Wolfos (Auto-Detect) | Any |
 | `!Sub_Wolfos_IceRoving` | `$01` | `$A9` (`Sprite_Wolfos`) | Wolfos (Ice Roving) | Any |
 | `!Sub_Wolfos_IceAlpha` | `$02` | `$A9` (`Sprite_Wolfos`) | Wolfos (Alpha Ice Mini-Boss) | Any |

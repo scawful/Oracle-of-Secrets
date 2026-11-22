@@ -187,33 +187,51 @@ Sprite_DekuScrub_Main:
   {
     %PlayAnimation(0, 1, 16)
     JSL Sprite_PlayerCantPassThrough
+    JSR DekuScrub_CheckSongOfHealing : BCS .healed
     %ShowSolicitedMessage($140) : BCC .no_hablaba
       ; Set journal flag: Found withering Deku Scrub
       LDA.l SideQuestProg : ORA.b #$04 : STA.l SideQuestProg
       %GotoAction(1)
     .no_hablaba
+    .healed
     RTS
   }
 
   QuiereCuracion:
   {
     %PlayAnimation(0, 1, 16)
+    JSL Sprite_PlayerCantPassThrough
+    JSR DekuScrub_CheckSongOfHealing : BCS .healed
+      %ShowSolicitedMessage($140)
+    .healed
+    RTS
+  }
+
+  ; Shared Song of Healing trigger for Action 0 (returning from Mask Shop without
+  ; re-talking) and Action 1 (waiting after talking). Returns Carry SET if triggered.
+  DekuScrub_CheckSongOfHealing:
+  {
     LDA.b SongFlag : CMP.b #$01 : BNE .ninguna_cancion
       STZ.b SongFlag
 if !ENABLE_OCARINA_SONG_TINT == 1
       LDA.b #!SongTint_Healing : JSL SongTint_Start
 endif
-      ; Set journal flag: Deku Scrub soul freed
+      ; Ensure both found & freed journal bits are latched cleanly
+      LDA.l SideQuestProg  : ORA.b #$04 : STA.l SideQuestProg
       LDA.l SideQuestProg2 : ORA.b #$10 : STA.l SideQuestProg2
       LDA.b #$C0 : STA.w SprTimerD, X
       %GotoAction(2)
+      SEC
+      RTS
     .ninguna_cancion
+    CLC
     RTS
   }
 
   DarMascara:
   {
     %PlayAnimation(0, 1, 16)
+    JSL Sprite_PlayerCantPassThrough
     LDA.w SprTimerD, X : BNE +
       %ShowUnconditionalMessage($141)
       LDA.b #$C0 : STA.w SprTimerD, X
@@ -224,9 +242,12 @@ endif
 
   Regalo:
   {
+    JSL Sprite_PlayerCantPassThrough
     LDA.w SprTimerD, X : BNE +
+      PHX
       LDY   #$11 : STZ $02E9     ; Give the Deku Mask
       JSL   Link_ReceiveItem
+      PLX
       LDA.b #$01 : STA.l $7EF301
       %GotoAction(4)
     +
@@ -236,6 +257,7 @@ endif
   Withered:
   {
     %PlayAnimation(2, 2, 10)
+    JSL Sprite_PlayerCantPassThrough
     RTS
   }
 

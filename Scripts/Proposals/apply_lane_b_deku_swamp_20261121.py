@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lane B Staged Proposal: Special OW Deku Village Polish (SW $A8/$A9) & MM Deku/River Zora Cast.
+"""Lane B Staged Proposal: Special OW Deku Village Polish (SW $A8/$A9) & Form-Aware Deku Cast.
 
 STRICTLY DRY-RUN / ISOLATED STAGING ONLY:
   - NEVER writes live ~/Zelda/Projects/.../*.yazeproj or Roms/!
@@ -17,14 +17,18 @@ Technical Contract:
       * $28, $37 (tt=$02 solid): Carved Deku Royal Totem Pedestal Base ($09DA, Pal 4 HI)
       * $38, $1A (tt=$02/$01 solid): Broad-Leaf Swamp Bush ($09DB, Pal 4 HI)
       * $39, $18 (tt=$01/$02 solid): Ring-Grained Mossy Stump Marker ($09DE, Pal 4 HI)
-  - Compresses modified Sheet $2B with lz2 into verified-empty Bank $62
-    (PC $310000..$317FFF, SNES $E2:8000+) and updates both legacy + ZSOW sheet pointer tables.
+  - Compresses modified Sheet $2B with lz2 into verified-free, ASM-unowned
+    Bank $5C high tail (PC $2E7000..$2E7FFF, SNES $DC:F000+; 26 KB above
+    dungeon pot-item streams at $2E0000..$2E08C6) and updates both legacy +
+    ZSOW sheet pointer tables. (NEVER writes ASM-owned Bank $62
+    [Masks/minish_shrine_pots.asm + Dungeons/ship_c3_somaria_chest.asm] or
+    Bank $63 [kits.asm + wall_profiles.asm] — RETRO Change I verified!)
   - Allocates 6 globally unused, unpinned Tile16 IDs ($09D9-$09DE).
-  - Applies curated, walkability-verified scenic placements strictly on SW $A8/$A9,
-    plus staged Special OW Deku Village MM Deku King ($A0) & River Zora ($34) placements:
-      * SW $A9 (41, 17) -> $A0 MM Deku King (Sub $03 via MMDeku_OwSubtypeTable)
-      * SW $A8 (28, 17) -> $34 River Zora Coral-Teal Walker (Sub $00 via MMDeku_ZoraOwTable)
-      * SW $A8 (26, 12) -> $34 River Zora Coral-Teal Swimmer (Sub $01 in lagoon)
+  - Applies curated, walkability-verified lived-in Deku Village layout on
+    SW $A8/$A9 (Royal Deku Pavilion, Market Hummock, 2 Canopy Hover Trial
+    Islets, Butler Canopy Perch, 4 Deku Flower launch pads on 0x0AA3 plinths,
+    $A9 <-> $B1 south pass gx=44..47) + 15-sprite Day+Night roster + OW $2D
+    Phase 2 solid-statue sprite fixes, leaving OW $2E/$2F 100% untouched.
 """
 from __future__ import annotations
 
@@ -58,8 +62,12 @@ DEFAULT_SOURCE_PROJ = Path.home() / "Zelda/Projects/Oracle-of-Secrets/Oracle-of-
 REF_SWAMP1 = Path("/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Swamp1.png")
 REF_SWAMP2 = Path("/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Swamp2.png")
 
-BANK62_PC_START = 0x310000
-BANK62_PC_END = 0x318000
+# ASM-unowned Bank $5C high tail (PC $2E7000..$2E7FFF, SNES $DC:F000..$DC:FFFF).
+# RETRO Change I verified: Bank $62 is ASM-owned by Masks/minish_shrine_pots.asm
+# ($62:8000) & Dungeons/ship_c3_somaria_chest.asm ($62:C000) and Bank $63 is
+# ASM-owned by kits.asm/wall_profiles.asm, so neither may host ROM-packed sheets.
+SHEET_2B_PACK_PC_START = 0x2E7000
+SHEET_2B_PACK_PC_END = 0x2E8000
 SHEET_2B_ID = 0x2B
 NEW_TILE16_IDS = (0x09D9, 0x09DA, 0x09DB, 0x09DC, 0x09DD, 0x09DE)
 TARGET_MAPS = (0xA8, 0xA9)
@@ -159,15 +167,16 @@ FALLBACK_WILD_TUFT_16X8LEFT: tuple[str, ...] = (
     "77777777",
 )
 
+# Exact Pal 3 HI ramp matching 0x0AA3 mossy stone (7=deep moss, 6=grout, 2=bevel, 3=sage stone, 4=speck)
 FALLBACK_MOSS_FLAG_8X8: tuple[str, ...] = (
-    "77767777",
-    "76111116",
-    "71443321",
-    "61433221",
-    "71332521",
-    "71325431",
-    "71223321",
-    "61222221",
+    "76666666",
+    "67222226",
+    "62333333",
+    "62332233",
+    "62323333",
+    "62323433",
+    "62333332",
+    "62333322",
 )
 
 FALLBACK_MOSS_STUMP_16X8LEFT: tuple[str, ...] = (
@@ -365,65 +374,441 @@ def _quantize_totem_top_from_donor() -> tuple[list[int], list[int]] | None:
     return top, bot
 
 
+def _build_deku_village_grid(ctx: cos.OverworldContext) -> list[list[int]]:
+    """Build the full 64x32 lived-in Deku Village layout on wide SW $A8/$A9.
+
+    Preserves:
+      - West entry seam OW $2F (x=31) <-> SW $A8 (x=0..4, y=13..15)
+      - North cliff border (y=0..3) against SW $A0/$A1
+      - East cliff border (gx=62..63) against SW $AA ocean
+      - South Goron Coast pass at gx=44..47, y=29..31 ($A9 lx=12..15)
+      - OW $2E / OW $2F remain 100% untouched.
+
+    Fixes:
+      - SEAM-001 south seam mismatches on y=31 against SW $B0/$B1
+      - CURV-002 flat 26-tile straight wall along y=29
+      - PROP-001 isolated 1-tile bushes on $A8
+    """
+    _, _, base_grid = ctx.area_grid(0xA8)
+    g = [list(row) for row in base_grid]
+
+    def fill(x0: int, y0: int, x1: int, y1: int, tid: int) -> None:
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                g[y][x] = tid
+
+    def draw_hummock(x0: int, y0: int, x1: int, y1: int, interior_tid: int = 0x0152) -> None:
+        """Stamp an organic bank-framed swamp hummock island using authentic $2E/$2F/$A8 tiles."""
+        # Row y0: north water lip
+        g[y0][x0] = 0x0A5B
+        if x1 - x0 >= 3:
+            g[y0][x0 + 1] = 0x0A5C
+            for x in range(x0 + 2, x1):
+                g[y0][x] = 0x0A5D
+        else:
+            for x in range(x0 + 1, x1):
+                g[y0][x] = 0x0A5D
+        g[y0][x1] = 0x0A5E
+
+        # Row y0+1: north turf lip
+        g[y0 + 1][x0] = 0x0A63
+        if x1 - x0 >= 3:
+            g[y0 + 1][x0 + 1] = 0x0A64
+            for x in range(x0 + 2, x1):
+                g[y0 + 1][x] = 0x0A65
+        else:
+            for x in range(x0 + 1, x1):
+                g[y0 + 1][x] = 0x0A65
+        g[y0 + 1][x1] = 0x0A66
+
+        # Middle rows
+        for idx, y in enumerate(range(y0 + 2, y1)):
+            g[y][x0] = 0x0A52 if idx == 0 else (0x0A5A if idx % 2 == 1 else 0x0A62)
+            for x in range(x0 + 1, x1):
+                g[y][x] = interior_tid
+            g[y][x1] = 0x0A50 if idx == 0 else (0x0A58 if idx % 2 == 1 else 0x0A60)
+
+        # Row y1: south water lip
+        g[y1][x0] = 0x0A54
+        if x1 - x0 >= 3:
+            g[y1][x0 + 1] = 0x0A55
+            for x in range(x0 + 2, x1 - 1):
+                g[y1][x] = 0x0A56
+            g[y1][x1 - 1] = 0x0A57
+        else:
+            for x in range(x0 + 1, x1):
+                g[y1][x] = 0x0A56
+        g[y1][x1] = 0x0A53
+
+    def draw_bridge_h(x0: int, x1: int, y_top: int, deck_rows: int = 2) -> None:
+        """Draw a framed horizontal wooden boardwalk with lotus bollards at both ends."""
+        y_bot = y_top + deck_rows + 1
+        g[y_top][x0] = 0x0A77
+        g[y_top][x1] = 0x0A77
+        g[y_bot][x0] = 0x0A77
+        g[y_bot][x1] = 0x0A77
+        for x in range(x0 + 1, x1):
+            g[y_top][x] = 0x0A4B
+            g[y_bot][x] = 0x0A43
+        for y in range(y_top + 1, y_bot):
+            g[y][x0] = 0x0AA3
+            g[y][x1] = 0x0AA3
+            for x in range(x0 + 1, x1):
+                g[y][x] = 0x0A4A
+
+    # 1. Start with clean outer swamp meadow/earth & central open mire basin
+    fill(4, 4, 43, 28, 0x0034)   # Lush swamp grass on west & south-west
+    fill(44, 4, 60, 28, 0x0152)  # Warm earth terrace on east & south-east approach
+    # Carve organic stepped mire basin (x=9..56, y=4..25)
+    fill(10, 5, 55, 24, 0x0A45)
+    # Outer mire borders: North (y=4), South (y=25), West (x=9), East (x=56)
+    g[4][9] = 0x0A4D
+    for x in range(10, 56):
+        g[4][x] = 0x0A4E
+    g[4][56] = 0x0A4F
+    for y in range(5, 25):
+        g[y][9] = 0x0A44
+        g[y][56] = 0x0A46
+    g[25][9] = 0x0A73
+    for x in range(10, 56):
+        g[25][x] = 0x0A48
+    g[25][56] = 0x0A49
+
+    # Organic stepped indentations on mire outer corners (breaks rectangular boxiness!)
+    # NW meadow peninsula jutting into mire (x=9..12, y=4..7)
+    fill(9, 4, 11, 6, 0x0034)
+    g[4][12] = 0x0A4D
+    g[5][12] = 0x0A44
+    g[6][12] = 0x0A44
+    g[7][9] = 0x0A4D
+    g[7][10] = 0x0A4E
+    g[7][11] = 0x0A4E
+    g[7][12] = 0x0A53
+    # SW lily-cove shore dressing along clean continuous west/south mire rim (x=9, y=22..25)
+    g[22][10] = 0x0A75
+    g[23][10] = 0x0A74
+    g[24][10] = 0x0A59
+    g[24][11] = 0x0A75
+
+    # SE shallow wading lily-pad bay directly south of Royal Throne Court (gx=40..44, gy=24..25)
+    # Keeps Pad 4 (42,20)->(42,25) hover corridor 100% clear of 0x01/0x02 walls!
+    g[25][39] = 0x0A49
+    for x in range(40, 45):
+        g[24][x] = 0x0A6A if x % 2 == 0 else 0x0A6E
+        g[25][x] = 0x0A6A if x != 42 else 0x0A75
+    g[25][45] = 0x0A73
+
+    # 2. West Gate Arrival Plaza (gx=4..8, gy=12..17) — preserves gx=0..4, y=13..15 seam!
+    fill(4, 12, 8, 17, 0x0AA3)
+    for x, y in ((5, 13), (6, 14), (7, 15), (5, 16), (8, 14)):
+        g[y][x] = 0x0AAD
+    g[12][4] = 0x0A77
+    g[17][4] = 0x0A77
+    g[12][5] = 0x0034
+    g[17][5] = 0x0034
+    g[12][7] = 0x09D9  # West Gate Carved Deku Totem Top
+    g[13][7] = 0x09DA  # West Gate Carved Deku Totem Base
+    g[14][7] = 0x0AA3  # West Gate Scout (7,14) stands on clean 0x0AA3!
+    g[16][6] = 0x09DD
+    g[16][7] = 0x09DD
+
+    # 3. District 1 — Market Hummock (gx=14..23, gy=12..21)
+    draw_hummock(14, 12, 23, 21, 0x0152)
+    fill(15, 14, 22, 19, 0x0AA3)
+    for x, y in ((16, 14), (19, 14), (21, 15), (16, 17), (20, 18), (22, 16), (18, 19)):
+        g[y][x] = 0x0AAD
+    # Carved stepping flagstones & Market Stall props (keep north bank row y=13 unbroken!)
+    g[14][17] = 0x09DD
+    g[14][18] = 0x0AA3  # Deku Flower Pad 1 (18,14) strictly on 0x0AA3 walkable!
+    g[14][19] = 0x09DD
+    g[15][17] = 0x0AA3  # Friendly Merchant Scrub (17,15) on 0x0AA3!
+    g[15][18] = 0x09DE  # Merchant's Carved Stump Stall Counter!
+    g[15][19] = 0x09DD
+    g[18][20] = 0x0AAD  # Village Citizen #1 (20,18) on 0x0AAD!
+    g[19][16] = 0x0A77  # SW Hummock Lotus Lantern
+    g[19][22] = 0x0A77  # SE Hummock Lotus Lantern
+    g[14][22] = 0x09DE  # Mossy Stump landmark
+    # West Boardwalk: West Gate (8) -> Market Hummock (14), deck at gy=14..15
+    draw_bridge_h(8, 14, 13, deck_rows=2)
+
+    # 4. Hover-Only Trial Islet 1 — NW Canopy Islet (gx=16..22, gy=6..10)
+    draw_hummock(16, 6, 22, 10, 0x0AA3)
+    for x in range(17, 22):
+        g[7][x] = 0x0AAD if x % 2 == 0 else 0x0AA3
+    g[8][17] = 0x09DD
+    g[8][18] = 0x0AA3  # Hover landing from Pad 1 (18,13 -> 18,8)
+    g[8][19] = 0x09DD
+    g[8][20] = 0x09DD
+    g[8][21] = 0x0AA3  # Deku Flower Pad 2 (21,8) strictly on 0x0AA3!
+    g[9][17] = 0x0A77  # Lotus lantern
+    g[9][21] = 0x0A77
+    g[7][17] = 0x09D9  # Islet Carved Deku Totem Top
+    g[8][17] = 0x09DA  # Islet Carved Deku Totem Base
+    # Keep east rim (22,8) hover-clean (0x0A58 has tt=0000)
+    g[8][22] = 0x0A58
+
+    # 5. Hover-Only Trial Islet 2 — Mid-Lagoon Lily Perch (gx=28..32, gy=6..10)
+    draw_hummock(28, 6, 32, 10, 0x0AA3)
+    g[8][29] = 0x09DD  # Hover landing from Pad 2 (21,8 -> 29,8)
+    g[8][30] = 0x0AA3  # Deku Flower Pad 3 (30,8) strictly on 0x0AA3!
+    g[8][31] = 0x09DD
+    g[9][29] = 0x0A77
+    g[9][31] = 0x0A77
+    g[8][28] = 0x0A5A  # West rim hover-clean (tt=0000)
+    g[8][32] = 0x0A58  # East rim hover-clean (tt=0000)
+
+    # 6. District 3 — Royal Deku Pavilion / Throne Court ($A9 gx=35..49, gy=12..21)
+    draw_hummock(35, 12, 49, 21, 0x0AA3)
+    # North Royal Backdrop (gy=14)
+    g[14][36] = 0x0152
+    g[14][37] = 0x0A77
+    g[14][38] = 0x09DD
+    g[14][39] = 0x09D9  # Twin Carved Deku Royal Totem Left Top
+    g[14][40] = 0x0A9C  # Ornate purple royal frame L
+    g[14][41] = 0x0AA0  # Royal purple woven carpet
+    g[14][42] = 0x0AF2  # Carved Stone Swamp/Deku Idol behind Throne!
+    g[14][43] = 0x0AA0  # Royal purple woven carpet
+    g[14][44] = 0x0A9A  # Ornate purple royal frame R
+    g[14][45] = 0x09D9  # Twin Carved Deku Royal Totem Right Top
+    g[14][46] = 0x09DD
+    g[14][47] = 0x0A77
+    g[14][48] = 0x0152
+    # Throne Upper Dais (gy=15)
+    g[15][37] = 0x09DD
+    g[15][39] = 0x09DA  # Twin Carved Deku Royal Totem Left Base
+    g[15][40] = 0x0A9C
+    g[15][41] = 0x0AA0
+    g[15][42] = 0x0AA0
+    g[15][43] = 0x0AA0
+    g[15][44] = 0x0A9A
+    g[15][45] = 0x09DA  # Twin Carved Deku Royal Totem Right Base
+    g[15][47] = 0x09DD
+    # King's Throne Floor (gy=16) — MM Deku King stands at (42,16) on 0x0AA0!
+    g[16][37] = 0x09DD
+    g[16][40] = 0x0AA0
+    g[16][41] = 0x0AA0
+    g[16][42] = 0x0AA0  # MM Deku King (42,16)
+    g[16][43] = 0x0AA0
+    g[16][44] = 0x0AA0
+    g[16][47] = 0x09DD
+    # Royal Balustrade Wings + 3-tile Mossy Stone Stairs (gy=17..18)
+    g[17][38], g[17][39], g[17][40] = 0x0AA5, 0x0AA6, 0x0AA7
+    g[17][41], g[17][42], g[17][43] = 0x0AA4, 0x0AF6, 0x0AF6
+    g[17][44], g[17][45], g[17][46] = 0x0AA5, 0x0AA6, 0x0AA7
+    g[18][38], g[18][39], g[18][40] = 0x0AA8, 0x0AA9, 0x0AAA
+    g[18][41], g[18][42], g[18][43] = 0x0AA4, 0x0AF6, 0x0AF6
+    g[18][44], g[18][45], g[18][46] = 0x0AA8, 0x0AA9, 0x0AAA
+    # Generous 3-tile side promenades (gx=36..37 and gx=47..48)
+    for y in (17, 18):
+        g[y][36] = 0x0AA3
+        g[y][37] = 0x0AAD
+        g[y][47] = 0x0AAD
+        g[y][48] = 0x0AA3
+    # Royal Forecourt (gy=19..20) — Butler (38,19), Princess (46,19), Flower Pad 4 (42,20)!
+    g[19][36] = 0x0152
+    g[19][37] = 0x09DD
+    g[19][38] = 0x0AA3  # Village Deku Butler (38,19)
+    g[19][39] = 0x0AAD
+    g[19][40] = 0x09DD
+    g[19][41] = 0x0AA3
+    g[19][42] = 0x09DD
+    g[19][43] = 0x0AA3
+    g[19][44] = 0x09DD
+    g[19][45] = 0x0AAD
+    g[19][46] = 0x0AA3  # Village Deku Princess (46,19)
+    g[19][47] = 0x09DD
+    g[19][48] = 0x0152
+    g[20][36] = 0x0152
+    g[20][37] = 0x0A77
+    g[20][38] = 0x0AA3
+    g[20][39] = 0x0AAD
+    g[20][40] = 0x09DD
+    g[20][41] = 0x09DD
+    g[20][42] = 0x0AA3  # Deku Flower Pad 4 (42,20) strictly on 0x0AA3!
+    g[20][43] = 0x09DD
+    g[20][44] = 0x09DD
+    g[20][45] = 0x0AAD
+    g[20][46] = 0x0AA3
+    g[20][47] = 0x0A77
+    g[20][48] = 0x0152
+
+    # Central Boardwalk: Market Hummock (23) -> Royal Pavilion (35), deck at gy=16..17
+    draw_bridge_h(23, 35, 15, deck_rows=2)
+    # East Boardwalk: Royal Pavilion (49) -> East Terrace (56), deck at gy=16..17
+    draw_bridge_h(49, 56, 15, deck_rows=2)
+
+    # 7. District 4 — Butler's Canopy Perch ($A9 gx=36..49, gy=5..10)
+    draw_hummock(36, 5, 49, 10, 0x0AA3)
+    g[8][36] = 0x0A5A  # West rim hover-clean (tt=0000) for Pad 3 (30,8 -> 38,8)!
+    for x in range(37, 49):
+        g[7][x] = 0x0AAD if x % 2 == 0 else 0x0AA3
+    # Royal finish carpet strip + Twin Totems framing Canopy Perch Goal Steward (42,8)!
+    g[7][40] = 0x09D9  # Canopy Totem L Top
+    g[8][40] = 0x09DA  # Canopy Totem L Base
+    g[7][44] = 0x09D9  # Canopy Totem R Top
+    g[8][44] = 0x09DA  # Canopy Totem R Base
+    g[8][37] = 0x09DD
+    g[8][38] = 0x0AA3  # Hover landing zone (38,8)
+    g[8][39] = 0x09DD
+    g[7][41], g[7][42], g[7][43] = 0x0AA0, 0x0AA0, 0x0AA0
+    g[8][41], g[8][42], g[8][43] = 0x0AA0, 0x0AA0, 0x0AA0  # Goal Steward at (42,8)!
+    g[8][45] = 0x09DD
+    g[8][46] = 0x0AAD
+    g[9][38] = 0x0A77
+    g[9][46] = 0x0A77
+    # NE Return Boardwalk: Butler Perch (49) -> East Terrace (56), deck at gy=7..8
+    draw_bridge_h(49, 56, 6, deck_rows=2)
+
+    # 8. East Bank Stepping Promenade & South Goron-Pass Plaza (gx=40..59, gy=6..28)
+    for y in range(7, 28):
+        if y not in (6, 9, 15, 18):
+            g[y][57] = 0x0AA3 if y % 2 == 0 else 0x0AAD
+            g[y][58] = 0x09DD if y % 3 == 0 else 0x0152
+    # East Terrace scenic fern/stump rim along east cliff (gx=59..60)
+    for x, y, tid in (
+        (59, 6, 0x09DB), (60, 7, 0x09DB), (59, 11, 0x09DE), (60, 12, 0x09DC),
+        (59, 13, 0x09DC), (59, 20, 0x09DB), (60, 21, 0x09DB), (59, 24, 0x09DE),
+        (60, 25, 0x09DC), (59, 26, 0x09DC),
+    ):
+        g[y][x] = tid
+
+    # South Goron-Pass Promenade (gx=40..57, gy=26..28) connecting East Terrace & Pad 4 landing -> Pass (44..47)
+    for x in range(41, 57):
+        g[26][x] = 0x0AA3 if x % 2 == 0 else 0x0AAD
+        g[27][x] = 0x09DD if x in (41, 43, 47, 50, 53) else 0x0AA3
+    g[26][40] = 0x0A77
+    g[26][48] = 0x0A77
+    g[27][45] = 0x0AA3  # Citizen #3 Goron Pass Guide (45,27) on 0x0AA3!
+    # Clean paved throat right into South Goron Pass (gx=44..47, gy=28..30)
+    for x in range(44, 48):
+        g[28][x] = 0x0AA3 if x in (45, 46) else 0x0152
+        g[29][x] = 0x0152
+        g[30][x] = 0x0152
+        g[31][x] = 0x0152
+
+    # 9. Lush West & South-West Meadow Dressing (clustered — ZERO lonely 1-tile bushes!)
+    # NW fern & stump grove (gx=5..8, gy=5..10)
+    for x, y, tid in (
+        (5, 5, 0x09DB), (6, 5, 0x09DB), (5, 6, 0x09DC), (6, 6, 0x09DC),
+        (7, 6, 0x09DE), (5, 8, 0x09DC), (6, 8, 0x09DB), (7, 8, 0x09DC),
+        (5, 9, 0x09DC), (6, 9, 0x09DE), (9, 5, 0x09DC), (10, 5, 0x09DB),
+    ):
+        g[y][x] = tid
+    # SW Lily Meadow Overlook around Citizen #2 (8,25)
+    for x, y, tid in (
+        (5, 19, 0x09DB), (6, 19, 0x09DB), (5, 20, 0x09DC), (6, 20, 0x09DC),
+        (5, 23, 0x09DE), (6, 23, 0x09DC), (5, 24, 0x09DC),
+        (7, 25, 0x09DD), (8, 25, 0x0034), (9, 25, 0x09DD),  # Citizen #2 at (8,25)!
+        (11, 24, 0x09DC), (12, 24, 0x09DC),
+        (15, 26, 0x09DC), (16, 26, 0x09DB), (17, 26, 0x09DC),
+        (22, 27, 0x09DC), (23, 27, 0x09DE), (24, 27, 0x09DC),
+        (30, 26, 0x09DC), (31, 26, 0x09DB), (32, 26, 0x09DC),
+        (36, 27, 0x09DC), (37, 27, 0x09DC),
+    ):
+        g[y][x] = tid
+
+    # 10. Organic Mire Water Life: Lily Pads (A75), Cattails (A74), Shoals (A59/A6E/A6A)
+    # Shallow teal lagoon shoal at (25..27,11) breaking up the northern bog expanse
+    g[11][25] = 0x0A59
+    g[11][26] = 0x0A6A
+    g[11][27] = 0x0A6E
+    for x, y, tid in (
+        (13, 9, 0x0A75), (14, 9, 0x0A74), (11, 10, 0x0A59), (12, 11, 0x0A75),
+        (24, 7, 0x0A75), (25, 8, 0x0A59), (26, 8, 0x0A75), (25, 10, 0x0A75),
+        (27, 12, 0x0A75), (25, 13, 0x0A74), (29, 13, 0x0A59), (32, 12, 0x0A75),
+        (34, 8, 0x0A75), (34, 9, 0x0A59), (33, 7, 0x0A74),
+        (14, 23, 0x0A74), (15, 23, 0x0A75), (17, 23, 0x0A59), (20, 23, 0x0A75),
+        (25, 20, 0x0A74), (26, 21, 0x0A75), (28, 22, 0x0A6E), (31, 21, 0x0A75),
+        (33, 23, 0x0A74), (37, 23, 0x0A75), (46, 23, 0x0A75), (48, 23, 0x0A74),
+        (52, 12, 0x0A75), (53, 13, 0x0A59), (52, 21, 0x0A74), (53, 22, 0x0A75),
+    ):
+        if g[y][x] == 0x0A45:
+            g[y][x] = tid
+
+    # 11. Seamless South Cliff Border with Mossy Viewing Overlook (eliminates CURV-002 cleanly!)
+    for x in range(4, 43):
+        g[29][x] = 0x01C2
+        g[30][x] = 0x011C
+    # Central South Mossy Overlook Patio (gx=19..26) smoothly transitions cliff lip 0x1C2 <-> 0x303
+    for x in range(19, 27):
+        g[27][x] = 0x0AA3 if x % 2 == 0 else 0x09DD
+        g[28][x] = 0x0AAD if x % 2 == 0 else 0x0AA3
+        g[29][x] = 0x0303
+    g[27][19] = 0x0A77
+    g[27][26] = 0x0A77
+    g[29][43] = 0x0218
+    g[30][43] = 0x02AB
+    g[31][43] = 0x0539
+    g[29][48] = 0x0304
+    g[30][48] = 0x053E
+    g[31][48] = 0x053E
+
+    # 12. Fix ALL 4 SEAM-001 walkable_into_solid errors on y=31 <-> SW $B0/$B1 (y=0)!
+    # Locked seam contract with @goron-overworld (#17):
+    #   gx=0..22:  0x0152 (matches $B0 west ridge)
+    #   gx=23..27: 0x0158 (solid cliff matching $B0 lava/cliff)
+    #   gx=28:     0x0152
+    #   gx=29..34: 0x0158 (solid cliff matching $B0/$B1 north cliff wall)
+    #   gx=35..42: 0x0152
+    #   gx=43:     0x0539 (west throat of Goron Coast Pass)
+    #   gx=44..47: 0x0152 (OPEN Goron Coast Pass matching $B1 0x09C1!)
+    #   gx=48:     0x053E (east throat of Goron Coast Pass)
+    #   gx=49..52: 0x0152
+    #   gx=53..63: 0x0158 (solid cliff matching $B1 east lava/cliff)
+    for x in list(range(23, 28)) + list(range(29, 35)) + list(range(53, 64)):
+        g[31][x] = 0x0158
+
+    return g
+
+
 def _curate_placements(ctx: cos.OverworldContext) -> tuple[list[tuple[int, int, int, int, int]], list[dict]]:
     """Compute exact (map_id, lx, ly, before_tid, after_tid) writes & staged sprite ops."""
     tile_writes: list[tuple[int, int, int, int, int]] = []
+    before_a8 = ctx.screen_grid(0xA8)
+    before_a9 = ctx.screen_grid(0xA9)
+    new_wide = _build_deku_village_grid(ctx)
 
-    grids = {m: ctx.screen_grid(m) for m in TARGET_MAPS}
-
-    def queue_if_expected(m: int, lx: int, ly: int, expected_tids: set[int], new_tid: int) -> None:
-        cur = grids[m][ly][lx]
-        if cur in expected_tids and cur != new_tid:
-            tile_writes.append((m, lx, ly, cur, new_tid))
-
-    # --- A. SW $A8 / $A9 (Royal Deku Swamp Court) ---
-    # Right Court Island (in physical screen 0xA9, gx = 32 + lx):
-    #   Deku King ($A0@41,17) stands on lx=9, y=17 (0xAA3).
-    #   Frame northern court edge with twin Carved Deku Royal Totems (lx=7, y=15..16) and (lx=11, y=15..16),
-    #   Mossy Stepping Flagstones leading cleanly from bridge onto court (lx=5,7,11, y=17),
-    #   and Wildflower Fern Tufts along south grass lip (lx=6..12, y=20 on 0x034).
-    queue_if_expected(0xA9, 7, 15, {0xAA3, 0xAAD}, 0x09D9)
-    queue_if_expected(0xA9, 7, 16, {0xAA3, 0xAAD}, 0x09DA)
-    queue_if_expected(0xA9, 11, 15, {0xAA3, 0xAAD}, 0x09D9)
-    queue_if_expected(0xA9, 11, 16, {0xAA3, 0xAAD}, 0x09DA)
-    queue_if_expected(0xA9, 6, 16, {0xAA3, 0xAAD}, 0x09DD)
-    queue_if_expected(0xA9, 12, 16, {0xAA3, 0xAAD}, 0x09DD)
-    for lx in (6, 8, 10, 12):
-        queue_if_expected(0xA9, lx, 17, {0xAA3, 0xAAD}, 0x09DD)
-    for lx in (6, 7, 8, 10, 11, 12):
-        queue_if_expected(0xA9, lx, 20, {0x034}, 0x09DC)
-    queue_if_expected(0xA9, 5, 20, {0x034}, 0x09DB)
-    queue_if_expected(0xA9, 13, 20, {0x034}, 0x09DE)
-    # East grass rim & south court landing on 0xA9
-    for lx, ly, tid in (
-        (24, 15, 0x09DC), (25, 16, 0x09DB), (25, 19, 0x09DE), (24, 21, 0x09DC),
-        (25, 23, 0x09DC), (7, 26, 0x09DC), (15, 26, 0x09DB), (17, 27, 0x09DC),
-    ):
-        queue_if_expected(0xA9, lx, ly, {0x034}, tid)
-
-    # Left Explorer Island & West Grass Bank on 0xA8:
-    #   Swamp Explorer ($A0@16,17) stands at (16, 17) (0xAAD).
-    for lx, ly, tid in (
-        (19, 16, 0x09DE), (15, 18, 0x09DD), (17, 18, 0x09DD), (18, 17, 0x09DD),
-        (5, 19, 0x09DC), (6, 20, 0x09DB), (7, 22, 0x09DC), (5, 24, 0x09DE),
-        (6, 7, 0x09DC), (5, 9, 0x09DB), (6, 11, 0x09DC), (10, 26, 0x09DC), (14, 27, 0x09DC),
-    ):
-        queue_if_expected(0xA8, lx, ly, {0x034, 0xAA3, 0xAAD}, tid)
+    for ly in range(32):
+        for lx in range(32):
+            if new_wide[ly][lx] != before_a8[ly][lx]:
+                tile_writes.append((0xA8, lx, ly, before_a8[ly][lx], new_wide[ly][lx]))
+            if new_wide[ly][32 + lx] != before_a9[ly][lx]:
+                tile_writes.append((0xA9, lx, ly, before_a9[ly][lx], new_wide[ly][32 + lx]))
 
     # Tail Palace maps (OW $2E / OW $2F) remain 100% untouched.
-    # --- B. Staged Special OW Deku Village ($A8/$A9) MM Deku King ($A0) + River Zora ($34) ---
-    # z3ed overworld-add-sprite expects parent-area coordinates (0..63 on Wide SW $A8)!
+    # Full 15-sprite lived-in Deku Village roster on Wide SW $A8/$A9 (mirrored p1 Day + p2 Night),
+    # 4. Curated Day+Night Deku Village sprite roster (13 sprites/phase: 9 Deku NPCs + 4 Deku Flowers;
+    #    $34 River Zora removed per Scawful 2026-11-22 ruling),
+    # plus 2 objective OW $2D Phase 2 solid-statue embedding fixes (zero terrain edits on $2D).
     sprite_ops = [
-        {"action": "add", "screen": 0xA8, "x": 41, "y": 17, "sid": 0xA0, "phases": (1, 2), "label": "MM Deku King (SW $A8/A9 41,17)"},
-        {"action": "add", "screen": 0xA8, "x": 28, "y": 17, "sid": 0x34, "phases": (1, 2), "label": "River Zora Coral-Teal Walker (SW $A8 28,17)"},
-        {"action": "add", "screen": 0xA8, "x": 26, "y": 12, "sid": 0x34, "phases": (1, 2), "label": "River Zora Coral-Teal Lagoon Swimmer (SW $A8 26,12)"},
+        # Clear legacy broken/misplaced SW $A8 Phase 1 sprites (including bank-embedded (18,21))
+        {"action": "clear_screen", "screen": 0xA8, "phases": (1, 2), "label": "Reset SW $A8/$A9 p1/p2 to verified Deku Village roster"},
+        # Royal Deku Pavilion ($A9 Throne Court)
+        {"action": "add", "screen": 0xA8, "x": 42, "y": 16, "sid": 0xA0, "phases": (1, 2), "label": "MM Deku King ($A0 sub $03, Throne Dais 42,16)"},
+        {"action": "add", "screen": 0xA8, "x": 38, "y": 19, "sid": 0xA0, "phases": (1, 2), "label": "Village Deku Butler ($A0 sub $04, Glide Trial Host 38,19)"},
+        {"action": "add", "screen": 0xA8, "x": 46, "y": 19, "sid": 0xA0, "phases": (1, 2), "label": "Village Deku Princess ($A0 sub $05, Forecourt East 46,19)"},
+        # Village Citizens, Merchant & Scouts ($A0 sub $06-$08, Mask-Form Aware!)
+        {"action": "add", "screen": 0xA8, "x": 17, "y": 15, "sid": 0xA0, "phases": (1, 2), "label": "Friendly Deku Merchant Scrub ($A0 sub $07, Market Stall 17,15)"},
+        {"action": "add", "screen": 0xA8, "x": 20, "y": 18, "sid": 0xA0, "phases": (1, 2), "label": "Deku Village Citizen #1 ($A0 sub $06, Market Hummock 20,18)"},
+        {"action": "add", "screen": 0xA8, "x": 8,  "y": 25, "sid": 0xA0, "phases": (1, 2), "label": "Deku Village Citizen #2 ($A0 sub $06, SW Lily Meadow 8,25)"},
+        {"action": "add", "screen": 0xA8, "x": 45, "y": 27, "sid": 0xA0, "phases": (1, 2), "label": "Deku Village Citizen #3 ($A0 sub $06, South Goron Pass Guide 45,27)"},
+        {"action": "add", "screen": 0xA8, "x": 7,  "y": 14, "sid": 0xA0, "phases": (1, 2), "label": "West Gate Deku Scout ($A0 sub $08, West Arrival Plaza 7,14)"},
+        {"action": "add", "screen": 0xA8, "x": 42, "y": 8,  "sid": 0xA0, "phases": (1, 2), "label": "Canopy Glide Trial Goal Steward ($A0 sub $08, Butler Perch 42,8)"},
+        # 4 Chained Deku Flower Launch Pads ($77, strictly on 0x0AA3 walkable plinths!)
+        {"action": "add", "screen": 0xA8, "x": 18, "y": 14, "sid": 0x77, "phases": (1, 2), "label": "Deku Flower Pad 1 (Market Hummock N -> NW Islet, 96px N)"},
+        {"action": "add", "screen": 0xA8, "x": 21, "y": 8,  "sid": 0x77, "phases": (1, 2), "label": "Deku Flower Pad 2 (NW Canopy Islet -> Mid-Lagoon Perch, 96px E)"},
+        {"action": "add", "screen": 0xA8, "x": 30, "y": 8,  "sid": 0x77, "phases": (1, 2), "label": "Deku Flower Pad 3 (Mid-Lagoon Perch -> Butler Perch, 96px E)"},
+        {"action": "add", "screen": 0xA8, "x": 42, "y": 20, "sid": 0x77, "phases": (1, 2), "label": "Deku Flower Pad 4 (Royal Throne Court S -> South Promenade, 64px S)"},
+        # Objective OW $2D Phase 2 solid-statue embedding fixes (zero terrain edits on $2D)
+        {"action": "move_match", "screen": 0x2D, "phase": 2, "sid": 0xA0, "from_x": 21, "from_y": 3, "to_x": 23, "to_y": 3, "label": "Fix OW $2D p2 Withering Scrub embedded in left statue 0x681"},
+        {"action": "move_match", "screen": 0x2D, "phase": 2, "sid": 0x14, "from_x": 13, "from_y": 20, "to_x": 14, "to_y": 19, "label": "Fix OW $2D p2 Business Scrub embedded in left statue 0x687"},
     ]
     return tile_writes, sprite_ops
 
 
 def _bfs_reachable(grid: list[list[int]], ctx: cos.OverworldContext, map_id: int, start: tuple[int, int]) -> set[tuple[int, int]]:
     h, w = len(grid), len(grid[0])
-    walkable = {0x00, 0x05, 0x06, 0x07, 0x0E, 0x0F, 0x14, 0x15, 0x16, 0x17, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x40}
+    walkable = {0x00, 0x05, 0x06, 0x07, 0x09, 0x0E, 0x0F, 0x14, 0x15, 0x16, 0x17, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x40, 0x48, 0x4A}
 
     def can_walk(x: int, y: int) -> bool:
         tid = grid[y][x]
@@ -457,10 +842,13 @@ def run_proposal(
     src_bytes = bytearray(src_rom_path.read_bytes())
     src_sha = hashlib.sha256(src_bytes).hexdigest()
 
-    # 1. Verify Bank $62 empty & Tile16 IDs unpinned + unused globally
-    nonzero_b62 = sum(1 for b in src_bytes[BANK62_PC_START:BANK62_PC_END] if b != 0)
-    if nonzero_b62 != 0:
-        raise RuntimeError(f"Bank $62 not empty ({nonzero_b62} non-zero bytes)")
+    # 1. Verify ASM-unowned Bank $5C high tail empty & Tile16 IDs unpinned + unused globally
+    nonzero_pack = sum(1 for b in src_bytes[SHEET_2B_PACK_PC_START:SHEET_2B_PACK_PC_END] if b not in (0x00, 0xFF))
+    if nonzero_pack != 0:
+        raise RuntimeError(
+            f"Bank $5C pack window 0x{SHEET_2B_PACK_PC_START:06X}..0x{SHEET_2B_PACK_PC_END:06X} "
+            f"not empty ({nonzero_pack} non-empty bytes)"
+        )
 
     ctx = cos.OverworldContext(bytes(src_bytes), ROOT)
     used_chrs_in_4 = set()
@@ -587,7 +975,9 @@ def run_proposal(
         "mode": mode,
         "source_rom": str(src_rom_path),
         "source_sha256": src_sha,
-        "sheet_2b_bank62_bytes": len(comp_2b),
+        "sheet_2b_pack_pc": f"0x{SHEET_2B_PACK_PC_START:06X}",
+        "sheet_2b_pack_snes": f"${0x80 | (SHEET_2B_PACK_PC_START // 0x8000):02X}:{0x8000 | (SHEET_2B_PACK_PC_START & 0x7FFF):04X}",
+        "sheet_2b_pack_bytes": len(comp_2b),
         "reserved_2b_chars": {k: f"0x{v:02X}" for k, v in RESERVED_2B_CHARS.items()},
         "new_tile16_ids": [f"0x{t:04X}" for t in NEW_TILE16_IDS],
         "tile_write_count": len(tile_writes),
@@ -612,7 +1002,7 @@ def run_proposal(
         raise ValueError("--work-dir is required in apply mode")
     _refuse_if_unsafe_target(work_rom_path)
 
-    # 3. Apply Sheet $2B relocation into Bank $62 + new Tile16 entries on staged ROM copy
+    # 3. Apply Sheet $2B relocation into ASM-unowned Bank $5C high tail ($DC:F000) + new Tile16 entries
     rom = bytearray(src_bytes)
     raw_dir = bytes(rom[lnl.DIRECTORY_PC : lnl.DIRECTORY_PC + lnl.DIRECTORY_SIZE])
     revision = struct.unpack_from("<H", raw_dir, 8)[0] if raw_dir.startswith(lnl.MAGIC) else 0
@@ -621,10 +1011,14 @@ def run_proposal(
     else:
         capacity, tail_actor_bank, entries_map = 160, 0x4C, None
 
-    b62_cursor = BANK62_PC_START
-    rom[b62_cursor : b62_cursor + len(comp_2b)] = comp_2b
-    snes_bank = 0x80 | (b62_cursor // 0x8000)
-    snes_addr = 0x8000 | (b62_cursor & 0x7FFF)
+    pack_cursor = SHEET_2B_PACK_PC_START
+    if pack_cursor + len(comp_2b) > SHEET_2B_PACK_PC_END:
+        raise RuntimeError(
+            f"Sheet $2B compressed payload ({len(comp_2b)} B) exceeds Bank $5C high tail window"
+        )
+    rom[pack_cursor : pack_cursor + len(comp_2b)] = comp_2b
+    snes_bank = 0x80 | (pack_cursor // 0x8000)
+    snes_addr = 0x8000 | (pack_cursor & 0x7FFF)
     hi = (snes_addr >> 8) & 0xFF
     lo = snes_addr & 0xFF
     for tb, th, tl in (
@@ -634,14 +1028,14 @@ def run_proposal(
         rom[tb + SHEET_2B_ID] = snes_bank
         rom[th + SHEET_2B_ID] = hi
         rom[tl + SHEET_2B_ID] = lo
-    b62_cursor += (len(comp_2b) + 15) & ~15
+    pack_cursor += (len(comp_2b) + 15) & ~15
 
     for tid, quads in new_t16_defs.items():
         off = sic.PC_MAP16_EXPANDED + tid * 8
         for qi, q in enumerate(quads):
             _write_u16(rom, off + qi * 2, q)
 
-    # Split writes: >= 0xA0 (SW $A8/$A9) via native Map32 + Bank $62; < 0xA0 via z3ed overworld-set-tile
+    # Split writes: >= 0xA0 (SW $A8/$A9) via native Map32 + Bank $5C sheet; < 0xA0 via z3ed overworld-set-tile
     tail_writes: dict[int, list[tuple[int, int, int]]] = {}
     base_writes: list[tuple[int, int, int, int, int]] = []
     for item in tile_writes:
@@ -668,11 +1062,14 @@ def run_proposal(
         for idx, q in enumerate(m32_table):
             m32_lookup.setdefault(q, idx)
         free_t32 = [idx for idx in range(len(m32_table)) if idx not in used_t32]
-        # Store compressed Map32 planes inside trailing free pad of eid=212 (Bank $4A, $CA:xxxx)
+        # Store compressed Map32 planes inside trailing free pad of eid=212 (Bank $4A, $CA:xxxx),
+        # spilling cleanly into the freed original $A8/$A9 Bank $49 ($C9:xxxx) region if needed,
         # so every OOSOW192 atlas-span invariant passes 100% in z3ed & Lyra directory CRC!
         atlas_pc = 0x257CB0
         if not all(b in (0x00, 0xFF) for b in rom[atlas_pc:0x258000]):
             raise RuntimeError("Bank $4A (eid=212) trailing atlas region is not free")
+        orig_a89_pc = ctp.snes_to_pc(ctp.read_u24(rom, hi_base + 0xA8 * 3))
+        orig_a89_end = orig_a89_pc + 520  # original $A8/$A9 hi+lo planes live contiguously in Bank $49
 
         for m_id, edits in sorted(tail_writes.items()):
             grid = [list(r) for r in ctx.screen_grid(m_id)]
@@ -698,12 +1095,28 @@ def run_proposal(
                 comp = _lz2_compress_ow(raw_plane)
                 if ctp.lz2_decompress_ow(comp, 0, max_output=256) != raw_plane:
                     raise RuntimeError(f"Map 0x{m_id:02X} OW LZ2 round-trip verification failed")
-                if atlas_pc + len(comp) > 0x258000:
-                    raise RuntimeError("Bank $4A (eid=212) trailing atlas pad exhausted storing SW $A8/$A9 planes")
-                rom[atlas_pc : atlas_pc + len(comp)] = comp
-                snes_ptr = (0xCA << 16) | (0x8000 | (atlas_pc & 0x7FFF))
-                _write_u24(rom, tbl_base + m_id * 3, snes_ptr)
-                atlas_pc += len(comp)
+                if atlas_pc + len(comp) <= 0x258000:
+                    rom[atlas_pc : atlas_pc + len(comp)] = comp
+                    snes_ptr = (0xCA << 16) | (0x8000 | (atlas_pc & 0x7FFF))
+                    _write_u24(rom, tbl_base + m_id * 3, snes_ptr)
+                    atlas_pc += len(comp)
+                elif orig_a89_pc + len(comp) <= orig_a89_end:
+                    rom[orig_a89_pc : orig_a89_pc + len(comp)] = comp
+                    bank_byte = 0x80 | (orig_a89_pc // 0x8000)
+                    snes_ptr = (bank_byte << 16) | (0x8000 | (orig_a89_pc & 0x7FFF))
+                    _write_u24(rom, tbl_base + m_id * 3, snes_ptr)
+                    orig_a89_pc += len(comp)
+                else:
+                    raise RuntimeError("Atlas storage exhausted storing SW $A8/$A9 planes")
+
+    # Enforce SW $A8/$A9 Day/Night/Peace sprGfx=$0B (Sheet $A6 + $B8) & sprPal=$03 (Deku SP-5)
+    for m_id in TARGET_MAPS:
+        for gfx_key in ("special_sprite_gfx", "special_sprite_gfx_phase1", "special_sprite_gfx_phase2"):
+            if gfx_key in ctx.native_tables:
+                rom[ctx.native_tables[gfx_key] + m_id] = 0x0B
+        for pal_key in ("special_sprite_palettes", "special_sprite_palettes_phase1", "special_sprite_palettes_phase2"):
+            if pal_key in ctx.native_tables:
+                rom[ctx.native_tables[pal_key] + m_id] = 0x03
 
     if entries_map is not None:
         dir_entries = [(eid, addr, rows) for eid, (addr, rows) in entries_map.items()]
@@ -750,26 +1163,85 @@ def run_proposal(
                 f"{proc.stdout}\n{proc.stderr}"
             )
 
-    # Flush staged $A0 sprites via z3ed overworld-add-sprite (idempotent check)
+    def _list_sprites(screen_id: int, phase_id: int) -> list[dict]:
+        lst = subprocess.run(
+            [
+                str(z3ed),
+                "overworld-list-sprites",
+                f"--rom={work_rom_path}",
+                f"--screen=0x{screen_id:02X}",
+                f"--phase={phase_id}",
+                "--format=json",
+            ],
+            capture_output=True,
+            text=True,
+        )
+        if lst.returncode == 0 and "{" in lst.stdout:
+            doc = json.loads(lst.stdout[lst.stdout.index("{") :])
+            return doc["Overworld Sprites"]["sprites"]
+        return []
+
+    # Flush staged sprite ops via z3ed (clear_screen, add, move_match)
     added_sprites = 0
+    moved_sprites = 0
+    removed_sprites = 0
     for op in sprite_ops:
-        screen, tx, ty, sid = op["screen"], op["x"], op["y"], op["sid"]
-        for phase in op["phases"]:
-            lst = subprocess.run(
-                [
-                    str(z3ed),
-                    "overworld-list-sprites",
-                    f"--rom={work_rom_path}",
-                    f"--screen=0x{screen:02X}",
-                    f"--phase={phase}",
-                    "--format=json",
-                ],
-                capture_output=True,
-                text=True,
-            )
-            if lst.returncode == 0 and "{" in lst.stdout:
-                doc = json.loads(lst.stdout[lst.stdout.index("{") :])
-                cur_sprites = doc["Overworld Sprites"]["sprites"]
+        act = op["action"]
+        screen = op["screen"]
+        if act == "clear_screen":
+            for phase in op["phases"]:
+                cur = _list_sprites(screen, phase)
+                # Remove from highest index downward so indices stay valid
+                for idx in range(len(cur) - 1, -1, -1):
+                    rm_proc = subprocess.run(
+                        [
+                            str(z3ed),
+                            "overworld-remove-sprite",
+                            f"--rom={work_rom_path}",
+                            f"--screen=0x{screen:02X}",
+                            f"--phase={phase}",
+                            f"--index={idx}",
+                            "--write",
+                            "--format=json",
+                        ],
+                        capture_output=True,
+                        text=True,
+                    )
+                    if rm_proc.returncode == 0:
+                        removed_sprites += 1
+        elif act == "move_match":
+            phase = op["phase"]
+            sid = op["sid"]
+            fx, fy = op["from_x"], op["from_y"]
+            tx, ty = op["to_x"], op["to_y"]
+            cur = _list_sprites(screen, phase)
+            for idx, s in enumerate(cur):
+                if int(s["sprite_id"], 16) == sid and s["tile"].replace(" ", "") == f"({fx},{fy})":
+                    mv_proc = subprocess.run(
+                        [
+                            str(z3ed),
+                            "overworld-move-sprite",
+                            f"--rom={work_rom_path}",
+                            f"--screen=0x{screen:02X}",
+                            f"--phase={phase}",
+                            f"--index={idx}",
+                            f"--x={tx}",
+                            f"--y={ty}",
+                            f"--expect-id=0x{sid:02X}",
+                            "--write",
+                            "--format=json",
+                        ],
+                        capture_output=True,
+                        text=True,
+                    )
+                    if mv_proc.returncode != 0:
+                        raise RuntimeError(f"z3ed overworld-move-sprite failed: {mv_proc.stdout}\n{mv_proc.stderr}")
+                    moved_sprites += 1
+                    break
+        elif act == "add":
+            tx, ty, sid = op["x"], op["y"], op["sid"]
+            for phase in op["phases"]:
+                cur_sprites = _list_sprites(screen, phase)
                 if any(
                     s["map_id"].lower() == f"0x{screen:02x}"
                     and int(s["sprite_id"], 16) == sid
@@ -777,42 +1249,90 @@ def run_proposal(
                     for s in cur_sprites
                 ):
                     continue
-            add_proc = subprocess.run(
-                [
-                    str(z3ed),
-                    "overworld-add-sprite",
-                    f"--rom={work_rom_path}",
-                    f"--screen=0x{screen:02X}",
-                    f"--phase={phase}",
-                    f"--id=0x{sid:02X}",
-                    f"--x={tx}",
-                    f"--y={ty}",
-                    "--write",
-                    "--format=json",
-                ],
-                capture_output=True,
-                text=True,
-            )
-            if add_proc.returncode == 0:
+                add_proc = subprocess.run(
+                    [
+                        str(z3ed),
+                        "overworld-add-sprite",
+                        f"--rom={work_rom_path}",
+                        f"--screen=0x{screen:02X}",
+                        f"--phase={phase}",
+                        f"--id=0x{sid:02X}",
+                        f"--x={tx}",
+                        f"--y={ty}",
+                        "--write",
+                        "--format=json",
+                    ],
+                    capture_output=True,
+                    text=True,
+                )
+                if add_proc.returncode != 0:
+                    raise RuntimeError(
+                        f"z3ed overworld-add-sprite failed at 0x{screen:02X} p{phase} ({tx},{ty}) 0x{sid:02X}:\n"
+                        f"{add_proc.stdout}\n{add_proc.stderr}"
+                    )
                 added_sprites += 1
 
-    # Verify BFS walkability post-apply on staged ROM
+    # Verify BFS walkability post-apply on staged ROM across ALL main districts + entry/exit!
     post_rom = work_rom_path.read_bytes()
     post_ctx = cos.OverworldContext(post_rom, ROOT)
     _, _, post_a8 = post_ctx.area_grid(0xA8)
-    reach_a8 = _bfs_reachable(post_a8, post_ctx, 0xA8, (16, 17))
-    if (41, 17) not in reach_a8 or (28, 17) not in reach_a8:
-        raise RuntimeError("BFS walkability broken between court Plaza (16,17), River Zora Envoy (28,17), and MM Deku King (41,17)!")
+    reach_a8 = _bfs_reachable(post_a8, post_ctx, 0xA8, (4, 14))
+    must_reach = {
+        "West Gate Entry": (4, 14),
+        "West Gate Scout": (7, 14),
+        "Market Hummock Merchant": (17, 15),
+        "Market Hummock Citizen": (20, 18),
+        "SW Lily Meadow Citizen": (8, 25),
+        "Central Boardwalk Envoy": (28, 16),
+        "MM Deku King Dais": (42, 16),
+        "Royal Forecourt Butler": (38, 19),
+        "Royal Forecourt Princess": (46, 19),
+        "Butler Canopy Perch Goal": (42, 8),
+        "South Promenade Guide": (45, 27),
+        "South Goron Coast Pass": (45, 30),
+    }
+    missing_reach = {k: pt for k, pt in must_reach.items() if pt not in reach_a8}
+    if missing_reach:
+        raise RuntimeError(f"BFS walkability broken from West Entry (4,14): missing {missing_reach}")
+
+    # Verify Deku Flower pads & hover corridors (zero 0x01 walls, zero non-0x0153 0x02 blockers!)
+    flower_pads = [(18, 14), (21, 8), (30, 8), (42, 20)]
+    for fx, fy in flower_pads:
+        if post_a8[fy][fx] != 0x0AA3:
+            raise RuntimeError(f"Deku Flower pad ({fx},{fy}) is on 0x{post_a8[fy][fx]:04X}, expected 0x0AA3!")
+
+    corridors = {
+        "Pad1_N_to_NW_Islet": [(18, y) for y in range(8, 15)],
+        "Pad2_E_to_Mid_Perch": [(x, 8) for x in range(21, 30)],
+        "Pad3_E_to_Butler_Perch": [(x, 8) for x in range(30, 39)],
+        "Pad4_S_to_South_Prom": [(42, y) for y in range(20, 26)],
+    }
+    corridor_report: dict[str, str] = {}
+    for cname, pts in corridors.items():
+        for cx, cy in pts:
+            tid = post_a8[cy][cx]
+            m_id = 0xA8 if cx < 32 else 0xA9
+            for q in post_ctx.tile16_words(m_id, tid):
+                ch = q & 0x3FF
+                tt = post_ctx.ow_tt[ch] if ch < len(post_ctx.ow_tt) else 0x01
+                if tt == 0x01 or (tt == 0x02 and ch != 0x0153):
+                    raise RuntimeError(
+                        f"Hover corridor {cname} blocked at ({cx},{cy}) tid=0x{tid:04X} chr=0x{ch:03X} tt=0x{tt:02X}"
+                    )
+        corridor_report[cname] = f"CLEAR ({len(pts)} tiles)"
 
     summary["work_rom"] = str(work_rom_path)
     summary["work_sha256"] = _sha256(work_rom_path)
     summary["added_sprites"] = added_sprites
+    summary["removed_sprites"] = removed_sprites
+    summary["moved_sprites"] = moved_sprites
     summary["bfs_a8_court_reachable"] = len(reach_a8)
+    summary["hover_corridors"] = corridor_report
 
     if render_dir is not None:
         render_dir.mkdir(parents=True, exist_ok=True)
         rendered: list[str] = []
-        for m in (0xA8,):
+        for m in (0xA8, 0x2D):
             out_png = render_dir / f"map_{m:02X}_polished.png"
             subprocess.run(
                 [
@@ -828,6 +1348,20 @@ def run_proposal(
                 text=True,
             )
             rendered.append(str(out_png))
+            out_clean = render_dir / f"map_{m:02X}_clean.png"
+            subprocess.run(
+                [
+                    str(z3ed),
+                    "overworld-render",
+                    f"--rom={work_rom_path}",
+                    f"--screen=0x{m:02X}",
+                    f"--out={out_clean}",
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            rendered.append(str(out_clean))
         summary["rendered_maps"] = rendered
 
     return summary
