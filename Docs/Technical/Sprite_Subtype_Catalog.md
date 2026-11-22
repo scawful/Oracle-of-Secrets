@@ -9,10 +9,10 @@
 | Metric | Count |
 |---|---:|
 | Tracked Custom / Hooked Sprite IDs | 63 |
-| Total Tracked Sprite + Subtype / World Entries | 170 |
+| Total Tracked Sprite + Subtype / World Entries | 175 |
 | Multi-Variant / Multi-World / Parameterized IDs | 39 |
 | Parameterized Encounter-Index Sprites (`subtype=*`) | 3 |
-| Named ASM Subtype Constants (`!Sub_*`) | 123 |
+| Named ASM Subtype Constants (`!Sub_*`) | 128 |
 
 ## Multi-Variant & Subtype Families (Quick Lookup)
 
@@ -58,7 +58,7 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$EF` (239) | Poltergeist (18 variants: Chair / Lantern / Pot / ...) | `subtype` | `$00` Poltergeist (Chair) [UW] (`!Sub_Poltergeist_Chair`)<br>`$01` Poltergeist (Lantern) [UW] (`!Sub_Poltergeist_Lantern`)<br>`$03` Poltergeist (Pot) [UW] (`!Sub_Poltergeist_Pot`)<br>`$04` Poltergeist (Alt Chair 1) [UW] (`!Sub_Poltergeist_AltChair1`)<br>`$05` Poltergeist (Alt Chair 2) [UW] (`!Sub_Poltergeist_AltChair2`)<br>`$06` Poltergeist (Plate) [UW] (`!Sub_Poltergeist_Plate`)<br>`$08` Poltergeist (Block) [UW] (`!Sub_Poltergeist_Block`)<br>`$09` Poltergeist (Pillar) [UW] (`!Sub_Poltergeist_Pillar`)<br>`$0A` Poltergeist (Barrel) [UW] (`!Sub_Poltergeist_Barrel`)<br>`$0B` Poltergeist (Small Vase) [UW] (`!Sub_Poltergeist_Vase`)<br>`$0C` Poltergeist (Right Wall Window) [UW] (`!Sub_Poltergeist_WindowRight`)<br>`$0D` Poltergeist (Left Wall Window) [UW] (`!Sub_Poltergeist_WindowLeft`)<br>`$10` Poltergeist (Picture Frame) [UW] (`!Sub_Poltergeist_PictureFrame`)<br>`$11` Poltergeist (Axe) [UW] (`!Sub_Poltergeist_Axe`)<br>`$12` Poltergeist (Knife) [UW] (`!Sub_Poltergeist_Knife`)<br>`$13` Poltergeist (Fork) [UW] (`!Sub_Poltergeist_Fork`)<br>`$14` Poltergeist (Bed) [UW] (`!Sub_Poltergeist_Bed`)<br>`$15` Poltergeist (Shutter Door) [UW] (`!Sub_Poltergeist_ShutterDoor`) |
 | `$F0` (240) | Mermaid / Maple / Librarian | `subtype` | `$00` Mermaid (`!Sub_Mermaid_Default`)<br>`$01` Maple (`!Sub_Mermaid_Maple`)<br>`$02` Librarian (`!Sub_Mermaid_Librarian`) |
 | `$F1` (241) | Korok (Makar / Hollo / Rown) | `subtype` | `$00` Korok (Makar) (`!Sub_Korok_Makar`)<br>`$01` Korok (Hollo) (`!Sub_Korok_Hollo`)<br>`$02` Korok (Rown) (`!Sub_Korok_Rown`) |
-| `$F2` (242) | Goron (Kalyxo Guard / Eon Abyss / D6/D7 Stationary / MC Punching) | `subtype`, `world`, `room_or_area` | `$00` Goron (Kalyxo Guard) [LW] (`!Sub_Goron_Guard`)<br>`$00` Goron (Eon Abyss) [Eon] (`!Sub_Goron_Guard`)<br>`$00` Goron (D6/D7 Stationary) [UW / Rooms $0D7/$0D9] (`!Sub_Goron_Guard`)<br>`$02` Goron (MC Punching) (`!Sub_Goron_Punching`) |
+| `$F2` (242) | Goron (9 variants: Kalyxo Guard / Eon Abyss / D6/D7 Stationary / ...) | `subtype`, `world`, `room_or_area` | `$00` Goron (Kalyxo Guard) [LW] (`!Sub_Goron_Guard`)<br>`$00` Goron (Eon Abyss) [Eon] (`!Sub_Goron_Guard`)<br>`$00` Goron (D6/D7 Stationary) [UW / Rooms $0D7/$0D9] (`!Sub_Goron_Guard`)<br>`$02` Goron (MC Punching) (`!Sub_Goron_Punching`)<br>`$03` Goron (Village Elder) (`!Sub_Goron_Elder`)<br>`$04` Goron (MM Kalyxo Villager) (`!Sub_Goron_MmKalyxo`)<br>`$05` Goron (Weathered Veteran) (`!Sub_Goron_Darmani`)<br>`$06` Goron (Young Goron) (`!Sub_Goron_Son`)<br>`$07` Goron (Curled Boulder) (`!Sub_Goron_Boulder`) |
 
 ## Complete Custom Sprite & Subtype Registry (`$03`–`$F2`)
 
@@ -231,9 +231,14 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$F1` | 241 | `Sprite_Korok` | `$01` | `!Sub_Korok_Hollo` | `Any` | Any | Korok (Hollo) | Slot 3 $B7; Prep overwrites SprSubtype from placement coords |
 | `$F1` | 241 | `Sprite_Korok` | `$02` | `!Sub_Korok_Rown` | `Any` | Any | Korok (Rown) | Slot 3 $B7; Prep overwrites SprSubtype from placement coords |
 | `$F2` | 242 | `Sprite_Goron` | `$00` | `!Sub_Goron_Guard` | `LW` | Default | Goron (Kalyxo Guard) | OW $36 Rock Meat trade (5 pieces opens D6 mines); Slot 2 Kalyxo Goron sheet |
-| `$F2` | 242 | `Sprite_Goron` | `$00` | `!Sub_Goron_Guard` | `Eon` | Default | Goron (Eon Abyss) | Auto-selected when WORLDFLAG != 0; OW $55 sings ($01B2); random idle/punch elsewhere ($01B0/$01B1) |
+| `$F2` | 242 | `Sprite_Goron` | `$00` | `!Sub_Goron_Guard` | `Eon` | Default | Goron (Eon Abyss) | Auto-selected when WORLDFLAG != 0; OW $55 sings ($01B2); Lupo $5E north peak always runs Greatblade hook; random idle/punch elsewhere ($01B0/$01B1) |
 | `$F2` | 242 | `Sprite_Goron` | `$00` | `!Sub_Goron_Guard` | `UW` | Rooms $0D7/$0D9 | Goron (D6/D7 Stationary) | Stationary mode via D6ChuActor_IsRoom in Rooms $0D7/$0D9 (note sub $01 currently falls through to default) |
-| `$F2` | 242 | `Sprite_Goron` | `$02` | `!Sub_Goron_Punching` | `Any` | Any | Goron (MC Punching) | Place on Kalyxo OW/D6; native 3BPP gFA ($87) via vanilla $00E772/$00DFB8/$00DEFF (0 custom NMI DMA); 7/7 lossless OBJ5 Low ($2B) leaving PALB_SPR5B untouched |
+| `$F2` | 242 | `Sprite_Goron` | `$02` | `!Sub_Goron_Punching` | `Any` | Any | Goron (MC Punching) | Place on SW $B0/D6 (avoid OW $36 Goriya Slot 3); native 3BPP gFA ($87) via vanilla $00E772/$00DFB8/$00DEFF (0 custom NMI DMA); 7/7 lossless OBJ5 Low ($2B) leaving PALB_SPR5B untouched |
+| `$F2` | 242 | `Sprite_Goron` | `$03` | `!Sub_Goron_Elder` | `Any` | Any | Goron (Village Elder) | Bank $64 Slot 1 4BPP linear ($40-$7F) + 15-color Day/Night SP-6; OW $36/$B0 selector assigns Role 1 (Mines-open aware) |
+| `$F2` | 242 | `Sprite_Goron` | `$04` | `!Sub_Goron_MmKalyxo` | `Any` | Any | Goron (MM Kalyxo Villager) | Bank $64 Slot 1 4BPP linear + SP-6; OW $36/$B0 selector assigns DesertGuide/ScoutCliffs/ScoutShrine roles |
+| `$F2` | 242 | `Sprite_Goron` | `$05` | `!Sub_Goron_Darmani` | `Any` | Any | Goron (Weathered Veteran) | Bank $64 Slot 1 4BPP linear + SP-6; OW $36 tile 26x44 assigns Role 7 Garo-Rumor watcher reacting to GaroMaskOwned |
+| `$F2` | 242 | `Sprite_Goron` | `$06` | `!Sub_Goron_Son` | `Any` | Any | Goron (Young Goron) | Bank $64 Slot 1 4BPP linear + SP-6; OW $36/$B0 selector assigns Role 3 bouncy hop near Link & RockMeat reaction |
+| `$F2` | 242 | `Sprite_Goron` | `$07` | `!Sub_Goron_Boulder` | `Any` | Any | Goron (Curled Boulder) | Curls into 24x24 boulder until Link approaches (<40px) or presses A; shakes + emits $4E rock dust + uncurls into MM Kalyxo Goron; recurls when Link leaves (>=84px) |
 
 ## ASM Subtype Constant Index (`!Sub_*`)
 
@@ -364,6 +369,11 @@ Defined automatically in `Sprites/sprite_registry_ids.asm` (included at the top 
 | `!Sub_Korok_Rown` | `$02` | `$F1` (`Sprite_Korok`) | Korok (Rown) | Any |
 | `!Sub_Goron_Guard` | `$00` | `$F2` (`Sprite_Goron`) | Goron (Kalyxo Guard) | LW |
 | `!Sub_Goron_Punching` | `$02` | `$F2` (`Sprite_Goron`) | Goron (MC Punching) | Any |
+| `!Sub_Goron_Elder` | `$03` | `$F2` (`Sprite_Goron`) | Goron (Village Elder) | Any |
+| `!Sub_Goron_MmKalyxo` | `$04` | `$F2` (`Sprite_Goron`) | Goron (MM Kalyxo Villager) | Any |
+| `!Sub_Goron_Darmani` | `$05` | `$F2` (`Sprite_Goron`) | Goron (Weathered Veteran) | Any |
+| `!Sub_Goron_Son` | `$06` | `$F2` (`Sprite_Goron`) | Goron (Young Goron) | Any |
+| `!Sub_Goron_Boulder` | `$07` | `$F2` (`Sprite_Goron`) | Goron (Curled Boulder) | Any |
 
 ## Yaze & Tooling Integration
 
