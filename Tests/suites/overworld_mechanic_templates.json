@@ -1,0 +1,181 @@
+{
+  "name": "overworld_mechanic_templates",
+  "version": 1,
+  "checkpoints": "Data/debug/checkpoints.json",
+  "description": "Standard declarative Mesen2-OOS overworld & mechanic scenario templates shared by Goron Overworld ($36/$B0), Garo Mask ($36), Deku Flower Hover ($2D/$A8/$A9), and Courage Jungle ($A6). Clone or extend scenarios with Tests/native/suite_runner.py.",
+  "scenarios": [
+    {
+      "id": "tpl_goron_desert_d6_roundtrip",
+      "kind": "entrance_roundtrip",
+      "checkpoint": "d6-entrance",
+      "entrance": 39,
+      "room": 152,
+      "parent_map": 54,
+      "max_black_scanlines": 0,
+      "jump_target": {
+        "kind": "overworld",
+        "id": 54,
+        "x": 256,
+        "y": 464
+      },
+      "note": "Template for @goron-overworld: Goron Mines entrance $27 -> room $0098 -> exit onto OW $36 (Goron Desert) with zero black scanlines."
+    },
+    {
+      "id": "tpl_shrine_power_b0_roundtrip",
+      "kind": "entrance_roundtrip",
+      "checkpoint": "jump-shrine-power",
+      "entrance": 9,
+      "room": 132,
+      "parent_map": 176,
+      "max_black_scanlines": 0,
+      "jump_target": {
+        "kind": "overworld",
+        "id": 176,
+        "x": 336,
+        "y": 336
+      },
+      "note": "Template for @goron-overworld / @shrine-power-int: Shrine of Power main entrance $09 -> room $0084 -> exit onto SW $B0 (module $0B)."
+    },
+    {
+      "id": "tpl_deku_hover_burrow_no_grab_race",
+      "kind": "state_contract",
+      "checkpoint": "jump-bean-spot1",
+      "land": {
+        "via_room": 254,
+        "area": 35
+      },
+      "after_land": [
+        {
+          "addr": "0x7E02B2",
+          "value": 1,
+          "name": "CurrentMask_Deku"
+        },
+        {
+          "addr": "0x7E00BC",
+          "value": 53,
+          "name": "LinkGraphics_Deku"
+        }
+      ],
+      "buttons": "A",
+      "frames": 18,
+      "expect_mem": [
+        {
+          "addr": "0x7E02B2",
+          "value": 1,
+          "name": "remains_deku_form"
+        },
+        {
+          "addr": "0x7E0010",
+          "min": 9,
+          "max": 11,
+          "name": "playable_overworld_module"
+        },
+        {
+          "addr": "0x7E0376",
+          "value": 0,
+          "name": "no_wall_grab_latch"
+        }
+      ],
+      "jump_target": {
+        "kind": "overworld",
+        "id": 35,
+        "x": 2360,
+        "y": 2808
+      },
+      "note": "Template for @deku-hover-mech: clone with Tail Pond $2D / SW $A8/$A9 flower coords (and symbol assertions via --symbols) to prove A-burrow clears $5D=$11 dash & $0376 grab and enters hover $5D=$0A."
+    },
+    {
+      "id": "tpl_deku_hover_vblank",
+      "kind": "vblank_budget",
+      "mechanic": "deku",
+      "area": 35,
+      "via_room": 254,
+      "frames": 90,
+      "max_overruns": 0,
+      "max_black_scanlines": 0,
+      "buttons": "A",
+      "after_land": [
+        {
+          "addr": "0x7E02B2",
+          "value": 1,
+          "name": "CurrentMask_Deku"
+        },
+        {
+          "addr": "0x7E00BC",
+          "value": 53,
+          "name": "LinkGraphics_Deku"
+        }
+      ],
+      "jump_target": {
+        "kind": "overworld",
+        "id": 35,
+        "x": 2360,
+        "y": 2808
+      },
+      "note": "Template for @deku-hover-mech: confirms Deku hover wing/leaf DMA stays strictly within VBlank budget (0 overruns, 0 black scanlines)."
+    },
+    {
+      "id": "tpl_garo_mask_desert_form_state",
+      "kind": "state_contract",
+      "checkpoint": "d6-entrance",
+      "land": {
+        "via_room": 152,
+        "area": 54
+      },
+      "after_land": [
+        {
+          "addr": "0x7EF3AF",
+          "value": 1,
+          "name": "GaroMaskOwned"
+        },
+        {
+          "addr": "0x7E02B2",
+          "value": 8,
+          "name": "CurrentMask_Garo"
+        }
+      ],
+      "buttons": "Right",
+      "frames": 24,
+      "expect_mem": [
+        {
+          "addr": "0x7EF3AF",
+          "value": 1,
+          "name": "garo_mask_owned"
+        },
+        {
+          "addr": "0x7E02B2",
+          "value": 8,
+          "name": "garo_mask_active"
+        },
+        {
+          "addr": "0x7E008A",
+          "value": 54,
+          "name": "on_goron_desert_36"
+        }
+      ],
+      "jump_target": {
+        "kind": "overworld",
+        "id": 54,
+        "x": 256,
+        "y": 464
+      },
+      "note": "Template for @garo-mask-seq: Garo Mask (CurrentMask=$08, GaroMaskOwned=$7EF3AF) active on OW $36. Extend with Song of Healing / Garo duel state assertions using symbol entries in expect_mem."
+    },
+    {
+      "id": "tpl_courage_shrine_a6_roundtrip",
+      "kind": "entrance_roundtrip",
+      "checkpoint": "jump-shrine-courage",
+      "entrance": 12,
+      "room": 83,
+      "parent_map": 166,
+      "max_black_scanlines": 0,
+      "jump_target": {
+        "kind": "overworld",
+        "id": 166,
+        "x": 848,
+        "y": 128
+      },
+      "note": "Template for @courage-jungle: Shrine of Courage entrance $0C -> room $0053 -> exit onto SW $A6 (module $0B)."
+    }
+  ]
+}

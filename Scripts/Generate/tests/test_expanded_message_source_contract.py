@@ -16,16 +16,21 @@ sys.path.insert(0, str(GENERATE_DIR))
 from validate_expanded_message_source import (  # noqa: E402
     ASM_INCLUDE_PATH,
     BUNDLE_PATH,
+    FIRST_MESSAGE_ID,
     MESSAGE_DATA_END,
     MESSAGE_DATA_START,
     MIN_MESSAGE_COUNT,
     MESSAGE_WRAPPER_PATH,
     PROGRESSION_DATA_START,
     PROGRESSION_PATH,
+    REGISTRY_PATH,
     MessageSourceContractError,
     _encode_bundle_messages,
     _encode_message_text,
     _render_asm_include,
+    check_proposed_claim,
+    compare_registries_for_collisions,
+    main as validate_main,
     validate_contract,
 )
 
@@ -36,6 +41,7 @@ class ExpandedMessageSourceContractTest(unittest.TestCase):
         root = Path(temp.name)
         for relative in (
             BUNDLE_PATH,
+            REGISTRY_PATH,
             ASM_INCLUDE_PATH,
             MESSAGE_WRAPPER_PATH,
             PROGRESSION_PATH,
@@ -153,15 +159,128 @@ class ExpandedMessageSourceContractTest(unittest.TestCase):
             (root / BUNDLE_PATH).read_text(encoding="ascii")
         )
         new_id = len(bundle["messages"])
+        abs_id = FIRST_MESSAGE_ID + new_id
         bundle["messages"].append(
             {"bank": "expanded", "id": new_id, "text": "New line."}
         )
         bundle["counts"]["expanded"] = len(bundle["messages"])
         self.write_bundle_and_include(root, bundle)
 
+        registry = json.loads((root / REGISTRY_PATH).read_text(encoding="utf-8"))
+        registry["current_expanded_end"] = f"0x{abs_id:03X}"
+        registry["next_append_id"] = f"0x{abs_id + 1:03X}"
+        registry["ranges"].append({
+            "start": f"0x{abs_id:03X}",
+            "end": f"0x{abs_id:03X}",
+            "status": "occupied",
+            "expected_content": "authored",
+            "owner": "test-append",
+            "purpose": "Test appended message entry",
+        })
+        (root / REGISTRY_PATH).write_text(json.dumps(registry, indent=2) + "\n", encoding="utf-8")
+
         contract = validate_contract(root)
 
         self.assertEqual(contract.message_count, new_id + 1)
+        self.assertEqual(contract.next_append_id, abs_id + 1)
+
+    def test_appended_message_without_registry_entry_fails(self) -> None:
+        temp, root = self.copy_contract()
+        self.addCleanup(temp.cleanup)
+        bundle = json.loads((root / BUNDLE_PATH).read_text(encoding="ascii"))
+        new_id = len(bundle["messages"])
+        bundle["messages"].append({"bank": "expanded", "id": new_id, "text": "Unregistered line."})
+        bundle["counts"]["expanded"] = len(bundle["messages"])
+        self.write_bundle_and_include(root, bundle)
+
+        with self.assertRaisesRegex(MessageSourceContractError, "does not match expanded_messages.json last ID"):
+            validate_contract(root)
+
+    def test_registry_id_collision_catches_girl_maku_vs_richard(self) -> None:
+        temp, root = self.copy_contract()
+        self.addCleanup(temp.cleanup)
+        reg_path = root / REGISTRY_PATH
+        registry = json.loads(reg_path.read_text(encoding="utf-8"))
+        # Reproduce the exact Girl Maku $22F vs Richard $22F-$232 collision.
+        registry["ranges"][-1]["start"] = "0x22F"
+        registry["ranges"][-1]["end"] = "0x22F"
+        reg_path.write_text(json.dumps(registry, indent=2) + "\n", encoding="utf-8")
+
+        with self.assertRaisesRegex(
+            MessageSourceContractError,
+            r"expanded message ID collision at 0x22F:.*girl-maku-tree.*richard-quest",
+        ):
+            validate_contract(root)
+
+    def test_registry_gap_and_placeholder_parity_fail(self) -> None:
+        temp, root = self.copy_contract()
+        self.addCleanup(temp.cleanup)
+        reg_path = root / REGISTRY_PATH
+        registry = json.loads(reg_path.read_text(encoding="utf-8"))
+        # Remove the middle entry (0x22F..0x232) to create an unregistered gap.
+        registry["ranges"] = [r for r in registry["ranges"] if r["owner"] != "richard-quest"]
+        reg_path.write_text(json.dumps(registry, indent=2) + "\n", encoding="utf-8")
+        with self.assertRaisesRegex(MessageSourceContractError, "message registry gap"):
+            validate_contract(root)
+
+        # Restore and mutate a placeholder slot's text without updating registry.
+        temp2, root2 = self.copy_contract()
+        self.addCleanup(temp2.cleanup)
+        bundle = json.loads((root2 / BUNDLE_PATH).read_text(encoding="ascii"))
+        bundle["messages"][0x1CC - FIRST_MESSAGE_ID]["text"] = "Authored into placeholder."
+        self.write_bundle_and_include(root2, bundle)
+        with self.assertRaisesRegex(MessageSourceContractError, "expected_content='placeholder'"):
+            validate_contract(root2)
+
+    def test_cross_branch_registry_collision_catches_competing_appends(self) -> None:
+        base_reg = json.loads((REPO_ROOT / REGISTRY_PATH).read_text(encoding="utf-8"))
+        # Simulate two branches independently appending at 0x234 with different owners.
+        branch_a = json.loads(json.dumps(base_reg))
+        branch_a["current_expanded_end"] = "0x235"
+        branch_a["next_append_id"] = "0x236"
+        branch_a["ranges"].append({
+            "start": "0x234",
+            "end": "0x235",
+            "status": "occupied",
+            "expected_content": "authored",
+            "owner": "goron-npcs",
+            "purpose": "Goron scout dialogue",
+        })
+        branch_b = json.loads(json.dumps(base_reg))
+        branch_b["current_expanded_end"] = "0x234"
+        branch_b["next_append_id"] = "0x235"
+        branch_b["ranges"].append({
+            "start": "0x234",
+            "end": "0x234",
+            "status": "occupied",
+            "expected_content": "authored",
+            "owner": "deku-village-npcs",
+            "purpose": "Deku elder dialogue",
+        })
+        collisions = compare_registries_for_collisions(branch_a, branch_b, other_label="branch-b")
+        self.assertEqual(len(collisions), 1)
+        self.assertIn("0x234", collisions[0])
+        self.assertIn("goron-npcs", collisions[0])
+        self.assertIn("deku-village-npcs", collisions[0])
+
+    def test_check_proposed_claim_and_next_id_cli(self) -> None:
+        reg = json.loads((REPO_ROOT / REGISTRY_PATH).read_text(encoding="utf-8"))
+        next_id = int(reg["next_append_id"], 16)
+        check_proposed_claim(reg, "goron-npcs", next_id, next_id + 3)
+        with self.assertRaisesRegex(MessageSourceContractError, "collides at 0x22F"):
+            check_proposed_claim(reg, "girl-maku-tree", 0x22F, 0x22F)
+        with self.assertRaisesRegex(MessageSourceContractError, "must start monotonically"):
+            check_proposed_claim(reg, "goron-npcs", next_id + 2, next_id + 3)
+
+        self.assertEqual(validate_main(["--root", str(REPO_ROOT), "--next-id"]), 0)
+        self.assertEqual(
+            validate_main(["--root", str(REPO_ROOT), "--check-claim", f"goron-npcs:0x{next_id:03X}..0x{next_id + 1:03X}"]),
+            0,
+        )
+        self.assertEqual(
+            validate_main(["--root", str(REPO_ROOT), "--check-claim", "conflict:0x22F"]),
+            1,
+        )
 
     def test_bank_must_not_shrink_below_shipped_messages(self) -> None:
         temp, root = self.copy_contract()
