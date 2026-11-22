@@ -1,0 +1,83 @@
+{
+  "schema": "abyss-gbc-indoor-sprites/v1",
+  "gate": "$1B != 0 && $7EF3CA == $40",
+  "data_region": {
+    "start_snes": "$699000",
+    "end_snes": "$69C000",
+    "budget_bytes": 12288,
+    "used_bytes": 7995,
+    "free_bytes": 4293
+  },
+  "sheets": [
+    {
+      "sheet_id": "0x8F",
+      "label": "AbyssGbcSpr_Sheet_8F",
+      "txt_path": "Dungeons/Data/abyss_gbc_sprites/sheet_8F.txt",
+      "lz2_path": "Dungeons/Data/abyss_gbc_sprites/sheet_8F.lz2",
+      "orig_comp_bytes": 1214,
+      "lz2_bytes": 1169,
+      "lz2_sha256": "65c24b557cdedefd3b7832e9a58cf3eaaf01d925171cb63afd6223215cae54f0",
+      "txt_sha256": "adee28b0541256bae06dcf80d735185f323f2eac96d1664e4972c35f151586cb"
+    },
+    {
+      "sheet_id": "0x91",
+      "label": "AbyssGbcSpr_Sheet_91",
+      "txt_path": "Dungeons/Data/abyss_gbc_sprites/sheet_91.txt",
+      "lz2_path": "Dungeons/Data/abyss_gbc_sprites/sheet_91.lz2",
+      "orig_comp_bytes": 1424,
+      "lz2_bytes": 1306,
+      "lz2_sha256": "5763bd064c656824bd0d9872947e3d0733f3f64335e1165ea91b60324916ac56",
+      "txt_sha256": "66940e7646c499173f86c1ad7a82d2a06642a592ce20212308c1966ebe698133"
+    },
+    {
+      "sheet_id": "0x92",
+      "label": "AbyssGbcSpr_Sheet_92",
+      "txt_path": "Dungeons/Data/abyss_gbc_sprites/sheet_92.txt",
+      "lz2_path": "Dungeons/Data/abyss_gbc_sprites/sheet_92.lz2",
+      "orig_comp_bytes": 1476,
+      "lz2_bytes": 986,
+      "lz2_sha256": "07e6c9c7b704ba17db28f84fb07398f0ae6d14202e1796d5907866cff7007a7c",
+      "txt_sha256": "fb6852c907ea2bc1fa9ee287d36b4d8884bfbbd1d318588752ed3bbdd4500e8b"
+    },
+    {
+      "sheet_id": "0x93",
+      "label": "AbyssGbcSpr_Sheet_93",
+      "txt_path": "Dungeons/Data/abyss_gbc_sprites/sheet_93.txt",
+      "lz2_path": "Dungeons/Data/abyss_gbc_sprites/sheet_93.lz2",
+      "orig_comp_bytes": 1382,
+      "lz2_bytes": 1303,
+      "lz2_sha256": "df7ea6791d5d131a690c889cf93498f37efe3a48c2b6788f0d55cf935f8c7ec8",
+      "txt_sha256": "f64fe8ea4e583f8c3a64d4c6df16725203fa6fb84d123b51b34c20077daee399"
+    },
+    {
+      "sheet_id": "0x98",
+      "label": "AbyssGbcSpr_Sheet_98",
+      "txt_path": "Dungeons/Data/abyss_gbc_sprites/sheet_98.txt",
+      "lz2_path": "Dungeons/Data/abyss_gbc_sprites/sheet_98.lz2",
+      "orig_comp_bytes": 1521,
+      "lz2_bytes": 1001,
+      "lz2_sha256": "ec7abd3de694f4f8656bbb43cf6629a9cc8e928a90b6045531bee359ba88b55e",
+      "txt_sha256": "4ecb9efcc182e95e2e2bc3cfc51b892a0e76d677c582c704a628125bc9623382"
+    },
+    {
+      "sheet_id": "0x9A",
+      "label": "AbyssGbcSpr_Sheet_9A",
+      "txt_path": "Dungeons/Data/abyss_gbc_sprites/sheet_9A.txt",
+      "lz2_path": "Dungeons/Data/abyss_gbc_sprites/sheet_9A.lz2",
+      "orig_comp_bytes": 1168,
+      "lz2_bytes": 1032,
+      "lz2_sha256": "db6234478b9c8764141e13a9d669e048830674314595987bf005257341283d60",
+      "txt_sha256": "323deff01ce9026bdb484f5a0cb6291090bf60f71cea60dea5366cb72924a656"
+    },
+    {
+      "sheet_id": "0x9F",
+      "label": "AbyssGbcSpr_Sheet_9F",
+      "txt_path": "Dungeons/Data/abyss_gbc_sprites/sheet_9F.txt",
+      "lz2_path": "Dungeons/Data/abyss_gbc_sprites/sheet_9F.lz2",
+      "orig_comp_bytes": 1245,
+      "lz2_bytes": 1198,
+      "lz2_sha256": "50e8caedc4fdb1a6bf805b0b39a1a263216b172424b0f8ea6ba80ca83455e7f1",
+      "txt_sha256": "cd5a4832f13276870bd6937dd6e8deac13c30d103c1060c14e633bc7f58ec699"
+    }
+  ]
+}
