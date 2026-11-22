@@ -8,6 +8,7 @@
 !ENABLE_D4_ZORA_REDESIGN           = 1
 !ENABLE_D5_AF_PIT_RESET            = 0
 !ENABLE_D5_BF_PIT_RESET            = 0
+!ENABLE_D5_GLACIA_CHUTES           = 0
 !ENABLE_D6_CHU_GATE_97             = 1
 !ENABLE_D8_FARORE_GRAPHICS         = 0
 !ENABLE_DEBUG_TOOLS                = 0

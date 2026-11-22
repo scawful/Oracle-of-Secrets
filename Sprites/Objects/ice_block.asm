@@ -1,7 +1,7 @@
 ; =========================================================
 ; Pushable Ice Block
 ; =========================================================
-; Room BF and AF pit-reset pilots; each room has a default-off feature flag.
+; Glacia chute layouts use pit-only recovery. Other rooms retain sword reset.
 ; A sliding puzzle block that Link can push in cardinal directions.
 ; The block slides until it hits a wall or lands on a switch tile.
 ;
@@ -20,12 +20,15 @@
 ;   and the block is never drawn inside the wall.
 ;
 ; Sprite RAM Usage:
+;   SprAction - Chute owner room low byte, or zero (five-room opt-in only)
 ;   SprMiscA - Locked push direction ($01=R, $02=L, $04=D, $08=U)
 ;   SprMiscC - Push state flag (set while being actively pushed)
 ;   SprMiscD-G - Cached initial position for damage reset
 ;   SprTimerA - Push momentum timer (keeps push active for 7 frames)
 ;   SprTimerB - %PlayAnimation frame timer
 ; =========================================================
+
+!D5_ACTIVE_ICE_CHUTES = (!ENABLE_D5_BF_PIT_RESET|!ENABLE_D5_AF_PIT_RESET|!ENABLE_D5_GLACIA_CHUTES)
 
 !SPRID              = $D5
 !NbrTiles           = 03  ; OAM slots - 1: the draw writes 4 tiles
@@ -102,15 +105,23 @@ Sprite_IceBlock_Prep:
   ; off camera, so a slide continues out of view instead of freezing.
   LDA.b #$80 : STA.w SprDefl, X
   JSR IceBlock_CF_LoadSolved
-if !ENABLE_D5_BF_PIT_RESET == 1 || !ENABLE_D5_AF_PIT_RESET == 1
+if !D5_ACTIVE_ICE_CHUTES == 1
   STZ.w SprMiscB, X
   STZ.w SprTimerC, X
+if !ENABLE_D5_GLACIA_CHUTES == 1
+  STZ.w SprAction,X
+endif
   JSR IceBlock_IsPitRoom : BNE .ordinary_deflection
+if !ENABLE_D5_GLACIA_CHUTES == 1
+    LDA.b $A0 : STA.w SprAction,X
+endif
     LDA.b #$84 : STA.w SprDefl, X
-    ; Pit-reset rooms use the native simplified collision table: walls, slopes and fixed
+if !ENABLE_D5_GLACIA_CHUTES == 0
+    ; Pilot rooms use the native simplified collision table: walls, slopes and fixed
     ; stops remain solid while pit20 is traversable. The center probe owns fall.
     ; CanFall stays0, so vanilla never deletes this puzzle actor as falling.
     LDA.w $0CAA, X : ORA.b #$08 : STA.w $0CAA, X
+endif
   .ordinary_deflection
 endif
   ; Tile probe set 9: probes 1px outside the 16x16 graphic (x-1/x+16,
@@ -125,16 +136,27 @@ endif
 ; =========================================================
 Sprite_IceBlock_Main:
 {
-if !ENABLE_D5_BF_PIT_RESET == 1 || !ENABLE_D5_AF_PIT_RESET == 1
+if !D5_ACTIVE_ICE_CHUTES == 1
+if !ENABLE_D5_GLACIA_CHUTES == 1
+  ; An old room's actor can survive into the scroll. Its $0642 pressure and
+  ; center probe belong to its own room until native clears the slot.
+  LDA.w SprAction,X : BEQ .ordinary_main
+  CMP.b $A0 : BNE .skip_chute_frame
+  LDA.b $A1 : BNE .skip_chute_frame
+else
   JSR IceBlock_IsPitRoom : BNE .ordinary_main
+endif
     JSR IceBlock_PitStep : BCC .ordinary_main
+    .skip_chute_frame
       RTS
   .ordinary_main
 endif
   %PlayAnimation(0, 0, 1)
 
   JSR Statue_BlockSprites
-if !ENABLE_D5_BF_PIT_RESET == 1 || !ENABLE_D5_AF_PIT_RESET == 1
+if !ENABLE_D5_GLACIA_CHUTES == 1
+  LDA.w SprAction,X : BNE .no_damage
+elseif !D5_ACTIVE_ICE_CHUTES == 1
   JSR IceBlock_IsPitRoom : BEQ .no_damage
 endif
   JSL Sprite_CheckDamageFromPlayer : BCC .no_damage
@@ -163,20 +185,28 @@ endif
 
   JSL Sprite_Move
   JSL Sprite_Get_16_bit_Coords
-if !ENABLE_D5_BF_PIT_RESET == 1 || !ENABLE_D5_AF_PIT_RESET == 1
+if !D5_ACTIVE_ICE_CHUTES == 1
+if !ENABLE_D5_GLACIA_CHUTES == 1
+  LDA.w SprAction,X : BEQ .ordinary_collision
+else
   JSR IceBlock_IsPitRoom : BNE .ordinary_collision
+endif
     JSR IceBlock_PitStep : BCC .ordinary_collision
       RTS
   .ordinary_collision
 endif
+if !ENABLE_D5_GLACIA_CHUTES == 1
+  JSR IceBlock_CheckChuteCollision
+else
   JSL Sprite_CheckTileCollision
+endif
   ; ----udlr , u = up, d = down, l = left, r = right
   LDA.w SprCollision, X : AND.b #$0F : BEQ +
     JSR IceBlock_StopAtWall
     ; Hit a wall - clear direction only if we actually stop
     STZ.w SprMiscA, X
   +
-if !ENABLE_D5_BF_PIT_RESET == 1 || !ENABLE_D5_AF_PIT_RESET == 1
+if !D5_ACTIVE_ICE_CHUTES == 1 && !ENABLE_D5_GLACIA_CHUTES == 0
   JSR IceBlock_IsPitRoom : BNE .no_rail_stop
     JSR IceBlock_StopAtRail
   .no_rail_stop
@@ -346,7 +376,7 @@ IceBlock_ValidatePushSide:
 ; Helper Routines
 ; =========================================================
 
-if !ENABLE_D5_BF_PIT_RESET == 0 && !ENABLE_D5_AF_PIT_RESET == 0
+if !D5_ACTIVE_ICE_CHUTES == 0
 ; Check if the tile beneath the sprite is the sliding ice
 ; Currently unused as it doesnt play well with the hitbox choices
 IceBlock_CheckForGround:
@@ -370,10 +400,23 @@ IceBlock_CheckForGround:
   RTS
 }
 else
-; M8/X8, DBR3A. Z is set only for an enabled room00BF/00AF.
-; With AF disabled, the BF-only instruction sequence remains byte-identical.
+; M8/X8. Z set for an enabled room. Preserve the sprite slot in X.
 IceBlock_IsPitRoom:
 {
+if !ENABLE_D5_GLACIA_CHUTES == 1
+  LDA.b $A1 : BNE .outside
+  PHX
+  LDX.b #(Glacia_PitRooms_end-Glacia_PitRooms-2)
+  LDA.b $A0
+  .next
+    CMP.l Glacia_PitRooms,X : BEQ .inside
+    DEX : DEX : BPL .next
+  PLX
+  .outside
+    LDA.b #$01 : RTS
+  .inside
+    PLX : LDA.b #$00 : RTS
+else
   LDA.b $A0
 if !ENABLE_D5_BF_PIT_RESET == 1
   CMP.b #$BF
@@ -389,6 +432,7 @@ endif
     LDA.b $A1
   .done
   RTS
+endif
 }
 
 ; Shared center probe, same coordinates/plane as the existing goal check.
@@ -403,9 +447,31 @@ IceBlock_GetCenterAttr:
   RTS
 }
 
-; Pit-reset rooms use the simplified tile table, which lets the block cross rail attr $02.
-; Probe 1px past the leading edge on the block's mid-line and stop flush on a rail.
+if !ENABLE_D5_GLACIA_CHUTES == 1
+; Cardinal slides use one directional probe (set 9). Only a $20 at that probe
+; needs the projectile table. Keep the native sprite response for rails, pot
+; covers, slopes and crystal pegs ($66 lowered, $67 raised). The center probe
+; starts the return. Preserve the slot's flags around the one native call.
+IceBlock_CheckChuteCollision:
+{
+  LDA.w SprAction,X : BEQ .native
+  LDA.w SprXSpeed,X : ORA.w SprYSpeed,X : BEQ .native
+  JSR IceBlock_GetLeadingAttr
+  LDA.w $0FA5 : CMP.b #$20 : BNE .native
+  LDA.w SprDefl,X : PHA : ORA.b #$08 : STA.w SprDefl,X
+  JSL Sprite_CheckTileCollision
+  PLA : STA.w SprDefl,X
+  RTS
+  .native
+  JSL Sprite_CheckTileCollision
+  RTS
+}
+
+IceBlock_GetLeadingAttr:
+else
+; Pilot layouts use the projectile table and manually stop on rails and pots.
 IceBlock_StopAtRail:
+endif
 {
   LDA.w SprXSpeed, X : BEQ .vertical
   LDA.w SprY, X : CLC : ADC.b #$08 : STA.b $00
@@ -434,6 +500,9 @@ IceBlock_StopAtRail:
   .probe
   LDA.w SprFloor, X
   JSL Sprite_GetTileAttr
+if !ENABLE_D5_GLACIA_CHUTES == 1
+  RTS
+else
   LDY.w $0FA5 : CPY.b #$02 : BEQ .stop
   ; Inner 8px dungeon wall border (attr $04 in BF) is passable in the projectile table.
   CPY.b #$04 : BEQ .stop
@@ -460,6 +529,7 @@ IceBlock_StopAtRail:
     STZ.w SprMiscA, X
   .done
   RTS
+endif
 }
 
 ; Enabled pit-reset rooms only. MiscB=1 hides a returning block once TimerC reaches zero.
@@ -510,7 +580,7 @@ endif
 
 Sprite_IceBlock_CheckForSwitch:
 {
-if !ENABLE_D5_BF_PIT_RESET == 1 || !ENABLE_D5_AF_PIT_RESET == 1
+if !D5_ACTIVE_ICE_CHUTES == 1
   JSR IceBlock_GetCenterAttr
 else
   ; Check center point of block for switch tile
@@ -592,7 +662,7 @@ Statue_BlockSprites:
 Sprite_IceBlock_Draw:
 {
   JSL Sprite_PrepOamCoord
-if !ENABLE_D5_BF_PIT_RESET == 1 || !ENABLE_D5_AF_PIT_RESET == 1
+if !D5_ACTIVE_ICE_CHUTES == 1
   LDA.w SprMiscB, X : BEQ .visible
     LDA.w SprTimerC, X : BNE .sink
       ; This sprite reserves four deferred entries. Hide them explicitly;

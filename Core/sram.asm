@@ -1018,6 +1018,11 @@ CrescentCustodyGuard      = $7EF447 ; $C7 = active custody, $CE = cleanly settle
   !Crescent_GuardActive     = $C7
   !Crescent_GuardDone       = $CE
 
+; Kydrog's Ship D7 ($C3) Persistent Somaria Boss-Key Plate ($7EF44C..$7EF44F)
+; Allocated exclusively in FreeBlock_Dreams inside vanilla five-page save checksum ($7EF000-$7EF4FF).
+ShipC3PlateFlags          = $7EF44C
+  !ShipC3_PlateSolved     = $01
+
 ; =========================================================
 ; END OF SRAM DEFINITIONS
 ; =========================================================

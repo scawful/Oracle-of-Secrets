@@ -10,11 +10,66 @@
 ; with room to grow). The 52 base rooms are asserted against the base ROM so
 ; a base-table edit cannot drift from this copy.
 
-!PIT_DAMAGE_EXT_WORDS = (63+!ENABLE_D5_AF_PIT_RESET+!ENABLE_D5_BF_PIT_RESET)
+if !ENABLE_D5_GLACIA_CHUTES == 1
+  !PIT_DAMAGE_EXT_WORDS = 68
+else
+  !PIT_DAMAGE_EXT_WORDS = (63+!ENABLE_D5_AF_PIT_RESET+!ENABLE_D5_BF_PIT_RESET)
+endif
 !PIT_DAMAGE_EXT_BYTES = (!PIT_DAMAGE_EXT_WORDS*2)
 
+; Bind the opt-in to the five staged object streams, including headers,
+; drawing order, all three layers, and doors. The checksum covers only this
+; room; both the object stream and its door pointer may relocate together.
+; The pot payload and sprite streams use their own vanilla loader operands.
+if !ENABLE_D5_GLACIA_CHUTES == 1
+macro require_glacia_bay(room,length,doors,layout,spawn,goalpot)
+  !glacia_start #= read3(read3($01874C)+(<room>*3))
+  !glacia_door #= read3(read3($01B6CC)+(<room>*3))
+  assert (!glacia_door&$7FFFFF) == ((!glacia_start+<doors>)&$7FFFFF), "Glacia room <room> door pointer mismatch"
+  !glacia_hash = 0
+  !glacia_cursor #= !glacia_start
+  while !glacia_cursor < !glacia_start+<length>
+    !glacia_hash #= ((!glacia_hash*31)+read1(!glacia_cursor))&$03FFFFFF
+    !glacia_cursor #= !glacia_cursor+1
+  endwhile
+  assert !glacia_hash == <layout> && read2(!glacia_cursor-2) == $FFFF, "Glacia room <room> layout mismatch"
+
+  !glacia_sprites #= $090000|read2($09C298)
+  !glacia_cursor #= ($090000|read2(!glacia_sprites+(<room>*2)))+1
+  !glacia_limit #= !glacia_cursor+$C0
+  !glacia_blocks = 0
+  while read1(!glacia_cursor) != $FF && !glacia_cursor < !glacia_limit
+    if read1(!glacia_cursor+2) == $D5
+      assert read3(!glacia_cursor) == <spawn>, "Glacia room <room> ice block moved"
+      !glacia_blocks #= !glacia_blocks+1
+    endif
+    !glacia_cursor #= !glacia_cursor+3
+  endwhile
+  assert !glacia_blocks == 1 && read1(!glacia_cursor) == $FF, "Glacia room <room> needs one ice block"
+
+  !glacia_pots #= (read2($01E6C8)<<16)|read2(read3($01E6C2)+(<room>*2))
+  if <goalpot> != 0
+    assert read3(!glacia_pots) == <goalpot>, "Glacia room <room> goal pot mismatch"
+    !glacia_pots #= !glacia_pots+3
+  endif
+  assert read2(!glacia_pots) == $FFFF, "Glacia room <room> pot layout changed"
+endmacro
+
+; room, object bytes, door offset, layout checksum, raw block, raw goal pot
+%require_glacia_bay($AE,200,188,$03BE3693,$D51418,$881450)
+%require_glacia_bay($AF,326,314,$0369ADF6,$D5110C,$000000)
+%require_glacia_bay($BF,221,215,$032F5C51,$D5100C,$880450)
+%require_glacia_bay($CF,226,218,$0090FE5C,$D51206,$88070C)
+%require_glacia_bay($DD,246,236,$0040FBBA,$D51617,$881970)
+endif
+
 pushpc
-if !ENABLE_D5_AF_PIT_RESET == 1 && !ENABLE_D5_BF_PIT_RESET == 1
+if !ENABLE_D5_GLACIA_CHUTES == 1
+  org $33F860 ; @hook module=Dungeons kind=data protected_size=136 name=RoomsWithPitDamageExt
+  for glacia_pit_byte = $33F860..$33F8E8
+    assert read1(!glacia_pit_byte) == 0, "Extended Glacia pit table slot in bank $33 is not free"
+  endfor
+elseif !ENABLE_D5_AF_PIT_RESET == 1 && !ENABLE_D5_BF_PIT_RESET == 1
   org $33F860 ; @hook module=Dungeons kind=data protected_size=130 name=RoomsWithPitDamageExt
   assert read4($33F860) == 0 && read4($33F8DA) == 0 && read4($33F8DE) == 0, "Extended pit-damage table slot in bank $33 is not free"
 elseif !ENABLE_D5_AF_PIT_RESET == 1 || !ENABLE_D5_BF_PIT_RESET == 1
@@ -36,12 +91,19 @@ RoomsWithPitDamage_Ext:
   ; D6 (Core/patches.asm $00997A/$00997C)
   dw $0097, $00B8
   dw $0079  ; Goron Mines NE hall has walk-in pits and no room below.
-  ; D5 Glacia (Core/patches.asm $009976/$009978)
+  ; One room list serves Link's room-entry recovery and the ice-block test.
+if !ENABLE_D5_GLACIA_CHUTES == 1
+Glacia_PitRooms:
+  dw $00AE, $00AF, $00BF, $00CF, $00DD
+Glacia_PitRooms_end:
+else
+  ; Previous AF/BF pilots (Core/patches.asm $009976/$009978)
 if !ENABLE_D5_AF_PIT_RESET == 1
   dw $00AF
 endif
 if !ENABLE_D5_BF_PIT_RESET == 1
   dw $00BF
+endif
 endif
   ; Sky Tower (SkyRoom_List order)
   dw $0093, $0094, $0095, $00A0, $00B0, $00A7, $00A6, $0096

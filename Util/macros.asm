@@ -45,6 +45,8 @@ endif
 !ENABLE_D5_BF_PIT_RESET             = 0
 ; AF transfer-room pit reset; independent of BF and off until private qualification.
 !ENABLE_D5_AF_PIT_RESET             = 0
+; Five authored Glacia ice-block rooms use chutes for block return and damage pits for Link.
+!ENABLE_D5_GLACIA_CHUTES            = 0
 ; 16-bit WaterFillTable tile_count (dw instead of db, capacity >255 tiles for widened $027).
 ; Default 0 while live $027 has 222 tiles and yaze (water_fill_zone.cc) serializes db counts;
 ; enable (=1) alongside the yaze dw writer when a >255-tile $027 basin lands.
