@@ -309,11 +309,32 @@ class CompiledFinaleBreachAndPacingTests(unittest.TestCase):
             # 1..5: Invisible spot-warp hook is flagged off by default (!ENABLE_FINALE_BREACH_SPOT_WARP=0).
             hook_pc = ((0x07 << 15) | (0xD15C & 0x7FFF))
             if self.labels.get("FinaleBreach_TrySpotWarp") is None:
-                self.assertEqual(
-                    list(self.rom[hook_pc : hook_pc + 6]),
-                    [0x9C, 0xDB, 0x02, 0xAD, 0x57, 0x03],
-                    "With !ENABLE_FINALE_BREACH_SPOT_WARP=0, $07D15C must stay vanilla STZ $02DB : LDA $0357",
-                )
+                sky_label = "Oracle_Sky8C_TryCloudDrop" if "Oracle_Sky8C_TryCloudDrop" in self.labels else "Sky8C_TryCloudDrop"
+                sky_drop = self.labels.get(sky_label)
+                if sky_drop is not None:
+                    expected_jsl = [
+                        0x22,
+                        sky_drop & 0xFF,
+                        (sky_drop >> 8) & 0xFF,
+                        (sky_drop >> 16) & 0xFF,
+                        0xEA,
+                        0xEA,
+                    ]
+                    self.assertEqual(
+                        list(self.rom[hook_pc : hook_pc + 6]),
+                        expected_jsl,
+                        "With !ENABLE_FINALE_BREACH_SPOT_WARP=0 and !SPECIAL_OVERWORLD_NATIVE=1, $07D15C must dispatch to Oracle_Sky8C_TryCloudDrop",
+                    )
+                    setup_spot(0x0B)
+                    stop = h.call_until(sky_label, {0x07D156}, long_return=True, db=0x07)
+                    self.assertNotEqual(stop, 0x07D156, "Oracle_Sky8C_TryCloudDrop must not trigger breach warp on LW $0B")
+                    self.assertEqual(h.cpu.a & 0xFF, 0x05, "Oracle_Sky8C_TryCloudDrop must preserve displaced LDA.w $0357 in A")
+                else:
+                    self.assertEqual(
+                        list(self.rom[hook_pc : hook_pc + 6]),
+                        [0x9C, 0xDB, 0x02, 0xAD, 0x57, 0x03],
+                        "With !ENABLE_FINALE_BREACH_SPOT_WARP=0, $07D15C must stay vanilla STZ $02DB : LDA $0357",
+                    )
             else:
                 # 1. Locked LW $0B at ($07C0, $0400): silent normal walk (no warp, no buzz)
                 h.put(0x7EF3D4, 0x00)
