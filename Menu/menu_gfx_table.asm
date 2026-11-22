@@ -14,6 +14,11 @@ BowsGFX:
 	dw $28BA, $28E9, $28E8, $28CB ; Empty silvers bow
 	dw $28BA, $28BB, $24CA, $28CB ; Silver bow and arrows
 
+; Conn's Slingshot menu icon (HUD/Menu Pal 2 wood+white on unused Sheet $69 level-digit tiles $125-$128)
+SlingshotMenuGFX:
+	dw $2925, $2926, $2927, $2928 ; Slingshot (empty ammo)
+	dw $2925, $2926, $2927, $2928 ; Slingshot (+pebbles)
+
 BoomsGFX:
 	dw $2CB8, $2CB9, $2CC9, $ACB9 ; Blue boomerang
 	dw $24B8, $24B9, $24C9, $A4B9 ; Red boomerang

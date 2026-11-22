@@ -307,6 +307,7 @@ incsrc "Items/gust_jar.asm"
 
 ; Dedicated receipt $4C; all existing receipt IDs retain their native rows.
 incsrc "Items/bombchu_receipt.asm"
+incsrc "Items/slingshot.asm"
 
 ; Optional Bombchu room gate uses this existing stream: bank $2C has only
 ; dispatcher space before Somaria. No existing item or fixed owner is moved.

@@ -186,6 +186,11 @@ if !ENABLE_HORSE_FORM == 1
   CMP.b #$09 : BNE .no
   LDA.l $7EF3CC : BNE .no
   LDA.l $7EF340 : BEQ .no
+  if defined("SLINGSHOT_BOW_FLAGS_DEFINED")
+    LDA.l SlingshotBowFlags : BEQ +
+    BIT.b #!FullBow_Owned : BEQ .no
+  +
+  endif
   LDA.l ItemBindingSavedVersion : CMP.b #$01 : BNE .no
   LDA.l ItemBindingSavedX : CMP.b #$01 : BNE .no
   LDA.l $7EF377 : BNE .form_ok

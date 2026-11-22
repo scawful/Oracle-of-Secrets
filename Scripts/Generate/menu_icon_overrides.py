@@ -18,12 +18,43 @@ SPEC = Path('Data/graphics/menu_icons.json')
 OUTPUT = Path('Core/Generated/menu_icons')
 SHEETS = (0x69, 0x6A, 0x6B)
 BLANK = 0x07F
-PROTECTED_TILES = frozenset((0x014, 0x060, 0x070, 0x07F, 0x14B, 0x14C, 0x14D, 0x14E))
+PROTECTED_TILES = frozenset((0x014, 0x015, 0x060, 0x070, 0x07F,
+                             0x132, 0x133, 0x138, 0x13A, 0x142, 0x143, 0x149, 0x14A,
+                             0x14B, 0x14C, 0x14D, 0x14E))
 TILES = frozenset((0x00D, 0x00E, 0x00F, 0x025, 0x07B, 0x08F,
                    0x0AC, 0x0AF, 0x0F2, 0x130, 0x17E, 0x17F))
 RECLAIMED_UI_TILES = frozenset((0x12B, 0x12C, 0x12D, 0x12E, 0x12F,
                                 0x139, 0x13F, 0x14F, 0x16D, 0x17A, 0x17B))
 SHIELD_TILES = frozenset((0x080, 0x081, 0x08D, 0x08E, 0x09F, 0x0FD, 0x0FE, 0x0FF))
+SLINGSHOT_TILES = frozenset((0x125, 0x126, 0x127, 0x128))
+
+
+def _validate_reclaimed_block(spec, path, block_key, expected_tiles, label, seen_tiles):
+    """Validate one optional reclaimed-tile override block in menu_icons.json."""
+    if block_key not in spec:
+        return set()
+    block = spec[block_key]
+    require(type(block) is dict and set(block) == {'source', 'tiles'}, f'invalid {block_key} block')
+    _validate_rel_source(path, block['source'])
+    require(type(block['tiles']) is list and len(block['tiles']) == len(expected_tiles),
+            f'{block_key} must cover the {len(expected_tiles)} audited {label} tiles')
+    names, block_allocated = set(), set()
+    for entry in block['tiles']:
+        require(type(entry) is dict and set(entry) == {'name', 'tile', 'base_sha256'},
+                f'invalid {block_key} entry')
+        require(isinstance(entry['name'], str) and entry['name'] and entry['name'] not in names,
+                f'invalid or duplicate {label} tile name')
+        names.add(entry['name'])
+        tile = number(entry['tile'])
+        require(tile != BLANK, 'canonical blank tile cannot be allocated')
+        require(tile not in PROTECTED_TILES, 'protected HUD tile cannot be reclaimed')
+        require(tile in expected_tiles and tile not in block_allocated and tile not in seen_tiles,
+                f'{label} tile is unapproved or already allocated')
+        block_allocated.add(tile)
+        require(isinstance(entry['base_sha256'], str) and re.fullmatch('[0-9a-f]{64}', entry['base_sha256']),
+                f'{label} tile base_sha256 must be a full lowercase SHA256')
+    require(block_allocated == expected_tiles, f'{block_key} must use the audited {label} tiles exactly')
+    return block_allocated
 
 
 def tile_location(tile):
@@ -43,12 +74,10 @@ def _validate_rel_source(spec_path, rel_str):
 def read_spec(path):
     path = Path(path)
     spec = json.loads(path.read_text())
-    require(type(spec) is dict and set(spec) in (
-        {'schema_version', 'start', 'capacity', 'canonical_blank_tile', 'sheets', 'icons'},
-        {'schema_version', 'start', 'capacity', 'canonical_blank_tile', 'sheets', 'icons', 'ui_tiles'},
-        {'schema_version', 'start', 'capacity', 'canonical_blank_tile', 'sheets', 'icons', 'shield_tiles'},
-        {'schema_version', 'start', 'capacity', 'canonical_blank_tile', 'sheets', 'icons', 'ui_tiles', 'shield_tiles'},
-    ), 'invalid menu icon spec keys')
+    required_keys = {'schema_version', 'start', 'capacity', 'canonical_blank_tile', 'sheets', 'icons'}
+    optional_keys = {'ui_tiles', 'shield_tiles', 'slingshot_tiles'}
+    require(type(spec) is dict and required_keys <= set(spec) <= (required_keys | optional_keys),
+            'invalid menu icon spec keys')
     require(spec['schema_version'] == 1, 'unsupported menu icon schema')
     require((number(spec['start']), number(spec['capacity'])) == (START, CAPACITY),
             'only audited $43:8000-$43:9FFF is supported')
@@ -80,51 +109,13 @@ def read_spec(path):
         _validate_rel_source(path, entry['source'])
     require(allocated == TILES, 'icon allocation must use the twelve audited tiles exactly')
 
-    ui_allocated = set()
-    if 'ui_tiles' in spec:
-        ui = spec['ui_tiles']
-        require(type(ui) is dict and set(ui) == {'source', 'tiles'}, 'invalid ui_tiles block')
-        _validate_rel_source(path, ui['source'])
-        require(type(ui['tiles']) is list and len(ui['tiles']) == len(RECLAIMED_UI_TILES),
-                'ui_tiles must cover the eleven audited reclaimed tiles')
-        ui_names = set()
-        for entry in ui['tiles']:
-            require(type(entry) is dict and set(entry) == {'name', 'tile', 'base_sha256'},
-                    'invalid ui_tiles entry')
-            require(isinstance(entry['name'], str) and entry['name'] and entry['name'] not in ui_names,
-                    'invalid or duplicate ui tile name')
-            ui_names.add(entry['name'])
-            tile = number(entry['tile'])
-            require(tile != BLANK, 'canonical blank tile cannot be allocated')
-            require(tile not in PROTECTED_TILES, 'protected HUD tile (including Yoshi Doll) cannot be reclaimed')
-            require(tile in RECLAIMED_UI_TILES and tile not in ui_allocated and tile not in allocated,
-                    'ui tile is unapproved or already allocated')
-            ui_allocated.add(tile)
-            require(isinstance(entry['base_sha256'], str) and re.fullmatch('[0-9a-f]{64}', entry['base_sha256']),
-                    'ui tile base_sha256 must be a full lowercase SHA256')
-        require(ui_allocated == RECLAIMED_UI_TILES, 'ui_tiles must use the eleven audited reclaimed tiles exactly')
-    if 'shield_tiles' in spec:
-        sh = spec['shield_tiles']
-        require(type(sh) is dict and set(sh) == {'source', 'tiles'}, 'invalid shield_tiles block')
-        _validate_rel_source(path, sh['source'])
-        require(type(sh['tiles']) is list and len(sh['tiles']) == len(SHIELD_TILES),
-                'shield_tiles must cover the eight audited ShieldGFX tiles')
-        sh_names, sh_allocated = set(), set()
-        for entry in sh['tiles']:
-            require(type(entry) is dict and set(entry) == {'name', 'tile', 'base_sha256'},
-                    'invalid shield_tiles entry')
-            require(isinstance(entry['name'], str) and entry['name'] and entry['name'] not in sh_names,
-                    'invalid or duplicate shield tile name')
-            sh_names.add(entry['name'])
-            tile = number(entry['tile'])
-            require(tile != BLANK, 'canonical blank tile cannot be allocated')
-            require(tile not in PROTECTED_TILES, 'protected HUD tile cannot be reclaimed')
-            require(tile in SHIELD_TILES and tile not in sh_allocated and tile not in allocated and tile not in ui_allocated,
-                    'shield tile is unapproved or already allocated')
-            sh_allocated.add(tile)
-            require(isinstance(entry['base_sha256'], str) and re.fullmatch('[0-9a-f]{64}', entry['base_sha256']),
-                    'shield tile base_sha256 must be a full lowercase SHA256')
-        require(sh_allocated == SHIELD_TILES, 'shield_tiles must use the eight audited ShieldGFX tiles exactly')
+    seen_tiles = set(allocated)
+    for block_key, expected_tiles, label in (
+        ('ui_tiles', RECLAIMED_UI_TILES, 'ui'),
+        ('shield_tiles', SHIELD_TILES, 'shield'),
+        ('slingshot_tiles', SLINGSHOT_TILES, 'slingshot'),
+    ):
+        seen_tiles |= _validate_reclaimed_block(spec, path, block_key, expected_tiles, label, seen_tiles)
     return spec
 
 
@@ -180,7 +171,7 @@ def build(spec_path, base_rom, root=None):
             sheet, offset = tile_location(tile)
             require(bases[sheet][offset:offset+16] == bytes(16), f'tile ${tile:03X} is not empty in editable base')
             modified[sheet][offset:offset+16] = pixels[quadrant*16:(quadrant+1)*16]
-    for block_key, label in (('ui_tiles', 'ui'), ('shield_tiles', 'shield')):
+    for block_key, label in (('ui_tiles', 'ui'), ('shield_tiles', 'shield'), ('slingshot_tiles', 'slingshot')):
         if block_key in spec:
             block = spec[block_key]
             pixels = (spec_path.parent/block['source']).read_bytes()
@@ -256,10 +247,9 @@ def main():
             require(not stale, 'stale generated menu icon sheets: '+', '.join(stale))
         else:
             sources = [args.base_rom, spec_path] + [spec_path.parent/i['source'] for i in spec['icons']]
-            if 'ui_tiles' in spec:
-                sources.append(spec_path.parent/spec['ui_tiles']['source'])
-            if 'shield_tiles' in spec:
-                sources.append(spec_path.parent/spec['shield_tiles']['source'])
+            for block_key in ('ui_tiles', 'shield_tiles', 'slingshot_tiles'):
+                if block_key in spec:
+                    sources.append(spec_path.parent/spec[block_key]['source'])
             write_outputs(out, files, sources)
         print(json.dumps(dict(checked=args.check, sheets=[dict(sprite_sheet=f'{i["s"]:02X}',
                          bytes=len(i['stream']), decoded_sha256=hashlib.sha256(i['raw']).hexdigest()) for i in items])))

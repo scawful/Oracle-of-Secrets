@@ -402,6 +402,10 @@
     "shared:Overworld/colorsub_lut.asm": {
       "source_set": "shared",
       "path": "Overworld/colorsub_lut.asm"
+    },
+    "shared:Items/slingshot.asm": {
+      "source_set": "shared",
+      "path": "Items/slingshot.asm"
     }
   },
   "claims": [
@@ -3836,6 +3840,71 @@
         "ColorSubLut_TablesEnd:"
       ],
       "aliases": []
+    },
+    {
+      "id": "SlingshotBowFlags",
+      "owner": "Conn's Slingshot -> Full Bow progression bitfield (Items/slingshot.asm)",
+      "space": "save_buffer",
+      "base": 8319939,
+      "size": 1,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Persistent per-file: bit0=Slingshot ($4E), bit1=Full Bow ($0B/$3B/legacy), bit7=Initialized.",
+      "reset": "Vanilla new-file clear ($0CC321) zeros $7EF3C3. Pre-Slingshot saves with $7EF340!=0 lazy-migrate as Full Bow.",
+      "save": "Covered by vanilla five-page save, backup and checksum ($00897B/$00899C).",
+      "provenance": [
+        "shared:Core/sram.asm",
+        "shared:Items/slingshot.asm"
+      ],
+      "aliases": [],
+      "anchors": [],
+      "binding": {
+        "source": "shared:Core/sram.asm",
+        "symbol": "SlingshotBowFlags",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "slingshot_wram",
+      "owner": "Conn's Slingshot NMI queue, VRAM residency cache, receipt scratch, and 10-slot pebble range timers",
+      "space": "wram",
+      "base": 8347433,
+      "size": 13,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile runtime WRAM ($7F5F29..$7F5F35) inside MidframeGuards_WramBase..$7F5F41 slice.",
+      "reset": "Slingshot_VramTier resets on LoadCommonSprites/RoomGfxLoad; pebble timers reset per shot/impact.",
+      "save": "Volatile WRAM; not saved.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Items/slingshot.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "Slingshot_NmiPending     = $7F5F29",
+        "Slingshot_PebbleTimers   = $7F5F2C"
+      ]
+    },
+    {
+      "id": "slingshot_code_bank68",
+      "owner": "Conn's Slingshot runtime, receipt $4E, NMI pebble/drop swapper, and 4bpp GFX payloads",
+      "space": "snes_rom",
+      "base": 6852608,
+      "size": 4096,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Compiled Bank $68 code and read-only Yaze-tracked 4bpp GFX ($689000..$689FFF) before colorsub_lut ($68F000).",
+      "reset": "ROM-only code/assets; bounded by assert pc() <= $68A000.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Items/slingshot.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $689000",
+        "Slingshot_CodeStart:",
+        "Slingshot_CodeEnd:"
+      ]
     }
   ],
   "lifetime_aliases": [],

@@ -1308,7 +1308,11 @@ Wolfos_LastInd           = $7F5F24 ; Cached $1B indoor flag for Wolfos art resid
 D8Boss_NmiState          = $7F5F25 ; $00=idle, $80..$93=Stage3(20x256B), $01=Stage3 done, $C0..$C8=Death(9 stages), $02=Death done
 Goldstar_NmiPending      = $7F5F26 ; $00=idle, $01=queue 64B directional handle/link DMA ($41E0/$40E0)
 Goldstar_HandleSrc       = $7F5F27 ; 2B ($7F5F27..$7F5F28): 16-bit ROM offset (GFX_D6A0/C0)
-MidframeGuards_WramEnd   = $7F5F29
+Slingshot_NmiPending     = $7F5F29 ; $00=idle, $01=upload pebble+drop DMA, $02=restore bow+arrow DMA
+Slingshot_VramTier       = $7F5F2A ; $00=dirty/uninit, $01=Slingshot VRAM+$7E9800, $02=Full Bow
+Slingshot_PrevBowTmp     = $7F5F2B ; Pre-receipt $7EF340 scratch across AncillaAdd_ItemReceipt
+Slingshot_PebbleTimers   = $7F5F2C ; 10B ($7F5F2C..$7F5F35): per-ancilla pebble range countdown
+MidframeGuards_WramEnd   = $7F5F36
 assert MidframeGuards_WramEnd <= $7F5F42, "Midframe NMI WRAM exceeded $7F5F22..$7F5F41"
 
 ; Resizable straight minecart track objects 0x57-0x5A (Dungeons/Objects/minecart_track_objects.asm).
