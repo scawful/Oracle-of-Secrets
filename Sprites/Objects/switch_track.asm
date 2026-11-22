@@ -34,6 +34,13 @@
 Sprite_RotatingTrack_Long:
 {
   PHB : PHK : PLB
+  ; During a stair load the collision map still describes the old room.
+  ; Wait for ordinary gameplay before dispatching or drawing these points.
+  LDA.w SprAction, X : CMP.b #$FF : BNE .draw
+    JSL Sprite_CheckActive : BCC .SpriteIsNotActive
+    JSR SwitchTrack_ResolveTile : BCC .SpriteIsNotActive
+    JSR Sprite_RotatingTrack_Main
+  .draw
   JSR Sprite_RotatingTrack_Draw
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
     JSR Sprite_RotatingTrack_Main
@@ -47,6 +54,18 @@ Sprite_RotatingTrack_Prep:
   PHB : PHK : PLB
   LDA.b #$80 : STA.w SprDefl, X
 
+  LDA.b $11 : BEQ .room_ready
+    LDA.b #$FF : STA.w SprAction, X
+    PLB
+    RTL
+  .room_ready
+  JSR SwitchTrack_ResolveTile
+  PLB
+  RTL
+}
+
+SwitchTrack_ResolveTile:
+{
   ; Setup Minecart position to look for tile IDs
   ; We use AND #$F8 to clamp to a 8x8 grid.
   ; The switch tile sits under the sprite's own top-left 8x8 cell: room
@@ -69,13 +88,12 @@ Sprite_RotatingTrack_Prep:
   ; so remove it instead.
   CMP.b #$04 : BCC .valid_tile
     STZ.w SprState, X
-    PLB
-    RTL
+    CLC
+    RTS
   .valid_tile
   STA.w SprAction, X
-
-  PLB
-  RTL
+  SEC
+  RTS
 }
 
 ; =========================================================
@@ -104,7 +122,7 @@ Sprite_RotatingTrack_Main:
   ; 00 = TopLeft -> TopRight
   TopLeftToTopRight:
   {
-    LDA.w SwitchRam, Y : BNE .part2
+    JSR D6Yard_ReadPoints : BNE .part2
       LDA.b #$00 : STA.w SprFrame, X
       RTS
     .part2
