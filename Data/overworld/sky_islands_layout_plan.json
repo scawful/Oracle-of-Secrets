@@ -1,0 +1,305 @@
+{
+  "schema": "oos_sky_islands_layout_plan_v1",
+  "title": "Sky Islands 8-Map Overworld Layout Spec ($84-$87, $8C-$8F)",
+  "baseline_rom_sha256": "7338991eab87282ade989dbfa6eb64ed240fd41c2b175735c9fecb3a61061b58",
+  "locked_boundaries": {
+    "bridge_8e_8f_art": {
+      "rule": "Preserve $8E/$8F bridge deck, rails, and landing pillars unchanged.",
+      "frozen_boxes": [
+        {"map_id": "0x8E", "x0": 22, "y0": 13, "x1": 31, "y1": 18},
+        {"map_id": "0x8F", "x0": 0, "y0": 13, "x1": 3, "y1": 18}
+      ]
+    },
+    "aether_spire_87_elevated_entrance": {
+      "rule": "Monumental 2-Tier Elevated-Entrance Grand-Stair Aeranima Tower on circular Turtle-Rock island; OW Ent #98 ($29) elevated to (15,9) mpos=0x049E and Exit #66 aligned to (15.5,10.5) scroll=(0E80,0038) cam=(0EFF,00A7) (delta +0/+0).",
+      "protected_cells": [
+        {"map_id": "0x87", "x": 15, "y": 9, "label": "Ent $29 D8 Aeranima Tower elevated doorway L"},
+        {"map_id": "0x87", "x": 16, "y": 9, "label": "Ent $29 D8 Aeranima Tower elevated doorway R"},
+        {"map_id": "0x87", "x": 15, "y": 10, "label": "Exit #66 D8 return top grand-stair landing"}
+      ]
+    },
+    "soaring_8c_landing": {
+      "source_ref": "Items/special_soaring.asm (Pin 8)",
+      "rule": "Preserve $8C Small (parent=$8C, size=0), Note Wind Crest at (14..15,10..11), walkable TERRACE_SNOW foot at (14,12) (cached=0), and 3x3 Cloud-Drop Warp Hole at (13..15,18..20) -> Garrison $83 (16,13).",
+      "protected_cells": [
+        {"map_id": "0x8C", "x": 14, "y": 11, "label": "Soaring Pin 8 Note Wind Crest arrival tile"},
+        {"map_id": "0x8C", "x": 14, "y": 12, "label": "Soaring Pin 8 walkable TERRACE_SNOW foot tile"},
+        {"map_id": "0x8C", "x": 14, "y": 19, "label": "Cloud-Drop Warp Hole center -> Garrison $83 (16,13)"}
+      ]
+    }
+  },
+  "maps": {
+    "0x84": {
+      "name": "Wind Tribe Sacred Basin (Old Seph Basin)",
+      "culture": "wind_tribe",
+      "parent": "0x84",
+      "area_size": 2,
+      "size_label": "Wide(2x1) West Half",
+      "overlay": "0x0094",
+      "bg_color": "0x764C",
+      "oosg_profile": {
+        "slot3_cliff_sheet": "0xDF",
+        "slot4_culture_sheet": "0xE1",
+        "main_palette": "0x09",
+        "palette_set": "0x0D",
+        "aux1_palette": "0x22",
+        "aux2_palette": "0x23",
+        "spriteset": "0x3F",
+        "sprite_palette": "0x01"
+      },
+      "edge_guard_proposed": "!EG_R",
+      "seams": {
+        "E": {"target": "0x85", "walk_rows": [12, 13, 14, 15, 16, 17], "kind": "wide_internal_promenade"}
+      },
+      "npcs": [
+        {"id": "wind_tribe_elder_basin", "tribe": "wind_tribe", "sheet": "0xF8", "x": 15, "y": 10, "surface": "walkable_terrace", "role": "Basin Lorekeeper"},
+        {"id": "wind_tribe_scholar_w", "tribe": "wind_tribe", "sheet": "0xF8", "x": 12, "y": 13, "surface": "walkable_terrace", "role": "Wind Basin Scholar"},
+        {"id": "wind_tribe_child", "tribe": "wind_tribe", "sheet": "0xF8", "x": 19, "y": 16, "surface": "walkable_terrace", "role": "Wind Tribe Child"}
+      ]
+    },
+    "0x85": {
+      "name": "Wind Tribe Temple Sanctuary",
+      "culture": "wind_tribe",
+      "parent": "0x84",
+      "area_size": 2,
+      "size_label": "Wide(2x1) East Half",
+      "overlay": "0x0094",
+      "bg_color": "0x764C",
+      "oosg_profile": {
+        "slot3_cliff_sheet": "0xDF",
+        "slot4_culture_sheet": "0xE1",
+        "main_palette": "0x09",
+        "palette_set": "0x0D",
+        "aux1_palette": "0x22",
+        "aux2_palette": "0x23",
+        "spriteset": "0x3F",
+        "sprite_palette": "0x01"
+      },
+      "edge_guard_proposed": "!EG_L|!EG_R|!EG_D",
+      "seams": {
+        "W": {"target": "0x84", "walk_rows": [12, 13, 14, 15, 16, 17], "kind": "wide_internal_promenade"},
+        "S": {"target": "0x8D", "walk_cols": [18, 19], "bridge_cols": [17, 18, 19, 20], "kind": "north_south_bridge"},
+        "E": {"target": "0x86", "walk_rows": [15, 16], "bridge_rows": [14, 15, 16, 17], "kind": "chasm_sky_bridge"}
+      },
+      "entrances": [
+        {
+          "ow_slot": 111,
+          "entrance_id": "0x71",
+          "target_room": "0x00F7",
+          "parent_area": "0x0084",
+          "local_xy": [18, 10],
+          "parent_area_xy": [50, 10],
+          "mpos_hex": "0x0564",
+          "label": "Wind Tribe Temple Main Door L"
+        },
+        {
+          "ow_slot": 3,
+          "entrance_id": "0x71",
+          "target_room": "0x00F7",
+          "parent_area": "0x0084",
+          "local_xy": [19, 10],
+          "parent_area_xy": [51, 10],
+          "mpos_hex": "0x0566",
+          "label": "Wind Tribe Temple Main Door R"
+        }
+      ],
+      "exits": [
+        {
+          "exit_slot": 71,
+          "room_id": "0x00F7",
+          "parent_area": "0x84",
+          "local_xy": [18, 12],
+          "world_px": [2856, 200],
+          "scroll_px": [2736, 120],
+          "cam_px": [2863, 231],
+          "label": "Wind Tribe Temple Return Threshold"
+        }
+      ],
+      "npcs": [
+        {"id": "wind_tribe_hailey", "tribe": "wind_tribe", "sheet": "0xF8", "x": 15, "y": 13, "surface": "walkable_terrace", "role": "Temple Greeter (Hailey)"},
+        {"id": "wind_tribe_gregal", "tribe": "wind_tribe", "sheet": "0xF8", "x": 22, "y": 13, "surface": "walkable_terrace", "role": "Wind Tribe Elder (Gregal)"},
+        {"id": "wind_tribe_siroc", "tribe": "wind_tribe", "sheet": "0xF8", "x": 16, "y": 20, "surface": "walkable_terrace", "role": "South Bridge Sentinel (Siroc)"}
+      ]
+    },
+    "0x86": {
+      "name": "Loomi Sky Village",
+      "culture": "loomi",
+      "parent": "0x86",
+      "area_size": 0,
+      "size_label": "Small(1x1)",
+      "overlay": "0x0094",
+      "bg_color": "0x764C",
+      "oosg_profile": {
+        "slot3_cliff_sheet": "0xDF",
+        "slot4_culture_sheet": "0xE0",
+        "main_palette": "0x08",
+        "palette_set": "0x15",
+        "aux1_palette": "0x20",
+        "aux2_palette": "0x21",
+        "spriteset": "0x3E",
+        "sprite_palette": "0x01"
+      },
+      "edge_guard_proposed": "!EG_L|!EG_D",
+      "seams": {
+        "W": {"target": "0x85", "walk_rows": [15, 16], "bridge_rows": [14, 15, 16, 17], "kind": "chasm_sky_bridge"},
+        "S": {"target": "0x8E", "walk_cols": [15, 16], "causeway_cols": [14, 15, 16, 17], "kind": "north_south_causeway"}
+      },
+      "landmarks": [
+        {"id": "loomi_cottage_nw_azure", "x0": 7, "y0": 6, "w": 4, "h": 4, "label": "Elder Gentari Azure Mushroom Cottage"},
+        {"id": "loomi_cottage_ne_coral", "x0": 19, "y0": 6, "w": 4, "h": 4, "label": "Coral-Gold Loomi Cottage"},
+        {"id": "loomi_cottage_e_mint", "x0": 21, "y0": 16, "w": 4, "h": 4, "label": "Mint-Teal Loomi Cottage (Spire Overlook)"},
+        {"id": "loomi_pot_nook_sw", "x0": 7, "y0": 18, "w": 3, "h": 3, "label": "Giant Ceramic Pot House Nook"}
+      ],
+      "npcs": [
+        {"id": "loomi_elder_gentari", "tribe": "loomi", "sheet": "0xF7", "x": 9, "y": 11, "surface": "walkable_meadow", "role": "Elder Gentari"},
+        {"id": "loomi_villager_blue", "tribe": "loomi", "sheet": "0xF7", "x": 16, "y": 14, "surface": "walkable_meadow", "role": "Sky-Blue Loomi Commons"},
+        {"id": "loomi_feather", "tribe": "loomi", "sheet": "0xF7", "x": 20, "y": 11, "surface": "walkable_meadow", "role": "Feather-Carrying Loomi"},
+        {"id": "loomi_gold_pot", "tribe": "loomi", "sheet": "0xF7", "x": 11, "y": 19, "surface": "walkable_meadow", "role": "Gold Loomi Pot Caretaker"},
+        {"id": "loomi_lakitu_ne", "tribe": "loomi", "sheet": "0xF7", "x": 28, "y": 10, "surface": "open_sky_airlane", "role": "Lakitu Cloud-Rider (East Overlook)"},
+        {"id": "loomi_lakitu_sw", "tribe": "loomi", "sheet": "0xF7", "x": 3, "y": 21, "surface": "open_sky_airlane", "role": "Lakitu Cloud-Rider (West Chasm)"}
+      ]
+    },
+    "0x87": {
+      "name": "The Aether Spire — Monumental Aeranima Tower (D8)",
+      "culture": "aether_spire",
+      "parent": "0x87",
+      "area_size": 0,
+      "size_label": "Small(1x1)",
+      "overlay": "0x0094",
+      "bg_color": "0x764C",
+      "oosg_profile": {
+        "slot3_aeranima_sheet": "0xEA",
+        "slot4_aeranima_sheet": "0xFD",
+        "slot5_aeranima_sheet": "0xFE",
+        "slot7_spire_sheet": "0xE2",
+        "main_palette": "0x07",
+        "palette_set": "0x19",
+        "unbeaten_aux1_palette": "0x27",
+        "unbeaten_aux2_palette": "0x28",
+        "beaten_aux1_palette": "0x29",
+        "beaten_aux2_palette": "0x2A",
+        "anim_palette": "0x0A"
+      },
+      "entrances": [
+        {
+          "ow_slot": 98,
+          "entrance_id": "0x29",
+          "target_room": "0x0090",
+          "parent_area": "0x0087",
+          "local_xy": [15, 9],
+          "mpos_hex": "0x049E",
+          "label": "Elevated Grand-Stair Aeranima Tower Main Door"
+        }
+      ],
+      "exits": [
+        {
+          "exit_slot": 66,
+          "room_id": "0x0090",
+          "parent_area": "0x87",
+          "local_xy": [15, 10],
+          "world_px": [3832, 168],
+          "scroll_px": [3712, 56],
+          "cam_px": [3839, 167],
+          "label": "Elevated Grand-Stair Top Return Landing"
+        }
+      ],
+      "edge_guard_proposed": "!EG_D",
+      "seams": {
+        "S": {"target": "0x8F", "walk_cols": [14, 15, 16, 17], "kind": "grand_stairs"}
+      }
+    },
+    "0x8C": {
+      "name": "Clean Capcom Cloud-Cliff Sanctuary (Soaring Landing)",
+      "culture": "shared_causeway",
+      "parent": "0x8C",
+      "area_size": 0,
+      "size_label": "Small(1x1)",
+      "overlay": "0x0094",
+      "bg_color": "0x764C",
+      "oosg_profile": {
+        "slot0_crest_bridge_sheet": "0xEB",
+        "slot3_cliff_sheet": "0xDF",
+        "slot7_capcom_cloud_sheet": "0xF1",
+        "main_palette": "0x06",
+        "palette_set": "0x0E"
+      },
+      "landmarks": [
+        {"id": "soaring_note_crest", "x0": 14, "y0": 10, "w": 2, "h": 2, "label": "Note Wind Crest (Pin 8 arrival 14,11 -> foot 14,12)"},
+        {"id": "cloud_drop_warp_hole", "x0": 13, "y0": 18, "w": 3, "h": 3, "label": "Cloud-Drop Warp Hole -> Garrison $83 (16,13)"}
+      ],
+      "edge_guard_proposed": "!EG_R",
+      "seams": {
+        "E": {"target": "0x8D", "walk_rows": [16, 17], "bridge_rows": [15, 16, 17, 18], "kind": "golden_cloud_bridge"}
+      }
+    },
+    "0x8D": {
+      "name": "Sky Causeway West Hub",
+      "culture": "shared_causeway",
+      "parent": "0x8D",
+      "area_size": 0,
+      "size_label": "Small(1x1)",
+      "overlay": "0x0094",
+      "bg_color": "0x764C",
+      "oosg_profile": {
+        "slot3_cliff_sheet": "0xDF",
+        "main_palette": "0x06",
+        "palette_set": "0x0E",
+        "spriteset": "0x3E",
+        "sprite_palette": "0x01"
+      },
+      "edge_guard_proposed": "!EG_R|!EG_L|!EG_U",
+      "seams": {
+        "W": {"target": "0x8C", "walk_rows": [16, 17], "bridge_rows": [15, 16, 17, 18], "kind": "stone_bridge"},
+        "E": {"target": "0x8E", "walk_rows": [10, 11], "bridge_rows": [9, 10, 11, 12], "kind": "stone_bridge"},
+        "N": {"target": "0x85", "walk_cols": [18, 19], "bridge_cols": [17, 18, 19, 20], "kind": "north_south_bridge"}
+      },
+      "npcs": [
+        {"id": "loomi_lakitu_8d", "tribe": "loomi", "sheet": "0xF7", "x": 10, "y": 8, "surface": "open_sky_airlane", "role": "Lakitu Cloud-Rider Greeter"}
+      ]
+    },
+    "0x8E": {
+      "name": "Sky Crossroads Hub",
+      "culture": "shared_causeway",
+      "parent": "0x8E",
+      "area_size": 0,
+      "size_label": "Small(1x1)",
+      "overlay": "0x0094",
+      "bg_color": "0x764C",
+      "oosg_profile": {
+        "slot3_cliff_sheet": "0xDF",
+        "main_palette": "0x06",
+        "palette_set": "0x0E",
+        "spriteset": "0x3E",
+        "sprite_palette": "0x01"
+      },
+      "edge_guard_proposed": "!EG_R|!EG_L|!EG_U",
+      "seams": {
+        "W": {"target": "0x8D", "walk_rows": [10, 11], "bridge_rows": [9, 10, 11, 12], "kind": "stone_bridge"},
+        "N": {"target": "0x86", "walk_cols": [15, 16], "causeway_cols": [14, 15, 16, 17], "kind": "north_south_causeway"},
+        "E": {"target": "0x8F", "walk_rows": [15, 16], "bridge_rows": [14, 15, 16, 17], "kind": "locked_bridge_8e_8f"}
+      },
+      "npcs": [
+        {"id": "loomi_lakitu_8e", "tribe": "loomi", "sheet": "0xF7", "x": 23, "y": 5, "surface": "open_sky_airlane", "role": "Lakitu Cloud-Rider Crossroads Guide"}
+      ]
+    },
+    "0x8F": {
+      "name": "Aether Spire Approach",
+      "culture": "shared_causeway",
+      "parent": "0x8F",
+      "area_size": 0,
+      "size_label": "Small(1x1)",
+      "overlay": "0x0094",
+      "bg_color": "0x764C",
+      "oosg_profile": {
+        "slot3_cliff_sheet": "0xDF",
+        "main_palette": "0x06",
+        "palette_set": "0x0E"
+      },
+      "edge_guard_proposed": "!EG_L|!EG_U",
+      "seams": {
+        "W": {"target": "0x8E", "walk_rows": [15, 16], "bridge_rows": [14, 15, 16, 17], "kind": "locked_bridge_8e_8f"},
+        "N": {"target": "0x87", "walk_cols": [14, 15, 16, 17], "kind": "grand_stairs"}
+      }
+    }
+  }
+}
