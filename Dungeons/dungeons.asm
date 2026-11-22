@@ -200,6 +200,10 @@ incsrc "Dungeons/wall_profile_selector.asm"
 
 incsrc "Dungeons/abyss_gbc_interiors.asm"
 
+AbyssGbcSpr_Bank2C_Before = pc()
+incsrc "Dungeons/abyss_gbc_sprites.asm"
+assert pc() == AbyssGbcSpr_Bank2C_Before, "abyss_gbc_sprites consumed bank $2C"
+
 ; Door surrounds own bank $5E. This include must not move the bank $2C cursor.
 DoorSurrounds_Bank2C_Before = pc()
 incsrc "Dungeons/door_surrounds.asm"
