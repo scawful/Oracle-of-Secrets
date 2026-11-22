@@ -1,0 +1,2491 @@
+{
+  "version": 1,
+  "scope": "29+1 non-FOS Eon Abyss GBC interior rooms (19 edited, 11 verified clean untouched)",
+  "untouched_clean_rooms": [
+    "0x005",
+    "0x015",
+    "0x0F6",
+    "0x10E",
+    "0x114",
+    "0x116",
+    "0x117",
+    "0x11E",
+    "0x123",
+    "0x124",
+    "0x125"
+  ],
+  "door_edits": [
+    {
+      "room": "0x024",
+      "mode": "z3ed_set_door_type",
+      "x": 46,
+      "y": 58,
+      "expect_type": "0x0A",
+      "target_type": "0x0E",
+      "notes": "South Fancy Dungeon Exit -> Cave Exit in volcanic cave"
+    },
+    {
+      "room": "0x107",
+      "mode": "cas_stream_tail_stacked_door",
+      "x": 46,
+      "y": 58,
+      "door_index": 0,
+      "expect_type": "0x2E",
+      "target_type": "0x00",
+      "before_tail_hex": "f0ff812e8112610061126200ffff",
+      "after_tail_hex": "f0ff81008112610061126200ffff",
+      "notes": "DW right hut South Bombable Door (stacked w/ Exit Marker 0x12) -> Normal Door 0x00"
+    }
+  ],
+  "rooms": {
+    "0x00F": {
+      "notes": "Dream Hut: replace 0xFDC bookcases with Shelf C (0x04F) and strip mismatched empty rug trim ring around bed",
+      "before_sha256": "d1985f2809330b5d7b274972c3e4a278457e24e9f0e3486d3bf68b5dfec61355",
+      "after_sha256": "b6b25d9766d57523d445f113391b3fec54c45ddd1fad634f92708434d663f260",
+      "before_count": 37,
+      "after_count": 33,
+      "remove": [
+        {
+          "index": 1,
+          "before": {
+            "id": 179,
+            "x": 43,
+            "y": 37,
+            "size": 7,
+            "list": 0
+          }
+        },
+        {
+          "index": 31,
+          "before": {
+            "id": 142,
+            "x": 43,
+            "y": 38,
+            "size": 7,
+            "list": 0
+          }
+        },
+        {
+          "index": 32,
+          "before": {
+            "id": 180,
+            "x": 43,
+            "y": 46,
+            "size": 7,
+            "list": 0
+          }
+        },
+        {
+          "index": 33,
+          "before": {
+            "id": 142,
+            "x": 52,
+            "y": 38,
+            "size": 7,
+            "list": 0
+          }
+        }
+      ],
+      "replace": [
+        {
+          "index": 26,
+          "before": {
+            "id": 4060,
+            "x": 38,
+            "y": 34,
+            "size": 3,
+            "list": 0
+          },
+          "object": {
+            "id": 79,
+            "x": 38,
+            "y": 34,
+            "size": 1,
+            "list": 0
+          }
+        },
+        {
+          "index": 27,
+          "before": {
+            "id": 4060,
+            "x": 52,
+            "y": 34,
+            "size": 3,
+            "list": 0
+          },
+          "object": {
+            "id": 79,
+            "x": 52,
+            "y": 34,
+            "size": 1,
+            "list": 0
+          }
+        }
+      ],
+      "append": []
+    },
+    "0x0F4": {
+      "notes": "Angry Brothers W: remove supports/wall decor; replace 0x03C double-chair with clean 0x127 single chairs",
+      "before_sha256": "9dda82f6b276ea62370458d3081f8a655d1b0f30c77b334b7ea1eb910d27ca1d",
+      "after_sha256": "f9d1a007d4d7dfc89b065d03218fe1d7fdcec2a1914fb274bca7ffc9eb8e0b16",
+      "before_count": 14,
+      "after_count": 12,
+      "remove": [
+        {
+          "index": 0,
+          "before": {
+            "id": 62,
+            "x": 40,
+            "y": 36,
+            "size": 1,
+            "list": 0
+          }
+        },
+        {
+          "index": 1,
+          "before": {
+            "id": 120,
+            "x": 34,
+            "y": 48,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 2,
+          "before": {
+            "id": 59,
+            "x": 40,
+            "y": 59,
+            "size": 0,
+            "list": 0
+          }
+        }
+      ],
+      "replace": [
+        {
+          "index": 11,
+          "before": {
+            "id": 60,
+            "x": 47,
+            "y": 44,
+            "size": 0,
+            "list": 0
+          },
+          "object": {
+            "id": 295,
+            "x": 47,
+            "y": 44,
+            "size": 0,
+            "list": 0
+          }
+        }
+      ],
+      "append": [
+        {
+          "id": 295,
+          "x": 47,
+          "y": 50,
+          "size": 0,
+          "list": 0
+        }
+      ]
+    },
+    "0x0F5": {
+      "notes": "Angry Brothers E: remove supports/wall decor; replace 0xFDC with 0x04F Shelf C and 0x03C with 0x127 chairs",
+      "before_sha256": "5d905fce8879a278a0afd380094a04a306e77d28412e098b2105118cf1f49bc3",
+      "after_sha256": "5435328c57f3bd755b1a4d1238ede7ce463e2d8be60ab5d1bdaf5b39186b3fc6",
+      "before_count": 16,
+      "after_count": 15,
+      "remove": [
+        {
+          "index": 0,
+          "before": {
+            "id": 62,
+            "x": 8,
+            "y": 36,
+            "size": 1,
+            "list": 0
+          }
+        },
+        {
+          "index": 1,
+          "before": {
+            "id": 75,
+            "x": 8,
+            "y": 60,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 2,
+          "before": {
+            "id": 59,
+            "x": 21,
+            "y": 59,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 3,
+          "before": {
+            "id": 123,
+            "x": 28,
+            "y": 48,
+            "size": 0,
+            "list": 0
+          }
+        }
+      ],
+      "replace": [
+        {
+          "index": 11,
+          "before": {
+            "id": 60,
+            "x": 13,
+            "y": 44,
+            "size": 1,
+            "list": 0
+          },
+          "object": {
+            "id": 295,
+            "x": 13,
+            "y": 44,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 14,
+          "before": {
+            "id": 4060,
+            "x": 13,
+            "y": 36,
+            "size": 3,
+            "list": 0
+          },
+          "object": {
+            "id": 79,
+            "x": 13,
+            "y": 36,
+            "size": 1,
+            "list": 0
+          }
+        }
+      ],
+      "append": [
+        {
+          "id": 295,
+          "x": 17,
+          "y": 44,
+          "size": 0,
+          "list": 0
+        },
+        {
+          "id": 295,
+          "x": 13,
+          "y": 50,
+          "size": 0,
+          "list": 0
+        },
+        {
+          "id": 295,
+          "x": 17,
+          "y": 50,
+          "size": 0,
+          "list": 0
+        }
+      ]
+    },
+    "0x100": {
+      "notes": "Chest Minigame: remove clashing wall supports and SNES wall decors",
+      "before_sha256": "d6c43685e95f4409278737cfd13ad45de0bc0bac74b693d888ceadeeea4bde05",
+      "after_sha256": "e71ab43dfd2bdf90b4567f976a8dd2a46a074e510bd283095d2106e2274141ea",
+      "before_count": 21,
+      "after_count": 15,
+      "remove": [
+        {
+          "index": 0,
+          "before": {
+            "id": 62,
+            "x": 6,
+            "y": 36,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 1,
+          "before": {
+            "id": 62,
+            "x": 24,
+            "y": 36,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 2,
+          "before": {
+            "id": 118,
+            "x": 2,
+            "y": 47,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 3,
+          "before": {
+            "id": 119,
+            "x": 27,
+            "y": 47,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 4,
+          "before": {
+            "id": 59,
+            "x": 8,
+            "y": 59,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 5,
+          "before": {
+            "id": 59,
+            "x": 20,
+            "y": 59,
+            "size": 0,
+            "list": 0
+          }
+        }
+      ],
+      "replace": [],
+      "append": []
+    },
+    "0x102": {
+      "notes": "Shared Sick Boy house: preserve LW left [0..19] intact; clean DW right [20..27] supports/wall decors/0xFDC",
+      "before_sha256": "1330ca5a30df3edae750e79511c43305f3da096a5d9338c4a515b4a7aeaf7ddb",
+      "after_sha256": "3fb7ad5eba81c2341c82573bea17a4938ead72b8d3aa9dd73b87719c502621c9",
+      "before_count": 37,
+      "after_count": 30,
+      "remove": [
+        {
+          "index": 20,
+          "before": {
+            "id": 62,
+            "x": 40,
+            "y": 36,
+            "size": 1,
+            "list": 0
+          }
+        },
+        {
+          "index": 21,
+          "before": {
+            "id": 120,
+            "x": 34,
+            "y": 41,
+            "size": 1,
+            "list": 0
+          }
+        },
+        {
+          "index": 22,
+          "before": {
+            "id": 123,
+            "x": 60,
+            "y": 41,
+            "size": 1,
+            "list": 0
+          }
+        },
+        {
+          "index": 23,
+          "before": {
+            "id": 118,
+            "x": 34,
+            "y": 47,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 24,
+          "before": {
+            "id": 119,
+            "x": 59,
+            "y": 47,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 25,
+          "before": {
+            "id": 59,
+            "x": 40,
+            "y": 59,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 26,
+          "before": {
+            "id": 59,
+            "x": 52,
+            "y": 59,
+            "size": 0,
+            "list": 0
+          }
+        }
+      ],
+      "replace": [
+        {
+          "index": 27,
+          "before": {
+            "id": 4060,
+            "x": 45,
+            "y": 36,
+            "size": 3,
+            "list": 0
+          },
+          "object": {
+            "id": 79,
+            "x": 45,
+            "y": 36,
+            "size": 1,
+            "list": 0
+          }
+        }
+      ],
+      "append": []
+    },
+    "0x107": {
+      "notes": "Shared Library/DW cottages: preserve LW [0..24,49..87] intact; remove (1,1) supports, add exit torches, fix Door[0] 0x2E->0x00",
+      "before_sha256": "201303d0c5ed0bc6f917e37a30fe1ea7201f321f75cf08929f1b1546bcac5874",
+      "after_sha256": "c452f9fc7b5acb13c5f1aeac0b8ed93d1b533bab925089bf770b41426086ae6d",
+      "before_count": 88,
+      "after_count": 87,
+      "remove": [
+        {
+          "index": 32,
+          "before": {
+            "id": 62,
+            "x": 47,
+            "y": 42,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 33,
+          "before": {
+            "id": 120,
+            "x": 38,
+            "y": 51,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 34,
+          "before": {
+            "id": 123,
+            "x": 56,
+            "y": 51,
+            "size": 0,
+            "list": 0
+          }
+        }
+      ],
+      "replace": [],
+      "append": [
+        {
+          "id": 288,
+          "x": 40,
+          "y": 44,
+          "size": 0,
+          "list": 0
+        },
+        {
+          "id": 288,
+          "x": 52,
+          "y": 44,
+          "size": 0,
+          "list": 0
+        }
+      ]
+    },
+    "0x110": {
+      "notes": "Shop: remove supports/wall decors, broken bed-overlapping carpet trims, and Fairy statue; center Floor 3 (0x0C5) between beds",
+      "before_sha256": "ed7f187cd8de91a464d8690b1ccf336222c6e46d48551d6a6bfc2b3e21e4b189",
+      "after_sha256": "5b673991492d0b71966842a7dd5e265ee2d189d4d715dd2560304be1ddff3ee8",
+      "before_count": 23,
+      "after_count": 13,
+      "remove": [
+        {
+          "index": 0,
+          "before": {
+            "id": 120,
+            "x": 2,
+            "y": 41,
+            "size": 1,
+            "list": 0
+          }
+        },
+        {
+          "index": 1,
+          "before": {
+            "id": 118,
+            "x": 2,
+            "y": 47,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 2,
+          "before": {
+            "id": 123,
+            "x": 28,
+            "y": 41,
+            "size": 1,
+            "list": 0
+          }
+        },
+        {
+          "index": 3,
+          "before": {
+            "id": 119,
+            "x": 27,
+            "y": 47,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 4,
+          "before": {
+            "id": 59,
+            "x": 8,
+            "y": 59,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 5,
+          "before": {
+            "id": 59,
+            "x": 20,
+            "y": 59,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 13,
+          "before": {
+            "id": 52,
+            "x": 6,
+            "y": 45,
+            "size": 15,
+            "list": 0
+          }
+        },
+        {
+          "index": 14,
+          "before": {
+            "id": 52,
+            "x": 22,
+            "y": 45,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 15,
+          "before": {
+            "id": 52,
+            "x": 8,
+            "y": 50,
+            "size": 12,
+            "list": 0
+          }
+        },
+        {
+          "index": 21,
+          "before": {
+            "id": 292,
+            "x": 7,
+            "y": 37,
+            "size": 0,
+            "list": 0
+          }
+        }
+      ],
+      "replace": [
+        {
+          "index": 12,
+          "before": {
+            "id": 197,
+            "x": 8,
+            "y": 46,
+            "size": 12,
+            "list": 0
+          },
+          "object": {
+            "id": 197,
+            "x": 10,
+            "y": 46,
+            "size": 8,
+            "list": 0
+          }
+        }
+      ],
+      "append": []
+    },
+    "0x11C": {
+      "notes": "Bomb Shop / C-House: remove supports/wall decors & broken strip [16,18]; replace 0xFDC->0x04F and 0x03C->0x127",
+      "before_sha256": "71b7c3caa2e822773a175d25516e008804b97e316e987edf51a12d82b72c588a",
+      "after_sha256": "42f3de186ea76fc3be6dfec820854842bd55dd056d558b326b8aaebc6d6d5135",
+      "before_count": 48,
+      "after_count": 37,
+      "remove": [
+        {
+          "index": 7,
+          "before": {
+            "id": 62,
+            "x": 15,
+            "y": 40,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 8,
+          "before": {
+            "id": 120,
+            "x": 4,
+            "y": 51,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 9,
+          "before": {
+            "id": 123,
+            "x": 26,
+            "y": 51,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 10,
+          "before": {
+            "id": 59,
+            "x": 8,
+            "y": 59,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 11,
+          "before": {
+            "id": 59,
+            "x": 20,
+            "y": 59,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 16,
+          "before": {
+            "id": 197,
+            "x": 20,
+            "y": 45,
+            "size": 1,
+            "list": 0
+          }
+        },
+        {
+          "index": 18,
+          "before": {
+            "id": 113,
+            "x": 19,
+            "y": 45,
+            "size": 4,
+            "list": 0
+          }
+        },
+        {
+          "index": 31,
+          "before": {
+            "id": 120,
+            "x": 34,
+            "y": 41,
+            "size": 1,
+            "list": 0
+          }
+        },
+        {
+          "index": 32,
+          "before": {
+            "id": 75,
+            "x": 47,
+            "y": 48,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 33,
+          "before": {
+            "id": 62,
+            "x": 47,
+            "y": 52,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 34,
+          "before": {
+            "id": 59,
+            "x": 40,
+            "y": 59,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 35,
+          "before": {
+            "id": 59,
+            "x": 52,
+            "y": 59,
+            "size": 0,
+            "list": 0
+          }
+        }
+      ],
+      "replace": [
+        {
+          "index": 12,
+          "before": {
+            "id": 4060,
+            "x": 8,
+            "y": 41,
+            "size": 3,
+            "list": 0
+          },
+          "object": {
+            "id": 79,
+            "x": 8,
+            "y": 41,
+            "size": 1,
+            "list": 0
+          }
+        },
+        {
+          "index": 40,
+          "before": {
+            "id": 60,
+            "x": 54,
+            "y": 39,
+            "size": 0,
+            "list": 0
+          },
+          "object": {
+            "id": 295,
+            "x": 54,
+            "y": 39,
+            "size": 0,
+            "list": 0
+          }
+        }
+      ],
+      "append": [
+        {
+          "id": 295,
+          "x": 54,
+          "y": 45,
+          "size": 0,
+          "list": 0
+        }
+      ]
+    },
+    "0x122": {
+      "notes": "Shared Fortune Teller: preserve LW left [0..14] intact; remove DW right [28,29] 0x03B south wall decors",
+      "before_sha256": "db222fe59a5b2c3aea1b858f0662dab7513c8c3ed371d4cd503b9ee65a15a8a6",
+      "after_sha256": "68b0536f5495deb940c617ce86808781f553bde188c6d78ea70897e435bc860e",
+      "before_count": 34,
+      "after_count": 32,
+      "remove": [
+        {
+          "index": 28,
+          "before": {
+            "id": 59,
+            "x": 40,
+            "y": 59,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 29,
+          "before": {
+            "id": 59,
+            "x": 52,
+            "y": 59,
+            "size": 0,
+            "list": 0
+          }
+        }
+      ],
+      "replace": [],
+      "append": []
+    },
+    "0x0C9": {
+      "notes": "Windmill: remove supports, broken trims around Floor 3, and 5x 0xFDE suitcases; add clean barrel + exit torches",
+      "before_sha256": "eab9a54bec597f51741cc980c30a63d26fbc092e54c44e1a14fa78b9823158e2",
+      "after_sha256": "21be0f3bfd28d8df78f6c4b1843bb2f0cb7e19b3a69816ed39c3c4312473698e",
+      "before_count": 56,
+      "after_count": 45,
+      "remove": [
+        {
+          "index": 18,
+          "before": {
+            "id": 62,
+            "x": 18,
+            "y": 36,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 19,
+          "before": {
+            "id": 62,
+            "x": 41,
+            "y": 36,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 20,
+          "before": {
+            "id": 120,
+            "x": 12,
+            "y": 42,
+            "size": 1,
+            "list": 0
+          }
+        },
+        {
+          "index": 21,
+          "before": {
+            "id": 123,
+            "x": 46,
+            "y": 42,
+            "size": 1,
+            "list": 0
+          }
+        },
+        {
+          "index": 22,
+          "before": {
+            "id": 75,
+            "x": 21,
+            "y": 60,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 23,
+          "before": {
+            "id": 75,
+            "x": 38,
+            "y": 60,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 28,
+          "before": {
+            "id": 113,
+            "x": 37,
+            "y": 42,
+            "size": 2,
+            "list": 0
+          }
+        },
+        {
+          "index": 29,
+          "before": {
+            "id": 52,
+            "x": 38,
+            "y": 50,
+            "size": 2,
+            "list": 0
+          }
+        },
+        {
+          "index": 30,
+          "before": {
+            "id": 52,
+            "x": 37,
+            "y": 50,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 48,
+          "before": {
+            "id": 4062,
+            "x": 16,
+            "y": 53,
+            "size": 11,
+            "list": 0
+          }
+        },
+        {
+          "index": 49,
+          "before": {
+            "id": 4062,
+            "x": 18,
+            "y": 53,
+            "size": 11,
+            "list": 0
+          }
+        },
+        {
+          "index": 50,
+          "before": {
+            "id": 4062,
+            "x": 17,
+            "y": 52,
+            "size": 11,
+            "list": 0
+          }
+        },
+        {
+          "index": 52,
+          "before": {
+            "id": 4062,
+            "x": 42,
+            "y": 54,
+            "size": 11,
+            "list": 0
+          }
+        },
+        {
+          "index": 53,
+          "before": {
+            "id": 4062,
+            "x": 44,
+            "y": 54,
+            "size": 11,
+            "list": 0
+          }
+        }
+      ],
+      "replace": [],
+      "append": [
+        {
+          "id": 289,
+          "x": 16,
+          "y": 52,
+          "size": 0,
+          "list": 0
+        },
+        {
+          "id": 288,
+          "x": 25,
+          "y": 55,
+          "size": 0,
+          "list": 0
+        },
+        {
+          "id": 288,
+          "x": 35,
+          "y": 55,
+          "size": 0,
+          "list": 0
+        }
+      ]
+    },
+    "0x0D0": {
+      "notes": "Cave Dark Maze: remove rugs/trims and 0x039 columns; add symmetric 0x03D torch avenue (x=44,50) clear of stairs",
+      "before_sha256": "4c21e94b1a9bea948870924b0dddf5fdbf898b0e5239061f2dc32f0ee973fefe",
+      "after_sha256": "cd44626f701c027408c1577cc79c6b683a6ec8bded57b129a647d32075023d0b",
+      "before_count": 45,
+      "after_count": 41,
+      "remove": [
+        {
+          "index": 6,
+          "before": {
+            "id": 142,
+            "x": 52,
+            "y": 23,
+            "size": 15,
+            "list": 0
+          }
+        },
+        {
+          "index": 7,
+          "before": {
+            "id": 141,
+            "x": 43,
+            "y": 23,
+            "size": 15,
+            "list": 0
+          }
+        },
+        {
+          "index": 8,
+          "before": {
+            "id": 178,
+            "x": 44,
+            "y": 23,
+            "size": 1,
+            "list": 0
+          }
+        },
+        {
+          "index": 9,
+          "before": {
+            "id": 178,
+            "x": 44,
+            "y": 27,
+            "size": 1,
+            "list": 0
+          }
+        },
+        {
+          "index": 10,
+          "before": {
+            "id": 178,
+            "x": 44,
+            "y": 31,
+            "size": 1,
+            "list": 0
+          }
+        },
+        {
+          "index": 41,
+          "before": {
+            "id": 178,
+            "x": 44,
+            "y": 35,
+            "size": 1,
+            "list": 0
+          }
+        },
+        {
+          "index": 42,
+          "before": {
+            "id": 57,
+            "x": 44,
+            "y": 37,
+            "size": 1,
+            "list": 0
+          }
+        },
+        {
+          "index": 43,
+          "before": {
+            "id": 57,
+            "x": 44,
+            "y": 45,
+            "size": 1,
+            "list": 0
+          }
+        }
+      ],
+      "replace": [],
+      "append": [
+        {
+          "id": 61,
+          "x": 44,
+          "y": 38,
+          "size": 0,
+          "list": 0
+        },
+        {
+          "id": 61,
+          "x": 50,
+          "y": 38,
+          "size": 0,
+          "list": 0
+        },
+        {
+          "id": 61,
+          "x": 44,
+          "y": 46,
+          "size": 0,
+          "list": 0
+        },
+        {
+          "id": 61,
+          "x": 50,
+          "y": 46,
+          "size": 0,
+          "list": 0
+        }
+      ]
+    },
+    "0x0D1": {
+      "notes": "Cave Conveyor Slug: strip all out-of-place 0x0B2 rugs and 0x034/0x08D trims across all 4 quadrants",
+      "before_sha256": "7fb3244ef4ac9ac58f4a70c92c931f779b1a1386903a2229ddf0bd73c03b4ec0",
+      "after_sha256": "bfa39d7629dd70d03d0a04b543dc3b3c5371dc868f6f11e03aff2cb6f1010894",
+      "before_count": 51,
+      "after_count": 23,
+      "remove": [
+        {
+          "index": 0,
+          "before": {
+            "id": 52,
+            "x": 38,
+            "y": 51,
+            "size": 9,
+            "list": 0
+          }
+        },
+        {
+          "index": 1,
+          "before": {
+            "id": 178,
+            "x": 38,
+            "y": 47,
+            "size": 2,
+            "list": 0
+          }
+        },
+        {
+          "index": 24,
+          "before": {
+            "id": 178,
+            "x": 6,
+            "y": 15,
+            "size": 2,
+            "list": 0
+          }
+        },
+        {
+          "index": 25,
+          "before": {
+            "id": 52,
+            "x": 6,
+            "y": 14,
+            "size": 9,
+            "list": 0
+          }
+        },
+        {
+          "index": 26,
+          "before": {
+            "id": 52,
+            "x": 6,
+            "y": 19,
+            "size": 4,
+            "list": 0
+          }
+        },
+        {
+          "index": 27,
+          "before": {
+            "id": 178,
+            "x": 14,
+            "y": 19,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 28,
+          "before": {
+            "id": 178,
+            "x": 14,
+            "y": 22,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 29,
+          "before": {
+            "id": 141,
+            "x": 13,
+            "y": 20,
+            "size": 5,
+            "list": 0
+          }
+        },
+        {
+          "index": 30,
+          "before": {
+            "id": 141,
+            "x": 18,
+            "y": 15,
+            "size": 10,
+            "list": 0
+          }
+        },
+        {
+          "index": 31,
+          "before": {
+            "id": 178,
+            "x": 46,
+            "y": 15,
+            "size": 2,
+            "list": 0
+          }
+        },
+        {
+          "index": 32,
+          "before": {
+            "id": 178,
+            "x": 46,
+            "y": 19,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 33,
+          "before": {
+            "id": 178,
+            "x": 46,
+            "y": 22,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 34,
+          "before": {
+            "id": 141,
+            "x": 45,
+            "y": 15,
+            "size": 10,
+            "list": 0
+          }
+        },
+        {
+          "index": 35,
+          "before": {
+            "id": 141,
+            "x": 50,
+            "y": 20,
+            "size": 5,
+            "list": 0
+          }
+        },
+        {
+          "index": 36,
+          "before": {
+            "id": 52,
+            "x": 50,
+            "y": 19,
+            "size": 4,
+            "list": 0
+          }
+        },
+        {
+          "index": 37,
+          "before": {
+            "id": 52,
+            "x": 45,
+            "y": 14,
+            "size": 9,
+            "list": 0
+          }
+        },
+        {
+          "index": 38,
+          "before": {
+            "id": 178,
+            "x": 14,
+            "y": 47,
+            "size": 2,
+            "list": 0
+          }
+        },
+        {
+          "index": 39,
+          "before": {
+            "id": 141,
+            "x": 13,
+            "y": 40,
+            "size": 11,
+            "list": 0
+          }
+        },
+        {
+          "index": 40,
+          "before": {
+            "id": 52,
+            "x": 13,
+            "y": 51,
+            "size": 9,
+            "list": 0
+          }
+        },
+        {
+          "index": 41,
+          "before": {
+            "id": 52,
+            "x": 19,
+            "y": 46,
+            "size": 3,
+            "list": 0
+          }
+        },
+        {
+          "index": 42,
+          "before": {
+            "id": 141,
+            "x": 18,
+            "y": 40,
+            "size": 6,
+            "list": 0
+          }
+        },
+        {
+          "index": 43,
+          "before": {
+            "id": 178,
+            "x": 14,
+            "y": 43,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 44,
+          "before": {
+            "id": 178,
+            "x": 14,
+            "y": 40,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 45,
+          "before": {
+            "id": 178,
+            "x": 46,
+            "y": 43,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 46,
+          "before": {
+            "id": 178,
+            "x": 46,
+            "y": 40,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 47,
+          "before": {
+            "id": 141,
+            "x": 50,
+            "y": 40,
+            "size": 10,
+            "list": 0
+          }
+        },
+        {
+          "index": 48,
+          "before": {
+            "id": 141,
+            "x": 45,
+            "y": 40,
+            "size": 6,
+            "list": 0
+          }
+        },
+        {
+          "index": 49,
+          "before": {
+            "id": 52,
+            "x": 38,
+            "y": 46,
+            "size": 3,
+            "list": 0
+          }
+        }
+      ],
+      "replace": [],
+      "append": []
+    },
+    "0x0D2": {
+      "notes": "Cave Mire02 (previously 0 objects): add clean symmetric 0x03D torches and 0x05E blocks clear of all 5 doors and 8 sprites",
+      "before_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "after_sha256": "9b2ec74320d6cf2e07aaaf6ab448d3734c8ef40af23431a6a8a5c7279ee40112",
+      "before_count": 0,
+      "after_count": 16,
+      "remove": [],
+      "replace": [],
+      "append": [
+        {
+          "id": 61,
+          "x": 22,
+          "y": 8,
+          "size": 0,
+          "list": 0
+        },
+        {
+          "id": 61,
+          "x": 8,
+          "y": 22,
+          "size": 0,
+          "list": 0
+        },
+        {
+          "id": 94,
+          "x": 15,
+          "y": 10,
+          "size": 0,
+          "list": 0
+        },
+        {
+          "id": 94,
+          "x": 15,
+          "y": 20,
+          "size": 0,
+          "list": 0
+        },
+        {
+          "id": 61,
+          "x": 40,
+          "y": 8,
+          "size": 0,
+          "list": 0
+        },
+        {
+          "id": 61,
+          "x": 54,
+          "y": 22,
+          "size": 0,
+          "list": 0
+        },
+        {
+          "id": 94,
+          "x": 47,
+          "y": 10,
+          "size": 0,
+          "list": 0
+        },
+        {
+          "id": 94,
+          "x": 47,
+          "y": 20,
+          "size": 0,
+          "list": 0
+        },
+        {
+          "id": 61,
+          "x": 22,
+          "y": 40,
+          "size": 0,
+          "list": 0
+        },
+        {
+          "id": 61,
+          "x": 8,
+          "y": 54,
+          "size": 0,
+          "list": 0
+        },
+        {
+          "id": 94,
+          "x": 15,
+          "y": 43,
+          "size": 0,
+          "list": 0
+        },
+        {
+          "id": 94,
+          "x": 15,
+          "y": 52,
+          "size": 0,
+          "list": 0
+        },
+        {
+          "id": 61,
+          "x": 54,
+          "y": 40,
+          "size": 0,
+          "list": 0
+        },
+        {
+          "id": 61,
+          "x": 40,
+          "y": 54,
+          "size": 0,
+          "list": 0
+        },
+        {
+          "id": 94,
+          "x": 42,
+          "y": 48,
+          "size": 0,
+          "list": 0
+        },
+        {
+          "id": 94,
+          "x": 52,
+          "y": 48,
+          "size": 0,
+          "list": 0
+        }
+      ]
+    },
+    "0x112": {
+      "notes": "Cave Banana Shop: remove 6x 0x123 tables and all carpets/trims; add cavern torch/block avenue on left & GBC pots framing ShopMan on right",
+      "before_sha256": "09ba520fa2ff8dd9b699172421df4889e6151419ecc6f6619a8719a49e472b99",
+      "after_sha256": "d3e770ff783373b8c6b81af6c2d4c58e92c49c6f0a41b0bbe4c4e4dcb7b31d64",
+      "before_count": 42,
+      "after_count": 37,
+      "remove": [
+        {
+          "index": 11,
+          "before": {
+            "id": 291,
+            "x": 9,
+            "y": 30,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 12,
+          "before": {
+            "id": 291,
+            "x": 19,
+            "y": 30,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 13,
+          "before": {
+            "id": 291,
+            "x": 9,
+            "y": 36,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 14,
+          "before": {
+            "id": 291,
+            "x": 19,
+            "y": 36,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 15,
+          "before": {
+            "id": 291,
+            "x": 9,
+            "y": 42,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 16,
+          "before": {
+            "id": 291,
+            "x": 19,
+            "y": 42,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 27,
+          "before": {
+            "id": 51,
+            "x": 40,
+            "y": 45,
+            "size": 3,
+            "list": 0
+          }
+        },
+        {
+          "index": 28,
+          "before": {
+            "id": 52,
+            "x": 39,
+            "y": 44,
+            "size": 14,
+            "list": 0
+          }
+        },
+        {
+          "index": 29,
+          "before": {
+            "id": 52,
+            "x": 39,
+            "y": 49,
+            "size": 14,
+            "list": 0
+          }
+        },
+        {
+          "index": 36,
+          "before": {
+            "id": 112,
+            "x": 14,
+            "y": 15,
+            "size": 7,
+            "list": 0
+          }
+        },
+        {
+          "index": 37,
+          "before": {
+            "id": 113,
+            "x": 13,
+            "y": 15,
+            "size": 15,
+            "list": 0
+          }
+        },
+        {
+          "index": 38,
+          "before": {
+            "id": 113,
+            "x": 18,
+            "y": 15,
+            "size": 15,
+            "list": 0
+          }
+        },
+        {
+          "index": 39,
+          "before": {
+            "id": 113,
+            "x": 18,
+            "y": 34,
+            "size": 10,
+            "list": 0
+          }
+        },
+        {
+          "index": 40,
+          "before": {
+            "id": 113,
+            "x": 13,
+            "y": 34,
+            "size": 10,
+            "list": 0
+          }
+        },
+        {
+          "index": 41,
+          "before": {
+            "id": 52,
+            "x": 14,
+            "y": 47,
+            "size": 0,
+            "list": 0
+          }
+        }
+      ],
+      "replace": [],
+      "append": [
+        {
+          "id": 61,
+          "x": 10,
+          "y": 16,
+          "size": 0,
+          "list": 0
+        },
+        {
+          "id": 61,
+          "x": 20,
+          "y": 16,
+          "size": 0,
+          "list": 0
+        },
+        {
+          "id": 94,
+          "x": 9,
+          "y": 24,
+          "size": 0,
+          "list": 0
+        },
+        {
+          "id": 94,
+          "x": 21,
+          "y": 24,
+          "size": 0,
+          "list": 0
+        },
+        {
+          "id": 61,
+          "x": 10,
+          "y": 34,
+          "size": 0,
+          "list": 0
+        },
+        {
+          "id": 61,
+          "x": 20,
+          "y": 34,
+          "size": 0,
+          "list": 0
+        },
+        {
+          "id": 94,
+          "x": 9,
+          "y": 42,
+          "size": 0,
+          "list": 0
+        },
+        {
+          "id": 94,
+          "x": 21,
+          "y": 42,
+          "size": 0,
+          "list": 0
+        },
+        {
+          "id": 4015,
+          "x": 40,
+          "y": 40,
+          "size": 15,
+          "list": 0
+        },
+        {
+          "id": 4015,
+          "x": 54,
+          "y": 40,
+          "size": 15,
+          "list": 0
+        }
+      ]
+    },
+    "0x004": {
+      "notes": "Volcanic Crysta-Roller: remove 2x 0xFEB large decor statues in (1,1); add clean 0x03D tall torches inside rails",
+      "before_sha256": "9cf42e6a92f76e4c59d96178d641b98ef9610e6c0825d05506ee41942eae8d9a",
+      "after_sha256": "20300b92c6c4940f24b4533da022504c9d3ac1f11829b0b404a1894c8d7959c5",
+      "before_count": 42,
+      "after_count": 42,
+      "remove": [
+        {
+          "index": 39,
+          "before": {
+            "id": 4075,
+            "x": 41,
+            "y": 40,
+            "size": 14,
+            "list": 0
+          }
+        },
+        {
+          "index": 40,
+          "before": {
+            "id": 4075,
+            "x": 51,
+            "y": 40,
+            "size": 14,
+            "list": 0
+          }
+        }
+      ],
+      "replace": [],
+      "append": [
+        {
+          "id": 61,
+          "x": 43,
+          "y": 41,
+          "size": 0,
+          "list": 0
+        },
+        {
+          "id": 61,
+          "x": 51,
+          "y": 41,
+          "size": 0,
+          "list": 0
+        }
+      ]
+    },
+    "0x013": {
+      "notes": "Volcanic Hokku-Bokku: remove carpets/trims and 3x 0xFEB large decor; replace 2x 0x0BC fake pots with exact-coord 0xFAF GBC pots",
+      "before_sha256": "6beb997a6eb0f4bc72670747c40fc9ce86098b021f75ffb7c3bbba74618e1e7b",
+      "after_sha256": "90cff78b359ae7468e380d5b44d34416e899e2cc2e974cb0c5e3dec6aefee593",
+      "before_count": 20,
+      "after_count": 10,
+      "remove": [
+        {
+          "index": 0,
+          "before": {
+            "id": 51,
+            "x": 38,
+            "y": 15,
+            "size": 3,
+            "list": 0
+          }
+        },
+        {
+          "index": 2,
+          "before": {
+            "id": 4075,
+            "x": 38,
+            "y": 8,
+            "size": 14,
+            "list": 0
+          }
+        },
+        {
+          "index": 3,
+          "before": {
+            "id": 4075,
+            "x": 54,
+            "y": 15,
+            "size": 14,
+            "list": 0
+          }
+        },
+        {
+          "index": 4,
+          "before": {
+            "id": 4075,
+            "x": 38,
+            "y": 22,
+            "size": 14,
+            "list": 0
+          }
+        },
+        {
+          "index": 10,
+          "before": {
+            "id": 51,
+            "x": 14,
+            "y": 15,
+            "size": 2,
+            "list": 0
+          }
+        },
+        {
+          "index": 11,
+          "before": {
+            "id": 112,
+            "x": 14,
+            "y": 8,
+            "size": 1,
+            "list": 0
+          }
+        },
+        {
+          "index": 12,
+          "before": {
+            "id": 113,
+            "x": 17,
+            "y": 8,
+            "size": 4,
+            "list": 0
+          }
+        },
+        {
+          "index": 13,
+          "before": {
+            "id": 113,
+            "x": 14,
+            "y": 8,
+            "size": 7,
+            "list": 0
+          }
+        },
+        {
+          "index": 14,
+          "before": {
+            "id": 52,
+            "x": 15,
+            "y": 18,
+            "size": 7,
+            "list": 0
+          }
+        },
+        {
+          "index": 15,
+          "before": {
+            "id": 52,
+            "x": 17,
+            "y": 15,
+            "size": 5,
+            "list": 0
+          }
+        },
+        {
+          "index": 16,
+          "before": {
+            "id": 52,
+            "x": 38,
+            "y": 18,
+            "size": 12,
+            "list": 0
+          }
+        },
+        {
+          "index": 17,
+          "before": {
+            "id": 52,
+            "x": 38,
+            "y": 15,
+            "size": 12,
+            "list": 0
+          }
+        }
+      ],
+      "replace": [
+        {
+          "index": 18,
+          "before": {
+            "id": 188,
+            "x": 56,
+            "y": 8,
+            "size": 0,
+            "list": 0
+          },
+          "object": {
+            "id": 4015,
+            "x": 56,
+            "y": 8,
+            "size": 15,
+            "list": 0
+          }
+        },
+        {
+          "index": 19,
+          "before": {
+            "id": 188,
+            "x": 56,
+            "y": 24,
+            "size": 0,
+            "list": 0
+          },
+          "object": {
+            "id": 4015,
+            "x": 56,
+            "y": 24,
+            "size": 15,
+            "list": 0
+          }
+        }
+      ],
+      "append": [
+        {
+          "id": 61,
+          "x": 38,
+          "y": 22,
+          "size": 0,
+          "list": 0
+        },
+        {
+          "id": 61,
+          "x": 54,
+          "y": 15,
+          "size": 0,
+          "list": 0
+        }
+      ]
+    },
+    "0x014": {
+      "notes": "Volcanic Big Key: remove 3x 0xFEB large decor; replace 0x095 fake pots (24,54) sz=1 with 2x 0xFAF GBC pots at (24,54)&(24,56)",
+      "before_sha256": "4111e297f2be8ba2a703297359801fd0d89aca058f806f7e906605f4d9350d6b",
+      "after_sha256": "28b77b42b34cb63178d8f890d1d2a26d4cd966e15876663ad83ee9aed071e712",
+      "before_count": 35,
+      "after_count": 35,
+      "remove": [
+        {
+          "index": 23,
+          "before": {
+            "id": 4075,
+            "x": 40,
+            "y": 20,
+            "size": 14,
+            "list": 0
+          }
+        },
+        {
+          "index": 24,
+          "before": {
+            "id": 4075,
+            "x": 52,
+            "y": 20,
+            "size": 14,
+            "list": 0
+          }
+        },
+        {
+          "index": 25,
+          "before": {
+            "id": 4075,
+            "x": 20,
+            "y": 10,
+            "size": 14,
+            "list": 0
+          }
+        }
+      ],
+      "replace": [
+        {
+          "index": 10,
+          "before": {
+            "id": 149,
+            "x": 24,
+            "y": 54,
+            "size": 1,
+            "list": 0
+          },
+          "object": {
+            "id": 4015,
+            "x": 24,
+            "y": 54,
+            "size": 15,
+            "list": 0
+          }
+        }
+      ],
+      "append": [
+        {
+          "id": 4015,
+          "x": 24,
+          "y": 56,
+          "size": 15,
+          "list": 0
+        },
+        {
+          "id": 61,
+          "x": 40,
+          "y": 22,
+          "size": 0,
+          "list": 0
+        },
+        {
+          "id": 61,
+          "x": 52,
+          "y": 22,
+          "size": 0,
+          "list": 0
+        }
+      ]
+    },
+    "0x023": {
+      "notes": "Volcanic Balcony: remove jutting wall columns [12..17]; replace 4x 0x0BC fake pots with 6x exact-coord 0xFAF GBC pots",
+      "before_sha256": "8c40dfaa4a4b0d4ad77cc73820da2f9ccc06aefe6eb22289bfb46c6f3ce67464",
+      "after_sha256": "217bb99cdd256a24dfbada170d5a604df59655f552fb24943fc665cbbb750fd4",
+      "before_count": 37,
+      "after_count": 33,
+      "remove": [
+        {
+          "index": 12,
+          "before": {
+            "id": 5,
+            "x": 45,
+            "y": 35,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 13,
+          "before": {
+            "id": 5,
+            "x": 49,
+            "y": 35,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 14,
+          "before": {
+            "id": 6,
+            "x": 45,
+            "y": 27,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 15,
+          "before": {
+            "id": 6,
+            "x": 49,
+            "y": 27,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 16,
+          "before": {
+            "id": 102,
+            "x": 59,
+            "y": 14,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 17,
+          "before": {
+            "id": 102,
+            "x": 59,
+            "y": 18,
+            "size": 0,
+            "list": 0
+          }
+        }
+      ],
+      "replace": [
+        {
+          "index": 21,
+          "before": {
+            "id": 188,
+            "x": 54,
+            "y": 48,
+            "size": 1,
+            "list": 0
+          },
+          "object": {
+            "id": 4015,
+            "x": 54,
+            "y": 48,
+            "size": 15,
+            "list": 0
+          }
+        },
+        {
+          "index": 22,
+          "before": {
+            "id": 188,
+            "x": 54,
+            "y": 40,
+            "size": 1,
+            "list": 0
+          },
+          "object": {
+            "id": 4015,
+            "x": 54,
+            "y": 40,
+            "size": 15,
+            "list": 0
+          }
+        },
+        {
+          "index": 23,
+          "before": {
+            "id": 188,
+            "x": 56,
+            "y": 42,
+            "size": 0,
+            "list": 0
+          },
+          "object": {
+            "id": 4015,
+            "x": 56,
+            "y": 42,
+            "size": 15,
+            "list": 0
+          }
+        },
+        {
+          "index": 24,
+          "before": {
+            "id": 188,
+            "x": 56,
+            "y": 46,
+            "size": 0,
+            "list": 0
+          },
+          "object": {
+            "id": 4015,
+            "x": 56,
+            "y": 46,
+            "size": 15,
+            "list": 0
+          }
+        }
+      ],
+      "append": [
+        {
+          "id": 4015,
+          "x": 56,
+          "y": 48,
+          "size": 15,
+          "list": 0
+        },
+        {
+          "id": 4015,
+          "x": 56,
+          "y": 40,
+          "size": 15,
+          "list": 0
+        }
+      ]
+    },
+    "0x024": {
+      "notes": "Volcanic Double Hokku-Bokku: remove 18x wall column bumps; replace 2x 0xFE4 Medusa heads with 0x03D torches; fix Door[3] 0x0A->0x0E",
+      "before_sha256": "60ef7242a08656935175ca59fdbdff2e21d0923f417ceb3c0546eae48e6c1c15",
+      "after_sha256": "ed44ada7de26ab0cc0c67acbc995766b42037b2b45de37787e80f662416b2e13",
+      "before_count": 72,
+      "after_count": 54,
+      "remove": [
+        {
+          "index": 0,
+          "before": {
+            "id": 5,
+            "x": 17,
+            "y": 3,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 1,
+          "before": {
+            "id": 5,
+            "x": 13,
+            "y": 3,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 52,
+          "before": {
+            "id": 5,
+            "x": 49,
+            "y": 3,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 53,
+          "before": {
+            "id": 5,
+            "x": 45,
+            "y": 3,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 54,
+          "before": {
+            "id": 5,
+            "x": 49,
+            "y": 35,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 55,
+          "before": {
+            "id": 5,
+            "x": 45,
+            "y": 35,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 56,
+          "before": {
+            "id": 6,
+            "x": 13,
+            "y": 27,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 57,
+          "before": {
+            "id": 6,
+            "x": 17,
+            "y": 27,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 58,
+          "before": {
+            "id": 6,
+            "x": 49,
+            "y": 27,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 59,
+          "before": {
+            "id": 6,
+            "x": 45,
+            "y": 27,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 60,
+          "before": {
+            "id": 101,
+            "x": 1,
+            "y": 14,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 61,
+          "before": {
+            "id": 101,
+            "x": 1,
+            "y": 18,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 62,
+          "before": {
+            "id": 101,
+            "x": 33,
+            "y": 50,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 63,
+          "before": {
+            "id": 101,
+            "x": 33,
+            "y": 46,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 64,
+          "before": {
+            "id": 102,
+            "x": 27,
+            "y": 46,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 65,
+          "before": {
+            "id": 102,
+            "x": 27,
+            "y": 50,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 66,
+          "before": {
+            "id": 5,
+            "x": 13,
+            "y": 35,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 67,
+          "before": {
+            "id": 5,
+            "x": 17,
+            "y": 35,
+            "size": 0,
+            "list": 0
+          }
+        }
+      ],
+      "replace": [
+        {
+          "index": 7,
+          "before": {
+            "id": 4068,
+            "x": 38,
+            "y": 8,
+            "size": 1,
+            "list": 0
+          },
+          "object": {
+            "id": 61,
+            "x": 38,
+            "y": 8,
+            "size": 0,
+            "list": 0
+          }
+        },
+        {
+          "index": 8,
+          "before": {
+            "id": 4068,
+            "x": 56,
+            "y": 8,
+            "size": 1,
+            "list": 0
+          },
+          "object": {
+            "id": 61,
+            "x": 56,
+            "y": 8,
+            "size": 0,
+            "list": 0
+          }
+        }
+      ],
+      "append": []
+    }
+  }
+}
