@@ -69,10 +69,105 @@ MC_STYLE_DIR = Path(
 DEFAULT_Z3ED = Path("/Users/scawful/.local/bin/z3ed")
 
 SHRINE_ROOMS = ["073", "074", "075", "076", "083", "084", "085", "086"]
+SHRINE_OUTER_CAVERNS = ["075", "076", "085", "086"]
+SHRINE_INNER_TEMPLE = ["084", "074", "083", "073"]
+LW_GORON_DESERT_CAVES = ["0ED", "115", "0E7"]
 ABYSS_VOLCANIC_EXCLUDED = {0x004, 0x013, 0x014, 0x015, 0x023, 0x024, 0x10D}
+ABYSS_ALL_FORBIDDEN = ABYSS_VOLCANIC_EXCLUDED | set(range(0x040, 0x060))
 D6_FORBIDDEN = {
     0x069, 0x077, 0x078, 0x079, 0x087, 0x088, 0x089, 0x097, 0x098, 0x099,
     0x0A8, 0x0A9, 0x0B8, 0x0B9, 0x0C8, 0x0D7, 0x0D8, 0x0D9, 0x0DA,
+}
+# Verified ASM-unowned & 100% zeroed expanded banks (RETRO I check_rom_pack_overlap.py --list-owned-banks).
+# Strictly avoids Bank $62 (ship_c3_somaria_chest), Bank $63 (kits.asm/wall_profiles.asm), and $70-$7D (colorsub_lut).
+ASM_UNOWNED_PREVIEW_BANKS = (0x55, 0x52, 0x4F, 0x4E)
+
+WALL_STYLES: dict[str, dict[str, Any]] = {
+    "earth_boulders": {
+        "kit_id": "shrine_power_earth_boulders",
+        "label": "Organic Volcanic Boulders (MinishCave2) + Rounded Cavern Doors (md04/ex24)",
+        "donor": "MinishCave2.png",
+        "door_style": "cavern",
+        "sync_style": "0x86",
+        "coords": {
+            "north": (288, 64),
+            "south": (256, 64),
+            "west": (192, 64),
+            "outer_nw": (192, 0),
+            "inner_nw": (256, 0),
+        },
+    },
+    "deepwood_lava": {
+        "kit_id": "shrine_power_redrock",
+        "label": "Hewn Temple Stone (minish_dungeon_01) + Temple Doors (md01/ex24)",
+        "donor": "minish_dungeon_01.png",
+        "door_style": "temple",
+        "sync_style": "0x86",
+        "coords": {
+            "north": (256, 0),
+            "south": (256, 32),
+            "west": (224, 0),
+            "outer_nw": (192, 80),
+            "inner_nw": (224, 208),
+        },
+    },
+    "sandstone": {
+        "kit_id": "lw_caves_sandstone_preview",
+        "label": "Wind Ruins Carved Sandstone (minish_dungeon_03) + Sandstone Doors (md03/ex24)",
+        "donor": "minish_dungeon_03.png",
+        "door_style": "sandstone",
+        "sync_style": "0x87",
+        "coords": {
+            "north": (256, 0),
+            "south": (256, 32),
+            "west": (224, 0),
+            "outer_nw": (192, 64),
+            "inner_nw": (224, 160),
+        },
+    },
+}
+
+# Light World Goron/Desert Caves ($0ED, $115, $0E7 — Blk $06, ZERO Eon Abyss rooms!)
+# Pal $18 ($0ED) & Pal $01 ($115 Fairy Upgrade, $0E7 Cave; preserves Row 7 LO crystal blue fairy water!)
+LW_CAVE_PALETTES: dict[str, dict[str, list[dict[str, Any]]]] = {
+    "earth_boulders": {
+        # $0ED (Pal $18, offset 0x0870): Rich Goron Walnut-Umber Earth Cavern
+        "0x18": [
+            {"first": 0,  "words": ["$0C43", "$14A7", "$1D2C", "$29B1", "$3A36", "$4EDC", "$639F"]},
+            {"first": 8,  "words": ["$0C43", "$14A7", "$1D2C", "$29B1", "$3A36", "$4EDC", "$639F"]},
+            {"first": 23, "words": ["$0C43", "$1086", "$18CA", "$212E", "$2992", "$3616", "$469A"]},
+            {"first": 38, "words": ["$0C43", "$1086", "$18CA", "$212E", "$2992", "$3616", "$469A"]},
+            {"first": 53, "words": ["$0C43", "$10C9", "$192E", "$21B3", "$2E37", "$42DB", "$5B7E"]},
+            {"first": 88, "words": ["$0843", "$0843"]},
+        ],
+        # $115 & $0E7 (Pal $01, offset 0x00B4): Warm volcanic-umber cave walls while preserving Row 7 LO blue fairy water!
+        "0x01": [
+            {"first": 0,  "words": ["$0C43", "$14A7", "$1D2C", "$29B1", "$3A36", "$4EDC", "$639F"]},
+            {"first": 8,  "words": ["$0C43", "$14A7", "$1D2C", "$29B1", "$3A36", "$4EDC", "$639F"]},
+            {"first": 23, "words": ["$0C43", "$1086", "$14CA", "$1D2E", "$2592", "$3216", "$429A"]},
+            {"first": 38, "words": ["$0C43", "$1086", "$14CA", "$1D2E", "$2592", "$3216", "$429A"]},
+            {"first": 53, "words": ["$0C43", "$10C9", "$192E", "$21B3", "$2E37", "$42DB", "$5B7E"]},
+        ],
+    },
+    "sandstone": {
+        # $0ED (Pal $18, offset 0x0870): Golden Sun-Sandstone Desert Ruins (PAL_SUN_SAND)
+        "0x18": [
+            {"first": 0,  "words": ["$0C64", "$14EA", "$1D71", "$2A17", "$3ABC", "$4F5E", "$67DF"]},
+            {"first": 8,  "words": ["$0C64", "$14EA", "$1D71", "$2A17", "$3ABC", "$4F5E", "$67DF"]},
+            {"first": 23, "words": ["$0C64", "$14CA", "$1D2E", "$2993", "$3617", "$469B", "$5B3E"]},
+            {"first": 38, "words": ["$0C64", "$14CA", "$1D2E", "$2993", "$3617", "$469B", "$5B3E"]},
+            {"first": 53, "words": ["$0C64", "$0CEB", "$1171", "$1A17", "$2AB9", "$3F3E", "$5BDF"]},
+            {"first": 88, "words": ["$0C64", "$0C64"]},
+        ],
+        # $115 & $0E7 (Pal $01, offset 0x00B4): Golden sandstone desert grotto + untouched blue fairy oasis water!
+        "0x01": [
+            {"first": 0,  "words": ["$0C64", "$14EA", "$1D71", "$2A17", "$3ABC", "$4F5E", "$67DF"]},
+            {"first": 8,  "words": ["$0C64", "$14EA", "$1D71", "$2A17", "$3ABC", "$4F5E", "$67DF"]},
+            {"first": 23, "words": ["$0C64", "$14CA", "$1D2E", "$2993", "$3617", "$469B", "$5B3E"]},
+            {"first": 38, "words": ["$0C64", "$14CA", "$1D2E", "$2993", "$3617", "$469B", "$5B3E"]},
+            {"first": 53, "words": ["$0C64", "$0CEB", "$1171", "$1A17", "$2AB9", "$3F3E", "$5BDF"]},
+        ],
+    },
 }
 
 # Hardware-traced FREE high-half chars across all 8 Shrine rooms ($73-$76, $83-$86) on Blk $0D.
@@ -334,71 +429,247 @@ def _apply_temple_doors(
     return modified
 
 
+def _apply_doors_by_style(
+    slot0: list[list[list[int]]],
+    slot2: list[list[list[int]]],
+    slot5: list[list[list[int]]],
+    door_style: str,
+    ex24: Image.Image,
+    door_ramp: list[tuple[int, int, int]],
+    north_t: list[list[list[list[int]]]],
+    west_t: list[list[list[list[int]]]],
+) -> set[int]:
+    """Skin Slot 0/2/5 doors cleanly for temple (md01), cavern (md04+ex24), or sandstone (md03)."""
+    if door_style == "temple":
+        md01 = Image.open(MC_STYLE_DIR / "minish_dungeon_01.png").convert("RGB")
+        return _apply_temple_doors(slot0, slot2, slot5, md01, ex24, door_ramp, north_t, west_t)
+
+    donor_name = "minish_dungeon_04.png" if door_style == "cavern" else "minish_dungeon_03.png"
+    donor = Image.open(MC_STYLE_DIR / donor_name).convert("RGB")
+    modified: set[int] = set()
+
+    def s0(idx: int, tile: list[list[int]]) -> None:
+        slot0[idx] = _clone_tile(tile)
+        modified.add(idx)
+
+    def s2(idx: int, tile: list[list[int]]) -> None:
+        slot2[idx] = _clone_tile(tile)
+        modified.add(0x080 + idx)
+
+    def s5(idx: int, tile: list[list[int]]) -> None:
+        slot5[idx] = _clone_tile(tile)
+        modified.add(0x140 + idx)
+
+    # 1) N/S Open arch & pilasters (cavern uses ex24 rounded stone arch; sandstone uses md03 carved arch)
+    if door_style == "cavern":
+        dn_t = mck.crop_tiles(ex24, 208, 16, 6, 4, door_ramp, forbid_zero=True)
+    else:
+        dn_t = mck.crop_tiles(donor, 320, 64, 6, 4, door_ramp, forbid_zero=True)
+    s5(0x10, dn_t[0][0])
+    s5(0x20, dn_t[1][0])
+    s5(0x00, dn_t[2][0])
+    s5(0x30, [[2 if v >= 4 else v for v in row] for row in dn_t[3][0]])
+    s2(0x08, dn_t[0][1])
+    s2(0x09, dn_t[0][2])
+    s0(0x08, dn_t[1][1])
+    s0(0x18, dn_t[2][1])
+
+    # 2) N/S Locked ($1C)
+    dl_arch = mck.crop_tiles(donor, 336, 128, 6, 4, door_ramp, forbid_zero=True)
+    dl_lock = mck.crop_iron_tiles(donor, 336, 128, 6, 4, preserve_bright_keyhole=True)
+    s2(0x02, dl_arch[0][1])
+    s2(0x03, dl_arch[0][2])
+    s0(0x00, dl_lock[1][1])
+    s0(0x10, dl_lock[2][1])
+    s0(0x02, dl_lock[1][2])
+    s0(0x12, dl_lock[2][2])
+
+    # 3) N/S Big Key ($1E)
+    dbk_t = mck.crop_iron_tiles(donor, 416, 160, 6, 4, preserve_bright_keyhole=True)
+    s0(0x01, dbk_t[1][2])
+    s0(0x11, dbk_t[2][2])
+
+    # 4) N/S Shutter ($18/$36/$38)
+    ns_t = mck.crop_iron_tiles(donor, 400, 0, 4, 2, preserve_bright_keyhole=False)
+    s0(0x24, dn_t[1][1])
+    s0(0x34, dn_t[2][1])
+    s0(0x25, [ns_t[0][0][y][:2] + ns_t[0][1][y][2:] for y in range(8)])
+    s0(0x35, [ns_t[1][0][y][:2] + ns_t[1][1][y][2:] for y in range(8)])
+
+    # 5) N/S Lower Normal & One-Sided
+    s0(0x2C, dn_t[0][1])
+    s0(0x2D, dn_t[0][2])
+    s0(0x0D, dn_t[2][1])
+    s2(0x30, dl_arch[0][1])
+    s2(0x31, dl_arch[0][2])
+    s0(0x0C, dn_t[2][1])
+
+    # 6) W/E Open ($00) from ex24 (272, 80, 4x6) hflip
+    dw_t = mck.crop_tiles(ex24, 272, 80, 4, 6, door_ramp, hflip=True, forbid_zero=True)
+    s5(0x11, dw_t[0][0])
+    s5(0x21, dw_t[0][1])
+    s5(0x01, dw_t[0][2])
+    s5(0x31, [[2 if v >= 4 else v for v in row] for row in dw_t[0][3]])
+    s2(0x0A, dw_t[1][0])
+    s2(0x0B, dw_t[2][0])
+    s0(0x09, dw_t[1][1])
+    s0(0x0A, dw_t[1][2])
+
+    # 7) W/E Locked ($1C)
+    dwl_arch = mck.crop_tiles(donor, 448, 80, 3, 6, door_ramp, forbid_zero=True)
+    dwl_lock = mck.crop_iron_tiles(donor, 448, 80, 3, 6, preserve_bright_keyhole=True)
+    s2(0x04, dw_t[1][0])
+    s2(0x05, dw_t[2][0])
+    s0(0x03, dwl_arch[1][1])
+    s0(0x04, dwl_arch[1][2])
+    s0(0x05, dwl_lock[2][1])
+    s0(0x06, dwl_lock[2][2])
+    s0(0x13, dwl_lock[2][1])
+    s0(0x14, dwl_lock[2][2])
+
+    # 8) W/E Shutter ($18/$36/$38)
+    ew_arch = mck.crop_tiles(ex24, 24, 104, 3, 6, door_ramp, forbid_zero=True)
+    ew_shut = mck.crop_iron_tiles(ex24, 24, 104, 3, 6, preserve_bright_keyhole=False)
+    s0(0x26, ew_arch[1][1])
+    s0(0x27, ew_arch[1][2])
+    s0(0x36, ew_shut[2][1])
+    s0(0x37, ew_shut[2][2])
+
+    # 9) W/E Lower Normal & One-Sided
+    s0(0x3C, dw_t[1][0])
+    s0(0x3D, dw_t[2][0])
+    s0(0x1D, dw_t[1][2])
+    s2(0x32, dw_t[1][0])
+    s2(0x33, dw_t[2][0])
+    s0(0x1C, dw_t[1][2])
+
+    # 10) Bombable walls ($2E) seamlessly matching the active wall kit
+    cr_tl = [(5, 3), (6, 4), (4, 5), (7, 5), (5, 6), (6, 7)]
+    cr_tr = [(2, 3), (1, 4), (3, 5), (0, 5), (2, 6), (1, 7)]
+    cr_bl = [(6, 0), (5, 1), (4, 2), (6, 2), (3, 3), (5, 4)]
+    cr_br = [(1, 0), (2, 1), (3, 2), (1, 2), (4, 3), (2, 4)]
+    s2(0x10, north_t[0][0])
+    s2(0x11, north_t[0][1])
+    s2(0x16, north_t[1][0])
+    s2(0x17, north_t[1][1])
+    s2(0x22, north_t[3][0])
+    s2(0x23, north_t[3][1])
+    s2(0x0C, _add_bomb_cracks(north_t[1][0], cr_tl))
+    s2(0x0D, _add_bomb_cracks(north_t[1][1], cr_tr))
+    s2(0x0E, _add_bomb_cracks(north_t[2][0], cr_bl))
+    s2(0x0F, _add_bomb_cracks(north_t[2][1], cr_br))
+    s2(0x12, west_t[0][0])
+    s2(0x13, west_t[0][3])
+    s2(0x28, west_t[0][0])
+    s2(0x2A, west_t[0][3])
+    s2(0x3B, west_t[0][1])
+    s2(0x3C, _add_bomb_cracks(west_t[0][1], cr_tl))
+    s2(0x3D, _add_bomb_cracks(west_t[0][2], cr_tr))
+    s2(0x3E, _add_bomb_cracks(west_t[1][1], cr_bl))
+    s2(0x3F, _add_bomb_cracks(west_t[1][2], cr_br))
+
+    return modified
+
+
 def build_kit(
     source_rom: Path,
     option_key: str = "option_a_volcanic_crimson",
     *,
+    style: str = "earth_boulders",
+    blockset_mode: str = "shrine",
     write_editable: bool = True,
 ) -> dict[str, Any]:
     rom = source_rom.read_bytes()
     rom_sha = hashlib.sha256(rom).hexdigest()
-    opt = PALETTE_OPTIONS[option_key]
+    style_spec = WALL_STYLES[style]
+
+    if blockset_mode == "shrine":
+        target_rooms = SHRINE_ROOMS
+        base_blockset = "0x0D"
+        base_map = {0: 0x02, 1: 0x03, 2: 0x12, 3: 0x0B, 5: 0x29}
+        free_pool = SHRINE_FREE_POOL
+        protected_nonwall = SHRINE_PROTECTED_NONWALL
+        opt = PALETTE_OPTIONS[option_key]
+        pal_patches = {"0x18": opt["splices"]}
+        wall_words = next(sp["words"] for sp in opt["splices"] if sp["first"] == 53)
+        door_words = next(sp["words"] for sp in opt["splices"] if sp["first"] == 8)
+        lava_words = next(sp["words"] for sp in opt["splices"] if sp["first"] == 75)
+        kit_id = style_spec["kit_id"]
+    elif blockset_mode == "lw_caves":
+        target_rooms = LW_GORON_DESERT_CAVES
+        base_blockset = "0x06"
+        base_map = {0: 0x02, 1: 0x03, 2: 0x12, 3: 0x0B, 5: 0x21}
+        cave_protected = {0x008, 0x015, 0x018, 0x019, 0x01A, 0x049, 0x04A, 0x04B, 0x09C, 0x0AB, 0x0B8, 0x0B9, 0x0C1, 0x0E1, 0x0E2, 0x0E3}
+        free_pool = [c for c in SHRINE_FREE_POOL if c not in cave_protected]
+        protected_nonwall = cave_protected
+        pal_patches = LW_CAVE_PALETTES[style]
+        opt = {"title": f"LW Goron/Desert Caves — {style_spec['label']}", "splices": pal_patches["0x18"]}
+        wall_words = next(sp["words"] for sp in pal_patches["0x18"] if sp["first"] == 53)
+        door_words = next(sp["words"] for sp in pal_patches["0x18"] if sp["first"] == 8)
+        lava_words = wall_words
+        kit_id = f"lw_caves_{style}"
+    else:
+        raise ValueError(f"Unsupported blockset_mode: {blockset_mode}")
 
     # Guard: strictly zero overlap with Abyss volcanic rooms or D6 Goron Mines!
-    shrine_ints = [int(r, 16) for r in SHRINE_ROOMS]
-    assert not (set(shrine_ints) & ABYSS_VOLCANIC_EXCLUDED), "Abyss volcanic room bleed!"
-    assert not (set(shrine_ints) & D6_FORBIDDEN), "D6 room bleed!"
+    target_ints = [int(r, 16) for r in target_rooms]
+    assert not (set(target_ints) & ABYSS_ALL_FORBIDDEN), "Eon Abyss room bleed!"
+    assert not (set(target_ints) & D6_FORBIDDEN), "D6 room bleed!"
 
-    # Verify strict monotonic luminance ramps on every palette option
+    # Verify strict monotonic luminance ramps on every palette splice
     for ok_name, odata in PALETTE_OPTIONS.items():
         for sp in odata["splices"]:
             if len(sp["words"]) == 7:
                 _verify_monotonic_luma(f"{ok_name}:w{sp['first']}", sp["words"])
+    for pkey, sp_list in pal_patches.items():
+        for sp in sp_list:
+            if len(sp["words"]) == 7:
+                _verify_monotonic_luma(f"{style}:{pkey}:w{sp['first']}", sp["words"])
 
-    md01 = Image.open(MC_STYLE_DIR / "minish_dungeon_01.png").convert("RGB")
+    donor_im = Image.open(MC_STYLE_DIR / style_spec["donor"]).convert("RGB")
     ex24 = Image.open(MC_STYLE_DIR / "minish_example_24.png").convert("RGB")
 
-    # Load base Blk $0D sheets ($02, $03, $12, $0B, $29) from read-only source ROM
-    base_map = {0: 0x02, 1: 0x03, 2: 0x12, 3: 0x0B, 5: 0x29}
+    # Load base blockset sheets from read-only source ROM
     slots_3bpp: dict[int, list[list[list[int]]]] = {
         sl: mck.load_rom_sheet_3bpp(rom, sid) for sl, sid in base_map.items()
     }
 
-    wall_words = next(sp["words"] for sp in opt["splices"] if sp["first"] == 53)
-    door_words = next(sp["words"] for sp in opt["splices"] if sp["first"] == 8)
-    lava_words = next(sp["words"] for sp in opt["splices"] if sp["first"] == 75)
     wall_ramp = [mck.bgr555_to_rgb(mck.parse_word(w)) for w in wall_words]
     door_ramp = [mck.bgr555_to_rgb(mck.parse_word(w)) for w in door_words]
 
-    # Literal 1:1 Capcom md01 Hewn Temple Stone extraction (forbid_zero=True -> 0 BG1 black holes!)
-    north_t = mck.crop_tiles(md01, 256, 0, 2, 4, wall_ramp, forbid_zero=True)
-    south_t = mck.crop_tiles(md01, 256, 32, 2, 4, wall_ramp, forbid_zero=True)
-    west_t = mck.crop_tiles(md01, 224, 0, 4, 2, wall_ramp, forbid_zero=True)
-    outer_t = mck.crop_tiles(md01, 192, 80, 4, 4, wall_ramp, forbid_zero=True)
-    inner_t = mck.crop_tiles(md01, 224, 208, 4, 4, wall_ramp, forbid_zero=True)
+    # Literal 1:1 Capcom wall extraction (forbid_zero=True -> 0 BG1 black holes!)
+    coords = style_spec["coords"]
+    north_t = mck.crop_tiles(donor_im, *coords["north"], 2, 4, wall_ramp, forbid_zero=True)
+    south_t = mck.crop_tiles(donor_im, *coords["south"], 2, 4, wall_ramp, forbid_zero=True)
+    west_t = mck.crop_tiles(donor_im, *coords["west"], 4, 2, wall_ramp, forbid_zero=True)
+    outer_t = mck.crop_tiles(donor_im, *coords["outer_nw"], 4, 4, wall_ramp, forbid_zero=True)
+    inner_t = mck.crop_tiles(donor_im, *coords["inner_nw"], 4, 4, wall_ramp, forbid_zero=True)
     diags = mck.build_seamless_mc_diagonals(north_t)
 
-    door_mod = _apply_temple_doors(slots_3bpp[0], slots_3bpp[2], slots_3bpp[5], md01, ex24, door_ramp, north_t, west_t)
+    door_mod = _apply_doors_by_style(
+        slots_3bpp[0], slots_3bpp[2], slots_3bpp[5],
+        style_spec["door_style"], ex24, door_ramp, north_t, west_t,
+    )
     mck.verify_slot5_no_black_holes(slots_3bpp[5])
 
-    # Guard: SHRINE_FREE_POOL must never overlap doors, floors, pit rims, or animated $1B0-$1CF!
+    # Guard: free_pool must never overlap doors, floors, pit rims, or animated $1B0-$1CF!
     forbidden = (
-        gwp.floor_chars(rom, shrine_ints)
+        gwp.floor_chars(rom, target_ints)
         | gwp.door_chars(rom)
-        | SHRINE_PROTECTED_NONWALL
+        | protected_nonwall
         | door_mod
         | set(range(0x1B0, 0x1D0))
     )
-    bad_free = [c for c in SHRINE_FREE_POOL if c in forbidden]
+    bad_free = [c for c in free_pool if c in forbidden]
     if bad_free:
-        raise RuntimeError(f"SHRINE_FREE_POOL overlaps protected chars: {[f'${c:03X}' for c in bad_free]}")
+        raise RuntimeError(f"free_pool overlaps protected chars: {[f'${c:03X}' for c in bad_free]}")
 
     alloc_cursor = 0
     wall_targets: set[int] = set()
 
     def alloc(tile: list[list[int]]) -> int:
         nonlocal alloc_cursor
-        ch = SHRINE_FREE_POOL[alloc_cursor]
+        ch = free_pool[alloc_cursor]
         alloc_cursor += 1
         sl = ch >> 6
         assert sl in (1, 2, 3), f"Expected high-half slot 1-3, got ${ch:03X}"
@@ -512,11 +783,14 @@ def build_kit(
         "00D": d009, "00E": d00A, "00F": d00B, "010": d00C,
         "011": d011, "012": d012, "013": d013, "014": d014,
     }
+    if blockset_mode == "lw_caves":
+        # $0E7 uses BG2 diagonal inner wall classes $01A (SW) and $01B (NE)
+        classes["01A"] = d012
+        classes["01B"] = d013
 
-    kit_id = "shrine_power_redrock"
     out_dir = REPO / "Data/graphics/editable/mc_kits" / kit_id
 
-    if write_editable:
+    if write_editable and blockset_mode == "shrine":
         out_dir.mkdir(parents=True, exist_ok=True)
         full_grid: list[list[int]] = []
         sheets_meta = []
@@ -545,7 +819,6 @@ def build_kit(
         (out_dir / "doors_row2.pal").write_bytes(struct.pack("<16H", *door_pal16))
         (out_dir / "lava_row7.pal").write_bytes(struct.pack("<16H", *lava_pal16))
 
-        # Build Yaze-editable indexed PNG (128x160 + 8px swatch strip = 128x168) using walls_row5 palette
         im_h = len(full_grid) + 8
         im = Image.new("P", (128, im_h), 0)
         flat_pal: list[int] = []
@@ -566,8 +839,10 @@ def build_kit(
 
         words_doc = {
             "profile": kit_id,
+            "style": style,
+            "donor": style_spec["donor"],
             "source_rom_sha256": rom_sha,
-            "note": f"Shrine of Power Red Rock & Lava — {opt['title']} (preview-first; zero Bank $63 writes)",
+            "note": f"Shrine of Power Red Rock & Lava — {style_spec['label']} | {opt['title']} (preview-first; zero Bank $62/$63 writes)",
             "classes": classes,
         }
         (out_dir / f"{kit_id}.words.json").write_text(json.dumps(words_doc, indent=1) + "\n")
@@ -575,26 +850,31 @@ def build_kit(
         # Complete WallSel integration blueprint (NOT wired into Bank $63 until scawful approves!)
         kit_proposal = {
             "kit": kit_id,
+            "style": style,
+            "donor": style_spec["donor"],
+            "door_style": style_spec["door_style"],
             "status": "preview_staged_awaiting_scawful_approval",
+            "bank62_touched": False,
             "bank63_touched": False,
             "recommended_integration_route": {
-                "architecture": "WallSel + AbyssGbc_SyncStyle (0x86) + expanded_palette (copy_of 0x18) + remap_from ($02/$03/$12/$0B/$29)",
+                "architecture": f"WallSel + AbyssGbc_SyncStyle ({style_spec['sync_style']}) + expanded_palette (copy_of 0x18) + remap_from ($02/$03/$12/$0B/$29)",
                 "global_sheets_consumed": 0,
+                "asm_unowned_staging_banks": [f"0x{b:02X}" for b in ASM_UNOWNED_PREVIEW_BANKS],
                 "stale_lane_a_collision_note": (
                     "apply_lane_a_goron_biome_20261121.py listed PRIVATE_ROW 0x1A & PRIVATE_PALETTE 0x22, "
                     "which are already owned by d6_goron_faceted & d1_grotto_floor on 1570b197. "
-                    "Use sync_style 0x86 + expanded_palette + remap_from in a clean non-$63 bank (e.g. Bank $6D) "
+                    "Use sync_style 0x86 + expanded_palette + remap_from in an ASM-unowned bank (e.g. Bank $55) "
                     "for zero collision and zero bleed onto Abyss volcanic rooms $004/$013-$015/$023-$024 or cave $10D."
                 ),
             },
-            "rooms": SHRINE_ROOMS,
+            "rooms": target_rooms,
             "excluded_same_blockset_rooms": ["004", "013", "014", "015", "023", "024", "10D"],
-            "base_blockset": "0x0D",
+            "base_blockset": base_blockset,
             "base_palette": "0x18",
-            "sync_style": "0x86",
-            "free_pool_total": len(SHRINE_FREE_POOL),
+            "sync_style": style_spec["sync_style"],
+            "free_pool_total": len(free_pool),
             "allocated_wall_chars": alloc_cursor,
-            "free_chars_left": len(SHRINE_FREE_POOL) - alloc_cursor,
+            "free_chars_left": len(free_pool) - alloc_cursor,
             "sheets": sheets_meta,
             "tile_types": {f"{c:03X}": f"0x{t:02X}" for c, t in sorted(tile_types.items())},
             "expanded_palette": {
@@ -609,13 +889,18 @@ def build_kit(
 
     return {
         "kit_id": kit_id,
+        "style": style,
+        "blockset_mode": blockset_mode,
         "option": option_key,
+        "target_rooms": target_rooms,
+        "base_map": base_map,
+        "pal_patches": pal_patches,
         "slots_3bpp": slots_3bpp,
         "classes": classes,
         "tile_types": tile_types,
         "splices": opt["splices"],
         "allocated_chars": alloc_cursor,
-        "free_left": len(SHRINE_FREE_POOL) - alloc_cursor,
+        "free_left": len(free_pool) - alloc_cursor,
         "editable_dir": str(out_dir),
     }
 
@@ -625,10 +910,12 @@ def _patch_preview_rom(
     preview_out: Path,
     kit_res: dict[str, Any],
     z3ed: Path,
-) -> None:
-    """Create a DISPOSABLE private scratch preview ROM so z3ed renders Shrine of Power in Red Rock & Lava!
+) -> dict[str, Any]:
+    """Create a DISPOSABLE private scratch preview ROM for z3ed rendering.
 
-    Strictly refuses to write inside .yazeproj, Roms/, or the git worktree.
+    Strictly refuses to write inside .yazeproj, Roms/, or the git worktree, and
+    packs LZ2 preview sheets ONLY into RETRO-I-verified ASM-unowned Bank $55/$52/$4F/$4E
+    (zero writes to Bank $62, Bank $63, or $70-$7D).
     """
     resolved = preview_out.resolve()
     parts_lower = [p.lower() for p in resolved.parts]
@@ -646,16 +933,17 @@ def _patch_preview_rom(
     def snes_pc(a: int) -> int:
         return ((a >> 16) & 0x7F) * 0x8000 + (a & 0x7FFF)
 
-    # 1. Patch Pal $18 (offset 0x0870 in $1B:D734) with the selected Red Rock & Lava option splices
-    pal_base = snes_pc(0x1BD734) + 0x0870
-    for sp in kit_res["splices"]:
-        first = int(sp["first"])
-        for i, w_str in enumerate(sp["words"]):
-            w = mck.parse_word(w_str)
-            struct.pack_into("<H", data, pal_base + 2 * (first + i), w)
+    # 1. Patch target palettes (Pal $18 @ 0x0870, and Pal $01 @ 0x00B4 for LW caves preview)
+    pal_offsets = {"0x18": 0x0870, "0x01": 0x00B4}
+    for pal_hex, sp_list in kit_res["pal_patches"].items():
+        pal_base = snes_pc(0x1BD734) + pal_offsets[pal_hex]
+        for sp in sp_list:
+            first = int(sp["first"])
+            for i, w_str in enumerate(sp["words"]):
+                w = mck.parse_word(w_str)
+                struct.pack_into("<H", data, pal_base + 2 * (first + i), w)
 
-    # 2. Patch RoomDrawObjectData ($00:9B52) for the 12 wall classes used by Shrine of Power
-    #    (plus diagonals/lower walls in classes) ON THIS SCRATCH PREVIEW ROM ONLY!
+    # 2. Patch RoomDrawObjectData ($00:9B52) for remapped wall classes ON THIS SCRATCH PREVIEW ROM ONLY!
     for cls_hex, word_strs in kit_res["classes"].items():
         oid = int(cls_hex, 16)
         off = gwp.obj_offset(bytes(data), oid)
@@ -663,40 +951,26 @@ def _patch_preview_rom(
         for i, w_str in enumerate(word_strs):
             struct.pack_into("<H", data, pc + 2 * i, mck.parse_word(w_str))
 
-    # 3. Patch UnderworldTileTypes for newly allocated wall chars so tiletype overlays stay 100% accurate!
+    # 3. Patch UnderworldTileTypes for newly allocated wall chars
     tt_base = snes_pc(0x0E9659)
     for ch, tt in kit_res["tile_types"].items():
         if ch < 0x140:
             data[tt_base + ch] = tt
 
-    # 4. Write the 5 remapped 3BPP sheets ($02, $03, $12, $0B, $29) into clean scratch space
-    #    at the end of unused Bank $7E/$3E (PC 0x3E8000..0x3EFFFF) and repoint the vanilla + Bank $23 tables
-    #    ON THIS SCRATCH PREVIEW ROM ONLY!
-    # Wait: let's check both vanilla ($00:CF80) and Bank $23 ($23:F800) pointer tables!
-    base_map = {0: 0x02, 1: 0x03, 2: 0x12, 3: 0x0B, 5: 0x29}
-    preview_out.write_bytes(bytes(data))
-
-    # Use z3ed gfx-import for each of the 5 sheets? Wait: z3ed gfx-import refuses Lyra layout!
-    # Instead, check where z3ed reads Bank $23 sheet pointers ($23:F800/$23:F900/$23:FA00? Let's verify in data!)
-    # Check table at $00:CF80/$00:D05F/$00:D13E AND Bank $23 table at $23:F800..$23:FB00!
-    b23_bank = snes_pc(0x23F800)  # check if $23:F800 matches sheet_table!
-    # Actually let's check Core/gfx_sheet_table.asm exact table addresses:
-    # We'll compress each 3BPP sheet with lz2.compress() and place into free $00-filled space at PC 0x3F0000+ (Bank $7E? No, LoROM max 4MB = PC 0x3FFFFF, Bank $7F = $7F:8000 = PC 0x3F8000!).
-    # First find a clean free run of 0x00 bytes >= 10KB inside 4MB ROM (e.g. Bank $7D PC 0x3E8000)!
+    # 4. Pack the 5 remapped 3BPP sheets strictly into RETRO-I verified ASM-unowned zeroed bank ($55/$52/$4F/$4E)
+    base_map: dict[int, int] = kit_res["base_map"]
     free_pc = None
-    for bank in range(0x70, 0x7E):
+    chosen_bank = None
+    for bank in ASM_UNOWNED_PREVIEW_BANKS:
         cand = bank * 0x8000
         if cand + 0x4000 <= len(data) and all(b == 0x00 for b in data[cand:cand + 0x4000]):
             free_pc = cand
+            chosen_bank = bank
             break
-    if free_pc is None:
-        raise RuntimeError("Could not find 16KB free zeroed bank in scratch preview ROM")
+    if free_pc is None or chosen_bank is None:
+        raise RuntimeError("Could not find 16KB free zeroed ASM-unowned bank in scratch preview ROM")
 
     cursor = free_pc
-    # Locate the Bank $23 table offset by matching Sheet 0x02's vanilla pointer!
-    v_ptr_02 = sheet_table.ptr(bytes(data), 0x02)
-    b23_hi = b23_lo = b23_bk = None
-    # Search bank $23 (PC 0x118000..0x11FFFF) for vanilla table pattern of sheets 0..3
     v_banks = bytes((sheet_table.ptr(bytes(data), s) >> 16) & 0xFF for s in range(8))
     v_highs = bytes((sheet_table.ptr(bytes(data), s) >> 8) & 0xFF for s in range(8))
     v_lows = bytes(sheet_table.ptr(bytes(data), s) & 0xFF for s in range(8))
@@ -704,59 +978,79 @@ def _patch_preview_rom(
     pos_hi = data.find(v_highs, 0x118000, 0x120000)
     pos_lo = data.find(v_lows, 0x118000, 0x120000)
 
+    packed_spans = []
     for sl, sid in base_map.items():
         raw_3bpp = mck.tiles_to_3bpp_bytes(kit_res["slots_3bpp"][sl])
         comp = lz2.compress(raw_3bpp)
         snes_bank = (cursor // 0x8000) | 0x80
         snes_addr = 0x8000 + (cursor % 0x8000)
+        start_pc = cursor
         data[cursor:cursor + len(comp)] = comp
         cursor += len(comp)
-        # Update vanilla table ($00:CF80, $00:D05F, $00:D13E)
+        packed_spans.append({"slot": sl, "sheet": f"0x{sid:02X}", "pc_start": f"0x{start_pc:06X}", "pc_end": f"0x{cursor:06X}", "bytes": len(comp)})
         data[snes_pc(0x00CF80) + sid] = snes_bank
         data[snes_pc(0x00D05F) + sid] = (snes_addr >> 8) & 0xFF
         data[snes_pc(0x00D13E) + sid] = snes_addr & 0xFF
-        # Update Bank $23 table if present (what z3ed reads!)
         if pos_bk != -1 and pos_hi != -1 and pos_lo != -1:
             data[pos_bk + sid] = snes_bank
             data[pos_hi + sid] = (snes_addr >> 8) & 0xFF
             data[pos_lo + sid] = snes_addr & 0xFF
 
     preview_out.write_bytes(bytes(data))
+    return {
+        "bank": f"0x{chosen_bank:02X}",
+        "pc_range": f"0x{free_pc:06X}..0x{cursor:06X}",
+        "total_bytes": cursor - free_pc,
+        "spans": packed_spans,
+    }
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--rom", type=Path, required=True, help="Read-only base/staged ROM.")
+    ap.add_argument("--style", choices=sorted(WALL_STYLES.keys()), default="earth_boulders",
+                    help="Wall kit donor style: earth_boulders (MinishCave2), deepwood_lava (md01), or sandstone (md03, lw_caves only).")
+    ap.add_argument("--blockset-mode", choices=["shrine", "lw_caves"], default="shrine",
+                    help="shrine (8 Shrine rooms Blk $0D) or lw_caves (3 LW Goron/Desert caves $0ED,$115,$0E7 Blk $06).")
     ap.add_argument("--option", choices=sorted(PALETTE_OPTIONS.keys()), default="option_a_volcanic_crimson")
-    ap.add_argument("--no-write-editable", action="store_true", help="Skip writing Data/graphics/editable/mc_kits/shrine_power_redrock/.")
+    ap.add_argument("--no-write-editable", action="store_true", help="Skip writing Data/graphics/editable/mc_kits/<kit_id>/.")
     ap.add_argument("--preview-rom", type=Path, help="Optional disposable scratch ROM to patch for visual preview.")
     ap.add_argument("--preview-out", type=Path, help="Output path for disposable scratch preview ROM.")
-    ap.add_argument("--render-dir", type=Path, help="Optional scratch directory to render all 8 Shrine rooms via z3ed.")
+    ap.add_argument("--render-dir", type=Path, help="Optional scratch directory to render scoped rooms via z3ed.")
     ap.add_argument("--z3ed", type=Path, default=DEFAULT_Z3ED)
     args = ap.parse_args()
 
-    res = build_kit(args.rom.expanduser().resolve(), args.option, write_editable=not args.no_write_editable)
-    print(json.dumps({
+    res = build_kit(
+        args.rom.expanduser().resolve(),
+        args.option,
+        style=args.style,
+        blockset_mode=args.blockset_mode,
+        write_editable=not args.no_write_editable,
+    )
+    summary: dict[str, Any] = {
         "kit_id": res["kit_id"],
+        "style": res["style"],
+        "blockset_mode": res["blockset_mode"],
         "option": res["option"],
         "allocated_chars": res["allocated_chars"],
         "free_left": res["free_left"],
         "editable_dir": res["editable_dir"],
+        "bank62_touched": False,
         "bank63_touched": False,
-    }, indent=2))
+    }
 
     if args.preview_rom and args.preview_out:
-        _patch_preview_rom(args.preview_rom.expanduser().resolve(), args.preview_out.expanduser().resolve(), res, args.z3ed)
-        print(f"[ok] Wrote disposable preview ROM: {args.preview_out}")
+        pack_info = _patch_preview_rom(args.preview_rom.expanduser().resolve(), args.preview_out.expanduser().resolve(), res, args.z3ed)
+        summary["preview_pack"] = pack_info
         if args.render_dir:
             args.render_dir.mkdir(parents=True, exist_ok=True)
-            for r_hex in SHRINE_ROOMS:
-                out_png = args.render_dir / f"room_{r_hex[1:]}.png"
+            for r_hex in res["target_rooms"]:
+                out_png = args.render_dir / f"room_{r_hex.lower()}.png"
                 subprocess.run(
-                    [str(args.z3ed), "dungeon-render", f"--rom={args.preview_out}", f"--room=0x{r_hex[1:]}", f"--output={out_png}"],
+                    [str(args.z3ed), "dungeon-render", f"--rom={args.preview_out}", f"--room=0x{r_hex}", f"--output={out_png}"],
                     check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                 )
-            print(f"[ok] Rendered all 8 Shrine rooms into {args.render_dir}")
+    print(json.dumps(summary, indent=2))
     return 0
 
 

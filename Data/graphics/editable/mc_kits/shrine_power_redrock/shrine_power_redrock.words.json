@@ -1,7 +1,9 @@
 {
  "profile": "shrine_power_redrock",
+ "style": "deepwood_lava",
+ "donor": "minish_dungeon_01.png",
  "source_rom_sha256": "1f8a00b8a7ac071429c1a629ae36057f8fb0055dcd3a6ac27b8be1e4a20eabb9",
- "note": "Shrine of Power Red Rock & Lava \u2014 Option A (RECOMMENDED): Volcanic Crimson Temple (preview-first; zero Bank $63 writes)",
+ "note": "Shrine of Power Red Rock & Lava \u2014 Hewn Temple Stone (minish_dungeon_01) + Temple Doors (md01/ex24) | Option A (RECOMMENDED): Volcanic Crimson Temple (preview-first; zero Bank $62/$63 writes)",
  "classes": {
   "061": [
    "$1451",

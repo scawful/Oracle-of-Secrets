@@ -1,11 +1,21 @@
 {
   "kit": "shrine_power_redrock",
+  "style": "deepwood_lava",
+  "donor": "minish_dungeon_01.png",
+  "door_style": "temple",
   "status": "preview_staged_awaiting_scawful_approval",
+  "bank62_touched": false,
   "bank63_touched": false,
   "recommended_integration_route": {
     "architecture": "WallSel + AbyssGbc_SyncStyle (0x86) + expanded_palette (copy_of 0x18) + remap_from ($02/$03/$12/$0B/$29)",
     "global_sheets_consumed": 0,
-    "stale_lane_a_collision_note": "apply_lane_a_goron_biome_20261121.py listed PRIVATE_ROW 0x1A & PRIVATE_PALETTE 0x22, which are already owned by d6_goron_faceted & d1_grotto_floor on 1570b197. Use sync_style 0x86 + expanded_palette + remap_from in a clean non-$63 bank (e.g. Bank $6D) for zero collision and zero bleed onto Abyss volcanic rooms $004/$013-$015/$023-$024 or cave $10D."
+    "asm_unowned_staging_banks": [
+      "0x55",
+      "0x52",
+      "0x4F",
+      "0x4E"
+    ],
+    "stale_lane_a_collision_note": "apply_lane_a_goron_biome_20261121.py listed PRIVATE_ROW 0x1A & PRIVATE_PALETTE 0x22, which are already owned by d6_goron_faceted & d1_grotto_floor on 1570b197. Use sync_style 0x86 + expanded_palette + remap_from in an ASM-unowned bank (e.g. Bank $55) for zero collision and zero bleed onto Abyss volcanic rooms $004/$013-$015/$023-$024 or cave $10D."
   },
   "rooms": [
     "073",

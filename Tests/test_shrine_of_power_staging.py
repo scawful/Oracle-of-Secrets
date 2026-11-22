@@ -19,6 +19,7 @@ SCRATCH_DIR = Path(
     "/Users/scawful/src/hobby/oracle-of-secrets-scratch/super-swarm-20261122/shrine-power-int"
 )
 EDITABLE_DIR = REPO / "Data/graphics/editable/mc_kits/shrine_power_redrock"
+EDITABLE_BOULDERS_DIR = REPO / "Data/graphics/editable/mc_kits/shrine_power_earth_boulders"
 
 
 def test_strict_8_room_scope_and_zero_overlap():
@@ -29,6 +30,17 @@ def test_strict_8_room_scope_and_zero_overlap():
     assert {int(r, 16) for r in kit.SHRINE_ROOMS} == shrine
     assert shrine.isdisjoint(kit.D6_FORBIDDEN)
     assert shrine.isdisjoint(kit.ABYSS_VOLCANIC_EXCLUDED)
+    assert set(kit.SHRINE_OUTER_CAVERNS) | set(kit.SHRINE_INNER_TEMPLE) == set(kit.SHRINE_ROOMS)
+    assert set(kit.SHRINE_OUTER_CAVERNS).isdisjoint(set(kit.SHRINE_INNER_TEMPLE))
+
+    # Light World Goron/Desert Caves ($0ED, $115, $0E7) must be 100% disjoint from Eon Abyss & D6
+    lw_caves = {int(r, 16) for r in kit.LW_GORON_DESERT_CAVES}
+    assert lw_caves == {0x0ED, 0x115, 0x0E7}
+    assert lw_caves.isdisjoint(kit.ABYSS_ALL_FORBIDDEN)
+    assert lw_caves.isdisjoint(kit.D6_FORBIDDEN)
+
+    # Preview packing banks must strictly avoid ASM-owned Bank $62, Bank $63, and $70-$7D
+    assert set(kit.ASM_UNOWNED_PREVIEW_BANKS).isdisjoint({0x62, 0x63} | set(range(0x70, 0x7E)))
 
 
 def test_staging_safety_guards_reject_live_and_repo_targets(tmp_path: Path):
@@ -86,37 +98,58 @@ def test_palette_options_monotonic_and_fix_sky_blue_lava():
 
 
 def test_editable_kit_artifacts_exist_and_consistent():
-    required = [
-        "shrine_power_redrock.kit_proposal.json",
-        "shrine_power_redrock_editable.png",
-        "shrine_power_redrock_yaze_4bpp.bin",
-        "shrine_power_redrock.words.json",
-        "walls_row5.pal",
-        "doors_row2.pal",
-        "lava_row7.pal",
-        "shrine_power_redrock.slot0.txt",
-        "shrine_power_redrock.slot1.txt",
-        "shrine_power_redrock.slot2.txt",
-        "shrine_power_redrock.slot3.txt",
-        "shrine_power_redrock.slot5.txt",
+    checks = [
+        (EDITABLE_DIR, "shrine_power_redrock", "deepwood_lava", "minish_dungeon_01.png"),
+        (EDITABLE_BOULDERS_DIR, "shrine_power_earth_boulders", "earth_boulders", "MinishCave2.png"),
     ]
-    for name in required:
-        p = EDITABLE_DIR / name
-        assert p.exists(), f"Missing editable artifact: {p}"
+    for base_dir, kit_id, expected_style, expected_donor in checks:
+        required = [
+            f"{kit_id}.kit_proposal.json",
+            f"{kit_id}_editable.png",
+            f"{kit_id}_yaze_4bpp.bin",
+            f"{kit_id}.words.json",
+            "walls_row5.pal",
+            "doors_row2.pal",
+            "lava_row7.pal",
+            f"{kit_id}.slot0.txt",
+            f"{kit_id}.slot1.txt",
+            f"{kit_id}.slot2.txt",
+            f"{kit_id}.slot3.txt",
+            f"{kit_id}.slot5.txt",
+        ]
+        for name in required:
+            p = base_dir / name
+            assert p.exists(), f"Missing editable artifact: {p}"
 
-    assert (EDITABLE_DIR / "shrine_power_redrock_yaze_4bpp.bin").stat().st_size == 5 * 64 * 32
+        assert (base_dir / f"{kit_id}_yaze_4bpp.bin").stat().st_size == 5 * 64 * 32
 
-    prop = json.loads((EDITABLE_DIR / "shrine_power_redrock.kit_proposal.json").read_text())
-    assert prop["kit"] == "shrine_power_redrock"
-    assert prop["bank63_touched"] is False
-    assert prop["sync_style"] == "0x86"
-    assert prop["base_blockset"] == "0x0D"
-    assert prop["base_palette"] == "0x18"
-    assert prop["rooms"] == ["073", "074", "075", "076", "083", "084", "085", "086"]
-    assert set(prop["excluded_same_blockset_rooms"]) == {"004", "013", "014", "015", "023", "024", "10D"}
-    assert prop["allocated_wall_chars"] == 65
-    assert prop["free_chars_left"] == 21
-    assert prop["expanded_palette"]["selected_option"] == "option_a_volcanic_crimson"
+        prop = json.loads((base_dir / f"{kit_id}.kit_proposal.json").read_text())
+        assert prop["kit"] == kit_id
+        assert prop["style"] == expected_style
+        assert prop["donor"] == expected_donor
+        assert prop["bank62_touched"] is False
+        assert prop["bank63_touched"] is False
+        assert prop["sync_style"] == "0x86"
+        assert prop["base_blockset"] == "0x0D"
+        assert prop["base_palette"] == "0x18"
+        assert prop["rooms"] == ["073", "074", "075", "076", "083", "084", "085", "086"]
+        assert set(prop["excluded_same_blockset_rooms"]) == {"004", "013", "014", "015", "023", "024", "10D"}
+        assert prop["allocated_wall_chars"] == 65
+        assert prop["free_chars_left"] == 21
+        assert prop["expanded_palette"]["selected_option"] == "option_a_volcanic_crimson"
+
+
+def test_lw_cave_palettes_preserve_fairy_water_and_monotonic_luma():
+    for style in ("earth_boulders", "sandstone"):
+        pals = kit.LW_CAVE_PALETTES[style]
+        assert set(pals.keys()) == {"0x18", "0x01"}
+        for phex, splices in pals.items():
+            for sp in splices:
+                if len(sp["words"]) == 7:
+                    kit._verify_monotonic_luma(f"lw_caves:{style}:{phex}:w{sp['first']}", sp["words"])
+        # Pal $01 MUST NOT overwrite Row 7 LO (first=75) so $115 Fairy Fountain blue water stays untouched
+        pal01_firsts = {sp["first"] for sp in pals["0x01"]}
+        assert 75 not in pal01_firsts
 
 
 @pytest.mark.skipif(
@@ -124,13 +157,27 @@ def test_editable_kit_artifacts_exist_and_consistent():
     or not (SCRATCH_DIR / "live_7338991e.sfc").exists(),
     reason="Private scratch staged ROM not present in CI environment",
 )
-def test_private_staged_rom_invariants_and_zero_bank63_diff():
+def test_private_staged_rom_invariants_and_zero_bank62_63_diff():
     live = (SCRATCH_DIR / "live_7338991e.sfc").read_bytes()
     staged = (SCRATCH_DIR / "staged/staged_shrine_of_power.sfc").read_bytes()
     report = json.loads((SCRATCH_DIR / "staged/staged_shrine_of_power_report.json").read_text())
 
-    # 0 bytes changed in Bank $63 ($63:8000-$63:FFFF -> PC 0x318000..0x31FFFF)
+    # 0 bytes changed in Bank $62 (0x310000..0x317FFF) and Bank $63 (0x318000..0x31FFFF)
+    assert live[0x310000:0x318000] == staged[0x310000:0x318000]
     assert live[0x318000:0x320000] == staged[0x318000:0x320000]
+
+    # Also verify all Pass 2 scratch preview ROMs touch 0 bytes of Bank $62 or Bank $63
+    for prev_name in (
+        "preview_pass2/shrine_earth_boulders.sfc",
+        "preview_pass2/shrine_deepwood_lava.sfc",
+        "preview_pass2/lw_caves_earth_boulders.sfc",
+        "preview_pass2/lw_caves_sandstone.sfc",
+    ):
+        prev_p = SCRATCH_DIR / prev_name
+        if prev_p.exists():
+            pb = prev_p.read_bytes()
+            assert live[0x310000:0x318000] == pb[0x310000:0x318000], f"{prev_name} touched Bank $62!"
+            assert live[0x318000:0x320000] == pb[0x318000:0x320000], f"{prev_name} touched Bank $63!"
 
     # Custom collision table ($25:8090): $84 cleared to $000000, $83 ($A5:8502) & $74 ($A5:84A0) preserved
     def cc_ptr(buf: bytes, room: int) -> int:
