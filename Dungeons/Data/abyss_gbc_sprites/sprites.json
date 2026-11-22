@@ -5,8 +5,8 @@
     "start_snes": "$699000",
     "end_snes": "$69C000",
     "budget_bytes": 12288,
-    "used_bytes": 7995,
-    "free_bytes": 4293
+    "used_bytes": 8097,
+    "free_bytes": 4191
   },
   "sheets": [
     {
@@ -15,9 +15,9 @@
       "txt_path": "Dungeons/Data/abyss_gbc_sprites/sheet_8F.txt",
       "lz2_path": "Dungeons/Data/abyss_gbc_sprites/sheet_8F.lz2",
       "orig_comp_bytes": 1214,
-      "lz2_bytes": 1169,
-      "lz2_sha256": "65c24b557cdedefd3b7832e9a58cf3eaaf01d925171cb63afd6223215cae54f0",
-      "txt_sha256": "adee28b0541256bae06dcf80d735185f323f2eac96d1664e4972c35f151586cb",
+      "lz2_bytes": 1033,
+      "lz2_sha256": "280fc81843d2334aaa6657cb7455239f928ebde64ee9d5f83cdf56b3e2a49524",
+      "txt_sha256": "3c7263e74b63edd4b0859a46de4bf89a713d1feec364bd0b00024885ca231682",
       "base_tile_sha1_12": [
         "bd3e7ea1598c",
         "40f37bd7155a",
@@ -167,9 +167,9 @@
       "txt_path": "Dungeons/Data/abyss_gbc_sprites/sheet_92.txt",
       "lz2_path": "Dungeons/Data/abyss_gbc_sprites/sheet_92.lz2",
       "orig_comp_bytes": 1476,
-      "lz2_bytes": 986,
-      "lz2_sha256": "07e6c9c7b704ba17db28f84fb07398f0ae6d14202e1796d5907866cff7007a7c",
-      "txt_sha256": "fb6852c907ea2bc1fa9ee287d36b4d8884bfbbd1d318588752ed3bbdd4500e8b",
+      "lz2_bytes": 930,
+      "lz2_sha256": "9c2f8a36d2ff1cc544954587a12c4f03959b5f74af8789942054b6719207514d",
+      "txt_sha256": "d7ace357e50706c905476e29060c2c5042b1af4d4e28429af571a1390e7b2374",
       "base_tile_sha1_12": [
         "808ef2b9cfa0",
         "e1a83b24c2b8",
@@ -243,9 +243,9 @@
       "txt_path": "Dungeons/Data/abyss_gbc_sprites/sheet_93.txt",
       "lz2_path": "Dungeons/Data/abyss_gbc_sprites/sheet_93.lz2",
       "orig_comp_bytes": 1382,
-      "lz2_bytes": 1303,
-      "lz2_sha256": "df7ea6791d5d131a690c889cf93498f37efe3a48c2b6788f0d55cf935f8c7ec8",
-      "txt_sha256": "f64fe8ea4e583f8c3a64d4c6df16725203fa6fb84d123b51b34c20077daee399",
+      "lz2_bytes": 1369,
+      "lz2_sha256": "1050b64f473b5ab37c30c51c3b742d073ced91265c5e711d324f6a0e3b2ac07e",
+      "txt_sha256": "d8a9cf1dfea4e31c19b246adabfd567bcaa002cb18337a4f9644aa24dcc78a95",
       "base_tile_sha1_12": [
         "6f0f89c5347d",
         "354d7bcd5219",
@@ -319,9 +319,9 @@
       "txt_path": "Dungeons/Data/abyss_gbc_sprites/sheet_98.txt",
       "lz2_path": "Dungeons/Data/abyss_gbc_sprites/sheet_98.lz2",
       "orig_comp_bytes": 1521,
-      "lz2_bytes": 1001,
-      "lz2_sha256": "ec7abd3de694f4f8656bbb43cf6629a9cc8e928a90b6045531bee359ba88b55e",
-      "txt_sha256": "4ecb9efcc182e95e2e2bc3cfc51b892a0e76d677c582c704a628125bc9623382",
+      "lz2_bytes": 1212,
+      "lz2_sha256": "7d9a8c4bba5b41294b8740634ace2df767eec4e157f0da89f6a13c5864b123b3",
+      "txt_sha256": "68748d7fcb21ae4e8055f7301baaf3194127a2a4216f2f54defb0421dc379218",
       "base_tile_sha1_12": [
         "1ac0d61002e4",
         "1fdc7db1ef82",
@@ -395,9 +395,9 @@
       "txt_path": "Dungeons/Data/abyss_gbc_sprites/sheet_9A.txt",
       "lz2_path": "Dungeons/Data/abyss_gbc_sprites/sheet_9A.lz2",
       "orig_comp_bytes": 1168,
-      "lz2_bytes": 1032,
-      "lz2_sha256": "db6234478b9c8764141e13a9d669e048830674314595987bf005257341283d60",
-      "txt_sha256": "323deff01ce9026bdb484f5a0cb6291090bf60f71cea60dea5366cb72924a656",
+      "lz2_bytes": 1003,
+      "lz2_sha256": "5684646c3244d244efd4fb0919612419525bb439817f22c013f27caaea26ac8f",
+      "txt_sha256": "71f409bb0257e1ef6a6c97fd3979ff5946f18bc45f4da6d21139fb21cf442c88",
       "base_tile_sha1_12": [
         "2e598a62bd53",
         "2ac48ba59e61",
@@ -471,9 +471,9 @@
       "txt_path": "Dungeons/Data/abyss_gbc_sprites/sheet_9F.txt",
       "lz2_path": "Dungeons/Data/abyss_gbc_sprites/sheet_9F.lz2",
       "orig_comp_bytes": 1245,
-      "lz2_bytes": 1198,
-      "lz2_sha256": "50e8caedc4fdb1a6bf805b0b39a1a263216b172424b0f8ea6ba80ca83455e7f1",
-      "txt_sha256": "cd5a4832f13276870bd6937dd6e8deac13c30d103c1060c14e633bc7f58ec699",
+      "lz2_bytes": 1244,
+      "lz2_sha256": "9e452326cabdfc8c7c5a796fcebfbd12f47185fa51eef2c8e039f6216745d660",
+      "txt_sha256": "d919379ab49dc800a87ffb923ed8c27b9915487e0bd077019d9f7dc6621918ff",
       "base_tile_sha1_12": [
         "9ca8d08c7bf5",
         "66061d7f77c1",
