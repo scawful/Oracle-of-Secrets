@@ -9495,6 +9495,60 @@
         "dma_budget": "2048 B 1-page Yaze-editable 4BPP donor pack",
         "strict_gutters": true
       }
+    },
+    {
+      "id": "garo_npc",
+      "label": "Desert Garo NPC ($57 OW $36, Bank $6B Slot 0 Bottom $5200-$53FF, LW Global SP-4)",
+      "compiled_4bpp": "Data/graphics/npcs/garo_npc.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/npcs/garo_npc_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/garo_npc_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/garo_npc_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_garo_npc_art.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Light World Universal OAM Palette 4 (LW SP-4, OAM attr $29 / $69 H-flip, zero CGRAM writes, auto Day/Night tinted)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 1024,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 0 Bottom CHR $20-$3F: head_down/side/up, body_down/side/up/lunge, flame_vanish (32/64 tiles; rows 16..31 zero gutter)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 1024,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "4 NMI stages x 256 B/f -> VRAM $5200-$53FF",
+        "strict_gutters": true
+      },
+      "category": "npcs"
     }
   ]
 }

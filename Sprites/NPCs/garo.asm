@@ -1,14 +1,31 @@
-; Garo in the Goron Mines approach: heal the existing sprite $57 in OW $36.
-; Keep its current statue-derived drawing and placement. A fresh Song of
-; Healing cast nearby grants the sixth mask, with a poof and milestone chime.
-; No new dialogue or automatic R binding. GaroMaskOwned is the persistent
-; completion flag; vanilla $57 behavior remains intact outside this area.
+; ==============================================================================
+; Sprites/NPCs/garo.asm — Desert Garo Watchman ($57 OW $36) & Garo Mask Sequence
+; ==============================================================================
+; Replaces the placeholder vanilla $57 Desert Statue in LW OW $36 (Goron Desert
+; SE Ruined Desert Dojo Terrace) with a true cloaked Desert Garo sprite (Herowho
+; Garo Master Palette 4 remapped cleanly onto Light World Universal SP-4, attr
+; $29 / $69 H-flip, 0 CGRAM writes, auto Day/Night tinted) and an interactive
+; blink -> challenge -> 3-hit sparring duel -> kneel -> Song of Healing sequence
+; granting GaroMaskOwned ($7EF3AF).
 ;
-; Entry contract for both gateways: M=8, X=8, X=sprite slot. Preserve DBR/X.
-; Main replaces a contact JSL, so A/Y and $00-$03 are caller scratch; C must
-; be clear for Garo to skip the following vanilla statue collision response.
+; Hardware & Bank Ownership Contract:
+;   - Bank $30: thin entry gateways only (Garo_Prep, Garo_Healing, Garo_DrawHook).
+;   - Bank $6B: exclusive slice $6B9000..$6B9FFF (code + 1,024 B 4BPP art);
+;               0 bytes in Bank $2B, Bank $63, Bank $31, or Bank $32.
+;   - VRAM    : 1,024 B (8 x 16x16 blocks) streamed in 4 x 256 B NMI stages
+;               into OBJ Page 1 Slot 0 bottom ($5200-$53FF, CHR $20-$3F) via
+;               NmiArbiter_TrySpend. Zero clash with Epona ($5000-$51FF),
+;               GoronCast (Slot 1 $5400-$57FF + SP-6), KalyxoGoron/Vulture/
+;               Geldman (Slot 2 $5800-$5BFF), or Goriya/PunchGoron/NightPoe
+;               (Slot 3 $5C00-$5FFF + SP-5).
+;   - Palette : Light World Universal OAM Palette 4 (LW SP-4, $1BD272).
+;   - Vanilla : Every sprite $57 outside LW OW $36 keeps 100% original prep,
+;               draw, and collision behavior untouched.
+; ==============================================================================
 
 if !DISABLE_MASKS == 0
+
+!GARO_NMI_UPLOAD = 1
 
 pushpc
 ; @hook Garo_Healing kind=jsl target=Garo_Healing
@@ -18,6 +35,16 @@ assert read4($059573) == $06F12922, "Garo contact hook moved"
 org $059573
   JSL Garo_Healing
 assert pc() == $059577, "Garo contact hook exceeds four bytes"
+
+; @hook Garo_DrawHook kind=jml target=Garo_DrawHook
+; @source usdasm/bank_05.asm:Sprite_57_DesertStatue_Draw ($059626-$05962A)
+; Intercepts drawing ONLY for the OW $36 Garo; other $57 statues draw normally.
+assert read4($059626) == $C90DF0BD && read1($05962A) == $01, "Garo draw entry moved"
+assert read1($059594) == $60, "Garo Bank $05 RTS trampoline moved"
+org $059626
+  JML Garo_DrawHook
+  NOP
+assert pc() == $05962B, "Garo draw hook exceeds five bytes"
 
 ; @hook Garo_Prep kind=jsl target=Garo_Prep
 ; @source usdasm/bank_06.asm:SpritePrep_DesertStatue ($068F4D)
@@ -40,6 +67,19 @@ Garo_Prep:
   ; Reproduce both overwritten instructions for all sprite $57 instances.
   LDA.w $0B6A : STA.w $0D90, X
   RTL
+}
+
+Garo_DrawHook:
+{
+  PHB : PHK : PLB
+  JSR Garo_IsMinesNPC : BCS .garo
+    PLB
+    LDA.w $0DF0, X : CMP.b #$01
+    JML $05962B
+  .garo
+  JSL GaroDuel_Draw
+  PLB
+  JML $059594 ; Bank $05 RTS -> returns cleanly to $059570
 }
 
 Garo_Healing:
@@ -72,11 +112,14 @@ Garo_IsMinesNPC:
   RTS
 }
 
-; ---------------------------------------------------------
-; Bank $6B Garo "Last Watchman" 3-Hit Duel State Machine (Q-OOS-12)
-; Placed in Bank $6B ($6B9000..$6B9FFF, after Ferryman <= $6B9000; zero Bank $2B
-; or Bank $31 code bloat). Runs with DBR=$00 so all WRAM accesses hit LowRAM.
-; ---------------------------------------------------------
+; ------------------------------------------------------------------------------
+; Bank $6B Desert Garo Watchman: NMI Streamer, Multi-Pose Renderer, 3-Hit Duel
+; State Machine & 1,024 B 4BPP Art ($6B9000..$6B9FFF, after Ferryman <= $6B9000;
+; zero Bank $2B, $31, $32, or $63 bytes).
+;
+; LoROM Bank $6B does NOT mirror LowRAM/IO: all code runs with DBR = $00 and
+; accesses Bank $6B ROM tables with 24-bit LDA.l addressing.
+; ------------------------------------------------------------------------------
 pushpc
 assert Ferryman_Bank6B_End <= $6B9000, "Ferryman overran Garo Bank $6B slice ($6B9000)"
 org $6B9000 ; @manifest-org-bank=$6B
@@ -85,24 +128,51 @@ org $6B9000 ; @manifest-org-bank=$6B
 !GaroDuel_BlinkFrames     = $10
 !GaroDuel_HitIFrames      = $18
 
-; Spot positions on OW $36 plateau (Spot 0 matches native EF8/EE8)
+; Duel rhythm timings (frames)
+!GaroDuel_StalkFrames     = 44
+!GaroDuel_TelegraphFrames = 16
+!GaroDuel_LungeFrames     = 14
+!GaroDuel_RecoverFrames   = 18
+
+; Ruined Desert Dojo Terrace bounds on OW $36 (aligned with @goron-overworld
+; walkable plateau x=43..52, y=41..47; Spot 0/1/2 match native EF8/EE8 suite).
 !Garo_Spot0X              = $0EF8
 !Garo_Spot0Y              = $0EE8
 !Garo_Spot1X              = $0ED8
 !Garo_Spot1Y              = $0EC8
 !Garo_Spot2X              = $0F18
 !Garo_Spot2Y              = $0EC8
+!Garo_Hit1X               = $0EE0
+!Garo_Hit1Y               = $0ED8
+!Garo_Hit2X               = $0F10
+!Garo_Hit2Y               = $0EC8
 !Garo_ArenaMinX           = $0EC0
 !Garo_ArenaMaxX           = $0F38
-!Garo_ArenaMinY           = $0EC0
-!Garo_ArenaMaxY           = $0F08
+!Garo_ArenaMinY           = $0EB0
+!Garo_ArenaMaxY           = $0EF0
 
-; Placeholder message IDs (zero invented story/canon dialogue)
+; Garo 4BPP tile IDs in OBJ Page 1 Slot 0 bottom ($5200-$53FF, LW Global SP-4)
+!GaroChr_HeadDown         = $20
+!GaroChr_HeadSide         = $22
+!GaroChr_HeadUp           = $24
+!GaroChr_BodyDown         = $26
+!GaroChr_BodySide         = $28
+!GaroChr_BodyUp           = $2A
+!GaroChr_BodyLunge        = $2C
+!GaroChr_FlameVanish      = $2E
+!GaroProp_Base            = $21 ; prio=2 ($20) | OBJ page 1 ($01); pal ORed in
+!GaroPal_Sp4              = $08 ; LW Global SP-4 (pal 4 << 1)
+
+; Configurable message IDs — currently bound to safe placeholder $0165 until
+; scawful approves the [PROVISIONAL DRAFT] Garo dialogue lines in AFS handoff.
 !GaroMsg_Challenge        = $0165
 !GaroMsg_NeedDuel         = $0165
 !GaroMsg_Defeated         = $0165
 !GaroMsg_Healed           = $0165
 
+; ------------------------------------------------------------------------------
+; GaroDuel_IsCompleted: Carry set if Garo Mask is owned or completion latched.
+; ------------------------------------------------------------------------------
 GaroDuel_IsCompleted:
 {
   LDA.l GaroMaskOwned : BNE .yes
@@ -114,7 +184,90 @@ GaroDuel_IsCompleted:
   RTL
 }
 
-; Called from Garo_Prep on LW OW $36 (M=8, X=8, X=slot).
+; ------------------------------------------------------------------------------
+; GaroDuel_EnsureVram: Arm 4-stage 256 B NMI upload into VRAM $5200-$53FF once
+; per OW $36 load. Requires DBR=$00, M=8, X=8. Preserves X.
+; ------------------------------------------------------------------------------
+GaroDuel_EnsureVram:
+{
+  LDA.l Garo_VramState : BEQ .need
+  LDA.b $8A : CMP.l Garo_LastArea : BNE .need
+  LDA.b $1B : CMP.l Garo_LastInd : BNE .need
+  RTS
+.need
+  LDA.b $8A : STA.l Garo_LastArea
+  LDA.b $1B : STA.l Garo_LastInd
+  LDA.b #$80 : STA.l Garo_VramState
+  RTS
+}
+
+; ------------------------------------------------------------------------------
+; Garo_NmiUpload: 4-stage 256 B/f NMI VRAM streamer -> $5200-$53FF (CHR $20-$3F).
+; Chained from DekuBaba_NmiUpload right before NmiArbiter_RunSlot1.
+; Entry: M=8, X=16, DBR=$00; DMA0=$1801, VMAIN=$80. Peak DMA <= 256 B/frame.
+; Exit : A, X, Y, P, DBR preserved; $4304=$7E, $4302=$0ADC restored cleanly.
+; ------------------------------------------------------------------------------
+Garo_NmiUpload:
+{
+  PHP : PHA
+  LDA.l Garo_VramState : BPL .fast_exit
+
+  ; Upload only during active gameplay modules ($07 Indoors, $09 OW, $0B Special OW).
+  LDA.b $10 : CMP.b #$07 : BEQ .mod_ok
+  CMP.b #$09 : BEQ .mod_ok
+  CMP.b #$0B : BEQ .mod_ok
+.fast_exit
+  PLA : PLP
+  if defined("NMI_ARBITER_DEFINED")
+    JML NmiArbiter_RunSlot1
+  else
+    RTL
+  endif
+
+.mod_ok
+if defined("NMI_ARBITER_DEFINED")
+  REP #$20
+  LDA.w #256
+  JSL NmiArbiter_TrySpend|$800000
+  SEP #$20
+  BCS .fast_exit
+endif
+  REP #$20
+  LDA.l Garo_VramState : AND.w #$0003
+  XBA                                    ; s << 8 ($0000, $0100, $0200, $0300)
+  PHA
+  LSR A                                  ; s << 7 ($0000, $0080, $0100, $0180)
+  CLC : ADC.w #$5200 : STA.w $2116       ; VRAM word addr $5200..$5380
+  PLA : CLC : ADC.w #GaroNpc_GfxStart&$FFFF : STA.w $4302
+  LDA.w #$0100 : STA.w $4305             ; 256 bytes
+  SEP #$20
+  LDA.b #GaroNpc_GfxStart>>16 : STA.w $4304
+  LDA.b #$01 : STA.w $420B
+
+  LDA.l Garo_VramState : INC A
+  CMP.b #$84 : BCC +
+    LDA.b #$01                           ; Stage 3 complete -> live!
+  +
+  STA.l Garo_VramState
+
+if defined("NMI_CUSTOM_DMA_WRAM_DEFINED")
+  LDA.b #$01 : STA.l Nmi_CustomDmaUsed
+endif
+  LDA.b #$7E : STA.w $4304
+  REP #$20
+  LDA.w $0ADC : STA.w $4302
+  SEP #$20
+  PLA : PLP
+  if defined("NMI_ARBITER_DEFINED")
+    JML NmiArbiter_RunSlot1
+  else
+    RTL
+  endif
+}
+
+; ------------------------------------------------------------------------------
+; GaroDuel_Prep: Called from Garo_Prep on LW OW $36 (M=8, X=8, X=slot).
+; ------------------------------------------------------------------------------
 GaroDuel_Prep:
 {
   PHP : PHB
@@ -130,16 +283,22 @@ GaroDuel_Prep:
   STA.l GaroDuel_Hits
   STA.l GaroDuel_Timer
   STA.l GaroDuel_IFrames
+  STA.l GaroDuel_AnimTick
+  STA.l GaroDuel_SubPhase
+  STA.l GaroDuel_Facing
   STA.w SprTimerE, X
   STA.w SprMiscE, X
   LDA.b #$36 : STA.l GaroDuel_AreaStamp
   LDA.b #$40 : STA.w SprHealth, X
 
-  ; Default impervious while talking/blinking until duel begins; keep $0E40 bit7 set
-  ; (Harmless NPC flag) so ShowSolicitedMessage ($05E1A7) succeeds cleanly
-  LDA.w $0E40, X : ORA.b #$80 : STA.w $0E40, X
-  LDA.w SprGfxProps, X : ORA.b #$40 : STA.w SprGfxProps, X
+  ; Allocate 6 OAM slots ($05 + 1 = 6: head, body, optional flame, shadow)
+  ; while keeping bit 7 Harmless NPC set so ShowSolicitedMessage ($05E1A7) works.
+  ; Enable shadow bit $10 and default impervious bit $40 until duel starts.
+  LDA.b #$85 : STA.w SprNbrOAM, X
+  LDA.w SprGfxProps, X : ORA.b #$50 : STA.w SprGfxProps, X
   LDA.w SprDefl, X : AND.b #$7F : STA.w SprDefl, X
+
+  JSR GaroDuel_EnsureVram
 
   ; Resume from persistent milestone if returning to OW $36
   LDA.l GaroQuestFlags
@@ -181,8 +340,211 @@ GaroDuel_Prep:
   RTL
 }
 
+; ------------------------------------------------------------------------------
+; GaroDuel_Emit16x16: Emit one 16x16 OAM sprite with true 9-bit X & Y clipping.
+; In:  DBR=$00, M=8, X=8; DP $00..$01=screen X, $02..$03=screen Y;
+;      $0A=signed X offset, $0B=signed Y offset, $0C=CHR, $0D=attr, Y=OAM off.
+; Out: Y += 4; preserves X and DP $00..$05.
+; ------------------------------------------------------------------------------
+GaroDuel_Emit16x16:
+{
+  ; Sign-extend $0A (X offset) into 16-bit $06..$07
+  LDA.b $0A : STA.b $06
+  ASL A : LDA.b #$00 : BCC + : DEC A : +
+  STA.b $07
+  REP #$20
+  LDA.b $00 : CLC : ADC.b $06
+  STA.b ($90), Y                         ; low X
+  AND.w #$0100 : STA.b $0E               ; $0F = X MSB (0 or 1)
+  SEP #$20
+
+  ; Sign-extend $0B (Y offset) into 16-bit $06..$07
+  LDA.b $0B : STA.b $06
+  ASL A : LDA.b #$00 : BCC + : DEC A : +
+  STA.b $07
+  INY
+  REP #$20
+  LDA.b $02 : CLC : ADC.b $06
+  STA.b ($90), Y                         ; low Y
+  CLC : ADC.w #$0010 : CMP.w #$0100
+  SEP #$20
+  BCC .y_ok
+    LDA.b #$F0 : STA.b ($90), Y          ; clip offscreen vertically
+    STZ.b $0F
+.y_ok
+  INY
+  LDA.b $0C : STA.b ($90), Y             ; CHR
+  INY
+  LDA.b $0D : STA.b ($90), Y             ; properties
+
+  PHY
+  TYA : LSR #2 : TAY
+  LDA.b #$02 : ORA.b $0F : STA.b ($92), Y ; 16x16 size | X-MSB
+  PLY
+  INY
+  RTS
+}
+
+; ------------------------------------------------------------------------------
+; GaroDuel_Draw: Multi-pose cloaked Desert Garo renderer (LW Global SP-4).
+; Entry: M=8, X=8, X=sprite slot. Preserves X, P, caller DBR.
+; ------------------------------------------------------------------------------
+GaroDuel_Draw:
+{
+  PHP : PHB
+  LDA.b #$00 : PHA : PLB
+  SEP #$30
+
+  JSL GaroDuel_IsCompleted : BCC .alive
+    JMP .exit
+.alive
+  JSR GaroDuel_EnsureVram
+  LDA.l Garo_VramState : CMP.b #$01 : BEQ .vram_live
+    JMP .exit
+.vram_live
+  ; Clip offscreen BEFORE allocating OAM!
+  JSL Sprite_PrepOamCoord : BCC .on_screen
+    JMP .exit
+.on_screen
+  JSL Sprite_OAM_AllocateDeferToPlayer
+
+  ; Compute palette byte ($08) = LW SP-4 ($08), cycling cleanly on duel hit flash
+  LDA.l GaroDuel_IFrames : BEQ .no_flash
+    AND.b #$06 : EOR.b #!GaroPal_Sp4 : BRA .pal_ok
+.no_flash
+  LDA.b #!GaroPal_Sp4
+.pal_ok
+  ORA.b #!GaroProp_Base : STA.b $08      ; $08 = base attr ($29 normal, flash safe)
+
+  LDY.b #$00
+
+  ; States 1 & 3: Blink vanish/materialize -> blazing H-flipping Flame Burst!
+  LDA.l GaroDuel_State
+  CMP.b #$01 : BEQ .draw_flame_blink
+  CMP.b #$03 : BEQ .draw_flame_blink
+  CMP.b #$06 : BNE .draw_standing
+    JMP .draw_kneel
+
+.draw_flame_blink
+  ; Show emerging head on final 5 frames of materialize
+  LDA.l GaroDuel_Timer : CMP.b #$05 : BCS .flame_only
+    LDA.b #$00 : STA.b $0A
+    LDA.b #$F9 : STA.b $0B               ; Y - 7
+    LDA.b #!GaroChr_HeadDown : STA.b $0C
+    LDA.b $08 : STA.b $0D
+    JSR GaroDuel_Emit16x16
+.flame_only
+  LDA.b #$00 : STA.b $0A
+  LDA.b #$FE : STA.b $0B                 ; Y - 2 centered flame
+  LDA.b #!GaroChr_FlameVanish : STA.b $0C
+  LDA.l GaroDuel_AnimTick : AND.b #$02 : BEQ .fl_noflip
+    LDA.b $08 : ORA.b #$40 : BRA .fl_attr
+.fl_noflip
+  LDA.b $08
+.fl_attr
+  STA.b $0D
+  JSR GaroDuel_Emit16x16
+  JMP .exit                              ; no solid shadow while pure flame
+
+.draw_kneel
+  ; State 6: Humble warrior kneel — Head lowered +4px over Front Cloak ($26)
+  LDA.b #$00 : STA.b $0A
+  LDA.b #$FD : STA.b $0B                 ; Y - 3 (head lowered +4px)
+  LDA.b #!GaroChr_HeadDown : STA.b $0C
+  LDA.b $08 : STA.b $0D
+  JSR GaroDuel_Emit16x16
+
+  LDA.b #$00 : STA.b $0A
+  LDA.b #$01 : STA.b $0B                 ; Y + 1 (body grounded)
+  LDA.b #!GaroChr_BodyDown : STA.b $0C
+  LDA.b $08 : STA.b $0D
+  JSR GaroDuel_Emit16x16
+  JSL Sprite_DrawShadow
+  JMP .exit
+
+.draw_standing
+  ; Optional trailing flame burst right after taking a hit in the duel
+  LDA.l GaroDuel_IFrames : CMP.b #$10 : BCC .no_hit_flame
+    LDA.b #$00 : STA.b $0A
+    LDA.b #$FC : STA.b $0B
+    LDA.b #!GaroChr_FlameVanish : STA.b $0C
+    LDA.l GaroDuel_AnimTick : AND.b #$02 : BEQ +
+      LDA.b $08 : ORA.b #$40 : BRA ++
+    +
+    LDA.b $08
+    ++
+    STA.b $0D
+    JSR GaroDuel_Emit16x16
+.no_hit_flame
+
+  ; Select head/body CHR + H-flip from GaroDuel_Facing (0=D, 1=U, 2=L, 3=R)
+  PHX
+  LDA.l GaroDuel_Facing : AND.b #$03 : TAX
+  LDA.l GaroDuel_HeadChrTable, X : STA.b $0C
+  LDA.l GaroDuel_FlipTable, X : ORA.b $08 : STA.b $0D
+  PLX
+
+  ; Subtle vertical bob: crouch -2px during Duel Telegraph (SubPhase=1),
+  ; else 1px idle breathe every 32 frames.
+  LDA.l GaroDuel_State : CMP.b #$05 : BNE .idle_bob
+    LDA.l GaroDuel_SubPhase : CMP.b #$01 : BNE .duel_stride_bob
+      LDA.b #$FB : BRA .head_y_ok        ; Telegraph crouch: Head Y = -5 (+2px lower)
+.duel_stride_bob
+    LDA.l GaroDuel_AnimTick : AND.b #$04 : BEQ .base_head_y
+      LDA.b #$F8 : BRA .head_y_ok        ; active stride bob
+.idle_bob
+  LDA.l GaroDuel_AnimTick : AND.b #$20 : BEQ .base_head_y
+    LDA.b #$FA : BRA .head_y_ok          ; slow calm breathing (-6)
+.base_head_y
+  LDA.b #$F9
+.head_y_ok
+  STA.b $0B
+  LDA.b #$00 : STA.b $0A
+  JSR GaroDuel_Emit16x16                 ; OAM 0: Head (draws on top of body!)
+
+  ; Body piece: flared battle cloak ($2C) during Duel Telegraph/Lunge (SubPhase 1/2),
+  ; else directional cloak ($26/$2A/$28) with H-flip walk toggle for Down/Up.
+  PHX
+  LDA.l GaroDuel_Facing : AND.b #$03 : TAX
+  LDA.l GaroDuel_BodyChrTable, X : STA.b $0C
+  LDA.l GaroDuel_FlipTable, X : ORA.b $08 : STA.b $0D
+  LDA.l GaroDuel_State : CMP.b #$05 : BNE .body_ready
+    LDA.l GaroDuel_SubPhase : BEQ .body_walk_flip
+    CMP.b #$03 : BEQ .body_ready
+      ; SubPhase 1 (Telegraph) or 2 (Lunge): flared battle cloak when vertical,
+      ; side lunge stays dynamic side cloak ($28)
+      CPX.b #$02 : BCS .body_ready
+      LDA.b #!GaroChr_BodyLunge : STA.b $0C
+      BRA .body_ready
+.body_walk_flip
+    ; Alternate H-flip on Down/Up stride every 8 frames
+    CPX.b #$02 : BCS .body_ready
+    LDA.l GaroDuel_AnimTick : AND.b #$08 : BEQ .body_ready
+      LDA.b $0D : EOR.b #$40 : STA.b $0D
+.body_ready
+  PLX
+  LDA.b #$00 : STA.b $0A
+  LDA.b #$01 : STA.b $0B                 ; Body Y = +1 (tucks cleanly under hood)
+  JSR GaroDuel_Emit16x16                 ; OAM 1: Body
+
+  JSL Sprite_DrawShadow
+
+.exit
+  PLB : PLP
+  RTL
+}
+
+GaroDuel_HeadChrTable:
+  db !GaroChr_HeadDown, !GaroChr_HeadUp, !GaroChr_HeadSide, !GaroChr_HeadSide
+GaroDuel_BodyChrTable:
+  db !GaroChr_BodyDown, !GaroChr_BodyUp, !GaroChr_BodySide, !GaroChr_BodySide
+GaroDuel_FlipTable:
+  db $00, $00, $40, $00                  ; 0=D, 1=U, 2=L (H-flip), 3=R
+
+; ------------------------------------------------------------------------------
 ; Writes sprite 16-bit X -> $00..$01, Y -> $02..$03; returns abs(dX) in $04..$05,
 ; abs(dY) in $06..$07, and max(|dX|,|dY|) in 16-bit $08..$09. Requires DBR=$00, M/X=8.
+; ------------------------------------------------------------------------------
 GaroDuel_CalcDistances:
 {
   LDA.w SprX, X  : STA.b $00
@@ -200,8 +562,31 @@ GaroDuel_CalcDistances:
   RTS
 }
 
+; ------------------------------------------------------------------------------
+; GaroDuel_UpdateFacing: Face toward Link (0=Down, 1=Up, 2=Left, 3=Right).
+; Requires DBR=$00, M/X=8. Preserves X.
+; ------------------------------------------------------------------------------
+GaroDuel_UpdateFacing:
+{
+  JSR GaroDuel_CalcDistances
+  REP #$20
+  LDA.b $04 : CMP.b $06 : BCC .vertical
+    ; Horizontal dominant: Right if LinkX >= GaroX else Left
+    LDA.b $22 : CMP.b $00 : BCC .face_left
+      SEP #$20 : LDA.b #$03 : STA.l GaroDuel_Facing : RTS
+.face_left
+    SEP #$20 : LDA.b #$02 : STA.l GaroDuel_Facing : RTS
+.vertical
+  LDA.b $20 : CMP.b $02 : BCC .face_up
+    SEP #$20 : LDA.b #$00 : STA.l GaroDuel_Facing : RTS
+.face_up
+  SEP #$20 : LDA.b #$01 : STA.l GaroDuel_Facing : RTS
+}
+
+; ------------------------------------------------------------------------------
 ; Returns C=1 when Link casts fresh Song of Healing within 48px on floor $EE.
 ; Preserves existing garo.asm / garo_acquisition.py exact Ocarina contract.
+; ------------------------------------------------------------------------------
 GaroDuel_CheckHealingSong:
 {
   LDA.b $10 : CMP.b #$09 : BNE .no
@@ -232,10 +617,43 @@ GaroDuel_SpawnPoof:
   PHX
   JSL Sprite_SpawnPoofGarnish
   PLX
-  LDA.b #$21 : STA.w $012E                ; brief vanish sound
+  LDA.b #$21 : STA.w $012E                ; brief flame-vanish sound
   RTS
 }
 
+; ------------------------------------------------------------------------------
+; GaroDuel_StepTowardLink: Move Garo 1px toward Link clamped to dojo plateau.
+; Requires DBR=$00, M/X=8. Preserves X.
+; ------------------------------------------------------------------------------
+GaroDuel_StepTowardLink:
+{
+  JSR GaroDuel_CalcDistances
+  REP #$20
+  LDA.b $22 : CMP.b $00 : BEQ .step_y : BCC .move_left
+    LDA.b $00 : CMP.w #!Garo_ArenaMaxX : BCS .step_y
+    INC.b $00 : BRA .step_y
+.move_left
+  LDA.b $00 : CMP.w #!Garo_ArenaMinX : BCC .step_y
+  BEQ .step_y
+    DEC.b $00
+.step_y
+  LDA.b $20 : CMP.b $02 : BEQ .commit_pos : BCC .move_up
+    LDA.b $02 : CMP.w #!Garo_ArenaMaxY : BCS .commit_pos
+    INC.b $02 : BRA .commit_pos
+.move_up
+  LDA.b $02 : CMP.w #!Garo_ArenaMinY : BCC .commit_pos
+  BEQ .commit_pos
+    DEC.b $02
+.commit_pos
+  SEP #$20
+  LDA.b $00 : STA.w SprX, X : LDA.b $01 : STA.w SprXH, X
+  LDA.b $02 : STA.w SprY, X : LDA.b $03 : STA.w SprYH, X
+  RTS
+}
+
+; ------------------------------------------------------------------------------
+; GaroDuel_Tick: Main state machine for OW $36 Garo Watchman encounter.
+; ------------------------------------------------------------------------------
 GaroDuel_Tick:
 {
   PHB : LDA.b #$00 : PHA : PLB
@@ -246,7 +664,9 @@ GaroDuel_Tick:
     JMP .exit
 
 .not_done
-  ; Always check area/prep stamp match; keep alive only in OW gameplay $09
+  LDA.l GaroDuel_AnimTick : INC A : STA.l GaroDuel_AnimTick
+
+  ; Keep alive only in OW gameplay $09 on same floor
   JSL Sprite_PlayerCantPassThrough
   LDA.b $10 : CMP.b #$09 : BEQ .ow_active
     JMP .exit
@@ -267,6 +687,7 @@ GaroDuel_Tick:
 
 ; --- State 0: Spot 0 -> Blink 1 ---
 .state_spot0
+  JSR GaroDuel_UpdateFacing
   JSR GaroDuel_CheckHealingSong : BCC .s0_no_heal
     STZ.b SongFlag
     LDA.b #$3C : STA.w $012E             ; refuse early Song of Healing
@@ -288,7 +709,7 @@ GaroDuel_Tick:
 .s0_wait
   JMP .exit
 
-; --- State 1: Blink 1 settle ---
+; --- State 1: Blink 1 settle (blazing flame materialize) ---
 .state_blink1_settle
   LDA.l GaroDuel_Timer : BEQ .s1_done
     DEC : STA.l GaroDuel_Timer
@@ -300,6 +721,7 @@ GaroDuel_Tick:
 
 ; --- State 2: Spot 1 -> Blink 2 ---
 .state_spot1
+  JSR GaroDuel_UpdateFacing
   JSR GaroDuel_CheckHealingSong : BCC .s2_no_heal
     STZ.b SongFlag
     LDA.b #$3C : STA.w $012E
@@ -321,7 +743,7 @@ GaroDuel_Tick:
 .s2_wait
   JMP .exit
 
-; --- State 3: Blink 2 settle ---
+; --- State 3: Blink 2 settle (blazing flame materialize) ---
 .state_blink2_settle
   LDA.l GaroDuel_Timer : BEQ .s3_done
     DEC : STA.l GaroDuel_Timer
@@ -331,8 +753,9 @@ GaroDuel_Tick:
   LDA.b #$04 : STA.l GaroDuel_State
   JMP .exit
 
-; --- State 4: Spot 2 -> Talk -> Start 3-Hit Duel ---
+; --- State 4: Spot 2 -> Talk -> Start 3-Hit Sparring Duel ---
 .state_spot2_talk
+  JSR GaroDuel_UpdateFacing
   JSR GaroDuel_CheckHealingSong : BCC .s4_no_heal
     STZ.b SongFlag
     LDA.b #$3C : STA.w $012E             ; refuse Song of Healing before duel victory
@@ -348,18 +771,21 @@ GaroDuel_Tick:
   LDA.b $10 : CMP.b #$0E : BEQ .s4_idle  ; wait until text box closes
     LDA.b #$00 : STA.w SprMiscE, X
     LDA.l GaroQuestFlags : ORA.b #!GaroQuest_Talked : STA.l GaroQuestFlags
-    ; Transition into 3-hit melee duel
+    ; Transition into 3-hit sparring duel
     LDA.w SprGfxProps, X : AND.b #$BF : STA.w SprGfxProps, X
     LDA.b #$40 : STA.w SprHealth, X
-    LDA.b #$00 : STA.l GaroDuel_Hits
+    LDA.b #$00
+    STA.l GaroDuel_Hits
+    STA.l GaroDuel_SubPhase
+    STA.l GaroDuel_Timer
     LDA.b #$08 : STA.l GaroDuel_IFrames
-    LDA.b #$28 : STA.l GaroDuel_Timer
     LDA.b #$05 : STA.l GaroDuel_State
 .s4_idle
   JMP .exit
 
-; --- State 5: 3-Hit Melee Duel ---
+; --- State 5: 3-Hit Sparring Duel (Stalk -> Telegraph -> Lunge -> Recover) ---
 .state_duel
+  JSR GaroDuel_UpdateFacing
   JSR GaroDuel_CheckHealingSong : BCC .s5_combat
     STZ.b SongFlag
     LDA.b #$3C : STA.w $012E             ; refuse Song of Healing mid-duel
@@ -388,24 +814,26 @@ GaroDuel_Tick:
 .hit_landed
   LDA.b #$40 : STA.w SprHealth, X
   LDA.b #!GaroDuel_HitIFrames : STA.l GaroDuel_IFrames
+  LDA.b #$00 : STA.l GaroDuel_SubPhase : STA.l GaroDuel_Timer
   LDA.b #$08 : STA.w $012E               ; sword strike sfx
   PHX : JSL Sprite_SpawnPoofGarnish : PLX
   LDA.l GaroDuel_Hits : INC : STA.l GaroDuel_Hits
   CMP.b #!GaroDuel_MaxHits : BCS .duel_won
 
-  ; Counter-dash position on hits 1 and 2, clamped to arena plateau
+  ; Counter-blink position on hits 1 and 2, clamped to Ruined Desert Dojo plateau
   CMP.b #$01 : BNE .hit2_pos
-    LDA.b #$C8 : STA.w SprX, X : LDA.b #$0E : STA.w SprXH, X
-    LDA.b #$E0 : STA.w SprY, X : LDA.b #$0E : STA.w SprYH, X
+    LDA.b #!Garo_Hit1X&$FF : STA.w SprX, X : LDA.b #!Garo_Hit1X>>8 : STA.w SprXH, X
+    LDA.b #!Garo_Hit1Y&$FF : STA.w SprY, X : LDA.b #!Garo_Hit1Y>>8 : STA.w SprYH, X
     JMP .duel_motion
 .hit2_pos
-  LDA.b #$20 : STA.w SprX, X : LDA.b #$0F : STA.w SprXH, X
-  LDA.b #$E0 : STA.w SprY, X : LDA.b #$0E : STA.w SprYH, X
+  LDA.b #!Garo_Hit2X&$FF : STA.w SprX, X : LDA.b #!Garo_Hit2X>>8 : STA.w SprXH, X
+  LDA.b #!Garo_Hit2Y&$FF : STA.w SprY, X : LDA.b #!Garo_Hit2Y>>8 : STA.w SprYH, X
   JMP .duel_motion
 
 .duel_won
   LDA.l GaroQuestFlags : ORA.b #!GaroQuest_DuelWon : STA.l GaroQuestFlags
   LDA.b #$06 : STA.l GaroDuel_State
+  LDA.b #$00 : STA.l GaroDuel_Facing : STA.l GaroDuel_SubPhase : STA.l GaroDuel_IFrames
   LDA.w SprGfxProps, X : ORA.b #$40 : STA.w SprGfxProps, X
   LDA.b #!Garo_Spot0X&$FF : STA.w SprX, X
   LDA.b #!Garo_Spot0X>>8  : STA.w SprXH, X
@@ -419,38 +847,53 @@ GaroDuel_Tick:
   JMP .exit
 
 .duel_motion
-  ; Bounded 1px stalk/pace toward Link inside [!Garo_ArenaMinX..MaxX, MinY..MaxY]
-  LDA.l GaroDuel_Timer : INC : STA.l GaroDuel_Timer
-  AND.b #$01 : BEQ + : JMP .exit : +     ; step every 2nd frame (~30px/s)
-  JSR GaroDuel_CalcDistances
-  REP #$20
-  LDA.b $22 : CMP.b $00 : BEQ .step_y : BCC .move_left
-    LDA.b $00 : CMP.w #!Garo_ArenaMaxX : BCS .step_y
-    INC.b $00 : BRA .step_y
-.move_left
-  LDA.b $00 : CMP.w #!Garo_ArenaMinX : BCC .step_y
-  BEQ .step_y
-    DEC.b $00
-.step_y
-  LDA.b $20 : CMP.b $02 : BEQ .commit_pos : BCC .move_up
-    LDA.b $02 : CMP.w #!Garo_ArenaMaxY : BCS .commit_pos
-    INC.b $02 : BRA .commit_pos
-.move_up
-  LDA.b $02 : CMP.w #!Garo_ArenaMinY : BCC .commit_pos
-  BEQ .commit_pos
-    DEC.b $02
-.commit_pos
-  SEP #$20
-  LDA.b $00 : STA.w SprX, X : LDA.b $01 : STA.w SprXH, X
-  LDA.b $02 : STA.w SprY, X : LDA.b $03 : STA.w SprYH, X
+  LDA.l GaroDuel_Timer : INC A : STA.l GaroDuel_Timer
+  LDA.l GaroDuel_SubPhase
+  BEQ .phase_stalk
+  CMP.b #$01 : BEQ .phase_telegraph
+  CMP.b #$02 : BEQ .phase_lunge
+
+  ; SubPhase 3: Brief recovery opening after lunge
+  LDA.l GaroDuel_Timer : CMP.b #!GaroDuel_RecoverFrames : BCC .dm_done
+    LDA.b #$00 : STA.l GaroDuel_SubPhase : STA.l GaroDuel_Timer
+.dm_done
   JMP .exit
 
-; --- State 6: Defeated -> Song of Healing -> GaroMaskOwned + Latch ---
+.phase_stalk
+  LDA.l GaroDuel_Timer : CMP.b #!GaroDuel_StalkFrames : BCC .stalk_step
+    LDA.b #$01 : STA.l GaroDuel_SubPhase
+    LDA.b #$00 : STA.l GaroDuel_Timer
+    LDA.b #$05 : STA.w $012E             ; sharp guard-clink telegraph cue
+    JMP .exit
+.stalk_step
+  AND.b #$01 : BNE .dm_done              ; step every 2nd frame (~30px/s)
+    JSR GaroDuel_StepTowardLink
+    JMP .exit
+
+.phase_telegraph
+  ; Hold crouched battle stance for 16f before lunging
+  LDA.l GaroDuel_Timer : CMP.b #!GaroDuel_TelegraphFrames : BCC .dm_done
+    LDA.b #$02 : STA.l GaroDuel_SubPhase
+    LDA.b #$00 : STA.l GaroDuel_Timer
+    LDA.b #$23 : STA.w $012E             ; swift dash/lunge whoosh cue
+    JMP .exit
+
+.phase_lunge
+  ; Burst 2px/frame toward Link inside arena plateau
+  JSR GaroDuel_StepTowardLink
+  JSR GaroDuel_StepTowardLink
+  LDA.l GaroDuel_Timer : CMP.b #!GaroDuel_LungeFrames : BCC .dm_done
+    LDA.b #$03 : STA.l GaroDuel_SubPhase
+    LDA.b #$00 : STA.l GaroDuel_Timer
+    JMP .exit
+
+; --- State 6: Kneeling / Defeated -> Song of Healing -> GaroMaskOwned + Latch ---
 .state_defeated
+  LDA.b #$00 : STA.l GaroDuel_Facing
   LDA.w SprGfxProps, X : ORA.b #$40 : STA.w SprGfxProps, X
   JSR GaroDuel_CheckHealingSong : BCS .grant_mask
     LDA.b #!GaroMsg_Defeated&$FF : LDY.b #!GaroMsg_Defeated>>8
-    JSL $05E1A7                          ; polite reminder if talked to
+    JSL $05E1A7                          ; warrior code reminder if talked to
     BRA .exit
 
 .grant_mask
@@ -462,6 +905,7 @@ if !ENABLE_OCARINA_SONG_TINT == 1
   PHX : LDA.b #!SongTint_Healing : JSL SongTint_Start : PLX
 endif
   PHX : JSL Sprite_SpawnPoofGarnish : PLX
+  LDA.b #$21 : STA.w $012E               ; flame-vanish departure sound
   LDA.b #$2D : STA.w $012F               ; milestone jingle
   STZ.w SprState, X
 
@@ -470,7 +914,20 @@ endif
   RTL
 }
 
+; ------------------------------------------------------------------------------
+; 1,024 B Desert Garo 4BPP Sheet (8 x 16x16 blocks, LW Global SP-4).
+; Generated & verified by Scripts/Generate/build_garo_npc_art.py.
+; ------------------------------------------------------------------------------
+GaroNpc_GfxStart:
+  incbin "Data/graphics/npcs/garo_npc.4bpp"
+GaroNpc_GfxEnd:
+
+assert GaroNpc_GfxEnd-GaroNpc_GfxStart == $0400, "Garo NPC GFX must be exactly 1,024 bytes (8 x 16x16)"
+assert (GaroNpc_GfxStart>>16) == ((GaroNpc_GfxEnd-1)>>16), "Garo NPC DMA source crossed bank boundary"
+
 Garo_Bank6B_End:
+assert pc() <= $6BA000, "Garo overran CrescentThieves Bank $6B slice ($6BA000)"
+print "Bank6B Garo Watchman End:         ", pc, " (", dec($6BA000-pc()), " B free in $6B9000..$6B9FFF)"
 pullpc
 
 else

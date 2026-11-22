@@ -6767,6 +6767,9 @@ Sprite_LoadGfxProperties_Interupt:
       if defined("MIDFRAME_NMI_WRAM_DEFINED")
         STA.l Oracle_Wolfos_VramState
       endif
+      if defined("GARO_VRAM_WRAM_DEFINED")
+        STA.l Oracle_Garo_VramState
+      endif
       if defined("GORON_CAST_WRAM_DEFINED")
         STA.l Oracle_GoronCast_VramState
       endif
