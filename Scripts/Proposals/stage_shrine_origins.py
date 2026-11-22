@@ -292,20 +292,34 @@ def apply_shrine_origins_edits(
     patches: list[dict[str, Any]] = []
 
     # 1. Remove Room $05's Moon Pearl chest entry and compact the chest list.
-    chest_size = _read_u16(rom, CHEST_SIZE_PC)
+    hook_pc = CHEST_SIZE_PC - 1
+    size_pc = CHEST_SIZE_PC
+    if rom[hook_pc] == 0x5C:
+        target_snes = _read_u24(rom, hook_pc + 1)
+        target_pc = _snes_to_pc(target_snes)
+        if target_pc + 2 >= len(rom) or rom[target_pc] != 0xE0:
+            raise ValueError(
+                f"Unexpected chest lookup hook @ 0x{hook_pc:06X} -> 0x{target_snes:06X}"
+            )
+        size_pc = target_pc + 1
+    elif rom[hook_pc] != 0xE0:
+        raise ValueError(f"Unexpected opcode @ 0x{hook_pc:06X}: 0x{rom[hook_pc]:02X}")
+
+    chest_size = _read_u16(rom, size_pc)
     if chest_size != EXPECTED_CHEST_SIZE:
-        raise ValueError(f"Unexpected chest table size @ 0x{CHEST_SIZE_PC:06X}: 0x{chest_size:04X}")
+        raise ValueError(f"Unexpected chest table size @ 0x{size_pc:06X}: 0x{chest_size:04X}")
     chest_slice = bytes(rom[CHEST_TABLE_PC : CHEST_TABLE_PC + chest_size])
     records = [chest_slice[i : i + 3] for i in range(0, chest_size, 3)]
     if records.count(PEARL_CHEST_RECORD) != 1:
         raise ValueError("Expected exactly one Room $05 Moon Pearl chest record (05 00 1f)")
     compacted = b"".join(r for r in records if r != PEARL_CHEST_RECORD) + b"\x00\x00\x00"
     rom[CHEST_TABLE_PC : CHEST_TABLE_PC + chest_size] = compacted
-    _write_u16(rom, CHEST_SIZE_PC, chest_size - 3)
+    _write_u16(rom, size_pc, chest_size - 3)
     patches.append(
         {
             "name": "chest_table_remove_room05_pearl",
             "pc": f"0x{CHEST_TABLE_PC:06X}",
+            "size_pc": f"0x{size_pc:06X}",
             "old_size": chest_size,
             "new_size": chest_size - 3,
         }

@@ -47,8 +47,11 @@ assert read4($01C31B) == $6B04C79C, "Underworld_HandleRoomTags tail moved"
 ; RoomDraw_DrawAllObjects after Underworld_SetChestAttributes: CPY.w $0498 : BEQ .hidden_chests
 assert read4($01BD01) == $F00498CC && read1($01BD05) == $25, "RoomDraw_DrawAllObjects chest restore site moved"
 
-; OpenItemChest RoomData_ChestItems tail: CPX.w #$01F8 : BEQ .no_chest_found
-assert read4($01EBF5) == $F001F8E0 && read1($01EBF9) == $E6, "OpenItemChest loop end moved"
+; OpenItemChest RoomData_ChestItems tail: CPX.w #<table_end> : BEQ .no_chest_found
+; Supports editor-compacted chest tables (e.g. Shrine of Origins $01F8->$01F5).
+!SHIP_C3_CHEST_TABLE_END #= read2($01EBF6)
+assert read1($01EBF5) == $E0 && read2($01EBF8) == $E6F0, "OpenItemChest loop end moved"
+assert !SHIP_C3_CHEST_TABLE_END > 0 && !SHIP_C3_CHEST_TABLE_END <= $01F8 && (!SHIP_C3_CHEST_TABLE_END%3) == 0, "Invalid RoomData_ChestItems size"
 
 ; Verify target Bank $62 high-half slot is unoccupied before writing.
 for ship_c3_probe = $62C000..$62C280
@@ -225,7 +228,7 @@ ShipC3_RoomLoadRestore:
 ; solved, award the Boss Key ($32) through vanilla OpenItemChest.small_chest.
 ShipC3_ChestLookup:
 {
-  CPX.w #$01F8 : BNE .vanilla_continue
+  CPX.w #!SHIP_C3_CHEST_TABLE_END : BNE .vanilla_continue
   LDA.b $A0 : CMP.w #!SHIP_C3_ROOM : BNE .not_found
   LDA.b $0E : CMP.w #$0001 : BNE .not_found
   LDA.l ShipC3PlateFlags : AND.w #!ShipC3_PlateSolved : BEQ .not_found

@@ -526,7 +526,15 @@ class ShrineOriginsCompiledTests(unittest.TestCase):
         )
         try:
             c_bytes = c_rom_path.read_bytes()
-            self.assertEqual(int.from_bytes(c_bytes[0x00EBF6:0x00EBF8], "little"), 0x01F5)
+            c_labels = _parse_wla_symbols(c_sym_path)
+            ship_addr = c_labels.get("Oracle_ShipC3_ChestLookup") or c_labels.get("ShipC3_ChestLookup")
+            if ship_addr is not None:
+                ship_pc = ((ship_addr >> 16) & 0x7F) * 0x8000 + (ship_addr & 0x7FFF)
+                self.assertEqual(c_bytes[0x00EBF5], 0x5C)
+                self.assertEqual(c_bytes[ship_pc], 0xE0)
+                self.assertEqual(int.from_bytes(c_bytes[ship_pc + 1 : ship_pc + 3], "little"), 0x01F5)
+            else:
+                self.assertEqual(int.from_bytes(c_bytes[0x00EBF6:0x00EBF8], "little"), 0x01F5)
             # Every compacted shrine pendant chest shifted by -3 bytes and kept its rewritten item!
             self.assertEqual(c_bytes[0x00E9E6 - 3 : 0x00E9E6], b"\x73\x80\x39")
             self.assertEqual(c_bytes[0x00EA1C - 3 : 0x00EA1C], b"\x9a\x80\x17")
