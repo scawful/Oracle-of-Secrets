@@ -325,6 +325,12 @@ endif
   BRL .replay
 
   .upload_mounted
+  ; Defer 1KB+ mounted upload by 1 frame whenever CGRAM refresh ($15 != 0) runs
+  ; this VBlank (e.g. cold-mount alongside $16 HUD upload), leaving
+  ; Horse_UploadedFrame untouched so the very next NMI uploads immediately.
+  LDA.b $15 : BEQ +
+    BRL .replay_skip_anim
+  +
   ; Clamp frame -> $06 (16-bit, hi=0) and compute $04 = frame * 12 (word table offset).
   LDA.w Horse_Frame&$FFFF : CMP.b #!Horse_FrameCount : BCC + : LDA.b #6 : +
   REP #$20 : AND.w #$00FF : STA.b $06

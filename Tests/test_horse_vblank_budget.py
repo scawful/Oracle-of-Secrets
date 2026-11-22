@@ -611,6 +611,37 @@ class TestHorseVBlankBudget(unittest.TestCase):
         finally:
             fx.close()
 
+    def test_mounted_upload_defers_when_cgram15_nonzero_and_uploads_next_frame(self):
+        """Cold mount with $15 != 0 defers mounted DMA 1 frame, keeps UploadedFrame=$FF, uploads when $15=0."""
+        fx = self.make_fx()
+        try:
+            fx.word(HORSE_MARKER, 0x4852)
+            fx.put(HORSE_NPC_UPLOADED, 0xFF)
+            fx.put(HORSE_UPLOADED_FRAME, 0xFF)
+            fx.put(HORSE_FRAME, 0)
+            fx.put(HORSE_PAL_LOADED, 0x81)
+            fx.put(HORSE_DISMOUNT_CD, 0x00)
+            fx.put(0x10, 0x09)
+            fx.put(0x11, 0x00)
+            fx.put(0x15, 0x01)  # Pending CGRAM palette refresh (cold mount)
+            fx.word(0x0ADC, 0x9000)
+            fx.word(0x0134, 0x3800)
+
+            fx.run_jsl("Horse_NmiUpload", mf=True, xf=False)
+            self.assertEqual(fx.dma_writes, [], "Must defer 1KB mounted + anim DMA when $15 != 0")
+            self.assertEqual(fx.get(HORSE_UPLOADED_FRAME), 0xFF, "Must leave UploadedFrame=$FF for next NMI")
+            self.assertEqual(len(fx.deku_wings_calls), 1)
+
+            # Next NMI: $15 cleared -> immediately uploads full 1024B mounted frame and commits frame 0
+            fx.put(0x15, 0x00)
+            fx.put(HORSE_PAL_LOADED, 0x81)
+            fx.run_jsl("Horse_NmiUpload", mf=True, xf=False)
+            self.assertEqual(sum(sz for *_, sz in fx.dma_writes), 1024)
+            self.assertEqual(fx.get(HORSE_UPLOADED_FRAME), 0)
+            self.assertEqual(len(fx.deku_wings_calls), 2)
+        finally:
+            fx.close()
+
     def test_dismount_restore_item_and_npc_cells_bit_exact_and_skip_anim(self):
         """Dismount item restore (384B) & Ranch NPC restore (1024B) are bit-exact and skip 1KB animated tiles."""
         fx = self.make_fx()
