@@ -1,10 +1,14 @@
 ; =============================================================================
 ; Shrine of Power Animated Molten Lava Remap ($73-$76, $83-$86 ONLY)
 ; =============================================================================
-; Owns fixed slot $5DA000-$5DAFFF inside Bank $5D (dedicated Dungeon BG sheets
-; bank, 23 KiB empty between bg_sheet_overrides.asm $5D8000-$5D9FFF and OOSG
-; window tables $5DFC00-$5DFD7F). Consumes 0 bytes in Bank $2B, $2C, $62, $63,
-; and leaves Yaze PageTile16 spill banks ($4E-$55) completely untouched.
+; Owns fixed slot $699000-$699FFF inside Bank $69 (strictly between
+; MidframeGuards $698000-$698208 and legacy ColorSub $69C000+; 100% empty on
+; master, beta2-integrated, beta2-converged, and beta2-unified). Consumes 0 B
+; in Bank $23, $2B, $2C, $2D, $5A/$5B (AbyssGbc), $5D (Yaze gfx relocation
+; $5DA000-$5DBFFF / $5DE000-$5DFBFF), $62, $63, and $4E-$55 (PageTile16 spill).
+;
+; Hardware constraint (SNES LoROM Bank $69): uses 24-bit `.l` addressing only
+; (zero LowRAM/DBR short accesses), so DBR is untouched.
 ;
 ; Background:
 ;   Shrine of Power entrances (0x03->$76, 0x05->$86, 0x09->$84, 0x0B->$83) use
@@ -21,7 +25,7 @@
 !SHRINE_POWER_LAVA_ANIM = 1
 
 pushpc
-org $5DA000
+org $699000 ; @manifest-org-bank=$69
 
 ; Entry from GfxSheet_GetPtr_BgCA (Core/gfx_sheet_table.asm):
 ;   M=8, X=16, X = 16-bit global BG sheet ID ($0000..$00FF), $C8-$CA = 24-bit pointer.
@@ -51,5 +55,5 @@ ShrinePower_RemapLavaAnim:
 ShrinePower_LavaAnimSheet:
   incbin "Data/graphics/editable/mc_kits/shrine_power_earth_boulders/shrine_power_lava_anim.lz2"
 
-assert pc() <= $5DB000, "Shrine of Power lava animation exceeded $5DA000-$5DAFFF slot"
+assert pc() <= $69A000, "Shrine of Power lava animation exceeded $699000-$699FFF slot"
 pullpc

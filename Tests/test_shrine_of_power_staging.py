@@ -40,14 +40,14 @@ def test_strict_8_room_scope_and_zero_overlap():
     assert lw_caves.isdisjoint(kit.D6_FORBIDDEN)
 
     # Preview packing slices must strictly avoid lyra_native_loaders ($4E-$55),
-    # shrine_power_lava ($5DA000-$5DAFFF), Bank $62, Bank $63, and $70-$7D.
+    # Bank $5D (Yaze gfx relocation), shrine_power_lava ($699000-$699FFF), Bank $62, Bank $63, and $70-$7D.
     preview_banks = {bank for bank, _, _ in kit.PREVIEW_PACK_SLICES}
-    forbidden_banks = {0x62, 0x63} | set(range(0x4E, 0x56)) | set(range(0x70, 0x7E))
+    forbidden_banks = {0x5D, 0x62, 0x63} | set(range(0x4E, 0x56)) | set(range(0x70, 0x7E))
     assert preview_banks.isdisjoint(forbidden_banks)
     for bank, start_pc, end_pc in kit.PREVIEW_PACK_SLICES:
         assert start_pc < end_pc
-        if bank == 0x5D:
-            assert start_pc >= 0x2EB000 and end_pc <= 0x2EFC00
+        if bank == 0x69:
+            assert start_pc >= 0x34A000 and end_pc <= 0x34C000
 
 
 def test_staging_safety_guards_reject_live_and_repo_targets(tmp_path: Path):
