@@ -94,6 +94,26 @@
     },
     {
       "global_sheet": "0xE8",
+      "source": "korok_cove/gE8.txt",
+      "decoded_sha256": "2834a72b8d09d1b2542f967c0d12c7b9211bacf49e8d83354dd7fb6c24800640",
+      "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
+      "why": "Korok Cove KC-1 Slot 5 HIGH ($81/$82/$89/$8A): literal Capcom Minish Cap Golden Acorn Shrine, Horizontal Log Bridge, Timber Pier, and forest ground tiles.",
+      "worlds": [
+        2
+      ]
+    },
+    {
+      "global_sheet": "0xE9",
+      "source": "korok_cove/gE9.txt",
+      "decoded_sha256": "0b4ed2f437eb82506d75cf5d14b0c0ee689c165a6894adecd1457d001b33359f",
+      "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
+      "why": "Korok Cove KC-1 Slot 3 HIGH ($81/$82/$89/$8A): preserves all 6 live $3D locals ($14/$16/$26/$2B/$36/$3B); packs Hollow Stump, Lily/Lotus pads, Deepwood Ivy Stone, Lantern, and Clover Canopy.",
+      "worlds": [
+        2
+      ]
+    },
+    {
+      "global_sheet": "0xE8",
       "source": "sky_tower/mcA-sheet-15.txt",
       "decoded_sha256": "7925c3249c7c442654e22d9d9e8d26eef4d3f86231724c98147bb3986e7c4954",
       "why": "Selected Minish Cap A Sky Tower normal background sheet; clone of legacy 15; normal graphics group binding follows separately.",

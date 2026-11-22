@@ -41,8 +41,10 @@ Sprite_Collectible_Long:
 {
   PHB : PHK : PLB
 
-  ; The sword is taken: the scene actions (4+) draw nothing.
-  LDA.w SprAction, X : CMP.b #$04 : BCS .skip_draw
+  ; The sword is taken: the scene actions (4..8) draw nothing.
+  LDA.w SprAction, X : CMP.b #$04 : BCC .do_draw
+  CMP.b #$09 : BCC .skip_draw
+  .do_draw
   LDA.b $8A : CMP.b #$58 : BNE .not_intro_sword
     JSR Sprite_SwordShield_Draw
     BRA +
@@ -51,6 +53,10 @@ Sprite_Collectible_Long:
     JSR Sprite_RockSirloin_Draw
     BRA +
   .not_lupo_mountain
+  JSR Collectible_IsGustJarArea : BCC .not_gust_jar_area
+    JSR Sprite_GustJarPickup_Draw
+    BRA +
+  .not_gust_jar_area
   JSR Sprite_Pineapple_Draw
   +
   BCS .skip_shadow
@@ -81,9 +87,31 @@ Sprite_Collectible_Prep:
   JSR Collectible_IsRockMeatArea : BCC .not_lupo_mountain
     LDA.b #$03 : STA.w SprAction, X
   .not_lupo_mountain
+  JSR Collectible_IsGustJarArea : BCC .not_gust_jar_area
+    LDA.l SwitchHookOwned : BEQ +
+      STZ.w SprState, X
+    +
+    LDA.b #$09 : STA.w SprAction, X
+  .not_gust_jar_area
 
   PLB
   RTL
+}
+
+; Returns C=1 when the current overworld area ($8A) swaps Collectible ($52)
+; for the early Lyra Sea Gust Jar pickup (SW $A4 Twin Sandbars).
+; Expects 8-bit A; preserves X/Y.
+Collectible_IsGustJarArea:
+{
+  LDA.b $1B : BNE .no
+  LDA.b $8A
+  CMP.b #$A4 : BEQ .yes
+.no
+  CLC
+  RTS
+.yes
+  SEC
+  RTS
 }
 
 ; Returns C=1 when the current overworld area ($8A) swaps Pineapple ($52) for
@@ -120,6 +148,7 @@ Sprite_Collectible_Main:
   dw SwordWarp_Hold       ; 6
   dw SwordWarp_Flash      ; 7
   dw SwordWarp_Go         ; 8
+  dw GustJarPickup        ; 9
 
   Pineapple:
   {
@@ -285,6 +314,19 @@ Sprite_Collectible_Main:
         STZ.w SprState, X
     +
     .do_you_even_lift_bro
+    RTS
+  }
+
+  ; 9: Early Gust Jar pickup on Lyra Sea SW $A4 Twin Sandbars.
+  ; Grants GustJarOwned ($7EF3AE = 1) via SwitchHookReceipt_Id ($4D, msg $021A).
+  GustJarPickup:
+  {
+    JSL Sprite_Move
+    JSL Sprite_CheckDamageToPlayer : BCC +
+      LDY.b #SwitchHookReceipt_Id : STZ $02E9
+      JSL Link_ReceiveItem
+      STZ.w SprState, X
+    +
     RTS
   }
 
@@ -532,6 +574,76 @@ Sprite_RockSirloin_Draw:
   db $86
   .properties
   db $37
+  .sizes
+  db $02
+}
+
+; Draws the early Gust Jar pickup on SW $A4 using always-resident common OBJ
+; Sheet 0x73 tile $0E (16x16 upright lidded jar) with Priority 3, Universal
+; OAM Palette 1 (emerald/gold/cream, table 0 = $32). Zero spriteset dependency.
+Sprite_GustJarPickup_Draw:
+{
+  JSL Sprite_PrepOamCoord : BCC .draw_on_screen
+    SEC
+    RTS
+  .draw_on_screen
+  JSL Sprite_OAM_AllocateDeferToPlayer
+
+  LDA.w SprFrame, X : TAY
+  LDA .start_index, Y : STA $06
+
+  PHX
+  LDX .nbr_of_tiles, Y
+  LDY.b #$00
+  .nextTile
+
+  PHX
+  TXA : CLC : ADC $06
+  PHA
+  ASL A : TAX
+
+  REP #$20
+  LDA $00 : CLC : ADC .x_offsets, X : STA ($90), Y
+  AND.w #$0100 : STA $0E
+  INY
+  LDA $02 : CLC : ADC .y_offsets, X : STA ($90), Y
+  CLC : ADC #$0010 : CMP.w #$0100
+  SEP #$20
+  BCC .on_screen_y
+
+  LDA.b #$F0 : STA ($90), Y
+  STA $0E
+  .on_screen_y
+
+  PLX
+  INY
+  LDA .chr, X : STA ($90), Y
+  INY
+  LDA .properties, X : STA ($90), Y
+
+  PHY
+  TYA : LSR #2 : TAY
+  LDA .sizes, X : ORA $0F : STA ($92), Y
+  PLY : INY
+
+  PLX : DEX : BPL .nextTile
+  PLX
+
+  CLC
+  RTS
+
+  .start_index
+  db $00
+  .nbr_of_tiles
+  db 0
+  .x_offsets
+  dw 0
+  .y_offsets
+  dw 0
+  .chr
+  db $0E
+  .properties
+  db $32
   .sizes
   db $02
 }
