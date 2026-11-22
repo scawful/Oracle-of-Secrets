@@ -1,0 +1,568 @@
+{
+  "version": 1,
+  "room": 176,
+  "rom_sha256": "9304017d631bc9d15815118041cc963c1c01cac16d905119989eab01b06944d2",
+  "edits": [
+    {
+      "op": "remove",
+      "index": 22,
+      "before": {
+        "id": 195,
+        "x": 42,
+        "y": 11,
+        "size": 12,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 25,
+      "before": {
+        "id": 195,
+        "x": 38,
+        "y": 16,
+        "size": 12,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 28,
+      "before": {
+        "id": 195,
+        "x": 42,
+        "y": 21,
+        "size": 12,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 29,
+      "before": {
+        "id": 39,
+        "x": 42,
+        "y": 11,
+        "size": 9,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 30,
+      "before": {
+        "id": 39,
+        "x": 44,
+        "y": 16,
+        "size": 3,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 31,
+      "before": {
+        "id": 39,
+        "x": 44,
+        "y": 21,
+        "size": 3,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 32,
+      "before": {
+        "id": 40,
+        "x": 44,
+        "y": 13,
+        "size": 3,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 33,
+      "before": {
+        "id": 40,
+        "x": 44,
+        "y": 18,
+        "size": 3,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 34,
+      "before": {
+        "id": 40,
+        "x": 42,
+        "y": 23,
+        "size": 9,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 93,
+      "before": {
+        "id": 42,
+        "x": 43,
+        "y": 16,
+        "size": 5,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 94,
+      "before": {
+        "id": 42,
+        "x": 43,
+        "y": 21,
+        "size": 5,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 99,
+      "before": {
+        "id": 41,
+        "x": 43,
+        "y": 13,
+        "size": 5,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 100,
+      "before": {
+        "id": 41,
+        "x": 43,
+        "y": 18,
+        "size": 5,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 35,
+      "before": {
+        "id": 106,
+        "x": 50,
+        "y": 14,
+        "size": 1,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 36,
+      "before": {
+        "id": 106,
+        "x": 50,
+        "y": 19,
+        "size": 1,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 37,
+      "before": {
+        "id": 107,
+        "x": 43,
+        "y": 14,
+        "size": 1,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 38,
+      "before": {
+        "id": 107,
+        "x": 43,
+        "y": 19,
+        "size": 1,
+        "list": 0
+      }
+    },
+    {
+      "op": "append",
+      "object": {
+        "id": 196,
+        "x": 46,
+        "y": 24,
+        "size": 2,
+        "list": 0
+      }
+    },
+    {
+      "op": "append",
+      "object": {
+        "id": 4028,
+        "x": 50,
+        "y": 14,
+        "size": 3,
+        "list": 0
+      }
+    },
+    {
+      "op": "append",
+      "object": {
+        "id": 83,
+        "x": 56,
+        "y": 15,
+        "size": 3,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 60,
+      "before": {
+        "id": 194,
+        "x": 17,
+        "y": 40,
+        "size": 3,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 61,
+      "before": {
+        "id": 195,
+        "x": 17,
+        "y": 44,
+        "size": 8,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 62,
+      "before": {
+        "id": 195,
+        "x": 6,
+        "y": 50,
+        "size": 12,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 63,
+      "before": {
+        "id": 194,
+        "x": 14,
+        "y": 53,
+        "size": 8,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 64,
+      "before": {
+        "id": 194,
+        "x": 14,
+        "y": 54,
+        "size": 8,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 65,
+      "before": {
+        "id": 39,
+        "x": 21,
+        "y": 44,
+        "size": 2,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 66,
+      "before": {
+        "id": 39,
+        "x": 6,
+        "y": 50,
+        "size": 8,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 67,
+      "before": {
+        "id": 39,
+        "x": 21,
+        "y": 53,
+        "size": 2,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 68,
+      "before": {
+        "id": 40,
+        "x": 21,
+        "y": 46,
+        "size": 2,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 69,
+      "before": {
+        "id": 40,
+        "x": 6,
+        "y": 52,
+        "size": 5,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 70,
+      "before": {
+        "id": 106,
+        "x": 14,
+        "y": 53,
+        "size": 4,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 71,
+      "before": {
+        "id": 106,
+        "x": 17,
+        "y": 40,
+        "size": 9,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 72,
+      "before": {
+        "id": 107,
+        "x": 20,
+        "y": 40,
+        "size": 3,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 73,
+      "before": {
+        "id": 107,
+        "x": 20,
+        "y": 47,
+        "size": 5,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 95,
+      "before": {
+        "id": 39,
+        "x": 17,
+        "y": 40,
+        "size": 1,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 96,
+      "before": {
+        "id": 45,
+        "x": 20,
+        "y": 44,
+        "size": 3,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 97,
+      "before": {
+        "id": 42,
+        "x": 5,
+        "y": 50,
+        "size": 10,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 98,
+      "before": {
+        "id": 45,
+        "x": 20,
+        "y": 53,
+        "size": 3,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 102,
+      "before": {
+        "id": 43,
+        "x": 20,
+        "y": 46,
+        "size": 3,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 103,
+      "before": {
+        "id": 41,
+        "x": 5,
+        "y": 52,
+        "size": 7,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 104,
+      "before": {
+        "id": 40,
+        "x": 14,
+        "y": 57,
+        "size": 9,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 107,
+      "before": {
+        "id": 107,
+        "x": 5,
+        "y": 49,
+        "size": 0,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 108,
+      "before": {
+        "id": 107,
+        "x": 25,
+        "y": 45,
+        "size": 0,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 109,
+      "before": {
+        "id": 107,
+        "x": 25,
+        "y": 54,
+        "size": 2,
+        "list": 0
+      }
+    },
+    {
+      "op": "append",
+      "object": {
+        "id": 196,
+        "x": 16,
+        "y": 44,
+        "size": 4,
+        "list": 0
+      }
+    },
+    {
+      "op": "append",
+      "object": {
+        "id": 196,
+        "x": 16,
+        "y": 48,
+        "size": 4,
+        "list": 0
+      }
+    },
+    {
+      "op": "append",
+      "object": {
+        "id": 4029,
+        "x": 16,
+        "y": 50,
+        "size": 7,
+        "list": 0
+      }
+    },
+    {
+      "op": "append",
+      "object": {
+        "id": 83,
+        "x": 10,
+        "y": 51,
+        "size": 2,
+        "list": 0
+      }
+    },
+    {
+      "op": "append",
+      "object": {
+        "id": 4031,
+        "x": 8,
+        "y": 51,
+        "size": 15,
+        "list": 0
+      }
+    },
+    {
+      "op": "append",
+      "object": {
+        "id": 125,
+        "x": 8,
+        "y": 49,
+        "size": 0,
+        "list": 0
+      }
+    },
+    {
+      "op": "append",
+      "object": {
+        "id": 4032,
+        "x": 8,
+        "y": 47,
+        "size": 0,
+        "list": 0
+      }
+    },
+    {
+      "op": "append",
+      "object": {
+        "id": 83,
+        "x": 0,
+        "y": 47,
+        "size": 3,
+        "list": 0
+      }
+    }
+  ]
+}
