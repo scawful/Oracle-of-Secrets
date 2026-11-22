@@ -300,9 +300,10 @@
     {
       "global_sheet": "0xF9",
       "source": "power_shrine/gF9.txt",
-      "decoded_sha256": "40c3326c03dbeb4826fad4f3fa21ecd864e7e3f4c1e898c40a20c5cc7637c4c2",
-      "why": "Shrine of Power main door art (door 5, scawful DECIDED 2026-11-16): War-mask facade chars for the $B0 group slot 3 ($B0/$B1/$B8/$B9).",
+      "decoded_sha256": "2bc776f4f2af41c236a1da6d8c3642957ba9f0167d03b120e532e3732b15f5d0",
+      "why": "Mt. Crenel & Volcanic Caldera unified Slot-3 sheet ($36-$3F LW world 0 + $B0-$B9 SW world 2): Minish Cap Cave of Flames 6x5 sanctuary portal, 3x2 stone-lintel side portals, 2x2 craggy crimson-cliff mountain caves, Wolf Mask soft-ash dig spot, and preserved bridges.",
       "worlds": [
+        0,
         2
       ]
     },

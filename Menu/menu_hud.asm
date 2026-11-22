@@ -586,10 +586,46 @@ HexToDecimal:
     RTS
 }
 
+; Write dungeon floor indicator cells and set $16 only when any cell changed.
+; Entered from FloorIndicator ($0AFD0C) with M=16, X=16, DBR=$0A (caller DBR on
+; stack), X=$0000 (above ground) or $0002 (basement), Y=digit*2.
+FloorIndicator_Draw_Impl:
+{
+  CPX.w #$0000 : BNE .basement
+    LDA.w FloorIndicatorNumberHigh&$FFFF, Y : CMP.l !FloorTop   : BNE .write_above
+    LDA.w #$250F                            : CMP.l !FloorTop+2 : BNE .write_above
+    LDA.w FloorIndicatorNumberLow&$FFFF, Y  : CMP.l !FloorBot   : BNE .write_above
+    LDA.w #$251F                            : CMP.l !FloorBot+2 : BEQ .clean
+  .write_above
+    LDA.w FloorIndicatorNumberHigh&$FFFF, Y : STA.l !FloorTop
+    LDA.w #$250F                            : STA.l !FloorTop+2
+    LDA.w FloorIndicatorNumberLow&$FFFF, Y  : STA.l !FloorBot
+    LDA.w #$251F                            : STA.l !FloorBot+2
+    BRA .dirty
+  .basement
+    LDA.w #$251E                            : CMP.l !FloorTop   : BNE .write_base
+    LDA.w FloorIndicatorNumberHigh&$FFFF, Y : CMP.l !FloorTop+2 : BNE .write_base
+    LDA.w #$2520                            : CMP.l !FloorBot   : BNE .write_base
+    LDA.w FloorIndicatorNumberLow&$FFFF, Y  : CMP.l !FloorBot+2 : BEQ .clean
+  .write_base
+    LDA.w #$251E                            : STA.l !FloorTop
+    LDA.w FloorIndicatorNumberHigh&$FFFF, Y : STA.l !FloorTop+2
+    LDA.w #$2520                            : STA.l !FloorBot
+    LDA.w FloorIndicatorNumberLow&$FFFF, Y  : STA.l !FloorBot+2
+  .dirty
+    SEP #$30
+    PLB
+    INC.b $16
+    RTL
+  .clean
+    SEP #$30
+    PLB
+    RTL
+}
+
 ; Clear both dungeon floor indicator cells and trigger BG3 NMI upload ($16)
-; only when at least one cell is not already blank ($007F). Skipping redundant
-; $16 writes on steady indoor frames avoids burning 356 B of VBlank budget and
-; starving NmiArbiter AnimBG (1,024 B) indoors.
+; only if at least one cell is non-blank (avoids steady-frame $16 spam starving
+; NMI AnimBG DMA under the 3,072 B VBlank budget in dungeons).
 ; Entered from FloorIndicator (.hide_indicator, $0AFD90) so Bank $0A stays <= $0AFDA8.
 FloorIndicator_Hide_Impl:
 {
@@ -598,13 +634,14 @@ FloorIndicator_Hide_Impl:
   CMP.l !FloorTop   : BNE .clear
   CMP.l !FloorBot   : BNE .clear
   CMP.l !FloorTop+2 : BNE .clear
-  CMP.l !FloorBot+2 : BNE .clear
-    SEP #$30
-    RTL
+  CMP.l !FloorBot+2 : BEQ .already_hidden
 .clear
   STA.l !FloorTop : STA.l !FloorBot : STA.l !FloorTop+2 : STA.l !FloorBot+2
   SEP #$30
   INC.b $16
+  RTL
+.already_hidden
+  SEP #$30
   RTL
 }
 
@@ -818,10 +855,6 @@ FloorIndicator:
 
   STA   $04A0
   PHB   : PHK : PLB
-  LDA.w #$251E : STA !FloorTop
-  INC   A        : STA !FloorBot+2
-  INC   A        : STA !FloorBot
-  LDA.w #$250F : STA !FloorTop+2
   LDX.w #$0000
 
   ; check whether $A4[1] has a negative value
@@ -855,19 +888,10 @@ FloorIndicator:
   .set_floor_indicator_number
 
   ASL A : TAY
+  JML FloorIndicator_Draw_Impl
 
-  LDA FloorIndicatorNumberHigh, Y : STA !FloorTop, X
-  LDA FloorIndicatorNumberLow, Y  : STA !FloorBot, X
-
-  SEP #$30
-
-  PLB
-
-  ; send a signal indicating that bg3 needs updating
-  INC $16
-
-  RTL
-
+assert pc() <= $0AFD90, "FloorIndicator exceeded .hide_indicator entry ($0AFD90)"
+org $0AFD90
   .hide_indicator ; *$57D90 ALTERNATE ENTRY POINT
 
   JML FloorIndicator_Hide_Impl

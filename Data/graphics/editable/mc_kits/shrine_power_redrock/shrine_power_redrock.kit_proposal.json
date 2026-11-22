@@ -1,0 +1,545 @@
+{
+  "kit": "shrine_power_redrock",
+  "style": "deepwood_lava",
+  "donor": "minish_dungeon_01.png",
+  "door_style": "temple",
+  "status": "preview_staged_awaiting_scawful_approval",
+  "bank62_touched": false,
+  "bank63_touched": false,
+  "recommended_integration_route": {
+    "architecture": "WallSel + AbyssGbc_SyncStyle (0x86) + expanded_palette (copy_of 0x18) + remap_from ($02/$03/$12/$0B/$29)",
+    "global_sheets_consumed": 0,
+    "asm_unowned_staging_banks": [
+      "0x55",
+      "0x52",
+      "0x4F",
+      "0x4E"
+    ],
+    "stale_lane_a_collision_note": "apply_lane_a_goron_biome_20261121.py listed PRIVATE_ROW 0x1A & PRIVATE_PALETTE 0x22, which are already owned by d6_goron_faceted & d1_grotto_floor on 1570b197. Use sync_style 0x86 + expanded_palette + remap_from in an ASM-unowned bank (e.g. Bank $55) for zero collision and zero bleed onto Abyss volcanic rooms $004/$013-$015/$023-$024 or cave $10D."
+  },
+  "rooms": [
+    "073",
+    "074",
+    "075",
+    "076",
+    "083",
+    "084",
+    "085",
+    "086"
+  ],
+  "excluded_same_blockset_rooms": [
+    "004",
+    "013",
+    "014",
+    "015",
+    "023",
+    "024",
+    "10D"
+  ],
+  "base_blockset": "0x0D",
+  "base_palette": "0x18",
+  "sync_style": "0x86",
+  "free_pool_total": 86,
+  "allocated_wall_chars": 65,
+  "free_chars_left": 21,
+  "sheets": [
+    {
+      "slot": 0,
+      "sheet": null,
+      "remap_from": "0x02",
+      "copy_of": "0x02",
+      "source": "shrine_power_redrock.slot0.txt",
+      "decoded_sha256": "2f9cab7795189100a573e362aaf1f1e37013cef0aabf2d1fa212211e68a89009"
+    },
+    {
+      "slot": 1,
+      "sheet": null,
+      "remap_from": "0x03",
+      "copy_of": "0x03",
+      "source": "shrine_power_redrock.slot1.txt",
+      "decoded_sha256": "9989b0b5c3c31c9d45a190a2e3f47b7bd43674302b1f2fda990739a882dfd11b"
+    },
+    {
+      "slot": 2,
+      "sheet": null,
+      "remap_from": "0x12",
+      "copy_of": "0x12",
+      "source": "shrine_power_redrock.slot2.txt",
+      "decoded_sha256": "649572e1b238a5472248608d606a2112ef701d459bf509a09f1b089d7ef2c3c1"
+    },
+    {
+      "slot": 3,
+      "sheet": null,
+      "remap_from": "0x0B",
+      "copy_of": "0x0B",
+      "source": "shrine_power_redrock.slot3.txt",
+      "decoded_sha256": "85d64df84386edc4b1633f0016226e4e2d93964ead504ce6bebf84aaed3b76da"
+    },
+    {
+      "slot": 5,
+      "sheet": null,
+      "remap_from": "0x29",
+      "copy_of": "0x29",
+      "source": "shrine_power_redrock.slot5.txt",
+      "decoded_sha256": "c700d5ec97c57e5892578902c5d30a79dd884363677cdc6790a032b209ce893d"
+    }
+  ],
+  "tile_types": {
+    "040": "0x01",
+    "041": "0x01",
+    "042": "0x01",
+    "043": "0x01",
+    "044": "0x01",
+    "046": "0x01",
+    "047": "0x01",
+    "048": "0x01",
+    "049": "0x01",
+    "04A": "0x01",
+    "04B": "0x01",
+    "04C": "0x01",
+    "04D": "0x01",
+    "04E": "0x01",
+    "04F": "0x01",
+    "050": "0x01",
+    "051": "0x01",
+    "052": "0x01",
+    "053": "0x01",
+    "054": "0x01",
+    "056": "0x01",
+    "057": "0x01",
+    "058": "0x01",
+    "05B": "0x01",
+    "05C": "0x01",
+    "05D": "0x01",
+    "05E": "0x18",
+    "05F": "0x10",
+    "060": "0x00",
+    "061": "0x01",
+    "062": "0x01",
+    "063": "0x01",
+    "064": "0x01",
+    "066": "0x01",
+    "068": "0x01",
+    "069": "0x01",
+    "06D": "0x01",
+    "06E": "0x01",
+    "06F": "0x01",
+    "070": "0x01",
+    "071": "0x01",
+    "07D": "0x01",
+    "07E": "0x01",
+    "07F": "0x01",
+    "080": "0x01",
+    "081": "0x01",
+    "094": "0x01",
+    "095": "0x01",
+    "09A": "0x01",
+    "09B": "0x01",
+    "09C": "0x01",
+    "09E": "0x01",
+    "09F": "0x01",
+    "0A6": "0x01",
+    "0A7": "0x01",
+    "0AB": "0x01",
+    "0AC": "0x01",
+    "0AD": "0x01",
+    "0AE": "0x01",
+    "0AF": "0x01",
+    "0C1": "0x01",
+    "0C7": "0x28",
+    "0C8": "0x28",
+    "0CA": "0x2A",
+    "0CB": "0x2A"
+  },
+  "expanded_palette": {
+    "copy_of": "0x18",
+    "copy_offset": "0x0870",
+    "selected_option": "option_a_volcanic_crimson",
+    "splices": [
+      {
+        "first": 0,
+        "words": [
+          "$1043",
+          "$1087",
+          "$14EC",
+          "$1D72",
+          "$2617",
+          "$36BC",
+          "$579F"
+        ]
+      },
+      {
+        "first": 8,
+        "words": [
+          "$1043",
+          "$1087",
+          "$14EC",
+          "$1D72",
+          "$2617",
+          "$36BC",
+          "$579F"
+        ]
+      },
+      {
+        "first": 23,
+        "words": [
+          "$0C43",
+          "$1066",
+          "$1489",
+          "$18CC",
+          "$2110",
+          "$2D74",
+          "$3DF8"
+        ]
+      },
+      {
+        "first": 38,
+        "words": [
+          "$0C43",
+          "$1065",
+          "$1488",
+          "$18CB",
+          "$210E",
+          "$2952",
+          "$35B6"
+        ]
+      },
+      {
+        "first": 53,
+        "words": [
+          "$0C43",
+          "$0C6A",
+          "$0CB1",
+          "$1118",
+          "$199D",
+          "$263F",
+          "$42FF"
+        ]
+      },
+      {
+        "first": 75,
+        "words": [
+          "$044D",
+          "$0872",
+          "$0CB9",
+          "$0D5D",
+          "$123F",
+          "$231F",
+          "$4FBF"
+        ]
+      },
+      {
+        "first": 85,
+        "words": [
+          "$044A"
+        ]
+      },
+      {
+        "first": 87,
+        "words": [
+          "$1053"
+        ]
+      },
+      {
+        "first": 88,
+        "words": [
+          "$0C44",
+          "$0C44"
+        ]
+      }
+    ]
+  },
+  "all_palette_options": {
+    "option_a_volcanic_crimson": {
+      "title": "Option A (RECOMMENDED): Volcanic Crimson Temple",
+      "summary": "Rich CaveOfFlames crimson-red stone walls, forged bronze-gold temple doors echoing $B0 War-Mask gold, warm charred oxblood-basalt floor, seamless glowing magma (no black grid / no sky-blue checkers), royal crimson Pendant altar carpet.",
+      "splices": [
+        {
+          "first": 0,
+          "words": [
+            "$1043",
+            "$1087",
+            "$14EC",
+            "$1D72",
+            "$2617",
+            "$36BC",
+            "$579F"
+          ]
+        },
+        {
+          "first": 8,
+          "words": [
+            "$1043",
+            "$1087",
+            "$14EC",
+            "$1D72",
+            "$2617",
+            "$36BC",
+            "$579F"
+          ]
+        },
+        {
+          "first": 23,
+          "words": [
+            "$0C43",
+            "$1066",
+            "$1489",
+            "$18CC",
+            "$2110",
+            "$2D74",
+            "$3DF8"
+          ]
+        },
+        {
+          "first": 38,
+          "words": [
+            "$0C43",
+            "$1065",
+            "$1488",
+            "$18CB",
+            "$210E",
+            "$2952",
+            "$35B6"
+          ]
+        },
+        {
+          "first": 53,
+          "words": [
+            "$0C43",
+            "$0C6A",
+            "$0CB1",
+            "$1118",
+            "$199D",
+            "$263F",
+            "$42FF"
+          ]
+        },
+        {
+          "first": 75,
+          "words": [
+            "$044D",
+            "$0872",
+            "$0CB9",
+            "$0D5D",
+            "$123F",
+            "$231F",
+            "$4FBF"
+          ]
+        },
+        {
+          "first": 85,
+          "words": [
+            "$044A"
+          ]
+        },
+        {
+          "first": 87,
+          "words": [
+            "$1053"
+          ]
+        },
+        {
+          "first": 88,
+          "words": [
+            "$0C44",
+            "$0C44"
+          ]
+        }
+      ]
+    },
+    "option_b_obsidian_caldera": {
+      "title": "Option B: Deep Obsidian-Red Caldera",
+      "summary": "Darker maroon-obsidian walls, cool forged-iron temple doors, near-black volcanic ash floor for extreme molten lava contrast, deep ruby Pendant carpet.",
+      "splices": [
+        {
+          "first": 0,
+          "words": [
+            "$0C43",
+            "$18A6",
+            "$252A",
+            "$35AE",
+            "$4632",
+            "$5AD7",
+            "$739C"
+          ]
+        },
+        {
+          "first": 8,
+          "words": [
+            "$0C43",
+            "$18A6",
+            "$252A",
+            "$35AE",
+            "$4632",
+            "$5AD7",
+            "$739C"
+          ]
+        },
+        {
+          "first": 23,
+          "words": [
+            "$0C42",
+            "$1064",
+            "$1486",
+            "$18A9",
+            "$210C",
+            "$2D70",
+            "$3DD4"
+          ]
+        },
+        {
+          "first": 38,
+          "words": [
+            "$0C42",
+            "$1064",
+            "$1486",
+            "$18A9",
+            "$210C",
+            "$2D70",
+            "$3DD4"
+          ]
+        },
+        {
+          "first": 53,
+          "words": [
+            "$0C43",
+            "$0C68",
+            "$0C8D",
+            "$10D4",
+            "$1539",
+            "$21DE",
+            "$3EFF"
+          ]
+        },
+        {
+          "first": 75,
+          "words": [
+            "$042B",
+            "$0451",
+            "$0898",
+            "$0D3E",
+            "$11FF",
+            "$1EDF",
+            "$4B9F"
+          ]
+        },
+        {
+          "first": 85,
+          "words": [
+            "$0428"
+          ]
+        },
+        {
+          "first": 87,
+          "words": [
+            "$0C4F"
+          ]
+        },
+        {
+          "first": 88,
+          "words": [
+            "$0823",
+            "$0823"
+          ]
+        }
+      ]
+    },
+    "option_c_crenel_terracotta": {
+      "title": "Option C: Warm Crenel Terracotta Shrine",
+      "summary": "Brighter Mt. Crenel red-sandstone walls bridging $B0 exterior cliffs indoors, warm bronze doors, umber-sienna stone floor, burnt-gold magma.",
+      "splices": [
+        {
+          "first": 0,
+          "words": [
+            "$0C43",
+            "$10A8",
+            "$150D",
+            "$1D92",
+            "$2A37",
+            "$3ADB",
+            "$57BF"
+          ]
+        },
+        {
+          "first": 8,
+          "words": [
+            "$0C43",
+            "$10A8",
+            "$150D",
+            "$1D92",
+            "$2A37",
+            "$3ADB",
+            "$57BF"
+          ]
+        },
+        {
+          "first": 23,
+          "words": [
+            "$0C43",
+            "$1086",
+            "$14CA",
+            "$1D2E",
+            "$2592",
+            "$3216",
+            "$429A"
+          ]
+        },
+        {
+          "first": 38,
+          "words": [
+            "$0C43",
+            "$1086",
+            "$14CA",
+            "$1D2E",
+            "$2592",
+            "$3216",
+            "$429A"
+          ]
+        },
+        {
+          "first": 53,
+          "words": [
+            "$0C43",
+            "$0C8B",
+            "$10F2",
+            "$1578",
+            "$1E1C",
+            "$2EDF",
+            "$4FBF"
+          ]
+        },
+        {
+          "first": 75,
+          "words": [
+            "$044D",
+            "$0872",
+            "$0CB9",
+            "$0D5D",
+            "$123F",
+            "$231F",
+            "$4FBF"
+          ]
+        },
+        {
+          "first": 85,
+          "words": [
+            "$044A"
+          ]
+        },
+        {
+          "first": 87,
+          "words": [
+            "$1095"
+          ]
+        },
+        {
+          "first": 88,
+          "words": [
+            "$0C44",
+            "$0C44"
+          ]
+        }
+      ]
+    }
+  }
+}

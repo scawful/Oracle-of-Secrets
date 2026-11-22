@@ -336,7 +336,14 @@ org $5DFCB9 ; @hook module=Core kind=data protected_size=1
   db $AE
 org $5DFD39 ; @hook module=Core kind=data protected_size=1
   db $64
-; Global $F9 [world 2:Special] (sprite-relative $86): Shrine of Power main door art (door 5, scawful DECIDED 2026-11-16): War-mask facade chars for the $B0 group slot 3 ($B0/$B1/$B8/$B9).
+; Global $F9 [world 0:LW] (sprite-relative $86): Mt. Crenel & Volcanic Caldera unified Slot-3 sheet ($36-$3F LW world 0 + $B0-$B9 SW world 2): Minish Cap Cave of Flames 6x5 sanctuary portal, 3x2 stone-lintel side portals, 2x2 craggy crimson-cliff mountain caves, Wolf Mask soft-ash dig spot, and preserved bridges.
+org $5DFC1A ; @hook module=Core kind=data protected_size=1
+  db $C7
+org $5DFC9A ; @hook module=Core kind=data protected_size=1
+  db $B2
+org $5DFD1A ; @hook module=Core kind=data protected_size=1
+  db $A5
+; Global $F9 [world 2:Special] (sprite-relative $86): Mt. Crenel & Volcanic Caldera unified Slot-3 sheet ($36-$3F LW world 0 + $B0-$B9 SW world 2): Minish Cap Cave of Flames 6x5 sanctuary portal, 3x2 stone-lintel side portals, 2x2 craggy crimson-cliff mountain caves, Wolf Mask soft-ash dig spot, and preserved bridges.
 org $5DFC5A ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCDA ; @hook module=Core kind=data protected_size=1
@@ -347,37 +354,37 @@ org $5DFD5A ; @hook module=Core kind=data protected_size=1
 org $5DFC1B ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFC9B ; @hook module=Core kind=data protected_size=1
-  db $B7
+  db $B6
 org $5DFD1B ; @hook module=Core kind=data protected_size=1
-  db $47
+  db $CC
 ; Global $FA [world 1:DW] (sprite-relative $87): Minish Cap Punching Goron ($F2 Subtype 2) migrated off NMI 4BPP to native 3BPP Global $FA (spr $87, 14x 16x16 blocks $C0-$EA, 7/7 lossless OBJ5; NightPoe $EC/$EE blank).
 org $5DFC3B ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCBB ; @hook module=Core kind=data protected_size=1
-  db $B7
+  db $B6
 org $5DFD3B ; @hook module=Core kind=data protected_size=1
-  db $47
+  db $CC
 ; Global $FA [world 3:Dungeon] (sprite-relative $87): Minish Cap Punching Goron ($F2 Subtype 2) migrated off NMI 4BPP to native 3BPP Global $FA (spr $87, 14x 16x16 blocks $C0-$EA, 7/7 lossless OBJ5; NightPoe $EC/$EE blank).
 org $5DFC7B ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCFB ; @hook module=Core kind=data protected_size=1
-  db $B7
+  db $B6
 org $5DFD7B ; @hook module=Core kind=data protected_size=1
-  db $47
+  db $CC
 ; Global $FB [world 1:DW] (sprite-relative $88): GBC World Tingle ($22 WORLDFLAG!=0) migrated off NMI 4BPP to native 3BPP Global $FB (spr $88, 8x 16x16 blocks $C8-$CE/$E0-$E6, aux3[$03] OBJ5 + DW SP1 balloon; $C0-$C6 & $EC/$EE blank).
 org $5DFC3C ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCBC ; @hook module=Core kind=data protected_size=1
-  db $BB
+  db $BA
 org $5DFD3C ; @hook module=Core kind=data protected_size=1
-  db $27
+  db $AC
 ; Global $FB [world 3:Dungeon] (sprite-relative $88): GBC World Tingle ($22 WORLDFLAG!=0) migrated off NMI 4BPP to native 3BPP Global $FB (spr $88, 8x 16x16 blocks $C8-$CE/$E0-$E6, aux3[$03] OBJ5 + DW SP1 balloon; $C0-$C6 & $EC/$EE blank).
 org $5DFC7C ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCFC ; @hook module=Core kind=data protected_size=1
-  db $BB
+  db $BA
 org $5DFD7C ; @hook module=Core kind=data protected_size=1
-  db $27
+  db $AC
 ; Global $DF [world 3:Dungeon] (sprite-relative $6C): D4 complete private warden/protector fight; preserves Princess and Baby upload slots.
 org $5DFC60 ; @hook module=Core kind=data protected_size=1
   db $C7

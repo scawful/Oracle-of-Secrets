@@ -64,7 +64,14 @@ AbyssGbc_RemapBg:
   ;   $81: MC pale marble doors & surrounds (Slot 0 $61, Slot 2 $14, Slot 5 $27) + Anim $5D ice floor.
   ;   $82: MC frozen-timber doors, bombable planks & house pilasters (Slot 0/2/5); $5D stays vanilla.
   LDA.l $7E00A1 : BEQ + : RTL : +
-  LDA.l $7E00A0 : SEC : SBC.b #$9E : CMP.b #$40 : BCC + : RTL : +
+  LDA.l $7E00A0 : SEC : SBC.b #$9E : CMP.b #$40 : BCC +
+    if defined("SHRINE_POWER_LAVA_ANIM")
+      if !SHRINE_POWER_LAVA_ANIM == 1
+        JML ShrinePower_RemapLavaAnim
+      endif
+    endif
+    RTL
+  +
   PHX
   REP #$20 : AND.w #$00FF : TAX : SEP #$20
   LDA.l GlaciaCave_RoomStyle,X : BNE + : JMP .pop_early : +

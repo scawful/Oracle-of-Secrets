@@ -124,5 +124,6 @@ org $02811E
 ; -----------------------------------------------------------------------------------
 ; [07] $5F -> $5D: D1/$0C water used the slime sheet (main GFX $07: entrances $0C/$26/$78).
 ; [0B] $5E -> $5D: D5 Glacia ice floors ($0D1/$0C8, $1BA-$1BD) read corrupted $5E spiral tiles.
-	db $5D, $5D, $5D, $5D, $5D, $5D, $5D, $5D, $5D, $5F, $5F, $5D, $5F, $5E, $5E, $5D
+; [0D] $5E -> $5D: Shrine of Power lava ($1B6-$1B9) read corrupted $5E spiral tiles; ShrinePower_RemapLavaAnim remaps $5D -> Capcom molten lava for $73-$76,$83-$86 only.
+	db $5D, $5D, $5D, $5D, $5D, $5D, $5D, $5D, $5D, $5F, $5F, $5D, $5F, $5D, $5E, $5D
 	db $5D, $5E, $5D, $5D, $5D, $5D, $5D, $5D
