@@ -12,6 +12,7 @@
 ; profile 9 d6_goron_faceted: 36 classes, source ROM bd071cef, base bd071cef, kit d6_goron_faceted
 ; profile 10 d4_zora_dark: 24 classes, source ROM 9ec76573, base 0812365e, kit zora_dark_v10
 ; profile 11 d8_aether_sandstone: 12 classes, source ROM 7338991e, base 7338991e, kit d8_aether_sandstone
+; profile 12 castle_beam: 8 classes, source ROM d1a9ff2c, base 3ba772b6
 ; group d1 -> d1_grotto_floor: 009 00A 00B 019 01A 01B 02A 02B 031 03A 03B 04A 04B 05A 05B 06A
 ; group d1_shrine23_extra -> d1_grotto_floor: 007 017 032 033 043 053 063
 ; group glacia_estate -> glacia_frozen_timber: 0DB 0CB 0BB 0BC 0BD 0AD 0AC 0CC
@@ -32,8 +33,9 @@
 ; group d4_zora -> d4_zora_dark: 006 016 018 025 026 027 028 034 035 036 037 038 044 045 046 10B
 ; group d8_aether_spire -> d8_aether_sandstone: 090 091 092 093 094 095 096 0A0 0A6 0A7 0B0
 ; group wind_tribe_temple -> d8_aether_sandstone: 0F7
+; group hyrule_castle -> castle_beam: 001 050 051 052 060 061 062
 !WALLSEL_CLASS_COUNT = 42
-!WALLSEL_PROFILE_COUNT = 11
+!WALLSEL_PROFILE_COUNT = 12
 
 ; class index per subtype-1 object ($FF = vanilla). Indexed by obj.
 WallSel_Sub1Class:
@@ -60,13 +62,13 @@ WallSel_Sub2Class:  ; indexed by obj-$100
   db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
 ; profile per room ID ($A0), 0 = none
 WallSel_RoomProfile:
-  db $00, $00, $04, $00, $04, $04, $0A, $01, $00, $01, $01, $01, $04, $06, $00, $06
+  db $00, $0C, $04, $00, $04, $04, $0A, $01, $00, $01, $01, $01, $04, $06, $00, $06
   db $00, $00, $00, $04, $04, $04, $0A, $01, $0A, $01, $01, $01, $04, $07, $00, $00
   db $00, $00, $00, $04, $04, $0A, $0A, $0A, $0A, $00, $01, $01, $00, $05, $00, $00
   db $00, $01, $01, $01, $0A, $0A, $0A, $0A, $0A, $00, $01, $01, $00, $05, $00, $00
   db $00, $00, $00, $01, $0A, $0A, $0A, $00, $00, $00, $01, $01, $04, $04, $00, $00
-  db $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $01, $01, $04, $04, $00, $00
-  db $00, $00, $00, $01, $00, $00, $00, $00, $00, $09, $01, $04, $04, $04, $00, $00
+  db $0C, $0C, $0C, $01, $00, $00, $00, $00, $00, $00, $01, $01, $04, $04, $00, $00
+  db $0C, $0C, $0C, $01, $00, $00, $00, $00, $00, $09, $01, $04, $04, $04, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $08, $08, $08, $00, $04, $04, $04, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $08, $08, $08, $00, $04, $04, $04, $00, $00
   db $0B, $0B, $0B, $0B, $0B, $0B, $0B, $08, $08, $08, $00, $04, $04, $04, $03, $03
@@ -93,7 +95,7 @@ WallSel_AbyssOnlyRooms:
   dw $0124 : db $04
   dw $FFFF
 WallSel_ProfileBase:  ; (profile-1)*CLASS_COUNT*2
-  dw $0000, $0054, $00A8, $00FC, $0150, $01A4, $01F8, $024C, $02A0, $02F4, $0348
+  dw $0000, $0054, $00A8, $00FC, $0150, $01A4, $01F8, $024C, $02A0, $02F4, $0348, $039C
 WallSel_SlotSrc:  ; byte offset of LAST word in WallSel_Data, $FFFF = vanilla
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
@@ -141,7 +143,11 @@ WallSel_SlotSrc:  ; byte offset of LAST word in WallSel_Data, $FFFF = vanilla
   dw $FFFF, $FFFF, $FFFF, $FFFF, $188E, $18AE, $18CE, $18EE, $190E, $192E
   dw $194E, $196E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF
+  dw $FFFF, $FFFF, $1616, $1626, $1636, $1646, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $16A6, $16C6, $16E6, $1706
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF
 WallSel_SlotLen:  ; span bytes - 2
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
@@ -189,7 +195,11 @@ WallSel_SlotLen:  ; span bytes - 2
   dw $FFFF, $FFFF, $FFFF, $FFFF, $001E, $001E, $001E, $001E, $001E, $001E
   dw $001E, $001E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF
+  dw $FFFF, $FFFF, $000E, $000E, $000E, $000E, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $001E, $001E, $001E, $001E
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF
 
 ; Place WallSel_Data in Bank $63 ($63C000-$63E7FF) so $44E000-$44FFFF keeps headroom and Bank $55 stays free for Yaze PageTile16 spill.
 pushpc
@@ -620,9 +630,9 @@ pullpc
 !WALLSEL_KIT_ROW0 = $17
 !WALLSEL_KIT_COUNT = 5
 WallSel_ProfileBlockset:  ; private row per profile-1, $FF = keep the header blockset
-  db $FF, $17, $18, $FF, $FF, $FF, $FF, $19, $1A, $1B, $FF
+  db $FF, $17, $18, $FF, $FF, $FF, $FF, $19, $1A, $1B, $FF, $FF
 WallSel_ProfilePalette:  ; BG palette id*2 for $0AB6 per profile-1, $FF = keep
-  db $22, $26, $24, $FF, $FF, $FF, $FF, $1A, $FF, $FF, $FF
+  db $22, $26, $24, $FF, $FF, $FF, $FF, $1A, $FF, $FF, $FF, $FF
 WallSel_KitBase:  ; base blockset per kit (row-!WALLSEL_KIT_ROW0)
   db $0B, $0B, $04, $04, $01
 WallSel_KitHighPalette:  ; 64 bytes per kit; slot-6 tile index, 0=low/1=high
@@ -649,7 +659,7 @@ WallSel_KitHighPalette:  ; 64 bytes per kit; slot-6 tile index, 0=low/1=high
 WallSel_RenderMetadata:  ; compiled read-only view of the SAME selector tables
   db "WSR1"
   dw $0140
-  db 42, 11, $17, 5
+  db 42, 12, $17, 5
   dl WallSel_RoomProfile
   dl WallSel_Sub1Class
   dl WallSel_Sub2Class

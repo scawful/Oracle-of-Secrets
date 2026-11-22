@@ -42,13 +42,9 @@ AttractRoyal_LoadCard:
   PLA : STA.b $20
   SEP #$20
 
-  ; Keep each room's sub-blockset and palette. Only card 4 ($23=$03, room $61,
-  ; entrance $04) loads cave main group $04 and needs the castle main group $02
-  ; override; both great-hall cards ($23=$02 and $23=$04, room $51, entrance $74)
-  ; already load castle main group $02.
-  LDA.b $23 : CMP.b #$03 : BNE .main_gfx_ready
-    LDA.b #$02 : STA.w $0AA1
-  .main_gfx_ready
+  ; Keep each card's main group, sub-blockset and palette as loaded. Entrances
+  ; $74 (room $51) and $04 (room $61) both load castle main group $02 from the
+  ; ROM entrance table.
   STZ.w $0AAC
   LDA.b #$0E : STA.w $0AAD
   LDA.b #$03 : STA.w $0AAE

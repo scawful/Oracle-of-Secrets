@@ -62,6 +62,11 @@
    "name": "d8_aether_sandstone",
    "words": "d8_aether_sandstone.words.json",
    "kit": "d8_aether_sandstone"
+  },
+  {
+   "id": 12,
+   "name": "castle_beam",
+   "words": "castle_beam.words.json"
   }
  ],
  "groups": [
@@ -348,6 +353,20 @@
    "profile": "d8_aether_sandstone",
    "rooms": [
     "0F7"
+   ]
+  },
+  {
+   "name": "hyrule_castle",
+   "kind": "room_group",
+   "profile": "castle_beam",
+   "rooms": [
+    "001",
+    "050",
+    "051",
+    "052",
+    "060",
+    "061",
+    "062"
    ]
   }
  ]
