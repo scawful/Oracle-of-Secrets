@@ -84,17 +84,18 @@
   "frost.15",
   "frost.0D",
   "frost.E9",
+  "frost.EB",
   "frost.22",
   "frost.2A"
  ],
  "bank_metrics": {
-  "bank5a_stream_budget": 26526,
+  "bank5a_stream_budget": 26522,
   "bank5a_stream_bytes": 25507,
   "bank5b_stream_bytes": 28082,
   "bank5b_free_bytes": 78,
-  "bank56_stream_bytes": 16538,
-  "bank56_free_bytes": 1894,
-  "total_lz2_bytes": 70127
+  "bank56_stream_bytes": 17252,
+  "bank56_free_bytes": 1180,
+  "total_lz2_bytes": 70841
  },
  "styles": {
   "onox": {
@@ -5093,6 +5094,13 @@
      "posterized_chars": 56,
      "stream": "palace.0E"
     },
+    "EB": {
+     "slot": 4,
+     "remapped": true,
+     "donor_chars": [],
+     "posterized_chars": 54,
+     "stream": "frost.EB"
+    },
     "22": {
      "slot": 5,
      "remapped": true,
@@ -5163,7 +5171,7 @@
      "donor_chars": [],
      "posterized_chars": 0
     },
-    "EA": {
+    "ED": {
      "slot": 6,
      "remapped": false,
      "donor_chars": [],

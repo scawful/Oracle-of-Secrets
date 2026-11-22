@@ -184,7 +184,7 @@ AbyssGbc_SheetMap:
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
   db $4D, $4E, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $51, $29, $00
   db $00, $4F, $00, $00, $00, $50, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-  db $00, $00, $53, $00, $00, $00, $00, $00, $00, $00, $54, $00, $00, $00, $00, $00
+  db $00, $00, $54, $00, $00, $00, $00, $00, $00, $00, $55, $00, $00, $00, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $2C, $00, $2D, $2D
@@ -196,7 +196,7 @@ AbyssGbc_SheetMap:
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $52, $00, $00, $00, $00, $00, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $52, $00, $53, $00, $00, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
 AbyssGbc_Ptr:
   dl AbyssGbc_onox_00 : db $00
@@ -281,6 +281,7 @@ AbyssGbc_Ptr:
   dl AbyssGbc_frost_15 : db $00
   dl AbyssGbc_frost_0D : db $00
   dl AbyssGbc_frost_E9 : db $00
+  dl AbyssGbc_frost_EB : db $00
   dl AbyssGbc_frost_22 : db $00
   dl AbyssGbc_frost_2A : db $00
 AbyssGbc_PalOffset:
@@ -438,6 +439,7 @@ AbyssGbc_frost_11: incbin "Dungeons/Data/abyss_gbc/frost.11.lz2"
 AbyssGbc_frost_15: incbin "Dungeons/Data/abyss_gbc/frost.15.lz2"
 AbyssGbc_frost_0D: incbin "Dungeons/Data/abyss_gbc/frost.0D.lz2"
 AbyssGbc_frost_E9: incbin "Dungeons/Data/abyss_gbc/frost.E9.lz2"
+AbyssGbc_frost_EB: incbin "Dungeons/Data/abyss_gbc/frost.EB.lz2"
 AbyssGbc_frost_22: incbin "Dungeons/Data/abyss_gbc/frost.22.lz2"
 AbyssGbc_frost_2A: incbin "Dungeons/Data/abyss_gbc/frost.2A.lz2"
 assert pc() <= $570000, "Abyss GBC bank $56 upper-tail overrun"

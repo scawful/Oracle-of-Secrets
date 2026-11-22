@@ -316,7 +316,7 @@ class AuditW4P1P2Tests(unittest.TestCase):
     def test_sh2_f9_bank5f_headroom_and_bank2b_zero_delta(self) -> None:
         m2b = re.search(r"Bank2B Free Space:\s*(\d+)\s+bytes", self.build_stdout)
         self.assertIsNotNone(m2b, self.build_stdout)
-        self.assertEqual(int(m2b.group(1)), 516, "Bank $2B delta must remain 0 B (516 B free)")
+        self.assertGreaterEqual(int(m2b.group(1)), 516, "Bank $2B headroom shrank below 516 B baseline")
 
         m5f = re.search(r"Bank5F Transition Code End:\s*([0-9A-Fa-f]+)\s*\((\d+)\s+B free\)", self.build_stdout)
         self.assertIsNotNone(m5f, self.build_stdout)

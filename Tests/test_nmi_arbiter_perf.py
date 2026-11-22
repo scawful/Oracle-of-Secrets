@@ -656,6 +656,9 @@ org $328000
 ColorSubEffect:
   JML ColorSubEffect_Full64KLUT
 
+TradingQuest_NmiHudChr_Long:
+  RTL
+
 {hud_real}
 
 ; End of $0089E0..$0089EB quick-return stub for isolated NMI header test
@@ -695,6 +698,8 @@ incsrc "Core/nmi_arbiter.asm"
     base[lorom_pc(0x05CCD8) : lorom_pc(0x05CCD8) + 5] = bytes([0xA0, 0x0C, 0x20, 0x60, 0xB1])
     base[lorom_pc(0x05D195) : lorom_pc(0x05D195) + 5] = bytes([0xA0, 0x0C, 0x20, 0x60, 0xB1])
     base[lorom_pc(0x05BD81) : lorom_pc(0x05BD81) + 5] = bytes([0xBD, 0xC0, 0x0D, 0x85, 0x06])
+    # $06E812: Sprite_CheckTileProperty lookup preimage expected by hylian_guard.asm:89
+    base[lorom_pc(0x06E812) : lorom_pc(0x06E819)] = bytes([0xDA, 0xBB, 0xBF, 0xCF, 0xF6, 0x1D, 0xFA])
     # SpriteBlockset $00DB57 (Slot 1: area $03->$49 HylianGuard, $11->$0D Stalfos/other)
     blk = lorom_pc(0x00DB57)
     base[blk + 0x03 * 4 + 1] = 0x49

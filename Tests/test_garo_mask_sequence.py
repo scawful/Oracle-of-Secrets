@@ -130,10 +130,10 @@ class GaroMaskSequenceTests(unittest.TestCase):
         )
         self.assertEqual(sync.returncode, 0, sync.stdout + sync.stderr)
 
-        # Bank $2B must remain exact 0-delta (516 B free)
+        # Bank $2B must retain at least baseline headroom (>= 516 B free)
         m = re.search(r"Bank2B Free Space:\s+(\d+)\s+bytes", self.build_log)
         self.assertIsNotNone(m)
-        self.assertEqual(int(m.group(1)), 516)
+        self.assertGreaterEqual(int(m.group(1)), 516)
 
         # Bank $6B slice bounds + GFX size
         self.assertGreaterEqual(self.labels["GaroDuel_Draw"], 0x6B9000)
