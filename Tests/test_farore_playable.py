@@ -58,8 +58,8 @@ class TestFarorePlayable(unittest.TestCase):
         self.assertIn("LDA.b #$61 : STA.b $BC", routines)
         self.assertIn("JSL UpdateFarorePalette", routines)
         gbc_form = (ROOT / "Masks/gbc_form.asm").read_text()
-        self.assertIn("CMP.b #$0A : BEQ .refresh", gbc_form)
-        self.assertIn("CMP.b #$0A : BEQ .return", gbc_form)
+        self.assertIn("CMP.b #$06 : BNE .refresh", gbc_form)
+        self.assertIn("CMP.b #$06 : BNE .return", gbc_form)
 
     def test_farore_no_shield_and_meadow_blade_sword(self) -> None:
         routines = (ROOT / "Masks/mask_routines.asm").read_text()
