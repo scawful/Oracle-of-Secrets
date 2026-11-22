@@ -43,6 +43,7 @@ import scene_intent_common as sic  # noqa: E402
 import sheet_table  # noqa: E402
 
 TARGET_MAPS: tuple[int, ...] = (0xA6, 0xA7, 0xAE, 0xAF)
+ATLAS_MIN_GAP = 64  # smallest blank gap in a Map32 stream bank worth using
 Z3ED_BIN = Path("/Users/scawful/.local/bin/z3ed")
 
 # Entrance 0x0C (rows 16/122) & Exit 6 (Room $53) table PC offsets
@@ -459,15 +460,25 @@ def _write_grid_and_entrances(buf: bytearray, after_grid: list[list[int]], befor
             slots[-1][2] = e
         else:
             slots.append([bank, s, e])
+    # Banks $4A/$4B are whole-bank Map32 stream storage (directory entries 212/213).
+    # Every blank gap that no live stream covers is free, not only the gap after the
+    # last stream: later landings append at the bank end and leave the tail empty.
+    live_bytes: set[int] = set()
+    for stream_pc in owners:
+        live_bytes.update(range(stream_pc, stream_pc + _lz2_stream_len(buf, stream_pc)))
     for snes_bank, pc_start, pc_end in ((0xCA, 0x250000, 0x258000), (0xCB, 0x258000, 0x260000)):
-        last_used = pc_start - 1
-        for p in range(pc_end - 1, pc_start - 1, -1):
-            if buf[p] not in (0x00, 0xFF):
-                last_used = p
-                break
-        cur = (last_used + 16) & ~15
-        if cur < pc_end:
-            slots.append([snes_bank, cur, pc_end])
+        p = pc_start
+        while p < pc_end:
+            if p in live_bytes or buf[p] not in (0x00, 0xFF):
+                p += 1
+                continue
+            gap_start = p
+            while p < pc_end and p not in live_bytes and buf[p] in (0x00, 0xFF):
+                p += 1
+            # Same margin as before: start 16-aligned past the preceding data.
+            cur = (gap_start + 15) & ~15 if gap_start > pc_start else gap_start
+            if p - cur >= ATLAS_MIN_GAP:
+                slots.append([snes_bank, cur, p])
 
     alloc_bytes = 0
     written_spans: list[tuple[int, int]] = []
