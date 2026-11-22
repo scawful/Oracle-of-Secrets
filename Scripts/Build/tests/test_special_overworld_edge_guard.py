@@ -34,8 +34,8 @@ EXPECTED_PERMISSIONS: dict[int, int] = {
     # Row 0 ($80-$87)
     0x80: 0x00,
     0x81: BIT_RIGHT | BIT_DOWN,
-    0x82: BIT_RIGHT | BIT_LEFT | BIT_DOWN,
-    0x83: BIT_LEFT | BIT_DOWN,
+    0x82: BIT_LEFT | BIT_DOWN,
+    0x83: BIT_DOWN,
     0x84: BIT_RIGHT,
     0x85: BIT_LEFT | BIT_RIGHT | BIT_DOWN,
     0x86: BIT_LEFT | BIT_DOWN,
@@ -51,8 +51,8 @@ EXPECTED_PERMISSIONS: dict[int, int] = {
     0x8F: BIT_LEFT | BIT_UP,
     # Row 2 ($90-$97)
     0x90: BIT_DOWN,
-    0x91: BIT_DOWN,
-    0x92: BIT_UP,
+    0x91: BIT_RIGHT | BIT_DOWN,
+    0x92: BIT_LEFT | BIT_UP,
     0x93: 0x00,
     0x94: 0x00,
     0x95: 0x00,
@@ -525,12 +525,12 @@ class SpecialOverworldEdgeGuardTests(unittest.TestCase):
     def test_bidirectional_kalyxo_and_garrison_links(self) -> None:
         links = [
             # Korok Cove <-> Garrison Tall & North Reef ($92)
-            (0x82, DIR_RIGHT, 0x83, DIR_LEFT),
             (0x8A, DIR_RIGHT, 0x8B, DIR_LEFT),
             (0x8A, DIR_DOWN, 0x92, DIR_UP),
             (0x83, DIR_DOWN, 0x8B, DIR_UP),
-            # Sea Zora <-> Zora Quay <-> Zora Coast <-> Lyra Sea
+            # Sea Zora <-> Wide Shrine of Wisdom ($91+$92) <-> Zora Quay <-> Zora Coast <-> Lyra Sea
             (0x90, DIR_DOWN, 0x98, DIR_UP),
+            (0x91, DIR_RIGHT, 0x92, DIR_LEFT),
             (0x91, DIR_DOWN, 0x99, DIR_UP),
             (0x98, DIR_RIGHT, 0x99, DIR_LEFT),
             (0x98, DIR_DOWN, 0xA0, DIR_UP),
@@ -544,7 +544,11 @@ class SpecialOverworldEdgeGuardTests(unittest.TestCase):
             (0xA9, DIR_DOWN, 0xB1, DIR_UP),
             (0xB1, DIR_RIGHT, 0xB2, DIR_LEFT),
             (0xB9, DIR_RIGHT, 0xBA, DIR_LEFT),
-            # Sky Chain <-> D8 Tower
+            # Sky Archipelago ($84-$87, $8C-$8F)
+            (0x84, DIR_RIGHT, 0x85, DIR_LEFT),
+            (0x85, DIR_RIGHT, 0x86, DIR_LEFT),
+            (0x85, DIR_DOWN, 0x8D, DIR_UP),
+            (0x86, DIR_DOWN, 0x8E, DIR_UP),
             (0x8C, DIR_RIGHT, 0x8D, DIR_LEFT),
             (0x8D, DIR_RIGHT, 0x8E, DIR_LEFT),
             (0x8E, DIR_RIGHT, 0x8F, DIR_LEFT),
@@ -562,9 +566,10 @@ class SpecialOverworldEdgeGuardTests(unittest.TestCase):
         res_south, _ = self._call(area8a=0x81, phys_map=0x8A, direction=DIR_DOWN)
         self.assertEqual(res_east["p"] & 1, 0)
         self.assertEqual(res_south["p"] & 1, 0)
-        # Standing on $92 (North Reef): North to $8A allowed, West/South/East blocked
+        # Standing on $92 (Wide Wisdom E / North Reef): North to $8A and West to $91 allowed; South/East blocked
         self.assertEqual(self._call(area8a=0x92, phys_map=0x92, direction=DIR_UP)[0]["p"] & 1, 0)
-        for d in (DIR_RIGHT, DIR_LEFT, DIR_DOWN):
+        self.assertEqual(self._call(area8a=0x92, phys_map=0x92, direction=DIR_LEFT)[0]["p"] & 1, 0)
+        for d in (DIR_RIGHT, DIR_DOWN):
             self.assertEqual(self._call(area8a=0x92, phys_map=0x92, direction=d)[0]["p"] & 1, 1)
 
         # Standing on $8B (parent=$83): East into $8C blocked, South into $93 overlay blocked

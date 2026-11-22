@@ -111,5 +111,30 @@
         "base_sha256": "b7dcc11df25c831c76e130898993aa6d60527d9d0359009c85b75830bf4370e0"
       }
     ]
+  },
+  "slingshot_tiles": {
+    "source": "items/slingshot.2bpp",
+    "tiles": [
+      {
+        "name": "slingshot_tl",
+        "tile": "0x125",
+        "base_sha256": "309b9337e568dc22a8e267faf4cf82c11b61a37a786530ab08020d52862eb4ff"
+      },
+      {
+        "name": "slingshot_tr",
+        "tile": "0x126",
+        "base_sha256": "aee097cda637ea5cd71ed62eedf82721ea7ccb5eb9aadc650ba5f323636ea19b"
+      },
+      {
+        "name": "slingshot_bl",
+        "tile": "0x127",
+        "base_sha256": "4276ae361347773d5d57d281e8e3090505a36a557d5676aceb3398472b09936e"
+      },
+      {
+        "name": "slingshot_br",
+        "tile": "0x128",
+        "base_sha256": "570524ed7a7cccc5dc0e508b0f6c933900a94cf6b258c40a8a24b01dfa8bae3a"
+      }
+    ]
   }
 }

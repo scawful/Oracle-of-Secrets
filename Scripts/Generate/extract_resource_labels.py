@@ -207,6 +207,7 @@ def extract_item_labels(root: Path) -> dict:
 ITEM_RECEIPT_LABELS = {
     "0x4C": "Bombchu",
     "0x4D": "Switch Hook",
+    "0x4E": "Slingshot",
 }
 
 

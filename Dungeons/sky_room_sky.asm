@@ -171,7 +171,7 @@ SkyRoom_LoadRoom:
   ; $A6, $96 and the B1 rooms ($8C $9B $9C $9D) stay enclosed and are not listed.
   LDA.b $A0
   JSR SkyRoom_Classify
-  CMP.w #$0000 : BNE + : BRL .done : +
+  BNE + : BRL .done : +
   JSR SkyRoom_ArmLayer
   CMP.w #$0001 : BEQ + : BRL .done : +
 
@@ -278,7 +278,7 @@ SkyRoom_ArmLayer:
 {
   SEP #$30
   PHA
-  DEC : BNE .layer_kept
+  CMP.b #$01 : BNE .layer_kept
   LDA.b #$06 : STA.l $7E0414
   .layer_kept
   LDA.l $7E0414 : TAX
@@ -333,7 +333,7 @@ SkyRoom_Subscreen:
   db $00, $01, $01, $FF, $01, $01, $01, $01
 
 SkyRoom_List:
-  dw $0093, $0094, $0095, $00A0, $00B0, $00A7, $00A6, $0096
+  dw $0093, $0094, $0095, $00A0, $00B0, $00A7, $00A6, $0096, $00F7
 SkyRoom_List_end:
 
 SkyRoom_Enclosed:

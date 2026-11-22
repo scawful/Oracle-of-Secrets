@@ -11,6 +11,9 @@
 !DreamMsg_PowerWake       = $020B
 ; Wisdom fall (!ENABLE_DREAM_WISDOM_FALL): D1.05, Maple after shots 3-5.
 !DreamMsg_WisdomWake      = $020E
+; Song of Time quest grant placeholder until scawful approves dedicated text
+; (see song_dialogue_alignment_proposals.md #9).
+!MapleMsg_TeachSongOfTime = $01B5
 
 MapleHandler:
 {
@@ -30,6 +33,7 @@ MapleHandler:
   dw Maple_HandleDreams
     dw Maple_DreamNarrationDone ; 08
     dw Maple_WakeLink           ; 09
+    dw Maple_FinishSongOfTime   ; 0A
 
 
   Maple_Idle:
@@ -45,9 +49,19 @@ MapleHandler:
         %GotoAction(9)
         RTS
       .no_wake_line
-    %ShowSolicitedMessage($01B3) : BCC +
+if defined("OCARINA_SONGS_ENGINE_INCLUDED")
+    ; Song of Time (Song 4): once Link owns the Ocarina ($7EF34C >= 1) and
+    ; has completed at least 1 Pendant Dream (Dreams != 0), talking to Maple
+    ; teaches Song of Time cleanly without blocking future Pendant Dreams.
+    JSL Maple_CanTeachSongOfTime_Long : BCC .normal_talk
+      %ShowSolicitedMessage(!MapleMsg_TeachSongOfTime) : BCC .rod_upgrade
+        LDA.b #$0A : STA.w SprAction, X
+        RTS
+    .normal_talk
+endif
+    %ShowSolicitedMessage($01B3) : BCC .rod_upgrade
       INC.w SprAction, X
-    +
+    .rod_upgrade
     ; Fishing Rod (1) -> Portal Rod (2), once. It used to queue SFX $1B on
     ; every idle frame while Link had either rod.
     LDA.l $7EF351 : CMP.b #$01 : BNE +
@@ -186,6 +200,17 @@ MapleHandler:
       db !DreamMsg_PowerWake&$FF, $00
       .hi
       db !DreamMsg_WisdomWake>>8, !DreamMsg_PowerWake>>8, $00
+    }
+
+    ; 0A - Runs on the first active frame after !MapleMsg_TeachSongOfTime closes.
+    ; Grants Song of Time (Song 4) via SongBits and plays centered SFX3.$27.
+    Maple_FinishSongOfTime:
+    {
+if defined("OCARINA_SONGS_ENGINE_INCLUDED")
+      JSL Maple_FinishSongOfTime_Long
+endif
+      STZ.w SprAction, X
+      RTS
     }
 }
 

@@ -835,7 +835,21 @@ GaroMaskOwned     = $7EF3AF
 BombchuAmmo       = $7EF3B0   ; 0..20; independent of Bombs ($7EF343)
 !BOMBCHU_AMMO_MAX  = 20
 ; AC..B0 contain the published Items ownership/ammo fields above.
-; B1 remains excluded for pending SongBits; preserve checkpoint fences.
+; Per-song Ocarina bitfield ($7EF3B1, reserved slot between BombchuAmmo and
+; SkySoaringLearned; preserves checkpoint fences). Covered by vanilla five-page
+; SaveGameFile copy/checksum and cleared on new-file init ($0CC321).
+; Bit 7 (!SongBit_Active) marks SongBits authoritative; when 0, legacy saves
+; fall back to Flute ($7EF34C) + SideQuestProg2 (!SideQuest2_EponaSong) until
+; the first song grant migrates them cleanly without losing progress.
+!SONG_BITS_DEFINED = 1
+SongBits          = $7EF3B1
+!SongBit_Healing  = $01 ; Song 1: Song of Healing
+!SongBit_Storms   = $02 ; Song 2: Song of Storms
+!SongBit_Soaring  = $04 ; Song 3: Song of Soaring
+!SongBit_Time     = $08 ; Song 4: Song of Time
+!SongBit_Secrets  = $10 ; Song 5: Song of Secrets
+!SongBit_Epona    = $20 ; Song 6: Epona's Song (mirrors !SideQuest2_EponaSong)
+!SongBit_Active   = $80 ; Bit 7 set once SongBits is authoritative
 ; Two separate unassigned ranges remain around the granted checkpoint state.
 ; The Soaring engine reads this token. An explicitly bound approved watch-log
 ; conversation grants it only after its terminator and normal window close.
@@ -897,7 +911,15 @@ ScrollsFound       = $7EF3BF
 MagicBeanSpot1     = $7EF3C0  ; OW $2D Tail Pond
 MagicBeanSpot2     = $7EF3C1  ; OW $15 Mountainside
 MagicBeanSpot3     = $7EF3C2  ; OW $33 Loom Beach
-FreeBlock_Large    = $7EF3C3  ; 1 byte [C3,C4)
+; Conn's Slingshot -> Full Bow progression bitfield ($7EF3C3, last FreeBlock_Large byte).
+; Covered by vanilla five-page save/checksum ($00897B/$00899C) and new-file clear ($0CC321).
+; Old saves with $7EF340 != 0 and $7EF3C3 == 0 lazy-migrate as Full Bow for compatibility.
+SlingshotBowFlags  = $7EF3C3
+!SLINGSHOT_BOW_FLAGS_DEFINED = 1
+!Slingshot_Owned   = $01 ; D1 Mushroom Grotto Slingshot ($4E) collected
+!FullBow_Owned     = $02 ; D3 Kalyxo Castle Full Bow & Arrow ($0B) or Silver ($3B)
+!SlingshotBow_Init = $80 ; Initialized sentinel (0 + Bow!=0 => legacy Full Bow)
+FreeBlock_Large    = $7EF3C4  ; 0 bytes [C4,C4); exhausted by SlingshotBowFlags
 ; Richard quest (Wayward Village lady + night dog), PROPOSED 2026-11-15 by the
 ; richard-quest lane: last byte of the Large remainder, so the menu-gear
 ; lane's B9-BB reservation and the B9 block start stay untouched. Vanilla

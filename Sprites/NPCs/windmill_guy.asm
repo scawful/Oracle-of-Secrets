@@ -179,17 +179,27 @@ Sprite_WindmillGuy_Main:
   JSL Sprite_PlayerCantPassThrough
   %PlayAnimation(0, 1, 12)
 
+if defined("OCARINA_SONGS_ENGINE_INCLUDED")
+  JSL WindmillGuy_QuestStep_Long
+  BEQ .done
+  CMP.b #$01 : BEQ .no_ocarina
+  CMP.b #$02 : BEQ .need_healing
+  CMP.b #$03 : BEQ .calmed_by_healing
+  BRA .already
+
+  .calmed_by_healing
+  %ShowUnconditionalMessage($1D7)
+  RTS
+else
   LDA.l $7EF34C : CMP.b #$01 : BCC .no_ocarina
                   CMP.b #$02 : BCC .need_healing
                   CMP.b #$03 : BCS .already
 
   %ShowSolicitedMessage($1D7) : BCC .done
     LDA.b #$03 : STA.l $7EF34C
-    LDA.b #$2F : STA.w $0CF8
-    JSL $0DBB67 ; Link_CalculateSFXPan
-    ORA.w $0CF8
-    STA $012E ; SFX2.$2F Song of Storms learned sound
+    LDA.b #$2F : STA.w $012E ; SFX2.$2F Song of Storms learned sound (centered)
     RTS
+endif
 
   .no_ocarina
   %ShowSolicitedMessage($1D5)

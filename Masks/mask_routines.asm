@@ -627,6 +627,11 @@ if !ENABLE_HORSE_FORM == 1
     LDA.l $7EF3CC : BNE .horse_y_blocked
     LDA.w $0303 : CMP.b #$03 : BNE .horse_y_blocked
     LDA.l $7EF340 : BEQ .horse_y_blocked
+    if defined("SLINGSHOT_BOW_FLAGS_DEFINED")
+      LDA.l SlingshotBowFlags : BEQ +
+      BIT.b #!FullBow_Owned : BEQ .horse_y_blocked
+    +
+    endif
     LDA.l $7EF377 : BEQ .horse_y_blocked
     BRA .done
   .horse_y_blocked
@@ -1756,6 +1761,9 @@ if defined("KORL_MOUNT_DEFINED")
   JSL KORL_FrameTick
 endif
   JSL GaroMask_FrameTick
+if defined("OCARINA_SONGS_ENGINE_INCLUDED")
+  JSL Ocarina_FrameTick_Long
+endif
 if !DISABLE_ITEMS == 0
   JSL GustJar_FrameTick
   JSL FeatherFlip_FrameTick

@@ -8342,6 +8342,207 @@
       }
     },
     {
+      "id": "ranch_mc_cast",
+      "category": "npcs",
+      "active": true,
+      "label": "Toto / Lon Lon Ranch MC Cast Pack 3 (Talon, Literal MC Malon, Ranch Dairy Hand)",
+      "compiled_4bpp": "Data/graphics/npcs/ranch_mc_cast.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/npcs/ranch_mc_cast_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/ranch_mc_cast_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/ranch_mc_cast_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_ranch_mc_cast_art.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (ROM $1BD272, attr $29 / $69 H-flip)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "block_map",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 1 Pack 3 CHR $40-$7F (Bank $6B): Talon + Literal MC Malon + Ranch Dairy Hand"
+          }
+        ],
+        "blocks": [
+          {
+            "name": "talon_front_tl",
+            "src_offset": 0,
+            "sheet_x": 0,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "talon_front_tr_side_l",
+            "src_offset": 128,
+            "sheet_x": 16,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "talon_side_r",
+            "src_offset": 256,
+            "sheet_x": 32,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "ranch_hand_front_top",
+            "src_offset": 384,
+            "sheet_x": 48,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "malon_stand_top",
+            "src_offset": 512,
+            "sheet_x": 64,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "malon_cheer_top",
+            "src_offset": 640,
+            "sheet_x": 80,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "malon_side1_top",
+            "src_offset": 768,
+            "sheet_x": 96,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "malon_side2_top",
+            "src_offset": 896,
+            "sheet_x": 112,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "talon_front_bl",
+            "src_offset": 1024,
+            "sheet_x": 0,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "talon_front_br_side_l",
+            "src_offset": 1152,
+            "sheet_x": 16,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "talon_side_br",
+            "src_offset": 1280,
+            "sheet_x": 32,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "ranch_hand_side_top",
+            "src_offset": 1408,
+            "sheet_x": 48,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "ranch_hand_front_bot",
+            "src_offset": 1536,
+            "sheet_x": 64,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "ranch_hand_side_bot",
+            "src_offset": 1664,
+            "sheet_x": 80,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "malon_front_bot",
+            "src_offset": 1792,
+            "sheet_x": 96,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "malon_side_bot",
+            "src_offset": 1920,
+            "sheet_x": 112,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "2048 B total in 8 NMI stages <= 256 B/f (Bank $6B Slot 1 Pack 3 CHR $40-$7F)",
+        "strict_gutters": true
+      }
+    },
+    {
       "id": "mc_talon",
       "category": "npcs",
       "active": true,
@@ -9598,6 +9799,171 @@
           7
         ],
         "dma_budget": "0 B custom NMI DMA (native LZ2 3BPP sheet $F8 / spr $85)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "slingshot_receipt",
+      "category": "items",
+      "label": "Conn's Slingshot Item Receipt Icon (4BPP)",
+      "compiled_4bpp": "Data/graphics/items/slingshot_receipt.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/slingshot_receipt/slingshot_receipt_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/slingshot_receipt/slingshot_receipt_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/slingshot_receipt/slingshot_receipt_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import slingshot_receipt --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "sp1_universal",
+        "label": "Universal SP1",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 128,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31): 16x16 Receipt Icon (TL, TR, BL, BR)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 128,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "128 B linear 4BPP (ItemReceipt SP1 $7EBD40)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "slingshot_hand",
+      "category": "items",
+      "label": "Conn's Slingshot In-Hand Link Sprite GFX (4BPP, Tunic-Invariant)",
+      "compiled_4bpp": "Data/graphics/items/slingshot_hand.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/slingshot_hand/slingshot_hand_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/slingshot_hand/slingshot_hand_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/slingshot_hand/slingshot_hand_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import slingshot_hand --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "sp7_green_mail",
+        "label": "Link SP-7 (Green/Blue/Red Mail safe via index 14)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31): 6 tiles copied to $7E:9800..$7E:98BF"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "192 B linear 4BPP ($7E:9800..$7E:98BF)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "slingshot_pebbles",
+      "category": "items",
+      "label": "Conn's Slingshot Pebble Projectile & Pickup Drop GFX (4BPP)",
+      "compiled_4bpp": "Data/graphics/items/slingshot_pebbles.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/slingshot_pebbles/slingshot_pebbles_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/slingshot_pebbles/slingshot_pebbles_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/slingshot_pebbles/slingshot_pebbles_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import slingshot_pebbles --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "lw_sp2_universal",
+        "label": "Universal LW SP2 (Projectile $42A0/$43A0 + Drop $4630/$4730)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 320,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Tiles 0..7: Projectile $42A0-$43D0; Tiles 8..9: Pickup Drop $4630/$4730"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 320,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "320 B linear 4BPP (256 B $42A0/$43A0 + 64 B $4630/$4730 VBlank)",
         "strict_gutters": true
       }
     }

@@ -154,7 +154,7 @@ incsrc "menu_draw.asm"
 
 Menu_UploadRight:
 {
-  JSL MenuFlow_UploadRight              ; Quest, or the Map page after the map
+  JSL MenuFlow_UploadRightV2_Long       ; Quest, Equipment, or Map (0 B Bank $2B delta)
 
   SEP #$30
   LDA.b #$23 : STA.w $0116
@@ -227,24 +227,16 @@ Menu_CheckForSpecialMenus:
     LDA.w $0202 : CMP.b #!MENU_STATE_JOURNAL : BNE ++
       LDA.b $F6 : BIT.b #$80 : BEQ ++
         JSR Menu_CheckJournalUnlocked : BCC ++
-        LDA.b #!MENU_STATE_JOURNAL : STA.w $0200
         JSR Menu_DeleteCursor
-        REP #$20
-        LDA.w #$0000 : STA.l JournalState  ; Reset to first page
-        JSL Menu_DrawJournal
-        SEP #$30
+        JSL Journal_OpenDefault_Long
         SEC : RTS ; Return Carry Set
     ++
 
-    ; X Button: Open Journal from anywhere
+    ; X Button: Open Journal from anywhere (when not consumed by Items X-bind)
     LDA.b $F6 : BIT.b #$40 : BEQ .no_x_journal
       JSR Menu_CheckJournalUnlocked : BCC .no_x_journal
-      LDA.b #!MENU_STATE_JOURNAL : STA.w $0200
       JSR Menu_DeleteCursor
-      REP #$20
-      LDA.w #$0000 : STA.l JournalState  ; Reset to first page
-      JSL Menu_DrawJournal
-      SEP #$30
+      JSL Journal_OpenDefault_Long
       SEC : RTS ; Return Carry Set
     .no_x_journal
 
@@ -1005,40 +997,42 @@ endif
 
 Menu_Journal:
 {
-  JSL Journal_Handler
-
-  ; Check if we should return (B or A pressed) or close menu (Start pressed)
+  SEP #$30
+  ; B ($F4 bit 7) exits back to the calling pause menu page; Start ($F4 bit 4) closes menu.
   LDA.b $F4 : BIT.b #$80 : BNE .return_pressed
-  LDA.b $F6 : BIT.b #$80 : BNE .return_pressed
-  LDA.b $F4 : BIT.b #$10 : BNE .close_menu
+  BIT.b #$10 : BNE .close_menu
+
+  JSL Journal_Handler
   BRA .continue
 
   .close_menu
-    LDA.b #$12 : STA.w $012F  ; Play menu close sound
-    LDA.b #!MENU_STATE_SCROLL_UP : STA.w $0200
-    BRA .continue
+    REP #$20
+    LDA.w #$FF12 : STA.b $EA            ; restore pause-menu BG3 vertical scroll
+    SEP #$30
+    LDA.b #!MENU_STATE_INIT_SCROLL_DOWN : STA.w $0200
+    RTS
 
   .return_pressed
-    LDA.b #$12 : STA.w $012F  ; Play menu close sound
+    REP #$20
+    LDA.w #$FF12 : STA.b $EA            ; restore pause-menu BG3 vertical scroll
+    SEP #$30
+    LDA.b #$12 : STA.w $012F            ; Play menu close sound
     ; Check which side we came from using $E5 (high byte of $E4)
-    ; $E4 = $0000 for left, $0100 for right (quest screen)
-    LDA.b $E5 : BNE .return_to_quest
-      ; Return to inventory (left side)
+    ; $E4 = $0000 for left (Items), $0100 for right (Quest/Equipment/Map)
+    LDA.b $E5 : BNE .return_to_right
       LDA.b #!MENU_STATE_SUBMENU_RETURN : STA.w $0200
       BRA .continue
-    .return_to_quest
-      ; Return to quest screen (right side)
-      JSR Menu_Page3_JournalReturn ; page 3 or the quest screen
+    .return_to_right
+      JSR Menu_Page3_JournalReturn      ; Quest ($00), Equipment ($20), or Map ($40)
+      SEP #$30
       LDA.b #!MENU_STATE_STATS_SCREEN : STA.w $0200
 
   .continue
-  ; Set VRAM upload address based on which side we're on
-  ; $E4 is 16-bit: $0000 = left, $0100 = right (quest screen)
-  ; Check high byte $E5 to detect quest screen
+  SEP #$30
   LDA.b $E5 : BNE .quest_side
-    LDA.b #$22 : BRA .set_vram  ; Left side (inventory)
+    LDA.b #$22 : BRA .set_vram          ; Left side (inventory)
   .quest_side
-    LDA.b #$23                   ; Right side (quest)
+    LDA.b #$23                          ; Right side (Quest / Equipment / Map)
   .set_vram
   STA.w $0116
   LDA.b #$01 : STA.b $17
@@ -1090,24 +1084,11 @@ Menu_CheckRingsUnlocked:
   PLP : SEC : RTS
 }
 
-; Journal (X:LOG): unlocked once Link owns the Book of Secrets (story beat 12).
-; Book = $7EF34E (Core/sram.asm); vanilla ITEMGET $1D writes $01 there
-; (library dash knockdown, BookOfMudora_GrantLiterature $05FD3A).
-; Out: C set = unlocked.
+; Journal / Quest Book: always unlocked as the player's live SRAM progress logbook.
+; Out: C set = unlocked. Preserves A, X, Y and M/X widths.
 Menu_CheckJournalUnlocked:
 {
-  ; Journal deferred by scawful, 2026-09-29. All prompts and entry routes
-  ; share this check. Keep Book gameplay and existing journal data intact.
-  CLC : RTS
-  PHP
-  SEP #$20
-  PHA
-  LDA.l $7EF34E : CMP.b #$01                  ; C = Book owned
-  PLA                                         ; keeps C
-  BCS .unlocked
-    PLP : CLC : RTS
-  .unlocked
-  PLP : SEC : RTS
+  SEC : RTS
 }
 
 menu_frame: incbin "tilemaps/menu_frame.tilemap"

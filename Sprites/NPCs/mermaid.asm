@@ -138,6 +138,10 @@ Sprite_Mermaid_Main:
     }
   }
 
+  ; Song of Secrets quest grant placeholder until scawful approves dedicated text
+  ; (see song_dialogue_alignment_proposals.md #10).
+  !LibrarianMsg_TeachSongOfSecrets = $01A2
+
   LibrarianHandler:
   {
     LDA.w SprAction, X
@@ -148,6 +152,7 @@ Sprite_Mermaid_Main:
     dw Librarian_OfferTranslation
     dw Librarian_TranslateScroll
     dw Librarian_FinishTranslation
+    dw Librarian_FinishSongOfSecrets
 
     LibrarianIdle:
     {
@@ -156,6 +161,16 @@ Sprite_Mermaid_Main:
 
       ; Sync legacy pre-patch scroll chests, then check if the player has any scrolls
       JSR Librarian_SyncLegacyScrolls
+if defined("OCARINA_SONGS_ENGINE_INCLUDED")
+      ; Song of Secrets (Song 5): if Link owns Ocarina and already translated
+      ; >= 1 scroll (Scrolls != 0), talking to the Librarian teaches Song 5.
+      JSL Librarian_CanTeachSongOfSecrets_Long : BCC .no_secrets_song
+        %ShowSolicitedMessage(!LibrarianMsg_TeachSongOfSecrets) : BCC .secrets_wait
+          LDA.b #$05 : STA.w SprAction, X
+        .secrets_wait
+        RTS
+      .no_secrets_song
+endif
       JSR Librarian_CheckForNoMaps : BCC +
         %ShowSolicitedMessage($012E)
         RTS
@@ -275,6 +290,23 @@ Sprite_Mermaid_Main:
     {
       %PlayAnimation(0,1,16)
       %ShowUnconditionalMessage($01A2)
+if defined("OCARINA_SONGS_ENGINE_INCLUDED")
+      JSL Librarian_CanTeachSongOfSecrets_Long : BCC .done_translate
+        LDA.b #$05 : STA.w SprAction, X
+        RTS
+      .done_translate
+endif
+      STZ.w SprAction, X
+      RTS
+    }
+
+    ; 05 - Runs on the first active frame after scroll/Song of Secrets message closes.
+    ; Grants Song of Secrets (Song 5) via SongBits and plays centered SFX1.$19.
+    Librarian_FinishSongOfSecrets:
+    {
+if defined("OCARINA_SONGS_ENGINE_INCLUDED")
+      JSL Librarian_FinishSongOfSecrets_Long
+endif
       STZ.w SprAction, X
       RTS
     }

@@ -155,6 +155,9 @@ DungeonWeb_FileLoadInit:
 {
   JSL $07F13C ; Link_Initialize
   JSL DungeonWeb_ClearAll
+if defined("OCARINA_SONGS_ENGINE_INCLUDED")
+  JSL Ocarina_ResetState_Long
+endif
   RTL
 }
 
@@ -163,6 +166,9 @@ DungeonWeb_OWLoadReset:
 {
   JSL $0DDB75 ; RefillLogic_long
   JSL DungeonWeb_ClearAll
+if defined("OCARINA_SONGS_ENGINE_INCLUDED")
+  JSL Ocarina_ResetState_Long
+endif
   RTL
 }
 

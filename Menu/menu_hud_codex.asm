@@ -45,6 +45,11 @@ HUD_CodexCells:
 if !ENABLE_HORSE_FORM == 1
   CMP.w #$0009 : BNE .empty
   LDA.l $7EF3CC : AND.w #$00FF : BNE .empty
+  if defined("SLINGSHOT_BOW_FLAGS_DEFINED")
+    LDA.l SlingshotBowFlags : AND.w #$00FF : BEQ +
+    BIT.w #!FullBow_Owned : BEQ .empty
+  +
+  endif
   LDA.l ItemBindingSavedX : AND.w #$00FF : CMP.w #$0001 : BEQ .form_ok
 endif
   BRA .empty
@@ -64,7 +69,9 @@ endif
 
   .icon
     TAY                                         ; Y = item ID
-    CPY.w #$000D : BEQ .ocarina_icon
+    CPY.w #$000D : BNE +
+      BRL .ocarina_icon
+    +
     CPY.w #$001B : BCS .new_icon                ; Byrna, Bombchu, Gust Jar / Switch Hook
     ; Logical cells draw like the Y box: Portal = rod entry level 1,
     ; Goldstar = hookshot entry level 1. Neither has a count.
@@ -90,6 +97,14 @@ endif
       LDA.w #$0000                              ; Hookshot cell: hookshot icon
     +
     .level
+    if defined("SLINGSHOT_MENU_HOOKS")
+      CPY.w #$0001 : BNE +
+      CMP.w #$0000 : BEQ +
+      JSL Slingshot_TryDrawHudX : BCC +
+        LDA.l $7EF377
+        BRL .count
+      +
+    endif
     ASL #3 : PHA
     TYA : DEC : ASL : TAX
     LDA.l $0DFA93, X : CLC : ADC 1,S : TAX

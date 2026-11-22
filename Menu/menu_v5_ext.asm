@@ -186,15 +186,15 @@ MenuMap_DrawAreaNameRight_Long:
   STY.b $06                             ; $06 = line 1 byte length
   INY #2 : STY.b $08                    ; $08 = line 2 start offset
 .have_split
-  ; Line 1 on row 11, centered in cols 15..26.
+  ; Line 1 on row 10, centered in cols 15..26 (keeps row 12 clear above Row 13 MAP/JOURNAL).
   LDA.w #$0018 : SEC : SBC.b $06 : LSR : AND.w #$FFFE
-  CLC : ADC.w #menu_offset(11,15) : TAX
+  CLC : ADC.w #menu_offset(10,15) : TAX
   LDY.w #$0000
 .copy_l1
   LDA.b [$00], Y : STA.l $7E1000, X
   INX #2 : INY #2 : CPY.b $06 : BCC .copy_l1
 
-  ; Line 2 on row 12, centered in cols 15..26 (clamped to <= 12 tiles).
+  ; Line 2 on row 11, centered in cols 15..26 (clamped to <= 12 tiles).
   LDA.b $04 : SEC : SBC.b $08 : BEQ .done : BMI .done
   CMP.w #$001A : BCC .len2_ok
   LDA.w #$0018
@@ -202,7 +202,7 @@ MenuMap_DrawAreaNameRight_Long:
   STA.b $06                             ; $06 = line 2 byte length
   CLC : ADC.b $08 : STA.b $04           ; $04 = line 2 end offset
   LDA.w #$0018 : SEC : SBC.b $06 : LSR : AND.w #$FFFE
-  CLC : ADC.w #menu_offset(12,15) : TAX
+  CLC : ADC.w #menu_offset(11,15) : TAX
   LDY.b $08
 .copy_l2
   LDA.b [$00], Y : STA.l $7E1000, X
@@ -646,14 +646,16 @@ pulltable
 ;   10    = Trading Quest at (21,24) — hoverable when TradingQuestStep in $01..$0A
 ; =========================================================
 
-; In: A = cell (0..10), M/X=8. Out: C set = hoverable/owned, C clear = absent.
+; In: A = cell (0..11), M/X=8. Out: C set = hoverable/owned, C clear = absent.
+; Cell 11 ($0B) = Journal / Quest Book (always hoverable).
 ; Preserves A, X, Y, and DP $02-$03.
 MenuMap_CellOwned_Long:
 {
   SEP #$30
   CMP.b #$07 : BCC .yes                 ; 0 (Map) and 1..6 (Spoils) always hoverable
+  CMP.b #$0B : BEQ .yes                 ; 11 (Journal / Quest Book) always hoverable
   CMP.b #$0A : BEQ .trade_slot
-  BCS .no                               ; >= 11 invalid
+  BCS .no                               ; >= 12 invalid
   PHX : PHY : PHA                       ; stack: cell (1,S)
   LDA.l $7E040C : CMP.b #$FF : BEQ .pop_no
   LDA $01,S : CMP.b #$07 : BEQ .chest_key
@@ -702,116 +704,21 @@ endif
   SEC : RTL
 }
 
-; Fluid 2D D-pad navigation on Map & Spoils across Top row [0, 7, 8, 9]
-; (skipping unowned dungeon icons) and Bottom row [1..6, 10] (skipping 10 if inactive).
+; Fluid 3-row 2D D-pad navigation on Map & Spoils across Top row [0=Map, 11=Journal],
+; Middle row [7, 8, 9 owned dungeon icons], and Bottom row [1..6 Spoils, 10=Trade].
+; Delegated to Bank $2E (MenuMapV2_Move_Long) to preserve Bank $54/$2B headroom.
 ; Out: M/X=8, C set = page turn requested (A=$01 right / $FF left), C clear = done.
 MenuMap_Move_Long:
 {
-  SEP #$30
-  LDA.w $020B : JSL MenuMap_CellOwned_Long : BCS .valid
-  LDA.b #$00 : STA.w $020B
-.valid
-  LDA.b $F4 : AND.b #$0F : BNE .has_dir
-  CLC : RTL
-.has_dir
-  STA.b $04                             ; $04 = D-pad bits (1=R, 2=L, 4=D, 8=U)
-  BIT.b #$03 : BNE .horiz
-  ; Vertical move between Top row [0, 7, 8, 9] and Bottom row [1..6, 10]
-  LDA.w $020B : BEQ .top_to_bot_0
-  CMP.b #$0A : BEQ .bot_to_top_10
-  CMP.b #$07 : BCS .top_to_bot_dng
-  ; Bottom row (1..6) -> nearest owned top-row cell by column distance
-  DEC : BRA .bot_to_top_col
-.bot_to_top_10
-  LDA.b #$06
-.bot_to_top_col
-  TAX
-  LDA.l .bot_cols, X : STA.b $06
-  LDA.b #$FF : STA.b $07                ; best distance
-  LDA.b #$00 : STA.b $05                ; best cell (fallback Map 0)
-  LDX.b #$00
-.scan_top
-  LDA.l .top_cells, X : JSL MenuMap_CellOwned_Long : BCC .next_top
-  LDA.l .top_cols, X : SEC : SBC.b $06 : BCS .abs_ok
-  EOR.b #$FF : INC
-.abs_ok
-  CMP.b $07 : BCS .next_top
-  STA.b $07
-  LDA.l .top_cells, X : STA.b $05
-.next_top
-  INX : CPX.b #$04 : BCC .scan_top
-  LDA.b $05 : BRL .accept
-
-.top_to_bot_0
-  LDA.b #$04 : BRL .accept              ; Map (0, col 15) -> Seashell (4, col 15)
-.top_to_bot_dng
-  CMP.b #$09 : BEQ .dng_9_down
-  SEC : SBC.b #$02                      ; 7 (18)->5 (18), 8 (21)->6 (21)
-  BRL .accept
-.dng_9_down
-  LDA.b #$0A : JSL MenuMap_CellOwned_Long : BCC +
-  BRL .accept
-+
-  LDA.b #$06 : BRL .accept              ; 9 (24)->10 (24) if active, else 6 (21)
-
-.horiz
-  LDA.w $020B : BEQ .horiz_top_0
-  CMP.b #$0A : BEQ .horiz_bot_10
-  CMP.b #$07 : BCS .horiz_top_dng
-  ; Bottom row (1..6): step left/right, enter cell 10 after 6 if active, else turn
-  TAX
-  LDA.b $04 : BIT.b #$01 : BNE .bot_right
-  DEX : BNE .accept_x
-  BRA .turn_left
-.bot_right
-  INX : CPX.b #$07 : BCC .accept_x
-  LDA.b #$0A : JSL MenuMap_CellOwned_Long : BCS .accept
-  BRA .turn_right
-.horiz_bot_10
-  LDA.b $04 : BIT.b #$01 : BNE .turn_right
-  LDA.b #$06 : BRA .accept
-
-.horiz_top_0
-  LDX.b #$00 : BRA .horiz_top_step
-.horiz_top_dng
-  SEC : SBC.b #$06 : TAX                ; 7->1, 8->2, 9->3
-.horiz_top_step
-  LDA.b $04 : BIT.b #$01 : BNE .top_right
-.top_left
-  DEX : BMI .turn_left
-  LDA.l .top_cells, X : JSL MenuMap_CellOwned_Long : BCC .top_left
-  LDA.l .top_cells, X : BRA .accept
-.top_right
-  INX : CPX.b #$04 : BCS .turn_right
-  LDA.l .top_cells, X : JSL MenuMap_CellOwned_Long : BCC .top_right
-  LDA.l .top_cells, X : BRA .accept
-
-.accept_x
-  TXA
-.accept
-  STA.w $020B
-  STZ.w $0207
-  LDA.b #$20 : STA.w $012F
-.none
-  CLC : RTL
-.turn_left
-  LDA.b #$FF : SEC : RTL
-.turn_right
-  LDA.b #$01 : SEC : RTL
-
-.top_cells
-  db 0, 7, 8, 9
-.top_cols
-  db 15, 18, 21, 24
-.bot_cols
-  db 6, 9, 12, 15, 18, 21, 24
+  JML MenuMapV2_Move_Long
 }
 
-; Footer label in $7E1692 (14 tiles) when hovering Map (0) or Dungeon icons (7..9).
-; In: A = cell (0, 7, 8, 9), M/X=8. Out: M/X=8.
+; Footer label in $7E1692 (14 tiles) when hovering Map (0), Journal (11), or Dungeon icons (7..9).
+; In: A = cell (0, 7, 8, 9, 11), M/X=8. Out: M/X=8.
 MenuMap_DrawTopFooter_Long:
 {
   SEP #$30
+  CMP.b #$0B : BEQ .journal
   CMP.b #$07 : BEQ .chest_key
   CMP.b #$08 : BEQ .boss_key
   CMP.b #$09 : BEQ .treasure
@@ -824,7 +731,9 @@ MenuMap_DrawTopFooter_Long:
 .boss_key
   LDA.b #$03 : BRA .copy
 .treasure
-  LDA.b #$04
+  LDA.b #$04 : BRA .copy
+.journal
+  LDA.b #$05
 .copy
   REP #$30
   AND.w #$00FF : ASL #2 : STA.b $00
@@ -874,6 +783,7 @@ pushtable
   dw "__CHEST_KEY___"                   ; 2: Chest Key (cell 7)
   dw "___BOSS_KEY___"                   ; 3: Big Key   (cell 8)
   dw "___TREASURE___"                   ; 4: Treasure  (cell 9)
+  dw "__QUEST_BOOK__"                   ; 5: Journal   (cell 11)
 pulltable
 }
 

@@ -227,7 +227,12 @@ Sprite_EonOwl_Main:
     .player_said_no
     %GotoAction(5)
     LDA.b #$60 : STA.w SprTimerA, X
+if defined("OCARINA_SONGS_ENGINE_INCLUDED")
+    LDA.b #$03 : JSL Ocarina_GrantSong_Long
+else
     LDA.b #$04 : STA.l $7EF34C
+endif
+    LDA.b #$3E : STA.w $012E ; Centered Song of Soaring learned sound
     RTS
   }
 
@@ -574,7 +579,11 @@ EonOwl_Garrison_Main:
   CMP.b #$83 : BNE .done
   LDA.w $040A : CMP.b #$8B : BNE .done
 .area_ok
+if defined("OCARINA_SONGS_ENGINE_INCLUDED")
+  LDA.b #$03 : JSL Ocarina_SongLearned_Bank6A : BCC .need_soaring
+else
   LDA.l Flute : CMP.b #$04 : BCC .need_soaring
+endif
   LDY.b #(!EonOwl_Garrison_SoaringMsg>>8)
   LDA.b #(!EonOwl_Garrison_SoaringMsg&$FF)
   JSL Sprite_ShowSolicitedMessage
