@@ -170,7 +170,7 @@ CrescentThieves_RefreshVisuals:
   JSL $00D2C8                            ; DecompressSwordGraphics_Long (requires M=8, X=8)
   JSL $00D308                            ; DecompressShieldGraphics_Long (requires M=8, X=8)
   JSL $1BED03                            ; Palettes_Load_Sword_Long
-  if defined("HudBufferDirty")
+  if defined("HUD_DIRTY_WRAM_DEFINED")
     LDA.b #$01 : STA.l HudBufferDirty
   endif
   INC.b $16                              ; Trigger HUD refresh without touching $020B
