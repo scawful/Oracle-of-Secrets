@@ -726,9 +726,8 @@ class WaywardTravelersTest(unittest.TestCase):
             (0x23, 13, 1, 0, [(SUB_MILK_CART, 0x01, 0x06F0, 0x0930), (SUB_MALON_MARKET, 0x00, 0x0720, 0x0930)]),
             (0x11, 18, 1, 0, [(SUB_MILK_CART, 0x00, 0x0380, 0x0568), (SUB_MALON_MARKET, 0x00, 0x03A0, 0x0580)]),
             (0x00, 22, 1, 0, [(SUB_MILK_CART, 0x01, 0x0220, 0x01E8)]),
-            # Pack 1 (Wave 2; Pack Peddler & Master Carpenter schedules disabled for now)
+            # Pack 1 (Wave 2: Anju & Sweet Granny; Pack Peddler, Postman & Master Carpenter schedules disabled)
             (0x23, 8,  1, 1, [
-                (SUB_POSTMAN,      0x00, 0x06B0, 0x0B00),
                 (SUB_ANJU,         0x00, 0x08B0, 0x09C0),
                 (SUB_SWEET_GRANNY, 0x00, 0x0960, 0x0AC0),
             ]),
@@ -737,12 +736,11 @@ class WaywardTravelersTest(unittest.TestCase):
                 (SUB_SWEET_GRANNY, 0x00, 0x0740, 0x0B00),
             ]),
             (0x23, 22, 1, 1, [
-                (SUB_POSTMAN,      0x00, 0x06B0, 0x0B00),
                 (SUB_ANJU,         0x00, 0x08B0, 0x09C0),
                 (SUB_SWEET_GRANNY, 0x00, 0x0740, 0x0B00),
             ]),
-            (0x11, 12, 1, 1, [(SUB_POSTMAN,      0x00, 0x0388, 0x0570)]),
-            (0x1A, 17, 1, 1, [(SUB_POSTMAN,      0x00, 0x04E0, 0x0710)]),
+            (0x11, 12, 1, 0, []),
+            (0x1A, 17, 1, 0, []),
             (0x12, 7,  1, 0, []),
             (0x12, 13, 1, 0, []),
             (0x0A, 20, 1, 0, []),
@@ -1069,7 +1067,8 @@ class WaywardTravelersTest(unittest.TestCase):
         self.assertEqual(h.get(HEART_REFILL), 0x10)
         self.assertEqual(h.msg_log[-1], 0x0019)
 
-        # 2. Wise Staff Elder upgrade on $07 Sub $01 (Sprite_BeanVendor_Long in Room $119!)
+        # 2. Wise Staff Elder override paused on $07 Sub $01 (draws original sprite until MC Elder ships),
+        #    while WaywardNpc_EnsureAndDrawElder helper stays intact for direct callers.
         he = self.new_harness()
         el = 2
         he.put(0x10, 0x09)
@@ -1081,27 +1080,29 @@ class WaywardTravelersTest(unittest.TestCase):
         he.set_spr_pos(0x0100, 0x0100, el)
         he.put(SPR_STATE + el, 0x09)
         he.put(SPR_SUBTYPE + el, 0x01)  # !Sub_BeanVendor_VillageElder
-        he.put(SPR_FRAME + el, 0x02)    # Even -> F0 ($6C/$6E/$6F)
+        he.put(SPR_FRAME + el, 0x02)    # Even
         he.talk_accept = True
 
-        # Frame 0 arms Pack 1 for Room $119 and runs VillageElder_Main ($143 -> sets OOSPROG bit 4)
+        # Sprite_BeanVendor_Long must NOT arm Pack 1 VRAM and still runs VillageElder_Main ($143 -> sets OOSPROG bit 4)
         he.call_jsl(self.labels["Sprite_BeanVendor_Long"], x=el, dbr=0x00)
-        self.assertEqual(he.get(WW_VRAM_PACK), 0x01)
-        self.assertEqual(he.get(WW_VRAM_STATE), 0x80)
+        self.assertEqual(he.get(WW_VRAM_PACK), 0x00)
+        self.assertEqual(he.get(WW_VRAM_STATE), 0x00)
         self.assertEqual(he.msg_log, [0x0143])
         self.assertEqual(he.get(OOSPROG) & 0x10, 0x10)
+        self.assertNotEqual([c for _, _, c, _, _ in he.read_oam(3)], [0x6C, 0x6E, 0x6F])
 
-        # Once Pack 1 finishes streaming -> draws crisp V2 Wise Staff Elder F0 & F1!
+        # Direct helper check: WaywardNpc_EnsureAndDrawElder arms Pack 1 and draws F0 & F1 cleanly when called directly
         he.put(0x10, 0x09)
+        he.call_jsl(self.labels["WaywardNpc_EnsureAndDrawElder"], x=el, dbr=0x00)
+        self.assertEqual(he.get(WW_VRAM_PACK), 0x01)
+        self.assertEqual(he.get(WW_VRAM_STATE), 0x80)
         he.put(WW_VRAM_STATE, 0x01)
         he.put(SPR_FRAME + el, 0x02)
-        he.call_jsl(self.labels["Sprite_BeanVendor_Long"], x=el, dbr=0x00)
+        he.call_jsl(self.labels["WaywardNpc_EnsureAndDrawElder"], x=el, dbr=0x00)
         self.assertEqual([(c, p) for _, _, c, p, _ in he.read_oam(4)], [(0x6C, 0x29), (0x6E, 0x29), (0x6F, 0x29), (0x6C, 0x28)])
-        self.assertEqual(he.msg_log[-1], 0x0019)  # Preserves VillageElder default greeting!
 
-        he.put(0x10, 0x09)
         he.put(SPR_FRAME + el, 0x03)  # Odd -> F1 ($6C/$7E/$7F)
-        he.call_jsl(self.labels["Sprite_BeanVendor_Long"], x=el, dbr=0x00)
+        he.call_jsl(self.labels["WaywardNpc_EnsureAndDrawElder"], x=el, dbr=0x00)
         self.assertEqual([c for _, _, c, _, _ in he.read_oam(4)], [0x6C, 0x7E, 0x7F, 0x6C])
 
     def test_14_mapwide_slot1_soldier_and_town_enemy_thinning(self) -> None:

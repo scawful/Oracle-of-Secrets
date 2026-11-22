@@ -40,7 +40,7 @@
 
 !WAYWARD_NPC_NMI_UPLOAD = 1
 !WAYWARD_NPC_DRAW_MALON = 1
-!WAYWARD_NPC_DRAW_ELDER = 1
+; !WAYWARD_NPC_DRAW_ELDER = 1 ; Paused pending literal Minish Cap Elder sprite
 !WAYWARD_TRAVEL_DEFINED = 1
 !WAYWARD_QUEST_HOOKS    = 1
 
@@ -1893,16 +1893,16 @@ WaywardTravel_ScheduleTable:
   db !Sub_Wayward_MilkCart,    $11, 17, 19, $01, $00 : dw $0380, $0568 ; Dusk Ranch Path (clear of statue, HUD & east edge!)
   db !Sub_Wayward_MalonMarket, $11, 17, 19, $01, $00 : dw $03A0, $0580 ; Dusk Ranch Path (clear of statue, HUD & east edge!)
 
-  ; ---- Pack 1 (Wave 2: Postman, Anju, Sweet Granny; Pack Peddler & Master Carpenter disabled for now) ----
+  ; ---- Pack 1 (Wave 2: Anju & Sweet Granny; Pack Peddler, Postman & Master Carpenter disabled for now) ----
   ; Temporarily disabled from overworld spawning while Goron Pack Peddler art & perf are reworked:
   ; db !Sub_Wayward_PackPeddler, $23,  6,  9, $00, $01 : dw $06F0, $0930
   ; db !Sub_Wayward_PackPeddler, $12, 10, 16, $00, $00 : dw $0500, $0510
   ; db !Sub_Wayward_PackPeddler, $0A, 17,  5, $00, $00 : dw $0510, $0360
 
-  ; Postman ($03): $23 SW AM/Night -> $11 Ranch Path 10..14 -> $1A South Rd 15..19
-  db !Sub_Wayward_Postman,     $23, 20,  9, $00, $00 : dw $06B0, $0B00
-  db !Sub_Wayward_Postman,     $11, 10, 14, $00, $00 : dw $0388, $0570
-  db !Sub_Wayward_Postman,     $1A, 15, 19, $00, $00 : dw $04E0, $0710
+  ; Postman ($03) temporarily disabled from overworld spawning pending Minish Cap villager roster approval:
+  ; db !Sub_Wayward_Postman,     $23, 20,  9, $00, $00 : dw $06B0, $0B00
+  ; db !Sub_Wayward_Postman,     $11, 10, 14, $00, $00 : dw $0388, $0570
+  ; db !Sub_Wayward_Postman,     $1A, 15, 19, $00, $00 : dw $04E0, $0710
 
   ; Master Carpenter ($04) temporarily disabled from overworld spawning pending sprite rework:
   ; db !Sub_Wayward_Carpenter,   $12,  6,  9, $00, $00 : dw $0550, $0520
