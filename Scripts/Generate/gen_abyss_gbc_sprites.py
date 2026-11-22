@@ -47,6 +47,100 @@ DATA_MAX_BYTES = DATA_ORG_END - DATA_ORG_START  # 12,288 B
 # Preserved completely on Light World ($00), Special World ($80), and outdoors ($1B == 0).
 TARGET_SHEETS = (0x8F, 0x91, 0x92, 0x93, 0x98, 0x9A, 0x9F)
 
+# Spriteset slot that each target sheet occupies (first OAM char of the slot).
+SHEET_SLOT_BASE = {0x8F: 0x80, 0x91: 0x40, 0x92: 0x00, 0x93: 0x40, 0x98: 0x80, 0x9A: 0x80, 0x9F: 0x40}
+
+# ---------------------------------------------------------------------------
+# Tile ownership manifest.
+# Each row: (sheet, actor, mode, chars16, chars8, source, status)
+#   mode "gbc"     = every tile the actor draws must be repainted on this sheet
+#   mode "vanilla" = no tile the actor draws may change on this sheet
+#   chars16 = 16x16 OAM chars (cover c, c+1, c+16, c+17); chars8 = 8x8 OAM chars
+#   source = usdasm draw table (file:label) the chars were read from
+#   status = "verified" (read from the draw table) or "inferred" (size or
+#            frame use not proven from the table)
+# `check` fails when a "gbc" actor is partly vanilla, when a "vanilla" actor
+# has a changed tile, and when a changed tile has no "gbc" owner.
+# ---------------------------------------------------------------------------
+SPECIES_TILES: tuple[tuple, ...] = (
+    (0x8F, "Keese $6F", "gbc", (0x80, 0x82, 0x84), (), "bank_06 SpriteDraw_IDtoClass via ClassToChar[$6F]", "verified"),
+    (0x8F, "Rat $6D", "vanilla", (0x86, 0x88, 0x8A, 0x8C, 0x8E, 0xA2), (), "bank_06 SpriteDraw_IDtoClass via ClassToChar[$6D]", "verified"),
+    (0x8F, "Rope $6E", "gbc", (0xA4, 0xA6, 0xA8, 0xAA), (), "bank_05 SpriteDraw_Rope .char table", "verified"),
+    (0x91, "HardhatBeetle $26", "gbc", (0x40, 0x42, 0x44), (), "bank_06 #_06A4D2 SpriteDraw_HardhatBeetle", "verified"),
+    (0x91, "MiniMoldorm $18", "vanilla", (0x60, 0x62), (0x5D,), "bank_1D #_1DF7D3 (sizes inferred)", "inferred"),
+    (0x92, "Stalfos $A7", "gbc", (0x00, 0x02, 0x04, 0x06, 0x08, 0x0A, 0x0E, 0x24), (0x2E,), "bank_0D #_0DC0F3-#_0DC20B SpriteDraw_Stalfos", "verified"),
+    (0x92, "StalfosBone (thrown)", "vanilla", (), (0x2F, 0x3F), "bank_0D StalfosBone draw (8x8)", "inferred"),
+    (0x92, "Bari $23/$24 + Biri", "vanilla", (0x20, 0x26), (0x22, 0x23, 0x32, 0x33, 0x30, 0x21), "bank_06 SpriteDraw_Bari #_06A39C + electrified SingleLarge", "verified"),
+    (0x92, "Sparks $5B/$5C", "vanilla", (0x28,), (), "bank_06 SingleLarge ClassToChar[$5B]", "verified"),
+    (0x93, "Blob $8F", "vanilla", (0x40, 0x42, 0x44), (0x60, 0x70), "bank_1E SpriteDraw_Blob #_1EB214", "verified"),
+    (0x93, "Popo $4E/$4F", "vanilla", (0x40, 0x42), (), "bank_05 SpriteDraw_Popo #_05B89A", "verified"),
+    (0x93, "StalfosKnight $91", "vanilla", (), (0x46, 0x48, 0x49, 0x4B, 0x4C, 0x61, 0x62, 0x64, 0x65, 0x66, 0x68, 0x69, 0x74), "bank_1E SpriteDraw_StalfosKnight (sizes inferred)", "inferred"),
+    (0x98, "Wizzrobe $9B", "gbc", (0x86, 0x88, 0x8A, 0x8C, 0x8E, 0xA4), (0xB2, 0xB3), "bank_0D #_0DBD46 SpriteDraw_Wizzrobe", "verified"),
+    (0x98, "Sluggula $20", "vanilla", (0x80, 0x82, 0x84, 0xA0, 0xAA, 0xAC), (), "bank_06 SingleLarge ClassToChar[$20]", "verified"),
+    (0x9A, "Pokey $C7", "gbc", (0x80, 0x82, 0xA0, 0xA2), (), "bank_1D #_1DC7B7-#_1DC7C7 SpriteDraw_Pokey", "verified"),
+    (0x9A, "ChainChomp $CA", "vanilla", (0x86, 0x8C, 0xA6, 0xA8, 0xAA), (0x8B,), "bank_06 SingleLarge + bank_1D #_1DC1F0 chain", "verified"),
+    (0x9A, "SpikedRoller", "vanilla", (0x88, 0x89, 0x8E, 0x9E), (), "bank_05 #_058EA1 .char (16x16 via ORA #$02)", "verified"),
+    (0x9F, "Popo $4E/$4F", "vanilla", (0x40, 0x42), (), "bank_05 SpriteDraw_Popo #_05B89A", "verified"),
+)
+
+
+def species_local_tiles(sheet: int, chars16, chars8) -> set[int]:
+    """Sheet-local 8x8 tile indices (0..63) that the given OAM chars cover."""
+    base = SHEET_SLOT_BASE[sheet]
+    out: set[int] = set()
+    for c in chars16:
+        loc = c - base
+        out.update((loc, loc + 1, loc + 16, loc + 17))
+    for c in chars8:
+        out.add(c - base)
+    bad = [t for t in out if not 0 <= t < 64]
+    if bad:
+        raise ValueError(f"sheet 0x{sheet:02X}: chars outside slot: {bad}")
+    return out
+
+
+def _tile_hashes(grid: list[list[int]]) -> list[str]:
+    """Short sha1 of each 8x8 tile's pixel indices, tile order 0..63."""
+    out = []
+    for t in range(64):
+        tx, ty = (t % 16) * 8, (t // 16) * 8
+        data = bytes(grid[ty + y][tx + x] for y in range(8) for x in range(8))
+        out.append(hashlib.sha1(data).hexdigest()[:12])
+    return out
+
+
+def ownership_errors(sheet: int, changed: set[int]) -> list[str]:
+    """Apply the SPECIES_TILES rules to one sheet's changed-tile set."""
+    errs: list[str] = []
+    gbc_owned: set[int] = set()
+    for sid, actor, mode, c16, c8, _src, _st in SPECIES_TILES:
+        if sid != sheet:
+            continue
+        owned = species_local_tiles(sheet, c16, c8)
+        base = SHEET_SLOT_BASE[sheet]
+        hit = owned & changed
+        if mode == "gbc":
+            gbc_owned |= owned
+            miss = owned - changed
+            if miss:
+                errs.append(
+                    f"(a) 0x{sheet:02X} {actor}: partial repaint, vanilla tiles "
+                    + " ".join(f"${base + t:02X}" for t in sorted(miss))
+                )
+        elif hit:
+            errs.append(
+                f"(a) 0x{sheet:02X} {actor}: vanilla actor has changed tiles "
+                + " ".join(f"${base + t:02X}" for t in sorted(hit))
+            )
+    stray = changed - gbc_owned
+    if stray:
+        base = SHEET_SLOT_BASE[sheet]
+        errs.append(
+            f"(b) 0x{sheet:02X}: changed tiles with no repainted owner "
+            + " ".join(f"${base + t:02X}" for t in sorted(stray))
+        )
+    return errs
+
 
 def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
@@ -542,6 +636,7 @@ def cmd_build(base_rom_path: Path, preview_path: Path | None) -> int:
         snes = (b << 16) | (hi << 8) | lo
         raw, orig_comp_len = sheet_table.decomp(rom, snes)
         grid = sheet_codec.sheet_to_grid(raw)
+        base_tiles = _tile_hashes(grid)
         BUILDERS[sid](grid)
 
         txt_str = sheet_codec.grid_to_text(grid)
@@ -568,6 +663,7 @@ def cmd_build(base_rom_path: Path, preview_path: Path | None) -> int:
                 "lz2_bytes": len(comp_out),
                 "lz2_sha256": _sha256(comp_out),
                 "txt_sha256": _sha256(txt_str.encode("utf-8")),
+                "base_tile_sha1_12": base_tiles,
             }
         )
 
@@ -616,6 +712,24 @@ def cmd_check() -> int:
         return 1
 
     total_bytes = 0
+    own_errs: list[str] = []
+    for e in entries:
+        sid = int(e["sheet_id"], 16)
+        base_tiles = e.get("base_tile_sha1_12")
+        if not isinstance(base_tiles, list) or len(base_tiles) != 64:
+            print(f"ERROR: {e['sheet_id']} has no base_tile_sha1_12; rerun build", file=sys.stderr)
+            return 1
+        cur_tiles = _tile_hashes(
+            sheet_codec.text_to_grid((REPO_ROOT / e["txt_path"]).read_text(encoding="utf-8"))
+        )
+        changed = {t for t in range(64) if cur_tiles[t] != base_tiles[t]}
+        own_errs += ownership_errors(sid, changed)
+    if own_errs:
+        for msg in own_errs:
+            print(f"ERROR: ownership {msg}", file=sys.stderr)
+        print(f"ERROR: {len(own_errs)} tile ownership violation(s)", file=sys.stderr)
+        return 1
+
     for e in entries:
         txt_p = REPO_ROOT / e["txt_path"]
         lz2_p = REPO_ROOT / e["lz2_path"]
