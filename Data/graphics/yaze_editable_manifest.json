@@ -9495,6 +9495,111 @@
         "dma_budget": "2048 B 1-page Yaze-editable 4BPP donor pack",
         "strict_gutters": true
       }
+    },
+    {
+      "id": "sky_loomi",
+      "category": "npcs",
+      "label": "The Loomi Sky Islands 3BPP Sheet (Global $F7 / spr $84, OOSG W2+W3)",
+      "compiled_4bpp": "Data/graphics/sprites/gF7_loomi_yaze_3bpp.bin",
+      "compiled_extra": [
+        "Data/graphics/sprites/gF7_loomi.txt"
+      ],
+      "editable_png": "Data/graphics/sprites/gF7_loomi_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/sprites/gF7_loomi_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/sprites/gF7_loomi_yaze_palette.pal",
+      "companion_pals": {
+        "sp3_pink": "Data/graphics/sprites/gF7_loomi_sp3_pink.pal",
+        "sp6_gold": "Data/graphics/sprites/gF7_loomi_sp6_gold.pal",
+        "sp5_green": "Data/graphics/sprites/gF7_loomi_sp5_green.pal",
+        "sp2_cloud": "Data/graphics/sprites/gF7_loomi_sp2_cloud.pal"
+      },
+      "generator_script": "Scripts/Generate/build_sky_npc_sheets.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import sky_loomi --from-png",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (Sky-Blue) + SP3 (Pink) + SP6 Aux3[$0A] (Gold) + SP5 Aux3[$03] (Green) + SP2 (Cloud/Feather)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "custom_script",
+        "module": "build_sky_npc_sheets",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 1536,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (128x32 native 3BPP, Slot 1 $40-$7F)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 1536,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "0 B custom NMI DMA (native LZ2 3BPP sheet $F7 / spr $84)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "sky_wind_tribe",
+      "category": "npcs",
+      "label": "The Wind Tribe Sky Islands 3BPP Sheet (Global $F8 / spr $85, OOSG W2+W3)",
+      "compiled_4bpp": "Data/graphics/sprites/gF8_wind_tribe_yaze_3bpp.bin",
+      "compiled_extra": [
+        "Data/graphics/sprites/gF8_wind_tribe.txt"
+      ],
+      "editable_png": "Data/graphics/sprites/gF8_wind_tribe_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/sprites/gF8_wind_tribe_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/sprites/gF8_wind_tribe_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_sky_npc_sheets.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import sky_wind_tribe --from-png",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (Gregal/Hailey/Siroc/Scholar \u2014 OW $84+$85 & Room $00F7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "custom_script",
+        "module": "build_sky_npc_sheets",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 1536,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (128x32 native 3BPP, Slot 2 $80-$BF)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 1536,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "0 B custom NMI DMA (native LZ2 3BPP sheet $F8 / spr $85)",
+        "strict_gutters": true
+      }
     }
   ]
 }
