@@ -100,6 +100,10 @@ class BuildRomFastAsmTests(unittest.TestCase):
             'sys.exit(0)\n',
         )
         write_rel(
+            "Scripts/Build/check_rom_pack_overlap.py",
+            "import sys\nsys.exit(0)\n",
+        )
+        write_rel(
             "Scripts/Generate/generate_hack_manifest.py",
             'import json, pathlib, sys\n'
             'pathlib.Path(sys.argv[sys.argv.index("--output")+1]).write_text(json.dumps({"fixture": True}))\n',

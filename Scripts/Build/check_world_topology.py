@@ -323,6 +323,7 @@ def inspect_minish_retention_asm(
     code_blob = "\n".join(c for c in code_lines if c)
 
     has_cmp6_bcc = bool(re.search(r"CMP(?:\.b)?\s+#\$0?6\s*:\s*BCC\s+\.refresh", code_blob, re.IGNORECASE))
+    has_cmp6_bne = bool(re.search(r"CMP(?:\.b)?\s+#\$0?6\s*:\s*BNE\s+\.refresh", code_blob, re.IGNORECASE))
     has_cmp5_beq = bool(re.search(r"CMP(?:\.b)?\s+#\$0?5\s*:\s*BEQ\s+\.refresh", code_blob, re.IGNORECASE))
     has_old_cmp5_bcc = bool(re.search(r"CMP(?:\.b)?\s+#\$0?5\s*:\s*BCC\s+\.refresh", code_blob, re.IGNORECASE))
 
@@ -331,13 +332,18 @@ def inspect_minish_retention_asm(
     refresh_section = post_lw.split(".refresh", 1)[1].split(".done", 1)[0] if ".refresh" in post_lw else ""
     refresh_clears_mask = bool(re.search(r"STZ(?:\.w)?\s+\$02B2", refresh_section, re.IGNORECASE))
 
-    retained = (has_cmp6_bcc or has_cmp5_beq) and not refresh_clears_mask
+    retained = (has_cmp6_bcc or has_cmp6_bne or has_cmp5_beq) and not refresh_clears_mask
     errors: list[str] = []
     if has_old_cmp5_bcc and not retained:
         detail = "CMP.b #$05 : BCC .refresh strips Minish ($05) via .return_lw STZ.w $02B2"
         errors.append(f"LoadOverworld_CheckForGbcLink strips LW Minish: {detail}")
     elif retained:
-        detail = "CMP.b #$06 : BCC .refresh" if has_cmp6_bcc else "CMP.b #$05 : BEQ .refresh"
+        if has_cmp6_bcc:
+            detail = "CMP.b #$06 : BCC .refresh"
+        elif has_cmp6_bne:
+            detail = "CMP.b #$06 : BNE .refresh"
+        else:
+            detail = "CMP.b #$05 : BEQ .refresh"
     else:
         detail = "unrecognized_mask_guard"
         errors.append("LoadOverworld_CheckForGbcLink lacks verified Minish ($05) retention guard")

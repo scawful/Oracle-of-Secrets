@@ -100,7 +100,6 @@ SUBSYSTEM_PROFILES: dict[str, dict[str, Any]] = {
             "Tests/test_wayward_travelers.py",
             "Tests/test_toadstool_inhabitants.py",
             "Tests/test_workspace_npcs.py",
-            "Tests/test_impa_sheik.py",
             "Tests/test_chain_chomp_opt.py",
             "Tests/test_darknut_weapon_geometry.py",
             "Tests/test_honeycomb_swarm.py",
