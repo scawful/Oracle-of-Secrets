@@ -686,7 +686,7 @@ def parse_runtime_vram_contracts(root: Path = ROOT) -> dict[str, Any]:
     contracts: dict[str, Any] = {
         "girl_maku_vram": [0x5000, 0x5200, 0x5C00, 0x5CC0, 0x5D00, 0x5DC0],
         "girl_maku_slots": {0, 1, 2, 3},
-        "kydrog_stalfos_slots": [(0, 0xBB), (3, 0x80)],
+        "kydrog_stalfos_slots": [(0, 0xBB), (1, 0x80)],
         "eon_owl_arrival": {"area": 0x40, "spriteset": 0x18, "slot": 0, "sheet": 0xB5},
         "wolfos_slots": {2, 3},
         "korok_slots": {0, 1, 2},

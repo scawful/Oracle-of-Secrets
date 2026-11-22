@@ -747,6 +747,7 @@ def check_relocation_partition(
         ("kits.asm Bank $45 ($458000-$45EFFF)", 0x228000, 0x22F000),
         ("sheet_overrides.py globals ($478000-$47FFFF)", 0x238000, 0x240000),
         ("dungeon_bg_overrides.py ($5D8000-$5D9FFF)", 0x2E8000, 0x2EA000),
+        ("b68.1 base ROM Graveyard/Church/Bean sheets ($5DC000-$5DDFFF)", 0x2EC000, 0x2EE000),
         ("OOSG v1 window tables ($5DFC00-$5DFD7F)", 0x2EFC00, 0x2EFD80),
         ("Bank $62 Shrine/ShipC3 ($628000-$62FFFF)", 0x310000, 0x318000),
     ]

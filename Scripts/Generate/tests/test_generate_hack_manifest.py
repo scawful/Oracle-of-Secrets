@@ -996,20 +996,25 @@ class ReachableSourceTest(unittest.TestCase):
         self.assertTrue({"0x07", "0x1F", "0x22"}.issubset(
             manifest_with_bg["graphics_sheet_regions"]["reserved_sheets"]))
         # Expanded 4 MiB dev ROMs partition Yaze graphics relocation into dedicated shared Bank $5D
-        # ($5DA000-$5DFBFF, 23 KiB), keeping Bank $23 $DF-$FE base streams ($FA/$FB/$FC) and
-        # Bank $47/$44 sheet_overrides completely disjoint.
+        # slices ($5DA000-$5DBFFF 8 KiB + $5DE000-$5DFBFF 7 KiB = 15 KiB), excluding $5DC000-$5DDFFF
+        # (b68.1 base-ROM Graveyard/Church/Bean sheets $50/$4B/$81), Bank $23 $DF-$FE base streams,
+        # and Bank $47/$44 sheet_overrides.
         rom_4m = self.fixture.write_dev_rom(rom_size=0x400000)
         manifest_4m = generate_manifest(self.fixture.root, dev_rom_path=rom_4m)
         self.assertEqual(
             manifest_4m["graphics_sheet_regions"]["allocation_regions"],
-            [{"start": "0x5DA000", "end": "0x5DFC00"}],
+            [
+                {"start": "0x5DA000", "end": "0x5DC000"},
+                {"start": "0x5DE000", "end": "0x5DFC00"},
+            ],
         )
-        # Verify Bank $47 / Bank $44 / $5D8000 / $5DFC00 overlap is refused fail-closed.
+        # Verify Bank $47 / Bank $44 / $5D8000 / $5DC000 / $5DFC00 overlap is refused fail-closed.
         from generate_hack_manifest import _validate_graphics_relocation_regions
         for bad_region in (
             {"start": "0x478000", "end": "0x47FC00"},
             {"start": "0x448000", "end": "0x44D000"},
             {"start": "0x5D8000", "end": "0x5DA000"},
+            {"start": "0x5DC000", "end": "0x5DE000"},
             {"start": "0x5DF000", "end": "0x5DFD00"},
         ):
             bad_manifest = json.loads(json.dumps(manifest_4m))

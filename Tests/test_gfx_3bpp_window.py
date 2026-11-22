@@ -792,7 +792,10 @@ incsrc "{REPO_ROOT / 'Core' / 'gfx_sheet_table.asm'}"
             )
             self.assertEqual(
                 manifest["graphics_sheet_regions"]["allocation_regions"],
-                [{"start": "0x5DA000", "end": "0x5DFC00"}],
+                [
+                    {"start": "0x5DA000", "end": "0x5DC000"},
+                    {"start": "0x5DE000", "end": "0x5DFC00"},
+                ],
             )
             win = manifest["graphics_sheet_window"]
             self.assertEqual(win["header_snes"], "0x0FFED0")

@@ -196,18 +196,16 @@ OBJECT_ALLOCATION_REGIONS_PC = (
     (0x1486B3, 0x150000),
 )
 CANONICAL_LOROM_ROM_END_PC = 0x3F0000
-YAZE_GFX_RELOCATION_BANK5D_START = 0x5DA000
-YAZE_GFX_RELOCATION_BANK5D_END = 0x5DFC00
 YAZE_GFX_RELOCATION_BANK5D_MIN_ROM_BYTES = 0x2F0000
 YAZE_GFX_RELOCATION_BANK23_REGIONS = (
     {"start": "0x238000", "end": "0x23C000"},
     {"start": "0x23D000", "end": "0x23FC00"},
 )
+# Exclude $5D8000-$5D9FFF (dungeon BG overrides), $5DC000-$5DDFFF (b68.1 base-ROM
+# Graveyard/Church/Bean-Vendor sheets $50/$4B/$81), and $5DFC00-$5DFD7F (OOSG tables).
 YAZE_GFX_RELOCATION_BANK5D_REGIONS = (
-    {
-        "start": f"0x{YAZE_GFX_RELOCATION_BANK5D_START:06X}",
-        "end": f"0x{YAZE_GFX_RELOCATION_BANK5D_END:06X}",
-    },
+    {"start": "0x5DA000", "end": "0x5DC000"},
+    {"start": "0x5DE000", "end": "0x5DFC00"},
 )
 
 AUDITED_UNRESOLVED_ORG_CONTRACTS = {
@@ -524,7 +522,7 @@ def scan_bank_ownership(
         0x23: "Yaze graphics below $23FC00; Oracle helpers/tables at $23FC00-$23FFFF",
         0x28: "ZSCustomOverworld (yaze writes overworld data, ASM patches hooks on top)",
         0x20: "Overworld map data (shared between yaze overworld editor and ASM)",
-        0x5D: "Dungeon BG sheets at $5D8000-$5D9FFF; Yaze graphics sheet relocation at $5DA000-$5DFBFF; OOSG v1 per-world $DF-$FE window pointer tables at $5DFC00-$5DFD7F (unclaimed slots Yaze-writable)",
+        0x5D: "Dungeon BG sheets at $5D8000-$5D9FFF; Yaze graphics sheet relocation at $5DA000-$5DBFFF and $5DE000-$5DFBFF (15 KiB); base ROM Graveyard/Church/Bean sheets ($50/$4B/$81) at $5DC000-$5DDFFF; OOSG v1 per-world $DF-$FE window pointer tables at $5DFC00-$5DFD7F (unclaimed slots Yaze-writable)",
     }
 
     # Banks that are NOT in the dev ROM at all (asar creates them via ROM expansion)
@@ -1168,6 +1166,24 @@ def _base_rom_extended_sheet_pc_extents(dev_data: bytes) -> list[tuple[str, int,
         return []
     from sheet_table import decomp, pc as sheet_pc
     extents: list[tuple[str, int, int]] = []
+    # 1. Check $00..$DE base-ROM sheets stored in Bank $5D (e.g. b68.1 Graveyard $4B/$50/$81).
+    for sid in range(0xDF):
+        snes = (
+            (dev_data[0x004F80 + sid] << 16)
+            | (dev_data[0x00505F + sid] << 8)
+            | dev_data[0x00513E + sid]
+        )
+        if ((snes >> 16) & 0x7F) != 0x5D or (snes & 0xFFFF) < 0x8000:
+            continue
+        start_pc = sheet_pc(snes)
+        if start_pc >= len(dev_data):
+            continue
+        try:
+            _, consumed = decomp(dev_data, snes)
+        except (IndexError, ValueError):
+            consumed = 1
+        extents.append((f"base_rom_bank5d_sheet_${sid:02X}", start_pc, start_pc + max(1, consumed)))
+    # 2. Check $DF..$FE extended base-ROM sheets (invisible to Yaze's kGfxSheetCount=223 scan).
     for sid in range(0xDF, 0xFF):
         snes = (
             (dev_data[0x11FD00 + sid] << 16)
@@ -1241,6 +1257,7 @@ def _validate_graphics_relocation_regions(
                 ))
     if has_gfx_sheet_table:
         forbidden.append(("Core/gfx_sheet_table.asm_tables", 0x11FC00, 0x120000))
+        forbidden.append(("base_rom_bank5d_graveyard_sheets", 0x2EC000, 0x2EE000))
         forbidden.append(("OOSG_window_tables", 0x2EFC00, 0x2EFD80))
     if has_dungeon_bg_sheets:
         forbidden.append(("dungeon_bg_sheets", 0x2E8000, 0x2EA000))
@@ -2730,9 +2747,10 @@ def generate_manifest(
             "protected, including padding; the mapped endpoint grants no bank $24 storage."
         )
     # Graphics relocation: expanded 4 MiB OOSG ROMs (Core/gfx_sheet_table.asm active) use
-    # dedicated shared Bank $5D space ($5DA000-$5DFBFF, 23 KiB), completely isolated from
-    # Bank $23 $DF-$FE base streams (Dragon Ship $FA/$FB/$FC), Bank $47/$44 sheet_overrides,
-    # $5D8000-$5D9FFF dungeon BG overrides, and $5DFC00-$5DFD7F OOSG window tables.
+    # dedicated shared Bank $5D slices ($5DA000-$5DBFFF 8 KiB + $5DE000-$5DFBFF 7 KiB = 15 KiB),
+    # completely isolated from Bank $23 $DF-$FE base streams (Dragon Ship $FA/$FB/$FC),
+    # Bank $47/$44 sheet_overrides, $5D8000-$5D9FFF dungeon BG overrides, $5DC000-$5DDFFF
+    # b68.1 base-ROM Graveyard/Church/Bean sheets ($50/$4B/$81), and $5DFC00-$5DFD7F OOSG tables.
     # Legacy 2 MiB ROMs and non-OOSG manifests retain Bank $23.
     has_gfx_sheet_table = root / "Core/gfx_sheet_table.asm" in asm_sources
     use_bank5d_relocation = has_gfx_sheet_table and (
@@ -2740,9 +2758,10 @@ def generate_manifest(
     )
     if use_bank5d_relocation:
         gfx_reloc_desc = (
-            "Dedicated Yaze graphics sheet relocation in shared bank $5D ($5DA000-$5DFBFF, 23 KiB); "
+            "Dedicated Yaze graphics sheet relocation in shared bank $5D ($5DA000-$5DBFFF + $5DE000-$5DFBFF, 15 KiB); "
             "isolated from Bank $23 $DF-$FE base streams ($FA/$FB/$FC), D3 sheets ($23C000-$23CFFF), "
-            "Bank $47/$44 sheet_overrides, $5D8000-$5D9FFF dungeon BG overrides, and $5DFC00-$5DFD7F OOSG tables."
+            "Bank $47/$44 sheet_overrides, $5D8000-$5D9FFF dungeon BG overrides, $5DC000-$5DDFFF base ROM "
+            "Graveyard/Church/Bean sheets ($50/$4B/$81), and $5DFC00-$5DFD7F OOSG tables."
         )
         gfx_reloc_regions = [dict(r) for r in YAZE_GFX_RELOCATION_BANK5D_REGIONS]
     else:

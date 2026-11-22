@@ -208,7 +208,13 @@ incsrc "Overworld/richard_quest.asm"
 if !SPECIAL_OVERWORLD_NATIVE == 1
 incsrc "Overworld/special_overworld/edge_guard.asm"
 endif
+; Relocated to Bank $5E ($5E8C00-$5E8FFF, between door_surrounds $5E8BFF and TapRoll $5E9000)
+; after Part 0 intro edge_guard growth pushed Bank $34 past Wayward Villager ($34BC00).
+pushpc
+org $5E8C00 ; @manifest-org-bank=$5E
 incsrc "Overworld/village_bar_exit.asm"
+assert pc() <= $5E9000, "Overworld village_bar_exit crossed $5E9000 (TapRoll)"
+pullpc
 incsrc "Overworld/liftables_palette_fix.asm"
 
 Overworld_Bank34CodeEnd:

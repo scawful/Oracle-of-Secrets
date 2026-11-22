@@ -189,18 +189,21 @@ class TestSpriteSheetCompat(unittest.TestCase):
         self.assertEqual(cols[0]["colliding_slot"], 3)
         self.assertIn("0x5C00", cols[0]["vram_targets"])
 
-    def test_sw80_kydrog_stalfos_art_wipes_kydrog_not_farore(self):
+    def test_sw80_kydrog_stalfos_art_preserves_kydrog_and_farore_after_slot1_fix(self):
         b = SyntheticRomBuilder()
         b.set_ow_meta(0x80, 1, 0x0C)
-        b.set_ow_sprites(0x80, 1, [(16, 8, 0x7B), (30, 7, 0x73), (17, 4, 0x59), (26, 11, 0x5A)])
+        # e7a65fd6 moved KydrogAmbush_LoadStalfosArt from Slot 3 ($5C) to Slot 1 ($54):
+        # Kydrog (0x7B, Slot 3), Farore (0x73, Slot 2), and Slot-3 companions (0x59/0x5A) stay intact,
+        # while a Slot-1 reader (0x41 BlueSoldier) is still detected if placed in the ambush.
+        b.set_ow_sprites(0x80, 1, [(16, 8, 0x7B), (30, 7, 0x73), (17, 4, 0x59), (26, 11, 0x5A), (12, 12, 0x41)])
         rep = cssc.scan_rom_sprite_compat(bytes(b.rom), root=ROOT)
         cols = [c for c in rep["ow_runtime_vram_collisions"] if c["map_id"] == "0x80"]
         victims = {c["victim_sprite_id"] for c in cols}
-        self.assertIn("0x7B", victims)
-        self.assertIn("0x59", victims)
-        self.assertIn("0x5A", victims)
-        # Farore (0x73) reads Slot 2 (0xC8), untouched by Stalfos Slot 0/3 write
+        self.assertIn("0x41", victims)
+        self.assertNotIn("0x7B", victims)
         self.assertNotIn("0x73", victims)
+        self.assertNotIn("0x59", victims)
+        self.assertNotIn("0x5A", victims)
 
     def test_ow2a_soldier_0x80_skeleton_rejected_and_intropatrol_scoped(self):
         b = SyntheticRomBuilder()
@@ -340,7 +343,7 @@ class TestSpriteSheetCompat(unittest.TestCase):
     def test_runtime_vram_asm_parser_reads_repo_contracts(self):
         contracts = cssc.parse_runtime_vram_contracts(ROOT)
         self.assertEqual(contracts["girl_maku_slots"], {0, 1, 2, 3})
-        self.assertEqual(contracts["kydrog_stalfos_slots"], [(0, 0xBB), (3, 0x80)])
+        self.assertEqual(contracts["kydrog_stalfos_slots"], [(0, 0xBB), (1, 0x80)])
         self.assertEqual(contracts["eon_owl_arrival"], {"area": 0x40, "spriteset": 0x18, "slot": 0, "sheet": 0xB5})
         self.assertEqual(contracts["wolfos_slots"], {2, 3})
 

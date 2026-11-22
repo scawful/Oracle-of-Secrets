@@ -33,6 +33,7 @@ class BankChecks(unittest.TestCase):
             [{"start": "0x478000", "end": "0x47FC00"}],
             [{"start": "0x448000", "end": "0x44E000"}],
             [{"start": "0x5D8000", "end": "0x5DA000"}],
+            [{"start": "0x5DC000", "end": "0x5DE000"}],
             [{"start": "0x5DFA00", "end": "0x5DFD00"}],
             [{"start": "0x628000", "end": "0x62C000"}],
         ):
