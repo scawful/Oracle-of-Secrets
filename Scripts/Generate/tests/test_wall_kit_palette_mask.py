@@ -117,6 +117,7 @@ class WallKitMaskSchemaTest(unittest.TestCase):
                  mock.patch.object(profiles,'floor_chars',return_value=protected_floor), \
                  mock.patch.object(profiles,'door_chars',return_value={0x1AC}), \
                  mock.patch.object(sheet_table,'ptr',side_effect=lambda data,sid:sid), \
+                 mock.patch.object(profiles,'kit_sheet_ptr',side_effect=lambda data,sid:sid), \
                  mock.patch.object(sheet_table,'decomp',side_effect=lambda data,sid:(raw if sid==0xF3 else bytes(1536),0)):
                 if ok:self.assertEqual(profiles.verify_kit_glyph_ownership(b'')['kit_sheets_checked'],1)
                 else:
@@ -134,9 +135,26 @@ class WallKitMaskSchemaTest(unittest.TestCase):
              mock.patch.object(profiles,'floor_chars',return_value=set()), \
              mock.patch.object(profiles,'door_chars',return_value={0x1AC}), \
              mock.patch.object(sheet_table,'ptr',return_value=0), \
+             mock.patch.object(profiles,'kit_sheet_ptr',return_value=0), \
              mock.patch.object(sheet_table,'decomp',return_value=(raw,0)):
             with self.assertRaisesRegex(ValueError,'protected/unowned'):
                 profiles.verify_kit_glyph_ownership(b'')
+
+    def test_kit_sheet_ptr_reads_the_dungeon_window_row_render_kits_writes(self):
+        import sheet_table
+        data=bytearray(0x300000)
+        for base,value in zip(profiles.OOSG_WINDOW_ARRAYS,(0x63,0xA1,0x23)):
+            data[profiles.snes_pc(base+3*32+(0xFD-0xDF))]=value
+        self.assertEqual(profiles.kit_sheet_ptr(bytes(data),0xFD),0x63A123)
+        with mock.patch.object(sheet_table,'ptr',return_value=0x123456) as ptr:
+            self.assertEqual(profiles.kit_sheet_ptr(bytes(data),0x0B),0x123456)
+        ptr.assert_called_once()
+        asm=profiles.render_kits()
+        for kit in profiles.load_kits():
+            for sheet in kit.get('sheets',[]):
+                sid=profiles.hx(sheet.get('sheet'))
+                if sid is not None and sid>=0xDF:
+                    self.assertIn(f"org ${0x5DFC00+3*32+sid-0xDF:06X}",asm)
 
     def test_generated_descriptor_reuses_selector_tables_and_preserves_class_count(self):
         asm=profiles.render()

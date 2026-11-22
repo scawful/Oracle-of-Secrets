@@ -1242,6 +1242,22 @@ def verify_palette_ownership(data: bytes) -> dict:
             "private_palettes": [f"0x{p:02X}" for p in PRIVATE_PALETTES]}
 
 
+# Kit rows $DF-$FE are written into the OOSG dungeon-world (world 3) window,
+# not the global $23FD00 arrays (see render_kits).
+OOSG_WINDOW_ARRAYS = (0x5DFC00, 0x5DFC80, 0x5DFD00)
+OOSG_WINDOW_BASE, OOSG_DUNGEON_WORLD = 0xDF, 3
+
+
+def kit_sheet_ptr(data: bytes, sid: int) -> int:
+    """Return the sheet pointer the dungeon loader uses for a kit row."""
+    from sheet_table import ptr
+    if sid < OOSG_WINDOW_BASE:
+        return ptr(data, sid)
+    index = OOSG_DUNGEON_WORLD * 32 + (sid - OOSG_WINDOW_BASE)
+    bank, high, low = (data[snes_pc(a + index)] for a in OOSG_WINDOW_ARRAYS)
+    return (bank << 16) | (high << 8) | low
+
+
 def verify_kit_glyph_ownership(data: bytes) -> dict:
     """Preserve native floors/animation and protect doors in the new mask slot."""
     import lz2
@@ -1255,7 +1271,7 @@ def verify_kit_glyph_ownership(data: bytes) -> dict:
         for sheet in kit.get("sheets", []):
             sid, source, slot = hx(sheet.get("sheet")), hx(sheet["copy_of"]), sheet["slot"]
             if sid is not None:
-                actual = bytes(decomp(data, ptr(data, sid))[0])
+                actual = bytes(decomp(data, kit_sheet_ptr(data, sid))[0])
                 tag = f"sheet ${sid:02X}"
             else:
                 rf = hx(sheet["remap_from"])
