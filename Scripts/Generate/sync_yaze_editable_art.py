@@ -520,7 +520,24 @@ def render_preview(
     sheet_h = int(layout["sheet_height"])
     if layout["kind"] == "linear_4bpp":
         grid = kit.linear_4bpp_to_sheet(raw_4bpp, sheet_height=sheet_h)
-        blocks = [kit.BlockSpec("full_sheet", 0, 0, 0, kit.YAZE_SHEET_WIDTH, sheet_h, palette="primary")]
+        page_palettes = {
+            page["offset"]: page.get("palette", "primary")
+            for page in layout.get("pages", [])
+        }
+        blocks = []
+        for page_number, y in enumerate(range(0, sheet_h, kit.YAZE_PAGE_HEIGHT)):
+            offset = page_number * kit.YAZE_PAGE_BYTES
+            blocks.append(
+                kit.BlockSpec(
+                    f"page_{page_number}",
+                    offset,
+                    0,
+                    y,
+                    kit.YAZE_SHEET_WIDTH,
+                    min(kit.YAZE_PAGE_HEIGHT, sheet_h - y),
+                    palette=page_palettes.get(offset, "primary"),
+                )
+            )
     else:
         blocks = _parse_blocks(entry)
         grid = kit.compiled_4bpp_to_sheet(raw_4bpp, blocks, sheet_height=sheet_h)

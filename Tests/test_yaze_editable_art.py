@@ -81,6 +81,59 @@ def _stage_asset_into_tmp(tmp_root: Path, entry: dict) -> None:
 
 
 class TestYazeEditableArt(unittest.TestCase):
+    def test_linear_preview_uses_each_pages_palette(self) -> None:
+        manifest = yaze_sync.load_manifest()
+        target_id = (
+            "d6_goron_timber"
+            if any(e["id"] == "d6_goron_timber" for e in manifest["assets"])
+            else "glacia_droplets_cave"
+        )
+        entry = yaze_sync.get_asset_entry(target_id, manifest)
+        grid = kit.linear_4bpp_to_sheet(
+            (ROOT / entry["compiled_4bpp"]).read_bytes(),
+            sheet_height=entry["tile_layout"]["sheet_height"],
+        )
+        palettes = yaze_sync._all_palettes_rgb(entry)
+        self.assertGreater(
+            len({page.get("palette", "primary") for page in entry["tile_layout"]["pages"]}),
+            1,
+        )
+        saw_non_primary_color = False
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "preview.png"
+            yaze_sync.render_preview(entry, path, scale=1)
+            with Image.open(path) as preview:
+                for page in entry["tile_layout"]["pages"]:
+                    y0 = page["offset"] // kit.YAZE_PAGE_BYTES * kit.YAZE_PAGE_HEIGHT
+                    y1 = min(y0 + kit.YAZE_PAGE_HEIGHT, len(grid))
+                    pal_name = page.get("palette", "primary")
+                    pt = next(
+                        (
+                            (x, y)
+                            for y in range(y0, y1)
+                            for x, index in enumerate(grid[y])
+                            if index
+                            and (
+                                pal_name == "primary"
+                                or palettes[pal_name][index] != palettes["primary"][index]
+                            )
+                        ),
+                        None,
+                    )
+                    if pt is None:
+                        pt = next(
+                            (x, y)
+                            for y in range(y0, y1)
+                            for x, index in enumerate(grid[y])
+                            if index
+                        )
+                    x, y = pt
+                    color = palettes[pal_name][grid[y][x]]
+                    if pal_name != "primary" and color != palettes["primary"][grid[y][x]]:
+                        saw_non_primary_color = True
+                    self.assertEqual(preview.getpixel((16 + x, 34 + y))[:3], color)
+        self.assertTrue(saw_non_primary_color)
+
     def test_01_cli_check_and_list_exit_zero(self) -> None:
         manifest = yaze_sync.load_manifest()
         ids = [e["id"] for e in manifest["assets"]]
