@@ -48,10 +48,14 @@ assert read4($01C31B) == $6B04C79C, "Underworld_HandleRoomTags tail moved"
 assert read4($01BD01) == $F00498CC && read1($01BD05) == $25, "RoomDraw_DrawAllObjects chest restore site moved"
 
 ; OpenItemChest RoomData_ChestItems tail: CPX.w #<table_end> : BEQ .no_chest_found
-; Supports editor-compacted chest tables (e.g. Shrine of Origins $01F8->$01F5).
+; Supports both native ($01:E96E, <= $01F8) and OOSX 512-chest ($6D:9880, <= $0600)
+; lengths while keeping $01:EBF6 / $01:EBFB clean for Yaze/z3ed.
 !SHIP_C3_CHEST_TABLE_END #= read2($01EBF6)
-assert read1($01EBF5) == $E0 && read2($01EBF8) == $E6F0, "OpenItemChest loop end moved"
-assert !SHIP_C3_CHEST_TABLE_END > 0 && !SHIP_C3_CHEST_TABLE_END <= $01F8 && (!SHIP_C3_CHEST_TABLE_END%3) == 0, "Invalid RoomData_ChestItems size"
+!SHIP_C3_CHEST_BEQ #= read2($01EBF8)
+assert read1($01EBF5) == $E0, "OpenItemChest CPX opcode moved"
+assert !SHIP_C3_CHEST_BEQ == $E6F0 || !SHIP_C3_CHEST_BEQ == $44F0, "OpenItemChest loop end moved"
+assert !SHIP_C3_CHEST_TABLE_END > 0 && !SHIP_C3_CHEST_TABLE_END <= $0600 && (!SHIP_C3_CHEST_TABLE_END%3) == 0, "Invalid RoomData_ChestItems size"
+assert read4($01EC3E) == $8D990019 || read1($01EC3E) == $5C, "OpenItemChest .small_chest continuation moved"
 
 ; Verify target Bank $62 high-half slot is unoccupied before writing.
 for ship_c3_probe = $62C000..$62C280
@@ -68,10 +72,9 @@ org $01BD01 ; @hook module=Dungeons name=ShipC3_RoomLoadRestore kind=jml target=
   NOP
 assert pc() == $01BD06
 
-org $01EBF5 ; @hook module=Dungeons name=ShipC3_ChestLookup kind=jml target=ShipC3_ChestLookup expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=5
+org $01EC3E ; @hook module=Dungeons name=ShipC3_ChestLookup kind=jml target=ShipC3_ChestLookup expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=4
   JML ShipC3_ChestLookup
-  NOP
-assert pc() == $01EBFA
+assert pc() == $01EC42
 pullpc
 
 pushpc
@@ -223,12 +226,11 @@ ShipC3_RoomLoadRestore:
   JML $01BD2B
 }
 
-; Entry from $01EBF5 (OpenItemChest RoomData_ChestItems loop end).
-; M=16, X=16, DBR=$01. If no table entry matched room $00C3 and chest slot 0 is
-; solved, award the Boss Key ($32) through vanilla OpenItemChest.small_chest.
+; Entry from $01EC3E (OpenItemChest table scan end via BEQ $01EC3E at $01EBF8).
+; M=16, X=16, DBR=$00. If no table entry matched room $00C3 and chest slot 0 is
+; solved, award the Boss Key ($32) through $01EC3A (OOSX_SmallChest_Open).
 ShipC3_ChestLookup:
 {
-  CPX.w #!SHIP_C3_CHEST_TABLE_END : BNE .vanilla_continue
   LDA.b $A0 : CMP.w #!SHIP_C3_ROOM : BNE .not_found
   LDA.b $0E : CMP.w #$0001 : BNE .not_found
   LDA.l ShipC3PlateFlags : AND.w #!ShipC3_PlateSolved : BEQ .not_found
@@ -239,9 +241,6 @@ ShipC3_ChestLookup:
 
   .not_found
   JML $01EBE0
-
-  .vanilla_continue
-  JML $01EBFA
 }
 
 ShipC3_End:

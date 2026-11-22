@@ -1018,7 +1018,7 @@ TimeSystem_PalStage3:
   INC.b $15
   RTL
 }
-assert pc() <= $68F000, "LoadDayNight_LutFast exceeded Bank $68 slice ($688900..$68EFFF)"
+assert pc() <= $68A000, "LoadDayNight_LutFast exceeded Bank $68 slice ($688900..$689FFF, before OOSX $68A000)"
 pullpc
 endif
 

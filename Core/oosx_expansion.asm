@@ -1,0 +1,684 @@
+; ============================================================================
+; OOSX v1 — Stage A Expansion Tables & Runtime Hooks ($68:A000..$68:BFFF)
+;
+; Locked Bank $68 Stage A Layout (#180, PC 0x342000..0x343FFF, 0 B Bank $2B delta):
+;   1. OOSX v1 64-byte header              @ $68:A000..$68:A03F
+;   2. 256 Overworld Exits ($00..$FF)       @ $68:A040..$68:B73F (5,888 B SOA)
+;   3.  64 Overworld Holes ($00..$3F)       @ $68:B740..$68:B87F (320 B SOA)
+;   4. 512 Chest Items ($000..$1FF)         @ $68:B880..$68:BE7F (1,536 B records)
+;   5.  16 Full Dungeon IDs ($00..$1E)      @ $68:BE80..$68:BE9F (masks) + $7EF450..$7EF455
+;   6. Stage A Runtime Helpers              @ $68:BEA0..$68:BFFF (DBR invariant: keep caller DBR!)
+;   Plus 256 Overworld Entrances ($00..$FF) @ $1B:B96F (0..128) + $5E:8000 (129..255)
+;
+; Bank $68:C000..$68:EFFF remains strictly reserved for Stage B (OOSR v2);
+; $68:F000..$68:FFFF is Overworld/colorsub_lut.asm dispatcher.
+; Conditional-init preserves editor-saved OOSX tables and chest counts across rebuilds.
+; ============================================================================
+
+!OOSX_META_ADDR      = $68A000
+!OOSX_MAGIC_32       = $58534F4F ; "OOSX" little-endian
+!OOSX_VERSION        = $0001
+!OOSX_FLAGS_STAGE_A  = $001F
+!OOSX_EXIT_CAP       = 256
+!OOSX_OW_ENT_CAP     = 256
+!OOSX_HOLE_CAP       = 64
+!OOSX_CHEST_CAP      = 512
+!OOSX_DUNGEON_ID_CAP = 16
+!OOSX_OW_BASE_COUNT  = 129
+!OOSX_OW_EXT_STRIDE  = $0100
+
+!OOSX_VANILLA_EXITS  = 79
+!OOSX_VANILLA_HOLES  = 19
+
+; Stage A Overworld Exit SOA tables ($68:A040..$68:B73F = 5,888 B)
+OOSX_ExitRoomId      = $68A040 ; u16[256] ($FFFF = unused)
+OOSX_ExitMapId       = $68A240 ; u8[256]
+OOSX_ExitVram        = $68A340 ; u16[256]
+OOSX_ExitYScroll     = $68A540 ; u16[256]
+OOSX_ExitXScroll     = $68A740 ; u16[256]
+OOSX_ExitYPlayer     = $68A940 ; u16[256] ($FFFF = unused)
+OOSX_ExitXPlayer     = $68AB40 ; u16[256] ($FFFF = unused)
+OOSX_ExitYCam        = $68AD40 ; u16[256]
+OOSX_ExitXCam        = $68AF40 ; u16[256]
+OOSX_ExitScrollModY  = $68B140 ; u8[256]
+OOSX_ExitScrollModX  = $68B240 ; u8[256]
+OOSX_ExitDoorType1   = $68B340 ; u16[256]
+OOSX_ExitDoorType2   = $68B540 ; u16[256]
+
+; Stage A Overworld Hole SOA tables ($68:B740..$68:B87F = 320 B)
+OOSX_HolePos         = $68B740 ; u16[64] stored -0x400 ($FFFF = unused)
+OOSX_HoleArea        = $68B7C0 ; u16[64] ($FFFF = unused)
+OOSX_HoleEntrance    = $68B840 ; u8[64]  ($FF = unused)
+
+; Stage A Chest Records ($68:B880..$68:BE7F = 1,536 B)
+OOSX_Chests          = $68B880 ; 512 x 3-byte records ($FF,$FF,$FF = unused)
+
+pushpc
+
+; ----------------------------------------------------------------------------
+; Conditional-init of OOSX v1 Header + Bank $68 Stage A Tables ($68:A000..$68:BE7F)
+; ----------------------------------------------------------------------------
+if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
+  for oosx_chk = $68A000..$68C000
+    assert read1(!oosx_chk) == $00 || read1(!oosx_chk) == $FF, "Bank $68 Stage A slice ($68:A000..$68:BFFF) already occupied before OOSX v1 init"
+  endfor
+
+  !oosx_chest_len #= read2($01EBF6)
+  !oosx_chest_src #= read3($01EBFB)
+  assert !oosx_chest_src == $01E96E || !oosx_chest_src == $68B880, "Unexpected chest source pointer before OOSX v1 init"
+  assert !oosx_chest_len > 0 && !oosx_chest_len <= $0600 && (!oosx_chest_len%3) == 0, "Invalid chest table size before OOSX v1 init"
+
+  org !OOSX_META_ADDR ; @manifest-org-bank=$68 ; @hook module=Core name=OOSX_HeaderInit kind=data expected_m=none expected_x=none protected_size=64
+    db $4F, $4F, $53, $58         ; +0x00: ASCII "OOSX" (immune to active Asar char tables)
+    dw !OOSX_VERSION               ; +0x04: schema version ($0001)
+    dw !OOSX_FLAGS_STAGE_A         ; +0x06: Stage A feature bits ($001F)
+    dw !OOSX_EXIT_CAP              ; +0x08: exit_capacity (256)
+    dw !OOSX_OW_ENT_CAP            ; +0x0A: ow_ent_capacity (256)
+    dw !OOSX_HOLE_CAP              ; +0x0C: hole_capacity (64)
+    dw !OOSX_CHEST_CAP             ; +0x0E: chest_capacity (512)
+    db !OOSX_DUNGEON_ID_CAP        ; +0x10: dungeon_id_capacity (16)
+    db !OOSX_OW_BASE_COUNT         ; +0x11: ow_ent_base_count (129)
+    dw !OOSX_OW_EXT_STRIDE         ; +0x12: ow_ent_ext_plane_bytes (256)
+    dl OOSX_ExitRoomId : db $00    ; +0x14: exits_base_snes ($0068A040)
+    dl $1BB96F         : db $00    ; +0x18: ow_ent_base_snes ($001BB96F)
+    dl $5E8000         : db $00    ; +0x1C: ow_ent_ext_snes ($005E8000)
+    dl OOSX_HolePos    : db $00    ; +0x20: holes_base_snes ($0068B740)
+    dl OOSX_Chests     : db $00    ; +0x24: chests_snes ($0068B880)
+    dd $00000000                   ; +0x28: oosr_v2_header_snes (Stage B $0068C000)
+    dd $00000000                   ; +0x2C: oosr_v2_tables_snes (Stage B $0068C040)
+    dw $0140                       ; +0x30: oosr_v2_room_count (320 Stage A)
+    dw $0008                       ; +0x32: oosr_v2_sram_kb (8 KB Stage A)
+    dd $00000000                   ; +0x34: oosr_v2_ext_save_sram_snes (Stage B $00702000)
+    fillbyte $00 : fill 8          ; +0x38..+0x3F: reserved zero
+    assert pc() == $68A040
+
+    ; --- 13 SOA Overworld Exit Tables ($68:A040..$68:B73F) ---
+    ; 1. RoomId u16[256]
+    !oosx_i = 0
+    while !oosx_i < !OOSX_VANILLA_EXITS
+      dw read2($02DD8A+(!oosx_i*2))
+      !oosx_i #= !oosx_i+1
+    endwhile
+    while !oosx_i < !OOSX_EXIT_CAP
+      dw $FFFF
+      !oosx_i #= !oosx_i+1
+    endwhile
+    assert pc() == $68A240
+
+    ; 2. MapId u8[256]
+    !oosx_i = 0
+    while !oosx_i < !OOSX_VANILLA_EXITS
+      db read1($02DE28+!oosx_i)
+      !oosx_i #= !oosx_i+1
+    endwhile
+    while !oosx_i < !OOSX_EXIT_CAP
+      db $00
+      !oosx_i #= !oosx_i+1
+    endwhile
+    assert pc() == $68A340
+
+    ; 3. Vram u16[256]
+    !oosx_i = 0
+    while !oosx_i < !OOSX_VANILLA_EXITS
+      if !oosx_i == $2E && !DISABLE_OVERWORLD == 0
+        dw $11AA
+      else
+        dw read2($02DE77+(!oosx_i*2))
+      endif
+      !oosx_i #= !oosx_i+1
+    endwhile
+    while !oosx_i < !OOSX_EXIT_CAP
+      dw $0000
+      !oosx_i #= !oosx_i+1
+    endwhile
+    assert pc() == $68A540
+
+    ; 4. YScroll u16[256]
+    !oosx_i = 0
+    while !oosx_i < !OOSX_VANILLA_EXITS
+      if !oosx_i == $2E && !DISABLE_OVERWORLD == 0
+        dw $0239
+      else
+        dw read2($02DF15+(!oosx_i*2))
+      endif
+      !oosx_i #= !oosx_i+1
+    endwhile
+    while !oosx_i < !OOSX_EXIT_CAP
+      dw $0000
+      !oosx_i #= !oosx_i+1
+    endwhile
+    assert pc() == $68A740
+
+    ; 5. XScroll u16[256]
+    !oosx_i = 0
+    while !oosx_i < !OOSX_VANILLA_EXITS
+      if !oosx_i == $2E && !DISABLE_OVERWORLD == 0
+        dw $0150
+      else
+        dw read2($02DFB3+(!oosx_i*2))
+      endif
+      !oosx_i #= !oosx_i+1
+    endwhile
+    while !oosx_i < !OOSX_EXIT_CAP
+      dw $0000
+      !oosx_i #= !oosx_i+1
+    endwhile
+    assert pc() == $68A940
+
+    ; 6. YPlayer u16[256]
+    !oosx_i = 0
+    while !oosx_i < !OOSX_VANILLA_EXITS
+      if !oosx_i == $2E && !DISABLE_OVERWORLD == 0
+        dw $0289
+      else
+        dw read2($02E051+(!oosx_i*2))
+      endif
+      !oosx_i #= !oosx_i+1
+    endwhile
+    while !oosx_i < !OOSX_EXIT_CAP
+      dw $FFFF
+      !oosx_i #= !oosx_i+1
+    endwhile
+    assert pc() == $68AB40
+
+    ; 7. XPlayer u16[256]
+    !oosx_i = 0
+    while !oosx_i < !OOSX_VANILLA_EXITS
+      if !oosx_i == $2E && !DISABLE_OVERWORLD == 0
+        dw $01C8
+      else
+        dw read2($02E0EF+(!oosx_i*2))
+      endif
+      !oosx_i #= !oosx_i+1
+    endwhile
+    while !oosx_i < !OOSX_EXIT_CAP
+      dw $FFFF
+      !oosx_i #= !oosx_i+1
+    endwhile
+    assert pc() == $68AD40
+
+    ; 8. YCam u16[256]
+    !oosx_i = 0
+    while !oosx_i < !OOSX_VANILLA_EXITS
+      if !oosx_i == $2E && !DISABLE_OVERWORLD == 0
+        dw $02A8
+      else
+        dw read2($02E18D+(!oosx_i*2))
+      endif
+      !oosx_i #= !oosx_i+1
+    endwhile
+    while !oosx_i < !OOSX_EXIT_CAP
+      dw $0000
+      !oosx_i #= !oosx_i+1
+    endwhile
+    assert pc() == $68AF40
+
+    ; 9. XCam u16[256]
+    !oosx_i = 0
+    while !oosx_i < !OOSX_VANILLA_EXITS
+      if !oosx_i == $2E && !DISABLE_OVERWORLD == 0
+        dw $01CF
+      else
+        dw read2($02E22B+(!oosx_i*2))
+      endif
+      !oosx_i #= !oosx_i+1
+    endwhile
+    while !oosx_i < !OOSX_EXIT_CAP
+      dw $0000
+      !oosx_i #= !oosx_i+1
+    endwhile
+    assert pc() == $68B140
+
+    ; 10. ScrollModY u8[256]
+    !oosx_i = 0
+    while !oosx_i < !OOSX_VANILLA_EXITS
+      db read1($02E2C9+!oosx_i)
+      !oosx_i #= !oosx_i+1
+    endwhile
+    while !oosx_i < !OOSX_EXIT_CAP
+      db $00
+      !oosx_i #= !oosx_i+1
+    endwhile
+    assert pc() == $68B240
+
+    ; 11. ScrollModX u8[256]
+    !oosx_i = 0
+    while !oosx_i < !OOSX_VANILLA_EXITS
+      db read1($02E318+!oosx_i)
+      !oosx_i #= !oosx_i+1
+    endwhile
+    while !oosx_i < !OOSX_EXIT_CAP
+      db $00
+      !oosx_i #= !oosx_i+1
+    endwhile
+    assert pc() == $68B340
+
+    ; 12. DoorType1 u16[256]
+    !oosx_i = 0
+    while !oosx_i < !OOSX_VANILLA_EXITS
+      dw read2($02E367+(!oosx_i*2))
+      !oosx_i #= !oosx_i+1
+    endwhile
+    while !oosx_i < !OOSX_EXIT_CAP
+      dw $0000
+      !oosx_i #= !oosx_i+1
+    endwhile
+    assert pc() == $68B540
+
+    ; 13. DoorType2 u16[256]
+    !oosx_i = 0
+    while !oosx_i < !OOSX_VANILLA_EXITS
+      dw read2($02E405+(!oosx_i*2))
+      !oosx_i #= !oosx_i+1
+    endwhile
+    while !oosx_i < !OOSX_EXIT_CAP
+      dw $0000
+      !oosx_i #= !oosx_i+1
+    endwhile
+    assert pc() == $68B740
+
+    ; --- 3 SOA Overworld Hole Tables ($68:B740..$68:B87F = 320 B) ---
+    !oosx_i = 0
+    while !oosx_i < !OOSX_VANILLA_HOLES
+      dw read2($1BB800+(!oosx_i*2))
+      !oosx_i #= !oosx_i+1
+    endwhile
+    while !oosx_i < !OOSX_HOLE_CAP
+      dw $FFFF
+      !oosx_i #= !oosx_i+1
+    endwhile
+    assert pc() == $68B7C0
+
+    !oosx_i = 0
+    while !oosx_i < !OOSX_VANILLA_HOLES
+      dw read2($1BB826+(!oosx_i*2))
+      !oosx_i #= !oosx_i+1
+    endwhile
+    while !oosx_i < !OOSX_HOLE_CAP
+      dw $FFFF
+      !oosx_i #= !oosx_i+1
+    endwhile
+    assert pc() == $68B840
+
+    !oosx_i = 0
+    while !oosx_i < !OOSX_VANILLA_HOLES
+      db read1($1BB84C+!oosx_i)
+      !oosx_i #= !oosx_i+1
+    endwhile
+    while !oosx_i < !OOSX_HOLE_CAP
+      db $FF
+      !oosx_i #= !oosx_i+1
+    endwhile
+    assert pc() == $68B880
+
+    ; --- 512 Chest Records ($68:B880..$68:BE7F = 1,536 B) ---
+    !oosx_off = 0
+    while !oosx_off < !oosx_chest_len
+      !oosx_rec #= read2(!oosx_chest_src+!oosx_off)
+      !oosx_itm #= read1(!oosx_chest_src+!oosx_off+2)
+      if !DISABLE_PATCHES == 0
+        if !oosx_rec == $8073
+          !oosx_itm #= $39
+        elseif !oosx_rec == $809A
+          !oosx_itm #= $17
+        elseif !oosx_rec == $807A
+          !oosx_itm #= $38
+        endif
+      endif
+      dw !oosx_rec
+      db !oosx_itm
+      !oosx_off #= !oosx_off+3
+    endwhile
+    while !oosx_off < (!OOSX_CHEST_CAP*3)
+      db $FF, $FF, $FF
+      !oosx_off #= !oosx_off+3
+    endwhile
+    assert pc() == $68BE80
+else
+  assert read2(!OOSX_META_ADDR+$04) == !OOSX_VERSION, "Unexpected OOSX version"
+  assert read2(!OOSX_META_ADDR+$08) == !OOSX_EXIT_CAP, "Unexpected OOSX exit_capacity"
+  assert read2(!OOSX_META_ADDR+$0A) == !OOSX_OW_ENT_CAP, "Unexpected OOSX ow_ent_capacity"
+  assert read2(!OOSX_META_ADDR+$0C) == !OOSX_HOLE_CAP, "Unexpected OOSX hole_capacity"
+  assert read2(!OOSX_META_ADDR+$0E) == !OOSX_CHEST_CAP, "Unexpected OOSX chest_capacity"
+  assert read3($01EBFB) == $68B880, "Unexpected chest table pointer at $01:EBFB"
+  !oosx_cur_len #= read2($01EBF6)
+  assert !oosx_cur_len > 0 && !oosx_cur_len <= $0600 && (!oosx_cur_len%3) == 0, "Invalid OOSX chest table length at $01:EBF6"
+endif
+
+; ----------------------------------------------------------------------------
+; Stage A Constant LUT & Compact Helpers ($68:BE80..$68:BFFF; 384 B <= $68C000)
+; DBR INVARIANT: Bank $68 does NOT mirror $0000-$1FFF or hardware I/O. Never run
+; PHK : PLB here; preserve caller DBR and access Stage A tables with 24-bit .l.
+; ----------------------------------------------------------------------------
+org $68BE80 ; @manifest-org-bank=$68
+
+OOSX_ItemReceiptMasks:
+  dw $8000, $4000, $2000, $1000, $0800, $0400, $0200, $0100
+  dw $0080, $0040, $0020, $0010, $0008, $0004, $0002, $0001
+assert pc() == $68BEA0
+
+; 2. Overworld Holes ($00..$3F)
+; Entered from $1B:B88E inside Overworld_GetPitDestination with M=16, X=16, DBR=$1B.
+OOSX_FindHoleDestination:
+{
+  LDX.w #$007E ; hole 63 * 2
+  .next_hole
+    LDA.b $00 : CMP.l OOSX_HolePos, X : BNE .mismatch
+    LDA.w $040A : CMP.l OOSX_HoleArea, X : BEQ .found
+  .mismatch
+    DEX : DEX
+    BPL .next_hole
+
+  SEP #$30 ; M=8, X=8
+  LDA.b #$00 : STA.l $7EF3CA
+  LDA.b #$82
+  BRA .commit
+
+  .found
+  TXA : LSR A : TAX
+  SEP #$20 ; M=8, X=16
+  LDA.l OOSX_HoleEntrance, X
+  SEP #$10 ; M=8, X=8
+
+  .commit
+  STA.w $010E
+  STZ.w $010F
+  JML $1BB8BD ; PLB : RTL
+}
+
+; 3. 512 Chest Items — Relocated .small_chest body ($01:EC3A..$01:EC64)
+; Entered from $01:EC3A with M=16, X=16, DBR=$00.
+OOSX_SmallChest_Open:
+{
+  PLX
+  LDA.w $0402
+  ORA.w $9900, Y
+  STA.w $0402
+  LDY.w #$14A4
+  LDA.w $9B52, Y
+  STA.l $7E2000, X
+  STA.b $02
+  LDA.w $9B54, Y
+  STA.l $7E2080, X
+  STA.b $04
+  LDA.w $9B56, Y
+  STA.l $7E2002, X
+  STA.b $06
+  LDA.w $9B58, Y
+  JML $01EC65
+}
+
+; 4. Dungeon IDs ($00..$1E) Helpers
+; Entry: M=8, X=8, X = $040C. Exit: M=16, X=8, A = DungeonMask (0 if X >= $20).
+OOSX_LoadItemReceiptMask:
+{
+  CPX.b #$20 : BCS .oob
+  REP #$20
+  LDA.l OOSX_ItemReceiptMasks, X
+  RTL
+  .oob
+  REP #$20
+  LDA.w #$0000
+  RTL
+}
+
+; Exit: A = small key count for $040C ($00..$1E; $FF if outside dungeon), P/X preserved.
+OOSX_LoadDungeonKeys:
+{
+  PHP : SEP #$30
+  PHX
+  LDA.w $040C
+  CMP.b #$1C : BEQ .slot_1c
+  CMP.b #$1E : BEQ .slot_1e
+  CMP.b #$20 : BCS .not_dungeon
+  CMP.b #$02 : BNE +
+    LDA.b #$00
+  +
+  LSR A : TAX
+  LDA.l $7EF37C, X
+  BRA .done
+  .slot_1c
+  LDA.l KeysDungeon1C
+  BRA .done
+  .slot_1e
+  LDA.l KeysDungeon1E
+  BRA .done
+  .not_dungeon
+  LDA.b #$FF
+  .done
+  PLX
+  PLP
+  RTL
+}
+
+; Stores $7EF36F into $040C's slot ($00..$1A -> $7EF37C,X; $1C/$1E -> FreeBlock_Dreams).
+OOSX_SaveDungeonKeys:
+{
+  PHP : SEP #$30
+  PHX
+  LDA.w $040C
+  CMP.b #$1C : BEQ .slot_1c
+  CMP.b #$1E : BEQ .slot_1e
+  CMP.b #$20 : BCS .done
+  CMP.b #$02 : BNE +
+    LDA.b #$00
+  +
+  LSR A : TAX
+  LDA.l $7EF36F
+  STA.l $7EF37C, X
+  BRA .done
+  .slot_1c
+  LDA.l $7EF36F
+  STA.l KeysDungeon1C
+  BRA .done
+  .slot_1e
+  LDA.l $7EF36F
+  STA.l KeysDungeon1E
+  .done
+  PLX
+  PLP
+  RTL
+}
+
+; SaveDeathCount replacement ($00:F9DD..$00:F9F9). Entry: M=8, X=8.
+OOSX_SaveDeathCount:
+{
+  PHX
+  REP #$20
+  LDX.w $040C
+  LDA.l $7EF403
+  CPX.b #$1C : BCS .ext_or_skip
+    STA.l $7EF3E7, X
+    BRA .zero_check
+  .ext_or_skip
+  CPX.b #$1C : BNE +
+    STA.l GamesDungeon1C
+    BRA .zero_check
+  +
+  CPX.b #$1E : BNE .zero_check
+    STA.l GamesDungeon1E
+  .zero_check
+  CPX.b #$08 : BEQ .aga_tower
+    LDA.w #$0000
+    STA.l $7EF403
+  .aga_tower
+  SEP #$20
+  PLX
+  RTL
+}
+
+OOSX_StageA_CodeEnd:
+print "OOSX Bank68 Free Tail ($68BFFF): ", dec($68C000-OOSX_StageA_CodeEnd), " bytes"
+assert pc() <= $68C000, "Stage A OOSX tail/helpers exceeded $68:BFFF (Stage B starts at $68:C000)"
+
+; 1. Overworld Exits ($00..$FF) Dispatcher ($6C:9800..$6C:9BFF)
+; Above horse_park_anywhere.asm ($6C:9000..$6C:97FF) and well below colorsub_lut ($6C:C000).
+; Entered from $02:E4C2 (after VillageBar_ExitPrecheck) with M=16, X=8, DBR=$02, A=$A0.
+if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
+  for oosx_p6c = $6C9800..$6C9A00
+    assert read1(!oosx_p6c) == $00, "Bank $6C:9800..$6C:99FF slot already occupied"
+  endfor
+endif
+
+org $6C9800 ; @manifest-org-bank=$6C
+
+OOSX_CheckExpandedExit:
+{
+  LDX.b $10 : CPX.b #$1A : BNE OOSX_CheckExpandedExit_NotCredits
+    JML $02E4D4 ; OracleCredits_ExitHook (.credits) expects M=16, X=8, DBR=$02
+}
+
+OOSX_CheckExpandedExit_NotCredits:
+{
+  REP #$10     ; M=16, X=16
+  LDX.w #$01FE ; row 255 * 2
+  .next_exit
+    CMP.l OOSX_ExitRoomId, X
+    BEQ .found_exit
+    DEX : DEX
+    BPL .next_exit
+
+  SEP #$10     ; M=16, X=8, DBR=$02
+  JML $02E4CE  ; LoadCachedEntranceProperties -> Overworld_LoadNewScreenProperties_pre
+
+  .found_exit
+  LDA.l OOSX_ExitYScroll, X
+  STA.b $E6 : STA.b $E8 : STA.w $0122 : STA.w $0124
+
+  LDA.l OOSX_ExitXScroll, X
+  STA.b $E0 : STA.b $E2 : STA.w $011E : STA.w $0120
+
+  LDA.l OOSX_ExitYPlayer, X : STA.b $20
+  LDA.l OOSX_ExitXPlayer, X : STA.b $22
+
+  LDA.l OOSX_ExitVram, X : STA.b $84
+  SEC : SBC.w #$0400 : AND.w #$0F80 : ASL A : XBA : STA.b $88
+  LDA.b $84 : SEC : SBC.w #$0010 : AND.w #$003E : LSR A : STA.b $86
+
+  LDA.l OOSX_ExitYCam, X : STA.w $0618 : DEC A : DEC A : STA.w $061A
+  LDA.l OOSX_ExitXCam, X : STA.w $061C : DEC A : DEC A : STA.w $061E
+
+  LDA.w #$0002 : STA.b $2F
+  LDA.l OOSX_ExitDoorType1, X : STA.w $0696
+  LDA.l OOSX_ExitDoorType2, X : STA.w $0698
+
+  TXA : LSR A : TAX
+  SEP #$20 ; M=8, X=16
+
+  LDA.l OOSX_ExitMapId, X
+  STA.b $8A : STA.w $040A
+  STZ.b $8B : STZ.w $040B
+
+  LDA.l OOSX_ExitScrollModY, X
+  STA.w $0624 : STZ.w $0625
+  ASL A : BCC + : DEC.w $0625 : +
+
+  LDA.l OOSX_ExitScrollModX, X
+  STA.w $0628 : STZ.w $0629
+  ASL A : BCC + : DEC.w $0629 : +
+
+  REP #$20 ; M=16, X=16
+  LDA.w #$0000 : SEC : SBC.w $0624 : STA.w $0626
+  LDA.w #$0000 : SEC : SBC.w $0628 : STA.w $062A
+
+  SEP #$10 ; M=16, X=8, DBR=$02
+  JML $02E58A ; Overworld_LoadNewScreenProperties_pre (PLB, then M=16)
+}
+
+assert pc() <= $6C9A00, "OOSX_CheckExpandedExit exceeded $6C:9800..$6C:99FF slice"
+
+; ----------------------------------------------------------------------------
+; Vanilla Runtime Hook Sites (Banks $00, $01, $02, $09, $1B)
+; ----------------------------------------------------------------------------
+
+; 256 Exits hook right after VillageBar_ExitPrecheck ($02:E4BD..$02:E4C1)
+!oosx_exit_site_ok = 0
+if read1($02E4C2) == $5C
+  !oosx_exit_site_ok #= 1
+elseif read2($02E4C2) == $10F0
+  if read3($02E4C4) == $0180C9
+    !oosx_exit_site_ok #= 1
+  endif
+endif
+assert !oosx_exit_site_ok == 1, "LoadOverworldFromUnderworld exit branch moved"
+org $02E4C2 ; @hook module=Overworld name=OOSX_CheckExpandedExit kind=jml target=OOSX_CheckExpandedExit expected_m=16 expected_x=8 expected_exit_m=16 expected_exit_x=8 protected_size=4
+  JML OOSX_CheckExpandedExit
+assert pc() == $02E4C6
+
+; 64 Holes hook inside Overworld_GetPitDestination
+assert read4($1BB88E) == $A50024A2 || read1($1BB88E) == $5C, "Overworld_GetPitDestination loop start moved"
+org $1BB88E ; @hook module=Overworld name=OOSX_FindHoleDestination kind=jml target=OOSX_FindHoleDestination expected_m=16 expected_x=16 expected_exit_m=8 expected_exit_x=8 protected_size=4
+  JML OOSX_FindHoleDestination
+assert pc() == $1BB892
+
+; 512 Chests hooks inside OpenItemChest (leaving $01:EBF5 CPX length clean)
+!oosx_chest_beq #= read2($01EBF8)
+assert read1($01EBF5) == $E0, "OpenItemChest CPX moved"
+assert !oosx_chest_beq == $E6F0 || !oosx_chest_beq == $44F0, "OpenItemChest BEQ moved"
+assert read3($01EBFB) == $01E96E || read3($01EBFB) == $68B880, "OpenItemChest chest pointer 1 moved"
+assert read3($01EC0A) == $01E970 || read3($01EC0A) == $68B882, "OpenItemChest chest pointer 2 moved"
+assert read3($01EC10) == $01E96E || read3($01EC10) == $68B880, "OpenItemChest chest pointer 3 moved"
+assert read4($01EC3A) == $0402ADFA || read1($01EC3A) == $5C, "OpenItemChest .small_chest moved"
+
+org $01EBF8 ; @hook module=Dungeons name=OOSX_OpenItemChest_Branch kind=data expected_m=none expected_x=none protected_size=2
+  db $F0, $44 ; BEQ $01EC3E (ShipC3_ChestLookup)
+org $01EBFB ; @hook module=Dungeons name=OOSX_OpenItemChest_Ptr1 kind=data expected_m=none expected_x=none protected_size=3
+  dl OOSX_Chests
+org $01EC0A ; @hook module=Dungeons name=OOSX_OpenItemChest_Ptr2 kind=data expected_m=none expected_x=none protected_size=3
+  dl OOSX_Chests+2
+org $01EC10 ; @hook module=Dungeons name=OOSX_OpenItemChest_Ptr3 kind=data expected_m=none expected_x=none protected_size=3
+  dl OOSX_Chests
+org $01EC3A ; @hook module=Dungeons name=OOSX_SmallChest_Open kind=jml target=OOSX_SmallChest_Open expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=4
+  JML OOSX_SmallChest_Open
+assert pc() == $01EC3E
+
+; 16 Dungeon IDs hooks
+!oosx_receipt_ok = 0
+if read1($0986AE) == $22
+  !oosx_receipt_ok #= 1
+elseif read4($0986AE) == $CCBD20C2
+  if read1($0986B2) == $85
+    !oosx_receipt_ok #= 1
+  endif
+endif
+assert !oosx_receipt_ok == 1, "AncillaAdd_ItemReceipt dungeon mask load moved"
+org $0986AE ; @hook module=Dungeons name=OOSX_LoadItemReceiptMask kind=jsl target=OOSX_LoadItemReceiptMask expected_m=8 expected_x=8 expected_exit_m=16 expected_exit_x=8 protected_size=5
+  JSL OOSX_LoadItemReceiptMask
+  NOP
+assert pc() == $0986B3
+
+assert read4($02824D) == $C9040CAD || read1($02824D) == $22, "Underworld_Load key restore 1 moved"
+org $02824D ; @hook module=Dungeons name=OOSX_LoadDungeonKeys_A kind=jsl target=OOSX_LoadDungeonKeys expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=6
+  JSL OOSX_LoadDungeonKeys
+  BRA .after_02824D
+  NOP #13
+.after_02824D:
+assert pc() == $028260
+
+assert read4($029B27) == $C9040CAD || read1($029B27) == $22, "Underworld_Load key restore 2 moved"
+org $029B27 ; @hook module=Dungeons name=OOSX_LoadDungeonKeys_B kind=jsl target=OOSX_LoadDungeonKeys expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=6
+  JSL OOSX_LoadDungeonKeys
+  BRA .after_029B27
+  NOP #13
+.after_029B27:
+assert pc() == $029B3A
+
+assert read4($02A1C7) == $C9040CAD || read1($02A1C7) == $5C, "SaveDungeonKeys moved"
+org $02A1C7 ; @hook module=Dungeons name=OOSX_SaveDungeonKeys_A kind=jml target=OOSX_SaveDungeonKeys expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=4
+  JML OOSX_SaveDungeonKeys
+assert pc() == $02A1CB
+
+assert read4($09F571) == $C9040CAD || read1($09F571) == $22, "GameOver SaveDungeonKeys site moved"
+org $09F571 ; @hook module=Dungeons name=OOSX_SaveDungeonKeys_GameOver kind=jsl target=OOSX_SaveDungeonKeys expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=6
+  JSL OOSX_SaveDungeonKeys
+  BRA .after_09F571
+  NOP #17
+.after_09F571:
+assert pc() == $09F588
+
+assert read4($00F9DD) == $AE20C2DA || read1($00F9DD) == $5C, "SaveDeathCount moved"
+org $00F9DD ; @hook module=Dungeons name=OOSX_SaveDeathCount kind=jml target=OOSX_SaveDeathCount expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=4
+  JML OOSX_SaveDeathCount
+assert pc() == $00F9E1
+
+pullpc

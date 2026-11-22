@@ -132,7 +132,10 @@ CheckForTingleMaps:
   ++
   LDA.b #$01 : RTL
   +
-  LDA.w $040C : CMP.b #$FF : RTL
+  LDA.w $040C : CMP.b #$1C : BCS .no_map
+    LDA.b #$01 : RTL
+  .no_map
+  LDA.b #$00 : RTL
 }
 
 incsrc "Dungeons/generated/water_gate_runtime_tables.asm"
