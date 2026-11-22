@@ -246,6 +246,9 @@ HouseVillager_LoadSheet:
     if defined("MIDFRAME_NMI_WRAM_DEFINED")
       STA.l Wolfos_VramState
     endif
+    if defined("GARO_VRAM_WRAM_DEFINED")
+      STA.l Garo_VramState
+    endif
     if defined("NMI_ARBITER_DEFINED")
       JSL Slot1_InvalidateAll|$800000
     endif

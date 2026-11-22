@@ -4,10 +4,10 @@
   "generated_from": "Sprites/registry.csv",
   "summary": {
     "base_sprite_ids": 63,
-    "total_entries": 170,
+    "total_entries": 180,
     "multi_variant_ids": 39,
     "parameterized_ids": 3,
-    "subtype_constants": 123
+    "subtype_constants": 133
   },
   "sprites": {
     "$03": {
@@ -1492,7 +1492,7 @@
       "asm_names": [
         "Sprite_DekuScrubNPCs"
       ],
-      "yaze_label": "Deku Scrub (Withering) / Deku Butler / Deku Princess / Deku King (MM Royal)",
+      "yaze_label": "Deku Scrub (Withering) / Deku Butler / Deku Princess (+6 more)",
       "group": "deku_scrub",
       "paths": [
         "Sprites/NPCs/deku_scrub.asm",
@@ -1544,8 +1544,63 @@
           "room_scope": "Any",
           "display_label": "Deku King (MM Royal)",
           "subtype_const": "!Sub_DekuScrub_King",
-          "notes": "MM Deku King NPC (24x32 Bank $65; Slot 1 $5400-$57FF NMI streamer + SP-6)",
-          "placement_notes": "Slot 1 Pack mm_deku_cast ($5400-$57FF); 24x32 SP-6 monarch; auto-assigned on SW $A8/$A9 court"
+          "notes": "MM Deku King NPC (24x32 Bank $65; Slot 1 $5400-$57FF NMI streamer + SP-6; Deku Mask form-aware + Royal Blessing)",
+          "placement_notes": "Slot 1 Pack mm_deku_cast ($5400-$57FF); 24x32 SP-6 monarch; auto-assigned on SW $A8/$A9 royal throne dais"
+        },
+        {
+          "name": "Sprite_DekuScrubNPCs",
+          "subtype": 4,
+          "subtype_hex": "$04",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Deku Butler (Village)",
+          "subtype_const": "!Sub_DekuScrub_VillageButler",
+          "notes": "Deku Village Butler NPC (Bank $65; Slot 0 Sheet $A6 SP-5; Deku Mask form-aware Canopy Glide Trial host)",
+          "placement_notes": "Slot 0 Sheet $A6 SP-5; SW $A8/$A9 Royal Court Butler hosting Deku Mask Canopy Glide Trial"
+        },
+        {
+          "name": "Sprite_DekuScrubNPCs",
+          "subtype": 5,
+          "subtype_hex": "$05",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Deku Princess (Village)",
+          "subtype_const": "!Sub_DekuScrub_VillagePrincess",
+          "notes": "Deku Village Princess/Noble NPC (Bank $65; Slot 0 Sheet $A6 SP-5; Deku Mask form-aware royal welcome)",
+          "placement_notes": "Slot 0 Sheet $A6 SP-5; SW $A8/$A9 Royal Court Noble reacting warmly to Deku Link"
+        },
+        {
+          "name": "Sprite_DekuScrubNPCs",
+          "subtype": 6,
+          "subtype_hex": "$06",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Deku Citizen (Village)",
+          "subtype_const": "!Sub_DekuScrub_Citizen",
+          "notes": "Deku Village Citizen Scrub (Bank $65; Slot 2 Sheet $B8 SP-5 emerald; shy burrow vs Human Link / pop-up chatter vs Deku Link)",
+          "placement_notes": "Slot 2 Sheet $B8 ($84-$BF) SP-5; zero clash w/ Deku Flower ($80-$83/$A0-$A3); shy burrow when Human approaches"
+        },
+        {
+          "name": "Sprite_DekuScrubNPCs",
+          "subtype": 7,
+          "subtype_hex": "$07",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Deku Merchant (Village)",
+          "subtype_const": "!Sub_DekuScrub_Merchant",
+          "notes": "Deku Village Friendly Merchant Scrub (Bank $65; Slot 2 Sheet $B8 SP-1 golden bloom; shy peek vs Human / Deku-kin supply gift vs Deku Link)",
+          "placement_notes": "Slot 2 Sheet $B8 ($84-$BF) Universal SP-1; golden-bloom vendor granting Deku-kin supply gift ($7EF456 bit 4)"
+        },
+        {
+          "name": "Sprite_DekuScrubNPCs",
+          "subtype": 8,
+          "subtype_hex": "$08",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Deku Scout (Village)",
+          "subtype_const": "!Sub_DekuScrub_Scout",
+          "notes": "Deku Village Scout / Canopy Trial Goal Steward (Bank $65; Slot 2 Sheet $B8 SP-3 crimson bloom; lookout vs Human / hop salute + Trial goal vs Deku Link)",
+          "placement_notes": "Slot 2 Sheet $B8 ($84-$BF) Universal SP-3; crimson-blossom scout; Canopy Perch (tx>=36 & ty<=11) latches TrialWon ($7EF456 bit 2)"
         }
       ]
     },
@@ -3032,12 +3087,13 @@
       "asm_names": [
         "Sprite_Goron"
       ],
-      "yaze_label": "Goron (Kalyxo Guard / Eon Abyss / D6/D7 Stationary / MC Punching)",
+      "yaze_label": "Goron (9 variants: Kalyxo Guard / Eon Abyss / D6/D7 Stationary / ...)",
       "group": "goron",
       "paths": [
         "Sprites/NPCs/goron.asm",
+        "Sprites/NPCs/punching_goron_gfx.asm",
         "Dungeons/d6_cart_circuit.asm",
-        "Sprites/NPCs/punching_goron_gfx.asm"
+        "Sprites/NPCs/goron_villager_cast.asm"
       ],
       "parameterized": false,
       "dispatch_axes": [
@@ -3066,7 +3122,7 @@
           "display_label": "Goron (Eon Abyss)",
           "subtype_const": "!Sub_Goron_Guard",
           "notes": "Eon Abyss Goron (WORLDFLAG!=0; Shrine of Power hints; OW $55 sings)",
-          "placement_notes": "Auto-selected when WORLDFLAG != 0; OW $55 sings ($01B2); random idle/punch elsewhere ($01B0/$01B1)"
+          "placement_notes": "Auto-selected when WORLDFLAG != 0; OW $55 sings ($01B2); Lupo $5E north peak always runs Greatblade hook; random idle/punch elsewhere ($01B0/$01B1)"
         },
         {
           "name": "Sprite_Goron",
@@ -3088,7 +3144,62 @@
           "display_label": "Goron (MC Punching)",
           "subtype_const": "!Sub_Goron_Punching",
           "notes": "Minish Cap Punching Goron (4-frame smash + sparks/dust; native 3BPP Sheet $FA)",
-          "placement_notes": "Place on Kalyxo OW/D6; native 3BPP gFA ($87) via vanilla $00E772/$00DFB8/$00DEFF (0 custom NMI DMA); 7/7 lossless OBJ5 Low ($2B) leaving PALB_SPR5B untouched"
+          "placement_notes": "Place on SW $B0/D6 (avoid OW $36 Goriya Slot 3); native 3BPP gFA ($87) via vanilla $00E772/$00DFB8/$00DEFF (0 custom NMI DMA); 7/7 lossless OBJ5 Low ($2B) leaving PALB_SPR5B untouched"
+        },
+        {
+          "name": "Sprite_Goron",
+          "subtype": 3,
+          "subtype_hex": "$03",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Goron (Village Elder)",
+          "subtype_const": "!Sub_Goron_Elder",
+          "notes": "Goron Elder (24x31 MM2 Snowhead Elder; Bank $64 Slot 1 SP-6)",
+          "placement_notes": "Bank $64 Slot 1 4BPP linear ($40-$7F) + 15-color Day/Night SP-6; OW $36/$B0 selector assigns Role 1 (Mines-open aware)"
+        },
+        {
+          "name": "Sprite_Goron",
+          "subtype": 4,
+          "subtype_hex": "$04",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Goron (MM Kalyxo Villager)",
+          "subtype_const": "!Sub_Goron_MmKalyxo",
+          "notes": "MM Kalyxo Goron Villager / Rock-Meat Scout (24x32; Bank $64 Slot 1 SP-6)",
+          "placement_notes": "Bank $64 Slot 1 4BPP linear + SP-6; OW $36/$B0 selector assigns DesertGuide/ScoutCliffs/ScoutShrine roles"
+        },
+        {
+          "name": "Sprite_Goron",
+          "subtype": 5,
+          "subtype_hex": "$05",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Goron (Weathered Veteran)",
+          "subtype_const": "!Sub_Goron_Darmani",
+          "notes": "Weathered Goron Veteran / Garo-Rumor Watcher (22x34; Bank $64 Slot 1 SP-6)",
+          "placement_notes": "Bank $64 Slot 1 4BPP linear + SP-6; OW $36 tile 26x44 assigns Role 7 Garo-Rumor watcher reacting to GaroMaskOwned"
+        },
+        {
+          "name": "Sprite_Goron",
+          "subtype": 6,
+          "subtype_hex": "$06",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Goron (Young Goron)",
+          "subtype_const": "!Sub_Goron_Son",
+          "notes": "Young Goron / Elder's Son (16x22 bouncy villager; Bank $64 Slot 1 SP-6)",
+          "placement_notes": "Bank $64 Slot 1 4BPP linear + SP-6; OW $36/$B0 selector assigns Role 3 bouncy hop near Link & RockMeat reaction"
+        },
+        {
+          "name": "Sprite_Goron",
+          "subtype": 7,
+          "subtype_hex": "$07",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Goron (Curled Boulder)",
+          "subtype_const": "!Sub_Goron_Boulder",
+          "notes": "Curled / Rolling Boulder Goron (24x24 MC scutes + $4E dust puff -> uncurls to Sub 4; Bank $64 Slot 1 SP-6)",
+          "placement_notes": "Curls into 24x24 boulder until Link approaches (<40px) or presses A; shakes + emits $4E rock dust + uncurls into MM Kalyxo Goron; recurls when Link leaves (>=84px)"
         }
       ]
     }
@@ -3714,6 +3825,56 @@
       "world_scope": "Any",
       "room_scope": "Any"
     },
+    "!Sub_DekuScrub_VillageButler": {
+      "value_hex": "$04",
+      "value_dec": 4,
+      "sprite_id": "$A0",
+      "sprite_id_dec": 160,
+      "sprite_name": "Sprite_DekuScrubNPCs",
+      "display_label": "Deku Butler (Village)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_DekuScrub_VillagePrincess": {
+      "value_hex": "$05",
+      "value_dec": 5,
+      "sprite_id": "$A0",
+      "sprite_id_dec": 160,
+      "sprite_name": "Sprite_DekuScrubNPCs",
+      "display_label": "Deku Princess (Village)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_DekuScrub_Citizen": {
+      "value_hex": "$06",
+      "value_dec": 6,
+      "sprite_id": "$A0",
+      "sprite_id_dec": 160,
+      "sprite_name": "Sprite_DekuScrubNPCs",
+      "display_label": "Deku Citizen (Village)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_DekuScrub_Merchant": {
+      "value_hex": "$07",
+      "value_dec": 7,
+      "sprite_id": "$A0",
+      "sprite_id_dec": 160,
+      "sprite_name": "Sprite_DekuScrubNPCs",
+      "display_label": "Deku Merchant (Village)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_DekuScrub_Scout": {
+      "value_hex": "$08",
+      "value_dec": 8,
+      "sprite_id": "$A0",
+      "sprite_id_dec": 160,
+      "sprite_name": "Sprite_DekuScrubNPCs",
+      "display_label": "Deku Scout (Village)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
     "!Sub_Wolfos_Auto": {
       "value_hex": "$00",
       "value_dec": 0,
@@ -4323,6 +4484,56 @@
       "display_label": "Goron (MC Punching)",
       "world_scope": "Any",
       "room_scope": "Any"
+    },
+    "!Sub_Goron_Elder": {
+      "value_hex": "$03",
+      "value_dec": 3,
+      "sprite_id": "$F2",
+      "sprite_id_dec": 242,
+      "sprite_name": "Sprite_Goron",
+      "display_label": "Goron (Village Elder)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_Goron_MmKalyxo": {
+      "value_hex": "$04",
+      "value_dec": 4,
+      "sprite_id": "$F2",
+      "sprite_id_dec": 242,
+      "sprite_name": "Sprite_Goron",
+      "display_label": "Goron (MM Kalyxo Villager)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_Goron_Darmani": {
+      "value_hex": "$05",
+      "value_dec": 5,
+      "sprite_id": "$F2",
+      "sprite_id_dec": 242,
+      "sprite_name": "Sprite_Goron",
+      "display_label": "Goron (Weathered Veteran)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_Goron_Son": {
+      "value_hex": "$06",
+      "value_dec": 6,
+      "sprite_id": "$F2",
+      "sprite_id_dec": 242,
+      "sprite_name": "Sprite_Goron",
+      "display_label": "Goron (Young Goron)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_Goron_Boulder": {
+      "value_hex": "$07",
+      "value_dec": 7,
+      "sprite_id": "$F2",
+      "sprite_id_dec": 242,
+      "sprite_name": "Sprite_Goron",
+      "display_label": "Goron (Curled Boulder)",
+      "world_scope": "Any",
+      "room_scope": "Any"
     }
   },
   "yaze_labels_sprite": {
@@ -4355,7 +4566,7 @@
     "142": "Swap Diamond",
     "156": "Pig Moblin (Green Fortress Guard / Blue Elite Captain)",
     "158": "Maku Tree",
-    "160": "Deku Scrub (Withering) / Deku Butler / Deku Princess / Deku King (MM Royal)",
+    "160": "Deku Scrub (Withering) / Deku Butler / Deku Princess (+6 more)",
     "162": "Octoboss",
     "163": "Minecart (Route Index)",
     "164": "Pols Voice",
@@ -4388,7 +4599,7 @@
     "239": "Poltergeist (18 variants: Chair / Lantern / Pot / ...)",
     "240": "Mermaid / Maple / Librarian",
     "241": "Korok (Makar / Hollo / Rown)",
-    "242": "Goron (Kalyxo Guard / Eon Abyss / D6/D7 Stationary / MC Punching)"
+    "242": "Goron (9 variants: Kalyxo Guard / Eon Abyss / D6/D7 Stationary / ...)"
   },
   "oracle_resource_labels_sprite": {
     "0x03": "Portal (Auto / Orange / Blue)",
@@ -4420,7 +4631,7 @@
     "0x8E": "Swap Diamond",
     "0x9C": "Pig Moblin (Green Fortress Guard / Blue Elite Captain)",
     "0x9E": "Maku Tree",
-    "0xA0": "Deku Scrub (Withering) / Deku Butler / Deku Princess / Deku King (MM Royal)",
+    "0xA0": "Deku Scrub (Withering) / Deku Butler / Deku Princess (+6 more)",
     "0xA2": "Octoboss",
     "0xA3": "Minecart (Route Index)",
     "0xA4": "Pols Voice",
@@ -4453,6 +4664,6 @@
     "0xEF": "Poltergeist (18 variants: Chair / Lantern / Pot / ...)",
     "0xF0": "Mermaid / Maple / Librarian",
     "0xF1": "Korok (Makar / Hollo / Rown)",
-    "0xF2": "Goron (Kalyxo Guard / Eon Abyss / D6/D7 Stationary / MC Punching)"
+    "0xF2": "Goron (9 variants: Kalyxo Guard / Eon Abyss / D6/D7 Stationary / ...)"
   }
 }

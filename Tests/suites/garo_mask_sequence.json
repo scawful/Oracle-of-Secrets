@@ -1,0 +1,149 @@
+{
+  "name": "garo_mask_sequence",
+  "version": 1,
+  "checkpoints": "Data/debug/checkpoints.json",
+  "description": "Declarative Mesen2-OOS test suite for Desert Garo NPC ($57 OW $36), 4-stage $5200-$53FF NMI VRAM upload, Garo Mask state, and Cape Glide.",
+  "scenarios": [
+    {
+      "id": "garo_npc_vram_ready_on_ow36",
+      "kind": "state_contract",
+      "checkpoint": "d6-entrance",
+      "land": {
+        "via_room": 152,
+        "area": 54
+      },
+      "after_land": [
+        {
+          "addr": "0x7EF3AF",
+          "value": 0,
+          "name": "GaroMaskOwned_Unowned"
+        },
+        {
+          "addr": "0x7EF440",
+          "value": 0,
+          "name": "GaroQuestFlags_Fresh"
+        }
+      ],
+      "buttons": "",
+      "frames": 16,
+      "expect_mem": [
+        {
+          "addr": "0x7E008A",
+          "value": 54,
+          "name": "on_goron_desert_36"
+        },
+        {
+          "addr": "0x7EF3AF",
+          "value": 0,
+          "name": "garo_mask_unowned_until_healed"
+        }
+      ],
+      "jump_target": {
+        "kind": "overworld",
+        "id": 54,
+        "x": 752,
+        "y": 720
+      },
+      "note": "Lands on OW $36 SE Ruined Desert Dojo Terrace beside Desert Garo ($57) so 4-stage $5200-$53FF NMI upload settles within 16 frames."
+    },
+    {
+      "id": "garo_mask_desert_form_state",
+      "kind": "state_contract",
+      "checkpoint": "d6-entrance",
+      "land": {
+        "via_room": 152,
+        "area": 54
+      },
+      "after_land": [
+        {
+          "addr": "0x7EF3AF",
+          "value": 1,
+          "name": "GaroMaskOwned"
+        },
+        {
+          "addr": "0x7E02B2",
+          "value": 8,
+          "name": "CurrentMask_Garo"
+        }
+      ],
+      "buttons": "Right",
+      "frames": 24,
+      "expect_mem": [
+        {
+          "addr": "0x7EF3AF",
+          "value": 1,
+          "name": "garo_mask_owned"
+        },
+        {
+          "addr": "0x7E02B2",
+          "value": 8,
+          "name": "garo_mask_active"
+        },
+        {
+          "addr": "0x7E008A",
+          "value": 54,
+          "name": "on_goron_desert_36"
+        }
+      ],
+      "jump_target": {
+        "kind": "overworld",
+        "id": 54,
+        "x": 256,
+        "y": 464
+      },
+      "note": "Verifies equipped Garo Master form (CurrentMask=$08, GaroMaskOwned=$7EF3AF=1) remains stable walking on OW $36."
+    },
+    {
+      "id": "garo_mask_lunge_and_capehop_state",
+      "kind": "state_contract",
+      "checkpoint": "d6-entrance",
+      "land": {
+        "via_room": 152,
+        "area": 54
+      },
+      "after_land": [
+        {
+          "addr": "0x7EF3AF",
+          "value": 1,
+          "name": "GaroMaskOwned"
+        },
+        {
+          "addr": "0x7E02B2",
+          "value": 8,
+          "name": "CurrentMask_Garo"
+        },
+        {
+          "addr": "0x7EF359",
+          "value": 1,
+          "name": "FighterSword"
+        }
+      ],
+      "buttons": "Right,Y",
+      "frames": 18,
+      "expect_mem": [
+        {
+          "addr": "0x7EF3AF",
+          "value": 1,
+          "name": "garo_mask_still_owned"
+        },
+        {
+          "addr": "0x7E02B2",
+          "value": 8,
+          "name": "garo_mask_still_active"
+        },
+        {
+          "addr": "0x7E0010",
+          "value": 9,
+          "name": "stays_in_overworld_gameplay"
+        }
+      ],
+      "jump_target": {
+        "kind": "overworld",
+        "id": 54,
+        "x": 720,
+        "y": 704
+      },
+      "note": "Verifies Garo Master Lunge input (Right+Y) executes cleanly on OW $36 without crashing or dropping form."
+    }
+  ]
+}

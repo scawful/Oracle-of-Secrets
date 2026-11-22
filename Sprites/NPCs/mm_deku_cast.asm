@@ -1,19 +1,32 @@
 ; ==============================================================================
-; MM Deku King ($A0 Sub $03) & Animated River Zora NPC ($34 Sub $00-$05)
+; MM Deku Royal Cast ($A0 Sub $03-$08) & Animated River Zora NPC ($34 Sub $00-$05)
 ; Bank $65 Resident Module
 ; ==============================================================================
-; Provides 15-color 4BPP Slot-1 ($5400-$57FF, CHR $40-$7F) NPCs without altering
-; vanilla Deku Sheet 0x33 ($A6/$BE/$B0) used by $A0 Subtypes $00-$02 (Withering
-; Scrub, Tail Palace Butler, Tail Palace Princess, and OW $2E/$2F peacetime) or
-; touching Oracle's Sea/Lyra/D4 Zora dispatcher ($B8, Sprites/NPCs/zora.asm):
+; Provides 15-color 4BPP Slot-1 ($5400-$57FF, CHR $40-$7F) + form-aware Deku
+; Village NPCs across Slot 0 ($A6), Slot 1 (mm_deku_cast), and Slot 2 ($B8)
+; without altering vanilla OW $2D/$2E/$2F $A0 Subtypes $00-$02 or touching
+; Oracle's Sea/Lyra/D4 Zora dispatcher ($B8, Sprites/NPCs/zora.asm):
 ;
-;   $A0 Sub $03 (!Sub_DekuScrub_King)         — MM Deku King (24x32, F0/F1 scepter)
-;   $34 Sub $00 (!Sub_RiverZora_Walk)         — River Zora Walker (Coral-Teal SP-6)
-;   $34 Sub $01 (!Sub_RiverZora_Swim)         — River Zora Swimmer (Coral-Teal SP-6)
-;   $34 Sub $02 (!Sub_RiverZora_JadeWalk)     — River Zora Walker (Swamp Jade SP-6)
-;   $34 Sub $03 (!Sub_RiverZora_JadeSwim)     — River Zora Swimmer (Swamp Jade SP-6)
-;   $34 Sub $04 (!Sub_RiverZora_CobaltWalk)   — River Zora Walker (Cobalt River SP-6)
-;   $34 Sub $05 (!Sub_RiverZora_CobaltSwim)   — River Zora Swimmer (Cobalt River SP-6)
+;   $A0 Sub $03 (!Sub_DekuScrub_King)            — MM Deku King (24x32, Slot 1 SP-6)
+;   $A0 Sub $04 (!Sub_DekuScrub_VillageButler)   — Village Deku Butler (Slot 0 $A6 SP-5, Glide Trial host)
+;   $A0 Sub $05 (!Sub_DekuScrub_VillagePrincess) — Village Deku Princess/Noble (Slot 0 $A6 SP-5)
+;   $A0 Sub $06 (!Sub_DekuScrub_Citizen)         — Deku Citizen (Slot 2 $B8 SP-5 emerald; shy burrow vs Human)
+;   $A0 Sub $07 (!Sub_DekuScrub_Merchant)        — Deku Merchant (Slot 2 $B8 SP-1 golden; kin supply gift)
+;   $A0 Sub $08 (!Sub_DekuScrub_Scout)           — Deku Scout / Canopy Trial Goal (Slot 2 $B8 SP-3 crimson)
+;   $34 Sub $00 (!Sub_RiverZora_Walk)            — River Zora Walker (Coral-Teal SP-6)
+;   $34 Sub $01 (!Sub_RiverZora_Swim)            — River Zora Swimmer (Coral-Teal SP-6)
+;   $34 Sub $02 (!Sub_RiverZora_JadeWalk)        — River Zora Walker (Swamp Jade SP-6)
+;   $34 Sub $03 (!Sub_RiverZora_JadeSwim)        — River Zora Swimmer (Swamp Jade SP-6)
+;   $34 Sub $04 (!Sub_RiverZora_CobaltWalk)      — River Zora Walker (Cobalt River SP-6)
+;   $34 Sub $05 (!Sub_RiverZora_CobaltSwim)      — River Zora Swimmer (Cobalt River SP-6)
+;
+; MASK-FORM AWARENESS ($02B2 == #$01 Deku Mask):
+;   - Deku Link: Village scrubs pop up cheerfully & share lore/tips; Merchant grants
+;     a one-time Deku-kin supply gift (+20 Rupees + HP/MP refill); Butler opens the
+;     Canopy Glide Trial; Canopy Perch Scout latches TrialWon; Deku King grants the
+;     Royal Deku Blessing (+50 Rupees + full HP/MP restore) once TrialWon is set.
+;   - Human Link: Citizens burrow shyly into leaf bushes when Link walks within 44 px;
+;     Merchants/Scouts crouch-peek cautiously; Royal Court gives cautious outsider lines.
 ;
 ; HARDWARE & BANK $65 INVARIANTS:
 ;   - Banks $64-$67 DO NOT mirror low WRAM ($0000-$1FFF) or $21xx/$42xx/$43xx!
@@ -22,7 +35,8 @@
 ;   - ALL Bank $65 ROM table/palette reads MUST use 24-bit .l addressing!
 ;   - Slot-1 NMI DMA streams strictly to OBJ Page 1 Slot 1 ($5400-$57FF, CHR
 ;     $40-$7F) in 8 stages of 256 B/f, restoring $4304=#$7E and $4302=$0ADC.
-;     Zero conflict with $5800+ Deku Flower ($77) & Deku Baba ($86).
+;     Zero conflict with $5800-$583F Deku Flower ($77), $5840-$5BFF Business/Village
+;     Scrubs ($B8), or $5000-$53FF Deku Butler/Princess ($A6).
 ; ==============================================================================
 
 !MM_DEKU_CAST_DEFINED    = 1
@@ -40,11 +54,44 @@ if not(defined("MM_DEKU_WRAM_DEFINED"))
   MmDeku_PalPreset      = $7F57BD
 endif
 
-; Placeholder dialogue message IDs (0 story text committed in git; cleanly swappable).
-!MMDekuMsg_King         = $01B9
-!RiverZoraMsg_Walk      = $01A4
-!RiverZoraMsg_Swim      = $01A5
-!RiverZoraMsg_Clan      = $01A6
+if not(defined("DEKU_VILLAGE_SRAM_DEFINED"))
+  !DEKU_VILLAGE_SRAM_DEFINED  = 1
+  DekuVillageQuestFlags       = $7EF456
+  !DekuVillage_MetKingDeku    = $01
+  !DekuVillage_TrialActive    = $02
+  !DekuVillage_TrialWon       = $04
+  !DekuVillage_KingBlessed    = $08
+  !DekuVillage_MerchantGift   = $10
+endif
+
+!MMDeku_CurrentMask = $02B2
+!MMDeku_Rupees      = $7EF360
+!MMDeku_MaxHP       = $7EF36C
+!MMDeku_CurHP       = $7EF36D
+!MMDeku_CurMP       = $7EF36E
+!MMDeku_SfxChime    = $1B ; SFX3.$1B solved/quest chime ($012F)
+!MMDeku_SfxFanfare  = $29 ; SFX3.$29 reward fanfare ($012F)
+
+; Placeholder dialogue message IDs (0 unapproved story text committed in git;
+; cleanly swappable 1:1 with AFS [PROVISIONAL DRAFT] lines once approved).
+!MMDekuMsg_King          = $01B9 ; King -> Human Link (also preserves legacy test_mm_deku_cast)
+!RiverZoraMsg_Walk       = $01A4
+!RiverZoraMsg_Swim       = $01A5
+!RiverZoraMsg_Clan       = $01A6
+!MMDekuMsg_KingDeku      = $01BA ; King -> Deku Link (honored Deku guest)
+!MMDekuMsg_KingBlessing  = $0141 ; King -> Deku Link after Canopy Glide Trial won
+!MMDekuMsg_ButlerHuman   = $0080 ; Butler -> Human Link (guarded court greeting)
+!MMDekuMsg_ButlerTrial   = $0140 ; Butler -> Deku Link (Canopy Glide Trial invitation)
+!MMDekuMsg_ButlerWon     = $01B9 ; Butler -> Deku Link after Trial won (directs to King)
+!MMDekuMsg_PrincessHuman = $00C3 ; Princess -> Human Link
+!MMDekuMsg_PrincessDeku  = $01BA ; Princess -> Deku Link (warm welcome)
+!MMDekuMsg_CitizenHuman  = $012D ; Citizen -> Human Link (shy muffled bush voice)
+!MMDekuMsg_CitizenDeku   = $00C3 ; Citizen -> Deku Link (friendly village lore & hover hint)
+!MMDekuMsg_MerchantHuman = $012D ; Merchant -> Human Link (cautious peek)
+!MMDekuMsg_MerchantDeku  = $0141 ; Merchant -> Deku Link (excited spin + kin supply gift)
+!MMDekuMsg_ScoutHuman    = $0080 ; Scout -> Human Link (lookout border warning)
+!MMDekuMsg_ScoutDeku     = $0140 ; Scout -> Deku Link (proud hop salute + hover tips)
+!MMDekuMsg_GoalSteward   = $0141 ; Canopy Perch Goal Steward -> Deku Link (Trial complete!)
 
 pushpc
 org $658000 ; @manifest-org-bank=$65
@@ -302,29 +349,80 @@ MMDeku_ScanOwTable:
 }
 
 ; ------------------------------------------------------------------------------
-; 3. Prep Entrypoints: MM Deku King ($A0 Sub $03) & River Zora ($34 Sub $00-$05)
+; 3. Prep Entrypoints: Deku Royal/Village Cast ($A0 Sub $03-$08) & River Zora ($34)
 ; ------------------------------------------------------------------------------
 MMDekuCast_Prep_Long:
 {
   PHB : PEA.w $0000 : PLB : PLB
   SEP #$30
 
-  ; Clamp any $A0 sub >= $03 cleanly onto MM Deku King ($03).
-  LDA.b #$03 : STA.w SprSubtype, X
+  ; Clamp unexpected $A0 subtypes >= $09 cleanly onto MM Deku King ($03).
+  LDA.w SprSubtype, X
+  CMP.b #$09 : BCC .sub_ok
+    LDA.b #$03 : STA.w SprSubtype, X
+.sub_ok
   LDA.b #$80 : STA.w SprDefl, X
-  LDA.b #$CD : STA.w SprGfxProps, X ; impervious + Page 1 + SP-6
   STZ.w SprAction, X
   STZ.w SprFrame, X
   STZ.w SprMiscA, X
   STZ.w SprMiscB, X
+  STZ.w SprMiscD, X
+  STZ.w SprMiscE, X
   STZ.w SprXSpeed, X
   STZ.w SprYSpeed, X
+  LDA.b #$02 : STA.w SprMiscC, X ; face Down initially
 
-  ; MM Deku King (24x32 -> 6 tiles + 1 shadow = 7 OAM slots)
-  LDA.b #$87 : STA.w SprNbrOAM, X
-  LDA.b #$02 : STA.w SprMiscC, X  ; face Down regally
-  LDA.b #$30 : STA.w SprTimerA, X
+  LDA.w SprSubtype, X
+  CMP.b #$03 : BNE .not_king
+    ; Sub $03: MM Deku King (24x32 -> 6 tiles + 1 shadow = 7 OAM slots, Slot 1 SP-6)
+    LDA.b #$CD : STA.w SprGfxProps, X ; impervious + Page 1 + SP-6
+    LDA.b #$87 : STA.w SprNbrOAM, X
+    LDA.b #$30 : STA.w SprTimerA, X
+    BRL .prep_done
+.not_king
+  CMP.b #$06 : BCS .village_scrub
+    ; Sub $04 (Village Butler) & $05 (Village Princess): Slot 0 Sheet $A6 SP-5 (5 OAM)
+    LDA.b #$CB : STA.w SprGfxProps, X ; impervious + Page 1 + SP-5
+    LDA.b #$85 : STA.w SprNbrOAM, X   ; 4x 16x16 body/head + 1x 16x16 shadow
+    STZ.w SprTimerA, X
+    BRA .prep_done
+.village_scrub
+  ; Sub $06 Citizen (SP-5 $2B), $07 Merchant (SP-1 $23), $08 Scout (SP-3 $27)
+  ; All draw from Slot 2 Sheet $B8 ($84-$BF) — zero clash w/ Deku Flower ($80-$83/$A0-$A3)
+  LDA.b #$84 : STA.w SprNbrOAM, X     ; up to 3 body/feet tiles + 1 shadow = 4 OAM slots
+  STZ.w SprTimerA, X
+  LDA.w SprSubtype, X
+  CMP.b #$06 : BEQ .prep_citizen
+  CMP.b #$07 : BEQ .prep_merchant
+    ; Sub $08: Deku Scout (crimson blossom SP-3 $27)
+    LDA.b #$C7 : STA.w SprGfxProps, X
+    LDA.b #$27 : STA.w SprMiscE, X
+    ; Auto-tag Canopy Perch Goal Steward when outdoors on SW $A8/$A9 with tx >= 36, ty <= 11
+    LDA.b $1B : BNE .prep_done
+    LDA.b AreaIndex : CMP.b #$A8 : BNE .prep_done
+      LDA.w SprXH, X : XBA : LDA.w SprX, X
+      REP #$20
+      AND.w #$03FF : LSR #4
+      CMP.w #36
+      SEP #$20
+      BCC .prep_done
+      LDA.w SprYH, X : XBA : LDA.w SprY, X
+      REP #$20
+      AND.w #$01FF : LSR #4
+      CMP.w #12
+      SEP #$20
+      BCS .prep_done
+        LDA.b #$01 : STA.w SprMiscD, X ; Canopy Glide Trial Goal Steward!
+    BRA .prep_done
+.prep_citizen
+  LDA.b #$CB : STA.w SprGfxProps, X
+  LDA.b #$2B : STA.w SprMiscE, X       ; emerald SP-5
+  BRA .prep_done
+.prep_merchant
+  LDA.b #$C3 : STA.w SprGfxProps, X
+  LDA.b #$23 : STA.w SprMiscE, X       ; golden-bloom universal SP-1
 
+.prep_done
   PLB
   RTL
 }
@@ -369,21 +467,43 @@ RiverZora_Prep_Long:
 }
 
 ; ------------------------------------------------------------------------------
-; 4. Main / Draw Entrypoints (Deku King $A0 sub $03 & River Zora $34 sub $00-$05)
+; 4. Main / Draw Entrypoints: Deku Cast ($A0 Sub $03-$08) & River Zora ($34)
 ; ------------------------------------------------------------------------------
 MMDekuCast_Long:
 {
   PHB : PEA.w $0000 : PLB : PLB
   SEP #$30
 
+  LDA.w SprSubtype, X
+  CMP.b #$03 : BEQ .run_king
+  CMP.b #$04 : BEQ .run_butler
+  CMP.b #$05 : BEQ .run_princess
+  CMP.b #$09 : BCC .run_scrub
+.run_king
   LDA.b #$00 ; Preset 0 = Unified Coral-Teal / MM Deku King SP-6
   JSR MMDeku_EnsureCastSynced
   JSR MMDeku_DrawKing
-
-  JSL Sprite_CheckActive : BCC .not_active
+  JSL Sprite_CheckActive : BCC .done
     JSR MMDeku_KingMain
-.not_active
+  BRA .done
 
+.run_butler
+  JSR MMDeku_DrawRoyalButler
+  JSL Sprite_CheckActive : BCC .done
+    JSR MMDeku_VillageButlerMain
+  BRA .done
+
+.run_princess
+  JSR MMDeku_DrawRoyalPrincess
+  JSL Sprite_CheckActive : BCC .done
+    JSR MMDeku_VillagePrincessMain
+  BRA .done
+
+.run_scrub
+  JSR MMDeku_DrawVillageScrub
+  JSL Sprite_CheckActive : BCC .done
+    JSR MMDeku_VillageScrubMain
+.done
   PLB
   RTL
 }
@@ -511,9 +631,32 @@ endif
 }
 
 ; ------------------------------------------------------------------------------
-; 6. Subtype AI & Player Interaction
+; 6. Subtype AI & Mask-Form-Aware Player Interaction
 ; ------------------------------------------------------------------------------
-; --- MM Deku King ($A0 Sub $03): Royal dais stance, gentle scepter anim & talk ---
+; Grants A rupees (clamped to 999), restores Health to MaxHealth & Magic to $80,
+; and queues celebratory SFX3 ($012F) in Y. Preserves X, DBR ($00).
+MMDeku_GrantReward:
+{
+  PHY
+  REP #$20
+  AND.w #$00FF
+  CLC : ADC.l !MMDeku_Rupees
+  CMP.w #999 : BCC .rupees_ok
+    LDA.w #999
+.rupees_ok
+  STA.l !MMDeku_Rupees
+  SEP #$20
+
+  LDA.l !MMDeku_MaxHP : BEQ .skip_hp
+    STA.l !MMDeku_CurHP
+.skip_hp
+  LDA.b #$80 : STA.l !MMDeku_CurMP
+  PLY
+  TYA : STA.w $012F
+  RTS
+}
+
+; --- MM Deku King ($A0 Sub $03): Form-Aware Royal Dais + Royal Blessing ---
 MMDeku_KingMain:
 {
   JSL Sprite_PlayerCantPassThrough
@@ -531,10 +674,194 @@ MMDeku_KingMain:
   ; King faces Down when Link is vertically below, or turns R/L when Link stands beside.
   TYA : STA.w SprMiscC, X
 
+  ; Form-aware dialogue:
+  ;   Human Link ($02B2 != 1) -> Y=$00 (!MMDekuMsg_King / Human)
+  ;   Deku Link  ($02B2 == 1) -> if TrialWon -> Y=$0A (!MMDekuMsg_KingBlessing)
+  ;                              else        -> Y=$08 (!MMDekuMsg_KingDeku)
+  LDA.w !MMDeku_CurrentMask : CMP.b #$01 : BNE .human_talk
+    LDA.l DekuVillageQuestFlags : AND.b #!DekuVillage_TrialWon : BEQ .deku_guest
+      LDY.b #$0A
+      JSR MMDeku_ShowMessageIdx : BCC .done
+        LDA.b #$60 : STA.w SprTimerA, X
+        LDA.l DekuVillageQuestFlags : ORA.b #!DekuVillage_MetKingDeku : STA.l DekuVillageQuestFlags
+        AND.b #!DekuVillage_KingBlessed : BNE .done
+          LDA.l DekuVillageQuestFlags : ORA.b #!DekuVillage_KingBlessed : STA.l DekuVillageQuestFlags
+          LDA.b #50 : LDY.b #!MMDeku_SfxFanfare
+          JSR MMDeku_GrantReward
+      RTS
+.deku_guest
+    LDY.b #$08
+    JSR MMDeku_ShowMessageIdx : BCC .done
+      LDA.b #$60 : STA.w SprTimerA, X
+      LDA.l DekuVillageQuestFlags : ORA.b #!DekuVillage_MetKingDeku : STA.l DekuVillageQuestFlags
+    RTS
+.human_talk
   LDY.b #$00
   JSR MMDeku_ShowMessageIdx : BCC .done
-    LDA.b #$40 : STA.w SprTimerA, X ; lively scepter wave after talking
+    LDA.b #$40 : STA.w SprTimerA, X ; royal scepter wave after talking
 .done
+  RTS
+}
+
+; --- Village Deku Butler ($A0 Sub $04): Form-Aware Canopy Glide Trial Host ---
+MMDeku_VillageButlerMain:
+{
+  JSL Sprite_PlayerCantPassThrough
+  ; 64-frame gentle blink/nod; livelier 32-frame welcoming nod when Deku Link stands close
+  LDA.w !MMDeku_CurrentMask : CMP.b #$01 : BNE .slow_blink
+  JSR MMDeku_IsPlayerClose : BCC .slow_blink
+    LDA.b $1A : AND.b #$1F : CMP.b #$14
+    BRA .set_frame
+.slow_blink
+  LDA.b $1A : AND.b #$3F : CMP.b #$30
+.set_frame
+  LDA.b #$00 : BCC + : LDA.b #$01 : +
+  STA.w SprFrame, X
+
+  LDA.w !MMDeku_CurrentMask : CMP.b #$01 : BNE .human_msg
+    LDA.l DekuVillageQuestFlags : AND.b #!DekuVillage_TrialWon : BNE .trial_won
+      LDY.b #$0E ; !MMDekuMsg_ButlerTrial
+      JSR MMDeku_ShowMessageIdx : BCC .done
+        LDA.l DekuVillageQuestFlags : ORA.b #!DekuVillage_TrialActive : STA.l DekuVillageQuestFlags
+      RTS
+.trial_won
+    LDY.b #$10 ; !MMDekuMsg_ButlerWon
+    JSR MMDeku_ShowMessageIdx
+    RTS
+.human_msg
+  LDY.b #$0C ; !MMDekuMsg_ButlerHuman
+  JSR MMDeku_ShowMessageIdx
+.done
+  RTS
+}
+
+; --- Village Deku Princess / Noble ($A0 Sub $05): Form-Aware Royal Welcome ---
+MMDeku_VillagePrincessMain:
+{
+  JSL Sprite_PlayerCantPassThrough
+  ; Half-cycle phase offset ($20) so Princess blinks naturally out of phase with Butler
+  LDA.w !MMDeku_CurrentMask : CMP.b #$01 : BNE .slow_blink
+  JSR MMDeku_IsPlayerClose : BCC .slow_blink
+    LDA.b $1A : CLC : ADC.b #$10 : AND.b #$1F : CMP.b #$14
+    BRA .set_frame
+.slow_blink
+  LDA.b $1A : CLC : ADC.b #$20 : AND.b #$3F : CMP.b #$30
+.set_frame
+  LDA.b #$00 : BCC + : LDA.b #$01 : +
+  STA.w SprFrame, X
+
+  LDA.w !MMDeku_CurrentMask : CMP.b #$01 : BNE .human_msg
+    LDY.b #$14 ; !MMDekuMsg_PrincessDeku
+    JSR MMDeku_ShowMessageIdx
+    RTS
+.human_msg
+  LDY.b #$12 ; !MMDekuMsg_PrincessHuman
+  JSR MMDeku_ShowMessageIdx
+  RTS
+}
+
+; --- Village Scrub Citizen ($06), Merchant ($07), Scout/Goal Steward ($08) ---
+; Form-aware behavior:
+;   - Human Link close (< 44 px): Citizen burrows into bush (F4), Merchant/Scout crouch-peek (F3).
+;   - Deku Link: stays popped up cheerfully, turns toward Link, hops/chatters on talk,
+;     and triggers Merchant Deku-kin supply gift or Canopy Glide Trial Goal completion!
+MMDeku_VillageScrubMain:
+{
+  JSL Sprite_PlayerCantPassThrough
+
+  ; Track player L/R facing (SprMiscC: 0=Right -> H-flip, else normal)
+  JSL Sprite_DirectionToFacePlayer
+  TYA : STA.w SprMiscC, X
+
+  ; Count down active celebratory hop/chatter timer
+  LDA.w SprTimerA, X : BEQ .select_pose
+    DEC A : STA.w SprTimerA, X
+    LDA.w SprSubtype, X : CMP.b #$06 : BEQ .burst_citizen
+      ; Merchant ($07) & Scout ($08): joyful hop salute (F5 <-> F2)
+      LDA.b $1A : AND.b #$08 : BEQ .burst_chirp
+        LDA.b #$05 : STA.w SprFrame, X
+        BRA .check_talk
+.burst_citizen
+    ; Citizen ($06): happy chatter bob (F1 <-> F2)
+    LDA.b $1A : AND.b #$08 : BEQ .burst_chirp
+      LDA.b #$01 : STA.w SprFrame, X
+      BRA .check_talk
+.burst_chirp
+    LDA.b #$02 : STA.w SprFrame, X
+    BRA .check_talk
+
+.select_pose
+  LDA.w !MMDeku_CurrentMask : CMP.b #$01 : BEQ .deku_pose
+    ; Human Link: shy burrow / cautious peek when Link approaches within 44 px
+    JSR MMDeku_IsPlayerWithin44 : BCC .calm_stand
+      LDA.w SprSubtype, X : CMP.b #$06 : BNE .cautious_peek
+        LDA.b #$04 : STA.w SprFrame, X ; Citizen shy burrow-down in bush!
+        BRA .check_talk
+.cautious_peek
+      LDA.b #$03 : STA.w SprFrame, X   ; Merchant/Scout cautious crouch-peek!
+      BRA .check_talk
+
+.deku_pose
+  ; Deku Link: pops up warmly & chatters excitedly when close!
+  JSR MMDeku_IsPlayerWithin44 : BCC .calm_stand
+    LDA.b $1A : AND.b #$10 : BEQ .calm_stand
+      LDA.b #$01 : STA.w SprFrame, X
+      BRA .check_talk
+
+.calm_stand
+  STZ.w SprFrame, X ; F0 upright friendly stand
+
+.check_talk
+  LDA.w !MMDeku_CurrentMask : CMP.b #$01 : BEQ .talk_deku
+    ; Human Link dialogue
+    LDA.w SprSubtype, X
+    CMP.b #$06 : BEQ .msg_cit_h
+    CMP.b #$07 : BEQ .msg_mer_h
+      LDY.b #$1E : BRA .do_talk_human ; !MMDekuMsg_ScoutHuman
+.msg_cit_h
+    LDY.b #$16 : BRA .do_talk_human   ; !MMDekuMsg_CitizenHuman
+.msg_mer_h
+    LDY.b #$1A                        ; !MMDekuMsg_MerchantHuman
+.do_talk_human
+    JSR MMDeku_ShowMessageIdx
+    RTS
+
+.talk_deku
+  LDA.w SprSubtype, X
+  CMP.b #$06 : BEQ .talk_cit_d
+  CMP.b #$07 : BEQ .talk_mer_d
+    ; Scout ($08): check if Canopy Perch Goal Steward (SprMiscD == 1)
+    LDA.w SprMiscD, X : BNE .talk_goal_steward
+      LDY.b #$20 ; !MMDekuMsg_ScoutDeku
+      JSR MMDeku_ShowMessageIdx : BCC .talk_done
+        LDA.b #$3C : STA.w SprTimerA, X
+      RTS
+.talk_goal_steward
+    LDY.b #$22 ; !MMDekuMsg_GoalSteward
+    JSR MMDeku_ShowMessageIdx : BCC .talk_done
+      LDA.b #$48 : STA.w SprTimerA, X
+      LDA.l DekuVillageQuestFlags : AND.b #!DekuVillage_TrialWon : BNE .talk_done
+        LDA.l DekuVillageQuestFlags
+        ORA.b #(!DekuVillage_TrialActive|!DekuVillage_TrialWon)
+        STA.l DekuVillageQuestFlags
+        LDA.b #!MMDeku_SfxChime : STA.w $012F
+    RTS
+
+.talk_cit_d
+  LDY.b #$18 ; !MMDekuMsg_CitizenDeku
+  JSR MMDeku_ShowMessageIdx : BCC .talk_done
+    LDA.b #$38 : STA.w SprTimerA, X
+  RTS
+
+.talk_mer_d
+  LDY.b #$1C ; !MMDekuMsg_MerchantDeku
+  JSR MMDeku_ShowMessageIdx : BCC .talk_done
+    LDA.b #$40 : STA.w SprTimerA, X
+    LDA.l DekuVillageQuestFlags : AND.b #!DekuVillage_MerchantGift : BNE .talk_done
+      LDA.l DekuVillageQuestFlags : ORA.b #!DekuVillage_MerchantGift : STA.l DekuVillageQuestFlags
+      LDA.b #20 : LDY.b #!MMDeku_SfxChime
+      JSR MMDeku_GrantReward
+.talk_done
   RTS
 }
 
@@ -693,11 +1020,22 @@ RiverZora_SwimBehavior:
 ; Carry = 1 if |SprX - $22| < 36 and |SprY - $20| < 36.
 MMDeku_IsPlayerClose:
 {
+  LDA.b #36 : BRA MMDeku_IsPlayerWithinRad
+}
+
+; Carry = 1 if |SprX - $22| < 44 and |SprY - $20| < 44.
+MMDeku_IsPlayerWithin44:
+{
+  LDA.b #44
+}
+MMDeku_IsPlayerWithinRad:
+{
+  STA.b $0C : STZ.b $0D
   LDA.w SprXH, X : XBA : LDA.w SprX, X
   REP #$20
   SEC : SBC.b $22
   BPL + : EOR.w #$FFFF : INC A : +
-  CMP.w #36
+  CMP.b $0C
   SEP #$20
   BCS .far
 
@@ -705,7 +1043,7 @@ MMDeku_IsPlayerClose:
   REP #$20
   SEC : SBC.b $20
   BPL + : EOR.w #$FFFF : INC A : +
-  CMP.w #36
+  CMP.b $0C
   SEP #$20
   BCS .far
 
@@ -899,6 +1237,316 @@ MMDeku_DrawKing:
   LDA.b #$6C : STA.b $0E
   JSR MMDeku_EmitOam
   RTS
+}
+
+; --- Village Deku Butler ($A0 Sub $04): Slot 0 Sheet $A6 SP-5 ($3B/$7B), 5 OAM ---
+MMDeku_DrawRoyalButler:
+{
+  JSL Sprite_PrepOamCoord : BCC .on_screen
+    RTS
+.on_screen
+  JSL Sprite_OAM_AllocateDeferToPlayer
+  JSR MMDeku_CalcScreenXY
+  LDY.b #$00
+
+  ; Select head row: F0 ($04/$05 at dy=-12, $3B/$3B) vs F1 blink ($09/$09 at dy=-11, $3B/$7B)
+  LDA.w SprFrame, X : AND.b #$01 : BNE .f1
+    LDA.b #$04 : STA.b $04
+    LDA.b #$05 : STA.b $05
+    LDA.b #$3B : STA.b $06
+    LDA.b #$F4 : STA.b $07 ; -12
+    BRA .emit
+.f1
+  LDA.b #$09 : STA.b $04
+  LDA.b #$09 : STA.b $05
+  LDA.b #$7B : STA.b $06
+  LDA.b #$F5 : STA.b $07   ; -11
+
+.emit
+  ; Compute 16-bit head Y = $02 + signext($07) into $10
+  LDA.b $07 : STA.b $10 : LDA.b #$FF : STA.b $11
+  REP #$20
+  LDA.b $02 : CLC : ADC.b $10 : STA.b $10
+  SEP #$20
+
+  ; Tile 0: Head Left 16x16 at (x - 4, head_y)
+  REP #$20
+  LDA.b $00 : SEC : SBC.w #$0004 : STA.b $08
+  LDA.b $10 : STA.b $0A
+  SEP #$20
+  LDA.b #$02 : STA.b $0C
+  LDA.b #$3B : STA.b $0D
+  LDA.b $04  : STA.b $0E
+  JSR MMDeku_EmitOam
+
+  ; Tile 1: Head Right 16x16 at (x + 4, head_y)
+  REP #$20
+  LDA.b $00 : CLC : ADC.w #$0004 : STA.b $08
+  LDA.b $10 : STA.b $0A
+  SEP #$20
+  LDA.b #$02 : STA.b $0C
+  LDA.b $06  : STA.b $0D
+  LDA.b $05  : STA.b $0E
+  JSR MMDeku_EmitOam
+
+  ; Tile 2: Body Left 16x16 ($24) at (x - 4, y + 4)
+  REP #$20
+  LDA.b $00 : SEC : SBC.w #$0004 : STA.b $08
+  LDA.b $02 : CLC : ADC.w #$0004 : STA.b $0A
+  SEP #$20
+  LDA.b #$02 : STA.b $0C
+  LDA.b #$3B : STA.b $0D
+  LDA.b #$24 : STA.b $0E
+  JSR MMDeku_EmitOam
+
+  ; Tile 3: Body Right 16x16 ($25) at (x + 4, y + 4)
+  REP #$20
+  LDA.b $00 : CLC : ADC.w #$0004 : STA.b $08
+  LDA.b $02 : CLC : ADC.w #$0004 : STA.b $0A
+  SEP #$20
+  LDA.b #$02 : STA.b $0C
+  LDA.b #$3B : STA.b $0D
+  LDA.b #$25 : STA.b $0E
+  JSR MMDeku_EmitOam
+
+  ; Tile 4: 16x16 Ground Shadow ($6C, Page 0 SP4) at (x, y + 10)
+  REP #$20
+  LDA.b $00 : STA.b $08
+  LDA.b $02 : CLC : ADC.w #$000A : STA.b $0A
+  SEP #$20
+  LDA.b #$02 : STA.b $0C
+  LDA.b #$28 : STA.b $0D
+  LDA.b #$6C : STA.b $0E
+  JSR MMDeku_EmitOam
+  RTS
+}
+
+; --- Village Deku Princess ($A0 Sub $05): Slot 0 Sheet $A6 SP-5 ($3B/$7B), 5 OAM ---
+MMDeku_DrawRoyalPrincess:
+{
+  JSL Sprite_PrepOamCoord : BCC .on_screen
+    RTS
+.on_screen
+  JSL Sprite_OAM_AllocateDeferToPlayer
+  JSR MMDeku_CalcScreenXY
+  LDY.b #$00
+
+  ; F0: crown $07 at dy=-12 + dress/face $27 at dy=+4
+  ; F1: crown $07 at dy=-11 + blink dress/face $29 at dy=+4
+  LDA.w SprFrame, X : AND.b #$01 : BNE .f1
+    LDA.b #$27 : STA.b $04
+    LDA.b #$F4 : STA.b $07 ; -12
+    BRA .emit
+.f1
+  LDA.b #$29 : STA.b $04
+  LDA.b #$F5 : STA.b $07   ; -11
+
+.emit
+  LDA.b $07 : STA.b $10 : LDA.b #$FF : STA.b $11
+  REP #$20
+  LDA.b $02 : CLC : ADC.b $10 : STA.b $10
+  SEP #$20
+
+  ; Tile 0: Crown Left ($07, $3B) at (x - 4, crown_y)
+  REP #$20
+  LDA.b $00 : SEC : SBC.w #$0004 : STA.b $08
+  LDA.b $10 : STA.b $0A
+  SEP #$20
+  LDA.b #$02 : STA.b $0C
+  LDA.b #$3B : STA.b $0D
+  LDA.b #$07 : STA.b $0E
+  JSR MMDeku_EmitOam
+
+  ; Tile 1: Crown Right ($07, $7B) at (x + 4, crown_y)
+  REP #$20
+  LDA.b $00 : CLC : ADC.w #$0004 : STA.b $08
+  LDA.b $10 : STA.b $0A
+  SEP #$20
+  LDA.b #$02 : STA.b $0C
+  LDA.b #$7B : STA.b $0D
+  LDA.b #$07 : STA.b $0E
+  JSR MMDeku_EmitOam
+
+  ; Tile 2: Face/Dress Left ($27/$29, $3B) at (x - 4, y + 4)
+  REP #$20
+  LDA.b $00 : SEC : SBC.w #$0004 : STA.b $08
+  LDA.b $02 : CLC : ADC.w #$0004 : STA.b $0A
+  SEP #$20
+  LDA.b #$02 : STA.b $0C
+  LDA.b #$3B : STA.b $0D
+  LDA.b $04  : STA.b $0E
+  JSR MMDeku_EmitOam
+
+  ; Tile 3: Face/Dress Right ($27/$29, $7B) at (x + 4, y + 4)
+  REP #$20
+  LDA.b $00 : CLC : ADC.w #$0004 : STA.b $08
+  LDA.b $02 : CLC : ADC.w #$0004 : STA.b $0A
+  SEP #$20
+  LDA.b #$02 : STA.b $0C
+  LDA.b #$7B : STA.b $0D
+  LDA.b $04  : STA.b $0E
+  JSR MMDeku_EmitOam
+
+  ; Tile 4: 16x16 Ground Shadow ($6C, Page 0 SP4) at (x, y + 10)
+  REP #$20
+  LDA.b $00 : STA.b $08
+  LDA.b $02 : CLC : ADC.w #$000A : STA.b $0A
+  SEP #$20
+  LDA.b #$02 : STA.b $0C
+  LDA.b #$28 : STA.b $0D
+  LDA.b #$6C : STA.b $0E
+  JSR MMDeku_EmitOam
+  RTS
+}
+
+; --- Village Scrub Citizen ($06 SP-5), Merchant ($07 SP-1), Scout ($08 SP-3) ---
+; Draws from Slot 2 Sheet $B8 ($84-$BF); zero overlap with Deku Flower ($80-$83/$A0-$A3).
+; Poses in SprFrame: 0=Stand, 1=Talk, 2=Chirp, 3=Peek, 4=ShyBurrow, 5=HopSalute.
+MMDeku_DrawVillageScrub:
+{
+  JSL Sprite_PrepOamCoord : BCC .on_screen
+    RTS
+.on_screen
+  JSL Sprite_OAM_AllocateDeferToPlayer
+  JSR MMDeku_CalcScreenXY
+
+  ; Compute attr ($07) = base palette in SprMiscE | H-flip ($40) when facing Right (SprMiscC==0)
+  LDA.w SprMiscE, X : BNE .pal_ok
+    LDA.b #$2B
+.pal_ok
+  STA.b $07
+  LDA.w SprMiscC, X : BNE .no_flip
+    LDA.b $07 : ORA.b #$40 : STA.b $07
+.no_flip
+
+  LDA.w SprFrame, X : CMP.b #$06 : BCC .frm_ok
+    LDA.b #$00
+.frm_ok
+  BEQ .stand_pose
+    BRL .two_part_pose
+.stand_pose
+
+  ; --- Pose 0 (Stand): Top 16x16 ($84) + 2x 8x8 feet ($B4/$B5) + Shadow ($6C) = 4 slots ---
+  LDY.b #$00
+
+  ; Tile 0: Top 16x16 ($84) at (x, y - 8)
+  REP #$20
+  LDA.b $00 : STA.b $08
+  LDA.b $02 : SEC : SBC.w #$0008 : STA.b $0A
+  SEP #$20
+  LDA.b #$02 : STA.b $0C
+  LDA.b $07  : STA.b $0D
+  LDA.b #$84 : STA.b $0E
+  JSR MMDeku_EmitOam
+
+  ; Tile 1: 8x8 Foot L ($B4) at (x + 0/8, y + 8)
+  LDA.b $07 : AND.b #$40 : BEQ .f1_norm
+    REP #$20
+    LDA.b $00 : CLC : ADC.w #$0008 : STA.b $08
+    BRA .f1_y
+.f1_norm
+  REP #$20
+  LDA.b $00 : STA.b $08
+.f1_y
+  LDA.b $02 : CLC : ADC.w #$0008 : STA.b $0A
+  SEP #$20
+  STZ.b $0C
+  LDA.b $07  : STA.b $0D
+  LDA.b #$B4 : STA.b $0E
+  JSR MMDeku_EmitOam
+
+  ; Tile 2: 8x8 Foot R ($B5) at (x + 8/0, y + 8)
+  LDA.b $07 : AND.b #$40 : BNE .f2_flip
+    REP #$20
+    LDA.b $00 : CLC : ADC.w #$0008 : STA.b $08
+    BRA .f2_y
+.f2_flip
+  REP #$20
+  LDA.b $00 : STA.b $08
+.f2_y
+  LDA.b $02 : CLC : ADC.w #$0008 : STA.b $0A
+  SEP #$20
+  STZ.b $0C
+  LDA.b $07  : STA.b $0D
+  LDA.b #$B5 : STA.b $0E
+  JSR MMDeku_EmitOam
+
+  ; Tile 3: 16x16 Ground Shadow ($6C, Page 0 SP4) at (x, y + 10)
+  REP #$20
+  LDA.b $00 : STA.b $08
+  LDA.b $02 : CLC : ADC.w #$000A : STA.b $0A
+  SEP #$20
+  LDA.b #$02 : STA.b $0C
+  LDA.b #$28 : STA.b $0D
+  LDA.b #$6C : STA.b $0E
+  JSR MMDeku_EmitOam
+  RTS
+
+.two_part_pose
+  ; Poses 1..5 -> index 0..4 in 4-byte pose table (top_chr, bot_chr, top_dy, bot_dy)
+  DEC A : ASL #2
+  PHX : TAX
+  LDA.l .pose_tbl, X   : STA.b $04 ; top_chr (emitted FIRST -> in front!)
+  LDA.l .pose_tbl+1, X : STA.b $05 ; bot_chr
+  LDA.l .pose_tbl+2, X : STA.b $06 ; signed top_dy
+  LDA.l .pose_tbl+3, X : STA.b $10 ; signed bot_dy
+  PLX
+
+  LDY.b #$00
+
+  ; Tile 0: Top 16x16 at (x, y + sext($06))
+  LDA.b $06 : BPL .tdy_pos : LDA.b #$FF : BRA .tdy_hi
+.tdy_pos : LDA.b #$00
+.tdy_hi : STA.b $12
+  LDA.b $06 : STA.b $11
+  REP #$20
+  LDA.b $00 : STA.b $08
+  LDA.b $02 : CLC : ADC.b $11 : STA.b $0A
+  SEP #$20
+  LDA.b #$02 : STA.b $0C
+  LDA.b $07  : STA.b $0D
+  LDA.b $04  : STA.b $0E
+  JSR MMDeku_EmitOam
+
+  ; Tile 1: Bottom 16x16 at (x, y + sext($10))
+  LDA.b $10 : BPL .bdy_pos : LDA.b #$FF : BRA .bdy_hi
+.bdy_pos : LDA.b #$00
+.bdy_hi : STA.b $12
+  LDA.b $10 : STA.b $11
+  REP #$20
+  LDA.b $00 : STA.b $08
+  LDA.b $02 : CLC : ADC.b $11 : STA.b $0A
+  SEP #$20
+  LDA.b #$02 : STA.b $0C
+  LDA.b $07  : STA.b $0D
+  LDA.b $05  : STA.b $0E
+  JSR MMDeku_EmitOam
+
+  ; Tile 2: 16x16 Ground Shadow ($6C, Page 0 SP4) at (x, y + 10)
+  REP #$20
+  LDA.b $00 : STA.b $08
+  LDA.b $02 : CLC : ADC.w #$000A : STA.b $0A
+  SEP #$20
+  LDA.b #$02 : STA.b $0C
+  LDA.b #$28 : STA.b $0D
+  LDA.b #$6C : STA.b $0E
+  JSR MMDeku_EmitOam
+
+  ; Tile 3: Hide unused 4th OAM slot cleanly off-screen
+  LDA.b #$00 : STA.b ($90), Y : INY
+  LDA.b #$F0 : STA.b ($90), Y : INY
+  LDA.b #$6C : STA.b ($90), Y : INY
+  LDA.b #$28 : STA.b ($90), Y
+  PHY : TYA : LSR #2 : TAY : LDA.b #$02 : STA.b ($92), Y : PLY
+  RTS
+
+; (top_chr, bot_chr, top_dy, bot_dy) for Poses 1..5
+.pose_tbl
+  db $84, $94, $F8, $00 ; Pose 1: Talk/Pop-Up Chatter (dy=-8, 0)
+  db $84, $A6, $F8, $00 ; Pose 2: Cheerful Chirp      (dy=-8, 0)
+  db $9E, $AE, $F8, $00 ; Pose 3: Cautious Peek       (dy=-8, 0)
+  db $84, $94, $FC, $00 ; Pose 4: Shy Burrow-Down     (dy=-4, 0)
+  db $88, $A8, $F2, $FE ; Pose 5: Joyful Hop Salute   (dy=-14, -2)
 }
 
 ; --- Animated River Zora NPC ($34 Sub $00-$05) ---
@@ -1111,21 +1759,47 @@ MMDeku_PalData:
   dw $08C9, $0C43, $094E, $05C3, $0F26, $4D26, $2298, $369E
 
 MMDeku_MsgTable:
-  dw !MMDekuMsg_King     ; +0
-  dw !RiverZoraMsg_Walk  ; +2
-  dw !RiverZoraMsg_Swim  ; +4
-  dw !RiverZoraMsg_Clan  ; +6
+  dw !MMDekuMsg_King          ; +$00 King -> Human Link
+  dw !RiverZoraMsg_Walk       ; +$02 River Zora Walker
+  dw !RiverZoraMsg_Swim       ; +$04 River Zora Swimmer
+  dw !RiverZoraMsg_Clan       ; +$06 River Zora Alt Clan
+  dw !MMDekuMsg_KingDeku      ; +$08 King -> Deku Link (honored guest)
+  dw !MMDekuMsg_KingBlessing  ; +$0A King -> Deku Link (Canopy Trial Royal Blessing)
+  dw !MMDekuMsg_ButlerHuman   ; +$0C Village Butler -> Human Link
+  dw !MMDekuMsg_ButlerTrial   ; +$0E Village Butler -> Deku Link (Trial invite)
+  dw !MMDekuMsg_ButlerWon     ; +$10 Village Butler -> Deku Link (Trial won)
+  dw !MMDekuMsg_PrincessHuman ; +$12 Village Princess -> Human Link
+  dw !MMDekuMsg_PrincessDeku  ; +$14 Village Princess -> Deku Link
+  dw !MMDekuMsg_CitizenHuman  ; +$16 Citizen Scrub -> Human Link (shy muffled)
+  dw !MMDekuMsg_CitizenDeku   ; +$18 Citizen Scrub -> Deku Link (friendly lore)
+  dw !MMDekuMsg_MerchantHuman ; +$1A Merchant Scrub -> Human Link (cautious peek)
+  dw !MMDekuMsg_MerchantDeku  ; +$1C Merchant Scrub -> Deku Link (kin gift)
+  dw !MMDekuMsg_ScoutHuman    ; +$1E Scout Scrub -> Human Link (lookout)
+  dw !MMDekuMsg_ScoutDeku     ; +$20 Scout Scrub -> Deku Link (hover tips)
+  dw !MMDekuMsg_GoalSteward   ; +$22 Canopy Perch Goal Steward -> Deku Link (Trial won!)
 
-; Auto-remap explicit live & staged OW Deku King court coordinates (AreaIndex, tx, ty, subtype):
+; Auto-remap explicit live & staged OW Deku Village ($A8/$A9) coordinates (AreaIndex, tx, ty, subtype):
 MMDeku_OwSubtypeTable:
+  ; Legacy court coordinates preserved for existing unit tests / baseline ROM compat:
   db $A8, 15, 15, $03 ; Live SW $A8 court northern dais -> MM Deku King
-  db $A8, 41, 17, $03 ; Staged SW $A9 royal shrine court -> MM Deku King
+  db $A8, 41, 17, $03 ; Lane B v1 SW $A9 royal shrine court -> MM Deku King
+  ; Deku Village v2 Royal Court & Districts ($A8/$A9 Wide 64x32 coords):
+  db $A8, 42, 16, $03 ; Royal Deku Pavilion Throne Dais -> MM Deku King
+  db $A8, 38, 19, $04 ; Royal Forecourt West -> Village Deku Butler (Glide Trial Host)
+  db $A8, 46, 19, $05 ; Royal Forecourt East -> Village Deku Princess / Noble
+  db $A8, 20, 18, $06 ; Market Hummock SE -> Deku Citizen #1 (emerald)
+  db $A8,  8, 25, $06 ; SW Lily Meadow -> Deku Citizen #2 (emerald)
+  db $A8, 45, 27, $06 ; South Goron-Pass Promenade -> Deku Citizen #3 (emerald)
+  db $A8, 17, 15, $07 ; Market Hummock Stall -> Friendly Deku Merchant Scrub (golden)
+  db $A8,  7, 14, $08 ; West Gate Welcome Plaza -> Deku Village Scout (crimson)
+  db $A8, 42,  8, $08 ; Butler Canopy Perch -> Canopy Glide Trial Goal Steward (crimson)
   db $FF
 
-; Auto-remap staged Special OW Deku Village ($A8/$A9) River Zora ($34) coords:
+; Legacy River Zora ($34) coords kept strictly for test_mm_deku_cast compatibility;
+; Deku Village ($A8/$A9) no longer spawns River Zora per Scawful 2026-11-22 ruling:
 MMDeku_ZoraOwTable:
-  db $A8, 28, 17, $00 ; Staged SW $A8 court plaza -> River Zora Coral-Teal Walker (Unified SP-6)
-  db $A8, 26, 12, $01 ; Staged SW $A8 north lagoon -> River Zora Coral-Teal Swimmer (Unified SP-6)
+  db $A8, 28, 17, $00 ; Legacy SW $A8 court plaza -> River Zora Coral-Teal Walker
+  db $A8, 26, 12, $01 ; Legacy SW $A8 north lagoon -> River Zora Coral-Teal Swimmer
   db $FF
 
 MmDeku_GfxStart:

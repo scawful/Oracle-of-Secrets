@@ -1,0 +1,138 @@
+{
+  "name": "deku_flower_hover",
+  "version": 1,
+  "checkpoints": "Data/debug/checkpoints.json",
+  "description": "Declarative Mesen2-OOS runtime suite for Deku Flower ($77) P1 A-burrow/Grab-Dash race fix, 0-MP snappy flower launch, Deep Water hover immunity on OW $2D Tail Pond, and VBlank wing DMA budget.",
+  "scenarios": [
+    {
+      "id": "deku_ow2d_a_burrow_no_grab_race",
+      "kind": "state_contract",
+      "checkpoint": "jump-bean-spot1",
+      "land": {
+        "via_room": 230,
+        "area": 45
+      },
+      "after_land": [
+        { "addr": "0x7EF349", "value": 1, "name": "DekuMaskOwned" },
+        { "addr": "0x7E02B2", "value": 1, "name": "CurrentMask_Deku" },
+        { "addr": "0x7E00BC", "value": 53, "name": "LinkGraphics_Deku" },
+        { "addr": "0x7E0202", "value": 10, "name": "EquipY_DekuMask" },
+        { "addr": "0x7EF355", "value": 1, "name": "BootsOwned" },
+        { "addr": "0x7EF379", "set_bits": 4, "name": "AbilityFlags_Run" },
+        { "addr": "0x7E0022", "value": 224, "name": "LinkX_lo_14" },
+        { "addr": "0x7E0023", "value": 10, "name": "LinkX_hi_2D" },
+        { "addr": "0x7E0020", "value": 208, "name": "LinkY_lo_13" },
+        { "addr": "0x7E0021", "value": 10, "name": "LinkY_hi_2D" }
+      ],
+      "taps": ["A"],
+      "expect_mem": [
+        { "addr": "0x7E004B", "value": 12, "name": "burrowed_hidden_0C" },
+        { "addr": "0x7E005D", "value": 0, "name": "no_dash_state_11_race" },
+        { "addr": "0x7E0376", "value": 0, "name": "no_wall_grab_latch" },
+        { "addr": "0x7E02F1", "value": 0, "name": "no_stale_boots_charge" },
+        { "addr": "0x7E0071", "value": 1, "name": "standing_on_flower" }
+      ],
+      "jump_target": {
+        "kind": "overworld",
+        "id": 45,
+        "x": 2784,
+        "y": 2768
+      },
+      "note": "Reproduces inbox P1 bug on OW $2D (14,13) with Pegasus Boots owned: pressing A cleanly burrows ($4B=$0C) with zero $5D=$11 Dash or $0376 Grab race."
+    },
+    {
+      "id": "deku_ow2d_unburrow_a_clean",
+      "kind": "state_contract",
+      "checkpoint": "jump-bean-spot1",
+      "land": {
+        "via_room": 230,
+        "area": 45
+      },
+      "after_land": [
+        { "addr": "0x7EF349", "value": 1, "name": "DekuMaskOwned" },
+        { "addr": "0x7E02B2", "value": 1, "name": "CurrentMask_Deku" },
+        { "addr": "0x7E00BC", "value": 53, "name": "LinkGraphics_Deku" },
+        { "addr": "0x7EF355", "value": 1, "name": "BootsOwned" },
+        { "addr": "0x7EF379", "set_bits": 4, "name": "AbilityFlags_Run" },
+        { "addr": "0x7E0022", "value": 224, "name": "LinkX_lo_14" },
+        { "addr": "0x7E0023", "value": 10, "name": "LinkX_hi_2D" },
+        { "addr": "0x7E0020", "value": 208, "name": "LinkY_lo_13" },
+        { "addr": "0x7E0021", "value": 10, "name": "LinkY_hi_2D" }
+      ],
+      "taps": ["A", "A"],
+      "expect_mem": [
+        { "addr": "0x7E004B", "value": 0, "name": "unburrowed_visible_00" },
+        { "addr": "0x7E005D", "value": 0, "name": "calm_default_state" },
+        { "addr": "0x7E0376", "value": 0, "name": "no_wall_grab_latch" },
+        { "addr": "0x7E02F1", "value": 0, "name": "no_stale_boots_charge" }
+      ],
+      "jump_target": {
+        "kind": "overworld",
+        "id": 45,
+        "x": 2784,
+        "y": 2768
+      },
+      "note": "Double A-tap on OW $2D (14,13) with Boots owned cleanly burrows then unburrows with zero stuck-invisible or dash/grab latches."
+    },
+    {
+      "id": "deku_ow2d_free_launch_hover_over_deep_water",
+      "kind": "state_contract",
+      "checkpoint": "jump-bean-spot1",
+      "land": {
+        "via_room": 230,
+        "area": 45
+      },
+      "after_land": [
+        { "addr": "0x7EF349", "value": 1, "name": "DekuMaskOwned" },
+        { "addr": "0x7E02B2", "value": 1, "name": "CurrentMask_Deku" },
+        { "addr": "0x7E00BC", "value": 53, "name": "LinkGraphics_Deku" },
+        { "addr": "0x7E0202", "value": 10, "name": "EquipY_DekuMask" },
+        { "addr": "0x7EF36E", "value": 0, "name": "ZeroMagic_FreeLaunchProof" },
+        { "addr": "0x7E0022", "value": 224, "name": "LinkX_lo_14" },
+        { "addr": "0x7E0023", "value": 10, "name": "LinkX_hi_2D" },
+        { "addr": "0x7E0020", "value": 208, "name": "LinkY_lo_13" },
+        { "addr": "0x7E0021", "value": 10, "name": "LinkY_hi_2D" }
+      ],
+      "taps": ["Y"],
+      "buttons": "Left",
+      "frames": 105,
+      "expect_mem": [
+        { "addr": "0x7E0010", "value": 9, "name": "still_playable_overworld" },
+        { "addr": "0x7E02B2", "value": 1, "name": "remains_deku_form" },
+        { "addr": "0x7E0345", "value": 0, "name": "zero_water_drown_or_swim" },
+        { "addr": "0x7E0022", "max": 160, "name": "crossed_west_over_deep_water_moat" }
+      ],
+      "jump_target": {
+        "kind": "overworld",
+        "id": 45,
+        "x": 2720,
+        "y": 2768
+      },
+      "note": "Proves 0-MP free Deku Flower launch from OW $2D (14,13) + snappy apex hover West across the Tail Pond Deep Water moat (x=10..11) onto Cave E2E island without mid-air splash/drown ($0345=0)."
+    },
+    {
+      "id": "deku_ow2d_hover_vblank_budget",
+      "kind": "vblank_budget",
+      "mechanic": "deku",
+      "area": 45,
+      "via_room": 230,
+      "frames": 90,
+      "max_overruns": 0,
+      "max_black_scanlines": 0,
+      "buttons": "Left",
+      "after_land": [
+        { "addr": "0x7EF349", "value": 1, "name": "DekuMaskOwned" },
+        { "addr": "0x7E02B2", "value": 1, "name": "CurrentMask_Deku" },
+        { "addr": "0x7E00BC", "value": 53, "name": "LinkGraphics_Deku" },
+        { "addr": "0x7E0202", "value": 10, "name": "EquipY_DekuMask" }
+      ],
+      "jump_target": {
+        "kind": "overworld",
+        "id": 45,
+        "x": 2784,
+        "y": 2768
+      },
+      "note": "Confirms Deku Flower + spinning hover wing DMA on OW $2D stays strictly within VBlank budget (0 overruns, 0 black scanlines)."
+    }
+  ]
+}
