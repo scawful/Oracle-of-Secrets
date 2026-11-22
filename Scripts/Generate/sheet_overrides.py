@@ -212,7 +212,7 @@ def build(spec_path, base_rom, root=None, *, rom_role="editable_base"):
         require(lz2.decompress(stream, max_output=0x600) == (raw, len(stream)), 'compressed sheet round trip differs')
         address = cursor[new_global]
         if new_global:
-            if address < D4_FRAME_END and address+len(stream) > D4_FRAME_START:
+            if (address >> 16) == (GLOBAL_START >> 16) and address < D4_FRAME_END and address+len(stream) > D4_FRAME_START:
                 address = D4_FRAME_END
             if (address >> 16) == (GLOBAL_START >> 16) and address+len(stream) > GLOBAL_START+GLOBAL_CAPACITY:
                 address = GLOBAL_OVERFLOW_START
@@ -227,16 +227,42 @@ def build(spec_path, base_rom, root=None, *, rom_role="editable_base"):
     return spec, out
 
 
-def stream_name(item):
+def _world_suffix(item):
+    return 'w' + ''.join(str(w) for w in sorted(item['worlds']))
+
+
+def _disambiguate_keys(items):
+    counts = {}
+    for item in items:
+        if item['new']:
+            key = (item['g'], item.get('flag'))
+            counts[key] = counts.get(key, 0) + 1
+    return {key for key, count in counts.items() if count > 1}
+
+
+def stream_name(item, *, disambiguate_worlds=False):
     name = f'g{item["g"]:02X}' if item['new'] else f'spr{item["s"]:02X}'
+    if item['new'] and disambiguate_worlds:
+        name = f'{name}_{_world_suffix(item)}'
     return name+'_'+item['flag'][len('ENABLE_'):].lower() if item.get('flag') else name
 
 
-def global_label(item):
-    return 'SourceGlobalSheet_'+stream_name(item)[1:]
+def global_label(item, *, disambiguate_worlds=False):
+    return 'SourceGlobalSheet_'+stream_name(item, disambiguate_worlds=disambiguate_worlds)[1:]
 
 
 def asm_text(items):
+    multi_keys = _disambiguate_keys(items)
+    def item_disambiguate(item):
+        return item['new'] and (item['g'], item.get('flag')) in multi_keys
+
+    seen_labels = set()
+    for item in items:
+        if item['new']:
+            lbl = global_label(item, disambiguate_worlds=item_disambiguate(item))
+            require(lbl not in seen_labels, f'duplicate generated global sheet label: {lbl}')
+            seen_labels.add(lbl)
+
     legacy = [item for item in items if not item['new']]
     new = [item for item in items if item['new'] and not item.get('flag')]
     flagged = [item for item in items if item.get('flag')]
@@ -248,10 +274,13 @@ def asm_text(items):
     for item in legacy:
         lines.append(f'SourceSpriteSheet_{item["s"]:02X}: incbin "sheets/{stream_name(item)}.bin"')
     lines.append('assert pc() <= $410000 || pc() == $418000, "Source sprite sheets crossed bank $40"')
-    # Nothing is written to bank $47/$62 until a new global exists, so ordinary
+    # Nothing is written to bank $47/$44 until a new global exists, so ordinary
     # builds keep their size.
     def bank_guard(snes_addr):
         bank = snes_addr >> 16
+        if bank == (GLOBAL_OVERFLOW_START >> 16):
+            limit = GLOBAL_OVERFLOW_START + GLOBAL_OVERFLOW_CAPACITY
+            return f'assert pc() <= ${limit:06X}, "New global sheets crossed bank ${bank:02X} overflow slot"'
         hi = (bank + 1) << 16
         return f'assert pc() <= ${hi:06X} || pc() == ${hi | 0x8000:06X}, "New global sheets crossed bank ${bank:02X}"'
 
@@ -269,13 +298,15 @@ def asm_text(items):
             elif item['snes'] != address:
                 lines.append(f'org ${item["snes"]:06X}')
                 address = item['snes']
-            lines.append(f'{global_label(item)}: incbin "sheets/{stream_name(item)}.bin"')
+            dis = item_disambiguate(item)
+            lines.append(f'{global_label(item, disambiguate_worlds=dis)}: incbin "sheets/{stream_name(item, disambiguate_worlds=dis)}.bin"')
             address = item['snes']+len(item['stream'])
         lines.append(bank_guard(cur_bank << 16))
     for item in flagged:
+        dis = item_disambiguate(item)
         lines += [f'if !{item["flag"]}',
                   f'  org ${item["snes"]:06X}',
-                  f'{global_label(item)}: incbin "sheets/{stream_name(item)}.bin"',
+                  f'{global_label(item, disambiguate_worlds=dis)}: incbin "sheets/{stream_name(item, disambiguate_worlds=dis)}.bin"',
                   f'  {bank_guard(item["snes"])}',
                   'endif']
     lines += ['if not(defined("GfxSheet_TableDone"))', '  error "sheet_overrides.asm must follow Core/gfx_sheet_table.asm"', 'endif']
@@ -329,7 +360,13 @@ def asm_text(items):
 
 
 def generated_files(items, frame_tables=None):
-    files = {Path('sheets')/f'{stream_name(item)}.bin': item['stream'] for item in items}
+    multi_keys = _disambiguate_keys(items)
+    files = {}
+    for item in items:
+        dis = item['new'] and (item['g'], item.get('flag')) in multi_keys
+        rel = Path('sheets')/f'{stream_name(item, disambiguate_worlds=dis)}.bin'
+        require(rel not in files, f'duplicate generated sheet stream filename: {rel}')
+        files[rel] = item['stream']
     files[Path('sheet_overrides.asm')] = asm_text(items).encode()
     if frame_tables is not None:
         files[Path('frame_tables.asm')] = frame_tables

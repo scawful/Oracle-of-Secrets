@@ -46,10 +46,19 @@ ROOMS_SPRITE_PTR_PC = 0x04C298
 MAX_VALID_OW_SPR_PAL = 0x14    # $0ED580 table has 20 entries ($00-$13)
 MAX_VALID_SPRITE_BLOCKSET = 0x90  # $00DB57 has 144 entries ($00-$8F)
 INVALID_2BPP_SHEETS = {0x71, 0x72, 0xDA, 0xDB, 0xDC, 0xDD, 0xDE}
-# Known custom 3bpp sprite sheets allocated in Bank $23 extended range ($DF-$FE)
-# via Data/graphics/d4_zora_sprite_sheets.json (D4 Warden $DF-$E2, Refuge/Lyra Zora $E7).
-# All other $DF-$FE sheets ($E3-$E6, $E8-$FE) are 3bpp BG sheets and invalid in OAM slots.
-DEFAULT_CUSTOM_3BPP_SPRITE_SHEETS = {0xDF, 0xE0, 0xE1, 0xE2, 0xE7}
+# Known custom 3bpp sprite sheets allocated in OOSG v1 per-world $DF-$FE windows
+# (World 0=LW, 1=DW, 2=Special, 3=Dungeon). All other $DF-$FE rows in a given world
+# are 3bpp BG sheets (or unmapped) and invalid in OAM sprite slots.
+CUSTOM_3BPP_SPRITE_SOURCE_PREFIXES = ("d4_zora/", "sprites/", "editable/")
+DEFAULT_CUSTOM_3BPP_SPRITE_SHEETS_BY_WORLD: dict[int, set[int]] = {
+    0: {0xFA},
+    1: {0xFA, 0xFB},
+    2: {0xE7},
+    3: {0xDF, 0xE0, 0xE1, 0xE2, 0xE7, 0xFA, 0xFB},
+}
+DEFAULT_CUSTOM_3BPP_SPRITE_SHEETS = set().union(
+    *DEFAULT_CUSTOM_3BPP_SPRITE_SHEETS_BY_WORLD.values()
+)
 WATER_TILE_TYPES = {0x08, 0x09, 0x0C, 0x0D, 0x0E, 0x0F, 0x4A, 0x80}
 
 # Water-only enemies (error if placed on non-water tile) & coastal enemies (warn)
@@ -117,21 +126,40 @@ SPRITE_SHEET_RULES: dict[int, dict[str, Any]] = {
 PEACETIME_OW_MAPS = {0x1E, 0x2E, 0x2F}
 
 
-def load_custom_3bpp_sprite_sheets(root: Path = ROOT) -> set[int]:
-    """Load extended ($DF-$FE) custom 3bpp sprite sheet IDs from Data/graphics/*.json."""
-    sheets = set(DEFAULT_CUSTOM_3BPP_SPRITE_SHEETS)
+def load_custom_3bpp_sprite_sheets_by_world(root: Path = ROOT) -> dict[int, set[int]]:
+    """Load OOSG per-world ($DF-$FE) custom 3bpp sprite sheet IDs from source_sprite_sheets.json."""
+    by_world: dict[int, set[int]] = {
+        w: set(s) for w, s in DEFAULT_CUSTOM_3BPP_SPRITE_SHEETS_BY_WORLD.items()
+    }
     manifest = root / "Data" / "graphics" / "source_sprite_sheets.json"
     if manifest.exists():
         try:
             data = json.loads(manifest.read_text(encoding="utf-8"))
+            parsed: dict[int, set[int]] = {0: set(), 1: set(), 2: set(), 3: set()}
             for entry in data.get("sheets", []):
                 g = entry.get("global_sheet")
                 src = entry.get("source", "")
-                if g and src.startswith("d4_zora/"):
-                    sheets.add(int(g, 16))
+                if not g or not src.startswith(CUSTOM_3BPP_SPRITE_SOURCE_PREFIXES):
+                    continue
+                gid = int(str(g), 0)
+                worlds = entry.get("worlds")
+                if isinstance(worlds, list) and worlds:
+                    for w in worlds:
+                        if isinstance(w, int) and w in parsed:
+                            parsed[w].add(gid)
+                else:
+                    for w in parsed:
+                        parsed[w].add(gid)
+            return parsed
         except Exception:
             pass
-    return sheets
+    return by_world
+
+
+def load_custom_3bpp_sprite_sheets(root: Path = ROOT) -> set[int]:
+    """Load union of extended ($DF-$FE) custom 3bpp sprite sheet IDs across all worlds."""
+    by_world = load_custom_3bpp_sprite_sheets_by_world(root)
+    return set().union(*by_world.values())
 
 
 def load_custom_sprite_names(root: Path = ROOT) -> dict[int, str]:
@@ -260,7 +288,7 @@ def _check_sprite_rule(
 def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
     """Run complete overworld (192 maps x 3 phases) + dungeon (296 rooms) audit."""
     custom_names = load_custom_sprite_names(root)
-    custom_spr_sheets = load_custom_3bpp_sprite_sheets(root)
+    custom_spr_sheets_by_world = load_custom_3bpp_sprite_sheets_by_world(root)
     capacity, native_tables = ctp._native_table_addresses(rom)
     tail_bank = native_tables.get("_tail_actor_bank", 0x4C)
     map32 = ctp.decode_map32_table(rom)
@@ -362,7 +390,8 @@ def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
                         "reason": "sprite_blockset_index_oob",
                         "all_loaded_sheets": [f"0x{x:02X}" for x in sheets],
                     })
-            for b in _check_sheet_format(sheets, custom_spr_sheets):
+            ow_world = 0 if m < 0x40 else (1 if m < 0x80 else 2)
+            for b in _check_sheet_format(sheets, custom_spr_sheets_by_world[ow_world]):
                 fkey = (m, phase, b["slot"])
                 if fkey not in seen_fmt:
                     seen_fmt.add(fkey)
@@ -534,7 +563,7 @@ def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
         # loads Sheet $38 (global $AB, spr38.txt) instead of UW $62 (Sheet $41).
         effective_ss = ss if (room_id == 0x00C9 and ss == 0x22) else (ss + 0x40)
         sheets = decode_sprite_blockset(rom, effective_ss)
-        for b in _check_sheet_format(sheets, custom_spr_sheets):
+        for b in _check_sheet_format(sheets, custom_spr_sheets_by_world[3]):
             dun_invalid_sheet_fmt.append({
                 "room_id": f"0x{room_id:04X}",
                 "spriteset": f"0x{ss:02X}",
