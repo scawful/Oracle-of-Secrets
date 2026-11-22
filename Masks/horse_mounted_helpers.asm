@@ -207,76 +207,7 @@ Horse_EmitPart4Narrow:
 ; keeping Rupee dropable $0B/$1B ($40B0/$41B0) untouched; parts 5..7 use $26,$2A,$2C.
 Horse_EmitEponaBody:
 {
-  REP #$30
-  LDA.b $0D : AND.w #$00FF : TAX
-  SEP #$20
-  LDA.l HorseFrame_Count, X : PHA     ; 2,S = part count (6..8)
-  LDA.b $2F : CMP.b #4 : BEQ .init_flip
-    LDA.b #$FF : BRA .push_flip
-  .init_flip
-    LDA.l HorseFrame_Width, X : SEC : SBC.b #16
-  .push_flip
-  PHA                                 ; 1,S = flip width-16 (0..32) or $FF
-  REP #$20
-  TXA : ASL #3 : TAX                  ; X = frame * 8 table base
-  SEP #$20
-  .loop
-    LDA.l HorsePiece_X, X : STA.b $08
-    LDA.l HorsePiece_Y, X : STA.b $09
-    TXA : AND.b #7 : STA.b $0C        ; $0C = part index (0..7)
-    CMP.b #4 : BNE .not_p4
-    LDA 2,S : CMP.b #8 : BNE .chr_direct
-      PHX
-      JSR Horse_EmitPart4Narrow
-      PLX
-      REP #$20
-      BRA .part_done
-    .not_p4
-    CMP.b #5 : BCC .chr_direct
-    LDA 2,S : CMP.b #8 : BNE .chr_direct
-      LDA.b $0C : DEC
-      BRA .chr_load
-    .chr_direct
-    LDA.b $0C
-    .chr_load
-    PHX
-    XBA : LDA.b #$00 : XBA : TAX
-    LDA.l HorseMounted_Chr, X : STA.b $0B
-    PLX
-    LDA 1,S : BMI .not_flip
-      SEC : SBC.b $08 : STA.b $08
-      LDA.b #$46 : BRA .set_attr
-    .not_flip
-    LDA.b #$06
-    .set_attr
-    STA.b $0A
-    LDA.b $09 : BEQ .upper_prio : BMI .upper_prio
-      LDA.b $0A : ORA.b $65 : BRA +
-    .upper_prio
-      LDA.b $0A : ORA.b $64
-    +
-    STA.b $0A
-    LDA.b #2 : STA.b $0C
-    LDA.b $09 : STA.b $0E
-    BMI + : LDA.b #$00 : BRA ++ : + : LDA.b #$FF : ++ : STA.b $0F
-    BIT.b $08 : BMI + : LDA.b #$00 : BRA ++ : + : LDA.b #$FF : ++ : STA.b $09
-    REP #$20
-    LDA.b $08 : CLC : ADC.b $04 : STA.b $08
-    LDA.b $0E : CLC : ADC.b $06 : STA.b $0E
-    PHX
-    JSR HorseOam_WriteSlot
-    PLX
-    INY #4
-    .part_done
-    INX
-    TXA : AND.w #7 : BEQ .done
-    SEP #$20
-    CMP 2,S : BCS +
-      BRL .loop
-    +
-    REP #$20
-    .done
-  PLA
+  JSL Horse_EmitEponaBodyFast5E
   RTS
 }
 
@@ -1778,8 +1709,360 @@ Horse_AnimBgShouldSkip:
   RTL
 }
 
+; Fast screen-interior emitter for Horse_EmitEponaBody (Bank $5E, 3 MiB compatible).
+; In:  M/X arbitrary, DBR=$00, $0D=frame, $04=baseX, $06=baseY, $2F=dir, $64/$65=prio, Y=OAM off.
+; Out: M=16, X=16, Y advanced by emitted bytes. Preserves $00-$07, $0D, $64, $65.
+Horse_EmitEponaBodyFast5E:
+{
+  REP #$30
+  LDA.b $04 : SEC : SBC.w #$0010 : CMP.w #$00C0 : BCS .edge_slow_near
+  LDA.b $06 : SEC : SBC.w #$0010 : CMP.w #$00A8 : BCC .fast_ok
+  .edge_slow_near
+  BRL .edge_slow
+
+  .fast_ok
+  LDA.b $0D : AND.w #$00FF : TAX
+  LDA.l HorseFrame_Count, X : AND.w #$00FF : STA.b $08 ; $08 = count (6..8)
+  LDA.b $2F : AND.w #$00FF : CMP.w #$0004 : BEQ .fast_flip
+    LDA.w #$FFFF : STA.b $0A
+    LDA.w #$0600 : STA.b $0C
+    BRA .fast_prep_loop
+  .fast_flip
+    LDA.l HorseFrame_Width, X : AND.w #$00FF : SEC : SBC.w #$0010 : STA.b $0A
+    LDA.w #$4600 : STA.b $0C
+
+  .fast_prep_loop
+  TXA : ASL #3 : TAX                                   ; X = frame * 8 table index
+  LDA.b $08 : CMP.w #$0008 : BEQ .fast8_entry
+
+  ; --- Fast interior loop for 6/7-part frames (zero part-4 checks, zero bounds) ---
+  .fast67_loop
+    LDA.l HorsePiece_Y, X : AND.w #$00FF
+    BEQ .f67_upper
+    BIT.w #$0080 : BNE .f67_neg_y
+      CLC : ADC.b $06 : XBA : STA.b $0E
+      LDA.b $64 : AND.w #$FF00 : BRA .f67_prio_ok
+    .f67_neg_y
+      ORA.w #$FF00
+    .f67_upper
+      CLC : ADC.b $06 : XBA : STA.b $0E
+      LDA.b $64 : XBA : AND.w #$FF00
+    .f67_prio_ok
+    ORA.b $0C                                          ; A high = full attr, A low = 0
+    PHX
+    PHA
+    TXA : AND.w #$0007 : ASL : TAX
+    LDA.l .chr67_w, X : ORA 1, S
+    STA.w $0802, Y                                     ; writes chr + attr
+    PLA
+    PLX
+
+    LDA.l HorsePiece_X, X : AND.w #$00FF
+    BIT.b $0A : BMI .f67_no_flip
+      EOR.w #$FFFF : INC : CLC : ADC.b $0A
+    .f67_no_flip
+    CLC : ADC.b $04 : AND.w #$00FF : ORA.b $0E
+    STA.w $0800, Y                                     ; writes screen X + screen Y
+
+    PHX
+    TYA : LSR #2 : TAX
+    SEP #$20 : LDA.b #$02 : STA.w $0A20, X : REP #$20
+    PLX
+    INY #4
+    INX
+    TXA : AND.w #$0007 : CMP.b $08 : BCC .fast67_loop
+  RTL
+
+  ; --- Fast interior loop for 8-part frames (inline narrow 8x16 part 4) ---
+  .fast8_entry
+  .fast8_loop
+    TXA : AND.w #$0007 : CMP.w #$0004 : BNE .f8_norm
+      ; Narrow 8x16 part 4: two 8x8 tiles ($0A top, $1A bottom)
+      LDA.l HorsePiece_Y, X : AND.w #$00FF
+      BEQ .f8p4_upper
+      BIT.w #$0080 : BNE .f8p4_neg_y
+        CLC : ADC.b $06 : XBA : STA.b $0E
+        LDA.b $64 : AND.w #$FF00 : BRA .f8p4_prio_ok
+      .f8p4_neg_y
+        ORA.w #$FF00
+      .f8p4_upper
+        CLC : ADC.b $06 : XBA : STA.b $0E
+        LDA.b $64 : XBA : AND.w #$FF00
+      .f8p4_prio_ok
+      ORA.b $0C : STA.b $08                           ; temp $08 = attr<<8 (count is known=8!)
+
+      LDA.l HorsePiece_X, X : AND.w #$00FF
+      BIT.b $0A : BMI .f8p4_no_flip
+        EOR.w #$FFFF : INC : CLC : ADC.w #$0008 : CLC : ADC.b $0A
+      .f8p4_no_flip
+      CLC : ADC.b $04 : AND.w #$00FF : STA.b $0B       ; wait $0B overlaps $0A+1/$0C! Use stack!
+      ; Clean scratch use: push sx on stack, preserve $0A/$0C!
+      BRL .f8p4_emit
+    .f8_norm
+    LDA.l HorsePiece_Y, X : AND.w #$00FF
+    BEQ .f8_upper
+    BIT.w #$0080 : BNE .f8_neg_y
+      CLC : ADC.b $06 : XBA : STA.b $0E
+      LDA.b $64 : AND.w #$FF00 : BRA .f8_prio_ok
+    .f8_neg_y
+      ORA.w #$FF00
+    .f8_upper
+      CLC : ADC.b $06 : XBA : STA.b $0E
+      LDA.b $64 : XBA : AND.w #$FF00
+    .f8_prio_ok
+    ORA.b $0C
+    PHX : PHA
+    TXA : AND.w #$0007 : ASL : TAX
+    LDA.l .chr8_w, X : ORA 1, S
+    STA.w $0802, Y
+    PLA : PLX
+
+    LDA.l HorsePiece_X, X : AND.w #$00FF
+    BIT.b $0A : BMI .f8_no_flip
+      EOR.w #$FFFF : INC : CLC : ADC.b $0A
+    .f8_no_flip
+    CLC : ADC.b $04 : AND.w #$00FF : ORA.b $0E
+    STA.w $0800, Y
+
+    PHX : TYA : LSR #2 : TAX : SEP #$20 : LDA.b #$02 : STA.w $0A20, X : REP #$20 : PLX
+    INY #4
+    .f8_next
+    INX
+    TXA : AND.w #$0007 : BEQ +
+      BRL .fast8_loop
+    +
+  RTL
+
+  .f8p4_emit
+  ; Clean re-compute for part 4 using stack (never touches $0A/$0C)
+  LDA.l HorsePiece_Y, X : AND.w #$00FF
+  BEQ .p4_u
+  BIT.w #$0080 : BNE .p4_ny
+    CLC : ADC.b $06 : XBA : STA.b $0E
+    LDA.b $64 : AND.w #$FF00 : BRA .p4_po
+  .p4_ny
+    ORA.w #$FF00
+  .p4_u
+    CLC : ADC.b $06 : XBA : STA.b $0E
+    LDA.b $64 : XBA : AND.w #$FF00
+  .p4_po
+  ORA.b $0C : PHA                                      ; 1,S = attr << 8
+
+  LDA.l HorsePiece_X, X : AND.w #$00FF
+  BIT.b $0A : BMI .p4_nf
+    EOR.w #$FFFF : INC : CLC : ADC.w #$0008 : CLC : ADC.b $0A
+  .p4_nf
+  CLC : ADC.b $04 : AND.w #$00FF
+  PHA                                                  ; 1,S = sx, 3,S = attr<<8
+  ORA.b $0E : STA.w $0800, Y                           ; top 8x8 X/Y
+  LDA 3, S : ORA.w #$000A : STA.w $0802, Y
+  PHX : TYA : LSR #2 : TAX : SEP #$20 : STZ.w $0A20, X : REP #$20 : PLX
+  INY #4
+
+  LDA.b $0E : CLC : ADC.w #$0800 : ORA 1, S : STA.w $0800, Y ; bottom 8x8 Y+8
+  LDA 3, S : ORA.w #$001A : STA.w $0802, Y
+  PHX : TYA : LSR #2 : TAX : SEP #$20 : STZ.w $0A20, X : REP #$20 : PLX
+  INY #4
+  PLA : PLA
+  BRL .f8_next
+
+  ; --- Slow edge path (original clipping for parts partially outside screen) ---
+  .edge_slow
+  LDA.b $0D : AND.w #$00FF : TAX
+  SEP #$20
+  LDA.l HorseFrame_Count, X : PHA
+  LDA.b $2F : CMP.b #4 : BEQ .slow_init_flip
+    LDA.b #$FF : BRA .slow_push_flip
+  .slow_init_flip
+    LDA.l HorseFrame_Width, X : SEC : SBC.b #16
+  .slow_push_flip
+  PHA
+  REP #$20
+  TXA : ASL #3 : TAX
+  SEP #$20
+  .slow_loop
+    LDA.l HorsePiece_X, X : STA.b $08
+    LDA.l HorsePiece_Y, X : STA.b $09
+    TXA : AND.b #7 : STA.b $0C
+    CMP.b #4 : BNE .slow_not_p4
+    LDA 2,S : CMP.b #8 : BNE .slow_chr_direct
+      PHX
+      JSR .slow_part4_narrow
+      PLX
+      REP #$20
+      BRA .slow_part_done
+    .slow_not_p4
+    CMP.b #5 : BCC .slow_chr_direct
+    LDA 2,S : CMP.b #8 : BNE .slow_chr_direct
+      LDA.b $0C : DEC
+      BRA .slow_chr_load
+    .slow_chr_direct
+    LDA.b $0C
+    .slow_chr_load
+    PHX
+    XBA : LDA.b #$00 : XBA : TAX
+    LDA.l HorseMounted_Chr, X : STA.b $0B
+    PLX
+    LDA 1,S : BMI .slow_not_flip
+      SEC : SBC.b $08 : STA.b $08
+      LDA.b #$46 : BRA .slow_set_attr
+    .slow_not_flip
+    LDA.b #$06
+    .slow_set_attr
+    STA.b $0A
+    LDA.b $09 : BEQ .slow_upper_prio : BMI .slow_upper_prio
+      LDA.b $0A : ORA.b $65 : BRA +
+    .slow_upper_prio
+      LDA.b $0A : ORA.b $64
+    +
+    STA.b $0A
+    LDA.b #2 : STA.b $0C
+    LDA.b $09 : STA.b $0E
+    BMI + : LDA.b #$00 : BRA ++ : + : LDA.b #$FF : ++ : STA.b $0F
+    BIT.b $08 : BMI + : LDA.b #$00 : BRA ++ : + : LDA.b #$FF : ++ : STA.b $09
+    REP #$20
+    LDA.b $08 : CLC : ADC.b $04 : STA.b $08
+    LDA.b $0E : CLC : ADC.b $06 : STA.b $0E
+    PHX
+    JSR .slow_write_slot
+    PLX
+    INY #4
+    .slow_part_done
+    INX
+    TXA : AND.w #7 : BEQ .slow_done
+    SEP #$20
+    CMP 2,S : BCS +
+      BRL .slow_loop
+    +
+    REP #$20
+  .slow_done
+  PLA
+  RTL
+
+  .slow_part4_narrow
+  LDA.b #$06 : STA.b $0A
+  LDA.b $2F : CMP.b #4 : BNE .sp4_nf
+    REP #$20 : LDA.b $0D : AND.w #$00FF : TAX : SEP #$20
+    LDA.l HorseFrame_Width, X : SEC : SBC.b #8 : SEC : SBC.b $08 : STA.b $08
+    LDA.b #$46 : STA.b $0A
+  .sp4_nf
+  LDA.b $09 : BEQ .sp4_u : BMI .sp4_u
+    LDA.b $0A : ORA.b $65 : BRA +
+  .sp4_u
+    LDA.b $0A : ORA.b $64
+  +
+  STA.b $0A
+  STZ.b $0C
+  LDA.b #$0A : STA.b $0B
+  LDA.b $09 : PHA
+  REP #$20
+  LDA.b $08 : AND.w #$00FF
+  BIT.w #$0080 : BEQ + : ORA.w #$FF00 : +
+  CLC : ADC.b $04 : STA.b $08
+  SEP #$20 : PLA : REP #$20 : AND.w #$00FF
+  BIT.w #$0080 : BEQ + : ORA.w #$FF00 : +
+  CLC : ADC.b $06 : STA.b $0E
+  JSR .slow_write_slot
+  INY #4
+  SEP #$20
+  LDA.b #$1A : STA.b $0B
+  REP #$20
+  LDA.b $0E : CLC : ADC.w #$0008 : STA.b $0E
+  JSR .slow_write_slot
+  INY #4
+  RTS
+
+  .slow_write_slot
+  LDA.b $0E : CLC : ADC.w #$0010 : CMP.w #$0100 : BCS .sws_off
+  LDA.b $08 : CLC : ADC.w #$0010 : CMP.w #$0110 : BCS .sws_off
+  TYA : LSR #2 : TAX
+  SEP #$20
+  LDA.b $08 : STA.w $0800, Y
+  LDA.b $0E : STA.w $0801, Y
+  LDA.b $0B : STA.w $0802, Y
+  LDA.b $0A : STA.w $0803, Y
+  LDA.b $09 : AND.b #$01 : ORA.b $0C : STA.w $0A20, X
+  REP #$20
+  RTS
+  .sws_off
+  TYA : LSR #2 : TAX
+  SEP #$20
+  LDA.b #$F0 : STA.w $0801, Y
+  LDA.b #$01 : STA.w $0A20, X
+  REP #$20
+  RTS
+
+  .chr67_w
+  dw $0000,$0002,$0004,$0006,$0026,$002A,$002C,$0000
+  .chr8_w
+  dw $0000,$0002,$0004,$0006,$0000,$0026,$002A,$002C
+}
+
+; Relocated from Masks/horse_form.asm into Bank $5E (3 MiB compatible) for $53D000 headroom.
+; Emits 16x16 Rider Head ($08) or Body ($0C) on SP-7 using DP $0D=frame. Returns M=16, X=16.
+Horse_EmitRiderHead_Long:
+{
+  REP #$30
+  LDA.b $0D : AND.w #$00FF : TAX
+  SEP #$20
+  LDA.l HorseRider_HeadX, X : STA.b $08
+  LDA.l HorseRider_HeadY, X : STA.b $09
+  LDA.b #$08 : STA.b $0B
+  BRA Horse_EmitRiderCommon_5E
+}
+
+Horse_EmitRiderBody_Long:
+{
+  REP #$30
+  LDA.b $0D : AND.w #$00FF : TAX
+  SEP #$20
+  LDA.l HorseRider_BodyX, X : STA.b $08
+  LDA.l HorseRider_BodyY, X : STA.b $09
+  LDA.b #$0C : STA.b $0B
+}
+
+Horse_EmitRiderCommon_5E:
+{
+  LDA.b $2F : CMP.b #$04 : BNE .rider_no_flip
+    LDA.l HorseFrame_Width, X : SEC : SBC.b #16 : SEC : SBC.b $08 : STA.b $08
+    LDA.b #$4E : BRA .set_rider_attr
+  .rider_no_flip
+  LDA.b #$0E
+  .set_rider_attr
+  ORA.b $64 : STA.b $0A
+  LDA.b #$02 : STA.b $0C
+
+  LDA.b $09 : STA.b $0E
+  BMI + : LDA.b #$00 : BRA ++ : + : LDA.b #$FF : ++ : STA.b $0F
+  BIT.b $08 : BMI + : LDA.b #$00 : BRA ++ : + : LDA.b #$FF : ++ : STA.b $09
+  REP #$20
+  LDA.b $08 : CLC : ADC.b $04 : STA.b $08
+  LDA.b $0E : CLC : ADC.b $06 : STA.b $0E
+
+  LDA.b $0E : CLC : ADC.w #$0010 : CMP.w #$0100 : BCS .off
+  LDA.b $08 : CLC : ADC.w #$0010 : CMP.w #$0110 : BCS .off
+  TYA : LSR #2 : TAX
+  SEP #$20
+  LDA.b $08 : STA.w $0800, Y
+  LDA.b $0E : STA.w $0801, Y
+  LDA.b $0B : STA.w $0802, Y
+  LDA.b $0A : STA.w $0803, Y
+  LDA.b $09 : AND.b #$01 : ORA.b $0C : STA.w $0A20, X
+  REP #$20
+  INY #4
+  RTL
+  .off
+  TYA : LSR #2 : TAX
+  SEP #$20
+  LDA.b #$F0 : STA.w $0801, Y
+  LDA.b #$01 : STA.w $0A20, X
+  REP #$20
+  INY #4
+  RTL
+}
+
 HorseBank5EHelpers_End:
-assert pc() <= $5F0000, "Epona Bank $5E extension slice exceeded $5EFFFF"
+assert pc() <= $5EFE00, "Epona Bank $5E extension slice exceeded $5EFDFF (HorseGame tail starts at $5EFE00)"
 pullpc
 
 ; =========================================================

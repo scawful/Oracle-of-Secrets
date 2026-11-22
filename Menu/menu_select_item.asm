@@ -90,12 +90,13 @@ Menu_ItemCursorPositions:
   dw menu_offset(15,4)  ; $11 Feather     (row 20, col 9)
   dw menu_offset(12,19) ; $12 Bottle 3    (row 17, col 24)
 
-  ; Logical IDs $13..$18 (Masks $13..$17 live on Equipment; indices retained)
-  dw menu_offset(15,1)  ; $13 Deku Mask (Equipment)
-  dw menu_offset(15,4)  ; $14 Zora Mask (Equipment)
-  dw menu_offset(15,7)  ; $15 Wolf Mask (Equipment)
-  dw menu_offset(15,10) ; $16 Bunny Hood (Equipment)
-  dw menu_offset(15,13) ; $17 Stone Mask (Equipment)
+  ; Logical IDs $13..$18 (Masks $13..$17 live on Equipment; indices retained
+  ; off-grid at row 18 so inactive slots do not share row 15 screen coords)
+  dw menu_offset(18,1)  ; $13 Deku Mask (Equipment)
+  dw menu_offset(18,4)  ; $14 Zora Mask (Equipment)
+  dw menu_offset(18,7)  ; $15 Wolf Mask (Equipment)
+  dw menu_offset(18,10) ; $16 Bunny Hood (Equipment)
+  dw menu_offset(18,13) ; $17 Stone Mask (Equipment)
   dw menu_offset(15,19) ; $18 Bottle 4    (row 20, col 24)
 
   ; Logical ID $19 Portal Rod: Row 4 Col 5 (bottom-right tool)
@@ -283,6 +284,11 @@ SearchForEquippedItem_Override:
 {
   PHB : PHK : PLB
   SEP   #$30
+if defined("HORSE_MINIGAME_DEFINED")
+  LDA.b $10 : CMP.b #$05 : BNE +
+    JSL HorseGame_ResetSession
+  +
+endif
   JSR OneRing_MigrateSlots ; file load (Module05) and RefreshIcon
   ; $030F is volatile WRAM and survives a warm file switch (Save and Quit ->
   ; another file). Clear it so the loaded file's SavedOcarinaSong decides;

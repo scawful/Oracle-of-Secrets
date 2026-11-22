@@ -22,6 +22,11 @@ if not(defined("HORSE_ANIM_CACHE_WRAM_DEFINED"))
   Horse_AnimCacheMod   = $7F57D0
   Nmi_CustomDmaUsed    = $7F57D1
 endif
+if not(defined("HORSE_W3_WRAM_DEFINED"))
+  !HORSE_W3_WRAM_DEFINED = 1
+  Horse_ArrowVramLoaded = $7F5FA2 ; 1 byte: 1 while static mounted-arrow VRAM $4200/$4300 cached
+  assert Horse_ArrowVramLoaded >= $7F5FA2 && Horse_ArrowVramLoaded < $7F5FC2
+endif
 HorseMounted_Chr:
   db $00,$02,$04,$06,$26,$2A,$2C,$0A
 
@@ -46,6 +51,9 @@ Horse_SlotsBusy:
     ; chars ($80/$83/$B7/$D5/$D6/$D7), disjoint from mounted/parked Epona VRAM.
     CMP.b #$0C : BEQ .next_ancilla
     CMP.b #$04 : BEQ .next_ancilla
+    ; Silver Arrow sparkle ($3C) uses upper Page 0 fixed chars ($80/$83/$B7),
+    ; disjoint from mounted/parked Epona VRAM.
+    CMP.b #$3C : BEQ .next_ancilla
     ; A rider's own arrows ($09 in flight, $0A stuck in a wall) and item
     ; receipts ($22, VRAM $40E0/$41E0 disjoint from horse slots) must not
     ; unseat them (mounted bow / minigame reward). Unmounted, they still report busy.
@@ -129,6 +137,7 @@ Horse_LinkDmaPrefix:
   CMP.b #$0E : BNE .native
   JSL Horse_IsSafeOverlay : BCS .eligible
   .native
+  LDA.b #$00 : STA.l Horse_ArrowVramLoaded
 if defined("KORL_MOUNT_DEFINED")
   JML KORL_LinkDmaPrefix
 else
@@ -147,6 +156,7 @@ endif
     CMP.b #$1D : BEQ .next_ancilla
     CMP.b #$0C : BEQ .next_ancilla
     CMP.b #$04 : BEQ .next_ancilla
+    CMP.b #$3C : BEQ .next_ancilla
     CMP.b #$22 : BEQ .next_ancilla
     CMP.b #$09 : BEQ .seen_arrow
     CMP.b #$0A : BNE .native
@@ -183,7 +193,12 @@ endif
   ; rider's arrow is alive (Y != 0), load that arrow art into Link's aux A/B
   ; cells ($20-$23/$30-$33, never drawn by the rider) in place of native aux.
   CPY.w #0 : BEQ .no_arrow_cells
-  LDA.l $7EF3CC : BNE .no_arrow_cells       ; follower owns $4200/$4220
+  LDA.l $7EF3CC : BEQ .check_arrow_cache     ; follower owns $4200/$4220
+  .no_arrow_cells
+  LDA.b #$00 : STA.l Horse_ArrowVramLoaded
+  JML $008ADB
+  .check_arrow_cache
+  LDA.l Horse_ArrowVramLoaded : BNE .arrow_p2_only
   LDA.b #HorseItemRestore>>16 : STA.w $4304 : STA.w $4314
   LDY.w #$4200 : STY.w $2116
   LDY.w #HorseItemRestore+64 : STY.w $4302 : STX.w $4305  ; $2A,$2B -> $20,$21
@@ -196,9 +211,17 @@ endif
   LDY.w #$BD80 : STY.w $4322 : STX.w $4325
   STA.w $420B
   LDA.b #$7E : STA.w $4304 : STA.w $4314
+  LDA.b #$01 : STA.l Horse_ArrowVramLoaded
   JML $008B25
-  .no_arrow_cells
-  JML $008ADB
+  .arrow_p2_only
+  ; Static arrow art ($20-$23/$30-$33) remains cached in VRAM; upload P2 ($BD40/$BD80) only.
+  LDY.w #$4240 : STY.w $2116
+  LDY.w #$BD40 : STY.w $4322 : STX.w $4325
+  LDA.b #$04 : STA.w $420B
+  LDY.w #$4340 : STY.w $2116
+  LDY.w #$BD80 : STY.w $4322 : STX.w $4325
+  STA.w $420B
+  JML $008B25
 }
 
 ; AncillaDraw_Arrow char store ($08A41B), M8/X8. Mounted: draw from the aux
@@ -514,7 +537,8 @@ endif
   LDX.w #$0400 : STX.w $4305
   LDA.b #1 : STA.w $420B
   .replay_done
-  LDA.b #$00 : STA.l Nmi_CustomDmaUsed
+  ; Preserve Nmi_CustomDmaUsed set by MidframeGuards_NmiDispatch ($008B25) this VBlank
+  ; so NmiArbiter_RunSlot1 keeps yielding on contending custom DMA frames.
   if defined("DEKU_WINGS_NMI_DEFINED")
     JSL DekuWings_NmiUpload
   endif

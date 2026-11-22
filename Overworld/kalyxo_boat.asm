@@ -103,6 +103,7 @@ else
   LDA.b #$00 : STA.l Boat_PlankChanged
   LDA.b #$01 : STA.l Boat_State
   LDA.b #$0C : STA.b $10
+  JSR Boat_SyncKorlUnlock
   SEC : RTS
   .next
   SEP #$20
@@ -212,6 +213,7 @@ else
   LDA.w #!Boat_Magic : STA.l Boat_Marker
   LDA.w #$0000 : STA.l Boat_Timer : STA.l Boat_LoadTries
   SEP #$20
+  JSR Boat_SyncKorlUnlock
   PLB
   REP #$30
   PLY : PLX
@@ -358,6 +360,17 @@ Boat_Arrive:
   ; Module $0B is not a resident mode after the Q322 unification.
   LDA.b #$09 : STA.b $10 : STA.w $010C
   STZ.b $11 : STZ.b $B0 : STZ.b $26 : STZ.b $67
+  JSR Boat_SyncKorlUnlock
+  RTS
+}
+
+; M8. Grants permanent KORL_Unlocked ($7EF439 |= #$01) once Zora Flippers ($7EF356)
+; are owned, so ferry crossings after earning Flippers persist the boat unlock.
+Boat_SyncKorlUnlock:
+{
+  LDA.l $7EF356 : BEQ .no_flippers
+    LDA.l $7EF439 : ORA.b #$01 : STA.l $7EF439
+  .no_flippers
   RTS
 }
 

@@ -1074,7 +1074,7 @@ Submenu_Return:
 ; Both preserve A, X, Y and the M/X widths. Result in carry.
 
 ; Ring Box: unlocked once any ring is owned (appraised).
-; Out: C set = unlocked. Reads MAGICRINGS ($7EF3D8) bits 0-5.
+; Out: C set = unlocked. Reads MAGICRINGS ($7EF3A2) bits 0-5.
 Menu_CheckRingsUnlocked:
 {
   PHP

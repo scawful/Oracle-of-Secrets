@@ -69,18 +69,29 @@ ItemBindings_Route:
   PLY : PLX : SEC : RTL
 
   .idle
-  JSR ItemBindings_Admitted : BCC .decline
+  JSR ItemBindings_Admitted : BCS +
+    BRL .decline
+  +
   ; Hydrate once per session: AdapterReset leaves the cursor at zero.
   ; Load directly (not AdapterLoad): any owned Y item still lets X route.
   ; Load never writes $0202; the lines below set saved Y and cursor from $0202.
   LDA.l ItemBindingCursor : BNE .hydrated
-  LDA.l $7E0202 : BEQ .decline
+  LDA.l $7E0202 : BNE .load_bindings
+    LDA.l $7E0000+!CurrentMask : CMP.b #$09 : BNE .decline
+    BRA .hydrated
+  .load_bindings
   JSL ItemBindings_Load
   .hydrated
   ; The menu equips Y through $0202; keep the saved Y equal to it. Load
   ; restores $0202 from it (ItemBindings_RestoreY) before the HUD rebuild.
-  LDA.l $7E0202 : BEQ .decline
+  ; Mounted Horse ($09) still routes X-Bow even when Y ($0202) is unassigned.
+  LDA.l $7E0202 : BNE .save_y
+    LDA.l $7E0000+!CurrentMask : CMP.b #$09 : BNE .decline
+    STA.l ItemBindingSavedY
+    BRA .after_y
+  .save_y
   STA.l ItemBindingSavedY : STA.l ItemBindingCursor
+  .after_y
 
   ; 2. Start permission: reuse the R-binding guards plus sword/bunny.
   LDA.w $0301 : ORA.w $037A : BNE .no_start
@@ -109,7 +120,7 @@ ItemBindings_Route:
   LDA.b #$00
   .try
   JSL ItemBindings_TryBegin : BCC .decline
-  BRA .busy
+  BRL .busy
 
   .decline
   PLY : PLX : CLC : RTL

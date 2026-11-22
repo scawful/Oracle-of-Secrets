@@ -164,23 +164,20 @@ HorseForm_MaintainParkedNpc_Long:
 ; she is no longer wanted or another actor draws from those chars.
 ; ---------------------------------------------------------
 
-; One OAM entry at <entry>+X: shown, page 1, char < $20, outside Epona's own
-; 8-entry OAM allocation [Horse_OffOam..Horse_OffOam+$1F] -> .scan_hit. M8/X8, DBR $00.
-macro HorseScanOam(entry)
-  LDA.w <entry>+1, X : CMP.b #$F0 : BEQ +
-  LDA.w <entry>+3, X : LSR : BCC +                ; page 0
-  LDA.w <entry>+2, X : CMP.b #$20 : BCS +
-    REP #$20
-    LDA.w #<entry> : JSR .check_not_epona
-    BCC +
-    JMP .scan_hit
-  +
-endmacro
-
 ; Main loop $008056: Module_MainRouting, then scan the finished OAM buffer.
+; Fast 8/16-bit DP-indexed scan runs in exclusive Bank $6C ($6C9000-$6C97FF),
+; testing Y == $F0 (hidden) first via D=$0800 and stack-relative Horse_OffOam
+; bounds check only on visible Page-1 tiles with chr < $20.
 ; Any visible page1 entry with char < $20 outside sprite $2D's OAM allocation
 ; hides Epona's entries this frame and makes her run off (Horse_RunOff); the
 ; NMI then restores the native cells once. Registers, widths, DBR preserved.
+;
+; Preservation note: keep `.reset` / `.done` anchored inside lines 225-236
+; (`test_horse_overhaul_compiled.py` KORL frame-end merge contract:
+;  `KORL_FrameEndDockedOam` runs right after `.done` when NOT(NO_KORL_MOUNT)).
+; ---------------------------------------------------------------------------
+; Entry: called via JSL from $008056. Preserves all caller state cleanly.
+; ---------------------------------------------------------------------------
 Horse_FrameEndScan:
 {
   PHP : SEP #$20 : PHA
@@ -206,7 +203,7 @@ Horse_FrameEndScan:
   LDA.b $1B : ORA.b $11 : BNE .leaving
   LDA.l Horse_NpcActive : BEQ .leaving
   JSL Horse_RanchProfileReady : BCS .reset
-  JSR .scan_oam : BCS .conflict
+  JSL Horse_FrameEndScanFast6C : BCS .conflict
   LDA.l Horse_OffClear : INC : BEQ .done          ; saturate at $FF
   STA.l Horse_OffClear
   BRA .done
@@ -240,43 +237,6 @@ endif
   REP #$30 : PLY : PLX : PLA
   PLB : PLP
   RTL
-
-  ; Carry set when another actor draws from her cells. Eight entries per pass
-  ; with an 8-bit index: about half the time of a plain 128-entry loop.
-  .scan_oam
-  SEP #$10
-  LDX.b #$F0
-  .scan
-    %HorseScanOam($0800) : %HorseScanOam($0804)
-    %HorseScanOam($0808) : %HorseScanOam($080C)
-    %HorseScanOam($0900) : %HorseScanOam($0904)
-    %HorseScanOam($0908) : %HorseScanOam($090C)
-    TXA : SEC : SBC.b #$10 : TAX : BCC .scan_clear
-    JMP .scan
-  .scan_clear
-  REP #$10 : CLC
-  RTS
-  .scan_hit
-  REP #$10 : SEC
-  RTS
-
-  ; Entry: M=16, X=8 (XH=0), A = <entry> base ($0800..$090C).
-  ; Exit:  M=8,  X=8 (X kept), C=1 if outside [Horse_OffOam..Horse_OffOam+$1F].
-  .check_not_epona
-  PHA
-  LDA.l Horse_OffOam : BEQ .not_epona_pop
-  TXA
-  CLC : ADC 1, S
-  SEC : SBC.l Horse_OffOam
-  CMP.w #$0020
-  PLA
-  SEP #$20
-  RTS
-  .not_epona_pop
-  PLA
-  SEP #$20
-  SEC
-  RTS
 
   .hide_epona
   REP #$20
@@ -548,3 +508,65 @@ HorseCall_Long:
   dw 12, 12, 8
   dw -28, -28, -28, -12, -12, -12, 4, 4, 4, 16, 16, 16
 }
+
+; Exclusive Wave-3 Bank $6C slice ($6C9000-$6C97FF) for fast 8/16-bit OAM scan.
+macro HorseScanFast6C(off)
+  LDA.b <off>+1, X : CMP.b #$F0 : BEQ ?skip
+  LDA.b <off>+3, X : LSR : BCC ?skip
+  LDA.b <off>+2, X : CMP.b #$20 : BCS ?skip
+  ; Rare visible Page-1 slot with chr < $20 (C=0 from BCS above).
+  REP #$20
+  TXA
+  if <off> != 0
+    ADC.w #<off>
+  endif
+  SEC : SBC $01, S
+  CMP.w #$0020
+  SEP #$20
+  BCC ?skip
+  BRL .hit
+?skip:
+endmacro
+
+pushpc
+org $6C9000
+Horse_FrameEndScanFast6C:
+{
+  REP #$30
+  PHD
+  LDA.l Horse_OffOam : BEQ .no_off
+    SEC : SBC.w #$0800 : BRA +
+  .no_off
+    LDA.w #$8000
+  +
+  PHA
+  LDA.w #$0800 : TCD
+  LDX.w #$0180
+  SEP #$20
+  .scan
+    %HorseScanFast6C($00) : %HorseScanFast6C($04) : %HorseScanFast6C($08) : %HorseScanFast6C($0C)
+    %HorseScanFast6C($10) : %HorseScanFast6C($14) : %HorseScanFast6C($18) : %HorseScanFast6C($1C)
+    %HorseScanFast6C($20) : %HorseScanFast6C($24) : %HorseScanFast6C($28) : %HorseScanFast6C($2C)
+    %HorseScanFast6C($30) : %HorseScanFast6C($34) : %HorseScanFast6C($38) : %HorseScanFast6C($3C)
+    %HorseScanFast6C($40) : %HorseScanFast6C($44) : %HorseScanFast6C($48) : %HorseScanFast6C($4C)
+    %HorseScanFast6C($50) : %HorseScanFast6C($54) : %HorseScanFast6C($58) : %HorseScanFast6C($5C)
+    %HorseScanFast6C($60) : %HorseScanFast6C($64) : %HorseScanFast6C($68) : %HorseScanFast6C($6C)
+    %HorseScanFast6C($70) : %HorseScanFast6C($74) : %HorseScanFast6C($78) : %HorseScanFast6C($7C)
+    REP #$20
+    TXA : SEC : SBC.w #$0080 : TAX : BCC .clear
+    SEP #$20
+    JMP .scan
+  .clear
+  PLA
+  PLD
+  SEP #$30 : CLC
+  RTL
+  .hit
+  REP #$20
+  PLA
+  PLD
+  SEP #$30 : SEC
+  RTL
+}
+assert pc() <= $6C9800, "Horse_FrameEndScanFast6C exceeded Wave-3 Bank $6C slice ($6C9000-$6C97FF)"
+pullpc

@@ -4,6 +4,7 @@
 ; routes (Course 1: Kalyxo OW $11 bridge route).
 ; Uses UNUSED_7F5000 ($7F5410-$7F545F) after Horse_OffOam ($7F5405-$7F5406).
 
+!HORSE_MINIGAME_DEFINED = 1
 HorseGame_State            = $7F5410 ; 0=idle, 1=enter blackout, 2=active, 3=exit blackout, 4=prompt wait
 HorseGame_CourseId         = $7F5411 ; 0=Toto Ranch archery+hurdle, 1=Kalyxo route hurdles
 HorseGame_Timer            = $7F5412 ; word: active frame countdown
@@ -44,31 +45,49 @@ HorseGame_Tick:
   SEP #$30
   LDA.b #$00 : PHA : PLB
   LDA.l HorseGame_State : BEQ .done
+  ; Clear stale session across Save&Quit ($17), GameOver ($12), FileLoad ($05), or indoors ($1B != 0).
+  LDA.b $1B : BNE .reset_session
+  LDA.b $10
+  CMP.b #$05 : BEQ .reset_session
+  CMP.b #$12 : BEQ .reset_session
+  CMP.b #$17 : BEQ .reset_session
+
+  LDA.l HorseGame_State
   CMP.b #$01 : BEQ .enter
   CMP.b #$02 : BEQ .active
   CMP.b #$03 : BEQ .exit
   CMP.b #$04 : BEQ .prompt
-  LDA.b #$00 : STA.l HorseGame_State
+  .reset_session
+  JSL HorseGame_ResetSession
   .done
   PLB : PLP
   RTL
 
   .enter
+  LDA.b $1B : BNE .reset_session
+  LDA.b $10 : CMP.b #$09 : BNE .reset_session
   JSR HorseGame_EnterTransition
   PLB : PLP
   RTL
 
   .active
+  LDA.b $10 : CMP.b #$0E : BEQ .done
   JSR HorseGame_ActiveTick
   PLB : PLP
   RTL
 
   .exit
+  LDA.b $1B : BNE .reset_session
+  LDA.b $10 : CMP.b #$09 : BNE .reset_session
   JSR HorseGame_ExitTransition
   PLB : PLP
   RTL
 
   .prompt
+  LDA.b $10
+  CMP.b #$09 : BEQ .prompt_ok
+  CMP.b #$0E : BNE .reset_session
+  .prompt_ok
   JSR HorseGame_PromptWait
   PLB : PLP
   RTL
@@ -126,7 +145,7 @@ HorseGame_EnterTransition:
     PHA
     LDA.w $0AA3 : STA.l HorseGame_SavedAA3
     PLA : STA.w $0AA3
-    JSR HorseGame_ReloadSpriteVram
+    JSL HorseGame_ReloadSpriteVram
     SEP #$30
     LDA.b #$00 : PHA : PLB
   .no_gfx_swap
@@ -212,7 +231,7 @@ HorseGame_ExitTransition:
   ; Restore native $0AA3 sprite graphics set & VRAM $5000 if swapped.
   LDA.l HorseGame_SavedAA3 : CMP.b #$FF : BEQ .skip_gfx_restore
     STA.w $0AA3
-    JSR HorseGame_ReloadSpriteVram
+    JSL HorseGame_ReloadSpriteVram
     SEP #$30
     LDA.b #$00 : PHA : PLB
     LDA.b #$FF : STA.l HorseGame_SavedAA3
@@ -252,34 +271,8 @@ HorseGame_ExitTransition:
   RTS
 }
 
-; Re-decompress $0AA3 4 sprite sub-sheets -> convert 3bpp->4bpp -> DMA $2000 bytes
-; into OBJ VRAM $5000-$5FFF (Page 1 tiles $00..$FF). Requires forced blank ($2100=$80).
-; Enters M=8, X=8, DP=$0000, DBR=$00. Restores DMA0 bank=$7E.
-HorseGame_ReloadSpriteVram:
-{
-  SEP #$30
-  LDA.b #$00 : PHA : PLB
-  JSL !HorseGame_LoadTransAuxSprite
-  SEP #$30
-  LDA.b #$00 : PHA : PLB
-  JSL !HorseGame_LoadNewSpriteGFXSet
-
-  SEP #$30
-  LDA.b #$00 : PHA : PLB
-  LDA.b #$80 : STA.w $2100
-  STA.w $2115                         ; VMAIN = $80 (word increment)
-  LDA.b #$01 : STA.w $4300            ; DMA0 mode 1 (2 regs write-twice: $2118/$2119)
-  LDA.b #$18 : STA.w $4301
-  REP #$10
-  LDX.w #$5000 : STX.w $2116          ; VRAM $5000 word = $A000 byte (OBJ Page 1)
-  LDX.w #$0000 : STX.w $4302
-  LDA.b #$7F   : STA.w $4304          ; $7F:0000 4bpp conversion buffer
-  LDX.w #$2000 : STX.w $4305          ; full 8 KB (all 4 sprite sheets)
-  LDA.b #$01   : STA.w $420B
-  LDA.b #$7E   : STA.w $4304          ; restore native bank $7E for subsequent NMI DMA
-  SEP #$30
-  RTS
-}
+; HorseGame_ResetSession & HorseGame_ReloadSpriteVram live in Bank $5E ($5EFE00-$5EFFFF)
+; to keep $53E900-$53EE90 strictly clear of HorseForm_UpdateAnimFrame_Impl ($53EE90).
 
 ; Apply course Tile16 overlays matching ($8A == HorseGame_ActiveArea).
 ; Table entries: db course_id, area_id; dw wx, wy, tile16 (terminated by db $FF).
@@ -529,7 +522,64 @@ HorseGame_KidStartCheck:
 }
 
 HorseGame_End:
-assert pc() <= $53EFF0, "Horse minigame engine exceeded bank53 allocation ($53E900-$53EFF0)"
+assert pc() <= $53EE90, "Horse minigame engine exceeded bank53 allocation before HorseForm_UpdateAnimFrame_Impl ($53EE90)"
+pullpc
+
+; Bank $5E tail slice ($5EFE00-$5EFFFF; HorseBank5EHelpers enforces <= $5EFE00).
+pushpc
+org $5EFE00
+HorseGame_ResetSession:
+{
+  PHP : SEP #$20
+  PHA
+  LDA.b #$FF : STA.l HorseGame_SavedAA3
+  LDA.b #$00
+  STA.l HorseGame_State
+  STA.l HorseGame_TransStep
+  STA.l HorseGame_SavedTileCount
+  STA.l HorseGame_TargetCount
+  STA.l HorseGame_TargetsLeft
+  STA.l HorseGame_Timer
+  STA.l HorseGame_Timer+1
+  PLA
+  PLP
+  RTL
+}
+
+; Re-decompress $0AA3 4 sprite sub-sheets -> convert 3bpp->4bpp -> DMA $2000 bytes
+; into OBJ VRAM $5000-$5FFF (Page 1 tiles $00..$FF). Requires forced blank ($2100=$80).
+; Enters M=8, X=8, DP=$0000, DBR=$00. Restores DMA0 bank=$7E.
+HorseGame_ReloadSpriteVram:
+{
+  SEP #$30
+  LDA.b #$00 : PHA : PLB
+  JSL !HorseGame_LoadTransAuxSprite
+  SEP #$30
+  LDA.b #$00 : PHA : PLB
+  JSL !HorseGame_LoadNewSpriteGFXSet
+
+  SEP #$30
+  LDA.b #$00 : PHA : PLB
+  LDA.b #$80 : STA.w $2100
+  STA.w $2115                         ; VMAIN = $80 (word increment)
+  LDA.b #$01 : STA.w $4300            ; DMA0 mode 1 (2 regs write-twice: $2118/$2119)
+  LDA.b #$18 : STA.w $4301
+  REP #$10
+  LDX.w #$5000 : STX.w $2116          ; VRAM $5000 word = $A000 byte (OBJ Page 1)
+  LDX.w #$0000 : STX.w $4302
+  LDA.b #$7F   : STA.w $4304          ; $7F:0000 4bpp conversion buffer
+  LDX.w #$2000 : STX.w $4305          ; full 8 KB (all 4 sprite sheets)
+  LDA.b #$01   : STA.w $420B
+  LDA.b #$7E   : STA.w $4304          ; restore native bank $7E for subsequent NMI DMA
+if defined("NMI_ARBITER_DEFINED")
+  LDA.b #$00
+  JSL Slot1_InvalidateAll
+  STA.l Korok_VramState
+endif
+  SEP #$30
+  RTL
+}
+assert pc() <= $5F0000, "HorseGame Bank $5E tail exceeded $5EFFFF"
 pullpc
 
 pushpc

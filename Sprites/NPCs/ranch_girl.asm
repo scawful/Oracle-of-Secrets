@@ -55,14 +55,21 @@ Sprite_ShowMessageMinimal = $05FA8E
 ; SpriteDraw_RaceGameLady already defined in windmill_guy.asm
 Sprite_CheckIfActive_Bank1A = $1AF954
 
+if not(defined("Crystal_D5_GlaciaEstate"))
+  !Crystal_D5_GlaciaEstate = $04
+endif
+if not(defined("SideQuest2_RanchGirl"))
+  !SideQuest2_RanchGirl = $01
+endif
+
 RanchGirl_Message:
 {
 if defined("WAYWARD_QUEST_HOOKS")
   JSL WaywardQuest_OnTalkMalon
 endif
   LDA $7EF34C : CMP.b #$01 : BCS .has_ocarina
-    ; Set journal flag: Ranch Girl revealed (curse lifts at D5)
-    LDA.l SideQuestProg2 : ORA.b #$01 : STA.l SideQuestProg2
+    ; Set journal flag: Ranch Girl revealed (curse permanently lifts at D5)
+    LDA.l SideQuestProg2 : ORA.b #!SideQuest2_RanchGirl : STA.l SideQuestProg2
     %ShowUnconditionalMessage($01BE)
     LDA #$01 : STA.w SprMiscD, X
     RTL
@@ -72,7 +79,14 @@ endif
     LDA.l SideQuestProg2 : ORA.b #!SideQuest2_EponaSong : STA.l SideQuestProg2
     LDA.b #$1B : STA.w $012D ; SFX1.$1B Epona's Song learned (SFX1 has no pan bits)
   .knows_epona
-  ; Later visits: Toto Ranch milk for 30 Rupees (BottleMan offer $187,
+  ; D5 (Twinrova) permanently lifts the curse and opens Toto Ranch milk sales.
+  ; Pre-D5 visits show the existing curse reminder ($010E).
+  LDA.l $7EF37A : AND.b #!Crystal_D5_GlaciaEstate : BNE .curse_lifted ; Crystals
+    %ShowUnconditionalMessage($010E)
+    RTL
+  .curse_lifted
+  LDA.l SideQuestProg2 : ORA.b #!SideQuest2_RanchGirl : STA.l SideQuestProg2
+  ; Post-D5 visits: Toto Ranch milk for 30 Rupees (BottleMan offer $187,
   ; Buy/Reject). RanchGirl_TeachSong finishes the sale once the box closes.
   %ShowUnconditionalMessage($0187)
   LDA.b #$02 : STA.w SprMiscD, X
@@ -81,6 +95,11 @@ endif
 
 RanchGirl_TeachSong:
 {
+  ; Automatic D5 curse lift when Twinrova falls (zero return-quest gating).
+  LDA.l $7EF37A : AND.b #!Crystal_D5_GlaciaEstate : BEQ .skip_auto_lift ; Crystals
+    LDA.l SideQuestProg2 : BIT.b #!SideQuest2_RanchGirl : BNE .skip_auto_lift
+      ORA.b #!SideQuest2_RanchGirl : STA.l SideQuestProg2
+  .skip_auto_lift
   LDA.w SprMiscD, X : CMP.b #$02 : BNE .no_sale
   LDA $10 : CMP.b #$0E : BEQ .running_dialog   ; offer still on screen
     STZ.w SprMiscD, X

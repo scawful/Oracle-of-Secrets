@@ -19,7 +19,7 @@ from d4_compiled_fight_check import Cpu, Fixture
 ROOT = Path(__file__).resolve().parents[1]
 SHOW = 0x05E219                     # Sprite_ShowMessageUnconditional
 RUPEES, BOTTLES, CHOICE = 0x7EF360, 0x7EF35C, 0x1CE8
-MISC_D, FLUTE, SQ2, MODULE = 0x0E90, 0x7EF34C, 0x7EF3D8, 0x10
+MISC_D, FLUTE, SQ2, CRYSTALS, MODULE = 0x0E90, 0x7EF34C, 0x7EF3D8, 0x7EF37A, 0x10
 
 FIXTURE = """lorom
 !SideQuest2_EponaSong = $02
@@ -69,6 +69,7 @@ class MilkFixture(Fixture):
         self.put(MODULE, 0x09)
         self.put(FLUTE, 0x01)         # has the Ocarina
         self.put(SQ2, 0x03)           # revealed + knows Epona's Song
+        self.put(CRYSTALS, 0x04)      # D5 (Twinrova) defeated -> curse lifted
         self.rupees(50)
         self.bottles(0x02, 0x00, 0x00, 0x00)
 
@@ -154,9 +155,13 @@ def main():
             assert f.visit(1) == [0x18B]
             assert f.rupees() == 50 and f.bottles() == [0x02, 0, 0, 0]
         def first_visit_unchanged(f):
-            f.put(FLUTE, 0x00); f.put(SQ2, 0x00)
+            f.put(CRYSTALS, 0x00); f.put(FLUTE, 0x00); f.put(SQ2, 0x00)
             f.run('RanchGirl_Message')
             assert f.messages == [0x1BE] and f.get(MISC_D+5) == 1
+        def pre_d5_curse_reminder(f):
+            f.put(CRYSTALS, 0x00)
+            f.run('RanchGirl_Message')
+            assert f.messages == [0x10E] and f.get(MISC_D+5) == 0
         def big_rupees(f):
             f.rupees(0x01F4); assert f.visit(0) == [0x188]; assert f.rupees() == 0x01D6
         case('buy_milk_30_rupees', buy)
@@ -166,6 +171,7 @@ def main():
         case('no_empty_bottle', no_empty_bottle)
         case('reject_keeps_rupees', reject)
         case('first_visit_still_gives_ocarina', first_visit_unchanged)
+        case('pre_d5_shows_curse_reminder', pre_d5_curse_reminder)
         case('16bit_rupee_subtract', big_rupees)
 
     result = {'status': 'PASS', 'cases': cases, 'count': len(cases)}

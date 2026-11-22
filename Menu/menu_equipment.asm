@@ -417,8 +417,8 @@ Menu_Equipment_Pos:
   dw menu_offset(11,2),menu_offset(11,5),menu_offset(11,8),menu_offset(15,2),menu_offset(15,5),menu_offset(15,8)
   dw menu_offset(11,14),menu_offset(11,17),menu_offset(11,20),menu_offset(15,14),menu_offset(15,17),menu_offset(15,20)
   dw menu_offset(17,2),menu_offset(17,5),menu_offset(17,8),menu_offset(17,14),menu_offset(17,17),menu_offset(17,20)
-  dw menu_offset(17,2),menu_offset(17,5),menu_offset(17,8)
-  dw menu_offset(17,14),menu_offset(17,17),menu_offset(17,20)
+  dw menu_offset(19,2),menu_offset(19,5),menu_offset(19,8)
+  dw menu_offset(19,14),menu_offset(19,17),menu_offset(19,20)
   dw menu_offset(6,3),menu_offset(6,7)                       ; story (10,7), heavy (10,11)
   dw menu_offset(6,13),menu_offset(6,16),menu_offset(6,19)   ; green (10,17), blue (10,20), red (10,23)
 assert menu_offset(6,7) == !HEAVY_ICON_POS, "SwordSlots_MarkerSlot recolors the heavy icon at menu_offset(6,7)"
