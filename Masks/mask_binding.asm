@@ -219,6 +219,11 @@ if !ENABLE_HORSE_FORM == 1
   CMP.b #$09 : BNE .after_horse_y
     LDA.l $7EF3CC : BNE .no_item            ; follower owns $4200/$4220
     LDA.l $7EF340 : BEQ .no_item
+    if defined("SLINGSHOT_BOW_FLAGS_DEFINED")
+      LDA.l SlingshotBowFlags : BEQ +
+      BIT.b #!FullBow_Owned : BEQ .no_item
+    +
+    endif
     LDA.l $7EF377 : BNE +
     LDA.l ItemBindingButton : BEQ .no_item
   + JSL ItemBindings_Route : BCS .set_action

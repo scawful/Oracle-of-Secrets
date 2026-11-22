@@ -458,6 +458,13 @@ HUD_DrawItem:
   dw $340D,$340E,$340F,$3425 ; Garo
   dw $24F5,$34F6,$24C0,$24F5 ; Switch Hook ($1F virtual X-HUD icon)
   .ordinary
+  if defined("SLINGSHOT_MENU_HOOKS")
+    CPX.w #$0001 : BNE +
+    CMP.w #$0000 : BEQ +
+    JSL Slingshot_TryDrawHudY : BCC +
+      RTS
+    +
+  endif
   STA $02
   TXA : DEC A : ASL A : TAX
   LDA $FA93, X : STA $04

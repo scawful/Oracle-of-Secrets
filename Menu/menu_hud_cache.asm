@@ -237,7 +237,12 @@ HUD_Update_Impl:
   LDA.l ItemBindingSavedX : CMP.l HudCache_CodexX : BNE .draw_codex
   LDA.l GoldstarOrHookshot : CMP.l HudCache_CodexHook : BNE .draw_codex
   LDA.l FishingOrPortalRod : CMP.l HudCache_CodexRod : BNE .draw_codex
-  LDA.l $7EF340 : CMP.l HudCache_CodexBow : BNE .draw_codex
+  if defined("SLINGSHOT_MENU_HOOKS")
+    JSL Slingshot_GetCodexBowKey
+  else
+    LDA.l $7EF340
+  endif
+  CMP.l HudCache_CodexBow : BNE .draw_codex
   LDA $01,S : CMP.l HudCache_CodexOwn : BNE .draw_codex
   LDA $02,S : CMP.l HudCache_CodexAmmo : BNE .draw_codex
     PLA : PLA
@@ -255,7 +260,12 @@ HUD_Update_Impl:
   LDA.l ItemBindingSavedX : STA.l HudCache_CodexX
   LDA.l GoldstarOrHookshot : STA.l HudCache_CodexHook
   LDA.l FishingOrPortalRod : STA.l HudCache_CodexRod
-  LDA.l $7EF340 : STA.l HudCache_CodexBow
+  if defined("SLINGSHOT_MENU_HOOKS")
+    JSL Slingshot_GetCodexBowKey
+  else
+    LDA.l $7EF340
+  endif
+  STA.l HudCache_CodexBow
   REP #$30
   JSL HUD_CodexCells                    ; X icon/count, corner icons
   JSL DrawClockToHudLong                ; ensure HudClockBuffer populated on rebuild

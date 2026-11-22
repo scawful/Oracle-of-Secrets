@@ -505,6 +505,11 @@ HorseGame_KidStartCheck:
   LDA.b #$80 : TRB.b $F6
   LDA.b #$40 : STA.w $0F10, X
   LDA.l $7EF340 : BEQ .no_bow
+  if defined("SLINGSHOT_BOW_FLAGS_DEFINED")
+    LDA.l SlingshotBowFlags : BEQ +
+    BIT.b #!FullBow_Owned : BEQ .no_bow
+  +
+  endif
   LDA.l $7EF377 : BEQ .no_bow
     LDA.b #$04 : STA.l HorseGame_State
     STZ.w $1CE8

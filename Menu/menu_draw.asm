@@ -269,6 +269,11 @@ DrawYItems:
   LDA.w #$7EF340
   LDX.w #menu_offset(7,2)
   LDY.w #BowsGFX
+  if defined("SLINGSHOT_MENU_HOOKS")
+    JSL Slingshot_IsActiveLong : BCC +
+      LDY.w #SlingshotMenuGFX
+    +
+  endif
   JSR DrawMenuItem
 
   LDA.w #$7EF341

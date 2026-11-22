@@ -43,7 +43,7 @@ class MenuIconOverrides(unittest.TestCase):
             source = self.root/entry['source']
             source.parent.mkdir(exist_ok=True)
             source.write_bytes(bytes(range(1+index, 65+index)))
-        for block_key in ('ui_tiles', 'shield_tiles'):
+        for block_key in ('ui_tiles', 'shield_tiles', 'slingshot_tiles'):
             if block_key in self.spec:
                 block = self.spec[block_key]
                 block_source = self.root/block['source']
@@ -72,7 +72,7 @@ class MenuIconOverrides(unittest.TestCase):
                     sheet, offset = icons.tile_location(icons.number(value))
                     if sheet == item['s']:
                         expected[offset:offset+16] = pixels[quadrant*16:(quadrant+1)*16]
-            for block_key in ('ui_tiles', 'shield_tiles'):
+            for block_key in ('ui_tiles', 'shield_tiles', 'slingshot_tiles'):
                 if block_key in self.spec:
                     block = self.spec[block_key]
                     pixels = (self.root/block['source']).read_bytes()
