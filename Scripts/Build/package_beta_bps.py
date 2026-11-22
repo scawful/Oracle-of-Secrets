@@ -267,10 +267,19 @@ def create_and_verify_bps(
     }
 
 
-def _copy_working_tree_isolated(repo_root: Path, dest: Path) -> None:
+def _copy_working_tree_isolated(repo_root: Path, dest: Path, *,
+                                omit_symlinks: bool = False) -> None:
     """Copy repo working tree into an isolated /tmp build root without Roms/, dot-dirs, or symlinks."""
     dest.mkdir(parents=True, exist_ok=True)
     skip_dirs = {"Roms", "Backups", "build", "__pycache__", "node_modules"}
+    ignore_patterns = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store", ".context")
+
+    def ignore(directory: str, names: list[str]) -> set[str]:
+        ignored = ignore_patterns(directory, names)
+        if omit_symlinks:
+            ignored.update(name for name in names if (Path(directory) / name).is_symlink())
+        return ignored
+
     for item in repo_root.iterdir():
         if item.name.startswith(".") or item.is_symlink() or item.name in skip_dirs:
             continue
@@ -280,7 +289,7 @@ def _copy_working_tree_isolated(repo_root: Path, dest: Path) -> None:
                 item,
                 target,
                 symlinks=True,
-                ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store", ".context"),
+                ignore=ignore,
             )
         elif item.is_file():
             shutil.copy2(item, target)
@@ -295,6 +304,8 @@ def run_isolated_rev5_build(
     enable_flags: str = DEFAULT_BETA_ENABLE_FLAGS,
     disable_flags: str = "",
     repo_root: Path = ROOT,
+    environment: dict[str, str] | None = None,
+    omit_source_symlinks: bool = False,
 ) -> tuple[Path, Path]:
     """Run an isolated rev5 beta build in sandbox_dir via authoring_bundle_build.py.
 
@@ -312,7 +323,7 @@ def run_isolated_rev5_build(
     _, before_sha, _ = file_hashes(orig_rom)
 
     src_dir = sandbox_dir / "source-native"
-    _copy_working_tree_isolated(repo_root, src_dir)
+    _copy_working_tree_isolated(repo_root, src_dir, omit_symlinks=omit_source_symlinks)
 
     # Copy read-only ROM into sandbox_dir/rom (same parent as source-native so
     # authoring_bundle_build.py's manifest_owner namespace rule passes cleanly).
@@ -345,7 +356,7 @@ def run_isolated_rev5_build(
 
     # Strip any inherited YAZE_PROJECT_* / OOS_* env bindings so sandbox owns them
     env = {
-        k: v for k, v in os.environ.items()
+        k: v for k, v in (os.environ if environment is None else environment).items()
         if not k.startswith(("YAZE_PROJECT_", "OOS_BASE_ROM", "OOS_MANIFEST_", "OOS_BACKUP_ROOT"))
     }
     cmd = [
