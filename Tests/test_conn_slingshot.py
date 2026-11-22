@@ -533,34 +533,49 @@ class ConnSlingshotTests(unittest.TestCase):
     def test_assets_manifest_and_bank_headroom(self) -> None:
         gfx_dir = ROOT / "Data/graphics/items"
         self.assertEqual((gfx_dir / "slingshot.2bpp").stat().st_size, 64)
-        self.assertEqual((gfx_dir / "slingshot_receipt.4bpp").stat().st_size, 128)
+        def _tile_indices(raw: bytes) -> set[int]:
+            found: set[int] = set()
+            for tile in range(len(raw) // 32):
+                t = raw[tile * 32 : (tile + 1) * 32]
+                for row in range(8):
+                    bp0, bp1 = t[row * 2], t[row * 2 + 1]
+                    bp2, bp3 = t[16 + row * 2], t[16 + row * 2 + 1]
+                    for col in range(8):
+                        sh = 7 - col
+                        found.add(
+                            ((bp0 >> sh) & 1)
+                            | (((bp1 >> sh) & 1) << 1)
+                            | (((bp2 >> sh) & 1) << 2)
+                            | (((bp3 >> sh) & 1) << 3)
+                        )
+            return found
+
+        receipt = (gfx_dir / "slingshot_receipt.4bpp").read_bytes()
+        self.assertEqual(len(receipt), 128)
+        rcpt_idx = _tile_indices(receipt)
+        # SP1 (OAM Pal 1, prop $32): rich dark timber (A/B/7) + crisp charcoal outline (D/5) + elastic (9/E/F), no bright-yellow 6 flood
+        self.assertIn(13, rcpt_idx, f"SlingshotReceiptGfx missing SP1 dark outline (13): {sorted(rcpt_idx)}")
+        self.assertNotIn(6, rcpt_idx, f"SlingshotReceiptGfx should avoid pale lemon-yellow index 6: {sorted(rcpt_idx)}")
 
         hand = (gfx_dir / "slingshot_hand.4bpp").read_bytes()
         self.assertEqual(len(hand), 192)
-        # Verify 4bpp tile pixel indices never touch Link tunic colors {7, 10, 13}
-        indices = set()
-        for tile in range(6):
-            t = hand[tile * 32 : (tile + 1) * 32]
-            for row in range(8):
-                bp0, bp1 = t[row * 2], t[row * 2 + 1]
-                bp2, bp3 = t[16 + row * 2], t[16 + row * 2 + 1]
-                for col in range(8):
-                    sh = 7 - col
-                    val = (((bp0 >> sh) & 1)
-                           | (((bp1 >> sh) & 1) << 1)
-                           | (((bp2 >> sh) & 1) << 2)
-                           | (((bp3 >> sh) & 1) << 3))
-                    indices.add(val)
-        self.assertTrue(indices.isdisjoint({7, 10, 13}), f"Tunic indices leaked into SlingshotHandGfx: {sorted(indices)}")
+        hand_idx = _tile_indices(hand)
+        # Hardware Link held Bow/Slingshot OAM tile $09 uses global OAM Pal 1 (prop $22/$62/$A2/$E2),
+        # matching Slingshot_BowHandRestore ({9, 10, 11, 13, 14}) — tunic/mask-invariant dark timber + crisp outline!
+        self.assertIn(13, hand_idx, f"SlingshotHandGfx missing SP1 charcoal outline (13): {sorted(hand_idx)}")
+        self.assertTrue({10, 11}.issubset(hand_idx), f"SlingshotHandGfx missing dark timber wood (10/11): {sorted(hand_idx)}")
+        self.assertNotIn(6, hand_idx, f"SlingshotHandGfx must not use bright yellow SP1 index 6: {sorted(hand_idx)}")
 
         pebbles = (gfx_dir / "slingshot_pebbles.4bpp").read_bytes()
         self.assertEqual(len(pebbles), 320)
 
         manifest = json.loads((ROOT / "Data/graphics/yaze_editable_manifest.json").read_text(encoding="utf-8"))
         entries = manifest.get("assets", manifest.get("entries", []))
-        names = {e["id"] for e in entries if isinstance(e, dict) and "id" in e}
+        by_id = {e["id"]: e for e in entries if isinstance(e, dict) and "id" in e}
         for req in ("slingshot_receipt", "slingshot_hand", "slingshot_pebbles"):
-            self.assertIn(req, names)
+            self.assertIn(req, by_id)
+        self.assertEqual(by_id["slingshot_hand"]["palette_spec"]["primary"], "sp1_universal")
+        self.assertEqual(by_id["slingshot_receipt"]["palette_spec"]["primary"], "sp1_universal")
 
         # Sync check for Yaze-editable 4bpp art (all entries)
         sync_res = subprocess.run(

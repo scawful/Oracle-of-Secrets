@@ -9924,8 +9924,8 @@
       "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
       "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import slingshot_hand --from-yaze-4bpp",
       "palette_spec": {
-        "primary": "sp7_green_mail",
-        "label": "Link SP-7 (Green/Blue/Red Mail safe via index 14)",
+        "primary": "sp1_universal",
+        "label": "Universal SP1 (OAM Pal 1, prop $22/$62/$A2/$E2 — Tunic/Mask-Invariant)",
         "editable_palette": false
       },
       "tile_layout": {
