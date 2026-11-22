@@ -464,6 +464,11 @@ else
   print "*** ZSCustomOverworld DISABLED ***"
 endif
 
+; OOSX v1 Stage A data tables & runtime hooks ($6D:8000..$6D:9FFF, 0 B Bank $2B delta).
+namespace Oracle
+  incsrc "Core/oosx_expansion.asm"
+namespace off
+
 ; Relocated graphics sheet pointer table (copies the base ROM rows).
 incsrc "Core/gfx_sheet_table.asm"
 incsrc "Core/link_sheet_patch.asm"
