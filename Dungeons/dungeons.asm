@@ -195,7 +195,7 @@ incsrc "Dungeons/sky_pit_damage.asm"
 
 incsrc "Dungeons/wall_profile_selector.asm"
 
-; Shrine of Power ($73-$76, $83-$86) Capcom CaveOfFlames1 lava owns bank $69 ($699000..$699FFF); 0 B in $2C/$2B/$5D.
+; Shrine of Power ($73-$76, $83-$86) Capcom CaveOfFlames1 lava owns bank $69 ($698800..$698FFF); 0 B in $2C/$2B/$5D.
 ShrinePowerLava_Bank2C_Before = pc()
 incsrc "Dungeons/shrine_power_lava.asm"
 assert pc() == ShrinePowerLava_Bank2C_Before, "shrine_power_lava consumed bank $2C"

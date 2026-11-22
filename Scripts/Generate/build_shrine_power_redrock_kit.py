@@ -81,13 +81,12 @@ D6_FORBIDDEN = {
     0x069, 0x077, 0x078, 0x079, 0x087, 0x088, 0x089, 0x097, 0x098, 0x099,
     0x0A8, 0x0A9, 0x0B8, 0x0B9, 0x0C8, 0x0D7, 0x0D8, 0x0D9, 0x0DA,
 }
-# Disposable scratch preview ROM sheet slices: strictly outside Bank $5D (Yaze gfx relocation
-# $5DA000-$5DBFFF / $5DE000-$5DFBFF & b68.1 sheets $5DC000-$5DDFFF), Bank $5A/$5B (AbyssGbc),
-# shrine_power_lava.asm ($699000-$699FFF), source_sprite_sheets ($44), lyra_native_loaders ($4E-$55),
-# Bank $62, Bank $63, and $70-$7D.
+# Disposable scratch preview ROM sheet slice: ASM-free Bank $55 ($558000..$55FFFF, PC 0x2A8000..0x2B0000).
+# Strictly outside Bank $5D (Yaze gfx relocation $5DA000-$5DBFFF / $5DE000-$5DFBFF & b68.1 sheets),
+# Bank $5A/$5B (AbyssGbc), Bank $69 (MidframeGuards $698000 / Shrine lava $698800 / AbyssGbcSprites $699000),
+# Bank $6A (WaterBug $6AC000+), source_sprite_sheets ($44), Bank $62, Bank $63, and $70-$7D.
 PREVIEW_PACK_SLICES = (
-    (0x6A, 0x355000, 0x358000),  # Bank $6A $6AD000..$6AFFFF (12 KiB zeroed)
-    (0x69, 0x34A000, 0x34C000),  # Bank $69 $69A000..$69BFFF (8 KiB zeroed, above $699000)
+    (0x55, 0x2A8000, 0x2B0000),  # Bank $55 $558000..$55FFFF (32 KiB ASM-free)
 )
 
 WALL_STYLES: dict[str, dict[str, Any]] = {
@@ -1071,9 +1070,9 @@ def _patch_preview_rom(
         if ch < 0x140:
             data[tt_base + ch] = tt
 
-    # 4. Pack the 5 remapped 3BPP sheets (+ optional lava anim sheet) into a verified zeroed slice
-    #    disjoint from lyra_native_loaders spill banks ($4E-$55), WallSel ($44E000+),
-    #    shrine_power_lava ($699000-$699FFF), Bank $5D (Yaze gfx relocation), Bank $62, Bank $63, and $70-$7D.
+    # 4. Pack the 5 remapped 3BPP sheets (+ optional lava anim sheet) into ASM-free Bank $55
+    #    disjoint from WallSel ($44E000+), Bank $5D (Yaze gfx relocation), Bank $69, Bank $6A,
+    #    Bank $62, Bank $63, and $70-$7D.
     base_map: dict[int, int] = kit_res["base_map"]
     free_pc = None
     chosen_bank = None
