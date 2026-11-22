@@ -379,7 +379,13 @@ def _extract_horse_table_header() -> str:
     return "\n".join(line for line in lines if not line.lstrip().startswith("assert "))
 
 
-def assemble_arbiter_fixture(folder: Path, *, mock_held_lanes: bool = False) -> tuple[bytes, dict[str, int]]:
+def assemble_arbiter_fixture(
+    folder: Path,
+    *,
+    mock_held_lanes: bool = False,
+    real_all_lanes: bool = False,
+) -> tuple[bytes, dict[str, int]]:
+    assert not (mock_held_lanes and real_all_lanes)
     asar = find_asar()
     assert asar is not None, "asar binary required"
     folder.mkdir(parents=True, exist_ok=True)
@@ -392,7 +398,7 @@ def assemble_arbiter_fixture(folder: Path, *, mock_held_lanes: bool = False) -> 
         (folder / sub).mkdir(parents=True, exist_ok=True)
 
     # Copy headers / symbols / real modules cleanly (stripping read4 hook asserts that don't need full vanilla ROM)
-    for rel in (
+    rels = [
         "Util/macros.asm",
         "Config/module_flags.asm",
         "Config/feature_flags.asm",
@@ -412,7 +418,15 @@ def assemble_arbiter_fixture(folder: Path, *, mock_held_lanes: bool = False) -> 
         "Masks/horse_form.asm",
         "Masks/korl_mount.asm",
         "Data/graphics/mounts/korl_sparse_tables.asm",
-    ):
+    ]
+    if real_all_lanes:
+        rels.extend([
+            "Sprites/NPCs/goron_villager_cast.asm",
+            "Sprites/NPCs/mm_deku_cast.asm",
+            "Sprites/NPCs/sea_zora_cast.asm",
+            "Sprites/NPCs/mask_salesman.asm",
+        ])
+    for rel in rels:
         txt = (ROOT / rel).read_text(encoding="utf-8")
         if rel in (
             "Masks/horse_form.asm",
@@ -426,7 +440,7 @@ def assemble_arbiter_fixture(folder: Path, *, mock_held_lanes: bool = False) -> 
 
     (folder / "Masks/gfx/horse_sparse_tables.asm").write_text(_extract_horse_table_header() + "\n", encoding="utf-8")
 
-    for bin_rel in (
+    bin_rels = [
         "Masks/gfx/horse_sparse.4bpp",
         "Masks/gfx/horse_item_restore.4bpp",
         "Masks/gfx/horse_ranch_restore.4bpp",
@@ -437,7 +451,18 @@ def assemble_arbiter_fixture(folder: Path, *, mock_held_lanes: bool = False) -> 
         "Data/graphics/enemies/hylian_guard.4bpp",
         "Data/graphics/npcs/wayward_wave1.4bpp",
         "Data/graphics/npcs/wayward_wave2.4bpp",
-    ):
+    ]
+    if real_all_lanes:
+        bin_rels.extend([
+            "Data/graphics/npcs/goron_villager_cast.4bpp",
+            "Data/graphics/npcs/mm_deku_cast.4bpp",
+            "Data/graphics/npcs/sea_zora_cast.4bpp",
+            "Data/graphics/npcs/indigogo_zoras.4bpp",
+            "Data/graphics/npcs/indigogo_zoras_palette.bin",
+            "Data/graphics/npcs/mm_hms.4bpp",
+            "Data/graphics/npcs/mm_hms_palette.bin",
+        ])
+    for bin_rel in bin_rels:
         (folder / bin_rel).write_bytes((ROOT / bin_rel).read_bytes())
 
     scalar_ref = _extract_scalar_colorsub()
@@ -560,6 +585,12 @@ FeatherFlip_LinkDmaPrefix  = $30FE60
 Horse_FrameEndScan         = $30FE64
 PALB_SPR5A                 = $7EC4A0
 PAL_SPR5A                  = $7EC6A0
+PALB_SPR6A                 = $7EC4C0
+PAL_SPR6A                  = $7EC6C0
+WORLDFLAG                  = $7E0FFF
+TradingQuest_BankEnd       = $668000
+TradingQuest_GetStep_Long  = $30FE68
+TradingQuest_Start_Long    = $30FE6C
 Horse_CarrotFullChr        = $538000
 Horse_CarrotEmptyChr       = $538020
 SpriteDamage_HitPlayer     = $069348
@@ -636,6 +667,7 @@ org $008B67
 ; Real HylianGuard (Bank $5E slice)
 incsrc "Sprites/Enemies/hylian_guard.asm"
 
+{"incsrc \"Sprites/NPCs/goron_villager_cast.asm\"\nincsrc \"Sprites/NPCs/mm_deku_cast.asm\"\nincsrc \"Sprites/NPCs/sea_zora_cast.asm\"\npushpc\norg $66C000\nincsrc \"Sprites/NPCs/mask_salesman.asm\"\npullpc\n" if real_all_lanes else ""}
 {held_code}
 
 ; Include real Bank $68 NMI Arbiter AFTER all module NMI defines are active
@@ -685,17 +717,22 @@ class TestNmiArbiterPerf(unittest.TestCase):
         cls.tmp = Path(cls._tmp.name)
         cls.rom, cls.syms = assemble_arbiter_fixture(cls.tmp / "main", mock_held_lanes=False)
         cls.held_rom, cls.held_syms = assemble_arbiter_fixture(cls.tmp / "held", mock_held_lanes=True)
+        cls.all6_rom, cls.all6_syms = assemble_arbiter_fixture(cls.tmp / "all6", real_all_lanes=True)
 
     @classmethod
     def tearDownClass(cls) -> None:
         cls._tmp.cleanup()
 
-    def make_fx(self, held: bool = False) -> CycleSnesHarness:
-        rom = self.held_rom if held else self.rom
-        syms = self.held_syms if held else self.syms
+    def make_fx(self, held: bool = False, all6: bool = False) -> CycleSnesHarness:
+        if all6:
+            rom, syms = self.all6_rom, self.all6_syms
+        elif held:
+            rom, syms = self.held_rom, self.held_syms
+        else:
+            rom, syms = self.rom, self.syms
         fx = CycleSnesHarness(self.lib, rom, syms, default_db=0x00)
-        # Seed RTL ($6B) on all external test stub vectors $30FE00..$30FE68
-        for s_addr in range(0x30FE00, 0x30FE6C, 4):
+        # Seed RTL ($6B) on all external test stub vectors $30FE00..$30FE70
+        for s_addr in range(0x30FE00, 0x30FE70, 4):
             fx.stubs[s_addr] = lambda _fx: None
         fx.put(0x001B, 0x00)
         fx.put(0x0010, 0x09)
@@ -1032,6 +1069,160 @@ class TestNmiArbiterPerf(unittest.TestCase):
         self.assertEqual(fx.get(SLOT1_ACTIVE_OWNER), 5)
         self.assertEqual(fx.get(GORON_VRAM_STATE), 0x00, "Legacy fallback adoption must invalidate prior owner")
         self.assertEqual(fx.get(SEA_ZORA_VRAM_STATE), 0x81)
+
+    def test_all_six_real_slot1_owners_unify_and_stream_cleanly(self):
+        fx = self.make_fx(all6=True)
+        lanes = (
+            (1, fx.addr("HylianGuard_VramState"), "Data/graphics/enemies/hylian_guard.4bpp"),
+            (2, fx.addr("WaywardNpc_VramState"), "Data/graphics/npcs/wayward_wave1.4bpp"),
+            (3, GORON_VRAM_STATE, "Data/graphics/npcs/goron_villager_cast.4bpp"),
+            (4, MM_DEKU_VRAM_STATE, "Data/graphics/npcs/mm_deku_cast.4bpp"),
+            (5, SEA_ZORA_VRAM_STATE, "Data/graphics/npcs/sea_zora_cast.4bpp"),
+            (6, MM_HMS_VRAM_STATE, "Data/graphics/npcs/mm_hms.4bpp"),
+        )
+
+        def reset_frame_flags():
+            fx.put(0x0710, 0)
+            fx.put(0x0015, 0)
+            fx.put(0x0016, 0)
+            fx.put(0x0017, 0)
+            fx.run_jsl(0x0089E0, mf=True, xf=True)
+            fx.put(NMI_CUSTOM_DMA_USED, 0)
+            fx.put(VBLANK_YIELD_MASK, 0)
+
+        # Ensure every real Slot-1 owner acquires Slot 1 cleanly, invalidates all 5 siblings,
+        # streams all 8x256 B stages through NmiArbiter_RunSlot1 -> *_ArbiterStage,
+        # and lands exact 2,048 B linear 4BPP bytes in VRAM $5400..$57FF ($A800..$AFFF).
+        def arm_owner(owner_id: int):
+            if owner_id == 1:
+                fx.put(0x0010, 0x09)
+                fx.put(0x001B, 0x00)
+                fx.put(0x008A, 0x03)
+                fx.run_jsr("HylianGuard_EnsureVram", db=0x00, mf=True, xf=True)
+            elif owner_id == 2:
+                fx.put(0x0010, 0x09)
+                fx.put(0x001B, 0x00)
+                fx.put(0x008A, 0x10)
+                fx.run_jsl("WaywardNpc_EnsureVram", mf=True, xf=True)
+            elif owner_id == 3:
+                fx.put(0x0010, 0x09)
+                fx.put(0x001B, 0x00)
+                fx.put(0x008A, 0x36)
+                fx.run_jsr("GoronCast_EnsureVram", db=0x00, mf=True, xf=True)
+            elif owner_id == 4:
+                fx.put(0x0010, 0x09)
+                fx.put(0x001B, 0x00)
+                fx.put(0x008A, 0x2E)
+                fx.run_jsr("MMDeku_EnsureCastSynced", db=0x00, a=0, mf=True, xf=True)
+            elif owner_id == 5:
+                fx.put(0x0010, 0x09)
+                fx.put(0x001B, 0x00)
+                fx.put(0x008A, 0x90)
+                fx.run_jsr("SeaZoraCast_EnsureVram", db=0x00, mf=True, xf=True)
+            elif owner_id == 6:
+                fx.put(0x0010, 0x07)
+                fx.put(0x001B, 0x01)
+                fx.put(0x00A0, 0x1F)
+                fx.put(0x00A1, 0x01)
+                fx.run_jsl("MmHms_Prep_Long", mf=True, xf=True)
+
+        # Enter each lane via different NMI entry points to verify every hook chains NmiArbiter_RunSlot1
+        nmi_entries = (
+            "HylianGuard_NmiUpload",
+            "WaywardNpc_NmiUpload",
+            "GoronCast_NmiUpload",
+            "MmDeku_NmiUpload",
+            "SeaZoraCast_NmiUpload",
+            "MmHms_NmiUpload",
+        )
+        for owner_id, state_addr, gfx_rel in lanes:
+            # Dirty non-active cache states to verify Slot1_Acquire zeroes every sibling
+            for sib_id, sib_addr, _ in lanes:
+                if sib_id != owner_id:
+                    fx.put(sib_addr, 0x01)
+
+            fx.vram[:] = b"\x00" * len(fx.vram)
+            fx.dma_writes.clear()
+            arm_owner(owner_id)
+            self.assertEqual(fx.get(SLOT1_ACTIVE_OWNER), owner_id)
+            self.assertEqual(fx.get(SLOT1_STAGE), 0x80)
+            self.assertEqual(fx.get(state_addr), 0x80)
+            for sib_id, sib_addr, _ in lanes:
+                if sib_id != owner_id:
+                    self.assertEqual(fx.get(sib_addr), 0x00, f"Owner {owner_id} did not zero sibling {sib_id}")
+
+            # 8 NMI frames -> 8 x 256 B stages -> exact 2,048 B sheet strictly within $5400..$57FF
+            for stage_idx in range(8):
+                reset_frame_flags()
+                fx.run_jsl(nmi_entries[owner_id - 1], mf=True, xf=False)
+                expected_state = 0x81 + stage_idx if stage_idx < 7 else 0x01
+                self.assertEqual(fx.get(state_addr), expected_state, f"Owner {owner_id} stage {stage_idx}")
+                self.assertEqual(fx.get(NMI_CUSTOM_DMA_USED), 0x01)
+                self.assertEqual(fx._dma_bank[0], 0x7E)
+                self.assertEqual(fx._dma_src[0], 0xA000)
+
+            self.assertEqual(fx.get(SLOT1_STAGE), 0x00)
+            self.assertEqual(fx.get(SLOT1_ACTIVE_OWNER), owner_id)
+            expected_gfx = (ROOT / gfx_rel).read_bytes()
+            self.assertEqual(len(expected_gfx), 2048)
+            for vm, _bank, _src, sz, _chunk in fx.dma_writes:
+                self.assertGreaterEqual(vm, 0x5400)
+                self.assertLessEqual(vm + sz // 2, 0x5800)
+            streamed = b"".join(chunk for _vm, _bank, _src, _sz, chunk in fx.dma_writes)
+            self.assertEqual(
+                streamed,
+                expected_gfx,
+                f"Owner {owner_id} ({gfx_rel}) DMA byte stream mismatch after 8 arbiter stages",
+            )
+            if owner_id in (3, 5, 6):
+                self.assertEqual(
+                    bytes(fx.vram[0xA800:0xB000]),
+                    expected_gfx,
+                    f"Owner {owner_id} ({gfx_rel}) VRAM mismatch after 8 arbiter stages",
+                )
+
+        # Test mid-stream preemption + Priority-2 yield/resume + Korok mutual exclusion + InvalidateAll(0)
+        fx.vram[:] = b"\x00" * len(fx.vram)
+        arm_owner(3)  # GoronCast starts stage $80
+        reset_frame_flags()
+        fx.run_jsl("NmiArbiter_RunSlot1", mf=True, xf=False)
+        self.assertEqual(fx.get(GORON_VRAM_STATE), 0x81)
+
+        # Priority-2 mutex held -> GoronCast must yield without advancing stage
+        reset_frame_flags()
+        fx.put(NMI_CUSTOM_DMA_USED, 0x01)
+        fx.run_jsl("GoronCast_NmiUpload", mf=True, xf=False)
+        self.assertEqual(fx.get(GORON_VRAM_STATE), 0x81)
+        self.assertTrue(fx.get(VBLANK_YIELD_MASK) & 0x02)
+
+        # Mid-stream preemption by SeaZoraCast (owner 5) resets GoronCast ($00) and starts $80 cleanly
+        arm_owner(5)
+        self.assertEqual(fx.get(SLOT1_ACTIVE_OWNER), 5)
+        self.assertEqual(fx.get(GORON_VRAM_STATE), 0x00)
+        self.assertEqual(fx.get(SEA_ZORA_VRAM_STATE), 0x80)
+        for _ in range(8):
+            reset_frame_flags()
+            fx.run_jsl("HylianGuard_NmiUpload", mf=True, xf=False)
+        self.assertEqual(fx.get(SEA_ZORA_VRAM_STATE), 0x01)
+        self.assertEqual(bytes(fx.vram[0xA800:0xB000]), (ROOT / "Data/graphics/npcs/sea_zora_cast.4bpp").read_bytes())
+
+        # While Slot 1 is idle, Korok active ($80) runs when arbiter chains at .idle_chain_korok
+        reset_frame_flags()
+        fx.dma_writes.clear()
+        fx.put(KOROK_VRAM_STATE, 0x80)
+        fx.run_jsl("MmHms_NmiUpload", mf=True, xf=False)
+        self.assertEqual(fx.get(NMI_CUSTOM_DMA_USED), 0x01)
+        self.assertEqual(fx.get(KOROK_VRAM_STATE), 0x01)
+        self.assertTrue(any(vm == 0x5000 and sz == 0x0100 for vm, _b, _s, sz, _c in fx.dma_writes))
+
+        # Slot1_InvalidateAll(0) (e.g. ZSCustomOverworld transition) wipes header + all 6 lanes
+        for _, sib_addr, _ in lanes:
+            fx.put(sib_addr, 0x01)
+        fx.run_jsl("Slot1_InvalidateAll", a=0x00, mf=True, xf=False)
+        self.assertEqual(fx.get(SLOT1_ACTIVE_OWNER), 0x00)
+        self.assertEqual(fx.get(SLOT1_STAGE), 0x00)
+        for sid, sib_addr, _ in lanes:
+            self.assertEqual(fx.get(sib_addr), 0x00, f"Slot1_InvalidateAll(0) left owner {sid} dirty")
 
     # ------------------------------------------------------------------
     # 5. KORL_FrameEndDockedOam 16-bit Viewport Cull & LakeSnes Cycles
