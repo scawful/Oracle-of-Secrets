@@ -7,7 +7,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from dungeon_route_audit import (
     UW_VECTORS, check_door_access, check_pit_mask, check_rim, check_route,
-    check_walk_surface, explore,
+    check_walk_surface, check_wall_contact, explore,
     interaction_approaches, pathfind, rim_cells,
     room_interactions, tile_behaviors,
 )
@@ -90,6 +90,18 @@ class RouteAuditTest(unittest.TestCase):
         self.assertEqual(check_pit_mask(check, upper, kinds, complete, {(1, 1), (2, 1)})["bed_gap_tile8"],
                          [(3, 1)])
         self.assertEqual(check_pit_mask(check, upper, kinds, complete, complete)["status"], "passed")
+
+    def test_wall_contact_distinguishes_aligned_edge_from_gap(self):
+        attrs = {"upper": bytearray(pathfind.LAYER_SIZE)}
+        attrs["upper"][130:133] = bytes([1,1,1])
+        kinds = {0: "floor", 1: "solid", 0x20: "pit"}
+        check = {"wall_tile8": [2,2], "length": 3, "floor_side": "north", "layer": "upper"}
+        self.assertEqual(check_wall_contact(check, attrs, kinds)["status"], "passed")
+        attrs["upper"][131] = 0
+        attrs["upper"][68] = 0x20
+        result = check_wall_contact(check, attrs, kinds)
+        self.assertEqual(result["status"], "finding")
+        self.assertEqual(result["mismatch_tile8"], [(3,2),(4,1)])
 
     def test_walk_surface_checks_final_lower_owner_only_on_exposed_floor(self):
         upper = bytearray(pathfind.LAYER_SIZE)

@@ -23,7 +23,7 @@ UW_VECTORS = 0x3D7D8
 # Separate-layer south stairs occupy a 4×4 Tile8 footprint on both planes.
 SEPARATE_LAYER_SOUTH_STAIR = 0xF9C
 RECTANGULAR_PIT_MASKS = {0xC2, 0xC3}
-DEEP_RIM_CORNERS = set(range(0x118, 0x11C))
+DEEP_RIM_CORNERS = {*range(0x118, 0x11C), *range(0xFA2, 0xFA6)}
 DEEP_RIM_OBJECTS = {0x07, 0x08, 0x67, 0x68} | DEEP_RIM_CORNERS
 INTERACTION_SPRITES = {
     0xA3: ("cart", "Board"),
@@ -276,6 +276,25 @@ def check_rim(check, owners):
                 rim_gap_owners=[owners.get((0, *point)) for point in gaps])
 
 
+def check_wall_contact(check, attrs, kinds):
+    """Check both rows of a new bank's seam against an existing layout wall."""
+    x, y = check["wall_tile8"]
+    length = check["length"]
+    dx, dy = {"north": (0, -1), "south": (0, 1), "east": (1, 0), "west": (-1, 0)}[
+        check["floor_side"]]
+    if any(type(v) is not int for v in (x, y, length)) or not 0 < length <= GRID:
+        raise ValueError("Wall contact requires an integer anchor and positive Tile8 length")
+    walls = [(x + abs(dy) * i, y + abs(dx) * i) for i in range(length)]
+    floor = [(col + dx, row + dy) for col, row in walls]
+    if any(not (0 <= col < GRID and 0 <= row < GRID) for col, row in walls + floor):
+        raise ValueError("Wall contact extends beyond the room")
+    grid = attrs[check["layer"]]
+    mismatches = [cell for cells, allowed in ((walls, {"solid"}), (floor, {"floor", "rail"}))
+                  for cell in cells if kinds[grid[cell[1] * GRID + cell[0]]] not in allowed]
+    return {**check, "wall_cells": walls, "mismatch_tile8": mismatches,
+            "status": "finding" if mismatches else "passed"}
+
+
 def check_door_access(check, doors, grids):
     """Check a straight body-width approach to an authored doorway."""
     index = check["door_index"]
@@ -400,6 +419,7 @@ def audit(rom, room, z3ed, intent, attributes, project_context=None):
               for check in intent.get("routes", [])]
     door_access = [check_door_access(check, dossier.get("doors", []), grids)
                    for check in intent.get("door_access", [])]
+    wall_contacts = [check_wall_contact(check, attrs, kinds) for check in intent.get("wall_contacts", [])]
     pit_masks = []
     if intent.get("pit_masks"):
         pit_masks = inspect_pit_masks(z3ed, rom, room, intent["pit_masks"], attrs["upper"], attrs["lower"],
@@ -414,7 +434,7 @@ def audit(rom, room, z3ed, intent, attributes, project_context=None):
                            "area_sizes": dict(Counter(i for i in areas[layer] if i))}
                    for layer in LAYERS},
         "tile_kinds": kinds, "interactions": interactions, "routes": checks,
-        "pit_masks": pit_masks, "door_access": door_access,
+        "pit_masks": pit_masks, "door_access": door_access, "wall_contacts": wall_contacts,
         "limits": [
             "Geometry model. Mapped areas can include padding outside the room.",
             "Interaction markers show nearby walking areas. Effects, drops and transitions are not simulated.",
@@ -428,7 +448,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rom", required=True, type=Path)
     parser.add_argument("--room", required=True, type=lambda text: int(text, 16))
-    parser.add_argument("--intent", type=Path, help="Optional walking, door-access and pit-assembly intent JSON")
+    parser.add_argument("--intent", type=Path, help="Optional room layout and route intent JSON")
     parser.add_argument("--attributes", type=Path, help="Optional binary snapshot of both collision maps")
     parser.add_argument("--project-context", type=Path, help="Optional Yaze project descriptor for room metadata")
     parser.add_argument("--z3ed", default="z3ed")
@@ -458,7 +478,7 @@ def main(argv=None):
         findings = {"unexpected_walk_access", "no_walk_route", "unresolved_endpoint",
                     "unverified_no_path"}
         failed = any(r["status"] in findings for r in report["routes"]) or any(
-            r["status"] == "finding" for r in report["pit_masks"] + report["door_access"])
+            r["status"] == "finding" for r in report["pit_masks"] + report["door_access"] + report["wall_contacts"])
         return int(args.fail_on_findings and failed)
     except subprocess.CalledProcessError as error:
         print(f"Room inspection failed ({error.returncode}): {error.stderr.strip()}", file=sys.stderr)

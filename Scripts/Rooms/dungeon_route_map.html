@@ -43,6 +43,10 @@
       <h2>Door approaches</h2>
       <ul id="door-results"></ul>
     </section>
+    <section id="wall-report" hidden>
+      <h2>Layout wall contacts</h2>
+      <ul id="wall-results"></ul>
+    </section>
     <h2>Interactions</h2>
     <div id="interactions"></div>
     <p id="interaction-detail" aria-live="polite"></p>
@@ -71,6 +75,7 @@ const texts = {
 const finding = new Set(["unexpected_walk_access", "no_walk_route", "unresolved_endpoint", "unverified_no_path"]);
 const masks = audit.pit_masks || [];
 const doorAccess = audit.door_access || [];
+const wallContacts = audit.wall_contacts || [];
 const maskMarkers = {missing: ["#fe7770", "missing pit mask"], overdraw: ["#f2bb6b", "unexpected pit mask overdraw"],
   bed_gap: ["#9d8efa", "missing lower bed"], rim_gap: ["#ffd060", "open or overwritten rim"],
   walk_surface_gap: ["#ef92db", "missing lower walking surface"]};
@@ -118,6 +123,14 @@ for (const door of doorAccess) {
     "clear approach" : `${door.blocked_tile8.length} blocking tiles`}`;
   element("door-results").append(item);
 }
+element("wall-report").hidden = wallContacts.length === 0;
+for (const wall of wallContacts) {
+  const item = document.createElement("li");
+  item.className = wall.status === "passed" ? "" : "finding";
+  item.textContent = `${wall.name} · ${wall.status === "passed" ?
+    `${wall.length} aligned tiles` : `${wall.mismatch_tile8.length} mismatched tiles`}`;
+  element("wall-results").append(item);
+}
 function selected() {
   return route.value === "" ? null : audit.routes[Number(route.value)];
 }
@@ -157,6 +170,14 @@ function draw() {
     ctx.stroke();
     ctx.fillStyle = "#fe7770";
     for (const [x, y] of door.blocked_tile8) ctx.fillRect(x * 8, y * 8, 8, 8);
+  }
+  for (const wall of wallContacts) {
+    if (wall.layer !== plane.value) continue;
+    ctx.strokeStyle = "#7fbfe0";
+    ctx.lineWidth = 2;
+    for (const [x, y] of wall.wall_cells) ctx.strokeRect(x * 8, y * 8, 8, 8);
+    ctx.fillStyle = "#fe7770";
+    for (const [x, y] of wall.mismatch_tile8) ctx.fillRect(x * 8, y * 8, 8, 8);
   }
   for (const item of audit.interactions) {
     if (item.layer && item.layer !== plane.value) continue;
