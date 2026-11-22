@@ -162,9 +162,9 @@ pushpc
 org $57C000
 OverworldBoatGfx_DataStart:
 BoatBitmap:
-  incbin gfx/boat.bin
+  incbin "Data/graphics/overworld/boat_bg.4bpp"
 AdditionalBitmap:
-  incbin gfx/boat2.bin
+  incbin "Data/graphics/overworld/boat_obj.4bpp"
 OverworldBoatGfx_DataEnd:
 assert pc() <= $580000, "OverworldBoatGfx overflowed $57C000-$57FFFF"
 

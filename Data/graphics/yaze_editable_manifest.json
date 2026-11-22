@@ -7470,6 +7470,675 @@
         "dma_budget": "1x 3BPP LZ2 dungeon sheet (indices 0..7 only)",
         "strict_gutters": true
       }
+    },
+    {
+      "id": "boat_bg",
+      "category": "overworld",
+      "label": "Dragon Ship BG Tileset (OW $38, VRAM $2C00, 4p 8 KB 4BPP)",
+      "compiled_4bpp": "Data/graphics/overworld/boat_bg.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/overworld/boat_bg_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/overworld/boat_bg_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/overworld/boat_bg_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import boat_bg --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "ow38_boat_bg",
+        "bgr555_words": [
+          0,
+          5285,
+          6409,
+          10638,
+          7567,
+          6598,
+          9833,
+          9713,
+          0,
+          2180,
+          6412,
+          8594,
+          12821,
+          18135,
+          16058,
+          21895
+        ],
+        "label": "OW $38 Main $00 Row 4 (low 1..7) + Aux $10 Row 0 (high 9..15)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 128,
+        "compiled_bytes": 8192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "BG Slot 3 ($0C0-$0FF, y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "BG Slot 4 ($100-$13F, y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "BG Slot 5 ($140-$17F, y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "BG Slot 6 ($180-$1BF, y=96..127)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 8192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "8192 B linear 4BPP (Bank $57 $57C000 -> VRAM $2C00 during blanked load)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "boat_obj",
+      "category": "overworld",
+      "label": "Dragon Ship Figurehead & Deck Sheet (OW $38, VRAM $5000, 4p 8 KB 4BPP)",
+      "compiled_4bpp": "Data/graphics/overworld/boat_obj.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/overworld/boat_obj_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/overworld/boat_obj_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/overworld/boat_obj_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import boat_obj --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "ow38_boat_main_row3",
+        "bgr555_words": [
+          0,
+          4293,
+          6412,
+          8594,
+          12821,
+          18135,
+          16058,
+          21895,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "label": "OW $38 Main $00 Row 3 (3BPP-compatible indices 0..7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 128,
+        "compiled_bytes": 8192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "VRAM $5000 Page 0 ($300-$33F, y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "VRAM $5400 Page 1 ($340-$37F, y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "VRAM $5800 Page 2 ($380-$3BF, y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "VRAM $5C00 Page 3 ($3C0-$3FF, y=96..127)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 8192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "8192 B linear 4BPP (Bank $57 $57E000 -> VRAM $5000 during blanked load)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "attract_royal",
+      "category": "npcs",
+      "label": "Attract Royal Cast Sprite Sheets (4p 8 KB 4BPP, 3BPP-compatible)",
+      "compiled_4bpp": "Dungeons/Data/attract_royal.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/attract_royal/attract_royal_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/attract_royal/attract_royal_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/attract_royal/attract_royal_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import attract_royal --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (3BPP-compatible indices 0..7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 128,
+        "compiled_bytes": 8192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "VRAM $5000 Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "VRAM $5400 Page 1 (y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "VRAM $5800 Page 2 (y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "VRAM $5C00 Page 3 (y=96..127)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 8192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "8192 B linear 4BPP (Bank $3C $3CC000 -> VRAM $5000 under forced blank)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "dungeon_maps",
+      "category": "dungeons",
+      "label": "Dungeon Pause Map Tiles & Room Shapes (4p 8 KB 4BPP, 3BPP-compatible)",
+      "compiled_4bpp": "Dungeons/dungeon_maps.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/dungeon_maps/dungeon_maps_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/dungeon_maps/dungeon_maps_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/dungeon_maps/dungeon_maps_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import dungeon_maps --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "dungeon_map_bg3",
+        "bgr555_words": [
+          0,
+          32767,
+          19815,
+          510,
+          701,
+          16254,
+          26355,
+          32665,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "label": "Dungeon Pause Map Palette ($1B:E544 row 3, 3BPP indices 0..7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 128,
+        "compiled_bytes": 8192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Chars $300-$33F (Floor Labels, Boss Skull, Compass & Grid, y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Chars $340-$37F (Room Shape Templates Set 1, y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Chars $380-$3BF (Room Shape Templates Set 2, y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Chars $3C0-$3FF (Room Shape Templates Set 3, y=96..127)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 8192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "8192 B linear 4BPP (TransferDungeonMapGfx -> VRAM $5000 under forced blank)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "d8_boss_row6_b1",
+      "category": "bosses",
+      "label": "D8 Sky Boss Row 6 Break-1 Tiles (1p 1 KB 4BPP)",
+      "compiled_4bpp": "Sprites/Bosses/d8_boss_row6_b1.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/bosses/d8_boss_row6_b1_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/bosses/d8_boss_row6_b1_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/bosses/d8_boss_row6_b1_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d8_boss_row6_b1 --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "d8_boss_sp6",
+        "bgr555_words": [
+          0,
+          4163,
+          7301,
+          12620,
+          5448,
+          14069,
+          6421,
+          8668,
+          8825,
+          17245,
+          9416,
+          8718,
+          6316,
+          5521,
+          6782,
+          22495
+        ],
+        "label": "D8 Boss SP-6 (D8Boss_Palette in Sprites/Bosses/d8_boss.asm)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 1024,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "VRAM $5600 Chars $60-$7F (y=0..15)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 1024,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "1024 B linear 4BPP (Bank $2E D8Boss_Row6B1Gfx)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "d8_boss_row6_b2",
+      "category": "bosses",
+      "label": "D8 Sky Boss Row 6 Break-2 Tiles (1p 1 KB 4BPP)",
+      "compiled_4bpp": "Sprites/Bosses/d8_boss_row6_b2.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/bosses/d8_boss_row6_b2_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/bosses/d8_boss_row6_b2_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/bosses/d8_boss_row6_b2_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d8_boss_row6_b2 --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "d8_boss_sp6",
+        "bgr555_words": [
+          0,
+          4163,
+          7301,
+          12620,
+          5448,
+          14069,
+          6421,
+          8668,
+          8825,
+          17245,
+          9416,
+          8718,
+          6316,
+          5521,
+          6782,
+          22495
+        ],
+        "label": "D8 Boss SP-6 (D8Boss_Palette in Sprites/Bosses/d8_boss.asm)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 1024,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "VRAM $5600 Chars $60-$7F (y=0..15)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 1024,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "1024 B linear 4BPP (Bank $2E D8Boss_Break2Gfx)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "d8_boss_rowE_b1",
+      "category": "bosses",
+      "label": "D8 Sky Boss Row E Break-1 & Beam Tiles (1p 1 KB 4BPP)",
+      "compiled_4bpp": "Sprites/Bosses/d8_boss_rowE_b1.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/bosses/d8_boss_rowE_b1_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/bosses/d8_boss_rowE_b1_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/bosses/d8_boss_rowE_b1_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d8_boss_rowE_b1 --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "d8_boss_sp6",
+        "bgr555_words": [
+          0,
+          4163,
+          7301,
+          12620,
+          5448,
+          14069,
+          6421,
+          8668,
+          8825,
+          17245,
+          9416,
+          8718,
+          6316,
+          5521,
+          6782,
+          22495
+        ],
+        "label": "D8 Boss SP-6 (D8Boss_Palette in Sprites/Bosses/d8_boss.asm)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 1024,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "VRAM $5E00 Chars $E0-$FF (y=0..15)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 1024,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "1024 B linear 4BPP (Bank $2B D8Boss_Stage1Gfx tail)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "d8_boss_rowE_b2",
+      "category": "bosses",
+      "label": "D8 Sky Boss Row E Break-2 & Beam Tiles (1p 1 KB 4BPP)",
+      "compiled_4bpp": "Sprites/Bosses/d8_boss_rowE_b2.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/bosses/d8_boss_rowE_b2_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/bosses/d8_boss_rowE_b2_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/bosses/d8_boss_rowE_b2_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d8_boss_rowE_b2 --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "d8_boss_sp6",
+        "bgr555_words": [
+          0,
+          4163,
+          7301,
+          12620,
+          5448,
+          14069,
+          6421,
+          8668,
+          8825,
+          17245,
+          9416,
+          8718,
+          6316,
+          5521,
+          6782,
+          22495
+        ],
+        "label": "D8 Boss SP-6 (D8Boss_Palette in Sprites/Bosses/d8_boss.asm)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 1024,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "VRAM $5E00 Chars $E0-$FF (y=0..15)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 1024,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "1024 B linear 4BPP (Bank $2E D8Boss_Break2Gfx tail)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "goldstar_handle_chain",
+      "category": "items",
+      "label": "Goldstar Flail Handle, Chain & Link Hand Tiles (1p 224 B 4BPP)",
+      "compiled_4bpp": "Data/graphics/items/goldstar_handle_chain.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/items/goldstar_handle_chain_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/items/goldstar_handle_chain_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/items/goldstar_handle_chain_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import goldstar_handle_chain --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "sp7_green_mail",
+        "label": "Link SP-7 Green Mail (GFX_D600..D660 arm + D6A0/C0 handle) / Chain D680",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 224,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Tiles 0..3: Hand/Arm (D600..D660), Tile 4: Chain (D680), Tiles 5..6: Handle V/H (D6A0/C0)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 224,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "224 B linear 4BPP (Bank $2B GFX_D600..GFX_D6C0End, NMI staged 64 B)",
+        "strict_gutters": true
+      }
     }
   ]
 }
