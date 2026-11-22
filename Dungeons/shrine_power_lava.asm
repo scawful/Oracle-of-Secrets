@@ -1,11 +1,11 @@
 ; =============================================================================
 ; Shrine of Power Animated Molten Lava Remap ($73-$76, $83-$86 ONLY)
 ; =============================================================================
-; Owns fixed slot $699000-$699FFF inside Bank $69 (strictly between
-; MidframeGuards $698000-$698208 and legacy ColorSub $69C000+; 100% empty on
-; master, beta2-integrated, beta2-converged, and beta2-unified). Consumes 0 B
-; in Bank $23, $2B, $2C, $2D, $5A/$5B (AbyssGbc), $5D (Yaze gfx relocation
-; $5DA000-$5DBFFF / $5DE000-$5DFBFF), $62, $63, and $4E-$55 (PageTile16 spill).
+; Owns fixed slot $698800-$698FFF inside Bank $69 (2,048 B strictly between
+; MidframeGuards $698000-$698208 and AbyssGbcSprites $699000-$69BFFF; 100%
+; empty on master, beta2-integrated, beta2-converged, and beta2-unified).
+; Consumes 0 B in Bank $23, $2B, $2C, $2D, $5A/$5B (AbyssGbc), $5D (Yaze gfx
+; relocation $5DA000-$5DBFFF / $5DE000-$5DFBFF), $62, $63, and $4E-$55.
 ;
 ; Hardware constraint (SNES LoROM Bank $69): uses 24-bit `.l` addressing only
 ; (zero LowRAM/DBR short accesses), so DBR is untouched.
@@ -25,7 +25,10 @@
 !SHRINE_POWER_LAVA_ANIM = 1
 
 pushpc
-org $699000 ; @manifest-org-bank=$69
+org $698800 ; @manifest-org-bank=$69
+if defined("MidframeGuards_Bank69End")
+  assert MidframeGuards_Bank69End <= $698800, "MidframeGuards overlapped ShrinePower_RemapLavaAnim ($698800)"
+endif
 
 ; Entry from GfxSheet_GetPtr_BgCA (Core/gfx_sheet_table.asm):
 ;   M=8, X=16, X = 16-bit global BG sheet ID ($0000..$00FF), $C8-$CA = 24-bit pointer.
@@ -55,5 +58,5 @@ ShrinePower_RemapLavaAnim:
 ShrinePower_LavaAnimSheet:
   incbin "Data/graphics/editable/mc_kits/shrine_power_earth_boulders/shrine_power_lava_anim.lz2"
 
-assert pc() <= $69A000, "Shrine of Power lava animation exceeded $699000-$699FFF slot"
+assert pc() <= $699000, "Shrine of Power lava animation exceeded $698800-$698FFF slot"
 pullpc

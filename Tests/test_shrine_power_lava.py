@@ -7,7 +7,7 @@ Covers:
   2. shrine_power_lava_anim.lz2 LC-LZ2 roundtrip (1,536 B = 64 3bpp tiles,
      zero transparent color-0 holes across all 3 animation frames of $1B6-$1B9,
      3 distinct scrolling magma phases).
-  3. Dungeons/shrine_power_lava.asm (ShrinePower_RemapLavaAnim at $699000-$699FFF):
+  3. Dungeons/shrine_power_lava.asm (ShrinePower_RemapLavaAnim at $698800-$698FFF):
      remaps $005D ONLY for Light-World indoor Shrine of Power rooms ($73-$76, $83-$86);
      zero bleed onto Shrine of Courage ($53), Abyss ($40), D6, $10D, outdoors, or !=$5D.
   4. Menu/menu_hud.asm (FloorIndicator / FloorIndicator_Draw_Impl / FloorIndicator_Hide_Impl):
@@ -78,7 +78,7 @@ class ShrinePowerLavaAndDungeonAnimBgTests(unittest.TestCase):
         cls._tmp = tempfile.TemporaryDirectory(prefix="oos-shrine-lava-")
         cls.tmp = Path(cls._tmp.name)
 
-        # 1. Assemble Dungeons/shrine_power_lava.asm standalone at $699000
+        # 1. Assemble Dungeons/shrine_power_lava.asm standalone at $698800
         lava_asm = """lorom
 org $008000
 incsrc "Dungeons/shrine_power_lava.asm"
@@ -172,8 +172,8 @@ TestRefillEntry:
             fn = self.lava_syms["ShrinePower_RemapLavaAnim"]
             sheet_addr = self.lava_syms["ShrinePower_LavaAnimSheet"]
             self.assertEqual(fn >> 16, 0x69, "ShrinePower_RemapLavaAnim must reside in Bank $69")
-            self.assertGreaterEqual(fn, 0x699000)
-            self.assertLess(sheet_addr, 0x69A000)
+            self.assertGreaterEqual(fn, 0x698800)
+            self.assertLess(sheet_addr, 0x699000)
 
             def run_case(sheet: int, indoors: int, world: int, room: int) -> int:
                 h.put(0x7E001B, indoors)
