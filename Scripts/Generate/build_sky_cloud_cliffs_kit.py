@@ -47,12 +47,23 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 OUT_DIR = ROOT / "Data" / "graphics" / "sky_overworld"
 CATALOG_PATH = OUT_DIR / "sky_cloud_cliffs_catalog.json"
 
-REF_GFX = Path("/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics")
+REF_ROOT = Path("/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda")
+REF_GFX = REF_ROOT / "Graphics"
 DONOR_CLOUDS1 = REF_GFX / "MCGFX" / "Clouds1.png"
 DONOR_MV11 = REF_GFX / "MCGFX" / "MinishVillage11.png"
 DONOR_WIND_TRIBE = REF_GFX / "oracle" / "Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Home of the Wind Tribe.png"
 DONOR_MINISH_VILLAGE = REF_GFX / "oracle" / "Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Minish Village.gif"
 DONOR_WIND_SHRINE = REF_GFX / "oracle" / "Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Wind Shrine.gif"
+DONOR_CASTLE2 = (
+    REF_ROOT
+    / "SePH Folder"
+    / "Christmas_Present_2"
+    / "_Alttp Style"
+    / "Aeranima"
+    / "Renascence of Evil"
+    / "Castle Works"
+    / "castle2.png"
+)
 
 sys.path.insert(0, str(SCRIPT_DIR))
 sys.path.insert(0, str(ROOT / "Scripts" / "Build"))
@@ -210,6 +221,103 @@ PAL_ANIM_0A = [
     0x7F75,  # 5: #ACDEFF
     0x7FDB,  # 6: #DEF6FF
     0x7FFF,  # 7: #FFFFFF
+]
+
+# 7. $87 Monumental 2-Tier Grand-Stair Aeranima Tower Dual-State Harmonized Palettes
+#    (100% bit-for-bit port of eec0f5eb make_consistent_beaten_cgram & make_consistent_unbeaten_cgram!)
+#    - Zero brown-mud patches beside golden roof ribs (Row 7 HI idx 10 == Row 4 HI roof blue!)
+#    - Zero 8x8 stone checkerboard (100% walls/balconies/grand stairs on unified Row 5 HI!)
+#    - Exact snow corner match (Row 5 HI idx 15 == 0x7BDC == cgram87[4][14]!)
+#    - Preserves ALTTP cloud Row 7 HI idx 13 (0x7F37) & idx 15 (0x7FFF) verbatim!
+AERA_SNOW_WORD = 0x7BDC     # Exact #E6F6F6 $034 snow match (Aux1 $1C word 19)
+AERA_CLOUD13_WORD = 0x7F37  # Preserved ALTTP cloud #BDCDFF (Aux2 $1F word 18)
+AERA_CLOUD15_WORD = 0x7FFF  # Preserved ALTTP cloud #FFFFFF (Aux2 $1F word 20)
+
+# Beaten D8: Royal Gold & Azure (Aux1 $29 @ 0x22FC72, Aux2 $2A @ 0x22FC9C)
+PAL_AERA_BEATEN_R4HI = [
+    rgb_to_bgr555(32, 32, 32),     # 9:  #202020 crisp shared outline
+    rgb_to_bgr555(24, 56, 80),     # 10: #183850 deep marine roof shadow
+    rgb_to_bgr555(40, 96, 136),    # 11: #286088 rich Aeranima royal blue roof tiles
+    rgb_to_bgr555(64, 136, 168),   # 12: #4088A8 bright azure dome highlight
+    rgb_to_bgr555(112, 112, 96),   # 13: #707060 shared stone mid shade
+    rgb_to_bgr555(144, 144, 120),  # 14: #909078 shared Aeranima olive-sandstone
+    rgb_to_bgr555(240, 232, 216),  # 15: #F0E8D8 shared cream parapet
+]
+PAL_AERA_BEATEN_R5HI = [
+    rgb_to_bgr555(32, 32, 32),     # 9:  #202020 crisp shared outline
+    rgb_to_bgr555(72, 72, 64),     # 10: #484840 warm charcoal shadow (stairs/doorway)
+    rgb_to_bgr555(112, 112, 96),   # 11: #707060 mortar & mid shade
+    rgb_to_bgr555(144, 144, 120),  # 12: #909078 signature Aeranima warm olive-sandstone
+    rgb_to_bgr555(184, 184, 160),  # 13: #B8B8A0 sunlit stone trim
+    rgb_to_bgr555(240, 232, 216),  # 14: #F0E8D8 crisp cream balcony parapet
+    AERA_SNOW_WORD,                # 15: #E6F6F6 EXACT $034 snow match!
+]
+PAL_AERA_BEATEN_R7HI = [
+    rgb_to_bgr555(32, 32, 32),     # 9:  #202020 crisp outline
+    rgb_to_bgr555(40, 96, 136),    # 10: EXACT royal blue roof behind golden ribs!
+    rgb_to_bgr555(144, 104, 40),   # 11: deep antique gold shadow
+    rgb_to_bgr555(200, 160, 56),   # 12: rich royal gold body
+    AERA_CLOUD13_WORD,             # 13: PRESERVED VERBATIM (#BDCDFF) for ALTTP clouds!
+    rgb_to_bgr555(255, 232, 112),  # 14: blazing bright gold highlight
+    AERA_CLOUD15_WORD,             # 15: PRESERVED VERBATIM (#FFFFFF) for ALTTP clouds!
+]
+
+# Unbeaten D8: Twilight Purple — Abyssal Aether Bleed (Aux1 $27 @ 0x22FC1E, Aux2 $28 @ 0x22FC48, pset $19)
+PAL_AERA_UNBEATEN_R4HI = [
+    rgb_to_bgr555(24, 16, 40),     # 9:  #181028 deep twilight outline
+    rgb_to_bgr555(32, 24, 112),    # 10: #201870 deep midnight indigo roof shadow
+    rgb_to_bgr555(56, 56, 176),    # 11: #3838B0 rich enchanted cobalt-violet roof
+    rgb_to_bgr555(88, 96, 216),    # 12: #5860D8 twilight sapphire dome highlight
+    rgb_to_bgr555(88, 76, 152),    # 13: #584C98 shared twilight amethyst mortar
+    rgb_to_bgr555(128, 120, 192),  # 14: #8078C0 shared twilight lavender stone
+    rgb_to_bgr555(224, 216, 255),  # 15: #E0D8FF shared luminous moon-lilac parapet
+]
+PAL_AERA_UNBEATEN_R5HI = [
+    rgb_to_bgr555(24, 16, 40),     # 9:  #181028 deep twilight outline
+    rgb_to_bgr555(56, 40, 104),    # 10: #382868 deep royal violet shadow
+    rgb_to_bgr555(88, 76, 152),    # 11: #584C98 twilight amethyst mortar
+    rgb_to_bgr555(128, 120, 192),  # 12: #8078C0 smooth twilight lavender stone
+    rgb_to_bgr555(168, 160, 224),  # 13: #A8A0E0 moonlit periwinkle trim
+    rgb_to_bgr555(224, 216, 255),  # 14: #E0D8FF luminous moon-lilac parapet
+    AERA_SNOW_WORD,                # 15: #E6F6F6 EXACT $034 snow match!
+]
+PAL_AERA_UNBEATEN_R7HI = [
+    rgb_to_bgr555(24, 16, 40),     # 9:  #181028 deep twilight outline
+    rgb_to_bgr555(56, 56, 176),    # 10: EXACT cobalt-violet roof behind ribs!
+    rgb_to_bgr555(104, 80, 144),   # 11: tarnished plum-bronze rib shadow
+    rgb_to_bgr555(152, 128, 192),  # 12: weathered amethyst-silver eagle
+    AERA_CLOUD13_WORD,             # 13: PRESERVED VERBATIM (#BDCDFF) for ALTTP clouds!
+    rgb_to_bgr555(208, 184, 240),  # 14: pale moon-lilac highlight
+    AERA_CLOUD15_WORD,             # 15: PRESERVED VERBATIM (#FFFFFF) for ALTTP clouds!
+]
+
+# Retained live $87 Turtle-Rock island locals on Slots 3 ($ED -> $EA) & 5 ($EF -> $FE):
+AERA_SLOT3_RETAINED_GED = {12, 29, 31, 36, 42, 44, 47, 50, 51, 61}
+AERA_SLOT4_RETAINED_GEE: set[int] = set()
+AERA_SLOT5_RETAINED_GEF = {18, 20, 23, 24, 25, 26, 62}
+
+# Verified 178-entry $87-EXCLUSIVE reclaimable legacy grey-church Tile16 pool
+# (0 non-$87 users across all 192 maps, 0 pins, 0 overlays, 0 retained Turtle-Rock tiles,
+# 0 $D28-$D36, 0 $EB1-$ED7). Consumes ZERO of the 64 free global Tile16s reserved for Korok/Wisdom!
+RECLAIMED_87_EXCL_TILE16_POOL = [
+    0x11E, 0x11F, 0x123, 0x12E, 0x131, 0x132, 0x133, 0x135, 0x136, 0x137,
+    0x138, 0x139, 0x13A, 0x13B, 0x13C, 0x13D, 0x13E, 0x13F, 0x140, 0x14B,
+    0x14C, 0x14D, 0x14E, 0x150, 0x151, 0x153, 0x157, 0x159, 0x15A, 0x15D,
+    0x15E, 0x162, 0x163, 0x181, 0x187, 0x1A5, 0x1B0, 0x1B1, 0x1B5, 0x1B8,
+    0x1BF, 0x1CB, 0x1CE, 0x1CF, 0x1D3, 0x1D4, 0x1DB, 0x1E3, 0x1E9, 0x1EC,
+    0x1EE, 0x1F1, 0x1F7, 0x1FA, 0x20E, 0x221, 0x224, 0x22C, 0x22D, 0x22E,
+    0x238, 0x23A, 0x23B, 0x23C, 0x23D, 0x23E, 0x23F, 0x248, 0x249, 0x24A,
+    0x24B, 0x24C, 0x24D, 0x24E, 0x24F, 0x25F, 0x264, 0x26C, 0x26E, 0x279,
+    0x27A, 0x27B, 0x27C, 0x27D, 0x27E, 0x27F, 0x280, 0x281, 0x284, 0x285,
+    0x286, 0x287, 0x288, 0x28A, 0x28B, 0x28C, 0x28D, 0x28E, 0x28F, 0x291,
+    0x2A1, 0x2AE, 0x2B2, 0x2B3, 0x2B4, 0x2B5, 0x2B7, 0x2BB, 0x2C1, 0x2C8,
+    0x2CF, 0x2D0, 0x2DE, 0x2E0, 0x2E3, 0x2F0, 0x2F4, 0x2F7, 0x2FC, 0x2FD,
+    0x300, 0x308, 0x309, 0x30F, 0x310, 0x315, 0x318, 0x319, 0x322, 0x32F,
+    0x336, 0x337, 0x34C, 0x355, 0x385, 0x388, 0x399, 0x3A4, 0x3A5, 0x3A9,
+    0x3AA, 0x3AD, 0x3AE, 0x3AF, 0x3B0, 0x3B2, 0x3B6, 0x3B7, 0x3B8, 0x3B9,
+    0x3BA, 0x3BB, 0x3BD, 0x3BE, 0x3BF, 0x3C0, 0x3C1, 0x3C2, 0x3C5, 0x3C6,
+    0x3C9, 0x3D4, 0x76D, 0x79F, 0x7A0, 0xCE7, 0xCE8, 0xCE9, 0xCEA, 0xCEB,
+    0xEA8, 0xEA9, 0xEAA, 0xEAB, 0xEAC, 0xEAD, 0xEAE, 0xEAF,
 ]
 
 # ---------------------------------------------------------------------------
@@ -947,7 +1055,32 @@ def build_sheet_df(
     tiles["MC_BRIDGE_H_TOP"] = pk.pack_tile16(hbr_top, pal=4, quad_kinds=("solid", "solid", "walk", "walk"))
     tiles["MC_BRIDGE_H_BOT"] = pk.pack_tile16(hbr_bot, pal=4, quad_kinds=("walk", "walk", "solid", "solid"))
 
-    return pk, tiles, in_place_fixes
+    # Clean $8C Capcom Slim Cloud-Deck Bollard (ripped from Home of the Wind Tribe (10,13), Row 4 HI, solid)
+    # Kept in extra_reclaimed so all 149 existing Tile16 IDs stay 100% invariant!
+    wt_px = im_wt.convert("RGB").load()
+    bollard_q = [[7] * 16 for _ in range(16)]
+    bx0, by0 = 908 + 10 * 16, 760 + 13 * 16
+    for y in range(16):
+        for x in range(8):
+            r, g, b = wt_px[bx0 + x, by0 + y]
+            lum = 0.299 * r + 0.587 * g + 0.114 * b
+            if lum < 65:
+                v = 1  # deep dark bollard outline
+            elif lum < 120:
+                v = 2  # warm wooden stake core
+            elif lum < 185:
+                v = 5  # soft cerulean cloud shadow around base
+            elif lum < 220:
+                v = 6  # pale ice-blue shadow edge
+            else:
+                v = 7  # snowy white cloud deck
+            bollard_q[y][x] = v
+            bollard_q[y][15 - x] = v
+    extra_df_tiles = {
+        "SKY8C_SLIM_BOLLARD": pk.pack_tile16(bollard_q, pal=4, quad_kinds="solid"),
+    }
+
+    return pk, tiles, in_place_fixes, extra_df_tiles
 
 
 def build_sheet_e0(
@@ -1613,6 +1746,11 @@ def build_sheet_e2(
         rock87_sw, wt_rim87, scallop_sw,
         cloud_outline=1, cloud_shadow=7, cloud_mid=7, cloud_white=6, left_curl=True, fade_top_to_rock=3,
     )
+    # Trim any stray outer-bottom brown rock pixels on SW curl so snow-cliff merges cleanly into white ALTTP clouds
+    for y in range(10, 16):
+        for x in range(0, 4):
+            if sp_skirt_sw[y][x] in (1, 2, 3, 4):
+                sp_skirt_sw[y][x] = 6 if (x >= 1 and y < 14) else 0
 
     # Compact cumulus belly (Row 7 LO Anim $0A: 4=#7BB4FF, 5=#ACDEFF, 6=#DEF6FF, 7=#FFFFFF!)
     sp_belly_m = [[0] * 16 for _ in range(16)]
@@ -1776,16 +1914,399 @@ SAFE_FREE_TILE16_POOL: list[int] = [
 ]
 
 
+def _parse_sky_tile_types_table(label: str = "SkyTileTypes") -> list[int]:
+    """Parse 512-byte tile collision table directly from Overworld/sky_tile_types.asm."""
+    asm_path = ROOT / "Overworld" / "sky_tile_types.asm"
+    out: list[int] = []
+    in_tbl = False
+    for raw in asm_path.read_text(encoding="utf-8").splitlines():
+        s = raw.split(";")[0].strip()
+        if s.startswith(f"{label}:"):
+            in_tbl = True
+            continue
+        if in_tbl:
+            if s.endswith(":") and not s.lower().startswith("db"):
+                break
+            if s.lower().startswith("db "):
+                for tok in s[3:].split(","):
+                    t = tok.strip()
+                    if t.startswith("$"):
+                        out.append(int(t[1:], 16))
+                    elif t:
+                        out.append(int(t, 0))
+    if len(out) != 512:
+        raise RuntimeError(f"Expected 512 bytes in {label}, parsed {len(out)}")
+    return out
+
+
+class FixedSlotSheet:
+    """Simple duck-typed sheet container matching SheetPacker (.vram_slot, .tiles, .to_grid())."""
+
+    def __init__(self, sheet_id: int, vram_slot: int) -> None:
+        self.sheet_id = sheet_id
+        self.vram_slot = vram_slot
+        self.tiles: dict[int, list[list[int]]] = {}
+
+    def to_grid(self) -> list[list[int]]:
+        grid = [[0] * 128 for _ in range(32)]
+        for loc, t8 in self.tiles.items():
+            tx = (loc % 16) * 8
+            ty = (loc // 16) * 8
+            for y in range(8):
+                for x in range(8):
+                    grid[ty + y][tx + x] = t8[y][x]
+        return grid
+
+
+def _build_elevated_grand_stair_tower(castle2_path: Path) -> tuple[Image.Image, tuple[int, int, int]]:
+    """Build the 100% L/R-symmetrical (axis=95.5) Monumental 2-Tier Elevated-Entrance
+    Grand-Stair Aeranima Tower (184x272) from castle2.png (ported verbatim from eec0f5eb)."""
+    c2 = Image.open(castle2_path).convert("RGB")
+    bg = c2.getpixel((700, 10))
+    full = c2.crop((812, 28, 996, 362))  # 184 x 334, exact symmetry axis = 95.5
+
+    h_tot = 272
+    out = Image.new("RGB", (184, h_tot), bg)
+    out.paste(full.crop((0, 0, 184, 22)), (0, 0))
+    out.paste(full.crop((0, 28, 184, 165)), (0, 22))
+    out.paste(full.crop((0, 221, 184, 334)), (0, 159))
+
+    fpx = full.load()
+    opx = out.load()
+
+    # Elevated Grand Arched Entrance placed in upper shield bay (y_out=126..151 -> Ent $29 @ (15..16, 9))
+    ent_y0 = 126
+    for dy in range(26):
+        for x in range(74, 118):
+            opx[x, ent_y0 + dy] = fpx[x, 266 + dy]
+
+    # Monumental 7.5-tile Grand Stone Staircase (y_out=152..263, 8px repeating tread period)
+    stair_src_y0 = 307
+    stair_period = 8
+    stair_top_y = ent_y0 + 26
+    stair_bot_y = 264
+    for y in range(stair_top_y, stair_bot_y):
+        sy = stair_src_y0 + ((y - stair_top_y) % stair_period)
+        for x in range(83, 109):
+            opx[x, y] = fpx[x, sy]
+
+    dark_outline = fpx[83, 310]
+    rail_cap = fpx[85, 304]
+    rail_shade = fpx[85, 329]
+    for lx in range(83, 88):
+        rx = 191 - lx
+        opx[lx, 150] = opx[rx, 150] = dark_outline
+        opx[lx, 151] = opx[rx, 151] = dark_outline if lx in (83, 87) else rail_cap
+        opx[lx, 152] = opx[rx, 152] = dark_outline if lx in (83, 87) else rail_shade
+        opx[lx, 174] = opx[rx, 174] = dark_outline
+        opx[lx, 175] = opx[rx, 175] = dark_outline if lx in (83, 87) else rail_cap
+        opx[lx, 176] = opx[rx, 176] = dark_outline if lx in (83, 87) else rail_shade
+
+    asym = sum(1 for y in range(h_tot) for x in range(8, 96) if opx[x, y] != opx[191 - x, y])
+    if asym != 0:
+        raise RuntimeError(f"Aeranima Tower symmetry check failed: {asym} asymmetric pixels")
+    return out, bg
+
+
+def _nearest_aera_idx(
+    rgb: tuple[int, int, int],
+    pal_rgb: dict[int, tuple[int, int, int]],
+    valid_idxs: list[int],
+) -> int:
+    r, g, b = rgb
+    best_i, best_d = valid_idxs[0], 10**18
+    for ci in valid_idxs:
+        cr, cg, cb = pal_rgb[ci]
+        dr, dg, db = r - cr, g - cg, b - cb
+        d = 2 * dr * dr + 4 * dg * dg + 3 * db * db
+        if d < best_d:
+            best_d, best_i = d, ci
+    return best_i
+
+
+def build_aeranima_sheets_ea_fd_fe(
+    castle2_path: Path,
+) -> tuple[
+    FixedSlotSheet,
+    FixedSlotSheet,
+    FixedSlotSheet,
+    dict[str, list[int]],
+    list[list[str]],
+    dict[str, int],
+]:
+    """Pack the Monumental 2-Tier Elevated-Entrance Grand-Stair Aeranima Tower (168 HI chars,
+    151 tower Tile16s + 4 zero-char Turtle-Rock helpers) into dedicated World-2 $87-only HI sheets
+    $EA (Slot 3), $FD (Slot 4), $FE (Slot 5) with 100% bit-exact 3BPP verification!"""
+    sky_tt = _parse_sky_tile_types_table("SkyTileTypes")
+    ged_grid = _load_live_sheet("gED.txt")
+    gef_grid = _load_live_sheet("gEF.txt")
+
+    sh_ea = FixedSlotSheet(0xEA, 3)
+    sh_fd = FixedSlotSheet(0xFD, 4)
+    sh_fe = FixedSlotSheet(0xFE, 5)
+    by_slot = {3: sh_ea, 4: sh_fd, 5: sh_fe}
+
+    # Copy exact retained $87 Turtle-Rock island locals verbatim into $EA (10 locals) & $FE (7 locals)
+    def copy_local(src_grid: list[list[int]], loc: int) -> list[list[int]]:
+        tx, ty = (loc % 16) * 8, (loc // 16) * 8
+        return [[src_grid[ty + y][tx + x] for x in range(8)] for y in range(8)]
+
+    for loc in sorted(AERA_SLOT3_RETAINED_GED):
+        sh_ea.tiles[loc] = copy_local(ged_grid, loc)
+    for loc in sorted(AERA_SLOT5_RETAINED_GEF):
+        sh_fe.tiles[loc] = copy_local(gef_grid, loc)
+
+    retained_map = {3: AERA_SLOT3_RETAINED_GED, 4: AERA_SLOT4_RETAINED_GEE, 5: AERA_SLOT5_RETAINED_GEF}
+    free_walk: list[tuple[int, int, int]] = []
+    free_solid: list[tuple[int, int, int]] = []
+    free_upper: list[tuple[int, int, int]] = []
+    for sl in (4, 5, 3):
+        for loc in range(64):
+            if loc in retained_map[sl]:
+                continue
+            vram_ch = sl * 64 + loc
+            tt = sky_tt[vram_ch]
+            if tt == 0x00:
+                free_walk.append((sl, loc, vram_ch))
+            elif tt in (0x01, 0x02):
+                free_solid.append((sl, loc, vram_ch))
+            else:
+                free_upper.append((sl, loc, vram_ch))
+
+    # Build 184x272 tower canvas aligned inside 192x288 (12x18 Tile16s @ $87 x=10..21, y=0..17)
+    tower_img, tbg = _build_elevated_grand_stair_tower(castle2_path)
+    tpx = tower_img.load()
+    cw, ch, ox, oy = 192, 288, 0, 15
+    tmp: list[list[tuple[int, int, int] | None]] = [[None] * cw for _ in range(ch)]
+    for y in range(tower_img.height):
+        for x in range(tower_img.width):
+            rgb = tpx[x, y]
+            if abs(rgb[0] - tbg[0]) + abs(rgb[1] - tbg[1]) + abs(rgb[2] - tbg[2]) > 8 and oy + y < ch:
+                tmp[oy + y][ox + x] = rgb
+
+    snow_rgb = bgr555_to_rgb(AERA_SNOW_WORD)
+    pal_rgbs = {
+        4: {i + 9: bgr555_to_rgb(w) for i, w in enumerate(PAL_AERA_BEATEN_R4HI)},
+        5: {i + 9: bgr555_to_rgb(w) for i, w in enumerate(PAL_AERA_BEATEN_R5HI)},
+        7: {i + 9: bgr555_to_rgb(w) for i, w in enumerate(PAL_AERA_BEATEN_R7HI)},
+    }
+    gold_rgbs = {(0xF0, 0xE0, 0x78), (0xB0, 0x88, 0x38)}
+
+    def is_blue_roof(rgb: tuple[int, int, int]) -> bool:
+        return rgb[2] > rgb[0] + 14 and rgb[2] >= 64
+
+    def block_role(tx: int, ty: int) -> str:
+        # Elevated doorway threshold (my8=19) & 7.5-tile grand staircase (my8=20..35) @ tx in (11,12): WALKABLE!
+        if tx in (11, 12) and 19 <= ty <= 35:
+            return "walk"
+        # Doorway lintel (my8=18), stair balustrades (tx=10/13), lower tower walls (my8>=24): SOLID!
+        if ty >= 18 and (tx in (10, 13) or ty >= 24):
+            return "solid"
+        return "upper"
+
+    grid8_tower: list[list[dict[str, Any] | None]] = [[None] * (cw // 8) for _ in range(ch // 8)]
+    ref_pixels: dict[tuple[int, int], tuple[int, int, int]] = {}
+    canon_roles: dict[tuple[tuple[int, ...], bool], str] = {}
+
+    for ty in range(ch // 8):
+        for tx in range(cw // 8):
+            tower_pts = [
+                (x, y, tmp[ty * 8 + y][tx * 8 + x])
+                for y in range(8)
+                for x in range(8)
+                if tmp[ty * 8 + y][tx * 8 + x] is not None
+            ]
+            if not tower_pts:
+                continue
+
+            pts: list[tuple[int, int, tuple[int, int, int], bool]] = []
+            for y in range(8):
+                for x in range(8):
+                    rgb = tmp[ty * 8 + y][tx * 8 + x]
+                    if rgb is not None:
+                        pts.append((x, y, rgb, True))
+                    elif ty >= 25:
+                        # Verified 0 transparent base pixels across x=10..21, ty=25..35 on Turtle-Rock island!
+                        pts.append((x, y, snow_rgb, False))
+
+            has_gold = any(rgb in gold_rgbs for _, _, rgb in tower_pts)
+            has_blue = any(is_blue_roof(rgb) for _, _, rgb in tower_pts)
+            if has_gold and ty <= 17:
+                pid = 7
+                valid_idxs = [9, 10, 11, 12, 14]
+            elif has_blue and ty <= 17:
+                pid = 4
+                valid_idxs = [9, 10, 11, 12, 13, 14, 15]
+            else:
+                pid = 5
+                valid_idxs = [9, 10, 11, 12, 13, 14]
+
+            prow = pal_rgbs[pid]
+            blk = [[0] * 8 for _ in range(8)]
+            for x, y, rgb, is_fg in pts:
+                if not is_fg:
+                    ci = 15  # Exact #E6F6F6 snow in Row 5 HI!
+                elif pid == 7 and is_blue_roof(rgb):
+                    ci = 10  # Exact royal blue roof shingle behind golden roof ribs!
+                else:
+                    ci = _nearest_aera_idx(rgb, prow, valid_idxs)
+                blk[y][x] = ci - 8
+                ref_pixels[(tx * 8 + x, ty * 8 + y)] = prow[ci]
+
+            cands = []
+            for vf in (False, True):
+                for hf in (False, True):
+                    flat = tuple(
+                        blk[7 - y if vf else y][7 - x if hf else x]
+                        for y in range(8)
+                        for x in range(8)
+                    )
+                    cands.append((flat, hf, vf))
+            canon, hf, vf = min(cands, key=lambda z: z[0])
+            role = block_role(tx, ty)
+            ckey = (canon, role == "walk")
+            prev = canon_roles.get(ckey)
+            if prev is None or (prev == "upper" and role == "solid"):
+                canon_roles[ckey] = role
+            grid8_tower[ty][tx] = {"ckey": ckey, "pal": pid, "hf": hf, "vf": vf}
+
+    walk_keys = [k for k, rl in canon_roles.items() if rl == "walk"]
+    solid_keys = [k for k, rl in canon_roles.items() if rl == "solid"]
+    upper_keys = [k for k, rl in canon_roles.items() if rl == "upper"]
+    rem_pool = free_solid[len(solid_keys) :] + free_upper + free_walk[len(walk_keys) :]
+    if len(walk_keys) > len(free_walk) or len(solid_keys) > len(free_solid) or len(upper_keys) > len(rem_pool):
+        raise RuntimeError(
+            f"Aeranima HI char overflow: walk={len(walk_keys)}/{len(free_walk)}, "
+            f"solid={len(solid_keys)}/{len(free_solid)}, upper={len(upper_keys)}/{len(rem_pool)}"
+        )
+
+    alloc_map: dict[tuple[tuple[int, ...], bool], tuple[int, int, int]] = {}
+    for keys, pool in ((walk_keys, free_walk), (solid_keys, free_solid), (upper_keys, rem_pool)):
+        for k, slot_info in zip(keys, pool):
+            sl, loc, vram_ch = slot_info
+            alloc_map[k] = slot_info
+            flat = k[0]
+            by_slot[sl].tiles[loc] = [[flat[y * 8 + x] for x in range(8)] for y in range(8)]
+
+    # Built-in 100% bit-exact 3BPP round-trip proof across all foreground pixels!
+    diff_px = 0
+    for ty in range(ch // 8):
+        for tx in range(cw // 8):
+            cell = grid8_tower[ty][tx]
+            if cell is None:
+                continue
+            sl, loc, _ = alloc_map[cell["ckey"]]
+            t8 = by_slot[sl].tiles[loc]
+            prow = pal_rgbs[cell["pal"]]
+            hf, vf = cell["hf"], cell["vf"]
+            for y in range(8):
+                sy = 7 - y if vf else y
+                for x in range(8):
+                    sx = 7 - x if hf else x
+                    c = t8[sy][sx]
+                    if c and prow[c + 8] != ref_pixels.get((tx * 8 + x, ty * 8 + y)):
+                        diff_px += 1
+    if diff_px != 0:
+        raise RuntimeError(f"Aeranima 3BPP round-trip proof failed: diff_px={diff_px}")
+
+    # Native Turtle-Rock base words under x=10..21, y=0..17
+    native_words = {
+        0x128: [0x1CB6, 0x1CB6, 0x1CB6, 0x1CB6],
+        0x167: [0x1CB6, 0x1CB6, 0x4CAE, 0x4CAF],
+        0x17F: [0x107E, 0x507F, 0xD8A2, 0xD8A2],
+        0x034: [0x18A0, 0x18A0, 0x18A0, 0x18A0],
+        0x3B3: [0x58EC, 0x183B, 0x58EF, 0x18E4],
+        0x282: [0x1839, 0x183B, 0x183F, 0x18E4],
+        0x3B4: [0x181C, 0x1958, 0x1832, 0x1959],
+    }
+
+    def base_tid_at(mx: int, my: int) -> int:
+        if my <= 10:
+            return 0x128
+        if my == 11:
+            return 0x167
+        if my == 12 and mx in (10, 21):
+            return 0x17F
+        if my == 17:
+            if mx == 14:
+                return 0x3B3
+            if mx in (15, 16):
+                return 0x282
+            if mx == 17:
+                return 0x3B4
+        return 0x034
+
+    # 4 zero-new-char Turtle-Rock helper Tile16s (requested by @sky-islands-layout #29)
+    w527 = [0x18FD, 0x1954, 0x18FD, 0x1954]
+    w1d8 = [0x884C, 0x9046, 0x4C7C, 0xD07D]
+    w_sw_in = [0x18A0, 0x18A0, 0x9059, 0x9046]
+    aera_tiles: dict[str, list[int]] = {
+        "TR87_BLUE_STAIR_L": [w527[1] ^ 0x4000, w527[0] ^ 0x4000, w527[3] ^ 0x4000, w527[2] ^ 0x4000],
+        "TR87_NE_STEP_OUT": [w1d8[1] ^ 0x4000, w1d8[0] ^ 0x4000, w1d8[3] ^ 0x4000, w1d8[2] ^ 0x4000],
+        "TR87_SW_STEP_IN": w_sw_in,
+        "TR87_SE_STEP_IN": [w_sw_in[1] ^ 0x4000, w_sw_in[0] ^ 0x4000, w_sw_in[3] ^ 0x4000, w_sw_in[2] ^ 0x4000],
+    }
+
+    # Pack all unique 12x18 Aeranima Tower Tile16s
+    words_to_name: dict[tuple[int, int, int, int], str] = {}
+    fp_matrix: list[list[str]] = []
+    twr_idx = 0
+    for ty16 in range(18):
+        row_names: list[str] = []
+        for tx16 in range(12):
+            mx = 10 + tx16
+            btid = base_tid_at(mx, ty16)
+            bwords = native_words[btid]
+            quad_has_tower = False
+            words: list[int] = []
+            for qi in range(4):
+                tx8 = tx16 * 2 + (qi & 1)
+                ty8 = ty16 * 2 + (qi >> 1)
+                cell = grid8_tower[ty8][tx8]
+                if cell is None:
+                    words.append(bwords[qi])
+                else:
+                    quad_has_tower = True
+                    _, _, vram_ch = alloc_map[cell["ckey"]]
+                    words.append(
+                        (vram_ch & 0x3FF)
+                        | ((cell["pal"] & 7) << 10)
+                        | (0x4000 if cell["hf"] else 0)
+                        | (0x8000 if cell["vf"] else 0)
+                    )
+            if not quad_has_tower:
+                row_names.append(f"NATIVE_0x{btid:03X}")
+                continue
+            wtup = (words[0], words[1], words[2], words[3])
+            tname = words_to_name.get(wtup)
+            if tname is None:
+                tname = f"AERA_TWR_{twr_idx:03d}"
+                twr_idx += 1
+                words_to_name[wtup] = tname
+                aera_tiles[tname] = list(wtup)
+            row_names.append(tname)
+        fp_matrix.append(row_names)
+
+    stats = {
+        "walk_chars": len(walk_keys),
+        "solid_chars": len(solid_keys),
+        "upper_chars": len(upper_keys),
+        "total_hi_chars": len(canon_roles),
+        "free_hi_headroom": (len(free_walk) + len(free_solid) + len(free_upper)) - len(canon_roles),
+        "unique_tower_tile16s": twr_idx,
+        "verified_fg_pixels": len(ref_pixels),
+    }
+    return sh_ea, sh_fd, sh_fe, aera_tiles, fp_matrix, stats
+
+
 def build_all(*, from_png: bool = False, check_only: bool = False) -> dict[str, Any]:
-    """Generate (or import from editable PNGs / verify) all 4 OOSG World-2 Sky sheets & catalog."""
+    """Generate (or import from editable PNGs / verify) all 7 OOSG World-2 Sky sheets & catalog."""
     if from_png:
-        # Re-pack g*.txt directly from edited g*_editable.png files and refresh catalog SHA-256s!
         cat = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
         for sid_hex, meta in cat["sheets"].items():
             png_p = OUT_DIR / meta["editable_png"]
             txt_p = OUT_DIR / Path(meta["source"]).name
             grid = decode_editable_3bpp_png(png_p)
-            # Guard: verify $E2 locals $00..$1F match gF1.txt verbatim!
             if sid_hex == "0xE2":
                 gf1 = _load_live_sheet("gF1.txt")
                 for y in range(16):
@@ -1804,56 +2325,109 @@ def build_all(*, from_png: bool = False, check_only: bool = False) -> dict[str, 
     im_mv = Image.open(DONOR_MINISH_VILLAGE)
     im_shrine = Image.open(DONOR_WIND_SHRINE)
 
-    pk_df, tiles_df, fixes_df = build_sheet_df(im_clouds1, im_wt)
+    pk_df, tiles_df, fixes_df, extra_df_tiles = build_sheet_df(im_clouds1, im_wt)
     pk_e0, tiles_e0, fp_e0 = build_sheet_e0(im_mv11, im_mv)
     pk_e1, tiles_e1, fp_e1 = build_sheet_e1(im_clouds1, im_wt, im_shrine)
     pk_e2, tiles_e2, fp_e2 = build_sheet_e2(im_clouds1, im_wt)
+    pk_ea, pk_fd, pk_fe, aera_tiles, aera_fp_matrix, aera_stats = build_aeranima_sheets_ea_fd_fe(DONOR_CASTLE2)
+
+    # Zero-new-char 2x2 symmetric Capcom Cloud-Drop Warp Hole (composed from live gF1 0xECF/0xED3!)
+    w_w2_tl = [0x1DE9, 0x1DEA, 0x1DED, 0x1DF7]
+    sky8c_warp2_tiles = {
+        "SKY8C_WARP_2x2_TL": w_w2_tl,
+        "SKY8C_WARP_2x2_TR": [w_w2_tl[1] ^ 0x4000, w_w2_tl[0] ^ 0x4000, w_w2_tl[3] ^ 0x4000, w_w2_tl[2] ^ 0x4000],
+        "SKY8C_WARP_2x2_BL": [w_w2_tl[2] ^ 0x8000, w_w2_tl[3] ^ 0x8000, w_w2_tl[0] ^ 0x8000, w_w2_tl[1] ^ 0x8000],
+        "SKY8C_WARP_2x2_BR": [w_w2_tl[3] ^ 0xC000, w_w2_tl[2] ^ 0xC000, w_w2_tl[1] ^ 0xC000, w_w2_tl[0] ^ 0xC000],
+    }
 
     packers = [
-        ("0xDF", pk_df, PAL_CLOUD_CLIFF_HI, True, "Shared Sky Minish Cap Cloud-Cradled Cliffs, Merged Skirts, Fixed Corners & Cloud Bridges (Slot 3 HIGH)"),
+        ("0xDF", pk_df, PAL_CLOUD_CLIFF_HI, True, "Shared Sky Minish Cap Cloud-Cradled Cliffs, Merged Skirts, Fixed Corners, Sky Bridges & $8C Slim Bollard (Slot 3 HIGH)"),
         ("0xE0", pk_e0, PAL_LOOMI_AZURE_HI, True, "Dedicated Loomi Homes / Minish Sky-Village Cottages, Pot House & Clover Garden (Slot 4 HIGH, $86)"),
         ("0xE1", pk_e1, PAL_WT_SANDSTONE_HI, True, "Dedicated Wind Tribe Temple Facade, Portal, Cloud Base & Stepped Basin Kit (Slot 4 HIGH, $84+$85)"),
-        ("0xE2", pk_e2, PAL_SPIRE_R4LO, False, "$87 Aether Spire Cloud-Cradled Snow-Cliff Skirts & Fixed Slate/Sandstone Grand Stairs (Slot 7 LOW $20..$3F)"),
+        ("0xE2", pk_e2, PAL_SPIRE_R4LO, False, "$87 Aether Spire Cloud-Cradled Snow-Cliff Skirts & Fixed South Stairs (Slot 7 LOW $20..$3F, anim=$59 safe)"),
+        ("0xEA", pk_ea, PAL_AERA_BEATEN_R5HI, True, "$87 Monumental Grand-Stair Aeranima Tower HI Bank A + 10 retained $ED locals (Slot 3 HIGH, $87-only)"),
+        ("0xFD", pk_fd, PAL_AERA_BEATEN_R5HI, True, "$87 Monumental Grand-Stair Aeranima Tower HI Bank B (Slot 4 HIGH, $87-only)"),
+        ("0xFE", pk_fe, PAL_AERA_BEATEN_R4HI, True, "$87 Monumental Grand-Stair Aeranima Tower HI Bank C + 7 retained $EF locals (Slot 5 HIGH, $87-only)"),
     ]
 
     # Check Tile16 pins file (3-char hex keys under "tile16") to guarantee 0 conflicts
     pins_data = json.loads((ROOT / "Data" / "tile16_pins.json").read_text(encoding="utf-8"))
     pinned = {int(k, 16) for k in pins_data.get("tile16", {})}
-    forbidden = set(range(0xD28, 0xD37)) | set(range(0xEB1, 0xEBD)) | pinned
-    pool = [tid for tid in SAFE_FREE_TILE16_POOL if tid not in forbidden]
+    forbidden = set(range(0xD28, 0xD37)) | set(range(0xEB1, 0xED8)) | pinned
+    pool_global = [tid for tid in SAFE_FREE_TILE16_POOL if tid not in forbidden]
+    pool_reclaimed_87 = [tid for tid in RECLAIMED_87_EXCL_TILE16_POOL if tid not in forbidden]
 
     tile_entries: list[dict[str, Any]] = []
     name_to_tid: dict[str, str] = {}
 
-    def add_group(group_name: str, sheet_hex: str, mapping: dict[str, list[int]]) -> None:
+    def add_group(
+        group_name: str,
+        sheet_hex: str,
+        mapping: dict[str, list[int]],
+        *,
+        use_reclaimed_87: bool = False,
+    ) -> None:
+        src_pool = pool_reclaimed_87 if use_reclaimed_87 else pool_global
         for tname, words in mapping.items():
-            if not pool:
-                raise RuntimeError(f"Exhausted SAFE_FREE_TILE16_POOL at {tname}")
-            tid = pool.pop(0)
+            if not src_pool:
+                raise RuntimeError(f"Exhausted Tile16 pool ({'reclaimed_87' if use_reclaimed_87 else 'global'}) at {tname}")
+            tid = src_pool.pop(0)
             tid_hex = f"0x{tid:03X}"
             name_to_tid[tname] = tid_hex
-            tile_entries.append({
+            entry: dict[str, Any] = {
                 "id": tid_hex,
                 "name": tname,
                 "group": group_name,
                 "sheet": sheet_hex,
                 "global_words": [f"0x{w:04X}" for w in words],
-            })
+            }
+            if use_reclaimed_87:
+                entry["reclaimed_from_map"] = "0x87"
+            tile_entries.append(entry)
 
+    # First 149 entries keep 100% EXACT unchanged global Tile16 IDs for downstream compatibility!
     add_group("cloud_cliffs_df", "0xDF", tiles_df)
     add_group("loomi_homes_e0", "0xE0", tiles_e0)
     add_group("wind_tribe_temple_e1", "0xE1", tiles_e1)
     add_group("aether_spire_e2", "0xE2", tiles_e2)
+    # Next 160 entries reclaim strictly $87-EXCLUSIVE legacy church Tile16s (0 global free Tile16s consumed!)
+    add_group("aeranima_tower_87", "0xEA/0xFD/0xFE", aera_tiles, use_reclaimed_87=True)
+    add_group("sky8c_sanctuary_helpers", "0xDF/0xF1", {**extra_df_tiles, **sky8c_warp2_tiles}, use_reclaimed_87=True)
 
-    # Also build resolved footprints with both names AND hex Tile16 IDs for @sky-islands-layout
+    # Build resolved footprints with both names AND hex Tile16 IDs for @sky-islands-layout
+    def resolve_cell_tid(name: str) -> str:
+        if name.startswith("NATIVE_0x"):
+            return name[len("NATIVE_") :]
+        return name_to_tid[name]
+
     all_footprints: dict[str, Any] = {}
-    for fp_name, matrix in {**fp_e0, **fp_e1, **fp_e2}.items():
-        all_footprints[fp_name] = {
+    fp_sources: dict[str, list[list[str]]] = {
+        **fp_e0,
+        **fp_e1,
+        **fp_e2,
+        "AERANIMA_TOWER_12x18": aera_fp_matrix,
+        "SKY8C_WARP_HOLE_2x2": [
+            ["SKY8C_WARP_2x2_TL", "SKY8C_WARP_2x2_TR"],
+            ["SKY8C_WARP_2x2_BL", "SKY8C_WARP_2x2_BR"],
+        ],
+        "SKY8C_WARP_HOLE_3x3": [
+            ["NATIVE_0xECF", "NATIVE_0xED0", "NATIVE_0xED1"],
+            ["NATIVE_0xED2", "NATIVE_0xED3", "NATIVE_0xED4"],
+            ["NATIVE_0xED5", "NATIVE_0xED6", "NATIVE_0xED7"],
+        ],
+    }
+    for fp_name, matrix in fp_sources.items():
+        fp_obj: dict[str, Any] = {
             "width": len(matrix[0]),
             "height": len(matrix),
             "names": matrix,
-            "tile16_ids": [[name_to_tid[n] for n in row] for row in matrix],
+            "tile16_ids": [[resolve_cell_tid(n) for n in row] for row in matrix],
         }
+        if fp_name == "AERANIMA_TOWER_12x18":
+            fp_obj["anchor_on_87"] = {"x": 10, "y": 0}
+            fp_obj["elevated_ent_29_tile16"] = {"x_range": [15, 16], "y": 9}
+            fp_obj["grand_stairs_y_range"] = [10, 17]
+        all_footprints[fp_name] = fp_obj
 
     # Build sheets metadata & validate/write files
     sheets_meta: dict[str, Any] = {}
@@ -1904,6 +2478,11 @@ def build_all(*, from_png: bool = False, check_only: bool = False) -> dict[str, 
         "gE1_stone_azure.pal": make_pal_bytes(PAL_WT_STONE_AZURE_HI, high_half=True),
         "gE1_basin_moss.pal": make_pal_bytes(PAL_WT_BASIN_MOSS_HI, high_half=True),
         "gE2_stairs_slate.pal": make_pal_bytes(PAL_SPIRE_R5LO, high_half=False),
+        "gEA_unbeaten.pal": make_pal_bytes(PAL_AERA_UNBEATEN_R5HI, high_half=True),
+        "gEA_gold.pal": make_pal_bytes(PAL_AERA_BEATEN_R7HI, high_half=True),
+        "gFD_unbeaten.pal": make_pal_bytes(PAL_AERA_UNBEATEN_R5HI, high_half=True),
+        "gFE_unbeaten_roof.pal": make_pal_bytes(PAL_AERA_UNBEATEN_R4HI, high_half=True),
+        "gFE_gold.pal": make_pal_bytes(PAL_AERA_BEATEN_R7HI, high_half=True),
     }
     for fname, pbytes in companions.items():
         p = OUT_DIR / fname
@@ -1915,20 +2494,61 @@ def build_all(*, from_png: bool = False, check_only: bool = False) -> dict[str, 
 
     # Full Bank $45 Hardware Palette & Map Binding Catalog
     catalog = {
-        "schema_version": 1,
-        "kit_name": "Minish Cap Cloud Cliffs, Loomi Homes & Wind Tribe Temple Sky Kit",
+        "schema_version": 2,
+        "kit_name": "Unified Sky Islands Kit — Minish Cap Cloud Cliffs, Loomi Village, Wind Tribe Temple & Grand-Stair Aeranima Tower",
         "donors": [
             "MCGFX/Clouds1.png",
             "MCGFX/MinishVillage11.png",
             "Home of the Wind Tribe.png",
             "Minish Village.gif",
             "Wind Shrine.gif",
+            "SePH Folder/Christmas_Present_2/_Alttp Style/Aeranima/Renascence of Evil/Castle Works/castle2.png",
         ],
         "locked_boundaries": {
             "no_8e_8f_bridge_end_edits": "decisions.org:5885 — scawful owns $8E/$8F bridge end art",
             "no_d28_d36_writes": "Used by Light World Map $0F on base_rom.sfc",
-            "no_eb1_ebc_writes": "Q326 graves ($EB1-$EB8) + Goron lava ($EB9-$EBC)",
+            "no_eb1_ed7_writes": "Q326 graves ($EB1-$EB8), Goron lava ($EB9-$EBC), live $8C Capcom sanctuary ($EBD-$ED7)",
             "e2_slot7_anim59_guard": "$E2 locals $00..$1F copied verbatim from gF1.txt; static art strictly in $20..$3F",
+            "pset_0f_preserved_for_94": "pset $0F stays untouched for $94; $87 uses 0/192-user pset $19 (Unbeaten) + ASM override (Beaten)",
+        },
+        "aeranima_stats": aera_stats,
+        "sky8c_sanctuary_native": {
+            "note": "Already live on gF1.txt (Slot 7) & gEB.txt (Slot 0) with exact SkyTileTypes_WestLanding walkability; plus SKY8C_SLIM_BOLLARD ($DF) & SKY8C_WARP_HOLE_2x2.",
+            "terrace_rims": {
+                "NW": "0xEBD", "N": "0xEBE", "NE": "0xEBF",
+                "W": "0xEC0", "SNOW_DECK": "0xEC1", "E": "0xEC2",
+                "SW_T": "0xEC3", "CLIFF_T": "0xEC4", "CLIFF_B": "0xEC5", "SE_T": "0xEC6",
+                "STEP_W_IN": "0xEC7", "STEP_E_IN": "0xEC8",
+                "RIPPLE_A": "0xEC9", "RIPPLE_B": "0xECA", "NATIVE_BOLLARD": "0xECB",
+                "SW_B": "0xECC", "UNDER_B": "0xECD", "SE_B": "0xECE",
+            },
+            "warp_hole_3x3": [
+                ["0xECF", "0xED0", "0xED1"],
+                ["0xED2", "0xED3", "0xED4"],
+                ["0xED5", "0xED6", "0xED7"],
+            ],
+            "soaring_crest_2x2": [["0xDA7", "0xDA8"], ["0xDA9", "0xDAA"]],
+            "east_golden_bridge": {"TOP": "0xDBA", "BOT": "0xDBB", "RAIL_N": "0x317", "RAIL_S": "0x3B5"},
+        },
+        "dual_state_palettes": {
+            "0x87": {
+                "unbeaten_twilight_purple": {
+                    "palette_set": "0x19",
+                    "aux1": "0x27",
+                    "aux2": "0x28",
+                    "anim": "0x0A",
+                    "aux1_pc": "0x22FC1E",
+                    "aux2_pc": "0x22FC48",
+                },
+                "beaten_royal_gold": {
+                    "asm_override_aux1": "0x29",
+                    "asm_override_aux2": "0x2A",
+                    "anim": "0x0A",
+                    "aux1_pc": "0x22FC72",
+                    "aux2_pc": "0x22FC9C",
+                    "preview_flag": "--beaten-87",
+                },
+            },
         },
         "sheets": sheets_meta,
         "palettes": {
@@ -1943,10 +2563,10 @@ def build_all(*, from_png: bool = False, check_only: bool = False) -> dict[str, 
                 "why": "Populates 0-use Row 3 HI (Grass-Cliff Corners) & Row 4 HI (Minish Cap Cloud-Cliff Merge) in Sky-exclusive Aux1 $17 ($8C-$8F)",
             },
             "main_07_r4lo_idx7_fix": {
-                "pc": "0x22F47A",
+                "pc": "0x22F46E",
                 "words": 1,
                 "values": ["0x7ECF"],
-                "why": "Upgrades 0-use idx 7 of exclusive $87/$94 Main $07 Row 4 LO to #7BB4FF cerulean cloud shadow for $87 cliff-into-cloud skirts",
+                "why": "Upgrades 0-use word 20 (Row 4 LO idx 7) of exclusive $87/$94 Main $07 from 0x21AF to #7BB4FF cerulean cloud shadow for $87 cliff-into-cloud skirts",
             },
             "main_08_loomi": {
                 "pc": "0x22F48C",
@@ -1959,12 +2579,12 @@ def build_all(*, from_png: bool = False, check_only: bool = False) -> dict[str, 
                 "clone_from_pc": "0x22F446",
                 "words": 35,
                 "patch_words": {
-                    "12": "0x7FFF",  # Row 3 LO idx 6: snow-white terrace edge along cliff rims ($8D9/$8DA/$8E0/$8BF/$8D7)
-                    "20": "0x7ECF",  # Row 4 LO idx 7: cerulean cloud shadow
-                    "24": "0x7FFF",  # Row 5 LO idx 4: snow-white north terrace join ($87A)
-                    "25": "0x7FDB",  # Row 5 LO idx 5: pale sky-snow highlight
-                    "26": "0x7FFF",  # Row 5 LO idx 6: snow-white
-                    "27": "0x7F77",  # Row 5 LO idx 7: ice-blue accent
+                    "12": "0x7FFF",
+                    "20": "0x7ECF",
+                    "24": "0x7FFF",
+                    "25": "0x7FDB",
+                    "26": "0x7FFF",
+                    "27": "0x7F77",
                 },
                 "why": "Clones Main $07 into Bank $45 Main $09 for Wind Tribe Temple Island ($84+$85) with clean snow-white cliff rims",
             },
@@ -2000,18 +2620,59 @@ def build_all(*, from_png: bool = False, check_only: bool = False) -> dict[str, 
                 "values": [f"0x{w:04X}" for w in (PAL_WT_SANDSTONE_HI + PAL_WT_STONE_AZURE_HI + PAL_WT_BASIN_MOSS_HI)],
                 "why": "Wind Tribe Temple Island ($84+$85) Aux2 $23: Row 5 HI Sandstone+Cloud Facade, Row 6 HI Stone+Azure Altar/Pillar, Row 7 HI Basin Sandstone+Moss",
             },
+            "aux1_27_aeranima_unbeaten": {
+                "pc": "0x22FC1E",
+                "clone_from_pc": "0x22FA50",
+                "words": 21,
+                "patch_slice": {
+                    "start": 14,
+                    "values": [f"0x{w:04X}" for w in PAL_AERA_UNBEATEN_R4HI],
+                },
+                "why": "$87 Unbeaten Twilight Purple Aux1 $27 (clones Aux1 $1C; patches Row 4 HI enchanted cobalt-violet domes + shared twilight stone)",
+            },
+            "aux2_28_aeranima_unbeaten": {
+                "pc": "0x22FC48",
+                "clone_from_pc": "0x22FACE",
+                "words": 21,
+                "patch_words": {
+                    **{str(i): f"0x{w:04X}" for i, w in enumerate(PAL_AERA_UNBEATEN_R5HI)},
+                    **{str(14 + i): f"0x{w:04X}" for i, w in enumerate(PAL_AERA_UNBEATEN_R7HI)},
+                },
+                "why": "$87 Unbeaten Twilight Purple Aux2 $28 (preserves Row 6 HI slate path + ALTTP cloud idx 13/15; Row 5 HI twilight stone + snow; Row 7 HI silver-amethyst eagle)",
+            },
+            "aux1_29_aeranima_beaten": {
+                "pc": "0x22FC72",
+                "clone_from_pc": "0x22FA50",
+                "words": 21,
+                "patch_slice": {
+                    "start": 14,
+                    "values": [f"0x{w:04X}" for w in PAL_AERA_BEATEN_R4HI],
+                },
+                "why": "$87 Beaten Royal Gold & Azure Aux1 $29 (clones Aux1 $1C; patches Row 4 HI royal blue domes + shared warm sandstone)",
+            },
+            "aux2_2a_aeranima_beaten": {
+                "pc": "0x22FC9C",
+                "clone_from_pc": "0x22FACE",
+                "words": 21,
+                "patch_words": {
+                    **{str(i): f"0x{w:04X}" for i, w in enumerate(PAL_AERA_BEATEN_R5HI)},
+                    **{str(14 + i): f"0x{w:04X}" for i, w in enumerate(PAL_AERA_BEATEN_R7HI)},
+                },
+                "why": "$87 Beaten Royal Gold & Azure Aux2 $2A (preserves Row 6 HI slate path + ALTTP cloud idx 13/15; Row 5 HI warm sandstone + snow; Row 7 HI blazing royal gold eagle)",
+            },
         },
         "palette_sets": {
             "0x0D": {"aux1": "0x22", "aux2": "0x23", "anim": "0x0A", "maps": ["0x84", "0x85"]},
             "0x15": {"aux1": "0x20", "aux2": "0x21", "anim": "0x09", "maps": ["0x86"]},
             "0x0E": {"aux1": "0x17", "aux2": "0x1E", "anim": "0x09", "maps": ["0x8C", "0x8D", "0x8E", "0x8F"]},
-            "0x0F": {"aux1": "0x1C", "aux2": "0x1F", "anim": "0x0A", "maps": ["0x87", "0x94"]},
+            "0x0F": {"aux1": "0x1C", "aux2": "0x1F", "anim": "0x0A", "maps": ["0x94"]},
+            "0x19": {"aux1": "0x27", "aux2": "0x28", "anim": "0x0A", "maps": ["0x87"]},
         },
         "map_bindings": {
             "0x84": {"main_palette": "0x09", "palette_set": "0x0D", "gfx_slots": {"1": "0xF5", "2": "0xEC", "3": "0xDF", "4": "0xE1"}},
             "0x85": {"main_palette": "0x09", "palette_set": "0x0D", "gfx_slots": {"1": "0xF5", "2": "0xEC", "3": "0xDF", "4": "0xE1"}},
             "0x86": {"main_palette": "0x08", "palette_set": "0x15", "gfx_slots": {"1": "0xF5", "2": "0xEC", "3": "0xDF", "4": "0xE0"}},
-            "0x87": {"main_palette": "0x07", "palette_set": "0x0F", "gfx_slots": {"7": "0xE2"}},
+            "0x87": {"main_palette": "0x07", "palette_set": "0x19", "gfx_slots": {"3": "0xEA", "4": "0xFD", "5": "0xFE", "7": "0xE2"}},
             "0x8C": {"main_palette": "0x06", "palette_set": "0x0E", "gfx_slots": {"3": "0xDF"}},
             "0x8D": {"main_palette": "0x06", "palette_set": "0x0E", "gfx_slots": {"3": "0xDF"}},
             "0x8E": {"main_palette": "0x06", "palette_set": "0x0E", "gfx_slots": {"3": "0xDF"}},
@@ -2041,6 +2702,7 @@ def build_all(*, from_png: bool = False, check_only: bool = False) -> dict[str, 
     return {
         "mode": "check" if check_only else "build",
         "sheets": {k: {"used_chars": v["used_chars"], "sha256": v["decoded_sha256"][:16]} for k, v in sheets_meta.items()},
+        "aeranima_stats": aera_stats,
         "in_place_fixes": sorted(fixes_df.keys()),
         "new_tile16_count": len(tile_entries),
         "footprints": list(all_footprints.keys()),

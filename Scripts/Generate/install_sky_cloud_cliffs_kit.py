@@ -63,7 +63,7 @@ BANK23_H_PC = 0x11FE00
 BANK23_L_PC = 0x11FF00
 PREVIEW_BANK62_SNES = 0x62A000  # PC 0x312000..0x317FFF (24 KiB free in Bank $62 for private previews!)
 SKY_MAPS = {0x84, 0x85, 0x86, 0x87, 0x8C, 0x8D, 0x8E, 0x8F, 0x94}
-FORBIDDEN_TILE16_IDS = set(range(0x0D28, 0x0D37)) | set(range(0x0EB1, 0x0EBD))
+FORBIDDEN_TILE16_IDS = set(range(0x0D28, 0x0D37)) | set(range(0x0EB1, 0x0ED8))
 
 
 def _hex(val: str | int) -> int:
@@ -122,18 +122,38 @@ def _compute_expected_palettes(rom: bytes, catalog: dict[str, Any]) -> list[tupl
     return writes
 
 
-def _compute_expected_pal_groups(catalog: dict[str, Any]) -> list[tuple[str, int, bytes]]:
+def _compute_expected_pal_groups(
+    catalog: dict[str, Any],
+    *,
+    beaten_87: bool = False,
+) -> list[tuple[str, int, bytes]]:
     writes: list[tuple[str, int, bytes]] = []
     for pset_s, spec in catalog["palette_sets"].items():
         pset = _hex(pset_s)
         if pset == 0x07:
             raise ValueError("Refusing to modify shared palette_set $07")
-        data = bytes([_hex(spec["aux1"]), _hex(spec["aux2"]), _hex(spec["anim"]), 0xFF])
+        if pset >= 0x1F:
+            raise ValueError(f"Refusing out-of-range palette_set 0x{pset:02X} (valid: 0x00..0x1E)")
+        aux1 = _hex(spec["aux1"])
+        aux2 = _hex(spec["aux2"])
+        anim = _hex(spec["anim"])
+        if beaten_87 and pset == 0x19:
+            ds = catalog.get("dual_state_palettes", {}).get("0x87", {}).get("beaten_royal_gold", {})
+            aux1 = _hex(ds.get("asm_override_aux1", "0x29"))
+            aux2 = _hex(ds.get("asm_override_aux2", "0x2A"))
+            anim = _hex(ds.get("anim", "0x0A"))
+        data = bytes([aux1, aux2, anim, 0xFF])
         writes.append((f"pal_group:0x{pset:02X}", PC_PAL_GROUP + pset * 4, data))
     return writes
 
 
-def _verify_tile16_safety(rom: bytes, new_ids: set[int], fix_ids: set[int]) -> None:
+def _verify_tile16_safety(
+    rom: bytes,
+    new_ids: set[int],
+    fix_ids: set[int],
+    reclaim_allowed_maps: dict[int, set[int]] | None = None,
+) -> None:
+    reclaim_allowed_maps = reclaim_allowed_maps or {}
     overlap = (new_ids | fix_ids) & FORBIDDEN_TILE16_IDS
     if overlap:
         raise ValueError(f"Refusing to write forbidden Tile16 IDs: {[hex(x) for x in sorted(overlap)]}")
@@ -147,10 +167,12 @@ def _verify_tile16_safety(rom: bytes, new_ids: set[int], fix_ids: set[int]) -> N
                 if t in new_ids or t in fix_ids:
                     used_by.setdefault(t, set()).add(m)
 
-    new_conflicts = sorted(t for t in new_ids if t in used_by)
+    new_conflicts = sorted(
+        t for t in new_ids if (used_by.get(t, set()) - reclaim_allowed_maps.get(t, set()))
+    )
     if new_conflicts:
         raise ValueError(
-            "Target new Tile16 IDs are already used on live maps: "
+            "Target new/reclaimed Tile16 IDs are used on foreign live maps: "
             + ", ".join(f"0x{t:03X}" for t in new_conflicts[:15])
         )
     for t in sorted(fix_ids):
@@ -171,10 +193,13 @@ def _verify_tile16_safety(rom: bytes, new_ids: set[int], fix_ids: set[int]) -> N
 
 
 def _inject_bank23_preview_sheets(out: bytearray, catalog: dict[str, Any]) -> list[str]:
-    """Private scratch preview ONLY: LZ2-pack World-2 $DF-$E2 + live Sky $EB-$F5
+    """Private scratch preview ONLY: LZ2-pack World-2 $DF-$E2/$EA/$FD/$FE + live Sky $EB-$F5
     into Bank $62 ($62:A000+) and repoint Bank $23 table so z3ed renders natively."""
     sky_dir = ROOT / "Data" / "graphics" / "sky_overworld"
-    sheet_ids = [0xDF, 0xE0, 0xE1, 0xE2, 0xEB, 0xEC, 0xED, 0xEE, 0xEF, 0xF0, 0xF1, 0xF2, 0xF5]
+    sheet_ids = [
+        0xDF, 0xE0, 0xE1, 0xE2, 0xEA, 0xFD, 0xFE,
+        0xEB, 0xEC, 0xED, 0xEE, 0xEF, 0xF0, 0xF1, 0xF2, 0xF5,
+    ]
     snes_cursor = PREVIEW_BANK62_SNES
     injected: list[str] = []
 
@@ -184,7 +209,6 @@ def _inject_bank23_preview_sheets(out: bytearray, catalog: dict[str, Any]) -> li
             raise FileNotFoundError(f"Missing Sky 3BPP sheet text file: {txt_path}")
         raw = sheet_codec.grid_to_sheet(sheet_codec.text_to_grid(txt_path.read_text(encoding="utf-8")))
         comp = lz2.compress(raw)
-        # Round-trip sanity verify (lz2.decompress returns (bytes, end_offset))
         dec = lz2.decompress(comp, 0, max_output=0x600)
         dec_bytes = dec[0] if isinstance(dec, tuple) else dec
         if bytes(dec_bytes) != raw:
@@ -207,6 +231,7 @@ def apply_or_check(
     *,
     check_only: bool = False,
     inject_bank23_preview: bool = False,
+    beaten_87: bool = False,
 ) -> tuple[bytes, list[str], dict[str, Any]]:
     if len(rom_bytes) < 0x200000 or len(rom_bytes) % 0x8000 != 0:
         raise ValueError(f"Expected unheadered LoROM >= 2 MiB; got {len(rom_bytes)} bytes")
@@ -247,7 +272,7 @@ def apply_or_check(
         patch(label, pc, data)
 
     # 2. Palette Group Table ($075504)
-    for label, pc, data in _compute_expected_pal_groups(catalog):
+    for label, pc, data in _compute_expected_pal_groups(catalog, beaten_87=beaten_87):
         patch(label, pc, data)
 
     # 3. Sky Map Headers (native + legacy mirrors; zero map layout edits)
@@ -270,7 +295,7 @@ def apply_or_check(
             if m < 160:
                 patch(f"legacy:gfx[0x{m:02X}][{slot}]", PC_LEGACY_GFX + m * 8 + slot, sb)
 
-    # 4. In-Place Broken Corner Fixes + 149 New Modular Tile16s
+    # 4. In-Place Broken Corner Fixes + Modular & Reclaimed-$87 Tile16s
     fix_patches: list[tuple[int, bytes]] = []
     fix_ids: set[int] = set()
     for tid_s, spec in catalog.get("in_place_corner_fixes", {}).items():
@@ -282,15 +307,18 @@ def apply_or_check(
 
     new_patches: list[tuple[int, str, bytes]] = []
     new_ids: set[int] = set()
+    reclaim_allowed: dict[int, set[int]] = {}
     for tile in catalog["tiles"]:
         tid = _hex(tile["id"])
         packed = struct.pack("<4H", *[_hex(w) for w in tile["global_words"]])
         new_patches.append((tid, tile["name"], packed))
+        if "reclaimed_from_map" in tile:
+            reclaim_allowed[tid] = {_hex(tile["reclaimed_from_map"])}
         if bytes(out[pc_dict400 + tid * 8 : pc_dict400 + tid * 8 + 8]) != packed:
             new_ids.add(tid)
 
     if not check_only and (new_ids or fix_ids):
-        _verify_tile16_safety(rom_bytes, new_ids, fix_ids)
+        _verify_tile16_safety(rom_bytes, new_ids, fix_ids, reclaim_allowed)
 
     for tid, packed in fix_patches:
         patch(f"corner_fix:0x{tid:03X}", pc_dict400 + tid * 8, packed)
@@ -350,7 +378,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--inject-bank23-preview",
         action="store_true",
-        help="Private scratch preview ONLY: LZ2-inject $DF-$E2 + $EB-$F5 into Bank $62 & Bank $23 for z3ed rendering",
+        help="Private scratch preview ONLY: LZ2-inject $DF-$E2/$EA/$FD/$FE + $EB-$F5 into Bank $62 & Bank $23 for z3ed rendering",
+    )
+    ap.add_argument(
+        "--beaten-87",
+        action="store_true",
+        help="Private scratch preview ONLY: point pset $19 to Beaten Royal Gold (Aux1=$29, Aux2=$2A) for z3ed Beaten $87 renders",
     )
     args = ap.parse_args(argv)
 
@@ -373,6 +406,7 @@ def main(argv: list[str] | None = None) -> int:
             catalog,
             check_only=args.check,
             inject_bank23_preview=(args.inject_bank23_preview and not args.check),
+            beaten_87=args.beaten_87,
         )
     except Exception as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
@@ -392,7 +426,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     _atomic_write(args.rom, after)
-    _, post_mismatches, _ = apply_or_check(args.rom.read_bytes(), catalog, check_only=True)
+    _, post_mismatches, _ = apply_or_check(
+        args.rom.read_bytes(), catalog, check_only=True, beaten_87=args.beaten_87
+    )
     if post_mismatches:
         print(f"ERROR: Post-write check failed ({len(post_mismatches)} mismatches)", file=sys.stderr)
         return 1

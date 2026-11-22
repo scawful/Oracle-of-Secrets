@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests for the Sky Cloud Cliffs, Wind Tribe Temple & Loomi Village 3BPP kit."""
+"""Unit tests for the Unified Sky Islands 3BPP Kit ($DF-$E2, $EA, $FD, $FE)."""
 
 from __future__ import annotations
 
@@ -70,7 +70,7 @@ class SkyCloudCliffsKitTests(unittest.TestCase):
         cls.catalog = json.loads(CATALOG_PATH.read_text())
 
     def test_generator_check_parity(self) -> None:
-        """build_sky_cloud_cliffs_kit.py --check verifies bit-exact PNG/.txt/.pal/JSON parity."""
+        """build_sky_cloud_cliffs_kit.py --check verifies bit-exact PNG/.txt/.pal/JSON parity across all 7 sheets."""
         res = subprocess.run(
             [sys.executable, str(BUILD_SCRIPT), "--check"],
             cwd=str(ROOT),
@@ -80,10 +80,10 @@ class SkyCloudCliffsKitTests(unittest.TestCase):
         self.assertEqual(res.returncode, 0, f"--check failed:\n{res.stdout}\n{res.stderr}")
 
     def test_editable_assets_exist_and_dimensions(self) -> None:
-        """All 4 OOSG World-2 sheets ($DF-$E2) have .txt, 128x40 indexed PNG, and .pal."""
+        """All 7 OOSG World-2 sheets ($DF-$E2, $EA, $FD, $FE) have .txt, 128x40 indexed PNG, and .pal."""
         from PIL import Image
 
-        for sh in ("gDF", "gE0", "gE1", "gE2"):
+        for sh in ("gDF", "gE0", "gE1", "gE2", "gEA", "gFD", "gFE"):
             self.assertTrue((ART_DIR / f"{sh}.txt").is_file(), f"Missing {sh}.txt")
             self.assertTrue((ART_DIR / f"{sh}.pal").is_file(), f"Missing {sh}.pal")
             png_path = ART_DIR / f"{sh}_editable.png"
@@ -115,30 +115,55 @@ class SkyCloudCliffsKitTests(unittest.TestCase):
                 f"$E2 local 0x{keep:02X} must preserve gF1.txt void/snow tile",
             )
 
-    def test_df_preserves_ged_wind_tribe_ramp_b_locals(self) -> None:
-        """Sheet $DF must preserve all 9 live gED.txt Wind Tribe Ramp B locals."""
+    def test_df_ea_fe_preserve_retained_live_locals(self) -> None:
+        """$DF keeps 9 gED WT Ramp B locals; $EA keeps 10 gED $87 locals; $FE keeps 7 gEF $87 locals."""
         ged = parse_sheet_txt(ART_DIR / "gED.txt")
+        gef = parse_sheet_txt(ART_DIR / "gEF.txt")
         gdf = parse_sheet_txt(ART_DIR / "gDF.txt")
-        self.assertEqual(len(ged), 64)
-        self.assertEqual(len(gdf), 64)
+        gea = parse_sheet_txt(ART_DIR / "gEA.txt")
+        gfe = parse_sheet_txt(ART_DIR / "gFE.txt")
         for keep in (0x08, 0x0D, 0x1A, 0x22, 0x25, 0x27, 0x29, 0x30, 0x3C):
-            self.assertEqual(
-                gdf[keep],
-                ged[keep],
-                f"$DF local 0x{keep:02X} diverged from preserved gED.txt Ramp B tile",
-            )
+            self.assertEqual(gdf[keep], ged[keep], f"$DF local 0x{keep:02X} diverged from gED.txt")
+        for keep in (12, 29, 31, 36, 42, 44, 47, 50, 51, 61):
+            self.assertEqual(gea[keep], ged[keep], f"$EA local 0x{keep:02X} diverged from gED.txt")
+        for keep in (18, 20, 23, 24, 25, 26, 62):
+            self.assertEqual(gfe[keep], gef[keep], f"$FE local 0x{keep:02X} diverged from gEF.txt")
+
+    def test_aeranima_bit_exact_stats_and_dual_state_palettes(self) -> None:
+        """Verify Aeranima Tower bit-exact stats, pset $19 (0/192), and Bank $45 $27-$2A slots."""
+        st = self.catalog["aeranima_stats"]
+        self.assertEqual(st["verified_fg_pixels"], 36388)
+        self.assertEqual(st["unique_tower_tile16s"], 151)
+        self.assertGreaterEqual(st["free_hi_headroom"], 7)
+
+        # Verify $87 binds pset $19 and $EA/$FD/$FE/$E2; $0F stays untouched for $94
+        self.assertEqual(self.catalog["map_bindings"]["0x87"]["palette_set"], "0x19")
+        self.assertEqual(
+            self.catalog["map_bindings"]["0x87"]["gfx_slots"],
+            {"3": "0xEA", "4": "0xFD", "5": "0xFE", "7": "0xE2"},
+        )
+        self.assertEqual(self.catalog["palette_sets"]["0x0F"]["maps"], ["0x94"])
+        self.assertEqual(self.catalog["palette_sets"]["0x19"]["aux1"], "0x27")
+        self.assertEqual(self.catalog["palette_sets"]["0x19"]["aux2"], "0x28")
+        # Verify Main $07 Row 4 LO idx 7 exact PC (0x22F46E, word 20)
+        self.assertEqual(self.catalog["palettes"]["main_07_r4lo_idx7_fix"]["pc"], "0x22F46E")
 
     def test_tile16_safety_no_pins_no_hud_palettes(self) -> None:
-        """All 149 new Tile16s avoid tile16_pins, $D28-$D36, $EB1-$EBC, and HUD Rows 0/1."""
+        """All 309 Tile16s (149 global + 160 $87-reclaimed) avoid pins, $D28-$D36, $EB1-$ED7, and HUD Rows 0/1."""
         pins_doc = json.loads(PINS_PATH.read_text())
         pinned = {int(k, 16) for k in pins_doc.get("tile16", {}).keys()}
-        forbidden = pinned | set(range(0xD28, 0xD37)) | set(range(0xEB1, 0xEBD))
+        forbidden = pinned | set(range(0xD28, 0xD37)) | set(range(0xEB1, 0xED8))
 
         fixes = self.catalog["in_place_corner_fixes"]
         self.assertEqual(set(fixes.keys()), {"0x16E", "0x7FF", "0x8CE", "0x8DC", "0x8F4"})
 
         tiles = self.catalog["tiles"]
-        self.assertEqual(len(tiles), 149)
+        self.assertEqual(len(tiles), 309)
+        global_count = sum(1 for t in tiles if "reclaimed_from_map" not in t)
+        reclaimed_count = sum(1 for t in tiles if t.get("reclaimed_from_map") == "0x87")
+        self.assertEqual(global_count, 149)
+        self.assertEqual(reclaimed_count, 160)
+
         seen_ids: set[int] = set()
         for entry in tiles:
             tid = int(entry["id"], 0)
@@ -158,14 +183,23 @@ class SkyCloudCliffsKitTests(unittest.TestCase):
                 self.assertGreaterEqual(pal, 2, f"In-place fix {k} uses HUD pal {pal}!")
 
         by_name = {t["name"]: int(t["id"], 0) for t in tiles}
-        self.assertEqual(len(self.catalog["footprints"]), 10)
+        for req in ("TR87_BLUE_STAIR_L", "TR87_NE_STEP_OUT", "TR87_SW_STEP_IN", "TR87_SE_STEP_IN", "SKY8C_SLIM_BOLLARD"):
+            self.assertIn(req, by_name, f"Missing required unification tile {req}")
+
+        self.assertEqual(len(self.catalog["footprints"]), 13)
+        self.assertIn("AERANIMA_TOWER_12x18", self.catalog["footprints"])
+        self.assertIn("SKY8C_WARP_HOLE_2x2", self.catalog["footprints"])
+        self.assertIn("SKY8C_WARP_HOLE_3x3", self.catalog["footprints"])
         for fp_name, fp in self.catalog["footprints"].items():
             self.assertEqual(len(fp["names"]), fp["height"], f"{fp_name} height mismatch")
             for row_n, row_id in zip(fp["names"], fp["tile16_ids"]):
                 self.assertEqual(len(row_n), fp["width"], f"{fp_name} width mismatch")
                 for nm, tid_s in zip(row_n, row_id):
-                    self.assertIn(nm, by_name, f"Footprint {fp_name} references unknown tile {nm}")
-                    self.assertEqual(by_name[nm], int(tid_s, 0))
+                    if nm.startswith("NATIVE_0x"):
+                        self.assertEqual(int(nm[len("NATIVE_"):], 0), int(tid_s, 0))
+                    else:
+                        self.assertIn(nm, by_name, f"Footprint {fp_name} references unknown tile {nm}")
+                        self.assertEqual(by_name[nm], int(tid_s, 0))
 
     def test_sky_tile_types_collision_alignment(self) -> None:
         """Verify key kit tiles resolve to exact native SkyTileTypes collision classes (0 ASM edits)."""
@@ -179,7 +213,7 @@ class SkyCloudCliffsKitTests(unittest.TestCase):
         for nm in ("LOOMI_STEP_PATH", "WT_PLAZA_PAVE", "MC_BRIDGE_V_M", "MC_CLD_BELLY_M_A"):
             self.assertEqual(quad_types(nm), [0x00, 0x00, 0x00, 0x00], f"{nm} must be 100% walkable $00")
 
-        for nm in ("MC_CLF_CLD_S_A", "MC_CLF_CLD_SW", "SPIRE_CLF_CLD_S_A", "LOOMI_CLOVER_TL", "LOOMI_FENCE_H", "LOOMI_SIGNPOST", "WT_BASIN_N"):
+        for nm in ("MC_CLF_CLD_S_A", "MC_CLF_CLD_SW", "SPIRE_CLF_CLD_S_A", "LOOMI_CLOVER_TL", "LOOMI_FENCE_H", "LOOMI_SIGNPOST", "WT_BASIN_N", "SKY8C_SLIM_BOLLARD"):
             qts = quad_types(nm)
             self.assertTrue(all(t in (0x01, 0x02) for t in qts), f"{nm} must be solid, got {qts}")
 
@@ -187,6 +221,17 @@ class SkyCloudCliffsKitTests(unittest.TestCase):
             all(t == 0x22 for t in quad_types("WT_BASIN_STEP_M")),
             f"WT_BASIN_STEP_M must use $22 stairs, got {quad_types('WT_BASIN_STEP_M')}",
         )
+
+        # Verify Aeranima Grand Stairs center column (Tx=5..6, Ty=10..17 -> inner x8=11..12) is 100% walkable $00!
+        aera_fp = self.catalog["footprints"]["AERANIMA_TOWER_12x18"]["names"]
+        for ty16 in range(10, 18):
+            # Tx=5 right half (TR=1, BR=3) and Tx=6 left half (TL=0, BL=2) are the walkable grand stair center!
+            left_t = by_name[aera_fp[ty16][5]]
+            right_t = by_name[aera_fp[ty16][6]]
+            self.assertEqual(sky_tbl[left_t[1] & 0x3FF], 0x00, f"Aeranima stair row {ty16} left TR must be walkable")
+            self.assertEqual(sky_tbl[left_t[3] & 0x3FF], 0x00, f"Aeranima stair row {ty16} left BR must be walkable")
+            self.assertEqual(sky_tbl[right_t[0] & 0x3FF], 0x00, f"Aeranima stair row {ty16} right TL must be walkable")
+            self.assertEqual(sky_tbl[right_t[2] & 0x3FF], 0x00, f"Aeranima stair row {ty16} right BL must be walkable")
 
     def test_installer_refuses_protected_targets(self) -> None:
         """install_sky_cloud_cliffs_kit.py must refuse Roms/, .yazeproj/, DevBuilds/, and base_rom.sfc with rc=3."""
@@ -204,47 +249,47 @@ class SkyCloudCliffsKitTests(unittest.TestCase):
             )
             self.assertEqual(res.returncode, 3, f"Expected rc=3 refusal for {bad}, got {res.returncode}")
 
-    def test_installer_apply_check_and_idempotency_on_temp_rom(self) -> None:
-        """When scratch base_rom.sfc exists, verify clean install, --check, Bank $47=0, and idempotency."""
+    def test_installer_apply_check_unbeaten_and_beaten_idempotency(self) -> None:
+        """When scratch base_rom.sfc exists, verify Unbeaten & --beaten-87 apply, --check, idempotency, and Bank $47=0."""
         if not SCRATCH_BASE_ROM.is_file():
             self.skipTest("Scratch base_rom.sfc not present in this environment")
         base_sha_before = hashlib.sha256(SCRATCH_BASE_ROM.read_bytes()).hexdigest()
         with tempfile.TemporaryDirectory() as td:
-            tmp_rom = Path(td) / "test_sky_kit.sfc"
-            shutil.copy2(SCRATCH_BASE_ROM, tmp_rom)
-            r1 = subprocess.run(
-                [sys.executable, str(INSTALL_SCRIPT), "--rom", str(tmp_rom)],
-                cwd=str(ROOT),
-                capture_output=True,
-                text=True,
-            )
-            self.assertEqual(r1.returncode, 0, f"Install failed:\n{r1.stdout}\n{r1.stderr}")
-            sha1 = hashlib.sha256(tmp_rom.read_bytes()).hexdigest()
+            for extra_args in ([], ["--beaten-87"]):
+                tmp_rom = Path(td) / f"test_sky_kit_{'beaten' if extra_args else 'unbeaten'}.sfc"
+                shutil.copy2(SCRATCH_BASE_ROM, tmp_rom)
+                r1 = subprocess.run(
+                    [sys.executable, str(INSTALL_SCRIPT), "--rom", str(tmp_rom), *extra_args],
+                    cwd=str(ROOT),
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(r1.returncode, 0, f"Install failed:\n{r1.stdout}\n{r1.stderr}")
+                sha1 = hashlib.sha256(tmp_rom.read_bytes()).hexdigest()
 
-            rc = subprocess.run(
-                [sys.executable, str(INSTALL_SCRIPT), "--rom", str(tmp_rom), "--check"],
-                cwd=str(ROOT),
-                capture_output=True,
-                text=True,
-            )
-            self.assertEqual(rc.returncode, 0, f"--check failed:\n{rc.stdout}\n{rc.stderr}")
+                rc = subprocess.run(
+                    [sys.executable, str(INSTALL_SCRIPT), "--rom", str(tmp_rom), "--check", *extra_args],
+                    cwd=str(ROOT),
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(rc.returncode, 0, f"--check failed:\n{rc.stdout}\n{rc.stderr}")
 
-            r2 = subprocess.run(
-                [sys.executable, str(INSTALL_SCRIPT), "--rom", str(tmp_rom)],
-                cwd=str(ROOT),
-                capture_output=True,
-                text=True,
-            )
-            self.assertEqual(r2.returncode, 0, f"Second apply failed:\n{r2.stdout}\n{r2.stderr}")
-            sha2 = hashlib.sha256(tmp_rom.read_bytes()).hexdigest()
-            self.assertEqual(sha1, sha2, "Installer must be strictly idempotent")
+                r2 = subprocess.run(
+                    [sys.executable, str(INSTALL_SCRIPT), "--rom", str(tmp_rom), *extra_args],
+                    cwd=str(ROOT),
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(r2.returncode, 0, f"Second apply failed:\n{r2.stdout}\n{r2.stderr}")
+                self.assertEqual(sha1, hashlib.sha256(tmp_rom.read_bytes()).hexdigest(), "Installer must be idempotent")
 
-            rom_bytes = tmp_rom.read_bytes()
-            self.assertEqual(
-                rom_bytes[0x238000:0x240000],
-                b"\x00" * 0x8000,
-                "Bank $47 must remain strictly 0 B written!",
-            )
+                rom_bytes = tmp_rom.read_bytes()
+                self.assertEqual(
+                    rom_bytes[0x238000:0x240000],
+                    b"\x00" * 0x8000,
+                    "Bank $47 must remain strictly 0 B written!",
+                )
         self.assertEqual(
             hashlib.sha256(SCRATCH_BASE_ROM.read_bytes()).hexdigest(),
             base_sha_before,
