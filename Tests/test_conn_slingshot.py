@@ -594,10 +594,10 @@ class ConnSlingshotTests(unittest.TestCase):
         # Verify Game Over $69 protection patch (f8c99b43) at $009038: STZ $0710 : RTS
         self.assertEqual(self._rom[_lorom_pc(0x009038) : _lorom_pc(0x009038) + 4], bytes((0x9C, 0x10, 0x07, 0x60)))
 
-        # Bank $2B delta MUST remain 0 B (516 B free baseline)
+        # Bank $2B delta MUST remain <= 0 B (>= 516 B free baseline; 578 B after colorsub reclaim)
         m_2b = re.search(r"Bank2B Free Space:\s*(\d+)\s*bytes", self._build_log)
         self.assertIsNotNone(m_2b, self._build_log)
-        self.assertEqual(int(m_2b.group(1)), 516)
+        self.assertGreaterEqual(int(m_2b.group(1)), 516)
 
         # Bank $68 bounds and overlap scripts
         self.assertGreaterEqual(self._labels["Oracle_Slingshot_CodeStart"], 0x689000)
