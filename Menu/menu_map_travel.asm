@@ -10,7 +10,7 @@
 ; A on an owned Spoil (cells 1..6) opens the Spoils Detail/Use Popup
 ; (!MENU_STATE_SPOIL_POPUP), where A consumes via MagicBag_ConsumeItem. DBR = $2D.
 
-!MapCellPos = menu_offset(11,11)        ; DrawMenuItem offset; absolute (15,15)
+!MapCellPos = menu_offset(9,13)         ; DrawMenuItem offset; absolute (13,17)
 
 ; ---------------------------------------------------------
 ; Replaces Menu_Page3_Turn under the flag. A = $01 right, else left.
@@ -18,7 +18,7 @@
 MenuMapTravel_Turn:
 {
   SEP #$30
-  JSL MenuFlow_RecordTurn               ; keeps A/X/Y
+  JSL MenuFlow_RecordTurnV2_Long        ; keeps A/X/Y (Bank $2E, 0 B Bank $2B delta)
   CMP.b #$01 : BEQ .right
   REP #$20
   LDA.w #$FFF8 : STA.w MenuScrollHDirection
@@ -59,7 +59,7 @@ MenuMapTravel_Turn:
 ; First frame of the turn onto this page (Menu_Page3_ScrollTo). Out: M/X=8.
 MenuMapTravel_Init:
 {
-  JSL MenuFlow_MapInit                  ; cross, remembered cell, or Map
+  JSL MenuMapV2_Init_Long               ; cross, remembered cell (0..11), or Map
   RTS
 }
 
@@ -93,6 +93,7 @@ MenuMapTravel_Screen:
   JSR MenuMapTravel_Select
   SEP #$30
   LDA.w $0200 : CMP.b #!MENU_STATE_SPOIL_POPUP : BEQ .upload_only
+  CMP.b #!MENU_STATE_JOURNAL : BEQ .upload_only
   CMP.b #!MENU_STATE_STATS_SCREEN : BNE .done
 .moved
   INC.w $0207                           ; cursor blink
@@ -110,7 +111,7 @@ MenuMapTravel_Screen:
 ; C set on return requests a page turn (A = $01 right, $FF left).
 MenuMapTravel_Move:
 {
-  JSL MenuFlow_MapMove : BCC .done
+  JSL MenuMapV2_Move_Long : BCC .done
   JMP Menu_Page3_Turn
 .done
   RTS
@@ -120,10 +121,12 @@ MenuMapTravel_Move:
 ; A or Y on Map ($020B = 0) closes the menu and leaves the map request for
 ; Menu_Exit. A ($F6 bit 7; Y never opens/consumes) on an owned Spoil
 ; ($020B = 1..6) opens the Spoils Detail/Use Popup (!MENU_STATE_SPOIL_POPUP).
+; A on Journal ($020B = 11) opens the full-screen Journal Submenu; A on
+; Trading Quest ($020B = 10, when active) opens Journal directly on TRADE tab.
 ; Hovering Dungeon icons ($020B = 7..9) is informational (footer label).
 MenuMapTravel_Select:
 {
-  LDA.w $020B : BNE .supply
+  LDA.w $020B : BNE .not_map
   BIT.b $F6 : BMI .pressed
   LDA.b $F4 : BIT.b #$40 : BEQ .done
 .pressed
@@ -131,7 +134,9 @@ MenuMapTravel_Select:
   LDA.b #$01 : STA.l MenuMapTravel_Pending
   LDA.b #!MENU_STATE_INIT_SCROLL_DOWN : STA.w $0200
   RTS
-.supply
+.not_map
+  CMP.b #$0B : BEQ .journal
+  CMP.b #$0A : BEQ .trade
   CMP.b #$07 : BCS .done
   BIT.b $F6 : BPL .done
   DEC : TAX
@@ -141,6 +146,17 @@ MenuMapTravel_Select:
   LDA.b #!MENU_STATE_SPOIL_POPUP : STA.w $0200
   JSL MenuSpoil_DrawPopup_Long
 .done
+  RTS
+.journal
+  BIT.b $F6 : BPL .done
+  JSL Journal_OpenDefault_Long
+  RTS
+.trade
+  BIT.b $F6 : BPL .done
+if !DISABLE_ITEMS == 0
+  JSL TradingQuest_IsActive_Long : BCC .error
+endif
+  JSL Journal_OpenTrade_Long
   RTS
 .error
   LDA.b #$3C : STA.w $012E
@@ -280,7 +296,7 @@ MenuMapTravel_Draw:
   JSR Menu_DrawBigKey                   ; big key, treasure
   REP #$30
   JSR Menu_DrawBigChestKey
-  JSL MenuFlow_MapDraw                  ; mini-map, divider, MAP + 6 spoils, cursor, footer
+  JSL MenuMapV2_Draw_Long               ; mini-map, divider, MAP, JOURNAL, 6 spoils, cursor, footer
 if !DISABLE_ITEMS == 0
   JSL TradingQuest_DrawMenuSlot_Long
 endif

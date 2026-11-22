@@ -199,6 +199,9 @@ HUD_NMIUpload:
   ; VBlank stays clear during BG3 text streaming (prevents sign transfer flicker).
   LDA.b $10 : CMP.b #$0E : BNE .not_overlay
     LDA.b #$00 : STA.l HudChrCache
+if defined("TRADING_QUEST_CHR_CACHE_DEFINED")
+    STA.l HudTradeChrCache
+endif
 if defined("ENABLE_HORSE_FORM")
 if !ENABLE_HORSE_FORM == 1
     LDA.l Horse_HudState : BPL .overlay_ret
@@ -220,6 +223,9 @@ endif
   LDA.b $11 : BEQ .chr_ctx_ok
   .invalidate_chr
     LDA.b #$00 : STA.l HudChrCache
+if defined("TRADING_QUEST_CHR_CACHE_DEFINED")
+    STA.l HudTradeChrCache
+endif
     LDA.b $10 : STA.l HudChrContext
   .chr_ctx_ok
 
@@ -227,6 +233,9 @@ endif
   LDX.w #HudCornerBuffer&$FFFF
   LDA.l $7EC73A : CMP.b #$7F : BNE .shown
     LDA.b #$00 : STA.l HudChrCache              ; hidden HUD: force CHR re-upload on unhide
+if defined("TRADING_QUEST_CHR_CACHE_DEFINED")
+    STA.l HudTradeChrCache
+endif
     LDX.w #$C700                                ; hidden HUD: blank cells
   .shown
   STX.w $4302
@@ -266,6 +275,13 @@ if defined("NMI_ARBITER_DEFINED")
       REP #$20 : LDA.w #32 : JSL NmiArbiter_ForceSpend|$800000 : SEP #$20
 endif
     .icon_chr_ok
+if defined("TRADING_QUEST_CHR_CACHE_DEFINED")
+if defined("DISABLE_ITEMS")
+if !DISABLE_ITEMS == 0
+    JSL TradingQuest_NmiHudChr_Long
+endif
+endif
+endif
 if defined("ENABLE_HORSE_FORM")
 if !ENABLE_HORSE_FORM == 1
     LDA.l Horse_HudState : BNE +
