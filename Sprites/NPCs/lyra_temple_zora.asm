@@ -35,8 +35,17 @@ LyraTempleZora_Draw:
 ; the vanilla Sprite_DrawShadow that Sprite_Zora_Long draws after us.
 LyraTempleZora_DrawRiver:
 {
-  JSL Sprite_PrepOamCoord
-  LDA.b #$08 : JSL OAM_AllocateFromRegionA
+  JSL Sprite_PrepOamCoord : BCC .on_screen
+    SEC
+    RTS
+  .on_screen
+  LDA.b #$0C : JSL OAM_AllocateFromRegionA
+  LDA.b $05 : PHA
+  JSR .draw_entries
+  PLA : STA.b $05
+  CLC
+  RTS
+  .draw_entries
   PHX
   LDA.b #$02 : STA $0D
   REP #$20

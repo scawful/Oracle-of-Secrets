@@ -133,18 +133,19 @@ LinkItem_BallChain_GfxTransfer:
     LDA $2F : CMP #$04 : BEQ .transfer_gfx_sideways
               CMP #$06 : BEQ .transfer_gfx_sideways
       REP #$30
-      LDA #$0040 : LDX #GFX_D600 : LDY #$9AC0
-      MVN $2B, $7E
-      LDA #$0040 : LDX #GFX_D640 : LDY #$9B40
-      MVN $2B, $7E
+      ; Asar/z3asm encode `MVN dst, src`; copy 64 B from Bank $2B ROM to Bank $7E WRAM.
+      LDA #$003F : LDX #GFX_D600 : LDY #$9AC0
+      MVN $7E, $2B
+      LDA #$003F : LDX #GFX_D640 : LDY #$9B40
+      MVN $7E, $2B
       PLB :        LDA #GFX_D6A0 : BRA .queue_nmi
 
   .transfer_gfx_sideways ; $22D553
     REP #$30
-    LDA #$0040 : LDX #GFX_D600 : LDY #$9B00
-    MVN $2B, $7E
-    LDA #$0040 : LDX #GFX_D640 : LDY #$9B80
-    MVN $2B, $7E
+    LDA #$003F : LDX #GFX_D600 : LDY #$9B00
+    MVN $7E, $2B
+    LDA #$003F : LDX #GFX_D640 : LDY #$9B80
+    MVN $7E, $2B
     PLB :        LDA #GFX_D6C0
 
   .queue_nmi

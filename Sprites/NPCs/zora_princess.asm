@@ -32,7 +32,7 @@
 ; Grants Link the Zora Mask when Song of Healing is played
 
 !SPRID              = Sprite_ZoraPrincess
-!NbrTiles           = 9 ; Number of tiles used in a frame
+!NbrTiles           = 11 ; Number of tiles used in a frame (12-tile max in .nbr_of_tiles)
 !Harmless           = 01  ; 00 = Sprite is Harmful,  01 = Sprite is Harmless
 !HVelocity          = 00  ; Is your sprite going super fast? put 01 if it is
 !Health             = 00  ; Number of Health the sprite have
@@ -164,7 +164,9 @@ endif
 
 Sprite_ZoraPrincess_Draw:
 {
-  JSL Sprite_PrepOamCoord
+  JSL Sprite_PrepOamCoord : BCC .on_screen
+    RTS
+  .on_screen
   JSL Sprite_OAM_AllocateDeferToPlayer
 
   LDA $0DC0, X : CLC : ADC $0D90, X : TAY;Animation Frame

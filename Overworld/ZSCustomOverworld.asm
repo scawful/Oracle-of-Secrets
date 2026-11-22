@@ -6762,6 +6762,11 @@ Sprite_LoadGfxProperties_Interupt:
       STA.l Oracle_DekuBaba_VramState
       STA.l Oracle_DekuLeaf_VramState
       STA.l Oracle_PigMoblin_VramState
+      STA.l Oracle_Korok_VramState
+      STA.l $7E0AA5
+      if defined("MIDFRAME_NMI_WRAM_DEFINED")
+        STA.l Oracle_Wolfos_VramState
+      endif
       if defined("GORON_CAST_WRAM_DEFINED")
         STA.l Oracle_GoronCast_VramState
       endif

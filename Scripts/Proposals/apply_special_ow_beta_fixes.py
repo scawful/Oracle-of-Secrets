@@ -47,8 +47,8 @@ DIRECT_BYTE_EDITS: list[tuple[str, int, bytes, bytes, str]] = [
      "Fortress $4B Exit 0x0B door_type_1: 0x0000 -> 0x02D4"),
     ("edge004-exit-4b-py", 0x0160E7, bytes([0xE8, 0x01]), bytes([0xD8, 0x01]),
      "$80 Exit 0x4B py: 0x01E8 (row 31 border) -> 0x01D8 (row 30 walkable 0xBE9)"),
-    ("edge004-exit-4d-py", 0x0160EB, bytes([0xE8, 0x03]), bytes([0xD8, 0x03]),
-     "$81/$89 Exit 0x4D py: 0x03E8 (row 63 border) -> 0x03D8 (row 62 shallow 0x2BC)"),
+    # Exit $4D / #77 (PC 0x0160EB): 0x03E8 is canonical (matches SpecialOverworld_KorokArrivalGuard
+    # and apply_graveyard_k1_kalyxo_20261121.py; edge004-exit-4d-py retired to avoid S3-05 oscillation).
     ("s2-power-room86-stairs", 0x1109DE, bytes([0x74, 0x74, 0x74, 0x74]), bytes([0x84, 0x84, 0x84, 0x84]),
      "S2 Power Room $086 header stair1..4: $74 (wall/lava softlock) -> $84"),
     ("ow0a-ent60-exit-main", 0x079DC0, bytes([0xAA, 0x0A]), bytes([0x2A, 0x0A]),

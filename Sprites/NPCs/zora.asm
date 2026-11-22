@@ -97,13 +97,18 @@ endif
   .sea_zora
 if !ENABLE_D4_ZORA_REDESIGN == 1
     JSL LyraTempleZora_IsActor : BCC .sea_draw
-    JSL LyraTempleZora_Draw
-    BRA .sea_shadow
+    JSL LyraTempleZora_Draw : BCS .skip_sea_shadow
+      LDA.w SprNbrOAM, X : PHA
+      AND.b #$E0 : ORA.b #$02 : STA.w SprNbrOAM, X
+      JSL Sprite_DrawShadow
+      PLA : STA.w SprNbrOAM, X
+      BRA .skip_sea_shadow
     .sea_draw
 endif
-    JSR Sprite_Zora_Draw
+    JSR Sprite_Zora_Draw : BCS .skip_sea_shadow
     .sea_shadow
     JSL Sprite_DrawShadow
+    .skip_sea_shadow
     STZ.w SprMiscG, X
     JMP +
   .special_zora
@@ -173,18 +178,22 @@ Sprite_Zora_Main:
 
   Zora_Left:
   {
-    %PlayAnimation(1,1,10)
+    %PlayAnimation(2,2,10)
     RTS
   }
 }
 
 Zora_TrackHeadToPlayer:
 {
-  JSL Sprite_IsToRightOfPlayer : TAY : BEQ .right
-    LDA.b #$00 : STA.w SprAction, X
+  JSL Sprite_IsBelowPlayer : TYA : BEQ .forward
+    JSL Sprite_IsToRightOfPlayer : TYA : BNE .left
+      LDA.b #$01 : STA.w SprAction, X
+      RTS
+    .left
+    LDA.b #$02 : STA.w SprAction, X
     RTS
-  .right
-  LDA.b #$01 : STA.w SprAction, X
+  .forward
+  LDA.b #$00 : STA.w SprAction, X
   RTS
 }
 
@@ -231,7 +240,10 @@ Zora_HandleDialogue:
 
 Sprite_Zora_Draw:
 {
-  JSL Sprite_PrepOamCoord
+  JSL Sprite_PrepOamCoord : BCC .on_screen
+    SEC
+    RTS
+  .on_screen
   JSL Sprite_OAM_AllocateDeferToPlayer
 
   LDA.w SprFrame, X : TAY ;Animation Frame
@@ -278,6 +290,7 @@ Sprite_Zora_Draw:
 
   PLX
 
+  CLC
   RTS
   .start_index
   db $00, $02, $04

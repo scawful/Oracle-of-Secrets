@@ -40,8 +40,9 @@ Sprite_Octorok_Long:
   ; the body (without calling Sprite_OAM_AllocateDeferToPlayer) until $09 so
   ; the enemy flashes into the explosion with zero empty-frame vanish gap.
   LDA.w SprState, X : CMP.b #$06 : BNE .draw
-    LDA.w SprTimerA, X : CMP.b #$0A : BCC .after_draw
+    LDA.w SprTimerA, X : CMP.b #$0A : BCC .skip_draw
   .draw
+  LDA.w SprNbrOAM, X : PHA
   JSR Sprite_Octorok_Draw : BCS .after_draw
     LDA.w SprSubtype, X : BEQ .draw_land_shadow
       REP #$20
@@ -53,6 +54,8 @@ Sprite_Octorok_Long:
     .draw_land_shadow
     JSL Sprite_DrawShadow
   .after_draw
+  PLA : STA.w SprNbrOAM, X
+  .skip_draw
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
     LDA.w SprSubtype, X : BEQ +
       JSR Sprite_WaterOctorok_Main
@@ -447,20 +450,19 @@ Sprite_Octorok_Draw:
     RTS
   .on_screen
   LDA.w SprState, X : CMP.b #$06 : BEQ .alloc_done
-    ; Sprite_TimersAndOAM sized SprNbrOAM for the death poof (7 slots). A live
-    ; octorok only writes 1 body tile, or 3 with the water ripple. Allocate
-    ; that many, then put the poof count back before Sprite_DrawShadow.
-    LDA.w SprNbrOAM, X : PHA
+    ; Sprite_TimersAndOAM sized SprNbrOAM for the death poof (7 slots). Allocate
+    ; 2 slots for land (body + shadow) or 3 for water (body + 2 ripple slots),
+    ; keeping SprNbrOAM clamped across Sprite_DrawShadow until .after_draw.
+    LDA.w SprNbrOAM, X
     AND.b #$E0
-    LDY.w SprSubtype, X : BEQ .one_tile
+    LDY.w SprSubtype, X : BEQ .two_tiles
       ORA.b #$02
       BRA .store_tiles
-    .one_tile
-      ORA.b #$00
+    .two_tiles
+      ORA.b #$01
     .store_tiles
     STA.w SprNbrOAM, X
     JSL Sprite_OAM_AllocateDeferToPlayer
-    PLA : STA.w SprNbrOAM, X
   .alloc_done
 
   LDA.w SprFrame, X : CMP.b #$09 : BCC .frame_ok
@@ -468,10 +470,10 @@ Sprite_Octorok_Draw:
   .frame_ok
   TAY ; Animation Frame
 
-  LDA.w WORLDFLAG : BNE .abyss
+  LDA.w WORLDFLAG : BNE .abyss_pal
     JSR Sprite_Octorok_DrawKalyxo
     RTS
-  .abyss
+  .abyss_pal
     JSR Sprite_Octorok_DrawAbyss
     RTS
 }

@@ -396,6 +396,13 @@ NightPoe_NmiUpload:
   endif
 
 .mod_ok
+if defined("NMI_ARBITER_DEFINED")
+  REP #$20
+  LDA.w #256
+  JSL NmiArbiter_TrySpend|$800000
+  SEP #$20
+  BCS .fast_exit
+endif
   PHX : PHY
   LDA.b #NightPoe_GfxStart>>16 : STA.w $4304
 
@@ -418,7 +425,11 @@ endif
   LDA.w $0ADC : STA.w $4302
   SEP #$20
   PLY : PLX : PLA : PLP
+if defined("NMI_ARBITER_DEFINED") && defined("LYRA_SEA_NMI_UPLOAD")
+  JML LyraSea_NmiUpload
+else
   RTL
+endif
 
   ; Transfer 64 bytes from Y -> VRAM word X on DMA0 ($1801, VMAIN=$80).
 .dma_row

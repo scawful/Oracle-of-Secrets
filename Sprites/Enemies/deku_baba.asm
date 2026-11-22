@@ -942,6 +942,13 @@ DekuBaba_NmiUpload:
   endif
 
 .mod_ok
+if defined("NMI_ARBITER_DEFINED")
+  REP #$20
+  LDA.w #256
+  JSL NmiArbiter_TrySpend|$800000
+  SEP #$20
+  BCS .fast_exit
+endif
   PHX : PHY
   LDA.b #DekuBaba_GfxStart>>16 : STA.w $4304
 
@@ -993,7 +1000,11 @@ endif
   LDA.w $0ADC : STA.w $4302
   SEP #$20
   PLY : PLX : PLA : PLP
+if defined("NMI_ARBITER_DEFINED")
+  JML NmiArbiter_RunSlot1
+else
   RTL
+endif
 
 .dma_row
   STX.w $2116

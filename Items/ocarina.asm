@@ -298,9 +298,10 @@ LinkItem_NewFlute:
     BRA .return
   .travel_bird_already_released
 
-  ; No visited destination yet: error sound, no bird.
+  ; No visited destination yet: error sound, no bird, restore ducked BGM immediately.
   LDA.l TravelSpotsVisited : BNE .has_destination
     LDA.b #$3C : STA.w $012E
+    JSR Ocarina_RestoreBgmDuck_Near
     RTS
   .has_destination
 
@@ -389,6 +390,34 @@ org $0986A7 ; @hook module=Items name=ItemReceipt_SecretScroll kind=jml target=I
   JML ItemReceipt_SecretScroll
 assert pc() == $0986AB
 pullpc
+
+; Clear Ocarina hold timer ($03F0), Y-action latch ($3A bit 6), and restore BGM
+; volume ($F3) when an error beep fires or Moosh detransforms away from flute.
+Ocarina_RestoreBgmDuck_Near:
+{
+  JSL Ocarina_RestoreBgmDuck_Long
+  RTS
+}
+; Entered via JML from OcarinaEffect_Epona (A = SFX2 ID, M=8) so Bank $2B keeps 0 B delta.
+Ocarina_Sfx2AndRestoreDuck:
+{
+  STA.l $7E012E
+  ; fall through into Ocarina_RestoreBgmDuck_Long
+}
+Ocarina_RestoreBgmDuck_Long:
+{
+  PHP : SEP #$20
+  LDA.b #$00 : STA.l $7E03F0
+  LDA.b #$40 : TRB.b $3A
+  LDA.l $7E012C
+  BEQ .restore
+  CMP.b #$F2 : BNE .keep
+.restore
+    LDA.b #$F3 : STA.l $7E012C
+.keep
+  PLP
+  RTL
+}
 
 ; Dungeons/hot_floor.asm owns $07FFA0-$07FFFF.
 assert pc() <= $07FFA0, "Bank $07 free-space chain reached the hot floor slot ($07FFA0)"
@@ -785,7 +814,7 @@ OcarinaEffect_Epona:
 if !ENABLE_HORSE_FORM == 1 && !ENABLE_HORSE_PARK_ANYWHERE == 1
   JSL HorseCall_Long : BCS .called
 endif
-  LDA.b #$3C : STA.l $7E012E
+  LDA.b #$3C : JML Ocarina_Sfx2AndRestoreDuck
 .called
   RTL
 }

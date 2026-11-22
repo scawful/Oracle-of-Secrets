@@ -127,6 +127,7 @@ Sprite_PrepOamCoord                 = $06E416
 Sprite_OAM_AllocateDeferToPlayer    = $06F864
 Sprite_DrawShadow                   = $06DC54
 Sprite_PlayerCantPassThrough        = $1EF4F3
+Sprite_IsBelowPlayer                = $06EAE4
 Sprite_IsToRightOfPlayer            = $06EAA0
 Sprite_ShowSolicitedMessageIfPlayerFacing = $05E1A7
 OAM_AllocateFromRegionA             = $0DBA80
@@ -174,6 +175,8 @@ org $06E416
 org $06DC54
   RTL
 org $06EAA0
+  LDY.b #$00 : RTL
+org $06EAE4
   LDY.b #$00 : RTL
 org $06F864
   RTL

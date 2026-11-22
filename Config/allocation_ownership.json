@@ -3278,6 +3278,32 @@
       }
     },
     {
+      "id": "time_system_map_saved",
+      "owner": "Dungeon Map time-cache scratch (Hours/Minutes across FixDungeonMapColors)",
+      "space": "wram",
+      "base": 8309211,
+      "size": 2,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 2-byte WRAM ($7EC9DB-$7EC9DC in UNUSED_7EC900 directly after HudNmiLastHide) saving TimeState.Hours/Minutes while the Dungeon Map overlay forces 8:00 AM.",
+      "reset": "Overwritten on Dungeon Map open (FixDungeonMapColors) and restored on exit (RestoreTimeForDungeonMap).",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Overworld/time_system.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "TimeState_MapSavedHours   = $7EC9DB",
+        "TimeState_MapSavedMinutes = $7EC9DC"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "TimeState_MapSavedHours",
+        "bank00_mirror": false
+      }
+    },
+    {
       "id": "dungeon_web_burned_mask",
       "owner": "Burnable doorway web per-room visit bitmask",
       "space": "wram",

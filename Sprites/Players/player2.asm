@@ -1357,6 +1357,15 @@ P2_NmiUpload:
   LDA.l P2_Flags : AND.b #$FA : STA.l P2_Flags
   JMP .done
   .upload
+if defined("NMI_ARBITER_DEFINED")
+  REP #$20
+  LDA.w #256
+  JSL NmiArbiter_TrySpend|$800000
+  SEP #$20
+  BCC .budget_body_ok
+    JMP .done
+  .budget_body_ok
+endif
   LDA.l P2_Flags : AND.b #$FE : STA.l P2_Flags                       ; clear bit 0
     LDA.b #P2_GfxBuf>>16 : STA.w $4304         ; source: P2_GfxBuf (WRAM)
     REP #$20
@@ -1383,6 +1392,13 @@ endif
         LDA.l P2_Flags : AND.b #$FB : STA.l P2_Flags
         BRA .done
       .blade
+if defined("NMI_ARBITER_DEFINED")
+      REP #$20
+      LDA.w #128
+      JSL NmiArbiter_TrySpend|$800000
+      SEP #$20
+      BCS .done
+endif
       LDA.l P2_Flags : AND.b #$FB : STA.l P2_Flags
       REP #$20
       LDA.w #!P2_SWORD_VRAM : STA.w $2116

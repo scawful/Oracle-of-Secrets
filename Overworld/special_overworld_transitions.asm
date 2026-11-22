@@ -862,7 +862,7 @@ endif
 endif ; !SPECIAL_OVERWORLD_NATIVE == 1
 
 SpecialOverworld_TransitionsCodeEnd:
-print "Bank42 Transition Code End:       ", pc, " (", dec($42FFFF-pc()), " B free)"
+print "Bank5F Transition Code End:       ", pc, " (", dec($5FFFFF-pc()), " B free)"
 assert pc() <= $5FFFFF, "Special Overworld transition code exceeds bank $5F"
 
 ; ---------------------------------------------------------

@@ -323,8 +323,15 @@ pullpc
       ; Returns Carry set if DMA executed, Carry clear if area changed and aborted.
       Wolfos_NmiUpload:
       {
-        LDA.l Wolfos_LastArea : CMP.b $8A : BNE .abort
-        LDA.l Wolfos_LastInd  : CMP.b $1B : BNE .abort
+        LDA.b $1B : BNE .indoors_key
+          LDA.l Wolfos_LastArea : CMP.b $8A : BNE .abort
+          LDA.l Wolfos_LastInd  : BNE .abort
+          BRA .key_ok
+        .indoors_key
+          LDA.l Wolfos_LastArea : CMP.b $A0 : BNE .abort
+          LDA.b $A1 : AND.b #$01 : ORA.b #$80
+          CMP.l Wolfos_LastInd : BNE .abort
+        .key_ok
 
         REP #$20
         LDA.l Wolfos_VramState : AND.w #$000F
