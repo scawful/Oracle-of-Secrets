@@ -792,11 +792,29 @@ LoadDayNightPaletteEffect:
 }
 
 if defined("COLORSUB_LUT_DEFINED")
+; FastROM ($E8) Split-Channel (BG10 + R5) ColorSub LUT dispatch for LoadDayNightPaletteEffect.
+; Entry: M=16, X=16, X = CGRAM byte offset,
+;        AbyssFastRom_PalSubColor = input BGR555 color.
+; Exit:  A = tinted BGR555 color written to PalBuf300_HUD, X;
+;        preserves P, X, Y, DBR, DP, and all TimeState fields (2B stack slot only).
+macro AbyssLoadDayNightSplitPhase(bg10_tbl, r5_tbl)
+  LDA.l AbyssFastRom_PalSubColor
+  AND.w #$001F : ASL : TAX
+  LDA.l <r5_tbl>, X
+  PHA
+  LDA.l AbyssFastRom_PalSubColor
+  LSR #4 : AND.w #$07FE : TAX
+  LDA.l <bg10_tbl>, X
+  ORA 1, S
+  PLX
+  PLX
+  STA.l PalBuf300_HUD, X
+  RTL
+endmacro
+
 pushpc
 org $688900 ; @manifest-org-bank=$68
-; FastROM ($E8) ColorSub LUT dispatch for LoadDayNightPaletteEffect.
-; Entry: M=16, X=16, X = CGRAM byte offset,
-;        AbyssFastRom_PalSubColor = input BGR555 color, Y preserved.
+
 LoadDayNight_LutFast:
 {
   LDA.l TimeState.Hours : AND.w #$00FF
@@ -805,77 +823,19 @@ LoadDayNight_LutFast:
   PHX
   TAX
   JMP (.hour_dispatch, X)
-.identity
+.identity:
   LDA.l AbyssFastRom_PalSubColor : AND.w #$7FFF
   STA.l PalBuf300_HUD, X
   RTL
-.phase0:
-  LDA.l AbyssFastRom_PalSubColor : ASL : BMI .p0_odd
-  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase0_Lo, X
-  PLX : STA.l PalBuf300_HUD, X : RTL
-.p0_odd:
-  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase0_Hi, X
-  PLX : STA.l PalBuf300_HUD, X : RTL
-.phase1:
-  LDA.l AbyssFastRom_PalSubColor : ASL : BMI .p1_odd
-  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase1_Lo, X
-  PLX : STA.l PalBuf300_HUD, X : RTL
-.p1_odd:
-  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase1_Hi, X
-  PLX : STA.l PalBuf300_HUD, X : RTL
-.phase2:
-  LDA.l AbyssFastRom_PalSubColor : ASL : BMI .p2_odd
-  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase2_Lo, X
-  PLX : STA.l PalBuf300_HUD, X : RTL
-.p2_odd:
-  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase2_Hi, X
-  PLX : STA.l PalBuf300_HUD, X : RTL
-.phase3:
-  LDA.l AbyssFastRom_PalSubColor : ASL : BMI .p3_odd
-  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase3_Lo, X
-  PLX : STA.l PalBuf300_HUD, X : RTL
-.p3_odd:
-  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase3_Hi, X
-  PLX : STA.l PalBuf300_HUD, X : RTL
-.phase4:
-  LDA.l AbyssFastRom_PalSubColor : ASL : BMI .p4_odd
-  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase4_Lo, X
-  PLX : STA.l PalBuf300_HUD, X : RTL
-.p4_odd:
-  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase4_Hi, X
-  PLX : STA.l PalBuf300_HUD, X : RTL
-.phase5:
-  LDA.l AbyssFastRom_PalSubColor : ASL : BMI .p5_odd
-  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase5_Lo, X
-  PLX : STA.l PalBuf300_HUD, X : RTL
-.p5_odd:
-  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase5_Hi, X
-  PLX : STA.l PalBuf300_HUD, X : RTL
-.phase6:
-  LDA.l AbyssFastRom_PalSubColor : ASL : BMI .p6_odd
-  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase6_Lo, X
-  PLX : STA.l PalBuf300_HUD, X : RTL
-.p6_odd:
-  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase6_Hi, X
-  PLX : STA.l PalBuf300_HUD, X : RTL
-.phase7:
-  LDA.l AbyssFastRom_PalSubColor : ASL : BMI .p7_odd
-  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase7_Lo, X
-  PLX : STA.l PalBuf300_HUD, X : RTL
-.p7_odd:
-  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase7_Hi, X
-  PLX : STA.l PalBuf300_HUD, X : RTL
-.phase8:
-  LDA.l AbyssFastRom_PalSubColor : ASL : BMI .p8_odd
-  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase8_Lo, X
-  PLX : STA.l PalBuf300_HUD, X : RTL
-.p8_odd:
-  BIT.w #$4000 : BNE .p8_q3
-  AND.w #$3FFE : TAX : LDA.l ColorSubLut_Phase8_Hi_Q2, X
-  PLX : STA.l PalBuf300_HUD, X : RTL
-.p8_q3:
-  AND.w #$3FFE : TAX : LDA.l ColorSubLut_Phase8_Hi_Q3, X
-  PLX : STA.l PalBuf300_HUD, X : RTL
+.phase0: %AbyssLoadDayNightSplitPhase(ColorSubLut_Phase0_BG10, ColorSubLut_Phase0_R5)
+.phase1: %AbyssLoadDayNightSplitPhase(ColorSubLut_Phase1_BG10, ColorSubLut_Phase1_R5)
+.phase2: %AbyssLoadDayNightSplitPhase(ColorSubLut_Phase2_BG10, ColorSubLut_Phase2_R5)
+.phase3: %AbyssLoadDayNightSplitPhase(ColorSubLut_Phase3_BG10, ColorSubLut_Phase3_R5)
+.phase4: %AbyssLoadDayNightSplitPhase(ColorSubLut_Phase4_BG10, ColorSubLut_Phase4_R5)
+.phase5: %AbyssLoadDayNightSplitPhase(ColorSubLut_Phase5_BG10, ColorSubLut_Phase5_R5)
+.phase6: %AbyssLoadDayNightSplitPhase(ColorSubLut_Phase6_BG10, ColorSubLut_Phase6_R5)
+.phase7: %AbyssLoadDayNightSplitPhase(ColorSubLut_Phase7_BG10, ColorSubLut_Phase7_R5)
+.phase8: %AbyssLoadDayNightSplitPhase(ColorSubLut_Phase8_BG10, ColorSubLut_Phase8_R5)
 .day:
   PLX
   LDA.l AbyssFastRom_PalSubColor : AND.w #$7FFF
@@ -889,23 +849,24 @@ LoadDayNight_LutFast:
   dw .phase7&$FFFF, .phase8&$FFFF, .phase0&$FFFF, .phase0&$FFFF
 }
 
-macro AbyssBatchPhase(lo_tbl, hi_tbl)
-  LDY.w #$0042
+macro AbyssBatchSplitPhase(bg10_tbl, r5_tbl)
+  LDY.w #$019C
 ?loop:
-  LDA.w $C300, Y : ASL : BMI ?odd
-  AND.w #$7FFE : TAX : LDA.l <lo_tbl>, X
-  STA.w $C300, Y
-  INY #2 : CPY.w #$01E0 : BCC ?loop
-  JMP .done_plb
-?odd:
-  AND.w #$7FFE : TAX : LDA.l <hi_tbl>, X
-  STA.w $C300, Y
-  INY #2 : CPY.w #$01E0 : BCC ?loop
+  LDA.w $C342, Y
+  AND.w #$001F : ASL : TAX
+  LDA.l <r5_tbl>, X
+  STA 1, S
+  LDA.w $C342, Y
+  LSR #4 : AND.w #$07FE : TAX
+  LDA.l <bg10_tbl>, X
+  ORA 1, S
+  STA.w $C342, Y
+  DEY #2 : BPL ?loop
   JMP .done_plb
 endmacro
 
-; Batch-tints $7EC342..$7EC4DF once per hour transition when outdoors in $05..$11.
-; Preserves P, X, Y, DBR.
+; Batch-tints $7EC342..$7EC4DF (207 colors) once per hour transition outdoors in $05..$11.
+; Preserves P, X, Y, DBR, DP, and all TimeState fields (NMI-safe 2B stack slot).
 BatchTintAuxBuffer:
 {
   PHP : REP #$30 : PHX : PHY
@@ -920,39 +881,23 @@ BatchTintAuxBuffer:
   CMP.w #$0018 : BCS .done
   ASL : TAX
   PHB : PEA.w $7E7E : PLB : PLB
+  PHA
   JMP (.batch_dispatch, X)
 .done_plb:
+  PLX
   PLB
 .done:
   PLY : PLX : PLP
   RTL
-.p0: %AbyssBatchPhase(ColorSubLut_Phase0_Lo, ColorSubLut_Phase0_Hi)
-.p1: %AbyssBatchPhase(ColorSubLut_Phase1_Lo, ColorSubLut_Phase1_Hi)
-.p2: %AbyssBatchPhase(ColorSubLut_Phase2_Lo, ColorSubLut_Phase2_Hi)
-.p3: %AbyssBatchPhase(ColorSubLut_Phase3_Lo, ColorSubLut_Phase3_Hi)
-.p4: %AbyssBatchPhase(ColorSubLut_Phase4_Lo, ColorSubLut_Phase4_Hi)
-.p5: %AbyssBatchPhase(ColorSubLut_Phase5_Lo, ColorSubLut_Phase5_Hi)
-.p6: %AbyssBatchPhase(ColorSubLut_Phase6_Lo, ColorSubLut_Phase6_Hi)
-.p7: %AbyssBatchPhase(ColorSubLut_Phase7_Lo, ColorSubLut_Phase7_Hi)
-.p8:
-  LDY.w #$0042
-.p8_loop:
-  LDA.w $C300, Y : ASL : BMI .p8_odd
-  AND.w #$7FFE : TAX : LDA.l ColorSubLut_Phase8_Lo, X
-  STA.w $C300, Y
-  INY #2 : CPY.w #$01E0 : BCC .p8_loop
-  JMP .done_plb
-.p8_odd:
-  BIT.w #$4000 : BNE .p8_q3
-  AND.w #$3FFE : TAX : LDA.l ColorSubLut_Phase8_Hi_Q2, X
-  STA.w $C300, Y
-  INY #2 : CPY.w #$01E0 : BCC .p8_loop
-  JMP .done_plb
-.p8_q3:
-  AND.w #$3FFE : TAX : LDA.l ColorSubLut_Phase8_Hi_Q3, X
-  STA.w $C300, Y
-  INY #2 : CPY.w #$01E0 : BCC .p8_loop
-  JMP .done_plb
+.p0: %AbyssBatchSplitPhase(ColorSubLut_Phase0_BG10, ColorSubLut_Phase0_R5)
+.p1: %AbyssBatchSplitPhase(ColorSubLut_Phase1_BG10, ColorSubLut_Phase1_R5)
+.p2: %AbyssBatchSplitPhase(ColorSubLut_Phase2_BG10, ColorSubLut_Phase2_R5)
+.p3: %AbyssBatchSplitPhase(ColorSubLut_Phase3_BG10, ColorSubLut_Phase3_R5)
+.p4: %AbyssBatchSplitPhase(ColorSubLut_Phase4_BG10, ColorSubLut_Phase4_R5)
+.p5: %AbyssBatchSplitPhase(ColorSubLut_Phase5_BG10, ColorSubLut_Phase5_R5)
+.p6: %AbyssBatchSplitPhase(ColorSubLut_Phase6_BG10, ColorSubLut_Phase6_R5)
+.p7: %AbyssBatchSplitPhase(ColorSubLut_Phase7_BG10, ColorSubLut_Phase7_R5)
+.p8: %AbyssBatchSplitPhase(ColorSubLut_Phase8_BG10, ColorSubLut_Phase8_R5)
 .batch_dispatch:
   dw .p0&$FFFF, .p0&$FFFF, .p0&$FFFF, .p0&$FFFF
   dw .p0&$FFFF, .p1&$FFFF, .p2&$FFFF, .p3&$FFFF
@@ -1018,7 +963,9 @@ TimeSystem_PalStage3:
   INC.b $15
   RTL
 }
-assert pc() <= $68A000, "LoadDayNight_LutFast exceeded Bank $68 slice ($688900..$689FFF, before OOSX $68A000)"
+TimeSystem_Bank68LutEnd:
+assert pc() <= $689000, "LoadDayNight_LutFast/BatchTintAuxBuffer exceeded Bank $68 slice ($688900..$688FFF, before Slingshot $689000)"
+print "Bank68 TimeSystem LUT Slice End:  ", pc, " (used ", dec(TimeSystem_Bank68LutEnd-LoadDayNight_LutFast), " B, free ", dec($689000-TimeSystem_Bank68LutEnd), " B before $689000)"
 pullpc
 endif
 
@@ -1031,7 +978,7 @@ endif
 ColorSubEffect:
 {
 if defined("COLORSUB_LUT_DEFINED")
-  JML ColorSubEffect_Full64KLUT
+  JML ColorSubEffect_Full64KLUT|$800000
 else
   LDA.l TimeState.Hours : AND #$00FF : CLC : ADC.l TimeState.Hours	; hours * 2
   AND #$00FF : TAX
