@@ -4,7 +4,7 @@
   "generated_from": "Sprites/registry.csv",
   "summary": {
     "base_sprite_ids": 63,
-    "total_entries": 170,
+    "total_entries": 171,
     "multi_variant_ids": 39,
     "parameterized_ids": 3,
     "subtype_constants": 123
@@ -964,7 +964,7 @@
       "asm_names": [
         "Sprite_Collectible"
       ],
-      "yaze_label": "Collectible (Pineapple & Seashell / Meadow Blade / Rock Meat)",
+      "yaze_label": "Collectible (Pineapple & Seashell / Meadow Blade / Rock Meat / Early Gust Jar)",
       "group": "collectible",
       "paths": [
         "Sprites/Objects/collectible.asm"
@@ -1007,6 +1007,17 @@
           "subtype_const": "",
           "notes": "Rock Meat / Sirloin (Lupo Mtn $5E and Lyra Shrine $B0-$B1/$B8-$B9)",
           "placement_notes": "Auto-selected on OW $5E and Lyra $B0/$B1/$B8/$B9; requires Power Gloves for Goron quest"
+        },
+        {
+          "name": "Sprite_Collectible",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "SW $A4",
+          "display_label": "Collectible (Early Gust Jar)",
+          "subtype_const": "",
+          "notes": "Early Gust Jar pickup (Lyra Sea Twin Sandbars SW $A4)",
+          "placement_notes": "Auto-selected on SW $A4; despawns once GustJarOwned ($7EF3AE) != 0; grants SwitchHookReceipt_Id ($4D)"
         }
       ]
     },
@@ -4343,7 +4354,7 @@
     "52": "River Zora (6 variants: Coral-Teal Walk / Coral-Teal Swim / Swamp Jade Walk / ...)",
     "57": "Zora Baby",
     "70": "Ganon Ball (Energy Volley / Fire Bat)",
-    "82": "Collectible (Pineapple & Seashell / Meadow Blade / Rock Meat)",
+    "82": "Collectible (Pineapple & Seashell / Meadow Blade / Rock Meat / Early Gust Jar)",
     "87": "Desert Garo NPC",
     "115": "Farore (Oracle of Secrets) / Hyrule Dream Actors (By Room) / Dream Actor (Wisdom Captain) (+6 more)",
     "118": "Impa (Sheikah Guide)",
@@ -4408,7 +4419,7 @@
     "0x34": "River Zora (6 variants: Coral-Teal Walk / Coral-Teal Swim / Swamp Jade Walk / ...)",
     "0x39": "Zora Baby",
     "0x46": "Ganon Ball (Energy Volley / Fire Bat)",
-    "0x52": "Collectible (Pineapple & Seashell / Meadow Blade / Rock Meat)",
+    "0x52": "Collectible (Pineapple & Seashell / Meadow Blade / Rock Meat / Early Gust Jar)",
     "0x57": "Desert Garo NPC",
     "0x73": "Farore (Oracle of Secrets) / Hyrule Dream Actors (By Room) / Dream Actor (Wisdom Captain) (+6 more)",
     "0x76": "Impa (Sheikah Guide)",
