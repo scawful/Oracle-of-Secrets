@@ -1347,6 +1347,18 @@ def extract_gate_defects_from_json(
         if not isinstance(entries, list):
             continue
         for item in entries:
+            if isinstance(item, str) and item.strip():
+                err_count += 1
+                defects.append(
+                    {
+                        "severity": "critical",
+                        "tile_x": 0,
+                        "tile_y": 0,
+                        "reason": f"[{source_name}] {item.strip()}",
+                        "fix_hint": f"Resolve {source_name} failure in staged copy before retrying.",
+                    }
+                )
+                continue
             if not isinstance(item, dict):
                 continue
             sev_raw = str(item.get("severity", "ERROR")).upper()
@@ -1384,6 +1396,52 @@ def extract_gate_defects_from_json(
                     ),
                 }
             )
+
+    # Extract tile-pinned topology findings from check_world_topology.py nested checks.
+    checks = payload.get("checks")
+    if isinstance(checks, dict):
+        minish_check = checks.get("minish_portal_connectivity")
+        if isinstance(minish_check, dict):
+            for subkey, code in (
+                ("blocked_65_tiles_woods", "blocked_65"),
+                ("narrow_65_corridors_woods", "narrow_65"),
+            ):
+                for item in minish_check.get(subkey) or []:
+                    if not isinstance(item, dict):
+                        continue
+                    tx, ty = _parse_xy(item)
+                    err_count += 1
+                    defects.append(
+                        {
+                            "severity": "critical",
+                            "tile_x": tx,
+                            "tile_y": ty,
+                            "reason": (
+                                f"[{source_name}:{code}] map {item.get('map_id', '?')} "
+                                f"corridor/tile at ({tx}, {ty}) failed Minish connectivity"
+                            ),
+                            "fix_hint": f"Clear 3-probe Minish $65 corridor at ({tx}, {ty}) in staged copy.",
+                        }
+                    )
+        exit_check = checks.get("isolated_exit_yards")
+        if isinstance(exit_check, dict):
+            for item in exit_check.get("hazards") or []:
+                if not isinstance(item, dict):
+                    continue
+                tx, ty = _parse_xy(item)
+                err_count += 1
+                defects.append(
+                    {
+                        "severity": "critical",
+                        "tile_x": tx,
+                        "tile_y": ty,
+                        "reason": (
+                            f"[{source_name}:exit_hazard] exit {item.get('exit_hex', item.get('exit_id', '?'))} "
+                            f"on map {item.get('map_id', '?')} ({item.get('classification', 'HAZARD')})"
+                        ),
+                        "fix_hint": f"Unblock or preserve form retention at landing tile ({tx}, {ty}).",
+                    }
+                )
     return err_count, sort_defects(defects)
 
 

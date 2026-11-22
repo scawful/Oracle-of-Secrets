@@ -262,6 +262,9 @@ class ImpactRouterTests(unittest.TestCase):
             (["Data/graphics/d4_zora_sprite_sheets.json"], "T1", True, "Tests/test_yaze_editable_art.py"),
             (["Tests/test_verify_dag.py"], "T1", False, "Tests/test_verify_dag.py"),
             (["Scripts/Build/build_rom.sh"], "T1", False, "Tests/test_verify_dag.py"),
+            (["Scripts/Agents/scene.py"], "T1", False, "Tests/test_mesen_turbo.py"),
+            (["Scripts/Workflows/overworld_hillclimb_workflow.py"], "T1", False, "Tests/test_hillclimb_workflows.py"),
+            (["Scripts/Build/check_world_topology.py"], "T1", False, "Tests/test_world_topology.py"),
         ]
         for paths, expected_tier, expected_fast, expected_test in cases:
             with self.subTest(paths=paths):
@@ -430,6 +433,7 @@ class VerifyDagTests(unittest.TestCase):
                             "soar_abyss_moosh",
                             "sq_abyss_pre_farore",
                             "sq_abyss_post_farore",
+                            "rod_after_equipment",
                         )]}),
                         encoding="utf-8",
                     )
@@ -455,8 +459,57 @@ class VerifyDagTests(unittest.TestCase):
             by_id = {n["id"]: n for n in report["nodes"]}
             self.assertTrue(by_id["t0_world_topology"]["metadata"]["world_topology_merged"])
             self.assertIn("check_world_topology.py", " ".join(by_id["t0_world_topology"]["commands"][0]))
+            t0_gate_joined = " ".join(" ".join(c) for c in by_id["t0_static_gates"]["commands"])
+            self.assertNotIn("check_world_topology.py", t0_gate_joined)
             self.assertTrue(by_id["t1_lakesnes_tests"]["metadata"]["fast_runner_used"])
-            self.assertIn("run_fast_tests.py", " ".join(by_id["t1_lakesnes_tests"]["commands"][0]))
+            t1_cmd = by_id["t1_lakesnes_tests"]["commands"][0]
+            self.assertIn("run_fast_tests.py", " ".join(t1_cmd))
+            self.assertIn("--files", t1_cmd)
+
+            # Verify --paths explicit invocation also wires run_fast_tests.py --files + scene.py batch
+            scene_py = root / "Scripts/Agents/scene.py"
+            scene_py.parent.mkdir(parents=True, exist_ok=True)
+            scene_py.write_text('batch = sub.add_parser("batch")\n', encoding="utf-8")
+            scene_json = root / "Scripts/Agents/scenes/menu_tour.json"
+            scene_json.parent.mkdir(parents=True, exist_ok=True)
+            scene_json.write_text("{}\n", encoding="utf-8")
+            (root / "Menu").mkdir(exist_ok=True)
+            (root / "Menu/menu_hud.asm").write_text("; menu\n", encoding="utf-8")
+            for tname in (
+                "Tests/test_menu_map_input_routing.py",
+                "Tests/test_menu_v5_overhaul.py",
+                "Tests/test_equipment_cell_tables.py",
+                "Tests/test_equipment_menu_sfx.py",
+                "Tests/test_minimap_special_names.py",
+                "Tests/test_hud_clock_12h.py",
+                "Tests/test_bugfix_rod_menu_swords.py",
+                "Tests/test_quest_essence_layout.py",
+                "Tests/test_essence_count_contract.py",
+                "Tests/test_map_supplies.py",
+                "Tests/test_minigame_prizes.py",
+                "Tests/test_perf_tier1_blackbars.py",
+            ):
+                tp = root / tname
+                tp.parent.mkdir(parents=True, exist_ok=True)
+                tp.write_text("# stub\n", encoding="utf-8")
+
+            ckpt_dir = root / "ckpts"
+            ckpt_dir.mkdir(exist_ok=True)
+            explicit_report = oos_verify_dag.run_verify_dag(
+                repo_root=root,
+                explicit_paths=["Menu/menu_hud.asm"],
+                checkpoints_dir=ckpt_dir,
+                max_tier=2,
+                dry_run=True,
+                telemetry=False,
+            )
+            eb = {n["id"]: n for n in explicit_report["nodes"]}
+            self.assertTrue(eb["t1_lakesnes_tests"]["metadata"]["fast_runner_used"])
+            self.assertIn("--files", eb["t1_lakesnes_tests"]["commands"][0])
+            self.assertTrue(eb["t2_mesen_scenes"]["metadata"]["scene_batch_used"])
+            batch_cmd = next(c for c in eb["t2_mesen_scenes"]["commands"] if "scene.py" in " ".join(c))
+            self.assertIn("batch", batch_cmd)
+            self.assertIn("--checkpoints", batch_cmd)
 
     def test_live_fail_fast_propagates_exit_code(self):
         with tempfile.TemporaryDirectory() as tmp:

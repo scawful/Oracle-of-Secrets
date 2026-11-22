@@ -188,14 +188,14 @@ def _build_t1_test_commands(
                 "--json",
             ])
             meta["fast_runner_used"] = True
-        elif fast_runner.is_file() and not explicit_paths and len(root_tests) > 3:
+        elif fast_runner.is_file():
             cmds.append([
                 py,
                 str(fast_runner),
                 "--jobs",
                 "4",
-                "--changed-from",
-                base_ref,
+                "--files",
+                *root_tests,
                 "--json",
             ])
             meta["fast_runner_used"] = True
@@ -236,6 +236,8 @@ def _build_t2_scene_commands(
     t2_scenes: list[str],
     repo_root: Path,
     rom_path: Path | None,
+    *,
+    checkpoints_dir: Path | None = None,
 ) -> tuple[list[list[str]], dict[str, Any]]:
     """Group suite scenarios into one suite_runner call and scenes into scene.py."""
     suite_scenarios: dict[str, list[str]] = {}
@@ -269,7 +271,7 @@ def _build_t2_scene_commands(
 
     if scene_files:
         if batch_supported:
-            cmds.append([
+            batch_cmd = [
                 py,
                 str(repo_root / "Scripts/Agents/scene.py"),
                 "batch",
@@ -278,7 +280,10 @@ def _build_t2_scene_commands(
                 rom_arg,
                 "--detectors",
                 "--json",
-            ])
+            ]
+            if checkpoints_dir is not None:
+                batch_cmd.extend(["--checkpoints", str(checkpoints_dir)])
+            cmds.append(batch_cmd)
         else:
             for sf in scene_files:
                 cmds.append([
@@ -347,6 +352,7 @@ def run_verify_dag(
     max_tier: int = 2,
     rom_path: Path | None = None,
     symbols_path: Path | None = None,
+    checkpoints_dir: Path | None = None,
     version: int = 168,
     build: bool = False,
     dry_run: bool = False,
@@ -377,10 +383,14 @@ def run_verify_dag(
     # Construct explicit StateGraph nodes in strict T0 -> T1 -> T2 (-> T3) order.
     nodes: list[dict[str, Any]] = []
 
-    # T0.1: Static gates
+    # T0.1: Static gates (avoid duplicating check_world_topology.py when t0_world_topology owns it)
+    topo_script = repo_root / "Scripts/Build/check_world_topology.py"
+    topo_owns_world_check = topo_script.is_file() and (resolved_rom is not None or dry_run)
     t0_gate_cmds: list[list[str]] = []
     t0_skipped_gates: list[str] = []
     for gate in plan["t0_gates"]:
+        if gate == "Scripts/Build/check_world_topology.py" and topo_owns_world_check:
+            continue
         cmd, reason = _gate_command(
             gate, repo_root, resolved_rom, resolved_sym, resolved_log, dry_run=dry_run
         )
@@ -400,7 +410,6 @@ def run_verify_dag(
     ))
 
     # T0.2: World Topology (prefer check_world_topology.py if merged, else check_intro_containment.py)
-    topo_script = repo_root / "Scripts/Build/check_world_topology.py"
     topo_cmds: list[list[str]] = []
     topo_meta: dict[str, Any] = {"world_topology_merged": topo_script.is_file()}
     if topo_script.is_file():
@@ -457,7 +466,17 @@ def run_verify_dag(
     ))
 
     # T2.1: Checkpoint Mesen Scenes
-    t2_cmds, t2_meta = _build_t2_scene_commands(plan["t2_scenes"], repo_root, resolved_rom)
+    resolved_checkpoints = checkpoints_dir.resolve() if checkpoints_dir is not None else (
+        Path(os.environ["OOS_CHECKPOINTS_DIR"]).resolve()
+        if os.environ.get("OOS_CHECKPOINTS_DIR", "").strip()
+        else None
+    )
+    t2_cmds, t2_meta = _build_t2_scene_commands(
+        plan["t2_scenes"],
+        repo_root,
+        resolved_rom,
+        checkpoints_dir=resolved_checkpoints,
+    )
     nodes.append(_make_node(
         "t2_mesen_scenes",
         "T2",
@@ -754,6 +773,7 @@ def _run_cli(argv: list[str]) -> int:
     parser.add_argument("--max-tier", type=int, choices=(0, 1, 2, 3), default=2, help="Highest tier to run (0..3)")
     parser.add_argument("--rom", type=Path, help="Optional ROM path for T0/T2 checks")
     parser.add_argument("--symbols", type=Path, help="Optional WLA .sym path")
+    parser.add_argument("--checkpoints", type=Path, help="Optional CheckpointBank dir for T2 scene.py batch")
     parser.add_argument("--version", type=int, default=168, help="Numeric ROM version for build_rom.sh")
     parser.add_argument("--build", action="store_true", help="Execute build_rom.sh in T1 (requires explicit opt-in)")
     parser.add_argument("--dry-run", action="store_true", help="Plan DAG without running commands")
@@ -775,6 +795,7 @@ def _run_cli(argv: list[str]) -> int:
             max_tier=args.max_tier,
             rom_path=args.rom,
             symbols_path=args.symbols,
+            checkpoints_dir=args.checkpoints,
             version=args.version,
             build=args.build,
             dry_run=args.dry_run,

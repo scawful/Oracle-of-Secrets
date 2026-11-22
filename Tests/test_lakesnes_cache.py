@@ -390,6 +390,31 @@ class RunFastTestsSuiteTests(unittest.TestCase):
                 self.assertEqual(len(impacted), 1)
                 self.assertEqual(impacted[0]["file"], str(t1.resolve()))
 
+    def test_explicit_files_mode(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="oos-rft-files-") as td:
+            root = Path(td)
+            t_pass = root / "test_one.py"
+            t_pass.write_text(
+                "import unittest\n"
+                "class OneTest(unittest.TestCase):\n"
+                "    def test_ok(self):\n"
+                "        self.assertTrue(True)\n",
+                encoding="utf-8",
+            )
+            t_other = root / "test_two.py"
+            t_other.write_text(
+                "import unittest\n"
+                "class TwoTest(unittest.TestCase):\n"
+                "    def test_bad(self):\n"
+                "        self.fail('should not execute')\n",
+                encoding="utf-8",
+            )
+            report = rft.run_suite(jobs=2, files=[t_pass], stream_progress=False)
+            self.assertEqual(report["exit_code"], 0)
+            self.assertEqual(report["total_files"], 1)
+            self.assertEqual(report["passed_files"], 1)
+            self.assertEqual(report["results"][0]["file"], str(t_pass.resolve()))
+
 
 if __name__ == "__main__":
     unittest.main()

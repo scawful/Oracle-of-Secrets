@@ -489,6 +489,8 @@ def route_paths(
                 if path.endswith(".py") and (repo_root / path).is_file():
                     if path.startswith("Tests/test_") or Path(path).name.startswith(("d3_", "d4_")):
                         t1_tests.append(path)
+                if path in ("Tests/_lakesnes_cache.py", "Tests/run_fast_tests.py"):
+                    t1_tests.append("Tests/test_lakesnes_cache.py")
                 if path.startswith(("Tests/suites/", "Tests/smoke/", "Tests/regression/", "Tests/native/")) or path == "Tests/manifest.json":
                     t1_tests.append("Tests/test_suite_runner.py")
                     if path == "Tests/native/beta1_gauntlet.py":
@@ -523,16 +525,22 @@ def route_paths(
                         "Tests/test_verify_dag.py",
                         "Scripts/Build/tests/test_build_verification.py",
                     ])
+                    if path == "Scripts/Build/check_world_topology.py":
+                        t1_tests.append("Tests/test_world_topology.py")
                     reasons.append(f"Build script {path} triggers T1 build tests")
                 elif path.startswith("Scripts/Agents/"):
                     t1_tests.extend([
                         "Tests/test_heavy_lock.py",
+                        "Tests/test_mesen_turbo.py",
                         "Tests/test_scene_director.py",
                         "Tests/test_suite_runner.py",
                         "Tests/test_proof_audit.py",
                         "Tests/test_beta1_gauntlet.py",
                     ])
                     reasons.append(f"Agent runner script {path} triggers T1 agent/runner tests")
+                elif path.startswith("Scripts/Workflows/"):
+                    t1_tests.append("Tests/test_hillclimb_workflows.py")
+                    reasons.append(f"Workflow script {path} triggers T1 hillclimb workflow tests")
                 elif path.startswith("Scripts/Generate/"):
                     t0_gates.extend([
                         "Scripts/Generate/validate_expanded_message_source.py",

@@ -20,7 +20,7 @@ import re
 import subprocess
 import sys
 import time
-from typing import Iterable
+from typing import Iterable, Sequence
 
 
 TESTS_DIR = Path(__file__).resolve().parent
@@ -362,10 +362,29 @@ def _run_one(item: TestPlanItem, *, timeout_s: float) -> TestResult:
     )
 
 
+def resolve_explicit_files(paths: Iterable[str | Path]) -> list[Path]:
+    resolved: list[Path] = []
+    seen: set[Path] = set()
+    for raw in paths:
+        cand = Path(raw)
+        if not cand.is_absolute():
+            repo_cand = REPO_ROOT / cand
+            tests_cand = TESTS_DIR / cand
+            cand = repo_cand if repo_cand.exists() else tests_cand
+        cand = cand.resolve()
+        if not cand.is_file():
+            raise FileNotFoundError(f"Test file not found: {raw}")
+        if cand not in seen:
+            seen.add(cand)
+            resolved.append(cand)
+    return resolved
+
+
 def run_suite(
     *,
     jobs: int = _DEFAULT_JOBS,
     pattern: str = "test_*.py",
+    files: Sequence[str | Path] | None = None,
     changed_from: str | None = None,
     changed_mode: str = "filter",
     recursive: bool = False,
@@ -375,13 +394,17 @@ def run_suite(
     verbose: bool = False,
     stream_progress: bool = True,
 ) -> dict:
-    files = discover_test_files(pattern, recursive=recursive)
+    discovered = (
+        resolve_explicit_files(files)
+        if files is not None
+        else discover_test_files(pattern, recursive=recursive)
+    )
     changed_paths: set[str] | None = None
     if changed_from:
         changed_paths = _git_changed_paths(changed_from)
 
     plan: list[TestPlanItem] = []
-    for path in files:
+    for path in discovered:
         item = classify_test_file(path, include_cli=include_cli)
         if changed_paths is not None:
             txt = path.read_text(encoding="utf-8", errors="ignore")
@@ -519,6 +542,12 @@ def main(argv: Iterable[str] | None = None) -> int:
         help="Glob pattern under Tests/ (default: test_*.py)",
     )
     ap.add_argument(
+        "--files",
+        nargs="+",
+        default=None,
+        help="Explicit test file path(s) to execute instead of glob discovery",
+    )
+    ap.add_argument(
         "--changed-from",
         default=None,
         help="Git ref to filter or prioritize impacted tests against",
@@ -568,6 +597,7 @@ def main(argv: Iterable[str] | None = None) -> int:
         report = run_suite(
             jobs=args.jobs,
             pattern=args.pattern,
+            files=args.files,
             changed_from=args.changed_from,
             changed_mode=args.changed_mode,
             recursive=args.recursive,

@@ -644,6 +644,36 @@ elif cmd == "dungeon-render":
             self.assertIn("fix top 3 defect(s)", round2_prompts[0])
             self.assertNotIn("extra bush", round2_prompts[0])
 
+    def test_extract_gate_defects_handles_world_topology_json(self) -> None:
+        topo_payload = {
+            "status": "failed",
+            "errors": ["Part 0 containment leak: 0x2E"],
+            "checks": {
+                "minish_portal_connectivity": {
+                    "blocked_65_tiles_woods": [{"map_id": "0x29", "tx": 14, "ty": 22}],
+                    "narrow_65_corridors_woods": [],
+                },
+                "isolated_exit_yards": {
+                    "hazards": [
+                        {
+                            "exit_id": 14,
+                            "exit_hex": "0x0E",
+                            "map_id": "0x18",
+                            "foot_tile": [49, 4],
+                            "classification": "TRAPPED_MINISH_STRIPPED",
+                        }
+                    ]
+                },
+            },
+        }
+        err_count, defects = hc.extract_gate_defects_from_json(topo_payload, "topology")
+        self.assertEqual(err_count, 3)
+        self.assertEqual(len(defects), 3)
+        coords = {(d["tile_x"], d["tile_y"]) for d in defects}
+        self.assertIn((14, 22), coords)
+        self.assertIn((49, 4), coords)
+        self.assertIn((0, 0), coords)
+
 
 if __name__ == "__main__":
     unittest.main()
