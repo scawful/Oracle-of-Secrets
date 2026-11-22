@@ -25,7 +25,7 @@ pushpc
 org $069283+(!SPR_WATER_BUG*2)
   dw NewMainSprFunction
 
-org NewSprRoutinesLong+(!SPR_WATER_BUG*3)
+org NewSprRoutinesLong+(!SPR_WATER_BUG*3) : assert ((NewSprRoutinesLong+(!SPR_WATER_BUG*3))>>16) == $30, "WaterBug main pointer left bank $30" ; @manifest-org-bank=$30
   dl Sprite_WaterBug_Long
 
 org $6AC000

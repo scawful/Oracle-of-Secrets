@@ -227,6 +227,11 @@ AUDITED_UNRESOLVED_ORG_CONTRACTS = {
         "NewSprPrepRoutinesLong+(!SPRID*3)",
         0x30,
     ),
+    (
+        "Sprites/Enemies/water_bug.asm",
+        "NewSprRoutinesLong+(!SPR_WATER_BUG*3)",
+        0x30,
+    ),
     # Bank $2C freespace resumes. These replace cross-file pushpc/pullpc pairs
     # and stay in the custom dungeon bank, outside editor-managed room data.
     ("Dungeons/together_warp_tag.asm", "ObjectHandler_CodeResume", 0x2C),
