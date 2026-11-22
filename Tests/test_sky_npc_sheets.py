@@ -96,17 +96,24 @@ class SkyNpcSheetsTests(unittest.TestCase):
             self.assertIsNotNone(bbox, f"Composed sprite {name} is empty")
 
     def test_prototype_asm_oam_budgets_and_slot_ranges(self) -> None:
+        ids_txt = (ROOT / "Sprites" / "sprite_registry_ids.asm").read_text(encoding="utf-8")
+        all_spr_txt = (ROOT / "Sprites" / "all_sprites.asm").read_text(encoding="utf-8")
         cases = [
-            ("Sprites/NPCs/sky_loomi.asm", 0x2F, 4, 0x40, 0x7F),
-            ("Sprites/NPCs/sky_wind_tribe.asm", 0x3E, 5, 0x80, 0xBF),
+            ("Sprites/NPCs/sky_loomi.asm", "Sprite_Loomi", 0x2F, 4, 0x40, 0x7F),
+            ("Sprites/NPCs/sky_wind_tribe.asm", "Sprite_WindTribe", 0x3E, 5, 0x80, 0xBF),
         ]
-        for rel, expected_id, expected_nbr_tiles, chr_lo, chr_hi in cases:
+        for rel, sym_name, expected_id, expected_nbr_tiles, chr_lo, chr_hi in cases:
             txt = (ROOT / rel).read_text(encoding="utf-8")
-            m_id = re.search(r"!SPRID\s*=\s*\$([0-9A-Fa-f]{2})", txt)
+            m_sym = re.search(rf"{sym_name}\s*=\s*\$([0-9A-Fa-f]{{2}})\b", ids_txt)
+            self.assertIsNotNone(m_sym, f"{sym_name} missing in sprite_registry_ids.asm")
+            self.assertEqual(int(m_sym.group(1), 16), expected_id, sym_name)
+            self.assertIn(f'incsrc "{rel}"', all_spr_txt)
+
+            m_id = re.search(r"!SPRID\s*=\s*([A-Za-z0-9_$]+)", txt)
             m_nt = re.search(r"!NbrTiles\s*=\s*([0-9A-Fa-f]{2})", txt)
             self.assertIsNotNone(m_id, rel)
             self.assertIsNotNone(m_nt, rel)
-            self.assertEqual(int(m_id.group(1), 16), expected_id, rel)
+            self.assertEqual(m_id.group(1), sym_name, rel)
             nbr_tiles = int(m_nt.group(1), 16)
             self.assertEqual(nbr_tiles, expected_nbr_tiles, rel)
 
@@ -118,7 +125,7 @@ class SkyNpcSheetsTests(unittest.TestCase):
             for c in chrs:
                 self.assertTrue(chr_lo <= c <= chr_hi, f"{rel}: CHR ${c:02X} outside slot ${chr_lo:02X}-${chr_hi:02X}")
 
-            # Verify max zero-based .nbr_of_tiles + 1 (for shadow) <= !NbrTiles + 1
+            # Verify max zero-based .nbr_of_tiles + 1 (body tiles) <= !NbrTiles (shadow uses slot !NbrTiles)
             m_cnt = re.search(r"\.nbr_of_tiles[^\n]*\n(?:\s*;[^\n]*\n)*\s*db\s+([^\n]+)", txt)
             self.assertIsNotNone(m_cnt, f"{rel} missing .nbr_of_tiles")
             counts = [int(x.strip()) for x in m_cnt.group(1).split(";")[0].split(",") if x.strip()]

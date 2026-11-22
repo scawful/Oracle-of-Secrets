@@ -3,11 +3,11 @@
   "schema_version": 1,
   "generated_from": "Sprites/registry.csv",
   "summary": {
-    "base_sprite_ids": 63,
-    "total_entries": 180,
-    "multi_variant_ids": 39,
+    "base_sprite_ids": 65,
+    "total_entries": 193,
+    "multi_variant_ids": 41,
     "parameterized_ids": 3,
-    "subtype_constants": 133
+    "subtype_constants": 146
   },
   "sprites": {
     "$03": {
@@ -670,6 +670,125 @@
         }
       ]
     },
+    "$2F": {
+      "id_hex": "$2F",
+      "id_dec": 47,
+      "primary_name": "Sprite_Loomi",
+      "asm_names": [
+        "Sprite_Loomi"
+      ],
+      "yaze_label": "Loomi Villager (Sky-Blue) / Loomi Villager (Dawn-Pink) / Loomi Villager (Sun-Gold) (+6 more)",
+      "group": "sky_loomi",
+      "paths": [
+        "Sprites/NPCs/sky_loomi.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype",
+        "room_or_area"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_Loomi",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D",
+          "display_label": "Loomi Villager (Sky-Blue)",
+          "subtype_const": "!Sub_Loomi_Blue",
+          "notes": "The Loomi Sky-Blue ground Picori villager (OOSG W2/3 $F7 Slot 1; universal LW SP4)",
+          "placement_notes": "Slot 1 sheet $F7 (spr $84); OW SS $3E/$3F & UW SS $7B/$7C; OW SprPal $01; Prep resolves subtype by area/coords when 0"
+        },
+        {
+          "name": "Sprite_Loomi",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "Any",
+          "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D",
+          "display_label": "Loomi Villager (Dawn-Pink)",
+          "subtype_const": "!Sub_Loomi_Pink",
+          "notes": "The Loomi Dawn-Pink ground Picori villager (OOSG W2/3 $F7 Slot 1; universal LW SP3)",
+          "placement_notes": "Slot 1 sheet $F7 (spr $84); universal LW SP3 ($06); Prep assigns on OW $86 (19/20)"
+        },
+        {
+          "name": "Sprite_Loomi",
+          "subtype": 2,
+          "subtype_hex": "$02",
+          "world_scope": "Any",
+          "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D",
+          "display_label": "Loomi Villager (Sun-Gold)",
+          "subtype_const": "!Sub_Loomi_Gold",
+          "notes": "The Loomi Sun-Gold ground Picori villager (OOSG W2/3 $F7 Slot 1; SprPal $01 SP6 aux3[$0A])",
+          "placement_notes": "Slot 1 sheet $F7 (spr $84); SprPal $01 SP6 ($0C); Prep assigns on OW $86 (11/19)"
+        },
+        {
+          "name": "Sprite_Loomi",
+          "subtype": 3,
+          "subtype_hex": "$03",
+          "world_scope": "Any",
+          "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D",
+          "display_label": "Loomi Villager (Meadow-Green)",
+          "subtype_const": "!Sub_Loomi_Green",
+          "notes": "The Loomi Meadow-Green ground Picori villager (OOSG W2/3 $F7 Slot 1; SprPal $01 SP5 aux3[$03])",
+          "placement_notes": "Slot 1 sheet $F7 (spr $84); SprPal $01 SP5 ($0A; shares Farore palette); Prep assigns on OW $86 (15/18)"
+        },
+        {
+          "name": "Sprite_Loomi",
+          "subtype": 4,
+          "subtype_hex": "$04",
+          "world_scope": "Any",
+          "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D",
+          "display_label": "Loomi Cloud-Rider (Sky-Blue)",
+          "subtype_const": "!Sub_Loomi_LakituBlue",
+          "notes": "The Loomi Sky-Blue Lakitu Cloud-Rider (bobbing SP2 ice-cyan cumulus puff + SP4 head)",
+          "placement_notes": "Slot 1 sheet $F7 (spr $84); bobbing +/-3px cumulus cloud (SP2 $04); no ground shadow/collision; OW $86 (29/15) & $8D (10/8)"
+        },
+        {
+          "name": "Sprite_Loomi",
+          "subtype": 5,
+          "subtype_hex": "$05",
+          "world_scope": "Any",
+          "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D",
+          "display_label": "Loomi Cloud-Rider (Dawn-Pink)",
+          "subtype_const": "!Sub_Loomi_LakituPink",
+          "notes": "The Loomi Dawn-Pink Lakitu Cloud-Rider (bobbing SP2 ice-cyan cumulus puff + SP3 head)",
+          "placement_notes": "Slot 1 sheet $F7 (spr $84); bobbing +/-3px cumulus cloud (SP2 $04); no ground shadow/collision; OW $86 (3/21)"
+        },
+        {
+          "name": "Sprite_Loomi",
+          "subtype": 6,
+          "subtype_hex": "$06",
+          "world_scope": "Any",
+          "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D",
+          "display_label": "Loomi Cloud-Rider (Sun-Gold)",
+          "subtype_const": "!Sub_Loomi_LakituGold",
+          "notes": "The Loomi Sun-Gold Lakitu Cloud-Rider (bobbing SP2 ice-cyan cumulus puff + SP6 head)",
+          "placement_notes": "Slot 1 sheet $F7 (spr $84); bobbing +/-3px cumulus cloud (SP2 $04); no ground shadow/collision; OW $8E (23/5)"
+        },
+        {
+          "name": "Sprite_Loomi",
+          "subtype": 7,
+          "subtype_hex": "$07",
+          "world_scope": "Any",
+          "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D",
+          "display_label": "Loomi Elder Gentari",
+          "subtype_const": "!Sub_Loomi_Elder",
+          "notes": "Sky Elder Gentari (Literal 1:1 MC Gentari sky-recolored robe; idle + talking wave sleeve)",
+          "placement_notes": "Slot 1 sheet $F7 (spr $84); universal LW SP4 ($08); 2-frame wave cadence; OW $86 (9/11)"
+        },
+        {
+          "name": "Sprite_Loomi",
+          "subtype": 8,
+          "subtype_hex": "$08",
+          "world_scope": "Any",
+          "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D",
+          "display_label": "Loomi Feather-Carrier",
+          "subtype_const": "!Sub_Loomi_Feather",
+          "notes": "Feather-Carrying Sky Loomi (Literal 1:1 MC Picori + giant SP2 white sky-feather)",
+          "placement_notes": "Slot 1 sheet $F7 (spr $84); SP4 body + SP2 giant feather (4 OAM tiles + shadow); OW $86 (20/11)"
+        }
+      ]
+    },
     "$30": {
       "id_hex": "$30",
       "id_dec": 48,
@@ -911,6 +1030,70 @@
           "subtype_const": "",
           "notes": "Zora Baby NPC/follower (hooks vanilla Locksmith $39)",
           "placement_notes": "Vanilla $39 hook; pulls D4 switches and becomes follower $09"
+        }
+      ]
+    },
+    "$3E": {
+      "id_hex": "$3E",
+      "id_dec": 62,
+      "primary_name": "Sprite_WindTribe",
+      "asm_names": [
+        "Sprite_WindTribe"
+      ],
+      "yaze_label": "Wind Tribe Elder Gregal / Wind Tribe Maiden Hailey / Wind Tribe Matriarch Siroc / Wind Tribe Sky Scholar",
+      "group": "sky_wind_tribe",
+      "paths": [
+        "Sprites/NPCs/sky_wind_tribe.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype",
+        "room_or_area"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_WindTribe",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D",
+          "display_label": "Wind Tribe Elder Gregal",
+          "subtype_const": "!Sub_WindTribe_Gregal",
+          "notes": "Wind Tribe Elder Gregal (Literal 1:1 MC Gregal; OOSG W2/3 $F8 Slot 2; universal LW SP4)",
+          "placement_notes": "Slot 2 sheet $F8 (spr $85); OW SS $3F/$3E & UW SS $7B (Room $00F7); 4-dir face Link; OW $84 (15/10) & $85 (22/13) & Room $00F7 (7/6)"
+        },
+        {
+          "name": "Sprite_WindTribe",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "Any",
+          "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D",
+          "display_label": "Wind Tribe Maiden Hailey",
+          "subtype_const": "!Sub_WindTribe_Hailey",
+          "notes": "Wind Tribe Maiden Hailey (Literal 1:1 MC Hailey; OOSG W2/3 $F8 Slot 2; universal LW SP4)",
+          "placement_notes": "Slot 2 sheet $F8 (spr $85); 4-dir face Link; OW $84 (19/16) & $85 (15/13) & Room $00F7 (5/18)"
+        },
+        {
+          "name": "Sprite_WindTribe",
+          "subtype": 2,
+          "subtype_hex": "$02",
+          "world_scope": "Any",
+          "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D",
+          "display_label": "Wind Tribe Matriarch Siroc",
+          "subtype_const": "!Sub_WindTribe_Siroc",
+          "notes": "Wind Tribe Matriarch Siroc (Literal 1:1 MC Siroc w/ wooden sage staff; 5 OAM tiles + shadow)",
+          "placement_notes": "Slot 2 sheet $F8 (spr $85); 5 OAM tiles (robe/head/bun/staff) + shadow; OW $85 (16/20) & Room $00F7 (9/7)"
+        },
+        {
+          "name": "Sprite_WindTribe",
+          "subtype": 3,
+          "subtype_hex": "$03",
+          "world_scope": "Any",
+          "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D",
+          "display_label": "Wind Tribe Sky Scholar",
+          "subtype_const": "!Sub_WindTribe_Scholar",
+          "notes": "Wind Tribe Sky Scholar (Literal 1:1 MC Scholar w/ topknot + shared Hailey cloak; D/U facing)",
+          "placement_notes": "Slot 2 sheet $F8 (spr $85); 3 OAM tiles D / 2 OAM tiles U + shadow; OW $84 (12/13) & Room $00F7 (10/18 & 10/24)"
         }
       ]
     },
@@ -3455,6 +3638,96 @@
       "world_scope": "Any",
       "room_scope": "Any"
     },
+    "!Sub_Loomi_Blue": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$2F",
+      "sprite_id_dec": 47,
+      "sprite_name": "Sprite_Loomi",
+      "display_label": "Loomi Villager (Sky-Blue)",
+      "world_scope": "Any",
+      "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D"
+    },
+    "!Sub_Loomi_Pink": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$2F",
+      "sprite_id_dec": 47,
+      "sprite_name": "Sprite_Loomi",
+      "display_label": "Loomi Villager (Dawn-Pink)",
+      "world_scope": "Any",
+      "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D"
+    },
+    "!Sub_Loomi_Gold": {
+      "value_hex": "$02",
+      "value_dec": 2,
+      "sprite_id": "$2F",
+      "sprite_id_dec": 47,
+      "sprite_name": "Sprite_Loomi",
+      "display_label": "Loomi Villager (Sun-Gold)",
+      "world_scope": "Any",
+      "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D"
+    },
+    "!Sub_Loomi_Green": {
+      "value_hex": "$03",
+      "value_dec": 3,
+      "sprite_id": "$2F",
+      "sprite_id_dec": 47,
+      "sprite_name": "Sprite_Loomi",
+      "display_label": "Loomi Villager (Meadow-Green)",
+      "world_scope": "Any",
+      "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D"
+    },
+    "!Sub_Loomi_LakituBlue": {
+      "value_hex": "$04",
+      "value_dec": 4,
+      "sprite_id": "$2F",
+      "sprite_id_dec": 47,
+      "sprite_name": "Sprite_Loomi",
+      "display_label": "Loomi Cloud-Rider (Sky-Blue)",
+      "world_scope": "Any",
+      "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D"
+    },
+    "!Sub_Loomi_LakituPink": {
+      "value_hex": "$05",
+      "value_dec": 5,
+      "sprite_id": "$2F",
+      "sprite_id_dec": 47,
+      "sprite_name": "Sprite_Loomi",
+      "display_label": "Loomi Cloud-Rider (Dawn-Pink)",
+      "world_scope": "Any",
+      "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D"
+    },
+    "!Sub_Loomi_LakituGold": {
+      "value_hex": "$06",
+      "value_dec": 6,
+      "sprite_id": "$2F",
+      "sprite_id_dec": 47,
+      "sprite_name": "Sprite_Loomi",
+      "display_label": "Loomi Cloud-Rider (Sun-Gold)",
+      "world_scope": "Any",
+      "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D"
+    },
+    "!Sub_Loomi_Elder": {
+      "value_hex": "$07",
+      "value_dec": 7,
+      "sprite_id": "$2F",
+      "sprite_id_dec": 47,
+      "sprite_name": "Sprite_Loomi",
+      "display_label": "Loomi Elder Gentari",
+      "world_scope": "Any",
+      "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D"
+    },
+    "!Sub_Loomi_Feather": {
+      "value_hex": "$08",
+      "value_dec": 8,
+      "sprite_id": "$2F",
+      "sprite_id_dec": 47,
+      "sprite_name": "Sprite_Loomi",
+      "display_label": "Loomi Feather-Carrier",
+      "world_scope": "Any",
+      "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D"
+    },
     "!Sub_Wayward_MilkCart": {
       "value_hex": "$00",
       "value_dec": 0,
@@ -3614,6 +3887,46 @@
       "display_label": "River Zora (Cobalt Swim)",
       "world_scope": "Any",
       "room_scope": "Any"
+    },
+    "!Sub_WindTribe_Gregal": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$3E",
+      "sprite_id_dec": 62,
+      "sprite_name": "Sprite_WindTribe",
+      "display_label": "Wind Tribe Elder Gregal",
+      "world_scope": "Any",
+      "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D"
+    },
+    "!Sub_WindTribe_Hailey": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$3E",
+      "sprite_id_dec": 62,
+      "sprite_name": "Sprite_WindTribe",
+      "display_label": "Wind Tribe Maiden Hailey",
+      "world_scope": "Any",
+      "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D"
+    },
+    "!Sub_WindTribe_Siroc": {
+      "value_hex": "$02",
+      "value_dec": 2,
+      "sprite_id": "$3E",
+      "sprite_id_dec": 62,
+      "sprite_name": "Sprite_WindTribe",
+      "display_label": "Wind Tribe Matriarch Siroc",
+      "world_scope": "Any",
+      "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D"
+    },
+    "!Sub_WindTribe_Scholar": {
+      "value_hex": "$03",
+      "value_dec": 3,
+      "sprite_id": "$3E",
+      "sprite_id_dec": 62,
+      "sprite_name": "Sprite_WindTribe",
+      "display_label": "Wind Tribe Sky Scholar",
+      "world_scope": "Any",
+      "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D"
     },
     "!Sub_GanonBall_Orb": {
       "value_hex": "$00",
@@ -4550,9 +4863,11 @@
     "37": "Village Dog (Stray) / Eon Dog (Abyss) / Village Dog (Richard's Dog)",
     "44": "Goriya (Auto Palette) / Goriya Boomerang (Projectile) / Goriya (Red) (+4 more)",
     "45": "Horse NPC (Epona) / Fishing Rod Floater",
+    "47": "Loomi Villager (Sky-Blue) / Loomi Villager (Dawn-Pink) / Loomi Villager (Sun-Gold) (+6 more)",
     "48": "Horse & Lon Lon Milk Cart / Malon (Wayward Milk Stand) / Pack Peddler (Curio Merchant) (+7 more)",
     "52": "River Zora (6 variants: Coral-Teal Walk / Coral-Teal Swim / Swamp Jade Walk / ...)",
     "57": "Zora Baby",
+    "62": "Wind Tribe Elder Gregal / Wind Tribe Maiden Hailey / Wind Tribe Matriarch Siroc / Wind Tribe Sky Scholar",
     "70": "Ganon Ball (Energy Volley / Fire Bat)",
     "82": "Collectible (Pineapple & Seashell / Meadow Blade / Rock Meat)",
     "87": "Desert Garo NPC",
@@ -4615,9 +4930,11 @@
     "0x25": "Village Dog (Stray) / Eon Dog (Abyss) / Village Dog (Richard's Dog)",
     "0x2C": "Goriya (Auto Palette) / Goriya Boomerang (Projectile) / Goriya (Red) (+4 more)",
     "0x2D": "Horse NPC (Epona) / Fishing Rod Floater",
+    "0x2F": "Loomi Villager (Sky-Blue) / Loomi Villager (Dawn-Pink) / Loomi Villager (Sun-Gold) (+6 more)",
     "0x30": "Horse & Lon Lon Milk Cart / Malon (Wayward Milk Stand) / Pack Peddler (Curio Merchant) (+7 more)",
     "0x34": "River Zora (6 variants: Coral-Teal Walk / Coral-Teal Swim / Swamp Jade Walk / ...)",
     "0x39": "Zora Baby",
+    "0x3E": "Wind Tribe Elder Gregal / Wind Tribe Maiden Hailey / Wind Tribe Matriarch Siroc / Wind Tribe Sky Scholar",
     "0x46": "Ganon Ball (Energy Volley / Fire Bat)",
     "0x52": "Collectible (Pineapple & Seashell / Meadow Blade / Rock Meat)",
     "0x57": "Desert Garo NPC",
