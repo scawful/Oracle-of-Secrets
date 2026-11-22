@@ -123,12 +123,13 @@ def emit_binding(out,report):
     (binding/'frames.asm').write_text('\n'.join(lines)+'\n')
     spec=json.loads((ROOT/'Data/graphics/source_sprite_sheets.json').read_text())
     spec['schema_version']=2
+    spec['sheets']=[e for e in spec['sheets'] if e.get('global_sheet') not in ('0xDF','0xE0','0xE1','0xE2')]
     for page,sheet in enumerate(report['sheets']):
         global_id=0xDF+page
         (binding/f'atlas-{global_id:02X}.txt').write_bytes((out/f'actor-page-{page}.txt').read_bytes())
-        spec['sheets'].append(dict(global_sheet=f'0x{global_id:02X}',source=f'd4_zora/atlas-{global_id:02X}.txt',
+        spec['sheets'].append(dict(global_sheet=f'0x{global_id:02X}',worlds=[3],source=f'd4_zora/atlas-{global_id:02X}.txt',
                                    decoded_sha256=sheet['sha256'],why='Accepted D4 River protector and bronze pirate warden; Princess source cells and Baby upload slots preserved.'))
-    (binding/'d4_zora_sprite_sheets.json').write_text(json.dumps(spec,indent=2)+'\n')
+    (binding/'source_sprite_sheets.json').write_text(json.dumps(spec,indent=2)+'\n')
     report['binding']=dict(palette_rows=PALETTE_ROWS,colour_indices=[1,7],spriteset='4F',
                            sprite_relative_sheets=['6C','6D','6E','6F'],global_sheets=['DF','E0','E1','E2'],
                            asm_entries=len(entries),source_installed=False)

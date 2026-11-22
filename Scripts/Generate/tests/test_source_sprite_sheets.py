@@ -16,7 +16,10 @@ import zlib
 
 ROOT = Path(__file__).resolve().parents[3]
 GEN = ROOT/'Scripts/Generate'
-sys.path.insert(0, str(GEN))
+TESTS_DIR = Path(__file__).resolve().parent
+for p in (GEN, TESTS_DIR):
+    if str(p) not in sys.path:
+        sys.path.insert(0, str(p))
 import lz2
 import sheet_codec as codec
 import sheet_overrides as sheets
@@ -222,55 +225,43 @@ class SourceSheets(unittest.TestCase):
         self.assertEqual(metadata['owned_region']['pc_end'],'0x208000')
         self.assertEqual(metadata['global_region']['pc_end'],'0x240000')
 
-    def test_d4_manifest_tracks_selected_art_and_preserves_standard_entries(self):
-        import asm_source
-        with mock.patch.object(asm_source, '_load_global_defines', return_value={'ENABLE_D4_ZORA_REDESIGN':1}):
-            metadata=sheets.source_metadata(ROOT)
-        standard_globals=_spec_globals(sheets.read_spec(ROOT/sheets.SPEC))
-        d4_globals=_spec_globals(sheets.read_spec(ROOT/sheets.D4_SPEC))
-        self.assertEqual(metadata['global_sheet_ids'],[f'0x{g:02X}' for g in d4_globals])
-        self.assertGreater(len(d4_globals), len(standard_globals))
-        self.assertEqual(d4_globals[:len(standard_globals)], standard_globals)
-        self.assertEqual(metadata['generated_include'],'Core/Generated/d4_zora_sprite_sheets/sheet_overrides.asm')
-        standard=sheets.read_spec(ROOT/sheets.SPEC)
-        changed=sheets.read_spec(ROOT/sheets.D4_SPEC)
-        changed['sheets'][0]['why']='unauthorized inherited change'
-        with mock.patch.object(asm_source, '_load_global_defines', return_value={'ENABLE_D4_ZORA_REDESIGN':1}), \
-             mock.patch.object(sheets,'read_spec',side_effect=[standard,changed]), \
-             self.assertRaisesRegex(ValueError,'preserve every standard'):
-            sheets.selected_sources(ROOT)
+    def test_source_metadata_tracks_world_claims_and_window_region(self):
+        metadata = sheets.source_metadata(ROOT)
+        spec = sheets.read_spec(ROOT / sheets.SPEC)
+        spec_globals = _spec_globals(spec)
+        self.assertEqual(metadata['global_sheet_ids'], [f'0x{g:02X}' for g in spec_globals])
+        self.assertEqual(metadata['generated_include'], 'Core/Generated/source_sprite_sheets/sheet_overrides.asm')
+        self.assertEqual(metadata['window_region']['bank'], '0x5D')
+        self.assertEqual(metadata['window_region']['start'], '0x5DFC00')
+        self.assertEqual(metadata['window_region']['pc_start'], '0x2EFC00')
+        self.assertIn('0xE3', metadata['world_sheet_ids']['0'])
+        self.assertIn('0xF7', metadata['world_sheet_ids']['1'])
+        self.assertIn('0xEB', metadata['world_sheet_ids']['2'])
+        self.assertIn('0xDF', metadata['world_sheet_ids']['3'])
+        self.assertFalse(hasattr(sheets, 'D4_SPEC'))
 
-    def test_d4_overlap_policy_rejects_neighbor_and_foreign_emissions(self):
+    def test_window_overlap_policy_rejects_neighbor_and_foreign_emissions(self):
         module_path=ROOT/'Scripts/Build/check_zscream_overlap.py'
         spec=importlib.util.spec_from_file_location('d4_overlap',module_path)
         overlap=importlib.util.module_from_spec(spec);spec.loader.exec_module(overlap)
-        owner='Core/Generated/d4_zora_sprite_sheets/sheet_overrides.asm'
+        owner='Core/Generated/source_sprite_sheets/sheet_overrides.asm'
         def allowed(source,pc):
             return any(source==s and begin<=pc<=end for s,begin,end in overlap.OWNED_REGIONS)
-        self.assertTrue(allowed(owner,0x11FDDF))
-        self.assertTrue(allowed(owner,0x11FFE2))
-        self.assertTrue(allowed(owner,0x11FDE3))
-        self.assertTrue(allowed(owner,0x11FFE6))
-        self.assertTrue(allowed(owner,0x11FDE7))
-        self.assertTrue(allowed(owner,0x11FFE7))
-        self.assertTrue(allowed(owner,0x11FDE8))
-        self.assertTrue(allowed(owner,0x11FFE9))
-        self.assertTrue(allowed(owner,0x11FDEA))
-        self.assertTrue(allowed(owner,0x11FFEA))
-        for row in (0x82,0xAB,0xCF,0xD2,*range(0xEB,0xF3),*range(0xF5,0xFD)):
+        for row in (0x82,0xA6,0xAB,0xAC,0xB3,0xB6,0xBA,0xD7):
             for table in (0x11FD00,0x11FE00,0x11FF00):
                 self.assertTrue(allowed(owner,table+row))
-        self.assertFalse(allowed(owner,0x11FDF3))
-        self.assertFalse(allowed(owner,0x11FFFE))
-        self.assertFalse(allowed(owner,0x11FDDE))
-        self.assertFalse(allowed('Sprites/Bosses/d4_pressure_warden.asm',0x11FDDF))
+        for table in (0x2EFC00, 0x2EFC80, 0x2EFD00):
+            self.assertTrue(allowed(owner, table + 3 * 32 + (0xDF - 0xDF)))
+            self.assertTrue(allowed(owner, table + 2 * 32 + (0xEB - 0xDF)))
+            self.assertTrue(allowed(owner, table + 0 * 32 + (0xFA - 0xDF)))
+        self.assertFalse(allowed('Sprites/Bosses/d4_pressure_warden.asm', 0x2EFC00))
         kit_owner='Dungeons/Data/kits/kits.asm'
         for row in (0xEA,0xEB,0xF0,0xF1,0xF2,0xF5,0xF6,0xF7,0xF8,0xF9,0xFA,0xFB,0xFC):
-            for table in (0x11FD00,0x11FE00,0x11FF00):
-                self.assertFalse(allowed(kit_owner,table+row))
+            for table in (0x2EFC00,0x2EFC80,0x2EFD00):
+                self.assertFalse(allowed(kit_owner, table + 3 * 32 + (row - 0xDF)))
         for row in (0xF3,0xF4,0xFD,0xFE):
-            for table in (0x11FD00,0x11FE00,0x11FF00):
-                self.assertTrue(allowed(kit_owner,table+row))
+            for table in (0x2EFC00,0x2EFC80,0x2EFD00):
+                self.assertTrue(allowed(kit_owner, table + 3 * 32 + (row - 0xDF)))
         import gen_wall_profiles
         self.assertEqual(gen_wall_profiles.KIT_SHEETS,set(range(0xF3,0xFF))-{0xF5,0xF6,0xF7,0xF8,0xF9,0xFA,0xFB,0xFC})
         kits_dir=self.root/'kits';kits_dir.mkdir(exist_ok=True)
@@ -322,8 +313,8 @@ class SourceSheets(unittest.TestCase):
         self.write_spec()
         _, old_items = sheets.build(self.spec_path, self.base)
         self.spec['schema_version'] = 2
-        for g in (0xDF, 0xFE):
-            self.spec['sheets'].append(dict(global_sheet=hex(g), source='sheet.txt',
+        for g, ws in ((0xDF, [3]), (0xFE, [0, 2])):
+            self.spec['sheets'].append(dict(global_sheet=hex(g), worlds=ws, source='sheet.txt',
                 decoded_sha256=hashlib.sha256(self.raw).hexdigest(), why='synthetic source preservation vector'))
         self.write_spec()
         self.reservation_root()
@@ -343,7 +334,12 @@ class SourceSheets(unittest.TestCase):
             self.assertEqual((out/name).read_bytes(), payload)
         include = outputs[Path('sheet_overrides.asm')].decode()
         for item in items:
-            self.assertIn(f'org ${sheets.NEW_BANK+item["g"]:06X}', include)
+            if not item['new']:
+                self.assertIn(f'org ${sheets.NEW_BANK+item["g"]:06X}', include)
+            else:
+                for w in item['worlds']:
+                    idx = w * sheets.WINDOW_COUNT + (item['g'] - sheets.WINDOW_BASE)
+                    self.assertIn(f'org ${sheets.WINDOW_BANK+idx:06X}', include)
             self.assertEqual(lz2.decompress(item['stream'], max_output=0x600)[0], self.raw)
         # The normal build checks tracked output and includes it after initialization.
         main = (ROOT/'Oracle_main.asm').read_text()
@@ -354,8 +350,8 @@ class SourceSheets(unittest.TestCase):
         self.assertEqual(self.base.read_bytes(), self.rom)
 
     def test_new_globals_pack_in_bank_47_and_legacy_stays_in_bank_40(self):
-        def new(g):
-            return dict(global_sheet=hex(g), source='sheet.txt',
+        def new(g, worlds):
+            return dict(global_sheet=hex(g), worlds=worlds, source='sheet.txt',
                         decoded_sha256=hashlib.sha256(self.raw).hexdigest(), why='synthetic bank $47 vector')
         # Legacy-only output never writes bank $47, so ordinary builds keep their size.
         _, legacy = sheets.build(self.spec_path, self.base)
@@ -363,7 +359,7 @@ class SourceSheets(unittest.TestCase):
         self.assertNotIn('$478000', include)
         self.assertEqual(sorted(map(str, sheets.generated_files(legacy))), ['sheet_overrides.asm', 'sheets/spr64.bin'])
         self.spec['schema_version'] = 2
-        self.spec['sheets'] += [new(0xDF), new(0xFE)]; self.write_spec()
+        self.spec['sheets'] += [new(0xDF, [0]), new(0xFE, [3])]; self.write_spec()
         _, items = sheets.build(self.spec_path, self.base)
         self.assertEqual(items[:1], legacy)
         self.assertEqual([i['snes'] for i in items[1:]], [0x478000, 0x478000+len(items[1]['stream'])])
@@ -372,16 +368,20 @@ class SourceSheets(unittest.TestCase):
         include = files[Path('sheet_overrides.asm')].decode()
         self.assertIn('org $478000\nSourceGlobalSheet_DF: incbin "sheets/gDF.bin"\nSourceGlobalSheet_FE: incbin "sheets/gFE.bin"', include)
         for item in items[1:]:
-            self.assertIn(f'org ${sheets.NEW_BANK+item["g"]:06X} ; @hook module=Core kind=data protected_size=1\n  db $C7', include)
+            for w in item['worlds']:
+                idx = w * sheets.WINDOW_COUNT + (item['g'] - sheets.WINDOW_BASE)
+                self.assertIn(f'org ${sheets.WINDOW_BANK+idx:06X} ; @hook module=Core kind=data protected_size=1\n  db $C7', include)
             self.assertEqual(lz2.decompress(item['stream'], max_output=0x600), (self.raw, len(item['stream'])))
         self.assertNotIn(f'${sheets.NEW_BANK+0xFF:06X}', include)
 
     def test_bank_47_capacity_occupancy_and_owner_refused(self):
         self.spec.update(schema_version=2, encoding='stored')
-        fit = 0x8000 // len(lz2.stored(self.raw))
+        stream_size = len(lz2.stored(self.raw))
+        fit = ((sheets.D4_FRAME_START - sheets.GLOBAL_START) // stream_size
+               + (sheets.GLOBAL_START + sheets.GLOBAL_CAPACITY - sheets.D4_FRAME_END) // stream_size)
         self.assertLess(fit, 0xFE-0xDF+1, 'stored 3bpp sheets must not all fit one bank')
         def globals_(n):
-            return [dict(global_sheet=hex(0xDF+i), source='sheet.txt', decoded_sha256=hashlib.sha256(self.raw).hexdigest(),
+            return [dict(global_sheet=hex(0xDF+i), worlds=[3], source='sheet.txt', decoded_sha256=hashlib.sha256(self.raw).hexdigest(),
                          why='synthetic') for i in range(n)]
         self.spec['sheets'] = globals_(fit); self.write_spec()
         _, items = sheets.build(self.spec_path, self.base)
@@ -419,7 +419,7 @@ class SourceSheets(unittest.TestCase):
             sheets.validate_reservation(self.root, self.rom)
 
     def test_new_global_schema_guards_and_unsupported_roles(self):
-        new = dict(global_sheet='0xDF', source='sheet.txt',
+        new = dict(global_sheet='0xDF', worlds=[3], source='sheet.txt',
                    decoded_sha256=hashlib.sha256(self.raw).hexdigest(), why='synthetic')
         self.spec['schema_version'] = 2
         self.spec['sheets'] = [new]
@@ -433,6 +433,21 @@ class SourceSheets(unittest.TestCase):
             self.spec['sheets'] = [dict(new, global_sheet=g)]; self.write_spec()
             with self.assertRaisesRegex(ValueError, 'DF-.*FE'):
                 sheets.build(self.spec_path, self.base)
+        for bad_worlds in ([], [4], [-1], [0, 0]):
+            self.spec['sheets'] = [dict(new, worlds=bad_worlds)]; self.write_spec()
+            with self.assertRaisesRegex(ValueError, 'world IDs'):
+                sheets.build(self.spec_path, self.base)
+        no_worlds = dict(new)
+        no_worlds.pop('worlds')
+        self.spec['sheets'] = [no_worlds]; self.write_spec()
+        with self.assertRaisesRegex(ValueError, 'invalid new global sheet keys'):
+            sheets.build(self.spec_path, self.base)
+        # Same global sheet ID across disjoint worlds is permitted; overlap in a world fails.
+        self.spec['sheets'] = [dict(new, worlds=[0]), dict(new, worlds=[2])]; self.write_spec()
+        sheets.build(self.spec_path, self.base)
+        self.spec['sheets'] = [dict(new, worlds=[0, 2]), dict(new, worlds=[2])]; self.write_spec()
+        with self.assertRaisesRegex(ValueError, 'duplicate'):
+            sheets.build(self.spec_path, self.base)
         self.spec['sheets'] = [dict(new, decoded_sha256='0'*64)]; self.write_spec()
         with self.assertRaisesRegex(ValueError, 'decoded source changed'):
             sheets.build(self.spec_path, self.base)
@@ -449,9 +464,9 @@ class SourceSheets(unittest.TestCase):
     def test_d4_streams_skip_frame_records_without_moving_prior_streams(self):
         self.spec.update(schema_version=2, encoding='stored')
         count=(sheets.D4_FRAME_START-sheets.GLOBAL_START)//len(lz2.stored(self.raw))
-        self.spec['sheets']=[dict(global_sheet=hex(0xDF+i),source='sheet.txt',
+        self.spec['sheets']=[dict(global_sheet=hex(0xDF+i),worlds=[3],source='sheet.txt',
             decoded_sha256=hashlib.sha256(self.raw).hexdigest(),why='D4 boundary vector') for i in range(count)]
-        self.spec_path=self.root/sheets.D4_SPEC.name;self.write_spec()
+        self.spec_path=self.root/sheets.SPEC.name;self.write_spec()
         _,items=sheets.build(self.spec_path,self.base)
         self.assertLessEqual(items[-1]['snes']+len(items[-1]['stream']),sheets.D4_FRAME_START)
         prior=items
@@ -462,20 +477,16 @@ class SourceSheets(unittest.TestCase):
         include=sheets.asm_text(items)
         self.assertIn(f'org ${sheets.D4_FRAME_END:06X}\nSourceGlobalSheet_{items[-1]["g"]:02X}:',include)
         self.assertIn(f'  db ${(items[-1]["snes"] >> 8) & 255:02X}',include)
-        # The same streams still fit the standard bank-wide allocation.
-        self.spec_path=self.root/'standard.json';self.write_spec()
-        _,items=sheets.build(self.spec_path,self.base)
-        self.assertGreater(items[-1]['snes']+len(items[-1]['stream']),sheets.D4_FRAME_START)
 
     def test_d4_reserved_gap_and_final_bank_capacity_are_both_preserved(self):
         self.spec.update(schema_version=2,encoding='stored')
         stream_size=len(lz2.stored(self.raw))
         before=(sheets.D4_FRAME_START-sheets.GLOBAL_START)//stream_size
         after=(sheets.GLOBAL_START+sheets.GLOBAL_CAPACITY-sheets.D4_FRAME_END)//stream_size
-        self.spec['sheets']=[dict(global_sheet=hex(0xDF+i),source='sheet.txt',
+        self.spec['sheets']=[dict(global_sheet=hex(0xDF+i),worlds=[3],source='sheet.txt',
             decoded_sha256=hashlib.sha256(self.raw).hexdigest(),why='D4 full-bank vector')
             for i in range(before+after)]
-        self.spec_path=self.root/sheets.D4_SPEC.name;self.write_spec()
+        self.spec_path=self.root/sheets.SPEC.name;self.write_spec()
         _,items=sheets.build(self.spec_path,self.base)
         for item in items:
             self.assertFalse(item['snes'] < sheets.D4_FRAME_END and
@@ -498,9 +509,9 @@ class SourceSheets(unittest.TestCase):
     def test_flagged_d4_stream_can_jump_gap_without_changing_unflagged_output(self):
         self.spec.update(schema_version=2,encoding='stored')
         count=(sheets.D4_FRAME_START-sheets.GLOBAL_START)//len(lz2.stored(self.raw))
-        entry=dict(source='sheet.txt',decoded_sha256=hashlib.sha256(self.raw).hexdigest(),why='D4 flagged vector')
+        entry=dict(source='sheet.txt',worlds=[3],decoded_sha256=hashlib.sha256(self.raw).hexdigest(),why='D4 flagged vector')
         self.spec['sheets']=[dict(entry,global_sheet=hex(0xDF+i)) for i in range(count)]
-        self.spec_path=self.root/sheets.D4_SPEC.name;self.write_spec()
+        self.spec_path=self.root/sheets.SPEC.name;self.write_spec()
         _,prior=sheets.build(self.spec_path,self.base)
         self.spec['sheets'].append(dict(entry,global_sheet='0xFE',flag='ENABLE_SKY_ROOM_SKY'))
         self.write_spec()
@@ -517,7 +528,7 @@ class SourceSheets(unittest.TestCase):
         out=self.root/'generated';sheets.write_outputs(out,files,[self.base,self.spec_path])
         self.assertEqual((out/'frame_tables.asm').read_bytes(),frame_source)
         self.assertEqual(sheets.generated_files(items),{k:v for k,v in files.items() if k!=Path('frame_tables.asm')})
-        argv=['sheet_overrides.py',str(ROOT/sheets.D4_SPEC),'--root',str(ROOT),
+        argv=['sheet_overrides.py',str(ROOT/sheets.SPEC),'--root',str(ROOT),
               '--base-rom',str(self.base),'--out-dir',str(out),'--check']
         with mock.patch.object(sys,'argv',argv),mock.patch.object(sheets,'build',return_value=(self.spec,items)):
             self.assertEqual(sheets.main(),0)

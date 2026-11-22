@@ -278,13 +278,24 @@ Oracle_EonOwl_ArrivalSheet:
 
 incsrc "{ROOT}/Core/gfx_sheet_table.asm"
 
-; Simulate Core/Generated/d4_zora_sprite_sheets/sheet_overrides.asm replacing $FA/$FB for sprites
-org $23FDFA : db $C7
-org $23FEFA : db $AD
-org $23FFFA : db $00
-org $23FDFB : db $C7
-org $23FEFB : db $B0
-org $23FFFB : db $E0
+; Simulate Core/Generated/source_sprite_sheets/sheet_overrides.asm placing $FA/$FB in
+; Option C window worlds 0/1/3 (LW/DW/Dungeon), preserving world=2 Dragon Ship.
+; PunchGoron ($FA) in LW (w=0), DW (w=1), Dungeon (w=3); GbcTingle ($FB) in DW (w=1), Dungeon (w=3).
+org $5DFC00+(0*32)+($FA-$DF) : db $C7
+org $5DFC80+(0*32)+($FA-$DF) : db $AD
+org $5DFD00+(0*32)+($FA-$DF) : db $00
+org $5DFC00+(1*32)+($FA-$DF) : db $C7
+org $5DFC80+(1*32)+($FA-$DF) : db $AD
+org $5DFD00+(1*32)+($FA-$DF) : db $00
+org $5DFC00+(3*32)+($FA-$DF) : db $C7
+org $5DFC80+(3*32)+($FA-$DF) : db $AD
+org $5DFD00+(3*32)+($FA-$DF) : db $00
+org $5DFC00+(1*32)+($FB-$DF) : db $C7
+org $5DFC80+(1*32)+($FB-$DF) : db $B0
+org $5DFD00+(1*32)+($FB-$DF) : db $E0
+org $5DFC00+(3*32)+($FB-$DF) : db $C7
+org $5DFC80+(3*32)+($FB-$DF) : db $B0
+org $5DFD00+(3*32)+($FB-$DF) : db $E0
 """
         with tempfile.TemporaryDirectory() as td:
             rom, labels = _assemble(Path(td), "dragon_ship_bg", buf, asm_src)
@@ -295,7 +306,7 @@ org $23FFFB : db $E0
             def read24(fx: Fixture) -> int:
                 return fx.get(0x7E00C8) | (fx.get(0x7E00C9) << 8) | (fx.get(0x7E00CA) << 16)
 
-            # 1. SW $B5 and $BD BG sheets $FA/$FB MUST resolve to Dragon Ship $A3F2A2/$A3F6E8
+            # 1. SW $B5 and $BD (world=2 Special) BG sheets $FA/$FB MUST resolve to Dragon Ship $A3F2A2/$A3F6E8
             for area in (0xB5, 0xBD):
                 for sid, exp in ((0xFA, 0xA3F2A2), (0xFB, 0xA3F6E8)):
                     fx = Fixture(lib, rom, labels)
@@ -304,16 +315,22 @@ org $23FFFB : db $E0
                     _run_call(fx, bg_fn, y=sid, m16=False, x16=False)
                     self.assertEqual(read24(fx), exp, f"SW 0x{area:02X} BG 0x{sid:02X}")
 
-            # 2. Sprite loader ($87 Punching Goron -> $FA-$73=$87, $88 Tingle -> $FB-$73=$88)
-            #    MUST STILL resolve to sprite overrides $C7AD00/$C7B0E0 even on SW $B5
-            for rel_sid, exp in ((0x87, 0xC7AD00), (0x88, 0xC7B0E0)):
+            # 2. Sprite loader ($87 Punching Goron -> $FA-$73=$87 in LW/DW/Dungeon,
+            #    $88 GbcTingle -> $FB-$73=$88 in DW/Dungeon) resolves to $C7AD00/$C7B0E0
+            for indoors, area, rel_sid, exp in (
+                (0x00, 0x30, 0x87, 0xC7AD00),  # LW PunchGoron
+                (0x00, 0x40, 0x87, 0xC7AD00),  # DW PunchGoron
+                (0x00, 0x40, 0x88, 0xC7B0E0),  # DW GbcTingle
+                (0x01, 0xB5, 0x87, 0xC7AD00),  # Dungeon PunchGoron
+                (0x01, 0xB5, 0x88, 0xC7B0E0),  # Dungeon GbcTingle
+            ):
                 fx = Fixture(lib, rom, labels)
-                fx.put(0x7E001B, 0x00)
-                fx.put(0x7E008A, 0xB5)
+                fx.put(0x7E001B, indoors)
+                fx.put(0x7E008A, area)
                 _run_call(fx, spr_fn, y=rel_sid, m16=False, x16=False)
-                self.assertEqual(read24(fx), exp, f"Spr 0x{rel_sid:02X}")
+                self.assertEqual(read24(fx), exp, f"Spr 0x{rel_sid:02X} indoors={indoors} area=0x{area:02X}")
 
-            # 3. Underworld ($1B != 0) or non-ship OW ($8A=$30) must read normal table
+            # 3. Underworld ($1B != 0) BG reads world=3 window ($C7AD00) rather than Dragon Ship
             fx = Fixture(lib, rom, labels)
             fx.put(0x7E001B, 0x01)
             fx.put(0x7E008A, 0xB5)

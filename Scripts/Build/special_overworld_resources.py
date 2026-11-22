@@ -96,9 +96,8 @@ def _graphics_sources(value, graphics_root):
     _require(type(provenance) is dict, 'GRAPHICS_SOURCE_INVALID')
     root = Path(graphics_root).resolve(strict=True)
     ordinary_name = 'Data/graphics/source_sprite_sheets.json'
-    d4_name = 'Data/graphics/d4_zora_sprite_sheets.json'
     spec_name = provenance.get('spec')
-    _require(spec_name in (ordinary_name, d4_name), 'GRAPHICS_SPEC_MISMATCH')
+    _require(spec_name == ordinary_name, 'GRAPHICS_SPEC_MISMATCH')
     spec_path = root / spec_name
     _require(spec_path.resolve(strict=True) == spec_path, 'GRAPHICS_SPEC_PATH_INVALID')
     _require(provenance.get('spec_sha1') == hashlib.sha1(spec_path.read_bytes()).hexdigest(),
@@ -106,7 +105,6 @@ def _graphics_sources(value, graphics_root):
     spec = sheet_overrides.read_spec(spec_path)
     globals_ = [entry for entry in spec['sheets'] if 'global_sheet' in entry]
     names = {entry['flag'] for entry in globals_ if entry.get('flag')}
-    names.update(('ENABLE_D4_ZORA_REDESIGN',))
     optional_names = {'ENABLE_SOURCE_SPRITE_SHEETS'}
     defines, define_files = {}, {}
     for relative in ('Util/macros.asm', 'Config/module_flags.asm', 'Config/feature_flags.asm'):
@@ -133,23 +131,17 @@ def _graphics_sources(value, graphics_root):
     if 'ENABLE_SOURCE_SPRITE_SHEETS' in defines:
         _require(defines['ENABLE_SOURCE_SPRITE_SHEETS'] == 1,
                  'GRAPHICS_SOURCE_FEATURE_DISABLED')
-    d4_selected = defines['ENABLE_D4_ZORA_REDESIGN'] != 0
-    _require(spec_name == (d4_name if d4_selected else ordinary_name),
-             'GRAPHICS_SPEC_SELECTION_MISMATCH')
-    ordinary_sha1 = None
-    if d4_selected:
-        ordinary_path = root / ordinary_name
-        _require(ordinary_path.resolve(strict=True) == ordinary_path,
-                 'GRAPHICS_SPEC_PATH_INVALID')
-        ordinary = sheet_overrides.read_spec(ordinary_path)
-        _require(spec['sheets'][:len(ordinary['sheets'])] == ordinary['sheets'],
-                 'GRAPHICS_D4_STANDARD_PREFIX_MISMATCH')
-        ordinary_sha1 = hashlib.sha1(ordinary_path.read_bytes()).hexdigest()
-    selected = {sheet_overrides.number(entry['global_sheet']): entry
-                for entry in globals_ if not entry.get('flag')}
+    selected = {}
     for entry in globals_:
-        if entry.get('flag') and defines[entry['flag']] != 0:
-            selected[sheet_overrides.number(entry['global_sheet'])] = entry
+        if entry.get('flag') and defines[entry['flag']] == 0:
+            continue
+        sheet = sheet_overrides.number(entry['global_sheet'])
+        if sheet not in selected:
+            selected[sheet] = entry
+        elif 2 in entry.get('worlds', ()) and 2 not in selected[sheet].get('worlds', ()):
+            selected[sheet] = entry
+        elif (2 in entry.get('worlds', ())) == (2 in selected[sheet].get('worlds', ())) and entry.get('flag'):
+            selected[sheet] = entry
     authenticated, expected = {}, []
     for sheet, entry in sorted(selected.items()):
         path = spec_path.parent / entry['source']
@@ -168,8 +160,6 @@ def _graphics_sources(value, graphics_root):
         source_record = dict(spec=spec_name,
             spec_sha1=provenance['spec_sha1'], source=entry['source'],
             flag=entry.get('flag'), define_files_sha256=define_files)
-        if ordinary_sha1 is not None:
-            source_record['ordinary_spec_sha1'] = ordinary_sha1
         if attributes is not None:
             source_record.update({key: entry[key] for key in sheet_overrides.COLLISION_FIELDS})
         authenticated[sheet] = (raw, grid, source_record)

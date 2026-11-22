@@ -39,8 +39,6 @@ endif
 !ENABLE_SKY_OVERWORLD_ROUTE         = 1
 ; Native Sky calm overlay uses saved page9C graphics/palette; rain stays host.
 !ENABLE_SKY_OVERLAY_SOURCE_PROFILE  = 1
-; Private D4 room-scoped actor/art prototype; no default behavior change.
-!ENABLE_D4_ZORA_REDESIGN            = 1
 ; BF-only ice block pit reset and reset feedback; room-layout adoption is separate.
 !ENABLE_D5_BF_PIT_RESET             = 0
 ; AF transfer-room pit reset; independent of BF and off until private qualification.

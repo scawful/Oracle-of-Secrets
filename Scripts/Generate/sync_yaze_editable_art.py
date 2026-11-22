@@ -562,9 +562,9 @@ def try_pack_from_editable_png(asset_id: str, *, root: Path = ROOT) -> bytes | N
 
 
 # ---------------------------------------------------------------------------
-# Native 3BPP Source-Override Helpers (`source_sprite_sheets.json` / `d4_zora_sprite_sheets.json`)
+# Native 3BPP Source-Override Helpers (`source_sprite_sheets.json`)
 # ---------------------------------------------------------------------------
-DEFAULT_NATIVE_SPEC = ROOT / "Data/graphics/d4_zora_sprite_sheets.json"
+DEFAULT_NATIVE_SPEC = ROOT / "Data/graphics/source_sprite_sheets.json"
 
 
 def _parse_hex_id(raw: str) -> int:
@@ -714,7 +714,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--category", default=None, help="Optional category filter for --list/--check")
     ap.add_argument("--list-native", action="store_true", help="List all native 3BPP source-backed sheets ($D7, $B3, $DF..$F9)")
     ap.add_argument("--sync-native-override", metavar="SHEET_HEX", default=None, help="Refresh decoded_sha256 & repack Core/Generated/* for a native 3BPP sheet (e.g. D7)")
-    ap.add_argument("--native-spec", type=Path, default=None, help="Path to native 3BPP sprite sheet spec JSON (default: Data/graphics/d4_zora_sprite_sheets.json)")
+    ap.add_argument("--native-spec", type=Path, default=None, help="Path to native 3BPP sprite sheet spec JSON (default: Data/graphics/source_sprite_sheets.json)")
     ap.add_argument("--base-rom", type=Path, default=None, help="Base ROM path for --sync-native-override")
     ap.add_argument("--dry-run", action="store_true", help="Preview --sync-native-override without writing files")
     ap.add_argument("--export-all", action="store_true", help="Export editable PNG, Yaze 4BPP .bin, and .pal for all assets")
@@ -753,7 +753,7 @@ def main(argv: list[str] | None = None) -> int:
         did_action = True
 
     if args.list_native:
-        spec = args.native_spec or (root / "Data/graphics/d4_zora_sprite_sheets.json")
+        spec = args.native_spec or (root / "Data/graphics/source_sprite_sheets.json")
         rows = list_native_overrides(spec, root=root)
         print(f"{'GLOBAL':<8} {'SPR':<6} {'TIER':<16} {'EXISTS':<7} {'FLAG':<28} SOURCE")
         print("-" * 100)
@@ -766,7 +766,7 @@ def main(argv: list[str] | None = None) -> int:
         did_action = True
 
     if args.sync_native_override is not None:
-        spec = args.native_spec or (root / "Data/graphics/d4_zora_sprite_sheets.json")
+        spec = args.native_spec or (root / "Data/graphics/source_sprite_sheets.json")
         res = sync_native_override(
             args.sync_native_override,
             spec_path=spec,

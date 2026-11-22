@@ -66,7 +66,7 @@ def is_allowed_overlay(bank: int, source_a: str, source_b: str) -> bool:
         if source_b == BANK_20_CHAIN_OWNER:
             return source_a in BANK_20_OVERLAY_SOURCES
         return False
-    if bank == 0x23:
+    if bank in (0x23, 0x5D):
         if source_a == BANK_23_TABLE_OWNER:
             other = source_b
         elif source_b == BANK_23_TABLE_OWNER:
@@ -165,7 +165,7 @@ def check_bank_overlaps(
             continue
         bank = pc >> 15
         for src_a, src_b in combinations(sorted(src_map), 2):
-            if is_allowed_overlay(bank, src_a, src_b):
+            if (bank != 0x5D or 0x2EFC00 <= pc < 0x2EFD80) and is_allowed_overlay(bank, src_a, src_b):
                 continue
             pair_hits[(bank, src_a, src_b)].append(pc)
 

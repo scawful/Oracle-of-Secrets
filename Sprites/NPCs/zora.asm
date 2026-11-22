@@ -52,14 +52,12 @@
 
 Sprite_Zora_Long:
 {
-if !ENABLE_D4_ZORA_REDESIGN == 1
   JSL D4Refuge_IsActor : BCC .not_refuge_actor_d4
   JML D4Refuge_Long
   .not_refuge_actor_d4
   JSL D4Zora_IsRescueActor : BCC .legacy_d4
   JML D4Zora_Long
   .legacy_d4
-endif
   PHB : PHK : PLB
 
   if defined("SEA_ZORA_CAST_NMI_UPLOAD")
@@ -95,7 +93,6 @@ endif
   SEP #$30
   LDA.w SprSubtype, X : BNE .special_zora
   .sea_zora
-if !ENABLE_D4_ZORA_REDESIGN == 1
     JSL LyraTempleZora_IsActor : BCC .sea_draw
     JSL LyraTempleZora_Draw : BCS .skip_sea_shadow
       LDA.w SprNbrOAM, X : PHA
@@ -104,7 +101,6 @@ if !ENABLE_D4_ZORA_REDESIGN == 1
       PLA : STA.w SprNbrOAM, X
       BRA .skip_sea_shadow
     .sea_draw
-endif
     JSR Sprite_Zora_Draw : BCS .skip_sea_shadow
     .sea_shadow
     JSL Sprite_DrawShadow

@@ -329,7 +329,7 @@ class SavedNativeTerrainResourcesTest(unittest.TestCase):
         (root / 'Util').mkdir()
         (root / 'Config').mkdir()
         (root / 'Util/macros.asm').write_text('!ENABLE_TEST_SKY = 0\n'
-            '!ENABLE_SOURCE_SPRITE_SHEETS = 1\n!ENABLE_D4_ZORA_REDESIGN = 0\n')
+            '!ENABLE_SOURCE_SPRITE_SHEETS = 1\n')
         (root / 'Config/module_flags.asm').write_text('')
         (root / 'Config/feature_flags.asm').write_text('!ENABLE_TEST_SKY = $01\n')
         grid = [[2] * 128 for _ in range(32)]
@@ -338,9 +338,9 @@ class SavedNativeTerrainResourcesTest(unittest.TestCase):
         base_grid = [[1] * 128 for _ in range(32)]
         (spec_path.parent / 'base.txt').write_text(R.sheet_codec.grid_to_text(base_grid))
         spec = dict(schema_version=2, start='0x40D000', capacity=12288,
-            encoding='lz2', sheets=[dict(global_sheet='0xEB', source='base.txt',
+            encoding='lz2', sheets=[dict(global_sheet='0xEB', source='base.txt', worlds=[2],
                 decoded_sha256=R._sha(R.sheet_codec.grid_to_sheet(base_grid)), why='fallback'),
-                dict(global_sheet='0xEB', source='sky.txt',
+                dict(global_sheet='0xEB', source='sky.txt', worlds=[2],
                 flag='ENABLE_TEST_SKY', decoded_sha256=R._sha(raw), why='test')])
         spec_path.write_text(json.dumps(spec))
         value = copy.deepcopy(self.exported['native_source'])
@@ -462,7 +462,7 @@ class SavedNativeTerrainResourcesTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'FLAG_UNRESOLVED'):
             R.plan_saved_native_terrain(self.source, self.seal(value), graphics_root=root)
         (root / 'Util/macros.asm').write_text(
-            '!ENABLE_SOURCE_SPRITE_SHEETS = 1\n!ENABLE_D4_ZORA_REDESIGN = 0\n')
+            '!ENABLE_SOURCE_SPRITE_SHEETS = 1\n')
         flags.write_text('!ENABLE_TEST_SKY = 1\n')
         (root / 'Data/graphics/sky.txt').write_text(R.sheet_codec.grid_to_text([[3] * 128 for _ in range(32)]))
         with self.assertRaisesRegex(ValueError, 'SOURCE_HASH_MISMATCH'):
@@ -478,14 +478,12 @@ class SavedNativeTerrainResourcesTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'escapes through a symlink'):
             R.plan_saved_native_terrain(self.source, self.seal(value), graphics_root=root)
 
-    def test_enclosing_source_and_d4_flags_are_explicit_admission_guards(self):
+    def test_enclosing_source_flag_is_an_explicit_admission_guard(self):
         root, value, _ = self.bound_global()
         flags = root / 'Config/module_flags.asm'
         for text, message in (
             ('!ENABLE_SOURCE_SPRITE_SHEETS = 0\n', 'SOURCE_FEATURE_DISABLED'),
-            ('!ENABLE_SOURCE_SPRITE_SHEETS = 2\n', 'SOURCE_FEATURE_DISABLED'),
-            ('!ENABLE_D4_ZORA_REDESIGN = 1\n', 'SPEC_SELECTION_MISMATCH'),
-            ('!ENABLE_D4_ZORA_REDESIGN = expression\n', 'FLAG_UNRESOLVED')):
+            ('!ENABLE_SOURCE_SPRITE_SHEETS = 2\n', 'SOURCE_FEATURE_DISABLED')):
             flags.write_text(text)
             with self.subTest(flags=text):
                 with self.assertRaisesRegex(ValueError, message):
@@ -493,30 +491,23 @@ class SavedNativeTerrainResourcesTest(unittest.TestCase):
 
         flags.write_text('')
         macros = root / 'Util/macros.asm'
-        # Retired ENABLE_SOURCE_SPRITE_SHEETS is optional when absent (defaults on).
-        macros.write_text('!ENABLE_TEST_SKY = 0\n!ENABLE_D4_ZORA_REDESIGN = 0\n')
+        # Retired ENABLE_SOURCE_SPRITE_SHEETS / ENABLE_D4_ZORA_REDESIGN default on and are optional.
+        macros.write_text('!ENABLE_TEST_SKY = 0\n')
         R.plan_saved_native_terrain(self.source, self.seal(value), graphics_root=root)
-        # Missing active ENABLE_D4_ZORA_REDESIGN still fails closed.
-        macros.write_text('!ENABLE_TEST_SKY = 0\n!ENABLE_SOURCE_SPRITE_SHEETS = 1\n')
-        with self.assertRaisesRegex(ValueError, 'FLAG_UNRESOLVED'):
-            R.plan_saved_native_terrain(self.source, self.seal(value), graphics_root=root)
 
-    def test_d4_source_selection_prefix_and_sha_are_authenticated(self):
+    def test_collapsed_source_selection_and_sha_are_authenticated(self):
         root, value, _ = self.bound_global()
         ordinary_path = root / 'Data/graphics/source_sprite_sheets.json'
-        d4_path = ordinary_path.with_name('d4_zora_sprite_sheets.json')
-        d4 = json.loads(ordinary_path.read_text())
+        spec_data = json.loads(ordinary_path.read_text())
         grid = [[3] * 128 for _ in range(32)]
         raw = R.sheet_codec.grid_to_sheet(grid)
-        (d4_path.parent / 'd4.txt').write_text(R.sheet_codec.grid_to_text(grid))
-        d4['sheets'].append(dict(global_sheet='0xEC', source='d4.txt',
-            decoded_sha256=R._sha(raw), why='D4 addition'))
-        d4_path.write_text(json.dumps(d4))
-        flags = root / 'Config/module_flags.asm'
-        flags.write_text('!ENABLE_D4_ZORA_REDESIGN = 2\n')
+        (ordinary_path.parent / 'd4.txt').write_text(R.sheet_codec.grid_to_text(grid))
+        spec_data['sheets'].append(dict(global_sheet='0xEC', source='d4.txt', worlds=[2],
+            decoded_sha256=R._sha(raw), why='Unified sheet addition'))
+        ordinary_path.write_text(json.dumps(spec_data))
         provenance = value['graphics_source']
-        provenance.update(spec='Data/graphics/d4_zora_sprite_sheets.json',
-            spec_sha1=hashlib.sha1(d4_path.read_bytes()).hexdigest())
+        provenance.update(spec='Data/graphics/source_sprite_sheets.json',
+            spec_sha1=hashlib.sha1(ordinary_path.read_bytes()).hexdigest())
         provenance['sheets'].append(dict(sheet_id=0xEC, source='d4.txt', flag=None,
             decoded_sheet_sha256=R._sha(bytes([3] * 4096))))
         for page in value['pages']:
@@ -527,21 +518,15 @@ class SavedNativeTerrainResourcesTest(unittest.TestCase):
         result = R.plan_saved_native_terrain(self.source, self.seal(value), graphics_root=root)
         row, = [s for s in result['decoded_sheets'] if s['sheet_id'] == 0xEC]
         self.assertEqual(row['decoded_3bpp_sha256'], R._sha(raw))
-        self.assertEqual(row['source_provenance']['ordinary_spec_sha1'],
-                         hashlib.sha1(ordinary_path.read_bytes()).hexdigest())
-        flags.write_text('!ENABLE_D4_ZORA_REDESIGN = 0\n')
-        with self.assertRaisesRegex(ValueError, 'SPEC_SELECTION_MISMATCH'):
-            R.plan_saved_native_terrain(self.source, self.seal(value), graphics_root=root)
-        flags.write_text('!ENABLE_D4_ZORA_REDESIGN = 1\n')
         stale = copy.deepcopy(value)
         stale['graphics_source']['spec_sha1'] = '0' * 40
         with self.assertRaisesRegex(ValueError, 'GRAPHICS_SPEC_MISMATCH'):
             R.plan_saved_native_terrain(self.source, self.seal(stale), graphics_root=root)
-        d4['sheets'][0]['why'] = 'changed standard prefix'
-        d4_path.write_text(json.dumps(d4))
-        provenance['spec_sha1'] = hashlib.sha1(d4_path.read_bytes()).hexdigest()
-        with self.assertRaisesRegex(ValueError, 'D4_STANDARD_PREFIX_MISMATCH'):
-            R.plan_saved_native_terrain(self.source, self.seal(value), graphics_root=root)
+        # Stale d4_zora_sprite_sheets.json reference must be rejected cleanly.
+        legacy = copy.deepcopy(value)
+        legacy['graphics_source']['spec'] = 'Data/graphics/d4_zora_sprite_sheets.json'
+        with self.assertRaisesRegex(ValueError, 'GRAPHICS_SPEC_MISMATCH'):
+            R.plan_saved_native_terrain(self.source, self.seal(legacy), graphics_root=root)
 
     def test_canonical_spec_cannot_be_an_internal_symlink_alias(self):
         root, value, _ = self.bound_global()

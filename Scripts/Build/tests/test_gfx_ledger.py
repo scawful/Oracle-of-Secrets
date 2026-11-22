@@ -161,11 +161,14 @@ class AsmAndJsonLoaders(unittest.TestCase):
             (root / "Dungeons" / "kits.asm").write_text(
                 "org $00DDF7\n  db $FD, read1($00DDC4), read1($00DDC5), $F4\npullpc\n"
             )
+            (root / "Dungeons" / "sky_tower_graphics.asm").write_text(
+                "org $00E0B3\n  db $E8\npullpc\n"
+            )
             (root / "Data" / "graphics").mkdir(parents=True)
-            (root / "Data" / "graphics" / "d4_zora_sprite_sheets.json").write_text(json.dumps({
+            (root / "Data" / "graphics" / "source_sprite_sheets.json").write_text(json.dumps({
                 "sheets": [
                     {"sprite_sheet": "0x64", "source": "spr64.png"},
-                    {"global_sheet": "0xE7", "source": "refuge.txt", "flag": "ENABLE_D4_ZORA_REDESIGN"},
+                    {"global_sheet": "0xE7", "source": "refuge.txt", "worlds": [2, 3]},
                 ]
             }))
             inv = {
@@ -173,7 +176,10 @@ class AsmAndJsonLoaders(unittest.TestCase):
                 "main_blocksets": {},
                 "room_blocksets": {},
                 "spritesets": {"5": [1, 2, 3, 4]},
-                "sheets": [{"hex": "0x5E", "kind": "3bpp", "pc": "0x000000", "unreferenced": True, "usage": {}}],
+                "sheets": [
+                    {"hex": "0x5E", "kind": "3bpp", "pc": "0x000000", "unreferenced": True, "usage": {}},
+                    {"hex": "0xD6", "kind": "3bpp", "pc": "0x000000", "unreferenced": True, "usage": {}},
+                ],
             }
             L = g.build_loaders(inv, repo_root=root, include_code_refs=True)
             # LASTSPRSET3 #$55 -> 0x55 + 0x73 = 0xC8; LASTSPRSET1 #$42 -> 0xB5
@@ -181,9 +187,10 @@ class AsmAndJsonLoaders(unittest.TestCase):
             self.assertIn(1, L[0xB5]["asm_code"])
             # $0AA3 == #$05 -> spriteset [1,2,3,4] -> 0x74..0x77
             self.assertIn(0, L[0x74]["asm_code"])
-            # Kit blockset -> $FD, $F4
+            # Kit blockset -> $FD, $F4; main blockset $00E0B3 -> $E8
             self.assertIn(0, L[0xFD]["asm_code"])
             self.assertIn(3, L[0xF4]["asm_code"])
+            self.assertIn(0, L[0xE8]["asm_code"])
             # JSON specs -> 0x64+0x73 = 0xD7 (Impa follower), 0xE7 (refuge)
             self.assertIn(0, L[0xD7]["json_spec"])
             self.assertIn(0, L[0xE7]["json_spec"])
@@ -194,6 +201,56 @@ class AsmAndJsonLoaders(unittest.TestCase):
             by_sid = {r["sheet"]: r for r in rows}
             self.assertEqual(by_sid[0xE7]["status"], "IN-USE")
             self.assertEqual(by_sid[0xFD]["status"], "IN-USE")
+            self.assertEqual(by_sid[0xE8]["status"], "IN-USE")
+            self.assertEqual(by_sid[0xD6]["status"], "FREE-ID")
+            self.assertIn("reclaimed", by_sid[0xD6]["reason"])
+            self.assertEqual(g.classify(0xD6, {}, None, 1)[0], "CHECK")
+
+    def test_scan_window_claims_rejects_duplicate_and_checks_real_repo(self):
+        claims, errs = g.scan_window_claims(g.REPO_ROOT)
+        self.assertEqual(errs, [], f"Repo window claim errors: {errs}")
+        self.assertIn(0xE8, claims[3])
+        self.assertIn(0xE3, claims[0])
+        self.assertIn(0xF7, claims[1])
+        self.assertIn(0xEB, claims[2])
+        self.assertNotIn(0xE3, claims[2])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "Data" / "graphics").mkdir(parents=True)
+            (root / "Data" / "graphics" / "source_sprite_sheets.json").write_text(json.dumps({
+                "sheets": [
+                    {"global_sheet": "0xE7", "source": "a.txt", "worlds": [2, 3]},
+                    {"global_sheet": "0xE7", "source": "b.txt", "worlds": [3]},
+                ]
+            }))
+            _, bad_errs = g.scan_window_claims(root)
+            self.assertTrue(any("conflicting claims" in e for e in bad_errs), bad_errs)
+
+    def test_read_oosg_window_ptrs_validates_and_fails_closed(self):
+        rom = bytearray(0x400000)
+        # Absent OOSG magic -> empty dict
+        self.assertEqual(g.read_oosg_window_ptrs(rom), {})
+        # Seed minimal valid OOSG header pointing to $5DFC00
+        hdr = 0x07FED0
+        rom[hdr:hdr + 4] = b"OOSG"
+        rom[hdr + 4:hdr + 6] = (1).to_bytes(2, "little")
+        rom[hdr + 6] = 0xDF
+        rom[hdr + 7] = 32
+        rom[hdr + 8] = 4
+        rom[hdr + 10:hdr + 12] = (128).to_bytes(2, "little")
+        rom[hdr + 12:hdr + 15] = bytes((0x00, 0xFC, 0x5D))
+        tbl_pc = 0x2EFC00
+        idx = 2 * 32 + (0xFA - 0xDF)
+        rom[tbl_pc + idx] = 0xA3
+        rom[tbl_pc + 128 + idx] = 0xF2
+        rom[tbl_pc + 256 + idx] = 0xA2
+        ptrs = g.read_oosg_window_ptrs(rom)
+        self.assertEqual(ptrs[2][0xFA], 0x11F2A2)
+        # Corrupt stride -> fail closed
+        rom[hdr + 10] = 64
+        with self.assertRaises(ValueError):
+            g.read_oosg_window_ptrs(rom)
 
 
 if __name__ == "__main__":

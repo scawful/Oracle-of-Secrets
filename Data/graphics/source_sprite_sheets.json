@@ -57,138 +57,204 @@
       "decoded_sha256": "705208a1541b6ffb1d84cd05b00e284c2b6bfcf08a1ad5b14d72088b3205cd24",
       "global_sheet": "0xE3",
       "source": "docks/docks_gE3_slot6.txt",
-      "why": "Kalyxo Docks ordinary 3bpp background; shared Secret Beach LOW deck sheet."
+      "why": "Kalyxo Docks ordinary 3bpp background; shared Secret Beach LOW deck sheet.",
+      "worlds": [
+        0
+      ]
     },
     {
       "decoded_sha256": "740106b4b43065e77b8f8b4b8455549886346664339748cba61c861e0b5d4ae3",
       "global_sheet": "0xE4",
       "source": "docks/docks_gE4_slot3.txt",
-      "why": "Kalyxo Docks ordinary 3bpp background; native HIGH background slot; no map-specific graphics upload."
+      "why": "Kalyxo Docks ordinary 3bpp background; native HIGH background slot; no map-specific graphics upload.",
+      "worlds": [
+        0,
+        2
+      ]
     },
     {
       "decoded_sha256": "39eef800d928946e325458f4620e3b0cdf05d4ea65ea65a4ff40dae7ff48f915",
       "global_sheet": "0xE5",
       "source": "docks/docks_gE5_slot4.txt",
-      "why": "Kalyxo Docks ordinary 3bpp background; native HIGH background slot; no map-specific graphics upload."
+      "why": "Kalyxo Docks ordinary 3bpp background; native HIGH background slot; no map-specific graphics upload.",
+      "worlds": [
+        0,
+        2
+      ]
     },
     {
       "decoded_sha256": "f2bd4760350785a45a244b53e6c832573d88a2aab8b076845d2a4e92759d7fe0",
       "global_sheet": "0xE6",
       "source": "docks/docks_gE6_slot5.txt",
-      "why": "Kalyxo Docks ordinary 3bpp background; native HIGH background slot; no map-specific graphics upload."
+      "why": "Kalyxo Docks ordinary 3bpp background; native HIGH background slot; no map-specific graphics upload.",
+      "worlds": [
+        0,
+        2
+      ]
     },
     {
       "global_sheet": "0xE8",
       "source": "sky_tower/mcA-sheet-15.txt",
       "decoded_sha256": "7925c3249c7c442654e22d9d9e8d26eef4d3f86231724c98147bb3986e7c4954",
-      "why": "Selected Minish Cap A Sky Tower normal background sheet; clone of legacy 15; normal graphics group binding follows separately."
+      "why": "Selected Minish Cap A Sky Tower normal background sheet; clone of legacy 15; normal graphics group binding follows separately.",
+      "worlds": [
+        3
+      ]
     },
     {
       "global_sheet": "0xE9",
       "source": "sky_tower/mcA-sheet-08.txt",
       "decoded_sha256": "2a0fa82fc0a06f118a8154c7d76430ee82df02de2047e6b1772f12c9602c50d0",
-      "why": "Selected Minish Cap A Sky Tower normal background sheet (slot 3, Pal 3 HIGH SkyFloorColors); preserves all 32 used Sky chars and packs 15 walkable D8 Fractured Spire sky-crack/cliff-edge/inlay tiles in verified-unused $07-$0B ($0C7-$0CB), $14-$1B ($0D4-$0DB), and $29-$2A ($0E9-$0EA)."
+      "why": "Selected Minish Cap A Sky Tower normal background sheet (slot 3, Pal 3 HIGH SkyFloorColors); preserves all 32 used Sky chars and packs 15 walkable D8 Fractured Spire sky-crack/cliff-edge/inlay tiles in verified-unused $07-$0B ($0C7-$0CB), $14-$1B ($0D4-$0DB), and $29-$2A ($0E9-$0EA).",
+      "worlds": [
+        3
+      ]
     },
     {
       "global_sheet": "0xE8",
       "source": "sky_tower/mcA-sheet-15-sky.txt",
       "decoded_sha256": "3303a4b86b2fed4f408839a1d63bc281dee23002448e30a965f360564206aca3",
       "why": "Sky room sky layer: mcA sheet 15 with tile $2F colour 6->3 and 7->4 (blue/white inner corner, joints 104-107); replaces the $E8 pointer under the flag.",
-      "flag": "ENABLE_SKY_ROOM_SKY"
+      "flag": "ENABLE_SKY_ROOM_SKY",
+      "worlds": [
+        3
+      ]
     },
     {
       "global_sheet": "0xEA",
       "source": "sky_tower/sky-clouds-EA.txt",
       "decoded_sha256": "195d38a16e60c936de8eacac4d67ffb042f3bccd92f02b9a55b3d90b08dc20d2",
       "why": "Sky room sky layer: legacy 1B with tiles 00-18 replaced by the picked candidate-A cloud chars (scawful 2026-11-10 'Sky in $A0'); 30-3F kept; binding is flag-gated.",
-      "flag": "ENABLE_SKY_ROOM_SKY"
+      "flag": "ENABLE_SKY_ROOM_SKY",
+      "worlds": [
+        3
+      ]
     },
     {
       "global_sheet": "0xEB",
       "source": "sky_overworld/gEB.txt",
       "decoded_sha256": "ccaf1dc93e2443dcecd28d9393ab843bdf864f9f3a91699193580883c19a4ab6",
       "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
-      "why": "Sky shared slot 0 (HIGH): preserves all 41 used Sky chars + $1D; packs 22 Wind Tribe Ramp B chars (Wind Crest, Steps, Threshold, Bridges, Pylon) in free locals."
+      "why": "Sky shared slot 0 (HIGH): preserves all 41 used Sky chars + $1D; packs 22 Wind Tribe Ramp B chars (Wind Crest, Steps, Threshold, Bridges, Pylon) in free locals.",
+      "worlds": [
+        2
+      ]
     },
     {
       "global_sheet": "0xEC",
       "source": "sky_overworld/gEC.txt",
       "decoded_sha256": "98d94e339e11e6d8881fb728407e83563762bc696e18690caf3de4453d388022",
       "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
-      "why": "Selected Revision03 Sky material binding; page-local definitions preserve the shared dictionary; private composition."
+      "why": "Selected Revision03 Sky material binding; page-local definitions preserve the shared dictionary; private composition.",
+      "worlds": [
+        2
+      ]
     },
     {
       "global_sheet": "0xED",
       "source": "sky_overworld/gED.txt",
       "decoded_sha256": "42c209e2348a768fb8962b4497ddc491996933b7aee1807dd69c04c8314c4569",
       "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
-      "why": "Sky shared slot 3 (HIGH): preserves all 44 $87/$8C-$8F chars + 11 $3D $84-$86 chars; packs 9 Wind Tribe Ramp B solid chars (Swirl Column, Plinth, Arch) in free locals."
+      "why": "Sky shared slot 3 (HIGH): preserves all 44 $87/$8C-$8F chars + 11 $3D $84-$86 chars; packs 9 Wind Tribe Ramp B solid chars (Swirl Column, Plinth, Arch) in free locals.",
+      "worlds": [
+        2
+      ]
     },
     {
       "global_sheet": "0xEE",
       "source": "sky_overworld/gEE.txt",
       "decoded_sha256": "9772370e178afcab2e6d577b4913fc3a2988677bf6add27cf57326f9300bd49d",
       "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
-      "why": "Sky port slot 4 (be8a E2): pack86 rim art; proposal only."
+      "why": "Sky port slot 4 (be8a E2): pack86 rim art; proposal only.",
+      "worlds": [
+        2
+      ]
     },
     {
       "global_sheet": "0xEF",
       "source": "sky_overworld/gEF.txt",
       "decoded_sha256": "5013a7d5e8f6a8f9d9494bb3c78dfc0caccf77583f2d1dfbd95d61d4c6363e60",
       "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
-      "why": "Sky slot 5 (HIGH): preserves all 41 used Sky chars; packs 23 Wind Tribe Ramp B chars (5<->6 swapped for $87 Row 7 HI) in free locals."
+      "why": "Sky slot 5 (HIGH): preserves all 41 used Sky chars; packs 23 Wind Tribe Ramp B chars (5<->6 swapped for $87 Row 7 HI) in free locals.",
+      "worlds": [
+        2
+      ]
     },
     {
       "global_sheet": "0xF0",
       "source": "sky_overworld/gF0.txt",
       "decoded_sha256": "0835270c7877737dce35071a871fcd090416da4e5832ae6979f36d48f626525c",
       "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
-      "why": "Sky shared static slot 6 (LOW): preserves all 18 $87 $F0 chars + 14 $3E Sky chars; adds 9 static $0094 Wind Tribe Blue-Sky Cloud Bank chars + void."
+      "why": "Sky shared static slot 6 (LOW): preserves all 18 $87 $F0 chars + 14 $3E Sky chars; adds 9 static $0094 Wind Tribe Blue-Sky Cloud Bank chars + void.",
+      "worlds": [
+        2
+      ]
     },
     {
       "global_sheet": "0xF1",
       "source": "sky_overworld/gF1.txt",
       "decoded_sha256": "96ea13cdee59ebf98aed65eebc04f2089708101b202562a3d6e6f53555266b12",
       "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
-      "why": "Sky shared slot 7 (LOW): preserves 18 used $59 top locals + $23 void + 7 $F1 cliff corners; packs 24 static Wind Tribe Ramp A chars (terraces, collars, bollards, Soaring pad, Wind-Birds)."
+      "why": "Sky shared slot 7 (LOW): preserves 18 used $59 top locals + $23 void + 7 $F1 cliff corners; packs 24 static Wind Tribe Ramp A chars (terraces, collars, bollards, Soaring pad, Wind-Birds).",
+      "worlds": [
+        2
+      ]
     },
     {
       "global_sheet": "0xF2",
       "source": "sky_overworld/gF2.txt",
       "decoded_sha256": "5a588cde1aab017a40835a837d92025b18726d32a07b79a2692c288c27115e2c",
       "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
-      "why": "Sky port slot 1 (replaces 0x3B on the 7 rim maps $84-$87, $8D-$8F; $8C keeps 0x3B): copy of 0x3B with v11 Meadow rim chars in indices no Sky cell uses"
+      "why": "Sky port slot 1 (replaces 0x3B on the 7 rim maps $84-$87, $8D-$8F; $8C keeps 0x3B): copy of 0x3B with v11 Meadow rim chars in indices no Sky cell uses",
+      "worlds": [
+        2
+      ]
     },
     {
       "global_sheet": "0xF5",
       "source": "sky_overworld/gF5.txt",
       "decoded_sha256": "47d2798861e8ca6a9e9ec3613766709b998b23522ba757e3218aee0a47038f9f",
       "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
-      "why": "Private Sky slot-1 material variant; F5 removed from wall-kit eligibility; F3/F4 remain Glacia-owned."
+      "why": "Private Sky slot-1 material variant; F5 removed from wall-kit eligibility; F3/F4 remain Glacia-owned.",
+      "worlds": [
+        2
+      ]
     },
     {
       "global_sheet": "0xF6",
       "source": "pit22/gF6.txt",
       "decoded_sha256": "76584ff4c8837304a5fc69a58d492320e7dcab4a4fea9195c9c3e73998120d24",
-      "why": "Map $22 slot-4 copy of sheet $64 with Kalyxo pit chars $007/$017 copied to solid chars $104/$107 and side char $110."
+      "why": "Map $22 slot-4 copy of sheet $64 with Kalyxo pit chars $007/$017 copied to solid chars $104/$107 and side char $110.",
+      "worlds": [
+        0
+      ]
     },
     {
       "global_sheet": "0xF7",
       "source": "abyss_windmill/gF7.txt",
       "decoded_sha256": "2aed77928d75a8a16363b84429567a1f55f19d6a81d9c1e51f2ff79f37c3a967",
-      "why": "Abyss $63 windmill (screen $64) slot 4: copy of sheet $34 with W2 brown-stone tower and sail chars in locals no other $63 cell uses (scawful picked option 2)."
+      "why": "Abyss $63 windmill (screen $64) slot 4: copy of sheet $34 with W2 brown-stone tower and sail chars in locals no other $63 cell uses (scawful picked option 2).",
+      "worlds": [
+        1
+      ]
     },
     {
       "global_sheet": "0xF8",
       "source": "abyss_windmill/gF8.txt",
       "decoded_sha256": "322237e58e019c5f94ba5eb1abf43d65b29d7a39ff46c87594e184b2057571ae",
-      "why": "Abyss $63 windmill (screen $64) slot 6: copy of sheet $3F (area set 65 default) with brown-stone tower chars in locals no other $63 cell uses."
+      "why": "Abyss $63 windmill (screen $64) slot 6: copy of sheet $3F (area set 65 default) with brown-stone tower chars in locals no other $63 cell uses.",
+      "worlds": [
+        1
+      ]
     },
     {
       "global_sheet": "0xF9",
       "source": "power_shrine/gF9.txt",
       "decoded_sha256": "40c3326c03dbeb4826fad4f3fa21ecd864e7e3f4c1e898c40a20c5cc7637c4c2",
-      "why": "Shrine of Power main door art (door 5, scawful DECIDED 2026-11-16): War-mask facade chars for the $B0 group slot 3 ($B0/$B1/$B8/$B9)."
+      "why": "Shrine of Power main door art (door 5, scawful DECIDED 2026-11-16): War-mask facade chars for the $B0 group slot 3 ($B0/$B1/$B8/$B9).",
+      "worlds": [
+        2
+      ]
     },
     {
       "sprite_sheet": "0x39",
@@ -201,13 +267,68 @@
       "global_sheet": "0xFA",
       "source": "sprites/gFA_punching_goron.txt",
       "decoded_sha256": "eeb3088301aa2afba0b5ff84cc0120b12b1b1b815556308f7339211ff35d79ed",
-      "why": "Minish Cap Punching Goron ($F2 Subtype 2) migrated off NMI 4BPP to native 3BPP Global $FA (spr $87, 14x 16x16 blocks $C0-$EA, 7/7 lossless OBJ5; NightPoe $EC/$EE blank)."
+      "why": "Minish Cap Punching Goron ($F2 Subtype 2) migrated off NMI 4BPP to native 3BPP Global $FA (spr $87, 14x 16x16 blocks $C0-$EA, 7/7 lossless OBJ5; NightPoe $EC/$EE blank).",
+      "worlds": [
+        0,
+        1,
+        3
+      ]
     },
     {
       "global_sheet": "0xFB",
       "source": "sprites/gFB_gbc_tingle.txt",
       "decoded_sha256": "eee6b865047f02db6caa1189818529f88c7b52cea6b2a8bafa21d34b6b0b75a5",
-      "why": "GBC World Tingle ($22 WORLDFLAG!=0) migrated off NMI 4BPP to native 3BPP Global $FB (spr $88, 8x 16x16 blocks $C8-$CE/$E0-$E6, aux3[$03] OBJ5 + DW SP1 balloon; $C0-$C6 & $EC/$EE blank)."
+      "why": "GBC World Tingle ($22 WORLDFLAG!=0) migrated off NMI 4BPP to native 3BPP Global $FB (spr $88, 8x 16x16 blocks $C8-$CE/$E0-$E6, aux3[$03] OBJ5 + DW SP1 balloon; $C0-$C6 & $EC/$EE blank).",
+      "worlds": [
+        1,
+        3
+      ]
+    },
+    {
+      "global_sheet": "0xDF",
+      "source": "d4_zora/atlas-DF.txt",
+      "decoded_sha256": "6d2a93a0e280c54a54bc020ec5be5a78913952a3f5f916f7f5750033cb7d53f0",
+      "why": "D4 complete private warden/protector fight; preserves Princess and Baby upload slots.",
+      "worlds": [
+        3
+      ]
+    },
+    {
+      "global_sheet": "0xE0",
+      "source": "d4_zora/atlas-E0.txt",
+      "decoded_sha256": "9505e009d4bfe6981065364886921dcd5ee559a09ec8b199c3da61b119a59abd",
+      "why": "D4 complete private warden/protector fight; preserves Princess and Baby upload slots.",
+      "worlds": [
+        3
+      ]
+    },
+    {
+      "global_sheet": "0xE1",
+      "source": "d4_zora/atlas-E1.txt",
+      "decoded_sha256": "3e4e4b63d8b5036754ae620f5da40f1552db1bdaf607a29b7545e8c6e86c9744",
+      "why": "D4 complete private warden/protector fight; preserves Princess and Baby upload slots.",
+      "worlds": [
+        3
+      ]
+    },
+    {
+      "global_sheet": "0xE2",
+      "source": "d4_zora/atlas-E2.txt",
+      "decoded_sha256": "d5391dec772bb7d7dd5be5615a09230bc39538079a391560dc92147089d0b8ad",
+      "why": "D4 complete private warden/protector fight; preserves Princess and Baby upload slots.",
+      "worlds": [
+        3
+      ]
+    },
+    {
+      "global_sheet": "0xE7",
+      "source": "d4_zora/refuge-E7.txt",
+      "decoded_sha256": "b1250177792f4b885eaa8942ab23e491d21c0b6983240266ccbe8012e4148aa5",
+      "why": "Private105 refuge: preserves Sea Zora DE/EE cells; accepted River front head/body in C0/C2, with room-specific spriteset4E.",
+      "worlds": [
+        2,
+        3
+      ]
     }
   ]
 }

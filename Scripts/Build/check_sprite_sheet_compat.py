@@ -120,7 +120,7 @@ PEACETIME_OW_MAPS = {0x1E, 0x2E, 0x2F}
 def load_custom_3bpp_sprite_sheets(root: Path = ROOT) -> set[int]:
     """Load extended ($DF-$FE) custom 3bpp sprite sheet IDs from Data/graphics/*.json."""
     sheets = set(DEFAULT_CUSTOM_3BPP_SPRITE_SHEETS)
-    manifest = root / "Data" / "graphics" / "d4_zora_sprite_sheets.json"
+    manifest = root / "Data" / "graphics" / "source_sprite_sheets.json"
     if manifest.exists():
         try:
             data = json.loads(manifest.read_text(encoding="utf-8"))

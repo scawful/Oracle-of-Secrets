@@ -58,7 +58,6 @@ def _night_tint(color: int) -> int:
 
 FIXTURE_ASM = r"""lorom
 !LOG_DUNGEON = 0
-!ENABLE_D4_ZORA_REDESIGN = 1
 
 macro SUB_CMP(floor, delta, mask)
   SEC : SBC.w #<delta> : BMI ?under

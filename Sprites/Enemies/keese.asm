@@ -36,13 +36,11 @@
 
 Sprite_Keese_Long:
 {
-if !ENABLE_D4_ZORA_REDESIGN == 1
   LDA.w SprSubtype, X : CMP.b #$03 : BNE .legacy_d4
   LDA.w ROOM : CMP.b #$46 : BNE .legacy_d4
   LDA.w ROOM+1 : BNE .legacy_d4
   JML D4Warden_Long
   .legacy_d4
-endif
   PHB : PHK : PLB
   LDA.w SprSubtype, X : CMP.b #$02 : BEQ .vampire_bat
     ; Keep drawing Keese while SpriteModule_Die ($0DD0 == 6) counts SprTimerA
@@ -76,13 +74,11 @@ endif
 
 Sprite_Keese_Prep:
 {
-if !ENABLE_D4_ZORA_REDESIGN == 1
   LDA.w SprSubtype, X : CMP.b #$03 : BNE .legacy_d4
   LDA.w ROOM : CMP.b #$46 : BNE .legacy_d4
   LDA.w ROOM+1 : BNE .legacy_d4
   JML D4Warden_Prep
   .legacy_d4
-endif
   PHB : PHK : PLB
   LDA.b #$80 : STA.w SprDefl, X
   LDA.b #$30 : STA.w SprTimerC, X

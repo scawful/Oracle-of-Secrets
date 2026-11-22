@@ -196,7 +196,6 @@ class BankOverlapCheckTest(unittest.TestCase):
     def test_bank23_intentional_table_overlay_allowlist(self):
         allowed_partners = [
             "Core/Generated/source_sprite_sheets/sheet_overrides.asm",
-            "Core/Generated/d4_zora_sprite_sheets/sheet_overrides.asm",
             "Core/Generated/menu_icons/menu_icon_overrides.asm",
             "Core/Generated/dungeon_bg_sheets/bg_sheet_overrides.asm",
             "Dungeons/Data/kits/kits.asm",
@@ -214,20 +213,36 @@ class BankOverlapCheckTest(unittest.TestCase):
                 )
                 self.assertEqual(bank_overlap.check_bank_overlaps(sym), [])
 
+        for partner in ("Core/Generated/source_sprite_sheets/sheet_overrides.asm", "Dungeons/Data/kits/kits.asm"):
+            with self.subTest(bank="5D", partner=partner):
+                sym = self.write_sym(
+                    ["Core/gfx_sheet_table.asm", partner],
+                    [
+                        ("5D:FC04", 0, 10),
+                        ("5D:FC05", 0, 11),
+                        ("5D:FC04", 1, 20),
+                        ("5D:FC05", 1, 21),
+                    ],
+                )
+                self.assertEqual(bank_overlap.check_bank_overlaps(sym), [])
+
         disallowed_pairs = [
-            ("23", "Core/Generated/d4_zora_sprite_sheets/sheet_overrides.asm", "Dungeons/Data/kits/kits.asm"),
-            ("23", "Core/gfx_sheet_table.asm", "Overworld/accidental.asm"),
-            ("24", "Core/gfx_sheet_table.asm", "Dungeons/Data/kits/kits.asm"),
+            ("23", "FD00", "Core/Generated/source_sprite_sheets/sheet_overrides.asm", "Dungeons/Data/kits/kits.asm"),
+            ("23", "FD00", "Core/gfx_sheet_table.asm", "Overworld/accidental.asm"),
+            ("24", "FD00", "Core/gfx_sheet_table.asm", "Dungeons/Data/kits/kits.asm"),
+            ("5D", "8000", "Core/gfx_sheet_table.asm", "Core/Generated/dungeon_bg_sheets/bg_sheet_overrides.asm"),
         ]
-        for bank, src_a, src_b in disallowed_pairs:
-            with self.subTest(bank=bank, src_a=src_a, src_b=src_b):
+        for bank, off, src_a, src_b in disallowed_pairs:
+            with self.subTest(bank=bank, off=off, src_a=src_a, src_b=src_b):
+                addr0 = f"{bank}:{off}"
+                addr1 = f"{bank}:{int(off, 16) + 1:04X}"
                 sym = self.write_sym(
                     [src_a, src_b],
                     [
-                        (f"{bank}:FD00", 0, 10),
-                        (f"{bank}:FD01", 0, 11),
-                        (f"{bank}:FD00", 1, 20),
-                        (f"{bank}:FD01", 1, 21),
+                        (addr0, 0, 10),
+                        (addr1, 0, 11),
+                        (addr0, 1, 20),
+                        (addr1, 1, 21),
                     ],
                 )
                 self.assertEqual(len(bank_overlap.check_bank_overlaps(sym)), 1)

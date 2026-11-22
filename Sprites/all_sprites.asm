@@ -619,10 +619,8 @@ incsrc "Sprites/NPCs/zora_princess.asm"
 incsrc "Sprites/NPCs/goron.asm"
 %log_end("goron", !LOG_DUNGEON)
 
-if !ENABLE_D4_ZORA_REDESIGN == 1
-  incsrc "Sprites/Bosses/d4_pressure_warden.asm"
-  incsrc "Sprites/NPCs/lyra_temple_zora.asm"
-endif
+incsrc "Sprites/Bosses/d4_pressure_warden.asm"
+incsrc "Sprites/NPCs/lyra_temple_zora.asm"
 
 ; The D8 include owns a fixed bank $2E code slot and restores this cursor.
 %log_start("d8_boss", !LOG_DUNGEON)

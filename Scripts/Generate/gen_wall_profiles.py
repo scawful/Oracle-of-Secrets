@@ -1044,6 +1044,8 @@ def render_kits() -> str:
         E("; ---- kit sheet streams (3bpp LC-LZ2) and their pointer rows ----")
         E("assert GfxSheet_Bank == $23FD00 && GfxSheet_High == $23FE00 && GfxSheet_Low == $23FF00, "
           "\"gfx sheet arrays moved\"")
+        E("assert GfxSheet_WindowBank == $5DFC00 && GfxSheet_WindowHigh == $5DFC80 && GfxSheet_WindowLow == $5DFD00, "
+          "\"OOSG window tables moved\"")
         remaps: dict[int, list[tuple[dict, dict, str]]] = collections.defaultdict(list)
         def _emit_remap_bg() -> None:
             E("; ---- kit-row sheet remaps (preserves global $DF-$FE & Bank $45 budget) ----")
@@ -1138,9 +1140,16 @@ def render_kits() -> str:
             if sid is None:
                 continue
             E(f"assert ${sid:02X} < !GfxSheet_Rows, \"kit sheet ${sid:02X} is past the sheet table\"")
-            for arr, shift in ((0x23FD00, 16), (0x23FE00, 8), (0x23FF00, 0)):
-                E(f"org ${arr + sid:06X} ; @hook module=Dungeons kind=data protected_size=1")
-                E(f"  db WallSel_KitSheet_{sid:02X}>>{shift}" if shift else f"  db WallSel_KitSheet_{sid:02X}")
+            if sid >= 0xDF:
+                # Dungeon world (world=3): OOSG window index = 3*32 + (sid - $DF).
+                win_idx = 3 * 32 + (sid - 0xDF)
+                for arr, shift in ((0x5DFC00, 16), (0x5DFC80, 8), (0x5DFD00, 0)):
+                    E(f"org ${arr + win_idx:06X} ; @hook module=Dungeons kind=data protected_size=1")
+                    E(f"  db WallSel_KitSheet_{sid:02X}>>{shift}" if shift else f"  db WallSel_KitSheet_{sid:02X}")
+            else:
+                for arr, shift in ((0x23FD00, 16), (0x23FE00, 8), (0x23FF00, 0)):
+                    E(f"org ${arr + sid:06X} ; @hook module=Dungeons kind=data protected_size=1")
+                    E(f"  db WallSel_KitSheet_{sid:02X}>>{shift}" if shift else f"  db WallSel_KitSheet_{sid:02X}")
         E("pullpc")
     return "\n".join(out) + "\n"
 
