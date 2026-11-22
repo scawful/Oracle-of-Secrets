@@ -1309,6 +1309,17 @@ Goldstar_HandleSrc       = $7F5F27 ; 2B ($7F5F27..$7F5F28): 16-bit ROM offset (G
 MidframeGuards_WramEnd   = $7F5F29
 assert MidframeGuards_WramEnd <= $7F5F42, "Midframe NMI WRAM exceeded $7F5F22..$7F5F41"
 
+; Desert Garo NPC ($57 OW $36) VRAM streamer & duel visual state ($7F5F7C..$7F5F81,
+; inside the post-Beta-1 block $7F5F62..$7F5F81 cleared by CrescentThieves_OnFileLoad).
+!GARO_VRAM_WRAM_DEFINED = 1
+Garo_VramState          = $7F5F7C ; 0=idle, $80..$83=4x256B NMI stages -> $5200-$53FF, $01=live
+Garo_LastArea           = $7F5F7D ; cached $8A OW area matching VRAM $5200-$53FF upload
+Garo_LastInd            = $7F5F7E ; cached $1B indoor/outdoor flag
+GaroDuel_AnimTick       = $7F5F7F ; per-frame animation tick (stride / flame / crouch)
+GaroDuel_SubPhase       = $7F5F80 ; duel sub-phase: 0=stalk, 1=telegraph, 2=lunge, 3=recover
+GaroDuel_Facing         = $7F5F81 ; 0=Down, 1=Up, 2=Left, 3=Right
+assert GaroDuel_Facing < $7F5F82, "Garo WRAM overlapped MinecartTrack_Magic ($7F5F82)"
+
 ; Resizable straight minecart track objects 0x57-0x5A (Dungeons/Objects/minecart_track_objects.asm).
 ; Bounded inside @dungeon-tooling's UNUSED_7F5F02 slice ($7F5F82..$7F5FA1, Core/ram.asm:6119).
 MinecartTrack_Magic   = $7F5F82 ; word: $5452 ("TR") armed when a 0x57-0x5A track draws

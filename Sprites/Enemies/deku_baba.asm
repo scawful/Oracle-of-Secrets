@@ -931,7 +931,9 @@ DekuBaba_NmiUpload:
   CMP.b #$0B : BEQ .mod_ok
 .fast_exit
   PLA : PLP
-  if defined("NMI_ARBITER_DEFINED")
+  if defined("GARO_NMI_UPLOAD")
+    JML Garo_NmiUpload
+  elseif defined("NMI_ARBITER_DEFINED")
     JML NmiArbiter_RunSlot1
   elseif defined("HYLIAN_GUARD_NMI_UPLOAD")
     JML HylianGuard_NmiUpload
@@ -1000,7 +1002,9 @@ endif
   LDA.w $0ADC : STA.w $4302
   SEP #$20
   PLY : PLX : PLA : PLP
-if defined("NMI_ARBITER_DEFINED")
+if defined("GARO_NMI_UPLOAD")
+  JML Garo_NmiUpload
+elseif defined("NMI_ARBITER_DEFINED")
   JML NmiArbiter_RunSlot1
 else
   RTL
