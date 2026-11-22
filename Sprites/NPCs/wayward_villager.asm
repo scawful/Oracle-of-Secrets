@@ -65,6 +65,10 @@ if not(defined("WAYWARD_WRAM_DEFINED"))
   WaywardNpc_VramPack     = $7F57F1
 endif
 
+; Allocated WRAM ($7F5F52..$7F5F61, Wave 3 sprite-perf-scrubs): 1-byte live $30 cache
+WaywardTravel_AnyLive     = $7F5F52
+assert WaywardTravel_AnyLive >= $7F5F52 && WaywardTravel_AnyLive <= $7F5F61, "WaywardTravel_AnyLive outside Wave 3 WRAM slice"
+
 if not(defined("WaywardQuest_AnjuDone"))
   WaywardQuestFlags       = $7EF43B
   !WaywardQuest_AnjuDone   = $01
@@ -487,6 +491,54 @@ WaywardNpc_Draw16x24Core:
   PLA : STA.b $05
   PLA : STA.b $04
 
+  ; Interior bounding-box fast path: 0 <= SX <= 247 && 8 <= SY <= 213
+  ; guarantees top (x,y-8), split bottoms (x+0/8,y+8), and shadow (x,y+10)
+  ; lie strictly inside [0..255]x[0..223] (zero clipping, zero JSRs).
+  REP #$20
+  LDA.b $00 : CMP.w #$00F8 : BCS .to_slow
+  LDA.b $02 : SEC : SBC.w #$0008 : CMP.w #$00CE : BCC .fast_interior
+.to_slow
+  SEP #$20
+  JMP .slow_path
+
+.fast_interior
+  ; Use DBR = $00 so STA.w $0000, Y targets Low WRAM ($0800/$0A20) in 16-bit.
+  PHB : PEA $0000 : PLB : PLB
+  REP #$30
+  LDA.b $06 : AND.w #$FF00 : STA.b $08 ; $08 = (prop << 8)
+  LDA.b $02 : CLC : ADC.w #$0008 : XBA : ORA.b $00 : STA.b $0A ; (SY+8)<<8 | SX
+  LDY.b $90
+
+  ; Tile 0: 16x16 Head + Torso at (SX, SY - 8)
+  LDA.b $02 : SEC : SBC.w #$0008 : XBA : ORA.b $00 : STA.w $0000, Y
+  LDA.b $04 : AND.w #$00FF : ORA.b $08 : STA.w $0002, Y
+
+  ; Tile 1 & Tile 2: 8x8 bottom split at (SX + 0/+8, SY + 8), H-flip swaps X
+  LDA.b $08 : BIT.w #$4000 : BNE .fast_flip
+    LDA.b $0A : STA.w $0004, Y
+    CLC : ADC.w #$0008 : STA.w $0008, Y
+    BRA .fast_bot_chr
+.fast_flip
+  LDA.b $0A : STA.w $0008, Y
+  CLC : ADC.w #$0008 : STA.w $0004, Y
+.fast_bot_chr
+  LDA.b $05 : AND.w #$00FF : ORA.b $08 : STA.w $0006, Y
+  LDA.b $06 : AND.w #$00FF : ORA.b $08 : STA.w $000A, Y
+
+  ; Tile 3: 16x16 Ground Shadow ($6C, prop $28) at (SX, SY + 10)
+  LDA.b $0A : CLC : ADC.w #$0200 : STA.w $000C, Y
+  LDA.w #$286C : STA.w $000E, Y
+
+  ; High OAM table: Tile 0 = $02, Tile 1 = $00, Tile 2 = $00, Tile 3 = $02
+  LDY.b $92
+  LDA.w #$0002 : STA.w $0000, Y
+  LDA.w #$0200 : STA.w $0002, Y
+
+  PLB
+  SEP #$30
+  RTS
+
+.slow_path
   LDY.b #$00
 
   ; Tile 0: 16x16 Head + Torso at (x, y - 8)
@@ -600,61 +652,87 @@ WaywardNpc_DrawMilkCartLocal:
   JMP .slow_path
 .fast_interior
 
-  ; Pack baseXY = (SY<<8)|SX ($04) and top-row base ((SY-16)<<8)|SX ($06)
-  LDA.b $02 : XBA : ORA.b $00 : STA.b $04
-  CLC : ADC.w #$F000 : STA.b $06
+  ; Pre-baked 16-bit DBR=$00 fast path: all 8 OAM slots emitted with direct
+  ; STA.w $00xx, Y stores and zero ORA/LDY/indirect overhead.
+  PHB : PEA $0000 : PLB : PLB
+  LDA.b $02 : XBA : ORA.b $00 : STA.b $04 ; (SY<<8)|SX
+  CLC : ADC.w #$F000 : STA.b $06          ; ((SY-16)<<8)|SX
   SEP #$20
   LDA.w SprFrame, X : AND.b #$01 : STA.b $0E
-  LDA.w SprMiscA, X : AND.b #$01 : BNE .fast_right
-    REP #$30
-    LDA.w #$FFF0 : STA.b $08
-    LDA.w #$0010 : STA.b $0A
-    LDA.w #$2900 : STA.b $0C
-    BRA .fast_emit
-  .fast_right
+  LDA.w SprMiscA, X : AND.b #$01 : BEQ .fast_left
+    JMP .fast_right
+  .fast_left
+
+  ; --- Facing Left (prop=$29, dx0=-16, dx2=+16) ---
   REP #$30
-  LDA.w #$0010 : STA.b $08
-  LDA.w #$FFF0 : STA.b $0A
-  LDA.w #$6900 : STA.b $0C
-  .fast_emit
-  LDA.b $0E : AND.w #$0001 : BNE .fast_f1
-    LDA.w #$0040 : STA.b $0E
-    LDY.w #$000C
-    LDA.b $04 : CLC : ADC.b $08 : STA.b ($90), Y
-    LDY.w #$000E : LDA.w #$0060 : ORA.b $0C : STA.b ($90), Y
-    LDY.w #$0010 : LDA.b $04 : STA.b ($90), Y
-    LDY.w #$0012 : LDA.w #$0062 : ORA.b $0C : STA.b ($90), Y
-    LDY.w #$0014 : LDA.b $04 : CLC : ADC.b $0A : STA.b ($90), Y
-    LDY.w #$0016 : LDA.w #$0064 : ORA.b $0C : STA.b ($90), Y
-    BRA .fast_common
-  .fast_f1
-  LDA.w #$0046 : STA.b $0E
-  LDY.w #$000C
-  LDA.b $04 : CLC : ADC.b $08 : STA.b ($90), Y
-  LDY.w #$000E : LDA.w #$0066 : ORA.b $0C : STA.b ($90), Y
-  LDY.w #$0010 : LDA.b $04 : STA.b ($90), Y
-  LDY.w #$0012 : LDA.w #$0068 : ORA.b $0C : STA.b ($90), Y
-  LDY.w #$0014 : LDA.b $04 : CLC : ADC.b $0A : STA.b ($90), Y
-  LDY.w #$0016 : LDA.w #$006A : ORA.b $0C : STA.b ($90), Y
-  .fast_common
-  ; Top row tiles 0..2 (Y=0..10; $42 & $44 shared across F0 & F1)
-  LDA.b $06 : CLC : ADC.b $08 : STA.b ($90)
-  LDY.w #$0002 : LDA.b $0E : ORA.b $0C : STA.b ($90), Y
-  LDY.w #$0004 : LDA.b $06 : STA.b ($90), Y
-  LDY.w #$0006 : LDA.w #$0042 : ORA.b $0C : STA.b ($90), Y
-  LDY.w #$0008 : LDA.b $06 : CLC : ADC.b $0A : STA.b ($90), Y
-  LDY.w #$000A : LDA.w #$0044 : ORA.b $0C : STA.b ($90), Y
-  ; Ground shadows 6..7 (Y=24..30)
-  LDY.w #$0018 : LDA.b $04 : CLC : ADC.w #$09F6 : STA.b ($90), Y
-  LDY.w #$001A : LDA.w #$286C : STA.b ($90), Y
-  LDY.w #$001C : LDA.b $04 : CLC : ADC.w #$0A0C : STA.b ($90), Y
-  LDY.w #$001E : LDA.w #$286C : STA.b ($90), Y
-  ; OAM high table 0..7 (all 16x16 positive X -> $02)
+  LDY.b $90
+  LDA.b $0E : AND.w #$0001 : BNE .fast_l1
+    LDA.b $06 : SEC : SBC.w #$0010 : STA.w $0000, Y
+    LDA.w #$2940 : STA.w $0002, Y
+    LDA.b $04 : SEC : SBC.w #$0010 : STA.w $000C, Y
+    LDA.w #$2960 : STA.w $000E, Y
+    LDA.w #$2962 : STA.w $0012, Y
+    LDA.w #$2964 : STA.w $0016, Y
+    BRA .fast_lr_common
+  .fast_l1
+    LDA.b $06 : SEC : SBC.w #$0010 : STA.w $0000, Y
+    LDA.w #$2946 : STA.w $0002, Y
+    LDA.b $04 : SEC : SBC.w #$0010 : STA.w $000C, Y
+    LDA.w #$2966 : STA.w $000E, Y
+    LDA.w #$2968 : STA.w $0012, Y
+    LDA.w #$296A : STA.w $0016, Y
+  .fast_lr_common
+    LDA.b $06 : STA.w $0004, Y
+    LDA.w #$2942 : STA.w $0006, Y
+    LDA.b $06 : CLC : ADC.w #$0010 : STA.w $0008, Y
+    LDA.w #$2944 : STA.w $000A, Y
+    LDA.b $04 : STA.w $0010, Y
+    LDA.b $04 : CLC : ADC.w #$0010 : STA.w $0014, Y
+    LDA.b $04 : CLC : ADC.w #$0A0E : STA.w $0018, Y ; Left cart wheel shadow (SX+14, SY+10)
+    LDA.w #$286C : STA.w $001A, Y
+    LDA.b $04 : CLC : ADC.w #$0A03 : STA.w $001C, Y ; Left horse shadow (SX+3, SY+10)
+    LDA.w #$286C : STA.w $001E, Y
+    JMP .fast_high_oam
+
+  .fast_right
+  ; --- Facing Right (prop=$69, dx0=+16, dx2=-16) ---
+  REP #$30
+  LDY.b $90
+  LDA.b $0E : AND.w #$0001 : BNE .fast_r1
+    LDA.b $06 : CLC : ADC.w #$0010 : STA.w $0000, Y
+    LDA.w #$6940 : STA.w $0002, Y
+    LDA.b $04 : CLC : ADC.w #$0010 : STA.w $000C, Y
+    LDA.w #$6960 : STA.w $000E, Y
+    LDA.w #$6962 : STA.w $0012, Y
+    LDA.w #$6964 : STA.w $0016, Y
+    BRA .fast_rr_common
+  .fast_r1
+    LDA.b $06 : CLC : ADC.w #$0010 : STA.w $0000, Y
+    LDA.w #$6946 : STA.w $0002, Y
+    LDA.b $04 : CLC : ADC.w #$0010 : STA.w $000C, Y
+    LDA.w #$6966 : STA.w $000E, Y
+    LDA.w #$6968 : STA.w $0012, Y
+    LDA.w #$696A : STA.w $0016, Y
+  .fast_rr_common
+    LDA.b $06 : STA.w $0004, Y
+    LDA.w #$6942 : STA.w $0006, Y
+    LDA.b $06 : SEC : SBC.w #$0010 : STA.w $0008, Y
+    LDA.w #$6944 : STA.w $000A, Y
+    LDA.b $04 : STA.w $0010, Y
+    LDA.b $04 : SEC : SBC.w #$0010 : STA.w $0014, Y
+    LDA.b $04 : CLC : ADC.w #$09F2 : STA.w $0018, Y ; Right cart wheel shadow (SX-14, SY+10)
+    LDA.w #$286C : STA.w $001A, Y
+    LDA.b $04 : CLC : ADC.w #$09FD : STA.w $001C, Y ; Right horse shadow (SX-3, SY+10)
+    LDA.w #$286C : STA.w $001E, Y
+
+  .fast_high_oam
+  LDY.b $92
   LDA.w #$0202
-  STA.b ($92)
-  LDY.w #$0002 : STA.b ($92), Y
-  LDY.w #$0004 : STA.b ($92), Y
-  LDY.w #$0006 : STA.b ($92), Y
+  STA.w $0000, Y
+  STA.w $0002, Y
+  STA.w $0004, Y
+  STA.w $0006, Y
+  PLB
   SEP #$30
   RTS
 
@@ -699,20 +777,34 @@ WaywardNpc_DrawMilkCartLocal:
   INX : CPX.b #$06 : BNE .tile_loop
   PLX
 
-  ; Emit 2x 16x16 Ground Shadows (CHR $6C, Page 0 SP4 prop $28) under horse & cart
+  ; Emit 2x 16x16 Ground Shadows (CHR $6C, Page 0 SP4 prop $28) mirrored by facing:
+  ; Left ($05==0): (SX+14, SX+3); Right H-flip ($05!=0): (SX-14, SX-3) at SY+10.
   LDA.b #$02 : STA.b $0C
   LDA.b #$28 : STA.b $0D
   LDA.b #$6C : STA.b $0E
   REP #$20
   LDA.b $02 : CLC : ADC.w #$000A : STA.b $0A
-  LDA.b $00 : SEC : SBC.w #$000A : STA.b $08
   SEP #$20
-  JSR WaywardNpc_EmitOam
-  REP #$20
-  LDA.b $00 : CLC : ADC.w #$000C : STA.b $08
-  SEP #$20
-  JSR WaywardNpc_EmitOam
-  RTS
+  LDA.b $05 : BNE .sh_right
+    REP #$20
+    LDA.b $00 : CLC : ADC.w #$000E : STA.b $08
+    SEP #$20
+    JSR WaywardNpc_EmitOam
+    REP #$20
+    LDA.b $00 : CLC : ADC.w #$0003 : STA.b $08
+    SEP #$20
+    JSR WaywardNpc_EmitOam
+    RTS
+  .sh_right
+    REP #$20
+    LDA.b $00 : SEC : SBC.w #$000E : STA.b $08
+    SEP #$20
+    JSR WaywardNpc_EmitOam
+    REP #$20
+    LDA.b $00 : SEC : SBC.w #$0003 : STA.b $08
+    SEP #$20
+    JSR WaywardNpc_EmitOam
+    RTS
 
 .dx_tbl
   dw -16, 0, 16, -16, 0, 16 ; Left (0..11)
@@ -747,6 +839,16 @@ WaywardNpc_DrawPeddlerLocal:
     DEC.b $02
     SEP #$20
 .no_bob
+
+  ; Interior bounding-box fast path: 8 <= SX <= 239 && 16 <= SY <= 213
+  ; (after bob) guarantees all 4 body tiles [-8..+8, -16..0] and 2 shadows
+  ; [-6..+6, +10] lie strictly inside [0..255]x[0..223].
+  REP #$20
+  LDA.b $00 : SEC : SBC.w #$0008 : CMP.w #$00F0 : BCS .ped_slow
+  LDA.b $02 : SEC : SBC.w #$0010 : CMP.w #$00C6 : BCS .ped_slow
+    JMP .ped_fast
+.ped_slow
+  SEP #$20
 
   LDA.b #$29 : STA.b $0D
   STZ.b $05
@@ -789,6 +891,49 @@ WaywardNpc_DrawPeddlerLocal:
   LDA.b $00 : CLC : ADC.w #$0006 : STA.b $08
   SEP #$20
   JSR WaywardNpc_EmitOam
+  RTS
+
+.ped_fast
+  PHB : PEA $0000 : PLB : PLB
+  ; Pack base (SY<<8)|SX into $04 and top ((SY-16)<<8)|SX into $06.
+  LDA.b $02 : XBA : ORA.b $00 : STA.b $04
+  CLC : ADC.w #$F000 : STA.b $06
+  SEP #$20
+  LDA.w SprMiscA, X : AND.b #$01 : BNE .ped_fast_right
+    REP #$30
+    LDY.b $90
+    LDA.b $06 : SEC : SBC.w #$0008 : STA.w $0000, Y
+    LDA.w #$2940 : STA.w $0002, Y
+    LDA.b $06 : CLC : ADC.w #$0008 : STA.w $0004, Y
+    LDA.w #$2942 : STA.w $0006, Y
+    LDA.b $04 : SEC : SBC.w #$0008 : STA.w $0008, Y
+    LDA.w #$2960 : STA.w $000A, Y
+    LDA.b $04 : CLC : ADC.w #$0008 : STA.w $000C, Y
+    LDA.w #$2962 : STA.w $000E, Y
+    BRA .ped_fast_sh
+  .ped_fast_right
+  REP #$30
+  LDY.b $90
+  LDA.b $06 : CLC : ADC.w #$0008 : STA.w $0000, Y
+  LDA.w #$6940 : STA.w $0002, Y
+  LDA.b $06 : SEC : SBC.w #$0008 : STA.w $0004, Y
+  LDA.w #$6942 : STA.w $0006, Y
+  LDA.b $04 : CLC : ADC.w #$0008 : STA.w $0008, Y
+  LDA.w #$6960 : STA.w $000A, Y
+  LDA.b $04 : SEC : SBC.w #$0008 : STA.w $000C, Y
+  LDA.w #$6962 : STA.w $000E, Y
+  .ped_fast_sh
+  LDA.b $04 : CLC : ADC.w #$09FA : STA.w $0010, Y ; (SY+10)<<8 | (SX-6)
+  LDA.w #$286C : STA.w $0012, Y
+  LDA.b $04 : CLC : ADC.w #$0A06 : STA.w $0014, Y ; (SY+10)<<8 | (SX+6)
+  LDA.w #$286C : STA.w $0016, Y
+  LDY.b $92
+  LDA.w #$0202
+  STA.w $0000, Y
+  STA.w $0002, Y
+  STA.w $0004, Y
+  PLB
+  SEP #$30
   RTS
 
 .dx_tbl
@@ -1325,25 +1470,51 @@ WaywardSub_Elder_Main:
 ; ==============================================================================
 WaywardTravel_Tick:
 {
-  PHP : PHB : PHX : PHY
-  SEP #$30
-  PHK : PLB
+  PHP
+  SEP #$20
+  PHA
 
-  ; Only run in active Light World Overworld gameplay ($10=$09, $11=$00, $1B=$00, WORLDFLAG=$00).
-  ; Pause/dialogue ($10=$0E) exits quietly without invalidating cache; all other
-  ; modules/transitions/indoors/DW set LastInd=$01 so re-entry always resyncs.
+  ; Suppress spawning, thinning, and Slot-1 NMI uploads during non-gameplay, indoors,
+  ; DW/Special OW ($8A >= $40 / WORLDFLAG != 0), Part 0 Intro (GameState < 2),
+  ; Part 0 storm ($7EF3C6 & $80), active follower ($7EF3CC), cutscene/input lock ($02E4),
+  ; or active Horse minigame (HorseGame_State).
   LDA.b $10
-  CMP.b #$0E : BEQ .exit_early
-  CMP.b #$09 : BNE .mark_indoors
-  LDA.b $11 : BNE .mark_indoors
-  LDA.b $1B : BNE .mark_indoors
-  LDA.l $7E0FFF : BNE .mark_indoors
+  CMP.b #$0E : BEQ .exit_light
+  CMP.b #$09 : BNE .mark_indoors_light
+  LDA.b $11 : BNE .mark_indoors_light
+  LDA.b $1B : BNE .mark_indoors_light
+  LDA.b $8A : CMP.b #$40 : BCS .mark_indoors_light
+  LDA.l $7E0FFF : BNE .mark_indoors_light
+  LDA.w $02E4 : BNE .mark_indoors_light
+  LDA.l GameState : CMP.b #$02 : BCC .mark_indoors_light
+  LDA.l $7EF3C6 : AND.b #$80 : BNE .mark_indoors_light
+  LDA.l $7EF3CC : BNE .mark_indoors_light
+  LDA.l $7F5410 : BNE .mark_indoors_light ; HorseGame_State (Masks/horse_minigame.asm)
+  BRA .lw_active
+
+.mark_indoors_light
+  LDA.l WaywardNpc_VramState : BPL +
+    LDA.b #$00 : STA.l WaywardNpc_VramState
+  +
+  LDA.l WaywardTravel_AnyLive : BEQ +
+    LDA.b #$00 : STA.l WaywardTravel_AnyLive
+  +
+  LDA.l WaywardTravel_LastInd : CMP.b #$01 : BEQ .exit_light
+    LDA.b #$01 : STA.l WaywardTravel_LastInd
+.exit_light
+  PLA
+  PLP
+  RTL
+
+.lw_active
+  PHB : PHX : PHY
+  PHP
+  SEP #$10
+  PHK : PLB
 
   ; Early-out non-Wayward areas (<5% of LW maps use Wayward schedules/thinning).
   ; Marks LastInd=$01 so returning to any scheduled area always resyncs.
-  LDA.b $8A
-  CMP.b #$40 : BCS .mark_indoors
-  TAX
+  LDX.b $8A
   LDA.w WaywardTravel_AreaLut, X : BEQ .mark_indoors
 
   ; Fast-path cache check: (LastInd==$80, Area, Hour, RanchGirlCured).
@@ -1355,15 +1526,21 @@ WaywardTravel_Tick:
   LDA.b $8A : CMP.l WaywardTravel_LastArea : BNE .resync
   LDA.b $0F : CMP.l WaywardTravel_LastHour : BNE .resync
   LDA.b $0E : CMP.l WaywardTravel_LastFlags : BNE .resync
-    ; Continuous per-frame thinning on corridor roads so scrolled-in guards/enemies never arm Slot 1
-    JSR WaywardTravel_MaybeThinCorridor
+    ; Steady state: 3-instruction skip when 0 $30 travelers are live, else 16-frame throttle.
+    LDA.l WaywardTravel_AnyLive : BEQ .exit_early
+    LDA.b $1A : AND.b #$0F : BNE .exit_early
+      JSR WaywardTravel_ThinRoadEnemies
 .exit_early
-    PLY : PLX : PLB : PLP
+    PLP
+    PLY : PLX : PLB
+    PLA
+    PLP
     RTL
 
 .mark_indoors
-  LDA.b #$01 : STA.l WaywardTravel_LastInd
-  BRA .exit_early
+  PLP
+  PLY : PLX : PLB
+  JMP .mark_indoors_light
 
 .resync
   LDA.b $8A : STA.l WaywardTravel_LastArea
@@ -1450,29 +1627,14 @@ WaywardTravel_Tick:
   JMP .scan_loop
 
 .scan_done
-  JSR WaywardTravel_MaybeThinCorridor
+  JSR WaywardTravel_ThinRoadEnemies
 
 .exit
-  PLY : PLX : PLB : PLP
+  PLP
+  PLY : PLX : PLB
+  PLA
+  PLP
   RTL
-}
-
-; Clear Slot-1 $BC guards on ANY map with an active $30 traveler (even if
-; off the 5 corridor roads or marked harmless in $0E40), and thin corridor
-; enemies within 128 px on the 5 corridor roads ($0A/$11/$12/$1A/$2A).
-WaywardTravel_MaybeThinCorridor:
-{
-  LDA.b $8A
-  CMP.b #$40 : BCS .soldiers_only
-    TAX
-    LDA.w WaywardTravel_AreaLut, X
-    CMP.b #$02 : BEQ .road_ok
-  .soldiers_only
-    STZ.b $07               ; $07=0: clear Slot-1 soldiers only
-    BRA WaywardTravel_ThinRoadEnemies
-  .road_ok
-    LDA.b #$01 : STA.b $07 ; $07=1: clear Slot-1 soldiers AND <=128px road enemies
-    BRA WaywardTravel_ThinRoadEnemies
 }
 
 ; Out: A = active pack (0 or 1) of any live $30 sprite, or $FF if none live. Preserves X.
@@ -1507,20 +1669,36 @@ WaywardTravel_HasSubtype:
 }
 
 ; ------------------------------------------------------------------------------
-; Thin Slot-1 soldiers & corridor road enemies against EVERY active $30 traveler!
-; Unconditionally clears Slot-1 $BC soldiers ($41-$45, $48, $4B) across the
-; entire map whenever any $30 traveler is live (preventing >128px Slot-1 fallback
-; corruption on vanilla Guard_Draw), and when $07 != 0 clears harmful non-boss
-; enemies within 128 px (|dx|<$80 && |dy|<$80) of any live $30 traveler.
-; Preserves harmless NPCs, pickups, Epona, Dog, Cuccos, NightPoe, bosses, etc.
+; Thin Slot-1 soldiers, harmful enemies & non-quest ambient filler near EVERY
+; active $30 traveler across ANY active Wayward map:
+;   - Slot-1 $BC soldiers ($41-$45, $48, $4B) cleared map-wide (Slot 1 safety).
+;   - Clearable enemies ($00) within 160 px (|dx|<$A0 && |dy|<$A0) of live $30.
+;   - Ambient Cuccos ($0B, ThinClass $04) within 160 px cleared UNLESS Anju ($06)
+;     is live in any slot. Strictly preserves bosses ($0B6B&$02), pickups/NPCs
+;     ($0E40 < 0), Epona ($2D), Village Dog ($25), and protected quest IDs ($02).
 ; ------------------------------------------------------------------------------
 WaywardTravel_ThinRoadEnemies:
 {
-  STZ.b $08 : STZ.b $09
-  STZ.b $0A : STZ.b $0B
-  STZ.b $0C : STZ.b $0D
-  STZ.b $0E
+  ; Quick pre-scan: skip immediately and clear AnyLive if no $30 traveler is active.
+  LDY.b #$0F
+.find_trav
+  LDA.w SprState, Y : BEQ .find_next
+  LDA.w SprType, Y : CMP.b #Sprite_WaywardVillager : BEQ .has_trav
+.find_next
+  DEY : BPL .find_trav
+  LDA.b #$00 : STA.l WaywardTravel_AnyLive
+  RTS
 
+.has_trav
+  LDA.b #$01 : STA.l WaywardTravel_AnyLive
+  STZ.b $02 : STZ.b $03 ; Cucco mask
+  STZ.b $06             ; Anju ($06) live flag
+  STZ.b $08 : STZ.b $09 ; Slot-1 soldier mask
+  STZ.b $0A : STZ.b $0B ; Enemy/ambient candidate mask
+  STZ.b $0C : STZ.b $0D ; Live $30 traveler mask
+  STZ.b $0E             ; Live $30 count
+
+  ; Build bitmasks purely in 8-bit A via shared DP-indexed bit setter (no loop bloat).
   LDY.b #$0F
 .scan_slots
   LDA.w SprState, Y : BEQ .scan_next
@@ -1528,34 +1706,42 @@ WaywardTravel_ThinRoadEnemies:
   LDA.w WaywardTravel_ThinClassLut, X
   BEQ .maybe_cand
   BMI .is_trav
-  CMP.b #$01 : BNE .scan_next
-    TYA : ASL A : TAX
-    REP #$20
-    LDA.w .bit_tbl, X : ORA.b $08 : STA.b $08
-    SEP #$20
-    BRA .scan_next
+  CMP.b #$01 : BEQ .is_soldier
+  CMP.b #$04 : BNE .scan_next
+    LDA.b #$02 ; Cucco mask ($02/$03)
+    BRA .set_mask_bit
+.is_soldier
+  LDA.b #$08   ; Slot-1 soldier mask ($08/$09)
+  BRA .set_mask_bit
 .is_trav
   STY.b $0F
   INC.b $0E
-  TYA : ASL A : TAX
-  REP #$20
-  LDA.w .bit_tbl, X : ORA.b $0C : STA.b $0C
-  SEP #$20
-  BRA .scan_next
+  LDA.w SprSubtype, Y : CMP.b #!Sub_Wayward_Anju : BNE +
+    INC.b $06  ; Note: Anju live -> keep $0B Cuccos
+  +
+  LDA.b #$0C   ; Live $30 traveler mask ($0C/$0D)
+  BRA .set_mask_bit
 .maybe_cand
-  LDA.b $07 : BEQ .scan_next
   LDA.w $0E40, Y : BMI .scan_next
   LDA.w $0B6B, Y : AND.b #$02 : BNE .scan_next
-    TYA : ASL A : TAX
-    REP #$20
-    LDA.w .bit_tbl, X : ORA.b $0A : STA.b $0A
-    SEP #$20
+  LDA.b #$0A   ; Clearable enemy candidate mask ($0A/$0B)
+.set_mask_bit
+  CPY.b #$08 : BCC +
+    INC A
+  +
+  STA.b $00
+  TYA : AND.b #$07 : TAX
+  LDA.w .bit8, X
+  LDX.b $00
+  ORA.b $00, X : STA.b $00, X
 .scan_next
   DEY : BPL .scan_slots
 
-  LDA.b $0E : BNE +
-    RTS
-  +
+  ; Merge Cuccos ($0B) into thinning candidates unless Anju ($06) is live.
+  LDA.b $06 : BNE .skip_cucco_merge
+    LDA.b $02 : ORA.b $0A : STA.b $0A
+    LDA.b $03 : ORA.b $0B : STA.b $0B
+  .skip_cucco_merge
 
   LDA.b $08 : ORA.b $09 : BEQ .soldiers_done
   LDY.b #$00
@@ -1568,7 +1754,6 @@ WaywardTravel_ThinRoadEnemies:
   CPY.b #$10 : BCC .soldier_loop
 .soldiers_done
 
-  LDA.b $07 : BEQ .thin_done
   LDA.b $0A : ORA.b $0B : BEQ .thin_done
 
   LDA.b $0E : CMP.b #$01 : BNE .multi_trav_setup
@@ -1584,14 +1769,14 @@ WaywardTravel_ThinRoadEnemies:
       REP #$20
       SEC : SBC.b $02
       BPL + : EOR.w #$FFFF : INC A : +
-      CMP.w #$0080
+      CMP.w #$00A0
       SEP #$20
       BCS .single_cand_next
       LDA.w SprYH, Y : XBA : LDA.w SprY, Y
       REP #$20
       SEC : SBC.b $04
       BPL + : EOR.w #$FFFF : INC A : +
-      CMP.w #$0080
+      CMP.w #$00A0
       SEP #$20
       BCS .single_cand_next
         LDA.b #$00 : STA.w SprState, Y
@@ -1601,6 +1786,9 @@ WaywardTravel_ThinRoadEnemies:
     CPY.b #$10 : BCC .single_cand_loop
 .thin_done
   RTS
+
+.bit8
+  db $01, $02, $04, $08, $10, $20, $40, $80
 
 .multi_trav_setup
   LDY.b #$00
@@ -1619,14 +1807,14 @@ WaywardTravel_ThinRoadEnemies:
       REP #$20
       SEC : SBC.b $02
       BPL + : EOR.w #$FFFF : INC A : +
-      CMP.w #$0080
+      CMP.w #$00A0
       SEP #$20
       BCS .multi_trav_next
       LDA.w SprYH, X : XBA : LDA.w SprY, X
       REP #$20
       SEC : SBC.b $04
       BPL + : EOR.w #$FFFF : INC A : +
-      CMP.w #$0080
+      CMP.w #$00A0
       SEP #$20
       BCS .multi_trav_next
         LDA.b #$00 : STA.w SprState, Y
@@ -1641,10 +1829,6 @@ WaywardTravel_ThinRoadEnemies:
   CPY.b #$10 : BCC .multi_cand_loop
 .multi_done
   RTS
-
-.bit_tbl
-  dw $0001, $0002, $0004, $0008, $0010, $0020, $0040, $0080
-  dw $0100, $0200, $0400, $0800, $1000, $2000, $4000, $8000
 }
 
 ; Light World area mask ($00..$3F):
@@ -1664,16 +1848,17 @@ WaywardTravel_AreaLut_End:
 assert WaywardTravel_AreaLut_End-WaywardTravel_AreaLut == 64
 
 ; 256-byte SprType LUT for WaywardTravel_ThinRoadEnemies:
-;   $00 = clearable road enemy, $01 = Slot-1 $BC guard, $02 = protected ID, $80 = $30 traveler
+;   $00 = clearable road enemy, $01 = Slot-1 $BC guard, $02 = protected ID,
+;   $04 = conditional Cucco ($0B: cleared unless Anju $06 live), $80 = $30 traveler
 WaywardTravel_ThinClassLut:
-  db $00, $00, $00, $00, $00, $00, $00, $02, $00, $00, $00, $02, $00, $00, $00, $00 ; $00-$0F ($07,$0B)
+  db $00, $00, $00, $00, $00, $00, $00, $02, $00, $00, $00, $04, $00, $00, $00, $00 ; $00-$0F ($07,$0B)
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $10-$1F
-  db $00, $00, $00, $00, $00, $02, $00, $00, $00, $00, $00, $00, $00, $02, $00, $00 ; $20-$2F ($25,$2D)
+  db $00, $00, $00, $00, $00, $02, $00, $00, $00, $00, $00, $00, $00, $02, $00, $02 ; $20-$2F ($25,$2D,$2F)
   db $80, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $02, $02, $00, $00 ; $30-$3F ($30,$3C,$3D)
   db $00, $01, $01, $01, $01, $01, $00, $00, $01, $00, $00, $01, $00, $00, $00, $00 ; $40-$4F ($41-$45,$48,$4B)
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $50-$5F
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $60-$6F
-  db $00, $00, $00, $00, $02, $02, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $70-$7F ($74,$75)
+  db $00, $00, $00, $02, $02, $02, $02, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $70-$7F ($73-$76)
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $80-$8F
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $90-$9F
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $02, $00, $00, $00 ; $A0-$AF ($AC)

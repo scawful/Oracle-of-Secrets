@@ -59,7 +59,9 @@ Sprite_EonZoraElder_Main:
 
 Sprite_EonZoraElder_Draw:
 {
-  JSL Sprite_PrepOamCoord
+  JSL Sprite_PrepOamCoord : BCC .on_screen
+    RTS
+  .on_screen
   JSL Sprite_OAM_AllocateDeferToPlayer
 
   LDA.w SprFrame, X : TAY ;Animation Frame

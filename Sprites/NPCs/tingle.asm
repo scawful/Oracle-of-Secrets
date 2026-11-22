@@ -84,11 +84,13 @@ Sprite_Tingle_Long:
   LDA.w WORLDFLAG : BEQ .light_world
     JSL GbcTingle_EnsureVram
     JSL GbcTingle_Draw
-    JMP .after_draw
+    BRA .after_draw
   .light_world
   JSR Sprite_Tingle_Draw
   .after_draw
-  JSL Sprite_DrawShadow
+  BCS .skip_shadow
+    JSL Sprite_DrawShadow
+  .skip_shadow
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
     JSR Sprite_Tingle_Main
   .SpriteIsNotActive
@@ -265,7 +267,10 @@ Sprite_Tingle_TrackPlayer:
 
 Sprite_Tingle_Draw:
 {
-  JSL Sprite_PrepOamCoord
+  JSL Sprite_PrepOamCoord : BCC .on_screen
+    SEC
+    RTS
+  .on_screen
   JSL Sprite_OAM_AllocateDeferToPlayer
 
   LDA.w SprFrame, X : TAY ;Animation Frame
@@ -310,7 +315,7 @@ Sprite_Tingle_Draw:
   PLX : DEX : BPL .nextTile
 
   PLX
-
+  CLC
   RTS
 
   .start_index

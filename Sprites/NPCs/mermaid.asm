@@ -44,7 +44,7 @@ Sprite_Mermaid_Long:
   .MermaidDraw
   JSR Sprite_Mermaid_Draw
   .Continue
-  JSL Sprite_DrawShadow
+  BCS + : JSL Sprite_DrawShadow : +
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
     JSR Sprite_Mermaid_Main
   .SpriteIsNotActive
@@ -348,7 +348,10 @@ Librarian_SyncLegacyScrolls:
 
 Sprite_Mermaid_Draw:
 {
-  JSL Sprite_PrepOamCoord
+  JSL Sprite_PrepOamCoord : BCC .draw_on_screen
+    SEC
+    RTS
+  .draw_on_screen
   JSL Sprite_OAM_AllocateDeferToPlayer
 
   LDA $0DC0, X : CLC : ADC $0D90, X : TAY;Animation Frame
@@ -396,6 +399,7 @@ Sprite_Mermaid_Draw:
 
   PLX
 
+  CLC
   RTS
 
   .start_index
@@ -431,7 +435,10 @@ Sprite_Mermaid_Draw:
 
 Sprite_Maple_Draw:
 {
-  JSL Sprite_PrepOamCoord
+  JSL Sprite_PrepOamCoord : BCC .draw_on_screen
+    SEC
+    RTS
+  .draw_on_screen
   JSL Sprite_OAM_AllocateDeferToPlayer
 
   LDA $0DC0, X : CLC : ADC $0D90, X : TAY;Animation Frame
@@ -482,6 +489,7 @@ Sprite_Maple_Draw:
 
   PLX
 
+  CLC
   RTS
 
 
@@ -502,7 +510,10 @@ Sprite_Maple_Draw:
 
 Sprite_Librarian_Draw:
 {
-  JSL Sprite_PrepOamCoord
+  JSL Sprite_PrepOamCoord : BCC .draw_on_screen
+    SEC
+    RTS
+  .draw_on_screen
   JSL Sprite_OAM_AllocateDeferToPlayer
 
   LDA $0DC0, X : CLC : ADC $0D90, X : TAY;Animation Frame
@@ -553,6 +564,7 @@ Sprite_Librarian_Draw:
 
   PLX
 
+  CLC
   RTS
 
 

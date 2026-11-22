@@ -146,6 +146,9 @@ incsrc "Sprites/Enemies/custom_guard.asm"
 incsrc "Sprites/Enemies/sea_urchin.asm"
 %log_end("sea_urchin", !LOG_SPRITES)
 
+; Fast Bank $6A WaterBug ($81 Hover, zero bytes in Banks $2B/$30-$32).
+incsrc "Sprites/Enemies/water_bug.asm"
+
 %log_start("korok", !LOG_SPRITES)
 incsrc "Sprites/NPCs/korok.asm"
 %log_end("korok", !LOG_SPRITES)

@@ -227,7 +227,7 @@ Sprite_ThunderGhost_Move:
 
   .not_charging
   LDA.w SprTimerC, X : BNE .cooldown_active
-    JSL GetDistance8bit_Long : CMP.b #$90 : BCS .cooldown_active
+    JSR ThunderGhost_DistToPlayer : CMP.b #$90 : BCS .cooldown_active
     JSL GetRandomInt : AND.b #$1F : BNE .cooldown_active
       LDA.b #$14 : STA.w SprMiscD, X
       JSL GetRandomInt : AND.b #$01 : STA.w SprMiscC, X
@@ -260,7 +260,7 @@ Sprite_ThunderGhost_Move:
   ThunderGhostMove:
   {
     LDA.b $1A : AND.b #$07 : BNE .skip_steer
-      JSL GetDistance8bit_Long
+      JSR ThunderGhost_DistToPlayer
       CMP.b #$2C : BCC .retreat
       CMP.b #$60 : BCS .approach
         ; Mid-range standoff ($2C..$5F): project approach vector and rotate 90 degrees to orbit
@@ -471,4 +471,30 @@ Sprite_ThunderGhost_Draw:
   db $02, $00, $00
   db $02, $00, $00
   db $02, $00, $00
+}
+; 16-bit clamped Manhattan distance: A = min($FF, |SprX16 - POSX16| + |SprY16 - POSY16|).
+ThunderGhost_DistToPlayer:
+{
+  LDA.w SprXH, X : XBA : LDA.w SprX, X
+  REP #$20
+  SEC : SBC.b POSX
+  BPL +
+    EOR.w #$FFFF : INC A
+  +
+  CMP.w #$0100 : BCS .far_ff
+  STA.b $00
+  SEP #$20
+  LDA.w SprYH, X : XBA : LDA.w SprY, X
+  REP #$20
+  SEC : SBC.b POSY
+  BPL +
+    EOR.w #$FFFF : INC A
+  +
+  CLC : ADC.b $00
+  CMP.w #$0100 : BCC .ok
+  .far_ff
+    LDA.w #$00FF
+  .ok
+  SEP #$20
+  RTS
 }

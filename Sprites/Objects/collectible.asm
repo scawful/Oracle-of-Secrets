@@ -53,7 +53,9 @@ Sprite_Collectible_Long:
   .not_lupo_mountain
   JSR Sprite_Pineapple_Draw
   +
-  JSL Sprite_DrawShadow
+  BCS .skip_shadow
+    JSL Sprite_DrawShadow
+  .skip_shadow
   .skip_draw
   JSL Sprite_CheckActive
   BCC .SpriteIsNotActive
@@ -309,7 +311,10 @@ SwordWarp_Cache:
 
 Sprite_Pineapple_Draw:
 {
-  JSL   Sprite_PrepOamCoord
+  JSL   Sprite_PrepOamCoord : BCC .draw_on_screen
+    SEC
+    RTS
+  .draw_on_screen
   JSL   Sprite_OAM_AllocateDeferToPlayer
 
   LDA.w SprFrame,         X : TAY        ;Animation Frame
@@ -360,6 +365,7 @@ Sprite_Pineapple_Draw:
 
   PLX
 
+  CLC
   RTS
 
   .start_index
@@ -380,7 +386,10 @@ Sprite_Pineapple_Draw:
 
 Sprite_SwordShield_Draw:
 {
-  JSL Sprite_PrepOamCoord
+  JSL Sprite_PrepOamCoord : BCC .draw_on_screen
+    SEC
+    RTS
+  .draw_on_screen
   JSL Sprite_OAM_AllocateDeferToPlayer
 
   LDA $0DC0, X : CLC : ADC $0D90, X : TAY;Animation Frame
@@ -432,6 +441,7 @@ Sprite_SwordShield_Draw:
 
   PLX
 
+  CLC
   RTS
 
   .start_index
@@ -452,7 +462,10 @@ Sprite_SwordShield_Draw:
 
 Sprite_RockSirloin_Draw:
 {
-  JSL Sprite_PrepOamCoord
+  JSL Sprite_PrepOamCoord : BCC .draw_on_screen
+    SEC
+    RTS
+  .draw_on_screen
   JSL Sprite_OAM_AllocateDeferToPlayer
 
   LDA.w SprFrame, X : TAY ;Animation Frame
@@ -504,6 +517,7 @@ Sprite_RockSirloin_Draw:
 
   PLX
 
+  CLC
   RTS
 
   .start_index

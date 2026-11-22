@@ -53,11 +53,8 @@ BusinessScrub_BeginRecoil:
       LDA.b #$00 : STA.w SprState, Y
   .no_child
   LDA.b #$FF : STA.w SprMiscE, X
-  ; Match Sprite_BusinessScrub_Long dispatch: only ordinary Scrubs use
-  ; the short timer. Eon Scrubs retain the original attack cooldown.
-  LDA.w WORLDFLAG : BNE .keep_timer
+  ; Ordinary Light World and Eon Business Scrubs share the #$20 spin recoil timer.
   LDA.b #$20 : STA.w SprTimerA, X
-  .keep_timer
   LDA.b #$03 : STA.w SprAction, X
   PLY
   RTL

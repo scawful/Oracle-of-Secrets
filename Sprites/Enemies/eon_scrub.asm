@@ -26,6 +26,9 @@ Sprite_EonScrub_Main:
 
   EonScrub_Stalking:
   {
+    LDA.w SprFrame, X : CMP.b #$02 : BCC .frame_ok
+      STZ.w SprFrame, X
+    .frame_ok
     %PlayAnimation(0,1,16)
 
     JSL Sprite_PlayerCantPassThrough
@@ -37,9 +40,10 @@ Sprite_EonScrub_Main:
     JSL Sprite_IsBelowPlayer : TYA
     BNE .done
       ; Player is south (in front of scrub): pop up if far enough away.
-      JSL GetDistance8bit_Long : CMP.b #$24 : BCC .done
+      JSR EonScrub_DistToPlayer : CMP.b #$24 : BCC .done
         LDA.b #$20 : STA.w SprTimerA, X
         LDA.b #$02 : STA.w SprFrame, X
+        LDA.b #$05 : STA.w SprTimerB, X
         %GotoAction(1)
     .done
     RTS
@@ -47,7 +51,14 @@ Sprite_EonScrub_Main:
 
   EonScrub_Attack:
   {
-    %PlayAnimation(2,6,16)
+    %StartOnFrame(2)
+    LDA.w SprFrame, X : CMP.b #$07 : BCC .frame_ok
+      LDA.b #$02 : STA.w SprFrame, X
+    .frame_ok
+    LDA.w SprTimerB, X : CMP.b #$06 : BCC .timer_ok
+      LDA.b #$05 : STA.w SprTimerB, X
+    .timer_ok
+    %PlayAnimation(2,6,5)
 
     JSL Sprite_PlayerCantPassThrough
     JSL Sprite_CheckDamageFromPlayer
@@ -57,7 +68,7 @@ Sprite_EonScrub_Main:
 
     ; Duck back into bush if Link circles behind (north) or gets close (< $20).
     JSL Sprite_IsBelowPlayer : TYA : BNE .duck
-    JSL GetDistance8bit_Long : CMP.b #$20 : BCC .duck
+    JSR EonScrub_DistToPlayer : CMP.b #$20 : BCC .duck
 
     LDA.w SprTimerA, X : BNE .done
       JSR EonScrub_SpawnPeaShot
@@ -74,7 +85,11 @@ Sprite_EonScrub_Main:
 
   EonScrub_PostAttack:
   {
-    %PlayAnimation(2,2,16)
+    %StartOnFrame(2)
+    LDA.w SprFrame, X : CMP.b #$03 : BCC .frame_ok
+      LDA.b #$02 : STA.w SprFrame, X
+    .frame_ok
+    %PlayAnimation(2,2,4)
     JSL Sprite_PlayerCantPassThrough
     JSL Sprite_CheckDamageFromPlayer
     LDA.w SprState, X : CMP.b #$09 : BNE .done
@@ -84,7 +99,7 @@ Sprite_EonScrub_Main:
     ; Duck back into bush if Link circles behind (north), approaches close (< $20),
     ; or post-attack timer expires.
     JSL Sprite_IsBelowPlayer : TYA : BNE .duck
-    JSL GetDistance8bit_Long : CMP.b #$20 : BCC .duck
+    JSR EonScrub_DistToPlayer : CMP.b #$20 : BCC .duck
     LDA.w SprTimerA, X : BNE .done
     .duck
     STZ.w SprFrame, X
@@ -96,13 +111,19 @@ Sprite_EonScrub_Main:
   EonScrub_Recoil:
   {
     %StartOnFrame(7)
-    %PlayAnimation(7,10,16)
+    LDA.w SprFrame, X : CMP.b #$0B : BCC .frame_ok
+      LDA.b #$07 : STA.w SprFrame, X
+    .frame_ok
+    LDA.w SprTimerB, X : CMP.b #$07 : BCC .timer_ok
+      LDA.b #$06 : STA.w SprTimerB, X
+    .timer_ok
+    %PlayAnimation(7,10,6)
 
     JSL Sprite_PlayerCantPassThrough
 
     ; Play the spinning animation for a bit before proceeding
     LDA.w SprTimerA, X : BNE .not_done
-      LDA #$40 : STA.w SprTimerA, X
+      LDA.b #$20 : STA.w SprTimerA, X
       INC.w SprAction, X
     .not_done
 
@@ -112,7 +133,10 @@ Sprite_EonScrub_Main:
   EonScrub_Dazed:
   {
     %StartOnFrame(11)
-    %PlayAnimation(11,12,16)
+    LDA.w SprFrame, X : CMP.b #$0D : BCC .frame_ok
+      LDA.b #$0B : STA.w SprFrame, X
+    .frame_ok
+    %PlayAnimation(11,12,11)
 
     JSL Sprite_PlayerCantPassThrough
 
@@ -126,7 +150,11 @@ Sprite_EonScrub_Main:
 
   EonScrub_Subdued:
   {
-    %PlayAnimation(2,2,16)
+    %StartOnFrame(2)
+    LDA.w SprFrame, X : CMP.b #$03 : BCC .frame_ok
+      LDA.b #$02 : STA.w SprFrame, X
+    .frame_ok
+    %PlayAnimation(2,2,1)
 
     JSL Sprite_PlayerCantPassThrough
 
@@ -144,6 +172,9 @@ Sprite_EonScrub_Main:
   EonScrub_PeaShot:
   {
     %StartOnFrame(13)
+    LDA.w SprFrame, X : CMP.b #$0E : BCC .frame_ok
+      LDA.b #$0D : STA.w SprFrame, X
+    .frame_ok
     %PlayAnimation(13,13,3)
 
     JSL BusinessScrub_PeaShotContact
@@ -163,6 +194,9 @@ Sprite_EonScrub_Main:
 
   EonScrub_Defeated:
   {
+    LDA.w SprFrame, X : CMP.b #$02 : BCC .frame_ok
+      STZ.w SprFrame, X
+    .frame_ok
     %PlayAnimation(0,1,16)
     JSL Sprite_PlayerCantPassThrough
     RTS
@@ -192,7 +226,7 @@ Sprite_EonScrub_Draw:
   .apply_flash
   AND.b #$0E : STA.b $07
 
-  LDA.w SprFrame, X : CMP.b #$0E : BCC .frame_ok
+  LDA.w SprFrame, X : CLC : ADC.w SprGfx, X : CMP.b #$0E : BCC .frame_ok
     LDA.b #$00
   .frame_ok
   TAY ; Animation Frame
@@ -229,7 +263,7 @@ Sprite_EonScrub_Draw:
   INY
   LDA .chr, X : STA ($90), Y
   INY
-  LDA .properties, X : EOR.b $0C : EOR.b $07 : STA ($90), Y
+  LDA .properties, X : ORA.b $0C : EOR.b $07 : STA ($90), Y
 
   PHY
   TYA : LSR #2 : TAY
@@ -323,4 +357,30 @@ db $02, $02
 db $02, $02
 db $02, $02
 db $02
+}
+; 16-bit clamped Manhattan distance: A = min($FF, |SprX16 - POSX16| + |SprY16 - POSY16|).
+EonScrub_DistToPlayer:
+{
+  LDA.w SprXH, X : XBA : LDA.w SprX, X
+  REP #$20
+  SEC : SBC.b POSX
+  BPL +
+    EOR.w #$FFFF : INC A
+  +
+  CMP.w #$0100 : BCS .far_ff
+  STA.b $00
+  SEP #$20
+  LDA.w SprYH, X : XBA : LDA.w SprY, X
+  REP #$20
+  SEC : SBC.b POSY
+  BPL +
+    EOR.w #$FFFF : INC A
+  +
+  CLC : ADC.b $00
+  CMP.w #$0100 : BCC .ok
+  .far_ff
+    LDA.w #$00FF
+  .ok
+  SEP #$20
+  RTS
 }

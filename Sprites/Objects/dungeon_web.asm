@@ -555,7 +555,9 @@ endif
 ; ==============================================================================
 Sprite_DungeonWeb_Draw:
 {
-  JSL Sprite_PrepOamCoord
+  JSL Sprite_PrepOamCoord : BCC .on_screen
+    RTS
+  .on_screen
   LDA.w SprPause, X : BEQ +
     RTS
   +
