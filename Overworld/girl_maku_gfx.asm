@@ -1,4 +1,4 @@
-; OW $50 only. Reuse the native blanked load and scroll upload destinations.
+; OW !GirlMakuArea ($5A) only. Reuse the native blanked load and scroll upload destinations.
 ; The packing reserves every Owl tile. The first $400 bytes belong to the
 ; pre-sword sigh pose. After the sword, leave that strip available for Epona.
 
@@ -56,7 +56,7 @@ GirlMaku_ScrollSprites:
   JSL $00E031  ; vanilla sprite conversion
   PHP : PHA
   LDA.b $1B : BNE .done
-  LDA.b $8A : CMP.b #$50 : BNE .done
+  LDA.b $8A : CMP.b #!GirlMakuArea : BNE .done
   PHB : REP #$30 : PHX : PHY
   LDA.l Sword : AND.w #$00FF : BNE .common
     %GirlMaku_CopyToScrollBuffer($0000, $0000, $0400)
@@ -94,7 +94,7 @@ GirlMaku_ScenePalette:
   ; The native loader chooses the active or target buffer with $0AA8.
   LDA.w $0AA8 : CLC : ADC.w #$0122 : TAX
   LDY.w #$0002
-  LDA.b $8A : AND.w #$00FF : CMP.w #$0050 : BEQ .load
+  LDA.b $8A : AND.w #$00FF : CMP.w #!GirlMakuArea : BEQ .load
 
   ; Restore the destination world's native row only when the full row is
   ; still this scene's palette. Leave other destination overrides alone.

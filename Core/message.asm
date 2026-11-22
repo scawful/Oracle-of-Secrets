@@ -55,7 +55,7 @@ MessageExpandedData:
   ; $22C-$22D: Lyra Sea Chest Hut 30r/2-chest offer ($0118) & Archery 5/5 Power Ring win line ($0111)
   ; $22E: Shrine of Wisdom Room $009A Sea Zora Keeper Flippers gift line (Sprites/NPCs/zora.asm)
   ; $22F-$232: Richard quest lady pacing/delivery/reward/thanks (Overworld/richard_quest.asm)
-  ; $233: Girl Maku Tree in Yesterwind ($50), A-press at the tree (Sprites/NPCs/maku_tree.asm)
+  ; $233: Girl Maku Tree glade ($5A, !GirlMakuArea), A-press at the tree (Sprites/NPCs/maku_tree.asm)
   ; $1BE-$1C4, $1C8-$1C9, $1CB: sequential-walker/reserved padding
   ; $1C5/$1C6/$1C7/$1CA: Maku Tree hints at 1+/3+/5+/7 crystals
   ; $1CC-$1D1: D3 prison sequence placeholders

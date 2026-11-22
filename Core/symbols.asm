@@ -45,6 +45,10 @@ assert pc() <= $7E1F00, "Core/symbols.asm WRAM block overflows free RAM $7E1E70-
 }
 base off
 
+; Abyss small map that holds the Girl Maku Tree (sprite $9E) and her CHR/palette
+; scene. Ruling 2026-11-22 "A: move her to $5A"; she was on $50 before.
+!GirlMakuArea = $5A
+
 ; Kalyxo ferry transient tail. Keep the legacy 91-byte block invariant.
 !Boat_Magic = $B04F
 base $7E1ECB

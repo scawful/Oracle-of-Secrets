@@ -17,7 +17,7 @@ endif
 if defined("DISABLE_SPRITES")
 if !DISABLE_SPRITES == 0
   LDA.b $1B : BNE .boat
-  LDA.b $8A : CMP.b #$50 : BNE .boat
+  LDA.b $8A : CMP.b #!GirlMakuArea : BNE .boat
     JSL GirlMaku_BlankedGraphics
   .boat
 endif

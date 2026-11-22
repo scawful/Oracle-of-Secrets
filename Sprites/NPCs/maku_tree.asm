@@ -91,7 +91,7 @@ Sprite_MakuTree_Long:
 {
   PHB : PHK : PLB
   LDA.b $1B : BNE .old_tree
-  LDA.b $8A : CMP.b #$50 : BNE .old_tree
+  LDA.b $8A : CMP.b #!GirlMakuArea : BNE .old_tree
     JSR GirlMaku_Draw
     JSL Sprite_CheckActive : BCC .SpriteIsNotActive
     JSR GirlMaku_Interact
@@ -108,7 +108,7 @@ Sprite_MakuTree_Prep:
 {
   PHB : PHK : PLB
   LDA.b $1B : BNE .old_tree
-  LDA.b $8A : CMP.b #$50 : BNE .old_tree
+  LDA.b $8A : CMP.b #!GirlMakuArea : BNE .old_tree
     LDA.b #($80|(!GirlMakuCount-1)) : STA.w SprNbrOAM, X
     BRA .done
   .old_tree
@@ -129,7 +129,7 @@ ApplyPaletteFilter = $00E914
 ; roots reach x -50..+50 and the art ends at y +5. The test point is Link's
 ; body center x ($22+8) and feet y ($20+16). The vanilla barrier
 ; (Sprite_PlayerCantPassThrough) only blocks a fixed ~24 px box at the
-; origin, so Link walked through her art and off the north edge of $50.
+; origin, so Link walked through her art and off the north edge of $50 (her first map).
 !GirlMaku_BoxL    = -56
 !GirlMaku_BoxR    = 56
 !GirlMaku_BoxT    = -60
