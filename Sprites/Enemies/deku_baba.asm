@@ -931,7 +931,9 @@ DekuBaba_NmiUpload:
   CMP.b #$0B : BEQ .mod_ok
 .fast_exit
   PLA : PLP
-  if defined("HYLIAN_GUARD_NMI_UPLOAD")
+  if defined("NMI_ARBITER_DEFINED")
+    JML NmiArbiter_RunSlot1
+  elseif defined("HYLIAN_GUARD_NMI_UPLOAD")
     JML HylianGuard_NmiUpload
   elseif defined("WAYWARD_NPC_NMI_UPLOAD")
     JML WaywardNpc_NmiUpload

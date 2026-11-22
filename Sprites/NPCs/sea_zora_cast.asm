@@ -24,7 +24,8 @@
 ;     keeping zero CGRAM conflicts with live ROM Sea Zoras or Day/Night tinting.
 ; ==============================================================================
 
-!SEA_ZORA_CAST_NMI_UPLOAD = 1
+!SEA_ZORA_CAST_NMI_UPLOAD  = 1
+!SEA_ZORA_CAST_NMI_DEFINED = 1
 
 !Sub_SeaZora_Elder     = $07
 !Sub_SeaZora_Guitarist = $08
@@ -63,6 +64,9 @@ SeaZoraCast_GetAreaKey:
 SeaZoraCast_EnsureVram:
 {
   LDA.l SeaZoraCast_VramState : BEQ .need
+if defined("NMI_ARBITER_DEFINED")
+  LDA.l Slot1_ActiveOwner : CMP.b #!Slot1Owner_SeaZoraCast : BNE .need
+endif
   JSR SeaZoraCast_GetAreaKey
   CMP.l SeaZoraCast_LastArea : BNE .need
   TYA : CMP.l SeaZoraCast_LastInd : BNE .need
@@ -72,7 +76,21 @@ SeaZoraCast_EnsureVram:
   JSR SeaZoraCast_GetAreaKey
   STA.l SeaZoraCast_LastArea
   TYA : STA.l SeaZoraCast_LastInd
+if defined("NMI_ARBITER_DEFINED")
+  PHP : REP #$30 : PHX : PHY
+  LDA.l SeaZoraCast_LastInd : XBA : AND.w #$FF00
+  PHA
+  LDA.l SeaZoraCast_LastArea : AND.w #$00FF
+  ORA 1, S : TAX
+  PLA
+  LDY.w #$0000
+  SEP #$20
+  LDA.b #!Slot1Owner_SeaZoraCast
+  JSL Slot1_Acquire
+  REP #$30 : PLY : PLX : PLP
+else
   LDA.b #$80 : STA.l SeaZoraCast_VramState
+endif
   LDA.b #$FF : STA.l SeaZoraCast_PalSynced : STA.l SeaZoraCast_PalInd : STA.l SeaZoraCast_PalHour
   RTS
 }
@@ -616,7 +634,19 @@ assert SeaZoraCast_PoseDockerS-SeaZoraCast_PieceTable  == $D1
 ; Entry: called via JML; preserves A, X, Y, P, DBR. Restores DMA0 ($4304=$7E, $4302=$0ADC).
 ; ==============================================================================
 SeaZoraCast_NmiUpload:
+if defined("NMI_ARBITER_DEFINED")
+  JML NmiArbiter_RunSlot1
+
+; Arbiter-invoked 1-stage (256 B) VRAM uploader.
+; Entry: M=8, X=16, DBR=$00. Returns updated SeaZoraCast_VramState in A (M=8, X=16, DBR=$00).
+SeaZoraCast_ArbiterStage:
+endif
 {
+if defined("NMI_ARBITER_DEFINED")
+  REP #$30
+  PHX : PHY
+  SEP #$20
+else
   PHP : SEP #$20 : PHA
   LDA.l SeaZoraCast_VramState : BPL .fast_exit
 
@@ -625,7 +655,13 @@ SeaZoraCast_NmiUpload:
   CMP.b #$0B : BEQ .mod_ok
 .fast_exit
   PLA : PLP
+if defined("MM_HMS_NMI_UPLOAD")
+  JML MmHms_NmiUpload
+elseif defined("KOROK_NMI_DEFINED")
+  JML Korok_NmiUpload
+else
   RTL
+endif
 
 .mod_ok
   PHB : PEA.w $0000 : PLB : PLB ; Bank $67 requires DBR=$00 for WRAM & MMIO DMA!
@@ -641,10 +677,14 @@ endif
 if defined("MM_DEKU_WRAM_DEFINED")
   LDA.b #$00 : STA.l MmDeku_VramState
 endif
+if defined("MM_HMS_WRAM_DEFINED")
+  LDA.b #$00 : STA.l MmHms_VramState
+endif
 
   REP #$30
   PHA : PHX : PHY
   SEP #$20
+endif
 
   ; Stage index s = SeaZoraCast_VramState & #$07 (0..7)
   LDA.l SeaZoraCast_VramState : AND.b #$07
@@ -656,10 +696,12 @@ endif
   PLA : ASL #7 : CLC : ADC.w #$5400 : TAX
   SEP #$20
 
+  LDA.b #$80 : STA.w $2115
   LDA.b #SeaZoraCast_GfxStart>>16 : STA.w $4304
   STX.w $2116
   STY.w $4302
   REP #$20
+  LDA.w #$1801 : STA.w $4300
   LDA.w #$0100 : STA.w $4305 ; 256 bytes linear burst
   SEP #$20
   LDA.b #$01 : STA.w $420B
@@ -672,15 +714,26 @@ endif
   LDA.b #$01 : STA.l SeaZoraCast_VramState
 
 .restore
+if defined("NMI_CUSTOM_DMA_WRAM_DEFINED")
+  LDA.b #$01 : STA.l Nmi_CustomDmaUsed
+endif
   LDA.b #$7E : STA.w $4304
   REP #$20
   LDA.w $0ADC : STA.w $4302
+if defined("NMI_ARBITER_DEFINED")
+  REP #$30
+  PLY : PLX
+  SEP #$20
+  LDA.l SeaZoraCast_VramState
+  RTL
+else
   REP #$30
   PLY : PLX : PLA
   SEP #$20
   PLB
   PLA : PLP
   RTL
+endif
 }
 
 SeaZoraCast_GfxStart:

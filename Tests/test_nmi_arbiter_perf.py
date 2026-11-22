@@ -446,14 +446,22 @@ def assemble_arbiter_fixture(folder: Path, *, mock_held_lanes: bool = False) -> 
     held_code = ""
     if mock_held_lanes:
         held_defs = """
-!GORON_CAST_WRAM_DEFINED    = 1
-GoronCast_VramState         = $7F57B1
-!MM_DEKU_WRAM_DEFINED       = 1
-MmDeku_VramState            = $7F57B7
-!SEA_ZORA_CAST_WRAM_DEFINED = 1
-SeaZoraCast_VramState       = $7F57BE
-!MM_HMS_WRAM_DEFINED        = 1
-MmHms_VramState             = $7F57C4
+if not(defined("GORON_CAST_WRAM_DEFINED"))
+  !GORON_CAST_WRAM_DEFINED    = 1
+  GoronCast_VramState         = $7F57B1
+endif
+if not(defined("MM_DEKU_WRAM_DEFINED"))
+  !MM_DEKU_WRAM_DEFINED       = 1
+  MmDeku_VramState            = $7F57B7
+endif
+if not(defined("SEA_ZORA_CAST_WRAM_DEFINED"))
+  !SEA_ZORA_CAST_WRAM_DEFINED = 1
+  SeaZoraCast_VramState       = $7F57BE
+endif
+if not(defined("MM_HMS_WRAM_DEFINED"))
+  !MM_HMS_WRAM_DEFINED        = 1
+  MmHms_VramState             = $7F57C4
+endif
 
 !GORON_CAST_NMI_DEFINED     = 1
 !MM_DEKU_NMI_DEFINED        = 1

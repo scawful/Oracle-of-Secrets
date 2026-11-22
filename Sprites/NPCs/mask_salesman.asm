@@ -17,7 +17,8 @@
 ;     using existing vanilla placeholder message IDs only (zero dialogue prose).
 ; =========================================================
 
-!MM_HMS_NMI_UPLOAD = 1
+!MM_HMS_NMI_UPLOAD  = 1
+!MM_HMS_NMI_DEFINED = 1
 
 if not(defined("MM_HMS_WRAM_DEFINED"))
   MmHms_VramState = $7F57C4
@@ -426,7 +427,24 @@ MmHms_Prep_Long:
   SEP #$30
   LDA.l $7E00A0 : STA.l MmHms_LastArea
   LDA.l $7E00A1 : AND.b #$01 : ORA.b #$80 : STA.l MmHms_LastInd
+if defined("NMI_ARBITER_DEFINED")
+  PHP : REP #$30 : PHX : PHY
+  SEP #$20
+  LDA.b #$00 : JSL Slot1_InvalidateAll
+  REP #$20
+  LDA.l MmHms_LastInd : XBA : AND.w #$FF00
+  PHA
+  LDA.l MmHms_LastArea : AND.w #$00FF
+  ORA 1, S : TAX
+  PLA
+  LDY.w #$0000
+  SEP #$20
+  LDA.b #!Slot1Owner_MmHms
+  JSL Slot1_Acquire
+  REP #$30 : PLY : PLX : PLP
+else
   LDA.b #$80 : STA.l MmHms_VramState
+endif
   JSR MmHms_SyncPalette_Near
   RTL
 }
@@ -438,6 +456,9 @@ MmHms_Prep_Long:
 MmHms_EnsureVramAndPal_Near:
 {
   LDA.l MmHms_VramState : BEQ .need_arm
+if defined("NMI_ARBITER_DEFINED")
+  LDA.l Slot1_ActiveOwner : CMP.b #!Slot1Owner_MmHms : BNE .need_arm
+endif
   LDA.l $7E00A0 : CMP.l MmHms_LastArea : BNE .need_arm
   LDA.l $7E00A1 : AND.b #$01 : ORA.b #$80
   CMP.l MmHms_LastInd : BNE .need_arm
@@ -449,7 +470,21 @@ MmHms_EnsureVramAndPal_Near:
 .need_arm
   LDA.l $7E00A0 : STA.l MmHms_LastArea
   LDA.l $7E00A1 : AND.b #$01 : ORA.b #$80 : STA.l MmHms_LastInd
+if defined("NMI_ARBITER_DEFINED")
+  PHP : REP #$30 : PHX : PHY
+  LDA.l MmHms_LastInd : XBA : AND.w #$FF00
+  PHA
+  LDA.l MmHms_LastArea : AND.w #$00FF
+  ORA 1, S : TAX
+  PLA
+  LDY.w #$0000
+  SEP #$20
+  LDA.b #!Slot1Owner_MmHms
+  JSL Slot1_Acquire
+  REP #$30 : PLY : PLX : PLP
+else
   LDA.b #$80 : STA.l MmHms_VramState
+endif
   JSR MmHms_SyncPalette_Near
   RTS
 }
@@ -543,14 +578,36 @@ MmHms_PeddlerMain_Long:
 ; Preserves A, X, Y, P, DBR; restores $4304=$7E, $4302=$0ADC cleanly.
 ; ---------------------------------------------------------
 MmHms_NmiUpload:
+if defined("NMI_ARBITER_DEFINED")
+  JML NmiArbiter_RunSlot1
+
+; Arbiter-invoked 1-stage (256 B) VRAM uploader.
+; Entry: M=8, X=16, DBR=$00. Returns updated MmHms_VramState in A (M=8, X=16, DBR=$00).
+MmHms_ArbiterStage:
+endif
 {
+if defined("NMI_ARBITER_DEFINED")
+  LDA.l $7E0010 : CMP.b #$07 : BNE .arbiter_abort
+  LDA.l $7E001B : BNE .arbiter_room_ok
+.arbiter_abort
+  LDA.b #$00 : STA.l MmHms_VramState
+  RTL
+.arbiter_room_ok
+  REP #$30
+  PHX : PHY
+  SEP #$20
+else
   PHP : SEP #$20 : PHA
   LDA.l MmHms_VramState : BPL .fast_exit
   LDA.l $7E0010 : CMP.b #$07 : BNE .fast_exit
   LDA.l $7E001B : BNE .mod_ok
 .fast_exit
   PLA : PLP
+if defined("KOROK_NMI_DEFINED")
+  JML Korok_NmiUpload
+else
   RTL
+endif
 
 .mod_ok
 if defined("HYLIAN_GUARD_WRAM_DEFINED")
@@ -559,9 +616,19 @@ endif
 if defined("WAYWARD_WRAM_DEFINED")
   LDA.b #$00 : STA.l WaywardNpc_VramState
 endif
+if defined("GORON_CAST_WRAM_DEFINED")
+  LDA.b #$00 : STA.l GoronCast_VramState
+endif
+if defined("MM_DEKU_WRAM_DEFINED")
+  LDA.b #$00 : STA.l MmDeku_VramState
+endif
+if defined("SEA_ZORA_CAST_WRAM_DEFINED")
+  LDA.b #$00 : STA.l SeaZoraCast_VramState
+endif
   REP #$30
   PHA : PHX : PHY
   SEP #$20
+endif
 
   LDA.b #$80 : STA.l $002115
   LDA.b #MmHms_GfxStart>>16 : STA.l $004304
@@ -588,14 +655,25 @@ endif
   LDA.b #$01 : STA.l MmHms_VramState
 
 .restore
+if defined("NMI_CUSTOM_DMA_WRAM_DEFINED")
+  LDA.b #$01 : STA.l Nmi_CustomDmaUsed
+endif
   LDA.b #$7E : STA.l $004304
   REP #$20
   LDA.l $7E0ADC : STA.l $004302
+if defined("NMI_ARBITER_DEFINED")
+  REP #$30
+  PLY : PLX
+  SEP #$20
+  LDA.l MmHms_VramState
+  RTL
+else
   REP #$30
   PLY : PLX : PLA
   SEP #$20
   PLA : PLP
   RTL
+endif
 
 .stage_vram
   dw $5400, $5480, $5500, $5580, $5600, $5680, $5700, $5780

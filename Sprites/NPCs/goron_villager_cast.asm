@@ -23,7 +23,8 @@
 ;     LoadDayNightPaletteEffect (zero color compromise vs LW SP3/SP4).
 ; ==============================================================================
 
-!GORON_CAST_NMI_UPLOAD = 1
+!GORON_CAST_NMI_UPLOAD  = 1
+!GORON_CAST_NMI_DEFINED = 1
 
 !Sub_Goron_Elder    = $03
 !Sub_Goron_MmKalyxo = $04
@@ -61,6 +62,9 @@ GoronCast_GetAreaKey:
 GoronCast_EnsureVram:
 {
   LDA.l GoronCast_VramState : BEQ .need
+if defined("NMI_ARBITER_DEFINED")
+  LDA.l Slot1_ActiveOwner : CMP.b #!Slot1Owner_GoronCast : BNE .need
+endif
   JSR GoronCast_GetAreaKey
   CMP.l GoronCast_LastArea : BNE .need
   TYA : CMP.l GoronCast_LastInd : BNE .need
@@ -70,7 +74,21 @@ GoronCast_EnsureVram:
   JSR GoronCast_GetAreaKey
   STA.l GoronCast_LastArea
   TYA : STA.l GoronCast_LastInd
+if defined("NMI_ARBITER_DEFINED")
+  PHP : REP #$30 : PHX : PHY
+  LDA.l GoronCast_LastInd : XBA : AND.w #$FF00
+  PHA
+  LDA.l GoronCast_LastArea : AND.w #$00FF
+  ORA 1, S : TAX
+  PLA
+  LDY.w #$0000
+  SEP #$20
+  LDA.b #!Slot1Owner_GoronCast
+  JSL Slot1_Acquire
+  REP #$30 : PLY : PLX : PLP
+else
   LDA.b #$80 : STA.l GoronCast_VramState
+endif
   ; Force SP-6 palette re-sync on new room/area ($FF is impossible for PalInd).
   LDA.b #$FF : STA.l GoronCast_PalSynced : STA.l GoronCast_PalInd : STA.l GoronCast_PalHour
   RTS
@@ -525,7 +543,19 @@ assert GoronCast_PieceSon-GoronCast_PieceTable      == $67
 ;        Restores DMA0 ($4304=$7E, $4302=$0ADC).
 ; ==============================================================================
 GoronCast_NmiUpload:
+if defined("NMI_ARBITER_DEFINED")
+  JML NmiArbiter_RunSlot1
+
+; Arbiter-invoked 1-stage (256 B) VRAM uploader.
+; Entry: M=8, X=16, DBR=$00. Returns updated GoronCast_VramState in A (M=8, X=16, DBR=$00).
+GoronCast_ArbiterStage:
+endif
 {
+if defined("NMI_ARBITER_DEFINED")
+  REP #$30
+  PHX : PHY
+  SEP #$20
+else
   PHP : SEP #$20 : PHA
   LDA.l GoronCast_VramState : BPL .fast_exit
 
@@ -536,6 +566,12 @@ GoronCast_NmiUpload:
   PLA : PLP
   if defined("MM_DEKU_CAST_NMI_UPLOAD")
     JML MmDeku_NmiUpload
+  elseif defined("SEA_ZORA_CAST_NMI_UPLOAD")
+    JML SeaZoraCast_NmiUpload
+  elseif defined("MM_HMS_NMI_UPLOAD")
+    JML MmHms_NmiUpload
+  elseif defined("KOROK_NMI_DEFINED")
+    JML Korok_NmiUpload
   else
     RTL
   endif
@@ -551,10 +587,17 @@ endif
 if defined("MM_DEKU_WRAM_DEFINED")
   LDA.b #$00 : STA.l MmDeku_VramState
 endif
+if defined("SEA_ZORA_CAST_WRAM_DEFINED")
+  LDA.b #$00 : STA.l SeaZoraCast_VramState
+endif
+if defined("MM_HMS_WRAM_DEFINED")
+  LDA.b #$00 : STA.l MmHms_VramState
+endif
 
   REP #$30
   PHA : PHX : PHY
   SEP #$20
+endif
 
   ; Stage index s = GoronCast_VramState & #$07 (0..7)
   LDA.l GoronCast_VramState : AND.b #$07
@@ -568,10 +611,12 @@ endif
   PLA : ASL #7 : CLC : ADC.w #$5400 : TAX
   SEP #$20
 
+  LDA.b #$80 : STA.w $2115
   LDA.b #GoronCast_GfxStart>>16 : STA.w $4304
   STX.w $2116
   STY.w $4302
   REP #$20
+  LDA.w #$1801 : STA.w $4300
   LDA.w #$0100 : STA.w $4305 ; 256 bytes linear burst
   SEP #$20
   LDA.b #$01 : STA.w $420B
@@ -585,15 +630,26 @@ endif
   LDA.b #$01 : STA.l GoronCast_VramState
 
 .restore
+if defined("NMI_CUSTOM_DMA_WRAM_DEFINED")
+  LDA.b #$01 : STA.l Nmi_CustomDmaUsed
+endif
   LDA.b #$7E : STA.w $4304
   REP #$20
   LDA.w $0ADC : STA.w $4302
+if defined("NMI_ARBITER_DEFINED")
+  REP #$30
+  PLY : PLX
+  SEP #$20
+  LDA.l GoronCast_VramState
+  RTL
+else
   REP #$30
   PLY : PLX : PLA
   SEP #$20
   PLB
   PLA : PLP
   RTL
+endif
 }
 
 GoronCast_GfxStart:

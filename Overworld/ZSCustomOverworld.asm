@@ -6781,6 +6781,13 @@ Sprite_LoadGfxProperties_Interupt:
         LDA.b #$00 : STA.l Oracle_SeaZoraCast_VramState
         LDA.b #$FF : STA.l Oracle_SeaZoraCast_PalSynced
       endif
+      if defined("MM_HMS_WRAM_DEFINED")
+        LDA.b #$00 : STA.l Oracle_MmHms_VramState
+        STA.l Oracle_MmHms_PalSynced
+      endif
+      if defined("NMI_ARBITER_DEFINED")
+        LDA.b #$00 : JSL Oracle_Slot1_InvalidateAll
+      endif
     endif
     JSL Oracle_CheckIfNight
     REP #$30

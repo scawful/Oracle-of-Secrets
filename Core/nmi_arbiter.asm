@@ -534,6 +534,8 @@ NmiArbiter_RunSlot1:
   LDA.l Slot1_ActiveOwner : AND.b #$07
   REP #$20 : AND.w #$00FF : ASL : TAX
   SEP #$20
+  LDA.b #$80 : STA.w $2115
+  LDY.w #$1801 : STY.w $4300
   JMP (.stage_dispatch, X)
 
 .after_stage

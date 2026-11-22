@@ -113,6 +113,7 @@ D6ChuActor_IsLoadedRoom = $30FE14
 RanchGirl_SellMilk_Long = $30FE30
 TapRoll_IsRolling       = $30FE34
 Hook_ApplyOverworldSpeed = $30FE38
+HeavySword_LupoGoronTalk = $30FE3C
 
 org $30FE20
 LoadDayNightPaletteEffect:

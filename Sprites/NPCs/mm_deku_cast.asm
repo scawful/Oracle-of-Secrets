@@ -27,6 +27,7 @@
 
 !MM_DEKU_CAST_DEFINED    = 1
 !MM_DEKU_CAST_NMI_UPLOAD = 1
+!MM_DEKU_NMI_DEFINED     = 1
 
 if not(defined("MM_DEKU_WRAM_DEFINED"))
   !MM_DEKU_WRAM_DEFINED = 1
@@ -90,7 +91,19 @@ MmDekuCast_BankStart:
 ; ($10 in {$07, $09, $0B}) when MmDeku_VramState is in $80..$87.
 ; ------------------------------------------------------------------------------
 MmDeku_NmiUpload:
+if defined("NMI_ARBITER_DEFINED")
+  JML NmiArbiter_RunSlot1
+
+; Arbiter-invoked 1-stage (256 B) VRAM uploader.
+; Entry: M=8, X=16, DBR=$00. Returns updated MmDeku_VramState in A (M=8, X=16, DBR=$00).
+MmDeku_ArbiterStage:
+endif
 {
+if defined("NMI_ARBITER_DEFINED")
+  REP #$30
+  PHX : PHY
+  SEP #$20
+else
   PHP
   REP #$30
   PHA : PHX : PHY
@@ -105,7 +118,15 @@ MmDeku_NmiUpload:
   REP #$30
   PLY : PLX : PLA
   PLP
+if defined("SEA_ZORA_CAST_NMI_UPLOAD")
+  JML SeaZoraCast_NmiUpload
+elseif defined("MM_HMS_NMI_UPLOAD")
+  JML MmHms_NmiUpload
+elseif defined("KOROK_NMI_DEFINED")
+  JML Korok_NmiUpload
+else
   RTL
+endif
 
 .mod_ok
 if defined("HYLIAN_GUARD_WRAM_DEFINED")
@@ -117,8 +138,15 @@ endif
 if defined("GORON_CAST_WRAM_DEFINED")
   LDA.b #$00 : STA.l GoronCast_VramState
 endif
+if defined("SEA_ZORA_CAST_WRAM_DEFINED")
+  LDA.b #$00 : STA.l SeaZoraCast_VramState
+endif
+if defined("MM_HMS_WRAM_DEFINED")
+  LDA.b #$00 : STA.l MmHms_VramState
+endif
 
   PHB : PEA.w $0000 : PLB : PLB ; Bank $65 invariant: force DBR = $00 for I/O + $0ADC!
+endif
 
   LDA.b #$80 : STA.w $2115 ; VMAIN word inc on high write
   LDA.b #$01 : STA.w $4300 ; DMA0 mode: word to $2118/$2119
@@ -168,12 +196,23 @@ endif
   REP #$20
   LDA.w $0ADC : STA.w $4302
   SEP #$20
+if defined("NMI_CUSTOM_DMA_WRAM_DEFINED")
+  LDA.b #$01 : STA.l Nmi_CustomDmaUsed
+endif
 
+if defined("NMI_ARBITER_DEFINED")
+  REP #$30
+  PLY : PLX
+  SEP #$20
+  LDA.l MmDeku_VramState
+  RTL
+else
   PLB
   REP #$30
   PLY : PLX : PLA
   PLP
   RTL
+endif
 
 .dma_row
   STX.w $2116
@@ -401,13 +440,30 @@ MMDeku_EnsureCastSynced:
   STY.b $01
 
   LDA.l MmDeku_VramState : BEQ .kick_vram
+if defined("NMI_ARBITER_DEFINED")
+  LDA.l Slot1_ActiveOwner : CMP.b #!Slot1Owner_MmDeku : BNE .kick_vram
+endif
   LDA.b $00 : CMP.l MmDeku_LastArea : BNE .kick_vram
   LDA.b $01 : CMP.l MmDeku_LastInd : BEQ .check_pal
 
 .kick_vram
   LDA.b $00 : STA.l MmDeku_LastArea
   LDA.b $01 : STA.l MmDeku_LastInd
+if defined("NMI_ARBITER_DEFINED")
+  REP #$30 : PHX : PHY
+  LDA.b $01 : XBA : AND.w #$FF00
+  PHA
+  LDA.b $00 : AND.w #$00FF
+  ORA 1, S : TAX
+  PLA
+  LDY.w #$0000
+  SEP #$20
+  LDA.b #!Slot1Owner_MmDeku
+  JSL Slot1_Acquire
+  REP #$30 : PLY : PLX : SEP #$30
+else
   LDA.b #$80 : STA.l MmDeku_VramState
+endif
 
 .check_pal
   LDA.b $00 : CMP.l MmDeku_PalSynced : BNE .sync_pal

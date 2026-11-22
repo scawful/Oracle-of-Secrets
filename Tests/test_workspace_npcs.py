@@ -104,6 +104,7 @@ PAL_SPR5A   = $7EC6A0
 Sprite_CheckActive = $30FE00
 D6ChuActor_IsRoom = $30FE10
 D6ChuActor_IsLoadedRoom = $30FE14
+HeavySword_LupoGoronTalk = $30FE18
 
 org $30FE20
 LoadDayNightPaletteEffect:

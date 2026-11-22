@@ -1761,7 +1761,15 @@ else
   CMP.b #$0B : BEQ .mod_ok
 .fast_exit
   PLA : PLP
-if defined("KOROK_NMI_DEFINED")
+if defined("GORON_CAST_NMI_UPLOAD")
+  JML GoronCast_NmiUpload
+elseif defined("MM_DEKU_CAST_NMI_UPLOAD")
+  JML MmDeku_NmiUpload
+elseif defined("SEA_ZORA_CAST_NMI_UPLOAD")
+  JML SeaZoraCast_NmiUpload
+elseif defined("MM_HMS_NMI_UPLOAD")
+  JML MmHms_NmiUpload
+elseif defined("KOROK_NMI_DEFINED")
   JML Korok_NmiUpload
 else
   RTL
