@@ -27,6 +27,7 @@ import stage_korok_cove_and_zora_watershed as stager  # noqa: E402
 KIT_DIR = ROOT / "Data" / "graphics" / "korok_cove"
 CATALOG_PATH = KIT_DIR / "korok_cove_kit_catalog.json"
 BASE_ROM_CANDIDATES = (
+    Path("/Users/scawful/src/hobby/oracle-of-secrets-scratch/sky-swarm-20261122/base_rom_9a46f300.sfc"),
     Path("/Users/scawful/src/hobby/oracle-of-secrets-scratch/sky-swarm-20261122/base_rom_b68_1.sfc"),
     ROOT / "Roms" / "oos168.sfc",
 )
@@ -209,10 +210,26 @@ def test_full_stage_invariants_seams_and_revert(tmp_path: Path) -> None:
         assert (9, 16, 0x52) in spr_a4
         assert (16, 16, 0xAD) in spr_a4
 
-    # 5. SW $A4 pickup stands on walkable sand & Lily Pad floats on deep water
+    # 5. SW $A4 pickup stands on walkable sand & Lily Pad floats on deep water;
+    #    SW $82 (31,1) uses native waterfall-cliff mirror 0x2BD (never green tree 0x001)
     g_a4 = ow_after.screen_grid(0xA4)
     assert g_a4[16][9] == stager.T_SAND
     assert g_a4[16][16] == stager.T_DEEP
+    g_82 = ow_after.screen_grid(0x82)
+    assert g_82[0][31] == stager.T_CLIFF_WALL
+    assert g_82[1][31] == 0x2BD
+
+    # 5b. Polished KC-1 palette & Shrine row contracts (Row 2 HI Shrine, warm stone Main $0A & Anim $10)
+    cat = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
+    shrine_tiles = [t for t in cat["tiles"] if t["name"].startswith("KOROK_SHRINE_")]
+    assert len(shrine_tiles) == 16
+    for t in shrine_tiles:
+        for ws in t["global_words"]:
+            assert ((int(ws, 16) >> 10) & 7) == 2, f"{t['name']} must use free Row 2 HI"
+    assert len(cat["palettes"]["main_0A_korok"]["patch_words"]) >= 9
+    assert cat["palettes"]["aux2_26_korok"]["values"][:7] == [
+        "0x21AF", "0x19F3", "0x535B", "0x2656", "0x3253", "0x42D7", "0x1084"
+    ]
 
     # 6. Zero seam errors across the entire Korok/Garrison/Sea Zora/Zora Coast/$A4 watershed!
     out_json = tmp_path / "seams.json"

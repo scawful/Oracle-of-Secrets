@@ -211,9 +211,10 @@ def _build_korok_cove_grids(
                 if g[y][x] == 0x2CD:
                     g[y][x] = T_DEEP
 
-    # 2. Match dead $82 <-> $83 east cliff corner ($83 (0,0)=0x2B9 solid, (0,1)=0x2C0 TL=solid/BL=walk -> 0x001 TR=solid/BR=walk; edge_guard also blocks E)
+    # 2. Match dead $82 <-> $83 east waterfall-cliff corner ($83 (0,0)=0x2B9 solid, (0,1)=0x2C0 TL=solid/BL=walk ->
+    #    solid cliff wall 0x0D5 + exact native waterfall-cliff mirror 0x2BD [TR=solid/BR=walk, pal=[2,7,2,2]]!)
     g82[0][31] = T_CLIFF_WALL
-    g82[1][31] = 0x001
+    g82[1][31] = 0x2BD
 
     # 3. Upgrade main horizontal bridge connecting NW $81 <-> NE $82 (y=15..17)
     #    Check live $81 x=27..31 and $82 x=0..4 where A4B/A4A/A43 sit!
@@ -296,14 +297,9 @@ def _build_korok_cove_grids(
         g8A[16][x] = pr["deck"]
     g8A[14][12] = pp["lantern"]
     g8A[14][16] = pp["lantern"]
-    #    Lakeside Timber Pier + Water Ladder sitting directly in calm SE spring lagoon ($8A x=20..23, y=15..16)
-    #    (strictly north of the y=18..28 Garrison water highway so the 11t swim lane stays 100% open!)
-    for x in (20, 21, 22, 23):
-        g8A[15][x] = pr["deck"]
-        g8A[16][x] = pr["post"] if x == 22 else pr["edge_s"]
 
     # 7. Calm Spring Pool Lotus Blossoms & Floating Lily-Pad Stepping Chain
-    #    SE $8A west calm spring pool (x=2..8, y=14..19) & lower lagoon (y=20..22)
+    #    SE $8A west calm spring pool (x=2..8, y=14..19), calm east alcove (x=20..24, y=15..16), & lower lagoon (y=20..22)
     for x, y, tid in (
         (3, 15, pp["lotus_pair"]),
         (6, 15, pp["lotus_bloom"]),
@@ -311,6 +307,8 @@ def _build_korok_cove_grids(
         (5, 17, pp["lily_step"]),
         (7, 18, pp["carved_lily"]),
         (3, 19, pp["lotus_bloom"]),
+        (21, 16, pp["lotus_pair"]),
+        (23, 16, pp["carved_lily"]),
         (11, 20, pp["lotus_pair"]),
         (15, 20, pp["carved_lily"]),
         (18, 21, pp["lotus_bloom"]),

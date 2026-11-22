@@ -95,7 +95,7 @@
     {
       "global_sheet": "0xE8",
       "source": "korok_cove/gE8.txt",
-      "decoded_sha256": "2834a72b8d09d1b2542f967c0d12c7b9211bacf49e8d83354dd7fb6c24800640",
+      "decoded_sha256": "db43e4b1840e77d37fa8d7ee56907e16095d69656b542c0d0a2ceab737724cad",
       "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
       "why": "Korok Cove KC-1 Slot 5 HIGH ($81/$82/$89/$8A): literal Capcom Minish Cap Golden Acorn Shrine, Horizontal Log Bridge, Timber Pier, and forest ground tiles.",
       "worlds": [
@@ -105,7 +105,7 @@
     {
       "global_sheet": "0xE9",
       "source": "korok_cove/gE9.txt",
-      "decoded_sha256": "0b4ed2f437eb82506d75cf5d14b0c0ee689c165a6894adecd1457d001b33359f",
+      "decoded_sha256": "fcac70563a81f0a71eb1fbcfe057af884fd96a9a0fbb8ce47bcdc466f176c8f7",
       "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
       "why": "Korok Cove KC-1 Slot 3 HIGH ($81/$82/$89/$8A): preserves all 6 live $3D locals ($14/$16/$26/$2B/$36/$3B); packs Hollow Stump, Lily/Lotus pads, Deepwood Ivy Stone, Lantern, and Clover Canopy.",
       "worlds": [
