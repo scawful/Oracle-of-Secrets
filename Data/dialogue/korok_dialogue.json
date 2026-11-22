@@ -9,7 +9,7 @@
     {
       "id": 99,
       "bank": "expanded",
-      "raw": "[W:02][S:03]Yahaha! You found me![K][2]The trees remember when pirates[V]wore scales...[K]"
+      "raw": "[W:02][S:03]Yahaha! You found me![K][2]The trees remember when[V]pirates wore scales...[K]"
     },
     {
       "id": 100,
@@ -39,12 +39,12 @@
     {
       "id": 105,
       "bank": "expanded",
-      "raw": "[W:02][S:03]Yahaha! You found me![K][2]The Eon Abyss... it sang a sad[V]song before the darkness came.[K]"
+      "raw": "[W:02][S:03]Yahaha! You found me![K][2]The Eon Abyss... it sang[V]a sad song before the[V]darkness came.[K]"
     },
     {
       "id": 106,
       "bank": "expanded",
-      "raw": "[W:02][S:03]Yahaha! You found me![K][2]The twin witches watch from the[V]shadows. Their magic is old.[K]"
+      "raw": "[W:02][S:03]Yahaha! You found me![K][2]The twin witches watch[V]from the shadows. Their[V]magic is old.[K]"
     },
     {
       "id": 107,

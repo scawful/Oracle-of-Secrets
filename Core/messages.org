@@ -913,7 +913,8 @@ It seems your magic powder
 [V]from malevolent forces[...][WT:09][IMG][IMG]
 [V]But as years passed, the zeal
 [V]to protect waned into neglect.
-[V]The guardians grew complacent[...]
+[V]The guardians grew
+[V]complacent[...]
 [V]Dark forces emerged from a
 [V]place called the Eon Abyss[...]
 
@@ -1554,8 +1555,8 @@ The halls of Glacia once echoed
 [2]with warmth and wealth, yet
 [3]ice filled their hearts.[K]
 [V]In their greed, they were drawn
-[V]to powers that froze them from
-[V]within.[K]
+[V]to powers that froze
+[V]them from within.[K]
 [V]Now, their legacy is but cold
 [V]stone, a prison for those
 [V]who sought too much.
@@ -1692,7 +1693,8 @@ You've come far to this place.
 [V]move even the unmovable.
 [V]But beware, such power is
 [V]never given freely. Only those[K]
-[V]with unwavering resolve endure.
+[V]with unwavering resolve
+[V]endure.
 
 ** 1AC - Sea Zora Swamp
 The waters of this realm are
@@ -1717,9 +1719,10 @@ Kydrog was once a hero,
 [V]When Kydrog's deeds turned to
 [V]darkness, the goddesses cast
 [V]him into the Abyss[...][K]
-[V]Yet even here, his hunger grew,
-[V]and he rose again, no longer
-[V]a hero, but a king of pirates.
+[V]Yet even here, his hunger
+[V]grew, and he rose again, no
+[V]longer a hero, but a king of[K]
+[V]pirates.
 
 ** 1AE - Sea Zora Found Ring
 Oh, what's this? A ring? I
@@ -1901,8 +1904,9 @@ The waterfall trembles in the
 Greetings, young one! I am the
 [2]guardian of these sands.
 [3]Seek the Shrine of Power?[K]
-[V]It tests the strength of those
-[V]worthy to wield the Power Glove.
+[V]It tests the strength of
+[V]those worthy to wield the
+[V]Power Glove.
 [V]With that glove, you can lift[K]
 [V]Rock Sirloins from the mountain
 [V]peaks. The Gorons treasure
@@ -1938,21 +1942,22 @@ Greetings, young one! I am the
 Shrine of Power
 [2]
 [3]Only the worthy may enter.[K]
-[V]Test your strength against the
-[V]trials within to earn the
+[V]Test your strength against
+[V]the trials within to earn the
 [V]Power Glove of the Gorons.
 
 ** 1C1 - Shrine of Power Interior Sign
-Beware: the floors of this shrine
-[2]are not always what they seem.
+Beware: the floors of this
+[2]shrine are not always what they
+[V]seem.
 [3]Trust your instincts.[K]
 [V]The Roc's Feather will carry
 [V]you where solid ground will not.
 
 ** 1C2 - Goron Mine Guard (No Meat)
-Halt! The mines are sacred ground
-[2]to us Gorons. You can't just
-[3]waltz in here, outsider![K]
+Halt! The mines are sacred
+[2]ground to us Gorons. You can't
+[3]just waltz in here, outsider![K]
 [V]If you want passage, bring us
 [V]five Rock Sirloins. Prove you
 [V]respect Goron traditions.[K]
@@ -1980,17 +1985,18 @@ Five Rock Sirloins! Now THAT
 [W:02][S:03][L]! Well done clearing
 [2]the first dungeon! I can feel
 [3]my power returning, slowly.[K]
-[V]I sense a strange presence near
-[V]Tail Pond... someone who deals
-[V]in masks and forbidden magic.[K]
+[V]I sense a strange presence
+[V]near Tail Pond... someone who
+[V]deals in masks and forbidden[K]
+[V]magic.[K]
 [V]Seek him out. The masks may be
 [V]key to reaching places you
 [V]cannot go as you are now.
 
 ** 1C6 - Maku Tree Post-D3 Hint
 [W:02][S:03][L], the Zora Temple
-[2]beckons. The sea Zoras speak of
-[3]a princess trapped within.[K]
+[2]beckons. The sea Zoras speak
+[3]of a princess trapped within.[K]
 [V]But first, you must gain the
 [V]trust of the Zoras. Speak with
 [V]them along the coast.[K]
@@ -2010,12 +2016,13 @@ Five Rock Sirloins! Now THAT
 
 ** 1C9 - Maku Tree Post-D2 Hint
 [W:02][S:03]The Tail Palace is
-[2]cleansed, [L]! Another essence
-[3]secured. Your strength grows.[K]
-[V]I sense a great castle to the
-[V]east where secrets sleep behind
-[V]locked doors.[K]
-[V]Kalyxo Castle awaits you, [L].
+[2]cleansed, [L]! Another
+[3]essence secured. Your strength[K]
+[V]grows. I sense a great castle
+[V]to the east where secrets sleep
+[V]behind locked doors.[K]
+[V]Kalyxo Castle awaits you,
+[V][L].
 [V]But beware, its halls are not
 [V]as empty as they seem.
 
@@ -2027,8 +2034,8 @@ Five Rock Sirloins! Now THAT
 [V]estate, touched by curse and
 [V]ancient ice.[K]
 [V]The essence of Glacia calls
-[V]to you. Seek the estate beyond
-[V]the frozen ridge.
+[V]to you. Seek the estate
+[V]beyond the frozen ridge.
 
 ** 1CB - Maku Tree Post-D6 Hint
 [W:02][S:03]Excellent work, [L]!
@@ -2044,7 +2051,8 @@ Five Rock Sirloins! Now THAT
 ** 1C8 - Dark Link Defeated
 [W:02]You have bested my shadow[...]
 [2]But this is only the beginning.
-[3]Kydrog awaits beyond this door.[K]
+[3]Kydrog awaits beyond this[K]
+[V]door.[K]
 [V]Prepare yourself, hero.
 [V]The Fortress of Secrets holds
 [V]its final challenge.

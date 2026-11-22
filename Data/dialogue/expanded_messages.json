@@ -88,7 +88,7 @@
     {
       "bank": "expanded",
       "id": 16,
-      "text": "[D:5E] [D:29]lls [D:3E] G[D:32]cia [D:3F]ce echoed[2]w[D:2E]h [D:57]rmth [D:04][D:58]alth, yet[3]ice fill[D:1C][D:50]ir h[D:1A]ts.[K][V]In [D:50]ir g[D:46]ed, [D:50]y w[D:1E]e drawn[V][D:52] [D:43][D:1E]s th[D:09][D:21]ze [D:50]m [D:21]m[V]w[D:2E][D:28]n.[K][V]Now, [D:50]ir legacy [D:2D] but cold[V][D:4B][D:3F]e, a pr[D:2D][D:3F] [D:20] tho[D:48][V][D:59]o [D:4A]ught [D:52]o [D:37]ch."
+      "text": "[D:5E] [D:29]lls [D:3E] G[D:32]cia [D:3F]ce echoed[2][D:56] [D:57]rmth [D:04][D:58]alth, yet[3]ice fill[D:1C][D:50]ir h[D:1A]ts.[K][V]In [D:50]ir g[D:46]ed, [D:50]y [D:58][D:45]drawn[V][D:52] [D:43][D:1E]s [D:4F]t [D:21]ze[V][D:50]m [D:21]m [D:56][D:2C].[K][V]Now, [D:50]ir legacy [D:2D] but cold[V][D:4B][D:3F]e, a pr[D:2D][D:3F] [D:20] tho[D:48][V][D:59]o [D:4A]ught [D:52]o [D:37]ch."
     },
     {
       "bank": "expanded",
@@ -158,7 +158,7 @@
     {
       "bank": "expanded",
       "id": 30,
-      "text": "[D:60]'ve [D:13]e far [D:52] t[D:28]s p[D:32]ce.[2][D:5E] Shr[D:2C]e [D:3E] Pow[D:19]lies w[D:2E][D:28]n[3][D:50] mount[D:07]s, [D:59][D:1E]e [D:50] l[D:08][K][V][D:2E][D:48]lf gro[D:0B]s und[D:19][D:2E]s [D:58]ight.[V]Th[D:1E]e, [D:5B] [D:5A]ll f[D:2C]d a t[D:46]asu[D:46][V]th[D:09]gr[D:0B]ts [D:50] [D:4B]r[D:1D]gth [D:52][K][V]move [D:1F][D:18][D:50] unmova[D:0D].[V]But [D:0F][D:57][D:46], such [D:43][D:19][D:2D][V]n[D:1F][D:19]giv[D:18]f[D:46]ely. On[D:31]tho[D:48][K][V]w[D:2E]h un[D:57]v[D:1E][D:2B][D:46][D:4A]lve [D:1D]du[D:46]."
+      "text": "[D:60]'ve [D:13]e far [D:52] [D:51]s p[D:32]ce.[2][D:5E] Shr[D:2C]e [D:3E] Po[D:58]r lies [D:56][D:2C][3][D:50] mount[D:07]s, [D:59][D:1E]e [D:50] [D:32]nd[K][V][D:2E][D:48]lf gro[D:0B]s und[D:19][D:2E]s [D:58]ight.[V][D:5E][D:46], [D:5B] [D:5A]ll f[D:2C]d a [D:53]easu[D:46][V][D:4F]t gr[D:0B]ts [D:50] [D:4B][D:46]ngth [D:52][K][V]move [D:1F][D:18][D:50] unmova[D:0D].[V]But [D:0F][D:57][D:46], such [D:43][D:19][D:2D][V]n[D:1F][D:19]giv[D:18]f[D:46]ely. On[D:31]tho[D:48][K][V][D:56] un[D:57][D:55][D:2B][D:46][D:4A]lve[V][D:1D]du[D:46]."
     },
     {
       "bank": "expanded",
@@ -168,7 +168,7 @@
     {
       "bank": "expanded",
       "id": 32,
-      "text": "Kydrog [D:57]s [D:3F]ce a h[D:1E]o,[2]chos[D:18]by [D:50] Mea[D:17]w B[D:32]de[3][D:2C] [D:50] Mea[D:17]w [D:3E] S[D:29][D:17]ws.[K][V]But amb[D:2E]i[D:3F] c[D:33]ud[D:1C][D:28]s h[D:1A]t,[V][D:04]he fell [D:52] [D:50] [D:53]i[D:14]s [D:3E][V]G[D:0B][D:3F][D:17]rf, k[D:2B][D:3E] t[D:28][D:1F]es.[K][V]Wh[D:18]Kydrog[D:03]deeds turn[D:1C][D:52][V]darkness, [D:50] [D:24]d[D:15][D:48]s c[D:0A][V][D:28]m [D:2C][D:52] [D:50] Abyss[...][K][V]Yet [D:1F][D:18]h[D:1E]e, [D:28]s hung[D:19]g[D:46]w,[V][D:04]he ro[D:48] ag[D:07], no [D:33]ng[D:1E][V]a h[D:1E]o, but a k[D:2B][D:3E] pir[D:0C]es."
+      "text": "Kydrog [D:57]s [D:3F]ce a [D:27]o,[2]cho[D:48]n by [D:50] Mea[D:17]w B[D:32]de[3][D:2C] [D:50] Mea[D:17]w [D:3E] S[D:29][D:17]ws.[K][V]But amb[D:2E]i[D:3F] c[D:33]ud[D:1C][D:28]s h[D:1A]t,[V][D:04]he fell [D:52] [D:50] [D:53]i[D:14]s [D:3E][V]G[D:0B][D:3F][D:17]rf, k[D:2B][D:3E] [D:51][D:1F]es.[K][V]Wh[D:18]Kydrog[D:03]deeds turn[D:1C][D:52][V]darkness, [D:50] [D:24]d[D:15][D:48]s c[D:0A][V][D:28]m [D:2C][D:52] [D:50] Abyss[...][K][V]Yet [D:1F][D:18][D:27]e, [D:28]s hung[D:1E][V]g[D:46]w, [D:04]he ro[D:48] ag[D:07], no[V][D:33]ng[D:19]a [D:27]o, but a k[D:2B][D:3E][K][V]pir[D:0C]es."
     },
     {
       "bank": "expanded",
@@ -233,7 +233,7 @@
     {
       "bank": "expanded",
       "id": 45,
-      "text": "Ah, [D:5B] pl[D:0B] [D:52] head [D:3F][D:57]rd,[2]yes? [D:5E] next th[D:46][D:09][D:33]oms[3][D:2C] Kalyxo C[D:0A]le.[K][V]I've tak[D:18][D:50] li[D:0F]rty [D:3E][V][D:35]rk[D:2B][D:50] c[D:0A]le [D:3F] [D:5B]r [D:35]p.[V]Be[D:57][D:46] [D:2E]s s[D:29][D:17]ws run deep.[K][V]Seek [D:50] Mea[D:17]w B[D:32]de th[D:1E]e,[V]leg[D:1D]ds say [D:2E] holds [D:43][D:19]f[D:2E][V][D:20] [D:5B]r que[D:4B]."
+      "text": "Ah, [D:5B] p[D:32]n [D:52] head [D:3F][D:57]rd,[2]yes? [D:5E] next th[D:46][D:09][D:33]oms[3][D:2C] Kalyxo C[D:0A]le.[K][V]I've tak[D:18][D:50] li[D:0F]rty [D:3E][V][D:35]rk[D:2B][D:50] c[D:0A]le[V][D:3F] [D:5B]r [D:35]p.[K][V]Be[D:57][D:45][D:2E]s [D:49]a[D:17]ws run deep.[V]Seek [D:50] Mea[D:17]w B[D:32]de [D:50][D:46],[V]leg[D:1D]ds say [D:2E] holds [D:43][D:19]f[D:2E][K][V][D:20] [D:5B]r que[D:4B]."
     },
     {
       "bank": "expanded",
@@ -278,7 +278,7 @@
     {
       "bank": "expanded",
       "id": 54,
-      "text": "[W:02][C:07][S:03][1]But as years passed, the zeal[2]to protect waned into neglect.[3]The guardians grew complacent[...][WT:05][V]One knight kept watch alone.[WT:05][V]Now dark forces stir in the[V]Abyss, and the destiny of the[V]Oracle of Secrets draws near.[WT:05]"
+      "text": "[W:02][C:07][S:03][1]But as y[D:1A]s pas[D:48]d, [D:50] zeal[2][D:52] [D:44]tect [D:57]n[D:1C][D:2C][D:52] neglect.[3][D:5E] guar[D:16][D:0B]s g[D:46]w[V][D:13]p[D:32]c[D:1B][...][WT:05][V]One kn[D:2A]kept [D:57]tch a[D:33]ne.[WT:05][V]Now dark [D:20]ces [D:4B]ir [D:2C] [D:50][V]Abyss, [D:04][D:50] [D:15]t[D:2C]y [D:3E] [D:50][V]Oracle [D:3E] Sec[D:46]ts draws n[D:1A].[WT:05]"
     },
     {
       "bank": "expanded",
@@ -383,7 +383,7 @@
     {
       "bank": "expanded",
       "id": 75,
-      "text": "[W:02][S:03]The windmill spins once more,[2]thanks to you, [L].[K][V]The storms answer your call now.[V]Use the song wisely.[K]"
+      "text": "[W:02][S:03]The windmill spins once more,[2]thanks to you, [L].[K][V]The storms answer your[V]call now. Use the song[V]wisely.[K]"
     },
     {
       "bank": "expanded",
@@ -423,7 +423,7 @@
     {
       "bank": "expanded",
       "id": 83,
-      "text": "[W:02][S:03]Our ways arenot for outsiders.[K][2]Unless they prove their respect[V]for the mountain itself.[K][3]Bring us offerings of Rock Meat,[V]and we shall see if you are[V]worthy of our trust.[K]"
+      "text": "[W:02][S:03]Our ways arenot for outsiders.[K][2]Unless they prove their[V]respect for the mountain[V]itself.[K][3]Bring us offerings of[V]Rock Meat, and we shall see[V]if you are worthy of our[K][V]trust.[K]"
     },
     {
       "bank": "expanded",
@@ -433,12 +433,12 @@
     {
       "bank": "expanded",
       "id": 85,
-      "text": "[W:02][S:03]You have shown great respect.[K][2]The stone door answers to those[V]who honor the earth.[K][3]It is my honor to unseal the[V]path. The Goron Mines await.[K]"
+      "text": "[W:02][S:03]You have shown great respect.[K][2]The stone door answers to[V]those who honor the earth.[K][3]It is my honor to unseal the[V]path. The Goron Mines await.[K]"
     },
     {
       "bank": "expanded",
       "id": 86,
-      "text": "[W:02][S:03][L], you have done it![V]You have saved our home and[V]earned the mountain's trust.[K][2]Please, take this tunic. It is[V]woven with the fire of the[V]earth itself. It will shield[K][3]you from even the most intense[V]heat. You are a brother to[V]the Gorons now.[K]"
+      "text": "[W:02][S:03][L], you have done it![V]You have saved our home and[V]earned the mountain's trust.[K][2]Please, take this tunic. It is[V]woven with the fire of the[V]earth itself. It will shield[K][3]you from even the most[V]intense heat. You are a[V]brother to the Gorons now.[K]"
     },
     {
       "bank": "expanded",
@@ -448,7 +448,7 @@
     {
       "bank": "expanded",
       "id": 88,
-      "text": "[W:02][S:03]Hmph. An outsider.[K][2]You carry the Princess's words?[V]Her authority means little here.[K][3]The Hylians abandoned us long[V]ago. Show me proof that you[V]truly understand our pain.[K]"
+      "text": "[W:02][S:03]Hmph. An outsider.[K][2]You carry the Princess's[V]words? Her authority means[V]little here.[K][3]The Hylians abandoned us long[V]ago. Show me proof that you[V]truly understand our pain.[K]"
     },
     {
       "bank": "expanded",
@@ -473,12 +473,12 @@
     {
       "bank": "expanded",
       "id": 93,
-      "text": "[W:02][S:03]Ah, you know the old melody![K][2]My beans just love a good storm.[V]It makes their magic grow extra[V]strong, hee hee![K]"
+      "text": "[W:02][S:03]Ah, you know the old melody![K][2]My beans just love a good[V]storm. It makes their magic[V]grow extra strong, hee hee![K]"
     },
     {
       "bank": "expanded",
       "id": 94,
-      "text": "[W:02][S:03]Ahoy there, young adventurer![V]Don't mind me, just mapping[V]this mysterious island.[K][2]The sea remembers what the land[V]forgets, you see! Kalyxo is[V]full of secrets lost to time.[K][3]Bring me Secret Shells, and I[V]will mark your map with the[V]forgotten paths I uncover![K]"
+      "text": "[W:02][S:03]Ahoy there, young adventurer![V]Don't mind me, just mapping[V]this mysterious island.[K][2]The sea remembers what the[V]land forgets, you see! Kalyxo[V]is full of secrets lost[K][V]to time.[K][3]Bring me Secret Shells, and I[V]will mark your map with the[V]forgotten paths I uncover![K]"
     },
     {
       "bank": "expanded",
@@ -493,7 +493,7 @@
     {
       "bank": "expanded",
       "id": 97,
-      "text": "[W:02][S:03]Twenty! By the stars, you're[V]a natural explorer! I feel a[V]kindred spirit in you![K][2]This is more than a hobby for[V]me. It is a promise I made...[V]Here, take this. For your heart.[K]"
+      "text": "[W:02][S:03]Twenty! By the stars, you're[V]a natural explorer! I feel a[V]kindred spirit in you![K][2]This is more than a hobby for[V]me. It is a promise I made...[V]Here, take this.[K][V]For your heart.[K]"
     },
     {
       "bank": "expanded",
@@ -503,7 +503,7 @@
     {
       "bank": "expanded",
       "id": 99,
-      "text": "[W:02][S:03]Yahaha! You found me![K][2]The trees remember when pirates[V]wore scales...[K]"
+      "text": "[W:02][S:03]Yahaha! You found me![K][2]The trees remember when[V]pirates wore scales...[K]"
     },
     {
       "bank": "expanded",
@@ -533,12 +533,12 @@
     {
       "bank": "expanded",
       "id": 105,
-      "text": "[W:02][S:03]Yahaha! You found me![K][2]The Eon Abyss... it sang a sad[V]song before the darkness came.[K]"
+      "text": "[W:02][S:03]Yahaha! You found me![K][2]The Eon Abyss... it sang[V]a sad song before the[V]darkness came.[K]"
     },
     {
       "bank": "expanded",
       "id": 106,
-      "text": "[W:02][S:03]Yahaha! You found me![K][2]The twin witches watch from the[V]shadows. Their magic is old.[K]"
+      "text": "[W:02][S:03]Yahaha! You found me![K][2]The twin witches watch[V]from the shadows. Their[V]magic is old.[K]"
     },
     {
       "bank": "expanded",
@@ -818,7 +818,7 @@
     {
       "bank": "expanded",
       "id": 162,
-      "text": "Oh! A visitor. I'm the Maku Tree.[2]It's good to hear someone's[3]footsteps again."
+      "text": "Oh! A visitor. I'm the Maku[2]Tree. It's good to hear[3]someone's footsteps again."
     }
   ],
   "version": 1

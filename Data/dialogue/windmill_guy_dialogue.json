@@ -24,7 +24,7 @@
     {
       "id": 75,
       "bank": "expanded",
-      "raw": "[W:02][S:03]The windmill spins once more,[V]thanks to you, [L].[K][2]The storms answer your call now.[V]Use the song wisely.[K]"
+      "raw": "[W:02][S:03]The windmill spins once more,[V]thanks to you, [L].[K][2]The storms answer your[V]call now. Use the song[V]wisely.[K]"
     }
   ]
 }

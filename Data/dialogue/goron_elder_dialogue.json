@@ -9,7 +9,7 @@
     {
       "id": 83,
       "bank": "expanded",
-      "raw": "[W:02][S:03]Our ways are not for outsiders.[K][2]Unless they prove their respect[V]for the mountain itself.[K][3]Bring us offerings of Rock Meat,[V]and we shall see if you are[V]worthy of our trust.[K]"
+      "raw": "[W:02][S:03]Our ways are not for[V]outsiders.[K][2]Unless they prove their[V]respect for the mountain[V]itself.[K][3]Bring us offerings of[V]Rock Meat, and we shall see[V]if you are worthy of our[K][V]trust.[K]"
     },
     {
       "id": 84,
@@ -19,12 +19,12 @@
     {
       "id": 85,
       "bank": "expanded",
-      "raw": "[W:02][S:03]You have shown great respect.[K][2]The stone door answers to those[V]who honor the earth.[K][3]It is my honor to unseal the[V]path. The Goron Mines await.[K]"
+      "raw": "[W:02][S:03]You have shown great respect.[K][2]The stone door answers to[V]those who honor the earth.[K][3]It is my honor to unseal the[V]path. The Goron Mines await.[K]"
     },
     {
       "id": 86,
       "bank": "expanded",
-      "raw": "[W:02][S:03][L], you have done it![V]You have saved our home and[V]earned the mountain's trust.[K][2]Please, take this tunic. It is[V]woven with the fire of the[V]earth itself. It will shield[K][3]you from even the most intense[V]heat. You are a brother to[V]the Gorons now.[K]"
+      "raw": "[W:02][S:03][L], you have done it![V]You have saved our home and[V]earned the mountain's trust.[K][2]Please, take this tunic. It is[V]woven with the fire of the[V]earth itself. It will shield[K][3]you from even the most[V]intense heat. You are a[V]brother to the Gorons now.[K]"
     },
     {
       "id": 87,
