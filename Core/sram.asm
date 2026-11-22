@@ -1033,6 +1033,17 @@ CrescentCustodyGuard      = $7EF447 ; $C7 = active custody, $CE = cleanly settle
 ShipC3PlateFlags          = $7EF44C
   !ShipC3_PlateSolved     = $01
 
+; Deku Village (SW $A8/$A9) Royal Reception & Butler Canopy Glide Trial ($7EF450)
+; Allocated exclusively in FreeBlock_Dreams inside vanilla five-page save checksum ($7EF000-$7EF4FF).
+; Read/written by Sprites/NPCs/mm_deku_cast.asm (Bank $65).
+!DEKU_VILLAGE_SRAM_DEFINED  = 1
+DekuVillageQuestFlags       = $7EF450
+  !DekuVillage_MetKingDeku  = $01 ; bit 0 - Greeted MM Deku King in Deku Mask form
+  !DekuVillage_TrialActive  = $02 ; bit 1 - Accepted Village Deku Butler Canopy Glide Trial
+  !DekuVillage_TrialWon     = $04 ; bit 2 - Reached Canopy Perch Goal Steward in Deku Mask form
+  !DekuVillage_KingBlessed  = $08 ; bit 3 - Claimed Deku King's Royal Blessing (+50 Rupees + full restore)
+  !DekuVillage_MerchantGift = $10 ; bit 4 - Claimed Friendly Merchant Scrub's Deku-kin supply gift
+
 ; =========================================================
 ; END OF SRAM DEFINITIONS
 ; =========================================================

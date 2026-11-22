@@ -168,14 +168,16 @@ Sprite_MaskSalesman_Main:
   HasOcarina:
   {
     %PlayAnimation(0, 1, 16)
-    %ShowSolicitedMessage($081) ; Oh! You got it!
-    %GotoAction(3)
+    %ShowSolicitedMessage($081) : BCC .wait_talk ; Must actually converse before teaching!
+      %GotoAction(3)
+    .wait_talk
     RTS
   }
 
   ; 0x03
   TeachLinkSong:
   {
+    LDA.b $10 : CMP.b #$0E : BEQ .wait_dialog ; Wait until $081 text box closes
     LDA #$02 : STA $7EF34C ; Increment the number of songs Link has
     ; Set journal flag: Mask Salesman taught Song of Healing
     LDA.l SideQuestProg2 : ORA.b #$04 : STA.l SideQuestProg2
@@ -185,6 +187,7 @@ Sprite_MaskSalesman_Main:
     ORA.w $0CF8
     STA $012E ; Play the song learned sound
     %GotoAction(0)
+    .wait_dialog
     RTS
   }
 
