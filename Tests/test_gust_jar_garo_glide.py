@@ -161,6 +161,7 @@ ApplyLinksMovementToCamera = $028053
 Overworld_OperateCameraScroll_Long = $028053
 SpriteSFX_QueueSFX2WithPan = $028053
 Sprite_GetTileAttr = $028053
+Mask_LoadSp7PaletteTimed = $028053
 
 ; Test-only SelectedItem helper: returns TestSelectedItem ($7E0260) if nonzero else $0202
 org ${STUB_SELECTED_ITEM:06X}

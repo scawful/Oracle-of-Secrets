@@ -268,10 +268,13 @@ if !ENABLE_SKY_OVERWORLD_ROUTE == 1
   .scan_door_types
 endif
 
-  ; Shrine of Courage ($A6) right arch cell ($046C, cx=54, cy=8):
-  ; Y=$046C is $FA8 (right arch), while Y+2=$046E is east jamb $FA5 ($00F8/$00F9).
+  ; Shrine of Courage ($A6) right arch cell:
+  ; Live 7338991e temple arch sits at cy=6 ($036C, cx=54, cy=6 -> $FA8 with east jamb $FA5 $00F8/$00F9);
+  ; also accept legacy pre-stair cell $046C (cx=54, cy=8) under the same strict $FA5 jamb guard.
   LDA.w $040A : CMP.w #$00A6 : BNE .not_courage_right
+    CPY.w #$036C : BEQ .courage_right_jamb
     CPY.w #$046C : BNE .not_courage_right
+    .courage_right_jamb
     LDA.b $00 : CMP.w #$00F8 : BNE .not_courage_right
     LDA.b $02 : CMP.w #$00F9 : BNE .not_courage_right
     JMP FindEntrance

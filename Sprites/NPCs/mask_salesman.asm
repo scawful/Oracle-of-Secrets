@@ -178,15 +178,16 @@ endif
   HasOcarina:
   {
     %PlayAnimation(0, 1, 16)
-    %ShowSolicitedMessage($081) : BCC .didnt_converse ; Oh! You got it!
+    %ShowSolicitedMessage($081) : BCC .wait_talk ; Must actually converse before teaching!
       %GotoAction(3)
-    .didnt_converse
+    .wait_talk
     RTS
   }
 
   ; 0x03 - Teach Song of Healing (Song 1)
   TeachLinkSong:
   {
+    LDA.b $10 : CMP.b #$0E : BEQ .wait_dialog ; Wait until $081 text box closes
 if defined("OCARINA_SONGS_ENGINE_INCLUDED")
     LDA.b #$01 : JSL Ocarina_GrantSong_Long
 else
@@ -197,6 +198,7 @@ else
 endif
     LDA.b #$13 : STA.w $012E ; Centered Song of Healing learned sound
     %GotoAction(0)
+    .wait_dialog
     RTS
   }
 

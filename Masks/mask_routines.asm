@@ -803,6 +803,8 @@ DekuLink_HoverBasedOnInput:
 
   JSR HandleMovement
   JSL Link_HandleCardinalCollision_Long
+  ; Suppress shallow-water foot splash ripples while hovering airborne.
+  STZ.w $0351
   JSL Link_HandleVelocityAndSandDrag
 
   STZ.w $0302
@@ -820,48 +822,57 @@ DekuLink_HoverBasedOnInput:
 
   LDA $5C : BEQ .auto_cancel
 
+  ; Single-tap Y ($F4 bit 6, not held $F0) drops one bomb per tap while hovering.
   LDA.w DekuFloating : BEQ .no_bomb_drop
-    LDA $F0 : AND #%01000000 : BEQ .no_bomb_drop
+    LDA $F4 : AND #%01000000 : BEQ .no_bomb_drop
       LDY.b #$01 : LDA.b #$07 ; ANCILLA 07
       JSL $09811F ; AncillaAdd_Bomb
   .no_bomb_drop
 
   LDA $F0 : AND #%10000000 : BEQ .no_cancel
     .auto_cancel
-    ; Reset LinkState to Default
-    JSL Moosh_EndHover
-    STZ.b DekuFloating
-
-    LDA.b #$01 : STA.w $0AAA
-    STZ.w $0324 : STZ.w $031C : STZ.w $031D
-    STZ.b $50 : STZ.b $3D
-    STZ.w SprFreeze
-    STZ.w $011A : STZ.w $011B : STZ.w $011C : STZ.w $011D
-
-    LDY.b #$00
-
-    LDA.b $3C : BEQ .no_sword_charge
-      LDA.b $F0 : AND.b #$80 : TAY
-    .no_sword_charge
-
-    STY.b $3A
-    STZ.b $5E
-    ; Cap hover-end height <= $0C (clearing $FFxx grounded sentinel) and impart
-    ; crisp downward velocity ($D8) so ending hover falls cleanly in ~4-6 frames.
-    LDA.b $24 : CMP.b #$F0 : BCC .hover_end_cap
-      LDA.b #$00
-      BRA .hover_end_store
-    .hover_end_cap
-    CMP.b #$0D : BCC .hover_end_store
-      LDA.b #$0C
-    .hover_end_store
-    STA.b $24
-    STZ.b $25
-    LDA.b #$D8 : STA.b $29
+    JSR DekuHover_CancelCleanup
   .no_cancel
 
   PLB
   RTL
+}
+
+; Shared clean hover termination (called on B-cancel, FallTimer==0, and edge transitions).
+; Resets Link state, spin/hover latches, caps landing Z <= $0C, and sets crisp $D8 drop.
+DekuHover_CancelCleanup:
+{
+  ; Reset LinkState to Default
+  JSL Moosh_EndHover
+  STZ.b DekuFloating
+
+  LDA.b #$01 : STA.w $0AAA
+  STZ.w $0324 : STZ.w $031C : STZ.w $031D
+  STZ.b $50 : STZ.b $3D : STZ.b $4D
+  STZ.w SprFreeze
+  STZ.w $011A : STZ.w $011B : STZ.w $011C : STZ.w $011D
+
+  LDY.b #$00
+
+  LDA.b $3C : BEQ .no_sword_charge
+    LDA.b $F0 : AND.b #$80 : TAY
+  .no_sword_charge
+
+  STY.b $3A
+  STZ.b $5E
+  ; Cap hover-end height <= $0C (clearing $FFxx grounded sentinel) and impart
+  ; crisp downward velocity ($D8) so ending hover falls cleanly in ~4-6 frames.
+  LDA.b $24 : CMP.b #$F0 : BCC .hover_end_cap
+    LDA.b #$00
+    BRA .hover_end_store
+  .hover_end_cap
+  CMP.b #$0D : BCC .hover_end_store
+    LDA.b #$0C
+  .hover_end_store
+  STA.b $24
+  STZ.b $25
+  LDA.b #$D8 : STA.b $29
+  RTS
 }
 
 DekuLink_CheckForDash:
@@ -886,9 +897,16 @@ DekuLink_SkipPitSlip:
 
 pushpc
 
+; Underworld pit slip hooks (Horizontal & Vertical)
 org $07C729 : JSL DekuLink_SkipPitSlip ; @hook module=Masks name=DekuLink_SkipPitSlip kind=jsl target=DekuLink_SkipPitSlip
-
 org $07BCEE : JSL DekuLink_SkipPitSlip ; @hook module=Masks name=DekuLink_SkipPitSlip kind=jsl target=DekuLink_SkipPitSlip
+; Overworld pit slip hooks (Vertical & Horizontal)
+org $07BECC ; @hook module=Masks name=DekuLink_SkipPitSlip_OwV kind=jsl target=DekuLink_SkipPitSlip
+  assert read4($07BECC) == $05C95DA5, "Expected OW vertical pit slip check at $07BECC"
+  JSL DekuLink_SkipPitSlip
+org $07C903 ; @hook module=Masks name=DekuLink_SkipPitSlip_OwH kind=jsl target=DekuLink_SkipPitSlip
+  assert read4($07C903) == $05C95DA5, "Expected OW horizontal pit slip check at $07C903"
+  JSL DekuLink_SkipPitSlip
 
 org $088399 : dw Ancilla0E_MagicBubble
 
@@ -1605,8 +1623,9 @@ MagicBubbleShot_Halted:
 DekuLink_CancelBeforeTransition:
 {
   LDA.w DekuFloating : BEQ +
-    STZ.b $5D
-    STZ.b DekuFloating
+    PHY
+    JSR DekuHover_CancelCleanup
+    PLY
   +
   STZ.b $27
   STZ.b $28
@@ -1749,6 +1768,12 @@ LinkMain_FrameHook:
   %m16()
   PHA : PHX : PHY : PHB
   %m8()
+  ; Universal anti-stuck DekuFloating guard: if damage, ledge-hop, or a transition
+  ; exited LinkState $0A outside DekuHover_CancelCleanup, clear DekuFloating cleanly.
+  LDA.b DekuFloating : BEQ +
+  LDA.b $5D : CMP.b #$0A : BEQ +
+    STZ.b DekuFloating
+  +
   JSL MinishPortal_Maintain
   JSL Origins_PlatformFrame
 if !ENABLE_HORSE_FORM == 1

@@ -1062,6 +1062,18 @@ KeysDungeon1E             = $7EF451 ; 1 byte (replaces OOB $7EF38B Bananas)
 GamesDungeon1C            = $7EF452 ; 2 bytes (replaces OOB $7EF403 running death counter)
 GamesDungeon1E            = $7EF454 ; 2 bytes (replaces OOB $7EF405)
 
+; Deku Village (SW $A8/$A9) Royal Reception & Butler Canopy Glide Trial ($7EF456)
+; Allocated exclusively in FreeBlock_Dreams inside vanilla five-page save checksum ($7EF000-$7EF4FF),
+; after beta2-converged KeysDungeon1C/1E & GamesDungeon1C/1E ($7EF450..$7EF455).
+; Read/written by Sprites/NPCs/mm_deku_cast.asm (Bank $65).
+!DEKU_VILLAGE_SRAM_DEFINED  = 1
+DekuVillageQuestFlags       = $7EF456
+  !DekuVillage_MetKingDeku  = $01 ; bit 0 - Greeted MM Deku King in Deku Mask form
+  !DekuVillage_TrialActive  = $02 ; bit 1 - Accepted Village Deku Butler Canopy Glide Trial
+  !DekuVillage_TrialWon     = $04 ; bit 2 - Reached Canopy Perch Goal Steward in Deku Mask form
+  !DekuVillage_KingBlessed  = $08 ; bit 3 - Claimed Deku King's Royal Blessing (+50 Rupees + full restore)
+  !DekuVillage_MerchantGift = $10 ; bit 4 - Claimed Friendly Merchant Scrub's Deku-kin supply gift
+
 ; =========================================================
 ; END OF SRAM DEFINITIONS
 ; =========================================================

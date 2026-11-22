@@ -9,10 +9,10 @@
 | Metric | Count |
 |---|---:|
 | Tracked Custom / Hooked Sprite IDs | 65 |
-| Total Tracked Sprite + Subtype / World Entries | 184 |
+| Total Tracked Sprite + Subtype / World Entries | 194 |
 | Multi-Variant / Multi-World / Parameterized IDs | 41 |
 | Parameterized Encounter-Index Sprites (`subtype=*`) | 3 |
-| Named ASM Subtype Constants (`!Sub_*`) | 136 |
+| Named ASM Subtype Constants (`!Sub_*`) | 146 |
 
 ## Multi-Variant & Subtype Families (Quick Lookup)
 
@@ -41,7 +41,7 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$7B` (123) | Kydrog (Cutscene NPC) / Kydrog Glade Ambush Stalfos / Kydrog Glade Patrol Stalfos | `subtype`, `world`, `room_or_area` | `$00` Kydrog (Cutscene NPC) (`!Sub_KydrogNPC_Default`)<br>`$01` Kydrog Glade Ambush Stalfos [SpecialOW / OW $80] (`!Sub_KydrogNPC_GladeStalfos`)<br>`$02` Kydrog Glade Patrol Stalfos [SpecialOW / OW $80] (`!Sub_KydrogNPC_GladePatrol`) |
 | `$86` (134) | Deku Baba (Kalyxo Bush) / Deku Stick Drop | `subtype` | `$00` Deku Baba (Kalyxo Bush) (`!Sub_DekuBaba_Enemy`)<br>`$01` Deku Stick Drop (`!Sub_DekuBaba_StickDrop`) |
 | `$9C` (156) | Pig Moblin (Green Fortress Guard / Blue Elite Captain) | `subtype` | `$00` Pig Moblin (Green Fortress Guard) (`!Sub_PigMoblin_Green`)<br>`$01` Pig Moblin (Blue Elite Captain) (`!Sub_PigMoblin_Blue`) |
-| `$A0` (160) | Deku Scrub (Withering) / Deku Butler / Deku Princess / Deku King (MM Royal) | `subtype` | `$00` Deku Scrub (Withering) (`!Sub_DekuScrub_Withering`)<br>`$01` Deku Butler (`!Sub_DekuScrub_Butler`)<br>`$02` Deku Princess (`!Sub_DekuScrub_Princess`)<br>`$03` Deku King (MM Royal) (`!Sub_DekuScrub_King`) |
+| `$A0` (160) | Deku Scrub (Withering) / Deku Butler / Deku Princess (+6 more) | `subtype` | `$00` Deku Scrub (Withering) (`!Sub_DekuScrub_Withering`)<br>`$01` Deku Butler (`!Sub_DekuScrub_Butler`)<br>`$02` Deku Princess (`!Sub_DekuScrub_Princess`)<br>`$03` Deku King (MM Royal) (`!Sub_DekuScrub_King`)<br>`$04` Deku Butler (Village) (`!Sub_DekuScrub_VillageButler`)<br>`$05` Deku Princess (Village) (`!Sub_DekuScrub_VillagePrincess`)<br>`$06` Deku Citizen (Village) (`!Sub_DekuScrub_Citizen`)<br>`$07` Deku Merchant (Village) (`!Sub_DekuScrub_Merchant`)<br>`$08` Deku Scout (Village) (`!Sub_DekuScrub_Scout`) |
 | `$A3` (163) | Minecart (Route Index) | `subtype_parameter` | `*` Minecart (Route Index) [UW] |
 | `$A9` (169) | Wolfos (Auto-Detect) / Wolfos (Ice Roving) / Wolfos (Alpha Ice Mini-Boss) (+3 more) | `subtype` | `$00` Wolfos (Auto-Detect) (`!Sub_Wolfos_Auto`)<br>`$01` Wolfos (Ice Roving) (`!Sub_Wolfos_IceRoving`)<br>`$02` Wolfos (Alpha Ice Mini-Boss) (`!Sub_Wolfos_IceAlpha`)<br>`$03` Wolfos (Standard Blue) (`!Sub_Wolfos_StdBlue`)<br>`$04` Wolfos (Quest Grey) (`!Sub_Wolfos_QuestGrey`)<br>`$80` Wolfos Frost Shard (Projectile) (`!Sub_Wolfos_IceShard`) |
 | `$AB` (171) | Cheep-Cheep (Lyra Sea) / Blooper (Lyra Sea) | `subtype`, `room_or_area` | `$00` Cheep-Cheep (Lyra Sea) [Lyra Sea / D4 Water] (`!Sub_LyraSea_CheepCheep`)<br>`$01` Blooper (Lyra Sea) [Lyra Sea / D4 Water] (`!Sub_LyraSea_Blooper`) |
@@ -60,7 +60,7 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$EF` (239) | Poltergeist (18 variants: Chair / Lantern / Pot / ...) | `subtype` | `$00` Poltergeist (Chair) [UW] (`!Sub_Poltergeist_Chair`)<br>`$01` Poltergeist (Lantern) [UW] (`!Sub_Poltergeist_Lantern`)<br>`$03` Poltergeist (Pot) [UW] (`!Sub_Poltergeist_Pot`)<br>`$04` Poltergeist (Alt Chair 1) [UW] (`!Sub_Poltergeist_AltChair1`)<br>`$05` Poltergeist (Alt Chair 2) [UW] (`!Sub_Poltergeist_AltChair2`)<br>`$06` Poltergeist (Plate) [UW] (`!Sub_Poltergeist_Plate`)<br>`$08` Poltergeist (Block) [UW] (`!Sub_Poltergeist_Block`)<br>`$09` Poltergeist (Pillar) [UW] (`!Sub_Poltergeist_Pillar`)<br>`$0A` Poltergeist (Barrel) [UW] (`!Sub_Poltergeist_Barrel`)<br>`$0B` Poltergeist (Small Vase) [UW] (`!Sub_Poltergeist_Vase`)<br>`$0C` Poltergeist (Right Wall Window) [UW] (`!Sub_Poltergeist_WindowRight`)<br>`$0D` Poltergeist (Left Wall Window) [UW] (`!Sub_Poltergeist_WindowLeft`)<br>`$10` Poltergeist (Picture Frame) [UW] (`!Sub_Poltergeist_PictureFrame`)<br>`$11` Poltergeist (Axe) [UW] (`!Sub_Poltergeist_Axe`)<br>`$12` Poltergeist (Knife) [UW] (`!Sub_Poltergeist_Knife`)<br>`$13` Poltergeist (Fork) [UW] (`!Sub_Poltergeist_Fork`)<br>`$14` Poltergeist (Bed) [UW] (`!Sub_Poltergeist_Bed`)<br>`$15` Poltergeist (Shutter Door) [UW] (`!Sub_Poltergeist_ShutterDoor`) |
 | `$F0` (240) | Mermaid / Maple / Librarian | `subtype` | `$00` Mermaid (`!Sub_Mermaid_Default`)<br>`$01` Maple (`!Sub_Mermaid_Maple`)<br>`$02` Librarian (`!Sub_Mermaid_Librarian`) |
 | `$F1` (241) | Korok (Makar / Hollo / Rown) | `subtype` | `$00` Korok (Makar) (`!Sub_Korok_Makar`)<br>`$01` Korok (Hollo) (`!Sub_Korok_Hollo`)<br>`$02` Korok (Rown) (`!Sub_Korok_Rown`) |
-| `$F2` (242) | Goron (Kalyxo Guard / Eon Abyss / D6/D7 Stationary / MC Punching) | `subtype`, `world`, `room_or_area` | `$00` Goron (Kalyxo Guard) [LW] (`!Sub_Goron_Guard`)<br>`$00` Goron (Eon Abyss) [Eon] (`!Sub_Goron_Guard`)<br>`$00` Goron (D6/D7 Stationary) [UW / Rooms $0D7/$0D9] (`!Sub_Goron_Guard`)<br>`$02` Goron (MC Punching) (`!Sub_Goron_Punching`) |
+| `$F2` (242) | Goron (9 variants: Kalyxo Guard / Eon Abyss / D6/D7 Stationary / ...) | `subtype`, `world`, `room_or_area` | `$00` Goron (Kalyxo Guard) [LW] (`!Sub_Goron_Guard`)<br>`$00` Goron (Eon Abyss) [Eon] (`!Sub_Goron_Guard`)<br>`$00` Goron (D6/D7 Stationary) [UW / Rooms $0D7/$0D9] (`!Sub_Goron_Guard`)<br>`$02` Goron (MC Punching) (`!Sub_Goron_Punching`)<br>`$03` Goron (Village Elder) (`!Sub_Goron_Elder`)<br>`$04` Goron (MM Kalyxo Villager) (`!Sub_Goron_MmKalyxo`)<br>`$05` Goron (Weathered Veteran) (`!Sub_Goron_Darmani`)<br>`$06` Goron (Young Goron) (`!Sub_Goron_Son`)<br>`$07` Goron (Curled Boulder) (`!Sub_Goron_Boulder`) |
 
 ## Complete Custom Sprite & Subtype Registry (`$03`–`$F2`)
 
@@ -165,7 +165,12 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$00` | `!Sub_DekuScrub_Withering` | `Any` | Any | Deku Scrub (Withering) | Slot 0 $A6/$BE/$B0; OW $2E overrides to Butler peacetime and OW $2F to Princess peacetime |
 | `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$01` | `!Sub_DekuScrub_Butler` | `Any` | Any | Deku Butler | Tail Palace servant; despawns after D2 crystal ($7EF37A & $10) |
 | `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$02` | `!Sub_DekuScrub_Princess` | `Any` | Any | Deku Princess | Tail Palace royalty; despawns after D2 crystal ($7EF37A & $10) |
-| `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$03` | `!Sub_DekuScrub_King` | `Any` | Any | Deku King (MM Royal) | Slot 1 Pack mm_deku_cast ($5400-$57FF); 24x32 SP-6 monarch; auto-assigned on SW $A8/$A9 court |
+| `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$03` | `!Sub_DekuScrub_King` | `Any` | Any | Deku King (MM Royal) | Slot 1 Pack mm_deku_cast ($5400-$57FF); 24x32 SP-6 monarch; auto-assigned on SW $A8/$A9 royal throne dais |
+| `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$04` | `!Sub_DekuScrub_VillageButler` | `Any` | Any | Deku Butler (Village) | Slot 0 Sheet $A6 SP-5; SW $A8/$A9 Royal Court Butler hosting Deku Mask Canopy Glide Trial |
+| `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$05` | `!Sub_DekuScrub_VillagePrincess` | `Any` | Any | Deku Princess (Village) | Slot 0 Sheet $A6 SP-5; SW $A8/$A9 Royal Court Noble reacting warmly to Deku Link |
+| `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$06` | `!Sub_DekuScrub_Citizen` | `Any` | Any | Deku Citizen (Village) | Slot 2 Sheet $B8 ($84-$BF) SP-5; zero clash w/ Deku Flower ($80-$83/$A0-$A3); shy burrow when Human approaches |
+| `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$07` | `!Sub_DekuScrub_Merchant` | `Any` | Any | Deku Merchant (Village) | Slot 2 Sheet $B8 ($84-$BF) Universal SP-1; golden-bloom vendor granting Deku-kin supply gift ($7EF456 bit 4) |
+| `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$08` | `!Sub_DekuScrub_Scout` | `Any` | Any | Deku Scout (Village) | Slot 2 Sheet $B8 ($84-$BF) Universal SP-3; crimson-blossom scout; Canopy Perch (tx>=36 & ty<=11) latches TrialWon ($7EF456 bit 2) |
 | `$A2` | 162 | `Sprite_Octoboss` | `$00` | — | `Any` | Any | Octoboss | Overrides vanilla $A2; drops Quake Medallion if defeated without $7EF349 |
 | `$A3` | 163 | `Sprite_Minecart` | `*` | — | `UW` | Any | Minecart (Route Index) | Parameterized subtype = MinecartTrackData route index (NOT character subtype); persists via !MinecartTrackCache |
 | `$A4` | 164 | `Sprite_PolsVoice` | `$00` | — | `UW` | Any | Pols Voice | Relocated to Bank $35 tail |
@@ -247,9 +252,14 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$F1` | 241 | `Sprite_Korok` | `$01` | `!Sub_Korok_Hollo` | `Any` | Any | Korok (Hollo) | Slot 3 $B7; Prep overwrites SprSubtype from placement coords |
 | `$F1` | 241 | `Sprite_Korok` | `$02` | `!Sub_Korok_Rown` | `Any` | Any | Korok (Rown) | Slot 3 $B7; Prep overwrites SprSubtype from placement coords |
 | `$F2` | 242 | `Sprite_Goron` | `$00` | `!Sub_Goron_Guard` | `LW` | Default | Goron (Kalyxo Guard) | OW $36 Rock Meat trade (5 pieces opens D6 mines); Slot 2 Kalyxo Goron sheet |
-| `$F2` | 242 | `Sprite_Goron` | `$00` | `!Sub_Goron_Guard` | `Eon` | Default | Goron (Eon Abyss) | Auto-selected when WORLDFLAG != 0; OW $55 sings ($01B2); random idle/punch elsewhere ($01B0/$01B1) |
+| `$F2` | 242 | `Sprite_Goron` | `$00` | `!Sub_Goron_Guard` | `Eon` | Default | Goron (Eon Abyss) | Auto-selected when WORLDFLAG != 0; OW $55 sings ($01B2); Lupo $5E north peak always runs Greatblade hook; random idle/punch elsewhere ($01B0/$01B1) |
 | `$F2` | 242 | `Sprite_Goron` | `$00` | `!Sub_Goron_Guard` | `UW` | Rooms $0D7/$0D9 | Goron (D6/D7 Stationary) | Stationary mode via D6ChuActor_IsRoom in Rooms $0D7/$0D9 (note sub $01 currently falls through to default) |
-| `$F2` | 242 | `Sprite_Goron` | `$02` | `!Sub_Goron_Punching` | `Any` | Any | Goron (MC Punching) | Place on Kalyxo OW/D6; native 3BPP gFA ($87) via vanilla $00E772/$00DFB8/$00DEFF (0 custom NMI DMA); 7/7 lossless OBJ5 Low ($2B) leaving PALB_SPR5B untouched |
+| `$F2` | 242 | `Sprite_Goron` | `$02` | `!Sub_Goron_Punching` | `Any` | Any | Goron (MC Punching) | Place on SW $B0/D6 (avoid OW $36 Goriya Slot 3); native 3BPP gFA ($87) via vanilla $00E772/$00DFB8/$00DEFF (0 custom NMI DMA); 7/7 lossless OBJ5 Low ($2B) leaving PALB_SPR5B untouched |
+| `$F2` | 242 | `Sprite_Goron` | `$03` | `!Sub_Goron_Elder` | `Any` | Any | Goron (Village Elder) | Bank $64 Slot 1 4BPP linear ($40-$7F) + 15-color Day/Night SP-6; OW $36/$B0 selector assigns Role 1 (Mines-open aware) |
+| `$F2` | 242 | `Sprite_Goron` | `$04` | `!Sub_Goron_MmKalyxo` | `Any` | Any | Goron (MM Kalyxo Villager) | Bank $64 Slot 1 4BPP linear + SP-6; OW $36/$B0 selector assigns DesertGuide/ScoutCliffs/ScoutShrine roles |
+| `$F2` | 242 | `Sprite_Goron` | `$05` | `!Sub_Goron_Darmani` | `Any` | Any | Goron (Weathered Veteran) | Bank $64 Slot 1 4BPP linear + SP-6; OW $36 tile 26x44 assigns Role 7 Garo-Rumor watcher reacting to GaroMaskOwned |
+| `$F2` | 242 | `Sprite_Goron` | `$06` | `!Sub_Goron_Son` | `Any` | Any | Goron (Young Goron) | Bank $64 Slot 1 4BPP linear + SP-6; OW $36/$B0 selector assigns Role 3 bouncy hop near Link & RockMeat reaction |
+| `$F2` | 242 | `Sprite_Goron` | `$07` | `!Sub_Goron_Boulder` | `Any` | Any | Goron (Curled Boulder) | Curls into 24x24 boulder until Link approaches (<40px) or presses A; shakes + emits $4E rock dust + uncurls into MM Kalyxo Goron; recurls when Link leaves (>=84px) |
 
 ## ASM Subtype Constant Index (`!Sub_*`)
 
@@ -332,6 +342,11 @@ Defined automatically in `Sprites/sprite_registry_ids.asm` (included at the top 
 | `!Sub_DekuScrub_Butler` | `$01` | `$A0` (`Sprite_DekuScrubNPCs`) | Deku Butler | Any |
 | `!Sub_DekuScrub_Princess` | `$02` | `$A0` (`Sprite_DekuScrubNPCs`) | Deku Princess | Any |
 | `!Sub_DekuScrub_King` | `$03` | `$A0` (`Sprite_DekuScrubNPCs`) | Deku King (MM Royal) | Any |
+| `!Sub_DekuScrub_VillageButler` | `$04` | `$A0` (`Sprite_DekuScrubNPCs`) | Deku Butler (Village) | Any |
+| `!Sub_DekuScrub_VillagePrincess` | `$05` | `$A0` (`Sprite_DekuScrubNPCs`) | Deku Princess (Village) | Any |
+| `!Sub_DekuScrub_Citizen` | `$06` | `$A0` (`Sprite_DekuScrubNPCs`) | Deku Citizen (Village) | Any |
+| `!Sub_DekuScrub_Merchant` | `$07` | `$A0` (`Sprite_DekuScrubNPCs`) | Deku Merchant (Village) | Any |
+| `!Sub_DekuScrub_Scout` | `$08` | `$A0` (`Sprite_DekuScrubNPCs`) | Deku Scout (Village) | Any |
 | `!Sub_Wolfos_Auto` | `$00` | `$A9` (`Sprite_Wolfos`) | Wolfos (Auto-Detect) | Any |
 | `!Sub_Wolfos_IceRoving` | `$01` | `$A9` (`Sprite_Wolfos`) | Wolfos (Ice Roving) | Any |
 | `!Sub_Wolfos_IceAlpha` | `$02` | `$A9` (`Sprite_Wolfos`) | Wolfos (Alpha Ice Mini-Boss) | Any |
@@ -393,6 +408,11 @@ Defined automatically in `Sprites/sprite_registry_ids.asm` (included at the top 
 | `!Sub_Korok_Rown` | `$02` | `$F1` (`Sprite_Korok`) | Korok (Rown) | Any |
 | `!Sub_Goron_Guard` | `$00` | `$F2` (`Sprite_Goron`) | Goron (Kalyxo Guard) | LW |
 | `!Sub_Goron_Punching` | `$02` | `$F2` (`Sprite_Goron`) | Goron (MC Punching) | Any |
+| `!Sub_Goron_Elder` | `$03` | `$F2` (`Sprite_Goron`) | Goron (Village Elder) | Any |
+| `!Sub_Goron_MmKalyxo` | `$04` | `$F2` (`Sprite_Goron`) | Goron (MM Kalyxo Villager) | Any |
+| `!Sub_Goron_Darmani` | `$05` | `$F2` (`Sprite_Goron`) | Goron (Weathered Veteran) | Any |
+| `!Sub_Goron_Son` | `$06` | `$F2` (`Sprite_Goron`) | Goron (Young Goron) | Any |
+| `!Sub_Goron_Boulder` | `$07` | `$F2` (`Sprite_Goron`) | Goron (Curled Boulder) | Any |
 
 ## Yaze & Tooling Integration
 
