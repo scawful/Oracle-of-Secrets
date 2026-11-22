@@ -36,6 +36,10 @@
 ; scawful 2026-09-26: about 5 tiles. Tune by feel.
 !EonOwl_TalkDistance = 80
 !EonOwl_ArrivalTalkDistance = $20 ; two tiles; let Link take in the landing
+; Arrival map $40 landing spot (scawful 2026-10-23: spot B, tile (44,34)),
+; two tiles left of where Link lands on the top tier.
+!EonOwl_SpotB_X = $02C0 ; pixel 704
+!EonOwl_SpotB_Y = $0220 ; pixel 544
 
 Sprite_EonOwl_Long:
 {
@@ -50,6 +54,8 @@ Sprite_EonOwl_Long:
           JSR Sprite_KaeporaGaebora_Draw
           JMP .HandleSprite
   .NotGaebora
+  ; Arrival owl is not drawn until it flies in.
+  LDA.w SprAction, X : CMP.b #$07 : BEQ .HandleSprite
   JSR Sprite_EonOwl_Draw
   .HandleSprite
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
@@ -123,7 +129,10 @@ Sprite_EonOwl_Prep:
   ; only, and once per save (EonOwl_ArrivalTalked).
   LDA.w AreaIndex : CMP.b #$40 : BNE .not_arrival
     LDA.l MoonPearl : BNE .no_arrival_owl
-    LDA.l EonOwlFlags : AND.b #!EonOwl_ArrivalTalked : BEQ .not_arrival
+    LDA.l EonOwlFlags : AND.b #!EonOwl_ArrivalTalked : BNE .no_arrival_owl
+      ; Hidden until Link has control on the map, then flies in to spot B.
+      LDA.b #$07 : STA.w SprAction, X
+      BRA .not_arrival
     .no_arrival_owl
       STZ.w SprState, X
   .not_arrival : JSL EonOwl_Garrison_Prep
@@ -145,6 +154,10 @@ Sprite_EonOwl_Main:
   dw KaeporaGaebora
   dw KaeporaGaebora_Respond
   dw KaeporaGaebora_FlyAway : dw EonOwl_Garrison
+
+  dw EonOwl_ArrivalWait
+  dw EonOwl_ArrivalFlyIn
+  dw EonOwl_ArrivalLanded
 
   EonOwl_Idle:
   {
@@ -226,6 +239,79 @@ Sprite_EonOwl_Main:
     LDA.w SprTimerA, X : BNE .not_ready
       STZ.w SprState, X
     .not_ready
+    RTS
+  }
+
+  ; 0x07 - Arrival (map $40), hidden. The warp hands control to module $09
+  ; after any arrival text, so the first active frame in module $09 is the
+  ; cue. Start 32 px left of the camera. (0x06 is EonOwl_Garrison.)
+  EonOwl_ArrivalWait:
+  {
+    LDA.b $10 : CMP.b #$09 : BNE .wait
+      REP #$20
+      ; Stay hidden until spot B and the start point are on screen, so the
+      ; fly-in is never culled off-screen (camera X 464-703, Y 336-520).
+      LDA.b $E2 : SEC : SBC.w #!EonOwl_SpotB_X-$F0 : CMP.w #$00F0 : BCS .wait16
+      LDA.b $E8 : SEC : SBC.w #!EonOwl_SpotB_Y-$D0 : CMP.w #$00B9 : BCS .wait16
+      LDA.b $E2 : SEC : SBC.w #$0020
+      SEP #$20
+      STA.w SprX, X : XBA : STA.w SprXH, X
+      REP #$20
+      LDA.w #!EonOwl_SpotB_Y-$18
+      SEP #$20
+      STA.w SprY, X : XBA : STA.w SprYH, X
+      LDA.b #$18 : STA.w SprXSpeed, X
+      LDA.b #$05 : STA.w SprYSpeed, X
+      LDA.b #$02 : STA.w SprFrame, X
+      %GotoAction(8)
+    .wait16
+    SEP #$20
+    .wait
+    RTS
+  }
+
+  ; 0x08 - Fly right and down to spot B, then land.
+  EonOwl_ArrivalFlyIn:
+  {
+    %PlayAnimation(2,3,10)
+    JSL Sprite_Move
+
+    LDA.w SprY, X : STA.b $00
+    LDA.w SprYH, X : STA.b $01
+    REP #$20
+    LDA.b $00 : CMP.w #!EonOwl_SpotB_Y
+    SEP #$20
+    BCC .y_above
+      STZ.w SprYSpeed, X
+      LDA.b #!EonOwl_SpotB_Y&$FF : STA.w SprY, X
+      LDA.b #!EonOwl_SpotB_Y>>8 : STA.w SprYH, X
+    .y_above
+
+    LDA.w SprX, X : STA.b $00
+    LDA.w SprXH, X : STA.b $01
+    REP #$20
+    LDA.b $00 : CMP.w #!EonOwl_SpotB_X
+    SEP #$20
+    BCC .flying
+      LDA.b #!EonOwl_SpotB_X&$FF : STA.w SprX, X
+      LDA.b #!EonOwl_SpotB_X>>8 : STA.w SprXH, X
+      STZ.w SprXSpeed, X
+      ; X may finish first on re-entry. Keep descending until Y is clamped.
+      LDA.w SprYSpeed, X : BNE .flying
+      STZ.w SprFrame, X
+      LDA.b #$20 : STA.w SprTimerA, X
+      %GotoAction(9)
+    .flying
+    RTS
+  }
+
+  ; 0x09 - Landed: a short pause, then $1FA by itself (no near trigger).
+  EonOwl_ArrivalLanded:
+  {
+    %PlayAnimation(0,1,16)
+    LDA.w SprTimerA, X : BNE .wait
+      %GotoAction(1)
+    .wait
     RTS
   }
 }
