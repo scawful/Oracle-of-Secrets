@@ -511,6 +511,7 @@ def scan_bank_ownership(
         0x23: "Yaze graphics below $23FC00; Oracle helpers/tables at $23FC00-$23FFFF",
         0x28: "ZSCustomOverworld (yaze writes overworld data, ASM patches hooks on top)",
         0x20: "Overworld map data (shared between yaze overworld editor and ASM)",
+        0x5D: "Dungeon BG sheets at $5D8000-$5D9FFF; OOSG v1 per-world $DF-$FE window pointer tables at $5DFC00-$5DFD7F (unclaimed slots Yaze-writable)",
     }
 
     # Banks that are NOT in the dev ROM at all (asar creates them via ROM expansion)
@@ -2557,6 +2558,14 @@ def generate_manifest(
             span
             for span in exact_spans
             if not _span_banks(span.start_pc, span.end_pc) <= owned_bank_numbers
+            # Core/gfx_sheet_table.asm emits the 384-byte OOSG window table only to seed
+            # un-staged base ROMs; keep unclaimed $5DFC00-$5DFD7F slots writable while
+            # protecting every 1-byte ASM-claimed row patch from overrides/kits.
+            and not (
+                span.start_pc >= 0x2EFC00
+                and span.end_pc <= 0x2EFD80
+                and (span.end_pc - span.start_pc) > 1
+            )
         ]
         protected = compute_exact_protected_regions(protected_spans)
         protected_description = (
@@ -2619,6 +2628,58 @@ def generate_manifest(
         # Keep extra metadata outside graphics_sheet_regions: its schema is strict.
         manifest["graphics_sheet_regions"]["reserved_sheets"].extend(source_sheets["global_sheet_ids"])
         manifest[metadata_key] = source_sheets
+    if root / "Core/gfx_sheet_table.asm" in asm_sources:
+        world_specs = [
+            (0, "LW", "$1B == 0 && $8A in [$00..$3F]"),
+            (1, "DW", "$1B == 0 && $8A in [$40..$7F]"),
+            (2, "Special", "$1B == 0 && $8A in [$80..$BF]"),
+            (3, "Dungeon", "$1B != 0"),
+        ]
+        world_claims: dict[int, list[str]] = {wid: [] for wid, _, _ in world_specs}
+        for metadata_key in ("source_sprite_sheets", "snowpeak_graphics"):
+            meta = manifest.get(metadata_key)
+            if not isinstance(meta, dict):
+                continue
+            for w_key, sheet_list in meta.get("world_sheet_ids", {}).items():
+                wid = int(w_key)
+                for gid in sheet_list:
+                    if gid not in world_claims[wid]:
+                        world_claims[wid].append(gid)
+        kits_asm = root / "Dungeons/Data/kits/kits.asm"
+        if kits_asm in asm_sources and kits_asm.is_file():
+            kit_text = kits_asm.read_text(encoding="utf-8", errors="ignore")
+            for hx in re.findall(r"\bWallSel_KitSheet_([0-9A-Fa-f]{2})\b", kit_text):
+                gid = f"0x{int(hx, 16):02X}"
+                if gid not in world_claims[3]:
+                    world_claims[3].append(gid)
+        for wid in world_claims:
+            world_claims[wid].sort(key=lambda s: int(s, 16))
+        manifest["graphics_sheet_window"] = {
+            "schema_version": 1,
+            "header_magic": "OOSG",
+            "header_version": 1,
+            "header_snes": "0x0FFED0",
+            "header_pc": "0x07FED0",
+            "header_size": 32,
+            "window_base": "0xDF",
+            "window_count": 32,
+            "default_sheet_id": "0xFF",
+            "world_count": 4,
+            "plane_stride": 128,
+            "window_tables_snes": "0x5DFC00",
+            "window_tables_pc": "0x2EFC00",
+            "window_tables_size": 384,
+            "layout": "plane_soa",
+            "worlds": [
+                {
+                    "id": wid,
+                    "name": wname,
+                    "selector": wsel,
+                    "reserved_sheets": world_claims[wid],
+                }
+                for wid, wname, wsel in world_specs
+            ],
+        }
     dungeon_bg_spec = root / "Data/graphics/dungeon_bg_sheets.json"
     if dungeon_bg_spec.is_file() and defines.get("DISABLE_DUNGEON", 0) == 0:
         import dungeon_bg_overrides

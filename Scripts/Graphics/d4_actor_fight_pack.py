@@ -204,19 +204,15 @@ def main():
     lines+=['D4Zora_FrameDataEnd:','assert D4Zora_FrameDataEnd <= $47D000, "D4 frame records exceed audited 4KiB tail"','pullpc','']
     (binding/'frames.asm').write_text('\n'.join(lines))
     spec=json.loads((pack.ROOT/'Data/graphics/source_sprite_sheets.json').read_text());spec['schema_version']=2
-    existing_d4=pack.ROOT/'Data/graphics/d4_zora_sprite_sheets.json'
-    extra_entries=[]
-    if existing_d4.is_file():
-        cur_d4=json.loads(existing_d4.read_text())
-        extra_entries=[e for e in cur_d4['sheets'][len(spec['sheets']):] if e.get('global_sheet') not in ('0xDF','0xE0','0xE1','0xE2')]
+    extra_entries=[e for e in spec['sheets'] if e.get('global_sheet') not in ('0xDF','0xE0','0xE1','0xE2')]
+    spec['sheets']=extra_entries
     sheets=[]
     for i,page in enumerate(pages):
         raw=pack.sheet_codec.grid_to_sheet(page);assert pack.sheet_codec.sheet_to_grid(raw)==page
         (out/f'actor-page-{i}.3bpp').write_bytes(raw);text=pack.sheet_codec.grid_to_text(page);(binding/f'atlas-{0xDF+i:02X}.txt').write_text(text)
         sha=hashlib.sha256(raw).hexdigest();sheets.append(dict(page=i,sha256=sha))
-        spec['sheets'].append(dict(global_sheet=f'0x{0xDF+i:02X}',source=f'd4_zora/atlas-{0xDF+i:02X}.txt',decoded_sha256=sha,why='D4 complete private warden/protector fight; preserves Princess and Baby upload slots.'))
-    spec['sheets'].extend(extra_entries)
-    (binding/'d4_zora_sprite_sheets.json').write_text(json.dumps(spec,indent=2)+'\n')
+        spec['sheets'].append(dict(global_sheet=f'0x{0xDF+i:02X}',worlds=[3],source=f'd4_zora/atlas-{0xDF+i:02X}.txt',decoded_sha256=sha,why='D4 complete private warden/protector fight; preserves Princess and Baby upload slots.'))
+    (binding/'source_sprite_sheets.json').write_text(json.dumps(spec,indent=2)+'\n')
     board=Image.new('RGB',(1080,400),'#252a2d');d=ImageDraw.Draw(board);font=ImageFont.truetype('/System/Library/Fonts/Supplemental/Arial.ttf',21)
     d.text((20,12),'Completed front charge — private fight binding input',font=font,fill='white')
     for i,key in enumerate(CHARGE):

@@ -462,11 +462,7 @@ incsrc "Core/gfx_sheet_table.asm"
 incsrc "Core/link_sheet_patch.asm"
 
 ; Source-owned compressed sheets patch their streams and rows of the table above.
-if !ENABLE_D4_ZORA_REDESIGN == 1
-  incsrc "Core/Generated/d4_zora_sprite_sheets/sheet_overrides.asm"
-else
-  incsrc "Core/Generated/source_sprite_sheets/sheet_overrides.asm"
-endif
+incsrc "Core/Generated/source_sprite_sheets/sheet_overrides.asm"
 if !DISABLE_MENU == 0
   incsrc "Core/Generated/menu_icons/menu_icon_overrides.asm"
 endif

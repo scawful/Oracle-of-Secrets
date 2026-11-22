@@ -87,8 +87,7 @@ def _graphics_root(project_context, exported):
         native.require(binding is None, 'Export has unselected graphics source')
         return None
     native.require(isinstance(binding, dict)
-                   and spec in ('Data/graphics/source_sprite_sheets.json',
-                                'Data/graphics/d4_zora_sprite_sheets.json')
+                   and spec == 'Data/graphics/source_sprite_sheets.json'
                    and binding.get('spec') == spec
                    and binding.get('spec_sha1') == spec_sha1,
                    'Export graphics source does not match the selected project')

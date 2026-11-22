@@ -375,9 +375,10 @@ def build_isolated_worktree_rom(
     if with_yaze_ctx and (LIVE_YAZE_DIR / "project.yaze").is_file() and (LIVE_YAZE_DIR / "rom").is_file():
         proj_copy = (tmp_dir / f"proj_{name}").resolve()
         proj_copy.mkdir(parents=True, exist_ok=True)
-        sha = hashlib.sha1((ws / "Data" / "graphics" / "d4_zora_sprite_sheets.json").read_bytes()).hexdigest()
+        sha = hashlib.sha1((ws / "Data" / "graphics" / "source_sprite_sheets.json").read_bytes()).hexdigest()
         ptxt = (LIVE_YAZE_DIR / "project.yaze").read_text(errors="replace")
         ptxt = ptxt.replace("../../../../src/hobby/oracle-of-secrets", str(ws))
+        ptxt = ptxt.replace("Data/graphics/d4_zora_sprite_sheets.json", "Data/graphics/source_sprite_sheets.json")
         ptxt = ptxt.replace("ec8bb9e3fbc5320b8ebdd98df972a42606c07a8c", sha)
         (proj_copy / "project.yaze").write_text(ptxt)
         shutil.copy2(LIVE_YAZE_DIR / "rom", proj_copy / "rom")
@@ -753,22 +754,16 @@ class TestIntroDocksFixes(unittest.TestCase):
         self.assertEqual(int.from_bytes(self.bytes_wt[pc(0x1BD2DC) : pc(0x1BD2DC) + 2], "little"), 0x14A5)
 
     def test_02_impa_spr64_reverted_and_blends_under_storm_rain(self):
-        for rel in (
-            "Core/Generated/source_sprite_sheets/sheets/spr64.bin",
-            "Core/Generated/d4_zora_sprite_sheets/sheets/spr64.bin",
-        ):
-            self.assertEqual((REPO_ROOT / rel).stat().st_size, 629, f"{rel} should be 629 B identity sheet")
-        for jrel in (
-            "Data/graphics/source_sprite_sheets.json",
-            "Data/graphics/d4_zora_sprite_sheets.json",
-        ):
-            data = json.loads((REPO_ROOT / jrel).read_text())
-            sheets = data["sheets"]
-            entry64 = next(e for e in sheets if e.get("sprite_sheet") == "0x64")
-            self.assertTrue(entry64.get("identity"), f"{jrel} 0x64 must be identity override")
-            for gid in ("0xE6", "0xE9", "0xFA", "0xFB"):
-                self.assertTrue(any(e.get("global_sheet") == gid for e in sheets), f"{jrel} lost global {gid}")
-            self.assertTrue(any(e.get("sprite_sheet") == "0x39" for e in sheets), f"{jrel} lost sprite 0x39")
+        rel = "Core/Generated/source_sprite_sheets/sheets/spr64.bin"
+        self.assertEqual((REPO_ROOT / rel).stat().st_size, 629, f"{rel} should be 629 B identity sheet")
+        jrel = "Data/graphics/source_sprite_sheets.json"
+        data = json.loads((REPO_ROOT / jrel).read_text())
+        sheets = data["sheets"]
+        entry64 = next(e for e in sheets if e.get("sprite_sheet") == "0x64")
+        self.assertTrue(entry64.get("identity"), f"{jrel} 0x64 must be identity override")
+        for gid in ("0xE6", "0xE9", "0xFA", "0xFB"):
+            self.assertTrue(any(e.get("global_sheet") == gid for e in sheets), f"{jrel} lost global {gid}")
+        self.assertTrue(any(e.get("sprite_sheet") == "0x39" for e in sheets), f"{jrel} lost sprite 0x39")
 
         r = PpuRunner(self.ppu_lib, self.bytes_wt)
         try:

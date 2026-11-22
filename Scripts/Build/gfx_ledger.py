@@ -53,8 +53,10 @@ RESERVED = {
     0x7B: "compression rule (2026-09-25)",
     0x7C: "compression rule (2026-09-25)",
     0xD4: "filler stub",
-    0xD6: "filler stub",
     0x28: "filler stub (bg)",
+}
+RECLAIMED = {
+    0xD6: "reclaimed blank duplicate of $D4 (stage_gfx_sheet_reclaim.py repoints spritesets -> $D4)",
 }
 RAW_RANGE = (0x71, 0x7E)   # raw sheets
 BPP2_FROM = 0xDA           # 2bpp sheets $DA and up
@@ -90,9 +92,11 @@ OWNERS = {
 # lo/hi are inclusive ROM bank numbers. sources are repo-relative globs of the
 # files allowed to `org` into those banks; empty = nobody writes by asm.
 BANK_CLAIMS = [
-    {"owner": "shared bank $23: Yaze graphics and Oracle sheet helpers/tables", "lo": 0x23, "hi": 0x23,
+    {"owner": "shared bank $23: Yaze graphics and Oracle global sheet helpers/tables", "lo": 0x23, "hi": 0x23,
      "sources": ["Data/rom_patches/*", "Core/gfx_sheet_table.asm",
-                 "Core/Generated/source_sprite_sheets/sheet_overrides.asm"],
+                 "Core/Generated/source_sprite_sheets/sheet_overrides.asm",
+                 "Core/Generated/menu_icons/menu_icon_overrides.asm",
+                 "Core/Generated/dungeon_bg_sheets/bg_sheet_overrides.asm"],
      "note": "source policy: D3 [23C000,23D000); exclusive helpers/tables PC[11FC00,120000); no bank $24 grant"},
     {"owner": "custom collision / water fill table", "lo": 0x25, "hi": 0x25,
      "sources": ["Oracle_main.asm", "Dungeons/generated/*", "Dungeons/*"]},
@@ -103,11 +107,25 @@ BANK_CLAIMS = [
     {"owner": "master world map + source sprite sheets", "lo": 0x40, "hi": 0x41,
      "sources": ["Overworld/world_map.asm",
                  "Core/Generated/source_sprite_sheets/sheet_overrides.asm"]},
-    {"owner": "unclaimed", "lo": 0x42, "hi": 0x43, "sources": []},
-    {"owner": "PR #226 codex/kalyxo-docks-native-20261020 (docks art)", "lo": 0x44, "hi": 0x44,
-     "sources": ["Overworld/custom_gfx.asm"]},
+    {"owner": "masks / bestiary", "lo": 0x42, "hi": 0x42,
+     "sources": ["Masks/all_masks.asm", "Menu/rings/bestiary.asm"]},
+    {"owner": "menu icons", "lo": 0x43, "hi": 0x43,
+     "sources": ["Core/Generated/menu_icons/menu_icon_overrides.asm"]},
+    {"owner": "sheet overflow + docks + wall_profile_selector", "lo": 0x44, "hi": 0x44,
+     "sources": ["Overworld/custom_gfx.asm", "Overworld/docks_profile.asm",
+                 "Core/Generated/source_sprite_sheets/sheet_overrides.asm",
+                 "Dungeons/wall_profile_selector.asm"]},
+    {"owner": "source sprite sheets $DF-$FE + D4 frames", "lo": 0x47, "hi": 0x47,
+     "sources": ["Core/Generated/source_sprite_sheets/sheet_overrides.asm",
+                 "Core/Generated/source_sprite_sheets/frame_tables.asm",
+                 "Data/graphics/d4_zora/frames.asm"]},
+    {"owner": "OOSG v1 per-world $DF-$FE window tables + Dungeon BG sheets", "lo": 0x5D, "hi": 0x5D,
+     "sources": ["Core/gfx_sheet_table.asm",
+                 "Core/Generated/dungeon_bg_sheets/bg_sheet_overrides.asm",
+                 "Core/Generated/source_sprite_sheets/sheet_overrides.asm",
+                 "Dungeons/Data/kits/kits.asm"]},
 ]
-GUARDED = (0x23, 0x25, 0x28, 0x2A, 0x40, 0x41, 0x42, 0x43, 0x44)
+GUARDED = (0x23, 0x25, 0x28, 0x2A, 0x40, 0x41, 0x42, 0x43, 0x44, 0x47, 0x5D)
 
 
 def sha256(path: Path) -> str:
@@ -217,6 +235,7 @@ SPRSET_AA3_RE = re.compile(
 E772_CALL_RE = re.compile(r"\bJ[MS]L\s+\$00E772\b", re.IGNORECASE)
 LDY_IMM_RE = re.compile(rf"\bLDY(?:\.b)?\s+#{TOKEN_VAL}\b", re.IGNORECASE)
 KIT_ORG_RE = re.compile(r"^\s*org\s+\$00DD([0-9A-Fa-f]{2})\b", re.IGNORECASE)
+MAIN_BLOCKSET_ORG_RE = re.compile(r"^\s*org\s+\$00E0([0-9A-Fa-f]{2})\b", re.IGNORECASE)
 
 
 def _parse_int(tok: str, defs: dict[str, int]) -> int | None:
@@ -282,6 +301,7 @@ def scan_asm_sheet_loaders(
                     defs[dm.group(1)] = v
 
         in_kit_org = False
+        in_main_org = False
         abyss_map_left = 0
         abyss_map_idx = 0
         for idx, raw in enumerate(lines, 1):
@@ -332,17 +352,28 @@ def scan_asm_sheet_loaders(
                         out[val + 0x73][0].append(f"{rel}:{idx} $00E772")
 
             # 4. Generated Kit blockset overrides (`org $00DDxx` -> `db ...`)
+            #    and Main blockset patches (`org $00E0xx` -> `db ...`, e.g. $E8 Sky Tower)
             if KIT_ORG_RE.match(code):
                 in_kit_org = True
+                in_main_org = False
                 continue
-            if in_kit_org:
-                if code.lower().startswith("pullpc"):
+            if MAIN_BLOCKSET_ORG_RE.match(code):
+                in_main_org = True
+                in_kit_org = False
+                continue
+            if in_kit_org or in_main_org:
+                if code.lower().startswith("pullpc") or code.lower().startswith("org "):
                     in_kit_org = False
+                    in_main_org = False
                 elif code.lower().startswith("db "):
-                    for slot, tok in enumerate(code[3:].split(",")[:4]):
+                    limit = 4 if in_kit_org else 8
+                    kind = "kit blockset" if in_kit_org else "main blockset"
+                    for slot, tok in enumerate(code[3:].split(",")[:limit]):
                         val = _parse_int(tok.strip(), defs)
                         if val is not None and 0 <= val < 255:
-                            out[val][slot].append(f"{rel}:{idx} kit blockset")
+                            out[val][slot].append(f"{rel}:{idx} {kind}")
+                if in_kit_org or in_main_org:
+                    continue
 
             # 5. Abyss GBC room style remapped BG sheets (`AbyssGbc_SheetMap`)
             if code.startswith("AbyssGbc_SheetMap:"):
@@ -368,7 +399,7 @@ def scan_json_sheet_overrides(repo_root: Path = REPO_ROOT) -> dict[int, list[str
     gfx_dir = repo_root / "Data" / "graphics"
     if not gfx_dir.is_dir():
         return out
-    for name in ("source_sprite_sheets.json", "d4_zora_sprite_sheets.json",
+    for name in ("source_sprite_sheets.json", "snowpeak_sheet.json",
                  "dungeon_bg_sheets.json", "menu_icons.json"):
         path = gfx_dir / name
         if not path.is_file():
@@ -459,6 +490,10 @@ def classify(sid: int, s: dict, owner: str | None, user_count: int) -> tuple[str
         reasons.append("unreferenced but not cleared: " + NOT_CLEARED[sid])
     if reasons:
         return "OFF-LIMITS", "; ".join(reasons)
+    if sid in RECLAIMED:
+        if user_count == 0:
+            return "FREE-ID", RECLAIMED[sid]
+        return "CHECK", f"{RECLAIMED[sid]} ({user_count} remaining base loaders)"
     if owner:
         return "CLAIMED", owner
     if sid in CLEARED or sid in EMPTY_STUBS:
@@ -471,19 +506,116 @@ def classify(sid: int, s: dict, owner: str | None, user_count: int) -> tuple[str
     return "IN-USE", ""
 
 
+WINDOW_BASE = 0xDF
+WINDOW_COUNT = 0x20
+WORLD_COUNT = 4
+WORLD_NAMES = {0: "LW", 1: "DW", 2: "Special", 3: "Dungeon"}
+OOSG_HEADER_PC = 0x07FED0
+
+
+def read_oosg_window_ptrs(rom_bytes: bytes) -> dict[int, dict[int, int]]:
+    """Parse OOSG v1 ($0F:FED0) per-world $DF-$FE pointers -> {world: {sheet: pc}}."""
+    if len(rom_bytes) < OOSG_HEADER_PC + 32:
+        return {}
+    hdr = rom_bytes[OOSG_HEADER_PC:OOSG_HEADER_PC + 32]
+    if hdr[0:4] != b"OOSG":
+        return {}
+    version = int.from_bytes(hdr[4:6], "little")
+    wbase, wcount, worlds = hdr[6], hdr[7], hdr[8]
+    plane_stride = int.from_bytes(hdr[10:12], "little")
+    tables_snes = int.from_bytes(hdr[12:16], "little")
+    if (version != 1 or wbase != WINDOW_BASE or wcount != WINDOW_COUNT
+            or worlds != WORLD_COUNT or plane_stride != worlds * wcount):
+        raise ValueError(
+            f"Malformed OOSG header: version={version}, base=0x{wbase:02X}, "
+            f"count={wcount}, worlds={worlds}, stride={plane_stride}"
+        )
+    if (tables_snes & 0xFFFF) < 0x8000 or ((tables_snes >> 16) & 0x7F) >= 0x7E:
+        raise ValueError(f"Malformed OOSG table pointer: 0x{tables_snes:06X}")
+    tables_pc = ((tables_snes >> 16) & 0x7F) * 0x8000 + (tables_snes & 0x7FFF)
+    if tables_pc + 3 * plane_stride > len(rom_bytes):
+        raise ValueError(f"OOSG window tables out of ROM bounds: pc=0x{tables_pc:06X}")
+    out: dict[int, dict[int, int]] = {w: {} for w in range(worlds)}
+    for w in range(worlds):
+        for s in range(wcount):
+            idx = w * wcount + s
+            bk = rom_bytes[tables_pc + idx]
+            hi = rom_bytes[tables_pc + plane_stride + idx]
+            lo = rom_bytes[tables_pc + 2 * plane_stride + idx]
+            snes = (bk << 16) | (hi << 8) | lo
+            if snes not in (0x000000, 0xFFFFFF) and (snes & 0xFFFF) >= 0x8000:
+                out[w][wbase + s] = ((bk & 0x7F) * 0x8000) + (((hi << 8) | lo) & 0x7FFF)
+    return out
+
+
+def scan_window_claims(repo_root: Path = REPO_ROOT) -> tuple[dict[int, dict[int, list[dict]]], list[str]]:
+    """Collect and validate per-world $DF-$FE window claims and capacity."""
+    claims: dict[int, dict[int, list[dict]]] = {w: defaultdict(list) for w in range(WORLD_COUNT)}
+    problems: list[str] = []
+    gfx_dir = repo_root / "Data" / "graphics"
+    for name in ("source_sprite_sheets.json", "snowpeak_sheet.json"):
+        path = gfx_dir / name
+        if not path.is_file():
+            continue
+        data = json.loads(path.read_text(encoding="utf-8"))
+        for entry in data.get("sheets", []):
+            if not isinstance(entry, dict) or "global_sheet" not in entry:
+                continue
+            sid = int(str(entry["global_sheet"]), 0)
+            if not (WINDOW_BASE <= sid <= 0xFE):
+                problems.append(f"{name}: sheet 0x{sid:02X} outside $DF-$FE window")
+                continue
+            worlds = entry.get("worlds")
+            if not isinstance(worlds, list) or not worlds or any(
+                not isinstance(w, int) or not (0 <= w < WORLD_COUNT) for w in worlds
+            ) or len(set(worlds)) != len(worlds):
+                problems.append(f"{name}: sheet 0x{sid:02X} missing valid unique worlds list")
+                continue
+            for w in worlds:
+                claims[w][sid].append({
+                    "source": f"{name}:{entry.get('source', '')}",
+                    "flag": entry.get("flag") or "",
+                })
+    kits_asm = repo_root / "Dungeons" / "Data" / "kits" / "kits.asm"
+    if kits_asm.is_file():
+        kit_txt = kits_asm.read_text(encoding="utf-8", errors="ignore")
+        for hx in sorted(set(re.findall(r"\bWallSel_KitSheet_([0-9A-Fa-f]{2})\b", kit_txt))):
+            sid = int(hx, 16)
+            if WINDOW_BASE <= sid <= 0xFE:
+                claims[3][sid].append({"source": "Dungeons/Data/kits/kits.asm", "flag": ""})
+    for w in range(WORLD_COUNT):
+        used = len(claims[w])
+        if used > WINDOW_COUNT:
+            problems.append(f"world {w} ({WORLD_NAMES[w]}): {used} sheets exceed {WINDOW_COUNT}-slot $DF-$FE capacity")
+        for sid, items in sorted(claims[w].items()):
+            # Check uniqueness: duplicate unflagged or duplicate identical flag fails;
+            # at most one default + one flagged variant is allowed in source specs.
+            seen_flags: dict[str, str] = {}
+            for item in items:
+                fl = item["flag"]
+                if fl in seen_flags:
+                    problems.append(
+                        f"world {w} ({WORLD_NAMES[w]}) sheet 0x{sid:02X}: conflicting claims "
+                        f"({seen_flags[fl]} vs {item['source']})"
+                    )
+                seen_flags[fl] = item["source"]
+    return claims, problems
+
+
 def _read_extended_sheet_ptrs(rom_bytes: bytes) -> dict[int, int]:
-    """Read Bank $23 expanded sheet table ($23:FD00..$23:FFFF) for IDs $DF..$FE."""
+    """Read OOSG v1 per-world tables and Bank $23 table for IDs $DF..$FE."""
     ptrs: dict[int, int] = {}
     base_bk = 0x11FD00
     base_hi = 0x11FE00
     base_lo = 0x11FF00
-    if len(rom_bytes) < 0x120000:
-        return ptrs
-    for sid in range(0xDF, 0xFF):
-        snes = (rom_bytes[base_bk + sid] << 16) | (rom_bytes[base_hi + sid] << 8) | rom_bytes[base_lo + sid]
-        if (snes & 0xFFFF) >= 0x8000 and snes != 0xFFFFFF:
-            pc = ((snes >> 16) & 0x7F) * 0x8000 + (snes & 0x7FFF)
-            ptrs[sid] = pc
+    if len(rom_bytes) >= 0x120000:
+        for sid in range(0xDF, 0xFF):
+            snes = (rom_bytes[base_bk + sid] << 16) | (rom_bytes[base_hi + sid] << 8) | rom_bytes[base_lo + sid]
+            if (snes & 0xFFFF) >= 0x8000 and snes != 0xFFFFFF:
+                ptrs[sid] = ((snes >> 16) & 0x7F) * 0x8000 + (snes & 0x7FFF)
+    for w_ptrs in read_oosg_window_ptrs(rom_bytes).values():
+        for sid, pc in w_ptrs.items():
+            ptrs.setdefault(sid, pc)
     return ptrs
 
 
@@ -590,7 +722,11 @@ def load_claims(extra: Path | None) -> list[dict]:
 
 
 def check_banks(claims: list[dict], ref: str | None) -> list[str]:
-    return overlap_conflicts(claims) + source_conflicts(claims, scan_orgs(ref))
+    problems = overlap_conflicts(claims) + source_conflicts(claims, scan_orgs(ref))
+    if ref is None:
+        _, win_problems = scan_window_claims(REPO_ROOT)
+        problems.extend(win_problems)
+    return problems
 
 
 # --- Markdown ----------------------------------------------------------------

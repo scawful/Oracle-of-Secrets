@@ -5,14 +5,13 @@
 ; Warden A=gait,B=attack choice,C=facing R/L/D/U,D=valve-used latch.
 ; Protector A=valve latch,TimerB=gesture; Action=Healing only.
 D4Zora_CodeStart:
-incsrc "Core/Generated/d4_zora_sprite_sheets/frame_tables.asm"
+incsrc "Core/Generated/source_sprite_sheets/frame_tables.asm"
 
 ; Reuse the native room-entry cache boundary after stairs and doors. A spiral
 ; stair from the tall basin can retain a scroll offset outside room46's small
 ; vertical view. Clamp before the stair fade-in; retain the entry-cache clamp
 ; so subsequent door scrolls still cross the correct quadrant boundary.
-; This file is included only with ENABLE_D4_ZORA_REDESIGN; flag0 leaves the
-; original eight bytes untouched. Other rooms replay the original cache code.
+; Other rooms replay the original cache code.
 pushpc
 org $028D81 ; @hook module=Dungeons name=D4Zora_CacheRoomCamera kind=jsl target=D4Zora_CacheRoomCamera expected_m=8 expected_x=8 expected_exit_m=16 expected_exit_x=8 protected_size=8
   assert read4($028D81) == $E2A520C2, "D4 camera cache preimage changed"

@@ -9,24 +9,16 @@ import check_zscream_overlap as C
 
 
 class NativeDirectoryEmissionTest(unittest.TestCase):
-    def test_sky_sheet_rows_are_owned_only_by_the_d4_generator(self):
-        source = 'Core/Generated/d4_zora_sprite_sheets/sheet_overrides.asm'
+    def test_sky_sheet_rows_are_owned_only_by_the_source_sheet_generator(self):
+        source = 'Core/Generated/source_sprite_sheets/sheet_overrides.asm'
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'candidate.sym'
             for table in (0x23FD00, 0x23FE00, 0x23FF00):
                 for row, emitting_source, accepted in (
                         (0x82, source, True),
-                        (0xE8, source, True), (0xE9, source, True),
-                        (0xEA, source, True),
-                        *((row, source, True) for row in range(0xEB, 0xF3)),
-                        *((row, source, True) for row in range(0xF5, 0xFD)),
-                        *((row, source, False) for row in (0xF3, 0xF4, 0xFD, 0xFE, 0xFF)),
+                        (0xD7, source, True),
                         (0x82, 'Dungeons/unrelated.asm', False),
-                        (0xE8, 'Dungeons/unrelated.asm', False),
-                        *((row, 'Dungeons/unrelated.asm', False)
-                          for row in range(0xEB, 0xF3)),
-                        *((row, 'Dungeons/unrelated.asm', False)
-                          for row in range(0xF5, 0xFD))):
+                        (0xE8, 'Dungeons/unrelated.asm', False)):
                     with self.subTest(table=table, row=row, source=emitting_source):
                         address = table + row
                         location = f'{address >> 16:02X}:{address & 65535:04X}'
@@ -36,6 +28,22 @@ class NativeDirectoryEmissionTest(unittest.TestCase):
                         overlaps = C.check_overlaps(path,
                             [dict(start=0x11FC00, end=0x11FFFF,
                                   name='Legacy object expansion')])
+                        self.assertEqual(not overlaps, accepted)
+
+            for table in (0x5DFC00, 0x5DFC80, 0x5DFD00):
+                for idx, emitting_source, accepted in (
+                        (2 * 32 + (0xE8 - 0xDF), source, True),
+                        (3 * 32 + (0xF3 - 0xDF), 'Dungeons/Data/kits/kits.asm', True),
+                        (3 * 32 + (0xE8 - 0xDF), 'Dungeons/unrelated.asm', False)):
+                    with self.subTest(table=table, idx=idx, source=emitting_source):
+                        address = table + idx
+                        location = f'{address >> 16:02X}:{address & 65535:04X}'
+                        path.write_text('[labels]\n' + location + ' WindowByte\n'
+                            + '[source files]\n00000000 00000000 ' + emitting_source + '\n'
+                            + '[addr-to-line mapping]\n' + location + ' 00000000:00000001\n')
+                        overlaps = C.check_overlaps(path,
+                            [dict(start=0x2EFC00, end=0x2EFD7F,
+                                  name='OOSG window region')])
                         self.assertEqual(not overlaps, accepted)
 
     def test_only_generated_directory_emissions_within_its_extent_are_owned(self):

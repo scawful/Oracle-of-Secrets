@@ -73,7 +73,6 @@ Sprite_ZoraPrincess_Long:
 
 Sprite_ZoraPrincess_Prep:
 {
-if !ENABLE_D4_ZORA_REDESIGN == 1
   JSL D4Refuge_IsActor : BCC .not_refuge_actor_d4
   JML D4Refuge_Prep
   .not_refuge_actor_d4
@@ -87,7 +86,6 @@ if !ENABLE_D4_ZORA_REDESIGN == 1
   STZ.w SprState, X
   RTL
   .not_refuge_d4
-endif
   PHB : PHK : PLB
   LDA.l $7EF302 : BEQ .doesnt_have_mask
     STZ.w SprState, X ; Kill the sprite

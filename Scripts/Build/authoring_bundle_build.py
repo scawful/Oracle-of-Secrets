@@ -68,8 +68,8 @@ def prepare_source_graphics(project: Path, base_rom: Path, *,
     try:
         import sheet_overrides as sheets
         from asm_source import _load_global_defines
-        if spec_name not in (sheets.SPEC.as_posix(), sheets.D4_SPEC.as_posix()):
-            raise ValueError("Source graphics requires a canonical ordinary or D4 spec")
+        if spec_name != sheets.SPEC.as_posix():
+            raise ValueError("Source graphics requires the canonical source_sprite_sheets.json spec")
         spec_path = code / spec_name
         if spec_path.resolve(strict=True) != spec_path:
             raise ValueError("Source graphics spec must not redirect through a symlink")
@@ -82,10 +82,6 @@ def prepare_source_graphics(project: Path, base_rom: Path, *,
             raise ValueError("Source sheet feature flag is missing or invalid")
         if not enabled:
             return 0
-        if defines.get("ENABLE_D4_ZORA_REDESIGN"):
-            ordinary = code / sheets.SPEC
-            if ordinary.resolve(strict=True) != ordinary:
-                raise ValueError("Source graphics ordinary spec must not redirect through a symlink")
         selected, output = sheets.selected_sources(code)
         if selected.as_posix() != spec_name:
             raise ValueError("Source graphics spec differs from the current build flags")
@@ -93,8 +89,8 @@ def prepare_source_graphics(project: Path, base_rom: Path, *,
         if out.resolve() != out:
             raise ValueError("Source graphics output must stay in the actual compiler root")
         spec, items = sheets.build(spec_path, rom, code, rom_role="editable_base")
-        frame_source = code / "Data/graphics/d4_zora/frames.asm"
-        frames = frame_source.read_bytes() if selected == sheets.D4_SPEC else None
+        frame_source = code / sheets.FRAME_SOURCE
+        frames = frame_source.read_bytes() if frame_source.is_file() else None
         files = sheets.generated_files(items, frames)
         # Validate every destination before reading stale bytes or publishing any
         # stream. A canonical output root alone does not protect nested parents.

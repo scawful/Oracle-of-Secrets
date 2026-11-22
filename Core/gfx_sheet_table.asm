@@ -26,25 +26,32 @@
 
 !GfxSheet_Rows = $100
 !GfxSheet_SprOffset = $73
+!OOSG_META_ADDR    = $0FFED0
+!OOSG_VERSION      = $0001
+!OOSG_WINDOW_BASE  = $DF
+!OOSG_WINDOW_COUNT = $20
+!OOSG_WORLD_COUNT  = $04
+!OOSG_PLANE_STRIDE = $0080
+
+GfxSheet_WindowBank = $5DFC00
+GfxSheet_WindowHigh = $5DFC80
+GfxSheet_WindowLow  = $5DFD00
 
 pushpc
 
 org $23FC00
 GfxSheet_Helpers:
 
-macro GfxSheetCopy(lo, hi, bk, off)
-  LDA.l GfxSheet_Low+<off>,X  : STA.b <lo>
-  LDA.l GfxSheet_High+<off>,X : STA.b <hi>
-  LDA.l GfxSheet_Bank+<off>,X : STA.b <bk>
-endmacro
-
 ; Y = sprite-relative sheet ID -> $00-$02 (low, high, bank).
+; Preserves X, Y, P, D and returns A = bank byte.
 GfxSheet_GetPtr_Spr:
 {
-  PHP : SEP #$30 : PHX : REP #$10
-  TYX
-  %GfxSheetCopy($00, $01, $02, !GfxSheet_SprOffset)
-  SEP #$10 : PLX : PLP
+  PHP : REP #$10 : PHX : PHD
+  PEA.w $0000 : PLD
+  SEP #$20
+  TYA : CLC : ADC.b #!GfxSheet_SprOffset
+  JSR GfxSheet_ResolveDP
+  PLD : REP #$10 : PLX : PLP
   RTL
 }
 
@@ -57,52 +64,30 @@ GfxSheet_GetPtr_SprCA:
   if !DISABLE_SPRITES == 0
     JSL Oracle_EonOwl_ArrivalSheet
   endif
-  PHP : SEP #$30 : PHX : REP #$10
-  TYX
-  %GfxSheetCopy($C8, $C9, $CA, !GfxSheet_SprOffset)
-  SEP #$10 : PLX : PLP
+  PHP : REP #$10 : PHX : PHD
+  PEA.w $00C8 : PLD
+  SEP #$20
+  TYA : CMP.b #$FF : BEQ .empty
+  CLC : ADC.b #!GfxSheet_SprOffset
+  JSR GfxSheet_ResolveDP
+  BRA .done
+.empty
+  JSR GfxSheet_SetEmptyDP
+.done
+  PLD : REP #$10 : PLX : PLP
   RTL
 }
 
 ; Y = background sheet ID -> $C8-$CA (Decompress_background_arbitrary).
-!GfxSheet_DragonShipFA   #= (read1($23FD00+$FA)<<16)|(read1($23FE00+$FA)<<8)|read1($23FF00+$FA)
-!GfxSheet_DragonShipFB   #= (read1($23FD00+$FB)<<16)|(read1($23FE00+$FB)<<8)|read1($23FF00+$FB)
-!GfxSheet_DragonShipFAPc #= !GfxSheet_DragonShipFA&$7FFFFF
-!GfxSheet_DragonShipFBPc #= !GfxSheet_DragonShipFB&$7FFFFF
-!GfxSheet_PreserveDragonShip = 0
-if !GfxSheet_DragonShipFA&$FFFF >= $8000 && !GfxSheet_DragonShipFB&$FFFF >= $8000
-  if !GfxSheet_DragonShipFA != $FFFFFF && !GfxSheet_DragonShipFB != $FFFFFF
-    if !GfxSheet_DragonShipFAPc < $23FC00 || !GfxSheet_DragonShipFAPc >= $240000
-      if !GfxSheet_DragonShipFBPc < $23FC00 || !GfxSheet_DragonShipFBPc >= $240000
-        !GfxSheet_PreserveDragonShip = 1
-      endif
-    endif
-  endif
-endif
-
 GfxSheet_GetPtr_BgCA:
 {
-  PHP : SEP #$30 : PHX : REP #$10
-  TYX
-  %GfxSheetCopy($C8, $C9, $CA, 0)
-  if !GfxSheet_PreserveDragonShip == 1
-    ; Preserve Dragon Ship BG sheets ($FA/$FB) on SW $B5/$BD when sprite overrides occupy rows $FA/$FB.
-    LDA.l $7E001B : BNE .dragon_ship_done
-    LDA.l $7E008A : CMP.b #$B5 : BEQ .dragon_ship_chk
-                    CMP.b #$BD : BNE .dragon_ship_done
-    .dragon_ship_chk
-    CPX.w #$00FA : BEQ .dragon_ship_fa
-    CPX.w #$00FB : BNE .dragon_ship_done
-      LDA.b #(!GfxSheet_DragonShipFB)&$FF      : STA.b $C8
-      LDA.b #((!GfxSheet_DragonShipFB)>>8)&$FF : STA.b $C9
-      LDA.b #((!GfxSheet_DragonShipFB)>>16)&$FF : STA.b $CA
-      BRA .dragon_ship_done
-    .dragon_ship_fa
-      LDA.b #(!GfxSheet_DragonShipFA)&$FF      : STA.b $C8
-      LDA.b #((!GfxSheet_DragonShipFA)>>8)&$FF : STA.b $C9
-      LDA.b #((!GfxSheet_DragonShipFA)>>16)&$FF : STA.b $CA
-    .dragon_ship_done
-  endif
+  PHP : REP #$10 : PHX : PHD
+  PEA.w $00C8 : PLD
+  SEP #$20
+  LDA.b #$00 : XBA : TYA : PHA
+  JSR GfxSheet_ResolveDP
+  LDA.b #$00 : XBA : PLA : TAX
+  PLD
   LDA.l $7E001B : BEQ .skip_abyss_remap
     JSL Oracle_AbyssGbc_RemapBg
   .skip_abyss_remap
@@ -115,7 +100,7 @@ GfxSheet_GetPtr_BgCA:
       JSL WallSel_RemapBg
     endif
   endif
-  SEP #$10 : PLX : PLP
+  REP #$10 : PLX : PLP
   RTL
 }
 
@@ -128,6 +113,64 @@ GfxSheet_GetPtr_Default:
   LDA.l GfxSheet_Bank+!GfxSheet_SprOffset : STA.b $02
   PLP
   RTL
+}
+
+; Input: M=8, X=16, D=$0000 or $00C8, A = global sheet ID ($00..$FF).
+; Output: DP+$00=low, DP+$01=high, DP+$02=bank, A=bank.
+GfxSheet_ResolveDP:
+{
+  CMP.b #$FF : BEQ .global
+  CMP.b #!OOSG_WINDOW_BASE : BCC .global
+  JSR GfxSheet_WindowIdx
+  BCS .global_x
+  LDA.l GfxSheet_WindowBank,X : BEQ GfxSheet_SetEmptyDP
+  STA.b $02
+  LDA.l GfxSheet_WindowHigh,X : STA.b $01
+  LDA.l GfxSheet_WindowLow,X  : STA.b $00
+  LDA.b $02
+  RTS
+.global
+  XBA : LDA.b #$00 : XBA : TAX
+.global_x
+  LDA.l GfxSheet_Low,X  : STA.b $00
+  LDA.l GfxSheet_High,X : STA.b $01
+  LDA.l GfxSheet_Bank,X : STA.b $02
+  RTS
+}
+
+GfxSheet_SetEmptyDP:
+{
+  LDA.b #GfxSheet_EmptyStream     : STA.b $00
+  LDA.b #GfxSheet_EmptyStream>>8  : STA.b $01
+  LDA.b #GfxSheet_EmptyStream>>16 : STA.b $02
+  RTS
+}
+
+; Input: M=8, X=16, A = global sheet ID ($DF..$FE).
+; World rules: $1B != 0 -> 3 (Dungeon); else $8A: $00..$3F->0, $40..$7F->1, $80..$BF->2, $C0+->fallback.
+; Output: Carry=0 -> X = (world<<5)|(sheet-$DF); Carry=1 -> fail-safe fallback X = global_sheet.
+GfxSheet_WindowIdx:
+{
+  PHA
+  SEC : SBC.b #!OOSG_WINDOW_BASE
+  PHA
+  LDA.l $7E001B : BNE .dungeon
+  LDA.l $7E008A : CMP.b #$C0 : BCS .fallback
+  LSR : AND.b #$60
+  BRA .combine
+.dungeon
+  LDA.b #$60
+.combine
+  ORA $01,S
+  XBA : LDA.b #$00 : XBA : TAX
+  PLA : PLA
+  CLC
+  RTS
+.fallback
+  PLA : PLA
+  XBA : LDA.b #$00 : XBA : TAX
+  SEC
+  RTS
 }
 
 ; Empty LC-LZ2 stream (same bytes as the vanilla filler sheets).
@@ -210,6 +253,78 @@ GfxSheet_Low:
     !i #= !i+1
   endwhile
 assert pc() == $240000, "Gfx sheet pointer arrays must end at the bank boundary"
+
+; Initialize OOSG v1 metadata ($0F:FED0..$0F:FEEF) and 4-world $DF..$FE window
+; pointer tables ($5D:FC00..$5D:FD7F) only if not already staged on the base ROM,
+; so Yaze-authored free-slot edits persist across builds.
+if read4(!OOSG_META_ADDR) != $47534F4F
+  !oosg_chk = 0
+  while !oosg_chk < 32
+    assert read1(!OOSG_META_ADDR+!oosg_chk) == $FF || read1(!OOSG_META_ADDR+!oosg_chk) == $00, "Unexpected data in $0F:FED0..$0F:FEEF before OOSG init"
+    !oosg_chk #= !oosg_chk+1
+  endwhile
+  org $0FFED0 ; @hook module=Core name=GfxSheet_OosgHeader kind=data expected_m=none expected_x=none protected_size=32
+    assert pc() == !OOSG_META_ADDR
+    db $4F, $4F, $53, $47           ; +0x00: ASCII "OOSG" magic (immune to Asar text tables)
+    dw !OOSG_VERSION                ; +0x04: version 1
+    db !OOSG_WINDOW_BASE            ; +0x06: $DF
+    db !OOSG_WINDOW_COUNT           ; +0x07: 32 ($DF..$FE)
+    db !OOSG_WORLD_COUNT            ; +0x08: 4 (0=LW, 1=DW, 2=Special, 3=Dungeon)
+    db $00                          ; +0x09: flags
+    dw !OOSG_PLANE_STRIDE           ; +0x0A: 128 ($0080)
+    dl GfxSheet_WindowBank : db $00 ; +0x0C: $005DFC00
+    dl GfxSheet_Bank       : db $00 ; +0x10: $0023FD00
+    dl GfxSheet_High       : db $00 ; +0x14: $0023FE00
+    dl GfxSheet_Low        : db $00 ; +0x18: $0023FF00
+    dd $00000000                    ; +0x1C: reserved
+    assert pc() == $0FFEF0
+
+  macro GfxSheetWindowEmit(shift)
+    !oosg_w = 0
+    while !oosg_w < !OOSG_WORLD_COUNT
+      !oosg_s = 0
+      while !oosg_s < !OOSG_WINDOW_COUNT
+        !oosg_g = !OOSG_WINDOW_BASE+!oosg_s
+        !oosg_keep = 0
+        if !oosg_w == 2 && !GfxSheet_BaseTable == 1
+          if !oosg_g != $E3 && !oosg_g != $F6 && !oosg_g != $F7 && !oosg_g != $F8
+            !oosg_ptr #= (read1($23FD00+!oosg_g)<<16)|(read1($23FE00+!oosg_g)<<8)|read1($23FF00+!oosg_g)
+            !oosg_pc #= (!oosg_ptr)&$7FFFFF
+            if ((!oosg_ptr)&$FFFF) >= $8000 && !oosg_ptr != $FFFFFF
+              if !oosg_pc < $23FC00 || !oosg_pc >= $240000
+                !oosg_keep = 1
+              endif
+            endif
+          endif
+        endif
+        if !oosg_keep == 1
+          db ((!oosg_ptr)>><shift>)&$FF
+        else
+          db $00
+        endif
+        !oosg_s #= !oosg_s+1
+      endwhile
+      !oosg_w #= !oosg_w+1
+    endwhile
+  endmacro
+
+  org $5DFC00
+    assert pc() == GfxSheet_WindowBank
+    %GfxSheetWindowEmit(16)
+    assert pc() == GfxSheet_WindowHigh
+    %GfxSheetWindowEmit(8)
+    assert pc() == GfxSheet_WindowLow
+    %GfxSheetWindowEmit(0)
+    assert pc() == $5DFD80
+else
+  assert read2(!OOSG_META_ADDR+4) == !OOSG_VERSION, "Unsupported OOSG header version on base ROM"
+  assert read1(!OOSG_META_ADDR+6) == !OOSG_WINDOW_BASE, "Unexpected OOSG window_base on base ROM"
+  assert read1(!OOSG_META_ADDR+7) == !OOSG_WINDOW_COUNT, "Unexpected OOSG window_count on base ROM"
+  assert read1(!OOSG_META_ADDR+8) == !OOSG_WORLD_COUNT, "Unexpected OOSG world_count on base ROM"
+  assert read2(!OOSG_META_ADDR+10) == !OOSG_PLANE_STRIDE, "Unexpected OOSG plane_stride on base ROM"
+  assert read3(!OOSG_META_ADDR+12) == GfxSheet_WindowBank, "Staged OOSG header window table pointer mismatch (expected $5DFC00)"
+endif
+
 ; Row patchers check this define: asar resolves labels in every pass, but
 ; defines are sequential, so it proves they follow the full-table write.
 !GfxSheet_TableDone = 1
