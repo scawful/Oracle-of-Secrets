@@ -108,11 +108,29 @@ endif
       JMP .SpriteIsNotActive
   .outdoors
   JSR Sprite_Farore_Draw
+  JSR Farore_DrawOutdoorShadow
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
     JSR Sprite_Farore_Main
   .SpriteIsNotActive
   PLB
   RTL
+}
+
+Farore_DrawOutdoorShadow:
+{
+  PHP
+  REP #$20
+  LDA.b $00 : CLC : ADC.w #$0004
+  CMP.w #$0100 : BCC .visible_x
+  CMP.w #$FFF9 : BCC .done
+.visible_x
+  STA.b $00
+  SEP #$20
+  LDA.b #$12
+  JSL $06DC5C ; native SpriteDraw_Shadow_custom_long (small shadow $38 at X+4, Y+19)
+.done
+  PLP
+  RTS
 }
 
 Sprite_Farore_Prep:
