@@ -7172,7 +7172,7 @@
     },
     {
       "id": "goron_villager_cast",
-      "label": "Goron Villager Cast (Bank $64 Slot 1 SP-6: Elder, MM Kalyxo, Darmani III Staged, Elder's Son)",
+      "label": "Goron Villager Cast (Bank $64 Slot 1 SP-6: Elder, MM Kalyxo, Veteran/Darmani, Young Goron, Curled Boulder + Dust)",
       "compiled_4bpp": "Data/graphics/npcs/goron_villager_cast.4bpp",
       "compiled_extra": [],
       "editable_png": "Data/graphics/npcs/goron_villager_cast_editable.png",
@@ -7212,7 +7212,7 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "primary",
-            "label": "Slot 1 CHR $40-$7F: Sub 3 Elder / Sub 4 MM Kalyxo / Sub 5 Darmani (staged) / Sub 6 Elder Son (44/64 tiles)"
+            "label": "Slot 1 CHR $40-$7F: Sub 3 Elder / Sub 4 MM Kalyxo / Sub 5 Veteran / Sub 6 Young Goron / Sub 7 Curled Boulder + Dust Puff (57/64 tiles)"
           }
         ]
       },

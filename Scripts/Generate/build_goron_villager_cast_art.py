@@ -125,12 +125,83 @@ def _rgb_to_bgr555(rgb: tuple[int, int, int]) -> int:
     return ((b >> 3) << 10) | ((g >> 3) << 5) | (r >> 3)
 
 
+# Curled Boulder Goron (24x24, Cols 11..13 Rows 0..2, CHR $4B-$6D) derived from
+# Capcom Minish Cap mc_npc.gif Goron rocky-shell back [1.4] scute facets + white crest.
+BOULDER_GORON_24X24: tuple[str, ...] = (
+    "........................",
+    "...........BB...........",
+    "..........BHHB..........",
+    "........BYHWWYHB........",
+    ".......BYYHHHHYYB.......",
+    "......BYYYYYYYYYYB......",
+    ".....BOYYYYYYYYYYOB.....",
+    ".....BYYYYYYYYYYYYB.....",
+    "....BOYYYYYYYYYYYYOB....",
+    "....BOYYYYYYYYYYYYOB....",
+    "....BOYYYYYHHYYYYYOB....",
+    "...BYYYYOYHHHHYOYYYYB...",
+    "...BYYYOOOYHHYOOOYYYB...",
+    "..BOYHYBBOOOOOOBBYHYOB..",
+    "..BYYHBBOOOOOOOOBBHYYB..",
+    "..BOOBBBOOOOOOOOBBBOOB..",
+    "..KBOOOBOYYHHYYOBOOOBK..",
+    "..KBOOBBBHHHHHHBBBOOBK..",
+    "...KBOOBBBHHHHBBBOOBK...",
+    "...KBOOBBBOOOOBBBOOBK...",
+    "....KKBBBOOOOOOBBBKK....",
+    "......KKKBBBBBBKKK......",
+    "........KKKKKKKK........",
+    "........................",
+)
+
+# Twin rock-dust puffs (16x16, Cols 14..15 Rows 0..1, CHR $4E) derived from
+# Capcom Minish Cap mc_npc.gif [0.8] punch dust cluster.
+BOULDER_DUST_16X16: tuple[str, ...] = (
+    ".......KBBK.....",
+    "......KYHHYB....",
+    ".....KYHWWYYK...",
+    ".....KYYOYYYK...",
+    ".....KBOOOYBK...",
+    "......KBBBBK....",
+    ".......KKKK.....",
+    "................",
+    "..KKKK..........",
+    ".KYHHYK...KKK...",
+    ".KHWYYK..KYHYK..",
+    ".KYYOBK..KYOBK..",
+    "..KBBK....KKK...",
+    "...KK...........",
+    "................",
+    "................",
+)
+
+def _stamp_boulder_and_dust(grid: list[list[int]]) -> None:
+    """Stamp Sub 7 Curled Boulder (Cols 11..13 Rows 0..2) and Dust Puff (Cols 14..15 Rows 0..1)."""
+    assert len(BOULDER_GORON_24X24) == 24
+    assert len(BOULDER_DUST_16X16) == 16
+    for y, row in enumerate(BOULDER_GORON_24X24):
+        assert len(row) == 24
+        for x, ch in enumerate(row):
+            v = LEGEND[ch]
+            if v:
+                assert grid[y][88 + x] == 0, f"Boulder tile overlap at ({88 + x}, {y})"
+                grid[y][88 + x] = v
+    for y, row in enumerate(BOULDER_DUST_16X16):
+        assert len(row) == 16
+        for x, ch in enumerate(row):
+            v = LEGEND[ch]
+            if v:
+                assert grid[y][112 + x] == 0, f"Dust tile overlap at ({112 + x}, {y})"
+                grid[y][112 + x] = v
+
+
 def builtin_sheet_grid() -> list[list[int]]:
     assert len(BUILTIN_SHEET_ASCII) == SHEET_H
     grid: list[list[int]] = []
     for row in BUILTIN_SHEET_ASCII:
         assert len(row) == SHEET_W
         grid.append([LEGEND[ch] for ch in row])
+    _stamp_boulder_and_dust(grid)
     return grid
 
 
@@ -175,6 +246,7 @@ def slice_from_reference(ref_path: Path) -> list[list[int]]:
                 grid[24 + (sy - (dy0 + 32))][112 + (rel_x - 8)] = v
 
     stamp_box(MM2_CROPS["elders_son"], 72, 0)
+    _stamp_boulder_and_dust(grid)
     return grid
 
 
@@ -249,8 +321,20 @@ def render_preview(grid: list[list[int]], out_path: Path) -> None:
     chars = [
         ("Sub 3: Elder (24x31)", pieces_24x32(0, 2)),
         ("Sub 4: MM Kalyxo (24x32)", pieces_24x32(3, 2)),
-        ("Sub 5: Darmani (Staged)", pieces_24x32(6, 0) + [(0x3E, 8, 32, False), (0x3F, 16, 32, False)]),
-        ("Sub 6: Elder Son (16x22)", [(0x09, 4, 12, True), (0x29, 4, 28, False), (0x2A, 12, 28, False)]),
+        ("Sub 5: Veteran (22x34)", pieces_24x32(6, 0) + [(0x3E, 8, 32, False), (0x3F, 16, 32, False)]),
+        ("Sub 6: Young Goron (16x22)", [(0x09, 4, 12, True), (0x29, 4, 28, False), (0x2A, 12, 28, False)]),
+        (
+            "Sub 7: Boulder+Dust (24x24)",
+            [
+                (0x0B, 0, 10, True),
+                (0x0D, 16, 10, False),
+                (0x1D, 16, 18, False),
+                (0x2B, 0, 26, False),
+                (0x2C, 8, 26, False),
+                (0x2D, 16, 26, False),
+                (0x0E, 8, 0, True),
+            ],
+        ),
     ]
 
     board = Image.new("RGB", (len(chars) * 184 + 24, 240), (24, 28, 38))
