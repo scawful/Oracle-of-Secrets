@@ -10020,6 +10020,266 @@
         "dma_budget": "320 B linear 4BPP (256 B $42A0/$43A0 + 64 B $4630/$4730 VBlank)",
         "strict_gutters": true
       }
+    },
+    {
+      "id": "shrine_power_redrock",
+      "category": "dungeon_kits",
+      "label": "Shrine of Power candidate: MC Deepwood Lava red rock walls (not assigned to rooms)",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/shrine_power_redrock/shrine_power_redrock_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/shrine_power_redrock/shrine_power_redrock_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/shrine_power_redrock/shrine_power_redrock_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/shrine_power_redrock/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/shrine_power_redrock/doors_row2.pal",
+        "lava": "Data/graphics/editable/mc_kits/shrine_power_redrock/lava_row7.pal"
+      },
+      "generator_script": "Scripts/Generate/build_shrine_power_redrock_kit.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import shrine_power_redrock --from-png",
+      "palette_spec": {
+        "primary": "shrine_power_redrock_row5",
+        "bgr555_words": [
+          0,
+          3139,
+          3178,
+          3249,
+          4376,
+          6557,
+          9791,
+          17151,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            4163,
+            4231,
+            5356,
+            7538,
+            9751,
+            14012,
+            22431,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "lava": [
+            0,
+            1101,
+            2162,
+            3257,
+            3421,
+            4671,
+            8991,
+            20415,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "shrine_power_redrock Row 5 HI walls + Row 2 HI doors + Row 7 lava (3BPP 0..7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 160,
+        "compiled_bytes": 10240,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "doors",
+            "label": "Slot 0 ($02 remap): door jambs, key plates, shutters"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 1 ($03 remap): walls and corners"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Slot 2 ($12 remap): wall cells, bomb cracks, door arches"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Slot 3 ($0B remap): wall and diagonal cells"
+          },
+          {
+            "offset": 8192,
+            "hex": "0x2000",
+            "palette": "doors",
+            "label": "Slot 5 ($29 remap): door surrounds"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 10240,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "5x 3BPP candidate sheets, no ROM slot assigned",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "shrine_power_earth_boulders",
+      "category": "dungeon_kits",
+      "label": "Shrine of Power candidate: MC earth boulder walls (not assigned to rooms)",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/shrine_power_earth_boulders/shrine_power_earth_boulders_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/shrine_power_earth_boulders/shrine_power_earth_boulders_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/shrine_power_earth_boulders/shrine_power_earth_boulders_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/shrine_power_earth_boulders/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/shrine_power_earth_boulders/doors_row2.pal",
+        "lava": "Data/graphics/editable/mc_kits/shrine_power_earth_boulders/lava_row7.pal"
+      },
+      "generator_script": "Scripts/Generate/build_shrine_power_redrock_kit.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import shrine_power_earth_boulders --from-png",
+      "palette_spec": {
+        "primary": "shrine_power_earth_boulders_row5",
+        "bgr555_words": [
+          0,
+          3139,
+          3178,
+          3249,
+          4376,
+          6557,
+          9791,
+          17151,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            4163,
+            4231,
+            5356,
+            7538,
+            9751,
+            14012,
+            22431,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "lava": [
+            0,
+            2121,
+            2159,
+            3254,
+            3356,
+            4575,
+            6815,
+            11103,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "shrine_power_earth_boulders Row 5 HI walls + Row 2 HI doors + Row 7 lava (3BPP 0..7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 160,
+        "compiled_bytes": 10240,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "doors",
+            "label": "Slot 0 ($02 remap): door jambs, key plates, shutters"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 1 ($03 remap): walls and corners"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Slot 2 ($12 remap): wall cells, bomb cracks, door arches"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Slot 3 ($0B remap): wall and diagonal cells"
+          },
+          {
+            "offset": 8192,
+            "hex": "0x2000",
+            "palette": "doors",
+            "label": "Slot 5 ($29 remap): door surrounds"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 10240,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "5x 3BPP candidate sheets, no ROM slot assigned",
+        "strict_gutters": true
+      }
     }
   ]
 }
