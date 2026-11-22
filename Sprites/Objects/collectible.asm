@@ -3,7 +3,7 @@
 ; (Pineapple, Seashell, Sword/Shield, Rock Meat)
 
 !SPRID              = $52
-!NbrTiles           = 03  ; Number of tiles used in a frame
+!NbrTiles           = 04  ; Number of tiles used in a frame
 !Harmless           = 01  ; 00 = Sprite is Harmful,  01 = Sprite is Harmless
 !HVelocity          = 00  ; Is your sprite going super fast? put 01 if it is
 !Health             = 00  ; Number of Health the sprite have
@@ -305,7 +305,7 @@ SwordWarp_Cache:
   dw $0ACF, $0537               ; $0618 / $061C camera triggers
   dw $0A00, $0B1E, $0400, $0500 ; $0600-$0606 camera bounds
   dw $0920, $0C00, $0300, $0600 ; $0610-$0616
-  dw $2000, $0A3F               ; $0AA0-$0AA3 graphics bytes
+  dw $2000, $043F               ; $0AA0-$0AA3 graphics bytes
   dw $0000                      ; $7EC168 (unused)
   dw $0000, $0000, $0000, $0000 ; $0624-$062A scroll offsets
 
@@ -447,17 +447,17 @@ Sprite_SwordShield_Draw:
   .start_index
   db $00
   .nbr_of_tiles
-  db 2
+  db 3
   .x_offsets
-  dw 0, 8, 8
+  dw 0, 0, 8, 8
   .y_offsets
-  dw 0, 0, 8
+  dw 0, 8, 0, 8
   .chr
-  db $C0, $EC, $FC
+  db $EF, $FF, $EC, $FC
   .properties
-  db $B5, $35, $35
+  db $35, $35, $35, $35
   .sizes
-  db $02, $00, $00
+  db $00, $00, $00, $00
 }
 
 Sprite_RockSirloin_Draw:

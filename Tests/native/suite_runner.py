@@ -38,7 +38,7 @@ SEVERITIES = ("info", "warning", "error", "critical")
 JUMP_KINDS = ("overworld", "dungeon", "message")
 FORMS = ("link", "gbc")
 TRANSPORTS = ("whirlpool", "bird", "portal")
-MECHANICS = ("epona", "korl", "deku", "zora", "gust", "chomp")
+MECHANICS = ("epona", "korl", "deku", "zora", "gust", "chomp", "garo", "goron")
 # FileSelect_IsSlotGbcEligible: GameState < !GameState_FaroreRescued.
 FARORE_RESCUED = 0x03
 # GameboyLinkPalette+4, the second color copied to $7EC604 for an Abyss slot.
@@ -632,7 +632,7 @@ def validate_scenario(scenario: dict, checkpoints: dict[str, dict]) -> list[str]
                 errors.append(f"{key} must be an integer")
     elif kind == "vblank_budget":
         if scenario.get("mechanic") not in MECHANICS:
-            errors.append("mechanic must be epona, korl, deku, zora, gust, or chomp")
+            errors.append(f"mechanic must be one of {', '.join(MECHANICS)}")
         if "room" in scenario:
             for key in ("entrance", "room"):
                 try:
@@ -1051,7 +1051,8 @@ def handle_vblank(scenario: dict, runtime, _checkpoints: dict[str, dict]) -> lis
     buttons = scenario.get("buttons")
     if buttons is None:
         buttons = {"epona": "Right", "korl": "Right", "deku": "A",
-                   "zora": "Right", "gust": "Y", "chomp": ""}[scenario["mechanic"]]
+                   "zora": "Right", "gust": "Y", "chomp": "",
+                   "garo": "Right", "goron": "A"}[scenario["mechanic"]]
     sample = runtime.hold(str(buttons), frames)
     overruns = int(sample.get("overruns", 0))
     black = int(sample.get("black", 0))

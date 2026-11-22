@@ -35,6 +35,10 @@
 
 pushpc
 
+assert read1($05E8BC) == $22 && read3($05E8BD) == $1EF4F3, "Unexpected preimage at $05E8BC (RunningBoy barrier)"
+org $05E8BC ; @hook module=Sprites name=RunningBoy_BarrierGuard kind=jsl target=RunningBoy_BarrierGuard expected_m=8 expected_x=8
+  JSL RunningBoy_BarrierGuard
+
 assert read1($05E8D1) == $22 && read3($05E8D2) == $06F129, "Unexpected preimage at $05E8D1 (RunningBoy contact)"
 org $05E8D1 ; @hook module=Sprites name=RunningBoy_CheckCaught kind=jsl target=RunningBoy_CheckCaught expected_m=8 expected_x=8
   JSL RunningBoy_CheckCaught
@@ -54,6 +58,21 @@ org $05E9A5 ; @hook module=Sprites name=RunningBoy_AfterCaught kind=jsl target=R
   NOP #2
 
 pullpc
+
+; ---------------------------------------------------------
+; RunningBoy_BarrierGuard ($05:E8BC)
+; Entry: M=8, X=8, DBR=$05, X=sprite slot.
+; Lets mounted Epona pass instead of snagging on Running Man's
+; barrier box; on foot delegates to Sprite_BehaveAsBarrier ($1E:F4F3).
+; ---------------------------------------------------------
+RunningBoy_BarrierGuard:
+{
+  LDA.l $7E02B2 : CMP.b #!RunningBoy_HorseMaskId : BEQ .allow_epona_pass
+  JML $1EF4F3 ; Sprite_BehaveAsBarrier
+
+.allow_epona_pass
+  RTL
+}
 
 ; ---------------------------------------------------------
 ; RunningBoy_CheckCaught ($05:E8D1)

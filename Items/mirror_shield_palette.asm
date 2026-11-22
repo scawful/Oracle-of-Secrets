@@ -175,6 +175,8 @@ MirrorShield_LoadColor8:
 MirrorShield_RefreshColor8:
 {
   REP #$30
+  ; Skip electrocution zap flash frames ($0E == $04 from RefreshLinkEquipmentPalettes_zap).
+  LDA.b $0E : AND.w #$00FF : CMP.w #$0004 : BEQ .skip
   LDA.b $0D : AND.w #$00FF
   CMP.w #$0003 : BEQ .apply
   ; For L1/L2, only apply when $0D matches the player's actual equipped shield

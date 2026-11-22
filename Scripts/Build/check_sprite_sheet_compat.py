@@ -1,20 +1,24 @@
 #!/usr/bin/env python3
-"""Overworld (192-map, 3-phase) + Dungeon (296-room) Sprite-Sheet, Sprite-Palette,
-and Water-Enemy Terrain Compatibility Auditor (Q329 + Retroid Playtest Guardrails).
+"""Overworld (192-map, 3-phase) + Dungeon (296/320-room) Sprite-Sheet, Sprite-Palette,
+Water-Enemy Terrain, and Runtime VRAM Compatibility Auditor.
 
 Decodes:
   - All 192 overworld maps ($00-$BF, phases 0/1/2) including rev5 OOSOW192 tail maps ($A0-$BF)
-  - All 296 dungeon rooms ($000-$127)
+  - All dungeon rooms ($000-$127, or $000-$13F when OOSR v1 header is present)
   - Loaded 4-sheet SpriteBlockset ($00DB57 -> global sheet = byte + $73) and sprite palette IDs
+  - OOSG v1 per-world ($DF-$FE) 3bpp window metadata ($0FFED0 + Data/graphics/source_sprite_sheets.json)
+  - ASM-derived runtime VRAM / sheet overrides (GirlMaku, KydrogAmbush, EonOwl_ArrivalSheet,
+    Wolfos_ApplyGraphics, ApplyKorokSpriteSheets, NMI Slot 1/2/3 streamers, boss DMAs)
 
 Checks:
   1. sprite_palette_oob        : OW sprite palette >= $14 (past 20-entry $0ED580 table)
-  2. sprite_sheet_invalid_fmt  : SpriteBlockset loads 2bpp ($71-$72, $DA-$DF) or 3bpp BG (>= $E0) sheet
-  3. sprite_sheet_mismatch     : Placed sprite's required OAM slot/sheets missing from loaded spriteset
-                                 (covers vanilla ALTTP enemies/soldiers/dungeon foes + Oracle custom sprites)
-  4. water_enemy_on_dry_land   : Water-only enemy ($55 FireBallZora, $56 WalkingZora, $81 Hover,
-                                 $82 4Bubbles; plus warn for coastal $AE SeaUrchin) placed on non-water
-                                 OverworldTileTypes across all 192 maps (all 3 phases)
+  2. sprite_sheet_invalid_fmt  : SpriteBlockset loads 2bpp ($71-$72, $DA-$DE), 3bpp BG sheet ($DF-$FE),
+                                 or world-restricted $DF-$FE sprite sheet in the wrong world
+  3. sprite_sheet_mismatch     : Placed sprite's required OAM slot/sheets missing from active spriteset
+  4. sprite_unmapped           : Placed non-overlord sprite missing an explicit rule (no silent pass)
+  5. runtime_vram_collision    : Mid-scene VRAM / sheet overwrite colliding with co-present sprites
+  6. water_enemy_on_dry_land   : Water-only enemy placed on non-water OverworldTileTypes
+  7. phase_palette_parity      : Advisory warning for day/night/peacetime palette drift
 
 Usage:
   python3 Scripts/Build/check_sprite_sheet_compat.py --rom <rom.sfc> [--out-json <p>] [--out-md <p>] [--strict]
@@ -24,6 +28,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -36,29 +41,38 @@ import check_tile16_pins as ctp  # noqa: E402
 import scene_intent_common as sic  # noqa: E402
 
 SPRITE_BLOCKSET_PC = 0x005B57  # $00:DB57 (4 bytes per spriteset; global = byte + $73 if nonzero)
-OW_SPR_GFX_PC = 0x007A41       # LW ph0 (+0), LW ph1 (+$40), LW ph2 (+$80), DW (+$80 -> $7AC1..$7B00? Wait: +$80 for parent >= $40!)
+OW_SPR_GFX_PC = 0x007A41       # LW ph0 (+0), LW ph1 (+$40), LW ph2 (+$80), DW (+$80)
 OW_SPR_PAL_PC = 0x007B41
 SW_SPR_GFX_PC = 0x0166E1       # $02:E6E1 ($80-$9F, 32B)
 SW_SPR_PAL_PC = 0x016701       # $02:E701 ($80-$9F, 32B)
 OW_SPR_PTRS_EXPANDED = (0x141438, 0x141578, 0x1416B8)
-ROOMS_SPRITE_PTR_PC = 0x04C298
+ROOMS_SPRITE_PTR_PC = 0x04C298  # Operand of LDA.w RoomData_SpritePointers,Y at $09:C297
+OOSR_META_PC = 0x07FE80        # Expanded rooms metadata ($0F:FE80)
+OOSG_META_PC = 0x07FED0        # OOSG v1 per-world $DF-$FE window metadata ($0F:FED0)
 
 MAX_VALID_OW_SPR_PAL = 0x14    # $0ED580 table has 20 entries ($00-$13)
 MAX_VALID_SPRITE_BLOCKSET = 0x90  # $00DB57 has 144 entries ($00-$8F)
 INVALID_2BPP_SHEETS = {0x71, 0x72, 0xDA, 0xDB, 0xDC, 0xDD, 0xDE}
-# Known custom 3bpp sprite sheets allocated in OOSG v1 per-world $DF-$FE windows
-# (World 0=LW, 1=DW, 2=Special, 3=Dungeon). All other $DF-$FE rows in a given world
-# are 3bpp BG sheets (or unmapped) and invalid in OAM sprite slots.
+# Custom 3bpp sprite sheets allocated in extended range ($DF-$FE)
+# via Data/graphics/source_sprite_sheets.json.
+# World IDs follow OOSG v1: 0=LightWorld, 1=DarkWorld, 2=SpecialWorld, 3=Dungeon.
 CUSTOM_3BPP_SPRITE_SOURCE_PREFIXES = ("d4_zora/", "sprites/", "editable/")
-DEFAULT_CUSTOM_3BPP_SPRITE_SHEETS_BY_WORLD: dict[int, set[int]] = {
-    0: {0xFA},
-    1: {0xFA, 0xFB},
-    2: {0xE7},
-    3: {0xDF, 0xE0, 0xE1, 0xE2, 0xE7, 0xFA, 0xFB},
+DEFAULT_CUSTOM_3BPP_SPRITE_WORLDS: dict[int, set[int]] = {
+    0xDF: {3},
+    0xE0: {3},
+    0xE1: {3},
+    0xE2: {3},
+    0xE7: {2, 3},
+    0xF7: {2, 3},
+    0xF8: {2, 3},
+    0xFA: {0, 1, 3},
+    0xFB: {1, 3},
 }
-DEFAULT_CUSTOM_3BPP_SPRITE_SHEETS = set().union(
-    *DEFAULT_CUSTOM_3BPP_SPRITE_SHEETS_BY_WORLD.values()
-)
+DEFAULT_CUSTOM_3BPP_SPRITE_SHEETS = set(DEFAULT_CUSTOM_3BPP_SPRITE_WORLDS)
+DEFAULT_CUSTOM_3BPP_SPRITE_SHEETS_BY_WORLD: dict[int, set[int]] = {
+    w: {sid for sid, ws in DEFAULT_CUSTOM_3BPP_SPRITE_WORLDS.items() if w in ws}
+    for w in range(4)
+}
 WATER_TILE_TYPES = {0x08, 0x09, 0x0C, 0x0D, 0x0E, 0x0F, 0x4A, 0x80}
 
 # Water-only enemies (error if placed on non-water tile) & coastal enemies (warn)
@@ -72,58 +86,282 @@ COASTAL_WATER_SPRITES: dict[int, str] = {
     0xAE: "SeaUrchin",
 }
 
-# Verified Sprite -> Required (slot_index, allowed_global_sheets, label, scope)
-# scope: "both", "ow", or "dungeon"
-# Each rule checks ONLY the exact OAM VRAM slot (0..3 -> page 1 $00/$40/$80/$C0) that
-# the sprite actually draws from, eliminating co-occurrence false positives.
-SPRITE_SHEET_RULES: dict[int, dict[str, Any]] = {
-    # --- Soldiers (Slot 1 MUST hold LW soldier sheet $BC or DW/Palace soldier sheet $80) ---
-    0x41: {"name": "BlueSoldier",         "slot": 1, "sheets": {0x80, 0xBC}, "scope": "both"},
-    0x42: {"name": "GreenSoldier",        "slot": 1, "sheets": {0x80, 0xBC}, "scope": "both"},
-    0x43: {"name": "RedSpearSoldier",     "slot": 1, "sheets": {0x80, 0xBC}, "scope": "both"},
-    0x44: {"name": "BlueTrooper",         "slot": 1, "sheets": {0x80, 0xBC}, "scope": "both"},
-    0x47: {"name": "GreenGrassArcher",    "slot": 1, "sheets": {0x80, 0xBC}, "scope": "both"},
-    0x48: {"name": "RedSpearKnight",      "slot": 1, "sheets": {0x80, 0xBC}, "scope": "both"},
-    0x49: {"name": "RedGrassSpear",       "slot": 1, "sheets": {0x80, 0xBC}, "scope": "both"},
-    0x4A: {"name": "RedBombKnight",       "slot": 1, "sheets": {0x80, 0xBC}, "scope": "both"},
-    0x4B: {"name": "Knight",              "slot": 1, "sheets": {0x80, 0xBC}, "scope": "both"},
-    # --- Overworld enemies with fixed single-slot sheets ---
-    0x0E: {"name": "SnapDragon",          "slot": 2, "sheets": {0x8A},       "scope": "ow"},
-    0x0F: {"name": "OctoBlimp",           "slot": 2, "sheets": {0x7F},       "scope": "ow"},
-    0x4C: {"name": "Geldman",             "slot": 2, "sheets": {0x85},       "scope": "ow"},
-    0x55: {"name": "FireBallZora",        "slot": 3, "sheets": {0x84, 0x87, 0x88, 0x8C, 0x8D, 0x8E, 0xC9}, "scope": "ow", "alt_slot": (2, {0x7F, 0x8B})},
-    0x56: {"name": "WalkingZora",         "slot": 3, "sheets": {0x84, 0x87, 0x88, 0x8C, 0x8D, 0x8E, 0xC9}, "scope": "ow", "alt_slot": (2, {0x7F, 0x8B})},
-    0x58: {"name": "Crab",                "slot": 3, "sheets": {0x84, 0x8C, 0xC9}, "scope": "ow", "alt_slot": (2, {0x7F})},
-    0x71: {"name": "Leever",              "slot": 2, "sheets": {0x85, 0x8A, 0x8B, 0xA1}, "scope": "both"},
-    # --- Dungeon enemies with verified fixed single-slot sheets ---
-    0x09: {"name": "Moldorm",             "slot": 1, "sheets": {0x91},       "scope": "dungeon"},
-    0x13: {"name": "MiniHelmasaur",       "slot": 0, "sheets": {0x92},       "scope": "dungeon"},
-    0x18: {"name": "MiniMoldorm",         "slot": 0, "sheets": {0x92, 0x81}, "scope": "dungeon"},
-    0x20: {"name": "Sluggula",            "slot": 2, "sheets": {0x98},       "scope": "dungeon"},
-    0x24: {"name": "BlueBari",            "slot": 0, "sheets": {0x92},       "scope": "dungeon"},
-    0x26: {"name": "HardhatBeetle",       "slot": 0, "sheets": {0x92},       "scope": "dungeon"},
-    0x31: {"name": "FortuneTeller",       "slot": 0, "sheets": {0xBE, 0xC3}, "scope": "dungeon"},
-    0x83: {"name": "GreenEyegore",        "slot": 1, "sheets": {0x9F, 0x91}, "scope": "dungeon"},
-    0x84: {"name": "RedEyegore",          "slot": 1, "sheets": {0x9F, 0x91}, "scope": "dungeon"},
-    0x8B: {"name": "Gibdo",               "slot": 2, "sheets": {0x96},       "scope": "dungeon"},
-    0x8C: {"name": "Arrghus",             "slot": 2, "sheets": {0xAC},       "scope": "dungeon"},
-    0x91: {"name": "StalfosKnight",       "slot": 2, "sheets": {0x99, 0x9A}, "scope": "dungeon"},
-    # --- Oracle Custom Sprites (Sprites/registry.csv) ---
-    0x14: {"name": "BusinessScrub",       "slot": 2, "sheets": {0xB8},       "scope": "ow"},
-    0x25: {"name": "VillageDog",          "slot": 0, "sheets": {0x9E},       "scope": "ow"},
-    0xB8: {"name": "SeaZora_ZoraPrincess","slot": 3, "sheets": {0xC9, 0xE7}, "scope": "both"},
-    0xF1: {"name": "Korok",               "slot": 3, "sheets": {0xB7},       "scope": "ow"},
-    0xA0: {"name": "DekuScrubNPC",        "slot": 0, "sheets": {0xA6, 0xBE, 0xB0}, "scope": "ow"},
-    0x52: {"name": "Goron_ZoraKing",      "slot": 3, "sheets": {0xCF, 0x83, 0x8C, 0x8E, 0xB4, 0xB5}, "scope": "ow"},
-    0x73: {"name": "Farore",              "slot": 3, "sheets": {0xB5, 0xC3}, "scope": "ow"},
-    0x7B: {"name": "KydrogNPC",           "slot": 0, "sheets": {0xC4, 0xB3}, "scope": "ow"},
-    0x9E: {"name": "MakuTree",            "slot": 2, "sheets": {0xC8},       "scope": "ow"},
-    0xB2: {"name": "WindmillGuy",         "slot": 3, "sheets": {0xAB},       "scope": "dungeon"},
-}
-
 # Light World areas that switch to phase-0 peacetime sprite lists once their
 # governing dungeon crystal is obtained (LoadPeacetimeSprites in Overworld/time_system.asm).
 PEACETIME_OW_MAPS = {0x1E, 0x2E, 0x2F}
+
+# Sprites that draw strictly from Page 0 ($4000-$4FFF static/HUD/FX/object sheets)
+# or are invisible trigger/spawner sprites that do not read Page 1 sprite blockset slots.
+PAGE0_INDEPENDENT_SPRITES: dict[int, str] = {
+    0x03: "Portal",               # Sprites/Objects/portal_sprite.asm ($EE prop $24/$E4/$22)
+    0x1B: "Arrow",                # SpriteData_OAMProp nt=0 (Page 0)
+    0x2D: "HorseNPC_Floater",     # DMA $5000/$5100 or fishing rod Page 0 swap
+    0x33: "RupeePull",            # Invisible trigger / RupeePull
+    0x63: "DebirandoPit",         # Page 0 / sand pit
+    0x64: "Debirando",            # SpriteData_OAMProp nt=0
+    0x6C: "MirrorPortal",         # Page 0 global portal FX
+    0x8E: "SwapDiamond",          # Sprites/Objects/swap_diamond.asm ($E9 prop $28)
+    0xAC: "Apple",                # SpriteData_OAMProp nt=0 (Page 0)
+    0xAD: "LilyPad",              # Sprites/Objects/lily_pad.asm (DMA $4420/$4520/$4800 prop $22)
+    0xB3: "Pedestal",             # Sprites/Objects/pedestal.asm (invisible plaque trigger)
+    0xB6: "Kiki",                 # Handled via Page 0/shared monkey sprite or OW companion
+    0xB7: "DungeonWeb",           # Sprites/Objects/dungeon_web.asm (DMA $44C0/$45C0 prop $22)
+    0xC2: "Boulder",              # SpriteData_OAMProp nt=0 (Page 0 rocks)
+    0xC5: "Medusa",               # Room BG/Page 0 fireball emitter
+    0xC6: "FourWayShooter",       # Room BG/Page 0 turret
+    0xD1: "BunnyBeam_Smoke",      # Page 0 global smoke/transform
+    0xD2: "CloudBridge",          # Sprites/Objects/cloud_bridge.asm ($42/$4C prop $12)
+    0xD4: "Landmine",             # Page 0 bomb/mine
+    0xD5: "IceBlock",             # Sprites/Objects/ice_block.asm ($E9 prop $24)
+    0xD8: "Heart",                # Page 0 absorbable
+    0xD9: "GreenRupee",           # Page 0 absorbable
+    0xDA: "BlueRupee",            # Page 0 absorbable
+    0xDB: "RedRupee",             # Page 0 absorbable
+    0xDC: "BombRefill1",          # Page 0 absorbable
+    0xDD: "BombRefill4",          # Page 0 absorbable
+    0xDE: "BombRefill8",          # Page 0 absorbable
+    0xDF: "SmallMagicDecanter",   # Page 0 absorbable
+    0xE0: "LargeMagicDecanter",   # Page 0 absorbable
+    0xE1: "ArrowRefill5",         # Page 0 absorbable
+    0xE2: "ArrowRefill10",        # Page 0 absorbable
+    0xE3: "Fairy",                # Page 0 absorbable
+    0xE4: "SmallKey",             # Page 0 absorbable
+    0xE5: "BigKey",               # Page 0 absorbable
+    0xE7: "Mushroom",             # Page 0 absorbable
+    0xEA: "HeartContainer",       # Page 0 absorbable
+    0xEB: "HeartPiece",           # Page 0 absorbable
+    0xEC: "ThrownItem",           # Page 0 thrown prop
+}
+
+# Sprites backed by staged NMI VRAM uploaders or dedicated room-wide DMA engines.
+# Their slot/tile allocations are checked dynamically in runtime VRAM collision analysis.
+DYNAMIC_VRAM_SPRITES: dict[int, dict[str, Any]] = {
+    0x30: {"name": "WaywardVillager", "reads_slots": set(), "vram_slots": {1}},
+    0x46: {"name": "GanonBall",       "reads_slots": set(), "vram_slots": set(), "boss_dma": True},
+    0x77: {"name": "DekuLeaf",        "reads_slots": set(), "vram_slots": {2}, "tiles": {
+        0x80, 0x81, 0x82, 0x83, 0x90, 0x91, 0x92, 0x93,
+        0xA0, 0xA1, 0xA2, 0xA3, 0xB0, 0xB1, 0xB2, 0xB3,
+    }},
+    0x7A: {"name": "Kydreeok",        "reads_slots": set(), "vram_slots": {0, 1}, "boss_dma": True},
+    0x86: {"name": "DekuBaba",        "reads_slots": set(), "vram_slots": {2}, "tiles": set(range(0x84, 0xC0))},
+    0x88: {"name": "Manhandla",       "reads_slots": set(), "vram_slots": {0, 1}, "boss_dma": True},
+    0x9C: {"name": "PigMoblin",       "reads_slots": set(), "vram_slots": {3}, "tiles": (
+        set(range(0xC0, 0xE8)) | set(range(0xF0, 0xF8))
+    )},
+    0xA9: {"name": "Wolfos",          "reads_slots": set(), "vram_slots": {2, 3}, "full_slots": {2, 3}},
+    0xAB: {"name": "CheepCheep_Blooper", "reads_slots": set(), "vram_slots": {3}, "tiles": (
+        {0xC8, 0xC9, 0xCA, 0xCB, 0xD8, 0xD9, 0xDA, 0xDB, 0xE8, 0xE9, 0xEA, 0xEB, 0xF8, 0xF9, 0xFA, 0xFB}
+    )},
+    0xB4: {"name": "NightPoe",        "reads_slots": set(), "vram_slots": {3}, "tiles": {
+        0xEC, 0xED, 0xEE, 0xEF, 0xFC, 0xFD, 0xFE, 0xFF,
+    }},
+    0xC1: {"name": "DarkLink",        "reads_slots": set(), "vram_slots": {0, 1}, "boss_dma": True},
+    0xC3: {"name": "D8SkyBoss",       "reads_slots": set(), "vram_slots": {0, 1, 2, 3}, "boss_dma": True},
+    0xCB: {"name": "KydrogBoss",      "reads_slots": set(), "vram_slots": {1, 2, 3}, "boss_dma": True},
+    0xCE: {"name": "Twinrova",        "reads_slots": set(), "vram_slots": {0, 1}, "boss_dma": True},
+    0xCF: {"name": "KydreeokHead",    "reads_slots": set(), "vram_slots": {0, 1, 3}, "boss_dma": True},
+    0xD3: {"name": "Ganondorf",       "reads_slots": set(), "vram_slots": {0, 3}, "boss_dma": True},
+    0xD6: {"name": "Ganon",           "reads_slots": set(), "vram_slots": {2, 3}, "boss_dma": True},
+    0xF1: {"name": "Korok",           "reads_slots": set(), "vram_slots": {0, 1, 2}, "full_slots": {0, 1, 2}},
+}
+
+# Verified Sprite -> Required (slot_index, allowed_global_sheets, label, scope)
+# scope: "both", "ow", or "dungeon"
+# Each rule checks the exact OAM VRAM slot(s) (0..3 -> Page 1 $00/$40/$80/$C0)
+# that the sprite draws from in usdasm + Sprites/**/*.asm.
+SPRITE_SHEET_RULES: dict[int, dict[str, Any]] = {
+    # --- Overworld / Shared Fauna & Hazards ---
+    0x00: {"name": "Raven",               "slot": 3, "sheets": {0x84, 0x8C, 0xC9}, "alt_slot": (2, {0xBD}), "scope": "both"},
+    0x01: {"name": "Vulture",             "slot": 2, "sheets": {0x85, 0x8C}, "scope": "ow"},
+    0x02: {"name": "StalfosHead",         "slot": 0, "sheets": {0x92}, "alt_slot": (2, {0x95, 0x98, 0x9A, 0x9C}), "scope": "both"},
+    0x04: {"name": "PullSwitch_Good",     "slot": 0, "sheets": {0x92}, "scope": "dungeon"},
+    0x05: {"name": "HelmetChuchu",        "slot": 0, "sheets": {0xB0, 0xB1}, "scope": "both"},
+    0x06: {"name": "PullSwitch_Bad",      "slot": 0, "sheets": {0x92}, "scope": "dungeon"},
+    0x07: {"name": "BeanVendor",          "slot": 2, "sheets": {0xBD, 0xBF}, "scope": "both"},
+    0x08: {"name": "Octorok",             "slot": 2, "sheets": {0x7F, 0x8B}, "scope": "both"},
+    0x09: {"name": "Moldorm",             "slot": 1, "sheets": {0x91}, "scope": "dungeon"},
+    0x0A: {"name": "EonOwl",              "slot": 3, "sheets": {0xB5}, "scope": "both"},
+    0x0B: {"name": "Cucco",               "slot": 3, "sheets": {0x88, 0xC3, 0xC9}, "scope": "both"},
+    0x0C: {"name": "OctorokStone",        "slot": 2, "sheets": {0x7F, 0x8B}, "scope": "both"},
+    0x0D: {"name": "Buzzblob",            "slot": 3, "sheets": {0x84, 0x8C}, "alt_slot": (1, {0xBC}), "scope": "both"},
+    0x0E: {"name": "Piratian_SnapDragon", "slot": 2, "sheets": {0x8A}, "scope": "both"},
+    0x0F: {"name": "Octoballoon",         "slot": 2, "sheets": {0x7F, 0x8B}, "scope": "both"},
+    0x10: {"name": "OctoballoonBaby",     "slot": 2, "sheets": {0x7F, 0x8B, 0xA1}, "alt_slot": (0, {0xA2}), "scope": "both"},
+    0x11: {"name": "VampireBat_Keese",    "slot": 2, "sheets": {0xA7, 0x8D, 0xE1}, "alt_slot": (3, {0xA7, 0xC5, 0xE1, 0xE2}), "scope": "both"},
+    0x12: {"name": "Moblin",              "slot": 2, "sheets": {0x8A}, "scope": "both"},
+    0x13: {"name": "MiniHelmasaur",       "slot": 0, "sheets": {0x92}, "scope": "dungeon"},
+    0x14: {"name": "BusinessScrub",       "slot": 2, "sheets": {0xB8}, "scope": "both"},
+    0x15: {"name": "Antifairy",           "slot": 0, "sheets": {0x8D, 0x90, 0x92}, "scope": "dungeon"},
+    0x16: {"name": "Sahasrahla_Aginah",   "slot": 0, "sheets": {0xBE, 0xBF}, "alt_slot": (2, {0xBF}), "scope": "both"},
+    0x17: {"name": "Hoarder",             "slot": 3, "sheets": {0x84, 0x88, 0x8C, 0xC9}, "scope": "ow"},
+    0x18: {"name": "MiniMoldorm",         "slot": 0, "sheets": {0x92, 0x81}, "scope": "dungeon"},
+    0x19: {"name": "Poe",                 "slot": 3, "sheets": {0x81, 0x88}, "scope": "both"},
+    0x1A: {"name": "Smithy",              "slot": 2, "sheets": {0xBD, 0x8B}, "alt_slot": (0, {0xBE, 0xB2}), "scope": "both"},
+    0x1C: {"name": "Statue",              "slot": 0, "sheets": {0x92, 0xA2}, "scope": "dungeon"},
+    0x1D: {"name": "Darknut",             "slot": 3, "sheets": {0x8E}, "scope": "both"},
+    0x1E: {"name": "CrystalSwitch",       "slot": 3, "sheets": {0xC5, 0xC6, 0xA4, 0xAE}, "scope": "dungeon"},
+    0x1F: {"name": "SickKid",             "slot": 0, "sheets": {0xC4, 0xBD}, "scope": "dungeon"},
+    0x20: {"name": "Sluggula",            "slot": 2, "sheets": {0x98}, "scope": "dungeon"},
+    0x21: {"name": "WaterSwitch",         "slot": 3, "sheets": {0xC5, 0xC6}, "alt_slot": (0, {0x92}), "scope": "dungeon"},
+    0x22: {"name": "Tingle",              "slot": 3, "sheets": {0xC9, 0xFB}, "scope": "both"},
+    0x23: {"name": "RedBari",             "slot": 0, "sheets": {0x92}, "scope": "dungeon"},
+    0x24: {"name": "BlueBari",            "slot": 0, "sheets": {0x92}, "scope": "dungeon"},
+    0x25: {"name": "VillageDog",          "slot": 0, "sheets": {0x9E}, "scope": "both"},
+    0x26: {"name": "HardhatBeetle",       "slot": 0, "sheets": {0x92}, "scope": "dungeon"},
+    0x27: {"name": "Deadrock",            "slot": 3, "sheets": {0x83, 0x8E}, "scope": "both"},
+    0x28: {"name": "DarkWorldHintNPC",    "slot": 0, "sheets": {0xBE, 0xC1, 0xC2, 0xC4}, "scope": "both"},
+    0x29: {"name": "Adult",               "slot": 2, "sheets": {0xBD, 0xBF}, "alt_slot": (0, {0xC2}), "scope": "both"},
+    0x2A: {"name": "SweepingLady",        "slot": 3, "sheets": {0xC3}, "scope": "both"},
+    0x2B: {"name": "Hobo",                "slot": 2, "sheets": {0xC8, 0xBD, 0x8B}, "scope": "both"},
+    0x2C: {"name": "Goriya",              "slot": 3, "sheets": {0xAB}, "scope": "both"},
+    0x2E: {"name": "FluteKid",            "slot": 0, "sheets": {0xB5, 0xC2}, "alt_slot": (2, {0xC1}), "scope": "both"},
+    0x2F: {"name": "RaceGameLady",        "slot": 3, "sheets": {0xC3}, "scope": "both"},
+    0x31: {"name": "FortuneTeller",       "slot": 0, "sheets": {0xBE, 0xC3}, "scope": "dungeon"},
+    0x32: {"name": "ArgueBros",           "slot": 0, "sheets": {0xC2, 0xBD}, "scope": "dungeon"},
+    0x34: {"name": "RiverZora",           "slot": 3, "sheets": {0x84, 0x8C, 0xB7, 0xC9}, "scope": "both"},
+    0x35: {"name": "Innkeeper",           "slot": 3, "sheets": {0xC3}, "scope": "dungeon"},
+    0x36: {"name": "Witch",               "slot": 2, "sheets": {0xBF}, "scope": "both"},
+    0x37: {"name": "Waterfall",           "slot": 3, "sheets": {0x83, 0x84, 0x8E, 0xB7, 0x81, 0xC9}, "scope": "both"},
+    0x38: {"name": "EyeStatue",           "slot": 3, "sheets": {0xC5, 0xC6}, "alt_slot": (0, {0x92}), "scope": "dungeon"},
+    0x39: {"name": "ZoraBaby",            "slot": 3, "sheets": {0xC5, 0xC6, 0xE7, 0xC9}, "alt_slot": (2, {0xA1, 0x95}), "scope": "both"},
+    0x3A: {"name": "MagicBat",            "slot": 3, "sheets": {0x90, 0x83}, "scope": "dungeon"},
+    0x3B: {"name": "BonkItem",            "slot": 0, "sheets": {0xC1, 0xBB}, "scope": "both"},
+    0x3C: {"name": "KidInKak",            "slot": 3, "sheets": {0xC3}, "scope": "both"},
+    0x3D: {"name": "OldSnitch",           "slot": 2, "sheets": {0xBD}, "scope": "both"},
+    0x3E: {"name": "Hoarder_Rock",        "slot": 3, "sheets": {0x84, 0x8C, 0xC9}, "scope": "ow"},
+    0x3F: {"name": "TutorialGuard",       "slot": 1, "sheets": {0x80, 0xBC}, "scope": "both"},
+    0x40: {"name": "LightningGate",       "slot": 3, "sheets": {0x90}, "scope": "dungeon"},
+    # --- Soldiers: OoS overwrote sheet $80 with Skeleton Soldiers, so ONLY $BC is valid ---
+    # (IntroPatrol exception on OW $23 phase 0 is handled explicitly in _check_sprite_rule.)
+    0x41: {"name": "BlueSoldier",         "slot": 1, "sheets": {0xBC}, "scope": "both"},
+    0x42: {"name": "GreenSoldier",        "slot": 1, "sheets": {0xBC}, "scope": "both"},
+    0x43: {"name": "RedSpearSoldier",     "slot": 1, "sheets": {0xBC}, "scope": "both"},
+    0x44: {"name": "BlueTrooper",         "slot": 1, "sheets": {0xBC}, "scope": "both"},
+    0x45: {"name": "BlueSoldier_Fast",    "slot": 1, "sheets": {0xBC}, "scope": "both"},
+    0x47: {"name": "GreenGrassArcher",    "slot": 1, "sheets": {0xBC}, "scope": "both"},
+    0x48: {"name": "RedSpearKnight",      "slot": 1, "sheets": {0xBC}, "scope": "both"},
+    0x49: {"name": "RedGrassSpear",       "slot": 1, "sheets": {0xBC}, "scope": "both"},
+    0x4A: {"name": "RedBombKnight",       "slot": 1, "sheets": {0xBC}, "scope": "both"},
+    0x4B: {"name": "Knight",              "slot": 1, "sheets": {0xBC}, "scope": "both"},
+    # --- Desert / Palace / World Sprites ---
+    0x4C: {"name": "Geldman",             "slot": 2, "sheets": {0x85}, "scope": "both"},
+    0x4D: {"name": "Toppo",               "slot": 3, "sheets": {0x84, 0xC9}, "scope": "both"},
+    0x4E: {"name": "Popo",                "slot": 1, "sheets": {0x9F, 0x93}, "scope": "dungeon"},
+    0x4F: {"name": "Popo2",               "slot": 1, "sheets": {0x9F, 0x93}, "scope": "dungeon"},
+    0x50: {"name": "Cannonball",          "slot": 2, "sheets": {0x9B, 0xA1}, "scope": "dungeon"},
+    0x51: {"name": "ArmosStatue",         "slot": 3, "sheets": {0x83, 0x8E}, "scope": "both"},
+    0x52: {"name": "Collectible",         "slot": 3, "sheets": {0x83, 0x84}, "scope": "both"},
+    0x53: {"name": "ArmosKnight",         "slot": 3, "sheets": {0x90}, "scope": "dungeon"},
+    0x54: {"name": "Lanmolas",            "slot": 2, "sheets": {0xA1}, "scope": "dungeon"},
+    0x55: {"name": "FireBallZora",        "slot": 3, "sheets": {0x84, 0x87, 0x88, 0x8C, 0x8D, 0x8E, 0xB7, 0xC9}, "scope": "ow", "alt_slot": (2, {0x7F, 0x8B})},
+    0x56: {"name": "WalkingZora",         "slot": 3, "sheets": {0x84, 0x87, 0x88, 0x8C, 0x8D, 0x8E, 0xB7, 0xC9}, "scope": "ow", "alt_slot": (2, {0x7F, 0x8B})},
+    0x57: {"name": "DesertGaro_Statue",   "slot": 2, "sheets": {0x85}, "scope": "both"},
+    0x58: {"name": "Crab",                "slot": 3, "sheets": {0x84, 0x8C, 0xB7, 0xC9}, "scope": "ow", "alt_slot": (2, {0x7F, 0x8B})},
+    0x59: {"name": "LostWoodsBird",       "slot": 3, "sheets": {0xA9, 0xB5}, "scope": "both"},
+    0x5A: {"name": "LostWoodsSquirrel",   "slot": 3, "sheets": {0xA9, 0xB5}, "scope": "both"},
+    0x5B: {"name": "Spark_CW",            "slot": 2, "sheets": {0x95, 0x9A, 0x9B, 0xA1, 0xB0}, "alt_slot": (0, {0x92}), "scope": "dungeon"},
+    0x5C: {"name": "Spark_CCW",           "slot": 2, "sheets": {0x95, 0x9A, 0x9B, 0xA1, 0xB0}, "alt_slot": (0, {0x92}), "scope": "dungeon"},
+    0x5D: {"name": "Roller_Down",         "slot": 2, "sheets": {0x9A, 0x95}, "scope": "dungeon"},
+    0x5E: {"name": "Roller_Up",           "slot": 2, "sheets": {0x9A, 0x95}, "scope": "dungeon"},
+    0x5F: {"name": "Roller_Right",        "slot": 2, "sheets": {0x9A, 0x95}, "scope": "dungeon"},
+    0x60: {"name": "Roller_Left",         "slot": 2, "sheets": {0x9A, 0x95}, "scope": "dungeon"},
+    0x61: {"name": "Beamos",              "slot": 2, "sheets": {0x98, 0x9B, 0xA1, 0xA7}, "alt_slot": (0, {0x92, 0xA2}), "scope": "dungeon"},
+    0x62: {"name": "MasterSword",         "slot": 2, "sheets": {0xAA, 0xA9}, "scope": "both"},
+    0x65: {"name": "ArcheryGuy",          "slot": 0, "sheets": {0xBE, 0xBD}, "scope": "both"},
+    0x66: {"name": "WallCannon_VLeft",    "slot": 0, "sheets": {0xA2}, "scope": "dungeon"},
+    0x67: {"name": "WallCannon_VRight",   "slot": 0, "sheets": {0xA2}, "scope": "dungeon"},
+    0x68: {"name": "WallCannon_HTop",     "slot": 0, "sheets": {0xA2}, "scope": "dungeon"},
+    0x69: {"name": "WallCannon_HBot",     "slot": 0, "sheets": {0xA2}, "scope": "dungeon"},
+    0x6A: {"name": "BallNChain",          "slot": 2, "sheets": {0x86, 0x8F}, "scope": "both"},
+    0x6B: {"name": "CannonTrooper",       "slot": 0, "sheets": {0xB9}, "scope": "both"},
+    0x6D: {"name": "Rat",                 "slot": 2, "sheets": {0x8F, 0x9A}, "scope": "dungeon"},
+    0x6E: {"name": "Snake",               "slot": 2, "sheets": {0x8F}, "scope": "dungeon"},
+    0x6F: {"name": "Keese",               "slot": 2, "sheets": {0x8F, 0x9A}, "scope": "dungeon"},
+    0x70: {"name": "HelmasaurFireball",   "slot": 2, "sheets": {0xAD}, "alt_slot": (3, {0xB1}), "scope": "dungeon"},
+    0x71: {"name": "Leever",              "slot": 2, "sheets": {0x85, 0x8A, 0x8B, 0xA1}, "scope": "both"},
+    0x72: {"name": "FairyPondTrigger",    "slot": 3, "sheets": {0xA9}, "alt_slot": (2, {0xAC}), "scope": "dungeon"},
+    0x73: {"name": "Farore",              "slot": 2, "sheets": {0xC8}, "scope": "both"},
+    0x74: {"name": "RunningMan",          "slot": 0, "sheets": {0xC2}, "scope": "both"},
+    0x75: {"name": "BottleMerchant",      "slot": 0, "sheets": {0xAA, 0xBB, 0x9E}, "alt_slot": (2, {0xBD}), "scope": "ow"},
+    0x76: {"name": "Impa_Zelda",          "slot": 0, "sheets": {0x88, 0xBB, 0xBE}, "scope": "both"},
+    0x78: {"name": "SahasrahlasWife",     "slot": 0, "sheets": {0xBE, 0xC2}, "scope": "dungeon"},
+    0x79: {"name": "Bee",                 "slot": 3, "sheets": {0xC9, 0x84}, "scope": "both"},
+    0x7B: {"name": "KydrogNPC",           "slot": 3, "sheets": {0xB5}, "scope": "ow"},
+    0x7C: {"name": "GreenStalfos",        "slot": 0, "sheets": {0x92}, "scope": "dungeon"},
+    0x7D: {"name": "BigSpike",            "slot": 2, "sheets": {0x98, 0xA1}, "alt_slot": (0, {0x92}), "scope": "dungeon"},
+    0x7E: {"name": "Firebar_CW",          "slot": 0, "sheets": {0x92}, "scope": "dungeon"},
+    0x7F: {"name": "Firebar_CCW",         "slot": 0, "sheets": {0x92}, "scope": "dungeon"},
+    0x80: {"name": "Firesnake",           "slot": 2, "sheets": {0x95, 0x98, 0x99, 0x9A, 0xA1, 0xA7}, "scope": "dungeon"},
+    0x81: {"name": "WaterBug_Hover",      "slot": 2, "sheets": {0x95, 0x7F, 0x8B, 0x9F}, "alt_slot": (3, {0xC5, 0xC6, 0x84}), "scope": "both"},
+    0x82: {"name": "FourBubbles",         "slot": 2, "sheets": {0x95, 0x7F, 0x8B}, "alt_slot": (3, {0xC5, 0xC6, 0x84}), "scope": "both"},
+    0x83: {"name": "GreenEyegore",        "slot": 2, "sheets": {0xA1}, "scope": "dungeon"},
+    0x84: {"name": "RedEyegore",          "slot": 2, "sheets": {0xA1}, "scope": "dungeon"},
+    0x85: {"name": "YellowStalfos",       "slot": 2, "sheets": {0x9C}, "scope": "dungeon"},
+    0x87: {"name": "KodongoFire",         "slot": 1, "sheets": {0x9E, 0x91}, "scope": "dungeon"},
+    0x89: {"name": "MothulaBeam",         "slot": 1, "sheets": {0x9E, 0x91}, "scope": "dungeon"},
+    0x8A: {"name": "SpikeBlock",          "slot": 2, "sheets": {0x8F, 0x95, 0x99, 0x9A, 0x9C}, "alt_slot": (3, {0xC5, 0xC6}), "scope": "dungeon"},
+    0x8B: {"name": "Gibdo",               "slot": 2, "sheets": {0x98}, "scope": "dungeon"},
+    0x8C: {"name": "Arrghus",             "slot": 2, "sheets": {0xAC}, "scope": "dungeon"},
+    0x8D: {"name": "Arrghi",              "slot": 2, "sheets": {0xAC}, "scope": "dungeon"},
+    0x8F: {"name": "Blob",                "slot": 1, "sheets": {0x93, 0x91, 0x9F, 0x80}, "scope": "dungeon"},
+    0x90: {"name": "Wallmaster",          "slot": 2, "sheets": {0x96}, "scope": "dungeon"},
+    0x91: {"name": "StalfosKnight",       "slot": 1, "sheets": {0x93}, "scope": "dungeon"},
+    0x92: {"name": "KingHelmasaur",       "slot": 2, "sheets": {0xAD}, "alt_slot": (3, {0xB1}), "scope": "dungeon"},
+    0x93: {"name": "Bumper",              "slot": 2, "sheets": {0x8F, 0x9A}, "scope": "dungeon"},
+    0x94: {"name": "Pirogusu",            "slot": 2, "sheets": {0x95}, "scope": "dungeon"},
+    0x95: {"name": "LaserEye_Left",       "slot": 3, "sheets": {0xC5, 0xC6}, "scope": "dungeon"},
+    0x96: {"name": "LaserEye_Right",      "slot": 3, "sheets": {0xC5, 0xC6}, "scope": "dungeon"},
+    0x97: {"name": "LaserEye_Top",        "slot": 3, "sheets": {0xC5, 0xC6}, "scope": "dungeon"},
+    0x98: {"name": "LaserEye_Bot",        "slot": 3, "sheets": {0xC5, 0xC6}, "scope": "dungeon"},
+    0x99: {"name": "Pengator",            "slot": 2, "sheets": {0x99}, "scope": "dungeon"},
+    0x9A: {"name": "Kyameron",            "slot": 2, "sheets": {0x95}, "scope": "dungeon"},
+    0x9B: {"name": "Wizzrobe",            "slot": 2, "sheets": {0x98, 0x9C}, "scope": "dungeon"},
+    0x9D: {"name": "Babasu",              "slot": 2, "sheets": {0x95, 0x99}, "scope": "dungeon"},
+    0x9E: {"name": "MakuTree",            "slot": 2, "sheets": {0xC8}, "scope": "both"},
+    0x9F: {"name": "HauntedGroveRabbit",  "slot": 2, "sheets": {0xC1}, "scope": "both"},
+    0xA0: {"name": "DekuScrubNPC",        "slot": 0, "sheets": {0xA6}, "scope": "both"},
+    0xA1: {"name": "Freezor",             "slot": 2, "sheets": {0x99}, "scope": "dungeon"},
+    0xA2: {"name": "Octoboss",            "slot": 0, "sheets": {0x89, 0xBB}, "scope": "both"},
+    0xA3: {"name": "Minecart",            "slot": 1, "sheets": {0x82}, "scope": "both"},
+    0xA4: {"name": "PolsVoice",           "slot": 1, "sheets": {0x82}, "scope": "both"},
+    0xA5: {"name": "BlueZazak",           "slot": 2, "sheets": {0x9B}, "scope": "dungeon"},
+    0xA6: {"name": "RedZazak",            "slot": 2, "sheets": {0x9B}, "scope": "dungeon"},
+    0xA7: {"name": "Stalfos",             "slot": 0, "sheets": {0x92}, "scope": "dungeon"},
+    0xA8: {"name": "AntiKirby",           "slot": 0, "sheets": {0xB2}, "scope": "both"},
+    0xAA: {"name": "Pikit",               "slot": 3, "sheets": {0x8E}, "scope": "both"},
+    0xAE: {"name": "SeaUrchin",           "slot": 3, "sheets": {0x84, 0x8C, 0xB7, 0xC9}, "scope": "both"},
+    0xAF: {"name": "Mineswitch",          "slot": 1, "sheets": {0x82}, "scope": "dungeon"},
+    0xB0: {"name": "SwitchTrack",         "slot": 1, "sheets": {0x82}, "scope": "dungeon"},
+    0xB1: {"name": "Puffstool",           "slot": 3, "sheets": {0xAE, 0xC3}, "scope": "both"},
+    0xB2: {"name": "WindmillGuy",         "slot": 3, "sheets": {0xAB}, "scope": "dungeon"},
+    0xB5: {"name": "BombShopGuy",         "slot": 1, "sheets": {0xC0}, "alt_slot": (2, {0xBD}), "scope": "dungeon"},
+    0xB8: {"name": "SeaZora_ZoraPrincess", "slot": 3, "sheets": {0xC9, 0xE7, 0xB7}, "scope": "both"},
+    0xB9: {"name": "Bully_PinkBall",      "slot": 2, "sheets": {0x8A}, "alt_slot": (3, {0x87, 0x88}), "scope": "ow"},
+    0xBA: {"name": "Whirlpool",           "slot": 3, "sheets": {0xB7, 0x84, 0x88}, "scope": "both"},
+    0xBB: {"name": "Shopkeeper",          "slot": 1, "sheets": {0xC0, 0x91}, "alt_slot": (3, {0xC3, 0xCD}), "scope": "dungeon"},
+    0xBC: {"name": "Drunkard",            "slot": 2, "sheets": {0xBD}, "alt_slot": (0, {0xC2}), "scope": "dungeon"},
+    0xBD: {"name": "Vitreous",            "slot": 3, "sheets": {0xAF}, "scope": "dungeon"},
+    0xBE: {"name": "VitreousEye",         "slot": 3, "sheets": {0xAF}, "scope": "dungeon"},
+    0xBF: {"name": "Lightning",           "slot": 3, "sheets": {0xAF}, "scope": "dungeon"},
+    0xC0: {"name": "Catfish",             "slot": 2, "sheets": {0xAB}, "scope": "ow"},
+    0xC4: {"name": "Thief",               "slot": 0, "sheets": {0x81}, "scope": "both"},
+    0xC7: {"name": "Pokey",               "slot": 2, "sheets": {0x9A}, "scope": "dungeon"},
+    0xC8: {"name": "GreatFairy",          "slot": 2, "sheets": {0xAC, 0xA9}, "scope": "both"},
+    0xC9: {"name": "Tektite",             "slot": 3, "sheets": {0x83, 0x8E, 0xC9}, "scope": "ow"},
+    0xCA: {"name": "ChainChomp",          "slot": 2, "sheets": {0x9A}, "scope": "dungeon"},
+    0xCC: {"name": "Booki",               "slot": 0, "sheets": {0xB0}, "scope": "both"},
+    0xCD: {"name": "ThunderGhost",        "slot": 0, "sheets": {0xAF, 0xB0}, "scope": "both"},
+    0xD0: {"name": "Lynel",               "slot": 3, "sheets": {0x87, 0x88}, "scope": "ow"},
+    0xD7: {"name": "Vasu",                "slot": 0, "sheets": {0xC4}, "alt_slot": (2, {0xB5}), "scope": "dungeon"},
+    0xE6: {"name": "StolenShield",        "slot": 1, "sheets": {0x81, 0x91}, "scope": "both"},
+    0xE8: {"name": "MaskSalesman",        "slot": 2, "sheets": {0xC1}, "scope": "both"},
+    0xE9: {"name": "MagicShopAssistant",  "slot": 3, "sheets": {0xCD}, "alt_slot": (2, {0xBD}), "scope": "dungeon"},
+    0xED: {"name": "SomariaPlatform",     "slot": 3, "sheets": {0xC5, 0xC6}, "scope": "dungeon"},
+    0xEE: {"name": "CastleMantle",        "slot": 2, "sheets": {0xB5}, "scope": "dungeon"},
+    0xEF: {"name": "Poltergeist",         "slot": 0, "sheets": {0x8D}, "scope": "dungeon"},
+    0xF0: {"name": "Mermaid_Maple",       "slot": 0, "sheets": {0xB2, 0xB0, 0xC1}, "scope": "both"},
+    0xF2: {"name": "Goron",               "slot": 2, "sheets": {0x85, 0x8A, 0x8B}, "scope": "both"},
+}
 
 
 def load_custom_3bpp_sprite_sheets_by_world(root: Path = ROOT) -> dict[int, set[int]]:
@@ -162,6 +400,16 @@ def load_custom_3bpp_sprite_sheets(root: Path = ROOT) -> set[int]:
     return set().union(*by_world.values())
 
 
+def load_custom_3bpp_sprite_sheet_worlds(root: Path = ROOT) -> dict[int, set[int]]:
+    """Load allowed OOSG v1 world IDs (0=LW, 1=DW, 2=Special, 3=Dungeon) per $DF-$FE sprite sheet."""
+    by_world = load_custom_3bpp_sprite_sheets_by_world(root)
+    worlds: dict[int, set[int]] = {}
+    for w, sids in by_world.items():
+        for sid in sids:
+            worlds.setdefault(sid, set()).add(w)
+    return worlds
+
+
 def load_custom_sprite_names(root: Path = ROOT) -> dict[int, str]:
     out: dict[int, str] = {}
     csv_path = root / "Sprites" / "registry.csv"
@@ -185,16 +433,184 @@ def decode_sprite_blockset(rom: bytes, blockset_id: int) -> list[int]:
     return [(b + 0x73) if b != 0 else 0 for b in raw]
 
 
-def _check_sheet_format(sheets: list[int], custom_spr_sheets: set[int]) -> list[dict[str, Any]]:
+def _decode_oosg_header(rom: bytes) -> dict[str, Any] | None:
+    if len(rom) < OOSG_META_PC + 32 or rom[OOSG_META_PC:OOSG_META_PC + 4] != b"OOSG":
+        return None
+    version = ctp.read_u16(rom, OOSG_META_PC + 4)
+    win_base = rom[OOSG_META_PC + 6]
+    win_count = rom[OOSG_META_PC + 7]
+    world_count = rom[OOSG_META_PC + 8]
+    stride = ctp.read_u16(rom, OOSG_META_PC + 10)
+    wb_snes = rom[OOSG_META_PC + 12] | (rom[OOSG_META_PC + 13] << 8) | (rom[OOSG_META_PC + 14] << 16)
+    wb_pc = ctp.snes_to_pc(wb_snes) if wb_snes else -1
+    if wb_pc < 0 or wb_pc + stride * 3 > len(rom):
+        wb_pc = -1
+    return {
+        "version": version,
+        "window_base": win_base,
+        "window_count": win_count,
+        "world_count": world_count,
+        "stride": stride,
+        "window_bank_pc": wb_pc,
+    }
+
+
+def _world_id_for_ow(map_id: int) -> int:
+    if map_id < 0x40:
+        return 0
+    if map_id < 0x80:
+        return 1
+    return 2
+
+
+def _check_sheet_format(
+    sheets: list[int],
+    custom_spr_sheets: set[int],
+    world_id: int | None = None,
+    sheet_worlds: dict[int, set[int]] | None = None,
+    oosg_info: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
     bad: list[dict[str, Any]] = []
     for slot, sid in enumerate(sheets):
         if sid == 0:
             continue
         if sid in INVALID_2BPP_SHEETS:
             bad.append({"slot": slot, "sheet": f"0x{sid:02X}", "reason": "2bpp_font_hud_sheet_in_sprite_slot"})
-        elif sid >= 0xDF and sid not in custom_spr_sheets:
-            bad.append({"slot": slot, "sheet": f"0x{sid:02X}", "reason": "3bpp_bg_or_unmapped_sheet_in_sprite_slot"})
+        elif sid >= 0xDF:
+            if sid not in custom_spr_sheets:
+                bad.append({"slot": slot, "sheet": f"0x{sid:02X}", "reason": "3bpp_bg_or_unmapped_sheet_in_sprite_slot"})
+                continue
+            if world_id is not None and sheet_worlds is not None:
+                allowed_w = sheet_worlds.get(sid)
+                if allowed_w is not None and world_id not in allowed_w:
+                    bad.append({
+                        "slot": slot,
+                        "sheet": f"0x{sid:02X}",
+                        "reason": f"3bpp_sheet_wrong_world_{world_id}",
+                    })
+                    continue
+            if oosg_info is not None and world_id is not None and oosg_info["window_bank_pc"] >= 0:
+                base = oosg_info["window_base"]
+                cnt = oosg_info["window_count"]
+                if base <= sid < base + cnt and 0 <= world_id < oosg_info["world_count"]:
+                    idx = world_id * cnt + (sid - base)
+                    if idx < oosg_info["stride"] and rom_byte_zero(oosg_info, idx):
+                        bad.append({
+                            "slot": slot,
+                            "sheet": f"0x{sid:02X}",
+                            "reason": f"oosg_window_unallocated_world_{world_id}",
+                        })
     return bad
+
+
+def rom_byte_zero(oosg_info: dict[str, Any], idx: int) -> bool:
+    # Populated dynamically when OOSG window bank bytes are attached.
+    bank_bytes = oosg_info.get("bank_bytes")
+    if bank_bytes is None or idx >= len(bank_bytes):
+        return False
+    return bank_bytes[idx] == 0
+
+
+def _make_mismatch(
+    sid: int,
+    label: str,
+    slot: int,
+    allowed: set[int],
+    sheets: list[int],
+) -> dict[str, Any]:
+    return {
+        "sprite_id": f"0x{sid:02X}",
+        "sprite_name": label,
+        "required_slot": slot,
+        "loaded_sheet": f"0x{sheets[slot]:02X}",
+        "expected_sheets": [f"0x{x:02X}" for x in sorted(allowed)],
+        "all_loaded_sheets": [f"0x{x:02X}" for x in sheets],
+    }
+
+
+def _resolve_sprite_requirement(
+    sid: int,
+    scope: str,
+    context_id: int = -1,
+    phase: int = -1,
+    spr_gfx: int = -1,
+    sheets: list[int] | None = None,
+) -> tuple[str, int, set[int], tuple[int, set[int]] | None] | None:
+    """Return (label, primary_slot, allowed_sheets, alt_slot) or None if Page-0/dynamic."""
+    if sid in PAGE0_INDEPENDENT_SPRITES:
+        return None
+    if sid in DYNAMIC_VRAM_SPRITES:
+        return None
+
+    # --- Context-sensitive / World-variant Oracle sprites ---
+    if sid == 0x0A:
+        if scope == "ow" and context_id == 0x0E:
+            return ("KaeporaGaebora", 2, {0xAA}, None)
+        if scope == "ow" and context_id == 0x40 and spr_gfx == 0x18:
+            # EonOwl_ArrivalSheet overrides Slot 0 (0x89 -> 0xB5) when Area $40 loads SS $18.
+            return ("EonOwl_ArrivalSheet", 0, {0xB5}, None)
+        return ("EonOwl", 3, {0xB5}, None)
+
+    if sid == 0x14 and scope == "ow":
+        if 0x40 <= context_id < 0x80:
+            return ("EonScrub", 0, {0x89}, None)
+        return ("BusinessScrub", 2, {0xB8}, None)
+
+    if sid == 0x25 and scope == "ow":
+        if 0x40 <= context_id < 0x80:
+            return ("EonDog", 3, {0x8C}, None)
+        return ("VillageDog", 0, {0x9E}, None)
+
+    if sid == 0x42 and scope == "ow" and context_id == 0x23 and phase == 0:
+        # IntroPatrol in Kalyxo Castle / Courtyard Phase 0 intentionally uses Skeleton Patrol ($80).
+        return ("IntroPatrol", 1, {0x80, 0xBC}, None)
+
+    if sid == 0x52 and scope == "ow":
+        if context_id == 0x58:
+            return ("Collectible_SwordShield", 3, {0x84}, None)
+        if context_id in {0x5E, 0xB0, 0xB1, 0xB8, 0xB9}:
+            return ("Collectible_RockSirloin", 2, {0x8A, 0x8B}, None)
+        return ("Collectible_Pineapple", 3, {0x84}, None)
+
+    if sid == 0x9E:
+        if scope == "ow" and context_id in {0x50, 0x80}:
+            # OW $50 runs GirlMaku_Draw via GirlMaku DMA; SW $80 MakuTree uses BG map geometry.
+            return None
+
+    if sid == 0x07:
+        if scope == "ow" and context_id == 0x00:
+            return None  # Wayward Elder uses WaywardNpc NMI Slot 1
+        if sheets is not None and sheets[2] != 0xBD:
+            return None  # Non-ranch BeanVendor/Flower runs MagicBean dynamic NMI
+
+    if sid == 0xB8:
+        if scope == "ow" and 0x40 <= context_id < 0x80:
+            return ("EonZora", 1, {0xCA}, None)
+        if scope == "dungeon" and context_id == 0x0046:
+            return ("D4Warden_ZoraProtector", 3, {0xE2}, None)
+        return ("SeaZora_ZoraPrincess", 3, {0xC9, 0xE7, 0xB7}, None)
+
+    if sid == 0xF0 and scope == "dungeon":
+        if context_id == 0x000F:
+            return ("Maple", 0, {0xC4}, None)
+        if context_id == 0x0107:
+            return ("Librarian", 0, {0xC1}, None)
+
+    if sid == 0xBB and scope == "dungeon" and context_id in {0x011E, 0x0124, 0x0125}:
+        # SpritePrep_Shopkeeper routes $011E/$0124/$0125 to NiceThief (SpriteDraw_Thief, Slot 0 $81).
+        return ("Shopkeeper_NiceThief", 0, {0x81}, None)
+
+    if sid == 0xF2 and scope == "ow" and context_id in {0x4D, 0x55}:
+        # Eon Gorons include GoronCast / PunchingGoron subtypes as well as Slot 2 Goron.
+        return ("Goron", 2, {0x85, 0x8A, 0x8B}, None)
+
+    rule = SPRITE_SHEET_RULES.get(sid)
+    if rule is None:
+        return ("UNMAPPED", -1, set(), None)
+    if rule["scope"] != "both" and rule["scope"] != scope:
+        # Cross-scope fallback still enforces the same OAM slot contract if placed there.
+        pass
+    return (rule["name"], rule["slot"], rule["sheets"], rule.get("alt_slot"))
 
 
 def _check_sprite_rule(
@@ -202,93 +618,302 @@ def _check_sprite_rule(
     sheets: list[int],
     scope: str,
     context_id: int = -1,
+    phase: int = -1,
+    spr_gfx: int = -1,
+    *,
+    effective_sheets: list[int] | None = None,
 ) -> dict[str, Any] | None:
-    # Context-aware dispatch for world-variant Oracle sprites:
-    #   - 0x14 BusinessScrub (LW/SW: Slot 2 $B8) vs EonScrub (DW $40-$7F: Slot 0 $89)
-    #   - 0x25 VillageDog    (LW/SW: Slot 0 $9E) vs EonDog   (DW $40-$7F: Slot 3 $8C)
-    #   - 0xB8 SeaZora/Princess (LW/SW/Dungeon: Slot 3 $C9/$E7; DW: Slot 1 $CA; Room $46: Slot 3 $E2)
-    if sid == 0x14 and scope == "ow":
-        if 0x40 <= context_id < 0x80:
-            slot, allowed, label = 0, {0x89}, "EonScrub"
-        else:
-            slot, allowed, label = 2, {0xB8}, "BusinessScrub"
-        loaded = sheets[slot]
-        if loaded in allowed:
-            return None
-        return {
-            "sprite_id": f"0x{sid:02X}",
-            "sprite_name": label,
-            "required_slot": slot,
-            "loaded_sheet": f"0x{loaded:02X}",
-            "expected_sheets": [f"0x{x:02X}" for x in sorted(allowed)],
-            "all_loaded_sheets": [f"0x{x:02X}" for x in sheets],
-        }
-
-    if sid == 0x25 and scope == "ow":
-        if 0x40 <= context_id < 0x80:
-            slot, allowed, label = 3, {0x8C}, "EonDog"
-        else:
-            slot, allowed, label = 0, {0x9E}, "VillageDog"
-        loaded = sheets[slot]
-        if loaded in allowed:
-            return None
-        return {
-            "sprite_id": f"0x{sid:02X}",
-            "sprite_name": label,
-            "required_slot": slot,
-            "loaded_sheet": f"0x{loaded:02X}",
-            "expected_sheets": [f"0x{x:02X}" for x in sorted(allowed)],
-            "all_loaded_sheets": [f"0x{x:02X}" for x in sheets],
-        }
-
-    if sid == 0xB8:
-        if scope == "ow" and 0x40 <= context_id < 0x80:
-            slot, allowed, label = 1, {0xCA}, "EonZora"
-        elif scope == "dungeon" and context_id == 0x0046:
-            slot, allowed, label = 3, {0xE2}, "D4Warden_ZoraProtector"
-        else:
-            slot, allowed, label = 3, {0xC9, 0xE7}, "SeaZora_ZoraPrincess"
-        loaded = sheets[slot]
-        if loaded in allowed:
-            return None
-        return {
-            "sprite_id": f"0x{sid:02X}",
-            "sprite_name": label,
-            "required_slot": slot,
-            "loaded_sheet": f"0x{loaded:02X}",
-            "expected_sheets": [f"0x{x:02X}" for x in sorted(allowed)],
-            "all_loaded_sheets": [f"0x{x:02X}" for x in sheets],
-        }
-
-    rule = SPRITE_SHEET_RULES.get(sid)
-    if rule is None:
+    resolved = _resolve_sprite_requirement(sid, scope, context_id, phase, spr_gfx, sheets)
+    if resolved is None:
         return None
-    if rule["scope"] != "both" and rule["scope"] != scope:
+    label, slot, allowed, alt = resolved
+    if slot < 0:
         return None
-    slot = rule["slot"]
-    allowed = rule["sheets"]
-    loaded = sheets[slot]
-    if loaded in allowed:
+    active = effective_sheets if effective_sheets is not None else sheets
+    if active[slot] in allowed:
         return None
-    alt = rule.get("alt_slot")
     if alt is not None:
         alt_slot, alt_allowed = alt
-        if sheets[alt_slot] in alt_allowed:
+        if active[alt_slot] in alt_allowed:
             return None
-    return {
-        "sprite_id": f"0x{sid:02X}",
-        "sprite_name": rule["name"],
-        "required_slot": slot,
-        "loaded_sheet": f"0x{loaded:02X}",
-        "expected_sheets": [f"0x{x:02X}" for x in sorted(allowed)],
-        "all_loaded_sheets": [f"0x{x:02X}" for x in sheets],
+    return _make_mismatch(sid, label, slot, allowed, active)
+
+
+def _sprite_consumed_slots_and_tiles(
+    sid: int,
+    sheets: list[int],
+    scope: str,
+    context_id: int,
+    phase: int,
+    spr_gfx: int,
+) -> list[tuple[str, int, set[int], set[int] | None]]:
+    """Return list of (label, slot_idx, allowed_sheets, specific_tiles_or_None) read by sid."""
+    if sid in PAGE0_INDEPENDENT_SPRITES or sid in DYNAMIC_VRAM_SPRITES:
+        return []
+    resolved = _resolve_sprite_requirement(sid, scope, context_id, phase, spr_gfx, sheets)
+    if resolved is None:
+        return []
+    label, slot, allowed, alt = resolved
+    if slot < 0:
+        return []
+    # Check if alt_slot is currently satisfied in static sheets instead of primary
+    if sheets[slot] not in allowed and alt is not None and sheets[alt[0]] in alt[1]:
+        return [(label, alt[0], alt[1], _specific_tiles_for_sprite(sid, alt[0], scope, context_id, spr_gfx))]
+    tiles = _specific_tiles_for_sprite(sid, slot, scope, context_id, spr_gfx)
+    return [(label, slot, allowed, tiles)]
+
+
+def _specific_tiles_for_sprite(sid: int, slot: int, scope: str, context_id: int, spr_gfx: int) -> set[int] | None:
+    """Return exact Page 1 tile numbers for sprites whose OAM table is known, else None (whole slot)."""
+    if sid == 0x0A and slot == 3:
+        # EonOwl standing ($C2/$D2) and flight ($C3/$C4/$D3/$D4, $C7/$C8/$D7/$D8, $C9/$CA/$D9/$DA).
+        return {0xC2, 0xD2, 0xC3, 0xC4, 0xD3, 0xD4, 0xC7, 0xC8, 0xD7, 0xD8, 0xC9, 0xCA, 0xD9, 0xDA}
+    if sid == 0x14 and slot == 2:
+        return {0x84, 0x94, 0xA6, 0xB4, 0xB5}
+    if sid == 0x7B and slot == 3:
+        return {0xC8, 0xC9, 0xCA, 0xCB, 0xCC, 0xCD, 0xCE, 0xCF, 0xD8, 0xD9, 0xDA, 0xDB, 0xDC, 0xDD, 0xDE, 0xDF, 0xE8, 0xEA, 0xEC, 0xEE, 0xF8, 0xFA, 0xFC, 0xFE}
+    if sid == 0x73 and slot == 2:
+        return {0xA8, 0xA9, 0xAA, 0xAB, 0xB8, 0xB9, 0xBA, 0xBB}
+    return None
+
+
+def _parse_hex_tokens(line: str) -> list[int]:
+    return [int(m, 16) for m in re.findall(r"\$([0-9A-Fa-f]{2,4})", line)]
+
+
+def parse_runtime_vram_contracts(root: Path = ROOT) -> dict[str, Any]:
+    """Parse runtime VRAM / sheet override specs directly from ASM files (with safe fallback)."""
+    contracts: dict[str, Any] = {
+        "girl_maku_vram": [0x5000, 0x5200, 0x5C00, 0x5CC0, 0x5D00, 0x5DC0],
+        "girl_maku_slots": {0, 1, 2, 3},
+        "kydrog_stalfos_slots": [(0, 0xBB), (3, 0x80)],
+        "eon_owl_arrival": {"area": 0x40, "spriteset": 0x18, "slot": 0, "sheet": 0xB5},
+        "wolfos_slots": {2, 3},
+        "korok_slots": {0, 1, 2},
     }
+
+    gm_path = root / "Overworld" / "girl_maku_gfx.asm"
+    if gm_path.exists():
+        txt = gm_path.read_text(encoding="utf-8", errors="ignore")
+        addrs: list[int] = []
+        slots: set[int] = set()
+        for m in re.finditer(r"%ApplyGraphicsSpan\([^,]+,\s*\$([0-9A-Fa-f]{4}),\s*\$([0-9A-Fa-f]{4})\)", txt):
+            dest = int(m.group(1), 16)
+            byte_len = int(m.group(2), 16)
+            word_end = dest + (byte_len // 2)
+            addrs.append(dest)
+            for sl in range(4):
+                sl_start, sl_end = 0x5000 + sl * 0x400, 0x5400 + sl * 0x400
+                if dest < sl_end and word_end > sl_start:
+                    slots.add(sl)
+        if addrs:
+            contracts["girl_maku_vram"] = addrs
+            contracts["girl_maku_slots"] = slots
+
+    ky_path = root / "Sprites" / "Bosses" / "kydrog.asm"
+    if ky_path.exists():
+        txt = ky_path.read_text(encoding="utf-8", errors="ignore")
+        m = re.search(
+            r"KydrogAmbush_LoadStalfosArt:.*?db\s+\$([0-9A-Fa-f]{2}),\s*\$([0-9A-Fa-f]{2}).*?db\s+\$([0-9A-Fa-f]{2}),\s*\$([0-9A-Fa-f]{2})",
+            txt,
+            re.S,
+        )
+        if m:
+            sh0, sh3 = int(m.group(1), 16) + 0x73, int(m.group(2), 16) + 0x73
+            v0 = ((int(m.group(3), 16) << 8) - 0x5000) >> 10
+            v3 = ((int(m.group(4), 16) << 8) - 0x5000) >> 10
+            contracts["kydrog_stalfos_slots"] = [(v0, sh0), (v3, sh3)]
+
+    wf_path = root / "Sprites" / "Bosses" / "wolfos.asm"
+    if wf_path.exists():
+        txt = wf_path.read_text(encoding="utf-8", errors="ignore")
+        if "$5800" in txt and "$5FFF" in txt:
+            contracts["wolfos_slots"] = {2, 3}
+
+    eo_path = root / "Sprites" / "NPCs" / "eon_owl.asm"
+    if eo_path.exists():
+        txt = eo_path.read_text(encoding="utf-8", errors="ignore")
+        m_ss = re.search(r"EonOwl_ArrivalSheet:.*?\$0AA3\s*:\s*CMP\.b\s+#\$([0-9A-Fa-f]{2}).*?\$8A\s*:\s*CMP\.b\s+#\$([0-9A-Fa-f]{2}).*?LDY\.b\s+#\$([0-9A-Fa-f]{2})", txt, re.S)
+        if m_ss:
+            contracts["eon_owl_arrival"] = {
+                "area": int(m_ss.group(2), 16),
+                "spriteset": int(m_ss.group(1), 16),
+                "slot": 0,
+                "sheet": int(m_ss.group(3), 16) + 0x73,
+            }
+
+    return contracts
+
+
+def _compute_effective_sheets(
+    sheets: list[int],
+    scope: str,
+    context_id: int,
+    spr_gfx: int,
+    spr_ids: set[int],
+    contracts: dict[str, Any],
+) -> list[int]:
+    """Compute effective Slot 0..3 sheets after non-destructive load-time overrides (e.g. EonOwl_ArrivalSheet)."""
+    eff = list(sheets)
+    arr = contracts["eon_owl_arrival"]
+    if scope == "ow" and context_id == arr["area"] and spr_gfx == arr["spriteset"] and 0x0A in spr_ids:
+        eff[arr["slot"]] = arr["sheet"]
+    return eff
+
+
+def _detect_runtime_vram_collisions(
+    spr_list: list[tuple[int, int, int]],
+    sheets: list[int],
+    scope: str,
+    context_id: int,
+    phase: int,
+    spr_gfx: int,
+    contracts: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Detect mid-scene Slot 0..3 VRAM / sheet collisions against co-present sprites."""
+    spr_ids = {s[2] for s in spr_list}
+    eff_sheets = _compute_effective_sheets(sheets, scope, context_id, spr_gfx, spr_ids, contracts)
+    writers: list[dict[str, Any]] = []
+
+    # 1. Overworld $50: GirlMaku_BlankedGraphics / GirlMaku_ScrollSprites
+    if scope == "ow" and context_id == 0x50:
+        writers.append({
+            "writer": "GirlMaku_BlankedGraphics/ScrollSprites (Overworld/girl_maku_gfx.asm)",
+            "trigger_sprite": "0x9E" if 0x9E in spr_ids else "area_hook_0x50",
+            "slots": {sl: None for sl in contracts["girl_maku_slots"]},
+            "tiles": None,
+            "targets": [f"0x{x:04X}" for x in contracts["girl_maku_vram"]],
+            "self_exempt": {0x9E},
+        })
+
+    # 2. SW $80 / anywhere 0x7B KydrogNPC spawns: KydrogAmbush_LoadStalfosArt
+    if scope == "ow" and 0x7B in spr_ids:
+        k_slots = {sl: sh for sl, sh in contracts["kydrog_stalfos_slots"]}
+        writers.append({
+            "writer": "KydrogAmbush_LoadStalfosArt (Sprites/Bosses/kydrog.asm)",
+            "trigger_sprite": "0x7B",
+            "slots": k_slots,
+            "tiles": None,
+            "targets": [f"${0x5000 + sl * 0x400:04X}->0x{sh:02X}" for sl, sh in contracts["kydrog_stalfos_slots"]],
+            "self_exempt": set(),  # Wipes Cutscene Kydrog itself in Slot 3!
+        })
+
+    # 3. OW $40 ss=$18: EonOwl_ArrivalSheet overrides Slot 0 (0x89 -> 0xB5)
+    arr = contracts["eon_owl_arrival"]
+    if scope == "ow" and context_id == arr["area"] and spr_gfx == arr["spriteset"] and 0x0A in spr_ids:
+        writers.append({
+            "writer": "EonOwl_ArrivalSheet (Sprites/NPCs/eon_owl.asm)",
+            "trigger_sprite": "0x0A",
+            "slots": {arr["slot"]: arr["sheet"]},
+            "tiles": None,
+            "targets": [f"Slot{arr['slot']}->0x{arr['sheet']:02X}"],
+            "self_exempt": {0x0A},
+        })
+
+    # 4. Wolfos_ApplyGraphics ($5800..$5FFF Slots 2 & 3)
+    if 0xA9 in spr_ids:
+        writers.append({
+            "writer": "Wolfos_ApplyGraphics (Sprites/Bosses/wolfos.asm)",
+            "trigger_sprite": "0xA9",
+            "slots": {sl: -1 for sl in contracts["wolfos_slots"]},
+            "tiles": None,
+            "targets": ["$5800-$5FFF (Slots 2 & 3)"],
+            "self_exempt": {0xA9},
+        })
+
+    # 5. ApplyKorokSpriteSheets ($5000-$5BFF Slots 0, 1, 2 on OW $81 or 0xF1 Korok)
+    if (scope == "ow" and context_id == 0x81) or 0xF1 in spr_ids:
+        writers.append({
+            "writer": "ApplyKorokSpriteSheets (Overworld/custom_gfx.asm)",
+            "trigger_sprite": "0xF1" if 0xF1 in spr_ids else "area_hook_0x81",
+            "slots": {sl: -1 for sl in contracts["korok_slots"]},
+            "tiles": None,
+            "targets": ["$5000-$5BFF (Slots 0..2)"],
+            "self_exempt": {0xF1},
+        })
+
+    # 6. Staged NMI Slot 2/3 tile uploaders co-present with static slot consumers
+    for dyn_id in sorted(spr_ids & set(DYNAMIC_VRAM_SPRITES)):
+        dyn = DYNAMIC_VRAM_SPRITES[dyn_id]
+        tiles = dyn.get("tiles")
+        if not tiles or dyn.get("boss_dma"):
+            continue
+        writers.append({
+            "writer": f"{dyn['name']} NMI VRAM uploader",
+            "trigger_sprite": f"0x{dyn_id:02X}",
+            "slots": {sl: -1 for sl in dyn["vram_slots"]},
+            "tiles": tiles,
+            "targets": [f"Slot{sl} tiles({len(tiles)})" for sl in sorted(dyn["vram_slots"])],
+            "self_exempt": {dyn_id},
+        })
+
+    if not writers:
+        return []
+
+    collisions: list[dict[str, Any]] = []
+    seen_pairs: set[tuple[str, int, int]] = set()
+    for w in writers:
+        for _sy, _sx, sid in spr_list:
+            if sid in w["self_exempt"]:
+                continue
+            for v_name, slot, allowed, v_tiles in _sprite_consumed_slots_and_tiles(
+                sid, eff_sheets, scope, context_id, phase, spr_gfx
+            ):
+                if slot not in w["slots"]:
+                    continue
+                new_sheet = w["slots"][slot]
+                # If writer wrote the exact sheet the reader expects (e.g., Squirrel 0x5A Spot 0 0xB5 on OW $40? Wait check!),
+                # check if new_sheet satisfies allowed:
+                if new_sheet is not None and new_sheet >= 0 and new_sheet in allowed:
+                    continue
+                # If writer only touches specific NMI tile numbers and victim's OAM tiles are disjoint, safe:
+                if w["tiles"] is not None and v_tiles is not None and w["tiles"].isdisjoint(v_tiles):
+                    continue
+                pair_key = (w["writer"], sid, slot)
+                if pair_key in seen_pairs:
+                    continue
+                seen_pairs.add(pair_key)
+                collisions.append({
+                    "writer": w["writer"],
+                    "trigger_sprite": w["trigger_sprite"],
+                    "vram_targets": w["targets"],
+                    "victim_sprite_id": f"0x{sid:02X}",
+                    "victim_sprite_name": v_name,
+                    "colliding_slot": slot,
+                    "overwritten_with": (
+                        f"0x{new_sheet:02X}"
+                        if (new_sheet is not None and new_sheet >= 0)
+                        else "custom_vram_dma"
+                    ),
+                    "expected_sheets": [f"0x{x:02X}" for x in sorted(allowed)],
+                    "all_loaded_sheets": [f"0x{x:02X}" for x in eff_sheets],
+                })
+    return collisions
+
+
+def _uw_room_table_and_ext(rom: bytes) -> tuple[int, int, int]:
+    """Return (base_296_tbl_pc, ext_tbl_pc_or_0, total_rooms)."""
+    tbl_snes = 0x090000 | ctp.read_u16(rom, ROOMS_SPRITE_PTR_PC)
+    base_pc = ctp.snes_to_pc(tbl_snes)
+    if len(rom) >= OOSR_META_PC + 16 and rom[OOSR_META_PC:OOSR_META_PC + 4] == b"OOSR":
+        room_count = ctp.read_u16(rom, OOSR_META_PC + 6)
+        ext_snes = rom[OOSR_META_PC + 8] | (rom[OOSR_META_PC + 9] << 8) | (rom[OOSR_META_PC + 10] << 16)
+        ext_pc = ctp.snes_to_pc(ext_snes) if ext_snes else 0
+        if room_count >= 296 and ext_pc > 0:
+            return base_pc, ext_pc, room_count
+    return base_pc, 0, 296
 
 
 def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
-    """Run complete overworld (192 maps x 3 phases) + dungeon (296 rooms) audit."""
+    """Run complete overworld (192 maps x 3 phases) + dungeon (296/320-room) audit."""
     custom_names = load_custom_sprite_names(root)
-    custom_spr_sheets_by_world = load_custom_3bpp_sprite_sheets_by_world(root)
+    custom_spr_sheets = load_custom_3bpp_sprite_sheets(root)
+    sheet_worlds = load_custom_3bpp_sprite_sheet_worlds(root)
+    contracts = parse_runtime_vram_contracts(root)
+    oosg_info = _decode_oosg_header(rom)
+    if oosg_info is not None and oosg_info["window_bank_pc"] >= 0:
+        wb = oosg_info["window_bank_pc"]
+        oosg_info["bank_bytes"] = rom[wb:wb + oosg_info["stride"]]
     capacity, native_tables = ctp._native_table_addresses(rom)
     tail_bank = native_tables.get("_tail_actor_bank", 0x4C)
     map32 = ctp.decode_map32_table(rom)
@@ -345,6 +970,8 @@ def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
     ow_palette_oob: list[dict[str, Any]] = []
     ow_invalid_sheet_fmt: list[dict[str, Any]] = []
     ow_sheet_mismatches: list[dict[str, Any]] = []
+    ow_unmapped_sprites: list[dict[str, Any]] = []
+    ow_runtime_vram_collisions: list[dict[str, Any]] = []
     ow_water_terrain: list[dict[str, Any]] = []
     ow_phase_palette_parity: list[dict[str, Any]] = []
     special_ow_table: list[dict[str, Any]] = []
@@ -354,6 +981,7 @@ def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
 
     for m in range(capacity):
         parent, sz, grid = get_parent_and_grid(m)
+        world_id = _world_id_for_ow(m)
         is_special = m >= 0x80
         sw_phases: dict[str, Any] = {}
         phase_sids: dict[int, set[int]] = {}
@@ -390,8 +1018,7 @@ def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
                         "reason": "sprite_blockset_index_oob",
                         "all_loaded_sheets": [f"0x{x:02X}" for x in sheets],
                     })
-            ow_world = 0 if m < 0x40 else (1 if m < 0x80 else 2)
-            for b in _check_sheet_format(sheets, custom_spr_sheets_by_world[ow_world]):
+            for b in _check_sheet_format(sheets, custom_spr_sheets, world_id, sheet_worlds, oosg_info):
                 fkey = (m, phase, b["slot"])
                 if fkey not in seen_fmt:
                     seen_fmt.add(fkey)
@@ -404,21 +1031,28 @@ def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
                         "all_loaded_sheets": [f"0x{x:02X}" for x in sheets],
                     })
 
-            # Read sprite list for (m, phase)
+            # Read sprite list for (m, phase), separating OW overlords/spawners ($F3-$FF)
             sprs: list[tuple[int, int, int]] = []
             if m < 0xA0:
                 ptr = ctp.read_u16(rom, OW_SPR_PTRS_EXPANDED[phase] + m * 2)
-                p = ctp.snes_to_pc(0x090000 | ptr)
+                p = ctp.snes_to_pc(0x090000 | ptr) if ptr >= 0x8000 else -1
             else:
                 nt_key = ("sprite_phase0", "sprite_phase1", "sprite_phase2")[phase]
-                ptr = ctp.read_u16(rom, native_tables[nt_key] + m * 2)
-                p = ctp.snes_to_pc((tail_bank << 16) | ptr) if ptr >= 0x8000 else -1
+                if nt_key in native_tables:
+                    ptr = ctp.read_u16(rom, native_tables[nt_key] + m * 2)
+                    p = ctp.snes_to_pc((tail_bank << 16) | ptr) if ptr >= 0x8000 else -1
+                else:
+                    p = -1
 
             if p >= 0:
                 while p + 2 < len(rom) and rom[p] != 0xFF and len(sprs) < 64:
-                    sprs.append((rom[p] & 0x3F, rom[p + 1] & 0x3F, rom[p + 2]))
+                    sy, sx, sid = rom[p] & 0x3F, rom[p + 1] & 0x3F, rom[p + 2]
                     p += 3
+                    if sid >= 0xF3:
+                        continue  # OW Overlord / Boulder spawner ($F3-$FF)
+                    sprs.append((sy, sx, sid))
             phase_sids[phase] = {s[2] for s in sprs}
+            eff_sheets = _compute_effective_sheets(sheets, "ow", m, sg, phase_sids[phase], contracts)
 
             if is_special:
                 sw_phases[f"p{phase}"] = {
@@ -429,17 +1063,31 @@ def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
                 }
 
             for sy, sx, sid in sprs:
-                # Check 3: Sprite-to-sheet compatibility
-                mm = _check_sprite_rule(sid, sheets, "ow", m)
-                if mm is not None:
-                    ow_sheet_mismatches.append({
+                resolved = _resolve_sprite_requirement(sid, "ow", m, phase, sg, eff_sheets)
+                if resolved is not None and resolved[1] < 0:
+                    ow_unmapped_sprites.append({
                         "map_id": f"0x{m:02X}",
                         "parent_id": f"0x{parent:02X}",
                         "phase": phase,
                         "spr_gfx": f"0x{sg:02X}",
                         "pos": [sx, sy],
-                        **mm,
+                        "sprite_id": f"0x{sid:02X}",
+                        "sprite_name": custom_names.get(sid, f"Unknown_0x{sid:02X}"),
+                        "all_loaded_sheets": [f"0x{x:02X}" for x in eff_sheets],
                     })
+                else:
+                    mm = _check_sprite_rule(
+                        sid, sheets, "ow", m, phase, sg, effective_sheets=eff_sheets
+                    )
+                    if mm is not None:
+                        ow_sheet_mismatches.append({
+                            "map_id": f"0x{m:02X}",
+                            "parent_id": f"0x{parent:02X}",
+                            "phase": phase,
+                            "spr_gfx": f"0x{sg:02X}",
+                            "pos": [sx, sy],
+                            **mm,
+                        })
 
                 # Check 4: Water-enemy terrain compatibility
                 if sid in WATER_ONLY_SPRITES or sid in COASTAL_WATER_SPRITES:
@@ -477,7 +1125,19 @@ def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
                             "reason": f"coords_oob_for_grid_{len(grid[0])}x{len(grid)}",
                         })
 
-        # Check 5 (advisory): Day/Night/Peacetime sprite-palette parity audit
+            # Check 5: Runtime VRAM / sheet override collisions on (m, phase)
+            for col in _detect_runtime_vram_collisions(
+                sprs, sheets, "ow", m, phase, sg, contracts
+            ):
+                ow_runtime_vram_collisions.append({
+                    "map_id": f"0x{m:02X}",
+                    "parent_id": f"0x{parent:02X}",
+                    "phase": phase,
+                    "spr_gfx": f"0x{sg:02X}",
+                    **col,
+                })
+
+        # Check 6 (advisory): Day/Night/Peacetime sprite-palette parity audit
         all_sids = sorted({sid for s in phase_sids.values() for sid in s})
         shared_diffs: list[dict[str, Any]] = []
         for sid in all_sids:
@@ -548,39 +1208,58 @@ def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
                 **sw_phases,
             })
 
-    # --- Dungeon Rooms ($000-$127) ---
+    # --- Dungeon Rooms ($000-$127, or $000-$13F under OOSR) ---
     dun_invalid_sheet_fmt: list[dict[str, Any]] = []
     dun_sheet_mismatches: list[dict[str, Any]] = []
-    spr_tbl_pc = ctp.snes_to_pc(0x090000 | ctp.read_u16(rom, ROOMS_SPRITE_PTR_PC))
+    dun_unmapped_sprites: list[dict[str, Any]] = []
+    dun_runtime_vram_collisions: list[dict[str, Any]] = []
+    spr_tbl_pc, ext_tbl_pc, total_rooms = _uw_room_table_and_ext(rom)
 
-    for room_id in range(296):
+    for room_id in range(total_rooms):
         rh = sic.read_room_header(rom, room_id)
         if not rh:
             continue
         ss = rh["spriteset"]
-        # WindmillGuy_HeaderSpriteset ($01:B647 in Sprites/NPCs/windmill_guy.asm)
-        # keeps $0AA3 = $22 for Room $00C9 when header spriteset == $22 so slot 3
-        # loads Sheet $38 (global $AB, spr38.txt) instead of UW $62 (Sheet $41).
         effective_ss = ss if (room_id == 0x00C9 and ss == 0x22) else (ss + 0x40)
         sheets = decode_sprite_blockset(rom, effective_ss)
-        for b in _check_sheet_format(sheets, custom_spr_sheets_by_world[3]):
+        for b in _check_sheet_format(sheets, custom_spr_sheets, 3, sheet_worlds, oosg_info):
             dun_invalid_sheet_fmt.append({
                 "room_id": f"0x{room_id:04X}",
                 "spriteset": f"0x{ss:02X}",
                 **b,
                 "all_loaded_sheets": [f"0x{x:02X}" for x in sheets],
             })
-        ptr = ctp.read_u16(rom, spr_tbl_pc + room_id * 2)
+        if room_id < 296:
+            ptr = ctp.read_u16(rom, spr_tbl_pc + room_id * 2)
+        else:
+            ptr = ctp.read_u16(rom, ext_tbl_pc + (room_id - 296) * 2)
         p = ctp.snes_to_pc(0x090000 | ptr) + 1  # skip sort byte
         seen_in_room = 0
+        room_sprs: list[tuple[int, int, int]] = []
         while p + 2 < len(rom) and rom[p] != 0xFF and seen_in_room < 64:
             b0, b1, sid = rom[p], rom[p + 1], rom[p + 2]
             sy, sx = b0 & 0x1F, b1 & 0x1F
             seen_in_room += 1
             p += 3
-            if sid in custom_names and sid not in SPRITE_SHEET_RULES:
+            if sid == 0xE4 and b0 in (0xFD, 0xFE):
+                continue  # BigKey ($FD) / SmallKey ($FE) drop marker attached to previous sprite
+            if b1 >= 0xE0:
+                continue  # Underworld Overlord ($09:C353 CMP #$E0)
+            room_sprs.append((sy, sx, sid))
+            resolved = _resolve_sprite_requirement(sid, "dungeon", room_id, -1, effective_ss, sheets)
+            if resolved is not None and resolved[1] < 0:
+                dun_unmapped_sprites.append({
+                    "room_id": f"0x{room_id:04X}",
+                    "spriteset": f"0x{ss:02X}",
+                    "blockset": rh["blockset"],
+                    "palette": rh["palette"],
+                    "pos": [sx, sy],
+                    "sprite_id": f"0x{sid:02X}",
+                    "sprite_name": custom_names.get(sid, f"Unknown_0x{sid:02X}"),
+                    "all_loaded_sheets": [f"0x{x:02X}" for x in sheets],
+                })
                 continue
-            mm = _check_sprite_rule(sid, sheets, "dungeon", room_id)
+            mm = _check_sprite_rule(sid, sheets, "dungeon", room_id, -1, effective_ss)
             if mm is not None:
                 dun_sheet_mismatches.append({
                     "room_id": f"0x{room_id:04X}",
@@ -591,26 +1270,45 @@ def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
                     **mm,
                 })
 
+        for col in _detect_runtime_vram_collisions(
+            room_sprs, sheets, "dungeon", room_id, -1, effective_ss, contracts
+        ):
+            dun_runtime_vram_collisions.append({
+                "room_id": f"0x{room_id:04X}",
+                "spriteset": f"0x{ss:02X}",
+                "blockset": rh["blockset"],
+                "palette": rh["palette"],
+                **col,
+            })
+
     return {
         "overworld_maps_scanned": capacity,
-        "dungeon_rooms_scanned": 296,
+        "dungeon_rooms_scanned": total_rooms,
         "summary": {
             "ow_palette_oob": len(ow_palette_oob),
             "ow_invalid_sheet_fmt": len(ow_invalid_sheet_fmt),
             "ow_sheet_mismatches": len(ow_sheet_mismatches),
+            "ow_unmapped_sprites": len(ow_unmapped_sprites),
+            "ow_runtime_vram_collisions": len(ow_runtime_vram_collisions),
             "ow_water_terrain_errors": sum(1 for x in ow_water_terrain if x["severity"] == "error"),
             "ow_water_terrain_warns": sum(1 for x in ow_water_terrain if x["severity"] == "warn"),
             "ow_phase_palette_parity_warns": len(ow_phase_palette_parity),
             "dungeon_invalid_sheet_fmt": len(dun_invalid_sheet_fmt),
             "dungeon_sheet_mismatches": len(dun_sheet_mismatches),
+            "dungeon_unmapped_sprites": len(dun_unmapped_sprites),
+            "dungeon_runtime_vram_collisions": len(dun_runtime_vram_collisions),
         },
         "ow_palette_oob": ow_palette_oob,
         "ow_invalid_sheet_fmt": ow_invalid_sheet_fmt,
         "ow_sheet_mismatches": ow_sheet_mismatches,
+        "ow_unmapped_sprites": ow_unmapped_sprites,
+        "ow_runtime_vram_collisions": ow_runtime_vram_collisions,
         "ow_water_terrain": ow_water_terrain,
         "ow_phase_palette_parity": ow_phase_palette_parity,
         "dungeon_invalid_sheet_fmt": dun_invalid_sheet_fmt,
         "dungeon_sheet_mismatches": dun_sheet_mismatches,
+        "dungeon_unmapped_sprites": dun_unmapped_sprites,
+        "dungeon_runtime_vram_collisions": dun_runtime_vram_collisions,
         "special_ow_audit": special_ow_table,
     }
 
@@ -618,17 +1316,21 @@ def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
 def format_markdown(report: dict[str, Any]) -> str:
     s = report["summary"]
     lines = [
-        "# Sprite-Sheet, Sprite-Palette & Terrain Compatibility Audit",
+        "# Sprite-Sheet, Sprite-Palette, Runtime VRAM & Terrain Compatibility Audit",
         "",
         f"- **Overworld maps scanned:** {report['overworld_maps_scanned']} (all 3 phases)",
         f"- **Dungeon rooms scanned:** {report['dungeon_rooms_scanned']}",
         f"- **OW Sprite Palette OOB (`>= $14`):** {s['ow_palette_oob']}",
-        f"- **OW Invalid Sprite Sheet Format (2bpp/3bpp):** {s['ow_invalid_sheet_fmt']}",
+        f"- **OW Invalid Sprite Sheet Format (2bpp/3bpp/world):** {s['ow_invalid_sheet_fmt']}",
         f"- **OW Sprite-Sheet Mismatches:** {s['ow_sheet_mismatches']}",
+        f"- **OW Unmapped Sprites:** {s.get('ow_unmapped_sprites', 0)}",
+        f"- **OW Runtime VRAM Collisions:** {s.get('ow_runtime_vram_collisions', 0)}",
         f"- **OW Water Enemies on Dry Land:** {s['ow_water_terrain_errors']} errors, {s['ow_water_terrain_warns']} coastal warns",
         f"- **OW Day/Night/Peacetime Palette Parity:** {s['ow_phase_palette_parity_warns']} warns",
         f"- **Dungeon Invalid Sprite Sheet Format:** {s['dungeon_invalid_sheet_fmt']}",
         f"- **Dungeon Sprite-Sheet Mismatches:** {s['dungeon_sheet_mismatches']}",
+        f"- **Dungeon Unmapped Sprites:** {s.get('dungeon_unmapped_sprites', 0)}",
+        f"- **Dungeon Runtime VRAM Collisions:** {s.get('dungeon_runtime_vram_collisions', 0)}",
         "",
     ]
 
@@ -644,10 +1346,10 @@ def format_markdown(report: dict[str, Any]) -> str:
         lines.append("")
 
     if report["ow_invalid_sheet_fmt"]:
-        lines += ["## Overworld Invalid Sprite Sheet Formats (2bpp / 3bpp)", "", "| Map | Phase | SprGfx | Slot | Sheet | Reason |", "|---|---|---|---|---|---|"]
+        lines += ["## Overworld Invalid Sprite Sheet Formats (2bpp / 3bpp / World)", "", "| Map | Phase | SprGfx | Slot | Sheet | Reason |", "|---|---|---|---|---|---|"]
         seen = set()
         for r in report["ow_invalid_sheet_fmt"]:
-            key = (r["map_id"], r["spr_gfx"], r["slot"], r["sheet"])
+            key = (r["map_id"], r["spr_gfx"], r["slot"], r["sheet"], r["reason"])
             if key in seen:
                 continue
             seen.add(key)
@@ -661,6 +1363,25 @@ def format_markdown(report: dict[str, Any]) -> str:
                 f"| `{r['map_id']}` | {r['phase']} | ({r['pos'][0]},{r['pos'][1]}) | "
                 f"`{r['sprite_id']}` ({r['sprite_name']}) | `{r['spr_gfx']}` | {r['required_slot']} | "
                 f"`{r['loaded_sheet']}` | `{'/'.join(r['expected_sheets'])}` |"
+            )
+        lines.append("")
+
+    if report.get("ow_runtime_vram_collisions"):
+        lines += ["## Overworld Runtime VRAM / Sheet Collisions", "", "| Map | Phase | SprGfx | Writer | Victim | Slot | Overwrite | Expected |", "|---|---|---|---|---|---|---|---|"]
+        for r in report["ow_runtime_vram_collisions"]:
+            lines.append(
+                f"| `{r['map_id']}` | {r['phase']} | `{r['spr_gfx']}` | {r['writer']} | "
+                f"`{r['victim_sprite_id']}` ({r['victim_sprite_name']}) | {r['colliding_slot']} | "
+                f"`{r['overwritten_with']}` | `{'/'.join(r['expected_sheets'])}` |"
+            )
+        lines.append("")
+
+    if report.get("ow_unmapped_sprites"):
+        lines += ["## Overworld Unmapped Sprites", "", "| Map | Phase | Pos | Sprite | SprGfx | Loaded Sheets |", "|---|---|---|---|---|---|"]
+        for r in report["ow_unmapped_sprites"]:
+            lines.append(
+                f"| `{r['map_id']}` | {r['phase']} | ({r['pos'][0]},{r['pos'][1]}) | "
+                f"`{r['sprite_id']}` ({r['sprite_name']}) | `{r['spr_gfx']}` | `{'/'.join(r['all_loaded_sheets'])}` |"
             )
         lines.append("")
 
@@ -688,6 +1409,12 @@ def format_markdown(report: dict[str, Any]) -> str:
             )
         lines.append("")
 
+    if report["dungeon_invalid_sheet_fmt"]:
+        lines += ["## Dungeon Invalid Sprite Sheet Formats", "", "| Room | Spriteset | Slot | Sheet | Reason |", "|---|---|---|---|---|"]
+        for r in report["dungeon_invalid_sheet_fmt"]:
+            lines.append(f"| `{r['room_id']}` | `{r['spriteset']}` | {r['slot']} | `{r['sheet']}` | {r['reason']} |")
+        lines.append("")
+
     if report["dungeon_sheet_mismatches"]:
         lines += ["## Dungeon Sprite-Sheet Mismatches", "", "| Room | Spriteset | Pos | Sprite | Slot | Loaded | Expected |", "|---|---|---|---|---|---|---|"]
         for r in report["dungeon_sheet_mismatches"]:
@@ -695,6 +1422,25 @@ def format_markdown(report: dict[str, Any]) -> str:
                 f"| `{r['room_id']}` | `{r['spriteset']}` | ({r['pos'][0]},{r['pos'][1]}) | "
                 f"`{r['sprite_id']}` ({r['sprite_name']}) | {r['required_slot']} | "
                 f"`{r['loaded_sheet']}` | `{'/'.join(r['expected_sheets'])}` |"
+            )
+        lines.append("")
+
+    if report.get("dungeon_runtime_vram_collisions"):
+        lines += ["## Dungeon Runtime VRAM / Sheet Collisions", "", "| Room | Spriteset | Writer | Victim | Slot | Overwrite | Expected |", "|---|---|---|---|---|---|---|"]
+        for r in report["dungeon_runtime_vram_collisions"]:
+            lines.append(
+                f"| `{r['room_id']}` | `{r['spriteset']}` | {r['writer']} | "
+                f"`{r['victim_sprite_id']}` ({r['victim_sprite_name']}) | {r['colliding_slot']} | "
+                f"`{r['overwritten_with']}` | `{'/'.join(r['expected_sheets'])}` |"
+            )
+        lines.append("")
+
+    if report.get("dungeon_unmapped_sprites"):
+        lines += ["## Dungeon Unmapped Sprites", "", "| Room | Spriteset | Pos | Sprite | Loaded Sheets |", "|---|---|---|---|---|"]
+        for r in report["dungeon_unmapped_sprites"]:
+            lines.append(
+                f"| `{r['room_id']}` | `{r['spriteset']}` | ({r['pos'][0]},{r['pos'][1]}) | "
+                f"`{r['sprite_id']}` ({r['sprite_name']}) | `{'/'.join(r['all_loaded_sheets'])}` |"
             )
         lines.append("")
 
@@ -729,19 +1475,27 @@ def main(argv: list[str] | None = None) -> int:
     print(f"    OW sprite palette OOB (>= $14) : {s['ow_palette_oob']}")
     print(f"    OW invalid sprite sheet format : {s['ow_invalid_sheet_fmt']}")
     print(f"    OW sprite-sheet mismatches     : {s['ow_sheet_mismatches']}")
+    print(f"    OW unmapped sprites            : {s['ow_unmapped_sprites']}")
+    print(f"    OW runtime VRAM collisions     : {s['ow_runtime_vram_collisions']}")
     print(f"    OW water enemies on dry land   : {s['ow_water_terrain_errors']} errors, {s['ow_water_terrain_warns']} warns")
     print(f"    OW day/night/peace pal parity  : {s['ow_phase_palette_parity_warns']} warns")
     print(f"    Dungeon invalid sheet format   : {s['dungeon_invalid_sheet_fmt']}")
     print(f"    Dungeon sprite-sheet mismatches: {s['dungeon_sheet_mismatches']}")
+    print(f"    Dungeon unmapped sprites       : {s['dungeon_unmapped_sprites']}")
+    print(f"    Dungeon runtime VRAM collisions: {s['dungeon_runtime_vram_collisions']}")
 
     if args.strict:
         errs = (
             s["ow_palette_oob"]
             + s["ow_invalid_sheet_fmt"]
             + s["ow_sheet_mismatches"]
+            + s["ow_unmapped_sprites"]
+            + s["ow_runtime_vram_collisions"]
             + s["ow_water_terrain_errors"]
             + s["dungeon_invalid_sheet_fmt"]
             + s["dungeon_sheet_mismatches"]
+            + s["dungeon_unmapped_sprites"]
+            + s["dungeon_runtime_vram_collisions"]
         )
         return 1 if errs else 0
     return 0

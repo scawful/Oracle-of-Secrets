@@ -1,0 +1,370 @@
+"""Regression & unit tests for Scripts/Build/check_sprite_sheet_compat.py."""
+
+from contextlib import redirect_stdout
+import io
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "Scripts" / "Build"))
+sys.path.insert(0, str(ROOT / "Scripts" / "Tools"))
+
+import check_sprite_sheet_compat as cssc  # noqa: E402
+import check_tile16_pins as ctp  # noqa: E402
+import scene_intent_common as sic  # noqa: E402
+
+
+def _write_u16(rom: bytearray, off: int, val: int) -> None:
+    rom[off] = val & 0xFF
+    rom[off + 1] = (val >> 8) & 0xFF
+
+
+def _write_u24(rom: bytearray, off: int, val: int) -> None:
+    rom[off] = val & 0xFF
+    rom[off + 1] = (val >> 8) & 0xFF
+    rom[off + 2] = (val >> 16) & 0xFF
+
+
+class SyntheticRomBuilder:
+    """Builds a minimal 4MB LoROM image in memory for sprite-compat tests."""
+
+    def __init__(self, *, enable_oosr: bool = False, enable_oosg: bool = False) -> None:
+        self.rom = bytearray(0x400000)
+        # ZS v3 flags + self-parent mapping for $00-$9F
+        self.rom[sic.PC_ZS_VERSION] = 0x03
+        self.rom[ctp.MAP32_EXP_FLAG_PC] = 0x04
+        for m in range(0xA0):
+            self.rom[sic.PC_ZS_PARENT_EXPANDED + m] = m
+
+        # Empty 256B LZ2 stream at $08:8000 (PC 0x040000) -> 256 zero bytes
+        # LZ2 cmd 1 (fill), ln=32 bytes -> b = (1<<5)|31 = 0x3F, data=0x00, repeated 8x + 0xFF
+        empty_lz = (b"\x3F\x00" * 8) + b"\xFF"
+        self.rom[0x040000:0x040000 + len(empty_lz)] = empty_lz
+        for m in range(0x40):
+            _write_u24(self.rom, ctp.MAP32_PTR_HI_PC + m * 3, 0x088000)
+            _write_u24(self.rom, ctp.MAP32_PTR_LO_PC + m * 3, 0x088000)
+
+        # Shared empty OW sprite stream at $09:8000 (PC 0x048000)
+        self.rom[0x048000] = 0xFF
+        for ph_base in cssc.OW_SPR_PTRS_EXPANDED:
+            for m in range(0xA0):
+                _write_u16(self.rom, ph_base + m * 2, 0x8000)
+        self._ow_cursor = 0x8010
+
+        # Room headers: table at $30:8000 (PC 0x180000), headers starting at $30:8300 (PC 0x180300)
+        _write_u24(self.rom, sic.PC_ROOM_HEADER_PTR, 0x308000)
+        self.rom[sic.PC_ROOM_HEADER_BANK] = 0x30
+        total_rooms = 320 if enable_oosr else 296
+        for r in range(total_rooms):
+            hdr_snes = 0x8300 + r * 14
+            _write_u16(self.rom, 0x180000 + r * 2, hdr_snes)
+
+        # UW sprite pointer table at $09:D2B2 (PC 0x04D2B2), referenced via $04C298 operand
+        _write_u16(self.rom, cssc.ROOMS_SPRITE_PTR_PC, 0xD2B2)
+        # Empty UW list [sort=0x00, end=0xFF] at $09:8800 (PC 0x048800)
+        self.rom[0x048800] = 0x00
+        self.rom[0x048801] = 0xFF
+        for r in range(296):
+            _write_u16(self.rom, 0x04D2B2 + r * 2, 0x8800)
+        self._uw_cursor = 0x8810
+
+        if enable_oosr:
+            self.rom[cssc.OOSR_META_PC:cssc.OOSR_META_PC + 4] = b"OOSR"
+            _write_u16(self.rom, cssc.OOSR_META_PC + 4, 1)
+            _write_u16(self.rom, cssc.OOSR_META_PC + 6, 320)
+            _write_u24(self.rom, cssc.OOSR_META_PC + 8, 0x09EABC)
+            for r in range(24):
+                _write_u16(self.rom, 0x04EABC + r * 2, 0x8800)
+
+        if enable_oosg:
+            self.rom[cssc.OOSG_META_PC:cssc.OOSG_META_PC + 4] = b"OOSG"
+            _write_u16(self.rom, cssc.OOSG_META_PC + 4, 1)
+            self.rom[cssc.OOSG_META_PC + 6] = 0xDF
+            self.rom[cssc.OOSG_META_PC + 7] = 32
+            self.rom[cssc.OOSG_META_PC + 8] = 4
+            _write_u16(self.rom, cssc.OOSG_META_PC + 10, 128)
+            _write_u24(self.rom, cssc.OOSG_META_PC + 12, 0x5DFC00)
+            # Mark valid default worlds in OOSG WindowBank ($5D:FC00 -> PC 0x2EFC00)
+            for sh, worlds in cssc.DEFAULT_CUSTOM_3BPP_SPRITE_WORLDS.items():
+                for w in worlds:
+                    self.rom[0x2EFC00 + w * 32 + (sh - 0xDF)] = 0x23
+
+        # Baseline benign spritesets (e.g. $06/$09/$0C)
+        self.set_spriteset(0x04, [0xBB, 0xBC, 0x7F, 0x84])
+        self.set_spriteset(0x06, [0xC2, 0xBC, 0xBD, 0xC3])
+        self.set_spriteset(0x07, [0x81, 0xBC, 0xBD, 0x84])
+        self.set_spriteset(0x0A, [0x9E, 0xBC, 0xBD, 0xC3])
+        self.set_spriteset(0x0B, [0xA6, 0xBC, 0xB8, 0x84])
+        self.set_spriteset(0x0C, [0xC4, 0xB6, 0xC8, 0xB5])
+        self.set_spriteset(0x0E, [0xB0, 0x80, 0x7F, 0xB7])
+        self.set_spriteset(0x13, [0x89, 0x80, 0x8A, 0x8E])
+        self.set_spriteset(0x18, [0x89, 0xCA, 0xAA, 0xA9])
+        self.set_spriteset(0x25, [0xB0, 0x80, 0xAA, 0x83])
+        self.set_spriteset(0x62, [0x00, 0x00, 0x97, 0xB4])
+        self.set_spriteset(0x64, [0x92, 0x80, 0x9C, 0xC5])
+
+    def set_spriteset(self, blockset_id: int, global_sheets: list[int]) -> None:
+        off = cssc.SPRITE_BLOCKSET_PC + blockset_id * 4
+        for i, gs in enumerate(global_sheets):
+            self.rom[off + i] = (gs - 0x73) if gs else 0
+
+    def set_ow_meta(self, area_id: int, phase: int, spr_gfx: int, spr_pal: int = 0x00) -> None:
+        if area_id < 0x40:
+            self.rom[cssc.OW_SPR_GFX_PC + area_id + phase * 0x40] = spr_gfx
+            self.rom[cssc.OW_SPR_PAL_PC + area_id + phase * 0x40] = spr_pal
+        elif area_id < 0x80:
+            self.rom[cssc.OW_SPR_GFX_PC + area_id + 0x80] = spr_gfx
+            self.rom[cssc.OW_SPR_PAL_PC + area_id + 0x80] = spr_pal
+        elif area_id < 0xA0:
+            self.rom[cssc.SW_SPR_GFX_PC + (area_id - 0x80)] = spr_gfx
+            self.rom[cssc.SW_SPR_PAL_PC + (area_id - 0x80)] = spr_pal
+
+    def set_ow_sprites(self, area_id: int, phase: int, entries: list[tuple[int, int, int]]) -> None:
+        snes_off = self._ow_cursor
+        pc = ctp.snes_to_pc(0x090000 | snes_off)
+        for sy, sx, sid in entries:
+            self.rom[pc] = sy & 0xFF
+            self.rom[pc + 1] = sx & 0xFF
+            self.rom[pc + 2] = sid & 0xFF
+            pc += 3
+        self.rom[pc] = 0xFF
+        self._ow_cursor += len(entries) * 3 + 1
+        _write_u16(self.rom, cssc.OW_SPR_PTRS_EXPANDED[phase] + area_id * 2, snes_off)
+
+    def set_room(
+        self, room_id: int, spriteset: int, entries: list[tuple[int, int, int]],
+    ) -> None:
+        self.rom[0x180300 + room_id * 14 + 3] = spriteset
+        snes_off = self._uw_cursor
+        pc = ctp.snes_to_pc(0x090000 | snes_off)
+        self.rom[pc] = 0x00  # sort byte
+        pc += 1
+        for b0, b1, sid in entries:
+            self.rom[pc] = b0 & 0xFF
+            self.rom[pc + 1] = b1 & 0xFF
+            self.rom[pc + 2] = sid & 0xFF
+            pc += 3
+        self.rom[pc] = 0xFF
+        self._uw_cursor += 1 + len(entries) * 3 + 1
+        if room_id < 296:
+            _write_u16(self.rom, 0x04D2B2 + room_id * 2, snes_off)
+        else:
+            _write_u16(self.rom, 0x04EABC + (room_id - 296) * 2, snes_off)
+
+
+class TestSpriteSheetCompat(unittest.TestCase):
+    def test_every_vanilla_id_through_f2_is_mapped(self):
+        covered = (
+            set(cssc.PAGE0_INDEPENDENT_SPRITES)
+            | set(cssc.DYNAMIC_VRAM_SPRITES)
+            | set(cssc.SPRITE_SHEET_RULES)
+        )
+        missing = [sid for sid in range(0xF3) if sid not in covered]
+        self.assertEqual(missing, [])
+
+    def test_ow50_girlmaku_vs_eon_owl_caught(self):
+        # Case A: Static mismatch (SS 0x0B puts 0x84 in Slot 3 instead of 0xB5) + runtime collision
+        b = SyntheticRomBuilder()
+        b.set_ow_meta(0x50, 1, 0x0B)
+        b.set_ow_sprites(0x50, 1, [(16, 22, 0x0A), (4, 16, 0x9E)])
+        rep = cssc.scan_rom_sprite_compat(bytes(b.rom), root=ROOT)
+        self.assertTrue(any(m["map_id"] == "0x50" and m["sprite_id"] == "0x0A" for m in rep["ow_sheet_mismatches"]))
+        self.assertTrue(any(
+            c["map_id"] == "0x50" and c["victim_sprite_id"] == "0x0A" and c["colliding_slot"] == 3
+            for c in rep["ow_runtime_vram_collisions"]
+        ))
+
+        # Case B: Even with static SS 0x0C (Slot 3 = 0xB5), GirlMaku Slot 3 writes ($5C00/$5CC0/$5D00/$5DC0) collide
+        b2 = SyntheticRomBuilder()
+        b2.set_ow_meta(0x50, 1, 0x0C)
+        b2.set_ow_sprites(0x50, 1, [(16, 22, 0x0A), (4, 16, 0x9E)])
+        rep2 = cssc.scan_rom_sprite_compat(bytes(b2.rom), root=ROOT)
+        self.assertEqual([m for m in rep2["ow_sheet_mismatches"] if m["map_id"] == "0x50"], [])
+        cols = [c for c in rep2["ow_runtime_vram_collisions"] if c["map_id"] == "0x50"]
+        self.assertEqual(len(cols), 1)
+        self.assertEqual(cols[0]["victim_sprite_id"], "0x0A")
+        self.assertEqual(cols[0]["colliding_slot"], 3)
+        self.assertIn("0x5C00", cols[0]["vram_targets"])
+
+    def test_sw80_kydrog_stalfos_art_wipes_kydrog_not_farore(self):
+        b = SyntheticRomBuilder()
+        b.set_ow_meta(0x80, 1, 0x0C)
+        b.set_ow_sprites(0x80, 1, [(16, 8, 0x7B), (30, 7, 0x73), (17, 4, 0x59), (26, 11, 0x5A)])
+        rep = cssc.scan_rom_sprite_compat(bytes(b.rom), root=ROOT)
+        cols = [c for c in rep["ow_runtime_vram_collisions"] if c["map_id"] == "0x80"]
+        victims = {c["victim_sprite_id"] for c in cols}
+        self.assertIn("0x7B", victims)
+        self.assertIn("0x59", victims)
+        self.assertIn("0x5A", victims)
+        # Farore (0x73) reads Slot 2 (0xC8), untouched by Stalfos Slot 0/3 write
+        self.assertNotIn("0x73", victims)
+
+    def test_ow2a_soldier_0x80_skeleton_rejected_and_intropatrol_scoped(self):
+        b = SyntheticRomBuilder()
+        # OW $2A ph2 has SS 0x0E (Slot 1 = 0x80 Skeleton Soldiers) + 0x41 BlueSoldier -> must FAIL
+        b.set_ow_meta(0x2A, 2, 0x0E)
+        b.set_ow_sprites(0x2A, 2, [(10, 10, 0x41)])
+        # OW $2A ph1 has SS 0x0A (Slot 1 = 0xBC) + 0x41 -> must PASS
+        b.set_ow_meta(0x2A, 1, 0x0A)
+        b.set_ow_sprites(0x2A, 1, [(10, 10, 0x41)])
+        # OW $23 ph0 IntroPatrol (0x42 on 0x80) -> PASSES; ph1 0x42 on 0x80 -> FAILS
+        b.set_ow_meta(0x23, 0, 0x0E)
+        b.set_ow_sprites(0x23, 0, [(8, 8, 0x42)])
+        b.set_ow_meta(0x23, 1, 0x0E)
+        b.set_ow_sprites(0x23, 1, [(8, 8, 0x42)])
+
+        rep = cssc.scan_rom_sprite_compat(bytes(b.rom), root=ROOT)
+        mm_keys = {(m["map_id"], m["phase"], m["sprite_id"]) for m in rep["ow_sheet_mismatches"]}
+        self.assertIn(("0x2A", 2, "0x41"), mm_keys)
+        self.assertNotIn(("0x2A", 1, "0x41"), mm_keys)
+        self.assertNotIn(("0x23", 0, "0x42"), mm_keys)
+        self.assertIn(("0x23", 1, "0x42"), mm_keys)
+
+    def test_ow58_pikit_likelike_vs_ss07_and_ss13(self):
+        # Note: DW maps $40-$7F share a single OW_SPR_GFX slot across phases 1 and 2.
+        # Bad b68 config: SS 0x07 (Slot 3 = 0x84) + 0xAA Pikit -> caught!
+        b_bad = SyntheticRomBuilder()
+        b_bad.set_ow_meta(0x58, 1, 0x07)
+        b_bad.set_ow_sprites(0x58, 1, [(10, 10, 0xAA)])
+        rep_bad = cssc.scan_rom_sprite_compat(bytes(b_bad.rom), root=ROOT)
+        self.assertIn(
+            ("0x58", 1, "0xAA"),
+            {(m["map_id"], m["phase"], m["sprite_id"]) for m in rep_bad["ow_sheet_mismatches"]},
+        )
+
+        # Good Pikit config: SS 0x13 (Slot 3 = 0x8E), bad SwordShield 0x52 -> 0xAA passes, 0x52 caught!
+        b_good = SyntheticRomBuilder()
+        b_good.set_ow_meta(0x58, 2, 0x13)
+        b_good.set_ow_sprites(0x58, 2, [(10, 10, 0xAA), (12, 12, 0x52)])
+        rep_good = cssc.scan_rom_sprite_compat(bytes(b_good.rom), root=ROOT)
+        mm_keys = {(m["map_id"], m["phase"], m["sprite_id"]) for m in rep_good["ow_sheet_mismatches"]}
+        self.assertNotIn(("0x58", 2, "0xAA"), mm_keys)
+        self.assertIn(("0x58", 2, "0x52"), mm_keys)
+
+    def test_eon_owl_arrival_sheet_and_slot0_collision(self):
+        # Valid OW $40 with SS 0x18 (ArrivalSheet maps Slot 0 -> 0xB5 for 0x0A, 0x62->0xAA, 0x59/0x5A->0xA9, 0xB8->0xCA)
+        b_ok = SyntheticRomBuilder()
+        b_ok.set_ow_meta(0x40, 1, 0x18)
+        b_ok.set_ow_sprites(0x40, 1, [(39, 43, 0x0A), (10, 44, 0x62), (10, 39, 0x59), (15, 38, 0x5A), (53, 36, 0xB8)])
+        rep_ok = cssc.scan_rom_sprite_compat(bytes(b_ok.rom), root=ROOT)
+        self.assertEqual([m for m in rep_ok["ow_sheet_mismatches"] if m["map_id"] == "0x40"], [])
+
+        # Broken OW $40 with SS 0x06 (no ArrivalSheet, Slot 3 = 0xC3 != 0xB5)
+        b_bad = SyntheticRomBuilder()
+        b_bad.set_ow_meta(0x40, 2, 0x06)
+        b_bad.set_ow_sprites(0x40, 2, [(39, 43, 0x0A)])
+        rep_bad = cssc.scan_rom_sprite_compat(bytes(b_bad.rom), root=ROOT)
+        self.assertIn(
+            ("0x40", 2, "0x0A"),
+            {(m["map_id"], m["phase"], m["sprite_id"]) for m in rep_bad["ow_sheet_mismatches"]},
+        )
+
+        # Adding 0x14 EonScrub (needs 0x89 in Slot 0) onto OW $40 SS $18 collides with ArrivalSheet
+        b_ok.set_ow_sprites(0x40, 1, [(39, 43, 0x0A), (20, 20, 0x14)])
+        rep_col = cssc.scan_rom_sprite_compat(bytes(b_ok.rom), root=ROOT)
+        cols = [c for c in rep_col["ow_runtime_vram_collisions"] if c["map_id"] == "0x40"]
+        self.assertTrue(any(c["victim_sprite_id"] == "0x14" and c["colliding_slot"] == 0 for c in cols))
+
+    def test_wolfos_runtime_vram_collision_and_non_false_positive(self):
+        b = SyntheticRomBuilder()
+        b.set_ow_meta(0x1A, 2, 0x0E)
+        # 0x08 Octorok (Slot 2) collides with Wolfos (0xA9); 0x05 HelmetChuchu (Slot 0) & 0xEB (Page 0) do not
+        b.set_ow_sprites(0x1A, 2, [(10, 10, 0xA9), (12, 12, 0x08), (14, 14, 0x05), (16, 16, 0xEB)])
+        rep = cssc.scan_rom_sprite_compat(bytes(b.rom), root=ROOT)
+        cols = [c for c in rep["ow_runtime_vram_collisions"] if c["map_id"] == "0x1A"]
+        self.assertEqual(len(cols), 1)
+        self.assertEqual(cols[0]["victim_sprite_id"], "0x08")
+
+    def test_oosr_expanded_rooms_key_drops_overlords_and_unmapped_flagging(self):
+        b = SyntheticRomBuilder(enable_oosr=True)
+        # Room $03D: ss=0x24 (eff 0x64 Slot 1 = 0x80) + BlueSoldier 0x41 -> static mismatch caught via deref!
+        b.set_room(0x03D, 0x24, [(5, 5, 0x41), (0xFE, 0x00, 0xE4), (10, 0xE1, 0x08)])  # + small key drop + overlord
+        # Room $120: ss=0x22 (eff 0x62) + WindmillGuy 0xB2 + Wolfos 0xA9 -> UW runtime collision!
+        b.set_room(0x120, 0x22, [(7, 23, 0xB2), (23, 7, 0xA9)])
+        # Expanded OOSR Room $130 with unknown sprite 0xFA -> flagged as unmapped (no silent pass!)
+        b.set_room(0x130, 0x24, [(6, 6, 0xFA)])
+
+        rep = cssc.scan_rom_sprite_compat(bytes(b.rom), root=ROOT)
+        self.assertEqual(rep["dungeon_rooms_scanned"], 320)
+        self.assertTrue(any(m["room_id"] == "0x003D" and m["sprite_id"] == "0x41" for m in rep["dungeon_sheet_mismatches"]))
+        self.assertTrue(any(c["room_id"] == "0x0120" and c["victim_sprite_id"] == "0xB2" for c in rep["dungeon_runtime_vram_collisions"]))
+        unmapped_ids = {(u["room_id"], u["sprite_id"]) for u in rep["dungeon_unmapped_sprites"]}
+        self.assertEqual(unmapped_ids, {("0x0130", "0xFA")})  # key drop $E4 & overlord $08 NOT misreported!
+
+    def test_oosg_world_scoped_3bpp_validation(self):
+        b = SyntheticRomBuilder(enable_oosg=True)
+        # Put 0xFA (LW/DW/Dungeon ONLY) in spriteset $2A and assign to OW $82 (SpecialWorld w=2) vs OW $00 (LW w=0)
+        b.set_spriteset(0x2A, [0xBB, 0xBC, 0x7F, 0xFA])
+        b.set_spriteset(0x2B, [0xBB, 0xBC, 0x7F, 0xE3])  # 0xE3 is BG sheet in all worlds
+        b.set_ow_meta(0x00, 1, 0x2A)  # OK in LW
+        b.set_ow_meta(0x82, 1, 0x2A)  # Wrong world in SpecialWorld!
+        b.set_ow_meta(0x01, 1, 0x2B)  # BG sheet 0xE3 in sprite slot!
+
+        rep = cssc.scan_rom_sprite_compat(bytes(b.rom), root=ROOT)
+        fmt_keys = {(f["map_id"], f["sheet"], f["reason"]) for f in rep["ow_invalid_sheet_fmt"]}
+        self.assertNotIn(("0x00", "0xFA", "3bpp_sheet_wrong_world_0"), fmt_keys)
+        self.assertIn(("0x82", "0xFA", "3bpp_sheet_wrong_world_2"), fmt_keys)
+        self.assertIn(("0x01", "0xE3", "3bpp_bg_or_unmapped_sheet_in_sprite_slot"), fmt_keys)
+
+    def test_clean_valid_spritesets_and_disjoint_deku_leaf_pass(self):
+        b = SyntheticRomBuilder()
+        # OW $0E KaeporaGaebora (0x0A -> Slot 2 0xAA) + HelmetChuchu (0x05 -> Slot 0 0xB0)
+        b.set_ow_meta(0x0E, 1, 0x25)
+        b.set_ow_sprites(0x0E, 1, [(10, 10, 0x0A), (12, 12, 0x05)])
+        # OW $2D DekuLeaf (0x77 NMI $80-$B3) + BusinessScrub (0x14 Slot 2 $B8 tiles $84/$94/$A6/$B4)
+        b.set_spriteset(0x0F, [0xA6, 0xBC, 0xB8, 0x84])
+        b.set_ow_meta(0x2D, 1, 0x0F)
+        b.set_ow_sprites(0x2D, 1, [(10, 10, 0x77), (12, 12, 0x14)])
+        # Clean UW Room $000 with Intro Cave enemies (0x6D/0x6E/0x6F -> Slot 2 0x8F) & Solders (0xBC)
+        b.set_spriteset(0x41, [0xB9, 0xBC, 0x8F, 0xC5])
+        b.set_room(0x000, 0x01, [(5, 5, 0x6D), (6, 6, 0x6E), (7, 7, 0x6F), (8, 8, 0x41)])
+
+        rep = cssc.scan_rom_sprite_compat(bytes(b.rom), root=ROOT)
+        self.assertEqual(rep["summary"]["ow_sheet_mismatches"], 0)
+        self.assertEqual(rep["summary"]["ow_runtime_vram_collisions"], 0)
+        self.assertEqual(rep["summary"]["dungeon_sheet_mismatches"], 0)
+        self.assertEqual(rep["summary"]["dungeon_unmapped_sprites"], 0)
+
+    def test_unmapped_override_cannot_silently_pass(self):
+        b = SyntheticRomBuilder()
+        b.set_ow_meta(0x00, 1, 0x06)
+        b.set_ow_sprites(0x00, 1, [(5, 5, 0xF2)])  # temporarily remove 0xF2 to simulate unmapped custom sprite
+        with mock.patch.dict(cssc.SPRITE_SHEET_RULES, clear=True):
+            rep = cssc.scan_rom_sprite_compat(bytes(b.rom), root=ROOT)
+        self.assertEqual(rep["summary"]["ow_unmapped_sprites"], 1)
+        self.assertEqual(rep["ow_unmapped_sprites"][0]["sprite_id"], "0xF2")
+
+    def test_runtime_vram_asm_parser_reads_repo_contracts(self):
+        contracts = cssc.parse_runtime_vram_contracts(ROOT)
+        self.assertEqual(contracts["girl_maku_slots"], {0, 1, 2, 3})
+        self.assertEqual(contracts["kydrog_stalfos_slots"], [(0, 0xBB), (3, 0x80)])
+        self.assertEqual(contracts["eon_owl_arrival"], {"area": 0x40, "spriteset": 0x18, "slot": 0, "sheet": 0xB5})
+        self.assertEqual(contracts["wolfos_slots"], {2, 3})
+
+    def test_cli_strict_exit_codes(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            clean_path = Path(tmpdir) / "clean.sfc"
+            dirty_path = Path(tmpdir) / "dirty.sfc"
+
+            clean = SyntheticRomBuilder()
+            clean.set_ow_meta(0x00, 1, 0x06)
+            clean.set_ow_sprites(0x00, 1, [(5, 5, 0x41)])
+            clean_path.write_bytes(bytes(clean.rom))
+
+            dirty = SyntheticRomBuilder()
+            dirty.set_ow_meta(0x2A, 2, 0x0E)
+            dirty.set_ow_sprites(0x2A, 2, [(5, 5, 0x41)])
+            dirty_path.write_bytes(bytes(dirty.rom))
+
+            with redirect_stdout(io.StringIO()):
+                rc_clean = cssc.main(["--rom", str(clean_path), "--strict"])
+                rc_dirty = cssc.main(["--rom", str(dirty_path), "--strict"])
+            self.assertEqual(rc_clean, 0)
+            self.assertEqual(rc_dirty, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

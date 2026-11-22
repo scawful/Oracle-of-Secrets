@@ -590,7 +590,8 @@ Menu_OracleTreasureOwned:
 CheckPalaceItemPossession:
 {
   SEP #$30
-  LDA $040C : LSR A
+  LDA $040C : CMP.b #$20 : BCS .failure
+  LSR A
   JSL JumpTableLocal
   dw .no_item
   dw .no_item
@@ -606,6 +607,8 @@ CheckPalaceItemPossession:
   dw .titans_mitt
   dw .mirror_shield
   dw .red_mail
+  dw .failure
+  dw .failure
 }
 
 ; ==========================================================

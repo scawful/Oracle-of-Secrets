@@ -625,9 +625,12 @@ fi
 if [[ $emit_symbols -eq 1 ]]; then
   run_check overlap 1 python3 "$repo_root/Scripts/Build/check_zscream_overlap.py" --symbols "$symbols_path"
   run_check bank_overlap 1 python3 "$repo_root/Scripts/Build/check_bank_overlap.py" --symbols "$symbols_path"
+  run_check rom_pack_overlap 1 python3 "$repo_root/Scripts/Build/check_rom_pack_overlap.py" \
+    --rom "$patched_rom" --base-rom "$base_rom" --symbols "$symbols_path" --root "$repo_root"
 else
   omit_check overlap skipped "$(check_required overlap 0)" "--no-symbols requested; no fresh emission map"
   omit_check bank_overlap skipped "$(check_required bank_overlap 0)" "--no-symbols requested; no fresh emission map"
+  omit_check rom_pack_overlap skipped "$(check_required rom_pack_overlap 0)" "--no-symbols requested; no fresh emission map"
 fi
 
 # Generate annotations.json if requested (ASM @watch/@assert tags)

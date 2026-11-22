@@ -121,16 +121,27 @@ if defined("MM_DEKU_CAST_DEFINED")
   .mm_native_prep
 endif
 
-  ; Peacetime Deku Scrub NPCs
-  LDA.b AreaIndex : CMP.b #$2E : BNE .check_next
-    ; Deku Butler
-    LDA.b #$07 : STA.w SprAction, X
-    LDA.b #$03 : STA.w SprFrame, X
-    JMP +
-  .check_next
-  CMP.b #$2F : BNE .continue
+  ; Peacetime Deku Scrub NPCs (overworld OW $2E Butler / OW $2F Princess only).
+  ; Guard on outdoor ($1B == 0), GameState >= 2, and Tail Palace cleared
+  ; (Crystals & #$10) so Part 0 or pre-D2 visits despawn cleanly instead of
+  ; triggering post-D2 peacetime dialogue.
+  LDA.b $1B : BNE .continue
+  LDA.b AreaIndex : CMP.b #$2E : BEQ .peacetime_butler
+                    CMP.b #$2F : BNE .continue
+    ; OW $2F: Peacetime Deku Princess
     LDA.b #$08 : STA.w SprAction, X
     LDA.b #$04 : STA.w SprFrame, X
+    BRA .check_peacetime_gate
+  .peacetime_butler
+    ; OW $2E: Peacetime Deku Butler
+    LDA.b #$07 : STA.w SprAction, X
+    LDA.b #$03 : STA.w SprFrame, X
+  .check_peacetime_gate
+    LDA.l $7EF3C5 : CMP.b #$02 : BCC .despawn_peacetime ; GameState ($7EF3C5)
+    LDA.l Crystals  : AND.b #$10 : BEQ .despawn_peacetime ; !Crystal_D2_TailPalace
+    JMP +
+  .despawn_peacetime
+    STZ.w SprState, X
     JMP +
   .continue
 

@@ -105,6 +105,46 @@ EXPECTED_PERMISSIONS: dict[int, int] = {
     0xBF: BIT_LEFT | BIT_UP,
 }
 
+EXPECTED_INTRO_PERMISSIONS: dict[int, int] = {
+    **{m: 0x00 for m in range(0x00, 0x20)},
+    # Row 4 ($20-$27)
+    0x20: 0x00,
+    0x21: 0x00,
+    0x22: 0x00,
+    0x23: BIT_RIGHT | BIT_DOWN,
+    0x24: BIT_LEFT | BIT_DOWN,
+    0x25: 0x00,
+    0x26: 0x00,
+    0x27: 0x00,
+    # Row 5 ($28-$2F)
+    0x28: 0x00,
+    0x29: 0x00,
+    0x2A: BIT_RIGHT | BIT_DOWN,
+    0x2B: BIT_RIGHT | BIT_LEFT | BIT_DOWN | BIT_UP,
+    0x2C: BIT_LEFT | BIT_DOWN | BIT_UP,
+    0x2D: 0x00,
+    0x2E: 0x00,
+    0x2F: 0x00,
+    # Row 6 ($30-$37)
+    0x30: BIT_RIGHT,
+    0x31: BIT_RIGHT | BIT_LEFT,
+    0x32: BIT_RIGHT | BIT_LEFT | BIT_UP,
+    0x33: BIT_RIGHT | BIT_LEFT | BIT_DOWN | BIT_UP,
+    0x34: BIT_LEFT | BIT_DOWN | BIT_UP,
+    0x35: 0x00,
+    0x36: 0x00,
+    0x37: 0x00,
+    # Row 7 ($38-$3F)
+    0x38: 0x00,
+    0x39: 0x00,
+    0x3A: BIT_RIGHT,
+    0x3B: BIT_RIGHT | BIT_LEFT | BIT_UP,
+    0x3C: BIT_LEFT | BIT_UP,
+    0x3D: 0x00,
+    0x3E: 0x00,
+    0x3F: 0x00,
+}
+
 
 def snes_to_pc(addr: int) -> int:
     return ((addr >> 16) & 0x7F) * 0x8000 + (addr & 0x7FFF)
@@ -376,6 +416,8 @@ class SpecialOverworldEdgeGuardTests(unittest.TestCase):
         direction: int,
         vanilla_block: bool = False,
         x_in: int = 0x55,
+        gamestate: int = 2,
+        story2: int = 0,
     ) -> tuple[dict[str, int], bytearray]:
         rom = bytearray(self.rom)
         if vanilla_block:
@@ -384,13 +426,15 @@ class SpecialOverworldEdgeGuardTests(unittest.TestCase):
             rom[pc:pc + 2] = bytes((0x38, 0x6B))
         wram = bytearray(0x20000)
         wram[0x8A] = area8a & 0xFF
+        wram[0xF3C5] = gamestate & 0xFF
+        wram[0xF3C6] = story2 & 0xFF
         wram[0x27] = 0x11
         wram[0x28] = 0xEE
         wram[0x22:0x24] = (0x1234).to_bytes(2, "little")
         wram[0x20:0x22] = (0x5678).to_bytes(2, "little")
         wram[0x0FC2:0x0FC4] = (0x1110).to_bytes(2, "little")
         wram[0x0FC4:0x0FC6] = (0x2220).to_bytes(2, "little")
-        if 0x80 <= phys_map <= 0xBF:
+        if phys_map < 0x40 or (0x80 <= phys_map <= 0xBF):
             cell2 = (phys_map & 0x3F) * 2
             wram[0x0700:0x0702] = cell2.to_bytes(2, "little")
         res = _run_65816(
@@ -406,6 +450,7 @@ class SpecialOverworldEdgeGuardTests(unittest.TestCase):
 
     def test_legacy_label_aliases_primary_entry(self) -> None:
         self.assertEqual(self.labels["LyraEdgeGuard"], self.labels["SpecialOverworldEdgeGuard"])
+        self.assertIn("SpecialOverworldEdgeGuard_IntroPermissions", self.labels)
         self.assertIn("SpecialOverworldEdgeGuard_Permissions", self.labels)
         self.assertIn("SpecialOverworldEdgeGuard_DirMask", self.labels)
 
@@ -416,6 +461,7 @@ class SpecialOverworldEdgeGuardTests(unittest.TestCase):
             labels["Oracle_LyraEdgeGuard"],
             labels["Oracle_SpecialOverworldEdgeGuard"],
         )
+        self.assertIn("Oracle_SpecialOverworldEdgeGuard_IntroPermissions", labels)
         self.assertIn("Oracle_SpecialOverworldEdgeGuard_Permissions", labels)
         self.assertIn("Oracle_SpecialOverworldEdgeGuard_DirMask", labels)
 
@@ -538,6 +584,57 @@ class SpecialOverworldEdgeGuardTests(unittest.TestCase):
                 self.assertEqual(res["p"] & 1, 0)
         res, _ = self._call(area8a=0x99, phys_map=0x99, direction=DIR_RIGHT, vanilla_block=True)
         self.assertEqual(res["p"] & 1, 1)
+
+    def test_part0_intro_all_64_lw_maps_all_4_directions(self) -> None:
+        dir_bits = (BIT_RIGHT, BIT_LEFT, BIT_DOWN, BIT_UP)
+        for gs, s2 in ((0, 0x80), (1, 0x80), (2, 0x80)):
+            for phys in range(0x00, 0x40):
+                expected_mask = EXPECTED_INTRO_PERMISSIONS[phys]
+                for d, bit in zip(DIRECTIONS, dir_bits):
+                    should_allow = bool(expected_mask & bit)
+                    with self.subTest(gs=gs, s2=f"${s2:02X}", phys=f"${phys:02X}", direction=d):
+                        res, wram = self._call(
+                            area8a=phys,
+                            phys_map=phys,
+                            direction=d,
+                            x_in=0x00,
+                            gamestate=gs,
+                            story2=s2,
+                        )
+                        self.assertEqual(res["p"] & 0x30, 0x30, "M=8/X=8 corrupted")
+                        self.assertEqual(res["x"], 0x00)
+                        self.assertEqual(res["y"], d)
+                        self.assertEqual(res["db"], 0x02)
+                        if should_allow:
+                            self.assertEqual(res["p"] & 0x01, 0)
+                            self.assertEqual((wram[0x27], wram[0x28]), (0x11, 0xEE))
+                            self.assertEqual(int.from_bytes(wram[0x22:0x24], "little"), 0x1234)
+                            self.assertEqual(int.from_bytes(wram[0x20:0x22], "little"), 0x5678)
+                        else:
+                            self.assertEqual(res["p"] & 0x01, 1)
+                            self.assertEqual((wram[0x27], wram[0x28]), (0x00, 0x00))
+                            self.assertEqual(int.from_bytes(wram[0x22:0x24], "little"), 0x1110)
+                            self.assertEqual(int.from_bytes(wram[0x20:0x22], "little"), 0x2220)
+
+    def test_post_kydrog_releases_lw_perimeter(self) -> None:
+        for gs, s2 in ((2, 0x84), (2, 0x00), (3, 0x00)):
+            for phys in range(0x00, 0x40):
+                for d in DIRECTIONS:
+                    res, _ = self._call(area8a=phys, phys_map=phys, direction=d, gamestate=gs, story2=s2)
+                    self.assertEqual(res["p"] & 0x01, 0, f"gs={gs} s2=${s2:02X} phys=${phys:02X} d={d} stayed locked")
+
+    def test_part0_multi_area_parent_uses_0700_physical_map(self) -> None:
+        # Standing on Loom Beach NE $34 (parent=$33): East -> $35 blocked; W/S/N allowed
+        self.assertEqual(self._call(area8a=0x33, phys_map=0x34, direction=DIR_RIGHT, gamestate=0, story2=0x90)[0]["p"] & 1, 1)
+        for d in (DIR_LEFT, DIR_DOWN, DIR_UP):
+            self.assertEqual(self._call(area8a=0x33, phys_map=0x34, direction=d, gamestate=0, story2=0x90)[0]["p"] & 1, 0)
+        # Standing on Loom Beach SE $3C (parent=$33): East -> $3D & South blocked; W/N allowed
+        self.assertEqual(self._call(area8a=0x33, phys_map=0x3C, direction=DIR_RIGHT, gamestate=0, story2=0x90)[0]["p"] & 1, 1)
+        self.assertEqual(self._call(area8a=0x33, phys_map=0x3C, direction=DIR_DOWN, gamestate=0, story2=0x90)[0]["p"] & 1, 1)
+        for d in (DIR_LEFT, DIR_UP):
+            self.assertEqual(self._call(area8a=0x33, phys_map=0x3C, direction=d, gamestate=0, story2=0x90)[0]["p"] & 1, 0)
+        # Standing on Wayward SE $2C (parent=$23): East -> $2D Tail Pond blocked
+        self.assertEqual(self._call(area8a=0x23, phys_map=0x2C, direction=DIR_RIGHT, gamestate=0, story2=0x90)[0]["p"] & 1, 1)
 
 
 if __name__ == "__main__":

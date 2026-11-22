@@ -10,6 +10,8 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
+from dungeon_layout_preflight import final_writes, read_trace
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Agents"))
 from scene_director import pathfind
 
@@ -18,6 +20,11 @@ GRID = pathfind.GRID
 CELL = pathfind.CELL
 # $07:D7D8 is the US ALTTP underworld attribute jump table (LoROM).
 UW_VECTORS = 0x3D7D8
+# Separate-layer south stairs occupy a 4×4 Tile8 footprint on both planes.
+SEPARATE_LAYER_SOUTH_STAIR = 0xF9C
+RECTANGULAR_PIT_MASKS = {0xC2, 0xC3}
+DEEP_RIM_CORNERS = {*range(0x118, 0x11C), *range(0xFA2, 0xFA6)}
+DEEP_RIM_OBJECTS = {0x07, 0x08, 0x67, 0x68} | DEEP_RIM_CORNERS
 INTERACTION_SPRITES = {
     0xA3: ("cart", "Board"),
     0xAF: ("lever", "Strike"),
@@ -135,6 +142,11 @@ def room_interactions(dossier):
         add("stairs", "Stair", "Traverse", layer,
             [CELL * stair["x"], CELL * stair["y"], 24, 24],
             destination=stair.get("vanilla_destination_room"), resolution=stair["status"])
+    for obj in dossier.get("objects", []):
+        if int(obj["object_id"], 16) == SEPARATE_LAYER_SOUTH_STAIR:
+            add("stairs", "In-room stair", "Change floor", None,
+                [CELL * obj["x"], CELL * obj["y"], 4 * CELL, 4 * CELL],
+                object_index=obj["stream_index"])
     for door in dossier.get("doors", []):
         bounds = door["bounds_px"]
         add("door", f'{door["direction"]} · {door["type"]}', "Traverse", None,
@@ -222,6 +234,208 @@ def check_route(check, grids, areas, preview_incomplete=False):
             "path_px": path}
 
 
+def rectangle_cells(rect):
+    if (len(rect) != 4 or any(type(v) is not int for v in rect)
+            or not (0 <= rect[0] < rect[2] <= GRID and 0 <= rect[1] < rect[3] <= GRID)):
+        raise ValueError("Pit mask bounds must be [left, top, right, bottom] in Tile8, with exclusive ends")
+    left, top, right, bottom = rect
+    return {(x, y) for y in range(top, bottom) for x in range(left, right)}
+
+
+def rim_cells(points):
+    """Rasterize a simple closed cardinal loop in Tile8 coordinates."""
+    if (len(points) < 4 or any(len(point) != 2 or any(
+            type(v) is not int or not 0 <= v < GRID for v in point) for point in points)):
+        raise ValueError("Rim loop needs at least four Tile8 vertices")
+    cells = set()
+    for (x, y), (nx, ny) in zip(points, points[1:] + points[:1]):
+        if (x == nx) == (y == ny):
+            raise ValueError("Rim edges must be nonzero and cardinal")
+        distance = abs(nx - x) + abs(ny - y)
+        dx, dy = (nx - x) // distance, (ny - y) // distance
+        edge = {(x + dx * step, y + dy * step) for step in range(distance)}
+        if edge & cells:
+            raise ValueError("Rim loop overlaps or crosses itself")
+        cells.update(edge)
+    return cells
+
+
+def oriented_rim_corners(vertices):
+    """Derive the native deep corner family and facing from the closed cut."""
+    area2 = sum(x * ny - nx * y for (x, y), (nx, ny) in
+                zip(vertices, vertices[1:] + vertices[:1]))
+    if not area2:
+        raise ValueError("Oriented rim needs a nonzero enclosed area")
+    winding = 1 if area2 > 0 else -1
+    result = {}
+    for index, (x, y) in enumerate(vertices):
+        px, py = vertices[index - 1]
+        nx, ny = vertices[(index + 1) % len(vertices)]
+        turn = (x - px) * (ny - y) - (y - py) * (nx - x)
+        if not turn:
+            raise ValueError("Oriented rim vertices must be turns")
+        # With a convex pit corner, the two incident edges enclose the
+        # opening. With a concave pit corner, they enclose solid rock.
+        encloses_pit = turn * winding > 0
+        solid_x, solid_y = px + nx - 2 * x, py + ny - 2 * y
+        if encloses_pit:
+            solid_x, solid_y = -solid_x, -solid_y
+        facing = 2 * (solid_x > 0) + (solid_y > 0)
+        result[(x, y)] = (0x118 if encloses_pit else 0xFA2) + facing
+    return result
+
+
+def check_rim(check, owners, objects=None):
+    vertices = check["rim_loop_tile8"]
+    loop = rim_cells(vertices)
+    corners = {tuple(point) for point in vertices}
+    ports = {}
+    for port in check.get("rim_ports", []):
+        points = rectangle_cells(port["bounds_tile8"])
+        if points & ports.keys() or not points <= loop:
+            raise ValueError("Rim ports must be disjoint parts of the declared loop")
+        ports.update(dict.fromkeys(points, {int(value, 0) for value in port["object_ids"]}))
+    gaps = sorted(point for point in loop if owners.get((0, *point)) not in
+                  ports.get(point, DEEP_RIM_CORNERS if point in corners else DEEP_RIM_OBJECTS))
+    result = dict(rim_cells=len(loop), rim_gap_tile8=gaps,
+                  rim_gap_owners=[owners.get((0, *point)) for point in gaps])
+    if check.get("verify_rim_orientation"):
+        placements = {}
+        for obj in (objects or {}).values():
+            if obj["object_id_dec"] in DEEP_RIM_CORNERS and any(
+                    tile["layer"] == 0 for tile in obj["tiles"]):
+                point = (obj["object_x"], obj["object_y"])
+                placements.setdefault(point, []).append(obj["object_id_dec"])
+        issues = []
+        for point, expected in oriented_rim_corners(vertices).items():
+            placed = placements.get(point, [])
+            visible = owners.get((0, *point))
+            if placed != [expected] or (point not in ports and visible != expected):
+                issues.append(dict(tile8=point, expected_object_id=expected,
+                                   placed_object_ids=placed, visible_object_id=visible))
+        result.update(rim_orientation_issues=issues,
+                      rim_orientation_tile8=[issue["tile8"] for issue in issues])
+    return result
+
+
+def check_wall_contact(check, attrs, kinds):
+    """Check the layout wall face and the terrain immediately beside it."""
+    x, y = check["wall_tile8"]
+    length = check["length"]
+    dx, dy = {"north": (0, -1), "south": (0, 1), "east": (1, 0), "west": (-1, 0)}[
+        check["floor_side"]]
+    if any(type(v) is not int for v in (x, y, length)) or not 0 < length <= GRID:
+        raise ValueError("Wall contact requires an integer anchor and positive Tile8 length")
+    walls = [(x + abs(dy) * i, y + abs(dx) * i) for i in range(length)]
+    adjacent = [(col + dx, row + dy) for col, row in walls]
+    if any(not (0 <= col < GRID and 0 <= row < GRID) for col, row in walls + adjacent):
+        raise ValueError("Wall contact extends beyond the room")
+    allowed = {"walkable": {"floor", "rail"}, "pit": {"pit"}}.get(
+        check.get("adjacent", "walkable"))
+    if allowed is None:
+        raise ValueError("Wall contact adjacent terrain must be walkable or pit")
+    grid = attrs[check["layer"]]
+    mismatches = [cell for cells, expected in ((walls, {"solid"}), (adjacent, allowed))
+                  for cell in cells if kinds[grid[cell[1] * GRID + cell[0]]] not in expected]
+    return {**check, "wall_cells": walls, "adjacent_cells": adjacent, "mismatch_tile8": mismatches,
+            "status": "finding" if mismatches else "passed"}
+
+
+def check_door_access(check, doors, grids):
+    """Check a straight body-width approach to an authored doorway."""
+    index = check["door_index"]
+    door, = [door for door in doors if door["index"] == index]
+    if [door["tile_x"], door["tile_y"]] != check["door_tile8"]:
+        raise ValueError(f"Door {index} anchor differs from the door access intent")
+    start, end = (tuple(check[key]) for key in ("from_px", "to_px"))
+    if any(len(point) != 2 or any(type(v) is not int or not 0 <= v < 512 for v in point)
+           for point in (start, end)):
+        raise ValueError("Door access endpoints must be room-local pixel coordinates")
+    bounds = door["bounds_px"]
+    left, top = bounds["x"], bounds["y"]
+    right, bottom = left + bounds["width"], top + bounds["height"]
+    x, y = end
+    direction = door["direction"]
+    if direction in ("North", "South"):
+        aligned = left <= x and x + 16 <= right and start[0] == x
+        gap = y + 8 - bottom if direction == "North" else top - (y + 24)
+        aligned &= start[1] > y if direction == "North" else start[1] < y
+    else:
+        aligned = top <= y + 8 and y + 24 <= bottom and start[1] == y
+        gap = x - right if direction == "West" else left - (x + 16)
+        aligned &= start[0] > x if direction == "West" else start[0] < x
+    if not aligned or not 0 <= gap <= CELL:
+        raise ValueError(f"Door {index} access must end within one tile of its interior mouth")
+    grid = grids[check["layer"]]
+    poses = [(px, py) for py in range(min(start[1], y), max(start[1], y) + 1)
+             for px in range(min(start[0], x), max(start[0], x) + 1)]
+    blockers = sorted({cell for px, py in poses if not grid.link_fits(px, py)
+                       for cell in pathfind.link_cells(px, py) if grid.kind(*cell) != "floor"})
+    return {**check, "door_direction": direction, "blocked_tile8": blockers,
+            "status": "passed" if not blockers else "finding"}
+
+
+def check_pit_mask(check, upper, kinds, painted, bed=()):
+    bounds = rectangle_cells(check["bounds_tile8"])
+    allowed = set().union(*(rectangle_cells(rect)
+                            for rect in check.get("allow_overdraw_tile8", [])))
+    if not allowed <= bounds:
+        raise ValueError("Allowed pit mask overdraw must lie inside the check bounds")
+    required = {(x, y) for x, y in bounds if kinds[upper[y * GRID + x]] == "pit"}
+    coverage = painted & bounds
+    missing = required - coverage
+    overdraw = coverage - required - allowed
+    bed_gaps = required.difference(bed) if check.get("bed_object_ids") else set()
+    return {**check, "required_cells": len(required), "painted_cells": len(coverage),
+            "missing_tile8": sorted(missing), "overdraw_tile8": sorted(overdraw),
+            "bed_gap_tile8": sorted(bed_gaps),
+            "status": "passed" if required and not (missing or overdraw or bed_gaps) else "finding"}
+
+
+def check_walk_surface(check, upper, lower, kinds, owners):
+    """Test the last drawn material on lower walkable cells exposed by the pit."""
+    material_ids = {int(value, 0) for value in check["walk_surface_ids"]}
+    cells = {(x, y) for x, y in rectangle_cells(check["bounds_tile8"])
+             if kinds[upper[y * GRID + x]] == "pit"
+             and kinds[lower[y * GRID + x]] == "floor"}
+    missing = sorted(point for point in cells if owners.get((1, *point)) not in material_ids)
+    return dict(walk_surface_cells=len(cells), walk_surface_gap_tile8=missing,
+                walk_surface_gap_owners=[owners.get((1, *point)) for point in missing])
+
+
+def inspect_pit_masks(z3ed, rom, room, checks, upper, lower, kinds, project_context=None):
+    """Read floor-mask paint events from a fresh room-bound renderer trace."""
+    with TemporaryDirectory(prefix="oos-pit-mask-") as directory:
+        path = Path(directory) / "paint.json"
+        options = [f"--project-context={project_context.resolve()}"] if project_context else []
+        read_z3ed(z3ed, rom, room, "dungeon-object-validate", f"--trace-out={path}", *options)
+        objects, trace_room, _, trace_sha = read_trace(path, digest(path.read_bytes()))
+    if trace_room != room:
+        raise ValueError("Pit mask paint trace is bound to a different room")
+    painted = {(tile["x_tile"], tile["y_tile"]) for obj in objects.values()
+               if obj["object_id_dec"] in RECTANGULAR_PIT_MASKS
+               for tile in obj["tiles"] if tile["layer"] == 0}
+    results = []
+    owners = {key: obj["object_id_dec"] for key, (obj, _) in final_writes(objects).items()} if any(
+        check.get("rim_loop_tile8") or check.get("walk_surface_ids") for check in checks) else {}
+    for check in checks:
+        bed_ids = {int(value, 0) for value in check.get("bed_object_ids", [])}
+        bed = {(tile["x_tile"], tile["y_tile"]) for obj in objects.values()
+               if obj["object_id_dec"] in bed_ids
+               for tile in obj["tiles"] if tile["layer"] == 1}
+        result = check_pit_mask(check, upper, kinds, painted, bed) | {"trace_sha256": trace_sha}
+        if check.get("rim_loop_tile8"):
+            result.update(check_rim(check, owners, objects))
+            if result["rim_gap_tile8"] or result.get("rim_orientation_issues"):
+                result["status"] = "finding"
+        if check.get("walk_surface_ids"):
+            result.update(check_walk_surface(check, upper, lower, kinds, owners))
+            if not result["walk_surface_cells"] or result["walk_surface_gap_tile8"]:
+                result["status"] = "finding"
+        results.append(result)
+    return results
+
+
 def audit(rom, room, z3ed, intent, attributes, project_context=None):
     raw_rom = rom.read_bytes()
     body = raw_rom
@@ -249,6 +463,13 @@ def audit(rom, room, z3ed, intent, attributes, project_context=None):
     preview_incomplete = "unrecognized" in collision.get("custom_tile_types", "")
     checks = [check_route(check, grids, areas, preview_incomplete)
               for check in intent.get("routes", [])]
+    door_access = [check_door_access(check, dossier.get("doors", []), grids)
+                   for check in intent.get("door_access", [])]
+    wall_contacts = [check_wall_contact(check, attrs, kinds) for check in intent.get("wall_contacts", [])]
+    pit_masks = []
+    if intent.get("pit_masks"):
+        pit_masks = inspect_pit_masks(z3ed, rom, room, intent["pit_masks"], attrs["upper"], attrs["lower"],
+                                      kinds, project_context)
     if rom.read_bytes() != raw_rom:
         raise ValueError("ROM changed during inspection. Retry against a stable copy")
     return {
@@ -259,11 +480,13 @@ def audit(rom, room, z3ed, intent, attributes, project_context=None):
                            "area_sizes": dict(Counter(i for i in areas[layer] if i))}
                    for layer in LAYERS},
         "tile_kinds": kinds, "interactions": interactions, "routes": checks,
+        "pit_masks": pit_masks, "door_access": door_access, "wall_contacts": wall_contacts,
         "limits": [
             "Geometry model. Mapped areas can include padding outside the room.",
             "Interaction markers show nearby walking areas. Effects, drops and transitions are not simulated.",
             "Cart movement, enemy motion, dynamic tile changes and sub-tile routes require separate evidence.",
-        ],
+        ] + (["Mask coverage uses renderer tile writes. Check final draw order, hardware priority and occlusion in a native frame."]
+             if pit_masks else []),
     }
 
 
@@ -271,7 +494,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rom", required=True, type=Path)
     parser.add_argument("--room", required=True, type=lambda text: int(text, 16))
-    parser.add_argument("--intent", type=Path, help="Optional JSON room route expectations")
+    parser.add_argument("--intent", type=Path, help="Optional room layout and route intent JSON")
     parser.add_argument("--attributes", type=Path, help="Optional binary snapshot of both collision maps")
     parser.add_argument("--project-context", type=Path, help="Optional Yaze project descriptor for room metadata")
     parser.add_argument("--z3ed", default="z3ed")
@@ -300,7 +523,9 @@ def main(argv=None):
             print(json.dumps(report, indent=2))
         findings = {"unexpected_walk_access", "no_walk_route", "unresolved_endpoint",
                     "unverified_no_path"}
-        return int(args.fail_on_findings and any(r["status"] in findings for r in report["routes"]))
+        failed = any(r["status"] in findings for r in report["routes"]) or any(
+            r["status"] == "finding" for r in report["pit_masks"] + report["door_access"] + report["wall_contacts"])
+        return int(args.fail_on_findings and failed)
     except subprocess.CalledProcessError as error:
         print(f"Room inspection failed ({error.returncode}): {error.stderr.strip()}", file=sys.stderr)
     except (OSError, ValueError, KeyError, TypeError, IndexError) as error:

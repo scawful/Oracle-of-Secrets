@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 import re
+import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -14,6 +15,7 @@ from typing import Any
 
 
 BUNDLE_PATH = Path("Data/dialogue/expanded_messages.json")
+REGISTRY_PATH = Path("Data/dialogue/message_registry.json")
 ASM_INCLUDE_PATH = Path("Core/Generated/expanded_messages.asm")
 MESSAGE_WRAPPER_PATH = Path("Core/message.asm")
 PROGRESSION_PATH = Path("Core/progression.asm")
@@ -120,6 +122,8 @@ class MessageSourceContract:
     message_count: int
     data_size: int
     bundle_sha256: str
+    next_append_id: int | None = None
+    registry_range_count: int = 0
 
 
 def _load_bundle(bundle_path: Path) -> tuple[dict[str, Any], bytes, str]:
@@ -557,7 +561,234 @@ def _validate_progression(progression_path: Path) -> None:
         )
 
 
-def validate_contract(root: Path) -> MessageSourceContract:
+HEX_ID_RE = re.compile(r"^0x[0-9A-Fa-f]{3,4}$")
+ALLOWED_REGISTRY_STATUSES = frozenset({
+    "occupied",
+    "reserved-placeholder",
+    "reservation-disputed",
+})
+ALLOWED_EXPECTED_CONTENT = frozenset({"authored", "placeholder"})
+
+
+def _parse_registry_hex(value: Any, field: str) -> int:
+    if not isinstance(value, str) or not HEX_ID_RE.fullmatch(value):
+        raise MessageSourceContractError(
+            f"message registry field {field!r} must be a 0x-prefixed hex ID, got {value!r}"
+        )
+    return int(value, 16)
+
+
+def _load_registry_json(registry_path: Path) -> dict[str, Any]:
+    try:
+        raw = registry_path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise MessageSourceContractError(
+            f"cannot read message registry {registry_path}: {exc}"
+        ) from exc
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise MessageSourceContractError(
+            f"message registry is not valid JSON: {exc}"
+        ) from exc
+    if not isinstance(data, dict):
+        raise MessageSourceContractError("message registry must be a JSON object")
+    return data
+
+
+def parse_registry_allocations(
+    registry: dict[str, Any],
+) -> tuple[int, int, dict[int, dict[str, Any]]]:
+    """Validate registry schema, monotonic range ordering, and zero ID collisions.
+
+    Returns (current_expanded_end, next_append_id, id_to_range_entry).
+    """
+    if registry.get("format") != "oos-message-registry":
+        raise MessageSourceContractError(
+            "message registry format must be 'oos-message-registry'"
+        )
+    if (
+        not isinstance(registry.get("version"), int)
+        or isinstance(registry.get("version"), bool)
+        or registry["version"] != 1
+    ):
+        raise MessageSourceContractError("message registry version must be integer 1")
+    if registry.get("renumber_policy") != "freeze-published-ids":
+        raise MessageSourceContractError(
+            "message registry renumber_policy must be 'freeze-published-ids'"
+        )
+
+    expanded_base = _parse_registry_hex(registry.get("expanded_base"), "expanded_base")
+    if expanded_base != FIRST_MESSAGE_ID:
+        raise MessageSourceContractError(
+            f"message registry expanded_base 0x{expanded_base:03X} != 0x{FIRST_MESSAGE_ID:03X}"
+        )
+
+    current_end = _parse_registry_hex(
+        registry.get("current_expanded_end"), "current_expanded_end"
+    )
+    next_append = _parse_registry_hex(
+        registry.get("next_append_id"), "next_append_id"
+    )
+    if next_append != current_end + 1:
+        raise MessageSourceContractError(
+            f"message registry next_append_id 0x{next_append:03X} must equal "
+            f"current_expanded_end + 1 (0x{current_end + 1:03X})"
+        )
+
+    ranges = registry.get("ranges")
+    if not isinstance(ranges, list) or not ranges:
+        raise MessageSourceContractError("message registry must contain a non-empty 'ranges' list")
+
+    allocated: dict[int, dict[str, Any]] = {}
+    prev_end = FIRST_MESSAGE_ID - 1
+    for idx, entry in enumerate(ranges):
+        if not isinstance(entry, dict):
+            raise MessageSourceContractError(f"message registry range[{idx}] must be an object")
+        start = _parse_registry_hex(entry.get("start"), f"ranges[{idx}].start")
+        end = _parse_registry_hex(entry.get("end"), f"ranges[{idx}].end")
+        owner = entry.get("owner")
+        status = entry.get("status")
+        expected_content = entry.get("expected_content")
+        purpose = entry.get("purpose")
+        if not isinstance(owner, str) or not owner.strip():
+            raise MessageSourceContractError(f"message registry range[{idx}] missing non-empty 'owner'")
+        if status not in ALLOWED_REGISTRY_STATUSES:
+            raise MessageSourceContractError(
+                f"message registry range[{idx}] ({owner}) has invalid status {status!r}"
+            )
+        if expected_content not in ALLOWED_EXPECTED_CONTENT:
+            raise MessageSourceContractError(
+                f"message registry range[{idx}] ({owner}) has invalid expected_content {expected_content!r}"
+            )
+        if not isinstance(purpose, str) or not purpose.strip():
+            raise MessageSourceContractError(f"message registry range[{idx}] ({owner}) missing 'purpose'")
+        if end < start:
+            raise MessageSourceContractError(
+                f"message registry range[{idx}] ({owner}) has descending bounds "
+                f"0x{start:03X}..0x{end:03X}"
+            )
+        if start < FIRST_MESSAGE_ID:
+            raise MessageSourceContractError(
+                f"message registry range[{idx}] ({owner}) starts below 0x{FIRST_MESSAGE_ID:03X}"
+            )
+
+        # Check explicit ID collisions before monotonicity/gap so overlap errors are crystal clear.
+        for msg_id in range(start, end + 1):
+            existing = allocated.get(msg_id)
+            if existing is not None:
+                raise MessageSourceContractError(
+                    f"expanded message ID collision at 0x{msg_id:03X}: "
+                    f"range[{idx}] owner {owner!r} (0x{start:03X}..0x{end:03X}) overlaps "
+                    f"existing owner {existing['owner']!r} ({existing['start']}..{existing['end']})"
+                )
+
+        if start <= prev_end:
+            raise MessageSourceContractError(
+                f"message registry range[{idx}] ({owner}) 0x{start:03X}..0x{end:03X} "
+                f"is out of monotonic order (previous range ended at 0x{prev_end:03X})"
+            )
+        if start != prev_end + 1:
+            raise MessageSourceContractError(
+                f"message registry gap before range[{idx}] ({owner}): "
+                f"expected 0x{prev_end + 1:03X}, found 0x{start:03X}"
+            )
+
+        for msg_id in range(start, end + 1):
+            allocated[msg_id] = entry
+        prev_end = end
+
+    if prev_end != current_end:
+        raise MessageSourceContractError(
+            f"message registry ranges end at 0x{prev_end:03X}, "
+            f"which does not match declared current_expanded_end 0x{current_end:03X}"
+        )
+
+    return current_end, next_append, allocated
+
+
+def _validate_registry(
+    registry_path: Path, bundle: dict[str, Any]
+) -> tuple[int, int]:
+    """Validate Data/dialogue/message_registry.json against expanded_messages.json."""
+    registry = _load_registry_json(registry_path)
+    current_end, next_append, allocated = parse_registry_allocations(registry)
+    bundle_last_id = FIRST_MESSAGE_ID + len(bundle["messages"]) - 1
+
+    if current_end != bundle_last_id:
+        raise MessageSourceContractError(
+            f"message registry current_expanded_end 0x{current_end:03X} does not match "
+            f"expanded_messages.json last ID 0x{bundle_last_id:03X} "
+            f"(every appended message must be registered in {REGISTRY_PATH.as_posix()})"
+        )
+
+    for entry in bundle["messages"]:
+        abs_id = FIRST_MESSAGE_ID + entry["id"]
+        reg_entry = allocated[abs_id]
+        text_stripped = entry["text"].strip()
+        if reg_entry["expected_content"] == "placeholder" and text_stripped not in ("", "..."):
+            raise MessageSourceContractError(
+                f"expanded message 0x{abs_id:03X} ({reg_entry['owner']}) has authored text "
+                "but message_registry.json still marks expected_content='placeholder'"
+            )
+        if reg_entry["expected_content"] == "authored" and text_stripped == "...":
+            raise MessageSourceContractError(
+                f"expanded message 0x{abs_id:03X} ({reg_entry['owner']}) still contains "
+                "placeholder '...' text while message_registry.json marks expected_content='authored'"
+            )
+
+    return next_append, len(registry["ranges"])
+
+
+def compare_registries_for_collisions(
+    local_registry: dict[str, Any],
+    other_registry: dict[str, Any],
+    *,
+    other_label: str = "other",
+) -> list[str]:
+    """Detect conflicting owner claims across two branches' message registries."""
+    _, _, local_map = parse_registry_allocations(local_registry)
+    _, _, other_map = parse_registry_allocations(other_registry)
+    collisions: list[str] = []
+    for msg_id in sorted(set(local_map) & set(other_map)):
+        loc_owner = local_map[msg_id]["owner"]
+        oth_owner = other_map[msg_id]["owner"]
+        if loc_owner != oth_owner:
+            collisions.append(
+                f"0x{msg_id:03X}: local owner {loc_owner!r} conflicts with "
+                f"{other_label} owner {oth_owner!r}"
+            )
+    return collisions
+
+
+def check_proposed_claim(
+    registry: dict[str, Any],
+    owner: str,
+    start_id: int,
+    end_id: int,
+) -> None:
+    """Preflight a candidate expanded-message ID claim (OWNER:START..END)."""
+    if end_id < start_id:
+        raise MessageSourceContractError(
+            f"proposed claim {owner!r} has descending bounds 0x{start_id:03X}..0x{end_id:03X}"
+        )
+    _, next_append, allocated = parse_registry_allocations(registry)
+    for msg_id in range(start_id, end_id + 1):
+        existing = allocated.get(msg_id)
+        if existing is not None:
+            raise MessageSourceContractError(
+                f"proposed claim {owner!r} collides at 0x{msg_id:03X} with existing owner "
+                f"{existing['owner']!r} ({existing['start']}..{existing['end']}); "
+                f"next free ID is 0x{next_append:03X}"
+            )
+    if start_id != next_append:
+        raise MessageSourceContractError(
+            f"proposed claim {owner!r} starts at 0x{start_id:03X}, but append claims "
+            f"must start monotonically at next_append_id 0x{next_append:03X}"
+        )
+
+
+def validate_contract(root: Path, *, require_registry: bool = True) -> MessageSourceContract:
     root = root.resolve()
     bundle, _, bundle_hash = _load_bundle(root / BUNDLE_PATH)
     expected_messages = _encode_bundle_messages(bundle)
@@ -566,14 +797,44 @@ def validate_contract(root: Path) -> MessageSourceContract:
     )
     _validate_wrapper(root / MESSAGE_WRAPPER_PATH)
     _validate_progression(root / PROGRESSION_PATH)
+
+    registry_path = root / REGISTRY_PATH
+    next_append_id: int | None = None
+    range_count = 0
+    if registry_path.is_file() or require_registry:
+        next_append_id, range_count = _validate_registry(registry_path, bundle)
+
     return MessageSourceContract(
         message_count=len(labels),
         data_size=len(encoded),
         bundle_sha256=bundle_hash,
+        next_append_id=next_append_id,
+        registry_range_count=range_count,
     )
 
 
-def main() -> int:
+def _parse_claim_arg(spec: str) -> tuple[str, int, int]:
+    if ":" not in spec:
+        raise MessageSourceContractError(
+            f"claim spec must be OWNER:START..END (or OWNER:ID), got {spec!r}"
+        )
+    owner, span = spec.split(":", 1)
+    owner = owner.strip()
+    if not owner:
+        raise MessageSourceContractError(f"empty owner in claim spec {spec!r}")
+    sep = ".." if ".." in span else ("-" if "-" in span else None)
+    if sep is None:
+        val = int(span.strip().replace("$", "0x"), 0)
+        return owner, val, val
+    a_s, b_s = span.split(sep, 1)
+    return (
+        owner,
+        int(a_s.strip().replace("$", "0x"), 0),
+        int(b_s.strip().replace("$", "0x"), 0),
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--root",
@@ -581,18 +842,89 @@ def main() -> int:
         default=Path(__file__).resolve().parents[2],
         help="Oracle repo root (default: repo root)",
     )
-    args = parser.parse_args()
+    parser.add_argument(
+        "--compare-registry",
+        type=Path,
+        action="append",
+        default=[],
+        help="Compare local message_registry.json against another branch's registry JSON for ID collisions",
+    )
+    parser.add_argument(
+        "--compare-git-ref",
+        action="append",
+        default=[],
+        help="Compare local message_registry.json against <git-ref>:Data/dialogue/message_registry.json",
+    )
+    parser.add_argument(
+        "--check-claim",
+        action="append",
+        default=[],
+        help="Preflight a proposed append claim OWNER:START..END (e.g. goron-npcs:0x234..0x238)",
+    )
+    parser.add_argument(
+        "--next-id",
+        action="store_true",
+        help="Print the next free expanded message ID and exit",
+    )
+    args = parser.parse_args(argv)
 
     try:
-        contract = validate_contract(args.root)
+        contract = validate_contract(args.root, require_registry=True)
+        local_reg = _load_registry_json(args.root.resolve() / REGISTRY_PATH)
+
+        for other_path in args.compare_registry:
+            other_reg = _load_registry_json(other_path)
+            collisions = compare_registries_for_collisions(
+                local_reg, other_reg, other_label=str(other_path)
+            )
+            if collisions:
+                raise MessageSourceContractError(
+                    "cross-branch expanded message ID collision(s): "
+                    + "; ".join(collisions)
+                )
+
+        for ref in args.compare_git_ref:
+            proc = subprocess.run(
+                ["git", "-C", str(args.root.resolve()), "show", f"{ref}:{REGISTRY_PATH.as_posix()}"],
+                capture_output=True,
+                text=True,
+            )
+            if proc.returncode != 0:
+                raise MessageSourceContractError(
+                    f"unable to read {REGISTRY_PATH.as_posix()} from git ref {ref!r}: {proc.stderr.strip()}"
+                )
+            other_reg = json.loads(proc.stdout)
+            collisions = compare_registries_for_collisions(
+                local_reg, other_reg, other_label=f"git:{ref}"
+            )
+            if collisions:
+                raise MessageSourceContractError(
+                    "cross-branch expanded message ID collision(s): "
+                    + "; ".join(collisions)
+                )
+
+        for claim_spec in args.check_claim:
+            owner, start_id, end_id = _parse_claim_arg(claim_spec)
+            check_proposed_claim(local_reg, owner, start_id, end_id)
+
     except MessageSourceContractError as exc:
         print(f"ERROR: expanded message source contract invalid: {exc}", file=sys.stderr)
         return 1
 
+    if args.next_id and contract.next_append_id is not None:
+        local_idx = contract.next_append_id - FIRST_MESSAGE_ID
+        print(f"0x{contract.next_append_id:03X} (expanded index {local_idx})")
+        return 0
+
+    next_note = (
+        f", next append ID 0x{contract.next_append_id:03X} ({contract.registry_range_count} registry ranges)"
+        if contract.next_append_id is not None
+        else ""
+    )
     print(
         "Expanded message source contract valid: "
         f"{contract.message_count} messages, "
-        f"{contract.data_size} bytes, "
+        f"{contract.data_size} bytes{next_note}, "
         f"bundle SHA-256 {contract.bundle_sha256}"
     )
     return 0

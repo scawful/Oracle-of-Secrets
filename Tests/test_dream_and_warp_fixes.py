@@ -833,17 +833,17 @@ class DreamAndWarpFixesTests(unittest.TestCase):
             finally:
                 fx.close()
 
-    def test_kydrog_warp_and_abyss_landing_pan_menu_lock_and_mosaic_guard(self) -> None:
+    def test_kydrog_warp_and_abyss_landing_no_camera_jam_and_stalfos_slot1(self) -> None:
         warp_fn = self._warp_labels["Call_Kydrog_WarpPlayerAway"]
         tick_fn = self._warp_labels["KydrogLanding_Tick"]
         fx = TraceFixture(self._lib, self._warp_rom, self._warp_labels)
         try:
-            # 1. Kydrog_WarpPlayerAway arms AbyssLanding=1 and transitions to Module $15 -> DW $20
+            # 1. Kydrog_WarpPlayerAway keeps AbyssLanding=0 (no Pyramid camera jam) and warps to DW $20
             fx.put(0x7EF3CA, 0x00)
             fx.put(0x7EF3CC, 0x01)
             fx.put(0x7EF3C6, 0x90)
             fx.call_jsl(warp_fn, db=0x3B)
-            self.assertEqual(fx.ram[0x02B8], 0x01)  # AbyssLanding armed
+            self.assertEqual(fx.ram[0x02B8], 0x00)  # AbyssLanding NOT armed
             self.assertEqual(fx.get(0x7EF3CA), 0x40)
             self.assertEqual(fx.ram[0x10], 0x15)
             self.assertEqual(fx.ram[0xA0], 0x20)
@@ -851,64 +851,30 @@ class DreamAndWarpFixesTests(unittest.TestCase):
             self.assertEqual(fx.get(0x7EF300), 0x01)
             self.assertEqual(fx.get(0x7EF3C6), 0x94)  # Story2_KydrogEncounter set, storm bit kept
 
-            # 2. Module $15 ticks do nothing until Module $09 gameplay on area $40
-            fx.ram[0x8A] = 0x40
-            fx.call_jsl(tick_fn)
-            self.assertEqual(fx.ram[0x02B8], 0x01)
-
-            # 3. Enter Module $09 on area $40 -> state 1->2 locks $0FFC, hides Link, sets mosaic & camera
+            # 2. Landing on OW $40 in Module $09 leaves camera/mosaic/visibility untouched
             fx.ram[0x10] = 0x09
             fx.ram[0x11] = 0x00
+            fx.ram[0x8A] = 0x40
             fx.call_jsl(tick_fn)
-            self.assertEqual(fx.ram[0x02B8], 0x02)
-            self.assertEqual(fx.ram[0x02B9], 0xE0)
-            self.assertEqual(fx.read_w(0x011C), 0xFF20)
-            self.assertEqual(fx.ram[0x02E4], 0x01)
-            self.assertEqual(fx.ram[0x0FFC], 0x01, "menu/map must be locked during landing pan")
-            self.assertEqual(fx.ram[0x4B], 0x0C)
-            self.assertEqual(fx.ram[0x95], 0xF3)
-
-            # 4. Run mosaic clear (state 2 -> 3)
-            for frame in range(100):
-                fx.ram[0x1A] = frame & 0xFF
-                fx.call_jsl(tick_fn)
-                if fx.ram[0x02B8] == 0x03:
-                    break
-            self.assertEqual(fx.ram[0x02B8], 0x03)
-            self.assertEqual(fx.ram[0x95], 0x00)
-            self.assertEqual(fx.ram[0x0FFC], 0x01)
-
-            # 5. Pan $E0 frames + completion tick restores everything cleanly
-            for _ in range(0xE0):
-                fx.call_jsl(tick_fn)
-            self.assertEqual(fx.read_w(0x011C), 0x0000)
-            self.assertEqual(fx.ram[0x02B9], 0x00)
-            self.assertEqual(fx.ram[0x02B8], 0x03)
-
-            fx.call_jsl(tick_fn)  # .done
             self.assertEqual(fx.ram[0x02B8], 0x00)
+            self.assertEqual(fx.read_w(0x011C), 0x0000)
+            self.assertEqual(fx.ram[0x0FFC], 0x00)
             self.assertEqual(fx.ram[0x4B], 0x00)
             self.assertEqual(fx.ram[0x95], 0x00)
-            self.assertEqual(fx.ram[0x02E4], 0x00)
-            self.assertEqual(fx.ram[0x0FFC], 0x00)
-            self.assertEqual(fx.read_w(0x011C), 0x0000)
-
-            # 6. Mosaic underflow guard: $95 == $00 or $03 in state 2 must NOT wrap to $F0
-            for low_mosaic in (0x00, 0x03, 0x0F):
-                fx.ram[0x02B8] = 0x02
-                fx.ram[0x95] = low_mosaic
-                fx.ram[0x1A] = 0x00
-                fx.call_jsl(tick_fn)
-                self.assertEqual(fx.ram[0x95], 0x00, f"$95={low_mosaic:#x} wrapped instead of clearing")
-                self.assertEqual(fx.ram[0x02B8], 0x03)
         finally:
             fx.close()
 
-    def test_kydrog_landing_tick_abort_restores_active_pan_state(self) -> None:
+        # 3. Glade ambush Stalfos sheet $0D must load into Slot 1 ($54), NOT Slot 3 ($5C Kydrog)
+        kydrog_src = (ROOT / "Sprites" / "Bosses" / "kydrog.asm").read_text(encoding="utf-8")
+        art_block = kydrog_src.split("KydrogAmbush_LoadStalfosArt:", 1)[1].split("}", 1)[0]
+        self.assertIn("db $50, $54", art_block)
+        self.assertNotIn("db $50, $5C", art_block)
+
+    def test_kydrog_landing_tick_cleans_up_legacy_pan_state(self) -> None:
         tick_fn = self._warp_labels["KydrogLanding_Tick"]
         fx = TraceFixture(self._lib, self._warp_rom, self._warp_labels)
         try:
-            # State 1 aborted off area $40: disarms without clobbering untouched state
+            # State 1 loaded from a legacy mid-warp b68 save: disarms without clobbering $4B
             fx.ram[0x10] = 0x09
             fx.ram[0x8A] = 0x50
             fx.ram[0x02B8] = 0x01
@@ -917,10 +883,11 @@ class DreamAndWarpFixesTests(unittest.TestCase):
             self.assertEqual(fx.ram[0x02B8], 0x00)
             self.assertEqual(fx.ram[0x4B], 0x05)
 
-            # State 2/3 aborted off area $40: MUST clean up $4B/$95/$02E4/$0FFC/$011C
-            for state in (0x02, 0x03):
+            # States 2/3 from a legacy b68 save on either OW $40 or OW $50:
+            # MUST clear $4B/$95/$02E4/$0FFC/$011C and disarm AbyssLanding = 0
+            for area_id, state in ((0x40, 0x02), (0x40, 0x03), (0x50, 0x02), (0x50, 0x03)):
                 fx.ram[0x10] = 0x09
-                fx.ram[0x8A] = 0x50
+                fx.ram[0x8A] = area_id
                 fx.ram[0x02B8] = state
                 fx.ram[0x4B] = 0x0C
                 fx.ram[0x95] = 0x83

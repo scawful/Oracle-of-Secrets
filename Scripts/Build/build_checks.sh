@@ -166,7 +166,7 @@ init_build_receipt() {
   IFS=,
   for name in $required_checks; do
     case "$name" in
-      flags|menu|overlap|bank_overlap|hooks|sprites|analysis|smoke|annotations) ;;
+      flags|menu|overlap|bank_overlap|rom_pack_overlap|hooks|sprites|analysis|smoke|annotations) ;;
       *) echo "ERROR: unknown OOS_REQUIRE_CHECKS entry: $name" >&2; IFS="$old_ifs"; return 1 ;;
     esac
   done

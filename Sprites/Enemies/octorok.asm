@@ -214,15 +214,14 @@ Sprite_Octorok_Move:
 Octorock_ShootEmUp:
 {
   ; Use SprMiscD as a flag to shoot 4 ways for awhile before going back to single shot
-
   LDA.w SprMiscD, X : BEQ .continue
-    LDA.w SprTimerD, X : BNE .four_ways
+    LDA.w SprTimerD, X : BNE .four_ways_active
       STZ.w SprMiscD, X
   .continue
   JSL GetRandomInt : AND.b #$1F : BNE .single_shot
-  .four_ways
     LDA.b #$01 : STA.w SprMiscD, X
     LDA.b #$20 : STA.w SprTimerD, X
+  .four_ways_active
     JSR Octorok_Shoot4Ways
     RTS
   .single_shot

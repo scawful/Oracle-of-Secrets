@@ -91,6 +91,9 @@ CHEST_TABLE_PC, CHEST_CAPACITY = 0x00E96E, 0x1F8
 CHEST_SIZE_OPERAND_PC = 0x00EBF6
 CHEST_CODE_GUARDS = ((0x00EBF5, "e0"), (0x00EBF8, "f0"), (0x00EBFA, "bf6ee901"),
                      (0x00EC09, "bf70e901"), (0x00EC0F, "bf6ee901"))
+OOSX_CHEST_TABLE_PC, OOSX_CHEST_CAPACITY = 0x343880, 0x600
+OOSX_CHEST_CODE_GUARDS = ((0x00EBF5, "e0"), (0x00EBF8, "f0"), (0x00EBFA, "bf80b868"),
+                          (0x00EC09, "bf82b868"), (0x00EC0F, "bf80b868"))
 
 ENTRANCE_ID = 0x29
 # Base loader at $02:D99F JSLs $0F:F008, then reads $8000/$8C00/$8E00,X and $8200,Y
@@ -436,6 +439,18 @@ def pot_layout(rom: bytes) -> tuple[int, tuple[int, int]]:
     return loader[1], POT_DATA_REGIONS[loader[1]]
 
 
+def chest_layout(rom: bytes) -> tuple[int, int]:
+    """Chest-table PC base and max byte capacity for vanilla ($01:E96E) or OOSX ($68:B880)."""
+    ptr = int.from_bytes(rom[0x00EBFB:0x00EBFE], "little")
+    if ptr == 0x68B880:
+        for pc, want in OOSX_CHEST_CODE_GUARDS:
+            expect_bytes(rom, pc, hx(want), "OOSX chest lookup code")
+        return OOSX_CHEST_TABLE_PC, OOSX_CHEST_CAPACITY
+    for pc, want in CHEST_CODE_GUARDS:
+        expect_bytes(rom, pc, hx(want), "chest lookup code")
+    return CHEST_TABLE_PC, CHEST_CAPACITY
+
+
 def check_roots(rom: bytes) -> None:
     expect_bytes(rom, HEADER_ROOT_PC, hx(HEADER_ROOT), "header pointer root")
     expect(rom[HEADER_BANK_PC] == HEADER_BANK, "header bank byte moved")
@@ -444,8 +459,7 @@ def check_roots(rom: bytes) -> None:
         expect_bytes(rom, pc, hx(want), "door pointer root")
     expect_bytes(rom, SPRITE_ROOT_PC, hx(SPRITE_ROOT), "sprite pointer root")
     pot_layout(rom)
-    for pc, want in CHEST_CODE_GUARDS:
-        expect_bytes(rom, pc, hx(want), "chest lookup code")
+    chest_layout(rom)
     for pc, want in ENTRANCE_CODE_GUARDS:
         expect_bytes(rom, pc, hx(want), "entrance loader code")
 
@@ -482,10 +496,11 @@ def build_inventory(rom: bytes) -> Inventory:
         inv.pot_ptr.append(raw)
         inv.pot_span.append((start, end))
 
+    chest_pc, chest_cap = chest_layout(rom)
     size = rom[CHEST_SIZE_OPERAND_PC] | rom[CHEST_SIZE_OPERAND_PC + 1] << 8
-    expect(size % 3 == 0 and size <= CHEST_CAPACITY, f"chest table size 0x{size:X} invalid")
+    expect(size % 3 == 0 and size <= chest_cap, f"chest table size 0x{size:X} invalid")
     inv.chest_size = size
-    inv.chests = [bytes(rom[CHEST_TABLE_PC + i:CHEST_TABLE_PC + i + 3]) for i in range(0, size, 3)]
+    inv.chests = [bytes(rom[chest_pc + i:chest_pc + i + 3]) for i in range(0, size, 3)]
     return inv
 
 

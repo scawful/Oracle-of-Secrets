@@ -1033,6 +1033,13 @@ CrescentCustodyGuard      = $7EF447 ; $C7 = active custody, $CE = cleanly settle
 ShipC3PlateFlags          = $7EF44C
   !ShipC3_PlateSolved     = $01
 
+; Stage A Dungeon IDs $1C and $1E small-key and death-count slots ($7EF450..$7EF455)
+; Inside FreeBlock_Dreams ($7EF43E..$7EF49E), covered by $7EF000..$7EF4FF checksum.
+KeysDungeon1C             = $7EF450 ; 1 byte (replaces OOB $7EF38A FishingRod)
+KeysDungeon1E             = $7EF451 ; 1 byte (replaces OOB $7EF38B Bananas)
+GamesDungeon1C            = $7EF452 ; 2 bytes (replaces OOB $7EF403 running death counter)
+GamesDungeon1E            = $7EF454 ; 2 bytes (replaces OOB $7EF405)
+
 ; =========================================================
 ; END OF SRAM DEFINITIONS
 ; =========================================================

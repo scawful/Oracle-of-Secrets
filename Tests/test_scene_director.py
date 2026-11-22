@@ -152,6 +152,17 @@ class Pit(unittest.TestCase):
         with self.assertRaises(NoPathError):
             find_path(grid, (16, 24), (150, 24))
 
+    def test_clearance_keeps_link_in_the_middle_of_a_pit_walkway(self):
+        rows = ["o" * 6 + "...." + "o" * 54] * 64
+        self.assertTrue(Grid.from_rows(rows).link_fits(48, 24))
+
+        grid = Grid.from_rows(rows, clearance_px=2)
+        self.assertFalse(grid.link_fits(48, 24))
+        self.assertFalse(grid.link_fits(64, 24))
+        path = find_path(grid, (56, 24), (56, 152))
+        self.assertEqual(path, [(56, 24), (56, 152)])
+        assert_walkable(self, grid, path)
+
 
 class Expressions(unittest.TestCase):
     def test_evaluate(self):
@@ -179,7 +190,7 @@ class SceneFiles(unittest.TestCase):
             path = Path(tmp) / "s.json"
             path.write_text(json.dumps(self.scene([
                 {"load": {"srm": "seed.srm", "fixtures": ["f.json"]}},
-                {"walk_to": {"x": 120, "y": 200}},
+                {"walk_to": {"x": 120, "y": 200, "clearance_px": 2}},
                 {"face": "up"},
                 {"press": {"button": ["A", "Up"], "frames": 3}},
                 {"wait_until": {"expr": "submodule == 0", "max_frames": 60}},
@@ -190,6 +201,7 @@ class SceneFiles(unittest.TestCase):
         self.assertEqual([s.kind for s in scene.steps],
                          ["load", "walk_to", "face", "press", "wait_until", "check", "hold"])
         self.assertEqual(scene.load.args["srm"], (Path(tmp) / "seed.srm").resolve())
+        self.assertEqual(scene.steps[1].args["clearance_px"], 2)
         self.assertEqual(scene.steps[3].args["button"], "A,Up")
         self.assertFalse(scene.uses_record())
 
@@ -199,6 +211,7 @@ class SceneFiles(unittest.TestCase):
             ([{"jump": {}}], "unknown kind"),
             ([{"press": {"button": "Z"}}], "step 0 press"),
             ([{"walk_to": {"x": 1}}], "walk_to.y"),
+            ([{"walk_to": {"x": 1, "y": 1, "clearance_px": -1}}], "walk_to.clearance_px"),
             ([{"wait_until": {"expr": "room == 1"}}], "max_frames"),
             ([{"load": {"srm": "a", "state": "b"}}], "exactly one"),
             ([{"record": "pause"}], "start' or 'stop"),

@@ -1823,10 +1823,12 @@ MinishPortal_Maintain:
 
 MinishPortal_GetTileType = $00882E
 
-; Carry set when every quadrant of the probed 16x16 is Minish-walkable ($65,
-; walkable diggable bridge-approach $48, or plain ground $00), or indoors.
-; Rejects solid/water/pit-mixed tiles such as Abyss $330 (three $02 + one $65)
-; while allowing Toadstool Woods Minish bridge endpoints ($041F / $0113 = 2x$65 + 2x$48).
+; Carry set when the probed 16x16 is Minish-passable, or indoors.
+; Rejects any water/pit/ledge quadrant and single-corner mixed solids such as
+; Abyss $330 (three $02 + one $65) while allowing Lost Woods tree edges
+; ($0033 / $0069 = 2x$65 + 2x$02) and Toadstool Woods bridge endpoints
+; ($041F / $0113 = 2x$65 + 2x$48). The solid half of a 2x2 edge still blocks
+; natively via TileBehavior_StandardCollision.
 ; JSL from LinkState_CheckMinishTile. Entry/exit M=16 X=16. Restores $00-$07.
 MinishTile_AllQuadrants:
 {
@@ -1840,16 +1842,23 @@ MinishTile_AllQuadrants:
   ; the caller hit a right or bottom quadrant first.
   LDA 7,s : AND.w #$FFF0 : STA.b $04
   LDA 5,s : AND.w #$FFFE : STA.b $06
-  PHX
+  PHX : PHY
+  LDY.w #$0000
   LDX.w #$0003
   .next
     JSR MinishPortal_ReadQuadrant
-    CMP.w #$0065 : BEQ .quad_ok
-    CMP.w #$0048 : BEQ .quad_ok
-    CMP.w #$0000 : BNE .no
-  .quad_ok
+    CMP.w #$0065 : BEQ .walk_ok
+    CMP.w #$0048 : BEQ .walk_ok
+    CMP.w #$0000 : BEQ .walk_ok
+    CMP.w #$0001 : BEQ .solid_ok
+    CMP.w #$0002 : BNE .no
+    BRA .solid_ok
+  .walk_ok
+    INY
+  .solid_ok
     DEX : BPL .next
-  PLX
+  CPY.w #$0002 : BCC .no
+  PLY : PLX
   PLA : STA.b $06
   PLA : STA.b $04
   PLA : STA.b $02
@@ -1858,7 +1867,7 @@ MinishTile_AllQuadrants:
   SEC
   RTL
   .no
-  PLX
+  PLY : PLX
   PLA : STA.b $06
   PLA : STA.b $04
   PLA : STA.b $02
@@ -1904,10 +1913,11 @@ MinishPortal_StillOnPortal:
   RTS
 }
 
-; In: X = quadrant, $04 = Y pixels, $06 = X/8. Out: A = type, M=16, X kept.
+; In: X = quadrant, $04 = Y pixels, $06 = X/8. Out: A = type, M=16, X/Y/$04/$06 kept.
 MinishPortal_ReadQuadrant:
 {
-  PHX
+  PHX : PHY
+  LDA.b $06 : PHA          ; Overworld_GetTileTypeAtLocation ($00882E) clobbers DP $06
   LDA.b $04 : STA.b $00
   LDA.b $06 : STA.b $02
   TXA : AND.w #$0001 : BEQ .no_x
@@ -1922,7 +1932,10 @@ MinishPortal_ReadQuadrant:
   PLB
   REP #$30
   AND.w #$00FF
-  PLX
+  STA.b $00                ; preserve tile type across $06 restore
+  PLA : STA.b $06
+  LDA.b $00
+  PLY : PLX
   RTS
 }
 

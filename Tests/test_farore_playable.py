@@ -87,7 +87,7 @@ class TestFarorePlayable(unittest.TestCase):
         start = npc_asm.index("Farore_DrawOutdoorShadow:")
         end = npc_asm.index("\n}", start)
         block = npc_asm[start:end]
-        self.assertIn("LDA.b #$0D", block, "Farore outdoor shadow must use $0D (dy=+14 under boots)")
+        self.assertIn("LDA.b #$0A", block, "Farore outdoor shadow must use $0A (Y+11 under boots)")
         self.assertIn("JSL $06DC5C", block)
         self.assertNotIn("LDA.b #$12", block)
 

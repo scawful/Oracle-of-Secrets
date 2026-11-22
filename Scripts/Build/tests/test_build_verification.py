@@ -143,6 +143,8 @@ class BuildOverlapDispatchTest(unittest.TestCase):
             'set -euo pipefail\n'
             'repo_root="/fixture repo"\n'
             'symbols_path="/fixture repo/Roms/oos999x.sym"\n'
+            'base_rom="/fixture repo/Roms/oos999.sfc"\n'
+            'patched_rom="/fixture repo/Roms/oos999x.sfc"\n'
             f'emit_symbols={emit_symbols}\n'
             'python3() { printf "ARG:%s\\n" "$@"; }\n'
             'run_check() { shift 2; "$@"; }\n'
@@ -162,6 +164,15 @@ class BuildOverlapDispatchTest(unittest.TestCase):
             "ARG:/fixture repo/Scripts/Build/check_bank_overlap.py",
             "ARG:--symbols",
             "ARG:/fixture repo/Roms/oos999x.sym",
+            "ARG:/fixture repo/Scripts/Build/check_rom_pack_overlap.py",
+            "ARG:--rom",
+            "ARG:/fixture repo/Roms/oos999x.sfc",
+            "ARG:--base-rom",
+            "ARG:/fixture repo/Roms/oos999.sfc",
+            "ARG:--symbols",
+            "ARG:/fixture repo/Roms/oos999x.sym",
+            "ARG:--root",
+            "ARG:/fixture repo",
         ])
 
     def test_no_symbols_skips_checker_explicitly(self):
@@ -170,7 +181,7 @@ class BuildOverlapDispatchTest(unittest.TestCase):
         self.assertNotIn("ARG:", result.stdout)
         self.assertEqual(
             result.stdout.count("Skipping ZScream overlap check: --no-symbols requested"),
-            2,
+            3,
         )
 
 

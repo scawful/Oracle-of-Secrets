@@ -355,8 +355,8 @@ Sprite_Kydrog_Main:
     ;       to emphasize the banishment sequence.
     
     if !ENABLE_GLADE_AMBUSH == 1
-      ; Arm the Abyss landing pan (KydrogLanding_Tick).
-      LDA.b #$01 : STA.l AbyssLanding
+      ; Abyss landing camera pan retired so Link lands cleanly on OW $40.
+      LDA.b #$00 : STA.l AbyssLanding
     endif
 
     ; Put us in the Dark World.
@@ -499,7 +499,7 @@ KydrogAmbush_LoadStalfosArt:
   .sheets
   db $48, $0D ; pirate equipment, pirate Stalfos
   .vram_hi
-  db $50, $5C ; slot 0 ($5000), slot 3 ($5C00)
+  db $50, $54 ; slot 0 ($5000), slot 1 ($5400) — leaves Slot 3 ($42 Kydrog) intact
 }
 
 ; Sprite palette 6 (CGRAM row 14): gold to bone greys, same rule as
@@ -598,66 +598,23 @@ KydrogArrival_ShiftCamera:
   RTS
 }
 
-; Abyss landing. Kydrog_WarpPlayerAway arms AbyssLanding (Core/symbols.asm);
-; Kydrog is gone after the module $15 warp, so this runs from
-; HUD_ClockDisplay (Sprite_Main, inside the module 09 camera push/pop).
-; State 1: wait for gameplay on area $40, then cut the camera $E0 px north
-; to the three pyramid peaks under full mosaic. State 2: the mosaic clears.
-; State 3: pan 1 px per frame down to Link, then free him.
-; AbyssLanding+1 = camera rows still to pan.
+; Abyss landing. Kydrog_WarpPlayerAway keeps AbyssLanding=0 so Link lands on
+; area $40 cleanly; this tick only disarms stale pan state from legacy b68 saves.
 KydrogLanding_Tick:
 {
   PHP
   SEP #$30
   LDA.l AbyssLanding : BEQ .idle
-  LDA.b $10 : CMP.b #$09 : BEQ .gameplay
-  .idle
-    PLP
-    RTL
-  .gameplay
-  LDA.b $8A : CMP.b #$40 : BNE .maybe_abort
-  LDA.l AbyssLanding : CMP.b #$02 : BEQ .clear
-  BCS .pan
-    LDA.b $11 : BNE .out
-    LDA.b #$E0 : STA.l AbyssLanding+1
-    REP #$20
-    LDA.w #$FF20 : STA.w $011C
-    SEP #$20
-    LDA.b #$01 : STA.w $02E4
-    STA.w $0FFC ; no menu/map while mosaic and camera pan own $95/$011C
-    LDA.b #$0C : STA.b $4B ; Link invisible while the camera is away
-    LDA.b #$F3 : STA.b $95 ; BG1/BG2 mosaic, largest size
-    LDA.b #$02 : STA.l AbyssLanding
-    BRA .out
-  .clear
-    LDA.b $1A : AND.b #$03 : BNE .out
-    LDA.b $95 : CMP.b #$10 : BCC .clear_done
-    SEC : SBC.b #$10 : STA.b $95
-    CMP.b #$10 : BCS .out
-    .clear_done
-      STZ.b $95
-      LDA.b #$03 : STA.l AbyssLanding
-      BRA .out
-  .pan
-    LDA.l AbyssLanding+1 : BEQ .done
-    DEC A : STA.l AbyssLanding+1
-    REP #$20
-    INC.w $011C
-    SEP #$20
-    BRA .out
-  .maybe_abort
-  ; If states 2-3 were active when leaving area $40, restore Link/camera/mosaic
-  ; before disarming; state 1 never touched them.
-  LDA.l AbyssLanding : CMP.b #$02 : BCC .abort
-  .done
-  STZ.b $4B
-  STZ.b $95
-  STZ.w $02E4
-  STZ.w $0FFC
-  STZ.w $011C : STZ.w $011D
-  .abort
+  LDA.b $10 : CMP.b #$09 : BNE .idle
+  LDA.l AbyssLanding : CMP.b #$02 : BCC .disarm
+    STZ.b $4B
+    STZ.b $95
+    STZ.w $02E4
+    STZ.w $0FFC
+    STZ.w $011C : STZ.w $011D
+  .disarm
   LDA.b #$00 : STA.l AbyssLanding
-  .out
+  .idle
   PLP
   RTL
 }
@@ -809,16 +766,16 @@ KydrogStal_Draw:
 
   .data
   .low
-  db 1 : db 0,2,$C0,$3D,$02
+  db 1 : db 0,2,$40,$3D,$02
   .mid
-  db 3 : db -6,2,$00,$39,$02, 0,-4,$C0,$3D,$02, 4,6,$C6,$7D,$02
+  db 3 : db -6,2,$00,$39,$02, 0,-4,$40,$3D,$02, 4,6,$46,$7D,$02
   .front
-  db 5 : db 2,12,$29,$39,$00, -6,12,$28,$39,$00, -6,-4,$00,$39,$02, 0,-10,$C0,$3D,$02, 4,0,$C6,$7D,$02
+  db 5 : db 2,12,$29,$39,$00, -6,12,$28,$39,$00, -6,-4,$00,$39,$02, 0,-10,$40,$3D,$02, 4,0,$46,$7D,$02
   .west
-  db 5 : db -7,5,$3A,$39,$00, -7,-3,$2A,$39,$00, -7,-11,$39,$39,$00, 0,-9,$C2,$3D,$02, 0,0,$CE,$3D,$02
+  db 5 : db -7,5,$3A,$39,$00, -7,-3,$2A,$39,$00, -7,-11,$39,$39,$00, 0,-9,$42,$3D,$02, 0,0,$4E,$3D,$02
   .east
-  db 5 : db 15,5,$3A,$79,$00, 15,-3,$2A,$79,$00, 15,-11,$39,$79,$00, 0,-9,$C2,$7D,$02, 0,0,$CE,$7D,$02
+  db 5 : db 15,5,$3A,$79,$00, 15,-3,$2A,$79,$00, 15,-11,$39,$79,$00, 0,-9,$42,$7D,$02, 0,0,$4E,$7D,$02
   .north
-  db 5 : db 0,-9,$C4,$3D,$02, 4,0,$E4,$7D,$02, -4,0,$E4,$3D,$02, 14,5,$38,$79,$00, 6,-11,$26,$39,$02
+  db 5 : db 0,-9,$44,$3D,$02, 4,0,$64,$7D,$02, -4,0,$64,$3D,$02, 14,5,$38,$79,$00, 6,-11,$26,$39,$02
 }
 endif

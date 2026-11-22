@@ -123,6 +123,10 @@ Boat_TravelBlocked:
   LDA.w $0112 : ORA.w $02E4 : ORA.w $0FFC : ORA.w $04C6 : BNE .block
   LDA.l FollowerId : BNE .block
   LDA.l SavedWorld : BNE .block
+  LDA.l GameState : CMP.b #!GameState_KydrogComplete : BCC .block
+  LDA.l StoryProgress2
+  AND.b #(!Story2_Part0Storm|!Story2_KydrogEncounter)
+  CMP.b #!Story2_Part0Storm : BEQ .block
   LDA.b $5D : ORA.b $4B : ORA.b $4D : ORA.w $0308 : BNE .block
   CLC : RTS
   .block

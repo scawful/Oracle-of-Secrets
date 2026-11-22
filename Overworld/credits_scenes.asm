@@ -52,22 +52,12 @@ OracleCredits_Vram:
 
 ; Replaces `LDX.b #$9E : DEX : DEX` at LoadOverworldFromUnderworld_custom_exit.
 ; M=16, X=8, DBR=$02, A = $A0 (exit room id).
-; The vanilla scan loop branches back to $02E4D6, which is inside the JML
-; operand, so the whole scan runs here and returns past the BNE at $02E4DD.
+; Module $1A uses credits camera setup; all non-credits direct entries scan
+; the OOSX 256-entry exit table instead of the legacy 79-entry $02:DD8A table.
 OracleCredits_ExitHook:
 {
   LDX.b $10 : CPX.b #$1A : BEQ .credits
-    LDX.b #$9E
-    .next_room_check
-    DEX : DEX
-    CMP.l $02DD8A, X ; UnderworldExitData room id
-    BEQ .found_exit
-    CPX.b #$00 : BNE .next_room_check
-    ; Room has no row in UnderworldExitData: fall back to cached entrance
-    ; properties ($02E4CE) instead of wrapping 8-bit X ($00 -> $FE).
-    JML $02E4CE
-    .found_exit
-    JML $02E4DD
+    JML OOSX_CheckExpandedExit_NotCredits
 
   .credits
   LDA.b $11 : AND.w #$00FE : TAX

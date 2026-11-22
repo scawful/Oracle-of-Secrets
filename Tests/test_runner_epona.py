@@ -73,6 +73,8 @@ def _assemble_fixture(folder: Path) -> tuple[bytes, dict[str, int]]:
     image = bytearray(b"\x00" * 0x200000)
 
     # Seed exact vanilla Bank $05 bytes checked by running_man_epona.asm asserts
+    # $05E8BC: 22 F3 F4 1E (JSL Sprite_BehaveAsBarrier)
+    image[_snes_to_pc(0x05E8BC):_snes_to_pc(0x05E8C0)] = bytes([0x22, 0xF3, 0xF4, 0x1E])
     # $05E8D1: 22 29 F1 06 (JSL Sprite_CheckDamageToLink_same_layer_long)
     image[_snes_to_pc(0x05E8D1):_snes_to_pc(0x05E8D5)] = bytes([0x22, 0x29, 0xF1, 0x06])
     # $05E904: 22 29 F1 06 (JSL Sprite_CheckDamageToLink_same_layer_long)
@@ -123,7 +125,15 @@ def _assemble_fixture(folder: Path) -> tuple[bytes, dict[str, int]]:
         ".exit\n"
         "  RTL\n"
         "\n"
+        "; Vanilla $1EF4F3 Sprite_BehaveAsBarrier stub: increments $7E0402\n"
+        "org $1EF4F3\n"
+        "Stub_SpriteBehaveAsBarrier:\n"
+        "  LDA.l $7E0402 : INC A : STA.l $7E0402\n"
+        "  RTL\n"
+        "\n"
         "; Wrapper RTS after each JSL hook site so _run_at can invoke the exact ROM site\n"
+        "org $05E8C0\n"
+        "  RTS\n"
         "org $05E8D5\n"
         "  RTS\n"
         "org $05E908\n"
@@ -365,6 +375,21 @@ class RunningManEponaCompiledTests(unittest.TestCase):
             self.assertEqual(f.get(0x0E00 + slot), 0x3C)
             self.assertEqual(f.get(0x0D80 + slot), 0x00, "On-foot restores Idle ($0DB0=0)")
             self.assertEqual(f.get(0x7F5672), 0x07, "On-foot must not touch Horse_SpurTimer")
+        finally:
+            f.close()
+
+    def test_barrier_guard_allows_epona_pass_and_keeps_on_foot_barrier(self) -> None:
+        f = self._fixture()
+        try:
+            slot = 2
+            f.put(0x7E0402, 0x00)
+            f.put(0x02B2, 0x09)  # Epona mounted
+            _run_at(f, 0x05E8BC, x=slot)
+            self.assertEqual(f.get(0x7E0402), 0x00, "Epona mount must bypass Sprite_BehaveAsBarrier")
+
+            f.put(0x02B2, 0x00)  # On foot
+            _run_at(f, 0x05E8BC, x=slot)
+            self.assertEqual(f.get(0x7E0402), 0x01, "On-foot must still call Sprite_BehaveAsBarrier")
         finally:
             f.close()
 

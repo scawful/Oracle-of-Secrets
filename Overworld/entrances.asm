@@ -428,7 +428,7 @@ FindEntrance:
   BRA .commit_entrance_id
 
   .check_expanded
-  LDX.w #$00FE
+  LDX.w #$0100
 
   .next_expanded
   LDA.b $00
@@ -516,25 +516,42 @@ endif
 ; Expanded overworld entrance overflow (rows 129..255; total capacity 256 alongside
 ; the 129 vanilla editor-owned rows at $1B:B96F/$1B:BA71/$1B:BB73). $FFFF tile index
 ; indicates an unused slot. Allocated in Bank $5E ($5E:8000-$5E:82FF).
-pushpc
-org $5E8000
-Overworld_ExpandedEntrances_Start:
-Overworld_ExpandedEntranceScreens:
-  ; DW $63 Windmill dual-arch companion cells alongside vanilla row 41 ($035E):
-  ; Y=$035C (checks Y+2=FE6), Y=$0360 (checks Y+2=FE8), Y=$0362 (checks Y+2=FE9) -> Ent $33.
-  dw $0063, $0063, $0063
-  fillbyte $FF : fill 250
-assert pc() == $5E8100, "Overworld_ExpandedEntranceScreens must end at $5E8100"
-Overworld_ExpandedEntranceTileIndex:
-  dw $035C, $0360, $0362
-  fillbyte $FF : fill 250
-assert pc() == $5E8200, "Overworld_ExpandedEntranceTileIndex must end at $5E8200"
-Overworld_ExpandedEntranceID:
-  db $33, $33, $33
-  fillbyte $FF : fill 253
-assert pc() == $5E8300, "Overworld_ExpandedEntranceID must end at $5E8300"
-Overworld_ExpandedEntrances_End:
-pullpc
+; Conditional-init preserves Yaze edits once OOSX is present or $5E:8000 is populated.
+!OOSX_EntNeedsInit = 0
+if read4($68A000) != $58534F4F
+  if read2($5E8000) == $0000
+    !OOSX_EntNeedsInit #= 1
+  elseif read2($5E8000) == $FFFF
+    !OOSX_EntNeedsInit #= 1
+  endif
+endif
+if !OOSX_EntNeedsInit == 1
+  pushpc
+  org $5E8000
+  Overworld_ExpandedEntrances_Start:
+  Overworld_ExpandedEntranceScreens:
+    ; DW $63 Windmill dual-arch companion cells alongside vanilla row 41 ($035E):
+    ; Y=$035C (checks Y+2=FE6), Y=$0360 (checks Y+2=FE8), Y=$0362 (checks Y+2=FE9) -> Ent $33.
+    dw $0063, $0063, $0063
+    fillbyte $FF : fill 250
+  assert pc() == $5E8100, "Overworld_ExpandedEntranceScreens must end at $5E8100"
+  Overworld_ExpandedEntranceTileIndex:
+    dw $035C, $0360, $0362
+    fillbyte $FF : fill 250
+  assert pc() == $5E8200, "Overworld_ExpandedEntranceTileIndex must end at $5E8200"
+  Overworld_ExpandedEntranceID:
+    db $33, $33, $33
+    fillbyte $FF : fill 253
+  assert pc() == $5E8300, "Overworld_ExpandedEntranceID must end at $5E8300"
+  Overworld_ExpandedEntrances_End:
+  pullpc
+else
+  Overworld_ExpandedEntrances_Start     = $5E8000
+  Overworld_ExpandedEntranceScreens     = $5E8000
+  Overworld_ExpandedEntranceTileIndex   = $5E8100
+  Overworld_ExpandedEntranceID          = $5E8200
+  Overworld_ExpandedEntrances_End       = $5E8300
+endif
 
 ; Open-door art keyed by the closed map16 pair at $7E2000,X / $7E2002,X.
 ; Entry (.open_door) and the overworld load after an exit ($0696) share it.

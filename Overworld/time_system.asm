@@ -1018,7 +1018,7 @@ TimeSystem_PalStage3:
   INC.b $15
   RTL
 }
-assert pc() <= $68F000, "LoadDayNight_LutFast exceeded Bank $68 slice ($688900..$68EFFF)"
+assert pc() <= $68A000, "LoadDayNight_LutFast exceeded Bank $68 slice ($688900..$689FFF, before OOSX $68A000)"
 pullpc
 endif
 
@@ -1256,12 +1256,18 @@ FixSaveAndQuit:
   RTL
 }
 
+; Replaces STA.l $7EC300,X at $0ED745 (RefreshLinkEquipmentPalettes.next_color).
+; Entry/Exit: M=16, X=16, A = 16-bit palette color, X = CGRAM byte offset ($01B2..$01FF).
+; Keeps $7EC300,X (unfiltered/tinted base buffer) updated and returns the color
+; in A for STA.l $7EC500,X ($0ED749). Tints outdoors in modules $05..$11 only.
 FixShockPalette:
 {
   PHA
-  LDA.b $1B : BNE .indoors
+  LDA.b $1B : AND.w #$00FF : BNE .untinted
+  LDA.b $10 : AND.w #$00FF : CMP.w #$0005 : BCC .untinted
+  CMP.w #$0012 : BCS .untinted
     PLA
-    STA TimeState.SubColor
+    STA.l TimeState.SubColor
     PHX
     if defined("COLORSUB_LUT_DEFINED")
       JSL ColorSubEffect_Full64KLUT|$800000
@@ -1269,11 +1275,11 @@ FixShockPalette:
       JSL ColorSubEffect
     endif
     PLX
-    STA.l PalCgram500_HUD, X
-    PHA : SEP #$20 : LDA.b #$01 : STA.l TimeState.GfxDirty : REP #$20 : PLA
+    STA.l PalBuf300_HUD, X
     RTL
-  .indoors
+  .untinted
   PLA
+  STA.l PalBuf300_HUD, X
   RTL
 }
 
