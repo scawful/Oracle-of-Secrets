@@ -212,7 +212,7 @@ def build(spec_path, base_rom, root=None, *, rom_role="editable_base"):
         require(lz2.decompress(stream, max_output=0x600) == (raw, len(stream)), 'compressed sheet round trip differs')
         address = cursor[new_global]
         if new_global:
-            if address < D4_FRAME_END and address+len(stream) > D4_FRAME_START:
+            if (address >> 16) == (GLOBAL_START >> 16) and address < D4_FRAME_END and address+len(stream) > D4_FRAME_START:
                 address = D4_FRAME_END
             if (address >> 16) == (GLOBAL_START >> 16) and address+len(stream) > GLOBAL_START+GLOBAL_CAPACITY:
                 address = GLOBAL_OVERFLOW_START
@@ -252,6 +252,9 @@ def asm_text(items):
     # builds keep their size.
     def bank_guard(snes_addr):
         bank = snes_addr >> 16
+        if bank == (GLOBAL_OVERFLOW_START >> 16):
+            hi = GLOBAL_OVERFLOW_START + GLOBAL_OVERFLOW_CAPACITY
+            return f'assert pc() <= ${hi:06X}, "New global sheets overflowed bank ${bank:02X} reservation"'
         hi = (bank + 1) << 16
         return f'assert pc() <= ${hi:06X} || pc() == ${hi | 0x8000:06X}, "New global sheets crossed bank ${bank:02X}"'
 

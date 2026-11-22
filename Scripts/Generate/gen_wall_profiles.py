@@ -591,17 +591,32 @@ def load_kits() -> list[dict]:
         pal = k.get("palette")
         epal = k.get("expanded_palette")
         sheets = k.get("sheets") or []
+        oosg_remaps = k.get("oosg_remaps") or []
+        sync_st = hx(k.get("sync_style"))
         cmap = {int(c, 16): int(n, 16) for c, n in (k.get("char_map") or {}).items()}
         types = {int(c, 16): hx(t) for c, t in (k.get("tile_types") or {}).items()}
-        if (sheets or cmap or types) and row is None:
-            raise SystemExit(f"{f.name}: sheets, char_map and tile_types need a private_row")
+        if (sheets or cmap) and row is None:
+            raise SystemExit(f"{f.name}: sheets and char_map need a private_row")
+        if types and row is None and sync_st is None:
+            raise SystemExit(f"{f.name}: tile_types need a private_row or sync_style")
+        if oosg_remaps and sync_st is None:
+            raise SystemExit(f"{f.name}: oosg_remaps require sync_style")
+        for om in oosg_remaps:
+            om_slot = int(om["slot"])
+            om_rf = hx(om["remap_from"])
+            om_sid = hx(om["oosg_sheet"])
+            om_world = int(om.get("world", 3))
+            if om_slot not in (0, 1, 2, 3, 4, 5, 6, 7) or om_rf is None or om_sid is None:
+                raise SystemExit(f"{f.name}: invalid oosg_remaps entry {om}")
+            if not (0xDF <= om_sid <= 0xFE) or not (0 <= om_world < 4):
+                raise SystemExit(f"{f.name}: oosg_remaps sheet must be $DF-$FE and world 0..3")
         if row is not None and row not in PRIVATE_ROWS:
             raise SystemExit(f"{f.name}: private_row must be one of "
                              + ", ".join(f"${r:02X}" for r in PRIVATE_ROWS))
-        if (row is not None or pal or epal) and not k.get("profile"):
-            raise SystemExit(f"{f.name}: a kit with a private row or palette needs a profile")
-        if (row is not None or pal or epal) and k["verdict"] not in ("routed", "partial"):
-            raise SystemExit(f"{f.name}: only routed/partial kits may claim a row or palette")
+        if (row is not None or pal or epal or oosg_remaps) and not k.get("profile"):
+            raise SystemExit(f"{f.name}: a kit with a private row, palette or oosg_remaps needs a profile")
+        if (row is not None or pal or epal or oosg_remaps) and k["verdict"] not in ("routed", "partial"):
+            raise SystemExit(f"{f.name}: only routed/partial kits may claim a row, palette or oosg_remaps")
         slots_seen = set()
         for s in sheets:
             sid, rf, slot = hx(s.get("sheet")), hx(s.get("remap_from")), int(s["slot"])
@@ -889,7 +904,8 @@ def render() -> str:
     E("; Chars $C0-$FF are restored from the ROM table on every room by the")
     E("; selector; $140-$1BF reload per room from the custom attributes. Any other")
     E("; char a kit patches is restored here from the ROM table on every room.")
-    extra = sorted({n for k in routed for n in k["_types"]
+    sync_tile_kits = [k for k in kits if k["_row"] is None and k.get("sync_style") is not None and k["_types"]]
+    extra = sorted({n for k in routed + sync_tile_kits for n in k["_types"]
                     if not (0xC0 <= n < 0x100 or 0x140 <= n < 0x1C0)})
     E("WallSel_RestoreExtra:")
     for n in extra:
@@ -908,6 +924,23 @@ def render() -> str:
         E("  RTS")
     E("WallSel_KitPatchPtr:")
     E("  dw " + ", ".join(f"WallSel_KitPatch{k['_index']}" for k in routed))
+    E("; Sync-style tile types (for kits with private_row=null, e.g. OOSG World-3 kits). M=8 X=8.")
+    E("WallSel_SyncStyleTileAttr:")
+    if sync_tile_kits:
+        E("  JSL WallSel_GetSyncStyle")
+        for s_idx, k in enumerate(sync_tile_kits):
+            st = hx(k["sync_style"])
+            E(f"  CMP.b #${st:02X} : BEQ + : BRL .sync_tt_next_{s_idx} : +")
+            by_type_s: dict[int, list[int]] = collections.defaultdict(list)
+            for n, t in sorted(k["_types"].items()):
+                by_type_s[t].append(n)
+            for t in sorted(by_type_s):
+                E(f"  LDA.b #${t:02X}")
+                for n in by_type_s[t]:
+                    E(f"  STA.l $7EFE00+${n:03X}")
+            E("  RTS")
+            E(f".sync_tt_next_{s_idx}")
+    E("  RTS")
     sync_style = [0] * ROOM_COUNT
     for p, _doc, _cls, k in words_by_profile:
         st = hx(k.get("sync_style")) if k else None
@@ -1047,26 +1080,47 @@ def render_kits() -> str:
         E("assert GfxSheet_WindowBank == $5DFC00 && GfxSheet_WindowHigh == $5DFC80 && GfxSheet_WindowLow == $5DFD00, "
           "\"OOSG window tables moved\"")
         remaps: dict[int, list[tuple[dict, dict, str]]] = collections.defaultdict(list)
+        oosg_sync_remaps = [
+            (hx(k["sync_style"]), om)
+            for k in kits
+            if k.get("oosg_remaps") and k.get("sync_style") is not None
+            for om in k["oosg_remaps"]
+        ]
         def _emit_remap_bg() -> None:
-            E("; ---- kit-row sheet remaps (preserves global $DF-$FE & Bank $45 budget) ----")
+            E("; ---- kit-row & sync-style OOSG sheet remaps (preserves Bank $45/$63 budget) ----")
             E("WallSel_RemapBg:")
-            if remaps:
+            if remaps or oosg_sync_remaps:
                 E("  LDA.l $7E001B : BNE .in_uw")
                 E("  RTL")
                 E(".in_uw")
-                E("  LDA.l $7E0AA2")
-                for r_idx, row in enumerate(sorted(remaps)):
-                    E(f"  CMP.b #${row:02X} : BNE .next_row_{r_idx}")
-                    for s_idx, (k, s, label) in enumerate(remaps[row]):
-                        rf = hx(s["remap_from"])
-                        E(f"  CPX.w #${rf:04X} : BNE .next_{r_idx}_{s_idx}")
-                        E(f"  LDA.b #{label}&$FF : STA.b $C8")
-                        E(f"  LDA.b #({label}>>8)&$FF : STA.b $C9")
-                        E(f"  LDA.b #({label}>>16)&$FF : STA.b $CA")
+                if remaps:
+                    E("  LDA.l $7E0AA2")
+                    for r_idx, row in enumerate(sorted(remaps)):
+                        E(f"  CMP.b #${row:02X} : BNE .next_row_{r_idx}")
+                        for s_idx, (k, s, label) in enumerate(remaps[row]):
+                            rf = hx(s["remap_from"])
+                            E(f"  CPX.w #${rf:04X} : BNE .next_{r_idx}_{s_idx}")
+                            E(f"  LDA.b #{label}&$FF : STA.b $C8")
+                            E(f"  LDA.b #({label}>>8)&$FF : STA.b $C9")
+                            E(f"  LDA.b #({label}>>16)&$FF : STA.b $CA")
+                            E("  RTL")
+                            E(f".next_{r_idx}_{s_idx}")
                         E("  RTL")
-                        E(f".next_{r_idx}_{s_idx}")
-                    E("  RTL")
-                    E(f".next_row_{r_idx}")
+                        E(f".next_row_{r_idx}")
+                if oosg_sync_remaps:
+                    E("  PHX : JSL Oracle_WallSel_GetSyncStyle : PLX")
+                    for om_idx, (st, om) in enumerate(oosg_sync_remaps):
+                        rf = hx(om["remap_from"])
+                        sid = hx(om["oosg_sheet"])
+                        world = int(om.get("world", 3))
+                        win_idx = world * 32 + (sid - 0xDF)
+                        E(f"  CMP.b #${st:02X} : BNE .oosg_next_{om_idx}")
+                        E(f"  CPX.w #${rf:04X} : BNE .oosg_next_{om_idx}")
+                        E(f"  LDA.l GfxSheet_WindowLow+${win_idx:02X}  : STA.b $C8")
+                        E(f"  LDA.l GfxSheet_WindowHigh+${win_idx:02X} : STA.b $C9")
+                        E(f"  LDA.l GfxSheet_WindowBank+${win_idx:02X} : STA.b $CA")
+                        E("  RTL")
+                        E(f".oosg_next_{om_idx}")
             E(".done")
             E("  RTL")
 

@@ -329,6 +329,36 @@
         2,
         3
       ]
+    },
+    {
+      "global_sheet": "0xEB",
+      "source": "sky_tower/sky_slot4_clouds_EB.txt",
+      "decoded_sha256": "8df3c1f3a0c24d635d4d260f4d4f2c54a69133da6d10b8cd53597f0d2b81dc1e",
+      "why": "Aether Spire D8 Q-OOS-03 Slot 4: Sheet $0E preserving all 13 used D8/$8C/$9C chars + 25 SkyRoom BG1 cloud tiles in verified-free locals $00-$07,$09-$0B,$0D-$17,$19-$1B.",
+      "flag": "ENABLE_SKY_ROOM_SKY",
+      "worlds": [
+        3
+      ]
+    },
+    {
+      "global_sheet": "0xEC",
+      "source": "sky_tower/sky_slot1_sandstone_EC.txt",
+      "decoded_sha256": "9ee544c33406d92728dc3522b5a7849b21efce74ee0f0dc39fbc3c083b39a705",
+      "why": "Aether Spire D8 Slot 1: Sheet $01 preserving $078-$07F + 56 Minish Cap Palace-of-Winds Sandstone wall/corner glyphs in $040-$077 (D8-room-scoped via WallSel sync_style $86).",
+      "flag": "ENABLE_SKY_ROOM_SKY",
+      "worlds": [
+        3
+      ]
+    },
+    {
+      "global_sheet": "0xED",
+      "source": "sky_tower/sky_slot6_pipes_ED.txt",
+      "decoded_sha256": "ff70bca0da3b15ce857bc9728d69ab2c85bc05d88f0afa271d28c3906267e09f",
+      "why": "Aether Spire D8 Q-OOS-03 Slot 6: Sheet $1B preserving $28-$3F + 34 vanilla Sheet $16 pipe tiles ($00-$27, index 7 matted to 0) coexisting with Slot-4 $EB clouds.",
+      "flag": "ENABLE_SKY_ROOM_SKY",
+      "worlds": [
+        3
+      ]
     }
   ]
 }
