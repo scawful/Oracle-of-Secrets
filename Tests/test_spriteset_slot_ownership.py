@@ -41,7 +41,13 @@ class TestSpritesetSlotOwnership(unittest.TestCase):
     def test_02_catches_wayward_travel_tick_vs_intro_patrol_ow23_slot1(self) -> None:
         wayward_txt = (ROOT / "Sprites" / "NPCs" / "wayward_villager.asm").read_text(encoding="utf-8")
         # Force an unguarded WaywardTravel_Tick body to verify detection independent of branch state
-        unguarded_txt = wayward_txt.replace("GameState", "DisabledGuardRef").replace("$7EF3C5", "$7EF999")
+        unguarded_txt = (
+            wayward_txt.replace("GameState", "DisabledGuardRef")
+            .replace("$7EF3C5", "$7EF999")
+            .replace("$7EF3C6", "$7EF99A")
+            .replace("Story2_Part0Storm", "DisabledStormRef")
+            .replace("OOSPROG2", "DisabledProg2Ref")
+        )
         rep_bad = so.scan_spriteset_slot_ownership(self.oos_rom, wayward_src_override=unguarded_txt)
         ow23_hits = [
             c for c in rep_bad["conflicts"]
@@ -49,12 +55,8 @@ class TestSpritesetSlotOwnership(unittest.TestCase):
         ]
         self.assertEqual(len(ow23_hits), 1, f"Expected WaywardNpc vs IntroPatrol Slot 1 conflict on ow:0x23:p0, got {rep_bad['conflicts']}")
 
-        # Guarded WaywardTravel_Tick (GameState >= 2 check present) must clear ow:0x23:p0
-        guarded_txt = wayward_txt.replace(
-            "LDA.l $7E0FFF : BNE .mark_indoors",
-            "LDA.l GameState : CMP.b #$02 : BCC .mark_indoors\n  LDA.l $7E0FFF : BNE .mark_indoors",
-        )
-        rep_good = so.scan_spriteset_slot_ownership(self.oos_rom, wayward_src_override=guarded_txt)
+        # Guarded WaywardTravel_Tick (GameState >= 2 / storm check present) must clear ow:0x23:p0
+        rep_good = so.scan_spriteset_slot_ownership(self.oos_rom, wayward_src_override=wayward_txt)
         ow23_after = [c for c in rep_good["conflicts"] if c["key"] == "ow:0x23:p0"]
         self.assertEqual(ow23_after, [], f"Guarded WaywardTravel_Tick still conflicted on ow:0x23:p0: {ow23_after}")
 

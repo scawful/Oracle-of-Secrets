@@ -100,7 +100,7 @@ class PerfTier1BlackbarTests(unittest.TestCase):
 
         # 1. Assemble Horse_AnimBgShouldSkip
         helpers_src = (ROOT / "Masks" / "horse_mounted_helpers.asm").read_text(encoding="utf-8")
-        anim_block = extract_block(helpers_src, "; Bank $5E AnimBG", "HorseBank5EHelpers_End:")
+        anim_block = extract_block(helpers_src, "; Bank $5E AnimBG", "Horse_EmitEponaBodyFast5E:")
         anim_asm = f"""lorom
 incsrc "Config/feature_flags.asm"
 incsrc "Core/symbols.asm"
