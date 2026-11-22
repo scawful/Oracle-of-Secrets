@@ -13,6 +13,18 @@ older nonzero-only tools do not satisfy this contract.
 
 ## Current provenance
 
+The 2026-11-22 Pass 4 Shrine of Power (`$73-$76, $83-$86`) + Mt. Crenel v1
+staging clears two stray DeepWater (`$08`) custom collision tiles (`461`, `784`)
+on Room `$84` (`$25:8090+$84*3`: `$A5857F -> $000000`) while keeping Room `$83`
+(`$A58502`) and Room `$74` (`$A584A0`) intact. The paired project ROM carries
+this state.
+
+- source: 22 rooms, 3,510 explicit tiles (3,349 nonzero and 161 floor tiles)
+- source SHA-256:
+  `17e1f1e9143214462d119108b94a96c77f10574345396026ee5ca9859e5ec797`
+- matching project ROM SHA-256:
+  `e2f844658057822d8fab4ba293934b7611951a6fbbefd1e7726cf995b5d3e661`
+
 The 2026-11-18 Zora Temple (`QUEUE253 v2`) Room `$27` Option 2 compact basin
 updates custom collision (`0xF5` flood markers on `rows 29..31 cols 5..54`,
 `192` tiles + `4` `0x1D` ladder rails = `196` tiles in `$27`) together with
