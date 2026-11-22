@@ -591,6 +591,50 @@ def region_map_filter(region: str, capacity: int) -> set[int]:
     raise ValueError(f"Unknown region {region!r}")
 
 
+def _parse_map_token(tok: str) -> int:
+    t = tok.strip()
+    if t.startswith("$"):
+        return int(t[1:], 16)
+    if t.lower().startswith("0x"):
+        return int(t, 16)
+    if re.fullmatch(r"[0-9A-Fa-f]{1,2}", t):
+        return int(t, 16)
+    return int(t, 0)
+
+
+def parse_maps_spec(spec: str, capacity: int) -> set[int]:
+    """Parse --maps spec (region/world alias, hex IDs, or ranges like '0x36-0x37,0xB0..0xB1')."""
+    low = (spec or "all").strip().lower()
+    if low in ("all", "special", "kalyxo", "abyss") or low in REGION_CORE_MAPS:
+        return region_map_filter(low, capacity)
+    selected: set[int] = set()
+    for part in spec.split(","):
+        tok = part.strip()
+        if not tok:
+            continue
+        tok_low = tok.lower()
+        if tok_low in ("all", "special", "kalyxo", "abyss") or tok_low in REGION_CORE_MAPS:
+            selected.update(region_map_filter(tok_low, capacity))
+            continue
+        sep = ".." if ".." in tok else ("-" if "-" in tok else None)
+        if sep is not None:
+            a_s, b_s = tok.split(sep, 1)
+            a, b = _parse_map_token(a_s), _parse_map_token(b_s)
+            if a > b:
+                raise ValueError(f"Descending map range: {tok!r}")
+            for m in range(a, b + 1):
+                if 0 <= m < capacity:
+                    selected.add(m)
+        else:
+            m = _parse_map_token(tok)
+            if not (0 <= m < capacity):
+                raise ValueError(f"Map ID 0x{m:02X} out of ROM capacity {capacity}")
+            selected.add(m)
+    if not selected:
+        raise ValueError(f"Empty --maps selection from {spec!r}")
+    return selected
+
+
 def audit_seam_pair(
     ctx: OverworldContext,
     map_a: int,
@@ -858,11 +902,13 @@ def audit_overworld_seams(
     rom: bytes,
     *,
     region: str = "all",
+    maps: str | None = None,
     root: Path = ROOT,
 ) -> dict[str, Any]:
     """Run full seam continuity & arrival clearance audit on a ROM."""
     ctx = OverworldContext(rom, root=root)
-    allowed = region_map_filter(region, ctx.capacity)
+    scope_label = maps if maps else region
+    allowed = parse_maps_spec(maps, ctx.capacity) if maps else region_map_filter(region, ctx.capacity)
     all_seams, skipped_eg = enumerate_active_seams(ctx)
 
     checked_seams: list[dict[str, Any]] = []
@@ -887,7 +933,7 @@ def audit_overworld_seams(
     cached_findings = audit_asm_cached_landings(ctx, allowed, root=root)
 
     return {
-        "region": region,
+        "region": scope_label,
         "maps_capacity": ctx.capacity,
         "region_map_count": len(allowed),
         "seams_checked": len(checked_seams),
@@ -965,13 +1011,18 @@ def main(argv: list[str] | None = None) -> int:
         choices=("all", "special", "kalyxo", "abyss", "zora-coast", "goron-coast", "courage-lyra", "deku-swamp"),
         help="Region filter (default: all)",
     )
+    ap.add_argument(
+        "--maps",
+        default=None,
+        help="Ad-hoc map filter overriding --region (presets, hex IDs, or ranges like 0x36,0x37,0xB0-0xB1)",
+    )
     ap.add_argument("--out-json", type=Path, help="Write full structured JSON report to path")
     ap.add_argument("--out-md", type=Path, help="Write Markdown summary report to path")
     ap.add_argument("--strict", action="store_true", help="Exit 1 when any error-severity finding exists")
     args = ap.parse_args(argv)
 
     rom = sic.load_rom_bytes(args.rom)
-    report = audit_overworld_seams(rom, region=args.region)
+    report = audit_overworld_seams(rom, region=args.region, maps=args.maps)
 
     if args.out_json:
         args.out_json.parent.mkdir(parents=True, exist_ok=True)

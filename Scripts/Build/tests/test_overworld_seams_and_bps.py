@@ -563,6 +563,18 @@ class TestPackageBetaBps(unittest.TestCase):
         for flag in ("--out-dir", "--skip-build", "--notes", "--label", "--rom", "--vanilla"):
             self.assertIn(flag, proc.stdout)
 
+    def test_parse_maps_spec_supports_adhoc_hex_ranges_and_presets(self) -> None:
+        self.assertEqual(
+            cos.parse_maps_spec("0x36-0x37,$B0..$B1", 0xC0),
+            {0x36, 0x37, 0xB0, 0xB1},
+        )
+        self.assertEqual(
+            cos.parse_maps_spec("goron-coast,0x36", 0xC0),
+            cos.REGION_CORE_MAPS["goron-coast"] | {0x36},
+        )
+        with self.assertRaises(ValueError):
+            cos.parse_maps_spec("0x37-0x36", 0xC0)
+
 
 if __name__ == "__main__":
     unittest.main()
