@@ -403,9 +403,7 @@ Sprite_MaskSalesman_Draw:
 ; =========================================================
 pushpc
 org $66C000 ; @manifest-org-bank=$66
-if defined("TradingQuest_BankEnd")
-  assert TradingQuest_BankEnd <= $66C000, "TradingQuest Bank $66 overlapped MM HMS ($66C000)"
-endif
+; The $66C000 slice boundary is asserted at TradingQuest_BankEnd (Items/trading_quest.asm).
 
 MmHms_Bank66Start:
 

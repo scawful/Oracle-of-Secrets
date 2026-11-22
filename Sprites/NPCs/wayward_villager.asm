@@ -1827,9 +1827,7 @@ pullpc
 ; ==============================================================================
 pushpc
 org $6BC000 ; @manifest-org-bank=$6B
-if defined("Bank6B_FreeSpaceStart")
-  assert Bank6B_FreeSpaceStart <= $6BC000, "CrescentThieves Bank $6B overlapped Wayward MC Cast ($6BC000)"
-endif
+; The $6BC000 slice boundary is asserted at Bank6B_FreeSpaceStart (Oracle_main.asm).
 WaywardMcCast_Bank6BStart:
 
 ; Pack 2: Wayward MC Cast (2,048 B = 16 x 16x16 blocks — Talon, MC Elder, Anju, SweetGranny)

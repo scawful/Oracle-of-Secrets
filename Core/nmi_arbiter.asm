@@ -233,11 +233,7 @@ NmiArbiter_TrySpendAnimBg:
 
   .yield
   SEP #$20
-  if defined("HORSE_MOUNTED_HELPERS_WRAM") || defined("Horse_AnimCacheValid")
-    LDA.b #$00 : STA.l Horse_AnimCacheValid
-  else
-    LDA.b #$00 : STA.l $7F57C8
-  endif
+  LDA.b #$00 : STA.l Horse_AnimCacheValid
   LDA.l VBlank_YieldMask : ORA.b #$01 : STA.l VBlank_YieldMask
   REP #$20
   LDA.l NmiArbiter_AnimYieldCnt : INC : STA.l NmiArbiter_AnimYieldCnt
