@@ -11,13 +11,19 @@ import ctypes as C
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
+
+_TESTS_DIR = Path(__file__).resolve().parent
+if str(_TESTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_TESTS_DIR))
+from _lakesnes_cache import Cpu, find_lakesnes as _cache_find_lakesnes, load_lakesnes_lib  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 ROM_PATH = ROOT / "Roms" / "oos168x.sfc"
 SYM_PATH = ROOT / "Roms" / "oos168x.sym"
-LAKESNES_DIR = Path("/Users/scawful/src/hobby/lakesnes")
+LAKESNES_DIR = _cache_find_lakesnes(root=ROOT)
 
 
 def snes_to_pc(address: int) -> int:
@@ -103,34 +109,6 @@ def frame_quality(grid: list[list[int]]) -> tuple[float, list[int]]:
                                 q.append((nx, ny))
                 comps.append(cnt)
     return edge_outline / max(1, edge_total), sorted(comps, reverse=True)
-
-
-class Cpu(C.Structure):
-    _fields_ = (
-        [(n, C.c_void_p) for n in ("mem", "read", "write", "idle")]
-        + [(n, C.c_uint16) for n in ("a", "x", "y", "sp", "pc", "dp")]
-        + [(n, C.c_uint8) for n in ("k", "db")]
-        + [
-            (n, C.c_bool)
-            for n in (
-                "c",
-                "z",
-                "v",
-                "n",
-                "i",
-                "d",
-                "xf",
-                "mf",
-                "e",
-                "waiting",
-                "stopped",
-                "irqWanted",
-                "nmiWanted",
-                "intWanted",
-                "resetWanted",
-            )
-        ]
-    )
 
 
 class MiniCpuRunner:
@@ -361,28 +339,9 @@ class Compiled65816ExecutionTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        if not (ROM_PATH.is_file() and SYM_PATH.is_file() and (LAKESNES_DIR / "snes" / "cpu.c").is_file()):
+        if not (ROM_PATH.is_file() and SYM_PATH.is_file() and LAKESNES_DIR is not None):
             return
-        cls._tmp = tempfile.TemporaryDirectory(prefix="oos-q327-cpu-")
-        lib_path = Path(cls._tmp.name) / "cpu.dylib"
-        subprocess.run(
-            [
-                "cc",
-                "-shared",
-                "-fPIC",
-                "-O2",
-                str(LAKESNES_DIR / "snes" / "cpu.c"),
-                str(LAKESNES_DIR / "snes" / "statehandler.c"),
-                "-o",
-                str(lib_path),
-            ],
-            check=True,
-        )
-        lib = C.CDLL(str(lib_path))
-        lib.cpu_init.restype = C.POINTER(Cpu)
-        lib.cpu_runOpcode.argtypes = [C.POINTER(Cpu)]
-        lib.cpu_free.argtypes = [C.POINTER(Cpu)]
-        cls.lib = lib
+        cls.lib = load_lakesnes_lib(lakesnes=LAKESNES_DIR, root=ROOT, cpu_cls=Cpu)
         cls.rom = ROM_PATH.read_bytes()
         cls.labels = load_symbols(SYM_PATH)
 

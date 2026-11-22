@@ -42,21 +42,15 @@ if str(TESTS_DIR) not in sys.path:
 if str(ROOT / "Scripts/Generate") not in sys.path:
     sys.path.insert(0, str(ROOT / "Scripts/Generate"))
 
+from _lakesnes_cache import find_lakesnes as _cache_find_lakesnes, load_lakesnes_lib  # noqa: E402
 from d4_compiled_fight_check import Cpu, Fixture  # noqa: E402
 import build_roll_art as roll_art  # noqa: E402
 
-LAKESNES_CANDIDATES = [
-    Path(os.environ.get("OOS_LAKESNES", "")) if os.environ.get("OOS_LAKESNES") else None,
-    ROOT.parent / "lakesnes",
-    Path("/Users/scawful/src/hobby/lakesnes"),
-]
-
 
 def find_lakesnes() -> Path:
-    for p in LAKESNES_CANDIDATES:
-        if p and (p / "snes/cpu.c").is_file():
-            return p
-    raise RuntimeError("Could not locate lakesnes (set OOS_LAKESNES)")
+    path = _cache_find_lakesnes(root=ROOT, required=True)
+    assert path is not None
+    return path
 
 
 # Exact transient WRAM addresses from Core/symbols.asm & Items/tap_roll.asm
@@ -632,25 +626,9 @@ class TapRollTests(unittest.TestCase):
         lakesnes = find_lakesnes()
         cls.tmp = tempfile.TemporaryDirectory(prefix="oos_tap_roll_")
         tmp_path = Path(cls.tmp.name)
-        so = tmp_path / "libcpu.so"
-        subprocess.run(
-            [
-                "cc",
-                "-O2",
-                "-shared",
-                "-fPIC",
-                str(lakesnes / "snes/cpu.c"),
-                str(lakesnes / "snes/statehandler.c"),
-                "-o",
-                str(so),
-            ],
-            check=True,
-        )
-        cls.lib = C.CDLL(str(so))
-        cls.lib.cpu_init.restype = C.POINTER(Cpu)
-        cls.lib.cpu_init.argtypes = [C.c_void_p, C.c_void_p, C.c_void_p, C.c_void_p]
-        cls.lib.cpu_reset.argtypes = [C.POINTER(Cpu)]
-        cls.lib.cpu_runOpcode.argtypes = [C.POINTER(Cpu)]
+        lib = load_lakesnes_lib(lakesnes=lakesnes, root=ROOT, cpu_cls=Cpu)
+        assert lib is not None
+        cls.lib = lib
         cls.rom, cls.labels = _assemble_tap_roll_rom(tmp_path)
 
     @classmethod

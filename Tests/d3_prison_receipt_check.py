@@ -12,9 +12,12 @@ import hashlib
 import json
 from pathlib import Path
 import re
-import subprocess
-import tempfile
+import sys
 
+_TESTS_DIR = Path(__file__).resolve().parent
+if str(_TESTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_TESTS_DIR))
+from _lakesnes_cache import load_lakesnes_lib
 from d4_compiled_fight_check import Cpu, Fixture
 
 
@@ -179,16 +182,12 @@ def main():
     assert rom[0x4442C:0x44431]==bytes.fromhex('845d9cd802'),'Old receipt path still patched'
     target=labels['Oracle_Oracle_PrisonSequence_PostMeadowBlade']
     assert rom[0x4443B:0x44441]==b'\x22'+target.to_bytes(3,'little')+b'\xEA\xEA'
-    with tempfile.TemporaryDirectory(prefix='d3-receipt-cpu-') as temp:
-        libpath=Path(temp)/'cpu.dylib'
-        subprocess.run(['cc','-shared','-fPIC','-O2',str(a.lakesnes/'snes/cpu.c'),str(a.lakesnes/'snes/statehandler.c'),'-o',str(libpath)],check=True)
-        lib=C.CDLL(str(libpath));lib.cpu_init.restype=C.POINTER(Cpu)
-        lib.cpu_runOpcode.argtypes=[C.POINTER(Cpu)];lib.cpu_free.argtypes=[C.POINTER(Cpu)]
-        results=check(lib,rom,labels)
-        if a.control_rom or a.control_symbols:
-            assert a.control_rom and a.control_symbols
-            syms={m[3]:int(m[1]+m[2],16) for m in re.finditer(r'(?m)^([0-9A-Fa-f]{2}):([0-9A-Fa-f]{4}) (\S+)$',a.control_symbols.read_text())}
-            results.update(check_spawn_loader(lib,rom,labels,a.control_rom.read_bytes(),syms))
+    lib=load_lakesnes_lib(lakesnes=a.lakesnes,cpu_cls=Cpu)
+    results=check(lib,rom,labels)
+    if a.control_rom or a.control_symbols:
+        assert a.control_rom and a.control_symbols
+        syms={m[3]:int(m[1]+m[2],16) for m in re.finditer(r'(?m)^([0-9A-Fa-f]{2}):([0-9A-Fa-f]{4}) (\S+)$',a.control_symbols.read_text())}
+        results.update(check_spawn_loader(lib,rom,labels,a.control_rom.read_bytes(),syms))
     report={'status':'COMPILED_CPU_FIXTURE_PASS','rom_sha256':hashlib.sha256(rom).hexdigest(),
             'results':results,'scope':'Actual receipt dispatcher and capture/cleanup bytes; drawing replaced by RTS. Not native gameplay.'}
     a.output.parent.mkdir(parents=True,exist_ok=True);a.output.write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))

@@ -28,6 +28,7 @@ ROOT = TESTS_DIR.parent
 if str(TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(TESTS_DIR))
 
+from _lakesnes_cache import find_lakesnes as _cache_find_lakesnes, load_lakesnes_lib  # noqa: E402
 from d4_compiled_fight_check import Cpu, Fixture  # noqa: E402
 
 
@@ -324,37 +325,14 @@ CheckForPeaShotRedirect_Wrap:
 
 
 def find_lakesnes(explicit: Path | None = None) -> Path:
-    if explicit is not None:
-        return explicit
-    env = os.environ.get("LAKESNES_DIR", "").strip()
-    if env:
-        return Path(env)
-    for cand in (
-        ROOT.parent / "lakesnes",
-        ROOT.parent.parent / "lakesnes",
-        Path("/Users/scawful/src/hobby/lakesnes"),
-    ):
-        if (cand / "snes" / "cpu.c").is_file():
-            return cand
-    raise FileNotFoundError("Could not locate lakesnes checkout; pass --lakesnes or set LAKESNES_DIR")
+    path = _cache_find_lakesnes(root=ROOT, explicit=explicit, required=True)
+    assert path is not None
+    return path
 
 
 def build_cpu_lib(lakesnes: Path, build_dir: Path):
-    library = build_dir / "cpu.dylib"
-    subprocess.run(
-        [
-            "cc", "-shared", "-fPIC", "-O2",
-            str(lakesnes / "snes" / "cpu.c"),
-            str(lakesnes / "snes" / "statehandler.c"),
-            "-o", str(library),
-        ],
-        check=True,
-    )
-    lib = C.CDLL(str(library))
-    lib.cpu_init.restype = C.POINTER(Cpu)
-    lib.cpu_runOpcode.argtypes = [C.POINTER(Cpu)]
-    lib.cpu_free.argtypes = [C.POINTER(Cpu)]
-    return lib
+    del build_dir
+    return load_lakesnes_lib(lakesnes=lakesnes, cpu_cls=Cpu)
 
 
 def assemble_fixture(folder: Path) -> tuple[bytes, dict[str, int]]:

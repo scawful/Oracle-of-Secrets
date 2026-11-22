@@ -27,14 +27,9 @@ sys.dont_write_bytecode = True
 
 ROOT = Path(__file__).resolve().parents[1]
 ASM_PATH = ROOT / "Overworld" / "liftables_palette_fix.asm"
-LAKESNES_CANDIDATES = [
-    ROOT.parent / "lakesnes",
-    ROOT.parent / "lakesnes" / "lakesnes",
-    ROOT.parent.parent / "lakesnes",
-    Path("/Users/scawful/src/hobby/lakesnes"),
-]
 
 sys.path.insert(0, str(ROOT / "Tests"))
+from _lakesnes_cache import find_lakesnes as _cache_find_lakesnes, load_lakesnes_lib
 from d4_compiled_fight_check import Cpu
 
 
@@ -43,10 +38,9 @@ def snes_to_pc(addr: int) -> int:
 
 
 def find_lakesnes() -> Path:
-    for cand in LAKESNES_CANDIDATES:
-        if (cand / "snes" / "cpu.c").is_file():
-            return cand
-    raise RuntimeError("Could not locate lakesnes/snes/cpu.c")
+    path = _cache_find_lakesnes(root=ROOT, required=True)
+    assert path is not None
+    return path
 
 
 def find_asar() -> str:
@@ -203,18 +197,9 @@ class LiftablesPaletteCompiledTests(unittest.TestCase):
 
         # Compile Lakesnes 65816 CPU shared library
         lakesnes = find_lakesnes()
-        libpath = tmp / "cpu.dylib"
-        subprocess.run(
-            ["cc", "-shared", "-fPIC", "-O2",
-             str(lakesnes / "snes" / "cpu.c"),
-             str(lakesnes / "snes" / "statehandler.c"),
-             "-o", str(libpath)],
-            check=True,
-        )
-        cls.lib = C.CDLL(str(libpath))
-        cls.lib.cpu_init.restype = C.POINTER(Cpu)
-        cls.lib.cpu_runOpcode.argtypes = [C.POINTER(Cpu)]
-        cls.lib.cpu_free.argtypes = [C.POINTER(Cpu)]
+        lib = load_lakesnes_lib(lakesnes=lakesnes, root=ROOT, cpu_cls=Cpu)
+        assert lib is not None
+        cls.lib = lib
 
         # Build synthetic 2MB LoROM seeded with exact vanilla bytes at all 9 hook sites + $06AACA table
         img = bytearray(0x200000)

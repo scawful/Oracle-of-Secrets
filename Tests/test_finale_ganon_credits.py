@@ -28,6 +28,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "Tests"))
+from _lakesnes_cache import find_lakesnes as _cache_find_lakesnes, load_lakesnes_lib  # noqa: E402
 from d4_compiled_fight_check import Cpu  # noqa: E402
 
 ROM_PATH = ROOT / "Roms" / "oos168x.sfc"
@@ -69,48 +70,15 @@ def load_symbols(sym_path: Path) -> dict[str, int]:
 
 
 def find_lakesnes() -> Path | None:
-    candidates = [
-        ROOT.parent / "lakesnes",
-        ROOT.parent.parent / "lakesnes",
-        Path("/Users/scawful/src/hobby/lakesnes"),
-    ]
-    for path in candidates:
-        if (path / "snes" / "cpu.c").is_file() and (path / "snes" / "statehandler.c").is_file():
-            return path
-    return None
+    return _cache_find_lakesnes(root=ROOT)
 
 
 class Compiled65816Harness:
     """Minimal Lakesnes 65816 execution harness for compiled ROM routines."""
 
-    _cached_lib = None
-    _cached_tmpdir = None
-
     @classmethod
     def get_lib(cls):
-        if cls._cached_lib is not None:
-            return cls._cached_lib
-        lakesnes = find_lakesnes()
-        if lakesnes is None:
-            return None
-        tmpdir = tempfile.TemporaryDirectory(prefix="q332-lakesnes-")
-        lib_path = Path(tmpdir.name) / "cpu.dylib"
-        subprocess.run(
-            [
-                "cc", "-shared", "-fPIC", "-O2",
-                str(lakesnes / "snes" / "cpu.c"),
-                str(lakesnes / "snes" / "statehandler.c"),
-                "-o", str(lib_path),
-            ],
-            check=True,
-        )
-        lib = C.CDLL(str(lib_path))
-        lib.cpu_init.restype = C.POINTER(Cpu)
-        lib.cpu_runOpcode.argtypes = [C.POINTER(Cpu)]
-        lib.cpu_free.argtypes = [C.POINTER(Cpu)]
-        cls._cached_tmpdir = tmpdir
-        cls._cached_lib = lib
-        return lib
+        return load_lakesnes_lib(root=ROOT, cpu_cls=Cpu, optional=True)
 
     def __init__(self, lib, rom: bytes, labels: dict[str, int], default_db: int = 0x2A):
         self.lib = lib

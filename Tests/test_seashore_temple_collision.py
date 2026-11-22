@@ -29,17 +29,18 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
+
+_TESTS_DIR = Path(__file__).resolve().parent
+if str(_TESTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_TESTS_DIR))
+from _lakesnes_cache import find_lakesnes as _cache_find_lakesnes, load_lakesnes_lib  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 SKY_ASM = ROOT / "Overworld" / "sky_tile_types.asm"
 PATCHES_ASM = ROOT / "Core" / "patches.asm"
-
-LAKESNES_CANDIDATES = (
-    ROOT.parent / "lakesnes",
-    Path.home() / "src" / "hobby" / "lakesnes",
-)
 
 TABLE_READ_HOOKS = (0x00886E, 0x1BBEFD, 0x1BBF2A, 0x1BC04E)
 TABLE_READ_PREIMAGE = bytes.fromhex("BF 59 94 0E")
@@ -55,10 +56,7 @@ def snes_to_pc(addr: int) -> int:
 
 
 def find_lakesnes() -> Path | None:
-    for cand in LAKESNES_CANDIDATES:
-        if (cand / "snes" / "cpu.c").is_file():
-            return cand
-    return None
+    return _cache_find_lakesnes(root=ROOT)
 
 
 HARNESS_C = r"""
@@ -246,24 +244,11 @@ class SeashoreTempleCollisionTest(unittest.TestCase):
         cls._tmpdir = tempfile.TemporaryDirectory()
         tmp = Path(cls._tmpdir.name)
 
-        # Compile minimal LakeSnes 65816 CPU shared library
-        harness_c = tmp / "harness.c"
-        harness_c.write_text(HARNESS_C, encoding="utf-8")
-        so_path = tmp / "libharness.dylib"
-        subprocess.run(
-            [
-                cc, "-shared", "-fPIC", "-O2",
-                f"-I{lakesnes}",
-                str(lakesnes / "snes" / "cpu.c"),
-                str(lakesnes / "snes" / "statehandler.c"),
-                str(harness_c),
-                "-o", str(so_path),
-            ],
-            check=True,
-            capture_output=True,
-            text=True,
+        lib = load_lakesnes_lib(
+            lakesnes=lakesnes,
+            extra_blobs={"harness.c": HARNESS_C},
         )
-        lib = C.CDLL(str(so_path))
+        assert lib is not None
         lib.run_jsl.argtypes = [
             C.c_char_p, C.c_size_t,
             C.POINTER(C.c_uint8),

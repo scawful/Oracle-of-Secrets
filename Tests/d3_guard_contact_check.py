@@ -11,9 +11,12 @@ import hashlib
 import json
 from pathlib import Path
 import re
-import subprocess
-import tempfile
+import sys
 
+_TESTS_DIR = Path(__file__).resolve().parent
+if str(_TESTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_TESTS_DIR))
+from _lakesnes_cache import load_lakesnes_lib
 from d4_compiled_fight_check import Cpu, Fixture
 
 
@@ -120,13 +123,8 @@ def main():
     root = Path(__file__).resolve().parents[1]
     rom, control = a.rom.read_bytes(), a.control_rom.read_bytes()
     syms, ctl_syms = labels(a.symbols, root), labels(a.control_symbols, root)
-    with tempfile.TemporaryDirectory(prefix='d3-guard-cpu-') as temp:
-        library = Path(temp)/'cpu.dylib'
-        subprocess.run(['cc', '-shared', '-fPIC', '-O2', str(a.lakesnes/'snes/cpu.c'),
-                        str(a.lakesnes/'snes/statehandler.c'), '-o', str(library)], check=True)
-        lib = C.CDLL(str(library)); lib.cpu_init.restype = C.POINTER(Cpu)
-        lib.cpu_runOpcode.argtypes = [C.POINTER(Cpu)]; lib.cpu_free.argtypes = [C.POINTER(Cpu)]
-        results = check(lib, rom, syms, control, ctl_syms)
+    lib = load_lakesnes_lib(lakesnes=a.lakesnes, cpu_cls=Cpu)
+    results = check(lib, rom, syms, control, ctl_syms)
     report = dict(status='COMPILED_CPU_FIXTURE_PASS', results=results,
                   rom_sha256=hashlib.sha256(rom).hexdigest(),
                   control_sha256=hashlib.sha256(control).hexdigest(),

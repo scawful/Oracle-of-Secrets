@@ -53,6 +53,7 @@ from test_horse_vblank_budget import (  # noqa: E402
     STUB_SPRITE_SPAWN,
     find_lakesnes,
 )
+from _lakesnes_cache import load_lakesnes_lib  # noqa: E402
 
 # Additional external vanilla/engine stubs used by horse.asm, horse_park_anywhere.asm,
 # horse_mounted_bow.asm, and bunny_hood.asm
@@ -669,20 +670,9 @@ class TestHorseOverhaul(unittest.TestCase):
         lakesnes = find_lakesnes()
         cls._tmpdir = tempfile.TemporaryDirectory(prefix="horse-overhaul-")
         d = Path(cls._tmpdir.name)
-        lib_path = d / "cpu.dylib"
-        subprocess.run(
-            [
-                "cc", "-shared", "-fPIC", "-O2",
-                str(lakesnes / "snes" / "cpu.c"),
-                str(lakesnes / "snes" / "statehandler.c"),
-                "-o", str(lib_path),
-            ],
-            check=True,
-        )
-        cls._lib = C.CDLL(str(lib_path))
-        cls._lib.cpu_init.restype = C.POINTER(Cpu)
-        cls._lib.cpu_runOpcode.argtypes = [C.POINTER(Cpu)]
-        cls._lib.cpu_free.argtypes = [C.POINTER(Cpu)]
+        lib = load_lakesnes_lib(lakesnes=lakesnes, root=ROOT, cpu_cls=Cpu)
+        assert lib is not None
+        cls._lib = lib
         cls._rom, cls._labels = assemble_overhaul_rom(d / "build")
 
     @classmethod

@@ -33,6 +33,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "Tests"))
 sys.path.insert(0, str(ROOT / "Scripts" / "Generate"))
 
+from _lakesnes_cache import find_lakesnes as _cache_find_lakesnes, load_lakesnes_lib  # noqa: E402
 from d4_compiled_fight_check import Cpu, Fixture  # noqa: E402
 import gen_abyss_gbc as gag  # noqa: E402
 import gen_wall_profiles as gw  # noqa: E402
@@ -61,28 +62,15 @@ WALLSEL_BUFFER_OFFSET = 0x8357
 
 
 def _find_lakesnes() -> Path:
-    for cand in LAKESNES_CANDIDATES:
-        if cand is not None and (cand / "snes" / "cpu.c").is_file():
-            return cand
-    raise RuntimeError("LakeSnes checkout not found (set LAKESNES_DIR)")
+    path = _cache_find_lakesnes(root=ROOT, required=True)
+    assert path is not None
+    return path
 
 
 def _build_cpu_lib(temp_dir: Path) -> C.CDLL:
-    lakesnes = _find_lakesnes()
-    dll = temp_dir / "cpu.dylib"
-    subprocess.run(
-        [
-            "cc", "-shared", "-fPIC", "-O2",
-            str(lakesnes / "snes" / "cpu.c"),
-            str(lakesnes / "snes" / "statehandler.c"),
-            "-o", str(dll),
-        ],
-        check=True,
-    )
-    lib = C.CDLL(str(dll))
-    lib.cpu_init.restype = C.POINTER(Cpu)
-    lib.cpu_runOpcode.argtypes = [C.POINTER(Cpu)]
-    lib.cpu_free.argtypes = [C.POINTER(Cpu)]
+    del temp_dir
+    lib = load_lakesnes_lib(root=ROOT, cpu_cls=Cpu)
+    assert lib is not None
     return lib
 
 

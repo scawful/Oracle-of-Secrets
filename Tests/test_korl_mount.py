@@ -63,6 +63,7 @@ from test_horse_vblank_budget import (  # noqa: E402
     VBlankBudgetFixture,
     find_lakesnes,
 )
+from _lakesnes_cache import load_lakesnes_lib  # noqa: E402
 
 STUB_SWIM_CONTINUE = 0x07E4D3
 STUB_RESET_SWIM = 0x07983A
@@ -401,20 +402,9 @@ class TestKorlMount(unittest.TestCase):
         cls._tmp = tempfile.TemporaryDirectory(prefix="korl-mount-test-")
         d = Path(cls._tmp.name)
         lakesnes = find_lakesnes()
-        lib_path = d / "cpu.dylib"
-        subprocess.run(
-            [
-                "cc", "-shared", "-fPIC", "-O2",
-                str(lakesnes / "snes/cpu.c"),
-                str(lakesnes / "snes/statehandler.c"),
-                "-o", str(lib_path),
-            ],
-            check=True,
-        )
-        cls.lib = C.CDLL(str(lib_path))
-        cls.lib.cpu_init.restype = C.POINTER(Cpu)
-        cls.lib.cpu_runOpcode.argtypes = [C.POINTER(Cpu)]
-        cls.lib.cpu_free.argtypes = [C.POINTER(Cpu)]
+        lib = load_lakesnes_lib(lakesnes=lakesnes, root=ROOT, cpu_cls=Cpu)
+        assert lib is not None
+        cls.lib = lib
         cls.rom, cls.labels = assemble_korl_rom(d / "build")
         cls.sparse_bin = (ROOT / "Data/graphics/mounts/korl_sparse.4bpp").read_bytes()
         cls.pal_bin = (ROOT / "Data/graphics/mounts/korl_palette.bin").read_bytes()

@@ -13,17 +13,15 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 
+_TESTS_DIR = Path(__file__).resolve().parent
+if str(_TESTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_TESTS_DIR))
+from _lakesnes_cache import Cpu, load_lakesnes_lib
+
 ROOT=Path(__file__).resolve().parents[1]
-
-
-class Cpu(C.Structure):
-    _fields_=([(n,C.c_void_p) for n in ('mem','read','write','idle')]+
-              [(n,C.c_uint16) for n in ('a','x','y','sp','pc','dp')]+
-              [(n,C.c_uint8) for n in ('k','db')]+
-              [(n,C.c_bool) for n in ('c','z','v','n','i','d','xf','mf','e',
-                  'waiting','stopped','irqWanted','nmiWanted','intWanted','resetWanted')])
 
 
 class Fixture:
@@ -468,19 +466,15 @@ def main():
     labels={m[3]:int(m[1]+m[2],16) for m in re.finditer(r'(?m)^([0-9A-Fa-f]{2}):([0-9A-Fa-f]{4}) (\S+)$',a.symbols.read_text())}
     labels.update({n:int(v,16) for n,v in re.findall(r'(?m)^(\w+)\s*=\s*\$([0-9A-Fa-f]+)',(ROOT/'Core/symbols.asm').read_text())})
     sources=[a.lakesnes/'snes'/n for n in ('cpu.c','cpu.h','statehandler.c','statehandler.h')]
-    with tempfile.TemporaryDirectory(prefix='d4-cpu-') as temp:
-        library=Path(temp)/'cpu.dylib'
-        subprocess.run(['cc','-shared','-fPIC','-O2',str(sources[0]),str(sources[2]),'-o',str(library)],check=True)
-        lib=C.CDLL(str(library));lib.cpu_init.restype=C.POINTER(Cpu)
-        lib.cpu_runOpcode.argtypes=[C.POINTER(Cpu)];lib.cpu_free.argtypes=[C.POINTER(Cpu)]
-        results={'camera_cache_cases':check_camera_cache(lib,a.rom.read_bytes(),labels)}
-        if 'Oracle_D4Zora_SpiralCameraLayout' in labels:
-            results['spiral_camera_layout_cases']=check_spiral_camera_layout(lib,a.rom.read_bytes(),labels)
-        results['palette_handoff_cases']=check_palette_handoff(lib,a.rom.read_bytes(),labels)
-        if 'Oracle_D4Zora_FilterBabyReminder' in labels:
-            results['baby_reminder_cases']=check_baby_reminder(lib,a.rom.read_bytes(),labels)
-        if not a.handoff_only:
-            results.update(check(lib,a.rom.read_bytes(),labels,json.loads((a.candidate/'RECEIPT.json').read_text())))
+    lib=load_lakesnes_lib(lakesnes=a.lakesnes,cpu_cls=Cpu)
+    results={'camera_cache_cases':check_camera_cache(lib,a.rom.read_bytes(),labels)}
+    if 'Oracle_D4Zora_SpiralCameraLayout' in labels:
+        results['spiral_camera_layout_cases']=check_spiral_camera_layout(lib,a.rom.read_bytes(),labels)
+    results['palette_handoff_cases']=check_palette_handoff(lib,a.rom.read_bytes(),labels)
+    if 'Oracle_D4Zora_FilterBabyReminder' in labels:
+        results['baby_reminder_cases']=check_baby_reminder(lib,a.rom.read_bytes(),labels)
+    if not a.handoff_only:
+        results.update(check(lib,a.rom.read_bytes(),labels,json.loads((a.candidate/'RECEIPT.json').read_text())))
     report=dict(status='COMPILED_CPU_FIXTURE_PASS',rom_sha256=hashlib.sha256(a.rom.read_bytes()).hexdigest(),
         core_sources={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in sources},results=results,
         scope='Compiled 65816 routines; real allocator bounds controls and JumpTableLocal; other engine services stubbed. Not native gameplay.',native_runtime_qualified=False)

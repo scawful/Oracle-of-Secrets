@@ -11,6 +11,10 @@ import subprocess
 import sys
 import tempfile
 
+_TESTS_DIR = Path(__file__).resolve().parent
+if str(_TESTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_TESTS_DIR))
+from _lakesnes_cache import load_lakesnes_lib
 import test_item_bindings_compiled as core
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -107,11 +111,8 @@ def main():
     args=ap.parse_args();core.ADDR=granted_addresses()
     adapter=(ROOT/'Items/item_bindings_adapter.asm').read_text()
     with tempfile.TemporaryDirectory(prefix='item-binding-adapter-') as tmp:
-        folder=Path(tmp);library=folder/'cpu.dylib'
-        subprocess.run(['cc','-shared','-fPIC','-O2',str(args.lakesnes/'snes/cpu.c'),
-                        str(args.lakesnes/'snes/statehandler.c'),'-o',str(library)],check=True)
-        lib=C.CDLL(str(library));lib.cpu_init.restype=C.POINTER(core.Cpu)
-        lib.cpu_runOpcode.argtypes=[C.POINTER(core.Cpu)];lib.cpu_free.argtypes=[C.POINTER(core.Cpu)]
+        folder=Path(tmp)
+        lib=load_lakesnes_lib(lakesnes=args.lakesnes,cpu_cls=core.Cpu)
         rom,labels=assemble(folder/'candidate',adapter)
         cases=exercise(lib,rom,labels)
         core_cases=core.exercise(lib,rom,labels)

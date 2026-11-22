@@ -2,8 +2,11 @@
 """Real compiled D8/base-form callers; actual retained ROM palette routines.
 Only Underworld_HandleLayerEffect is an explicit RTL stub. No native PPU proof.
 """
-import argparse,ctypes as C,hashlib,json,re,subprocess,tempfile
+import argparse,ctypes as C,hashlib,json,re,subprocess,sys,tempfile
 from pathlib import Path
+_TESTS_DIR=Path(__file__).resolve().parent
+if str(_TESTS_DIR) not in sys.path:sys.path.insert(0,str(_TESTS_DIR))
+from _lakesnes_cache import load_lakesnes_lib
 from d4_compiled_fight_check import Cpu,Fixture
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -72,8 +75,7 @@ def main():
     raw=a.rom.read_bytes();assert hashlib.sha256(raw).hexdigest()=='5730b0d2cde607530671e6c1b6516579d69bf1e7442486af56cfa8348a2b0a64','fixture engine ROM differs'
     checks=[];controls=[]
     with tempfile.TemporaryDirectory(prefix='oos-d8-form-') as t:
-        p=Path(t);dll=p/'cpu.dylib';subprocess.run(['cc','-shared','-fPIC','-O2',str(a.lakesnes/'snes/cpu.c'),str(a.lakesnes/'snes/statehandler.c'),'-o',str(dll)],check=True)
-        lib=C.CDLL(str(dll));lib.cpu_init.restype=C.POINTER(Cpu);lib.cpu_runOpcode.argtypes=[C.POINTER(Cpu)];lib.cpu_free.argtypes=[C.POINTER(Cpu)]
+        p=Path(t);lib=load_lakesnes_lib(lakesnes=a.lakesnes,cpu_cls=Cpu)
         candidate=assemble(p/'candidate',raw,sources());control=assemble(p/'control',raw,sources('6a0bd699fbdbd83565e78412e0e71cd3b85fbbe2'))
         callers=['LinkState_GameboyInDungeonEntrance','TimeSystem_UpdateGBCLink']
         rooms=[0x90,0x91,0x92,0x93,0x94,0x95,0x96,0xA0,0xA6,0xA7,0xB0]

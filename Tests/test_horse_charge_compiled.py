@@ -13,7 +13,12 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
+_TESTS_DIR = Path(__file__).resolve().parent
+if str(_TESTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_TESTS_DIR))
+from _lakesnes_cache import load_lakesnes_lib
 from d4_compiled_fight_check import Cpu, Fixture
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -89,11 +94,8 @@ def main():
     ap.add_argument('--output', type=Path)
     a = ap.parse_args(); cases = []
     with tempfile.TemporaryDirectory(prefix='horse-charge-cpu-') as tmp:
-        d = Path(tmp); library = d/'cpu.dylib'
-        subprocess.run(['cc', '-shared', '-fPIC', '-O2', str(a.lakesnes/'snes/cpu.c'),
-                        str(a.lakesnes/'snes/statehandler.c'), '-o', str(library)], check=True)
-        lib = C.CDLL(str(library)); lib.cpu_init.restype = C.POINTER(Cpu)
-        lib.cpu_runOpcode.argtypes = [C.POINTER(Cpu)]; lib.cpu_free.argtypes = [C.POINTER(Cpu)]
+        d = Path(tmp)
+        lib = load_lakesnes_lib(lakesnes=a.lakesnes, cpu_cls=Cpu)
         rom, labels = assemble(d/'build')
 
         def case(name, fn):

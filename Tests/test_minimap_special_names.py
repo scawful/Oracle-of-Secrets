@@ -20,6 +20,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _lakesnes_cache import find_lakesnes as _cache_find_lakesnes, load_lakesnes_lib  # noqa: E402
 from d4_compiled_fight_check import Cpu  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -162,53 +163,15 @@ def build_rev5_geometry() -> tuple[list[int], list[int]]:
 
 
 def find_lakesnes() -> Path | None:
-    env = os.environ.get("OOS_LAKESNES")
-    cands = [Path(env)] if env else []
-    cands.extend([
-        ROOT.parent / "lakesnes",
-        ROOT.parent.parent / "lakesnes",
-        Path("/Users/scawful/src/hobby/lakesnes"),
-    ])
-    for cand in cands:
-        if (cand / "snes" / "cpu.c").is_file():
-            return cand
-    return None
+    return _cache_find_lakesnes(root=ROOT)
 
 
 def find_asar() -> str | None:
     return shutil.which("asar") or shutil.which("z3asm")
 
 
-_LAKESNES_LIB = None
-_LAKESNES_TMP = None
-
-
 def get_lakesnes_lib():
-    global _LAKESNES_LIB, _LAKESNES_TMP
-    if _LAKESNES_LIB is not None:
-        return _LAKESNES_LIB
-    src_root = find_lakesnes()
-    if src_root is None:
-        return None
-    _LAKESNES_TMP = tempfile.TemporaryDirectory(prefix="oos-minimap-lakesnes-")
-    so_path = Path(_LAKESNES_TMP.name) / "libcpu.dylib"
-    subprocess.run(
-        [
-            "cc", "-shared", "-fPIC", "-O2",
-            str(src_root / "snes" / "cpu.c"),
-            str(src_root / "snes" / "statehandler.c"),
-            "-o", str(so_path),
-        ],
-        check=True,
-    )
-    lib = C.CDLL(str(so_path))
-    lib.cpu_init.argtypes = [C.c_void_p, C.c_void_p, C.c_void_p, C.c_void_p]
-    lib.cpu_init.restype = C.POINTER(Cpu)
-    lib.cpu_runOpcode.argtypes = [C.POINTER(Cpu)]
-    lib.cpu_runOpcode.restype = C.c_int
-    lib.cpu_free.argtypes = [C.POINTER(Cpu)]
-    _LAKESNES_LIB = lib
-    return lib
+    return load_lakesnes_lib(root=ROOT, cpu_cls=Cpu, optional=True)
 
 
 def lorom_pc(addr: int) -> int:

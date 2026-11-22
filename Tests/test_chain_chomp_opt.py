@@ -27,20 +27,14 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "Tests"))
 
+from _lakesnes_cache import find_lakesnes as _cache_find_lakesnes, load_lakesnes_lib  # noqa: E402
 from d4_compiled_fight_check import Cpu, Fixture  # noqa: E402
-
-LAKESNES_CANDIDATES = [
-    Path(os.environ["LAKESNES_DIR"]) if "LAKESNES_DIR" in os.environ else None,
-    ROOT.parent / "lakesnes",
-    Path("/Users/scawful/src/hobby/lakesnes"),
-]
 
 
 def _find_lakesnes() -> Path:
-    for cand in LAKESNES_CANDIDATES:
-        if cand is not None and (cand / "snes" / "cpu.c").is_file():
-            return cand
-    raise RuntimeError("Could not locate lakesnes checkout; set LAKESNES_DIR")
+    path = _cache_find_lakesnes(root=ROOT, required=True)
+    assert path is not None
+    return path
 
 
 def _extract_block(src: str, label: str) -> str:
@@ -204,18 +198,9 @@ class TestChainChompOptAndGbcDungeon(unittest.TestCase):
         lakesnes = _find_lakesnes()
         cls._tmpdir = tempfile.TemporaryDirectory(prefix="oos-cc-opt-")
         base = Path(cls._tmpdir.name)
-        dll = base / "cpu.dylib"
-        subprocess.run(
-            ["cc", "-shared", "-fPIC", "-O2",
-             str(lakesnes / "snes" / "cpu.c"),
-             str(lakesnes / "snes" / "statehandler.c"),
-             "-o", str(dll)],
-            check=True,
-        )
-        cls._lib = C.CDLL(str(dll))
-        cls._lib.cpu_init.restype = C.POINTER(Cpu)
-        cls._lib.cpu_runOpcode.argtypes = [C.POINTER(Cpu)]
-        cls._lib.cpu_free.argtypes = [C.POINTER(Cpu)]
+        lib = load_lakesnes_lib(lakesnes=lakesnes, root=ROOT, cpu_cls=Cpu)
+        assert lib is not None
+        cls._lib = lib
 
         # Assemble Sprites/Enemies/chain_chomp_opt.asm onto a synthetic 2MB ROM with vanilla bank-$1D preimages
         raw = bytearray(b"\xFF" * 0x200000)

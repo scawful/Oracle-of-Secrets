@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Floor-aware following; no real room path or animation proof."""
-import argparse,ctypes as C,json,re,subprocess,tempfile
+import argparse,ctypes as C,json,re,subprocess,sys,tempfile
 from pathlib import Path
+_TESTS_DIR=Path(__file__).resolve().parent
+if str(_TESTS_DIR) not in sys.path:sys.path.insert(0,str(_TESTS_DIR))
+from _lakesnes_cache import load_lakesnes_lib
 from d4_compiled_fight_check import Cpu
 from test_farore_d8_presence_compiled import assemble,PresenceFixture,setup,ROOT
 
@@ -11,8 +14,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='oos-farore-follow-') as t:
         p=Path(t);rom,labels=assemble(p)
         image=p/'follow.sfc';image.write_bytes(rom)
-        dll=p/'cpu.dylib';subprocess.run(['cc','-shared','-fPIC','-O2',str(a.lakesnes/'snes/cpu.c'),str(a.lakesnes/'snes/statehandler.c'),'-o',str(dll)],check=True)
-        lib=C.CDLL(str(dll));lib.cpu_init.restype=C.POINTER(Cpu);lib.cpu_runOpcode.argtypes=[C.POINTER(Cpu)];lib.cpu_free.argtypes=[C.POINTER(Cpu)]
+        lib=load_lakesnes_lib(lakesnes=a.lakesnes,cpu_cls=Cpu)
         scenarios={'right':(0x140,0x100,0x101,0x100),'left':(0xC0,0x100,0xFF,0x100),'north':(0x100,0xC0,0x100,0xFF),'south':(0x100,0x140,0x100,0x101),'near':(0x118,0x118,0x100,0x100),'pit':(0x140,0x100,0x100,0x100),'wall':(0x140,0x100,0x100,0x100),'other-layer':(0x140,0x100,0x100,0x100),'link-state':(0x140,0x100,0x100,0x100),'blocked-x-y-open':(0x140,0x140,0x100,0x101)}
         for name,(lx,ly,ex,ey) in scenarios.items():
             f=PresenceFixture(lib,image.read_bytes(),labels)

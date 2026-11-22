@@ -14,8 +14,13 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 
+_TESTS_DIR = Path(__file__).resolve().parent
+if str(_TESTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_TESTS_DIR))
+from _lakesnes_cache import load_lakesnes_lib
 from d4_compiled_fight_check import Cpu, Fixture
 
 
@@ -105,15 +110,7 @@ def main():
         symbols = image.with_suffix('.sym').read_text()
         labels = {m[3]: int(m[1]+m[2], 16) for m in
                   re.finditer(r'(?m)^([\dA-Fa-f]{2}):([\dA-Fa-f]{4}) (\S+)$', symbols)}
-        libpath = temp/'cpu.dylib'
-        subprocess.run(['cc', '-shared', '-fPIC', '-O2',
-                        str(args.lakesnes/'snes/cpu.c'),
-                        str(args.lakesnes/'snes/statehandler.c'), '-o', str(libpath)],
-                       check=True)
-        lib = C.CDLL(str(libpath))
-        lib.cpu_init.restype = C.POINTER(Cpu)
-        lib.cpu_runOpcode.argtypes = [C.POINTER(Cpu)]
-        lib.cpu_free.argtypes = [C.POINTER(Cpu)]
+        lib = load_lakesnes_lib(lakesnes=args.lakesnes, cpu_cls=Cpu)
 
         def fresh(body=compiled, message=TARGET):
             f = TextFixture(lib, body, labels)

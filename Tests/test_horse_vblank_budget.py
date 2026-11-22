@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / "Tests") not in sys.path:
     sys.path.insert(0, str(ROOT / "Tests"))
 
+from _lakesnes_cache import find_lakesnes as _cache_find_lakesnes, load_lakesnes_lib  # noqa: E402
 from d4_compiled_fight_check import Cpu, Fixture  # noqa: E402
 
 STUB_GET_TILE_ATTR = 0x00882E
@@ -76,18 +77,9 @@ PROTECTED_VRAM_RANGES = [
 
 
 def find_lakesnes() -> Path:
-    env = os.environ.get("LAKESNES_DIR", "").strip()
-    candidates = [Path(env)] if env else []
-    candidates += [
-        ROOT.parent / "lakesnes",
-        ROOT.parent / "lakesnes" / "lakesnes",
-        ROOT.parent.parent / "lakesnes",
-        Path("/Users/scawful/src/hobby/lakesnes"),
-    ]
-    for path in candidates:
-        if path and (path / "snes" / "cpu.c").is_file():
-            return path
-    raise RuntimeError("Could not locate lakesnes/snes/cpu.c")
+    path = _cache_find_lakesnes(root=ROOT, required=True)
+    assert path is not None
+    return path
 
 
 def _extract_horse_table_header() -> str:
@@ -428,20 +420,9 @@ class TestHorseVBlankBudget(unittest.TestCase):
         cls._tmp = tempfile.TemporaryDirectory(prefix="horse-vblank-budget-")
         d = Path(cls._tmp.name)
         lakesnes = find_lakesnes()
-        lib_path = d / "cpu.dylib"
-        subprocess.run(
-            [
-                "cc", "-shared", "-fPIC", "-O2",
-                str(lakesnes / "snes/cpu.c"),
-                str(lakesnes / "snes/statehandler.c"),
-                "-o", str(lib_path),
-            ],
-            check=True,
-        )
-        cls.lib = C.CDLL(str(lib_path))
-        cls.lib.cpu_init.restype = C.POINTER(Cpu)
-        cls.lib.cpu_runOpcode.argtypes = [C.POINTER(Cpu)]
-        cls.lib.cpu_free.argtypes = [C.POINTER(Cpu)]
+        lib = load_lakesnes_lib(lakesnes=lakesnes, root=ROOT, cpu_cls=Cpu)
+        assert lib is not None
+        cls.lib = lib
         cls.rom, cls.labels = assemble_vblank_rom(d / "build")
         cls.sparse_bin = (ROOT / "Masks/gfx/horse_sparse.4bpp").read_bytes()
         cls.item_restore_bin = (ROOT / "Masks/gfx/horse_item_restore.4bpp").read_bytes()

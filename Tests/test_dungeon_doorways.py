@@ -17,10 +17,12 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 ASAR_BIN = os.environ.get("ASAR_BIN") or shutil.which("asar")
-LAKESNES_DIR = Path(os.environ.get("LAKESNES_DIR", "/Users/scawful/src/hobby/LakeSnes"))
 
 sys.path.insert(0, str(ROOT / "Tests"))
+from _lakesnes_cache import find_lakesnes as _cache_find_lakesnes, load_lakesnes_lib  # noqa: E402
 from d4_compiled_fight_check import Cpu, Fixture  # noqa: E402
+
+LAKESNES_DIR = _cache_find_lakesnes(root=ROOT)
 
 
 def snes_to_pc(addr: int) -> int:
@@ -28,24 +30,9 @@ def snes_to_pc(addr: int) -> int:
 
 
 def _compile_cpu(tmp_dir: Path) -> C.CDLL:
-    libpath = tmp_dir / "cpu_doorways.dylib"
-    subprocess.run(
-        [
-            "cc",
-            "-shared",
-            "-fPIC",
-            "-O2",
-            str(LAKESNES_DIR / "snes/cpu.c"),
-            str(LAKESNES_DIR / "snes/statehandler.c"),
-            "-o",
-            str(libpath),
-        ],
-        check=True,
-    )
-    lib = C.CDLL(str(libpath))
-    lib.cpu_init.restype = C.POINTER(Cpu)
-    lib.cpu_runOpcode.argtypes = [C.POINTER(Cpu)]
-    lib.cpu_free.argtypes = [C.POINTER(Cpu)]
+    del tmp_dir
+    lib = load_lakesnes_lib(lakesnes=LAKESNES_DIR, root=ROOT, cpu_cls=Cpu)
+    assert lib is not None
     return lib
 
 
@@ -179,7 +166,7 @@ TILE16_DEFS = {
 }
 
 
-@unittest.skipUnless(ASAR_BIN and LAKESNES_DIR.is_dir(), "Asar and LakeSnes sources required")
+@unittest.skipUnless(ASAR_BIN and LAKESNES_DIR is not None, "Asar and LakeSnes sources required")
 class TestDungeonDoorways(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:

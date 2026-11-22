@@ -8,7 +8,12 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
+_TESTS_DIR = Path(__file__).resolve().parent
+if str(_TESTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_TESTS_DIR))
+from _lakesnes_cache import load_lakesnes_lib
 from d4_compiled_fight_check import Cpu
 from test_farore_d8_graphics_compiled import ROOT, GraphicsFixture, assemble, setup
 
@@ -34,9 +39,8 @@ def main():
     ap=argparse.ArgumentParser();ap.add_argument('--lakesnes',type=Path,required=True);ap.add_argument('--output',type=Path,required=True);args=ap.parse_args()
     checks=[]
     with tempfile.TemporaryDirectory(prefix='oos-farore-stone-') as tmp:
-        p=Path(tmp);dll=p/'cpu.dylib'
-        subprocess.run(['cc','-shared','-fPIC','-O2',str(args.lakesnes/'snes/cpu.c'),str(args.lakesnes/'snes/statehandler.c'),'-o',str(dll)],check=True)
-        lib=C.CDLL(str(dll));lib.cpu_init.restype=C.POINTER(Cpu);lib.cpu_runOpcode.argtypes=[C.POINTER(Cpu)];lib.cpu_free.argtypes=[C.POINTER(Cpu)]
+        p=Path(tmp)
+        lib=load_lakesnes_lib(lakesnes=args.lakesnes,cpu_cls=Cpu)
         image,helper,_=assemble(p/'graphics',1)
         for enabled in (0,1):
             rom,labels=compile_gate(p/f'gate{enabled}',image,helper['D8Farore_IsMember'],enabled)

@@ -20,6 +20,7 @@ ROOT = TESTS_DIR.parent
 if str(TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(TESTS_DIR))
 
+from _lakesnes_cache import find_lakesnes as _cache_find_lakesnes, load_lakesnes_lib  # noqa: E402
 from d4_compiled_fight_check import Cpu, Fixture  # noqa: E402
 
 SLOT = 0
@@ -129,30 +130,15 @@ incsrc "korok.asm"
 
 
 def find_lakesnes() -> Path:
-    candidates = [
-        Path(os.environ["OOS_LAKESNES"]) if os.environ.get("OOS_LAKESNES") else None,
-        Path("/Users/scawful/src/hobby/lakesnes"),
-        ROOT.parent / "lakesnes",
-    ]
-    for cand in candidates:
-        if cand and (cand / "snes/cpu.c").is_file():
-            return cand
-    raise RuntimeError("Could not locate lakesnes (set OOS_LAKESNES)")
+    path = _cache_find_lakesnes(root=ROOT, required=True)
+    assert path is not None
+    return path
 
 
 def build_cpu_lib(lakesnes: Path, work_dir: Path) -> C.CDLL:
-    lib_path = work_dir / "cpu.dylib"
-    subprocess.run(
-        ["cc", "-shared", "-fPIC", "-O2",
-         str(lakesnes / "snes/cpu.c"),
-         str(lakesnes / "snes/statehandler.c"),
-         "-o", str(lib_path)],
-        check=True,
-    )
-    lib = C.CDLL(str(lib_path))
-    lib.cpu_init.restype = C.POINTER(Cpu)
-    lib.cpu_runOpcode.argtypes = [C.POINTER(Cpu)]
-    lib.cpu_free.argtypes = [C.POINTER(Cpu)]
+    del work_dir
+    lib = load_lakesnes_lib(lakesnes=lakesnes, root=ROOT, cpu_cls=Cpu)
+    assert lib is not None
     return lib
 
 

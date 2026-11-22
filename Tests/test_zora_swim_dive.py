@@ -40,17 +40,18 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
+
+_TESTS_DIR = Path(__file__).resolve().parent
+if str(_TESTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_TESTS_DIR))
+from _lakesnes_cache import Cpu, find_lakesnes as _cache_find_lakesnes, load_lakesnes_lib  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 ZORA_ASM = ROOT / "Masks" / "zora_mask.asm"
 SRAM_ASM = ROOT / "Core" / "sram.asm"
-
-LAKESNES_CANDIDATES = (
-    ROOT.parent / "lakesnes",
-    Path.home() / "src" / "hobby" / "lakesnes",
-)
 
 # WRAM addresses used by Masks/zora_mask.asm
 ADDR_ZORA_DIVING = 0x0AAB
@@ -116,21 +117,6 @@ STUB_FALL_PIT = 0x079427
 
 def snes_to_pc(addr: int) -> int:
     return ((addr >> 16) & 0x7F) * 0x8000 + ((addr & 0xFFFF) - 0x8000)
-
-
-class Cpu(C.Structure):
-    _fields_ = (
-        [(n, C.c_void_p) for n in ("mem", "read", "write", "idle")]
-        + [(n, C.c_uint16) for n in ("a", "x", "y", "sp", "pc", "dp")]
-        + [(n, C.c_uint8) for n in ("k", "db")]
-        + [
-            (n, C.c_bool)
-            for n in (
-                "c", "z", "v", "n", "i", "d", "xf", "mf", "e",
-                "waiting", "stopped", "irqWanted", "nmiWanted", "intWanted", "resetWanted",
-            )
-        ]
-    )
 
 
 class CpuHarness:
@@ -261,10 +247,7 @@ class CpuHarness:
 
 
 def _find_lakesnes() -> Path | None:
-    for candidate in LAKESNES_CANDIDATES:
-        if (candidate / "snes" / "cpu.c").is_file() and (candidate / "snes" / "statehandler.c").is_file():
-            return candidate
-    return None
+    return _cache_find_lakesnes(root=ROOT)
 
 
 class ZoraSwimContractTest(unittest.TestCase):
@@ -331,21 +314,9 @@ class ZoraSwimCompiledCpuTest(unittest.TestCase):
         cls.tmpdir = tempfile.TemporaryDirectory(prefix="oos-zora-swim-")
         work = Path(cls.tmpdir.name)
 
-        dll_path = work / "cpu.dylib"
-        subprocess.run(
-            [
-                cc_bin, "-shared", "-fPIC", "-O2",
-                str(lakesnes / "snes" / "cpu.c"),
-                str(lakesnes / "snes" / "statehandler.c"),
-                "-o", str(dll_path),
-            ],
-            check=True,
-            capture_output=True,
-        )
-        cls.lib = C.CDLL(str(dll_path))
-        cls.lib.cpu_init.restype = C.POINTER(Cpu)
-        cls.lib.cpu_runOpcode.argtypes = [C.POINTER(Cpu)]
-        cls.lib.cpu_free.argtypes = [C.POINTER(Cpu)]
+        lib = load_lakesnes_lib(lakesnes=lakesnes, root=ROOT, cpu_cls=Cpu)
+        assert lib is not None
+        cls.lib = lib
 
         # 2 MiB LoROM seeded with exact vanilla Bank $07 swimming & conveyor slices
         raw = bytearray(0x200000)

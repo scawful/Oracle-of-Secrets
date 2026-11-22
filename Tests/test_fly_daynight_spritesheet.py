@@ -35,6 +35,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "Tests"))
 sys.path.insert(0, str(ROOT / "Scripts" / "Build"))
+from _lakesnes_cache import load_lakesnes_lib  # noqa: E402
 from d4_compiled_fight_check import Cpu, Fixture  # noqa: E402
 import check_tile16_pins as ctp  # noqa: E402
 import lyra_native_loaders as lnl  # noqa: E402
@@ -129,21 +130,8 @@ def main():
                 native_tables[tname] = ctp.snes_to_pc(dir_entries[eid][0])
 
     cases: list[str] = []
-    with tempfile.TemporaryDirectory(prefix="fly-daynight-cpu-") as tmp:
-        libpath = Path(tmp) / "cpu.dylib"
-        subprocess.run(
-            [
-                "cc", "-shared", "-fPIC", "-O2",
-                str(a.lakesnes / "snes/cpu.c"),
-                str(a.lakesnes / "snes/statehandler.c"),
-                "-o", str(libpath),
-            ],
-            check=True,
-        )
-        lib = C.CDLL(str(libpath))
-        lib.cpu_init.restype = C.POINTER(Cpu)
-        lib.cpu_runOpcode.argtypes = [C.POINTER(Cpu)]
-        lib.cpu_free.argtypes = [C.POINTER(Cpu)]
+    lib = load_lakesnes_lib(lakesnes=a.lakesnes, cpu_cls=Cpu)
+    if True:
 
         def make_fixture(*, area: int, hours: int, game_state: int = 2,
                          crystals: int = 0, poison: int = 0xAA) -> Fixture:

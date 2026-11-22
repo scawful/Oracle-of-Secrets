@@ -14,6 +14,10 @@ import re
 import subprocess
 import sys
 import tempfile
+_TESTS_DIR = Path(__file__).resolve().parent
+if str(_TESTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_TESTS_DIR))
+from _lakesnes_cache import find_lakesnes as _cache_find_lakesnes, load_lakesnes_lib
 from d4_compiled_fight_check import Cpu, Fixture
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -458,10 +462,7 @@ class BeanFixture(Fixture):
 
 
 def _default_lakesnes():
-    for cand in (ROOT.parent / "lakesnes", ROOT.parent.parent / "lakesnes", Path.home() / "src/hobby/lakesnes"):
-        if (cand / "snes/cpu.c").is_file():
-            return cand
-    return ROOT.parent / "lakesnes"
+    return _cache_find_lakesnes(root=ROOT) or (ROOT.parent / "lakesnes")
 
 
 def main():
@@ -473,16 +474,7 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix="magic-bean-cpu-") as tmp:
         d = Path(tmp)
-        lib_path = d / "cpu.dylib"
-        subprocess.run(
-            ["cc", "-shared", "-fPIC", "-O2", str(a.lakesnes / "snes/cpu.c"),
-             str(a.lakesnes / "snes/statehandler.c"), "-o", str(lib_path)],
-            check=True,
-        )
-        lib = C.CDLL(str(lib_path))
-        lib.cpu_init.restype = C.POINTER(Cpu)
-        lib.cpu_runOpcode.argtypes = [C.POINTER(Cpu)]
-        lib.cpu_free.argtypes = [C.POINTER(Cpu)]
+        lib = load_lakesnes_lib(lakesnes=a.lakesnes, cpu_cls=Cpu)
         rom, labels = assemble(d / "build")
 
         def case(name, fn):

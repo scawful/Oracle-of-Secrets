@@ -18,10 +18,12 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 ASAR_BIN = os.environ.get("ASAR_BIN") or shutil.which("asar")
-LAKESNES_DIR = Path(os.environ.get("LAKESNES_DIR", "/Users/scawful/src/hobby/LakeSnes"))
 
 sys.path.insert(0, str(ROOT / "Tests"))
+from _lakesnes_cache import find_lakesnes as _cache_find_lakesnes, load_lakesnes_lib  # noqa: E402
 from d4_compiled_fight_check import Cpu, Fixture  # noqa: E402
+
+LAKESNES_DIR = _cache_find_lakesnes(root=ROOT)
 
 DIR_RIGHT = 0x00
 DIR_LEFT = 0x02
@@ -316,31 +318,16 @@ def _run_jsl(
     raise AssertionError(f"Instruction limit at ${p.k:02X}:{p.pc:04X}")
 
 
-@unittest.skipUnless(ASAR_BIN and LAKESNES_DIR.exists(), "asar and LakeSnes required")
+@unittest.skipUnless(ASAR_BIN and LAKESNES_DIR is not None, "asar and LakeSnes required")
 class SpecialOverworldTransitionsTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.tmp = tempfile.TemporaryDirectory(prefix="q322-tests-")
         tmp_path = Path(cls.tmp.name)
         cls.rom, cls.labels = build_test_harness(tmp_path)
-        libpath = tmp_path / "cpu.dylib"
-        subprocess.run(
-            [
-                "cc",
-                "-shared",
-                "-fPIC",
-                "-O2",
-                str(LAKESNES_DIR / "snes/cpu.c"),
-                str(LAKESNES_DIR / "snes/statehandler.c"),
-                "-o",
-                str(libpath),
-            ],
-            check=True,
-        )
-        cls.lib = C.CDLL(str(libpath))
-        cls.lib.cpu_init.restype = C.POINTER(Cpu)
-        cls.lib.cpu_runOpcode.argtypes = [C.POINTER(Cpu)]
-        cls.lib.cpu_free.argtypes = [C.POINTER(Cpu)]
+        lib = load_lakesnes_lib(lakesnes=LAKESNES_DIR, root=ROOT, cpu_cls=Cpu)
+        assert lib is not None
+        cls.lib = lib
 
     @classmethod
     def tearDownClass(cls) -> None:

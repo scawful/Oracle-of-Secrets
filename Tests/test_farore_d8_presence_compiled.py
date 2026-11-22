@@ -2,6 +2,9 @@
 """Execute Farore presence core and production callers. Floor probes are stubbed."""
 import argparse,ctypes as C,json,os,re,subprocess,sys,tempfile
 from pathlib import Path
+_TESTS_DIR=Path(__file__).resolve().parent
+if str(_TESTS_DIR) not in sys.path:sys.path.insert(0,str(_TESTS_DIR))
+from _lakesnes_cache import load_lakesnes_lib
 from d4_compiled_fight_check import Cpu
 from test_farore_d8_graphics_compiled import GraphicsFixture,call
 ROOT=Path(__file__).resolve().parents[1]
@@ -89,8 +92,7 @@ def main():
         admission={'rom_sha256':hashlib.sha256(data).hexdigest(),'entrance':0x29,'room':0x90,'selected_dbr':0x0F,'dungeon_table':0x0F9800,'runtime_040c':4}
 
     with tempfile.TemporaryDirectory(prefix='oos-farore-presence-') as t:
-        p=Path(t);dll=p/'cpu.dylib';subprocess.run(['cc','-shared','-fPIC','-O2',str(a.lakesnes/'snes/cpu.c'),str(a.lakesnes/'snes/statehandler.c'),'-o',str(dll)],check=True)
-        lib=C.CDLL(str(dll));lib.cpu_init.restype=C.POINTER(Cpu);lib.cpu_runOpcode.argtypes=[C.POINTER(Cpu)];lib.cpu_free.argtypes=[C.POINTER(Cpu)]
+        p=Path(t);lib=load_lakesnes_lib(lakesnes=a.lakesnes,cpu_cls=Cpu)
         rom,labels=assemble(p)
         for room,crystal in [(r,c) for r in (0x90,0x91,0x92,0x93,0x94,0x95,0xA0,0xA6,0xA7,0xB0,0x96,0x190,0x1A6) for c in (0,0x80)]:
             f=PresenceFixture(lib,rom,labels)

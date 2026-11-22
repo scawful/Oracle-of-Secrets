@@ -9,6 +9,7 @@ support_parser=argparse.ArgumentParser(add_help=False)
 support_parser.add_argument('--support-tests',type=Path,default=Path(__file__).resolve().parent)
 support_args,_=support_parser.parse_known_args()
 sys.path.insert(0,str(support_args.support_tests))
+from _lakesnes_cache import load_lakesnes_lib
 from d4_compiled_fight_check import Cpu,Fixture
 
 def routine(text):
@@ -28,9 +29,8 @@ def main():
     ap=argparse.ArgumentParser(parents=[support_parser]);ap.add_argument('--source',type=Path,required=True);ap.add_argument('--control',type=Path,required=True);ap.add_argument('--lakesnes',type=Path,required=True);ap.add_argument('--output',type=Path,required=True);a=ap.parse_args()
     cases=[];controls=[]
     with tempfile.TemporaryDirectory(prefix='oos-mask-env-cpu-') as temp:
-        p=Path(temp);libpath=p/'cpu.dylib'
-        subprocess.run(['cc','-shared','-fPIC','-O2',str(a.lakesnes/'snes/cpu.c'),str(a.lakesnes/'snes/statehandler.c'),'-o',str(libpath)],check=True)
-        lib=C.CDLL(str(libpath));lib.cpu_init.restype=C.POINTER(Cpu);lib.cpu_runOpcode.argtypes=[C.POINTER(Cpu)];lib.cpu_free.argtypes=[C.POINTER(Cpu)]
+        p=Path(temp)
+        lib=load_lakesnes_lib(lakesnes=a.lakesnes,cpu_cls=Cpu)
         for variant,path in [('control',a.control),('candidate',a.source)]:
             rom,labels=assemble(p/variant,path.read_text())
             for mask,neighbor,indoor in [(0,0,0),(0,0,1),(0,0xA7,0),(1,0,0),(2,0,0),(3,0,0),(4,0,0),(5,0,0),(6,0,0),(6,0x91,1),(7,0,0),(8,0,0)]:

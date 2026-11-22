@@ -33,11 +33,16 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 
-from d4_compiled_fight_check import Cpu
-from test_horse_q319_compiled import HorseQ319Fixture, assemble as assemble_horse
+_TESTS_DIR = Path(__file__).resolve().parent
+if str(_TESTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_TESTS_DIR))
+from _lakesnes_cache import find_lakesnes as _cache_find_lakesnes, load_lakesnes_lib  # noqa: E402
+from d4_compiled_fight_check import Cpu  # noqa: E402
+from test_horse_q319_compiled import HorseQ319Fixture, assemble as assemble_horse  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 MENU_DIR = ROOT / "Menu"
@@ -55,17 +60,7 @@ def lorom_pc(addr: int) -> int:
 
 
 def find_lakesnes() -> Path | None:
-    env = os.environ.get("OOS_LAKESNES")
-    candidates = [Path(env)] if env else []
-    candidates.extend([
-        ROOT.parent / "lakesnes",
-        ROOT.parent.parent / "lakesnes",
-        Path("/Users/scawful/src/hobby/lakesnes"),
-    ])
-    for cand in candidates:
-        if (cand / "snes" / "cpu.c").is_file():
-            return cand
-    return None
+    return _cache_find_lakesnes(root=ROOT)
 
 
 def note_byte_to_concert(note: int) -> str:
@@ -314,20 +309,8 @@ class TestQ330HorseDialogueCompiled(unittest.TestCase):
         self.assertIsNotNone(lakesnes, "LakeSnes CPU source required for compiled 65816 proof")
         with tempfile.TemporaryDirectory(prefix="q330-horse-dlg-") as tmp:
             d = Path(tmp)
-            lib_path = d / "cpu.dylib"
-            subprocess.run(
-                [
-                    "cc", "-shared", "-fPIC", "-O2",
-                    str(lakesnes / "snes/cpu.c"),
-                    str(lakesnes / "snes/statehandler.c"),
-                    "-o", str(lib_path),
-                ],
-                check=True,
-            )
-            lib = C.CDLL(str(lib_path))
-            lib.cpu_init.restype = C.POINTER(Cpu)
-            lib.cpu_runOpcode.argtypes = [C.POINTER(Cpu)]
-            lib.cpu_free.argtypes = [C.POINTER(Cpu)]
+            lib = load_lakesnes_lib(lakesnes=lakesnes, root=ROOT, cpu_cls=Cpu)
+            assert lib is not None
             rom, labels = assemble_horse(d / "build")
 
             f = HorseQ319Fixture(lib, rom, labels)

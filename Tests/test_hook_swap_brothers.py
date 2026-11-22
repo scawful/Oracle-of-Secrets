@@ -20,9 +20,11 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 ASAR_BIN = os.environ.get("ASAR_BIN") or shutil.which("asar")
-LAKESNES_DIR = Path(os.environ.get("LAKESNES_DIR", "/Users/scawful/src/hobby/lakesnes"))
-if not (LAKESNES_DIR / "snes" / "cpu.c").is_file():
-    LAKESNES_DIR = Path("/Users/scawful/src/hobby/LakeSnes")
+if str(Path(__file__).resolve().parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _lakesnes_cache import Cpu, find_lakesnes as _cache_find_lakesnes, load_lakesnes_lib  # noqa: E402
+
+LAKESNES_DIR = _cache_find_lakesnes(root=ROOT)
 
 # Vanilla Sprite_32_ArguingBros ($05:E026-$05:E051) exact ROM bytes
 VANILLA_E026_BYTES = bytes.fromhex(
@@ -75,34 +77,6 @@ STUB_HUD_REFRESH = 0x2E8100
 
 def snes_to_pc(addr: int) -> int:
     return (((addr >> 16) & 0x7F) << 15) | (addr & 0x7FFF)
-
-
-class Cpu(C.Structure):
-    _fields_ = (
-        [(n, C.c_void_p) for n in ("mem", "read", "write", "idle")]
-        + [(n, C.c_uint16) for n in ("a", "x", "y", "sp", "pc", "dp")]
-        + [(n, C.c_uint8) for n in ("k", "db")]
-        + [
-            (n, C.c_bool)
-            for n in (
-                "c",
-                "z",
-                "v",
-                "n",
-                "i",
-                "d",
-                "xf",
-                "mf",
-                "e",
-                "waiting",
-                "stopped",
-                "irqWanted",
-                "nmiWanted",
-                "intWanted",
-                "resetWanted",
-            )
-        ]
-    )
 
 
 class SwapBrosRunner:
@@ -343,26 +317,12 @@ class HookSwapBrothers65816Tests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        if not ASAR_BIN or not (LAKESNES_DIR / "snes" / "cpu.c").is_file():
+        if not ASAR_BIN or LAKESNES_DIR is None:
             return
         cls._tmp = tempfile.TemporaryDirectory(prefix="oos-swapbros-")
         tmpdir = Path(cls._tmp.name)
         cls.rom, cls.labels = assemble_harness(tmpdir)
-        lib_path = tmpdir / "cpu.dylib"
-        subprocess.run(
-            [
-                "cc", "-shared", "-fPIC", "-O2",
-                str(LAKESNES_DIR / "snes" / "cpu.c"),
-                str(LAKESNES_DIR / "snes" / "statehandler.c"),
-                "-o", str(lib_path),
-            ],
-            check=True,
-        )
-        lib = C.CDLL(str(lib_path))
-        lib.cpu_init.restype = C.POINTER(Cpu)
-        lib.cpu_runOpcode.argtypes = [C.POINTER(Cpu)]
-        lib.cpu_free.argtypes = [C.POINTER(Cpu)]
-        cls.lib = lib
+        cls.lib = load_lakesnes_lib(lakesnes=LAKESNES_DIR, root=ROOT, cpu_cls=Cpu)
 
     @classmethod
     def tearDownClass(cls) -> None:

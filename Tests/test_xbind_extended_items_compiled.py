@@ -57,9 +57,14 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 
+_TESTS_DIR = Path(__file__).resolve().parent
+if str(_TESTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_TESTS_DIR))
+from _lakesnes_cache import find_lakesnes as _cache_find_lakesnes, load_lakesnes_lib
 from d4_compiled_fight_check import Cpu, Fixture
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -110,17 +115,7 @@ def lorom_pc(addr: int) -> int:
 
 
 def find_lakesnes() -> Path | None:
-    env = os.environ.get("OOS_LAKESNES")
-    candidates = [Path(env)] if env else []
-    candidates.extend([
-        ROOT.parent / "lakesnes",
-        ROOT.parent.parent / "lakesnes",
-        Path("/Users/scawful/src/hobby/lakesnes"),
-    ])
-    for cand in candidates:
-        if (cand / "snes" / "cpu.c").is_file():
-            return cand
-    return None
+    return _cache_find_lakesnes(root=ROOT)
 
 
 def extract_block(path: Path, label: str) -> str:
@@ -343,20 +338,9 @@ class TestExtendedXBindingsCompiled(unittest.TestCase):
             raise unittest.SkipTest("LakeSnes CPU source not found")
         cls._tmp = tempfile.TemporaryDirectory(prefix="w2b-xbind-cpu-")
         d = Path(cls._tmp.name)
-        lib_path = d / "cpu.dylib"
-        subprocess.run(
-            [
-                "cc", "-shared", "-fPIC", "-O2",
-                str(lakesnes / "snes/cpu.c"),
-                str(lakesnes / "snes/statehandler.c"),
-                "-o", str(lib_path),
-            ],
-            check=True,
-        )
-        cls.lib = C.CDLL(str(lib_path))
-        cls.lib.cpu_init.restype = C.POINTER(Cpu)
-        cls.lib.cpu_runOpcode.argtypes = [C.POINTER(Cpu)]
-        cls.lib.cpu_free.argtypes = [C.POINTER(Cpu)]
+        lib = load_lakesnes_lib(lakesnes=lakesnes, root=ROOT, cpu_cls=Cpu)
+        assert lib is not None
+        cls.lib = lib
         cls.rom, cls.labels = assemble_harness(d / "build")
 
     @classmethod

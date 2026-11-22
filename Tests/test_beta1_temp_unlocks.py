@@ -30,6 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / "Tests") not in sys.path:
     sys.path.insert(0, str(ROOT / "Tests"))
 
+from _lakesnes_cache import load_lakesnes_lib  # noqa: E402
 from d4_compiled_fight_check import Cpu  # noqa: E402
 from test_horse_vblank_budget import (  # noqa: E402
     STUB_DEKU_WINGS_NMI,
@@ -370,20 +371,9 @@ class TestBeta1TempUnlocks(unittest.TestCase):
         cls._tmp = tempfile.TemporaryDirectory(prefix="beta1-unlocks-test-")
         d = Path(cls._tmp.name)
         lakesnes = find_lakesnes()
-        lib_path = d / "cpu.dylib"
-        subprocess.run(
-            [
-                "cc", "-shared", "-fPIC", "-O2",
-                str(lakesnes / "snes/cpu.c"),
-                str(lakesnes / "snes/statehandler.c"),
-                "-o", str(lib_path),
-            ],
-            check=True,
-        )
-        cls.lib = C.CDLL(str(lib_path))
-        cls.lib.cpu_init.restype = C.POINTER(Cpu)
-        cls.lib.cpu_runOpcode.argtypes = [C.POINTER(Cpu)]
-        cls.lib.cpu_free.argtypes = [C.POINTER(Cpu)]
+        lib = load_lakesnes_lib(lakesnes=lakesnes, root=ROOT, cpu_cls=Cpu)
+        assert lib is not None
+        cls.lib = lib
 
         cls.rom, cls.labels = assemble_beta1_rom(d / "enabled", enabled=1)
         cls.rom_off, cls.labels_off = assemble_beta1_rom(d / "disabled", enabled=0)

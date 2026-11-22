@@ -38,21 +38,15 @@ if str(TESTS_DIR) not in sys.path:
 if str(ROOT / "Scripts/Generate") not in sys.path:
     sys.path.insert(0, str(ROOT / "Scripts/Generate"))
 
+from _lakesnes_cache import find_lakesnes as _cache_find_lakesnes, load_lakesnes_lib  # noqa: E402
 from d4_compiled_fight_check import Cpu, Fixture  # noqa: E402
 import build_feather_flip_art as flip_art  # noqa: E402
 
-LAKESNES_CANDIDATES = [
-    Path(os.environ.get("OOS_LAKESNES", "")) if os.environ.get("OOS_LAKESNES") else None,
-    ROOT.parent / "lakesnes",
-    Path("/Users/scawful/src/hobby/lakesnes"),
-]
-
 
 def find_lakesnes() -> Path:
-    for p in LAKESNES_CANDIDATES:
-        if p and (p / "snes/cpu.c").is_file():
-            return p
-    raise RuntimeError("Could not locate lakesnes (set OOS_LAKESNES)")
+    path = _cache_find_lakesnes(root=ROOT, required=True)
+    assert path is not None
+    return path
 
 
 # Exact transient WRAM addresses from Core/symbols.asm & Items/jump_feather.asm
@@ -488,24 +482,9 @@ class FeatherFlipTests(unittest.TestCase):
         cls._tmp = tempfile.TemporaryDirectory(prefix="oos_feather_flip_")
         d = Path(cls._tmp.name)
         lakesnes = find_lakesnes()
-        lib_path = d / "cpu.dylib"
-        subprocess.run(
-            [
-                "cc",
-                "-shared",
-                "-fPIC",
-                "-O2",
-                str(lakesnes / "snes/cpu.c"),
-                str(lakesnes / "snes/statehandler.c"),
-                "-o",
-                str(lib_path),
-            ],
-            check=True,
-        )
-        cls.lib = C.CDLL(str(lib_path))
-        cls.lib.cpu_init.restype = C.POINTER(Cpu)
-        cls.lib.cpu_runOpcode.argtypes = [C.POINTER(Cpu)]
-        cls.lib.cpu_free.argtypes = [C.POINTER(Cpu)]
+        lib = load_lakesnes_lib(lakesnes=lakesnes, root=ROOT, cpu_cls=Cpu)
+        assert lib is not None
+        cls.lib = lib
         cls.rom, cls.labels = _assemble_feather_rom(d / "build")
         cls.gfx_bytes = (ROOT / "Data/graphics/link/feather_flip.4bpp").read_bytes()
 

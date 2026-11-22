@@ -33,7 +33,12 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
+_TESTS_DIR = Path(__file__).resolve().parent
+if str(_TESTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_TESTS_DIR))
+from _lakesnes_cache import load_lakesnes_lib
 from d4_compiled_fight_check import Cpu, Fixture
 
 STOPS = [
@@ -157,21 +162,8 @@ def main():
         return labels.get("Oracle_" + name) or labels.get(name)
 
     cases = []
-    with tempfile.TemporaryDirectory(prefix="soaring-cpu-") as tmp:
-        libpath = Path(tmp) / "cpu.dylib"
-        subprocess.run(
-            [
-                "cc", "-shared", "-fPIC", "-O2",
-                str(a.lakesnes / "snes/cpu.c"),
-                str(a.lakesnes / "snes/statehandler.c"),
-                "-o", str(libpath),
-            ],
-            check=True,
-        )
-        lib = C.CDLL(str(libpath))
-        lib.cpu_init.restype = C.POINTER(Cpu)
-        lib.cpu_runOpcode.argtypes = [C.POINTER(Cpu)]
-        lib.cpu_free.argtypes = [C.POINTER(Cpu)]
+    lib = load_lakesnes_lib(lakesnes=a.lakesnes, cpu_cls=Cpu)
+    if True:
 
         def fresh(area=0x83, module=0x0E, sub=0x0A, step=0x05):
             f = Fixture(lib, rom, labels)

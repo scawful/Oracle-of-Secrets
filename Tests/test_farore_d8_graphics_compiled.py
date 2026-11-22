@@ -9,7 +9,12 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
+_TESTS_DIR = Path(__file__).resolve().parent
+if str(_TESTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_TESTS_DIR))
+from _lakesnes_cache import load_lakesnes_lib
 from d4_compiled_fight_check import Cpu, Fixture
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -235,9 +240,8 @@ def main():
     for file in ('Util/macros.asm','Config/feature_flags.asm'):
         assert re.search(r'^!ENABLE_D8_FARORE_GRAPHICS\s*=\s*0\b',(ROOT/file).read_text(),re.M)
     with tempfile.TemporaryDirectory(prefix='oos-farore-graphics-') as temp:
-        p=Path(temp);libfile=p/'cpu.dylib'
-        subprocess.run(['cc','-shared','-fPIC','-O2',str(args.lakesnes/'snes/cpu.c'),str(args.lakesnes/'snes/statehandler.c'),'-o',str(libfile)],check=True)
-        lib=C.CDLL(str(libfile));lib.cpu_init.restype=C.POINTER(Cpu);lib.cpu_runOpcode.argtypes=[C.POINTER(Cpu)];lib.cpu_free.argtypes=[C.POINTER(Cpu)]
+        p=Path(temp)
+        lib=load_lakesnes_lib(lakesnes=args.lakesnes,cpu_cls=Cpu)
         off,_,initial=assemble(p/'off',0);assert off==initial,'flag off emitted bytes'
         rom,labels,_=assemble(p/'on',1)
         cases=check(lib,rom,labels,blob)
