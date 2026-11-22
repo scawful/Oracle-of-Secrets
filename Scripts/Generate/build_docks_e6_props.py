@@ -27,7 +27,6 @@ import sheet_codec  # noqa: E402
 GE6_TXT = ROOT / "Data/graphics/docks/docks_gE6_slot5.txt"
 SPECS = (
     ROOT / "Data/graphics/source_sprite_sheets.json",
-    ROOT / "Data/graphics/d4_zora_sprite_sheets.json",
 )
 SHEET_WIDTH = 128
 SHEET_HEIGHT = 32

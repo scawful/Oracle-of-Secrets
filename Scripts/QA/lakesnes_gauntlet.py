@@ -820,7 +820,7 @@ def assemble_isolated_rom(
     if rev == 5:
         # Build a disposable project descriptor inside work_dir referencing repo_root's
         # read-only source_spec + our isolated source_copy ROM.
-        spec_rel = "Data/graphics/d4_zora_sprite_sheets.json"
+        spec_rel = "Data/graphics/source_sprite_sheets.json"
         spec_sha1 = hashlib.sha1((repo_root / spec_rel).read_bytes()).hexdigest()
         disp_proj = work_dir / "disposable_project.yaze"
         disp_proj.write_text(
