@@ -1,0 +1,3227 @@
+{
+  "format": "oracle_quest_tracker_v1",
+  "schema_version": 1,
+  "npc_roster_path": "Data/npcs/npc_roster.json",
+  "sram_source_path": "Core/sram.asm",
+  "message_registry_path": "Data/dialogue/message_registry.json",
+  "quests": [
+    {
+      "quest_id": "main_part00_arrival_and_impa",
+      "label": "Part 00 Arrival, Impa Intro & Kydrog Encounter",
+      "category": "main",
+      "status": "shipped",
+      "sram_address": "$7EF30F",
+      "bitmask": "$0F",
+      "sram_symbol": "Part00Flags",
+      "sram_claims": [
+        {
+          "symbol": "Part00Flags",
+          "address": "$7EF30F",
+          "bitmask": "$0F",
+          "bit_const": "!Part00_VillagerB",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        },
+        {
+          "symbol": "StoryProgress2",
+          "address": "$7EF3C6",
+          "bitmask": "$9F",
+          "bit_const": "!Story2_ImpaIntro",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        },
+        {
+          "symbol": "KydrogFaroreRemoved",
+          "address": "$7EF300",
+          "bitmask": "$FF",
+          "bit_const": "",
+          "exclusive": true,
+          "ownership_mode": "enum"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "wake_house",
+          "label": "Link's House Wake-Up",
+          "npc_id": "house_villager",
+          "location_kind": "room",
+          "location_id": "$0104",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "Part00Flags",
+            "address": "$7EF30F",
+            "bitmask": "$01",
+            "bit_const": "!Part00_VillagerB"
+          },
+          "message_ids": [
+            "$0202",
+            "$0203"
+          ]
+        },
+        {
+          "stage_id": "impa_beach_intro",
+          "label": "Loom Beach Impa Intro",
+          "npc_id": "impa_guide",
+          "location_kind": "ow",
+          "location_id": "$33",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "StoryProgress2",
+            "address": "$7EF3C6",
+            "bitmask": "$01",
+            "bit_const": "!Story2_ImpaIntro"
+          },
+          "message_ids": [
+            "$0201",
+            "$01BF",
+            "$01C4",
+            "$01C8",
+            "$01C9"
+          ]
+        },
+        {
+          "stage_id": "farore_forest_intro",
+          "label": "Western Forest Farore Meeting",
+          "npc_id": "farore_oracle",
+          "location_kind": "ow",
+          "location_id": "$2A",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "StoryProgress2",
+            "address": "$7EF3C6",
+            "bitmask": "$02",
+            "bit_const": "!Story2_SanctuaryVisit"
+          },
+          "message_ids": [
+            "$000E"
+          ]
+        },
+        {
+          "stage_id": "kydrog_glade_encounter",
+          "label": "Hall of Secrets Kydrog Encounter",
+          "npc_id": "kydrog_npc",
+          "location_kind": "ow",
+          "location_id": "$80",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "StoryProgress2",
+            "address": "$7EF3C6",
+            "bitmask": "$04",
+            "bit_const": "!Story2_KydrogEncounter"
+          },
+          "message_ids": []
+        }
+      ],
+      "notes": "Part 00 intro sequence through Hall of Secrets encounter and Part0Storm clear."
+    },
+    {
+      "quest_id": "main_eon_abyss_and_hall_of_secrets",
+      "label": "Eon Abyss Escape, Moon Pearl & Maku Tree Hub",
+      "category": "main",
+      "status": "shipped",
+      "sram_address": "$7EF3A7",
+      "bitmask": "$03",
+      "sram_symbol": "EonOwlFlags",
+      "sram_claims": [
+        {
+          "symbol": "EonOwlFlags",
+          "address": "$7EF3A7",
+          "bitmask": "$03",
+          "bit_const": "!EonOwl_ArrivalTalked",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        },
+        {
+          "symbol": "StoryProgress",
+          "address": "$7EF3D6",
+          "bitmask": "$07",
+          "bit_const": "!Story_IntroComplete",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        },
+        {
+          "symbol": "MakuTreeQuest",
+          "address": "$7EF3D4",
+          "bitmask": "$03",
+          "bit_const": "!MakuTree_Met",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        },
+        {
+          "symbol": "MoonPearl",
+          "address": "$7EF357",
+          "bitmask": "$FF",
+          "bit_const": "",
+          "exclusive": true,
+          "ownership_mode": "receipt"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "eon_owl_arrival",
+          "label": "Eon Abyss Arrival Owl",
+          "npc_id": "eon_owl",
+          "location_kind": "ow",
+          "location_id": "$40",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "EonOwlFlags",
+            "address": "$7EF3A7",
+            "bitmask": "$01",
+            "bit_const": "!EonOwl_ArrivalTalked"
+          },
+          "message_ids": [
+            "$01FA"
+          ]
+        },
+        {
+          "stage_id": "girl_maku_tree",
+          "label": "Hollow of Echoes Girl Maku Tree",
+          "npc_id": "maku_tree_girl",
+          "location_kind": "ow",
+          "location_id": "$50",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": [
+            "$0233"
+          ]
+        },
+        {
+          "stage_id": "shrine_caretaker_pearl",
+          "label": "Shrine Caretaker Moon Pearl",
+          "npc_id": "shrine_caretaker",
+          "location_kind": "room",
+          "location_id": "$010A",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "MoonPearl",
+          "sets_flag": null,
+          "message_ids": []
+        },
+        {
+          "stage_id": "hall_old_man_visit",
+          "label": "Hall of Secrets Grounds",
+          "npc_id": "hall_old_man",
+          "location_kind": "ow",
+          "location_id": "$80",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        },
+        {
+          "stage_id": "kaepora_soaring",
+          "label": "Kaepora Gaebora Guidance",
+          "npc_id": "kaepora_gaebora",
+          "location_kind": "ow",
+          "location_id": "$0E",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": [
+            "$0146"
+          ]
+        },
+        {
+          "stage_id": "maku_tree_hub",
+          "label": "Hall of Secrets Maku Tree & Maku Seed",
+          "npc_id": "maku_tree_hall",
+          "location_kind": "ow",
+          "location_id": "$80",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "MakuTreeQuest",
+            "address": "$7EF3D4",
+            "bitmask": "$03",
+            "bit_const": "!MakuTree_HasSeed"
+          },
+          "message_ids": [
+            "$0020",
+            "$01C5",
+            "$01C6",
+            "$01C7",
+            "$01CA",
+            "$01BC"
+          ]
+        }
+      ],
+      "notes": "Eon Abyss orientation, Moon Pearl grant, and Maku Tree essence tracking."
+    },
+    {
+      "quest_id": "main_d1_slingshot_to_d3_bow_silver_arrows",
+      "label": "D1 Slingshot -> D3 Bow -> Silver Arrows Progression",
+      "category": "main",
+      "status": "shipped",
+      "sram_address": "$7EF37A",
+      "bitmask": "$42",
+      "sram_symbol": "Crystals",
+      "sram_claims": [
+        {
+          "symbol": "Crystals",
+          "address": "$7EF37A",
+          "bitmask": "$42",
+          "bit_const": "!Crystal_D1_MushroomGrotto",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        },
+        {
+          "symbol": "Bow",
+          "address": "$7EF340",
+          "bitmask": "$FF",
+          "bit_const": "",
+          "exclusive": true,
+          "ownership_mode": "enum"
+        },
+        {
+          "symbol": "StoryProgress",
+          "address": "$7EF3D6",
+          "bitmask": "$10",
+          "bit_const": "!Story_VillageElderMet",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "d1_clear_slingshot",
+          "label": "D1 Mushroom Grotto Clear & Village Elder Guidance",
+          "npc_id": "village_elder",
+          "location_kind": "room",
+          "location_id": "$0119",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "Bow",
+          "sets_flag": {
+            "symbol": "Crystals",
+            "address": "$7EF37A",
+            "bitmask": "$02",
+            "bit_const": "!Crystal_D1_MushroomGrotto"
+          },
+          "message_ids": [
+            "$0143",
+            "$01CB"
+          ]
+        },
+        {
+          "stage_id": "impa_sanctuary_brief",
+          "label": "Sanctuary Impa Check-In",
+          "npc_id": "impa_guide",
+          "location_kind": "room",
+          "location_id": "$0012",
+          "required_items": [],
+          "required_flags": [
+            {
+              "symbol": "Crystals",
+              "address": "$7EF37A",
+              "bitmask": "$02"
+            }
+          ],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        },
+        {
+          "stage_id": "d3_clear_bow_upgrade",
+          "label": "D3 Kalyxo Castle Bow & Silver Arrows Milestone",
+          "npc_id": "maku_tree_hall",
+          "location_kind": "ow",
+          "location_id": "$80",
+          "required_items": [
+            "Bow"
+          ],
+          "required_flags": [],
+          "grants_item": "Bow",
+          "sets_flag": {
+            "symbol": "Crystals",
+            "address": "$7EF37A",
+            "bitmask": "$40",
+            "bit_const": "!Crystal_D3_KalyxoCastle"
+          },
+          "message_ids": [
+            "$01C6"
+          ]
+        }
+      ],
+      "notes": "Tracks D1 Mushroom Grotto ($02, staged Rm $002A Big Chest receipt $4E Slingshot) and D3 Kalyxo Castle ($40, staged Rm $0066 Small Chest receipt $0B Full Bow) crystal slots plus Bow ($7EF340) and staged SlingshotBowFlags ($7EF3C3 bits $01/$02/$80)."
+    },
+    {
+      "quest_id": "main_d2_tail_palace_and_deku_mask",
+      "label": "D2 Tail Palace & Deku Mask Quest",
+      "category": "main",
+      "status": "shipped",
+      "sram_address": "$7EF37A",
+      "bitmask": "$10",
+      "sram_symbol": "Crystals",
+      "sram_claims": [
+        {
+          "symbol": "Crystals",
+          "address": "$7EF37A",
+          "bitmask": "$10",
+          "bit_const": "!Crystal_D2_TailPalace",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        },
+        {
+          "symbol": "SideQuestProgress",
+          "address": "$7EF3D7",
+          "bitmask": "$04",
+          "bit_const": "!SideQuest_DekuScrubFound",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        },
+        {
+          "symbol": "SideQuestProgress2",
+          "address": "$7EF3D8",
+          "bitmask": "$10",
+          "bit_const": "!SideQuest2_DekuSoulFreed",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        },
+        {
+          "symbol": "DekuMask",
+          "address": "$7EF349",
+          "bitmask": "$FF",
+          "bit_const": "",
+          "exclusive": true,
+          "ownership_mode": "receipt"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "woodland_monkey_approach",
+          "label": "Tail Pond Woodland Approach",
+          "npc_id": "woodland_monkey",
+          "location_kind": "ow",
+          "location_id": "$2F",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        },
+        {
+          "stage_id": "heal_withering_deku",
+          "label": "Song of Healing -> Deku Mask",
+          "npc_id": "deku_scrub_withering",
+          "location_kind": "ow",
+          "location_id": "$2D",
+          "required_items": [
+            "Flute"
+          ],
+          "required_flags": [],
+          "grants_item": "DekuMask",
+          "sets_flag": {
+            "symbol": "SideQuestProgress2",
+            "address": "$7EF3D8",
+            "bitmask": "$10",
+            "bit_const": "!SideQuest2_DekuSoulFreed"
+          },
+          "message_ids": [
+            "$0140",
+            "$0141",
+            "$0080",
+            "$00C3"
+          ]
+        },
+        {
+          "stage_id": "deku_butler_court",
+          "label": "Deku Butler Chamber",
+          "npc_id": "deku_butler",
+          "location_kind": "room",
+          "location_id": "$00E6",
+          "required_items": [
+            "DekuMask"
+          ],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": [
+            "$01B9"
+          ]
+        },
+        {
+          "stage_id": "deku_princess_rescue",
+          "label": "Deku Princess Chamber & D2 Clear",
+          "npc_id": "deku_princess",
+          "location_kind": "room",
+          "location_id": "$00E7",
+          "required_items": [
+            "DekuMask"
+          ],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "Crystals",
+            "address": "$7EF37A",
+            "bitmask": "$10",
+            "bit_const": "!Crystal_D2_TailPalace"
+          },
+          "message_ids": [
+            "$01BA"
+          ]
+        },
+        {
+          "stage_id": "deku_king_audience",
+          "label": "Deku King Court",
+          "npc_id": "deku_king",
+          "location_kind": "ow",
+          "location_id": "$A8",
+          "required_items": [],
+          "required_flags": [
+            {
+              "symbol": "Crystals",
+              "address": "$7EF37A",
+              "bitmask": "$10"
+            }
+          ],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        }
+      ],
+      "notes": "Tail Pond Deku Scrub healing, Deku Mask grant, and D2 Tail Palace crystal ($10)."
+    },
+    {
+      "quest_id": "main_d4_zora_temple_and_zora_mask",
+      "label": "D4 Zora Temple, Flippers, Zora Mask & Refuge",
+      "category": "main",
+      "status": "shipped",
+      "sram_address": "$7EF37A",
+      "bitmask": "$20",
+      "sram_symbol": "Crystals",
+      "sram_claims": [
+        {
+          "symbol": "Crystals",
+          "address": "$7EF37A",
+          "bitmask": "$20",
+          "bit_const": "!Crystal_D4_ZoraTemple",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        },
+        {
+          "symbol": "ZoraMask",
+          "address": "$7EF347",
+          "bitmask": "$FF",
+          "bit_const": "",
+          "exclusive": true,
+          "ownership_mode": "receipt"
+        },
+        {
+          "symbol": "Flippers",
+          "address": "$7EF356",
+          "bitmask": "$FF",
+          "bit_const": "",
+          "exclusive": true,
+          "ownership_mode": "receipt"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "wisdom_shrine_flippers",
+          "label": "Shrine of Wisdom Flippers Gift",
+          "npc_id": "sea_zora_kalyxo",
+          "location_kind": "room",
+          "location_id": "$009A",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "Flippers",
+          "sets_flag": null,
+          "message_ids": [
+            "$022E"
+          ]
+        },
+        {
+          "stage_id": "zora_baby_escort",
+          "label": "Zora Baby Follower",
+          "npc_id": "zora_baby_follower",
+          "location_kind": "room",
+          "location_id": "$0025",
+          "required_items": [
+            "Flippers"
+          ],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        },
+        {
+          "stage_id": "d4_refuge_witnesses",
+          "label": "D4 Refuge Witnesses (Room $0105)",
+          "npc_id": "d4_refuge_river_witness",
+          "location_kind": "room",
+          "location_id": "$0105",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": [
+            "$0211",
+            "$0212",
+            "$0213"
+          ]
+        },
+        {
+          "stage_id": "d4_refuge_caretaker",
+          "label": "D4 Refuge Sea Caretaker",
+          "npc_id": "d4_refuge_sea_caretaker",
+          "location_kind": "room",
+          "location_id": "$0105",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": [
+            "$0214",
+            "$0215",
+            "$0216"
+          ]
+        },
+        {
+          "stage_id": "d4_refuge_water_keeper",
+          "label": "D4 Refuge Water Keeper",
+          "npc_id": "d4_refuge_water_keeper",
+          "location_kind": "room",
+          "location_id": "$0105",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": [
+            "$0217",
+            "$0218",
+            "$0219"
+          ]
+        },
+        {
+          "stage_id": "d4_protector_check",
+          "label": "D4 Temple Protector (Room $0046)",
+          "npc_id": "d4_zora_protector",
+          "location_kind": "room",
+          "location_id": "$0046",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": [
+            "$00C5"
+          ]
+        },
+        {
+          "stage_id": "d4_princess_zora_mask",
+          "label": "D4 Zora Princess -> Zora Mask & Crystal",
+          "npc_id": "d4_living_zora_princess",
+          "location_kind": "room",
+          "location_id": "$0046",
+          "required_items": [
+            "Flute"
+          ],
+          "required_flags": [],
+          "grants_item": "ZoraMask",
+          "sets_flag": {
+            "symbol": "Crystals",
+            "address": "$7EF37A",
+            "bitmask": "$20",
+            "bit_const": "!Crystal_D4_ZoraTemple"
+          },
+          "message_ids": [
+            "$00C5",
+            "$00C6"
+          ]
+        },
+        {
+          "stage_id": "eon_zora_reconcile",
+          "label": "River & Eon Zora Reconciliation",
+          "npc_id": "eon_zora_elder",
+          "location_kind": "ow",
+          "location_id": "$40",
+          "required_items": [],
+          "required_flags": [
+            {
+              "symbol": "Crystals",
+              "address": "$7EF37A",
+              "bitmask": "$20"
+            }
+          ],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": [
+            "$01E5",
+            "$01E6",
+            "$01E7"
+          ]
+        },
+        {
+          "stage_id": "river_zora_land_walk",
+          "label": "River Zora Peacetime Cast",
+          "npc_id": "river_zora_walker",
+          "location_kind": "ow",
+          "location_id": "$1E",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": [
+            "$01E5"
+          ]
+        },
+        {
+          "stage_id": "river_zora_swim_cast",
+          "label": "River Zora Swim Variant",
+          "npc_id": "river_zora_swimmer",
+          "location_kind": "ow",
+          "location_id": "$1E",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        },
+        {
+          "stage_id": "river_zora_jade_cast",
+          "label": "River Zora Jade Variant",
+          "npc_id": "river_zora_jade",
+          "location_kind": "ow",
+          "location_id": "$5B",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        },
+        {
+          "stage_id": "river_zora_cobalt_cast",
+          "label": "River Zora Cobalt Variant",
+          "npc_id": "river_zora_cobalt",
+          "location_kind": "ow",
+          "location_id": "$90",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        }
+      ],
+      "notes": "Covers Flippers ($009A), D4 Refuge ($0105), Zora Mask ($0046), D4 Crystal ($20), and River/Sea Zora casts."
+    },
+    {
+      "quest_id": "main_d5_glacia_estate_and_ranch_curse",
+      "label": "D5 Glacia Estate & Toto Ranch Cure Progression",
+      "category": "main",
+      "status": "shipped",
+      "sram_address": "$7EF37A",
+      "bitmask": "$04",
+      "sram_symbol": "Crystals",
+      "sram_claims": [
+        {
+          "symbol": "Crystals",
+          "address": "$7EF37A",
+          "bitmask": "$04",
+          "bit_const": "!Crystal_D5_GlaciaEstate",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        },
+        {
+          "symbol": "SideQuestProgress",
+          "address": "$7EF3D7",
+          "bitmask": "$02",
+          "bit_const": "!SideQuest_CursedCucco",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "ranch_curse_observed",
+          "label": "Toto Ranch Cursed Cucco State",
+          "npc_id": "toto_ranch_kid",
+          "location_kind": "ow",
+          "location_id": "$00",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "SideQuestProgress",
+            "address": "$7EF3D7",
+            "bitmask": "$02",
+            "bit_const": "!SideQuest_CursedCucco"
+          },
+          "message_ids": [
+            "$0227"
+          ]
+        },
+        {
+          "stage_id": "ranch_malon_restored",
+          "label": "Ranch Girl Restored & Milk Route Active",
+          "npc_id": "ranch_girl_malon",
+          "location_kind": "ow",
+          "location_id": "$00",
+          "required_items": [
+            "MagicPowder"
+          ],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": [
+            "$01BE",
+            "$0187"
+          ]
+        },
+        {
+          "stage_id": "milk_cart_route",
+          "label": "Milk Cart & Market Delivery Route",
+          "npc_id": "milk_cart",
+          "location_kind": "ow",
+          "location_id": "$23",
+          "required_items": [],
+          "required_flags": [
+            {
+              "symbol": "SideQuestProgress2",
+              "address": "$7EF3D8",
+              "bitmask": "$01"
+            }
+          ],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        },
+        {
+          "stage_id": "malon_market_stand",
+          "label": "Wayward Market Milk Stand & D5 Clear",
+          "npc_id": "malon_market",
+          "location_kind": "ow",
+          "location_id": "$23",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "Crystals",
+            "address": "$7EF37A",
+            "bitmask": "$04",
+            "bit_const": "!Crystal_D5_GlaciaEstate"
+          },
+          "message_ids": [
+            "$0187"
+          ]
+        }
+      ],
+      "notes": "Links Toto Ranch curse flag ($7EF3D7:$02), Milk Cart route activation, and D5 Glacia Estate crystal ($04)."
+    },
+    {
+      "quest_id": "main_d6_goron_mines_rock_meat",
+      "label": "D6 Goron Mines & Rock Meat Quest",
+      "category": "main",
+      "status": "shipped",
+      "sram_address": "$7EF37A",
+      "bitmask": "$01",
+      "sram_symbol": "Crystals",
+      "sram_claims": [
+        {
+          "symbol": "Crystals",
+          "address": "$7EF37A",
+          "bitmask": "$01",
+          "bit_const": "!Crystal_D6_GoronMines",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        },
+        {
+          "symbol": "SideQuestProgress",
+          "address": "$7EF3D7",
+          "bitmask": "$20",
+          "bit_const": "!SideQuest_GoronQuest",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "goron_guard_request",
+          "label": "Kalyxo Goron Mine Guard",
+          "npc_id": "goron_kalyxo_guard",
+          "location_kind": "ow",
+          "location_id": "$36",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "SideQuestProgress",
+            "address": "$7EF3D7",
+            "bitmask": "$20",
+            "bit_const": "!SideQuest_GoronQuest"
+          },
+          "message_ids": [
+            "$01A7",
+            "$01A8",
+            "$01A9",
+            "$01E0",
+            "$01E1"
+          ]
+        },
+        {
+          "stage_id": "goron_elder_chamber",
+          "label": "Goron Cave Elder & D6 Clear",
+          "npc_id": "goron_kalyxo_guard",
+          "location_kind": "room",
+          "location_id": "$00D7",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "Crystals",
+            "address": "$7EF37A",
+            "bitmask": "$01",
+            "bit_const": "!Crystal_D6_GoronMines"
+          },
+          "message_ids": [
+            "$01B1",
+            "$01B2",
+            "$01E4"
+          ]
+        },
+        {
+          "stage_id": "goron_punch_cast",
+          "label": "Punching Goron Ambient Cast",
+          "npc_id": "goron_punching",
+          "location_kind": "ow",
+          "location_id": "$5E",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        }
+      ],
+      "notes": "Kalyxo Goron Rock Meat access flag ($7EF3D7:$20) and D6 Goron Mines crystal ($01)."
+    },
+    {
+      "quest_id": "main_d7_dragon_ship_and_farore_rescue",
+      "label": "D7 Dragon Ship & Farore Rescue",
+      "category": "main",
+      "status": "shipped",
+      "sram_address": "$7EF37A",
+      "bitmask": "$08",
+      "sram_symbol": "Crystals",
+      "sram_claims": [
+        {
+          "symbol": "Crystals",
+          "address": "$7EF37A",
+          "bitmask": "$08",
+          "bit_const": "!Crystal_D7_DragonShip",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        },
+        {
+          "symbol": "GameState",
+          "address": "$7EF3C5",
+          "bitmask": "$FF",
+          "bit_const": "!GameState_FaroreRescued",
+          "exclusive": true,
+          "ownership_mode": "enum"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "piratian_approach",
+          "label": "Eon Abyss Piratian Fleet",
+          "npc_id": "piratian_crew",
+          "location_kind": "ow",
+          "location_id": "$47",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        },
+        {
+          "stage_id": "d7_kydrog_defeat",
+          "label": "D7 Dragon Ship Clear & Finale Healing",
+          "npc_id": "kydrog_npc",
+          "location_kind": "ow",
+          "location_id": "$80",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "Crystals",
+            "address": "$7EF37A",
+            "bitmask": "$08",
+            "bit_const": "!Crystal_D7_DragonShip"
+          },
+          "message_ids": [
+            "$020F",
+            "$0210"
+          ]
+        },
+        {
+          "stage_id": "farore_rescued_state",
+          "label": "Farore Rescued Endgame State",
+          "npc_id": "farore_oracle",
+          "location_kind": "ow",
+          "location_id": "$80",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "GameState",
+            "address": "$7EF3C5",
+            "bitmask": "$03",
+            "bit_const": "!GameState_FaroreRescued"
+          },
+          "message_ids": []
+        }
+      ],
+      "notes": "D7 Dragon Ship crystal ($08) and GameState = 3 Farore rescued progression."
+    },
+    {
+      "quest_id": "main_sky_islands_courage_master_sword_d8",
+      "label": "Early Gust Jar ($A4) -> Courage -> Master Sword -> Wind-Bell -> Sky Islands -> D8 Red Mail",
+      "category": "main",
+      "status": "staged",
+      "sram_address": "$7EF3AE",
+      "bitmask": "$FF",
+      "sram_symbol": "SwitchHookOwned",
+      "sram_claims": [
+        {
+          "symbol": "SwitchHookOwned",
+          "address": "$7EF3AE",
+          "bitmask": "$FF",
+          "bit_const": "",
+          "exclusive": true,
+          "ownership_mode": "receipt"
+        },
+        {
+          "symbol": "Pendants",
+          "address": "$7EF374",
+          "bitmask": "$07",
+          "bit_const": "!Pendant_Courage",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        },
+        {
+          "symbol": "Dreams",
+          "address": "$7EF410",
+          "bitmask": "$07",
+          "bit_const": "!Dream_Courage",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        },
+        {
+          "symbol": "SkySoaringLearned",
+          "address": "$7EF3B2",
+          "bitmask": "$FF",
+          "bit_const": "!SKY_SOARING_LEARNED",
+          "exclusive": true,
+          "ownership_mode": "enum"
+        },
+        {
+          "symbol": "Crystals",
+          "address": "$7EF37A",
+          "bitmask": "$80",
+          "bit_const": "!Crystal_D8_Sky",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        },
+        {
+          "symbol": "Armor",
+          "address": "$7EF35B",
+          "bitmask": "$FF",
+          "bit_const": "",
+          "exclusive": true,
+          "ownership_mode": "enum"
+        },
+        {
+          "symbol": "StoryProgress",
+          "address": "$7EF3D6",
+          "bitmask": "$80",
+          "bit_const": "!Story_FortressComplete",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "early_gust_jar_islet",
+          "label": "Early Gust Jar / Switch Hook Islet (SW $A4)",
+          "npc_id": null,
+          "location_kind": "ow",
+          "location_id": "$A4",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "SwitchHookOwned",
+          "sets_flag": null,
+          "message_ids": [
+            "$021A"
+          ]
+        },
+        {
+          "stage_id": "dreams_wisdom_power",
+          "label": "Wisdom & Power Pendant Dreams",
+          "npc_id": "dream_actors_wisdom_power",
+          "location_kind": "room",
+          "location_id": "$0051",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "Dreams",
+            "address": "$7EF410",
+            "bitmask": "$03",
+            "bit_const": "!Dream_Wisdom"
+          },
+          "message_ids": [
+            "$0204",
+            "$0205",
+            "$0206",
+            "$0207",
+            "$0208",
+            "$0209",
+            "$020A",
+            "$020C",
+            "$020D"
+          ]
+        },
+        {
+          "stage_id": "maple_dream_wake",
+          "label": "Maple Dream Wake Debrief",
+          "npc_id": "maple_witch",
+          "location_kind": "room",
+          "location_id": "$000F",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "Pendants",
+            "address": "$7EF374",
+            "bitmask": "$07",
+            "bit_const": "!Pendant_Courage"
+          },
+          "message_ids": [
+            "$020B",
+            "$020E"
+          ]
+        },
+        {
+          "stage_id": "garrison_wind_bell_owl",
+          "label": "Royal Garrison Wind-Bell Sky Soaring Unlock (SW $8B)",
+          "npc_id": "garrison_wind_owl",
+          "location_kind": "ow",
+          "location_id": "$8B",
+          "required_items": [
+            "Flute"
+          ],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "SkySoaringLearned",
+            "address": "$7EF3B2",
+            "bitmask": "$A5",
+            "bit_const": "!SKY_SOARING_LEARNED"
+          },
+          "message_ids": [
+            "$00E6",
+            "$0146"
+          ]
+        },
+        {
+          "stage_id": "sky_loomi_settlement",
+          "label": "Sky Islands Loomi Settlement (SW $86/$8D/$8E)",
+          "npc_id": "sky_loomi_blue",
+          "location_kind": "ow",
+          "location_id": "$86",
+          "required_items": [],
+          "required_flags": [
+            {
+              "symbol": "SkySoaringLearned",
+              "address": "$7EF3B2",
+              "bitmask": "$A5"
+            }
+          ],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        },
+        {
+          "stage_id": "sky_loomi_variants",
+          "label": "Sky Loomi Pink/Gold/Green/Lakitu/Feather Cast",
+          "npc_id": "sky_loomi_pink",
+          "location_kind": "ow",
+          "location_id": "$86",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        },
+        {
+          "stage_id": "sky_loomi_gold_cast",
+          "label": "Sky Loomi Gold",
+          "npc_id": "sky_loomi_gold",
+          "location_kind": "ow",
+          "location_id": "$86",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        },
+        {
+          "stage_id": "sky_loomi_green_cast",
+          "label": "Sky Loomi Green",
+          "npc_id": "sky_loomi_green",
+          "location_kind": "ow",
+          "location_id": "$86",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        },
+        {
+          "stage_id": "sky_loomi_lakitu_b",
+          "label": "Sky Loomi Cloud Rider Blue",
+          "npc_id": "sky_loomi_lakitu_blue",
+          "location_kind": "ow",
+          "location_id": "$8D",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        },
+        {
+          "stage_id": "sky_loomi_lakitu_p",
+          "label": "Sky Loomi Cloud Rider Pink",
+          "npc_id": "sky_loomi_lakitu_pink",
+          "location_kind": "ow",
+          "location_id": "$8E",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        },
+        {
+          "stage_id": "sky_loomi_lakitu_g",
+          "label": "Sky Loomi Cloud Rider Gold",
+          "npc_id": "sky_loomi_lakitu_gold",
+          "location_kind": "ow",
+          "location_id": "$86",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        },
+        {
+          "stage_id": "sky_loomi_feather_cast",
+          "label": "Sky Loomi Feather",
+          "npc_id": "sky_loomi_feather",
+          "location_kind": "ow",
+          "location_id": "$86",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        },
+        {
+          "stage_id": "sky_loomi_elder_temple",
+          "label": "Loomi Elder & Wind Tribe Temple (Room $00F7)",
+          "npc_id": "sky_loomi_elder",
+          "location_kind": "room",
+          "location_id": "$00F7",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        },
+        {
+          "stage_id": "wind_tribe_gregal_hub",
+          "label": "Wind Tribe Sanctuary Gregal (SW $84 / $00F7)",
+          "npc_id": "wind_tribe_gregal",
+          "location_kind": "ow",
+          "location_id": "$84",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        },
+        {
+          "stage_id": "wind_tribe_hailey_hub",
+          "label": "Wind Tribe Sanctuary Hailey",
+          "npc_id": "wind_tribe_hailey",
+          "location_kind": "ow",
+          "location_id": "$84",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        },
+        {
+          "stage_id": "wind_tribe_siroc_hub",
+          "label": "Wind Tribe Sanctuary Siroc",
+          "npc_id": "wind_tribe_siroc",
+          "location_kind": "ow",
+          "location_id": "$85",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        },
+        {
+          "stage_id": "wind_tribe_scholar_hub",
+          "label": "Wind Tribe Sanctuary Scholar",
+          "npc_id": "wind_tribe_scholar",
+          "location_kind": "ow",
+          "location_id": "$85",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        },
+        {
+          "stage_id": "d8_sky_temple_companion",
+          "label": "D8 Sky Temple Farore Companion & Red Mail",
+          "npc_id": "farore_d8_companion",
+          "location_kind": "room",
+          "location_id": "$0090",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "Armor",
+          "sets_flag": {
+            "symbol": "Crystals",
+            "address": "$7EF37A",
+            "bitmask": "$80",
+            "bit_const": "!Crystal_D8_Sky"
+          },
+          "message_ids": []
+        }
+      ],
+      "notes": "Unified Phase-2 arc: SW $A4 Gust Jar receipt $4D ($021A), 3 Pendants/Dreams, SW $8B Sky Soaring ($7EF3B2=$A5), Sky Loomi ($2F) & Wind Tribe ($3E), D8 Crystal ($80) & Red Mail."
+    },
+    {
+      "quest_id": "trading_yoshi_doll_chain",
+      "label": "10-Step Yoshi Doll Trading Chain",
+      "category": "trading",
+      "status": "staged",
+      "sram_address": "$7EF43D",
+      "bitmask": "$FF",
+      "sram_symbol": "TradingQuestStep",
+      "sram_claims": [
+        {
+          "symbol": "TradingQuestStep",
+          "address": "$7EF43D",
+          "bitmask": "$FF",
+          "bit_const": "!TradeStep_YoshiDoll",
+          "exclusive": true,
+          "ownership_mode": "enum"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "step0_peddler_yoshi",
+          "label": "Step 0 -> 1: Curio Peddler Grants Yoshi Doll",
+          "npc_id": "curio_peddler_yoshi",
+          "location_kind": "ow",
+          "location_id": "$10",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "TradingQuestStep",
+            "address": "$7EF43D",
+            "bitmask": "$01",
+            "bit_const": "!TradeStep_YoshiDoll"
+          },
+          "message_ids": [
+            "$00E5",
+            "$00E9",
+            "$0028"
+          ]
+        },
+        {
+          "stage_id": "step1_talon_cloak",
+          "label": "Step 1 -> 2: Talon Trades Yoshi Doll for Velvet Cloak",
+          "npc_id": "talon",
+          "location_kind": "ow",
+          "location_id": "$23",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "TradingQuestStep",
+            "address": "$7EF43D",
+            "bitmask": "$02",
+            "bit_const": "!TradeStep_VelvetCloak"
+          },
+          "message_ids": [
+            "$0019",
+            "$00AD",
+            "$0188"
+          ]
+        },
+        {
+          "stage_id": "step2_mc_elder_watch",
+          "label": "Step 2 -> 3: MC Elder Trades Velvet Cloak for Pocket Watch",
+          "npc_id": "mc_elder",
+          "location_kind": "ow",
+          "location_id": "$23",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "TradingQuestStep",
+            "address": "$7EF43D",
+            "bitmask": "$03",
+            "bit_const": "!TradeStep_PocketWatch"
+          },
+          "message_ids": [
+            "$0019",
+            "$00AD",
+            "$0188"
+          ]
+        },
+        {
+          "stage_id": "step3_to_10_staged",
+          "label": "Steps 3 -> 10: Ghost Shroom -> Secrets Seal (Staged Expansion)",
+          "npc_id": "pack_peddler",
+          "location_kind": "ow",
+          "location_id": "$23",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "TradingQuestStep",
+            "address": "$7EF43D",
+            "bitmask": "$0A",
+            "bit_const": "!TradeStep_SecretsSeal"
+          },
+          "message_ids": []
+        }
+      ],
+      "notes": "Steps 1-2 live in Bank $6B WaywardRoster LUTs; Step 0 OW $10 peddler and Steps 3-10 staged."
+    },
+    {
+      "quest_id": "side_wayward_anju_cuccos",
+      "label": "Wayward Anju Cucco Roundup",
+      "category": "side",
+      "status": "shipped",
+      "sram_address": "$7EF43B",
+      "bitmask": "$01",
+      "sram_symbol": "WaywardQuestFlags",
+      "sram_claims": [
+        {
+          "symbol": "WaywardQuestFlags",
+          "address": "$7EF43B",
+          "bitmask": "$01",
+          "bit_const": "!WaywardQuest_AnjuDone",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "anju_roundup",
+          "label": "Anju Cucco Roundup on OW $23",
+          "npc_id": "anju",
+          "location_kind": "ow",
+          "location_id": "$23",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "WaywardQuestFlags",
+            "address": "$7EF43B",
+            "bitmask": "$01",
+            "bit_const": "!WaywardQuest_AnjuDone"
+          },
+          "message_ids": [
+            "$00AD",
+            "$0188",
+            "$0019"
+          ]
+        },
+        {
+          "stage_id": "granny_village_ambient",
+          "label": "Sweet Granny Wayward Coexistence (Pack 2)",
+          "npc_id": "sweet_granny",
+          "location_kind": "ow",
+          "location_id": "$23",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": [
+            "$0188",
+            "$0019"
+          ]
+        }
+      ],
+      "notes": "Active Pack 2 Wayward side quest ($7EF43B bit 0)."
+    },
+    {
+      "quest_id": "side_wayward_postman_parcel",
+      "label": "Wayward Postman Ranch-Village Parcel",
+      "category": "side",
+      "status": "staged",
+      "sram_address": "$7EF43B",
+      "bitmask": "$0E",
+      "sram_symbol": "WaywardQuestFlags",
+      "sram_claims": [
+        {
+          "symbol": "WaywardQuestFlags",
+          "address": "$7EF43B",
+          "bitmask": "$0E",
+          "bit_const": "!WaywardQuest_PostStart",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "postman_accept",
+          "label": "Postman Accept Parcel",
+          "npc_id": "postman",
+          "location_kind": "ow",
+          "location_id": "$23",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "WaywardQuestFlags",
+            "address": "$7EF43B",
+            "bitmask": "$02",
+            "bit_const": "!WaywardQuest_PostStart"
+          },
+          "message_ids": [
+            "$00AD",
+            "$001B"
+          ]
+        },
+        {
+          "stage_id": "postman_deliver",
+          "label": "Deliver Parcel to Malon",
+          "npc_id": "malon_market",
+          "location_kind": "ow",
+          "location_id": "$11",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "WaywardQuestFlags",
+            "address": "$7EF43B",
+            "bitmask": "$04",
+            "bit_const": "!WaywardQuest_PostDeliv"
+          },
+          "message_ids": []
+        },
+        {
+          "stage_id": "postman_reward",
+          "label": "Collect Postman Reward",
+          "npc_id": "postman",
+          "location_kind": "ow",
+          "location_id": "$23",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "WaywardQuestFlags",
+            "address": "$7EF43B",
+            "bitmask": "$08",
+            "bit_const": "!WaywardQuest_PostDone"
+          },
+          "message_ids": [
+            "$0188",
+            "$0019"
+          ]
+        }
+      ],
+      "notes": "Paused Pack 1 legacy Wayward quest ($7EF43B bits 1-3); retained for optional reactivation."
+    },
+    {
+      "quest_id": "side_wayward_carpenter_bridge",
+      "label": "Wayward Master Carpenter Hammer Inspection",
+      "category": "side",
+      "status": "staged",
+      "sram_address": "$7EF43B",
+      "bitmask": "$10",
+      "sram_symbol": "WaywardQuestFlags",
+      "sram_claims": [
+        {
+          "symbol": "WaywardQuestFlags",
+          "address": "$7EF43B",
+          "bitmask": "$10",
+          "bit_const": "!WaywardQuest_CarpDone",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "carpenter_inspect",
+          "label": "Show Hammer to Master Carpenter",
+          "npc_id": "carpenter",
+          "location_kind": "ow",
+          "location_id": "$2A",
+          "required_items": [
+            "Hammer"
+          ],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "WaywardQuestFlags",
+            "address": "$7EF43B",
+            "bitmask": "$10",
+            "bit_const": "!WaywardQuest_CarpDone"
+          },
+          "message_ids": [
+            "$00AD",
+            "$0188",
+            "$0019"
+          ]
+        }
+      ],
+      "notes": "Paused Pack 1 legacy Wayward quest ($7EF43B bit 4)."
+    },
+    {
+      "quest_id": "side_wayward_pack_peddler",
+      "label": "Wayward Traveling Pack Peddler",
+      "category": "side",
+      "status": "staged",
+      "sram_address": "$7EF43B",
+      "bitmask": "$20",
+      "sram_symbol": "WaywardQuestFlags",
+      "sram_claims": [
+        {
+          "symbol": "WaywardQuestFlags",
+          "address": "$7EF43B",
+          "bitmask": "$20",
+          "bit_const": "!WaywardQuest_PeddlerMet",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "peddler_meet",
+          "label": "Meet Pack Peddler on Road Loop",
+          "npc_id": "pack_peddler",
+          "location_kind": "ow",
+          "location_id": "$12",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "WaywardQuestFlags",
+            "address": "$7EF43B",
+            "bitmask": "$20",
+            "bit_const": "!WaywardQuest_PeddlerMet"
+          },
+          "message_ids": [
+            "$01B0",
+            "$0187",
+            "$0188",
+            "$0189",
+            "$018B"
+          ]
+        }
+      ],
+      "notes": "Paused Pack 1 traveling merchant ($7EF43B bit 5)."
+    },
+    {
+      "quest_id": "side_richard_missing_dog",
+      "label": "Richard's Missing Dog Quest",
+      "category": "side",
+      "status": "shipped",
+      "sram_address": "$7EF3C4",
+      "bitmask": "$0F",
+      "sram_symbol": "RichardQuestFlags",
+      "sram_claims": [
+        {
+          "symbol": "RichardQuestFlags",
+          "address": "$7EF3C4",
+          "bitmask": "$0F",
+          "bit_const": "!Richard_Asked",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "richard_asked",
+          "label": "Talk to Richard Lady on OW $23",
+          "npc_id": "richard_lady",
+          "location_kind": "ow",
+          "location_id": "$23",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "RichardQuestFlags",
+            "address": "$7EF3C4",
+            "bitmask": "$01",
+            "bit_const": "!Richard_Asked"
+          },
+          "message_ids": [
+            "$022F"
+          ]
+        },
+        {
+          "stage_id": "richard_find_dog",
+          "label": "Locate Richard's Dog",
+          "npc_id": "richard_dog",
+          "location_kind": "ow",
+          "location_id": "$23",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "RichardQuestFlags",
+            "address": "$7EF3C4",
+            "bitmask": "$02",
+            "bit_const": "!Richard_Found"
+          },
+          "message_ids": [
+            "$001B"
+          ]
+        },
+        {
+          "stage_id": "village_dog_ambient",
+          "label": "Wayward Stray Dog Sibling",
+          "npc_id": "village_dog_stray",
+          "location_kind": "ow",
+          "location_id": "$23",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        },
+        {
+          "stage_id": "richard_reward",
+          "label": "Deliver Dog & Claim Reward in Room $0106",
+          "npc_id": "richard_lady",
+          "location_kind": "room",
+          "location_id": "$0106",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "RichardQuestFlags",
+            "address": "$7EF3C4",
+            "bitmask": "$0C",
+            "bit_const": "!Richard_Rewarded"
+          },
+          "message_ids": [
+            "$0230",
+            "$0231",
+            "$0232"
+          ]
+        }
+      ],
+      "notes": "Overworld/richard_quest.asm ($7EF3C4 bits 0-3, messages $022F-$0232)."
+    },
+    {
+      "quest_id": "side_ranch_powdered_malon_epona_milk",
+      "label": "Toto Ranch Powdered Cucco Malon, Ocarina, Epona's Song & Milk",
+      "category": "side",
+      "status": "shipped",
+      "sram_address": "$7EF3D8",
+      "bitmask": "$03",
+      "sram_symbol": "SideQuestProgress2",
+      "sram_claims": [
+        {
+          "symbol": "SideQuestProgress2",
+          "address": "$7EF3D8",
+          "bitmask": "$03",
+          "bit_const": "!SideQuest2_RanchGirl",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        },
+        {
+          "symbol": "SideQuestProgress",
+          "address": "$7EF3D7",
+          "bitmask": "$08",
+          "bit_const": "!SideQuest_GotMushroom",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        },
+        {
+          "symbol": "Flute",
+          "address": "$7EF34C",
+          "bitmask": "$FF",
+          "bit_const": "",
+          "exclusive": true,
+          "ownership_mode": "enum"
+        },
+        {
+          "symbol": "MagicPowder",
+          "address": "$7EF344",
+          "bitmask": "$FF",
+          "bit_const": "",
+          "exclusive": true,
+          "ownership_mode": "enum"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "witch_brew_powder",
+          "label": "Brew Magic Powder from Mushroom",
+          "npc_id": "witch_powder_maker",
+          "location_kind": "ow",
+          "location_id": "$0D",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "MagicPowder",
+          "sets_flag": {
+            "symbol": "SideQuestProgress",
+            "address": "$7EF3D7",
+            "bitmask": "$08",
+            "bit_const": "!SideQuest_GotMushroom"
+          },
+          "message_ids": []
+        },
+        {
+          "stage_id": "witch_shop_support",
+          "label": "Witch Potion Shop",
+          "npc_id": "witch_shopkeeper",
+          "location_kind": "room",
+          "location_id": "$0109",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        },
+        {
+          "stage_id": "ranch_ambient_sweep",
+          "label": "Toto Ranch Ambient Villager",
+          "npc_id": "ranch_sweeping_woman",
+          "location_kind": "ow",
+          "location_id": "$00",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        },
+        {
+          "stage_id": "ranch_powder_cucco",
+          "label": "Use Magic Powder on Cucco -> Malon Reveals, Grants Ocarina & Epona's Song",
+          "npc_id": "ranch_girl_malon",
+          "location_kind": "ow",
+          "location_id": "$00",
+          "required_items": [
+            "MagicPowder"
+          ],
+          "required_flags": [],
+          "grants_item": "Flute",
+          "sets_flag": {
+            "symbol": "SideQuestProgress2",
+            "address": "$7EF3D8",
+            "bitmask": "$03",
+            "bit_const": "!SideQuest2_EponaSong"
+          },
+          "message_ids": [
+            "$01BE",
+            "$010E",
+            "$0187"
+          ]
+        },
+        {
+          "stage_id": "summon_epona",
+          "label": "Summon & Ride Epona",
+          "npc_id": "epona_horse",
+          "location_kind": "ow",
+          "location_id": "$00",
+          "required_items": [],
+          "required_flags": [
+            {
+              "symbol": "SideQuestProgress2",
+              "address": "$7EF3D8",
+              "bitmask": "$02"
+            }
+          ],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        },
+        {
+          "stage_id": "running_man_ranch",
+          "label": "Running Man Epona Interaction",
+          "npc_id": "running_man",
+          "location_kind": "ow",
+          "location_id": "$00",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        },
+        {
+          "stage_id": "malon_milk_sales",
+          "label": "Wayward Market Milk Stand",
+          "npc_id": "malon_market",
+          "location_kind": "ow",
+          "location_id": "$23",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": [
+            "$0187"
+          ]
+        }
+      ],
+      "notes": "Magic Powder -> $0B Cucco transform -> $3D sub 1 Malon -> Ocarina ($7EF34C) + Epona's Song ($7EF3D8:$02). Staged ranch-npcs branch adds $30 sub $12 Ranch Dairy Hand (Pack 3 ranch_mc_cast) and Room $0101 placements."
+    },
+    {
+      "quest_id": "minigame_ranch_horseback_archery",
+      "label": "Toto Ranch Mounted Horseback Archery Minigame",
+      "category": "minigame",
+      "status": "shipped",
+      "sram_address": "$7EF3D8",
+      "bitmask": "$80",
+      "sram_symbol": "SideQuestProgress2",
+      "sram_claims": [
+        {
+          "symbol": "SideQuestProgress2",
+          "address": "$7EF3D8",
+          "bitmask": "$80",
+          "bit_const": "!SideQuest2_RanchArchery",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "mount_epona_ranch",
+          "label": "Mount Epona at Toto Ranch",
+          "npc_id": "epona_horse",
+          "location_kind": "ow",
+          "location_id": "$00",
+          "required_items": [
+            "Bow"
+          ],
+          "required_flags": [
+            {
+              "symbol": "SideQuestProgress2",
+              "address": "$7EF3D8",
+              "bitmask": "$02"
+            }
+          ],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        },
+        {
+          "stage_id": "ranch_kid_archery_trial",
+          "label": "Complete Toto Ranch Kid Mounted Target Trial",
+          "npc_id": "toto_ranch_kid",
+          "location_kind": "ow",
+          "location_id": "$00",
+          "required_items": [
+            "Bow"
+          ],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "SideQuestProgress2",
+            "address": "$7EF3D8",
+            "bitmask": "$80",
+            "bit_const": "!SideQuest2_RanchArchery"
+          },
+          "message_ids": [
+            "$0228",
+            "$0229"
+          ]
+        }
+      ],
+      "notes": "Masks/horse_minigame.asm mounted target trial ($7EF3D8 bit 7, messages $0228/$0229)."
+    },
+    {
+      "quest_id": "side_ranch_wolf_dig_cache",
+      "label": "Toto Ranch Wolf-Form Dig Cache",
+      "category": "side",
+      "status": "shipped",
+      "sram_address": "$7EF3A0",
+      "bitmask": "$01",
+      "sram_symbol": "WolfDigFlags",
+      "sram_claims": [
+        {
+          "symbol": "WolfDigFlags",
+          "address": "$7EF3A0",
+          "bitmask": "$01",
+          "bit_const": "!WolfDig_RanchCache",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "ranch_dig_cache",
+          "label": "Dig Toto Ranch Cache in Wolf Form",
+          "npc_id": "running_man",
+          "location_kind": "ow",
+          "location_id": "$00",
+          "required_items": [
+            "WolfMask"
+          ],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "WolfDigFlags",
+            "address": "$7EF3A0",
+            "bitmask": "$01",
+            "bit_const": "!WolfDig_RanchCache"
+          },
+          "message_ids": []
+        },
+        {
+          "stage_id": "ranch_kid_area_ref",
+          "label": "Toto Ranch Perimeter Reference",
+          "npc_id": "toto_ranch_kid",
+          "location_kind": "ow",
+          "location_id": "$00",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        }
+      ],
+      "notes": "One-time Wolf dig cache on OW $00 ($7EF3A0 bit 0)."
+    },
+    {
+      "quest_id": "side_korok_cove_hide_and_seek",
+      "label": "Korok Cove 5-Spirit Hide-and-Seek",
+      "category": "side",
+      "status": "shipped",
+      "sram_address": "$7EF43C",
+      "bitmask": "$3F",
+      "sram_symbol": "KorokCoveQuestFlags",
+      "sram_claims": [
+        {
+          "symbol": "KorokCoveQuestFlags",
+          "address": "$7EF43C",
+          "bitmask": "$3F",
+          "bit_const": "!KorokCove_FoundMask",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "korok_find_makar",
+          "label": "Find Korok Spirits on SW $81 (5 Spots)",
+          "npc_id": "korok_makar",
+          "location_kind": "ow",
+          "location_id": "$81",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "KorokCoveQuestFlags",
+            "address": "$7EF43C",
+            "bitmask": "$1F",
+            "bit_const": "!KorokCove_FoundMask"
+          },
+          "message_ids": [
+            "$001D",
+            "$01F0",
+            "$01F1",
+            "$01F6",
+            "$01F7",
+            "$01F8",
+            "$01F9"
+          ]
+        },
+        {
+          "stage_id": "korok_hollo_variant",
+          "label": "Korok Hollo Variant Check",
+          "npc_id": "korok_hollo",
+          "location_kind": "ow",
+          "location_id": "$81",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": [
+            "$01F2",
+            "$01F3"
+          ]
+        },
+        {
+          "stage_id": "korok_rown_reward",
+          "label": "Korok Rown Variant & Completion Reward",
+          "npc_id": "korok_rown",
+          "location_kind": "ow",
+          "location_id": "$81",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "KorokCoveQuestFlags",
+            "address": "$7EF43C",
+            "bitmask": "$20",
+            "bit_const": "!KorokCove_RewardClaimed"
+          },
+          "message_ids": [
+            "$01F4",
+            "$01F5"
+          ]
+        }
+      ],
+      "notes": "5 Korok $F1 placements on SW $81 ($7EF43C bits 0-4 found mask, bit 5 reward claimed)."
+    },
+    {
+      "quest_id": "side_magic_beans_four_spots",
+      "label": "Magic Beans Vendor & 4 Overworld Soil Spots",
+      "category": "side",
+      "status": "shipped",
+      "sram_address": "$7EF3D8",
+      "bitmask": "$40",
+      "sram_symbol": "SideQuestProgress2",
+      "sram_claims": [
+        {
+          "symbol": "SideQuestProgress2",
+          "address": "$7EF3D8",
+          "bitmask": "$40",
+          "bit_const": "!SideQuest2_BeanstalkGrown",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        },
+        {
+          "symbol": "MagicBeanProgress",
+          "address": "$7EF39B",
+          "bitmask": "$7F",
+          "bit_const": "!Bean_Complete",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        },
+        {
+          "symbol": "MagicBeanSpot1",
+          "address": "$7EF3C0",
+          "bitmask": "$7F",
+          "bit_const": "!Bean_Complete",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        },
+        {
+          "symbol": "MagicBeanSpot2",
+          "address": "$7EF3C1",
+          "bitmask": "$7F",
+          "bit_const": "!Bean_Complete",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        },
+        {
+          "symbol": "MagicBeanSpot3",
+          "address": "$7EF3C2",
+          "bitmask": "$7F",
+          "bit_const": "!Bean_Complete",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "buy_magic_bean",
+          "label": "Buy Magic Bean on OW $17",
+          "npc_id": "bean_vendor",
+          "location_kind": "ow",
+          "location_id": "$17",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": [
+            "$01E8",
+            "$01E9",
+            "$01EA"
+          ]
+        },
+        {
+          "stage_id": "grow_spot0_ranch",
+          "label": "Plant & Grow Spot 0 (OW $00 Toto Ranch)",
+          "npc_id": "magic_bean_soil_spots",
+          "location_kind": "ow",
+          "location_id": "$00",
+          "required_items": [
+            "Flute"
+          ],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "MagicBeanProgress",
+            "address": "$7EF39B",
+            "bitmask": "$40",
+            "bit_const": "!Bean_Complete"
+          },
+          "message_ids": [
+            "$0142",
+            "$0144"
+          ]
+        },
+        {
+          "stage_id": "grow_spot1_tailpond",
+          "label": "Plant & Grow Spot 1 (OW $2D Tail Pond)",
+          "npc_id": "magic_bean_soil_spots",
+          "location_kind": "ow",
+          "location_id": "$2D",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "MagicBeanSpot1",
+            "address": "$7EF3C0",
+            "bitmask": "$40",
+            "bit_const": "!Bean_Complete"
+          },
+          "message_ids": []
+        },
+        {
+          "stage_id": "grow_spot2_mountain",
+          "label": "Plant & Grow Spot 2 (OW $15 Mountainside)",
+          "npc_id": "magic_bean_soil_spots",
+          "location_kind": "ow",
+          "location_id": "$15",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "MagicBeanSpot2",
+            "address": "$7EF3C1",
+            "bitmask": "$40",
+            "bit_const": "!Bean_Complete"
+          },
+          "message_ids": []
+        },
+        {
+          "stage_id": "grow_spot3_beach",
+          "label": "Plant & Grow Spot 3 (OW $33 Loom Beach)",
+          "npc_id": "magic_bean_soil_spots",
+          "location_kind": "ow",
+          "location_id": "$33",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "SideQuestProgress2",
+            "address": "$7EF3D8",
+            "bitmask": "$40",
+            "bit_const": "!SideQuest2_BeanstalkGrown"
+          },
+          "message_ids": []
+        }
+      ],
+      "notes": "Vendor on OW $17 plus 4 soil spots ($00/$2D/$15/$33) synced with magic_bean_spots_table.asm."
+    },
+    {
+      "quest_id": "side_eon_goron_roll_call_and_feast",
+      "label": "Eon Abyss Goron Roll Call & Meat Feast",
+      "category": "side",
+      "status": "shipped",
+      "sram_address": "$7EF3BE",
+      "bitmask": "$FF",
+      "sram_symbol": "EonGoronQuest",
+      "sram_claims": [
+        {
+          "symbol": "EonGoronQuest",
+          "address": "$7EF3BE",
+          "bitmask": "$FF",
+          "bit_const": "",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "eon_goron_chief",
+          "label": "Eon Goron Roll Call Chief & Sentries (OW $55/$57/$5E)",
+          "npc_id": "goron_eon_roll_call",
+          "location_kind": "ow",
+          "location_id": "$5E",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "EonGoronQuest",
+            "address": "$7EF3BE",
+            "bitmask": "$FF"
+          },
+          "message_ids": [
+            "$021C",
+            "$021D",
+            "$021E",
+            "$021F",
+            "$0220",
+            "$0221",
+            "$0222",
+            "$0223"
+          ]
+        },
+        {
+          "stage_id": "eon_goron_feast_cook",
+          "label": "Eon Goron Meat Feast Cook",
+          "npc_id": "goron_eon_roll_call",
+          "location_kind": "ow",
+          "location_id": "$5E",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": [
+            "$0224",
+            "$0225",
+            "$0226"
+          ]
+        }
+      ],
+      "notes": "EonGoronQuest ($7EF3BE) covering messages $021C-$0226."
+    },
+    {
+      "quest_id": "side_desert_garo_duel",
+      "label": "Desert of Secrets Garo Duel & Garo Mask",
+      "category": "side",
+      "status": "shipped",
+      "sram_address": "$7EF440",
+      "bitmask": "$1F",
+      "sram_symbol": "GaroQuestFlags",
+      "sram_claims": [
+        {
+          "symbol": "GaroQuestFlags",
+          "address": "$7EF440",
+          "bitmask": "$1F",
+          "bit_const": "!GaroQuest_Complete",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        },
+        {
+          "symbol": "GaroMaskOwned",
+          "address": "$7EF3AF",
+          "bitmask": "$FF",
+          "bit_const": "",
+          "exclusive": true,
+          "ownership_mode": "receipt"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "garo_challenge_duel",
+          "label": "Challenge & Defeat Desert Garo on OW $36",
+          "npc_id": "desert_garo",
+          "location_kind": "ow",
+          "location_id": "$36",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "GaroMaskOwned",
+          "sets_flag": {
+            "symbol": "GaroQuestFlags",
+            "address": "$7EF440",
+            "bitmask": "$18",
+            "bit_const": "!GaroQuest_Complete"
+          },
+          "message_ids": [
+            "$0165"
+          ]
+        }
+      ],
+      "notes": "Sprites/NPCs/garo.asm on OW $36 ($7EF440 bits 0-4, GaroMaskOwned $7EF3AF)."
+    },
+    {
+      "quest_id": "side_crescent_island_thieves_custody",
+      "label": "Crescent Island Gear Custody & Lyra Ferry Route",
+      "category": "side",
+      "status": "staged",
+      "sram_address": "$7EF441",
+      "bitmask": "$1F",
+      "sram_symbol": "CrescentGearFlags",
+      "sram_claims": [
+        {
+          "symbol": "CrescentGearFlags",
+          "address": "$7EF441",
+          "bitmask": "$1F",
+          "bit_const": "!Crescent_QuestComplete",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "ferry_crossing",
+          "label": "Ferryman Crossing Kalyxo Docks <-> Lyra Quay",
+          "npc_id": "kalyxo_ferryman",
+          "location_kind": "ow",
+          "location_id": "$30",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": [
+            "$0165"
+          ]
+        },
+        {
+          "stage_id": "crescent_thieves_recovery",
+          "label": "Crescent Island Gear Recovery Loop",
+          "npc_id": "lyra_talkers",
+          "location_kind": "ow",
+          "location_id": "$B3",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "CrescentGearFlags",
+            "address": "$7EF441",
+            "bitmask": "$1F",
+            "bit_const": "!Crescent_QuestComplete"
+          },
+          "message_ids": []
+        }
+      ],
+      "notes": "Items/crescent_thieves.asm ($7EF441-$7EF447) + ferryman.asm + staged lyra_talker.asm; sea travel complements KORL_Unlocked ($7EF439, Masks/korl_mount.asm)."
+    },
+    {
+      "quest_id": "side_masks_and_song_of_healing",
+      "label": "Happy Mask Salesman, Song of Healing & Transformation Masks",
+      "category": "upgrade",
+      "status": "shipped",
+      "sram_address": "$7EF3D7",
+      "bitmask": "$01",
+      "sram_symbol": "SideQuestProgress",
+      "sram_claims": [
+        {
+          "symbol": "SideQuestProgress",
+          "address": "$7EF3D7",
+          "bitmask": "$01",
+          "bit_const": "!SideQuest_MetMaskSalesman",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        },
+        {
+          "symbol": "SideQuestProgress2",
+          "address": "$7EF3D8",
+          "bitmask": "$04",
+          "bit_const": "!SideQuest2_SongOfHealing",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        },
+        {
+          "symbol": "StoneMask",
+          "address": "$7EF352",
+          "bitmask": "$FF",
+          "bit_const": "",
+          "exclusive": true,
+          "ownership_mode": "receipt"
+        },
+        {
+          "symbol": "WolfMask",
+          "address": "$7EF358",
+          "bitmask": "$FF",
+          "bit_const": "",
+          "exclusive": true,
+          "ownership_mode": "receipt"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "hms_song_of_healing",
+          "label": "Learn Song of Healing from Happy Mask Salesman",
+          "npc_id": "happy_mask_salesman",
+          "location_kind": "room",
+          "location_id": "$011F",
+          "required_items": [
+            "Flute"
+          ],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "SideQuestProgress2",
+            "address": "$7EF3D8",
+            "bitmask": "$04",
+            "bit_const": "!SideQuest2_SongOfHealing"
+          },
+          "message_ids": [
+            "$0081",
+            "$007F",
+            "$0082",
+            "$00E8",
+            "$0028",
+            "$0063"
+          ]
+        },
+        {
+          "stage_id": "hms_mask_collection",
+          "label": "Collect Stone & Wolf Masks",
+          "npc_id": "happy_mask_salesman",
+          "location_kind": "room",
+          "location_id": "$011F",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "WolfMask",
+          "sets_flag": null,
+          "message_ids": []
+        },
+        {
+          "stage_id": "song_progression_check",
+          "label": "Ocarina Song Progression Cross-Links",
+          "npc_id": "kaepora_gaebora",
+          "location_kind": "ow",
+          "location_id": "$0E",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        },
+        {
+          "stage_id": "windmill_song_crosslink",
+          "label": "Windmill Song Cross-Link",
+          "npc_id": "windmill_guy",
+          "location_kind": "room",
+          "location_id": "$00C9",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        }
+      ],
+      "notes": "Tracks Mask Salesman Song of Healing ($7EF3D8:$04) and optional transformation mask receipts."
+    },
+    {
+      "quest_id": "side_windmill_song_of_storms",
+      "label": "Windmill Guy Song of Storms",
+      "category": "upgrade",
+      "status": "shipped",
+      "sram_address": "$7EF3AB",
+      "bitmask": "$FF",
+      "sram_symbol": "SavedOcarinaSong",
+      "sram_claims": [
+        {
+          "symbol": "SavedOcarinaSong",
+          "address": "$7EF3AB",
+          "bitmask": "$FF",
+          "bit_const": "",
+          "exclusive": true,
+          "ownership_mode": "enum"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "windmill_learn_storms",
+          "label": "Learn Song of Storms in Windmill ($00C9)",
+          "npc_id": "windmill_guy",
+          "location_kind": "room",
+          "location_id": "$00C9",
+          "required_items": [
+            "Flute"
+          ],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "SavedOcarinaSong",
+            "address": "$7EF3AB",
+            "bitmask": "$FF"
+          },
+          "message_ids": [
+            "$01D5",
+            "$01D6",
+            "$01D7",
+            "$01D8"
+          ]
+        }
+      ],
+      "notes": "Sprites/NPCs/windmill_guy.asm ($01D5-$01D8); tracks SavedOcarinaSong ($7EF3AB)."
+    },
+    {
+      "quest_id": "upgrade_greatblade_reforge",
+      "label": "Heavy Greatblade Forge & Reforge",
+      "category": "upgrade",
+      "status": "shipped",
+      "sram_address": "$7EF3BD",
+      "bitmask": "$07",
+      "sram_symbol": "SwordSlotFlags",
+      "sram_claims": [
+        {
+          "symbol": "SwordSlotFlags",
+          "address": "$7EF3BD",
+          "bitmask": "$07",
+          "bit_const": "!SwordSlot_HeavyReforged",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        },
+        {
+          "symbol": "SwordStoryBlade",
+          "address": "$7EF3BC",
+          "bitmask": "$FF",
+          "bit_const": "",
+          "exclusive": true,
+          "ownership_mode": "enum"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "smithy_reforge",
+          "label": "Smithy Reforge in Room $0121",
+          "npc_id": "swordsmith_dwarf",
+          "location_kind": "room",
+          "location_id": "$0121",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "Sword",
+          "sets_flag": {
+            "symbol": "SwordSlotFlags",
+            "address": "$7EF3BD",
+            "bitmask": "$07",
+            "bit_const": "!SwordSlot_HeavyReforged"
+          },
+          "message_ids": []
+        }
+      ],
+      "notes": "Items/heavy_sword.asm ($7EF3BC/$7EF3BD) with Swordsmith in Room $0121."
+    },
+    {
+      "quest_id": "upgrade_goldstar_and_swap_diamond_trial",
+      "label": "Hook-Swap Brothers Trial & Goldstar Upgrade",
+      "category": "upgrade",
+      "status": "shipped",
+      "sram_address": "$7EF3D7",
+      "bitmask": "$40",
+      "sram_symbol": "SideQuestProgress",
+      "sram_claims": [
+        {
+          "symbol": "SideQuestProgress",
+          "address": "$7EF3D7",
+          "bitmask": "$40",
+          "bit_const": "!SideQuest_SwapDiamond",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        },
+        {
+          "symbol": "GoldstarOwned",
+          "address": "$7EF3A9",
+          "bitmask": "$FF",
+          "bit_const": "",
+          "exclusive": true,
+          "ownership_mode": "receipt"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "swap_trial_west",
+          "label": "Begin Swap-Diamond Trial (Room $00F4)",
+          "npc_id": "hook_swap_brother_west",
+          "location_kind": "room",
+          "location_id": "$00F4",
+          "required_items": [
+            "SwitchHookOwned"
+          ],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": [
+            "$0131",
+            "$012F"
+          ]
+        },
+        {
+          "stage_id": "swap_trial_east",
+          "label": "Complete Trial & Claim Goldstar (Room $00F5)",
+          "npc_id": "hook_swap_brother_east",
+          "location_kind": "room",
+          "location_id": "$00F5",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "GoldstarOwned",
+          "sets_flag": {
+            "symbol": "SideQuestProgress",
+            "address": "$7EF3D7",
+            "bitmask": "$40",
+            "bit_const": "!SideQuest_SwapDiamond"
+          },
+          "message_ids": [
+            "$0130"
+          ]
+        }
+      ],
+      "notes": "Sprites/NPCs/hook_swap_brothers.asm ($00F4/$00F5, SideQuest_SwapDiamond $7EF3D7:$40, GoldstarOwned $7EF3A9)."
+    },
+    {
+      "quest_id": "upgrade_maple_portal_rod",
+      "label": "Maple Portal Rod Upgrade & Mermaid Route",
+      "category": "upgrade",
+      "status": "shipped",
+      "sram_address": "$7EF3A6",
+      "bitmask": "$FF",
+      "sram_symbol": "PortalRodOwned",
+      "sram_claims": [
+        {
+          "symbol": "PortalRodOwned",
+          "address": "$7EF3A6",
+          "bitmask": "$FF",
+          "bit_const": "",
+          "exclusive": true,
+          "ownership_mode": "receipt"
+        },
+        {
+          "symbol": "CustomRods",
+          "address": "$7EF351",
+          "bitmask": "$FF",
+          "bit_const": "",
+          "exclusive": true,
+          "ownership_mode": "enum"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "mermaid_coastal_hint",
+          "label": "Mermaid Coastal Encounter (OW $3D)",
+          "npc_id": "mermaid_npc",
+          "location_kind": "ow",
+          "location_id": "$3D",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": [
+            "$012E",
+            "$01A0",
+            "$01A1",
+            "$01A2",
+            "$01A3"
+          ]
+        },
+        {
+          "stage_id": "maple_portal_rod",
+          "label": "Maple Hut Portal Rod Grant (Room $000F)",
+          "npc_id": "maple_witch",
+          "location_kind": "room",
+          "location_id": "$000F",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "PortalRodOwned",
+          "sets_flag": {
+            "symbol": "PortalRodOwned",
+            "address": "$7EF3A6",
+            "bitmask": "$01"
+          },
+          "message_ids": [
+            "$01B3",
+            "$01B4",
+            "$01B5",
+            "$01B6",
+            "$01B7"
+          ]
+        }
+      ],
+      "notes": "Sprites/NPCs/maple.asm ($000F) & mermaid.asm ($3D); PortalRodOwned ($7EF3A6) & CustomRods ($7EF351)."
+    },
+    {
+      "quest_id": "side_library_dungeon_scrolls",
+      "label": "Wayward Library Dungeon Scrolls & Book of Secrets",
+      "category": "side",
+      "status": "shipped",
+      "sram_address": "$7EF398",
+      "bitmask": "$FF",
+      "sram_symbol": "DungeonScrolls",
+      "sram_claims": [
+        {
+          "symbol": "DungeonScrolls",
+          "address": "$7EF398",
+          "bitmask": "$FF",
+          "bit_const": "!Scroll_D1_MushroomGrotto",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        },
+        {
+          "symbol": "ScrollsFound",
+          "address": "$7EF3BF",
+          "bitmask": "$FF",
+          "bit_const": "",
+          "exclusive": true,
+          "ownership_mode": "counter"
+        },
+        {
+          "symbol": "StoryProgress2",
+          "address": "$7EF3C6",
+          "bitmask": "$20",
+          "bit_const": "!Story2_BookOfSecrets",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "library_scroll_archive",
+          "label": "Deliver Dungeon Scrolls to Librarian (Room $0107)",
+          "npc_id": "librarian_scroll_keeper",
+          "location_kind": "room",
+          "location_id": "$0107",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "DungeonScrolls",
+            "address": "$7EF398",
+            "bitmask": "$FF"
+          },
+          "message_ids": [
+            "$01A0",
+            "$01A1",
+            "$01A2",
+            "$01A3"
+          ]
+        },
+        {
+          "stage_id": "library_patrons",
+          "label": "Wayward Interior Readers",
+          "npc_id": "interior_townsperson",
+          "location_kind": "room",
+          "location_id": "$0107",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        }
+      ],
+      "notes": "Tracks DungeonScrolls bitmask ($7EF398), ScrollsFound ($7EF3BF), and Book of Secrets ($7EF3C6:$20)."
+    },
+    {
+      "quest_id": "side_tingle_dungeon_maps",
+      "label": "Tingle Regional & Dungeon Map Purchases",
+      "category": "side",
+      "status": "shipped",
+      "sram_address": "$7EF3D8",
+      "bitmask": "$20",
+      "sram_symbol": "SideQuestProgress2",
+      "sram_claims": [
+        {
+          "symbol": "SideQuestProgress2",
+          "address": "$7EF3D8",
+          "bitmask": "$20",
+          "bit_const": "!SideQuest2_TingleMet",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        },
+        {
+          "symbol": "TingleMaps",
+          "address": "$7EF396",
+          "bitmask": "$FF",
+          "bit_const": "",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "tingle_buy_maps",
+          "label": "Purchase Maps from Tingle on OW $05 / $25",
+          "npc_id": "tingle_map_merchant",
+          "location_kind": "ow",
+          "location_id": "$25",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "SideQuestProgress2",
+            "address": "$7EF3D8",
+            "bitmask": "$20",
+            "bit_const": "!SideQuest2_TingleMet"
+          },
+          "message_ids": [
+            "$018D",
+            "$018E",
+            "$018F",
+            "$0198"
+          ]
+        }
+      ],
+      "notes": "Sprites/NPCs/tingle.asm ($7EF396 map bitfield, $7EF3D8:$20 TingleMet)."
+    },
+    {
+      "quest_id": "side_vasu_magic_rings_and_archery",
+      "label": "Vasu Ring Appraisal & Toadstool Woods Archery Power Ring",
+      "category": "minigame",
+      "status": "shipped",
+      "sram_address": "$7EF3A1",
+      "bitmask": "$FF",
+      "sram_symbol": "RingSaveBlock",
+      "sram_claims": [
+        {
+          "symbol": "RingSaveBlock",
+          "address": "$7EF3A1",
+          "bitmask": "$FF",
+          "bit_const": "",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "toadstool_forager_hint",
+          "label": "Toadstool NE Cottage Forager Elder (Room $00F3)",
+          "npc_id": "toadstool_forager_elder",
+          "location_kind": "room",
+          "location_id": "$00F3",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": [
+            "$022A"
+          ]
+        },
+        {
+          "stage_id": "toadstool_archery_win",
+          "label": "Toadstool SW Cabin Archery 5/5 Power Ring (Room $0111)",
+          "npc_id": "toadstool_archery_host",
+          "location_kind": "room",
+          "location_id": "$0111",
+          "required_items": [
+            "Bow"
+          ],
+          "required_flags": [],
+          "grants_item": "RingSaveBlock",
+          "sets_flag": null,
+          "message_ids": [
+            "$022B",
+            "$022D"
+          ]
+        },
+        {
+          "stage_id": "vasu_appraise_equip",
+          "label": "Vasu Ring Shop Appraisal & Equip (Room $0102)",
+          "npc_id": "vasu_ring_appraiser",
+          "location_kind": "room",
+          "location_id": "$0102",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "RingSaveBlock",
+            "address": "$7EF3A1",
+            "bitmask": "$FF"
+          },
+          "message_ids": [
+            "$00A9",
+            "$00AA",
+            "$00AB",
+            "$00AC",
+            "$00AD",
+            "$0121",
+            "$0189"
+          ]
+        },
+        {
+          "stage_id": "error_room_102",
+          "label": "Room $0102 Error NPC",
+          "npc_id": "error_easter_egg",
+          "location_kind": "room",
+          "location_id": "$0102",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": [
+            "$0121"
+          ]
+        }
+      ],
+      "notes": "Items/magic_rings.asm + vasu.asm + toadstool_inhabitants.asm ($7EF3A1 RingSaveBlock)."
+    },
+    {
+      "quest_id": "minigame_lyra_chest_hut_gamble",
+      "label": "Lyra Sea Chest Hut Minigame & Kalyxo Shops",
+      "category": "minigame",
+      "status": "shipped",
+      "sram_address": "$7EF3FD",
+      "bitmask": "$FF",
+      "sram_symbol": "GamesThievesTown",
+      "sram_claims": [
+        {
+          "symbol": "GamesThievesTown",
+          "address": "$7EF3FD",
+          "bitmask": "$FF",
+          "bit_const": "",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "chest_hut_play",
+          "label": "Play 30-Rupee 2-Chest Game (Rooms $0100/$0118)",
+          "npc_id": "chest_hut_host",
+          "location_kind": "room",
+          "location_id": "$0100",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "GamesThievesTown",
+            "address": "$7EF3FD",
+            "bitmask": "$FF"
+          },
+          "message_ids": [
+            "$022C"
+          ]
+        },
+        {
+          "stage_id": "kalyxo_shops_supply",
+          "label": "Kalyxo & Abyss Shopkeepers",
+          "npc_id": "kalyxo_shopkeepers",
+          "location_kind": "room",
+          "location_id": "$010F",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        },
+        {
+          "stage_id": "bomb_shop_supply",
+          "label": "Bomb Shop Supply",
+          "npc_id": "bomb_shop_keeper",
+          "location_kind": "room",
+          "location_id": "$011C",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        }
+      ],
+      "notes": "Sprites/NPCs/chest_hut_game.asm ($022C) plus shopkeeper network."
+    },
+    {
+      "quest_id": "upgrade_bug_net_kid_pegasus_shoes",
+      "label": "Bug Net Kid Pegasus Shoes Grant",
+      "category": "upgrade",
+      "status": "shipped",
+      "sram_address": "$7EF355",
+      "bitmask": "$FF",
+      "sram_symbol": "Boots",
+      "sram_claims": [
+        {
+          "symbol": "Boots",
+          "address": "$7EF355",
+          "bitmask": "$FF",
+          "bit_const": "",
+          "exclusive": true,
+          "ownership_mode": "receipt"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "bug_net_kid_boots",
+          "label": "Claim Pegasus Shoes from Bug Net Kid (Room $0102)",
+          "npc_id": "bug_net_kid",
+          "location_kind": "room",
+          "location_id": "$0102",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "Boots",
+          "sets_flag": {
+            "symbol": "Boots",
+            "address": "$7EF355",
+            "bitmask": "$01"
+          },
+          "message_ids": [
+            "$0104"
+          ]
+        }
+      ],
+      "notes": "Sprites/NPCs/bug_net_kid.asm ($0102 -> Boots $7EF355)."
+    },
+    {
+      "quest_id": "upgrade_bottles_hearts_and_fairies",
+      "label": "Bottles, Heart Pieces, Great Fairies & Half-Magic Upgrades",
+      "category": "upgrade",
+      "status": "shipped",
+      "sram_address": "$7EF35C",
+      "bitmask": "$FF",
+      "sram_symbol": "Bottle1",
+      "sram_claims": [
+        {
+          "symbol": "Bottle1",
+          "address": "$7EF35C",
+          "bitmask": "$FF",
+          "bit_const": "",
+          "exclusive": true,
+          "ownership_mode": "enum"
+        },
+        {
+          "symbol": "HeartPieces",
+          "address": "$7EF36B",
+          "bitmask": "$FF",
+          "bit_const": "",
+          "exclusive": true,
+          "ownership_mode": "counter"
+        },
+        {
+          "symbol": "MagicUsage",
+          "address": "$7EF37B",
+          "bitmask": "$FF",
+          "bit_const": "",
+          "exclusive": true,
+          "ownership_mode": "enum"
+        },
+        {
+          "symbol": "WishRupees",
+          "address": "$7EF36A",
+          "bitmask": "$FF",
+          "bit_const": "",
+          "exclusive": true,
+          "ownership_mode": "counter"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "wayward_bottle_buy",
+          "label": "Buy Bottle from Wayward Bottle Vendor (OW $23)",
+          "npc_id": "bottle_vendor",
+          "location_kind": "ow",
+          "location_id": "$23",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "Bottle1",
+          "sets_flag": null,
+          "message_ids": [
+            "$0187",
+            "$0188",
+            "$0189",
+            "$018B",
+            "$0033"
+          ]
+        },
+        {
+          "stage_id": "wayward_tavern_rumor",
+          "label": "Wayward Tavern Patron (Room $0103)",
+          "npc_id": "wayward_tavern_patron",
+          "location_kind": "room",
+          "location_id": "$0103",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        },
+        {
+          "stage_id": "business_scrub_trades",
+          "label": "Kalyxo Business Scrub Upgrades",
+          "npc_id": "business_scrub_vendor",
+          "location_kind": "ow",
+          "location_id": "$10",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": []
+        },
+        {
+          "stage_id": "great_fairy_upgrades",
+          "label": "Green Great Fairy Fountain Upgrades (Rooms $0008/$002C/$0115)",
+          "npc_id": "great_fairy_fountain",
+          "location_kind": "room",
+          "location_id": "$0115",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "WishRupees",
+            "address": "$7EF36A",
+            "bitmask": "$FF"
+          },
+          "message_ids": []
+        },
+        {
+          "stage_id": "half_magic_upgrade",
+          "label": "Half-Magic Cave Elder (Room $00E3)",
+          "npc_id": "magic_cave_elder",
+          "location_kind": "room",
+          "location_id": "$00E3",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "MagicUsage",
+            "address": "$7EF37B",
+            "bitmask": "$01"
+          },
+          "message_ids": []
+        }
+      ],
+      "notes": "Consumable/capacity upgrades: Bottles ($7EF35C), Heart Pieces ($7EF36B), Great Fairies ($7EF36A), Half-Magic ($7EF37B)."
+    },
+    {
+      "quest_id": "side_fortune_teller_guidance",
+      "label": "Fortune Teller Hint Service",
+      "category": "side",
+      "status": "shipped",
+      "sram_address": "$7EF3D8",
+      "bitmask": "$08",
+      "sram_symbol": "SideQuestProgress2",
+      "sram_claims": [
+        {
+          "symbol": "SideQuestProgress2",
+          "address": "$7EF3D8",
+          "bitmask": "$08",
+          "bit_const": "!SideQuest2_FortuneTeller",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        },
+        {
+          "symbol": "StoryProgress2",
+          "address": "$7EF3C6",
+          "bitmask": "$40",
+          "bit_const": "!Story2_FortuneTellerFlip",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "fortune_consult",
+          "label": "Consult Fortune Teller (Room $0122)",
+          "npc_id": "fortune_teller",
+          "location_kind": "room",
+          "location_id": "$0122",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "SideQuestProgress2",
+            "address": "$7EF3D8",
+            "bitmask": "$08",
+            "bit_const": "!SideQuest2_FortuneTeller"
+          },
+          "message_ids": []
+        }
+      ],
+      "notes": "Sprites/NPCs/fortune_teller.asm ($0122, $7EF3D8:$08, $7EF3C6:$40)."
+    }
+  ]
+}

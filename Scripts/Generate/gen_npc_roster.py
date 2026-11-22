@@ -27,7 +27,25 @@ WAYWARD_ASM_PATH = ROOT / "Sprites/NPCs/wayward_villager.asm"
 BEGIN_SCHED_MARKER = "; === BEGIN GENERATED WAYWARD SCHEDULE (Data/npcs/npc_roster.json) ==="
 END_SCHED_MARKER = "; === END GENERATED WAYWARD SCHEDULE (Data/npcs/npc_roster.json) ==="
 
-VALID_ROLES = frozenset({"villager", "merchant", "quest", "trade", "ambient"})
+WAYWARD_SPRITE_ID = 0x30
+
+VALID_ROLES = frozenset({
+    "villager",
+    "merchant",
+    "quest",
+    "trade",
+    "ambient",
+    "sage",
+    "guide",
+    "companion",
+    "minigame",
+    "upgrade",
+    "animal",
+    "antagonist",
+    "object",
+})
+
+VALID_STATUSES = frozenset({"shipped", "staged", "paused", "catalog", "planned"})
 
 
 def parse_hex_or_int(val: Any) -> int:
@@ -41,6 +59,13 @@ def parse_hex_or_int(val: Any) -> int:
             return int(s[2:], 16)
         return int(s, 10)
     raise ValueError(f"Expected int or hex string, got {val!r}")
+
+
+def is_wayward_entry(npc: dict[str, Any]) -> bool:
+    try:
+        return parse_hex_or_int(npc.get("sprite_id", -1)) == WAYWARD_SPRITE_ID
+    except Exception:
+        return False
 
 
 def _hours_set(start: int, end: int) -> set[int]:
@@ -103,8 +128,9 @@ def validate_roster(
         return errors
 
     seen_ids: set[str] = set()
-    seen_subtypes: set[int] = set()
-    # Map (area, hour, cured) -> set of (pack_id, npc_id)
+    seen_wayward_subtypes: set[int] = set()
+    seen_other_keys: set[tuple[int, int, str, str]] = set()
+    # Map (area, hour, cured) -> list of (pack_id, npc_id) for Wayward $30 Slot-1 NMI packs
     occupancy: dict[tuple[int, int, bool], list[tuple[int, str]]] = {}
 
     req_fields = (
@@ -130,26 +156,58 @@ def validate_roster(
                 errors.append(f"Duplicate npc_id {nid!r}")
             seen_ids.add(nid)
 
+            try:
+                sid = parse_hex_or_int(npc["sprite_id"])
+                if not (0 <= sid <= 255):
+                    raise ValueError(f"out of 0..255 range: {sid}")
+            except Exception as exc:
+                errors.append(f"{nid}: invalid sprite_id {npc['sprite_id']!r}: {exc}")
+                sid = -1
+
+            is_wayward = sid == WAYWARD_SPRITE_ID
+
             sub = npc["subtype"]
             if not isinstance(sub, int) or isinstance(sub, bool) or not (-1 <= sub <= 255):
                 errors.append(f"{nid}: invalid subtype {sub!r}")
             elif sub >= 0:
-                if sub in seen_subtypes:
-                    errors.append(f"{nid}: duplicate subtype {sub}")
-                seen_subtypes.add(sub)
                 if not npc["subtype_hex"] or parse_hex_or_int(npc["subtype_hex"]) != sub:
                     errors.append(f"{nid}: subtype_hex {npc['subtype_hex']!r} != {sub}")
-                if not npc["subtype_const"]:
-                    errors.append(f"{nid}: active/assigned subtype missing subtype_const")
+                if is_wayward:
+                    if sub in seen_wayward_subtypes:
+                        errors.append(f"{nid}: duplicate Wayward subtype {sub}")
+                    seen_wayward_subtypes.add(sub)
+                    if not npc["subtype_const"]:
+                        errors.append(f"{nid}: active/assigned Wayward subtype missing subtype_const")
+                elif sid >= 0:
+                    w_scope = str(npc.get("world_scope", ""))
+                    r_scope = str(npc.get("room_scope", ""))
+                    key = (sid, sub, w_scope, r_scope)
+                    if key in seen_other_keys:
+                        errors.append(
+                            f"{nid}: duplicate (sprite_id=${sid:02X}, subtype=${sub:02X}, "
+                            f"world_scope={w_scope!r}, room_scope={r_scope!r})"
+                        )
+                    seen_other_keys.add(key)
 
             if not isinstance(npc["active"], bool):
                 errors.append(f"{nid}: active must be bool")
-            if npc["pack_id"] == -1 and npc["active"]:
-                errors.append(f"{nid}: unallocated pack_id=-1 cannot be active")
+            if not isinstance(npc["pack_id"], int) or isinstance(npc["pack_id"], bool) or npc["pack_id"] < -1:
+                errors.append(f"{nid}: invalid pack_id {npc['pack_id']!r}")
+            elif is_wayward and npc["pack_id"] == -1 and npc["active"]:
+                errors.append(f"{nid}: unallocated pack_id=-1 cannot be active for Wayward $30")
 
             role = npc["npc_role"]
-            if role not in VALID_ROLES:
+            if (
+                not isinstance(role, str)
+                or role not in VALID_ROLES
+                or len(role) > 32
+                or any(ch in role for ch in ("\r", "\n", "\x00"))
+            ):
                 errors.append(f"{nid}: invalid npc_role {role!r}")
+
+            if "status" in npc:
+                if npc["status"] not in VALID_STATUSES:
+                    errors.append(f"{nid}: invalid status {npc['status']!r}")
 
             ts = npc["trade_step"]
             if not isinstance(ts, int) or isinstance(ts, bool) or (ts != -1 and ts not in valid_steps):
@@ -158,22 +216,42 @@ def validate_roster(
             if not isinstance(tgs, int) or isinstance(tgs, bool) or (tgs != -1 and tgs not in valid_steps):
                 errors.append(f"{nid}: invalid trade_give_step {tgs!r}")
             if role == "trade":
-                if ts <= 0:
-                    errors.append(f"{nid}: trade NPC requires positive trade_step")
-                if len(npc["message_ids"]) != 4:
-                    errors.append(f"{nid}: trade NPC requires 4 message_ids [pre, offer, thanks, post]")
+                if ts <= 0 and tgs <= 0:
+                    errors.append(f"{nid}: trade NPC requires positive trade_step or trade_give_step")
+                if is_wayward and len(npc["message_ids"]) != 4:
+                    errors.append(f"{nid}: Wayward trade NPC requires 4 message_ids [pre, offer, thanks, post]")
+
+            mids = npc["message_ids"]
+            if not isinstance(mids, list):
+                errors.append(f"{nid}: message_ids must be an array")
+            else:
+                for m_idx, mid_val in enumerate(mids):
+                    try:
+                        parsed_mid = parse_hex_or_int(mid_val)
+                        if not (0 <= parsed_mid <= 0xFFFF):
+                            raise ValueError(f"out of 0..65535 range: {parsed_mid}")
+                    except Exception as exc:
+                        errors.append(f"{nid}.message_ids[{m_idx}] invalid ({mid_val!r}): {exc}")
 
             size_px = npc["size_px"]
-            if not (isinstance(size_px, list) and len(size_px) == 2 and all(isinstance(v, int) and v > 0 for v in size_px)):
+            if not (isinstance(size_px, list) and len(size_px) == 2 and all(isinstance(v, int) and not isinstance(v, bool) and v > 0 for v in size_px)):
                 errors.append(f"{nid}: size_px must be [w, h] positive ints")
 
+            oam = npc["oam_slots"]
+            if not isinstance(oam, int) or isinstance(oam, bool) or oam < 0:
+                errors.append(f"{nid}: oam_slots must be non-negative int")
+
             aid = npc["asset_id"]
-            if manifest_by_id:
+            if not isinstance(aid, str):
+                errors.append(f"{nid}: asset_id must be string")
+                aid = ""
+
+            if manifest_by_id and (is_wayward or aid):
                 m_entry = manifest_by_id.get(aid)
                 if m_entry is None:
                     errors.append(f"{nid}: asset_id {aid!r} missing from yaze_editable_manifest.json")
                 else:
-                    if m_entry.get("editable_png") != npc["editable_png"]:
+                    if (is_wayward or npc["editable_png"]) and m_entry.get("editable_png") != npc["editable_png"]:
                         errors.append(
                             f"{nid}: editable_png {npc['editable_png']!r} != manifest {m_entry.get('editable_png')!r}"
                         )
@@ -181,7 +259,7 @@ def validate_roster(
                         errors.append(
                             f"{nid}: compiled_4bpp {npc['compiled_4bpp']!r} != manifest {m_entry.get('compiled_4bpp')!r}"
                         )
-                    if npc["pack_id"] == -1 and "active" in m_entry:
+                    if is_wayward and npc["pack_id"] == -1 and "active" in m_entry:
                         if bool(m_entry["active"]) != bool(npc["active"]):
                             errors.append(
                                 f"{nid}: catalog donor active={npc['active']} disagrees with manifest active={m_entry['active']}"
@@ -189,11 +267,12 @@ def validate_roster(
                     elif aid == "wayward_mc_cast" and not bool(m_entry.get("active", False)):
                         errors.append(f"{nid}: wayward_mc_cast must be active=true in manifest")
 
-            png_path = root / npc["editable_png"]
-            if not png_path.is_file():
-                errors.append(f"{nid}: missing editable_png file {npc['editable_png']}")
+            if is_wayward or npc["editable_png"]:
+                png_path = root / npc["editable_png"]
+                if not npc["editable_png"] or not png_path.is_file():
+                    errors.append(f"{nid}: missing editable_png file {npc['editable_png']!r}")
             if npc["compiled_4bpp"] and not (root / npc["compiled_4bpp"]).is_file():
-                errors.append(f"{nid}: missing compiled_4bpp file {npc['compiled_4bpp']}")
+                errors.append(f"{nid}: missing compiled_4bpp file {npc['compiled_4bpp']!r}")
 
             sched = npc["schedule"]
             if not isinstance(sched, list):
@@ -216,9 +295,9 @@ def validate_roster(
                     errors.append(f"{nid}.schedule[{row_i}] invalid: {exc}")
                     continue
 
-                if npc["active"]:
+                if is_wayward and npc["active"]:
                     if npc["pack_id"] < 0 or sub < 0:
-                        errors.append(f"{nid}: active scheduled NPC requires subtype >= 0 and pack_id >= 0")
+                        errors.append(f"{nid}: active scheduled Wayward NPC requires subtype >= 0 and pack_id >= 0")
                         continue
                     for hr in hrs:
                         for c_state in cured_opts:
@@ -236,8 +315,8 @@ def validate_roster(
 
 
 def generate_asm_tables(roster: dict[str, Any]) -> str:
-    """Emit `Core/Generated/npc_roster_tables.asm` bytes cleanly."""
-    assigned = [n for n in roster["npcs"] if int(n["subtype"]) >= 0]
+    """Emit `Core/Generated/npc_roster_tables.asm` bytes cleanly (Wayward $30 entries)."""
+    assigned = [n for n in roster["npcs"] if is_wayward_entry(n) and int(n["subtype"]) >= 0]
     max_sub = max(int(n["subtype"]) for n in assigned) + 1
     by_sub = {int(n["subtype"]): n for n in assigned}
 
@@ -331,9 +410,11 @@ def generate_asm_tables(roster: dict[str, Any]) -> str:
 
 
 def generate_schedule_block(roster: dict[str, Any]) -> str:
-    """Emit deterministic schedule records cleanly preserving test anchors."""
+    """Emit deterministic schedule records cleanly preserving test anchors (Wayward $30 entries)."""
     lines: list[str] = [BEGIN_SCHED_MARKER]
     for n in roster["npcs"]:
+        if not is_wayward_entry(n):
+            continue
         sched = n.get("schedule", [])
         if not sched:
             continue
@@ -405,7 +486,12 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         active_cnt = sum(1 for n in roster["npcs"] if n["active"])
         inactive_cnt = sum(1 for n in roster["npcs"] if not n["active"])
-        print(f"[ok] npc_roster.json validated ({len(roster['npcs'])} entries: {active_cnt} active, {inactive_cnt} inactive; 0 multi-pack overlaps)")
+        ww_cnt = sum(1 for n in roster["npcs"] if is_wayward_entry(n))
+        unique_sids = len({parse_hex_or_int(n["sprite_id"]) for n in roster["npcs"]})
+        print(
+            f"[ok] npc_roster.json validated ({len(roster['npcs'])} entries across {unique_sids} sprite IDs: "
+            f"{active_cnt} active, {inactive_cnt} inactive; {ww_cnt} Wayward $30; 0 multi-pack overlaps)"
+        )
         return 0
 
     do_asm = args.emit_asm or args.emit_all or not (args.emit_schedule or args.check)

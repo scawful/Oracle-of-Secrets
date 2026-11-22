@@ -98,7 +98,10 @@
       "compiled_4bpp": "Data/graphics/npcs/wayward_wave1.4bpp",
       "bank": "$34",
       "donor_source": "Oracle Wave 1 custom (Data/graphics/npcs/wayward_wave1.4bpp)",
-      "size_px": [48, 32],
+      "size_px": [
+        48,
+        32
+      ],
       "oam_slots": 10,
       "npc_role": "ambient",
       "trade_step": -1,
@@ -151,7 +154,36 @@
           "y": "$0568"
         }
       ],
-      "notes": "Untouched original Wave 1 Horse & Milk Cart; emits 4x 8x8 $6C/$6D shadows (10 OAM slots)."
+      "notes": "Untouched original Wave 1 Horse & Milk Cart; emits 4x 8x8 $6C/$6D shadows (10 OAM slots).",
+      "status": "shipped",
+      "region": "toto_ranch",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [
+        "main_d5_glacia_estate_and_ranch_curse"
+      ],
+      "sram_flags": [
+        "SideQuestProgress2:$01"
+      ],
+      "spriteset_req": "NMI Slot 1 Pack 0 (Bank $34, wayward_wave1)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$00",
+          "mode": "dynamic"
+        },
+        {
+          "kind": "ow",
+          "id": "$11",
+          "mode": "dynamic"
+        },
+        {
+          "kind": "ow",
+          "id": "$23",
+          "mode": "dynamic"
+        }
+      ]
     },
     {
       "npc_id": "malon_market",
@@ -167,12 +199,17 @@
       "compiled_4bpp": "Data/graphics/npcs/wayward_wave1.4bpp",
       "bank": "$34",
       "donor_source": "Oracle Wave 1 custom (Data/graphics/npcs/wayward_wave1.4bpp)",
-      "size_px": [16, 24],
+      "size_px": [
+        16,
+        24
+      ],
       "oam_slots": 5,
       "npc_role": "merchant",
       "trade_step": -1,
       "trade_give_step": -1,
-      "message_ids": ["$0187"],
+      "message_ids": [
+        "$0187"
+      ],
       "schedule": [
         {
           "area": "$23",
@@ -193,7 +230,40 @@
           "y": "$0580"
         }
       ],
-      "notes": "Untouched original Wave 1 Malon Market Vendor; shares Pack 0 with MilkCart."
+      "notes": "Untouched original Wave 1 Malon Market Vendor; shares Pack 0 with MilkCart.",
+      "status": "shipped",
+      "region": "wayward_village",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [
+        "main_d5_glacia_estate_and_ranch_curse",
+        "side_ranch_powdered_malon_epona_milk",
+        "side_wayward_postman_parcel"
+      ],
+      "sram_flags": [
+        "SideQuestProgress2:$01",
+        "WaywardQuestFlags:$04"
+      ],
+      "spriteset_req": "NMI Slot 1 Pack 0 (Bank $34, wayward_wave1)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$23",
+          "mode": "dynamic"
+        },
+        {
+          "kind": "ow",
+          "id": "$11",
+          "mode": "dynamic"
+        },
+        {
+          "kind": "room",
+          "id": "$0101",
+          "mode": "staged",
+          "expected_subtype": 1
+        }
+      ]
     },
     {
       "npc_id": "pack_peddler",
@@ -209,12 +279,21 @@
       "compiled_4bpp": "Data/graphics/npcs/wayward_wave2.4bpp",
       "bank": "$34",
       "donor_source": "Oracle Wave 2 custom (Data/graphics/npcs/wayward_wave2.4bpp)",
-      "size_px": [32, 32],
+      "size_px": [
+        32,
+        32
+      ],
       "oam_slots": 8,
       "npc_role": "merchant",
       "trade_step": -1,
       "trade_give_step": -1,
-      "message_ids": ["$01B0", "$0187", "$0188", "$0189", "$018B"],
+      "message_ids": [
+        "$01B0",
+        "$0187",
+        "$0188",
+        "$0189",
+        "$018B"
+      ],
       "schedule": [
         {
           "area": "$23",
@@ -244,7 +323,37 @@
           "y": "$0360"
         }
       ],
-      "notes": "Paused (active=false); .ped_fast right-edge OAM clamp (CMP #$00E0) and 8x8 shadows applied."
+      "notes": "Paused (active=false); .ped_fast right-edge OAM clamp (CMP #$00E0) and 8x8 shadows applied.",
+      "status": "paused",
+      "region": "wayward_village",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [
+        "side_wayward_pack_peddler",
+        "trading_yoshi_doll_chain"
+      ],
+      "sram_flags": [
+        "WaywardQuestFlags:$20"
+      ],
+      "spriteset_req": "NMI Slot 1 Pack 1 (Bank $34, wayward_wave2)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$23",
+          "mode": "staged"
+        },
+        {
+          "kind": "ow",
+          "id": "$12",
+          "mode": "staged"
+        },
+        {
+          "kind": "ow",
+          "id": "$0A",
+          "mode": "staged"
+        }
+      ]
     },
     {
       "npc_id": "postman",
@@ -260,12 +369,20 @@
       "compiled_4bpp": "Data/graphics/npcs/wayward_wave2.4bpp",
       "bank": "$34",
       "donor_source": "Oracle Wave 2 custom (Data/graphics/npcs/wayward_wave2.4bpp)",
-      "size_px": [16, 24],
+      "size_px": [
+        16,
+        24
+      ],
       "oam_slots": 5,
       "npc_role": "quest",
       "trade_step": -1,
       "trade_give_step": -1,
-      "message_ids": ["$00AD", "$001B", "$0188", "$0019"],
+      "message_ids": [
+        "$00AD",
+        "$001B",
+        "$0188",
+        "$0019"
+      ],
       "schedule": [
         {
           "area": "$23",
@@ -295,7 +412,36 @@
           "y": "$0710"
         }
       ],
-      "notes": "Disabled legacy Wave 2 NPC (active=false); Ranch<->Village parcel quest retained for optional reactivation."
+      "notes": "Disabled legacy Wave 2 NPC (active=false); Ranch<->Village parcel quest retained for optional reactivation.",
+      "status": "paused",
+      "region": "wayward_village",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [
+        "side_wayward_postman_parcel"
+      ],
+      "sram_flags": [
+        "WaywardQuestFlags:$0E"
+      ],
+      "spriteset_req": "NMI Slot 1 Pack 1 (Bank $34, wayward_wave2)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$23",
+          "mode": "staged"
+        },
+        {
+          "kind": "ow",
+          "id": "$11",
+          "mode": "staged"
+        },
+        {
+          "kind": "ow",
+          "id": "$1A",
+          "mode": "staged"
+        }
+      ]
     },
     {
       "npc_id": "carpenter",
@@ -311,12 +457,19 @@
       "compiled_4bpp": "Data/graphics/npcs/wayward_wave2.4bpp",
       "bank": "$34",
       "donor_source": "Oracle Wave 2 custom (Data/graphics/npcs/wayward_wave2.4bpp)",
-      "size_px": [16, 24],
+      "size_px": [
+        16,
+        24
+      ],
       "oam_slots": 5,
       "npc_role": "quest",
       "trade_step": -1,
       "trade_give_step": -1,
-      "message_ids": ["$00AD", "$0188", "$0019"],
+      "message_ids": [
+        "$00AD",
+        "$0188",
+        "$0019"
+      ],
       "schedule": [
         {
           "area": "$12",
@@ -346,7 +499,36 @@
           "y": "$0AC0"
         }
       ],
-      "notes": "Disabled legacy Wave 2 NPC (active=false)."
+      "notes": "Disabled legacy Wave 2 NPC (active=false).",
+      "status": "paused",
+      "region": "wayward_village",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [
+        "side_wayward_carpenter_bridge"
+      ],
+      "sram_flags": [
+        "WaywardQuestFlags:$10"
+      ],
+      "spriteset_req": "NMI Slot 1 Pack 1 (Bank $34, wayward_wave2)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$12",
+          "mode": "staged"
+        },
+        {
+          "kind": "ow",
+          "id": "$2A",
+          "mode": "staged"
+        },
+        {
+          "kind": "ow",
+          "id": "$23",
+          "mode": "staged"
+        }
+      ]
     },
     {
       "npc_id": "anju",
@@ -362,12 +544,19 @@
       "compiled_4bpp": "Data/graphics/npcs/wayward_mc_cast.4bpp",
       "bank": "$6B",
       "donor_source": "Oracle Wave 2 untouched ($4C/$4E/$68/$69 mirrored into Pack 2)",
-      "size_px": [16, 24],
+      "size_px": [
+        16,
+        24
+      ],
       "oam_slots": 5,
       "npc_role": "quest",
       "trade_step": -1,
       "trade_give_step": -1,
-      "message_ids": ["$00AD", "$0188", "$0019"],
+      "message_ids": [
+        "$00AD",
+        "$0188",
+        "$0019"
+      ],
       "schedule": [
         {
           "area": "$23",
@@ -379,7 +568,26 @@
           "y": "$09C0"
         }
       ],
-      "notes": "Untouched Anju CHR blocks carried coherently in Pack 2 (Bank $6B) so she coexists with Talon & MC Elder on OW $23."
+      "notes": "Untouched Anju CHR blocks carried coherently in Pack 2 (Bank $6B) so she coexists with Talon & MC Elder on OW $23.",
+      "status": "shipped",
+      "region": "wayward_village",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [
+        "side_wayward_anju_cuccos"
+      ],
+      "sram_flags": [
+        "WaywardQuestFlags:$01"
+      ],
+      "spriteset_req": "NMI Slot 1 Pack 2 (Bank $6B, wayward_mc_cast)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$23",
+          "mode": "dynamic"
+        }
+      ]
     },
     {
       "npc_id": "sweet_granny",
@@ -395,12 +603,18 @@
       "compiled_4bpp": "Data/graphics/npcs/wayward_mc_cast.4bpp",
       "bank": "$6B",
       "donor_source": "Oracle Wave 2 untouched ($6A/$78/$79 mirrored into Pack 2)",
-      "size_px": [16, 24],
+      "size_px": [
+        16,
+        24
+      ],
       "oam_slots": 5,
       "npc_role": "villager",
       "trade_step": -1,
       "trade_give_step": -1,
-      "message_ids": ["$0188", "$0019"],
+      "message_ids": [
+        "$0188",
+        "$0019"
+      ],
       "schedule": [
         {
           "area": "$23",
@@ -421,7 +635,24 @@
           "y": "$0B00"
         }
       ],
-      "notes": "Untouched Sweet Granny CHR blocks carried coherently in Pack 2 (Bank $6B) alongside Anju, Talon & MC Elder."
+      "notes": "Untouched Sweet Granny CHR blocks carried coherently in Pack 2 (Bank $6B) alongside Anju, Talon & MC Elder.",
+      "status": "shipped",
+      "region": "wayward_village",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [
+        "side_wayward_anju_cuccos"
+      ],
+      "sram_flags": [],
+      "spriteset_req": "NMI Slot 1 Pack 2 (Bank $6B, wayward_mc_cast)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$23",
+          "mode": "dynamic"
+        }
+      ]
     },
     {
       "npc_id": "wise_elder",
@@ -437,14 +668,28 @@
       "compiled_4bpp": "Data/graphics/npcs/wayward_wave2.4bpp",
       "bank": "$34",
       "donor_source": "Oracle Wave 2 custom (Data/graphics/npcs/wayward_wave2.4bpp)",
-      "size_px": [16, 24],
+      "size_px": [
+        16,
+        24
+      ],
       "oam_slots": 5,
       "npc_role": "villager",
       "trade_step": -1,
       "trade_give_step": -1,
-      "message_ids": ["$0019"],
+      "message_ids": [
+        "$0019"
+      ],
       "schedule": [],
-      "notes": "Disabled Wave 2 placeholder elder; superseded by literal 1:1 MC Elder ($11)."
+      "notes": "Disabled Wave 2 placeholder elder; superseded by literal 1:1 MC Elder ($11).",
+      "status": "paused",
+      "region": "wayward_village",
+      "world_scope": "Any",
+      "room_scope": "$0119",
+      "quest_ids": [],
+      "sram_flags": [],
+      "spriteset_req": "NMI Slot 1 Pack 1 (Bank $34, wayward_wave2)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": []
     },
     {
       "npc_id": "talon",
@@ -460,12 +705,20 @@
       "compiled_4bpp": "Data/graphics/npcs/wayward_mc_cast.4bpp",
       "bank": "$6B",
       "donor_source": "minish_npcs_01.png r0..r3 c0..c2 (Literal 1:1 MC Talon; sheet mc_talon)",
-      "size_px": [24, 32],
+      "size_px": [
+        24,
+        32
+      ],
       "oam_slots": 8,
       "npc_role": "trade",
       "trade_step": 1,
       "trade_give_step": 2,
-      "message_ids": ["$0019", "$00AD", "$0188", "$0019"],
+      "message_ids": [
+        "$0019",
+        "$00AD",
+        "$0188",
+        "$0019"
+      ],
       "schedule": [
         {
           "area": "$23",
@@ -486,7 +739,37 @@
           "y": "$01E8"
         }
       ],
-      "notes": "Literal 1:1 Minish Cap Talon active in Pack 2 (Bank $6B); accepts Trade Step $01 (Yoshi Doll -> Velvet Cloak)."
+      "notes": "Literal 1:1 Minish Cap Talon active in Pack 2 (Bank $6B); accepts Trade Step $01 (Yoshi Doll -> Velvet Cloak).",
+      "status": "shipped",
+      "region": "wayward_village",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [
+        "trading_yoshi_doll_chain"
+      ],
+      "sram_flags": [
+        "TradingQuestStep:$FF"
+      ],
+      "spriteset_req": "NMI Slot 1 Pack 2 (Bank $6B, wayward_mc_cast)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$23",
+          "mode": "dynamic"
+        },
+        {
+          "kind": "ow",
+          "id": "$00",
+          "mode": "dynamic"
+        },
+        {
+          "kind": "room",
+          "id": "$0101",
+          "mode": "staged",
+          "expected_subtype": 16
+        }
+      ]
     },
     {
       "npc_id": "mc_elder",
@@ -502,12 +785,20 @@
       "compiled_4bpp": "Data/graphics/npcs/wayward_mc_cast.4bpp",
       "bank": "$6B",
       "donor_source": "minish_npcs_03.png r0..r3 c6..c8 (Literal 1:1 MC Elder; sheet mc_elder)",
-      "size_px": [16, 24],
+      "size_px": [
+        16,
+        24
+      ],
       "oam_slots": 5,
       "npc_role": "trade",
       "trade_step": 2,
       "trade_give_step": 3,
-      "message_ids": ["$0019", "$00AD", "$0188", "$0019"],
+      "message_ids": [
+        "$0019",
+        "$00AD",
+        "$0188",
+        "$0019"
+      ],
       "schedule": [
         {
           "area": "$23",
@@ -519,7 +810,26 @@
           "y": "$0930"
         }
       ],
-      "notes": "Literal 1:1 Minish Cap Elder active in Pack 2 (Bank $6B); accepts Trade Step $02 (Velvet Cloak -> Pocket Watch)."
+      "notes": "Literal 1:1 Minish Cap Elder active in Pack 2 (Bank $6B); accepts Trade Step $02 (Velvet Cloak -> Pocket Watch).",
+      "status": "shipped",
+      "region": "wayward_village",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [
+        "trading_yoshi_doll_chain"
+      ],
+      "sram_flags": [
+        "TradingQuestStep:$FF"
+      ],
+      "spriteset_req": "NMI Slot 1 Pack 2 (Bank $6B, wayward_mc_cast)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$23",
+          "mode": "dynamic"
+        }
+      ]
     },
     {
       "npc_id": "mc_woman",
@@ -535,14 +845,28 @@
       "compiled_4bpp": "Data/graphics/npcs/mc_woman.4bpp",
       "bank": "",
       "donor_source": "minish_npcs_01.png r0..r3 c3..c5 (15x25 Front, 15x24 Step, 16x24 Side, 15x25 Back)",
-      "size_px": [15, 25],
+      "size_px": [
+        15,
+        25
+      ],
       "oam_slots": 5,
       "npc_role": "villager",
       "trade_step": -1,
       "trade_give_step": -1,
-      "message_ids": ["$0019"],
+      "message_ids": [
+        "$0019"
+      ],
       "schedule": [],
-      "notes": "Inactive literal 1:1 MC Woman catalog donor registered for Yaze editing and activation."
+      "notes": "Inactive literal 1:1 MC Woman catalog donor registered for Yaze editing and activation.",
+      "status": "catalog",
+      "region": "wayward_village",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [],
+      "sram_flags": [],
+      "spriteset_req": "Catalog donor (unallocated Slot 1 pack)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": []
     },
     {
       "npc_id": "mc_donor_01_blonde_woman",
@@ -558,14 +882,28 @@
       "compiled_4bpp": "Data/graphics/npcs/mc_donor_01_blonde_woman.4bpp",
       "bank": "",
       "donor_source": "minish_npcs_01.png r6c0 (15x24 Front, Step, Side, Back)",
-      "size_px": [15, 24],
+      "size_px": [
+        15,
+        24
+      ],
       "oam_slots": 5,
       "npc_role": "villager",
       "trade_step": -1,
       "trade_give_step": -1,
-      "message_ids": ["$0019"],
+      "message_ids": [
+        "$0019"
+      ],
       "schedule": [],
-      "notes": "Inactive literal 1:1 MC catalog donor #1 registered for Yaze."
+      "notes": "Inactive literal 1:1 MC catalog donor #1 registered for Yaze.",
+      "status": "catalog",
+      "region": "wayward_village",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [],
+      "sram_flags": [],
+      "spriteset_req": "Catalog donor (unallocated Slot 1 pack)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": []
     },
     {
       "npc_id": "mc_donor_02_blonde_bun",
@@ -581,14 +919,28 @@
       "compiled_4bpp": "Data/graphics/npcs/mc_donor_02_blonde_bun.4bpp",
       "bank": "",
       "donor_source": "minish_npcs_02.png r6c0 (16x26 Front, Step, Side, Back)",
-      "size_px": [16, 26],
+      "size_px": [
+        16,
+        26
+      ],
       "oam_slots": 5,
       "npc_role": "villager",
       "trade_step": -1,
       "trade_give_step": -1,
-      "message_ids": ["$0019"],
+      "message_ids": [
+        "$0019"
+      ],
       "schedule": [],
-      "notes": "Inactive literal 1:1 MC catalog donor #2 registered for Yaze."
+      "notes": "Inactive literal 1:1 MC catalog donor #2 registered for Yaze.",
+      "status": "catalog",
+      "region": "wayward_village",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [],
+      "sram_flags": [],
+      "spriteset_req": "Catalog donor (unallocated Slot 1 pack)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": []
     },
     {
       "npc_id": "mc_donor_03_red_bonnet",
@@ -604,14 +956,28 @@
       "compiled_4bpp": "Data/graphics/npcs/mc_donor_03_red_bonnet.4bpp",
       "bank": "",
       "donor_source": "minish_npcs_02.png r2c6 (17x26 Front, Step, Side, Back)",
-      "size_px": [17, 26],
+      "size_px": [
+        17,
+        26
+      ],
       "oam_slots": 8,
       "npc_role": "villager",
       "trade_step": -1,
       "trade_give_step": -1,
-      "message_ids": ["$0019"],
+      "message_ids": [
+        "$0019"
+      ],
       "schedule": [],
-      "notes": "Inactive literal 1:1 MC catalog donor #3 registered for Yaze."
+      "notes": "Inactive literal 1:1 MC catalog donor #3 registered for Yaze.",
+      "status": "catalog",
+      "region": "wayward_village",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [],
+      "sram_flags": [],
+      "spriteset_req": "Catalog donor (unallocated Slot 1 pack)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": []
     },
     {
       "npc_id": "mc_donor_04_blue_bonnet",
@@ -627,14 +993,28 @@
       "compiled_4bpp": "Data/graphics/npcs/mc_donor_04_blue_bonnet.4bpp",
       "bank": "",
       "donor_source": "minish_npcs_02.png r2c9 (17x26 Front, Step, Side, Back)",
-      "size_px": [17, 26],
+      "size_px": [
+        17,
+        26
+      ],
       "oam_slots": 8,
       "npc_role": "villager",
       "trade_step": -1,
       "trade_give_step": -1,
-      "message_ids": ["$0019"],
+      "message_ids": [
+        "$0019"
+      ],
       "schedule": [],
-      "notes": "Inactive literal 1:1 MC catalog donor #4 registered for Yaze."
+      "notes": "Inactive literal 1:1 MC catalog donor #4 registered for Yaze.",
+      "status": "catalog",
+      "region": "wayward_village",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [],
+      "sram_flags": [],
+      "spriteset_req": "Catalog donor (unallocated Slot 1 pack)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": []
     },
     {
       "npc_id": "mc_donor_05_milk_blonde",
@@ -650,14 +1030,28 @@
       "compiled_4bpp": "Data/graphics/npcs/mc_donor_05_milk_blonde.4bpp",
       "bank": "",
       "donor_source": "mc_npc2.png Band 32 (25x28 Front/Cheers poses)",
-      "size_px": [25, 28],
+      "size_px": [
+        25,
+        28
+      ],
       "oam_slots": 8,
       "npc_role": "villager",
       "trade_step": -1,
       "trade_give_step": -1,
-      "message_ids": ["$0019"],
+      "message_ids": [
+        "$0019"
+      ],
       "schedule": [],
-      "notes": "Inactive literal 1:1 MC catalog donor #5 registered for Yaze."
+      "notes": "Inactive literal 1:1 MC catalog donor #5 registered for Yaze.",
+      "status": "catalog",
+      "region": "wayward_village",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [],
+      "sram_flags": [],
+      "spriteset_req": "Catalog donor (unallocated Slot 1 pack)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": []
     },
     {
       "npc_id": "mc_donor_06_milk_brunette",
@@ -673,14 +1067,28 @@
       "compiled_4bpp": "Data/graphics/npcs/mc_donor_06_milk_brunette.4bpp",
       "bank": "",
       "donor_source": "mc_npc2.png Band 33 (26x31 Front/Cheers poses)",
-      "size_px": [26, 31],
+      "size_px": [
+        26,
+        31
+      ],
       "oam_slots": 8,
       "npc_role": "villager",
       "trade_step": -1,
       "trade_give_step": -1,
-      "message_ids": ["$0019"],
+      "message_ids": [
+        "$0019"
+      ],
       "schedule": [],
-      "notes": "Inactive literal 1:1 MC catalog donor #6 registered for Yaze."
+      "notes": "Inactive literal 1:1 MC catalog donor #6 registered for Yaze.",
+      "status": "catalog",
+      "region": "wayward_village",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [],
+      "sram_flags": [],
+      "spriteset_req": "Catalog donor (unallocated Slot 1 pack)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": []
     },
     {
       "npc_id": "mc_donor_07_bonnet_cook",
@@ -696,14 +1104,28 @@
       "compiled_4bpp": "Data/graphics/npcs/mc_donor_07_bonnet_cook.4bpp",
       "bank": "",
       "donor_source": "mc_npc2.png Band 13 (18x26 Front/Bow/Smile poses)",
-      "size_px": [18, 26],
+      "size_px": [
+        18,
+        26
+      ],
       "oam_slots": 8,
       "npc_role": "villager",
       "trade_step": -1,
       "trade_give_step": -1,
-      "message_ids": ["$0019"],
+      "message_ids": [
+        "$0019"
+      ],
       "schedule": [],
-      "notes": "Inactive literal 1:1 MC catalog donor #7 registered for Yaze."
+      "notes": "Inactive literal 1:1 MC catalog donor #7 registered for Yaze.",
+      "status": "catalog",
+      "region": "wayward_village",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [],
+      "sram_flags": [],
+      "spriteset_req": "Catalog donor (unallocated Slot 1 pack)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": []
     },
     {
       "npc_id": "mc_donor_08_waitress",
@@ -719,14 +1141,28 @@
       "compiled_4bpp": "Data/graphics/npcs/mc_donor_08_waitress.4bpp",
       "bank": "",
       "donor_source": "mc_npc2.png Band 25 (20x28 Front/Back poses)",
-      "size_px": [20, 28],
+      "size_px": [
+        20,
+        28
+      ],
       "oam_slots": 8,
       "npc_role": "villager",
       "trade_step": -1,
       "trade_give_step": -1,
-      "message_ids": ["$0019"],
+      "message_ids": [
+        "$0019"
+      ],
       "schedule": [],
-      "notes": "Inactive literal 1:1 MC catalog donor #8 registered for Yaze."
+      "notes": "Inactive literal 1:1 MC catalog donor #8 registered for Yaze.",
+      "status": "catalog",
+      "region": "wayward_village",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [],
+      "sram_flags": [],
+      "spriteset_req": "Catalog donor (unallocated Slot 1 pack)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": []
     },
     {
       "npc_id": "mc_donor_09_blue_skirt_girl",
@@ -742,14 +1178,28 @@
       "compiled_4bpp": "Data/graphics/npcs/mc_donor_09_blue_skirt_girl.4bpp",
       "bank": "",
       "donor_source": "mc_npc2.png Band 18 (15x28 Side R/L poses)",
-      "size_px": [15, 28],
+      "size_px": [
+        15,
+        28
+      ],
       "oam_slots": 5,
       "npc_role": "villager",
       "trade_step": -1,
       "trade_give_step": -1,
-      "message_ids": ["$0019"],
+      "message_ids": [
+        "$0019"
+      ],
       "schedule": [],
-      "notes": "Inactive literal 1:1 MC catalog donor #9 registered for Yaze."
+      "notes": "Inactive literal 1:1 MC catalog donor #9 registered for Yaze.",
+      "status": "catalog",
+      "region": "wayward_village",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [],
+      "sram_flags": [],
+      "spriteset_req": "Catalog donor (unallocated Slot 1 pack)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": []
     },
     {
       "npc_id": "mc_donor_10_orange_pigtails",
@@ -765,14 +1215,28 @@
       "compiled_4bpp": "Data/graphics/npcs/mc_donor_10_orange_pigtails.4bpp",
       "bank": "",
       "donor_source": "mc_npc2.png Band 19 (23x30 Side/Front poses)",
-      "size_px": [23, 30],
+      "size_px": [
+        23,
+        30
+      ],
       "oam_slots": 8,
       "npc_role": "villager",
       "trade_step": -1,
       "trade_give_step": -1,
-      "message_ids": ["$0019"],
+      "message_ids": [
+        "$0019"
+      ],
       "schedule": [],
-      "notes": "Inactive literal 1:1 MC catalog donor #10 registered for Yaze."
+      "notes": "Inactive literal 1:1 MC catalog donor #10 registered for Yaze.",
+      "status": "catalog",
+      "region": "wayward_village",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [],
+      "sram_flags": [],
+      "spriteset_req": "Catalog donor (unallocated Slot 1 pack)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": []
     },
     {
       "npc_id": "mc_donor_11_town_boy",
@@ -788,14 +1252,28 @@
       "compiled_4bpp": "Data/graphics/npcs/mc_donor_11_town_boy.4bpp",
       "bank": "",
       "donor_source": "minish_npcs_01.png r2c9 (18x19 Front, Step, Side, Back)",
-      "size_px": [18, 19],
+      "size_px": [
+        18,
+        19
+      ],
       "oam_slots": 8,
       "npc_role": "villager",
       "trade_step": -1,
       "trade_give_step": -1,
-      "message_ids": ["$0019"],
+      "message_ids": [
+        "$0019"
+      ],
       "schedule": [],
-      "notes": "Inactive literal 1:1 MC catalog donor #11 registered for Yaze."
+      "notes": "Inactive literal 1:1 MC catalog donor #11 registered for Yaze.",
+      "status": "catalog",
+      "region": "wayward_village",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [],
+      "sram_flags": [],
+      "spriteset_req": "Catalog donor (unallocated Slot 1 pack)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": []
     },
     {
       "npc_id": "mc_donor_12_yellow_kid",
@@ -811,14 +1289,28 @@
       "compiled_4bpp": "Data/graphics/npcs/mc_donor_12_yellow_kid.4bpp",
       "bank": "",
       "donor_source": "minish_npcs_01.png r6c6 (20x18 Front, Step, Side, Back)",
-      "size_px": [20, 18],
+      "size_px": [
+        20,
+        18
+      ],
       "oam_slots": 8,
       "npc_role": "villager",
       "trade_step": -1,
       "trade_give_step": -1,
-      "message_ids": ["$0019"],
+      "message_ids": [
+        "$0019"
+      ],
       "schedule": [],
-      "notes": "Inactive literal 1:1 MC catalog donor #12 registered for Yaze."
+      "notes": "Inactive literal 1:1 MC catalog donor #12 registered for Yaze.",
+      "status": "catalog",
+      "region": "wayward_village",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [],
+      "sram_flags": [],
+      "spriteset_req": "Catalog donor (unallocated Slot 1 pack)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": []
     },
     {
       "npc_id": "mc_donor_13_red_bandana",
@@ -834,14 +1326,28 @@
       "compiled_4bpp": "Data/graphics/npcs/mc_donor_13_red_bandana.4bpp",
       "bank": "",
       "donor_source": "minish_npcs_01.png r6c9 (18x28 Front, Step, Side, Back)",
-      "size_px": [18, 28],
+      "size_px": [
+        18,
+        28
+      ],
       "oam_slots": 8,
       "npc_role": "villager",
       "trade_step": -1,
       "trade_give_step": -1,
-      "message_ids": ["$0019"],
+      "message_ids": [
+        "$0019"
+      ],
       "schedule": [],
-      "notes": "Inactive literal 1:1 MC catalog donor #13 registered for Yaze."
+      "notes": "Inactive literal 1:1 MC catalog donor #13 registered for Yaze.",
+      "status": "catalog",
+      "region": "wayward_village",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [],
+      "sram_flags": [],
+      "spriteset_req": "Catalog donor (unallocated Slot 1 pack)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": []
     },
     {
       "npc_id": "mc_donor_14_yellow_cap",
@@ -857,14 +1363,28 @@
       "compiled_4bpp": "Data/graphics/npcs/mc_donor_14_yellow_cap.4bpp",
       "bank": "",
       "donor_source": "minish_npcs_01.png r6c3 (16x30 Front, Step, Side, Back)",
-      "size_px": [16, 30],
+      "size_px": [
+        16,
+        30
+      ],
       "oam_slots": 5,
       "npc_role": "villager",
       "trade_step": -1,
       "trade_give_step": -1,
-      "message_ids": ["$0019"],
+      "message_ids": [
+        "$0019"
+      ],
       "schedule": [],
-      "notes": "Inactive literal 1:1 MC catalog donor #14 registered for Yaze."
+      "notes": "Inactive literal 1:1 MC catalog donor #14 registered for Yaze.",
+      "status": "catalog",
+      "region": "wayward_village",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [],
+      "sram_flags": [],
+      "spriteset_req": "Catalog donor (unallocated Slot 1 pack)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": []
     },
     {
       "npc_id": "mc_donor_15_glasses_scholar",
@@ -880,14 +1400,28 @@
       "compiled_4bpp": "Data/graphics/npcs/mc_donor_15_glasses_scholar.4bpp",
       "bank": "",
       "donor_source": "mc_npc2.png Band 12 (16x27 Front, Side L, Side R, Back)",
-      "size_px": [16, 27],
+      "size_px": [
+        16,
+        27
+      ],
       "oam_slots": 5,
       "npc_role": "villager",
       "trade_step": -1,
       "trade_give_step": -1,
-      "message_ids": ["$0019"],
+      "message_ids": [
+        "$0019"
+      ],
       "schedule": [],
-      "notes": "Inactive literal 1:1 MC catalog donor #15 registered for Yaze."
+      "notes": "Inactive literal 1:1 MC catalog donor #15 registered for Yaze.",
+      "status": "catalog",
+      "region": "wayward_village",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [],
+      "sram_flags": [],
+      "spriteset_req": "Catalog donor (unallocated Slot 1 pack)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": []
     },
     {
       "npc_id": "mc_donor_16_cap_merchant",
@@ -903,14 +1437,28 @@
       "compiled_4bpp": "Data/graphics/npcs/mc_donor_16_cap_merchant.4bpp",
       "bank": "",
       "donor_source": "MinishNPCs.png r2c3 (16x28 Front, Step, Side, Back)",
-      "size_px": [16, 28],
+      "size_px": [
+        16,
+        28
+      ],
       "oam_slots": 5,
       "npc_role": "merchant",
       "trade_step": -1,
       "trade_give_step": -1,
-      "message_ids": ["$0019"],
+      "message_ids": [
+        "$0019"
+      ],
       "schedule": [],
-      "notes": "Inactive literal 1:1 MC catalog donor #16 registered for Yaze."
+      "notes": "Inactive literal 1:1 MC catalog donor #16 registered for Yaze.",
+      "status": "catalog",
+      "region": "wayward_village",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [],
+      "sram_flags": [],
+      "spriteset_req": "Catalog donor (unallocated Slot 1 pack)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": []
     },
     {
       "npc_id": "mc_donor_17_mc_postman",
@@ -926,14 +1474,28 @@
       "compiled_4bpp": "Data/graphics/npcs/mc_donor_17_mc_postman.4bpp",
       "bank": "",
       "donor_source": "minish_npcs_02.png r6c6 (16x27 Front, Step, Side, Back)",
-      "size_px": [16, 27],
+      "size_px": [
+        16,
+        27
+      ],
       "oam_slots": 5,
       "npc_role": "quest",
       "trade_step": -1,
       "trade_give_step": -1,
-      "message_ids": ["$0019"],
+      "message_ids": [
+        "$0019"
+      ],
       "schedule": [],
-      "notes": "Inactive literal 1:1 MC catalog donor #17 registered for Yaze."
+      "notes": "Inactive literal 1:1 MC catalog donor #17 registered for Yaze.",
+      "status": "catalog",
+      "region": "wayward_village",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [],
+      "sram_flags": [],
+      "spriteset_req": "Catalog donor (unallocated Slot 1 pack)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": []
     },
     {
       "npc_id": "mc_donor_18_staff_elder",
@@ -949,14 +1511,5038 @@
       "compiled_4bpp": "Data/graphics/npcs/mc_donor_18_staff_elder.4bpp",
       "bank": "",
       "donor_source": "mc_npc2.png Band 44 (24x30 Staff Elder poses)",
-      "size_px": [24, 30],
+      "size_px": [
+        24,
+        30
+      ],
       "oam_slots": 8,
       "npc_role": "villager",
       "trade_step": -1,
       "trade_give_step": -1,
-      "message_ids": ["$0019"],
+      "message_ids": [
+        "$0019"
+      ],
       "schedule": [],
-      "notes": "Inactive literal 1:1 MC catalog donor #18 registered for Yaze."
+      "notes": "Inactive literal 1:1 MC catalog donor #18 registered for Yaze.",
+      "status": "catalog",
+      "region": "wayward_village",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [],
+      "sram_flags": [],
+      "spriteset_req": "Catalog donor (unallocated Slot 1 pack)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": []
+    },
+    {
+      "npc_id": "bean_vendor",
+      "label": "Magic Bean Vendor",
+      "sprite_id": "$07",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "!Sub_BeanVendor_Default",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 7,
+      "npc_role": "merchant",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$01E8",
+        "$01E9",
+        "$01EA",
+        "$0142",
+        "$0144"
+      ],
+      "schedule": [],
+      "notes": "Sells Magic Beans on OW $17; shares $07 handler with soil spots and subtype elder.",
+      "status": "shipped",
+      "region": "kalyxo_field",
+      "world_scope": "LW",
+      "room_scope": "vendor_17",
+      "quest_ids": [
+        "side_magic_beans_four_spots"
+      ],
+      "sram_flags": [
+        "MagicBeanProgress:$7F"
+      ],
+      "spriteset_req": "OW SS BeanVendor ($07)",
+      "source_asm": "Sprites/NPCs/bean_vendor.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$17",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "npc_id": "magic_bean_soil_spots",
+      "label": "Magic Bean Soil Spots (4x)",
+      "sprite_id": "$07",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "!Sub_BeanVendor_Default",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        16
+      ],
+      "oam_slots": 7,
+      "npc_role": "object",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$0142",
+        "$0144"
+      ],
+      "schedule": [],
+      "notes": "Four overworld soil spots from Data/overworld/magic_bean_spots_table.asm ($00/$2D/$15/$33).",
+      "status": "shipped",
+      "region": "kalyxo_wide",
+      "world_scope": "LW",
+      "room_scope": "soil_spots",
+      "quest_ids": [
+        "side_magic_beans_four_spots"
+      ],
+      "sram_flags": [
+        "MagicBeanProgress:$7F",
+        "MagicBeanSpot1:$7F",
+        "MagicBeanSpot2:$7F",
+        "MagicBeanSpot3:$7F",
+        "SideQuestProgress2:$40"
+      ],
+      "spriteset_req": "Dynamic VRAM upload ($7ECC80)",
+      "source_asm": "Sprites/NPCs/bean_vendor.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$00",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        },
+        {
+          "kind": "ow",
+          "id": "$2D",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        },
+        {
+          "kind": "ow",
+          "id": "$15",
+          "mode": "staged"
+        },
+        {
+          "kind": "ow",
+          "id": "$33",
+          "mode": "staged"
+        }
+      ]
+    },
+    {
+      "npc_id": "village_elder",
+      "label": "Wayward Village Elder",
+      "sprite_id": "$07",
+      "subtype": 1,
+      "subtype_hex": "$01",
+      "subtype_const": "!Sub_BeanVendor_VillageElder",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 6,
+      "npc_role": "sage",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$0143",
+        "$01CB",
+        "$0019"
+      ],
+      "schedule": [],
+      "notes": "Interior elder in Room $0119 ($07 subtype 1); gives post-D1 ranch hint ($01CB).",
+      "status": "shipped",
+      "region": "wayward_village",
+      "world_scope": "UW",
+      "room_scope": "$0119",
+      "quest_ids": [
+        "main_d1_slingshot_to_d3_bow_silver_arrows"
+      ],
+      "sram_flags": [
+        "StoryProgress:$10"
+      ],
+      "spriteset_req": "UW Blind Hut ($0119)",
+      "source_asm": "Sprites/NPCs/village_elder.asm",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$0119",
+          "mode": "rom",
+          "expected_subtype": 1
+        }
+      ]
+    },
+    {
+      "npc_id": "house_villager",
+      "label": "House Villager (Part 00)",
+      "sprite_id": "$07",
+      "subtype": 2,
+      "subtype_hex": "$02",
+      "subtype_const": "!Sub_BeanVendor_HouseVillager",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 5,
+      "npc_role": "villager",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$0202",
+        "$0203"
+      ],
+      "schedule": [],
+      "notes": "Part 00 arrival house villager lines $0202 (first wake) and $0203 (post-death/revisit).",
+      "status": "shipped",
+      "region": "wayward_village",
+      "world_scope": "UW",
+      "room_scope": "$0104",
+      "quest_ids": [
+        "main_part00_arrival_and_impa"
+      ],
+      "sram_flags": [
+        "Part00Flags:$0F"
+      ],
+      "spriteset_req": "UW Link's House ($0104)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$0104",
+          "mode": "dynamic"
+        }
+      ]
+    },
+    {
+      "npc_id": "eon_owl",
+      "label": "Eon Owl",
+      "sprite_id": "$0A",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "!Sub_EonOwl_Default",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        24,
+        24
+      ],
+      "oam_slots": 6,
+      "npc_role": "guide",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$01FA"
+      ],
+      "schedule": [],
+      "notes": "Eon Abyss owl guide on OW $40/$50 and Room $007E; sets EonOwlFlags ($7EF3A7).",
+      "status": "shipped",
+      "region": "eon_abyss",
+      "world_scope": "DW",
+      "room_scope": "",
+      "quest_ids": [
+        "main_eon_abyss_and_hall_of_secrets"
+      ],
+      "sram_flags": [
+        "EonOwlFlags:$03"
+      ],
+      "spriteset_req": "DW Eon Owl ($0A)",
+      "source_asm": "Sprites/NPCs/eon_owl.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$40",
+          "mode": "rom",
+          "expected_phases": [
+            1
+          ]
+        },
+        {
+          "kind": "ow",
+          "id": "$50",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        },
+        {
+          "kind": "room",
+          "id": "$007E",
+          "mode": "rom",
+          "expected_subtype": 7
+        }
+      ]
+    },
+    {
+      "npc_id": "kaepora_gaebora",
+      "label": "Kaepora Gaebora (Hall of Secrets)",
+      "sprite_id": "$0A",
+      "subtype": 1,
+      "subtype_hex": "$01",
+      "subtype_const": "!Sub_EonOwl_KaeporaGaebora",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        24,
+        24
+      ],
+      "oam_slots": 6,
+      "npc_role": "guide",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$0146"
+      ],
+      "schedule": [],
+      "notes": "Owl guide on OW $0E; teaches Song of Soaring.",
+      "status": "shipped",
+      "region": "hall_of_secrets",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [
+        "main_eon_abyss_and_hall_of_secrets",
+        "side_masks_and_song_of_healing"
+      ],
+      "sram_flags": [
+        "Flute:$FF"
+      ],
+      "spriteset_req": "LW OW $0E Owl ($0A)",
+      "source_asm": "Sprites/NPCs/eon_owl.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$0E",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "npc_id": "garrison_wind_owl",
+      "label": "Royal Garrison Wind Owl",
+      "sprite_id": "$0A",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "!Sub_EonOwl_Default",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        24,
+        24
+      ],
+      "oam_slots": 6,
+      "npc_role": "guide",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$00E6",
+        "$0146"
+      ],
+      "schedule": [],
+      "notes": "Staged on Special OW $8B; unlocks SkySoaringLearned ($7EF3B2 = $A5) for Sky Islands access.",
+      "status": "staged",
+      "region": "sky_islands",
+      "world_scope": "SpecialOW",
+      "room_scope": "garrison_8b",
+      "quest_ids": [
+        "main_sky_islands_courage_master_sword_d8"
+      ],
+      "sram_flags": [
+        "SkySoaringLearned:$FF"
+      ],
+      "spriteset_req": "SpecialOW $8B Garrison",
+      "source_asm": "Sprites/NPCs/eon_owl.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$8B",
+          "mode": "staged"
+        }
+      ]
+    },
+    {
+      "npc_id": "piratian_crew",
+      "label": "Piratian Crew",
+      "sprite_id": "$0E",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 4,
+      "npc_role": "villager",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Piratian crew NPC/enemy actors across Eon Abyss / Dragon Ship routes.",
+      "status": "shipped",
+      "region": "eon_abyss",
+      "world_scope": "DW",
+      "room_scope": "",
+      "quest_ids": [
+        "main_d7_dragon_ship_and_farore_rescue"
+      ],
+      "sram_flags": [
+        "Crystals:$08"
+      ],
+      "spriteset_req": "DW Piratian ($0E)",
+      "source_asm": "Sprites/NPCs/piratian.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$43",
+          "mode": "rom",
+          "expected_phases": [
+            2
+          ]
+        },
+        {
+          "kind": "ow",
+          "id": "$45",
+          "mode": "rom",
+          "expected_phases": [
+            2
+          ]
+        },
+        {
+          "kind": "ow",
+          "id": "$46",
+          "mode": "rom",
+          "expected_phases": [
+            1
+          ]
+        },
+        {
+          "kind": "ow",
+          "id": "$47",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        },
+        {
+          "kind": "ow",
+          "id": "$56",
+          "mode": "rom",
+          "expected_phases": [
+            2
+          ]
+        },
+        {
+          "kind": "ow",
+          "id": "$58",
+          "mode": "rom",
+          "expected_phases": [
+            1
+          ]
+        },
+        {
+          "kind": "ow",
+          "id": "$5D",
+          "mode": "rom",
+          "expected_phases": [
+            1
+          ]
+        },
+        {
+          "kind": "room",
+          "id": "$00D6",
+          "mode": "rom",
+          "expected_subtype": 7
+        }
+      ]
+    },
+    {
+      "npc_id": "business_scrub_vendor",
+      "label": "Kalyxo Business Scrub",
+      "sprite_id": "$14",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "!Sub_BusinessScrub_Default",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        16
+      ],
+      "oam_slots": 4,
+      "npc_role": "merchant",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Deflect-to-buy merchant scrub placed across Kalyxo and Eon Abyss maps and caves.",
+      "status": "shipped",
+      "region": "kalyxo_wide",
+      "world_scope": "Any",
+      "room_scope": "",
+      "quest_ids": [
+        "upgrade_bottles_hearts_and_fairies"
+      ],
+      "sram_flags": [],
+      "spriteset_req": "LW Slot 2 $B8",
+      "source_asm": "Sprites/NPCs/deku_scrub.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$10",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        },
+        {
+          "kind": "ow",
+          "id": "$1D",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        },
+        {
+          "kind": "ow",
+          "id": "$25",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        },
+        {
+          "kind": "ow",
+          "id": "$2D",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        },
+        {
+          "kind": "ow",
+          "id": "$58",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        },
+        {
+          "kind": "ow",
+          "id": "$5B",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        },
+        {
+          "kind": "ow",
+          "id": "$62",
+          "mode": "rom",
+          "expected_phases": [
+            1
+          ]
+        },
+        {
+          "kind": "room",
+          "id": "$0019",
+          "mode": "rom",
+          "expected_subtype": 0
+        },
+        {
+          "kind": "room",
+          "id": "$00B6",
+          "mode": "rom",
+          "expected_subtype": 7
+        }
+      ]
+    },
+    {
+      "npc_id": "shrine_caretaker",
+      "label": "Shrine Caretaker / Cave Elder",
+      "sprite_id": "$16",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 4,
+      "npc_role": "sage",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "ASM hooks $16 in Room $00F7 for Moon Pearl receipt $1F; base ROM currently has $16 in Room $010A and $D6 in $00F7.",
+      "status": "shipped",
+      "region": "shrines_and_dungeons",
+      "world_scope": "UW",
+      "room_scope": "$010A,$00F7",
+      "quest_ids": [
+        "main_eon_abyss_and_hall_of_secrets"
+      ],
+      "sram_flags": [
+        "MoonPearl:$FF"
+      ],
+      "spriteset_req": "Vanilla UW Elder ($16)",
+      "source_asm": "Sprites/NPCs/shrine_caretaker.asm",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$010A",
+          "mode": "rom",
+          "expected_subtype": 0
+        },
+        {
+          "kind": "room",
+          "id": "$00F7",
+          "mode": "staged"
+        }
+      ]
+    },
+    {
+      "npc_id": "swordsmith_dwarf",
+      "label": "Swordsmith Dwarf",
+      "sprite_id": "$1A",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 4,
+      "npc_role": "upgrade",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Smithy interior ($0121) and DW partner ($76); handles blade temper and Heavy Greatblade reforge.",
+      "status": "shipped",
+      "region": "wayward_village",
+      "world_scope": "Any",
+      "room_scope": "$0121",
+      "quest_ids": [
+        "upgrade_greatblade_reforge"
+      ],
+      "sram_flags": [
+        "SwordSlotFlags:$07",
+        "SwordStoryBlade:$FF"
+      ],
+      "spriteset_req": "Vanilla Smith ($1A)",
+      "source_asm": "Items/heavy_sword.asm",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$0121",
+          "mode": "rom",
+          "expected_subtype": 0
+        },
+        {
+          "kind": "ow",
+          "id": "$76",
+          "mode": "rom",
+          "expected_phases": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "npc_id": "bug_net_kid",
+      "label": "Bug Net Kid (Pegasus Shoes)",
+      "sprite_id": "$1F",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 4,
+      "npc_role": "upgrade",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$0104"
+      ],
+      "schedule": [],
+      "notes": "Located in Room $0102 alongside Ring Shop; grants Pegasus Shoes ($7EF355).",
+      "status": "shipped",
+      "region": "wayward_village",
+      "world_scope": "UW",
+      "room_scope": "$0102",
+      "quest_ids": [
+        "upgrade_bug_net_kid_pegasus_shoes"
+      ],
+      "sram_flags": [
+        "Boots:$FF"
+      ],
+      "spriteset_req": "Vanilla Sick Boy House ($0102)",
+      "source_asm": "Sprites/NPCs/bug_net_kid.asm",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$0102",
+          "mode": "rom",
+          "expected_subtype": 0
+        }
+      ]
+    },
+    {
+      "npc_id": "tingle_map_merchant",
+      "label": "Tingle (Map Merchant)",
+      "sprite_id": "$22",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 5,
+      "npc_role": "merchant",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$018D",
+        "$018E",
+        "$018F",
+        "$0198"
+      ],
+      "schedule": [],
+      "notes": "Sells regional dungeon maps ($7EF396); OW $05 currently lacks phase-2 night parity in base ROM.",
+      "status": "shipped",
+      "region": "kalyxo_field",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [
+        "side_tingle_dungeon_maps"
+      ],
+      "sram_flags": [
+        "TingleMaps:$FF",
+        "SideQuestProgress2:$20"
+      ],
+      "spriteset_req": "LW Tingle ($22)",
+      "source_asm": "Sprites/NPCs/tingle.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$05",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        },
+        {
+          "kind": "ow",
+          "id": "$25",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "npc_id": "village_dog_stray",
+      "label": "Wayward Stray Dog",
+      "sprite_id": "$25",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "!Sub_VillageDog_Stray",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        16
+      ],
+      "oam_slots": 4,
+      "npc_role": "animal",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Wayward Village and Eon Abyss dog NPC; sleeps 18:00-05:59.",
+      "status": "shipped",
+      "region": "wayward_village",
+      "world_scope": "Any",
+      "room_scope": "",
+      "quest_ids": [
+        "side_richard_missing_dog"
+      ],
+      "sram_flags": [],
+      "spriteset_req": "LW Slot 0 $9E",
+      "source_asm": "Sprites/NPCs/village_dog.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$23",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        },
+        {
+          "kind": "ow",
+          "id": "$5B",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "npc_id": "richard_dog",
+      "label": "Richard's Missing Dog",
+      "sprite_id": "$25",
+      "subtype": 1,
+      "subtype_hex": "$01",
+      "subtype_const": "!Sub_VillageDog_Richard",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        16
+      ],
+      "oam_slots": 4,
+      "npc_role": "quest",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$001B"
+      ],
+      "schedule": [],
+      "notes": "Dynamic/quest subtype $01 for Richard's missing dog quest ($7EF3C4).",
+      "status": "shipped",
+      "region": "wayward_village",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [
+        "side_richard_missing_dog"
+      ],
+      "sram_flags": [
+        "RichardQuestFlags:$0F"
+      ],
+      "spriteset_req": "LW Slot 0 $9E",
+      "source_asm": "Overworld/richard_quest.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$23",
+          "mode": "dynamic"
+        }
+      ]
+    },
+    {
+      "npc_id": "interior_townsperson",
+      "label": "Interior Townsperson",
+      "sprite_id": "$28",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 4,
+      "npc_role": "villager",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Vanilla interior townspeople placed across houses, tavern, library, cave, and fountain.",
+      "status": "shipped",
+      "region": "wayward_village",
+      "world_scope": "UW",
+      "room_scope": "$00F2,$0103,$0107,$010E,$0112,$0114",
+      "quest_ids": [
+        "side_library_dungeon_scrolls"
+      ],
+      "sram_flags": [],
+      "spriteset_req": "Vanilla UW Townsperson ($28)",
+      "source_asm": "",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$00F2",
+          "mode": "rom",
+          "expected_subtype": 0
+        },
+        {
+          "kind": "room",
+          "id": "$0103",
+          "mode": "rom",
+          "expected_subtype": 0
+        },
+        {
+          "kind": "room",
+          "id": "$0107",
+          "mode": "rom",
+          "expected_subtype": 0
+        },
+        {
+          "kind": "room",
+          "id": "$010E",
+          "mode": "rom",
+          "expected_subtype": 0
+        },
+        {
+          "kind": "room",
+          "id": "$0112",
+          "mode": "rom",
+          "expected_subtype": 0
+        },
+        {
+          "kind": "room",
+          "id": "$0114",
+          "mode": "rom",
+          "expected_subtype": 0
+        }
+      ]
+    },
+    {
+      "npc_id": "ranch_sweeping_woman",
+      "label": "Ranch Sweeping Woman",
+      "sprite_id": "$2A",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 4,
+      "npc_role": "villager",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Toto Ranch OW $00 sweeping villager (tile 37,24, phases 1 & 2).",
+      "status": "shipped",
+      "region": "toto_ranch",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [
+        "side_ranch_powdered_malon_epona_milk"
+      ],
+      "sram_flags": [],
+      "spriteset_req": "OW $00 Ranch",
+      "source_asm": "",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$00",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "npc_id": "hall_old_man",
+      "label": "Hall of Secrets Old Man",
+      "sprite_id": "$2B",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 4,
+      "npc_role": "villager",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Vanilla TentMan/OldMan placed on Special OW $80 (23,9).",
+      "status": "shipped",
+      "region": "hall_of_secrets",
+      "world_scope": "SpecialOW",
+      "room_scope": "",
+      "quest_ids": [
+        "main_eon_abyss_and_hall_of_secrets"
+      ],
+      "sram_flags": [],
+      "spriteset_req": "SpecialOW $80 Hall of Secrets",
+      "source_asm": "",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$80",
+          "mode": "rom",
+          "expected_phases": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "npc_id": "epona_horse",
+      "label": "Epona (Mount)",
+      "sprite_id": "$2D",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        32,
+        32
+      ],
+      "oam_slots": 8,
+      "npc_role": "companion",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Rideable mount summoned via Epona's Song; shares $2D ID with Fishing Floater (SprMiscA=$F1).",
+      "status": "shipped",
+      "region": "toto_ranch",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [
+        "side_ranch_powdered_malon_epona_milk",
+        "minigame_ranch_horseback_archery"
+      ],
+      "sram_flags": [
+        "SideQuestProgress2:$02"
+      ],
+      "spriteset_req": "Dynamic mount VRAM ($53D000/$6C8800)",
+      "source_asm": "Sprites/NPCs/horse.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$00",
+          "mode": "dynamic"
+        }
+      ]
+    },
+    {
+      "npc_id": "sky_loomi_blue",
+      "label": "Sky Loomi (Blue)",
+      "sprite_id": "$2F",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "!Sub_Loomi_Blue",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "sky_loomi",
+      "editable_png": "Data/graphics/sprites/gF7_loomi_editable.png",
+      "compiled_4bpp": "Data/graphics/sprites/gF7_loomi_yaze_3bpp.bin",
+      "bank": "OOSG $F7",
+      "donor_source": "Data/graphics/sprites/gF7_loomi_editable.png (OOSG W2/3 $F7 Slot 1)",
+      "size_px": [
+        16,
+        16
+      ],
+      "oam_slots": 4,
+      "npc_role": "villager",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Staged Sky Islands Loomi Blue villager (OW $86).",
+      "status": "staged",
+      "region": "sky_islands",
+      "world_scope": "SpecialOW",
+      "room_scope": "",
+      "quest_ids": [
+        "main_sky_islands_courage_master_sword_d8"
+      ],
+      "sram_flags": [
+        "SkySoaringLearned:$FF"
+      ],
+      "spriteset_req": "OW SS $3E/$3F, UW SS $7B/$7C (OOSG $F7 Slot 1, SprPal $01)",
+      "source_asm": "Sprites/NPCs/sky_loomi.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$86",
+          "mode": "staged"
+        }
+      ]
+    },
+    {
+      "npc_id": "sky_loomi_pink",
+      "label": "Sky Loomi (Pink)",
+      "sprite_id": "$2F",
+      "subtype": 1,
+      "subtype_hex": "$01",
+      "subtype_const": "!Sub_Loomi_Pink",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "sky_loomi",
+      "editable_png": "Data/graphics/sprites/gF7_loomi_editable.png",
+      "compiled_4bpp": "Data/graphics/sprites/gF7_loomi_yaze_3bpp.bin",
+      "bank": "OOSG $F7",
+      "donor_source": "Data/graphics/sprites/gF7_loomi_editable.png (OOSG W2/3 $F7 Slot 1)",
+      "size_px": [
+        16,
+        16
+      ],
+      "oam_slots": 4,
+      "npc_role": "villager",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Staged Sky Islands Loomi Pink villager (OW $86).",
+      "status": "staged",
+      "region": "sky_islands",
+      "world_scope": "SpecialOW",
+      "room_scope": "",
+      "quest_ids": [
+        "main_sky_islands_courage_master_sword_d8"
+      ],
+      "sram_flags": [],
+      "spriteset_req": "OW SS $3E/$3F, UW SS $7B/$7C (OOSG $F7 Slot 1)",
+      "source_asm": "Sprites/NPCs/sky_loomi.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$86",
+          "mode": "staged"
+        }
+      ]
+    },
+    {
+      "npc_id": "sky_loomi_gold",
+      "label": "Sky Loomi (Gold)",
+      "sprite_id": "$2F",
+      "subtype": 2,
+      "subtype_hex": "$02",
+      "subtype_const": "!Sub_Loomi_Gold",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "sky_loomi",
+      "editable_png": "Data/graphics/sprites/gF7_loomi_editable.png",
+      "compiled_4bpp": "Data/graphics/sprites/gF7_loomi_yaze_3bpp.bin",
+      "bank": "OOSG $F7",
+      "donor_source": "Data/graphics/sprites/gF7_loomi_editable.png (OOSG W2/3 $F7 Slot 1)",
+      "size_px": [
+        16,
+        16
+      ],
+      "oam_slots": 4,
+      "npc_role": "villager",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Staged Sky Islands Loomi Gold villager (OW $86).",
+      "status": "staged",
+      "region": "sky_islands",
+      "world_scope": "SpecialOW",
+      "room_scope": "",
+      "quest_ids": [
+        "main_sky_islands_courage_master_sword_d8"
+      ],
+      "sram_flags": [],
+      "spriteset_req": "OW SS $3E/$3F, UW SS $7B/$7C (OOSG $F7 Slot 1)",
+      "source_asm": "Sprites/NPCs/sky_loomi.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$86",
+          "mode": "staged"
+        }
+      ]
+    },
+    {
+      "npc_id": "sky_loomi_green",
+      "label": "Sky Loomi (Green)",
+      "sprite_id": "$2F",
+      "subtype": 3,
+      "subtype_hex": "$03",
+      "subtype_const": "!Sub_Loomi_Green",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "sky_loomi",
+      "editable_png": "Data/graphics/sprites/gF7_loomi_editable.png",
+      "compiled_4bpp": "Data/graphics/sprites/gF7_loomi_yaze_3bpp.bin",
+      "bank": "OOSG $F7",
+      "donor_source": "Data/graphics/sprites/gF7_loomi_editable.png (OOSG W2/3 $F7 Slot 1)",
+      "size_px": [
+        16,
+        16
+      ],
+      "oam_slots": 4,
+      "npc_role": "villager",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Staged Sky Islands Loomi Green villager (OW $86).",
+      "status": "staged",
+      "region": "sky_islands",
+      "world_scope": "SpecialOW",
+      "room_scope": "",
+      "quest_ids": [
+        "main_sky_islands_courage_master_sword_d8"
+      ],
+      "sram_flags": [],
+      "spriteset_req": "OW SS $3E/$3F, UW SS $7B/$7C (OOSG $F7 Slot 1)",
+      "source_asm": "Sprites/NPCs/sky_loomi.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$86",
+          "mode": "staged"
+        }
+      ]
+    },
+    {
+      "npc_id": "sky_loomi_lakitu_blue",
+      "label": "Sky Loomi Cloud Rider (Blue)",
+      "sprite_id": "$2F",
+      "subtype": 4,
+      "subtype_hex": "$04",
+      "subtype_const": "!Sub_Loomi_LakituBlue",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "sky_loomi",
+      "editable_png": "Data/graphics/sprites/gF7_loomi_editable.png",
+      "compiled_4bpp": "Data/graphics/sprites/gF7_loomi_yaze_3bpp.bin",
+      "bank": "OOSG $F7",
+      "donor_source": "Data/graphics/sprites/gF7_loomi_editable.png (OOSG W2/3 $F7 Slot 1)",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 6,
+      "npc_role": "ambient",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Staged Sky Islands floating Loomi cloud rider on OW $8D (10,8).",
+      "status": "staged",
+      "region": "sky_islands",
+      "world_scope": "SpecialOW",
+      "room_scope": "",
+      "quest_ids": [
+        "main_sky_islands_courage_master_sword_d8"
+      ],
+      "sram_flags": [],
+      "spriteset_req": "OW SS $3E/$3F (OOSG $F7 Slot 1)",
+      "source_asm": "Sprites/NPCs/sky_loomi.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$8D",
+          "mode": "staged"
+        }
+      ]
+    },
+    {
+      "npc_id": "sky_loomi_lakitu_pink",
+      "label": "Sky Loomi Cloud Rider (Pink)",
+      "sprite_id": "$2F",
+      "subtype": 5,
+      "subtype_hex": "$05",
+      "subtype_const": "!Sub_Loomi_LakituPink",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "sky_loomi",
+      "editable_png": "Data/graphics/sprites/gF7_loomi_editable.png",
+      "compiled_4bpp": "Data/graphics/sprites/gF7_loomi_yaze_3bpp.bin",
+      "bank": "OOSG $F7",
+      "donor_source": "Data/graphics/sprites/gF7_loomi_editable.png (OOSG W2/3 $F7 Slot 1)",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 6,
+      "npc_role": "ambient",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Staged Sky Islands floating Loomi cloud rider on OW $8E (23,5).",
+      "status": "staged",
+      "region": "sky_islands",
+      "world_scope": "SpecialOW",
+      "room_scope": "",
+      "quest_ids": [
+        "main_sky_islands_courage_master_sword_d8"
+      ],
+      "sram_flags": [],
+      "spriteset_req": "OW SS $3E/$3F (OOSG $F7 Slot 1)",
+      "source_asm": "Sprites/NPCs/sky_loomi.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$8E",
+          "mode": "staged"
+        }
+      ]
+    },
+    {
+      "npc_id": "sky_loomi_lakitu_gold",
+      "label": "Sky Loomi Cloud Rider (Gold)",
+      "sprite_id": "$2F",
+      "subtype": 6,
+      "subtype_hex": "$06",
+      "subtype_const": "!Sub_Loomi_LakituGold",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "sky_loomi",
+      "editable_png": "Data/graphics/sprites/gF7_loomi_editable.png",
+      "compiled_4bpp": "Data/graphics/sprites/gF7_loomi_yaze_3bpp.bin",
+      "bank": "OOSG $F7",
+      "donor_source": "Data/graphics/sprites/gF7_loomi_editable.png (OOSG W2/3 $F7 Slot 1)",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 6,
+      "npc_role": "ambient",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Staged Sky Islands gold cloud rider on OW $86.",
+      "status": "staged",
+      "region": "sky_islands",
+      "world_scope": "SpecialOW",
+      "room_scope": "",
+      "quest_ids": [
+        "main_sky_islands_courage_master_sword_d8"
+      ],
+      "sram_flags": [],
+      "spriteset_req": "OW SS $3E/$3F (OOSG $F7 Slot 1)",
+      "source_asm": "Sprites/NPCs/sky_loomi.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$86",
+          "mode": "staged"
+        }
+      ]
+    },
+    {
+      "npc_id": "sky_loomi_elder",
+      "label": "Sky Loomi Elder",
+      "sprite_id": "$2F",
+      "subtype": 7,
+      "subtype_hex": "$07",
+      "subtype_const": "!Sub_Loomi_Elder",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "sky_loomi",
+      "editable_png": "Data/graphics/sprites/gF7_loomi_editable.png",
+      "compiled_4bpp": "Data/graphics/sprites/gF7_loomi_yaze_3bpp.bin",
+      "bank": "OOSG $F7",
+      "donor_source": "Data/graphics/sprites/gF7_loomi_editable.png (OOSG W2/3 $F7 Slot 1)",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 5,
+      "npc_role": "sage",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Staged Loomi Elder on OW $86 and Wind Tribe Temple interior Room $00F7 (5,25).",
+      "status": "staged",
+      "region": "sky_islands",
+      "world_scope": "Any",
+      "room_scope": "$00F7",
+      "quest_ids": [
+        "main_sky_islands_courage_master_sword_d8"
+      ],
+      "sram_flags": [
+        "Crystals:$80"
+      ],
+      "spriteset_req": "OW SS $3E/$3F, UW SS $7B/$7C (OOSG $F7 Slot 1)",
+      "source_asm": "Sprites/NPCs/sky_loomi.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$86",
+          "mode": "staged"
+        },
+        {
+          "kind": "room",
+          "id": "$00F7",
+          "mode": "staged",
+          "expected_subtype": 7
+        }
+      ]
+    },
+    {
+      "npc_id": "sky_loomi_feather",
+      "label": "Sky Loomi Feather",
+      "sprite_id": "$2F",
+      "subtype": 8,
+      "subtype_hex": "$08",
+      "subtype_const": "!Sub_Loomi_Feather",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "sky_loomi",
+      "editable_png": "Data/graphics/sprites/gF7_loomi_editable.png",
+      "compiled_4bpp": "Data/graphics/sprites/gF7_loomi_yaze_3bpp.bin",
+      "bank": "OOSG $F7",
+      "donor_source": "Data/graphics/sprites/gF7_loomi_editable.png (OOSG W2/3 $F7 Slot 1)",
+      "size_px": [
+        16,
+        16
+      ],
+      "oam_slots": 4,
+      "npc_role": "ambient",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Staged Sky Islands Loomi Feather subtype $08 on OW $86.",
+      "status": "staged",
+      "region": "sky_islands",
+      "world_scope": "SpecialOW",
+      "room_scope": "",
+      "quest_ids": [
+        "main_sky_islands_courage_master_sword_d8"
+      ],
+      "sram_flags": [],
+      "spriteset_req": "OW SS $3E/$3F (OOSG $F7 Slot 1)",
+      "source_asm": "Sprites/NPCs/sky_loomi.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$86",
+          "mode": "staged"
+        }
+      ]
+    },
+    {
+      "npc_id": "fortune_teller",
+      "label": "Fortune Teller",
+      "sprite_id": "$31",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 4,
+      "npc_role": "guide",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Room $0122 Fortune Teller; sets SideQuest2_FortuneTeller ($7EF3D8:$08) and toggles Story2_FortuneTellerFlip ($7EF3C6:$40).",
+      "status": "shipped",
+      "region": "wayward_village",
+      "world_scope": "UW",
+      "room_scope": "$0122",
+      "quest_ids": [
+        "side_fortune_teller_guidance"
+      ],
+      "sram_flags": [
+        "SideQuestProgress2:$08",
+        "StoryProgress2:$40"
+      ],
+      "spriteset_req": "Vanilla Fortune Teller ($0122)",
+      "source_asm": "Sprites/NPCs/fortune_teller.asm",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$0122",
+          "mode": "rom",
+          "expected_subtype": 0
+        }
+      ]
+    },
+    {
+      "npc_id": "hook_swap_brother_west",
+      "label": "Hook-Swap Brother (West)",
+      "sprite_id": "$32",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 4,
+      "npc_role": "upgrade",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$012F",
+        "$0130",
+        "$0131"
+      ],
+      "schedule": [],
+      "notes": "West brother in Room $00F4; runs Swap-Diamond trial and tracks SideQuest_SwapDiamond ($7EF3D7:$40).",
+      "status": "shipped",
+      "region": "wayward_village",
+      "world_scope": "UW",
+      "room_scope": "$00F4",
+      "quest_ids": [
+        "upgrade_goldstar_and_swap_diamond_trial"
+      ],
+      "sram_flags": [
+        "SideQuestProgress:$40",
+        "GoldstarOwned:$FF"
+      ],
+      "spriteset_req": "Vanilla Angry Brothers West ($00F4)",
+      "source_asm": "Sprites/NPCs/hook_swap_brothers.asm",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$00F4",
+          "mode": "rom",
+          "expected_subtype": 0
+        }
+      ]
+    },
+    {
+      "npc_id": "hook_swap_brother_east",
+      "label": "Hook-Swap Brother (East)",
+      "sprite_id": "$32",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 4,
+      "npc_role": "upgrade",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$0130"
+      ],
+      "schedule": [],
+      "notes": "East brother in Room $00F5; completes Swap-Diamond trial / Goldstar hook upgrade.",
+      "status": "shipped",
+      "region": "wayward_village",
+      "world_scope": "UW",
+      "room_scope": "$00F5",
+      "quest_ids": [
+        "upgrade_goldstar_and_swap_diamond_trial"
+      ],
+      "sram_flags": [
+        "SideQuestProgress:$40",
+        "GoldstarOwned:$FF"
+      ],
+      "spriteset_req": "Vanilla Angry Brothers East ($00F5)",
+      "source_asm": "Sprites/NPCs/hook_swap_brothers.asm",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$00F5",
+          "mode": "rom",
+          "expected_subtype": 0
+        }
+      ]
+    },
+    {
+      "npc_id": "river_zora_walker",
+      "label": "River Zora NPC (Coral-Teal Walk)",
+      "sprite_id": "$34",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "!Sub_RiverZora_Walk",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 5,
+      "npc_role": "villager",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$01E5",
+        "$01E6",
+        "$01E7"
+      ],
+      "schedule": [],
+      "notes": "Animated 4-way walking River Zora NPC ($34 sub $00); staged for River Zora reconciliation beats.",
+      "status": "staged",
+      "region": "zora_domain",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [
+        "main_d4_zora_temple_and_zora_mask"
+      ],
+      "sram_flags": [
+        "Crystals:$20"
+      ],
+      "spriteset_req": "Custom $34 River Zora (SP-6 Preset 0)",
+      "source_asm": "Sprites/NPCs/eon_zora.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$1E",
+          "mode": "staged"
+        }
+      ]
+    },
+    {
+      "npc_id": "river_zora_swimmer",
+      "label": "River Zora NPC (Coral-Teal Swim)",
+      "sprite_id": "$34",
+      "subtype": 1,
+      "subtype_hex": "$01",
+      "subtype_const": "!Sub_RiverZora_Swim",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 5,
+      "npc_role": "ambient",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Swimming Coral-Teal River Zora variant ($34 sub $01).",
+      "status": "staged",
+      "region": "zora_domain",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [
+        "main_d4_zora_temple_and_zora_mask"
+      ],
+      "sram_flags": [],
+      "spriteset_req": "Custom $34 River Zora (SP-6 Preset 0)",
+      "source_asm": "Sprites/NPCs/eon_zora.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$1E",
+          "mode": "staged"
+        }
+      ]
+    },
+    {
+      "npc_id": "river_zora_jade",
+      "label": "River Zora NPC (Swamp Jade)",
+      "sprite_id": "$34",
+      "subtype": 2,
+      "subtype_hex": "$02",
+      "subtype_const": "!Sub_RiverZora_JadeWalk",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 5,
+      "npc_role": "villager",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Swamp Jade River Zora variant ($34 sub $02).",
+      "status": "staged",
+      "region": "eon_abyss",
+      "world_scope": "DW",
+      "room_scope": "",
+      "quest_ids": [
+        "main_d4_zora_temple_and_zora_mask"
+      ],
+      "sram_flags": [],
+      "spriteset_req": "Custom $34 River Zora (Jade Palette)",
+      "source_asm": "Sprites/NPCs/eon_zora.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$5B",
+          "mode": "staged"
+        }
+      ]
+    },
+    {
+      "npc_id": "river_zora_cobalt",
+      "label": "River Zora NPC (Cobalt)",
+      "sprite_id": "$34",
+      "subtype": 4,
+      "subtype_hex": "$04",
+      "subtype_const": "!Sub_RiverZora_CobaltWalk",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 5,
+      "npc_role": "villager",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Cobalt Lyra Sea River Zora variant ($34 sub $04).",
+      "status": "staged",
+      "region": "lyra_sea",
+      "world_scope": "SpecialOW",
+      "room_scope": "",
+      "quest_ids": [
+        "main_d4_zora_temple_and_zora_mask"
+      ],
+      "sram_flags": [],
+      "spriteset_req": "Custom $34 River Zora (Cobalt Palette)",
+      "source_asm": "Sprites/NPCs/eon_zora.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$90",
+          "mode": "staged"
+        }
+      ]
+    },
+    {
+      "npc_id": "wayward_tavern_patron",
+      "label": "Wayward Tavern Patron",
+      "sprite_id": "$35",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 4,
+      "npc_role": "villager",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Wayward Tavern patron in Room $0103.",
+      "status": "shipped",
+      "region": "wayward_village",
+      "world_scope": "UW",
+      "room_scope": "$0103",
+      "quest_ids": [
+        "upgrade_bottles_hearts_and_fairies"
+      ],
+      "sram_flags": [],
+      "spriteset_req": "Vanilla Tavern ($0103)",
+      "source_asm": "",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$0103",
+          "mode": "rom",
+          "expected_subtype": 0
+        }
+      ]
+    },
+    {
+      "npc_id": "witch_powder_maker",
+      "label": "Magic Powder Witch",
+      "sprite_id": "$36",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 4,
+      "npc_role": "merchant",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Converts Mushroom into Magic Powder ($7EF344 = 2) required for Toto Ranch Cucco reveal.",
+      "status": "shipped",
+      "region": "toadstool_woods",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [
+        "side_ranch_powdered_malon_epona_milk"
+      ],
+      "sram_flags": [
+        "MagicPowder:$FF",
+        "SideQuestProgress:$08"
+      ],
+      "spriteset_req": "OW $0D Witch Exterior",
+      "source_asm": "",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$0D",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "npc_id": "zora_baby_follower",
+      "label": "Zora Baby Follower",
+      "sprite_id": "$39",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        16
+      ],
+      "oam_slots": 4,
+      "npc_role": "companion",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Hooks vanilla Locksmith ($39) as Zora Baby follower in Room $0025.",
+      "status": "shipped",
+      "region": "zora_domain",
+      "world_scope": "UW",
+      "room_scope": "$0025",
+      "quest_ids": [
+        "main_d4_zora_temple_and_zora_mask"
+      ],
+      "sram_flags": [
+        "Crystals:$20"
+      ],
+      "spriteset_req": "Vanilla Locksmith hook ($39)",
+      "source_asm": "Sprites/NPCs/followers.asm",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$0025",
+          "mode": "rom",
+          "expected_subtype": 0
+        }
+      ]
+    },
+    {
+      "npc_id": "magic_cave_elder",
+      "label": "Half-Magic Cave Elder",
+      "sprite_id": "$3A",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 4,
+      "npc_role": "upgrade",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Room $00E3 half-magic upgrade NPC.",
+      "status": "shipped",
+      "region": "shrines_and_dungeons",
+      "world_scope": "UW",
+      "room_scope": "$00E3",
+      "quest_ids": [
+        "upgrade_bottles_hearts_and_fairies"
+      ],
+      "sram_flags": [
+        "MagicUsage:$FF"
+      ],
+      "spriteset_req": "Vanilla Half-Magic Cave ($00E3)",
+      "source_asm": "",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$00E3",
+          "mode": "rom",
+          "expected_subtype": 0
+        }
+      ]
+    },
+    {
+      "npc_id": "toto_ranch_kid",
+      "label": "Toto Ranch Kid (Archery Host)",
+      "sprite_id": "$3C",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 4,
+      "npc_role": "minigame",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$0227",
+        "$0228",
+        "$0229"
+      ],
+      "schedule": [],
+      "notes": "OW $00 (30,25) post-cure dialogue $0227 and mounted Horseback Archery minigame ($0228/$0229, !SideQuest2_RanchArchery $80).",
+      "status": "shipped",
+      "region": "toto_ranch",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [
+        "main_d5_glacia_estate_and_ranch_curse",
+        "minigame_ranch_horseback_archery",
+        "side_ranch_wolf_dig_cache"
+      ],
+      "sram_flags": [
+        "SideQuestProgress2:$80",
+        "SideQuestProgress2:$01"
+      ],
+      "spriteset_req": "OW $00 Toto Ranch ($3C)",
+      "source_asm": "Masks/horse_minigame.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$00",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "npc_id": "richard_lady",
+      "label": "Richard's Dog Lady",
+      "sprite_id": "$3D",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 4,
+      "npc_role": "quest",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$022F",
+        "$0230",
+        "$0231",
+        "$0232"
+      ],
+      "schedule": [],
+      "notes": "Paces outside on OW $23 (9,26) and rewards dog delivery in Room $0106 ($7EF3C4).",
+      "status": "shipped",
+      "region": "wayward_village",
+      "world_scope": "Any",
+      "room_scope": "ow23_rm106",
+      "quest_ids": [
+        "side_richard_missing_dog"
+      ],
+      "sram_flags": [
+        "RichardQuestFlags:$0F"
+      ],
+      "spriteset_req": "OW $23 / Room $0106 ($3D sub 0)",
+      "source_asm": "Overworld/richard_quest.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$23",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        },
+        {
+          "kind": "room",
+          "id": "$0106",
+          "mode": "dynamic"
+        }
+      ]
+    },
+    {
+      "npc_id": "ranch_girl_malon",
+      "label": "Ranch Girl Malon (Powdered Cucco)",
+      "sprite_id": "$3D",
+      "subtype": 1,
+      "subtype_hex": "$01",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 5,
+      "npc_role": "quest",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$01BE",
+        "$010E",
+        "$0187",
+        "$0188",
+        "$0189",
+        "$018B",
+        "$0033"
+      ],
+      "schedule": [],
+      "notes": "Spawns on OW $00 or Room $0108 when Magic Powder hits $0B Cucco; grants Ocarina ($7EF34C=1), Epona's Song ($7EF3D8:$02), sells 30r Milk, and supports mask reactions (Pack 0 / staged Pack 3 ranch_mc_cast).",
+      "status": "shipped",
+      "region": "toto_ranch",
+      "world_scope": "LW",
+      "room_scope": "ow00_cucco",
+      "quest_ids": [
+        "main_d5_glacia_estate_and_ranch_curse",
+        "side_ranch_powdered_malon_epona_milk"
+      ],
+      "sram_flags": [
+        "SideQuestProgress2:$01",
+        "SideQuestProgress2:$02",
+        "Flute:$FF",
+        "Crystals:$04",
+        "WaywardQuestFlags:$04"
+      ],
+      "spriteset_req": "Transform from $0B Cucco on OW $00 / Room $0108; Pack 0/Pack 3 MC Malon draw",
+      "source_asm": "Sprites/NPCs/ranch_girl.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$00",
+          "mode": "transform",
+          "donor_sprite_id": "$0B",
+          "expected_phases": [
+            1,
+            2
+          ]
+        },
+        {
+          "kind": "room",
+          "id": "$0108",
+          "mode": "transform",
+          "donor_sprite_id": "$0B"
+        }
+      ]
+    },
+    {
+      "npc_id": "wind_tribe_gregal",
+      "label": "Wind Tribe Gregal",
+      "sprite_id": "$3E",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "!Sub_WindTribe_Gregal",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "sky_wind_tribe",
+      "editable_png": "Data/graphics/sprites/gF8_wind_tribe_editable.png",
+      "compiled_4bpp": "Data/graphics/sprites/gF8_wind_tribe_yaze_3bpp.bin",
+      "bank": "OOSG $F8",
+      "donor_source": "Data/graphics/sprites/gF8_wind_tribe_editable.png (OOSG W2/3 $F8 Slot 2)",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 5,
+      "npc_role": "sage",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Staged Wind Tribe Gregal ($3E sub $00) on Wide OW $84+$85 and Room $00F7.",
+      "status": "staged",
+      "region": "sky_islands",
+      "world_scope": "Any",
+      "room_scope": "",
+      "quest_ids": [
+        "main_sky_islands_courage_master_sword_d8"
+      ],
+      "sram_flags": [
+        "Crystals:$80"
+      ],
+      "spriteset_req": "OW SS $3F/$3E, UW SS $7B (OOSG $F8 Slot 2, LW SP4)",
+      "source_asm": "Sprites/NPCs/sky_wind_tribe.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$84",
+          "mode": "staged"
+        },
+        {
+          "kind": "room",
+          "id": "$00F7",
+          "mode": "staged",
+          "expected_subtype": 0
+        }
+      ]
+    },
+    {
+      "npc_id": "wind_tribe_hailey",
+      "label": "Wind Tribe Hailey",
+      "sprite_id": "$3E",
+      "subtype": 1,
+      "subtype_hex": "$01",
+      "subtype_const": "!Sub_WindTribe_Hailey",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "sky_wind_tribe",
+      "editable_png": "Data/graphics/sprites/gF8_wind_tribe_editable.png",
+      "compiled_4bpp": "Data/graphics/sprites/gF8_wind_tribe_yaze_3bpp.bin",
+      "bank": "OOSG $F8",
+      "donor_source": "Data/graphics/sprites/gF8_wind_tribe_editable.png (OOSG W2/3 $F8 Slot 2)",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 5,
+      "npc_role": "villager",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Staged Wind Tribe Hailey ($3E sub $01) on Wide OW $84+$85 and Room $00F7.",
+      "status": "staged",
+      "region": "sky_islands",
+      "world_scope": "Any",
+      "room_scope": "",
+      "quest_ids": [
+        "main_sky_islands_courage_master_sword_d8"
+      ],
+      "sram_flags": [],
+      "spriteset_req": "OW SS $3F/$3E, UW SS $7B (OOSG $F8 Slot 2, LW SP4)",
+      "source_asm": "Sprites/NPCs/sky_wind_tribe.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$84",
+          "mode": "staged"
+        },
+        {
+          "kind": "room",
+          "id": "$00F7",
+          "mode": "staged",
+          "expected_subtype": 1
+        }
+      ]
+    },
+    {
+      "npc_id": "wind_tribe_siroc",
+      "label": "Wind Tribe Siroc",
+      "sprite_id": "$3E",
+      "subtype": 2,
+      "subtype_hex": "$02",
+      "subtype_const": "!Sub_WindTribe_Siroc",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "sky_wind_tribe",
+      "editable_png": "Data/graphics/sprites/gF8_wind_tribe_editable.png",
+      "compiled_4bpp": "Data/graphics/sprites/gF8_wind_tribe_yaze_3bpp.bin",
+      "bank": "OOSG $F8",
+      "donor_source": "Data/graphics/sprites/gF8_wind_tribe_editable.png (OOSG W2/3 $F8 Slot 2)",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 5,
+      "npc_role": "villager",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Staged Wind Tribe Siroc ($3E sub $02) on Wide OW $84+$85 and Room $00F7.",
+      "status": "staged",
+      "region": "sky_islands",
+      "world_scope": "Any",
+      "room_scope": "",
+      "quest_ids": [
+        "main_sky_islands_courage_master_sword_d8"
+      ],
+      "sram_flags": [],
+      "spriteset_req": "OW SS $3F/$3E, UW SS $7B (OOSG $F8 Slot 2, LW SP4)",
+      "source_asm": "Sprites/NPCs/sky_wind_tribe.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$85",
+          "mode": "staged"
+        },
+        {
+          "kind": "room",
+          "id": "$00F7",
+          "mode": "staged",
+          "expected_subtype": 2
+        }
+      ]
+    },
+    {
+      "npc_id": "wind_tribe_scholar",
+      "label": "Wind Tribe Scholar",
+      "sprite_id": "$3E",
+      "subtype": 3,
+      "subtype_hex": "$03",
+      "subtype_const": "!Sub_WindTribe_Scholar",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "sky_wind_tribe",
+      "editable_png": "Data/graphics/sprites/gF8_wind_tribe_editable.png",
+      "compiled_4bpp": "Data/graphics/sprites/gF8_wind_tribe_yaze_3bpp.bin",
+      "bank": "OOSG $F8",
+      "donor_source": "Data/graphics/sprites/gF8_wind_tribe_editable.png (OOSG W2/3 $F8 Slot 2)",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 5,
+      "npc_role": "sage",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Staged Wind Tribe Scholar ($3E sub $03) on Wide OW $84+$85 and Room $00F7.",
+      "status": "staged",
+      "region": "sky_islands",
+      "world_scope": "Any",
+      "room_scope": "",
+      "quest_ids": [
+        "main_sky_islands_courage_master_sword_d8"
+      ],
+      "sram_flags": [],
+      "spriteset_req": "OW SS $3F/$3E, UW SS $7B (OOSG $F8 Slot 2, LW SP4)",
+      "source_asm": "Sprites/NPCs/sky_wind_tribe.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$85",
+          "mode": "staged"
+        },
+        {
+          "kind": "room",
+          "id": "$00F7",
+          "mode": "staged",
+          "expected_subtype": 3
+        }
+      ]
+    },
+    {
+      "npc_id": "desert_garo",
+      "label": "Desert Garo",
+      "sprite_id": "$57",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 6,
+      "npc_role": "quest",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$0165"
+      ],
+      "schedule": [],
+      "notes": "Desert Garo duel NPC on OW $36 (47,44); base ROM currently lacks phase-2 night parity.",
+      "status": "shipped",
+      "region": "desert_of_secrets",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [
+        "side_desert_garo_duel"
+      ],
+      "sram_flags": [
+        "GaroQuestFlags:$1F",
+        "GaroMaskOwned:$FF"
+      ],
+      "spriteset_req": "OW $36 Desert Statue hook ($57)",
+      "source_asm": "Sprites/NPCs/garo.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$36",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "npc_id": "toadstool_archery_host",
+      "label": "Toadstool Woods Archery Host",
+      "sprite_id": "$65",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 4,
+      "npc_role": "minigame",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$022B",
+        "$022D"
+      ],
+      "schedule": [],
+      "notes": "SW Log Cabin Archery host ($0111); awards Power Ring on 5/5 win ($022D).",
+      "status": "shipped",
+      "region": "toadstool_woods",
+      "world_scope": "UW",
+      "room_scope": "$0111",
+      "quest_ids": [
+        "side_vasu_magic_rings_and_archery"
+      ],
+      "sram_flags": [
+        "RingSaveBlock:$FF"
+      ],
+      "spriteset_req": "UW SW Log Cabin Archery ($0111)",
+      "source_asm": "Sprites/NPCs/toadstool_inhabitants.asm",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$0111",
+          "mode": "rom",
+          "expected_subtype": 0
+        }
+      ]
+    },
+    {
+      "npc_id": "farore_oracle",
+      "label": "Farore (Oracle of Secrets)",
+      "sprite_id": "$73",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "!Sub_Farore_Default",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 5,
+      "npc_role": "sage",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$000E"
+      ],
+      "schedule": [],
+      "notes": "Main Farore overworld NPC ($73 sub $00) on OW $2A (Part 0) and OW $80 (Hall of Secrets).",
+      "status": "shipped",
+      "region": "hall_of_secrets",
+      "world_scope": "Any",
+      "room_scope": "",
+      "quest_ids": [
+        "main_part00_arrival_and_impa",
+        "main_d7_dragon_ship_and_farore_rescue"
+      ],
+      "sram_flags": [
+        "GameState:$FF",
+        "StoryProgress2:$04"
+      ],
+      "spriteset_req": "OW $2A (p0) / SpecialOW $80 (p1)",
+      "source_asm": "Sprites/NPCs/farore.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$2A",
+          "mode": "rom",
+          "expected_phases": [
+            0
+          ]
+        },
+        {
+          "kind": "ow",
+          "id": "$80",
+          "mode": "rom",
+          "expected_phases": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "npc_id": "farore_d8_companion",
+      "label": "Farore (D8 Companion)",
+      "sprite_id": "$73",
+      "subtype": 216,
+      "subtype_hex": "$D8",
+      "subtype_const": "!Sub_Farore_D8Companion",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "farore_d8_low",
+      "editable_png": "Data/graphics/editable/farore_d8_low/farore_d8_low_editable.png",
+      "compiled_4bpp": "Sprites/NPCs/Data/farore_d8_low.4bpp",
+      "bank": "$6B",
+      "donor_source": "Data/graphics/editable/farore_d8_low/farore_d8_low_editable.png",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 6,
+      "npc_role": "companion",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "D8 Sky Temple companion/swap partner spawned dynamically in Rooms $0090-$00A6.",
+      "status": "shipped",
+      "region": "shrines_and_dungeons",
+      "world_scope": "UW",
+      "room_scope": "$0090-$00A6",
+      "quest_ids": [
+        "main_sky_islands_courage_master_sword_d8"
+      ],
+      "sram_flags": [
+        "Crystals:$80"
+      ],
+      "spriteset_req": "Dynamic D8 VRAM upload (farore_d8_low.4bpp)",
+      "source_asm": "Sprites/NPCs/farore_d8_companion.asm",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$0090",
+          "mode": "dynamic"
+        }
+      ]
+    },
+    {
+      "npc_id": "dream_actors_wisdom_power",
+      "label": "Dream Cutscene Actors (Wisdom/Power)",
+      "sprite_id": "$73",
+      "subtype": 210,
+      "subtype_hex": "$D2",
+      "subtype_const": "!Sub_Farore_DreamWisdomFarore",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 6,
+      "npc_role": "sage",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$0204",
+        "$0205",
+        "$0206",
+        "$0207",
+        "$0208",
+        "$0209",
+        "$020A",
+        "$020C",
+        "$020D"
+      ],
+      "schedule": [],
+      "notes": "Scripted dream sequence actor pool ($73 subtypes $D1-$D8) in Rooms $0051 (Wisdom) and $0000 (Power).",
+      "status": "shipped",
+      "region": "shrines_and_dungeons",
+      "world_scope": "UW",
+      "room_scope": "$0000,$0051",
+      "quest_ids": [
+        "main_sky_islands_courage_master_sword_d8"
+      ],
+      "sram_flags": [
+        "Dreams:$07"
+      ],
+      "spriteset_req": "Dream Room Dynamic ($0000/$0051)",
+      "source_asm": "Sprites/NPCs/dream_power.asm",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$0051",
+          "mode": "dynamic"
+        },
+        {
+          "kind": "room",
+          "id": "$0000",
+          "mode": "dynamic"
+        }
+      ]
+    },
+    {
+      "npc_id": "running_man",
+      "label": "Toto Ranch Running Man",
+      "sprite_id": "$74",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 4,
+      "npc_role": "villager",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Running Man on OW $00 (33,28, phases 1 & 2); hooks Epona/ranch sprint behavior.",
+      "status": "shipped",
+      "region": "toto_ranch",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [
+        "side_ranch_powdered_malon_epona_milk",
+        "side_ranch_wolf_dig_cache"
+      ],
+      "sram_flags": [
+        "WolfDigFlags:$01"
+      ],
+      "spriteset_req": "OW $00 Toto Ranch ($74)",
+      "source_asm": "Sprites/NPCs/running_man_epona.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$00",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "npc_id": "bottle_vendor",
+      "label": "Wayward Bottle Vendor",
+      "sprite_id": "$75",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 4,
+      "npc_role": "merchant",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$0187",
+        "$0188",
+        "$0189",
+        "$018B",
+        "$0033"
+      ],
+      "schedule": [],
+      "notes": "Wayward Village bottle merchant on OW $23 (phases 0, 1, 2).",
+      "status": "shipped",
+      "region": "wayward_village",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [
+        "upgrade_bottles_hearts_and_fairies"
+      ],
+      "sram_flags": [
+        "Bottle1:$FF"
+      ],
+      "spriteset_req": "OW $23 Wayward ($75)",
+      "source_asm": "Sprites/NPCs/bottle_vendor.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$23",
+          "mode": "rom",
+          "expected_phases": [
+            0,
+            1,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "npc_id": "impa_guide",
+      "label": "Impa (Intro & Sanctuary Guide)",
+      "sprite_id": "$76",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 5,
+      "npc_role": "guide",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$01BF",
+        "$01C4",
+        "$01C8",
+        "$01C9",
+        "$0201"
+      ],
+      "schedule": [],
+      "notes": "Intro guide and follower hint speaker ($76) across OW $33 (p0) and castle/sanctuary rooms.",
+      "status": "shipped",
+      "region": "wayward_village",
+      "world_scope": "Any",
+      "room_scope": "",
+      "quest_ids": [
+        "main_part00_arrival_and_impa",
+        "main_d1_slingshot_to_d3_bow_silver_arrows"
+      ],
+      "sram_flags": [
+        "StoryProgress2:$09"
+      ],
+      "spriteset_req": "Vanilla Zelda hook ($76)",
+      "source_asm": "Sprites/NPCs/impa.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$33",
+          "mode": "rom",
+          "expected_phases": [
+            0
+          ]
+        },
+        {
+          "kind": "room",
+          "id": "$0001",
+          "mode": "rom",
+          "expected_subtype": 0
+        },
+        {
+          "kind": "room",
+          "id": "$0012",
+          "mode": "rom",
+          "expected_subtype": 0
+        },
+        {
+          "kind": "room",
+          "id": "$0051",
+          "mode": "rom",
+          "expected_subtype": 0
+        },
+        {
+          "kind": "room",
+          "id": "$0061",
+          "mode": "rom",
+          "expected_subtype": 0
+        }
+      ]
+    },
+    {
+      "npc_id": "toadstool_forager_elder",
+      "label": "Toadstool Woods Forager Elder",
+      "sprite_id": "$78",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 4,
+      "npc_role": "villager",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$022A"
+      ],
+      "schedule": [],
+      "notes": "NE Twin Cottage East ($00F3) Forager Elder speaking message $022A.",
+      "status": "shipped",
+      "region": "toadstool_woods",
+      "world_scope": "UW",
+      "room_scope": "$00F3",
+      "quest_ids": [
+        "side_vasu_magic_rings_and_archery"
+      ],
+      "sram_flags": [],
+      "spriteset_req": "UW NE Twin Cottage East ($00F3)",
+      "source_asm": "Sprites/NPCs/toadstool_inhabitants.asm",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$00F3",
+          "mode": "rom",
+          "expected_subtype": 0
+        }
+      ]
+    },
+    {
+      "npc_id": "kydrog_npc",
+      "label": "Kydrog (Cutscene NPC)",
+      "sprite_id": "$7B",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "!Sub_KydrogNPC_Default",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 6,
+      "npc_role": "antagonist",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$020F",
+        "$0210"
+      ],
+      "schedule": [],
+      "notes": "Cutscene antagonist on Special OW $80 (8,16); sub $01/$02 are glade Stalfos helpers.",
+      "status": "shipped",
+      "region": "hall_of_secrets",
+      "world_scope": "SpecialOW",
+      "room_scope": "",
+      "quest_ids": [
+        "main_part00_arrival_and_impa",
+        "main_d7_dragon_ship_and_farore_rescue"
+      ],
+      "sram_flags": [
+        "StoryProgress2:$04",
+        "KydrogFaroreRemoved:$FF"
+      ],
+      "spriteset_req": "SpecialOW $80 Hall of Secrets ($7B)",
+      "source_asm": "Sprites/NPCs/followers.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$80",
+          "mode": "rom",
+          "expected_phases": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "npc_id": "maku_tree_hall",
+      "label": "Maku Tree (Hall of Secrets)",
+      "sprite_id": "$9E",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        48,
+        48
+      ],
+      "oam_slots": 12,
+      "npc_role": "sage",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$0020",
+        "$01BC",
+        "$01C5",
+        "$01C6",
+        "$01C7",
+        "$01CA"
+      ],
+      "schedule": [],
+      "notes": "Central essence hub on OW $80; tracks crystal milestones ($01C5-$01C7, $01CA) and grants Maku Seed ($01BC).",
+      "status": "shipped",
+      "region": "hall_of_secrets",
+      "world_scope": "SpecialOW",
+      "room_scope": "",
+      "quest_ids": [
+        "main_eon_abyss_and_hall_of_secrets",
+        "main_d1_slingshot_to_d3_bow_silver_arrows"
+      ],
+      "sram_flags": [
+        "MakuTreeQuest:$03",
+        "StoryProgress:$03",
+        "Crystals:$FF"
+      ],
+      "spriteset_req": "SpecialOW $80 Maku Tree ($9E)",
+      "source_asm": "Sprites/NPCs/maku_tree.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$80",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "npc_id": "maku_tree_girl",
+      "label": "Girl Maku Tree (Eon Abyss)",
+      "sprite_id": "$9E",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        48,
+        48
+      ],
+      "oam_slots": 12,
+      "npc_role": "sage",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$0233"
+      ],
+      "schedule": [],
+      "notes": "Girl Maku Tree on OW $50 (16,4); speaks message $0233.",
+      "status": "shipped",
+      "region": "eon_abyss",
+      "world_scope": "DW",
+      "room_scope": "",
+      "quest_ids": [
+        "main_eon_abyss_and_hall_of_secrets"
+      ],
+      "sram_flags": [
+        "MakuTreeQuest:$01"
+      ],
+      "spriteset_req": "DW OW $50 Maku Tree ($9E)",
+      "source_asm": "Sprites/NPCs/maku_tree.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$50",
+          "mode": "rom",
+          "expected_phases": [
+            0,
+            1,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "npc_id": "deku_scrub_withering",
+      "label": "Withering Deku Scrub",
+      "sprite_id": "$A0",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "!Sub_DekuScrub_Withering",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "mm_deku_cast",
+      "editable_png": "Data/graphics/npcs/mm_deku_cast_editable.png",
+      "compiled_4bpp": "Data/graphics/npcs/mm_deku_cast.4bpp",
+      "bank": "$65",
+      "donor_source": "Data/graphics/npcs/mm_deku_cast_editable.png",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 5,
+      "npc_role": "quest",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$0140",
+        "$0141",
+        "$0080",
+        "$00C3",
+        "$01B9",
+        "$01BA"
+      ],
+      "schedule": [],
+      "notes": "Song of Healing -> Deku Mask ($7EF349); OW $2E/$2F currently placed in phase 0 only and $A8 in phase 1 only in base ROM.",
+      "status": "shipped",
+      "region": "tail_pond",
+      "world_scope": "Any",
+      "room_scope": "",
+      "quest_ids": [
+        "main_d2_tail_palace_and_deku_mask"
+      ],
+      "sram_flags": [
+        "SideQuestProgress:$04",
+        "SideQuestProgress2:$10",
+        "DekuMask:$FF"
+      ],
+      "spriteset_req": "Dynamic mm_deku_cast ($658000)",
+      "source_asm": "Sprites/NPCs/deku_scrub.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$2D",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        },
+        {
+          "kind": "ow",
+          "id": "$2E",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        },
+        {
+          "kind": "ow",
+          "id": "$2F",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        },
+        {
+          "kind": "ow",
+          "id": "$A8",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "npc_id": "deku_butler",
+      "label": "Deku Butler",
+      "sprite_id": "$A0",
+      "subtype": 1,
+      "subtype_hex": "$01",
+      "subtype_const": "!Sub_DekuScrub_Butler",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "mm_deku_cast",
+      "editable_png": "Data/graphics/npcs/mm_deku_cast_editable.png",
+      "compiled_4bpp": "Data/graphics/npcs/mm_deku_cast.4bpp",
+      "bank": "$65",
+      "donor_source": "Data/graphics/npcs/mm_deku_cast_editable.png",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 5,
+      "npc_role": "villager",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$01B9"
+      ],
+      "schedule": [],
+      "notes": "Deku Butler interior NPC in Room $00E6 ($A0 sub $01).",
+      "status": "shipped",
+      "region": "tail_pond",
+      "world_scope": "UW",
+      "room_scope": "$00E6",
+      "quest_ids": [
+        "main_d2_tail_palace_and_deku_mask"
+      ],
+      "sram_flags": [
+        "Crystals:$10"
+      ],
+      "spriteset_req": "Dynamic mm_deku_cast ($658000)",
+      "source_asm": "Sprites/NPCs/mm_deku_cast.asm",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$00E6",
+          "mode": "rom",
+          "expected_subtype": 1
+        }
+      ]
+    },
+    {
+      "npc_id": "deku_princess",
+      "label": "Deku Princess",
+      "sprite_id": "$A0",
+      "subtype": 2,
+      "subtype_hex": "$02",
+      "subtype_const": "!Sub_DekuScrub_Princess",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "mm_deku_cast",
+      "editable_png": "Data/graphics/npcs/mm_deku_cast_editable.png",
+      "compiled_4bpp": "Data/graphics/npcs/mm_deku_cast.4bpp",
+      "bank": "$65",
+      "donor_source": "Data/graphics/npcs/mm_deku_cast_editable.png",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 5,
+      "npc_role": "quest",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$01BA"
+      ],
+      "schedule": [],
+      "notes": "Deku Princess interior NPC in Room $00E7 ($A0 sub $02).",
+      "status": "shipped",
+      "region": "tail_pond",
+      "world_scope": "UW",
+      "room_scope": "$00E7",
+      "quest_ids": [
+        "main_d2_tail_palace_and_deku_mask"
+      ],
+      "sram_flags": [
+        "Crystals:$10"
+      ],
+      "spriteset_req": "Dynamic mm_deku_cast ($658000)",
+      "source_asm": "Sprites/NPCs/mm_deku_cast.asm",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$00E7",
+          "mode": "rom",
+          "expected_subtype": 2
+        }
+      ]
+    },
+    {
+      "npc_id": "deku_king",
+      "label": "Deku King",
+      "sprite_id": "$A0",
+      "subtype": 3,
+      "subtype_hex": "$03",
+      "subtype_const": "!Sub_DekuScrub_King",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "mm_deku_cast",
+      "editable_png": "Data/graphics/npcs/mm_deku_cast_editable.png",
+      "compiled_4bpp": "Data/graphics/npcs/mm_deku_cast.4bpp",
+      "bank": "$65",
+      "donor_source": "Data/graphics/npcs/mm_deku_cast_editable.png",
+      "size_px": [
+        24,
+        24
+      ],
+      "oam_slots": 6,
+      "npc_role": "sage",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "MM Royal Deku King variant ($A0 sub $03) for Deku Court ($A8).",
+      "status": "shipped",
+      "region": "tail_pond",
+      "world_scope": "SpecialOW",
+      "room_scope": "$A8",
+      "quest_ids": [
+        "main_d2_tail_palace_and_deku_mask"
+      ],
+      "sram_flags": [
+        "Crystals:$10"
+      ],
+      "spriteset_req": "Dynamic mm_deku_cast ($658000)",
+      "source_asm": "Sprites/NPCs/mm_deku_cast.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$A8",
+          "mode": "dynamic"
+        }
+      ]
+    },
+    {
+      "npc_id": "windmill_guy",
+      "label": "Windmill Guy (Song of Storms)",
+      "sprite_id": "$B2",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 5,
+      "npc_role": "upgrade",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$01D5",
+        "$01D6",
+        "$01D7",
+        "$01D8"
+      ],
+      "schedule": [],
+      "notes": "Windmill interior Room $00C9; teaches Song of Storms ($01D5-$01D8).",
+      "status": "shipped",
+      "region": "wayward_village",
+      "world_scope": "UW",
+      "room_scope": "$00C9",
+      "quest_ids": [
+        "side_windmill_song_of_storms",
+        "side_masks_and_song_of_healing"
+      ],
+      "sram_flags": [
+        "SavedOcarinaSong:$FF",
+        "Flute:$FF"
+      ],
+      "spriteset_req": "UW Windmill Interior ($00C9)",
+      "source_asm": "Sprites/NPCs/windmill_guy.asm",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$00C9",
+          "mode": "rom",
+          "expected_subtype": 0
+        }
+      ]
+    },
+    {
+      "npc_id": "bomb_shop_keeper",
+      "label": "Bomb Shop Keeper",
+      "sprite_id": "$B5",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 4,
+      "npc_role": "merchant",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Bomb Shop interior merchant in Room $011C.",
+      "status": "shipped",
+      "region": "wayward_village",
+      "world_scope": "UW",
+      "room_scope": "$011C",
+      "quest_ids": [
+        "minigame_lyra_chest_hut_gamble"
+      ],
+      "sram_flags": [],
+      "spriteset_req": "Vanilla Bomb Shop ($011C)",
+      "source_asm": "",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$011C",
+          "mode": "rom",
+          "expected_subtype": 0
+        }
+      ]
+    },
+    {
+      "npc_id": "woodland_monkey",
+      "label": "Woodland Monkey (Kiki)",
+      "sprite_id": "$B6",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        16
+      ],
+      "oam_slots": 4,
+      "npc_role": "animal",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Follower monkey placed on OW $2F (phases 1 & 2).",
+      "status": "shipped",
+      "region": "tail_pond",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [
+        "main_d2_tail_palace_and_deku_mask"
+      ],
+      "sram_flags": [],
+      "spriteset_req": "OW $2F Tail Pond ($B6)",
+      "source_asm": "",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$2F",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "npc_id": "sea_zora_kalyxo",
+      "label": "Sea Zora (Kalyxo / Lyra / Wisdom Keeper)",
+      "sprite_id": "$B8",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "!Sub_Zora_Sea",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "sea_zora_cast",
+      "editable_png": "Data/graphics/npcs/sea_zora_cast_editable.png",
+      "compiled_4bpp": "Data/graphics/npcs/sea_zora_cast.4bpp",
+      "bank": "$67",
+      "donor_source": "Data/graphics/npcs/sea_zora_cast_editable.png",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 5,
+      "npc_role": "villager",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$01A4",
+        "$01A5",
+        "$01A6",
+        "$022E"
+      ],
+      "schedule": [],
+      "notes": "Kalyxo/Lyra Sea Zora NPCs + Shrine of Wisdom ($009A) Flippers gift ($022E); staged Dockmaster ($99) & coastal ($A1) plus SW $90 ph2 night parity fix from #43.",
+      "status": "shipped",
+      "region": "lyra_sea",
+      "world_scope": "Any",
+      "room_scope": "",
+      "quest_ids": [
+        "main_d4_zora_temple_and_zora_mask"
+      ],
+      "sram_flags": [
+        "Flippers:$FF",
+        "Crystals:$20"
+      ],
+      "spriteset_req": "Dynamic sea_zora_cast ($678000)",
+      "source_asm": "Sprites/NPCs/zora.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$1E",
+          "mode": "rom",
+          "expected_phases": [
+            0
+          ]
+        },
+        {
+          "kind": "ow",
+          "id": "$25",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        },
+        {
+          "kind": "ow",
+          "id": "$5B",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        },
+        {
+          "kind": "ow",
+          "id": "$70",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        },
+        {
+          "kind": "ow",
+          "id": "$73",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        },
+        {
+          "kind": "ow",
+          "id": "$7D",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        },
+        {
+          "kind": "ow",
+          "id": "$90",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        },
+        {
+          "kind": "ow",
+          "id": "$A2",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        },
+        {
+          "kind": "room",
+          "id": "$009A",
+          "mode": "rom",
+          "expected_subtype": 0
+        },
+        {
+          "kind": "ow",
+          "id": "$99",
+          "mode": "staged"
+        },
+        {
+          "kind": "ow",
+          "id": "$A1",
+          "mode": "staged"
+        }
+      ]
+    },
+    {
+      "npc_id": "eon_zora_elder",
+      "label": "Eon Zora Elder",
+      "sprite_id": "$B8",
+      "subtype": 1,
+      "subtype_hex": "$01",
+      "subtype_const": "!Sub_Zora_EonElder",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "sea_zora_cast",
+      "editable_png": "Data/graphics/npcs/sea_zora_cast_editable.png",
+      "compiled_4bpp": "Data/graphics/npcs/sea_zora_cast.4bpp",
+      "bank": "$67",
+      "donor_source": "Data/graphics/npcs/sea_zora_cast_editable.png",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 5,
+      "npc_role": "sage",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$01E5",
+        "$01E6",
+        "$01E7"
+      ],
+      "schedule": [],
+      "notes": "Eon Abyss Zora Elder NPCs ($B8 sub $01); base ROM currently missing phase-2 parity on $40/$42 and phase-1 on $63.",
+      "status": "shipped",
+      "region": "eon_abyss",
+      "world_scope": "DW",
+      "room_scope": "",
+      "quest_ids": [
+        "main_d4_zora_temple_and_zora_mask"
+      ],
+      "sram_flags": [
+        "Crystals:$20"
+      ],
+      "spriteset_req": "Dynamic sea_zora_cast ($678000)",
+      "source_asm": "Sprites/NPCs/eon_zora_elder.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$40",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        },
+        {
+          "kind": "ow",
+          "id": "$42",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        },
+        {
+          "kind": "ow",
+          "id": "$63",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "npc_id": "d4_zora_protector",
+      "label": "D4 Zora Protector (Room $0046)",
+      "sprite_id": "$B8",
+      "subtype": 2,
+      "subtype_hex": "$02",
+      "subtype_const": "!Sub_Zora_D4Protector",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "sea_zora_cast",
+      "editable_png": "Data/graphics/npcs/sea_zora_cast_editable.png",
+      "compiled_4bpp": "Data/graphics/npcs/sea_zora_cast.4bpp",
+      "bank": "$67",
+      "donor_source": "Data/graphics/npcs/sea_zora_cast_editable.png",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 5,
+      "npc_role": "quest",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$00C5"
+      ],
+      "schedule": [],
+      "notes": "D4 Zora Temple Room $0046 protector ($B8 sub $02).",
+      "status": "shipped",
+      "region": "zora_domain",
+      "world_scope": "UW",
+      "room_scope": "$0046",
+      "quest_ids": [
+        "main_d4_zora_temple_and_zora_mask"
+      ],
+      "sram_flags": [
+        "ZoraMask:$FF",
+        "Crystals:$20"
+      ],
+      "spriteset_req": "UW D4 Room $0046 (sea_zora_cast)",
+      "source_asm": "Sprites/NPCs/zora_princess.asm",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$0046",
+          "mode": "rom",
+          "expected_subtype": 2
+        }
+      ]
+    },
+    {
+      "npc_id": "d4_living_zora_princess",
+      "label": "D4 Zora Princess (Room $0046)",
+      "sprite_id": "$B8",
+      "subtype": 3,
+      "subtype_hex": "$03",
+      "subtype_const": "!Sub_Zora_D4LivingPrincess",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "sea_zora_cast",
+      "editable_png": "Data/graphics/npcs/sea_zora_cast_editable.png",
+      "compiled_4bpp": "Data/graphics/npcs/sea_zora_cast.4bpp",
+      "bank": "$67",
+      "donor_source": "Data/graphics/npcs/sea_zora_cast_editable.png",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 5,
+      "npc_role": "quest",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$00C5",
+        "$00C6"
+      ],
+      "schedule": [],
+      "notes": "D4 Zora Princess in Room $0046 ($B8 sub $03); Song of Healing awards Zora Mask ($7EF347).",
+      "status": "shipped",
+      "region": "zora_domain",
+      "world_scope": "UW",
+      "room_scope": "$0046",
+      "quest_ids": [
+        "main_d4_zora_temple_and_zora_mask"
+      ],
+      "sram_flags": [
+        "ZoraMask:$FF",
+        "Crystals:$20"
+      ],
+      "spriteset_req": "UW D4 Room $0046 (sea_zora_cast)",
+      "source_asm": "Sprites/NPCs/zora_princess.asm",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$0046",
+          "mode": "rom",
+          "expected_subtype": 3
+        }
+      ]
+    },
+    {
+      "npc_id": "d4_refuge_river_witness",
+      "label": "D4 Refuge River Witness",
+      "sprite_id": "$B8",
+      "subtype": 4,
+      "subtype_hex": "$04",
+      "subtype_const": "!Sub_Zora_RefugeRiverWitness",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "sea_zora_cast",
+      "editable_png": "Data/graphics/npcs/sea_zora_cast_editable.png",
+      "compiled_4bpp": "Data/graphics/npcs/sea_zora_cast.4bpp",
+      "bank": "$67",
+      "donor_source": "Data/graphics/npcs/sea_zora_cast_editable.png",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 5,
+      "npc_role": "villager",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$0211",
+        "$0212",
+        "$0213"
+      ],
+      "schedule": [],
+      "notes": "D4 Refuge River Witness in Room $0105 ($B8 sub $04; 3 progression states $0211-$0213).",
+      "status": "shipped",
+      "region": "zora_domain",
+      "world_scope": "UW",
+      "room_scope": "$0105",
+      "quest_ids": [
+        "main_d4_zora_temple_and_zora_mask"
+      ],
+      "sram_flags": [
+        "Crystals:$20"
+      ],
+      "spriteset_req": "UW D4 Refuge Room $0105 (sea_zora_cast)",
+      "source_asm": "Sprites/NPCs/lyra_temple_zora.asm",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$0105",
+          "mode": "rom",
+          "expected_subtype": 4
+        }
+      ]
+    },
+    {
+      "npc_id": "d4_refuge_sea_caretaker",
+      "label": "D4 Refuge Sea Caretaker",
+      "sprite_id": "$B8",
+      "subtype": 5,
+      "subtype_hex": "$05",
+      "subtype_const": "!Sub_Zora_RefugeCaretaker",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "sea_zora_cast",
+      "editable_png": "Data/graphics/npcs/sea_zora_cast_editable.png",
+      "compiled_4bpp": "Data/graphics/npcs/sea_zora_cast.4bpp",
+      "bank": "$67",
+      "donor_source": "Data/graphics/npcs/sea_zora_cast_editable.png",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 5,
+      "npc_role": "villager",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$0214",
+        "$0215",
+        "$0216"
+      ],
+      "schedule": [],
+      "notes": "D4 Refuge Sea Caretaker in Room $0105 ($B8 sub $05; 3 progression states $0214-$0216).",
+      "status": "shipped",
+      "region": "zora_domain",
+      "world_scope": "UW",
+      "room_scope": "$0105",
+      "quest_ids": [
+        "main_d4_zora_temple_and_zora_mask"
+      ],
+      "sram_flags": [
+        "Crystals:$20"
+      ],
+      "spriteset_req": "UW D4 Refuge Room $0105 (sea_zora_cast)",
+      "source_asm": "Sprites/NPCs/lyra_temple_zora.asm",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$0105",
+          "mode": "rom",
+          "expected_subtype": 5
+        }
+      ]
+    },
+    {
+      "npc_id": "d4_refuge_water_keeper",
+      "label": "D4 Refuge Water Keeper",
+      "sprite_id": "$B8",
+      "subtype": 6,
+      "subtype_hex": "$06",
+      "subtype_const": "!Sub_Zora_RefugeWaterKeeper",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "sea_zora_cast",
+      "editable_png": "Data/graphics/npcs/sea_zora_cast_editable.png",
+      "compiled_4bpp": "Data/graphics/npcs/sea_zora_cast.4bpp",
+      "bank": "$67",
+      "donor_source": "Data/graphics/npcs/sea_zora_cast_editable.png",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 5,
+      "npc_role": "villager",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$0217",
+        "$0218",
+        "$0219"
+      ],
+      "schedule": [],
+      "notes": "D4 Refuge Water Keeper in Room $0105 ($B8 sub $06; 3 progression states $0217-$0219).",
+      "status": "shipped",
+      "region": "zora_domain",
+      "world_scope": "UW",
+      "room_scope": "$0105",
+      "quest_ids": [
+        "main_d4_zora_temple_and_zora_mask"
+      ],
+      "sram_flags": [
+        "Crystals:$20"
+      ],
+      "spriteset_req": "UW D4 Refuge Room $0105 (sea_zora_cast)",
+      "source_asm": "Sprites/NPCs/lyra_temple_zora.asm",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$0105",
+          "mode": "rom",
+          "expected_subtype": 6
+        }
+      ]
+    },
+    {
+      "npc_id": "kalyxo_shopkeepers",
+      "label": "Kalyxo & Abyss Shopkeepers",
+      "sprite_id": "$BB",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 4,
+      "npc_role": "merchant",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Standard interior shopkeepers across Kalyxo and Eon Abyss shop rooms.",
+      "status": "shipped",
+      "region": "kalyxo_wide",
+      "world_scope": "UW",
+      "room_scope": "shops",
+      "quest_ids": [
+        "minigame_lyra_chest_hut_gamble"
+      ],
+      "sram_flags": [],
+      "spriteset_req": "Vanilla UW Shopkeeper ($BB)",
+      "source_asm": "",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$00FF",
+          "mode": "rom",
+          "expected_subtype": 0
+        },
+        {
+          "kind": "room",
+          "id": "$010F",
+          "mode": "rom",
+          "expected_subtype": 0
+        },
+        {
+          "kind": "room",
+          "id": "$0110",
+          "mode": "rom",
+          "expected_subtype": 0
+        },
+        {
+          "kind": "room",
+          "id": "$0112",
+          "mode": "rom",
+          "expected_subtype": 0
+        },
+        {
+          "kind": "room",
+          "id": "$011E",
+          "mode": "rom",
+          "expected_subtype": 0
+        },
+        {
+          "kind": "room",
+          "id": "$011F",
+          "mode": "rom",
+          "expected_subtype": 0
+        },
+        {
+          "kind": "room",
+          "id": "$0123",
+          "mode": "rom",
+          "expected_subtype": 0
+        },
+        {
+          "kind": "room",
+          "id": "$0124",
+          "mode": "rom",
+          "expected_subtype": 0
+        },
+        {
+          "kind": "room",
+          "id": "$0125",
+          "mode": "rom",
+          "expected_subtype": 0
+        }
+      ]
+    },
+    {
+      "npc_id": "chest_hut_host",
+      "label": "Chest Hut Minigame Host",
+      "sprite_id": "$BB",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 4,
+      "npc_role": "minigame",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$022C"
+      ],
+      "schedule": [],
+      "notes": "Chest minigame host ($0100/$0118); Lyra Sea $AB Chest Hut 30-Rupee / 2-chest offer ($022C).",
+      "status": "shipped",
+      "region": "lyra_sea",
+      "world_scope": "UW",
+      "room_scope": "$0100,$0118",
+      "quest_ids": [
+        "minigame_lyra_chest_hut_gamble"
+      ],
+      "sram_flags": [
+        "GamesThievesTown:$FF"
+      ],
+      "spriteset_req": "UW Chest Minigame ($0100/$0118)",
+      "source_asm": "Sprites/NPCs/chest_hut_game.asm",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$0100",
+          "mode": "rom",
+          "expected_subtype": 0
+        },
+        {
+          "kind": "room",
+          "id": "$0118",
+          "mode": "rom",
+          "expected_subtype": 0
+        }
+      ]
+    },
+    {
+      "npc_id": "lyra_talkers",
+      "label": "Lyra & Crescent Island Talkers",
+      "sprite_id": "$BB",
+      "subtype": 15,
+      "subtype_hex": "$0F",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 4,
+      "npc_role": "villager",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Staged ShopMan-body overworld talkers (!LyraTalkerType=$0F) on Fishing Village ($A0/$A1) and Crescent Island ($B3/$B4/$BB/$BC).",
+      "status": "staged",
+      "region": "crescent_island",
+      "world_scope": "SpecialOW",
+      "room_scope": "",
+      "quest_ids": [
+        "side_crescent_island_thieves_custody"
+      ],
+      "sram_flags": [
+        "CrescentGearFlags:$1F"
+      ],
+      "spriteset_req": "SpecialOW Day SS $1B (sheet $4B, !ENABLE_LYRA_TALKERS)",
+      "source_asm": "Sprites/NPCs/lyra_talker.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$A0",
+          "mode": "staged"
+        },
+        {
+          "kind": "ow",
+          "id": "$A1",
+          "mode": "staged"
+        },
+        {
+          "kind": "ow",
+          "id": "$B3",
+          "mode": "staged"
+        },
+        {
+          "kind": "ow",
+          "id": "$B4",
+          "mode": "staged"
+        },
+        {
+          "kind": "ow",
+          "id": "$BB",
+          "mode": "staged"
+        },
+        {
+          "kind": "ow",
+          "id": "$BC",
+          "mode": "staged"
+        }
+      ]
+    },
+    {
+      "npc_id": "great_fairy_fountain",
+      "label": "Green Great Fairy",
+      "sprite_id": "$C8",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "!Sub_GreatFairy_VanillaFountain",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        24,
+        32
+      ],
+      "oam_slots": 8,
+      "npc_role": "upgrade",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Green Great Fairy fountain/wishing pond wrapper across Rooms $0008, $002C, $0115.",
+      "status": "shipped",
+      "region": "shrines_and_dungeons",
+      "world_scope": "UW",
+      "room_scope": "$0008,$002C,$0115",
+      "quest_ids": [
+        "upgrade_bottles_hearts_and_fairies"
+      ],
+      "sram_flags": [
+        "WishRupees:$FF"
+      ],
+      "spriteset_req": "Vanilla Fairy Fountain ($C8)",
+      "source_asm": "Sprites/NPCs/great_fairy.asm",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$0008",
+          "mode": "rom",
+          "expected_subtype": 0
+        },
+        {
+          "kind": "room",
+          "id": "$002C",
+          "mode": "rom",
+          "expected_subtype": 0
+        },
+        {
+          "kind": "room",
+          "id": "$0115",
+          "mode": "rom",
+          "expected_subtype": 0
+        }
+      ]
+    },
+    {
+      "npc_id": "kalyxo_ferryman",
+      "label": "Kalyxo & Lyra Ferryman",
+      "sprite_id": "$D0",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 5,
+      "npc_role": "guide",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$0165"
+      ],
+      "schedule": [],
+      "notes": "Multi-stop fast-travel boatman auto-staged dynamically on Kalyxo Docks ($30/$31) and Sea Zora Quay ($99/$A0).",
+      "status": "shipped",
+      "region": "lyra_sea",
+      "world_scope": "Any",
+      "room_scope": "",
+      "quest_ids": [
+        "side_crescent_island_thieves_custody"
+      ],
+      "sram_flags": [],
+      "spriteset_req": "Dynamic staged into $7FDF80 (Bank $6B)",
+      "source_asm": "Sprites/NPCs/ferryman.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$30",
+          "mode": "dynamic"
+        },
+        {
+          "kind": "ow",
+          "id": "$31",
+          "mode": "dynamic"
+        },
+        {
+          "kind": "ow",
+          "id": "$99",
+          "mode": "dynamic"
+        },
+        {
+          "kind": "ow",
+          "id": "$A0",
+          "mode": "dynamic"
+        }
+      ]
+    },
+    {
+      "npc_id": "vasu_ring_appraiser",
+      "label": "Vasu (Ring Appraiser)",
+      "sprite_id": "$D7",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "!Sub_Vasu_Appraiser",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 5,
+      "npc_role": "merchant",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$00A9",
+        "$00AA",
+        "$00AB",
+        "$00AC",
+        "$00AD",
+        "$0121",
+        "$0189"
+      ],
+      "schedule": [],
+      "notes": "Appraises and equips Magic Rings ($7EF3A1 block) in Room $0102.",
+      "status": "shipped",
+      "region": "wayward_village",
+      "world_scope": "UW",
+      "room_scope": "$0102",
+      "quest_ids": [
+        "side_vasu_magic_rings_and_archery"
+      ],
+      "sram_flags": [
+        "RingSaveBlock:$FF"
+      ],
+      "spriteset_req": "UW Ring Shop ($0102)",
+      "source_asm": "Sprites/NPCs/vasu.asm",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$0102",
+          "mode": "rom",
+          "expected_subtype": 0
+        }
+      ]
+    },
+    {
+      "npc_id": "error_easter_egg",
+      "label": "Error (Easter Egg NPC)",
+      "sprite_id": "$D7",
+      "subtype": 1,
+      "subtype_hex": "$01",
+      "subtype_const": "!Sub_Vasu_Error",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 5,
+      "npc_role": "villager",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$0121"
+      ],
+      "schedule": [],
+      "notes": "Room $0102 easter egg NPC ($D7 sub $01).",
+      "status": "shipped",
+      "region": "wayward_village",
+      "world_scope": "UW",
+      "room_scope": "$0102",
+      "quest_ids": [
+        "side_vasu_magic_rings_and_archery"
+      ],
+      "sram_flags": [],
+      "spriteset_req": "UW Ring Shop ($0102)",
+      "source_asm": "Sprites/NPCs/vasu.asm",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$0102",
+          "mode": "rom",
+          "expected_subtype": 1
+        }
+      ]
+    },
+    {
+      "npc_id": "happy_mask_salesman",
+      "label": "Happy Mask Salesman",
+      "sprite_id": "$E8",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "mm_hms",
+      "editable_png": "Data/graphics/npcs/mm_hms_editable.png",
+      "compiled_4bpp": "Data/graphics/npcs/mm_hms.4bpp",
+      "bank": "$66",
+      "donor_source": "Data/graphics/npcs/mm_hms_editable.png",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 5,
+      "npc_role": "quest",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$0028",
+        "$0063",
+        "$007F",
+        "$0081",
+        "$0082",
+        "$00E8"
+      ],
+      "schedule": [],
+      "notes": "Mask shop NPC in Room $011F; teaches Song of Healing ($7EF3D8:$04) and manages mask collection.",
+      "status": "shipped",
+      "region": "wayward_village",
+      "world_scope": "UW",
+      "room_scope": "$011F",
+      "quest_ids": [
+        "side_masks_and_song_of_healing"
+      ],
+      "sram_flags": [
+        "SideQuestProgress:$01",
+        "SideQuestProgress2:$04",
+        "StoneMask:$FF",
+        "WolfMask:$FF"
+      ],
+      "spriteset_req": "Dynamic mm_hms ($66C000) in Room $011F",
+      "source_asm": "Sprites/NPCs/mask_salesman.asm",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$011F",
+          "mode": "rom",
+          "expected_subtype": 0
+        }
+      ]
+    },
+    {
+      "npc_id": "curio_peddler_yoshi",
+      "label": "Curio Peddler (Trading Step 1)",
+      "sprite_id": "$E8",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "mm_hms",
+      "editable_png": "Data/graphics/npcs/mm_hms_editable.png",
+      "compiled_4bpp": "Data/graphics/npcs/mm_hms.4bpp",
+      "bank": "$66",
+      "donor_source": "Data/graphics/npcs/mm_hms_editable.png",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 5,
+      "npc_role": "trade",
+      "trade_step": 0,
+      "trade_give_step": 1,
+      "message_ids": [
+        "$00E5",
+        "$00E9",
+        "$0028"
+      ],
+      "schedule": [],
+      "notes": "Staged OW $10 overworld $E8 peddler initiating TradingQuestStep $00 -> $01 (Yoshi Doll).",
+      "status": "staged",
+      "region": "kalyxo_field",
+      "world_scope": "LW",
+      "room_scope": "ow10_peddler",
+      "quest_ids": [
+        "trading_yoshi_doll_chain"
+      ],
+      "sram_flags": [
+        "TradingQuestStep:$FF"
+      ],
+      "spriteset_req": "OW $10 Dynamic mm_hms ($66C000)",
+      "source_asm": "Sprites/NPCs/mask_salesman.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$10",
+          "mode": "staged"
+        }
+      ]
+    },
+    {
+      "npc_id": "witch_shopkeeper",
+      "label": "Witch Shopkeeper",
+      "sprite_id": "$E9",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 4,
+      "npc_role": "merchant",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "Potion shop interior clerk in Room $0109.",
+      "status": "shipped",
+      "region": "toadstool_woods",
+      "world_scope": "UW",
+      "room_scope": "$0109",
+      "quest_ids": [
+        "side_ranch_powdered_malon_epona_milk"
+      ],
+      "sram_flags": [],
+      "spriteset_req": "Vanilla Witch Shop ($0109)",
+      "source_asm": "",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$0109",
+          "mode": "rom",
+          "expected_subtype": 0
+        }
+      ]
+    },
+    {
+      "npc_id": "mermaid_npc",
+      "label": "Mermaid NPC",
+      "sprite_id": "$F0",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "!Sub_Mermaid_Default",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 5,
+      "npc_role": "villager",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$012E",
+        "$01A0",
+        "$01A1",
+        "$01A2",
+        "$01A3"
+      ],
+      "schedule": [],
+      "notes": "Coastal Mermaid NPC on OW $3D (22,19, phases 1 & 2).",
+      "status": "shipped",
+      "region": "lyra_sea",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [
+        "upgrade_maple_portal_rod"
+      ],
+      "sram_flags": [],
+      "spriteset_req": "OW $3D Mermaid ($F0 sub $00)",
+      "source_asm": "Sprites/NPCs/mermaid.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$3D",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "npc_id": "maple_witch",
+      "label": "Maple (Portal Rod & Dreams)",
+      "sprite_id": "$F0",
+      "subtype": 1,
+      "subtype_hex": "$01",
+      "subtype_const": "!Sub_Mermaid_Maple",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 5,
+      "npc_role": "upgrade",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$01B3",
+        "$01B4",
+        "$01B5",
+        "$01B6",
+        "$01B7",
+        "$020B",
+        "$020E"
+      ],
+      "schedule": [],
+      "notes": "Room $000F Maple NPC ($F0 sub $01); handles Portal Rod upgrade and Wisdom/Power dream wake lines.",
+      "status": "shipped",
+      "region": "wayward_village",
+      "world_scope": "UW",
+      "room_scope": "$000F",
+      "quest_ids": [
+        "upgrade_maple_portal_rod",
+        "main_sky_islands_courage_master_sword_d8"
+      ],
+      "sram_flags": [
+        "PortalRodOwned:$FF",
+        "CustomRods:$FF",
+        "Dreams:$07"
+      ],
+      "spriteset_req": "UW Maple Hut ($000F, $F0 sub $01)",
+      "source_asm": "Sprites/NPCs/maple.asm",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$000F",
+          "mode": "rom",
+          "expected_subtype": 1
+        }
+      ]
+    },
+    {
+      "npc_id": "librarian_scroll_keeper",
+      "label": "Librarian (Dungeon Scrolls)",
+      "sprite_id": "$F0",
+      "subtype": 2,
+      "subtype_hex": "$02",
+      "subtype_const": "!Sub_Mermaid_Librarian",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "",
+      "editable_png": "",
+      "compiled_4bpp": "",
+      "bank": "",
+      "donor_source": "Oracle / ALTTP sprite sheet",
+      "size_px": [
+        16,
+        24
+      ],
+      "oam_slots": 5,
+      "npc_role": "quest",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$01A0",
+        "$01A1",
+        "$01A2",
+        "$01A3"
+      ],
+      "schedule": [],
+      "notes": "Wayward Library Room $0107 ($F0 sub $02); tracks collected Dungeon Scrolls ($7EF398/$7EF3BF).",
+      "status": "shipped",
+      "region": "wayward_village",
+      "world_scope": "UW",
+      "room_scope": "$0107",
+      "quest_ids": [
+        "side_library_dungeon_scrolls"
+      ],
+      "sram_flags": [
+        "DungeonScrolls:$FF",
+        "ScrollsFound:$FF",
+        "StoryProgress2:$20"
+      ],
+      "spriteset_req": "UW Library ($0107, $F0 sub $02)",
+      "source_asm": "Sprites/NPCs/mermaid.asm",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$0107",
+          "mode": "rom",
+          "expected_subtype": 2
+        }
+      ]
+    },
+    {
+      "npc_id": "korok_makar",
+      "label": "Korok Spirit (Makar / Cove Pack)",
+      "sprite_id": "$F1",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "!Sub_Korok_Makar",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "korok_spirits",
+      "editable_png": "Data/graphics/editable/korok_spirits/korok_spirits_editable.png",
+      "compiled_4bpp": "Data/graphics/npcs/korok_spirits.4bpp",
+      "bank": "$6B",
+      "donor_source": "Data/graphics/editable/korok_spirits/korok_spirits_editable.png",
+      "size_px": [
+        16,
+        16
+      ],
+      "oam_slots": 4,
+      "npc_role": "quest",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$001D",
+        "$01F0",
+        "$01F1",
+        "$01F2",
+        "$01F3",
+        "$01F4",
+        "$01F5",
+        "$01F6",
+        "$01F7",
+        "$01F8",
+        "$01F9"
+      ],
+      "schedule": [],
+      "notes": "5 Korok placements on Special OW $81 (11,30),(17,34),(23,46),(40,38),(51,37); Prep hashes coords across subtypes 0..2.",
+      "status": "shipped",
+      "region": "korok_cove",
+      "world_scope": "SpecialOW",
+      "room_scope": "",
+      "quest_ids": [
+        "side_korok_cove_hide_and_seek"
+      ],
+      "sram_flags": [
+        "KorokCoveQuestFlags:$3F"
+      ],
+      "spriteset_req": "SpecialOW $81 Korok Cove (korok_spirits.4bpp)",
+      "source_asm": "Sprites/NPCs/korok.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$81",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ],
+          "min_count": 5
+        }
+      ]
+    },
+    {
+      "npc_id": "korok_hollo",
+      "label": "Korok Spirit (Hollo Variant)",
+      "sprite_id": "$F1",
+      "subtype": 1,
+      "subtype_hex": "$01",
+      "subtype_const": "!Sub_Korok_Hollo",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "korok_spirits",
+      "editable_png": "Data/graphics/editable/korok_spirits/korok_spirits_editable.png",
+      "compiled_4bpp": "Data/graphics/npcs/korok_spirits.4bpp",
+      "bank": "$6B",
+      "donor_source": "Data/graphics/editable/korok_spirits/korok_spirits_editable.png",
+      "size_px": [
+        16,
+        16
+      ],
+      "oam_slots": 4,
+      "npc_role": "quest",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$01F2",
+        "$01F3"
+      ],
+      "schedule": [],
+      "notes": "Runtime coord-hashed Korok variant $01 on OW $81.",
+      "status": "shipped",
+      "region": "korok_cove",
+      "world_scope": "SpecialOW",
+      "room_scope": "",
+      "quest_ids": [
+        "side_korok_cove_hide_and_seek"
+      ],
+      "sram_flags": [
+        "KorokCoveQuestFlags:$1F"
+      ],
+      "spriteset_req": "SpecialOW $81 Korok Cove (korok_spirits.4bpp)",
+      "source_asm": "Sprites/NPCs/korok.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$81",
+          "mode": "dynamic"
+        }
+      ]
+    },
+    {
+      "npc_id": "korok_rown",
+      "label": "Korok Spirit (Rown Variant)",
+      "sprite_id": "$F1",
+      "subtype": 2,
+      "subtype_hex": "$02",
+      "subtype_const": "!Sub_Korok_Rown",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "korok_spirits",
+      "editable_png": "Data/graphics/editable/korok_spirits/korok_spirits_editable.png",
+      "compiled_4bpp": "Data/graphics/npcs/korok_spirits.4bpp",
+      "bank": "$6B",
+      "donor_source": "Data/graphics/editable/korok_spirits/korok_spirits_editable.png",
+      "size_px": [
+        16,
+        16
+      ],
+      "oam_slots": 4,
+      "npc_role": "quest",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$01F4",
+        "$01F5"
+      ],
+      "schedule": [],
+      "notes": "Runtime coord-hashed Korok variant $02 on OW $81.",
+      "status": "shipped",
+      "region": "korok_cove",
+      "world_scope": "SpecialOW",
+      "room_scope": "",
+      "quest_ids": [
+        "side_korok_cove_hide_and_seek"
+      ],
+      "sram_flags": [
+        "KorokCoveQuestFlags:$1F"
+      ],
+      "spriteset_req": "SpecialOW $81 Korok Cove (korok_spirits.4bpp)",
+      "source_asm": "Sprites/NPCs/korok.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$81",
+          "mode": "dynamic"
+        }
+      ]
+    },
+    {
+      "npc_id": "goron_kalyxo_guard",
+      "label": "Goron Mine Guard (Kalyxo)",
+      "sprite_id": "$F2",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "!Sub_Goron_Guard",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "goron_villager_cast",
+      "editable_png": "Data/graphics/npcs/goron_villager_cast_editable.png",
+      "compiled_4bpp": "Data/graphics/npcs/goron_villager_cast.4bpp",
+      "bank": "$64",
+      "donor_source": "Data/graphics/npcs/goron_villager_cast_editable.png",
+      "size_px": [
+        24,
+        24
+      ],
+      "oam_slots": 6,
+      "npc_role": "quest",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$01A7",
+        "$01A8",
+        "$01A9",
+        "$01B1",
+        "$01B2",
+        "$01E0",
+        "$01E1",
+        "$01E2",
+        "$01E3",
+        "$01E4"
+      ],
+      "schedule": [],
+      "notes": "Kalyxo Goron guard ($36) and interior elder ($00D7); OW $36 currently missing phase-2 night parity in base ROM.",
+      "status": "shipped",
+      "region": "goron_mountain",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [
+        "main_d6_goron_mines_rock_meat"
+      ],
+      "sram_flags": [
+        "SideQuestProgress:$20",
+        "Crystals:$01"
+      ],
+      "spriteset_req": "Dynamic goron_villager_cast ($648000)",
+      "source_asm": "Sprites/NPCs/goron.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$36",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        },
+        {
+          "kind": "room",
+          "id": "$00D7",
+          "mode": "rom",
+          "expected_subtype": 0
+        }
+      ]
+    },
+    {
+      "npc_id": "goron_eon_roll_call",
+      "label": "Eon Gorons (Roll Call & Meat Feast)",
+      "sprite_id": "$F2",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "!Sub_Goron_Guard",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "goron_villager_cast",
+      "editable_png": "Data/graphics/npcs/goron_villager_cast_editable.png",
+      "compiled_4bpp": "Data/graphics/npcs/goron_villager_cast.4bpp",
+      "bank": "$64",
+      "donor_source": "Data/graphics/npcs/goron_villager_cast_editable.png",
+      "size_px": [
+        24,
+        24
+      ],
+      "oam_slots": 6,
+      "npc_role": "quest",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$021C",
+        "$021D",
+        "$021E",
+        "$021F",
+        "$0220",
+        "$0221",
+        "$0222",
+        "$0223",
+        "$0224",
+        "$0225",
+        "$0226"
+      ],
+      "schedule": [],
+      "notes": "Eon Abyss Goron Roll Call ($021C-$0223) and Meat Feast cook ($0224-$0226) on OW $55/$57/$5E; $55/$57 have phase parity gaps in base ROM.",
+      "status": "shipped",
+      "region": "eon_abyss",
+      "world_scope": "DW",
+      "room_scope": "",
+      "quest_ids": [
+        "side_eon_goron_roll_call_and_feast"
+      ],
+      "sram_flags": [
+        "EonGoronQuest:$FF"
+      ],
+      "spriteset_req": "Dynamic goron_villager_cast ($648000)",
+      "source_asm": "Sprites/NPCs/goron.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$55",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        },
+        {
+          "kind": "ow",
+          "id": "$57",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ]
+        },
+        {
+          "kind": "ow",
+          "id": "$5E",
+          "mode": "rom",
+          "expected_phases": [
+            1,
+            2
+          ],
+          "min_count": 4
+        }
+      ]
+    },
+    {
+      "npc_id": "goron_punching",
+      "label": "Goron (MC Punching Variant)",
+      "sprite_id": "$F2",
+      "subtype": 2,
+      "subtype_hex": "$02",
+      "subtype_const": "!Sub_Goron_Punching",
+      "active": true,
+      "pack_id": -1,
+      "asset_id": "goron_villager_cast",
+      "editable_png": "Data/graphics/npcs/goron_villager_cast_editable.png",
+      "compiled_4bpp": "Data/graphics/npcs/goron_villager_cast.4bpp",
+      "bank": "$64",
+      "donor_source": "Data/graphics/npcs/goron_villager_cast_editable.png",
+      "size_px": [
+        24,
+        24
+      ],
+      "oam_slots": 6,
+      "npc_role": "ambient",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [],
+      "schedule": [],
+      "notes": "MC Punching Goron variant ($F2 sub $02).",
+      "status": "shipped",
+      "region": "eon_abyss",
+      "world_scope": "Any",
+      "room_scope": "",
+      "quest_ids": [
+        "main_d6_goron_mines_rock_meat"
+      ],
+      "sram_flags": [],
+      "spriteset_req": "Dynamic punching_goron_gfx",
+      "source_asm": "Sprites/NPCs/punching_goron_gfx.asm",
+      "placements": [
+        {
+          "kind": "ow",
+          "id": "$5E",
+          "mode": "dynamic"
+        }
+      ]
     }
   ]
 }
