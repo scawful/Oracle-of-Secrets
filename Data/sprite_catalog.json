@@ -4,10 +4,10 @@
   "generated_from": "Sprites/registry.csv",
   "summary": {
     "base_sprite_ids": 63,
-    "total_entries": 175,
+    "total_entries": 180,
     "multi_variant_ids": 39,
     "parameterized_ids": 3,
-    "subtype_constants": 128
+    "subtype_constants": 133
   },
   "sprites": {
     "$03": {

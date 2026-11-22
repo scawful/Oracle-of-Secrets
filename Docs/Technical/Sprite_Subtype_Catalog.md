@@ -9,10 +9,10 @@
 | Metric | Count |
 |---|---:|
 | Tracked Custom / Hooked Sprite IDs | 63 |
-| Total Tracked Sprite + Subtype / World Entries | 175 |
+| Total Tracked Sprite + Subtype / World Entries | 180 |
 | Multi-Variant / Multi-World / Parameterized IDs | 39 |
 | Parameterized Encounter-Index Sprites (`subtype=*`) | 3 |
-| Named ASM Subtype Constants (`!Sub_*`) | 128 |
+| Named ASM Subtype Constants (`!Sub_*`) | 133 |
 
 ## Multi-Variant & Subtype Families (Quick Lookup)
 
