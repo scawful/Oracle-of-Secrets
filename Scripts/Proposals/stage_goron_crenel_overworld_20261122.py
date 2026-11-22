@@ -478,7 +478,7 @@ def _apply_sunken_volcanic_lava_shores(
     *,
     protected_coords: set[tuple[int, int]] | None = None,
 ) -> None:
-    """Auto-tile ALL 3/4 sunken obsidian+ember volcanic lava shores ($F81..$F88 + $F89/$F8A/$ECC/$ECD).
+    """Auto-tile ALL 3/4 sunken obsidian+ember volcanic lava shores ($F81..$F88 + $FDB/$FDC/$ECC/$ECD).
 
     Operates cleanly across the full lava mask (including Pass 4 straightened channels),
     never overwriting wooden bridges, outer map seams, or protected cells.
@@ -1298,7 +1298,7 @@ def _build_36_grid(ctx: cos.OverworldContext, variant: str) -> list[list[int]]:
 
     # 7. Pass 4 Full Mt. Crenel 3BPP Biome Pack + Craggy Crimson Caves + D6 Mines & Village Polish + Wolf Dig!
     # 7a. Replace BOTH weird brown vanilla ALTTP caves (0x1B at (2..3,28..29) & 0x5E at (19..20,3..4))
-    #     with cohesive 2x2 Minish Cap Craggy Crimson-Cliff Mountain Caves (0x0EDE..0x0EE1, exact collision parity!)
+    #     with cohesive 2x2 Minish Cap Craggy Crimson-Cliff Mountain Caves (0x04F6/0x04FF/0x0527/0x0549, exact collision parity!)
     for cx, cy in ((2, 28), (19, 3)):
         g[cy][cx] = mc_art.T16_MC_CRAG_CAVE_TL
         g[cy][cx + 1] = mc_art.T16_MC_CRAG_CAVE_TR
@@ -1408,7 +1408,7 @@ def _apply_mt_crenel_art_sprgfx_and_reseal(
     spr_gfx_val: int,
 ) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]]]:
     """Pack Mt. Crenel 3BPP sheets ($31/$32/$3C/$96) into Bank $5C, write 37 Tile16 defs,
-    install Private Unified Biome Palette (MainPal 8, AuxPal 32, AreaPal 0x03, CustomBG 0x194D +
+    install Private Unified Biome Palette (MainPal 11, AuxPal 43, AreaPal 0x03, CustomBG 0x194D +
     SW $B0-$B9 entries[411] + Row 7L polish), arm ALL 14 boundary MosaicTable rules across BOTH
     legacy 0x140200 and Rev 5 entries[3], align sprGfx=0x19 p1/p2, and reseal OOSOW192 directory.
     """
@@ -1992,7 +1992,7 @@ def stage_rom(
 
     # 6. Atomically pack Mt. Crenel 3BPP sheets ($31/$32/$3C/$96) into ASM-unowned Bank $5C
     #    (0x2E4000..0x2E6FFF), write 37 Tile16 defs, install Private Unified Biome Palette
-    #    (MainPal 8, AuxPal 32, AreaPal 0x03, CustomBG 0x194D + $B0-$B9 entries[411] + Row 7L),
+    #    (MainPal 11, AuxPal 43, AreaPal 0x03, CustomBG 0x194D + $B0-$B9 entries[411] + Row 7L),
     #    sync ALL 14 boundary MosaicTable entries into Rev 5 entries[3], align sprGfx=0x19, and reseal!
     art_log, sprgfx_log, mosaic_log = _apply_mt_crenel_art_sprgfx_and_reseal(out_rom, (0xB0, 0xB1, 0xB8, 0xB9), 0x19)
 

@@ -29,7 +29,7 @@ WolfPalette:
 !WolfDig_GaroSwitchback = $04  ; LW $3F (57,36) East Switchback Ruin Alcove -> 50 Rupees ($41)
 !WolfDig_CalderaRidge   = $08  ; SW $B0 ( 9, 1) NW Volcanic Terrace Alcove -> 10 Bombs ($31)
 !WolfDig_CalderaShore   = $10  ; SW $B9 (50,55) SE Volcanic Shore Ruin Alcove -> 100 Rupees ($40)
-!WolfDig_CustomTile16   = $0EDD
+!WolfDig_CustomTile16   = $0FF2
 
 ; 7-byte records: db area_parent : dw x_px, y_px : db flag_mask, item_id (terminated by $FF)
 WolfDig_CacheTable:
@@ -40,7 +40,7 @@ WolfDig_CacheTable:
   db $B0 : dw $0320, $0370 : db !WolfDig_CalderaShore,   $40 ; Caldera SE Volcanic Shore Alcove (100 Rupees)
   db $FF
 
-; Admit custom Mt. Crenel soft-ash Wolf Dig Tile16 ($0EDD) into Overworld_ShovelCheck
+; Admit custom Mt. Crenel soft-ash Wolf Dig Tile16 ($0FF2) into Overworld_ShovelCheck
 ; without overlapping Liftables_SwordSkip072A ($1BBE36) or SkyTileType_GuardVoidDig ($1BBE3E).
 ; Entry: M=16, X=16, X = map16 offset. Exit: M=16, X=16.
 WolfDig_CheckCustomTile:
@@ -131,7 +131,7 @@ assert pc() <= $398000 ; do not cross the Wolf bank
 LinkItem_Flute = $07A3DB
 LinkItem_Shovel =  $07A32C
 
-; Admit custom Mt. Crenel soft-ash Wolf Dig spot Tile16 ($0EDD) into vanilla Overworld_ShovelCheck.
+; Admit custom Mt. Crenel soft-ash Wolf Dig spot Tile16 ($0FF2) into vanilla Overworld_ShovelCheck.
 assert read4($1BBDEF) == $7E2000BF, "Overworld_ShovelCheck tile16 load moved"
 org $1BBDEF ; @hook module=Masks name=WolfDig_CheckCustomTile kind=jml target=WolfDig_CheckCustomTile expected_m=16 expected_x=16 protected_size=4
   JML WolfDig_CheckCustomTile

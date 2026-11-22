@@ -3,19 +3,19 @@
 for Mt. Crenel ($36-$3F) & Volcanic Caldera ($B0-$B9) — Pass 3.
 
 Generates & verifies:
-  1. Private Unified Mt. Crenel / Caldera Biome Palette (0 collision across all 192 maps):
-     - MainPal 8 ($08, extended ABI PC 0x22F48C, 70B — 0 maps; disjoint from Graveyard MainPal 5!)
+  1. Private Unified Mt. Crenel / Caldera Biome Palette (0 collision across all 192 maps & beta2-unified):
+     - MainPal 11 ($0B, extended ABI PC 0x22F55E, 70B — 0 maps; disjoint from Graveyard MainPal 5, Sky 6-9, Korok 10!)
        * Row 2L: Warm terracotta/canyon-ochre cliff tops & plateaus ($152/$16B/$539/$53E/$303)
        * Row 3L: Warm canyon timber & river highlight (#3963ad preserved)
        * Row 4L: Desert cactus greens + warm stone
        * Row 5L: Universal water/teal/vine green
        * Row 6L: Crimson cliff rock + 3 literal Capcom Minish Cap vine greens (#217b18/#21b518/#5ad618)
-     - AuxPal 32 ($20, extended ABI PC 0x22FAF8, 42B — 0 maps; disjoint from Graveyard AuxPal 14!)
+     - AuxPal 43 ($2B, extended ABI PC 0x22FCC6, 42B — 0 maps; disjoint from Graveyard 14, Sky 23-42, Korok 37-38!)
        * Row 2R: Rich Mt. Crenel crimson/terracotta cliff faces & sunlit golden-ochre tops
        * Row 3R: Dark volcanic obsidian basalt shrine arches ($FF3..$FF8)
-       * Row 4R: RGB-identical to MainPal 8 Row 6L (seamless 2-char asymmetric literal MC vines
+       * Row 4R: RGB-identical to MainPal 11 Row 6L (seamless 2-char asymmetric literal MC vines
                  + rich warm timber on bridges $A4A/$A4B/$A43!)
-     - AreaPal 0x03 (palGroup = [Aux1=32, Aux2=10 UNTOUCHED Crenel Steps!, Anim=7 UNTOUCHED water, $FF])
+     - AreaPal 0x03 (palGroup = [Aux1=43, Aux2=10 UNTOUCHED Crenel Steps!, Anim=7 UNTOUCHED water, $FF])
      - CustomBGColor = 0x194D (#6b4a31 warm canyon earth) on $36-$3F & $B0-$B9
      - SW $B0/$B1/$B8/$B9 entries[411]: Synced Rows 2L..6L + 2R..4R + 14-byte Private Row 7L Polish
        (POLISHED_7L_WORDS), keeping Row 5R Crenel steps 100% untouched!
@@ -28,7 +28,7 @@ Generates & verifies:
      Minish Cap vine left-half ($1A, native $22), grounded root base left ($0A, $00, touches y=15),
      and Top-A Grass-Seam rim ($0C, $00, zero bleed on LW $15).
   5. Sheet $96 (Slot 6, SW caldera/jungle): 7 globally free solid chars ONLY ($18,$25,$2E,$31,$35,$3D,$3E)
-     — 3/4 sunken volcanic basalt lava shores ($F81..$F88 + convex $F89/$F8A/$ECC/$ECD), zero bleed on $A6.
+     — 3/4 sunken volcanic basalt lava shores ($F81..$F88 + convex $FDB/$FDC/$ECC/$ECD), zero bleed on $A6.
 
 All 4 modified sheets pack into ASM-unowned Bank $5C mid-window (PC 0x2E4000..0x2E6FFF,
 SNES $DC:C000..$DC:EFFF), strictly separated from pot items (0x2E0000..0x2E08C6),
@@ -80,9 +80,9 @@ PC_EXT_MAIN_PAL = 0x22F400
 PC_EXT_AUX_PAL = 0x22F900
 PC_AREA_PAL_NEW = 0x04C635  # ZSv3 OverworldPalettesScreenToSet_New
 
-# Verified 100%-unused, 100%-zeroed private palette slots (0 maps across all 192 screens; disjoint from Graveyard!)
-MT_CRENEL_MAIN_PAL_ID = 8     # Extended MainPal 8 ($08) @ PC 0x22F48C (0/70 non-zero in base ROM!)
-MT_CRENEL_AUX1_PAL_ID = 32    # Extended AuxPal 32 ($20) @ PC 0x22FAF8 (0/42 non-zero in base ROM!)
+# Verified 100%-unused, 100%-zeroed private palette slots (0 maps across all 192 screens; disjoint from Graveyard/Sky/Korok!)
+MT_CRENEL_MAIN_PAL_ID = 11    # Extended MainPal 11 ($0B) @ PC 0x22F55E (0/70 non-zero in base ROM!)
+MT_CRENEL_AUX1_PAL_ID = 43    # Extended AuxPal 43 ($2B) @ PC 0x22FCC6 (0/42 non-zero in base ROM!)
 MT_CRENEL_AUX2_PAL_ID = 10    # Preserved AuxPal 10 (Row 5R Crenel Steps + $9C1 sand untouched!)
 MT_CRENEL_ANIM_PAL_ID = 7     # Preserved AnimPal 7 (river water on $36/$3E untouched!)
 MT_CRENEL_AREA_PAL_ID = 0x03  # Built-in palGroup 0x03 (0 maps across all 3 tables!)
@@ -103,7 +103,7 @@ POLISHED_7L_WORDS: tuple[int, ...] = (
     0x1D71,  # 7: #8C5A39 firelit upper basalt curb highlight
 )
 
-# Unified Mt. Crenel / Volcanic Canyon MainPal 8 (35 RGB colors = Rows 2L..6L x 7 colors)
+# Unified Mt. Crenel / Volcanic Canyon MainPal 11 (35 RGB colors = Rows 2L..6L x 7 colors)
 # Row 2L directly upgrades ALL cliff tops & elevated plateaus ($152/$16B/$539/$53E/$303/$694/$116)!
 MT_CRENEL_MAIN_PAL_8_RGB: tuple[tuple[int, int, int], ...] = (
     # Row 2L: Warm Mt. Crenel volcanic-terracotta & canyon-ochre cliff tops / plateaus
@@ -168,7 +168,7 @@ MT_CRENEL_AUX_PAL_3_RGB: tuple[tuple[int, int, int], ...] = (
     (0x84, 0x63, 0x39),
     (0x52, 0x4A, 0x31),
     (0x6B, 0x63, 0x42),
-    # Row 4R: 100% RGB-identical to MainPal 8 Row 6L (seamless 2-char asymmetric MC vines + warm bridges!)
+    # Row 4R: 100% RGB-identical to MainPal 11 Row 6L (seamless 2-char asymmetric MC vines + warm bridges!)
     (0x18, 0x10, 0x10),
     (0x63, 0x31, 0x29),
     (0x94, 0x4A, 0x39),
@@ -267,12 +267,12 @@ GF9_CHAR_SLOTS: dict[str, tuple[int, int]] = {
     "side_r1_c0": (0x25, 0x01), "side_r1_c1": (0x30, 0x01), "side_r1_c2": (0x31, 0x01),
     "side_r2_c0": (0x34, 0x01), "side_r2_c1": (0x1D, 0x00), "side_r2_c2": (0x1F, 0x00),
     "side_r3_c0": (0x29, 0x02), "side_r3_c1": (0x2A, 0x02), "side_r3_c2": (0x35, 0x01),
-    # 3. 2x2 Craggy Crimson-Cliff Mountain Caves (0x0EDE..0x0EE1, exact vanilla 0DF/0E0/223/205 collision!)
+    # 3. 2x2 Craggy Crimson-Cliff Mountain Caves (0x04F6/0x04FF/0x0527/0x0549, exact vanilla 0DF/0E0/223/205 collision!)
     "crag_r0_c0": (0x17, 0x02), "crag_r0_c1": (0x1A, 0x02),
     "crag_r1_c0": (0x1B, 0x02), "crag_r1_c1": (0x2C, 0x00),
     "crag_r2_c0": (0x1C, 0x01), "crag_r2_c1": (0x2D, 0x00),
     "crag_r3_c0": (0x21, 0x01), "crag_r3_c1": (0x2F, 0x00),
-    # 4. Wolf Mask Soft-Ash / Cracked-Earth Dig Spot (0x0EDD, 2 native tt=0x00 walkable chars, Row 5R!)
+    # 4. Wolf Mask Soft-Ash / Cracked-Earth Dig Spot (0x0FF2, 2 native tt=0x00 walkable chars, Row 5R!)
     "wolf_dig_tl": (0x24, 0x00),
     "wolf_dig_bl": (0x28, 0x00),
 }
@@ -303,16 +303,17 @@ def _c(sheet_id: int, name: str) -> int:
     return SHEET_BASE_CHAR[sheet_id] + SHEET_CHAR_SLOTS[sheet_id][name][0]
 
 
-# Pass 4 Free & Exclusive Tile16 IDs (0x0EDD..0x0EE5 verified 0-use unpinned; 0xFB0..0xFD4 & 0xFF3..0xFF8 $B0-exclusive!)
-T16_WOLF_DIG_SPOT  = 0x0EDD
-T16_MC_CRAG_CAVE_TL = 0x0EDE
-T16_MC_CRAG_CAVE_TR = 0x0EDF
-T16_MC_CRAG_CAVE_BL = 0x0EE0
-T16_MC_CRAG_CAVE_BR = 0x0EE1
-T16_COF_R19_C4      = 0x0EE2
-T16_COF_R19_C5      = 0x0EE3
-T16_COF_R20_C4      = 0x0EE4
-T16_COF_R20_C5      = 0x0EE5
+# Pass 4 Free & Exclusive Tile16 IDs (0 pins, 0 beta2-unified J3 collisions, 0 uses on non-Goron 184 maps!)
+# Uses exclusive $B0/$B8 freed War-Mask slots (0x0FD5, 0x0FD8..0x0FDC, 0x0FF2) + 0-use unpinned 0x04F6/0x04FF/0x0527/0x0549/0x0ECE!
+T16_WOLF_DIG_SPOT   = 0x0FF2
+T16_MC_CRAG_CAVE_TL = 0x04F6
+T16_MC_CRAG_CAVE_TR = 0x04FF
+T16_MC_CRAG_CAVE_BL = 0x0527
+T16_MC_CRAG_CAVE_BR = 0x0549
+T16_COF_R19_C4      = 0x0FD5
+T16_COF_R19_C5      = 0x0FD8
+T16_COF_R20_C4      = 0x0FD9
+T16_COF_R20_C5      = 0x0FDA
 
 COF_PORTAL_GRID_6X5: tuple[tuple[int, ...], ...] = (
     (0x0FB0, 0x0FB1, 0x0FB2, 0x0FB3, 0x0FB4, 0x0FB5),
@@ -322,8 +323,8 @@ COF_PORTAL_GRID_6X5: tuple[tuple[int, ...], ...] = (
     (0x0FCF, 0x0FD0, 0x0FD1, 0x0FD2, 0x0FD3, 0x0FD4),
 )
 
-# Named Tile16 IDs (strictly globally free 0xEB0..0xECD + exclusive $F81..$F88 + free $F89/$F8A)
-T16_MC_CLIFF_TOP   = 0x0EB0
+# Named Tile16 IDs (strictly globally free 0xEB1..0xECE + exclusive $F81..$F88 + freed $B0 $FDB/$FDC)
+T16_MC_CLIFF_TOP   = 0x0ECE
 T16_MC_CLIFF_FACE  = 0x0EB1
 T16_MC_CLIFF_SHELF = 0x0EB2
 T16_MC_CLIFF_BOT   = 0x0EB3
@@ -348,8 +349,8 @@ T16_VINE_TOP_GRASS = 0x0EC6
 T16_VINE_TOP_ROCK  = 0x0EC7
 T16_VINE_MID       = 0x0EC8
 T16_VINE_BASE      = 0x0ECB
-T16_LAVA_OTL       = 0x0F89
-T16_LAVA_OTR       = 0x0F8A
+T16_LAVA_OTL       = 0x0FDB
+T16_LAVA_OTR       = 0x0FDC
 T16_LAVA_OBL       = 0x0ECC
 T16_LAVA_OBR       = 0x0ECD
 
@@ -1181,7 +1182,7 @@ def _stamp_8x8(grid: list[list[int]], local_char: int, rows: list[str]) -> None:
 
 
 def _verify_private_palette_slots_free(rom: bytes, entries_map: dict[int, tuple[int, int]]) -> None:
-    """Fail-closed: verify MainPal 8, AuxPal 32 ($20) & AreaPal 0x03 are unused by all non-Mt.-Crenel maps."""
+    """Fail-closed: verify MainPal 11 ($0B), AuxPal 43 ($2B) & AreaPal 0x03 are unused by all non-Mt.-Crenel maps."""
     rev5_mp_pc = lnl.pc(entries_map[2][0])
     rev5_ap_pc = lnl.pc(entries_map[31][0])
     owned = set(LW_MT_CRENEL_AREAS) | set(SW_CALDERA_AREAS)
@@ -1212,8 +1213,8 @@ def patch_mt_crenel_art(
     entries_map: dict[int, tuple[int, int]] | None = None,
 ) -> dict[str, Any]:
     """Pack Sheets $31/$32/$3C/$96 into ASM-unowned Bank $5C (0x2E4000..0x2E6FFF),
-    write 37 Tile16 defs into PC_MAP16_EXPANDED, and install the Private Unified Mt. Crenel
-    Biome Palette (MainPal 8, AuxPal 3, AreaPal 0x03, CustomBG 0x194D) across all 8 maps
+    write 78 Tile16 defs into PC_MAP16_EXPANDED, and install the Private Unified Mt. Crenel
+    Biome Palette (MainPal 11, AuxPal 43, AreaPal 0x03, CustomBG 0x194D) across all 8 maps
     ($36-$3F + $B0-$B9) while preserving SW $B0-$B9 Row 7L volcanic magma polish!
     """
     if chars_by_sheet is None:
@@ -1287,20 +1288,20 @@ def patch_mt_crenel_art(
         }
         cursor = (cursor + len(comp) + 15) & ~15
 
-    # 4. Write all 37 Tile16 definitions into PC_MAP16_EXPANDED
+    # 4. Write all 78 Tile16 definitions into PC_MAP16_EXPANDED
     t16_defs = build_tile16_definitions()
     for tid, quads in t16_defs.items():
         off = sic.PC_MAP16_EXPANDED + tid * 8
         for qi, q in enumerate(quads):
             struct.pack_into("<H", rom, off + qi * 2, q & 0xFFFF)
 
-    # 5. Install Private Unified Mt. Crenel Biome Palette (MainPal 8, AuxPal 3, AreaPal 0x03)
-    # 5a. Extended MainPal 8 @ PC 0x22F48C (70B, Overworld/aux_palette_extension.asm)
+    # 5. Install Private Unified Mt. Crenel Biome Palette (MainPal 11, AuxPal 43, AreaPal 0x03)
+    # 5a. Extended MainPal 11 ($0B) @ PC 0x22F55E (70B, Overworld/aux_palette_extension.asm)
     mp8_pc = PC_EXT_MAIN_PAL + (MT_CRENEL_MAIN_PAL_ID - 6) * 70
     for i, w in enumerate(MT_CRENEL_MAIN_PAL_8_WORDS):
         struct.pack_into("<H", rom, mp8_pc + i * 2, w)
 
-    # 5b. Extended AuxPal 32 ($20) @ PC 0x22FAF8 (42B, Overworld/aux_palette_extension.asm)
+    # 5b. Extended AuxPal 43 ($2B) @ PC 0x22FCC6 (42B, Overworld/aux_palette_extension.asm)
     aux3_pc = (
         sic.PC_OW_AUX_PAL + MT_CRENEL_AUX1_PAL_ID * 42
         if MT_CRENEL_AUX1_PAL_ID < 20
@@ -1309,7 +1310,7 @@ def patch_mt_crenel_art(
     for i, w in enumerate(MT_CRENEL_AUX_PAL_3_WORDS):
         struct.pack_into("<H", rom, aux3_pc + i * 2, w)
 
-    # 5c. Built-in AreaPal / palGroup 0x03 = [Aux1=3, Aux2=10 (Crenel Steps!), Anim=7 (Water!), $FF]
+    # 5c. Built-in AreaPal / palGroup 0x03 = [Aux1=43, Aux2=10 (Crenel Steps!), Anim=7 (Water!), $FF]
     pg3_pc = sic.PC_PAL_GROUP + MT_CRENEL_AREA_PAL_ID * 4
     rom[pg3_pc : pg3_pc + 4] = bytes([
         MT_CRENEL_AUX1_PAL_ID, MT_CRENEL_AUX2_PAL_ID, MT_CRENEL_ANIM_PAL_ID, 0xFF
@@ -1332,8 +1333,8 @@ def patch_mt_crenel_art(
         rom[PC_AREA_PAL_NEW + area] = MT_CRENEL_AREA_PAL_ID
         rom[rev5_ap_pc + area] = MT_CRENEL_AREA_PAL_ID
 
-    # 5e. Sync SW $B0/$B1/$B8/$B9 direct 128-color CGRAM tables (entries[411]) with MainPal 8
-    #     (Rows 2L..6L) + AuxPal 3 (Rows 2R..4R) + CustomBG 0x194D + 14-byte Row 7L Magma Polish,
+    # 5e. Sync SW $B0/$B1/$B8/$B9 direct 128-color CGRAM tables (entries[411]) with MainPal 11
+    #     (Rows 2L..6L) + AuxPal 43 (Rows 2R..4R) + CustomBG 0x194D + 14-byte Row 7L Magma Polish,
     #     strictly preserving Row 5R (Crenel Sandstone Steps!), Row 6R, and Row 7R!
     pal_base_pc = lnl.pc(entries_map[411][0])
     sw_pal_edits: list[dict[str, Any]] = []
@@ -1342,7 +1343,7 @@ def patch_mt_crenel_art(
         # Update color 0 backdrop across all 8 rows for clean consistency
         for row_idx in range(8):
             struct.pack_into("<H", rom, pc_area + (row_idx * 16) * 2, MT_CRENEL_CUSTOM_BG_WORD)
-        # Rows 2L..6L (35 words from MainPal 8)
+        # Rows 2L..6L (35 words from MainPal 11)
         for r in range(5):
             for c in range(7):
                 struct.pack_into("<H", rom, pc_area + ((r + 2) * 16 + 1 + c) * 2, MT_CRENEL_MAIN_PAL_8_WORDS[r * 7 + c])
@@ -1430,7 +1431,7 @@ def render_tile16_audit_board(rom_bytes: bytes, chars_by_sheet: dict[int, dict[s
 
     canvas = Image.new("RGB", (1180, 620), (18, 20, 26))
     d = ImageDraw.Draw(canvas)
-    d.text((14, 10), "PASS 3 - UNIFIED MT. CRENEL BIOME PALETTE (MainPal 8 + AuxPal 32) & LITERAL 1:1 MINISH CAP VINES (4x)", fill=(255, 224, 128))
+    d.text((14, 10), "PASS 4 - UNIFIED MT. CRENEL BIOME PALETTE (MainPal 11 + AuxPal 43) & LITERAL 1:1 MINISH CAP VINES (4x)", fill=(255, 224, 128))
 
     # Row 1: Unified Cliff + Steps + Climb Wall + Literal MC Vine Assembly (4x = 64x64/tile)
     cliff_grid = [
@@ -1474,12 +1475,12 @@ def render_tile16_audit_board(rom_bytes: bytes, chars_by_sheet: dict[int, dict[s
         for gx, tid in enumerate(r):
             canvas.paste(render_t16(tid, pal_b0).resize((64, 64), Image.NEAREST), (884 + gx * 64, 92 + gy * 64))
 
-    # Palette Swatches at bottom (MainPal 8 Row 2L + Row 6L, AuxPal 32 Row 2R + Row 4R, Row 7L)
+    # Palette Swatches at bottom (MainPal 11 Row 2L + Row 6L, AuxPal 43 Row 2R + Row 4R, Row 7L)
     y_sw = 400
-    d.text((14, y_sw), "PRIVATE BIOME PALETTE SWATCHES (MainPal 8 @ 0x22F48C + AuxPal 32 @ 0x22FAF8 + Row 7L @ entries[411]):", fill=(255, 224, 128))
+    d.text((14, y_sw), "PRIVATE BIOME PALETTE SWATCHES (MainPal 11 @ 0x22F55E + AuxPal 43 @ 0x22FCC6 + Row 7L @ entries[411]):", fill=(255, 224, 128))
     swatch_rows = [
-        ("MainPal 8 Row 2L (Plateau Tops)", MT_CRENEL_MAIN_PAL_8_WORDS[0:7]),
-        ("AuxPal 32 Row 2R (Cliff Faces)",  MT_CRENEL_AUX_PAL_3_WORDS[0:7]),
+        ("MainPal 11 Row 2L (Plateau Tops)", MT_CRENEL_MAIN_PAL_8_WORDS[0:7]),
+        ("AuxPal 43 Row 2R (Cliff Faces)",   MT_CRENEL_AUX_PAL_3_WORDS[0:7]),
         ("Row 6L/4R (Literal MC Vines)",    MT_CRENEL_MAIN_PAL_8_WORDS[28:35]),
         ("Row 7L    ($B0 Magma Polish)",    POLISHED_7L_WORDS[1:8]),
     ]
@@ -1521,7 +1522,7 @@ def render_tile16_audit_board(rom_bytes: bytes, chars_by_sheet: dict[int, dict[s
         for gx, tid in enumerate(r):
             p4.paste(render_t16(tid, pal_b0).resize((64, 64), Image.NEAREST), (430 + gx * 64, 62 + gy * 64))
 
-    # C. 2x2 Craggy Crimson-Cliff Mountain Cave (0x0EDE..0x0EE1) surrounded by Mt. Crenel Crimson Cliffs!
+    # C. 2x2 Craggy Crimson-Cliff Mountain Cave (0x04F6/0x04FF/0x0527/0x0549) surrounded by Mt. Crenel Crimson Cliffs!
     dp.text((780, 38), "C. 2x2 Craggy Crimson Cave ($36 0x1B/0x5E, 4x)", fill=(140, 245, 160))
     crag_ctx = [
         [T16_MC_CLIFF_NW,    T16_MC_CLIFF_TOP,    T16_MC_CLIFF_TOP,    T16_MC_CLIFF_NE],
@@ -1532,8 +1533,8 @@ def render_tile16_audit_board(rom_bytes: bytes, chars_by_sheet: dict[int, dict[s
         for gx, tid in enumerate(r):
             p4.paste(render_t16(tid, pal_b0).resize((64, 64), Image.NEAREST), (780 + gx * 64, 62 + gy * 64))
 
-    # D. Wolf Mask Soft-Ash Dig Spot (0x0EDD) surrounded by pebbled sandstone (0x0EC5) + Literal Donors!
-    dp.text((430, 290), "D. Wolf Mask Soft-Ash Dig Spot (0x0EDD, 4x)", fill=(255, 200, 120))
+    # D. Wolf Mask Soft-Ash Dig Spot (0x0FF2) surrounded by pebbled sandstone (0x0EC5) + Literal Donors!
+    dp.text((430, 290), "D. Wolf Mask Soft-Ash Dig Spot (0x0FF2, 4x)", fill=(255, 200, 120))
     dig_ctx = [
         [T16_MC_SAND_PEB, T16_MC_SAND_PEB,   T16_MC_SAND_PEB],
         [T16_MC_SAND_PEB, T16_WOLF_DIG_SPOT, T16_MC_SAND_PEB],
@@ -1597,7 +1598,7 @@ def main() -> int:
         assert len(rows) == 8 and all(len(r) == 8 and all(c in "01234567" for c in r) for r in rows), f"Invalid 8x8 grid F9:{cname}"
         total += 1
     if args.check:
-        print(f"[ok] Verified {total} deterministic Pass 4 3BPP 8x8 tiles (incl. 54 Sheet $F9 portal/cave/dig chars), {len(build_tile16_definitions())} Tile16 defs & MainPal 8 / AuxPal 32 ($20).")
+        print(f"[ok] Verified {total} deterministic Pass 4 3BPP 8x8 tiles (incl. 54 Sheet $F9 portal/cave/dig chars), {len(build_tile16_definitions())} Tile16 defs & MainPal 11 ($0B) / AuxPal 43 ($2B).")
 
     if args.audit_png:
         if args.rom is None:
