@@ -18,6 +18,8 @@ GRID = pathfind.GRID
 CELL = pathfind.CELL
 # $07:D7D8 is the US ALTTP underworld attribute jump table (LoROM).
 UW_VECTORS = 0x3D7D8
+# Separate-layer south stairs occupy a 4×4 Tile8 footprint on both planes.
+SEPARATE_LAYER_SOUTH_STAIR = 0xF9C
 INTERACTION_SPRITES = {
     0xA3: ("cart", "Board"),
     0xAF: ("lever", "Strike"),
@@ -135,6 +137,11 @@ def room_interactions(dossier):
         add("stairs", "Stair", "Traverse", layer,
             [CELL * stair["x"], CELL * stair["y"], 24, 24],
             destination=stair.get("vanilla_destination_room"), resolution=stair["status"])
+    for obj in dossier.get("objects", []):
+        if int(obj["object_id"], 16) == SEPARATE_LAYER_SOUTH_STAIR:
+            add("stairs", "In-room stair", "Change floor", None,
+                [CELL * obj["x"], CELL * obj["y"], 4 * CELL, 4 * CELL],
+                object_index=obj["stream_index"])
     for door in dossier.get("doors", []):
         bounds = door["bounds_px"]
         add("door", f'{door["direction"]} · {door["type"]}', "Traverse", None,

@@ -62,6 +62,15 @@ class RouteAuditTest(unittest.TestCase):
         full = [1] * pathfind.LAYER_SIZE
         self.assertEqual(interaction_approaches(pot, {"upper": full, "lower": full}), {"lower": [1]})
 
+    def test_separate_layer_stair_appears_on_both_planes(self):
+        dossier = {"objects": [{"object_id": "0xF9C", "x": 22, "y": 14,
+                                "stream_index": 78}]}
+        stair, = room_interactions(dossier)
+        self.assertEqual(stair["bounds_px"], [176, 112, 32, 32])
+        self.assertEqual(stair["action"], "Change floor")
+        areas = {"upper": [1] * pathfind.LAYER_SIZE, "lower": [2] * pathfind.LAYER_SIZE}
+        self.assertEqual(interaction_approaches(stair, areas), {"upper": [1], "lower": [2]})
+
 
 if __name__ == "__main__":
     unittest.main()
