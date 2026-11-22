@@ -107,6 +107,11 @@ SLOT1_YIELD_PAIRS: frozenset[frozenset[str]] = frozenset({
 
 
 PACK0_SUBTYPES = {"!Sub_Wayward_MilkCart", "!Sub_Wayward_MalonMarket", "0", "$00", "1", "$01"}
+PACK2_SUBTYPES = {
+    "!Sub_Wayward_Anju", "!Sub_Wayward_SweetGranny",
+    "!Sub_Wayward_Talon", "!Sub_Wayward_McElder",
+    "6", "$06", "11", "$0B", "16", "$10", "17", "$11",
+}
 
 
 @dataclass
@@ -146,8 +151,14 @@ def _subtype_pack(subtype_tok: str) -> int:
     tok = subtype_tok.strip()
     if tok in PACK0_SUBTYPES:
         return 0
+    if tok in PACK2_SUBTYPES:
+        return 2
     if tok.startswith("$") or tok.isdigit():
-        return 0 if _parse_asm_int(tok) <= 1 else 1
+        val = _parse_asm_int(tok)
+        if val <= 1:
+            return 0
+        if val in (0x06, 0x0B, 0x10, 0x11):
+            return 2
     return 1
 
 

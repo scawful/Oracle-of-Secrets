@@ -4,10 +4,10 @@
   "generated_from": "Sprites/registry.csv",
   "summary": {
     "base_sprite_ids": 63,
-    "total_entries": 168,
+    "total_entries": 170,
     "multi_variant_ids": 39,
     "parameterized_ids": 3,
-    "subtype_constants": 121
+    "subtype_constants": 123
   },
   "sprites": {
     "$03": {
@@ -677,7 +677,7 @@
       "asm_names": [
         "Sprite_WaywardVillager"
       ],
-      "yaze_label": "Horse & Lon Lon Milk Cart / Malon (Wayward Milk Stand) / Pack Peddler (Curio Merchant) (+5 more)",
+      "yaze_label": "Horse & Lon Lon Milk Cart / Malon (Wayward Milk Stand) / Pack Peddler (Curio Merchant) (+7 more)",
       "group": "wayward_villager",
       "paths": [
         "Sprites/NPCs/wayward_villager.asm"
@@ -752,8 +752,8 @@
           "room_scope": "OW $23",
           "display_label": "Anju (Cucco Keeper)",
           "subtype_const": "!Sub_Wayward_Anju",
-          "notes": "Anju (16x24 Cucco Keeper; Wayward East Cucco Roundup quest; NMI Slot 1 Pack 1)",
-          "placement_notes": "Wayward East Cucco Yard (AM/Dusk/Night); counts 3 unique $0B Cuccos brought within 48px for +50r; LW SP4 ($29/$69); Pack 1 $4C/$4E/$68/$69"
+          "notes": "Anju (16x24 Cucco Keeper; Wayward East Cucco Roundup quest; NMI Slot 1 Pack 2)",
+          "placement_notes": "Wayward East Cucco Yard (AM/Dusk/Night); counts 3 unique $0B Cuccos brought within 48px for +50r; LW SP4 ($29/$69); Pack 2 $4C/$4E/$68/$69"
         },
         {
           "name": "Sprite_WaywardVillager",
@@ -763,8 +763,8 @@
           "room_scope": "OW $23",
           "display_label": "Sweet Granny (Village Elder)",
           "subtype_const": "!Sub_Wayward_SweetGranny",
-          "notes": "Sweet Granny (16x24 cozy village elder; once-per-visit +2 heart warmth heal; NMI Slot 1 Pack 1)",
-          "placement_notes": "Wayward SE (AM) & SW Plaza (Dusk/Night); restores +2 hearts once per area visit if damaged; LW SP4 ($29/$69); Pack 1 $6A/$78/$79"
+          "notes": "Sweet Granny (16x24 cozy village elder; once-per-visit +2 heart warmth heal; NMI Slot 1 Pack 2)",
+          "placement_notes": "Wayward SE (AM) & SW Plaza (Dusk/Night); restores +2 hearts once per area visit if damaged; LW SP4 ($29/$69); Pack 2 $6A/$78/$79"
         },
         {
           "name": "Sprite_WaywardVillager",
@@ -776,6 +776,28 @@
           "subtype_const": "!Sub_Wayward_WiseElder",
           "notes": "Wise Staff Elder (16x24 sunlit oak-staff elder; also upgrades $07 sub $01 Room $119; Pack 1)",
           "placement_notes": "Placeable anywhere as $30 sub $0F and direct visual upgrade for $07 sub $01 Village Elder in Room $119; LW SP4 ($29/$69); Pack 1 $6C/$6E/$7E"
+        },
+        {
+          "name": "Sprite_WaywardVillager",
+          "subtype": 16,
+          "subtype_hex": "$10",
+          "world_scope": "LW",
+          "room_scope": "OW $00/$23",
+          "display_label": "Talon (MC Ranch Owner)",
+          "subtype_const": "!Sub_Wayward_Talon",
+          "notes": "Talon (Literal 1:1 MC Lon Lon Ranch Owner; Pack 2 Bank $6B; Trade Step 1 Yoshi Doll -> Velvet Cloak)",
+          "placement_notes": "Spawned by WaywardTravel_Tick on $23 (17..9) & $00 (10..19 cured); 24x32 literal MC crop in Pack 2 ($6BC000); TradingQuest step 1; LW SP4 ($29/$69)"
+        },
+        {
+          "name": "Sprite_WaywardVillager",
+          "subtype": 17,
+          "subtype_hex": "$11",
+          "world_scope": "LW",
+          "room_scope": "OW $23",
+          "display_label": "MC Elder (Village Elder)",
+          "subtype_const": "!Sub_Wayward_McElder",
+          "notes": "MC Elder (Literal 1:1 Minish Cap Bald Elder; Pack 2 Bank $6B; Trade Step 2 Velvet Cloak -> Pocket Watch)",
+          "placement_notes": "Spawned by WaywardTravel_Tick on $23 (17..9); 16x24 literal MC crop in Pack 2 ($6BC000); TradingQuest step 2; LW SP4 ($29/$69)"
         }
       ]
     },
@@ -3402,6 +3424,26 @@
       "world_scope": "Any",
       "room_scope": "Any / Room $119"
     },
+    "!Sub_Wayward_Talon": {
+      "value_hex": "$10",
+      "value_dec": 16,
+      "sprite_id": "$30",
+      "sprite_id_dec": 48,
+      "sprite_name": "Sprite_WaywardVillager",
+      "display_label": "Talon (MC Ranch Owner)",
+      "world_scope": "LW",
+      "room_scope": "OW $00/$23"
+    },
+    "!Sub_Wayward_McElder": {
+      "value_hex": "$11",
+      "value_dec": 17,
+      "sprite_id": "$30",
+      "sprite_id_dec": 48,
+      "sprite_name": "Sprite_WaywardVillager",
+      "display_label": "MC Elder (Village Elder)",
+      "world_scope": "LW",
+      "room_scope": "OW $23"
+    },
     "!Sub_RiverZora_Walk": {
       "value_hex": "$00",
       "value_dec": 0,
@@ -4297,7 +4339,7 @@
     "37": "Village Dog (Stray) / Eon Dog (Abyss) / Village Dog (Richard's Dog)",
     "44": "Goriya (Auto Palette) / Goriya Boomerang (Projectile) / Goriya (Red) (+4 more)",
     "45": "Horse NPC (Epona) / Fishing Rod Floater",
-    "48": "Horse & Lon Lon Milk Cart / Malon (Wayward Milk Stand) / Pack Peddler (Curio Merchant) (+5 more)",
+    "48": "Horse & Lon Lon Milk Cart / Malon (Wayward Milk Stand) / Pack Peddler (Curio Merchant) (+7 more)",
     "52": "River Zora (6 variants: Coral-Teal Walk / Coral-Teal Swim / Swamp Jade Walk / ...)",
     "57": "Zora Baby",
     "70": "Ganon Ball (Energy Volley / Fire Bat)",
@@ -4362,7 +4404,7 @@
     "0x25": "Village Dog (Stray) / Eon Dog (Abyss) / Village Dog (Richard's Dog)",
     "0x2C": "Goriya (Auto Palette) / Goriya Boomerang (Projectile) / Goriya (Red) (+4 more)",
     "0x2D": "Horse NPC (Epona) / Fishing Rod Floater",
-    "0x30": "Horse & Lon Lon Milk Cart / Malon (Wayward Milk Stand) / Pack Peddler (Curio Merchant) (+5 more)",
+    "0x30": "Horse & Lon Lon Milk Cart / Malon (Wayward Milk Stand) / Pack Peddler (Curio Merchant) (+7 more)",
     "0x34": "River Zora (6 variants: Coral-Teal Walk / Coral-Teal Swim / Swamp Jade Walk / ...)",
     "0x39": "Zora Baby",
     "0x46": "Ganon Ball (Energy Volley / Fire Bat)",

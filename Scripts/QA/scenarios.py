@@ -791,12 +791,26 @@ def run_wayward_horse_shadow_perf(rt: LakeSnesRuntime, out_dir: Path | None, run
     vram_46c0 = rt.read_vram_words(0x46C0, 32)  # CHR $6C/$6D
     vram_47c0 = rt.read_vram_words(0x47C0, 32)  # CHR $7C/$7D
     oam_cart = rt.read_oam_entries(only_visible=True)
-    cart_shadows = [e for e in oam_cart if e.page == 0 and e.tile in (0x6C, 0x6D)]
     sprites_cart = rt.list_active_sprites()
+    cam_x = rt.u16(0x00E2)
+    cam_y = rt.u16(0x00E8)
+
+    def _s16(val: int) -> int:
+        val &= 0xFFFF
+        return val - 0x10000 if val >= 0x8000 else val
+
+    wayward_boxes = [
+        (_s16(s["x"] - cam_x), _s16(s["y"] - cam_y))
+        for s in sprites_cart if s["type"] == 0x30
+    ]
+    cart_shadows = [
+        e for e in oam_cart
+        if e.page == 0 and e.tile in (0x6C, 0x6D)
+        and any(abs(e.x - sx) <= 28 and 0 <= (e.y - sy) <= 24 for sx, sy in wayward_boxes)
+    ]
     milk_carts = [s for s in sprites_cart if s["type"] == 0x30 and s["subtype"] == 0x00]
 
-    # Check if Milk Cart shadow emits 16x16 OAM referencing $6C while bottom tiles $47C0 ($7C/$7D) are blank,
-    # or if shadow tiles are overly split / detached across X!
+    # Check if any Wayward $30 sprite shadow emits 16x16 OAM referencing $6C while bottom tiles $47C0 ($7C/$7D) are blank
     oversized_shadow = [e for e in cart_shadows if e.large and not any(v != 0 for v in vram_47c0)]
     shadow_xs = sorted(e.x for e in cart_shadows)
     ctx.capture("wayward_milk_cart", f"cart={len(milk_carts)} sh={len(cart_shadows)} mc={s_cart['active_mc_avg']} lag={s_cart['lag_frames']}")

@@ -346,22 +346,26 @@ class SpritePerfCompiledTests(unittest.TestCase):
             mc = fx.run_jsr(self.syms[name], a=0x08, x=2, y=0, db=bank, mf=True, xf=True)
             return mc, read_oam_slots(fx, slots)
 
-        # Milk Cart: Left (facing=0) vs Right (facing=1) mirrored shadows at SY+10
-        mc_fast_l, oam_fast_l = run_drawer("WaywardNpc_DrawMilkCartLocal", pack=0, sx=120, sy=110, slots=8, facing=0)
-        mc_slow_l, _ = run_drawer("WaywardNpc_DrawMilkCartLocal", pack=0, sx=240, sy=110, slots=8, facing=0)
-        mc_fast_r, oam_fast_r = run_drawer("WaywardNpc_DrawMilkCartLocal", pack=0, sx=120, sy=110, slots=8, facing=1)
-        mc_slow_r, oam_slow_r = run_drawer("WaywardNpc_DrawMilkCartLocal", pack=0, sx=240, sy=110, slots=8, facing=1)
+        # Milk Cart (10 slots): Left (facing=0) vs Right (facing=1) mirrored 8x8 shadows at SY+10
+        mc_fast_l, oam_fast_l = run_drawer("WaywardNpc_DrawMilkCartLocal", pack=0, sx=120, sy=110, slots=10, facing=0)
+        mc_slow_l, _ = run_drawer("WaywardNpc_DrawMilkCartLocal", pack=0, sx=240, sy=110, slots=10, facing=0)
+        mc_fast_r, oam_fast_r = run_drawer("WaywardNpc_DrawMilkCartLocal", pack=0, sx=120, sy=110, slots=10, facing=1)
+        mc_slow_r, oam_slow_r = run_drawer("WaywardNpc_DrawMilkCartLocal", pack=0, sx=240, sy=110, slots=10, facing=1)
 
-        self.assertEqual(len(oam_fast_l), 8)
-        self.assertEqual(len(oam_fast_r), 8)
-        # Last 2 OAM entries are shadows (tile $6C, attr $28, size bit $02)
-        self.assertEqual(oam_fast_l[-2:], [
-            ((120 + 14) & 0xFF, 110 + 10, 0x6C, 0x28, 0x02),
-            ((120 + 3) & 0xFF, 110 + 10, 0x6C, 0x28, 0x02),
+        self.assertEqual(len(oam_fast_l), 10)
+        self.assertEqual(len(oam_fast_r), 10)
+        # Last 4 OAM entries are 8x8 ground shadow pairs ($6C/$6D, attr $28, size bit $00)
+        self.assertEqual(oam_fast_l[-4:], [
+            ((120 + 14) & 0xFF, 110 + 10, 0x6C, 0x28, 0x00),
+            ((120 + 22) & 0xFF, 110 + 10, 0x6D, 0x28, 0x00),
+            ((120 + 3) & 0xFF, 110 + 10, 0x6C, 0x28, 0x00),
+            ((120 + 11) & 0xFF, 110 + 10, 0x6D, 0x28, 0x00),
         ])
-        self.assertEqual(oam_fast_r[-2:], [
-            ((120 - 14) & 0xFF, 110 + 10, 0x6C, 0x28, 0x02),
-            ((120 - 3) & 0xFF, 110 + 10, 0x6C, 0x28, 0x02),
+        self.assertEqual(oam_fast_r[-4:], [
+            ((120 - 14) & 0xFF, 110 + 10, 0x6C, 0x28, 0x00),
+            ((120 - 6) & 0xFF, 110 + 10, 0x6D, 0x28, 0x00),
+            ((120 - 3) & 0xFF, 110 + 10, 0x6C, 0x28, 0x00),
+            ((120 + 5) & 0xFF, 110 + 10, 0x6D, 0x28, 0x00),
         ])
 
         def rel(oam: list[tuple[int, int, int, int, int]], sx: int, sy: int):
@@ -369,15 +373,17 @@ class SpritePerfCompiledTests(unittest.TestCase):
 
         self.assertLess(mc_fast_l, mc_slow_l, "MilkCart L interior fast path should beat slow path (lakesnes-indicative)")
         self.assertLess(mc_fast_r, mc_slow_r, "MilkCart R interior fast path should beat slow path (lakesnes-indicative)")
-        # For facing Right at sx=240: cols {-16, 0} and both shadows {-14, -3} lie in [0..255] -> slots [1,2,4,5,6,7]
+        # For facing Right at sx=240: cols {-16, 0} and all 4 shadow tiles {-14, -6, -3, +5} lie in [0..255] -> slots [1,2,4,5,6,7,8,9]
         fast_r_rel = rel(oam_fast_r, 120, 110)
         slow_r_rel = rel(oam_slow_r, 240, 110)
-        self.assertEqual([fast_r_rel[i] for i in (1, 2, 4, 5, 6, 7)], [slow_r_rel[i] for i in (1, 2, 4, 5, 6, 7)])
+        self.assertEqual([fast_r_rel[i] for i in (1, 2, 4, 5, 6, 7, 8, 9)], [slow_r_rel[i] for i in (1, 2, 4, 5, 6, 7, 8, 9)])
 
-        # Malon (3 slots): sy=130 (> LinkY) hits fast path, sy=214 hits slow path with all 3 tiles on-screen (<=222)
-        mc_mal_f, oam_mal_f = run_drawer("WaywardNpc_DrawMalonLocal", pack=0, sx=120, sy=130, slots=3, facing=0)
-        mc_mal_s, oam_mal_s = run_drawer("WaywardNpc_DrawMalonLocal", pack=0, sx=120, sy=214, slots=3, facing=0)
-        self.assertEqual(rel(oam_mal_f, 120, 130), rel(oam_mal_s, 120, 214))
+        # Malon (5 slots): sy=130 hits fast path, sy=214 hits slow path (body 0..2 match, Y+10=224=$E0 hides shadows cleanly)
+        mc_mal_f, oam_mal_f = run_drawer("WaywardNpc_DrawMalonLocal", pack=0, sx=120, sy=130, slots=5, facing=0)
+        mc_mal_s, oam_mal_s = run_drawer("WaywardNpc_DrawMalonLocal", pack=0, sx=120, sy=214, slots=5, facing=0)
+        self.assertEqual(rel(oam_mal_f, 120, 130)[:3], rel(oam_mal_s, 120, 214)[:3])
+        self.assertEqual((oam_mal_s[3][1], oam_mal_s[4][1]), (0xF0, 0xF0))
+        self.assertEqual(oam_mal_f[3:], [(120, 140, 0x6C, 0x28, 0x00), (128, 140, 0x6D, 0x28, 0x00)])
         self.assertLess(mc_mal_f, mc_mal_s, "Malon interior fast path should beat slow path (lakesnes-indicative)")
 
         # Pack Peddler (6 slots): sy=130 hits fast path (~4.96k mc), sy=214 hits slow path (~11.12k mc); body slots 0..3 match identically
