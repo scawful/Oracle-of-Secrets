@@ -959,7 +959,7 @@ class TestHorseOverhaul(unittest.TestCase):
         self.assertEqual(fx.get(HORSE_CARROTS), 4)
         self.assertEqual(fx.get(HORSE_SPUR_TIMER), 48)
         self.assertEqual(fx.get(HORSE_MOMENTUM), 24)
-        self.assertEqual(fx.get(0x012E), 0x20)
+        self.assertEqual(fx.get(0x012E), 0x07)
         self.assertEqual(fx.get(0xF6) & 0x80, 0x00)
         self.assertEqual(fx.get(0xF2) & 0x80, 0x00)
         self.assertEqual(fx.get(0x3B) & 0x80, 0x00)

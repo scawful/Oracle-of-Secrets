@@ -1402,7 +1402,7 @@ Horse_PreMoveControlTick:
       LDA.l Horse_RegenTimer : BNE .spur_sfx
       LDA.b #!Horse_NormalRegen : STA.l Horse_RegenTimer
     .spur_sfx
-    LDA.b #$20 : STA.w $012E          ; SFX2.20 crisp gallop burst cue
+    LDA.b #$07 : STA.w $012E          ; SFX2.07 crisp fwoosh gallop burst (distinct from $20 jump)
     BRA .suppress_lift
 
   .empty_carrots
