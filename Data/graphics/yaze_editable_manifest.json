@@ -8139,6 +8139,1362 @@
         "dma_budget": "224 B linear 4BPP (Bank $2B GFX_D600..GFX_D6C0End, NMI staged 64 B)",
         "strict_gutters": true
       }
+    },
+    {
+      "id": "wayward_mc_cast",
+      "category": "npcs",
+      "active": true,
+      "label": "Wayward Village MC Cast Pack 2 (Talon, MC Elder, Anju, SweetGranny)",
+      "compiled_4bpp": "Data/graphics/npcs/wayward_mc_cast.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/npcs/wayward_mc_cast_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/wayward_mc_cast_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/wayward_mc_cast_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_mc_npc_donors_art.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (ROM $1BD272, attr $29 / $69 H-flip)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "block_map",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 1 Pack 2 CHR $40-$7F (Bank $6B): Talon + MC Elder + Anju + SweetGranny"
+          }
+        ],
+        "blocks": [
+          {
+            "name": "talon_front_tl",
+            "src_offset": 0,
+            "sheet_x": 0,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "talon_front_tr_side_l",
+            "src_offset": 128,
+            "sheet_x": 16,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "talon_side_r",
+            "src_offset": 256,
+            "sheet_x": 32,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "elder_f0_top",
+            "src_offset": 384,
+            "sheet_x": 48,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "elder_f1_top",
+            "src_offset": 512,
+            "sheet_x": 64,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "elder_side_top",
+            "src_offset": 640,
+            "sheet_x": 80,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "anju_stand_top",
+            "src_offset": 768,
+            "sheet_x": 96,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "anju_cheer_top",
+            "src_offset": 896,
+            "sheet_x": 112,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "talon_front_bl",
+            "src_offset": 1024,
+            "sheet_x": 0,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "talon_front_br_side_l",
+            "src_offset": 1152,
+            "sheet_x": 16,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "talon_side_br",
+            "src_offset": 1280,
+            "sheet_x": 32,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "elder_f0_f1_bot",
+            "src_offset": 1408,
+            "sheet_x": 48,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "anju_granny_bot",
+            "src_offset": 1536,
+            "sheet_x": 64,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "granny_top",
+            "src_offset": 1664,
+            "sheet_x": 80,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "spare_mc_6c",
+            "src_offset": 1792,
+            "sheet_x": 96,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "elder_side_bot_spare",
+            "src_offset": 1920,
+            "sheet_x": 112,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "2048 B total in 8 NMI stages <= 256 B/f (Bank $6B Slot 1 Pack 2 CHR $40-$7F)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "mc_talon",
+      "category": "npcs",
+      "active": true,
+      "label": "Talon (Literal 1:1 MC Lon Lon Ranch Owner)",
+      "compiled_4bpp": "Data/graphics/npcs/mc_talon.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/npcs/mc_talon_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/mc_talon_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/mc_talon_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_mc_npc_donors_art.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (ROM $1BD272, attr $29 / $69 H-flip)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "1:1 Literal MC Donor (minish_npcs_01.png r0..r3 c0..c2 (19x27 Front, 19x26 Walk, 17x26 Side, 19x27 Back))"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "2048 B 1-page Yaze-editable 4BPP donor pack",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "mc_elder",
+      "category": "npcs",
+      "active": true,
+      "label": "MC Elder (Literal 1:1 Minish Cap Bald Elder)",
+      "compiled_4bpp": "Data/graphics/npcs/mc_elder.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/npcs/mc_elder_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/mc_elder_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/mc_elder_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_mc_npc_donors_art.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (ROM $1BD272, attr $29 / $69 H-flip)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "1:1 Literal MC Donor (minish_npcs_03.png r0..r3 c6..c8 (16x23 Front, 16x22 Step, 16x22 Side, 16x24 Back))"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "2048 B 1-page Yaze-editable 4BPP donor pack",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "mc_woman",
+      "category": "npcs",
+      "active": false,
+      "label": "MC Woman (Literal 1:1 Minish Cap Townswoman)",
+      "compiled_4bpp": "Data/graphics/npcs/mc_woman.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/npcs/mc_woman_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/mc_woman_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/mc_woman_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_mc_npc_donors_art.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (ROM $1BD272, attr $29 / $69 H-flip)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "1:1 Literal MC Donor (minish_npcs_01.png r0..r3 c3..c5 (15x25 Front, 15x24 Step, 16x24 Side, 15x25 Back))"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "2048 B 1-page Yaze-editable 4BPP donor pack",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "mc_donor_01_blonde_woman",
+      "category": "npcs",
+      "active": false,
+      "label": "#1 Blonde Woman (Literal 1:1 MC Donor)",
+      "compiled_4bpp": "Data/graphics/npcs/mc_donor_01_blonde_woman.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/npcs/mc_donor_01_blonde_woman_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/mc_donor_01_blonde_woman_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/mc_donor_01_blonde_woman_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_mc_npc_donors_art.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (ROM $1BD272, attr $29 / $69 H-flip)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "1:1 Literal MC Donor (minish_npcs_01.png r6c0 (15x24 Front, Step, Side, Back))"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "2048 B 1-page Yaze-editable 4BPP donor pack",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "mc_donor_02_blonde_bun",
+      "category": "npcs",
+      "active": false,
+      "label": "#2 Blonde Bun Woman (Literal 1:1 MC Donor)",
+      "compiled_4bpp": "Data/graphics/npcs/mc_donor_02_blonde_bun.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/npcs/mc_donor_02_blonde_bun_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/mc_donor_02_blonde_bun_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/mc_donor_02_blonde_bun_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_mc_npc_donors_art.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (ROM $1BD272, attr $29 / $69 H-flip)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "1:1 Literal MC Donor (minish_npcs_02.png r6c0 (16x26 Front, Step, Side, Back))"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "2048 B 1-page Yaze-editable 4BPP donor pack",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "mc_donor_03_red_bonnet",
+      "category": "npcs",
+      "active": false,
+      "label": "#3 Red-Bonnet Woman (Literal 1:1 MC Donor)",
+      "compiled_4bpp": "Data/graphics/npcs/mc_donor_03_red_bonnet.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/npcs/mc_donor_03_red_bonnet_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/mc_donor_03_red_bonnet_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/mc_donor_03_red_bonnet_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_mc_npc_donors_art.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (ROM $1BD272, attr $29 / $69 H-flip)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "1:1 Literal MC Donor (minish_npcs_02.png r2c6 (17x26 Front, Step, Side, Back))"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "2048 B 1-page Yaze-editable 4BPP donor pack",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "mc_donor_04_blue_bonnet",
+      "category": "npcs",
+      "active": false,
+      "label": "#4 Blue-Bonnet Woman (Literal 1:1 MC Donor)",
+      "compiled_4bpp": "Data/graphics/npcs/mc_donor_04_blue_bonnet.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/npcs/mc_donor_04_blue_bonnet_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/mc_donor_04_blue_bonnet_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/mc_donor_04_blue_bonnet_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_mc_npc_donors_art.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (ROM $1BD272, attr $29 / $69 H-flip)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "1:1 Literal MC Donor (minish_npcs_02.png r2c9 (17x26 Front, Step, Side, Back))"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "2048 B 1-page Yaze-editable 4BPP donor pack",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "mc_donor_05_milk_blonde",
+      "category": "npcs",
+      "active": false,
+      "label": "#5 Milk-Glass Blonde (Literal 1:1 MC Donor)",
+      "compiled_4bpp": "Data/graphics/npcs/mc_donor_05_milk_blonde.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/npcs/mc_donor_05_milk_blonde_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/mc_donor_05_milk_blonde_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/mc_donor_05_milk_blonde_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_mc_npc_donors_art.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (ROM $1BD272, attr $29 / $69 H-flip)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "1:1 Literal MC Donor (mc_npc2.png Band 32 (25x28 Front/Cheers poses))"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "2048 B 1-page Yaze-editable 4BPP donor pack",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "mc_donor_06_milk_brunette",
+      "category": "npcs",
+      "active": false,
+      "label": "#6 Milk-Glass Brunette (Literal 1:1 MC Donor)",
+      "compiled_4bpp": "Data/graphics/npcs/mc_donor_06_milk_brunette.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/npcs/mc_donor_06_milk_brunette_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/mc_donor_06_milk_brunette_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/mc_donor_06_milk_brunette_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_mc_npc_donors_art.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (ROM $1BD272, attr $29 / $69 H-flip)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "1:1 Literal MC Donor (mc_npc2.png Band 33 (26x31 Front/Cheers poses))"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "2048 B 1-page Yaze-editable 4BPP donor pack",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "mc_donor_07_bonnet_cook",
+      "category": "npcs",
+      "active": false,
+      "label": "#7 White-Bonnet Cook (Literal 1:1 MC Donor)",
+      "compiled_4bpp": "Data/graphics/npcs/mc_donor_07_bonnet_cook.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/npcs/mc_donor_07_bonnet_cook_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/mc_donor_07_bonnet_cook_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/mc_donor_07_bonnet_cook_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_mc_npc_donors_art.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (ROM $1BD272, attr $29 / $69 H-flip)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "1:1 Literal MC Donor (mc_npc2.png Band 13 (18x26 Front/Bow/Smile poses))"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "2048 B 1-page Yaze-editable 4BPP donor pack",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "mc_donor_08_waitress",
+      "category": "npcs",
+      "active": false,
+      "label": "#8 Waitress / Tavern Lady (Literal 1:1 MC Donor)",
+      "compiled_4bpp": "Data/graphics/npcs/mc_donor_08_waitress.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/npcs/mc_donor_08_waitress_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/mc_donor_08_waitress_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/mc_donor_08_waitress_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_mc_npc_donors_art.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (ROM $1BD272, attr $29 / $69 H-flip)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "1:1 Literal MC Donor (mc_npc2.png Band 25 (20x28 Front/Back poses))"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "2048 B 1-page Yaze-editable 4BPP donor pack",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "mc_donor_09_blue_skirt_girl",
+      "category": "npcs",
+      "active": false,
+      "label": "#9 Blue-Skirt Girl (Literal 1:1 MC Donor)",
+      "compiled_4bpp": "Data/graphics/npcs/mc_donor_09_blue_skirt_girl.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/npcs/mc_donor_09_blue_skirt_girl_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/mc_donor_09_blue_skirt_girl_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/mc_donor_09_blue_skirt_girl_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_mc_npc_donors_art.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (ROM $1BD272, attr $29 / $69 H-flip)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "1:1 Literal MC Donor (mc_npc2.png Band 18 (15x28 Side R/L poses))"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "2048 B 1-page Yaze-editable 4BPP donor pack",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "mc_donor_10_orange_pigtails",
+      "category": "npcs",
+      "active": false,
+      "label": "#10 Orange Pigtails Girl (Literal 1:1 MC Donor)",
+      "compiled_4bpp": "Data/graphics/npcs/mc_donor_10_orange_pigtails.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/npcs/mc_donor_10_orange_pigtails_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/mc_donor_10_orange_pigtails_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/mc_donor_10_orange_pigtails_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_mc_npc_donors_art.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (ROM $1BD272, attr $29 / $69 H-flip)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "1:1 Literal MC Donor (mc_npc2.png Band 19 (23x30 Side/Front poses))"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "2048 B 1-page Yaze-editable 4BPP donor pack",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "mc_donor_11_town_boy",
+      "category": "npcs",
+      "active": false,
+      "label": "#11 Town Boy Brown Hair (Literal 1:1 MC Donor)",
+      "compiled_4bpp": "Data/graphics/npcs/mc_donor_11_town_boy.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/npcs/mc_donor_11_town_boy_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/mc_donor_11_town_boy_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/mc_donor_11_town_boy_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_mc_npc_donors_art.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (ROM $1BD272, attr $29 / $69 H-flip)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "1:1 Literal MC Donor (minish_npcs_01.png r2c9 (18x19 Front, Step, Side, Back))"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "2048 B 1-page Yaze-editable 4BPP donor pack",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "mc_donor_12_yellow_kid",
+      "category": "npcs",
+      "active": false,
+      "label": "#12 Yellow-Hair Kid (Literal 1:1 MC Donor)",
+      "compiled_4bpp": "Data/graphics/npcs/mc_donor_12_yellow_kid.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/npcs/mc_donor_12_yellow_kid_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/mc_donor_12_yellow_kid_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/mc_donor_12_yellow_kid_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_mc_npc_donors_art.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (ROM $1BD272, attr $29 / $69 H-flip)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "1:1 Literal MC Donor (minish_npcs_01.png r6c6 (20x18 Front, Step, Side, Back))"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "2048 B 1-page Yaze-editable 4BPP donor pack",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "mc_donor_13_red_bandana",
+      "category": "npcs",
+      "active": false,
+      "label": "#13 Red-Bandana Man (Literal 1:1 MC Donor)",
+      "compiled_4bpp": "Data/graphics/npcs/mc_donor_13_red_bandana.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/npcs/mc_donor_13_red_bandana_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/mc_donor_13_red_bandana_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/mc_donor_13_red_bandana_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_mc_npc_donors_art.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (ROM $1BD272, attr $29 / $69 H-flip)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "1:1 Literal MC Donor (minish_npcs_01.png r6c9 (18x28 Front, Step, Side, Back))"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "2048 B 1-page Yaze-editable 4BPP donor pack",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "mc_donor_14_yellow_cap",
+      "category": "npcs",
+      "active": false,
+      "label": "#14 Yellow-Cap Traveler (Literal 1:1 MC Donor)",
+      "compiled_4bpp": "Data/graphics/npcs/mc_donor_14_yellow_cap.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/npcs/mc_donor_14_yellow_cap_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/mc_donor_14_yellow_cap_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/mc_donor_14_yellow_cap_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_mc_npc_donors_art.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (ROM $1BD272, attr $29 / $69 H-flip)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "1:1 Literal MC Donor (minish_npcs_01.png r6c3 (16x30 Front, Step, Side, Back))"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "2048 B 1-page Yaze-editable 4BPP donor pack",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "mc_donor_15_glasses_scholar",
+      "category": "npcs",
+      "active": false,
+      "label": "#15 Glasses Scholar (Literal 1:1 MC Donor)",
+      "compiled_4bpp": "Data/graphics/npcs/mc_donor_15_glasses_scholar.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/npcs/mc_donor_15_glasses_scholar_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/mc_donor_15_glasses_scholar_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/mc_donor_15_glasses_scholar_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_mc_npc_donors_art.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (ROM $1BD272, attr $29 / $69 H-flip)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "1:1 Literal MC Donor (mc_npc2.png Band 12 (16x27 Front, Side L, Side R, Back))"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "2048 B 1-page Yaze-editable 4BPP donor pack",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "mc_donor_16_cap_merchant",
+      "category": "npcs",
+      "active": false,
+      "label": "#16 Red-Cap Merchant (Literal 1:1 MC Donor)",
+      "compiled_4bpp": "Data/graphics/npcs/mc_donor_16_cap_merchant.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/npcs/mc_donor_16_cap_merchant_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/mc_donor_16_cap_merchant_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/mc_donor_16_cap_merchant_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_mc_npc_donors_art.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (ROM $1BD272, attr $29 / $69 H-flip)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "1:1 Literal MC Donor (MinishNPCs.png r2c3 (16x28 Front, Step, Side, Back))"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "2048 B 1-page Yaze-editable 4BPP donor pack",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "mc_donor_17_mc_postman",
+      "category": "npcs",
+      "active": false,
+      "label": "#17 MC Postman (Literal 1:1 MC Donor)",
+      "compiled_4bpp": "Data/graphics/npcs/mc_donor_17_mc_postman.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/npcs/mc_donor_17_mc_postman_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/mc_donor_17_mc_postman_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/mc_donor_17_mc_postman_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_mc_npc_donors_art.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (ROM $1BD272, attr $29 / $69 H-flip)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "1:1 Literal MC Donor (minish_npcs_02.png r6c6 (16x27 Front, Step, Side, Back))"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "2048 B 1-page Yaze-editable 4BPP donor pack",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "mc_donor_18_staff_elder",
+      "category": "npcs",
+      "active": false,
+      "label": "#18 Staff Elder Walking (Literal 1:1 MC Donor)",
+      "compiled_4bpp": "Data/graphics/npcs/mc_donor_18_staff_elder.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/npcs/mc_donor_18_staff_elder_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/mc_donor_18_staff_elder_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/mc_donor_18_staff_elder_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_mc_npc_donors_art.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (ROM $1BD272, attr $29 / $69 H-flip)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "1:1 Literal MC Donor (mc_npc2.png Band 44 (24x30 Staff Elder poses))"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "2048 B 1-page Yaze-editable 4BPP donor pack",
+        "strict_gutters": true
+      }
     }
   ]
 }

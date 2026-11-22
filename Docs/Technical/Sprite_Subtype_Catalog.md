@@ -9,10 +9,10 @@
 | Metric | Count |
 |---|---:|
 | Tracked Custom / Hooked Sprite IDs | 63 |
-| Total Tracked Sprite + Subtype / World Entries | 168 |
+| Total Tracked Sprite + Subtype / World Entries | 170 |
 | Multi-Variant / Multi-World / Parameterized IDs | 39 |
 | Parameterized Encounter-Index Sprites (`subtype=*`) | 3 |
-| Named ASM Subtype Constants (`!Sub_*`) | 121 |
+| Named ASM Subtype Constants (`!Sub_*`) | 123 |
 
 ## Multi-Variant & Subtype Families (Quick Lookup)
 
@@ -30,7 +30,7 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$25` (37) | Village Dog (Stray) / Eon Dog (Abyss) / Village Dog (Richard's Dog) | `subtype`, `world` | `$00` Village Dog (Stray) [LW] (`!Sub_VillageDog_Stray`)<br>`$00` Eon Dog (Abyss) [Eon] (`!Sub_VillageDog_Stray`)<br>`$01` Village Dog (Richard's Dog) [LW] (`!Sub_VillageDog_Richard`) |
 | `$2C` (44) | Goriya (Auto Palette) / Goriya Boomerang (Projectile) / Goriya (Red) (+4 more) | `subtype` | `$00` Goriya (Auto Palette) (`!Sub_Goriya_Auto`)<br>`$01` Goriya Boomerang (Projectile) (`!Sub_Goriya_Boomerang`)<br>`$02` Goriya (Red) (`!Sub_Goriya_Red`)<br>`$03` Goriya (Blue / Teal) (`!Sub_Goriya_Blue`)<br>`$04` Goriya (Green) (`!Sub_Goriya_Green`)<br>`$05` Goriya (Sand) (`!Sub_Goriya_Sand`)<br>`$06` Goriya (Gold) (`!Sub_Goriya_Gold`) |
 | `$2D` (45) | Horse NPC (Epona) / Fishing Rod Floater | `world`, `spr_misc_a`, `room_or_area` | `$00` Horse NPC (Epona) [LW / OW $00 / Parked]<br>`$00` Fishing Rod Floater [Runtime (SprMiscA=$F1)] |
-| `$30` (48) | Horse & Lon Lon Milk Cart / Malon (Wayward Milk Stand) / Pack Peddler (Curio Merchant) (+5 more) | `subtype`, `world`, `room_or_area` | `$00` Horse & Lon Lon Milk Cart [LW / OW $00/$11/$23] (`!Sub_Wayward_MilkCart`)<br>`$01` Malon (Wayward Milk Stand) [LW / OW $11/$23] (`!Sub_Wayward_MalonMarket`)<br>`$02` Pack Peddler (Curio Merchant) [LW / OW $0A/$12/$23] (`!Sub_Wayward_PackPeddler`)<br>`$03` Postman (Express Courier) [LW / OW $11/$1A/$23] (`!Sub_Wayward_Postman`)<br>`$04` Master Carpenter (Bridge Builder) [LW / OW $12/$2A/$23] (`!Sub_Wayward_Carpenter`)<br>`$06` Anju (Cucco Keeper) [LW / OW $23] (`!Sub_Wayward_Anju`)<br>`$0B` Sweet Granny (Village Elder) [LW / OW $23] (`!Sub_Wayward_SweetGranny`)<br>`$0F` Wise Staff Elder [Any / Room $119] (`!Sub_Wayward_WiseElder`) |
+| `$30` (48) | Horse & Lon Lon Milk Cart / Malon (Wayward Milk Stand) / Pack Peddler (Curio Merchant) (+7 more) | `subtype`, `world`, `room_or_area` | `$00` Horse & Lon Lon Milk Cart [LW / OW $00/$11/$23] (`!Sub_Wayward_MilkCart`)<br>`$01` Malon (Wayward Milk Stand) [LW / OW $11/$23] (`!Sub_Wayward_MalonMarket`)<br>`$02` Pack Peddler (Curio Merchant) [LW / OW $0A/$12/$23] (`!Sub_Wayward_PackPeddler`)<br>`$03` Postman (Express Courier) [LW / OW $11/$1A/$23] (`!Sub_Wayward_Postman`)<br>`$04` Master Carpenter (Bridge Builder) [LW / OW $12/$2A/$23] (`!Sub_Wayward_Carpenter`)<br>`$06` Anju (Cucco Keeper) [LW / OW $23] (`!Sub_Wayward_Anju`)<br>`$0B` Sweet Granny (Village Elder) [LW / OW $23] (`!Sub_Wayward_SweetGranny`)<br>`$0F` Wise Staff Elder [Any / Room $119] (`!Sub_Wayward_WiseElder`)<br>`$10` Talon (MC Ranch Owner) [LW / OW $00/$23] (`!Sub_Wayward_Talon`)<br>`$11` MC Elder (Village Elder) [LW / OW $23] (`!Sub_Wayward_McElder`) |
 | `$34` (52) | River Zora (6 variants: Coral-Teal Walk / Coral-Teal Swim / Swamp Jade Walk / ...) | `subtype` | `$00` River Zora (Coral-Teal Walk) (`!Sub_RiverZora_Walk`)<br>`$01` River Zora (Coral-Teal Swim) (`!Sub_RiverZora_Swim`)<br>`$02` River Zora (Swamp Jade Walk) (`!Sub_RiverZora_JadeWalk`)<br>`$03` River Zora (Swamp Jade Swim) (`!Sub_RiverZora_JadeSwim`)<br>`$04` River Zora (Cobalt Walk) (`!Sub_RiverZora_CobaltWalk`)<br>`$05` River Zora (Cobalt Swim) (`!Sub_RiverZora_CobaltSwim`) |
 | `$46` (70) | Ganon Ball (Energy Volley / Fire Bat) | `subtype`, `room_or_area` | `$00` Ganon Ball (Energy Volley) [UW / Room $0000] (`!Sub_GanonBall_Orb`)<br>`$01` Ganon Ball (Fire Bat) [UW / Room $0000] (`!Sub_GanonBall_Bat`) |
 | `$52` (82) | Collectible (Pineapple & Seashell / Meadow Blade / Rock Meat) | `world`, `room_or_area` | `$00` Collectible (Pineapple & Seashell)<br>`$00` Collectible (Meadow Blade) [Eon / OW $58]<br>`$00` Collectible (Rock Meat) [OW $5E/$B0-$B1/$B8-$B9] |
@@ -105,9 +105,11 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$30` | 48 | `Sprite_WaywardVillager` | `$02` | `!Sub_Wayward_PackPeddler` | `LW` | OW $0A/$12/$23 | Pack Peddler (Curio Merchant) | Travels $23 (AM) -> $12 (Midday) -> $0A (Dusk/Night); Goron/Shrine progress hint + 30r Bombs/Arrows trail refill; LW SP4 ($29/$69); Pack 1 $40/$42/$60/$62 |
 | `$30` | 48 | `Sprite_WaywardVillager` | `$03` | `!Sub_Wayward_Postman` | `LW` | OW $11/$1A/$23 | Postman (Express Courier) | Travels $23 (AM/Night) -> $11 (10-14) -> $1A (15-19); delivers parcel to Malon ($3C/$30 sub $01) for +50r; LW SP4 ($29/$69); Pack 1 $44/$46/$64/$74 |
 | `$30` | 48 | `Sprite_WaywardVillager` | `$04` | `!Sub_Wayward_Carpenter` | `LW` | OW $12/$2A/$23 | Master Carpenter (Bridge Builder) | Travels $12 (AM) -> $2A (Midday) -> $23 SE (Dusk/Night); Hammer ($7EF34B) inspection pays +50r; LW SP4 ($29/$69); Pack 1 $48/$4A/$66/$76 |
-| `$30` | 48 | `Sprite_WaywardVillager` | `$06` | `!Sub_Wayward_Anju` | `LW` | OW $23 | Anju (Cucco Keeper) | Wayward East Cucco Yard (AM/Dusk/Night); counts 3 unique $0B Cuccos brought within 48px for +50r; LW SP4 ($29/$69); Pack 1 $4C/$4E/$68/$69 |
-| `$30` | 48 | `Sprite_WaywardVillager` | `$0B` | `!Sub_Wayward_SweetGranny` | `LW` | OW $23 | Sweet Granny (Village Elder) | Wayward SE (AM) & SW Plaza (Dusk/Night); restores +2 hearts once per area visit if damaged; LW SP4 ($29/$69); Pack 1 $6A/$78/$79 |
+| `$30` | 48 | `Sprite_WaywardVillager` | `$06` | `!Sub_Wayward_Anju` | `LW` | OW $23 | Anju (Cucco Keeper) | Wayward East Cucco Yard (AM/Dusk/Night); counts 3 unique $0B Cuccos brought within 48px for +50r; LW SP4 ($29/$69); Pack 2 $4C/$4E/$68/$69 |
+| `$30` | 48 | `Sprite_WaywardVillager` | `$0B` | `!Sub_Wayward_SweetGranny` | `LW` | OW $23 | Sweet Granny (Village Elder) | Wayward SE (AM) & SW Plaza (Dusk/Night); restores +2 hearts once per area visit if damaged; LW SP4 ($29/$69); Pack 2 $6A/$78/$79 |
 | `$30` | 48 | `Sprite_WaywardVillager` | `$0F` | `!Sub_Wayward_WiseElder` | `Any` | Any / Room $119 | Wise Staff Elder | Placeable anywhere as $30 sub $0F and direct visual upgrade for $07 sub $01 Village Elder in Room $119; LW SP4 ($29/$69); Pack 1 $6C/$6E/$7E |
+| `$30` | 48 | `Sprite_WaywardVillager` | `$10` | `!Sub_Wayward_Talon` | `LW` | OW $00/$23 | Talon (MC Ranch Owner) | Spawned by WaywardTravel_Tick on $23 (17..9) & $00 (10..19 cured); 24x32 literal MC crop in Pack 2 ($6BC000); TradingQuest step 1; LW SP4 ($29/$69) |
+| `$30` | 48 | `Sprite_WaywardVillager` | `$11` | `!Sub_Wayward_McElder` | `LW` | OW $23 | MC Elder (Village Elder) | Spawned by WaywardTravel_Tick on $23 (17..9); 16x24 literal MC crop in Pack 2 ($6BC000); TradingQuest step 2; LW SP4 ($29/$69) |
 | `$34` | 52 | `Sprite_RiverZora` | `$00` | `!Sub_RiverZora_Walk` | `Any` | Any | River Zora (Coral-Teal Walk) | Standalone ID $34 (0 OW/0 UW vanilla); Bank $65; Slot 1 $5400-$57FF; Coral-Teal unified SP-6 (Deku King compatible); Special OW SW $A8/$A9 village scope (OW $2E/$2F untouched) |
 | `$34` | 52 | `Sprite_RiverZora` | `$01` | `!Sub_RiverZora_Swim` | `Any` | Any | River Zora (Coral-Teal Swim) | Standalone ID $34; Bank $65; Slot 1 $5400-$57FF; emerging water bob + ripple ($6A/$7A) + mouth-open talk ($4E) |
 | `$34` | 52 | `Sprite_RiverZora` | `$02` | `!Sub_RiverZora_JadeWalk` | `Any` | Any | River Zora (Swamp Jade Walk) | Standalone ID $34; Bank $65; Slot 1 $5400-$57FF; Swamp Jade & Ruby SP-6 Preset 1 |
@@ -272,6 +274,8 @@ Defined automatically in `Sprites/sprite_registry_ids.asm` (included at the top 
 | `!Sub_Wayward_Anju` | `$06` | `$30` (`Sprite_WaywardVillager`) | Anju (Cucco Keeper) | LW / OW $23 |
 | `!Sub_Wayward_SweetGranny` | `$0B` | `$30` (`Sprite_WaywardVillager`) | Sweet Granny (Village Elder) | LW / OW $23 |
 | `!Sub_Wayward_WiseElder` | `$0F` | `$30` (`Sprite_WaywardVillager`) | Wise Staff Elder | Any / Room $119 |
+| `!Sub_Wayward_Talon` | `$10` | `$30` (`Sprite_WaywardVillager`) | Talon (MC Ranch Owner) | LW / OW $00/$23 |
+| `!Sub_Wayward_McElder` | `$11` | `$30` (`Sprite_WaywardVillager`) | MC Elder (Village Elder) | LW / OW $23 |
 | `!Sub_RiverZora_Walk` | `$00` | `$34` (`Sprite_RiverZora`) | River Zora (Coral-Teal Walk) | Any |
 | `!Sub_RiverZora_Swim` | `$01` | `$34` (`Sprite_RiverZora`) | River Zora (Coral-Teal Swim) | Any |
 | `!Sub_RiverZora_JadeWalk` | `$02` | `$34` (`Sprite_RiverZora`) | River Zora (Swamp Jade Walk) | Any |

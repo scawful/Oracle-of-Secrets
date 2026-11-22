@@ -91,6 +91,8 @@ SUB_POSTMAN = 0x03
 SUB_CARPENTER = 0x04
 SUB_ANJU = 0x06
 SUB_SWEET_GRANNY = 0x0B
+SUB_TALON = 0x10
+SUB_MC_ELDER = 0x11
 SUB_WISE_ELDER = 0x0F
 SPR_ID_WAYWARD = 0x30
 HORSE_MASK_ID = 0x09
@@ -554,8 +556,8 @@ class WaywardTravelersTest(unittest.TestCase):
             self.assertEqual(len(h.dma_transfers), 32)
 
     def test_03_bug4_3d_oam_patch_and_ranch_girl_malon_upgrade(self) -> None:
-        # Bug #4: $0DB080+$3D bumped $82 -> $84; $0DB080+$3C stays untouched $82!
-        self.assertEqual(self.rom[lorom_pc(0x0DB080 + 0x3D)], 0x84)
+        # Bug #4: $0DB080+$3D bumped $82 -> $85 (2x 8x8 shadow); $0DB080+$3C stays untouched $82!
+        self.assertEqual(self.rom[lorom_pc(0x0DB080 + 0x3D)], 0x85)
         self.assertEqual(self.rom[lorom_pc(0x0DB080 + 0x3C)], 0x82)
 
         h = self.new_harness()
@@ -576,9 +578,9 @@ class WaywardTravelersTest(unittest.TestCase):
         h.put(WW_VRAM_STATE, 0x01)
         h.put(SPR_GFX + slot, 0x00)
         h.call_jsl(self.labels["ChickenLady"], x=slot, dbr=0x05)
-        oam = h.read_oam(4)
+        oam = h.read_oam(5)
         self.assertEqual([(c, p, hi) for _, _, c, p, hi in oam], [
-            (0x48, 0x29, 0x02), (0x6C, 0x29, 0x00), (0x6D, 0x29, 0x00), (0x6C, 0x28, 0x02),
+            (0x48, 0x29, 0x02), (0x6C, 0x29, 0x00), (0x6D, 0x29, 0x00), (0x6C, 0x28, 0x00), (0x6D, 0x28, 0x00),
         ])
 
         # Verify curse Ocarina + milk sale preserved
@@ -672,24 +674,32 @@ class WaywardTravelersTest(unittest.TestCase):
         h.call_jsl(self.labels["Sprite_WaywardVillager_Prep"], x=slot, dbr=0x00)
         h.put(WW_VRAM_STATE, 0x01)
 
-        # Frame 0 Left ($29), then Frame 1 Right ($69) + 2x 16x16 ground shadows
+        # Frame 0 Left ($29), then Frame 1 Right ($69) + 4x 8x8 ground shadows
         h.put(SPR_MISCA + slot, 0x00)
         h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=slot, dbr=0x00)
-        oam = h.read_oam(8)
-        self.assertEqual([c for _, _, c, _, _ in oam], [0x40, 0x42, 0x44, 0x60, 0x62, 0x64, 0x6C, 0x6C])
-        self.assertEqual([p for _, _, _, p, _ in oam], [0x29] * 6 + [0x28] * 2)
+        oam = h.read_oam(10)
+        self.assertEqual([c for _, _, c, _, _ in oam], [0x40, 0x42, 0x44, 0x60, 0x62, 0x64, 0x6C, 0x6D, 0x6C, 0x6D])
+        self.assertEqual([p for _, _, _, p, _ in oam], [0x29] * 6 + [0x28] * 4)
+        self.assertEqual([hi for _, _, _, _, hi in oam], [0x02] * 6 + [0x00] * 4)
         sx_mid = oam[1][0]
-        self.assertEqual((oam[6][0], oam[7][0]), ((sx_mid + 14) & 0xFF, (sx_mid + 3) & 0xFF))
+        self.assertEqual(
+            (oam[6][0], oam[7][0], oam[8][0], oam[9][0]),
+            ((sx_mid + 14) & 0xFF, (sx_mid + 22) & 0xFF, (sx_mid + 3) & 0xFF, (sx_mid + 11) & 0xFF),
+        )
 
         h.put(SPR_MISCA + slot, 0x01)
         h.put(SPR_FRAME + slot, 0x01)
         h.put(0x1A, 0x20)
         h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=slot, dbr=0x00)
-        oam = h.read_oam(8)
-        self.assertEqual([c for _, _, c, _, _ in oam], [0x46, 0x42, 0x44, 0x66, 0x68, 0x6A, 0x6C, 0x6C])
-        self.assertEqual([p for _, _, _, p, _ in oam], [0x69] * 6 + [0x28] * 2)
+        oam = h.read_oam(10)
+        self.assertEqual([c for _, _, c, _, _ in oam], [0x46, 0x42, 0x44, 0x66, 0x68, 0x6A, 0x6C, 0x6D, 0x6C, 0x6D])
+        self.assertEqual([p for _, _, _, p, _ in oam], [0x69] * 6 + [0x28] * 4)
+        self.assertEqual([hi for _, _, _, _, hi in oam], [0x02] * 6 + [0x00] * 4)
         sx_mid = oam[1][0]
-        self.assertEqual((oam[6][0], oam[7][0]), ((sx_mid - 14) & 0xFF, (sx_mid - 3) & 0xFF))
+        self.assertEqual(
+            (oam[6][0], oam[7][0], oam[8][0], oam[9][0]),
+            ((sx_mid - 14) & 0xFF, (sx_mid - 6) & 0xFF, (sx_mid - 3) & 0xFF, (sx_mid + 5) & 0xFF),
+        )
 
         # Epona yield ($02B2 == $09)
         solid_before = h.solid_count
@@ -716,28 +726,35 @@ class WaywardTravelersTest(unittest.TestCase):
         h.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
         self.assertEqual(self._active_wayward(h), [(SUB_MILK_CART, 0x01, 0x0220, 0x01E8)])
         self.assertEqual(h.get(WW_VRAM_PACK), 0x00)
-        # Verify per-subtype OAM allocation efficiency ($0E40,X & $1F): MilkCart=8 (6 body + 2 shadow)!
-        self.assertEqual(h.get(0x7E0E40 + 15) & 0x1F, 8)
+        # Verify per-subtype OAM allocation efficiency ($0E40,X & $1F): MilkCart=10 (6 body + 4 shadow)!
+        self.assertEqual(h.get(0x7E0E40 + 15) & 0x1F, 10)
 
-        # 2. Full 24h Wave 1 + Wave 2 schedule verification (dual-ROM coords!)
+        # 2. Full 24h Wave 1 + Pack 2 MC Cast schedule verification (dual-ROM coords!)
         expectations = [
-            # Pack 0 (Wave 1)
+            # Pack 0 (Wave 1) & Pack 2 Talon Ranch midday/dusk
             (0x00, 7,  1, 0, [(SUB_MILK_CART, 0x01, 0x0220, 0x01E8)]),
+            (0x00, 13, 1, 2, [(SUB_TALON, 0x00, 0x0220, 0x01E8)]),
             (0x23, 13, 1, 0, [(SUB_MILK_CART, 0x01, 0x06F0, 0x0930), (SUB_MALON_MARKET, 0x00, 0x0720, 0x0930)]),
             (0x11, 18, 1, 0, [(SUB_MILK_CART, 0x00, 0x0380, 0x0568), (SUB_MALON_MARKET, 0x00, 0x03A0, 0x0580)]),
             (0x00, 22, 1, 0, [(SUB_MILK_CART, 0x01, 0x0220, 0x01E8)]),
-            # Pack 1 (Wave 2: Anju & Sweet Granny; Pack Peddler, Postman & Master Carpenter schedules disabled)
-            (0x23, 8,  1, 1, [
+            # Pack 2 (Wayward MC Cast Bank $6B: Anju, Sweet Granny, Talon, MC Elder)
+            (0x23, 8,  1, 2, [
                 (SUB_ANJU,         0x00, 0x08B0, 0x09C0),
                 (SUB_SWEET_GRANNY, 0x00, 0x0960, 0x0AC0),
+                (SUB_TALON,        0x00, 0x06F8, 0x0930),
+                (SUB_MC_ELDER,     0x00, 0x0730, 0x0930),
             ]),
-            (0x23, 18, 1, 1, [
+            (0x23, 18, 1, 2, [
                 (SUB_ANJU,         0x00, 0x08B0, 0x09C0),
                 (SUB_SWEET_GRANNY, 0x00, 0x0740, 0x0B00),
+                (SUB_TALON,        0x00, 0x06F8, 0x0930),
+                (SUB_MC_ELDER,     0x00, 0x0730, 0x0930),
             ]),
-            (0x23, 22, 1, 1, [
+            (0x23, 22, 1, 2, [
                 (SUB_ANJU,         0x00, 0x08B0, 0x09C0),
                 (SUB_SWEET_GRANNY, 0x00, 0x0740, 0x0B00),
+                (SUB_TALON,        0x00, 0x06F8, 0x0930),
+                (SUB_MC_ELDER,     0x00, 0x0730, 0x0930),
             ]),
             (0x11, 12, 1, 0, []),
             (0x1A, 17, 1, 0, []),
@@ -758,22 +775,22 @@ class WaywardTravelersTest(unittest.TestCase):
             for slot in range(16):
                 if hc.get(SPR_STATE + slot) and hc.get(SPR_TYPE + slot) == SPR_ID_WAYWARD:
                     sub = hc.get(SPR_SUBTYPE + slot)
-                    want_oam = 8 if sub == SUB_MILK_CART else (6 if sub == SUB_PACK_PEDDLER else 4)
+                    want_oam = 10 if sub == SUB_MILK_CART else (8 if sub in (SUB_PACK_PEDDLER, SUB_TALON) else 5)
                     self.assertEqual(hc.get(0x7E0E40 + slot) & 0x1F, want_oam, f"OAM alloc mismatch sub=${sub:02X}")
 
-        # 3. Pack Coherence Guard: if Pack 1 is live on $23 at 09:00 and hour rolls to 10:00,
-        #    MUST NOT spawn Pack 0 (Malon/Cart) or overwrite Pack 1 VRAM mid-visit!
+        # 3. Pack Coherence Guard: if Pack 2 is live on $23 at 09:00 and hour rolls to 10:00,
+        #    MUST NOT spawn Pack 0 (Malon/Cart) or overwrite Pack 2 VRAM mid-visit!
         hp = self.new_harness()
         hp.put(0x10, 0x09)
         hp.put(0x8A, 0x23)
         hp.put(TIME_HOURS, 9)
         hp.put(SIDEQUEST2, 0x01)
         hp.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
-        self.assertEqual(hp.get(WW_VRAM_PACK), 0x01)
+        self.assertEqual(hp.get(WW_VRAM_PACK), 0x02)
         hp.put(WW_VRAM_STATE, 0x01)
         hp.put(TIME_HOURS, 10)  # Rolls into Pack 0 window while standing on $23!
         hp.call_jsl(self.labels["WaywardTravel_Tick"], dbr=0x00)
-        self.assertEqual(hp.get(WW_VRAM_PACK), 0x01, "Pack coherence must keep Pack 1 active!")
+        self.assertEqual(hp.get(WW_VRAM_PACK), 0x02, "Pack coherence must keep Pack 2 active!")
         self.assertEqual(hp.get(WW_VRAM_STATE), 0x01)
         self.assertTrue(all(sub >= 2 for sub, _, _, _ in self._active_wayward(hp)))
 
@@ -844,13 +861,13 @@ class WaywardTravelersTest(unittest.TestCase):
         h.put(SPR_STATE + anju, 0x09)
         h.put(SPR_SUBTYPE + anju, SUB_ANJU)
         h.put(WW_VRAM_STATE, 0x01)
-        h.put(WW_VRAM_PACK, 0x01)
+        h.put(WW_VRAM_PACK, 0x02)
         h.put(WW_LAST_AREA, 0x23)
         h.put16(RUPEES, 100)
 
-        # Idle OAM = Stand ($4C/$68/$69 + $6C shadow)
+        # Idle OAM = Stand ($4C/$68/$69 + 2x 8x8 $6C/$6D shadow)
         h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=anju, dbr=0x00)
-        self.assertEqual([(c, p) for _, _, c, p, _ in h.read_oam(4)], [(0x4C, 0x29), (0x68, 0x29), (0x69, 0x29), (0x6C, 0x28)])
+        self.assertEqual([(c, p) for _, _, c, p, _ in h.read_oam(5)], [(0x4C, 0x29), (0x68, 0x29), (0x69, 0x29), (0x6C, 0x28), (0x6D, 0x28)])
 
         # Cucco #1 walking nearby ($09, slot 1) + distant Cucco (slot 4, > 48px away)
         h.put(SPR_STATE + 1, 0x09); h.put(SPR_TYPE + 1, 0x0B); h.set_spr_pos(0x08C0, 0x09C8, 1)
@@ -881,7 +898,7 @@ class WaywardTravelersTest(unittest.TestCase):
 
         # Next frame draws Anju Wave ($4E/$68/$69 + $6C shadow)!
         h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=anju, dbr=0x00)
-        self.assertEqual([c for _, _, c, _, _ in h.read_oam(4)], [0x4E, 0x68, 0x69, 0x6C])
+        self.assertEqual([c for _, _, c, _, _ in h.read_oam(5)], [0x4E, 0x68, 0x69, 0x6C, 0x6D])
 
     def test_10_quest2_postman_ranch_village_delivery(self) -> None:
         h = self.new_harness()
@@ -1049,14 +1066,14 @@ class WaywardTravelersTest(unittest.TestCase):
         h.put(SPR_STATE + gr, 0x09)
         h.put(SPR_SUBTYPE + gr, SUB_SWEET_GRANNY)
         h.put(WW_VRAM_STATE, 0x01)
-        h.put(WW_VRAM_PACK, 0x01)
+        h.put(WW_VRAM_PACK, 0x02)
         h.put(WW_LAST_AREA, 0x23)
         h.put(MAX_HP, 0x40)
         h.put(CUR_HP, 0x20)  # Damaged!
         h.talk_accept = True
 
         h.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=gr, dbr=0x00)
-        self.assertEqual([c for _, _, c, _, _ in h.read_oam(4)], [0x6A, 0x78, 0x79, 0x6C])
+        self.assertEqual([c for _, _, c, _, _ in h.read_oam(5)], [0x6A, 0x78, 0x79, 0x6C, 0x6D])
         self.assertEqual(h.get(HEART_REFILL), 0x10)
         self.assertEqual(h.get(WQ_GRANNY_FED), 0x01)
         self.assertEqual(h.msg_log[-1], 0x0188)

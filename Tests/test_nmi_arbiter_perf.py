@@ -434,6 +434,7 @@ def assemble_arbiter_fixture(
             "Masks/korl_mount.asm",
             "Masks/horse_mounted_helpers.asm",
             "Sprites/NPCs/wayward_villager.asm",
+            "Core/Generated/npc_roster_tables.asm",
         ):
             txt = re.sub(r"(?m)^(\s*)assert\s+read\d.*$", r"\1; [stripped]", txt)
         (folder / rel).write_text(txt, encoding="utf-8")
@@ -451,6 +452,7 @@ def assemble_arbiter_fixture(
         "Data/graphics/enemies/hylian_guard.4bpp",
         "Data/graphics/npcs/wayward_wave1.4bpp",
         "Data/graphics/npcs/wayward_wave2.4bpp",
+        "Data/graphics/npcs/wayward_mc_cast.4bpp",
     ]
     if real_all_lanes:
         bin_rels.extend([

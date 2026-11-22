@@ -315,9 +315,9 @@ incsrc "Overworld/custom_gfx.asm"
             attr = 0x69 if facing else 0x29
             dxs = dx_r if facing else dx_l
             out = [((sx + dxs[i]) & 0xFF, (sy + dy_t[i]) & 0xFF, chrs[i], attr, 0x02) for i in range(6)]
-            sh_dxs = (-14, -3) if facing else (14, 3)
-            out.append(((sx + sh_dxs[0]) & 0xFF, (sy + 10) & 0xFF, 0x6C, 0x28, 0x02))
-            out.append(((sx + sh_dxs[1]) & 0xFF, (sy + 10) & 0xFF, 0x6C, 0x28, 0x02))
+            sh_dxs = (-14, -6, -3, 5) if facing else (14, 22, 3, 11)
+            for idx, dx in enumerate(sh_dxs):
+                out.append(((sx + dx) & 0xFF, (sy + 10) & 0xFF, 0x6D if (idx & 1) else 0x6C, 0x28, 0x00))
             return out
 
         h.put(0x0DD0 + slot, 0x09)
@@ -330,36 +330,37 @@ incsrc "Overworld/custom_gfx.asm"
         h.call_jsl(self.wayward_syms["Sprite_WaywardVillager_Prep"], x=slot, dbr=0x00)
         h.put(0x7F57EA, 0x01)  # VramState = 1
         h.put(0x7F57EB, 0x00)  # Pack = Wave1
-        for sx, sy in ((16, 16), (120, 120), (239, 213)):
+        for sx, sy in ((16, 16), (120, 120), (233, 213)):
             for frame in (0, 1):
                 for facing in (0, 1):
-                    for k in range(32):
+                    for k in range(40):
                         h.put(0x0800 + k, 0xEE)
-                    for k in range(8):
+                    for k in range(10):
                         h.put(0x0A20 + k, 0xEE)
                     h.set_spr_pos(0x0100 + sx, 0x0100 + sy, slot)
                     h.put(0x0D90 + slot, frame)
                     h.put(0x0DA0 + slot, facing)
                     h.call_jsl(self.wayward_syms["Sprite_WaywardVillager_Long"], x=slot, dbr=0x34)
                     self.assertEqual(
-                        h.read_oam(8),
+                        h.read_oam(10),
                         expected_cart_oam(sx, sy, frame, facing),
                         f"MilkCart OAM mismatch at ({sx},{sy}) frame={frame} facing={facing}",
                     )
 
-        # Verify slow boundary paths (SX=15, SX=240, SY=15, SY=214) still clip properly
+        # Verify slow boundary paths (SX=15, SX=234, SX=240, SY=15, SY=214) clip/avoid wrap cleanly
         for sx, sy, hidden_idx in ((15, 120, 0), (240, 120, 2), (120, 214, 6)):
             h.set_spr_pos(0x0100 + sx, 0x0100 + sy, slot)
             h.put(0x0D90 + slot, 0)
             h.put(0x0DA0 + slot, 0)
             h.call_jsl(self.wayward_syms["Sprite_WaywardVillager_Long"], x=slot, dbr=0x34)
-            oam = h.read_oam(8)
+            oam = h.read_oam(10)
             if sy == 214:
                 self.assertEqual(oam[hidden_idx][1], 0xF0, "Shadow Y+10=224 ($E0) must hide via slow path")
             elif sx == 15:
                 self.assertEqual(oam[hidden_idx][4], 0x03, "Negative X=-1 must set OAM X8 bit in slow path")
             elif sx == 240:
                 self.assertEqual(oam[hidden_idx][1], 0xF0, "X+16=256 out-of-range must hide via slow path")
+                self.assertEqual(oam[7][1], 0xF0, "Left-facing shadow R SX+22=262 must hide via slow path")
 
     def test_05_korok_nmi_streamer_and_zero_midframe_2100(self) -> None:
         h = DmaCapturingHarness(self.lib, self.korok_rom, self.korok_syms, default_db=0x00)

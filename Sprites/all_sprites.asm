@@ -68,6 +68,9 @@ incsrc "Sprites/NPCs/mm_deku_cast.asm"
 incsrc "Sprites/NPCs/sea_zora_cast.asm"
 %log_end("sea_zora_cast", !LOG_SPRITES)
 
+if !DISABLE_ITEMS == 0
+  !WAYWARD_TRADING_HOOKS = 1
+endif
 %log_start("wayward_villager", !LOG_SPRITES)
 incsrc "Sprites/NPCs/wayward_villager.asm"
 %log_end("wayward_villager", !LOG_SPRITES)
