@@ -502,6 +502,9 @@ Underworld_LoadRoom_ExitHook:
   ;
   ; Room ID is mirrored in $7E00A0 (direct page $A0).
   SEP #$20
+if defined("OCARINA_SONGS_ENGINE_INCLUDED")
+  JSL Ocarina_ResetState_Long
+endif
   LDA.b $A0
   CMP.b #$27 : BEQ .do_watergate
   CMP.b #$25 : BNE .skip_watergate

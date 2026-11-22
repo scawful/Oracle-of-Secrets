@@ -835,7 +835,21 @@ GaroMaskOwned     = $7EF3AF
 BombchuAmmo       = $7EF3B0   ; 0..20; independent of Bombs ($7EF343)
 !BOMBCHU_AMMO_MAX  = 20
 ; AC..B0 contain the published Items ownership/ammo fields above.
-; B1 remains excluded for pending SongBits; preserve checkpoint fences.
+; Per-song Ocarina bitfield ($7EF3B1, reserved slot between BombchuAmmo and
+; SkySoaringLearned; preserves checkpoint fences). Covered by vanilla five-page
+; SaveGameFile copy/checksum and cleared on new-file init ($0CC321).
+; Bit 7 (!SongBit_Active) marks SongBits authoritative; when 0, legacy saves
+; fall back to Flute ($7EF34C) + SideQuestProg2 (!SideQuest2_EponaSong) until
+; the first song grant migrates them cleanly without losing progress.
+!SONG_BITS_DEFINED = 1
+SongBits          = $7EF3B1
+!SongBit_Healing  = $01 ; Song 1: Song of Healing
+!SongBit_Storms   = $02 ; Song 2: Song of Storms
+!SongBit_Soaring  = $04 ; Song 3: Song of Soaring
+!SongBit_Time     = $08 ; Song 4: Song of Time
+!SongBit_Secrets  = $10 ; Song 5: Song of Secrets
+!SongBit_Epona    = $20 ; Song 6: Epona's Song (mirrors !SideQuest2_EponaSong)
+!SongBit_Active   = $80 ; Bit 7 set once SongBits is authoritative
 ; Two separate unassigned ranges remain around the granted checkpoint state.
 ; The Soaring engine reads this token. An explicitly bound approved watch-log
 ; conversation grants it only after its terminator and normal window close.

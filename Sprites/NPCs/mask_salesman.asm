@@ -117,15 +117,25 @@ Sprite_MaskSalesman_Main:
   InquiryHandler:
   {
     %PlayAnimation(0, 1, 16)
-    ; Player has a Lv1 Ocarina, skip to the you got it message
-    LDA.l $7EF34C : CMP.b #$01 : BEQ .has_ocarina
-      ; Player has no Ocarina or Lv2 Ocarina
+    ; Player owns the Ocarina ($7EF34C >= 1) and has not yet learned Song of Healing
+    LDA.l $7EF34C : BEQ .shop_prompt
+if defined("OCARINA_SONGS_ENGINE_INCLUDED")
+      LDA.b #$01 : JSL Ocarina_SongLearned_Bank6A : BCC .has_ocarina
+else
+      CMP.b #$02 : BCC .has_ocarina
+endif
+    .shop_prompt
+      ; Player has no Ocarina or already knows Song of Healing
       ; Do you want to buy a mask?
       %ShowSolicitedMessage($E5) : BCC .didnt_converse
         LDA $1CE8 : BNE .player_said_no
 
         ; Player wants to buy a mask
+if defined("OCARINA_SONGS_ENGINE_INCLUDED")
+        LDA.b #$01 : JSL Ocarina_SongLearned_Bank6A : BCS .has_song_healing
+else
         LDA.l $7EF34C : CMP.b #$02 : BCS .has_song_healing
+endif
 
           ; No Ocarina yet
           %GotoAction(1)
@@ -164,26 +174,28 @@ Sprite_MaskSalesman_Main:
     RTS
   }
 
-  ; 0x02 - Link has the Ocarina, but not all the songs
+  ; 0x02 - Link has the Ocarina, waiting for Link to talk to Mask Salesman
   HasOcarina:
   {
     %PlayAnimation(0, 1, 16)
-    %ShowSolicitedMessage($081) ; Oh! You got it!
-    %GotoAction(3)
+    %ShowSolicitedMessage($081) : BCC .didnt_converse ; Oh! You got it!
+      %GotoAction(3)
+    .didnt_converse
     RTS
   }
 
-  ; 0x03
+  ; 0x03 - Teach Song of Healing (Song 1)
   TeachLinkSong:
   {
-    LDA #$02 : STA $7EF34C ; Increment the number of songs Link has
-    ; Set journal flag: Mask Salesman taught Song of Healing
+if defined("OCARINA_SONGS_ENGINE_INCLUDED")
+    LDA.b #$01 : JSL Ocarina_GrantSong_Long
+else
+    LDA.l $7EF34C : CMP.b #$02 : BCS .flute_ok
+      LDA.b #$02 : STA.l $7EF34C
+    .flute_ok
     LDA.l SideQuestProg2 : ORA.b #$04 : STA.l SideQuestProg2
-    LDA.b #$13
-    STA.w $0CF8
-    JSL $0DBB67 ;  Link_CalculateSFXPan
-    ORA.w $0CF8
-    STA $012E ; Play the song learned sound
+endif
+    LDA.b #$13 : STA.w $012E ; Centered Song of Healing learned sound
     %GotoAction(0)
     RTS
   }

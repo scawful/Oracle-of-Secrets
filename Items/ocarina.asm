@@ -177,49 +177,60 @@ ReturnFromFluteHook:
 LinkItem_NewFlute:
 {
   ; Code for the flute item (with or without the bird activated)
+  ; Ocarina_FrameTick_Long (LinkMain_FrameHook) owns ticking $03F0, per-song
+  ; SPC700 cooldown, and BGM volume restore ($F3) even if the Ocarina is
+  ; unequipped mid-song. Guard against external $03F0 clears ($09ACB8) wrapping.
   BIT.b $3A : BVC .y_button_not_held
-    DEC.w $03F0 : LDA.w $03F0 : BNE ReturnFromFluteHook
-    LDA.b $3A : AND.b #$BF : STA.b $3A
-    ; Restore full BGM volume ($F3) once the Ocarina song finishes, unless a
-    ; track switch or fade command is already queued in $012C.
-    LDA.w $012C : BNE .y_button_not_held
-      LDA.b #$F3 : STA.w $012C
+    LDA.w $03F0 : BNE ReturnFromFluteHook
+    LDA.b #$40 : TRB.b $3A
   .y_button_not_held
 
-  ; Check for Switch Swong
+  ; Check for Switch Song
   JSR UpdateFluteSong
   JSR Link_CheckNewY_ButtonPress : BCC ReturnFromFluteHook
-    ; No song learned ($7EF34C < 2): error beep only, no song, SongFlag
-    ; unchanged. Same as vanilla's unusable Mushroom in LinkItem_Powder:
-    ; $07A2A8 LDA #$3C : JSR PlaySFX_Set2 ($078028), then $07A30C clears
-    ; $3A bit 6 (set by CheckYButtonPress $07B073) so the next Y press works.
-    ; UpdateFluteSong just validated CurrentSong: 0 = no learned song.
+    ; Cooldown gate: silently debounce presses while a song is still playing on
+    ; the SPC700 so cross-channel SFX1/2/3 overlap, InitSFX1 Voice-7 dual
+    ; ownership, and double-effect re-entrancy cannot occur.
+    if defined("OCARINA_SONGS_ENGINE_INCLUDED")
+      LDA.l Ocarina_Cooldown : BEQ .cooldown_ready
+        LDA.b #$40 : TRB.b $3A
+        RTS
+      .cooldown_ready
+    endif
+    ; No song learned ($7EF34C < 2 and no SongBits): error beep only, no song,
+    ; SongFlag unchanged. UpdateFluteSong just validated CurrentSong: 0 = none.
     LDA.w $030F : BNE .has_song
       LDA.b #$3C : JSR Player_DoSfx2
       LDA.b $3A : AND.b #$BF : STA.b $3A
       RTS
     .has_song
-    ; Success... play the flute. Duck BGM to half volume ($F2) so loud
-    ; overworld tracks never overpower the Ocarina melody, and emit all 6
-    ; songs center-panned (no Player_DoSfx* X-position stereo drop).
-    LDA.b #$80 : STA.w $03F0
-    LDA.w $012C : BNE +
-      LDA.b #$F2 : STA.w $012C
-    +
+    ; Song of Soaring validates active Travel Bird before arming cooldown/SFX.
+    CMP.b #$03 : BEQ .song_of_soaring
 
-    LDA.w $030F : CMP.b #$01 : BEQ .song_of_healing
-                  CMP.b #$02 : BEQ .song_of_storms
-                  CMP.b #$03 : BEQ .song_of_soaring
-                  CMP.b #$04 : BEQ .song_of_time
-                  CMP.b #$05 : BNE +
-                    JSL OcarinaEffect_Secrets
-                    RTS
-                  +
-                  CMP.b #$06 : BNE +
-                    JSL OcarinaEffect_Epona
-                    RTS
-                  +
-                  JMP .song_of_healing
+    ; Arm $03F0=$80 (fresh-cast contract for Garo/VillageDog), per-song audio
+    ; cooldown, and half-volume BGM duck ($F2).
+    if defined("OCARINA_SONGS_ENGINE_INCLUDED")
+      JSL Ocarina_ArmCast_Long
+    else
+      LDA.b #$80 : STA.w $03F0
+      LDA.w $012C : BNE +
+        LDA.b #$F2 : STA.w $012C
+      +
+      LDA.w $030F
+    endif
+
+    CMP.b #$01 : BEQ .song_of_healing
+    CMP.b #$02 : BEQ .song_of_storms
+    CMP.b #$04 : BEQ .song_of_time
+    CMP.b #$05 : BNE +
+      JSL OcarinaEffect_Secrets
+      RTS
+    +
+    CMP.b #$06 : BNE +
+      JSL OcarinaEffect_Epona
+      RTS
+    +
+    JMP .song_of_healing
     .song_of_time
     LDA.b #$27 : STA.w $012F
     LDA.b #$02 : STA.b SongFlag
@@ -239,6 +250,27 @@ LinkItem_NewFlute:
     RTS
 
   .song_of_soaring
+  ; Outdoors in Light World: if a Travel Bird ($27) is already active, silently
+  ; ignore the replay so we never restart $3E or re-arm cooldown mid-pickup.
+  LDA.b $1B : BNE .soaring_arm
+  LDA.b $8A : CMP.b #$40 : BCS .soaring_arm
+  LDX.b #$04
+  .check_existing_bird
+    LDA.w $0C4A, X : CMP.b #$27 : BNE .next_existing_bird
+      LDA.b #$40 : TRB.b $3A
+      RTS
+    .next_existing_bird
+    DEX : BPL .check_existing_bird
+
+  .soaring_arm
+  if defined("OCARINA_SONGS_ENGINE_INCLUDED")
+    LDA.b #$03 : JSL Ocarina_ArmCast_Long
+  else
+    LDA.b #$80 : STA.w $03F0
+    LDA.w $012C : BNE +
+      LDA.b #$F2 : STA.w $012C
+    +
+  endif
   LDA.b #$3E : STA.w $012E
 
   ; Are we indoors?
@@ -258,16 +290,6 @@ LinkItem_NewFlute:
     JSL SpecialSoaring_Open
     RTS
   .normal_soaring
-
-  LDX.b #$04
-
-  .next_ancillary_slot
-
-  ; Is there already a travel bird effect in this slot?
-  LDA $0C4A, X : CMP.b #$27 : BEQ .early_return
-
-  ; If there isn't one, keep checking.
-  DEX : BPL .next_ancillary_slot
 
   ; Paul's weathervane stuff Do we have a normal flute (without bird)?
   LDA $7EF34C : CMP.b #$02 : BNE .travel_bird_already_released
@@ -391,21 +413,29 @@ org $0986A7 ; @hook module=Items name=ItemReceipt_SecretScroll kind=jml target=I
 assert pc() == $0986AB
 pullpc
 
-; Clear Ocarina hold timer ($03F0), Y-action latch ($3A bit 6), and restore BGM
-; volume ($F3) when an error beep fires or Moosh detransforms away from flute.
+; Clear Ocarina hold timer ($03F0), cooldown/duck state, Y-action latch ($3A bit 6),
+; and restore BGM volume ($F3) when an error beep fires or Moosh detransforms.
 Ocarina_RestoreBgmDuck_Near:
 {
   JSL Ocarina_RestoreBgmDuck_Long
   RTS
 }
-; Entered via JML from OcarinaEffect_Epona (A = SFX2 ID, M=8) so Bank $2B keeps 0 B delta.
+; Entered via JML from OcarinaEffect_Epona / OcarinaEffect_SummonStorms (A = SFX2 ID, M=8)
+; so Bank $2B keeps <= 0 B delta.
 Ocarina_Sfx2AndRestoreDuck:
 {
+if defined("OCARINA_SONGS_ENGINE_INCLUDED")
+  JML Ocarina_Sfx2AndRestoreDuck_Bank6A
+else
   STA.l $7E012E
+endif
   ; fall through into Ocarina_RestoreBgmDuck_Long
 }
 Ocarina_RestoreBgmDuck_Long:
 {
+if defined("OCARINA_SONGS_ENGINE_INCLUDED")
+  JML Ocarina_RestoreBgmDuck_Bank6A
+else
   PHP : SEP #$20
   LDA.b #$00 : STA.l $7E03F0
   LDA.b #$40 : TRB.b $3A
@@ -417,6 +447,7 @@ Ocarina_RestoreBgmDuck_Long:
 .keep
   PLP
   RTL
+endif
 }
 
 ; Dungeons/hot_floor.asm owns $07FFA0-$07FFFF.
@@ -521,8 +552,7 @@ OcarinaEffect_SummonStorms:
     RTL
 
   .error_beep
-  LDA.b #$3C : STA.w $012E ; Error beep
-  RTL
+  LDA.b #$3C : JML Ocarina_Sfx2AndRestoreDuck ; Error beep + clear SongFlag/cooldown/duck
 
   .check_for_magic_bean
   ; Water whichever planted bean spot matches the current outdoor screen ($00/$2D/$15/$33).
@@ -699,13 +729,16 @@ ResetOcarinaFlag:
   ; Rain flag is now only cleared when player plays Song of Storms again.
   ; The visibility is controlled in ZSCustomOverworld.asm.
   ; Song tint ticking handled in HUD_ClockDisplay (Overworld/time_system.asm).
-  ; If an Ocarina song was still ducking BGM ($03F0 != 0) when transitioning
-  ; screens, restore full BGM volume ($F3) unless another music command is queued.
+  ; Clear Ocarina hold/cooldown and restore BGM volume ($F3) if still ducked.
+if defined("OCARINA_SONGS_ENGINE_INCLUDED")
+  JSL Ocarina_ResetState_Long
+else
   LDA.w $03F0 : BEQ +
     STZ.w $03F0
     LDA.w $012C : BNE +
       LDA.b #$F3 : STA.w $012C
   +
+endif
   LDA.w $0416 : ASL A
   RTL
 }
@@ -762,6 +795,9 @@ UpdateFluteSong_Long:
 ; (old Elegy of Stone saves/cheats) no longer teaches song 6.
 Ocarina_SongLearned_Long:
 {
+if defined("OCARINA_SONGS_ENGINE_INCLUDED")
+  JML Ocarina_SongLearned_Bank6A
+else
   PHA
   CMP.b #$01 : BCC .no
   CMP.b #$07 : BCS .no
@@ -773,6 +809,7 @@ Ocarina_SongLearned_Long:
   LDA.l SideQuestProg2 : AND.b #!SideQuest2_EponaSong : BNE .yes
 .no
   PLA : CLC : RTL
+endif
 }
 
 ; Out: A = CurrentSong when it is learned, else the lowest learned song,
@@ -791,31 +828,25 @@ Ocarina_ValidSong_Long:
 }
 
 ; Epona's Song calls Epona (decisions.org 2026-11-16). Melody: slot-6 notes
-; ($1B, Elegy's) until Epona's Song is scored. Refused calls play the error chime.
+; ($1B, Elegy's) until Epona's Song is scored. Refused calls play ONLY the
+; error chime (never leaking SFX1.$1B on the same frame).
 OcarinaEffect_Epona:
 {
   STZ.b SongFlag
   ; Eon Abyss outdoors ($1B == 0, $40 <= $8A < $80) transforms into Moosh form.
-  ; Clear the 128-frame Ocarina hold timer ($03F0), Y-action latch ($3A bit 6),
-  ; and restore BGM volume ($F3) because Moosh clears $0303 so LinkItem_NewFlute
-  ; no longer runs to tick $03F0 down.
+  ; Clear Ocarina hold/cooldown/Y-latch and restore BGM volume ($F3).
   LDA.b $1B : BNE .not_abyss
   LDA.b $8A : CMP.b #$40 : BCC .not_abyss
   CMP.b #$80 : BCS .not_abyss
     JSL Link_TransformMoosh
-    LDA.b #$00 : STA.l $7E03F0
-    LDA.b #$40 : TRB.b $3A
-    LDA.l $7E012C : BNE +
-      LDA.b #$F3 : STA.l $7E012C
-    +
-    RTL
+    JML Ocarina_RestoreBgmDuck_Long
   .not_abyss
-  LDA.b #$1B : STA.l $7E012D
 if !ENABLE_HORSE_FORM == 1 && !ENABLE_HORSE_PARK_ANYWHERE == 1
   JSL HorseCall_Long : BCS .called
 endif
   LDA.b #$3C : JML Ocarina_Sfx2AndRestoreDuck
 .called
+  LDA.b #$1B : STA.l $7E012D
   RTL
 }
 incsrc "Items/song_secrets_stone.asm"

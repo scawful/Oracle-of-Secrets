@@ -167,7 +167,11 @@ MapTimeline_ShouldDrawDungeon:
     CMP.b #$01 : BCS .show   ; D2: Ocarina owned
     BRA .hide
   .soaring
+if defined("OCARINA_SONGS_ENGINE_INCLUDED")
+    LDA.b #$03 : JSL Ocarina_SongLearned_Bank6A : BCS .show ; D7: Song of Soaring learned
+else
     CMP.b #$04 : BCS .show   ; D7: Song of Soaring learned
+endif
   .hide
   REP #$10 : PLX
   PLP : CLC

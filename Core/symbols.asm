@@ -191,7 +191,14 @@ HudNmiLastHide      = $7EC9DA                ; cached $7EC73A hide-HUD flag
 !TIMESTATE_MAP_SAVED_WRAM = 1
 TimeState_MapSavedHours   = $7EC9DB          ; saved TimeState.Hours across Dungeon Map overlay (SH2-F8)
 TimeState_MapSavedMinutes = $7EC9DC          ; saved TimeState.Minutes across Dungeon Map overlay (SH2-F8)
-assert TimeState_MapSavedMinutes+1 <= $7EC9E0 ; must stay strictly below BombchuPackPending ($7EC9E0)
+; Ocarina audio cooldown & BGM-ducking guard (Items/ocarina_songs_engine.asm).
+; Volatile WRAM in vanilla-free UNUSED_7EC900 gap directly after TimeState_MapSavedMinutes.
+; Ticked per frame in LinkMain_FrameHook; cleared on transitions, file load, and Soaring cancel.
+!OCARINA_COOLDOWN_WRAM_DEFINED = 1
+Ocarina_Cooldown   = $7EC9DD                 ; frames remaining before next Ocarina cast (0 = ready)
+Ocarina_BgmDucked  = $7EC9DE                 ; bit 0 set while Ocarina song holds BGM duck ($F2 pending $F3)
+Ocarina_ActiveSong = $7EC9DF                 ; song ID 1..6 currently in cooldown window (0 = idle)
+assert Ocarina_ActiveSong+1 <= $7EC9E0       ; must stay strictly below BombchuPackPending ($7EC9E0)
 
 ; Burnable doorway webs (Sprites/Objects/dungeon_web.asm). 16-bit per-room
 ; mask across all 320 underworld rooms ($000-$13F) in vanilla-free UNUSED_7EC900
