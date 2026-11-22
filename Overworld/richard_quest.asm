@@ -25,8 +25,8 @@
 ;
 ; Save state: RichardQuestFlags ($7EF3C4, Core/sram.asm). Old saves read 00:
 ; quest not started.
-; Dialogue: placeholders only (existing IDs). Story text needs scawful's
-; approval; the draft lives in AFS, not in the ROM.
+; Dialogue: $22F-$232 in Data/dialogue/expanded_messages.json, provisionally
+; approved by scawful 2026-11-22, pending ridoyie review.
 ; Included from Overworld/overworld.asm (bank $34 free space).
 ; =========================================================
 
@@ -38,12 +38,11 @@
 !RichardDogSpeed     = $1A
 !RichardRunAction    = $04     ; past the vanilla Snitch jump table (0-3)
 
-; Placeholder message IDs (existing messages). Replace after the dialogue
-; draft is approved and authored.
-!RichardMsg_Pacing   = $00AD
-!RichardMsg_Delivery = $00AD
-!RichardMsg_Reward   = $00AD
-!RichardMsg_Thanks   = $00AD
+; Lady lines are expanded messages $22F-$232; Found reuses vanilla "Bark! Bark!".
+!RichardMsg_Pacing   = $022F
+!RichardMsg_Delivery = $0230
+!RichardMsg_Reward   = $0231
+!RichardMsg_Thanks   = $0232
 !RichardMsg_Found    = $001B
 
 ; Indoor placement, room-local pixels (0-511) in !RichardShedRoom.

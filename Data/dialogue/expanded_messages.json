@@ -1,6 +1,6 @@
 {
   "counts": {
-    "expanded": 162,
+    "expanded": 166,
     "vanilla": 0
   },
   "format": "yaze-message-bundle",
@@ -814,6 +814,26 @@
       "bank": "expanded",
       "id": 161,
       "text": "The deep waters ahead will[2]test any land dweller.  Take[3]these Zora Flippers.[K][V]Swim north into the inner[V]sanctum, and claim the[V]Pendant of Wisdom!"
+    },
+    {
+      "bank": "expanded",
+      "id": 162,
+      "text": "Richard! Richard, where are[2]you?! Oh! Have you seen my[3]dog? His coat is pale gray.[K][V]He slips out every night and[V]roams the south end of town.[V]Please, bring him home!"
+    },
+    {
+      "bank": "expanded",
+      "id": 163,
+      "text": "Richard! You found him![2]Oh, you silly old mutt, I was[3]worried sick![K][V]Come inside, both of you.[V]I have something for you!"
+    },
+    {
+      "bank": "expanded",
+      "id": 164,
+      "text": "Thank you for bringing[2]Richard home safe. Please,[3]take this. You earned it!"
+    },
+    {
+      "bank": "expanded",
+      "id": 165,
+      "text": "Richard hasn't left my side[2]since you brought him home.[3]Except at dinnertime, ha!"
     }
   ],
   "version": 1
