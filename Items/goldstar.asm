@@ -162,50 +162,30 @@ LinkItem_BallChain_GfxTransfer:
 ; BEQ $22D5CA
 ; JMP $DA80
 
-; Graphics data for transferring the handle oam slot
+; Graphics data for transferring the handle oam slot (224 B = 7x 4BPP tiles;
+; Yaze-editable manifest ID: goldstar_handle_chain)
 GoldstarHandleGfx:
 {
   ; 22D600
   GFX_D600:
-    db $00, $00, $00, $00, $21, $00, $7B, $00
-    db $37, $0B, $3F, $14, $1D, $0A, $1F, $0B
-    db $00, $00, $00, $00, $21, $00, $5B, $00
-    db $2F, $0B, $3F, $14, $1E, $0A, $1F, $0B
+    incbin "Data/graphics/items/goldstar_handle_chain.4bpp":$00..$20
   GFX_D620:
-    db $00, $00, $80, $00, $40, $80, $F8, $00
-    db $EC, $D0, $BC, $E8, $FC, $50, $D8, $60
-    db $00, $00, $80, $00, $C0, $80, $F8, $00
-    db $F4, $D0, $FC, $E8, $DC, $50, $F8, $60
+    incbin "Data/graphics/items/goldstar_handle_chain.4bpp":$20..$40
   ; 22D640
   GFX_D640:
-    db $1F, $04, $1F, $07, $2F, $19, $2F, $18
-    db $7B, $01, $21, $00, $00, $00, $00, $00
-    db $1F, $04, $1F, $07, $3F, $19, $3F, $18
-    db $5B, $01, $21, $00, $00, $00, $00, $00
+    incbin "Data/graphics/items/goldstar_handle_chain.4bpp":$40..$60
   ; 22D660
   GFX_D660:
-    db $AC, $D0, $72, $DC, $FC, $C0, $F8, $10
-    db $E8, $30, $34, $08, $08, $00, $00, $00
-    db $FC, $D0, $FE, $DC, $FC, $C0, $F8, $10
-    db $F8, $30, $3C, $08, $08, $00, $00, $00
+    incbin "Data/graphics/items/goldstar_handle_chain.4bpp":$60..$80
   ; 22D680
   GFX_D680:
-    db $00, $00, $18, $00, $24, $18, $5A, $24
-    db $7E, $24, $3C, $18, $18, $00, $00, $00
-    db $00, $00, $18, $00, $3C, $18, $7E, $24
-    db $7E, $24, $3C, $18, $18, $00, $00, $00
+    incbin "Data/graphics/items/goldstar_handle_chain.4bpp":$80..$A0
   ; 22D6A0
   GFX_D6A0:
-    db $18, $00, $3C, $18, $2C, $08, $34, $10
-    db $34, $10, $34, $00, $24, $00, $18, $00
-    db $18, $18, $24, $3C, $34, $3C, $2C, $18
-    db $2C, $18, $2C, $08, $3C, $18, $18, $00
+    incbin "Data/graphics/items/goldstar_handle_chain.4bpp":$A0..$C0
   ; 22D6C0
   GFX_D6C0:
-    db $00, $00, $00, $00, $7E, $00, $BB, $1A
-    db $87, $06, $7E, $00, $00, $00, $00, $00
-    db $00, $00, $00, $00, $7E, $00, $C5, $5E
-    db $F9, $7E, $7E, $00, $00, $00, $00, $00
+    incbin "Data/graphics/items/goldstar_handle_chain.4bpp":$C0..$E0
   GFX_D6C0End:
 }
 assert GFX_D680>>16 == (GFX_D6C0End-1)>>16, "Goldstar handle/link tiles crossed a 64 KiB ROM bank boundary"
