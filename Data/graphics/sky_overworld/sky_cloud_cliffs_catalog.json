@@ -1,0 +1,2752 @@
+{
+  "schema_version": 1,
+  "kit_name": "Minish Cap Cloud Cliffs, Loomi Homes & Wind Tribe Temple Sky Kit",
+  "donors": [
+    "MCGFX/Clouds1.png",
+    "MCGFX/MinishVillage11.png",
+    "Home of the Wind Tribe.png",
+    "Minish Village.gif",
+    "Wind Shrine.gif"
+  ],
+  "locked_boundaries": {
+    "no_8e_8f_bridge_end_edits": "decisions.org:5885 \u2014 scawful owns $8E/$8F bridge end art",
+    "no_d28_d36_writes": "Used by Light World Map $0F on base_rom.sfc",
+    "no_eb1_ebc_writes": "Q326 graves ($EB1-$EB8) + Goron lava ($EB9-$EBC)",
+    "e2_slot7_anim59_guard": "$E2 locals $00..$1F copied verbatim from gF1.txt; static art strictly in $20..$3F"
+  },
+  "sheets": {
+    "0xDF": {
+      "source": "sky_overworld/gDF.txt",
+      "editable_png": "gDF_editable.png",
+      "yaze_pal": "gDF.pal",
+      "decoded_sha256": "8c7b097179823ae4581d0fb7bb8ea1a0b9ad6f7fc6fe83a86d3081e3845ccc5f",
+      "vram_slot": 3,
+      "palette_half": "HIGH",
+      "used_chars": 46,
+      "worlds": [
+        2
+      ],
+      "why": "Shared Sky Minish Cap Cloud-Cradled Cliffs, Merged Skirts, Fixed Corners & Cloud Bridges (Slot 3 HIGH)"
+    },
+    "0xE0": {
+      "source": "sky_overworld/gE0.txt",
+      "editable_png": "gE0_editable.png",
+      "yaze_pal": "gE0.pal",
+      "decoded_sha256": "171a2c879e1f03bcf7a6fd1153404a7a3d5901c522bd720dcd04277ce5dbdcec",
+      "vram_slot": 4,
+      "palette_half": "HIGH",
+      "used_chars": 58,
+      "worlds": [
+        2
+      ],
+      "why": "Dedicated Loomi Homes / Minish Sky-Village Cottages, Pot House & Clover Garden (Slot 4 HIGH, $86)"
+    },
+    "0xE1": {
+      "source": "sky_overworld/gE1.txt",
+      "editable_png": "gE1_editable.png",
+      "yaze_pal": "gE1.pal",
+      "decoded_sha256": "a41344bd04b9f95a5d4b49243353a55e7a4808c3b28f7e8396f45377fd89ee3e",
+      "vram_slot": 4,
+      "palette_half": "HIGH",
+      "used_chars": 52,
+      "worlds": [
+        2
+      ],
+      "why": "Dedicated Wind Tribe Temple Facade, Portal, Cloud Base & Stepped Basin Kit (Slot 4 HIGH, $84+$85)"
+    },
+    "0xE2": {
+      "source": "sky_overworld/gE2.txt",
+      "editable_png": "gE2_editable.png",
+      "yaze_pal": "gE2.pal",
+      "decoded_sha256": "7349af2b8fce232436e0b010253a9358f14ab41deec0498202dd1bfdc1e91d42",
+      "vram_slot": 7,
+      "palette_half": "LOW",
+      "used_chars": 59,
+      "worlds": [
+        2
+      ],
+      "why": "$87 Aether Spire Cloud-Cradled Snow-Cliff Skirts & Fixed Slate/Sandstone Grand Stairs (Slot 7 LOW $20..$3F)"
+    }
+  },
+  "palettes": {
+    "aux1_17_r34_cloud_cliffs": {
+      "pc": "0x22F97E",
+      "clone_from_pc": "0x22F97E",
+      "words": 21,
+      "patch_slice": {
+        "start": 7,
+        "values": [
+          "0x10A5",
+          "0x10EA",
+          "0x218D",
+          "0x29F2",
+          "0x1DE5",
+          "0x2669",
+          "0x2F0D",
+          "0x10A5",
+          "0x192B",
+          "0x2190",
+          "0x3257",
+          "0x7ECF",
+          "0x7F77",
+          "0x7FFF"
+        ]
+      },
+      "why": "Populates 0-use Row 3 HI (Grass-Cliff Corners) & Row 4 HI (Minish Cap Cloud-Cliff Merge) in Sky-exclusive Aux1 $17 ($8C-$8F)"
+    },
+    "main_07_r4lo_idx7_fix": {
+      "pc": "0x22F47A",
+      "words": 1,
+      "values": [
+        "0x7ECF"
+      ],
+      "why": "Upgrades 0-use idx 7 of exclusive $87/$94 Main $07 Row 4 LO to #7BB4FF cerulean cloud shadow for $87 cliff-into-cloud skirts"
+    },
+    "main_08_loomi": {
+      "pc": "0x22F48C",
+      "clone_from_pc": "0x22F400",
+      "words": 35,
+      "why": "Clones Main $06 (lush Sky Island grass & cliff browns) into Bank $45 Main $08 for dedicated Loomi Village Island ($86)"
+    },
+    "main_09_wind_tribe": {
+      "pc": "0x22F4D2",
+      "clone_from_pc": "0x22F446",
+      "words": 35,
+      "patch_words": {
+        "12": "0x7FFF",
+        "20": "0x7ECF",
+        "24": "0x7FFF",
+        "25": "0x7FDB",
+        "26": "0x7FFF",
+        "27": "0x7F77"
+      },
+      "why": "Clones Main $07 into Bank $45 Main $09 for Wind Tribe Temple Island ($84+$85) with clean snow-white cliff rims"
+    },
+    "aux1_20_loomi": {
+      "pc": "0x22FAF8",
+      "clone_from_pc": "0x22F97E",
+      "words": 21,
+      "patch_slice": {
+        "start": 7,
+        "values": [
+          "0x10A5",
+          "0x10EA",
+          "0x218D",
+          "0x29F2",
+          "0x1DE5",
+          "0x2669",
+          "0x2F0D",
+          "0x10A5",
+          "0x192B",
+          "0x2190",
+          "0x3257",
+          "0x7ECF",
+          "0x7F77",
+          "0x7FFF"
+        ]
+      },
+      "why": "Loomi Island ($86) Aux1 $20: Row 3 HI Grass-Cliff Corners + Row 4 HI Minish Cap Cloud-Cliff Merge"
+    },
+    "aux2_21_loomi": {
+      "pc": "0x22FB22",
+      "words": 21,
+      "values": [
+        "0x1463",
+        "0x4926",
+        "0x75E9",
+        "0x7F11",
+        "0x2669",
+        "0x77BE",
+        "0x2637",
+        "0x0C65",
+        "0x14D1",
+        "0x1D7A",
+        "0x2A5E",
+        "0x2669",
+        "0x479F",
+        "0x194E",
+        "0x10A3",
+        "0x25E5",
+        "0x36C9",
+        "0x4BB1",
+        "0x2669",
+        "0x77DB",
+        "0x2E57"
+      ],
+      "why": "Loomi Island ($86) Aux2 $21: Row 5 HI Azure Cottage/Pot, Row 6 HI Coral-Gold Cottage, Row 7 HI Mint Cottage & Clover Garden"
+    },
+    "aux1_22_wind_tribe": {
+      "pc": "0x22FB4C",
+      "clone_from_pc": "0x22F97E",
+      "words": 21,
+      "patch_slice": {
+        "start": 7,
+        "values": [
+          "0x10A5",
+          "0x192C",
+          "0x21D1",
+          "0x3277",
+          "0x7ECF",
+          "0x7FDB",
+          "0x7FFF",
+          "0x10A5",
+          "0x192B",
+          "0x2190",
+          "0x3257",
+          "0x7ECF",
+          "0x7F77",
+          "0x7FFF"
+        ]
+      },
+      "why": "Wind Tribe Temple Island ($84+$85) Aux1 $22: Row 3 HI Snow-Cliff Corners + Row 4 HI Minish Cap Cloud-Cliff Merge"
+    },
+    "aux2_23_wind_tribe": {
+      "pc": "0x22FB76",
+      "words": 21,
+      "values": [
+        "0x1464",
+        "0x254E",
+        "0x29F6",
+        "0x32BC",
+        "0x479F",
+        "0x7F11",
+        "0x7FFF",
+        "0x1464",
+        "0x252A",
+        "0x3A11",
+        "0x4EF8",
+        "0x75E9",
+        "0x7F11",
+        "0x7FFF",
+        "0x1464",
+        "0x1D2C",
+        "0x25D3",
+        "0x329A",
+        "0x479F",
+        "0x3269",
+        "0x7FDB"
+      ],
+      "why": "Wind Tribe Temple Island ($84+$85) Aux2 $23: Row 5 HI Sandstone+Cloud Facade, Row 6 HI Stone+Azure Altar/Pillar, Row 7 HI Basin Sandstone+Moss"
+    }
+  },
+  "palette_sets": {
+    "0x0D": {
+      "aux1": "0x22",
+      "aux2": "0x23",
+      "anim": "0x0A",
+      "maps": [
+        "0x84",
+        "0x85"
+      ]
+    },
+    "0x15": {
+      "aux1": "0x20",
+      "aux2": "0x21",
+      "anim": "0x09",
+      "maps": [
+        "0x86"
+      ]
+    },
+    "0x0E": {
+      "aux1": "0x17",
+      "aux2": "0x1E",
+      "anim": "0x09",
+      "maps": [
+        "0x8C",
+        "0x8D",
+        "0x8E",
+        "0x8F"
+      ]
+    },
+    "0x0F": {
+      "aux1": "0x1C",
+      "aux2": "0x1F",
+      "anim": "0x0A",
+      "maps": [
+        "0x87",
+        "0x94"
+      ]
+    }
+  },
+  "map_bindings": {
+    "0x84": {
+      "main_palette": "0x09",
+      "palette_set": "0x0D",
+      "gfx_slots": {
+        "1": "0xF5",
+        "2": "0xEC",
+        "3": "0xDF",
+        "4": "0xE1"
+      }
+    },
+    "0x85": {
+      "main_palette": "0x09",
+      "palette_set": "0x0D",
+      "gfx_slots": {
+        "1": "0xF5",
+        "2": "0xEC",
+        "3": "0xDF",
+        "4": "0xE1"
+      }
+    },
+    "0x86": {
+      "main_palette": "0x08",
+      "palette_set": "0x15",
+      "gfx_slots": {
+        "1": "0xF5",
+        "2": "0xEC",
+        "3": "0xDF",
+        "4": "0xE0"
+      }
+    },
+    "0x87": {
+      "main_palette": "0x07",
+      "palette_set": "0x0F",
+      "gfx_slots": {
+        "7": "0xE2"
+      }
+    },
+    "0x8C": {
+      "main_palette": "0x06",
+      "palette_set": "0x0E",
+      "gfx_slots": {
+        "3": "0xDF"
+      }
+    },
+    "0x8D": {
+      "main_palette": "0x06",
+      "palette_set": "0x0E",
+      "gfx_slots": {
+        "3": "0xDF"
+      }
+    },
+    "0x8E": {
+      "main_palette": "0x06",
+      "palette_set": "0x0E",
+      "gfx_slots": {
+        "3": "0xDF"
+      }
+    },
+    "0x8F": {
+      "main_palette": "0x06",
+      "palette_set": "0x0E",
+      "gfx_slots": {
+        "3": "0xDF"
+      }
+    }
+  },
+  "in_place_corner_fixes": {
+    "0x7FF": {
+      "global_words": [
+        "0x1CB6",
+        "0x1CB6",
+        "0x0C6F",
+        "0x0C6E"
+      ],
+      "non_sky_users": 0
+    },
+    "0x16E": {
+      "global_words": [
+        "0x1CB6",
+        "0x1CB6",
+        "0x0C6F",
+        "0x0C6E"
+      ],
+      "non_sky_users": 0
+    },
+    "0x8CE": {
+      "global_words": [
+        "0x0C77",
+        "0xCC72",
+        "0x4C4D",
+        "0x4C4E"
+      ],
+      "non_sky_users": 0
+    },
+    "0x8DC": {
+      "global_words": [
+        "0x0CC0",
+        "0x0CCB",
+        "0x0CC1",
+        "0x0CCC"
+      ],
+      "non_sky_users": 0
+    },
+    "0x8F4": {
+      "global_words": [
+        "0x0CCF",
+        "0x0CC2",
+        "0x0CD4",
+        "0x0CD4"
+      ],
+      "non_sky_users": 0
+    }
+  },
+  "tile16_count": 149,
+  "tiles": [
+    {
+      "id": "0xC04",
+      "name": "MC_CLF_IN_SE",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x4CCB",
+        "0x4CC0",
+        "0x4CCC",
+        "0x4CC1"
+      ]
+    },
+    {
+      "id": "0xC05",
+      "name": "MC_CLF_IN_NE",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x4CC2",
+        "0x4CCF",
+        "0x4CD4",
+        "0x4CD4"
+      ]
+    },
+    {
+      "id": "0xC06",
+      "name": "MC_CLF_CLD_SW",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x10C3",
+        "0x10C4",
+        "0x10C5",
+        "0x10C6"
+      ]
+    },
+    {
+      "id": "0xC6B",
+      "name": "MC_CLF_CLD_SE",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x50C4",
+        "0x50C3",
+        "0x50C6",
+        "0x50C5"
+      ]
+    },
+    {
+      "id": "0xC6D",
+      "name": "MC_CLF_CLD_S_A",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x50C4",
+        "0x10C4",
+        "0x50C6",
+        "0x10C6"
+      ]
+    },
+    {
+      "id": "0xC6E",
+      "name": "MC_CLF_CLD_S_B",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x10C7",
+        "0x50C7",
+        "0x10C9",
+        "0x50C9"
+      ]
+    },
+    {
+      "id": "0xC93",
+      "name": "MC_CLF_CLD_IN_SW",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x50C4",
+        "0x10CA",
+        "0x50C6",
+        "0x10CE"
+      ]
+    },
+    {
+      "id": "0xC94",
+      "name": "MC_CLF_CLD_IN_SE",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x50CA",
+        "0x10C4",
+        "0x50CE",
+        "0x10C6"
+      ]
+    },
+    {
+      "id": "0xC9C",
+      "name": "MC_CLF_CLD_STAIR_L",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x50C4",
+        "0x10D0",
+        "0x50C6",
+        "0x10D1"
+      ]
+    },
+    {
+      "id": "0xC9D",
+      "name": "MC_CLF_CLD_STAIR_R",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x50D0",
+        "0x10C4",
+        "0x50D1",
+        "0x10C6"
+      ]
+    },
+    {
+      "id": "0xC9F",
+      "name": "MC_CLD_BELLY_L",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x10D6",
+        "0x10DD",
+        "0x10DF",
+        "0x10E4"
+      ]
+    },
+    {
+      "id": "0xCA4",
+      "name": "MC_CLD_BELLY_R",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x50DD",
+        "0x50D6",
+        "0x50E4",
+        "0x50DF"
+      ]
+    },
+    {
+      "id": "0xCAF",
+      "name": "MC_CLD_BELLY_M_A",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x10DD",
+        "0x10DD",
+        "0x10E4",
+        "0x10E4"
+      ]
+    },
+    {
+      "id": "0xCB4",
+      "name": "MC_CLD_BELLY_M_B",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x10E8",
+        "0x10E8",
+        "0x10EC",
+        "0x10EC"
+      ]
+    },
+    {
+      "id": "0xCB5",
+      "name": "MC_CLD_NW",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x10ED",
+        "0x10EE",
+        "0x10EF",
+        "0x10F7"
+      ]
+    },
+    {
+      "id": "0xCC9",
+      "name": "MC_CLD_N",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x10FB",
+        "0x10FB",
+        "0x10F7",
+        "0x10F7"
+      ]
+    },
+    {
+      "id": "0xCD6",
+      "name": "MC_CLD_NE",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x50EE",
+        "0x50ED",
+        "0x50F7",
+        "0x50EF"
+      ]
+    },
+    {
+      "id": "0xCD8",
+      "name": "MC_CLD_W",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x10FD",
+        "0x10F7",
+        "0x10FD",
+        "0x10F7"
+      ]
+    },
+    {
+      "id": "0xCDD",
+      "name": "MC_CLD_FILL",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x10F7",
+        "0x10F7",
+        "0x10F7",
+        "0x10F7"
+      ]
+    },
+    {
+      "id": "0xCE0",
+      "name": "MC_CLD_E",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x50F7",
+        "0x50FD",
+        "0x50F7",
+        "0x50FD"
+      ]
+    },
+    {
+      "id": "0xCE1",
+      "name": "MC_CLD_SW",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x10D6",
+        "0x10DD",
+        "0x10DF",
+        "0x10E4"
+      ]
+    },
+    {
+      "id": "0xCE2",
+      "name": "MC_CLD_S",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x10DD",
+        "0x10DD",
+        "0x10E4",
+        "0x10E4"
+      ]
+    },
+    {
+      "id": "0xCE3",
+      "name": "MC_CLD_SE",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x50DD",
+        "0x50D6",
+        "0x50E4",
+        "0x50DF"
+      ]
+    },
+    {
+      "id": "0xCED",
+      "name": "MC_CLF_SIDE_W_A",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x10D2",
+        "0x10D3",
+        "0x10D5",
+        "0x10D7"
+      ]
+    },
+    {
+      "id": "0xCEE",
+      "name": "MC_CLF_SIDE_W_B",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x90D5",
+        "0x90D7",
+        "0x90D2",
+        "0x90D3"
+      ]
+    },
+    {
+      "id": "0xCF0",
+      "name": "MC_CLF_SIDE_E_A",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x50D3",
+        "0x50D2",
+        "0x50D7",
+        "0x50D5"
+      ]
+    },
+    {
+      "id": "0xCF1",
+      "name": "MC_CLF_SIDE_E_B",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0xD0D7",
+        "0xD0D5",
+        "0xD0D3",
+        "0xD0D2"
+      ]
+    },
+    {
+      "id": "0xCF2",
+      "name": "MC_BRIDGE_V_L",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x10D8",
+        "0x10FE",
+        "0x10D8",
+        "0x10FE"
+      ]
+    },
+    {
+      "id": "0xCF3",
+      "name": "MC_BRIDGE_V_M",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x10FE",
+        "0x10FE",
+        "0x10FE",
+        "0x10FE"
+      ]
+    },
+    {
+      "id": "0xCF6",
+      "name": "MC_BRIDGE_V_R",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x50FE",
+        "0x50D8",
+        "0x50FE",
+        "0x50D8"
+      ]
+    },
+    {
+      "id": "0xCF9",
+      "name": "MC_BRIDGE_H_TOP",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x10D9",
+        "0x10D9",
+        "0x10FE",
+        "0x10FE"
+      ]
+    },
+    {
+      "id": "0xCFA",
+      "name": "MC_BRIDGE_H_BOT",
+      "group": "cloud_cliffs_df",
+      "sheet": "0xDF",
+      "global_words": [
+        "0x10FE",
+        "0x10FE",
+        "0x10DB",
+        "0x10DB"
+      ]
+    },
+    {
+      "id": "0xCFD",
+      "name": "LOOMI_MUSH_AZURE_R0C0",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1509",
+        "0x150A",
+        "0x150C",
+        "0x150D"
+      ]
+    },
+    {
+      "id": "0xCFE",
+      "name": "LOOMI_MUSH_AZURE_R0C1",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x150E",
+        "0x150F",
+        "0x151C",
+        "0x151D"
+      ]
+    },
+    {
+      "id": "0xD0F",
+      "name": "LOOMI_MUSH_AZURE_R0C2",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x550F",
+        "0x550E",
+        "0x551D",
+        "0x551C"
+      ]
+    },
+    {
+      "id": "0xD10",
+      "name": "LOOMI_MUSH_AZURE_R0C3",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x550A",
+        "0x5509",
+        "0x550D",
+        "0x550C"
+      ]
+    },
+    {
+      "id": "0xD11",
+      "name": "LOOMI_MUSH_AZURE_R1C0",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1500",
+        "0x1501",
+        "0x1503",
+        "0x1504"
+      ]
+    },
+    {
+      "id": "0xD15",
+      "name": "LOOMI_MUSH_AZURE_R1C1",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x151E",
+        "0x151F",
+        "0x1505",
+        "0x1501"
+      ]
+    },
+    {
+      "id": "0xD18",
+      "name": "LOOMI_MUSH_AZURE_R1C2",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x551F",
+        "0x551E",
+        "0x5501",
+        "0x5505"
+      ]
+    },
+    {
+      "id": "0xD1B",
+      "name": "LOOMI_MUSH_AZURE_R1C3",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5501",
+        "0x5500",
+        "0x5504",
+        "0x5503"
+      ]
+    },
+    {
+      "id": "0xD21",
+      "name": "LOOMI_MUSH_AZURE_R2C0",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1506",
+        "0x1507",
+        "0x1508",
+        "0x1510"
+      ]
+    },
+    {
+      "id": "0xD40",
+      "name": "LOOMI_MUSH_AZURE_R2C1",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1511",
+        "0x1501",
+        "0x1512",
+        "0x1513"
+      ]
+    },
+    {
+      "id": "0xD42",
+      "name": "LOOMI_MUSH_AZURE_R2C2",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5501",
+        "0x5511",
+        "0x5513",
+        "0x5512"
+      ]
+    },
+    {
+      "id": "0xD44",
+      "name": "LOOMI_MUSH_AZURE_R2C3",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5507",
+        "0x5506",
+        "0x5510",
+        "0x5508"
+      ]
+    },
+    {
+      "id": "0xD45",
+      "name": "LOOMI_MUSH_AZURE_R3C0",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1514",
+        "0x1515",
+        "0x1516",
+        "0x1517"
+      ]
+    },
+    {
+      "id": "0xD47",
+      "name": "LOOMI_MUSH_AZURE_R3C1",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1518",
+        "0x1519",
+        "0x152A",
+        "0x152B"
+      ]
+    },
+    {
+      "id": "0xD4B",
+      "name": "LOOMI_MUSH_AZURE_R3C2",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5519",
+        "0x5518",
+        "0x552B",
+        "0x552A"
+      ]
+    },
+    {
+      "id": "0xD4D",
+      "name": "LOOMI_MUSH_AZURE_R3C3",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5515",
+        "0x5514",
+        "0x5517",
+        "0x5516"
+      ]
+    },
+    {
+      "id": "0xD4E",
+      "name": "LOOMI_MUSH_CORAL_R0C0",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1909",
+        "0x190A",
+        "0x190C",
+        "0x190D"
+      ]
+    },
+    {
+      "id": "0xD4F",
+      "name": "LOOMI_MUSH_CORAL_R0C1",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x190E",
+        "0x190F",
+        "0x191C",
+        "0x191D"
+      ]
+    },
+    {
+      "id": "0xD59",
+      "name": "LOOMI_MUSH_CORAL_R0C2",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x590F",
+        "0x590E",
+        "0x591D",
+        "0x591C"
+      ]
+    },
+    {
+      "id": "0xDA5",
+      "name": "LOOMI_MUSH_CORAL_R0C3",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x590A",
+        "0x5909",
+        "0x590D",
+        "0x590C"
+      ]
+    },
+    {
+      "id": "0xDC4",
+      "name": "LOOMI_MUSH_CORAL_R1C0",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1900",
+        "0x1901",
+        "0x1903",
+        "0x1904"
+      ]
+    },
+    {
+      "id": "0xEDB",
+      "name": "LOOMI_MUSH_CORAL_R1C1",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x191E",
+        "0x191F",
+        "0x1905",
+        "0x1901"
+      ]
+    },
+    {
+      "id": "0xF26",
+      "name": "LOOMI_MUSH_CORAL_R1C2",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x591F",
+        "0x591E",
+        "0x5901",
+        "0x5905"
+      ]
+    },
+    {
+      "id": "0xF27",
+      "name": "LOOMI_MUSH_CORAL_R1C3",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5901",
+        "0x5900",
+        "0x5904",
+        "0x5903"
+      ]
+    },
+    {
+      "id": "0xF28",
+      "name": "LOOMI_MUSH_CORAL_R2C0",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1906",
+        "0x1907",
+        "0x1908",
+        "0x1910"
+      ]
+    },
+    {
+      "id": "0xF29",
+      "name": "LOOMI_MUSH_CORAL_R2C1",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1911",
+        "0x1901",
+        "0x1912",
+        "0x1913"
+      ]
+    },
+    {
+      "id": "0xF2B",
+      "name": "LOOMI_MUSH_CORAL_R2C2",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5901",
+        "0x5911",
+        "0x5913",
+        "0x5912"
+      ]
+    },
+    {
+      "id": "0xF5C",
+      "name": "LOOMI_MUSH_CORAL_R2C3",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5907",
+        "0x5906",
+        "0x5910",
+        "0x5908"
+      ]
+    },
+    {
+      "id": "0xF89",
+      "name": "LOOMI_MUSH_CORAL_R3C0",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1914",
+        "0x1915",
+        "0x1916",
+        "0x1917"
+      ]
+    },
+    {
+      "id": "0xF8A",
+      "name": "LOOMI_MUSH_CORAL_R3C1",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1918",
+        "0x1919",
+        "0x192A",
+        "0x192B"
+      ]
+    },
+    {
+      "id": "0xFF9",
+      "name": "LOOMI_MUSH_CORAL_R3C2",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5919",
+        "0x5918",
+        "0x592B",
+        "0x592A"
+      ]
+    },
+    {
+      "id": "0xFFA",
+      "name": "LOOMI_MUSH_CORAL_R3C3",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5915",
+        "0x5914",
+        "0x5917",
+        "0x5916"
+      ]
+    },
+    {
+      "id": "0xFFB",
+      "name": "LOOMI_MUSH_MINT_R0C0",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1D09",
+        "0x1D0A",
+        "0x1D0C",
+        "0x1D0D"
+      ]
+    },
+    {
+      "id": "0xFFE",
+      "name": "LOOMI_MUSH_MINT_R0C1",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1D0E",
+        "0x1D0F",
+        "0x1D1C",
+        "0x1D1D"
+      ]
+    },
+    {
+      "id": "0xFFF",
+      "name": "LOOMI_MUSH_MINT_R0C2",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5D0F",
+        "0x5D0E",
+        "0x5D1D",
+        "0x5D1C"
+      ]
+    },
+    {
+      "id": "0x98A",
+      "name": "LOOMI_MUSH_MINT_R0C3",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5D0A",
+        "0x5D09",
+        "0x5D0D",
+        "0x5D0C"
+      ]
+    },
+    {
+      "id": "0x98B",
+      "name": "LOOMI_MUSH_MINT_R1C0",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1D00",
+        "0x1D01",
+        "0x1D03",
+        "0x1D04"
+      ]
+    },
+    {
+      "id": "0x98C",
+      "name": "LOOMI_MUSH_MINT_R1C1",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1D1E",
+        "0x1D1F",
+        "0x1D05",
+        "0x1D01"
+      ]
+    },
+    {
+      "id": "0x98D",
+      "name": "LOOMI_MUSH_MINT_R1C2",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5D1F",
+        "0x5D1E",
+        "0x5D01",
+        "0x5D05"
+      ]
+    },
+    {
+      "id": "0x98E",
+      "name": "LOOMI_MUSH_MINT_R1C3",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5D01",
+        "0x5D00",
+        "0x5D04",
+        "0x5D03"
+      ]
+    },
+    {
+      "id": "0x98F",
+      "name": "LOOMI_MUSH_MINT_R2C0",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1D06",
+        "0x1D07",
+        "0x1D08",
+        "0x1D10"
+      ]
+    },
+    {
+      "id": "0x9A4",
+      "name": "LOOMI_MUSH_MINT_R2C1",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1D11",
+        "0x1D01",
+        "0x1D12",
+        "0x1D13"
+      ]
+    },
+    {
+      "id": "0x9A9",
+      "name": "LOOMI_MUSH_MINT_R2C2",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5D01",
+        "0x5D11",
+        "0x5D13",
+        "0x5D12"
+      ]
+    },
+    {
+      "id": "0x9AD",
+      "name": "LOOMI_MUSH_MINT_R2C3",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5D07",
+        "0x5D06",
+        "0x5D10",
+        "0x5D08"
+      ]
+    },
+    {
+      "id": "0x9AE",
+      "name": "LOOMI_MUSH_MINT_R3C0",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1D14",
+        "0x1D15",
+        "0x1D16",
+        "0x1D17"
+      ]
+    },
+    {
+      "id": "0x9B2",
+      "name": "LOOMI_MUSH_MINT_R3C1",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1D18",
+        "0x1D19",
+        "0x1D2A",
+        "0x1D2B"
+      ]
+    },
+    {
+      "id": "0x9B3",
+      "name": "LOOMI_MUSH_MINT_R3C2",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5D19",
+        "0x5D18",
+        "0x5D2B",
+        "0x5D2A"
+      ]
+    },
+    {
+      "id": "0x9B4",
+      "name": "LOOMI_MUSH_MINT_R3C3",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5D15",
+        "0x5D14",
+        "0x5D17",
+        "0x5D16"
+      ]
+    },
+    {
+      "id": "0x9B8",
+      "name": "LOOMI_POT_R0C0",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x152C",
+        "0x152D",
+        "0x152E",
+        "0x152F"
+      ]
+    },
+    {
+      "id": "0x9B9",
+      "name": "LOOMI_POT_R0C1",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x153A",
+        "0x553A",
+        "0x153B",
+        "0x553B"
+      ]
+    },
+    {
+      "id": "0x9BA",
+      "name": "LOOMI_POT_R0C2",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x552D",
+        "0x552C",
+        "0x552F",
+        "0x552E"
+      ]
+    },
+    {
+      "id": "0x9BC",
+      "name": "LOOMI_POT_R1C0",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x151A",
+        "0x1520",
+        "0x1521",
+        "0x1522"
+      ]
+    },
+    {
+      "id": "0x9BD",
+      "name": "LOOMI_POT_R1C1",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1523",
+        "0x5523",
+        "0x1525",
+        "0x5525"
+      ]
+    },
+    {
+      "id": "0x9BF",
+      "name": "LOOMI_POT_R1C2",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5520",
+        "0x551A",
+        "0x5522",
+        "0x5521"
+      ]
+    },
+    {
+      "id": "0x9C0",
+      "name": "LOOMI_POT_R2C0",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1526",
+        "0x1527",
+        "0x1528",
+        "0x1529"
+      ]
+    },
+    {
+      "id": "0x9C2",
+      "name": "LOOMI_POT_R2C1",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1530",
+        "0x5530",
+        "0x153C",
+        "0x553C"
+      ]
+    },
+    {
+      "id": "0x9CA",
+      "name": "LOOMI_POT_R2C2",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5527",
+        "0x5526",
+        "0x5529",
+        "0x5528"
+      ]
+    },
+    {
+      "id": "0x9D9",
+      "name": "LOOMI_CLOVER_TL",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1D31",
+        "0x1D32",
+        "0x1D33",
+        "0x1D35"
+      ]
+    },
+    {
+      "id": "0x9DA",
+      "name": "LOOMI_CLOVER_TR",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x5D32",
+        "0x5D31",
+        "0x5D35",
+        "0x5D33"
+      ]
+    },
+    {
+      "id": "0x9DB",
+      "name": "LOOMI_CLOVER_BL",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x9D33",
+        "0x9D35",
+        "0x9D31",
+        "0x9D32"
+      ]
+    },
+    {
+      "id": "0x9DC",
+      "name": "LOOMI_CLOVER_BR",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0xDD35",
+        "0xDD33",
+        "0xDD32",
+        "0xDD31"
+      ]
+    },
+    {
+      "id": "0x9DD",
+      "name": "LOOMI_BLOSSOM_BUSH",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1D36",
+        "0x5D36",
+        "0x9D36",
+        "0xDD36"
+      ]
+    },
+    {
+      "id": "0x9DE",
+      "name": "LOOMI_STEP_PATH",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1D3D",
+        "0x1D3E",
+        "0x1D3E",
+        "0x1D3D"
+      ]
+    },
+    {
+      "id": "0x9DF",
+      "name": "LOOMI_FENCE_H",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1D37",
+        "0x5D37",
+        "0x1D37",
+        "0x5D37"
+      ]
+    },
+    {
+      "id": "0x9E0",
+      "name": "LOOMI_SIGNPOST",
+      "group": "loomi_homes_e0",
+      "sheet": "0xE0",
+      "global_words": [
+        "0x1D38",
+        "0x5D38",
+        "0x1D39",
+        "0x5D39"
+      ]
+    },
+    {
+      "id": "0x9E3",
+      "name": "WT_TEMPLE_ROOF_L",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x1500",
+        "0x1501",
+        "0x1503",
+        "0x1504"
+      ]
+    },
+    {
+      "id": "0x9E4",
+      "name": "WT_TEMPLE_ROOF_R",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x5501",
+        "0x5500",
+        "0x5504",
+        "0x5503"
+      ]
+    },
+    {
+      "id": "0x9E5",
+      "name": "WT_TEMPLE_ROOF_W",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x5501",
+        "0x1501",
+        "0x5504",
+        "0x1504"
+      ]
+    },
+    {
+      "id": "0x9E7",
+      "name": "WT_TEMPLE_PILASTER_L",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x1505",
+        "0x1506",
+        "0x9505",
+        "0x9506"
+      ]
+    },
+    {
+      "id": "0x9EC",
+      "name": "WT_TEMPLE_PILASTER_R",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x5506",
+        "0x5505",
+        "0xD506",
+        "0xD505"
+      ]
+    },
+    {
+      "id": "0x9ED",
+      "name": "WT_TEMPLE_BRICK_W",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x1507",
+        "0x5507",
+        "0x1508",
+        "0x5508"
+      ]
+    },
+    {
+      "id": "0x9EE",
+      "name": "WT_TEMPLE_WIN_W",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x1510",
+        "0x5510",
+        "0x1511",
+        "0x5511"
+      ]
+    },
+    {
+      "id": "0x9FA",
+      "name": "WT_TEMPLE_BASE_L",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x1512",
+        "0x1513",
+        "0x1514",
+        "0x1515"
+      ]
+    },
+    {
+      "id": "0x9FF",
+      "name": "WT_TEMPLE_BASE_R",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x5513",
+        "0x5512",
+        "0x5515",
+        "0x5514"
+      ]
+    },
+    {
+      "id": "0xA00",
+      "name": "WT_TEMPLE_BASE_W",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x5513",
+        "0x1513",
+        "0x5515",
+        "0x1515"
+      ]
+    },
+    {
+      "id": "0xA08",
+      "name": "WT_TEMPLE_PORTAL_CRN_L",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x1516",
+        "0x1517",
+        "0x1518",
+        "0x1519"
+      ]
+    },
+    {
+      "id": "0xA0C",
+      "name": "WT_TEMPLE_PORTAL_CRN_R",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x5517",
+        "0x5516",
+        "0x5519",
+        "0x5518"
+      ]
+    },
+    {
+      "id": "0xA14",
+      "name": "WT_TEMPLE_PORTAL_LNT_L",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x151A",
+        "0x1520",
+        "0x1521",
+        "0x1522"
+      ]
+    },
+    {
+      "id": "0xA18",
+      "name": "WT_TEMPLE_PORTAL_LNT_R",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x5520",
+        "0x551A",
+        "0x5522",
+        "0x5521"
+      ]
+    },
+    {
+      "id": "0xA21",
+      "name": "WT_TEMPLE_DOOR_L",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x1523",
+        "0x1509",
+        "0x1525",
+        "0x150A"
+      ]
+    },
+    {
+      "id": "0xA22",
+      "name": "WT_TEMPLE_DOOR_R",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x5509",
+        "0x5523",
+        "0x550A",
+        "0x5525"
+      ]
+    },
+    {
+      "id": "0xA23",
+      "name": "WT_TEMPLE_THRESH_L",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x150C",
+        "0x150D",
+        "0x150E",
+        "0x150F"
+      ]
+    },
+    {
+      "id": "0xA24",
+      "name": "WT_TEMPLE_THRESH_R",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x550D",
+        "0x550C",
+        "0x550F",
+        "0x550E"
+      ]
+    },
+    {
+      "id": "0xA2C",
+      "name": "WT_BASIN_NW",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x1D26",
+        "0x1D27",
+        "0x1D28",
+        "0x1D29"
+      ]
+    },
+    {
+      "id": "0xA2D",
+      "name": "WT_BASIN_N",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x1D30",
+        "0x5D30",
+        "0x1D31",
+        "0x5D31"
+      ]
+    },
+    {
+      "id": "0xA34",
+      "name": "WT_BASIN_NE",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x5D27",
+        "0x5D26",
+        "0x5D29",
+        "0x5D28"
+      ]
+    },
+    {
+      "id": "0xA38",
+      "name": "WT_BASIN_W",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x1D28",
+        "0x1D32",
+        "0x1D28",
+        "0x9D32"
+      ]
+    },
+    {
+      "id": "0xA3A",
+      "name": "WT_BASIN_E",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x5D32",
+        "0x5D28",
+        "0xDD32",
+        "0x5D28"
+      ]
+    },
+    {
+      "id": "0xA47",
+      "name": "WT_BASIN_SW",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x1D28",
+        "0x9D29",
+        "0x9D26",
+        "0x9D27"
+      ]
+    },
+    {
+      "id": "0xA4C",
+      "name": "WT_BASIN_S",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x9D31",
+        "0xDD31",
+        "0x9D30",
+        "0xDD30"
+      ]
+    },
+    {
+      "id": "0xA71",
+      "name": "WT_BASIN_SE",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0xDD29",
+        "0x5D28",
+        "0xDD27",
+        "0xDD26"
+      ]
+    },
+    {
+      "id": "0xA76",
+      "name": "WT_BASIN_STEP_L",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x1D33",
+        "0x1D1C",
+        "0x1D33",
+        "0x1D1C"
+      ]
+    },
+    {
+      "id": "0xA78",
+      "name": "WT_BASIN_STEP_M",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x1D0B",
+        "0x1D0B",
+        "0x1D0B",
+        "0x1D0B"
+      ]
+    },
+    {
+      "id": "0xA79",
+      "name": "WT_BASIN_STEP_R",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x5D1C",
+        "0x5D33",
+        "0x5D1C",
+        "0x5D33"
+      ]
+    },
+    {
+      "id": "0xA7A",
+      "name": "WT_PLAZA_PAVE",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x191D",
+        "0x191E",
+        "0x191F",
+        "0x192A"
+      ]
+    },
+    {
+      "id": "0xA89",
+      "name": "WT_RUIN_PILLAR_TOP",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x192B",
+        "0x592B",
+        "0x192C",
+        "0x592C"
+      ]
+    },
+    {
+      "id": "0xA9B",
+      "name": "WT_RUIN_PILLAR_BOT",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x1935",
+        "0x5935",
+        "0x1936",
+        "0x5936"
+      ]
+    },
+    {
+      "id": "0xAAC",
+      "name": "WT_WIND_ALTAR_TL",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x192D",
+        "0x192E",
+        "0x192F",
+        "0x193A"
+      ]
+    },
+    {
+      "id": "0xAB0",
+      "name": "WT_WIND_ALTAR_TR",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x592E",
+        "0x592D",
+        "0x593A",
+        "0x592F"
+      ]
+    },
+    {
+      "id": "0xAB3",
+      "name": "WT_WIND_ALTAR_BL",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0x992F",
+        "0x993A",
+        "0x992D",
+        "0x992E"
+      ]
+    },
+    {
+      "id": "0xAB6",
+      "name": "WT_WIND_ALTAR_BR",
+      "group": "wind_tribe_temple_e1",
+      "sheet": "0xE1",
+      "global_words": [
+        "0xD93A",
+        "0xD92F",
+        "0xD92E",
+        "0xD92D"
+      ]
+    },
+    {
+      "id": "0xABC",
+      "name": "SPIRE_CLF_CLD_SW",
+      "group": "aether_spire_e2",
+      "sheet": "0xE2",
+      "global_words": [
+        "0x11E0",
+        "0x11E1",
+        "0x11E2",
+        "0x11E4"
+      ]
+    },
+    {
+      "id": "0xABF",
+      "name": "SPIRE_CLF_CLD_SE",
+      "group": "aether_spire_e2",
+      "sheet": "0xE2",
+      "global_words": [
+        "0x51E1",
+        "0x51E0",
+        "0x51E4",
+        "0x51E2"
+      ]
+    },
+    {
+      "id": "0xACB",
+      "name": "SPIRE_CLF_CLD_S_A",
+      "group": "aether_spire_e2",
+      "sheet": "0xE2",
+      "global_words": [
+        "0x11E5",
+        "0x11E6",
+        "0x11EB",
+        "0x11EC"
+      ]
+    },
+    {
+      "id": "0xAE9",
+      "name": "SPIRE_CLF_CLD_S_B",
+      "group": "aether_spire_e2",
+      "sheet": "0xE2",
+      "global_words": [
+        "0x11EE",
+        "0x11F0",
+        "0x11F1",
+        "0x11F3"
+      ]
+    },
+    {
+      "id": "0xB03",
+      "name": "SPIRE_CLD_BELLY_L",
+      "group": "aether_spire_e2",
+      "sheet": "0xE2",
+      "global_words": [
+        "0x1DF4",
+        "0x1DF5",
+        "0x1DF6",
+        "0x1DF8"
+      ]
+    },
+    {
+      "id": "0xB0C",
+      "name": "SPIRE_CLD_BELLY_R",
+      "group": "aether_spire_e2",
+      "sheet": "0xE2",
+      "global_words": [
+        "0x5DF5",
+        "0x5DF4",
+        "0x5DF8",
+        "0x5DF6"
+      ]
+    },
+    {
+      "id": "0xB84",
+      "name": "SPIRE_CLD_BELLY_M",
+      "group": "aether_spire_e2",
+      "sheet": "0xE2",
+      "global_words": [
+        "0x1DF9",
+        "0x1DFA",
+        "0x1DFB",
+        "0x1DFC"
+      ]
+    },
+    {
+      "id": "0xB9C",
+      "name": "SPIRE_STAIR_TOP_L",
+      "group": "aether_spire_e2",
+      "sheet": "0xE2",
+      "global_words": [
+        "0x15FD",
+        "0x15E9",
+        "0x15FE",
+        "0x1D69"
+      ]
+    },
+    {
+      "id": "0xBC6",
+      "name": "SPIRE_STAIR_TOP_M",
+      "group": "aether_spire_e2",
+      "sheet": "0xE2",
+      "global_words": [
+        "0x15E9",
+        "0x15E9",
+        "0x1D69",
+        "0x1D69"
+      ]
+    },
+    {
+      "id": "0xBEB",
+      "name": "SPIRE_STAIR_TOP_R",
+      "group": "aether_spire_e2",
+      "sheet": "0xE2",
+      "global_words": [
+        "0x55E9",
+        "0x55FD",
+        "0x1D69",
+        "0x55FE"
+      ]
+    },
+    {
+      "id": "0x8C6",
+      "name": "SPIRE_STAIR_MID_L",
+      "group": "aether_spire_e2",
+      "sheet": "0xE2",
+      "global_words": [
+        "0x15FE",
+        "0x1D69",
+        "0x15FE",
+        "0x1D69"
+      ]
+    },
+    {
+      "id": "0x8C7",
+      "name": "SPIRE_STAIR_MID_M",
+      "group": "aether_spire_e2",
+      "sheet": "0xE2",
+      "global_words": [
+        "0x1D69",
+        "0x1D69",
+        "0x1D69",
+        "0x1D69"
+      ]
+    },
+    {
+      "id": "0x8CB",
+      "name": "SPIRE_STAIR_MID_R",
+      "group": "aether_spire_e2",
+      "sheet": "0xE2",
+      "global_words": [
+        "0x1D69",
+        "0x55FE",
+        "0x1D69",
+        "0x55FE"
+      ]
+    },
+    {
+      "id": "0x8D3",
+      "name": "SPIRE_STAIR_BOT_L",
+      "group": "aether_spire_e2",
+      "sheet": "0xE2",
+      "global_words": [
+        "0x15FE",
+        "0x1D69",
+        "0x15FF",
+        "0x15E8"
+      ]
+    },
+    {
+      "id": "0x8D4",
+      "name": "SPIRE_STAIR_BOT_M",
+      "group": "aether_spire_e2",
+      "sheet": "0xE2",
+      "global_words": [
+        "0x1D69",
+        "0x1D69",
+        "0x15E8",
+        "0x15E8"
+      ]
+    },
+    {
+      "id": "0x8D5",
+      "name": "SPIRE_STAIR_BOT_R",
+      "group": "aether_spire_e2",
+      "sheet": "0xE2",
+      "global_words": [
+        "0x1D69",
+        "0x55FE",
+        "0x15E8",
+        "0x55FF"
+      ]
+    }
+  ],
+  "footprints": {
+    "LOOMI_MUSH_AZURE_4x4": {
+      "width": 4,
+      "height": 4,
+      "names": [
+        [
+          "LOOMI_MUSH_AZURE_R0C0",
+          "LOOMI_MUSH_AZURE_R0C1",
+          "LOOMI_MUSH_AZURE_R0C2",
+          "LOOMI_MUSH_AZURE_R0C3"
+        ],
+        [
+          "LOOMI_MUSH_AZURE_R1C0",
+          "LOOMI_MUSH_AZURE_R1C1",
+          "LOOMI_MUSH_AZURE_R1C2",
+          "LOOMI_MUSH_AZURE_R1C3"
+        ],
+        [
+          "LOOMI_MUSH_AZURE_R2C0",
+          "LOOMI_MUSH_AZURE_R2C1",
+          "LOOMI_MUSH_AZURE_R2C2",
+          "LOOMI_MUSH_AZURE_R2C3"
+        ],
+        [
+          "LOOMI_MUSH_AZURE_R3C0",
+          "LOOMI_MUSH_AZURE_R3C1",
+          "LOOMI_MUSH_AZURE_R3C2",
+          "LOOMI_MUSH_AZURE_R3C3"
+        ]
+      ],
+      "tile16_ids": [
+        [
+          "0xCFD",
+          "0xCFE",
+          "0xD0F",
+          "0xD10"
+        ],
+        [
+          "0xD11",
+          "0xD15",
+          "0xD18",
+          "0xD1B"
+        ],
+        [
+          "0xD21",
+          "0xD40",
+          "0xD42",
+          "0xD44"
+        ],
+        [
+          "0xD45",
+          "0xD47",
+          "0xD4B",
+          "0xD4D"
+        ]
+      ]
+    },
+    "LOOMI_MUSH_CORAL_4x4": {
+      "width": 4,
+      "height": 4,
+      "names": [
+        [
+          "LOOMI_MUSH_CORAL_R0C0",
+          "LOOMI_MUSH_CORAL_R0C1",
+          "LOOMI_MUSH_CORAL_R0C2",
+          "LOOMI_MUSH_CORAL_R0C3"
+        ],
+        [
+          "LOOMI_MUSH_CORAL_R1C0",
+          "LOOMI_MUSH_CORAL_R1C1",
+          "LOOMI_MUSH_CORAL_R1C2",
+          "LOOMI_MUSH_CORAL_R1C3"
+        ],
+        [
+          "LOOMI_MUSH_CORAL_R2C0",
+          "LOOMI_MUSH_CORAL_R2C1",
+          "LOOMI_MUSH_CORAL_R2C2",
+          "LOOMI_MUSH_CORAL_R2C3"
+        ],
+        [
+          "LOOMI_MUSH_CORAL_R3C0",
+          "LOOMI_MUSH_CORAL_R3C1",
+          "LOOMI_MUSH_CORAL_R3C2",
+          "LOOMI_MUSH_CORAL_R3C3"
+        ]
+      ],
+      "tile16_ids": [
+        [
+          "0xD4E",
+          "0xD4F",
+          "0xD59",
+          "0xDA5"
+        ],
+        [
+          "0xDC4",
+          "0xEDB",
+          "0xF26",
+          "0xF27"
+        ],
+        [
+          "0xF28",
+          "0xF29",
+          "0xF2B",
+          "0xF5C"
+        ],
+        [
+          "0xF89",
+          "0xF8A",
+          "0xFF9",
+          "0xFFA"
+        ]
+      ]
+    },
+    "LOOMI_MUSH_MINT_4x4": {
+      "width": 4,
+      "height": 4,
+      "names": [
+        [
+          "LOOMI_MUSH_MINT_R0C0",
+          "LOOMI_MUSH_MINT_R0C1",
+          "LOOMI_MUSH_MINT_R0C2",
+          "LOOMI_MUSH_MINT_R0C3"
+        ],
+        [
+          "LOOMI_MUSH_MINT_R1C0",
+          "LOOMI_MUSH_MINT_R1C1",
+          "LOOMI_MUSH_MINT_R1C2",
+          "LOOMI_MUSH_MINT_R1C3"
+        ],
+        [
+          "LOOMI_MUSH_MINT_R2C0",
+          "LOOMI_MUSH_MINT_R2C1",
+          "LOOMI_MUSH_MINT_R2C2",
+          "LOOMI_MUSH_MINT_R2C3"
+        ],
+        [
+          "LOOMI_MUSH_MINT_R3C0",
+          "LOOMI_MUSH_MINT_R3C1",
+          "LOOMI_MUSH_MINT_R3C2",
+          "LOOMI_MUSH_MINT_R3C3"
+        ]
+      ],
+      "tile16_ids": [
+        [
+          "0xFFB",
+          "0xFFE",
+          "0xFFF",
+          "0x98A"
+        ],
+        [
+          "0x98B",
+          "0x98C",
+          "0x98D",
+          "0x98E"
+        ],
+        [
+          "0x98F",
+          "0x9A4",
+          "0x9A9",
+          "0x9AD"
+        ],
+        [
+          "0x9AE",
+          "0x9B2",
+          "0x9B3",
+          "0x9B4"
+        ]
+      ]
+    },
+    "LOOMI_POT_HOUSE_3x3": {
+      "width": 3,
+      "height": 3,
+      "names": [
+        [
+          "LOOMI_POT_R0C0",
+          "LOOMI_POT_R0C1",
+          "LOOMI_POT_R0C2"
+        ],
+        [
+          "LOOMI_POT_R1C0",
+          "LOOMI_POT_R1C1",
+          "LOOMI_POT_R1C2"
+        ],
+        [
+          "LOOMI_POT_R2C0",
+          "LOOMI_POT_R2C1",
+          "LOOMI_POT_R2C2"
+        ]
+      ],
+      "tile16_ids": [
+        [
+          "0x9B8",
+          "0x9B9",
+          "0x9BA"
+        ],
+        [
+          "0x9BC",
+          "0x9BD",
+          "0x9BF"
+        ],
+        [
+          "0x9C0",
+          "0x9C2",
+          "0x9CA"
+        ]
+      ]
+    },
+    "LOOMI_CLOVER_2x2": {
+      "width": 2,
+      "height": 2,
+      "names": [
+        [
+          "LOOMI_CLOVER_TL",
+          "LOOMI_CLOVER_TR"
+        ],
+        [
+          "LOOMI_CLOVER_BL",
+          "LOOMI_CLOVER_BR"
+        ]
+      ],
+      "tile16_ids": [
+        [
+          "0x9D9",
+          "0x9DA"
+        ],
+        [
+          "0x9DB",
+          "0x9DC"
+        ]
+      ]
+    },
+    "WT_TEMPLE_FACADE_6x5": {
+      "width": 6,
+      "height": 5,
+      "names": [
+        [
+          "WT_TEMPLE_ROOF_L",
+          "WT_TEMPLE_ROOF_W",
+          "WT_TEMPLE_ROOF_W",
+          "WT_TEMPLE_ROOF_W",
+          "WT_TEMPLE_ROOF_W",
+          "WT_TEMPLE_ROOF_R"
+        ],
+        [
+          "WT_TEMPLE_PILASTER_L",
+          "WT_TEMPLE_WIN_W",
+          "WT_TEMPLE_PORTAL_CRN_L",
+          "WT_TEMPLE_PORTAL_CRN_R",
+          "WT_TEMPLE_WIN_W",
+          "WT_TEMPLE_PILASTER_R"
+        ],
+        [
+          "WT_TEMPLE_PILASTER_L",
+          "WT_TEMPLE_BRICK_W",
+          "WT_TEMPLE_PORTAL_LNT_L",
+          "WT_TEMPLE_PORTAL_LNT_R",
+          "WT_TEMPLE_BRICK_W",
+          "WT_TEMPLE_PILASTER_R"
+        ],
+        [
+          "WT_TEMPLE_PILASTER_L",
+          "WT_TEMPLE_WIN_W",
+          "WT_TEMPLE_DOOR_L",
+          "WT_TEMPLE_DOOR_R",
+          "WT_TEMPLE_WIN_W",
+          "WT_TEMPLE_PILASTER_R"
+        ],
+        [
+          "WT_TEMPLE_BASE_L",
+          "WT_TEMPLE_BASE_W",
+          "WT_TEMPLE_THRESH_L",
+          "WT_TEMPLE_THRESH_R",
+          "WT_TEMPLE_BASE_W",
+          "WT_TEMPLE_BASE_R"
+        ]
+      ],
+      "tile16_ids": [
+        [
+          "0x9E3",
+          "0x9E5",
+          "0x9E5",
+          "0x9E5",
+          "0x9E5",
+          "0x9E4"
+        ],
+        [
+          "0x9E7",
+          "0x9EE",
+          "0xA08",
+          "0xA0C",
+          "0x9EE",
+          "0x9EC"
+        ],
+        [
+          "0x9E7",
+          "0x9ED",
+          "0xA14",
+          "0xA18",
+          "0x9ED",
+          "0x9EC"
+        ],
+        [
+          "0x9E7",
+          "0x9EE",
+          "0xA21",
+          "0xA22",
+          "0x9EE",
+          "0x9EC"
+        ],
+        [
+          "0x9FA",
+          "0xA00",
+          "0xA23",
+          "0xA24",
+          "0xA00",
+          "0x9FF"
+        ]
+      ]
+    },
+    "WT_TEMPLE_FACADE_8x5": {
+      "width": 8,
+      "height": 5,
+      "names": [
+        [
+          "WT_TEMPLE_ROOF_L",
+          "WT_TEMPLE_ROOF_W",
+          "WT_TEMPLE_ROOF_W",
+          "WT_TEMPLE_ROOF_W",
+          "WT_TEMPLE_ROOF_W",
+          "WT_TEMPLE_ROOF_W",
+          "WT_TEMPLE_ROOF_W",
+          "WT_TEMPLE_ROOF_R"
+        ],
+        [
+          "WT_TEMPLE_PILASTER_L",
+          "WT_TEMPLE_WIN_W",
+          "WT_TEMPLE_BRICK_W",
+          "WT_TEMPLE_PORTAL_CRN_L",
+          "WT_TEMPLE_PORTAL_CRN_R",
+          "WT_TEMPLE_BRICK_W",
+          "WT_TEMPLE_WIN_W",
+          "WT_TEMPLE_PILASTER_R"
+        ],
+        [
+          "WT_TEMPLE_PILASTER_L",
+          "WT_TEMPLE_BRICK_W",
+          "WT_TEMPLE_WIN_W",
+          "WT_TEMPLE_PORTAL_LNT_L",
+          "WT_TEMPLE_PORTAL_LNT_R",
+          "WT_TEMPLE_WIN_W",
+          "WT_TEMPLE_BRICK_W",
+          "WT_TEMPLE_PILASTER_R"
+        ],
+        [
+          "WT_TEMPLE_PILASTER_L",
+          "WT_TEMPLE_WIN_W",
+          "WT_TEMPLE_BRICK_W",
+          "WT_TEMPLE_DOOR_L",
+          "WT_TEMPLE_DOOR_R",
+          "WT_TEMPLE_BRICK_W",
+          "WT_TEMPLE_WIN_W",
+          "WT_TEMPLE_PILASTER_R"
+        ],
+        [
+          "WT_TEMPLE_BASE_L",
+          "WT_TEMPLE_BASE_W",
+          "WT_TEMPLE_BASE_W",
+          "WT_TEMPLE_THRESH_L",
+          "WT_TEMPLE_THRESH_R",
+          "WT_TEMPLE_BASE_W",
+          "WT_TEMPLE_BASE_W",
+          "WT_TEMPLE_BASE_R"
+        ]
+      ],
+      "tile16_ids": [
+        [
+          "0x9E3",
+          "0x9E5",
+          "0x9E5",
+          "0x9E5",
+          "0x9E5",
+          "0x9E5",
+          "0x9E5",
+          "0x9E4"
+        ],
+        [
+          "0x9E7",
+          "0x9EE",
+          "0x9ED",
+          "0xA08",
+          "0xA0C",
+          "0x9ED",
+          "0x9EE",
+          "0x9EC"
+        ],
+        [
+          "0x9E7",
+          "0x9ED",
+          "0x9EE",
+          "0xA14",
+          "0xA18",
+          "0x9EE",
+          "0x9ED",
+          "0x9EC"
+        ],
+        [
+          "0x9E7",
+          "0x9EE",
+          "0x9ED",
+          "0xA21",
+          "0xA22",
+          "0x9ED",
+          "0x9EE",
+          "0x9EC"
+        ],
+        [
+          "0x9FA",
+          "0xA00",
+          "0xA00",
+          "0xA23",
+          "0xA24",
+          "0xA00",
+          "0xA00",
+          "0x9FF"
+        ]
+      ]
+    },
+    "WT_RUIN_PILLAR_1x2": {
+      "width": 1,
+      "height": 2,
+      "names": [
+        [
+          "WT_RUIN_PILLAR_TOP"
+        ],
+        [
+          "WT_RUIN_PILLAR_BOT"
+        ]
+      ],
+      "tile16_ids": [
+        [
+          "0xA89"
+        ],
+        [
+          "0xA9B"
+        ]
+      ]
+    },
+    "WT_WIND_ALTAR_2x2": {
+      "width": 2,
+      "height": 2,
+      "names": [
+        [
+          "WT_WIND_ALTAR_TL",
+          "WT_WIND_ALTAR_TR"
+        ],
+        [
+          "WT_WIND_ALTAR_BL",
+          "WT_WIND_ALTAR_BR"
+        ]
+      ],
+      "tile16_ids": [
+        [
+          "0xAAC",
+          "0xAB0"
+        ],
+        [
+          "0xAB3",
+          "0xAB6"
+        ]
+      ]
+    },
+    "SPIRE_GRAND_STAIRS_4x8": {
+      "width": 4,
+      "height": 8,
+      "names": [
+        [
+          "SPIRE_STAIR_TOP_L",
+          "SPIRE_STAIR_TOP_M",
+          "SPIRE_STAIR_TOP_M",
+          "SPIRE_STAIR_TOP_R"
+        ],
+        [
+          "SPIRE_STAIR_MID_L",
+          "SPIRE_STAIR_MID_M",
+          "SPIRE_STAIR_MID_M",
+          "SPIRE_STAIR_MID_R"
+        ],
+        [
+          "SPIRE_STAIR_MID_L",
+          "SPIRE_STAIR_MID_M",
+          "SPIRE_STAIR_MID_M",
+          "SPIRE_STAIR_MID_R"
+        ],
+        [
+          "SPIRE_STAIR_MID_L",
+          "SPIRE_STAIR_MID_M",
+          "SPIRE_STAIR_MID_M",
+          "SPIRE_STAIR_MID_R"
+        ],
+        [
+          "SPIRE_STAIR_MID_L",
+          "SPIRE_STAIR_MID_M",
+          "SPIRE_STAIR_MID_M",
+          "SPIRE_STAIR_MID_R"
+        ],
+        [
+          "SPIRE_STAIR_MID_L",
+          "SPIRE_STAIR_MID_M",
+          "SPIRE_STAIR_MID_M",
+          "SPIRE_STAIR_MID_R"
+        ],
+        [
+          "SPIRE_STAIR_MID_L",
+          "SPIRE_STAIR_MID_M",
+          "SPIRE_STAIR_MID_M",
+          "SPIRE_STAIR_MID_R"
+        ],
+        [
+          "SPIRE_STAIR_BOT_L",
+          "SPIRE_STAIR_BOT_M",
+          "SPIRE_STAIR_BOT_M",
+          "SPIRE_STAIR_BOT_R"
+        ]
+      ],
+      "tile16_ids": [
+        [
+          "0xB9C",
+          "0xBC6",
+          "0xBC6",
+          "0xBEB"
+        ],
+        [
+          "0x8C6",
+          "0x8C7",
+          "0x8C7",
+          "0x8CB"
+        ],
+        [
+          "0x8C6",
+          "0x8C7",
+          "0x8C7",
+          "0x8CB"
+        ],
+        [
+          "0x8C6",
+          "0x8C7",
+          "0x8C7",
+          "0x8CB"
+        ],
+        [
+          "0x8C6",
+          "0x8C7",
+          "0x8C7",
+          "0x8CB"
+        ],
+        [
+          "0x8C6",
+          "0x8C7",
+          "0x8C7",
+          "0x8CB"
+        ],
+        [
+          "0x8C6",
+          "0x8C7",
+          "0x8C7",
+          "0x8CB"
+        ],
+        [
+          "0x8D3",
+          "0x8D4",
+          "0x8D4",
+          "0x8D5"
+        ]
+      ]
+    }
+  }
+}
