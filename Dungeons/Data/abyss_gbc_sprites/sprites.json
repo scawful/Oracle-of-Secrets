@@ -168,8 +168,8 @@
       "lz2_path": "Dungeons/Data/abyss_gbc_sprites/sheet_92.lz2",
       "orig_comp_bytes": 1476,
       "lz2_bytes": 930,
-      "lz2_sha256": "9c2f8a36d2ff1cc544954587a12c4f03959b5f74af8789942054b6719207514d",
-      "txt_sha256": "d7ace357e50706c905476e29060c2c5042b1af4d4e28429af571a1390e7b2374",
+      "lz2_sha256": "c8e6e69d3b55649cfe4af1dd9b947669b2901cad26f5c9707f3683642d17d50d",
+      "txt_sha256": "d2ce34482fae23ecd7bfe4a8384c3a6c578b7ebbeba4109846e92f6b6ecf6c18",
       "base_tile_sha1_12": [
         "808ef2b9cfa0",
         "e1a83b24c2b8",

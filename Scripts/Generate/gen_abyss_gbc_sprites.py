@@ -272,12 +272,15 @@ def _apply_0x92(grid: list[list[int]]) -> None:
     # Head chars $00 front, $02 side, $04 back: blank (frame lives in the body char).
     for tx in (0, 16, 32):
         _clear_rect(grid, tx, 0, 16, 16)
-    # Body chars: $06 front/back walk, $0E + $24 side walk -> A; $08 hop, $0A low pose -> C.
+    # Body chars: $06 front/back walk, $24 side walk -> A; $08 hop, $0A low pose -> C.
+    # $0E -> C: group 7 (#_0DC19B) draws $0E h-flipped over $0E unflipped at the
+    # same spot, so asymmetric art (A) shows as A' plus A's stray right column.
+    # C is symmetric, so the overlap is exact.
     for tx, ty, blk in (
         (48, 0, frame_a),   # $06
         (64, 0, frame_c),   # $08
         (80, 0, frame_c),   # $0A
-        (112, 0, frame_a),  # $0E
+        (112, 0, frame_c),  # $0E
         (32, 16, frame_a),  # $24
     ):
         _clear_rect(grid, tx, ty, 16, 16)
