@@ -126,8 +126,8 @@ Farore_DrawOutdoorShadow:
 .visible_x
   STA.b $00
   SEP #$20
-  LDA.b #$12
-  JSL $06DC5C ; native SpriteDraw_Shadow_custom_long (small shadow $38 at X+4, Y+19)
+  LDA.b #$0D
+  JSL $06DC5C ; native SpriteDraw_Shadow_custom_long (small shadow $38 at X+4, dy=+14 under boots)
 .done
   PLP
   RTS

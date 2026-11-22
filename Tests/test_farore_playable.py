@@ -82,6 +82,15 @@ class TestFarorePlayable(unittest.TestCase):
         active = hashlib.sha256((ROOT / "Masks/gfx/farore_link.4bpp").read_bytes()).hexdigest()
         self.assertIn(active, hashes.values(), "Active farore_link.4bpp must match one of the 3 body variants")
 
+    def test_farore_npc_outdoor_shadow_anchor(self) -> None:
+        npc_asm = (ROOT / "Sprites/NPCs/farore.asm").read_text(encoding="utf-8")
+        start = npc_asm.index("Farore_DrawOutdoorShadow:")
+        end = npc_asm.index("\n}", start)
+        block = npc_asm[start:end]
+        self.assertIn("LDA.b #$0D", block, "Farore outdoor shadow must use $0D (dy=+14 under boots)")
+        self.assertIn("JSL $06DC5C", block)
+        self.assertNotIn("LDA.b #$12", block)
+
 
 if __name__ == "__main__":
     unittest.main()
