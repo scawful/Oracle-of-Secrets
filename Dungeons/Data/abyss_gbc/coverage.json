@@ -90,12 +90,12 @@
  ],
  "bank_metrics": {
   "bank5a_stream_budget": 26522,
-  "bank5a_stream_bytes": 25507,
+  "bank5a_stream_bytes": 25516,
   "bank5b_stream_bytes": 28082,
   "bank5b_free_bytes": 78,
-  "bank56_stream_bytes": 17252,
-  "bank56_free_bytes": 1180,
-  "total_lz2_bytes": 70841
+  "bank56_stream_bytes": 17259,
+  "bank56_free_bytes": 1173,
+  "total_lz2_bytes": 70857
  },
  "styles": {
   "onox": {
@@ -578,8 +578,7 @@
      "4": 16
     },
     "4": {
-     "3": 12,
-     "4": 8
+     "3": 12
     },
     "5": {
      "4": 8
@@ -830,13 +829,12 @@
      "slot": 3,
      "remapped": true,
      "donor_chars": [
-      "0C1",
       "0EE",
       "0EF",
       "0FE",
       "0FF"
      ],
-     "posterized_chars": 59,
+     "posterized_chars": 60,
      "stream": "fire.0D"
     },
     "0E": {
@@ -4153,7 +4151,7 @@
       "17E",
       "17F"
      ],
-     "posterized_chars": 9,
+     "posterized_chars": 1,
      "stream": "volcanic.29"
     },
     "16": {
@@ -4605,7 +4603,7 @@
       "17E",
       "17F"
      ],
-     "posterized_chars": 1,
+     "posterized_chars": 0,
      "stream": "cave.21"
     },
     "1A": {
