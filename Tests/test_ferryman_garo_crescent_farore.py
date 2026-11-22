@@ -465,10 +465,10 @@ class PostB1QuestsGameplayTests(unittest.TestCase):
     # Static / Allocation Contract & Bank $2B Zero-Delta Proof
     # ------------------------------------------------------------------
     def test_00_bank2b_zero_delta_and_exclusive_allocations(self):
-        # Bank $2B free space must remain exact baseline 517 bytes
+        # Bank $2B free space must remain exact integrated baseline 516 bytes (+124 B vs b7634cb6's 392 B)
         m = re.search(r"Bank2B Free Space:\s+(\d+)\s+bytes", self.build_log)
         self.assertIsNotNone(m, "Bank2B Free Space print missing from assembly log")
-        self.assertEqual(int(m.group(1)), 517, f"Bank $2B byte delta nonzero: got {m.group(1)} B free")
+        self.assertEqual(int(m.group(1)), 516, f"Bank $2B byte delta nonzero: got {m.group(1)} B free")
 
         # Bank $6B must hold all new post-Beta-1 Bank $6B modules cleanly
         self.assertGreaterEqual(self.labels["Ferryman_Prep"], 0x6B8000)

@@ -747,7 +747,7 @@ class PotItemBankAuditTests(unittest.TestCase):
 
 
 class WallProfileParityTests(unittest.TestCase):
-    """Q-OOS-08 coverage across all 7 wall profiles, generated ASM, and kit audit."""
+    """Q-OOS-08 + Beta-2 coverage across all 10 wall profiles, generated ASM, and kit audit."""
 
     def test_all_seven_profiles_valid_and_generated_asm_in_sync(self) -> None:
         profiles, groups, _, room_to_profile = WALL_GEN.load_config()
@@ -762,10 +762,13 @@ class WallProfileParityTests(unittest.TestCase):
             "abyss_gbc_ee_p3",
             "abyss_gbc_ec_p5",
             "abyss_gbc_ec_p3",
+            "d6_goron_timber",
+            "d6_goron_faceted",
+            "d4_zora_dark",
         }
         self.assertEqual({p["name"] for p in profiles}, expected_names)
-        self.assertEqual(len(profiles), 7)
-        self.assertEqual([p["id"] for p in profiles], list(range(1, 8)))
+        self.assertEqual(len(profiles), 10)
+        self.assertEqual([p["id"] for p in profiles], list(range(1, 11)))
 
         for p in profiles:
             wpath = ROOT / "Dungeons" / "Data" / "wall_profiles" / p["words"]
@@ -785,7 +788,17 @@ class WallProfileParityTests(unittest.TestCase):
                     self.assertIsNotNone(val)
                     self.assertTrue(0 <= val <= 0xFFFF)
 
-        self.assertEqual(set(bound.keys()), {"d1_grotto_floor", "glacia_frozen_timber", "glacia_cave_art17"})
+        self.assertEqual(
+            set(bound.keys()),
+            {
+                "d1_grotto_floor",
+                "glacia_frozen_timber",
+                "glacia_cave_art17",
+                "d6_goron_timber",
+                "d6_goron_faceted",
+                "d4_zora_dark",
+            },
+        )
         seen_rooms: set[int] = set()
         for g in groups:
             for r in g["rooms"]:

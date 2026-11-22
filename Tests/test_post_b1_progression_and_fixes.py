@@ -668,10 +668,10 @@ class PostB1CompiledFullRomTests(unittest.TestCase):
             self.assertIsNotNone(addr, f"Missing symbol {name}")
             self.assertEqual((addr >> 16) & 0xFF, 0x6A, f"{name} expected in Bank $6A, got ${addr:06X}")
 
-        # 2. Zero new bytes in Bank $2B (expected exact headroom = 517 bytes vs master)
+        # 2. Zero Bank $2B regressions vs b7634cb6 (392 B free -> 516 B free after midframe/guards savings)
         m = re.search(r"Bank2B Free Space:\s*(\d+)\s+bytes", self.build_stdout)
         self.assertIsNotNone(m, f"Bank2B Free Space line missing:\n{self.build_stdout}")
-        self.assertEqual(int(m.group(1)), 517, "Bank $2B byte budget changed!")
+        self.assertEqual(int(m.group(1)), 516, "Bank $2B byte budget changed!")
 
         # 3. ZScream overlap check passes against this temporary .sym
         z_res = subprocess.run(

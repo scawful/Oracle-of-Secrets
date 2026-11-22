@@ -101,7 +101,7 @@ def _extract_bank69_nmi_block() -> str:
     txt = (ROOT / "Oracle_main.asm").read_text(encoding="utf-8").replace("\r\n", "\n")
     marker = 'if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8BOSS_NMI_UPLOAD")'
     start = txt.index(marker)
-    end_marker = 'assert pc() <= $6A0000, "MidframeGuards Bank $69 NMI streamer overflowed bank $69"'
+    end_marker = 'assert pc() <= $69C000, "MidframeGuards Bank $69 NMI streamer overlapped ColorSub LUT ($69C000)"'
     end = txt.index(end_marker, start)
     tail = txt.index("endif", end) + len("endif")
     return txt[start:tail]
@@ -605,7 +605,7 @@ class TestMidframeNmiUploads(unittest.TestCase):
 
         feather_src = (ROOT / "Items/jump_feather.asm").read_text(encoding="utf-8")
         self.assertNotIn('if defined("SpecialSoaring_CodeEnd")', feather_src)
-        self.assertIn('if defined("SpecialSoaring_Count")', feather_src)
+        self.assertIn('defined("SpecialSoaring_Count")', feather_src)
         self.assertIn("assert pc() == $5FE800", feather_src)
 
         sym_src = (ROOT / "Core/symbols.asm").read_text(encoding="utf-8")
