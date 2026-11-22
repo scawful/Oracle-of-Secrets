@@ -39,6 +39,10 @@
       <h2>Pit mask coverage</h2>
       <ul id="mask-results"></ul>
     </section>
+    <section id="door-report" hidden>
+      <h2>Door approaches</h2>
+      <ul id="door-results"></ul>
+    </section>
     <h2>Interactions</h2>
     <div id="interactions"></div>
     <p id="interaction-detail" aria-live="polite"></p>
@@ -66,8 +70,9 @@ const texts = {
 };
 const finding = new Set(["unexpected_walk_access", "no_walk_route", "unresolved_endpoint", "unverified_no_path"]);
 const masks = audit.pit_masks || [];
+const doorAccess = audit.door_access || [];
 const maskMarkers = {missing: ["#fe7770", "missing pit mask"], overdraw: ["#f2bb6b", "unexpected pit mask overdraw"],
-  bed_gap: ["#9d8efa", "missing lower bed"]};
+  bed_gap: ["#9d8efa", "missing lower bed"], rim_gap: ["#ffd060", "open or overwritten rim"]};
 let selectedInteraction = null;
 const roomId = audit.room.replace("0x", "$");
 element("heading").textContent = audit.room_name.includes(roomId) ? audit.room_name :
@@ -91,15 +96,24 @@ for (const mask of masks) {
   const item = document.createElement("li");
   item.className = mask.status === "passed" ? "" : "finding";
   const bed = mask.bed_object_ids?.length ? ` · ${mask.bed_gap_tile8.length} lower bed gaps` : "";
-  item.textContent = `${mask.name} · ${mask.required_cells - mask.missing_tile8.length}/${mask.required_cells} pit cells masked · ${mask.overdraw_tile8.length} unexpected overdraw${bed}`;
+  const rim = mask.rim_cells ? ` · ${mask.rim_cells - mask.rim_gap_tile8.length}/${mask.rim_cells} rim cells joined` : "";
+  item.textContent = `${mask.name} · ${mask.required_cells - mask.missing_tile8.length}/${mask.required_cells} pit cells masked · ${mask.overdraw_tile8.length} unexpected overdraw${bed}${rim}`;
   element("mask-results").append(item);
 }
 for (const [kind, [color, label]] of Object.entries(maskMarkers)) {
-  if (!masks.some(mask => mask[`${kind}_tile8`].length)) continue;
+  if (!masks.some(mask => mask[`${kind}_tile8`]?.length)) continue;
   const chip = document.createElement("span");
   chip.style.setProperty("--chip", color);
   chip.textContent = label;
   element("legend").append(chip);
+}
+element("door-report").hidden = doorAccess.length === 0;
+for (const door of doorAccess) {
+  const item = document.createElement("li");
+  item.className = door.status === "passed" ? "" : "finding";
+  item.textContent = `${door.name} · ${door.status === "passed" ?
+    "clear approach" : `${door.blocked_tile8.length} blocking tiles`}`;
+  element("door-results").append(item);
 }
 function selected() {
   return route.value === "" ? null : audit.routes[Number(route.value)];
@@ -126,9 +140,20 @@ function draw() {
     for (const mask of masks) {
       for (const [kind, [color]] of Object.entries(maskMarkers)) {
         ctx.fillStyle = color;
-        for (const [x, y] of mask[`${kind}_tile8`]) ctx.fillRect(x * 8, y * 8, 8, 8);
+        for (const [x, y] of mask[`${kind}_tile8`] || []) ctx.fillRect(x * 8, y * 8, 8, 8);
       }
     }
+  }
+  for (const door of doorAccess) {
+    if (door.layer !== plane.value) continue;
+    ctx.strokeStyle = door.status === "passed" ? "#b1f9cc" : "#fe7770";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(door.from_px[0] + 8, door.from_px[1] + 16);
+    ctx.lineTo(door.to_px[0] + 8, door.to_px[1] + 16);
+    ctx.stroke();
+    ctx.fillStyle = "#fe7770";
+    for (const [x, y] of door.blocked_tile8) ctx.fillRect(x * 8, y * 8, 8, 8);
   }
   for (const item of audit.interactions) {
     if (item.layer && item.layer !== plane.value) continue;

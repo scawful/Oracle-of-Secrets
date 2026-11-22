@@ -6,7 +6,8 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from dungeon_route_audit import (
-    UW_VECTORS, check_pit_mask, check_route, explore, interaction_approaches, pathfind,
+    UW_VECTORS, check_door_access, check_pit_mask, check_rim, check_route, explore,
+    interaction_approaches, pathfind, rim_cells,
     room_interactions, tile_behaviors,
 )
 
@@ -88,6 +89,34 @@ class RouteAuditTest(unittest.TestCase):
         self.assertEqual(check_pit_mask(check, upper, kinds, complete, {(1, 1), (2, 1)})["bed_gap_tile8"],
                          [(3, 1)])
         self.assertEqual(check_pit_mask(check, upper, kinds, complete, complete)["status"], "passed")
+
+    def test_rim_detects_missing_turn_and_honors_stair_port(self):
+        vertices = [[3, 3], [5, 3], [5, 5], [3, 5]]
+        check = {"rim_loop_tile8": vertices, "rim_ports": [
+            {"bounds_tile8": [4, 5, 5, 6], "object_ids": ["0xF9C"]},
+        ]}
+        corners = {tuple(tile) for tile in vertices}
+        owners = {(0, *tile): 0x118 if tile in corners else 0x07 for tile in rim_cells(vertices)}
+        owners[(0, 4, 5)] = 0xF9C
+        self.assertEqual(check_rim(check, owners)["rim_gap_tile8"], [])
+        owners[(0, 5, 3)] = 0x07
+        self.assertEqual(check_rim(check, owners)["rim_gap_tile8"], [(5, 3)])
+        with self.assertRaisesRegex(ValueError, "cardinal"):
+            rim_cells([[3, 3], [5, 3], [5, 5], [4, 5]])
+
+    def test_door_approach_detects_block_inside_the_room(self):
+        door = {"index": 0, "tile_x": 2, "tile_y": 2, "direction": "North",
+                "bounds_px": {"x": 16, "y": 16, "width": 32, "height": 16}}
+        check = {"door_index": 0, "door_tile8": [2, 2], "layer": "upper",
+                 "to_px": [24, 24], "from_px": [24, 48]}
+        attrs = bytearray(pathfind.LAYER_SIZE)
+        attrs[5 * 64 + 4] = 0x02
+        result = check_door_access(check, [door], {"upper": pathfind.Grid(attrs)})
+        self.assertEqual(result["status"], "finding")
+        self.assertEqual(result["blocked_tile8"], [(4, 5)])
+        attrs[5 * 64 + 4] = 0
+        self.assertEqual(check_door_access(check, [door], {"upper": pathfind.Grid(attrs)})["status"],
+                         "passed")
 
 
 if __name__ == "__main__":
