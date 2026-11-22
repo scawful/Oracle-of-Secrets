@@ -1,0 +1,636 @@
+/*
+ * gauntlet_shim.c - In-process LakeSnes headless QA shim for Oracle of Secrets.
+ *
+ * Links directly against lakesnes/snes/{snes,snes_other,cpu,apu,spc,dsp,ppu,dma,cart,input,statehandler}.c
+ * and exposes clean frame stepping, 256x224 RGBA/XRGB framebuffer extraction, live WRAM/VRAM/OAM/CGRAM/PPU
+ * inspection, and cycle-accurate NMI/DMA/forced-blank telemetry with zero lock contention.
+ */
+
+#include <stdint.h>
+#include <stdbool.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "snes.h"
+#include "cpu.h"
+#include "apu.h"
+#include "ppu.h"
+#include "dma.h"
+#include "cart.h"
+#include "input.h"
+
+#define GAUNTLET_DMA_LOG_CAP 128
+
+typedef struct GauntletDmaEvent {
+  uint32_t frame;
+  uint16_t vpos;
+  uint8_t  in_vblank;
+  uint8_t  channel;
+  uint8_t  b_adr;
+  uint8_t  mode;
+  uint8_t  reserved[2];
+  uint32_t src_addr24;
+  uint16_t dst_vram_word;
+  uint16_t pad16;
+  uint32_t size;
+  uint32_t pc24;
+} GauntletDmaEvent;
+
+typedef struct GauntletFrameStats {
+  uint32_t frame_index;
+  uint32_t reserved0;
+  uint64_t total_mc;
+  uint64_t active_mc;
+  uint64_t nmi_mc;
+  uint32_t nmi_dma_bytes;
+  uint32_t midframe_dma_bytes;
+  uint32_t forced_blank_pc;
+  uint32_t slot1_last_src;
+  uint32_t slot1_last_pc;
+  uint32_t slot3_last_src;
+  uint32_t slot3_last_pc;
+  uint16_t vblank_end_vpos;
+  uint16_t vblank_end_hpos;
+  uint16_t midframe_forced_blank_lines;
+  uint16_t forced_blank_vpos;
+  uint16_t slot1_dma_count;
+  uint16_t slot3_dma_count;
+  uint8_t  lag_frame;
+  uint8_t  lag_byte_at_nmi;
+  uint8_t  inidisp_end;
+  uint8_t  brightness;
+  uint8_t  forced_blank;
+  uint8_t  cgadsub;
+  uint8_t  cgwsel;
+  uint8_t  tm;
+  uint8_t  ts;
+  uint8_t  ppu_mode;
+  uint8_t  fast_mem;
+  uint8_t  range_over;
+  uint8_t  time_over;
+  uint8_t  reserved1[3];
+} GauntletFrameStats;
+
+typedef struct GauntletPpuSnapshot {
+  uint16_t obj_tile_adr1;
+  uint16_t obj_tile_adr2;
+  uint16_t bg_tilemap_adr[4];
+  uint16_t bg_tile_adr[4];
+  uint16_t bg_hscroll[4];
+  uint16_t bg_vscroll[4];
+  uint8_t  inidisp;
+  uint8_t  brightness;
+  uint8_t  forced_blank;
+  uint8_t  obj_size;
+  uint8_t  obj_priority;
+  uint8_t  mode;
+  uint8_t  bg3_priority;
+  uint8_t  tm;
+  uint8_t  ts;
+  uint8_t  tmw;
+  uint8_t  tsw;
+  uint8_t  cgwsel;
+  uint8_t  cgadsub;
+  uint8_t  fixed_r;
+  uint8_t  fixed_g;
+  uint8_t  fixed_b;
+  uint8_t  overscan;
+  uint8_t  interlace;
+  uint8_t  range_over;
+  uint8_t  time_over;
+} GauntletPpuSnapshot;
+
+typedef struct GauntletCpuState {
+  uint16_t a;
+  uint16_t x;
+  uint16_t y;
+  uint16_t sp;
+  uint16_t pc;
+  uint16_t dp;
+  uint8_t  k;
+  uint8_t  db;
+  uint8_t  mf;
+  uint8_t  xf;
+  uint8_t  e;
+  uint8_t  waiting;
+  uint8_t  stopped;
+  uint8_t  fast_mem;
+  uint32_t frame_count;
+  uint64_t cycles;
+} GauntletCpuState;
+
+typedef struct GauntletContext {
+  Snes* snes;
+  uint16_t nmi_vector;
+  uint8_t* raw_pixels; /* 512 * 480 * 4 bytes */
+  GauntletDmaEvent dma_log[GAUNTLET_DMA_LOG_CAP];
+  uint32_t dma_log_total;
+  uint32_t dma_log_head;
+} GauntletContext;
+
+static uint8_t pack_layers(const Ppu* ppu, bool sub) {
+  uint8_t mask = 0;
+  for (int i = 0; i < 5; i++) {
+    bool en = sub ? ppu->layer[i].subScreenEnabled : ppu->layer[i].mainScreenEnabled;
+    if (en) mask |= (uint8_t)(1u << i);
+  }
+  return mask;
+}
+
+static uint8_t pack_layer_windows(const Ppu* ppu, bool sub) {
+  uint8_t mask = 0;
+  for (int i = 0; i < 5; i++) {
+    bool en = sub ? ppu->layer[i].subScreenWindowed : ppu->layer[i].mainScreenWindowed;
+    if (en) mask |= (uint8_t)(1u << i);
+  }
+  return mask;
+}
+
+static uint8_t pack_cgadsub(const Ppu* ppu) {
+  uint8_t val = 0;
+  if (ppu->subtractColor) val |= 0x80;
+  if (ppu->halfColor) val |= 0x40;
+  for (int i = 0; i < 6; i++) {
+    if (ppu->mathEnabled[i]) val |= (uint8_t)(1u << i);
+  }
+  return val;
+}
+
+static uint8_t pack_cgwsel(const Ppu* ppu) {
+  uint8_t val = 0;
+  val |= (uint8_t)((ppu->clipMode & 3) << 6);
+  val |= (uint8_t)((ppu->preventMathMode & 3) << 4);
+  if (ppu->addSubscreen) val |= 0x02;
+  if (ppu->directColor) val |= 0x01;
+  return val;
+}
+
+static void record_dma_trigger(
+    GauntletContext* ctx,
+    GauntletFrameStats* stats,
+    uint32_t op_pc,
+    bool in_vblank_phase) {
+  Snes* snes = ctx->snes;
+  Dma* dma = snes->dma;
+  uint16_t vram_word = snes->ppu->vramPointer;
+  for (int c = 0; c < 8; c++) {
+    if (!dma->channel[c].dmaActive) continue;
+    uint32_t sz = dma->channel[c].size ? (uint32_t)dma->channel[c].size : 0x10000u;
+    uint32_t src24 = ((uint32_t)dma->channel[c].aBank << 16) | dma->channel[c].aAdr;
+    if (in_vblank_phase) {
+      stats->nmi_dma_bytes += sz;
+    } else {
+      stats->midframe_dma_bytes += sz;
+    }
+    if ((dma->channel[c].mode & 0x80) == 0 && (dma->channel[c].bAdr == 0x18 || dma->channel[c].bAdr == 0x19)) {
+      uint32_t start_w = vram_word;
+      uint32_t end_w = vram_word + (sz >> 1);
+      if (start_w < 0x5800u && end_w > 0x5400u) {
+        stats->slot1_dma_count++;
+        stats->slot1_last_src = src24;
+        stats->slot1_last_pc = op_pc;
+      }
+      if (start_w < 0x6000u && end_w > 0x5800u) {
+        stats->slot3_dma_count++;
+        stats->slot3_last_src = src24;
+        stats->slot3_last_pc = op_pc;
+      }
+      if (snes->ppu->vramIncrement == 1) {
+        vram_word = (uint16_t)((vram_word + (sz >> 1)) & 0x7FFFu);
+      }
+    }
+    GauntletDmaEvent* ev = &ctx->dma_log[ctx->dma_log_head];
+    ev->frame = snes->frames;
+    ev->vpos = snes->vPos;
+    ev->in_vblank = in_vblank_phase ? 1 : 0;
+    ev->channel = (uint8_t)c;
+    ev->b_adr = dma->channel[c].bAdr;
+    ev->mode = dma->channel[c].mode;
+    ev->reserved[0] = 0;
+    ev->reserved[1] = 0;
+    ev->src_addr24 = src24;
+    ev->dst_vram_word = snes->ppu->vramPointer;
+    ev->pad16 = 0;
+    ev->size = sz;
+    ev->pc24 = op_pc;
+    ctx->dma_log_head = (ctx->dma_log_head + 1u) % GAUNTLET_DMA_LOG_CAP;
+    ctx->dma_log_total++;
+  }
+}
+
+GauntletContext* gauntlet_create(void) {
+  GauntletContext* ctx = (GauntletContext*)calloc(1, sizeof(GauntletContext));
+  if (!ctx) return NULL;
+  ctx->snes = snes_init();
+  if (!ctx->snes) {
+    free(ctx);
+    return NULL;
+  }
+  ctx->raw_pixels = (uint8_t*)calloc(512u * 480u * 4u, 1);
+  if (!ctx->raw_pixels) {
+    snes_free(ctx->snes);
+    free(ctx);
+    return NULL;
+  }
+  snes_setPixelFormat(ctx->snes, pixelFormatXRGB);
+  ctx->nmi_vector = 0x80C9;
+  return ctx;
+}
+
+void gauntlet_destroy(GauntletContext* ctx) {
+  if (!ctx) return;
+  if (ctx->snes) snes_free(ctx->snes);
+  if (ctx->raw_pixels) free(ctx->raw_pixels);
+  free(ctx);
+}
+
+int gauntlet_load_rom(GauntletContext* ctx, const uint8_t* data, int length) {
+  if (!ctx || !ctx->snes || !data || length <= 0) return 0;
+  if (!snes_loadRom(ctx->snes, data, length)) return 0;
+  snes_setPixelFormat(ctx->snes, pixelFormatXRGB);
+  uint8_t lo = snes_read(ctx->snes, 0x00FFEA);
+  uint8_t hi = snes_read(ctx->snes, 0x00FFEB);
+  ctx->nmi_vector = (uint16_t)lo | ((uint16_t)hi << 8);
+  ctx->dma_log_total = 0;
+  ctx->dma_log_head = 0;
+  return 1;
+}
+
+void gauntlet_reset(GauntletContext* ctx, int hard) {
+  if (!ctx || !ctx->snes) return;
+  snes_reset(ctx->snes, hard != 0);
+  snes_setPixelFormat(ctx->snes, pixelFormatXRGB);
+  ctx->dma_log_total = 0;
+  ctx->dma_log_head = 0;
+}
+
+int gauntlet_load_sram(GauntletContext* ctx, const uint8_t* data, int size) {
+  if (!ctx || !ctx->snes || !data || size <= 0) return 0;
+  return snes_loadBattery(ctx->snes, (uint8_t*)data, size) ? 1 : 0;
+}
+
+int gauntlet_save_sram(GauntletContext* ctx, uint8_t* out_data, int max_size) {
+  if (!ctx || !ctx->snes) return 0;
+  int needed = snes_saveBattery(ctx->snes, NULL);
+  if (!out_data) return needed;
+  if (needed <= 0 || max_size < needed) return 0;
+  return snes_saveBattery(ctx->snes, out_data) ? needed : 0;
+}
+
+int gauntlet_state_size(GauntletContext* ctx) {
+  if (!ctx || !ctx->snes) return 0;
+  return snes_saveState(ctx->snes, NULL);
+}
+
+int gauntlet_save_state(GauntletContext* ctx, uint8_t* out_data, int max_size) {
+  if (!ctx || !ctx->snes || !out_data) return 0;
+  int needed = snes_saveState(ctx->snes, NULL);
+  if (needed <= 0 || max_size < needed) return 0;
+  return snes_saveState(ctx->snes, out_data);
+}
+
+int gauntlet_load_state(GauntletContext* ctx, const uint8_t* data, int size) {
+  if (!ctx || !ctx->snes || !data || size <= 0) return 0;
+  bool ok = snes_loadState(ctx->snes, (uint8_t*)data, size);
+  if (ok) snes_setPixelFormat(ctx->snes, pixelFormatXRGB);
+  return ok ? 1 : 0;
+}
+
+void gauntlet_set_button(GauntletContext* ctx, int player, int button, int pressed) {
+  if (!ctx || !ctx->snes) return;
+  snes_setButtonState(ctx->snes, player, button, pressed != 0);
+}
+
+void gauntlet_set_buttons_mask(GauntletContext* ctx, int player, uint16_t mask) {
+  if (!ctx || !ctx->snes) return;
+  Input* inp = (player == 2) ? ctx->snes->input2 : ctx->snes->input1;
+  if (inp) inp->currentState = mask;
+}
+
+void gauntlet_run_frame(GauntletContext* ctx, GauntletFrameStats* out_stats) {
+  if (!ctx || !ctx->snes) return;
+  Snes* snes = ctx->snes;
+  GauntletFrameStats stats;
+  memset(&stats, 0, sizeof(stats));
+
+  uint64_t start_cycles = snes->cycles;
+  bool nmi_entered = false;
+  bool in_nmi_handler = false;
+  bool dma_counted = false;
+  uint16_t nmi_entry_sp = 0;
+  uint64_t nmi_start_cycles = 0;
+  bool active_idle_reached = false;
+  uint64_t active_start_cycles = 0;
+  uint8_t line_sampled[225];
+  memset(line_sampled, 0, sizeof(line_sampled));
+
+  /* Phase 1: finish current VBlank (runs NMI handler for previous frame) */
+  while (snes->inVblank) {
+    uint32_t op_pc = ((uint32_t)snes->cpu->k << 16) | snes->cpu->pc;
+    if (!nmi_entered && snes->cpu->k == 0 && snes->cpu->pc == ctx->nmi_vector) {
+      nmi_entered = true;
+      in_nmi_handler = true;
+      nmi_entry_sp = snes->cpu->sp;
+      nmi_start_cycles = snes->cycles;
+      stats.lag_byte_at_nmi = snes->ram[0x12];
+      stats.lag_frame = (stats.lag_byte_at_nmi != 0) ? 1 : 0;
+    }
+
+    cpu_runOpcode(snes->cpu);
+
+    if (snes->dma->dmaState == 1) {
+      if (!dma_counted) {
+        record_dma_trigger(ctx, &stats, op_pc, true);
+        dma_counted = true;
+      }
+    } else {
+      dma_counted = false;
+    }
+
+    if (in_nmi_handler && snes->cpu->sp >= (uint16_t)(nmi_entry_sp + 4)) {
+      in_nmi_handler = false;
+      stats.vblank_end_vpos = snes->inVblank ? snes->vPos : (uint16_t)(262 + snes->vPos);
+      stats.vblank_end_hpos = snes->hPos;
+      stats.nmi_mc = snes->cycles - nmi_start_cycles;
+    }
+  }
+
+  /* Phase 2: run active scanlines 0..224 until next VBlank */
+  active_start_cycles = snes->cycles;
+  uint32_t frame = snes->frames;
+  while (!snes->inVblank && frame == snes->frames) {
+    uint32_t op_pc = ((uint32_t)snes->cpu->k << 16) | snes->cpu->pc;
+    bool was_fb = snes->ppu->forcedBlank;
+    uint16_t pre_vpos = snes->vPos;
+    uint16_t pre_hpos = snes->hPos;
+
+    cpu_runOpcode(snes->cpu);
+
+    if (in_nmi_handler && snes->cpu->sp >= (uint16_t)(nmi_entry_sp + 4)) {
+      in_nmi_handler = false;
+      stats.vblank_end_vpos = (uint16_t)(262 + snes->vPos);
+      stats.vblank_end_hpos = snes->hPos;
+      stats.nmi_mc = snes->cycles - nmi_start_cycles;
+    }
+
+    if (snes->dma->dmaState == 1) {
+      if (!dma_counted) {
+        record_dma_trigger(ctx, &stats, op_pc, in_nmi_handler);
+        dma_counted = true;
+      }
+    } else {
+      dma_counted = false;
+    }
+
+    if (!snes->inVblank && snes->vPos >= 1 && snes->vPos <= 224) {
+      if (!was_fb && snes->ppu->forcedBlank && stats.forced_blank_pc == 0) {
+        stats.forced_blank_pc = op_pc;
+        stats.forced_blank_vpos = snes->vPos;
+      }
+    }
+
+    /* Sample line forced-blank status when crossing hPos 512 (ppu_runLine) */
+    uint16_t cur_vpos = snes->inVblank ? 225 : snes->vPos;
+    for (int ln = (int)(pre_vpos > 0 ? pre_vpos : 1); ln <= 224 && ln <= (int)cur_vpos; ln++) {
+      if (line_sampled[ln]) continue;
+      bool passed = (ln < (int)cur_vpos) || (ln == (int)cur_vpos && snes->hPos >= 512);
+      if (passed) {
+        line_sampled[ln] = 1;
+        bool fb_at_line = (ln == (int)cur_vpos && snes->hPos >= 512)
+                              ? snes->ppu->forcedBlank
+                              : ((ln == (int)pre_vpos && pre_hpos < 512) ? was_fb : snes->ppu->forcedBlank);
+        if (fb_at_line) {
+          stats.midframe_forced_blank_lines++;
+          if (stats.forced_blank_vpos == 0) {
+            stats.forced_blank_vpos = (uint16_t)ln;
+          }
+        }
+      }
+    }
+
+    /* Track active_mc up to ALTTP main wait loop ($00:8034..$00:8037 with $12 == 0) */
+    if (!active_idle_reached) {
+      if (!in_nmi_handler && snes->cpu->k == 0 &&
+          (snes->cpu->pc == 0x8034 || snes->cpu->pc == 0x8036) &&
+          snes->ram[0x12] == 0) {
+        stats.active_mc = snes->cycles - active_start_cycles;
+        active_idle_reached = true;
+      }
+    }
+  }
+
+  if (!active_idle_reached) {
+    stats.active_mc = snes->cycles - active_start_cycles;
+  }
+  if (in_nmi_handler) {
+    stats.vblank_end_vpos = 500; /* NMI did not finish within the frame */
+    stats.vblank_end_hpos = snes->hPos;
+    stats.nmi_mc = snes->cycles - nmi_start_cycles;
+  }
+
+  int catchup = (int)snes->apuCatchupCycles;
+  if (catchup > 0) {
+    int ran = apu_runCycles(snes->apu, catchup);
+    snes->apuCatchupCycles -= (double)ran;
+  }
+
+  stats.frame_index = snes->frames;
+  stats.total_mc = snes->cycles - start_cycles;
+  stats.brightness = snes->ppu->brightness & 0x0Fu;
+  stats.forced_blank = snes->ppu->forcedBlank ? 1 : 0;
+  stats.inidisp_end = (uint8_t)((stats.forced_blank ? 0x80 : 0) | stats.brightness);
+  stats.cgadsub = pack_cgadsub(snes->ppu);
+  stats.cgwsel = pack_cgwsel(snes->ppu);
+  stats.tm = pack_layers(snes->ppu, false);
+  stats.ts = pack_layers(snes->ppu, true);
+  stats.ppu_mode = snes->ppu->mode;
+  stats.fast_mem = snes->fastMem ? 1 : 0;
+  stats.range_over = snes->ppu->rangeOver ? 1 : 0;
+  stats.time_over = snes->ppu->timeOver ? 1 : 0;
+
+  if (out_stats) *out_stats = stats;
+}
+
+int gauntlet_run_frames(GauntletContext* ctx, int count, GauntletFrameStats* out_stats_array) {
+  if (!ctx || !ctx->snes || count <= 0) return 0;
+  for (int i = 0; i < count; i++) {
+    GauntletFrameStats* dst = out_stats_array ? &out_stats_array[i] : NULL;
+    gauntlet_run_frame(ctx, dst);
+  }
+  return count;
+}
+
+void gauntlet_get_pixels_rgba(GauntletContext* ctx, uint8_t* out_rgba_256x224) {
+  if (!ctx || !ctx->snes || !out_rgba_256x224) return;
+  snes_setPixelFormat(ctx->snes, pixelFormatXRGB);
+  snes_setPixels(ctx->snes, ctx->raw_pixels);
+  int y_base = ctx->snes->ppu->frameOverscan ? 2 : 16;
+  for (int y = 0; y < 224; y++) {
+    const uint8_t* src_row = ctx->raw_pixels + (size_t)(y * 2 + y_base) * 2048u;
+    uint8_t* dst_row = out_rgba_256x224 + (size_t)y * 256u * 4u;
+    for (int x = 0; x < 256; x++) {
+      const uint8_t* sp = src_row + x * 8;
+      dst_row[x * 4 + 0] = sp[6]; /* R */
+      dst_row[x * 4 + 1] = sp[5]; /* G */
+      dst_row[x * 4 + 2] = sp[4]; /* B */
+      dst_row[x * 4 + 3] = 255;   /* A */
+    }
+  }
+}
+
+void gauntlet_get_pixels_xrgb(GauntletContext* ctx, uint8_t* out_xrgb_256x224) {
+  if (!ctx || !ctx->snes || !out_xrgb_256x224) return;
+  snes_setPixelFormat(ctx->snes, pixelFormatXRGB);
+  snes_setPixels(ctx->snes, ctx->raw_pixels);
+  int y_base = ctx->snes->ppu->frameOverscan ? 2 : 16;
+  for (int y = 0; y < 224; y++) {
+    const uint8_t* src_row = ctx->raw_pixels + (size_t)(y * 2 + y_base) * 2048u;
+    uint8_t* dst_row = out_xrgb_256x224 + (size_t)y * 256u * 4u;
+    for (int x = 0; x < 256; x++) {
+      const uint8_t* sp = src_row + x * 8;
+      dst_row[x * 4 + 0] = sp[4]; /* B */
+      dst_row[x * 4 + 1] = sp[5]; /* G */
+      dst_row[x * 4 + 2] = sp[6]; /* R */
+      dst_row[x * 4 + 3] = 0;     /* X */
+    }
+  }
+}
+
+uint8_t* gauntlet_wram_ptr(GauntletContext* ctx) {
+  return (ctx && ctx->snes) ? ctx->snes->ram : NULL;
+}
+
+uint16_t* gauntlet_vram_ptr(GauntletContext* ctx) {
+  return (ctx && ctx->snes && ctx->snes->ppu) ? ctx->snes->ppu->vram : NULL;
+}
+
+uint16_t* gauntlet_oam_ptr(GauntletContext* ctx) {
+  return (ctx && ctx->snes && ctx->snes->ppu) ? ctx->snes->ppu->oam : NULL;
+}
+
+uint8_t* gauntlet_high_oam_ptr(GauntletContext* ctx) {
+  return (ctx && ctx->snes && ctx->snes->ppu) ? ctx->snes->ppu->highOam : NULL;
+}
+
+uint16_t* gauntlet_cgram_ptr(GauntletContext* ctx) {
+  return (ctx && ctx->snes && ctx->snes->ppu) ? ctx->snes->ppu->cgram : NULL;
+}
+
+const uint8_t* gauntlet_rom_ptr(GauntletContext* ctx) {
+  return (ctx && ctx->snes && ctx->snes->cart) ? ctx->snes->cart->rom : NULL;
+}
+
+uint32_t gauntlet_rom_size(GauntletContext* ctx) {
+  return (ctx && ctx->snes && ctx->snes->cart) ? ctx->snes->cart->romSize : 0;
+}
+
+uint8_t gauntlet_read_wram8(GauntletContext* ctx, uint32_t addr) {
+  if (!ctx || !ctx->snes) return 0;
+  uint32_t off = addr & 0x1FFFFu;
+  if ((addr >> 16) == 0x7E) off = addr & 0xFFFFu;
+  else if ((addr >> 16) == 0x7F) off = 0x10000u | (addr & 0xFFFFu);
+  return ctx->snes->ram[off];
+}
+
+uint16_t gauntlet_read_wram16(GauntletContext* ctx, uint32_t addr) {
+  uint8_t lo = gauntlet_read_wram8(ctx, addr);
+  uint8_t hi = gauntlet_read_wram8(ctx, addr + 1u);
+  return (uint16_t)lo | ((uint16_t)hi << 8);
+}
+
+void gauntlet_write_wram8(GauntletContext* ctx, uint32_t addr, uint8_t val) {
+  if (!ctx || !ctx->snes) return;
+  uint32_t off = addr & 0x1FFFFu;
+  if ((addr >> 16) == 0x7E) off = addr & 0xFFFFu;
+  else if ((addr >> 16) == 0x7F) off = 0x10000u | (addr & 0xFFFFu);
+  ctx->snes->ram[off] = val;
+}
+
+void gauntlet_write_wram16(GauntletContext* ctx, uint32_t addr, uint16_t val) {
+  gauntlet_write_wram8(ctx, addr, (uint8_t)(val & 0xFFu));
+  gauntlet_write_wram8(ctx, addr + 1u, (uint8_t)((val >> 8) & 0xFFu));
+}
+
+uint8_t gauntlet_read_bus8(GauntletContext* ctx, uint32_t addr24) {
+  if (!ctx || !ctx->snes) return 0;
+  return snes_read(ctx->snes, addr24);
+}
+
+void gauntlet_write_bus8(GauntletContext* ctx, uint32_t addr24, uint8_t val) {
+  if (!ctx || !ctx->snes) return;
+  snes_write(ctx->snes, addr24, val);
+}
+
+void gauntlet_get_ppu_snapshot(GauntletContext* ctx, GauntletPpuSnapshot* out_ppu) {
+  if (!ctx || !ctx->snes || !ctx->snes->ppu || !out_ppu) return;
+  const Ppu* ppu = ctx->snes->ppu;
+  memset(out_ppu, 0, sizeof(*out_ppu));
+  out_ppu->obj_tile_adr1 = ppu->objTileAdr1;
+  out_ppu->obj_tile_adr2 = ppu->objTileAdr2;
+  for (int i = 0; i < 4; i++) {
+    out_ppu->bg_tilemap_adr[i] = ppu->bgLayer[i].tilemapAdr;
+    out_ppu->bg_tile_adr[i] = ppu->bgLayer[i].tileAdr;
+    out_ppu->bg_hscroll[i] = ppu->bgLayer[i].hScroll;
+    out_ppu->bg_vscroll[i] = ppu->bgLayer[i].vScroll;
+  }
+  out_ppu->brightness = ppu->brightness & 0x0Fu;
+  out_ppu->forced_blank = ppu->forcedBlank ? 1 : 0;
+  out_ppu->inidisp = (uint8_t)((out_ppu->forced_blank ? 0x80 : 0) | out_ppu->brightness);
+  out_ppu->obj_size = ppu->objSize;
+  out_ppu->obj_priority = ppu->objPriority ? 1 : 0;
+  out_ppu->mode = ppu->mode;
+  out_ppu->bg3_priority = ppu->bg3priority ? 1 : 0;
+  out_ppu->tm = pack_layers(ppu, false);
+  out_ppu->ts = pack_layers(ppu, true);
+  out_ppu->tmw = pack_layer_windows(ppu, false);
+  out_ppu->tsw = pack_layer_windows(ppu, true);
+  out_ppu->cgwsel = pack_cgwsel(ppu);
+  out_ppu->cgadsub = pack_cgadsub(ppu);
+  out_ppu->fixed_r = ppu->fixedColorR;
+  out_ppu->fixed_g = ppu->fixedColorG;
+  out_ppu->fixed_b = ppu->fixedColorB;
+  out_ppu->overscan = ppu->overscan ? 1 : 0;
+  out_ppu->interlace = ppu->interlace ? 1 : 0;
+  out_ppu->range_over = ppu->rangeOver ? 1 : 0;
+  out_ppu->time_over = ppu->timeOver ? 1 : 0;
+}
+
+void gauntlet_get_cpu_state(GauntletContext* ctx, GauntletCpuState* out_cpu) {
+  if (!ctx || !ctx->snes || !ctx->snes->cpu || !out_cpu) return;
+  const Cpu* c = ctx->snes->cpu;
+  out_cpu->a = c->a;
+  out_cpu->x = c->x;
+  out_cpu->y = c->y;
+  out_cpu->sp = c->sp;
+  out_cpu->pc = c->pc;
+  out_cpu->dp = c->dp;
+  out_cpu->k = c->k;
+  out_cpu->db = c->db;
+  out_cpu->mf = c->mf ? 1 : 0;
+  out_cpu->xf = c->xf ? 1 : 0;
+  out_cpu->e = c->e ? 1 : 0;
+  out_cpu->waiting = c->waiting ? 1 : 0;
+  out_cpu->stopped = c->stopped ? 1 : 0;
+  out_cpu->fast_mem = ctx->snes->fastMem ? 1 : 0;
+  out_cpu->frame_count = ctx->snes->frames;
+  out_cpu->cycles = ctx->snes->cycles;
+}
+
+int gauntlet_get_dma_log(
+    GauntletContext* ctx,
+    GauntletDmaEvent* out_events,
+    int max_events,
+    uint32_t* out_total_count) {
+  if (!ctx) return 0;
+  if (out_total_count) *out_total_count = ctx->dma_log_total;
+  if (!out_events || max_events <= 0) return 0;
+  uint32_t avail = ctx->dma_log_total < GAUNTLET_DMA_LOG_CAP
+                       ? ctx->dma_log_total
+                       : GAUNTLET_DMA_LOG_CAP;
+  uint32_t n = (uint32_t)max_events < avail ? (uint32_t)max_events : avail;
+  uint32_t start = (ctx->dma_log_head + GAUNTLET_DMA_LOG_CAP - n) % GAUNTLET_DMA_LOG_CAP;
+  for (uint32_t i = 0; i < n; i++) {
+    out_events[i] = ctx->dma_log[(start + i) % GAUNTLET_DMA_LOG_CAP];
+  }
+  return (int)n;
+}
