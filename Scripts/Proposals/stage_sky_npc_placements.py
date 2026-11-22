@@ -224,6 +224,26 @@ def allocate_top_down_run(
     )
 
 
+def existing_run_pc(
+    rom: bytes | bytearray,
+    ptr_pc: int,
+    blob: bytes,
+    start: int,
+    end: int,
+) -> int | None:
+    """Return the PC a Bank $09 pointer already targets when it holds `blob` inside [start, end).
+
+    A replay then reuses that address instead of allocating a second copy.
+    """
+    ptr = rom[ptr_pc] | (rom[ptr_pc + 1] << 8)
+    if ptr < 0x8000:
+        return None
+    pc = 0x048000 + (ptr - 0x8000)
+    if start <= pc and pc + len(blob) <= end and bytes(rom[pc : pc + len(blob)]) == blob:
+        return pc
+    return None
+
+
 def apply_patch(
     rom: bytearray,
     patches: list[dict[str, Any]],
@@ -293,14 +313,22 @@ def stage_sky_npcs(rom_bytes: bytes) -> tuple[bytes, dict[str, Any]]:
         m: encode_ow_sprite_list(entries) for m, entries in sorted(SKY_OW_PLACEMENTS.items())
     }
     ow_blob = b"".join(encoded_ow_lists[m] for m in sorted(encoded_ow_lists))
-    ow_alloc_pc = allocate_top_down_run(
+    ow_alloc_pc = existing_run_pc(
         rom,
+        OW_SPR_PTRS_EXPANDED[0] + min(encoded_ow_lists) * 2,
+        ow_blob,
         BANK09_OW_POOL_START,
         BANK09_OW_POOL_END,
-        len(ow_blob),
-        fill_byte=0xFF,
-        margin_below=1,
     )
+    if ow_alloc_pc is None:
+        ow_alloc_pc = allocate_top_down_run(
+            rom,
+            BANK09_OW_POOL_START,
+            BANK09_OW_POOL_END,
+            len(ow_blob),
+            fill_byte=0xFF,
+            margin_below=1,
+        )
 
     ow_ptrs: dict[int, int] = {}
     cursor = ow_alloc_pc
@@ -349,14 +377,22 @@ def stage_sky_npcs(rom_bytes: bytes) -> tuple[bytes, dict[str, Any]]:
     )
 
     uw_blob = encode_uw_sprite_list(SKY_UW_ROOM_F7_PLACEMENTS)
-    uw_alloc_pc = allocate_top_down_run(
+    uw_alloc_pc = existing_run_pc(
         rom,
+        UW_ROOM_SPR_PTRS_PC + WIND_TRIBE_TEMPLE_ROOM * 2,
+        uw_blob,
         BANK09_UW_POOL_START,
         BANK09_UW_POOL_END,
-        len(uw_blob),
-        fill_byte=0x00,
-        margin_below=1,
     )
+    if uw_alloc_pc is None:
+        uw_alloc_pc = allocate_top_down_run(
+            rom,
+            BANK09_UW_POOL_START,
+            BANK09_UW_POOL_END,
+            len(uw_blob),
+            fill_byte=0x00,
+            margin_below=1,
+        )
     uw_ptr = pc_to_bank09_ptr(uw_alloc_pc)
     apply_patch(
         rom,
