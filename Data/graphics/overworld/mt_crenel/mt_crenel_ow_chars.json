@@ -1,8 +1,8 @@
 {
   "version": 4,
   "pack_window_pc": "0x2E4000..0x2E7000",
-  "main_pal_id": 8,
-  "aux1_pal_id": 32,
+  "main_pal_id": 11,
+  "aux1_pal_id": 43,
   "area_pal_id": "0x03",
   "custom_bg_word": "0x194D",
   "main_pal_8_words": [

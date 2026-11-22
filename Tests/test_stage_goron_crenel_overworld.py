@@ -130,13 +130,13 @@ class TestGoronCrenelOverworldStaging(unittest.TestCase):
             mc_art.POLISHED_7L_WORDS,
             (0x194D, 0x0C65, 0x086F, 0x08FA, 0x16BF, 0x10CB, 0x0422, 0x1D71),
         )
-        # Private Unified Mt. Crenel Biome Palette contract (disjoint from Graveyard MainPal 5 / AuxPal 14 / AreaPal 0x0C!)
-        self.assertEqual(mc_art.MT_CRENEL_MAIN_PAL_ID, 8)
-        self.assertEqual(mc_art.MT_CRENEL_AUX1_PAL_ID, 32)
+        # Private Unified Mt. Crenel Biome Palette contract (disjoint from Graveyard 5/14, Sky 6-9/23-42, Korok 10/37-38!)
+        self.assertEqual(mc_art.MT_CRENEL_MAIN_PAL_ID, 11)
+        self.assertEqual(mc_art.MT_CRENEL_AUX1_PAL_ID, 43)
         self.assertEqual(mc_art.MT_CRENEL_AUX2_PAL_ID, 10)  # Crenel Steps untouched!
         self.assertEqual(mc_art.MT_CRENEL_AREA_PAL_ID, 0x03)
         self.assertEqual(mc_art.MT_CRENEL_CUSTOM_BG_WORD, 0x194D)
-        # Row 6L (MainPal 8) and Row 4R (AuxPal 32) RGB-identical for seamless 2-char asymmetric MC vines!
+        # Row 6L (MainPal 11) and Row 4R (AuxPal 43) RGB-identical for seamless 2-char asymmetric MC vines!
         self.assertEqual(mc_art.MT_CRENEL_MAIN_PAL_8_WORDS[28:35], mc_art.MT_CRENEL_AUX_PAL_3_WORDS[14:21])
 
         # Pass 4 builds 78 deterministic Tile16 defs (37 Pass 2/3 + 41 Pass 4 Cave of Flames / Craggy Caves / Wolf Dig!)
@@ -176,10 +176,10 @@ class TestGoronCrenelOverworldStaging(unittest.TestCase):
 
     def test_wolf_dig_asm_table_matches_staged_spots(self) -> None:
         wolf_asm = (REPO / "Masks/wolf_mask.asm").read_text(encoding="utf-8")
-        # Hook at $1B:BDEF admitting Tile16 $0EDD without touching Bank $2B or Core/sram.asm!
+        # Hook at $1B:BDEF admitting Tile16 $0FF2 without touching Bank $2B or Core/sram.asm!
         self.assertIn("org $1BBDEF", wolf_asm)
         self.assertIn("JML WolfDig_CheckCustomTile", wolf_asm)
-        self.assertIn("!WolfDig_CustomTile16   = $0EDD", wolf_asm)
+        self.assertIn("!WolfDig_CustomTile16   = $0FF2", wolf_asm)
         self.assertIn("CMP.w #!WolfDig_CustomTile16", wolf_asm)
         self.assertIn("WolfDig_CacheTable:", wolf_asm)
         self.assertEqual(len(st.WOLF_DIG_SPOTS), 4)
@@ -243,7 +243,7 @@ class TestGoronCrenelOverworldStaging(unittest.TestCase):
         self.assertEqual(cb[sic.PC_PAL_GROUP + 0x0C * 4 : sic.PC_PAL_GROUP + 0x0D * 4], bb[sic.PC_PAL_GROUP + 0x0C * 4 : sic.PC_PAL_GROUP + 0x0D * 4])
 
         # Compiled Rev 5 100% bit-identity for Bank $5C pack window, Sheets $31/$32/$3C/$96,
-        # MainPal 8 (0x22F48C), AuxPal 32 (0x22FAF8), AreaPal 0x03, LW $36-$3F Slot 3=$F9, MosaicTable & Row 7L!
+        # MainPal 11 (0x22F55E), AuxPal 43 (0x22FCC6), AreaPal 0x03, LW $36-$3F Slot 3=$F9, MosaicTable & Row 7L!
         self.assertEqual(sb[mc_art.PACK_PC_START:mc_art.PACK_PC_END], cb[mc_art.PACK_PC_START:mc_art.PACK_PC_END])
         mp8_pc = mc_art.PC_EXT_MAIN_PAL + (mc_art.MT_CRENEL_MAIN_PAL_ID - 6) * 70
         aux32_pc = mc_art.PC_EXT_AUX_PAL + (mc_art.MT_CRENEL_AUX1_PAL_ID - 20) * 42
@@ -270,7 +270,7 @@ class TestGoronCrenelOverworldStaging(unittest.TestCase):
         self.assertEqual(cb[0x0DBDEF], 0x5C)  # JML opcode
         self.assertEqual(cb[0x0DBDF2] & 0x7F, 0x38)
 
-        # Row 7L + unified MainPal 8 / AuxPal 32 sync applies ONLY to $B0/$B1/$B8/$B9 in entries[411]
+        # Row 7L + unified MainPal 11 / AuxPal 43 sync applies ONLY to $B0/$B1/$B8/$B9 in entries[411]
         _, _, eb = lnl.read_native_directory(bb, experimental_page_tile16=True)
         _, _, ec = lnl.read_native_directory(cb, experimental_page_tile16=True)
         for area in (0xB0, 0xB1, 0xB8, 0xB9):
