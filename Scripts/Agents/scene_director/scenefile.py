@@ -27,7 +27,8 @@ Steps:
               "entrance" (0x00..0x84, optional) then loads that entrance with the
               oracle_cheats "reload" pokes and waits for module 7/9, submodule 0.
   walk_to     Room-local Link (x, y) as in goron97_cart_gate walk(): $22/$20 minus the
-              room base. Optional: allow_doors, allow_hazard_edge, blocked [[col,row]...].
+              room base. Optional: allow_doors, allow_hazard_edge, blocked [[col,row]...],
+              clearance_px (room-local margin for controller stopping tolerance).
               The walker stops within 2 px (goron97 axis() tolerance).
   face        up|down|left|right: a one-frame D-pad tap (sets $2F; may nudge Link 1-2 px).
   equip       Item id (e.g. "0x1C" Bombchu): Start, Right until $0202 is the item, Start
@@ -222,7 +223,7 @@ def _normalize(index, kind, raw, base: Path):
     if kind == "walk_to":
         if not isinstance(raw, dict):
             raise SceneError(f"{where}: expected {{'x': .., 'y': ..}}")
-        unknown = set(raw) - {"x", "y", "allow_doors", "allow_hazard_edge", "blocked"}
+        unknown = set(raw) - {"x", "y", "allow_doors", "allow_hazard_edge", "blocked", "clearance_px"}
         if unknown:
             raise SceneError(f"{where}: unknown keys {sorted(unknown)}")
         blocked = raw.get("blocked", [])
@@ -231,6 +232,7 @@ def _normalize(index, kind, raw, base: Path):
         return {"x": _int(raw.get("x"), where + ".x", 0, 511), "y": _int(raw.get("y"), where + ".y", -8, 511),
                 "allow_doors": bool(raw.get("allow_doors", False)),
                 "allow_hazard_edge": bool(raw.get("allow_hazard_edge", False)),
+                "clearance_px": _int(raw.get("clearance_px", 0), where + ".clearance_px", 0, 511),
                 "blocked": [tuple(c) for c in blocked]}
     if kind == "face":
         value = raw.get("dir") if isinstance(raw, dict) else raw

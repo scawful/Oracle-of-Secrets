@@ -561,7 +561,8 @@ def _walk_to(s: SceneSession, step):
                           f"got module {v['module']:02X} indoors {v['indoors']}")
     base = pathfind.colmap_address(v["layer"])
     grid = pathfind.Grid(s.block(base, pathfind.LAYER_SIZE), allow_doors=a["allow_doors"],
-                         allow_hazard_edge=a["allow_hazard_edge"], blocked=set(a["blocked"]))
+                         allow_hazard_edge=a["allow_hazard_edge"], blocked=set(a["blocked"]),
+                         clearance_px=a["clearance_px"])
     try:
         points = pathfind.find_path(grid, (v["lx"], v["ly"]), (a["x"], a["y"]))
     except pathfind.NoPathError as error:
@@ -571,7 +572,8 @@ def _walk_to(s: SceneSession, step):
     s.walk(name)
     s.result["walks"].append({"step": step.index, "room": f"{v['room']:03X}", "layer": v["layer"],
                               "colmap": f"{base:06X}", "from": [v["lx"], v["ly"]], "to": [a["x"], a["y"]],
-                              "waypoints": points, "arrived": [s.last["lx"], s.last["ly"]]})
+                              "waypoints": points, "arrived": [s.last["lx"], s.last["ly"]],
+                              "clearance_px": grid.clearance_px})
     ok = abs(s.last["lx"] - a["x"]) <= 2 and abs(s.last["ly"] - a["y"]) <= 2
     if not ok:
         raise SceneFailed(f"{step.label()}: stopped at ({s.last['lx']}, {s.last['ly']}), "

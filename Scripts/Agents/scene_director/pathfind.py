@@ -88,10 +88,10 @@ def node_to_link(col: int, row: int) -> tuple[int, int]:
     return col * CELL, row * CELL - CELL
 
 
-def link_cells(lx: int, ly: int) -> list[tuple[int, int]]:
-    """Cells under Link's 16x16 body at room-local (lx, ly)."""
-    c0, c1 = lx // CELL, (lx + 15) // CELL
-    r0, r1 = (ly + 8) // CELL, (ly + 23) // CELL
+def link_cells(lx: int, ly: int, clearance_px: int = 0) -> list[tuple[int, int]]:
+    """Cells under Link's body and optional margin at room-local (lx, ly)."""
+    c0, c1 = (lx - clearance_px) // CELL, (lx + 15 + clearance_px) // CELL
+    r0, r1 = (ly + 8 - clearance_px) // CELL, (ly + 23 + clearance_px) // CELL
     return [(c, r) for r in range(r0, r1 + 1) for c in range(c0, c1 + 1)]
 
 
@@ -106,10 +106,13 @@ class Grid:
     allow_doors: bool = False
     allow_hazard_edge: bool = False
     blocked: set = field(default_factory=set)
+    clearance_px: int = 0
 
     def __post_init__(self):
         if len(self.attrs) != GRID * GRID:
             raise ValueError(f"collision layer must be {GRID * GRID} bytes, got {len(self.attrs)}")
+        if type(self.clearance_px) is not int or self.clearance_px < 0:
+            raise ValueError("clearance_px must be a nonnegative integer")
         self.attrs = bytes(self.attrs)
         self.blocked = {tuple(cell) for cell in self.blocked}
 
@@ -144,7 +147,7 @@ class Grid:
         ok = {"floor"} | ({"door", "stairs"} if transitions else set())
         if self.allow_hazard_edge:
             ok = ok | {"hazard"}
-        if any(self.kind(c, r) not in ok for c, r in link_cells(lx, ly)):
+        if any(self.kind(c, r) not in ok for c, r in link_cells(lx, ly, self.clearance_px)):
             return False
         feet = self.kind(*feet_cell(lx, ly))
         return feet != "hazard" and feet in ok
@@ -220,12 +223,13 @@ def find_path(grid: Grid, start: tuple[int, int], goal: tuple[int, int], turn_co
     s = grid.snap(*start)
     if s is None:
         raise NoPathError(f"Link at {start} does not fit any free node (body cells "
-                          f"{link_cells(*start)}); collision map or layer mismatch?")
+                          f"{link_cells(*start, grid.clearance_px)}, clearance {grid.clearance_px}px); "
+                          "collision map, layer, or starting position mismatch?")
     g = grid.snap(*goal)
     if g is None:
-        detail = {cell: f"{grid.attr(*cell):02X}" for cell in link_cells(*goal)
+        detail = {cell: f"{grid.attr(*cell):02X}" for cell in link_cells(*goal, grid.clearance_px)
                   if 0 <= cell[0] < GRID and 0 <= cell[1] < GRID}
-        raise NoPathError(f"target {goal} is blocked for Link's body: {detail}")
+        raise NoPathError(f"target {goal} is blocked with {grid.clearance_px}px clearance: {detail}")
     nodes = _astar(grid, s, g, transitions=False, turn_cost=turn_cost)
     if nodes is None:
         via = _astar(grid, s, g, transitions=True, turn_cost=turn_cost)
