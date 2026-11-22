@@ -65,7 +65,9 @@ def _build_synthetic_base_rom() -> bytearray:
     # Seed realistic preimages incl. protected areas and §4.4 OOB sprites
     set_list(0x4B, 1, [(0x12, 39, 22), (0x1D, 14, 22)])
     set_list(0x63, 1, [(0x55, 22, 34), (0xAE, 19, 49)])
-    set_list(0x50, 1, [(0x0A, 17, 18), (0x9E, 16, 4)])
+    set_list(0x50, 1, [(0x0A, 17, 18), (0xE3, 16, 6)])
+    set_list(0x5A, 1, [(0x0D, 24, 25), (0x08, 7, 17)])
+    set_list(0x5A, 2, [(0x08, 18, 12)])
     set_list(0x51, 1, [(0xB9, 4, 9), (0x0B, 4, 19)])
     set_list(0x51, 2, [(0xB9, 4, 9)])
     set_list(0x5B, 1, [(0x52, 2, 46), (0x55, 12, 23), (0x0D, 17, 12), (0x25, 20, 26), (0x14, 7, 5), (0x17, 10, 13), (0xB8, 28, 23), (0xB8, 26, 41)])
@@ -188,8 +190,12 @@ class AbyssLayer1RostersTest(unittest.TestCase):
         for area_id, _phase in stage.TARGET_SPRITE_LISTS:
             self.assertNotIn(area_id, stage.PROTECTED_AREA_IDS)
         self.assertEqual(stage.PRESERVED_AREA_SPR_GFX[0x50], 0x0C)
+        self.assertEqual(stage.PRESERVED_AREA_SPR_GFX[0x5A], 0x16)
         self.assertEqual(stage.PRESERVED_AREA_SPR_GFX[0x5B], 0x16)
         self.assertEqual(stage.PRESERVED_AREA_SPR_GFX[0x76], 0x16)
+        self.assertNotIn(0x5A, stage.AREA_SPR_GFX_EDITS)
+        self.assertNotIn((0x5A, 1), stage.TARGET_SPRITE_LISTS)
+        self.assertNotIn((0x5A, 2), stage.TARGET_SPRITE_LISTS)
 
     def test_03_spriteset_allocations_and_slot_rules(self) -> None:
         for bs_id, (pre, tgt) in stage.SPRITE_BLOCKSET_EDITS.items():
@@ -251,11 +257,13 @@ class AbyssLayer1RostersTest(unittest.TestCase):
             self.assertEqual(list(tmp_path.glob("*.bak*")), [])
             self.assertEqual(stage.verify_staged_rom(rom_path.read_bytes()), [])
 
-            # Protected areas untouched
+            # Protected and reserved areas untouched
             staged_bytes = rom_path.read_bytes()
             self.assertEqual(stage.read_ow_sprites_rom(staged_bytes, 0x4B, 1), [(0x12, 39, 22), (0x1D, 14, 22)])
             self.assertEqual(stage.read_ow_sprites_rom(staged_bytes, 0x63, 1), [(0x55, 22, 34), (0xAE, 19, 49)])
-            self.assertEqual(stage.read_ow_sprites_rom(staged_bytes, 0x50, 1), [(0x0A, 17, 18), (0x9E, 16, 4)])
+            self.assertEqual(stage.read_ow_sprites_rom(staged_bytes, 0x50, 1), [(0x0A, 17, 18), (0xE3, 16, 6)])
+            self.assertEqual(stage.read_ow_sprites_rom(staged_bytes, 0x5A, 1), [(0x0D, 24, 25), (0x08, 7, 17)])
+            self.assertEqual(stage.read_ow_sprites_rom(staged_bytes, 0x5A, 2), [(0x08, 18, 12)])
 
             # 3. Second write is an exact SHA-256 idempotent no-op
             res2 = stage.stage_layer1_rosters(rom_path, write=True, z3ed_bin=mock_z3ed)

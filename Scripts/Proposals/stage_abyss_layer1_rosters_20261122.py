@@ -14,7 +14,8 @@ Implements approved Option 1A (strictly data-only, 0 ASM edits) from the
     a Night (p2) coastal roster without SeaUrchin/Cucco $EC overlap against NightPoe.
   - Cleans all 8 verified stale GROUND-OOB sprites ($5B p1, $5D p2, $65 p1/p2, $75 p1).
   - Explicitly guards and preserves protected Large Areas L$4B ($4B,$4C,$53,$54),
-    L$63 ($63,$64,$6B,$6C), $50 (Maku Tree 0x0C), $5B (0x16), and $75 (0x19).
+    L$63 ($63,$64,$6B,$6C), $50 (0x0C), $5A (0x16, reserved for pending Girl Maku
+    0x9E -> $5A relocation), $5B (0x16), and $75 (0x16).
 
 Dry-run by default. Pass --write --rom <scratch_copy.sfc> to mutate a scratch copy.
 Never writes to .yazeproj, Roms/, DevBuilds/, main checkout, or any git worktree.
@@ -57,9 +58,8 @@ SPRITE_BLOCKSET_EDITS: dict[int, tuple[tuple[int, int, int, int], tuple[int, int
 
 # DW area -> (expected_original_spr_gfx, staged_spr_gfx)
 AREA_SPR_GFX_EDITS: dict[int, tuple[int, int]] = {
-    # Woods + dry Yesterwind interior -> 0x34
+    # Woods + dry Yesterwind interior -> 0x34 ($5A excluded: reserved for pending 0x9E Girl Maku -> $5A)
     0x52: (0x16, 0x34),
-    0x5A: (0x16, 0x34),
     0x5C: (0x13, 0x34),
     0x62: (0x16, 0x34),
     0x68: (0x26, 0x34),
@@ -87,6 +87,7 @@ PRESERVED_AREA_SPR_GFX: dict[int, int] = {
     0x50: 0x0C,
     0x53: 0x19,
     0x54: 0x19,
+    0x5A: 0x16,
     0x5B: 0x16,
     0x63: 0x16,
     0x64: 0x16,
@@ -141,19 +142,6 @@ TARGET_SPRITE_LISTS: dict[tuple[int, int], list[tuple[int, int, int]]] = {
         (0xA4, 51, 48),
         (0x08, 16, 42),
         (0xA4, 23, 57),
-    ],
-    # 0x5A (0x34): dry Yesterwind off Shore 0x16
-    (0x5A, 1): [
-        (0x14, 23, 25),
-        (0xB1, 25, 4),
-        (0x86, 18, 12),
-        (0x08, 7, 17),
-    ],
-    (0x5A, 2): [
-        (0x08, 18, 12),
-        (0xA4, 25, 4),
-        (0xB4, 8, 17),
-        (0xB1, 23, 25),
     ],
     # 0x5B (0x16 preserved): clean ONLY the 2 §4.4 OOB p1 entries; keep all 6 in-bounds p1 & all 5 p2
     (0x5B, 1): [
@@ -367,6 +355,7 @@ def snapshot_protected_areas(rom: bytes) -> dict[str, Any]:
             snap["sprites"][(parent_id, ph)] = read_ow_sprites_rom(rom, parent_id, ph)
     for ph in (0, 1, 2):
         snap["sprites"][(0x50, ph)] = read_ow_sprites_rom(rom, 0x50, ph)
+        snap["sprites"][(0x5A, ph)] = read_ow_sprites_rom(rom, 0x5A, ph)
     snap["sprites"][(0x76, 1)] = read_ow_sprites_rom(rom, 0x76, 1)
     snap["sprites"][(0x75, 2)] = read_ow_sprites_rom(rom, 0x75, 2)
     snap["sprites"][(0x5B, 2)] = read_ow_sprites_rom(rom, 0x5B, 2)
