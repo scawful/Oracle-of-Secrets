@@ -1009,9 +1009,7 @@
       "ocarina_song_tint",
       "ow_aux_extension"
     ],
-    "disable": [
-      "kalyxo_docks_profile"
-    ]
+    "disable": []
   },
   "receipts": {
     "native_preserved_range": [

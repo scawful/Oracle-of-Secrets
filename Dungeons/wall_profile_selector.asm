@@ -25,9 +25,9 @@
 ;
 ; Included from Dungeons/dungeons.asm only when
 ; !ENABLE_WALL_PROFILE_SELECTOR == 1. Flag 0 = no bytes emitted.
-; Code and tables own the fixed slot $44E000-$44FFFF (end of the Docks
-; bank, clear of the $44C000 Docks map streams), so enabling the flag shifts no bank $2C stream code and the
-; per-dungeon tables can grow without touching the $2CF700 tail.
+; Code and tables own the fixed slot $44E000-$44FFFF at the end of bank $44,
+; so enabling the flag shifts no bank $2C stream code and the per-dungeon
+; tables can grow without touching the $2CF700 tail.
 ; All data reads are LDA.l; the only .w store relies on DBR=$00.
 ; =========================================================
 
@@ -302,13 +302,11 @@ WallSel_LoadTileAttr:
   PLX
   TXA : ASL : TAX
   JSR (WallSel_KitPatchPtr,X)
-  JSL WallSel_RefreshSub0EPalette
   SEP #$30
   RTL
 .plain
   JSL Dungeon_LoadCustomTileAttr
   JSR WallSel_RestoreTypes
-  JSL WallSel_RefreshSub0EPalette
   SEP #$30
   RTL
 }
@@ -376,41 +374,9 @@ assert pc() <= $450000, "WallSel exceeded its 8 KiB slot $44E000-$44FFFF"
 print "End of wall_profile_selector.asm  ", pc
 pullpc
 
-; =========================================================
-; SUB=$0E / SUB=$03 Underworld Palette Refresh (Bank $6A)
-; Fixes D5 Rm $00DB (pal $26) -> Rm $00BF (pal $24) CGRAM palette leak
-; across intra-dungeon stair transitions where WallSel_HeaderGfx updates
-; $0AB6 and WallSel_LoadTileAttr runs, but Palettes_Load_UnderworldSet ($1BEE74)
-; was previously skipped.
-; =========================================================
-pushpc
-org $6AA000
-; Entry/Exit: M=8, X=8. Preserves A/X/Y.
-WallSel_RefreshSub0EPalette:
-{
-  PHP
-  SEP #$30
-  LDA.b $10 : CMP.b #$07 : BNE .skip
-  LDA.b $11 : CMP.b #$0E : BEQ .refresh
-  CMP.b #$03 : BNE .skip
-.refresh
-  PHA : PHX : PHY
-  JSL $1BEE74
-  LDA.l $7EC007 : BNE .faded
-    REP #$30
-    LDX.w #$00FE
-  .copy_loop
-    LDA.l $7EC300, X : STA.l $7EC500, X
-    LDA.l $7EC400, X : STA.l $7EC600, X
-    DEX #2
-    BPL .copy_loop
-    SEP #$30
-    LDA.b #$01 : STA.b $15
-  .faded
-  PLY : PLX : PLA
-.skip
-  PLP
-  RTL
-}
-assert pc() <= $6AB000
-pullpc
+; Real intra-dungeon transitions (SUB=$02, $06, $07, $0E, $11) run LoadRoom
+; (WallSel_HeaderGfx updates $0AB6) before Underworld_HandleTranslucencyAndPalettes
+; calls Palettes_Load_UnderworldSet ($1BEE74 / AbyssGbc_PalWrap). Do not refresh
+; palettes from WallSel_LoadTileAttr: during SUB=$0E B0=$03 ApplyPaletteFilter's
+; .swap resets $7EC007 to 0 while $7EC500 is still faded dark, so copying
+; $7EC300->$7EC500 there flashes full-bright palettes mid-transition.

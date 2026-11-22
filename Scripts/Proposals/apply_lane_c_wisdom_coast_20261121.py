@@ -14,7 +14,7 @@ non-repo, non-.yazeproj disposable directory (or `--dry-run` with 0 writes):
      `$93=!EG_NONE`, `$8A=!EG_ALL`, `$99=!EG_R|!EG_L|!EG_D|!EG_U`)
   5. `W1` (`MCGFX/LakeHylia1/2` Temple of Droplets) explicitly retired from Shrine of
      Wisdom and routed strictly to Snowpeak / Glacier (`OW $02-$07`, `SW $BE-$BF`)
-  6. Sea Zora + Shipyard Docker Cast (Bank $67) & Docks `$E6`/`kalyxo_docks_bg` parity
+  6. Sea Zora + Shipyard Docker Cast (Bank $67) & Docks `$E6` props parity
 
 Refuses to write inside live `.yazeproj/`, `Roms/`, main checkout, or any git worktree.
 """
@@ -122,7 +122,7 @@ def verify_source_contracts() -> dict[str, Any]:
     glacier_audit = json.loads(GLACIER_AUDIT_JSON.read_text(encoding="utf-8"))
 
     assert sea_art.check_outputs(sea_art.builtin_sheet_grid()) == 0, "sea_zora_cast art parity failed"
-    assert docks_props.check_state() == 0, "docks $E6 / kalyxo_docks_bg parity failed"
+    assert docks_props.check_state() == 0, "docks $E6 props parity failed"
 
     return {
         "ferry_locks_verified": FERRY_TILE_LOCKS,
@@ -140,7 +140,7 @@ def verify_source_contracts() -> dict[str, Any]:
             "glacier_audit_present": bool(glacier_audit),
         },
         "sea_zora_cast_4bpp_bytes": sea_art.OUT_4BPP.stat().st_size,
-        "docks_e6_kalyxo_synced": True,
+        "docks_e6_synced": True,
     }
 
 

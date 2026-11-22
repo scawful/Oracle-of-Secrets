@@ -66,12 +66,12 @@ class AuthoringBundleBuildTest(unittest.TestCase):
         enabled = ('d8_boss,d3_prison_sequence,minecart_cart_shutters,'
                    'ocarina_song_tint,ow_aux_extension')
         result, run = self.invoke(19, cli_args=[
-            '--enable', enabled, '--disable', 'kalyxo_docks_profile'])
+            '--enable', enabled, '--disable', 'glade_ambush'])
         self.assertEqual(result, 19)
         run.assert_called_once()
         self.assertEqual(run.call_args.args[0], [
             'bash', str(self.code / 'Scripts/Build/build_rom.sh'), '168',
-            '--enable', enabled, '--disable', 'kalyxo_docks_profile'])
+            '--enable', enabled, '--disable', 'glade_ambush'])
         self.assertEqual(run.call_args.kwargs['cwd'], self.root)
         self.assertFalse(run.call_args.kwargs['check'])
         forwarded = run.call_args.kwargs['env']
@@ -109,12 +109,12 @@ class AuthoringBundleBuildTest(unittest.TestCase):
                 self.project.write_text(
                     self.text + f'[feature_flags]\nexperimental_page_tile16={value}\n')
                 result, run = self.invoke(cli_args=[
-                    '--enable', 'sky_overworld_graphics', '--disable', 'kalyxo_docks_profile'])
+                    '--enable', 'sky_overworld_graphics', '--disable', 'glade_ambush'])
                 self.assertEqual(result, 0)
                 self.assertEqual(run.call_args.args[0], [
                     'bash', str(self.code / 'Scripts/Build/build_rom.sh'), '178',
                     '--enable', 'sky_overworld_graphics',
-                    '--disable', 'kalyxo_docks_profile', '--experimental-page-tile16'])
+                    '--disable', 'glade_ambush', '--experimental-page-tile16'])
 
     def test_absent_or_other_page_tile16_values_keep_ordinary_build(self):
         for section in ('', '[feature_flags]\nexperimental_page_tile16=false\n',
@@ -150,7 +150,7 @@ class AuthoringBundleBuildTest(unittest.TestCase):
     def test_cli_feature_selection_cannot_bypass_manifest_admission(self):
         self.env['OOS_MANIFEST_OUTPUT'] = str(self.code / 'Roms/hack_manifest.json')
         with mock.patch('sys.stderr', new_callable=io.StringIO) as errors:
-            result, run = self.invoke(cli_args=['--disable', 'kalyxo_docks_profile'])
+            result, run = self.invoke(cli_args=['--disable', 'glade_ambush'])
         self.assertEqual(result, 2)
         self.assertIn('OOS_MANIFEST_OUTPUT differs', errors.getvalue())
         run.assert_not_called()

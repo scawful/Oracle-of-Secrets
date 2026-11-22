@@ -195,10 +195,6 @@
       "source_set": "shared",
       "path": "Overworld/aux_palette_extension.asm"
     },
-    "shared:Overworld/docks_profile.asm": {
-      "source_set": "shared",
-      "path": "Overworld/docks_profile.asm"
-    },
     "shared:Sprites/Bosses/d8_boss.asm": {
       "source_set": "shared",
       "path": "Sprites/Bosses/d8_boss.asm"
@@ -2058,63 +2054,6 @@
       "stride": 14
     },
     {
-      "id": "docks_bg_asset",
-      "owner": "Accepted raw docks BG graphics",
-      "space": "snes_rom",
-      "base": 4489216,
-      "size": 8192,
-      "status": "shared",
-      "condition": {
-        "DISABLE_OVERWORLD": 0
-      },
-      "lifetime": "ROM storage for the explicitly selected Docks profile.",
-      "reset": "Graphics/helpers assembled; streams lowered once in private authoring input.",
-      "save": "No SRAM format change; map data remains authoring input.",
-      "provenance": [
-        "shared:Overworld/docks_profile.asm"
-      ],
-      "aliases": [],
-      "anchors": []
-    },
-    {
-      "id": "docks_profile_helpers",
-      "owner": "Docks shared-deck and transition finish helpers",
-      "space": "snes_rom",
-      "base": 4497408,
-      "size": 4096,
-      "status": "shared",
-      "condition": {
-        "DISABLE_OVERWORLD": 0
-      },
-      "lifetime": "ROM storage for the explicitly selected Docks profile.",
-      "reset": "Graphics/helpers assembled; streams lowered once in private authoring input.",
-      "save": "No SRAM format change; map data remains authoring input.",
-      "provenance": [
-        "shared:Overworld/docks_profile.asm"
-      ],
-      "aliases": [],
-      "anchors": []
-    },
-    {
-      "id": "docks_map_streams",
-      "owner": "Private exact70 Docks map streams",
-      "space": "snes_rom",
-      "base": 4505600,
-      "size": 1036,
-      "status": "shared",
-      "condition": {
-        "DISABLE_OVERWORLD": 0
-      },
-      "lifetime": "ROM storage for the explicitly selected Docks profile.",
-      "reset": "Graphics/helpers assembled; streams lowered once in private authoring input.",
-      "save": "No SRAM format change; map data remains authoring input.",
-      "provenance": [
-        "shared:Overworld/docks_profile.asm"
-      ],
-      "aliases": [],
-      "anchors": []
-    },
-    {
       "id": "d8_boss_code",
       "owner": "D8 Sky boss compiled sprite routines",
       "space": "snes_rom",
@@ -2141,7 +2080,7 @@
       "size": 8192,
       "status": "shared",
       "condition": {},
-      "lifetime": "Compiled ROM code and generated profile/kit tables in the fixed 8 KiB slot $44E000-$44FFFF at the end of bank $44, clear of docks_map_streams ($44C000, 1036 B). Kit sheet streams live in wall_profile_kit_sheets. Banks $40/$43/$47 are exclusive to sheet tools.",
+      "lifetime": "Compiled ROM code and generated profile/kit tables in the fixed 8 KiB slot $44E000-$44FFFF at the end of bank $44. Kit sheet streams live in wall_profile_kit_sheets. Banks $40/$43/$47 are exclusive to sheet tools.",
       "reset": "Build owns this slot; no runtime allocation or SRAM.",
       "save": "No saved data. Runtime span window is symbols_wram_block WallSel_Buffer.",
       "provenance": [

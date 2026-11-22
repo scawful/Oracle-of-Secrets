@@ -669,7 +669,7 @@ def audit_exits_and_entrances(
     ctx: OverworldContext,
     allowed_maps: set[int],
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Verify every OW exit lands on passable terrain and every OW entrance is reachable."""
+    """Flag exits and entrances with blocked local terrain samples."""
     exit_findings: list[dict[str, Any]] = []
     entrance_findings: list[dict[str, Any]] = []
 

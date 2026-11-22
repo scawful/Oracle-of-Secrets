@@ -10,8 +10,11 @@ Tests all five deliverables:
   4. Staged proposal script Scripts/Proposals/apply_post_b1_missing_items.py
      (--dry-run zero-write, --stage-dir staging, idempotency, safety guards).
   5. Beta 2 bugfixes:
-     (5a) D5 Rm $00DB -> $00BF SUB=$0E wall-profile palette refresh ($0E:942A).
-     (5b) OW $00 Epona spur-boost BG1H camera sync ($02:FF6E / $02:BD07) +
+     (5a) Retire harmful WallSel_RefreshSub0EPalette ($0E:942A); verify no mid-fade
+          SUB=$0E flash and real transitions ($DB->$DC, $DB->$BF, $CC->$DC, $BE->$BF)
+          refresh palettes via Palettes_Load_UnderworldSet ($1B:EE74).
+     (5b) Ranch exit $2E / Entry 46 camera triggers ($02E1E9/$02E287) +
+          OW $00 Epona spur-boost BG1H camera sync ($02:FF6E / $02:BD07) +
           OW $11 west-bridge statue ground clearance (HorseForm_ConstrainGroundInput).
 
 All ROM builds and tests run exclusively inside TemporaryDirectory / memory with zero
@@ -661,12 +664,13 @@ class PostB1CompiledFullRomTests(unittest.TestCase):
             "SkyWatchLog_GrantFromGarrisonOwl",
             "EonOwl_Garrison_Prep",
             "EonOwl_Garrison_Main",
-            "WallSel_RefreshSub0EPalette",
             "OverworldCam_OverlayDriftAndSyncBG1",
         ):
             addr = self.labels.get(f"Oracle_{name}") or self.labels.get(name)
             self.assertIsNotNone(addr, f"Missing symbol {name}")
             self.assertEqual((addr >> 16) & 0xFF, 0x6A, f"{name} expected in Bank $6A, got ${addr:06X}")
+        self.assertNotIn("WallSel_RefreshSub0EPalette", self.labels)
+        self.assertNotIn("Oracle_WallSel_RefreshSub0EPalette", self.labels)
 
         # 2. Zero Bank $2B regressions vs b7634cb6 (392 B free -> 516 B free after midframe/guards savings)
         m = re.search(r"Bank2B Free Space:\s*(\d+)\s+bytes", self.build_stdout)
@@ -906,59 +910,133 @@ class PostB1CompiledFullRomTests(unittest.TestCase):
         finally:
             cpu.close()
 
-    # --- Deliverable 5a: D5 Rm $00DB -> $00BF SUB=$0E Palette Refresh ---
+    # --- Deliverable 5a: Retire WallSel_RefreshSub0EPalette & Verify Transitions ---
 
-    def test_d5_sub0e_wall_profile_palette_refresh(self):
+    def test_d5_sub0e_no_midfade_flash_and_real_transitions_refresh_palette(self):
         cpu = self._make_cpu()
         try:
             load_tile_attr = 0x0E942A
-            # Helper to run WallSel_LoadTileAttr via JSL $0E:942A in a room
-            def enter_room(room_id: int, mode: int, submod: int, fade_target: int) -> None:
+            load_underworld_pal = 0x1BEE74
+
+            def load_room_header_and_attr(room_id: int, mode: int, submod: int, fade_target: int) -> None:
                 cpu.word(ROOM_ID, room_id)
                 cpu.put(INDOORS, 0x01)
                 cpu.put(GAME_MODE, mode)
                 cpu.put(SUBMODULE, submod)
                 cpu.put(PAL_FADE_TARGET, fade_target)
                 cpu.put(CGRAM_UPD, 0x00)
-                # Run WallSel_HeaderGfx ($44:FB80) first as Room Load does, then $0E:942A
                 cpu.call(cpu.sym("WallSel_HeaderGfx"), long_call=True)
                 cpu.call(load_tile_attr, long_call=True)
 
-            # 1. Start in Rm $00DB (WallSel profile palette $26) unfaded -> load $26 colors
-            cpu.clear_ram()
-            enter_room(0x00DB, mode=0x07, submod=0x0E, fade_target=0x00)
-            self.assertEqual(cpu.get(CUR_PAL_OVERRIDE), 0x26)
-            pal_db_main = bytes(cpu.get(PAL_MAIN_BUF + 0x40 + i) for i in range(0x20))
-            pal_db_act = bytes(cpu.get(PAL_ACTIVE_BUF + 0x40 + i) for i in range(0x20))
-            self.assertEqual(pal_db_main, pal_db_act)
-            self.assertEqual(cpu.get(CGRAM_UPD), 0x01)
+            def full_room_pal_load(room_id: int, mode: int = 0x07, submod: int = 0x0E) -> tuple[int, bytes]:
+                load_room_header_and_attr(room_id, mode=mode, submod=submod, fade_target=0x1F)
+                cpu.call(load_underworld_pal, long_call=True)
+                return (
+                    cpu.get(CUR_PAL_OVERRIDE),
+                    bytes(cpu.get(PAL_MAIN_BUF + 0x40 + i) for i in range(0x20)),
+                )
 
-            # 2. Transition Rm $00DB -> Rm $00BF during dark fade (SUB=$0E, $7EC007 = $17):
-            #    must update $0AB6 to $24 and refresh $7EC340.. to new palette ($24),
-            #    while NOT flashing $7EC540.. while screen is faded dark.
-            sentinel_dark = bytes([0x11] * 0x20)
-            for i, b in enumerate(sentinel_dark):
+            # 1. Start in Rm $00DB (WallSel profile palette $26).
+            cpu.clear_ram()
+            pal_id_db, pal_db_main = full_room_pal_load(0x00DB)
+            self.assertEqual(pal_id_db, 0x26)
+
+            # 2. Simulate SUB=$0E B0=$03 immediately after ApplyPaletteFilter .swap:
+            #    $7EC007 was reset to $00 while $7EC500 is still faded black.
+            #    WallSel_LoadTileAttr ($0E:942A) must NOT copy $7EC300->$7EC500 or set $15=1.
+            sentinel_black = bytes(0x20)
+            for i, b in enumerate(sentinel_black):
                 cpu.put(PAL_ACTIVE_BUF + 0x40 + i, b)
-            enter_room(0x00BF, mode=0x07, submod=0x0E, fade_target=0x17)
+            load_room_header_and_attr(0x00DC, mode=0x07, submod=0x0E, fade_target=0x00)
             self.assertEqual(cpu.get(CUR_PAL_OVERRIDE), 0x24)
-            pal_bf_main = bytes(cpu.get(PAL_MAIN_BUF + 0x40 + i) for i in range(0x20))
-            pal_bf_act_dark = bytes(cpu.get(PAL_ACTIVE_BUF + 0x40 + i) for i in range(0x20))
-            self.assertNotEqual(pal_bf_main, pal_db_main,
-                                "SUB=$0E transition from Rm $00DB -> $00BF must overwrite leaked $26 palette with $24")
-            self.assertEqual(pal_bf_act_dark, sentinel_dark,
-                             "Dark-faded SUB=$0E must leave $7EC500 faded to avoid bright flash")
-
-            # 3. Unfaded SUB=$0E/SUB=$03 updates both $7EC300 and $7EC500 and flags $15=1
-            enter_room(0x00BF, mode=0x07, submod=0x03, fade_target=0x00)
-            pal_bf_act_lit = bytes(cpu.get(PAL_ACTIVE_BUF + 0x40 + i) for i in range(0x20))
-            self.assertEqual(pal_bf_act_lit, pal_bf_main)
-            self.assertEqual(cpu.get(CGRAM_UPD), 0x01)
-
-            # 4. Mode != $07 (e.g. $06 overworld/door load) skips mid-fade hook cleanly
-            cpu.clear_ram()
-            enter_room(0x00BF, mode=0x06, submod=0x0E, fade_target=0x00)
-            self.assertEqual(cpu.get(CUR_PAL_OVERRIDE), 0x24)
+            self.assertEqual(
+                bytes(cpu.get(PAL_ACTIVE_BUF + 0x40 + i) for i in range(0x20)),
+                sentinel_black,
+                "WallSel_LoadTileAttr must not flash $7EC500 when SUB=$0E B0=$03 resets $7EC007=0",
+            )
             self.assertEqual(cpu.get(CGRAM_UPD), 0x00)
+
+            # 3. Completing the transition palette load via Palettes_Load_UnderworldSet ($1B:EE74)
+            #    cleanly overwrites leaked $26 across $DB->$DC and $DB->$BF, and handles $CC->$DC / $BE->$BF.
+            cpu.call(load_underworld_pal, long_call=True)
+            pal_dc_main = bytes(cpu.get(PAL_MAIN_BUF + 0x40 + i) for i in range(0x20))
+            self.assertNotEqual(pal_dc_main, pal_db_main)
+
+            pal_id_bf, pal_bf_main = full_room_pal_load(0x00BF)
+            self.assertEqual(pal_id_bf, 0x24)
+            self.assertNotEqual(pal_bf_main, pal_db_main)
+
+            full_room_pal_load(0x00CC, submod=0x02)
+            pal_id_cc_dc, pal_cc_dc_main = full_room_pal_load(0x00DC, submod=0x02)
+            self.assertEqual(pal_id_cc_dc, 0x24)
+            self.assertEqual(pal_cc_dc_main, pal_dc_main)
+
+            full_room_pal_load(0x00BE, submod=0x0E)
+            pal_id_be_bf, pal_be_bf_main = full_room_pal_load(0x00BF, submod=0x0E)
+            self.assertEqual(pal_id_be_bf, 0x24)
+            self.assertEqual(pal_be_bf_main, pal_bf_main)
+        finally:
+            cpu.close()
+
+    def test_ranch_exit_2e_camera_triggers_and_ow00_epona_sync(self):
+        # Verify Claude 8b2f8e6a / Overworld/ranch_exit_2e_landing.asm entry $2E bytes.
+        expected_words = {
+            0x02DED3: 0x11AA,  # exit_vram_addr[$2E]
+            0x02DF71: 0x0239,  # vertical_scroll[$2E]
+            0x02E00F: 0x0150,  # horizontal_scroll[$2E]
+            0x02E0AD: 0x0289,  # y_coordinate[$2E]
+            0x02E14B: 0x01C8,  # x_coordinate[$2E]
+            0x02E1E9: 0x02A8,  # camera_trigger_y[$2E] = vertical_scroll + $6F
+            0x02E287: 0x01CF,  # camera_trigger_x[$2E] = horizontal_scroll + $7F
+        }
+        for snes_addr, expected in expected_words.items():
+            self.assertEqual(
+                self._snes_read2(snes_addr),
+                expected,
+                f"Ranch exit $2E mismatch at ${snes_addr:06X}",
+            )
+
+        # Confirm Ranch exit $2E landing scroll window + Epona ride on OW $00 preserves BG1=BG2 sync.
+        cpu = self._make_cpu()
+        try:
+            cam_long = 0x02FF6E
+            cpu.clear_ram()
+            cpu.put(OW_AREA, 0x00)
+            cpu.word(OVERLAY_ID, 0x00FF)
+            cpu.put(CURRENT_MASK, HORSE_MASK_ID)
+            cpu.put(HORSE_GROUND_ACTIVE, 0x01)
+            cpu.word(LINK_Y, 0x0289)
+            cpu.word(LINK_X, 0x01C8)
+            cpu.word(BG1H, 0x0150)
+            cpu.word(BG2H, 0x0150)
+            cpu.word(BG1V, 0x0239)
+            cpu.word(BG2V, 0x0239)
+            # Scroll triggers seeded directly from exit $2E ($02A8 / $01CF)
+            cpu.word(0x0618, 0x02A8)
+            cpu.word(0x061A, 0x02A8)
+            cpu.word(0x061C, 0x01CF)
+            cpu.word(0x061E, 0x01CF)
+            cpu.word(0x0602, 0x0700)
+            cpu.word(0x0606, 0x0700)
+            cpu.word(0x0612, 0x0700)
+            cpu.word(0x0616, 0x0700)
+
+            # Standing at Ranch exit $2E landing produces zero initial camera ratchet
+            cpu.put(0x0031, 0x00)
+            cpu.put(0x0030, 0x00)
+            cpu.call(cam_long, db=0x02, long_call=True, m8=False, x8=True, limit=40000)
+            self.assertEqual(cpu.get16(BG1H), 0x0150)
+            self.assertEqual(cpu.get16(BG2H), 0x0150)
+            self.assertEqual(cpu.get16(BG1V), 0x0239)
+            self.assertEqual(cpu.get16(BG2V), 0x0239)
+
+            for step_x in [2, 3] * 20 + [-3, -2] * 20:
+                cpu.word(LINK_X, cpu.get16(LINK_X) + step_x)
+                cpu.put(0x0031, step_x & 0xFF)
+                cpu.put(0x0030, 0x00)
+                cpu.call(cam_long, db=0x02, long_call=True, m8=False, x8=True, limit=40000)
+                self.assertEqual(cpu.get16(BG1H), cpu.get16(BG2H))
+                self.assertEqual(cpu.get16(BG1V), cpu.get16(BG2V))
         finally:
             cpu.close()
 

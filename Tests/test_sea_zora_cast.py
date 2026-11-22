@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compiled 65816 LakeSnes tests for Sea Zora + Shipyard Docker Cast (Bank $67):
   - Data/graphics/npcs/sea_zora_cast.4bpp + Yaze manifest parity check
-  - Data/graphics/docks/docks_gE6_slot5.txt + kalyxo_docks_bg.bin Slot 5 parity
+  - Data/graphics/docks/docks_gE6_slot5.txt Slot 5 parity
   - Bank $67 placement ($678000-$67FFFF), zero PHK:PLB, zero bytes outside Bank $67
   - 8-stage Slot 1 NMI linear DMA ($5400-$57FF, 256 B/f, DekuBaba -> HylianGuard
     -> WaywardNpc -> SeaZoraCast), DBR=$00 / $4304=$7E / $4302=$0ADC preservation
@@ -703,7 +703,7 @@ class SeaZoraCastTests(unittest.TestCase):
         self.assertEqual(contracts["edge_guard_invariants"]["0x91"], "!EG_D")
         self.assertEqual(contracts["edge_guard_invariants"]["0x92"], "!EG_U")
         self.assertEqual(contracts["sea_zora_cast_4bpp_bytes"], 2048)
-        self.assertTrue(contracts["docks_e6_kalyxo_synced"])
+        self.assertTrue(contracts["docks_e6_synced"])
 
     def test_indigogo_zoras_editable_art_palette_roundtrip_and_bank67(self):
         # 1. Manifest registration & Bank $67 ROM embedding parity
