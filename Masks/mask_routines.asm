@@ -1737,6 +1737,7 @@ LinkMain_FrameHook:
   PHA : PHX : PHY : PHB
   %m8()
   JSL MinishPortal_Maintain
+  JSL Origins_PlatformFrame
 if !ENABLE_HORSE_FORM == 1
   JSL HorseForm_FrameTick
 endif
@@ -1778,6 +1779,10 @@ endif
 
 MinishPortal_Maintain:
 {
+  LDA.w MinishPortalTimer : AND.b #$E0 : CMP.b #$40 : BNE .ordinary
+    JSL MinishPot_AdvanceHop
+    RTL
+  .ordinary
   ; CapePoof freezes input, but vanilla finish-up still applies velocity.
   ; The old stand-still trigger hid this. Cancel motion throughout our poof;
   ; the collision caller can rewrite direction after the initial toggle.
@@ -1792,7 +1797,12 @@ MinishPortal_Maintain:
   CMP.b #$FF : BNE .count_absence
     LDA.b #$80 : STA.w MinishPortalTimer
   .count_absence
+  LDA.b $1B : BEQ .outdoors_absence
+    JSL MinishPot_StillOnPot : BCS .still_here
+    BRA .age
+  .outdoors_absence
   JSR MinishPortal_StillOnPortal : BCC .age
+  .still_here
     LDA.b #$80 : STA.w MinishPortalTimer
     RTL
   .age
@@ -1989,6 +1999,14 @@ MinishPortal_Toggle:
   INX : CPX.b #$10 : BNE .load
   RTS
 }
+
+; Long wrappers for Shrine of Origins Bank $62 modules.
+MinishPortal_CanAct_Long:
+  JSR MinishPortal_CanAct : RTL
+MinishPortal_StopMotion_Long:
+  JSR MinishPortal_StopMotion : RTL
+MinishPortal_Toggle_Long:
+  JSR MinishPortal_Toggle : RTL
 
 CheckNewLButtonPress:
 {

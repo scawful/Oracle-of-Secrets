@@ -10,9 +10,16 @@ org $07DAF2
   dw LinkState_CheckMinishTile    ; Tile ID 65
 
 ; Underworld Collision Tables
+assert read2($07D826) == $DDE1
+org $07D826
+  dw LinkState_CheckForMinishPotRim
+
 org $07D8A0
   dw LinkState_CheckForMinishForm
   dw LinkState_CheckMinishTile
+assert read2($07D8B0) == $DC50
+org $07D8B0
+  dw LinkState_CheckOriginsHopGap
 
 ; LinkState_Bunny.not_moving
 org $078427 : JSR $9BAA ; Link_HandleAPress ; @hook module=Masks name=$9BAA kind=jsr target=$9BAA
@@ -22,6 +29,11 @@ pullpc
 ; Leave it before another transformation; no Y, R or D-pad release is required.
 LinkState_CheckForMinishForm:
 {
+  LDA.b $1B : AND.w #$00FF : BEQ .old_portal
+  LDA.b RoomIndex : CMP.w #$0005 : BNE .old_portal
+    JSL MinishPot_Contact
+    RTS
+  .old_portal
   SEP #$30
   JSL MinishPortal_Tick
   REP #$30
@@ -29,6 +41,25 @@ LinkState_CheckForMinishForm:
 }
 
 ; =========================================================
+
+LinkState_CheckForMinishPotRim:
+{
+  LDA.b RoomIndex : CMP.w #$0005 : BNE .solid
+  JSL MinishPot_Contact : BCC .solid
+  JMP $DDE5 ; native hookshot detection, no solid response while using a pot
+  .solid
+  JMP $DDE1 ; native TileBehavior_Hookshottables
+}
+
+; Tile $6C is normally solid. In the Pearl room, a running hop can cross it.
+LinkState_CheckOriginsHopGap:
+{
+  LDA.b RoomIndex : CMP.w #$00F7 : BNE .solid
+  LDA.w MinishPortalTimer : AND.w #$00F0 : CMP.w #$0060 : BNE .solid
+  RTS
+  .solid
+  JMP $DC50
+}
 
 ; Tile $65. A full 16x16 platform (every quadrant $65) still lets Minish and
 ; Moosh stand on it. A mixed tile such as $330 (one $65 corner, three solid)

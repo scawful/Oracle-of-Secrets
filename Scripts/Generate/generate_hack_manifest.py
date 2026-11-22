@@ -202,6 +202,11 @@ AUDITED_UNRESOLVED_ORG_CONTRACTS = {
     # lyra_native_loaders.asm bounds it with Oracle_Lyra_CurrentBackdropLegacy.
     ("Overworld/lyra_native_loaders.asm", "Oracle_ReadOverworldBackdropColor", 0x34),
     ("Core/message.asm", "!addr+1", 0x0E),
+    # Core/patches.asm resolves these one-byte rewards inside the bounded
+    # $01E96E chest table and asserts each big-chest room and original item.
+    ("Core/patches.asm", "!ShrinePowerChest", 0x01),
+    ("Core/patches.asm", "!ShrineFlipperChest", 0x01),
+    ("Core/patches.asm", "!ShrineWisdomChest", 0x01),
     ("Core/sprite_macros.asm", "$0DB080+!SPRID", 0x0D),
     ("Core/sprite_macros.asm", "$0DB173+!SPRID", 0x0D),
     ("Core/sprite_macros.asm", "$0DB266+!SPRID", 0x0D),
