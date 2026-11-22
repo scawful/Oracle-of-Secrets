@@ -188,8 +188,14 @@ def main():
                     f.put(0x7FF462,1)
                     f.put(0x7FF402,0x30);f.put(0x7FF404,0x10)
                     f.run('P2_Update')
-                    assert f.get(0x7FF462)==0 and f.get(0x7FF400)==0
+                    assert f.get(0x7FF462)==0x80 and f.get(0x7FF400)==0
                     assert f.get(0xF8)==0x30
+                    f.pads[0x4219] = 0x31
+                    f.run('P2_ReadLeadPad',long_return=True,db=0)
+                    assert f.get(1)==0x01 and f.get(0x7FF462)==0x80
+                    f.pads[0x4219] = 0
+                    f.run('P2_ReadLeadPad',long_return=True,db=0)
+                    assert f.get(1)==0 and f.get(0x7FF462)==0
                 check('partner-leave-restores-lead-port-1',leave_swapped)
                 def precision_walk(f):
                     f.put(0x7FF403,0x10)

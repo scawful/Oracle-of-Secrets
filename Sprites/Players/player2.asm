@@ -70,7 +70,7 @@ P2_SaveY       = $7FF45C ; word, Link's $20 while vanilla lift code runs for P2
 P2_SaveX       = $7FF45E ; word, Link's $22
 P2_Save2F      = $7FF460 ; Link's $2F
 P2_CarryKind   = $7FF461 ; thrown-object kind + 1 P2 carries (0 = none); survives room loads
-P2_LeadPort2   = $7FF462 ; 1 while physical pad 2 controls the lead
+P2_LeadPort2   = $7FF462 ; 0 pad 1, 1 pad 2, $80 pad 1 awaiting leave-button release
 P2_GfxBuf      = $7FF500 ; 256 bytes: head top, head bottom, body top, body bottom
 
 !P2_MAGIC     = $2B7C   ; random power-on WRAM counts as "not joined"
@@ -243,7 +243,8 @@ P2_ReadPad:
 ; for vanilla's existing held and rising-edge filters. Do not touch X/Y/DBR.
 P2_ReadLeadPad:
 {
-  LDA.l P2_LeadPort2 : BEQ .port1
+  LDA.l P2_LeadPort2 : CMP.b #$80 : BEQ .leaving
+  CMP.b #$01 : BNE .port1
   JSR P2_IsJoined : BCC .port1
     LDA.l $00421A : STA.b $00
     LDA.l $00421B : STA.b $01
@@ -251,6 +252,16 @@ P2_ReadLeadPad:
 .port1
   LDA.w $4218 : STA.b $00
   LDA.w $4219 : STA.b $01
+  RTL
+.leaving
+  LDA.w $4218 : STA.b $00
+  LDA.w $4219 : STA.b $01
+  AND.b #$30 : BNE .mask_chord
+  STA.l P2_LeadPort2
+  RTL
+.mask_chord
+  ; The save menu checks held Select ($F0), not just its rising edge ($F4).
+  LDA.b $01 : AND.b #$CF : STA.b $01
   RTL
 }
 
@@ -372,8 +383,9 @@ P2_Leave:
   JSR P2_Drop
   LDA.l P2_LeadPort2 : BEQ .default_lead
     ; The partner is on pad 1. Leaving must restore it without an extra
-    ; Start/Select edge on the lead.
+    ; Start/Select action on the lead.
     JSR P2_TradeControllers
+    LDA.b #$80 : STA.l P2_LeadPort2
   .default_lead
   LDA.b #$00
   STA.l P2_Magic : STA.l P2_Magic+1
