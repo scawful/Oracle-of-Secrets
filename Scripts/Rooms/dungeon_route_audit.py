@@ -36,6 +36,8 @@ GATE_CATEGORIES = (
 ALL_GATE_ATTRS = frozenset().union(*(attrs for _, attrs in GATE_CATEGORIES))
 # Key, shutter, eye, dash, bombable, exploding, and curtain doors can be closed on static loads.
 GATED_DOOR_TYPES = frozenset({*range(0x18, 0x34, 2), *range(0x34, 0x46, 2), 0x48, 0x4A})
+SMALL_KEY_DOOR = 0x1C
+PERSISTENT_DOOR_SLOTS = 4
 # Separate-layer south stairs occupy a 4×4 Tile8 footprint on both planes.
 SEPARATE_LAYER_SOUTH_STAIR = 0xF9C
 RECTANGULAR_PIT_MASKS = {0xC2, 0xC3}
@@ -570,9 +572,18 @@ def inspect_construction(dossier, objects, rom, intent):
     remaining_inner = [door["index"] for door in doors if inner_door(door)]
     bad_layout = (expected is not None and layout != expected) or (
         intent.get("outer_doors_only", False) and bool(remaining_inner))
+    # The loader preserves $F000 of room state and sets $0F00 on entry
+    # ($01:B807–$01:B811). Slots 4–7 therefore arrive open.
+    key_slots = [
+        dict(door_index=door["index"], direction=door["direction"],
+             tile8=[door["tile_x"], door["tile_y"]],
+             status="passed" if door["index"] < PERSISTENT_DOOR_SLOTS else "finding")
+        for door in doors if int(door["type_id"], 16) == SMALL_KEY_DOOR
+    ]
     return dict(layout_id=layout, expected_layout=expected, inner_doors=remaining_inner,
                 layout_status="finding" if bad_layout else "passed",
                 door_faces=faces,
+                key_door_slots=key_slots,
                 unqualified_doors=[door["index"] for door in doors
                                   if not any(face["door_index"] == door["index"] for face in faces)],
                 wall_joins=[check_wall_join(check, objects, owners)
@@ -922,7 +933,8 @@ def report_has_findings(report):
     if construction:
         if construction["layout_status"] == "finding" or any(
             row["status"] == "finding"
-            for row in construction["door_faces"] + construction["wall_joins"]
+            for row in (construction["door_faces"] + construction["wall_joins"]
+                        + construction["key_door_slots"])
         ):
             return True
     baseline = report.get("baseline")

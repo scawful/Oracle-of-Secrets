@@ -198,6 +198,21 @@ class RouteAuditTest(unittest.TestCase):
         self.assertEqual(inspect_construction(dossier, objects, b"", {})["door_faces"][0]["status"],
                          "passed")
 
+    def test_small_key_door_requires_a_persistent_record_slot(self):
+        door = {"index": 6, "tile_x": 14, "tile_y": 4, "direction": "North",
+                "position": 0, "type_id": "0x1C",
+                "bounds_px": {"x": 112, "y": 32, "width": 32, "height": 24}}
+        dossier = {"doors": [door], "properties": {"layout": 4}}
+        report = dict(routes=[], pit_masks=[], door_access=[], wall_contacts=[])
+        for slot, expected in ((6, True), (4, True), (3, False), (2, False)):
+            door["index"] = slot
+            report["construction"] = inspect_construction(dossier, {}, b"", {})
+            self.assertEqual(report["construction"]["door_faces"][0]["status"], "passed")
+            self.assertEqual(dungeon_route_audit.report_has_findings(report), expected)
+        door.update(index=6, type_id="0x00")
+        report["construction"] = inspect_construction(dossier, {}, b"", {})
+        self.assertFalse(dungeon_route_audit.report_has_findings(report))
+
     def test_door_uses_fancy_stamp_and_native_middle_partner(self):
         fancy = {"direction": "South", "position": 7, "type_id": "0x0A",
                  "tile_x": 30, "tile_y": 58}

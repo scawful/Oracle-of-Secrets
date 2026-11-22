@@ -149,6 +149,10 @@ if (construction) {
     const objects = [...new Set(face.contacts.map(hit => `${hit.object_id} at (${hit.anchor_tile8.join(",")})`))];
     rows.push([face.status, `Door ${face.door_index} · ${face.direction}${face.partner ? " partner" : ""} · ${objects.length ? objects.join(", ") : "no prop contact"}`]);
   }
+  for (const keyDoor of construction.key_door_slots || []) {
+    const reason = keyDoor.status === "passed" ? "persistent slot" : "slot loads open";
+    rows.push([keyDoor.status, `Small Key door ${keyDoor.door_index} · ${keyDoor.direction} · ${reason}`]);
+  }
   for (const join of construction.wall_joins) {
     const missing = join.missing_members.length
       ? ` · missing or ambiguous ${join.missing_members.join(" and ")} piece` : "";
