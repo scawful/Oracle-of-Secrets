@@ -37,12 +37,13 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 REGISTRY = REPO / "Docs/Dev/Planning/dungeons.json"
+LOCATION_REGISTRY = REPO / "Data/location_registry.json"
 MAP_GFX = REPO / "Dungeons/dungeon_maps.bin"
 
 FLOOR_COUNTS = 0x575D9      # 14 words: low nibble basements, high nibble floors 1F+
 ROOM_PTRS = 0x57605         # 14 words: bank $0A pointer to 25-byte floor grids
 TMPL_PTRS = 0x57BE4         # 14 words: bank $0A pointer to template bytes
-BOSS_ROOMS = 0x56807        # 14 words, $000F = none
+BOSS_ROOMS = 0x56807        # 14 words, $000F/$FFFF = none
 BOSS_FLOORS = 0x56E79       # 14 pairs: signed floor byte from 1F + icon flags byte
 DATA_START, DATA_END = 0x57039, 0x57CE0
 # Tables inside the data region: floor counts + floor-grid pointers, shape-list pointers.
@@ -50,10 +51,30 @@ RESERVED = ((0x575D9, 0x57621), (TMPL_PTRS, TMPL_PTRS + 28))
 TMPL_VANILLA, TMPL_EXPANDED, EXP_CHECK = 0x57009, 0x109010, 0x56652
 EMPTY_WORD = 0x0B00
 EMPTY = 0x0F
+EMPTY_BOSS_ROOMS = (EMPTY, 0xFFFF)
 
 # Registry id -> pause-map dungeon slot ($040C / 2), from the bank $0F entrance table.
 SLOTS = {"SOC": 0, "D8": 2, "SOP": 3, "D2": 5, "D1": 6, "D6": 7, "D3": 8, "D5": 9,
          "SOW": 10, "D4": 11, "D7": 12, "FOS": 13}
+LOCATION_REGISTRY_KEYS = {
+    "SOC": ("shrines", "shrine_courage"),
+    "SOP": ("shrines", "shrine_power"),
+    "SOW": ("shrines", "shrine_wisdom"),
+    "FOS": ("fortress", "fortress_secrets"),
+}
+# Verified shrine floor assignments where planning docs omit `floor` on subset rooms.
+KNOWN_FLOOR_OVERRIDES = {
+    "SOC": {0x07: "B1", 0x17: "B1", 0x32: "B2", 0x33: "B1", 0x43: "1F", 0x53: "1F", 0x63: "B2"},
+}
+# Curated topological cell positions (floor, col, row) for dungeons whose rooms connect
+# predominantly via spiral stairs / warp tiles rather than adjacent grid doors.
+CURATED_GRID_LAYOUTS = {
+    "SOC": {
+        0x63: ("B2", 3, 0), 0x32: ("B2", 1, 1),
+        0x07: ("B1", 3, 0), 0x33: ("B1", 1, 1), 0x17: ("B1", 3, 1),
+        0x43: ("1F", 2, 1), 0x53: ("1F", 2, 2),
+    },
+}
 QUADS = ("NW", "NE", "SW", "SE")
 MATCH, CLOSE = 0.85, 0.70
 
@@ -235,18 +256,169 @@ def silhouettes(rom_data: bytes, gfx: Path = MAP_GFX) -> list[list[list[int]]]:
             for words in MapRom(rom_data).templates()]
 
 
-def compose_template(fp, rom_data: bytes, gfx: Path = MAP_GFX) -> list[int]:
+def _has_boss(boss_room: int) -> bool:
+    return boss_room not in EMPTY_BOSS_ROOMS
+
+
+def _normalize_floor_name(name: str) -> str:
+    n = name.strip().upper()
+    if len(n) >= 2 and n.startswith("F") and n[1:].isdigit():
+        return f"{n[1:]}F"
+    return n
+
+
+def _floor_sort_key(name: str) -> int:
+    n = _normalize_floor_name(name)
+    if n.startswith("B"):
+        return -int(n[1:])
+    if n.endswith("F"):
+        return int(n[:-1]) - 1
+    return 0
+
+
+def location_registry_entry(dungeon_id: str, path: Path = LOCATION_REGISTRY) -> dict | None:
+    """Resolve `dungeon_id` inside `Data/location_registry.json` (dungeons/shrines/fortress)."""
+    if not path.exists():
+        return None
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if dungeon_id in LOCATION_REGISTRY_KEYS:
+        section, key = LOCATION_REGISTRY_KEYS[dungeon_id]
+        raw = data.get(section, {}).get(key)
+    else:
+        raw = next(
+            (v for k, v in data.get("dungeons", {}).items() if k.startswith(f"{dungeon_id}_")),
+            None,
+        )
+    if not isinstance(raw, dict):
+        return None
+    rooms_meta: dict[int, dict] = {}
+    raw_rooms = raw.get("rooms", {})
+    if isinstance(raw_rooms, dict):
+        for rid_str, info in raw_rooms.items():
+            rooms_meta[int(rid_str, 16)] = dict(info)
+    elif isinstance(raw_rooms, list):
+        for rid_str in raw_rooms:
+            rooms_meta[int(rid_str, 16)] = {}
+    boss_info = raw.get("boss") or {}
+    boss_room = int(boss_info["room"], 16) if isinstance(boss_info, dict) and boss_info.get("room") else None
+    entrance_room = int(raw["entrance_room"], 16) if raw.get("entrance_room") else None
+    return {
+        "name": raw.get("name", dungeon_id),
+        "rooms": rooms_meta,
+        "boss_room": boss_room,
+        "entrance_room": entrance_room,
+    }
+
+
+def _planning_entry(dungeon_id: str, path: Path = REGISTRY) -> dict | None:
+    if not path.exists():
+        return None
+    for entry in json.loads(path.read_text(encoding="utf-8")).get("dungeons", []):
+        if entry.get("id") == dungeon_id:
+            return entry
+    return None
+
+
+def expected_room_floors(
+    dungeon_id: str,
+    location_path: Path = LOCATION_REGISTRY,
+    planning_path: Path = REGISTRY,
+) -> dict[int, str]:
+    """Return authoritative room -> floor name map from location_registry + planning docs."""
+    floors: dict[int, str] = {}
+    plan = _planning_entry(dungeon_id, planning_path)
+    if plan:
+        for room in plan.get("rooms", []):
+            rid = int(room["id"], 16)
+            if rid <= 0xFF and room.get("floor"):
+                floors[rid] = _normalize_floor_name(room["floor"])
+    loc = location_registry_entry(dungeon_id, location_path)
+    if loc:
+        for rid, info in loc["rooms"].items():
+            if info.get("floor"):
+                floors[rid] = _normalize_floor_name(info["floor"])
+    for rid, floor in KNOWN_FLOOR_OVERRIDES.get(dungeon_id, {}).items():
+        floors[rid] = _normalize_floor_name(floor)
+    return floors
+
+
+def interfloor_stair_quadrants(
+    dungeon_id: str,
+    inventory: dict | None = None,
+    location_path: Path = LOCATION_REGISTRY,
+    planning_path: Path = REGISTRY,
+) -> dict[int, set[int]]:
+    """Identify quadrants (0..3) containing spiral/intraroom stairs linking distinct floors."""
+    floors = expected_room_floors(dungeon_id, location_path, planning_path)
+    stair_rooms: set[int] = set()
+    loc = location_registry_entry(dungeon_id, location_path)
+    if loc:
+        for rid, info in loc["rooms"].items():
+            if any(str(c).startswith("stair->") for c in info.get("connections", [])):
+                stair_rooms.add(rid)
+    plan = _planning_entry(dungeon_id, planning_path)
+    if plan:
+        for st in plan.get("stairs", []):
+            rf = int(st["from"], 16)
+            rt = int(st["to"], 16)
+            if floors.get(rf) != floors.get(rt):
+                stair_rooms.update((rf, rt))
+    quads: dict[int, set[int]] = {}
+    rows_by_room = {int(r["room"], 16): r for r in (inventory or {}).get("rooms", [])}
+    for rid in stair_rooms:
+        row = rows_by_room.get(rid)
+        if not row:
+            continue
+        fp = [[int(c) for c in line] for line in row["footprint"]]
+        # Mark active quadrants so stair accents favor non-empty floor blocks.
+        active = {q for q in range(4) if any(fp[(q >> 1) * 8 + y][(q & 1) * 8 + x] for y in range(8) for x in range(8))}
+        if active:
+            quads[rid] = active
+    return quads
+
+
+def compose_template(
+    fp,
+    rom_data: bytes,
+    gfx: Path = MAP_GFX,
+    stair_quadrants: set[int] | tuple[int, ...] = (),
+) -> list[int]:
     """Build a new shape quadrant by quadrant from the char words hand-drawn
     templates already use (plus their flips), so the art and palettes stay the same."""
     chars = map_chars(gfx)
     used = Counter(w for words in MapRom(rom_data).templates() for w in words if any(words))
     pool = list(dict.fromkeys(w ^ flip for w, _ in used.most_common() for flip in (0, 0x4000, 0x8000, 0xC000)))
+    stair_set = set(stair_quadrants)
+    # Precompute pixel matches so stair quadrants can prefer authentic palette-4/detail tiles
+    # without sacrificing footprint accuracy.
+    word_px_cache = {w: word_pixels(chars, w) for w in pool}
     words = []
     for q in range(4):
         want = [[fp[(q >> 1) * 8 + y][(q & 1) * 8 + x] for x in range(8)] for y in range(8)]
-        words.append(max(pool, key=lambda w: sum((v != 0) == want[y][x]
-                                                 for y, row in enumerate(word_pixels(chars, w))
-                                                 for x, v in enumerate(row))))
+        want_n = sum(want[y][x] != 0 for y in range(8) for x in range(8))
+        if want_n == 0:
+            words.append(EMPTY_WORD)
+            continue
+        best_score = -1
+        scored: list[tuple[int, int]] = []
+        for w in pool:
+            px = word_px_cache[w]
+            score = sum((px[y][x] != 0) == (want[y][x] != 0) for y in range(8) for x in range(8))
+            if score > best_score:
+                best_score = score
+            scored.append((score, w))
+        candidates = [w for s, w in scored if s == best_score]
+        if q in stair_set:
+            near = [w for s, w in scored if s >= best_score - 1]
+            # Prefer words that contain stair/door detail pixels (color 2/3/4) or palette 4/5.
+            detail_words = [
+                w for w in near
+                if (((w >> 10) & 7) in (4, 5)
+                    or any(v in (2, 3, 4) for r in word_px_cache[w] for v in r))
+            ]
+            if detail_words:
+                candidates = detail_words
+        words.append(candidates[0])
     return words
 
 
@@ -326,14 +498,51 @@ def parse_reach(items: list[str]) -> dict[int, set[int]]:
     return reach
 
 
+def _allocate_or_reuse_template(
+    words: list[int],
+    mr: MapRom,
+    existing_by_words: dict[tuple[int, ...], int],
+    new_by_words: dict[tuple[int, ...], int],
+    free: list[int],
+    new_templates: dict[str, list[str]],
+) -> int | None:
+    key = tuple(words)
+    if key in existing_by_words:
+        return existing_by_words[key]
+    if key in new_by_words:
+        return new_by_words[key]
+    if not free or mr.template_base() != TMPL_EXPANDED:
+        return None
+    slot = free.pop(0)
+    new_templates[f"{slot:02X}"] = [f"{w:04X}" for w in words]
+    new_by_words[key] = slot
+    return slot
+
+
+def _ensure_floor_slot(floors: list[dict], target_floor: str) -> int:
+    for fi, f in enumerate(floors):
+        if f["name"] == target_floor:
+            return fi
+    floors.append({"name": target_floor, "grid": [EMPTY] * 25})
+    floors.sort(key=lambda f: _floor_sort_key(f["name"]))
+    return next(fi for fi, f in enumerate(floors) if f["name"] == target_floor)
+
+
 def draft_spec(rom_data: bytes, dungeon_id: str, inventory: dict, render_dir: Path | None = None,
                reach: dict[int, set[int]] | None = None) -> dict:
-    """Start from the current map, drop rooms outside the registry, then place
-    unmapped registry rooms next to a mapped room they share a door with."""
+    """Start from the current map, drop rooms outside the registry or on wrong floors,
+    place unmapped registry rooms via doors or topology, and repair low-accuracy shapes."""
     cur = MapRom(rom_data).dungeon(SLOTS[dungeon_id])
     rows = {int(r["room"], 16): r for r in inventory["rooms"] if r["dungeon"] == dungeon_id}
     if not rows:
         raise SystemExit(f"{dungeon_id}: no room inventory; provide a reviewed --spec instead of drafting an empty map")
+    exp_floors = expected_room_floors(dungeon_id)
+    plan_entry = _planning_entry(dungeon_id)
+    plan_coords = {
+        int(r["id"], 16): (r.get("grid_col"), r.get("grid_row"))
+        for r in (plan_entry or {}).get("rooms", [])
+        if int(r["id"], 16) <= 0xFF
+    }
     floors = [{"name": f["name"], "grid": [EMPTY] * 25} for f in cur["floors"]]
     shapes, notes = {}, []
     for fi, f in enumerate(cur["floors"]):
@@ -346,9 +555,28 @@ def draft_spec(rom_data: bytes, dungeon_id: str, inventory: dict, render_dir: Pa
                 notes.append(f"dropped {room:02X} from {f['name']}: not a {dungeon_id} room in the registry")
             elif room in shapes:
                 notes.append(f"dropped second copy of {room:02X} on {f['name']}")
+            elif exp_floors.get(room) and exp_floors[room] != f["name"]:
+                shapes[room] = t
+                notes.append(f"moved {room:02X} off {f['name']}: registry places it on {exp_floors[room]}")
             else:
                 floors[fi]["grid"][cell], shapes[room] = room, t
     placed = {room: (fi, cell) for fi, f in enumerate(floors) for cell, room in enumerate(f["grid"]) if room != EMPTY}
+
+    # For dungeons whose rooms link chiefly via stairs/warps rather than grid doors (e.g. SOC from vanilla),
+    # seed curated floor/cell positions when the current ROM has fewer than half of the registry placed.
+    curated = CURATED_GRID_LAYOUTS.get(dungeon_id)
+    if curated and len(placed) < len(rows):
+        target_names = sorted({fl for fl, _, _ in curated.values()}, key=_floor_sort_key)
+        floors = [{"name": name, "grid": [EMPTY] * 25} for name in target_names]
+        placed = {}
+        for room, (fl_name, col, row) in curated.items():
+            if room not in rows:
+                continue
+            fi = next(i for i, f in enumerate(floors) if f["name"] == fl_name)
+            floors[fi]["grid"][row * 5 + col] = room
+            placed[room] = (fi, row * 5 + col)
+            notes.append(f"placed {room:02X} on {fl_name} ({col},{row}) via curated {dungeon_id} layout")
+
     progress = True
     while progress:
         progress = False
@@ -360,6 +588,8 @@ def draft_spec(rom_data: bytes, dungeon_id: str, inventory: dict, render_dir: Pa
                 if d not in rows[room]["doors"] and OPPOSITE[d] not in rows[n]["doors"]:
                     continue
                 fi, cell = placed[n]
+                if exp_floors.get(room) and exp_floors[room] != floors[fi]["name"]:
+                    continue
                 col, row = cell % 5 - dx, cell // 5 - dy
                 if 0 <= col < 5 and 0 <= row < 5 and floors[fi]["grid"][row * 5 + col] == EMPTY:
                     floors[fi]["grid"][row * 5 + col] = room
@@ -367,13 +597,50 @@ def draft_spec(rom_data: bytes, dungeon_id: str, inventory: dict, render_dir: Pa
                     notes.append(f"placed {room:02X} on {floors[fi]['name']} beside {n:02X} (door {d})")
                     progress = True
                     break
+
+    # Place any remaining room whose authoritative floor is known (e.g., D6 0x69 moved from 1F to B1)
+    # by aligning its planning grid column/row against rooms already on that floor.
+    for room in sorted(set(rows) - set(placed)):
+        target_fl = exp_floors.get(room)
+        if not target_fl:
+            continue
+        fi = _ensure_floor_slot(floors, target_fl)
+        placed = {r: (idx, c) for idx, f in enumerate(floors) for c, r in enumerate(f["grid"]) if r != EMPTY}
+        gcol, grow = plan_coords.get(room, (None, None))
+        anchors = [
+            (r, c % 5, c // 5, plan_coords.get(r, (None, None)))
+            for r, (rfi, c) in placed.items()
+            if rfi == fi and plan_coords.get(r, (None, None))[0] is not None
+        ]
+        placed_cell = None
+        if gcol is not None and grow is not None and anchors:
+            ar, acol, arow, (agcol, agrow) = anchors[0]
+            col, row = acol + (gcol - agcol), arow + (grow - agrow)
+            if 0 <= col < 5 and 0 <= row < 5 and floors[fi]["grid"][row * 5 + col] == EMPTY:
+                placed_cell = row * 5 + col
+            else:
+                # Try clamping row above/below anchor while preserving column alignment.
+                for cand_row in (max(0, min(4, row)), 0, 1, 2, 3, 4):
+                    if 0 <= col < 5 and floors[fi]["grid"][cand_row * 5 + col] == EMPTY:
+                        placed_cell = cand_row * 5 + col
+                        break
+        if placed_cell is not None:
+            floors[fi]["grid"][placed_cell] = room
+            placed[room] = (fi, placed_cell)
+            notes.append(f"placed {room:02X} on {target_fl} ({placed_cell % 5},{placed_cell // 5}) from registry")
+
     for room in sorted(set(rows) - set(placed)):
         notes.append(f"unplaced {room:02X}: no door to a mapped room; add it to the spec by hand")
     sil = silhouettes(rom_data)
     mr = MapRom(rom_data)
     referenced = referenced_templates(mr)
-    free = [i for i, words in enumerate(mr.templates()) if not any(words) and i not in referenced]
-    new_templates = {}
+    raw_templates = mr.templates()
+    existing_by_words = {tuple(w): i for i, w in enumerate(raw_templates) if any(w)}
+    free = [i for i, words in enumerate(raw_templates) if not any(words) and i not in referenced]
+    new_templates: dict[str, list[str]] = {}
+    new_by_words: dict[tuple[int, ...], int] = {}
+    stair_quads = interfloor_stair_quadrants(dungeon_id, inventory)
+    chars = map_chars()
     for room in reach or {}:  # --reach applies exactly as asked, or the run stops
         png = render_dir / rows[room]["render"] if render_dir and room in rows else None
         why = ("not in this dungeon's inventory" if room not in rows else
@@ -384,50 +651,88 @@ def draft_spec(rom_data: bytes, dungeon_id: str, inventory: dict, render_dir: Pa
             raise SystemExit(f"--reach {room:02X}: {why}")
     for room in placed:
         fp = [[int(c) for c in line] for line in rows[room]["footprint"]]
-        best = int(rows[room]["best_template"], 16)
+        inv_best = int(rows[room]["best_template"], 16)
+        if any(raw_templates[inv_best]):
+            best, best_iou = inv_best, rows[room]["iou"]
+        else:
+            best_iou, best = max(
+                ((iou(fp, sil[i]), i) for i, w in enumerate(raw_templates) if any(w)),
+                default=(0.0, inv_best),
+            )
         png = render_dir / rows[room]["render"] if render_dir else None
+        sq = stair_quads.get(room, ())
         if reach and room in reach:
             # Sub-rooms the player can reach, from --reach: draw the render's floor in those quadrants only.
-            if not free:
-                raise SystemExit(f"--reach {room:02X}: no free shape slot left")
             fp = [[v if quadrant_of(x * 4, y * 4) in reach[room] else 0 for x, v in enumerate(row)]
                   for y, row in enumerate(occupancy(png))]
-            slot = free.pop(0)
-            new_templates[f"{slot:02X}"] = [f"{w:04X}" for w in compose_template(fp, rom_data)]
+            words = compose_template(fp, rom_data, stair_quadrants=sq)
+            slot = _allocate_or_reuse_template(words, mr, existing_by_words, new_by_words, free, new_templates)
+            if slot is None:
+                raise SystemExit(f"--reach {room:02X}: no free shape slot left")
             notes.append(f"reach {room:02X}: drew {'+'.join(QUADS[q] for q in sorted(reach[room]))} only, "
-                         f"{shapes.get(room, best):02X} -> new shape {slot:02X}")
+                         f"{shapes.get(room, best):02X} -> shape {slot:02X}")
             shapes[room] = slot
             continue
         if room not in shapes:
             shapes[room] = best
-            words = compose_template(fp, rom_data)
-            made = iou(fp, template_pixels(map_chars(), words))
-            if rows[room]["iou"] < MATCH and made > rows[room]["iou"] and free and mr.template_base() == TMPL_EXPANDED:
-                slot = free.pop(0)
-                new_templates[f"{slot:02X}"] = [f"{w:04X}" for w in words]
-                shapes[room] = slot
-                notes.append(f"new shape {slot:02X} for {room:02X} (overlap {rows[room]['iou']:.2f} -> {made:.2f})")
+            words = compose_template(fp, rom_data, stair_quadrants=sq)
+            made = iou(fp, template_pixels(chars, words))
+            if best_iou < MATCH and made > best_iou + 0.05:
+                slot = _allocate_or_reuse_template(words, mr, existing_by_words, new_by_words, free, new_templates)
+                if slot is not None:
+                    shapes[room] = slot
+                    notes.append(f"new shape {slot:02X} for {room:02X} (overlap {best_iou:.2f} -> {made:.2f})")
             continue
-        # Hand-drawn quadrants that mostly cover pit or backdrop get the best walkable char instead.
-        # Test against the whole render: the footprint drops quadrants it could not tie to content.
+        # Repair quadrants with missing floor (e.g. blank 0x0B00) or pit/backdrop overhang,
+        # and replace low-accuracy shapes (< CLOSE) with a high-IoU template or composed slot.
         floor = occupancy(png) if png and png.exists() else fp
-        words, chars = list(mr.templates()[shapes[room]]), map_chars()
-        made = compose_template(floor, rom_data)
+        cur_words = list(raw_templates[shapes[room]])
+        words = list(cur_words)
+        made_words = compose_template(floor, rom_data, stair_quadrants=sq)
         for q in range(4):
+            q_floor = sum(floor[(q >> 1) * 8 + y][(q & 1) * 8 + x] for y in range(8) for x in range(8))
             px = [(y, x) for y, row in enumerate(word_pixels(chars, words[q])) for x, v in enumerate(row) if v]
-            if px and sum(not floor[(q >> 1) * 8 + y][(q & 1) * 8 + x] for y, x in px) > PIT_SHARE * len(px):
-                words[q] = made[q]
-        if words != mr.templates()[shapes[room]] and free and mr.template_base() == TMPL_EXPANDED:
-            slot = free.pop(0)
-            new_templates[f"{slot:02X}"] = [f"{w:04X}" for w in words]
-            notes.append(f"trimmed pits from {room:02X}: {shapes[room]:02X} -> new shape {slot:02X} "
-                         f"(overlap {iou(fp, sil[shapes[room]]):.2f} -> {iou(fp, template_pixels(chars, words)):.2f})")
-            shapes[room] = slot
-        elif iou(fp, sil[shapes[room]]) < CLOSE and rows[room]["iou"] >= MATCH:
-            # Hand-drawn shapes keep inner walls, gaps and pits the render misses; flag, never replace.
-            notes.append(f"check {room:02X}: kept {shapes[room]:02X}, render suggests {best:02X} "
-                         f"(overlap {iou(fp, sil[shapes[room]]):.2f} vs {rows[room]['iou']:.2f})")
-    boss = cur["boss_room"] if cur["boss_room"] in placed else EMPTY
+            if not px and q_floor >= 12:
+                words[q] = made_words[q]
+            elif px and sum(not floor[(q >> 1) * 8 + y][(q & 1) * 8 + x] for y, x in px) > PIT_SHARE * len(px):
+                words[q] = made_words[q] if q_floor >= 4 else EMPTY_WORD
+        cur_iou = iou(fp, sil[shapes[room]])
+        words_iou = iou(fp, template_pixels(chars, words))
+        fp_words = compose_template(fp, rom_data, stair_quadrants=sq)
+        fp_iou = iou(fp, template_pixels(chars, fp_words))
+        if cur_iou < CLOSE and (best_iou >= MATCH or fp_iou >= max(words_iou, cur_iou + 0.05)):
+            if best_iou >= 0.80 and best_iou >= fp_iou - 0.10:
+                notes.append(f"upgraded {room:02X}: {shapes[room]:02X} -> {best:02X} "
+                             f"(overlap {cur_iou:.2f} -> {best_iou:.2f})")
+                shapes[room] = best
+            elif fp_iou > cur_iou + 0.05:
+                slot = _allocate_or_reuse_template(fp_words, mr, existing_by_words, new_by_words, free, new_templates)
+                if slot is not None:
+                    notes.append(f"upgraded {room:02X}: {shapes[room]:02X} -> shape {slot:02X} "
+                                 f"(overlap {cur_iou:.2f} -> {fp_iou:.2f})")
+                    shapes[room] = slot
+                elif best_iou > cur_iou + 0.05:
+                    notes.append(f"upgraded {room:02X}: {shapes[room]:02X} -> {best:02X} "
+                                 f"(overlap {cur_iou:.2f} -> {best_iou:.2f})")
+                    shapes[room] = best
+        elif words != cur_words and words_iou > cur_iou + 0.03:
+            if best_iou >= 0.80 and best_iou >= words_iou - 0.10:
+                notes.append(f"repaired {room:02X}: {shapes[room]:02X} -> {best:02X} "
+                             f"(overlap {cur_iou:.2f} -> {best_iou:.2f})")
+                shapes[room] = best
+            else:
+                slot = _allocate_or_reuse_template(words, mr, existing_by_words, new_by_words, free, new_templates)
+                if slot is not None:
+                    notes.append(f"repaired {room:02X}: {shapes[room]:02X} -> shape {slot:02X} "
+                                 f"(overlap {cur_iou:.2f} -> {words_iou:.2f})")
+                    shapes[room] = slot
+    loc_entry = location_registry_entry(dungeon_id)
+    if _has_boss(cur["boss_room"]) and cur["boss_room"] in placed:
+        boss = cur["boss_room"]
+    elif loc_entry and loc_entry.get("boss_room") in placed:
+        boss = loc_entry["boss_room"]
+    else:
+        boss = EMPTY
     return {"dungeon": dungeon_id, "slot": SLOTS[dungeon_id],
             "floors": [{"name": f["name"], "rows": [" ".join(f"{r:02X}" for r in f["grid"][y * 5:y * 5 + 5])
                                                     for y in range(5)]} for f in floors],
@@ -447,7 +752,7 @@ def spec_map(spec: dict) -> dict:
     if [f["name"] for f in floors] != [floor_name(i, basements) for i in range(len(floors))]:
         raise SystemExit(f"{spec['dungeon']}: floors must run lowest first with no gaps")
     boss = int(spec["boss"], 16)
-    where = [i for i, f in enumerate(floors) if boss != EMPTY and boss in f["grid"]]
+    where = [i for i, f in enumerate(floors) if _has_boss(boss) and boss in f["grid"]]
     return {"basements": basements, "floors": floors, "boss_room": boss,
             "boss_floor": where[0] - basements if where else -1}
 
@@ -500,8 +805,9 @@ def repack(rom_data: bytes, maps: list[dict], full: bool = False) -> bytearray:
         word(BOSS_ROOMS + slot * 2, m["boss_room"])
         # Floor and icon visibility are separate bytes (bank_0A EE0A).
         # The skull icon keys off the icon-flag high bit, not boss_room == EMPTY.
-        out[BOSS_FLOORS + slot * 2] = m["boss_floor"] & 0xFF if m["boss_room"] != EMPTY else 0xFF
-        if m["boss_room"] == EMPTY:
+        has_boss = _has_boss(m["boss_room"])
+        out[BOSS_FLOORS + slot * 2] = m["boss_floor"] & 0xFF if has_boss else 0xFF
+        if not has_boss:
             out[BOSS_FLOORS + slot * 2 + 1] |= 0x80
     return out
 
@@ -557,12 +863,98 @@ def render_maps(rom_data: bytes, slot: int, title: str):
                 for x in range(16):
                     if px[y][x]:
                         draw.rectangle([x0 + x * 3, y0 + y * 3, x0 + x * 3 + 2, y0 + y * 3 + 2], fill=pal[px[y][x] & 7])
-            boss = (d["boss_icon_flags"] & 0x80 == 0 and room == d["boss_room"]
-                    and fi == d["basements"] + d["boss_floor"])
+            boss = (_has_boss(d["boss_room"]) and d["boss_icon_flags"] & 0x80 == 0
+                    and room == d["boss_room"] and fi == d["basements"] + d["boss_floor"])
             draw.text((x0 + 2, y0 + 1), f"{room:02X}", fill=(255, 90, 90) if boss else (255, 255, 255))
             if boss:
                 draw.rectangle([x0, y0, x0 + cell - 1, y0 + cell - 1], outline=(255, 70, 70), width=2)
     return im
+
+
+def audit_dungeon_map(
+    rom_data: bytes,
+    dungeon_id: str,
+    inventory: dict | None = None,
+    location_path: Path = LOCATION_REGISTRY,
+    planning_path: Path = REGISTRY,
+    exempt_low_iou_rooms: set[int] | None = None,
+) -> dict:
+    """Audit one pause-map slot against Data/location_registry.json, planning docs, and shapes."""
+    slot = SLOTS[dungeon_id]
+    mr = MapRom(rom_data)
+    d = mr.dungeon(slot)
+    loc = location_registry_entry(dungeon_id, location_path)
+    exp_floors = expected_room_floors(dungeon_id, location_path, planning_path)
+    reg_rooms = set(loc["rooms"]) if loc else set()
+    rom_rooms: dict[int, tuple[str, int, int]] = {}
+    for f in d["floors"]:
+        ti = iter(f["templates"])
+        for cell, room in enumerate(f["grid"]):
+            if room != EMPTY:
+                rom_rooms[room] = (f["name"], cell, next(ti))
+
+    missing_rooms = sorted(r for r in reg_rooms if r <= 0xFF and r not in rom_rooms)
+    extra_rooms = sorted(r for r in rom_rooms if reg_rooms and r not in reg_rooms)
+    floor_mismatches = [
+        {"room": f"0x{r:02X}", "rom_floor": info[0], "registry_floor": exp_floors[r]}
+        for r, info in sorted(rom_rooms.items())
+        if r in exp_floors and exp_floors[r] != info[0]
+    ]
+
+    boss_issues: list[str] = []
+    reg_boss = loc.get("boss_room") if loc else None
+    has_boss = _has_boss(d["boss_room"])
+    icon_hidden = bool(d["boss_icon_flags"] & 0x80)
+    if reg_boss is None:
+        if has_boss:
+            boss_issues.append(f"expected no boss room, ROM has 0x{d['boss_room']:04X}")
+        if not icon_hidden:
+            boss_issues.append("expected boss icon hidden (bit 7 set) for bossless shrine/dungeon")
+    else:
+        if d["boss_room"] != reg_boss:
+            boss_issues.append(f"expected boss_room 0x{reg_boss:04X}, ROM has 0x{d['boss_room']:04X}")
+        if icon_hidden:
+            boss_issues.append("boss icon hidden despite registry boss room")
+        if d["boss_room"] in rom_rooms:
+            expected_fi = next(
+                (i - d["basements"] for i, fl in enumerate(d["floors"]) if d["boss_room"] in fl["grid"]),
+                None,
+            )
+            if expected_fi is not None and d["boss_floor"] != expected_fi:
+                boss_issues.append(f"boss_floor={d['boss_floor']} mismatches grid floor {expected_fi}")
+
+    shape_mismatches: list[dict] = []
+    if inventory is not None:
+        sil = silhouettes(rom_data)
+        inv_rows = {int(r["room"], 16): r for r in inventory.get("rooms", []) if r.get("dungeon") == dungeon_id}
+        exempt = exempt_low_iou_rooms or set()
+        for r, (fl_name, _cell, tmpl) in sorted(rom_rooms.items()):
+            row = inv_rows.get(r)
+            if not row or r in exempt:
+                continue
+            fp = [[int(c) for c in line] for line in row["footprint"]]
+            cur_iou = iou(fp, sil[tmpl])
+            if cur_iou < CLOSE:
+                shape_mismatches.append({
+                    "room": f"0x{r:02X}",
+                    "floor": fl_name,
+                    "template": f"0x{tmpl:02X}",
+                    "iou": round(cur_iou, 3),
+                    "best_template": row.get("best_template"),
+                    "best_iou": row.get("iou"),
+                })
+
+    ok = not (missing_rooms or extra_rooms or floor_mismatches or boss_issues or shape_mismatches)
+    return {
+        "dungeon": dungeon_id,
+        "slot": slot,
+        "ok": ok,
+        "missing_rooms": [f"0x{r:02X}" for r in missing_rooms],
+        "extra_rooms": [f"0x{r:02X}" for r in extra_rooms],
+        "floor_mismatches": floor_mismatches,
+        "boss_issues": boss_issues,
+        "shape_mismatches": shape_mismatches,
+    }
 
 
 def cmd_generate(args) -> int:
@@ -584,7 +976,7 @@ def cmd_generate(args) -> int:
     maps[spec["slot"]] = spec_map(spec)
     if args.fix_boss_floors:  # yaze stored floor indexes; vanilla expects floors from 1F
         for m in maps:
-            where = [i for i, f in enumerate(m["floors"]) if m["boss_room"] != EMPTY and m["boss_room"] in f["grid"]]
+            where = [i for i, f in enumerate(m["floors"]) if _has_boss(m["boss_room"]) and m["boss_room"] in f["grid"]]
             m["boss_floor"] = where[0] - m["basements"] if where else -1
     after = repack(rom_data, maps, full=args.full_repack)
     mr = MapRom(rom_data)
@@ -627,6 +1019,23 @@ def cmd_preview(args) -> int:
     return 0
 
 
+def cmd_audit(args) -> int:
+    rom_data = args.rom.read_bytes()
+    inv = json.loads(Path(args.inventory).read_text()) if args.inventory else None
+    targets = [args.dungeon] if args.dungeon else sorted(SLOTS)
+    results = [audit_dungeon_map(rom_data, d, inventory=inv) for d in targets]
+    if args.json:
+        print(json.dumps(results if len(results) > 1 else results[0], indent=2))
+    else:
+        for res in results:
+            status = "OK" if res["ok"] else "MISMATCH"
+            print(f"{res['dungeon']:4s} (slot {res['slot']:2d}): {status} "
+                  f"missing={res['missing_rooms']} extra={res['extra_rooms']} "
+                  f"floors={res['floor_mismatches']} boss={res['boss_issues']} "
+                  f"shapes={len(res['shape_mismatches'])}")
+    return 0 if all(r["ok"] for r in results) else 1
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -654,6 +1063,12 @@ def main() -> int:
     pre.add_argument("--dungeon", required=True, help="registry id (D1, SOW) or slot number")
     pre.add_argument("--out", required=True)
     pre.set_defaults(func=cmd_preview)
+    aud = sub.add_parser("audit", help="audit pause maps against Data/location_registry.json")
+    aud.add_argument("--rom", type=Path, required=True)
+    aud.add_argument("--dungeon", choices=sorted(SLOTS))
+    aud.add_argument("--inventory", help="optional inventory.json to check shape IoUs")
+    aud.add_argument("--json", action="store_true")
+    aud.set_defaults(func=cmd_audit)
     args = ap.parse_args()
     return args.func(args)
 

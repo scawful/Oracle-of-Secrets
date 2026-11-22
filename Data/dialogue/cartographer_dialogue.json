@@ -9,7 +9,7 @@
     {
       "id": 94,
       "bank": "expanded",
-      "raw": "[W:02][S:03]Ahoy there, young adventurer![V]Don't mind me, just mapping[V]this mysterious island.[K][2]The sea remembers what the land[V]forgets, you see! Kalyxo is[V]full of secrets lost to time.[K][3]Bring me Secret Shells, and I[V]will mark your map with the[V]forgotten paths I uncover![K]"
+      "raw": "[W:02][S:03]Ahoy there, young adventurer![V]Don't mind me, just mapping[V]this mysterious island.[K][2]The sea remembers what the[V]land forgets, you see! Kalyxo[V]is full of secrets lost[K][V]to time.[K][3]Bring me Secret Shells, and I[V]will mark your map with the[V]forgotten paths I uncover![K]"
     },
     {
       "id": 95,
@@ -24,7 +24,7 @@
     {
       "id": 97,
       "bank": "expanded",
-      "raw": "[W:02][S:03]Twenty! By the stars, you're[V]a natural explorer! I feel a[V]kindred spirit in you![K][2]This is more than a hobby for[V]me. It is a promise I made...[V]Here, take this. For your heart.[K]"
+      "raw": "[W:02][S:03]Twenty! By the stars, you're[V]a natural explorer! I feel a[V]kindred spirit in you![K][2]This is more than a hobby for[V]me. It is a promise I made...[V]Here, take this.[K][V]For your heart.[K]"
     },
     {
       "id": 98,
