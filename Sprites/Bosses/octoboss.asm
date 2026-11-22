@@ -19,7 +19,7 @@ Sprite_Octoboss_Long:
   PHB : PHK : PLB
 
   LDA.w SprMiscD, X : BNE + ; is the sprite already init
-    LDA #$04 : STA.w SprNbrOAM, X
+    LDA #$05 : STA.w SprNbrOAM, X ; max 6 OAM tiles (frames 1..4) in Sprite_Octoboss_Draw/Draw2
     ;LDA.w SprHitbox, X : AND.b #$E0 : ORA.b #$23 : STA.w SprHitbox, X
     ;LDA.w SprDefl, X : AND #$7F : ORA.b #$81 : STA.w SprDefl, X
     ;LDA.b #$20 : STA.w SprHealth, X

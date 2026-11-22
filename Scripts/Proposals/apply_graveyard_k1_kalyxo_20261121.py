@@ -384,9 +384,10 @@ def _apply_bundle_a_graveyard_and_church(
 
     if any(b != 0 for b in rom[BANK63_PC_START:BANK63_PC_END]):
         raise RuntimeError("Bank $63 (PC 0x318000..0x31FFFF) is not empty!")
-    if _read_u16(rom, EXIT77_PLAYERY_PC) != 0x03D8:
+    exit77_py = _read_u16(rom, EXIT77_PLAYERY_PC)
+    if exit77_py not in (0x03D8, 0x03E8):
         raise RuntimeError(
-            f"Exit #77 PlayerY preimage mismatch: got 0x{_read_u16(rom, EXIT77_PLAYERY_PC):04X}"
+            f"Exit #77 PlayerY preimage mismatch: got 0x{exit77_py:04X}"
         )
 
     tile16 = sic.decode_tile16_table(rom)

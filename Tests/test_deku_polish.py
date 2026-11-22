@@ -997,6 +997,9 @@ class DekuPolishTests(unittest.TestCase):
         slot0, slot1 = 0, 1
         # Place Flower 0 at (160, 160) and Flower 1 at (240, 160)
         fx.ram[0x8A] = 0x2D  # Tail Pond (not $3D whirlpool)
+        fx.ram[0x7F57F5 - 0x7E0000] = 0x01  # DekuLeaf_VramState resident for burrow/launch draw tests
+        fx.ram[0x7F57F6 - 0x7E0000] = 0x2D
+        fx.ram[0x7F57F7 - 0x7E0000] = 0x00
         fx.ram[0x02B2] = 0x01  # Deku Link
         fx.ram[0x22] = 160; fx.ram[0x23] = 0
         fx.ram[0x20] = 160; fx.ram[0x21] = 0
@@ -1089,6 +1092,9 @@ class DekuPolishTests(unittest.TestCase):
             fx = self.make_fx()
             fx.ram[0x10] = 0x09
             fx.ram[0x8A] = 0x2D
+            fx.ram[0x7F57F5 - 0x7E0000] = 0x01  # DekuLeaf_VramState resident
+            fx.ram[0x7F57F6 - 0x7E0000] = 0x2D
+            fx.ram[0x7F57F7 - 0x7E0000] = 0x00
             fx.ram[0x02B2] = 0x01
             fx.ram[0x22] = 160; fx.ram[0x20] = 160
             fx.ram[0x24] = 0xFF; fx.ram[0x25] = 0xFF  # real SNES grounded sentinel
@@ -1302,15 +1308,12 @@ class DekuPolishTests(unittest.TestCase):
         fx.ram[0x22] = 240; fx.ram[0x20] = 160  # Far from flower
         fx.ram[0x02B2] = 0x01  # Deku Link
 
-        # Frame 1 (far, idle): Open Pad uses CHR $80/$82 H-flipped ($23/$63) and arms VRAM stage $80
+        # Frame 1 (far, idle): arms VRAM stage $80 and skips OAM while pending (P1-6 ready-gate)
         fx.run_jsl("Sprite_DekuLeaf_Long", x=slot, db=0x31)
         self.assertEqual(fx.get(0x7F57F5), 0x80)
         self.assertEqual(fx.get(0x7F57F6), 0x2D)
         self.assertEqual(fx.get(0x7F57F7), 0x00)
-        _, _, b_low, b_hi = fx.oam_allocs[0]
-        open_slots = fx.read_oam_slots(b_low, b_hi, 4)
-        self.assertEqual([s[2] for s in open_slots], [0x80, 0x80, 0x82, 0x82])
-        self.assertEqual([s[3] for s in open_slots], [0x23, 0x63, 0x63, 0x23])
+        self.assertEqual(fx.oam_allocs, [], "Must not flash uninitialized Slot-2 tiles before DekuLeaf_VramState == 1")
 
         # Stage 1 NMI DMA ($80 -> $81): streams Open Pad 256B -> $5800/$5900/$5820/$5920
         fx.dma_transfers.clear()
@@ -1319,6 +1322,11 @@ class DekuPolishTests(unittest.TestCase):
         self.assertEqual([(v, n) for v, _, n, _ in fx.dma_transfers], [(0x5800, 64), (0x5900, 64), (0x5820, 64), (0x5920, 64)])
         self.assertEqual(b"".join(b for _, _, _, b in fx.dma_transfers), expected_bin[0:256])
 
+        # Stage $81 still mid-stream: Draw continues to gate OAM until $01
+        fx.oam_allocs.clear()
+        fx.run_jsl("Sprite_DekuLeaf_Long", x=slot, db=0x31)
+        self.assertEqual(fx.oam_allocs, [], "Must wait for Stage 2 before drawing")
+
         # Stage 2 NMI DMA ($81 -> $01): streams Coiled Bud 256B -> $5A00/$5B00/$5A20/$5B20
         fx.dma_transfers.clear()
         fx.run_jsl("DekuLeaf_NmiUpload", db=0x00, xf=False)
@@ -1326,10 +1334,16 @@ class DekuPolishTests(unittest.TestCase):
         self.assertEqual([(v, n) for v, _, n, _ in fx.dma_transfers], [(0x5A00, 64), (0x5B00, 64), (0x5A20, 64), (0x5B20, 64)])
         self.assertEqual(b"".join(b for _, _, _, b in fx.dma_transfers), expected_bin[256:512])
 
-        # Stage 3 NMI (already resident $01): 0 DMA!
+        # Stage 3 NMI (already resident $01): 0 DMA, and Draw now renders Open Pad ($80/$82)!
         fx.dma_transfers.clear()
         fx.run_jsl("DekuLeaf_NmiUpload", db=0x00, xf=False)
         self.assertEqual(fx.dma_transfers, [])
+        fx.oam_allocs.clear()
+        fx.run_jsl("Sprite_DekuLeaf_Long", x=slot, db=0x31)
+        _, _, b_low, b_hi = fx.oam_allocs[0]
+        open_slots = fx.read_oam_slots(b_low, b_hi, 4)
+        self.assertEqual([s[2] for s in open_slots], [0x80, 0x80, 0x82, 0x82])
+        self.assertEqual([s[3] for s in open_slots], [0x23, 0x63, 0x63, 0x23])
 
         # Deku Link presses A -> sets SprMiscE=1, then next frame draws Coiled Bud ($A0/$A2, $23/$63)
         fx.ram[0x22] = 160; fx.ram[0x20] = 160

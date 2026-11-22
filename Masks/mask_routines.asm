@@ -134,6 +134,14 @@ ForceResetMask_GameOver:
 {
   JSL DekuStick_Drop
   JSL LinkGraphics_ApplyD8Base
+if defined("KORL_MOUNT_DEFINED")
+  JSL KORL_ClearState
+endif
+if defined("POST_B1_WRAM_DEFINED")
+  LDA.b #$00
+  STA.l FaroreSwap_Active
+  STA.l FaroreSwap_PartnerReady
+endif
   STZ.w !ZoraDiving
   LDA $02B2 : BEQ .still_link
     CMP.b #$06 : BEQ .gbc_link

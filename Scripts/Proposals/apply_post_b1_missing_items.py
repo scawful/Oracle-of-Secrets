@@ -31,8 +31,9 @@ LIVE_YAZE_DIR = Path("/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-
 LIVE_ROMS_DIR = Path("/Users/scawful/src/hobby/oracle-of-secrets/Roms")
 REPO_ROMS_DIR = Path(__file__).resolve().parents[2] / "Roms"
 
-CHEST_TABLE_PC = 0x00E96E          # $01:E96E (168 * 3-byte records)
+CHEST_TABLE_PC = 0x00E96E          # $01:E96E (up to 168 * 3-byte records)
 CHEST_RECORD_COUNT = 168
+CHEST_SIZE_OPERAND_PC = 0x00EBF6   # $01:EBF6 (`CPX.w #$01F8` / `$01F5` or `JML` at $01:EBF5)
 ROOM_HDR_PTR_OPERAND_BANK_PC = 0x0B5E7  # $01:B5E7 -> Bank $22
 ROOM_HDR_PTR_TABLE_PC = 0x110000        # $22:8000 (2 bytes/room -> bank offset)
 
@@ -46,14 +47,44 @@ class ChestPatch:
     expected_before: int
     new_item: int
     rationale: str
-
-    @property
-    def pc_offset(self) -> int:
-        return CHEST_TABLE_PC + self.slot_index * 3 + 2
+    occurrence: int = 0
 
     @property
     def room_word(self) -> int:
         return (self.room_id & 0x7FFF) | ((self.big_chest & 1) << 15)
+
+
+def resolve_chest_record_count(rom_data: bytearray | bytes) -> int:
+    """Resolve live chest table record count (handles compacted tables via $01:EBF5/$01:EBF6)."""
+    hook_pc = CHEST_SIZE_OPERAND_PC - 1
+    op = rom_data[hook_pc]
+    byte_count = 0
+    if op == 0xE0:
+        byte_count = rom_data[CHEST_SIZE_OPERAND_PC] | (rom_data[CHEST_SIZE_OPERAND_PC + 1] << 8)
+    elif op == 0x5C:
+        target_snes = rom_data[hook_pc + 1] | (rom_data[hook_pc + 2] << 8) | (rom_data[hook_pc + 3] << 16)
+        target_pc = ((target_snes >> 16) & 0x7F) * 0x8000 + ((target_snes & 0xFFFF) - 0x8000)
+        if 0 <= target_pc + 2 < len(rom_data) and rom_data[target_pc] == 0xE0:
+            byte_count = rom_data[target_pc + 1] | (rom_data[target_pc + 2] << 8)
+    if byte_count > 0 and byte_count % 3 == 0 and byte_count <= CHEST_RECORD_COUNT * 3:
+        return byte_count // 3
+    return CHEST_RECORD_COUNT
+
+
+def resolve_chest_slot_index(rom_data: bytearray | bytes, patch: ChestPatch, record_count: int) -> int:
+    """Find the target chest index by `(room_word, occurrence)` across uncompacted or compacted tables."""
+    matches: list[int] = []
+    for idx in range(record_count):
+        rec_pc = CHEST_TABLE_PC + idx * 3
+        actual_word = rom_data[rec_pc] | (rom_data[rec_pc + 1] << 8)
+        if actual_word == patch.room_word:
+            matches.append(idx)
+    if patch.occurrence < len(matches):
+        return matches[patch.occurrence]
+    raise ValueError(
+        f"{patch.name}: could not locate occurrence #{patch.occurrence} of room_word "
+        f"0x{patch.room_word:04X} across {record_count} chest records (found={matches})"
+    )
 
 
 @dataclass(frozen=True)
@@ -188,32 +219,30 @@ def plan_and_apply(rom_data: bytearray) -> list[dict[str, object]]:
     )
     if len(rom_data) < min_len:
         raise ValueError(f"ROM size 0x{len(rom_data):X} smaller than required 0x{min_len:X}")
+    record_count = resolve_chest_record_count(rom_data)
     byte_patches = build_byte_patches(rom_data)
 
     for patch in CHEST_PATCHES:
-        rec_pc = CHEST_TABLE_PC + patch.slot_index * 3
-        actual_word = rom_data[rec_pc] | (rom_data[rec_pc + 1] << 8)
-        if actual_word != patch.room_word:
-            raise ValueError(
-                f"{patch.name}: chest[{patch.slot_index}] room word mismatch: "
-                f"expected 0x{patch.room_word:04X}, got 0x{actual_word:04X}"
-            )
-        cur_item = rom_data[patch.pc_offset]
+        slot_index = resolve_chest_slot_index(rom_data, patch, record_count)
+        rec_pc = CHEST_TABLE_PC + slot_index * 3
+        item_pc = rec_pc + 2
+        cur_item = rom_data[item_pc]
         if cur_item == patch.expected_before:
             status = "pending_apply"
-            rom_data[patch.pc_offset] = patch.new_item
+            rom_data[item_pc] = patch.new_item
         elif cur_item == patch.new_item:
             status = "already_applied"
         else:
             raise ValueError(
-                f"{patch.name}: unexpected item 0x{cur_item:02X} at PC 0x{patch.pc_offset:06X} "
+                f"{patch.name}: unexpected item 0x{cur_item:02X} at chest[{slot_index}] PC 0x{item_pc:06X} "
                 f"(expected 0x{patch.expected_before:02X} or 0x{patch.new_item:02X})"
             )
         results.append(
             {
                 "name": patch.name,
                 "kind": "chest",
-                "pc_offset": f"0x{patch.pc_offset:06X}",
+                "slot_index": slot_index,
+                "pc_offset": f"0x{item_pc:06X}",
                 "before": f"0x{cur_item:02X}",
                 "after": f"0x{patch.new_item:02X}",
                 "status": status,

@@ -138,7 +138,7 @@ CrescentThieves_ReconcileSaveState:
     STA.l !Crescent_SramSword
     STA.l !Crescent_SramStoryBlade
     LDA.l !Crescent_SramSwordFlags
-    AND.b #!SwordSlot_Initialized
+    AND.b #(!SwordSlot_Initialized|!SwordSlot_TunicMask)
     STA.l !Crescent_SramSwordFlags
 .sword_ok
 
@@ -170,7 +170,10 @@ CrescentThieves_RefreshVisuals:
   JSL $00D2C8                            ; DecompressSwordGraphics_Long (requires M=8, X=8)
   JSL $00D308                            ; DecompressShieldGraphics_Long (requires M=8, X=8)
   JSL $1BED03                            ; Palettes_Load_Sword_Long
-  LDA.b #$01 : STA.w $020B               ; Trigger HUD refresh safely if needed
+  if defined("HudBufferDirty")
+    LDA.b #$01 : STA.l HudBufferDirty
+  endif
+  INC.b $16                              ; Trigger HUD refresh without touching $020B
   PLB : PLY : PLX : PLP
   RTS
 }
@@ -209,14 +212,14 @@ CrescentThieves_CaptureAndStrip:
   LDA.l !Crescent_SramShield     : STA.l CrescentStashedShield
   LDA.l !Crescent_SramFeather    : STA.l CrescentStashedFeather
 
-  ; Strip live inventory cleanly (preserve !SwordSlot_Initialized so Sync never guesses old)
+  ; Strip live inventory cleanly (preserve !SwordSlot_Initialized + tunic bits)
   LDA.b #$00
   STA.l !Crescent_SramSword
   STA.l !Crescent_SramStoryBlade
   STA.l !Crescent_SramShield
   STA.l !Crescent_SramFeather
   LDA.l !Crescent_SramSwordFlags
-  AND.b #!SwordSlot_Initialized
+  AND.b #(!SwordSlot_Initialized|!SwordSlot_TunicMask)
   STA.l !Crescent_SramSwordFlags
 
   ; Latch custody guard & active flag

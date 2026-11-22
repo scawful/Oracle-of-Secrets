@@ -145,19 +145,17 @@ FaroreSwap_FindPartnerSlot:
   RTS
 }
 
-; Checks whether L-swap is currently permitted in this scene/state.
-; Requires DBR=$00, M/X=8. Out: C=1 eligible, C=0 blocked.
-FaroreSwap_IsEligible:
+; Checks whether the current scene/form permits L-swap residency.
+; Does NOT depend on transient action/carry flags ($5D/$0308/$0FC1/$02E4)
+; so taking damage or lifting a pot will not detransform/teleport swapped Farore.
+; Requires DBR=$00, M/X=8. Out: C=1 scene eligible, C=0 exited partner scene.
+FaroreSwap_IsSceneEligible:
 {
   ; Only ordinary Indoors ($07) or Overworld ($09) gameplay (never Pause $0E)
   LDA.b $10
   CMP.b #$07 : BEQ .mod_ok
   CMP.b #$09 : BNE .no
 .mod_ok
-  ; Disallow during transitions, locks, cutscenes, or carrying/special actions
-  LDA.b $11 : ORA.w $0FC1 : ORA.w $02E4 : ORA.l InCutScene : BNE .no
-  LDA.b $5D : ORA.w $0308 : BNE .no
-
   ; Preserve all other masks (Deku/Zora/Wolf/Bunny/Minish/Moosh/Garo/Horse)
   LDA.w !CurrentMask
   BEQ .mask_ok                           ; Human Link ($00)
@@ -165,14 +163,41 @@ FaroreSwap_IsEligible:
   CMP.b #!FaroreSwap_MaskId : BNE .no    ; Playable Farore ($0A)
 .mask_ok
 
-  ; Require partner-active scene: explicit override, live Farore NPC, or D8 pre-crystal
+  ; Require partner-active scene: explicit override, live Farore NPC, or D8 pre-crystal.
+  ; FaroreSwap_PartnerReady is valid ONLY inside D8 so it can never leak elsewhere.
   LDA.l FaroreSwap_AllowOverride : BNE .yes
-  LDA.l FaroreSwap_PartnerReady  : BNE .yes
   JSR FaroreSwap_FindPartnerSlot : BCS .yes
   JSL LinkGraphics_IsD8 : BCC .no
+  LDA.l FaroreSwap_PartnerReady  : BNE .yes
   LDA.l Crystals : AND.b #$80 : BNE .no  ; D8 Sky crystal already cleared -> solo
 
 .yes
+  SEC
+  RTS
+.no
+  CLC
+  RTS
+}
+
+; Checks whether transient player/input state allows toggling on rising-edge L.
+; Requires DBR=$00, M/X=8. Out: C=1 ready to toggle, C=0 locked/busy.
+FaroreSwap_CanToggleNow:
+{
+  LDA.b $11 : ORA.w $0FC1 : ORA.w $02E4 : ORA.l InCutScene : BNE .locked
+  LDA.b $5D : ORA.w $0308 : BNE .locked
+  SEC
+  RTS
+.locked
+  CLC
+  RTS
+}
+
+; Combined check kept for callers expecting full L-swap eligibility.
+; Requires DBR=$00, M/X=8. Out: C=1 eligible, C=0 blocked.
+FaroreSwap_IsEligible:
+{
+  JSR FaroreSwap_IsSceneEligible : BCC .no
+  JSR FaroreSwap_CanToggleNow : BCC .no
   SEC
   RTS
 .no
@@ -271,11 +296,16 @@ FaroreSwap_FrameTick:
     LDA.b #$00 : STA.l FaroreSwap_Active
 
 .check_cooldown
-  LDA.l FaroreSwap_Cooldown : BEQ .check_scene
+  LDA.l FaroreSwap_Cooldown : BEQ .check_d8_latch
     DEC : STA.l FaroreSwap_Cooldown
 
+.check_d8_latch
+  ; Never allow FaroreSwap_PartnerReady ($7F5F70) to outlive D8 across exits/warps.
+  JSL LinkGraphics_IsD8 : BCS .check_scene
+    LDA.b #$00 : STA.l FaroreSwap_PartnerReady
+
 .check_scene
-  JSR FaroreSwap_IsEligible : BCS .eligible
+  JSR FaroreSwap_IsSceneEligible : BCS .scene_ok
     ; Left partner scene cleanly while swapped -> return player to Link form
     LDA.l FaroreSwap_Active : BEQ .clear_input
       LDA.b $10 : CMP.b #$07 : BEQ .exit_scene
@@ -286,6 +316,9 @@ FaroreSwap_FrameTick:
 .clear_input
     LDA.b $F6 : AND.b #$20 : STA.l FaroreSwap_InputPrev
     BRA .done
+
+.scene_ok
+  JSR FaroreSwap_CanToggleNow : BCC .clear_input
 
 .eligible
   ; Rising-edge L button check ($F6 bit 5 = $20) with cooldown gate

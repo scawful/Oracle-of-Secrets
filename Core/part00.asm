@@ -231,8 +231,24 @@ HouseVillager_LoadSheet:
     ; Both InitializeTilesets ($00E1CF) and LoadNewSpriteGFXSet ($00D739)
     ; reload VRAM $5000 over Korok sheets; clear $0AA5 so Koroks re-DMA
     ; when returning from Garrison ($25) to Korok Cove ($0E).
-    PHP : PHA
+    PHP : SEP #$30 : PHA
     LDA.b #$00 : STA.l $7E0AA5
+    if defined("NMI_CUSTOM_DMA_WRAM_DEFINED")
+      STA.l Korok_VramState
+    endif
+    if defined("DYNAMIC_VRAM_WRAM_DEFINED")
+      STA.l NightPoe_VramState
+      STA.l LyraSea_VramState
+      STA.l DekuBaba_VramState
+      STA.l DekuLeaf_VramState
+      STA.l PigMoblin_VramState
+    endif
+    if defined("MIDFRAME_NMI_WRAM_DEFINED")
+      STA.l Wolfos_VramState
+    endif
+    if defined("NMI_ARBITER_DEFINED")
+      JSL Slot1_InvalidateAll|$800000
+    endif
     if defined("MAGIC_BEAN_OAM_HOOKS")
       if !DISABLE_SPRITES == 0
         JSL MagicBean_OnSheetReload_Long

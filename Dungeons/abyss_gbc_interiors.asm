@@ -225,7 +225,7 @@ AbyssGbc_GetStyle:
 {
   LDA.l $7E001B : BEQ .none
   LDA.l $7EF3CA : CMP.b #$40 : BEQ .abyss
-  LDA.l $7E00A1 : BNE .none
+  LDA.l $7E00A1 : BNE .wallsel_sync
   LDA.l $7E00A0 : SEC : SBC.b #$9E : CMP.b #$40 : BCS .wallsel_sync
   TAX
   LDA.l GlaciaCave_RoomStyle,X : BNE .glacia_hit

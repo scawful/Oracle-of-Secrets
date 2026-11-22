@@ -3,7 +3,7 @@
 ; =========================================================
 
 !SPRID              = Sprite_BeanVendor
-!NbrTiles           = 05  ; Number of tiles used in a frame
+!NbrTiles           = 06  ; Max 6 body tiles (0..5) + shadow at slot 6 (7 slots)
 !Harmless           = 01  ; 00 = Sprite is Harmful,  01 = Sprite is Harmless
 !HVelocity          = 00  ; Is your sprite going super fast? put 01 if it is
 !Health             = 00  ; Number of Health the sprite have
@@ -99,7 +99,7 @@ Sprite_BeanVendor_Long:
     +
   LDA.w SprMiscD, X : BNE +
 if defined("WAYWARD_NPC_DRAW_ELDER")
-    LDA.w SprSubtype, X : CMP.b #$01 : BNE .draw_bean_std
+    LDA.w SprSubtype, X : BEQ .draw_bean_std
       JSL WaywardNpc_EnsureAndDrawElder
       BRA +
 .draw_bean_std
@@ -1129,6 +1129,12 @@ MagicBean_FrameEndScan_Long:
     LDA.l MagicBean_KorlDockState : BEQ +
       LDA.b #$FF : STA.w !MB_Occ+6
   +
+  ; Protect Sheet 1 rows 2 & 3 ($5400-$57FF) whenever Slot1_ActiveOwner ($7E022C) != 0
+  LDA.l $7E022C : BEQ +
+    LDA.b #$FF
+    STA.w !MB_Occ+2
+    STA.w !MB_Occ+3
+  +
 
   STZ.w !MB_Scratch2                  ; keep high byte $00 for 16-bit table/row X loads
   REP #$10                            ; M=8, X=16 for $0000..$01FC OAM buffer scan
@@ -1393,7 +1399,10 @@ MagicBean_NmiUpload_Long:
     LDA.l MagicBean_PendingRestore : AND.l MagicBean_BitMask, X : BEQ .restore_next
     JSR MagicBean_ReadSlotSheet_Near
     CMP.l MagicBean_BackupSheet, X : BNE .restore_clear
-
+    ; Never clobber Slot-1 VRAM ($5400-$57FF, rows 2..3) if a Slot-1 owner took residency
+    LDA.l MagicBean_BlockSlot, X : AND.b #$FE : CMP.b #$02 : BNE ++
+      LDA.l $7E022C : BNE .restore_clear
+    ++
     JSR MagicBean_PrepBlockAddr_Near
     LDA.b #$01 : STA.w $4300
     LDA.b #$18 : STA.w $4301

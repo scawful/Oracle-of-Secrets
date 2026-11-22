@@ -1277,12 +1277,18 @@ FixShockPalette:
   RTL
 }
 
+if not(defined("TIMESTATE_MAP_SAVED_WRAM"))
+  !TIMESTATE_MAP_SAVED_WRAM = 1
+  TimeState_MapSavedHours   = $7EC9DB
+  TimeState_MapSavedMinutes = $7EC9DC
+endif
+
 FixDungeonMapColors:
 {
   PHA
-  ; Cache the current time
-  LDA TimeState.Hours : STA $7EF900
-  LDA TimeState.Minutes : STA $7EF901
+  ; Cache the current time without aliasing M16CHTMAPX+$100 / MovieEffect ($7EF900)
+  LDA TimeState.Hours : STA.l TimeState_MapSavedHours
+  LDA TimeState.Minutes : STA.l TimeState_MapSavedMinutes
   ; Set the time to 8:00am while map is open
   LDA.b #$08 : STA TimeState.Hours
   LDA.b #$00 : STA TimeState.Minutes
@@ -1293,8 +1299,8 @@ FixDungeonMapColors:
 
 RestoreTimeForDungeonMap:
 {
-  LDA $7EF900 : STA TimeState.Hours
-  LDA $7EF901 : STA TimeState.Minutes
+  LDA.l TimeState_MapSavedHours : STA TimeState.Hours
+  LDA.l TimeState_MapSavedMinutes : STA TimeState.Minutes
   LDA.b #$01 : STA.l TimeState.GfxDirty
   LDA.l $7EC017
   RTL

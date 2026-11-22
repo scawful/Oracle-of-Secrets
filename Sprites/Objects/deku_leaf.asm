@@ -286,6 +286,7 @@ DekuLeaf_ClearBurrowHide:
 Sprite_DekuLeaf_Draw:
 {
   JSL DekuLeaf_EnsureVramLoaded
+  LDA.l DekuLeaf_VramState : CMP.b #$01 : BEQ + : RTS : +
 
   ; Compute subtle breathing/bobbing/recoil offset ($08/$09) and frame (0=open pad, 4=coiled bud).
   STZ.b $08 : STZ.b $09

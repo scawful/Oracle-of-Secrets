@@ -188,7 +188,10 @@ HudBufferDirty      = $7EC9D7                ; non-zero when tilemap buffer $7EC
 HudNmiLastMode      = $7EC9D8                ; cached $10 for HUD_NMIUpload CHR/status transitions
 HudNmiLastSub       = $7EC9D9                ; cached $11 for HUD_NMIUpload mode transitions
 HudNmiLastHide      = $7EC9DA                ; cached $7EC73A hide-HUD flag
-assert HudNmiLastHide+1 <= $7EC9E0           ; must stay strictly below BombchuPackPending ($7EC9E0)
+!TIMESTATE_MAP_SAVED_WRAM = 1
+TimeState_MapSavedHours   = $7EC9DB          ; saved TimeState.Hours across Dungeon Map overlay (SH2-F8)
+TimeState_MapSavedMinutes = $7EC9DC          ; saved TimeState.Minutes across Dungeon Map overlay (SH2-F8)
+assert TimeState_MapSavedMinutes+1 <= $7EC9E0 ; must stay strictly below BombchuPackPending ($7EC9E0)
 
 ; Burnable doorway webs (Sprites/Objects/dungeon_web.asm). 16-bit per-room
 ; mask across all 320 underworld rooms ($000-$13F) in vanilla-free UNUSED_7EC900

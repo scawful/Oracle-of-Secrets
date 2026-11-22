@@ -12,6 +12,7 @@ endif
     BRA .check_boat
   .not_korok_cove
   LDA.b #$00 : STA.l Korok_VramState
+  STA.l $7E0AA5
   .check_boat
 if defined("DISABLE_SPRITES")
 if !DISABLE_SPRITES == 0
@@ -21,6 +22,7 @@ if !DISABLE_SPRITES == 0
   .boat
 endif
 endif
+  LDA.b $1B : BNE .boat_area
   LDA $8A : CMP.b #$38 : BNE .boat_area
   .load
     PHB : PHK : PLB
@@ -87,6 +89,15 @@ ApplyKorokSpriteSheets:
   STA.l Korok_VramState
   STA.l $7E0AA5
   LDA.b #$00 : STA.l DekuLeaf_VramState
+  if defined("DYNAMIC_VRAM_WRAM_DEFINED")
+    STA.l DekuBaba_VramState
+  endif
+  if defined("MIDFRAME_NMI_WRAM_DEFINED")
+    STA.l Wolfos_VramState
+  endif
+  if defined("NMI_ARBITER_DEFINED")
+    JSL Slot1_InvalidateAll|$800000
+  endif
   PLB
   PLP
   RTL
@@ -109,7 +120,9 @@ Korok_NmiUpload:
   SEP #$30
   LDA.l Korok_VramState
   BPL .idle
-  CMP.b #$98 : BCS .mark_ready
+  CMP.b #$98 : BCC +
+    JMP .mark_ready
+  +
   LDA.l Nmi_CustomDmaUsed : BEQ .run_dma
   .idle
   PLP
@@ -139,6 +152,23 @@ Korok_NmiUpload:
   LDA.w $0ADC : STA.w $4302
   SEP #$20
 
+  ; Invalidate Slot-1 ($5400+) at stage 8 and Slot-2 ($5800+) at stage 16 so
+  ; partial Korok streams never expose corrupted tiles on live frames.
+  CPX.b #$08 : BNE .not_slot1_start
+    if defined("NMI_ARBITER_DEFINED")
+      LDA.b #$00 : JSL Slot1_InvalidateAll|$800000
+    endif
+  .not_slot1_start
+  CPX.b #$10 : BNE .not_slot2_start
+    LDA.b #$00 : STA.l DekuLeaf_VramState
+    if defined("DYNAMIC_VRAM_WRAM_DEFINED")
+      STA.l DekuBaba_VramState
+    endif
+    if defined("MIDFRAME_NMI_WRAM_DEFINED")
+      STA.l Wolfos_VramState
+    endif
+  .not_slot2_start
+
   TXA : INC A : CMP.b #24 : BCS .complete
     CLC : ADC.b #$80
     STA.l Korok_VramState
@@ -152,6 +182,15 @@ Korok_NmiUpload:
   STA.l Korok_VramState
   STA.l $7E0AA5
   LDA.b #$00 : STA.l DekuLeaf_VramState
+  if defined("DYNAMIC_VRAM_WRAM_DEFINED")
+    STA.l DekuBaba_VramState
+  endif
+  if defined("MIDFRAME_NMI_WRAM_DEFINED")
+    STA.l Wolfos_VramState
+  endif
+  if defined("NMI_ARBITER_DEFINED")
+    JSL Slot1_InvalidateAll|$800000
+  endif
   PLP
   RTL
 }

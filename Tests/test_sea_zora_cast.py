@@ -358,6 +358,7 @@ class Harness:
             ("Sprite_OAM_AllocateDeferToPlayer", self.addr("Sprite_OAM_AllocateDeferToPlayer"), nop),
             ("Sprite_PlayerCantPassThrough", self.addr("Sprite_PlayerCantPassThrough"), nop),
             ("Sprite_ShowSolicitedMessageIfPlayerFacing", self.addr("Sprite_ShowSolicitedMessageIfPlayerFacing"), solicit_msg),
+            ("Sprite_IsBelowPlayer", self.addr("Sprite_IsBelowPlayer"), lambda h: setattr(h.cpu, "y", 0)),
             ("Sprite_IsToRightOfPlayer", self.addr("Sprite_IsToRightOfPlayer"), lambda h: setattr(h.cpu, "a", 0)),
             ("Sprite_DrawShadow", self.addr("Sprite_DrawShadow"), draw_shadow),
             ("JumpTableLocal", self.addr("JumpTableLocal"), jump_table_local),

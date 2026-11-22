@@ -1671,21 +1671,36 @@ Wolfos_ApplyGraphics:
     LDA.b #Wolfos_Art4bpp>>16 : STA.w $4304
     LDA.b #$01 : STA.w $420B
     LDA.b #$01 : STA.l Wolfos_VramState
-    LDA.b $8A : STA.l Wolfos_LastArea
-    LDA.b $1B : STA.l Wolfos_LastInd
+    JSR .get_area_ind_key
+    STA.l Wolfos_LastArea
+    TYA : STA.l Wolfos_LastInd
     PLX
     RTS
 
   .queue_nmi
   LDA.l Wolfos_VramState : BMI .done
     CMP.b #$01 : BNE .arm_stream
-      LDA.l Wolfos_LastArea : CMP.b $8A : BNE .arm_stream
-      LDA.l Wolfos_LastInd : CMP.b $1B : BEQ .done
+      JSR .get_area_ind_key
+      CMP.l Wolfos_LastArea : BNE .arm_stream
+      TYA : CMP.l Wolfos_LastInd : BEQ .done
   .arm_stream
-  LDA.b $8A : STA.l Wolfos_LastArea
-  LDA.b $1B : STA.l Wolfos_LastInd
+  JSR .get_area_ind_key
+  STA.l Wolfos_LastArea
+  TYA : STA.l Wolfos_LastInd
   LDA.b #$80 : STA.l Wolfos_VramState
   .done
+  RTS
+
+  ; Out: A = area ($8A) outdoors or room low ($A0) indoors;
+  ;      Y = $00 outdoors or ($80 | ($A1 & $01)) indoors. Preserves X.
+  .get_area_ind_key
+  LDA.b $1B : BNE .indoors_key
+    LDA.b $8A
+    LDY.b #$00
+    RTS
+  .indoors_key
+  LDA.b $A1 : AND.b #$01 : ORA.b #$80 : TAY
+  LDA.b $A0
   RTS
 }
 

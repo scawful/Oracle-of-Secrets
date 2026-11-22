@@ -449,9 +449,11 @@ Menu_Exit:
   LDA.b $E4 : BNE .quest_screen_exit
 
   ; set $0303 by using $0202 to index table on exit
-  ; set $0304 to prevent item + 1 animation exploits
+  ; set $0304 (8-bit only) to prevent item + 1 animation exploits without clobbering $0305
+  SEP #$20
   LDX $0202
   LDA.w Menu_ItemIndex, X : STA $0303 : STA.w $0304
+  REP #$20
 
   .quest_screen_exit
 

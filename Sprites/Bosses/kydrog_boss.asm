@@ -11,7 +11,7 @@
 !DeathAnimation     = 00  ; 00 = normal death, 01 = no death animation
 !ImperviousAll      = 00  ; 00 = Can be attack, 01 = attack will clink on it
 !SmallShadow        = 00  ; 01 = small shadow, 00 = no shadow
-!Shadow             = 01  ; 00 = don't draw shadow, 01 = draw a shadow
+!Shadow             = 00  ; 00 = don't draw shadow (all 15 reserved slots used by frame 10)
 !Palette            = 00  ; Unused in this KydrogBoss (can be 0 to 7)
 !Hitbox             = 03  ; 00 to 31, can be viewed in sprite draw tool
 !Persist            = 00  ; 01 = your sprite continue to live offscreen
@@ -188,7 +188,7 @@ Sprite_KydrogBoss_Main:
   KydrogBoss_WalkState:
   {
     JSR CheckForNextPhase
-    LDA.w SprMiscA : BEQ .not_flashing
+    LDA.w SprMiscA, X : BEQ .not_flashing
       LDA.b #$20 : STA.w SprTimerD, X
       %GotoAction(6) ; Goto KydrogBoss_TakeDamage
       RTS
@@ -580,8 +580,10 @@ Kydrog_ThrowBoneAtPlayer:
     PHX
     TYX
 
-    LDA.w SprX, X : CLC : ADC.b #$10 : STA.w SprX, X
-    LDA.w SprY, X : SEC : SBC.b #$04 : STA.w SprY, X
+    LDA.w SprX, X  : CLC : ADC.b #$10 : STA.w SprX, X
+    LDA.w SprXH, X : ADC.b #$00 : STA.w SprXH, X
+    LDA.w SprY, X  : SEC : SBC.b #$04 : STA.w SprY, X
+    LDA.w SprYH, X : SBC.b #$00 : STA.w SprYH, X
     LDA.b #$20 : JSL Sprite_ApplySpeedTowardsPlayer
     LDA.b #$21 : STA.w SprNbrOAM, X : STA.w SprBulletproof, X
     LDA.w SprGfxProps, X : ORA.b #$40 : STA.w SprGfxProps, X
@@ -631,7 +633,9 @@ GetNumberSpawnStalfos:
 
 Sprite_KydrogBoss_Draw:
 {
-    JSL Sprite_PrepOamCoord
+    JSL Sprite_PrepOamCoord : BCC .on_screen
+      RTS
+    .on_screen
     ; No Sprite_OAM_AllocateDeferToPlayer: its near-Link regions B/C hold 12
     ; entries and frame 10 draws 15. Sprite_TimersAndOAM ($0683F2) already
     ; reserved !NbrTiles+1 entries in region A/D (Codex review, PR 192).
