@@ -1240,6 +1240,11 @@ WaywardTravel_Tick:
   SEP #$30
   PHK : PLB
 
+  ; Never during the intro (GameState $00/$01): the intro beach is LW module $09,
+  ; so without this gate the schedule resync and corridor thinning run there
+  ; (b67: Carpenter drawn in place of intro Farore).
+  LDA.l GameState : CMP.b #!GameState_KydrogComplete : BCC .mark_indoors
+
   ; Only run in active Light World Overworld gameplay ($10=$09, $11=$00, $1B=$00, WORLDFLAG=$00).
   ; Pause/dialogue ($10=$0E) exits quietly without invalidating cache; all other
   ; modules/transitions/indoors/DW set LastInd=$01 so re-entry always resyncs.
