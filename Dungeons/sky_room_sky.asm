@@ -7,10 +7,13 @@
 ; (all colour 0); their collision ($20) is untouched.
 ;
 ; After Underworld_LoadRoom has drawn the BG2 buffer ($7E2000), this fills the
-; BG1 buffer ($7E4000): under each BG2 $1E9 cell and each pit-lip cell
-; ($1DB-$1DF, palette and flip bits ignored) a sky word from a 32x32 lattice
-; (sheet EA in slot 6, palette 7 colours 1-3); every other cell gets the blank
-; $01E9. The fill runs before any tilemap upload in every caller.
+; BG1 buffer ($7E4000): under each BG2 $1E9 cell, pit-lip cell ($1DB-$1DF,
+; palette and flip bits ignored), sky-crack cell, and open-sky pipe corner
+; ($180-$1A7) a sky word from a 32x32 lattice (World-3 sheet EB in slot 4,
+; palette 7 colours 1-3); floor-seated pipe corners copy the adjacent even-
+; parity floor tile so rounded pipe mouths sit seamlessly on stone floors;
+; every other cell gets the blank $01E9. The fill runs before any tilemap
+; upload in every caller.
 ;
 ; Layer type 1 (the open-room header value) leaves BG1 on the subscreen but
 ; Underworld_HandleCamera does not copy BG2 scroll onto BG1 ($02BB66 skips
@@ -24,30 +27,122 @@
 ; the only vanilla path that does this; stairs, pits and door loads keep the
 ; previous room's registers.
 ;
-; Scope: rooms $90-$95, $A0, $A7 and $B0 (header layer type 1).
-; Sheet EA rides Sky secondary group 0A slot 6. The colours use global
-; palette14 row 7 entries 1-3 ($1BE1A2); row 6 is retained for chests and
-; common objects. Existing row 7 room graphics use entries 13-14, outside
-; the sky entries.
+; Scope: rooms $93-$95, $A0, $A7, $A6, $96, $B0 (open) and $8C, $90-$92,
+; $9B-$9D (enclosed).
+; World-3 sheet EB rides Sky secondary group 0A slot 4 (preserving all 13 used
+; Sheet $0E tiles + 25 BG1 clouds); World-3 sheet ED rides slot 6 (preserving
+; $1B $28-$3F + vanilla Sheet $16 golden pipes -> Q-OOS-03 coexistence). The
+; sky colours use global palette14 row 7 entries 1-3 ($1BE1A2); row 6 is
+; retained for chests and common objects. Existing row 7 room graphics use
+; entries 13-14, outside the sky entries.
 ; =========================================================
 
 
-; Colour defines + SkyRoom_Clouds. The v3d lattice (370 cells, 1110 bytes) no
-; longer fits the bank $2C slack under the Somaria/thin-ice tail asserts, so the
-; table lives in the free tail of bank $33 (after Moosh, $33F073; read with LDA.l).
+; Colour defines + SkyRoom_Clouds + Q-OOS-03 pipe-backing helper.
+; Lives in the free tail of bank $33 (after Moosh, $33F073) so bank $2C/$2B
+; layouts stay 100% invariant (0 B Bank $2B delta).
 pushpc
 org $33F400 ; @hook module=Dungeons kind=data protected_size=1110 name=SkyRoomClouds
 assert read4($33F400) == 0 && read4($33F800) == 0, "Sky cloud table slot in bank $33 is not free"
 incsrc "Dungeons/sky_room_sky_data.asm"
-assert pc() <= $340000, "Sky cloud table overflows bank $33"
+assert pc() <= $33F860, "Sky cloud table collided with RoomsWithPitDamageExt ($33F860)"
+
+; Q-OOS-03 pipe-backing helper in Bank $33 free tail past RoomsWithPitDamageExt ($33F860..$33F8E8).
+org $33F980 ; @hook module=Dungeons kind=code protected_size=192 name=SkyRoomPipeBacking
+assert read4($33F980) == 0 && read4($33FA00) == 0, "SkyRoomPipeBacking slot in bank $33 is not free"
+
+; A = BG2 char ($0000..$03FF), Y = BG2 byte offset ($0000..$1FFE), DBR = $7E, M=16, X=16.
+; If char is a Slot-6 pipe ($0180..$01A7), returns BG1 backing word ($1D00 over open sky,
+; adjacent even-parity floor word when seated on floor, fallback $01E9). Else returns $01E9.
+; Preserves Y.
+SkyRoom_BlankOrPipe:
+{
+  CMP.w #$0180 : BCC .plain_blank
+  CMP.w #$01A8 : BCS .plain_blank
+
+  ; Step A: immediate cardinal neighbors (-$80, +$80, -2, +2) -> if sky, return $1D00
+  LDX.w #$0000
+  .card_loop
+    TYA : CLC : ADC.l SkyRoom_PipeCardDeltas,X
+    CMP.w #$2000 : BCS .card_next
+    PHX : TAX
+    LDA.w $2000,X : JSR SkyRoom_IsSkyWord
+    PLX : BCS .ret_sky
+  .card_next
+    INX #2 : CPX.w #$0008 : BCC .card_loop
+
+  ; Step B: 2-tile even-parity neighbors (-4, +4, -$100, +$100) -> first non-pipe word
+  LDX.w #$0000
+  .par_loop
+    TYA : CLC : ADC.l SkyRoom_PipeParDeltas,X
+    CMP.w #$2000 : BCS .par_next
+    PHX : TAX
+    LDA.w $2000,X
+    PLX
+    PHA : AND.w #$03FF
+    CMP.w #$0180 : BCC .use_sample
+    CMP.w #$01A8 : BCS .use_sample
+    PLA
+  .par_next
+    INX #2 : CPX.w #$0008 : BCC .par_loop
+  .plain_blank
+  LDA.w #$01E9
+  RTL
+
+  .use_sample
+    PLA
+    PHA : JSR SkyRoom_IsSkyWord : BCC .ret_floor
+    PLA
+  .ret_sky
+    LDA.w #$1D00
+    RTL
+  .ret_floor
+    PLA
+    RTL
+}
+
+; A = BG2 word (M=16). Returns Carry=1 if pit/cliff/sky-crack char, else Carry=0.
+SkyRoom_IsSkyWord:
+{
+  AND.w #$03FF
+  CMP.w #$01E9 : BEQ .yes
+  CMP.w #$01DA : BCC .crack
+  CMP.w #$01E0 : BCC .yes
+  CLC : RTS
+  .crack
+  CMP.w #$00C7 : BCC .no
+  CMP.w #$00CB : BCC .yes
+  CMP.w #$00D4 : BCC .no
+  CMP.w #$00DC : BCC .yes
+  CMP.w #$00E9 : BCC .no
+  CMP.w #$00EB : BCC .yes
+  CMP.w #$00F9 : BEQ .yes
+  .no
+  CLC : RTS
+  .yes
+  SEC : RTS
+}
+
+SkyRoom_PipeCardDeltas:
+  dw $FF80, $0080, $FFFE, $0002
+SkyRoom_PipeParDeltas:
+  dw $FFFC, $0004, $FF00, $0100
+
+assert pc() <= $340000, "Sky cloud table + pipe helper overflows bank $33"
 pullpc
 
 pushpc
 
-; Secondary group 0A slot 6: legacy 1B -> EA (1B tiles $30-$3F are kept in EA).
+; Q-OOS-03 coexistence:
+;   - Secondary group 0A slot 4: $00 (inherit $0E) -> $EB (World-3: $0E preserved + 25 BG1 clouds).
+;   - Secondary group 0A slot 6: legacy $1B -> $ED (World-3: $1B $28-$3F preserved + Sheet $16 pipes).
+assert read1($00DDC0) == $00, "Sky secondary group0A slot4 changed"
+org $00DDC0 ; @hook module=Dungeons kind=data protected_size=1 name=SkyRoomSkySheetSlot4
+  db $EB
+
 assert read1($00DDC2) == $1B, "Sky secondary group0A slot6 changed"
 org $00DDC2 ; @hook module=Dungeons kind=data protected_size=1 name=SkyRoomSkySheetSlot6
-  db $EA
+  db $ED
 
 ; Sky palette14 row 7 colours 1-3 (word index 75-77 of the 90-word clone).
 ; Keep row 6 colours 1-3 from the global2 clone: ordinary chests use them.
@@ -89,8 +184,11 @@ SkyRoom_LoadRoom:
   ;      (Pal 3 HIGH = $0C00). Top-down lighting requires distinct outer
   ;      convex corners: $1DF with V=0 -> sunlit top-outer $0CEA; $1DF
   ;      with V=1 -> unflipped overhanging bottom-outer $0CF9 (keeping H/O).
-  ;   2) Paint plain sky ($1D80) on BG1 under BG2 $1E9 pits, remapped cliff
-  ;      edges, and D8 sky-crack chars $0C7-$0CA, $0D4-$0DB, $0E9-$0EA, $0F9.
+  ;   2) Paint plain sky ($1D00, Slot 4 $EB) on BG1 under BG2 $1E9 pits,
+  ;      remapped cliff edges, and D8 sky-crack chars $0C7-$0CA, $0D4-$0DB,
+  ;      $0E9-$0EA, $0F9.
+  ;   3) For Slot-6 pipe chars ($180-$1A7), paint $1D00 when over open sky
+  ;      or copy the adjacent even-parity floor tile when seated on floor.
   ; Solid cobalt inlay $0CB and every other cell get blank $01E9.
   LDY.w #$1FFE
   .cell
@@ -114,18 +212,19 @@ SkyRoom_LoadRoom:
     CMP.w #$00EB : BCC .sky
     CMP.w #$00F9 : BEQ .sky
   .blank
-    LDA.w #$01E9 : BRA .put
+    JSL SkyRoom_BlankOrPipe : BRA .put
   .sky
-    LDA.w #$1D80
+    LDA.w #$1D00
   .put
     STA.w $4000,Y
     DEY : DEY : BPL .cell
 
-  ; Pass 2: cloud cells, four copies of the 32x32 period, only over sky cells.
+  ; Pass 2: cloud cells, four copies of the 32x32 period, only over PLAIN_SKY ($1D00).
   ; Quadrant deltas match RoomDraw_QuadrantDataOffset ($00/$40/$1000/$1040).
+  ; Tiles live in Slot 4 ($EB, base $100 -> Pal 7 LOW word base $1D00).
   LDX.w #$0000
   .cloud
-    LDA.l SkyRoom_Clouds+2,X : AND.w #$003F : ORA.w #$1D80 : PHA
+    LDA.l SkyRoom_Clouds+2,X : AND.w #$003F : ORA.w #$1D00 : PHA
     LDA.l SkyRoom_Clouds+2,X : AND.w #$00C0 : XBA : ORA 1,S : STA 1,S
     LDA.l SkyRoom_Clouds,X : TAY
     JSR .stamp
@@ -143,8 +242,9 @@ SkyRoom_LoadRoom:
   RTL
 
   ; Y = BG1 buffer offset; word at 3,S (under the return address).
+  ; Only stamp clouds onto plain sky ($1D00), preserving blank ($01E9) and floor-backed pipes.
   .stamp
-    LDA.w $4000,Y : CMP.w #$01E9 : BEQ ..skip
+    LDA.w $4000,Y : CMP.w #$1D00 : BNE ..skip
     LDA 3,S : STA.w $4000,Y
     ..skip
     RTS
@@ -178,7 +278,7 @@ SkyRoom_ArmLayer:
 {
   SEP #$30
   PHA
-  CMP.b #$01 : BNE .layer_kept
+  DEC : BNE .layer_kept
   LDA.b #$06 : STA.l $7E0414
   .layer_kept
   LDA.l $7E0414 : TAX

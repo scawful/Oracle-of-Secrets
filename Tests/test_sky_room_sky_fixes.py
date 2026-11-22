@@ -26,7 +26,7 @@ HEADER_LAYER = {
     0x9B: 0x00, 0x9C: 0x00, 0x9D: 0x00,
     0xA0: 0x01, 0xA6: 0x01, 0xA7: 0x01, 0xB0: 0x01,
 }
-PLAIN_SKY = 0x1D80
+PLAIN_SKY = 0x1D00
 BLANK = 0x01E9
 PIT = 0x01E9
 
@@ -71,10 +71,40 @@ def cloud_word(tile_byte: int) -> int:
     return (PLAIN_SKY | (tile_byte & 0x3F)) | ((tile_byte & 0xC0) << 8)
 
 
+def _is_sky_word(word: int) -> bool:
+    char = word & 0x03FF
+    return (
+        char == PIT
+        or 0x01DA <= char <= 0x01DF
+        or 0x00C7 <= char <= 0x00CA
+        or 0x00D4 <= char <= 0x00DB
+        or 0x00E9 <= char <= 0x00EA
+        or char == 0x00F9
+    )
+
+
+def _pipe_backing(bg2: list[int], index: int) -> int:
+    # Step A: immediate cardinal neighbors (-64, +64, -1, +1 cells) -> sky
+    for delta in (-64, 64, -1, 1):
+        ni = index + delta
+        if 0 <= ni < 0x1000 and _is_sky_word(bg2[ni]):
+            return PLAIN_SKY
+    # Step B: 2-tile even-parity neighbors (-2, +2, -128, +128 cells) -> first non-pipe
+    for delta in (-2, 2, -128, 128):
+        ni = index + delta
+        if 0 <= ni < 0x1000:
+            nw = bg2[ni]
+            nc = nw & 0x03FF
+            if nc < 0x0180 or nc >= 0x01A8:
+                return PLAIN_SKY if _is_sky_word(nw) else nw
+    return BLANK
+
+
 def fill_bg1(bg2: list[int]) -> list[int]:
     """Two-pass fill. bg2 is 0x1000 tilemap words (the $7E2000 buffer; mutated in-place for $1DA-$1DF)."""
     bg1 = [0] * 0x1000
-    for index, word in enumerate(bg2):
+    for index in range(0x0FFF, -1, -1):
+        word = bg2[index]
         char = word & 0x03FF
         if 0x01DA <= char <= 0x01DF:
             if char == 0x01DF and (word & 0x8000):
@@ -90,6 +120,8 @@ def fill_bg1(bg2: list[int]) -> list[int]:
             or char == 0x00F9
         ):
             bg1[index] = PLAIN_SKY
+        elif 0x0180 <= char <= 0x01A7:
+            bg1[index] = _pipe_backing(bg2, index)
         else:
             bg1[index] = BLANK
     for offset, tile_byte in CLOUDS:
@@ -100,7 +132,7 @@ def fill_bg1(bg2: list[int]) -> list[int]:
             if not 0 <= cursor < 0x2000 or cursor & 1:
                 raise AssertionError(f"cloud copy ${cursor:04X} leaves the BG1 buffer")
             cell = cursor >> 1
-            if bg1[cell] != BLANK:
+            if bg1[cell] == PLAIN_SKY:
                 bg1[cell] = stamped
     return bg1
 
@@ -291,7 +323,7 @@ class SkyRoomTransferTests(unittest.TestCase):
         self.assertEqual(state.frac_y, 0)
         self.assertEqual(state.effect, 0)
         self.assertEqual(state.off_x, 0)
-        self.assertEqual(bg1[0] & 0x03FF, 0x0180)
+        self.assertEqual(bg1[0] & 0x03FF, 0x0100)
 
     def test_every_open_room_uses_the_same_register_contract(self):
         for room in OPEN:

@@ -307,6 +307,7 @@ WallSel_LoadTileAttr:
 .plain
   JSL Dungeon_LoadCustomTileAttr
   JSR WallSel_RestoreTypes
+  JSR WallSel_SyncStyleTileAttr
   SEP #$30
   RTL
 }

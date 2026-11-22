@@ -88,6 +88,21 @@ if !ENABLE_SKY_OVERWORLD_GRAPHICS
 SourceGlobalSheet_F5_sky_overworld_graphics: incbin "sheets/gF5_sky_overworld_graphics.bin"
   assert pc() <= $480000 || pc() == $488000, "New global sheets crossed bank $47"
 endif
+if !ENABLE_SKY_ROOM_SKY
+  org $448000
+SourceGlobalSheet_EB_sky_room_sky: incbin "sheets/gEB_sky_room_sky.bin"
+  assert pc() <= $44E000, "New global sheets overflowed bank $44 reservation"
+endif
+if !ENABLE_SKY_ROOM_SKY
+  org $4483B0
+SourceGlobalSheet_EC_sky_room_sky: incbin "sheets/gEC_sky_room_sky.bin"
+  assert pc() <= $44E000, "New global sheets overflowed bank $44 reservation"
+endif
+if !ENABLE_SKY_ROOM_SKY
+  org $4487D2
+SourceGlobalSheet_ED_sky_room_sky: incbin "sheets/gED_sky_room_sky.bin"
+  assert pc() <= $44E000, "New global sheets overflowed bank $44 reservation"
+endif
 if not(defined("GfxSheet_TableDone"))
   error "sheet_overrides.asm must follow Core/gfx_sheet_table.asm"
 endif
@@ -419,5 +434,32 @@ org $5DFCD6 ; @hook module=Core kind=data protected_size=1
   db $FA
 org $5DFD56 ; @hook module=Core kind=data protected_size=1
   db $AC
+endif
+; Global $EB [world 3:Dungeon] (sprite-relative $78): [ENABLE_SKY_ROOM_SKY] Aether Spire D8 Q-OOS-03 Slot 4: Sheet $0E preserving all 13 used D8/$8C/$9C chars + 25 SkyRoom BG1 cloud tiles in verified-free locals $00-$07,$09-$0B,$0D-$17,$19-$1B.
+if !ENABLE_SKY_ROOM_SKY
+org $5DFC6C ; @hook module=Core kind=data protected_size=1
+  db $C4
+org $5DFCEC ; @hook module=Core kind=data protected_size=1
+  db $80
+org $5DFD6C ; @hook module=Core kind=data protected_size=1
+  db $00
+endif
+; Global $EC [world 3:Dungeon] (sprite-relative $79): [ENABLE_SKY_ROOM_SKY] Aether Spire D8 Slot 1: Sheet $01 preserving $078-$07F + 56 Minish Cap Palace-of-Winds Sandstone wall/corner glyphs in $040-$077 (D8-room-scoped via WallSel sync_style $86).
+if !ENABLE_SKY_ROOM_SKY
+org $5DFC6D ; @hook module=Core kind=data protected_size=1
+  db $C4
+org $5DFCED ; @hook module=Core kind=data protected_size=1
+  db $83
+org $5DFD6D ; @hook module=Core kind=data protected_size=1
+  db $B0
+endif
+; Global $ED [world 3:Dungeon] (sprite-relative $7A): [ENABLE_SKY_ROOM_SKY] Aether Spire D8 Q-OOS-03 Slot 6: Sheet $1B preserving $28-$3F + 34 vanilla Sheet $16 pipe tiles ($00-$27, index 7 matted to 0) coexisting with Slot-4 $EB clouds.
+if !ENABLE_SKY_ROOM_SKY
+org $5DFC6E ; @hook module=Core kind=data protected_size=1
+  db $C4
+org $5DFCEE ; @hook module=Core kind=data protected_size=1
+  db $87
+org $5DFD6E ; @hook module=Core kind=data protected_size=1
+  db $D2
 endif
 pullpc

@@ -56,6 +56,12 @@
    "name": "d4_zora_dark",
    "words": "zora_dark_v10.words.json",
    "kit": "zora_dark_v10"
+  },
+  {
+   "id": 11,
+   "name": "d8_aether_sandstone",
+   "words": "d8_aether_sandstone.words.json",
+   "kit": "d8_aether_sandstone"
   }
  ],
  "groups": [
@@ -314,6 +320,24 @@
     "045",
     "046",
     "10B"
+   ]
+  },
+  {
+   "name": "d8_aether_spire",
+   "kind": "dungeon",
+   "profile": "d8_aether_sandstone",
+   "rooms": [
+    "090",
+    "091",
+    "092",
+    "093",
+    "094",
+    "095",
+    "096",
+    "0A0",
+    "0A6",
+    "0A7",
+    "0B0"
    ]
   }
  ]
