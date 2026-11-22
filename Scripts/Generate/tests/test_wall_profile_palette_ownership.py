@@ -25,7 +25,7 @@ class WallKitPaletteOwnershipTest(unittest.TestCase):
         data = self.rom()
         # Sky's source override consumes $1C; it is not a spare private palette.
         data[profiles.snes_pc(profiles.PAL_SETS)] = 0x1C
-        self.assertEqual(profiles.verify_palette_ownership(data)['rooms_checked'], 296)
+        self.assertEqual(profiles.verify_palette_ownership(data)['rooms_checked'], profiles.ROOM_COUNT)
 
     def test_compiled_palette_set_override_is_rejected(self):
         data = self.rom()

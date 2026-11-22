@@ -276,3 +276,39 @@ blocks in C4.
 
 No table change was needed. S3 goes to ID `$00`, so S3's big key is now `$8000` and
 no longer D7's. `Core/patches.asm` fails the build if `$A2` loses the `$FD/$E4` marker.
+
+## Applied: 320-Room (`$000..$13F`) & 255-Entrance (`$00..$FE`) Expansion
+
+Implemented in `Dungeons/expanded_rooms.asm` (included from `Dungeons/dungeons.asm` in Bank `$2C`), `Dungeons/wall_profile_selector.asm`, `Scripts/Generate/gen_wall_profiles.py`, and staged cleanly onto base ROMs via `Scripts/Proposals/stage_expanded_rooms_and_ent85.py`.
+
+### Discoverable `OOSR` Fixed Metadata Header (`$0F:FE80`, PC `0x07FE80`)
+
+Located in unused `NULL_0FFE72` space (`$0F:FE72..$0F:FFFF`, 398 bytes of `$FF` across `zelda3.sfc`, `Roms/oos168.sfc`, and `.yazeproj/rom`; `PC 0x07F100` was avoided because `PC 0x07F02E..0x07F51F` retains non-zero Tile16 words).
+
+| Offset | Size | Field | Value (Little-Endian) | Purpose |
+|---|---|---|---|---|
+| `+0x00` | 4 B | `magic` | `"OOSR"` (`4F 4F 53 52`) | Fixed signature for `yaze` / `z3ed` detection |
+| `+0x04` | 2 B | `version` | `$0001` | Contract schema version |
+| `+0x06` | 2 B | `room_count` | `$0140` (`320`) | Total room slots (`$000..$13F`) |
+| `+0x08` | 4 B | `ext_spr_ptr_snes` | `$0009EABC` (`BC EA 09 00`) | 24×2B Bank-`$09` sprite ptrs for `$128..$13F` |
+| `+0x0C` | 4 B | `ext_msg_tbl_snes` | `$000FFEA0` (`A0 FE 0F 00`) | 24×2B message IDs for `$128..$13F` |
+| `+0x10` | 2 B | `ext_ent_count` | `$00FF` (`255`) | Regular entrance capacity (`$00..$FE`) |
+| `+0x12..+0x1F` | 14 B | `reserved` | `$00` | Zero-initialized reserved padding |
+
+### Expanded Room (`$128..$13F`) Memory & Hook Layout
+
+- **SRAM:** `RMFLG128..RMFLG13F` (`$7EF250..$7EF27E`), `POTLIFT` (`$7EF580..$7EF7FE`), `UWDEATH` (`$7FDF80..$7FE1FF`) — zero save-format change.
+- **Headers:** slots `$22:8250..$22:827F` (PC `0x110250..0x11027F`); free Bank `$22` payload `$22:B648..$22:FFFF` (PC `0x113648..0x117FFF`).
+- **Objects:** 3-byte pointers at `$1F:8378..$1F:83BF` (PC `0x0F8378..0x0F83BF`); free FastROM payload `$A7:EE96..$A7:FFFF` (PC `0x13EE96..0x13FFFF`).
+- **Pot Items:** slots `$01:DDB9..$01:DDE8` (PC `0x00DDB9..0x00DDE8`) terminated at `$FFFE` (`$5C:FFFE`), keeping `Core/patches.asm:16` valid.
+- **Sprites (`ExpandedRooms_LoadSpritePtr`):** Hook at `$09:C29A` (5 B, keeping `$09:C297..C299` `LDA.w $D2B2,Y` operand intact for `Core/patches.asm:76`). Table `$09:EABC..$09:EAEB` defaults to shared empty list `$09:EAEC` (`00 FF`); `432 B` free payload at `$09:EAEE..$09:EC9D`.
+- **Messages (`ExpandedRooms_LoadMessageId`):** Hook at `$07:B4FB` (7 B); 24-word table at `$0F:FEA0..$0F:FECF` (default `$0000`), leaving `304 B` free at `$0F:FED0..$0F:FFFF`.
+- **Overworld Exit Y Adjust (`ExpandedRooms_CheckSkipExitY`):** Hook at `$02:E60B` (5 B) preserves vanilla `< $0124` skip only for `$0124..$0127` so expanded houses `$128..$13F` apply the standard `-$0010` doorway Y offset on exit.
+- **Wall Profiles:** `WallSel_RoomProfile`, `WallSel_RoomSyncStyle`, `WallSel_GetProfile`, `WallSel_GetSyncStyle`, and `WSR1` metadata cover all `320` (`$0140`) rooms.
+- **Non-clobber guarantee:** `Dungeons/expanded_rooms.asm` initializes `$0F:FE80..$0F:FECF`, `$09:EABC..$09:EAED`, and `$01:DDE7` conditionally so Yaze-authored base ROM data is preserved across `asar` builds.
+
+### Expanded Entrances (`$85..$FE`) & Wayward NE House (`Ent $85` -> `Rm $0128`)
+
+- ZScream expanded tables (`PC 0x078000..0x07A0FF`, marker `PC 0x07F000 == 00 01`); unreferenced slots `$85..$FE` cleared to safe defaults (`$00` / `$FF` / `$FFFF`).
+- Wayward NE House (`OW Ent #63` at `$1B:BB73 + 63`) repointed from `$40` -> `Ent $85` (`Rm $0128`, SW quadrant, `Exit = $06D2`, `Music = $F2`), with `Rm $0128` header at `$22:B650` and single-chamber shell at `$A7:F000`.
+- `OW Ent #80` (`OW $5C`) -> `Ent $7C` -> `Rm $0102` and `Exit #55` remain untouched.
