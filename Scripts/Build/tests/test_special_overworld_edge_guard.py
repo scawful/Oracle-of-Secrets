@@ -36,9 +36,9 @@ EXPECTED_PERMISSIONS: dict[int, int] = {
     0x81: BIT_RIGHT | BIT_DOWN,
     0x82: BIT_RIGHT | BIT_LEFT | BIT_DOWN,
     0x83: BIT_LEFT | BIT_DOWN,
-    0x84: 0x00,
-    0x85: 0x00,
-    0x86: 0x00,
+    0x84: BIT_RIGHT,
+    0x85: BIT_LEFT | BIT_RIGHT | BIT_DOWN,
+    0x86: BIT_LEFT | BIT_DOWN,
     0x87: BIT_DOWN,
     # Row 1 ($88-$8F)
     0x88: 0x00,
@@ -46,8 +46,8 @@ EXPECTED_PERMISSIONS: dict[int, int] = {
     0x8A: BIT_RIGHT | BIT_LEFT | BIT_DOWN | BIT_UP,
     0x8B: BIT_LEFT | BIT_UP,
     0x8C: BIT_RIGHT,
-    0x8D: BIT_RIGHT | BIT_LEFT,
-    0x8E: BIT_RIGHT | BIT_LEFT,
+    0x8D: BIT_RIGHT | BIT_LEFT | BIT_UP,
+    0x8E: BIT_RIGHT | BIT_LEFT | BIT_UP,
     0x8F: BIT_LEFT | BIT_UP,
     # Row 2 ($90-$97)
     0x90: BIT_DOWN,
@@ -444,7 +444,7 @@ class SpecialOverworldEdgeGuardTests(unittest.TestCase):
 
     def test_overlay_curtain_and_outer_edges_hard_blocked(self) -> None:
         overlays = (0x93, 0x94, 0x95, 0x96, 0x97, 0x9C, 0x9D, 0x9E, 0x9F)
-        hard_zero = overlays + (0x80, 0x84, 0x85, 0x86, 0x88, 0x9B)
+        hard_zero = overlays + (0x80, 0x88, 0x9B)
         cross_world_col0 = (0x98, 0xA0, 0xA8, 0xB0, 0xB8)
         for m in hard_zero:
             for d in DIRECTIONS:

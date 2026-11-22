@@ -122,6 +122,16 @@
     },
     {
       "global_sheet": "0xEA",
+      "source": "sky_overworld/gEA.txt",
+      "decoded_sha256": "edf2ad1924c53af5f5f11f22b3abc4faebe52de76d64f77c8a3e29bc9522732f",
+      "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
+      "why": "Unified Sky Islands Slot 3 HIGH ($87 Aeranima Tower Bank A): preserves 10 retained Turtle-Rock gED.txt locals + Aeranima Tower HI chars.",
+      "worlds": [
+        2
+      ]
+    },
+    {
+      "global_sheet": "0xEA",
       "source": "sky_tower/sky-clouds-EA.txt",
       "decoded_sha256": "195d38a16e60c936de8eacac4d67ffb042f3bccd92f02b9a55b3d90b08dc20d2",
       "why": "Sky room sky layer: legacy 1B with tiles 00-18 replaced by the picked candidate-A cloud chars (scawful 2026-11-10 'Sky in $A0'); 30-3F kept; binding is flag-gated.",
@@ -231,11 +241,31 @@
     },
     {
       "global_sheet": "0xF7",
+      "source": "sprites/gF7_loomi.txt",
+      "decoded_sha256": "a3c7c7849dd5332c6bbff3161842909fc2c3708d4aae80d125fe72dfecd7cf70",
+      "why": "Sky Islands NPC 3BPP Global $F7 (spr $84, Slot 1): literal Capcom Loomi (Minish) villagers, Elder Gentari, Feather Loomi, and Lakitu cumulus cloud puffs (W2 Special + W3 Dungeon).",
+      "worlds": [
+        2,
+        3
+      ]
+    },
+    {
+      "global_sheet": "0xF7",
       "source": "abyss_windmill/gF7.txt",
       "decoded_sha256": "2aed77928d75a8a16363b84429567a1f55f19d6a81d9c1e51f2ff79f37c3a967",
       "why": "Abyss $63 windmill (screen $64) slot 4: copy of sheet $34 with W2 brown-stone tower and sail chars in locals no other $63 cell uses (scawful picked option 2).",
       "worlds": [
         1
+      ]
+    },
+    {
+      "global_sheet": "0xF8",
+      "source": "sprites/gF8_wind_tribe.txt",
+      "decoded_sha256": "9df0bbff66110dfc22ebb1710ecf0bc7d842ff9578cfb5770f890b3a067a0854",
+      "why": "Sky Islands NPC 3BPP Global $F8 (spr $85, Slot 2): literal Capcom Wind Tribe cast (Elder Gregal, Maiden Hailey, Matriarch Siroc, Sky Scholar) for W2 Special + W3 Dungeon (Room $00F7).",
+      "worlds": [
+        2,
+        3
       ]
     },
     {
@@ -358,6 +388,66 @@
       "flag": "ENABLE_SKY_ROOM_SKY",
       "worlds": [
         3
+      ]
+    },
+    {
+      "global_sheet": "0xDF",
+      "source": "sky_overworld/gDF.txt",
+      "decoded_sha256": "e3a095f0871d1a001d7f5718504c0a95e59ebf8018ce661f9c529eacab11ad7a",
+      "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
+      "why": "Unified Sky Islands Slot 3 HIGH ($84-$86, $8C-$8F): Minish Cap cloud-cradled cliffs, cumulus bellies, sculpted clouds, inner corners ($8DC/$8F4), sky bridges, and $8C slim bollard; preserves all 9 gED.txt Wind Tribe Ramp B locals.",
+      "worlds": [
+        2
+      ]
+    },
+    {
+      "global_sheet": "0xE0",
+      "source": "sky_overworld/gE0.txt",
+      "decoded_sha256": "171a2c879e1f03bcf7a6fd1153404a7a3d5901c522bd720dcd04277ce5dbdcec",
+      "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
+      "why": "Unified Sky Islands Slot 4 HIGH ($86 Loomi Sky Village): Azure/Coral/Mint 4x4 Mushroom Cottages, 3x3 Ceramic Pot House, 2x2 Clovers, Blossom Bushes, Stepping Path, Fence, and Signpost.",
+      "worlds": [
+        2
+      ]
+    },
+    {
+      "global_sheet": "0xE1",
+      "source": "sky_overworld/gE1.txt",
+      "decoded_sha256": "a41344bd04b9f95a5d4b49243353a55e7a4808c3b28f7e8396f45377fd89ee3e",
+      "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
+      "why": "Unified Sky Islands Slot 4 HIGH ($84+$85 Wind Tribe Temple & Basin): modular 6x5/8x5 sandstone Temple Facade, stepped Wind Shrine basin rim & $22 stairs, plaza pavers, pillars, and 2x2 Wind Altar.",
+      "worlds": [
+        2
+      ]
+    },
+    {
+      "global_sheet": "0xE2",
+      "source": "sky_overworld/gE2.txt",
+      "decoded_sha256": "7349af2b8fce232436e0b010253a9358f14ab41deec0498202dd1bfdc1e91d42",
+      "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
+      "why": "Unified Sky Islands Slot 7 LOW ($87 Aether Spire): preserves gF1.txt $00..$1F (anim=$59 DMA guard) + $23 void + $27 snow; packs snow-cliff cumulus skirts, bellies, and 4x8 south stairs in $20..$3F.",
+      "worlds": [
+        2
+      ]
+    },
+    {
+      "global_sheet": "0xFD",
+      "source": "sky_overworld/gFD.txt",
+      "decoded_sha256": "5be7bfcc43cd10c94d0f9147c0fd983ad4d1696b2372a5f1dc74eab4da5c12fd",
+      "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
+      "why": "Unified Sky Islands Slot 4 HIGH ($87 Aeranima Tower Bank B): dedicated $87 Aeranima Tower HI chars (walls, balconies, turrets, crown, grand stairs).",
+      "worlds": [
+        2
+      ]
+    },
+    {
+      "global_sheet": "0xFE",
+      "source": "sky_overworld/gFE.txt",
+      "decoded_sha256": "ea1e9b67c336e1fdb8abcfeecb1960d1ad2bca15a09c2b6845c847b9b059fb25",
+      "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
+      "why": "Unified Sky Islands Slot 5 HIGH ($87 Aeranima Tower Bank C): preserves 7 retained Turtle-Rock gEF.txt locals + remaining Aeranima Tower HI chars.",
+      "worlds": [
+        2
       ]
     }
   ]
