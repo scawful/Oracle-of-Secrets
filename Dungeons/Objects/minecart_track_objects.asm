@@ -158,15 +158,11 @@ MinecartTrack_ApplyCollision:
 +
   ASL : CLC : ADC.b $A0 : TAX
 
-if defined("D4Water_SelectObjects")
+  ; Same object stream the room draw used, including the D4 water-state streams.
+  ; $B7-$B9 are saved above and restored at .exit_pop.
   JSL D4Water_SelectObjects
   LDA.b $B7 : STA.b $00
   LDA.b $B8 : STA.b $01
-else
-  !TrackObj_FallbackPtrTable = read3($01874C)
-  LDA.l !TrackObj_FallbackPtrTable,X : STA.b $00
-  LDA.l !TrackObj_FallbackPtrTable+1,X : STA.b $01
-endif
 
   ; DBR=$7F gives fast 16-bit absolute writes to $7F2000 (COLMAPA) / $7F3000 (COLMAPB).
   PEA.w $7F7F
