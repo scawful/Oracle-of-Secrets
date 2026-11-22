@@ -159,6 +159,7 @@ PROBES: dict[str, Probe] = {
     "stage_shrine_origins": Probe(
         _STAGE, output="{stage}/shrine-origins-two-room.sfc", applied_check=False
     ),
+    "stage_sky_islands_overworld": Probe(_IN_OUT + ("--mode", "apply"), applied_check=False),
     "stage_zora_37_26": Probe(
         _STAGE + ("--z3ed", "{z3ed}"), output="{stage}/zora-37-26.sfc", needs=("z3ed",)
     ),
