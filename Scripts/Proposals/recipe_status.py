@@ -134,8 +134,19 @@ PROBES: dict[str, Probe] = {
     "apply_wind_tribe_sky_islands": Probe(
         _IN_OUT, applied_check=False, refusal_exceptions=("RuntimeError",)
     ),
+    "stage_abyss_dungeons_polish_20261122": Probe(
+        ("--rom", "{rom}", "--manifest", "{manifest}", "--z3ed", "{z3ed}", "--stage-rom", "{out}"),
+        needs=("manifest", "z3ed"),
+        applied_check=False,
+        refusal_exceptions=("RuntimeError",),
+    ),
     "stage_abyss_houses_caves_20261122": Probe(
         ("--rom", "{rom}", "--output", "{out}", "--z3ed", "{z3ed}"), needs=("z3ed",)
+    ),
+    "stage_abyss_indoor_enemies_20261122": Probe(
+        ("--rom", "{rom}", "--write", "--output", "{out}"),
+        applied_check=False,
+        refusal_exceptions=("RuntimeError",),
     ),
     "stage_abyss_layer1_rosters_20261122": Probe(
         ("--rom", "{rom}", "--write", "--z3ed", "{z3ed}"), output="{rom}", needs=("z3ed",)
@@ -160,6 +171,13 @@ PROBES: dict[str, Probe] = {
     ),
     "stage_glacia_ice_chutes": Probe(
         _MANIFEST, output="{stage}/glacia-ice-chutes.sfc", needs=("manifest", "z3ed")
+    ),
+    "stage_goron_crenel_overworld_20261122": Probe(
+        _STAGE + ("--allow-any-rom", "--no-verify"),
+        output="{stage}/staged_goron_crenel_v1.sfc",
+        needs=("z3ed",),
+        applied_check=False,
+        refusal_exceptions=("RuntimeError",),
     ),
     "stage_goron_npcs_20261122": Probe(
         ("--rom", "{rom}", "--out-rom", "{out}", "--z3ed", "{z3ed}"),
@@ -195,6 +213,13 @@ PROBES: dict[str, Probe] = {
     ),
     "stage_ship_c4_stepped_hold": Probe(
         _MANIFEST, output="{stage}/ship-c4-stepped-hold.sfc", needs=("manifest", "z3ed")
+    ),
+    "stage_shrine_of_power_20261122": Probe(
+        _STAGE + ("--z3ed", "{z3ed}"),
+        output="{stage}/staged_shrine_of_power.sfc",
+        needs=("z3ed",),
+        applied_check=False,
+        refusal_exceptions=("RuntimeError",),
     ),
     "stage_shrine_origins": Probe(
         _STAGE, output="{stage}/shrine-origins-two-room.sfc", applied_check=False
