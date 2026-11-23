@@ -1,16 +1,12 @@
-; M/X=8, DBR=$30, PBR=$32, X=sprite slot. Keeps X/Y and processor widths.
-; The last tile in every Darknut frame is its sword. Read its relative
-; offsets from the exact tables used by Draw; do not inherit the shared
-; cache from a previous sprite. $0FAB=$80 is vanilla's invalid sentinel.
+; M/X=8, DBR=$30, X=sprite slot. A = 0 for the sword tip, 1 for the middle of
+; the blade. Keeps X/Y and processor widths. $0FAB=$80 is vanilla's invalid sentinel.
 Sprite_Darknut_WeaponHitbox:
 {
-  PHX : PHY
-  LDA.w SprGfx, X : CLC : ADC.w $0D90, X : TAY
-  LDA.w DarknutDrawStartIndex, Y
-  CLC : ADC.w DarknutDrawTileCounts, Y
-  ASL A : TAY
-  LDA.w DarknutDrawXOffsets, Y : STA.w $0FAB
-  LDA.w DarknutDrawYOffsets, Y : STA.w $0FAA
-  PLY : PLX
+  PHY
+  STA.b $00
+  LDA.w SprAction, X : AND.b #$03 : ASL A : ORA.b $00 : TAY
+  LDA.w DarknutWeaponBoxX, Y : STA.w $0FAB
+  LDA.w DarknutWeaponBoxY, Y : STA.w $0FAA
+  PLY
   RTL
 }

@@ -7,7 +7,7 @@
 !Harmless           = 00  ; 00 = Sprite is Harmful,  01 = Sprite is Harmless
 !HVelocity          = 00  ; Is your sprite going super fast? put 01 if it is
 !Health             = 12  ; Number of Health the sprite have
-!Damage             = 00  ; (08 is a whole heart), 04 is half heart
+!Damage             = 01  ; bump damage class 0-9 (Core/early_game_balance.asm): 01 = half heart
 !DeathAnimation     = 00  ; 00 = normal death, 01 = no death animation
 !ImperviousAll      = 00  ; 00 = Can be attack, 01 = attack will clink on it
 !SmallShadow        = 00  ; 01 = small shadow, 00 = no shadow
@@ -21,7 +21,7 @@
 !DeflectArrow       = 00  ; 01 = deflect arrows
 !WaterSprite        = 00  ; 01 = can only walk shallow water
 !Blockable          = 00  ; 01 = can be blocked by link's shield?
-!Prize              = 00  ; 00-15 = the prize pack the sprite will drop from
+!Prize              = 02  ; 00-15 = the prize pack the sprite will drop from
 !Sound              = 00  ; 01 = Play different sound when taking damage
 !Interaction        = 00  ; ?? No documentation
 !Statue             = 00  ; 01 = Sprite is statue
@@ -56,7 +56,7 @@ Sprite_Darknut_Prep:
   LDA.l Sword : BEQ +
     DEC A
   +
-  TAY
+  AND.b #$03 : TAY
   LDA.w .health, Y : STA.w SprHealth, X
 if !DISABLE_MASKS == 0
   ; Subtype 1 = armored (Masks/garo_mask.asm); subtype 0 is unchanged.
@@ -65,63 +65,115 @@ else
   LDA.b #$80 : STA.w SprDefl, X
   LDA.b #%01100000 : STA.w SprTileDie, X
 endif
+  STZ.w SprMiscA, X
+  STZ.w SprMiscD, X
+  STZ.w SprMiscF, X
+  STZ.w SprTimerE, X
+  ; Stagger the first patrol turn per slot so a group does not move in step.
+  TXA : ASL #3 : CLC : ADC.b #$20 : STA.w SprTimerC, X
+  JSL GetRandomInt : AND.b #$03 : JSR Darknut_SetFacing
   PLB
   RTL
 
+  ; Three sword hits at sword levels 1-3, two at level 4.
   .health
-    db $04, $06, $08, $0A
+    db $06, $0C, $14, $20
 }
 
-DarknutSpeed = 04
+; State:
+;   SprAction (= SprMiscC = SprMiscE)  facing: 0 right, 1 left, 2 down, 3 up
+;   SprTimerD   alert timer (0 = patrol)
+;   SprMiscA    attack phase: 0 none, 1 wind-up, 2 lunge, 3 recover (guard down)
+;   SprTimerC   attack phase timer / patrol segment timer
+;   SprTimerE   lunge cooldown
+;   SprMiscD    frames until the next re-face; $11+ = sliding along a wall
+;   SprMiscF    patrol: 0 walking, 1 standing
+!Darknut_WalkSpeed     = $06
+!Darknut_StalkSpeed    = $0C
+!Darknut_StrafeSpeed   = $08
+!Darknut_BackstepSpeed = $06
+!Darknut_LungeSpeed    = $20
+!Darknut_WindupTime    = 14
+!Darknut_LungeTime     = 18
+!Darknut_RecoverTime   = 28
+!Darknut_LungeCooldown = $30
+!Darknut_ClinkCooldown = $18
+!Darknut_HoldRange     = $18  ; stop advancing this close to Link
+!Darknut_LungeRange    = $38  ; lunge when Link is nearer than this, in front
+!Darknut_LungeAcross   = $0C  ; ... and this close to the sword's lane
+!Darknut_PauseTime     = $20
+!Darknut_WalkBump      = $01  ; bump damage class: half heart
+!Darknut_LungeBump     = $03  ; bump damage class: one heart in green mail
 
 Sprite_Darknut_Main:
 {
-  ; Throttled 16-bit LOS prober with tile solidity raycast (all 4 facings incl. Up).
-  LDA.w SprTimerD, X : BNE .no_probe
+  ; Line-of-sight probe, throttled to every 8th frame per slot. It runs while
+  ; the alert timer is low so a Darknut that still sees Link never drops out.
+  LDA.w SprTimerD, X : CMP.b #$20 : BCS .no_probe
   TXA : EOR.b $1A : AND.b #$07 : BNE .no_probe
     JSR Darknut_CheckLineOfSight : BCC .no_probe
+      LDA.w SprTimerD, X : BNE .already_alert
+        PHX
+        LDA.b #$04 : JSL SpriteSFX_QueueSFX3WithPan
+        PLX
+      .already_alert
       LDA.b #$90 : STA.w SprTimerD, X
   .no_probe
 
-  ; Vanilla guard contact/parry reads the current sprite's weapon offsets.
-  JSL Sprite_Darknut_WeaponHitbox
-  JSL Guard_ParrySwordAttacks
-
-  JSL Sprite_Move
-  JSL Sprite_BounceFromTileCollision
   JSL Sprite_DamageFlash_Long
 
+  ; Sword clash: two points on the blade (tip, middle) are checked every frame.
+  ; The guard is down during the recover phase after a lunge (SprMiscA = 3).
+  LDA.w SprRecoil, X : PHA
+  LDA.w SprMiscA, X : CMP.b #$03 : BEQ .guard_down
+    LDA.b #$00 : JSL Sprite_Darknut_WeaponHitbox
+    JSL Guard_ParrySwordAttacks
+    LDA.b #$01 : JSL Sprite_Darknut_WeaponHitbox
+    JSL Guard_ParrySwordAttacks
+  .guard_down
+  PLA : BNE .no_clink
+  LDA.w SprRecoil, X : BEQ .no_clink
+    ; A clink cancels the attack, keeps the Darknut alert, delays its next lunge.
+    JSR Darknut_CancelAttack
+    LDA.b #$FF : STA.w SprTimerD, X
+    LDA.b #!Darknut_ClinkCooldown : STA.w SprTimerE, X
+  .no_clink
+
   JSL Sprite_CheckIfRecoiling
+  LDA.w SprRecoil, X : BEQ .not_recoiling
+    JSR Darknut_CancelAttack
+    RTS
+  .not_recoiling
+
+  JSL Sprite_Move
+  JSL Sprite_CheckTileCollision
 
   ; Taking damage triggers alert
 if !DISABLE_MASKS == 0
-  JSL Darknut_CheckDamage : BCC .no_dano ; armored: Garo counter only
+  JSL Darknut_CheckDamage : BCC .no_hit ; armored: Garo counter only
 else
-  JSL Sprite_CheckDamageFromPlayer : BCC .no_dano
+  JSL Sprite_CheckDamageFromPlayer : BCC .no_hit
 endif
     LDA.b #$FF : STA.w SprTimerD, X
-  .no_dano
+    JSR Darknut_CancelAttack
+  .no_hit
+  JSL Sprite_CheckDamageToPlayer
 
   ; SprTimerA triggers chase (used by vanilla guard routines)
-  LDA.w SprTimerA, X : BEQ +
+  LDA.w SprTimerA, X : BEQ .no_hurry
     LDA.b #$90 : STA.w SprTimerD, X
-  +
+  .no_hurry
 
-  ; SprTimerD > 0 means alerted (from LOS prober, damage, or SprTimerA)
-  LDA.w SprTimerD, X : BEQ ++
-    LDA.b #$08 : JSL Sprite_ApplySpeedTowardsPlayer
-    JSL Sprite_DirectionToFacePlayer
-    TYA
-    STA.w SprMiscC, X
-    STA.w SprMiscE, X
-    STA.w SprAction, X
-    JSL Guard_ChaseLinkOnOneAxis
-    JMP +++
-  ++
-  JSR Sprite_Darknut_BasicMove
-  JSR Goriya_HandleTileCollision
-  +++
-
+  LDA.w SprMiscA, X : BEQ .no_attack
+    JSR Darknut_Attack
+    BRA .animate
+  .no_attack
+  LDA.w SprTimerD, X : BEQ .calm
+    JSR Darknut_Stalk
+    BRA .animate
+  .calm
+  JSR Darknut_Patrol
+  .animate
   JSR Darknut_SyncFrame
 
   LDA.w SprAction, X
@@ -287,43 +339,265 @@ Darknut_CheckLineOfSight:
   RTS
 }
 
-Sprite_Darknut_BasicMove:
+; A = facing (0 = right, 1 = left, 2 = down, 3 = up).
+Darknut_SetFacing:
 {
-  LDA.w SprAction, X
-  JSL JumpTableLocal
+  STA.w SprAction, X
+  STA.w SprMiscC, X
+  STA.w SprMiscE, X
+  RTS
+}
 
-  dw MoveRight
-  dw MoveLeft
-  dw MoveDown
-  dw MoveUp
-
-  MoveUp:
-  {
-    LDA.b #-DarknutSpeed : STA.w SprYSpeed, X
-    STZ.w SprXSpeed, X
+; A = speed, Y = direction. Writes only the axis that direction lies on.
+Darknut_SetDirSpeed:
+{
+  CPY.b #$02 : BCS .vertical
+    CPY.b #$01 : BNE .store_x
+      EOR.b #$FF : INC A
+    .store_x
+    STA.w SprXSpeed, X
     RTS
-  }
+  .vertical
+  CPY.b #$03 : BNE .store_y
+    EOR.b #$FF : INC A
+  .store_y
+  STA.w SprYSpeed, X
+  RTS
+}
 
-  MoveDown:
-  {
-    LDA.b #DarknutSpeed : STA.w SprYSpeed, X
+; A = speed. Walk straight along the current facing.
+Darknut_MoveFacing:
+{
+  STZ.w SprXSpeed, X
+  STZ.w SprYSpeed, X
+  LDY.w SprAction, X
+  JMP Darknut_SetDirSpeed
+}
+
+Darknut_CancelAttack:
+{
+  STZ.w SprMiscA, X
+  STZ.w SprMiscD, X
+  LDA.b #!Darknut_WalkBump : STA.w SprBump, X
+  RTS
+}
+
+; Pick a facing that differs from the current one.
+Darknut_RandomFacing:
+{
+  JSL GetRandomInt : AND.b #$03
+  CMP.w SprAction, X : BNE .differs
+    EOR.b #$01
+  .differs
+  JMP Darknut_SetFacing
+}
+
+; Out: $04 = |dx| (capped $FF), $05 = |dy|, $06 = Link's side on X
+; (0 right, 1 left), $07 = Link's side on Y (2 below, 3 above).
+Darknut_LinkDeltas:
+{
+  LDA.w SprXH, X : XBA : LDA.w SprX, X
+  REP #$20
+  SEC : SBC.b $22 : STA.b $08
+  BPL .dx_positive
+    EOR.w #$FFFF : INC A
+  .dx_positive
+  CMP.w #$0100 : BCC .dx_ok
+    LDA.w #$00FF
+  .dx_ok
+  STA.b $0C
+  SEP #$20
+  LDA.w SprYH, X : XBA : LDA.w SprY, X
+  REP #$20
+  SEC : SBC.b $20 : SEC : SBC.w #$0008 : STA.b $0A
+  BPL .dy_positive
+    EOR.w #$FFFF : INC A
+  .dy_positive
+  CMP.w #$0100 : BCC .dy_ok
+    LDA.w #$00FF
+  .dy_ok
+  STA.b $0E
+  SEP #$20
+  LDA.b $0C : STA.b $04
+  LDA.b $0E : STA.b $05
+  LDY.b #$00
+  LDA.b $09 : BMI .link_right
+    INY
+  .link_right
+  STY.b $06
+  LDY.b #$02
+  LDA.b $0B : BMI .link_below
+    INY
+  .link_below
+  STY.b $07
+  RTS
+}
+
+; Face Link along the axis he is farther away on; the current axis keeps an
+; 8 px advantage so the Darknut does not flip facing on a diagonal.
+Darknut_FaceLink:
+{
+  LDA.w SprAction, X : CMP.b #$02 : BCS .facing_vertical
+    LDA.b $04 : CLC : ADC.b #$08 : BCS .horizontal
+    CMP.b $05 : BCC .vertical
+  .horizontal
+  LDA.b $06
+  JMP Darknut_SetFacing
+  .facing_vertical
+  LDA.b $05 : CLC : ADC.b #$08 : BCS .vertical
+  CMP.b $04 : BCC .horizontal
+  .vertical
+  LDA.b $07
+  JMP Darknut_SetFacing
+}
+
+; Alerted: keep the sword pointed at Link, close to sword range, side-step into
+; his lane, slide along walls, lunge when he stands in front of the blade.
+Darknut_Stalk:
+{
+  JSR Darknut_LinkDeltas
+  LDA.w SprMiscD, X : BNE .keep_facing
+    JSR Darknut_FaceLink
+    LDA.b #$10 : STA.w SprMiscD, X
+    BRA .faced
+  .keep_facing
+  DEC.w SprMiscD, X
+  .faced
+  ; $08 = distance along the facing, $09 = across it,
+  ; $0A = Link's side along it, $0B = Link's side across it.
+  LDA.w SprAction, X : CMP.b #$02 : BCS .map_vertical
+    LDA.b $04 : STA.b $08
+    LDA.b $05 : STA.b $09
+    LDA.b $06 : STA.b $0A
+    LDA.b $07 : STA.b $0B
+    BRA .mapped
+  .map_vertical
+  LDA.b $05 : STA.b $08
+  LDA.b $04 : STA.b $09
+  LDA.b $07 : STA.b $0A
+  LDA.b $06 : STA.b $0B
+  .mapped
+  LDY.w SprAction, X
+  LDA.w SprCollision, X : AND.w Darknut_FacingBit, Y : BEQ .no_wall
+    LDA.w SprMiscD, X : CMP.b #$11 : BCC .start_slide
+      ; Already sliding and blocked again: turn around.
+      TYA : EOR.b #$01 : JSR Darknut_SetFacing
+      BRA .slide
+    .start_slide
+    LDA.b $0B : JSR Darknut_SetFacing
+    LDA.b #$20 : STA.w SprMiscD, X
+    BRA .slide
+  .no_wall
+  LDA.w SprMiscD, X : CMP.b #$11 : BCC .not_sliding
+    .slide
+    LDA.b #!Darknut_StalkSpeed
+    JMP Darknut_MoveFacing
+  .not_sliding
+  ; Lunge when Link stands in the lane in front of the sword.
+  LDA.w SprTimerE, X : BNE .no_lunge
+  LDA.b $0A : CMP.w SprAction, X : BNE .no_lunge
+  LDA.b $09 : CMP.b #!Darknut_LungeAcross : BCS .no_lunge
+  LDA.b $08 : CMP.b #!Darknut_LungeRange : BCS .no_lunge
+    LDA.b #$01 : STA.w SprMiscA, X
+    LDA.b #!Darknut_WindupTime : STA.w SprTimerC, X
     STZ.w SprXSpeed, X
-    RTS
-  }
-
-  MoveLeft:
-  {
-    LDA.b #-DarknutSpeed : STA.w SprXSpeed, X
     STZ.w SprYSpeed, X
     RTS
-  }
+  .no_lunge
+  STZ.w SprXSpeed, X
+  STZ.w SprYSpeed, X
+  LDA.b $0A : CMP.w SprAction, X : BNE .no_advance
+  LDA.b $08 : CMP.b #!Darknut_HoldRange : BCC .no_advance
+    LDY.w SprAction, X
+    LDA.b #!Darknut_StalkSpeed : JSR Darknut_SetDirSpeed
+  .no_advance
+  LDA.b $09 : CMP.b #$04 : BCC .no_strafe
+    LDY.b $0B
+    LDA.b #!Darknut_StrafeSpeed : JSR Darknut_SetDirSpeed
+  .no_strafe
+  RTS
+}
 
-  MoveRight:
-  {
-    LDA.b #DarknutSpeed : STA.w SprXSpeed, X
+; Lunge attack: wind-up (step back) -> lunge -> recover (guard down).
+Darknut_Attack:
+{
+  LDA.w SprMiscA, X : CMP.b #$02 : BEQ .lunge
+  BCS .recover
+  ; Phase 1, wind-up: hold the frame and step back so the lunge reads.
+  LDA.b #$02 : STA.w SprTimerB, X
+  LDA.w SprTimerC, X : BEQ .start_lunge
+    STZ.w SprXSpeed, X
     STZ.w SprYSpeed, X
-    RTS
-  }
+    LDA.w SprAction, X : EOR.b #$01 : TAY
+    LDA.b #!Darknut_BackstepSpeed
+    JMP Darknut_SetDirSpeed
+  .start_lunge
+  INC.w SprMiscA, X
+  LDA.b #!Darknut_LungeTime : STA.w SprTimerC, X
+  LDA.b #!Darknut_LungeBump : STA.w SprBump, X
+  PHX
+  LDA.b #$02 : JSL SpriteSFX_QueueSFX2WithPan
+  PLX
+  .lunge
+  ; Phase 2: charge straight ahead until time runs out or a wall stops it.
+  LDA.w SprTimerB, X : CMP.b #$04 : BCC .fast_anim
+    LDA.b #$03 : STA.w SprTimerB, X
+  .fast_anim
+  LDY.w SprAction, X
+  LDA.w SprCollision, X : AND.w Darknut_FacingBit, Y : BNE .end_lunge
+  LDA.w SprTimerC, X : BEQ .end_lunge
+    LDA.b #!Darknut_LungeSpeed
+    JMP Darknut_MoveFacing
+  .end_lunge
+  LDA.b #$03 : STA.w SprMiscA, X
+  LDA.b #!Darknut_RecoverTime : STA.w SprTimerC, X
+  LDA.b #!Darknut_WalkBump : STA.w SprBump, X
+  STZ.w SprXSpeed, X
+  STZ.w SprYSpeed, X
+  RTS
+  .recover
+  ; Phase 3: guard down. Frozen, cannot parry, sword deals no damage.
+  LDA.b #$02 : STA.w SprTimerB, X
+  STZ.w SprXSpeed, X
+  STZ.w SprYSpeed, X
+  LDA.w SprTimerC, X : BNE .still_recovering
+    JSR Darknut_CancelAttack
+    JSL GetRandomInt : AND.b #$1F : CLC : ADC.b #!Darknut_LungeCooldown : STA.w SprTimerE, X
+  .still_recovering
+  RTS
+}
+
+; Calm: walk a segment, stand and glance in a new direction, repeat.
+Darknut_Patrol:
+{
+  STZ.w SprMiscD, X
+  LDA.w SprMiscF, X : BNE .paused
+    LDY.w SprAction, X
+    LDA.w SprCollision, X : AND.w Darknut_FacingBit, Y : BEQ .no_wall
+      JSR Darknut_RandomFacing
+      BRA .walk
+    .no_wall
+    LDA.w SprTimerC, X : BNE .walk
+      INC.w SprMiscF, X
+      LDA.b #!Darknut_PauseTime : STA.w SprTimerC, X
+      BRA .stand
+    .walk
+    LDA.b #!Darknut_WalkSpeed
+    JMP Darknut_MoveFacing
+  .paused
+  LDA.w SprTimerC, X : BEQ .resume
+  CMP.b #$10 : BNE .stand
+    JSR Darknut_RandomFacing
+  .stand
+  STZ.w SprXSpeed, X
+  STZ.w SprYSpeed, X
+  LDA.b #$02 : STA.w SprTimerB, X
+  RTS
+  .resume
+  STZ.w SprMiscF, X
+  JSL GetRandomInt : AND.b #$3F : CLC : ADC.b #$30 : STA.w SprTimerC, X
+  LDA.b #!Darknut_WalkSpeed
+  JMP Darknut_MoveFacing
 }
 
 Sprite_Darknut_Draw:
@@ -457,3 +731,14 @@ DarknutDrawYOffsets:
   dw 0, 8
   dw 0, 8
   dw 0, 8
+
+; Sword clash points relative to the sprite, two per facing (tip, middle).
+; Index = facing * 2 + point: right, left, down, up.
+DarknutWeaponBoxX:
+  db 23, 15, -9, -1, 3, 3, 3, 3
+DarknutWeaponBoxY:
+  db 15, 15, 15, 15, 23, 15, -10, -3
+
+; SprCollision bit for a wall in front of each facing.
+Darknut_FacingBit:
+  db $01, $02, $04, $08
