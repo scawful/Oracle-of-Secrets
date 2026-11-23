@@ -197,6 +197,15 @@ org $1BED24 ; @hook module=Masks name=FierceDeity_SwordPalExitHook kind=jml targ
   NOP
 assert pc() == $1BED29
 
+; 8. LinkOAM_DrawSwordSwingTip ($0DACE0, M=16, X=16): suppress vanilla Master Sword 8x8
+;    blade-tip overlay ($3E/$3F/$2F/$05) while wearing owned Fierce Deity ($0D) so the
+;    Double Helix Sword renders cleanly without the Master Sword tip stamped on top!
+;    Replaces 4 bytes: LDA.l $7EF359 ($AF $59 $F3 $7E).
+org $0DACE0 ; @hook module=Masks name=FierceDeity_SuppressSwordTipOverlay kind=jsl target=FierceDeity_SuppressSwordTipOverlay expected_m=16 expected_x=16 protected_size=4
+  assert read4($0DACE0) == $7EF359AF, "LinkOAM_DrawSwordSwingTip $7EF359 load moved"
+  JSL FierceDeity_SuppressSwordTipOverlay|$800000
+assert pc() == $0DACE4
+
 ; ==============================================================================
 ; Bank $6C:D000..$6C:FFFF Exclusive Code & Tables (12 KiB slice after Wardrobe)
 ; ==============================================================================
@@ -496,6 +505,20 @@ FierceDeity_SwordPalExitHook:
   RTL
 }
 
+; Hook at LinkOAM_DrawSwordSwingTip ($0DACE0, M=16, X=16).
+; Suppresses vanilla Master Sword 8x8 tip overlay ($3E/$3F/$2F/$05) while wearing owned
+; Fierce Deity ($0D); returns real equipped sword level ($7EF359) otherwise.
+FierceDeity_SuppressSwordTipOverlay:
+{
+  LDA.l $7E02B2 : AND.w #$00FF : CMP.w #!MaskID_FierceDeity : BNE .vanilla
+  LDA.l FierceDeityMaskOwned : AND.w #$00FF : CMP.w #$0001 : BNE .vanilla
+    LDA.w #$0000
+    RTL
+.vanilla
+  LDA.l $7EF359
+  RTL
+}
+
 ; Called from MirrorShield_RefreshColor8 ($0ED73C, M/X=8) on normal equipment refresh / shock recovery.
 ; Keeps Double Helix Sword SP-5 palette synced without touching electrocution zap/bunny frames.
 ; Preserves A/X/Y/DBR/P.
@@ -663,11 +686,12 @@ ExtraMasks_FierceDeityMeleeBoost:
   RTL
 }
 
-; Spawn offsets (16-bit) ahead of Link's Double Helix Sword tip by $2F (0=U, 2=D, 4=L, 6=R).
+; Spawn offsets (16-bit) cleanly off the forked Double Helix Sword tip (+14 px from Link center)
+; by $2F (0=U, 2=D, 4=L, 6=R) so the Crescent Wave peels ahead of the blade without covering it!
 HelixBeam_SpawnOffX16:
-  dw $0008, $0008, $0000, $0010
+  dw $0008, $0008, $FFFA, $0016
 HelixBeam_SpawnOffY16:
-  dw $0000, $0010, $0008, $0008
+  dw $FFFA, $0016, $0008, $0008
 
 ; Called from MagicRing_CheckForLight ($079C77, M/X=8) on every sword swing!
 ; If wearing owned Fierce Deity Mask ($0D) and MP >= 4 (and no Helix Beam already flying),
@@ -1949,6 +1973,7 @@ ExtraMasks_EmitRelOam_Near:
   INX
   RTS
 .offscreen
+ExtraMasks_EmitOffscreenOam_Near:
   LDA.b #$00 : STA.b ($90), Y : INY
   LDA.b #$F0 : STA.b ($90), Y : INY
   LDA.b $02 : STA.b ($90), Y : INY
@@ -2034,19 +2059,28 @@ HelixBeam_DrawOam_Near:
   LDA.b #$02 : STA.b $07                ; 16x16
   JSR ExtraMasks_EmitRelOam_Near
 
-  ; Slot 1: trailing orb A (dx=$0A, dy=-4+wave)
-  LDA.b $0A : STA.b $0E
-  LDA.b #$FC : CLC : ADC.b $04 : STA.b $0F
+  ; Slot 1: trailing orb A (unfurls after SpinPhase >= 2 so it never covers Link's sword/face!)
   LDA.b $06 : STA.b $02
   LDA.b #$3A : STA.b $03
   LDA.b #$00 : STA.b $07                ; 8x8
+  LDA.l HelixBeam_SpinPhase : CMP.b #$02 : BCS .h_orb_a
+    JSR ExtraMasks_EmitOffscreenOam_Near
+    BRA .h_slot2
+.h_orb_a
+  LDA.b $0A : STA.b $0E
+  LDA.b #$FC : CLC : ADC.b $04 : STA.b $0F
   JSR ExtraMasks_EmitRelOam_Near
 
-  ; Slot 2: trailing orb B (dx=$0B, dy=-4-wave, opposite spin frame)
-  LDA.b $0B : STA.b $0E
-  LDA.b #$FC : CLC : ADC.b $05 : STA.b $0F
+.h_slot2
+  ; Slot 2: trailing orb B (unfurls after SpinPhase >= 4 so it never covers Link's face!)
   LDA.b $06 : EOR.b #$13 : STA.b $02    ; flips $0A <-> $19!
   LDA.b #$7A : STA.b $03
+  LDA.l HelixBeam_SpinPhase : CMP.b #$04 : BCS .h_orb_b
+    JSR ExtraMasks_EmitOffscreenOam_Near
+    RTS
+.h_orb_b
+  LDA.b $0B : STA.b $0E
+  LDA.b #$FC : CLC : ADC.b $05 : STA.b $0F
   JSR ExtraMasks_EmitRelOam_Near
   RTS
 
@@ -2084,18 +2118,27 @@ HelixBeam_DrawOam_Near:
   LDA.b $0D : STA.b $03
   JSR ExtraMasks_EmitRelOam_Near
 
-  ; Slot 2: trailing orb A (dx=-4+wave, dy=$0A)
-  LDA.b #$FC : CLC : ADC.b $04 : STA.b $0E
-  LDA.b $0A : STA.b $0F
+  ; Slot 2: trailing orb A (unfurls after SpinPhase >= 2 so it never covers Link's sword/face!)
   LDA.b $06 : STA.b $02
   LDA.b #$3A : STA.b $03
+  LDA.l HelixBeam_SpinPhase : CMP.b #$02 : BCS .v_orb_a
+    JSR ExtraMasks_EmitOffscreenOam_Near
+    BRA .v_slot3
+.v_orb_a
+  LDA.b #$FC : CLC : ADC.b $04 : STA.b $0E
+  LDA.b $0A : STA.b $0F
   JSR ExtraMasks_EmitRelOam_Near
 
-  ; Slot 3: trailing orb B (dx=-4-wave, dy=$0B)
-  LDA.b #$FC : CLC : ADC.b $05 : STA.b $0E
-  LDA.b $0B : STA.b $0F
+.v_slot3
+  ; Slot 3: trailing orb B (unfurls after SpinPhase >= 4!)
   LDA.b $06 : EOR.b #$13 : STA.b $02
   LDA.b #$BA : STA.b $03
+  LDA.l HelixBeam_SpinPhase : CMP.b #$04 : BCS .v_orb_b
+    JSR ExtraMasks_EmitOffscreenOam_Near
+    RTS
+.v_orb_b
+  LDA.b #$FC : CLC : ADC.b $05 : STA.b $0E
+  LDA.b $0B : STA.b $0F
   JSR ExtraMasks_EmitRelOam_Near
   RTS
 }

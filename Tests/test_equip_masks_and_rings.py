@@ -73,6 +73,7 @@ def _assemble(folder: Path) -> tuple[bytes, dict[str, int]]:
     put_rom(0x1D863A, bytes.fromhex("9E D0 0D A9 80"))
     put_rom(0x00D2FC, bytes.fromhex("E2 30 AB 6B"))
     put_rom(0x1BED24, bytes.fromhex("E2 30 E6 15 6B"))
+    put_rom(0x0DACE0, bytes.fromhex("AF 59 F3 7E"))
 
     # Ancilla_TileCollisionBehaviorClass1.interaction ($088853): tile $01 = solid wall ($01),
     # tile $08 = water ($08, passable by magic), tile $20 = pit ($00, passable by magic).
@@ -640,9 +641,10 @@ class TestEquipMasksAndRings(unittest.TestCase):
         self.assertTrue(c_fired)
         self.assertEqual(fx.get(0x7EF36E), 0x0C, "Helix beam costs 4 MP")
         self.assertEqual(fx.get(0x012E), 0x37, "Helix beam plays SFX2.37")
-        self.assertEqual(fx.word16(0x7ECF15), 0x0110, "Right beam spawns ahead at sword tip (x+$10)")
+        self.assertEqual(fx.word16(0x7ECF15), 0x0116, "Right beam spawns cleanly past sword tip (x+$16)")
 
-        # Horizontal OAM emits 3 sprites (16x16 $07 CrescentR + 2x 8x8 twirling orbs $0A/$19)
+        # Horizontal OAM emits 3 sprites (16x16 $07 CrescentR + 2x 8x8 twirling orbs $0A/$19;
+        # orbs start hidden at Y=$F0 on SpinPhase 0 so they never overlap Link's sword/face!)
         fx.reset_oam()
         fx.run_jsl("ExtraMasks_RenderOam", db=0x0D)
         h_oam = fx.read_oam()
@@ -650,14 +652,15 @@ class TestEquipMasksAndRings(unittest.TestCase):
         self.assertEqual(h_oam[0][2], 0x07)
         self.assertEqual(h_oam[0][4] & 0x02, 2, "Horizontal crescent is 16x16")
         self.assertEqual({h_oam[1][2], h_oam[2][2]}, {0x0A, 0x19})
+        self.assertEqual((h_oam[1][1], h_oam[2][1]), (0xF0, 0xF0), "Orbs stay hidden on frame 0")
 
-        # Slot 0: melee-reeling foe at x=$0118 (SprRecoil=8 -> skipped!)
-        fx.place_sprite(0, 0x41, 0x0118, 0x0100, state=9, hp=10)
+        # Slot 0: melee-reeling foe at x=$011E (SprRecoil=8 -> skipped!)
+        fx.place_sprite(0, 0x41, 0x011E, 0x0100, state=9, hp=10)
         fx.put(0x0EA0 + 0, 8)
-        # Slot 1: weak foe at x=$0124 (hp=6 -> killed AND beam cleaves straight through!)
-        fx.place_sprite(1, 0x41, 0x0124, 0x0100, state=9, hp=6)
-        # Slot 2: tough foe behind at x=$0138 (hp=14 -> takes 8 dmg -> 6 hp & bursts beam!)
-        fx.place_sprite(2, 0x41, 0x0138, 0x0100, state=9, hp=14)
+        # Slot 1: weak foe at x=$012A (hp=6 -> killed AND beam cleaves straight through!)
+        fx.place_sprite(1, 0x41, 0x012A, 0x0100, state=9, hp=6)
+        # Slot 2: tough foe behind at x=$013E (hp=14 -> takes 8 dmg -> 6 hp & bursts beam!)
+        fx.place_sprite(2, 0x41, 0x013E, 0x0100, state=9, hp=14)
         fx.put(0x012F, 0)
         for _ in range(12):
             fx.run_jsl("ExtraMasks_FrameTick")
@@ -734,8 +737,15 @@ class TestEquipMasksAndRings(unittest.TestCase):
         fx.run_jsl(0x1BED24, m16=True, x16=True, db=0x1B)
         self.assertEqual(fx.word16(0x7EC6B4), 0x7FF9)
 
+        # 4b. LinkOAM_DrawSwordSwingTip ($0DACE0) suppresses vanilla Master Sword tip overlay in FD mode
+        fx.put(0x7EF359, 0x02)
+        a_fd_tip, _, _ = fx.run_jsl("FierceDeity_SuppressSwordTipOverlay", m16=True, x16=True, db=0x0D)
+        self.assertEqual(a_fd_tip & 0x00FF, 0, "Fierce Deity must suppress vanilla Master Sword tip overlay")
+
         # 5. Unmasking calls FierceDeity_RestoreVanillaSword -> clears flag & calls vanilla decomp+palette!
         fx.put(0x02B2, 0x00)
+        a_hum_tip, _, _ = fx.run_jsl("FierceDeity_SuppressSwordTipOverlay", m16=True, x16=True, db=0x0D)
+        self.assertEqual(a_hum_tip & 0x00FF, 2, "Unmasked Human Link restores vanilla Master Sword tip overlay")
         fx.decomp_sword_calls = 0
         fx.load_sword_pal_calls = 0
         fx.run_jsl("FierceDeity_RestoreVanillaSword", db=0x3A)
