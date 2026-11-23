@@ -663,15 +663,31 @@ def render_tile16_rgba(words: tuple[int, int, int, int],
 
 
 def read_room_header(rom: bytes, room_id: int) -> dict[str, int] | None:
-    """Read dungeon room header directly from ROM (mirrors yaze Room::LoadHeader)."""
+    """Read dungeon room header directly from ROM (supports OOSR v1 & v2)."""
     if PC_ROOM_HEADER_PTR + 2 >= len(rom) or PC_ROOM_HEADER_BANK >= len(rom):
         return None
-    hdr_ptr_snes = rom[PC_ROOM_HEADER_PTR] | (rom[PC_ROOM_HEADER_PTR + 1] << 8) | (rom[PC_ROOM_HEADER_PTR + 2] << 16)
-    table_pc = snes_to_pc(hdr_ptr_snes) + room_id * 2
-    if table_pc + 1 >= len(rom):
-        return None
     bank = rom[PC_ROOM_HEADER_BANK]
-    room_snes = (bank << 16) | read_u16(rom, table_pc)
+    table_pc = -1
+    if (
+        len(rom) >= 0x07FE80 + 32
+        and rom[0x07FE80:0x07FE84] == b"OOSR"
+        and read_u16(rom, 0x07FE84) >= 2
+    ):
+        room_count = read_u16(rom, 0x07FE86)
+        ext_base = read_u16(rom, 0x07FE92)
+        ext_hdr_snes = rom[0x07FE94] | (rom[0x07FE95] << 8) | (rom[0x07FE96] << 16)
+        if ext_base <= room_id < room_count and ext_hdr_snes:
+            table_pc = snes_to_pc(ext_hdr_snes) + (room_id - ext_base) * 2
+            bank = (ext_hdr_snes >> 16) & 0xFF
+    if table_pc < 0:
+        hdr_ptr_snes = rom[PC_ROOM_HEADER_PTR] | (rom[PC_ROOM_HEADER_PTR + 1] << 8) | (rom[PC_ROOM_HEADER_PTR + 2] << 16)
+        table_pc = snes_to_pc(hdr_ptr_snes) + room_id * 2
+    if table_pc < 0 or table_pc + 1 >= len(rom):
+        return None
+    ptr16 = read_u16(rom, table_pc)
+    if ptr16 < 0x8000:
+        return None
+    room_snes = (bank << 16) | ptr16
     loc = snes_to_pc(room_snes)
     if loc < 0 or loc + 13 >= len(rom):
         return None

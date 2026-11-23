@@ -1159,10 +1159,12 @@ ExtendedDungeonMap          = $7EF47F ; 2 bytes  ($7EF47F..$7EF480): Dungeon Map
 assert ExtendedDungeonKeys == $7EF46B && ExtendedDungeonMap+2 <= $7EF49F, "OOSD expanded dungeon SRAM overlapped $7EF49F"
 
 ; =========================================================
-; Jabu offering route. Exact signatures keep unrelated old-save values inert.
+; Jabu offering route & OOA water level state.
+; Exact signatures keep unrelated old-save values inert.
 ; Allocated in FreeBlock_Dreams right after OOSD ($7EF46B..$7EF480).
 EonJabuQuest            = $7EF481
-assert EonJabuQuest == $7EF481 && EonJabuQuest+1 <= $7EF49F, "EonJabuQuest SRAM overlapped OOSD or $7EF49F"
+JabuWaterLevel          = $7EF482 ; 0=Drained, 1=B1 Flooded, 2=1F & B1 Flooded
+assert EonJabuQuest == $7EF481 && JabuWaterLevel+1 <= $7EF49F, "EonJabu SRAM overlapped OOSD or $7EF49F"
 if defined("DISABLE_SPRITES") && defined("DISABLE_PATCHES")
   if !DISABLE_SPRITES == 0 && !DISABLE_PATCHES == 0
     !EON_JABU_QUEST = 1
@@ -1173,6 +1175,19 @@ endif
 !JabuPearl   = $A3
 !JabuMawOpen = $A4
 !JabuEntrance = $9E
+
+; =========================================================
+; OOSR v2 Expanded Dungeon Room Flags ($0140..$014F, 16 x 2 = 32 bytes)
+; Strictly inside the native five-page checksum & new-file clear block
+; ($7EF000-$7EF4FF). Strictly avoids $7EF33F (indexed by vanilla $0DDEB3
+; and Menu/menu_hud.asm via `LDA.l $7EF33F,X` when selected item index X=0).
+;   - $0140..$014E (30 B): $7EF320..$7EF33D (FreeBlock_Items $7EF310..$7EF33E)
+;   - $014F         ( 2 B): $7EF4E2..$7EF4E3 (FreeBlock_DreamsTail $7EF4E1..$7EF4FE)
+!OOSR2_DEFINED          = 1
+ExtendedRoomFlags_140   = $7EF320
+ExtendedRoomFlags_14F   = $7EF4E2
+assert ExtendedRoomFlags_140 >= FreeBlock_Items && ExtendedRoomFlags_140+30 < $7EF33F, "ExtendedRoomFlags_140 approached $7EF33F"
+assert ExtendedRoomFlags_14F >= FreeBlock_DreamsTail && ExtendedRoomFlags_14F+2 <= $7EF4FE, "ExtendedRoomFlags_14F escaped FreeBlock_DreamsTail"
 
 ; END OF SRAM DEFINITIONS
 ; =========================================================

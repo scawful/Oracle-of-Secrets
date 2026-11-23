@@ -671,12 +671,18 @@ class ExpandedRoomsAndEntrancesTests(unittest.TestCase):
         self.assertTrue(all(b == 0xFF for b in rom[0x07FED0:0x080000]))
 
         # Extended Bank $09 sprite table + Bank $01 pot terminators + Bank $22/$A7 Rm $0128
+        live_raw = self.live_proj_rom.read_bytes()
+        live_had_oosr = live_raw[0x07FE80:0x07FE84] == b"OOSR"
         for i in range(24):
-            self.assertEqual(int.from_bytes(rom[0x04EABC + i * 2 : 0x04EABE + i * 2], "little"), 0xEAEC)
+            ptr = int.from_bytes(rom[0x04EABC + i * 2 : 0x04EABE + i * 2], "little")
+            if i == 0 or not live_had_oosr:
+                self.assertEqual(ptr, 0xEAEC)
+            else:
+                self.assertEqual(ptr, int.from_bytes(live_raw[0x04EABC + i * 2 : 0x04EABE + i * 2], "little"))
+                self.assertGreaterEqual(ptr, 0x8000)
             self.assertEqual(int.from_bytes(rom[0x00DDB9 + i * 2 : 0x00DDBB + i * 2], "little"), 0xFFFE)
         self.assertEqual(rom[0x04EAEC:0x04EAEE], b"\x00\xFF")
         # Live ROM relocates Rm $0101 (11 B) & Rm $0108 (17 B) starting at 0x04EAEE; remaining bytes before 0x04EC88 are zero.
-        live_raw = self.live_proj_rom.read_bytes()
         expected_reloc_end = 0x04EAEE
         for rid in (0x0101, 0x0108):
             old_ptr = int.from_bytes(live_raw[0x04D2B2 + rid * 2 : 0x04D2B4 + rid * 2], "little")
@@ -691,6 +697,11 @@ class ExpandedRoomsAndEntrancesTests(unittest.TestCase):
                 payload = live_raw[old_pc : end_old + 1]
                 self.assertEqual(rom[new_pc : new_pc + len(payload)], payload)
                 expected_reloc_end = max(expected_reloc_end, new_pc + len(payload))
+            elif 0x04EAEE <= old_pc < 0x04EC88:
+                end_old = old_pc + 1
+                while live_raw[end_old] != 0xFF:
+                    end_old += 3
+                expected_reloc_end = max(expected_reloc_end, end_old + 1)
         self.assertTrue(all(b == 0 for b in rom[expected_reloc_end:0x04EC88]))
         self.assertEqual(int.from_bytes(rom[0x110250:0x110252], "little"), 0xB650)
         self.assertEqual(int.from_bytes(rom[0x0F8378:0x0F837B], "little"), 0xA7F000)
@@ -753,7 +764,23 @@ class ExpandedRoomsAndEntrancesTests(unittest.TestCase):
 
                 rom = rom_p.read_bytes()
                 self.assertEqual(rom[0x07FE80:0x07FE84], b"OOSR")
-                self.assertEqual(int.from_bytes(rom[0x07FE86:0x07FE88], "little"), 0x0140)
+                self.assertEqual(int.from_bytes(rom[0x07FE84:0x07FE86], "little"), 0x0002)
+                self.assertEqual(int.from_bytes(rom[0x07FE86:0x07FE88], "little"), 0x0150)
+                self.assertEqual(int.from_bytes(rom[0x07FE92:0x07FE94], "little"), 0x0140)
+                self.assertEqual(int.from_bytes(rom[0x07FE94:0x07FE98], "little"), 0x0022FE00)
+                self.assertEqual(int.from_bytes(rom[0x07FE98:0x07FE9C], "little"), 0x0009EC00)
+                self.assertEqual(int.from_bytes(rom[0x07FE9C:0x07FEA0], "little"), 0x000FFEF0)
+                for idx in range(16):
+                    self.assertEqual(
+                        int.from_bytes(rom[0x04EC00 + idx * 2 : 0x04EC02 + idx * 2], "little"),
+                        0xEAEC,
+                        f"$09:EC{idx*2:02X} not initialized to ExpandedRooms_EmptySpriteList",
+                    )
+                    self.assertEqual(
+                        int.from_bytes(rom[0x07FEF0 + idx * 2 : 0x07FEF2 + idx * 2], "little"),
+                        0x0000,
+                        f"$0F:FEF0+{idx*2:02X} not zero-initialized",
+                    )
                 self.assertEqual(int.from_bytes(rom[0x04C298:0x04C29A], "little"), 0xD2B2)
                 self.assertEqual(int.from_bytes(rom[0x00DDB9:0x00DDBB], "little"), 0xFFFE)
                 self.assertEqual(int.from_bytes(rom[0x00DDE5:0x00DDE7], "little"), 0xFFFE)
@@ -765,9 +792,19 @@ class ExpandedRoomsAndEntrancesTests(unittest.TestCase):
 
         rom_copy = self.tmpdir / "cpu_test.sfc"
         shutil.copyfile(self.staged_asm_rom, rom_copy)
-        # Write a sentinel message ID for Rm $0128 ($0F:FEA0) in test copy to prove table dispatch
+        # Populate sentinel v1/v2 table entries in a scratch ROM copy to prove table dispatch
         raw = bytearray(rom_copy.read_bytes())
-        raw[0x07FEA0:0x07FEA2] = (0x01AB).to_bytes(2, "little")
+        raw[0x07FEA0:0x07FEA2] = (0x01AB).to_bytes(2, "little")  # Rm $0128 msg
+        raw[0x07FEF0:0x07FEF2] = (0x02CD).to_bytes(2, "little")  # Rm $0140 msg
+        raw[0x07FF0E:0x07FF10] = (0x02EF).to_bytes(2, "little")  # Rm $014F msg
+        raw[0x04EC00:0x04EC02] = (0xBEE1).to_bytes(2, "little")  # Rm $0140 spr
+        raw[0x04EC1E:0x04EC20] = (0xBEE2).to_bytes(2, "little")  # Rm $014F spr
+        raw[0x117E00:0x117E02] = (0xC140).to_bytes(2, "little")  # Rm $0140 hdr ptr
+        raw[0x117E1E:0x117E20] = (0xC14F).to_bytes(2, "little")  # Rm $014F hdr ptr
+        raw[0x117E20:0x117E23] = b"\x40\xD1\x22"                 # Rm $0140 obj ptr ($22D140)
+        raw[0x117E4D:0x117E50] = b"\x4F\xD2\x63"                 # Rm $014F obj ptr ($63D24F)
+        raw[0x117E50:0x117E53] = b"\x50\xE1\x22"                 # Rm $0140 door ptr ($22E150)
+        raw[0x117E7D:0x117E80] = b"\x7D\xE2\x63"                 # Rm $014F door ptr ($63E27D)
         rom_copy.write_bytes(bytes(raw))
 
         c = HarnessClient(self.harness_bin, rom_copy)
@@ -783,6 +820,16 @@ class ExpandedRoomsAndEntrancesTests(unittest.TestCase):
             r = c.jsl(fn_spr, a=0xDEAD, x=0x2222, y=0x0250, m8=False, x8=False, db=0x09)
             self.assertEqual(c.rw(0x7E0000), 0xEAEC)
             self.assertEqual((r["A"], r["X"], r["Y"], r["MF"], r["XF"]), (0x0128, 0x2222, 0x0250, 0, 0))
+
+            c.ww(0x7E048E, 0x0140)
+            r = c.jsl(fn_spr, a=0xCAFE, x=0x3333, y=0x0280, m8=False, x8=False, db=0x09)
+            self.assertEqual(c.rw(0x7E0000), 0xBEE1)
+            self.assertEqual((r["A"], r["X"], r["Y"], r["MF"], r["XF"]), (0x0140, 0x3333, 0x0280, 0, 0))
+
+            c.ww(0x7E048E, 0x014F)
+            r = c.jsl(fn_spr, a=0xF00D, x=0x4444, y=0x029E, m8=False, x8=False, db=0x09)
+            self.assertEqual(c.rw(0x7E0000), 0xBEE2)
+            self.assertEqual((r["A"], r["X"], r["Y"], r["MF"], r["XF"]), (0x014F, 0x4444, 0x029E, 0, 0))
 
             # 2. ExpandedRooms_LoadMessageId ($07:B4FB)
             fn_msg = self.staged_labels["ExpandedRooms_LoadMessageId"]
@@ -800,7 +847,17 @@ class ExpandedRoomsAndEntrancesTests(unittest.TestCase):
             r = c.jsl(fn_msg, a=0, x=0x5555, y=0, m8=False, x8=False, db=0x07)
             self.assertEqual(r["A"], expected_102_msg)
 
-            # 3. ExpandedRooms_CheckSkipExitY ($02:E60B): $0124..$0127 and >= $0140 return Carry=1
+            c.ww(0x7E00A0, 0x0140)
+            r = c.jsl(fn_msg, a=0, x=0x6666, y=0, m8=False, x8=False, db=0x07)
+            self.assertEqual(r["A"], 0x02CD)
+            self.assertEqual(r["X"], 0x6666)
+
+            c.ww(0x7E00A0, 0x014F)
+            r = c.jsl(fn_msg, a=0, x=0x7777, y=0, m8=False, x8=False, db=0x07)
+            self.assertEqual(r["A"], 0x02EF)
+            self.assertEqual(r["X"], 0x7777)
+
+            # 3. ExpandedRooms_CheckSkipExitY ($02:E60B): $0124..$0127 and >= $0150 return Carry=1
             fn_exit_y = self.staged_labels["ExpandedRooms_CheckSkipExitY"]
             for room, expect_carry in (
                 (0x0102, 0),
@@ -809,18 +866,70 @@ class ExpandedRoomsAndEntrancesTests(unittest.TestCase):
                 (0x0127, 1),
                 (0x0128, 0),
                 (0x013F, 0),
-                (0x0140, 1),
+                (0x0140, 0),
+                (0x014F, 0),
+                (0x0150, 1),
                 (0x0151, 1),
             ):
                 c.ww(0x7E00A0, room)
                 r = c.jsl(fn_exit_y, m8=False, x8=True, db=0x02)
                 self.assertEqual(r["C"], expect_carry, f"room=${room:03X}")
 
-            # 4. SRAM SaveGameFile ($00894A) -> Cold WRAM wipe -> Reload preserves RMFLG128..13F, leaves OWFLG00 untouched
+            # 4. OOSR2_LoadHeaderPtr, OOSR2_SelectObjects, OOSR2_LoadDoorPtr, OOSR2_LoadPotPtr
+            fn_hdr = self.staged_labels["OOSR2_LoadHeaderPtr"]
+            expected_13f_hdr = int.from_bytes(raw[0x110000 + 0x13F * 2 : 0x110002 + 0x13F * 2], "little")
+            for x_arg, exp_a in (
+                (0x013F * 2, expected_13f_hdr),
+                (0x0140 * 2, 0xC140),
+                (0x014F * 2, 0xC14F),
+                (0x0150 * 2, 0x0000),
+            ):
+                r = c.jsl(fn_hdr, x=x_arg, m8=False, x8=False, db=0x01)
+                self.assertEqual(r["A"], exp_a, f"LoadHeaderPtr X=${x_arg:04X}")
+
+            fn_obj = self.staged_labels["OOSR2_SelectObjects"]
+            for room, exp_ptr24 in ((0x0140, 0x22D140), (0x014F, 0x63D24F)):
+                c.jsl(fn_obj, x=room * 3, m8=False, x8=False, db=0x01)
+                got = c.rw(0x7E00B7) | (c.rb(0x7E00B9) << 16)
+                self.assertEqual(got, exp_ptr24, f"SelectObjects room=${room:03X}")
+
+            fn_door = self.staged_labels["OOSR2_LoadDoorPtr"]
+            for room, exp_ptr24 in ((0x0140, 0x22E150), (0x014F, 0x63E27D)):
+                c.jsl(fn_door, x=room * 3, m8=False, x8=False, db=0x01)
+                got = c.rw(0x7E00B7) | (c.rb(0x7E00B9) << 16)
+                self.assertEqual(got, exp_ptr24, f"LoadDoorPtr room=${room:03X}")
+
+            fn_pot = self.staged_labels["OOSR2_LoadPotPtr"]
+            expected_13f_pot = int.from_bytes(raw[0x00DB69 + 0x13F * 2 : 0x00DB6B + 0x13F * 2], "little")
+            c.ww(0x7E0B9C, 0xA55A)
+            c.ww(0x7E00A0, 0x013F)
+            c.jsl(fn_pot, m8=False, x8=False, db=0x01)
+            self.assertEqual(c.rw(0x7E0000), expected_13f_pot)
+            self.assertEqual(c.rw(0x7E0B9C), 0xA500)
+            for room in (0x0140, 0x014F):
+                c.ww(0x7E0B9C, 0x5A3C)
+                c.ww(0x7E00A0, room)
+                c.jsl(fn_pot, m8=False, x8=False, db=0x01)
+                self.assertEqual(c.rw(0x7E0000), 0xFFFE, f"LoadPotPtr room=${room:03X}")
+                self.assertEqual(c.rw(0x7E0B9C), 0x5A00)
+
+            # 5. OOSR2_ReadRoomFlags / OOSR2_WriteRoomFlags + SRAM SaveGameFile ($00894A) -> Cold wipe -> Reload
+            fn_rf = self.staged_labels["OOSR2_ReadRoomFlags"]
+            fn_wf = self.staged_labels["OOSR2_WriteRoomFlags"]
             c.reset_all()
             c.ww(0x7EF250, 0x1234)  # RMFLG128
             c.ww(0x7EF27E, 0xABCD)  # RMFLG13F
             c.wb(0x7EF280, 0x55)    # OWFLG00
+            c.wb(0x7EF33F, 0x00)    # vanilla $7EF33F item array byte must stay untouched
+            c.jsl(fn_wf, a=0x1357, x=0x0140 * 2, m8=False, x8=False, db=0x02)
+            c.jsl(fn_wf, a=0x2468, x=0x014E * 2, m8=False, x8=False, db=0x02)
+            c.jsl(fn_wf, a=0x9ACE, x=0x014F * 2, m8=False, x8=False, db=0x02)
+            self.assertEqual(c.rw(0x7EF320), 0x1357)
+            self.assertEqual(c.rw(0x7EF33C), 0x2468)
+            self.assertEqual(c.rw(0x7EF4E2), 0x9ACE)
+            self.assertEqual(c.rb(0x7EF33F), 0x00)
+            self.assertEqual(c.rb(0x7EF280), 0x55)
+
             c.wb(0x7EF3E5, 0xAA)    # SaveValidMarkerL
             c.wb(0x7EF3E6, 0x55)    # SaveValidMarkerH
             c.wb(0x7E1FFE, 0x00)    # Slot 0 -> Save offset 0
@@ -828,7 +937,16 @@ class ExpandedRoomsAndEntrancesTests(unittest.TestCase):
             c.cold_reload(0)
             self.assertEqual(c.rw(0x7EF250), 0x1234)
             self.assertEqual(c.rw(0x7EF27E), 0xABCD)
+            self.assertEqual(c.rw(0x7EF320), 0x1357)
+            self.assertEqual(c.rw(0x7EF33C), 0x2468)
+            self.assertEqual(c.rw(0x7EF4E2), 0x9ACE)
             self.assertEqual(c.rb(0x7EF280), 0x55)
+            self.assertEqual(c.rb(0x7EF33F), 0x00)
+            self.assertEqual(c.jsl(fn_rf, x=0x013F * 2, m8=False, x8=False, db=0x01)["A"], 0xABCD)
+            self.assertEqual(c.jsl(fn_rf, x=0x0140 * 2, m8=False, x8=False, db=0x01)["A"], 0x1357)
+            self.assertEqual(c.jsl(fn_rf, x=0x014E * 2, m8=False, x8=False, db=0x01)["A"], 0x2468)
+            self.assertEqual(c.jsl(fn_rf, x=0x014F * 2, m8=False, x8=False, db=0x01)["A"], 0x9ACE)
+            self.assertEqual(c.jsl(fn_rf, x=0x0150 * 2, m8=False, x8=False, db=0x01)["A"], 0x0000)
         finally:
             c.close()
 

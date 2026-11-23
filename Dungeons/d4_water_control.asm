@@ -86,9 +86,13 @@ D4Water_SelectObjects:
   CMP.w #$0026 : BEQ .reservoir
   CMP.w #$0037 : BEQ .spillway
   .original
-  LDA.l !D4Water_ObjectTable+1,X : STA.b $B8
-  LDA.l !D4Water_ObjectTable,X : STA.b $B7
-  RTL
+  if defined("OOSR2_DEFINED")
+    JML OOSR2_SelectObjects
+  else
+    LDA.l !D4Water_ObjectTable+1,X : STA.b $B8
+    LDA.l !D4Water_ObjectTable,X : STA.b $B7
+    RTL
+  endif
   .dam
   SEP #$20
   STZ.b $AD ; still water in both states; inherited effect03 adds a left current

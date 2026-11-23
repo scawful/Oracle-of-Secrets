@@ -1,33 +1,52 @@
 ; =============================================================================
-; Expanded Dungeon Rooms ($0128..$013F, 320 rooms total = $0140)
+; Expanded Dungeon Rooms — OOSR v2 ($0128..$014F, 336 rooms total = $0150)
 ; -----------------------------------------------------------------------------
-; Extends the 296-room dungeon table capacity ($000..$127) by 24 rooms
-; ($128..$13F) using existing SRAM headroom ($7EF250..$7EF27E), Bank $22 header
-; pointer headroom ($22:8250..$22:827F), Bank $1F object pointer headroom
-; ($1F:8378..$1F:83BF), Bank $01 pot-item pointer headroom ($01:DDB9..$01:DDE8),
-; fixed Bank $09 sprite pointer extension ($09:EABC..$09:EAED), and fixed
-; Bank $0F message ID + OOSR metadata header ($0F:FE80..$0F:FECF).
+; v1 ($0128..$013F, 24 rooms): uses existing SRAM headroom ($7EF250..$7EF27E),
+;   Bank $22 header ptrs ($22:8250..$22:827F), Bank $1F obj ptrs ($1F:8378..$1F:83BF),
+;   Bank $01 pot ptrs ($01:DDB9..$01:DDE8 -> $FFFE), Bank $09 sprite ptrs
+;   ($09:EABC..$09:EAED), and Bank $0F message/meta ($0F:FE80..$0F:FECF).
+;
+; v2 ($0140..$014F, +16 rooms = 336 total, strictly < $0151 OW sentinel):
+;   - ExtendedRoomFlags_140 ($7EF320..$7EF33D, $0140..$014E) & _14F ($7EF4E2)
+;   - Bank $22 ext header/obj/door ptrs ($22:FE00 / $22:FE20 / $22:FE50)
+;   - Bank $09 ext sprite ptrs ($09:EC00..$09:EC1F)
+;   - Bank $0F ext message IDs ($0F:FEF0..$0F:FF0F, strictly past OOSG $0FFED0)
+;   - Zero bytes in Bank $2B or Bank $2C; handlers live in $6C:9E00..$6C:AFFF.
 ; =============================================================================
 
 !EXPANDED_ROOMS_BASE  = $0128
-!EXPANDED_ROOMS_END   = $0140
-!EXPANDED_ROOMS_COUNT = 24
+!EXPANDED_ROOMS_END   = $0150          ; 336 rooms ($000..$14F)
+!EXPANDED_ROOMS_COUNT = 24             ; legacy v1 $0128..$013F count
+
+!OOSR2_EXT_BASE       = $0140
+!OOSR2_EXT_COUNT      = 16             ; $0140..$014F
 
 !OOSR_META_ADDR       = $0FFE80
-!OOSR_VERSION         = $0001
-!OOSR_ROOM_COUNT      = $0140          ; 320 rooms ($000..$13F)
+!OOSR_VERSION         = $0002
+!OOSR_ROOM_COUNT      = $0150          ; 336 rooms ($000..$14F)
 !OOSR_ENT_COUNT       = $00FF          ; 255 regular dungeon entrances ($00..$FE)
 
-ExpandedRooms_SpritePtrs      = $09EABC  ; 24 x 16-bit Bank-$09 pointers ($09:EABC..$09:EAEB)
+ExpandedRooms_SpritePtrs      = $09EABC  ; 24 x 16-bit Bank-$09 ptrs ($09:EABC..$09:EAEB)
 ExpandedRooms_EmptySpriteList = $09EAEC  ; Shared 2-byte empty sprite list ($00, $FF)
 ExpandedRooms_MessageIds      = $0FFEA0  ; 24 x 16-bit room message IDs ($0F:FEA0..$0F:FECF)
+
+ExpandedRooms_ExtHeaderPtrs   = $22FE00  ; 16 x 16-bit Bank-$22 header ptrs ($22:FE00..$22:FE1F)
+ExpandedRooms_ExtObjPtrs      = $22FE20  ; 16 x 24-bit object ptrs ($22:FE20..$22:FE4F)
+ExpandedRooms_ExtDoorPtrs     = $22FE50  ; 16 x 24-bit door ptrs ($22:FE50..$22:FE7F)
+ExpandedRooms_ExtSpritePtrs   = $09EC00  ; 16 x 16-bit Bank-$09 sprite ptrs ($09:EC00..$09:EC1F)
+ExpandedRooms_ExtMessageIds   = $0FFEF0  ; 16 x 16-bit room message IDs ($0F:FEF0..$0F:FF0F)
+
+pushpc
+
+;------------------------------------------------------------------------------
+; OOSR v2 Core Dispatchers ($6C:A800..$6C:AFFF, 0 bytes in Bank $2C/$2B)
+;------------------------------------------------------------------------------
+org $6CA800 ; @manifest-org-bank=$6C
 
 ;------------------------------------------------------------------------------
 ; ExpandedRooms_LoadSpritePtr
 ; Hooked at $09:C29A replacing `STA $00 : LDA $048E` (5 bytes), preserving
-; $09:C297..$09:C299 (`LDA.w $D2B2,Y` operand `read2($09C298) == $D2B2`) for
-; Core/patches.asm and Dungeons/sky_pit_damage.asm.
-;
+; $09:C297..$09:C299 (`LDA.w $D2B2,Y` operand `read2($09C298) == $D2B2`).
 ; Entry: M=16 X=16, A = vanilla sprite list pointer, Y = room*2, $048E = room ID.
 ; Exit:  M=16 X=16, $00 = Bank-$09 16-bit sprite list ptr, A = $048E, X/Y intact.
 ;------------------------------------------------------------------------------
@@ -40,11 +59,21 @@ ExpandedRooms_LoadSpritePtr:
   CMP.w #!EXPANDED_ROOMS_END
   BCS .done
   PHX
+  CMP.w #!OOSR2_EXT_BASE
+  BCS .v2
   SEC
   SBC.w #!EXPANDED_ROOMS_BASE
   ASL
   TAX
   LDA.l ExpandedRooms_SpritePtrs,X
+  BRA .store
+.v2
+  SEC
+  SBC.w #!OOSR2_EXT_BASE
+  ASL
+  TAX
+  LDA.l ExpandedRooms_ExtSpritePtrs,X
+.store
   STA.b $00
   PLX
   LDA.l $7E048E
@@ -66,11 +95,21 @@ ExpandedRooms_LoadMessageId:
   CMP.w #!EXPANDED_ROOMS_END
   BCS .vanilla
   PHX
+  CMP.w #!OOSR2_EXT_BASE
+  BCS .v2
   SEC
   SBC.w #!EXPANDED_ROOMS_BASE
   ASL
   TAX
   LDA.l ExpandedRooms_MessageIds,X
+  PLX
+  RTL
+.v2
+  SEC
+  SBC.w #!OOSR2_EXT_BASE
+  ASL
+  TAX
+  LDA.l ExpandedRooms_ExtMessageIds,X
   PLX
   RTL
 .vanilla
@@ -82,15 +121,10 @@ ExpandedRooms_LoadMessageId:
 
 ;------------------------------------------------------------------------------
 ; ExpandedRooms_CheckSkipExitY
-; Hooked at $02:E60B replacing `LDA $A0 : CMP.w #$0124` (5 bytes) right before
-; `BCS .skip_adjust`. Preserves vanilla skip behavior for $0124..$0127 and
-; $0140+ (including Overworld sentinel room IDs like $0151) while ensuring
-; expanded rooms ($0128..$013F) apply the standard -$0010 Overworld doorway Y
-; offset just like $0000..$0123 houses/interiors.
-;
-; Entry: M=16 X=8, $A0 = room ID.
-; Exit:  M=16 X=8, Carry clear for $0000..$0123 and $0128..$013F; Carry set for
-;        $0124..$0127 and >= $0140.
+; Hooked at $02:E60B replacing `LDA $A0 : CMP.w #$0124` (5 bytes).
+; Preserves $0124..$0127 and >= $0150 (incl. OW sentinel $0151) skip behavior
+; while applying standard -$0010 doorway Y adjust to $0128..$014F.
+; Entry/Exit: M=16 X=8; Carry clear for $0000..$0123 & $0128..$014F.
 ;------------------------------------------------------------------------------
 ExpandedRooms_CheckSkipExitY:
 {
@@ -110,87 +144,138 @@ ExpandedRooms_CheckSkipExitY:
 }
 
 ;------------------------------------------------------------------------------
-; Runtime hooks & conditional initialization of fixed metadata/tables
+; OOSR2_LoadHeaderPtr ($01:B5DC, replaces `LDA.l $228000,X`)
+; Entry: M=16 X=16, X = room*2. Exit: A = 16-bit Bank-$22 ptr; X/Y/DBR intact.
 ;------------------------------------------------------------------------------
-pushpc
+OOSR2_LoadHeaderPtr:
+{
+  CPX.w #(!OOSR2_EXT_BASE*2)
+  BCC .base_v1
+  CPX.w #(!EXPANDED_ROOMS_END*2)
+  BCS .oob
+  LDA.l ExpandedRooms_ExtHeaderPtrs-(!OOSR2_EXT_BASE*2),X
+  RTL
+.oob
+  LDA.w #$0000
+  RTL
+.base_v1
+  LDA.l $228000,X
+  RTL
+}
 
-assert read2($09C298) == $D2B2, "Room sprite table operand at $09:C298 moved"
-assert read4($09C29A) == $8EAD0085 && read1($09C29E) == $04, "Underworld_LoadSprites hook bytes at $09:C29A moved"
-org $09C29A ; @hook module=Dungeons name=ExpandedRooms_LoadSpritePtr kind=jsl target=ExpandedRooms_LoadSpritePtr expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=5
-  JSL ExpandedRooms_LoadSpritePtr : NOP
-assert pc() == $09C29F
+;------------------------------------------------------------------------------
+; OOSR2_SelectObjects (chained from D4Water_SelectObjects.original)
+; Entry: M=16 X=16, X = room*3 ($0110). Sets $B7/$B8; X/Y/DBR/P intact.
+;------------------------------------------------------------------------------
+OOSR2_SelectObjects:
+{
+  CPX.w #(!OOSR2_EXT_BASE*3)
+  BCC .base_v1
+  CPX.w #(!EXPANDED_ROOMS_END*3)
+  BCS .base_v1
+  LDA.l ExpandedRooms_ExtObjPtrs-(!OOSR2_EXT_BASE*3)+1,X : STA.b $B8
+  LDA.l ExpandedRooms_ExtObjPtrs-(!OOSR2_EXT_BASE*3),X   : STA.b $B7
+  RTL
+.base_v1
+  LDA.l !D4Water_ObjectTable+1,X : STA.b $B8
+  LDA.l !D4Water_ObjectTable,X   : STA.b $B7
+  RTL
+}
 
-assert read4($07B4FB) == $A80AA0A5 && read3($07B4FF) == $F61DB9, "Underworld room message hook bytes at $07:B4FB moved"
-org $07B4FB ; @hook module=Dungeons name=ExpandedRooms_LoadMessageId kind=jsl target=ExpandedRooms_LoadMessageId expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=7
-  JSL ExpandedRooms_LoadMessageId : NOP #3
-assert pc() == $07B502
+;------------------------------------------------------------------------------
+; OOSR2_LoadDoorPtr ($01:B6C5 & $01:B7F7, preserves `$01:B6CB..$01:B6D0` bytes)
+; Entry: M=16 X=16, X = room*3 ($A0*3 or $0E*3). Sets $B7/$B8; X/Y/DBR intact.
+;------------------------------------------------------------------------------
+OOSR2_LoadDoorPtr:
+{
+  CPX.w #(!OOSR2_EXT_BASE*3)
+  BCC .base_v1
+  CPX.w #(!EXPANDED_ROOMS_END*3)
+  BCS .base_v1
+  LDA.l ExpandedRooms_ExtDoorPtrs-(!OOSR2_EXT_BASE*3)+1,X : STA.b $B8
+  LDA.l ExpandedRooms_ExtDoorPtrs-(!OOSR2_EXT_BASE*3),X   : STA.b $B7
+  RTL
+.base_v1
+  LDA.l $1F83C1,X : STA.b $B8
+  LDA.l $1F83C0,X : STA.b $B7
+  RTL
+}
 
-assert read4($02E60B) == $24C9A0A5 && read1($02E60F) == $01, "Overworld exit Y-adjust CMP #$0124 bytes at $02:E60B moved"
-org $02E60B ; @hook module=Dungeons name=ExpandedRooms_CheckSkipExitY kind=jsl target=ExpandedRooms_CheckSkipExitY expected_m=16 expected_x=8 expected_exit_m=16 expected_exit_x=8 protected_size=5
-  JSL ExpandedRooms_CheckSkipExitY : NOP
-assert pc() == $02E610
+;------------------------------------------------------------------------------
+; OOSR2_LoadPotPtr ($01:E6B4, preserves `$01:E6C1..$01:E6C9` for sky_pit_damage)
+; Entry: M=16 X=16. Replays $0B9C mask, sets $00 = Bank-$5C pot ptr or #$FFFE.
+;------------------------------------------------------------------------------
+OOSR2_LoadPotPtr:
+{
+  LDA.l $7E0B9C : AND.w #$FF00 : STA.l $7E0B9C
+  LDA.b $A0
+  CMP.w #!OOSR2_EXT_BASE
+  BCS .ext_empty
+  ASL A
+  TAX
+  LDA.l $01DB69,X
+  STA.b $00
+  RTL
+.ext_empty
+  LDA.w #$FFFE
+  STA.b $00
+  RTL
+}
 
-; Ensure slot $13F pot-item pointer terminates cleanly at $5C:FFFE unless Yaze owns it.
-if read2($01DDE7) == $FFFF
-  org $01DDE7 ; @hook module=Dungeons name=ExpandedRooms_PotPtr13FTerm kind=data expected_m=none expected_x=none protected_size=2
-    dw $FFFE
-  assert pc() == $01DDE9
-endif
+;------------------------------------------------------------------------------
+; OOSR2_ReadRoomFlags (replaces `LDA.l $7EF000,X` across 10 read sites)
+; Entry: M=16 X=16, X = room*2. Exit: A = 16-bit flags; X/Y/DBR intact.
+;------------------------------------------------------------------------------
+OOSR2_ReadRoomFlags:
+{
+  CPX.w #(!OOSR2_EXT_BASE*2)
+  BCC .base_v1
+  CPX.w #(!EXPANDED_ROOMS_END*2)
+  BCS .oob
+  CPX.w #($014F*2)
+  BEQ .room_14f
+  LDA.l ExtendedRoomFlags_140-(!OOSR2_EXT_BASE*2),X
+  RTL
+.room_14f
+  LDA.l ExtendedRoomFlags_14F
+  RTL
+.oob
+  LDA.w #$0000
+  RTL
+.base_v1
+  LDA.l $7EF000,X
+  RTL
+}
 
-; Initialize fixed Bank $09 expanded sprite pointers ($09:EABC..$09:EAEB) + shared
-; empty list ($09:EAEC..$09:EAED) only if uninitialized, so editor edits persist.
-if read2($09EABC) == $0000 && read2($09EAEC) == $0000
-  assert read4($09EAEC) == $00000000, "Unexpected data at $09:EAEC before expanded sprite init"
-  org $09EABC ; @hook module=Dungeons name=ExpandedRooms_SpritePtrsInit kind=data expected_m=none expected_x=none protected_size=50
-    !er_i = 0
-    while !er_i < !EXPANDED_ROOMS_COUNT
-      dw ExpandedRooms_EmptySpriteList
-      !er_i #= !er_i+1
-    endwhile
-    assert pc() == $09EAEC
-    db $00, $FF
-    assert pc() == $09EAEE
-endif
+;------------------------------------------------------------------------------
+; OOSR2_WriteRoomFlags (replaces `STA.l $7EF000,X` across 3 write sites)
+; Entry: M=16 X=16, A = 16-bit flags, X = room*2. Preserves A/X/Y/DBR.
+;------------------------------------------------------------------------------
+OOSR2_WriteRoomFlags:
+{
+  CPX.w #(!OOSR2_EXT_BASE*2)
+  BCC .base_v1
+  CPX.w #(!EXPANDED_ROOMS_END*2)
+  BCS .done
+  CPX.w #($014F*2)
+  BEQ .room_14f
+  STA.l ExtendedRoomFlags_140-(!OOSR2_EXT_BASE*2),X
+  RTL
+.room_14f
+  STA.l ExtendedRoomFlags_14F
+  RTL
+.base_v1
+  STA.l $7EF000,X
+.done
+  RTL
+}
 
-; Initialize discoverable OOSR metadata header ($0F:FE80..$0F:FE9F) and default
-; message table ($0F:FEA0..$0F:FECF) only if OOSR header is not yet present.
-if read4(!OOSR_META_ADDR) != $52534F4F
-  assert read4(!OOSR_META_ADDR) == $FFFFFFFF && read4($0FFEA0) == $FFFFFFFF && read4($0FFECC) == $FFFFFFFF, "Unexpected data in $0F:FE80..$0F:FECF before OOSR init"
-  org !OOSR_META_ADDR ; @hook module=Dungeons name=ExpandedRooms_MetadataInit kind=data expected_m=none expected_x=none protected_size=80
-    db "OOSR"                     ; +0x00: fixed discoverable magic
-    dw !OOSR_VERSION              ; +0x04: schema version ($0001)
-    dw !OOSR_ROOM_COUNT           ; +0x06: total room capacity ($0140 = 320)
-    dl ExpandedRooms_SpritePtrs   ; +0x08..+0x0A: Bank-$09 extended sprite ptrs
-    db $00                        ; +0x0B: padding
-    dl ExpandedRooms_MessageIds   ; +0x0C..+0x0E: Bank-$0F extended message IDs
-    db $00                        ; +0x0F: padding
-    dw !OOSR_ENT_COUNT            ; +0x10: regular entrance capacity ($00FF = 255)
-    fillbyte $00 : fill 14        ; +0x12..+0x1F: reserved zero
-    assert pc() == $0FFEA0
-
-    !er_i = 0
-    while !er_i < !EXPANDED_ROOMS_COUNT
-      dw $0000
-      !er_i #= !er_i+1
-    endwhile
-    assert pc() == $0FFED0
-endif
+OOSR2_Bank6C_End:
+print "OOSR2 Core Bank6C Free Space ($6CB000): ", dec($6CB000-OOSR2_Bank6C_End), " bytes"
+assert pc() <= $6CB000, "OOSR2 Core exceeded $6C:A800..$6C:AFFF slice"
 
 ;------------------------------------------------------------------------------
 ; OOSS v1 — 16-Bit OOSR Forward-Stair & Return-Stair/Warp Hook ($6C:9E00..$6C:9FFF)
-; 0 bytes consumed in Bank $2C or Bank $2B.
-;
-; Solves BOTH directions of 8-bit room header ($7EC000..$7EC004) limitations:
-;   1. Forward (< $0100 -> >= $0100): 5-byte OOSR_StairOverrides table lookup
-;      writes full 16-bit destination room to $A0/$A1 (guarded by Bank $22 room
-;      header pointer >= $8000 so unstaged target rooms fall back safely).
-;   2. Return (>= $0128 -> < $0100): unmatched transitions leaving expanded OOSR
-;      rooms ($0128..$013F) clear stale $A1 -> $00 so 8-bit returns (e.g. 0x13C
-;      -> 0xFD, 0x135 -> 0x22, 0x13A -> 0x12) never land in $01xx. Vanilla rooms
-;      $0000..$0127 leave $A1 untouched (preserving cave-to-cave $01xx stairs).
-;
-; DBR INVARIANT: Bank $6C (>= $40) does NOT mirror $0000-$1FFF. Keep caller DBR
-; untouched; use direct page (.b) and 24-bit long (.l) addressing exclusively.
 ;------------------------------------------------------------------------------
 org $6C9E00 ; @manifest-org-bank=$6C
 
@@ -268,8 +353,15 @@ OOSR_ResolveStairSlot:
   CMP.w #!EXPANDED_ROOMS_END  : BCS .next
   ; Guard: only follow expanded target >= $0128 if Bank $22 header pointer >= $8000 (staged).
   PHA
+  CMP.w #!OOSR2_EXT_BASE : BCS .chk_v2_hdr
+    ASL A : TAX
+    LDA.l $228000, X
+    BRA .got_hdr_ptr
+.chk_v2_hdr
+  SEC : SBC.w #!OOSR2_EXT_BASE
   ASL A : TAX
-  LDA.l $228000, X
+  LDA.l ExpandedRooms_ExtHeaderPtrs, X
+.got_hdr_ptr
   CMP.w #$8000
   PLA
   BCC .unmatched
@@ -288,7 +380,7 @@ OOSR_ResolveStairSlot:
   SEP #$20
   LDA.l $7EC000, X
   STA.b $A0
-  STZ.b $A1                   ; clear stale high byte when returning from $0128..$013F
+  STZ.b $A1                   ; clear stale high byte when returning from $0128..$014F
   REP #$20
   RTS
 .keep_hi
@@ -311,6 +403,192 @@ OOSR_StairOverrides:
 OOSR_Stairs_Bank6C_End:
 print "OOSR Stairs Bank6C Free Space ($6CA000): ", dec($6CA000-OOSR_Stairs_Bank6C_End), " bytes"
 assert pc() <= $6CA000, "OOSR 16-bit stair hooks exceeded $6C:9E00..$6C:9FFF slice"
+
+;------------------------------------------------------------------------------
+; Runtime hooks & conditional initialization of fixed metadata/tables
+;------------------------------------------------------------------------------
+
+assert read2($09C298) == $D2B2, "Room sprite table operand at $09:C298 moved"
+assert read4($09C29A) == $8EAD0085 && read1($09C29E) == $04, "Underworld_LoadSprites hook bytes at $09:C29A moved"
+org $09C29A ; @hook module=Dungeons name=ExpandedRooms_LoadSpritePtr kind=jsl target=ExpandedRooms_LoadSpritePtr expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=5
+  JSL ExpandedRooms_LoadSpritePtr : NOP
+assert pc() == $09C29F
+
+assert read4($07B4FB) == $A80AA0A5 && read3($07B4FF) == $F61DB9, "Underworld room message hook bytes at $07:B4FB moved"
+org $07B4FB ; @hook module=Dungeons name=ExpandedRooms_LoadMessageId kind=jsl target=ExpandedRooms_LoadMessageId expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=7
+  JSL ExpandedRooms_LoadMessageId : NOP #3
+assert pc() == $07B502
+
+assert read4($02E60B) == $24C9A0A5 && read1($02E60F) == $01, "Overworld exit Y-adjust CMP #$0124 bytes at $02:E60B moved"
+org $02E60B ; @hook module=Dungeons name=ExpandedRooms_CheckSkipExitY kind=jsl target=ExpandedRooms_CheckSkipExitY expected_m=16 expected_x=8 expected_exit_m=16 expected_exit_x=8 protected_size=5
+  JSL ExpandedRooms_CheckSkipExitY : NOP
+assert pc() == $02E610
+
+; Ensure slot $13F pot-item pointer terminates cleanly at $5C:FFFE unless Yaze owns it.
+if read2($01DDE7) == $FFFF
+  org $01DDE7 ; @hook module=Dungeons name=ExpandedRooms_PotPtr13FTerm kind=data expected_m=none expected_x=none protected_size=2
+    dw $FFFE
+  assert pc() == $01DDE9
+endif
+
+; Initialize fixed Bank $09 expanded sprite pointers ($09:EABC..$09:EAEB) + shared
+; empty list ($09:EAEC..$09:EAED) only if uninitialized, so editor edits persist.
+if read2($09EABC) == $0000 && read2($09EAEC) == $0000
+  assert read4($09EAEC) == $00000000, "Unexpected data at $09:EAEC before expanded sprite init"
+  org $09EABC ; @hook module=Dungeons name=ExpandedRooms_SpritePtrsInit kind=data expected_m=none expected_x=none protected_size=50
+    !er_i = 0
+    while !er_i < !EXPANDED_ROOMS_COUNT
+      dw ExpandedRooms_EmptySpriteList
+      !er_i #= !er_i+1
+    endwhile
+    assert pc() == $09EAEC
+    db $00, $FF
+    assert pc() == $09EAEE
+endif
+
+; Initialize Bank $09 v2 extended sprite pointers ($09:EC00..$09:EC1F) if empty.
+if read2($09EC00) == $0000
+  org $09EC00 ; @hook module=Dungeons name=ExpandedRooms_ExtSpritePtrsInit kind=data expected_m=none expected_x=none protected_size=32
+    !er_i = 0
+    while !er_i < !OOSR2_EXT_COUNT
+      dw ExpandedRooms_EmptySpriteList
+      !er_i #= !er_i+1
+    endwhile
+    assert pc() == $09EC20
+endif
+
+; Initialize or upgrade discoverable OOSR v2 metadata header ($0F:FE80..$0F:FE9F)
+; while preserving existing v1 room message IDs ($0F:FEA0..$0F:FECF) and OOSG ($0F:FED0..$0F:FEEF).
+if read4(!OOSR_META_ADDR) != $52534F4F || read2(!OOSR_META_ADDR+4) < !OOSR_VERSION
+  !er_had_v1 = 0
+  if read4(!OOSR_META_ADDR) == $52534F4F
+    !er_had_v1 = 1
+  else
+    assert read4(!OOSR_META_ADDR) == $FFFFFFFF && read4($0FFEA0) == $FFFFFFFF && read4($0FFECC) == $FFFFFFFF, "Unexpected data in $0F:FE80..$0F:FECF before OOSR init"
+  endif
+  org !OOSR_META_ADDR ; @hook module=Dungeons name=ExpandedRooms_MetadataInit kind=data expected_m=none expected_x=none protected_size=32
+    db "OOSR"                              ; +0x00: fixed discoverable magic
+    dw !OOSR_VERSION                       ; +0x04: schema version ($0002)
+    dw !OOSR_ROOM_COUNT                    ; +0x06: total room capacity ($0150 = 336)
+    dl ExpandedRooms_SpritePtrs   : db $00 ; +0x08: Bank-$09 v1 sprite ptrs ($09EABC)
+    dl ExpandedRooms_MessageIds   : db $00 ; +0x0C: Bank-$0F v1 message IDs ($0FFEA0)
+    dw !OOSR_ENT_COUNT                     ; +0x10: regular entrance capacity ($00FF = 255)
+    dw !OOSR2_EXT_BASE                     ; +0x12: v2 room base ($0140)
+    dl ExpandedRooms_ExtHeaderPtrs : db $00 ; +0x14: Bank-$22 v2 hdr ptrs ($22FE00; obj=+$20, door=+$50)
+    dl ExpandedRooms_ExtSpritePtrs : db $00 ; +0x18: Bank-$09 v2 sprite ptrs ($09EC00)
+    dl ExpandedRooms_ExtMessageIds : db $00 ; +0x1C: Bank-$0F v2 message IDs ($0FFEF0)
+    assert pc() == $0FFEA0
+
+  if !er_had_v1 == 0
+    org $0FFEA0 ; @hook module=Dungeons name=ExpandedRooms_MessageIdsInit kind=data expected_m=none expected_x=none protected_size=48
+      !er_i = 0
+      while !er_i < !EXPANDED_ROOMS_COUNT
+        dw $0000
+        !er_i #= !er_i+1
+      endwhile
+      assert pc() == $0FFED0
+  endif
+endif
+
+; Initialize Bank $0F v2 message table ($0F:FEF0..$0F:FF0F, strictly past OOSG $0F:FED0..$0F:FEEF).
+if read4($0FFEF0) == $FFFFFFFF
+  assert read4($0FFF0C) == $FFFFFFFF, "Unexpected data in $0F:FEF0..$0F:FF0F before OOSR v2 message init"
+  org $0FFEF0 ; @hook module=Dungeons name=ExpandedRooms_ExtMessageIdsInit kind=data expected_m=none expected_x=none protected_size=32
+    !er_i = 0
+    while !er_i < !OOSR2_EXT_COUNT
+      dw $0000
+      !er_i #= !er_i+1
+    endwhile
+    assert pc() == $0FFF10
+endif
+
+;------------------------------------------------------------------------------
+; OOSR v2 Room Header / Door / Pot / Saved Room-Flag Hooks ($01/$02)
+;------------------------------------------------------------------------------
+assert read4($01B5DC) == $228000BF, "RoomHeader_RoomToPointer lookup at $01:B5DC moved"
+org $01B5DC ; @hook module=Dungeons name=OOSR2_LoadHeaderPtr kind=jsl target=OOSR2_LoadHeaderPtr expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=4
+  JSL OOSR2_LoadHeaderPtr
+assert pc() == $01B5E0
+
+assert read4($01B6C5) == $1F83C1BF && read4($01B6CB) == $1F83C0BF, "RoomData_DoorDataPointers lookup at $01:B6C5 moved"
+org $01B6C5 ; @hook module=Dungeons name=OOSR2_LoadDoorPtr_1 kind=jsl target=OOSR2_LoadDoorPtr expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=6
+  JSL OOSR2_LoadDoorPtr
+  db $80, $06 ; BRA $01:B6D1 (leaves $01:B6CB..$01:B6D0 intact for d6_chu_gate_97/sky_pit_damage)
+assert pc() == $01B6CB
+
+assert read4($01B7F7) == $1F83C1BF && read4($01B7FD) == $1F83C0BF, "RoomData_DoorDataPointers lookup at $01:B7F7 moved"
+org $01B7F7 ; @hook module=Dungeons name=OOSR2_LoadDoorPtr_2 kind=jsl target=OOSR2_LoadDoorPtr expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=6
+  JSL OOSR2_LoadDoorPtr
+  db $80, $06 ; BRA $01:B803
+assert pc() == $01B7FD
+
+assert read4($01E6B4) == $290B9CAD && read3($01E6C2) == $01DB69, "RevealPotItem lookup at $01:E6B4 moved"
+org $01E6B4 ; @hook module=Dungeons name=OOSR2_LoadPotPtr kind=jsl target=OOSR2_LoadPotPtr expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=6
+  JSL OOSR2_LoadPotPtr
+  db $80, $0D ; BRA $01:E6C7 (leaves $01:E6C1..$01:E6C9 intact for Core/patches & sky_pit_damage)
+assert pc() == $01E6BA
+
+; All 10 $7EF000,X room-flag read sites in Banks $01 and $02
+assert read4($019B2C) == $7EF000BF, "Room flag read at $01:9B2C moved"
+org $019B2C ; @hook module=Dungeons name=OOSR2_ReadRoomFlags_019B2C kind=jsl target=OOSR2_ReadRoomFlags expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=4
+  JSL OOSR2_ReadRoomFlags
+assert pc() == $019B30
+
+assert read4($019D37) == $7EF000BF, "Room flag read at $01:9D37 moved"
+org $019D37 ; @hook module=Dungeons name=OOSR2_ReadRoomFlags_019D37 kind=jsl target=OOSR2_ReadRoomFlags expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=4
+  JSL OOSR2_ReadRoomFlags
+assert pc() == $019D3B
+
+assert read4($01A2ED) == $7EF000BF, "Room flag read at $01:A2ED moved"
+org $01A2ED ; @hook module=Dungeons name=OOSR2_ReadRoomFlags_01A2ED kind=jsl target=OOSR2_ReadRoomFlags expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=4
+  JSL OOSR2_ReadRoomFlags
+assert pc() == $01A2F1
+
+assert read4($01A38F) == $7EF000BF, "Room flag read at $01:A38F moved"
+org $01A38F ; @hook module=Dungeons name=OOSR2_ReadRoomFlags_01A38F kind=jsl target=OOSR2_ReadRoomFlags expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=4
+  JSL OOSR2_ReadRoomFlags
+assert pc() == $01A393
+
+assert read4($01B6D5) == $7EF000BF, "Room flag read at $01:B6D5 moved"
+org $01B6D5 ; @hook module=Dungeons name=OOSR2_ReadRoomFlags_01B6D5 kind=jsl target=OOSR2_ReadRoomFlags expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=4
+  JSL OOSR2_ReadRoomFlags
+assert pc() == $01B6D9
+
+assert read4($01B6E5) == $7EF000BF, "Room flag read at $01:B6E5 moved"
+org $01B6E5 ; @hook module=Dungeons name=OOSR2_ReadRoomFlags_01B6E5 kind=jsl target=OOSR2_ReadRoomFlags expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=4
+  JSL OOSR2_ReadRoomFlags
+assert pc() == $01B6E9
+
+assert read4($01B6F3) == $7EF000BF, "Room flag read at $01:B6F3 moved"
+org $01B6F3 ; @hook module=Dungeons name=OOSR2_ReadRoomFlags_01B6F3 kind=jsl target=OOSR2_ReadRoomFlags expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=4
+  JSL OOSR2_ReadRoomFlags
+assert pc() == $01B6F7
+
+assert read4($01B807) == $7EF000BF, "Room flag read at $01:B807 moved"
+org $01B807 ; @hook module=Dungeons name=OOSR2_ReadRoomFlags_01B807 kind=jsl target=OOSR2_ReadRoomFlags expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=4
+  JSL OOSR2_ReadRoomFlags
+assert pc() == $01B80B
+
+assert read4($02B8EB) == $7EF000BF && read4($02B8F2) == $7EF0009F, "SaveVisitedQuadrantFlags bytes at $02:B8EB moved"
+org $02B8EB ; @hook module=Dungeons name=OOSR2_ReadRoomFlags_02B8EB kind=jsl target=OOSR2_ReadRoomFlags expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=4
+  JSL OOSR2_ReadRoomFlags
+assert pc() == $02B8EF
+org $02B8F2 ; @hook module=Dungeons name=OOSR2_WriteRoomFlags_02B8F2 kind=jsl target=OOSR2_WriteRoomFlags expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=4
+  JSL OOSR2_WriteRoomFlags
+assert pc() == $02B8F6
+
+assert read4($02B961) == $7EF0009F, "Room flag write at $02:B961 moved"
+org $02B961 ; @hook module=Dungeons name=OOSR2_WriteRoomFlags_02B961 kind=jsl target=OOSR2_WriteRoomFlags expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=4
+  JSL OOSR2_WriteRoomFlags
+assert pc() == $02B965
+
+assert read4($02C11E) == $7EF000BF && read4($02C125) == $7EF0009F, "Intraroom room flag bytes at $02:C11E moved"
+org $02C11E ; @hook module=Dungeons name=OOSR2_ReadRoomFlags_02C11E kind=jsl target=OOSR2_ReadRoomFlags expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=4
+  JSL OOSR2_ReadRoomFlags
+assert pc() == $02C122
+org $02C125 ; @hook module=Dungeons name=OOSR2_WriteRoomFlags_02C125 kind=jsl target=OOSR2_WriteRoomFlags expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=4
+  JSL OOSR2_WriteRoomFlags
+assert pc() == $02C129
 
 ; Hook all 5 vanilla 6-byte $7EC000..$7EC004 room-load sites
 assert read4($01C3D0) == $7EC001BF && read2($01C3D4) == $A085, "Spiral stair $7EC001,X hook bytes at $01:C3D0 moved"

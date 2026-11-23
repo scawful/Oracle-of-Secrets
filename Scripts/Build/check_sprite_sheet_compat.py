@@ -894,17 +894,25 @@ def _detect_runtime_vram_collisions(
     return collisions
 
 
-def _uw_room_table_and_ext(rom: bytes) -> tuple[int, int, int]:
-    """Return (base_296_tbl_pc, ext_tbl_pc_or_0, total_rooms)."""
+def _uw_room_table_and_ext(rom: bytes) -> tuple[int, int, int, int, int]:
+    """Return (base_296_tbl_pc, ext_v1_tbl_pc, total_rooms, ext_v2_base, ext_v2_spr_pc)."""
     tbl_snes = 0x090000 | ctp.read_u16(rom, ROOMS_SPRITE_PTR_PC)
     base_pc = ctp.snes_to_pc(tbl_snes)
-    if len(rom) >= OOSR_META_PC + 16 and rom[OOSR_META_PC:OOSR_META_PC + 4] == b"OOSR":
+    if len(rom) >= OOSR_META_PC + 32 and rom[OOSR_META_PC:OOSR_META_PC + 4] == b"OOSR":
+        ver = ctp.read_u16(rom, OOSR_META_PC + 4)
         room_count = ctp.read_u16(rom, OOSR_META_PC + 6)
         ext_snes = rom[OOSR_META_PC + 8] | (rom[OOSR_META_PC + 9] << 8) | (rom[OOSR_META_PC + 10] << 16)
         ext_pc = ctp.snes_to_pc(ext_snes) if ext_snes else 0
+        ext_v2_base = ctp.read_u16(rom, OOSR_META_PC + 0x12) if ver >= 2 else 0x0140
+        ext_v2_snes = (
+            (rom[OOSR_META_PC + 0x18] | (rom[OOSR_META_PC + 0x19] << 8) | (rom[OOSR_META_PC + 0x1A] << 16))
+            if ver >= 2
+            else 0
+        )
+        ext_v2_pc = ctp.snes_to_pc(ext_v2_snes) if ext_v2_snes else 0
         if room_count >= 296 and ext_pc > 0:
-            return base_pc, ext_pc, room_count
-    return base_pc, 0, 296
+            return base_pc, ext_pc, room_count, ext_v2_base, ext_v2_pc
+    return base_pc, 0, 296, 0x0140, 0
 
 
 def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
@@ -1211,12 +1219,12 @@ def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
                 **sw_phases,
             })
 
-    # --- Dungeon Rooms ($000-$127, or $000-$13F under OOSR) ---
+    # --- Dungeon Rooms ($000-$127, or $000-$13F/$14F under OOSR v1/v2) ---
     dun_invalid_sheet_fmt: list[dict[str, Any]] = []
     dun_sheet_mismatches: list[dict[str, Any]] = []
     dun_unmapped_sprites: list[dict[str, Any]] = []
     dun_runtime_vram_collisions: list[dict[str, Any]] = []
-    spr_tbl_pc, ext_tbl_pc, total_rooms = _uw_room_table_and_ext(rom)
+    spr_tbl_pc, ext_tbl_pc, total_rooms, ext_v2_base, ext_v2_spr_pc = _uw_room_table_and_ext(rom)
 
     for room_id in range(total_rooms):
         rh = sic.read_room_header(rom, room_id)
@@ -1234,8 +1242,10 @@ def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
             })
         if room_id < 296:
             ptr = ctp.read_u16(rom, spr_tbl_pc + room_id * 2)
-        else:
+        elif room_id < ext_v2_base or ext_v2_spr_pc <= 0:
             ptr = ctp.read_u16(rom, ext_tbl_pc + (room_id - 296) * 2)
+        else:
+            ptr = ctp.read_u16(rom, ext_v2_spr_pc + (room_id - ext_v2_base) * 2)
         p = ctp.snes_to_pc(0x090000 | ptr) + 1  # skip sort byte
         seen_in_room = 0
         room_sprs: list[tuple[int, int, int]] = []
