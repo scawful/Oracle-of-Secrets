@@ -314,10 +314,16 @@ Slot1_LegacyWram7FAddr:
   else
     dw $0000
   endif
+  if defined("ABYSS_GBC_ENEMIES_WRAM_DEFINED")
+    assert (AbyssGbcEnm_VariantsVramState>>16) == $7F
+    dw AbyssGbcEnm_VariantsVramState&$FFFF ; 7 = AbyssGbcEnm ($7F5FC2)
+  else
+    dw $0000
+  endif
 assert pc()-Slot1_LegacyWram7FAddr == !Slot1Owner_Count*2
 
 Slot1_ChunkBytes:
-  dw 0, 256, 256, 256, 256, 256, 256
+  dw 0, 256, 256, 256, 256, 256, 256, 256
 assert pc()-Slot1_ChunkBytes == !Slot1Owner_Count*2
 
 ; ---------------------------------------------------------
@@ -615,7 +621,7 @@ endif
   dw .call_mmdeku
   dw .call_seazora
   dw .call_mmhms
-  dw .call_none
+  dw .call_abyss_enm
 
 .call_guard
 if defined("HYLIAN_GUARD_NMI_UPLOAD")
@@ -660,6 +666,14 @@ endif
 .call_mmhms
 if defined("MM_HMS_NMI_DEFINED")
   JSL MmHms_ArbiterStage
+  JMP .after_stage
+else
+  BRA .call_none
+endif
+
+.call_abyss_enm
+if defined("ABYSS_GBC_ENEMIES_NMI_DEFINED")
+  JSL AbyssGbcEnm_ArbiterStage
   JMP .after_stage
 else
   BRA .call_none

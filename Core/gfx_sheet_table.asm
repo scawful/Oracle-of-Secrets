@@ -51,7 +51,9 @@ GfxSheet_GetPtr_Spr:
   SEP #$20
   TYA : CLC : ADC.b #!GfxSheet_SprOffset
   JSR GfxSheet_ResolveDP
-  if !DISABLE_DUNGEON == 0
+  if defined("ABYSS_GBC_ENEMIES_REMAP")
+    JML Oracle_AbyssGbcEnm_SprTail
+  elseif !DISABLE_DUNGEON == 0
     JML Oracle_AbyssGbc_SprTail
   else
     PLD : REP #$10 : PLX : PLP
@@ -79,7 +81,9 @@ GfxSheet_GetPtr_SprCA:
 .lookup
   CLC : ADC.b #!GfxSheet_SprOffset
   JSR GfxSheet_ResolveDP
-  if !DISABLE_DUNGEON == 0
+  if defined("ABYSS_GBC_ENEMIES_REMAP")
+    JML Oracle_AbyssGbcEnm_SprTail
+  elseif !DISABLE_DUNGEON == 0
     JML Oracle_AbyssGbc_SprTail
   else
     BRA .done

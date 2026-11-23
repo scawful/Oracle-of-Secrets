@@ -2,6 +2,7 @@
 
 incsrc Core/sprite_macros.asm
 incsrc "Sprites/sprite_registry_ids.asm"
+!ABYSS_GBC_ENEMIES_NMI_DEFINED = 1
 
 ; =========================================================
 ; Bank $30
@@ -684,3 +685,6 @@ org $718000 ; @manifest-org-bank=$71
 pullpc
 AbyssGbcMiniBoss_PC_After = pc()
 assert AbyssGbcMiniBoss_PC_After == AbyssGbcMiniBoss_PC_Before, "abyss_gbc_minibosses consumed Bank $2C cursor bytes"
+
+; Lane 7 Eon Abyss GBC enemy skins + variants (Bank $6F/$70 only; 0 B in $2B/$2C/$32).
+incsrc "Sprites/Enemies/abyss_gbc_enemies.asm"

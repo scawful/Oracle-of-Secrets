@@ -1314,7 +1314,8 @@ SpriteSFX_QueueSFX3WithPan = $0DBB8A
 !Slot1Owner_MmDeku        = $04     ; Held post-Beta-1 registration slot
 !Slot1Owner_SeaZoraCast   = $05     ; Held post-Beta-1 registration slot
 !Slot1Owner_MmHms         = $06     ; Held post-Beta-1 registration slot
-!Slot1Owner_Count         = $07
+!Slot1Owner_AbyssGbcEnm   = $07     ; Lane 7 Eon Abyss GBC Enemy variants ($47/$49/$4D)
+!Slot1Owner_Count         = $08
 
 Slot1_ActiveOwner         = $7E022C ; 1B: 0=none, 1..6=registered Slot-1 owner ID
 Slot1_Stage               = $7E022D ; 1B: $00=idle/resident, $80..$87=active streaming chunk
@@ -1396,3 +1397,11 @@ AbyssNpc_Pal5Tag     = $7F5FC6 ; 1B: reserved palette 5 cache tag
 AbyssNpc_Pal6Tag     = $7F5FC7 ; 1B: reserved palette 6 cache tag
 AbyssNpc_AnimTick    = $7F5FC8 ; 1B: shared animation counter
 assert AbyssNpc_AnimTick+1 <= $7F6000, "AbyssNpc WRAM exceeded $7F5FFF"
+
+; Lane 7 Eon Abyss GBC Enemy WRAM ($7F5FC2..$7F5FCF in unused tail of UNUSED_7F5F02)
+!ABYSS_GBC_ENEMIES_WRAM_DEFINED = 1
+AbyssGbcEnm_VariantsVramState = $7F5FC2 ; 0=idle, $80..$87=8-stage NMI DMA, $01=live ($5400-$57FF)
+AbyssGbcEnm_VariantsArea      = $7F5FC3 ; cached $8A (OW) or $A0 low byte (UW)
+AbyssGbcEnm_VariantsInd       = $7F5FC4 ; cached $00 (OW) or $80|($A1&1) (UW)
+AbyssGbcEnm_PoesStage         = $7F5FC5 ; reserved Poe Abyss 3-stage tag
+assert AbyssGbcEnm_PoesStage < $7F6000, "AbyssGbcEnm WRAM exceeded UNUSED_7F5F02 tail ($7F5FFF)"

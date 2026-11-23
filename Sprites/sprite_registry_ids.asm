@@ -77,6 +77,9 @@ Sprite_WaywardVillager = $30 ; Horse & Lon Lon Milk Cart (48x32 2-frame NMI SP1;
 Sprite_Loomi = $2F ; The Loomi Sky-Blue ground Picori villager (OOSG W2/3 $F7 Slot 1; universal LW SP4)
 Sprite_WindTribe = $3E ; Wind Tribe Elder Gregal (Literal 1:1 MC Gregal; OOSG W2/3 $F8 Slot 2; universal LW SP4)
 Sprite_BigTektite = $BE ; Eon Abyss Big Tektite mini-boss (DragonDePlatino; crouch telegraph + high arc stomp + eye-open punish; LW $0007 delegates to VitreousEye)
+Sprite_TorchFreezeSlug = $47 ; Eon Abyss Torch Slug leaving damaging Fire Trail hazards (sub 0; gpYoshifan04)
+Sprite_Caromadillo = $49 ; Eon Abyss Red Caromadillo armadillo (walk patrol -> shell curl -> wall-ricochet boost; gpYoshifan04)
+Sprite_TheyGhost = $4D ; Eon Abyss They / Ghost spectral ambusher (floating pursuit -> phase vanish -> drop ambush; Mister Mike)
 
 ; ---------------------------------------------------------
 ; Named Subtype Constants (SprSubtype, X)
@@ -138,6 +141,12 @@ Sprite_BigTektite = $BE ; Eon Abyss Big Tektite mini-boss (DragonDePlatino; crou
 !Sub_WindTribe_Scholar = $03 ; $3E Wind Tribe Sky Scholar [Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D]
 !Sub_GanonBall_Orb = $00 ; $46 Ganon Ball (Energy Volley) [UW / Room $0000]
 !Sub_GanonBall_Bat = $01 ; $46 Ganon Ball (Fire Bat) [UW / Room $0000]
+!Sub_TorchFreezeSlug_Torch = $00 ; $47 Torch Slug (Eon Abyss) [Eon]
+!Sub_TorchFreezeSlug_Freeze = $01 ; $47 Freeze Slug (Eon Abyss) [Eon]
+!Sub_TorchFreezeSlug_FireTrail = $02 ; $47 Torch Slug Fire Hazard [Eon]
+!Sub_TorchFreezeSlug_IceCrystal = $03 ; $47 Freeze Slug Ice Crystal [Eon]
+!Sub_Caromadillo_Red = $00 ; $49 Caromadillo (Red) [Eon]
+!Sub_Caromadillo_Orange = $01 ; $49 Caromadillo (Orange) [Eon]
 !Sub_Farore_Default = $00 ; $73 Farore (Oracle of Secrets) [LW / Overworld]
 !Sub_Farore_DreamWisdomCaptain = $D1 ; $73 Dream Actor (Wisdom Captain) [UW / Room $0051]
 !Sub_Farore_DreamWisdomFarore = $D2 ; $73 Dream Actor (Wisdom Farore Director) [UW / Room $0051]
@@ -174,6 +183,11 @@ Sprite_BigTektite = $BE ; Eon Abyss Big Tektite mini-boss (DragonDePlatino; crou
 !Sub_Puffstool_Spore = $01 ; $B1 Puffstool Spore (Projectile)
 !Sub_NightPoe_NightOW = $00 ; $B4 Night Poe (Nighttime OW)
 !Sub_NightPoe_Always = $01 ; $B4 Night Poe (Always Active)
+!Sub_NightPoe_Sharp = $02 ; $B4 Sharp (Abyss Poe Composer) [Eon]
+!Sub_NightPoe_Flat = $03 ; $B4 Flat (Abyss Poe Composer) [Eon]
+!Sub_NightPoe_BlueOrb = $04 ; $B4 Poe Blue Flame Orb [Eon]
+!Sub_NightPoe_CrimsonOrb = $05 ; $B4 Poe Crimson Flame Orb [Eon]
+!Sub_NightPoe_EmeraldOrb = $06 ; $B4 Poe Emerald Flame Orb [Eon]
 !Sub_DungeonWeb_Horiz = $00 ; $B7 Dungeon Web (Horizontal 32x16) [UW]
 !Sub_DungeonWeb_Vert = $01 ; $B7 Dungeon Web (Vertical 16x32) [UW]
 !Sub_DungeonWeb_Sky = $02 ; $B7 Dungeon Web (Sky 32x16)
