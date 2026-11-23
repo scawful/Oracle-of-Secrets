@@ -250,6 +250,10 @@ DekuBaba_Hidden:
   STZ.w SprMiscB, X
   STZ.w SprMiscD, X
   STZ.w SprMiscE, X ; pose 0 = bush only
+  ; The rooted plant takes no knockback, so nothing else clears SprRecoil.
+  ; Drop any value left from an earlier hit; otherwise every burrow pops
+  ; straight back up, however far away Link is.
+  STZ.w SprRecoil, X
   ; Allow sword slash on disguised bush to wake/damage it too
   JSL Sprite_CheckDamageFromPlayer
   LDA.w SprRecoil, X : BNE .pop_up

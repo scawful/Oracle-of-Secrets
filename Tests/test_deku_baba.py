@@ -492,10 +492,13 @@ class CompiledDekuBabaTests(unittest.TestCase):
         h.set_spr_pos(0x0180, 0x0170)  # screen (128, 112)
         h.set_link(0x01F0, 0x0170)     # dx = +112 (> 64 px)
 
-        # Hidden Bush: stays Action 0, draws ONLY 1 Kalyxo Bush ($84, SP1 $23), no contact damage
+        # Hidden Bush: stays Action 0, draws ONLY 1 Kalyxo Bush ($84, SP1 $23), no contact damage.
+        # A SprRecoil value left from an earlier hit must not pop it back up.
+        h.set_spr(SPR_RECOIL, 0x10)
         h.clear_oam()
         h.call("Sprite_DekuBaba_Long")
         self.assertEqual(h.spr(SPR_ACTION), 0)
+        self.assertEqual(h.spr(SPR_RECOIL), 0)
         self.assertEqual(h.dmg_to_player_coords, [], "Hidden bush must not deal contact damage")
         slots = h.read_oam(4)
         self.assertEqual(slots[0], (128, 112, 0x84, 0x23, 0x02))
