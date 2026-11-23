@@ -17,7 +17,7 @@ usage() {
   echo "  --persist-flags   Keep the generated Config/feature_flags.asm (otherwise it is restored after build)." >&2
   echo "  --experimental-page-tile16  Explicit revision5 semantic Build; requires the selected Yaze project and managed export." >&2
   echo "Verification: OOS_REQUIRE_CHECKS=analysis,smoke,... requires named checks even when skipped/unavailable." >&2
-  echo "  Names: flags,menu,overlap,bank_overlap,hooks,sprites,analysis,smoke,annotations." >&2
+  echo "  Names: flags,menu,overlap,bank_overlap,hooks,sprites,vram_layout,analysis,smoke,annotations." >&2
   echo "  OOS_ANALYZER=<path> selects an analyzer; OOS_TEST_SOCKET=<owned socket> enables exact-ROM current-state smoke." >&2
   echo "  Receipt: Roms/oos<version>x.build.json (override OOS_BUILD_RECEIPT)." >&2
   echo "  OOS_MANIFEST_OUTPUT selects only Roms/oos<version>x.manifest.json; default Roms/hack_manifest.json." >&2
@@ -306,6 +306,11 @@ run_check message_source 1 python3 "$repo_root/Scripts/Generate/validate_expande
 echo "[*] Validating overlay Tile16 pins..."
 run_check overlay_tile16 "$(check_required overlay_tile16 1)" python3 "$repo_root/Scripts/Build/check_overlay_tile16.py" \
   --rom "$base_rom"
+
+# Validate ROM-free graphics manifest, 3BPP/4BPP indices, wall-kit slots, and OOSG layouts.
+echo "[*] Validating VRAM and graphics layout..."
+run_check vram_layout "$(check_required vram_layout 1)" python3 "$repo_root/Scripts/Build/check_vram_layout.py" \
+  --root "$repo_root"
 
 current_stage="output_snapshot"
 snapshot_build_outputs
