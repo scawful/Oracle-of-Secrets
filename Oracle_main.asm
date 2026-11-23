@@ -87,6 +87,7 @@ namespace Oracle
   if !DISABLE_MENU == 0
     !WARDROBE_DEFINED = 1
   endif
+  !PART00_POLISH_DEFINED = 1
 
   ; --- Conditionally included modules ---
   ; Toggle !DISABLE_* flags in Util/macros.asm for bug isolation.

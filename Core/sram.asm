@@ -497,6 +497,7 @@ Part00Flags             = $7EF30F
 !Part00_Checkpoint         = $02  ; Link went down the village hole (route checkpoint)
 !Part00_DeathPending       = $04  ; respawned in the house after a death: say B2 ($203)
 !Part00_Revisit            = $08  ; house entered again after B: talking gives B2
+!Part00_ImpaJoined         = $10  ; Impa joined on Loom Beach ($7EF3CC == #$01)
 
 ; ---------------------------------------------------------
 ; Magic Ring Save Block ($7EF3A1-3A6)

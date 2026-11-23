@@ -1,0 +1,583 @@
+{
+  "name": "intro_smoke",
+  "version": 1,
+  "checkpoints": "Data/debug/checkpoints.json",
+  "description": "Early-game Part 0 intro runtime verification: Loom Beach $33 -> $2B mosaic safety, Impa beach spawn & post-talk respawn retention, Phase 0 Wayward Village music/door/north-cave gating, Link's House $01 roundtrip, and Village hole $80 -> $00FE checkpoint.",
+  "scenarios": [
+    {
+      "id": "intro_beach_to_village_mosaic_gs0",
+      "kind": "state_contract",
+      "checkpoint": "loom-beach",
+      "land": {
+        "via_room": 260,
+        "area": 51
+      },
+      "after_land": [
+        {
+          "addr": "0x7E0022",
+          "value": 112,
+          "name": "LinkX_lo"
+        },
+        {
+          "addr": "0x7E0023",
+          "value": 7,
+          "name": "LinkX_hi"
+        },
+        {
+          "addr": "0x7E0020",
+          "value": 24,
+          "name": "LinkY_lo"
+        },
+        {
+          "addr": "0x7E0021",
+          "value": 12,
+          "name": "LinkY_hi"
+        },
+        {
+          "addr": "0x7E00E2",
+          "value": 43,
+          "name": "CamX_lo_offphase"
+        },
+        {
+          "addr": "0x7E00E3",
+          "value": 7,
+          "name": "CamX_hi"
+        },
+        {
+          "addr": "0x7E00E8",
+          "value": 27,
+          "name": "CamY_lo_offphase"
+        },
+        {
+          "addr": "0x7E00E9",
+          "value": 12,
+          "name": "CamY_hi"
+        }
+      ],
+      "buttons": "Up",
+      "frames": 220,
+      "expect_mem": [
+        {
+          "addr": "0x7E0010",
+          "value": 9,
+          "name": "overworld_module"
+        },
+        {
+          "addr": "0x7E0011",
+          "value": 0,
+          "name": "submodule_settled"
+        },
+        {
+          "addr": "0x7E0013",
+          "value": 15,
+          "name": "brightness_full"
+        },
+        {
+          "addr": "0x7E008A",
+          "value": 35,
+          "name": "village_parent_23"
+        },
+        {
+          "addr": "0x7E00E8",
+          "value": 30,
+          "name": "cam_y_lo_clamped"
+        },
+        {
+          "addr": "0x7E00E9",
+          "value": 11,
+          "name": "cam_y_hi_2B"
+        }
+      ],
+      "jump_target": {
+        "kind": "overworld",
+        "id": 43,
+        "x": 1904,
+        "y": 3072
+      },
+      "note": "Cross $33 -> $2B north under storm GameState=0 with off-phase camera scroll ($E2=$072B, $E8=$0C1B). Overworld_ClampScrollTarget settles cleanly on $2B without black-screen hang."
+    },
+    {
+      "id": "intro_impa_beach_spawn",
+      "kind": "state_contract",
+      "checkpoint": "loom-beach",
+      "land": {
+        "via_room": 260,
+        "area": 51
+      },
+      "frames": 12,
+      "buttons": "Down",
+      "expect_mem": [
+        {
+          "addr": "0x7E008A",
+          "value": 51,
+          "name": "area_33"
+        },
+        {
+          "addr": "0x7FE8BB",
+          "value": 119,
+          "name": "beach_impa_staged_cell_93B"
+        },
+        {
+          "addr": "0x7FE02C",
+          "value": 0,
+          "name": "legacy_nw_impa_suppressed"
+        }
+      ],
+      "jump_target": {
+        "kind": "overworld",
+        "id": 51,
+        "x": 1968,
+        "y": 3632
+      },
+      "note": "Part00_StageBeachImpa stages Impa ($77 -> $7FDF80+$093B = $7FE8BB) on open sand south of Link's House stairs while suppressing the unreachable NW cell ($00AC)."
+    },
+    {
+      "id": "intro_impa_beach_talk_joins_follower",
+      "kind": "state_contract",
+      "checkpoint": "loom-beach",
+      "land": {
+        "via_room": 260,
+        "area": 51
+      },
+      "taps": [
+        "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Down",
+        "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Down",
+        "Down", "Down", "Down", "Down", "Down", "Down",
+        "A", "A", "A", "A", "A", "A", "A", "A", "A", "A",
+        "A", "A", "A", "A", "A", "A", "A", "A", "A", "A",
+        "A", "A", "A", "A", "A", "A", "A", "A"
+      ],
+      "frames": 8,
+      "expect_mem": [
+        {
+          "addr": "0x7E0010",
+          "value": 9,
+          "name": "overworld_module"
+        },
+        {
+          "addr": "0x7EF3CC",
+          "value": 1,
+          "name": "follower_impa_active"
+        },
+        {
+          "addr": "0x7EF30F",
+          "mask": 16,
+          "value": 16,
+          "name": "part00_impa_joined_bit"
+        }
+      ],
+      "jump_target": {
+        "kind": "overworld",
+        "id": 51,
+        "x": 1976,
+        "y": 3608
+      },
+      "note": "Walking south down Link's House beach stairs triggers Impa ($76) msg $0025, sets FollowerId=$01 via Impa_SetFollowerAndFlag, and latches !Part00_ImpaJoined ($10)."
+    },
+    {
+      "id": "intro_impa_post_talk_revive_retains_follower",
+      "kind": "state_contract",
+      "checkpoint": "loom-beach",
+      "land": {
+        "via_room": 260,
+        "area": 51
+      },
+      "after_land": [
+        {
+          "addr": "0x7EF3CC",
+          "value": 1,
+          "name": "FollowerId_Impa"
+        },
+        {
+          "addr": "0x7EF30F",
+          "value": 17,
+          "name": "Part00Flags_ImpaJoined"
+        },
+        {
+          "addr": "0x7EF36D",
+          "value": 0,
+          "name": "LinkHP_Zero"
+        },
+        {
+          "addr": "0x7E0010",
+          "value": 18,
+          "name": "Module_GameOver"
+        },
+        {
+          "addr": "0x7E0011",
+          "value": 0,
+          "name": "Submodule_0"
+        }
+      ],
+      "taps": [
+        "A", "A", "A", "A", "A", "A", "A", "A", "A", "A",
+        "A", "A", "A", "A", "A", "A", "A", "A", "A", "A",
+        "A", "A", "A", "A", "A", "A"
+      ],
+      "frames": 12,
+      "expect_mem": [
+        {
+          "addr": "0x7E0010",
+          "value": 7,
+          "name": "dungeon_module_house"
+        },
+        {
+          "addr": "0x7E00A0",
+          "le16": "0x0104",
+          "name": "respawn_links_house"
+        },
+        {
+          "addr": "0x7EF3CC",
+          "value": 1,
+          "name": "follower_impa_retained"
+        },
+        {
+          "addr": "0x7EF30F",
+          "mask": 20,
+          "value": 20,
+          "name": "joined_and_death_pending"
+        }
+      ],
+      "jump_target": {
+        "kind": "dungeon",
+        "id": 260,
+        "x": 2440,
+        "y": 8576
+      },
+      "note": "Dying and continuing before the hole after talking to Impa routes through Part00_ReviveGate and keeps FollowerId == $01."
+    },
+    {
+      "id": "intro_links_house_open_gs0",
+      "kind": "state_contract",
+      "checkpoint": "loom-beach",
+      "land": {
+        "via_room": 260,
+        "area": 51
+      },
+      "buttons": "Up",
+      "frames": 160,
+      "expect_mem": [
+        {
+          "addr": "0x7E0010",
+          "value": 7,
+          "name": "entered_underworld_house"
+        },
+        {
+          "addr": "0x7E00A0",
+          "le16": "0x0104",
+          "name": "room_links_house_0104"
+        },
+        {
+          "addr": "0x7E001B",
+          "value": 1,
+          "name": "indoors_one"
+        }
+      ],
+      "jump_target": {
+        "kind": "dungeon",
+        "id": 260,
+        "x": 2440,
+        "y": 8576
+      },
+      "note": "Link's House entrance $01 -> room $0104 remains enterable during GameState=0 (room $0104 y >= $2000 so state_contract avoids entrance_roundtrip's < $2000 OOB check)."
+    },
+    {
+      "id": "intro_village_music_and_doors_locked_gs0",
+      "kind": "state_contract",
+      "checkpoint": "loom-beach",
+      "land": {
+        "via_room": 254,
+        "area": 35
+      },
+      "after_land": [
+        {
+          "addr": "0x7E0022",
+          "value": 216,
+          "name": "TavernX_lo"
+        },
+        {
+          "addr": "0x7E0023",
+          "value": 8,
+          "name": "TavernX_hi"
+        },
+        {
+          "addr": "0x7E0020",
+          "value": 144,
+          "name": "TavernY_lo"
+        },
+        {
+          "addr": "0x7E0021",
+          "value": 10,
+          "name": "TavernY_hi"
+        },
+        {
+          "addr": "0x7E00E2",
+          "value": 88,
+          "name": "CamX_lo"
+        },
+        {
+          "addr": "0x7E00E3",
+          "value": 8,
+          "name": "CamX_hi"
+        },
+        {
+          "addr": "0x7E00E8",
+          "value": 32,
+          "name": "CamY_lo"
+        },
+        {
+          "addr": "0x7E00E9",
+          "value": 10,
+          "name": "CamY_hi"
+        }
+      ],
+      "buttons": "Up",
+      "frames": 24,
+      "expect_mem": [
+        {
+          "addr": "0x7E008A",
+          "value": 35,
+          "name": "area_23"
+        },
+        {
+          "addr": "0x7EC923",
+          "value": 19,
+          "name": "music_cache_23_rain"
+        },
+        {
+          "addr": "0x7EC924",
+          "value": 19,
+          "name": "music_cache_24_rain"
+        },
+        {
+          "addr": "0x7EC92B",
+          "value": 19,
+          "name": "music_cache_2B_rain"
+        },
+        {
+          "addr": "0x7EC92C",
+          "value": 19,
+          "name": "music_cache_2C_rain"
+        },
+        {
+          "addr": "0x7E0130",
+          "value": 3,
+          "name": "active_song_rain"
+        },
+        {
+          "addr": "0x7E0010",
+          "value": 9,
+          "name": "stayed_outdoors"
+        },
+        {
+          "addr": "0x7E001B",
+          "value": 0,
+          "name": "indoors_zero"
+        },
+        {
+          "addr": "0x7E04B8",
+          "value": 1,
+          "name": "locked_door_sfx_latched"
+        }
+      ],
+      "jump_target": {
+        "kind": "overworld",
+        "id": 35,
+        "x": 2264,
+        "y": 2704
+      },
+      "note": "Wayward $23/$24/$2B/$2C uses rain intro track $03 ($13) and locks Tavern $42 cleanly during GameState=0 without Overworld_ForbidEntry msg $0005."
+    },
+    {
+      "id": "intro_fd_north_stair_gated_gs0",
+      "kind": "state_contract",
+      "checkpoint": "village-impa",
+      "land": {
+        "entrance": 26,
+        "room": 253
+      },
+      "after_land": [
+        {
+          "addr": "0x7E0022",
+          "value": 116,
+          "name": "StairX_lo"
+        },
+        {
+          "addr": "0x7E0023",
+          "value": 26,
+          "name": "StairX_hi"
+        },
+        {
+          "addr": "0x7E0020",
+          "value": 60,
+          "name": "StairY_lo"
+        },
+        {
+          "addr": "0x7E0021",
+          "value": 30,
+          "name": "StairY_hi"
+        },
+        {
+          "addr": "0x7E0FC2",
+          "value": 116,
+          "name": "PrevX_lo"
+        },
+        {
+          "addr": "0x7E0FC3",
+          "value": 26,
+          "name": "PrevX_hi"
+        },
+        {
+          "addr": "0x7E0FC4",
+          "value": 64,
+          "name": "PrevY_lo"
+        },
+        {
+          "addr": "0x7E0FC5",
+          "value": 30,
+          "name": "PrevY_hi"
+        }
+      ],
+      "buttons": "Up",
+      "frames": 24,
+      "expect_mem": [
+        {
+          "addr": "0x7E0010",
+          "value": 7,
+          "name": "underworld_module"
+        },
+        {
+          "addr": "0x7E00A0",
+          "le16": "0x00FD",
+          "name": "blocked_in_room_FD"
+        }
+      ],
+      "jump_target": {
+        "kind": "dungeon",
+        "id": 253,
+        "x": 6772,
+        "y": 7740
+      },
+      "note": "North spiral stair $00FD -> $00ED stays gated closed while GameState < 2."
+    },
+    {
+      "id": "intro_village_hole_80_checkpoint",
+      "kind": "state_contract",
+      "checkpoint": "loom-beach",
+      "land": {
+        "via_room": 254,
+        "area": 35
+      },
+      "after_land": [
+        {
+          "addr": "0x7EF3CC",
+          "value": 1,
+          "name": "FollowerId_Impa"
+        },
+        {
+          "addr": "0x7EF30F",
+          "value": 17,
+          "name": "Part00Flags_ImpaJoined"
+        },
+        {
+          "addr": "0x7FF341",
+          "value": 165,
+          "name": "ImpaHintValid"
+        },
+        {
+          "addr": "0x7FF340",
+          "value": 255,
+          "name": "ImpaHintsAlreadyShown"
+        },
+        {
+          "addr": "0x7E0022",
+          "value": 112,
+          "name": "CliffRoadX_lo"
+        },
+        {
+          "addr": "0x7E0023",
+          "value": 9,
+          "name": "CliffRoadX_hi"
+        },
+        {
+          "addr": "0x7E0020",
+          "value": 208,
+          "name": "CliffRoadY_lo"
+        },
+        {
+          "addr": "0x7E0021",
+          "value": 10,
+          "name": "CliffRoadY_hi"
+        },
+        {
+          "addr": "0x7E00E2",
+          "value": 240,
+          "name": "CamX_lo"
+        },
+        {
+          "addr": "0x7E00E3",
+          "value": 8,
+          "name": "CamX_hi"
+        },
+        {
+          "addr": "0x7E00E8",
+          "value": 160,
+          "name": "CamY_lo"
+        },
+        {
+          "addr": "0x7E00E9",
+          "value": 10,
+          "name": "CamY_hi"
+        }
+      ],
+      "buttons": "Down",
+      "frames": 360,
+      "expect_mem": [
+        {
+          "addr": "0x7E0010",
+          "value": 7,
+          "name": "underworld_module"
+        },
+        {
+          "addr": "0x7E0011",
+          "value": 0,
+          "name": "submodule_settled"
+        },
+        {
+          "addr": "0x7E0013",
+          "value": 15,
+          "name": "brightness_full"
+        },
+        {
+          "addr": "0x7E00A0",
+          "le16": "0x00FE",
+          "name": "landed_in_room_FE"
+        },
+        {
+          "addr": "0x7E010E",
+          "value": 128,
+          "name": "entrance_80_hole"
+        },
+        {
+          "addr": "0x7EF30F",
+          "mask": 2,
+          "value": 2,
+          "name": "part00_checkpoint_bit"
+        }
+      ],
+      "jump_target": {
+        "kind": "dungeon",
+        "id": 254,
+        "x": 7552,
+        "y": 8056
+      },
+      "retroid_card": {
+        "id": "intro_hole_checkpoint",
+        "title": "Wayward Village Hole Checkpoint",
+        "badge": "INTRO",
+        "summary": "Hop off the Wayward cliff road into hole $80, landing in room $00FE with Impa and setting Part00 checkpoint bit $02."
+      },
+      "note": "Cliff hop north of hole $80 avoids Chris Houlihan fallback via Overworld_ResolvePitDestination and latches !Part00_Checkpoint ($02)."
+    }
+  ]
+}
