@@ -227,6 +227,13 @@ DebugMenu_TargetRoomLo    = $7EC9EE          ; target UW room lo (op=3) or World
 DebugMenu_TargetRoomHi    = $7EC9EF          ; target UW room hi (op=3) or Entrance ID hi (op=2)
 DebugMenu_LastMsg         = $7EC9F0          ; last action feedback status index (0..12)
 assert DebugMenu_LastMsg+1 <= $7ECA00        ; strictly inside $7EC9E1..$7EC9FF before DungeonWeb_BurnedMask ($7ECA00)
+; Link's House Back-Room Wardrobe BG3 Menu (Menu/menu_wardrobe.asm, Bank $6C).
+; Uses 3 volatile bytes ($7EC9F1-$7EC9F3) directly after DebugMenu_LastMsg, strictly < $7ECA00.
+!WARDROBE_WRAM_DEFINED    = 1
+WardrobeMenu_Active       = $7EC9F1          ; 0=inactive, 1=Wardrobe BG3 menu open
+WardrobeMenu_Cursor       = $7EC9F2          ; highlighted outfit slot (0..8)
+WardrobeMenu_Status       = $7EC9F3          ; footer status (0=select prompt, 1=equipped)
+assert WardrobeMenu_Status+1 <= $7ECA00      ; strictly inside $7EC9E1..$7EC9FF before DungeonWeb_BurnedMask ($7ECA00)
 
 ; Burnable doorway webs (Sprites/Objects/dungeon_web.asm). 16-bit per-room
 ; mask across all 320 underworld rooms ($000-$13F) in vanilla-free UNUSED_7EC900

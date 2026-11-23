@@ -84,6 +84,9 @@ namespace Oracle
   !OCARINA_SONGS_ENGINE_INCLUDED = 1
   incsrc "Items/ocarina_songs_engine.asm"
   !NMI_ARBITER_DEFINED = 1
+  if !DISABLE_MENU == 0
+    !WARDROBE_DEFINED = 1
+  endif
 
   ; --- Conditionally included modules ---
   ; Toggle !DISABLE_* flags in Util/macros.asm for bug isolation.
@@ -148,6 +151,8 @@ namespace Oracle
     %log_section("Menu", !LOG_MENU)
     incsrc "Menu/menu.asm"
     incsrc "Menu/menu_debug.asm"
+    incsrc "Core/Generated/wardrobe_sheets.asm"
+    incsrc "Menu/menu_wardrobe.asm"
   else
     print "*** MENU DISABLED ***"
   endif

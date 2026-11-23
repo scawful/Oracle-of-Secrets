@@ -194,6 +194,13 @@ MirrorShield_RefreshColor8:
   PLA
 .skip
   SEP #$30
+  if defined("WARDROBE_DEFINED")
+    ; Preserve electrocution zap ($0E == $04) and Bunny ($0E == $03);
+    ; restore active Wardrobe Human Link SP-7 palette on normal equip refresh ($0E <= 2).
+    LDA.b $0E : CMP.b #$03 : BCS .wardrobe_skip
+      JSL Wardrobe_ApplyHumanGfxAndPalette|$800000
+  .wardrobe_skip
+  endif
   INC.b $15
   RTL
 }

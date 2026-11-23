@@ -43,6 +43,9 @@ StartupMasks:
 
   ; set links sprite bank
   LDA #$10 : STA $BC
+if defined("WARDROBE_WRAM_DEFINED")
+  LDA.b #$00 : STA.l WardrobeMenu_Active
+endif
   JSL DekuStick_Drop
   ; Volatile state shared by the Garo/Bombchu/Switch Hook/Gust Jar prototypes.
   PHX
@@ -117,7 +120,12 @@ LinkGraphics_ApplyD8Base:
   CMP.b #$06 : BNE .done
   BRA .restore
   .base
+if defined("WARDROBE_DEFINED")
+  JSL Wardrobe_GetHumanBank|$800000
+  CMP.b !LinkGraphics : BEQ .done
+else
   LDA.b !LinkGraphics : CMP.b #$10 : BEQ .done
+endif
   .restore
   STZ.w !CurrentMask
   LDA.b #$10 : STA.b !LinkGraphics
@@ -170,9 +178,13 @@ endif
 if defined("KORL_MOUNT_DEFINED")
   JSL KORL_ClearState
 endif
+if defined("WARDROBE_WRAM_DEFINED")
+  LDA.b #$00 : STA.l WardrobeMenu_Active
+endif
   STZ.w !CurrentMask
   LDA.b #$10 : STA.w !LinkGraphics
   JSL Palette_ArmorAndGloves
+  LDA.b #$10 : STA.w !LinkGraphics
   LDA.b #$0F : STA.b $95
   RTL
 }
@@ -244,6 +256,13 @@ endif
   RTL
 
   .original_sprite
+if defined("WARDROBE_DEFINED")
+  JSL Wardrobe_ApplyHumanGfxAndPalette|$800000
+  BCC .default_human
+    SEP #$30
+    RTL
+.default_human
+endif
   ; Load Original Sprite Location
   LDA.b #$10 : STA $BC
 
@@ -1788,6 +1807,9 @@ endif
   JSL GaroMask_FrameTick
 if defined("OCARINA_SONGS_ENGINE_INCLUDED")
   JSL Ocarina_FrameTick_Long
+endif
+if defined("WARDROBE_DEFINED")
+  JSL Wardrobe_CheckRoomTrigger|$800000
 endif
 if !DISABLE_ITEMS == 0
   JSL GustJar_FrameTick

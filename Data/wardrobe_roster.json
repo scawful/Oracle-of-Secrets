@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "description": "Data-driven Link's House Wardrobe outfit roster (9 selectable outfits). Slot 0 uses default Bank $10 (Minish Cap Link); slots 1..8 pack 28 KiB ($7000) 4BPP Link sheets + 3x32 B ($0060) Green/Blue/Red SP-7 palettes into Banks $75..$7A and FastROM $FE..$FF (PC $3F0000..$3FFFFF), leaving Bank $6E and Banks $6F..$74 clear, Banks $7B..$7D reserved for Masks #7-#9, and Bank $55 untouched.",
+  "palette_offset_in_bank": "0xF000",
+  "outfits": [
+    {
+      "id": 0,
+      "slug": "minish_link",
+      "name": "MINISH LINK",
+      "bank": "0x10",
+      "source_kind": "default"
+    },
+    {
+      "id": 1,
+      "slug": "alttp_link",
+      "name": "ALTTP LINK",
+      "bank": "0x75",
+      "source_kind": "vanilla_rom",
+      "source_path": "/Users/scawful/src/hobby/yaze/roms/zelda3.sfc",
+      "gfx_pc_offset": "0x080000",
+      "gfx_length": "0x7000",
+      "palette_pc_offset": "0x0DD308"
+    },
+    {
+      "id": 2,
+      "slug": "parallel_worlds",
+      "name": "PARALLEL WORLDS",
+      "bank": "0x76",
+      "source_kind": "zspr",
+      "source_path": "/Users/scawful/Zelda/parallelworldslink.1.zspr"
+    },
+    {
+      "id": 3,
+      "slug": "awakening",
+      "name": "AWAKENING",
+      "bank": "0x77",
+      "source_kind": "zspr",
+      "source_path": "/Users/scawful/Zelda/hero-of-awakening.2.zspr"
+    },
+    {
+      "id": 4,
+      "slug": "nes_link",
+      "name": "NES LINK",
+      "bank": "0x78",
+      "source_kind": "zspr",
+      "source_path": "/Users/scawful/Zelda/neslink.3.zspr"
+    },
+    {
+      "id": 5,
+      "slug": "tp_zelda",
+      "name": "TP ZELDA",
+      "bank": "0x79",
+      "source_kind": "zspr",
+      "source_path": "/Users/scawful/Zelda/twilightprincesszelda.2.zspr"
+    },
+    {
+      "id": 6,
+      "slug": "classic_zelda",
+      "name": "CLASSIC ZELDA",
+      "bank": "0x7A",
+      "source_kind": "zspr",
+      "source_path": "/Users/scawful/Zelda/zelda.1.zspr"
+    },
+    {
+      "id": 7,
+      "slug": "tetra",
+      "name": "TETRA",
+      "bank": "0xFE",
+      "source_kind": "zspr",
+      "source_path": "/Users/scawful/Zelda/tetra.1.zspr"
+    },
+    {
+      "id": 8,
+      "slug": "tingle",
+      "name": "TINGLE",
+      "bank": "0xFF",
+      "source_kind": "zspr",
+      "source_path": "/Users/scawful/Zelda/tingle.1.zspr"
+    }
+  ],
+  "reserve_bench": [
+    {
+      "slug": "marin",
+      "name": "MARIN",
+      "source_kind": "zspr",
+      "source_path": "/Users/scawful/Zelda/marin.2.zspr"
+    },
+    {
+      "slug": "saria",
+      "name": "SARIA",
+      "source_kind": "zspr",
+      "source_path": "/Users/scawful/Zelda/saria.1.zspr"
+    },
+    {
+      "slug": "bs_boy",
+      "name": "BS BOY",
+      "source_kind": "zspr",
+      "source_path": "/Users/scawful/Zelda/bsboy.1.zspr"
+    },
+    {
+      "slug": "bs_girl",
+      "name": "BS GIRL",
+      "source_kind": "zspr",
+      "source_path": "/Users/scawful/Zelda/bsgirl.1.zspr"
+    }
+  ]
+}

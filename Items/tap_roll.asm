@@ -142,12 +142,21 @@ TapRoll_Clear:
 ; Out: C=1 eligible (without module check), C=0 ineligible.
 TapRoll_BodyEligible:
 {
-  ; Strict 16-bit MC Human Link check:
-  ;   !CurrentMask ($7E02B2) == $00 (excludes GBC $06 and all masks $01-$09 including Epona $09)
-  ;   !LinkGraphics ($BC)    == $10 (double-guards against GBC $3B / mask sheets)
+  ; Human Link check (default Minish Cap $10 OR custom Wardrobe outfits $75..$7A, $FE..$FF):
+  ;   !CurrentMask ($7E02B2) == $00 (excludes GBC $06 and all masks $01-$0A including Epona $09)
+  ;   !LinkGraphics ($BC)    == $10 or custom Wardrobe bank (double-guards against GBC $3B / mask sheets)
   ;   $7E02E0                == $00 (excludes vanilla bunny/pearlless state)
   LDA.l $7E02B2 : BNE .no_early
-  LDA.b $BC : CMP.b #$10 : BNE .no_early
+  LDA.b $BC : CMP.b #$10 : BEQ .gfx_ok
+  if defined("WARDROBE_DEFINED")
+    JSL Wardrobe_IsCustomBank|$800000 : BCS .gfx_ok
+    BRA .no_early
+  else
+    CMP.b #$FE : BCS .gfx_ok
+    CMP.b #$75 : BCC .no_early
+    CMP.b #$7B : BCS .no_early
+  endif
+  .gfx_ok
   LDA.l $7E02E0 : BNE .no_early
 
   ; Exclude mounted King of Red Lions
@@ -674,6 +683,12 @@ TapRoll_DrawPose:
     SEP #$20
   .no_bonk_hop
 
+  ; R1 Native ZSPR Tumble-Flip path for custom Wardrobe outfits ($BC in $75..$7A, $FE..$FF):
+  ; keeps 100% of Tap-Roll physics while rendering the outfit's own native Head/Body
+  ; tiles (CHR $00/$02 streamed from $BC by vanilla NMI) in a tucked crouch, applying
+  ; hardware OAM V-flip ($80) during mid-roll tumble frames (State 2, elapsed 3..11).
+  LDA.b $BC : CMP.b #$10 : BNE .alt_zspr_roll
+
   ; Attribute byte ($0C) = BG priority ($65) | SP-7 ($0347) | H-flip ($40 if Right $06)
   LDA.b $65 : ORA.w $0347
   PHA
@@ -701,6 +716,49 @@ TapRoll_DrawPose:
   LDA.b #$02 : STA.b $0D
   LDA.l TapRoll_Tile1X, X : STA.b $08
   LDA.l TapRoll_Tile1Y, X : STA.b $09
+  JSR TapRoll_EmitOamSlot
+  BRA .finish_oam
+
+  .alt_zspr_roll
+  ; Native .zspr side poses face RIGHT, so H-flip ($40) when rolling LEFT ($04).
+  LDA.b $65 : ORA.w $0347
+  PHA
+  LDA.l TapRoll_Dir : CMP.b #$04 : BNE .alt_no_hflip
+    PLA : ORA.b #$40 : BRA .alt_attr_base
+  .alt_no_hflip
+  PLA
+  .alt_attr_base
+  STA.b $0C
+
+  ; Mid-roll tumble window: State 2, elapsed frames 3..11 (Timer 15..7) -> OAM V-flip ($80)
+  LDA.l TapRoll_State : CMP.b #$02 : BNE .alt_upright
+  LDA.b #!TAP_ROLL_ACTIVE_FRAMES : SEC : SBC.l TapRoll_Timer
+  CMP.b #$03 : BCC .alt_upright
+  CMP.b #$0C : BCS .alt_upright
+    LDA.b $0C : ORA.b #$80 : STA.b $0C
+    ; Inverted tumble ball: Head ($00) tucked low (dy=+7), Body ($02) tucked high (dy=+1)
+    STZ.b $08
+    LDA.b #$00 : STA.b $0D
+    LDA.b #$07 : STA.b $09
+    JSR TapRoll_EmitOamSlot
+    INY #4
+    STZ.b $08
+    LDA.b #$02 : STA.b $0D
+    LDA.b #$01 : STA.b $09
+    JSR TapRoll_EmitOamSlot
+    BRA .finish_oam
+
+  .alt_upright
+  ; Upright launch (0..2), unroll (12..17), kneel recovery (State 3), and bonk (State 4):
+  ; Head ($00) tucked crouch (dy=+3), Body ($02) native ground (dy=+8).
+  STZ.b $08
+  LDA.b #$00 : STA.b $0D
+  LDA.b #$03 : STA.b $09
+  JSR TapRoll_EmitOamSlot
+  INY #4
+  STZ.b $08
+  LDA.b #$02 : STA.b $0D
+  LDA.b #$08 : STA.b $09
   JSR TapRoll_EmitOamSlot
 
   .finish_oam
@@ -784,6 +842,9 @@ TapRoll_LinkDmaPrefix:
 
   .chk_valid
   JSL TapRoll_IsActive : BCC .native
+  ; Custom Wardrobe outfits ($75..$7A, $FE..$FF) skip bespoke MC TapRoll_Gfx DMA so vanilla
+  ; Link DMA ($008A12) streams the outfit's own native .zspr Head+Body from $BC!
+  LDA.b $BC : CMP.b #$10 : BNE .native
 
   ; Active roll / recovery / bonk mini-recoil: tag = $80 | frame ($80..$94, disjoint from Flip)
   LDA.l TapRoll_Frame : CMP.b #!TAP_ROLL_FRAME_COUNT : BCC +

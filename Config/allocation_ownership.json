@@ -410,6 +410,14 @@
     "shared:Items/ocarina_songs_engine.asm": {
       "source_set": "shared",
       "path": "Items/ocarina_songs_engine.asm"
+    },
+    "shared:Menu/menu_wardrobe.asm": {
+      "source_set": "shared",
+      "path": "Menu/menu_wardrobe.asm"
+    },
+    "shared:Core/Generated/wardrobe_sheets.asm": {
+      "source_set": "shared",
+      "path": "Core/Generated/wardrobe_sheets.asm"
     }
   },
   "claims": [
@@ -4031,6 +4039,266 @@
       "aliases": [],
       "anchors": [
         "org $6AA000 ; @manifest-org-bank=$6A"
+      ]
+    },
+    {
+      "id": "WardrobeOutfitID",
+      "owner": "Links House Back-Room Wardrobe selected Human Link outfit ($7EF459)",
+      "space": "save_buffer",
+      "base": 8320089,
+      "size": 1,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Persistent per-file: 0 = Default Minish Cap Link (Bank $10), 1..8 = Custom Wardrobe outfits in Banks $75..$7A and FastROM $FE..$FF. Out-of-range values (>= 9) clamp to 0. Leaves $7EF457..$7EF458 clear for agy/maple-event-20261122.",
+      "reset": "Vanilla new-file clear ($0CC321) zeros $7EF459 inside FreeBlock_Dreams.",
+      "save": "Covered by vanilla five-page save, backup and checksum ($00897B/$00899C).",
+      "provenance": [
+        "shared:Core/sram.asm",
+        "shared:Menu/menu_wardrobe.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "WardrobeOutfitID            = $7EF459"
+      ],
+      "binding": {
+        "source": "shared:Core/sram.asm",
+        "symbol": "WardrobeOutfitID",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "wardrobe_menu_wram_7ec9f1",
+      "owner": "Links House Wardrobe BG3 Menu WRAM ($7EC9F1-$7EC9F3)",
+      "space": "wram",
+      "base": 8309233,
+      "size": 3,
+      "status": "shared",
+      "condition": {
+        "DISABLE_MENU": 0
+      },
+      "lifetime": "Volatile 3-byte WRAM ($7EC9F1-$7EC9F3 in UNUSED_7EC900 directly after DebugMenu_LastMsg $7EC9F0 and strictly below DungeonWeb_BurnedMask $7ECA00). Holds active flag, cursor (0..8), and footer status.",
+      "reset": "WardrobeMenu_Active cleared on StartupMasks, Save & Quit, and WardrobeMenu_Close_Near.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Menu/menu_wardrobe.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "WardrobeMenu_Active       = $7EC9F1",
+        "WardrobeMenu_Status       = $7EC9F3"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "WardrobeMenu_Active",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "wardrobe_code_bank6c",
+      "owner": "Links House Back-Room Wardrobe runtime & BG3 UI (Menu/menu_wardrobe.asm, $6CC000-$6CFFFF)",
+      "space": "snes_rom",
+      "base": 7127040,
+      "size": 16384,
+      "status": "shared",
+      "condition": {
+        "DISABLE_MENU": 0
+      },
+      "lifetime": "Read-only ROM code and BG3 UI tables in ColorSub-reclaimed Bank $6C slice ($6CC000-$6CFFFF, 16 KiB). Leaves Bank $6E clear for Debug Console + 53c66521 and adds 0 B to Bank $2B/$2D/$2E.",
+      "reset": "Read-only ROM.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Menu/menu_wardrobe.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $6CC000 ; @manifest-org-bank=$6C",
+        "Wardrobe_Bank6CStart:",
+        "Wardrobe_Bank6CEnd:"
+      ]
+    },
+    {
+      "id": "wardrobe_sheet_bank75",
+      "owner": "Wardrobe Slot 01 (ALTTP LINK) 4BPP sheet + 3x32 B SP-7 mail palettes ($758000-$75F05F)",
+      "space": "snes_rom",
+      "base": 7700480,
+      "size": 32768,
+      "status": "shared",
+      "condition": {
+        "DISABLE_MENU": 0
+      },
+      "lifetime": "Read-only ROM Bank $75 (PC 0x3A8000..0x3AFFFF): $7000 B 4BPP Link graphics sheet at $758000..$75EFFF + 3x32 B Green/Blue/Red SP-7 palettes at $75F000..$75F05F.",
+      "reset": "Read-only ROM.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Core/Generated/wardrobe_sheets.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $758000 ; @manifest-org-bank=$75",
+        "WardrobeSheet_01_alttp_link:",
+        "WardrobePal_01_alttp_link:"
+      ]
+    },
+    {
+      "id": "wardrobe_sheet_bank76",
+      "owner": "Wardrobe Slot 02 (PARALLEL WORLDS) 4BPP sheet + 3x32 B SP-7 mail palettes ($768000-$76F05F)",
+      "space": "snes_rom",
+      "base": 7766016,
+      "size": 32768,
+      "status": "shared",
+      "condition": {
+        "DISABLE_MENU": 0
+      },
+      "lifetime": "Read-only ROM Bank $76 (PC 0x3B0000..0x3B7FFF): $7000 B 4BPP Link graphics sheet at $768000..$76EFFF + 3x32 B Green/Blue/Red SP-7 palettes at $76F000..$76F05F.",
+      "reset": "Read-only ROM.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Core/Generated/wardrobe_sheets.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $768000 ; @manifest-org-bank=$76",
+        "WardrobeSheet_02_parallel_worlds:",
+        "WardrobePal_02_parallel_worlds:"
+      ]
+    },
+    {
+      "id": "wardrobe_sheet_bank77",
+      "owner": "Wardrobe Slot 03 (AWAKENING) 4BPP sheet + 3x32 B SP-7 mail palettes ($778000-$77F05F)",
+      "space": "snes_rom",
+      "base": 7831552,
+      "size": 32768,
+      "status": "shared",
+      "condition": {
+        "DISABLE_MENU": 0
+      },
+      "lifetime": "Read-only ROM Bank $77 (PC 0x3B8000..0x3BFFFF): $7000 B 4BPP Link graphics sheet at $778000..$77EFFF + 3x32 B Green/Blue/Red SP-7 palettes at $77F000..$77F05F.",
+      "reset": "Read-only ROM.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Core/Generated/wardrobe_sheets.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $778000 ; @manifest-org-bank=$77",
+        "WardrobeSheet_03_awakening:",
+        "WardrobePal_03_awakening:"
+      ]
+    },
+    {
+      "id": "wardrobe_sheet_bank78",
+      "owner": "Wardrobe Slot 04 (NES LINK) 4BPP sheet + 3x32 B SP-7 mail palettes ($788000-$78F05F)",
+      "space": "snes_rom",
+      "base": 7897088,
+      "size": 32768,
+      "status": "shared",
+      "condition": {
+        "DISABLE_MENU": 0
+      },
+      "lifetime": "Read-only ROM Bank $78 (PC 0x3C0000..0x3C7FFF): $7000 B 4BPP Link graphics sheet at $788000..$78EFFF + 3x32 B Green/Blue/Red SP-7 palettes at $78F000..$78F05F.",
+      "reset": "Read-only ROM.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Core/Generated/wardrobe_sheets.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $788000 ; @manifest-org-bank=$78",
+        "WardrobeSheet_04_nes_link:",
+        "WardrobePal_04_nes_link:"
+      ]
+    },
+    {
+      "id": "wardrobe_sheet_bank79",
+      "owner": "Wardrobe Slot 05 (TP ZELDA) 4BPP sheet + 3x32 B SP-7 mail palettes ($798000-$79F05F)",
+      "space": "snes_rom",
+      "base": 7962624,
+      "size": 32768,
+      "status": "shared",
+      "condition": {
+        "DISABLE_MENU": 0
+      },
+      "lifetime": "Read-only ROM Bank $79 (PC 0x3C8000..0x3CFFFF): $7000 B 4BPP Link graphics sheet at $798000..$79EFFF + 3x32 B Green/Blue/Red SP-7 palettes at $79F000..$79F05F.",
+      "reset": "Read-only ROM.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Core/Generated/wardrobe_sheets.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $798000 ; @manifest-org-bank=$79",
+        "WardrobeSheet_05_tp_zelda:",
+        "WardrobePal_05_tp_zelda:"
+      ]
+    },
+    {
+      "id": "wardrobe_sheet_bank7a",
+      "owner": "Wardrobe Slot 06 (CLASSIC ZELDA) 4BPP sheet + 3x32 B SP-7 mail palettes ($7A8000-$7AF05F)",
+      "space": "snes_rom",
+      "base": 8028160,
+      "size": 32768,
+      "status": "shared",
+      "condition": {
+        "DISABLE_MENU": 0
+      },
+      "lifetime": "Read-only ROM Bank $7A (PC 0x3D0000..0x3D7FFF): $7000 B 4BPP Link graphics sheet at $7A8000..$7AEFFF + 3x32 B Green/Blue/Red SP-7 palettes at $7AF000..$7AF05F.",
+      "reset": "Read-only ROM.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Core/Generated/wardrobe_sheets.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $7A8000 ; @manifest-org-bank=$7A",
+        "WardrobeSheet_06_classic_zelda:",
+        "WardrobePal_06_classic_zelda:"
+      ]
+    },
+    {
+      "id": "wardrobe_sheet_bankfe",
+      "owner": "Wardrobe Slot 07 (TETRA) 4BPP sheet + 3x32 B SP-7 mail palettes ($FE8000-$FEF05F)",
+      "space": "snes_rom",
+      "base": 16678912,
+      "size": 32768,
+      "status": "shared",
+      "condition": {
+        "DISABLE_MENU": 0
+      },
+      "lifetime": "Read-only ROM Bank $FE (PC 0x3F0000..0x3F7FFF): $7000 B 4BPP Link graphics sheet at $FE8000..$FEEFFF + 3x32 B Green/Blue/Red SP-7 palettes at $FEF000..$FEF05F.",
+      "reset": "Read-only ROM.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Core/Generated/wardrobe_sheets.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $FE8000 ; @manifest-org-bank=$FE",
+        "WardrobeSheet_07_tetra:",
+        "WardrobePal_07_tetra:"
+      ]
+    },
+    {
+      "id": "wardrobe_sheet_bankff",
+      "owner": "Wardrobe Slot 08 (TINGLE) 4BPP sheet + 3x32 B SP-7 mail palettes ($FF8000-$FFF05F)",
+      "space": "snes_rom",
+      "base": 16744448,
+      "size": 32768,
+      "status": "shared",
+      "condition": {
+        "DISABLE_MENU": 0
+      },
+      "lifetime": "Read-only ROM Bank $FF (PC 0x3F8000..0x3FFFFF): $7000 B 4BPP Link graphics sheet at $FF8000..$FFEFFF + 3x32 B Green/Blue/Red SP-7 palettes at $FFF000..$FFF05F.",
+      "reset": "Read-only ROM.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Core/Generated/wardrobe_sheets.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $FF8000 ; @manifest-org-bank=$FF",
+        "WardrobeSheet_08_tingle:",
+        "WardrobePal_08_tingle:"
       ]
     }
   ],
