@@ -78,7 +78,8 @@ TailPond_WitchScene:
 TailPond_DrawPair:
 {
   ; Eight 16x16 OBJ entries use one shared pose. The world positions are
-  ; (8,21) and (12,20) relative to the husk. Each 32x32 canvas has 7px padding.
+  ; (8,21) and (12,21). Kotake hovers one tile lower than the initial
+  ; study so her head clears the HUD. Each 32x32 canvas has 7px padding.
   LDA.b #$20 : JSL OAM_AllocateFromRegionC
   JSR MMDeku_CalcScreenXY
   PHX : LDX.b #$00 : LDY.b #$00
@@ -97,7 +98,7 @@ TailPond_DrawPair:
 .dx
   dw -40,-24,-40,-24,24,40,24,40
 .dy
-  dw 32,32,48,48,16,16,32,32
+  dw 32,32,48,48,32,32,48,48
 .attr
   db $27,$27,$27,$27,$29,$29,$29,$29
 .tile

@@ -143,7 +143,7 @@ class TailPondScene(unittest.TestCase):
         )
         self.assertEqual(
             [f.get(0x801 + 4 * i) for i in range(8)],
-            [112, 112, 128, 128, 96, 96, 112, 112],
+            [112, 112, 128, 128, 112, 112, 128, 128],
         )
         for _ in range(47):
             self.run_long("TailPond_WitchScene")
