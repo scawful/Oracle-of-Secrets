@@ -1149,27 +1149,20 @@ MMDeku_DrawKing:
   STZ.b $06
 
 .k_dir
-  ; H-flip ONLY when facing Right (SprMiscC == 0); else $2D normal
+  ; H-flip ONLY when facing Right (SprMiscC == 0); else $2D normal.
+  ; NOTE: Keep strictly within ALTTP scratch DP ($00..$0F) — NEVER touch $10+ (GAMEMODE/SUBMODULE)!
   LDA.w SprMiscC, X : BEQ .k_flip
     LDA.b #$2D : STA.b $07
-    REP #$20
-    LDA.b $00 : SEC : SBC.w #$0004 : STA.b $10 ; body X = x - 4
-    LDA.b $00 : CLC : ADC.w #$000C : STA.b $12 ; staff X = x + 12
-    SEP #$20
     BRA .k_emit
 .k_flip
   LDA.b #$6D : STA.b $07
-  REP #$20
-  LDA.b $00 : CLC : ADC.w #$0004 : STA.b $10   ; body X = x + 4
-  LDA.b $00 : SEC : SBC.w #$0004 : STA.b $12   ; staff X = x - 4
-  SEP #$20
 
 .k_emit
   LDY.b #$00
 
   ; Tile 0: 16x16 Body Top (body_x, y - 16)
+  JSR .load_body_x
   REP #$20
-  LDA.b $10 : STA.b $08
   LDA.b $02 : SEC : SBC.w #$0010 : STA.b $0A
   SEP #$20
   LDA.b #$02 : STA.b $0C
@@ -1178,8 +1171,8 @@ MMDeku_DrawKing:
   JSR MMDeku_EmitOam
 
   ; Tile 1: 16x16 Body Bot (body_x, y)
+  JSR .load_body_x
   REP #$20
-  LDA.b $10 : STA.b $08
   LDA.b $02 : STA.b $0A
   SEP #$20
   LDA.b #$02 : STA.b $0C
@@ -1188,8 +1181,8 @@ MMDeku_DrawKing:
   JSR MMDeku_EmitOam
 
   ; Tile 2: 8x8 Scepter Row 0 ($42/$43) at (staff_x, y - 16)
+  JSR .load_staff_x
   REP #$20
-  LDA.b $12 : STA.b $08
   LDA.b $02 : SEC : SBC.w #$0010 : STA.b $0A
   SEP #$20
   STZ.b $0C
@@ -1198,8 +1191,8 @@ MMDeku_DrawKing:
   JSR MMDeku_EmitOam
 
   ; Tile 3: 8x8 Scepter Row 1 ($52/$53) at (staff_x, y - 8)
+  JSR .load_staff_x
   REP #$20
-  LDA.b $12 : STA.b $08
   LDA.b $02 : SEC : SBC.w #$0008 : STA.b $0A
   SEP #$20
   STZ.b $0C
@@ -1208,8 +1201,8 @@ MMDeku_DrawKing:
   JSR MMDeku_EmitOam
 
   ; Tile 4: 8x8 Scepter Row 2 ($62/$63) at (staff_x, y)
+  JSR .load_staff_x
   REP #$20
-  LDA.b $12 : STA.b $08
   LDA.b $02 : STA.b $0A
   SEP #$20
   STZ.b $0C
@@ -1218,8 +1211,8 @@ MMDeku_DrawKing:
   JSR MMDeku_EmitOam
 
   ; Tile 5: 8x8 Scepter Row 3 ($72/$73) at (staff_x, y + 8)
+  JSR .load_staff_x
   REP #$20
-  LDA.b $12 : STA.b $08
   LDA.b $02 : CLC : ADC.w #$0008 : STA.b $0A
   SEP #$20
   STZ.b $0C
@@ -1237,6 +1230,18 @@ MMDeku_DrawKing:
   LDA.b #$6C : STA.b $0E
   JSR MMDeku_EmitOam
   RTS
+
+.load_body_x
+  LDA.b $07 : BIT.b #$40 : BNE .bx_flip
+    REP #$20 : LDA.b $00 : SEC : SBC.w #$0004 : STA.b $08 : SEP #$20 : RTS
+.bx_flip
+  REP #$20 : LDA.b $00 : CLC : ADC.w #$0004 : STA.b $08 : SEP #$20 : RTS
+
+.load_staff_x
+  LDA.b $07 : BIT.b #$40 : BNE .sx_flip
+    REP #$20 : LDA.b $00 : CLC : ADC.w #$000C : STA.b $08 : SEP #$20 : RTS
+.sx_flip
+  REP #$20 : LDA.b $00 : SEC : SBC.w #$0004 : STA.b $08 : SEP #$20 : RTS
 }
 
 ; --- Village Deku Butler ($A0 Sub $04): Slot 0 Sheet $A6 SP-5 ($3B/$7B), 5 OAM ---
@@ -1263,26 +1268,20 @@ MMDeku_DrawRoyalButler:
   LDA.b #$F5 : STA.b $07   ; -11
 
 .emit
-  ; Compute 16-bit head Y = $02 + signext($07) into $10
-  LDA.b $07 : STA.b $10 : LDA.b #$FF : STA.b $11
-  REP #$20
-  LDA.b $02 : CLC : ADC.b $10 : STA.b $10
-  SEP #$20
-
-  ; Tile 0: Head Left 16x16 at (x - 4, head_y)
+  ; Tile 0: Head Left 16x16 at (x - 4, y + signext($07)) — strictly inside DP $00..$0F!
   REP #$20
   LDA.b $00 : SEC : SBC.w #$0004 : STA.b $08
-  LDA.b $10 : STA.b $0A
+  LDA.b $07 : ORA.w #$FF00 : CLC : ADC.b $02 : STA.b $0A
   SEP #$20
   LDA.b #$02 : STA.b $0C
   LDA.b #$3B : STA.b $0D
   LDA.b $04  : STA.b $0E
   JSR MMDeku_EmitOam
 
-  ; Tile 1: Head Right 16x16 at (x + 4, head_y)
+  ; Tile 1: Head Right 16x16 at (x + 4, y + signext($07))
   REP #$20
   LDA.b $00 : CLC : ADC.w #$0004 : STA.b $08
-  LDA.b $10 : STA.b $0A
+  LDA.b $07 : ORA.w #$FF00 : CLC : ADC.b $02 : STA.b $0A
   SEP #$20
   LDA.b #$02 : STA.b $0C
   LDA.b $06  : STA.b $0D
@@ -1342,15 +1341,15 @@ MMDeku_DrawRoyalPrincess:
   LDA.b #$F5 : STA.b $07   ; -11
 
 .emit
-  LDA.b $07 : STA.b $10 : LDA.b #$FF : STA.b $11
+  ; Compute 16-bit crown Y = $02 + signext($07) in DP $05..$06 (strictly inside $00..$0F!)
   REP #$20
-  LDA.b $02 : CLC : ADC.b $10 : STA.b $10
+  LDA.b $07 : ORA.w #$FF00 : CLC : ADC.b $02 : STA.b $05
   SEP #$20
 
   ; Tile 0: Crown Left ($07, $3B) at (x - 4, crown_y)
   REP #$20
   LDA.b $00 : SEC : SBC.w #$0004 : STA.b $08
-  LDA.b $10 : STA.b $0A
+  LDA.b $05 : STA.b $0A
   SEP #$20
   LDA.b #$02 : STA.b $0C
   LDA.b #$3B : STA.b $0D
@@ -1360,7 +1359,7 @@ MMDeku_DrawRoyalPrincess:
   ; Tile 1: Crown Right ($07, $7B) at (x + 4, crown_y)
   REP #$20
   LDA.b $00 : CLC : ADC.w #$0004 : STA.b $08
-  LDA.b $10 : STA.b $0A
+  LDA.b $05 : STA.b $0A
   SEP #$20
   LDA.b #$02 : STA.b $0C
   LDA.b #$7B : STA.b $0D
@@ -1484,38 +1483,39 @@ MMDeku_DrawVillageScrub:
 
 .two_part_pose
   ; Poses 1..5 -> index 0..4 in 4-byte pose table (top_chr, bot_chr, top_dy, bot_dy)
+  ; Keep strictly inside ALTTP scratch DP ($00..$0F) — stack bot_dy!
   DEC A : ASL #2
   PHX : TAX
   LDA.l .pose_tbl, X   : STA.b $04 ; top_chr (emitted FIRST -> in front!)
   LDA.l .pose_tbl+1, X : STA.b $05 ; bot_chr
   LDA.l .pose_tbl+2, X : STA.b $06 ; signed top_dy
-  LDA.l .pose_tbl+3, X : STA.b $10 ; signed bot_dy
+  LDA.l .pose_tbl+3, X             ; signed bot_dy -> stack
   PLX
+  PHA
 
   LDY.b #$00
 
   ; Tile 0: Top 16x16 at (x, y + sext($06))
   LDA.b $06 : BPL .tdy_pos : LDA.b #$FF : BRA .tdy_hi
 .tdy_pos : LDA.b #$00
-.tdy_hi : STA.b $12
-  LDA.b $06 : STA.b $11
+.tdy_hi : XBA : LDA.b $06
   REP #$20
+  CLC : ADC.b $02 : STA.b $0A
   LDA.b $00 : STA.b $08
-  LDA.b $02 : CLC : ADC.b $11 : STA.b $0A
   SEP #$20
   LDA.b #$02 : STA.b $0C
   LDA.b $07  : STA.b $0D
   LDA.b $04  : STA.b $0E
   JSR MMDeku_EmitOam
 
-  ; Tile 1: Bottom 16x16 at (x, y + sext($10))
-  LDA.b $10 : BPL .bdy_pos : LDA.b #$FF : BRA .bdy_hi
+  ; Tile 1: Bottom 16x16 at (x, y + sext(bot_dy))
+  PLA : STA.b $06
+  BPL .bdy_pos : LDA.b #$FF : BRA .bdy_hi
 .bdy_pos : LDA.b #$00
-.bdy_hi : STA.b $12
-  LDA.b $10 : STA.b $11
+.bdy_hi : XBA : LDA.b $06
   REP #$20
+  CLC : ADC.b $02 : STA.b $0A
   LDA.b $00 : STA.b $08
-  LDA.b $02 : CLC : ADC.b $11 : STA.b $0A
   SEP #$20
   LDA.b #$02 : STA.b $0C
   LDA.b $07  : STA.b $0D
@@ -1567,25 +1567,26 @@ RiverZora_Draw:
 
 .walk_or_talk
   ; Check Mouth-Open Talk burst (SprMiscE > 0 -> chatter cadence on $46 vs $44)
+  ; Keep strictly inside ALTTP scratch DP ($00..$0F); pass bot_prop on stack!
   LDA.w SprMiscE, X : BEQ .normal_walk
   LDA.b $1A : AND.b #$0C : BEQ .normal_walk
     LDA.b #$46 : STA.b $04 ; Zora Mouth-Open Talk Top
     LDA.b #$64 : STA.b $05 ; Front Bot L F0
     LDA.b #$65 : STA.b $06 ; Front Bot R F0
     LDA.b #$2D : STA.b $07 ; Top prop SP-6
-    LDA.b #$2D : STA.b $10 ; Bot prop SP-6
+    PHA                    ; Bot prop SP-6 ($2D) on stack
     JMP .emit_16x24
 
 .normal_walk
-  LDA.w SprFrame, X : AND.b #$01 : STA.b $11 ; 0 or 1
-  LDA.w SprMiscC, X : AND.b #$03 : STA.b $10 ; 0=R, 1=L, 2=D, 3=U
+  LDA.w SprFrame, X : AND.b #$01 : STA.b $08 ; 0 or 1 (pre-EmitOam scratch)
+  LDA.w SprMiscC, X : AND.b #$03 : STA.b $09 ; 0=R, 1=L, 2=D, 3=U
   PHX : TAX
   LDA.l .zora_top_chr, X  : STA.b $04
   LDA.l .zora_top_prop, X : STA.b $07
-  LDA.b $10 : CMP.b #$02 : BCS .du_bot
+  LDA.b $09 : CMP.b #$02 : BCS .du_bot
 
   ; Side Left (1) or Side Right (0): select F0 ($68/$69) vs F1 ($78/$79)
-  LDA.b $11 : BEQ .side_f0
+  LDA.b $08 : BEQ .side_f0
     LDA.b #$78 : STA.b $05
     LDA.b #$79 : STA.b $06
     BRA .side_ready
@@ -1594,7 +1595,7 @@ RiverZora_Draw:
   LDA.b #$69 : STA.b $06
 .side_ready
   PLX
-  LDA.b $07 : STA.b $10
+  LDA.b $07 : PHA
   BRA .emit_16x24
 
 .du_bot
@@ -1602,11 +1603,11 @@ RiverZora_Draw:
   LDA.l .zora_bot_l, X : STA.b $05
   LDA.l .zora_bot_r, X : STA.b $06
   PLX
-  LDA.b $11 : BEQ .du_f0
-    LDA.b #$6D : STA.b $10
+  LDA.b $08 : BEQ .du_f0
+    LDA.b #$6D : PHA
     BRA .emit_16x24
 .du_f0
-  LDA.b #$2D : STA.b $10
+  LDA.b #$2D : PHA
 
 .emit_16x24
   LDY.b #$00
@@ -1621,8 +1622,11 @@ RiverZora_Draw:
   LDA.b $04  : STA.b $0E
   JSR MMDeku_EmitOam
 
-  ; Tile 1: 8x8 Bottom-Left (swaps X +0 / +8 on bot H-flip $10&$40) at (x + dx1, y + 8)
-  LDA.b $10 : AND.b #$40 : BEQ .b1_norm
+  ; Pull bot_prop into $04 (top_chr no longer needed)
+  PLA : STA.b $04
+
+  ; Tile 1: 8x8 Bottom-Left (swaps X +0 / +8 on bot H-flip $04&$40) at (x + dx1, y + 8)
+  LDA.b $04 : AND.b #$40 : BEQ .b1_norm
     REP #$20
     LDA.b $00 : CLC : ADC.w #$0008 : STA.b $08
     BRA .b1_y
@@ -1633,12 +1637,12 @@ RiverZora_Draw:
   LDA.b $02 : CLC : ADC.w #$0008 : STA.b $0A
   SEP #$20
   STZ.b $0C
-  LDA.b $10 : STA.b $0D
+  LDA.b $04 : STA.b $0D
   LDA.b $05 : STA.b $0E
   JSR MMDeku_EmitOam
 
-  ; Tile 2: 8x8 Bottom-Right (swaps X +8 / +0 on bot H-flip $10&$40) at (x + dx2, y + 8)
-  LDA.b $10 : AND.b #$40 : BNE .b2_flip
+  ; Tile 2: 8x8 Bottom-Right (swaps X +8 / +0 on bot H-flip $04&$40) at (x + dx2, y + 8)
+  LDA.b $04 : AND.b #$40 : BNE .b2_flip
     REP #$20
     LDA.b $00 : CLC : ADC.w #$0008 : STA.b $08
     BRA .b2_y
@@ -1649,7 +1653,7 @@ RiverZora_Draw:
   LDA.b $02 : CLC : ADC.w #$0008 : STA.b $0A
   SEP #$20
   STZ.b $0C
-  LDA.b $10 : STA.b $0D
+  LDA.b $04 : STA.b $0D
   LDA.b $06 : STA.b $0E
   JSR MMDeku_EmitOam
 

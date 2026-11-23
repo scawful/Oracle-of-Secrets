@@ -617,6 +617,64 @@ class TestDekuVillageAndQuest(unittest.TestCase):
         self.assertNotIn("db $A8, 28, 16, $00", asm)
         self.assertNotIn("db $A8, 26, 11, $01", asm)
 
+    def test_08_deku_village_draw_routines_preserve_gamemode_dp10_to_13(self) -> None:
+        """Regression guard for Retroid Deku Village crash: NO draw routine in mm_deku_cast.asm
+        may write outside ALTTP scratch DP ($00..$0F) into $10 GAMEMODE / $11 SUBMODULE /
+        $12 NMIDONE / $13 INIDISPQ!"""
+        h = self._h()
+        h.put(tmc.VRAM_STATE, 0x01)
+        h.put(tmc.INDOORS, 0x00)
+        h.put(tmc.AREA_IDX, 0xA8)
+        h.put16(0x7E00E2, 0x0000)
+        h.put16(0x7E00E8, 0x0000)
+        sentinels = {0x10: 0x09, 0x11: 0x00, 0x12: 0x01, 0x13: 0x0F}
+
+        # Test all Deku Cast subtypes ($03 King, $04 Butler, $05 Princess, $06..$08 Scrubs Stand & Poses 1..5)
+        for sub, frame, facing in (
+            (0x03, 0, 2), (0x03, 1, 0),
+            (0x04, 0, 2), (0x04, 1, 2),
+            (0x05, 0, 2), (0x05, 1, 2),
+            (0x06, 0, 2), (0x06, 1, 0), (0x07, 3, 2), (0x08, 5, 0),
+        ):
+            for dp, val in sentinels.items():
+                h.put(0x7E0000 + dp, val)
+            slot = 2
+            h.put(0x7E0DD0 + slot, 0x09)
+            h.put(0x7E0E20 + slot, 0xA0)
+            h.put(tmc.SPR_SUB + slot, sub)
+            h.set_spr_pos(0x0080, 0x0070, slot)
+            h.call_jsl("MMDekuCast_Prep_Long", x=slot, dbr=0x65)
+            h.put(0x7E0DC0 + slot, frame)
+            h.put(0x7E0DE0 + slot, facing)
+            h.call_jsl("MMDekuCast_Long", x=slot, dbr=0x65)
+            for dp, val in sentinels.items():
+                self.assertEqual(
+                    h.get(0x7E0000 + dp), val,
+                    f"Deku subtype ${sub:02X} frame={frame} facing={facing} clobbered DP ${dp:02X}!",
+                )
+
+        # Also test River Zora ($34) Walk, Mouth-Open Talk, and Swim!
+        for sub, frame, facing, talk in ((0x00, 0, 2, 0), (0x00, 1, 0, 0), (0x00, 0, 2, 4), (0x01, 1, 2, 0)):
+            for dp, val in sentinels.items():
+                h.put(0x7E0000 + dp, val)
+            slot = 3
+            h.put(0x7E0DD0 + slot, 0x09)
+            h.put(0x7E0E20 + slot, 0x34)
+            h.put(tmc.SPR_SUB + slot, sub)
+            h.set_spr_pos(0x0080, 0x0070, slot)
+            h.call_jsl("RiverZora_Prep_Long", x=slot, dbr=0x65)
+            h.put(0x7E0DC0 + slot, frame)
+            h.put(0x7E0DE0 + slot, facing)
+            h.put(0x7E0EB0 + slot, talk)
+            h.put(0x7E001A, 0x04)
+            h.call_jsl("RiverZora_Long", x=slot, dbr=0x65)
+            for dp, val in sentinels.items():
+                self.assertEqual(
+                    h.get(0x7E0000 + dp), val,
+                    f"RiverZora sub=${sub:02X} frame={frame} facing={facing} talk={talk} clobbered DP ${dp:02X}!",
+                )
+        self.assertEqual(h.bad_writes, [])
+
 
 if __name__ == "__main__":
     unittest.main()
