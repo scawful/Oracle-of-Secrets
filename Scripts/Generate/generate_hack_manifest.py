@@ -243,6 +243,19 @@ AUDITED_UNRESOLVED_ORG_CONTRACTS = {
         "NewSprRoutinesLong+(!SPR_WATER_BUG*3)",
         0x30,
     ),
+    # Eon Abyss GBC NPCs: 3-byte table slots in NewSprRoutinesLong (Bank $30)
+    # and fixed 4-byte in-place JML entry/draw hooks in Banks $30-$32.
+    ("Sprites/NPCs/abyss_gbc_npcs.asm", "NewSprRoutinesLong+($0B*3)", 0x30),
+    ("Sprites/NPCs/abyss_gbc_npcs.asm", "NewSprRoutinesLong+($1F*3)", 0x30),
+    ("Sprites/NPCs/abyss_gbc_npcs.asm", "NewSprRoutinesLong+($28*3)", 0x30),
+    ("Sprites/NPCs/abyss_gbc_npcs.asm", "NewSprRoutinesLong+($E3*3)", 0x30),
+    ("Sprites/NPCs/abyss_gbc_npcs.asm", "NewSprRoutinesLong+($F2*3)", 0x30),
+    ("Sprites/NPCs/abyss_gbc_npcs.asm", "Sprite_WindmillGuy_Draw", 0x30),
+    ("Sprites/NPCs/abyss_gbc_npcs.asm", "Sprite_Vasu_Draw", 0x30),
+    ("Sprites/NPCs/abyss_gbc_npcs.asm", "Sprite_MaskSalesman_Long", 0x30),
+    ("Sprites/NPCs/abyss_gbc_npcs.asm", "Sprite_EonDog_Draw", 0x31),
+    ("Sprites/NPCs/abyss_gbc_npcs.asm", "Sprite_DekuScrub_Draw", 0x31),
+    ("Sprites/NPCs/abyss_gbc_npcs.asm", "GreatFairy_DrawCore", 0x32),
     # Bank $2C freespace resumes. These replace cross-file pushpc/pullpc pairs
     # and stay in the custom dungeon bank, outside editor-managed room data.
     ("Dungeons/together_warp_tag.asm", "ObjectHandler_CodeResume", 0x2C),

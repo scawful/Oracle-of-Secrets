@@ -1366,3 +1366,13 @@ assert GaroDuel_Facing < $7F5F82, "Garo WRAM overlapped MinecartTrack_Magic ($7F
 MinecartTrack_Magic   = $7F5F82 ; word: $5452 ("TR") armed when a 0x57-0x5A track draws
 MinecartTrack_RoomTag = $7F5F84 ; word: room ID ($A0) matching the armed draw pass
 assert MinecartTrack_Magic >= $7F5F82 && MinecartTrack_RoomTag+2 <= $7F5FA2, "MinecartTrack WRAM escaped $7F5F82-$7F5FA1"
+
+; Eon Abyss GBC NPCs runtime Slot-3 & palette cache (free slice $7F5FC2..$7F5FD7 < DMGTABLE $7F6000)
+AbyssNpc_LoadedPack  = $7F5FC2 ; 1B: active runtime pack ID (0..7), $FF = uninit
+AbyssNpc_AreaKeyLo   = $7F5FC3 ; 1B: cached $A0 low byte (UW) or $8A (OW)
+AbyssNpc_AreaKeyHi   = $7F5FC4 ; 1B: cached $A1 (UW) or $80 (OW)
+AbyssNpc_VramMode    = $7F5FC5 ; 1B: 0=full $C0..$FF, 1=low $C0..$DF, 2=high $E0..$FF
+AbyssNpc_Pal5Tag     = $7F5FC6 ; 1B: reserved palette 5 cache tag
+AbyssNpc_Pal6Tag     = $7F5FC7 ; 1B: reserved palette 6 cache tag
+AbyssNpc_AnimTick    = $7F5FC8 ; 1B: shared animation counter
+assert AbyssNpc_AnimTick+1 <= $7F6000, "AbyssNpc WRAM exceeded $7F5FFF"
