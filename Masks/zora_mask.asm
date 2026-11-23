@@ -50,6 +50,7 @@ if not(defined("KORL_Mounted"))
   !KORL_Mounted = $7FF3D4        ; King of Red Lions mounted flag (1=sailing, 0=not aboard)
 endif
 !SeaCurrentDir = $0AB9           ; $7E0AB9 (UNUSED_7E0AB9): 0=none, 1=N, 2=S, 3=W, 4=E
+assert !SeaCurrentDir == !RootNexus_SeaCurrentDir, "Root Nexus sap emitter writes a different byte"
 
 UpdateZoraPalette:
 {
@@ -174,11 +175,13 @@ ZoraSwim_StepThrust:
 ZoraSwim_ApplySeaCurrent:
 {
   STZ.b $68 : STZ.b $69
-  LDA.b $1B : BNE .done
+  ; Dungeons too: the latch only sets a direction there from a Root Nexus sap emitter.
   LDA.b $5D : CMP.b #$04 : BNE .done
   LDA.w $034A : BNE .done
   LDA.l !KORL_Mounted : BNE .done
-  LDA.w !SeaCurrentDir : BEQ .done
+  ; Bit 7 = a Root Nexus emitter wrote it last frame; this hook runs before
+  ; ZoraSwim_LatchSeaCurrent strips it, so mask it here.
+  LDA.w !SeaCurrentDir : AND.b #$7F : BEQ .done
   CMP.b #$05 : BCS .done
 
   PHX
@@ -217,11 +220,17 @@ ZoraSwim_ApplySeaCurrent:
 ; Entry/Exit: M=8, X=8, DBR=$07.
 ZoraSwim_LatchSeaCurrent:
 {
-  LDA.b $1B : BNE .clear
   LDA.b $5D : CMP.b #$04 : BNE .clear
   LDA.w $034A : BNE .clear
   LDA.l !KORL_Mounted : BNE .clear
 
+  LDA.b $1B : BEQ .overworld
+    ; Dungeon: a Root Nexus sap emitter (Sprites/Objects/root_nexus_devices.asm)
+    ; writes dir | $80 on each frame Link is in its lane. Sprites run after Link,
+    ; so bit 7 here means "still in a lane last frame"; no bit 7 clears.
+    LDA.w !SeaCurrentDir : BPL .clear
+    AND.b #$7F : BRA .store
+  .overworld
   LDA.w $03F1 : AND.b #$0F : BEQ +
     LDA.b #$01 : BRA .store
   +

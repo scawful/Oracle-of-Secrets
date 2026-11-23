@@ -245,6 +245,11 @@ endif
 incsrc "Sprites/Objects/cloud_bridge.asm"
 %log_end("cloud_bridge", !LOG_SPRITES)
 
+; Deku Leaf subtypes 1+ (Root Nexus spore vents, sap currents, curtains, log).
+%log_start("root_nexus_devices", !LOG_SPRITES)
+incsrc "Sprites/Objects/root_nexus_devices.asm"
+%log_end("root_nexus_devices", !LOG_SPRITES)
+
 ; Sprites/NPCs/ranch_milk.asm is included from Items/all_items.asm
 ; (bank $2B): bank $30 is full once the playtest features are on.
 

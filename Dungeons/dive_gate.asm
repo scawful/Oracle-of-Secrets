@@ -94,13 +94,23 @@ DiveGate_ApplyRoomCollision:
   RTS
 }
 
+; Root Nexus root curtains (Sprites/Objects/root_nexus_devices.asm) set this
+; on each frame the diver is under one; DiveGate_CanSurface reads and clears it.
+!RootCurtainOverhead = $7E0ABA   ; UNUSED_7E0ABA (Core/ram.asm)
+
 ; Zora resurface guard, JSL from Masks/zora_mask.asm .dungeon_resurface.
 ; Carry set: Y may surface here. In room 0x44 only when the map-b cell
-; under Link is deep water (08). Preserves X, Y, DBR; A is clobbered.
+; under Link is deep water (08). Elsewhere, not under a root curtain.
+; Preserves X, Y, DBR; A is clobbered.
 DiveGate_CanSurface:
 {
   PHB : PHX : PHY : PHP
-  JSL DiveGate_IsRoom : BCC .allow
+  JSL DiveGate_IsRoom : BCS .gate_room
+    LDA.l !RootCurtainOverhead : BEQ .allow
+    LDA.b #$00 : STA.l !RootCurtainOverhead
+    PLP : CLC
+    BRA .exit
+  .gate_room
   REP #$10
   PEA.w $7F7F : PLB : PLB
   JSR DiveGate_ProbeIndex

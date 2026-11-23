@@ -34,6 +34,10 @@
 
 Sprite_DekuLeaf_Long:
 {
+  ; Subtypes 1+ are Root Nexus devices (Sprites/Objects/root_nexus_devices.asm).
+  LDA.w SprSubtype, X : BEQ +
+    JML RootNexus_Device_Long
+  +
   PHB : PHK : PLB
   LDA.b $1B : BNE .deku_flower
   LDA.b $8A : CMP.b #$3D : BEQ .whirlpool
@@ -52,6 +56,9 @@ Sprite_DekuLeaf_Long:
 
 Sprite_DekuLeaf_Prep:
 {
+  LDA.w SprSubtype, X : BEQ +
+    JML RootNexus_Device_Prep
+  +
   PHB : PHK : PLB
   LDA.b $1B : BNE .not_whirlpool
   LDA.b $8A : CMP.b #$3D : BNE .not_whirlpool
