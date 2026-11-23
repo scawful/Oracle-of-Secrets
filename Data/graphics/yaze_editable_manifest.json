@@ -10617,6 +10617,134 @@
         "dma_budget": "2048 B -> VRAM $5400-$57FF via 8x 256 B/f NmiArbiter Slot-1 stages",
         "strict_gutters": true
       }
+    },
+    {
+      "id": "church_cast",
+      "label": "Graveyard Church Priest and Keaton",
+      "compiled_4bpp": "Data/graphics/npcs/church_cast.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/npcs/church_cast.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/church_cast_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/wayward_wave1_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (ROM $1BD272, attr $29 / $69 H-flip)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "block_map",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 1024,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Graveyard Church cast"
+          }
+        ],
+        "blocks": [
+          {
+            "name": "priest_0_0",
+            "src_offset": 0,
+            "sheet_x": 0,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "priest_16_0",
+            "src_offset": 128,
+            "sheet_x": 16,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "priest_0_16",
+            "src_offset": 256,
+            "sheet_x": 0,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "priest_16_16",
+            "src_offset": 384,
+            "sheet_x": 16,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "keaton_0_0",
+            "src_offset": 512,
+            "sheet_x": 32,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "keaton_16_0",
+            "src_offset": 640,
+            "sheet_x": 48,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "keaton_0_16",
+            "src_offset": 768,
+            "sheet_x": 32,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "keaton_16_16",
+            "src_offset": 896,
+            "sheet_x": 48,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 1024,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "2048 B total in 8 NMI stages <= 256 B/f (Slot 1 CHR $40-$7F)",
+        "strict_gutters": true
+      },
+      "category": "npcs"
     }
   ]
 }

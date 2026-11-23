@@ -100,9 +100,13 @@ GfxSheet_GetPtr_BgCA:
   JSR GfxSheet_ResolveDP
   LDA.b #$00 : XBA : PLA : TAX
   PLD
-  LDA.l $7E001B : BEQ .skip_abyss_remap
-    JSL Oracle_AbyssGbc_RemapBg
-  .skip_abyss_remap
+  if defined("EON_JABU_QUEST")
+    JSL Oracle_EonJabu_OrIndoorBg
+  else
+    LDA.l $7E001B : BEQ .skip_abyss_remap
+      JSL Oracle_AbyssGbc_RemapBg
+    .skip_abyss_remap
+  endif
   if defined("WALLSEL_GFX")
     if !WALLSEL_GFX == 1
       JSL WallSel_RemapBg

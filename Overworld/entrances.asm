@@ -476,6 +476,19 @@ FindEntrance:
   LDA.l Overworld_ExpandedEntranceID, X
 
   .commit_entrance_id
+if defined("EON_JABU_QUEST")
+  CMP.b #$3D : BNE .not_offering_grotto
+  PHA
+  LDA.b $8A : CMP.b #$75 : BNE .grotto_allowed
+  LDA.l EonJabuQuest : CMP.b #!JabuErrand : BCC .grotto_locked
+  CMP.b #!JabuMawOpen+1 : BCC .grotto_allowed
+  .grotto_locked
+  PLA
+  BRL .no_entrance_found
+  .grotto_allowed
+  PLA
+  .not_offering_grotto
+endif
 if defined("PART00_POLISH_DEFINED")
   JSL Part00_CheckIntroLockedEntrance
   BCC +

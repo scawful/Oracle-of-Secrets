@@ -5232,7 +5232,11 @@
       "message_ids": [
         "$01E5",
         "$01E6",
-        "$01E7"
+        "$01E7",
+        "$0235",
+        "$0236",
+        "$0237",
+        "$0238"
       ],
       "schedule": [],
       "notes": "Eon Abyss Zora Elder NPCs ($B8 sub $01); base ROM currently missing phase-2 parity on $40/$42 and phase-1 on $63.",
@@ -5241,7 +5245,8 @@
       "world_scope": "DW",
       "room_scope": "",
       "quest_ids": [
-        "main_d4_zora_temple_and_zora_mask"
+        "main_d4_zora_temple_and_zora_mask",
+        "side_eon_jabu_sacred_pearl"
       ],
       "sram_flags": [
         "Crystals:$20"
@@ -5272,6 +5277,16 @@
           "id": "$63",
           "mode": "rom",
           "expected_phases": [
+            1,
+            2
+          ]
+        },
+        {
+          "kind": "ow",
+          "id": "$7D",
+          "mode": "staged",
+          "expected_phases": [
+            0,
             1,
             2
           ]
@@ -6618,6 +6633,53 @@
           "kind": "ow",
           "id": "$5E",
           "mode": "dynamic"
+        }
+      ]
+    },
+    {
+      "npc_id": "graveyard_priest_keaton",
+      "label": "Graveyard Priest and Keaton",
+      "sprite_id": "$16",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": 4,
+      "asset_id": "church_cast",
+      "editable_png": "Data/graphics/npcs/church_cast.png",
+      "compiled_4bpp": "Data/graphics/npcs/church_cast.4bpp",
+      "bank": "$62",
+      "donor_source": "Kalyxo cast proposal, Graveyard Church K1 (2026-11-21)",
+      "size_px": [
+        64,
+        32
+      ],
+      "oam_slots": 8,
+      "npc_role": "trade",
+      "trade_step": 10,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$006B"
+      ],
+      "schedule": [],
+      "notes": "The priest redeems the Secrets Seal when a bottle slot is available.",
+      "status": "staged",
+      "region": "kalyxo",
+      "world_scope": "UW",
+      "room_scope": "$011A",
+      "quest_ids": [
+        "trading_yoshi_doll_chain"
+      ],
+      "sram_flags": [
+        "ChurchRoomFlags:$10"
+      ],
+      "spriteset_req": "Dynamic Slot 1 church cast",
+      "source_asm": "Sprites/NPCs/shrine_caretaker.asm",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$011A",
+          "mode": "staged"
         }
       ]
     }

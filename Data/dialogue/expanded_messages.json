@@ -1,6 +1,6 @@
 {
   "counts": {
-    "expanded": 167,
+    "expanded": 174,
     "vanilla": 0
   },
   "format": "yaze-message-bundle",
@@ -839,6 +839,41 @@
       "bank": "expanded",
       "id": 166,
       "text": "Oh! A visitor. I'm the Maku[2]Tree. It's good to hear[3]someone's footsteps again."
+    },
+    {
+      "bank": "expanded",
+      "id": 167,
+      "text": "Lord Jabu-Jabu stirs.[2]A low cry rolls through[3]the water."
+    },
+    {
+      "bank": "expanded",
+      "id": 168,
+      "text": "The water carries every sound.[2]Have you heard Lord Jabu-Jabu[3]in the western courtyard?"
+    },
+    {
+      "bank": "expanded",
+      "id": 169,
+      "text": "That cry was Lord Jabu-Jabu![2]Fetch the Sacred Pearl from[3]the grotto north of here."
+    },
+    {
+      "bank": "expanded",
+      "id": 170,
+      "text": "You found the pearl![2]Take it to Lord Jabu-Jabu."
+    },
+    {
+      "bank": "expanded",
+      "id": 171,
+      "text": "His voice is quiet again.[2]Swim into his open mouth."
+    },
+    {
+      "bank": "expanded",
+      "id": 172,
+      "text": "A pearl gleams in the sand.[2]You took the Sacred Pearl!"
+    },
+    {
+      "bank": "expanded",
+      "id": 173,
+      "text": "Lord Jabu-Jabu takes the pearl.[2]His mouth opens wide."
     }
   ],
   "version": 1

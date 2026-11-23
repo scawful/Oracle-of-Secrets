@@ -626,6 +626,9 @@ incsrc "Sprites/NPCs/eon_owl.asm"
 %log_start("tingle", !LOG_DUNGEON)
 incsrc "Sprites/NPCs/tingle.asm"
 %log_end("tingle", !LOG_DUNGEON)
+if defined("EON_JABU_QUEST")
+  incsrc "Sprites/NPCs/eon_jabu_quest.asm"
+endif
 Bank37NpcTail_CodeEnd:
 assert pc() <= $380000, "Bank $37 NPC tail overflowed $37F200-$37FFFF"
 pullpc

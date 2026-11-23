@@ -996,6 +996,9 @@ TradingQuestStep          = $7EF43D
 !TradeStep_SecretsSeal    = $0A
 !TradeStep_Complete       = $0A
 !TradeStep_Max            = $0A
+; Room $011A chest 1, stored by Underworld_SaveRoomData from live $0403 bit 0.
+ChurchRoomFlags           = $7EF234
+!Church_SealRedeemed      = $10
 assert TradingQuestStep == $7EF43D
 FreeBlock_Dreams   = $7EF43E  ; 97 bytes [F43E,F49F)
 ; $7EF49F-4BF reserved: special-event marker $7EF49F and areas 80-9F flags
@@ -1080,6 +1083,7 @@ DekuVillageQuestFlags       = $7EF456
   !DekuVillage_TrialActive  = $02 ; bit 1 - Accepted Village Deku Butler Canopy Glide Trial
   !DekuVillage_TrialWon     = $04 ; bit 2 - Reached Canopy Perch Goal Steward in Deku Mask form
   !DekuVillage_KingBlessed  = $08 ; bit 3 - Claimed Deku King's Royal Blessing (+50 Rupees + full restore)
+  !DekuVillage_Cursed       = $20 ; Tail Pond curse active until Song of Healing is played
   !DekuVillage_MerchantGift = $10 ; bit 4 - Claimed Friendly Merchant Scrub's Deku-kin supply gift
 
 ; World-aware Overworld Maple Event ($7EF457..$7EF458)
@@ -1155,5 +1159,20 @@ ExtendedDungeonMap          = $7EF47F ; 2 bytes  ($7EF47F..$7EF480): Dungeon Map
 assert ExtendedDungeonKeys == $7EF46B && ExtendedDungeonMap+2 <= $7EF49F, "OOSD expanded dungeon SRAM overlapped $7EF49F"
 
 ; =========================================================
+; Jabu offering route. Exact signatures keep unrelated old-save values inert.
+; Allocated in FreeBlock_Dreams right after OOSD ($7EF46B..$7EF480).
+EonJabuQuest            = $7EF481
+assert EonJabuQuest == $7EF481 && EonJabuQuest+1 <= $7EF49F, "EonJabuQuest SRAM overlapped OOSD or $7EF49F"
+if defined("DISABLE_SPRITES") && defined("DISABLE_PATCHES")
+  if !DISABLE_SPRITES == 0 && !DISABLE_PATCHES == 0
+    !EON_JABU_QUEST = 1
+  endif
+endif
+!JabuHeard   = $A1
+!JabuErrand  = $A2
+!JabuPearl   = $A3
+!JabuMawOpen = $A4
+!JabuEntrance = $9E
+
 ; END OF SRAM DEFINITIONS
 ; =========================================================

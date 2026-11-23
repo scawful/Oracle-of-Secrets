@@ -79,6 +79,12 @@ Sprite_ZoraPrincess_Prep:
   JSL D4Zora_IsRescueActor : BCC .legacy_d4
   JML D4Zora_Prep
   .legacy_d4
+  if defined("EON_JABU_QUEST")
+    JSL EonJabu_PrepareVillageActor : BCC .legacy_mask
+    PHB : PHK : PLB
+    BRA .doesnt_have_mask
+    .legacy_mask
+  endif
   ; The former Princess placement becomes an unpopulated refuge in this
   ; mechanics prototype; it must never remain a second Mask donor.
   LDA.w ROOM : CMP.b #$05 : BNE .not_refuge_d4

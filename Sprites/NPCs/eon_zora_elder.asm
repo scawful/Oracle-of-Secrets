@@ -1,40 +1,11 @@
-; =========================================================
-; Eon Zora Elder
-;
-; NARRATIVE ROLE: Elder of the Abyss residents near the Sea Shrine
-;   (map 0x79). Planned guide for that side area; scope and lore not
-;   decided (beat sheet OPEN #5).
-;
-; TERMINOLOGY: "Eon Zora Elder" = EonZoraElder
-;   - Distinct from Sea Zoras (Kalyxo) and River Zoras
-;
-; STATES:
-;   0: Idle - Default breathing animation
-;   1: Surprised - Reaction to Link's arrival
-;   2: WithRod - Holding ceremonial staff (post-dialogue?)
-;
-; MESSAGES: (Planned 0x1F0-0x1FF)
-;   - Sea Shrine introduction
-;   - Portal magic history ("Crystal-mirror magic")
-;   - Warn about Octoboss guarding the depths
-;   - Post-shrine line (content not decided)
-;
-; FLAGS: None currently
-;
-; RELATED:
-;   - eon_zora.asm (regular Eon Zora NPCs)
-;   - Sea Shrine maps (0x79 area)
-;   - Docs/World/Lore/shrine_cosmology.md (agent notes, not canon)
-;
-; TODO:
-;   - Add dialogue handler with message range 0x1F0+
-;   - Add conditional dialogue based on shrine completion
-;   - Consider name for the Elder character
-; =========================================================
-; Eon Abyss Sea Zora Elder NPC
+; Eon Zora Elder. The underwater village actor is identified by its map and
+; spawn position. Other placements keep their existing animation states.
 
 Sprite_EonZoraElder_Main:
 {
+  if defined("EON_JABU_QUEST")
+    JSL EonJabu_ElderTalk
+  endif
   LDA.w SprAction, X
   JSL JumpTableLocal
 

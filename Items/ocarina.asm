@@ -237,8 +237,12 @@ LinkItem_NewFlute:
     RTS
 
     .song_of_healing
+if defined("TAIL_POND_WITCHES_DEFINED")
+    JSL TailPond_OnHealingCast
+else
     LDA.b #$13 : STA.w $012E
     LDA.b #$01 : STA.b SongFlag
+endif
     RTS
 
     .song_of_storms

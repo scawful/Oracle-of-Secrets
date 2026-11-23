@@ -204,11 +204,21 @@ endif
   LDA.l MmDeku_VramState : AND.b #$07 : ASL A
   REP #$20
   AND.w #$000E : TAX
+if defined("TAIL_POND_SCENE_ENABLED")
+  SEP #$20
+  LDA.l Slot1_SubState : CMP.b #$E6
+  REP #$20 : BNE .deku_tiles
+  LDA.l .stage_vram+8,X : PHA      ; witch tile $60/$62, then $64/$66
+  TXA : ASL #7 : CLC : ADC.w #TailPond_WitchGfx&$FFFF
+  BRA .source_ready
+.deku_tiles
+endif
   LDA.l .stage_vram, X : PHA ; [SP+1..2] = VRAM word base ($5400/$5440/.../$56C0)
 
   ; Y = (MmDeku_GfxStart & $FFFF) + (s << 8)
   TXA : ASL #7
   CLC : ADC.w #MmDeku_GfxStart&$FFFF
+ .source_ready
   TAY
   PLX ; X = VRAM word base
   SEP #$20
@@ -232,6 +242,12 @@ endif
   JSR .dma_row ; (X + $0120, Y + $00C0)
 
   ; Advance stage: $80..$86 -> +1, $87 -> $01 (complete!)
+if defined("TAIL_POND_SCENE_ENABLED")
+  LDA.l Slot1_SubState : CMP.b #$E6 : BNE .normal_stage
+  LDA.l MmDeku_VramState : CMP.b #$81 : BNE .normal_stage
+  LDA.b #$01 : BRA .store_state  ; two 256-byte stages, preserve the native remainder
+.normal_stage
+endif
   LDA.l MmDeku_VramState : INC A
   CMP.b #$88 : BCC .store_state
     LDA.b #$01
@@ -1814,6 +1830,9 @@ assert MmDeku_GfxEnd-MmDeku_GfxStart == $0800, "MM Deku Cast 4BPP sheet must be 
 assert (MmDeku_GfxStart>>16) == $65, "MmDeku_GfxStart must reside strictly inside Bank $65"
 assert ((MmDeku_GfxEnd-1)>>16) == $65, "MmDeku_GfxEnd must reside strictly inside Bank $65"
 
+if defined("TAIL_POND_SCENE_ENABLED")
+  incsrc "Sprites/NPCs/tail_pond_witches.asm"
+endif
 MmDekuCast_BankEnd:
 assert pc() <= $660000, "MM Deku Cast exceeded Bank $65 ($658000-$65FFFF)"
 print "Bank65 MM Deku Cast End:          ", pc, " (", dec($660000-pc()), " B free in bank, used ", dec(MmDekuCast_BankEnd-MmDekuCast_BankStart), " B)"

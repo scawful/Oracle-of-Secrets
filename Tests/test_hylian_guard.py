@@ -124,6 +124,11 @@ def build_test_rom() -> tuple[bytes, dict[str, int], str]:
         base = bytearray(0x400000)
 
         # Seed exact vanilla Bank $05 guard bytes asserted by hylian_guard.asm
+        # Both parry hooks replace JSL $06EB5E. The shared sprite-cast
+        # fixture must carry these native bytes before assembling the hooks.
+        for address in (0x05CBE9, 0x05CC6E):
+            pc = lorom_pc(address)
+            base[pc:pc + 4] = bytes.fromhex("22 5E EB 06")
         # $05:CCD8 ($44 draw): LDY #$0C : JSR $B160
         base[lorom_pc(0x05CCD8) : lorom_pc(0x05CCD8) + 5] = bytes([0xA0, 0x0C, 0x20, 0x60, 0xB1])
         # $05:D195 ($48 draw): LDY #$0C : JSR $B160

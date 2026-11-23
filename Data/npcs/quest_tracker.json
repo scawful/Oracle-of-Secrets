@@ -1335,6 +1335,14 @@
           "bit_const": "!TradeStep_YoshiDoll",
           "exclusive": true,
           "ownership_mode": "enum"
+        },
+        {
+          "symbol": "ChurchRoomFlags",
+          "address": "$7EF234",
+          "bitmask": "$10",
+          "bit_const": "!Church_SealRedeemed",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
         }
       ],
       "stages": [
@@ -1417,6 +1425,32 @@
             "bit_const": "!TradeStep_SecretsSeal"
           },
           "message_ids": []
+        },
+        {
+          "stage_id": "church_bottle",
+          "label": "Redeem the Secrets Seal at the Graveyard Church",
+          "npc_id": "graveyard_priest_keaton",
+          "location_kind": "room",
+          "location_id": "$011A",
+          "required_items": [],
+          "required_flags": [
+            {
+              "symbol": "TradingQuestStep",
+              "address": "$7EF43D",
+              "bitmask": "$0A",
+              "bit_const": "!TradeStep_SecretsSeal"
+            }
+          ],
+          "grants_item": "Bottle1",
+          "sets_flag": {
+            "symbol": "ChurchRoomFlags",
+            "address": "$7EF234",
+            "bitmask": "$10",
+            "bit_const": "!Church_SealRedeemed"
+          },
+          "message_ids": [
+            "$006B"
+          ]
         }
       ],
       "notes": "Steps 1-2 live in Bank $6B WaywardRoster LUTs; Step 0 OW $10 peddler and Steps 3-10 staged."
@@ -3222,6 +3256,146 @@
         }
       ],
       "notes": "Sprites/NPCs/fortune_teller.asm ($0122, $7EF3D8:$08, $7EF3C6:$40)."
+    },
+    {
+      "quest_id": "side_eon_jabu_sacred_pearl",
+      "label": "Lord Jabu-Jabu and the Sacred Pearl",
+      "category": "side",
+      "status": "staged",
+      "sram_address": "$7EF481",
+      "bitmask": "$FF",
+      "sram_symbol": "EonJabuQuest",
+      "sram_claims": [
+        {
+          "symbol": "EonJabuQuest",
+          "address": "$7EF481",
+          "bitmask": "$FF",
+          "bit_const": "",
+          "exclusive": true,
+          "ownership_mode": "enum"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "hear_jabu",
+          "label": "Hear Jabu in the western village",
+          "npc_id": null,
+          "location_kind": "ow",
+          "location_id": "$7A",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "EonJabuQuest",
+            "address": "$7EF481",
+            "bitmask": "$A1",
+            "bit_const": "!JabuHeard"
+          },
+          "message_ids": [
+            "$0234"
+          ]
+        },
+        {
+          "stage_id": "elder_opens_reef",
+          "label": "Ask the Elder to open the northern reef",
+          "npc_id": "eon_zora_elder",
+          "location_kind": "ow",
+          "location_id": "$7D",
+          "required_items": [],
+          "required_flags": [
+            {
+              "symbol": "EonJabuQuest",
+              "address": "$7EF481",
+              "bitmask": "$A1",
+              "bit_const": "!JabuHeard"
+            }
+          ],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "EonJabuQuest",
+            "address": "$7EF481",
+            "bitmask": "$A2",
+            "bit_const": "!JabuErrand"
+          },
+          "message_ids": [
+            "$0235",
+            "$0236"
+          ]
+        },
+        {
+          "stage_id": "grotto_pearl",
+          "label": "Take the Sacred Pearl through the northern grotto entrance ($3D)",
+          "npc_id": null,
+          "location_kind": "room",
+          "location_id": "$011E",
+          "required_items": [],
+          "required_flags": [
+            {
+              "symbol": "EonJabuQuest",
+              "address": "$7EF481",
+              "bitmask": "$A2",
+              "bit_const": "!JabuErrand"
+            }
+          ],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "EonJabuQuest",
+            "address": "$7EF481",
+            "bitmask": "$A3",
+            "bit_const": "!JabuPearl"
+          },
+          "message_ids": [
+            "$0239"
+          ]
+        },
+        {
+          "stage_id": "offer_pearl",
+          "label": "Return the Pearl and swim into Jabu’s open mouth",
+          "npc_id": null,
+          "location_kind": "ow",
+          "location_id": "$7A",
+          "required_items": [],
+          "required_flags": [
+            {
+              "symbol": "EonJabuQuest",
+              "address": "$7EF481",
+              "bitmask": "$A3",
+              "bit_const": "!JabuPearl"
+            }
+          ],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "EonJabuQuest",
+            "address": "$7EF481",
+            "bitmask": "$A4",
+            "bit_const": "!JabuMawOpen"
+          },
+          "message_ids": [
+            "$023A"
+          ]
+        },
+        {
+          "stage_id": "shrine_reward",
+          "label": "Open the Cane of Byrna chest",
+          "npc_id": null,
+          "location_kind": "room",
+          "location_id": "$0134",
+          "required_items": [],
+          "required_flags": [
+            {
+              "symbol": "EonJabuQuest",
+              "address": "$7EF481",
+              "bitmask": "$A4",
+              "bit_const": "!JabuMawOpen"
+            }
+          ],
+          "grants_item": "ByrnaOwned",
+          "sets_flag": null,
+          "message_ids": [
+            "$0079"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -84,6 +84,9 @@ namespace Oracle
   !OCARINA_SONGS_ENGINE_INCLUDED = 1
   incsrc "Items/ocarina_songs_engine.asm"
   !NMI_ARBITER_DEFINED = 1
+  if !DISABLE_SPRITES == 0 && !DISABLE_MASKS == 0 && !DISABLE_ITEMS == 0 && !DISABLE_MENU == 0
+    !TAIL_POND_SCENE_ENABLED = 1
+  endif
   if !DISABLE_MENU == 0
     !WARDROBE_DEFINED = 1
   endif
@@ -205,6 +208,10 @@ if !DISABLE_SPRITES == 0
 endif
 org $6BA000 ; @manifest-org-bank=$6B
   incsrc "Items/crescent_thieves.asm"
+  EonJabu_Sheet:
+    incbin "Data/graphics/npcs/eon_jabu_bg.lz2"
+  EonJabu_Sheet5:
+    incbin "Data/graphics/npcs/eon_jabu_bg5.lz2"
   Bank6B_FreeSpaceStart:
   print "Bank6B Free Space: ", dec($6C0000-Bank6B_FreeSpaceStart), " bytes"
   if !DISABLE_SPRITES == 0

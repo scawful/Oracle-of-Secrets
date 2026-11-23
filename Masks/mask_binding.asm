@@ -129,6 +129,11 @@ endif
   JMP .route
   +
   LDA.b #$10 : TRB.b $F6
+if defined("TAIL_POND_WITCHES_DEFINED")
+  LDA.l DekuVillageQuestFlags : BIT.b #!DekuVillage_Cursed : BEQ +
+  JMP .route
+  +
+endif
   LDA.b $6C : BEQ +
   JMP .route
   +
@@ -274,6 +279,15 @@ if !ENABLE_HORSE_FORM == 1
     LDA.w $0202 : CMP.b #$01 : BNE .no_item
     LDA.b #$03 : BRA .set_action
   .after_horse_y
+endif
+if defined("TAIL_POND_WITCHES_DEFINED")
+  CMP.b #$01 : BNE .normal_route
+  LDA.l DekuVillageQuestFlags : BIT.b #!DekuVillage_Cursed : BEQ .deku_action
+  LDA.w $0202 : CMP.b #$0D : BNE .deku_action
+  LDA.l Menu_ItemIndex+$0D : BRA .set_action ; equipped Y Ocarina
+.deku_action
+  LDA.b #$01
+.normal_route
 endif
   CMP.b #$05 : BCS .regular            ; preserve automatic Minish
   TAX

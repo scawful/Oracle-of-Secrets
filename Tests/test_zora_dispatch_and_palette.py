@@ -153,7 +153,13 @@ JumpTableLocal:
 }
 
 org $05E1A7
-  CLC : RTL
+  STA.w $1CF0 : STY.w $1CF1
+  LDA.w $1FF9 : LSR : RTL ; carry set when the test accepts the talk
+org $058008
+  RTL
+org $06F129
+  LDA.w $1FF8 : LSR : RTL ; sprite contact
+
 
 org $068000
   ; Sprite_CheckActive: sets C when $7E1FFD == 0 (active), clears C when non-zero
@@ -292,6 +298,26 @@ def _build_fixture(tmp_dir: Path) -> tuple[bytes, dict[str, int]]:
         f'incsrc "{ROOT / "Sprites/NPCs/zora.asm"}"\n'
         f'incsrc "{ROOT / "Sprites/NPCs/lyra_temple_zora.asm"}"',
     )
+    sram = (ROOT / "Core/sram.asm").read_text()
+    quest_symbols = sram[sram.index("EonJabuQuest "):sram.index("\n", sram.index("!JabuEntrance ="))]
+    fixed_asm = fixed_asm.replace("org $2C8000", f"""!DISABLE_SPRITES = 0
+!DISABLE_PATCHES = 0
+{quest_symbols}
+EonJabu_Sheet = $6BA800
+EonJabu_Sheet5 = $6BB000
+AbyssGbc_RemapBg = $2CF800
+SprMiscC = $0DE0
+SprMiscD = $0E90
+Overworld_DrawMap16_Persist = $1BC97C
+org $1BC97C
+  STA.l $7E2000,X : RTL
+SprXH = $0D30
+SprYH = $0D20
+Sprite_CheckDamageToPlayerSameLayer = $06F129
+Sprite_SpawnSparkleGarnish = $058008
+org $37FA10
+incsrc "{ROOT / 'Sprites/NPCs/eon_jabu_quest.asm'}"
+org $2C8000""")
     asm_path.write_text(fixed_asm, encoding="utf-8")
 
     proc = subprocess.run(
@@ -405,6 +431,75 @@ class ZoraDispatchAndPaletteTests(unittest.TestCase):
                 f.put(0x7EE000, 12)
                 _run_jsl(f, self.labels["Sprite_Zora_Long"], x=2)
                 self.assertEqual(f.get(0x0ED0 + 2), exp_g)
+
+    def test_village_residents_remember_spawn_and_preserve_quest(self) -> None:
+        # Original phase-one residents in each map keep their normal role.
+        for area, x, y, first_line in ((0x70, 0x100, 0xCD0, 0x234),
+                                       (0x73, 0x770, 0xCF0, 0x235),
+                                       (0x70, 0x140, 0xD90, 0),
+                                       (0x73, 0x7B0, 0xC90, 0)):
+            with self.subTest(area=area, x=x, y=y):
+                f = self._fresh()
+                f.put(0x8A, area)
+                f.put(0x0D32, x >> 8)
+                f.put(0x0D12, x & 255)
+                f.put(0x0D22, y >> 8)
+                f.put(0x0D02, y & 255)
+                _run_jsl(f, self.labels["EonJabu_PrepareVillageActor"], x=2)
+                self.assertEqual(f.get(0x0DE2), area if first_line else 0)
+                # Wander away from the spawn and accept each line. Hearing a
+                # resident never grants the ring, Pearl or quest progress.
+                f.put(0x0D12, 0x30)
+                f.put(0x1FF9, 1)
+                for state, line in ((0, first_line), (0xA2, first_line),
+                                    (0xA3, 0x237), (0xA4, 0x238)):
+                    f.put(0x7EF481, state)
+                    _run_jsl(f, self.labels["EonJabu_ResidentTalk"], x=2)
+                    message = f.get(0x1CF0) | f.get(0x1CF1) << 8
+                    self.assertEqual(message, line if first_line else 0)
+                    self.assertEqual(f.cpu.c, bool(first_line))
+                    self.assertEqual(f.get(0x7EF481), state)
+
+    def test_jabu_offering_sequence_through_sprite_dispatch(self) -> None:
+        f = self._fresh()
+        state = 0x7EF481
+        f.put(0x0FFF, 1)
+        f.put(0x10, 9)
+
+        def frame(area, x, y, *, room=0, entry=0, subtype=0, accept=True):
+            f.put(0x8A, area)
+            f.put(0x1B, bool(room))
+            f.word(0xA0, room)
+            f.word(0x010E, entry)
+            f.put(0x0D32, x >> 8)
+            f.put(0x0D12, x & 255)
+            f.put(0x0D22, y >> 8)
+            f.put(0x0D02, y & 255)
+            f.put(0x0E32, subtype)
+            f.put(0x1FF9, accept)
+            _run_jsl(f, self.labels["Sprite_Zora_Long"], x=2)
+            return f.get(state)
+
+        # Ordinary residents, unsolicited contact, visiting the Elder early
+        # and entering the other half of the grotto cannot start the errand.
+        self.assertEqual(frame(0x7D, 0xB40, 0xE80), 0)
+        self.assertEqual(f.get(0x0ED2), 3)
+        self.assertEqual(frame(0x7A, 0x530, 0xE90, accept=False), 0)
+        self.assertEqual(frame(0x7A, 0x530, 0xE90), 0xA1)
+        self.assertEqual(frame(0x7D, 0xB40, 0xE80, accept=False), 0xA1)
+        self.assertEqual(frame(0x7D, 0xB40, 0xE80), 0xA2)
+        self.assertEqual(frame(0x7A, 0x530, 0xE90), 0xA2)
+        self.assertEqual(frame(0, 0, 0, room=0x11E, entry=0x55, subtype=6), 0xA2)
+        self.assertEqual(frame(0, 0, 0, room=0x11E, entry=0x3D, subtype=6), 0xA3)
+        self.assertEqual(frame(0x7D, 0xB40, 0xE80), 0xA3)
+        self.assertEqual(frame(0x7A, 0x530, 0xE90), 0xA4)
+        for _ in range(24):
+            frame(0x7A, 0x530, 0xE90)
+        self.assertEqual(f.get(0x10), 9)
+        f.put(0xF0, 8)
+        f.put(0x1FF8, 1)
+        frame(0x7A, 0x530, 0xE90)
+        self.assertEqual((f.get(0x10), f.get(0x010E)), (0x0F, 0x9E))
 
     def test_eon_zora_elder_actions_and_withrod_oam_bounds(self) -> None:
         # Step Sprite_EonZoraElder_Main + Draw across actions 0 (Idle), 1 (Surprised), 2 (WithRod)
