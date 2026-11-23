@@ -252,6 +252,10 @@ HouseVillager_LoadSheet:
     if defined("GARO_VRAM_WRAM_DEFINED")
       STA.l Garo_VramState
     endif
+    if defined("ABYSS_GBC_ENEMIES_WRAM_DEFINED")
+      STA.l AbyssGbcEnm_VariantsVramState
+      STA.l AbyssGbcEnm_PoesStage
+    endif
     if defined("NMI_ARBITER_DEFINED")
       JSL Slot1_InvalidateAll|$800000
     endif

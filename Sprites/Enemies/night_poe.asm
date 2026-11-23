@@ -64,6 +64,11 @@ NightPoe_CodeStart:
 ; ------------------------------------------------------------------------------
 Sprite_NightPoe_Prep:
 {
+if defined("ABYSS_GBC_ENEMIES_NMI_DEFINED")
+  LDA.l $7EF3CA : CMP.b #$40 : BNE +
+    JML AbyssGbcEnm_NightPoe_PrepLong
++
+endif
   PHB : PHK : PLB
   LDA.w SprSubtype, X : AND.b #$01 : STA.w SprMiscD, X
   BNE .spawn_ok ; Subtype 1: always active (graveyard / dungeons / haunts)
@@ -136,6 +141,11 @@ NightPoe_GetAreaKey:
 ; ------------------------------------------------------------------------------
 Sprite_NightPoe_Long:
 {
+if defined("ABYSS_GBC_ENEMIES_NMI_DEFINED")
+  LDA.l $7EF3CA : CMP.b #$40 : BNE +
+    JML AbyssGbcEnm_NightPoe_Long
++
+endif
   PHB : PHK : PLB
   LDA.w SprState, X : CMP.b #$06 : BEQ .dying
     JSR Sprite_NightPoe_Draw
@@ -402,6 +412,11 @@ if defined("NMI_ARBITER_DEFINED")
   JSL NmiArbiter_TrySpend|$800000
   SEP #$20
   BCS .fast_exit
+endif
+if defined("ABYSS_GBC_ENEMIES_NMI_DEFINED")
+  LDA.l $7EF3CA : CMP.b #$40 : BNE +
+    JML AbyssGbcEnm_NightPoe_Nmi
++
 endif
   PHX : PHY
   LDA.b #NightPoe_GfxStart>>16 : STA.w $4304

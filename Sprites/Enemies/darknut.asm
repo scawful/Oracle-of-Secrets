@@ -664,7 +664,11 @@ endif
   INY
   LDA .chr, X : STA ($90), Y
   INY
-  LDA .properties, X : EOR $08 : STA ($90), Y
+  LDA .properties, X
+if defined("ABYSS_GBC_ENEMIES_NMI_DEFINED")
+  JSL AbyssGbcEnm_Darknut_FixProp
+endif
+  EOR $08 : STA ($90), Y
 
   PHY
 

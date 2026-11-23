@@ -2,6 +2,7 @@
 
 incsrc Core/sprite_macros.asm
 incsrc "Sprites/sprite_registry_ids.asm"
+!ABYSS_GBC_ENEMIES_NMI_DEFINED = 1
 
 ; =========================================================
 ; Bank $30
@@ -668,3 +669,6 @@ assert pc() <= $2CF800, "Bank $2C sprite stream overlaps thin ice slot"
 
 ; Default-off D8 Farore room graphics support.
 incsrc "Sprites/NPCs/farore_d8_graphics.asm"
+
+; Lane 7 Eon Abyss GBC enemy skins + variants (Bank $6F/$70 only; 0 B in $2B/$2C/$32).
+incsrc "Sprites/Enemies/abyss_gbc_enemies.asm"
