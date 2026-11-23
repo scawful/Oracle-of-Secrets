@@ -2,8 +2,8 @@
   "format": "oos-message-registry",
   "version": 1,
   "expanded_base": "0x18D",
-  "current_expanded_end": "0x233",
-  "next_append_id": "0x234",
+  "current_expanded_end": "0x23A",
+  "next_append_id": "0x23B",
   "renumber_policy": "freeze-published-ids",
   "ranges": [
     {
@@ -301,6 +301,14 @@
       "expected_content": "authored",
       "owner": "girl-maku-tree",
       "purpose": "Girl Maku Tree on OW $50. Speak to the tree in Yesterwind (Sprites/NPCs/maku_tree.asm)."
+    },
+    {
+      "start": "0x234",
+      "end": "0x23A",
+      "status": "occupied",
+      "expected_content": "authored",
+      "owner": "eon-jabu-private-draft",
+      "purpose": "Private candidate dialogue only. Wording and published IDs require review."
     }
   ]
 }

@@ -59,6 +59,11 @@ Sprite_Zora_Long:
   JML D4Zora_Long
   .legacy_d4
   PHB : PHK : PLB
+  if defined("EON_JABU_QUEST")
+    JSL EonJabu_Route : BCC .ordinary_zora
+      PLB : RTL
+    .ordinary_zora
+  endif
 
   if defined("SEA_ZORA_CAST_NMI_UPLOAD")
     LDA.w SprSubtype, X

@@ -1147,5 +1147,18 @@ MAGICRINGS_EX               = $7EF46A ; bitfield: $01=Mana, $02=Charge, $04=Whis
 assert StalfosMaskOwned == $7EF466 && MAGICRINGS_EX == $7EF46A
 
 ; =========================================================
+; Jabu offering route. Exact signatures keep unrelated old-save values inert.
+EonJabuQuest            = $7EF46B
+if defined("DISABLE_SPRITES") && defined("DISABLE_PATCHES")
+  if !DISABLE_SPRITES == 0 && !DISABLE_PATCHES == 0
+    !EON_JABU_QUEST = 1
+  endif
+endif
+!JabuHeard   = $A1
+!JabuErrand  = $A2
+!JabuPearl   = $A3
+!JabuMawOpen = $A4
+!JabuEntrance = $9E
+
 ; END OF SRAM DEFINITIONS
 ; =========================================================

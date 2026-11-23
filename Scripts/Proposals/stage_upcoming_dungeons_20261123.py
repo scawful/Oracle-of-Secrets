@@ -399,16 +399,14 @@ def apply_blueprints_bytes(raw: bytes) -> tuple[bytes, dict[str, Any]]:
         (0xAE, 18, 20, 0),   # SeaUrchin
     ])))
 
-    # 0x131: Belly Switch Puzzle + SK Source #1 Chest -> East 0x18 Shutter (tag1=0x17)
+    # 0x131: Belly Switch Puzzle -> East 0x18 Shutter (tag1=0x17)
     header_edits.append(al.write_oosr_header(0x131, _make_header(bg2=0x00, pal=9, blk=1, spr=17, tag1=0x17)))
     l0_131 = [
         p2.encode_type3_object(0xFD0, 50, 16),     # Pressure plate near E6
-        p2.encode_type3_object(0xF99, 30, 14),     # Small Key chest
         p2.encode_type1_object(0x0C8, 12, 40, 3),
         p2.encode_type1_object(0x0DE, 22, 26, 0),
     ]
     object_edits.append(al.write_oosr_object_stream(0x131, _make_stream(l0_131, [("West", 0, 0x00), ("East", 6, 0x18)])))
-    chest_edits.append(al.write_chest(0x131, 0x24))
     sprite_edits.append(al.alloc09.write_room_sprites(0x131, 0x01, _sp_list([
         (0x08, 10, 22, 0),
         (0x08, 22, 22, 0),
@@ -416,19 +414,17 @@ def apply_blueprints_bytes(raw: bytes) -> tuple[bytes, dict[str, Any]]:
         (0x8A, 14, 20, 0),
     ])))
 
-    # 0x132: Tide/Crystal Valve + SK Source #2 Chest + East SK#1 (0x1C) + W0 return plate
+    # 0x132: Tide/Crystal Valve + open east door + W0 return plate
     header_edits.append(al.write_oosr_header(0x132, _make_header(bg2=0x00, pal=9, blk=1, spr=17, tag1=0x17)))
     l0_132 = [
         p2.encode_type3_object(0xFD0, 8, 16),      # Reopen W0 shutter from East
         p2.encode_type1_object(0x093, 32, 16, 1),  # Crystal barrier block (switch_crystal)
-        p2.encode_type3_object(0xF99, 44, 14),     # SK Source #2 Chest
         p2.encode_type3_object(0xFAF, 46, 24),
         p2.encode_type1_object(0x0C8, 24, 40, 3),
         p2.encode_type1_object(0x0CA, 16, 32, 2),  # Digestive current
         p2.encode_type1_object(0x0DE, 34, 26, 0),
     ]
-    object_edits.append(al.write_oosr_object_stream(0x132, _make_stream(l0_132, [("West", 0, 0x18), ("East", 6, 0x1C)])))
-    chest_edits.append(al.write_chest(0x132, 0x24))  # Small Key
+    object_edits.append(al.write_oosr_object_stream(0x132, _make_stream(l0_132, [("West", 0, 0x18), ("East", 6, 0x00)])))
     sprite_edits.append(al.alloc09.write_room_sprites(0x132, 0x01, _sp_list([
         (0x1E, 16, 18, 0),   # PegSwitch
         (0xAE, 10, 22, 0),
@@ -446,7 +442,7 @@ def apply_blueprints_bytes(raw: bytes) -> tuple[bytes, dict[str, Any]]:
         p2.encode_type1_object(0x0CA, 16, 32, 2),  # Digestive current
         p2.encode_type1_object(0x0DE, 26, 26, 0),
     ]
-    object_edits.append(al.write_oosr_object_stream(0x133, _make_stream(l0_133, [("West", 0, 0x1C), ("East", 6, 0x18)])))
+    object_edits.append(al.write_oosr_object_stream(0x133, _make_stream(l0_133, [("West", 0, 0x00), ("East", 6, 0x18)])))
     sprite_edits.append(al.alloc09.write_room_sprites(0x133, 0x01, _sp_list([
         (0xAB, 8, 10, 0),
         (0xAB, 22, 22, 0),
@@ -456,7 +452,7 @@ def apply_blueprints_bytes(raw: bytes) -> tuple[bytes, dict[str, Any]]:
         (0x5C, 20, 16, 0),
     ])))
 
-    # 0x134: Octoboss Climax (tag1=0x17 + W0 plate, 0xA2 Octoboss, 0xFCA Return Warp, Reward Chest)
+    # 0x134: Sacred Heart chamber (tag1=0x17 + W0 plate, 0xFCA Return Warp, Reward Chest)
     header_edits.append(al.write_oosr_header(0x134, _make_header(bg2=0x00, pal=9, blk=1, spr=17, tag1=0x17)))
     l0_134 = [
         p2.encode_type3_object(0xFD0, 8, 16),      # Reopen W0 shutter from Boss room
@@ -466,9 +462,8 @@ def apply_blueprints_bytes(raw: bytes) -> tuple[bytes, dict[str, Any]]:
         p2.encode_type1_object(0x0DE, 16, 36, 0),
     ]
     object_edits.append(al.write_oosr_object_stream(0x134, _make_stream(l0_134, [("West", 0, 0x18)])))
-    chest_edits.append(al.write_chest(0x134, 0x36))
+    chest_edits.append(al.write_chest(0x134, 0x18))  # Cane of Byrna
     sprite_edits.append(al.alloc09.write_room_sprites(0x134, 0x01, _sp_list([
-        (0xA2, 16, 12, 0),   # Sprite_Octoboss
         (0xAE, 22, 22, 0),
         (0x5C, 10, 22, 0),
         (0x5C, 24, 12, 0),
