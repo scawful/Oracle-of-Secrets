@@ -1,19 +1,19 @@
 # Shrine of Power
 
 **Type:** Shrine
-**Entrance ID(s):** 0x03, 0x05, 0x09, 0x0B (from OW 0x4B)
-**Overworld Location:** OW 0x4B (Lupo Mountain)
-**Reward:** Pendant of Power (item 0x39)
+**Entrance ID(s):** `0x09` (`OW 0xB0` -> `Rm 0x084`; historical 2026-02 `0x03`, `0x05`, `0x09`, `0x0B` from `OW 0x4B`)
+**Overworld Location:** `OW 0xB0` (Lyra Sea volcanic shelf near Goron Mines; historical snapshot `OW 0x4B`)
+**Reward:** Pendant of Power (`0x39` in `Rm 0x073` BIG chest, `Core/patches.asm:51-55`)
 **Boss:** None (intentional shrine design)
-**Dungeon Item:** Power Glove
+**Dungeon Item:** Power Glove (`0x1B` in `Rm 0x074` small chest)
 
 ---
 
 ## Overview
 
-Volcanic themed shrine in the Eon Abyss. Awards the Pendant of Power, one of three pendants needed to forge the Master Sword.
+Volcanic-themed shrine on the volcanic shelf (`OW 0xB0`). Awards **Power Glove (`0x1B`)** in `0x74` and **Pendant of Power (`0x39`)** in `0x73` (one of three pendants needed to forge the Master Sword).
 
-**Status:** Beta — rooms exist and connectivity is good, and room 0x73 big chest holds Pendant of Power (0x39), set by Core/patches.asm:9.
+**Status:** Beta — rooms exist and connectivity is good; `Rm 0x73` BIG chest holds Pendant of Power (`0x39`, enforced by `Core/patches.asm:51-55`) plus a Small Key, and `Rm 0x74` small chest holds **Power Glove (`0x1B`)**.
 
 ## Rooms (8 per all sources)
 

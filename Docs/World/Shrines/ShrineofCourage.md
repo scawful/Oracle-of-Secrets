@@ -1,11 +1,11 @@
 # Shrine of Courage
 
 **Type:** Shrine
-**Entrance ID(s):** 0x0C -> room 0x53, dungeon ID 0x09 (ZScream entrance table, bank $0F; checked 2026-09-26). Not shared: Fortress of Secrets is entrance 0x37 -> room 0x0C.
-**Overworld Location:** OW 0x50
-**Reward:** Pendant of Courage (item 0x37)
+**Entrance ID(s):** `0x0C` (`OW 0xA6` -> `Rm 0x053`, dungeon ID `0x09`; not shared with Fortress of Secrets `0x37` -> `Rm 0x0C`)
+**Overworld Location:** `OW 0xA6` (Lyra Sea Jungle Island; historical 2026-02 snapshot `OW 0x50`)
+**Reward:** Pendant of Courage (`0x37` in `Rm 0x007` BIG chest)
 **Boss:** Vaati (designed as Vitreous reskin — NOT IMPLEMENTED)
-**Dungeon Item:** Mirror Shield
+**Dungeon Item:** Currently **Lamp (`0x12`)** in `Rm 0x053` BIG chest *(historical `0x06` Mirror Shield was swapped to Lamp when `0x053` was mistaken for a D1 room; prime relocation candidate)*
 
 ---
 
@@ -28,7 +28,7 @@ All seven rooms use blockset 7, palette 15 (same as D1). Rooms 0x16/0x26 are Zor
 | 0x32 | stair to 0x33 | item 0x32 (big key) | tag1 0x32 |
 | 0x33 | stairs to 0x32 and 0x43 | none | Lanmolas (vanilla leftover boss) |
 | 0x43 | stairs to 0x17 and 0x33; door S to 0x53 | none | |
-| 0x53 | door N to 0x43; exit door | big chest, item 0x06 (Mirror Shield) | entrance room (entrance 0x0C); big-key door |
+| 0x53 | door N to 0x43; exit door | big chest, live ROM item `0x12` (Lamp; historically `0x06` Mirror Shield) | entrance room (entrance `0x0C` on `OW 0xA6`); big-key door |
 | 0x63 | only in: 0x07 warp tiles (holewarp 0x63) | small key | tag1 0x32 (chest hidden until the tag fires); no door or stair object |
 
 ## Known Issues (2026-02-13)

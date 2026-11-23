@@ -1,87 +1,35 @@
 # Shrines
 
-**Current design (2026-10-20):** retain three required guest interiors in
-the sea/east region. Wisdom is a separate shrine on a dry connection near
-the Sea Zora homes, possibly an adjacent islet. Docks boat -> Wisdom pendant
-proof -> Sea Zora trust/Flippers and River Zora warning -> D4. Power uses the
-volcanic shelf near Goron Mines before D6; Courage uses the jungle island
-and requires Ship Somaria after D7. Each pendant dream wakes Link in Maple's
-Abyss hut; the reachable Wisdom visit/timing needs level review. Temporary
-island Save/Exit respawn remains a proposal, not a required save change.
+Reconciled against live patched ROM (`Oracle-of-Secrets.yazeproj/rom` + `Core/patches.asm`) on 2026-11-23.
 
-The six-entry directory below is an older location snapshot. Its Abyss map
-IDs are not planned sea destinations, and its Sky/Sea entries do not establish
-three additional required essence shrines. The required Sky tower/islands
-are main dungeon D8; Origins remains the early Abyss tutorial.
+**Current active shrines:** Retain the three required Pendant Shrines in the Lyra Sea / East Kalyxo region alongside the early Abyss **Shrine of Origins**:
+- **Shrine of Origins** (Abyss tutorial): Minish passage + **Moon Pearl** (`Rm 0x005`).
+- **Shrine of Wisdom** (Sea Zora dry approach): **Pendant of Wisdom** -> Sea Zora trust gift (**Flippers** + **KORL**) -> **D4 Zora Temple**.
+- **Shrine of Power** (Mt. Crenel / east of desert, before D6): **Power Glove** + **Pendant of Power** (no Hammer required).
+- **Shrine of Courage** (Courage Jungle Island, post-D7, requires Somaria Rod): **Pendant of Courage** -> **Master Sword** pedestal -> **D8 The Aether Spire**.
+
+Each pendant dream returns Link to Maple's Abyss hut.
 
 ---
 
-## Historical Location Overview (not a relocation receipt)
+## Verified Live Patched ROM Shrine Overview
 
-| Shrine | Entrance ID(s) | OW Screen | Reward | Boss |
-|--------|----------------|-----------|--------|------|
-| [Shrine of Power](ShrineofPower.md) | 0x03, 0x05, 0x09, 0x0B | 0x4B | Pendant of Power | None (by design) |
-| [Shrine of Courage](ShrineofCourage.md) | 0x0C | 0x50 | Pendant of Courage | Vaati (planned, not implemented) |
-| [Shrine of Wisdom](ShrineofWisdom.md) | 0x33 | 0x63 | Pendant of Wisdom | None |
-| [Shrine of Origins](ShrineofOrigins.md) | TBD | TBD | TBD | TBD |
-| [Shrine of Sky](ShrineofSky.md) | TBD | TBD | TBD | TBD |
-| [Shrine of Sea](ShrineofSea.md) | TBD | TBD | TBD | TBD |
+| Shrine | Live ROM Entrance(s) | Live Patched Chests (`Core/patches.asm`) | Boss | Notes |
+|---|---|---|---|---|
+| [Shrine of Origins](ShrineofOrigins.md) | `0x76` (`OW 0x40` -> `Rm 0x005`) | `0x005` (sm): **Moon Pearl** (`0x1F`) | None | Early Abyss Minish tutorial *(Sky Elder fallback in `Rm 0x0F7`, `Ent 0x71`, via `Sprites/NPCs/shrine_caretaker.asm`)* |
+| [Shrine of Wisdom](ShrineofWisdom.md) | `0x81` (`OW 0x91` -> `Rm 0x0CA`) *(historical `0x33` / `OW 0x63`)* | `0x07A` (BIG): **Pendant of Wisdom** (`0x38`); `0x09A` (BIG): **Piece of Heart** (`0x17`, patched in `Core/patches.asm:62`) | None | Sea Zora NPC grants **Flippers** (`0x1E`) + **KORL** (`Sprites/NPCs/zora.asm`) after Wisdom |
+| [Shrine of Power](ShrineofPower.md) | `0x09` (`OW 0xB0` -> `Rm 0x084`) *(historical `0x03/0x05/0x09/0x0B` / `OW 0x4B`)* | `0x073` (BIG): **Pendant of Power** (`0x39`) + Small Key; `0x074` (sm): **Power Glove** (`0x1B`) | None (by design) | Separate internal Power Glove + Pendant chests (`Core/patches.asm:51-55`) |
+| [Shrine of Courage](ShrineofCourage.md) | `0x0C` (`OW 0xA6` -> `Rm 0x053`) *(historical `OW 0x50`)* | `0x007` (BIG): **Pendant of Courage** (`0x37`); `0x053` (BIG): **Lamp** (`0x12`) | Planned (not implemented) | Post-D7 (requires Somaria); `0x053` historically held **Mirror Shield (`0x06`)** before Lamp was placed here by mistake |
 
 ---
 
-## Shrine Characteristics
+## Historical Shrine Categories (Not Extra Essence Shrines)
 
-Shrines differ from full dungeons in several ways:
-
-1. **Size:** Typically 1-3 rooms
-2. **Complexity:** Simpler puzzles focused on a single mechanic
-3. **Rewards:** the three required guest shrines give pendants; the island move does not add new essence rewards.
-4. **Prerequisites:** Often require specific items or story progress to access
-
----
-
-## Pendant Shrines (distributed through the main route)
-
-The three Pendant Shrines must be completed to obtain the Master Sword:
-
-### Shrine of Power
-- **Recorded entrances:** 4 entrance points from old OW 0x4B; island doors remain to be assigned
-- **Boss:** None (intentional shrine design)
-- **Reward:** Pendant of Power
-
-### Shrine of Courage
-- **Recorded entrance:** old OW 0x50; planned Lyra Sea island
-- **Challenge:** Puzzle-based
-- **Boss:** Vaati (planned, not implemented)
-- **Reward:** Pendant of Courage
-
-### Shrine of Wisdom
-- **Recorded entrance:** old OW 0x63; planned Lyra Sea island
-- **Challenge:** Puzzle-based
-- **Reward:** Pendant of Wisdom
-
----
-
-## Other Shrine References (historical categories)
-
-These old categories are not an additional required essence quest.
-Origins gives the Moon Pearl during the opening Abyss tutorial. Sky's
-required eighth essence belongs to D8, and the underwater Abyss shrine
-has its own separately scoped design.
-
-### Shrine of Origins
-*Details TBD*
-
-### Shrine of Sky
-*Details TBD*
-
-### Shrine of Sea
-*Details TBD*
-
----
+- **Shrine of Sky** (`ShrineofSky.md`): Sky's required eighth essence belongs to main dungeon **D8 The Aether Spire** (`OW $87`).
+- **Shrine of Sea** (`ShrineofSea.md`): Underwater Abyss area has its own separately scoped design; not an extra required essence shrine.
 
 ## See Also
 
-- [LocationRegistry.md](../LocationRegistry.md) - Master location index
-- [SHRINE_TEMPLATE.md](SHRINE_TEMPLATE.md) - Documentation template
-- [Dungeons/](../Dungeons/) - Full dungeon documentation
+- [LocationRegistry.md](../LocationRegistry.md) — Master location index
+- [SHRINE_TEMPLATE.md](SHRINE_TEMPLATE.md) — Documentation template
+- [Dungeons.md](../Dungeons/Dungeons.md) — Verified dungeon & chest overview

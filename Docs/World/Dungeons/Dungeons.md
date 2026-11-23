@@ -1,162 +1,69 @@
 # Dungeons & Indoor Areas
 
-This document details the various systems and enhancements for dungeons and other indoor areas found within the `Dungeons/` directory. These systems provide a framework for creating unique puzzles, mechanics, and environmental behaviors that go far beyond the vanilla game's capabilities.
+Reference for dungeon systems, room tags, collision layers, and verified live-ROM major chest placements (reconciled 2026-11-23 against live patched ROM `Oracle-of-Secrets.yazeproj/rom` + `Core/patches.asm`).
 
-## Dungeon Maps
+## Dungeon Overview
 
-**Current design (2026-10-20):** eight main dungeons. Dragon Ship stays D7;
-Sky tower and islands are required D8. Ship Somaria -> late Courage / Dream 3
--> Master Sword -> Sky's eighth essence -> Maku Tree / Maku Seed -> the
-separate, shorter Fortress. The Seed clears its visible entrance obstruction.
+**Current route (8 main dungeons + 3 pendant shrines + Fortress finale):**
+`D1` -> `D2` -> `D3` -> `Shrine of Wisdom` -> `D4` -> `D5` / `Shrine of Power` -> `D6` -> `D7 Dread Galleon` -> `Shrine of Courage` -> `Master Sword` -> `D8 The Aether Spire` -> `Maku Seed` -> `Fortress of Secrets` -> `Volcano Finale`.
 
-The recorded entrance and room rows below predate the Sky/sea relocation
-work. Their IDs are snapshots, not proof that the new route is implemented.
+| # | Dungeon | Entrance | OW | Major Live Patched ROM Chests (Physical Verified) | Notes |
+|---|---|---|---|---|---|
+| D1 | **Mushroom Grotto** | `0x26` (`Rm 0x04A`) | `0x10`/`0x1A` | `0x02A` (BIG): **Blue Boomerang** (`0x0C`); `0x00B` (sm): **Mushroom** (`0x29`) | Slingshot (`$4E`) implemented in ASM, not yet in live chest |
+| D2 | **Tail Palace** | `0x15` (`Rm 0x05F`) | `0x2F` | `0x07F` (BIG): **Roc's Feather** (`0x21`) | Overhaul script `stage_dungeon_overhaul_20261123.py` landed on `master`, not yet staged to live ROM |
+| D3 | **Kalyxo Castle** | `0x28`/`0x2B` (`Rm 0x056`) | `0x0B` | `0x056` (BIG): **Meadow Blade** (`0x01`, MasterSword slot) | Bow Lv1 (`0x0B`) currently Beta 1 temp-unlock; unapplied proposal targets `0x066` |
+| D4 | **Zora Temple** | `0x25`/`0x4E` (`Rm 0x028`) | `0x1E` | `0x036` (BIG): **Hookshot** (`0x0A`); **Zora Mask** via Zora Princess (`Sprites/NPCs/zora_princess.asm`) | Zora Waterfall cave `0x10B` (Ent `0x4E`) holds **Blue Mail** (`0x22`) |
+| D5 | **Glacia Estate** | `0x34` (`Rm 0x0DB`) | `0x06` | `0x0CC` (BIG): **Fire Rod** (`0x07`) | Ice Rod (`0x08`) lives in Wolfos Cave `0x120` |
+| D6 | **Goron Mines** | `0x27` (`Rm 0x098`) | `0x36` | `0x088` (BIG): **Hammer** (`0x09`); `0x097` (sm): **Bombchu** (`0x4C`) | Goron Storage `0x10D` (Ent `0x5F`) holds **Fire Shield** (`0x05`); Mitt/Red Boomerang not yet in live chests |
+| D7 | **Dread Galleon** *(Dragon Ship)* | `0x35` (`Rm 0x0D6`) | `0x30`/`0x38` | `0x0B3` (BIG): **Cane of Somaria** (`0x15`); Big Key dropped by Stalfos Knight in `0x0A2` | Farore rescue & reveal (`Dungeons/d7_farore_rescue.asm`) |
+| D8 | **The Aether Spire** *(Sky tower & islands)* | `Rm 0x0B8` | `0x87` | `0x092` (BIG): **Red Mail** (`0x23`, *duplicate of Fortress `0x05C`*); `0x096`: D8 Sky Boss (`Sprite_D8SkyBoss`) | Signature D8 dungeon item not yet assigned (`0x092` BIG chest available once deduplicated) |
+| — | **Fortress of Secrets** | `0x37` | `0x5E` *(planned `$4B`)* | `0x05C` (BIG): **Red Mail** (`0x23`); `0x03D` (BIG): **Silver Bow** (`0x3B`) | Post-Maku-Seed finale wing; Mirror Shield currently Beta 1 temp-unlock |
 
-| # | Dungeon | Entrance ID | OW | Map | Tracks | Status |
-|---|---------|-------------|-----|-----|--------|--------|
-| D1 | Mushroom Grotto | 0x26 | 0x10 | [Map](MushroomGrotto_Map.md) | - | Stub |
-| D2 | Tail Palace | 0x15 | 0x2F | [Map](TailPalace_Map.md) | - | Stub |
-| D3 | Kalyxo Castle | 0x28/0x2B | 0x0B | [Map](KalyxoCastle_Map.md) | - | Stub |
-| D4 | Zora Temple | 0x25 | 0x1E | [Map](ZoraTemple_Map.md) | - | Stub |
-| D5 | Glacia Estate | 0x34 | 0x06 | [Map](GlaciaEstate_Map.md) | - | Stub |
-| D6 | **Goron Mines** | 0x27 | 0x36 | [Map](GoronMines_Map.md) | [Tracks](GoronMines_Tracks.md) | **In Progress** — 4/17 tracks placed (0-3), B1/B2 unfinished |
-| D7 | Dragon Ship | 0x35 | 0x30 | [Map](DragonShip_Map.md) | - | Recorded location; Somaria and Farore rescue/reveal are current design |
-| D8 | Sky tower and islands | TBD | TBD | [Current route](../Guides/QuestFlow.md) | - | Required Somaria route and eighth essence; scene/layout work pending |
+### Shrine Dungeons (Live Patched ROM Chests via `Core/patches.asm`)
 
-**Post-Seed Fortress:** [Fortress of Secrets](../SpecialAreas/FortressOfSecrets.md)
-(recorded entrance `0x37`); planned at `$4B` with Lupo moved toward `$5E`.
-The older room/Portal Rod implementation notes are not a current layout audit.
+| # | Shrine | Live Patched Chests (Physical Verified) | Notes |
+|---|---|---|---|
+| S0 | **Shrine of Origins** | `0x005` (sm, Ent `0x76` on `OW 0x40`): **Moon Pearl** (`0x1F`) | Early Abyss Minish tutorial *(Sky Elder fallback in `Rm 0x0F7` via `Sprites/NPCs/shrine_caretaker.asm`)* |
+| S1 | **Shrine of Wisdom** | `0x07A` (BIG): **Pendant of Wisdom** (`0x38`); `0x09A` (BIG): **Piece of Heart** (`0x17`, patched in `Core/patches.asm:62`) | Live Ent `0x81` (`OW 0x91` -> `Rm 0x0CA`); Sea Zora NPC grants **Flippers** + **KORL** (`Sprites/NPCs/zora.asm`) |
+| S2 | **Shrine of Power** | `0x073` (BIG): **Pendant of Power** (`0x39`) + Small Key; `0x074` (sm): **Power Glove** (`0x1B`) | Live Ent `0x09` (`OW 0xB0` -> `Rm 0x084`); precedes D6, no Hammer required |
+| S3 | **Shrine of Courage** | `0x007` (BIG): **Pendant of Courage** (`0x37`); `0x053` (BIG, Ent `0x0C` on `OW 0xA6`): **Lamp** (`0x12`) | Post-D7 (requires Somaria); `0x053` historically held **Mirror Shield (`0x06`)** before a D1/S3 room-list mixup put Lamp here — leaving D1/early game without Lamp and Mirror Shield without a chest |
 
-### Shrine Dungeons
+### Notable Overworld Caves & Unstaged Wings (Live ROM Audit)
 
-The pendant shrines move to Lyra Sea islands and retain their guest
-interiors. Each pendant dream returns to Maple's Abyss hut. The room IDs
-and implementation notes below are historical census observations; verify
-them before editing. Shrine rewards and the Flippers gift follow the
-[current route](../Guides/QuestFlow.md).
-
-| # | Shrine | Status | Notes |
-|---|--------|--------|-------|
-| S1 | Shrine of Wisdom | **Beta** | 7 rooms in dungeons.json (0x7A-0xCA); pendant chest item 0x38 = Pendant of Wisdom (correct, Core/patches.asm:13) |
-| S2 | Shrine of Power | **Beta** | 8 rooms in `dungeons.json` (0x73-0x76, 0x83-0x86); no boss by design; pendant chest item 0x39 = Pendant of Power (correct, Core/patches.asm:9); lava collision issue |
-| S3 | Shrine of Courage | **Stub** | 7 rooms in `dungeons.json` (0x07/0x17/0x32/0x33/0x43/0x53/0x63, census 2026-09-26); no Vaati boss or reward path; odd dungeon ID 0x09 (see ShrineofCourage.md) |
-
-> **Note (2026-02-13):** Previous "Complete" statuses were incorrect. Assessment revealed pendant items are wrong in all three shrines, S3 is still incomplete, and shrine ownership data needed cleanup across docs/JSON. Update 2026-10: Core/patches.asm now sets the Power (0x39) and Wisdom (0x38) pendant chests; S3 Courage is chest item 0x37 in room 0x07.
+- **Live physical single-chest caves** *(note: extra table rows in `$01:E96E` beyond the 1 physical chest object are unreachable)*:
+  - **Below Graveyard (`0x113`, Ent `0x5B`, 1 sm chest):** **Magic Mirror** (`0x1A`) *(table row `idx 141` Cape is unreachable)*.
+  - **Spike Cave (`0x117`, Ent `0x41` on `OW 0x76`, 1 sm chest):** **Cane of Byrna** (`0x18` -> `ByrnaOwned` `$7EF3AC` via `Items/byrna.asm:74`) *(row `idx 142` unreachable; **Fishing Rod** `$7EF351 = 1` currently has no live chest/NPC receipt)*.
+  - **Wolfos Cave (`0x120`, Ent `0x56`/`0x84`, 1 sm chest):** **Ice Rod** (`0x08`) *(rows `idx 153`/`159` unreachable)*.
+  - **Room `0x0EC` (1 sm chest):** **Bottle #1** (`0x16`).
+  - **Link's House (`0x104`, Ent `0x00`/`0x01`, 1 sm chest):** 20 Rupees (`0x36`).
+- **Staged scripts on `master` NOT YET applied to live `.yazeproj/rom`:**
+  - `Scripts/Proposals/apply_post_b1_missing_items.py` (Bow `0x066`, Mitt `0x099`, Mirror Shield `0x07C`, Red Boomerang `0x0D8`, Bottles `#2–#4`).
+  - `Scripts/Proposals/stage_dungeon_overhaul_20261123.py` (D2/Shrines enemy & pacing overhaul).
+  - `Scripts/Proposals/stage_upcoming_dungeons_20261123.py` (4 optional wings with placeholder Red Rupee `0x36` chests: Intro Docks Coastal Grotto `0x13C–0x13E`, Inside Lord Jabu-Jabu `0x130–0x134`, Hall of Secrets Root Nexus `0x135–0x13A`, Abyss Volcanic).
 
 **Template:** [DUNGEON_TEMPLATE.md](DUNGEON_TEMPLATE.md) - Use this template when documenting new dungeons.
-
-### Generating Dungeon Documentation
-
-Use the `location_mapper.py` script to generate maps:
-
-```bash
-# List all locations (dungeons, shrines, caves, etc.)
-python3 ~/src/hobby/yaze/scripts/location_mapper.py --list
-
-# List only dungeons
-python3 ~/src/hobby/yaze/scripts/location_mapper.py --list --type dungeon
-
-# Generate overview for a dungeon
-python3 ~/src/hobby/yaze/scripts/location_mapper.py --location goron_mines
-
-# Show track details for a specific room
-python3 ~/src/hobby/yaze/scripts/location_mapper.py --tracks --room 0x78
-
-# Save output to docs folder
-python3 ~/src/hobby/yaze/scripts/location_mapper.py --location goron_mines --save
-
-# Get room objects as JSON
-python3 ~/src/hobby/yaze/scripts/location_mapper.py --json --room 0x78
-```
-
-**Legacy script:** `dungeon_overview.py` is still available but `location_mapper.py` is preferred.
 
 ---
 
 ## 1. Overview
 
-The code in this directory can be broadly categorized into three main areas:
-1.  **Custom Room Tags:** New, scriptable room behaviors that can be assigned to any room to create special events or puzzles.
-2.  **Enhanced Mechanics & Objects:** Modifications or additions to existing dungeon elements like spikes, doors, and enemy stats.
-3.  **Advanced Collision & Object Rendering:** A powerful, layered system for defining tile collision and drawing complex, multi-tile objects.
+The code in `Dungeons/` is organized into three main areas:
+1. **Custom Room Tags:** Scriptable room behaviors assigned via room headers.
+2. **Enhanced Mechanics & Objects:** Minecart tracks, water gates, key blocks, spike subtypes, and enemy damage tables.
+3. **Advanced Collision & Object Rendering:** Global (`$0E`), tileset-specific, and per-room (`$258090`) collision overrides plus custom multi-tile object rendering (`Dungeons/Objects/object_handler.asm`).
 
 ## 2. Custom Room Tags
 
-Room "tags" are a vanilla mechanic that allows a room to have special properties (e.g., a kill room, a room with shutter doors). This project expands on this by hooking into the tag processing routines to add new, custom behaviors.
-
-### Floor Puzzle (`floor_puzzle.asm`)
-
--   **Hook:** Replaces Tag `0x21` (`Holes0`, `$01CC00`).
--   **Functionality:** Implements a "light all the tiles" puzzle. When Link steps on a special "off" tile (`$0DED`), it transforms into an "on" tile (`$0DEE`) and plays a sound. The system then checks if any "off" tiles remain.
-    -   If all tiles are on, it opens the room's shutter doors (`$0468`) and plays the secret sound.
-    -   If the player steps on a tile that is already "on", it can trigger a kill room effect (`STZ.b $AE`).
-
-### Crumble Floor (`crumblefloor_tag.asm`)
-
--   **Hook:** Replaces Tag `0x34` (`Holes3`, `$01CC08`).
--   **Functionality:** Creates floors that crumble away after being walked on.
-    -   It tracks the tile Link is currently standing on.
-    -   If he steps on a specific "crumble" tile (`$0C62` or `$0C63`), the code replaces it with a cracked tile and then a pit tile, spawning a falling tile visual effect (`Garnish 03`).
-    -   This is designed for creating temporary paths or "don't stop running" challenges.
-
-### Positional Warp (`together_warp_tag.asm`)
-
--   **Hook:** Replaces Tag `0x3A` (`Holes8`).
--   **Functionality:** Changes the room's warp destination based on the player's position. It divides the room into four quadrants and sets the target room index based on which quadrant the player is in when they trigger a warp (e.g., by falling in a pit). This allows a single room to lead to four different destinations.
-
-### Minish Shutter Door (`custom_tag.asm`)
-
--   **Hook:** Replaces Tag `0x36` (`Holes5`, `$01CC10`).
--   **Functionality:** Creates a shutter door that only opens if the player is in Minish Form (`!CurrentMask == 0x05`). If the condition is met, it opens the door and plays the corresponding sound effect.
-
-### Intro Cutscene (`custom_tag.asm`)
-
--   **Hook:** Replaces Tag `0x39` (`Holes7`).
--   **Functionality:** This tag is repurposed to control the game's opening cutscene in Link's house. It's a state machine that handles:
-    1.  Displaying the initial telepathic message from Farore.
-    2.  Gradually lighting up the screen.
-    3.  Waking Link from his bed and giving control to the player.
-    4.  Setting the `GameState` flags to permanently prevent the "Uncle" sprite from appearing in the house again.
+- **Floor Puzzle (`floor_puzzle.asm`):** Replaces Tag `0x21` (`Holes0`, `$01CC00`). Lights `$0DED` -> `$0DEE` tiles; all lit opens shutters (`$0468`).
+- **Crumble Floor (`crumblefloor_tag.asm`):** Replaces Tag `0x34` (`Holes3`, `$01CC08`). Crumbles `$0C62`/`$0C63` tiles into pits.
+- **Positional Warp (`together_warp_tag.asm`):** Replaces Tag `0x3A` (`Holes8`). Sets warp target by quadrant.
+- **Minish Shutter Door (`custom_tag.asm`):** Replaces Tag `0x36` (`Holes5`, `$01CC10`). Opens when `!CurrentMask == $05`.
+- **Intro Cutscene (`custom_tag.asm`):** Replaces Tag `0x39` (`Holes7`). Runs Link's House opening telepathy sequence.
 
 ## 3. Dungeon Mechanics & Objects
 
-### Key Blocks (`keyblock.asm`)
-
--   **Functionality:** Replaces the vanilla "prison door" object with a lock block that requires a small key.
--   **Implementation:** It hooks the object's interaction routine (`$01EB8C`). Before running the vanilla code to open the door, it checks the player's small key count (`$7EF36F`). If the player has one or more keys, it decrements the count and opens the block. If not, the block remains solid.
-
-### Spike Block Subtypes (`spike_subtype.asm`)
-
--   **Functionality:** Expands the vanilla spike block (trap) to allow for different speeds and directions.
--   **Implementation:** It hooks the sprite preparation routine for the spike block (`$0691D7`). It reads the sprite's subtype value and uses it as an index into two tables, `speedValuesH` and `speedValuesV`, to set its horizontal and vertical speed. This allows for placing spikes that move vertically or at various speeds, configured directly in the sprite editor.
-
-## 4. Advanced Collision System
-
-The project features a powerful, three-tiered system for handling tile collision, offering immense flexibility.
-
-### Layer 1: Global Collision Patches (`GlobalCollisionTables.asm`)
-
--   **Purpose:** To make baseline changes to the game's default tile behaviors.
--   **Implementation:** This file contains a series of `org` patches that directly overwrite data in the vanilla global tile property tables located in ROM bank `$0E`. These tables define the default physical properties of every 16x16 tile in the game (e.g., solid, water, pit, stairs).
-
-### Layer 2: Tileset-Specific Collision (`CollisionTablesExpanded.asm`)
-
--   **Purpose:** To allow the same tile graphic to have different behaviors in different dungeons (e.g., a normal floor tile that becomes slippery in an ice dungeon).
--   **Implementation:** It hooks the dungeon tile attribute loading routine (`$0E942A`). The new routine, `Dungeon_LoadCustomTileAttr`, checks the current dungeon's tileset ID (`$0AA2`) and loads an entire set of custom tile properties from a group of tables. This allows, for example, "Glacia Estate" (`group0B`) to have unique ice physics while "Goron Mines" (`group04`) has its own set of properties for minecart tracks.
-
-### Layer 3: Per-Room Custom Collision (`custom_collision.asm`)
-
--   **Purpose:** To provide the highest level of granularity by defining collision on a room-by-room basis, overriding all other rules.
--   **Implementation:** The `CustomRoomCollision` routine hooks the room loading process (`$01B95B`). It uses the current room ID (`$A0`) to look up a pointer in a table at `$258090`. If a pointer exists for the current room, it reads a block of custom collision data and writes it directly to the active collision map in WRAM (`$7E2000+`). This is used for creating unique and complex room layouts that would be impossible with the standard grid-based tile system.
-
-## 5. Custom Object Handler (`Dungeons/Objects/object_handler.asm`)
-
--   **Purpose:** To render complex, multi-tile dungeon objects that are not sprites and cannot be created with the vanilla object system.
--   **Implementation:** This system hooks the vanilla object drawing routine for several reserved object IDs (e.g., `$31`, `$32`, `$54`). When the game attempts to draw one of these objects, the custom handler (`CustomObjectHandler`) is called instead.
--   **Data-Driven:** The handler reads the object's properties and looks up its corresponding graphical data from a series of `.bin` files included from the `Dungeons/Objects/Data/` directory. It then manually draws the object tile by tile. This is used to render things like minecart tracks, custom boss parts (`KydreeokBody`), and detailed scenery like the `IceFurnace`.
-
-## 6. Miscellaneous Patches
-
--   **`enemy_damage.asm`:** Contains `org` patches that directly modify enemy property tables to change their bump damage values.
--   **`house_walls.asm`:** Contains `org` patches that modify tilemap data for house walls, likely for cosmetic changes.
--   **`attract_scenes.asm`:** Modifies the game's "attract mode" (the gameplay demos on the title screen) to create custom scenes that take place in dungeon environments.
+- **Key Blocks (`keyblock.asm`):** Hooks `$01EB8C` to consume a small key (`$7EF36F`) on lock blocks.
+- **Spike Block Subtypes (`spike_subtype.asm`):** Hooks `$0691D7` for subtype-indexed horizontal/vertical spike speeds.
+- **Custom Object Handler (`Dungeons/Objects/object_handler.asm`):** Renders multi-tile custom objects (`$31`, `$32`, `$54`, minecart tracks, `KydreeokBody`, `IceFurnace`) from `Dungeons/Objects/Data/*.bin`.
+- **Collision Layers:** `GlobalCollisionTables.asm` (Bank `$0E`) -> `CollisionTablesExpanded.asm` (`$0E942A`) -> `custom_collision.asm` (`$01B95B` / `$258090`).
+- **Enemy Damage (`enemy_damage.asm`):** Overrides vanilla enemy bump-damage tables.

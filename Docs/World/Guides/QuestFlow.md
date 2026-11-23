@@ -32,19 +32,12 @@ art direction is GBC style; pendant shrines move to the 16-bit Lyra Sea.
 2. Post-D1 guidance connects Twinrova's essence search to the missing Ranch
    Girl. The Mushroom/Powder chain explains that powder reveals magically
    transformed creatures and points to the strange Cucco at Toto Ranch.
-3. Revealing the Ranch Girl temporarily grants the **Ocarina**. Her next
-   destination is the Mask Salesman at Tail Pond; set that objective after
-   the Ocarina receipt.
-4. The Mask Salesman teaches the **Song of Healing**. Freeing the withered
-   Deku Scrub's soul gives the **Deku Mask**.
+3. **Magic Powder permanently cures the Ranch Girl** (`Sprites/NPCs/ranch_girl.asm`), granting the **Ocarina** and unlocking **Epona** riding right on this early visit. Her next destination is the Mask Salesman at Tail Pond; set that objective after the Ocarina receipt.
+4. The Mask Salesman teaches the **Song of Healing**. Freeing the withered Deku Scrub's soul gives the **Deku Mask**.
 
 ### D2: Tail Palace -> library and Kalyxo Castle
 
-Link completes Tail Palace, then follows the Pegasus Shoes/library route
-for the **Book of Secrets** and access to Kalyxo Castle. The Ranch Girl and
-Mask Salesman beats belong before D2, rather than becoming a second Ocarina
-quest here. Item receipts and the deferred Journal need source-level review;
-this narrative update does not change them.
+Link completes Tail Palace, then follows the Pegasus Shoes/library route for the **Book of Secrets** and access to Kalyxo Castle. The Ranch Girl and Mask Salesman beats belong before D2, rather than becoming a second Ocarina quest here. The 3-tab spoiler-free **Quest Book** (`Menu/menu_journal.asm`) tracks discovered story milestones, side quests, and trade leads from live SRAM.
 
 ### D3: Kalyxo Castle -> Meadow Blade
 
@@ -79,17 +72,15 @@ and post-D4 Song of Storms/whirlpool route remain part of this middle game.
 
 ### D5 Glacia Estate -> Shrine of Power -> D6 Goron Mines
 
-1. Link defeats Twinrova in Glacia Estate and claims the fifth essence.
-   Their defeat permanently breaks the Ranch Girl's curse automatically;
-   it creates no required return trip or additional healing quest.
+1. Link defeats Twinrova in Glacia Estate and claims the fifth essence. *(Ranch Girl's curse is already permanently cured during the post-D1 Ocarina visit.)*
 2. **Shrine of Power sits east of the desert**, accessible with the items available at the D6 stage. It is built around **Power Glove**; **Hammer is not required for it or D6** (scawful, 2026-10-21).
-   The guest shrine has separate internal Glove and final Pendant of Power chests in the current base. Dream2 retains Farore's appeal to Hyrule and the Maple-hut return; there are no Eon Gorons inside the shrine.
+   The guest shrine has separate internal Glove (`0x074`) and final Pendant of Power (`0x073`) chests in the current base. Dream 2 retains Farore's appeal to Hyrule and the Maple-hut return; there are no Eon Gorons inside the shrine.
 3. **Current direction:** keep Power Glove inside the shrine; cut the early Ember Seed/forge grant quest and supersede the required D3 Glove-garden proposal. Hide Rock Meat on nearby Lyra maps, accessible with the shrine's basic Glove and D6-stage items.
 4. Return five Meat to the desert Goron for the existing Mines opening. Eon Goron/Lupo Mountain is optional, not a required Abyss detour. Exact hiding places and the return path remain a map-design task. No Mitt or Hammer is required for this sequence.
 
 **Geography planning:** Fortress `$4B` / Lupo `$5E` remains a recorded placement direction, not applied terrain. The Lupo trip is optional under the current direction. Use the selected local Lyra supply role; choose exact hiding places and return before binding new map records.
 
-### D7: Dragon Ship -> Farore rescued and Somaria
+### D7: Dread Galleon *(formerly Dragon Ship)* -> Farore rescued and Somaria
 
 Farore helps Link during the ship encounter, exposing the power hidden in
 the Meadow Blade. Kydrog learns its location through that intervention.
@@ -104,21 +95,21 @@ Her power remains in the blade until the pedestal scene.
 ### Late Courage -> Dream 3 -> Master Sword
 
 1. The jungle-island **Shrine of Courage** requires Somaria, so it remains after
-   D7. Its story reward is the **Pendant of Courage**.
+   D7. Its story reward is the **Pendant of Courage** (`0x007`).
 2. Dream 3 teaches the healing action through the Captain's voice. Link
    wakes in Maple's Abyss hut, as after the other pendant dreams.
 3. At the pedestal, Farore takes her power back into herself and keeps the
    **Meadow Blade**. Link draws the **Master Sword**. The sword is pulled,
    not forged; Farore's power does not move into the Master Sword.
 
-### D8: Sky tower and islands
+### D8: The Aether Spire *(Sky tower and islands)*
 
-Sky is the eighth required main dungeon. The tower is the first entrance,
+The Aether Spire (`OW $87`, `Rm 0x0B8` / `0x092` / `0x096`) is the eighth required main dungeon. The tower is the first entrance,
 Somaria is required, and the previously learned Song of Soaring retains its
 travel use. The lower tower reuses Hylian garrison structures; the upper
 structures expose their Watcher origins. Farore participates through selected
-encounters. Exact puzzles, encounters, dungeon item, and boss remain open.
-Sky awards the **eighth essence**.
+encounters. Exact puzzles and signature dungeon item remain `[OPEN]` (`0x092` BIG chest currently holds a duplicate Red Mail).
+D8 awards the **eighth essence**.
 
 ### Maku Tree -> Maku Seed -> Fortress of Secrets
 
@@ -171,11 +162,8 @@ This is required main-path progression, not an optional Easter egg.
 2.  **Mushroom:** Take the Mushroom from the Mushroom Grotto path to the Potion Shop owner.
 3.  **Magic Powder:** Trade the Mushroom for Magic Powder. The item guidance explains that the powder reveals creatures transformed by magic.
 4.  **Ranch clue:** Link learns that a strange Cucco appeared when the Ranch Girl vanished.
-5.  **Ocarina:** Use Magic Powder on that Cucco. The Ranch Girl appears temporarily and gives Link the Ocarina.
+5.  **Ocarina + Epona:** Use Magic Powder on that Cucco. The Ranch Girl is **permanently cured**, gives Link the Ocarina, and unlocks riding Epona.
 6.  **Next destination:** Ranch Girl directs Link to the Happy Mask Salesman at Tail Pond. Set the Tail Pond objective here.
-
-Defeating Twinrova in D5 later breaks the Cucco curse permanently. This happens
-automatically and does not create a return quest.
 
 ### The Mask Salesman
 

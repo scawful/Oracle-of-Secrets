@@ -248,9 +248,9 @@
       "entrance_room": "0x4A",
       "crystal_symbol": "!Crystal_D1_MushroomGrotto",
       "crystal_bit": "0x02",
-      "available_items": ["sword", "shield", "lamp", "moon_pearl"],
-      "acquired_inside": ["deku_mask"],
-      "not_yet_owned": ["ocarina", "hookshot", "zora_mask", "flippers", "fire_rod", "hammer", "wolf_mask", "minish_mask", "somaria", "byrna"]
+      "available_items": ["sword", "shield", "moon_pearl"],
+      "acquired_inside": ["blue_boomerang", "mushroom"],
+      "not_yet_owned": ["lamp", "deku_mask", "ocarina", "feather", "meadow_blade", "mirror", "hookshot", "zora_mask", "flippers", "fire_rod", "ice_rod", "power_glove", "hammer", "bombchu", "wolf_mask", "somaria", "byrna"]
     },
     "D2_tail_palace": {
       "name": "Tail Palace",
@@ -258,9 +258,9 @@
       "entrance_room": "0x5F",
       "crystal_symbol": "!Crystal_D2_TailPalace",
       "crystal_bit": "0x10",
-      "available_items": ["sword", "shield", "lamp", "moon_pearl", "deku_mask", "ocarina"],
+      "available_items": ["sword", "shield", "moon_pearl", "blue_boomerang", "mushroom", "magic_powder", "deku_mask", "ocarina"],
       "acquired_inside": ["feather"],
-      "not_yet_owned": ["hookshot", "zora_mask", "flippers", "fire_rod", "hammer", "wolf_mask", "minish_mask", "somaria", "byrna"]
+      "not_yet_owned": ["lamp", "meadow_blade", "mirror", "hookshot", "zora_mask", "flippers", "fire_rod", "ice_rod", "power_glove", "hammer", "bombchu", "wolf_mask", "somaria", "byrna"]
     },
     "D3_kalyxo_castle": {
       "name": "Kalyxo Castle",
@@ -268,9 +268,9 @@
       "entrance_room": "0x56",
       "crystal_symbol": "!Crystal_D3_KalyxoCastle",
       "crystal_bit": "0x40",
-      "available_items": ["sword", "shield", "lamp", "moon_pearl", "deku_mask", "ocarina", "feather"],
-      "acquired_inside": ["mirror", "wolf_mask"],
-      "not_yet_owned": ["hookshot", "zora_mask", "flippers", "fire_rod", "hammer", "minish_mask", "somaria", "byrna"]
+      "available_items": ["sword", "shield", "moon_pearl", "blue_boomerang", "magic_powder", "deku_mask", "ocarina", "feather"],
+      "acquired_inside": ["meadow_blade"],
+      "not_yet_owned": ["lamp", "hookshot", "zora_mask", "flippers", "fire_rod", "power_glove", "hammer", "bombchu", "somaria", "byrna"]
     },
     "D4_zora_temple": {
       "name": "Zora Temple",
@@ -278,9 +278,9 @@
       "entrance_room": "0x28",
       "crystal_symbol": "!Crystal_D4_ZoraTemple",
       "crystal_bit": "0x20",
-      "available_items": ["sword", "shield", "lamp", "moon_pearl", "deku_mask", "ocarina", "feather", "mirror", "zora_mask", "flippers"],
-      "acquired_inside": ["hookshot"],
-      "not_yet_owned": ["hookshot", "fire_rod", "hammer", "somaria", "byrna"]
+      "available_items": ["sword", "meadow_blade", "shield", "moon_pearl", "blue_boomerang", "magic_powder", "deku_mask", "ocarina", "feather", "mirror", "flippers"],
+      "acquired_inside": ["hookshot", "zora_mask"],
+      "not_yet_owned": ["hookshot", "zora_mask", "fire_rod", "hammer", "bombchu", "somaria", "byrna"]
     },
     "D5_glacia_estate": {
       "name": "Glacia Estate",
@@ -288,9 +288,9 @@
       "entrance_room": "0xDB",
       "crystal_symbol": "!Crystal_D5_GlaciaEstate",
       "crystal_bit": "0x04",
-      "available_items": ["sword", "shield", "lamp", "moon_pearl", "deku_mask", "ocarina", "feather", "mirror", "fire_rod"],
-      "acquired_inside": ["ice_rod"],
-      "not_yet_owned": ["hammer", "somaria", "byrna"]
+      "available_items": ["sword", "meadow_blade", "shield", "moon_pearl", "blue_boomerang", "magic_powder", "deku_mask", "ocarina", "feather", "mirror", "ice_rod", "wolf_mask"],
+      "acquired_inside": ["fire_rod"],
+      "not_yet_owned": ["fire_rod", "hammer", "bombchu", "somaria", "byrna"]
     },
     "D6_goron_mines": {
       "name": "Goron Mines",
@@ -298,21 +298,23 @@
       "entrance_room": "0x98",
       "crystal_symbol": "!Crystal_D6_GoronMines",
       "crystal_bit": "0x01",
-      "available_items": ["sword", "shield", "lamp", "moon_pearl", "deku_mask", "ocarina", "feather", "mirror", "hammer"],
-      "acquired_inside": ["bombs_upgrade"],
-      "not_yet_owned": ["somaria", "byrna"]
+      "available_items": ["sword", "meadow_blade", "shield", "moon_pearl", "blue_boomerang", "magic_powder", "deku_mask", "ocarina", "feather", "mirror", "power_glove"],
+      "acquired_inside": ["hammer", "bombchu"],
+      "not_yet_owned": ["hammer", "bombchu", "somaria", "byrna"]
     },
     "D7_dragon_ship": {
-      "name": "Dragon Ship",
+      "name": "Dread Galleon (Dragon Ship)",
       "overworld_map": "0x38",
       "entrance_room": "0xD6",
       "crystal_symbol": "!Crystal_D7_DragonShip",
       "crystal_bit": "0x08",
       "available_items": [
         "sword",
+        "meadow_blade",
         "shield",
-        "lamp",
         "moon_pearl",
+        "blue_boomerang",
+        "magic_powder",
         "deku_mask",
         "ocarina",
         "feather",
@@ -321,22 +323,28 @@
         "flippers",
         "hookshot",
         "fire_rod",
-        "hammer"
+        "ice_rod",
+        "power_glove",
+        "hammer",
+        "bombchu"
       ],
       "acquired_inside": ["somaria"],
-      "not_yet_owned": ["byrna"]
+      "not_yet_owned": ["somaria", "lamp", "byrna"]
     },
     "D8_sky_sanctum": {
-      "name": "Sky Sanctum",
+      "name": "The Aether Spire (Sky Sanctum)",
       "overworld_map": "0x87",
       "entrance_room": "0xB8",
       "crystal_symbol": "!Crystal_D8_Sky",
       "crystal_bit": "0x80",
       "available_items": [
         "sword",
+        "meadow_blade",
         "shield",
         "lamp",
         "moon_pearl",
+        "blue_boomerang",
+        "magic_powder",
         "deku_mask",
         "ocarina",
         "feather",
@@ -345,10 +353,14 @@
         "flippers",
         "hookshot",
         "fire_rod",
+        "ice_rod",
+        "power_glove",
         "hammer",
-        "somaria"
+        "bombchu",
+        "somaria",
+        "master_sword"
       ],
-      "acquired_inside": ["byrna"],
+      "acquired_inside": ["red_mail"],
       "not_yet_owned": []
     }
   },

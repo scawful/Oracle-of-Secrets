@@ -42,7 +42,15 @@ class ProgressionGraphTests(unittest.TestCase):
 
         q_d5 = pg.query_dungeon_item(self.graph, "D5", "fire_rod")
         self.assertEqual(q_d5["dungeon"], "D5_glacia_estate")
-        self.assertEqual(q_d5["status"], "available")
+        self.assertEqual(q_d5["status"], "not_yet_owned")
+        self.assertFalse(q_d5["available_on_entry"])
+        self.assertTrue(q_d5["acquired_inside"])
+
+        q_d6 = pg.query_dungeon_item(self.graph, "D6", "hammer")
+        self.assertEqual(q_d6["dungeon"], "D6_goron_mines")
+        self.assertEqual(q_d6["status"], "not_yet_owned")
+        self.assertFalse(q_d6["available_on_entry"])
+        self.assertTrue(q_d6["acquired_inside"])
 
     def test_detects_crystal_bit_and_intro_map_mismatch(self) -> None:
         mutated = copy.deepcopy(self.graph)
