@@ -681,10 +681,10 @@ Col21_TickBeetle:
 ;   - Outside the circle: mystical twilight indigo tint via Fixed Color Subtract
 ;     (COLDATA $2B/$4E/$82, CGWSEL=$20 outside-only, CGADSUB=$B3 leaving BG3 HUD crisp!).
 ;   - Inside the circle: 100% bright crystal-clear true-sight (zero washed-out Link!)
-;     + indoors ($1B!=0) masks BG2 via W12SEL ($96|=$20) & TMW ($1E|=$02) to X-ray
-;     right through false walls and top-occlusion ceilings!
+;     + indoors ($1B!=0) masks BG1 OUTSIDE Win2 via W12SEL ($0C) & TMW ($01), keeping
+;     BG2 (main dungeon floor, List 0) visible everywhere while revealing hidden BG1/List 1!
 ;   - Lamp-safe: when dark-room Lamp ($0458!=0) or Ch7 HDMA ($9B&$80) is active,
-;     falls back cleanly to BG2 reveal without ever contending with HDMA Ch7.
+;     falls back cleanly without stripping BG2 or contending with HDMA Ch7.
 
 ; Quarter-circle half-width lookup for Radius = 44 (dy = 0..44 -> round(sqrt(44^2 - dy^2))).
 Lens_CircleHalfW:
@@ -857,10 +857,10 @@ Col21_ApplyLensPpu:
   LDA.b #$83 : STA.b $9E        ; COLDATA B =  -3/31 -> rich mystical twilight indigo!
 
   LDA.b $1B : BEQ .hdma_outdoors
-    ; Indoors: hardware circular X-ray cutout through BG2 occlusion walls inside Win2!
+    ; Indoors: keep BG2 (main floor) visible everywhere and reveal hidden BG1 inside Win2!
     LDA.l Lens_SavedTM  : STA.b $1C
-    LDA.l Lens_SavedW12 : AND.b #$0F : ORA.b #$80 : STA.b $96 ; W12SEL: pure Win2 normal on BG2
-    LDA.l Lens_SavedTMW : ORA.b #$02 : STA.b $1E              ; TMW: mask BG2 inside Win2
+    LDA.l Lens_SavedW12 : AND.b #$F0 : ORA.b #$0C : STA.b $96 ; W12SEL: Win2 INV on BG1
+    LDA.l Lens_SavedTMW : ORA.b #$01 : STA.b $1E              ; TMW: mask BG1 outside Win2
     RTS
 .hdma_outdoors
   LDA.l Lens_SavedTM  : STA.b $1C
@@ -869,11 +869,9 @@ Col21_ApplyLensPpu:
   RTS
 
 .lamp_fallback
-  ; Dark room with Lamp spotlight active: never contend with HDMA Ch7; strip BG2 indoors only.
+  ; Dark room with Lamp spotlight active: never contend with HDMA Ch7 or strip BG2 floor!
   LDA.b #$00 : STA.l Lens_HdmaActive
-  LDA.b $1B : BEQ .fb_done
-    LDA.l Lens_SavedTM : AND.b #$FD : STA.b $1C
-.fb_done
+  LDA.l Lens_SavedTM : STA.b $1C
   RTS
 }
 

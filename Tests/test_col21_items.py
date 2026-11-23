@@ -433,8 +433,8 @@ class TestCol21Items(unittest.TestCase):
         self.assertEqual(fx.get(0x98) & 0xF0, 0x80, "WOBJSELQ enables pure Color Window 2")
         self.assertEqual(fx.get(0x99), 0x20, "CGWSEL prevents color math INSIDE circle (bright Link!)")
         self.assertEqual(fx.get(0x9A), 0xB3, "CGADSUB subtracts twilight indigo on BG1/BG2/OBJ/BD (HUD BG3 crisp!)")
-        self.assertEqual(fx.get(0x96) & 0xF0, 0x80, "Indoors W12SEL masks BG2 purely via Window 2")
-        self.assertEqual(fx.get(0x1E) & 0x02, 0x02, "Indoors TMW enables BG2 windowing")
+        self.assertEqual(fx.get(0x96) & 0x0F, 0x0C, "Indoors W12SEL sets Win2 inverted on BG1 (keeps BG2 floor intact)")
+        self.assertEqual(fx.get(0x1E) & 0x03, 0x01, "Indoors TMW masks BG1 outside Win2 without masking BG2")
         # Verify $7ED000 HDMA table contains valid closed-above + circular WH0<WH1 + terminator $00
         tbl = bytes(fx.get(0x7ED000 + i) for i in range(256))
         self.assertIn(0x00, tbl[3:], "HDMA table must terminate with $00")
@@ -468,7 +468,7 @@ class TestCol21Items(unittest.TestCase):
         self.assertEqual(fx2.get(0x7F5FE2), 1)
         self.assertEqual(fx2.get(0x7F5FE5), 0, "Lamp active must use fallback without HDMA Ch5")
         self.assertEqual(fx2.get(0x9B) & 0x20, 0, "HDMAENQ bit 5 untouched during Lamp fallback")
-        self.assertEqual(fx2.get(0x1C), 0x15, "Lamp fallback strips BG2 occlusion bit cleanly")
+        self.assertEqual(fx2.get(0x1C), 0x17, "Lamp fallback preserves BG2 main dungeon floor")
 
     def test_tempest_harp_aloft_cast_thunderbolts_switches_storm_radius_and_fallback(self):
         # 1. Dry indoor room: 6 MP, State 1 forward-facing ($2F=2) raised-aloft melody + storm tint -> State 2 sky-to-ground lightning!
