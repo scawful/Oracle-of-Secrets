@@ -10438,6 +10438,111 @@
       }
     },
     {
+      "id": "d8_spire_marble",
+      "category": "dungeon_kits",
+      "label": "D8 Aether Spire \u2014 MC Celestial Marble Walls, Doors & Surrounds (4p 3BPP, $EE-$F1)",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/d8_spire_marble/d8_spire_marble_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/d8_spire_marble/d8_spire_marble_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/d8_spire_marble/d8_spire_marble_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/d8_spire_marble/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/d8_spire_marble/doors_row2.pal"
+      },
+      "generator_script": "Scripts/Generate/build_d8_spire_marble_kit.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --export d8_spire_marble",
+      "palette_spec": {
+        "primary": "d8_spire_walls_row5",
+        "bgr555_words": [
+          0,
+          7267,
+          11495,
+          16780,
+          22098,
+          27416,
+          30653,
+          32767,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            7267,
+            11495,
+            16780,
+            22098,
+            27416,
+            30653,
+            32767,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "D8 Aether Spire Row 5 HI Marble Walls + Row 2 Marble Doors & Surrounds (3BPP indices 0-7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 128,
+        "compiled_bytes": 8192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "doors",
+            "label": "Slot 0 ($0A remap) \u2014 Celestial Marble Doors & Keyholes ($EE)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 1 ($01 remap) \u2014 Celestial Marble Ashlar Walls & Corners ($EF)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "doors",
+            "label": "Slot 2 ($E8 remap) \u2014 Marble Door Lintels & Bombable Walls ($F0)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "doors",
+            "label": "Slot 5 ($22 remap) \u2014 Marble Door Surrounds & Fancy Exit Columns ($F1)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 8192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "4x 3BPP OOSG World-3 sheets ($EE-$F1, indices 0..7 only)",
+        "strict_gutters": true
+      }
+    },
+    {
       "id": "maple_event_lw",
       "category": "npcs",
       "label": "Overworld Maple Event LW (Minish Cap Maple by Silverbolt; Bank $6F Slot 1 SP-6)",
