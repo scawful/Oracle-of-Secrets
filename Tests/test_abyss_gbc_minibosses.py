@@ -314,9 +314,21 @@ class TestAbyssGbcMinibosses(unittest.TestCase):
 
         # Verify binary outputs exist and match expected byte sizes
         self.assertEqual((KIT_DIR / "big_tektite_vram.4bpp").stat().st_size, 4096)
-        self.assertEqual((KIT_DIR / "gbc_manhandla_vram.4bpp").stat().st_size, 8192)
+        self.assertEqual((KIT_DIR / "gbc_manhandla_vram.4bpp").stat().st_size, 4096)
         self.assertEqual((KIT_DIR / "gbc_dodongo_vram.4bpp").stat().st_size, 2048)
         self.assertEqual((KIT_DIR / "gbc_kholdstare_vram.4bpp").stat().st_size, 4096)
+
+        # Verify Kholdstare exterior ice-floor pixels were stripped cleanly to transparent (0)
+        import yaze_4bpp_kit as yk
+        kh_grid = yk.decode_yaze_4bpp_sheet((KIT_DIR / "gbc_kholdstare_vram_yaze_4bpp.bin").read_bytes(), expected_height=64)
+        for dx in (0, 32):
+            for y in range(6):
+                for x in range(6):
+                    self.assertEqual(kh_grid[y][dx + x], 0, f"Kholdstare shell corner ({dx+x},{y}) kept backdrop")
+        # Rubble cell (96..127, 32..47) top half must be completely transparent
+        for y in range(32, 48):
+            for x in range(96, 128):
+                self.assertEqual(kh_grid[y][x], 0, f"Kholdstare rubble upper floor leak at ({x},{y})")
 
         # Verify Sheet $AC & $AD decompress cleanly (64 tiles * 24B = 1536B) and preserve cols 10..15 Emerald Great Fairy
         for sid in ("AC", "AD"):
@@ -514,7 +526,7 @@ class TestAbyssGbcMinibosses(unittest.TestCase):
             oam_tiles = [h.ram[0x0800 + i * 4 + 2] for i in range(4)]
             self.assertTrue(any(t >= 0x80 for t in oam_tiles), f"sub={sub} emitted bad tiles {oam_tiles}")
 
-        # Verify Abyss Manhandla ($88 in $7EF3CA=$40) NMI streaming fallback (32 stages -> $5000..$5FFF)
+        # Verify Abyss Manhandla ($88 in $7EF3CA=$40) NMI streaming strictly into Slots 2-3 (16 stages -> $5800..$5FFF)
         h = BossCpuHarness(self.rom, self.labels, self.lib)
         h.write_wram(0x7EF3CA, 0x40)
         h.write_wram(0x7E0010, 0x07)
@@ -522,17 +534,38 @@ class TestAbyssGbcMinibosses(unittest.TestCase):
         h.write_wram(0x7E00A0, 0x5D)
         h.write_wram(0x7E0000 + SPR_TYPE, 0x88)
         h.write_wram(0x7E0000 + SPR_SUBTYPE, 0x00)
+        h.write_wram(0x7E0000 + SPR_ACTION, 0x06)  # Phase 1 body -> Core ($EB) + Top Bud ($86/$8B)
+        h.write_wram(0x7E0000 + SPR_FRAME, 0x06)
         h.write_wram(0x7E0000 + SPR_X_LO, 0x80)
         h.write_wram(0x7E0000 + SPR_Y_LO, 0x70)
         h.stops = {self.labels["Oracle_Sprite_Manhandla_Draw_ret"]}
-        for _ in range(32):
+        for _ in range(16):
             stop = h.call_jsl(self.labels["Oracle_Sprite_Manhandla_Draw"], x_reg=0)
             self.assertEqual(stop, self.labels["Oracle_Sprite_Manhandla_Draw_ret"])
             h.call_jsl(self.labels["Oracle_AbyssBoss_NmiUpload"], db=0x00, m_flag=True, x_flag=False)
         self.assertEqual(h.read_wram(self.labels["Oracle_AbyssBoss_PalKind"]), 5)
         self.assertEqual(h.read_wram(self.labels["Oracle_AbyssBoss_NmiState"]), 0x01)
         expected_manh = (KIT_DIR / "gbc_manhandla_vram.4bpp").read_bytes()
-        self.assertEqual(bytes(h.vram[0xA000 : 0xA000 + 8192]), expected_manh)
+        self.assertEqual(bytes(h.vram[0xA000 : 0xB000]), b"\x00" * 4096, "Slots 0-1 ($5000..$57FF) were overwritten!")
+        self.assertEqual(bytes(h.vram[0xB000 : 0xB000 + 4096]), expected_manh)
+        # Verify Phase 1 Body emits Center Core ($EB) and 4th Top Bud ($AD/$8B) at -16px Y
+        self.assertEqual(h.ram[0x0802], 0xEB)
+        self.assertIn(h.ram[0x0806], (0xAD, 0x8B))
+        self.assertEqual(h.ram[0x0805], (0x70 - 16) & 0xFF)
+
+        # Verify Abyss BigChuchu_Draw ($88 Phase 2) uses SP-6 ($3D) while LW calls Sprite_BigChuchu_Draw_lw
+        h.calls.clear()
+        h.stops = {self.labels["Oracle_Sprite_BigChuchu_Draw_ret"]}
+        h.write_wram(0x7E0000 + SPR_SUBACT, 0x00)
+        h.write_wram(0x7E0000 + SPR_FRAME, 0x00)
+        stop_ch = h.call_jsl(self.labels["Oracle_Sprite_BigChuchu_Draw"], x_reg=0)
+        self.assertEqual(stop_ch, self.labels["Oracle_Sprite_BigChuchu_Draw_ret"])
+        self.assertEqual(h.ram[0x0803] & 0x0E, 0x0C, "Abyss BigChuchu must use SP-6 ($3D), not SP-1 ($33)")
+
+        lw_ch = self.labels["Oracle_Sprite_BigChuchu_Draw_lw"]
+        h.stops = {lw_ch}
+        h.write_wram(0x7EF3CA, 0x00)
+        self.assertEqual(h.call_jsl(self.labels["Oracle_Sprite_BigChuchu_Draw"], x_reg=0), lw_ch)
 
 
 if __name__ == "__main__":

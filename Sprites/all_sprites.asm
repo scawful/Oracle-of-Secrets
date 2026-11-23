@@ -115,6 +115,7 @@ incsrc "Sprites/NPCs/dream_rooms.asm"
 incsrc "Sprites/NPCs/dream_power.asm"
 %log_end("dream_power", !LOG_SPRITES)
 
+!ABYSS_MINIBOSS_HOOKS = 1
 %log_start("manhandla", !LOG_SPRITES)
 incsrc "Sprites/Bosses/manhandla.asm"
 %log_end("manhandla", !LOG_SPRITES)

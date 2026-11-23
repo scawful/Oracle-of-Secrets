@@ -597,8 +597,8 @@
     },
     {
       "stem": "gbc_manhandla_vram",
-      "height": 128,
-      "compiled_bytes": 8192,
+      "height": 64,
+      "compiled_bytes": 4096,
       "pal_words": [
         0,
         0,
@@ -706,9 +706,9 @@
         "pal": "Data/graphics/editable/abyss_gbc_minibosses/gbc_manhandla_vram.pal"
       },
       "sha256": {
-        "png": "0b59057eccee527bff0cbaa780121af2732287b7fe553fcde810d1117c93e01e",
-        "yaze_4bpp": "d1c96a485e1f0f8945c1a2f051f509022f268a8d182219fee3791e1d13c52f13",
-        "raw_4bpp": "d1c96a485e1f0f8945c1a2f051f509022f268a8d182219fee3791e1d13c52f13",
+        "png": "57efa4a1a3fde385e0c280f3aea0243a7b25a0bd4f2bc56baedff8dfaff2899c",
+        "yaze_4bpp": "6822c9bfb676f878bf1e7d86d987dbb88d75109da5d5c0062abf42e9aa0d68ac",
+        "raw_4bpp": "6822c9bfb676f878bf1e7d86d987dbb88d75109da5d5c0062abf42e9aa0d68ac",
         "pal": "61e9111f01bc679ce847a6259e2518e857f792c0afde8064d5ee388ca65b1b5b"
       }
     },
@@ -940,9 +940,9 @@
         "pal": "Data/graphics/editable/abyss_gbc_minibosses/gbc_kholdstare_vram.pal"
       },
       "sha256": {
-        "png": "76ccd751a51063a4b5ef3c6ce2ba59efa5d783d44a128be386a28395ddbd04f3",
-        "yaze_4bpp": "22accb818f0282be2cba51ec6fa0f246f5b4527f4ac63d87b821f036e2d18a97",
-        "raw_4bpp": "22accb818f0282be2cba51ec6fa0f246f5b4527f4ac63d87b821f036e2d18a97",
+        "png": "c1c7a4a2d07ca8cbd43737df14ed4fcb5ab6ad1cee7e6d49de63b9ca07fb384e",
+        "yaze_4bpp": "02338d871dbc315afa2e27db99e70df6ac41d18577df1fda6519b2b2cd40b6a6",
+        "raw_4bpp": "02338d871dbc315afa2e27db99e70df6ac41d18577df1fda6519b2b2cd40b6a6",
         "pal": "b25aff9ad1d4c7cc12039618bf0165e96fa9955e21619751a9a6fb55a5f7fc37"
       }
     },

@@ -13,8 +13,8 @@
 ;   - Arrghus ($8C/$8D): Sheet $AC cols 0-9 -> Deathbringer GB Arrghus + Arrghi
 ;     (cols 10-15 Emerald Great Fairy preserved bit-exact from base ROM).
 ;   - Manhandla ($88, Room $05D + any Abyss room): Mister Mike GBC Manhandla
-;     4BPP sheet pack ($5000..$5FFF) + SP-6 palette + 16x16 cardinal bud draw.
-;     Light World Room $05A stays 100% bit-exact untouched.
+;     4BPP Slots 2-3 pack ($5800..$5FFF, 4,096 B) + SP-6 palette + 4-bud cross
+;     & Phase 2 SP-6 BigChuchu remap. Light World Room $05A stays 100% untouched.
 ;   - KingDodongo ($92): Sheet $AD -> high-contrast GBC re-indexed sheet in
 ;     Abyss ($7EF3CA == #$40); Light World Room $0C8 stays 100% untouched.
 ;   - Kydreeok ($7A, Room $002): Audited & preserved for Fortress Finale +
@@ -27,6 +27,10 @@
 ; =========================================================
 
 incsrc "Sprites/Bosses/Generated/abyss_miniboss_data.asm"
+
+; Hooks from Sprites/Bosses/manhandla.asm (Bank $30, gated on !ABYSS_MINIBOSS_HOOKS,
+; 0 net bytes in Bank $30): Sprite_Manhandla_Prep, Manhandla_StopIfOutOfBounds,
+; Sprite_Manhandla_Draw, Sprite_BigChuchu_Draw.
 
 ; =========================================================
 ; Graphics_Transfer Hook (Underworld Scroll Transition $02BE5E)
@@ -46,16 +50,18 @@ AbyssGbc_GraphicsTransfer:
   LDA.b #$00 : STA.l AbyssBoss_NmiState
 
   ; Room $005D: Eon Abyss Manhandla ($88)
+  ; Apply SP-6 palette now; leave AbyssBoss_NmiState = 0 so active frame ($11 == 0)
+  ; streams GbcManhandla_Vram4bpp after Underworld_LoadRoom finishes uploading room spritesets.
   LDA.b $A1 : BNE .done
   LDA.b $A0 : CMP.b #$5D : BNE .done
-    JSR AbyssGbc_LoadManhandlaGfxNow
     LDA.b #!AbyssKind_Manhandla : JSR AbyssBoss_ApplyPaletteForKind
   .done
   PLP
   RTL
 }
 
-; Upload GbcManhandla_Vram4bpp ($2000 B -> VRAM $5000..$5FFF) under forced blank.
+; Upload GbcManhandla_Vram4bpp ($1000 B -> VRAM Slots 2-3 $5800..$5FFF) under forced blank.
+; Never overwrites Slot 0 or Slot 1 ($5000..$57FF / Core/nmi_arbiter.asm $5400-$56FF).
 AbyssGbc_LoadManhandlaGfxNow:
 {
   PHP
@@ -64,16 +70,23 @@ AbyssGbc_LoadManhandlaGfxNow:
   LDA.b #$80 : STA.w $2100
   STA.w $2115
   REP #$20
-  LDA.w #$5000 : STA.w $2116
+  LDA.w #$5800 : STA.w $2116
   LDA.w #$1801 : STA.w $4300
   LDA.w #GbcManhandla_Vram4bpp : STA.w $4302
-  LDA.w #$2000 : STA.w $4305
+  LDA.w #$1000 : STA.w $4305
   SEP #$20
   LDA.b #GbcManhandla_Vram4bpp>>16 : STA.w $4304
   LDA.b #$01 : STA.w $420B
   LDA.b $13 : STA.w $2100
   LDA.b #!AbyssKind_Manhandla : STA.l AbyssBoss_LoadedKind
-  LDA.b #$01 : STA.l AbyssBoss_NmiState
+  ; Only lock NmiState = 1 once Submodule ($11) == 0 so transition LoadTransGfx
+  ; cannot silently overwrite $5800..$5FFF without re-streaming on active frame 0.
+  LDA.b $11 : BNE .stay_unloaded
+    LDA.b #$01 : BRA .store_nmi
+  .stay_unloaded
+    LDA.b #$00
+  .store_nmi
+  STA.l AbyssBoss_NmiState
   REP #$20
   LDA.b $A0 : STA.l AbyssBoss_LastRoom
   SEP #$20
@@ -82,20 +95,63 @@ AbyssGbc_LoadManhandlaGfxNow:
   RTS
 }
 
-; =========================================================
-; Eon Abyss Manhandla Draw Hook ($88, Room $05D + $7EF3CA == #$40)
-; Dispatched from 4-byte JML at Sprite_Manhandla_Draw (Sprites/Bosses/manhandla.asm).
-; Non-Abyss ($7EF3CA != #$40) replays JSL Sprite_PrepOamCoord and resumes LW code.
-; =========================================================
-
-AbyssGbc_ManhandlaDraw_Entry:
+; Clears stale Offspring1..3_Id on main body Prep so room transitions / boss refight
+; ($05A -> $05D) never skip Phase 1 before Manhandla_Intro spawns its 3 heads.
+AbyssGbc_ManhandlaPrep_Hook:
 {
-  LDA.l $7EF3CA : CMP.b #$40 : BEQ .abyss_manhandla
-    JSL Sprite_PrepOamCoord
-    JML Sprite_Manhandla_Draw_lw
+  LDA.w SprSubtype, X : BNE .done_offspring
+    TXA
+    STA.w Offspring1_Id
+    STA.w Offspring2_Id
+    STA.w Offspring3_Id
+  .done_offspring
+  LDA.b #$80 : STA.w SprDefl, X
+  RTL
+}
 
-  .abyss_manhandla
-  ; Keep SP-6 GBC Manhandla palette synced & ensure VRAM uploaded (even via stair/warp entry)
+; In Room $05D (Eon Abyss), clamp Phase 1/2 Manhandla to Quadrant 1's arena instead
+; of Room $05A's Quadrant 3 coordinates ($153A..$15C8, $0B3A..$0BA6).
+AbyssGbc_ManhandlaBounds_Entry:
+{
+  LDA.l $7EF3CA : CMP.b #$40 : BNE .lw_bounds
+  REP #$20
+  LDA.b $A0 : CMP.w #$005D : BEQ .room_05d
+  SEP #$20
+  .lw_bounds
+  REP #$20
+  LDA.w SprCachedX
+  JML Manhandla_StopIfOutOfBounds_bounds_cont
+
+  .room_05d
+  LDA.w SprCachedX : CMP.w #$1B40 : BCS .ok_left
+    SEP #$20
+    LDA.w SprXSpeed, X : BPL .ok_left
+      LDA.b #$08 : STA.w SprXSpeed, X : STZ.w SprXRound, X
+  .ok_left
+  SEP #$20 : REP #$20
+  LDA.w SprCachedX : CMP.w #$1BC8 : BCC .ok_right
+    SEP #$20
+    LDA.w SprXSpeed, X : BMI .ok_right
+      LDA.b #-08 : STA.w SprXSpeed, X : STZ.w SprXRound, X
+  .ok_right
+  SEP #$20 : REP #$20
+  LDA.w SprCachedY : CMP.w #$0A48 : BCS .ok_up
+    SEP #$20
+    LDA.w SprYSpeed, X : BPL .ok_up
+      LDA.b #$08 : STA.w SprYSpeed, X : STZ.w SprYRound, X
+  .ok_up
+  SEP #$20 : REP #$20
+  LDA.w SprCachedY : CMP.w #$0AA8 : BCC .ok_down
+    SEP #$20
+    LDA.w SprYSpeed, X : BMI .ok_down
+      LDA.b #-08 : STA.w SprYSpeed, X : STZ.w SprYRound, X
+  .ok_down
+  JML Manhandla_StopIfOutOfBounds_not_out_of_bounds_Down
+}
+
+; Shared helper: ensure SP-6 GBC Manhandla palette & Slots 2-3 VRAM ($5800..$5FFF) loaded.
+AbyssGbc_EnsureManhandlaAssets:
+{
   LDA.l AbyssBoss_PalKind : CMP.b #!AbyssKind_Manhandla : BEQ .pal_ok
     LDA.b #!AbyssKind_Manhandla : JSR AbyssBoss_ApplyPaletteForKind
     BRA .pal_done
@@ -113,53 +169,109 @@ AbyssGbc_ManhandlaDraw_Entry:
       JSR AbyssGbc_LoadManhandlaGfxNow
       BRA .vram_ok
     .arm_nmi_manh
+      LDA.b $11 : BNE .vram_ok ; Wait until Underworld transition ($11 != 0) completes
       LDA.b #!AbyssKind_Manhandla : STA.l AbyssBoss_LoadedKind
       REP #$20
       LDA.b $A0 : STA.l AbyssBoss_LastRoom
       SEP #$20
       LDA.b #$80 : STA.l AbyssBoss_NmiState
   .vram_ok
+  RTS
+}
 
-  JSL Sprite_PrepOamCoord
-  JSL Sprite_OAM_AllocateDeferToPlayer
-
-  ; Determine flash XOR bit ($08) matching Manhandla_FlashBits
+; Shared helper: compute flash XOR bits into $08.
+; Keep Phase 1 normal & volley-telegraph silhouettes in crisp black-outlined SP-6 ($3D)
+; (never XOR into SP-7 GBC Link palette during telegraph, which turns color 1 white);
+; flash SP-6 <-> SP-4 ($02? no, $02 turns SP-6->$3F=SP-7, whereas $04 turns SP-6->$39=SP-4).
+AbyssGbc_ComputeManhandlaFlash:
+{
   LDA.b #$00 : STA.b $08
   LDA.w SprAction, X : CMP.b #$05 : BEQ .glow
-  LDA.w SprSubtype, X : BNE .check_hurt
-  LDA.w SprMiscE, X : CMP.b #$01 : BNE .check_hurt
+  LDA.w SprAction, X : CMP.b #$07 : BEQ .glow
+  LDA.w SprDeath, X : BEQ .done
+    AND.b #$02 : ASL A : STA.b $08 ; damage flash: $00 or $04 (never SP-7)
+    RTS
   .glow
-    LDA.b $1A : AND.b #$06 : STA.b $08
-    BRA .pick_frame
-  .check_hurt
-  LDA.w SprDeath, X : BEQ .pick_frame
-    AND.b #$02 : STA.b $08
+    LDA.b $1A : AND.b #$04 : STA.b $08
+  .done
+  RTS
+}
 
-  .pick_frame
+; =========================================================
+; Eon Abyss Manhandla Draw Hook ($88, Abyss $7EF3CA == #$40)
+; Draws Mister Mike GBC 48x48 cross around center core using Slots 2-3 ($AD/$8B/$A6/$CB/$EB):
+;   - Body (SprSubtype=0, SprAction=6): Center Core $EB @ (0,0) + Up Bud $AD/$8B @ (0,-16)
+;   - Front/CenterHead (frames 0..1):    Down Bud $AD/$8B V-flip @ (0,+16)
+;   - RightHead (frames 2..3 @ X+$16):   Right Bud $A6/$CB H-flip @ (-6,+15) -> (CoreX+16,CoreY)
+;   - LeftHead (frames 4..5 @ X-$16):    Left Bud $A6/$CB @ (+6,+15) -> (CoreX-16,CoreY)
+;   - Flower/Emerge (frame >=6, non-body or non-action6): Center Core $EB @ (0,0)
+; =========================================================
+
+AbyssGbc_ManhandlaDraw_Entry:
+{
+  LDA.l $7EF3CA : CMP.b #$40 : BEQ .abyss_manhandla
+    JSL Sprite_PrepOamCoord
+    JML Sprite_Manhandla_Draw_lw
+
+  .abyss_manhandla
+  JSR AbyssGbc_EnsureManhandlaAssets
+  JSL Sprite_PrepOamCoord
+  JSL Sprite_OAM_AllocateDeferToPlayer
+  JSR AbyssGbc_ComputeManhandlaFlash
+
   LDA.w $0DC0, X : CLC : ADC.w $0D90, X
-  CMP.b #$06 : BCS .draw_core
+  CMP.b #$06 : BCS .draw_core_and_top
   ; Buds 0..5:
-  ;   0 = Front open ($00, V-flip), 1 = Front closed ($02, V-flip)
-  ;   2 = Right open ($04, normal), 3 = Right closed ($06, normal)
-  ;   4 = Left open  ($04, H-flip), 5 = Left closed  ($06, H-flip)
   PHX
   TAX
   LDA.l .bud_chr, X : STA.b $06
   LDA.l .bud_prop, X : EOR.b $08 : STA.b $07
-  PLX
-  BRA .emit_single_16x16
-
-  .draw_core
-  LDA.b #$08 : STA.b $06 ; $08 = Mister Mike Manhandla center core
-  LDA.b #$3D : EOR.b $08 : STA.b $07
-
-  .emit_single_16x16
-  LDY.b #$00
+  TXA : ASL A : TAX
   REP #$20
-  LDA.b $00 : STA.b ($90), Y
+  LDA.l .bud_dx, X : STA.b $0A
+  LDA.l .bud_dy, X : STA.b $0C
+  SEP #$20
+  PLX
+  LDY.b #$00
+  JSR .emit_16x16_slot
+  JML Sprite_Manhandla_Draw_ret
+
+  .draw_core_and_top
+  ; Center Core ($EB) at (0, 0)
+  LDA.b #$EB : STA.b $06
+  LDA.b #$3D : EOR.b $08 : STA.b $07
+  REP #$20
+  STZ.b $0A
+  STZ.b $0C
+  SEP #$20
+  LDY.b #$00
+  JSR .emit_16x16_slot
+
+  ; Draw 4th Top/Up Cardinal Bud at (0, -16) strictly during Phase 1 body (SprSubtype==0 && SprAction==6)
+  LDA.w SprSubtype, X : BNE .done_body
+  LDA.w SprAction, X : CMP.b #$06 : BNE .done_body
+    LDA.b $1A : AND.b #$08 : BEQ .top_open
+      LDA.b #$8B
+      BRA .top_chr_ok
+    .top_open
+    LDA.b #$AD
+    .top_chr_ok
+    STA.b $06
+    LDA.b #$3D : EOR.b $08 : STA.b $07
+    REP #$20
+    STZ.b $0A
+    LDA.w #$FFF0 : STA.b $0C
+    SEP #$20
+    JSR .emit_16x16_slot
+  .done_body
+  JML Sprite_Manhandla_Draw_ret
+
+  .emit_16x16_slot
+  REP #$20
+  LDA.b $00 : CLC : ADC.b $0A : STA.b ($90), Y
   AND.w #$0100 : STA.b $0E
   INY
-  LDA.b $02 : STA.b ($90), Y
+  LDA.b $02 : CLC : ADC.b $0C : STA.b ($90), Y
   CLC : ADC.w #$0010 : CMP.w #$0100
   SEP #$20
   BCC .on_y
@@ -169,14 +281,79 @@ AbyssGbc_ManhandlaDraw_Entry:
   LDA.b $06 : STA.b ($90), Y
   INY
   LDA.b $07 : STA.b ($90), Y
-  LDY.b #$00
+  PHY
+  TYA : LSR #2 : TAY
   LDA.b #$02 : ORA.b $0F : STA.b ($92), Y
-  JML Sprite_Manhandla_Draw_ret
+  PLY : INY
+  RTS
 
   .bud_chr
-  db $00, $02, $04, $06, $04, $06
+  db $AD, $8B, $A6, $CB, $A6, $CB
   .bud_prop
-  db $BD, $BD, $3D, $3D, $7D, $7D ; $3D=SP6 prio3 NT1, $7D=H-flip, $BD=V-flip
+  db $BD, $BD, $7D, $7D, $3D, $3D ; $3D=SP6 prio3 NT1, $7D=H-flip, $BD=V-flip
+  .bud_dx
+  dw $0000, $0000, $FFFA, $FFFA, $0006, $0006
+  .bud_dy
+  dw $0010, $0010, $000F, $000F, $000F, $000F
+}
+
+; =========================================================
+; Eon Abyss Phase 2 BigChuchu Draw Hook ($88, Abyss $7EF3CA == #$40)
+; Renders BigChuchu (tiles $80..$D9 inside Slots 2-3) with SP-6 ($3D/$3C)
+; instead of SP-1 ($33/$32) so Phase 2 matches GbcManhandla_Vram4bpp cleanly.
+; =========================================================
+
+AbyssGbc_BigChuchuDraw_Entry:
+{
+  LDA.l $7EF3CA : CMP.b #$40 : BEQ .abyss_chuchu
+    JSL Sprite_PrepOamCoord
+    JML Sprite_BigChuchu_Draw_lw
+
+  .abyss_chuchu
+  JSR AbyssGbc_EnsureManhandlaAssets
+  JSL Sprite_PrepOamCoord
+  JSL Sprite_OAM_AllocateDeferToPlayer
+
+  LDA.w $0DC0, X : CLC : ADC.w $0D90, X : TAY
+  LDA.w Sprite_BigChuchu_Draw_start_index, Y : STA.b $06
+  JSR AbyssGbc_ComputeManhandlaFlash
+
+  PHX
+  LDA.w Sprite_BigChuchu_Draw_nbr_of_tiles, Y : TAX
+  LDY.b #$00
+  .nextTile
+    PHX
+    TXA : CLC : ADC.b $06
+    PHA
+    ASL A : TAX
+
+    REP #$20
+    LDA.b $00 : CLC : ADC.w Sprite_BigChuchu_Draw_x_offsets, X : STA.b ($90), Y
+    AND.w #$0100 : STA.b $0E
+    INY
+    LDA.b $02 : CLC : ADC.w Sprite_BigChuchu_Draw_y_offsets, X : STA.b ($90), Y
+    CLC : ADC.w #$0010 : CMP.w #$0100
+    SEP #$20
+    BCC .on_screen_y
+      LDA.b #$F0 : STA.b ($90), Y
+    .on_screen_y
+
+    PLX
+    INY
+    LDA.w Sprite_BigChuchu_Draw_chr, X : STA.b ($90), Y
+    INY
+    ; Map SP-1 ($33/$32) -> SP-6 ($3D/$3C) preserving v/h/prio/NT1 bits
+    LDA.w Sprite_BigChuchu_Draw_properties, X
+    AND.b #$F1 : ORA.b #$0C : EOR.b $08 : STA.b ($90), Y
+
+    PHY
+    TYA : LSR #2 : TAY
+    LDA.w Sprite_BigChuchu_Draw_sizes, X : ORA.b $0F : STA.b ($92), Y
+    PLY : INY
+
+    PLX : DEX : BPL .nextTile
+  PLX
+  JML Sprite_BigChuchu_Draw_ret
 }
 
 ; =========================================================

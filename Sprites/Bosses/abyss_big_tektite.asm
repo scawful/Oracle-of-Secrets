@@ -283,11 +283,11 @@ AbyssBoss_VramSrcLo:
 AbyssBoss_VramSrcBank:
   dw BigTektite_Vram4bpp>>16, GbcDodongo_Vram4bpp>>16, GbcKholdstare_Vram4bpp>>16, GbcGleeok_Vram4bpp>>16, GbcManhandla_Vram4bpp>>16
 AbyssBoss_VramSizeBytes:
-  dw $1000, $0800, $1000, $0800, $2000
+  dw $1000, $0800, $1000, $0800, $1000
 AbyssBoss_VramStageMax:
-  dw $0010, $0008, $0010, $0008, $0020
+  dw $0010, $0008, $0010, $0008, $0010
 AbyssBoss_VramDestWord:
-  dw $5800, $5800, $5800, $5800, $5000
+  dw $5800, $5800, $5800, $5800, $5800
 
 ; =========================================================
 ; Shared SP-6 Palette Loader ($7EC6C2..DE & $7EC4C2..DE)

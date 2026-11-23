@@ -625,45 +625,41 @@ def build_tloz_gb_bosses_kits(
     # Mirror-ready single-tile 16x16 body check not needed because full 32x32 fits in 16 tiles!
     gl_meta = _write_4bpp_bundle("gbc_gleeok_vram", gl_grid, words_mm, strip_mm, compiled_bytes=2048)
 
-    # Runtime VRAM 3: GBC Manhandla drop-in for Abyss ($7EF3CA == #$40, 8,192 B = 128x128)
-    # Preserve Vine stems ($40..$46) & BigChuchu ($80..$FF, cols 13..15) from manhandla.bin,
-    # replace Manhandla buds ($00..$09) with Mister Mike's literal GBC Manhandla pieces!
+    # Runtime VRAM 3: GBC Manhandla drop-in for Abyss ($7EF3CA == #$40, 4,096 B = 128x64)
+    # Strictly Slots 2 & 3 ($5800..$5FFF, tiles $80..$FF) so Slot 0 & Slot 1
+    # (Core/nmi_arbiter.asm $5400-$56FF) are NEVER overwritten.
+    # Keeps BigChuchu ($80..$EA) from manhandla.bin lower half remapped to SP-6,
+    # clears unused LW flower-dissolve cols 13..14 rows 0..3 ($8D..$BE), and
+    # packs Mister Mike's 5 literal GBC Manhandla 16x16 pieces into $AD, $8B, $A6, $CB, $EB
+    # (all >= $8B, safely above $80..$87).
     man_base_bytes = manhandla_bin_path.read_bytes()
-    man_grid = yk.decode_yaze_4bpp_sheet(man_base_bytes, expected_height=128)
-    # Clear sheet 0 cols 0..12 (rows 0..31) & place literal Mister Mike Manhandla buds + core:
+    man_full_grid = yk.decode_yaze_4bpp_sheet(man_base_bytes, expected_height=128)
+    remap_legacy = {0: 0, 5: 1, 1: 2, 2: 5, 3: 7, 4: 6, 6: 3, 7: 4}
+    man_grid = [
+        [remap_legacy[man_full_grid[64 + y][x]] for x in range(128)]
+        for y in range(64)
+    ]
     for y in range(32):
-        for x in range(13 * 8):
+        for x in range(13 * 8, 15 * 8):
             man_grid[y][x] = 0
-    _blit_indexed(man_grid, crop_mm(1, 105, 16, 16), 0, 0)    # $00: vert open
-    _blit_indexed(man_grid, crop_mm(18, 105, 16, 16), 16, 0)  # $02: vert closed
-    _blit_indexed(man_grid, crop_mm(35, 105, 16, 16), 32, 0)  # $04: side open
-    _blit_indexed(man_grid, crop_mm(52, 105, 16, 16), 48, 0)  # $06: side closed
-    _blit_indexed(man_grid, crop_mm(69, 105, 16, 16), 64, 0)  # $08: center core
-    # Harmonize manhandla.bin BigChuchu/stem palette indices (1..7) cleanly with SP-6 GBC Manhandla pal:
-    # In manhandla.bin: 5=outline, 1=white, 3=dark body, 4=mid body, 6=accent, 7=highlight, 2=stem
-    # In words_mm: 1=black(0000), 2=white(FFFF), 3=peach(FFBD8C), 4=orange(FF7B08), 5=emerald(10AD42), 6=blue(1984FF)
+    _blit_indexed(man_grid, crop_mm(1, 105, 16, 16), 104, 16)  # $AD: vert open (up; V-flip=down)
+    _blit_indexed(man_grid, crop_mm(18, 105, 16, 16), 88, 0)   # $8B: vert closed (up; V-flip=down)
+    _blit_indexed(man_grid, crop_mm(35, 105, 16, 16), 48, 16)  # $A6: side open (left; H-flip=right)
+    _blit_indexed(man_grid, crop_mm(52, 105, 16, 16), 88, 32)  # $CB: side closed (left; H-flip=right)
+    _blit_indexed(man_grid, crop_mm(69, 105, 16, 16), 88, 48)  # $EB: center core
     man_pal_words = [
         0x0000,
         yk.rgb_to_bgr555(0, 0, 0),        # 1: black outline (Mister Mike Manhandla)
         yk.rgb_to_bgr555(255, 255, 255),  # 2: white highlight
         yk.rgb_to_bgr555(255, 189, 140),  # 3: cream/peach
         yk.rgb_to_bgr555(255, 123, 8),    # 4: orange
-        yk.rgb_to_bgr555(16, 173, 66),    # 5: emerald green (and Chuchu outline dark? Wait!
-        # WAIT: BigChuchu in manhandla.bin uses index 5 as DARK OUTLINE! Look at debug_existing_boss_sheets.png:
-        # Chuchu body was 3/4, outline was 5! In Abyss SP-6 we can remap ONLY pixels y>=32 or x>=13*8 from old 5->1, 1->2, 2->5!
-        yk.rgb_to_bgr555(25, 132, 255),   # 6: royal blue Manhandla petals
+        yk.rgb_to_bgr555(16, 173, 66),    # 5: emerald green
+        yk.rgb_to_bgr555(25, 132, 255),   # 6: royal blue
         yk.rgb_to_bgr555(0, 64, 140),     # 7: deep cobalt
         0, 0, 0, 0, 0, 0, 0, 0,
     ]
-    # Remap legacy Chuchu/vine pixels (everything except cols 0..12 rows 0..31) into Mister Mike palette indices!
-    remap_legacy = {0: 0, 5: 1, 1: 2, 2: 5, 3: 7, 4: 6, 6: 3, 7: 4}
-    for y in range(128):
-        for x in range(128):
-            if y < 32 and x < 13 * 8:
-                continue
-            man_grid[y][x] = remap_legacy[man_grid[y][x]]
     strip_man = yk.make_unique_strip_palette(man_pal_words)
-    man_meta = _write_4bpp_bundle("gbc_manhandla_vram", man_grid, man_pal_words, strip_man, compiled_bytes=8192)
+    man_meta = _write_4bpp_bundle("gbc_manhandla_vram", man_grid, man_pal_words, strip_man, compiled_bytes=4096)
 
     oam_info = {
         "dodongo": {
@@ -815,30 +811,65 @@ def build_gbc_oracle_boss_kits(
     def crop_kh(x: int, y: int, w: int, h: int) -> list[list[int]]:
         return _index_patch(_extract_literal_region(kh_im, (x, y, x + w, y + h), bg_colors=kh_bg), kh_map)
 
+    def crop_kh_floor_masked(sx: int, sy: int, floor_rx: int, floor_ry: int, *, top_seal: bool) -> list[list[int]]:
+        """Strip Deathbringer's 16x16 diagonal ice-floor backdrop outside the crystal/debris outline."""
+        px = kh_im.load()
+        patch: list[list[tuple[int, int, int] | None]] = [
+            [px[sx + x, sy + y][:3] for x in range(32)] for y in range(32)
+        ]
+
+        def is_floor(x: int, y: int) -> bool:
+            rgb = patch[y][x]
+            if rgb is None:
+                return False
+            frgb = px[floor_rx + (x % 16), floor_ry + (y % 16)][:3]
+            if top_seal and rgb == (0, 0, 0):
+                return False
+            return rgb == frgb
+
+        vis = [[False] * 32 for _ in range(32)]
+        q: deque[tuple[int, int]] = deque()
+        for y in range(32):
+            for x in range(32):
+                if not (x in (0, 31) or y in (0, 31)):
+                    continue
+                if top_seal and y == 0 and 13 <= x <= 18:
+                    continue
+                if is_floor(x, y):
+                    vis[y][x] = True
+                    q.append((x, y))
+        while q:
+            cx, cy = q.popleft()
+            patch[cy][cx] = None
+            for nx, ny in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)):
+                if 0 <= nx < 32 and 0 <= ny < 32 and not vis[ny][nx]:
+                    if top_seal and ny == 0 and 13 <= nx <= 18:
+                        continue
+                    if is_floor(nx, ny):
+                        vis[ny][nx] = True
+                        q.append((nx, ny))
+        return _index_patch(patch, kh_map)
+
     # Pack into 128x64 (4,096 B, Slots 2/3 $5800..$5FFF):
     #   y=0..31:
-    #     x=0..31  ($80/$82/$A0/$A2): Ice Shell intact (x=392, y=96, 32x32)
-    #     x=32..63 ($84/$86/$A4/$A6): Ice Shell cracked (x=472, y=96, 32x32)
+    #     x=0..31  ($80/$82/$A0/$A2): Ice Shell intact (x=392, y=96, 32x32, exterior floor stripped)
+    #     x=32..63 ($84/$86/$A4/$A6): Ice Shell cracked (x=472, y=96, 32x32, exterior floor stripped)
     #     x=64..95 ($88/$8A/$A8/$AA): Opening Puff eye (x=472, y=136, 32x32)
     #     x=96..127($8C/$8E/$AC/$AE): Wide-eye Puff center (x=552, y=136, 32x32)
     #   y=32..63:
     #     x=0..31  ($C0/$C2/$E0/$E2): Swirling Puff look-left (x=392, y=176, 32x32)
     #     x=32..63 ($C4/$C6/$E4/$E6): Swirling Puff look-right (x=472, y=176, 32x32)
     #     x=64..95 ($C8/$CA/$E8/$EA): Swirling Puff look-up (x=552, y=216, 32x32)
-    #     x=96..127($CC/$CE/$EC/$EE): Ice Rubble debris (x=592, y=96, 32x32)
+    #     x=96..127($CC/$CE/$EC/$EE): Ice Rubble debris (x=592, y=96, 32x32, exterior floor stripped)
     kh_grid = yk.new_grid(128, 64, 0)
-    kh_slots = [
-        (392, 96, 0, 0),
-        (472, 96, 32, 0),
-        (472, 136, 64, 0),
-        (552, 136, 96, 0),
-        (392, 176, 0, 32),
-        (472, 176, 32, 32),
-        (552, 216, 64, 32),
-        (592, 96, 96, 32),
-    ]
-    for sx, sy, dx, dy in kh_slots:
-        _blit_indexed(kh_grid, crop_kh(sx, sy, 32, 32), dx, dy)
+    _blit_indexed(kh_grid, crop_kh_floor_masked(392, 96, 360, 352, top_seal=True), 0, 0)
+    _blit_indexed(kh_grid, crop_kh_floor_masked(472, 96, 360, 352, top_seal=True), 32, 0)
+    _blit_indexed(kh_grid, crop_kh(472, 136, 32, 32), 64, 0)
+    _blit_indexed(kh_grid, crop_kh(552, 136, 32, 32), 96, 0)
+    _blit_indexed(kh_grid, crop_kh(392, 176, 32, 32), 0, 32)
+    _blit_indexed(kh_grid, crop_kh(472, 176, 32, 32), 32, 32)
+    _blit_indexed(kh_grid, crop_kh(552, 216, 32, 32), 64, 32)
+    _blit_indexed(kh_grid, crop_kh_floor_masked(592, 96, 576, 352, top_seal=False), 96, 32)
     kh_words, kh_strip = _palette_from_map(kh_map)
     bundles.append(_write_4bpp_bundle("gbc_kholdstare_vram", kh_grid, kh_words, kh_strip, compiled_bytes=4096))
     extra_oam["kholdstare"] = {
@@ -1343,8 +1374,22 @@ def generate_proof_boards(out_dir: Path, big_tektite_png: Path, tloz_png: Path, 
     dod_vram = _render_bundle_rgba("gbc_dodongo_vram", manifest)
     kh_vram = _render_bundle_rgba("gbc_kholdstare_vram", manifest)
     gl_vram = _render_bundle_rgba("gbc_gleeok_vram", manifest)
+    man_vram = _render_bundle_rgba("gbc_manhandla_vram", manifest)
     arr_vram = _render_bundle_rgba("gbc_arrghus", manifest)
     va_vram = _render_bundle_rgba("gbc_vaati", manifest)
+
+    # Reconstruct 48x48 GBC Manhandla cross from Slots 2-3 ($AD/$A6/$CB/$EB)
+    man_cross = Image.new("RGBA", (48, 48), (0, 0, 0, 0))
+    m_core = man_vram.crop((88, 48, 104, 64))
+    m_up = man_vram.crop((104, 16, 120, 32))
+    m_down = m_up.transpose(Image.FLIP_TOP_BOTTOM)
+    m_left = man_vram.crop((48, 16, 64, 32))
+    m_right = m_left.transpose(Image.FLIP_LEFT_RIGHT)
+    man_cross.paste(m_core, (16, 16), m_core)
+    man_cross.paste(m_up, (16, 0), m_up)
+    man_cross.paste(m_down, (16, 32), m_down)
+    man_cross.paste(m_left, (0, 16), m_left)
+    man_cross.paste(m_right, (32, 16), m_right)
 
     # Reconstruct Big Tektite stomp_wide from OAM + vram to prove 1:1 visual parity
     bt_recon = Image.new("RGBA", (80, 48), (0, 0, 0, 0))
@@ -1402,11 +1447,12 @@ def generate_proof_boards(out_dir: Path, big_tektite_png: Path, tloz_png: Path, 
         arena.paste(lbody, (92, 118), lbody)
         arena.paste(lhead, (92, 110), lhead)
 
-    # Composite literal Big Tektite stomp (center-top), Dodongo (bottom-left), Kholdstare (top-left), Gleeok (top-right), Arrghus (bottom-right), Vaati (mid-right)
+    # Composite literal Big Tektite stomp (center-top), Dodongo (bottom-left), Kholdstare (top-left), Gleeok (top-right), Manhandla (bottom-mid-left), Arrghus (bottom-right), Vaati (mid-right)
     arena.paste(bt_recon, (60, 12), bt_recon)
-    arena.paste(kh_vram.crop((96, 0, 128, 32)), (14, 18), kh_vram.crop((96, 0, 128, 32)))
+    arena.paste(kh_vram.crop((0, 0, 32, 32)), (14, 18), kh_vram.crop((0, 0, 32, 32)))
     arena.paste(gl_vram.crop((0, 0, 32, 32)), (154, 18), gl_vram.crop((0, 0, 32, 32)))
-    arena.paste(dod_vram.crop((64, 0, 96, 16)), (18, 108), dod_vram.crop((64, 0, 96, 16)))
+    arena.paste(dod_vram.crop((64, 0, 96, 16)), (14, 108), dod_vram.crop((64, 0, 96, 16)))
+    arena.paste(man_cross, (48, 94), man_cross)
     arena.paste(arr_vram.crop((0, 0, 32, 32)), (150, 98), arr_vram.crop((0, 0, 32, 32)))
     arena.paste(va_vram.crop((0, 0, 16, 20)), (160, 68), va_vram.crop((0, 0, 16, 20)))
 
