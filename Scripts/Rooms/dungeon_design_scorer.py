@@ -15,11 +15,13 @@ Three-layer design validator & scorer:
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
+import re
 import statistics
 import sys
 from typing import Any
@@ -239,14 +241,18 @@ def evaluate_layer1_invariants(
     for r in rooms:
         rid_hex = r["room_hex"]
         hdr = r["header"]
-        cats = {hdr.get("tag1_category", "none"), hdr.get("tag2_category", "none")}
         buckets = r["object_buckets"]
         pots = r.get("pot_items", {})
         tiles = r["tiles"]
         sprites = r["sprites"]
-        has_custom_tile = bool(tiles.get("has_custom_collision") or tiles.get("custom_vector_cells", 0) > 0)
-        has_oracle_tag = any(c.startswith("oracle_custom_") for c in cats)
-        has_water_tag = "water_level" in cats
+        has_interactive_vec = bool(
+            tiles.get("interactive_custom_vector_hit")
+            if "interactive_custom_vector_hit" in tiles
+            else tiles.get("custom_vector_cells", 0) > 0
+        )
+        # Only interactive $07:D7D8 custom vectors (conditional/interaction) satisfy
+        # switch/push-block prerequisites; non-interactive custom collision overlays do not.
+        has_custom_tile = has_interactive_vec
         switch_support = (
             buckets.get("switch_floor_plate", 0)
             + buckets.get("switch_crystal", 0)
@@ -257,52 +263,60 @@ def evaluate_layer1_invariants(
         )
         torch_support = buckets.get("torch", 0) + (1 if tiles.get("torch_cells", 0) > 0 else 0)
 
-        # L1_TAG_PREREQ_MISSING (Oracle custom tags and D4 water gates exempt)
-        if not has_oracle_tag and not has_water_tag:
-            if (cats & {"kill_shutter", "kill_chest", "kill_push_block"}) and r["enemy_count"] == 0:
-                findings.append({
-                    "code": "L1_TAG_PREREQ_MISSING",
-                    "severity": "error",
-                    "room_hex": rid_hex,
-                    "room_name": r["room_name"],
-                    "message": (
-                        f"Room {rid_hex} uses kill-gated tag ({hdr['tag1_hex']}/{hdr['tag2_hex']}) "
-                        "but has 0 enemy sprites — tag cannot trigger."
-                    ),
-                })
-            if "torch_puzzle" in cats and torch_support == 0:
-                findings.append({
-                    "code": "L1_TAG_PREREQ_MISSING",
-                    "severity": "error",
-                    "room_hex": rid_hex,
-                    "room_name": r["room_name"],
-                    "message": (
-                        f"Room {rid_hex} uses torch puzzle tag ({hdr['tag1_hex']}/{hdr['tag2_hex']}) "
-                        "but has 0 torch objects or torch collision tiles (0xC0..0xCF)."
-                    ),
-                })
-            if "switch_shutter" in cats and switch_support == 0:
-                findings.append({
-                    "code": "L1_TAG_PREREQ_MISSING",
-                    "severity": "warning",
-                    "room_hex": rid_hex,
-                    "room_name": r["room_name"],
-                    "message": (
-                        f"Room {rid_hex} uses switch/lever tag ({hdr['tag1_hex']}/{hdr['tag2_hex']}) "
-                        "without a detectable switch plate, crystal peg, pot switch, or interactive prop."
-                    ),
-                })
-            if "push_block" in cats and buckets.get("push_block", 0) == 0 and not has_custom_tile:
-                findings.append({
-                    "code": "L1_TAG_PREREQ_MISSING",
-                    "severity": "warning",
-                    "room_hex": rid_hex,
-                    "room_name": r["room_name"],
-                    "message": (
-                        f"Room {rid_hex} uses push-block tag ({hdr['tag1_hex']}/{hdr['tag2_hex']}) "
-                        "with 0 standard push-block objects."
-                    ),
-                })
+        # L1_TAG_PREREQ_MISSING: evaluate per tag slot so an Oracle/water tag in tag1
+        # never masks a broken vanilla tag in tag2.
+        checked_vanilla_cats = []
+        for cat in (hdr.get("tag1_category", "none"), hdr.get("tag2_category", "none")):
+            if cat == "none" or cat.startswith("oracle_custom_") or cat == "water_level":
+                continue
+            if cat not in checked_vanilla_cats:
+                checked_vanilla_cats.append(cat)
+
+        cats_to_check = set(checked_vanilla_cats)
+        if (cats_to_check & {"kill_shutter", "kill_chest", "kill_push_block"}) and r["enemy_count"] == 0:
+            findings.append({
+                "code": "L1_TAG_PREREQ_MISSING",
+                "severity": "error",
+                "room_hex": rid_hex,
+                "room_name": r["room_name"],
+                "message": (
+                    f"Room {rid_hex} uses kill-gated tag ({hdr['tag1_hex']}/{hdr['tag2_hex']}) "
+                    "but has 0 enemy sprites — tag cannot trigger."
+                ),
+            })
+        if "torch_puzzle" in cats_to_check and torch_support == 0:
+            findings.append({
+                "code": "L1_TAG_PREREQ_MISSING",
+                "severity": "error",
+                "room_hex": rid_hex,
+                "room_name": r["room_name"],
+                "message": (
+                    f"Room {rid_hex} uses torch puzzle tag ({hdr['tag1_hex']}/{hdr['tag2_hex']}) "
+                    "but has 0 torch objects or torch collision tiles (0xC0..0xCF)."
+                ),
+            })
+        if "switch_shutter" in cats_to_check and switch_support == 0:
+            findings.append({
+                "code": "L1_TAG_PREREQ_MISSING",
+                "severity": "warning",
+                "room_hex": rid_hex,
+                "room_name": r["room_name"],
+                "message": (
+                    f"Room {rid_hex} uses switch/lever tag ({hdr['tag1_hex']}/{hdr['tag2_hex']}) "
+                    "without a detectable switch plate, crystal peg, pot switch, or interactive prop."
+                ),
+            })
+        if "push_block" in cats_to_check and buckets.get("push_block", 0) == 0 and not has_custom_tile:
+            findings.append({
+                "code": "L1_TAG_PREREQ_MISSING",
+                "severity": "warning",
+                "room_hex": rid_hex,
+                "room_name": r["room_name"],
+                "message": (
+                    f"Room {rid_hex} uses push-block tag ({hdr['tag1_hex']}/{hdr['tag2_hex']}) "
+                    "with 0 standard push-block objects."
+                ),
+            })
 
         # L1_SHUTTER_WITHOUT_TAG
         has_double_shutter = any(int(d["type_id"], 16) in (0x18, 0x44) for d in r.get("doors", []))
@@ -722,6 +736,7 @@ def score_oracle_dungeon(
     corpus: dict[str, Any],
     *,
     custom_vectors: set[int] | None = None,
+    interactive_custom_vectors: set[int] | None = None,
     sprite_catalog: dict[int, dict[str, Any]] | None = None,
     route_reports: dict[int, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
@@ -730,6 +745,7 @@ def score_oracle_dungeon(
     tier = spec["tier"]
     ref_tier = spec["ref_tier"]
     room_specs = spec["room_specs"]
+    ivecs = interactive_custom_vectors if interactive_custom_vectors is not None else (custom_vectors or set())
 
     rooms: list[dict[str, Any]] = []
     room_styles: dict[str, dict[str, Any]] = {}
@@ -754,6 +770,8 @@ def score_oracle_dungeon(
             custom_vectors=custom_vectors,
             sprite_catalog=sprite_catalog,
         )
+        upper_hexes = {int(h, 16) for h in feat["tiles"].get("upper_type_hexes", ())}
+        feat["tiles"]["interactive_custom_vector_hit"] = bool(upper_hexes & ivecs)
         if route_reports and rid in route_reports:
             feat["route_audit_has_findings"] = bool(route_audit.report_has_findings(route_reports[rid]))
             feat["route_audit_baseline"] = route_reports[rid].get("baseline", {}).get("summary", {})
@@ -886,9 +904,185 @@ def render_markdown_report(report: dict[str, Any]) -> str:
                     f"  - `[{sm['severity'].upper()}] {sm['code']}` ({sm['room_hex']}): "
                     f"{sm['explanation']} *Fix:* {sm['recommendation']}"
                 )
-        lines.append("")
-
+    lines.append("")
+    if report.get("diff"):
+        lines.append(render_diff_markdown(report["diff"]))
     return "\n".join(lines).rstrip() + "\n"
+
+
+def _finding_sig(f: dict[str, Any]) -> tuple[str, str, str, str]:
+    detail = str(f.get("message", f.get("explanation", "")))
+    # Ignore tag-pair hex displays like `(0x01/0x3E)` so resolving one tag slot
+    # doesn't look like the still-broken other tag slot changed.
+    detail = re.sub(r"\(0x[0-9A-Fa-f]+/0x[0-9A-Fa-f]+\)", "", detail)
+    return (
+        str(f.get("code", "")),
+        str(f.get("room_hex", "")),
+        str(f.get("severity", "")),
+        detail,
+    )
+
+
+def _diff_finding_lists(
+    before_list: list[dict[str, Any]],
+    after_list: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Return (resolved, introduced) preserving multiplicity across same-room findings."""
+    before_counts = Counter(_finding_sig(f) for f in before_list)
+    after_counts = Counter(_finding_sig(f) for f in after_list)
+    rem_after = Counter(after_counts)
+    resolved: list[dict[str, Any]] = []
+    for f in before_list:
+        sig = _finding_sig(f)
+        if rem_after[sig] > 0:
+            rem_after[sig] -= 1
+        else:
+            resolved.append(f)
+    rem_before = Counter(before_counts)
+    introduced: list[dict[str, Any]] = []
+    for f in after_list:
+        sig = _finding_sig(f)
+        if rem_before[sig] > 0:
+            rem_before[sig] -= 1
+        else:
+            introduced.append(f)
+    return resolved, introduced
+
+
+def compute_diff_report(before_report: dict[str, Any], after_report: dict[str, Any]) -> dict[str, Any]:
+    """Compare two scorer reports room-by-room and dungeon-by-dungeon."""
+    before_by_did = {d["dungeon_id"]: d for d in before_report.get("dungeons", [])}
+    after_dids = {d["dungeon_id"] for d in after_report.get("dungeons", [])}
+    dungeons_added = sorted(after_dids - set(before_by_did))
+    dungeons_removed = sorted(set(before_by_did) - after_dids)
+    dungeon_diffs: list[dict[str, Any]] = []
+
+    for ad in after_report.get("dungeons", []):
+        did = ad["dungeon_id"]
+        bd = before_by_did.get(did)
+        if not bd:
+            continue
+        bl2, al2 = bd["layer2_scores"], ad["layer2_scores"]
+        l1_resolved, l1_introduced = _diff_finding_lists(
+            bd["layer1_invariants"]["findings"],
+            ad["layer1_invariants"]["findings"],
+        )
+        smells_resolved, smells_introduced = _diff_finding_lists(
+            bd["layer3_divergences"]["actionable_design_smells"],
+            ad["layer3_divergences"]["actionable_design_smells"],
+        )
+
+        b_rooms = {r["room_hex"]: r for r in bd.get("rooms", [])}
+        a_rooms = {r["room_hex"]: r for r in ad.get("rooms", [])}
+        rooms_added = sorted(set(a_rooms) - set(b_rooms))
+        rooms_removed = sorted(set(b_rooms) - set(a_rooms))
+        room_changes: list[dict[str, Any]] = []
+        for ar in ad.get("rooms", []):
+            rh = ar["room_hex"]
+            br = b_rooms.get(rh)
+            if not br:
+                continue
+            b_style = bl2["room_styles"].get(rh, {}).get("style_consistency", 0.0)
+            a_style = al2["room_styles"].get(rh, {}).get("style_consistency", 0.0)
+            d_style = round(a_style - b_style, 1)
+            d_walk = round(ar["interior_walkable_ratio"] - br["interior_walkable_ratio"], 3)
+            d_sp = int(ar["sprites"]["total"]) - int(br["sprites"]["total"])
+            d_en = int(ar["enemy_count"]) - int(br["enemy_count"])
+            d_obj = int(ar["objects_total"]) - int(br["objects_total"])
+            if d_style or abs(d_walk) >= 0.005 or d_sp or d_en or d_obj:
+                room_changes.append({
+                    "room_hex": rh,
+                    "room_name": ar["room_name"],
+                    "delta_style": d_style,
+                    "delta_walkable": d_walk,
+                    "delta_sprites": d_sp,
+                    "delta_enemies": d_en,
+                    "delta_objects": d_obj,
+                })
+
+        dungeon_diffs.append({
+            "dungeon_id": did,
+            "name": ad["name"],
+            "delta_style": round(al2["style_consistency"] - bl2["style_consistency"], 1),
+            "delta_pacing": round(al2["pacing_score"] - bl2["pacing_score"], 1),
+            "delta_difficulty": round(al2["difficulty_rating"] - bl2["difficulty_rating"], 2),
+            "delta_sprites": sum(int(r["sprites"]["total"]) for r in ad["rooms"]) - sum(int(r["sprites"]["total"]) for r in bd["rooms"]),
+            "delta_enemies": sum(int(r["enemy_count"]) for r in ad["rooms"]) - sum(int(r["enemy_count"]) for r in bd["rooms"]),
+            "l1_resolved": l1_resolved,
+            "l1_introduced": l1_introduced,
+            "smells_resolved": smells_resolved,
+            "smells_introduced": smells_introduced,
+            "rooms_added": rooms_added,
+            "rooms_removed": rooms_removed,
+            "changed_rooms": room_changes,
+        })
+
+    return {
+        "before_rom": before_report.get("rom_path"),
+        "before_rom_sha256": before_report.get("rom_sha256"),
+        "after_rom": after_report.get("rom_path"),
+        "after_rom_sha256": after_report.get("rom_sha256"),
+        "dungeons_added": dungeons_added,
+        "dungeons_removed": dungeons_removed,
+        "dungeons": dungeon_diffs,
+    }
+
+
+def render_diff_markdown(diff_report: dict[str, Any]) -> str:
+    """Format a Before vs. After scorer diff section in Markdown."""
+    lines = ["## 4. Before vs. After Edit Delta\n"]
+    lines.append(
+        f"- Baseline ROM: `{diff_report.get('before_rom')}` (`{str(diff_report.get('before_rom_sha256', ''))[:16]}...`)"
+    )
+    lines.append(
+        f"- Candidate ROM: `{diff_report.get('after_rom')}` (`{str(diff_report.get('after_rom_sha256', ''))[:16]}...`)\n"
+    )
+    if diff_report.get("dungeons_added") or diff_report.get("dungeons_removed"):
+        lines.append(
+            f"- Dungeon Membership Delta: added `{', '.join(diff_report.get('dungeons_added', [])) or 'none'}` | "
+            f"removed `{', '.join(diff_report.get('dungeons_removed', [])) or 'none'}`\n"
+        )
+    lines.append("| ID | Dungeon | ΔStyle | ΔPacing | ΔDiff | ΔSprites | ΔEnemies | L1 Resolved/New | Smells Resolved/New | Rooms Changed |")
+    lines.append("|---|---|---:|---:|---:|---:|---:|---:|---:|---:|")
+    for dd in diff_report.get("dungeons", []):
+        lines.append(
+            f"| `{dd['dungeon_id']}` | {dd['name']} | {dd['delta_style']:+.1f} | {dd['delta_pacing']:+.1f} | "
+            f"{dd['delta_difficulty']:+.2f} | {dd['delta_sprites']:+d} | {dd['delta_enemies']:+d} | "
+            f"+{len(dd['l1_resolved'])}/-{len(dd['l1_introduced'])} | "
+            f"+{len(dd['smells_resolved'])}/-{len(dd['smells_introduced'])} | {len(dd['changed_rooms'])} |"
+        )
+    mem_notes = [
+        f"`{dd['dungeon_id']}` (+{', '.join(dd['rooms_added']) or '0'} / -{', '.join(dd['rooms_removed']) or '0'})"
+        for dd in diff_report.get("dungeons", [])
+        if dd.get("rooms_added") or dd.get("rooms_removed")
+    ]
+    if mem_notes:
+        lines.append(f"\n- Room Membership Changes: {'; '.join(mem_notes)}")
+    return "\n".join(lines) + "\n"
+
+
+def _extract_custom_vector_sets(
+    rom_bytes: bytes,
+    compiled_rom_path: Path | None,
+) -> tuple[str | None, set[int], set[int]]:
+    compiled_sha256 = None
+    all_vecs: set[int] = set()
+    interactive_vecs: set[int] = set()
+    target = rom_bytes
+    if compiled_rom_path is not None:
+        comp_bytes = compiled_rom_path.read_bytes()
+        compiled_sha256 = hashlib.sha256(comp_bytes).hexdigest()
+        target = route_audit.strip_smc_header(comp_bytes)
+    try:
+        _, meta = route_audit.inspect_tile_dispatch(target)
+        for k, v in meta.get("custom_vectors", {}).items():
+            attr = int(k, 16)
+            all_vecs.add(attr)
+            if isinstance(v, dict) and v.get("kind") in ("conditional", "interaction"):
+                interactive_vecs.add(attr)
+    except ValueError:
+        pass
+    return compiled_sha256, all_vecs, interactive_vecs
 
 
 def run_scoring(
@@ -910,20 +1104,7 @@ def run_scoring(
     raw_rom = route_audit.strip_smc_header(raw_bytes)
     corpus = json.loads(corpus_path.read_text(encoding="utf-8"))
     catalog = corpus_mod.load_sprite_catalog()
-
-    compiled_sha256 = None
-    custom_vectors: set[int] = set()
-    if compiled_rom_path is not None:
-        comp_bytes = compiled_rom_path.read_bytes()
-        compiled_sha256 = hashlib.sha256(comp_bytes).hexdigest()
-        _, meta = route_audit.inspect_tile_dispatch(route_audit.strip_smc_header(comp_bytes))
-        custom_vectors = {int(k, 16) for k in meta.get("custom_vectors", {})}
-    else:
-        try:
-            _, meta = route_audit.inspect_tile_dispatch(raw_rom)
-            custom_vectors = {int(k, 16) for k in meta.get("custom_vectors", {})}
-        except ValueError:
-            custom_vectors = set()
+    compiled_sha256, custom_vectors, interactive_custom_vectors = _extract_custom_vector_sets(raw_rom, compiled_rom_path)
 
     if rooms_arg:
         rids = [int(t.strip(), 16) for t in rooms_arg.split(",") if t.strip()]
@@ -976,6 +1157,7 @@ def run_scoring(
             raw_rom,
             corpus,
             custom_vectors=custom_vectors,
+            interactive_custom_vectors=interactive_custom_vectors,
             sprite_catalog=catalog,
             route_reports=route_reports,
         )
@@ -993,6 +1175,7 @@ def run_scoring(
         "compiled_rom_path": str(compiled_rom_path) if compiled_rom_path else None,
         "compiled_rom_sha256": compiled_sha256,
         "custom_vector_count": len(custom_vectors),
+        "interactive_custom_vector_count": len(interactive_custom_vectors),
         "corpus_path": str(corpus_path),
         "corpus_rom_sha256": str(corpus.get("rom_sha256", "")),
         "vanilla_tier_progression": corpus.get("tier_progression_summary", {}),
@@ -1012,6 +1195,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Score Oracle of Secrets dungeons vs. 296-room vanilla ALTTP corpus.")
     parser.add_argument("--rom", type=Path, required=True, help="Structure/base ROM (e.g., Roms/oos168.sfc)")
     parser.add_argument("--compiled-rom", type=Path, default=None, help="Compiled ROM supplying $07:D7D8 vectors & custom collision")
+    parser.add_argument("--diff-rom", type=Path, default=None, help="Optional baseline ROM to compute Before vs. After deltas")
+    parser.add_argument("--diff-compiled-rom", type=Path, default=None, help="Optional baseline compiled ROM for --diff-rom")
     parser.add_argument("--corpus", type=Path, default=DEFAULT_CORPUS, help="Vanilla ALTTP corpus JSON")
     parser.add_argument("--dungeons-json", type=Path, default=DEFAULT_DUNGEONS_JSON, help="Oracle dungeons.json registry")
     parser.add_argument("--dungeon", default="all", help="Dungeon ID, comma-separated IDs, or 'all'")
@@ -1027,6 +1212,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.rom.exists():
         print(f"ERROR: ROM not found: {args.rom}", file=sys.stderr)
+        return 2
+    if args.diff_rom is not None and not args.diff_rom.exists():
+        print(f"ERROR: --diff-rom not found: {args.diff_rom}", file=sys.stderr)
         return 2
     if not args.corpus.exists():
         print(f"ERROR: Corpus JSON not found: {args.corpus}", file=sys.stderr)
@@ -1044,6 +1232,20 @@ def main(argv: list[str] | None = None) -> int:
         z3ed=args.z3ed,
         workers=args.workers,
     )
+    if args.diff_rom is not None:
+        before_report = run_scoring(
+            rom_path=args.diff_rom,
+            compiled_rom_path=args.diff_compiled_rom,
+            corpus_path=args.corpus,
+            dungeons_json=args.dungeons_json,
+            dungeon_arg=args.dungeon,
+            rooms_arg=args.rooms,
+            tier_override=args.tier,
+            with_route_audit=args.with_route_audit,
+            z3ed=args.z3ed,
+            workers=args.workers,
+        )
+        report["diff"] = compute_diff_report(before_report, report)
     md = render_markdown_report(report)
 
     if args.out_json:

@@ -185,6 +185,48 @@ class DungeonDesignScorerTests(unittest.TestCase):
         l3 = scorer_mod.classify_layer3_divergences(summary, [f_torch, f_polter], {}, l1, tier_eval, self.corpus, tier="mid", ref_tier="mid")
         self.assertEqual([s for s in l3["actionable_design_smells"] if s["code"] == "ENEMY_CLONE_SPAM"], [])
 
+    def test_per_tag_slot_exemption_and_diff_mode(self):
+        # 1. Per-tag-slot exemption: Oracle custom tag1=0x24 MUST NOT mask broken vanilla kill tag2=0x01
+        d_mixed, t_mixed, rom = _synth_room_bundle(0x040, tag1=0x24, tag2=0x01, sprites=[])
+        f_mixed = corpus_mod.extract_room_features(0x040, d_mixed, t_mixed, rom, dungeon_id="D4", tier="mid", is_oracle=True)
+        summary_m = corpus_mod.compute_dungeon_summary("D4", "Zora", "mid", [f_mixed], [0x040])
+        l1_m = scorer_mod.evaluate_layer1_invariants(summary_m, [f_mixed])
+        self.assertEqual([f["severity"] for f in l1_m if f["code"] == "L1_TAG_PREREQ_MISSING"], ["error"])
+
+        # 2. Before vs After diff mode tracks resolved findings & deltas
+        spec = {
+            "dungeon_id": "D2",
+            "name": "Tail Palace",
+            "tier": "early",
+            "ref_tier": "early",
+            "room_specs": {0x05F: {"room_id": 0x05F, "name": "Entrance", "type": "entrance"}},
+            "room_ids": [0x05F],
+            "entrances": [0x05F],
+            "bosses": set(),
+            "minibosses": set(),
+        }
+        d_before, t_before, _ = _synth_room_bundle(
+            0x05F,
+            tag1=0x00,
+            sprites=[{"sprite_id": "0x24", "name": "BlueMiri", "key_drop": 0} for _ in range(14)],
+        )
+        d_after, t_after, _ = _synth_room_bundle(
+            0x05F,
+            tag1=0x00,
+            sprites=[{"sprite_id": "0x05", "name": "HelmetChuchu", "key_drop": 0} for _ in range(3)],
+        )
+        b_dun = scorer_mod.score_oracle_dungeon(spec, {0x05F: (d_before, t_before)}, rom, self.corpus)
+        a_dun = scorer_mod.score_oracle_dungeon(spec, {0x05F: (d_after, t_after)}, rom, self.corpus)
+        diff = scorer_mod.compute_diff_report(
+            {"rom_path": "before.sfc", "rom_sha256": "a" * 64, "dungeons": [b_dun]},
+            {"rom_path": "after.sfc", "rom_sha256": "b" * 64, "dungeons": [a_dun]},
+        )
+        drow = diff["dungeons"][0]
+        self.assertEqual(drow["delta_sprites"], -11)
+        self.assertEqual({f["code"] for f in drow["l1_resolved"]}, {"L1_SPRITE_SLOT_OVERFLOW"})
+        self.assertEqual({s["code"] for s in drow["smells_resolved"]}, {"SPRITE_SLOT_PRESSURE", "ENEMY_CLONE_SPAM"})
+        self.assertIn("Before vs. After Edit Delta", scorer_mod.render_diff_markdown(diff))
+
     def test_strict_l1_cli_exit_codes_and_markdown_render(self):
         with TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
@@ -228,6 +270,75 @@ class DungeonDesignScorerTests(unittest.TestCase):
                     "--out-md", str(out_md),
                 ])
                 self.assertEqual(rc_clean, 0)
+
+    def test_non_interactive_overlay_and_rail_vectors_do_not_exempt_l1(self):
+        # 1. Room with non-interactive custom_collision_cells > 0 and switch_shutter tag must still trigger L1 warning
+        d_sw, t_sw, rom = _synth_room_bundle(0x090, tag1=0x16, has_custom_collision=True, sprites=[])
+        f_sw = corpus_mod.extract_room_features(0x090, d_sw, t_sw, rom, dungeon_id="D8", tier="late", is_oracle=True)
+        f_sw["tiles"]["custom_collision_cells"] = 32
+        f_sw["tiles"]["interactive_custom_vector_hit"] = False
+        summary_sw = corpus_mod.compute_dungeon_summary("D8", "Sky", "late", [f_sw], [0x090])
+        l1_sw = scorer_mod.evaluate_layer1_invariants(summary_sw, [f_sw])
+        self.assertIn("L1_TAG_PREREQ_MISSING", {f["code"] for f in l1_sw})
+
+        # 2. Custom vector extraction excludes "rail" and includes "conditional" / "interaction"
+        fake_meta = {
+            "custom_vectors": {
+                "0xB0": {"vector": "0xF100", "kind": "rail"},
+                "0x27": {"vector": "0xF200", "kind": "conditional"},
+                "0x65": {"vector": "0xF300", "kind": "interaction"},
+            }
+        }
+        with mock.patch.object(scorer_mod.route_audit, "inspect_tile_dispatch", return_value=({}, fake_meta)):
+            _, all_vecs, ivecs = scorer_mod._extract_custom_vector_sets(rom, None)
+        self.assertEqual(all_vecs, {0xB0, 0x27, 0x65})
+        self.assertEqual(ivecs, {0x27, 0x65})
+
+    def test_diff_mode_preserves_duplicate_room_findings_and_membership_deltas(self):
+        # Two L1_TAG_PREREQ_MISSING errors on the same room (kill tag1 + torch tag2) must not collide.
+        d_dual, t_dual, rom = _synth_room_bundle(0x040, tag1=0x01, tag2=0x3E, sprites=[])
+        f_dual = corpus_mod.extract_room_features(0x040, d_dual, t_dual, rom, dungeon_id="D4", tier="mid", is_oracle=True)
+        sum_dual = corpus_mod.compute_dungeon_summary("D4", "Zora", "mid", [f_dual], [0x040])
+        spec_before = {
+            "dungeon_id": "D4",
+            "name": "Zora",
+            "tier": "mid",
+            "ref_tier": "mid",
+            "room_specs": {0x040: {"room_id": 0x040, "name": "Dual Broken", "type": "entrance"}},
+            "room_ids": [0x040],
+            "entrances": [0x040],
+            "bosses": set(),
+            "minibosses": set(),
+        }
+        b_dun = scorer_mod.score_oracle_dungeon(spec_before, {0x040: (d_dual, t_dual)}, rom, self.corpus)
+        # Resolve torch tag2 while leaving kill tag1 broken
+        d_half, t_half, _ = _synth_room_bundle(0x040, tag1=0x01, tag2=0x00, sprites=[])
+        d_new, t_new, _ = _synth_room_bundle(0x041, tag1=0x00, sprites=[{"sprite_id": "0x08", "name": "Octorok", "key_drop": 0}])
+        spec_after = {
+            **spec_before,
+            "room_specs": {
+                0x040: {"room_id": 0x040, "name": "Half Fixed", "type": "entrance"},
+                0x041: {"room_id": 0x041, "name": "Added Wing", "type": "normal"},
+            },
+            "room_ids": [0x040, 0x041],
+        }
+        a_dun = scorer_mod.score_oracle_dungeon(spec_after, {0x040: (d_half, t_half), 0x041: (d_new, t_new)}, rom, self.corpus)
+        # Add dummy dungeon to verify added/removed tracking
+        b_dummy = {**b_dun, "dungeon_id": "D_OLD", "name": "Removed"}
+        a_dummy = {**a_dun, "dungeon_id": "D_NEW", "name": "Added"}
+        diff = scorer_mod.compute_diff_report(
+            {"rom_path": "before.sfc", "rom_sha256": "a" * 64, "dungeons": [b_dun, b_dummy]},
+            {"rom_path": "after.sfc", "rom_sha256": "b" * 64, "dungeons": [a_dun, a_dummy]},
+        )
+        self.assertEqual(diff["dungeons_added"], ["D_NEW"])
+        self.assertEqual(diff["dungeons_removed"], ["D_OLD"])
+        dd = diff["dungeons"][0]
+        self.assertEqual(len(dd["l1_resolved"]), 1)
+        self.assertEqual(dd["rooms_added"], ["0x041"])
+        self.assertEqual(dd["rooms_removed"], [])
+        md = scorer_mod.render_diff_markdown(diff)
+        self.assertIn("Dungeon Membership Delta", md)
+        self.assertIn("Room Membership Changes", md)
 
 
 if __name__ == "__main__":
