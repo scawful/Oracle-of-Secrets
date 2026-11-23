@@ -361,14 +361,30 @@ Part00_FilterOverworldSpriteRecord:
 {
   PHY
   LDA.l GameState : CMP.b #$02 : BCS .pass
-  LDA.w $040A : CMP.b #$33 : BNE .pass
+  LDA.w $040A
+  CMP.b #$33 : BEQ .check_beach
+  CMP.b #$23 : BEQ .check_village
+  BRA .pass
+
+  .check_beach
     LDA ($00), Y : CMP.b #$0A : BNE .pass
     INY : LDA ($00), Y : CMP.b #$0C : BNE .pass
     INY : LDA ($00), Y : CMP.b #$76 : BNE .pass
+    BRA .skip
+
+  .check_village
+    ; Suppress daytime living actors (Cucco $0B, BottleVendor $75) during Part 0,
+    ; preserving the $3F entrance/cliff blockers and $42 IntroPatrol guards.
+    INY : INY : LDA ($00), Y
+    CMP.b #$0B : BEQ .skip
+    CMP.b #$75 : BNE .pass
+
+  .skip
     PLY
     PLA : PLA : PLA
     INY : INY : INY
     JML $09C510
+
   .pass
   PLY
   RTL
@@ -385,6 +401,67 @@ Part00_StageBeachImpa:
   .done
   RTL
 }
+
+; Gate non-story Wayward Village doors and the $23 cave door ($1C) closed while
+; GameState < 2, preserving Link's house ($01 -> $104) and village hole ($80).
+; In: A = entrance ID, M = 8, X = 16. Out: C set to forbid, C clear to allow.
+; Preserves A and X.
+Part00_CheckIntroLockedEntrance:
+{
+  PHA
+  LDA.l GameState : CMP.b #$02 : BCS .allow
+  LDA.b $01, S
+  CMP.b #$1C : BEQ .forbid        ; $23 cave door -> $00FE SW pocket
+  CMP.b #$40 : BEQ .forbid        ; Sick Boy house ($0102)
+  CMP.b #$42 : BEQ .forbid        ; Tavern Front ($0103)
+  CMP.b #$43 : BEQ .forbid        ; Tavern Back ($0103)
+  CMP.b #$44 : BEQ .forbid        ; Cottage ($0103)
+  CMP.b #$46 : BEQ .forbid        ; Shop ($011F)
+  CMP.b #$48 : BEQ .forbid        ; Chest Game ($0106)
+  CMP.b #$49 : BEQ .forbid        ; Library ($0107)
+  CMP.b #$61 : BEQ .forbid        ; Elder/Blind Hut ($0119)
+  .allow
+  PLA
+  CLC
+  RTL
+  .forbid
+  PLA
+  SEC
+  RTL
+}
+
+; Gate the $00FD -> $00ED north spiral staircase closed during Part 0 (GameState < 2)
+; so Link cannot reach Mt. Crenel ($36) via $00ED before finishing the intro hole route.
+; In: M = 8, X = 8, Y = $30..$33 stair attribute, DB = $01.
+; Out: C set to cancel stair transition; C clear with M = 16, X = 8 on normal path.
+Part00_GateNorthCaveStair:
+{
+  LDA.l GameState : CMP.b #$02 : BCS .allow
+  LDA.b $A1 : BNE .allow
+  LDA.b $A0 : CMP.b #$FD : BNE .allow
+    TYA : AND.b #$03 : TAX
+    LDA.l $7EC001, X : CMP.b #$ED : BNE .allow
+      SEC
+      RTL
+  .allow
+  REP #$20
+  STY.w $0462
+  LDA.b $A0
+  STA.b $A2
+  CLC
+  RTL
+}
+
+pushpc
+org $01C392
+Underworld_CancelStairTransition:
+assert read4($01C39C) == $628C20C2 && read4($01C3A0) == $85A0A504 && read1($01C3A4) == $A2, "Underworld spiral stair site moved"
+org $01C39C ; @hook module=Dungeons name=Part00_GateNorthCaveStair kind=jsl target=Part00_GateNorthCaveStair expected_m=8 expected_x=8 protected_size=9
+  JSL Part00_GateNorthCaveStair
+  BCS Underworld_CancelStairTransition
+  NOP #3
+assert pc() == $01C3A5
+pullpc
 
 print "End of Part00 polish              ", pc
 assert pc() <= $3ABC00, "Part00 polish crossed $3ABC00 (patrol pirate draw)"

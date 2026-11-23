@@ -84,6 +84,7 @@ namespace Oracle
   !OCARINA_SONGS_ENGINE_INCLUDED = 1
   incsrc "Items/ocarina_songs_engine.asm"
   !NMI_ARBITER_DEFINED = 1
+  !PART00_POLISH_DEFINED = 1
 
   ; --- Conditionally included modules ---
   ; Toggle !DISABLE_* flags in Util/macros.asm for bug isolation.

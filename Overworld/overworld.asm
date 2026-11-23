@@ -191,15 +191,25 @@ LoadOverworldPitAreas:
 ; calling Overworld_GetPitDestination ($1BB860). If camera scroll $E8 is desynced
 ; or clamped on Final Sanctum (OW $4D), $1BB860 can miss the four hole rows and
 ; fall back to Chris Houlihan ($82) while clearing $7EF3CA to Light World ($00).
-; OW $4D only has one pit destination (Entrance $7B -> Room $0002 in Dark World).
+; OW $4D only has one pit destination (Entrance $7B -> Room $0002 in Dark World)
+; and OW $23 only has one pit destination (Entrance $80 -> Room $00FE).
+; Jumping off the cliff north of $80 drops Link before $E8 catches up, which
+; can also hit the $82 Chris Houlihan fallback.
 Overworld_ResolvePitDestination:
 {
   JSL Overworld_GetPitDestination
-  LDA.b $8A : CMP.b #$4D : BNE .done
   LDA.w $010E : CMP.b #$82 : BNE .done
+  LDA.b $8A
+  CMP.b #$23 : BEQ .wayward_hole
+  CMP.b #$4D : BNE .done
     LDA.b #$7B : STA.w $010E
     LDA.b #$40 : STA.l $7EF3CA
   .done
+  RTL
+
+  .wayward_hole
+  LDA.b #$80 : STA.w $010E
+  STZ.w $010F
   RTL
 }
 
