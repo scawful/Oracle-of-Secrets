@@ -1307,7 +1307,8 @@ SpriteSFX_QueueSFX3WithPan = $0DBB8A
 !Slot1Owner_MmDeku        = $04     ; Held post-Beta-1 registration slot
 !Slot1Owner_SeaZoraCast   = $05     ; Held post-Beta-1 registration slot
 !Slot1Owner_MmHms         = $06     ; Held post-Beta-1 registration slot
-!Slot1Owner_Count         = $07
+!Slot1Owner_MapleEvent    = $07     ; World-aware Overworld Maple Event (MC LW / GBC Abyss)
+!Slot1Owner_Count         = $08
 
 Slot1_ActiveOwner         = $7E022C ; 1B: 0=none, 1..6=registered Slot-1 owner ID
 Slot1_Stage               = $7E022D ; 1B: $00=idle/resident, $80..$87=active streaming chunk
@@ -1366,3 +1367,24 @@ assert GaroDuel_Facing < $7F5F82, "Garo WRAM overlapped MinecartTrack_Magic ($7F
 MinecartTrack_Magic   = $7F5F82 ; word: $5452 ("TR") armed when a 0x57-0x5A track draws
 MinecartTrack_RoomTag = $7F5F84 ; word: room ID ($A0) matching the armed draw pass
 assert MinecartTrack_Magic >= $7F5F82 && MinecartTrack_RoomTag+2 <= $7F5FA2, "MinecartTrack WRAM escaped $7F5F82-$7F5FA1"
+
+; World-aware Overworld Maple Event transient WRAM ($7F5A58..$7F5A81 inside UNUSED_7F5A58..$7F5AFF).
+!MAPLE_EVENT_WRAM_DEFINED = 1
+MapleEvent_VramState     = $7F5A58 ; 1B: 0=idle, $80..$87=8x256B NMI stages, $01=live ($5400-$57FF)
+MapleEvent_LastArea      = $7F5A59 ; 1B: cached $8A overworld area
+MapleEvent_LastWorld     = $7F5A5A ; 1B: cached SavedWorld $7EF3CA ($00=LW, $40=Abyss, $FF=unset)
+MapleEvent_PalSynced     = $7F5A5B ; 1B: 0=unsynced, 1=SP-6 synced for current event
+MapleEvent_PalHour       = $7F5A5C ; 1B: cached TimeState.Hours ($FF=unset)
+MapleEvent_PalSaved      = $7F5A5D ; 1B: 0=none, 1=original SP-6 C1..C15 backed up
+MapleEvent_SavedPalBuf   = $7F5A5E ; 30B ($7F5A5E..$7F5A7B): saved PALB_SPR6A+2..+30 words
+MapleEvent_DebugTrigger  = $7F5A7C ; 1B: deterministic test mailbox (1=force spawn if eligible)
+MapleEvent_Cooldown      = $7F5A7D ; 1B: post-event cooldown frames before re-trigger
+MapleEvent_KillHookSeen  = $7F5A7E ; 1B: diagnostic outdoor kill counter incremented by hook
+MapleEvent_ActiveSlot    = $7F5A7F ; 1B: $FF=none, 0..15=live Sprite_MapleEvent slot
+MapleEvent_BroomXLo      = $7F5A80 ; 1B: detached broom world X low byte
+MapleEvent_BroomXHi      = $7F5A81 ; 1B: detached broom world X high byte
+MapleEvent_BroomYLo      = $7F5A82 ; 1B: detached broom world Y low byte
+MapleEvent_BroomYHi      = $7F5A83 ; 1B: detached broom world Y high byte
+MapleEvent_DropSlots     = $7F5A84 ; 5B ($7F5A84..$7F5A88): spawned collectible sprite slots ($FF=empty)
+MapleEvent_WramEnd       = $7F5A89
+assert MapleEvent_WramEnd <= $7F5B00, "MapleEvent transient WRAM overlapped TEXTDECOMP ($7F5B00)"

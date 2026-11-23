@@ -76,6 +76,7 @@ Sprite_Goron = $F2 ; Kalyxo Goron mine guard (WORLDFLAG==0; Rock Meat quest)
 Sprite_WaywardVillager = $30 ; Horse & Lon Lon Milk Cart (48x32 2-frame NMI SP1; Ranch<->Wayward traveler)
 Sprite_Loomi = $2F ; The Loomi Sky-Blue ground Picori villager (OOSG W2/3 $F7 Slot 1; universal LW SP4)
 Sprite_WindTribe = $3E ; Wind Tribe Elder Gregal (Literal 1:1 MC Gregal; OOSG W2/3 $F8 Slot 2; universal LW SP4)
+Sprite_MapleEvent = $EA ; World-aware Overworld Maple Event (MC Maple in LW / GBC True Colors + UFO in Eon Abyss)
 
 ; ---------------------------------------------------------
 ; Named Subtype Constants (SprSubtype, X)

@@ -314,10 +314,16 @@ Slot1_LegacyWram7FAddr:
   else
     dw $0000
   endif
+  if defined("MAPLE_EVENT_WRAM_DEFINED")
+    assert (MapleEvent_VramState>>16) == $7F
+    dw MapleEvent_VramState&$FFFF       ; 7 = MapleEvent ($7F5A58)
+  else
+    dw $0000
+  endif
 assert pc()-Slot1_LegacyWram7FAddr == !Slot1Owner_Count*2
 
 Slot1_ChunkBytes:
-  dw 0, 256, 256, 256, 256, 256, 256
+  dw 0, 256, 256, 256, 256, 256, 256, 256
 assert pc()-Slot1_ChunkBytes == !Slot1Owner_Count*2
 
 ; ---------------------------------------------------------
@@ -517,6 +523,11 @@ NmiArbiter_RunSlot1:
       LDX.w #6 : BRL .adopt_legacy
     +
   endif
+  if defined("MAPLE_EVENT_WRAM_DEFINED")
+    LDA.l MapleEvent_VramState : BPL +
+      LDX.w #7 : BRL .adopt_legacy
+    +
+  endif
   BRL .idle_chain_korok
 
 .adopt_legacy
@@ -615,7 +626,7 @@ endif
   dw .call_mmdeku
   dw .call_seazora
   dw .call_mmhms
-  dw .call_none
+  dw .call_mapleevent
 
 .call_guard
 if defined("HYLIAN_GUARD_NMI_UPLOAD")
@@ -660,6 +671,14 @@ endif
 .call_mmhms
 if defined("MM_HMS_NMI_DEFINED")
   JSL MmHms_ArbiterStage
+  JMP .after_stage
+else
+  BRA .call_none
+endif
+
+.call_mapleevent
+if defined("MAPLE_EVENT_NMI_DEFINED")
+  JSL MapleEvent_ArbiterStage
   JMP .after_stage
 else
   BRA .call_none

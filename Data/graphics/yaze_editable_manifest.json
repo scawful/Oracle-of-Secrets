@@ -10436,6 +10436,82 @@
         "dma_budget": "3x 3BPP LZ2 kit sheets in Bank $45 (indices 0..7 only); edit the .slotN.txt sources",
         "strict_gutters": true
       }
+    },
+    {
+      "id": "maple_event_lw",
+      "category": "npcs",
+      "label": "Overworld Maple Event LW (Minish Cap Maple by Silverbolt; Bank $6F Slot 1 SP-6)",
+      "compiled_4bpp": "Data/graphics/npcs/maple_event_lw.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/maple_event_lw/maple_event_lw_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/maple_event_lw/maple_event_lw_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/maple_event_lw/maple_event_lw_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_maple_event_sheets.py",
+      "palette_spec": {
+        "primary": "maple_event_lw_mc",
+        "pal_file": "Data/graphics/editable/maple_event_lw/maple_event_lw_yaze_palette.pal",
+        "label": "Silverbolt MC Maple 15-color SP-6 ($7EC4C0/$7EC6C0, C0 transparent, C1..C15 exact BGR555)",
+        "editable_palette": true
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 1 CHR $40-$7E (63/64 tiles): MC Maple Walk/Stand D/U/S, Broom D/U/S, Crash, Detached Broom"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        "dma_budget": "2048 B -> VRAM $5400-$57FF via 8x 256 B/f NmiArbiter Slot-1 stages",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "maple_event_abyss_gbc",
+      "category": "npcs",
+      "label": "Overworld Maple Event Eon Abyss (GBC Maple True Colors by Mister Mike; Bank $6F Slot 1 SP-6)",
+      "compiled_4bpp": "Data/graphics/npcs/maple_event_abyss_gbc.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/maple_event_abyss_gbc/maple_event_abyss_gbc_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/maple_event_abyss_gbc/maple_event_abyss_gbc_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/maple_event_abyss_gbc/maple_event_abyss_gbc_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_maple_event_sheets.py",
+      "palette_spec": {
+        "primary": "maple_event_abyss_gbc_tc",
+        "pal_file": "Data/graphics/editable/maple_event_abyss_gbc/maple_event_abyss_gbc_yaze_palette.pal",
+        "label": "Mister Mike GBC True Colors 6-color SP-6 ($7EC4C0/$7EC6C0, C0 transparent, C1..C6 exact BGR555)",
+        "editable_palette": true
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 1 CHR $40-$7E (63/64 tiles): GBC Stand/Broom/Crash/Scramble + Bonus UFO + 3x Tractor Beam"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [0, 1, 2, 3, 4, 5, 6],
+        "dma_budget": "2048 B -> VRAM $5400-$57FF via 8x 256 B/f NmiArbiter Slot-1 stages",
+        "strict_gutters": true
+      }
     }
   ]
 }

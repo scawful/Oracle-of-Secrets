@@ -1798,6 +1798,9 @@ endif
 if defined("CONSUMABLE_HARVEST_DEFINED")
   JSL ConsumableHarvest_FrameTick
 endif
+if defined("MAPLE_EVENT_NMI_DEFINED")
+  JSL MapleEvent_FrameTick
+endif
   PLB
   %m16()
   PLY : PLX : PLA

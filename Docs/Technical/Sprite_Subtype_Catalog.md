@@ -8,8 +8,8 @@
 
 | Metric | Count |
 |---|---:|
-| Tracked Custom / Hooked Sprite IDs | 65 |
-| Total Tracked Sprite + Subtype / World Entries | 194 |
+| Tracked Custom / Hooked Sprite IDs | 66 |
+| Total Tracked Sprite + Subtype / World Entries | 195 |
 | Multi-Variant / Multi-World / Parameterized IDs | 41 |
 | Parameterized Encounter-Index Sprites (`subtype=*`) | 3 |
 | Named ASM Subtype Constants (`!Sub_*`) | 146 |
@@ -227,6 +227,7 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$D7` | 215 | `Sprite_Vasu` | `$00` | `!Sub_Vasu_Appraiser` | `Any` | Any | Vasu (Ring Appraiser) | Appraises Magic Rings in Ring Shop |
 | `$D7` | 215 | `Sprite_Vasu` | `$01` | `!Sub_Vasu_Error` | `Any` | Any | Error (Easter Egg NPC) | Any nonzero subtype draws Sprite_Error_Draw and enters Error_Idle |
 | `$E8` | 232 | `Sprite_MaskSalesman` | `$00` | — | `LW` | Any | Happy Mask Salesman | Tail Pond / Happy Mask Shop Room $011F; teaches Song of Healing and sells masks |
+| `$EA` | 234 | `Sprite_MapleEvent` | `$00` | — | `Any` | LW/Abyss Overworld | Maple (Overworld Event) | Dynamically spawned after 30 outdoor kills; Slot 1 SP-6 Bank $6F; MC LW (Silverbolt) vs GBC Abyss + UFO at >=3 meetings (Mister Mike) |
 | `$EF` | 239 | `Sprite_Poltergeist` | `$00` | `!Sub_Poltergeist_Chair` | `UW` | Any | Poltergeist (Chair) | Haunted dungeon furniture; NEVER use subtypes $07 or $0F (Overlord encoding hazard) |
 | `$EF` | 239 | `Sprite_Poltergeist` | `$01` | `!Sub_Poltergeist_Lantern` | `UW` | Any | Poltergeist (Lantern) | Haunted dungeon furniture; avoids $07/$0F Overlord hazard |
 | `$EF` | 239 | `Sprite_Poltergeist` | `$03` | `!Sub_Poltergeist_Pot` | `UW` | Any | Poltergeist (Pot) | Haunted dungeon furniture (note $02 peg switch has bad colors) |

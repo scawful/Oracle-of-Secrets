@@ -3,8 +3,8 @@
   "schema_version": 1,
   "generated_from": "Sprites/registry.csv",
   "summary": {
-    "base_sprite_ids": 65,
-    "total_entries": 194,
+    "base_sprite_ids": 66,
+    "total_entries": 195,
     "multi_variant_ids": 41,
     "parameterized_ids": 3,
     "subtype_constants": 146
@@ -2951,6 +2951,34 @@
         }
       ]
     },
+    "$EA": {
+      "id_hex": "$EA",
+      "id_dec": 234,
+      "primary_name": "Sprite_MapleEvent",
+      "asm_names": [
+        "Sprite_MapleEvent"
+      ],
+      "yaze_label": "Maple (Overworld Event)",
+      "group": "maple_event",
+      "paths": [
+        "Sprites/NPCs/maple_event.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [],
+      "variants": [
+        {
+          "name": "Sprite_MapleEvent",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "LW/Abyss Overworld",
+          "display_label": "Maple (Overworld Event)",
+          "subtype_const": "",
+          "notes": "World-aware Overworld Maple Event (MC Maple in LW / GBC True Colors + UFO in Eon Abyss)",
+          "placement_notes": "Dynamically spawned after 30 outdoor kills; Slot 1 SP-6 Bank $6F; MC LW (Silverbolt) vs GBC Abyss + UFO at >=3 meetings (Mister Mike)"
+        }
+      ]
+    },
     "$EF": {
       "id_hex": "$EF",
       "id_dec": 239,
@@ -4922,6 +4950,7 @@
     "213": "Ice Block",
     "215": "Vasu (Ring Appraiser) / Error (Easter Egg NPC)",
     "232": "Happy Mask Salesman",
+    "234": "Maple (Overworld Event)",
     "239": "Poltergeist (18 variants: Chair / Lantern / Pot / ...)",
     "240": "Mermaid / Maple / Librarian",
     "241": "Korok (Makar / Hollo / Rown)",
@@ -4989,6 +5018,7 @@
     "0xD5": "Ice Block",
     "0xD7": "Vasu (Ring Appraiser) / Error (Easter Egg NPC)",
     "0xE8": "Happy Mask Salesman",
+    "0xEA": "Maple (Overworld Event)",
     "0xEF": "Poltergeist (18 variants: Chair / Lantern / Pot / ...)",
     "0xF0": "Mermaid / Maple / Librarian",
     "0xF1": "Korok (Makar / Hollo / Rown)",
