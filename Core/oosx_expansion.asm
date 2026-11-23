@@ -408,77 +408,18 @@ OOSX_SmallChest_Open:
   JML $01EC65
 }
 
-; 4. Dungeon IDs ($00..$1E) Helpers
-; Entry: M=8, X=8, X = $040C. Exit: M=16, X=8, A = DungeonMask (0 if X >= $20).
+; 4. Dungeon IDs ($00..$3E even IDs = 32 dungeons) Helpers — delegated to Bank $6C OOSD ($6C:9A00)
+; Entry: M=8, X=8, X = $040C. Exit: M=16, X=8, A = DungeonMask (0 if X >= $40 or odd).
 OOSX_LoadItemReceiptMask:
-{
-  CPX.b #$20 : BCS .oob
-  REP #$20
-  LDA.l OOSX_ItemReceiptMasks, X
-  RTL
-  .oob
-  REP #$20
-  LDA.w #$0000
-  RTL
-}
+  JML OOSD_LoadItemReceiptMask
 
-; Exit: A = small key count for $040C ($00..$1E; $FF if outside dungeon), P/X preserved.
+; Exit: A = small key count for $040C ($00..$3E even; $FF if outside dungeon), P/X preserved.
 OOSX_LoadDungeonKeys:
-{
-  PHP : SEP #$30
-  PHX
-  LDA.w $040C
-  CMP.b #$1C : BEQ .slot_1c
-  CMP.b #$1E : BEQ .slot_1e
-  CMP.b #$20 : BCS .not_dungeon
-  CMP.b #$02 : BNE +
-    LDA.b #$00
-  +
-  LSR A : TAX
-  LDA.l $7EF37C, X
-  BRA .done
-  .slot_1c
-  LDA.l KeysDungeon1C
-  BRA .done
-  .slot_1e
-  LDA.l KeysDungeon1E
-  BRA .done
-  .not_dungeon
-  LDA.b #$FF
-  .done
-  PLX
-  PLP
-  RTL
-}
+  JML OOSD_LoadDungeonKeys
 
-; Stores $7EF36F into $040C's slot ($00..$1A -> $7EF37C,X; $1C/$1E -> FreeBlock_Dreams).
+; Stores $7EF36F into $040C's slot ($00..$1A -> $7EF37C,X; $1C/$1E -> $7EF450/51; $20..$3E -> $7EF46B..$7EF47A).
 OOSX_SaveDungeonKeys:
-{
-  PHP : SEP #$30
-  PHX
-  LDA.w $040C
-  CMP.b #$1C : BEQ .slot_1c
-  CMP.b #$1E : BEQ .slot_1e
-  CMP.b #$20 : BCS .done
-  CMP.b #$02 : BNE +
-    LDA.b #$00
-  +
-  LSR A : TAX
-  LDA.l $7EF36F
-  STA.l $7EF37C, X
-  BRA .done
-  .slot_1c
-  LDA.l $7EF36F
-  STA.l KeysDungeon1C
-  BRA .done
-  .slot_1e
-  LDA.l $7EF36F
-  STA.l KeysDungeon1E
-  .done
-  PLX
-  PLP
-  RTL
-}
+  JML OOSD_SaveDungeonKeys
 
 ; SaveDeathCount replacement ($00:F9DD..$00:F9F9). Entry: M=8, X=8.
 OOSX_SaveDeathCount:
@@ -586,6 +527,208 @@ OOSX_CheckExpandedExit_NotCredits:
 }
 
 assert pc() <= $6C9A00, "OOSX_CheckExpandedExit exceeded $6C:9800..$6C:99FF slice"
+
+; ----------------------------------------------------------------------------
+; OOSD v1 — Expanded Dungeon IDs ($00..$3E even IDs = 32 dungeons, $6C:9A00..$6C:9DFF)
+; DBR INVARIANT: Bank $6C (>= $40) does NOT mirror $0000-$1FFF. Keep caller DBR
+; untouched and read WRAM/SRAM/ROM tables via 24-bit .l addressing!
+; ----------------------------------------------------------------------------
+org $6C9A00 ; @manifest-org-bank=$6C
+
+OOSD_Header:
+  db $4F, $4F, $53, $44                   ; +0x00: ASCII "OOSD"
+  dw $0001                                ; +0x04: schema version (1)
+  db $20                                  ; +0x06: total even dungeon capacity (32)
+  db $40                                  ; +0x07: max exclusive even dungeon ID ($40 => $00..$3E)
+  dl ExtendedDungeonKeys    : db $00      ; +0x08: 16B Small Key slots ($20..$3E)
+  dl ExtendedDungeonCompass : db $00      ; +0x0C: 2B Chest Key / Compass bitmask ($20..$3E)
+  dl ExtendedDungeonBigKey  : db $00      ; +0x10: 2B Boss Key / Big Key bitmask ($20..$3E)
+  dl ExtendedDungeonMap     : db $00      ; +0x14: 2B Dungeon Map bitmask ($20..$3E)
+assert pc() == $6C9A18
+
+; Entry: M=8, X=8, X = $040C. Exit: M=16, X=8, A = 16-bit bitmask (0 if X >= $40 or odd).
+; When $20 <= X < $40 and direct-page pointer [$00..$02] points at $7EF364/$7EF366/$7EF368
+; (AncillaAdd_ItemReceipt for Compass $25, Big Key $32, Map $33), transparently redirects
+; [$00..$01] to ExtendedDungeonCompass / ExtendedDungeonBigKey / ExtendedDungeonMap.
+OOSD_LoadItemReceiptMask:
+{
+  CPX.b #$40 : BCS .oob
+  TXA : BIT.b #$01 : BNE .oob
+  CPX.b #$20 : BCS .ext
+  REP #$20
+  LDA.l OOSX_ItemReceiptMasks, X
+  RTL
+.ext
+  LDA.b $02 : CMP.b #$7E : BNE .ext_mask_only
+  REP #$20
+  LDA.b $00
+  CMP.w #$F364 : BNE .chk_bk
+    LDA.w #ExtendedDungeonCompass&$FFFF : STA.b $00 : BRA .ext_load
+.chk_bk
+  CMP.w #$F366 : BNE .chk_map
+    LDA.w #ExtendedDungeonBigKey&$FFFF  : STA.b $00 : BRA .ext_load
+.chk_map
+  CMP.w #$F368 : BNE .ext_load
+    LDA.w #ExtendedDungeonMap&$FFFF     : STA.b $00
+.ext_load
+  PHX
+  SEP #$20
+  TXA : SEC : SBC.b #$20 : TAX
+  REP #$20
+  LDA.l OOSX_ItemReceiptMasks, X
+  PLX
+  RTL
+.ext_mask_only
+  REP #$20
+  BRA .ext_load
+.oob
+  REP #$20
+  LDA.w #$0000
+  RTL
+}
+
+; Exit: A = small key count for $040C ($00..$3E even; $FF if outside dungeon), P/X/DBR preserved.
+OOSD_LoadDungeonKeys:
+{
+  PHP : SEP #$30
+  PHX
+  LDA.l $7E040C
+  CMP.b #$40 : BCS .not_dungeon
+  BIT.b #$01 : BNE .not_dungeon
+  CMP.b #$20 : BCS .slot_ext
+  CMP.b #$1C : BEQ .slot_1c
+  CMP.b #$1E : BEQ .slot_1e
+  CMP.b #$02 : BNE +
+    LDA.b #$00
+  +
+  LSR A : TAX
+  LDA.l $7EF37C, X
+  BRA .done
+.slot_1c
+  LDA.l KeysDungeon1C
+  BRA .done
+.slot_1e
+  LDA.l KeysDungeon1E
+  BRA .done
+.slot_ext
+  SEC : SBC.b #$20
+  LSR A : TAX
+  LDA.l ExtendedDungeonKeys, X
+  BRA .done
+.not_dungeon
+  LDA.b #$FF
+.done
+  PLX
+  PLP
+  RTL
+}
+
+; Stores $7EF36F into $040C's slot ($00..$3E even); safe no-op for >= $40 or odd.
+OOSD_SaveDungeonKeys:
+{
+  PHP : SEP #$30
+  PHX
+  LDA.l $7E040C
+  CMP.b #$40 : BCS .done
+  BIT.b #$01 : BNE .done
+  CMP.b #$20 : BCS .slot_ext
+  CMP.b #$1C : BEQ .slot_1c
+  CMP.b #$1E : BEQ .slot_1e
+  CMP.b #$02 : BNE +
+    LDA.b #$00
+  +
+  LSR A : TAX
+  LDA.l $7EF36F
+  STA.l $7EF37C, X
+  BRA .done
+.slot_1c
+  LDA.l $7EF36F
+  STA.l KeysDungeon1C
+  BRA .done
+.slot_1e
+  LDA.l $7EF36F
+  STA.l KeysDungeon1E
+  BRA .done
+.slot_ext
+  SEC : SBC.b #$20
+  LSR A : TAX
+  LDA.l $7EF36F
+  STA.l ExtendedDungeonKeys, X
+.done
+  PLX
+  PLP
+  RTL
+}
+
+; Shared 32-dungeon ownership checks ($00..$3E even IDs).
+; Entry: M=16, X=16. Exit: M=16, X=16, A = masked 16-bit bit (Z=1 if missing, Z=0 if owned).
+; Preserves X, Y, DBR, Carry, V, I, D (PHP/PLP + ORA #$0000 refreshes N/Z cleanly).
+OOSD_CheckCompass_Long:
+{
+  PHP : PHX
+  LDA.l $7E040C : AND.w #$00FF
+  CMP.w #$0040 : BCS .no
+  BIT.w #$0001 : BNE .no
+  CMP.w #$0020 : BCS .ext
+  TAX
+  LDA.l CompassSet1
+  AND.l OOSX_ItemReceiptMasks, X
+  PLX : PLP : ORA.w #$0000 : RTL
+.ext
+  SEC : SBC.w #$0020 : TAX
+  LDA.l ExtendedDungeonCompass
+  AND.l OOSX_ItemReceiptMasks, X
+  PLX : PLP : ORA.w #$0000 : RTL
+.no
+  LDA.w #$0000
+  PLX : PLP : ORA.w #$0000 : RTL
+}
+
+OOSD_CheckBigKey_Long:
+{
+  PHP : PHX
+  LDA.l $7E040C : AND.w #$00FF
+  CMP.w #$0040 : BCS .no
+  BIT.w #$0001 : BNE .no
+  CMP.w #$0020 : BCS .ext
+  TAX
+  LDA.l BigKeySet1
+  AND.l OOSX_ItemReceiptMasks, X
+  PLX : PLP : ORA.w #$0000 : RTL
+.ext
+  SEC : SBC.w #$0020 : TAX
+  LDA.l ExtendedDungeonBigKey
+  AND.l OOSX_ItemReceiptMasks, X
+  PLX : PLP : ORA.w #$0000 : RTL
+.no
+  LDA.w #$0000
+  PLX : PLP : ORA.w #$0000 : RTL
+}
+
+OOSD_CheckMap_Long:
+{
+  PHP : PHX
+  LDA.l $7E040C : AND.w #$00FF
+  CMP.w #$0040 : BCS .no
+  BIT.w #$0001 : BNE .no
+  CMP.w #$0020 : BCS .ext
+  TAX
+  LDA.l DungeonMapSet1
+  AND.l OOSX_ItemReceiptMasks, X
+  PLX : PLP : ORA.w #$0000 : RTL
+.ext
+  SEC : SBC.w #$0020 : TAX
+  LDA.l ExtendedDungeonMap
+  AND.l OOSX_ItemReceiptMasks, X
+  PLX : PLP : ORA.w #$0000 : RTL
+.no
+  LDA.w #$0000
+  PLX : PLP : ORA.w #$0000 : RTL
+}
+
+OOSD_Bank6C_End:
+print "OOSD Bank6C Free Space ($6C9E00): ", dec($6C9E00-OOSD_Bank6C_End), " bytes"
+assert pc() <= $6C9E00, "OOSD Bank $6C routines exceeded $6C:9A00..$6C:9DFF slice"
 
 ; ----------------------------------------------------------------------------
 ; Vanilla Runtime Hook Sites (Banks $00, $01, $02, $09, $1B)

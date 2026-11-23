@@ -659,14 +659,20 @@ MenuMap_CellOwned_Long:
   PHX : PHY : PHA                       ; stack: cell (1,S)
   LDA.l $7E040C : CMP.b #$FF : BEQ .pop_no
   LDA $01,S : CMP.b #$07 : BEQ .chest_key
-  ; Cell 8 (Big Key) or 9 (Treasure): check $7EF366 Big Key bit for current palace
+  ; Cell 8 (Big Key) or 9 (Treasure): check Big Key bit for current palace ($00..$3E OOSD)
   REP #$30
+if defined("OOSD_SRAM_DEFINED")
+  JSL OOSD_CheckBigKey_Long
+  SEP #$30
+  BEQ .pop_no
+else
   LDA.l $7E040C : AND.w #$00FF : LSR A : TAX
   LDA.l $7EF366
 .bk_shift
   ASL A : DEX : BPL .bk_shift
   SEP #$30
   BCC .pop_no
+endif
   LDA $01,S : CMP.b #$08 : BEQ .pop_yes
   ; Cell 9 (Treasure): also require Menu_OracleTreasureOwned ($02 != 0)
   LDA.b $02 : PHA : LDA.b $03 : PHA
@@ -688,12 +694,18 @@ endif
   CLC : RTL
 .chest_key
   REP #$30
+if defined("OOSD_SRAM_DEFINED")
+  JSL OOSD_CheckCompass_Long
+  SEP #$30
+  BNE .pop_yes
+else
   LDA.l $7E040C : AND.w #$00FF : LSR A : TAX
   LDA.l $7EF364
 .ck_shift
   ASL A : DEX : BPL .ck_shift
   SEP #$30
   BCS .pop_yes
+endif
 .pop_no
   PLA : PLY : PLX
 .no

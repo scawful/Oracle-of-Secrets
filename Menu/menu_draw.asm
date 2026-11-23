@@ -503,6 +503,9 @@ Menu_DrawQuestItems:
 
 Menu_DrawBigKey:
 {
+if defined("OOSD_SRAM_DEFINED")
+  JSL OOSD_CheckBigKey_Long : BEQ .dontHaveBigKey
+else
   LDA $040C : AND.w #$00FF : CMP.w #$00FF : BEQ .notInPalace
     LSR A : TAX
     ; Check if we have the big key in this palace
@@ -511,6 +514,7 @@ Menu_DrawBigKey:
     .locateBigKeyFlag
 
     ASL A : DEX : BPL .locateBigKeyFlag : BCC .dontHaveBigKey
+endif
       JSR Menu_OracleTreasureOwned : LDA $02 : BEQ .noTreasureYet
         SEP #$30
         LDA.b #$7E : STA.b $0A
@@ -697,6 +701,9 @@ CheckPalaceItemPossession:
 ; *$6EF39-$6EF66 LOCAL
 Menu_DrawBigChestKey:
 {
+if defined("OOSD_SRAM_DEFINED")
+  JSL OOSD_CheckCompass_Long : BEQ .dontHaveCompass
+else
   LDA $040C : AND.w #$00FF : CMP.w #$00FF : BEQ .notInPalace
     LSR A : TAX
     LDA $7EF364
@@ -704,6 +711,7 @@ Menu_DrawBigChestKey:
 
     ASL A : DEX : BPL .locateCompassFlag
                   BCC .dontHaveCompass
+endif
       SEP #$30
       LDA.b #$7E : STA.b $0A
       REP #$30

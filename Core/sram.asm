@@ -1142,6 +1142,18 @@ MAGICRINGS_EX               = $7EF46A ; bitfield: $01=Mana, $02=Charge, $04=Whis
 !RingEx_AllMask             = $07
 assert StalfosMaskOwned == $7EF466 && MAGICRINGS_EX == $7EF46A
 
+; OOSD Expanded Dungeon IDs ($20..$3E, 16 additional even IDs = 32 dungeons total).
+; Allocated exclusively in FreeBlock_Dreams inside vanilla five-page save checksum
+; ($7EF000-$7EF4FF), cleared to $00 on new-file init ($0CC321).
+; Keeps KeysDungeon1C/1E ($7EF450..$7EF451) and GamesDungeon1C/1E ($7EF452..$7EF455)
+; 100% save-compatible. Leaves $7EF481..$7EF49E (30 bytes) free.
+!OOSD_SRAM_DEFINED          = 1
+ExtendedDungeonKeys         = $7EF46B ; 16 bytes ($7EF46B..$7EF47A): Small Keys for even IDs $20..$3E
+ExtendedDungeonCompass      = $7EF47B ; 2 bytes  ($7EF47B..$7EF47C): Chest Key / Compass bitmask ($20=$8000..$3E=$0001)
+ExtendedDungeonBigKey       = $7EF47D ; 2 bytes  ($7EF47D..$7EF47E): Boss Key / Big Key bitmask ($20=$8000..$3E=$0001)
+ExtendedDungeonMap          = $7EF47F ; 2 bytes  ($7EF47F..$7EF480): Dungeon Map bitmask ($20=$8000..$3E=$0001)
+assert ExtendedDungeonKeys == $7EF46B && ExtendedDungeonMap+2 <= $7EF49F, "OOSD expanded dungeon SRAM overlapped $7EF49F"
+
 ; =========================================================
 ; END OF SRAM DEFINITIONS
 ; =========================================================

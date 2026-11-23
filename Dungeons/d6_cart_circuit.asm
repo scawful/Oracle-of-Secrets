@@ -350,8 +350,12 @@ D6BossDoor_Check:
   JML $01CF41 ; closed, without incorrectly claiming the Big Key is missing
   .ordinary
   PLP
+if defined("OOSD_SRAM_DEFINED")
+  JSL OOSD_CheckBigKey_Long
+else
   LDA.l $7EF366
   AND.w $98C0,Y
+endif
   BEQ .missing
   JML $01CF6B
   .missing
