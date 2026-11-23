@@ -107,17 +107,17 @@ Menu_ItemCursorPositions:
   dw menu_offset(18,13) ; $17 Stone Mask (Equipment)
   dw menu_offset(15,19) ; $18 Bottle 4    (row 20, col 24)
 
-  ; Logical ID $19 Portal Rod: Row 4 Col 5 (bottom-right tool)
-  dw (15*64)+(13*2)     ; $19 Portal Rod  (row 20, col 18)
+  ; Logical ID $19 Portal Rod: Row 4 Col 6 (swapped with Tempest Harp)
+  dw (15*64)+(16*2)     ; $19 Portal Rod  (row 20, col 21)
   dw (9*64)+(13*2)      ; $1A Goldstar    (row 14, col 18)
   dw (12*64)+(10*2)     ; $1B Byrna       (row 17, col 15)
   dw (6*64)+(13*2)      ; $1C Bombchu     (row 11, col 18)
   dw (12*64)+(13*2)     ; $1D Gust Jar    (row 17, col 18)
   dw (15*64)+(19*2)     ; $1E Garo Mask   (Equipment)
   dw (6*64)+(16*2)      ; $1F Clockwork Beetle (row 11, col 21)
-  dw (9*64)+(16*2)      ; $20 Thunder Rod      (row 14, col 21)
+  dw (9*64)+(16*2)      ; $20 Switch Hook      (row 14, col 21)
   dw (12*64)+(16*2)     ; $21 Lens of Truth    (row 17, col 21)
-  dw (15*64)+(16*2)     ; $22 Farore's Wind    (row 20, col 21)
+  dw (15*64)+(13*2)     ; $22 Tempest Harp     (row 20, col 18)
 Menu_ItemCursorPositions_End:
 
 ; =========================================================
@@ -442,12 +442,12 @@ endif
 ;   Row 1: Bow($01) Boomerang($02) Hookshot($03) Bombs($04) Bombchu($1C)  Beetle($1F) | Bottle1($06)
 ;   Row 2: Hammer($07) Powder($05) FireRod($09)  IceRod($0A) Goldstar($1A) Thunder($20)| Bottle2($0C)
 ;   Row 3: Lamp($08) Book($0E)     Somaria($0F)  Byrna($1B) GustJar($1D)  Lens($21)   | Bottle3($12)
-;   Row 4: Ocarina($0D) Feather($11) Fishing($10) Mirror($0B) Portal($19) Farore($22) | Bottle4($18)
+;   Row 4: Ocarina($0D) Feather($11) Fishing($10) Mirror($0B) TempestHarp($22) Portal($19) | Bottle4($18)
 Menu_CustomGridItems:
   db $01,$02,$03,$04,$1C,$1F,$06
   db $07,$05,$09,$0A,$1A,$20,$0C
   db $08,$0E,$0F,$1B,$1D,$21,$12
-  db $0D,$11,$10,$0B,$19,$22,$18
+  db $0D,$11,$10,$0B,$22,$19,$18
 
 ; X = zero-based physical cell; C set and A = its owned logical ID.
 ; Keeps X/Y, uses $01. Invalid Byrna/Col21 values are not ownership.

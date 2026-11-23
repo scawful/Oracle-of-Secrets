@@ -8,7 +8,7 @@
 ;        Native Action $0E routed through Items/switch_hook.asm (Ages swap beat)
 ;   $21  Lens of Truth     (row 17, col 21) — LensOfTruthOwned     ($7EF45C)
 ;        SNES HDMA Ch5 circular Window 1 ($2126/$2127) color-math true-sight
-;   $22  Tempest Harp      (row 20, col 21) — TempestHarpOwned     ($7EF45D)
+;   $22  Tempest Harp      (row 20, col 18) — TempestHarpOwned     ($7EF45D)
 ;        Oracle Harp Option A raised-aloft ($1E) cast + radial thunderbolts
 ;
 ; Resides in ColorSub-reclaimed Bank $69:C000..$69:FFFF (16 KiB, FastROM $E9).
@@ -52,13 +52,14 @@ Col21_IconWords:
   dw $2C5C, $6C5C, $2C5D, $6C5D ; $21 Lens of Truth
   dw $2854, $2858, $2859, $285B ; $22 Tempest Harp Option A (Oracle Harp, Pal 2)
 
-; DrawMenuItem tilemap offsets into $7E1108 for col 21 (DrawMenuItem col 17):
-;   rows [11, 14, 17, 20] -> DrawMenuItem rows [7, 10, 13, 16]
+; DrawMenuItem tilemap offsets into $7E1108 for $1F..$22 (swapped $22 with Portal Rod):
+;   $1F..$21: rows [11, 14, 17] col 21 -> DrawMenuItem rows [7, 10, 13] col 17
+;   $22:      row 20 col 18            -> DrawMenuItem row 16 col 14
 Col21_MenuOffsets:
   dw (7*64)+(17*2)              ; $1F Clockwork Beetle (row 11, col 21)
   dw (10*64)+(17*2)             ; $20 Switch Hook      (row 14, col 21)
   dw (13*64)+(17*2)             ; $21 Lens of Truth    (row 17, col 21)
-  dw (16*64)+(17*2)             ; $22 Tempest Harp     (row 20, col 21)
+  dw (16*64)+(14*2)             ; $22 Tempest Harp     (row 20, col 18)
 
 pushtable
   'A' = $2550

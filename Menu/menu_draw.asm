@@ -394,7 +394,7 @@ DrawYItems:
   LDY.w #BottlesGFX
   JSR DrawMenuItem
 
-  ; Row 4 (row 20): Ocarina, Feather, Fishing Rod, Mirror, Portal Rod | Bottle 4
+  ; Row 4 (row 20): Ocarina, Feather, Fishing Rod, Mirror, Tempest Harp, Portal Rod | Bottle 4
 
   LDA.l $7EF34C : AND.w #$00FF : CMP.w #$0000 : BEQ .no_ocarina
     ; Ocarina owned, no song learned ($7EF34C = 1): grey icon (entry 7).
@@ -432,9 +432,9 @@ DrawYItems:
   LDY.w #MirrorGFX
   JSR DrawMenuItem
 
-  ; Portal Rod: Row 4 Col 5 (bottom-right tool); logical ID stays $19.
+  ; Portal Rod: Row 4 Col 6 (swapped with Tempest Harp; logical ID stays $19).
   LDA.w #PortalRodOwned&$FFFF
-  LDX.w #menu_offset(16,14)
+  LDX.w #menu_offset(16,17)
   LDY.w #PortalRodGFX
   JSR DrawMenuItem
 

@@ -323,7 +323,7 @@ class TestCol21Items(unittest.TestCase):
         self.assertEqual(fx.word16(0x1108 + (10 * 64) + (17 * 2)), 0x20F5)  # Switch Hook TL (centered 2px margin)
         self.assertEqual(fx.word16(0x1108 + (10 * 64) + (18 * 2)), 0x2CA7)  # Switch Hook TR (Pal 3 Blue!)
         self.assertEqual(fx.word16(0x1108 + (13 * 64) + (17 * 2)), 0x2C5C)  # Lens TL
-        self.assertEqual(fx.word16(0x1108 + (16 * 64) + (17 * 2)), 0x2854)  # Tempest Harp A TL
+        self.assertEqual(fx.word16(0x1108 + (16 * 64) + (14 * 2)), 0x2854)  # Tempest Harp A TL (swapped to Row 4 Col 5)
 
         # Y-HUD and X-HUD drawing helpers write exact tilemap words
         fx.run_jsl("Col21_HudDrawY_Long", x=0x0020, m16=True, x16=True, db=0x2E)
