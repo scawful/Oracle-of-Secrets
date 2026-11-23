@@ -745,34 +745,27 @@ MagicBag_ConsumeItem:
 ; =========================================================
 ; 0D MENU SONG MENU
 
-; Six-song navigation uses the same bounded count in every diagnostic profile.
-; Right/Up advances and wraps; Left/Down stops at the first learned song.
-; An unlearned ocarina has no cursor and ignores direction input.
+; Six-song navigation lists learned songs only (Ocarina_SongLearned_Long:
+; SongBits when active, else the legacy count). Songs can be learned out of
+; order (Soaring after D1, decisions.org 2026-11-23), so the cursor skips
+; unlearned songs. Right/Up advances to the next learned song and wraps;
+; Left/Down stops at the lowest learned song. No learned song: no cursor,
+; direction input ignored.
 Menu_SongMenu:
 {
   REP #$30
   JSR Menu_DrawMusicNotes
   SEP #$30
 
-  LDA.l $7EF34C : CMP.b #$02 : BCS .songs_available
+  ; A = CurrentSong if learned, else the lowest learned song, else 0.
+  JSL Ocarina_ValidSong_Long
+  CMP.b #$00 : BNE .songs_available
     STZ.w CurrentSong
     JSR Menu_DrawItemName
     SEP #$30
     BRA .input_done
   .songs_available
-
-  ; $00 = highest learned song (1-6) = $7EF34C - 1.
-  CMP.b #$08 : BCC .count_ok
-    LDA.b #$07
-  .count_ok
-  DEC : STA.b $00
-
-  ; Keep CurrentSong in 1..$00.
-  LDA.w CurrentSong : BEQ .reset_song
-  CMP.b $00 : BCC .song_ok : BEQ .song_ok
-  .reset_song
-    LDA.b #$01 : STA.w CurrentSong
-  .song_ok
+  STA.w CurrentSong
 
   LDA.b $F4 : AND.b #$0F : BEQ .draw
     PHA
@@ -786,14 +779,21 @@ Menu_SongMenu:
     LSR : BCS .prev ; Down
     ; Up
     .next
-    LDA.w CurrentSong : CMP.b $00 : BCC .inc_song
-      LDA.b #$00 ; wrap to song 1
-    .inc_song
-    INC : STA.w CurrentSong
+    ; CurrentSong is learned, so the scan always ends (at worst on itself).
+    LDA.w CurrentSong
+    .next_scan
+      INC : CMP.b #$07 : BCC .next_check
+        LDA.b #$01 ; wrap to song 1
+      .next_check
+      JSL Ocarina_SongLearned_Long : BCC .next_scan
+    STA.w CurrentSong
     BRA .draw
     .prev
-    LDA.w CurrentSong : CMP.b #$02 : BCC .draw
-      DEC : STA.w CurrentSong
+    LDA.w CurrentSong
+    .prev_scan
+      DEC : BEQ .draw ; no lower learned song: stay
+      JSL Ocarina_SongLearned_Long : BCC .prev_scan
+    STA.w CurrentSong
 
   .draw
   JSR Menu_DrawItemName
