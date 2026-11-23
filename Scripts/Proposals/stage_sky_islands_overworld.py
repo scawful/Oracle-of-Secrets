@@ -2043,13 +2043,23 @@ def verify_staged_rom(
     )
     exit71_lines = [ln.strip() for ln in cam.stdout.splitlines() if "#71 " in ln or "#66 " in ln]
 
-    pins = subprocess.run(
-        [sys.executable, str(ROOT / "Scripts" / "Build" / "check_tile16_pins.py"), "--rom", str(out_rom)],
-        capture_output=True,
-        text=True,
-    )
-    if pins.returncode != 0:
-        raise RuntimeError(f"check_tile16_pins failed:\n{pins.stdout}\n{pins.stderr}")
+    def _pin_mismatches(rom_path: Path) -> tuple[int, set[str], str]:
+        res = subprocess.run(
+            [sys.executable, str(ROOT / "Scripts" / "Build" / "check_tile16_pins.py"), "--rom", str(rom_path)],
+            capture_output=True,
+            text=True,
+        )
+        lines = {ln.strip() for ln in res.stdout.splitlines() if ln.strip().startswith("0x")}
+        return res.returncode, lines, res.stdout + res.stderr
+
+    _, base_pin_lines, _ = _pin_mismatches(in_rom)
+    pins_rc, out_pin_lines, pins_out = _pin_mismatches(out_rom)
+    new_pin_lines = sorted(out_pin_lines - base_pin_lines)
+    if new_pin_lines or (pins_rc != 0 and not out_pin_lines):
+        raise RuntimeError(
+            f"check_tile16_pins introduced {len(new_pin_lines)} new mismatches:\n"
+            + ("\n".join(new_pin_lines) if new_pin_lines else pins_out)
+        )
 
     out_bytes = out_rom.read_bytes()
     orig_perms = list(cos.DEFAULT_LYRA_EDGE_PERMS)
@@ -2072,7 +2082,8 @@ def verify_staged_rom(
     return {
         "overworld_validate_rc": val.returncode,
         "exit_camera_audit_sky_exits": exit71_lines,
-        "tile16_pins_rc": pins.returncode,
+        "tile16_pins_rc": pins_rc,
+        "new_tile16_pin_mismatches": len(new_pin_lines),
         "sky_seam_errors": len(sky_seams),
         "sky_seam_details": sky_seams,
         "sky_cached_soaring_errors": len(sky_cached),

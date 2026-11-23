@@ -2317,7 +2317,7 @@
       ]
     },
     {
-      "id": "0x8C6",
+      "id": "0xEDD",
       "name": "SPIRE_STAIR_MID_L",
       "group": "aether_spire_e2",
       "sheet": "0xE2",
@@ -2329,7 +2329,7 @@
       ]
     },
     {
-      "id": "0x8C7",
+      "id": "0xEDE",
       "name": "SPIRE_STAIR_MID_M",
       "group": "aether_spire_e2",
       "sheet": "0xE2",
@@ -2341,7 +2341,7 @@
       ]
     },
     {
-      "id": "0x8CB",
+      "id": "0xEDF",
       "name": "SPIRE_STAIR_MID_R",
       "group": "aether_spire_e2",
       "sheet": "0xE2",
@@ -2353,7 +2353,7 @@
       ]
     },
     {
-      "id": "0x8D3",
+      "id": "0xEE0",
       "name": "SPIRE_STAIR_BOT_L",
       "group": "aether_spire_e2",
       "sheet": "0xE2",
@@ -2365,7 +2365,7 @@
       ]
     },
     {
-      "id": "0x8D4",
+      "id": "0xEE1",
       "name": "SPIRE_STAIR_BOT_M",
       "group": "aether_spire_e2",
       "sheet": "0xE2",
@@ -2377,7 +2377,7 @@
       ]
     },
     {
-      "id": "0x8D5",
+      "id": "0xEE2",
       "name": "SPIRE_STAIR_BOT_R",
       "group": "aether_spire_e2",
       "sheet": "0xE2",
@@ -5001,46 +5001,46 @@
           "0xBEB"
         ],
         [
-          "0x8C6",
-          "0x8C7",
-          "0x8C7",
-          "0x8CB"
+          "0xEDD",
+          "0xEDE",
+          "0xEDE",
+          "0xEDF"
         ],
         [
-          "0x8C6",
-          "0x8C7",
-          "0x8C7",
-          "0x8CB"
+          "0xEDD",
+          "0xEDE",
+          "0xEDE",
+          "0xEDF"
         ],
         [
-          "0x8C6",
-          "0x8C7",
-          "0x8C7",
-          "0x8CB"
+          "0xEDD",
+          "0xEDE",
+          "0xEDE",
+          "0xEDF"
         ],
         [
-          "0x8C6",
-          "0x8C7",
-          "0x8C7",
-          "0x8CB"
+          "0xEDD",
+          "0xEDE",
+          "0xEDE",
+          "0xEDF"
         ],
         [
-          "0x8C6",
-          "0x8C7",
-          "0x8C7",
-          "0x8CB"
+          "0xEDD",
+          "0xEDE",
+          "0xEDE",
+          "0xEDF"
         ],
         [
-          "0x8C6",
-          "0x8C7",
-          "0x8C7",
-          "0x8CB"
+          "0xEDD",
+          "0xEDE",
+          "0xEDE",
+          "0xEDF"
         ],
         [
-          "0x8D3",
-          "0x8D4",
-          "0x8D4",
-          "0x8D5"
+          "0xEE0",
+          "0xEE1",
+          "0xEE1",
+          "0xEE2"
         ]
       ]
     },
