@@ -136,5 +136,150 @@
         "base_sha256": "570524ed7a7cccc5dc0e508b0f6c933900a94cf6b258c40a8a24b01dfa8bae3a"
       }
     ]
+  },
+  "col21_items_tiles": {
+    "source": "items/col21_items.2bpp",
+    "tiles": [
+      {
+        "name": "beetle_tl",
+        "tile": "0x052",
+        "base_sha256": "981a4c5bb2603ca7c025d4cde2abfe7cdefdc26bd2daf57a9356137880234ac4"
+      },
+      {
+        "name": "beetle_bl",
+        "tile": "0x053",
+        "base_sha256": "6d17d075008c1273fed62f66e2ffe530ec56be9d7b29dd1d94b14236a4ddce20"
+      },
+      {
+        "name": "thunder_rod_tl",
+        "tile": "0x054",
+        "base_sha256": "3d383fdd7c1991a838b6d8df8b1ec227eb6b992c3a430eb89f32f35b680ffb13"
+      },
+      {
+        "name": "thunder_rod_tr",
+        "tile": "0x058",
+        "base_sha256": "9cd78d0d2d4ed37312bb59dec6d059cf2ae8b759c47f7b57ecc3fd233de52653"
+      },
+      {
+        "name": "thunder_rod_bl",
+        "tile": "0x059",
+        "base_sha256": "28540ad01c9bfb7c28b380c77d830fb38be5f3de32acb617e836eb8298203003"
+      },
+      {
+        "name": "thunder_rod_br",
+        "tile": "0x05B",
+        "base_sha256": "99ff88022f7f61d183af979c11f38a647c3ec522e2e73358964409544d2c942e"
+      },
+      {
+        "name": "lens_truth_tl",
+        "tile": "0x05C",
+        "base_sha256": "6fb725bd5e452b0d01a3978d5df7fbeef46db80d3e26501767a255c663ca46fc"
+      },
+      {
+        "name": "lens_truth_bl",
+        "tile": "0x05D",
+        "base_sha256": "ed494d8936bcad54b007742233f051e3370292f32540d21f84ee2c4edf6b0bc3"
+      },
+      {
+        "name": "farores_wind_tl",
+        "tile": "0x0A7",
+        "base_sha256": "3a69c3faaddaed6bd1ed3420b53f2ebe1ffc3c6d81c1d788c6c7252f308261e0"
+      },
+      {
+        "name": "farores_wind_tr",
+        "tile": "0x0A9",
+        "base_sha256": "c3a9db1a34d906457d100f836ec8055b61a5e147458f768b5cd44bcd798e8fc8"
+      }
+    ]
+  },
+  "equip_masks_rings_tiles": {
+    "source": "items/equip_masks_rings.2bpp",
+    "tiles": [
+      {
+        "name": "stalfos_mask_tl",
+        "tile": "0x01C",
+        "base_sha256": "778dcba8793ccbc4d0030e7860c47bf4929185e78959cd626066469b47712bc8"
+      },
+      {
+        "name": "stalfos_mask_tr",
+        "tile": "0x028",
+        "base_sha256": "fec7ebb2f7e176be3869f29cadb20f536e92828767a4af2273f330be682f9111"
+      },
+      {
+        "name": "stalfos_mask_bl",
+        "tile": "0x02D",
+        "base_sha256": "b6ce4f895796168ce2e36936100daeff4a3acf275f22b06cd8affddad5c71771"
+      },
+      {
+        "name": "stalfos_mask_br",
+        "tile": "0x030",
+        "base_sha256": "c3ccc4d8084d7577081d67efb849faee30ec54c1de5301c5d767f7414282e7d9"
+      },
+      {
+        "name": "frog_mask_tl",
+        "tile": "0x048",
+        "base_sha256": "e378acce822f3e1f3aa4d7ebdefb1ee686bcab2b14c8ab1ac7c702c8d85ab80b"
+      },
+      {
+        "name": "frog_mask_bl",
+        "tile": "0x050",
+        "base_sha256": "688ffd9c9ffe98f38274df22aac1706791b783b02c53df70189bad5434769749"
+      },
+      {
+        "name": "fierce_deity_mask_tl",
+        "tile": "0x056",
+        "base_sha256": "e059036d98ec7ac993ac95788116c545ab7636252189a66e4d909dbd8a169466"
+      },
+      {
+        "name": "fierce_deity_mask_bl",
+        "tile": "0x061",
+        "base_sha256": "5ac6a5945f16500911219129984ba8b387a06f24fe383ce4e81a73294065461b"
+      },
+      {
+        "name": "ring_tl_power",
+        "tile": "0x09C",
+        "base_sha256": "ae91a4fbb07cb5426894644b8a13ffba7358ff3b5465a56ef49082bf3f641221"
+      },
+      {
+        "name": "ring_tl_armor",
+        "tile": "0x0BF",
+        "base_sha256": "dc2fb008d76e4f6f4fd986c9d0cf7c89c8cc7b4ea5d2d34382cbce4a162d1460"
+      },
+      {
+        "name": "ring_tl_heart",
+        "tile": "0x0CF",
+        "base_sha256": "38f5fb40a8eaa7dd35e6427a2f899bf39fcd2fc42f083111e524ee71d2e492cd"
+      },
+      {
+        "name": "ring_tl_light",
+        "tile": "0x0D7",
+        "base_sha256": "0578e2ccccfb086f52781fd0c8d0323de6f44518ab845ff6cb3c097e49b2a388"
+      },
+      {
+        "name": "ring_tl_blast",
+        "tile": "0x129",
+        "base_sha256": "9d7d168e1eeba381c1e17a158cc52ba441840ebf70596d6953c7cce2739b1e0a"
+      },
+      {
+        "name": "ring_tl_steadfast",
+        "tile": "0x12A",
+        "base_sha256": "750f735c963dc47c03757a115841b814955851dd502a844a2738462c2006033e"
+      },
+      {
+        "name": "ring_tl_mana",
+        "tile": "0x148",
+        "base_sha256": "c59dfd1b8bd35b791b8c9f86e7d253aa606124d76b1e8f36857e8f7cab7460ea"
+      },
+      {
+        "name": "ring_tl_charge",
+        "tile": "0x16E",
+        "base_sha256": "384e2c8aa473abb373040082ff436e06a7879480b226f09e9512b57502948051"
+      },
+      {
+        "name": "ring_tl_whisp",
+        "tile": "0x16F",
+        "base_sha256": "0772af4b852def5925bfd792db38b888caac7abae38bc168fa66c58e65305108"
+      }
+    ]
   }
 }

@@ -41,20 +41,19 @@ PANEL_BLANK = 0x3417
 
 class MenuV5OverhaulTest(unittest.TestCase):
     def test_items_page_option_a_grid_and_logical_ids_preserved(self):
-        # Exact Option A 4x6 grid (Gust Jar $1D Row 3 Col 5; Fishing Rod $10 Row 4 Col 3;
-        # Mirror $0B Row 4 Col 4; Portal Rod $19 Row 4 Col 5).
+        # 6x4 + Bottles grid (28 cells: Option A cols 6..18 + col 21 [$1F..$22] + Bottles col 24).
         m = re.search(r"Menu_CustomGridItems:\s*\n((?:\s*db [^\n]+\n)+)", SELECT)
         self.assertIsNotNone(m)
         grid = [int(x.lstrip("$"), 16) for x in re.findall(r"\$[0-9A-Fa-f]{2}", m.group(1))]
         expected = [
-            0x01, 0x02, 0x03, 0x04, 0x1C, 0x06,
-            0x07, 0x05, 0x09, 0x0A, 0x1A, 0x0C,
-            0x08, 0x0E, 0x0F, 0x1B, 0x1D, 0x12,
-            0x0D, 0x11, 0x10, 0x0B, 0x19, 0x18,
+            0x01, 0x02, 0x03, 0x04, 0x1C, 0x1F, 0x06,
+            0x07, 0x05, 0x09, 0x0A, 0x1A, 0x20, 0x0C,
+            0x08, 0x0E, 0x0F, 0x1B, 0x1D, 0x21, 0x12,
+            0x0D, 0x11, 0x10, 0x0B, 0x19, 0x22, 0x18,
         ]
         self.assertEqual(grid, expected)
 
-        # Parse Menu_ItemCursorPositions (30 entries for logical IDs $01..$1E)
+        # Parse Menu_ItemCursorPositions (34 entries for logical IDs $01..$22)
         cm = re.search(r"Menu_ItemCursorPositions:\s*\n(.*?)Menu_ItemCursorPositions_End:", SELECT, re.S)
         self.assertIsNotNone(cm)
         pos_offsets: list[int] = []
@@ -70,23 +69,21 @@ class MenuV5OverhaulTest(unittest.TestCase):
                 ar = re.fullmatch(r"\((\d+)\*64\)\+\((\d+)\*2\)", expr)
                 self.assertIsNotNone(ar, f"Unexpected cursor expression: {expr}")
                 pos_offsets.append(int(ar.group(1)) * 64 + int(ar.group(2)) * 2)
-        self.assertEqual(len(pos_offsets), 30)
+        self.assertEqual(len(pos_offsets), 34)
 
-        # Verify every active grid cell maps to exact Option A (rows [11,14,17,20], cols [6,9,12,15,18,24])
-        # and that its 4x4 C4 cursor stays strictly inside panel and leaves clean gutter at col 21.
+        # Verify every active grid cell maps to exact 6x4 + Bottles coords
+        # (rows [11,14,17,20], cols [6,9,12,15,18,21,24]) and stays strictly inside panel.
         frame = [int.from_bytes(FRAME[i:i + 2], "little") for i in range(0, len(FRAME), 2)]
-        gutter_cells = {(r, 21) for r in range(11, 23)}
         expected_rows = [11, 14, 17, 20]
-        expected_cols = [6, 9, 12, 15, 18, 24]
+        expected_cols = [6, 9, 12, 15, 18, 21, 24]
         for idx, item_id in enumerate(expected):
-            r_idx, c_idx = divmod(idx, 6)
+            r_idx, c_idx = divmod(idx, 7)
             off = pos_offsets[item_id - 1]
             # Cursor TL = $1108 + off => abs (r - 1, c - 1)
             tl_r, tl_c = divmod((0x108 + off) // 2, 32)
             self.assertEqual((tl_r + 1, tl_c + 1), (expected_rows[r_idx], expected_cols[c_idx]),
                              f"Logical ID ${item_id:02X} cursor mismatch")
             box = {(tl_r + dr, tl_c + dc) for dr in range(4) for dc in range(4)}
-            self.assertFalse(box & gutter_cells, f"Logical ID ${item_id:02X} cursor crosses col 21 gutter")
             for br, bc in box:
                 self.assertEqual(frame[br * 32 + bc], PANEL_BLANK, f"Logical ID ${item_id:02X} leaves panel at {(br, bc)}")
 

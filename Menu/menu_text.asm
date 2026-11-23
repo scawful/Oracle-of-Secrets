@@ -197,6 +197,13 @@ Menu_RingsFound:
 Menu_DrawItemName:
 {
   SEP #$30
+if defined("COL21_ITEMS_DEFINED")
+  LDA.w $0202 : CMP.b #$1F : BCC .below_col21
+    JSL Col21_DrawItemName_Long|$800000
+    REP #$30
+    RTS
+  .below_col21
+endif
 
   ; Double check that we have the item.
   LDY.w $0202

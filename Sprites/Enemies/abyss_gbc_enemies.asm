@@ -13,7 +13,7 @@
 ; Bank & Memory Contract:
 ;   - All data & code in Bank $70 ($708000..$70FFFF) and Bank $6F ($6F8000..$6FFFFF).
 ;   - ZERO bytes in Bank $2B/$2C/$69/$6B; Dungeons/abyss_gbc_sprites.asm untouched.
-;   - WRAM strictly bounded in $7F5FC2..$7F5FCF (Core/symbols.asm).
+;   - WRAM strictly bounded in $7F5AA0..$7F5AA3 (Core/symbols.asm).
 ;   - Light World ($00) and Special Overworld ($80) are 100% untouched.
 ;   - All variant behaviors & skins gate strictly on WORLDFLAG ($7EF3CA) == #$40.
 ; ==============================================================================

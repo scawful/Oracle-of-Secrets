@@ -1099,6 +1099,52 @@ assert MapleMeetings < $7EF49F, "Maple Event SRAM escaped FreeBlock_Dreams"
 WardrobeOutfitID            = $7EF459
 assert WardrobeOutfitID == $7EF459
 
+; Col 21 Main Items ownership + Farore's Wind indoor dungeon anchor ($7EF45A..$7EF465).
+; Allocated exclusively in FreeBlock_Dreams inside vanilla five-page save checksum
+; ($7EF000-$7EF4FF), cleared to $00 on new-file init ($0CC321).
+; Exact $01 = owned (guards old-save garbage just like Byrna/Bombchu/GustJar).
+!COL21_ITEMS_SRAM_DEFINED   = 1
+ClockworkBeetleOwned        = $7EF45A ; 1 byte (logical ID $1F)
+ThunderRodOwned             = $7EF45B ; 1 byte (logical ID $20)
+LensOfTruthOwned            = $7EF45C ; 1 byte (logical ID $21)
+FaroresWindOwned            = $7EF45D ; 1 byte (logical ID $22)
+; Farore's Wind indoor dungeon anchor (8 bytes, $7EF45E..$7EF465):
+;   +0/+1 RoomID (16-bit $A0/$A1)
+;   +2    DungeonID ($040C)
+;   +3/+4 LinkX (16-bit $22/$23)
+;   +5/+6 LinkY (16-bit $20/$21)
+;   +7    Flags: bit 0 ($01) = valid anchor, bits 1..2 ($06) = Link layer ($EE << 1)
+FaroresWindAnchor           = $7EF45E ; 8 bytes ($7EF45E..$7EF465)
+FaroresWindAnchorRoomLo     = $7EF45E
+FaroresWindAnchorRoomHi     = $7EF45F
+FaroresWindAnchorDungeon    = $7EF460
+FaroresWindAnchorXLo        = $7EF461
+FaroresWindAnchorXHi        = $7EF462
+FaroresWindAnchorYLo        = $7EF463
+FaroresWindAnchorYHi        = $7EF464
+FaroresWindAnchorFlags      = $7EF465
+  !FaroresWind_FlagValid    = $01
+  !FaroresWind_LayerMask    = $06
+assert ClockworkBeetleOwned == $7EF45A
+assert FaroresWindAnchorFlags+1 <= $7EF49F, "Col 21 items SRAM overlapped $7EF49F"
+
+; Equipment 3x3 Extra Masks (#7 Stalfos, #8 Frog, #9 Fierce Deity) &
+; Extra Magic Rings (#7 Mana, #8 Charge, #9 Whisp) ($7EF466..$7EF46A).
+; Allocated exclusively in FreeBlock_Dreams inside vanilla five-page save checksum
+; ($7EF000-$7EF4FF), cleared to $00 on new-file init ($0CC321).
+; Strictly after Col 21 Main Items ($7EF45A..$7EF465).
+!EQUIP_EXTRA_SRAM_DEFINED   = 1
+StalfosMaskOwned            = $7EF466 ; exact $01 = owned (BoundMask=$07, CurrentMask=$0B)
+FrogMaskOwned               = $7EF467 ; exact $01 = owned (BoundMask=$08, CurrentMask=$0C)
+FierceDeityMaskOwned        = $7EF468 ; exact $01 = owned (BoundMask=$09, CurrentMask=$0D)
+FOUNDRINGS_EX               = $7EF469 ; bitfield: $01=Mana, $02=Charge, $04=Whisp (found)
+MAGICRINGS_EX               = $7EF46A ; bitfield: $01=Mana, $02=Charge, $04=Whisp (appraised/owned)
+!RingEx_Mana                = $01
+!RingEx_Charge              = $02
+!RingEx_Whisp               = $04
+!RingEx_AllMask             = $07
+assert StalfosMaskOwned == $7EF466 && MAGICRINGS_EX == $7EF46A
+
 ; =========================================================
 ; END OF SRAM DEFINITIONS
 ; =========================================================

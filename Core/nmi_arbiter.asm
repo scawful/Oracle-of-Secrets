@@ -322,7 +322,7 @@ Slot1_LegacyWram7FAddr:
   endif
   if defined("ABYSS_GBC_ENEMIES_WRAM_DEFINED")
     assert (AbyssGbcEnm_VariantsVramState>>16) == $7F
-    dw AbyssGbcEnm_VariantsVramState&$FFFF ; 8 = AbyssGbcEnm ($7F5FD0)
+    dw AbyssGbcEnm_VariantsVramState&$FFFF ; 8 = AbyssGbcEnm ($7F5AA0)
   else
     dw $0000
   endif

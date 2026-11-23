@@ -22,6 +22,10 @@ Menu_ItemIndex:
   db $01 ; $1C Bombchu: native bomb action
   db $0E ; $1D Switch Hook: native chain action
   db $00 ; $1E Garo: Equipment binding only
+  db $0D ; $1F Clockwork Beetle (col 21 row 1, Bank $69 dispatch via $0D)
+  db $0D ; $20 Thunder Rod      (col 21 row 2, Bank $69 dispatch via $0D)
+  db $0D ; $21 Lens of Truth    (col 21 row 3, Bank $69 dispatch via $0D)
+  db $0D ; $22 Farore's Wind    (col 21 row 4, Bank $69 dispatch via $0D)
 Menu_ItemIndex_End:
 
 ; Decides which graphics is drawn
@@ -59,12 +63,16 @@ Menu_AddressIndex:
   db BombchuOwned&$FF  ; $1C
   db SwitchHookOwned&$FF ; $1D
   db GaroMaskOwned&$FF ; $1E
+  db ClockworkBeetleOwned&$FF ; $1F ($7EF45A)
+  db ThunderRodOwned&$FF      ; $20 ($7EF45B)
+  db LensOfTruthOwned&$FF     ; $21 ($7EF45C)
+  db FaroresWindOwned&$FF     ; $22 ($7EF45D)
 
 ; =========================================================
 
-; Option A cursor offsets indexed by logical item ID ($01..$1E, unchanged for save compat).
+; 6x4 + Bottles cursor offsets indexed by logical item ID ($01..$22, unchanged for save compat).
 ; Absolute icon rows [11,14,17,20] -> cursor rows [6,9,12,15].
-; Absolute icon cols [6,9,12,15,18,24] -> cursor cols [1,4,7,10,13,19].
+; Absolute icon cols [6,9,12,15,18,21,24] -> cursor cols [1,4,7,10,13,16,19].
 Menu_ItemCursorPositions:
   ; Logical IDs $01..$06
   dw menu_offset(6,1)   ; $01 Bow         (row 11, col 6)
@@ -106,6 +114,10 @@ Menu_ItemCursorPositions:
   dw (6*64)+(13*2)      ; $1C Bombchu     (row 11, col 18)
   dw (12*64)+(13*2)     ; $1D Gust Jar    (row 17, col 18)
   dw (15*64)+(19*2)     ; $1E Garo Mask   (Equipment)
+  dw (6*64)+(16*2)      ; $1F Clockwork Beetle (row 11, col 21)
+  dw (9*64)+(16*2)      ; $20 Thunder Rod      (row 14, col 21)
+  dw (12*64)+(16*2)     ; $21 Lens of Truth    (row 17, col 21)
+  dw (15*64)+(16*2)     ; $22 Farore's Wind    (row 20, col 21)
 Menu_ItemCursorPositions_End:
 
 ; =========================================================
@@ -128,7 +140,7 @@ Menu_FindPrevItem:
 
 Menu_FindNextDownItem:
 {
-  LDA.b #$06
+  LDA.b #$07
   JMP Menu_CustomGridMove
 }
 
@@ -136,7 +148,7 @@ Menu_FindNextDownItem:
 
 Menu_FindNextUpItem:
 {
-  LDA.b #$FA
+  LDA.b #$F9
   JMP Menu_CustomGridMove
 }
 
@@ -248,6 +260,10 @@ Menu_AddressLong:
   db BombchuOwned&$FF  ; $1C
   db SwitchHookOwned&$FF ; $1D
   db GaroMaskOwned&$FF ; $1E
+  db ClockworkBeetleOwned&$FF ; $1F ($7EF45A)
+  db ThunderRodOwned&$FF      ; $20 ($7EF45B)
+  db LensOfTruthOwned&$FF     ; $21 ($7EF45C)
+  db FaroresWindOwned&$FF     ; $22 ($7EF45D)
 
 GotoNextItem_Local:
 {
@@ -263,6 +279,11 @@ GotoNextItem_Local:
 
 DoWeHaveThisItem_Override:
 {
+if defined("COL21_ITEMS_DEFINED")
+  LDA.w $0202
+  JSL Col21_AnyItemOwned_Long|$800000
+  RTL
+else
   LDY.w $0202 : LDX.w Menu_AddressLong-1, Y
   LDA.l $7EF300, X : CMP.b #$00 : BNE .have_this_item
     CLC
@@ -270,6 +291,7 @@ DoWeHaveThisItem_Override:
   .have_this_item
   SEC
   RTL
+endif
 }
 
 TryEquipNextItem_Override:
@@ -287,6 +309,11 @@ SearchForEquippedItem_Override:
 if defined("HORSE_MINIGAME_DEFINED")
   LDA.b $10 : CMP.b #$05 : BNE +
     JSL HorseGame_ResetSession
+  +
+endif
+if defined("COL21_ITEMS_DEFINED")
+  LDA.b $10 : CMP.b #$05 : BNE +
+    JSL Col21Items_OnFileLoad|$800000
   +
 endif
   JSR OneRing_MigrateSlots ; file load (Module05) and RefreshIcon
@@ -380,13 +407,17 @@ Menu_SplitValidateSelection:
   LDY.b #$01
   .scan
   TYA : JSR .owned : BCS .found
-  INY : CPY.b #$1E : BCC .scan
+  INY : CPY.b #Menu_ItemIndex_End-Menu_ItemIndex : BCC .scan
   LDY.b #$00
   .found
   STY.w $0202
   .done
   RTS
   .owned
+if defined("COL21_ITEMS_DEFINED")
+  JSL Col21_GridItemOwned_Long|$800000
+  RTS
+else
   CMP.b #$01 : BCC .no
   CMP.b #$1E : BCS .no
   CMP.b #$13 : BCC .check
@@ -404,23 +435,29 @@ Menu_SplitValidateSelection:
   SEC : RTS
   .no
   CLC : RTS
+endif
 }
 
-; Option A 4x6 grid (logical item IDs unchanged for battery-save compatibility):
-;   Row 1: Bow($01) Boomerang($02) Hookshot($03) Bombs($04) Bombchu($1C)  | Bottle1($06)
-;   Row 2: Hammer($07) Powder($05) FireRod($09)  IceRod($0A) Goldstar($1A)| Bottle2($0C)
-;   Row 3: Lamp($08) Book($0E)     Somaria($0F)  Byrna($1B) GustJar($1D)  | Bottle3($12)
-;   Row 4: Ocarina($0D) Feather($11) Fishing($10) Mirror($0B) Portal($19) | Bottle4($18)
+; 6x4 + Bottles grid (28 cells, logical item IDs unchanged for battery-save compatibility):
+;   Row 1: Bow($01) Boomerang($02) Hookshot($03) Bombs($04) Bombchu($1C)  Beetle($1F) | Bottle1($06)
+;   Row 2: Hammer($07) Powder($05) FireRod($09)  IceRod($0A) Goldstar($1A) Thunder($20)| Bottle2($0C)
+;   Row 3: Lamp($08) Book($0E)     Somaria($0F)  Byrna($1B) GustJar($1D)  Lens($21)   | Bottle3($12)
+;   Row 4: Ocarina($0D) Feather($11) Fishing($10) Mirror($0B) Portal($19) Farore($22) | Bottle4($18)
 Menu_CustomGridItems:
-  db $01,$02,$03,$04,$1C,$06
-  db $07,$05,$09,$0A,$1A,$0C
-  db $08,$0E,$0F,$1B,$1D,$12
-  db $0D,$11,$10,$0B,$19,$18
+  db $01,$02,$03,$04,$1C,$1F,$06
+  db $07,$05,$09,$0A,$1A,$20,$0C
+  db $08,$0E,$0F,$1B,$1D,$21,$12
+  db $0D,$11,$10,$0B,$19,$22,$18
 
 ; X = zero-based physical cell; C set and A = its owned logical ID.
-; Keeps X/Y, uses $01. Invalid Byrna values are not ownership.
+; Keeps X/Y, uses $01. Invalid Byrna/Col21 values are not ownership.
 Menu_CustomGridOwned:
 {
+if defined("COL21_ITEMS_DEFINED")
+  LDA.w Menu_CustomGridItems,X
+  JSL Col21_GridItemOwned_Long|$800000
+  RTS
+else
   PHX
   LDA.w Menu_CustomGridItems,X : BEQ .no
   STA.b $01
@@ -438,6 +475,7 @@ Menu_CustomGridOwned:
   PLX : SEC : RTS
   .no
   PLX : CLC : RTS
+endif
 }
 
 ; A = $01 right or $FF left. C clear: an owned cell remains before the edge;
@@ -450,11 +488,11 @@ Menu_CustomGridTryPageTurn:
   LDX.b #$00
 .locate
   LDA.w Menu_CustomGridItems,X : CMP.w $0202 : BEQ .scan
-  INX : CPX.b #$18 : BCC .locate
+  INX : CPX.b #$1C : BCC .locate
   BRA .turn                           ; no cursor/empty grid still has page access
 .scan
   LDA.b $00 : CMP.b #$01 : BNE .left
-  LDA.w .columns,X : CMP.b #$05 : BEQ .turn
+  LDA.w .columns,X : CMP.b #$06 : BEQ .turn
   INX : BRA .owned
 .left
   LDA.w .columns,X : BEQ .turn
@@ -466,11 +504,11 @@ Menu_CustomGridTryPageTurn:
   LDA.b $00
   JMP Menu_Page3_Turn
 .columns
-  db 0,1,2,3,4,5, 0,1,2,3,4,5, 0,1,2,3,4,5, 0,1,2,3,4,5
+  db 0,1,2,3,4,5,6, 0,1,2,3,4,5,6, 0,1,2,3,4,5,6, 0,1,2,3,4,5,6
 }
 
-; A = +1/-1/+6/-6. The vertical empty-cell fallback remains a forward scan.
-; Search is bounded to 24 cells; an empty inventory leaves selection intact.
+; A = +1/-1/+7/-7. The vertical empty-cell fallback remains a forward scan.
+; Search is bounded to 28 cells; an empty inventory leaves selection intact.
 ; Uses $00-$01, destroys X/Y; entry and exit M/X=8 like the old helpers.
 Menu_CustomGridMove:
 {
@@ -479,23 +517,23 @@ Menu_CustomGridMove:
   LDX.b #$00
   .locate
   LDA.w Menu_CustomGridItems,X : CMP.w $0202 : BEQ .located
-  INX : CPX.b #$18 : BCC .locate
-  LDX.b #$17
+  INX : CPX.b #$1C : BCC .locate
+  LDX.b #$1B
   LDA.b #$01 : STA.b $00
   .located
-  LDY.b #$18
+  LDY.b #$1C
   .scan
   TXA : CLC : ADC.b $00 : BMI .wrap_low
-  CMP.b #$18 : BCC .candidate
-  SBC.b #$18
+  CMP.b #$1C : BCC .candidate
+  SBC.b #$1C
   BRA .candidate
   .wrap_low
-  CLC : ADC.b #$18
+  CLC : ADC.b #$1C
   .candidate
   TAX
   JSR Menu_CustomGridOwned : BCS .found
-  LDA.b $00 : CMP.b #$06 : BEQ .horizontal
-  CMP.b #$FA : BNE .again
+  LDA.b $00 : CMP.b #$07 : BEQ .horizontal
+  CMP.b #$F9 : BNE .again
   .horizontal
   LDA.b #$01 : STA.b $00
   .again

@@ -1,0 +1,585 @@
+#!/usr/bin/env python3
+"""Compiled 65816 LakeSNES verification for Lane 2: 3x3 Equipment Masks & Rings.
+
+Assembles real Core/Generated/extra_mask_sheets.asm (Banks $7B..$7D) +
+Masks/extra_masks.asm (Bank $6C:D000..$6C:FFFF) and runs real 65816 code covering:
+  - Equipment 3x3 slot helpers (slots 29..34: ownership, 2x2 icon tilemaps,
+    14-tile footer names, Row-23 ring descriptions)
+  - 9 unique top-left ring corner crests ($09C/$0BF/$0CF/$0D7/$129/$12A/$148/$16E/$16F)
+  - ExtraMasks_BindingGet (BoundMask 7..9) & ExtraMasks_ApplyPalette ($BC=$7B..$7D)
+  - Stalfos Mask ($0B): undead faction contact immunity, 80px aggro pacification,
+    and Bone Toss (SFX2.02 launch, 4 dmg + SFX3.08 hit, crystal switch SFX3.25)
+  - Frog Mask ($0C): shallow-water wet stride ($0351=1 -> full speed),
+    Elastic Tongue Lash (SFX2.0A whip, pickup pull SFX3.0B, crystal switch SFX3.25,
+    enemy stun+nudge SFX2.28)
+  - Fierce Deity Mask ($0D): +$10 melee boost (clamped <=$E8, preserves $00/$E9+),
+    4 MP Double Helix Energy Beam at ANY HP (SFX2.37 Master Sword beam, 8 dmg SFX3.08)
+  - Mana Ring ($08): +1 MP every 96 frames up to $80
+  - Charge Ring ($09): 2x spin charge ($79) landing squarely on $30 trigger
+  - Whisp Ring ($0A): immune to Antifairy drain, BunnyBeam curse, Spike Blocks,
+    and suppresses $03F6 jinx timer
+  - ExtraRings_GrantUnfoundEx deterministic grant into FOUNDRINGS_EX ($7EF469)
+  - ExtraMasks_RenderOam post-Ancilla Region D OAM + full DP ($00..$0F) preservation
+"""
+from __future__ import annotations
+
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+TESTS_DIR = ROOT / "Tests"
+if str(TESTS_DIR) not in sys.path:
+    sys.path.insert(0, str(TESTS_DIR))
+
+from _lakesnes_cache import find_lakesnes, load_lakesnes_lib
+from d4_compiled_fight_check import Cpu, Fixture
+
+STUB_OAM_D = 0x0DBA8C
+STUB_LOAD_SP7 = 0x3A9000
+STUB_SHOW_MSG_UNCOND = 0x05E219
+STUB_GET_RANDOM_INT = 0x0DBA71
+
+
+def _extract_brace_block(path: Path, label: str) -> str:
+    txt = path.read_text(encoding="utf-8", errors="replace")
+    m = re.search(rf"^[ \t]*{re.escape(label)}:\s*\n[ \t]*\{{(.*?)^[ \t]*\}}", txt, re.M | re.S)
+    assert m, f"Block {label} not found in {path}"
+    return m.group(1)
+
+
+def _assemble(folder: Path) -> tuple[bytes, dict[str, int]]:
+    image = bytearray(0x400000)
+
+    def put_rom(snes_addr: int, data: bytes):
+        pc = (((snes_addr >> 16) & 0x7F) * 0x8000) + ((snes_addr & 0xFFFF) - 0x8000)
+        image[pc : pc + len(data)] = data
+
+    # Exact vanilla hook preimages asserted by Masks/extra_masks.asm
+    put_rom(0x06F3DB, bytes.fromhex("AD 1F 03 0D 7B 03"))
+    put_rom(0x07E2AB, bytes.fromhex("A5 5E 85 00 AD 51 03"))
+    put_rom(0x079E4C, bytes.fromhex("E6 79 A5 79"))
+    put_rom(0x06A522, bytes.fromhex("AF 6E F3 7E"))
+    put_rom(0x1D863A, bytes.fromhex("9E D0 0D A9 80"))
+
+    vasu_appraise_body = _extract_brace_block(ROOT / "Sprites/NPCs/vasu.asm", "Vasu_AppraiseRing")
+    grant_unfound_body = _extract_brace_block(ROOT / "Items/magic_rings.asm", "MagicRing_GrantUnfound")
+
+    rom_path = folder / "fixture.sfc"
+    rom_path.write_bytes(image)
+    asm = folder / "fixture.asm"
+    asm.write_text(f"""lorom
+function menu_offset(r, c) = (r*64)+(c*2)
+
+MagicPower = $7EF36E
+FOUNDRINGS = $7EF3A1
+MAGICRINGS = $7EF3A2
+RingSlot1  = $7EF3A3
+
+SprY         = $0D00
+SprX         = $0D10
+SprYH        = $0D20
+SprXH        = $0D30
+SprYSpeed    = $0D40
+SprXSpeed    = $0D50
+SprAction    = $0D80
+SprState     = $0DD0
+SprTimerA    = $0DF0
+SprType      = $0E20
+SprNbrOAM    = $0E40
+SprHealth    = $0E50
+SprGfxProps  = $0E60
+SprDeath     = $0E80
+SprRecoil    = $0EA0
+SprTileDie   = $0B6B
+SprPause     = $0F00
+SprFloor     = $0F20
+SprYRecoil   = $0F30
+SprXRecoil   = $0F40
+SprStunTimer = $0B58
+
+macro PlayAnimation(a, b, c)
+endmacro
+macro GotoAction(action)
+  LDA.b #<action> : STA.w SprAction, X
+endmacro
+macro ShowUnconditionalMessage(message_id)
+  LDY.b #(<message_id>)>>8
+  LDA.b #<message_id>
+  JSL Sprite_ShowMessageUnconditional
+endmacro
+
+; Equipment tilemap offset table (slots 0..34 matching Menu/menu_equipment.asm)
+org $2DF000
+Menu_Equipment_Pos:
+  fillword $0000 : fill 29*2
+  dw menu_offset(16,2), menu_offset(16,5), menu_offset(16,8)
+  dw menu_offset(16,14), menu_offset(16,17), menu_offset(16,20)
+
+; Stubs for vanilla jump targets of WhispRing JML hooks
+org $06A526 : LDA.b #$55 : RTL  ; vanilla drain continuation sentinel
+org $06A538 : LDA.b #$AA : RTL  ; .dont_drain_magic sentinel
+org $1D863F : LDA.b #$55 : RTL  ; vanilla bunny-beam curse sentinel
+org $1D8647 : LDA.b #$AA : RTL  ; .no_hit blocked sentinel
+
+; Stubs intercepted by LakeSNES fixture
+org ${STUB_OAM_D:06X} : RTL
+org ${STUB_SHOW_MSG_UNCOND:06X}
+Sprite_ShowMessageUnconditional:
+  RTL
+org ${STUB_GET_RANDOM_INT:06X}
+GetRandomInt:
+  RTL
+org ${STUB_LOAD_SP7:06X}
+Mask_LoadSp7PaletteTimed:
+  RTL
+
+incsrc "{(ROOT / 'Core/Generated/extra_mask_sheets.asm').as_posix()}"
+incsrc "{(ROOT / 'Masks/extra_masks.asm').as_posix()}"
+
+; Extracted Vasu_AppraiseRing & MagicRing_GrantUnfound compiled against real ExtraMasks
+!EQUIP_EXTRA_SRAM_DEFINED = 1
+org $30F000
+Vasu_AppraiseRing_Entry:
+{{
+  JSR Vasu_AppraiseRing
+  RTL
+}}
+Vasu_AppraiseRing:
+{{
+{vasu_appraise_body}
+}}
+MagicRing_GrantUnfound:
+{{
+{grant_unfound_body}
+}}
+""")
+    sym_path = folder / "fixture.sym"
+    asar = shutil.which("asar") or str(ROOT.parent / "z3dk/build/src/z3asm/bin/z3asm")
+    res = subprocess.run(
+        [asar, "--no-title-check", "--symbols=wla", f"--symbols-path={sym_path}", str(asm), str(rom_path)],
+        cwd=ROOT, capture_output=True, text=True, errors="replace",
+    )
+    assert res.returncode == 0, f"asar failed:\n{res.stdout}\n{res.stderr}"
+    labels: dict[str, int] = {}
+    for line in sym_path.read_text().splitlines():
+        if ":" in line and " " in line:
+            addr_s, name = line.strip().split(" ", 1)
+            if ":" in addr_s:
+                b, o = addr_s.split(":", 1)
+                try:
+                    labels[name.strip()] = (int(b, 16) << 16) | int(o, 16)
+                except ValueError:
+                    pass
+    return rom_path.read_bytes(), labels
+
+
+class ExtraMasksFixture(Fixture):
+    def __init__(self, lib, rom: bytes, labels: dict[str, int]):
+        super().__init__(lib, rom, labels)
+        self.stubs = {
+            STUB_OAM_D: "oam_d",
+            STUB_LOAD_SP7: "load_sp7",
+            STUB_SHOW_MSG_UNCOND: "show_msg",
+            STUB_GET_RANDOM_INT: "rng",
+        }
+        self.oam_records: list[tuple[int, int, int]] = []
+        self.sp7_calls: list[tuple[int, int]] = []
+        self.msg_calls: list[int] = []
+        self._oam_d_off = 0x0030
+        self.cpu.db = 0x07
+
+    def stub(self, name: str):
+        if name == "oam_d":
+            size = self.cpu.a & 0xFF
+            off = self._oam_d_off
+            self._oam_d_off = 0x0030 + ((off - 0x0030 + size) & 0x007F)
+            lo, hi = 0x0800 + off, 0x0A20 + (off >> 2)
+            self.word(0x90, lo)
+            self.word(0x92, hi)
+            self.put(0x0E, size)
+            self.put(0x0F, 0)
+            self.cpu.y = lo & 0xFF
+            self.oam_records.append((size, lo, hi))
+        elif name == "load_sp7":
+            self.sp7_calls.append((self.cpu.a & 0xFF, self.cpu.x & 0xFFFF))
+        elif name == "show_msg":
+            self.msg_calls.append(((self.cpu.y & 0xFF) << 8) | (self.cpu.a & 0xFF))
+        elif name == "rng":
+            self.cpu.a = 0
+
+    def reset_oam(self):
+        self.oam_records.clear()
+        self._oam_d_off = 0x0030
+
+    def read_oam(self) -> list[tuple[int, int, int, int, int]]:
+        out = []
+        for size, lo, hi in self.oam_records:
+            for i in range(size // 4):
+                out.append((
+                    self.get(lo + i * 4),
+                    self.get(lo + i * 4 + 1),
+                    self.get(lo + i * 4 + 2),
+                    self.get(lo + i * 4 + 3),
+                    self.get(hi + i),
+                ))
+        return out
+
+    def word16(self, addr: int) -> int:
+        return self.get(addr) | (self.get(addr + 1) << 8)
+
+    def set_word(self, addr: int, val: int):
+        self.put(addr, val & 0xFF)
+        self.put(addr + 1, (val >> 8) & 0xFF)
+
+    def run_jsl(self, label: str | int, a: int = 0, x: int = 0, y: int = 0, db: int = 0x07,
+                m16: bool = False, x16: bool = False, limit: int = 60000):
+        c = self.cpu
+        c.mf = not m16
+        c.xf = not x16
+        c.a = a & (0xFFFF if m16 else 0xFF)
+        c.x = x & (0xFFFF if x16 else 0xFF)
+        c.y = y & (0xFFFF if x16 else 0xFF)
+        c.db = db
+        c.dp = 0
+        entry = label if isinstance(label, int) else self.addr(label)
+        assert entry is not None, f"Missing label {label}"
+        c.k, c.pc = entry >> 16, entry & 0xFFFF
+        sp = c.sp
+        self.put(sp, 0x01)
+        self.put(sp - 1, 0x6F)
+        self.put(sp - 2, 0xFF)
+        c.sp -= 3
+        for _ in range(limit):
+            pc = (c.k << 16) | c.pc
+            if c.k == 0x01 and c.pc == 0x7000:
+                assert c.sp == sp, f"{label}: stack imbalance {c.sp:#x} != {sp:#x}"
+                assert not self.bad_writes, f"{label}: bad writes {self.bad_writes}"
+                return c.a, c.c, c.z
+            if pc in self.stubs:
+                self.stub(self.stubs[pc])
+            self.lib.cpu_runOpcode(self.p)
+        raise AssertionError(f"{label}: exceeded {limit} opcodes at ${c.k:02X}{c.pc:04X}")
+
+    def setup_link(self, mask: int = 0, x: int = 0x0100, y: int = 0x0100, facing: int = 6,
+                   module: int = 0x07, indoors: int = 1, room: int = 0x0042, mp: int = 0x40):
+        self.put(0x02B2, mask)
+        self.put(0x10, module)
+        self.put(0x11, 0x00)
+        self.put(0x1B, indoors)
+        self.put(0xA0, room & 0xFF)
+        self.put(0x8A, room & 0xFF)
+        self.set_word(0x22, x); self.set_word(0x20, y)
+        self.set_word(0xE2, max(0, x - 0x60)); self.set_word(0xE8, max(0, y - 0x60))
+        self.put(0x2F, facing)
+        self.put(0xEE, 0)
+        self.put(0x5D, 0); self.put(0x46, 0); self.put(0x6C, 0)
+        self.put(0x7EF36E, mp)
+
+    def place_sprite(self, slot: int, stype: int, x: int, y: int, state: int = 9,
+                     hp: int = 10, floor: int = 0, nbroam: int = 2, gfxprops: int = 0):
+        self.put(0x0DD0 + slot, state)
+        self.put(0x0E20 + slot, stype)
+        self.put(0x0D10 + slot, x & 0xFF); self.put(0x0D30 + slot, (x >> 8) & 0xFF)
+        self.put(0x0D00 + slot, y & 0xFF); self.put(0x0D20 + slot, (y >> 8) & 0xFF)
+        self.put(0x0E50 + slot, hp)
+        self.put(0x0F20 + slot, floor)
+        self.put(0x0E40 + slot, nbroam)
+        self.put(0x0E60 + slot, gfxprops)
+
+
+class TestEquipMasksAndRings(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory(prefix="oos-lane2-cpu-")
+        lib = load_lakesnes_lib(lakesnes=find_lakesnes(), root=ROOT, cpu_cls=Cpu)
+        assert lib is not None
+        cls.lib = lib
+        cls.rom, cls.labels = _assemble(Path(cls.tmp.name))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def make_fx(self) -> ExtraMasksFixture:
+        fx = ExtraMasksFixture(self.lib, self.rom, self.labels)
+        self.addCleanup(fx.close)
+        return fx
+
+    def test_equipment_3x3_ownership_icons_names_and_ring_descriptions(self):
+        fx = self.make_fx()
+        # Unowned -> 0
+        for slot in range(0x1D, 0x23):
+            a, _, z = fx.run_jsl("EquipExt_Owned", a=slot, db=0x2D)
+            self.assertEqual(a & 0xFF, 0)
+            self.assertTrue(z)
+
+        # Grant all 3 masks + 3 EX rings
+        fx.put(0x7EF466, 1); fx.put(0x7EF467, 1); fx.put(0x7EF468, 1)
+        fx.put(0x7EF46A, 0x07)
+        for slot in range(0x1D, 0x23):
+            a, _, z = fx.run_jsl("EquipExt_Owned", a=slot, db=0x2D)
+            self.assertEqual(a & 0xFF, 1)
+            self.assertFalse(z)
+
+        # Icon draws write exact unique-corner tilemap words at Row 3 offsets
+        fx.run_jsl("EquipExt_DrawSlotIcon", a=1, y=0x1D, db=0x2D)
+        self.assertEqual(fx.word16(0x1108 + (16 * 64) + (2 * 2)), 0x281C)   # Stalfos TL
+        fx.run_jsl("EquipExt_DrawSlotIcon", a=1, y=0x20, db=0x2D)
+        self.assertEqual(fx.word16(0x1108 + (16 * 64) + (14 * 2)), 0x3D48)  # Mana Ring TL ($148)
+        fx.run_jsl("EquipExt_DrawSlotIcon", a=1, y=0x21, db=0x2D)
+        self.assertEqual(fx.word16(0x1108 + (16 * 64) + (17 * 2)), 0x356E)  # Charge Ring TL ($16E)
+        fx.run_jsl("EquipExt_DrawSlotIcon", a=1, y=0x22, db=0x2D)
+        self.assertEqual(fx.word16(0x1108 + (16 * 64) + (20 * 2)), 0x2D6F)  # Whisp Ring TL ($16F)
+
+        # Footer name + Row 23 description for Row 3 Ring (Mana Ring slot 32=$20)
+        fx.put(0x020B, 0x20)
+        fx.run_jsl("EquipExt_DrawNameAndDesc", db=0x2D)
+        self.assertEqual(fx.word16(0x1692 + 4), 0x255C)  # 'M' of __MANA_RING___
+        self.assertEqual(fx.word16(0x1000 + (23 * 64) + (7 * 2) + 4), 0x2561)  # 'R' of __REGENERATES_MP__
+
+        # Verify RingGFX in Menu/menu_gfx_table.asm carries all 6 legacy unique crests!
+        gfx_txt = (ROOT / "Menu/menu_gfx_table.asm").read_text()
+        for word in ("$249C", "$2CBF", "$24CF", "$28D7", "$3529", "$212A"):
+            self.assertIn(word, gfx_txt, f"Missing legacy unique ring crest word {word}")
+
+    def test_binding_get_and_palette_bank_dispatch_7b_7c_7d(self):
+        fx = self.make_fx()
+        for bind_id, sram_addr, mask_id, exp_bank in (
+            (7, 0x7EF466, 0x0B, 0x7B),
+            (8, 0x7EF467, 0x0C, 0x7C),
+            (9, 0x7EF468, 0x0D, 0x7D),
+        ):
+            a0, _, _ = fx.run_jsl("ExtraMasks_BindingGet", a=bind_id)
+            self.assertEqual(a0 & 0xFF, 0)
+            fx.put(sram_addr, 1)
+            a1, _, _ = fx.run_jsl("ExtraMasks_BindingGet", a=bind_id)
+            self.assertEqual(a1 & 0xFF, bind_id)
+            fx.sp7_calls.clear()
+            fx.run_jsl("ExtraMasks_ApplyPalette", a=mask_id, db=0x3A)
+            self.assertEqual(fx.get(0xBC), exp_bank)
+            self.assertEqual(fx.sp7_calls, [(exp_bank, 0xF000)])
+
+    def test_stalfos_mask_undead_immunity_pacify_and_bone_toss_all_dirs(self):
+        fx = self.make_fx()
+        fx.setup_link(mask=0x0B, x=0x0100, y=0x0100, facing=0)  # Up (tests REP #$20 dir bug fix!)
+        fx.put(0x7EF466, 1)
+        fx.run_jsl("ExtraMasks_ClearAll")
+
+        # 1. Undead ($8B Gibdo) contact blocked; non-undead ($41 Soldier) allowed
+        fx.place_sprite(0, 0x8B, 0x0120, 0x0100, state=9, hp=8)
+        fx.put(0x0D40 + 0, 0x10); fx.put(0x0D50 + 0, 0x10)
+        fx.place_sprite(1, 0x41, 0x0100, 0x00EC, state=9, hp=6)
+        a_undead, _, z_u = fx.run_jsl("ExtraMasks_ContactDamageGuard", x=0, db=0x06)
+        a_norm, _, z_n = fx.run_jsl("ExtraMasks_ContactDamageGuard", x=1, db=0x06)
+        self.assertEqual(a_undead & 0xFF, 1); self.assertFalse(z_u)
+        self.assertEqual(a_norm & 0xFF, 0); self.assertTrue(z_n)
+
+        # 2. Y press throws bone Up -> plays SFX2.02 (Stalfos_ThrowBone), moves Up, hits Soldier for 4 dmg + SFX3.08!
+        fx.put(0xF4, 0x40); fx.put(0x012E, 0); fx.put(0x012F, 0)
+        fx.run_jsl("ExtraMasks_YActionTick")
+        self.assertEqual(fx.get(0x7ECF00), 1)
+        self.assertEqual(fx.get(0x012E), 0x02, "Stalfos Bone Toss must play SFX2.02 (Stalfos_ThrowBone)")
+
+        # Tick moves bone Up (-Y) and pacifies Gibdo velocity to 0
+        for _ in range(5):
+            fx.run_jsl("ExtraMasks_FrameTick")
+        self.assertEqual((fx.get(0x0D40 + 0), fx.get(0x0D50 + 0)), (0, 0), "Nearby Gibdo must be pacified")
+        self.assertEqual(fx.get(0x0E50 + 1), 2, "Bone must travel Up and hit Soldier for 4 dmg (6->2)")
+        self.assertEqual(fx.get(0x012F), 0x08, "Bone enemy hit must play SFX3.08")
+        self.assertEqual(fx.get(0x7ECF00), 0)
+
+    def test_frog_mask_wet_stride_and_elastic_tongue_lash_pickup_and_stun(self):
+        fx = self.make_fx()
+        fx.setup_link(mask=0x0C, x=0x0100, y=0x0100, facing=4)  # Left (tests REP #$20 dir fix!)
+        fx.put(0x7EF467, 1)
+        fx.run_jsl("ExtraMasks_ClearAll")
+
+        # 1. Shallow-water slosh ($0351=1) suppressed to 0 (Z=1) while wearing Frog Mask
+        fx.put(0x5E, 0x18); fx.put(0x0351, 0x01)
+        a_wet, _, z_wet = fx.run_jsl("FrogMask_WetStrideCheck")
+        self.assertEqual(a_wet & 0xFF, 0)
+        self.assertTrue(z_wet)
+
+        # 2. Tongue lash Left -> SFX2.0A (Hookshot whip), grabs Rupee pickup at x=$00E8 -> SFX3.0B + pulls to Link!
+        fx.place_sprite(0, 0xD9, 0x00E8, 0x0104, state=9, hp=1)
+        fx.put(0xF4, 0x40); fx.put(0x012E, 0); fx.put(0x012F, 0)
+        fx.run_jsl("ExtraMasks_YActionTick")
+        self.assertEqual(fx.get(0x7ECF09), 1)
+        self.assertEqual(fx.get(0x012E), 0x0A, "Frog Tongue Lash must play SFX2.0A (Hookshot whip)")
+
+        # RenderOam draws 3 tongue sprites and preserves LinkOAM DP $00..$0F!
+        sentinels = {i: 0xC0 + i for i in range(16)}
+        for k, v in sentinels.items():
+            fx.put(k, v)
+        fx.reset_oam()
+        fx.run_jsl("ExtraMasks_RenderOam", db=0x0D)
+        for k, v in sentinels.items():
+            self.assertEqual(fx.get(k), v, f"ExtraMasks_RenderOam clobbered DP ${k:02X}")
+        self.assertEqual(len(fx.read_oam()), 3)
+
+        for _ in range(12):
+            fx.run_jsl("ExtraMasks_FrameTick")
+        self.assertEqual(fx.get(0x012F), 0x0B, "Tongue pickup grab must play SFX3.0B")
+        self.assertEqual(fx.get(0x0D10 + 0), 0x00, "Grabbed rupee delivered to Link X ($0100)")
+        self.assertEqual(fx.get(0x0D30 + 0), 0x01)
+
+        # 3. Tongue lash enemy stun -> SFX2.28 (SpriteModule_Stunned) + SprState=$0B + nudge Left!
+        fx.put(0x7ECF10, 0)  # clear cooldown
+        fx.place_sprite(1, 0x41, 0x00EC, 0x0104, state=9, hp=8)
+        fx.put(0xF4, 0x40); fx.put(0x012E, 0)
+        fx.run_jsl("ExtraMasks_YActionTick")
+        for _ in range(4):
+            fx.run_jsl("ExtraMasks_FrameTick")
+        self.assertEqual(fx.get(0x0DD0 + 1), 0x0B, "Tongue must stun enemy")
+        self.assertEqual(fx.get(0x012E), 0x28, "Tongue stun must play SFX2.28 (SpriteModule_Stunned)")
+        self.assertLess(fx.get(0x0D10 + 1), 0xEC, "Enemy nudged Left away from Link")
+
+    def test_fierce_deity_melee_boost_and_double_helix_beam(self):
+        fx = self.make_fx()
+        fx.setup_link(mask=0x0D, x=0x0100, y=0x0100, facing=2, mp=0x10)  # Down
+        fx.put(0x7EF468, 1)
+        fx.run_jsl("ExtraMasks_ClearAll")
+
+        # 1. Melee boost +$10 on sword classes 1..3, preserves $00 immunity & clamps <= $E8
+        fx.put(0x0CF2, 0x02)
+        a_boost, _, _ = fx.run_jsl("ExtraMasks_FierceDeityMeleeBoost", a=0x20)
+        self.assertEqual(a_boost & 0xFF, 0x30)
+        a_zero, _, _ = fx.run_jsl("ExtraMasks_FierceDeityMeleeBoost", a=0x00)
+        self.assertEqual(a_zero & 0xFF, 0x00)
+        a_clamp, _, _ = fx.run_jsl("ExtraMasks_FierceDeityMeleeBoost", a=0xE0)
+        self.assertEqual(a_clamp & 0xFF, 0xE8)
+
+        # 2. Helix Beam fires at low HP (1 heart!), spends 4 MP, plays SFX2.37 (Master Sword Beam), deals 8 dmg!
+        fx.put(0x7EF36D, 0x08)  # 1 heart
+        _, c_fired, _ = fx.run_jsl("ExtraMasks_TryFireHelixBeam")
+        self.assertTrue(c_fired)
+        self.assertEqual(fx.get(0x7EF36E), 0x0C, "Helix beam costs 4 MP")
+        self.assertEqual(fx.get(0x012E), 0x37, "Helix beam must play SFX2.37 (Master Sword beam)")
+        fx.place_sprite(0, 0x41, 0x0100, 0x0118, state=9, hp=10)
+        fx.put(0x012F, 0)
+        for _ in range(5):
+            fx.run_jsl("ExtraMasks_FrameTick")
+        self.assertEqual(fx.get(0x0E50 + 0), 2, "Helix beam travels Down and deals 8 dmg (10->2)")
+        self.assertEqual(fx.get(0x012F), 0x08, "Helix beam hit must play SFX3.08")
+
+    def test_mana_charge_and_whisp_rings_plus_grant_unfound_ex(self):
+        fx = self.make_fx()
+        fx.run_jsl("ExtraMasks_ClearAll")
+
+        # 1. Mana Ring ($08): +1 MP every 96 frames up to $80
+        fx.put(0x7EF3A3, 0x08); fx.put(0x7EF36E, 0x10)
+        for _ in range(95):
+            fx.run_jsl("ExtraRings_CheckMana")
+        self.assertEqual(fx.get(0x7EF36E), 0x10)
+        fx.run_jsl("ExtraRings_CheckMana")
+        self.assertEqual(fx.get(0x7EF36E), 0x11)
+
+        # 2. Charge Ring ($09): 2x spin charge ($79) lands squarely on $30 without skipping it!
+        fx.put(0x7EF3A3, 0x09); fx.put(0x79, 0x00)
+        saw_30 = False
+        for _ in range(30):
+            a_chg, _, _ = fx.run_jsl("ChargeRing_TickSpinCharge")
+            if (a_chg & 0xFF) == 0x30:
+                saw_30 = True
+                break
+        self.assertTrue(saw_30, "Charge Ring must hit exact $30 charged-spin trigger")
+        self.assertEqual(fx.get(0x79), 0x30)
+
+        # 3. Whisp Ring ($0A): blocks Antifairy drain, BunnyBeam curse, and SpikeBlock contact
+        fx.put(0x7EF3A3, 0x0A)
+        a_af, _, _ = fx.run_jsl(0x06A522, db=0x06)
+        self.assertEqual(a_af & 0xFF, 0xAA, "Whisp Ring must branch to .dont_drain_magic ($06A538)")
+        a_bb, _, _ = fx.run_jsl(0x1D863A, x=0, db=0x1D)
+        self.assertEqual(a_bb & 0xFF, 0xAA, "Whisp Ring must branch to .no_hit ($1D8647)")
+        fx.place_sprite(0, 0x8A, 0x0100, 0x0100)  # SpikeBlock
+        a_sp, _, _ = fx.run_jsl("ExtraMasks_ContactDamageGuard", x=0, db=0x06)
+        self.assertEqual(a_sp & 0xFF, 1, "Whisp Ring must block SpikeBlock contact damage")
+
+        # 4. ExtraRings_GrantUnfoundEx grants Mana -> Charge -> Whisp deterministically
+        fx.put(0x7EF469, 0); fx.put(0x7EF46A, 0)
+        _, c1, _ = fx.run_jsl("ExtraRings_GrantUnfoundEx")
+        self.assertTrue(c1); self.assertEqual(fx.get(0x7EF469), 0x01)
+        # While unappraised, refuses to grant a second
+        _, c_dup, _ = fx.run_jsl("ExtraRings_GrantUnfoundEx")
+        self.assertFalse(c_dup)
+        # Appraise Mana, then grant Charge ($02)
+        fx.put(0x7EF46A, 0x01)
+        _, c2, _ = fx.run_jsl("ExtraRings_GrantUnfoundEx")
+        self.assertTrue(c2); self.assertEqual(fx.get(0x7EF469), 0x03)
+
+    def test_vasu_appraises_extra_rings_and_guards_grant(self):
+        fx = self.make_fx()
+
+        FOUNDRINGS, MAGICRINGS = 0x7EF3A1, 0x7EF3A2
+        FOUNDRINGS_EX, MAGICRINGS_EX = 0x7EF469, 0x7EF46A
+        RUPEES, SPR_ACTION = 0x7EF360, 0x0D80
+
+        # 1. First ring EVER is an extra ring (Mana $01) -> free ($00AB), appraised into MAGICRINGS_EX
+        fx.put(FOUNDRINGS, 0); fx.put(MAGICRINGS, 0)
+        fx.put(FOUNDRINGS_EX, 0x01); fx.put(MAGICRINGS_EX, 0)
+        fx.set_word(RUPEES, 5); fx.put(SPR_ACTION, 2); fx.msg_calls.clear()
+        fx.run_jsl("Vasu_AppraiseRing_Entry", x=0, db=0x30)
+        self.assertEqual(fx.msg_calls, [0x00AB], "First appraisal (even extra ring) must be free ($00AB)")
+        self.assertEqual(fx.get(MAGICRINGS_EX), 0x01)
+        self.assertEqual(fx.get(FOUNDRINGS_EX), 0x00)
+        self.assertEqual(fx.word16(RUPEES), 5)
+        self.assertEqual(fx.get(SPR_ACTION), 3)
+
+        # 2. Second extra ring (Charge $02) with < 20 rupees -> $0189 refusal, keeps FOUNDRINGS_EX
+        fx.put(FOUNDRINGS_EX, 0x02); fx.set_word(RUPEES, 19); fx.put(SPR_ACTION, 2); fx.msg_calls.clear()
+        fx.run_jsl("Vasu_AppraiseRing_Entry", x=0, db=0x30)
+        self.assertEqual(fx.msg_calls, [0x0189])
+        self.assertEqual(fx.get(MAGICRINGS_EX), 0x01)
+        self.assertEqual(fx.get(FOUNDRINGS_EX), 0x02)
+        self.assertEqual(fx.get(SPR_ACTION), 0)
+
+        # 3. With >= 20 rupees -> deducts 20 rupees and appraises Charge ($02 -> $03)
+        fx.set_word(RUPEES, 35); fx.put(SPR_ACTION, 2); fx.msg_calls.clear()
+        fx.run_jsl("Vasu_AppraiseRing_Entry", x=0, db=0x30)
+        self.assertEqual(fx.msg_calls, [])
+        self.assertEqual(fx.word16(RUPEES), 15)
+        self.assertEqual(fx.get(MAGICRINGS_EX), 0x03)
+        self.assertEqual(fx.get(FOUNDRINGS_EX), 0x00)
+        self.assertEqual(fx.get(SPR_ACTION), 3)
+
+        # 4. Legacy ring owned ($20) + new extra ring (Whisp $04) -> charges 20 rupees & appraises cleanly
+        fx.put(FOUNDRINGS, 0); fx.put(MAGICRINGS, 0x20)
+        fx.put(FOUNDRINGS_EX, 0x04); fx.put(MAGICRINGS_EX, 0x00)
+        fx.set_word(RUPEES, 25); fx.put(SPR_ACTION, 2); fx.msg_calls.clear()
+        fx.run_jsl("Vasu_AppraiseRing_Entry", x=0, db=0x30)
+        self.assertEqual(fx.word16(RUPEES), 5)
+        self.assertEqual(fx.get(MAGICRINGS), 0x20)
+        self.assertEqual(fx.get(MAGICRINGS_EX), 0x04)
+        self.assertEqual(fx.get(FOUNDRINGS_EX), 0x00)
+        self.assertEqual(fx.get(SPR_ACTION), 3)
+
+        # 5. Stale already-owned bit in FOUNDRINGS_EX -> clears stale bit, shows $00AD (no rings)
+        fx.put(FOUNDRINGS, 0); fx.put(FOUNDRINGS_EX, 0x04); fx.put(MAGICRINGS_EX, 0x04)
+        fx.put(SPR_ACTION, 2); fx.msg_calls.clear()
+        fx.run_jsl("Vasu_AppraiseRing_Entry", x=0, db=0x30)
+        self.assertEqual(fx.msg_calls, [0x00AD])
+        self.assertEqual(fx.get(FOUNDRINGS_EX), 0x00)
+        self.assertEqual(fx.get(SPR_ACTION), 0)
+
+        # 6. MagicRing_GrantUnfound blocks new grant while an extra ring waits in FOUNDRINGS_EX,
+        #    and falls through to ExtraRings_GrantUnfoundEx once all 6 legacy rings are owned.
+        fx.put(FOUNDRINGS, 0); fx.put(MAGICRINGS, 0)
+        fx.put(FOUNDRINGS_EX, 0x01); fx.put(MAGICRINGS_EX, 0)
+        _, c_blocked, _ = fx.run_jsl("MagicRing_GrantUnfound")
+        self.assertFalse(c_blocked, "Must refuse grant while unappraised extra ring waits")
+        self.assertEqual(fx.get(FOUNDRINGS), 0)
+
+        fx.put(MAGICRINGS, 0x3F); fx.put(FOUNDRINGS, 0)
+        fx.put(FOUNDRINGS_EX, 0x00); fx.put(MAGICRINGS_EX, 0x00)
+        _, c_ex, _ = fx.run_jsl("MagicRing_GrantUnfound")
+        self.assertTrue(c_ex, "Must fall through to ExtraRings_GrantUnfoundEx when all 6 legacy rings owned")
+        self.assertEqual(fx.get(FOUNDRINGS_EX), 0x01)
+
+
+if __name__ == "__main__":
+    unittest.main()

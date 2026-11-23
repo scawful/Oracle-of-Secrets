@@ -152,13 +152,13 @@ BananaGFX:
   dw $341E, $341F, $342E, $342F ; Banana
 
 RingGFX:
-  dw $3049, $304A, $B049, $B04A ; Gray Ring
-  dw $2449, $244A, $A449, $A44A ; Red Ring
-  dw $2C49, $2C4A, $AC49, $AC4A ; Blue Ring
-  dw $3C49, $3C4A, $BC49, $BC4A ; Green Ring
-  dw $2849, $284A, $A849, $A84A ; Gold Ring
-  dw $3449, $344A, $B449, $B44A ; Silver Ring
-  dw $2049, $204A, $A049, $A04A ; Black Ring
+  dw $3049, $304A, $B049, $B04A ; Gray Ring (unowned)
+  dw $249C, $244A, $A449, $A44A ; Power Ring     (Red band + Sword TL $09C)
+  dw $2CBF, $2C4A, $AC49, $AC4A ; Armor Ring     (Blue band + Shield TL $0BF)
+  dw $24CF, $3C4A, $BC49, $BC4A ; Heart Ring     (Green band + Red Heart TL $0CF)
+  dw $28D7, $284A, $A849, $A84A ; Light Ring     (Gold band + Star TL $0D7)
+  dw $3529, $344A, $B449, $B44A ; Blast Ring     (Orange/Gold band + Bomb TL $129)
+  dw $212A, $204A, $A049, $A04A ; Steadfast Ring (Black/Bronze band + Anchor TL $12A)
 
 PineappleGFX:
   dw $3D7C, $3D7D, $356C, $756C ; Pineapple

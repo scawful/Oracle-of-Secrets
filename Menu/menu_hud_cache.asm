@@ -220,8 +220,12 @@ HUD_Update_Impl:
   SEP #$10
   LDA.l ItemBindingSavedX : BEQ .codex_own_zero
   CMP.b #(Menu_ItemIndex_End-Menu_ItemIndex) : BCS .codex_own_zero
+if defined("COL21_ITEMS_DEFINED")
+  JSL Col21_ReadItemSram_Long|$800000 : BRA .codex_own_ready
+else
   TAX : LDA.l Menu_AddressIndex-1, X : TAX
   LDA.l $7EF300, X : BRA .codex_own_ready
+endif
   .codex_own_zero
   LDA.b #$00
   .codex_own_ready

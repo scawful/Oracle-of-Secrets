@@ -33,6 +33,10 @@ EXTRA_DEFS = (
     'BombchuOwned = $7EF3AD\n'
     'SwitchHookOwned = $7EF3AE\n'
     'GaroMaskOwned = $7EF3AF\n'
+    'ClockworkBeetleOwned = $7EF45A\n'
+    'ThunderRodOwned = $7EF45B\n'
+    'LensOfTruthOwned = $7EF45C\n'
+    'FaroresWindOwned = $7EF45D\n'
 )
 
 

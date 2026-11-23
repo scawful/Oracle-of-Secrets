@@ -7,10 +7,11 @@
 ; .w, everything else .l. All routines return with M/X=8.
 ; WRAM: MenuFlow_* in Core/symbols.asm ($7E02BA-$7E02BF, not saved).
 
-; Visual row (top to bottom) of each Equipment E2 row:
-; 0 GEAR (top), 1 Mid (Masks 0-2 | Rings 6-8), 2 Bot (Masks 3-5 | Rings 9-11).
+; Visual row (top to bottom) of each Equipment 3x3 E2 row:
+; 0 GEAR (top), 1 Row1 (Masks 0-2 | Rings 6-8), 2 Row2 (Masks 3-5 | Rings 9-11),
+; 3 Row3 (Masks 29-31 | Rings 32-34).
 MenuFlow_EquipOrd:
-  db 0,1,2,2,0
+  db 0,1,2,3,0
 
 ; In: A = candidate row ordinal, $00 = candidate column. Out: A = cost.
 ; Cost = |row - source row| * 32 + the column measured from the entry
@@ -98,7 +99,7 @@ MenuFlow_Frame:
   RTL
 .equip
   LDA.b #$02 : STA.l MenuFlow_LastPage
-  LDA.w $020B : CMP.b #$1D : BCS .done
+  LDA.w $020B : CMP.b #$23 : BCS .done
   INC : STA.l MenuFlow_EquipCursor
 .done
   RTL
@@ -127,7 +128,7 @@ MenuFlow_RecordTurn:
   LDA.w $020B : CMP.b #$06 : BCS .done  ; Quest, no song: keep
   LDA.b #$03 : BRA .store               ; Quest songs: bottom row
 .equip
-  LDX.w $020B : CPX.b #$1D : BCS .clear
+  LDX.w $020B : CPX.b #$23 : BCS .clear
   LDA.l Menu_Equipment_Rows,X : TAX
   LDA.l MenuFlow_EquipOrd,X
   BRA .store
@@ -140,7 +141,7 @@ MenuFlow_RecordTurn:
 .map_top
   LDA.b #$00 : BRA .store               ; Map/Dungeon icons: top row (ordinal 0)
 .items
-  LDX.b #$17
+  LDX.b #$1B
 .find
   LDA.l Menu_CustomGridItems,X : CMP.w $0202 : BEQ .found
   DEX : BPL .find
@@ -150,8 +151,8 @@ MenuFlow_RecordTurn:
 .found
   TXA : LDX.b #$00
 .div
-  CMP.b #$06 : BCC .row
-  SBC.b #$06 : INX : BRA .div           ; C set from CMP
+  CMP.b #$07 : BCC .row
+  SBC.b #$07 : INX : BRA .div           ; C set from CMP
 .row
   TXA
 .store
@@ -171,7 +172,7 @@ MenuFlow_EquipRestore:
   SEP #$30
   LDA.l MenuFlow_CrossRow : BEQ .memory
   LDA.b #$FF : STA.b $02 : STA.b $03    ; best cost, best slot
-  LDX.b #$1C
+  LDX.b #$22
 .scan
   TXA : JSL Menu_Equipment_Owned_Long : BEQ .next
   LDA.l Menu_Equipment_Columns,X : STA.b $00
@@ -333,10 +334,13 @@ MenuFlow_ItemsEnter:
   LDA.l MenuFlow_CrossRow : BEQ .done
   LDA.b #$FF : STA.b $02 : STA.b $03
   LDA.b #$03 : STA.b $04                ; row of cell X
-  LDA.b #$05 : STA.b $05                ; column of cell X
-  LDX.b #$17
+  LDA.b #$06 : STA.b $05                ; column of cell X
+  LDX.b #$1B
 .scan
   LDA.l Menu_CustomGridItems,X : BEQ .next
+if defined("COL21_ITEMS_DEFINED")
+  JSL Col21_GridItemOwned_Long|$800000 : BCC .next
+else
   CMP.b #$1B : PHP
   PHX
   TAX : DEX
@@ -349,6 +353,7 @@ MenuFlow_ItemsEnter:
 .ordinary
   CMP.b #$00 : BEQ .next
 .owned
+endif
   LDA.b $05 : STA.b $00
   LDA.b $04
   JSR MenuFlow_Cost
@@ -356,7 +361,7 @@ MenuFlow_ItemsEnter:
   STA.b $02 : STX.b $03
 .next
   DEC.b $05 : BPL +
-  LDA.b #$05 : STA.b $05
+  LDA.b #$06 : STA.b $05
   DEC.b $04
 +
   DEX : BPL .scan

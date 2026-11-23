@@ -3,13 +3,21 @@
 ; Link_HandleYItem, and $0304 retains vanilla in-flight action bookkeeping.
 ; All entry points use 8-bit A/X/Y unless documented otherwise.
 
-; Return a validated binding (1-6), or 0. Keep X/Y. No unowned activation.
+; Return a validated binding (1-9), or 0. Keep X/Y. No unowned activation.
 MaskBinding_Get:
 {
   PHX
   LDA.l BoundMask : BEQ .none
   CMP.b #$06 : BEQ .garo
+if defined("EXTRA_MASKS_DEFINED")
+  BCC .legacy
+  CMP.b #$0A : BCS .none
+  JSL ExtraMasks_BindingGet|$800000
+  PLX : CMP.b #$00 : RTL
+.legacy
+else
   BCS .none
+endif
   DEC : TAX
   LDA.l .ownership, X : TAX
   LDA.l $7EF300, X : BEQ .none
@@ -67,8 +75,11 @@ endif
   TXA : DEC : TAX
   LDA.l Menu_AddressLong, X : TAY
   INX
-  PHX : TYX
-  LDA.l $7EF300, X
+  PHX : CPX.b #$1F : TYX : BCS .sram_f4
+  LDA.l $7EF300, X : BRA .got_val
+  .sram_f4
+  LDA.l $7EF400, X
+  .got_val
   PLX
   ; New independent ownership bytes may contain garbage in old saves.
   ; Match the menu/use checks: only exact 1 owns Byrna/Bombchu/Switch Hook.
@@ -107,6 +118,9 @@ if !DISABLE_ITEMS == 0
   JSL SwitchHook_Tick
 endif
   JSL GaroMask_Tick
+if defined("EXTRA_MASKS_DEFINED")
+  JSL ExtraMasks_YActionTick|$800000
+endif
   JSL MaskBinding_MigrateSelection
   ; Consume R centrally so no item handler sees the same transform press.
   ; Hookshot/Goldstar slot separation is a separate integration prerequisite.
@@ -145,11 +159,20 @@ endif
   CMP.b #$07 : BEQ .take_off
 if !ENABLE_HORSE_FORM == 1
   CMP.b #$09 : BNE +
-    LDA.l Horse_State : BNE .consume_y
-    LDA.l HorseGame_State : BNE .consume_y
+    LDA.l Horse_State : BEQ .horse_chk_game
+      BRL .consume_y
+    .horse_chk_game
+    LDA.l HorseGame_State : BEQ .horse_dismount
+      BRL .consume_y
+    .horse_dismount
     JSL HorseForm_Dismount
-    BRA .consume_y
+    BRL .consume_y
   +
+endif
+if defined("EXTRA_MASKS_DEFINED")
+  CMP.b #$0B : BCC .chk_blocked
+  CMP.b #$0E : BCC .take_off
+.chk_blocked
 endif
   CMP.b #$05 : BCS .blocked            ; Minish stays blocked
   ; An active form comes off first, regardless of the newly selected binding.
@@ -172,6 +195,16 @@ endif
   JSL Palette_ArmorAndGloves
   BRA .consume_y
   +
+if defined("EXTRA_MASKS_DEFINED")
+  CMP.b #$07 : BCC .put_legacy
+  CLC : ADC.b #$04                      ; 7->$0B Stalfos, 8->$0C Frog, 9->$0D Fierce Deity
+  PHA
+  JSL PlayerTransform
+  PLA : STA.w !CurrentMask
+  JSL Palette_ArmorAndGloves
+  BRA .consume_y
+.put_legacy
+endif
   PHA
   JSL PlayerTransform
   PLA : STA.w !CurrentMask : TAX
@@ -205,6 +238,10 @@ endif
   LDA.w !CurrentMask : BEQ .base_form
   CMP.b #$06 : BEQ .base_form
   CMP.b #$08 : BEQ .no_item            ; Garo's Y ability is handled above
+if defined("EXTRA_MASKS_DEFINED")
+  CMP.b #$0B : BEQ .no_item            ; Stalfos owns Y (Bone Toss)
+  CMP.b #$0C : BEQ .no_item            ; Frog owns Y (Tongue Lash)
+endif
   CMP.b #$07 : BNE .after_moosh_y
     ; Moosh uses Y for hover/slam and never routes Y/X items (e.g. Ocarina).
     LDA.b $5D : BNE .moosh_done

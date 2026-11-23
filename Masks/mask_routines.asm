@@ -47,6 +47,9 @@ if defined("WARDROBE_WRAM_DEFINED")
   LDA.b #$00 : STA.l WardrobeMenu_Active
 endif
   JSL DekuStick_Drop
+if defined("EXTRA_MASKS_DEFINED")
+  JSL ExtraMasks_ClearAll|$800000
+endif
   ; Volatile state shared by the Garo/Bombchu/Switch Hook/Gust Jar prototypes.
   PHX
   LDX.b #$11
@@ -76,6 +79,9 @@ ResetToLinkGraphics:
 {
   STZ.b DekuFloating
   JSL GaroMask_Clear
+if defined("EXTRA_MASKS_DEFINED")
+  JSL ExtraMasks_ClearAll|$800000
+endif
 if !ENABLE_HORSE_FORM == 1
   JSL HorseForm_ClearState
 endif
@@ -141,6 +147,9 @@ endif
 ForceResetMask_GameOver:
 {
   JSL DekuStick_Drop
+if defined("EXTRA_MASKS_DEFINED")
+  JSL ExtraMasks_ClearAll|$800000
+endif
   JSL LinkGraphics_ApplyD8Base
 if defined("KORL_MOUNT_DEFINED")
   JSL KORL_ClearState
@@ -169,6 +178,9 @@ ForceResetMask_SaveAndQuit:
   ; Always return to human Link ($02B2=0, $BC=$10) on Save & Quit so stale
   ; Dark World GBC form or mask sheets never bleed into Title / File Select.
   JSL DekuStick_Drop
+if defined("EXTRA_MASKS_DEFINED")
+  JSL ExtraMasks_ClearAll|$800000
+endif
   STZ.w !ZoraDiving
   STZ.b DekuFloating
   JSL GaroMask_Clear
@@ -205,6 +217,10 @@ if !ENABLE_HORSE_FORM == 1
                      CMP.b #$09 : BEQ .horse_form
 endif
                      CMP.b #$0A : BEQ .farore_form
+if defined("EXTRA_MASKS_DEFINED")
+                     CMP.b #$0B : BCC .original_sprite
+                     CMP.b #$0E : BCC .extra_mask_form
+endif
                         JMP   .original_sprite
 
   .deku_mask
@@ -254,6 +270,12 @@ endif
   LDA.b #$61 : STA.b $BC
   JSL UpdateFarorePalette
   RTL
+
+if defined("EXTRA_MASKS_DEFINED")
+  .extra_mask_form
+  JSL ExtraMasks_ApplyPalette|$800000
+  RTL
+endif
 
   .original_sprite
 if defined("WARDROBE_DEFINED")
@@ -483,6 +505,11 @@ LinkItem_CheckForSwordSwing_Masks:
   LDA !CurrentMask : BEQ .return
     CMP.b #$02 : BEQ .return  ; zora mask can use sword
       CMP.b #$06 : BEQ .return ; gbc link can use sword
+if defined("EXTRA_MASKS_DEFINED")
+      CMP.b #$0B : BCC .no_sword
+      CMP.b #$0E : BCC .return ; Stalfos ($0B), Frog ($0C), Fierce Deity ($0D) can use sword
+.no_sword
+endif
         LDA #$00
         RTL
   .return
@@ -1726,6 +1753,10 @@ if !ENABLE_HORSE_FORM == 1
   CMP.w #$0009 : BEQ .no_shield
 endif
   CMP.w #$000A : BEQ .no_shield ; Playable Farore: no shield draw
+if defined("EXTRA_MASKS_DEFINED")
+  CMP.w #$000C : BEQ .no_shield ; Frog Mask: no shield draw
+  CMP.w #$000D : BEQ .no_shield ; Fierce Deity: two-handed Helix Sword, no shield draw
+endif
   JSL HeavySword_Active : BCS .no_shield  ; heavy sword: no shield draw
 if !DISABLE_ITEMS == 0
   JSL FeatherFlip_IsActive : BCS .no_shield ; Roc's Feather flip: hide shield
@@ -1805,6 +1836,9 @@ if defined("KORL_MOUNT_DEFINED")
   JSL KORL_FrameTick
 endif
   JSL GaroMask_FrameTick
+if defined("EXTRA_MASKS_DEFINED")
+  JSL ExtraMasks_FrameTick|$800000
+endif
 if defined("OCARINA_SONGS_ENGINE_INCLUDED")
   JSL Ocarina_FrameTick_Long
 endif
@@ -1815,6 +1849,9 @@ if !DISABLE_ITEMS == 0
   JSL GustJar_FrameTick
   JSL FeatherFlip_FrameTick
   JSL TapRoll_FrameTick
+if defined("COL21_ITEMS_DEFINED")
+  JSL Col21Items_FrameTick|$800000
+endif
 endif
   JSL DekuStick_Main
 if defined("CONSUMABLE_HARVEST_DEFINED")

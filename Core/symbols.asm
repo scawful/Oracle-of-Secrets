@@ -271,6 +271,46 @@ MagicBean_WramEnd        = $7ECE53
 assert MagicBean_BackupBuf+396 == MagicBean_Scratch0
 assert MagicBean_WramEnd <= $7ECE60
 
+; Extra Masks (#7 Stalfos, #8 Frog, #9 Fierce Deity) & Extra Rings volatile state ($7ECF00-$7ECF1F).
+; Allocated exclusively in vanilla-free UNUSED_7EC900 strictly after MagicBean_WramEnd ($7ECE53)
+; and strictly below TimeState ($7EE000). Cleared on boot, unmask, and Save & Quit; not saved to SRAM.
+!EXTRA_MASK_WRAM_DEFINED    = 1
+ExtraMask_WramStart         = $7ECF00
+StalfosBone_Active          = $7ECF00 ; 0=inactive, 1=flying (~96 px @ 3 px/frame)
+StalfosBone_Timer           = $7ECF01 ; remaining flight frames (32..0)
+StalfosBone_Dir             = $7ECF02 ; facing 0=U, 2=D, 4=L, 6=R
+StalfosBone_XLo             = $7ECF03 ; 16-bit world X
+StalfosBone_XHi             = $7ECF04
+StalfosBone_YLo             = $7ECF05 ; 16-bit world Y
+StalfosBone_YHi             = $7ECF06
+StalfosBone_Cooldown        = $7ECF07 ; throw debounce frames
+StalfosBone_AreaKey         = $7ECF08 ; area/room low byte stamp (cancels on transition)
+FrogTongue_State            = $7ECF09 ; 0=idle, 1=extending, 2=retracting
+FrogTongue_Length           = $7ECF0A ; extension length in pixels (0..56)
+FrogTongue_Dir              = $7ECF0B ; facing 0=U, 2=D, 4=L, 6=R
+FrogTongue_TipXLo           = $7ECF0C ; 16-bit world tip X
+FrogTongue_TipXHi           = $7ECF0D
+FrogTongue_TipYLo           = $7ECF0E ; 16-bit world tip Y
+FrogTongue_TipYHi           = $7ECF0F
+FrogTongue_Cooldown         = $7ECF10 ; lash debounce frames
+FrogTongue_GrabSlot         = $7ECF11 ; grabbed pickup sprite slot (0..$0F) or $FF=none
+HelixBeam_Active            = $7ECF12 ; 0=inactive, 1=flying (~160 px @ 4 px/frame)
+HelixBeam_Timer             = $7ECF13 ; remaining flight frames (40..0)
+HelixBeam_Dir               = $7ECF14 ; facing 0=U, 2=D, 4=L, 6=R
+HelixBeam_XLo               = $7ECF15 ; 16-bit world X
+HelixBeam_XHi               = $7ECF16
+HelixBeam_YLo               = $7ECF17 ; 16-bit world Y
+HelixBeam_YHi               = $7ECF18
+HelixBeam_AreaKey           = $7ECF19 ; area/room low byte stamp
+HelixBeam_SpinPhase         = $7ECF1A ; helix wave oscillation counter
+ManaRing_Timer              = $7ECF1B ; 0..95 frame counter (+1 MP every 96 frames up to $80)
+ExtraMask_Reserved0         = $7ECF1C
+ExtraMask_Reserved1         = $7ECF1D
+ExtraMask_Reserved2         = $7ECF1E
+ExtraMask_Reserved3         = $7ECF1F
+ExtraMask_WramEnd           = $7ECF20
+assert ExtraMask_WramEnd == $7ECF20 && ExtraMask_WramEnd <= $7EE000
+
 ; Map page: the map request made on the page, run once by Menu_Exit.
 ; Separate conditional owner after the horse tail. $7E1EFE is Horse_AnchorArea
 ; when park-anywhere is on (the menu cleared her park on every open), so this
@@ -1390,27 +1430,54 @@ AbyssBoss_ActiveSlot = $7F5F91 ; active boss slot for NMI / shockwave coordinati
 AbyssBoss_WramEnd    = $7F5F92
 assert AbyssBoss_WramEnd <= $7F5FA2, "AbyssBoss WRAM escaped $7F5F86..$7F5FA1"
 
-; Lane 7 Eon Abyss GBC Enemy WRAM ($7F5FD0..$7F5FDF, after Lane 6 $7F5FC2..$7F5FCF)
-!ABYSS_GBC_ENEMIES_WRAM_DEFINED = 1
-AbyssGbcEnm_VariantsVramState = $7F5FD0 ; 0=idle, $80..$87=8-stage NMI DMA, $01=live ($5400-$57FF)
-AbyssGbcEnm_VariantsArea      = $7F5FD1 ; cached $8A (OW) or $A0 low byte (UW)
-AbyssGbcEnm_VariantsInd       = $7F5FD2 ; cached $00 (OW) or $80|($A1&1) (UW)
-AbyssGbcEnm_PoesStage         = $7F5FD3 ; reserved Poe Abyss 3-stage tag
-assert AbyssGbcEnm_PoesStage < $7F5FE0, "AbyssGbcEnm WRAM overlapped AbyssNpc ($7F5FE0)"
-
-; Eon Abyss GBC NPCs runtime Slot-3 & palette cache ($7F5FE0..$7F5FE6)
-AbyssNpc_LoadedPack  = $7F5FE0 ; 1B: active runtime pack ID (0..7), $FF = uninit
-AbyssNpc_AreaKeyLo   = $7F5FE1 ; 1B: cached $A0 low byte (UW) or $8A (OW)
-AbyssNpc_AreaKeyHi   = $7F5FE2 ; 1B: cached $A1 (UW) or $80 (OW)
-AbyssNpc_VramMode    = $7F5FE3 ; 1B: 0=full $C0..$FF, 1=low $C0..$DF, 2=high $E0..$FF
-AbyssNpc_Pal5Tag     = $7F5FE4 ; 1B: reserved palette 5 cache tag
-AbyssNpc_Pal6Tag     = $7F5FE5 ; 1B: reserved palette 6 cache tag
-AbyssNpc_AnimTick    = $7F5FE6 ; 1B: shared animation counter
-assert AbyssNpc_AnimTick+1 <= $7F5FE8, "AbyssNpc WRAM overlapped Slot1_LaneIndCache ($7F5FE8)"
-
-; Extended 12-owner Slot-1 indoor cache ($7F5FE8..$7F5FF3, leaves $7F5FF4..$7F5FFF free)
-Slot1_LaneIndCache   = $7F5FE8 ; 12B ($7F5FE8..$7F5FF3): per-owner last indoor flag
-assert Slot1_LaneIndCache+12 <= $7F6000, "Slot1_LaneIndCache exceeded $7F5FFF"
+; Col 21 Main Items volatile runtime state (Items/col21_items.asm, Bank $69).
+; Exclusive 40-byte slice inside vanilla-free UNUSED_7F5F02 ($7F5FC2..$7F5FE9),
+; strictly after Horse_ArrowVramLoaded (< $7F5FC2) and strictly below DMGTABLE ($7F6000).
+; Self-initialized via $3231 ("21") sentinel; volatile WRAM, never saved to SRAM.
+!COL21_ITEMS_WRAM_DEFINED = 1
+Col21_WramStart       = $7F5FC2
+Col21_Magic           = $7F5FC2 ; word: $3231 ("21") cold-init sentinel
+Beetle_Active         = $7F5FC4 ; 0=idle, 1=flying
+Beetle_Timer          = $7F5FC5 ; remaining flight frames (180..0)
+Beetle_XLo            = $7F5FC6 ; 16-bit world X
+Beetle_XHi            = $7F5FC7
+Beetle_YLo            = $7F5FC8 ; 16-bit world Y
+Beetle_YHi            = $7F5FC9
+Beetle_Dir            = $7F5FCA ; 0=U, 2=D, 4=L, 6=R
+Beetle_Anim           = $7F5FCB ; wing flap animation counter
+Beetle_SavedRoomLo    = $7F5FCC ; room/area stamp for transition auto-cancel
+Beetle_SavedRoomHi    = $7F5FCD ; ($1B&1) | (($A1&1)<<1)
+Beetle_PrevHp         = $7F5FCE ; Link CurrentHealth at launch (damage auto-cancel)
+Thunder_Active        = $7F5FCF ; 0=idle, 1=bolt flying, 2=chain-arc flash
+Thunder_Timer         = $7F5FD0 ; remaining flight (36) or arc flash (12) frames
+Thunder_Dir           = $7F5FD1 ; 0=U, 2=D, 4=L, 6=R
+Thunder_XLo           = $7F5FD2 ; 16-bit bolt world X
+Thunder_XHi           = $7F5FD3
+Thunder_YLo           = $7F5FD4 ; 16-bit bolt world Y
+Thunder_YHi           = $7F5FD5
+Thunder_ArcCount      = $7F5FD6 ; secondary arc targets struck (0..2)
+Thunder_Arc1XLo       = $7F5FD7 ; secondary arc target 1 world XY
+Thunder_Arc1XHi       = $7F5FD8
+Thunder_Arc1YLo       = $7F5FD9
+Thunder_Arc1YHi       = $7F5FDA
+Thunder_Arc2XLo       = $7F5FDB ; secondary arc target 2 world XY
+Thunder_Arc2XHi       = $7F5FDC
+Thunder_Arc2YLo       = $7F5FDD
+Thunder_Arc2YHi       = $7F5FDE
+Lens_Active           = $7F5FDF ; 0=off, 1=true-sight active
+Lens_DrainTimer       = $7F5FE0 ; frames until next 1-MP drain (16..1)
+Lens_SavedTM          = $7F5FE1 ; saved $1C (TMQ main screen layers)
+Lens_SavedTS          = $7F5FE2 ; saved $1D (TSQ subscreen layers)
+Lens_SavedCGWSEL      = $7F5FE3 ; saved $9A (CGADSUBQ color math)
+Lens_SavedRoomLo      = $7F5FE4 ; room/area stamp for transition auto-deactivate
+Lens_SavedRoomHi      = $7F5FE5 ; ($1B&1) | (($A1&1)<<1)
+Lens_PpuSaved         = $7F5FE6 ; 1 when $1C/$1D/$9A saved & pending restore
+Farore_WarpPending    = $7F5FE7 ; 1 while cross-room dungeon warp awaits Submode $00
+Farore_Cooldown       = $7F5FE8 ; brief post-use debounce frames
+Farore_SavedPrevSub   = $7F5FE9 ; last observed $11 submode during warp
+Col21_WramEnd         = $7F5FEA
+assert Col21_WramStart == $7F5FC2 && Col21_WramEnd == $7F5FEA
+assert Col21_WramEnd <= $7F6000, "Col 21 items WRAM overlapped DMGTABLE ($7F6000)"
 
 ; World-aware Overworld Maple Event transient WRAM ($7F5A58..$7F5A88 inside UNUSED_7F5A58..$7F5AFF).
 !MAPLE_EVENT_WRAM_DEFINED = 1
@@ -1431,4 +1498,28 @@ MapleEvent_BroomYLo      = $7F5A82 ; 1B: detached broom world Y low byte
 MapleEvent_BroomYHi      = $7F5A83 ; 1B: detached broom world Y high byte
 MapleEvent_DropSlots     = $7F5A84 ; 5B ($7F5A84..$7F5A88): spawned collectible sprite slots ($FF=empty)
 MapleEvent_WramEnd       = $7F5A89
-assert MapleEvent_WramEnd <= $7F5B00, "MapleEvent transient WRAM overlapped TEXTDECOMP ($7F5B00)"
+assert MapleEvent_WramEnd <= $7F5A90, "MapleEvent transient WRAM overlapped AbyssGbc_ItemsFx ($7F5A90)"
+
+; Reserved inside UNUSED_7F5A58: $7F5A90..$7F5A9F = AbyssGbc_ItemsFx_* (Items/abyss_gbc_items_fx.asm)
+
+; Lane 7 Eon Abyss GBC Enemy WRAM ($7F5AA0..$7F5AAF inside UNUSED_7F5A58)
+!ABYSS_GBC_ENEMIES_WRAM_DEFINED = 1
+AbyssGbcEnm_VariantsVramState = $7F5AA0 ; 0=idle, $80..$87=8-stage NMI DMA, $01=live ($5400-$57FF)
+AbyssGbcEnm_VariantsArea      = $7F5AA1 ; cached $8A (OW) or $A0 low byte (UW)
+AbyssGbcEnm_VariantsInd       = $7F5AA2 ; cached $00 (OW) or $80|($A1&1) (UW)
+AbyssGbcEnm_PoesStage         = $7F5AA3 ; reserved Poe Abyss 3-stage tag
+assert AbyssGbcEnm_PoesStage < $7F5AB0, "AbyssGbcEnm WRAM overlapped AbyssNpc ($7F5AB0)"
+
+; Eon Abyss GBC NPCs runtime Slot-3 & palette cache ($7F5AB0..$7F5AB6 inside UNUSED_7F5A58)
+AbyssNpc_LoadedPack  = $7F5AB0 ; 1B: active runtime pack ID (0..7), $FF = uninit
+AbyssNpc_AreaKeyLo   = $7F5AB1 ; 1B: cached $A0 low byte (UW) or $8A (OW)
+AbyssNpc_AreaKeyHi   = $7F5AB2 ; 1B: cached $A1 (UW) or $80 (OW)
+AbyssNpc_VramMode    = $7F5AB3 ; 1B: 0=full $C0..$FF, 1=low $C0..$DF, 2=high $E0..$FF
+AbyssNpc_Pal5Tag     = $7F5AB4 ; 1B: reserved palette 5 cache tag
+AbyssNpc_Pal6Tag     = $7F5AB5 ; 1B: reserved palette 6 cache tag
+AbyssNpc_AnimTick    = $7F5AB6 ; 1B: shared animation counter
+assert AbyssNpc_AnimTick+1 <= $7F5AC0, "AbyssNpc WRAM overlapped Slot1_LaneIndCache ($7F5AC0)"
+
+; Extended 12-owner Slot-1 indoor cache ($7F5AC0..$7F5ACB inside UNUSED_7F5A58; leaves $7F5ACC..$7F5AFF free)
+Slot1_LaneIndCache   = $7F5AC0 ; 12B ($7F5AC0..$7F5ACB): per-owner last indoor flag
+assert Slot1_LaneIndCache+12 <= $7F5B00, "Slot1_LaneIndCache overlapped TEXTDECOMP ($7F5B00)"

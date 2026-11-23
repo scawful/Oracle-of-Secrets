@@ -23,15 +23,15 @@ assert !GfxSheet_TableDone == 1, "Core/gfx_sheet_table.asm must finish before It
 
 !ABYSS_ITEMS_FX_NMI_UPLOAD = 1
 
-; Transient WRAM inside UNUSED_7F5F02 tail ($7F5FC2..$7F5FFF, clear of Horse $7F5FA2..$7F5FC1)
-AbyssGbc_ItemsFx_WramTag    = $7F5FC2 ; #$A6 once WRAM (GFX_SWORD + GFX_ITEMS) synced
-AbyssGbc_ItemsFx_WramWorld  = $7F5FC3 ; #$00 (LW/SW) or #$40 (Eon Abyss)
-AbyssGbc_ItemsFx_VramTag    = $7F5FC4 ; #$A6 once VRAM ($4000..$43FF) synced
-AbyssGbc_ItemsFx_VramWorld  = $7F5FC5 ; #$00 (LW/SW) or #$40 (Eon Abyss)
-AbyssGbc_ItemsFx_NmiPending = $7F5FC6 ; $00=idle, $80..$9F=32x4-tile NMI upload ($73+$79)
-AbyssGbc_ItemsFx_WramSword  = $7F5FC7 ; last Sword ($7EF359) level synced to $7E9000 in Abyss
-AbyssGbc_ItemsFx_PlaneOr    = $7F5FC8 ; 8B scratch ($7F5FC8..$7F5FCF) for 3bpp->4bpp conversion
-assert AbyssGbc_ItemsFx_PlaneOr+8 <= $7F6000, "AbyssGbc_ItemsFx WRAM escaped UNUSED_7F5F02"
+; Transient WRAM inside UNUSED_7F5A58..$7F5AFF ($7F5A90..$7F5A9D, after MapleEvent $7F5A58..$7F5A88)
+AbyssGbc_ItemsFx_WramTag    = $7F5A90 ; #$A6 once WRAM (GFX_SWORD + GFX_ITEMS) synced
+AbyssGbc_ItemsFx_WramWorld  = $7F5A91 ; #$00 (LW/SW) or #$40 (Eon Abyss)
+AbyssGbc_ItemsFx_VramTag    = $7F5A92 ; #$A6 once VRAM ($4000..$43FF) synced
+AbyssGbc_ItemsFx_VramWorld  = $7F5A93 ; #$00 (LW/SW) or #$40 (Eon Abyss)
+AbyssGbc_ItemsFx_NmiPending = $7F5A94 ; $00=idle, $80..$9F=32x4-tile NMI upload ($73+$79)
+AbyssGbc_ItemsFx_WramSword  = $7F5A95 ; last Sword ($7EF359) level synced to $7E9000 in Abyss
+AbyssGbc_ItemsFx_PlaneOr    = $7F5A96 ; 8B scratch ($7F5A96..$7F5A9D) for 3bpp->4bpp conversion
+assert AbyssGbc_ItemsFx_PlaneOr+8 <= $7F5AA0, "AbyssGbc_ItemsFx WRAM overlapped AbyssGbcEnm ($7F5AA0)"
 
 !AbyssGbc_GfxSheetBank = $23FD00
 !AbyssGbc_GfxSheetHigh = $23FE00

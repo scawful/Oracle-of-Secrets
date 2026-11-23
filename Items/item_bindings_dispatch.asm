@@ -126,13 +126,19 @@ ItemBindings_Route:
   PLY : PLX : CLC : RTL
 }
 
-; M8/X8 near helper for Action == #$0D (Fishing Rod $10, Byrna $1B, Portal $19).
+; M8/X8 near helper for Action == #$0D (Fishing Rod $10, Byrna $1B, Portal $19, Col21 $1F..$22).
 ; Out: A = 0 -> release latch immediately, 1 -> busy, 2 -> fall through to .held.
 ItemBindings_RodOrByrna:
 {
-  LDA.l ItemBindingLogical : CMP.b #$10 : BNE .byrna
+  LDA.l ItemBindingLogical : CMP.b #$10 : BNE .not_fishing
     LDA.l $7F5BA2 : BNE .busy
     BRA .held
+  .not_fishing
+if defined("COL21_ITEMS_DEFINED")
+  CMP.b #$1F : BNE .byrna
+    LDA.l Beetle_Active : BNE .busy
+    BRA .held
+endif
   .byrna
   CMP.b #$1B : BNE .held
     LDA.l ItemBindingButton : CMP.b #$02 : BNE .byrna_y
@@ -221,8 +227,13 @@ ItemBindings_RestoreY:
   CMP.b #$18 : BCC .done                ; Deku..Stone: R binding
   .grid
   TAX
-  LDA.l Menu_AddressLong-1, X : PHX : TAX
-  LDA.l $7EF300, X : PLX
+  LDA.l Menu_AddressLong-1, X : PHX
+  CPX.b #$1F : TAX : BCS .sram_f4
+  LDA.l $7EF300, X : BRA .got_val
+.sram_f4
+  LDA.l $7EF400, X
+.got_val
+  PLX
   CPX.b #$1B : BCC .ordinary
   CMP.b #$01 : BNE .done                ; logical cells: exactly 1 owns
   .ordinary

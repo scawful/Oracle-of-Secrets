@@ -30,6 +30,12 @@ org $07AF3E ; Cane of Byrna
 LinkItem_FishingRodAndPortalRod:
 {
   %SelectedItem()
+if defined("COL21_ITEMS_DEFINED")
+  CMP.b #$1F : BCC .not_col21
+    JSL Col21Items_Dispatch|$800000
+    RTS
+  .not_col21
+endif
   CMP.b #$1B : BNE .not_byrna
     JSR LinkItem_RestoredByrna
     RTS

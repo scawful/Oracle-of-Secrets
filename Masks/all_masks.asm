@@ -13,6 +13,9 @@
 ; 08 = Garo Master
 ; 09 = Horse Form
 ; 0A = Playable Farore Form (Bank $61)
+; 0B = Stalfos Mask (Bank $7B)
+; 0C = Frog Mask (Bank $7C)
+; 0D = Fierce Deity Mask (Bank $7D)
 !CurrentMask  = $02B2
 
 ; Indexed by the bank number
@@ -63,6 +66,7 @@ assert GaroCooldown < $0800
 assert GaroLungeTimer == $07FF
 
 !KORL_MOUNT_DEFINED = 1
+!EXTRA_MASKS_DEFINED = 1
 
 incsrc "Masks/mask_routines.asm"
 
@@ -180,3 +184,8 @@ org $628000 ; @manifest-org-bank=$62
 assert pc() <= $62C000, "Shrine of Origins exceeded Bank $62 low half ($628000-$62BFFF)"
 print "End of Shrine of Origins (Bank $62)", pc
 pullpc
+
+; Extra 3x3 Equipment Masks (#7 Stalfos $7B, #8 Frog $7C, #9 Fierce Deity $7D)
+; and Extra Rings (#7 Mana, #8 Charge, #9 Whisp) runtime in Bank $6C:D000..$6C:FFFF.
+incsrc "Core/Generated/extra_mask_sheets.asm"
+incsrc "Masks/extra_masks.asm"

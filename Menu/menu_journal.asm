@@ -129,7 +129,7 @@ MenuFlow_RecordTurnV2_Long:
 .top_row
   LDA.b #$00 : BRA .store
 .items
-  LDX.b #$17
+  LDX.b #$1B
 .find
   LDA.l Menu_CustomGridItems,X : CMP.w $0202 : BEQ .found
   DEX : BPL .find
@@ -139,8 +139,8 @@ MenuFlow_RecordTurnV2_Long:
 .found
   TXA : LDX.b #$00
 .div
-  CMP.b #$06 : BCC .row
-  SBC.b #$06 : INX : BRA .div
+  CMP.b #$07 : BCC .row
+  SBC.b #$07 : INX : BRA .div
 .row
   TXA
 .store

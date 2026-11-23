@@ -27,6 +27,14 @@ RECLAIMED_UI_TILES = frozenset((0x12B, 0x12C, 0x12D, 0x12E, 0x12F,
                                 0x139, 0x13F, 0x14F, 0x16D, 0x17A, 0x17B))
 SHIELD_TILES = frozenset((0x080, 0x081, 0x08D, 0x08E, 0x09F, 0x0FD, 0x0FE, 0x0FF))
 SLINGSHOT_TILES = frozenset((0x125, 0x126, 0x127, 0x128))
+COL21_ITEMS_TILES = frozenset((0x052, 0x053, 0x054, 0x058, 0x059, 0x05B, 0x05C, 0x05D, 0x0A7, 0x0A9))
+EQUIP_MASKS_RINGS_TILES = frozenset((
+    0x01C, 0x028, 0x02D, 0x030,  # Stalfos Mask (AHE $066/$067/$076/$077)
+    0x048, 0x050,                 # Frog Mask (orig_frog H-flip)
+    0x056, 0x061,                 # Fierce Deity Mask (Thunder Wool 14px shape H-flip)
+    0x09C, 0x0BF, 0x0CF, 0x0D7,   # Ring TL crests: Power, Armor, Heart, Light
+    0x129, 0x12A, 0x148, 0x16E, 0x16F,  # Ring TL crests: Blast, Steadfast, Mana, Charge, Whisp
+))
 
 
 def _validate_reclaimed_block(spec, path, block_key, expected_tiles, label, seen_tiles):
@@ -75,7 +83,7 @@ def read_spec(path):
     path = Path(path)
     spec = json.loads(path.read_text())
     required_keys = {'schema_version', 'start', 'capacity', 'canonical_blank_tile', 'sheets', 'icons'}
-    optional_keys = {'ui_tiles', 'shield_tiles', 'slingshot_tiles'}
+    optional_keys = {'ui_tiles', 'shield_tiles', 'slingshot_tiles', 'col21_items_tiles', 'equip_masks_rings_tiles'}
     require(type(spec) is dict and required_keys <= set(spec) <= (required_keys | optional_keys),
             'invalid menu icon spec keys')
     require(spec['schema_version'] == 1, 'unsupported menu icon schema')
@@ -114,6 +122,8 @@ def read_spec(path):
         ('ui_tiles', RECLAIMED_UI_TILES, 'ui'),
         ('shield_tiles', SHIELD_TILES, 'shield'),
         ('slingshot_tiles', SLINGSHOT_TILES, 'slingshot'),
+        ('col21_items_tiles', COL21_ITEMS_TILES, 'col21_items'),
+        ('equip_masks_rings_tiles', EQUIP_MASKS_RINGS_TILES, 'equip_masks_rings'),
     ):
         seen_tiles |= _validate_reclaimed_block(spec, path, block_key, expected_tiles, label, seen_tiles)
     return spec
@@ -171,7 +181,7 @@ def build(spec_path, base_rom, root=None):
             sheet, offset = tile_location(tile)
             require(bases[sheet][offset:offset+16] == bytes(16), f'tile ${tile:03X} is not empty in editable base')
             modified[sheet][offset:offset+16] = pixels[quadrant*16:(quadrant+1)*16]
-    for block_key, label in (('ui_tiles', 'ui'), ('shield_tiles', 'shield'), ('slingshot_tiles', 'slingshot')):
+    for block_key, label in (('ui_tiles', 'ui'), ('shield_tiles', 'shield'), ('slingshot_tiles', 'slingshot'), ('col21_items_tiles', 'col21_items'), ('equip_masks_rings_tiles', 'equip_masks_rings')):
         if block_key in spec:
             block = spec[block_key]
             pixels = (spec_path.parent/block['source']).read_bytes()
@@ -247,7 +257,7 @@ def main():
             require(not stale, 'stale generated menu icon sheets: '+', '.join(stale))
         else:
             sources = [args.base_rom, spec_path] + [spec_path.parent/i['source'] for i in spec['icons']]
-            for block_key in ('ui_tiles', 'shield_tiles', 'slingshot_tiles'):
+            for block_key in ('ui_tiles', 'shield_tiles', 'slingshot_tiles', 'col21_items_tiles', 'equip_masks_rings_tiles'):
                 if block_key in spec:
                     sources.append(spec_path.parent/spec[block_key]['source'])
             write_outputs(out, files, sources)

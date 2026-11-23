@@ -1621,8 +1621,9 @@ def _write_sky_map32_planes(
 
     m32_table = list(ctx.map32_table)
     m32_lookup: dict[tuple[int, int, int, int], int] = {}
-    for idx, q in enumerate(m32_table):
-        m32_lookup.setdefault(q, idx)
+    for idx in sorted(used_t32):
+        if 0 <= idx < len(m32_table):
+            m32_lookup.setdefault(m32_table[idx], idx)
     free_t32 = [idx for idx in range(len(m32_table)) if idx not in used_t32]
 
     blocked_bytes = set(other_bytes)

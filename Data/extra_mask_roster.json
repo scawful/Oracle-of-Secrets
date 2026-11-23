@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "palette_offset_in_bank": "0xF000",
+  "masks": [
+    {
+      "id": 1,
+      "bound_mask": 7,
+      "current_mask": "0x0B",
+      "slug": "stalfos",
+      "name": "STALFOS MASK",
+      "bank": "0x7B",
+      "source_kind": "zspr",
+      "source_path": "/Users/scawful/Zelda/stalfos.1.zspr"
+    },
+    {
+      "id": 2,
+      "bound_mask": 8,
+      "current_mask": "0x0C",
+      "slug": "frog",
+      "name": "FROG MASK",
+      "bank": "0x7C",
+      "source_kind": "zspr",
+      "source_path": "/Users/scawful/Zelda/froglink.4.zspr"
+    },
+    {
+      "id": 3,
+      "bound_mask": 9,
+      "current_mask": "0x0D",
+      "slug": "fierce_deity",
+      "name": "FIERCE DEITY",
+      "bank": "0x7D",
+      "source_kind": "zspr",
+      "source_path": "/Users/scawful/Zelda/fierce-deity-link.3.zspr"
+    }
+  ]
+}

@@ -888,11 +888,16 @@ WallSel_KitPatch0:  ; glacia_estate_timber: 35 chars
   RTS
 WallSel_KitPatch1:  ; glacia_cave_art17: 51 chars
   LDA.b #$00
+  STA.l $7EFE00+$0C3
+  STA.l $7EFE00+$0CD
+  STA.l $7EFE00+$0D1
+  STA.l $7EFE00+$0E9
+  STA.l $7EFE00+$0EA
+  STA.l $7EFE00+$185
   STA.l $7EFE00+$18C
   LDA.b #$01
   STA.l $7EFE00+$0C0
   STA.l $7EFE00+$0C2
-  STA.l $7EFE00+$0C3
   STA.l $7EFE00+$0C4
   STA.l $7EFE00+$0C5
   STA.l $7EFE00+$0C7
@@ -900,10 +905,8 @@ WallSel_KitPatch1:  ; glacia_cave_art17: 51 chars
   STA.l $7EFE00+$0CA
   STA.l $7EFE00+$0CB
   STA.l $7EFE00+$0CC
-  STA.l $7EFE00+$0CD
   STA.l $7EFE00+$0CE
   STA.l $7EFE00+$0CF
-  STA.l $7EFE00+$0D1
   STA.l $7EFE00+$0D7
   STA.l $7EFE00+$0D8
   STA.l $7EFE00+$0DA
@@ -915,8 +918,6 @@ WallSel_KitPatch1:  ; glacia_cave_art17: 51 chars
   STA.l $7EFE00+$0E6
   STA.l $7EFE00+$0E7
   STA.l $7EFE00+$0E8
-  STA.l $7EFE00+$0E9
-  STA.l $7EFE00+$0EA
   STA.l $7EFE00+$0F5
   STA.l $7EFE00+$0F6
   STA.l $7EFE00+$0F7
@@ -924,7 +925,6 @@ WallSel_KitPatch1:  ; glacia_cave_art17: 51 chars
   STA.l $7EFE00+$0F9
   STA.l $7EFE00+$0FA
   STA.l $7EFE00+$184
-  STA.l $7EFE00+$185
   STA.l $7EFE00+$186
   STA.l $7EFE00+$194
   STA.l $7EFE00+$195
@@ -947,7 +947,21 @@ WallSel_KitPatch1:  ; glacia_cave_art17: 51 chars
   RTS
 WallSel_KitPatch2:  ; d6_goron_timber: 65 chars
   LDA.b #$00
+  STA.l $7EFE00+$047
+  STA.l $7EFE00+$048
+  STA.l $7EFE00+$049
+  STA.l $7EFE00+$04A
+  STA.l $7EFE00+$057
+  STA.l $7EFE00+$05F
   STA.l $7EFE00+$068
+  STA.l $7EFE00+$0A7
+  STA.l $7EFE00+$0AE
+  STA.l $7EFE00+$0CF
+  STA.l $7EFE00+$0D5
+  STA.l $7EFE00+$0D6
+  STA.l $7EFE00+$0D7
+  STA.l $7EFE00+$0DE
+  STA.l $7EFE00+$0DF
   LDA.b #$01
   STA.l $7EFE00+$040
   STA.l $7EFE00+$041
@@ -955,10 +969,6 @@ WallSel_KitPatch2:  ; d6_goron_timber: 65 chars
   STA.l $7EFE00+$043
   STA.l $7EFE00+$044
   STA.l $7EFE00+$046
-  STA.l $7EFE00+$047
-  STA.l $7EFE00+$048
-  STA.l $7EFE00+$049
-  STA.l $7EFE00+$04A
   STA.l $7EFE00+$04B
   STA.l $7EFE00+$04C
   STA.l $7EFE00+$04F
@@ -968,11 +978,9 @@ WallSel_KitPatch2:  ; d6_goron_timber: 65 chars
   STA.l $7EFE00+$053
   STA.l $7EFE00+$054
   STA.l $7EFE00+$056
-  STA.l $7EFE00+$057
   STA.l $7EFE00+$058
   STA.l $7EFE00+$05B
   STA.l $7EFE00+$05C
-  STA.l $7EFE00+$05F
   STA.l $7EFE00+$060
   STA.l $7EFE00+$061
   STA.l $7EFE00+$069
@@ -990,23 +998,15 @@ WallSel_KitPatch2:  ; d6_goron_timber: 65 chars
   STA.l $7EFE00+$09E
   STA.l $7EFE00+$09F
   STA.l $7EFE00+$0A6
-  STA.l $7EFE00+$0A7
   STA.l $7EFE00+$0AB
   STA.l $7EFE00+$0AC
   STA.l $7EFE00+$0AD
-  STA.l $7EFE00+$0AE
   STA.l $7EFE00+$0AF
   STA.l $7EFE00+$0C7
   STA.l $7EFE00+$0CE
-  STA.l $7EFE00+$0CF
   STA.l $7EFE00+$0D2
   STA.l $7EFE00+$0D3
   STA.l $7EFE00+$0D4
-  STA.l $7EFE00+$0D5
-  STA.l $7EFE00+$0D6
-  STA.l $7EFE00+$0D7
-  STA.l $7EFE00+$0DE
-  STA.l $7EFE00+$0DF
   LDA.b #$10
   STA.l $7EFE00+$066
   LDA.b #$18
@@ -1020,7 +1020,21 @@ WallSel_KitPatch2:  ; d6_goron_timber: 65 chars
   RTS
 WallSel_KitPatch3:  ; d6_goron_faceted: 65 chars
   LDA.b #$00
+  STA.l $7EFE00+$047
+  STA.l $7EFE00+$048
+  STA.l $7EFE00+$049
+  STA.l $7EFE00+$04A
+  STA.l $7EFE00+$054
+  STA.l $7EFE00+$05B
   STA.l $7EFE00+$060
+  STA.l $7EFE00+$094
+  STA.l $7EFE00+$09C
+  STA.l $7EFE00+$0A7
+  STA.l $7EFE00+$0AF
+  STA.l $7EFE00+$0C7
+  STA.l $7EFE00+$0CE
+  STA.l $7EFE00+$0CF
+  STA.l $7EFE00+$0D2
   LDA.b #$01
   STA.l $7EFE00+$040
   STA.l $7EFE00+$041
@@ -1028,10 +1042,6 @@ WallSel_KitPatch3:  ; d6_goron_faceted: 65 chars
   STA.l $7EFE00+$043
   STA.l $7EFE00+$044
   STA.l $7EFE00+$046
-  STA.l $7EFE00+$047
-  STA.l $7EFE00+$048
-  STA.l $7EFE00+$049
-  STA.l $7EFE00+$04A
   STA.l $7EFE00+$04B
   STA.l $7EFE00+$04C
   STA.l $7EFE00+$04D
@@ -1041,11 +1051,9 @@ WallSel_KitPatch3:  ; d6_goron_faceted: 65 chars
   STA.l $7EFE00+$051
   STA.l $7EFE00+$052
   STA.l $7EFE00+$053
-  STA.l $7EFE00+$054
   STA.l $7EFE00+$056
   STA.l $7EFE00+$057
   STA.l $7EFE00+$058
-  STA.l $7EFE00+$05B
   STA.l $7EFE00+$05C
   STA.l $7EFE00+$05D
   STA.l $7EFE00+$061
@@ -1063,23 +1071,15 @@ WallSel_KitPatch3:  ; d6_goron_faceted: 65 chars
   STA.l $7EFE00+$07F
   STA.l $7EFE00+$080
   STA.l $7EFE00+$081
-  STA.l $7EFE00+$094
   STA.l $7EFE00+$095
   STA.l $7EFE00+$09A
   STA.l $7EFE00+$09B
-  STA.l $7EFE00+$09C
   STA.l $7EFE00+$09E
   STA.l $7EFE00+$09F
   STA.l $7EFE00+$0A6
-  STA.l $7EFE00+$0A7
   STA.l $7EFE00+$0AB
   STA.l $7EFE00+$0AD
   STA.l $7EFE00+$0AE
-  STA.l $7EFE00+$0AF
-  STA.l $7EFE00+$0C7
-  STA.l $7EFE00+$0CE
-  STA.l $7EFE00+$0CF
-  STA.l $7EFE00+$0D2
   LDA.b #$10
   STA.l $7EFE00+$05F
   LDA.b #$18
@@ -1156,23 +1156,32 @@ WallSel_KitPatchPtr:
 WallSel_SyncStyleTileAttr:
   JSL WallSel_GetSyncStyle
   CMP.b #$86 : BEQ + : BRL .sync_tt_next_0 : +
+  LDA.b #$00
+  STA.l $7EFE00+$042
+  STA.l $7EFE00+$043
+  STA.l $7EFE00+$047
+  STA.l $7EFE00+$04F
+  STA.l $7EFE00+$054
+  STA.l $7EFE00+$055
+  STA.l $7EFE00+$05F
+  STA.l $7EFE00+$063
+  STA.l $7EFE00+$064
+  STA.l $7EFE00+$065
+  STA.l $7EFE00+$066
+  STA.l $7EFE00+$067
+  STA.l $7EFE00+$06F
+  STA.l $7EFE00+$077
   LDA.b #$01
   STA.l $7EFE00+$040
   STA.l $7EFE00+$041
-  STA.l $7EFE00+$042
-  STA.l $7EFE00+$043
   STA.l $7EFE00+$044
   STA.l $7EFE00+$045
-  STA.l $7EFE00+$047
   STA.l $7EFE00+$048
   STA.l $7EFE00+$049
   STA.l $7EFE00+$04C
   STA.l $7EFE00+$04D
-  STA.l $7EFE00+$04F
   STA.l $7EFE00+$052
   STA.l $7EFE00+$053
-  STA.l $7EFE00+$054
-  STA.l $7EFE00+$055
   STA.l $7EFE00+$056
   STA.l $7EFE00+$057
   STA.l $7EFE00+$058
@@ -1181,24 +1190,16 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$05B
   STA.l $7EFE00+$05C
   STA.l $7EFE00+$05D
-  STA.l $7EFE00+$05F
   STA.l $7EFE00+$060
   STA.l $7EFE00+$061
-  STA.l $7EFE00+$063
-  STA.l $7EFE00+$064
-  STA.l $7EFE00+$065
-  STA.l $7EFE00+$066
-  STA.l $7EFE00+$067
   STA.l $7EFE00+$068
   STA.l $7EFE00+$069
   STA.l $7EFE00+$06A
   STA.l $7EFE00+$06B
   STA.l $7EFE00+$06C
   STA.l $7EFE00+$06D
-  STA.l $7EFE00+$06F
   STA.l $7EFE00+$070
   STA.l $7EFE00+$071
-  STA.l $7EFE00+$077
   LDA.b #$04
   STA.l $7EFE00+$046
   STA.l $7EFE00+$04A
@@ -1217,15 +1218,24 @@ WallSel_SyncStyleTileAttr:
   RTS
 .sync_tt_next_0
   CMP.b #$88 : BEQ + : BRL .sync_tt_next_1 : +
+  LDA.b #$00
+  STA.l $7EFE00+$043
+  STA.l $7EFE00+$04A
+  STA.l $7EFE00+$05B
+  STA.l $7EFE00+$05F
+  STA.l $7EFE00+$066
+  STA.l $7EFE00+$067
+  STA.l $7EFE00+$068
+  STA.l $7EFE00+$069
+  STA.l $7EFE00+$06A
+  STA.l $7EFE00+$06C
   LDA.b #$01
   STA.l $7EFE00+$040
   STA.l $7EFE00+$041
-  STA.l $7EFE00+$043
   STA.l $7EFE00+$044
   STA.l $7EFE00+$045
   STA.l $7EFE00+$047
   STA.l $7EFE00+$048
-  STA.l $7EFE00+$04A
   STA.l $7EFE00+$04B
   STA.l $7EFE00+$04C
   STA.l $7EFE00+$04E
@@ -1238,18 +1248,10 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$055
   STA.l $7EFE00+$056
   STA.l $7EFE00+$059
-  STA.l $7EFE00+$05B
   STA.l $7EFE00+$05C
   STA.l $7EFE00+$05D
-  STA.l $7EFE00+$05F
   STA.l $7EFE00+$060
   STA.l $7EFE00+$061
-  STA.l $7EFE00+$066
-  STA.l $7EFE00+$067
-  STA.l $7EFE00+$068
-  STA.l $7EFE00+$069
-  STA.l $7EFE00+$06A
-  STA.l $7EFE00+$06C
   STA.l $7EFE00+$06D
   STA.l $7EFE00+$06E
   STA.l $7EFE00+$070
