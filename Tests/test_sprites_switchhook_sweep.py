@@ -276,11 +276,10 @@ class SourceAndArtSweepTests(unittest.TestCase):
         self.assertNotIn("CMP #$08C8", ob)
         self.assertIn("LDA.w SprY,Y : CLC : ADC.b #$18 : STA.l $7FF81E,X", ob)
 
-        # 3. Thunder Ghost: right bolt frame 7, TYA direction fix, wall despawn, centered draw offsets
+        # 3. Thunder Ghost: all bolt directions share one flight routine.
         tg = (ROOT / "Sprites" / "Enemies" / "thunder_ghost.asm").read_text(encoding="utf-8")
-        self.assertIn("CastThunderRight:\n  {\n    %StartOnFrame(7)", tg.replace("\r\n", "\n"))
+        self.assertIn("CastThunderLeft:\n  CastThunderRight:\n  {\n    JSR ThunderBolt_Fly", tg)
         self.assertNotIn("JSL Sprite_IsToRightOfPlayer : TAY", tg)
-        self.assertIn("LDA.b #$18 : JSL Sprite_ApplySpeedTowardsPlayer", tg)
 
         # 4. Octorok: vanilla HP/Damage/Prize restored, WORLDFLAG split, rock coords fixed
         oc = (ROOT / "Sprites" / "Enemies" / "octorok.asm").read_text(encoding="utf-8")
@@ -522,32 +521,32 @@ class Compiled65816ExecutionTests(unittest.TestCase):
         self.assertEqual(r.get(0x7FF81E + 0x0E), 0x08)  # ($F0 + $18) & $FF
         self.assertEqual(r.get(0x7FF85A + 0x0E), 0x0D)  # $0C + carry 1
 
-    def test_thunder_ghost_child_spawn_direction_and_properties(self) -> None:
+    def test_thunder_ghost_fan_spawn_directions_and_properties(self) -> None:
         r = self._runner()
         spawn_addr = r.sym("SpawnLightningAttack")
         dyn_addr = r.sym("Sprite_SpawnDynamically")
-        right_addr = r.sym("Sprite_IsToRightOfPlayer")
         speed_addr = r.sym("Sprite_ApplySpeedTowardsPlayer")
         parent = 2
-        child = 7
+        children = (7, 6, 5)
 
-        for link_left, exp_act, exp_frame, exp_x in ((1, 3, 6, 0x0100 - 12), (0, 4, 7, 0x0100 + 12)):
+        for aim_x, frames, expected_y in ((32, (7, 7, 9), (0, 16, -16)),
+                                          (-32, (6, 8, 6), (0, -16, 16))):
             r.ram[:] = bytes(len(r.ram))
             r.traps.clear()
+            slots = iter(children)
             aimed_slots: list[tuple[int, int]] = []
 
             def dyn_stub(runner: MiniCpuRunner) -> None:
-                runner.cpu.y = child
+                runner.cpu.y = next(slots)
                 runner.cpu.n = False
 
-            def right_stub(runner: MiniCpuRunner, val: int = link_left) -> None:
-                runner.cpu.y = val
-
             def speed_stub(runner: MiniCpuRunner) -> None:
-                aimed_slots.append((runner.cpu.x, runner.cpu.a & 0xFF))
+                slot = runner.cpu.x
+                aimed_slots.append((slot, runner.cpu.a & 0xFF))
+                runner.put(0x0D50 + slot, aim_x)
+                runner.put(0x0D40 + slot, 0)
 
             r.trap_jsl(dyn_addr, dyn_stub)
-            r.trap_jsl(right_addr, right_stub)
             r.trap_jsl(speed_addr, speed_stub)
             r.put(0x0D10 + parent, 0x00)
             r.put(0x0D30 + parent, 0x01)
@@ -555,36 +554,77 @@ class Compiled65816ExecutionTests(unittest.TestCase):
             r.put(0x0D20 + parent, 0x02)
             r.put(0x0F20 + parent, 1)  # floor 1
             r.call_jsr(spawn_addr, x=parent)
-            self.assertEqual(r.get(0x0D80 + child), exp_act)
-            self.assertEqual(r.get(0x0E30 + child), exp_act)
-            self.assertEqual(r.get(0x0D90 + child), exp_frame)
-            cx = r.get(0x0D10 + child) | (r.get(0x0D30 + child) << 8)
-            cy = r.get(0x0D00 + child) | (r.get(0x0D20 + child) << 8)
-            self.assertEqual((cx, cy), (exp_x, 0x028C))
-            self.assertEqual(r.get(0x0F20 + child), 1)
-            self.assertEqual(r.get(0x0F60 + child), 0x02)
-            self.assertEqual(r.get(0x0E60 + child), 0x40)
-            self.assertEqual(r.get(0x0DF0 + child), 0x38)
-            self.assertEqual(r.get(0x0E00 + child), 0x00)
-            self.assertEqual(aimed_slots, [(child, 0x18)])
+            self.assertEqual(r.cpu.x, parent)
+            self.assertEqual(aimed_slots, [(child, 0x20) for child in children])
+            action = 3 if aim_x < 0 else 4
+            for child, frame, speed_y in zip(children, frames, expected_y):
+                self.assertEqual(r.get(0x0D80 + child), action)
+                self.assertEqual(r.get(0x0E30 + child), action)
+                self.assertEqual(r.get(0x0D90 + child), frame)
+                self.assertEqual(r.get(0x0D50 + child), aim_x & 0xFF)
+                self.assertEqual(r.get(0x0D40 + child), speed_y & 0xFF)
+                cx = r.get(0x0D10 + child) | (r.get(0x0D30 + child) << 8)
+                cy = r.get(0x0D00 + child) | (r.get(0x0D20 + child) << 8)
+                self.assertEqual((cx, cy), (0x0100, 0x0280))
+                for addr, value in (
+                    (0x0F20, 1), (0x0F60, 2), (0x0E40, 2), (0x0E60, 0x40),
+                    (0x0CAA, 0x56), (0x0CD2, 3), (0x0DF0, 0x40), (0x0E10, 0x0C),
+                ):
+                    self.assertEqual(r.get(addr + child), value, (child, hex(addr)))
 
-        # CastThunderLeft / CastThunderRight despawn on wall collision OR SprTimerA == 0
+    def test_thunder_ghost_hit_cancels_fan_on_release_frame(self) -> None:
+        r = self._runner()
+        ghost = 2
+        for label in (
+            "Sprite_DamageFlash_Long", "Sprite_CheckIfRecoiling", "Sprite_Move",
+            "Sprite_BounceFromTileCollision", "Sprite_PlayerCantPassThrough",
+        ):
+            r.trap_jsl(r.sym(label), lambda _: None)
+
+        def hit(_runner: MiniCpuRunner) -> None:
+            _runner.cpu.c = True
+
+        def unexpected_spawn(_runner: MiniCpuRunner) -> None:
+            self.fail("A hit on the release frame must cancel the bolt fan")
+
+        r.trap_jsl(r.sym("Sprite_CheckDamageFromPlayer"), hit)
+        r.trap_jsl(r.sym("Sprite_SpawnDynamically"), unexpected_spawn)
+        r.put(0x0E90 + ghost, 1)  # last frame of the wind-up
+        r.call_jsr(r.sym("Sprite_ThunderGhost_Move"), x=ghost)
+        self.assertEqual(r.get(0x0E90 + ghost), 0)
+        self.assertEqual(r.get(0x0E10 + ghost), 0x30)
+        self.assertEqual(r.get(0x0EE0 + ghost), 0)
+
+    def test_thunder_ghost_bolts_expire_or_hit_solid_walls_after_grace(self) -> None:
+        r = self._runner()
+        child = 7
         dmg_addr = r.sym("Sprite_CheckDamageToPlayer")
         move_addr = r.sym("Sprite_MoveLong")
-        col_addr = r.sym("Sprite_CheckTileCollision")
+        probe_addr = r.sym("Probe_CheckTileSolidity")
         for label in ("CastThunderLeft", "CastThunderRight"):
             cast_addr = r.sym(label)
-            for timer, col, exp_state in ((10, 0, 9), (0, 0, 0), (10, 1, 0)):
+            for timer, grace, solid, tile, exp_state in (
+                (10, 0, False, 0x00, 9),
+                (0, 0, False, 0x00, 0),
+                (10, 1, True, 0x01, 9),
+                (10, 0, True, 0x01, 0),
+                (10, 0, True, 0x09, 9),
+            ):
                 r.ram[:] = bytes(len(r.ram))
                 r.traps.clear()
+
+                def probe_stub(runner: MiniCpuRunner) -> None:
+                    runner.cpu.c = solid
+                    runner.put(0x0FA5, tile)
+
                 r.trap_jsl(dmg_addr, lambda _: None)
                 r.trap_jsl(move_addr, lambda _: None)
-                r.trap_jsl(col_addr, lambda _: None)
+                r.trap_jsl(probe_addr, probe_stub)
                 r.put(0x0DD0 + child, 9)
                 r.put(0x0DF0 + child, timer)
-                r.put(0x0E70 + child, col)
+                r.put(0x0E10 + child, grace)
                 r.call_jsr(cast_addr, x=child)
-                self.assertEqual(r.get(0x0DD0 + child), exp_state, (label, timer, col))
+                self.assertEqual(r.get(0x0DD0 + child), exp_state, (label, timer, grace, tile))
 
     def test_octorok_worldflag_draw_split_and_rock_spawn(self) -> None:
         r = self._runner()

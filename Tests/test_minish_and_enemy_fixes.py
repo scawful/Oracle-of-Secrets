@@ -231,8 +231,8 @@ Call_StillOnPortal:
         spawn = src.split("SpawnLightningAttack:", 1)[1].split("Sprite_ThunderGhost_Draw:", 1)[0]
         self.assertIn("LDA.b #$0C : STA.w SprTimerC, Y", spawn)
         draw = src.split("Sprite_ThunderGhost_Draw:", 1)[1]
-        self.assertIn("dw -12, -8, -16", draw)
-        self.assertIn("dw 12, 16, 20", draw)
+        self.assertIn("dw 0, 4, -4", draw)
+        self.assertIn("dw 0, 4, 12", draw)
 
 
 if __name__ == "__main__":

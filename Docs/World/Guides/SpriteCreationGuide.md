@@ -44,7 +44,7 @@ At the top of your new sprite file, define its core properties using the provide
 !Harmless           = 00  ; 00 = Harmful, 01 = Harmless
 !HVelocity          = 00  ; Is your sprite going super fast? put 01 if it is
 !Health             = 10  ; Number of Health the sprite has
-!Damage             = 04  ; Damage dealt to Link on contact (08 = whole heart, 04 = half heart)
+!Damage             = 01  ; Bump damage class. 00 = quarter heart in green mail, 01 = half heart, 02 = no damage
 !DeathAnimation     = 00  ; 00 = normal death, 01 = no death animation
 !ImperviousAll      = 00  ; 00 = Can be attacked, 01 = all attacks clink harmlessly
 !SmallShadow        = 00  ; 01 = small shadow, 00 = no shadow
@@ -92,7 +92,7 @@ The macro also sets up the jump table entries at:
 ### Design Considerations
 
 *   **Multi-purpose Sprite IDs:** A single `!SPRID` can be used for multiple distinct behaviors (e.g., Keese, Fire Keese, Ice Keese, Vampire Bat all share sprite IDs) through the use of `SprSubtype`. This is a powerful technique for reusing sprite slots and creating variations of enemies.
-*   **Damage Handling for Bosses:** For boss sprites, `!Damage = 00` is common if damage is applied through other means, such as spawned projectiles or direct contact logic within the main routine.
+*   **Damage Handling for Bosses:** Class 2 gives zero contact damage when a boss relies on projectiles or custom damage logic. Other classes use the green, blue and red mail values in `Sprite_BumpDamageGroups` at `$06F427`.
 *   **Dynamic Health:** Many sprites set health dynamically in their `_Prep` routine based on game progression (e.g., Booki sets health based on Link's sword level, Darknut based on sword upgrades).
 *   **Custom Boss Logic:** Setting `!Boss = 00` for a boss sprite indicates that custom boss logic is being used, rather than relying on vanilla boss flags.
 *   **Shared Sprite IDs:** Multiple distinct NPCs or objects can share a single `!SPRID` by using `SprSubtype` for differentiation (e.g., `Sprite_Mermaid = $F0` is used for Mermaid, Maple, and Librarian with different subtypes).

@@ -7,7 +7,7 @@
 !Harmless           = 00  ; 00 = Sprite is Harmful,  01 = Sprite is Harmless
 !HVelocity          = 00  ; Is your sprite going super fast? put 01 if it is
 !Health             = 10  ; Number of Health the sprite have
-!Damage             = 00  ; (08 is a whole heart), 04 is half heart
+!Damage             = 01  ; bump damage class 0-9 (Core/early_game_balance.asm): 01 = half heart
 !DeathAnimation     = 00  ; 00 = normal death, 01 = no death animation
 !ImperviousAll      = 00  ; 00 = Can be attack, 01 = attack will clink on it
 !SmallShadow        = 00  ; 01 = small shadow, 00 = no shadow
@@ -21,7 +21,7 @@
 !DeflectArrow       = 00  ; 01 = deflect arrows
 !WaterSprite        = 00  ; 01 = can only walk shallow water
 !Blockable          = 00  ; 01 = can be blocked by link's shield?
-!Prize              = 00  ; 00-15 = the prize pack the sprite will drop from
+!Prize              = 03  ; 00-15 = the prize pack the sprite will drop from
 !Sound              = 00  ; 01 = Play different sound when taking damage
 !Interaction        = 00  ; ?? No documentation
 !Statue             = 00  ; 01 = Sprite is statue
@@ -99,8 +99,10 @@ Sprite_ThunderGhost_Prep:
   LDA.w .health, Y : STA.w SprHealth, X
   LDA.b #$08 : STA.w SprTimerB, X
   LDA.b #$08 : STA.w SprTimerA, X
-  LDA.b #$30 : STA.w SprTimerC, X
-  STZ.w SprMiscC, X
+  ; First cast is staggered by slot so a group does not fire in the same frame.
+  TXA : AND.b #$03 : ASL #5 : CLC : ADC.b #$30 : STA.w SprTimerC, X
+  STZ.w SprTimerD, X
+  TXA : AND.b #$01 : STA.w SprMiscC, X
   STZ.w SprMiscD, X
   STZ.w SprMiscE, X
   LDA.b #$FF : STA.w SprMiscF, X
@@ -108,7 +110,7 @@ Sprite_ThunderGhost_Prep:
   RTL
 
   .health
-    db $06, $0A, $0C, $10
+    db $06, $0A, $10, $18
 }
 
 ; =========================================================
@@ -142,18 +144,10 @@ Sprite_ThunderGhost_Main:
     RTS
   }
 
+  ; Bolt children. The spawn code picks the frame (6-9) from the flight direction.
   CastThunderLeft:
-  {
-    %StartOnFrame(6)
-    %PlayAnimation(6, 6, 16)
-    JSR ThunderBolt_Fly
-    RTS
-  }
-
   CastThunderRight:
   {
-    %StartOnFrame(7)
-    %PlayAnimation(7, 7, 16)
     JSR ThunderBolt_Fly
     RTS
   }
@@ -195,46 +189,73 @@ ThunderBolt_HitWall:
   RTS
 }
 
+; SprMiscC = orbit direction (flips after each cast)
+; SprMiscD = charge countdown (cast telegraph), SprMiscE = hover bob phase
+; SprTimerC = cast cooldown, SprTimerD = recovery after a cast
 Sprite_ThunderGhost_Move:
 {
+  JSL Sprite_DamageFlash_Long
+  JSL Sprite_CheckIfRecoiling
+  LDA.w SprRecoil, X : BEQ .not_recoiling
+    ; Knocked back: no steering and no contact damage. A hit breaks the cast.
+    LDA.w SprMiscD, X : BEQ +
+      STZ.w SprMiscD, X
+      LDA.b #$30 : STA.w SprTimerC, X
+    +
+    RTS
+  .not_recoiling
+
   JSL Sprite_Move
   JSL Sprite_BounceFromTileCollision
   JSL Sprite_PlayerCantPassThrough
-  JSL Sprite_DamageFlash_Long
-  JSL Sprite_CheckIfRecoiling
 
   ; Gentle hover bob cadence (8-step phase incremented every 4 frames)
   LDA.b $1A : AND.b #$03 : BNE .no_bob_step
     LDA.w SprMiscE, X : INC A : AND.b #$07 : STA.w SprMiscE, X
   .no_bob_step
 
-  ; 20-frame charge-up telegraph before spawning lightning bolt + thunder SFX2.$2B
+  ; Charge: stand still facing Link for 40 frames, then release the fan.
   LDA.w SprMiscD, X : BEQ .not_charging
+    ; Resolve a hit before the countdown can release the fan.
+    JSL Sprite_CheckDamageFromPlayer : BCC .charge_tick
+      STZ.w SprMiscD, X
+      LDA.b #$30 : STA.w SprTimerC, X
+      RTS
+    .charge_tick
     STZ.w SprXSpeed, X
     STZ.w SprYSpeed, X
     JSR ThunderGhost_FacePlayer
-    DEC.w SprMiscD, X
-    BNE .damage_only
-      LDA.b #$58 : STA.w SprTimerC, X
+    DEC.w SprMiscD, X : BNE .contact_only
+      JSL GetRandomInt : AND.b #$1F : CLC : ADC.b #$60 : STA.w SprTimerC, X
+      LDA.b #$18 : STA.w SprTimerD, X
+      LDA.w SprMiscC, X : EOR.b #$01 : STA.w SprMiscC, X
       PHX
       LDA.b #$2B : JSL SpriteSFX_QueueSFX2WithPan
       PLX
       JSR SpawnLightningAttack
-    .damage_only
-    JSL Sprite_CheckDamageFromPlayer
+    .contact_only
     JSL Sprite_CheckDamageToPlayer
     RTS
 
   .not_charging
+  ; Recovery: hold still after the cast so Link has an opening.
+  LDA.w SprTimerD, X : BEQ .not_recovering
+    STZ.w SprXSpeed, X
+    STZ.w SprYSpeed, X
+    JMP .damage_only
+  .not_recovering
+
+  ; Cooldown over and Link in range: start the charge (no random roll).
   LDA.w SprTimerC, X : BNE .cooldown_active
     JSR ThunderGhost_DistToPlayer : CMP.b #$90 : BCS .cooldown_active
-    JSL GetRandomInt : AND.b #$1F : BNE .cooldown_active
-      LDA.b #$14 : STA.w SprMiscD, X
-      JSL GetRandomInt : AND.b #$01 : STA.w SprMiscC, X
+      LDA.b #$28 : STA.w SprMiscD, X
+      PHX
+      LDA.b #$27 : JSL SpriteSFX_QueueSFX3WithPan
+      PLX
       STZ.w SprXSpeed, X
       STZ.w SprYSpeed, X
       JSR ThunderGhost_FacePlayer
-      BRA .damage_only
+      JMP .damage_only
   .cooldown_active
 
   LDA.w SprTimerA, X : BNE .Continue
@@ -242,112 +263,127 @@ Sprite_ThunderGhost_Move:
     LDA.b #$20 : STA.w SprTimerA, X
   .Continue
 
-  LDA.w SprMiscB, X
-  JSL JumpTableLocal
-
-  dw ThunderGhostMove
-
-  ThunderGhost_FacePlayer:
-  {
-    JSL Sprite_IsToRightOfPlayer : CPY.b #$01 : BNE .ToRight
-      %GotoAction(1)
-      RTS
-    .ToRight
-    %GotoAction(2)
-    RTS
-  }
-
-  ThunderGhostMove:
-  {
-    LDA.b $1A : AND.b #$07 : BNE .skip_steer
-      JSR ThunderGhost_DistToPlayer
-      CMP.b #$2C : BCC .retreat
-      CMP.b #$60 : BCS .approach
-        ; Mid-range standoff ($2C..$5F): project approach vector and rotate 90 degrees to orbit
-        LDA.b #$0C : JSL Sprite_ApplySpeedTowardsPlayer
-        LDA.w SprXSpeed, X : PHA
-        LDA.w SprMiscC, X : AND.b #$01 : BNE .orbit_ccw
-          LDA.w SprYSpeed, X : EOR.b #$FF : INC A : STA.w SprXSpeed, X
-          PLA : STA.w SprYSpeed, X
-          BRA .skip_steer
-        .orbit_ccw
-          LDA.w SprYSpeed, X : STA.w SprXSpeed, X
-          PLA : EOR.b #$FF : INC A : STA.w SprYSpeed, X
-          BRA .skip_steer
-      .retreat
-        LDA.b #$0C : JSL Sprite_ApplySpeedTowardsPlayer
-        LDA.w SprXSpeed, X : EOR.b #$FF : INC A : STA.w SprXSpeed, X
-        LDA.w SprYSpeed, X : EOR.b #$FF : INC A : STA.w SprYSpeed, X
+  LDA.b $1A : AND.b #$07 : BNE .skip_steer
+    JSR ThunderGhost_DistToPlayer
+    CMP.b #$2C : BCC .retreat
+    CMP.b #$60 : BCS .approach
+      ; Mid-range standoff ($2C..$5F): project approach vector and rotate 90 degrees to orbit
+      LDA.b #$0C : JSL Sprite_ApplySpeedTowardsPlayer
+      LDA.w SprXSpeed, X : PHA
+      LDA.w SprMiscC, X : AND.b #$01 : BNE .orbit_ccw
+        LDA.w SprYSpeed, X : EOR.b #$FF : INC A : STA.w SprXSpeed, X
+        PLA : STA.w SprYSpeed, X
         BRA .skip_steer
-      .approach
-        LDA.b #$10 : JSL Sprite_ApplySpeedTowardsPlayer
-    .skip_steer
-    JSL Sprite_CheckTileCollision
+      .orbit_ccw
+        LDA.w SprYSpeed, X : STA.w SprXSpeed, X
+        PLA : EOR.b #$FF : INC A : STA.w SprYSpeed, X
+        BRA .skip_steer
+    .retreat
+      LDA.b #$0C : JSL Sprite_ApplySpeedTowardsPlayer
+      LDA.w SprXSpeed, X : EOR.b #$FF : INC A : STA.w SprXSpeed, X
+      LDA.w SprYSpeed, X : EOR.b #$FF : INC A : STA.w SprYSpeed, X
+      BRA .skip_steer
+    .approach
+      LDA.b #$10 : JSL Sprite_ApplySpeedTowardsPlayer
+  .skip_steer
 
-    JSL Sprite_CheckDamageFromPlayer
-    JSL Sprite_CheckDamageToPlayer
-
-    RTS
-  }
+  .damage_only
+  JSL Sprite_CheckDamageFromPlayer
+  JSL Sprite_CheckDamageToPlayer
+  RTS
 }
 
+ThunderGhost_FacePlayer:
+{
+  JSL Sprite_IsToRightOfPlayer : CPY.b #$01 : BNE .ToRight
+    %GotoAction(1)
+    RTS
+  .ToRight
+  %GotoAction(2)
+  RTS
+}
+
+; Three bolts: one aimed at Link, one rotated to each side (about 27 degrees).
+; Each spawn stands alone, so a full sprite table only drops the bolts that
+; do not fit.
 SpawnLightningAttack:
 {
-  PHX
-  LDA.b #$CD
+  LDA.b #$00 : JSR ThunderGhost_SpawnBolt
+  LDA.b #$01 : JSR ThunderGhost_SpawnBolt
+  LDA.b #$02 : JSR ThunderGhost_SpawnBolt
+  RTS
+}
+
+; A = fan slot (0 = aimed, 1 / 2 = rotated). X = ghost slot (preserved).
+ThunderGhost_SpawnBolt:
+{
+  PHA
+  LDA.b #Sprite_ThunderGhost
   JSL Sprite_SpawnDynamically : BPL .spawned
-    PLX
+    PLA
     RTS
   .spawned
-    ; Y = spawned lightning bolt slot, X = parent Thunder Ghost slot.
-    ; Save child slot before Sprite_IsToRightOfPlayer overwrites Y.
-    PHY
-    JSL Sprite_IsToRightOfPlayer
-    TYA ; 1 = Link is left of ghost -> CastThunderLeft (3); 0 = right -> CastThunderRight (4)
-    PLY
-    CMP.b #$00 : BNE .cast_left
-      ; CastThunderRight (action 4, frame 7), spawn at (SprX+12, SprY+12)
-      LDA.b #$04 : STA.w SprSubtype, Y : STA.w SprAction, Y
-      LDA.b #$07 : STA.w SprFrame, Y
-      LDA.w SprX, X : CLC : ADC.b #$0C : STA.w SprX, Y
-      LDA.w SprXH, X : ADC.b #$00 : STA.w SprXH, Y
-      BRA .place_y
-    .cast_left
-      ; CastThunderLeft (action 3, frame 6), spawn at (SprX-12, SprY+12)
-      LDA.b #$03 : STA.w SprSubtype, Y : STA.w SprAction, Y
-      LDA.b #$06 : STA.w SprFrame, Y
-      LDA.w SprX, X : SEC : SBC.b #$0C : STA.w SprX, Y
-      LDA.w SprXH, X : SBC.b #$00 : STA.w SprXH, Y
-    .place_y
-    LDA.w SprY, X : CLC : ADC.b #$0C : STA.w SprY, Y
-    LDA.w SprYH, X : ADC.b #$00 : STA.w SprYH, Y
+  ; Y = bolt slot. The bolt starts on the ghost; its art is centred on its hitbox.
+  PLA : STA.w SprMiscA, Y
+  LDA.w SprX, X : STA.w SprX, Y
+  LDA.w SprXH, X : STA.w SprXH, Y
+  LDA.w SprY, X : STA.w SprY, Y
+  LDA.w SprYH, X : STA.w SprYH, Y
+  LDA.w SprFloor, X : STA.w SprFloor, Y
+  LDA.b #$02 : STA.w SprHitbox, Y
+  LDA.b #$02 : STA.w SprNbrOAM, Y     ; 3 tiles
+  LDA.b #$40 : STA.w SprGfxProps, Y
+  LDA.b #$56 : STA.w SprDefl, Y
+  LDA.b #$01 : STA.w SprTileDie, Y
+  LDA.b #$FF : STA.w SprBulletproof, Y
+  LDA.b #$40 : STA.w SprHealth, Y
+  LDA.b #$03 : STA.w SprBump, Y       ; class 3: 1 heart / half / quarter by mail
+  STA.w SprAction, Y : STA.w SprSubtype, Y
+  LDA.b #$40 : STA.w SprTimerA, Y     ; lifetime: 64 frames (about 128 px)
+  LDA.b #$0C : STA.w SprTimerC, Y     ; wall-check grace
+  LDA.b #$00
+  STA.w SprTimerB, Y
+  STA.w SprCollision, Y
+  STA.w SprXRound, Y
+  STA.w SprYRound, Y
+  STA.w SprGfx, Y
 
-    ; Match parent floor and configure clean projectile hitbox/impervious/lifetime.
-    LDA.w SprFloor, X : STA.w SprFloor, Y
-    LDA.b #$02 : STA.w SprHitbox, Y
-    LDA.b #$03 : STA.w SprNbrOAM, Y
-    LDA.b #$40 : STA.w SprGfxProps, Y
-    LDA.b #$56 : STA.w SprDefl, Y
-    LDA.b #$01 : STA.w SprTileDie, Y
-    LDA.b #$FF : STA.w SprBulletproof, Y
-    LDA.b #$40 : STA.w SprHealth, Y
-    LDA.b #$04 : STA.w SprBump, Y
-    LDA.b #$38 : STA.w SprTimerA, Y
-    LDA.b #$0C : STA.w SprTimerC, Y
-    LDA.b #$00
-    STA.w SprTimerB, Y
-    STA.w SprCollision, Y
-    STA.w SprXRound, Y
-    STA.w SprYRound, Y
-
-    ; Aim child projectile toward Link from its spawn coordinates.
-    PHX
-    TYX
-    LDA.b #$18 : JSL Sprite_ApplySpeedTowardsPlayer
-    PLX
-
+  PHX
+  TYX
+  LDA.b #$20 : JSL Sprite_ApplySpeedTowardsPlayer
+  LDA.w SprMiscA, X : BEQ .aimed
+    JSR ThunderBolt_RotateFan
+  .aimed
+  ; Frame 6 down-left, 7 down-right, 8 up-left, 9 up-right.
+  LDA.b #$06 : STA.w SprFrame, X
+  LDA.b #$03 : STA.w SprAction, X
+  LDA.w SprXSpeed, X : BMI .flying_left
+    INC.w SprFrame, X
+    INC.w SprAction, X
+  .flying_left
+  LDA.w SprYSpeed, X : BPL .flying_down
+    INC.w SprFrame, X : INC.w SprFrame, X
+  .flying_down
+  LDA.w SprAction, X : STA.w SprSubtype, X
   PLX
+  RTS
+}
 
+; Rotate the bolt's speed vector with whole-number math (X = bolt slot).
+; A = 1: (x - y/2, y + x/2)    A = 2: (x + y/2, y - x/2)
+; Input components are at most 32, so the sums stay inside a signed byte.
+ThunderBolt_RotateFan:
+{
+  PHA
+  LDA.w SprXSpeed, X : CMP.b #$80 : ROR A : STA.b $00   ; x / 2, sign kept
+  LDA.w SprYSpeed, X : CMP.b #$80 : ROR A : STA.b $01   ; y / 2, sign kept
+  PLA : CMP.b #$01 : BNE .other_side
+    LDA.w SprXSpeed, X : SEC : SBC.b $01 : STA.w SprXSpeed, X
+    LDA.w SprYSpeed, X : CLC : ADC.b $00 : STA.w SprYSpeed, X
+    RTS
+  .other_side
+  LDA.w SprXSpeed, X : CLC : ADC.b $01 : STA.w SprXSpeed, X
+  LDA.w SprYSpeed, X : SEC : SBC.b $00 : STA.w SprYSpeed, X
   RTS
 }
 
@@ -362,7 +398,10 @@ Sprite_ThunderGhost_Draw:
   LDA.w SprState, X : CMP.b #$06 : BEQ .alloc_done
     JSL Sprite_OAM_AllocateDeferToPlayer
   .alloc_done
-  LDA.w SprGfx, X : CLC : ADC.w SprFrame, X : AND.b #$07 : TAY
+  LDA.w SprGfx, X : CLC : ADC.w SprFrame, X : CMP.b #$0A : BCC +
+    LDA.b #$00
+  +
+  TAY
   LDA.w .start_index, Y : STA $06
   LDA.w SprState, X : CMP.b #$06 : BEQ .dying_flash
     LDA.w SprFlash, X : ASL A : BRA .apply_flash
@@ -380,8 +419,14 @@ Sprite_ThunderGhost_Draw:
     CLC : ADC.b $02 : STA.b $02
     SEP #$20
     PLX
+    ; Charge flicker: slow at first, fast in the last 16 frames before the cast.
     LDA.w SprMiscD, X : BEQ .no_body_fx
-      LDA.b $1A : AND.b #$02 : BEQ .no_body_fx
+      CMP.b #$10 : BCS .slow_flicker
+        LDA.b $1A : AND.b #$02 : BRA .test_flicker
+      .slow_flicker
+        LDA.b $1A : AND.b #$04
+      .test_flicker
+      BEQ .no_body_fx
         LDA.b $08 : EOR.b #$08 : STA.b $08
         REP #$20
         LDA.b $00 : EOR.w #$0001 : STA.b $00
@@ -423,9 +468,9 @@ Sprite_ThunderGhost_Draw:
   dw 0, -1, -2, -3, -2, -1, 0, 1
 
   .start_index
-  db $00, $03, $06, $09, $0C, $0F, $12, $15
+  db $00, $03, $06, $09, $0C, $0F, $12, $15, $18, $1B
   .nbr_of_tiles
-  db 2, 2, 2, 2, 2, 2, 2, 2
+  db 2, 2, 2, 2, 2, 2, 2, 2, 2, 2
   .x_offsets
   dw 0, 0, 8
   dw 8, 0, 0
@@ -433,8 +478,11 @@ Sprite_ThunderGhost_Draw:
   dw 0, 0, 8
   dw 0, 8, 0
   dw 0, 8, 0
-  dw -12, -8, -16
-  dw 12, 16, 20
+  ; bolt frames 6-9, drawn on the bolt's own position
+  dw 0, 4, -4
+  dw 0, 4, 12
+  dw 0, 4, -4
+  dw 0, 4, 12
   .y_offsets
   dw -8, 0, -8
   dw -8, 0, -8
@@ -442,8 +490,10 @@ Sprite_ThunderGhost_Draw:
   dw 0, -8, -8
   dw 0, -8, -8
   dw 0, -8, -8
-  dw 12, 24, 20
-  dw 12, 24, 12
+  dw 0, 12, 8
+  dw 0, 12, 8
+  dw 0, -4, 0
+  dw 0, -4, 0
   .chr
   db $3A, $02, $3B
   db $3A, $02, $3B
@@ -451,6 +501,8 @@ Sprite_ThunderGhost_Draw:
   db $22, $10, $11
   db $20, $00, $01
   db $22, $10, $11
+  db $28, $2A, $2B
+  db $28, $2A, $2B
   db $28, $2A, $2B
   db $28, $2A, $2B
   .properties
@@ -461,10 +513,14 @@ Sprite_ThunderGhost_Draw:
   db $6B, $6B, $6B
   db $6B, $6B, $6B
   db $2B, $2B, $2B
-  db $6B, $2B, $2B
+  db $6B, $6B, $6B
+  db $AB, $AB, $AB
+  db $EB, $EB, $EB
   .sizes
   db $00, $02, $00
   db $00, $02, $00
+  db $02, $00, $00
+  db $02, $00, $00
   db $02, $00, $00
   db $02, $00, $00
   db $02, $00, $00
