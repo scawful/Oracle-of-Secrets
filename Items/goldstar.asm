@@ -50,7 +50,7 @@ pullpc
 HookMaskCheck:
 {
   LDA.w GoldstarOrHookshot : AND.w #$00FF :  CMP.w #$0002 : BNE .not_mask
-    LDA $0304 : AND.w #$00FF : CMP.w #$000E : BNE .not_mask
+    LDA $0303 : AND.w #$00FF : CMP.w #$000E : BNE .not_mask
       ; morning star graphics oam tile pattern id
       LDA.w $0109 : AND #$FF00 : ORA.w #$004A
       RTL
@@ -299,7 +299,7 @@ LinkOAM_WeaponTiles = $0D839B
 LinkOAM_GoldstarWeaponTiles:
 {
   REP #$20
-  LDA.w $0304 : AND.w #$00FF : CMP.w #$000E : BEQ +
+  LDA.w $0303 : AND.w #$00FF : CMP.w #$000E : BEQ +
     LDA.w LinkOAM_WeaponTiles, Y
     RTL
   + ; $22D892
@@ -364,7 +364,14 @@ HookshotChain_AncillaDraw:
 
   +++++++ ; 22D951
   CLC : CMP #$05 : BCC ++++++++
-  LDA $F8 : CMP.b #$40 : BEQ +
+  ; Keep spinning past the $E6 windup only while the active fire button (Y/X) stays held.
+  .spin_button_check
+  LDA.l ItemBindingButton : CMP.b #$02 : BNE .spin_chk_y
+    LDA.b $F2 : BRA .spin_test_btn
+  .spin_chk_y
+    LDA.b $F0
+  .spin_test_btn
+  AND.b #$40 : BEQ ++++++++
     JMP Routine_22D9A0 ; $D9A0
 
   ++++++++ ; 22D959
@@ -1033,13 +1040,22 @@ MaybeUploadBirdGraphicsToOam:
 ApplyGoldstarDamageClass:
 {
   PHA
-  ; If the hookshot is active
-  LDA.w $0304 : CMP.b #$0E : BNE .return
+  ; If the hookshot/goldstar action is active ($0303 covers Y and X bindings)
+  LDA.w $0303 : CMP.b #$0E : BNE .return
     ; If the goldstar is active, swap in the damage class
     LDA.w GoldstarOrHookshot : CMP.b #$02 : BNE .return
       PLA
-      LDA #$02
-      JMP .apply
+      ; Heavy spiky ball-and-chain deals Tempered-tier ($03 = 8 HP) vs armored/icy D5
+      ; melee enemies (Stalfos Knight $91, Pengator $99) while preserving class $02
+      ; (4 HP) vs Twinrova ($CE) and general sprites, and keeping Freezor ($A1) immune.
+      LDA.w SprType, X
+      CMP.b #$91 : BEQ .heavy_impact
+      CMP.b #$99 : BEQ .heavy_impact
+        LDA.b #$02
+        BRA .apply
+      .heavy_impact
+        LDA.b #$03
+        BRA .apply
   .return
   PLA
   .apply

@@ -539,7 +539,8 @@ endif
 
   LDA.l $7EF3CC : AND.w #$00FF : BEQ .follower_ok
 
-  ; FOLLOWER 05 / 0E / 01
+  ; FOLLOWER 04 (Old Man) / 05 / 0E / 01
+  CMP.w #$04 : BEQ .follower_ok
   CMP.w #$05 : BEQ .follower_ok
   CMP.w #$0E : BEQ .follower_ok
   CMP.w #$01 : BEQ .follower_ok

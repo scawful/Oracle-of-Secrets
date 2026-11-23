@@ -680,13 +680,57 @@ pullpc
 ; if you have the follower
 OldMan_ExpandedPrep:
 {
-  ; ROOM 00E4
-  LDA.l $7EF3CC : CMP.b #$04 : BEQ .not_home
-    LDA.b $A0 : CMP.b #$E4 : BNE .not_home
+  ; ROOM 00E4 (16-bit check so high-bank rooms like $01E4 never false-match)
+  LDA.l $7EF3CC : CMP.b #$04 : BNE .not_home
+    REP #$20
+    LDA.b $A0 : CMP.w #$00E4
+    SEP #$20
+    BNE .not_home
       CLC
       RTL
   .not_home
   SEC
+  RTL
+}
+
+; Carry set = Goldstar already owned (migrates legacy $7EF342 == 2 saves first).
+OldMan_ShouldDespawn:
+{
+  JSL GoldstarInventory_Migrate
+  LDA.l GoldstarOwned : BEQ .keep
+    SEC
+    RTL
+  .keep
+  CLC
+  RTL
+}
+
+; Set Mountain Cave respawn ($05) and mark SideQuest_OldManMountain active ($7EF3D7:$10).
+OldMan_SetMountainSpawnAndQuest:
+{
+  LDA.b #$05 : STA.l $7EF3C8
+  LDA.l SideQuestProgress : ORA.b #!SideQuest_OldManMountain : STA.l SideQuestProgress
+  RTL
+}
+
+; Clear Mountain Cave respawn ($01) and ensure SideQuest_OldManMountain stays marked.
+OldMan_CompleteMountainQuest:
+{
+  LDA.b #$01 : STA.l $7EF3C8
+  LDA.l SideQuestProgress : ORA.b #!SideQuest_OldManMountain : STA.l SideQuestProgress
+  RTL
+}
+
+; Pick Old Man Home ($00E4) message for GameState < 4:
+; Y=0 ($009E weariness) pre-Goldstar, Y=1 ($009F Gold Star wisdom) post-Goldstar.
+OldMan_SelectHomeMessage:
+{
+  JSL GoldstarInventory_Migrate
+  LDA.l GoldstarOwned : BEQ .no_goldstar
+    LDY.b #$01
+    RTL
+  .no_goldstar
+  LDY.b #$00
   RTL
 }
 
@@ -695,6 +739,27 @@ pushpc
 ; Old man gives link the "shovel"
 ; Now the goldstar hookshot upgrade
 org $1EE9FF : LDY.b #$13 : STZ.w $02E9
+org $1EE9DC : JSL OldMan_SetMountainSpawnAndQuest : NOP #2
+assert pc() == $1EE9E2
+org $1EEA08 : JSL OldMan_CompleteMountainQuest : NOP #2
+assert pc() == $1EEA0E
+
+; OldMan Home ($00E4) dialogue selector (after Overworld/overworld.asm's $1EEACB GS3Cap):
+; replace vanilla Moon Pearl ($7EF357) read with migrated GoldstarOwned ($7EF3A9).
+org $1EEACF : JSL OldMan_SelectHomeMessage : NOP
+assert pc() == $1EEAD4
+
+; Bank $02 Save & Quit Spawn[05] (!Spawn_OldManCave): point to $00D0 (Ent $4F, OW $43)
+; instead of vanilla $00F0 (Ent $06, OW $15).
+org $02DB78 : dw $00D0
+org $02DBA4 : db $1B, $1A, $1B, $1B, $00, $00, $00, $01
+org $02DBBE : dw $0000
+org $02DBCC : dw $1B10
+org $02DBDA : dw $1BD8
+org $02DBE8 : dw $0078
+org $02DBF6 : dw $0187
+org $02DC04 : dw $007F
+org $02DC4A : dw $004F
 
 ; FindEntrance
 org $1BBD3C : CMP.w #$04
@@ -717,11 +782,13 @@ SpritePrep_OldMan:
     RTS
   .not_home
 
-  LDA.l $7EF3CC : CMP.b #$00 : BNE .dont_spawn
+  LDA.l $7EF3CC : BNE .dont_spawn
 
-    ; Check for lv2 hookshot instead of mirror
-    LDA.l GoldstarOwned : CMP.b #$01 : BNE .spawn
+    ; Check migrated GoldstarOwned instead of vanilla Mirror ($7EF353), and exit
+    ; immediately so we do not clobber/reload follower GFX after reward.
+    JSL OldMan_ShouldDespawn : BCC .spawn
       STZ.w SprState, X
+      RTS
     .spawn
     ; FOLLOWER 04
     LDA.b #$04 : STA.l $7EF3CC
@@ -742,6 +809,7 @@ SpritePrep_OldMan:
 
   RTS
 }
+assert pc() <= $1EE938
 
 org $09A4C8
 Follower_HandleTriggerData:
@@ -756,9 +824,9 @@ Follower_HandleTriggerData:
   dw $0022 ; ROOM 0022 - sewer rats
 
   .coordinates_uw
-  dw $1A78, $0233, $0001, $0099, $0004 ; Old man - MESSAGE 0099
-  dw $1BC0, $0378, $0002, $009A, $0004 ; Old man - MESSAGE 009A
-  dw $1A78, $0378, $0004, $009B, $0004 ; Old man - MESSAGE 009B
+  dw $1A78, $0233, $0001, $0099, $0004 ; Old man - MESSAGE 0099 (TL West entry)
+  dw $1BC0, $0378, $0002, $009A, $0004 ; Old man - MESSAGE 009A (BR South cave exit)
+  dw $1B78, $0270, $0004, $009B, $0004 ; Old man - MESSAGE 009B (BL east doorway to BR)
 
   dw $1FF8, $039D, $0001, $0021, $0001 ; Zelda - MESSAGE 0021
   dw $1FF8, $039D, $0002, $0021, $0001 ; Zelda - MESSAGE 0021

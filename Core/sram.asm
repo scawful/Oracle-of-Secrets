@@ -137,7 +137,7 @@ endmacro
 !SideQuest_CursedCucco     = $02  ; bit 1 - Ranch quest started
 !SideQuest_DekuScrubFound  = $04  ; bit 2 - Withering Deku found
 !SideQuest_GotMushroom     = $08  ; bit 3 - Toadstool Woods
-!SideQuest_OldManMountain  = $10  ; bit 4 - (TBD)
+!SideQuest_OldManMountain  = $10  ; bit 4 - Old Man Mountain quest started/completed (followers.asm)
 !SideQuest_GoronQuest      = $20  ; bit 5 - Rock Meat collecting
 !SideQuest_SwapDiamond     = $40  ; bit 6 - Abyss $56 Swap-Diamond Trial cleared
 
