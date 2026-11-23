@@ -969,7 +969,7 @@ assert TapRoll_FdGfxEnd-TapRoll_FdGfx == $1500, "tap_roll_fd.4bpp must be 21 x 2
 assert (TapRoll_Gfx>>16) == ((TapRoll_FdGfxEnd-1)>>16), "TapRoll_Gfx/TapRoll_FdGfx crossed Bank $5E boundary"
 
 TapRoll_Bank5EEnd:
-assert pc() <= $5EE000, "TapRoll exceeded Bank $5E slice ($5E9000-$5EDFFF)"
-print "Bank5E TapRoll End:               ", pc, " (", dec($5EE000-pc()), " B free in slice, used ", dec(TapRoll_Bank5EEnd-TapRoll_Bank5EStart), " B)"
+assert pc() <= $5ED100, "TapRoll exceeded Bank $5E slice ($5E9000-$5ED0FF; $5ED100-$5EDFFF holds FeatherFlip_FdGfx)"
+print "Bank5E TapRoll End:               ", pc, " (", dec($5ED100-pc()), " B free before $5ED100, used ", dec(TapRoll_Bank5EEnd-TapRoll_Bank5EStart), " B)"
 
 pullpc
