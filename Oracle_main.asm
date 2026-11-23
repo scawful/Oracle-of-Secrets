@@ -259,6 +259,9 @@ pullpc
       if defined("SLINGSHOT_NMI_UPLOAD")
         LDA.l Slingshot_NmiPending : BNE .check_module
       endif
+      if !DISABLE_ITEMS == 0
+        LDA.l AbyssGbc_ItemsFx_NmiPending : BMI .check_module
+      endif
     .vanilla_continue
       LDA.w $0AF4 : BNE .bird
         JML $008B50
@@ -290,8 +293,14 @@ pullpc
       endif
     .try_slingshot
       if defined("SLINGSHOT_NMI_UPLOAD")
-        LDA.l Slingshot_NmiPending : BEQ .vanilla_continue
+        LDA.l Slingshot_NmiPending : BEQ .try_abyss_items_fx
           JSL Slingshot_NmiUpload|$800000
+          BCS .done_custom_dma
+      endif
+    .try_abyss_items_fx
+      if !DISABLE_ITEMS == 0
+        LDA.l AbyssGbc_ItemsFx_NmiPending : BPL .vanilla_continue
+          JSL AbyssGbc_ItemsFx_NmiUpload|$800000
           BCS .done_custom_dma
       endif
       BRA .vanilla_continue
@@ -500,6 +509,11 @@ endif
   if !WALLSEL_GFX == 1
     incsrc "Dungeons/wall_profile_gfx.asm"
   endif
+if !DISABLE_ITEMS == 0
+  namespace Oracle
+    incsrc "Items/abyss_gbc_items_fx.asm"
+  namespace off
+endif
 
 ; Readers are emitted after the current source callers and graphics overrides.
 if !SPECIAL_OVERWORLD_NATIVE == 1
