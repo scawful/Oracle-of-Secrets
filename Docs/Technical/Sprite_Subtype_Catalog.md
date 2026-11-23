@@ -8,11 +8,11 @@
 
 | Metric | Count |
 |---|---:|
-| Tracked Custom / Hooked Sprite IDs | 65 |
-| Total Tracked Sprite + Subtype / World Entries | 194 |
-| Multi-Variant / Multi-World / Parameterized IDs | 41 |
+| Tracked Custom / Hooked Sprite IDs | 66 |
+| Total Tracked Sprite + Subtype / World Entries | 198 |
+| Multi-Variant / Multi-World / Parameterized IDs | 42 |
 | Parameterized Encounter-Index Sprites (`subtype=*`) | 3 |
-| Named ASM Subtype Constants (`!Sub_*`) | 146 |
+| Named ASM Subtype Constants (`!Sub_*`) | 150 |
 
 ## Multi-Variant & Subtype Families (Quick Lookup)
 
@@ -52,6 +52,7 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$B4` (180) | Night Poe (Nighttime OW / Always Active) | `subtype` | `$00` Night Poe (Nighttime OW) (`!Sub_NightPoe_NightOW`)<br>`$01` Night Poe (Always Active) (`!Sub_NightPoe_Always`) |
 | `$B7` (183) | Dungeon Web (Horizontal 32x16 / Vertical 16x32 / Sky 32x16) | `subtype`, `world` | `$00` Dungeon Web (Horizontal 32x16) [UW] (`!Sub_DungeonWeb_Horiz`)<br>`$01` Dungeon Web (Vertical 16x32) [UW] (`!Sub_DungeonWeb_Vert`)<br>`$02` Dungeon Web (Sky 32x16) (`!Sub_DungeonWeb_Sky`) |
 | `$B8` (184) | Zora Princess (Legacy Room $0105) / Sea Zora (Kalyxo / Lyra) / Eon Zora (Abyss) (+6 more) | `subtype`, `world`, `room_or_area` | `$00` Zora Princess (Legacy Room $0105) [LW / Room $0105]<br>`$00` Sea Zora (Kalyxo / Lyra) [LW] (`!Sub_Zora_Sea`)<br>`$00` Eon Zora (Abyss) [Eon] (`!Sub_Zora_Sea`)<br>`$01` Eon Zora Elder [LW] (`!Sub_Zora_EonElder`)<br>`$02` D4 Zora Protector (Room $0046) [UW / Room $0046] (`!Sub_Zora_D4Protector`)<br>`$03` D4 Living Zora Princess (Room $0046) [UW / Room $0046] (`!Sub_Zora_D4LivingPrincess`)<br>`$04` D4 Refuge River Witness [UW / Room $0105] (`!Sub_Zora_RefugeRiverWitness`)<br>`$05` D4 Refuge Sea Caretaker [UW / Room $0105] (`!Sub_Zora_RefugeCaretaker`)<br>`$06` D4 Refuge Sea Water Keeper [UW / Room $0105] (`!Sub_Zora_RefugeWaterKeeper`) |
+| `$BE` (190) | Big Tektite (Abyss Mini-Boss) / GBC Dodongo (Abyss Mini-Boss) / GBC Kholdstare (Abyss Mini-Boss) / GBC Gleeok (Abyss Mini-Boss) | `subtype`, `room_or_area` | `$00` Big Tektite (Abyss Mini-Boss) [Eon / Abyss rooms ($7EF3CA == #$40)] (`!Sub_AbyssBoss_BigTektite`)<br>`$01` GBC Dodongo (Abyss Mini-Boss) [Eon / Abyss rooms ($7EF3CA == #$40)] (`!Sub_AbyssBoss_GbcDodongo`)<br>`$02` GBC Kholdstare (Abyss Mini-Boss) [Eon / Abyss rooms ($7EF3CA == #$40)] (`!Sub_AbyssBoss_GbcKholdstare`)<br>`$03` GBC Gleeok (Abyss Mini-Boss) [Eon / Abyss rooms ($7EF3CA == #$40)] (`!Sub_AbyssBoss_Gleeok`) |
 | `$C1` (193) | Dark Link (Boss / Sword Hitbox Child / Ganon Shadow Phase) | `subtype` | `$00` Dark Link (Boss) [UW] (`!Sub_DarkLink_Boss`)<br>`$01` Dark Link (Sword Hitbox Child) [UW] (`!Sub_DarkLink_SwordChild`)<br>`$05` Dark Link (Ganon Shadow Phase) [UW] (`!Sub_DarkLink_GanonShadow`) |
 | `$C8` (200) | Green Great Fairy (Vanilla Fountain / Blessing / Custom Event) | `subtype`, `room_or_area` | `$00` Green Great Fairy (Vanilla Fountain) [Rooms $008/$02C/$114-$116/$72] (`!Sub_GreatFairy_VanillaFountain`)<br>`$01` Green Great Fairy (Blessing) (`!Sub_GreatFairy_Blessing`)<br>`$02` Green Great Fairy (Custom Event) (`!Sub_GreatFairy_CustomEvent`) |
 | `$CD` (205) | Thunder Ghost / Thunder Ghost Bolt (Left) / Thunder Ghost Bolt (Right) | `subtype` | `$00` Thunder Ghost (`!Sub_ThunderGhost_Default`)<br>`$03` Thunder Ghost Bolt (Left) (`!Sub_ThunderGhost_BoltLeft`)<br>`$04` Thunder Ghost Bolt (Right) (`!Sub_ThunderGhost_BoltRight`) |
@@ -206,6 +207,10 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$B8` | 184 | `Sprite_SeaZora` | `$04` | `!Sub_Zora_RefugeRiverWitness` | `UW` | Room $0105 | D4 Refuge River Witness | Room $0105 only; draws River Zora from custom sheet $E7; msgs $211-$213 |
 | `$B8` | 184 | `Sprite_SeaZora` | `$05` | `!Sub_Zora_RefugeCaretaker` | `UW` | Room $0105 | D4 Refuge Sea Caretaker | Room $0105 only; Sea Zora draw; msgs $214-$216 |
 | `$B8` | 184 | `Sprite_SeaZora` | `$06` | `!Sub_Zora_RefugeWaterKeeper` | `UW` | Room $0105 | D4 Refuge Sea Water Keeper | Room $0105 only; Sea Zora draw; msgs $217-$219 |
+| `$BE` | 190 | `Sprite_BigTektite` | `$00` | `!Sub_AbyssBoss_BigTektite` | `Eon` | Abyss rooms ($7EF3CA == #$40) | Big Tektite (Abyss Mini-Boss) | VRAM Slots 2-3 ($5800-$5FFF); SP-6 ($7EC6C0); Banks $71/$72 only |
+| `$BE` | 190 | `Sprite_BigTektite` | `$01` | `!Sub_AbyssBoss_GbcDodongo` | `Eon` | Abyss rooms ($7EF3CA == #$40) | GBC Dodongo (Abyss Mini-Boss) | VRAM Slots 2-3 ($5800-$5BFF); SP-6 ($7EC6C0); Banks $71/$72 only |
+| `$BE` | 190 | `Sprite_BigTektite` | `$02` | `!Sub_AbyssBoss_GbcKholdstare` | `Eon` | Abyss rooms ($7EF3CA == #$40) | GBC Kholdstare (Abyss Mini-Boss) | VRAM Slots 2-3 ($5800-$5FFF); SP-6 ($7EC6C0); Banks $71/$72 only |
+| `$BE` | 190 | `Sprite_BigTektite` | `$03` | `!Sub_AbyssBoss_Gleeok` | `Eon` | Abyss rooms ($7EF3CA == #$40) | GBC Gleeok (Abyss Mini-Boss) | VRAM Slots 2-3 ($5800-$5BFF); SP-6 ($7EC6C0); Banks $71/$72 only |
 | `$C1` | 193 | `Sprite_DarkLink` | `$00` | `!Sub_DarkLink_Boss` | `UW` | Any | Dark Link (Boss) | Custom boss; spawns Sword hitbox ($01) and Ganon shadow controller ($05) |
 | `$C1` | 193 | `Sprite_DarkLink` | `$01` | `!Sub_DarkLink_SwordChild` | `UW` | Any | Dark Link (Sword Hitbox Child) | Dynamically spawned sword child; do not hand-place |
 | `$C1` | 193 | `Sprite_DarkLink` | `$05` | `!Sub_DarkLink_GanonShadow` | `UW` | Any | Dark Link (Ganon Shadow Phase) | Dynamically spawned Ganon controller child; do not hand-place |
@@ -369,6 +374,10 @@ Defined automatically in `Sprites/sprite_registry_ids.asm` (included at the top 
 | `!Sub_Zora_RefugeRiverWitness` | `$04` | `$B8` (`Sprite_SeaZora`) | D4 Refuge River Witness | UW / Room $0105 |
 | `!Sub_Zora_RefugeCaretaker` | `$05` | `$B8` (`Sprite_SeaZora`) | D4 Refuge Sea Caretaker | UW / Room $0105 |
 | `!Sub_Zora_RefugeWaterKeeper` | `$06` | `$B8` (`Sprite_SeaZora`) | D4 Refuge Sea Water Keeper | UW / Room $0105 |
+| `!Sub_AbyssBoss_BigTektite` | `$00` | `$BE` (`Sprite_BigTektite`) | Big Tektite (Abyss Mini-Boss) | Eon / Abyss rooms ($7EF3CA == #$40) |
+| `!Sub_AbyssBoss_GbcDodongo` | `$01` | `$BE` (`Sprite_BigTektite`) | GBC Dodongo (Abyss Mini-Boss) | Eon / Abyss rooms ($7EF3CA == #$40) |
+| `!Sub_AbyssBoss_GbcKholdstare` | `$02` | `$BE` (`Sprite_BigTektite`) | GBC Kholdstare (Abyss Mini-Boss) | Eon / Abyss rooms ($7EF3CA == #$40) |
+| `!Sub_AbyssBoss_Gleeok` | `$03` | `$BE` (`Sprite_BigTektite`) | GBC Gleeok (Abyss Mini-Boss) | Eon / Abyss rooms ($7EF3CA == #$40) |
 | `!Sub_DarkLink_Boss` | `$00` | `$C1` (`Sprite_DarkLink`) | Dark Link (Boss) | UW |
 | `!Sub_DarkLink_SwordChild` | `$01` | `$C1` (`Sprite_DarkLink`) | Dark Link (Sword Hitbox Child) | UW |
 | `!Sub_DarkLink_GanonShadow` | `$05` | `$C1` (`Sprite_DarkLink`) | Dark Link (Ganon Shadow Phase) | UW |

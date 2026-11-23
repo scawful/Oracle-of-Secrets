@@ -3,11 +3,11 @@
   "schema_version": 1,
   "generated_from": "Sprites/registry.csv",
   "summary": {
-    "base_sprite_ids": 65,
-    "total_entries": 194,
-    "multi_variant_ids": 41,
+    "base_sprite_ids": 66,
+    "total_entries": 198,
+    "multi_variant_ids": 42,
     "parameterized_ids": 3,
-    "subtype_constants": 146
+    "subtype_constants": 150
   },
   "sprites": {
     "$03": {
@@ -2486,6 +2486,71 @@
         }
       ]
     },
+    "$BE": {
+      "id_hex": "$BE",
+      "id_dec": 190,
+      "primary_name": "Sprite_BigTektite",
+      "asm_names": [
+        "Sprite_BigTektite"
+      ],
+      "yaze_label": "Big Tektite (Abyss Mini-Boss) / GBC Dodongo (Abyss Mini-Boss) / GBC Kholdstare (Abyss Mini-Boss) / GBC Gleeok (Abyss Mini-Boss)",
+      "group": "abyss_miniboss",
+      "paths": [
+        "Sprites/Bosses/abyss_big_tektite.asm",
+        "Sprites/Bosses/abyss_gbc_minibosses.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype",
+        "room_or_area"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_BigTektite",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Eon",
+          "room_scope": "Abyss rooms ($7EF3CA == #$40)",
+          "display_label": "Big Tektite (Abyss Mini-Boss)",
+          "subtype_const": "!Sub_AbyssBoss_BigTektite",
+          "notes": "Eon Abyss Big Tektite mini-boss (DragonDePlatino; crouch telegraph + high arc stomp + eye-open punish; LW $0007 delegates to VitreousEye)",
+          "placement_notes": "VRAM Slots 2-3 ($5800-$5FFF); SP-6 ($7EC6C0); Banks $71/$72 only"
+        },
+        {
+          "name": "Sprite_BigTektite",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "Eon",
+          "room_scope": "Abyss rooms ($7EF3CA == #$40)",
+          "display_label": "GBC Dodongo (Abyss Mini-Boss)",
+          "subtype_const": "!Sub_AbyssBoss_GbcDodongo",
+          "notes": "Eon Abyss GBC Dodongo mini-boss variant (Mister Mike; 4-dir patrol + chomp + bloated stun punish)",
+          "placement_notes": "VRAM Slots 2-3 ($5800-$5BFF); SP-6 ($7EC6C0); Banks $71/$72 only"
+        },
+        {
+          "name": "Sprite_BigTektite",
+          "subtype": 2,
+          "subtype_hex": "$02",
+          "world_scope": "Eon",
+          "room_scope": "Abyss rooms ($7EF3CA == #$40)",
+          "display_label": "GBC Kholdstare (Abyss Mini-Boss)",
+          "subtype_const": "!Sub_AbyssBoss_GbcKholdstare",
+          "notes": "Eon Abyss GBC Kholdstare mini-boss variant (Deathbringer; ice shell armor -> cracked puff + rotating eyeball phase)",
+          "placement_notes": "VRAM Slots 2-3 ($5800-$5FFF); SP-6 ($7EC6C0); Banks $71/$72 only"
+        },
+        {
+          "name": "Sprite_BigTektite",
+          "subtype": 3,
+          "subtype_hex": "$03",
+          "world_scope": "Eon",
+          "room_scope": "Abyss rooms ($7EF3CA == #$40)",
+          "display_label": "GBC Gleeok (Abyss Mini-Boss)",
+          "subtype_const": "!Sub_AbyssBoss_Gleeok",
+          "notes": "Eon Abyss GBC Gleeok mini-boss variant (Mister Mike; winged dragon body + 2 snapping heads + orb phase)",
+          "placement_notes": "VRAM Slots 2-3 ($5800-$5BFF); SP-6 ($7EC6C0); Banks $71/$72 only"
+        }
+      ]
+    },
     "$C1": {
       "id_hex": "$C1",
       "id_dec": 193,
@@ -4419,6 +4484,46 @@
       "world_scope": "UW",
       "room_scope": "Room $0105"
     },
+    "!Sub_AbyssBoss_BigTektite": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$BE",
+      "sprite_id_dec": 190,
+      "sprite_name": "Sprite_BigTektite",
+      "display_label": "Big Tektite (Abyss Mini-Boss)",
+      "world_scope": "Eon",
+      "room_scope": "Abyss rooms ($7EF3CA == #$40)"
+    },
+    "!Sub_AbyssBoss_GbcDodongo": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$BE",
+      "sprite_id_dec": 190,
+      "sprite_name": "Sprite_BigTektite",
+      "display_label": "GBC Dodongo (Abyss Mini-Boss)",
+      "world_scope": "Eon",
+      "room_scope": "Abyss rooms ($7EF3CA == #$40)"
+    },
+    "!Sub_AbyssBoss_GbcKholdstare": {
+      "value_hex": "$02",
+      "value_dec": 2,
+      "sprite_id": "$BE",
+      "sprite_id_dec": 190,
+      "sprite_name": "Sprite_BigTektite",
+      "display_label": "GBC Kholdstare (Abyss Mini-Boss)",
+      "world_scope": "Eon",
+      "room_scope": "Abyss rooms ($7EF3CA == #$40)"
+    },
+    "!Sub_AbyssBoss_Gleeok": {
+      "value_hex": "$03",
+      "value_dec": 3,
+      "sprite_id": "$BE",
+      "sprite_id_dec": 190,
+      "sprite_name": "Sprite_BigTektite",
+      "display_label": "GBC Gleeok (Abyss Mini-Boss)",
+      "world_scope": "Eon",
+      "room_scope": "Abyss rooms ($7EF3CA == #$40)"
+    },
     "!Sub_DarkLink_Boss": {
       "value_hex": "$00",
       "value_dec": 0,
@@ -4909,6 +5014,7 @@
     "180": "Night Poe (Nighttime OW / Always Active)",
     "183": "Dungeon Web (Horizontal 32x16 / Vertical 16x32 / Sky 32x16)",
     "184": "Zora Princess (Legacy Room $0105) / Sea Zora (Kalyxo / Lyra) / Eon Zora (Abyss) (+6 more)",
+    "190": "Big Tektite (Abyss Mini-Boss) / GBC Dodongo (Abyss Mini-Boss) / GBC Kholdstare (Abyss Mini-Boss) / GBC Gleeok (Abyss Mini-Boss)",
     "193": "Dark Link (Boss / Sword Hitbox Child / Ganon Shadow Phase)",
     "195": "D8 Sky Boss (Room $0096)",
     "200": "Green Great Fairy (Vanilla Fountain / Blessing / Custom Event)",
@@ -4976,6 +5082,7 @@
     "0xB4": "Night Poe (Nighttime OW / Always Active)",
     "0xB7": "Dungeon Web (Horizontal 32x16 / Vertical 16x32 / Sky 32x16)",
     "0xB8": "Zora Princess (Legacy Room $0105) / Sea Zora (Kalyxo / Lyra) / Eon Zora (Abyss) (+6 more)",
+    "0xBE": "Big Tektite (Abyss Mini-Boss) / GBC Dodongo (Abyss Mini-Boss) / GBC Kholdstare (Abyss Mini-Boss) / GBC Gleeok (Abyss Mini-Boss)",
     "0xC1": "Dark Link (Boss / Sword Hitbox Child / Ganon Shadow Phase)",
     "0xC3": "D8 Sky Boss (Room $0096)",
     "0xC8": "Green Great Fairy (Vanilla Fountain / Blessing / Custom Event)",

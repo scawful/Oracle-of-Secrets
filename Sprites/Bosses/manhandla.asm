@@ -767,7 +767,8 @@ Manhandla_FlashBits:
 
 Sprite_Manhandla_Draw:
 {
-  JSL Sprite_PrepOamCoord
+  JML AbyssGbc_ManhandlaDraw_Entry
+  .lw
   JSL Sprite_OAM_AllocateDeferToPlayer
 
   LDA $0DC0, X : CLC : ADC $0D90, X : TAY;Animation Frame
@@ -819,6 +820,7 @@ Sprite_Manhandla_Draw:
 
   PLX
 
+  .ret
   RTS
 
   .start_index

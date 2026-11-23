@@ -76,6 +76,7 @@ Sprite_Goron = $F2 ; Kalyxo Goron mine guard (WORLDFLAG==0; Rock Meat quest)
 Sprite_WaywardVillager = $30 ; Horse & Lon Lon Milk Cart (48x32 2-frame NMI SP1; Ranch<->Wayward traveler)
 Sprite_Loomi = $2F ; The Loomi Sky-Blue ground Picori villager (OOSG W2/3 $F7 Slot 1; universal LW SP4)
 Sprite_WindTribe = $3E ; Wind Tribe Elder Gregal (Literal 1:1 MC Gregal; OOSG W2/3 $F8 Slot 2; universal LW SP4)
+Sprite_BigTektite = $BE ; Eon Abyss Big Tektite mini-boss (DragonDePlatino; crouch telegraph + high arc stomp + eye-open punish; LW $0007 delegates to VitreousEye)
 
 ; ---------------------------------------------------------
 ; Named Subtype Constants (SprSubtype, X)
@@ -183,6 +184,10 @@ Sprite_WindTribe = $3E ; Wind Tribe Elder Gregal (Literal 1:1 MC Gregal; OOSG W2
 !Sub_Zora_RefugeRiverWitness = $04 ; $B8 D4 Refuge River Witness [UW / Room $0105]
 !Sub_Zora_RefugeCaretaker = $05 ; $B8 D4 Refuge Sea Caretaker [UW / Room $0105]
 !Sub_Zora_RefugeWaterKeeper = $06 ; $B8 D4 Refuge Sea Water Keeper [UW / Room $0105]
+!Sub_AbyssBoss_BigTektite = $00 ; $BE Big Tektite (Abyss Mini-Boss) [Eon / Abyss rooms ($7EF3CA == #$40)]
+!Sub_AbyssBoss_GbcDodongo = $01 ; $BE GBC Dodongo (Abyss Mini-Boss) [Eon / Abyss rooms ($7EF3CA == #$40)]
+!Sub_AbyssBoss_GbcKholdstare = $02 ; $BE GBC Kholdstare (Abyss Mini-Boss) [Eon / Abyss rooms ($7EF3CA == #$40)]
+!Sub_AbyssBoss_Gleeok = $03 ; $BE GBC Gleeok (Abyss Mini-Boss) [Eon / Abyss rooms ($7EF3CA == #$40)]
 !Sub_DarkLink_Boss = $00 ; $C1 Dark Link (Boss) [UW]
 !Sub_DarkLink_SwordChild = $01 ; $C1 Dark Link (Sword Hitbox Child) [UW]
 !Sub_DarkLink_GanonShadow = $05 ; $C1 Dark Link (Ganon Shadow Phase) [UW]
