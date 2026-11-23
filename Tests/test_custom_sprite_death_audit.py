@@ -2,7 +2,7 @@
 """Static audit + compiled 65816 (LakeSnes) tests for ALL Sprites/Enemies/*.asm.
 
 Covers:
-1. Static parity contract across all 20 files in Sprites/Enemies/:
+1. Static parity contract across all files in Sprites/Enemies/:
    - Zero unconditional `SprState == $06 : BEQ .dying` body-vanish bugs.
    - Vanilla `$0DD0 == $06` pre-poof drawing while `SprTimerA >= #$0A`
      (and `$10` for Vampire Bat subtype 2 in keese.asm).
@@ -69,7 +69,19 @@ AUX_ENEMY_FILES = [
     "custom_guard.asm",
     "darknut_weapon_hitbox.asm",
     "eon_scrub.asm",
+    "hylian_guard.asm",
     "stalfos_patrol.asm",
+    "water_bug.asm",
+]
+
+# Newer NMI-streamed enemies that intentionally skip body draw on SprState == $06
+# to fit tight !NbrTiles budgets cleanly under the vanilla 4-tile death poof and
+# carry their own dedicated compiled 65816 test suites.
+POOF_ONLY_DEDICATED_ENEMIES = [
+    ("deku_baba.asm", "Sprite_DekuBaba_Long", "Sprite_DekuBaba_Draw", "test_deku_baba.py"),
+    ("lyra_sea_enemies.asm", "Sprite_LyraSea_Long", "Sprite_LyraSea_Draw", "test_lyra_sea_enemies.py"),
+    ("night_poe.asm", "Sprite_NightPoe_Long", "Sprite_NightPoe_Draw", "test_night_poe.py"),
+    ("pig_moblin.asm", "Sprite_PigMoblin_Long", "Sprite_PigMoblin_Draw", "test_pig_moblin.py"),
 ]
 
 # Sprite WRAM addresses
@@ -507,25 +519,33 @@ class EnemyCpuRunner:
 
 
 class CustomSpriteDeathAuditStaticTests(unittest.TestCase):
-    """Static vanilla-parity audit across ALL 20 files in Sprites/Enemies/."""
+    """Static vanilla-parity audit across ALL files in Sprites/Enemies/."""
 
     def test_all_enemy_files_exist_and_no_vanish_bug(self) -> None:
         actual = sorted(p.name for p in ENEMIES_DIR.glob("*.asm"))
-        expected = sorted([name for name, *_ in CUSTOM_ENEMIES] + AUX_ENEMY_FILES)
+        expected = sorted(
+            [name for name, *_ in CUSTOM_ENEMIES]
+            + [name for name, *_ in POOF_ONLY_DEDICATED_ENEMIES]
+            + AUX_ENEMY_FILES
+        )
         self.assertEqual(actual, expected, "Sprites/Enemies file list drifted")
 
         for filename, long_sym, draw_sym, _, max_tiles, has_shadow in CUSTOM_ENEMIES:
             txt = (ENEMIES_DIR / filename).read_text(encoding="utf-8", errors="replace")
             with self.subTest(file=filename):
-                # 1. Must NOT use the unconditional death vanish `CMP.b #$06 : BEQ` in _Long
+                # 1. Must NOT use an unconditional death vanish `CMP.b #$06 : BEQ` skipping draw_sym in _Long
                 long_m = re.search(rf"{long_sym}:(.*?)\n\}}", txt, re.S)
                 self.assertIsNotNone(long_m, f"Missing {long_sym}")
                 long_body = long_m.group(1)
-                self.assertNotRegex(
-                    long_body,
-                    r"CMP\.b #\$06\s*:\s*BEQ",
-                    f"{filename} still unconditionally skips drawing for all $0DD0 == $06!",
-                )
+                draw_pos = long_body.find(f"JSR {draw_sym}")
+                self.assertNotEqual(draw_pos, -1, f"{filename} {long_sym} missing JSR {draw_sym}")
+                for m_beq in re.finditer(r"CMP\.b #\$06\s*:\s*BEQ\s+(\S+)", long_body):
+                    target_lbl = m_beq.group(1)
+                    m_lbl = re.search(rf"(?m)^\s*{re.escape(target_lbl)}\b", long_body)
+                    self.assertTrue(
+                        m_lbl is not None and m_lbl.start() < draw_pos,
+                        f"{filename} still unconditionally skips drawing via `CMP.b #$06 : BEQ {target_lbl}`!",
+                    )
                 self.assertIn("CMP.b #$0A", long_body, f"{filename} missing vanilla SprTimerA >= $0A threshold")
 
                 # 2. Must preserve !DeathAnimation = 00 and adequate !NbrTiles (except vanilla-hooked leever)
@@ -556,12 +576,33 @@ class CustomSpriteDeathAuditStaticTests(unittest.TestCase):
                     draw_body,
                     f"{filename} {draw_sym} missing SprState == $06 guard around Sprite_OAM_AllocateDeferToPlayer",
                 )
+                flash_body = draw_body
+                if filename == "octorok.asm":
+                    tiles_m = re.search(r"Sprite_Octorok_DrawTiles:(.*?)\n\}", txt, re.S)
+                    self.assertIsNotNone(tiles_m, "Missing Sprite_Octorok_DrawTiles")
+                    flash_body = tiles_m.group(1)
                 self.assertRegex(
-                    draw_body,
+                    flash_body,
                     r"AND\.b #\$0E",
                     f"{filename} {draw_sym} missing clean $0E flash mask",
                 )
-                self.assertIn("EOR", draw_body, f"{filename} {draw_sym} should XOR flash palette bits cleanly")
+                self.assertIn("EOR", flash_body, f"{filename} {draw_sym} should XOR flash palette bits cleanly")
+
+        for filename, long_sym, draw_sym, test_file in POOF_ONLY_DEDICATED_ENEMIES:
+            txt = (ENEMIES_DIR / filename).read_text(encoding="utf-8", errors="replace")
+            with self.subTest(dedicated_enemy=filename):
+                self.assertTrue((ROOT / "Tests" / test_file).is_file(), f"Missing dedicated test {test_file}")
+                self.assertRegex(txt, r"!DeathAnimation\s*=\s*00\b")
+                long_m = re.search(rf"{long_sym}:(.*?)\n\}}", txt, re.S)
+                self.assertIsNotNone(long_m, f"Missing {long_sym}")
+                self.assertIn("CMP.b #$06", long_m.group(1), f"{filename} {long_sym} missing SprState == $06 guard")
+                draw_m = re.search(rf"{draw_sym}:(.*?)\n\}}", txt, re.S)
+                self.assertIsNotNone(draw_m, f"Missing {draw_sym}")
+                self.assertRegex(
+                    draw_m.group(1),
+                    r"JSL Sprite_PrepOamCoord\s*:\s*BCC\b",
+                    f"{filename} {draw_sym} missing Sprite_PrepOamCoord Carry offscreen check",
+                )
 
         # Aux files must not introduce unconditional $0DD0 == $06 skip
         for filename in AUX_ENEMY_FILES:
