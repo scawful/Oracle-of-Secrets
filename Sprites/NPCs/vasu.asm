@@ -105,12 +105,20 @@ Sprite_Vasu_Main:
     %PlayAnimation(0,1,20)
     ; Rings found and not owned yet. Old saves can hold owned bits in
     ; FOUNDRINGS (the appraisal never cleared it), so owned bits do not count.
+    ; Supports both legacy rings ($7EF3A1/$7EF3A2) and extra rings ($7EF469/$7EF46A).
     LDA.l MAGICRINGS : EOR.b #$FF : AND.l FOUNDRINGS : AND.b #$3F : BNE .tc_found
+if defined("EQUIP_EXTRA_SRAM_DEFINED")
+    LDA.l MAGICRINGS_EX : EOR.b #$FF : AND.l FOUNDRINGS_EX : AND.b #!RingEx_AllMask : BNE .tc_found
+      LDA.b #$00 : STA.l FOUNDRINGS_EX
+endif
       LDA.b #$00 : STA.l FOUNDRINGS
       JMP .no_rings
     .tc_found
     LDA.l MAGICRINGS : AND.b #$3F : BNE .tc_pay
-      ; First ring: free.
+if defined("EQUIP_EXTRA_SRAM_DEFINED")
+    LDA.l MAGICRINGS_EX : AND.b #!RingEx_AllMask : BNE .tc_pay
+endif
+      ; First ring (legacy or extra): free.
       %ShowUnconditionalMessage($00AB) ; 'First one is free!'
       BRA .tc_appraise
     .tc_pay
@@ -122,9 +130,13 @@ Sprite_Vasu_Main:
     SEC : SBC.w #$0014 : STA.l $7EF360  ; 20 rupees
     SEP #$30
     .tc_appraise
-    ; Found -> owned: OR the found bits into MAGICRINGS, then clear FOUNDRINGS.
+    ; Found -> owned: OR the found bits into MAGICRINGS / MAGICRINGS_EX, then clear FOUNDRINGS*.
     LDA.l FOUNDRINGS : AND.b #$3F : ORA.l MAGICRINGS : STA.l MAGICRINGS
     LDA.b #$00 : STA.l FOUNDRINGS
+if defined("EQUIP_EXTRA_SRAM_DEFINED")
+    LDA.l FOUNDRINGS_EX : AND.b #!RingEx_AllMask : ORA.l MAGICRINGS_EX : STA.l MAGICRINGS_EX
+    LDA.b #$00 : STA.l FOUNDRINGS_EX
+endif
     %GotoAction(3)
     RTS
 

@@ -64,6 +64,9 @@ MagicRing_GrantUnfound:
   PHX : PHY
   ; A found ring still waits for appraisal: grant nothing.
   LDA.l MAGICRINGS : EOR.b #$FF : AND.l FOUNDRINGS : AND.b #$3F : BNE .none
+if defined("EQUIP_EXTRA_SRAM_DEFINED")
+  LDA.l MAGICRINGS_EX : EOR.b #$FF : AND.l FOUNDRINGS_EX : AND.b #!RingEx_AllMask : BNE .none
+endif
   ; Candidates: neither found nor owned.
   LDA.l FOUNDRINGS : ORA.l MAGICRINGS : EOR.b #$FF : AND.b #$3F : BEQ .try_ex
   PHA                                    ; $01,S = candidate bits

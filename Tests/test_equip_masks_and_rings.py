@@ -23,6 +23,7 @@ Masks/extra_masks.asm (Bank $6C:D000..$6C:FFFF) and runs real 65816 code coverin
 """
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 import sys
@@ -40,6 +41,15 @@ from d4_compiled_fight_check import Cpu, Fixture
 
 STUB_OAM_D = 0x0DBA8C
 STUB_LOAD_SP7 = 0x3A9000
+STUB_SHOW_MSG_UNCOND = 0x05E219
+STUB_GET_RANDOM_INT = 0x0DBA71
+
+
+def _extract_brace_block(path: Path, label: str) -> str:
+    txt = path.read_text(encoding="utf-8", errors="replace")
+    m = re.search(rf"^[ \t]*{re.escape(label)}:\s*\n[ \t]*\{{(.*?)^[ \t]*\}}", txt, re.M | re.S)
+    assert m, f"Block {label} not found in {path}"
+    return m.group(1)
 
 
 def _assemble(folder: Path) -> tuple[bytes, dict[str, int]]:
@@ -56,6 +66,9 @@ def _assemble(folder: Path) -> tuple[bytes, dict[str, int]]:
     put_rom(0x06A522, bytes.fromhex("AF 6E F3 7E"))
     put_rom(0x1D863A, bytes.fromhex("9E D0 0D A9 80"))
 
+    vasu_appraise_body = _extract_brace_block(ROOT / "Sprites/NPCs/vasu.asm", "Vasu_AppraiseRing")
+    grant_unfound_body = _extract_brace_block(ROOT / "Items/magic_rings.asm", "MagicRing_GrantUnfound")
+
     rom_path = folder / "fixture.sfc"
     rom_path.write_bytes(image)
     asm = folder / "fixture.asm"
@@ -63,6 +76,8 @@ def _assemble(folder: Path) -> tuple[bytes, dict[str, int]]:
 function menu_offset(r, c) = (r*64)+(c*2)
 
 MagicPower = $7EF36E
+FOUNDRINGS = $7EF3A1
+MAGICRINGS = $7EF3A2
 RingSlot1  = $7EF3A3
 
 SprY         = $0D00
@@ -71,6 +86,7 @@ SprYH        = $0D20
 SprXH        = $0D30
 SprYSpeed    = $0D40
 SprXSpeed    = $0D50
+SprAction    = $0D80
 SprState     = $0DD0
 SprTimerA    = $0DF0
 SprType      = $0E20
@@ -85,6 +101,17 @@ SprFloor     = $0F20
 SprYRecoil   = $0F30
 SprXRecoil   = $0F40
 SprStunTimer = $0B58
+
+macro PlayAnimation(a, b, c)
+endmacro
+macro GotoAction(action)
+  LDA.b #<action> : STA.w SprAction, X
+endmacro
+macro ShowUnconditionalMessage(message_id)
+  LDY.b #(<message_id>)>>8
+  LDA.b #<message_id>
+  JSL Sprite_ShowMessageUnconditional
+endmacro
 
 ; Equipment tilemap offset table (slots 0..34 matching Menu/menu_equipment.asm)
 org $2DF000
@@ -101,12 +128,35 @@ org $1D8647 : LDA.b #$AA : RTL  ; .no_hit blocked sentinel
 
 ; Stubs intercepted by LakeSNES fixture
 org ${STUB_OAM_D:06X} : RTL
+org ${STUB_SHOW_MSG_UNCOND:06X}
+Sprite_ShowMessageUnconditional:
+  RTL
+org ${STUB_GET_RANDOM_INT:06X}
+GetRandomInt:
+  RTL
 org ${STUB_LOAD_SP7:06X}
 Mask_LoadSp7PaletteTimed:
   RTL
 
 incsrc "{(ROOT / 'Core/Generated/extra_mask_sheets.asm').as_posix()}"
 incsrc "{(ROOT / 'Masks/extra_masks.asm').as_posix()}"
+
+; Extracted Vasu_AppraiseRing & MagicRing_GrantUnfound compiled against real ExtraMasks
+!EQUIP_EXTRA_SRAM_DEFINED = 1
+org $30F000
+Vasu_AppraiseRing_Entry:
+{{
+  JSR Vasu_AppraiseRing
+  RTL
+}}
+Vasu_AppraiseRing:
+{{
+{vasu_appraise_body}
+}}
+MagicRing_GrantUnfound:
+{{
+{grant_unfound_body}
+}}
 """)
     sym_path = folder / "fixture.sym"
     asar = shutil.which("asar") or str(ROOT.parent / "z3dk/build/src/z3asm/bin/z3asm")
@@ -134,9 +184,12 @@ class ExtraMasksFixture(Fixture):
         self.stubs = {
             STUB_OAM_D: "oam_d",
             STUB_LOAD_SP7: "load_sp7",
+            STUB_SHOW_MSG_UNCOND: "show_msg",
+            STUB_GET_RANDOM_INT: "rng",
         }
         self.oam_records: list[tuple[int, int, int]] = []
         self.sp7_calls: list[tuple[int, int]] = []
+        self.msg_calls: list[int] = []
         self._oam_d_off = 0x0030
         self.cpu.db = 0x07
 
@@ -154,6 +207,10 @@ class ExtraMasksFixture(Fixture):
             self.oam_records.append((size, lo, hi))
         elif name == "load_sp7":
             self.sp7_calls.append((self.cpu.a & 0xFF, self.cpu.x & 0xFFFF))
+        elif name == "show_msg":
+            self.msg_calls.append(((self.cpu.y & 0xFF) << 8) | (self.cpu.a & 0xFF))
+        elif name == "rng":
+            self.cpu.a = 0
 
     def reset_oam(self):
         self.oam_records.clear()
@@ -454,6 +511,74 @@ class TestEquipMasksAndRings(unittest.TestCase):
         fx.put(0x7EF46A, 0x01)
         _, c2, _ = fx.run_jsl("ExtraRings_GrantUnfoundEx")
         self.assertTrue(c2); self.assertEqual(fx.get(0x7EF469), 0x03)
+
+    def test_vasu_appraises_extra_rings_and_guards_grant(self):
+        fx = self.make_fx()
+
+        FOUNDRINGS, MAGICRINGS = 0x7EF3A1, 0x7EF3A2
+        FOUNDRINGS_EX, MAGICRINGS_EX = 0x7EF469, 0x7EF46A
+        RUPEES, SPR_ACTION = 0x7EF360, 0x0D80
+
+        # 1. First ring EVER is an extra ring (Mana $01) -> free ($00AB), appraised into MAGICRINGS_EX
+        fx.put(FOUNDRINGS, 0); fx.put(MAGICRINGS, 0)
+        fx.put(FOUNDRINGS_EX, 0x01); fx.put(MAGICRINGS_EX, 0)
+        fx.set_word(RUPEES, 5); fx.put(SPR_ACTION, 2); fx.msg_calls.clear()
+        fx.run_jsl("Vasu_AppraiseRing_Entry", x=0, db=0x30)
+        self.assertEqual(fx.msg_calls, [0x00AB], "First appraisal (even extra ring) must be free ($00AB)")
+        self.assertEqual(fx.get(MAGICRINGS_EX), 0x01)
+        self.assertEqual(fx.get(FOUNDRINGS_EX), 0x00)
+        self.assertEqual(fx.word16(RUPEES), 5)
+        self.assertEqual(fx.get(SPR_ACTION), 3)
+
+        # 2. Second extra ring (Charge $02) with < 20 rupees -> $0189 refusal, keeps FOUNDRINGS_EX
+        fx.put(FOUNDRINGS_EX, 0x02); fx.set_word(RUPEES, 19); fx.put(SPR_ACTION, 2); fx.msg_calls.clear()
+        fx.run_jsl("Vasu_AppraiseRing_Entry", x=0, db=0x30)
+        self.assertEqual(fx.msg_calls, [0x0189])
+        self.assertEqual(fx.get(MAGICRINGS_EX), 0x01)
+        self.assertEqual(fx.get(FOUNDRINGS_EX), 0x02)
+        self.assertEqual(fx.get(SPR_ACTION), 0)
+
+        # 3. With >= 20 rupees -> deducts 20 rupees and appraises Charge ($02 -> $03)
+        fx.set_word(RUPEES, 35); fx.put(SPR_ACTION, 2); fx.msg_calls.clear()
+        fx.run_jsl("Vasu_AppraiseRing_Entry", x=0, db=0x30)
+        self.assertEqual(fx.msg_calls, [])
+        self.assertEqual(fx.word16(RUPEES), 15)
+        self.assertEqual(fx.get(MAGICRINGS_EX), 0x03)
+        self.assertEqual(fx.get(FOUNDRINGS_EX), 0x00)
+        self.assertEqual(fx.get(SPR_ACTION), 3)
+
+        # 4. Legacy ring owned ($20) + new extra ring (Whisp $04) -> charges 20 rupees & appraises cleanly
+        fx.put(FOUNDRINGS, 0); fx.put(MAGICRINGS, 0x20)
+        fx.put(FOUNDRINGS_EX, 0x04); fx.put(MAGICRINGS_EX, 0x00)
+        fx.set_word(RUPEES, 25); fx.put(SPR_ACTION, 2); fx.msg_calls.clear()
+        fx.run_jsl("Vasu_AppraiseRing_Entry", x=0, db=0x30)
+        self.assertEqual(fx.word16(RUPEES), 5)
+        self.assertEqual(fx.get(MAGICRINGS), 0x20)
+        self.assertEqual(fx.get(MAGICRINGS_EX), 0x04)
+        self.assertEqual(fx.get(FOUNDRINGS_EX), 0x00)
+        self.assertEqual(fx.get(SPR_ACTION), 3)
+
+        # 5. Stale already-owned bit in FOUNDRINGS_EX -> clears stale bit, shows $00AD (no rings)
+        fx.put(FOUNDRINGS, 0); fx.put(FOUNDRINGS_EX, 0x04); fx.put(MAGICRINGS_EX, 0x04)
+        fx.put(SPR_ACTION, 2); fx.msg_calls.clear()
+        fx.run_jsl("Vasu_AppraiseRing_Entry", x=0, db=0x30)
+        self.assertEqual(fx.msg_calls, [0x00AD])
+        self.assertEqual(fx.get(FOUNDRINGS_EX), 0x00)
+        self.assertEqual(fx.get(SPR_ACTION), 0)
+
+        # 6. MagicRing_GrantUnfound blocks new grant while an extra ring waits in FOUNDRINGS_EX,
+        #    and falls through to ExtraRings_GrantUnfoundEx once all 6 legacy rings are owned.
+        fx.put(FOUNDRINGS, 0); fx.put(MAGICRINGS, 0)
+        fx.put(FOUNDRINGS_EX, 0x01); fx.put(MAGICRINGS_EX, 0)
+        _, c_blocked, _ = fx.run_jsl("MagicRing_GrantUnfound")
+        self.assertFalse(c_blocked, "Must refuse grant while unappraised extra ring waits")
+        self.assertEqual(fx.get(FOUNDRINGS), 0)
+
+        fx.put(MAGICRINGS, 0x3F); fx.put(FOUNDRINGS, 0)
+        fx.put(FOUNDRINGS_EX, 0x00); fx.put(MAGICRINGS_EX, 0x00)
+        _, c_ex, _ = fx.run_jsl("MagicRing_GrantUnfound")
+        self.assertTrue(c_ex, "Must fall through to ExtraRings_GrantUnfoundEx when all 6 legacy rings owned")
+        self.assertEqual(fx.get(FOUNDRINGS_EX), 0x01)
 
 
 if __name__ == "__main__":
