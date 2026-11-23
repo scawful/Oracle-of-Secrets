@@ -1121,6 +1121,23 @@ FaroresWindAnchorFlags      = $7EF465
 assert ClockworkBeetleOwned == $7EF45A
 assert FaroresWindAnchorFlags+1 <= $7EF49F, "Col 21 items SRAM overlapped $7EF49F"
 
+; Equipment 3x3 Extra Masks (#7 Stalfos, #8 Frog, #9 Fierce Deity) &
+; Extra Magic Rings (#7 Mana, #8 Charge, #9 Whisp) ($7EF466..$7EF46A).
+; Allocated exclusively in FreeBlock_Dreams inside vanilla five-page save checksum
+; ($7EF000-$7EF4FF), cleared to $00 on new-file init ($0CC321).
+; Strictly after Col 21 Main Items ($7EF45A..$7EF465).
+!EQUIP_EXTRA_SRAM_DEFINED   = 1
+StalfosMaskOwned            = $7EF466 ; exact $01 = owned (BoundMask=$07, CurrentMask=$0B)
+FrogMaskOwned               = $7EF467 ; exact $01 = owned (BoundMask=$08, CurrentMask=$0C)
+FierceDeityMaskOwned        = $7EF468 ; exact $01 = owned (BoundMask=$09, CurrentMask=$0D)
+FOUNDRINGS_EX               = $7EF469 ; bitfield: $01=Mana, $02=Charge, $04=Whisp (found)
+MAGICRINGS_EX               = $7EF46A ; bitfield: $01=Mana, $02=Charge, $04=Whisp (appraised/owned)
+!RingEx_Mana                = $01
+!RingEx_Charge              = $02
+!RingEx_Whisp               = $04
+!RingEx_AllMask             = $07
+assert StalfosMaskOwned == $7EF466 && MAGICRINGS_EX == $7EF46A
+
 ; =========================================================
 ; END OF SRAM DEFINITIONS
 ; =========================================================

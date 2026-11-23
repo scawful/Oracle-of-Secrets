@@ -7,10 +7,11 @@
 ; .w, everything else .l. All routines return with M/X=8.
 ; WRAM: MenuFlow_* in Core/symbols.asm ($7E02BA-$7E02BF, not saved).
 
-; Visual row (top to bottom) of each Equipment E2 row:
-; 0 GEAR (top), 1 Mid (Masks 0-2 | Rings 6-8), 2 Bot (Masks 3-5 | Rings 9-11).
+; Visual row (top to bottom) of each Equipment 3x3 E2 row:
+; 0 GEAR (top), 1 Row1 (Masks 0-2 | Rings 6-8), 2 Row2 (Masks 3-5 | Rings 9-11),
+; 3 Row3 (Masks 29-31 | Rings 32-34).
 MenuFlow_EquipOrd:
-  db 0,1,2,2,0
+  db 0,1,2,3,0
 
 ; In: A = candidate row ordinal, $00 = candidate column. Out: A = cost.
 ; Cost = |row - source row| * 32 + the column measured from the entry
@@ -98,7 +99,7 @@ MenuFlow_Frame:
   RTL
 .equip
   LDA.b #$02 : STA.l MenuFlow_LastPage
-  LDA.w $020B : CMP.b #$1D : BCS .done
+  LDA.w $020B : CMP.b #$23 : BCS .done
   INC : STA.l MenuFlow_EquipCursor
 .done
   RTL
@@ -127,7 +128,7 @@ MenuFlow_RecordTurn:
   LDA.w $020B : CMP.b #$06 : BCS .done  ; Quest, no song: keep
   LDA.b #$03 : BRA .store               ; Quest songs: bottom row
 .equip
-  LDX.w $020B : CPX.b #$1D : BCS .clear
+  LDX.w $020B : CPX.b #$23 : BCS .clear
   LDA.l Menu_Equipment_Rows,X : TAX
   LDA.l MenuFlow_EquipOrd,X
   BRA .store
@@ -171,7 +172,7 @@ MenuFlow_EquipRestore:
   SEP #$30
   LDA.l MenuFlow_CrossRow : BEQ .memory
   LDA.b #$FF : STA.b $02 : STA.b $03    ; best cost, best slot
-  LDX.b #$1C
+  LDX.b #$22
 .scan
   TXA : JSL Menu_Equipment_Owned_Long : BEQ .next
   LDA.l Menu_Equipment_Columns,X : STA.b $00

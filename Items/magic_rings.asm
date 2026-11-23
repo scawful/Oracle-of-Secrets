@@ -65,7 +65,7 @@ MagicRing_GrantUnfound:
   ; A found ring still waits for appraisal: grant nothing.
   LDA.l MAGICRINGS : EOR.b #$FF : AND.l FOUNDRINGS : AND.b #$3F : BNE .none
   ; Candidates: neither found nor owned.
-  LDA.l FOUNDRINGS : ORA.l MAGICRINGS : EOR.b #$FF : AND.b #$3F : BEQ .none
+  LDA.l FOUNDRINGS : ORA.l MAGICRINGS : EOR.b #$FF : AND.b #$3F : BEQ .try_ex
   PHA                                    ; $01,S = candidate bits
   LDX.b #$00                             ; X = number of candidates
   .count
@@ -96,6 +96,12 @@ MagicRing_GrantUnfound:
   SEC
   RTL
 
+  .try_ex
+if defined("EXTRA_MASKS_DEFINED")
+  JSL ExtraRings_GrantUnfoundEx|$800000
+  PLY : PLX
+  RTL
+endif
   .none
   PLY : PLX
   CLC
@@ -161,10 +167,16 @@ MagicRing_CheckForPower:
   CMP.b #$E9 : BCS .done
     CLC : ADC.b #$10
   .done
+if defined("EXTRA_MASKS_DEFINED")
+  JSL ExtraMasks_FierceDeityMeleeBoost|$800000
+endif
   RTL
 
   .vanilla
   LDA.l DamageSubclassValue, X
+if defined("EXTRA_MASKS_DEFINED")
+  JSL ExtraMasks_FierceDeityMeleeBoost|$800000
+endif
   RTL
 }
 
@@ -224,6 +236,14 @@ pullpc
 MagicRing_CheckForLight:
 {
   PHA
+if defined("EXTRA_MASKS_DEFINED")
+  JSL ExtraMasks_TryFireHelixBeam|$800000
+  BCC .no_helix
+    PLA
+    SEC
+    RTL
+.no_helix
+endif
   LDA.b #!RingID_Light : JSR MagicRing_IsEquipped
   PLA                       ; keeps C
   BCC .compare
@@ -272,6 +292,9 @@ MagicRings_CheckForHeart:
   LDA.l FrameCounter : LSR #2 : AND.b #$3F : BNE .done
     LDA.l CURHP : INC A : STA.l CURHP
   .done
+if defined("EXTRA_MASKS_DEFINED")
+  JSL ExtraRings_CheckMana|$800000
+endif
   LDA.b $F5                 ; replaced vanilla code ($07810C)
   AND.b #$80
   RTL

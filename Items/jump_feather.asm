@@ -145,8 +145,11 @@ LinkItem_JumpFeather:
 CheckIfJumpingForSpikeDamage:
 {
   PHB : PHK : PLB
-  ; Check Z pos of Link
+  ; Check Z pos of Link (or Whisp Ring $0A spike-floor immunity)
   LDA $5D : CMP.b #$02 : BEQ .airborne
+if defined("EXTRA_MASKS_DEFINED")
+  LDA.l RingSlot1 : CMP.b #!RingID_Whisp : BEQ .airborne
+endif
     LDA.w .spike_floor_damage, Y : STA.w $0373
   .airborne
   PLB

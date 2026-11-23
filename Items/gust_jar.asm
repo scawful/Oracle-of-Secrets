@@ -175,6 +175,9 @@ if defined("COL21_ITEMS_DEFINED")
   JSL Col21Items_RenderOam|$800000
   PLY : PLX
 endif
+if defined("EXTRA_MASKS_DEFINED")
+  JSL ExtraMasks_RenderOam|$800000
+endif
   STY.w $0354
   CPY.b #$05
   RTL

@@ -271,6 +271,46 @@ MagicBean_WramEnd        = $7ECE53
 assert MagicBean_BackupBuf+396 == MagicBean_Scratch0
 assert MagicBean_WramEnd <= $7ECE60
 
+; Extra Masks (#7 Stalfos, #8 Frog, #9 Fierce Deity) & Extra Rings volatile state ($7ECF00-$7ECF1F).
+; Allocated exclusively in vanilla-free UNUSED_7EC900 strictly after MagicBean_WramEnd ($7ECE53)
+; and strictly below TimeState ($7EE000). Cleared on boot, unmask, and Save & Quit; not saved to SRAM.
+!EXTRA_MASK_WRAM_DEFINED    = 1
+ExtraMask_WramStart         = $7ECF00
+StalfosBone_Active          = $7ECF00 ; 0=inactive, 1=flying (~96 px @ 3 px/frame)
+StalfosBone_Timer           = $7ECF01 ; remaining flight frames (32..0)
+StalfosBone_Dir             = $7ECF02 ; facing 0=U, 2=D, 4=L, 6=R
+StalfosBone_XLo             = $7ECF03 ; 16-bit world X
+StalfosBone_XHi             = $7ECF04
+StalfosBone_YLo             = $7ECF05 ; 16-bit world Y
+StalfosBone_YHi             = $7ECF06
+StalfosBone_Cooldown        = $7ECF07 ; throw debounce frames
+StalfosBone_AreaKey         = $7ECF08 ; area/room low byte stamp (cancels on transition)
+FrogTongue_State            = $7ECF09 ; 0=idle, 1=extending, 2=retracting
+FrogTongue_Length           = $7ECF0A ; extension length in pixels (0..56)
+FrogTongue_Dir              = $7ECF0B ; facing 0=U, 2=D, 4=L, 6=R
+FrogTongue_TipXLo           = $7ECF0C ; 16-bit world tip X
+FrogTongue_TipXHi           = $7ECF0D
+FrogTongue_TipYLo           = $7ECF0E ; 16-bit world tip Y
+FrogTongue_TipYHi           = $7ECF0F
+FrogTongue_Cooldown         = $7ECF10 ; lash debounce frames
+FrogTongue_GrabSlot         = $7ECF11 ; grabbed pickup sprite slot (0..$0F) or $FF=none
+HelixBeam_Active            = $7ECF12 ; 0=inactive, 1=flying (~160 px @ 4 px/frame)
+HelixBeam_Timer             = $7ECF13 ; remaining flight frames (40..0)
+HelixBeam_Dir               = $7ECF14 ; facing 0=U, 2=D, 4=L, 6=R
+HelixBeam_XLo               = $7ECF15 ; 16-bit world X
+HelixBeam_XHi               = $7ECF16
+HelixBeam_YLo               = $7ECF17 ; 16-bit world Y
+HelixBeam_YHi               = $7ECF18
+HelixBeam_AreaKey           = $7ECF19 ; area/room low byte stamp
+HelixBeam_SpinPhase         = $7ECF1A ; helix wave oscillation counter
+ManaRing_Timer              = $7ECF1B ; 0..95 frame counter (+1 MP every 96 frames up to $80)
+ExtraMask_Reserved0         = $7ECF1C
+ExtraMask_Reserved1         = $7ECF1D
+ExtraMask_Reserved2         = $7ECF1E
+ExtraMask_Reserved3         = $7ECF1F
+ExtraMask_WramEnd           = $7ECF20
+assert ExtraMask_WramEnd == $7ECF20 && ExtraMask_WramEnd <= $7EE000
+
 ; Map page: the map request made on the page, run once by Menu_Exit.
 ; Separate conditional owner after the horse tail. $7E1EFE is Horse_AnchorArea
 ; when park-anywhere is on (the menu cleared her park on every open), so this

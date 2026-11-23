@@ -1,7 +1,8 @@
-; Functional Equipment: slots 0-5 masks, 6-11 rings, 12-17 songs, 18-23 supplies,
-; 24 story blade, 25 heavy sword, 26-28 green/blue/red tunic (GEAR band,
-; logical row 4). 29 slots ($1D).
-; Bands, top to bottom: GEAR (swords left, owned tunics right), MASKS, RINGS.
+; Functional Equipment: slots 0-5 legacy masks, 6-11 legacy rings, 12-17 songs,
+; 18-23 supplies, 24 story blade, 25 heavy sword, 26-28 green/blue/red tunic
+; (GEAR band, row 0), 29-31 Row-3 Masks (Stalfos, Frog, Fierce Deity), 32-34
+; Row-3 Rings (Mana, Charge, Whisp). 35 slots ($23).
+; Bands, top to bottom: GEAR (swords left, owned tunics right), 3x3 MASKS | 3x3 RINGS.
 ; No group labels; one empty tile row between bands holds the full cursor box.
 ; Songs live on the Quest page with the four-page menu; supplies are hidden
 ; (scawful 2026-11-18: supplies move to the Map page).
@@ -23,7 +24,14 @@ Menu_Equipment_Init:
   JSL UpdateFluteSong_Long
   STZ.w $0207
   JSL MenuFlow_EquipRestore : BCS .done ; D-pad cross or remembered slot
-  LDA.l BoundMask : DEC : CMP.b #$06 : BCS .first
+  LDA.l BoundMask : BEQ .first
+  CMP.b #$07 : BCC .bound_legacy
+  CMP.b #$0A : BCS .first
+  CLC : ADC.b #$16                      ; BoundMask 7..9 -> slots 29..31 ($1D..$1F)
+  BRA .check_bound
+.bound_legacy
+  DEC                                   ; BoundMask 1..6 -> slots 0..5
+.check_bound
   STA.w $020B
   JSR Menu_Equipment_Owned : BNE .done
 .first
@@ -31,7 +39,7 @@ Menu_Equipment_Init:
 .scan
   STA.w $020B
   JSR Menu_Equipment_Owned : BNE .done
-  LDA.w $020B : INC : CMP.b #$1D : BCC .scan
+  LDA.w $020B : INC : CMP.b #$23 : BCC .scan
   LDA.b #$FF : STA.w $020B             ; no valid owned entry has no cursor
 .done
   RTS
@@ -68,7 +76,15 @@ else
   BRA .none
 endif
 .sword
+  CMP.b #$1D : BCS .ext_slot
   JSL SwordSlots_Variant : BRA .done
+.ext_slot
+if defined("EXTRA_MASKS_DEFINED")
+  CMP.b #$23 : BCS .none
+  JSL EquipExt_Owned|$800000 : BRA .done
+else
+  BRA .none
+endif
 .none
   LDA.b #$00
 .done
@@ -98,7 +114,7 @@ Menu_Equipment_SupplyCount:
 Menu_Equipment_Move:
 {
   SEP #$30
-  LDA.w $020B : CMP.b #$1D : BCC .valid
+  LDA.w $020B : CMP.b #$23 : BCC .valid
   LDA.b $F4 : AND.b #$03 : BNE .turn
   JMP Menu_Equipment_Init
 .valid
@@ -107,9 +123,9 @@ Menu_Equipment_Move:
 +
   STA.b $04
   LDX.w $020B
-  LDA.w Menu_Equipment_Rows,X : STA.b $05 ; visual row 0..2
+  LDA.w Menu_Equipment_Rows,X : STA.b $05 ; visual row 0..3
   LDA.b $04 : AND.b #$03 : BEQ .vertical
-  ; Locate current slot in Menu_Equipment_VisualOrder (0..16)
+  ; Locate current slot in Menu_Equipment_VisualOrder (0..22)
   LDX.b $05
   LDA.w .starts,X : TAY
   LDA.w .ends,X : STA.b $09
@@ -135,14 +151,14 @@ Menu_Equipment_Move:
   JMP Menu_Page3_Turn
 .vertical
   LDA.w Menu_Equipment_Columns,X : STA.b $06
-  LDA.b #$02 : STA.b $07              ; inspect other two visual rows only
+  LDA.b #$03 : STA.b $07              ; inspect other three visual rows
 .next_row
   LDA.b $04 : AND.b #$04 : BEQ .up
-  LDA.b $05 : INC : CMP.b #$03 : BCC .row
+  LDA.b $05 : INC : CMP.b #$04 : BCC .row
   LDA.b #$00 : BRA .row
 .up
   LDA.b $05 : DEC : BPL .row
-  LDA.b #$02
+  LDA.b #$03
 .row
   STA.b $05 : TAX
   LDA.b #$FF : STA.b $08 : STA.b $02
@@ -168,24 +184,28 @@ Menu_Equipment_Move:
 .done
   RTS
 .starts
-  db 0,5,11
+  db 0,5,11,17
 .ends
-  db 5,11,17
+  db 5,11,17,23
 }
-; Visual left-to-right slot order per E2 row:
+; Visual left-to-right slot order per 3x3 E2 row:
 ;   Row 0 (Gear):  Story(24), Heavy(25), Green(26), Blue(27), Red(28)
-;   Row 1 (Mid):   Deku(0), Zora(1), Wolf(2) | Power(6), Armor(7), Heart(8)
-;   Row 2 (Bot):   Bunny(3), Stone(4), Garo(5) | Light(9), Blast(10), Steadfast(11)
+;   Row 1 (Top):   Deku(0), Zora(1), Wolf(2) | Power(6), Armor(7), Heart(8)
+;   Row 2 (Mid):   Bunny(3), Stone(4), Garo(5) | Light(9), Blast(10), Steadfast(11)
+;   Row 3 (Bot):   Stalfos(29), Frog(30), FierceDeity(31) | Mana(32), Charge(33), Whisp(34)
 Menu_Equipment_VisualOrder:
   db 24,25,26,27,28
   db 0,1,2,6,7,8
   db 3,4,5,9,10,11
-; Visual row (0=Gear, 1=Mid, 2=Bot) per logical slot 0..28.
+  db 29,30,31,32,33,34
+; Visual row (0=Gear, 1=Top, 2=Mid, 3=Bot) per logical slot 0..34.
 Menu_Equipment_Rows:
   db 1,1,1,2,2,2, 1,1,1,2,2,2, 2,2,2,2,2,2, 2,2,2,2,2,2, 0,0,0,0,0
+  db 3,3,3, 3,3,3
 ; Absolute tile column of each icon (menu_offset column + 4), for vertical moves.
 Menu_Equipment_Columns:
   db 6,9,12,6,9,12, 18,21,24,18,21,24, 6,9,12,18,21,24, 6,9,12,18,21,24, 7,11,17,20,23
+  db 6,9,12, 18,21,24
 
 Menu_Equipment_Select:
 {
@@ -193,7 +213,8 @@ Menu_Equipment_Select:
   LDA.b $F4 : BIT.b #$40 : BEQ .done
 .pressed
   LDA.w $020B : JSR Menu_Equipment_Owned : BEQ .error
-  LDA.w $020B : CMP.b #$18 : BCS .sword
+  LDA.w $020B : CMP.b #$1D : BCS .ext_select
+  CMP.b #$18 : BCS .sword
   CMP.b #$06 : BCS .ring
   INC : STA.l BoundMask               ; binding does not transform
   BRA .sound
@@ -224,6 +245,13 @@ Menu_Equipment_Select:
   RTS
 .sword                               ; Owned already refused the smith-held $FF
   JSL SwordSlots_Select : BRA .sound
+.ext_select
+  CMP.b #$20 : BCS .ext_ring
+  SEC : SBC.b #$16 : STA.l BoundMask  ; slots 29..31 ($1D..$1F) -> BoundMask 7..9
+  BRA .sound
+.ext_ring
+  SEC : SBC.b #$18                    ; slots 32..34 ($20..$22) -> ring IDs $08..$0A
+  JMP Menu_Page3_ToggleRing
 }
 
 Menu_Equipment_Draw:
@@ -246,6 +274,7 @@ Menu_Equipment_Draw:
   LDY.b #$00
 .icons
   CPY.b #$0C : BCC .draw_icon
+  CPY.b #$1D : BCS .draw_ext_icon     ; Row-3 Extra Masks & Rings (29..34)
   CPY.b #$18 : BCS .draw_icon         ; GEAR row
   CPY.b #$12 : BCC .next_icon         ; songs live on the Quest page
 if !MENU_EQUIPMENT_SUPPLIES_VISIBLE == 0
@@ -263,16 +292,37 @@ endif
   JSR DrawMenuItem
   SEP #$30
   PLY
+  BRA .next_icon
+.draw_ext_icon
+if defined("EXTRA_MASKS_DEFINED")
+  PHY
+  TYA : JSR Menu_Equipment_Owned
+  JSL EquipExt_DrawSlotIcon|$800000
+  SEP #$30
+  PLY
+endif
 .next_icon
-  INY : CPY.b #$1D : BCC .icons
+  INY : CPY.b #$23 : BCC .icons
 
   JSR Menu_Equipment_UsePrompt
 
-  LDA.l BoundMask : DEC : CMP.b #$06 : BCS .no_mask
+  LDA.l BoundMask : BEQ .no_mask
+  CMP.b #$07 : BCC .mask_legacy_mk
+  CMP.b #$0A : BCS .no_mask
+  CLC : ADC.b #$16 : BRA .do_mask_mk  ; BoundMask 7..9 -> slots 29..31
+.mask_legacy_mk
+  DEC
+.do_mask_mk
   JSR .marker
 .no_mask
-  LDA.l RingSlot1 : SEC : SBC.b #$02 : CMP.b #$06 : BCS .no_ring
-  CLC : ADC.b #$06 : JSR .marker
+  LDA.l RingSlot1 : CMP.b #$02 : BCC .no_ring
+  CMP.b #$08 : BCC .ring_legacy_mk
+  CMP.b #$0B : BCS .no_ring
+  CLC : ADC.b #$18 : BRA .do_ring_mk  ; RingSlot1 $08..$0A -> slots 32..34 ($20..$22)
+.ring_legacy_mk
+  CLC : ADC.b #$04                    ; RingSlot1 $02..$07 -> slots 6..11
+.do_ring_mk
+  JSR .marker
 .no_ring
   JSL UpdateFluteSong_Long
   LDA.w CurrentSong : BEQ .no_song
@@ -351,7 +401,13 @@ Menu_Equipment_Cursor:
 Menu_Equipment_Name:
 {
   LDA.w $020B : JSR Menu_Equipment_Owned : BEQ .done
-  LDA.w $020B : ASL : TAX
+  LDA.w $020B : CMP.b #$1D : BCC .legacy_name
+if defined("EXTRA_MASKS_DEFINED")
+  JSL EquipExt_DrawNameAndDesc|$800000
+endif
+  BRA .done
+.legacy_name
+  ASL : TAX
   CPX.b #$30 : BCC .name
   JSL SwordSlots_Name : BRA .done    ; sword/tunic names live in bank $2B
 .name
@@ -409,16 +465,18 @@ Menu_Equipment_Gfx:
   dw QuarterNoteGFX,QuarterNoteGFX,QuarterNoteGFX,QuarterNoteGFX,QuarterNoteGFX,QuarterNoteGFX
   dw BananaGFX,PineappleGFX,RockMeatGFX,SeashellGFX,HoneycombGFX,DekuStickGFX
   dw SwordGFX,SwordGFX,TunicGFX,TunicGFX,TunicGFX
-; E2 layout (DrawMenuItem adds +4,+4):
+; E2 3x3 layout (DrawMenuItem adds +4,+4):
 ;   Gear (row 10): Story (10,7), Heavy (10,11) | Green (10,17), Blue (10,20), Red (10,23)
-;   Masks 3x2 (rows 15 & 19, cols 6,9,12): Deku,Zora,Wolf / Bunny,Stone,Garo
-;   Rings 3x2 (rows 15 & 19, cols 18,21,24): Power,Armor,Heart / Light,Blast,Steadfast
+;   Masks 3x3 (rows 14, 17, 20; cols 6,9,12): Deku,Zora,Wolf / Bunny,Stone,Garo / Stalfos,Frog,FD
+;   Rings 3x3 (rows 14, 17, 20; cols 18,21,24): Power,Armor,Heart / Light,Blast,Steadfast / Mana,Charge,Whisp
 Menu_Equipment_Pos:
-  dw menu_offset(11,2),menu_offset(11,5),menu_offset(11,8),menu_offset(15,2),menu_offset(15,5),menu_offset(15,8)
-  dw menu_offset(11,14),menu_offset(11,17),menu_offset(11,20),menu_offset(15,14),menu_offset(15,17),menu_offset(15,20)
+  dw menu_offset(10,2),menu_offset(10,5),menu_offset(10,8),menu_offset(13,2),menu_offset(13,5),menu_offset(13,8)
+  dw menu_offset(10,14),menu_offset(10,17),menu_offset(10,20),menu_offset(13,14),menu_offset(13,17),menu_offset(13,20)
   dw menu_offset(17,2),menu_offset(17,5),menu_offset(17,8),menu_offset(17,14),menu_offset(17,17),menu_offset(17,20)
   dw menu_offset(19,2),menu_offset(19,5),menu_offset(19,8)
   dw menu_offset(19,14),menu_offset(19,17),menu_offset(19,20)
   dw menu_offset(6,3),menu_offset(6,7)                       ; story (10,7), heavy (10,11)
   dw menu_offset(6,13),menu_offset(6,16),menu_offset(6,19)   ; green (10,17), blue (10,20), red (10,23)
+  dw menu_offset(16,2),menu_offset(16,5),menu_offset(16,8)   ; 29..31: Stalfos, Frog, Fierce Deity (row 20)
+  dw menu_offset(16,14),menu_offset(16,17),menu_offset(16,20) ; 32..34: Mana, Charge, Whisp (row 20)
 assert menu_offset(6,7) == !HEAVY_ICON_POS, "SwordSlots_MarkerSlot recolors the heavy icon at menu_offset(6,7)"

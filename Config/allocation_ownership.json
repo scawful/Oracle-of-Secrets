@@ -422,6 +422,14 @@
     "shared:Items/col21_items.asm": {
       "source_set": "shared",
       "path": "Items/col21_items.asm"
+    },
+    "shared:Masks/extra_masks.asm": {
+      "source_set": "shared",
+      "path": "Masks/extra_masks.asm"
+    },
+    "shared:Core/Generated/extra_mask_sheets.asm": {
+      "source_set": "shared",
+      "path": "Core/Generated/extra_mask_sheets.asm"
     }
   },
   "claims": [
@@ -4333,6 +4341,35 @@
       }
     },
     {
+      "id": "equip_extra_masks_rings_sram",
+      "owner": "Equipment 3x3 Extra Masks (#7-#9) & Extra Rings (#7-#9) SRAM ($7EF466-$7EF46A)",
+      "space": "save_buffer",
+      "base": 8320102,
+      "size": 5,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Persistent per-file inside FreeBlock_Dreams ($7EF466..$7EF46A, strictly after Col21 $7EF45A..$7EF465): StalfosMaskOwned ($7EF466), FrogMaskOwned ($7EF467), FierceDeityMaskOwned ($7EF468), FOUNDRINGS_EX ($7EF469), MAGICRINGS_EX ($7EF46A).",
+      "reset": "Vanilla new-file clear ($0CC321) zeros $7EF466..$7EF46A.",
+      "save": "Covered by vanilla five-page save, backup and checksum ($00897B/$00899C).",
+      "provenance": [
+        "shared:Core/sram.asm",
+        "shared:Masks/extra_masks.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "StalfosMaskOwned            = $7EF466",
+        "FrogMaskOwned               = $7EF467",
+        "FierceDeityMaskOwned        = $7EF468",
+        "FOUNDRINGS_EX               = $7EF469",
+        "MAGICRINGS_EX               = $7EF46A"
+      ],
+      "binding": {
+        "source": "shared:Core/sram.asm",
+        "symbol": "StalfosMaskOwned",
+        "bank00_mirror": false
+      }
+    },
+    {
       "id": "col21_items_wram_7f5fc2",
       "owner": "Col 21 Main Items volatile runtime WRAM ($7F5FC2-$7F5FE9)",
       "space": "wram",
@@ -4361,6 +4398,32 @@
       }
     },
     {
+      "id": "equip_extra_masks_wram_7ecf00",
+      "owner": "Equipment 3x3 Extra Masks & Extra Rings volatile runtime WRAM ($7ECF00-$7ECF1F)",
+      "space": "wram",
+      "base": 8310528,
+      "size": 32,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 32-byte WRAM block inside UNUSED_7EC900 for Stalfos Bone Toss, Frog Tongue Lash, Fierce Deity Helix Beam, and Mana Ring regen timer.",
+      "reset": "Cleared by ExtraMasks_ClearAll on StartupMasks, ResetToLinkGraphics, GameOver, and SaveAndQuit.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Masks/extra_masks.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "ExtraMask_WramStart         = $7ECF00",
+        "ExtraMask_WramEnd           = $7ECF20"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "ExtraMask_WramStart",
+        "bank00_mirror": false
+      }
+    },
+    {
       "id": "col21_items_code_bank69",
       "owner": "Col 21 Main Items prototypes & menu/HUD helpers (Items/col21_items.asm, $69C000-$69FFFF)",
       "space": "snes_rom",
@@ -4382,6 +4445,83 @@
         "org $69C000 ; @manifest-org-bank=$69",
         "Col21Items_Bank69Start:",
         "Col21Items_Bank69End:"
+      ]
+    },
+    {
+      "id": "equip_extra_masks_rom_bank6c_tail",
+      "owner": "Equipment 3x3 Extra Masks & Extra Rings runtime (Bank $6C:D000..$6C:FFFF)",
+      "space": "snes_rom",
+      "base": 7131136,
+      "size": 12288,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "12 KiB Bank $6C tail slice strictly after Menu/menu_wardrobe.asm ($6CC000..$6CC707).",
+      "reset": "Immutable ROM.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Masks/extra_masks.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "ExtraMasks_Bank6CStart:",
+        "ExtraMasks_Bank6CEnd:"
+      ]
+    },
+    {
+      "id": "equip_extra_mask_sheet_bank7b",
+      "owner": "Extra Transformation Mask #7 (Stalfos) 4BPP sheet + SP-7 palette ($7B8000-$7BF01F)",
+      "space": "snes_rom",
+      "base": 8093696,
+      "size": 32768,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Dedicated 32 KiB ROM Bank $7B ($7B8000..$7BFFFF) via Core/Generated/extra_mask_sheets.asm.",
+      "reset": "Immutable ROM.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Core/Generated/extra_mask_sheets.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "ExtraMaskSheet_01_stalfos:"
+      ]
+    },
+    {
+      "id": "equip_extra_mask_sheet_bank7c",
+      "owner": "Extra Transformation Mask #8 (Frog) 4BPP sheet + SP-7 palette ($7C8000-$7CF01F)",
+      "space": "snes_rom",
+      "base": 8159232,
+      "size": 32768,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Dedicated 32 KiB ROM Bank $7C ($7C8000..$7CFFFF) via Core/Generated/extra_mask_sheets.asm.",
+      "reset": "Immutable ROM.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Core/Generated/extra_mask_sheets.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "ExtraMaskSheet_02_frog:"
+      ]
+    },
+    {
+      "id": "equip_extra_mask_sheet_bank7d",
+      "owner": "Extra Transformation Mask #9 (Fierce Deity) 4BPP sheet + SP-7 palette ($7D8000-$7DF01F)",
+      "space": "snes_rom",
+      "base": 8224768,
+      "size": 32768,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Dedicated 32 KiB ROM Bank $7D ($7D8000..$7DFFFF) via Core/Generated/extra_mask_sheets.asm.",
+      "reset": "Immutable ROM.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Core/Generated/extra_mask_sheets.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "ExtraMaskSheet_03_fierce_deity:"
       ]
     }
   ],

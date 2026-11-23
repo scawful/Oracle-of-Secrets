@@ -1079,7 +1079,11 @@ Menu_CheckRingsUnlocked:
   PHP
   SEP #$20
   PHA
-  LDA.l MAGICRINGS : AND.b #$3F : CMP.b #$01 ; C = any ring bit set
+  LDA.l MAGICRINGS : AND.b #$3F
+if defined("EXTRA_MASKS_DEFINED")
+  ORA.l MAGICRINGS_EX
+endif
+  CMP.b #$01 ; C = any ring bit set
   PLA                                         ; keeps C
   BCS .unlocked
     PLP : CLC : RTS
