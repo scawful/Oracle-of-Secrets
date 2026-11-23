@@ -48,6 +48,7 @@
 !WaywardPack_Wave2      = $01
 !WaywardPack_McCast     = $02
 !WaywardPack_RanchMc    = $03
+!WaywardPack_Church     = $04
 !Wayward_DekuMaskId     = $01 ; Deku Mask (!CurrentMask == $01 in Masks/all_masks.asm)
 !Wayward_WolfMaskId     = $03 ; Wolf Mask (!CurrentMask == $03 in Masks/all_masks.asm)
 !Wayward_BunnyMaskId    = $04 ; Bunny Hood (!CurrentMask == $04 in Masks/all_masks.asm)
@@ -1720,9 +1721,9 @@ endif
   ; Select pack (0=Wave 1 Bank $34, 1=Wave 2 Bank $34, 2=Wayward McCast Bank $6B, 3=Ranch McCast Bank $6B)
   SEP #$20
   LDA.l WaywardNpc_VramPack
-  CMP.b #$04 : BCC + : LDA.b #$00 : +
+  CMP.b #!WaywardPack_Church+1 : BCC + : LDA.b #$00 : +
   REP #$20
-  AND.w #$0003 : TAY
+  AND.w #$00FF : TAY
   SEP #$20
   LDA.w .pack_bank, Y : STA.w $4304
   REP #$20
@@ -1795,11 +1796,13 @@ endif
   db WaywardWave2_GfxStart>>16
   db WaywardMcCast_GfxStart>>16
   db RanchMcCast_GfxStart>>16
+  db ChurchCast_Gfx>>16
 .pack_base
   dw WaywardWave1_GfxStart&$FFFF
   dw WaywardWave2_GfxStart&$FFFF
   dw WaywardMcCast_GfxStart&$FFFF
   dw RanchMcCast_GfxStart&$FFFF
+  dw ChurchCast_Gfx&$FFFF
 }
 
 ; Pack 0: Wave 1 (2,048 B = 16 x 16x16 blocks — Horse & Milk Cart + Malon 4 poses)
@@ -1817,6 +1820,42 @@ assert WaywardWave2_GfxEnd-WaywardWave2_GfxStart == $0800, "Wayward Wave 2 GFX m
 assert (WaywardWave1_GfxStart>>16) == ((WaywardWave2_GfxEnd-1)>>16), "Wayward Wave 1/2 DMA source crossed bank"
 
 WaywardVillager_CodeEnd:
+; The native tabulated drawer requires a caller DBR with low-WRAM mirrors.
+ChurchCast_Draw:
+{
+  LDA.b INDOORS : BEQ .elder
+  LDA.b ROOMH : CMP.b #$01 : BNE .elder
+  LDA.b ROOM : CMP.b #$1A : BNE .elder
+  LDA.b #!WaywardPack_Church : JSL WaywardNpc_EnsurePack
+  LDA.l WaywardNpc_VramState : CMP.b #$01 : BNE .done
+  PHB : PHK : PLB
+  LDA.w SprNbrOAM,X : AND.b #$E0 : ORA.b #$07 : STA.w SprNbrOAM,X
+  LDA.b #$09 : STA.w SprProps,X ; OBJ page 1, universal palette 4
+  LDA.b #$08 : STA.b $06
+  STZ.b $07
+  REP #$20
+  LDA.w #.figures : STA.b $08
+  SEP #$20
+  JSL $05DF75
+  PLB
+.done
+  JML $05F259 ; RTS from the original SpriteDraw_Elder.
+.elder
+  LDA.b #$02 : STA.b $06
+  JML $05F23E
+
+.figures
+  ; Both figures stand behind the altar. Link talks to the priest on the left.
+  dw -8, -12 : db $40, $00, $00, $02
+  dw  8, -12 : db $42, $00, $00, $02
+  dw -8,   4 : db $44, $00, $00, $02
+  dw  8,   4 : db $46, $00, $00, $02
+  dw 24, -12 : db $48, $00, $00, $02
+  dw 40, -12 : db $4A, $00, $00, $02
+  dw 24,   4 : db $4C, $00, $00, $02
+  dw 40,   4 : db $4E, $00, $00, $02
+}
+
 assert pc() <= $34E000, "Wayward Villager exceeded Bank $34 slice ($34BC00-$34DFFF)"
 print "Bank34 Wayward Villager End:      ", pc, " (", dec($34E000-pc()), " B free in slice, used ", dec(WaywardVillager_CodeEnd-WaywardVillager_CodeStart), " B)"
 

@@ -824,6 +824,31 @@ class ShrineOriginsCompiledTests(unittest.TestCase):
             self.assertEqual(received_items, [])
             self.assertIn("Elder_VanillaDialogue", cpu.stub_hits)
 
+            # Church uses an expanded room ID and the native chest-1 save mapping.
+            cpu.put(ROOM_ID_LO, 0x1A)
+            for high, step, occupied, event, local, item in (
+                (0, 10, 3, 0, 0, False),  # same low byte, different room
+                (1, 9, 3, 0, 0, False),
+                (1, 255, 3, 0, 0, False),
+                (1, 10, 4, 0, 0, False),
+                (1, 10, 3, 0x10, 0, False),  # loaded save
+                (1, 10, 3, 0, 1, False),     # still in the room
+                (1, 10, 3, 0x02, 0x80, True),
+            ):
+                with self.subTest(high=high, step=step, occupied=occupied, event=event, local=local):
+                    received_items.clear()
+                    cpu.put(ROOM_ID_LO + 1, high)
+                    cpu.put(0x7EF43D, step)
+                    cpu.put(0x7EF234, event)
+                    cpu.put(0x0403, local)
+                    for slot in range(4):
+                        cpu.put(0x7EF35C + slot, 2 if slot < occupied else 0)
+                    cpu.call(0x05F0DB, db=0x05, x=3, long_call=True, m8=True, x8=True)
+                    self.assertEqual(received_items, [(0x16, 0)] if item else [])
+                    self.assertEqual(cpu.get(0x7EF234), event | (0x10 if item else 0))
+                    self.assertEqual(cpu.get(0x0403), local | (1 if item else 0))
+                    self.assertEqual(cpu.get(0x7EF43D), step)
+
             # 5. ShrinePearl_Receipt ($098642) clears bunny state and resets Minish graphics in $F7
             cpu.add_stub(0x098648, "AfterPearlReceiptHook")
             cpu.clear_state()

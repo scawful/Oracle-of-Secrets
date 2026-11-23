@@ -1335,6 +1335,14 @@
           "bit_const": "!TradeStep_YoshiDoll",
           "exclusive": true,
           "ownership_mode": "enum"
+        },
+        {
+          "symbol": "ChurchRoomFlags",
+          "address": "$7EF234",
+          "bitmask": "$10",
+          "bit_const": "!Church_SealRedeemed",
+          "exclusive": true,
+          "ownership_mode": "bitflag"
         }
       ],
       "stages": [
@@ -1417,6 +1425,32 @@
             "bit_const": "!TradeStep_SecretsSeal"
           },
           "message_ids": []
+        },
+        {
+          "stage_id": "church_bottle",
+          "label": "Redeem the Secrets Seal at the Graveyard Church",
+          "npc_id": "graveyard_priest_keaton",
+          "location_kind": "room",
+          "location_id": "$011A",
+          "required_items": [],
+          "required_flags": [
+            {
+              "symbol": "TradingQuestStep",
+              "address": "$7EF43D",
+              "bitmask": "$0A",
+              "bit_const": "!TradeStep_SecretsSeal"
+            }
+          ],
+          "grants_item": "Bottle1",
+          "sets_flag": {
+            "symbol": "ChurchRoomFlags",
+            "address": "$7EF234",
+            "bitmask": "$10",
+            "bit_const": "!Church_SealRedeemed"
+          },
+          "message_ids": [
+            "$006B"
+          ]
         }
       ],
       "notes": "Steps 1-2 live in Bank $6B WaywardRoster LUTs; Step 0 OW $10 peddler and Steps 3-10 staged."

@@ -996,6 +996,9 @@ TradingQuestStep          = $7EF43D
 !TradeStep_SecretsSeal    = $0A
 !TradeStep_Complete       = $0A
 !TradeStep_Max            = $0A
+; Room $011A chest 1, stored by Underworld_SaveRoomData from live $0403 bit 0.
+ChurchRoomFlags           = $7EF234
+!Church_SealRedeemed      = $10
 assert TradingQuestStep == $7EF43D
 FreeBlock_Dreams   = $7EF43E  ; 97 bytes [F43E,F49F)
 ; $7EF49F-4BF reserved: special-event marker $7EF49F and areas 80-9F flags

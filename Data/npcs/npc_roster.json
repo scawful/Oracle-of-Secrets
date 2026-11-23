@@ -6620,6 +6620,53 @@
           "mode": "dynamic"
         }
       ]
+    },
+    {
+      "npc_id": "graveyard_priest_keaton",
+      "label": "Graveyard Priest and Keaton",
+      "sprite_id": "$16",
+      "subtype": 0,
+      "subtype_hex": "$00",
+      "subtype_const": "",
+      "active": true,
+      "pack_id": 4,
+      "asset_id": "church_cast",
+      "editable_png": "Data/graphics/npcs/church_cast.png",
+      "compiled_4bpp": "Data/graphics/npcs/church_cast.4bpp",
+      "bank": "$62",
+      "donor_source": "Kalyxo cast proposal, Graveyard Church K1 (2026-11-21)",
+      "size_px": [
+        64,
+        32
+      ],
+      "oam_slots": 8,
+      "npc_role": "trade",
+      "trade_step": 10,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$006B"
+      ],
+      "schedule": [],
+      "notes": "The priest redeems the Secrets Seal when a bottle slot is available.",
+      "status": "staged",
+      "region": "kalyxo",
+      "world_scope": "UW",
+      "room_scope": "$011A",
+      "quest_ids": [
+        "trading_yoshi_doll_chain"
+      ],
+      "sram_flags": [
+        "ChurchRoomFlags:$10"
+      ],
+      "spriteset_req": "Dynamic Slot 1 church cast",
+      "source_asm": "Sprites/NPCs/shrine_caretaker.asm",
+      "placements": [
+        {
+          "kind": "room",
+          "id": "$011A",
+          "mode": "staged"
+        }
+      ]
     }
   ]
 }
