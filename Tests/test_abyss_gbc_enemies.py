@@ -21,8 +21,10 @@ Verifies:
        NMI DMA (`$80->$81->$82->$01` into `$5E40-$5FFF`), spawns Crimson/Emerald/Blue Flame Orbs.
      - Slot-1 Owner 7 (`AbyssGbcEnm_ArbiterStage`) streams all 8 x 256B stages of
        `AbyssVariants_Gfx4bpp` (`2,048 B`) cleanly into VRAM `$5400-$57FF` and restores `$4304/$4302`.
-     - `$05` Chuchu 4-color hook sets DW `SP4/SP1/SP2/SP3` & hides `$16` double-tail while keeping
-       Helmet (`$08`) / Mask (`$04`) untouched; `$86` Deku Baba & `$BC` Guard hooks target Abyss GBC
+     - `$05` Chuchu 4-color helmetless hook forces Action 1 (`GreenChuchu_NoHelmet`),
+       `SprMiscD = 1`, `SprFrame = 0`, sets DW `SP4/SP1/SP2/SP3`, and hides `$16` double-tail
+       plus any defensive Helmet (`$08`) / Mask (`$04`) OAM tiles in Abyss while leaving
+       Light World `$05` untouched; `$86` Deku Baba & `$BC` Guard hooks target Abyss GBC
        buffers without touching CGRAM SP5B.
 """
 from __future__ import annotations
@@ -668,31 +670,92 @@ class AbyssGbcEnemiesCompiled65816Tests(unittest.TestCase):
         self.assertEqual(sum(sz for _, _, sz in h.dma_transfers), 2048)
         self.assertEqual(h.io[0x4304], 0x7E)
 
-        # Verify 4-color Chuchu post-draw hook preserves Helmet ($08) and hides double-tail ($16)
+        # Verify Chuchu_InitColor forces helmetless Action 1 + SprMiscD=1 + SprFrame=0 in Eon Abyss
+        # while keeping Light World HelmetChuchu prep completely untouched.
+        h.reset_ram()
+        h.w8(0x7EF3CA, 0x00)
+        h.w8(SPR_ACTION + 1, 0x02)
+        h.w8(SPR_FRAME + 1, 0x02)
+        h.w8(SPR_MISCD + 1, 0x00)
+        h.w8(SPR_SUBTYPE + 1, 0x03)
+        h.call_jsl("Oracle_AbyssGbcEnm_Chuchu_InitColor", x=1, db=0x32, m8=True, x8=True)
+        self.assertEqual(h.r8(SPR_ACTION + 1), 0x02)
+        self.assertEqual(h.r8(SPR_FRAME + 1), 0x02)
+        self.assertEqual(h.r8(SPR_MISCD + 1), 0x00)
+
+        for sub in (1, 2, 3):
+            h.reset_ram()
+            h.w8(0x7EF3CA, 0x40)
+            h.w8(SPR_ACTION + 1, 0x02)
+            h.w8(SPR_FRAME + 1, 0x02)
+            h.w8(SPR_MISCD + 1, 0x00)
+            h.w8(SPR_SUBTYPE + 1, sub)
+            h.call_jsl("Oracle_AbyssGbcEnm_Chuchu_InitColor", x=1, db=0x32, m8=True, x8=True)
+            self.assertEqual(h.r8(SPR_ACTION + 1), 0x01)
+            self.assertEqual(h.r8(SPR_FRAME + 1), 0x00)
+            self.assertEqual(h.r8(SPR_MISCD + 1), 0x01)
+            self.assertEqual(h.r8(SPR_MISCE + 1), sub)
+
+        # Verify 4-color Chuchu post-draw hook hides double-tail ($16) and defensively hides
+        # any Helmet ($08) / Mask ($04) in Eon Abyss across backwards OAM slots, while leaving
+        # Light World HelmetChuchu OAM completely untouched.
         h.reset_ram()
         h.w8(0x7EF3CA, 0x40)
         h.w8(SPR_STATE + 1, 0x09)
-        h.w8(SPR_ACTION + 1, 0x00)
+        h.w8(SPR_ACTION + 1, 0x01)
+        h.w8(SPR_FRAME + 1, 0x00)
         for color_idx, exp_tile, exp_pal in ((0, 0x26, 0x29), (1, 0x06, 0x23), (2, 0x26, 0x25), (3, 0x06, 0x27)):
             h.w8(SPR_MISCE + 1, color_idx)
-            # Slot 0 = $26, Slot 1 = $16 (no-helmet tall tail -> hidden $F0)
-            h.w8(OAM + 2, 0x26)
-            h.w8(OAM + 3, 0x2B)
+            # Frame 0 emits 2 slots: Slot 0 = $16 (backwards tail -> $F0), Slot 1 = $26 (body)
+            h.w8(OAM + 1, 0x40)
+            h.w8(OAM + 2, 0x16)
             h.w8(OAM + 5, 0x40)
-            h.w8(OAM + 6, 0x16)
+            h.w8(OAM + 6, 0x26)
+            h.w8(OAM + 7, 0x2B)
             h.call_jsl("Oracle_AbyssGbcEnm_Chuchu_PostDraw", x=1, db=0x32, m8=True, x8=True)
-            self.assertEqual(h.r8(OAM + 2), exp_tile)
-            self.assertEqual(h.r8(OAM + 3) & 0x2F, exp_pal)
-            self.assertEqual(h.r8(OAM + 5), 0xF0)
+            self.assertEqual(h.r8(OAM + 1), 0xF0)
+            self.assertEqual(h.r8(OAM + 6), exp_tile)
+            self.assertEqual(h.r8(OAM + 7) & 0x2F, exp_pal)
 
-            # Slot 1 with Helmet ($08) stays intact & perches 4px higher onto GBC Chuchu crown
-            h.w8(OAM + 5, 0x38)
-            h.w8(OAM + 6, 0x08)
-            h.w8(OAM + 7, 0x29)
-            h.call_jsl("Oracle_AbyssGbcEnm_Chuchu_PostDraw", x=1, db=0x32, m8=True, x8=True)
-            self.assertEqual(h.r8(OAM + 5), 0x34)
-            self.assertEqual(h.r8(OAM + 6), 0x08)
-            self.assertEqual(h.r8(OAM + 7), 0x29)
+        # Defensive guard: even if an Abyss $05 sprite drew Frame 2 (3 slots: Mask $04, Tail $16, Body $26)
+        # or Frame 4 (Helmet $08, Body $26), no helmet/mask tile remains visible on screen.
+        h.w8(SPR_ACTION + 1, 0x02)
+        h.w8(SPR_FRAME + 1, 0x02)
+        h.w8(SPR_MISCE + 1, 0x01)
+        h.w8(OAM + 1, 0x38)
+        h.w8(OAM + 2, 0x04)
+        h.w8(OAM + 5, 0x40)
+        h.w8(OAM + 6, 0x16)
+        h.w8(OAM + 9, 0x40)
+        h.w8(OAM + 10, 0x26)
+        h.w8(OAM + 11, 0x25)
+        h.call_jsl("Oracle_AbyssGbcEnm_Chuchu_PostDraw", x=1, db=0x32, m8=True, x8=True)
+        self.assertEqual(h.r8(OAM + 1), 0xF0)
+        self.assertEqual(h.r8(OAM + 5), 0xF0)
+        self.assertEqual(h.r8(OAM + 10), 0x06)
+        self.assertEqual(h.r8(OAM + 11) & 0x2F, 0x23)
+
+        h.w8(SPR_ACTION + 1, 0x00)
+        h.w8(SPR_FRAME + 1, 0x04)
+        h.w8(OAM + 1, 0x38)
+        h.w8(OAM + 2, 0x08)
+        h.w8(OAM + 5, 0x40)
+        h.w8(OAM + 6, 0x26)
+        h.call_jsl("Oracle_AbyssGbcEnm_Chuchu_PostDraw", x=1, db=0x32, m8=True, x8=True)
+        self.assertEqual(h.r8(OAM + 1), 0xF0)
+
+        # Light World control ($7EF3CA == #$00): Helmet ($08) and Mask ($04) stay intact
+        h.w8(0x7EF3CA, 0x00)
+        h.w8(OAM + 1, 0x38)
+        h.w8(OAM + 2, 0x08)
+        h.w8(OAM + 5, 0x40)
+        h.w8(OAM + 6, 0x26)
+        h.w8(OAM + 7, 0x2B)
+        h.call_jsl("Oracle_AbyssGbcEnm_Chuchu_PostDraw", x=1, db=0x32, m8=True, x8=True)
+        self.assertEqual(h.r8(OAM + 1), 0x38)
+        self.assertEqual(h.r8(OAM + 2), 0x08)
+        self.assertEqual(h.r8(OAM + 6), 0x26)
+        self.assertEqual(h.r8(OAM + 7), 0x2B)
 
 
 if __name__ == "__main__":

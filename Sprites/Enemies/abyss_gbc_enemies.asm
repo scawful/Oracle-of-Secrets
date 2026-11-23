@@ -690,11 +690,15 @@ endif
   RTS
 }
 
-; --- $05 Helmet Chuchu 4-Color GBC Hook (Green/Red/Blue/Orange in Abyss) ---
-; Prep: sets SprMiscE, X = color tint 0..3 when $7EF3CA == #$40.
+; --- $05 Helmet Chuchu 4-Color Helmetless GBC Hook (Green/Red/Blue/Orange in Abyss) ---
+; Prep: strictly in Eon Abyss ($7EF3CA == #$40), forces plain helmetless LA/GBC
+; Chuchu (Action 1 = GreenChuchu_NoHelmet, frames 0-1, SprMiscD=1 so no detached
+; helmet/mask child spawns) and assigns SprMiscE, X = color tint 0..3.
 AbyssGbcEnm_Chuchu_InitColor:
 {
   LDA.l $7EF3CA : CMP.b #$40 : BNE .ret
+    LDA.b #$01 : STA.w SprAction, X : STA.w SprMiscD, X
+    STZ.w SprFrame, X
     LDA.w SprSubtype, X : AND.b #$03 : BNE .use_sub
       JSL GetRandomInt : AND.b #$03
 .use_sub
@@ -705,8 +709,8 @@ AbyssGbcEnm_Chuchu_InitColor:
 
 ; Post-draw: scans every OAM slot emitted by Sprite_HelmetChuchu_Draw ($0..2),
 ; remapping Chuchu body ($24/$26 -> $26/$06 + DW SP4/SP1/SP2/SP3 cleanly), hiding
-; tall bounce tail ($16), and nudging attached Helmet ($08) / Mask ($04) -4px above
-; the 16x16 GBC Chuchu. Handles backwards draw order cleanly!
+; tall bounce tail ($16), and defensively hiding Helmet ($08) / Mask ($04) if an
+; Abyss $05 sprite ever renders Action 0/2. Handles backwards draw order cleanly!
 AbyssGbcEnm_Chuchu_PostDraw:
 {
   LDA.l $7EF3CA : CMP.b #$40 : BEQ + : RTL : +
@@ -734,25 +738,19 @@ AbyssGbcEnm_Chuchu_PostDraw:
   INY : INY                                               ; Y = OAM+2 (CHR)
   LDA.b ($90), Y
   CMP.b #$24 : BEQ .body_attr
-  CMP.b #$26 : BNE .chk_tail
+  CMP.b #$26 : BNE .chk_extra
     LDA.b $05 : STA.b ($90), Y
 .body_attr
     INY                                                   ; Y = OAM+3 (Attr)
     LDA.b $06 : STA.b ($90), Y
     BRA .slot_next
-.chk_tail
-  CMP.b #$16 : BNE .chk_hat
+.chk_extra
+  CMP.b #$16 : BEQ .hide_tile                             ; hide tall bounce tail
+  CMP.b #$04 : BEQ .hide_tile                             ; defensively hide Mask
+  CMP.b #$08 : BNE .slot_next                             ; defensively hide Helmet
+.hide_tile
     DEY                                                   ; Y = OAM+1 (Screen Y)
     LDA.b #$F0 : STA.b ($90), Y
-    BRA .slot_next
-.chk_hat
-  CMP.b #$04 : BEQ .is_hat
-  CMP.b #$08 : BNE .slot_next
-.is_hat
-    LDA.w SprFrame, X : CMP.b #$08 : BCS .slot_next       ; don't nudge loose frames 8/9
-    DEY
-    LDA.b ($90), Y : CMP.b #$F0 : BEQ .slot_next
-      SEC : SBC.b #$04 : STA.b ($90), Y
 .slot_next
   PLY
   INY : INY : INY : INY
