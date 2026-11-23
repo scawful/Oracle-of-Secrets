@@ -68,6 +68,7 @@ incsrc "Core/sprite_macros.asm"
 incsrc "Sprites/sprite_registry_ids.asm"
 
 Sprite_CheckActive = $30FE00
+Sprite_CheckIfRecoiling = $30FE20
 
 org $308000
 incsrc "Core/sprite_new_table.asm"
@@ -227,6 +228,16 @@ class Harness:
         def nop(h: "Harness") -> None:
             return None
 
+        def check_if_recoiling(h: "Harness") -> None:
+            # Model the countdown of Core/sprite_functions.asm Sprite_CheckIfRecoiling
+            # (knockback movement is not modeled).
+            slot = h.cpu.x & 0xFF
+            r = h.spr(SPR_RECOIL, slot)
+            if r & 0x7F:
+                h.set_spr(SPR_RECOIL, r - 1, slot)
+            elif r:
+                h.set_spr(SPR_RECOIL, 0, slot)
+
         self.add_stub("Sprite_CheckActive", check_active)
         self.add_stub("Sprite_PrepOamCoord", prep_oam)
         self.add_stub("Sprite_OAM_AllocateDeferToPlayer", nop)
@@ -236,6 +247,8 @@ class Harness:
         self.add_stub("Sprite_CheckDamageFromPlayer", nop)
         self.add_stub("Sprite_CheckDamageToPlayer", nop)
         self.add_stub("Sprite_GetTileAttr", nop)
+        self.add_stub("Sprite_CheckIfRecoiling", check_if_recoiling)
+        self.add_stub("Guard_ParrySwordAttacks", nop)
 
     def call(self, name: str, *, slot: int = 0, long: bool = True, xf16: bool = False, limit: int = 25000) -> None:
         target = self.addr(name)
