@@ -388,7 +388,10 @@ def write_outputs(out, files, inputs):
     try:
         for name, data in files.items():
             path = out/name; path.parent.mkdir(parents=True, exist_ok=True)
-            backups[path] = path.read_bytes() if path.exists() else None
+            existing = path.read_bytes() if path.exists() else None
+            if existing == data:
+                continue
+            backups[path] = existing
             with tempfile.NamedTemporaryFile(dir=path.parent, prefix='.'+path.name+'.', delete=False) as handle:
                 staged[path] = Path(handle.name); handle.write(data); handle.flush(); os.fsync(handle.fileno())
         for path, temporary in staged.items():

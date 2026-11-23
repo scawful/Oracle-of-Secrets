@@ -262,3 +262,6 @@ __pycache__/
 /Scratchpad/
 .playwright-mcp/
 *_scratch.txt
+
+# Build-derived D4 water room streams (regenerated from base ROM by d4_water_rooms.py)
+Dungeons/generated/d4_water/

@@ -24,10 +24,10 @@ Build mode (scawful, 2026-10-26: "restrict the builds when i ask"): the file
 Switching to laptop drains: acquire refuses while any slot is held.
 
 Commands:
-  heavy_lock.py status [--lane heavy|mesen|all]
+  heavy_lock.py status [--lane heavy|mesen|yaze-build|all]
   heavy_lock.py mode [desk|laptop]
-  heavy_lock.py acquire --owner NAME --purpose TEXT [--pid PID] [--wait SEC] [--poll SEC] [--lane heavy|mesen]
-  heavy_lock.py release --token TOKEN [--lane heavy|mesen]
+  heavy_lock.py acquire --owner NAME --purpose TEXT [--pid PID] [--wait SEC] [--poll SEC] [--lane heavy|mesen|yaze-build]
+  heavy_lock.py release --token TOKEN [--lane heavy|mesen|yaze-build]
 `acquire` prints the token. --pid defaults to the caller's parent process,
 which is the shell or script that ran the command; pass the PID of the process
 that does the heavy work (for example a Mesen window) when it lives longer.
@@ -52,16 +52,21 @@ DEFAULT_HEAVY_LOCK = Path("/tmp/oos-heavy.lock")
 DEFAULT_HEAVY_ARCHIVE = Path("/tmp/oos-heavy-lock-reclaimed")
 DEFAULT_MESEN_LOCK = Path("/tmp/oos-mesen-headless.lock")
 DEFAULT_MESEN_ARCHIVE = Path("/tmp/oos-mesen-lock-reclaimed")
+DEFAULT_YAZE_BUILD_LOCK = Path("/tmp/oos-yaze-build.lock")
+DEFAULT_YAZE_BUILD_ARCHIVE = Path("/tmp/oos-yaze-build-lock-reclaimed")
 DEFAULT_MODE_FILE = Path("~/.config/oos/build_mode").expanduser()
 
 LOCK = Path(os.environ.get("OOS_HEAVY_LOCK", str(DEFAULT_HEAVY_LOCK)))
 ARCHIVE = Path(os.environ.get("OOS_HEAVY_LOCK_ARCHIVE", str(DEFAULT_HEAVY_ARCHIVE)))
 MESEN_LOCK = Path(os.environ.get("OOS_MESEN_LOCK", str(DEFAULT_MESEN_LOCK)))
 MESEN_ARCHIVE = Path(os.environ.get("OOS_MESEN_LOCK_ARCHIVE", str(DEFAULT_MESEN_ARCHIVE)))
+YAZE_BUILD_LOCK = Path(os.environ.get("OOS_YAZE_BUILD_LOCK", str(DEFAULT_YAZE_BUILD_LOCK)))
+YAZE_BUILD_ARCHIVE = Path(os.environ.get("OOS_YAZE_BUILD_LOCK_ARCHIVE", str(DEFAULT_YAZE_BUILD_ARCHIVE)))
 MODE_FILE = Path(os.environ.get("OOS_BUILD_MODE_FILE", str(DEFAULT_MODE_FILE))).expanduser()
 SLOTS = {"laptop": 1, "desk": 3}  # holders allowed at once (heavy lane)
 MESEN_SLOTS = {"laptop": 1, "desk": 2}  # holders allowed at once (mesen lane)
-LANES = ("heavy", "mesen")
+YAZE_BUILD_SLOTS = {"laptop": 1, "desk": 1}  # strictly 1 local Mac C++ Yaze build at a time
+LANES = ("heavy", "mesen", "yaze-build")
 ORPHAN_AGE = 120  # seconds a lock directory may exist without an owner file
 
 
@@ -100,6 +105,18 @@ def _lane_config(lane: str = "heavy") -> tuple[Path, Path, dict[str, int]]:
             else MESEN_ARCHIVE
         )
         return lock, archive, MESEN_SLOTS
+    if lane == "yaze-build":
+        lock = (
+            Path(os.environ["OOS_YAZE_BUILD_LOCK"])
+            if YAZE_BUILD_LOCK == DEFAULT_YAZE_BUILD_LOCK and "OOS_YAZE_BUILD_LOCK" in os.environ
+            else YAZE_BUILD_LOCK
+        )
+        archive = (
+            Path(os.environ["OOS_YAZE_BUILD_LOCK_ARCHIVE"])
+            if YAZE_BUILD_ARCHIVE == DEFAULT_YAZE_BUILD_ARCHIVE and "OOS_YAZE_BUILD_LOCK_ARCHIVE" in os.environ
+            else YAZE_BUILD_ARCHIVE
+        )
+        return lock, archive, YAZE_BUILD_SLOTS
     raise ValueError(f"lane must be one of {LANES}, got {lane!r}")
 
 
@@ -261,8 +278,8 @@ def slot_status(path: Path) -> dict:
 
 
 def status(lane: str = "heavy") -> dict:
-    """For `heavy`/`mesen`: the first non-free slot (or free first slot), plus 'lane',
-    'mode', 'capacity', and 'slots'. For `all`: {'mode': ..., 'lanes': {'heavy': ..., 'mesen': ...}}."""
+    """For a single lane: the first non-free slot (or free first slot), plus 'lane',
+    'mode', 'capacity', and 'slots'. For `all`: {'mode': ..., 'lanes': {...}}."""
     if lane == "all":
         return {"mode": mode(), "lanes": {name: status(name) for name in LANES}}
     _lock_path, _archive, lane_slots = _lane_config(lane)

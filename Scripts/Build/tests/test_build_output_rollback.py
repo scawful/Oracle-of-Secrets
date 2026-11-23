@@ -124,6 +124,16 @@ class BuildOutputRollbackTest(unittest.TestCase):
             actual = hashlib.sha256(Path(artifact['path']).read_bytes()).hexdigest()
             self.assertEqual(artifact['sha256'], actual, name)
 
+    def test_unchanged_water_fill_table_is_not_rewritten(self):
+        water_fill = self.write('Dungeons/generated/water_fill_table.asm', '; newly generated water\n')
+        import os
+        old_mtime = 1700000000
+        os.utime(water_fill, (old_mtime, old_mtime))
+        result = self.build('--disable', 'fixture')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(int(water_fill.stat().st_mtime), old_mtime)
+        self.assertEqual(water_fill.read_text(), '; newly generated water\n')
+
     def test_final_receipt_failure_rolls_back_outputs_but_preserves_new_source(self):
         before = self.seed_outputs()
         # Simulate a concurrent authored edit, discovered by receipt finalization

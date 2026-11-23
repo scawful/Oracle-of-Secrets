@@ -380,13 +380,26 @@ if [[ "${OOS_SKIP_WATER_FILL_TABLE_GEN:-0}" != "1" ]]; then
     if [[ "${OOS_WATER_FILL_COUNT_WIDTH:-}" == "8" || "${OOS_WATER_FILL_COUNT_WIDTH:-}" == "16" ]]; then
       count_width="$OOS_WATER_FILL_COUNT_WIDTH"
     fi
+    local water_fill_dest="$repo_root/Dungeons/generated/water_fill_table.asm"
+    local water_fill_tmp=""
+    water_fill_tmp="$(mktemp "${TMPDIR:-/tmp}/oos-water-fill.XXXXXX")" || return $?
+    local gen_rc=0
     (
       cd "$repo_root"
       python3 "$repo_root/Scripts/Generate/generate_water_fill_table.py" \
         --rom "$water_table_rom_arg" \
         --count-width "$count_width" \
-        --out-asm "$repo_root/Dungeons/generated/water_fill_table.asm"
-    )
+        --out-asm "$water_fill_tmp"
+    ) || gen_rc=$?
+    if [[ $gen_rc -ne 0 ]]; then
+      rm -f "$water_fill_tmp"
+      return "$gen_rc"
+    fi
+    if [[ ! -f "$water_fill_dest" ]] || ! cmp -s "$water_fill_tmp" "$water_fill_dest"; then
+      mkdir -p "$(dirname "$water_fill_dest")"
+      cp "$water_fill_tmp" "$water_fill_dest"
+    fi
+    rm -f "$water_fill_tmp"
   }
   run_check water_fill 1 generate_water_fill_tables
 else

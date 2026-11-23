@@ -330,6 +330,21 @@ class CommonProducerTest(unittest.TestCase):
         self.assertEqual((self.out/'d4_water/25-high-collision.bin').read_bytes(), b'\xff\xff')
         self.assertIn('ABI1 bound', (self.out/'water_gate_runtime_tables.asm').read_text())
 
+    def test_common_producer_skips_rewriting_unchanged_outputs(self):
+        import sheet_overrides
+        self.generate()
+        tracked = [
+            self.out / 'd4_water/25-low.bin',
+            self.out / 'd4_water/25-high.bin',
+            self.out / 'd4_water/25-low-collision.bin',
+            self.out / 'd4_water/25-high-collision.bin',
+            self.out / 'water_gate_runtime_tables.asm',
+        ]
+        inodes_before = {p: p.stat().st_ino for p in tracked}
+        with patch.object(sheet_overrides.os, 'replace', side_effect=AssertionError('unexpected rewrite')):
+            self.generate()
+        self.assertEqual({p: p.stat().st_ino for p in tracked}, inodes_before)
+
     def test_concurrent_save_refuses_before_any_publication(self):
         with self.assertRaisesRegex(producer.StateDerivationError, 'changed while deriving'):
             self.generate(before_trace=lambda: self.source.write_bytes(b'new concurrent saved bytes'))

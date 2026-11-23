@@ -102,5 +102,111 @@ class HeavyLockProcessTest(unittest.TestCase):
                 child.wait(timeout=5)
 
 
+class YazeBuildLaneTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if os.name != "posix":
+            raise unittest.SkipTest("heavy_lock uses POSIX process and lease APIs")
+        cls.script = Path(__file__).resolve().parents[1] / "Scripts/Agents/heavy_lock.py"
+        spec = importlib.util.spec_from_file_location("heavy_lock_yaze_build_test", cls.script)
+        cls.heavy = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.heavy)
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix="heavy-yaze-build-test-")
+        root = Path(self.tmp.name)
+        self.saved = (
+            self.heavy.LOCK,
+            self.heavy.ARCHIVE,
+            self.heavy.MESEN_LOCK,
+            self.heavy.MESEN_ARCHIVE,
+            self.heavy.YAZE_BUILD_LOCK,
+            self.heavy.YAZE_BUILD_ARCHIVE,
+            self.heavy.MODE_FILE,
+        )
+        self.heavy.LOCK = root / "heavy.lock"
+        self.heavy.ARCHIVE = root / "heavy-reclaimed"
+        self.heavy.MESEN_LOCK = root / "mesen.lock"
+        self.heavy.MESEN_ARCHIVE = root / "mesen-reclaimed"
+        self.heavy.YAZE_BUILD_LOCK = root / "yaze-build.lock"
+        self.heavy.YAZE_BUILD_ARCHIVE = root / "yaze-build-reclaimed"
+        self.heavy.MODE_FILE = root / "build_mode"
+
+    def tearDown(self):
+        (
+            self.heavy.LOCK,
+            self.heavy.ARCHIVE,
+            self.heavy.MESEN_LOCK,
+            self.heavy.MESEN_ARCHIVE,
+            self.heavy.YAZE_BUILD_LOCK,
+            self.heavy.YAZE_BUILD_ARCHIVE,
+            self.heavy.MODE_FILE,
+        ) = self.saved
+        self.tmp.cleanup()
+
+    def test_yaze_build_lane_defaults_and_strict_single_slot(self):
+        self.assertIn("yaze-build", self.heavy.LANES)
+        self.assertEqual(self.heavy.DEFAULT_YAZE_BUILD_LOCK, Path("/tmp/oos-yaze-build.lock"))
+        self.assertEqual(self.heavy.YAZE_BUILD_SLOTS, {"laptop": 1, "desk": 1})
+        self.assertEqual(self.heavy.slot_paths(lane="yaze-build"), [self.heavy.YAZE_BUILD_LOCK])
+
+    def test_yaze_build_strictly_one_holder_even_in_desk_mode(self):
+        self.heavy.set_mode("desk")
+        heavy_tok = self.heavy.acquire("agent-heavy", "rom build", lane="heavy")
+        self.assertIsNotNone(heavy_tok)
+        try:
+            tok1 = self.heavy.acquire("agent-yaze-1", "local mac yaze build", lane="yaze-build")
+            self.assertIsNotNone(tok1)
+            st = self.heavy.status(lane="yaze-build")
+            self.assertEqual((st["lane"], st["mode"], st["capacity"], st["held"], st["state"]),
+                             ("yaze-build", "desk", 1, 1, "held"))
+            # Second concurrent local Mac Yaze build must be refused even in desk mode.
+            self.assertIsNone(
+                self.heavy.acquire("agent-yaze-2", "second mac yaze build", wait=0, lane="yaze-build")
+            )
+            all_st = self.heavy.status(lane="all")
+            self.assertIn("yaze-build", all_st["lanes"])
+            self.assertEqual(all_st["lanes"]["yaze-build"]["state"], "held")
+            self.assertTrue(self.heavy.release(tok1, lane="yaze-build"))
+            self.assertEqual(self.heavy.status(lane="yaze-build")["state"], "free")
+        finally:
+            self.heavy.release(heavy_tok, lane="heavy")
+
+    def test_yaze_build_reclaims_dead_owner_and_cli_roundtrip(self):
+        proc = subprocess.Popen(["/usr/bin/true"])
+        proc.wait()
+        self.heavy.YAZE_BUILD_LOCK.mkdir()
+        (self.heavy.YAZE_BUILD_LOCK / "owner").write_text(
+            json.dumps({"owner": "crashed-builder", "token": "dead", "pid": proc.pid}),
+            encoding="utf-8",
+        )
+        env = dict(
+            os.environ,
+            OOS_HEAVY_LOCK=str(self.heavy.LOCK),
+            OOS_MESEN_LOCK=str(self.heavy.MESEN_LOCK),
+            OOS_YAZE_BUILD_LOCK=str(self.heavy.YAZE_BUILD_LOCK),
+            OOS_YAZE_BUILD_LOCK_ARCHIVE=str(self.heavy.YAZE_BUILD_ARCHIVE),
+            OOS_BUILD_MODE_FILE=str(self.heavy.MODE_FILE),
+        )
+        run = lambda *a: subprocess.run(
+            [sys.executable, str(self.script), *a], env=env, capture_output=True, text=True
+        )
+        self.heavy.set_mode("desk")
+        got = run("acquire", "--lane", "yaze-build", "--owner", "builder-1", "--purpose", "mac-ai",
+                  "--pid", str(os.getpid()))
+        self.assertEqual(got.returncode, 0, got.stderr)
+        token = got.stdout.strip()
+        self.assertTrue(list(self.heavy.YAZE_BUILD_ARCHIVE.glob("*-owner.json")))
+        busy = run("acquire", "--lane", "yaze-build", "--owner", "builder-2", "--purpose", "mac-ai",
+                   "--wait", "0")
+        self.assertEqual(busy.returncode, 3)
+        status_out = json.loads(run("status", "--lane", "all").stdout)
+        self.assertEqual(status_out["lanes"]["yaze-build"]["capacity"], 1)
+        self.assertEqual(status_out["lanes"]["yaze-build"]["state"], "held")
+        rel = run("release", "--lane", "yaze-build", "--token", token)
+        self.assertEqual(rel.returncode, 0, rel.stderr)
+        self.assertEqual(json.loads(run("status", "--lane", "yaze-build").stdout)["state"], "free")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -2011,7 +2011,11 @@ class RepositoryProjectSafetyTest(unittest.TestCase):
             self.assertIn(argument, producer_args)
         self.assertNotIn('--source "$patched_rom"', producer_args)
         self.assertIn(
-            '--out-asm "$repo_root/Dungeons/generated/water_fill_table.asm"',
+            'water_fill_dest="$repo_root/Dungeons/generated/water_fill_table.asm"',
+            build,
+        )
+        self.assertIn(
+            'cmp -s "$water_fill_tmp" "$water_fill_dest"',
             build,
         )
         self.assertIn(

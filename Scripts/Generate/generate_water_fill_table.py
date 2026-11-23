@@ -297,7 +297,10 @@ def write_asm(
 
     lines.append("pullpc")
     lines.append("")
-    out_path.write_text("\n".join(lines))
+    rendered = "\n".join(lines).encode("utf-8")
+    if out_path.is_file() and out_path.read_bytes() == rendered:
+        return
+    out_path.write_bytes(rendered)
 
 
 def main() -> int:
