@@ -633,6 +633,13 @@ SpecialOverworld_ReadByScreen:
 SpecialOverworld_ShouldMosaic:
 {
   PHX : PHY
+  ; 0. Same parent is one camera area (including Lost Woods / Lost Sea self-loops).
+  ;    Always smooth-scroll even if the map's outgoing MosaicTable bit is set.
+  LDA $02,S
+  CMP.b $8A : BNE .diff_parent
+    JMP .no
+  .diff_parent
+
   ; 1. Source map requests mosaic in the outgoing direction (all worlds).
   JSL Lyra_ReadMosaic
   AND.w $0416 : BEQ .check_dest_mosaic
@@ -643,16 +650,10 @@ SpecialOverworld_ShouldMosaic:
   LDX.b $8A
   JSL Lyra_ReadMosaic
   LDX.w $0418
-  AND.l .OppDirBit, X : BEQ .check_same_parent
+  AND.l .OppDirBit, X : BEQ .check_overlay
     JMP .yes
 
-  .check_same_parent
-  ; Same parent is one camera area. Always a smooth scroll.
-  LDA $02,S
-  CMP.b $8A : BNE .diff_parent
-    JMP .no
-  .diff_parent
-
+  .check_overlay
   ; 3. Overlay, every world, both directions.
   ; Stack: 1,S = saved Y, 2,S = saved X (old parent).
   REP #$30

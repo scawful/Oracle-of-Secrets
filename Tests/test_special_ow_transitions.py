@@ -704,7 +704,16 @@ class SpecialOverworldTransitionsTests(unittest.TestCase):
                 (0xA8, 0xB0, 0x04, 1, False),
                 (0x8C, 0x8D, 0x01, 3, False),
                 (0x8D, 0x8C, 0x02, 2, False),
+                # Same-parent self-loops (Lost Woods $29 W, Lost Sea $A5 E) MUST smooth-scroll
+                # even when MosaicTable has the outgoing direction bit set!
+                (0x29, 0x29, 0x02, 2, False),
+                (0xA5, 0xA5, 0x01, 3, False),
+                (0xA5, 0xA5, 0x08, 0, False),
             ]
+            # Arm outgoing MosaicTable bits on $29 (West=$02) and $A5 (East=$01, North=$08)
+            # to prove same-parent self-loops bypass MosaicTable.
+            f.put(0x7F0200 + 0x29, 0x02)
+            f.put(0x7F0200 + 0xA5, 0x09)
             for old_p, new_p, dbit, didx, expect in cases:
                 with self.subTest(old=f"${old_p:02X}", new=f"${new_p:02X}", dbit=dbit):
                     f.word(0x8A, new_p)

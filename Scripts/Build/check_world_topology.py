@@ -805,7 +805,10 @@ def _compute_seam_edges(
         if ta is None or tb is None:
             continue
 
-        if 0x80 <= ma < 0xC0 and 0x80 <= mb < 0xC0:
+        if (ma, mb, axis) in cos.SELF_LOOP_ONLY_SEAMS:
+            allow_ab_normal = False
+            allow_ba_normal = False
+        elif 0x80 <= ma < 0xC0 and 0x80 <= mb < 0xC0:
             perm_a = special_perms[ma - 0x80]
             perm_b = special_perms[mb - 0x80]
             if axis == "H":

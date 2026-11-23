@@ -138,7 +138,7 @@ DEFAULT_LYRA_EDGE_PERMS: tuple[int, ...] = (
     EG_ALL, EG_ALL, EG_L | EG_D, 0x00, 0x00, 0x00, 0x00, 0x00,
     # Row 4 ($A0-$A7)
     EG_R | EG_L | EG_U, EG_R | EG_L | EG_U, EG_ALL, EG_R | EG_L | EG_D,
-    EG_R | EG_L | EG_D, EG_R | EG_L | EG_D, EG_R | EG_L | EG_D, EG_L | EG_D,
+    EG_R | EG_L | EG_D, EG_ALL, EG_R | EG_L | EG_D, EG_L | EG_D,
     # Row 5 ($A8-$AF)
     EG_R | EG_L | EG_D, EG_L | EG_D, EG_R | EG_D | EG_U, EG_ALL,
     EG_ALL, EG_ALL, EG_ALL, EG_L | EG_D | EG_U,
@@ -148,6 +148,13 @@ DEFAULT_LYRA_EDGE_PERMS: tuple[int, ...] = (
     EG_R | EG_L | EG_U, EG_R | EG_L | EG_U, EG_R | EG_L | EG_U, EG_R | EG_L | EG_U,
     EG_R | EG_L | EG_U, EG_R | EG_L | EG_U, EG_R | EG_L | EG_U, EG_L | EG_U,
 )
+
+
+# Seams where one side is open in edge_guard.asm ONLY for an Oracle_LostWoods
+# self-loop (never loads the neighboring overlay map).
+SELF_LOOP_ONLY_SEAMS: frozenset[tuple[int, int, str]] = frozenset({
+    (0x9D, 0xA5, "V"),  # SW $A5 (Lost Sea) North loops back to $A5; overlay $9D is never entered
+})
 
 
 def classify_tiletype(tt: int) -> str:
@@ -366,6 +373,8 @@ class OverworldContext:
         """Return True if LyraEdgeGuard permits crossing between map_a and map_b."""
         if not (0x80 <= map_a < 0xC0 and 0x80 <= map_b < 0xC0):
             return True
+        if (map_a, map_b, axis) in SELF_LOOP_ONLY_SEAMS:
+            return False
         pa = self.edge_perms[map_a - 0x80]
         pb = self.edge_perms[map_b - 0x80]
         if axis == "H":

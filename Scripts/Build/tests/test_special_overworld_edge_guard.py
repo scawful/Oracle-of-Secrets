@@ -73,7 +73,7 @@ EXPECTED_PERMISSIONS: dict[int, int] = {
     0xA2: BIT_RIGHT | BIT_LEFT | BIT_DOWN | BIT_UP,
     0xA3: BIT_RIGHT | BIT_LEFT | BIT_DOWN,
     0xA4: BIT_RIGHT | BIT_LEFT | BIT_DOWN,
-    0xA5: BIT_RIGHT | BIT_LEFT | BIT_DOWN,
+    0xA5: BIT_RIGHT | BIT_LEFT | BIT_DOWN | BIT_UP,
     0xA6: BIT_RIGHT | BIT_LEFT | BIT_DOWN,
     0xA7: BIT_LEFT | BIT_DOWN,
     # Row 5 ($A8-$AF)
@@ -508,7 +508,10 @@ class SpecialOverworldEdgeGuardTests(unittest.TestCase):
                     self.assertFalse(EXPECTED_PERMISSIONS[m] & BIT_LEFT, f"West of ${m:02X} open")
             if c == 7:
                 self.assertFalse(EXPECTED_PERMISSIONS[m] & BIT_RIGHT, f"East of ${m:02X} open")
-            # No allowed transition may step onto a hard-zero overlay/indoor/unused map.
+            # No allowed transition may step onto a hard-zero overlay/indoor/unused map,
+            # except documented Oracle_LostWoods self-loop edges (which loop back to `m`
+            # and never enter `nb`).
+            self_loop_overlay_edges = {(0xA5, BIT_UP, 0x9D)}
             neighbors = (
                 (BIT_RIGHT, m + 1 if c < 7 else None),
                 (BIT_LEFT, m - 1 if c > 0 else None),
@@ -518,6 +521,9 @@ class SpecialOverworldEdgeGuardTests(unittest.TestCase):
             for bit, nb in neighbors:
                 if EXPECTED_PERMISSIONS[m] & bit:
                     if bit == BIT_LEFT and m in cross_world_col0:
+                        continue
+                    if (m, bit, nb) in self_loop_overlay_edges:
+                        self.assertEqual(EXPECTED_PERMISSIONS[nb], 0, f"Overlay ${nb:02X} must stay hard-zero")
                         continue
                     self.assertIsNotNone(nb)
                     self.assertNotIn(nb, hard_zero, f"${m:02X} leaks into ${nb:02X}")

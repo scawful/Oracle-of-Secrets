@@ -222,7 +222,7 @@ SpecialOverworldEdgeGuard:
   db !EG_R|!EG_L|!EG_D|!EG_U              ; $A2: Lyra Sea <-> $9A, $A1, $A3, $AA
   db !EG_R|!EG_L|!EG_D                    ; $A3: Twin-Tree Island <-> $A2, $A4, $AB ($9B N blocked)
   db !EG_R|!EG_L|!EG_D                    ; $A4: Twin Sandbars <-> $A3, $A5, $AC ($9C overlay N blocked)
-  db !EG_R|!EG_L|!EG_D                    ; $A5: Tiny Atoll <-> $A4, $A6, $AD ($9D overlay N blocked)
+  db !EG_ALL                              ; $A5: Lost Sea (Tiny Atoll) <-> $A4, $A6, $AD, plus N self-loop via Oracle_LostWoods (never enters $9D)
   db !EG_R|!EG_L|!EG_D                    ; $A6: Shrine of Courage NW <-> $A5, $A7, $AE ($9E overlay N blocked)
   db !EG_L|!EG_D                          ; $A7: Shrine of Courage NE <-> $A6, $AF ($9F overlay N / col 7 E blocked)
 
