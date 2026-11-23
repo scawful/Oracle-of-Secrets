@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oracle-of-secrets.local/schemas/task_contract.schema.json",
+  "title": "Oracle of Secrets Agent Task Contract",
+  "description": "Pinned per-worktree constraints surfaced by oos-compaction-tripwire.py on UserPromptSubmit and consumed by check_art_preview_gate.py.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "scope",
+    "bpp",
+    "donor_policy",
+    "target_mask",
+    "inline_preview",
+    "forbidden_paths"
+  ],
+  "properties": {
+    "scope": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Bounded deliverable description, target room/map/sheet IDs, and allowed edit boundary."
+    },
+    "bpp": {
+      "type": ["integer", "null"],
+      "enum": [2, 3, 4, null],
+      "description": "Bit depth of target SNES graphics tiles (2, 3, or 4), or null for non-graphics tasks."
+    },
+    "donor_policy": {
+      "type": "string",
+      "enum": [
+        "literal_only",
+        "literal_remap",
+        "in_place_refresh",
+        "non_graphics"
+      ],
+      "description": "Literal donor extraction policy enforced by check_art_preview_gate.py (--literal-only when literal_only)."
+    },
+    "target_mask": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Allowed pixel edit region for before/after visual verification.",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Path to binary/RGBA mask PNG."
+        },
+        "rect": {
+          "type": "array",
+          "description": "Allowed edit rectangle [x, y, w, h] in pixels.",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 4,
+          "maxItems": 4
+        }
+      },
+      "anyOf": [
+        { "required": ["path"] },
+        { "required": ["rect"] }
+      ]
+    },
+    "inline_preview": {
+      "type": "boolean",
+      "description": "When true, markdown reports must embed inline PNG/GIF images and never ship .zip-only links or whitespace-padded image URLs."
+    },
+    "forbidden_paths": {
+      "type": "array",
+      "description": "Paths/globs the active lane must never write or modify.",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "rom_patch_spans": {
+      "type": "array",
+      "description": "Optional target ROM PC ranges to cross-check against .sym ASM-owned spans (RETRO I).",
+      "items": {
+        "oneOf": [
+          { "type": "string" },
+          {
+            "type": "object",
+            "properties": {
+              "label": { "type": "string" },
+              "start_pc": { "type": "string" },
+              "end_pc": { "type": "string" },
+              "range": { "type": "string" }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "scope": "Replace OW $2E Deku Scrub sheet tiles using 1:1 literal MCGFX donor tiles within target mask",
+  "bpp": 3,
+  "donor_policy": "literal_only",
+  "target_mask": {
+    "rect": [16, 16, 32, 32]
+  },
+  "inline_preview": true,
+  "forbidden_paths": [
+    "/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/rom",
+    "Roms/",
+    "DevBuilds/",
+    "Dungeons/d4_water_control.asm"
+  ]
+}
