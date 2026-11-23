@@ -210,7 +210,23 @@ assert Ocarina_ActiveSong+1 <= $7EC9E0       ; must stay strictly below BombchuP
 Journal_Tab               = $7EC9E1          ; active full-screen Journal tab (0=STORY, 1=QUESTS, 2=TRADE; clear of $7EC9DD-$7EC9DF Ocarina & $7EC9E0 Bombchu)
 Journal_Cursor            = $7EC9E2          ; highlighted entry index within active Journal tab
 Journal_Scroll            = $7EC9E3          ; top visible row index within active Journal tab
-assert Journal_Scroll+1 <= $7ECA00           ; strictly inside $7EC9E1..$7EC9FF before DungeonWeb_BurnedMask ($7ECA00)
+; Native In-Game Debug, Cheat & Telemetry Console (Menu/menu_debug.asm, Bank $6E).
+; Uses 13 volatile bytes ($7EC9E4-$7EC9F0) strictly below DungeonWeb_BurnedMask ($7ECA00).
+!DEBUG_CONSOLE_WRAM_DEFINED = 1
+DebugMenu_Active          = $7EC9E4          ; 0=normal Journal, 1=Debug Console active
+DebugMenu_Tab             = $7EC9E5          ; 0=STATE, 1=CHEATS, 2=WARPS
+DebugMenu_Cursor          = $7EC9E6          ; selected row in active Debug tab
+DebugMenu_Scroll          = $7EC9E7          ; top visible row in active Debug tab
+DebugMenu_Flags           = $7EC9E8          ; bit 0 = INF HP+MP active
+DebugMenu_WarpArea        = $7EC9E9          ; custom OW/SW hex area ($00..$BF)
+DebugMenu_WarpRoomLo      = $7EC9EA          ; custom UW hex room lo ($00..$FF)
+DebugMenu_WarpRoomHi      = $7EC9EB          ; custom UW hex room hi ($00..$01)
+DebugMenu_PendingOp       = $7EC9EC          ; 0=none, 1=OW warp, 2=UW ent, 3=UW fall, 4=reload, 5=time pal
+DebugMenu_TargetArea      = $7EC9ED          ; target OW area (op=1) or Entrance ID lo (op=2)
+DebugMenu_TargetRoomLo    = $7EC9EE          ; target UW room lo (op=3) or WorldFlag (op=2)
+DebugMenu_TargetRoomHi    = $7EC9EF          ; target UW room hi (op=3) or Entrance ID hi (op=2)
+DebugMenu_LastMsg         = $7EC9F0          ; last action feedback status index (0..12)
+assert DebugMenu_LastMsg+1 <= $7ECA00        ; strictly inside $7EC9E1..$7EC9FF before DungeonWeb_BurnedMask ($7ECA00)
 
 ; Burnable doorway webs (Sprites/Objects/dungeon_web.asm). 16-bit per-room
 ; mask across all 320 underworld rooms ($000-$13F) in vanilla-free UNUSED_7EC900

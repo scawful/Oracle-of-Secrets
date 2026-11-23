@@ -167,6 +167,9 @@ P2_Tick:
 if !ENABLE_DEBUG_TOOLS == 1
   JSL DebugTools_Tick
 endif
+if !DISABLE_MENU == 0
+  JSL DebugMenu_GameplayTick_Long
+endif
   JML !P2_FollowerMain
 .join_edge_pop:
   PLA
@@ -190,6 +193,9 @@ endif
   PLP
 if !ENABLE_DEBUG_TOOLS == 1
   JSL DebugTools_Tick
+endif
+if !DISABLE_MENU == 0
+  JSL DebugMenu_GameplayTick_Long
 endif
   JML !P2_FollowerMain
 }

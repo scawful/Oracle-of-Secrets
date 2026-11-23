@@ -147,6 +147,7 @@ namespace Oracle
   if !DISABLE_MENU == 0
     %log_section("Menu", !LOG_MENU)
     incsrc "Menu/menu.asm"
+    incsrc "Menu/menu_debug.asm"
   else
     print "*** MENU DISABLED ***"
   endif

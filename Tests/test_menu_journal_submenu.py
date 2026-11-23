@@ -128,6 +128,7 @@ HudBufferDirty       = $7EC870
 Journal_Tab          = $7EC9E1
 Journal_Cursor       = $7EC9E2
 Journal_Scroll       = $7EC9E3
+DebugMenu_Active     = $7EC9E4
 MAGICRINGS           = $7EF3A2
 MenuFlow_LastPage    = $7EC9DC
 MenuFlow_CrossRow    = $7EC9D8
@@ -187,6 +188,10 @@ Menu_Quest_Number3_Long:
 Menu_OracleTreasureOwned_Long:
   SEP #$30 : STZ.b $02 : STZ.b $03 : RTL
 MenuMap_DrawMiniMap_Long:
+  SEP #$30 : RTL
+DebugMenu_Open_Long:
+  SEP #$30 : SEC : RTL
+DebugMenu_Handler_Long:
   SEP #$30 : RTL
 
 org $548800

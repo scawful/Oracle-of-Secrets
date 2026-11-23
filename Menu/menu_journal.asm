@@ -306,6 +306,15 @@ QuestMenu_Frame_Long:
   SEC : RTL
 
 .none
+  ; Secret Debug Console unlock on Quest screen:
+  ; Hold L+R ($F2 & $30 == $30) + Press Select ($F4 & $20) or X ($F6 & $40, RetroArch-safe)
+  LDA.b $F2 : AND.b #$30 : CMP.b #$30 : BNE .no_dbg
+  LDA.b $F4 : BIT.b #$20 : BNE .open_dbg
+  LDA.b $F6 : BIT.b #$40 : BEQ .no_dbg
+.open_dbg
+    JSL DebugMenu_Open_Long
+    SEC : RTL
+.no_dbg
   CLC : RTL
 }
 
@@ -623,6 +632,7 @@ Journal_OpenDefault_Long:
 {
   SEP #$30
   LDA.b #$00
+  STA.l DebugMenu_Active
   STA.l Journal_Tab
   STA.l Journal_Cursor
   STA.l Journal_Scroll
@@ -650,6 +660,7 @@ Journal_OpenDefault_Long:
 Journal_OpenTrade_Long:
 {
   SEP #$30
+  LDA.b #$00 : STA.l DebugMenu_Active
   LDA.b #$02 : STA.l Journal_Tab
   LDA.b #$00 : STA.l JournalState
   STZ.w $0207
@@ -695,6 +706,17 @@ Journal_Handler:
 {
   PHB : PHK : PLB
   SEP #$30
+
+  ; Route to native Debug Console (Bank $6E) when active or unlocked via L+R+Select or L+R+X
+  LDA.l DebugMenu_Active : BEQ .chk_dbg_combo
+    PLB : JML DebugMenu_Handler_Long
+.chk_dbg_combo
+  LDA.b $F2 : AND.b #$30 : CMP.b #$30 : BNE .normal_journal
+  LDA.b $F4 : BIT.b #$20 : BNE .open_dbg_jrn
+  LDA.b $F6 : BIT.b #$40 : BEQ .normal_journal
+.open_dbg_jrn
+    PLB : JML DebugMenu_Open_Long
+.normal_journal
 
   ; Tab Left: L ($F6 bit 5) or D-pad Left ($F4 bit 1)
   LDA.b $F6 : BIT.b #$20 : BNE .tab_prev
@@ -785,6 +807,7 @@ Menu_DrawJournal:
 {
   PHB : PHK : PLB
   SEP #$30
+  LDA.b #$00 : STA.l DebugMenu_Active
   STZ.w $0207
 
   ; Sanitize Journal_Tab / Cursor / Scroll in case of uninit WRAM
