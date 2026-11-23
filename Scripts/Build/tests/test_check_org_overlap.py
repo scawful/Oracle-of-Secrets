@@ -288,6 +288,43 @@ class TestCheckOrgOverlap(unittest.TestCase):
             self.assertIn("override_a.asm", violations[0].format_diagnostic())
             self.assertIn("override_b.asm", violations[0].format_diagnostic())
 
+    def test_consecutive_same_line_macro_symbolic_orgs_do_not_coalesce(self) -> None:
+        """Back-to-back single-org macro calls (like %Hook_Vanilla_Main) must not merge into one span."""
+        with tempfile.TemporaryDirectory(prefix="oos-org-macro-repeat-") as td:
+            wd = Path(td)
+            _, sym = _assemble_fixture(
+                wd,
+                {
+                    "macros.asm": (
+                        "macro HookSlot(id, target)\n"
+                        "{\n"
+                        "  pushpc\n"
+                        "  org $069283+(<id>*2)\n"
+                        "  dw $FFF8\n"
+                        "  org TableBase+(<id>*3)\n"
+                        "  dl <target>\n"
+                        "  pullpc\n"
+                        "}\n"
+                        "endmacro\n"
+                    ),
+                    "main.asm": (
+                        "lorom\n"
+                        'incsrc "macros.asm"\n'
+                        "org $308000\n"
+                        "TableBase:\n"
+                        "  fill $300\n"
+                        "HandlerA: RTL\n"
+                        "HandlerB: RTL\n"
+                        "HandlerC: RTL\n"
+                        "%HookSlot($51, HandlerA)\n"
+                        "%HookSlot($55, HandlerB)\n"
+                        "%HookSlot($56, HandlerC)\n"
+                    ),
+                },
+            )
+            _, violations = check_org_overlap.check_org_overlaps(sym, root=wd)
+            self.assertEqual(violations, [], [v.format_diagnostic() for v in violations])
+
     def test_jump_feather_real_bank5f_guard_rejects_special_soaring_overrun(self) -> None:
         """Verify Items/jump_feather.asm:88 assertion actually fires on overflow (no longer dead)."""
         with tempfile.TemporaryDirectory(prefix="oos-feather-guard-") as td:

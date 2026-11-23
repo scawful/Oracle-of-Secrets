@@ -294,7 +294,10 @@ class _SourceInspector:
         if not arr:
             return None
         hi = min(cur_ln - 1, len(arr) - 1)
-        lo = prev_ln if (prev_fn == cur_fn and cur_ln >= prev_ln) else 0
+        # Note: strict `cur_ln > prev_ln` so repeated invocations of the same
+        # macro line (`cur_ln == prev_ln`, e.g. consecutive `%Hook_Vanilla_Main`)
+        # still scan upward and detect the macro's `org <Label>` jump.
+        lo = prev_ln if (prev_fn == cur_fn and cur_ln > prev_ln) else 0
         lo = max(0, lo)
         depth = 0
         non_emitting_re = re.compile(
