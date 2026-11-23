@@ -137,6 +137,10 @@ PAGE0_INDEPENDENT_SPRITES: dict[int, str] = {
 # Sprites backed by staged NMI VRAM uploaders or dedicated room-wide DMA engines.
 # Their slot/tile allocations are checked dynamically in runtime VRAM collision analysis.
 DYNAMIC_VRAM_SPRITES: dict[int, dict[str, Any]] = {
+    0x2E: {"name": "GlaciaWitches",   "reads_slots": set(), "vram_slots": {2}, "tiles": {
+        0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7,
+        0xB0, 0xB1, 0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7,
+    }},
     0x30: {"name": "WaywardVillager", "reads_slots": set(), "vram_slots": {1}},
     0x46: {"name": "GanonBall",       "reads_slots": set(), "vram_slots": set(), "boss_dma": True},
     0x47: {"name": "TorchFreezeSlug", "reads_slots": set(), "vram_slots": {1}},
@@ -218,7 +222,8 @@ SPRITE_SHEET_RULES: dict[int, dict[str, Any]] = {
     0x2A: {"name": "SweepingLady",        "slot": 3, "sheets": {0xC3}, "scope": "both"},
     0x2B: {"name": "Hobo",                "slot": 2, "sheets": {0xC8, 0xBD, 0x8B}, "scope": "both"},
     0x2C: {"name": "Goriya",              "slot": 3, "sheets": {0xAB}, "scope": "both"},
-    0x2E: {"name": "FluteKid",            "slot": 0, "sheets": {0xB5, 0xC2}, "alt_slot": (2, {0xC1}), "scope": "both"},
+    0x2D: {"name": "Unused_2D",           "slot": 0, "sheets": {0xB5}, "scope": "both"},
+    # 0x2E GlaciaWitches handled dynamically via DYNAMIC_VRAM_SPRITES (Slot 2 $A0-$A7/$B0-$B7).
     0x2F: {"name": "SkyLoomi",            "slot": 1, "sheets": {0xF7}, "scope": "both"},
     0x31: {"name": "FortuneTeller",       "slot": 0, "sheets": {0xBE, 0xC3}, "scope": "dungeon"},
     0x32: {"name": "ArgueBros",           "slot": 0, "sheets": {0xC2, 0xBD}, "scope": "dungeon"},

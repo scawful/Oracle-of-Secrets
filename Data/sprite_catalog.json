@@ -3,11 +3,11 @@
   "schema_version": 1,
   "generated_from": "Sprites/registry.csv",
   "summary": {
-    "base_sprite_ids": 70,
-    "total_entries": 211,
-    "multi_variant_ids": 44,
+    "base_sprite_ids": 71,
+    "total_entries": 213,
+    "multi_variant_ids": 45,
     "parameterized_ids": 3,
-    "subtype_constants": 161
+    "subtype_constants": 163
   },
   "sprites": {
     "$03": {
@@ -667,6 +667,48 @@
           "subtype_const": "",
           "notes": "Shared sprite id $2D with Epona; floater sets SprMiscA to $F1",
           "placement_notes": "Dynamically spawned by Items/fishing_rod.asm with SprMiscA=$F1; do not hand-place"
+        }
+      ]
+    },
+    "$2E": {
+      "id_hex": "$2E",
+      "id_dec": 46,
+      "primary_name": "Sprite_GlaciaWitches",
+      "asm_names": [
+        "Sprite_GlaciaWitches"
+      ],
+      "yaze_label": "Glacia Witches (Courtyard / Mountain)",
+      "group": "glacia_lw_witches",
+      "paths": [
+        "Sprites/NPCs/glacia_lw_witches.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype",
+        "room_or_area"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_GlaciaWitches",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "LW",
+          "room_scope": "OW $06 (Glacia Courtyard)",
+          "display_label": "Glacia Witches (Courtyard)",
+          "subtype_const": "!Sub_GlaciaWitches_Courtyard",
+          "notes": "Light World Koume & Kotake Glacia Estate Courtyard interception (Bank $6D; Slot 2 $A0-$A6 NMI streamer; universal LW SP3/SP4)",
+          "placement_notes": "Replaces vanilla FluteKid ($2E; 0 OW/0 UW); spawns Koume (SP3) + Kotake (SP4) on approach until D5 Crystal $04 cleared or GlaciaWitchesFlags bit 0 set"
+        },
+        {
+          "name": "Sprite_GlaciaWitches",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "LW",
+          "room_scope": "OW $07 (Snow Mountain)",
+          "display_label": "Glacia Witches (Mountain)",
+          "subtype_const": "!Sub_GlaciaWitches_Mountain",
+          "notes": "Light World Koume & Kotake Snow Mountain ambush near Wolfos Cave / Old Man route (Bank $6D; Slot 2 $A0-$A6; universal LW SP3/SP4)",
+          "placement_notes": "Selected automatically on OW $07 when Old Man/Goldstar/Courtyard flag active until D5 Crystal $04 cleared or GlaciaWitchesFlags bit 1 set"
         }
       ]
     },
@@ -3931,6 +3973,26 @@
       "world_scope": "Any",
       "room_scope": "Any"
     },
+    "!Sub_GlaciaWitches_Courtyard": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$2E",
+      "sprite_id_dec": 46,
+      "sprite_name": "Sprite_GlaciaWitches",
+      "display_label": "Glacia Witches (Courtyard)",
+      "world_scope": "LW",
+      "room_scope": "OW $06 (Glacia Courtyard)"
+    },
+    "!Sub_GlaciaWitches_Mountain": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$2E",
+      "sprite_id_dec": 46,
+      "sprite_name": "Sprite_GlaciaWitches",
+      "display_label": "Glacia Witches (Mountain)",
+      "world_scope": "LW",
+      "room_scope": "OW $07 (Snow Mountain)"
+    },
     "!Sub_Loomi_Blue": {
       "value_hex": "$00",
       "value_dec": 0,
@@ -5306,6 +5368,7 @@
     "37": "Village Dog (Stray) / Eon Dog (Abyss) / Village Dog (Richard's Dog)",
     "44": "Goriya (Auto Palette) / Goriya Boomerang (Projectile) / Goriya (Red) (+4 more)",
     "45": "Horse NPC (Epona) / Fishing Rod Floater",
+    "46": "Glacia Witches (Courtyard / Mountain)",
     "47": "Loomi Villager (Sky-Blue) / Loomi Villager (Dawn-Pink) / Loomi Villager (Sun-Gold) (+6 more)",
     "48": "Horse & Lon Lon Milk Cart / Malon (Wayward Milk Stand) / Pack Peddler (Curio Merchant) (+7 more)",
     "52": "River Zora (6 variants: Coral-Teal Walk / Coral-Teal Swim / Swamp Jade Walk / ...)",
@@ -5378,6 +5441,7 @@
     "0x25": "Village Dog (Stray) / Eon Dog (Abyss) / Village Dog (Richard's Dog)",
     "0x2C": "Goriya (Auto Palette) / Goriya Boomerang (Projectile) / Goriya (Red) (+4 more)",
     "0x2D": "Horse NPC (Epona) / Fishing Rod Floater",
+    "0x2E": "Glacia Witches (Courtyard / Mountain)",
     "0x2F": "Loomi Villager (Sky-Blue) / Loomi Villager (Dawn-Pink) / Loomi Villager (Sun-Gold) (+6 more)",
     "0x30": "Horse & Lon Lon Milk Cart / Malon (Wayward Milk Stand) / Pack Peddler (Curio Merchant) (+7 more)",
     "0x34": "River Zora (6 variants: Coral-Teal Walk / Coral-Teal Swim / Swamp Jade Walk / ...)",

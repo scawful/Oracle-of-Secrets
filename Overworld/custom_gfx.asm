@@ -95,6 +95,9 @@ ApplyKorokSpriteSheets:
   if defined("MIDFRAME_NMI_WRAM_DEFINED")
     STA.l Wolfos_VramState
   endif
+  if defined("GLACIA_WITCHES_WRAM_DEFINED")
+    STA.l GlaciaWitches_VramState
+  endif
   if defined("NMI_ARBITER_DEFINED")
     JSL Slot1_InvalidateAll|$800000
   endif
@@ -167,6 +170,9 @@ Korok_NmiUpload:
     if defined("MIDFRAME_NMI_WRAM_DEFINED")
       STA.l Wolfos_VramState
     endif
+    if defined("GLACIA_WITCHES_WRAM_DEFINED")
+      STA.l GlaciaWitches_VramState
+    endif
   .not_slot2_start
 
   TXA : INC A : CMP.b #24 : BCS .complete
@@ -187,6 +193,9 @@ Korok_NmiUpload:
   endif
   if defined("MIDFRAME_NMI_WRAM_DEFINED")
     STA.l Wolfos_VramState
+  endif
+  if defined("GLACIA_WITCHES_WRAM_DEFINED")
+    STA.l GlaciaWitches_VramState
   endif
   if defined("NMI_ARBITER_DEFINED")
     JSL Slot1_InvalidateAll|$800000

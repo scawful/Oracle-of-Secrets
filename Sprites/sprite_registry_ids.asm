@@ -81,6 +81,7 @@ Sprite_TorchFreezeSlug = $47 ; Eon Abyss Torch Slug leaving damaging Fire Trail 
 Sprite_Caromadillo = $49 ; Eon Abyss Red Caromadillo armadillo (walk patrol -> shell curl -> wall-ricochet boost; gpYoshifan04)
 Sprite_TheyGhost = $4D ; Eon Abyss They / Ghost spectral ambusher (floating pursuit -> phase vanish -> drop ambush; Mister Mike)
 Sprite_MapleEvent = $EA ; World-aware Overworld Maple Event (MC Maple in LW / GBC True Colors + UFO in Eon Abyss)
+Sprite_GlaciaWitches = $2E ; Light World Koume & Kotake Glacia Estate Courtyard interception (Bank $6D; Slot 2 $A0-$A6 NMI streamer; universal LW SP3/SP4)
 
 ; ---------------------------------------------------------
 ; Named Subtype Constants (SprSubtype, X)
@@ -111,6 +112,8 @@ Sprite_MapleEvent = $EA ; World-aware Overworld Maple Event (MC Maple in LW / GB
 !Sub_Goriya_Green = $04 ; $2C Goriya (Green)
 !Sub_Goriya_Sand = $05 ; $2C Goriya (Sand)
 !Sub_Goriya_Gold = $06 ; $2C Goriya (Gold)
+!Sub_GlaciaWitches_Courtyard = $00 ; $2E Glacia Witches (Courtyard) [LW / OW $06 (Glacia Courtyard)]
+!Sub_GlaciaWitches_Mountain = $01 ; $2E Glacia Witches (Mountain) [LW / OW $07 (Snow Mountain)]
 !Sub_Loomi_Blue = $00 ; $2F Loomi Villager (Sky-Blue) [Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D]
 !Sub_Loomi_Pink = $01 ; $2F Loomi Villager (Dawn-Pink) [Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D]
 !Sub_Loomi_Gold = $02 ; $2F Loomi Villager (Sun-Gold) [Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D]

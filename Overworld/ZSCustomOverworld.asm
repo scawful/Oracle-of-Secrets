@@ -6809,6 +6809,9 @@ Sprite_LoadGfxProperties_Interupt:
         STA.l Oracle_MapleEvent_PalSaved
         LDA.b #$FF : STA.l Oracle_MapleEvent_ActiveSlot
       endif
+      if defined("GLACIA_WITCHES_WRAM_DEFINED")
+        LDA.b #$00 : STA.l Oracle_GlaciaWitches_VramState
+      endif
       if defined("NMI_ARBITER_DEFINED")
         LDA.b #$00 : JSL Oracle_Slot1_InvalidateAll|$800000
       endif

@@ -8,11 +8,11 @@
 
 | Metric | Count |
 |---|---:|
-| Tracked Custom / Hooked Sprite IDs | 70 |
-| Total Tracked Sprite + Subtype / World Entries | 211 |
-| Multi-Variant / Multi-World / Parameterized IDs | 44 |
+| Tracked Custom / Hooked Sprite IDs | 71 |
+| Total Tracked Sprite + Subtype / World Entries | 213 |
+| Multi-Variant / Multi-World / Parameterized IDs | 45 |
 | Parameterized Encounter-Index Sprites (`subtype=*`) | 3 |
-| Named ASM Subtype Constants (`!Sub_*`) | 161 |
+| Named ASM Subtype Constants (`!Sub_*`) | 163 |
 
 ## Multi-Variant & Subtype Families (Quick Lookup)
 
@@ -30,6 +30,7 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$25` (37) | Village Dog (Stray) / Eon Dog (Abyss) / Village Dog (Richard's Dog) | `subtype`, `world` | `$00` Village Dog (Stray) [LW] (`!Sub_VillageDog_Stray`)<br>`$00` Eon Dog (Abyss) [Eon] (`!Sub_VillageDog_Stray`)<br>`$01` Village Dog (Richard's Dog) [LW] (`!Sub_VillageDog_Richard`) |
 | `$2C` (44) | Goriya (Auto Palette) / Goriya Boomerang (Projectile) / Goriya (Red) (+4 more) | `subtype` | `$00` Goriya (Auto Palette) (`!Sub_Goriya_Auto`)<br>`$01` Goriya Boomerang (Projectile) (`!Sub_Goriya_Boomerang`)<br>`$02` Goriya (Red) (`!Sub_Goriya_Red`)<br>`$03` Goriya (Blue / Teal) (`!Sub_Goriya_Blue`)<br>`$04` Goriya (Green) (`!Sub_Goriya_Green`)<br>`$05` Goriya (Sand) (`!Sub_Goriya_Sand`)<br>`$06` Goriya (Gold) (`!Sub_Goriya_Gold`) |
 | `$2D` (45) | Horse NPC (Epona) / Fishing Rod Floater | `world`, `spr_misc_a`, `room_or_area` | `$00` Horse NPC (Epona) [LW / OW $00 / Parked]<br>`$00` Fishing Rod Floater [Runtime (SprMiscA=$F1)] |
+| `$2E` (46) | Glacia Witches (Courtyard / Mountain) | `subtype`, `room_or_area` | `$00` Glacia Witches (Courtyard) [LW / OW $06 (Glacia Courtyard)] (`!Sub_GlaciaWitches_Courtyard`)<br>`$01` Glacia Witches (Mountain) [LW / OW $07 (Snow Mountain)] (`!Sub_GlaciaWitches_Mountain`) |
 | `$2F` (47) | Loomi Villager (Sky-Blue) / Loomi Villager (Dawn-Pink) / Loomi Villager (Sun-Gold) (+6 more) | `subtype`, `room_or_area` | `$00` Loomi Villager (Sky-Blue) [Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D] (`!Sub_Loomi_Blue`)<br>`$01` Loomi Villager (Dawn-Pink) [Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D] (`!Sub_Loomi_Pink`)<br>`$02` Loomi Villager (Sun-Gold) [Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D] (`!Sub_Loomi_Gold`)<br>`$03` Loomi Villager (Meadow-Green) [Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D] (`!Sub_Loomi_Green`)<br>`$04` Loomi Cloud-Rider (Sky-Blue) [Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D] (`!Sub_Loomi_LakituBlue`)<br>`$05` Loomi Cloud-Rider (Dawn-Pink) [Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D] (`!Sub_Loomi_LakituPink`)<br>`$06` Loomi Cloud-Rider (Sun-Gold) [Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D] (`!Sub_Loomi_LakituGold`)<br>`$07` Loomi Elder Gentari [Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D] (`!Sub_Loomi_Elder`)<br>`$08` Loomi Feather-Carrier [Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D] (`!Sub_Loomi_Feather`) |
 | `$30` (48) | Horse & Lon Lon Milk Cart / Malon (Wayward Milk Stand) / Pack Peddler (Curio Merchant) (+7 more) | `subtype`, `world`, `room_or_area` | `$00` Horse & Lon Lon Milk Cart [LW / OW $00/$11/$23] (`!Sub_Wayward_MilkCart`)<br>`$01` Malon (Wayward Milk Stand) [LW / OW $11/$23] (`!Sub_Wayward_MalonMarket`)<br>`$02` Pack Peddler (Curio Merchant) [LW / OW $0A/$12/$23] (`!Sub_Wayward_PackPeddler`)<br>`$03` Postman (Express Courier) [LW / OW $11/$1A/$23] (`!Sub_Wayward_Postman`)<br>`$04` Master Carpenter (Bridge Builder) [LW / OW $12/$2A/$23] (`!Sub_Wayward_Carpenter`)<br>`$06` Anju (Cucco Keeper) [LW / OW $23] (`!Sub_Wayward_Anju`)<br>`$0B` Sweet Granny (Village Elder) [LW / OW $23] (`!Sub_Wayward_SweetGranny`)<br>`$0F` Wise Staff Elder [Any / Room $119] (`!Sub_Wayward_WiseElder`)<br>`$10` Talon (MC Ranch Owner) [LW / OW $00/$23] (`!Sub_Wayward_Talon`)<br>`$11` MC Elder (Village Elder) [LW / OW $23] (`!Sub_Wayward_McElder`) |
 | `$34` (52) | River Zora (6 variants: Coral-Teal Walk / Coral-Teal Swim / Swamp Jade Walk / ...) | `subtype` | `$00` River Zora (Coral-Teal Walk) (`!Sub_RiverZora_Walk`)<br>`$01` River Zora (Coral-Teal Swim) (`!Sub_RiverZora_Swim`)<br>`$02` River Zora (Swamp Jade Walk) (`!Sub_RiverZora_JadeWalk`)<br>`$03` River Zora (Swamp Jade Swim) (`!Sub_RiverZora_JadeSwim`)<br>`$04` River Zora (Cobalt Walk) (`!Sub_RiverZora_CobaltWalk`)<br>`$05` River Zora (Cobalt Swim) (`!Sub_RiverZora_CobaltSwim`) |
@@ -105,6 +106,8 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$2C` | 44 | `Sprite_Goriya` | `$06` | `!Sub_Goriya_Gold` | `Any` | Any | Goriya (Gold) | Explicit OAM Pal 1 ($02) |
 | `$2D` | 45 | `Sprite_HorseNPC` | `$00` | — | `LW` | OW $00 / Parked | Horse NPC (Epona) | Bank $53; SP-3; mounts Horse Form (#$09) after curing Ranch Girl; SprMiscA != $F1 |
 | `$2D` | 45 | `Sprite_FishingFloater` | `$00` | — | `Any` | Runtime (SprMiscA=$F1) | Fishing Rod Floater | Dynamically spawned by Items/fishing_rod.asm with SprMiscA=$F1; do not hand-place |
+| `$2E` | 46 | `Sprite_GlaciaWitches` | `$00` | `!Sub_GlaciaWitches_Courtyard` | `LW` | OW $06 (Glacia Courtyard) | Glacia Witches (Courtyard) | Replaces vanilla FluteKid ($2E; 0 OW/0 UW); spawns Koume (SP3) + Kotake (SP4) on approach until D5 Crystal $04 cleared or GlaciaWitchesFlags bit 0 set |
+| `$2E` | 46 | `Sprite_GlaciaWitches` | `$01` | `!Sub_GlaciaWitches_Mountain` | `LW` | OW $07 (Snow Mountain) | Glacia Witches (Mountain) | Selected automatically on OW $07 when Old Man/Goldstar/Courtyard flag active until D5 Crystal $04 cleared or GlaciaWitchesFlags bit 1 set |
 | `$2F` | 47 | `Sprite_Loomi` | `$00` | `!Sub_Loomi_Blue` | `Any` | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D | Loomi Villager (Sky-Blue) | Slot 1 sheet $F7 (spr $84); OW SS $3E/$3F & UW SS $7B/$7C; OW SprPal $01; Prep resolves subtype by area/coords when 0 |
 | `$2F` | 47 | `Sprite_Loomi` | `$01` | `!Sub_Loomi_Pink` | `Any` | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D | Loomi Villager (Dawn-Pink) | Slot 1 sheet $F7 (spr $84); universal LW SP3 ($06); Prep assigns on OW $86 (19/20) |
 | `$2F` | 47 | `Sprite_Loomi` | `$02` | `!Sub_Loomi_Gold` | `Any` | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D | Loomi Villager (Sun-Gold) | Slot 1 sheet $F7 (spr $84); SprPal $01 SP6 ($0C); Prep assigns on OW $86 (11/19) |
@@ -312,6 +315,8 @@ Defined automatically in `Sprites/sprite_registry_ids.asm` (included at the top 
 | `!Sub_Goriya_Green` | `$04` | `$2C` (`Sprite_Goriya`) | Goriya (Green) | Any |
 | `!Sub_Goriya_Sand` | `$05` | `$2C` (`Sprite_Goriya`) | Goriya (Sand) | Any |
 | `!Sub_Goriya_Gold` | `$06` | `$2C` (`Sprite_Goriya`) | Goriya (Gold) | Any |
+| `!Sub_GlaciaWitches_Courtyard` | `$00` | `$2E` (`Sprite_GlaciaWitches`) | Glacia Witches (Courtyard) | LW / OW $06 (Glacia Courtyard) |
+| `!Sub_GlaciaWitches_Mountain` | `$01` | `$2E` (`Sprite_GlaciaWitches`) | Glacia Witches (Mountain) | LW / OW $07 (Snow Mountain) |
 | `!Sub_Loomi_Blue` | `$00` | `$2F` (`Sprite_Loomi`) | Loomi Villager (Sky-Blue) | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D |
 | `!Sub_Loomi_Pink` | `$01` | `$2F` (`Sprite_Loomi`) | Loomi Villager (Dawn-Pink) | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D |
 | `!Sub_Loomi_Gold` | `$02` | `$2F` (`Sprite_Loomi`) | Loomi Villager (Sun-Gold) | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D |

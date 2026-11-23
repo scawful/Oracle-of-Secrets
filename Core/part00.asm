@@ -252,6 +252,9 @@ HouseVillager_LoadSheet:
     if defined("MIDFRAME_NMI_WRAM_DEFINED")
       STA.l Wolfos_VramState
     endif
+    if defined("GLACIA_WITCHES_WRAM_DEFINED")
+      STA.l GlaciaWitches_VramState
+    endif
     if defined("GARO_VRAM_WRAM_DEFINED")
       STA.l Garo_VramState
     endif

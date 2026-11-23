@@ -1571,3 +1571,11 @@ assert AbyssNpc_AnimTick+1 <= $7F5AC0, "AbyssNpc WRAM overlapped Slot1_LaneIndCa
 ; Extended 12-owner Slot-1 indoor cache ($7F5AC0..$7F5ACB inside UNUSED_7F5A58; leaves $7F5ACC..$7F5AFF free)
 Slot1_LaneIndCache   = $7F5AC0 ; 12B ($7F5AC0..$7F5ACB): per-owner last indoor flag
 assert Slot1_LaneIndCache+12 <= $7F5B00, "Slot1_LaneIndCache overlapped TEXTDECOMP ($7F5B00)"
+
+; Light World Koume & Kotake Slot-2 NMI VRAM cache ($7F5ACC..$7F5ACF inside UNUSED_7F5A58; leaves $7F5AD0..$7F5AFF free)
+!GLACIA_WITCHES_WRAM_DEFINED = 1
+GlaciaWitches_VramState = $7F5ACC ; 1B: 0=idle, $80/$81=2-stage 256B/f NMI DMA -> $5A00/$5B00, $01=live
+GlaciaWitches_LastArea  = $7F5ACD ; 1B: cached $8A overworld area
+GlaciaWitches_LastInd   = $7F5ACE ; 1B: cached $00 outdoors flag
+GlaciaWitches_FlashStep = $7F5ACF ; 1B: vanish flash phase / spare transient byte
+assert GlaciaWitches_FlashStep+1 <= $7F5B00, "GlaciaWitches WRAM overlapped TEXTDECOMP ($7F5B00)"

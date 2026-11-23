@@ -564,6 +564,11 @@ incsrc "Sprites/NPCs/sky_loomi.asm"
 incsrc "Sprites/NPCs/sky_wind_tribe.asm"
 %log_end("sky_wind_tribe", !LOG_SPRITES)
 
+; Light World Koume & Kotake ($2E): Bank $6D ($6DCB00+); 0 B in Bank $32/$2B.
+%log_start("glacia_lw_witches", !LOG_SPRITES)
+incsrc "Sprites/NPCs/glacia_lw_witches.asm"
+%log_end("glacia_lw_witches", !LOG_SPRITES)
+
 ; The mantle branches on Z with an 8-bit accumulator. Keep the full room
 ; comparison here at the bank tail, leaving existing sprite addresses stable.
 GlaciaLibrary_CheckMantleLamp:
