@@ -38,6 +38,8 @@ STUB_USE_PRESS = 0x2B9000
 
 def _assemble(folder: Path) -> tuple[bytes, dict[str, int]]:
     image = bytearray(0x400000)
+    # Seed vanilla PlayerOam_RunFinalAdjustments ($0DAA18 -> PC 0x06AA18): SEP #$30 : LDA #$01 : STA $0E
+    image[0x06AA18:0x06AA1E] = bytes.fromhex("E230A901850E")
     rom_path = folder / "fixture.sfc"
     rom_path.write_bytes(image)
     asm = folder / "fixture.asm"
@@ -114,7 +116,13 @@ Tempest_SavedCGADSUB     = $7F5FF6
 Tempest_SavedColR        = $7F5FF7
 Tempest_SavedColG        = $7F5FF8
 Tempest_SavedColB        = $7F5FF9
-Col21_WramEnd            = $7F5FFA
+Beetle_Flags             = $7F5FFA
+Beetle_AuxTimer          = $7F5FFB
+Tempest_SubPhase         = $7F5FFC
+Tempest_RingRad          = $7F5FFD
+Tempest_RingAng          = $7F5FFE
+Tempest_BgmDucked        = $7F5FFF
+Col21_WramEnd            = $7F6000
 
 SprY         = $0D00
 SprX         = $0D10
@@ -375,21 +383,35 @@ class TestCol21Items(unittest.TestCase):
         for k, v in sentinels.items():
             self.assertEqual(fx.get(k), v, f"RenderOam clobbered DP ${k:02X}")
         oam = fx.read_oam()
-        self.assertEqual(len(oam), 2)
+        self.assertEqual(len(oam), 7)
         self.assertEqual((oam[0][2], oam[0][4]), (0x09, 0x02), "Beetle sprite 0 is 16x16 custom tile $09")
         self.assertEqual((oam[1][2], oam[1][3], oam[1][4]), (0x38, 0x28, 0x00), "Beetle sprite 1 is complete 8x8 oval shadow $38 Pal 4 ($28)")
+        # 4 visible battery-timer pips (240 frames -> 4 pips)
+        for i in range(2, 6):
+            self.assertNotEqual(oam[i][1], 0xF0, f"Battery pip {i-2} must be visible")
+            self.assertEqual(oam[i][2], 0x8D)
 
-        # Hit Crystal Switch ($1E) -> flips PEGCOLOR ($7EC172), plays SFX3.25; in Special OW $0B releases directly
+        # Hit Crystal Switch ($1E) -> flips PEGCOLOR ($7EC172), plays SFX3.25, enters State 3 end burst (14f), then releases in $0B
         bx, by = fx.word16(0x7F5FC6), fx.word16(0x7F5FC8)
         fx.place_sprite(1, 0x1E, bx, by, state=9, hp=1)
-        fx.put(0x7EC172, 0); fx.put(0x012F, 0); fx.put(0xF0, 0x00)
+        fx.put(0x7EC172, 0); fx.put(0x012F, 0); fx.put(0x012E, 0); fx.put(0xF0, 0x00)
         fx.run_jsl("Col21Items_FrameTick")
         self.assertEqual(fx.get(0x7EC172), 1)
         self.assertEqual(fx.get(0x012F), 0x25, "Crystal switch must play SFX3.25")
-        self.assertEqual(fx.get(0x7F5FC4), 0, "Special OW $0B releases immediately")
+        self.assertEqual(fx.get(0x7F5FC4), 3, "Enters State 3 14f end-of-flight burst")
+        self.assertEqual(fx.get(0x012E), 0x1F, "End burst plays SFX2.1F")
+        # End-of-flight burst renders 6 Region C sprites (spinning beetle + radial gear sparks)
+        fx.reset_oam()
+        fx.run_jsl("Col21Items_RenderOam", db=0x0D)
+        oam_end = fx.read_oam()
+        self.assertEqual(len(oam_end), 6)
+        self.assertEqual((oam_end[0][2], oam_end[0][4]), (0x09, 0x02))
+        for _ in range(14):
+            fx.run_jsl("Col21Items_FrameTick")
+        self.assertEqual(fx.get(0x7F5FC4), 0, "Special OW $0B releases cleanly after State 3 burst")
         self.assertEqual(fx.get(0x02E4), 0)
 
-        # In Dungeon ($07), hitting an enemy deals 2 dmg + stuns + enters State 2 smooth camera return!
+        # In Dungeon ($07), hitting an enemy deals 2 dmg + stuns + State 3 burst -> State 2 smooth camera return!
         fx.setup_link(x=0x0100, y=0x0100, facing=6, module=0x07, indoors=1)
         fx.put(0xF4, 0x40); fx.put(0x012F, 0)
         fx.run_jsl("Col21Items_Dispatch", a=0x1F)
@@ -400,7 +422,10 @@ class TestCol21Items(unittest.TestCase):
         self.assertEqual(fx.get(0x0E50 + 2), 3)
         self.assertEqual(fx.get(0x0DD0 + 2), 0x0B)
         self.assertEqual(fx.get(0x012F), 0x08, "Enemy hit must play SFX3.08")
-        self.assertEqual(fx.get(0x7F5FC4), 2, "Dungeon Beetle enters State 2 smooth camera return")
+        self.assertEqual(fx.get(0x7F5FC4), 3, "Dungeon Beetle enters State 3 end burst before camera return")
+        for _ in range(14):
+            fx.run_jsl("Col21Items_FrameTick")
+        self.assertEqual(fx.get(0x7F5FC4), 2, "Dungeon Beetle enters State 2 smooth camera return after burst")
         self.assertEqual(fx.get(0x02E4), 1, "Stance stays locked while camera glides home")
         # Frame 1 records current $E2/$E8; Frame 2 detects camera settled and releases Link!
         fx.run_jsl("Col21Items_FrameTick")
@@ -408,6 +433,85 @@ class TestCol21Items(unittest.TestCase):
         fx.run_jsl("Col21Items_FrameTick")
         self.assertEqual(fx.get(0x7F5FC4), 0)
         self.assertEqual(fx.get(0x02E4), 0)
+
+    def test_clockwork_beetle_clip_link_oam_timer_boost_and_swoop(self):
+        fx = self.make_fx()
+        fx.setup_link(x=0x0020, y=0x0020, facing=6, module=0x09, indoors=0)
+        fx.put(0x7EF45A, 1)
+        fx.put(0xF4, 0x40)
+        fx.run_jsl("Col21Items_Dispatch", a=0x1F)
+        fx.put(0xF4, 0x00)
+
+        # 1. Offscreen Link ($22-$E2 = -260 = $FEFC, $20-$E8 = +240 = $00F0) must NOT wrap into corners!
+        fx.set_word(0x0352, 0x0190)
+        fx.set_word(0xE2, 0x0124)  # link_sx = 0x20 - 0x124 = -260 ($FEFC -> lo=$FC)
+        fx.set_word(0xE8, 0xFF30)  # link_sy = 0x20 - (-208) = +240
+        fx.put(0x00, 0xFC); fx.put(0x01, 0xF0)
+        for i in range(12):
+            fx.put(0x0800 + 0x0190 + i * 4, 0xFC)
+            fx.put(0x0800 + 0x0190 + i * 4 + 1, 0xF0 if i >= 4 else 0xF4)  # 4 active slots, 8 unused $F0
+            fx.put(0x0A20 + (0x0190 >> 2) + i, 0x02)
+        fx.run_jsl("Col21_BeetleClipLinkOam", db=0x0D)
+        for i in range(12):
+            self.assertEqual(fx.get(0x0800 + 0x0190 + i * 4 + 1), 0xF0, f"Offscreen Link slot {i} must stay hidden ($F0)")
+            if i < 4:
+                self.assertEqual(fx.get(0x0A20 + (0x0190 >> 2) + i) & 0x01, 0x01)
+
+        # 2. Partial left-edge Link (link_sx = -4, link_sy = 100) stays visible with X high bit = 1
+        fx.set_word(0xE2, 0x0024)  # link_sx = -4 ($FFFC)
+        fx.set_word(0xE8, 0xFFBC)  # link_sy = +100 ($0064)
+        fx.put(0x00, 0xFC); fx.put(0x01, 0x64)
+        fx.put(0x0800 + 0x0190, 0xFC); fx.put(0x0800 + 0x0190 + 1, 0x64); fx.put(0x0A20 + (0x0190 >> 2), 0x02)
+        fx.put(0x0800 + 0x0194, 0xFC); fx.put(0x0800 + 0x0194 + 1, 0x6C); fx.put(0x0A20 + (0x0190 >> 2) + 1, 0x02)
+        fx.run_jsl("Col21_BeetleClipLinkOam", db=0x0D)
+        self.assertEqual(fx.get(0x0800 + 0x0190 + 1), 0x64)
+        self.assertEqual(fx.get(0x0A20 + (0x0190 >> 2)) & 0x03, 0x03, "Negative X=-4 sets X-hibit=1 & keeps 16x16")
+        self.assertEqual(fx.get(0x0800 + 0x0194 + 1), 0x6C)
+
+        # 3. A-button Turbo Boost: moves 3 px/frame, plays SFX3.1E, emits golden trail OAM
+        fx.put(0x7F5FC4, 0)  # reset active state from clip test before relaunching
+        fx.setup_link(x=0x0100, y=0x0100, facing=6, module=0x09, indoors=0)
+        fx.put(0xF4, 0x40)
+        fx.run_jsl("Col21Items_Dispatch", a=0x1F)
+        fx.put(0xF4, 0x00); fx.put(0xF0, 0x01)  # Hold Right
+        fx.put(0xF2, 0x80); fx.put(0xF6, 0x80)  # Hold + Press A
+        fx.put(0x012F, 0)
+        bx0 = fx.word16(0x7F5FC6)
+        fx.run_jsl("Col21Items_FrameTick")
+        self.assertEqual(fx.word16(0x7F5FC6), bx0 + 3, "A-boost moves 3 px/f")
+        self.assertEqual(fx.get(0x7F5FFA) & 0x01, 0x01, "Beetle_Flags bit 0 set during A-boost")
+        self.assertEqual(fx.get(0x012F), 0x1E, "A-boost engage plays SFX3.1E")
+        fx.reset_oam()
+        fx.run_jsl("Col21Items_RenderOam", db=0x0D)
+        oam_boost = fx.read_oam()
+        self.assertEqual(len(oam_boost), 7)
+        self.assertNotEqual(oam_boost[6][1], 0xF0, "Slot 6 renders turbo exhaust spark during A-boost")
+
+        # 4. Y-button Swoop-Bash: costs 20f battery, plays SFX3.06, expands hit radius to 24px and deals 3 dmg!
+        fx.put(0xF2, 0x00); fx.put(0xF6, 0x00); fx.put(0xF0, 0x00)
+        fx.put(0xF4, 0x40); fx.put(0x012F, 0)
+        bx, by = fx.word16(0x7F5FC6), fx.word16(0x7F5FC8)
+        fx.place_sprite(3, 0x41, bx + 20, by, state=9, hp=5)  # 20 px away (>15 normal, <24 swoop!)
+        tmr_before = fx.get(0x7F5FC5)
+        fx.run_jsl("Col21Items_FrameTick")
+        self.assertEqual(fx.get(0x012F), 0x08, "Swoop-Bash 24px radius hits foe at +20px (SFX3.08)")
+        self.assertEqual(fx.get(0x0E50 + 3), 2, "Swoop-Bash deals 3 damage (5->2)")
+        self.assertEqual(fx.get(0x7F5FC4), 3, "Swoop hit transitions into State 3 end burst")
+        self.assertLessEqual(fx.get(0x7F5FC5), tmr_before - 20, "Swoop consumes 20f battery")
+
+        # 5. Low battery warning tick (SFX3.20 when Timer <= 60 on mod 12 frame)
+        fx.put(0x7F5FC4, 0)
+        fx.setup_link(x=0x0100, y=0x0100, facing=6, module=0x09, indoors=0)
+        fx.put(0xF4, 0x40)
+        fx.run_jsl("Col21Items_Dispatch", a=0x1F)
+        fx.put(0xF4, 0x00); fx.put(0x7F5FC5, 45); fx.put(0x1A, 24); fx.put(0x012F, 0)
+        fx.run_jsl("Col21Items_FrameTick")
+        self.assertEqual(fx.get(0x012F), 0x20, "Low-battery warning plays SFX3.20")
+        fx.reset_oam()
+        fx.run_jsl("Col21Items_RenderOam", db=0x0D)
+        oam_low = fx.read_oam()
+        self.assertNotEqual(oam_low[2][1], 0xF0, "Pip 0 visible at low battery")
+        self.assertEqual(oam_low[3][1], 0xF0, "Pip 1 off at 44f (1 pip remaining)")
 
     def test_lens_of_truth_hdma_circular_window_lamp_fallback_mp_drain_and_restore(self):
         # 1. Indoors normal lighting WITH vanilla HDMA Ch7 ($9B=$80) active -> HDMA Ch5 circular Window 2 ($2128/$2129)!

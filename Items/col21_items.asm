@@ -29,6 +29,9 @@ Col21Items_Bank69Start:
 !Col21_BeetleMpCost     = $02
 !Col21_BeetleFlightMax  = $F0   ; 240 frames (~4s) for multi-quadrant scouting
 !Col21_BeetleReturnMax  = $3C   ; 60-frame safety cap on smooth camera return
+!Col21_BeetleEndFrames  = 14    ; 14-frame end-of-flight burst animation
+!Col21_BeetleSwoopFrames = 12   ; 12-frame Y-button swoop dive
+!Col21_BeetleSwoopCost  = 20    ; 20-frame battery cost per swoop dive
 !Col21_LensDrainPeriod  = $10   ; 16 frames per 1 MP drain
 !Col21_LensRadius       = 44    ; 44 px radius (89-scanline circular HDMA window)
 !Col21_TempestMpCost    = $06   ; 6 MP for Tempest Harp thunder invocation
@@ -484,7 +487,7 @@ Col21_UseBeetle:
   LDA.l CurrentHealth : STA.l Beetle_PrevHp
 
   LDA.b #!Col21_BeetleFlightMax : STA.l Beetle_Timer
-  LDA.b #$00 : STA.l Beetle_Anim
+  LDA.b #$00 : STA.l Beetle_Anim : STA.l Beetle_Flags : STA.l Beetle_AuxTimer
   LDA.b #$01 : STA.l Beetle_Active
 
   ; Lock Link in stance while steering the beetle.
@@ -495,20 +498,15 @@ Col21_UseBeetle:
   RTS
 }
 
-; Transition Beetle flight smoothly into State 2 (camera glides back to Link).
+; Transition Beetle flight into State 3 end-of-flight burst (14 frames before State 2 return).
 ; M8/X8, DBR=$7E. Preserves X, Y.
 Col21_StartBeetleReturn:
 {
   LDA.l Beetle_Active : CMP.b #$01 : BNE .done
-    ; Only need smooth camera return on Module $07/$09; on $0B release directly.
-    LDA.b $10 : CMP.b #$07 : BEQ .do_ret
-    CMP.b #$09 : BNE Col21_CancelBeetle
-.do_ret
-    LDA.b #$02 : STA.l Beetle_Active
-    LDA.b #!Col21_BeetleReturnMax : STA.l Beetle_Timer
-    ; Seed CamPrev to mismatch so at least 1 camera step runs before settle check!
-    LDA.b $E2 : EOR.b #$FF : STA.l Beetle_CamPrevX
-    LDA.b $E8 : EOR.b #$FF : STA.l Beetle_CamPrevY
+    LDA.b #$03 : STA.l Beetle_Active
+    LDA.b #!Col21_BeetleEndFrames : STA.l Beetle_AuxTimer
+    LDA.b #$00 : STA.l Beetle_Flags
+    LDA.b #$1F : STA.w $012E    ; SFX2.1F mechanical unwind burst
 .done
   RTS
 }
@@ -521,6 +519,8 @@ Col21_CancelBeetle:
     LDA.b #$00
     STA.l Beetle_Active
     STA.l Beetle_Timer
+    STA.l Beetle_Flags
+    STA.l Beetle_AuxTimer
     STZ.w $02E4
     LDA.b #$40 : TRB.b $3A
     LDA.b #$01 : TRB.b $50
@@ -528,7 +528,7 @@ Col21_CancelBeetle:
   RTS
 }
 
-; Per-frame Beetle flight & camera-return tick (M8/X8, DBR=$7E).
+; Per-frame Beetle flight, button abilities, end burst & camera-return tick (M8/X8, DBR=$7E).
 Col21_TickBeetle:
 {
   LDA.l Beetle_Active : BNE .active
@@ -543,57 +543,146 @@ Col21_TickBeetle:
   LDA.l CurrentHealth : CMP.l Beetle_PrevHp : BCC .cancel_now
   STA.l Beetle_PrevHp
 
-  LDA.l Beetle_Active : CMP.b #$02 : BNE .flying
-    ; State 2: smooth camera return back to Link (Wait until $E2/$E8 settle or timer=0).
-    LDA.b #$01 : TSB.b $50 : STA.w $02E4
-    LDA.b #$02 : STA.w $02E3
-    LDA.b $E2 : CMP.l Beetle_CamPrevX : BNE .ret_tick
-    LDA.b $E8 : CMP.l Beetle_CamPrevY : BEQ .cancel_now
+  LDA.l Beetle_Active
+  CMP.b #$02 : BEQ .state_return
+  CMP.b #$03 : BEQ .state_end_anim
+  BRL .flying
+
+.state_return
+  ; State 2: smooth camera return back to Link (Wait until $E2/$E8 settle or timer=0).
+  LDA.b #$01 : TSB.b $50 : STA.w $02E4
+  LDA.b #$02 : STA.w $02E3
+  LDA.b $E2 : CMP.l Beetle_CamPrevX : BNE .ret_tick
+  LDA.b $E8 : CMP.l Beetle_CamPrevY : BEQ .cancel_now
 .ret_tick
-    LDA.b $E2 : STA.l Beetle_CamPrevX
-    LDA.b $E8 : STA.l Beetle_CamPrevY
-    LDA.l Beetle_Timer : BEQ .cancel_now
-    DEC A : STA.l Beetle_Timer
-    BEQ .cancel_now
-    RTS
+  LDA.b $E2 : STA.l Beetle_CamPrevX
+  LDA.b $E8 : STA.l Beetle_CamPrevY
+  LDA.l Beetle_Timer : BEQ .cancel_now
+  DEC A : STA.l Beetle_Timer
+  BEQ .cancel_now
+  RTS
 
 .cancel_now
   JMP Col21_CancelBeetle
 
+.state_end_anim
+  ; State 3: 14-frame spin-down + gear-spark burst, then camera glides back (or cancels in $0B).
+  LDA.b #$01 : TSB.b $50 : STA.w $02E4
+  LDA.b #$02 : STA.w $02E3
+  LDA.l Beetle_Anim : INC A : STA.l Beetle_Anim
+  LDA.l Beetle_AuxTimer : BEQ .end_to_ret
+  DEC A : STA.l Beetle_AuxTimer
+  BEQ .end_to_ret
+    AND.b #$06 : STA.l Beetle_Dir
+    RTS
+.end_to_ret
+  LDA.b #$00 : STA.l Beetle_Flags : STA.l Beetle_AuxTimer
+  LDA.b $10 : CMP.b #$07 : BEQ .enter_cam_ret
+  CMP.b #$09 : BNE .cancel_now
+.enter_cam_ret
+  LDA.b #$02 : STA.l Beetle_Active
+  LDA.b #!Col21_BeetleReturnMax : STA.l Beetle_Timer
+  LDA.b $E2 : EOR.b #$FF : STA.l Beetle_CamPrevX
+  LDA.b $E8 : EOR.b #$FF : STA.l Beetle_CamPrevY
+  RTS
+
 .flying
+  ; B button -> recall / trigger end-of-flight burst immediately.
   LDA.b $F4 : BIT.b #$80 : BEQ .no_b_cancel
     LDA.b #$80 : TRB.b $F4      ; consume B press so Link doesn't swing sword
     JMP Col21_StartBeetleReturn
 .no_b_cancel
+
+  ; Y button (when not mid-swoop) -> 12f Swoop-Bash dive (24px hitbox, 3 dmg, costs 20f battery).
+  LDA.l Beetle_AuxTimer : BNE .tick_swoop
+    LDA.b $F4 : BIT.b #$40 : BEQ .chk_boost
+      LDA.b #$40 : TRB.b $F4
+      LDA.l Beetle_Flags : ORA.b #$02 : STA.l Beetle_Flags
+      LDA.b #!Col21_BeetleSwoopFrames : STA.l Beetle_AuxTimer
+      LDA.l Beetle_Timer : CMP.b #(!Col21_BeetleSwoopCost+1) : BCC .swoop_min
+        SEC : SBC.b #!Col21_BeetleSwoopCost : BRA .swoop_tmr
+.swoop_min
+        LDA.b #$01
+.swoop_tmr
+      STA.l Beetle_Timer
+      LDA.b #$06 : STA.w $012F  ; SFX3.06 swoop swoosh!
+      BRA .chk_boost
+.tick_swoop
+  DEC A : STA.l Beetle_AuxTimer
+  BNE .chk_boost
+    LDA.l Beetle_Flags : AND.b #$FD : STA.l Beetle_Flags
+
+.chk_boost
+  ; Hold A -> Turbo Boost (3 px/f, double wing flap cadence, extra battery drain).
+  LDA.b $F2 : BIT.b #$80 : BEQ .boost_off
+    LDA.l Beetle_Flags : BIT.b #$01 : BNE .boost_sfx_chk
+      ORA.b #$01 : STA.l Beetle_Flags
+      LDA.b #$1E : STA.w $012F  ; SFX3.1E turbo wing-flap start
+      BRA .boost_drain
+.boost_sfx_chk
+    LDA.b $F6 : BIT.b #$80 : BEQ .boost_drain
+      LDA.b #$1E : STA.w $012F
+.boost_drain
+    LDA.b $1A : AND.b #$01 : BEQ .tick_main_tmr
+      LDA.l Beetle_Timer : CMP.b #$02 : BCC .tick_main_tmr
+        DEC A : STA.l Beetle_Timer
+    BRA .tick_main_tmr
+.boost_off
+  LDA.l Beetle_Flags : AND.b #$FE : STA.l Beetle_Flags
+
+.tick_main_tmr
   LDA.l Beetle_Timer : BEQ .ret_near
   DEC A : STA.l Beetle_Timer
-  BNE .keep_flying
+  BNE .chk_low_tick
 .ret_near
     JMP Col21_StartBeetleReturn
 
+.chk_low_tick
+  ; Subtle low-battery tick when <= 60f (12f cadence; 6f cadence <= 24f).
+  CMP.b #61 : BCS .keep_flying
+    LDX.w $012F : BNE .keep_flying
+    CMP.b #25 : BCS .low_12
+      LDA.b #$06 : BRA .low_mod
+.low_12
+      LDA.b #$0C
+.low_mod
+    STA.b $00
+    LDA.b $1A : SEC
+.mod_loop
+    SBC.b $00 : BCS .mod_loop
+    ADC.b $00 : BNE .keep_flying
+      LDA.b #$20 : STA.w $012F  ; SFX3.20 clockwork tick
+
 .keep_flying
-  ; Maintain Link stance lock & advance wing flap animation.
+  ; Maintain Link stance lock & advance wing flap animation (+2 when A-boosting).
   LDA.b #$01 : TSB.b $50 : STA.w $02E4
   LDA.b #$02 : STA.w $02E3
+  LDA.l Beetle_Flags : AND.b #$01 : BEQ .anim_norm
+    LDA.l Beetle_Anim : CLC : ADC.b #$02 : STA.l Beetle_Anim
+    REP #$20 : LDA.w #$0003 : STA.b $08 : SEP #$20 ; $08 = step speed 3 px/f
+    BRA .steer_now
+.anim_norm
   LDA.l Beetle_Anim : INC A : STA.l Beetle_Anim
+  REP #$20 : LDA.w #$0002 : STA.b $08 : SEP #$20   ; $08 = step speed 2 px/f
 
-  ; 8-direction D-pad steering @ 2 px/frame (ignores pits & water!).
+.steer_now
+  ; 8-direction D-pad steering @ 2 px/frame (3 px/frame when A-boost held).
   ; $F0 bits: 0=Right, 1=Left, 2=Down, 3=Up
   LDA.b $F0 : AND.b #$0F : BEQ .after_steer
     BIT.b #$01 : BEQ .chk_left
-      REP #$20 : LDA.l Beetle_XLo : CLC : ADC.w #$0002 : STA.l Beetle_XLo : SEP #$20
+      REP #$20 : LDA.l Beetle_XLo : CLC : ADC.b $08 : STA.l Beetle_XLo : SEP #$20
       LDA.b #$06 : STA.l Beetle_Dir
 .chk_left
     LDA.b $F0 : BIT.b #$02 : BEQ .chk_down
-      REP #$20 : LDA.l Beetle_XLo : SEC : SBC.w #$0002 : STA.l Beetle_XLo : SEP #$20
+      REP #$20 : LDA.l Beetle_XLo : SEC : SBC.b $08 : STA.l Beetle_XLo : SEP #$20
       LDA.b #$04 : STA.l Beetle_Dir
 .chk_down
     LDA.b $F0 : BIT.b #$04 : BEQ .chk_up
-      REP #$20 : LDA.l Beetle_YLo : CLC : ADC.w #$0002 : STA.l Beetle_YLo : SEP #$20
+      REP #$20 : LDA.l Beetle_YLo : CLC : ADC.b $08 : STA.l Beetle_YLo : SEP #$20
       LDA.b #$02 : STA.l Beetle_Dir
 .chk_up
     LDA.b $F0 : BIT.b #$08 : BEQ .after_steer
-      REP #$20 : LDA.l Beetle_YLo : SEC : SBC.w #$0002 : STA.l Beetle_YLo : SEP #$20
+      REP #$20 : LDA.l Beetle_YLo : SEC : SBC.b $08 : STA.l Beetle_YLo : SEP #$20
       LDA.b #$00 : STA.l Beetle_Dir
 .after_steer
 
@@ -617,6 +706,14 @@ Col21_TickBeetle:
   STA.l Beetle_YLo
   SEP #$20
 
+  ; Contact radius: 15 px normal, 24 px during Y Swoop-Bash ($0A/$0B word).
+  REP #$20
+  LDA.w #$000F : STA.b $0A
+  SEP #$20
+  LDA.l Beetle_Flags : BIT.b #$02 : BEQ .scan_start
+    REP #$20 : LDA.w #$0018 : STA.b $0A : SEP #$20
+
+.scan_start
   ; Contact scan vs sprites (pickups $D8..$E5, crystal switches $1E, light foes).
   LDY.b #$0F
 .spr_loop
@@ -629,9 +726,9 @@ Col21_TickBeetle:
   LDA.w SprY, Y : STA.b $06 : LDA.w SprYH, Y : STA.b $07
   REP #$20
   LDA.b $04 : SEC : SBC.l Beetle_XLo : JSR Col21_Abs16
-  CMP.w #$000F : BCS .spr_next16
+  CMP.b $0A : BCC + : BRL .spr_next16 : +
   LDA.b $06 : SEC : SBC.l Beetle_YLo : JSR Col21_Abs16
-  CMP.w #$000F : BCS .spr_next16
+  CMP.b $0A : BCC + : BRL .spr_next16 : +
   SEP #$20
 
   ; 4a. Floor pickups/drops ($D8..$E5): warp pickup straight to Link!
@@ -645,7 +742,7 @@ Col21_TickBeetle:
     BRA .spr_next
 .not_pickup
 
-  ; 4b. Crystal Switch ($1E): toggle PEGCOLOR ($7EC172) & glide camera home!
+  ; 4b. Crystal Switch ($1E): toggle PEGCOLOR ($7EC172) & end burst!
   CMP.b #$1E : BNE .not_switch
     LDA.w SprTimerA, Y : BNE .spr_next
     LDA.l $7EC172 : EOR.b #$01 : STA.l $7EC172
@@ -655,10 +752,14 @@ Col21_TickBeetle:
     JMP Col21_StartBeetleReturn
 .not_switch
 
-  ; 4c. Damageable enemy: deal 2 damage + stun & glide camera home!
+  ; 4c. Damageable enemy: deal 2 dmg (3 during Swoop-Bash) + stun & end burst!
   JSR Col21_IsDamageableEnemy : BCC .spr_next
     LDA.b #$30 : STA.b $0E
+    LDA.l Beetle_Flags : BIT.b #$02 : BEQ .dmg_norm
+      LDA.b #$03 : BRA .do_dmg
+.dmg_norm
     LDA.b #$02
+.do_dmg
     JSR Col21_DamageAndStunSpriteY
     LDA.b #$08 : STA.w $012F
     JMP Col21_StartBeetleReturn
@@ -1299,46 +1400,293 @@ Col21_EmitOam16:
 }
 
 ; Clockwork Beetle: 16x16 approved horned flapping scarab (clockwork_beetle.4bpp at $09,
-; SP-1 pal 1) hovering above a crisp 8x8 drop-shadow (Region C).
+; SP-1 pal 1) + 8x8 oval shadow + 4-pip battery arc + A-boost trail + State 3 pop!
 Col21_BeetleDirFlip:
   db $00, $80, $40, $00         ; 0=U, 2=D(V-flip), 4=L(H-flip), 6=R
+Col21_BeetlePipOffX:
+  db $FC, $02, $08, $0E         ; -4, +2, +8, +14
+Col21_BeetlePipOffY:
+  db $F6, $F4, $F4, $F6         ; -10, -12, -12, -10
+Col21_BeetleTrailX:
+  db $04, $04, $10, $F8         ; U:+4, D:+4, L:+16, R:-8
+Col21_BeetleTrailY:
+  db $0E, $F8, $04, $04         ; U:+14, D:-8, L:+4, R:+4
+Col21_BeetleEndDiagX:
+  db $00, $08, $00, $08
+Col21_BeetleEndDiagY:
+  db $00, $00, $08, $08
 
 Col21_DrawBeetleOam:
 {
-  LDA.l Beetle_Active : CMP.b #$01 : BEQ + : RTS : +
+  LDA.l Beetle_Active
+  CMP.b #$01 : BEQ .draw_fly
+  CMP.b #$03 : BNE + : BRL .draw_end : +
+  RTS
+
+.draw_fly
   REP #$20
   LDA.l Beetle_XLo : STA.b $00
   LDA.l Beetle_YLo : STA.b $02
   SEP #$20
   JSR Col21_WorldToScreen : BCS + : RTS : +
 
-  LDA.b #$08                    ; 2 OAM sprites (16x16 beetle + 8x8 ground shadow)
+  LDA.b #$1C                    ; 7 OAM sprites (beetle + shadow + 4 pips + boost trail)
   JSL !Col21_OamAllocC
   LDX.b #$00 : LDY.b #$00
 
-  ; Save ground (sx, sy) for drop shadow
+  ; Save base screen (sx, sy) for shadow, pips, and boost trail
   LDA.b $04 : STA.b $08
   LDA.b $05 : STA.b $09
 
-  ; Sprite 0: 16x16 Clockwork Beetle hovering -4px with gentle +/-1px bob (OAM Pal 2 = $04 = sprite_01!)
+  ; Sprite 0: 16x16 Clockwork Beetle hovering -4px (+5px dip during Y swoop dive)
   LDA.l Beetle_Anim : LSR #2 : AND.b #$07 : PHX : TAX
-  LDA.l Col21_BobTbl, X : PLX : CLC : ADC.b $05 : SEC : SBC.b #$04 : STA.b $05
+  LDA.l Col21_BobTbl, X : PLX : CLC : ADC.b $05 : SEC : SBC.b #$04
+  PHA
+  LDA.l Beetle_Flags : BIT.b #$02 : BEQ .no_swoop_dip
+    PLA : CLC : ADC.b #$05 : BRA .st_bs_y
+.no_swoop_dip
+    PLA
+.st_bs_y
+  STA.b $05
+  ; Base priority + Pal 2 ($04), flashing Pal 1 ($02) in final 48 frames
+  LDA.b #$04 : STA.b $0A
+  LDA.l Beetle_Timer : CMP.b #49 : BCS .b_pal_ok
+    LDA.b $1A : AND.b #$04 : BEQ .b_pal_ok
+      LDA.b #$02 : STA.b $0A
+.b_pal_ok
   LDA.b $EE : AND.b #$03 : PHX : TAX
-  LDA.l Col21_OamPrioTbl, X : ORA.b #$04 : STA.b $06 ; OAM Pal 2 (gold/bronze/sapphire/aqua!)
+  LDA.l Col21_OamPrioTbl, X : ORA.b $0A : STA.b $06
   LDA.l Beetle_Dir : LSR A : AND.b #$03 : TAX
   LDA.l Col21_BeetleDirFlip, X : ORA.b $06 : STA.b $06
   PLX
   LDA.b #$09                    ; custom 16x16 clockwork_beetle.4bpp at VRAM $4090/$4190
   JSR Col21_EmitOam16
 
-  ; Sprite 1: complete vanilla 8x8 oval ground drop-shadow ($38, Pal 4 = $28, exact SpriteDraw_Shadow!)
+  ; Sprite 1: complete vanilla 8x8 oval ground drop-shadow ($38, Pal 4 = $28)
   LDA.b $08 : CLC : ADC.b #$04 : STA.b $04
   LDA.b $09 : CLC : ADC.b #$0D : STA.b $05
-  LDA.b #$28 : STA.b $06        ; prio 2, OAM Pal 4 (true dark shadow palette!)
-  LDA.b #$38                    ; always-resident vanilla 8x8 oval shadow (usdasm SpriteDraw_Shadow)
+  LDA.b #$28 : STA.b $06
+  LDA.b #$38
   JSR Col21_EmitOam8
+
+  ; Sprites 2..5: 4-pip flight battery gauge arc above beetle
+  LDA.l Beetle_Timer
+  CMP.b #181 : BCC + : LDA.b #$04 : BRA .got_pips : +
+  CMP.b #121 : BCC + : LDA.b #$03 : BRA .got_pips : +
+  CMP.b #61  : BCC + : LDA.b #$02 : BRA .got_pips : +
+  LDA.b #$01
+.got_pips
+  STA.b $0A                     ; $0A = active pip count (1..4)
+  LDA.b #$34 : STA.b $0B        ; default cyan/gold Pal 2
+  LDA.l Beetle_Timer : CMP.b #61 : BCS .pips_draw
+    CMP.b #25 : BCC .pip_fast_blink
+      LDA.b $1A : AND.b #$04 : BEQ .pips_draw
+        LDA.b #$32 : STA.b $0B : BRA .pips_draw
+.pip_fast_blink
+    LDA.b $1A : AND.b #$02 : BEQ .pips_draw
+      LDA.b #$32 : STA.b $0B
+.pips_draw
+  LDA.b #$00 : STA.b $0C
+.pip_loop
+  LDA.b $0C : CMP.b $0A : BCS .chk_trail
+  PHX : TAX
+  LDA.l Col21_BeetlePipOffX, X : CLC : ADC.b $08 : STA.b $04
+  LDA.l Col21_BeetlePipOffY, X : CLC : ADC.b $09 : STA.b $05
+  PLX
+  CMP.b #$2A : BCC .pip_next    ; stay cleanly below HUD
+    LDA.b $0B : STA.b $06
+    LDA.b #$8D : JSR Col21_EmitOam8
+.pip_next
+  INC.b $0C
+  BRA .pip_loop
+
+.chk_trail
+  ; Sprite 6: A-boost golden exhaust spark opposite facing
+  LDA.l Beetle_Flags : BIT.b #$01 : BEQ .fly_pad
+    LDA.l Beetle_Dir : LSR A : AND.b #$03 : PHX : TAX
+    LDA.l Col21_BeetleTrailX, X : CLC : ADC.b $08 : STA.b $04
+    LDA.l Col21_BeetleTrailY, X : CLC : ADC.b $09 : STA.b $05
+    PLX
+    LDA.b $1A : AND.b #$01 : BEQ + : INC.b $04 : +
+    LDA.b $05 : CMP.b #$2A : BCC .fly_pad
+      LDA.b #$32 : STA.b $06
+      LDA.b #$8D : JSR Col21_EmitOam8
+
+.fly_pad
+  CPX.b #$07 : BCS .fly_done
+  LDA.b #$F0 : STA.b $05
+  LDA.b #$8D : JSR Col21_EmitOam8
+  BRA .fly_pad
+.fly_done
+  RTS
+
+.draw_end
+  ; State 3 (14f): spinning beetle fade + 4 expanding radial gear-spark bursts
+  REP #$20
+  LDA.l Beetle_XLo : STA.b $00
+  LDA.l Beetle_YLo : STA.b $02
+  SEP #$20
+  JSR Col21_WorldToScreen : BCS + : RTS : +
+
+  LDA.b #$18                    ; 6 OAM sprites
+  JSL !Col21_OamAllocC
+  LDX.b #$00 : LDY.b #$00
+  LDA.b $04 : STA.b $08
+  LDA.b $05 : STA.b $09
+
+  LDA.l Beetle_AuxTimer : CMP.b #$07 : BCC .end_sparks
+    LDA.b $09 : SEC : SBC.b #$04 : STA.b $05
+    LDA.b #$04 : STA.b $0A
+    LDA.l Beetle_AuxTimer : AND.b #$02 : BEQ + : LDA.b #$02 : STA.b $0A : +
+    LDA.b $EE : AND.b #$03 : PHX : TAX
+    LDA.l Col21_OamPrioTbl, X : ORA.b $0A : STA.b $06
+    LDA.l Beetle_Dir : LSR A : AND.b #$03 : TAX
+    LDA.l Col21_BeetleDirFlip, X : ORA.b $06 : STA.b $06
+    PLX
+    LDA.b #$09 : JSR Col21_EmitOam16
+
+.end_sparks
+  ; Radial burst dist = (14 - AuxTimer) * 2 (0..26 px)
+  LDA.b #!Col21_BeetleEndFrames : SEC : SBC.l Beetle_AuxTimer : ASL A : STA.b $0A
+  LDA.b #$00 : STA.b $0C
+.end_loop
+  LDA.b $0C : CMP.b #$04 : BCS .end_pad
+  CPX.b #$06 : BCS .end_pad
+  ; X: odd indices (+8 + dist), even indices (-dist)
+  LDA.b $0C : BIT.b #$01 : BNE .es_right
+    LDA.b $08 : CMP.b $0A : BCC .es_next
+    SEC : SBC.b $0A : STA.b $04 : BRA .es_y
+.es_right
+    LDA.b $08 : CLC : ADC.b #$08 : ADC.b $0A
+    BCS .es_next
+    CMP.b #$F8 : BCS .es_next
+    STA.b $04
+.es_y
+  ; Y: indices 0..1 (-dist), indices 2..3 (+8 + dist)
+  LDA.b $0C : BIT.b #$02 : BNE .es_down
+    LDA.b $09 : CMP.b $0A : BCC .es_next
+    SEC : SBC.b $0A : BRA .es_clipy
+.es_down
+    LDA.b $09 : CLC : ADC.b #$08 : ADC.b $0A
+    BCS .es_next
+.es_clipy
+  CMP.b #$2A : BCC .es_next
+  CMP.b #$E0 : BCS .es_next
+  STA.b $05
+  LDA.b $0C : EOR.b $1A : AND.b #$01 : BEQ .es_pal2
+    LDA.b #$32 : BRA .es_emit
+.es_pal2
+    LDA.b #$34
+.es_emit
+  STA.b $06
+  LDA.l Beetle_AuxTimer : CMP.b #$08 : BCS .es_star
+    LDA.b #$8D : BRA .es_do
+.es_star
+    LDA.b #$B7
+.es_do
+  JSR Col21_EmitOam8
+.es_next
+  INC.b $0C
+  BRA .end_loop
+
+.end_pad
+  CPX.b #$06 : BCS .end_done
+  LDA.b #$F0 : STA.b $05
+  LDA.b #$8D : JSR Col21_EmitOam8
+  BRA .end_pad
+.end_done
   RTS
 }
+
+; =============================================================================
+; 5B. LINK OAM 16-BIT CLIPPER DURING BEETLE FLIGHT ($0DAA18 HOOK, BANK $69)
+; =============================================================================
+; Prevents vanilla 8-bit ($22-$E2, $20-$E8) wrapping Link's body/head/shadow
+; into visible screen corners when Clockwork Beetle pans the camera offscreen.
+; Entry from $0DAA18: any M/X, DBR=$0D. Exit: M=8, X=8, $0E=1, DBR=$0D.
+Col21_BeetleClipLinkOam:
+{
+  SEP #$30
+  LDA.b #$01 : STA.b $0E
+  LDA.l Col21_Magic : CMP.b #(!Col21_MagicWord&$FF) : BNE .fast_exit
+  LDA.l Beetle_Active : BNE .clip
+.fast_exit
+  RTL
+
+.clip
+  PHB
+  REP #$20
+  LDA.b $02 : PHA : LDA.b $04 : PHA : LDA.b $06 : PHA : LDA.b $08 : PHA
+  LDA.b $22 : SEC : SBC.b $E2 : STA.b $02 ; 16-bit Link screen X
+  LDA.b $20 : SEC : SBC.b $E8 : STA.b $04 ; 16-bit Link screen Y
+  SEP #$20
+  LDA.b #$7E : PHA : PLB        ; DBR=$7E for .w OAM ($0800/$0A20) & $0352
+  REP #$30
+  LDA.w $0352 : TAX             ; X = base byte offset in $0800
+  LSR #2 : TAY                  ; Y = base slot index in $0A20
+  SEP #$20
+  LDA.b #$0C : STA.b $09        ; Link uses 12 OAM slots
+
+.slot_loop
+  LDA.w $0801, X : CMP.b #$F0 : BEQ .next_slot
+    ; Signed 8-bit dy = oam_y - $01 -> 16-bit part_y = link_sy + dy
+    SEC : SBC.b $01
+    REP #$20
+    AND.w #$00FF
+    CMP.w #$0080 : BCC + : ORA.w #$FF00 : +
+    CLC : ADC.b $04 : STA.b $06
+    ; Visible Y range: [-15 .. 223] (part_y + 15 < 239)
+    CLC : ADC.w #$000F
+    CMP.w #$00EF : BCS .hide_slot
+
+    ; Signed 8-bit dx = oam_x - $00 -> 16-bit part_x = link_sx + dx
+    SEP #$20
+    LDA.w $0800, X : SEC : SBC.b $00
+    REP #$20
+    AND.w #$00FF
+    CMP.w #$0080 : BCC + : ORA.w #$FF00 : +
+    CLC : ADC.b $02
+    PHA
+    ; Visible X range: [-15 .. 255] (part_x + 15 < 271)
+    CLC : ADC.w #$000F
+    CMP.w #$010F : BCS .hide_pop
+
+    PLA                         ; A = visible 16-bit part_x
+    SEP #$20
+    XBA : AND.b #$01 : PHA : XBA ; 1,S = bit 0 of X high byte (1 if < 0)
+    STA.w $0800, X
+    LDA.b $06 : STA.w $0801, X
+    LDA.w $0A20, Y : AND.b #$FE : ORA 1, S : STA.w $0A20, Y
+    PLA
+    BRA .next_slot
+
+.hide_pop
+  PLA
+.hide_slot
+  SEP #$20
+  LDA.b #$F0 : STA.w $0801, X
+  LDA.b #$00 : STA.w $0800, X
+  LDA.w $0A20, Y : ORA.b #$01 : STA.w $0A20, Y
+.next_slot
+  INX #4 : INY
+  DEC.b $09 : BEQ .done_clip
+  BRL .slot_loop
+
+.done_clip
+  REP #$20
+  PLA : STA.b $08 : PLA : STA.b $06 : PLA : STA.b $04 : PLA : STA.b $02
+  SEP #$30
+  PLB
+  RTL
+}
+
+pushpc
+org $0DAA18 ; @hook module=Items name=Col21_BeetleClipLinkOam kind=jsl target=Col21_BeetleClipLinkOam expected_m=8 expected_x=8 protected_size=6
+  assert read4($0DAA18) == $01A930E2 && read2($0DAA1C) == $0E85, "PlayerOam_RunFinalAdjustments moved"
+  JSL Col21_BeetleClipLinkOam|$800000
+  NOP #2
+assert pc() == $0DAA1E
+pullpc
 
 ; Lens of Truth: shimmering markers on hidden/special/impervious sprites within range.
 Col21_DrawLensOam:
@@ -1629,6 +1977,7 @@ Col21Items_NmiUpload:
   LDA.w $07F8 : CMP.b #$A5 : BEQ .try_switch_hook
   LDA.l Tempest_State : BNE .chk_mod
   LDA.l Beetle_Active : CMP.b #$01 : BEQ .chk_mod
+  CMP.b #$03 : BEQ .chk_mod
 .fast_exit
   PLA : PLP
   RTL

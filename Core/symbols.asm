@@ -1514,9 +1514,14 @@ Tempest_SavedCGADSUB  = $7F5FF6 ; saved $9A (CGADSUBQ)
 Tempest_SavedColR     = $7F5FF7 ; saved $9C (COLDATA R)
 Tempest_SavedColG     = $7F5FF8 ; saved $9D (COLDATA G)
 Tempest_SavedColB     = $7F5FF9 ; saved $9E (COLDATA B)
-Col21_WramEnd         = $7F5FFA
-assert Col21_WramStart == $7F5FC2 && Col21_WramEnd == $7F5FFA
-assert Col21_WramEnd <= $7F6000, "Col 21 items WRAM overlapped DMGTABLE ($7F6000)"
+Beetle_Flags          = $7F5FFA ; bit0=A-boost active, bit1=Y-swoop active
+Beetle_AuxTimer       = $7F5FFB ; end-of-flight burst (14..0) or swoop timer (12..0)
+Tempest_SubPhase      = $7F5FFC ; Tempest Harp subphase helper
+Tempest_RingRad       = $7F5FFD ; Tempest Harp expanding vortex radius
+Tempest_RingAng       = $7F5FFE ; Tempest Harp vortex angle
+Tempest_BgmDucked     = $7F5FFF ; 1 when Tempest Harp ducked BGM ($F2 -> $F3)
+Col21_WramEnd         = $7F6000
+assert Col21_WramStart == $7F5FC2 && Col21_WramEnd == $7F6000
 
 ; World-aware Overworld Maple Event transient WRAM ($7F5A58..$7F5A88 inside UNUSED_7F5A58..$7F5AFF).
 !MAPLE_EVENT_WRAM_DEFINED = 1
