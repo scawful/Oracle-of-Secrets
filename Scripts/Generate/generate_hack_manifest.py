@@ -981,10 +981,14 @@ def _physical_org_address(address: int) -> int:
 
     Asar sources may use FastROM mirrors such as $A0F000. Ownership must
     describe the underlying $20F000 bytes rather than claiming a second,
-    whole mirror bank. WRAM orgs remain RAM metadata and are not ROM-mapped.
+    whole mirror bank. WRAM orgs ($7E/$7F) remain RAM metadata and are not
+    ROM-mapped. FastROM banks $FE:$8000-$FF:$FFFF map to the top 64 KiB of a
+    4 MiB LoROM image (PC $3F0000-$3FFFFF) and cannot alias into $7E/$7F.
     """
     bank = (address >> 16) & 0xFF
     if bank in (0x7E, 0x7F):
+        return address
+    if bank in (0xFE, 0xFF) and (address & 0xFFFF) >= 0x8000:
         return address
     return _canonical_lorom_address(address)
 
@@ -2079,6 +2083,10 @@ def _validate_expanded_hooks_disjoint_from_editor_regions(
         physical = _physical_org_address(hook.address)
         bank = (physical >> 16) & 0xFF
         if bank in (0x7E, 0x7F) or bank < 0x1E:
+            continue
+        if bank in (0xFE, 0xFF) and (physical & 0xFFFF) >= 0x8000:
+            # FastROM $FE/$FF high-half maps to PC $3F0000-$3FFFFF, strictly
+            # above CANONICAL_LOROM_ROM_END_PC and disjoint from editor ranges.
             continue
         hook_start = _strict_lorom_to_pc(
             physical, f"Expanded hook {hook.source}"
