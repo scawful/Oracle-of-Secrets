@@ -1386,3 +1386,13 @@ AbyssBoss_ShockY     = $7F5F8F ; 2B room Y of shockwave ring
 AbyssBoss_ActiveSlot = $7F5F91 ; active boss slot for NMI / shockwave coordination
 AbyssBoss_WramEnd    = $7F5F92
 assert AbyssBoss_WramEnd <= $7F5FA2, "AbyssBoss WRAM escaped $7F5F86..$7F5FA1"
+
+; Eon Abyss GBC NPCs runtime Slot-3 & palette cache (moved to $7F5FE0..$7F5FE6 on convergence)
+AbyssNpc_LoadedPack  = $7F5FC2 ; 1B: active runtime pack ID (0..7), $FF = uninit
+AbyssNpc_AreaKeyLo   = $7F5FC3 ; 1B: cached $A0 low byte (UW) or $8A (OW)
+AbyssNpc_AreaKeyHi   = $7F5FC4 ; 1B: cached $A1 (UW) or $80 (OW)
+AbyssNpc_VramMode    = $7F5FC5 ; 1B: 0=full $C0..$FF, 1=low $C0..$DF, 2=high $E0..$FF
+AbyssNpc_Pal5Tag     = $7F5FC6 ; 1B: reserved palette 5 cache tag
+AbyssNpc_Pal6Tag     = $7F5FC7 ; 1B: reserved palette 6 cache tag
+AbyssNpc_AnimTick    = $7F5FC8 ; 1B: shared animation counter
+assert AbyssNpc_AnimTick+1 <= $7F6000, "AbyssNpc WRAM exceeded $7F5FFF"
