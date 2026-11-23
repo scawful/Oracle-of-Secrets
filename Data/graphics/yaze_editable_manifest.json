@@ -10280,6 +10280,162 @@
         "dma_budget": "5x 3BPP candidate sheets, no ROM slot assigned",
         "strict_gutters": true
       }
+    },
+    {
+      "id": "hos_timber_a",
+      "category": "dungeon_kits",
+      "label": "Hall of Secrets Option A gold heartwood timber walls (rooms $012/$022, sync $87, row $1C)",
+      "compiled_4bpp": "Data/graphics/editable/hos_timber_a/hos_timber_a_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/hos_timber_a/hos_timber_a_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/hos_timber_a/hos_timber_a_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/hos_timber_a/walls_row2.pal",
+      "companion_pals": {
+        "row3": "Data/graphics/editable/hos_timber_a/row3.pal",
+        "row4": "Data/graphics/editable/hos_timber_a/row4.pal",
+        "row5": "Data/graphics/editable/hos_timber_a/row5.pal",
+        "row7": "Data/graphics/editable/hos_timber_a/row7.pal"
+      },
+      "generator_script": "Scripts/Generate/gen_wall_profiles.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --export hos_timber_a",
+      "palette_spec": {
+        "primary": "hos_timber_a_row2",
+        "bgr555_words": [
+          0,
+          2115,
+          3207,
+          4364,
+          5521,
+          7734,
+          11004,
+          22399,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "row3": [
+            0,
+            3139,
+            5254,
+            6440,
+            8681,
+            11884,
+            16145,
+            22391,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "row4": [
+            0,
+            2115,
+            4262,
+            5385,
+            6508,
+            9744,
+            12981,
+            20281,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "row5": [
+            0,
+            5254,
+            7400,
+            9580,
+            13808,
+            18036,
+            22297,
+            28606,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "row7": [
+            0,
+            3138,
+            5381,
+            7560,
+            10764,
+            14993,
+            20246,
+            26491,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "hos_timber_a expanded palette splices: Row 2 HI gold walls + Rows 3/4/5/7 HI (3BPP 0..7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 96,
+        "compiled_bytes": 6144,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 0 ($61 remap): source hos_timber_a.slot0.txt"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 2 ($13 remap): source hos_timber_a.slot2.txt"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Slot 3 ($07 remap): source hos_timber_a.slot3.txt"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 6144,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "3x 3BPP LZ2 kit sheets in Bank $45 (indices 0..7 only); edit the .slotN.txt sources",
+        "strict_gutters": true
+      }
     }
   ]
 }
