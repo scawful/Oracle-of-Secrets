@@ -280,6 +280,20 @@ endif
     JMP FindEntrance
   .not_courage_right
 
+  ; Mt. Crenel west cliff cave ($36, entrance $1B):
+  ; The crimson art uses $04F6/$04FF in the registered mouth row.
+  ; Funnel either half into the normal entrance and follower lookup.
+  LDA.w $040A : CMP.w #$0036 : BNE .not_crenel_cave
+    CPY.w #$0E04 : BNE .crenel_check_right
+      TYX : LDA.l $7E2000, X : CMP.w #$04F6 : BNE .not_crenel_cave
+      JMP FindEntrance
+    .crenel_check_right
+    CPY.w #$0E06 : BNE .not_crenel_cave
+      TYX : LDA.l $7E2000, X : CMP.w #$04FF : BNE .not_crenel_cave
+      LDY.w #$0E04
+      JMP FindEntrance
+  .not_crenel_cave
+
   ; Shrine of Power ($B0):
   ; - Cave arches ($FF6/$FF7/$FF8 at Ent $03/$05/$0B): centering directly under
   ;   the dark arch $FF7 places Y on $FF7 and Y+2 on east jamb $FF8 ($00EA/$00E9).
