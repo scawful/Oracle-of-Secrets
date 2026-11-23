@@ -47,6 +47,11 @@ TIME_HOURS = 0x7EE000
 POE_VRAM_STATE = 0x7F540A
 POE_LAST_AREA = 0x7F540B
 POE_LAST_IND = 0x7F540C
+DMGTABLE_B4 = 0x7F6B40
+EXPECTED_DMG_ROW = bytes([
+    0x03, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x03,
+    0x01, 0x01, 0x00, 0x01, 0x01, 0x01, 0x03, 0x01,
+])
 
 
 def find_lakesnes() -> Path | None:
@@ -304,6 +309,7 @@ class CompiledNightPoeTests(unittest.TestCase):
         h.call("Sprite_NightPoe_Prep")
         self.assertEqual(h.spr(SPR_STATE), 0x00)
         self.assertEqual(h.get(POE_VRAM_STATE), 0x00)
+        self.assertEqual(bytes(h.get(DMGTABLE_B4 + i) for i in range(16)), b"\x00" * 16)
 
         # Nighttime 20:00 and 02:00 on Kalyxo LW -> spawns and queues VRAM ($80).
         for hr in (20, 2, 18, 5):
@@ -314,6 +320,7 @@ class CompiledNightPoeTests(unittest.TestCase):
             h.call("Sprite_NightPoe_Prep")
             self.assertEqual(h.spr(SPR_STATE), 0x09, hr)
             self.assertEqual(h.get(POE_VRAM_STATE), 0x80, hr)
+            self.assertEqual(bytes(h.get(DMGTABLE_B4 + i) for i in range(16)), EXPECTED_DMG_ROW, hr)
 
         # Daytime Subtype 1, Indoors ($1B=1), and Eon Abyss ($8A=$52) always spawn.
         for label, sub, ind, area in [
@@ -330,6 +337,18 @@ class CompiledNightPoeTests(unittest.TestCase):
             h.call("Sprite_NightPoe_Prep")
             self.assertEqual(h.spr(SPR_STATE), 0x09, label)
             self.assertEqual(h.get(POE_VRAM_STATE), 0x80, label)
+            self.assertEqual(bytes(h.get(DMGTABLE_B4 + i) for i in range(16)), EXPECTED_DMG_ROW, label)
+
+        # Non-zero sprite slot X is preserved across the DMGTABLE copy loop.
+        h.reset()
+        h.set_spr(SPR_STATE, 0x09, slot=3)
+        h.set_spr(SPR_SUBTYPE, 1, slot=3)
+        h.put(0x008A, 0x18)
+        h.put(TIME_HOURS, 12)
+        h.call("Sprite_NightPoe_Prep", slot=3)
+        self.assertEqual(h.spr(SPR_STATE, slot=3), 0x09)
+        self.assertEqual(h.spr(SPR_MISCC, slot=3), 0x30)
+        self.assertEqual(bytes(h.get(DMGTABLE_B4 + i) for i in range(16)), EXPECTED_DMG_ROW)
 
     def test_pursuit_steering_symmetric_clamp_and_hit_phase_shift(self):
         h = self.harness()

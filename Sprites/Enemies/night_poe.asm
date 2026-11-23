@@ -27,6 +27,7 @@
 ; ==============================================================================
 
 !SPRID              = Sprite_NightPoe
+!NightPoe_DmgTableRow = $7F6B40 ; DMGTABLE ($7F6000) + ($B4 * 16)
 !NIGHT_POE_NMI_UPLOAD = 1
 !NbrTiles           = 03  ; 4 slots (2 x 16x16 body+lantern; 4-tile death poof headroom)
 !Harmless           = 00  ; Real enemy: damages Link, killable, Gust Jar pullable
@@ -64,12 +65,14 @@ NightPoe_CodeStart:
 ; ------------------------------------------------------------------------------
 Sprite_NightPoe_Prep:
 {
+  PHB : PHK : PLB
 if defined("ABYSS_GBC_ENEMIES_NMI_DEFINED")
   LDA.l $7EF3CA : CMP.b #$40 : BNE +
+    JSR NightPoe_PopulateDmgTable
+    PLB
     JML AbyssGbcEnm_NightPoe_PrepLong
 +
 endif
-  PHB : PHK : PLB
   LDA.w SprSubtype, X : AND.b #$01 : STA.w SprMiscD, X
   BNE .spawn_ok ; Subtype 1: always active (graveyard / dungeons / haunts)
 
@@ -88,6 +91,7 @@ endif
     RTL
 
 .spawn_ok
+  JSR NightPoe_PopulateDmgTable
   STZ.w SprAction, X
   STZ.w SprTimerA, X
   STZ.w SprXSpeed, X
@@ -98,6 +102,27 @@ endif
   JSR NightPoe_RequestVram
   PLB
   RTL
+}
+
+; Populate $7F6B40..$7F6B4F (vanilla sprite $B4 has an all-zero DMGTABLE row).
+; Fighter Sword = 2 dmg (3 hits vs 6 HP), Master/Arrow/Bomb = 4 dmg (2 hits),
+; L3+ Sword/Hammer/Rods/Medallions/Silver Arrow = 1 hit, Boomerang/Hookshot = stun,
+; Powder = immune (no slime morph over custom Poe VRAM).
+; Entry: M=8, X=8, DBR=Bank $32. Preserves X.
+NightPoe_PopulateDmgTable:
+{
+  PHX
+  LDX.b #$0F
+.dmg_loop
+  LDA.w .dmg_row, X
+  STA.l !NightPoe_DmgTableRow, X
+  DEX : BPL .dmg_loop
+  PLX
+  RTS
+
+.dmg_row
+  db $03, $01, $01, $01, $01, $01, $01, $03
+  db $01, $01, $00, $01, $01, $01, $03, $01
 }
 
 ; Mark VRAM upload pending ($80) and record current area/indoor tuple.
