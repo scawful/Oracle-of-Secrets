@@ -233,6 +233,38 @@ class RoomCorpusUnitTests(unittest.TestCase):
                 unreach_dungeons += 1
         self.assertLessEqual(unreach_dungeons, 1)
 
+    def test_oracle_custom_combat_sprites_and_oosr_east_west_doors(self):
+        # Vanilla mode preserves original classes for IDs that collide with Oracle customs.
+        self.assertEqual(corpus_mod.classify_sprite(0x05, "PullSwitch", is_oracle=False)[0], "interactive_prop")
+        self.assertEqual(corpus_mod.classify_sprite(0xA4, "Bubble", is_oracle=False)[0], "hazard_sprite")
+        self.assertEqual(corpus_mod.classify_sprite(0xCC, "Trinexx2", is_oracle=False)[0], "boss")
+        self.assertEqual(corpus_mod.classify_sprite(0xCD, "Trinexx3", is_oracle=False)[0], "boss")
+
+        # Oracle mode maps all 14 custom combat enemies to combat enemy tiers (never boss/hazard/prop).
+        for sid in (0x05, 0x1D, 0x2C, 0x86, 0x9C, 0xA4, 0xA8, 0xA9, 0xAB, 0xAE, 0xB1, 0xB4, 0xCC, 0xCD):
+            bucket, wt = corpus_mod.classify_sprite(sid, f"Custom0x{sid:02X}", is_oracle=True)
+            self.assertTrue(bucket.startswith("enemy_"), f"0x{sid:02X} classified as {bucket}")
+            self.assertGreater(wt, 0.0)
+
+        # OOSR 0x130 East outer door resolves to 0x131, whereas West outer door does not wrap to 0x12F,
+        # and North/South doors do not auto-link across OOSR rows.
+        d130, t130, r130 = _synth_room_bundle(
+            0x130,
+            doors=[
+                {"direction": "East", "type_id": "0x00", "type": "Normal Door", "position": 6},
+                {"direction": "West", "type_id": "0x00", "type": "Normal Door", "position": 0},
+                {"direction": "North", "type_id": "0x00", "type": "Normal Door", "position": 0},
+            ],
+            sprites=[{"sprite_id": "0xCC", "name": "Booki", "key_drop": 0}],
+        )
+        f130 = corpus_mod.extract_room_features(0x130, d130, t130, r130, dungeon_id="T", tier="shrine", is_oracle=True)
+        self.assertNotEqual(f130["role"], "boss")
+        self.assertEqual(f130["enemy_count"], 1)
+        by_dir = {d["direction"]: d["target_room"] for d in f130["doors"]}
+        self.assertEqual(by_dir["East"], 0x131)
+        self.assertIsNone(by_dir["West"])
+        self.assertIsNone(by_dir["North"])
+
 
 if __name__ == "__main__":
     unittest.main()

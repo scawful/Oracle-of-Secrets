@@ -367,6 +367,25 @@ ENEMY_TIER3_IDS = {
 
 NON_ENEMY_SPRITE_IDS = HAZARD_SPRITE_IDS | INTERACTIVE_PROP_SPRITE_IDS | NPC_NEUTRAL_SPRITE_IDS
 
+# Oracle custom combat enemies (`Data/sprite_catalog.json`) whose sprite IDs
+# overlap vanilla ALTTP switches, hazards, or Trinexx segments when `is_oracle=True`.
+ORACLE_CUSTOM_COMBAT_SPRITES: dict[int, tuple[str, float]] = {
+    0x05: ("enemy_tier1", 0.9),  # Sprite_HelmetChuchu
+    0x1D: ("enemy_tier3", 2.4),  # Sprite_Darknut
+    0x2C: ("enemy_tier2", 1.6),  # Sprite_Goriya
+    0x86: ("enemy_tier3", 2.4),  # Sprite_DekuBaba
+    0x9C: ("enemy_tier2", 1.6),  # Sprite_PigMoblin
+    0xA4: ("enemy_tier2", 1.6),  # Sprite_PolsVoice
+    0xA8: ("enemy_tier2", 1.6),  # Sprite_AntiKirby
+    0xA9: ("enemy_tier3", 2.4),  # Sprite_Wolfos
+    0xAB: ("enemy_tier1", 0.9),  # Sprite_CheepCheep
+    0xAE: ("enemy_tier1", 0.9),  # Sprite_SeaUrchin
+    0xB1: ("enemy_tier2", 1.6),  # Sprite_Puffstool
+    0xB4: ("enemy_tier3", 2.4),  # Sprite_NightPoe
+    0xCC: ("enemy_tier2", 1.6),  # Sprite_Booki
+    0xCD: ("enemy_tier3", 2.4),  # Sprite_ThunderGhost
+}
+
 OBJECT_BUCKETS_ALL = (
     "small_key_door",
     "big_key_door",
@@ -423,11 +442,14 @@ def classify_sprite(
     sprite_id: int,
     name: str,
     *,
+    is_oracle: bool = False,
     is_boss_room_hint: bool = False,
     is_miniboss_room_hint: bool = False,
     catalog: dict[int, dict[str, Any]] | None = None,
 ) -> tuple[str, float]:
     """Return `(bucket, threat_weight)` for a room sprite."""
+    if is_oracle and sprite_id in ORACLE_CUSTOM_COMBAT_SPRITES:
+        return ORACLE_CUSTOM_COMBAT_SPRITES[sprite_id]
     lname = (name or "").lower()
     if sprite_id in BOSS_SPRITE_IDS:
         if sprite_id == 0x09 and not is_boss_room_hint and not is_miniboss_room_hint and "boss" not in lname:
@@ -872,6 +894,17 @@ def extract_room_features(
             target = room_id + CARDINAL_DELTA[direction]
             if not (0 <= target < 0x100):
                 target = None
+        elif (
+            is_oracle
+            and outer
+            and 0x128 <= room_id < 0x140
+            and direction in ("East", "West")
+            and tid not in EXIT_OR_MARKER_DOOR_IDS
+            and tid not in SMALL_KEY_STAIR_IDS
+        ):
+            cand = room_id + CARDINAL_DELTA[direction]
+            if (cand >> 4) == (room_id >> 4) and 0x128 <= cand < 0x140:
+                target = cand
         doors_parsed.append({
             "direction": direction,
             "type_id": f"0x{tid:02X}",
@@ -932,6 +965,7 @@ def extract_room_features(
         sbucket, wt = classify_sprite(
             sid,
             sname,
+            is_oracle=is_oracle,
             is_boss_room_hint=is_boss_hint,
             is_miniboss_room_hint=is_miniboss_hint,
             catalog=sprite_catalog,
