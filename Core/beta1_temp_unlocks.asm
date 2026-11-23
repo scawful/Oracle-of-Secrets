@@ -293,9 +293,12 @@ Beta1_GrantByrnaIfRod: ; [BETA1_TEMP_REMOVE_FOR_1_0]
   RTS
 }
 
+; Gate: the Kaepora beat (six essences) with Soaring learned. Was Flute >= 4,
+; which Soaring after D1 (decisions.org 2026-11-23) now reaches far earlier.
 Beta1_GrantLateSongsAndSky: ; [BETA1_TEMP_REMOVE_FOR_1_0]
 {
-  LDA.l Flute : CMP.b #$04 : BCC .done
+  LDA.l Crystals : AND.b #$77 : CMP.b #$77 : BNE .done
+  LDA.b #$03 : JSL Ocarina_SongLearned_Long : BCC .done
     LDA.b #!SKY_SOARING_LEARNED : STA.l SkySoaringLearned
 if defined("OCARINA_SONGS_ENGINE_INCLUDED")
     LDA.b #$04 : JSL Ocarina_GrantSong_Long
