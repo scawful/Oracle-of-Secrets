@@ -12,6 +12,7 @@ SwitchHookReceipt_GfxId = $3A
 SwitchHookReceipt_Message = $021A
 BombchuReceipt_CodeStart = pc()
 
+if not(defined("OOSI_EXTENDED_RECEIPTS"))
 ; Extend one table read without moving/changing any native row. Callers use
 ; X/Y=receipt ID (twice ID for pointer/message rows). Preserve full A's hidden
 ; byte for M8, X/Y/DBR/D and all flags except the original LDA's N/Z. The
@@ -126,6 +127,7 @@ SwitchHookReceiptGfx:
 SwitchHookReceiptGfxEnd:
 assert SwitchHookReceiptGfxEnd-SwitchHookReceiptGfx == $0080, "Switch Hook receipt needs one 16x16 frame"
 assert (SwitchHookReceiptGfx>>16) == ((SwitchHookReceiptGfxEnd-1)>>16), "Switch Hook receipt art crosses bank"
+endif
 BombchuReceipt_CodeEnd = pc()
 assert pc() <= $2BF000, "Bombchu receipt overlaps dream-entry owner"
 

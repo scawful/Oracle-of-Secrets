@@ -90,6 +90,7 @@ namespace Oracle
   !PART00_POLISH_DEFINED = 1
   if !DISABLE_ITEMS == 0
     !COL21_ITEMS_DEFINED = 1
+    !OOSI_EXTENDED_RECEIPTS = 1
   endif
 
   ; --- Conditionally included modules ---
@@ -146,6 +147,7 @@ namespace Oracle
     %log_section("Items", !LOG_ITEMS)
     incsrc "Items/all_items.asm"
     incsrc "Items/col21_items.asm"
+    incsrc "Core/Generated/extended_receipts.asm"
     if defined("SpecialSoaring_Count") && defined("FEATHER_FLIP_DEFINED")
       assert SpecialSoaring_CodeEnd <= FeatherFlip_Bank5FStart, "SpecialSoaring_CodeEnd overruns FeatherFlip_Bank5FStart ($5FE800)"
     endif
