@@ -172,10 +172,50 @@ RootNexus_Current:
   CMP.w #$0010
   SEP #$20
   BCS .return
+    ; Push only while the cell ahead is open. A swimmer pinned against a wall
+    ; loses all swim speed to the wall check each frame and cannot steer out.
+    JSR RootNexus_CurrentAheadOpen : BCC .return
     LDA.w SprSubtype, X : SEC : SBC.b #!RootNexus_SubCurrentN-1
     ORA.b #$80 : STA.w !RootNexus_SeaCurrentDir
   .return
   RTS
+}
+
+; Carry set when the collision cell just ahead of Link in the emitter's push
+; direction is floor ($00), deep water ($08) or shallow water ($09) on Link's
+; collision map ($EE: 0 = map a $7F2000, 1 = map b $7F3000).
+; Entry: M=8, X=8, X = sprite slot, DBR = this bank. Preserves X; clobbers A, Y, $00.
+RootNexus_CurrentAheadOpen:
+{
+  PHX
+  LDA.w SprSubtype, X : SEC : SBC.b #!RootNexus_SubCurrentN
+  ASL A : TAY                     ; 0/2/4/6 = N/S/W/E
+  REP #$30
+  LDA.b $22 : CLC : ADC.w .dx, Y : AND.w #$01FF : LSR #3 : STA.b $00
+  LDA.b $20 : CLC : ADC.w .dy, Y : AND.w #$01F8 : ASL #3
+  CLC : ADC.b $00 : TAX
+  SEP #$20
+  LDA.b $EE : BNE .map_b
+    LDA.l $7F2000, X : BRA .test
+  .map_b
+    LDA.l $7F3000, X
+  .test
+  SEP #$10
+  PLX
+  CMP.b #$00 : BEQ .open
+  CMP.b #$08 : BEQ .open
+  CMP.b #$09 : BEQ .open
+  CLC
+  RTS
+  .open
+  SEC
+  RTS
+
+  ; Probe offsets from Link's origin ($22, $20), one pixel past his body.
+  .dx
+  dw $0008, $0008, $FFFF, $0010   ; N, S, W, E
+  .dy
+  dw $0007, $0018, $000C, $000C
 }
 
 ; =========================================================
