@@ -47,12 +47,14 @@ class MinishCapLinkSheetTests(unittest.TestCase):
             base = mc_builder.load_base_sheet(YAZE_BASE_ROM)
             self.assertEqual(mc_builder.build_sheet(base), self.raw)
             base_grid = mc_builder.decode_4bpp_sheet(base)
-            # scawful's existing MC heads/walk frames must be preserved verbatim
+            # scawful's existing MC heads/walk frames and 8-bit NES Link Pose $21
+            # curse/bunny frames (R25C5, R25C7, R26C0..R26C6) must be preserved verbatim.
             for r, c in [
                 (0, 0), (0, 1), (0, 2), (0, 3), (0, 4), (0, 5), (0, 6), (0, 7),
                 (1, 0), (1, 1), (1, 2), (1, 3), (1, 4), (1, 5), (1, 6), (1, 7),
                 (2, 0), (2, 1), (2, 2), (2, 3), (2, 4), (2, 5), (2, 6),
                 (3, 0), (3, 1), (3, 2), (3, 3), (3, 4),
+                *mc_builder.NES_CURSE_CELLS,
             ]:
                 self.assertEqual(
                     cell_pixels(self.grid, r, c),

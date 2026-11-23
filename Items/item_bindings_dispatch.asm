@@ -135,8 +135,12 @@ ItemBindings_RodOrByrna:
     BRA .held
   .not_fishing
 if defined("COL21_ITEMS_DEFINED")
-  CMP.b #$1F : BNE .byrna
+  CMP.b #$1F : BNE .chk_tempest
     LDA.l Beetle_Active : BNE .busy
+    BRA .held
+  .chk_tempest
+  CMP.b #$22 : BNE .byrna
+    LDA.l Tempest_State : BNE .busy
     BRA .held
 endif
   .byrna

@@ -77,8 +77,10 @@ def parse_db_bytes(text: str, start_label: str, end_label: str, flags: dict[str,
         "SwitchHookOwned": 0xAE,
         "GaroMaskOwned": 0xAF,
         "ClockworkBeetleOwned": 0x5A,
+        "SwitchHookCol21Owned": 0x5B,
         "ThunderRodOwned": 0x5B,
         "LensOfTruthOwned": 0x5C,
+        "TempestHarpOwned": 0x5D,
         "FaroresWindOwned": 0x5D,
     }
     for raw in m.group(1).splitlines():

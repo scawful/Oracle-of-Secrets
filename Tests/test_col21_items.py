@@ -3,17 +3,18 @@
 
 Assembles real Items/col21_items.asm into Bank $69:C000..$69:FFFF and executes
 real 65816 code covering:
-  - Ownership & Menu/HUD helpers ($7EF45A..$7EF45D, icons, footer names, Y/X HUD)
-  - $1F Clockwork Beetle (2 MP, 8-dir steering, pickup pull, crystal switch,
-    enemy hit+stun, B-cancel, Special OW $0B support, verified SFX3.2C/0B/25/08)
-  - $20 Thunder Rod (4 MP, directional bolt, 4 primary + 3 chain-lightning damage
-    to up to 2 targets within 48 px normal / 72 px wet or rain, verified SFX3.26/01)
-  - $21 Lens of Truth (toggle, 1 MP/16f drain, exact $1C/$1D/$9A save/restore on
-    manual off / 0 MP / pause / damage / room change, hidden-sprite OAM markers,
-    verified SFX2.14/15)
-  - $22 Farore's Wind (outdoors SFX2.3C error, dungeon anchor set 8 MP SFX3.2A,
-    same-room & cross-room Submode $15 warp 4 MP SFX2.33, L/R relocate, auto-clear
-    on dungeon exit or death, anchor OAM marker)
+  - Ownership & Menu/HUD helpers ($7EF45A..$7EF45D, locked 2bpp icons,
+    14-tile footer names including Switch Hook & Tempest Harp, Y/X HUD)
+  - $1F Clockwork Beetle V2 (2 MP, 8-dir steering, 16x16 4bpp OAM + drop shadow,
+    pickup pull, crystal switch, enemy hit+stun, State 2 smooth camera return,
+    Special OW $0B support, verified SFX3.2C/0B/25/08)
+  - $20 Switch Hook (menu/HUD/ownership helpers; Action $0E routes through Items/switch_hook.asm)
+  - $21 Lens of Truth (SNES HDMA Ch5 circular Window 1 $2126/$2127 @ $7ED000,
+    1 MP/16f drain, outdoors indigo twilight + crisp HUD + indoors BG2 X-ray,
+    Lamp-safe fallback when $0458 != 0, exact byte-for-byte PPU restore, SFX2.14/15)
+  - $22 Tempest Harp (Option A Oracle Harp raised-aloft $1E windup 6 MP SFX3.2A,
+    radial sky thunderbolts SFX3.01, 6 dmg + stun within 96px dry / 120px rain,
+    crystal switch toggle, 3-bolt triangle fallback, 7-sprite Region C OAM)
   - Post-Ancilla OAM rendering DP ($00..$0F) & DBR preservation.
 """
 from __future__ import annotations
@@ -48,61 +49,65 @@ StoryProgress2           = $7EF3D6
 !Story2_Part0Storm       = $01
 
 ClockworkBeetleOwned     = $7EF45A
+SwitchHookCol21Owned     = $7EF45B
 ThunderRodOwned          = $7EF45B
 LensOfTruthOwned         = $7EF45C
+TempestHarpOwned         = $7EF45D
 FaroresWindOwned         = $7EF45D
-FaroresWindAnchor        = $7EF45E
-FaroresWindAnchorRoomLo  = $7EF45E
-FaroresWindAnchorRoomHi  = $7EF45F
-FaroresWindAnchorDungeon = $7EF460
-FaroresWindAnchorXLo     = $7EF461
-FaroresWindAnchorXHi     = $7EF462
-FaroresWindAnchorYLo     = $7EF463
-FaroresWindAnchorYHi     = $7EF464
-FaroresWindAnchorFlags   = $7EF465
-!FaroresWind_FlagValid   = $01
-!FaroresWind_LayerMask   = $06
+
+Lens_HdmaTable           = $7ED000
+Lens_HdmaTableEnd        = $7ED200
 
 Col21_WramStart          = $7F5FC2
 Col21_Magic              = $7F5FC2
 Beetle_Active            = $7F5FC4
 Beetle_Timer             = $7F5FC5
-Beetle_Dir               = $7F5FC6
-Beetle_XLo               = $7F5FC7
-Beetle_XHi               = $7F5FC8
-Beetle_YLo               = $7F5FC9
-Beetle_YHi               = $7F5FCA
-Beetle_SavedRoomLo       = $7F5FCB
-Beetle_SavedRoomHi       = $7F5FCC
-Beetle_PrevHp            = $7F5FCD
-Beetle_Anim              = $7F5FCE
-Thunder_Active           = $7F5FCF
-Thunder_Timer            = $7F5FD0
-Thunder_Dir              = $7F5FD1
-Thunder_XLo              = $7F5FD2
-Thunder_XHi              = $7F5FD3
-Thunder_YLo              = $7F5FD4
-Thunder_YHi              = $7F5FD5
-Thunder_ArcCount         = $7F5FD6
-Thunder_Arc1XLo          = $7F5FD7
-Thunder_Arc1XHi          = $7F5FD8
-Thunder_Arc1YLo          = $7F5FD9
-Thunder_Arc1YHi          = $7F5FDA
-Thunder_Arc2XLo          = $7F5FDB
-Thunder_Arc2XHi          = $7F5FDC
-Thunder_Arc2YLo          = $7F5FDD
-Thunder_Arc2YHi          = $7F5FDE
-Lens_Active              = $7F5FDF
-Lens_DrainTimer          = $7F5FE0
-Lens_SavedTM             = $7F5FE1
-Lens_SavedTS             = $7F5FE2
-Lens_SavedCGWSEL         = $7F5FE3
-Lens_SavedRoomLo         = $7F5FE4
-Lens_SavedRoomHi         = $7F5FE5
-Lens_PpuSaved            = $7F5FE6
-Farore_WarpPending       = $7F5FE7
-Farore_SavedPrevSub      = $7F5FE8
-Col21_WramEnd            = $7F5FEA
+Beetle_XLo               = $7F5FC6
+Beetle_XHi               = $7F5FC7
+Beetle_YLo               = $7F5FC8
+Beetle_YHi               = $7F5FC9
+Beetle_Dir               = $7F5FCA
+Beetle_Anim              = $7F5FCB
+Beetle_SavedRoomLo       = $7F5FCC
+Beetle_SavedRoomHi       = $7F5FCD
+Beetle_PrevHp            = $7F5FCE
+Beetle_CamPrevX          = $7F5FCF
+Beetle_CamPrevY          = $7F5FD0
+Tempest_State            = $7F5FD1
+Tempest_Timer            = $7F5FD2
+Tempest_BoltCount        = $7F5FD3
+Tempest_Bolt0XLo         = $7F5FD4
+Tempest_Bolt0XHi         = $7F5FD5
+Tempest_Bolt0YLo         = $7F5FD6
+Tempest_Bolt0YHi         = $7F5FD7
+Tempest_Bolt1XLo         = $7F5FD8
+Tempest_Bolt1XHi         = $7F5FD9
+Tempest_Bolt1YLo         = $7F5FDA
+Tempest_Bolt1YHi         = $7F5FDB
+Tempest_Bolt2XLo         = $7F5FDC
+Tempest_Bolt2XHi         = $7F5FDD
+Tempest_Bolt2YLo         = $7F5FDE
+Tempest_Bolt2YHi         = $7F5FDF
+Tempest_SavedRoomLo      = $7F5FE0
+Tempest_SavedRoomHi      = $7F5FE1
+Lens_Active              = $7F5FE2
+Lens_DrainTimer          = $7F5FE3
+Lens_PpuSaved            = $7F5FE4
+Lens_HdmaActive          = $7F5FE5
+Lens_SavedRoomLo         = $7F5FE6
+Lens_SavedRoomHi         = $7F5FE7
+Lens_SavedTM             = $7F5FE8
+Lens_SavedTS             = $7F5FE9
+Lens_SavedTMW            = $7F5FEA
+Lens_SavedW12            = $7F5FEB
+Lens_SavedWOBJ           = $7F5FEC
+Lens_SavedCGWSEL         = $7F5FED
+Lens_SavedCGADSUB        = $7F5FEE
+Lens_SavedHDMAEN         = $7F5FEF
+Lens_SavedColR           = $7F5FF0
+Lens_SavedColG           = $7F5FF1
+Lens_SavedColB           = $7F5FF2
+Col21_WramEnd            = $7F5FF4
 
 SprY         = $0D00
 SprX         = $0D10
@@ -165,8 +170,16 @@ class Col21Fixture(Fixture):
         super().__init__(lib, rom, labels)
         self.stubs = {STUB_OAM_C: "oam_c"}
         self.oam_records: list[tuple[int, int, int]] = []
+        self.hdma_regs: dict[int, int] = {}
         self._oam_c_off = 0x0000
         self.cpu.db = 0x07
+
+    def write(self, a: int, v: int):
+        # Capture SNES HDMA Channel 5 ($004350..$00435F) hardware register writes cleanly
+        if 0x004350 <= a <= 0x00435F:
+            self.hdma_regs[a] = v & 0xFF
+            return
+        super().write(a, v)
 
     def stub(self, name: str):
         if name == "oam_c":
@@ -300,23 +313,32 @@ class TestCol21Items(unittest.TestCase):
         # DrawMenuIcons writes exact locked 2bpp tilemap words for owned items
         fx.run_jsl("Col21_DrawMenuIcons_Long", m16=True, x16=True, db=0x2D)
         self.assertEqual(fx.word16(0x1108 + (7 * 64) + (17 * 2)), 0x3452)   # Beetle TL
-        self.assertEqual(fx.word16(0x1108 + (10 * 64) + (17 * 2)), 0x3454)  # Thunder Rod TL
+        self.assertEqual(fx.word16(0x1108 + (10 * 64) + (17 * 2)), 0x20F5)  # Switch Hook TL (lossless +2px shift)
+        self.assertEqual(fx.word16(0x1108 + (10 * 64) + (18 * 2)), 0x24A7)  # Switch Hook TR
         self.assertEqual(fx.word16(0x1108 + (13 * 64) + (17 * 2)), 0x2C5C)  # Lens TL
-        self.assertEqual(fx.word16(0x1108 + (16 * 64) + (17 * 2)), 0x3CA7)  # Farore TL
+        self.assertEqual(fx.word16(0x1108 + (16 * 64) + (17 * 2)), 0x2854)  # Tempest Harp A TL
 
         # Y-HUD and X-HUD drawing helpers write exact tilemap words
         fx.run_jsl("Col21_HudDrawY_Long", x=0x0020, m16=True, x16=True, db=0x2E)
-        self.assertEqual(fx.word16(0x7EC776), 0x3454)
-        self.assertEqual(fx.word16(0x7EC7B6), 0x2C59)
+        self.assertEqual(fx.word16(0x7EC776), 0x20F5)
+        self.assertEqual(fx.word16(0x7EC778), 0x24A7)
+        self.assertEqual(fx.word16(0x7EC7B6), 0x24A9)
+        self.assertEqual(fx.word16(0x7EC7B8), 0x244B)
         fx.run_jsl("Col21_HudDrawX_Long", y=0x0022, m16=True, x16=True, db=0x54)
-        self.assertEqual(fx.word16(0x7EC770), 0x3CA7)
-        self.assertEqual(fx.word16(0x7EC7B2), 0xFCA7)
+        self.assertEqual(fx.word16(0x7EC770), 0x2854)
+        self.assertEqual(fx.word16(0x7EC772), 0x2858)
+        self.assertEqual(fx.word16(0x7EC7B0), 0x2859)
+        self.assertEqual(fx.word16(0x7EC7B2), 0x285B)
 
-        # Footer name copy writes 14 non-zero tiles to $7E1692
+        # Footer name copy writes 14 centered tiles to $7E1692
+        fx.run_jsl("Col21_DrawItemName_Long", a=0x20, db=0x2D)
+        self.assertEqual(fx.word16(0x1692 + 2), 0x2562)  # 'S' of _SWITCH_HOOK__
         fx.run_jsl("Col21_DrawItemName_Long", a=0x21, db=0x2D)
-        self.assertEqual(fx.word16(0x1692), 0x255B)  # 'L' of LENS_OF_TRUTH_
+        self.assertEqual(fx.word16(0x1692), 0x255B)      # 'L' of LENS_OF_TRUTH_
+        fx.run_jsl("Col21_DrawItemName_Long", a=0x22, db=0x2D)
+        self.assertEqual(fx.word16(0x1692 + 2), 0x2563)  # 'T' of _TEMPEST_HARP_
 
-    def test_clockwork_beetle_launch_steer_pickup_switch_enemy_cancel_and_sfx(self):
+    def test_clockwork_beetle_v2_launch_steer_oam_pickup_switch_enemy_and_smooth_return(self):
         fx = self.make_fx()
         fx.setup_link(x=0x0100, y=0x0100, facing=6, module=0x0B, indoors=0)  # Special OW $0B supported!
         fx.put(0x7EF45A, 1)  # ClockworkBeetleOwned
@@ -337,7 +359,7 @@ class TestCol21Items(unittest.TestCase):
         self.assertEqual(fx.get(0x0D30), 0x01)
         self.assertEqual(fx.get(0x012F), 0x0B, "Pickup pull must play SFX3.0B")
 
-        # OAM render preserves DP $00..$0F and emits 2 Region C sprites
+        # OAM render preserves DP $00..$0F and emits 16x16 beetle ($09, size=2) + 8x8 drop shadow ($6C)
         fx.reset_oam()
         sentinels = {i: 0xB0 + i for i in range(16)}
         for k, v in sentinels.items():
@@ -345,142 +367,163 @@ class TestCol21Items(unittest.TestCase):
         fx.run_jsl("Col21Items_RenderOam", db=0x0D)
         for k, v in sentinels.items():
             self.assertEqual(fx.get(k), v, f"RenderOam clobbered DP ${k:02X}")
-        self.assertEqual(len(fx.read_oam()), 2)
+        oam = fx.read_oam()
+        self.assertEqual(len(oam), 2)
+        self.assertEqual((oam[0][2], oam[0][4]), (0x09, 0x02), "Beetle sprite 0 is 16x16 custom tile $09")
+        self.assertEqual((oam[1][2], oam[1][4]), (0x6C, 0x00), "Beetle sprite 1 is 8x8 drop shadow $6C")
 
-        # Hit Crystal Switch ($1E) -> flips PEGCOLOR ($7EC172), plays SFX3.25, ends flight
-        bx, by = fx.word16(0x7F5FC7), fx.word16(0x7F5FC9)
+        # Hit Crystal Switch ($1E) -> flips PEGCOLOR ($7EC172), plays SFX3.25; in Special OW $0B releases directly
+        bx, by = fx.word16(0x7F5FC6), fx.word16(0x7F5FC8)
         fx.place_sprite(1, 0x1E, bx, by, state=9, hp=1)
         fx.put(0x7EC172, 0); fx.put(0x012F, 0); fx.put(0xF0, 0x00)
         fx.run_jsl("Col21Items_FrameTick")
         self.assertEqual(fx.get(0x7EC172), 1)
         self.assertEqual(fx.get(0x012F), 0x25, "Crystal switch must play SFX3.25")
-        self.assertEqual(fx.get(0x7F5FC4), 0)
+        self.assertEqual(fx.get(0x7F5FC4), 0, "Special OW $0B releases immediately")
         self.assertEqual(fx.get(0x02E4), 0)
 
-        # Relaunch and hit damageable enemy -> deals 2 dmg, stuns, SFX3.08, cancels flight
+        # In Dungeon ($07), hitting an enemy deals 2 dmg + stuns + enters State 2 smooth camera return!
+        fx.setup_link(x=0x0100, y=0x0100, facing=6, module=0x07, indoors=1)
         fx.put(0xF4, 0x40); fx.put(0x012F, 0)
         fx.run_jsl("Col21Items_Dispatch", a=0x1F)
-        bx, by = fx.word16(0x7F5FC7), fx.word16(0x7F5FC9)
+        bx, by = fx.word16(0x7F5FC6), fx.word16(0x7F5FC8)
         fx.place_sprite(2, 0x41, bx, by, state=9, hp=5)
         fx.put(0xF4, 0x00); fx.put(0x012F, 0)
         fx.run_jsl("Col21Items_FrameTick")
         self.assertEqual(fx.get(0x0E50 + 2), 3)
         self.assertEqual(fx.get(0x0DD0 + 2), 0x0B)
         self.assertEqual(fx.get(0x012F), 0x08, "Enemy hit must play SFX3.08")
+        self.assertEqual(fx.get(0x7F5FC4), 2, "Dungeon Beetle enters State 2 smooth camera return")
+        self.assertEqual(fx.get(0x02E4), 1, "Stance stays locked while camera glides home")
+        # Frame 1 records current $E2/$E8; Frame 2 detects camera settled and releases Link!
+        fx.run_jsl("Col21Items_FrameTick")
+        self.assertEqual(fx.get(0x7F5FC4), 2)
+        fx.run_jsl("Col21Items_FrameTick")
         self.assertEqual(fx.get(0x7F5FC4), 0)
+        self.assertEqual(fx.get(0x02E4), 0)
 
-    def test_thunder_rod_bolt_chain_lightning_normal_and_wet_radius_and_sfx(self):
-        # 1. Dry floor: chains to enemy at 40 px, misses enemy at 64 px
-        fx = self.make_fx()
-        fx.setup_link(x=0x0100, y=0x0100, facing=6, module=0x07, indoors=1)
-        fx.put(0x7EF45B, 1)  # ThunderRodOwned
-        fx.put(0xF4, 0x40)
-        fx.run_jsl("Col21Items_Dispatch", a=0x20)
-        self.assertEqual(fx.get(0x7F5FCF), 1)
-        self.assertEqual(fx.get(0x7EF36E), 0x3C, "Thunder Rod costs 4 MP")
-        self.assertEqual(fx.get(0x012F), 0x26, "Thunder Rod cast must play SFX3.26 (Ether/electric)")
-
-        # Primary at x=$011C, near secondary at +40px, far enemy at +64px
-        fx.place_sprite(0, 0x41, 0x011C, 0x0104, state=9, hp=8)
-        fx.place_sprite(1, 0x41, 0x0144, 0x0104, state=9, hp=8)  # dx=40 (<=48)
-        fx.place_sprite(2, 0x41, 0x015C, 0x0104, state=9, hp=8)  # dx=64 (>48)
-        fx.put(0x012F, 0)
-        for _ in range(4):
-            fx.run_jsl("Col21Items_FrameTick")
-        self.assertEqual(fx.get(0x7F5FCF), 2, "Should enter chain-spark display state")
-        self.assertEqual(fx.get(0x012F), 0x01, "Thunder strike must play SFX3.01 (MagicBat_SpawnLightning)")
-        self.assertEqual(fx.get(0x0E50 + 0), 4, "Primary takes 4 shock dmg")
-        self.assertEqual(fx.get(0x0E50 + 1), 5, "Near secondary takes 3 chain dmg")
-        self.assertEqual(fx.get(0x0E50 + 2), 8, "Far enemy (>48px) untouched on dry floor")
-
-        # 2. Wet/Storm condition expands chain radius to 72 px (hits dx=64!)
-        fx2 = self.make_fx()
-        fx2.setup_link(x=0x0100, y=0x0100, facing=6, module=0x09, indoors=0)
-        fx2.put(0x7EF45B, 1)
-        fx2.put(0x7EF3D6, 0x01)  # StoryProgress2 rain storm active
-        fx2.put(0xF4, 0x40)
-        fx2.run_jsl("Col21Items_Dispatch", a=0x20)
-        fx2.place_sprite(0, 0x41, 0x011C, 0x0104, state=9, hp=8)
-        fx2.place_sprite(1, 0x41, 0x015C, 0x0104, state=9, hp=8)  # dx=64 (<=72!)
-        for _ in range(4):
-            fx2.run_jsl("Col21Items_FrameTick")
-        self.assertEqual(fx2.get(0x0E50 + 1), 5, "Rain storm expands chain-lightning radius to 72 px")
-
-    def test_lens_of_truth_toggle_ppu_restore_mp_drain_and_sfx(self):
+    def test_lens_of_truth_hdma_circular_window_lamp_fallback_mp_drain_and_restore(self):
+        # 1. Indoors normal lighting WITH vanilla HDMA Ch7 ($9B=$80) active -> HDMA Ch5 circular Window 2 ($2128/$2129)!
         fx = self.make_fx()
         fx.setup_link(x=0x0100, y=0x0100, module=0x07, indoors=1, mp=2)
         fx.put(0x7EF45C, 1)  # LensOfTruthOwned
-        fx.put(0x1C, 0x17); fx.put(0x1D, 0x04); fx.put(0x9A, 0x20)
+        orig_ppu = (0x17, 0x04, 0x00, 0x33, 0x33, 0x00, 0x20, 0x80, 0x20, 0x40, 0x80)
+        for reg, val in zip((0x1C, 0x1D, 0x1E, 0x96, 0x98, 0x99, 0x9A, 0x9B, 0x9C, 0x9D, 0x9E), orig_ppu):
+            fx.put(reg, val)
 
-        # Activate -> SFX2.14 (Cape on), strips BG2 occlusion bit in $1C indoors
         fx.put(0xF4, 0x40)
         fx.run_jsl("Col21Items_Dispatch", a=0x21)
-        self.assertEqual(fx.get(0x7F5FDF), 1)
-        self.assertEqual(fx.get(0x012E), 0x14, "Lens activate must play SFX2.14 (Cape shimmer on)")
-        self.assertEqual(fx.get(0x1C), 0x15)
-        self.assertEqual(fx.get(0x1D), 0x06)
+        self.assertEqual(fx.get(0x7F5FE2), 1, "Lens_Active must be 1")
+        self.assertEqual(fx.get(0x7F5FE5), 1, "Lens_HdmaActive must be 1 even alongside vanilla Ch7 ($80)!")
+        self.assertEqual(fx.get(0x012E), 0x14, "Lens activate must play SFX2.14")
+        # HDMA Channel 5 programmed for 2-byte direct write ($01) to WH2/WH3 ($28 = Window 2) from $7ED000!
+        self.assertEqual(fx.hdma_regs.get(0x4350), 0x01)
+        self.assertEqual(fx.hdma_regs.get(0x4351), 0x28)
+        self.assertEqual(fx.hdma_regs.get(0x4352), 0x00)
+        self.assertEqual(fx.hdma_regs.get(0x4353), 0xD0)
+        self.assertEqual(fx.hdma_regs.get(0x4354), 0x7E)
+        self.assertEqual(fx.get(0x9B), 0xA0, "HDMAENQ preserves Ch7 ($80) and enables Ch5 ($20)")
+        self.assertEqual(fx.get(0x98) & 0xF0, 0x80, "WOBJSELQ enables pure Color Window 2")
+        self.assertEqual(fx.get(0x99), 0x20, "CGWSEL prevents color math INSIDE circle (bright Link!)")
+        self.assertEqual(fx.get(0x9A), 0xB3, "CGADSUB subtracts twilight indigo on BG1/BG2/OBJ/BD (HUD BG3 crisp!)")
+        self.assertEqual(fx.get(0x96) & 0xF0, 0x80, "Indoors W12SEL masks BG2 purely via Window 2")
+        self.assertEqual(fx.get(0x1E) & 0x02, 0x02, "Indoors TMW enables BG2 windowing")
+        # Verify $7ED000 HDMA table contains valid closed-above + circular WH0<WH1 + terminator $00
+        tbl = bytes(fx.get(0x7ED000 + i) for i in range(256))
+        self.assertIn(0x00, tbl[3:], "HDMA table must terminate with $00")
+        # Mid-circle scanline should have WH0 < WH1 centered near Link SX (0x100 - 0xA0 + 8 = 0x68 = 104)
+        self.assertEqual(tbl[1:3], bytes([0xFF, 0x00]), "Scanlines above circle must close window (WH0>WH1)")
 
-        # Manual toggle off -> SFX2.15 (Cape off) & exact PPU restore
+        # Manual toggle off -> SFX2.15 & exact byte-for-byte PPU restore!
         fx.put(0x012E, 0); fx.put(0xF4, 0x40)
         fx.run_jsl("Col21Items_Dispatch", a=0x21)
-        self.assertEqual(fx.get(0x7F5FDF), 0)
-        self.assertEqual(fx.get(0x012E), 0x15, "Lens deactivate must play SFX2.15 (Cape shimmer off)")
-        self.assertEqual((fx.get(0x1C), fx.get(0x1D), fx.get(0x9A)), (0x17, 0x04, 0x20))
+        self.assertEqual(fx.get(0x7F5FE2), 0)
+        self.assertEqual(fx.get(0x012E), 0x15, "Lens deactivate must play SFX2.15")
+        cur_ppu = tuple(fx.get(r) for r in (0x1C, 0x1D, 0x1E, 0x96, 0x98, 0x99, 0x9A, 0x9B, 0x9C, 0x9D, 0x9E))
+        self.assertEqual(cur_ppu, orig_ppu, "Manual Lens off must restore every PPU/HDMA mirror byte-for-byte")
 
-        # Re-activate and drain MP over 32 frames -> auto-deactivates cleanly & restores PPU
+        # 2. Re-activate and drain MP over 32 frames -> auto-deactivates cleanly & restores PPU
         fx.put(0xF4, 0x40)
         fx.run_jsl("Col21Items_Dispatch", a=0x21)
         for _ in range(34):
             fx.run_jsl("Col21Items_FrameTick")
         self.assertEqual(fx.get(0x7EF36E), 0)
-        self.assertEqual(fx.get(0x7F5FDF), 0)
-        self.assertEqual((fx.get(0x1C), fx.get(0x1D), fx.get(0x9A)), (0x17, 0x04, 0x20))
+        self.assertEqual(fx.get(0x7F5FE2), 0)
+        cur_ppu = tuple(fx.get(r) for r in (0x1C, 0x1D, 0x1E, 0x96, 0x98, 0x99, 0x9A, 0x9B, 0x9C, 0x9D, 0x9E))
+        self.assertEqual(cur_ppu, orig_ppu, "0-MP auto-off must restore every PPU/HDMA mirror")
 
-    def test_farores_wind_outdoors_buzz_anchor_warp_cross_room_and_clear(self):
+        # 3. Dark room Lamp active ($0458 != 0) -> Lamp-safe fallback (does NOT touch HDMA Ch5!)
+        fx2 = self.make_fx()
+        fx2.setup_link(x=0x0100, y=0x0100, module=0x07, indoors=1, mp=0x10)
+        fx2.put(0x7EF45C, 1); fx2.put(0x0458, 1); fx2.put(0x1C, 0x17); fx2.put(0x1D, 0x04)
+        fx2.put(0xF4, 0x40)
+        fx2.run_jsl("Col21Items_Dispatch", a=0x21)
+        self.assertEqual(fx2.get(0x7F5FE2), 1)
+        self.assertEqual(fx2.get(0x7F5FE5), 0, "Lamp active must use fallback without HDMA Ch5")
+        self.assertEqual(fx2.get(0x9B) & 0x20, 0, "HDMAENQ bit 5 untouched during Lamp fallback")
+        self.assertEqual(fx2.get(0x1C), 0x15, "Lamp fallback strips BG2 occlusion bit cleanly")
+
+    def test_tempest_harp_aloft_cast_thunderbolts_switches_storm_radius_and_fallback(self):
+        # 1. Dry indoor room: 6 MP, State 1 raised-aloft melody (SFX3.2A) -> State 2 thunderbolts (SFX3.01)
         fx = self.make_fx()
-        fx.put(0x7EF45D, 1)  # FaroresWindOwned
-
-        # 1. Outdoors -> error buzz SFX2.3C, no anchor written
-        fx.setup_link(module=0x09, indoors=0, mp=0x40)
-        fx.put(0xF4, 0x40)
+        fx.setup_link(x=0x0100, y=0x0100, facing=2, module=0x07, indoors=1, mp=0x40)
+        fx.put(0x7EF45D, 1)  # TempestHarpOwned
+        # Near foe at +48px (<=96px), crystal switch at -40px, far foe at +112px (>96px dry)
+        fx.place_sprite(0, 0x41, 0x0130, 0x0100, state=9, hp=10)
+        fx.place_sprite(1, 0x1E, 0x00D8, 0x0100, state=9, hp=1)
+        fx.place_sprite(2, 0x41, 0x0170, 0x0100, state=9, hp=10)
+        fx.put(0x7EC172, 0); fx.put(0xF4, 0x40); fx.put(0x012F, 0)
         fx.run_jsl("Col21Items_Dispatch", a=0x22)
-        self.assertEqual(fx.get(0x012E), 0x3C)
-        self.assertEqual(fx.get(0x7EF465), 0)
+        self.assertEqual(fx.get(0x7F5FD1), 1, "Tempest Harp starts State 1 raised-aloft melody")
+        self.assertEqual(fx.get(0x7EF36E), 0x3A, "Tempest Harp costs 6 MP")
+        self.assertEqual(fx.get(0x012F), 0x2A, "Harp cast plays SFX3.2A mystical chord")
+        self.assertEqual(fx.get(0x02E4), 1, "Stance locked while playing Tempest Harp")
 
-        # 2. Indoors -> set anchor (8 MP, SFX3.2A wind crystal chime)
-        fx.setup_link(x=0x0120, y=0x0140, module=0x07, indoors=1, room=0x0042, dungeon=0x04, mp=0x40)
-        fx.put(0xEE, 1); fx.put(0xF4, 0x40); fx.put(0x012F, 0)
-        fx.run_jsl("Col21Items_Dispatch", a=0x22)
-        self.assertEqual(fx.get(0x7EF36E), 0x38, "Anchor set costs 8 MP")
-        self.assertEqual(fx.get(0x012F), 0x2A, "Anchor set must play SFX3.2A")
-        self.assertEqual(fx.word16(0x7EF45E), 0x0042)
-        self.assertEqual(fx.get(0x7EF460), 0x04)
-        self.assertEqual(fx.get(0x7EF465), 0x03)  # valid bit0 | layer 1 << 1
+        # OAM in State 1 emits 7 Region C sprites with 16x16 custom Option A harp ($09, size=2)
+        fx.reset_oam()
+        fx.run_jsl("Col21Items_RenderOam", db=0x0D)
+        oam1 = fx.read_oam()
+        self.assertEqual(len(oam1), 7)
+        self.assertEqual((oam1[0][2], oam1[0][4]), (0x09, 0x02), "Raised harp uses 16x16 custom tile $09")
 
-        # 3. Same-room warp from afar -> snaps X/Y/Layer, costs 4 MP, plays SFX2.33 (Mirror warp)
-        fx.set_word(0x22, 0x0180); fx.set_word(0x20, 0x0190); fx.put(0xEE, 0)
-        fx.put(0xF4, 0x40); fx.put(0x012E, 0)
-        fx.run_jsl("Col21Items_Dispatch", a=0x22)
-        self.assertEqual(fx.get(0x7EF36E), 0x34)
-        self.assertEqual((fx.word16(0x22), fx.word16(0x20), fx.get(0xEE)), (0x0120, 0x0140, 1))
-        self.assertEqual(fx.get(0x012E), 0x33, "Warp must play SFX2.33 (Mirror warp swoosh)")
+        # Run 22 windup frames -> triggers State 2 thunderbolt strikes!
+        fx.put(0xF4, 0x00); fx.put(0x012F, 0)
+        for _ in range(22):
+            fx.run_jsl("Col21Items_FrameTick")
+        self.assertEqual(fx.get(0x7F5FD1), 2, "Enters State 2 thunderbolt display")
+        self.assertEqual(fx.get(0x012F), 0x01, "Thunderbolts play SFX3.01 (MagicBat_SpawnLightning)")
+        self.assertEqual(fx.get(0x0E50 + 0), 4, "Near foe takes 6 thunder dmg (10->4)")
+        self.assertEqual(fx.get(0x0DD0 + 0), 0x0B, "Struck foe is stunned")
+        self.assertEqual(fx.get(0x7EC172), 1, "Nearby crystal switch toggled by lightning")
+        self.assertEqual(fx.get(0x0E50 + 2), 10, "Far foe at 112px untouched on dry floor")
 
-        # 4. Cross-room warp -> triggers Submode $15 transition + snaps on $11 -> $00
-        fx.set_word(0xA0, 0x0055); fx.set_word(0x22, 0x0080); fx.set_word(0x20, 0x0090); fx.put(0xEE, 0)
-        fx.put(0xF4, 0x40); fx.put(0x012E, 0)
-        fx.run_jsl("Col21Items_Dispatch", a=0x22)
-        self.assertEqual(fx.get(0x11), 0x15)
-        self.assertEqual(fx.word16(0xA0), 0x0042)
-        self.assertEqual(fx.get(0x012E), 0x33)
-        fx.put(0x11, 0x00)
-        fx.run_jsl("Col21Items_FrameTick")
-        self.assertEqual((fx.word16(0x22), fx.word16(0x20), fx.get(0xEE)), (0x0120, 0x0140, 1))
-        self.assertEqual(fx.get(0x7F5FE7), 0)
+        # Run 18 strike frames -> ends cleanly and unlocks stance
+        for _ in range(18):
+            fx.run_jsl("Col21Items_FrameTick")
+        self.assertEqual(fx.get(0x7F5FD1), 0)
+        self.assertEqual(fx.get(0x02E4), 0)
 
-        # 5. Leaving dungeon ($1B=0) auto-clears anchor cleanly
-        fx.put(0x1B, 0); fx.put(0x10, 0x09)
-        fx.run_jsl("Col21Items_FrameTick")
-        self.assertEqual(fx.get(0x7EF465), 0)
+        # 2. Rain storm expands thunder radius to 120 px (hits foe at +112px!)
+        fx2 = self.make_fx()
+        fx2.setup_link(x=0x0100, y=0x0100, module=0x09, indoors=0, mp=0x40)
+        fx2.put(0x7EF45D, 1); fx2.put(0x7EF3D6, 0x01)
+        fx2.place_sprite(0, 0x41, 0x0170, 0x0100, state=9, hp=10)
+        fx2.put(0xF4, 0x40)
+        fx2.run_jsl("Col21Items_Dispatch", a=0x22)
+        fx2.put(0xF4, 0x00)
+        for _ in range(22):
+            fx2.run_jsl("Col21Items_FrameTick")
+        self.assertEqual(fx2.get(0x0E50 + 0), 4, "Rain storm expands Tempest Harp radius to 120 px")
+
+        # 3. No targets in range -> dramatic 3-bolt sky triangle fallback (BoltCount == 3)!
+        fx3 = self.make_fx()
+        fx3.setup_link(x=0x0100, y=0x0100, module=0x09, indoors=0, mp=0x40)
+        fx3.put(0x7EF45D, 1); fx3.put(0xF4, 0x40)
+        fx3.run_jsl("Col21Items_Dispatch", a=0x22)
+        fx3.put(0xF4, 0x00)
+        for _ in range(22):
+            fx3.run_jsl("Col21Items_FrameTick")
+        self.assertEqual(fx3.get(0x7F5FD3), 3, "Empty room fallback spawns 3-bolt triangle around Link")
 
 
 if __name__ == "__main__":

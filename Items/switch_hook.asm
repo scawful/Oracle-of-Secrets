@@ -169,6 +169,28 @@ SwitchHook_PlaceKey:
   RTS
 }
 
+; Shared Switch Hook ownership/selection check (M/X=8, DBR mirrors low WRAM).
+; Accepts col 21 Switch Hook ($20, SwitchHookCol21Owned == 1) OR legacy
+; Hookshot-slot Switch Hook ($03, $7EF342 == 2 after Goldstar migration $A5).
+; Out: C=1 allowed, C=0 refused. Preserves X, Y.
+SwitchHook_ItemAllowed:
+{
+  LDA.w $0304 : CMP.b #$0E : BNE .no
+  %SelectedItem()
+if defined("COL21_ITEMS_SRAM_DEFINED")
+  CMP.b #$20 : BNE .chk_legacy
+    LDA.l SwitchHookCol21Owned : CMP.b #$01 : BNE .no
+    SEC : RTS
+  .chk_legacy
+endif
+  CMP.b #$03 : BNE .no
+  LDA.l GoldstarInventoryVersion : CMP.b #$A5 : BNE .no
+  LDA.l $7EF342 : CMP.b #$02 : BNE .no
+  SEC : RTS
+  .no
+  CLC : RTS
+}
+
 ; Called once from BeginGoldstarOrHookshot, before ancilla creation.
 ; Entry/exit: preserve full A/X/Y, P and DBR; no caller scratch used.
 SwitchHook_Init:
@@ -176,14 +198,7 @@ SwitchHook_Init:
   PHP : REP #$30 : PHA : PHX : PHY : PHB
   PHK : PLB : SEP #$30
   STZ.w !SwitchHookActive
-  ; Preserved for future Hookshot trade-back minigame: activates only on the
-  ; Hookshot slot ($03) after Goldstar migration ($A5) when $7EF342 == 2.
-  ; Logical item $1D ($7EF3AE) is now exclusively owned by Items/gust_jar.asm.
-  %SelectedItem()
-  CMP.b #$03 : BNE .done
-  LDA.w $0304 : CMP.b #$0E : BNE .done
-  LDA.l GoldstarInventoryVersion : CMP.b #$A5 : BNE .done
-  LDA.l $7EF342 : CMP.b #$02 : BNE .done
+  JSR SwitchHook_ItemAllowed : BCC .done
   STZ.w !SwitchHookBeat
   STZ.w !SwitchHookTarget
   STZ.w !SwitchHookTile
@@ -258,11 +273,7 @@ SwitchHook_Tick:
   CMP.b #$16 : BEQ .submodule_ok          ; Module07_16_UpdatePegs
   CMP.b #$17 : BNE .cancel                ; Module07_17_PressurePlate
   .submodule_ok
-  %SelectedItem()
-  CMP.b #$03 : BNE .cancel
-  LDA.w $0304 : CMP.b #$0E : BNE .cancel
-  LDA.l GoldstarInventoryVersion : CMP.b #$A5 : BNE .cancel
-  LDA.l $7EF342 : CMP.b #$02 : BNE .cancel
+  JSR SwitchHook_ItemAllowed : BCC .cancel
   LDA.b $1B : BEQ .place                  ; layer is a dungeon key only
   LDA.b $EE : CMP.w !SwitchHookLayer : BNE .cancel
   .place
@@ -480,10 +491,11 @@ SwitchHook_DungeonCamera:
   ; Module07 reaches this after every submodule, including transitions and
   ; non-default Link states. Unlike the item tick, this is not mask-gated.
   JSR SwitchHook_HeldEnemyValid
-  LDA.w !SwitchHookActive : CMP.b #!SwitchHookTag : BNE .done
+  LDA.w !SwitchHookActive : CMP.b #!SwitchHookTag : BNE .chk_beetle_uw
   LDA.w !SwitchHookBeat : CMP.b #!SwitchHookSwap : BCC .done
   LDA.b $5D : CMP.b #$13 : BNE .done
   LDA.b $11 : BNE .done
+.do_uw_step
   JSR SwitchHook_CameraStep
   LDA.b $30 : ORA.b $31 : BEQ .done
   PHK : PEA.w .return-1
@@ -499,6 +511,38 @@ SwitchHook_DungeonCamera:
   PLP
   REP #$21 : LDA.b $E2
   RTL
+.chk_beetle_uw
+if defined("COL21_ITEMS_WRAM_DEFINED")
+  LDA.l Beetle_Active : BEQ .done
+  LDA.b $11 : BNE .done
+  LDA.l Beetle_Active : CMP.b #$02 : BNE .beetle_fly_uw
+    LDA.b $E2 : STA.l Beetle_CamPrevX
+    LDA.b $E8 : STA.l Beetle_CamPrevY
+    BRA .do_uw_step
+.beetle_fly_uw
+  ; Pan dungeon camera smoothly across quadrants following Clockwork Beetle!
+  REP #$20
+  LDA.b $20 : PHA : LDA.b $22 : PHA : LDA.b $24 : PHA
+  LDA.l Beetle_YLo : STA.b $20
+  LDA.l Beetle_XLo : STA.b $22
+  STZ.b $24
+  SEP #$20
+  LDA.b $78 : PHA : STZ.b $78
+  JSR SwitchHook_CameraStep
+  LDA.b $30 : ORA.b $31 : BEQ .b_uw_restore
+    PHK : PEA.w .b_uw_ret-1
+    PEA.w $8052
+    JML $02BA31
+  .b_uw_ret
+  SEP #$30
+  STZ.b $30 : STZ.b $31
+.b_uw_restore
+  PLA : STA.b $78
+  REP #$20
+  PLA : STA.b $24 : PLA : STA.b $22 : PLA : STA.b $20
+  SEP #$20
+endif
+  BRA .done
 }
 
 ; Module09 at $02A5CC (see hook above). From the swap frame on, this frame's
@@ -516,14 +560,16 @@ SwitchHook_OverworldCamera:
   PHB : PHK : PLB
   SEP #$30
   STZ.w !SwitchHookHeld       ; dungeon weight cannot follow Link outdoors
-  LDA.w !SwitchHookActive : CMP.b #!SwitchHookTag : BNE .vanilla
-  LDA.w !SwitchHookBeat : CMP.b #!SwitchHookSwap : BCC .vanilla
-  LDA.b $5D : CMP.b #$13 : BNE .vanilla
-  LDA.b $11 : BNE .vanilla
+  LDA.w !SwitchHookActive : CMP.b #!SwitchHookTag : BNE .chk_beetle_ow
+  LDA.w !SwitchHookBeat : CMP.b #!SwitchHookSwap : BCS + : BRL .vanilla : +
+  LDA.b $5D : CMP.b #$13 : BEQ + : BRL .vanilla : +
+  LDA.b $11 : BEQ + : BRL .vanilla : +
+.do_ow_step
   JSR SwitchHook_OverworldCameraStep
   JSL Overworld_OperateCameraScroll_Long
   SEP #$30
   STZ.b $30 : STZ.b $31
+.skip_vanilla_ow
   PLB : PLP
   ; Return past JSR Overworld_OperateCameraScroll ($02A5D0, 3 bytes).
   PHP
@@ -531,6 +577,33 @@ SwitchHook_OverworldCamera:
   LDA.b $02,S : CLC : ADC.w #$0003 : STA.b $02,S
   PLP
   RTL
+.chk_beetle_ow
+if defined("COL21_ITEMS_WRAM_DEFINED")
+  LDA.l Beetle_Active : BEQ .vanilla
+  LDA.b $11 : BNE .vanilla
+  LDA.l Beetle_Active : CMP.b #$02 : BNE .beetle_fly_ow
+    LDA.b $E2 : STA.l Beetle_CamPrevX
+    LDA.b $E8 : STA.l Beetle_CamPrevY
+    BRA .do_ow_step
+.beetle_fly_ow
+  ; Pan overworld camera smoothly across large areas following Clockwork Beetle!
+  REP #$20
+  LDA.b $20 : PHA : LDA.b $22 : PHA : LDA.b $24 : PHA
+  LDA.l Beetle_YLo : STA.b $20
+  LDA.l Beetle_XLo : STA.b $22
+  STZ.b $24
+  SEP #$20
+  LDA.b $78 : PHA : STZ.b $78
+  JSR SwitchHook_OverworldCameraStep
+  JSL Overworld_OperateCameraScroll_Long
+  SEP #$30
+  STZ.b $30 : STZ.b $31
+  PLA : STA.b $78
+  REP #$20
+  PLA : STA.b $24 : PLA : STA.b $22 : PLA : STA.b $20
+  SEP #$20
+  BRA .skip_vanilla_ow
+endif
   .vanilla
   PLB : PLP
   RTL
@@ -690,11 +763,7 @@ SwitchHook_ContextValid:
   LDA.b $10 : CMP.w !SwitchHookMode : BNE .no
   LDA.b $11 : ORA.w $037E : BNE .no
   LDA.b $5D : CMP.b #$13 : BNE .no
-  LDA.w $0304 : CMP.b #$0E : BNE .no
-  %SelectedItem()
-  CMP.b #$03 : BNE .no
-  LDA.l GoldstarInventoryVersion : CMP.b #$A5 : BNE .no
-  LDA.l $7EF342 : CMP.b #$02 : BNE .no
+  JSR SwitchHook_ItemAllowed : BCC .no
   LDA.b $10 : CMP.b #$09 : BEQ .overworld
   CMP.b #$07 : BNE .no
   LDA.b $1B : CMP.b #$01 : BNE .no

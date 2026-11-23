@@ -304,12 +304,27 @@ HelixBeam_YHi               = $7ECF18
 HelixBeam_AreaKey           = $7ECF19 ; area/room low byte stamp
 HelixBeam_SpinPhase         = $7ECF1A ; helix wave oscillation counter
 ManaRing_Timer              = $7ECF1B ; 0..95 frame counter (+1 MP every 96 frames up to $80)
-ExtraMask_Reserved0         = $7ECF1C
-ExtraMask_Reserved1         = $7ECF1D
-ExtraMask_Reserved2         = $7ECF1E
-ExtraMask_Reserved3         = $7ECF1F
-ExtraMask_WramEnd           = $7ECF20
-assert ExtraMask_WramEnd == $7ECF20 && ExtraMask_WramEnd <= $7EE000
+FrogTongue_Hold             = $7ECF1C ; brief 3-frame peak/hit snap hold
+HelixTempest_Timer          = $7ECF1D ; Fierce Deity Y Helix Tempest Spin timer (28..0)
+HelixTempest_Dist           = $7ECF1E ; radial Helix beam distance (8..112 px)
+HelixTempest_WaveMask       = $7ECF1F ; bit0=U, bit1=D, bit2=L, bit3=R active radial beams
+HelixTempest_SavedDir       = $7ECF20 ; original facing restored after spin burst
+HelixTempest_AreaKey        = $7ECF21 ; area/room low byte stamp
+HelixTempest_XLo            = $7ECF22 ; 16-bit radial beam origin X
+HelixTempest_XHi            = $7ECF23
+HelixTempest_YLo            = $7ECF24 ; 16-bit radial beam origin Y
+HelixTempest_YHi            = $7ECF25
+ExtraMask_Reserved0         = $7ECF26
+ExtraMask_Reserved1         = $7ECF27
+ExtraMask_WramEnd           = $7ECF28
+assert ExtraMask_WramEnd == $7ECF28 && ExtraMask_WramEnd <= $7ED000
+
+; Lens of Truth circular HDMA Window 1 (WH0/WH1) Direct HDMA table ($7ED000..$7ED1FF, 512 B)
+; inside vanilla-free UNUSED_7EC900, strictly after ExtraMask_WramEnd and below $7EE000.
+!LENS_HDMA_WRAM_DEFINED     = 1
+Lens_HdmaTable              = $7ED000 ; up to ~192 bytes per frame (radius 44 px circle)
+Lens_HdmaTableEnd           = $7ED200
+assert Lens_HdmaTable == $7ED000 && Lens_HdmaTableEnd <= $7EE000
 
 ; Map page: the map request made on the page, run once by Menu_Exit.
 ; Separate conditional owner after the horse tail. $7E1EFE is Horse_AnchorArea
@@ -1415,14 +1430,14 @@ MinecartTrack_RoomTag = $7F5F84 ; word: room ID ($A0) matching the armed draw pa
 assert MinecartTrack_Magic >= $7F5F82 && MinecartTrack_RoomTag+2 <= $7F5FA2, "MinecartTrack WRAM escaped $7F5F82-$7F5FA1"
 
 ; Col 21 Main Items volatile runtime state (Items/col21_items.asm, Bank $69).
-; Exclusive 40-byte slice inside vanilla-free UNUSED_7F5F02 ($7F5FC2..$7F5FE9),
+; Exclusive 52-byte slice inside vanilla-free UNUSED_7F5F02 ($7F5FC2..$7F5FF5),
 ; strictly after Horse_ArrowVramLoaded (< $7F5FC2) and strictly below DMGTABLE ($7F6000).
 ; Self-initialized via $3231 ("21") sentinel; volatile WRAM, never saved to SRAM.
 !COL21_ITEMS_WRAM_DEFINED = 1
 Col21_WramStart       = $7F5FC2
 Col21_Magic           = $7F5FC2 ; word: $3231 ("21") cold-init sentinel
-Beetle_Active         = $7F5FC4 ; 0=idle, 1=flying
-Beetle_Timer          = $7F5FC5 ; remaining flight frames (180..0)
+Beetle_Active         = $7F5FC4 ; 0=idle, 1=flying, 2=smooth camera return to Link
+Beetle_Timer          = $7F5FC5 ; remaining flight frames (240..0) or return cap (60..0)
 Beetle_XLo            = $7F5FC6 ; 16-bit world X
 Beetle_XHi            = $7F5FC7
 Beetle_YLo            = $7F5FC8 ; 16-bit world Y
@@ -1432,33 +1447,42 @@ Beetle_Anim           = $7F5FCB ; wing flap animation counter
 Beetle_SavedRoomLo    = $7F5FCC ; room/area stamp for transition auto-cancel
 Beetle_SavedRoomHi    = $7F5FCD ; ($1B&1) | (($A1&1)<<1)
 Beetle_PrevHp         = $7F5FCE ; Link CurrentHealth at launch (damage auto-cancel)
-Thunder_Active        = $7F5FCF ; 0=idle, 1=bolt flying, 2=chain-arc flash
-Thunder_Timer         = $7F5FD0 ; remaining flight (36) or arc flash (12) frames
-Thunder_Dir           = $7F5FD1 ; 0=U, 2=D, 4=L, 6=R
-Thunder_XLo           = $7F5FD2 ; 16-bit bolt world X
-Thunder_XHi           = $7F5FD3
-Thunder_YLo           = $7F5FD4 ; 16-bit bolt world Y
-Thunder_YHi           = $7F5FD5
-Thunder_ArcCount      = $7F5FD6 ; secondary arc targets struck (0..2)
-Thunder_Arc1XLo       = $7F5FD7 ; secondary arc target 1 world XY
-Thunder_Arc1XHi       = $7F5FD8
-Thunder_Arc1YLo       = $7F5FD9
-Thunder_Arc1YHi       = $7F5FDA
-Thunder_Arc2XLo       = $7F5FDB ; secondary arc target 2 world XY
-Thunder_Arc2XHi       = $7F5FDC
-Thunder_Arc2YLo       = $7F5FDD
-Thunder_Arc2YHi       = $7F5FDE
-Lens_Active           = $7F5FDF ; 0=off, 1=true-sight active
-Lens_DrainTimer       = $7F5FE0 ; frames until next 1-MP drain (16..1)
-Lens_SavedTM          = $7F5FE1 ; saved $1C (TMQ main screen layers)
-Lens_SavedTS          = $7F5FE2 ; saved $1D (TSQ subscreen layers)
-Lens_SavedCGWSEL      = $7F5FE3 ; saved $9A (CGADSUBQ color math)
-Lens_SavedRoomLo      = $7F5FE4 ; room/area stamp for transition auto-deactivate
-Lens_SavedRoomHi      = $7F5FE5 ; ($1B&1) | (($A1&1)<<1)
-Lens_PpuSaved         = $7F5FE6 ; 1 when $1C/$1D/$9A saved & pending restore
-Farore_WarpPending    = $7F5FE7 ; 1 while cross-room dungeon warp awaits Submode $00
-Farore_Cooldown       = $7F5FE8 ; brief post-use debounce frames
-Farore_SavedPrevSub   = $7F5FE9 ; last observed $11 submode during warp
-Col21_WramEnd         = $7F5FEA
-assert Col21_WramStart == $7F5FC2 && Col21_WramEnd == $7F5FEA
+Beetle_CamPrevX       = $7F5FCF ; previous $E2 low byte during camera return
+Beetle_CamPrevY       = $7F5FD0 ; previous $E8 low byte during camera return
+Tempest_State         = $7F5FD1 ; 0=idle, 1=raised-aloft harp melody, 2=thunderbolt strikes
+Tempest_Timer         = $7F5FD2 ; phase frame countdown
+Tempest_BoltCount     = $7F5FD3 ; active thunderbolt OAM strike points (1..3)
+Tempest_Bolt0XLo      = $7F5FD4 ; strike target 0 world XY
+Tempest_Bolt0XHi      = $7F5FD5
+Tempest_Bolt0YLo      = $7F5FD6
+Tempest_Bolt0YHi      = $7F5FD7
+Tempest_Bolt1XLo      = $7F5FD8 ; strike target 1 world XY
+Tempest_Bolt1XHi      = $7F5FD9
+Tempest_Bolt1YLo      = $7F5FDA
+Tempest_Bolt1YHi      = $7F5FDB
+Tempest_Bolt2XLo      = $7F5FDC ; strike target 2 world XY
+Tempest_Bolt2XHi      = $7F5FDD
+Tempest_Bolt2YLo      = $7F5FDE
+Tempest_Bolt2YHi      = $7F5FDF
+Tempest_SavedRoomLo   = $7F5FE0 ; room/area stamp
+Tempest_SavedRoomHi   = $7F5FE1
+Lens_Active           = $7F5FE2 ; 0=off, 1=true-sight active
+Lens_DrainTimer       = $7F5FE3 ; frames until next 1-MP drain (16..1)
+Lens_PpuSaved         = $7F5FE4 ; 1 when PPU mirrors saved & pending restore
+Lens_HdmaActive       = $7F5FE5 ; 1 when HDMA Ch5 circular Window 1 is active
+Lens_SavedRoomLo      = $7F5FE6 ; room/area stamp for transition auto-deactivate
+Lens_SavedRoomHi      = $7F5FE7
+Lens_SavedTM          = $7F5FE8 ; saved $1C (TMQ)
+Lens_SavedTS          = $7F5FE9 ; saved $1D (TSQ)
+Lens_SavedTMW         = $7F5FEA ; saved $1E (TMWQ)
+Lens_SavedW12         = $7F5FEB ; saved $96 (W12SELQ)
+Lens_SavedWOBJ        = $7F5FEC ; saved $98 (WOBJSELQ)
+Lens_SavedCGWSEL      = $7F5FED ; saved $99 (CGWSELQ)
+Lens_SavedCGADSUB     = $7F5FEE ; saved $9A (CGADSUBQ)
+Lens_SavedHDMAEN      = $7F5FEF ; saved $9B (HDMAENQ)
+Lens_SavedColR        = $7F5FF0 ; saved $9C (COLDATA R)
+Lens_SavedColG        = $7F5FF1 ; saved $9D (COLDATA G)
+Lens_SavedColB        = $7F5FF2 ; saved $9E (COLDATA B)
+Col21_WramEnd         = $7F5FF4
+assert Col21_WramStart == $7F5FC2 && Col21_WramEnd == $7F5FF4
 assert Col21_WramEnd <= $7F6000, "Col 21 items WRAM overlapped DMGTABLE ($7F6000)"

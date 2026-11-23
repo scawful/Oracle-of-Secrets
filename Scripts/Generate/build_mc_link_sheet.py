@@ -67,15 +67,14 @@ ZSPR_TO_ROM_BODY = {
 }
 
 # Valid artist-drawn InTheBEEF ZSPR head/full-figure cells (zero blank/signature cells!)
+# Note: Pose $21 Bunny/Curse cells (R25C5, R25C7, R26C0..R26C6) are intentionally
+# preserved verbatim from scawful's base ROM ($108000) to keep his 8-bit NES Link curse form.
 ZSPR_HEAD_CELLS: tuple[tuple[int, int], ...] = (
     (4, 7),   # Upside-down somersault ($12B)
     (17, 1),  # Praying / Shock top ($07D)
     (18, 1),  # Praying / Shock mid ($07D/$080)
     (19, 1),  # Praying / Shock full ($080)
     (23, 1),  # Side hooded/tumble head
-    (25, 5),  # Hatless / Flute head ($128)
-    (26, 1),  # Sleep / Bed back head
-    (26, 4),  # Sleep / Bed side head
 )
 
 # Valid artist-drawn InTheBEEF ZSPR body cells (all Mail-recolored sleeves, zero Easter-egg cells!)
@@ -111,15 +110,23 @@ ZSPR_BODY_CELLS: tuple[tuple[int, int], ...] = (
     (24, 3),
     (24, 4),
     (24, 5),
-    (25, 7),
-    (26, 0),
-    (26, 2),
-    (26, 3),
-    (26, 5),
-    (26, 6),
     (26, 7),
     (27, 2),
     (27, 3),
+)
+
+# Pose $21 Bunny/Curse cells ($011B..$0124) preserved verbatim from scawful's base ROM
+# (8-bit NES Link curse/wisp form).
+NES_CURSE_CELLS: tuple[tuple[int, int], ...] = (
+    (25, 5),
+    (25, 7),
+    (26, 0),
+    (26, 1),
+    (26, 2),
+    (26, 3),
+    (26, 4),
+    (26, 5),
+    (26, 6),
 )
 
 # Vanilla brown-sleeve body cells where ZSPR has blank or @InTheBEEF signature art:
@@ -151,69 +158,10 @@ SLEEVE_RECOLOR_CELLS: tuple[tuple[int, int], ...] = (
 
 ALL_UPGRADED_CELLS = set(ZSPR_HEAD_CELLS) | set(ZSPR_BODY_CELLS) | set(SLEEVE_RECOLOR_CELLS)
 
-# Intro-bed / flute heads. The InTheBEEF cells at these slots are a cap silhouette
-# (dome + brim) remapped into hair colors, so Link still reads as hatted in bed.
-# These grids are hair, face, and a back-of-head part: no green cap (9-12) and
-# no brown hat band (14).
-HATLESS_BED_CELLS: dict[tuple[int, int], tuple[str, ...]] = {
-    # Front flute head: spiky hair and ears over the original eye line.
-    (25, 5): (
-        ".....5....5.....",
-        "....525..525....",
-        "...52252225225..",
-        "..5266666666625.",
-        ".523266666666325",
-        "5232666666666635",
-        "5633263223623365",
-        "5363622226662635",
-        "5266322366463625",
-        "5626336664466265",
-        ".52655664655625.",
-        ".53618544581635.",
-        "..554814418455..",
-        "...5664444665...",
-        "....55511555....",
-        ".......55.......",
-    ),
-    # Back of the sleeping head: bright center part, no brown hat band.
-    (26, 1): (
-        "..55..55555.55..",
-        ".56655322235665.",
-        "5665332223365665",
-        "5656222233623565",
-        ".53222222623325.",
-        "5222262222326265",
-        "5332263226226635",
-        ".56226232336335.",
-        ".54323636363265.",
-        ".53632363622635.",
-        ".56633363633665.",
-        "..533332263335..",
-        "..532332263235..",
-        ".53262236336235.",
-        "..556265562655..",
-        "....555..555....",
-    ),
-    # Side sleeping head: same profile and eye, brown hat pixels turned to hair.
-    (26, 4): (
-        "...5..55555.....",
-        "..5355665225....",
-        "..565664453355..",
-        ".56656666452235.",
-        ".525566666532225",
-        ".525256666436325",
-        "5666225564336635",
-        "5363222653266665",
-        "535332633266465.",
-        "565333366634555.",
-        ".556362363641865",
-        "..53563252641865",
-        ".526356352544665",
-        "..56235552566515",
-        "...555..53555.5.",
-        ".........5......",
-    ),
-}
+# Pose $21 Bunny/Curse heads (R25C5, R26C1, R26C4) were previously mislabeled as
+# hatless bed/flute heads; they belong exclusively to $02E0 Bunny/Curse and now
+# preserve scawful's original 8-bit NES Link frames verbatim from the base ROM.
+HATLESS_BED_CELLS: dict[tuple[int, int], tuple[str, ...]] = {}
 
 
 def _parse_hatless_rows(rows: tuple[str, ...]) -> list[list[int]]:

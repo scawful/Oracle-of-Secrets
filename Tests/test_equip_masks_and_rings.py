@@ -39,6 +39,8 @@ if str(TESTS_DIR) not in sys.path:
 from _lakesnes_cache import find_lakesnes, load_lakesnes_lib
 from d4_compiled_fight_check import Cpu, Fixture
 
+STUB_OAM_B = 0x0DBA84
+STUB_OAM_C = 0x0DBA88
 STUB_OAM_D = 0x0DBA8C
 STUB_LOAD_SP7 = 0x3A9000
 STUB_SHOW_MSG_UNCOND = 0x05E219
@@ -127,6 +129,8 @@ org $1D863F : LDA.b #$55 : RTL  ; vanilla bunny-beam curse sentinel
 org $1D8647 : LDA.b #$AA : RTL  ; .no_hit blocked sentinel
 
 ; Stubs intercepted by LakeSNES fixture
+org ${STUB_OAM_B:06X} : RTL
+org ${STUB_OAM_C:06X} : RTL
 org ${STUB_OAM_D:06X} : RTL
 org ${STUB_SHOW_MSG_UNCOND:06X}
 Sprite_ShowMessageUnconditional:
@@ -182,19 +186,22 @@ class ExtraMasksFixture(Fixture):
     def __init__(self, lib, rom: bytes, labels: dict[str, int]):
         super().__init__(lib, rom, labels)
         self.stubs = {
+            STUB_OAM_B: "oam_b",
+            STUB_OAM_C: "oam_c",
             STUB_OAM_D: "oam_d",
             STUB_LOAD_SP7: "load_sp7",
             STUB_SHOW_MSG_UNCOND: "show_msg",
             STUB_GET_RANDOM_INT: "rng",
         }
         self.oam_records: list[tuple[int, int, int]] = []
+        self.oam_regions: list[str] = []
         self.sp7_calls: list[tuple[int, int]] = []
         self.msg_calls: list[int] = []
         self._oam_d_off = 0x0030
         self.cpu.db = 0x07
 
     def stub(self, name: str):
-        if name == "oam_d":
+        if name in ("oam_b", "oam_c", "oam_d"):
             size = self.cpu.a & 0xFF
             off = self._oam_d_off
             self._oam_d_off = 0x0030 + ((off - 0x0030 + size) & 0x007F)
@@ -205,6 +212,7 @@ class ExtraMasksFixture(Fixture):
             self.put(0x0F, 0)
             self.cpu.y = lo & 0xFF
             self.oam_records.append((size, lo, hi))
+            self.oam_regions.append(name)
         elif name == "load_sp7":
             self.sp7_calls.append((self.cpu.a & 0xFF, self.cpu.x & 0xFFFF))
         elif name == "show_msg":
@@ -214,6 +222,7 @@ class ExtraMasksFixture(Fixture):
 
     def reset_oam(self):
         self.oam_records.clear()
+        self.oam_regions.clear()
         self._oam_d_off = 0x0030
 
     def read_oam(self) -> list[tuple[int, int, int, int, int]]:
@@ -412,7 +421,7 @@ class TestEquipMasksAndRings(unittest.TestCase):
         self.assertEqual(fx.get(0x7ECF09), 1)
         self.assertEqual(fx.get(0x012E), 0x0A, "Frog Tongue Lash must play SFX2.0A (Hookshot whip)")
 
-        # RenderOam draws 3 tongue sprites and preserves LinkOAM DP $00..$0F!
+        # RenderOam draws mouth-anchored glossy tongue segments in Region C (Left) and preserves DP $00..$0F!
         sentinels = {i: 0xC0 + i for i in range(16)}
         for k, v in sentinels.items():
             fx.put(k, v)
@@ -420,24 +429,101 @@ class TestEquipMasksAndRings(unittest.TestCase):
         fx.run_jsl("ExtraMasks_RenderOam", db=0x0D)
         for k, v in sentinels.items():
             self.assertEqual(fx.get(k), v, f"ExtraMasks_RenderOam clobbered DP ${k:02X}")
-        self.assertEqual(len(fx.read_oam()), 3)
+        self.assertEqual(fx.oam_regions, ["oam_c"], "Left/Down/Right tongue must draw in Region C over mouth")
+        oam_l = fx.read_oam()
+        self.assertGreaterEqual(len(oam_l), 1)
+        self.assertEqual(oam_l[-1][2], 0x09, "Horizontal tongue tip uses tile $09")
+        self.assertEqual(oam_l[-1][3], 0x72, "Left tongue tip uses prio 3 + H-flip + OAM Pal 1 pink ($72)")
 
-        for _ in range(12):
+        for _ in range(16):
             fx.run_jsl("ExtraMasks_FrameTick")
         self.assertEqual(fx.get(0x012F), 0x0B, "Tongue pickup grab must play SFX3.0B")
         self.assertEqual(fx.get(0x0D10 + 0), 0x00, "Grabbed rupee delivered to Link X ($0100)")
         self.assertEqual(fx.get(0x0D30 + 0), 0x01)
+        self.assertEqual(fx.get(0x02E4), 0, "Stance unlocks cleanly after tongue finishes")
 
         # 3. Tongue lash enemy stun -> SFX2.28 (SpriteModule_Stunned) + SprState=$0B + nudge Left!
         fx.put(0x7ECF10, 0)  # clear cooldown
         fx.place_sprite(1, 0x41, 0x00EC, 0x0104, state=9, hp=8)
         fx.put(0xF4, 0x40); fx.put(0x012E, 0)
         fx.run_jsl("ExtraMasks_YActionTick")
-        for _ in range(4):
+        for _ in range(6):
             fx.run_jsl("ExtraMasks_FrameTick")
         self.assertEqual(fx.get(0x0DD0 + 1), 0x0B, "Tongue must stun enemy")
         self.assertEqual(fx.get(0x012E), 0x28, "Tongue stun must play SFX2.28 (SpriteModule_Stunned)")
         self.assertLess(fx.get(0x0D10 + 1), 0xEC, "Enemy nudged Left away from Link")
+
+        # 4. Up tongue uses Region B (behind Link's head) with V-flip tip ($19/$A0)
+        fx.run_jsl("ExtraMasks_ClearAll")
+        fx.setup_link(mask=0x0C, x=0x0100, y=0x0100, facing=0)
+        fx.put(0xF4, 0x40)
+        fx.run_jsl("ExtraMasks_YActionTick")
+        fx.reset_oam()
+        fx.run_jsl("ExtraMasks_RenderOam", db=0x0D)
+        self.assertEqual(fx.oam_regions, ["oam_b"], "Up tongue must use Region B behind head")
+        oam_u = fx.read_oam()
+        self.assertEqual(oam_u[-1][2], 0x19)
+        self.assertEqual(oam_u[-1][3], 0xA2)
+
+    def test_stalfos_8dir_boomerang_aim_hud_y_icons_and_helix_tempest_spin(self):
+        # 1. ExtraMasks_HudDrawY_Long draws Stalfos ($23), Frog ($24), Fierce Deity ($25) into HUD Y box!
+        fx = self.make_fx()
+        for virt_id, exp_tl in ((0x23, 0x341C), (0x24, 0x3C48), (0x25, 0x2C56)):
+            fx.run_jsl("ExtraMasks_HudDrawY_Long", x=virt_id, m16=True, x16=True, db=0x2E)
+            self.assertEqual(fx.word16(0x7EC776), exp_tl)
+
+        # 2. Stalfos 8-direction Boomerang D-pad aim (Up+Right = $09 -> dir idx 1) + 2-half mirrored OAM
+        fx.setup_link(mask=0x0B, x=0x0100, y=0x0100, facing=0)
+        fx.put(0x7EF466, 1)
+        fx.run_jsl("ExtraMasks_ClearAll")
+        fx.put(0xF0, 0x09)  # Up ($08) + Right ($01) held
+        fx.put(0xF4, 0x40)  # Y press
+        fx.run_jsl("ExtraMasks_YActionTick")
+        self.assertEqual(fx.get(0x7ECF00), 1)
+        self.assertEqual(fx.get(0x7ECF02), 1, "Up+Right D-pad must select diagonal dir 1 (UR)")
+        x0, y0 = fx.word16(0x7ECF03), fx.word16(0x7ECF05)
+        fx.put(0xF4, 0x00)
+        fx.run_jsl("ExtraMasks_FrameTick")
+        self.assertGreater(fx.word16(0x7ECF03), x0, "Diagonal UR bone moves +X")
+        self.assertLess(fx.word16(0x7ECF05), y0, "Diagonal UR bone moves -Y")
+        fx.reset_oam()
+        fx.run_jsl("ExtraMasks_RenderOam", db=0x0D)
+        self.assertEqual(fx.oam_regions, ["oam_c"])
+        bone_oam = fx.read_oam()
+        self.assertEqual(len(bone_oam), 2, "Vanilla Stalfos bone draws 2 mirrored 8x8 halves")
+        self.assertIn(bone_oam[0][2], (0x09, 0x0A))
+
+        # 3. Fierce Deity Y -> Helix Tempest Spin (8 MP, 360° melee AoE 10 dmg + 4 radial waves 8 dmg)
+        fx.setup_link(mask=0x0D, x=0x0100, y=0x0100, facing=2, mp=0x20)
+        fx.put(0x7EF468, 1)
+        fx.run_jsl("ExtraMasks_ClearAll")
+        # Near foe at +20px East (takes 10 melee spin dmg), far foe at +48px North (takes 8 radial wave dmg!)
+        fx.place_sprite(0, 0x41, 0x0114, 0x0100, state=9, hp=14)
+        fx.place_sprite(1, 0x41, 0x0100, 0x00D0, state=9, hp=12)
+        fx.put(0xF4, 0x40); fx.put(0x012E, 0); fx.put(0x012F, 0)
+        fx.run_jsl("ExtraMasks_YActionTick")
+        self.assertEqual(fx.get(0x7ECF1D), 28, "Helix Tempest starts 28-frame timer")
+        self.assertEqual(fx.get(0x7EF36E), 0x18, "Helix Tempest costs 8 MP")
+        self.assertEqual(fx.get(0x012E), 0x37, "Helix Tempest plays SFX2.37")
+
+        # Frame 1 executes 360° melee spin AoE (near foe takes 10 dmg; far foe still untouched)
+        fx.put(0xF4, 0x00)
+        fx.run_jsl("ExtraMasks_FrameTick")
+        self.assertEqual(fx.get(0x0E50 + 0), 4, "Near foe takes 10 melee spin dmg (14->4)")
+        self.assertEqual(fx.get(0x0E50 + 1), 12, "Far foe not hit on spin frame 1")
+
+        # OAM emits 6 Region C sprites (2 orbiting spin blades + 4 radial Helix waves)
+        fx.reset_oam()
+        fx.run_jsl("ExtraMasks_RenderOam", db=0x0D)
+        self.assertEqual(fx.oam_regions, ["oam_c"])
+        self.assertEqual(len(fx.read_oam()), 6, "Helix Tempest emits 6 Region C OAM sprites")
+        for _ in range(15):
+            fx.run_jsl("ExtraMasks_FrameTick")
+        self.assertEqual(fx.get(0x0E50 + 1), 4, "North radial Helix wave hits far foe for 8 dmg (12->4)")
+        for _ in range(20):
+            fx.run_jsl("ExtraMasks_FrameTick")
+        self.assertEqual(fx.get(0x7ECF1D), 0, "Helix Tempest completes cleanly")
+        self.assertEqual(fx.get(0x02E4), 0, "Link stance unlocks after Helix Tempest")
 
     def test_fierce_deity_melee_boost_and_double_helix_beam(self):
         fx = self.make_fx()

@@ -94,8 +94,8 @@ ItemBindings_Owner:
   db GoldstarOwned&$FF, ByrnaOwned&$FF  ; $1A Goldstar, $1B Byrna
   db BombchuOwned&$FF, SwitchHookOwned&$FF ; $1C Bombchu, $1D Gust Jar / Switch Hook
   db GaroMaskOwned&$FF                  ; $1E Garo Mask (R only)
-  db ClockworkBeetleOwned&$FF, ThunderRodOwned&$FF ; $1F Beetle, $20 Thunder Rod ($7EF45A-$7EF45B)
-  db LensOfTruthOwned&$FF, FaroresWindOwned&$FF    ; $21 Lens, $22 Farore's Wind ($7EF45C-$7EF45D)
+  db ClockworkBeetleOwned&$FF, SwitchHookCol21Owned&$FF ; $1F Beetle, $20 Switch Hook ($7EF45A-$7EF45B)
+  db LensOfTruthOwned&$FF, TempestHarpOwned&$FF         ; $21 Lens, $22 Tempest Harp ($7EF45C-$7EF45D)
 ItemBindings_Owner_End:
 ItemBindings_Max:
   db $00
@@ -114,7 +114,7 @@ ItemBindings_ActionTable:
   db $00, $00, $00, $00, $00, $0B       ; Deku Zora Wolf Bunny Stone (R-only), Bottle4
   db $0D                                ; $19 Portal Rod: rod routine
   db $0E, $0D, $01, $0E, $00            ; $1A Goldstar, $1B Byrna, $1C Bombchu, $1D Gust Jar/Switch Hook, $1E Garo (R-only)
-  db $0D, $0D, $0D, $0D                 ; $1F Beetle, $20 Thunder Rod, $21 Lens, $22 Farore's Wind
+  db $0D, $0E, $0D, $0D                 ; $1F Beetle, $20 Switch Hook ($0E), $21 Lens, $22 Tempest Harp
 
 ; Item the running action belongs to, for handlers that pick a variant by
 ; item ID. X latch owning $0303: the X item. Otherwise $0202 (Y, unchanged).

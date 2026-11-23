@@ -454,22 +454,74 @@ pullpc
 
 LinkState_ResetMaskAnimated:
 {
-  ; Menu selection changes the binding, never the live form/cape/dive.
-  RTL
-  ; Stone Mask = vanilla Magic Cape ($0303/$0304 = $13, $55 = 1). It stays on
-  ; through the menu while it is still the Y item ($0202 = $17). If the Y item
-  ; changed, take it off with the poof and sound (Menu_Exit sets $0304 = $0303,
-  ; so the vanilla Link_HandleYItem cape check would not see the change).
-  ; Other $55 users (Zora dive) are cleared as before.
-  LDA.b $55 : BEQ .clear_55
-  LDA.w $0304 : CMP.b #$13 : BNE .clear_55
-  LDA.w $0202 : CMP.b #$17 : BEQ .keep_55
+  ; Menu exit: if Link is currently wearing a player-bound mask form and the
+  ; player selected a DIFFERENT mask binding in Equipment Menu, de-poof back
+  ; to base Link (with transformation cloud + SFX + HUD refresh).
+  ; Non-bound forms (Human $00, Minish $05, GBC $06, Moosh $07, Horse $09,
+  ; Farore $0A), doorway transitions ($6C != 0), and Zora swimming/diving are
+  ; always preserved safely.
+  PHP : PHB : REP #$30 : PHA : PHX : PHY
+  SEP #$30
+  LDA.b #$00 : PHA : PLB
+
+  ; Never de-poof inside a doorway transition.
+  LDA.b $6C : BNE .done
+
+  ; 1. Stone Mask ($55 != 0 while in base Link $00 or GBC $06 form).
+  LDA.w !CurrentMask : BEQ .chk_stone
+  CMP.b #$06 : BEQ .chk_stone
+  BRA .chk_mask_form
+
+  .chk_stone
+  LDA.b $55 : BEQ .done
+  JSL MaskBinding_Get
+  CMP.b #$05 : BEQ .done                ; still bound to Stone Mask -> keep on
     JSL StoneMask_TakeOff
-  .clear_55
-  STZ.b $55
-  .keep_55
-  ; Menu exit. MaskControl_CheckYItem (Link_HandleYItem hook) changes Link back
-  ; once play resumes, and only when the Y item is no longer the worn mask.
+    JSL HUD_RefreshLong
+    BRA .done
+
+  .chk_mask_form
+  ; Map active worn bound mask (!CurrentMask) to its BoundMask slot (1..9):
+  ;   $01..$04 -> 1..4 (Deku/Zora/Wolf/Bunny)
+  ;   $08      -> 6    (Garo)
+  ;   $0B..$0D -> 7..9 (Stalfos/Frog/Fierce Deity)
+  ; Any other form ($05 Minish, $07 Moosh, $09 Horse, $0A Farore) stays intact.
+  LDA.w !CurrentMask
+  CMP.b #$05 : BCC .mapped_worn
+  CMP.b #$08 : BNE .chk_extra_worn
+    LDA.b #$06 : BRA .mapped_worn
+  .chk_extra_worn
+if defined("EXTRA_MASKS_DEFINED")
+  CMP.b #$0B : BCC .done
+  CMP.b #$0E : BCS .done
+    SEC : SBC.b #$04                    ; $0B->7, $0C->8, $0D->9
+    BRA .mapped_worn
+else
+  BRA .done
+endif
+
+  .mapped_worn
+  PHA                                   ; 1,S = currently worn BoundMask ID (1..9)
+  ; Safety: never unmask Zora ($02) while swimming/diving in deep water!
+  CMP.b #$02 : BNE .cmp_binding
+  LDA.b $5D : CMP.b #$04 : BEQ .pop_done
+  LDA.w $0345 : ORA.w !ZoraDiving : BNE .pop_done
+
+  .cmp_binding
+  JSL MaskBinding_Get                   ; A = newly selected validated BoundMask (0..9)
+  CMP $01,S : BEQ .pop_done
+    PLA
+    JSL PlayerTransform
+    STZ.b $5D
+    STZ.w $02F5
+    JSL ResetToLinkGraphics
+    JSL HUD_RefreshLong
+    BRA .done
+
+  .pop_done
+  PLA
+  .done
+  REP #$30 : PLY : PLX : PLA : PLB : PLP
   RTL
 }
 

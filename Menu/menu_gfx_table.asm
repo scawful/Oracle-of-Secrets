@@ -24,7 +24,7 @@ BoomsGFX:
 	dw $24B8, $24B9, $24C9, $A4B9 ; Red boomerang
 
 HookGFX:
-	dw $2CF5, $2CF6, $2CC0, $2CF5 ; Hookshot (H3 blue/white)
+	dw $2CF5, $2CF6, $24C0, $2CF5 ; Hookshot (steel-blue claw + red handle)
   dw $2C17, $3531, $2D40, $3541 ; Ball & Chain
 
 BombsGFX:

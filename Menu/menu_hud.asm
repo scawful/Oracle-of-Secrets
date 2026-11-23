@@ -307,6 +307,16 @@ HUD_UpdateItemBox:
 
   REP #$30
   JSR HUD_ItemBoxItem : BNE + : BRL .no_equipped_item : +
+if defined("EXTRA_MASKS_DEFINED")
+    CPX.w #$0023 : BCC .normal_item_lookup
+    CPX.w #$0026 : BCS .normal_item_lookup
+      JSL ExtraMasks_HudDrawY_Long|$800000
+      if !DISABLE_ITEMS == 0
+        JSL TradingQuest_UpdateHudSlot_Long
+      endif
+      RTS
+    .normal_item_lookup
+endif
     TXY
     LDA.l Menu_AddressIndex-1, X
     AND.w #$00FF : TAX
@@ -399,6 +409,13 @@ HUD_ItemBoxItem:
   CMP.w #$0008 : BNE +
     LDX.w #$001E : RTS
   +
+if defined("EXTRA_MASKS_DEFINED")
+  CMP.w #$000B : BCC .legacy_form_check
+  CMP.w #$000E : BCS .y_item
+    CLC : ADC.w #$0018 : TAX             ; $0B->$23 Stalfos, $0C->$24 Frog, $0D->$25 Fierce Deity
+    RTS
+  .legacy_form_check
+endif
   CMP.w #$0005 : BCS .y_item
     CLC : ADC.w #$0012 : TAX             ; Deku $13, Zora $14, Wolf $15, Bunny $16
     RTS
@@ -701,7 +718,7 @@ org $0DF651
 
 ; Hookshot
 org $0DF669
-  dw $2CF5, $2CF6, $2CC0, $2CF5 ; Hookshot (H3 blue/white)
+  dw $2CF5, $2CF6, $24C0, $2CF5 ; Hookshot (steel-blue claw + red handle)
   dw $2C17, $3531, $2D40, $3541 ; Ball & Chain
 
 ; Bombs (Unchanged)
@@ -812,7 +829,7 @@ org $0DFED5           ; HUD_Tilemap+$5E, row 1, col 15
   dw $207F, $207F
 ; Row 1, cols 18-29: magic meter, item box (col 26 = brown wood X|Y divider $214F).
 org $0DFEDB           ; HUD_Tilemap+$64, row 1, col 18
-  dw $201B, $344B, $344B, $344B, $344B, $20DE, $20AA, $20AA, $214F, $20AA, $20AA, $20DF
+  dw $201B, $20F5, $20F5, $20F5, $20F5, $20DE, $20AA, $20AA, $214F, $20AA, $20AA, $20DF
 ; Row 2, cols 18-29: magic box bottom, item box (col 26 = brown wood X|Y divider $214F).
 org $0DFF1B           ; HUD_Tilemap+$A4, row 2, col 18
   dw $A00B, $A00C, $A00C, $A00C, $A00C, $20EE, $20AA, $20AA, $214F, $20AA, $20AA, $20EF

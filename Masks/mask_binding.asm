@@ -233,14 +233,16 @@ endif
   ; R+Y changes form once; it must not also fire the newly exposed item.
   LDA.b #$40 : TRB.b $F4
   JSL ItemBindings_ConsumeX             ; R+X must not fire an owned X item
+  JSL HUD_RefreshLong                   ; always refresh Y/X HUD box on R transform
 
   .route
   LDA.w !CurrentMask : BEQ .base_form
   CMP.b #$06 : BEQ .base_form
-  CMP.b #$08 : BEQ .no_item            ; Garo's Y ability is handled above
+  CMP.b #$08 : BNE + : BRL .no_item : + ; Garo's Y ability is handled above
 if defined("EXTRA_MASKS_DEFINED")
-  CMP.b #$0B : BEQ .no_item            ; Stalfos owns Y (Bone Toss)
-  CMP.b #$0C : BEQ .no_item            ; Frog owns Y (Tongue Lash)
+  CMP.b #$0B : BNE + : BRL .no_item : + ; Stalfos owns Y (Bone Toss)
+  CMP.b #$0C : BNE + : BRL .no_item : + ; Frog owns Y (Tongue Lash)
+  CMP.b #$0D : BNE + : BRL .no_item : + ; Fierce Deity owns Y (Helix Tempest Spin)
 endif
   CMP.b #$07 : BNE .after_moosh_y
     ; Moosh uses Y for hover/slam and never routes Y/X items (e.g. Ocarina).

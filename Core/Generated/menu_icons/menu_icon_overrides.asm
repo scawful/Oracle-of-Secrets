@@ -47,6 +47,6 @@ org $23FEDE ; @hook module=Menu kind=data protected_size=1
 assert pc() == $23FEDF
 assert read1($00D21C) == $F8, "HUD sheet base pointer changed"
 org $23FFDE ; @hook module=Menu kind=data protected_size=1
-  db $04
+  db $12
 assert pc() == $23FFDF
 pullpc

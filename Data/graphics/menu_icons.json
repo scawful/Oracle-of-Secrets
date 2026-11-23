@@ -151,22 +151,22 @@
         "base_sha256": "6d17d075008c1273fed62f66e2ffe530ec56be9d7b29dd1d94b14236a4ddce20"
       },
       {
-        "name": "thunder_rod_tl",
+        "name": "tempest_harp_tl",
         "tile": "0x054",
         "base_sha256": "3d383fdd7c1991a838b6d8df8b1ec227eb6b992c3a430eb89f32f35b680ffb13"
       },
       {
-        "name": "thunder_rod_tr",
+        "name": "tempest_harp_tr",
         "tile": "0x058",
         "base_sha256": "9cd78d0d2d4ed37312bb59dec6d059cf2ae8b759c47f7b57ecc3fd233de52653"
       },
       {
-        "name": "thunder_rod_bl",
+        "name": "tempest_harp_bl",
         "tile": "0x059",
         "base_sha256": "28540ad01c9bfb7c28b380c77d830fb38be5f3de32acb617e836eb8298203003"
       },
       {
-        "name": "thunder_rod_br",
+        "name": "tempest_harp_br",
         "tile": "0x05B",
         "base_sha256": "99ff88022f7f61d183af979c11f38a647c3ec522e2e73358964409544d2c942e"
       },
@@ -181,14 +181,19 @@
         "base_sha256": "ed494d8936bcad54b007742233f051e3370292f32540d21f84ee2c4edf6b0bc3"
       },
       {
-        "name": "farores_wind_tl",
+        "name": "switch_hook_tr",
         "tile": "0x0A7",
         "base_sha256": "3a69c3faaddaed6bd1ed3420b53f2ebe1ffc3c6d81c1d788c6c7252f308261e0"
       },
       {
-        "name": "farores_wind_tr",
+        "name": "switch_hook_bl",
         "tile": "0x0A9",
         "base_sha256": "c3a9db1a34d906457d100f836ec8055b61a5e147458f768b5cd44bcd798e8fc8"
+      },
+      {
+        "name": "switch_hook_br",
+        "tile": "0x04B",
+        "base_sha256": "5ac6a5945f16500911219129984ba8b387a06f24fe383ce4e81a73294065461b"
       }
     ]
   },

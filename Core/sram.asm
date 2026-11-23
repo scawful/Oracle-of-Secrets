@@ -1092,21 +1092,18 @@ DekuVillageQuestFlags       = $7EF456
 WardrobeOutfitID            = $7EF459
 assert WardrobeOutfitID == $7EF459
 
-; Col 21 Main Items ownership + Farore's Wind indoor dungeon anchor ($7EF45A..$7EF465).
+; Col 21 Main Items ownership ($7EF45A..$7EF45D; $7EF45E..$7EF465 reserved/unused).
 ; Allocated exclusively in FreeBlock_Dreams inside vanilla five-page save checksum
 ; ($7EF000-$7EF4FF), cleared to $00 on new-file init ($0CC321).
 ; Exact $01 = owned (guards old-save garbage just like Byrna/Bombchu/GustJar).
 !COL21_ITEMS_SRAM_DEFINED   = 1
 ClockworkBeetleOwned        = $7EF45A ; 1 byte (logical ID $1F)
-ThunderRodOwned             = $7EF45B ; 1 byte (logical ID $20)
+SwitchHookCol21Owned        = $7EF45B ; 1 byte (logical ID $20 — Switch Hook)
+ThunderRodOwned             = $7EF45B ; legacy alias for test/tool compatibility
 LensOfTruthOwned            = $7EF45C ; 1 byte (logical ID $21)
-FaroresWindOwned            = $7EF45D ; 1 byte (logical ID $22)
-; Farore's Wind indoor dungeon anchor (8 bytes, $7EF45E..$7EF465):
-;   +0/+1 RoomID (16-bit $A0/$A1)
-;   +2    DungeonID ($040C)
-;   +3/+4 LinkX (16-bit $22/$23)
-;   +5/+6 LinkY (16-bit $20/$21)
-;   +7    Flags: bit 0 ($01) = valid anchor, bits 1..2 ($06) = Link layer ($EE << 1)
+TempestHarpOwned            = $7EF45D ; 1 byte (logical ID $22 — Tempest Harp)
+FaroresWindOwned            = $7EF45D ; legacy alias for test/tool compatibility
+; Legacy Farore's Wind SRAM reservation ($7EF45E..$7EF465, 8 bytes kept clear before $7EF466):
 FaroresWindAnchor           = $7EF45E ; 8 bytes ($7EF45E..$7EF465)
 FaroresWindAnchorRoomLo     = $7EF45E
 FaroresWindAnchorRoomHi     = $7EF45F

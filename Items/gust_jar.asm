@@ -130,6 +130,14 @@ GustJar_AncillaHideHook:
 GustJar_LinkPoseOamHook:
 {
   LDA.w !GustJarState : BNE .gust_active
+if defined("COL21_ITEMS_DEFINED")
+  LDA.l Tempest_State : BEQ .not_tempest_pose
+  LDA.b $5D : ORA.w $02E0 : BNE .not_tempest_pose
+    LDY.b #$1E                          ; raised two-hand aloft pose holding Tempest Harp!
+    STZ.b $02
+    BRA .done
+  .not_tempest_pose
+endif
 if defined("GARO_GLIDE_VISUALS_DEFINED")
   LDA.w GaroGlideTimer : BEQ .done
   BMI .done
@@ -1995,6 +2003,12 @@ GustJar_NmiUpload:
     PLA : PLP
 if defined("GARO_GLIDE_VISUALS_DEFINED")
     JSL GaroGlide_NmiUpload
+endif
+if defined("EXTRA_MASKS_DEFINED")
+    JSL ExtraMasks_NmiUpload
+endif
+if defined("COL21_ITEMS_DEFINED")
+    JSL Col21Items_NmiUpload
 endif
 if defined("FEATHER_FLIP_DEFINED")
     JML FeatherFlip_NmiUpload

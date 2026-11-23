@@ -98,10 +98,10 @@ class MenuV5OverhaulTest(unittest.TestCase):
         # Gust Jar S1/P1
         self.assertIn("GustJarGFX:\nSwitchHookGFX:\n  dw $28F2,$2930,$357E,$357F", GFX)
         self.assertIn("dw $28F2,$2930,$357E,$357F ; Gust Jar (S1/P1)", HUD)
-        # Hookshot H3 blue/white (Goldstar untouched)
-        self.assertIn("dw $2CF5, $2CF6, $2CC0, $2CF5 ; Hookshot", GFX)
+        # Hookshot steel-blue claw + red handle (Goldstar untouched)
+        self.assertIn("dw $2CF5, $2CF6, $24C0, $2CF5 ; Hookshot", GFX)
         self.assertIn("dw $2C17, $3531, $2D40, $3541 ; Ball & Chain", GFX)
-        self.assertIn("dw $2CF5, $2CF6, $2CC0, $2CF5 ; Hookshot", HUD)
+        self.assertIn("dw $2CF5, $2CF6, $24C0, $2CF5 ; Hookshot", HUD)
         # Fishing Rod F2 brown/tan & Portal Rod PR5 (45-deg symmetrical blue/red with $0139 BR wing)
         self.assertIn("dw $2082, $2883, $208B, $288C ; Fishing Rod", GFX)
         self.assertIn("dw $2082, $2883, $208B, $288C ; Fishing Rod", HUD)
@@ -111,8 +111,8 @@ class MenuV5OverhaulTest(unittest.TestCase):
         for old_digit in ("$2D26", "$2D48", "$2D39"):
             self.assertNotIn(old_digit, GFX)
         self.assertEqual(GFX.count("$EC8A"), 3)
-        # HUD X|Y brown wood divider at col 26 rows 1-2 KEPT!
-        self.assertIn("dw $201B, $344B, $344B, $344B, $344B, $20DE, $20AA, $20AA, $214F, $20AA, $20AA, $20DF", HUD)
+        # HUD X|Y brown wood divider at col 26 rows 1-2 KEPT ($20F5 black frees tile $04B for Switch Hook)!
+        self.assertIn("dw $201B, $20F5, $20F5, $20F5, $20F5, $20DE, $20AA, $20AA, $214F, $20AA, $20AA, $20DF", HUD)
         self.assertIn("dw $A00B, $A00C, $A00C, $A00C, $A00C, $20EE, $20AA, $20AA, $214F, $20AA, $20AA, $20EF", HUD)
 
     def test_ingame_fishing_rod_sprite_brown_wood_and_oam_hook(self):

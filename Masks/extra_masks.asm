@@ -61,7 +61,17 @@ if not(defined("EXTRA_MASK_WRAM_DEFINED"))
   HelixBeam_AreaKey    = $7ECF19
   HelixBeam_SpinPhase  = $7ECF1A
   ManaRing_Timer       = $7ECF1B
-  ExtraMask_WramEnd    = $7ECF20
+  FrogTongue_Hold      = $7ECF1C
+  HelixTempest_Timer   = $7ECF1D
+  HelixTempest_Dist    = $7ECF1E
+  HelixTempest_WaveMask = $7ECF1F
+  HelixTempest_SavedDir = $7ECF20
+  HelixTempest_AreaKey = $7ECF21
+  HelixTempest_XLo     = $7ECF22
+  HelixTempest_XHi     = $7ECF23
+  HelixTempest_YLo     = $7ECF24
+  HelixTempest_YHi     = $7ECF25
+  ExtraMask_WramEnd    = $7ECF28
 endif
 
 !EXTRA_MASKS_DEFINED    = 1
@@ -79,21 +89,30 @@ endif
 !RingID_Charge          = $09
 !RingID_Whisp           = $0A
 
+!ExtraOamAllocB         = $0DBA84 ; vanilla OAM_AllocateFromRegionB (behind Link)
+!ExtraOamAllocC         = $0DBA88 ; vanilla OAM_AllocateFromRegionC (front of Link)
 !ExtraOamAllocD         = $0DBA8C ; vanilla OAM_AllocateFromRegionD (preserves DBR)
 
 !StalfosBone_Frames     = 32      ; 32 * 3 px = 96 px range
-!StalfosBone_Speed      = 3
 !StalfosBone_Damage     = 4
 !StalfosBone_CD         = 14
 
-!FrogTongue_MaxLen      = 56      ; 56 px elastic reach (7 frames out, 7 frames back)
+!FrogTongue_MaxLen      = 56      ; 56 px elastic reach (7 frames out, 3 hold, 7 back)
 !FrogTongue_Step        = 8
+!FrogTongue_HoldFrames  = 3
 !FrogTongue_CD          = 18
 
 !HelixBeam_Frames       = 40      ; 40 * 4 px = 160 px fast beam
 !HelixBeam_Speed        = 4
 !HelixBeam_Damage       = 8
 !HelixBeam_MpCost       = 4
+
+!HelixTempest_MpCost    = 8       ; Fierce Deity Y ability: 8 MP 360-deg spin + 4 radial beams
+!HelixTempest_Frames    = 28
+!HelixTempest_SpinEnd   = 13      ; Timer 28..13 spins Link 360 deg x2
+!HelixTempest_SlashDmg  = 10
+!HelixTempest_WaveDmg   = 8
+!HelixTempest_MaxDist   = 112
 
 !ManaRing_Interval      = 96      ; +1 MP every 96 frames (~1.6s) up to $80
 
@@ -233,6 +252,26 @@ EquipExt_IconGfx:
   dw $356E, $344A, $B449, $B44A ; 33 Charge Ring (Pal 5 band + Pal 5 TL $16E)
   dw $2D6F, $304A, $B049, $B04A ; 34 Whisp Ring  (Pal 4 band + Pal 3 TL $16F)
 
+; HUD Y-box icon table for Extra Masks ($0023 Stalfos, $0024 Frog, $0025 Fierce Deity).
+; Note: HUD Pal 5 ($34xx) matches Menu Pal 2 ($28xx) warm ivory/bone for Stalfos.
+ExtraMasks_HudIconGfx:
+  dw $341C, $3428, $342D, $3430 ; $23 Stalfos Mask (warm bone ivory)
+  dw $3C48, $7C48, $3C50, $7C50 ; $24 Frog Mask    (emerald green)
+  dw $2C56, $6C56, $2C61, $6C61 ; $25 Fierce Deity (azure/white)
+
+; Draw worn Extra Mask icon into HUD Y-box ($7EC776/$7EC778/$7EC7B6/$7EC7B8).
+; In:  M16/X16, X = virtual HUD item ID ($0023..$0025).
+; Out: M16/X16, preserves Y, DBR.
+ExtraMasks_HudDrawY_Long:
+{
+  TXA : SEC : SBC.w #$0023 : ASL #3 : TAX
+  LDA.l ExtraMasks_HudIconGfx+0, X : STA.l $7EC776
+  LDA.l ExtraMasks_HudIconGfx+2, X : STA.l $7EC778
+  LDA.l ExtraMasks_HudIconGfx+4, X : STA.l $7EC7B6
+  LDA.l ExtraMasks_HudIconGfx+6, X : STA.l $7EC7B8
+  RTL
+}
+
 ; Draws footer name ($7E1692, 14 tiles) for slots 29..34, and for Row 3 Rings (32..34)
 ; also draws the centered 18-tile description on Row 23 ($7E1000+menu_offset(23,7)),
 ; strictly clear of Row 3 cursor boxes (which end at Row 22).
@@ -320,12 +359,18 @@ pulltable
 ; 2. MASK LIFECYCLE, BINDING, AND PALETTE DISPATCH ($0B Stalfos, $0C Frog, $0D FD)
 ; ------------------------------------------------------------------------------
 
-; Clears all volatile Extra Mask / Ring WRAM ($7ECF00..$7ECF1F).
+; Clears all volatile Extra Mask / Ring WRAM ($7ECF00..$7ECF27) and releases any
+; active Frog Tongue / Helix Tempest stance locks cleanly.
 ; Preserves A (16-bit), X (16-bit), Y (16-bit), DBR, P.
 ExtraMasks_ClearAll:
 {
   PHP : REP #$30 : PHA : PHX
   SEP #$20
+  ; Release movement/facing lock only if Frog Tongue or Helix Tempest held it!
+  LDA.l FrogTongue_State : ORA.l HelixTempest_Timer : BEQ .clr_wram
+    LDA.b #$00 : STA.l $7E02E4
+    LDA.l $7E0050 : AND.b #$FE : STA.l $7E0050
+.clr_wram
   LDX.w #(ExtraMask_WramEnd-ExtraMask_WramStart-1)
   LDA.b #$00
 .clr
@@ -640,7 +685,10 @@ ExtraMasks_CanAct_Near:
 }
 
 ; Called from MaskBinding_Tick (M/X=8) every gameplay frame.
-; Handles Y-button activation for Stalfos Bone Toss ($0B) and Frog Tongue Lash ($0C).
+; Handles Y-button activation for:
+;   - Stalfos ($0B): 8-direction Boomerang-style Bone Toss (vanilla $2F/$3F bone)
+;   - Frog ($0C):    4-direction mouth-anchored Elastic Tongue Lash
+;   - Fierce Deity ($0D): 8 MP Helix Tempest Spin (360-deg vortex + 4 radial Helix Beams)
 ; Preserves X, Y, DBR.
 ExtraMasks_YActionTick:
 {
@@ -650,21 +698,31 @@ ExtraMasks_YActionTick:
 
   LDA.w $02B2
   CMP.b #!MaskID_Stalfos : BEQ .stalfos
-  CMP.b #!MaskID_Frog : BEQ .frog
+  CMP.b #!MaskID_Frog : BNE + : BRL .frog : +
+  CMP.b #!MaskID_FierceDeity : BNE + : BRL .fierce_deity : +
   BRL .done
 
 .stalfos
-  LDA.l StalfosMaskOwned : CMP.b #$01 : BNE .done_br
-  LDA.b $F4 : AND.b #$40 : BEQ .done_br
+  LDA.l StalfosMaskOwned : CMP.b #$01 : BEQ + : BRL .done : +
+  LDA.b $F4 : AND.b #$40 : BNE + : BRL .done : +
   LDA.b #$40 : TRB.b $F4                ; Stalfos owns Y while transformed
-  JSR ExtraMasks_CanAct_Near : BCC .done_br
-  LDA.l StalfosBone_Active : BNE .done_br
-  LDA.l StalfosBone_Cooldown : BNE .done_br
+  JSR ExtraMasks_CanAct_Near : BCS + : BRL .done : +
+  LDA.l StalfosBone_Active : BEQ + : BRL .done : +
+  LDA.l StalfosBone_Cooldown : BEQ + : BRL .done : +
 
   LDA.b #$01 : STA.l StalfosBone_Active
   LDA.b #!StalfosBone_Frames : STA.l StalfosBone_Timer
   LDA.b #!StalfosBone_CD : STA.l StalfosBone_Cooldown
-  LDA.b $2F : AND.b #$06 : STA.l StalfosBone_Dir
+
+  ; 8-direction Boomerang-style aim from held D-pad ($F0 & $0F), fallback to $2F facing.
+  LDA.b $F0 : AND.b #$0F : TAX
+  LDA.l Stalfos_DpadToDir8, X
+  BPL .sb_store_dir
+    LDA.b $2F : LSR A : AND.b #$03 : TAX
+    LDA.l Stalfos_FacingToDir8, X
+.sb_store_dir
+  STA.l StalfosBone_Dir
+
   REP #$20
   LDA.b $22 : CLC : ADC.w #$0008 : STA.l StalfosBone_XLo
   LDA.b $20 : CLC : ADC.w #$0008 : STA.l StalfosBone_YLo
@@ -676,31 +734,72 @@ ExtraMasks_YActionTick:
 .sb_stamp
   STA.l StalfosBone_AreaKey
   LDA.b #$02 : STA.w $012E              ; SFX2.02 (Stalfos_ThrowBone) bone throw whoosh
-  BRA .done
-
-.done_br
-  BRA .done
+  BRL .done
 
 .frog
-  LDA.l FrogMaskOwned : CMP.b #$01 : BNE .done
-  LDA.b $F4 : AND.b #$40 : BEQ .done
+  LDA.l FrogMaskOwned : CMP.b #$01 : BEQ + : BRL .done : +
+  LDA.b $F4 : AND.b #$40 : BNE + : BRL .done : +
   LDA.b #$40 : TRB.b $F4                ; Frog owns Y while transformed
-  JSR ExtraMasks_CanAct_Near : BCC .done
-  LDA.l FrogTongue_State : BNE .done
-  LDA.l FrogTongue_Cooldown : BNE .done
+  JSR ExtraMasks_CanAct_Near : BCS + : BRL .done : +
+  LDA.l FrogTongue_State : BEQ + : BRL .done : +
+  LDA.l FrogTongue_Cooldown : BEQ + : BRL .done : +
 
   LDA.b #$01 : STA.l FrogTongue_State   ; extending
   LDA.b #!FrogTongue_Step : STA.l FrogTongue_Length
+  LDA.b #$00 : STA.l FrogTongue_Hold
   LDA.b #!FrogTongue_CD : STA.l FrogTongue_Cooldown
   LDA.b #$FF : STA.l FrogTongue_GrabSlot
   LDA.b $2F : AND.b #$06 : STA.l FrogTongue_Dir
+  ; Brief crisp stance lock so Frog Link stays planted behind his mouth-anchored tongue.
+  LDA.b #$01 : TSB.b $50 : STA.w $02E4
+  LDA.b #$02 : STA.w $02E3
   JSR FrogTongue_UpdateTip_Near
   LDA.b #$0A : STA.w $012E              ; SFX2.0A (Ancilla1F_Hookshot) snappy elastic tongue whip
+  BRL .done
+
+.fierce_deity
+  LDA.l FierceDeityMaskOwned : CMP.b #$01 : BEQ + : BRL .done : +
+  LDA.b $F4 : AND.b #$40 : BNE + : BRL .done : +
+  LDA.b #$40 : TRB.b $F4                ; Fierce Deity owns Y (Helix Tempest Spin)
+  JSR ExtraMasks_CanAct_Near : BCS + : BRL .done : +
+  LDA.l HelixTempest_Timer : BEQ + : BRL .done : +
+  LDA.l MagicPower : CMP.b #!HelixTempest_MpCost : BCS .fd_mp_ok
+    LDA.b #$3C : STA.w $012E            ; SFX2.3C insufficient MP buzz
+    BRA .done
+.fd_mp_ok
+  SEC : SBC.b #!HelixTempest_MpCost : STA.l MagicPower
+
+  LDA.b #!HelixTempest_Frames : STA.l HelixTempest_Timer
+  LDA.b #$08 : STA.l HelixTempest_Dist
+  LDA.b #$0F : STA.l HelixTempest_WaveMask ; all 4 radial beams (U, D, L, R) active
+  LDA.b $2F : AND.b #$06 : STA.l HelixTempest_SavedDir
+  REP #$20
+  LDA.b $22 : CLC : ADC.w #$0008 : STA.l HelixTempest_XLo
+  LDA.b $20 : CLC : ADC.w #$0008 : STA.l HelixTempest_YLo
+  SEP #$20
+  LDA.b $1B : BNE .fd_room
+    LDA.b $8A : BRA .fd_stamp
+.fd_room
+  LDA.b $A0
+.fd_stamp
+  STA.l HelixTempest_AreaKey
+  LDA.b #$01 : TSB.b $50 : STA.w $02E4  ; lock stance briefly for spin burst
+  LDA.b #$02 : STA.w $02E3
+  LDA.b #$37 : STA.w $012E              ; SFX2.37 Master Sword energy burst
+  LDA.b #$2A : STA.w $012F              ; SFX3.2A radial tempest spin shimmer
 
 .done
   PLB : PLY : PLX : PLP
   RTL
 }
+
+; Held D-pad ($F0 & $0F: bit0=R, bit1=L, bit2=D, bit3=U) -> 8-way direction (0=U..7=UL, $FF=fallback).
+Stalfos_DpadToDir8:
+  ;     00   01R  02L  03RL 04D  05DR 06DL 07   08U  09UR 0AUL 0B   0CUD 0D   0E   0F
+  db $FF, $02, $06, $FF, $04, $03, $05, $FF, $00, $01, $07, $FF, $FF, $FF, $FF, $FF
+; Link $2F>>1 (0=U, 1=D, 2=L, 3=R) -> 8-way dir (0=U, 4=D, 6=L, 2=R).
+Stalfos_FacingToDir8:
+  db $00, $04, $06, $02
 
 ; Per-frame runtime tick called from LinkMain_FrameHook (M/X=8).
 ; Preserves A/X/Y/DBR/P.
@@ -725,10 +824,11 @@ ExtraMasks_FrameTick:
     JSR Stalfos_PacifyUndead_Near
 .after_undead
 
-  ; Active projectiles & tongue lash
-  LDA.l StalfosBone_Active : BEQ + : JSR StalfosBone_Tick_Near : +
-  LDA.l FrogTongue_State   : BEQ + : JSR FrogTongue_Tick_Near  : +
-  LDA.l HelixBeam_Active   : BEQ + : JSR HelixBeam_Tick_Near   : +
+  ; Active projectiles, tongue lash, and Fierce Deity Helix Tempest Spin
+  LDA.l StalfosBone_Active : BEQ + : JSR StalfosBone_Tick_Near  : +
+  LDA.l FrogTongue_State   : BEQ + : JSR FrogTongue_Tick_Near   : +
+  LDA.l HelixBeam_Active   : BEQ + : JSR HelixBeam_Tick_Near    : +
+  LDA.l HelixTempest_Timer : BEQ + : JSR HelixTempest_Tick_Near : +
 
   REP #$30 : PLB : PLY : PLX : PLA : PLP
   RTL
@@ -768,7 +868,9 @@ Stalfos_PacifyUndead_Near:
 .next_sep
   SEP #$20
 .next
-  DEY : BPL .loop
+  DEY : BMI .done
+  BRL .loop
+.done
   RTS
 }
 
@@ -786,7 +888,7 @@ ExtraMasks_FlipCrystalSwitch_Near:
   RTS
 }
 
-; Shared helper: apply projectile damage (A = dmg) + recoil along dir (X = 0,2,4,6) to sprite Y.
+; Shared helper: apply projectile damage (A = dmg) + recoil along dir ($06 = 0,2,4,6) to sprite Y.
 ; In: M/X=8, DBR=$7E, Y = sprite slot, A = damage, $06 = direction (0,2,4,6).
 ExtraMasks_DamageSprite_Near:
 {
@@ -842,7 +944,16 @@ ExtraMasks_HitSpritePoint_Near:
   CLC : RTS
 }
 
-; Stalfos Bone Toss per-frame tick (DBR=$7E, M/X=8).
+; 8-direction signed velocity tables for Stalfos Bone (0=U, 1=UR, 2=R, 3=DR, 4=D, 5=DL, 6=L, 7=UL)
+Stalfos_VelX16:
+  dw $0000, $0002, $0003, $0002, $0000, $FFFE, $FFFD, $FFFE
+Stalfos_VelY16:
+  dw $FFFD, $FFFE, $0000, $0002, $0003, $0002, $0000, $FFFE
+; Map 8-way dir (0..7) -> cardinal recoil index (0=U, 2=D, 4=L, 6=R)
+Stalfos_Dir8ToRecoil:
+  db $00, $06, $06, $02, $02, $04, $04, $00
+
+; Stalfos Bone Toss per-frame tick (8-direction Boomerang flight; DBR=$7E, M/X=8).
 StalfosBone_Tick_Near:
 {
   ; Cancel on room/area change
@@ -855,22 +966,11 @@ StalfosBone_Tick_Near:
     BRL .kill_bone
   +
 
-  ; Advance along direction by !StalfosBone_Speed (3 px/frame)
-  LDA.l StalfosBone_Dir : AND.b #$06
-  REP #$20 : AND.w #$0006
-  CMP.w #$0000 : BEQ .mv_u
-  CMP.w #$0002 : BEQ .mv_d
-  CMP.w #$0004 : BEQ .mv_l
-    LDA.l StalfosBone_XLo : CLC : ADC.w #!StalfosBone_Speed : STA.l StalfosBone_XLo : BRA .moved
-.mv_u
-    LDA.l StalfosBone_YLo : SEC : SBC.w #!StalfosBone_Speed : STA.l StalfosBone_YLo : BRA .moved
-.mv_d
-    LDA.l StalfosBone_YLo : CLC : ADC.w #!StalfosBone_Speed : STA.l StalfosBone_YLo : BRA .moved
-.mv_l
-    LDA.l StalfosBone_XLo : SEC : SBC.w #!StalfosBone_Speed : STA.l StalfosBone_XLo
-.moved
-  LDA.l StalfosBone_XLo : STA.b $00
-  LDA.l StalfosBone_YLo : STA.b $02
+  ; Advance along 8-way velocity (cardinal 3 px/f, diagonal 2,2 px/f)
+  LDA.l StalfosBone_Dir : AND.b #$07 : ASL A : TAX
+  REP #$20
+  LDA.l StalfosBone_XLo : CLC : ADC.l Stalfos_VelX16, X : STA.l StalfosBone_XLo : STA.b $00
+  LDA.l StalfosBone_YLo : CLC : ADC.l Stalfos_VelY16, X : STA.l StalfosBone_YLo : STA.b $02
   SEP #$20
 
   ; Scan sprites for crystal switch ($1E) or hittable foe
@@ -887,7 +987,8 @@ StalfosBone_Tick_Near:
   CMP.b #$D8 : BCS .next
   LDA.w SprNbrOAM, Y : BMI .next
   LDA.w SprGfxProps, Y : BIT.b #$40 : BNE .next
-    LDA.l StalfosBone_Dir : STA.b $06
+    LDA.l StalfosBone_Dir : AND.b #$07 : TAX
+    LDA.l Stalfos_Dir8ToRecoil, X : STA.b $06
     LDA.b #!StalfosBone_Damage
     JSR ExtraMasks_DamageSprite_Near
     BRA .kill_bone
@@ -903,48 +1004,77 @@ StalfosBone_Tick_Near:
   RTS
 }
 
-; Recomputes FrogTongue_TipX/Y from Link center + FrogTongue_Length along FrogTongue_Dir.
+; Mouth-anchored Frog Tongue root offsets (world coords relative to LinkX $22 / LinkY $20)
+; Indexed by FrogTongue_Dir (0=U, 2=D, 4=L, 6=R).
+FrogTongue_MouthOffX16:
+  dw $0004, $0004, $FFFC, $000C         ; U:+4, D:+4, L:-4, R:+12
+FrogTongue_MouthOffY16:
+  dw $FFFC, $000B, $0008, $0008         ; U:-4, D:+11, L:+8, R:+8
+
+; Recomputes FrogTongue_TipX/Y (center of tip 8x8 tile) from Frog's actual mouth + Length along Dir.
 ; In: M/X=8, DBR=$7E.
 FrogTongue_UpdateTip_Near:
 {
-  LDA.l FrogTongue_Length : STA.b $04 : STZ.b $05
-  LDA.l FrogTongue_Dir : AND.b #$06
-  REP #$20 : AND.w #$0006
+  LDA.l FrogTongue_Length : SEC : SBC.b #$04 : BPL + : LDA.b #$04 : +
+  STA.b $04 : STZ.b $05                 ; $04 = dist from mouth root to tip center
+  LDA.l FrogTongue_Dir : AND.b #$06 : TAX
+  REP #$20
+  LDA.b $22 : CLC : ADC.l FrogTongue_MouthOffX16, X : CLC : ADC.w #$0004 : STA.b $00
+  LDA.b $20 : CLC : ADC.l FrogTongue_MouthOffY16, X : CLC : ADC.w #$0004 : STA.b $02
+  TXA
   CMP.w #$0000 : BEQ .u
   CMP.w #$0002 : BEQ .d
   CMP.w #$0004 : BEQ .l
     ; Right
-    LDA.b $22 : CLC : ADC.w #$0008 : CLC : ADC.b $04 : STA.l FrogTongue_TipXLo
-    LDA.b $20 : CLC : ADC.w #$0008 : STA.l FrogTongue_TipYLo
+    LDA.b $00 : CLC : ADC.b $04 : STA.l FrogTongue_TipXLo
+    LDA.b $02 : STA.l FrogTongue_TipYLo
     SEP #$20 : RTS
 .u
-    LDA.b $22 : CLC : ADC.w #$0008 : STA.l FrogTongue_TipXLo
-    LDA.b $20 : CLC : ADC.w #$0008 : SEC : SBC.b $04 : STA.l FrogTongue_TipYLo
+    LDA.b $00 : STA.l FrogTongue_TipXLo
+    LDA.b $02 : SEC : SBC.b $04 : STA.l FrogTongue_TipYLo
     SEP #$20 : RTS
 .d
-    LDA.b $22 : CLC : ADC.w #$0008 : STA.l FrogTongue_TipXLo
-    LDA.b $20 : CLC : ADC.w #$0008 : CLC : ADC.b $04 : STA.l FrogTongue_TipYLo
+    LDA.b $00 : STA.l FrogTongue_TipXLo
+    LDA.b $02 : CLC : ADC.b $04 : STA.l FrogTongue_TipYLo
     SEP #$20 : RTS
 .l
-    LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.b $04 : STA.l FrogTongue_TipXLo
-    LDA.b $20 : CLC : ADC.w #$0008 : STA.l FrogTongue_TipYLo
+    LDA.b $00 : SEC : SBC.b $04 : STA.l FrogTongue_TipXLo
+    LDA.b $02 : STA.l FrogTongue_TipYLo
     SEP #$20 : RTS
 }
 
 ; Frog Elastic Tongue Lash per-frame tick (DBR=$7E, M/X=8).
+; States: 1=extending, 3=brief 3-frame snap hold, 2=retracting.
 FrogTongue_Tick_Near:
 {
   ; Cancel cleanly if player unmasked off Frog or lost control
   LDA.w $02B2 : CMP.b #!MaskID_Frog : BNE .abort
-  LDA.b $11 : ORA.b $6C : BNE .abort
+  LDA.b $11 : ORA.b $6C : ORA.b $46 : BNE .abort
+
+  ; Keep Frog Link planted cleanly behind his tongue while lashing
+  LDA.b #$01 : TSB.b $50 : STA.w $02E4
+  LDA.b #$02 : STA.w $02E3
 
   LDA.l FrogTongue_State
   CMP.b #$01 : BEQ .extending
+  CMP.b #$03 : BEQ .holding
   CMP.b #$02 : BNE .abort
     BRL .retracting
 .abort
-  LDA.b #$00 : STA.l FrogTongue_State : STA.l FrogTongue_Length
+  LDA.b #$00 : STA.l FrogTongue_State : STA.l FrogTongue_Length : STA.l FrogTongue_Hold
   LDA.b #$FF : STA.l FrogTongue_GrabSlot
+  STZ.w $02E4
+  LDA.b #$01 : TRB.b $50
+  RTS
+
+.holding
+  JSR FrogTongue_UpdateTip_Near
+  LDA.l FrogTongue_Hold : BEQ .end_hold
+  DEC A : STA.l FrogTongue_Hold
+  BNE .hold_wait
+.end_hold
+  LDA.b #$02 : STA.l FrogTongue_State   ; transition hold -> smooth retract
+.hold_wait
   RTS
 
 .extending
@@ -952,7 +1082,8 @@ FrogTongue_Tick_Near:
   CMP.b #!FrogTongue_MaxLen : BCC .len_ok
     LDA.b #!FrogTongue_MaxLen
     STA.l FrogTongue_Length
-    LDA.b #$02 : STA.l FrogTongue_State ; start retracting next frame
+    LDA.b #$03 : STA.l FrogTongue_State ; brief crisp hold at max reach
+    LDA.b #!FrogTongue_HoldFrames : STA.l FrogTongue_Hold
     BRA .check_tip
 .len_ok
   STA.l FrogTongue_Length
@@ -978,13 +1109,14 @@ FrogTongue_Tick_Near:
     TYA : STA.l FrogTongue_GrabSlot
     LDA.b #$02 : STA.l FrogTongue_State ; retract pickup straight to Link!
     LDA.b #$0B : STA.w $012F            ; chirp SFX
-    BRA .pull_grabbed
+    BRL .pull_grabbed
 
 .not_pickup
   ; 2. Crystal Switch ($1E)
   CMP.b #$1E : BNE .not_switch
     JSR ExtraMasks_FlipCrystalSwitch_Near
-    LDA.b #$02 : STA.l FrogTongue_State
+    LDA.b #$03 : STA.l FrogTongue_State
+    LDA.b #$02 : STA.l FrogTongue_Hold
     RTS
 
 .not_switch
@@ -999,10 +1131,10 @@ FrogTongue_Tick_Near:
     LDA.l FrogTongue_Dir : AND.b #$06 : TAX
     LDA.l ExtraMasks_RecoilY, X : STA.w SprYRecoil, Y
     LDA.l ExtraMasks_RecoilX, X : STA.w SprXRecoil, Y
-    ; Small immediate 4 px nudge away from Link along tongue dir
     JSR FrogTongue_NudgeSprite_Near
     LDA.b #$28 : STA.w $012E            ; SFX2.28 (SpriteModule_Stunned) enemy stun
-    LDA.b #$02 : STA.l FrogTongue_State
+    LDA.b #$03 : STA.l FrogTongue_State
+    LDA.b #$02 : STA.l FrogTongue_Hold
     RTS
 
 .next
@@ -1043,8 +1175,10 @@ FrogTongue_Tick_Near:
     LDA.b $20 : STA.w SprY, Y
     LDA.b $21 : STA.w SprYH, Y
 .finish_clear
-  LDA.b #$00 : STA.l FrogTongue_State : STA.l FrogTongue_Length
+  LDA.b #$00 : STA.l FrogTongue_State : STA.l FrogTongue_Length : STA.l FrogTongue_Hold
   LDA.b #$FF : STA.l FrogTongue_GrabSlot
+  STZ.w $02E4
+  LDA.b #$01 : TRB.b $50
   RTS
 }
 
@@ -1072,7 +1206,7 @@ FrogTongue_NudgeSprite_Near:
   RTS
 }
 
-; Fierce Deity Double Helix Energy Beam per-frame tick (DBR=$7E, M/X=8).
+; Fierce Deity Double Helix Energy Beam per-frame tick (B sword swing; DBR=$7E, M/X=8).
 HelixBeam_Tick_Near:
 {
   LDA.b $1B : BNE .chk_rm
@@ -1129,16 +1263,183 @@ HelixBeam_Tick_Near:
   RTS
 }
 
+; Fierce Deity Y Ability — Helix Tempest Spin per-frame tick (DBR=$7E, M/X=8).
+; First 16 frames (Timer 28..13): 360-deg spin burst + 32px melee vortex (10 dmg).
+; Full 28 frames (Dist 8..112): 4 expanding radial Helix Beams (U, D, L, R; 8 dmg each).
+HelixTempest_SpinDirs:
+  db $02, $04, $00, $06                 ; D -> L -> U -> R crisp 360 spin
+HelixTempest_WaveBits:
+  db $01, $02, $04, $08
+HelixTempest_WaveRecoil:
+  db $00, $02, $04, $06                 ; U, D, L, R
+
+HelixTempest_Tick_Near:
+{
+  ; Cancel on room/area change, transition, or leaving Fierce Deity mask
+  LDA.b $1B : BNE .chk_rm
+    LDA.b $8A : BRA .cmp_key
+.chk_rm
+  LDA.b $A0
+.cmp_key
+  CMP.l HelixTempest_AreaKey : BEQ + : BRL .abort : +
+  LDA.b $11 : BEQ + : BRL .abort : +
+
+  LDA.l HelixTempest_Timer
+  CMP.b #!HelixTempest_SpinEnd : BCC .after_spin
+
+  ; 1. Spin burst phase (Timer 28..13): rotate Link facing + 32px melee AoE slash!
+  LDA.w $02B2 : CMP.b #!MaskID_FierceDeity : BNE .release_spin
+  LDA.b #$01 : TSB.b $50 : STA.w $02E4
+  LDA.b #$02 : STA.w $02E3
+  LDA.l HelixTempest_Timer : LSR A : AND.b #$03 : TAX
+  LDA.l HelixTempest_SpinDirs, X : STA.b $2F
+
+  ; Melee vortex AoE on frames 28..20 (32 px radius around Link center)
+  LDA.l HelixTempest_Timer : CMP.b #$14 : BCC .after_aoe
+    JSR HelixTempest_MeleeAoE_Near
+.after_aoe
+  ; On exact last spin frame (Timer == 13), restore facing & unlock stance!
+  LDA.l HelixTempest_Timer : CMP.b #!HelixTempest_SpinEnd : BNE .after_spin
+.release_spin
+    LDA.l HelixTempest_SavedDir : STA.b $2F
+    STZ.w $02E4
+    LDA.b #$01 : TRB.b $50
+
+.after_spin
+  ; 2. Advance 4 radial Helix Beams (+4 px/frame up to 112 px) and test hits!
+  LDA.l HelixTempest_Dist : CLC : ADC.b #$04
+  CMP.b #!HelixTempest_MaxDist+1 : BCC .dist_ok
+    LDA.b #$00 : STA.l HelixTempest_WaveMask
+    BRA .tick_timer
+.dist_ok
+  STA.l HelixTempest_Dist
+  LDA.l HelixTempest_WaveMask : BEQ .tick_timer
+
+  ; Test each active radial direction k=0..3 (0=U, 1=D, 2=L, 3=R)
+  LDX.b #$00
+.wave_loop
+  STX.b $0C
+  LDA.l HelixTempest_WaveBits, X : STA.b $0D
+  LDA.l HelixTempest_WaveMask : BIT.b $0D : BEQ .wave_next
+    JSR HelixTempest_CalcWavePos_Near   ; writes ($00..$01 X, $02..$03 Y)
+    LDY.b #$0F
+.w_spr
+    JSR ExtraMasks_HitSpritePoint_Near : BCS +
+      BRL .w_spr_next
+    +
+    LDA.w SprType, Y : CMP.b #$1E : BNE .w_not_sw
+      JSR ExtraMasks_FlipCrystalSwitch_Near
+      BRA .w_consume
+.w_not_sw
+    CMP.b #$D8 : BCS .w_spr_next
+    LDA.w SprRecoil, Y : BNE .w_spr_next ; respect melee spin / hit i-frames so wave flies past!
+    LDA.w SprNbrOAM, Y : BMI .w_spr_next
+    LDA.w SprGfxProps, Y : BIT.b #$40 : BNE .w_spr_next
+      LDX.b $0C
+      LDA.l HelixTempest_WaveRecoil, X : STA.b $06
+      LDA.b #!HelixTempest_WaveDmg
+      JSR ExtraMasks_DamageSprite_Near
+.w_consume
+      LDA.l HelixTempest_WaveMask : EOR.b $0D : STA.l HelixTempest_WaveMask
+      BRA .wave_next
+.w_spr_next
+    DEY : BPL .w_spr
+.wave_next
+  LDX.b $0C : INX : CPX.b #$04 : BCC .wave_loop
+
+.tick_timer
+  LDA.l HelixTempest_Timer : DEC A : STA.l HelixTempest_Timer
+  BNE .ret
+.abort
+  LDA.l HelixTempest_Timer : CMP.b #!HelixTempest_SpinEnd : BCC .clr_only
+    LDA.l HelixTempest_SavedDir : STA.b $2F
+    STZ.w $02E4
+    LDA.b #$01 : TRB.b $50
+.clr_only
+  LDA.b #$00
+  STA.l HelixTempest_Timer
+  STA.l HelixTempest_WaveMask
+  STA.l HelixTempest_Dist
+.ret
+  RTS
+}
+
+; Compute radial Helix wave world pos ($00=X16, $02=Y16) for dir X (0=U, 1=D, 2=L, 3=R).
+; Preserves $0C/$0D. M8/X8, DBR=$7E.
+HelixTempest_CalcWavePos_Near:
+{
+  LDA.l HelixTempest_Dist : STA.b $08 : STZ.b $09
+  REP #$20
+  LDA.l HelixTempest_XLo : STA.b $00
+  LDA.l HelixTempest_YLo : STA.b $02
+  TXA : AND.w #$0003
+  BEQ .u
+  CMP.w #$0001 : BEQ .d
+  CMP.w #$0002 : BEQ .l
+    LDA.b $00 : CLC : ADC.b $08 : STA.b $00 : SEP #$20 : RTS
+.u
+    LDA.b $02 : SEC : SBC.b $08 : STA.b $02 : SEP #$20 : RTS
+.d
+    LDA.b $02 : CLC : ADC.b $08 : STA.b $02 : SEP #$20 : RTS
+.l
+    LDA.b $00 : SEC : SBC.b $08 : STA.b $00 : SEP #$20 : RTS
+}
+
+; 360-deg melee blade vortex check (radius 32 px around Link center, 10 dmg). M8/X8, DBR=$7E.
+HelixTempest_MeleeAoE_Near:
+{
+  REP #$20
+  LDA.b $22 : CLC : ADC.w #$0008 : STA.b $00
+  LDA.b $20 : CLC : ADC.w #$0008 : STA.b $02
+  SEP #$20
+  LDY.b #$0F
+.loop
+  LDA.w SprState, Y : CMP.b #$09 : BEQ + : BRL .next : +
+  LDA.w SprPause, Y : ORA.w SprDeath, Y : ORA.w SprRecoil, Y : BEQ + : BRL .next : +
+  LDA.w SprFloor, Y : CMP.b $EE : BEQ + : BRL .next : +
+  LDA.w SprX, Y : STA.b $04 : LDA.w SprXH, Y : STA.b $05
+  REP #$20
+  LDA.b $04 : CLC : ADC.w #$0008 : SEC : SBC.b $00
+  BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #32 : BCS .next_sep
+  SEP #$20
+  LDA.w SprY, Y : STA.b $04 : LDA.w SprYH, Y : STA.b $05
+  REP #$20
+  LDA.b $04 : CLC : ADC.w #$0008 : SEC : SBC.b $02
+  BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #32 : BCS .next_sep
+  SEP #$20
+
+  LDA.w SprType, Y : CMP.b #$1E : BNE .not_sw
+    JSR ExtraMasks_FlipCrystalSwitch_Near
+    BRA .next
+.not_sw
+  CMP.b #$D8 : BCS .next
+  LDA.w SprNbrOAM, Y : BMI .next
+  LDA.w SprGfxProps, Y : BIT.b #$40 : BNE .next
+    LDA.b $2F : AND.b #$06 : STA.b $06
+    LDA.b #!HelixTempest_SlashDmg
+    JSR ExtraMasks_DamageSprite_Near
+    BRA .next
+.next_sep
+  SEP #$20
+.next
+  DEY : BMI .done
+  BRL .loop
+.done
+  RTS
+}
+
 ; ------------------------------------------------------------------------------
-; 5. POST-ANCILLA OAM RENDERING (Bone Toss, Frog Tongue Lash, Helix Beam)
+; 5. POST-ANCILLA OAM RENDERING (Vanilla Bone, Mouth Frog Tongue, Helix Beam/Spin)
 ; ------------------------------------------------------------------------------
 ; Called from GustJar_LinkPoseOamHook ($0DA435, post-Sprite/post-Ancilla) or tests.
-; Uses Region D ($0DBA8C) and always-resident OBJ page-0 tiles; zero VRAM DMA!
 ; Preserves A, X, Y, DBR, P.
 ExtraMasks_RenderOam:
 {
-  ; Ultra-fast idle check (~12 cycles when no extra-mask projectiles active).
-  LDA.l StalfosBone_Active : ORA.l FrogTongue_State : ORA.l HelixBeam_Active : BNE .active
+  ; Ultra-fast idle check (~16 cycles when no extra-mask abilities active).
+  LDA.l StalfosBone_Active : ORA.l FrogTongue_State
+  ORA.l HelixBeam_Active : ORA.l HelixTempest_Timer : BNE .active
     RTL
 .active
   PHP : REP #$30 : PHA : PHX : PHY : PHB
@@ -1147,9 +1448,10 @@ ExtraMasks_RenderOam:
   SEP #$30
   LDA.b #$7E : PHA : PLB                ; DBR = $7E so ($90),Y / ($92),Y hit OAM!
 
-  LDA.l StalfosBone_Active : BEQ + : JSR StalfosBone_DrawOam_Near : +
-  LDA.l FrogTongue_State   : BEQ + : JSR FrogTongue_DrawOam_Near  : +
-  LDA.l HelixBeam_Active   : BEQ + : JSR HelixBeam_DrawOam_Near   : +
+  LDA.l StalfosBone_Active : BEQ + : JSR StalfosBone_DrawOam_Near  : +
+  LDA.l FrogTongue_State   : BEQ + : JSR FrogTongue_DrawOam_Near   : +
+  LDA.l HelixBeam_Active   : BEQ + : JSR HelixBeam_DrawOam_Near    : +
+  LDA.l HelixTempest_Timer : BEQ + : JSR HelixTempest_DrawOam_Near : +
 
   REP #$30
   PLA : STA.b $0E : PLA : STA.b $0C : PLA : STA.b $0A : PLA : STA.b $08
@@ -1177,7 +1479,16 @@ ExtraMasks_WorldToScreen_Near:
   CLC : RTS
 }
 
-; 1 tiny spinning 8x8 bone OAM (Pal 2 ivory, Region D)
+; Literal vanilla ALTTP Stalfos Bone: 2 mirrored 8x8 OAM halves (exact SpriteDraw_StalfosBone
+; frames from usdasm/bank_1E.asm:2769-2779, streamed into VRAM $4090 tiles $09/$0A).
+; Uses OAM Pal 1 ($02 = PaletteData.sprite_00: pure white/bone-ivory/shadow, constant LW+DW!).
+; Table entry per frame (8 bytes): dx0, dy0, tile0, attr0, dx1, dy1, tile1, attr1.
+StalfosBone_OamFrames:
+  db $FC, $FE, $09, $A2, $04, $02, $09, $62 ; Frame 0: (-4,-2) $2F vf,  (+4,+2) $2F hf
+  db $FC, $02, $09, $22, $04, $FE, $09, $E2 ; Frame 1: (-4,+2) $2F --,  (+4,-2) $2F hf|vf
+  db $02, $FC, $0A, $62, $FE, $04, $0A, $A2 ; Frame 2: (+2,-4) $3F hf,  (-2,+4) $3F vf
+  db $FE, $FC, $0A, $22, $02, $04, $0A, $E2 ; Frame 3: (-2,-4) $3F --,  (+2,+4) $3F hf|vf
+
 StalfosBone_DrawOam_Near:
 {
   REP #$20
@@ -1185,68 +1496,121 @@ StalfosBone_DrawOam_Near:
   LDA.l StalfosBone_YLo : SEC : SBC.w #$0004 : STA.b $02
   SEP #$20
   JSR ExtraMasks_WorldToScreen_Near : BCC .skip
-  LDA.b #$04 : JSL !ExtraOamAllocD      ; 1 OAM sprite
+
+  LDA.b #$08 : JSL !ExtraOamAllocC      ; 2 OAM sprites (8 bytes, top prio)
+  LDA.l StalfosBone_Timer : LSR A : AND.b #$03 : ASL #3 : TAX
   LDY.b #$00
-  LDA.b $00 : STA.b ($90), Y : INY
-  LDA.b $01 : STA.b ($90), Y : INY
-  LDA.b #$CE : STA.b ($90), Y : INY     ; always-resident OBJ page-0 compact bone/shard tile
-  LDA.l StalfosBone_Timer : AND.b #$06 : ASL #5 : ORA.b #$24 ; spin H/V flip, prio 2, Pal 2
-  STA.b ($90), Y
-  LDY.b #$00 : LDA.b #$00 : STA.b ($92), Y
+
+  ; Half 0
+  LDA.b $00 : CLC : ADC.l StalfosBone_OamFrames+0, X : STA.b ($90), Y : INY
+  LDA.b $01 : CLC : ADC.l StalfosBone_OamFrames+1, X : STA.b ($90), Y : INY
+  LDA.l StalfosBone_OamFrames+2, X : STA.b ($90), Y : INY
+  LDA.l StalfosBone_OamFrames+3, X : STA.b ($90), Y : INY
+
+  ; Half 1
+  LDA.b $00 : CLC : ADC.l StalfosBone_OamFrames+4, X : STA.b ($90), Y : INY
+  LDA.b $01 : CLC : ADC.l StalfosBone_OamFrames+5, X : STA.b ($90), Y : INY
+  LDA.l StalfosBone_OamFrames+6, X : STA.b ($90), Y : INY
+  LDA.l StalfosBone_OamFrames+7, X : STA.b ($90), Y
+
+  LDY.b #$00 : LDA.b #$00
+  STA.b ($92), Y : INY
+  STA.b ($92), Y
 .skip
   RTS
 }
 
-; 3 tiny extending pink/red 8x8 tongue segments (base, mid, tip; Pal 1 red/pink, Region D)
+; Mouth-anchored glossy Frog Tongue (contiguous 8px tiles from frog_tongue.4bpp at $09/$0A/$19/$1A).
+; Uses OAM Pal 1 ($02 = PaletteData.sprite_00: glossy rose-pink #E07070, crimson #B02828, white, constant LW+DW!).
+; Per-direction OAM spec (indexed by Dir>>1 = 0:U, 1:D, 2:L, 3:R):
+FrogTongue_StepX:     db $00, $00, $F8, $08
+FrogTongue_StepY:     db $F8, $08, $00, $00
+FrogTongue_ShaftTile: db $1A, $1A, $0A, $0A ; V-shaft ($1A), H-shaft ($0A)
+FrogTongue_TipTile:   db $19, $19, $09, $09 ; V-tip ($19),   H-tip ($09)
+FrogTongue_ShaftAttr: db $22, $32, $32, $32 ; prio 3 + OAM Pal 1 ($32) renders pink OVER Frog's mouth on D/L/R!
+FrogTongue_TipAttr:   db $A2, $32, $72, $32 ; V-flip U ($80), H-flip L ($40), prio 3 + OAM Pal 1 on D/L/R!
+
 FrogTongue_DrawOam_Near:
 {
-  ; Compute Link mouth screen coords ($08=X0, $09=Y0) and tip screen coords ($0A=Xt, $0B=Yt)
+  LDA.l FrogTongue_Length : LSR #3      ; seg count = 1..7
+  BNE + : RTS : +
+  CMP.b #$08 : BCC + : LDA.b #$07 : +
+  STA.b $0A                             ; $0A = total segment count (1..7)
+
+  ; Compute mouth screen origin ($08=sx, $09=sy) in 16-bit to check visibility cleanly.
+  LDA.l FrogTongue_Dir : AND.b #$06 : TAX
   REP #$20
-  LDA.b $22 : CLC : ADC.w #$0004 : STA.b $00
-  LDA.b $20 : CLC : ADC.w #$0006 : STA.b $02
+  LDA.b $22 : CLC : ADC.l FrogTongue_MouthOffX16, X : STA.b $00
+  LDA.b $20 : CLC : ADC.l FrogTongue_MouthOffY16, X : STA.b $02
   SEP #$20
   JSR ExtraMasks_WorldToScreen_Near : BCS +
-    BRL .skip
+    RTS
   +
-  LDA.b $00 : STA.b $08 : LDA.b $01 : STA.b $09
+  LDA.b $00 : STA.b $08                 ; $08 = current sx
+  LDA.b $01 : STA.b $09                 ; $09 = current sy
 
-  REP #$20
-  LDA.l FrogTongue_TipXLo : SEC : SBC.w #$0004 : STA.b $00
-  LDA.l FrogTongue_TipYLo : SEC : SBC.w #$0004 : STA.b $02
-  SEP #$20
-  JSR ExtraMasks_WorldToScreen_Near : BCS +
-    BRL .skip
-  +
-  LDA.b $00 : STA.b $0A : LDA.b $01 : STA.b $0B
+  ; Load direction index ($0B = 0..3) and allocate ($0A * 4) OAM bytes.
+  ; Up uses Region B (behind Link's head); Down/Left/Right use Region C (in front of Frog's mouth!).
+  LDA.l FrogTongue_Dir : LSR A : AND.b #$03 : STA.b $0B
+  LDA.b $0A : ASL #2
+  LDX.b $0B : BEQ .alloc_behind
+    JSL !ExtraOamAllocC
+    BRA .prep_loop
+.alloc_behind
+    JSL !ExtraOamAllocB
 
-  LDA.b #$0C : JSL !ExtraOamAllocD      ; 3 OAM sprites (12 bytes)
+.prep_loop
+  LDX.b $0B
+  LDA.l FrogTongue_StepX, X     : STA.b $04
+  LDA.l FrogTongue_StepY, X     : STA.b $05
+  LDA.l FrogTongue_ShaftTile, X : STA.b $06
+  LDA.l FrogTongue_ShaftAttr, X : STA.b $07
+  LDA.l FrogTongue_TipTile, X   : STA.b $0C
+  LDA.l FrogTongue_TipAttr, X   : STA.b $0D
 
-  ; Segment 0 (tip @ 100%)
-  LDY.b #$00
-  LDA.b $0A : STA.b ($90), Y : INY
-  LDA.b $0B : STA.b ($90), Y : INY
-  LDA.b #$DF : STA.b ($90), Y : INY     ; rounded tip puff tile
-  LDA.b #$22 : STA.b ($90), Y : INY     ; prio 2, Pal 1 (red/pink)
-
-  ; Segment 1 (mid @ 50%: (X0 + Xt) / 2)
-  LDA.b $08 : CLC : ADC.b $0A : ROR A : STA.b $0C
+  LDX.b #$00                            ; slot index 0..segs-1
+  LDY.b #$00                            ; OAM byte offset 0,4,8..
+.seg_loop
+  ; Last segment (X == segs-1) draws bulbous tip; earlier segments draw continuous shaft.
+  TXA : INC A : CMP.b $0A : BEQ .is_tip
+    LDA.b $06 : STA.b $0E               ; tile = shaft
+    LDA.b $07 : STA.b $0F               ; attr = shaft
+    BRA .emit_seg
+.is_tip
+    LDA.b $0C : STA.b $0E               ; tile = tip
+    LDA.b $0D : STA.b $0F               ; attr = tip
+.emit_seg
+  LDA.b $08 : STA.b ($90), Y : INY
+  LDA.b $09 : CMP.b #$E0 : BCC + : LDA.b #$F0 : +
   STA.b ($90), Y : INY
-  LDA.b $09 : CLC : ADC.b $0B : ROR A : STA.b $0D
-  STA.b ($90), Y : INY
-  LDA.b #$CF : STA.b ($90), Y : INY
-  LDA.b #$22 : STA.b ($90), Y : INY
+  LDA.b $0E : STA.b ($90), Y : INY
+  LDA.b $0F : STA.b ($90), Y : INY
+  PHY : TXY : LDA.b #$00 : STA.b ($92), Y : PLY
 
-  ; Segment 2 (base @ 25%: (X0 + Xmid) / 2)
-  LDA.b $08 : CLC : ADC.b $0C : ROR A : STA.b ($90), Y : INY
-  LDA.b $09 : CLC : ADC.b $0D : ROR A : STA.b ($90), Y : INY
-  LDA.b #$CF : STA.b ($90), Y : INY
-  LDA.b #$22 : STA.b ($90), Y
-
-  LDY.b #$00 : LDA.b #$00
-  STA.b ($92), Y : INY
-  STA.b ($92), Y : INY
-  STA.b ($92), Y
-.skip
+  ; Advance sx/sy by +/-8 px along tongue axis; hide offscreen on wrap.
+  LDA.b $04 : BEQ .adv_y
+  BMI .adv_left
+    LDA.b $08 : CLC : ADC.b $04 : STA.b $08
+    BCC .adv_y
+    LDA.b #$F0 : STA.b $09 : BRA .adv_next
+.adv_left
+    LDA.b $08 : CLC : ADC.b $04 : STA.b $08
+    BCS .adv_y
+    LDA.b #$F0 : STA.b $09 : BRA .adv_next
+.adv_y
+  LDA.b $05 : BEQ .adv_next
+  BMI .adv_up
+    LDA.b $09 : CLC : ADC.b $05 : STA.b $09
+    BCC .adv_next
+    LDA.b #$F0 : STA.b $09 : BRA .adv_next
+.adv_up
+    LDA.b $09 : CLC : ADC.b $05 : STA.b $09
+    BCS .adv_next
+    LDA.b #$F0 : STA.b $09
+.adv_next
+  INX : CPX.b $0A : BCS .seg_done
+    BRL .seg_loop
+.seg_done
   RTS
 }
 
@@ -1299,6 +1663,159 @@ HelixBeam_DrawOam_Near:
 .wave_off
   db $FD, $00, $03, $00                 ; -3, 0, +3, 0 px
 }
+
+; Fierce Deity Helix Tempest Spin OAM (Region C, 6 sprites = 24 B):
+;   - 2 orbiting cyan+gold blade vortex sparks around Link during spin burst
+;   - 4 radial glowing cyan/gold Helix Energy Waves expanding U/D/L/R!
+HelixTempest_OrbitX: db $00, $0A, $0E, $0A, $00, $F6, $F2, $F6
+HelixTempest_OrbitY: db $F2, $F6, $00, $0A, $0E, $0A, $00, $F6
+
+HelixTempest_DrawOam_Near:
+{
+  LDA.b #$18 : JSL !ExtraOamAllocC      ; 6 OAM sprites (24 bytes)
+  LDX.b #$00 : LDY.b #$00               ; X = slot 0..5, Y = OAM offset 0..20
+
+  ; 1. Two orbiting spin-vortex blades during Timer >= 13
+  LDA.l HelixTempest_Timer : CMP.b #!HelixTempest_SpinEnd : BCS + : BRL .draw_waves : +
+  REP #$20
+  LDA.b $22 : CLC : ADC.w #$0004 : STA.b $00
+  LDA.b $20 : CLC : ADC.w #$0004 : STA.b $02
+  SEP #$20
+  JSR ExtraMasks_WorldToScreen_Near : BCS + : BRL .draw_waves : +
+  LDA.b $00 : STA.b $08 : LDA.b $01 : STA.b $09
+
+  ; Blade A (cyan Pal 3) at angle idx, Blade B (gold Pal 5) at (idx+4)&7
+  LDA.l HelixTempest_Timer : AND.b #$07 : PHX : TAX
+  LDA.b $08 : CLC : ADC.l HelixTempest_OrbitX, X : STA.b ($90), Y : INY
+  LDA.b $09 : CLC : ADC.l HelixTempest_OrbitY, X : STA.b ($90), Y : INY
+  LDA.b #$B7 : STA.b ($90), Y : INY
+  LDA.b #$36 : STA.b ($90), Y : INY     ; prio 3, Pal 3 cyan
+  PLX : PHY : TXY : LDA.b #$00 : STA.b ($92), Y : PLY : INX
+
+  LDA.l HelixTempest_Timer : CLC : ADC.b #$04 : AND.b #$07 : PHX : TAX
+  LDA.b $08 : CLC : ADC.l HelixTempest_OrbitX, X : STA.b ($90), Y : INY
+  LDA.b $09 : CLC : ADC.l HelixTempest_OrbitY, X : STA.b ($90), Y : INY
+  LDA.b #$B7 : STA.b ($90), Y : INY
+  LDA.b #$3A : STA.b ($90), Y : INY     ; prio 3, Pal 5 gold
+  PLX : PHY : TXY : LDA.b #$00 : STA.b ($92), Y : PLY : INX
+
+.draw_waves
+  ; 2. Four radial Helix Beams (k = 0..3: U, D, L, R)
+  LDA.b #$00 : STA.b $0C
+.w_loop
+  CPX.b #$06 : BCC + : BRL .pad_done : +
+  PHX
+  LDX.b $0C
+  LDA.l HelixTempest_WaveBits, X : STA.b $0D
+  LDA.l HelixTempest_WaveMask : BIT.b $0D : BEQ .w_skip
+    JSR HelixTempest_CalcWavePos_Near
+    REP #$20
+    LDA.b $00 : SEC : SBC.w #$0004 : STA.b $00
+    LDA.b $02 : SEC : SBC.w #$0004 : STA.b $02
+    SEP #$20
+    JSR ExtraMasks_WorldToScreen_Near : BCC .w_skip
+    PLX
+    LDA.b $00 : STA.b ($90), Y : INY
+    LDA.b $01 : STA.b ($90), Y : INY
+    LDA.b #$8D : STA.b ($90), Y : INY
+    ; Alternate cyan ($36) and gold ($3A) shimmer per frame + direction
+    LDA.l HelixTempest_Timer : EOR.b $0C : AND.b #$02 : BEQ .w_cyan
+      LDA.b #$3A : BRA .w_attr
+.w_cyan
+      LDA.b #$36
+.w_attr
+    STA.b ($90), Y : INY
+    PHY : TXY : LDA.b #$00 : STA.b ($92), Y : PLY : INX
+    BRA .w_next
+.w_skip
+  PLX
+.w_next
+  INC.b $0C : LDA.b $0C : CMP.b #$04 : BCC .w_loop
+
+  ; Hide any unused allocated slots offscreen ($F0)
+.pad_loop
+  CPX.b #$06 : BCS .pad_done
+  LDA.b #$00 : STA.b ($90), Y : INY
+  LDA.b #$F0 : STA.b ($90), Y : INY
+  LDA.b #$8D : STA.b ($90), Y : INY
+  LDA.b #$26 : STA.b ($90), Y : INY
+  PHY : TXY : LDA.b #$00 : STA.b ($92), Y : PLY : INX
+  BRA .pad_loop
+.pad_done
+  RTS
+}
+
+; ------------------------------------------------------------------------------
+; 6. NMI VRAM STREAMER (Literal Vanilla Stalfos Bone & Mouth-Anchored Frog Tongue)
+; ------------------------------------------------------------------------------
+; Chained from GustJar_NmiUpload when !GustJarState == 0.
+; Entry: M=8, X=16, DBR=$00; DMA0=$1801, VMAIN=$80.
+; Exit:  A, X, Y, P, DBR preserved; $4304=#$7E & $4302=$0ADC cleanly restored.
+; Fast-exits in ~12 cycles when neither Stalfos Bone nor Frog Tongue is active.
+ExtraMasks_NmiUpload:
+{
+  PHP : PHA
+  LDA.l FrogTongue_State : ORA.l StalfosBone_Active : BEQ .fast_exit
+  ; Stream OBJ VRAM only during gameplay modules ($07 Indoors, $09 OW, $0B Special OW).
+  LDA.b $10 : CMP.b #$07 : BEQ .mod_ok
+  CMP.b #$09 : BEQ .mod_ok
+  CMP.b #$0B : BEQ .mod_ok
+.fast_exit
+  PLA : PLP
+  RTL
+
+.mod_ok
+  ; Respect active vanilla item-prop DMA owners of VRAM $4090 ($0301/$037A).
+  LDA.w $0301 : ORA.w $037A : BNE .fast_exit
+
+  SEP #$20 : REP #$10
+  PHX : PHY
+  LDA.b #StalfosBoneGfx>>16 : STA.w $4304
+
+  ; Frog Tongue takes priority if active (128 B -> $4090 top + $4190 bot).
+  LDA.l FrogTongue_State : BEQ .upload_bone
+    LDX.w #$4090 : STX.w $2116
+    LDY.w #(FrogTongueGfx&$FFFF) : STY.w $4302
+    LDX.w #$0040 : STX.w $4305
+    LDA.b #$01 : STA.w $420B
+
+    LDX.w #$4190 : STX.w $2116
+    LDY.w #((FrogTongueGfx+$40)&$FFFF) : STY.w $4302
+    LDX.w #$0040 : STX.w $4305
+    LDA.b #$01 : STA.w $420B
+    BRA .mark_and_restore
+
+.upload_bone
+  ; Literal vanilla ALTTP Stalfos Bone (64 B = 2x 8x8 -> $4090 tiles $09/$0A).
+  LDX.w #$4090 : STX.w $2116
+  LDY.w #(StalfosBoneGfx&$FFFF) : STY.w $4302
+  LDX.w #$0040 : STX.w $4305
+  LDA.b #$01 : STA.w $420B
+
+.mark_and_restore
+if defined("NMI_CUSTOM_DMA_WRAM_DEFINED")
+  STA.l Nmi_CustomDmaUsed
+endif
+  LDA.b #$7E : STA.w $4304
+  REP #$20
+  LDA.w $0ADC : STA.w $4302
+  SEP #$20
+  PLY : PLX
+  PLA : PLP
+  RTL
+}
+
+; Approved 4BPP world action sprites (generated by Scripts/Generate/build_action_4bpp_sprites.py)
+StalfosBoneGfx:
+  incbin "Data/graphics/items/stalfos_bone.4bpp"
+StalfosBoneGfxEnd:
+assert StalfosBoneGfxEnd-StalfosBoneGfx == $0040, "stalfos_bone.4bpp must be 64 B (2x 8x8)"
+
+FrogTongueGfx:
+  incbin "Data/graphics/items/frog_tongue.4bpp"
+FrogTongueGfxEnd:
+assert FrogTongueGfxEnd-FrogTongueGfx == $0080, "frog_tongue.4bpp must be 128 B (4x 8x8)"
+assert (StalfosBoneGfx>>16) == ((FrogTongueGfxEnd-1)>>16), "ExtraMasks 4BPP DMA source crossed Bank $6C"
 
 ExtraMasks_Bank6CEnd:
 assert pc() <= $6D0000, "Masks/extra_masks.asm exceeded Bank $6C slice ($6CD000..$6CFFFF)"

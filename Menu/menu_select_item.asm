@@ -23,9 +23,9 @@ Menu_ItemIndex:
   db $0E ; $1D Switch Hook: native chain action
   db $00 ; $1E Garo: Equipment binding only
   db $0D ; $1F Clockwork Beetle (col 21 row 1, Bank $69 dispatch via $0D)
-  db $0D ; $20 Thunder Rod      (col 21 row 2, Bank $69 dispatch via $0D)
+  db $0E ; $20 Switch Hook      (col 21 row 2, native chain action via Items/switch_hook.asm)
   db $0D ; $21 Lens of Truth    (col 21 row 3, Bank $69 dispatch via $0D)
-  db $0D ; $22 Farore's Wind    (col 21 row 4, Bank $69 dispatch via $0D)
+  db $0D ; $22 Tempest Harp     (col 21 row 4, Bank $69 dispatch via $0D)
 Menu_ItemIndex_End:
 
 ; Decides which graphics is drawn

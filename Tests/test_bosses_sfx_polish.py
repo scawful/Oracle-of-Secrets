@@ -382,13 +382,13 @@ Menu_AddressIndex = $0DF000
             "Switch Hook ($7EF342==2) must render gold-prong + red-grip tiles in HUD",
         )
 
-        # Case 2: Regular Hookshot ($7EF342 == 1), slot $03, A == 0 -> $2CF5, $2CF6, $2CC0, $2CF5
+        # Case 2: Regular Hookshot ($7EF342 == 1), slot $03, A == 0 -> $2CF5, $2CF6, $24C0, $2CF5
         h.put(0x7EF342, 1)
         h.call_jsr(draw_addr, x=0x0003, a=0x0000, db=0x0D, mf=False, xf=False)
         self.assertEqual(
             [h.get16(0x7EC776), h.get16(0x7EC778), h.get16(0x7EC7B6), h.get16(0x7EC7B8)],
-            [0x2CF5, 0x2CF6, 0x2CC0, 0x2CF5],
-            "Regular Hookshot ($7EF342==1) must keep blue/white Hookshot HUD icon",
+            [0x2CF5, 0x2CF6, 0x24C0, 0x2CF5],
+            "Regular Hookshot ($7EF342==1) must render steel-blue claw + red handle in HUD",
         )
 
         # Case 3: Goldstar cell ($1A routes to X=3, A=1) even when $7EF342 == 2 -> Ball & Chain

@@ -770,7 +770,7 @@ class Compiled65816ExecutionTests(unittest.TestCase):
             return hook_words, gold_words
 
         h1, g1 = run_menu(1, 1)
-        self.assertEqual(h1, (0x2CF5, 0x2CF6, 0x2CC0, 0x2CF5))  # Blue/White Hookshot
+        self.assertEqual(h1, (0x2CF5, 0x2CF6, 0x24C0, 0x2CF5))  # Hookshot (steel-blue claw + red handle)
         self.assertEqual(g1, (0x2C17, 0x3531, 0x2D40, 0x3541))  # Ball & Chain Goldstar
 
         h2, g2 = run_menu(2, 1)
