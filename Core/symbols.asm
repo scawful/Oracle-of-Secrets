@@ -1373,3 +1373,16 @@ assert GaroDuel_Facing < $7F5F82, "Garo WRAM overlapped MinecartTrack_Magic ($7F
 MinecartTrack_Magic   = $7F5F82 ; word: $5452 ("TR") armed when a 0x57-0x5A track draws
 MinecartTrack_RoomTag = $7F5F84 ; word: room ID ($A0) matching the armed draw pass
 assert MinecartTrack_Magic >= $7F5F82 && MinecartTrack_RoomTag+2 <= $7F5FA2, "MinecartTrack WRAM escaped $7F5F82-$7F5FA1"
+
+; Eon Abyss GBC mini-boss VRAM/palette/shockwave runtime slice ($7F5F86..$7F5FA1).
+AbyssBoss_NmiState   = $7F5F86 ; $00=idle, $80..$8F=16x256B NMI stages -> $5800..$5FFF, $01=loaded
+AbyssBoss_LoadedKind = $7F5F87 ; 0=none, 1=BigTektite, 2=Dodongo, 3=Kholdstare, 4=Gleeok, 5=Manhandla
+AbyssBoss_LastRoom   = $7F5F88 ; 2B cached room ID ($A0) matching uploaded VRAM
+AbyssBoss_PalKind    = $7F5F8A ; cached SP-6 palette id (bit 7 = angry/vulnerable pulse)
+AbyssBoss_QuakeTimer = $7F5F8B ; local quake frames after stomp shockwave
+AbyssBoss_ShockTimer = $7F5F8C ; shockwave burst countdown
+AbyssBoss_ShockX     = $7F5F8D ; 2B room X of shockwave ring
+AbyssBoss_ShockY     = $7F5F8F ; 2B room Y of shockwave ring
+AbyssBoss_ActiveSlot = $7F5F91 ; active boss slot for NMI / shockwave coordination
+AbyssBoss_WramEnd    = $7F5F92
+assert AbyssBoss_WramEnd <= $7F5FA2, "AbyssBoss WRAM escaped $7F5F86..$7F5FA1"
