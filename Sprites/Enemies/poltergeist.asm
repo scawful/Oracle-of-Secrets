@@ -3,6 +3,7 @@
 ; =========================================================
 
 !SPRID              = Sprite_Poltergeist
+!Poltergeist_DmgTableRow = $7F6EF0 ; DMGTABLE ($7F6000) + ($EF * 16)
 !NbrTiles           = 10  ; 4 death poof + max 6 body (allocates up to 11 slots)
 !Harmless           = 00  ; 00 = Sprite is Harmful,  01 = Sprite is Harmless
 !HVelocity          = 00  ; Is your sprite going super fast? put 01 if it is
@@ -32,6 +33,20 @@
 
 %Set_Sprite_Properties(Sprite_Poltergeist_Prep, Sprite_Poltergeist_Long)
 
+; Vanilla Sprite_ApplyCalculatedDamage ($06:ED98..$06:ED9E) rejects all
+; sprites >= $D8 with RTL at $06:ED9F (also targeted by $06:ED93 BNE).
+; Admit Sprite_Poltergeist ($EF) through to $06:EDA0 while preserving A=SprType
+; and B=$00 for the subsequent REP #$20 : ASL #4 : ORA.w $0CF2 lookup.
+pushpc
+assert read3($06ED98) == $0E20BD && read4($06ED9B) == $0190D8C9, "Sprite_ApplyCalculatedDamage $D8 gate changed"
+assert read1($06ED9F) == $6B, "Sprite_ApplyCalculatedDamage .exit_a RTL changed"
+org $06ED98 ; @hook module=Sprites name=Poltergeist_AllowDmgTable kind=jsl target=Poltergeist_AllowDmgTable expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8
+  JSL Poltergeist_AllowDmgTable
+  db $90, $02 ; BCC $06:EDA0 (skip NOP + $06:ED9F RTL; avoid Asar numeric-rel8 trap)
+  NOP
+assert pc() == $06ED9F, "Poltergeist_AllowDmgTable hook size mismatch"
+pullpc
+
 Sprite_Poltergeist_Long:
 {
   PHB : PHK : PLB
@@ -58,6 +73,7 @@ Sprite_Poltergeist_Long:
 Sprite_Poltergeist_Prep:
 {
   PHB : PHK : PLB
+  JSR Poltergeist_PopulateDmgTable
 
   LDA #$00 : STA.w SprHitbox, X ; Persist
   LDA #$00 : STA.w SprDefl, X ; Sprite persist in dungeon
@@ -116,6 +132,43 @@ Sprite_Poltergeist_Prep:
   .done
   PLB
   RTL
+}
+
+; Entry: M=8, X=8, B=$00, DBR mirrors low WRAM, X = sprite slot.
+; Out:   Carry clear + A=SprType + B=$00 for IDs < $D8 or Sprite_Poltergeist
+;        ($EF); Carry set for all other >= $D8 sprites.
+Poltergeist_AllowDmgTable:
+{
+  LDA.w $0E20, X
+  CMP.b #$D8 : BCC .allow
+  CMP.b #Sprite_Poltergeist : BNE .reject
+.allow
+  CLC
+  RTL
+.reject
+  SEC
+  RTL
+}
+
+; Populate $7F6EF0..$7F6EFF (vanilla sprite $EF has an all-zero DMGTABLE row).
+; Direct damage for swords/arrows/bombs/rods/medallions/boomerang/hookshot;
+; Powder ($00) immune so poltergeist never transmutes to slime/fairy over its
+; furniture VRAM; no $FE freeze since $06:F2E4 blocks hammer-shatter >= $D6.
+; Entry: M=8, X=8, DBR=Bank $31. Preserves X.
+Poltergeist_PopulateDmgTable:
+{
+  PHX
+  LDX.b #$0F
+.dmg_loop
+  LDA.w .dmg_row, X
+  STA.l !Poltergeist_DmgTableRow, X
+  DEX : BPL .dmg_loop
+  PLX
+  RTS
+
+.dmg_row
+  db $01, $01, $01, $01, $01, $01, $01, $02
+  db $01, $01, $00, $01, $01, $01, $03, $01
 }
 
 ; Subtype:

@@ -277,7 +277,12 @@ org $1BECC5
     with tempfile.TemporaryDirectory(prefix="oos-enemy-death-audit-") as td:
         tmp = Path(td)
         rom_path = tmp / "enemies_test.sfc"
-        rom_path.write_bytes(b"\x00" * 0x200000)  # 2 MiB (banks $00-$3F)
+        base = bytearray(0x200000)  # 2 MiB (banks $00-$3F)
+        # Seed vanilla $06:ED98..$06:ED9F (Sprite_ApplyCalculatedDamage $D8 gate)
+        # asserted by Sprites/Enemies/poltergeist.asm.
+        p98 = ((0x06 & 0x7F) * 0x8000) + (0xED98 & 0x7FFF)
+        base[p98 : p98 + 8] = bytes([0xBD, 0x20, 0x0E, 0xC9, 0xD8, 0x90, 0x01, 0x6B])
+        rom_path.write_bytes(base)
         src_path = tmp / "main.asm"
         src_path.write_text(asm_source, encoding="utf-8")
         sym_path = tmp / "enemies_test.sym"
