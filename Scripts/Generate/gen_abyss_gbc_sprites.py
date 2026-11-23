@@ -47,6 +47,100 @@ DATA_MAX_BYTES = DATA_ORG_END - DATA_ORG_START  # 12,288 B
 # Preserved completely on Light World ($00), Special World ($80), and outdoors ($1B == 0).
 TARGET_SHEETS = (0x8F, 0x91, 0x92, 0x93, 0x98, 0x9A, 0x9F)
 
+# Spriteset slot that each target sheet occupies (first OAM char of the slot).
+SHEET_SLOT_BASE = {0x8F: 0x80, 0x91: 0x40, 0x92: 0x00, 0x93: 0x40, 0x98: 0x80, 0x9A: 0x80, 0x9F: 0x40}
+
+# ---------------------------------------------------------------------------
+# Tile ownership manifest.
+# Each row: (sheet, actor, mode, chars16, chars8, source, status)
+#   mode "gbc"     = every tile the actor draws must be repainted on this sheet
+#   mode "vanilla" = no tile the actor draws may change on this sheet
+#   chars16 = 16x16 OAM chars (cover c, c+1, c+16, c+17); chars8 = 8x8 OAM chars
+#   source = usdasm draw table (file:label) the chars were read from
+#   status = "verified" (read from the draw table) or "inferred" (size or
+#            frame use not proven from the table)
+# `check` fails when a "gbc" actor is partly vanilla, when a "vanilla" actor
+# has a changed tile, and when a changed tile has no "gbc" owner.
+# ---------------------------------------------------------------------------
+SPECIES_TILES: tuple[tuple, ...] = (
+    (0x8F, "Keese $6F", "gbc", (0x80, 0x82, 0x84), (), "bank_06 SpriteDraw_IDtoClass via ClassToChar[$6F]", "verified"),
+    (0x8F, "Rat $6D", "vanilla", (0x86, 0x88, 0x8A, 0x8C, 0x8E, 0xA2), (), "bank_06 SpriteDraw_IDtoClass via ClassToChar[$6D]", "verified"),
+    (0x8F, "Rope $6E", "gbc", (0xA4, 0xA6, 0xA8, 0xAA), (), "bank_05 SpriteDraw_Rope .char table", "verified"),
+    (0x91, "HardhatBeetle $26", "gbc", (0x40, 0x42, 0x44), (), "bank_06 #_06A4D2 SpriteDraw_HardhatBeetle", "verified"),
+    (0x91, "MiniMoldorm $18", "vanilla", (0x60, 0x62), (0x5D,), "bank_1D #_1DF7D3 (sizes inferred)", "inferred"),
+    (0x92, "Stalfos $A7", "gbc", (0x00, 0x02, 0x04, 0x06, 0x08, 0x0A, 0x0E, 0x24), (0x2E,), "bank_0D #_0DC0F3-#_0DC20B SpriteDraw_Stalfos", "verified"),
+    (0x92, "StalfosBone (thrown)", "vanilla", (), (0x2F, 0x3F), "bank_0D StalfosBone draw (8x8)", "inferred"),
+    (0x92, "Bari $23/$24 + Biri", "vanilla", (0x20, 0x26), (0x22, 0x23, 0x32, 0x33, 0x30, 0x21), "bank_06 SpriteDraw_Bari #_06A39C + electrified SingleLarge", "verified"),
+    (0x92, "Sparks $5B/$5C", "vanilla", (0x28,), (), "bank_06 SingleLarge ClassToChar[$5B]", "verified"),
+    (0x93, "Blob $8F", "vanilla", (0x40, 0x42, 0x44), (0x60, 0x70), "bank_1E SpriteDraw_Blob #_1EB214", "verified"),
+    (0x93, "Popo $4E/$4F", "vanilla", (0x40, 0x42), (), "bank_05 SpriteDraw_Popo #_05B89A", "verified"),
+    (0x93, "StalfosKnight $91", "vanilla", (), (0x46, 0x48, 0x49, 0x4B, 0x4C, 0x61, 0x62, 0x64, 0x65, 0x66, 0x68, 0x69, 0x74), "bank_1E SpriteDraw_StalfosKnight (sizes inferred)", "inferred"),
+    (0x98, "Wizzrobe $9B", "gbc", (0x86, 0x88, 0x8A, 0x8C, 0x8E, 0xA4), (0xB2, 0xB3), "bank_0D #_0DBD46 SpriteDraw_Wizzrobe", "verified"),
+    (0x98, "Sluggula $20", "vanilla", (0x80, 0x82, 0x84, 0xA0, 0xAA, 0xAC), (), "bank_06 SingleLarge ClassToChar[$20]", "verified"),
+    (0x9A, "Pokey $C7", "gbc", (0x80, 0x82, 0xA0, 0xA2), (), "bank_1D #_1DC7B7-#_1DC7C7 SpriteDraw_Pokey", "verified"),
+    (0x9A, "ChainChomp $CA", "vanilla", (0x86, 0x8C, 0xA6, 0xA8, 0xAA), (0x8B,), "bank_06 SingleLarge + bank_1D #_1DC1F0 chain", "verified"),
+    (0x9A, "SpikedRoller", "vanilla", (0x88, 0x89, 0x8E, 0x9E), (), "bank_05 #_058EA1 .char (16x16 via ORA #$02)", "verified"),
+    (0x9F, "Popo $4E/$4F", "vanilla", (0x40, 0x42), (), "bank_05 SpriteDraw_Popo #_05B89A", "verified"),
+)
+
+
+def species_local_tiles(sheet: int, chars16, chars8) -> set[int]:
+    """Sheet-local 8x8 tile indices (0..63) that the given OAM chars cover."""
+    base = SHEET_SLOT_BASE[sheet]
+    out: set[int] = set()
+    for c in chars16:
+        loc = c - base
+        out.update((loc, loc + 1, loc + 16, loc + 17))
+    for c in chars8:
+        out.add(c - base)
+    bad = [t for t in out if not 0 <= t < 64]
+    if bad:
+        raise ValueError(f"sheet 0x{sheet:02X}: chars outside slot: {bad}")
+    return out
+
+
+def _tile_hashes(grid: list[list[int]]) -> list[str]:
+    """Short sha1 of each 8x8 tile's pixel indices, tile order 0..63."""
+    out = []
+    for t in range(64):
+        tx, ty = (t % 16) * 8, (t // 16) * 8
+        data = bytes(grid[ty + y][tx + x] for y in range(8) for x in range(8))
+        out.append(hashlib.sha1(data).hexdigest()[:12])
+    return out
+
+
+def ownership_errors(sheet: int, changed: set[int]) -> list[str]:
+    """Apply the SPECIES_TILES rules to one sheet's changed-tile set."""
+    errs: list[str] = []
+    gbc_owned: set[int] = set()
+    for sid, actor, mode, c16, c8, _src, _st in SPECIES_TILES:
+        if sid != sheet:
+            continue
+        owned = species_local_tiles(sheet, c16, c8)
+        base = SHEET_SLOT_BASE[sheet]
+        hit = owned & changed
+        if mode == "gbc":
+            gbc_owned |= owned
+            miss = owned - changed
+            if miss:
+                errs.append(
+                    f"(a) 0x{sheet:02X} {actor}: partial repaint, vanilla tiles "
+                    + " ".join(f"${base + t:02X}" for t in sorted(miss))
+                )
+        elif hit:
+            errs.append(
+                f"(a) 0x{sheet:02X} {actor}: vanilla actor has changed tiles "
+                + " ".join(f"${base + t:02X}" for t in sorted(hit))
+            )
+    stray = changed - gbc_owned
+    if stray:
+        base = SHEET_SLOT_BASE[sheet]
+        errs.append(
+            f"(b) 0x{sheet:02X}: changed tiles with no repainted owner "
+            + " ".join(f"${base + t:02X}" for t in sorted(stray))
+        )
+    return errs
+
 
 def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
@@ -157,110 +251,42 @@ def _shift_y(block: list[list[int]], dy: int, out_h: int) -> list[list[int]]:
 
 
 def _apply_0x92(grid: list[list[int]]) -> None:
-    """Sheet 0x92 (Slot 0): GBC Stalfos ($00-$0F, $24, $2E, $2F, $3F) + GBC Bari ($20-$23, $30-$33)."""
+    """Sheet 0x92 (Slot 0): GBC Stalfos $A7 only. Bari, Sparks and the bone stay vanilla.
+
+    SpriteDraw_Stalfos (bank_0D #_0DC0F3) draws a head char at dy -10/-9/-8/-6
+    (x 0/+-2) over a body char at dy 0/1. A literal split of the 16x16 GBC frame
+    cannot stay aligned under those offsets, so each body char holds the whole
+    GBC frame and the head chars ($00/$02/$04) and the 8x8 hand $2E are blank.
+    Donor frames (oracles-disasm enemyOamData.s, Stalfos enemy $31):
+      A  = x16..31 (walk; A' = h-flip, drawn by groups 1/3 via prop $40)
+      C  = x32..39 + mirror (hop)
+    """
     stalfos_png = _load_donor(
         "gfx_compressible/common/spr_gibdo_stalfos_rope_whisp_spark_bubble_beetle.png"
     )
-    bari_png = _load_donor("gfx_compressible/ages/spr_armmimic_spikedroller_bari_biri.png")
-
-    # Palette mapping on SP3 (0xA7 Stalfos) & SP5 (0x85): 1->5 outline, 2->4 peach/bone, 3->1 white
+    # SP3 (Stalfos $A7): 1->5 outline, 2->4 bone, 3->1 white
     stalfos_pal = {0: 0, 1: 5, 2: 4, 3: 1}
-    # Full 16x16 GBC Stalfos is at (16, 0, 16, 16): pure skull = cols 4..11 rows 0..7; arms/torso = rows 4..15
-    full_stalfos = _map_palette(_crop(stalfos_png, 16, 0, 16, 16), stalfos_pal)
-    skull_front = _blank_rows_like(16, 8)
-    for ry in range(8):
-        for rx in range(3, 13):
-            skull_front[ry][rx] = full_stalfos[ry][rx]
-    skull_side = _blank_rows_like(16, 8)
-    for ry in range(8):
-        for rx in range(3, 13):
-            skull_side[ry][max(0, rx - 1)] = skull_front[ry][rx]
-    # Back of skull: fill eye sockets (rows 2..4, cols 5..10) with bright bone (1) + mid (4)
-    skull_back = [list(r) for r in skull_front]
-    for r_idx in (2, 3, 4):
-        for c_idx in range(5, 11):
-            if skull_back[r_idx][c_idx] == 5:
-                skull_back[r_idx][c_idx] = 4 if r_idx == 4 else 1
+    frame_a = _map_palette(_crop(stalfos_png, 16, 0, 16, 16), stalfos_pal)
+    frame_c = _map_palette(_mirror_lr(_crop(stalfos_png, 32, 0, 8, 16)), stalfos_pal)
 
-    # SpriteDraw_Stalfos draws head ($00/$02/$04) at dy=-9..-10 and body ($06/$08/$0E/$24) at dy=0.
-    # Place skull at y=5..12 inside 16x16 head tiles, so at dy=-9 it lands cleanly at y=-4..+3.
-    for tx, sk in ((0, skull_front), (16, skull_side), (32, skull_back)):
+    # Head chars $00 front, $02 side, $04 back: blank (frame lives in the body char).
+    for tx in (0, 16, 32):
         _clear_rect(grid, tx, 0, 16, 16)
-        _paste_block(grid, tx, 5, sk)
-
-    # Body tiles: take full arms + ribcage + pelvis + legs (rows 4..15, clearing skull center rows 0..3)
-    body_base = [list(full_stalfos[y]) for y in range(4, 16)]  # 12px tall (rows 0..11 -> y=0..11)
-    for ry in range(4):
-        for rx in range(4, 12):
-            body_base[ry][rx] = 0
-    # Walk frame A: left leg raised 1px (rows 8..11 cols 2..7)
-    body_walk_a = [list(r) for r in body_base]
-    body_walk_b = [list(reversed(r)) for r in body_base]
-    for c in range(2, 7):
-        body_walk_a[9][c] = body_base[10][c]
-        body_walk_a[10][c] = body_base[11][c]
-        body_walk_a[11][c] = 0
-    # Leap pose: arms + legs tucked 1px higher
-    body_leap = [list(r) for r in body_base[:10]]
-    for tx, dy, blk in (
-        (48, 2, body_walk_a),    # $06
-        (64, 2, body_walk_b),    # $08
-        (80, 3, body_base),      # $0A crouch
-        (96, 2, body_base),      # $0C stand
-        (112, 1, body_leap),     # $0E leap
+    # Body chars: $06 front/back walk, $24 side walk -> A; $08 hop, $0A low pose -> C.
+    # $0E -> C: group 7 (#_0DC19B) draws $0E h-flipped over $0E unflipped at the
+    # same spot, so asymmetric art (A) shows as A' plus A's stray right column.
+    # C is symmetric, so the overlap is exact.
+    for tx, ty, blk in (
+        (48, 0, frame_a),   # $06
+        (64, 0, frame_c),   # $08
+        (80, 0, frame_c),   # $0A
+        (112, 0, frame_c),  # $0E
+        (32, 16, frame_a),  # $24
     ):
-        _clear_rect(grid, tx, 0, 16, 16)
-        _paste_block(grid, tx, dy, blk)
-
-    # $24 (row 1, col 4..5): side walk body mirror
-    _clear_rect(grid, 32, 16, 16, 16)
-    _paste_block(grid, 32, 18, body_walk_b)
-    # $2C (row 1, col 12..13): spare leg/crouch pose
-    _clear_rect(grid, 96, 16, 16, 16)
-    _paste_block(grid, 96, 18, body_walk_a)
-    # $2E (row 1, col 14, 8x8): small trailing bone foot
+        _clear_rect(grid, tx, ty, 16, 16)
+        _paste_block(grid, tx, ty, blk)
+    # $2E 8x8 hand drawn over $24 at (5,5)/(3,5): blank.
     _clear_rect(grid, 112, 16, 8, 8)
-    _paste_block(grid, 112, 16, [[0,0,0,0,0,0,0,0],[0,0,5,5,5,0,0,0],[0,5,1,1,4,5,0,0],[0,5,1,4,4,5,0,0],[0,0,5,5,5,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0]])
-
-    # $2F & $3F (row 1/row 3, col 15): clean GBC diagonal & vertical bone halves
-    bone_diag = [
-        [0, 5, 5, 0, 0, 0, 0, 0],
-        [5, 1, 1, 5, 0, 0, 0, 0],
-        [5, 4, 1, 5, 0, 0, 0, 0],
-        [0, 5, 1, 4, 5, 0, 0, 0],
-        [0, 0, 5, 1, 4, 5, 0, 0],
-        [0, 0, 0, 5, 1, 4, 5, 0],
-        [0, 0, 0, 0, 5, 1, 1, 5],
-        [0, 0, 0, 0, 0, 5, 5, 0],
-    ]
-    bone_vert = [
-        [0, 0, 5, 5, 5, 5, 0, 0],
-        [0, 5, 1, 4, 1, 1, 5, 0],
-        [0, 5, 4, 1, 4, 5, 0, 0],
-        [0, 0, 5, 1, 4, 5, 0, 0],
-        [0, 0, 5, 1, 4, 5, 0, 0],
-        [0, 0, 5, 4, 1, 5, 0, 0],
-        [0, 5, 1, 4, 1, 1, 5, 0],
-        [0, 0, 5, 5, 5, 5, 0, 0],
-    ]
-    _paste_block(grid, 120, 16, bone_diag)  # $2F
-    _paste_block(grid, 120, 24, bone_vert)  # $3F
-
-    # Red/Blue Bari ($20-$23 top 8x8, $30-$33 bottom 8x8 = cols 0..3 of row 1)
-    # Drawn as mirrored 8x16 halves around X center!
-    # Bari donor left halves live at x=96 (col C) & x=112 (col E) in spr_armmimic...
-    bari_rest_pal = {0: 0, 1: 5, 2: 2, 3: 7}
-    bari_zap_pal = {0: 0, 1: 5, 2: 7, 3: 1}
-    bari_c = _crop(bari_png, 96, 0, 8, 16)
-    bari_e = _crop(bari_png, 112, 0, 8, 16)
-    for col_x, src, pmap in (
-        (0, bari_c, bari_rest_pal),   # $20/$30
-        (8, bari_e, bari_rest_pal),   # $21/$31
-        (16, bari_c, bari_zap_pal),   # $22/$32
-        (24, bari_e, bari_zap_pal),   # $23/$33
-    ):
-        _clear_rect(grid, col_x, 16, 8, 16)
-        _paste_block(grid, col_x, 16, _map_palette(src, pmap))
 
 
 def _merge_wizzrobe_side(left8: list[list[int]], right8: list[list[int]]) -> list[list[int]]:
@@ -277,7 +303,7 @@ def _merge_wizzrobe_side(left8: list[list[int]], right8: list[list[int]]) -> lis
 
 
 def _apply_0x98(grid: list[list[int]]) -> None:
-    """Sheet 0x98 (Slot 2): GBC Wizzrobe ($86-$8F, $A4-$A5, $B2-$B3) + Sluggula GBC blob."""
+    """Sheet 0x98 (Slot 2): GBC Wizzrobe ($86-$8F, $A4-$A5, $B2-$B3); Sluggula stays vanilla."""
     wiz_png = _load_donor("gfx_compressible/common/spr_wizzrobe.png")
     # Wizzrobe ($9B) draws with OAM palette 0 (SP0: 1=#313120 dark outline, 7=green cloak, 3=#EECD73 gold/cream trim)
     wiz_pal = {0: 0, 1: 1, 2: 7, 3: 3}
@@ -300,15 +326,7 @@ def _apply_0x98(grid: list[list[int]]) -> None:
         _paste_block(grid, tx, 0, blk)
     _clear_rect(grid, 32, 16, 16, 16)
     _paste_block(grid, 32, 16, wiz_front)  # $A4 cast frame
-
-    # Sluggula ($80/$82/$84, $A0): replace with GBC Gel/Zol caterpillar look on SP5 (5 outline, 6/7 shades, 1 highlight)
-    zol_png = _load_donor("gfx_compressible/ages/spr_zol_peahat_watertektite_moldorm_gel.png")
-    slug_pal = {0: 0, 1: 5, 2: 7, 3: 6}
-    zol_small = _mirror_lr(_map_palette(_crop(zol_png, 8, 0, 8, 16), slug_pal))
-    zol_tall = _mirror_lr(_map_palette(_crop(zol_png, 16, 0, 8, 16), slug_pal))
-    for tx, ty, blk in ((0, 0, zol_small), (16, 0, zol_tall), (32, 0, zol_small), (0, 16, zol_tall)):
-        _clear_rect(grid, tx, ty, 16, 16)
-        _paste_block(grid, tx, ty, blk)
+    # Sluggula $20 ($80/$82/$84/$A0/$AA/$AC) stays vanilla: no GBC Sluggula donor.
 
 
 def _apply_0x8F(grid: list[list[int]]) -> None:
@@ -333,55 +351,32 @@ def _apply_0x8F(grid: list[list[int]]) -> None:
         _clear_rect(grid, tx, 0, 16, 16)
         _paste_block(grid, tx, 0, blk)
 
-    # Rope ($A4/$A6/$A8 = row 1 cols 4..9): SP6 (5=outline, 7=deep, 6=bright, 1=white eyes)
+    # Rope $6E (SpriteDraw_Rope chars $A4/$A6 vertical, $A8/$AA side): SP6.
+    # GBC Rope (enemy $10, OAM 4d316/4d394) has two side frames and no vertical
+    # frames: A = x48+x56, B = x48+x64. Both face left like vanilla $A8/$AA.
     rope_pal = {0: 0, 1: 5, 2: 7, 3: 1}
     head = _crop(stalfos_png, 48, 0, 8, 16)
-    tail0 = _crop(stalfos_png, 56, 0, 8, 16)
-    tail1 = _crop(stalfos_png, 64, 0, 8, 16)
-    rope0 = _map_palette([head[r] + tail0[r] for r in range(16)], rope_pal)
-    rope1 = _map_palette([head[r] + tail1[r] for r in range(16)], rope_pal)
-    rope2 = _map_palette([head[r] + _crop(stalfos_png, 56, 0, 8, 16, vflip=True)[r] for r in range(16)], rope_pal)
-    for tx, blk in ((32, rope0), (48, rope1), (64, rope2)):
+    tail_a = _crop(stalfos_png, 56, 0, 8, 16)
+    tail_b = _crop(stalfos_png, 64, 0, 8, 16)
+    rope_a = _map_palette([head[r] + tail_a[r] for r in range(16)], rope_pal)
+    rope_b = _map_palette([head[r] + tail_b[r] for r in range(16)], rope_pal)
+    for tx, blk in ((32, rope_a), (48, rope_b), (64, rope_a), (80, rope_b)):
         _clear_rect(grid, tx, 16, 16, 16)
         _paste_block(grid, tx, 16, blk)
 
 
 def _apply_0x93(grid: list[list[int]]) -> None:
-    """Sheet 0x93 (Slot 1): GBC Popo / Zol ($40-$45, $60-$61); preserve StalfosKnight."""
-    zol_png = _load_donor("gfx_compressible/ages/spr_zol_peahat_watertektite_moldorm_gel.png")
-    # SP4/SP5: 5=outline, 7=deep, 6=bright, 1=highlight
-    zol_pal = {0: 0, 1: 5, 2: 7, 3: 6}
-    zol_small = _mirror_lr(_map_palette(_crop(zol_png, 8, 0, 8, 16), zol_pal))
-    zol_tall = _mirror_lr(_map_palette(_crop(zol_png, 16, 0, 8, 16), zol_pal))
-    # Brighten eye pixels (#5/#7 -> 1) on lower dome
-    for blk in (zol_small, zol_tall):
-        for y in range(6, 13):
-            for x in (5, 10):
-                if blk[y][x] == 5 and y in (10, 11, 12):
-                    blk[y][x] = 1
-
-    for tx, blk in ((0, zol_small), (16, zol_tall), (32, zol_small)):
-        _clear_rect(grid, tx, 0, 16, 16)
-        _paste_block(grid, tx, 0, blk)
-    # Also replace Popo ($60-$61) left tiles while keeping StalfosKnight ($61/$62/$64/$65/$68/$69/$74)!
-    # Wait: SpriteDraw_StalfosKnight uses $48/$49/$4B/$4C/$61/$62/$64/$65/$68/$69/$74 — keep col 1+ ($61+) intact!
+    """Sheet 0x93 (Slot 1): vanilla. Blob $8F and Popo share $40/$42 here and
+    neither has a full literal GBC donor set; StalfosKnight is also on this sheet."""
 
 
 def _apply_0x9F(grid: list[list[int]]) -> None:
-    """Sheet 0x9F (Slot 1): GBC Popo/Blob ($40-$43); preserve Hinox/Armos ($44-$7F)."""
-    zol_png = _load_donor("gfx_compressible/ages/spr_zol_peahat_watertektite_moldorm_gel.png")
-    zol_pal = {0: 0, 1: 5, 2: 7, 3: 6}
-    zol_small = _mirror_lr(_map_palette(_crop(zol_png, 8, 0, 8, 16), zol_pal))
-    zol_tall = _mirror_lr(_map_palette(_crop(zol_png, 16, 0, 8, 16), zol_pal))
-    for tx, blk in ((0, zol_small), (16, zol_tall)):
-        _clear_rect(grid, tx, 0, 16, 16)
-        _paste_block(grid, tx, 0, blk)
+    """Sheet 0x9F (Slot 1): vanilla. Popo $40/$42 has no GBC donor."""
 
 
 def _apply_0x9A(grid: list[list[int]]) -> None:
-    """Sheet 0x9A (Slot 2): GBC Pokey ($80-$83, $A0-$A3) + SpikedRoller ($88-$8F, $9E); preserve ChainChomp."""
+    """Sheet 0x9A (Slot 2): GBC Pokey ($80-$83, $A0-$A3); SpikedRoller and ChainChomp stay vanilla."""
     pokey_png = _load_donor("gfx_compressible/common/spr_pincer_pokey_armos.png")
-    roller_png = _load_donor("gfx_compressible/ages/spr_armmimic_spikedroller_bari_biri.png")
 
     # Pokey (SP6 in Volcanic: 5=outline, 6=FF9C4A, 7=CD6A29, 4=73DEBD; eye=1 white)
     pokey_pal = {0: 0, 1: 5, 2: 7, 3: 6}
@@ -393,27 +388,18 @@ def _apply_0x9A(grid: list[list[int]]) -> None:
                 pokey_head[y][x] = 1
     pokey_body = _mirror_lr(_map_palette(_crop(pokey_png, 64, 0, 8, 16), pokey_pal))
 
+    # SpriteDraw_Pokey (bank_1D #_1DC7B7-#_1DC7C7): segment 0 (head) = $A2, other
+    # segments (body) = $A0; when segment spacing $0DA0 < 7 it subtracts $20
+    # (squish): body $80, head $82. GBC Pokey has no squish frame, so the squish
+    # chars reuse the same body/head art.
     _clear_rect(grid, 0, 0, 32, 16)
-    _paste_block(grid, 0, 0, pokey_body)   # $80
-    _paste_block(grid, 16, 0, pokey_body)  # $82 alt
+    _paste_block(grid, 0, 0, pokey_body)   # $80 squish body
+    _paste_block(grid, 16, 0, pokey_head)  # $82 squish head
     _clear_rect(grid, 0, 16, 32, 16)
-    _paste_block(grid, 0, 16, pokey_head)  # $A0
-    _paste_block(grid, 16, 16, pokey_head) # $A2 alt
-
-    # SpikedRoller:
-    # - Vertical roller draws $8E (top 8x8, col 14 row 0) + $9E (mid 8x8, col 14 row 1) + H-flips.
-    # - Horizontal roller draws $88 (cap 8x8, col 8 row 0) + $89 (mid 8x8, col 9 row 0) + V-flips.
-    # Keep col 8..9 row 1 ($98/$99) and col 15 untouched so ChainChomp is 100% preserved!
-    roller_pal = {0: 0, 1: 5, 2: 7, 3: 1}
-    vert_left = _map_palette(_crop(roller_png, 64, 0, 8, 16), roller_pal)
-    _clear_rect(grid, 112, 0, 8, 16)
-    _paste_block(grid, 112, 0, vert_left)  # $8E (y=0..7) + $9E (y=8..15)
-    # Horizontal roller top-half 8x8 segments = transpose of vertical roller left-half (y=0..7,8..15 -> 8x8 each)
-    horiz_cap = [[vert_left[x][y] for x in range(8)] for y in range(8)]
-    horiz_mid = [[vert_left[8 + x][y] for x in range(8)] for y in range(8)]
-    _clear_rect(grid, 64, 0, 16, 8)
-    _paste_block(grid, 64, 0, horiz_cap)   # $88
-    _paste_block(grid, 72, 0, horiz_mid)   # $89
+    _paste_block(grid, 0, 16, pokey_body)  # $A0 body
+    _paste_block(grid, 16, 16, pokey_head) # $A2 head
+    # SpikedRoller ($88/$89/$8E/$9E, 16x16) stays vanilla: the GBC roller is a
+    # different shape and a partial paste left it half vanilla.
 
 
 def _apply_0x91(grid: list[list[int]]) -> None:
@@ -542,6 +528,7 @@ def cmd_build(base_rom_path: Path, preview_path: Path | None) -> int:
         snes = (b << 16) | (hi << 8) | lo
         raw, orig_comp_len = sheet_table.decomp(rom, snes)
         grid = sheet_codec.sheet_to_grid(raw)
+        base_tiles = _tile_hashes(grid)
         BUILDERS[sid](grid)
 
         txt_str = sheet_codec.grid_to_text(grid)
@@ -568,6 +555,7 @@ def cmd_build(base_rom_path: Path, preview_path: Path | None) -> int:
                 "lz2_bytes": len(comp_out),
                 "lz2_sha256": _sha256(comp_out),
                 "txt_sha256": _sha256(txt_str.encode("utf-8")),
+                "base_tile_sha1_12": base_tiles,
             }
         )
 
@@ -616,6 +604,24 @@ def cmd_check() -> int:
         return 1
 
     total_bytes = 0
+    own_errs: list[str] = []
+    for e in entries:
+        sid = int(e["sheet_id"], 16)
+        base_tiles = e.get("base_tile_sha1_12")
+        if not isinstance(base_tiles, list) or len(base_tiles) != 64:
+            print(f"ERROR: {e['sheet_id']} has no base_tile_sha1_12; rerun build", file=sys.stderr)
+            return 1
+        cur_tiles = _tile_hashes(
+            sheet_codec.text_to_grid((REPO_ROOT / e["txt_path"]).read_text(encoding="utf-8"))
+        )
+        changed = {t for t in range(64) if cur_tiles[t] != base_tiles[t]}
+        own_errs += ownership_errors(sid, changed)
+    if own_errs:
+        for msg in own_errs:
+            print(f"ERROR: ownership {msg}", file=sys.stderr)
+        print(f"ERROR: {len(own_errs)} tile ownership violation(s)", file=sys.stderr)
+        return 1
+
     for e in entries:
         txt_p = REPO_ROOT / e["txt_path"]
         lz2_p = REPO_ROOT / e["lz2_path"]
