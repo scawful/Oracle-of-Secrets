@@ -93,8 +93,24 @@ Part0Storm_AdjustAmbience:
       LDA.l !OverworldMusicCache, X : AND.b #$0F : ORA.b #$10 : STA.l !OverworldMusicCache, X
     DEX : BPL .next_area
   .done
+  ; $02C326 (Wayward $23 phase 0) holds $17 (Kakariko $07). Keep Wayward Village
+  ; ($23/$24/$2B/$2C) on intro/rain music ($03) while GameState < 2, preserving
+  ; the high SFX nibble ($1x storm active, $5x clear).
+  LDA.l GameState : CMP.b #$02 : BCS .village_done
+    LDX.w #$0023 : JSR .force_village_rain
+    LDX.w #$0024 : JSR .force_village_rain
+    LDX.w #$002B : JSR .force_village_rain
+    LDX.w #$002C : JSR .force_village_rain
+  .village_done
   PLP
   RTL
+
+  .force_village_rain
+    LDA.l !OverworldMusicCache, X : AND.b #$0F : CMP.b #$07 : BNE +
+      LDA.l !OverworldMusicCache, X : AND.b #$F0 : ORA.b #$03 ; !Song_Rain
+      STA.l !OverworldMusicCache, X
+    +
+    RTS
 }
 
 ; ---------------------------------------------------------

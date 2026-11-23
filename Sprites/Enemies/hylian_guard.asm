@@ -474,8 +474,9 @@ HylianGuard_TryDrawCore:
   ; 3. Arm 8-stage NMI VRAM upload for current area/room
   JSR HylianGuard_EnsureVram
 
-  ; If Tier 3 Indigo, sync SP5 Low C1..C7 once per area/room
+  ; If Tier 3 Indigo, sync SP5 Low C1..C7 once per area/room (skip in Abyss; uses DW SP1)
   LDA.b $04 : AND.b #$C0 : CMP.b #$80 : BNE .skip_pal
+  LDA.l $7EF3CA : CMP.b #$40 : BEQ .skip_pal
     JSR HylianGuard_SyncIndigoPalette
 .skip_pal
 
@@ -672,9 +673,12 @@ HylianGuard_EmitBody:
 
 .apply_pal
   STA.b $0F
-  ; Lookup tier palette bits ($08 SP4, $04 SP2, $0A SP5)
+  ; Lookup tier palette bits ($08 SP4, $04 SP2, $0A SP5 -> $02 SP1 in Abyss)
   LDA.b $04 : LSR #6 : TAX
   LDA.l .tier_pal, X
+if defined("ABYSS_GBC_ENEMIES_NMI_DEFINED")
+  JSL AbyssGbcEnm_Guard_TierPal
+endif
   EOR.b $07 : ORA.b $0F : STA.b $0D
   LDA.b #$02 : STA.b $0C ; 16x16 size
   JMP HylianGuard_EmitOam
@@ -892,11 +896,30 @@ endif
   AND.w #$0007
   PHA
   ASL A : TAX                           ; X = stage * 2 (for 16-bit table lookup)
-  PLA : XBA : CLC : ADC.w #HylianGuard_GfxStart : TAY ; Y = GfxStart + (stage << 8)
-  LDA.l .stage_vram, X : TAX            ; X = stage base VRAM word ($5400..$56C0)
+  PLA : XBA
+if defined("ABYSS_GBC_ENEMIES_NMI_DEFINED")
+  PHA
   SEP #$20
-
+  LDA.l $7EF3CA : CMP.b #$40 : BEQ .abyss_src
+  REP #$20
+  PLA : CLC : ADC.w #HylianGuard_GfxStart : TAY
+  LDA.l .stage_vram, X : TAX
+  SEP #$20
   LDA.b #HylianGuard_GfxStart>>16 : STA.w $4304
+  BRA .bursts
+.abyss_src
+  REP #$20
+  PLA : CLC : ADC.w #AbyssGuard_Gfx4bpp : TAY
+  LDA.l .stage_vram, X : TAX
+  SEP #$20
+  LDA.b #AbyssGuard_Gfx4bpp>>16 : STA.w $4304
+.bursts
+else
+  CLC : ADC.w #HylianGuard_GfxStart : TAY
+  LDA.l .stage_vram, X : TAX
+  SEP #$20
+  LDA.b #HylianGuard_GfxStart>>16 : STA.w $4304
+endif
 
   ; Burst 1: Blk A top 64 B -> vbase + $0000
   JSR .dma_row

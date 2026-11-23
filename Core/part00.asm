@@ -155,14 +155,17 @@ Part00_ReviveGate:
     BRA .continue
 
   .house
-    ; Before the hole: spawn point 0, the house (room $104). Impa goes back
-    ; to the beach (her $76 sprite there spawns again once she is not the
-    ; follower), so the villager's B2 "The beach, remember. She's waiting."
-    ; is true.
+    ; Before the hole: spawn point 0, the house (room $104).
+    ; If Link died BEFORE talking to Impa, keep her on Loom Beach and let
+    ; the villager say B2 ("The beach, remember. She's waiting.").
+    ; Once Link talks to Impa ($7EF3CC == #$01 / !Part00_ImpaJoined), dying
+    ; before the hole keeps Impa with Link (FollowerId = #$01).
     LDA.b #$00 : STA.l SpawnPoint
-    LDA.l FollowerId : CMP.b #$01 : BNE +
-      LDA.b #$00 : STA.l FollowerId
-    +
+    LDA.l FollowerId : CMP.b #$01 : BEQ .keep_impa
+    LDA.l Part00Flags : AND.b #!Part00_ImpaJoined : BEQ .no_impa
+      LDA.b #$01 : STA.l FollowerId
+    .keep_impa
+    .no_impa
     LDA.l Part00Flags : ORA.b #!Part00_DeathPending : STA.l Part00Flags
 
   .continue
@@ -251,6 +254,10 @@ HouseVillager_LoadSheet:
     endif
     if defined("GARO_VRAM_WRAM_DEFINED")
       STA.l Garo_VramState
+    endif
+    if defined("ABYSS_GBC_ENEMIES_WRAM_DEFINED")
+      STA.l AbyssGbcEnm_VariantsVramState
+      STA.l AbyssGbcEnm_PoesStage
     endif
     if defined("NMI_ARBITER_DEFINED")
       JSL Slot1_InvalidateAll|$800000
@@ -341,12 +348,124 @@ HouseVillager_Say:
 ; shows $25, whose first box is line C.
 Part00_ImpaGreeting:
 {
-  LDA.l GameState : BEQ .skip
+  LDA.l GameState : CMP.b #$02 : BCC .skip
     LDA.b #$1C : LDY.b #$00
     JSL Part00_ShowMessage
   .skip
   RTL
 }
+
+; Stage Impa ($76) on Loom Beach sand south of Link's house stairs (tx=27, ty=35 -> $093B)
+; during GameState < 2, and skip her legacy unreachable NW ledge entry ($0A, $0C, $76).
+; In: A = byte 0 of [Y, X, ID] record, M = 8, X = 16, DB = $09.
+!Part00_BeachImpaCell = (((35&$30)<<6)|((27&$30)<<4)|((35&$0F)<<4)|(27&$0F))
+
+assert read2($09C510) == $00B1, "Overworld_LoadSprites loop head moved"
+Part00_FilterOverworldSpriteRecord:
+{
+  PHY
+  LDA.l GameState : CMP.b #$02 : BCS .pass
+  LDA.w $040A
+  CMP.b #$33 : BEQ .check_beach
+  CMP.b #$23 : BEQ .check_village
+  BRA .pass
+
+  .check_beach
+    LDA ($00), Y : CMP.b #$0A : BNE .pass
+    INY : LDA ($00), Y : CMP.b #$0C : BNE .pass
+    INY : LDA ($00), Y : CMP.b #$76 : BNE .pass
+    BRA .skip
+
+  .check_village
+    ; Suppress daytime living actors (Cucco $0B, BottleVendor $75) during Part 0,
+    ; preserving the $3F entrance/cliff blockers and $42 IntroPatrol guards.
+    INY : INY : LDA ($00), Y
+    CMP.b #$0B : BEQ .skip
+    CMP.b #$75 : BNE .pass
+
+  .skip
+    PLY
+    PLA : PLA : PLA
+    INY : INY : INY
+    JML $09C510
+
+  .pass
+  PLY
+  RTL
+}
+
+Part00_StageBeachImpa:
+{
+  LDA.l GameState : CMP.b #$02 : BCS .done
+  LDA.w $040A : CMP.b #$33 : BNE .done
+  LDA.l FollowerId : CMP.b #$01 : BEQ .done
+  LDA.l StoryProgress2 : AND.b #!Story2_KydrogEncounter : BNE .done
+    LDA.b #$77
+    STA.l $7FDF80+!Part00_BeachImpaCell
+  .done
+  RTL
+}
+
+; Gate non-story Wayward Village doors and the $23 cave door ($1C) closed while
+; GameState < 2, preserving Link's house ($01 -> $104) and village hole ($80).
+; In: A = entrance ID, M = 8, X = 16. Out: C set to forbid, C clear to allow.
+; Preserves A and X.
+Part00_CheckIntroLockedEntrance:
+{
+  PHA
+  LDA.l GameState : CMP.b #$02 : BCS .allow
+  LDA.b $01, S
+  CMP.b #$1C : BEQ .forbid        ; $23 cave door -> $00FE SW pocket
+  CMP.b #$40 : BEQ .forbid        ; Sick Boy house ($0102)
+  CMP.b #$42 : BEQ .forbid        ; Tavern Front ($0103)
+  CMP.b #$43 : BEQ .forbid        ; Tavern Back ($0103)
+  CMP.b #$44 : BEQ .forbid        ; Cottage ($0103)
+  CMP.b #$46 : BEQ .forbid        ; Shop ($011F)
+  CMP.b #$48 : BEQ .forbid        ; Chest Game ($0106)
+  CMP.b #$49 : BEQ .forbid        ; Library ($0107)
+  CMP.b #$61 : BEQ .forbid        ; Elder/Blind Hut ($0119)
+  .allow
+  PLA
+  CLC
+  RTL
+  .forbid
+  PLA
+  SEC
+  RTL
+}
+
+; Gate the $00FD -> $00ED north spiral staircase closed during Part 0 (GameState < 2)
+; so Link cannot reach Mt. Crenel ($36) via $00ED before finishing the intro hole route.
+; In: M = 8, X = 8, Y = $30..$33 stair attribute, DB = $01.
+; Out: C set to cancel stair transition; C clear with M = 16, X = 8 on normal path.
+Part00_GateNorthCaveStair:
+{
+  LDA.l GameState : CMP.b #$02 : BCS .allow
+  LDA.b $A1 : BNE .allow
+  LDA.b $A0 : CMP.b #$FD : BNE .allow
+    TYA : AND.b #$03 : TAX
+    LDA.l $7EC001, X : CMP.b #$ED : BNE .allow
+      SEC
+      RTL
+  .allow
+  REP #$20
+  STY.w $0462
+  LDA.b $A0
+  STA.b $A2
+  CLC
+  RTL
+}
+
+pushpc
+org $01C392
+Underworld_CancelStairTransition:
+assert read4($01C39C) == $628C20C2 && read4($01C3A0) == $85A0A504 && read1($01C3A4) == $A2, "Underworld spiral stair site moved"
+org $01C39C ; @hook module=Dungeons name=Part00_GateNorthCaveStair kind=jsl target=Part00_GateNorthCaveStair expected_m=8 expected_x=8 protected_size=9
+  JSL Part00_GateNorthCaveStair
+  BCS Underworld_CancelStairTransition
+  NOP #3
+assert pc() == $01C3A5
+pullpc
 
 print "End of Part00 polish              ", pc
 assert pc() <= $3ABC00, "Part00 polish crossed $3ABC00 (patrol pirate draw)"

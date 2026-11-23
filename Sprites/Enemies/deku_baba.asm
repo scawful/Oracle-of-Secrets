@@ -699,6 +699,9 @@ Sprite_DekuBaba_Draw:
     ORA.b #$40
 .head_prop_ok
   STA.b $05
+if defined("ABYSS_GBC_ENEMIES_NMI_DEFINED")
+  JSL AbyssGbcEnm_DekuBaba_FixPals
+endif
 
   LDY.b #$00 ; OAM byte offset (0, 4, 8, 12)
 
@@ -954,6 +957,11 @@ if defined("NMI_ARBITER_DEFINED")
   JSL NmiArbiter_TrySpend|$800000
   SEP #$20
   BCS .fast_exit
+endif
+if defined("ABYSS_GBC_ENEMIES_NMI_DEFINED")
+  LDA.l $7EF3CA : CMP.b #$40 : BNE +
+    JML AbyssGbcEnm_DekuBaba_Nmi
++
 endif
   PHX : PHY
   LDA.b #DekuBaba_GfxStart>>16 : STA.w $4304

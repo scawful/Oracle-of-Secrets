@@ -115,14 +115,16 @@ AbyssGbc_OffscreenGuard:
   JML $09F203
 }
 
-; 128-byte lookup for global sprite sheets $80..$FF (0 = passthrough, 1..7 = ptr index)
+; 128-byte lookup for global sprite sheets $80..$FF (0 = passthrough, 1..9 = ptr index)
 AbyssGbcSpr_SheetMap:
   ; $80-$8F (idx 1 @ $8F)
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
   ; $90-$9F (idx 2 @ $91, 3 @ $92, 4 @ $93, 5 @ $98, 6 @ $9A, 7 @ $9F)
   db $00, $02, $03, $04, $00, $00, $00, $00, $05, $00, $06, $00, $00, $00, $00, $07
-  ; $A0-$FF passthrough
-  fillbyte $00 : fill $60
+  ; $A0-$AF (idx 8 @ $AC Arrghus, idx 9 @ $AD KingDodongo)
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $08, $09, $00, $00
+  ; $B0-$FF passthrough
+  fillbyte $00 : fill $50
 
 AbyssGbcSpr_Ptrs:
   dl AbyssGbcSpr_Sheet_8F
@@ -132,10 +134,21 @@ AbyssGbcSpr_Ptrs:
   dl AbyssGbcSpr_Sheet_98
   dl AbyssGbcSpr_Sheet_9A
   dl AbyssGbcSpr_Sheet_9F
+  dl AbyssGbcSpr_Sheet_AC
+  dl AbyssGbcSpr_Sheet_AD
 
 AbyssGbcSpr_Bank6BEnd:
 assert pc() <= $6C0000, "AbyssGbcSpr exceeded $6B:F000..$6B:FFFF"
 
+pullpc
+
+pushpc
+org $72F000 ; @manifest-org-bank=$72
+AbyssGbcSpr_Sheet_AC:
+  incbin "Data/graphics/editable/abyss_gbc_minibosses/abyss_gbc_sheet_AC.lz2"
+AbyssGbcSpr_Sheet_AD:
+  incbin "Data/graphics/editable/abyss_gbc_minibosses/abyss_gbc_sheet_AD.lz2"
+assert pc() <= $730000, "AbyssGbcSpr Bank $72 boss sheets overflowed"
 pullpc
 
 assert pc() == !_AbyssGbcSpr_EntryPC, "AbyssGbcSpr leaked Bank $2C cursor bytes"

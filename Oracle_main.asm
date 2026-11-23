@@ -87,6 +87,7 @@ namespace Oracle
   if !DISABLE_MENU == 0
     !WARDROBE_DEFINED = 1
   endif
+  !PART00_POLISH_DEFINED = 1
   if !DISABLE_ITEMS == 0
     !COL21_ITEMS_DEFINED = 1
   endif
@@ -129,6 +130,7 @@ namespace Oracle
   if !DISABLE_SPRITES == 0
     %log_section("Sprites", !LOG_SPRITES)
     incsrc "Sprites/all_sprites.asm"
+    incsrc "Sprites/NPCs/abyss_gbc_npcs.asm"
   else
     print "*** SPRITES DISABLED ***"
   endif
@@ -239,7 +241,11 @@ pullpc
   assert pc() <= $688900, "FastRom_BootInit exceeded $688800..$6888FF"
   pullpc
 
-  if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8BOSS_NMI_UPLOAD")
+  if !DISABLE_ITEMS == 0
+    !ABYSS_GBC_ITEMS_FX_NMI_UPLOAD = 1
+  endif
+  !ABYSS_MINIBOSS_NMI_UPLOAD = 1
+  if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8BOSS_NMI_UPLOAD") || defined("ABYSS_MINIBOSS_NMI_UPLOAD") || defined("ABYSS_GBC_ITEMS_FX_NMI_UPLOAD")
     pushpc
     org $008B25 ; @hook module=Core name=MidframeGuards_NmiDispatch kind=jml target=MidframeGuards_NmiDispatch
       assert read4($008B25) == $F00AF4AD && read1($008B29) == $26, "Expected LDA $0AF4 : BEQ $008B50 at $008B25"
@@ -267,6 +273,12 @@ pullpc
       endif
       if defined("SLINGSHOT_NMI_UPLOAD")
         LDA.l Slingshot_NmiPending : BNE .check_module
+      endif
+      if defined("ABYSS_GBC_ITEMS_FX_NMI_UPLOAD")
+        LDA.l AbyssGbc_ItemsFx_NmiPending : BMI .check_module
+      endif
+      if defined("ABYSS_MINIBOSS_NMI_UPLOAD")
+        LDA.l AbyssBoss_NmiState : BMI .check_module
       endif
     .vanilla_continue
       LDA.w $0AF4 : BNE .bird
@@ -299,8 +311,20 @@ pullpc
       endif
     .try_slingshot
       if defined("SLINGSHOT_NMI_UPLOAD")
-        LDA.l Slingshot_NmiPending : BEQ .vanilla_continue
+        LDA.l Slingshot_NmiPending : BEQ .try_abyss_items_fx
           JSL Slingshot_NmiUpload|$800000
+          BCS .done_custom_dma
+      endif
+    .try_abyss_items_fx
+      if defined("ABYSS_GBC_ITEMS_FX_NMI_UPLOAD")
+        LDA.l AbyssGbc_ItemsFx_NmiPending : BPL .try_abyss_boss
+          JSL AbyssGbc_ItemsFx_NmiUpload|$800000
+          BCS .done_custom_dma
+      endif
+    .try_abyss_boss
+      if defined("ABYSS_MINIBOSS_NMI_UPLOAD")
+        LDA.l AbyssBoss_NmiState : BPL .vanilla_continue
+          JSL AbyssBoss_NmiUpload
           BCS .done_custom_dma
       endif
       BRA .vanilla_continue
@@ -509,6 +533,11 @@ endif
   if !WALLSEL_GFX == 1
     incsrc "Dungeons/wall_profile_gfx.asm"
   endif
+if !DISABLE_ITEMS == 0
+  namespace Oracle
+    incsrc "Items/abyss_gbc_items_fx.asm"
+  namespace off
+endif
 
 ; Readers are emitted after the current source callers and graphics overrides.
 if !SPECIAL_OVERWORLD_NATIVE == 1

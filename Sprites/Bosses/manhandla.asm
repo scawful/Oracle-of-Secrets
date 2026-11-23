@@ -13,7 +13,7 @@
 !Shadow             = 00  ; 00 = don't draw shadow, 01 = draw a shadow
 !Palette            = 00  ; Unused in this template (can be 0 to 7)
 !Hitbox             = 00  ; 00 to 31, can be viewed in sprite draw tool
-!Persist            = 00  ; 01 = your sprite continue to live offscreen
+!Persist            = 01  ; 01 = your sprite continue to live offscreen
 !Statis             = 00  ; 00 = is sprite is alive?, (kill all enemies room)
 !CollisionLayer     = 00  ; 01 = will check both layer for collision
 !CanFall            = 00  ; 01 sprite can fall in hole, 01 = can't fall
@@ -61,7 +61,11 @@ Sprite_Manhandla_Prep:
   PHB : PHK : PLB
   LDA.b #$04 : STA $36          ; Stores initial movement speeds
   LDA.b #$06 : STA $0428        ; Allows BG1 to move
-  LDA.b #$80 : STA.w SprDefl, X
+  if defined("ABYSS_MINIBOSS_HOOKS")
+    JSL AbyssGbc_ManhandlaPrep_Hook : NOP
+  else
+    LDA.b #$80 : STA.w SprDefl, X
+  endif
   LDA.b #$80 : STA.w SprHealth, X
   LDA.w SprSubtype, X : STA.w SprAction, X
   PLB
@@ -74,6 +78,7 @@ Sprite_Manhandla_CheckForNextPhaseOrDeath:
 {
   ; Only the body owns phase transitions; flowers and blasts share this routine.
   LDA.w SprSubtype, X : BNE .not_dead
+  LDA.w SprAction, X : BEQ .not_dead ; Wait until Manhandla_Intro spawns heads
   ; Later phases no longer own the old head slots; retain their speed setup.
   LDA.w SprMiscD, X : BNE .offspring3_dead
 
@@ -175,6 +180,10 @@ Sprite_Manhandla_Main:
   Manhandla_Intro:
   {
     LDA.w SprSubtype, X : BNE .not_main
+      LDA.w SprX, X : STA.w SprCachedX
+      LDA.w SprXH, X : STA.w SprCachedX+1
+      LDA.w SprY, X : STA.w SprCachedY
+      LDA.w SprYH, X : STA.w SprCachedY+1
       LDA.w SprX, X : SEC : SBC.b #$04 : STA.w SprX, X
       JSR SpawnLeftManhandlaHead
       JSR SpawnRightManhandlaHead
@@ -708,8 +717,14 @@ Sprite_Manhandla_Move:
 Manhandla_StopIfOutOfBounds:
 {
   ; Left bound: if too far left and moving left (negative), bounce RIGHT (+8)
-  REP #$20
-  LDA.w SprCachedX : CMP.w #$153A : BCS .not_out_of_bounds_Left
+  if defined("ABYSS_MINIBOSS_HOOKS")
+    JML AbyssGbc_ManhandlaBounds_Entry : NOP
+  else
+    REP #$20
+    LDA.w SprCachedX
+  endif
+  .bounds_cont
+  CMP.w #$153A : BCS .not_out_of_bounds_Left
     SEP #$20
     LDA.w SprXSpeed, X : BPL .not_out_of_bounds_Left
       LDA.b #$08 : STA.w SprXSpeed, X : STZ.w SprXRound, X
@@ -767,7 +782,12 @@ Manhandla_FlashBits:
 
 Sprite_Manhandla_Draw:
 {
-  JSL Sprite_PrepOamCoord
+  if defined("ABYSS_MINIBOSS_HOOKS")
+    JML AbyssGbc_ManhandlaDraw_Entry
+  else
+    JSL Sprite_PrepOamCoord
+  endif
+  .lw
   JSL Sprite_OAM_AllocateDeferToPlayer
 
   LDA $0DC0, X : CLC : ADC $0D90, X : TAY;Animation Frame
@@ -819,6 +839,7 @@ Sprite_Manhandla_Draw:
 
   PLX
 
+  .ret
   RTS
 
   .start_index
@@ -904,7 +925,12 @@ Sprite_Manhandla_Draw:
 
 Sprite_BigChuchu_Draw:
 {
-  JSL Sprite_PrepOamCoord
+  if defined("ABYSS_MINIBOSS_HOOKS")
+    JML AbyssGbc_BigChuchuDraw_Entry
+  else
+    JSL Sprite_PrepOamCoord
+  endif
+  .lw
   JSL Sprite_OAM_AllocateDeferToPlayer
 
   LDA $0DC0, X : CLC : ADC $0D90, X : TAY ; Animation Frame
@@ -956,6 +982,7 @@ Sprite_BigChuchu_Draw:
 
   PLX
 
+  .ret
   RTS
 
   .start_index

@@ -3,11 +3,11 @@
   "schema_version": 1,
   "generated_from": "Sprites/registry.csv",
   "summary": {
-    "base_sprite_ids": 65,
-    "total_entries": 194,
-    "multi_variant_ids": 41,
+    "base_sprite_ids": 70,
+    "total_entries": 211,
+    "multi_variant_ids": 44,
     "parameterized_ids": 3,
-    "subtype_constants": 146
+    "subtype_constants": 161
   },
   "sprites": {
     "$03": {
@@ -1137,6 +1137,138 @@
           "subtype_const": "!Sub_GanonBall_Bat",
           "notes": "Ganondorf fire bat projectile",
           "placement_notes": "Spawned by ganondorf_magic.asm; do not hand-place"
+        }
+      ]
+    },
+    "$47": {
+      "id_hex": "$47",
+      "id_dec": 71,
+      "primary_name": "Sprite_TorchFreezeSlug",
+      "asm_names": [
+        "Sprite_TorchFreezeSlug"
+      ],
+      "yaze_label": "Torch Slug (Eon Abyss) / Freeze Slug (Eon Abyss) / Torch Slug Fire Hazard / Freeze Slug Ice Crystal",
+      "group": "abyss_gbc_enemies",
+      "paths": [
+        "Sprites/Enemies/abyss_gbc_enemies.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_TorchFreezeSlug",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Eon",
+          "room_scope": "Any",
+          "display_label": "Torch Slug (Eon Abyss)",
+          "subtype_const": "!Sub_TorchFreezeSlug_Torch",
+          "notes": "Eon Abyss Torch Slug leaving damaging Fire Trail hazards (sub 0; gpYoshifan04)",
+          "placement_notes": "6 HP; Eon Abyss ($7EF3CA==$40) only; Bank $6F Slot 1 Owner 8; DW SP1; drops sub $02 Fire Trail"
+        },
+        {
+          "name": "Sprite_TorchFreezeSlug",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "Eon",
+          "room_scope": "Any",
+          "display_label": "Freeze Slug (Eon Abyss)",
+          "subtype_const": "!Sub_TorchFreezeSlug_Freeze",
+          "notes": "Eon Abyss Freeze Slug leaving damaging Ice Crystal hazards (sub 1; gpYoshifan04)",
+          "placement_notes": "6 HP; Eon Abyss ($7EF3CA==$40) only; Bank $6F Slot 1 Owner 8; DW SP2; drops sub $03 Ice Crystal"
+        },
+        {
+          "name": "Sprite_TorchFreezeSlug",
+          "subtype": 2,
+          "subtype_hex": "$02",
+          "world_scope": "Eon",
+          "room_scope": "Any",
+          "display_label": "Torch Slug Fire Hazard",
+          "subtype_const": "!Sub_TorchFreezeSlug_FireTrail",
+          "notes": "Torch Slug Fire Trail hazard (sub 2; 96f animated burn)",
+          "placement_notes": "Spawned child hazard ($48/$4A DW SP1); impervious to sword; expires after 96 frames"
+        },
+        {
+          "name": "Sprite_TorchFreezeSlug",
+          "subtype": 3,
+          "subtype_hex": "$03",
+          "world_scope": "Eon",
+          "room_scope": "Any",
+          "display_label": "Freeze Slug Ice Crystal",
+          "subtype_const": "!Sub_TorchFreezeSlug_IceCrystal",
+          "notes": "Freeze Slug Ice Crystal hazard (sub 3; 128f chill obstacle)",
+          "placement_notes": "Spawned child hazard ($4C DW SP2); impervious to sword; expires after 128 frames"
+        }
+      ]
+    },
+    "$49": {
+      "id_hex": "$49",
+      "id_dec": 73,
+      "primary_name": "Sprite_Caromadillo",
+      "asm_names": [
+        "Sprite_Caromadillo"
+      ],
+      "yaze_label": "Caromadillo (Red / Orange)",
+      "group": "abyss_gbc_enemies",
+      "paths": [
+        "Sprites/Enemies/abyss_gbc_enemies.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_Caromadillo",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Eon",
+          "room_scope": "Any",
+          "display_label": "Caromadillo (Red)",
+          "subtype_const": "!Sub_Caromadillo_Red",
+          "notes": "Eon Abyss Red Caromadillo armadillo (walk patrol -> shell curl -> wall-ricochet boost; gpYoshifan04)",
+          "placement_notes": "8 HP; Eon Abyss ($7EF3CA==$40) only; Bank $6F Slot 1 Owner 8; DW SP1; wall bounce increments speed boost +6/bounce"
+        },
+        {
+          "name": "Sprite_Caromadillo",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "Eon",
+          "room_scope": "Any",
+          "display_label": "Caromadillo (Orange)",
+          "subtype_const": "!Sub_Caromadillo_Orange",
+          "notes": "Eon Abyss Orange Caromadillo armadillo (warm DW SP3 variant)",
+          "placement_notes": "8 HP; Eon Abyss ($7EF3CA==$40) only; Bank $6F Slot 1 Owner 8; DW SP3; wall-ricochet roll boost"
+        }
+      ]
+    },
+    "$4D": {
+      "id_hex": "$4D",
+      "id_dec": 77,
+      "primary_name": "Sprite_TheyGhost",
+      "asm_names": [
+        "Sprite_TheyGhost"
+      ],
+      "yaze_label": "They / Ghost (Eon Abyss)",
+      "group": "abyss_gbc_enemies",
+      "paths": [
+        "Sprites/Enemies/abyss_gbc_enemies.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [],
+      "variants": [
+        {
+          "name": "Sprite_TheyGhost",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Eon",
+          "room_scope": "Any",
+          "display_label": "They / Ghost (Eon Abyss)",
+          "subtype_const": "",
+          "notes": "Eon Abyss They / Ghost spectral ambusher (floating pursuit -> phase vanish -> drop ambush; Mister Mike)",
+          "placement_notes": "8 HP; Eon Abyss ($7EF3CA==$40) only; Bank $6F Slot 1 Owner 8; DW SP2 5-OAM floating wraith"
         }
       ]
     },
@@ -2273,14 +2405,16 @@
       "asm_names": [
         "Sprite_NightPoe"
       ],
-      "yaze_label": "Night Poe (Nighttime OW / Always Active)",
+      "yaze_label": "Night Poe (Nighttime OW) / Night Poe (Always Active) / Sharp (Abyss Poe Composer) (+4 more)",
       "group": "night_poe",
       "paths": [
-        "Sprites/Enemies/night_poe.asm"
+        "Sprites/Enemies/night_poe.asm",
+        "Sprites/Enemies/abyss_gbc_enemies.asm"
       ],
       "parameterized": false,
       "dispatch_axes": [
-        "subtype"
+        "subtype",
+        "world"
       ],
       "variants": [
         {
@@ -2304,6 +2438,61 @@
           "subtype_const": "!Sub_NightPoe_Always",
           "notes": "Always-active EoW Lantern Poe (graveyard/dungeons/haunts)",
           "placement_notes": "6 HP; ignores time of day; universal Pal 4; NMI SP3 $EC/$EE"
+        },
+        {
+          "name": "Sprite_NightPoe",
+          "subtype": 2,
+          "subtype_hex": "$02",
+          "world_scope": "Eon",
+          "room_scope": "Any",
+          "display_label": "Sharp (Abyss Poe Composer)",
+          "subtype_const": "!Sub_NightPoe_Sharp",
+          "notes": "Eon Abyss Sharp Poe Composer (crimson DW SP1 $E8 + waving baton $E5)",
+          "placement_notes": "12 HP; Eon Abyss ($7EF3CA==$40) only; Bank $6F; NMI $E4-$EE; launches Crimson Flame Orb ($05)"
+        },
+        {
+          "name": "Sprite_NightPoe",
+          "subtype": 3,
+          "subtype_hex": "$03",
+          "world_scope": "Eon",
+          "room_scope": "Any",
+          "display_label": "Flat (Abyss Poe Composer)",
+          "subtype_const": "!Sub_NightPoe_Flat",
+          "notes": "Eon Abyss Flat Poe Composer (emerald DW SP4 $EA + waving baton $E5)",
+          "placement_notes": "12 HP; Eon Abyss ($7EF3CA==$40) only; Bank $6F; NMI $E4-$EE; launches Emerald Flame Orb ($06)"
+        },
+        {
+          "name": "Sprite_NightPoe",
+          "subtype": 4,
+          "subtype_hex": "$04",
+          "world_scope": "Eon",
+          "room_scope": "Any",
+          "display_label": "Poe Blue Flame Orb",
+          "subtype_const": "!Sub_NightPoe_BlueOrb",
+          "notes": "Eon Abyss Poe Blue Flame Orb projectile ($E6/$EE DW SP2)",
+          "placement_notes": "Spawned by Abyss Poe; 140f animated $E6/$EE orb; DW SP2"
+        },
+        {
+          "name": "Sprite_NightPoe",
+          "subtype": 5,
+          "subtype_hex": "$05",
+          "world_scope": "Eon",
+          "room_scope": "Any",
+          "display_label": "Poe Crimson Flame Orb",
+          "subtype_const": "!Sub_NightPoe_CrimsonOrb",
+          "notes": "Sharp Crimson Flame Orb projectile ($E6/$EE DW SP1)",
+          "placement_notes": "Spawned by Sharp Poe; 140f animated $E6/$EE orb; DW SP1"
+        },
+        {
+          "name": "Sprite_NightPoe",
+          "subtype": 6,
+          "subtype_hex": "$06",
+          "world_scope": "Eon",
+          "room_scope": "Any",
+          "display_label": "Poe Emerald Flame Orb",
+          "subtype_const": "!Sub_NightPoe_EmeraldOrb",
+          "notes": "Flat Emerald Flame Orb projectile ($E6/$EE DW SP4)",
+          "placement_notes": "Spawned by Flat Poe; 140f animated $E6/$EE orb; DW SP4"
         }
       ]
     },
@@ -2483,6 +2672,71 @@
           "subtype_const": "!Sub_Zora_RefugeWaterKeeper",
           "notes": "D4 Refuge Sea Water Keeper (Room $0105; !ENABLE_D4_ZORA_REDESIGN=1)",
           "placement_notes": "Room $0105 only; Sea Zora draw; msgs $217-$219"
+        }
+      ]
+    },
+    "$BE": {
+      "id_hex": "$BE",
+      "id_dec": 190,
+      "primary_name": "Sprite_BigTektite",
+      "asm_names": [
+        "Sprite_BigTektite"
+      ],
+      "yaze_label": "Big Tektite (Abyss Mini-Boss) / GBC Dodongo (Abyss Mini-Boss) / GBC Kholdstare (Abyss Mini-Boss) / GBC Gleeok (Abyss Mini-Boss)",
+      "group": "abyss_miniboss",
+      "paths": [
+        "Sprites/Bosses/abyss_big_tektite.asm",
+        "Sprites/Bosses/abyss_gbc_minibosses.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype",
+        "room_or_area"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_BigTektite",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Eon",
+          "room_scope": "Abyss rooms ($7EF3CA == #$40)",
+          "display_label": "Big Tektite (Abyss Mini-Boss)",
+          "subtype_const": "!Sub_AbyssBoss_BigTektite",
+          "notes": "Eon Abyss Big Tektite mini-boss (DragonDePlatino; crouch telegraph + high arc stomp + eye-open punish; LW $0007 delegates to VitreousEye)",
+          "placement_notes": "VRAM Slots 2-3 ($5800-$5FFF); SP-6 ($7EC6C0); Banks $71/$72 only"
+        },
+        {
+          "name": "Sprite_BigTektite",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "Eon",
+          "room_scope": "Abyss rooms ($7EF3CA == #$40)",
+          "display_label": "GBC Dodongo (Abyss Mini-Boss)",
+          "subtype_const": "!Sub_AbyssBoss_GbcDodongo",
+          "notes": "Eon Abyss GBC Dodongo mini-boss variant (Mister Mike; 4-dir patrol + chomp + bloated stun punish)",
+          "placement_notes": "VRAM Slots 2-3 ($5800-$5BFF); SP-6 ($7EC6C0); Banks $71/$72 only"
+        },
+        {
+          "name": "Sprite_BigTektite",
+          "subtype": 2,
+          "subtype_hex": "$02",
+          "world_scope": "Eon",
+          "room_scope": "Abyss rooms ($7EF3CA == #$40)",
+          "display_label": "GBC Kholdstare (Abyss Mini-Boss)",
+          "subtype_const": "!Sub_AbyssBoss_GbcKholdstare",
+          "notes": "Eon Abyss GBC Kholdstare mini-boss variant (Deathbringer; ice shell armor -> cracked puff + rotating eyeball phase)",
+          "placement_notes": "VRAM Slots 2-3 ($5800-$5FFF); SP-6 ($7EC6C0); Banks $71/$72 only"
+        },
+        {
+          "name": "Sprite_BigTektite",
+          "subtype": 3,
+          "subtype_hex": "$03",
+          "world_scope": "Eon",
+          "room_scope": "Abyss rooms ($7EF3CA == #$40)",
+          "display_label": "GBC Gleeok (Abyss Mini-Boss)",
+          "subtype_const": "!Sub_AbyssBoss_Gleeok",
+          "notes": "Eon Abyss GBC Gleeok mini-boss variant (Mister Mike; winged dragon body + 2 snapping heads + orb phase)",
+          "placement_notes": "VRAM Slots 2-3 ($5800-$5BFF); SP-6 ($7EC6C0); Banks $71/$72 only"
         }
       ]
     },
@@ -2948,6 +3202,34 @@
           "subtype_const": "",
           "notes": "Happy Mask Salesman (Song of Healing / mask shop)",
           "placement_notes": "Tail Pond / Happy Mask Shop Room $011F; teaches Song of Healing and sells masks"
+        }
+      ]
+    },
+    "$EA": {
+      "id_hex": "$EA",
+      "id_dec": 234,
+      "primary_name": "Sprite_MapleEvent",
+      "asm_names": [
+        "Sprite_MapleEvent"
+      ],
+      "yaze_label": "Maple (Overworld Event)",
+      "group": "maple_event",
+      "paths": [
+        "Sprites/NPCs/maple_event.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [],
+      "variants": [
+        {
+          "name": "Sprite_MapleEvent",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "LW/Abyss Overworld",
+          "display_label": "Maple (Overworld Event)",
+          "subtype_const": "",
+          "notes": "World-aware Overworld Maple Event (MC Maple in LW / GBC True Colors + UFO in Eon Abyss)",
+          "placement_notes": "Dynamically spawned after 30 outdoor kills; Slot 1 Owner 7 SP-6 Bank $74; MC LW (Silverbolt) vs GBC Abyss + UFO at >=3 meetings (Mister Mike)"
         }
       ]
     },
@@ -3959,6 +4241,66 @@
       "world_scope": "UW",
       "room_scope": "Room $0000"
     },
+    "!Sub_TorchFreezeSlug_Torch": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$47",
+      "sprite_id_dec": 71,
+      "sprite_name": "Sprite_TorchFreezeSlug",
+      "display_label": "Torch Slug (Eon Abyss)",
+      "world_scope": "Eon",
+      "room_scope": "Any"
+    },
+    "!Sub_TorchFreezeSlug_Freeze": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$47",
+      "sprite_id_dec": 71,
+      "sprite_name": "Sprite_TorchFreezeSlug",
+      "display_label": "Freeze Slug (Eon Abyss)",
+      "world_scope": "Eon",
+      "room_scope": "Any"
+    },
+    "!Sub_TorchFreezeSlug_FireTrail": {
+      "value_hex": "$02",
+      "value_dec": 2,
+      "sprite_id": "$47",
+      "sprite_id_dec": 71,
+      "sprite_name": "Sprite_TorchFreezeSlug",
+      "display_label": "Torch Slug Fire Hazard",
+      "world_scope": "Eon",
+      "room_scope": "Any"
+    },
+    "!Sub_TorchFreezeSlug_IceCrystal": {
+      "value_hex": "$03",
+      "value_dec": 3,
+      "sprite_id": "$47",
+      "sprite_id_dec": 71,
+      "sprite_name": "Sprite_TorchFreezeSlug",
+      "display_label": "Freeze Slug Ice Crystal",
+      "world_scope": "Eon",
+      "room_scope": "Any"
+    },
+    "!Sub_Caromadillo_Red": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$49",
+      "sprite_id_dec": 73,
+      "sprite_name": "Sprite_Caromadillo",
+      "display_label": "Caromadillo (Red)",
+      "world_scope": "Eon",
+      "room_scope": "Any"
+    },
+    "!Sub_Caromadillo_Orange": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$49",
+      "sprite_id_dec": 73,
+      "sprite_name": "Sprite_Caromadillo",
+      "display_label": "Caromadillo (Orange)",
+      "world_scope": "Eon",
+      "room_scope": "Any"
+    },
     "!Sub_Farore_Default": {
       "value_hex": "$00",
       "value_dec": 0,
@@ -4319,6 +4661,56 @@
       "world_scope": "Any",
       "room_scope": "Any"
     },
+    "!Sub_NightPoe_Sharp": {
+      "value_hex": "$02",
+      "value_dec": 2,
+      "sprite_id": "$B4",
+      "sprite_id_dec": 180,
+      "sprite_name": "Sprite_NightPoe",
+      "display_label": "Sharp (Abyss Poe Composer)",
+      "world_scope": "Eon",
+      "room_scope": "Any"
+    },
+    "!Sub_NightPoe_Flat": {
+      "value_hex": "$03",
+      "value_dec": 3,
+      "sprite_id": "$B4",
+      "sprite_id_dec": 180,
+      "sprite_name": "Sprite_NightPoe",
+      "display_label": "Flat (Abyss Poe Composer)",
+      "world_scope": "Eon",
+      "room_scope": "Any"
+    },
+    "!Sub_NightPoe_BlueOrb": {
+      "value_hex": "$04",
+      "value_dec": 4,
+      "sprite_id": "$B4",
+      "sprite_id_dec": 180,
+      "sprite_name": "Sprite_NightPoe",
+      "display_label": "Poe Blue Flame Orb",
+      "world_scope": "Eon",
+      "room_scope": "Any"
+    },
+    "!Sub_NightPoe_CrimsonOrb": {
+      "value_hex": "$05",
+      "value_dec": 5,
+      "sprite_id": "$B4",
+      "sprite_id_dec": 180,
+      "sprite_name": "Sprite_NightPoe",
+      "display_label": "Poe Crimson Flame Orb",
+      "world_scope": "Eon",
+      "room_scope": "Any"
+    },
+    "!Sub_NightPoe_EmeraldOrb": {
+      "value_hex": "$06",
+      "value_dec": 6,
+      "sprite_id": "$B4",
+      "sprite_id_dec": 180,
+      "sprite_name": "Sprite_NightPoe",
+      "display_label": "Poe Emerald Flame Orb",
+      "world_scope": "Eon",
+      "room_scope": "Any"
+    },
     "!Sub_DungeonWeb_Horiz": {
       "value_hex": "$00",
       "value_dec": 0,
@@ -4418,6 +4810,46 @@
       "display_label": "D4 Refuge Sea Water Keeper",
       "world_scope": "UW",
       "room_scope": "Room $0105"
+    },
+    "!Sub_AbyssBoss_BigTektite": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$BE",
+      "sprite_id_dec": 190,
+      "sprite_name": "Sprite_BigTektite",
+      "display_label": "Big Tektite (Abyss Mini-Boss)",
+      "world_scope": "Eon",
+      "room_scope": "Abyss rooms ($7EF3CA == #$40)"
+    },
+    "!Sub_AbyssBoss_GbcDodongo": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$BE",
+      "sprite_id_dec": 190,
+      "sprite_name": "Sprite_BigTektite",
+      "display_label": "GBC Dodongo (Abyss Mini-Boss)",
+      "world_scope": "Eon",
+      "room_scope": "Abyss rooms ($7EF3CA == #$40)"
+    },
+    "!Sub_AbyssBoss_GbcKholdstare": {
+      "value_hex": "$02",
+      "value_dec": 2,
+      "sprite_id": "$BE",
+      "sprite_id_dec": 190,
+      "sprite_name": "Sprite_BigTektite",
+      "display_label": "GBC Kholdstare (Abyss Mini-Boss)",
+      "world_scope": "Eon",
+      "room_scope": "Abyss rooms ($7EF3CA == #$40)"
+    },
+    "!Sub_AbyssBoss_Gleeok": {
+      "value_hex": "$03",
+      "value_dec": 3,
+      "sprite_id": "$BE",
+      "sprite_id_dec": 190,
+      "sprite_name": "Sprite_BigTektite",
+      "display_label": "GBC Gleeok (Abyss Mini-Boss)",
+      "world_scope": "Eon",
+      "room_scope": "Abyss rooms ($7EF3CA == #$40)"
     },
     "!Sub_DarkLink_Boss": {
       "value_hex": "$00",
@@ -4880,6 +5312,9 @@
     "57": "Zora Baby",
     "62": "Wind Tribe Elder Gregal / Wind Tribe Maiden Hailey / Wind Tribe Matriarch Siroc / Wind Tribe Sky Scholar",
     "70": "Ganon Ball (Energy Volley / Fire Bat)",
+    "71": "Torch Slug (Eon Abyss) / Freeze Slug (Eon Abyss) / Torch Slug Fire Hazard / Freeze Slug Ice Crystal",
+    "73": "Caromadillo (Red / Orange)",
+    "77": "They / Ghost (Eon Abyss)",
     "82": "Collectible (Pineapple & Seashell / Meadow Blade / Rock Meat / Early Gust Jar)",
     "87": "Desert Garo NPC",
     "115": "Farore (Oracle of Secrets) / Hyrule Dream Actors (By Room) / Dream Actor (Wisdom Captain) (+6 more)",
@@ -4906,9 +5341,10 @@
     "177": "Puffstool / Puffstool Spore (Projectile)",
     "178": "Windmill Guy",
     "179": "Magic Pedestal Plaque",
-    "180": "Night Poe (Nighttime OW / Always Active)",
+    "180": "Night Poe (Nighttime OW) / Night Poe (Always Active) / Sharp (Abyss Poe Composer) (+4 more)",
     "183": "Dungeon Web (Horizontal 32x16 / Vertical 16x32 / Sky 32x16)",
     "184": "Zora Princess (Legacy Room $0105) / Sea Zora (Kalyxo / Lyra) / Eon Zora (Abyss) (+6 more)",
+    "190": "Big Tektite (Abyss Mini-Boss) / GBC Dodongo (Abyss Mini-Boss) / GBC Kholdstare (Abyss Mini-Boss) / GBC Gleeok (Abyss Mini-Boss)",
     "193": "Dark Link (Boss / Sword Hitbox Child / Ganon Shadow Phase)",
     "195": "D8 Sky Boss (Room $0096)",
     "200": "Green Great Fairy (Vanilla Fountain / Blessing / Custom Event)",
@@ -4922,6 +5358,7 @@
     "213": "Ice Block",
     "215": "Vasu (Ring Appraiser) / Error (Easter Egg NPC)",
     "232": "Happy Mask Salesman",
+    "234": "Maple (Overworld Event)",
     "239": "Poltergeist (18 variants: Chair / Lantern / Pot / ...)",
     "240": "Mermaid / Maple / Librarian",
     "241": "Korok (Makar / Hollo / Rown)",
@@ -4947,6 +5384,9 @@
     "0x39": "Zora Baby",
     "0x3E": "Wind Tribe Elder Gregal / Wind Tribe Maiden Hailey / Wind Tribe Matriarch Siroc / Wind Tribe Sky Scholar",
     "0x46": "Ganon Ball (Energy Volley / Fire Bat)",
+    "0x47": "Torch Slug (Eon Abyss) / Freeze Slug (Eon Abyss) / Torch Slug Fire Hazard / Freeze Slug Ice Crystal",
+    "0x49": "Caromadillo (Red / Orange)",
+    "0x4D": "They / Ghost (Eon Abyss)",
     "0x52": "Collectible (Pineapple & Seashell / Meadow Blade / Rock Meat / Early Gust Jar)",
     "0x57": "Desert Garo NPC",
     "0x73": "Farore (Oracle of Secrets) / Hyrule Dream Actors (By Room) / Dream Actor (Wisdom Captain) (+6 more)",
@@ -4973,9 +5413,10 @@
     "0xB1": "Puffstool / Puffstool Spore (Projectile)",
     "0xB2": "Windmill Guy",
     "0xB3": "Magic Pedestal Plaque",
-    "0xB4": "Night Poe (Nighttime OW / Always Active)",
+    "0xB4": "Night Poe (Nighttime OW) / Night Poe (Always Active) / Sharp (Abyss Poe Composer) (+4 more)",
     "0xB7": "Dungeon Web (Horizontal 32x16 / Vertical 16x32 / Sky 32x16)",
     "0xB8": "Zora Princess (Legacy Room $0105) / Sea Zora (Kalyxo / Lyra) / Eon Zora (Abyss) (+6 more)",
+    "0xBE": "Big Tektite (Abyss Mini-Boss) / GBC Dodongo (Abyss Mini-Boss) / GBC Kholdstare (Abyss Mini-Boss) / GBC Gleeok (Abyss Mini-Boss)",
     "0xC1": "Dark Link (Boss / Sword Hitbox Child / Ganon Shadow Phase)",
     "0xC3": "D8 Sky Boss (Room $0096)",
     "0xC8": "Green Great Fairy (Vanilla Fountain / Blessing / Custom Event)",
@@ -4989,6 +5430,7 @@
     "0xD5": "Ice Block",
     "0xD7": "Vasu (Ring Appraiser) / Error (Easter Egg NPC)",
     "0xE8": "Happy Mask Salesman",
+    "0xEA": "Maple (Overworld Event)",
     "0xEF": "Poltergeist (18 variants: Chair / Lantern / Pot / ...)",
     "0xF0": "Mermaid / Maple / Librarian",
     "0xF1": "Korok (Makar / Hollo / Rown)",

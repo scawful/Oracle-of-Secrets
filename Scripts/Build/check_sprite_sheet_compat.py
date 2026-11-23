@@ -138,6 +138,9 @@ PAGE0_INDEPENDENT_SPRITES: dict[int, str] = {
 DYNAMIC_VRAM_SPRITES: dict[int, dict[str, Any]] = {
     0x30: {"name": "WaywardVillager", "reads_slots": set(), "vram_slots": {1}},
     0x46: {"name": "GanonBall",       "reads_slots": set(), "vram_slots": set(), "boss_dma": True},
+    0x47: {"name": "TorchFreezeSlug", "reads_slots": set(), "vram_slots": {1}},
+    0x49: {"name": "Caromadillo",     "reads_slots": set(), "vram_slots": {1}},
+    0x4D: {"name": "TheyGhost",       "reads_slots": set(), "vram_slots": {1}},
     0x77: {"name": "DekuLeaf",        "reads_slots": set(), "vram_slots": {2}, "tiles": {
         0x80, 0x81, 0x82, 0x83, 0x90, 0x91, 0x92, 0x93,
         0xA0, 0xA1, 0xA2, 0xA3, 0xB0, 0xB1, 0xB2, 0xB3,
