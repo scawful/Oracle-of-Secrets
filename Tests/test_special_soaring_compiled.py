@@ -541,11 +541,19 @@ def main():
             cases.append(f"reject-{cursor:02x}-v{sw_vis:02x}-s{sky:02x}")
             f.close()
 
-        # LW LoadSelectedScreen regression -> reads $7EF2BB and resumes at $0AB8C9
+        # LW LoadSelectedScreen regression -> restores any pending MapSavedPos, clears $7EC137,
+        # reads $7EF2BB and resumes at $0AB8C9
         f = fresh(area=0x2C, module=0x0E, sub=0x0A, step=0x07)
         f.put(0x7EF2BB, 0x5A)
+        f.put(0x7EC137, 0x01)
+        f.word(0x7EC133, 0x0412)
+        f.word(0x7EC135, 0x0734)
+        f.word(0x7EC108, 0x9999)
+        f.word(0x7EC10A, 0x8888)
         res = run_until(f, 0x0AB8C5, stop_addrs=(0x0ABC54, 0x0AB8C9))
         assert res == 0x0AB8C9 and (f.cpu.a & 0xFF) == 0x5A
+        assert f.get(0x7EC137) == 0x00
+        assert read_word(f, 0x7EC108) == 0x0412 and read_word(f, 0x7EC10A) == 0x0734
         cases.append("lw-load-selected-regression")
         f.close()
 

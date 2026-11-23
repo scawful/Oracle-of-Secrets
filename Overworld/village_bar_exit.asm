@@ -90,11 +90,11 @@ VillageBar_ExitPrecheck:
 
   .check_hall_of_secrets
   ; Room $0012 (Hall of Secrets -> Exit #1 -> SW $80 Old Maku Tree Grove):
-  ; When Link exits Hall of Secrets without a prior OW $2A -> SW $80 walk
-  ; (e.g. Sanctuary/Continue spawn), seed $7EC100-$7EC131 so walking south
-  ; out of SW $80 returns cleanly to OW $2A.
+  ; Unconditionally re-seed $7EC100-$7EC131 and clear SpecialOverworld_MapSavedFlag
+  ; ($7EC137). Opening the World Map on Light/Dark World overwrites $7EC108/$7EC10A
+  ; for Link's blinking dot while leaving $7EC100 == $002A, so skipping on
+  ; `$7EC100 == $002A` would keep clobbered return coordinates when leaving SW $80.
   CMP.w #$0012 : BNE .exit
-    LDA.l $7EC100 : CMP.w #$002A : BEQ .exit
     PHB : PHK : PLB
     PHX
     LDX.b #$30
@@ -103,6 +103,9 @@ VillageBar_ExitPrecheck:
       STA.l $7EC100, X
       DEX : DEX
       BPL .copy_sw80_return
+    SEP #$20
+    LDA.b #$00 : STA.l $7EC137 ; Clear SpecialOverworld_MapSavedFlag
+    REP #$20
     PLX
     PLB
     BRA .exit

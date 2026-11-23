@@ -305,6 +305,7 @@ TravelPicker_LoadSelectedScreen:
       JSL SpecialSoaring_PrepareReturnToKalyxo
       BRA .lw_go
     .lw_ready
+    JSL SpecialOverworld_RestoreMapPos
     LDA.b #$00
     STA.l Soaring_MapSwitchPending
     STA.l Soaring_OriginWorld

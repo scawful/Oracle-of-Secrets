@@ -86,6 +86,7 @@ def build_test_harness(directory: Path) -> tuple[bytes, dict[str, int]]:
         pc = snes_to_pc(snes)
         buf[pc:pc + len(raw)] = raw
 
+    put_bytes(0x07D15C, bytes.fromhex("9CDB02AD5703"))
     put_bytes(0x02B1B4, bytes.fromhex("A908851164B060"))
     put_bytes(0x02A53C, bytes.fromhex("AD12010DE402"))
     put_bytes(0x02AE98, bytes.fromhex("AD0A04F019"))
@@ -123,6 +124,7 @@ def build_test_harness(directory: Path) -> tuple[bytes, dict[str, int]]:
     asm_src = f"""
 lorom
 !SPECIAL_OVERWORLD_NATIVE = 1
+!ENABLE_FINALE_BREACH_SPOT_WARP = 0
 !OverworldMusicCache = $7EC900
 SavedWorld = $7EF3CA
 Pendants = $7EF374
@@ -244,7 +246,7 @@ SWPalettes:
   incbin "{ROOT}/Overworld/world_map/sw_palette.bin"
 
 incsrc "{ROOT}/Overworld/special_overworld_transitions.asm"
-org $5FD900
+org $5FD940
 {korok_guard_asm}
 """
     asm_path.write_text(asm_src, encoding="utf-8")
@@ -777,7 +779,7 @@ class SpecialOverworldTransitionsTests(unittest.TestCase):
         self.assertEqual(len(pal), 256)
         self.assertLess(max(gfx), 128, "Mode 7 pixels must remain in BG palette 0..127")
         self.assertLessEqual(self.labels["SWPalettes"] + len(pal), 0x5FD200)
-        self.assertLessEqual(self.labels["SpecialOverworld_TransitionsCodeEnd"], 0x5FD900)
+        self.assertLessEqual(self.labels["SpecialOverworld_TransitionsCodeEnd"], 0x5FD940)
         self.assertLessEqual(self.labels["SpecialOverworld_TransitionsCodeEnd"], 0x5FFFFF)
 
         # 2. Link dot save/restore preserves Korok Cove return cache on $80-$BF
@@ -796,6 +798,18 @@ class SpecialOverworldTransitionsTests(unittest.TestCase):
             _run_jsl(f, self.labels["SpecialOverworld_RestoreMapPos"], db=0x0A)
             self.assertEqual(f.get(0x7EC108) | (f.get(0x7EC109) << 8), 0x0244)
             self.assertEqual(f.get(0x7EC10A) | (f.get(0x7EC10B) << 8), 0x0E88)
+            self.assertEqual(f.get(0x7EC137), 0x00)
+
+            # 2b. Opening World Map on LW ($8A < $80) invalidates stale $7EC100 ($FFFF)
+            #     so clobbered $7EC108/$7EC10A can never pose as a valid SW return cache.
+            f.word(0x7EC100, 0x002A)
+            f.word(0x8A, 0x23)
+            f.word(0x20, 0x0A80)
+            f.word(0x22, 0x0880)
+            _run_jsl(f, self.labels["SpecialOverworld_SaveAndSetMapPos"], m16=True, x16=False, db=0x0A)
+            self.assertEqual(f.get(0x7EC100) | (f.get(0x7EC101) << 8), 0xFFFF)
+            self.assertEqual(f.get(0x7EC108) | (f.get(0x7EC109) << 8), 0x0A80)
+            self.assertEqual(f.get(0x7EC10A) | (f.get(0x7EC10B) << 8), 0x0880)
             self.assertEqual(f.get(0x7EC137), 0x00)
 
             # 3. 3-way palette loader: LW, DW, SW

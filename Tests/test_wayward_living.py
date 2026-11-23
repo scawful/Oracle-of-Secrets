@@ -421,6 +421,38 @@ def case_shed_0106_exit_opened_door_overlay(f: WaywardFixture):
     assert f.cpu.z and f.cpu.c
 
 
+def case_hall_of_secrets_0012_unconditional_sw80_return_cache(f: WaywardFixture):
+    # 1. Cold start ($7EC100 == $0000): seeds SW80_MakuReturnCache and clears $7EC137
+    f.word(0x00A0, 0x0012)
+    f.word(0x7EC100, 0x0000)
+    f.word(0x7EC108, 0x0000)
+    f.word(0x7EC10A, 0x0000)
+    f.put(0x7EC137, 0x01)
+    f.call_jsl("VillageBar_ExitPrecheck", db=0x02, m16=True, x16=False)
+    assert f.cpu.db == 0x02 and not f.cpu.mf and f.cpu.xf
+    assert not f.cpu.z and not f.cpu.c  # $0012 < $0104
+    assert (f.get(0x7EC100) | (f.get(0x7EC101) << 8)) == 0x002A
+    assert (f.get(0x7EC108) | (f.get(0x7EC109) << 8)) == 0x0A63
+    assert (f.get(0x7EC10A) | (f.get(0x7EC10B) << 8)) == 0x0518
+    assert f.get(0x7EC137) == 0x00
+
+    # 2. Regression: $7EC100 == $002A already set, but $7EC108/$7EC10A were clobbered
+    #    by opening the World Map on Wayward Village ($23 -> $0A80, $0880).
+    #    Room $0012 exit MUST unconditionally overwrite $7EC100-$7EC131 and clear $7EC137!
+    f.word(0x00A0, 0x0012)
+    f.word(0x7EC100, 0x002A)
+    f.word(0x7EC108, 0x0A80)
+    f.word(0x7EC10A, 0x0880)
+    f.put(0x7EC137, 0x01)
+    f.call_jsl("VillageBar_ExitPrecheck", db=0x02, m16=True, x16=False)
+    assert (f.get(0x7EC100) | (f.get(0x7EC101) << 8)) == 0x002A
+    assert (f.get(0x7EC108) | (f.get(0x7EC109) << 8)) == 0x0A63
+    assert (f.get(0x7EC10A) | (f.get(0x7EC10B) << 8)) == 0x0518
+    assert (f.get(0x7EC110) | (f.get(0x7EC111) << 8)) == 0x0A6F
+    assert (f.get(0x7EC112) | (f.get(0x7EC113) << 8)) == 0x051F
+    assert f.get(0x7EC137) == 0x00
+
+
 # =====================================================================
 # 3. Richard Quest Phase-2 Home Lady & Talk (Overworld/richard_quest.asm)
 # =====================================================================
@@ -578,6 +610,7 @@ ALL_CASES = [
     ("elder_dialogue_progression",          case_elder_dialogue_progression),
     ("bar_exit_north_and_south",            case_bar_exit_north_and_south),
     ("shed_0106_exit_opened_door_overlay",  case_shed_0106_exit_opened_door_overlay),
+    ("hall_of_secrets_0012_unconditional_sw80_return_cache", case_hall_of_secrets_0012_unconditional_sw80_return_cache),
     ("richard_home_lady_phase2_fallback",   case_richard_home_lady_phase2_fallback),
     ("richard_home_lady_guards",            case_richard_home_lady_guards),
     ("richard_lady_talk_solicited_no_guards", case_richard_lady_talk_solicited_no_guards),

@@ -49,7 +49,7 @@ SpecialOverworld_SaveAndSetMapPos:
 {
   LDX.b $8A
   CPX.b #$C0 : BCS .skip
-  CPX.b #$80 : BCC .copy_live
+  CPX.b #$80 : BCC .lw_dw
     LDA.l SpecialOverworld_MapSavedFlag
     AND.w #$00FF
     BNE .copy_live
@@ -58,6 +58,12 @@ SpecialOverworld_SaveAndSetMapPos:
     SEP #$20
     LDA.b #$01 : STA.l SpecialOverworld_MapSavedFlag
     REP #$20
+    BRA .copy_live
+  .lw_dw
+  ; LW/DW World Map overwrites $7EC108/$7EC10A for the blinking dot.
+  ; Invalidate $7EC100 ($FFFF) so stale special-area cache headers never
+  ; masquerade as a valid return entry after leaving the World Map.
+  LDA.w #$FFFF : STA.l $7EC100
   .copy_live
   LDA.b $20 : STA.l $7EC108
   LDA.b $22 : STA.l $7EC10A
@@ -227,8 +233,8 @@ SpecialOverworld_FinishSpecialEntry:
     .keep_song
     PLX
   .done_music
-  ; Offload Korok Cove arrival camera & Y guard into Bank $5F Quality slice ($5FD900+)
-  ; so SpecialOverworld_TransitionsCodeEnd stays safely under $5FD900.
+  ; Offload Korok Cove arrival camera & Y guard into Bank $5F Quality slice ($5FD940+)
+  ; so SpecialOverworld_TransitionsCodeEnd stays safely under $5FD940.
   JSL SpecialOverworld_KorokArrivalGuard
   LDA.b #$09 : STA.b $10
   LDA.b #$08 : STA.b $11

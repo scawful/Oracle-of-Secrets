@@ -132,6 +132,7 @@ def _build_quality_harness(tmp_dir: Path) -> tuple[bytes, dict[str, int]]:
     # Preimages asserted by special_overworld_quality.asm
     put_bytes(0x0ED5C9, bytes.fromhex("A5000AAA"))
     put_bytes(0x07A97E, bytes.fromhex("A58A2940857BF014A5208FDF1A7EA5218FEF1A7EA5228FBF1A7EA5238FCF1A7E"))
+    put_bytes(0x07D15C, bytes.fromhex("9CDB02AD5703"))
     put_bytes(0x05AF75, bytes.fromhex("AFCAF37ED064"))
     put_bytes(0x05AFD9, bytes.fromhex("A58A2940857B"))
 
@@ -153,6 +154,7 @@ def _build_quality_harness(tmp_dir: Path) -> tuple[bytes, dict[str, int]]:
     asm_src = f"""
 lorom
 !SPECIAL_OVERWORLD_NATIVE = 1
+!ENABLE_FINALE_BREACH_SPOT_WARP = 0
 !SPECIAL_OVERWORLD_RESOURCES_ENABLED = 1
 !SPECIAL_OVERWORLD_SKY_OVERLAY_RESIDENT_COUNT = 5
 !SPECIAL_OVERWORLD_PALETTE_ENABLED = 1
