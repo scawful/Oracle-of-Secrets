@@ -28,7 +28,8 @@
 ;   - Subtle 1px walk step bob + 2-frame directional stride (E/W/S/N, H-flip R).
 ;   - Alert / Notice (SprAction == 3): raises upright halberd 2px.
 ;   - Pursuit / Charge (SprAction == 4): directional halberd lunge thrust ($49/$58/$59)
-;     with matching weapon hitbox offsets ($0FAB X / $0FAA Y).
+;     HylianGuard_ParryWeapon parries/hurts with two points on the drawn halberd
+;     (spearhead tip, then middle), like the Darknut.
 ;   - Preserves vanilla OAM priority ($05 & $30), damage hit-flash (SprFlash), and
 ;     Guard_DrawShadow ($05C68C / $06DC54).
 ;
@@ -84,6 +85,15 @@ org $05BD81 ; @hook module=Sprites name=HylianGuard_Draw4BHook kind=jsl target=H
   JSL HylianGuard_Draw4B
   NOP
 assert pc() == $05BD86
+
+; $45 / $44 parry sites: JSL Guard_ParrySwordAttacks -> two-point halberd parry.
+; ($41/$42/$43 reach HylianGuard_ParryWeapon through stalfos_patrol.asm.)
+assert read4($05CBE9) == $06EB5E22, "Vanilla $45 guard parry moved"
+org $05CBE9 ; @hook module=Sprites name=HylianGuard_Parry45Hook kind=jsl target=HylianGuard_ParryWeapon expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=4
+  JSL HylianGuard_ParryWeapon
+assert read4($05CC6E) == $06EB5E22, "Vanilla $44 guard parry moved"
+org $05CC6E ; @hook module=Sprites name=HylianGuard_Parry44Hook kind=jsl target=HylianGuard_ParryWeapon expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=4
+  JSL HylianGuard_ParryWeapon
 
 ; $06E812 (Sprite_CheckTileProperty): PHX : TYX : LDA.l $1DF6CF, X : PLX (7B)
 assert read4($06E812) == $CFBFBBDA && read3($06E816) == $FA1DF6, "Vanilla Sprite_CheckTileProperty table lookup moved"
@@ -174,6 +184,60 @@ HylianGuard_IsFriendlyNpc:
 .hostile
   CLC
   RTL
+}
+
+; ------------------------------------------------------------------------------
+; Two-point halberd parry (Darknut pattern). Replaces JSL Guard_ParrySwordAttacks
+; for $41-$45. Not Sheet $BC: vanilla parry with the vanilla draw's sword point.
+; Unarmed friendly (SprSubtype & $08): no parry, no weapon damage.
+; Armed: spearhead tip, then halberd middle. The second call exits by itself once
+; the first clinked or hurt Link ($46/$4D). Points sit on the drawn halberd
+; (EmitHalberd art); the vanilla call returns $00-$0B clobbered, so this may too.
+; Entry/exit M=8, X=8, X = slot; preserves X and DBR.
+; ------------------------------------------------------------------------------
+HylianGuard_ParryWeapon:
+{
+  JSR HylianGuard_IsHylianSheet : BCS .hylian
+  JML $06EB5E ; Guard_ParrySwordAttacks
+.hylian
+  LDA.w SprSubtype, X : AND.b #$08 : BEQ .armed
+  RTL
+.armed
+  ; index = pose*8 + dir*2 (pose 0 patrol, 1 alert, 2 lunge; same rules as the draw)
+  LDA.w SprMiscC, X : AND.b #$03 : ASL A : STA.b $00
+  LDA.w SprType, X : CMP.b #$44 : BEQ .got_pose
+  LDA.w SprAction, X
+  CMP.b #$03 : BEQ .alert
+  CMP.b #$04 : BNE .got_pose
+    LDA.b #$10 : BRA .add_pose
+.alert
+  LDA.b #$08
+.add_pose
+  ORA.b $00 : STA.b $00
+.got_pose
+  LDA.b $00 : PHA
+  JSR .set_point
+  JSL $06EB5E
+  PLA : INC A
+  JSR .set_point
+  JML $06EB5E
+
+.set_point ; A = table index; preserves X (sprite slot)
+  PHX : TAX
+  LDA.l .box_x, X : STA.w $0FAB
+  LDA.l .box_y, X : STA.w $0FAA
+  PLX
+  RTS
+
+; [pose][dir E,W,S,N][tip, middle]: 3x3 box top-left, signed px from SprX/SprY.
+.box_x
+  db  13, 18,   0, -5,  -1, -2,  12, 13 ; patrol: spearhead, axe blade
+  db  13, 18,   0, -5,  -1, -2,  12, 13 ; alert (raised 2px)
+  db  24, 17, -11, -4,  -1, -1,  12, 12 ; lunge: spear point, shaft
+.box_y
+  db  -5,  1,  -5,  2,  -6,  0,  -6,  0
+  db  -7, -1,  -7,  0,  -8, -2,  -8, -2
+  db   7,  7,   7,  7,  21, 14, -14, -6
 }
 
 ; ------------------------------------------------------------------------------
@@ -620,7 +684,7 @@ HylianGuard_EmitBody:
 }
 
 ; ------------------------------------------------------------------------------
-; Emit Shared SP1 Halberd (2 OAM objects) & update weapon hitbox offsets ($0FAB/$0FAA):
+; Emit Shared SP1 Halberd (2 OAM objects). Weapon hit points: HylianGuard_ParryWeapon.
 ;   - Patrol / Alert: 16x16 Upright Top ($46) + 8x8 Lower Wood Shaft ($48)
 ;     (raised -2px when Alert bit $10 is set!)
 ;   - Pursuit Lunge ($04 & $20):
@@ -634,8 +698,6 @@ HylianGuard_EmitHalberd:
 
   ; --- PATROL / ALERT UPRIGHT HALBERD ---
   LDA.b $04 : AND.b #$03 : TAX
-  LDA.l .patrol_hit_x, X : STA.w $0FAB
-  LDA.l .patrol_hit_y, X : STA.w $0FAA
   LDA.b $05 : AND.b #$30 : ORA.b #$03 : ORA.l .patrol_flip, X : STA.b $0D
   TXA : ASL A : TAX ; X = dir * 2 for 16-bit coordinate offsets (preserved by EmitOam)
 
@@ -666,8 +728,6 @@ HylianGuard_EmitHalberd:
 .lunge
   ; --- DIRECTIONAL HALBERD LUNGE THRUST (SprAction == 4) ---
   LDA.b $04 : AND.b #$03 : ASL A : TAX ; word index (dir * 2, preserved by EmitOam)
-  LDA.l .lunge_hit_x, X : STA.w $0FAB
-  LDA.l .lunge_hit_y, X : STA.w $0FAA
 
   ; Part A: 8x8 Extended Spearhead Tip ($58 horiz / $59 vert)
   LDA.l .lunge_tip_chr, X : STA.b $0E
@@ -691,8 +751,6 @@ HylianGuard_EmitHalberd:
 
 ; Patrol / Alert tables (E, W, S, N)
 .patrol_flip     db $40, $00, $00, $40
-.patrol_hit_x    db  10,  -6,  -6,  10
-.patrol_hit_y    db   4,   4,   6,  -4
 .patrol_top_dx   dw   7,  -7,  -8,   6
 .patrol_top_dy   dw  -8,  -8,  -9,  -9
 .patrol_shaft_dx dw  11,  -3,  -4,  10
@@ -707,8 +765,6 @@ HylianGuard_EmitHalberd:
 .lunge_tip_flip  db $40, 0, $00, 0, $80, 0, $40, 0
 .lunge_rear_chr  db $49, 0, $49, 0, $48, 0, $48, 0
 .lunge_rear_flip db $40, 0, $00, 0, $00, 0, $40, 0
-.lunge_hit_x     db  16, 0, -12, 0,  -4, 0,  10, 0
-.lunge_hit_y     db   5, 0,   5, 0,  16, 0, -12, 0
 }
 
 ; ------------------------------------------------------------------------------

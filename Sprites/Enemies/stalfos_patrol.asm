@@ -163,9 +163,10 @@ IntroPatrol_GuardParry:
   LDA.w SprRoom, X : CMP.b #!IntroPatrol_Area : BEQ .patrol
   .vanilla
   if defined("HYLIAN_GUARD_NMI_UPLOAD")
-    JSL HylianGuard_IsFriendlyNpc : BCS .done
+    JML HylianGuard_ParryWeapon
+  else
+    JML IntroPatrol_ParrySwordAttacks
   endif
-  JML IntroPatrol_ParrySwordAttacks
 
   .patrol
   LDA.w $0F50, X : AND.b #$F1 : ORA.b #!IntroPatrol_Palette<<1 : STA.w $0F50, X
