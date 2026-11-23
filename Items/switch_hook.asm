@@ -1066,6 +1066,11 @@ SwitchHook_FootprintSafe:
   JSL Sprite_GetTileAttr      ; overworld: Overworld_GetTileTypeAtLocation
   LDA.b $1B : BEQ .overworld
   LDA.w $0FA5 : BEQ .safe
+  CMP.b #$09 : BEQ .safe      ; shallow water
+  CMP.b #$08 : BNE +          ; deep water allowed in Zora form
+    LDA.l $7E02B2 : CMP.b #$02 : BEQ .safe
+    BRA .no
+  +
   CMP.b #$0E : BEQ .safe      ; ice
   CMP.b #$23 : BEQ .safe      ; floor switch variants
   CMP.b #$24 : BEQ .safe

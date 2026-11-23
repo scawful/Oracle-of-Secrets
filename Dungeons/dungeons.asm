@@ -220,6 +220,9 @@ incsrc "Dungeons/ship_c3_somaria_chest.asm"
 assert pc() == ShipC3_Bank2C_Before, "ship_c3_somaria_chest consumed bank $2C"
 
 incsrc "Dungeons/expanded_rooms.asm"
+JabuWater_Bank2C_Before = pc()
+incsrc "Dungeons/jabu_water_control.asm"
+assert pc() == JabuWater_Bank2C_Before, "jabu_water_control consumed bank $2C"
 
 assert pc() <= $2CF700 ; Somaria internal-landing helper owns the fixed tail
 print "End of dungeons.asm               ", pc

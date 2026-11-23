@@ -261,7 +261,7 @@ endif
       LDA.b #$40 : TRB.b $F4
       JSL PrepareQuakeSpell
     .moosh_done
-    BRA .no_item
+    BRL .no_item
   .after_moosh_y
 if !ENABLE_HORSE_FORM == 1
   ; Mounted bow only: supports Bow on Y ($0202=$01) and Bow on X via ItemBindings_Route.
@@ -288,6 +288,12 @@ if defined("TAIL_POND_WITCHES_DEFINED")
 .deku_action
   LDA.b #$01
 .normal_route
+endif
+if defined("JABU_WATER_DEFINED")
+  CMP.b #$02 : BNE .not_jabu_zora
+    JSL JabuWater_IsJabuRoom : BCC .not_jabu_zora
+    JSL JabuWater_IsSwitchHookSelected : BCS .regular
+  .not_jabu_zora
 endif
   CMP.b #$05 : BCS .regular            ; preserve automatic Minish
   TAX

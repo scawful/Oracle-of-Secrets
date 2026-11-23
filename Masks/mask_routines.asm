@@ -751,6 +751,12 @@ if !ENABLE_HORSE_FORM == 1
     RTL
   +
 endif
+if defined("JABU_WATER_DEFINED")
+  CMP.b #$02 : BNE +
+    JSL JabuWater_IsJabuRoom : BCC +
+    JSL JabuWater_IsSwitchHookSelected : BCS .done
+  +
+endif
   CMP.b #$05 : BCS .done
   CLC : ADC.b #$12 : CMP.w $0202 : BEQ .done
   LDA.b $6C : BNE .done

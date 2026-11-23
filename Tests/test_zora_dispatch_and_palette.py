@@ -491,6 +491,10 @@ class ZoraDispatchAndPaletteTests(unittest.TestCase):
         self.assertEqual(frame(0x7A, 0x530, 0xE90), 0xA2)
         self.assertEqual(frame(0, 0, 0, room=0x11E, entry=0x55, subtype=6), 0xA2)
         self.assertEqual(frame(0, 0, 0, room=0x11E, entry=0x3D, subtype=6), 0xA3)
+        # Dedicated 0x117 (Ent $41) Submerged Sacred Pearl Grotto works cleanly while rejecting Ent $55
+        f.put(state, 0xA2)
+        self.assertEqual(frame(0, 0, 0, room=0x117, entry=0x55, subtype=6), 0xA2)
+        self.assertEqual(frame(0, 0, 0, room=0x117, entry=0x41, subtype=6), 0xA3)
         self.assertEqual(frame(0x7D, 0xB40, 0xE80), 0xA3)
         self.assertEqual(frame(0x7A, 0x530, 0xE90), 0xA4)
         for _ in range(24):

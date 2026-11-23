@@ -135,6 +135,9 @@ D4Water_SelectObjects:
 D4Water_PlayerControl:
     JSL DreamReturn_PlayerControl
   JSL D4Water_Tick
+  if defined("JABU_WATER_DEFINED")
+    JSL JabuWater_Tick
+  endif
   RTL
 
 D4Water_Tick:

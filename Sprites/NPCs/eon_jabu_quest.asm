@@ -29,8 +29,14 @@ EonJabu_Route:
   .indoors
   LDA.w SprSubtype, X : CMP.b #$06 : BNE .ordinary
   REP #$20
-  LDA.b $A0 : CMP.w #$011E : SEP #$20 : BNE .ordinary
+  LDA.b $A0 : CMP.w #$0117 : BEQ .check_117_ent
+  CMP.w #$011E : SEP #$20 : BNE .ordinary
   LDA.w $010E : CMP.b #$3D : BNE .handled
+  BRA .check_done
+  .check_117_ent
+  SEP #$20
+  LDA.w $010E : CMP.b #$41 : BNE .handled
+  .check_done
   JSL Sprite_CheckActive : BCC .handled
   LDA.l EonJabuQuest : CMP.b #!JabuErrand : BNE .handled
   JSL Sprite_SpawnSparkleGarnish
@@ -219,7 +225,9 @@ EonJabu_PrepareVillageActor:
 {
   PHB : PHK : PLB
   LDA.b $1B : BNE .indoors
-  LDA.w SprSubtype, X : BNE .done
+  LDA.w SprSubtype, X : BEQ +
+    BRL .done
+  +
   LDA.b $8A : CMP.b #$7D : BEQ .elder
   CMP.b #$7A : BEQ .maw
   LDA.w SprYH, X : CMP.b #$0C : BNE .done
@@ -243,8 +251,13 @@ EonJabu_PrepareVillageActor:
   .indoors
   LDA.w SprSubtype, X : CMP.b #$06 : BNE .done
   REP #$20
-  LDA.b $A0 : CMP.w #$011E : SEP #$20 : BNE .done
+  LDA.b $A0 : CMP.w #$0117 : BEQ .draw_117_ent
+  CMP.w #$011E : SEP #$20 : BNE .done
   LDA.w $010E : CMP.b #$3D : BNE .done
+  BRA .quest_actor
+  .draw_117_ent
+  SEP #$20
+  LDA.w $010E : CMP.b #$41 : BNE .done
   .quest_actor
   SEC : BRA .return
   .done

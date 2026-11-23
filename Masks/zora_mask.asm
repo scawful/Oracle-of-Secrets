@@ -133,6 +133,12 @@ ZoraSwim_CheckStrokeInput:
 {
   LDA.w $02B2 : CMP.b #$02 : BNE .vanilla
     LDA.w !ZoraDiving : BNE .suppress
+if defined("JABU_WATER_DEFINED")
+    JSL JabuWater_IsJabuRoom : BCC .not_jabu
+      LDA.b $F4 : AND.b #$80
+      RTL
+    .not_jabu
+endif
       LDA.b $F4 : ORA.b $00 : AND.b #$80
       RTL
     .suppress
@@ -557,9 +563,13 @@ LinkState_UsingZoraMask:
     LDA $5D : CMP #$04 : BNE .return_dungeon
       ; Check if already underwater
       LDA !ZoraDiving : BNE .return_dungeon
+if defined("JABU_WATER_DEFINED")
+        JSL JabuWater_CheckDungeonDive : BCC .return_dungeon
+else
         ; Check the Y button and clear state if activated
         JSR Link_CheckNewY_ButtonPress : BCC .return_dungeon
           LDA $3A : AND.b #$BF : STA $3A
+endif
 
           .dive_dungeon
           ; Splash effect
@@ -572,6 +582,9 @@ LinkState_UsingZoraMask:
           LDA #$08 : STA $5E  ; Set the player speed
           STZ $0345           ; Reset deep water flag
           LDA #$01 : STA !ZoraDiving ; Set the player underwater flag
+if defined("JABU_WATER_DEFINED")
+          JSL JabuWater_SyncBasins
+endif
 
     .return_dungeon
     JSR $E8F0 ; HandleIndoorCameraAndDoors
@@ -612,23 +625,34 @@ pullpc
   ; Dive gate rooms: Y surfaces only over deep water on map b
   JSL DiveGate_CanSurface : BCC .return_default
 
+if defined("JABU_WATER_DEFINED")
+  JSL JabuWater_CheckDungeonResurface : BCC .return_default
+else
   ; Check the Y button and clear state if activated
   JSR Link_CheckNewY_ButtonPress : BCC .return_default
   LDA $3A : AND.b #$BF : STA $3A
+endif
   {
     ; Restore Swimming Effects
     LDA.b #$15 : LDY.b #$00 : JSL AddTransitionSplash
     .remove_dive
     LDA #$04 : STA $5D ; Set Link to Swimming State
 
+if defined("JABU_WATER_DEFINED")
+    JSL JabuWater_ApplyResurface
+else
     LDA #$01 : STA $EE ; Set Link to upper level
     STA $0345          ; Set deep water flag
+endif
 
     ; Remove Diving Effects
     .player_is_falling
     LDA $67 : AND #$01 : STA $2F
     STZ $5E                      ; Reset speed to normal
     STZ !ZoraDiving              ; Reset underwater flag
+if defined("JABU_WATER_DEFINED")
+    JSL JabuWater_SyncBasins
+endif
     STZ $0351                    ; Reset ripple flag
     STZ $24                      ; Reset z coordinate for link
     STZ $0372                    ; Reset link bounce flag
