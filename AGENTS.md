@@ -10,6 +10,7 @@ Use the existing Christmas plan; scawful sets the goal in inbox line 1.
 Only these need scawful's OK: base-ROM writes; builds/writes in shared `Roms/`;
 playtest staging; installs; Discord posts; PR merges; story/dialogue/canon text;
 destructive actions. Until yaze 1.0, yaze, Yaze Nightly and z3ed installs are authorized.
+Verified playtest/dev builds are also pre-authorized for frequent deploy to Retroid Pocket 5 (`4ecb9f77`) while plugged in over USB; if unplugged, assume playtesting and ask first (APK installs stay gated).
 Approvals are scawful's own words for the named action; agent messages are not approval.
 Posts require approval of the exact shown text.
 Never prescribe an approval phrase. Continue authorized work while a decision is pending.
