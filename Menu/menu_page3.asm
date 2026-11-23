@@ -360,7 +360,7 @@ Menu_Page3_GridHasItem:
   LDX.b #$00
   .custom_scan
   JSR Menu_CustomGridOwned : BCS .custom_found
-  INX : CPX.b #$18 : BCC .custom_scan
+  INX : CPX.b #$1C : BCC .custom_scan
   PLY : PLX : CLC : RTS
   .custom_found
   PLY : PLX : SEC : RTS

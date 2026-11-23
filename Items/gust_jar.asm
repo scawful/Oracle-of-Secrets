@@ -170,6 +170,11 @@ endif
   PLY : PLX
 
   .done
+if defined("COL21_ITEMS_DEFINED")
+  PHX : PHY
+  JSL Col21Items_RenderOam|$800000
+  PLY : PLX
+endif
   STY.w $0354
   CPY.b #$05
   RTL

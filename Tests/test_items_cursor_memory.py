@@ -76,6 +76,10 @@ def parse_db_bytes(text: str, start_label: str, end_label: str, flags: dict[str,
         "BombchuOwned": 0xAD,
         "SwitchHookOwned": 0xAE,
         "GaroMaskOwned": 0xAF,
+        "ClockworkBeetleOwned": 0x5A,
+        "ThunderRodOwned": 0x5B,
+        "LensOfTruthOwned": 0x5C,
+        "FaroresWindOwned": 0x5D,
     }
     for raw in m.group(1).splitlines():
         code = raw.split(";", 1)[0].strip()
@@ -292,6 +296,8 @@ class CursorModel:
                         val = self.owner_table[self.x]
                     elif sym == "$7EF300":
                         val = self.r8(0x7EF300 + self.x)
+                    elif sym == "$7EF400":
+                        val = self.r8(0x7EF400 + self.x)
                     else:
                         raise AssertionError(f"Unexpected indexed LDA {arg}")
                 else:
@@ -308,6 +314,16 @@ class CursorModel:
                     self.w8(addr, self.a)
                 else:
                     self.w16(addr, self.a)
+            elif op == "CPX":
+                bits = 8 if self.x8 else 16
+                lhs = (self.x & 0xFF) if self.x8 else (self.x & 0xFFFF)
+                if arg.startswith("#$"):
+                    rhs = int(arg[2:], 16)
+                else:
+                    raise AssertionError(f"Unexpected CPX {arg}")
+                diff = lhs - rhs
+                self.c = lhs >= rhs
+                self.set_nz(diff, bits)
             elif op == "CMP":
                 bits = 8 if self.m8 else 16
                 lhs = (self.a & 0xFF) if self.m8 else (self.a & 0xFFFF)

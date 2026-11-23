@@ -72,6 +72,12 @@ endif
     CPY.w #$000D : BNE +
       BRL .ocarina_icon
     +
+if defined("COL21_ITEMS_DEFINED")
+    CPY.w #$001F : BCC +
+      JSL Col21_HudDrawX_Long|$800000
+      BRA .no_count
+    +
+endif
     CPY.w #$001B : BCS .new_icon                ; Byrna, Bombchu, Gust Jar / Switch Hook
     ; Logical cells draw like the Y box: Portal = rod entry level 1,
     ; Goldstar = hookshot entry level 1. Neither has a count.

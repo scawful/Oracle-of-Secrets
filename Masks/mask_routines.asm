@@ -1815,6 +1815,9 @@ if !DISABLE_ITEMS == 0
   JSL GustJar_FrameTick
   JSL FeatherFlip_FrameTick
   JSL TapRoll_FrameTick
+if defined("COL21_ITEMS_DEFINED")
+  JSL Col21Items_FrameTick|$800000
+endif
 endif
   JSL DekuStick_Main
 if defined("CONSUMABLE_HARVEST_DEFINED")

@@ -67,8 +67,11 @@ endif
   TXA : DEC : TAX
   LDA.l Menu_AddressLong, X : TAY
   INX
-  PHX : TYX
-  LDA.l $7EF300, X
+  PHX : CPX.b #$1F : TYX : BCS .sram_f4
+  LDA.l $7EF300, X : BRA .got_val
+  .sram_f4
+  LDA.l $7EF400, X
+  .got_val
   PLX
   ; New independent ownership bytes may contain garbage in old saves.
   ; Match the menu/use checks: only exact 1 owns Byrna/Bombchu/Switch Hook.

@@ -121,6 +121,9 @@ Menu_InitGraphics:
   LDA.w $0780 : STA.w $00
   JSR Menu_PortalRod_SyncOwned
   JSL DismissRodFromMenu               ; clears any active Y or X fishing session
+if defined("COL21_ITEMS_DEFINED")
+  JSL Col21Items_OnMenuOpen|$800000    ; cancels active Beetle & restores Lens PPU cleanly
+endif
   JSL ItemBindings_EffectiveItem       ; catches active X-bound bottle/hammer too
   CMP.b #$06 : BEQ .bottle
   CMP.b #$0C : BEQ .bottle

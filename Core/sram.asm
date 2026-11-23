@@ -1092,6 +1092,35 @@ DekuVillageQuestFlags       = $7EF456
 WardrobeOutfitID            = $7EF459
 assert WardrobeOutfitID == $7EF459
 
+; Col 21 Main Items ownership + Farore's Wind indoor dungeon anchor ($7EF45A..$7EF465).
+; Allocated exclusively in FreeBlock_Dreams inside vanilla five-page save checksum
+; ($7EF000-$7EF4FF), cleared to $00 on new-file init ($0CC321).
+; Exact $01 = owned (guards old-save garbage just like Byrna/Bombchu/GustJar).
+!COL21_ITEMS_SRAM_DEFINED   = 1
+ClockworkBeetleOwned        = $7EF45A ; 1 byte (logical ID $1F)
+ThunderRodOwned             = $7EF45B ; 1 byte (logical ID $20)
+LensOfTruthOwned            = $7EF45C ; 1 byte (logical ID $21)
+FaroresWindOwned            = $7EF45D ; 1 byte (logical ID $22)
+; Farore's Wind indoor dungeon anchor (8 bytes, $7EF45E..$7EF465):
+;   +0/+1 RoomID (16-bit $A0/$A1)
+;   +2    DungeonID ($040C)
+;   +3/+4 LinkX (16-bit $22/$23)
+;   +5/+6 LinkY (16-bit $20/$21)
+;   +7    Flags: bit 0 ($01) = valid anchor, bits 1..2 ($06) = Link layer ($EE << 1)
+FaroresWindAnchor           = $7EF45E ; 8 bytes ($7EF45E..$7EF465)
+FaroresWindAnchorRoomLo     = $7EF45E
+FaroresWindAnchorRoomHi     = $7EF45F
+FaroresWindAnchorDungeon    = $7EF460
+FaroresWindAnchorXLo        = $7EF461
+FaroresWindAnchorXHi        = $7EF462
+FaroresWindAnchorYLo        = $7EF463
+FaroresWindAnchorYHi        = $7EF464
+FaroresWindAnchorFlags      = $7EF465
+  !FaroresWind_FlagValid    = $01
+  !FaroresWind_LayerMask    = $06
+assert ClockworkBeetleOwned == $7EF45A
+assert FaroresWindAnchorFlags+1 <= $7EF49F, "Col 21 items SRAM overlapped $7EF49F"
+
 ; =========================================================
 ; END OF SRAM DEFINITIONS
 ; =========================================================

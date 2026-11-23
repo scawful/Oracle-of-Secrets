@@ -140,7 +140,7 @@ MenuFlow_RecordTurn:
 .map_top
   LDA.b #$00 : BRA .store               ; Map/Dungeon icons: top row (ordinal 0)
 .items
-  LDX.b #$17
+  LDX.b #$1B
 .find
   LDA.l Menu_CustomGridItems,X : CMP.w $0202 : BEQ .found
   DEX : BPL .find
@@ -150,8 +150,8 @@ MenuFlow_RecordTurn:
 .found
   TXA : LDX.b #$00
 .div
-  CMP.b #$06 : BCC .row
-  SBC.b #$06 : INX : BRA .div           ; C set from CMP
+  CMP.b #$07 : BCC .row
+  SBC.b #$07 : INX : BRA .div           ; C set from CMP
 .row
   TXA
 .store
@@ -333,10 +333,13 @@ MenuFlow_ItemsEnter:
   LDA.l MenuFlow_CrossRow : BEQ .done
   LDA.b #$FF : STA.b $02 : STA.b $03
   LDA.b #$03 : STA.b $04                ; row of cell X
-  LDA.b #$05 : STA.b $05                ; column of cell X
-  LDX.b #$17
+  LDA.b #$06 : STA.b $05                ; column of cell X
+  LDX.b #$1B
 .scan
   LDA.l Menu_CustomGridItems,X : BEQ .next
+if defined("COL21_ITEMS_DEFINED")
+  JSL Col21_GridItemOwned_Long|$800000 : BCC .next
+else
   CMP.b #$1B : PHP
   PHX
   TAX : DEX
@@ -349,6 +352,7 @@ MenuFlow_ItemsEnter:
 .ordinary
   CMP.b #$00 : BEQ .next
 .owned
+endif
   LDA.b $05 : STA.b $00
   LDA.b $04
   JSR MenuFlow_Cost
@@ -356,7 +360,7 @@ MenuFlow_ItemsEnter:
   STA.b $02 : STX.b $03
 .next
   DEC.b $05 : BPL +
-  LDA.b #$05 : STA.b $05
+  LDA.b #$06 : STA.b $05
   DEC.b $04
 +
   DEX : BPL .scan

@@ -38,8 +38,14 @@ ItemBindings_ValidateY:
 ItemBindings_CheckOwner:
   LDA.l ItemBindings_Max, X : PHA        ; ownership upper bound, 0 = none
   LDA.l ItemBindings_Owner, X : BEQ ItemBindings_CheckDrop
+  CPX.b #$1F : BCS .sram_f4
   TAX
-  LDA.l $7EF300, X : BEQ ItemBindings_CheckDrop
+  LDA.l $7EF300, X : BRA .got_val
+.sram_f4
+  TAX
+  LDA.l $7EF400, X
+.got_val
+  BEQ ItemBindings_CheckDrop
   CMP 1,S : BCC ItemBindings_CheckKeep
   LDA 1,S : BNE ItemBindings_CheckDrop
 ItemBindings_CheckKeep:
@@ -88,6 +94,8 @@ ItemBindings_Owner:
   db GoldstarOwned&$FF, ByrnaOwned&$FF  ; $1A Goldstar, $1B Byrna
   db BombchuOwned&$FF, SwitchHookOwned&$FF ; $1C Bombchu, $1D Gust Jar / Switch Hook
   db GaroMaskOwned&$FF                  ; $1E Garo Mask (R only)
+  db ClockworkBeetleOwned&$FF, ThunderRodOwned&$FF ; $1F Beetle, $20 Thunder Rod ($7EF45A-$7EF45B)
+  db LensOfTruthOwned&$FF, FaroresWindOwned&$FF    ; $21 Lens, $22 Farore's Wind ($7EF45C-$7EF45D)
 ItemBindings_Owner_End:
 ItemBindings_Max:
   db $00
@@ -97,6 +105,7 @@ ItemBindings_Max:
   db $00, $00, $00, $00, $00, $00
   db $02
   db $02, $02, $02, $02, $02
+  db $02, $02, $02, $02                 ; $1F..$22 col 21 items: exact 1 owns
 ItemBindings_ActionTable:
   db $00
   db $03, $02, $0E, $01, $0A, $0B       ; Bow Boomerang Hookshot Bombs Powder Bottle1
@@ -105,6 +114,7 @@ ItemBindings_ActionTable:
   db $00, $00, $00, $00, $00, $0B       ; Deku Zora Wolf Bunny Stone (R-only), Bottle4
   db $0D                                ; $19 Portal Rod: rod routine
   db $0E, $0D, $01, $0E, $00            ; $1A Goldstar, $1B Byrna, $1C Bombchu, $1D Gust Jar/Switch Hook, $1E Garo (R-only)
+  db $0D, $0D, $0D, $0D                 ; $1F Beetle, $20 Thunder Rod, $21 Lens, $22 Farore's Wind
 
 ; Item the running action belongs to, for handlers that pick a variant by
 ; item ID. X latch owning $0303: the X item. Otherwise $0202 (Y, unchanged).

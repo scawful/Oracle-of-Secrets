@@ -320,6 +320,12 @@ DebugMenu_ExecCheat_Near:
                STA.l BombchuOwned
                STA.l SwitchHookOwned
                STA.l GaroMaskOwned
+if defined("COL21_ITEMS_SRAM_DEFINED")
+               STA.l ClockworkBeetleOwned
+               STA.l ThunderRodOwned
+               STA.l LensOfTruthOwned
+               STA.l FaroresWindOwned
+endif
   LDA.b #$A5 : STA.l GoldstarInventoryVersion
   LDA.b #!BOMBCHU_AMMO_MAX : STA.l BombchuAmmo
   LDA.b #$04 : STA.l Sword

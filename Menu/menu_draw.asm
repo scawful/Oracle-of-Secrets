@@ -443,6 +443,10 @@ DrawYItems:
   LDY.w #BottlesGFX
   JSR DrawMenuItem
 
+if defined("COL21_ITEMS_DEFINED")
+  JSL Col21_DrawMenuIcons_Long|$800000
+endif
+
   RTS
 }
 

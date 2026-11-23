@@ -87,6 +87,9 @@ namespace Oracle
   if !DISABLE_MENU == 0
     !WARDROBE_DEFINED = 1
   endif
+  if !DISABLE_ITEMS == 0
+    !COL21_ITEMS_DEFINED = 1
+  endif
 
   ; --- Conditionally included modules ---
   ; Toggle !DISABLE_* flags in Util/macros.asm for bug isolation.
@@ -140,6 +143,7 @@ namespace Oracle
   if !DISABLE_ITEMS == 0
     %log_section("Items", !LOG_ITEMS)
     incsrc "Items/all_items.asm"
+    incsrc "Items/col21_items.asm"
     if defined("SpecialSoaring_Count") && defined("FEATHER_FLIP_DEFINED")
       assert SpecialSoaring_CodeEnd <= FeatherFlip_Bank5FStart, "SpecialSoaring_CodeEnd overruns FeatherFlip_Bank5FStart ($5FE800)"
     endif

@@ -136,5 +136,60 @@
         "base_sha256": "570524ed7a7cccc5dc0e508b0f6c933900a94cf6b258c40a8a24b01dfa8bae3a"
       }
     ]
+  },
+  "col21_items_tiles": {
+    "source": "items/col21_items.2bpp",
+    "tiles": [
+      {
+        "name": "beetle_tl",
+        "tile": "0x052",
+        "base_sha256": "981a4c5bb2603ca7c025d4cde2abfe7cdefdc26bd2daf57a9356137880234ac4"
+      },
+      {
+        "name": "beetle_bl",
+        "tile": "0x053",
+        "base_sha256": "6d17d075008c1273fed62f66e2ffe530ec56be9d7b29dd1d94b14236a4ddce20"
+      },
+      {
+        "name": "thunder_rod_tl",
+        "tile": "0x054",
+        "base_sha256": "3d383fdd7c1991a838b6d8df8b1ec227eb6b992c3a430eb89f32f35b680ffb13"
+      },
+      {
+        "name": "thunder_rod_tr",
+        "tile": "0x058",
+        "base_sha256": "9cd78d0d2d4ed37312bb59dec6d059cf2ae8b759c47f7b57ecc3fd233de52653"
+      },
+      {
+        "name": "thunder_rod_bl",
+        "tile": "0x059",
+        "base_sha256": "28540ad01c9bfb7c28b380c77d830fb38be5f3de32acb617e836eb8298203003"
+      },
+      {
+        "name": "thunder_rod_br",
+        "tile": "0x05B",
+        "base_sha256": "99ff88022f7f61d183af979c11f38a647c3ec522e2e73358964409544d2c942e"
+      },
+      {
+        "name": "lens_truth_tl",
+        "tile": "0x05C",
+        "base_sha256": "6fb725bd5e452b0d01a3978d5df7fbeef46db80d3e26501767a255c663ca46fc"
+      },
+      {
+        "name": "lens_truth_bl",
+        "tile": "0x05D",
+        "base_sha256": "ed494d8936bcad54b007742233f051e3370292f32540d21f84ee2c4edf6b0bc3"
+      },
+      {
+        "name": "farores_wind_tl",
+        "tile": "0x0A7",
+        "base_sha256": "3a69c3faaddaed6bd1ed3420b53f2ebe1ffc3c6d81c1d788c6c7252f308261e0"
+      },
+      {
+        "name": "farores_wind_tr",
+        "tile": "0x0A9",
+        "base_sha256": "c3a9db1a34d906457d100f836ec8055b61a5e147458f768b5cd44bcd798e8fc8"
+      }
+    ]
   }
 }

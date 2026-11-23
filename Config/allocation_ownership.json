@@ -418,6 +418,10 @@
     "shared:Core/Generated/wardrobe_sheets.asm": {
       "source_set": "shared",
       "path": "Core/Generated/wardrobe_sheets.asm"
+    },
+    "shared:Items/col21_items.asm": {
+      "source_set": "shared",
+      "path": "Items/col21_items.asm"
     }
   },
   "claims": [
@@ -4299,6 +4303,85 @@
         "org $FF8000 ; @manifest-org-bank=$FF",
         "WardrobeSheet_08_tingle:",
         "WardrobePal_08_tingle:"
+      ]
+    },
+    {
+      "id": "col21_items_sram",
+      "owner": "Col 21 Main Items ownership + Farore's Wind anchor ($7EF45A-$7EF465)",
+      "space": "save_buffer",
+      "base": 8320090,
+      "size": 12,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Persistent per-file inside FreeBlock_Dreams ($7EF45A..$7EF465, strictly after WardrobeOutfitID $7EF459 and below $7EF49F): ClockworkBeetleOwned ($7EF45A), ThunderRodOwned ($7EF45B), LensOfTruthOwned ($7EF45C), FaroresWindOwned ($7EF45D), and 8-byte FaroresWindAnchor ($7EF45E..$7EF465). Exact $01 = owned.",
+      "reset": "Vanilla new-file clear ($0CC321) zeros $7EF45A..$7EF465. Farore's Wind anchor auto-clears on leaving the dungeon ($1B == 0 or $040C mismatch) or Game Over.",
+      "save": "Covered by vanilla five-page save, backup and checksum ($00897B/$00899C).",
+      "provenance": [
+        "shared:Core/sram.asm",
+        "shared:Items/col21_items.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "ClockworkBeetleOwned        = $7EF45A",
+        "FaroresWindAnchor           = $7EF45E",
+        "FaroresWindAnchorFlags      = $7EF465"
+      ],
+      "binding": {
+        "source": "shared:Core/sram.asm",
+        "symbol": "ClockworkBeetleOwned",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "col21_items_wram_7f5fc2",
+      "owner": "Col 21 Main Items volatile runtime WRAM ($7F5FC2-$7F5FE9)",
+      "space": "wram",
+      "base": 8347586,
+      "size": 40,
+      "status": "shared",
+      "condition": {
+        "DISABLE_ITEMS": 0
+      },
+      "lifetime": "Volatile 40-byte WRAM slice in vanilla-free UNUSED_7F5F02 ($7F5FC2..$7F5FE9, strictly after Horse_ArrowVramLoaded < $7F5FC2 and strictly below DMGTABLE $7F6000). Holds Clockwork Beetle flight state, Thunder Rod bolt/chain-arc state, Lens of Truth active/drain/PPU backup state, and Farore's Wind pending warp state.",
+      "reset": "Cold-init magic sentinel Col21_Magic ($3231) clears block on first use/tick; item handlers clear their own state on cancel/expiry/transition.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Items/col21_items.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "Col21_WramStart       = $7F5FC2",
+        "Col21_WramEnd         = $7F5FEA"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "Col21_WramStart",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "col21_items_code_bank69",
+      "owner": "Col 21 Main Items prototypes & menu/HUD helpers (Items/col21_items.asm, $69C000-$69FFFF)",
+      "space": "snes_rom",
+      "base": 6930432,
+      "size": 16384,
+      "status": "shared",
+      "condition": {
+        "DISABLE_ITEMS": 0
+      },
+      "lifetime": "Read-only 65816 code & tables in ColorSub-reclaimed Bank $69 slice ($69C000-$69FFFF, 16 KiB, after MidframeGuards_Bank69End <= $69C000). Keeps Bank $2B/$2D/$2E delta near 0 B.",
+      "reset": "Bounded by assert pc() <= $6A0000.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Items/col21_items.asm",
+        "shared:Oracle_main.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $69C000 ; @manifest-org-bank=$69",
+        "Col21Items_Bank69Start:",
+        "Col21Items_Bank69End:"
       ]
     }
   ],

@@ -450,7 +450,15 @@ HUD_DrawItem:
 .not_switch_hook
   ; Logical prototype items are beyond vanilla's 24-entry pointer table.
   CPX.w #$001B : BCC .ordinary
+if defined("COL21_ITEMS_DEFINED")
+  CPX.w #$001F : BCC .proto_icons
+  CPX.w #$0023 : BCS .ordinary
+    JSL Col21_HudDrawY_Long|$800000
+    RTS
+  .proto_icons
+else
   CPX.w #$001F : BCS .ordinary
+endif
   TXA : SEC : SBC.w #$001B : ASL #3 : TAX
   LDA.l .new_icons,X : STA.l $7EC776
   LDA.l .new_icons+2,X : STA.l $7EC778
