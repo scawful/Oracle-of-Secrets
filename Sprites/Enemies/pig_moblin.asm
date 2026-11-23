@@ -147,6 +147,11 @@ Sprite_PigMoblin_Main:
   JSR PigMoblin_EnsureVram
   INC.w SprMiscC, X
 
+  ; Knockback from a hit or a sword clink: Sprite_CheckIfRecoiling moves the
+  ; Moblin and counts SprRecoil down, so the AI (which also moves) skips it.
+  JSL Sprite_CheckIfRecoiling
+  LDA.w SprRecoil, X : BNE .combat
+
   LDA.w SprAction, X
   BEQ .act_patrol
   CMP.b #$01 : BEQ .act_chase
@@ -168,6 +173,14 @@ Sprite_PigMoblin_Main:
   JSR PigMoblin_Lunge
 
 .combat
+  ; Sword: two points on the drawn blade (tip, middle) clink Link's sword or
+  ; hurt Link, like the Darknut. Recovery (action 4) is the punish window.
+  LDA.w SprAction, X : CMP.b #$04 : BEQ .sword_down
+    LDA.b #$00 : JSR PigMoblin_WeaponPoint
+    JSL Guard_ParrySwordAttacks
+    LDA.b #$01 : JSR PigMoblin_WeaponPoint
+    JSL Guard_ParrySwordAttacks
+  .sword_down
   JSL Sprite_CheckDamageFromPlayer
   JSL Sprite_CheckDamageToPlayer
   ; Sneak-attack reaction: if hit while patrolling, whirl around and chase Link!
@@ -321,6 +334,42 @@ PigMoblin_Lunge:
   db $22, $28 ; Green = 2.125 px/f, Blue Elite = 2.5 px/f
 .recov_time
   db $16, $10 ; Green = 22f recovery, Blue Elite = 16f recovery
+}
+
+; ------------------------------------------------------------------------------
+; Sword weapon point. In: A = 0 (tip) or 1 (blade middle); DBR = K; X = slot.
+; Writes the 3x3 box top-left ($0FAB/$0FAA, signed px from SprX/SprY) on the
+; drawn sword for facing SprMiscA, pushed out by the lunge thrust SprMiscB.
+; ------------------------------------------------------------------------------
+PigMoblin_WeaponPoint:
+{
+  STA.b $00
+  LDA.w SprMiscA, X : AND.b #$03 : ASL A : ORA.b $00 : TAY
+  LDA.w .box_x, Y : STA.w $0FAB
+  LDA.w .box_y, Y : STA.w $0FAA
+  LDA.w SprMiscB, X : BEQ .done
+    STA.b $00
+    LDA.w SprMiscA, X : AND.b #$03 : BEQ .up
+    CMP.b #$01 : BEQ .down
+    CMP.b #$02 : BEQ .left
+      LDA.w $0FAB : CLC : ADC.b $00 : STA.w $0FAB
+      RTS
+  .left
+      LDA.w $0FAB : SEC : SBC.b $00 : STA.w $0FAB
+      RTS
+  .down
+      LDA.w $0FAA : CLC : ADC.b $00 : STA.w $0FAA
+      RTS
+  .up
+      LDA.w $0FAA : SEC : SBC.b $00 : STA.w $0FAA
+  .done
+  RTS
+
+; [Up, Down, Left, Right][tip, middle]
+.box_x
+  db  14,  14,   0,   0, -10,  -6,  23,  19
+.box_y
+  db  -9,  -4,  17,  12,  11,  11,  11,  11
 }
 
 ; ------------------------------------------------------------------------------
