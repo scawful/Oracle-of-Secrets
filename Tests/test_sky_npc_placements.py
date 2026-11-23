@@ -17,6 +17,7 @@ for _rel in ("Scripts/Proposals", "Scripts/Build", "Scripts/Tools"):
         sys.path.insert(0, _p)
 
 import check_sprite_sheet_compat as cssc  # noqa: E402
+import lyra_native_loaders as native  # noqa: E402
 import stage_sky_npc_placements as stager  # noqa: E402
 
 BASE_ROM_B68_1 = Path(
@@ -152,6 +153,20 @@ class SkyNpcPlacementsTests(unittest.TestCase):
                 text=True,
             )
             self.assertEqual(r_chk.returncode, 0, r_chk.stderr + r_chk.stdout)
+
+            # Both runtime and native pointers must resolve to the authored bytes in every phase.
+            staged = staged_rom.read_bytes()
+            _, _, entries = native.read_native_directory(staged, experimental_page_tile16=True)
+            for phase, mirror in enumerate(stager.OW_SPR_PTRS_EXPANDED):
+                table = native.pc(entries[16 + phase][0])
+                for map_id, actors in stager.SKY_OW_PLACEMENTS.items():
+                    ptr, = struct.unpack_from("<H", staged, mirror + 2 * map_id)
+                    self.assertEqual(struct.unpack_from("<H", staged, table + 2 * map_id)[0], ptr)
+                    pc = native.pc(0x090000 | ptr)
+                    expected = stager.encode_ow_sprite_list(actors)
+                    self.assertEqual(staged[pc : pc + len(expected)], expected)
+            replay, _ = stager.stage_sky_npcs(staged)
+            self.assertEqual(replay, staged)
 
             # Verify zero NEW sheet mismatches introduced on Sky maps ($84/$85/$86/$8D/$8E) or Room $00F7
             rep = cssc.scan_rom_sprite_compat(staged_rom.read_bytes(), ROOT)

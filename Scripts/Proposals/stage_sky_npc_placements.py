@@ -53,6 +53,7 @@ import json
 from pathlib import Path
 import struct
 import sys
+import zlib
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -61,6 +62,7 @@ for _rel in ("Scripts/Build", "Scripts/Tools"):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import lyra_native_loaders as native  # noqa: E402
 import scene_intent_common as sic  # noqa: E402
 
 # ROM table PC offsets (LoROM unheadered)
@@ -264,6 +266,28 @@ def apply_patch(
     rom[pc : pc + len(new_bytes)] = new_bytes
 
 
+def sprite_pointer_tables(directory) -> tuple[int, ...]:
+    if directory is None:
+        return OW_SPR_PTRS_EXPANDED
+    _, _, entries = directory
+    return OW_SPR_PTRS_EXPANDED + tuple(native.pc(entries[eid][0]) for eid in (16, 17, 18))
+
+
+def refresh_sprite_checksums(rom: bytearray, patches: list[dict[str, Any]]) -> None:
+    # Keep the installed record order, including on replay of a noncanonical directory.
+    start = native.DIRECTORY_PC
+    directory = bytearray(rom[start : start + native.DIRECTORY_SIZE])
+    used_size = struct.unpack_from("<H", directory, 12)[0]
+    for offset in range(32, used_size, 16):
+        eid, _, address, rows, stride, _ = struct.unpack_from("<HHIHHI", directory, offset)
+        if eid in (16, 17, 18):
+            pc = native.pc(address)
+            struct.pack_into("<I", directory, offset + 12, zlib.crc32(rom[pc : pc + rows * stride]))
+    struct.pack_into("<I", directory, 28, 0)
+    struct.pack_into("<I", directory, 28, zlib.crc32(directory))
+    apply_patch(rom, patches, start, bytes(directory), "Native sprite table and directory checksums")
+
+
 def stage_sky_npcs(rom_bytes: bytes) -> tuple[bytes, dict[str, Any]]:
     """Apply all Sky Islands NPC spritesets, palettes, and placements to ROM bytes."""
     rom = bytearray(rom_bytes)
@@ -278,6 +302,8 @@ def stage_sky_npcs(rom_bytes: bytes) -> tuple[bytes, dict[str, Any]]:
         raise RuntimeError(
             f"Expected 0xFF empty-room sentinel at 0x04EC9E, got 0x{rom[0x04EC9E]:02X}"
         )
+
+    directory = native.read_native_directory(rom_bytes, experimental_page_tile16=True)
 
     # 1. Unified Sky Spritesets ($3E, $3F, $7B, $7C) in $00:DB57
     for ss_id in SKY_SPRITESET_IDS:
@@ -345,23 +371,18 @@ def stage_sky_npcs(rom_bytes: bytes) -> tuple[bytes, dict[str, Any]]:
         cursor += len(chunk)
 
     # Wire ph0/ph1/ph2 parity pointers for $84, $86, $8D, $8E (and keep $85 -> $C881)
-    for phase, tbl_pc in enumerate(OW_SPR_PTRS_EXPANDED):
-        for map_id, ptr in sorted(ow_ptrs.items()):
+    ow_ptrs_with_child = {**ow_ptrs, 0x85: EMPTY_OW_SPR_PTR}
+    for tbl_pc in sprite_pointer_tables(directory):
+        for map_id, ptr in sorted(ow_ptrs_with_child.items()):
             apply_patch(
                 rom,
                 patches,
                 tbl_pc + map_id * 2,
                 struct.pack("<H", ptr),
-                f"OW ph{phase} sprite ptr[${map_id:02X}] -> ${ptr:04X}",
+                f"OW sprite table ${tbl_pc:06X} ptr[${map_id:02X}] -> ${ptr:04X}",
             )
-        # Ensure $85 child of Wide 2x1 $84+$85 stays empty $C881 across all 3 phases
-        apply_patch(
-            rom,
-            patches,
-            tbl_pc + 0x85 * 2,
-            struct.pack("<H", EMPTY_OW_SPR_PTR),
-            f"OW ph{phase} sprite ptr[$85] -> ${EMPTY_OW_SPR_PTR:04X} (Wide $84+$85 child empty)",
-        )
+    if directory is not None:
+        refresh_sprite_checksums(rom, patches)
 
     # 4. Wind Tribe Temple 1F Interior (Room $00F7)
     rh = sic.read_room_header(rom, WIND_TRIBE_TEMPLE_ROOM)
@@ -454,14 +475,16 @@ def verify_staged_rom(rom: bytes) -> dict[str, Any]:
         if got != pal_id:
             errors.append(f"SW SprPal[${map_id:02X}]={got:02X} != {pal_id:02X}")
 
+    directory = native.read_native_directory(rom, experimental_page_tile16=True)
+    tables = sprite_pointer_tables(directory)
     for map_id, expected_entries in sorted(SKY_OW_PLACEMENTS.items()):
         expected_triples = [(y, x, sid) for y, x, sid, _ in expected_entries]
         ptrs = [
             struct.unpack_from("<H", rom, tbl_pc + map_id * 2)[0]
-            for tbl_pc in OW_SPR_PTRS_EXPANDED
+            for tbl_pc in tables
         ]
         if len(set(ptrs)) != 1:
-            errors.append(f"OW ${map_id:02X} phase pointers diverge: {[hex(p) for p in ptrs]}")
+            errors.append(f"OW ${map_id:02X} sprite pointers diverge: {[hex(p) for p in ptrs]}")
         pc = 0x048000 + (ptrs[0] - 0x8000)
         decoded: list[tuple[int, int, int]] = []
         p = pc
@@ -472,10 +495,10 @@ def verify_staged_rom(rom: bytes) -> dict[str, Any]:
             errors.append(f"OW ${map_id:02X} sprites mismatch: got {decoded} expected {expected_triples}")
 
     # Verify $85 stays empty $C881
-    for phase, tbl_pc in enumerate(OW_SPR_PTRS_EXPANDED):
+    for tbl_pc in tables:
         ptr85 = struct.unpack_from("<H", rom, tbl_pc + 0x85 * 2)[0]
         if ptr85 != EMPTY_OW_SPR_PTR:
-            errors.append(f"OW ph{phase} $85 ptr=${ptr85:04X} != ${EMPTY_OW_SPR_PTR:04X}")
+            errors.append(f"OW table ${tbl_pc:06X} $85 ptr=${ptr85:04X} != ${EMPTY_OW_SPR_PTR:04X}")
 
     # Verify Room $00F7
     rh = sic.read_room_header(rom, WIND_TRIBE_TEMPLE_ROOM)
