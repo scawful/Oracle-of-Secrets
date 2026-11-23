@@ -79,6 +79,9 @@ AUX_ENEMY_FILES = [
 # carry their own dedicated compiled 65816 test suites.
 POOF_ONLY_DEDICATED_ENEMIES = [
     ("abyss_gbc_enemies.asm", "AbyssGbcEnm_NightPoe_Long", "AbyssGbcEnm_PoeDraw", "test_abyss_gbc_enemies.py"),
+    ("abyss_gbc_enemies.asm", "Sprite_TorchFreezeSlug_Long", "Sprite_TorchFreezeSlug_Draw", "test_abyss_gbc_enemies.py"),
+    ("abyss_gbc_enemies.asm", "Sprite_Caromadillo_Long", "Sprite_Caromadillo_Draw", "test_abyss_gbc_enemies.py"),
+    ("abyss_gbc_enemies.asm", "Sprite_TheyGhost_Long", "Sprite_TheyGhost_Draw", "test_abyss_gbc_enemies.py"),
     ("deku_baba.asm", "Sprite_DekuBaba_Long", "Sprite_DekuBaba_Draw", "test_deku_baba.py"),
     ("lyra_sea_enemies.asm", "Sprite_LyraSea_Long", "Sprite_LyraSea_Draw", "test_lyra_sea_enemies.py"),
     ("night_poe.asm", "Sprite_NightPoe_Long", "Sprite_NightPoe_Draw", "test_night_poe.py"),
@@ -524,11 +527,11 @@ class CustomSpriteDeathAuditStaticTests(unittest.TestCase):
 
     def test_all_enemy_files_exist_and_no_vanish_bug(self) -> None:
         actual = sorted(p.name for p in ENEMIES_DIR.glob("*.asm"))
-        expected = sorted(
+        expected = sorted(set(
             [name for name, *_ in CUSTOM_ENEMIES]
             + [name for name, *_ in POOF_ONLY_DEDICATED_ENEMIES]
             + AUX_ENEMY_FILES
-        )
+        ))
         self.assertEqual(actual, expected, "Sprites/Enemies file list drifted")
 
         for filename, long_sym, draw_sym, _, max_tiles, has_shadow in CUSTOM_ENEMIES:
