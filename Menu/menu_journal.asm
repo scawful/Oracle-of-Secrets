@@ -619,8 +619,8 @@ MenuMapV2_Move_Long:
 !JRN_PIP_OPEN   = $317B                 ; Pal 4 gray beveled pip
 !JRN_ARROW_R    = $7419                 ; Pal 5 gold right-pointing triangle
 !JRN_ARROW_L    = $3419                 ; Pal 5 gold left-pointing triangle
-!JRN_STORY_CNT  = 12
-!JRN_QUEST_CNT  = 18
+!JRN_STORY_CNT  = 13
+!JRN_QUEST_CNT  = 19
 !JRN_TRADE_CNT  = 10
 !JRN_VIS_LIST   = 8
 !JRN_VIS_TRADE  = 5
@@ -1135,12 +1135,32 @@ Journal_EvalEntry_Near:
   LDA.b #$02 : STA.b $0C : RTS
 
 .mode_special
-  LDA.w $0003, Y                        ; special ID
-  BEQ .sp_beans
-  CMP.b #$01 : BEQ .sp_masks
-  CMP.b #$02 : BEQ .sp_songs
+  LDA.w $0003, Y                        ; special ID (0..6)
+  CMP.b #$07 : BCS .ret
+  ASL : REP #$20 : AND.w #$00FF : TAX : SEP #$20
+  JMP (.sp_tbl, X)
+.sp_tbl
+  dw .sp_beans, .sp_masks, .sp_songs, .sp_rings
+  dw .sp_shrine_wis, .sp_shrine_pow, .sp_shrine_cou
 .ret
   RTS
+
+.sp_shrine_wis
+  LDA.b #!Pendant_Wisdom : STA.b $00
+  LDA.b #!Dream_Wisdom   : BRA .sp_shrine_eval
+.sp_shrine_pow
+  LDA.b #!Pendant_Power  : STA.b $00
+  LDA.b #!Dream_Power    : BRA .sp_shrine_eval
+.sp_shrine_cou
+  LDA.b #!Pendant_Courage : STA.b $00
+  LDA.b #!Dream_Courage
+.sp_shrine_eval
+  STA.b $01
+  LDA.l Pendants : BIT.b $00 : BEQ .shrine_chk_dream
+    LDA.b #$02 : STA.b $0C : RTS        ; Pendant earned -> DONE
+.shrine_chk_dream
+  LDA.l Dreams : BIT.b $01 : BEQ .ret
+    LDA.b #$01 : STA.b $0C : RTS        ; Dream experienced -> ACTV
 
 .sp_beans
   ; Count planted/grown spots across $7EF39B, $7EF3C0, $7EF3C1, $7EF3C2 (0..4)
@@ -1150,19 +1170,31 @@ Journal_EvalEntry_Near:
   LDA.l MagicBeanSpot2    : BEQ + : INC.b $0D : +
   LDA.l MagicBeanSpot3    : BEQ + : INC.b $0D : +
   LDA.b #$04 : STA.b $0E
-  BRA .sp_classify
+  BRL .sp_classify
 
 .sp_masks
-  ; Count 6 masks: Deku $49, Zora $47, Wolf $58, Bunny $48, Stone $52, Garo $AF
+  ; Count all 9 masks: Deku, Zora, Wolf, Bunny, Stone, Garo, Stalfos, Frog, Fierce Deity
   STZ.b $0D
-  LDA.l DekuMask      : BEQ + : INC.b $0D : +
-  LDA.l ZoraMask      : BEQ + : INC.b $0D : +
-  LDA.l WolfMask      : BEQ + : INC.b $0D : +
-  LDA.l BunnyHood     : BEQ + : INC.b $0D : +
-  LDA.l StoneMask     : BEQ + : INC.b $0D : +
-  LDA.l GaroMaskOwned : CMP.b #$01 : BNE + : INC.b $0D : +
-  LDA.b #$06 : STA.b $0E
-  BRA .sp_classify
+  LDA.l DekuMask             : BEQ + : INC.b $0D : +
+  LDA.l ZoraMask             : BEQ + : INC.b $0D : +
+  LDA.l WolfMask             : BEQ + : INC.b $0D : +
+  LDA.l BunnyHood            : BEQ + : INC.b $0D : +
+  LDA.l StoneMask            : BEQ + : INC.b $0D : +
+  LDA.l GaroMaskOwned        : CMP.b #$01 : BNE + : INC.b $0D : +
+  LDA.l StalfosMaskOwned     : CMP.b #$01 : BNE + : INC.b $0D : +
+  LDA.l FrogMaskOwned        : CMP.b #$01 : BNE + : INC.b $0D : +
+  LDA.l FierceDeityMaskOwned : CMP.b #$01 : BNE + : INC.b $0D : +
+  LDA.b #$09 : STA.b $0E
+  BRL .sp_classify
+
+.sp_rings
+  ; Count all 9 rings: 6 legacy (MAGICRINGS & $3F) + 3 extra (MAGICRINGS_EX & $07)
+  LDA.l MAGICRINGS : AND.b #$3F
+  JSR Journal_Pop8_Near : STA.b $0D
+  LDA.l MAGICRINGS_EX : AND.b #$07
+  JSR Journal_Pop8_Near : CLC : ADC.b $0D : STA.b $0D
+  LDA.b #$09 : STA.b $0E
+  BRL .sp_classify
 
 .sp_songs
   ; Count 6 Ocarina songs via Ocarina_SongLearned_Long (1..6)
@@ -1185,6 +1217,158 @@ Journal_EvalEntry_Near:
     LDA.b #$01 : STA.b $0C : RTS
 .sp_done
   LDA.b #$02 : STA.b $0C : RTS
+}
+
+; ---------------------------------------------------------
+; Spoiler-Free Discovery Gate for Tab 0 (STORY) and Tab 1 (QUESTS).
+; Returns Carry SET (discovered: show title & area) or CLEAR (undiscovered:
+; mask title to "------------", status "----", Row 23 "AREA: UNDISCOVERED").
+; Rule: ANY active/completed progress ($0C != 0) is ALWAYS discovered;
+;       otherwise an entry stays undiscovered until marked by a character,
+;       story event, or dream in SRAM!
+; In:  M=8, X=16, A = entry index (0..N-1), $0C = eval state (0/1/2).
+; Out: M=8, X=16, C=1 discovered / C=0 undiscovered. Preserves $02..$0F.
+; ---------------------------------------------------------
+Journal_IsEntryDiscovered_Near:
+{
+  PHA
+  LDA.b $0C : BEQ .check_tab            ; ACTV or DONE is always discovered
+    PLA : SEC : RTS
+.check_tab
+  LDA.l Journal_Tab : BEQ .tab_story
+    BRL .tab_quests
+
+  ; --- Tab 0: STORY (13 canon beats, 1:1 with Overworld/world_map.asm + Dreams) ---
+.tab_story
+  PLA
+  CMP.b #!JRN_STORY_CNT : BCC .idx_ok
+    CLC : RTS
+.idx_ok
+  ASL : REP #$20 : AND.w #$00FF : TAX : SEP #$20
+  JMP (.story_tbl, X)
+
+.story_tbl
+  dw .s00_maku, .s01_d1, .s02_d2, .s03_d3
+  dw .s04_wis,  .s05_d4, .s06_d5, .s07_pow
+  dw .s08_d6,   .s09_d7, .s10_cou,.s11_d8, .s12_seed
+
+.s00_maku
+  ; Marked once Impa intro starts/leaves house or Maku Tree met
+  LDA.l StoryProgress2 : AND.b #(!Story2_ImpaIntro|!Story2_ImpaLeftHouse) : BNE .yes
+  LDA.l StoryProgress  : AND.b #!Story_IntroComplete : BNE .yes
+  LDA.l MakuTreeQuest  : BNE .yes
+  BRA .no
+
+.s01_d1
+  ; Marked once Maku Tree met, Hall of Secrets flag set, or MapIcon >= 1
+  LDA.l MakuTreeQuest : AND.b #!MakuTree_Met : BNE .yes
+  LDA.l StoryProgress : AND.b #!Story_HallOfSecrets : BNE .yes
+  LDA.l MapIcon : BNE .yes
+  BRA .no
+
+.s02_d2
+  ; Marked once Ocarina obtained (beat 10), Elder pointed to Tail Pond, or MapIcon >= 2
+  LDA.l Flute : BNE .yes
+  LDA.l ElderGuideStage : BNE .yes
+  LDA.l MapIcon : CMP.b #$02 : BCS .yes
+  BRA .no
+
+.s03_d3
+  ; Marked once D2 cleared or Castle Ambush triggered
+  LDA.l Crystals : AND.b #!Crystal_D2_TailPalace : BNE .yes
+  LDA.l CastleAmbushFlags : BNE .yes
+  BRA .no
+
+.s04_wis
+  ; Shrine of Wisdom: marked by Shrine quest flag, Dream 1, or post-D3 world open
+  LDA.l StoryProgress : AND.b #!Story_PendantQuest : BNE .yes
+  LDA.l Dreams : AND.b #!Dream_Wisdom : BNE .yes
+  LDA.l Crystals : AND.b #!Crystal_D3_KalyxoCastle : BNE .yes
+  BRA .no
+
+.s05_d4
+  ; Zora Temple: marked post-D3 or once Wisdom Pendant earned
+  LDA.l Crystals : AND.b #!Crystal_D3_KalyxoCastle : BNE .yes
+  LDA.l Pendants : AND.b #!Pendant_Wisdom : BNE .yes
+  BRA .no
+
+; Central return trampolines — within +-115 bytes of all .s00..s12 handlers!
+.yes
+  SEC : RTS
+.no
+  CLC : RTS
+
+.s06_d5
+  ; Glacia Estate: marked post-D3 (MapTimeline)
+  LDA.l Crystals : AND.b #!Crystal_D3_KalyxoCastle : BNE .yes
+  BRA .no
+
+.s07_pow
+  ; Shrine of Power: marked by Pack Peddler mountain hint, Dream 2, or post-D5
+  LDA.l WaywardQuestFlags : AND.b #!WaywardQuest_PeddlerMet : BNE .yes
+  LDA.l Dreams : AND.b #!Dream_Power : BNE .yes
+  LDA.l Crystals : AND.b #!Crystal_D5_GlaciaEstate : BNE .yes
+  BRA .no
+
+.s08_d6
+  ; Goron Mines: marked post-D3 or once Power Pendant earned
+  LDA.l Crystals : AND.b #!Crystal_D3_KalyxoCastle : BNE .yes
+  LDA.l Pendants : AND.b #!Pendant_Power : BNE .yes
+  BRA .no
+
+.s09_d7
+  ; Dread Galleon: marked once first 6 Essences earned ($77) or Kaepora talked ($7EF3A7 bit 2)
+  LDA.l Crystals : AND.b #$77 : CMP.b #$77 : BEQ .yes
+  LDA.l $7EF3A7 : AND.b #$04 : BNE .yes
+  BRA .no
+
+.s10_cou
+  ; Shrine of Courage: post-D7 (Somaria) or Dream 3
+  LDA.l Crystals : AND.b #!Crystal_D7_DragonShip : BNE .yes
+  LDA.l Dreams : AND.b #!Dream_Courage : BNE .yes
+  BRA .no
+
+.s11_d8
+  ; Aether Spire (D8): marked post-D7 / Farore rescued / Courage Pendant earned
+  LDA.l Crystals : AND.b #!Crystal_D7_DragonShip : BNE .yes
+  LDA.l Pendants : AND.b #!Pendant_Courage : BNE .yes
+  LDA.l GameState : CMP.b #!GameState_FaroreRescued : BCS .yes
+  BRA .no
+
+.s12_seed
+  ; Maku Seed: marked once all 8 Essences earned ($FF)
+  LDA.l Crystals : CMP.b #$FF : BNE +
+    SEC : RTS
++ CLC : RTS
+
+  ; --- Tab 1: QUESTS (19 side quests & collections) ---
+.tab_quests
+  PLA
+  ; Special pre-completion discovery hooks for quests with separate intro/met flags
+  CMP.b #$00 : BEQ .q_ranch_oca
+  CMP.b #$0A : BEQ .q_ranch_arch
+  CMP.b #$0F : BEQ .q_songs
+  CMP.b #$10 : BEQ .q_rings
+  CMP.b #$12 : BEQ .q_tingle
+  CLC : RTS                             ; unstarted side quest -> undiscovered
+
+.q_ranch_oca
+  LDA.l SideQuestProgress : AND.b #!SideQuest_CursedCucco : BNE .q_yes
+  CLC : RTS
+.q_ranch_arch
+  LDA.l SideQuestProgress2 : AND.b #!SideQuest2_EponaSong : BNE .q_yes
+  CLC : RTS
+.q_songs
+  LDA.l Flute : BNE .q_yes
+  CLC : RTS
+.q_rings
+  LDA.l RingSaveBlock : ORA.l FOUNDRINGS_EX : BNE .q_yes
+  CLC : RTS
+.q_tingle
+  LDA.l SideQuestProgress2 : AND.b #!SideQuest2_TingleMet : BNE .q_yes
+  CLC : RTS
+.q_yes
+  SEC : RTS
 }
 
 ; ---------------------------------------------------------
@@ -1237,6 +1421,12 @@ Journal_DrawListBody_Near:
   ; Evaluate live SRAM state -> $0C (0/1/2), $0D (cur), $0E (max)
   JSR Journal_EvalEntry_Near
 
+  ; Spoiler-free discovery gate: mask undiscovered entries as $0C = $FF!
+  LDA.l Journal_Scroll : CLC : ADC.b $0F
+  JSR Journal_IsEntryDiscovered_Near : BCS .entry_disc
+    LDA.b #$FF : STA.b $0C              ; $FF = UNDISCOVERED
+.entry_disc
+
   ; Compute screen row byte offset: menu_offset(6 + slot*2, 0) = $0180 + slot*$80
   REP #$30
   LDA.b $0F : AND.w #$00FF
@@ -1252,24 +1442,32 @@ Journal_DrawListBody_Near:
     LDX.b $02
     LDA.w #!JRN_ARROW_R : STA.w $1000+6, X ; col 3 = Gold ▶ cursor
     LDA.w #!JRN_PAL_GOLD : STA.b $06    ; highlighted row in bright Gold!
-    ; Also draw Row 23 AREA detail for this selected entry!
+    ; Also draw Row 23 AREA detail for this selected entry (UNDISCOVERED if masked!)
     PHX
     LDX.w #menu_offset(23,3)
     LDY.w #Journal_AreaPrefixStr
     JSR Journal_DrawCStr_Near
-    LDY.b $04 : LDA.w $0008, Y : TAY    ; area_ptr
+    SEP #$20
+    LDA.b $0C : BMI .sel_area_undisc
+      REP #$20
+      LDY.b $04 : LDA.w $0008, Y : TAY  ; area_ptr
+      BRA .sel_area_draw
+.sel_area_undisc
+    REP #$20
+    LDY.w #Journal_UndiscStr
+.sel_area_draw
     LDA.w #!JRN_PAL_WHITE : STA.b $06
     JSR Journal_DrawCStr_Near
     LDA.w #!JRN_PAL_GOLD : STA.b $06
     PLX
     BRA .draw_pip
 .not_sel
-  ; Unselected palette: DONE -> White, ACTV -> White, OPEN -> Silver-Gray
-  REP #$20
-  LDA.b $0C : AND.w #$00FF : BEQ .pal_open
-    LDA.w #!JRN_PAL_WHITE : BRA .set_pal
+  ; Unselected palette: DONE/ACTV -> White, OPEN/UNDISCOVERED -> Silver-Gray
+  LDA.b $0C : BEQ .pal_open
+  BMI .pal_open
+    REP #$20 : LDA.w #!JRN_PAL_WHITE : BRA .set_pal
 .pal_open
-  LDA.w #!JRN_PAL_GRAY
+  REP #$20 : LDA.w #!JRN_PAL_GRAY
 .set_pal
   STA.b $06
 
@@ -1286,13 +1484,22 @@ Journal_DrawListBody_Near:
 .store_pip
   STA.w $1000+8, X                      ; col 4 = color-coded pip ■
 
-  ; Draw entry title at col 6 ($02 + 12)
+  ; Draw entry title at col 6 ($02 + 12) — spoiler-free "------------" if undiscovered!
   LDA.b $02 : CLC : ADC.w #12 : TAX
-  LDY.b $04 : LDA.w $0006, Y : TAY      ; name_ptr
+  SEP #$20
+  LDA.b $0C : BMI .title_hidden
+    REP #$20
+    LDY.b $04 : LDA.w $0006, Y : TAY    ; name_ptr
+    BRA .title_draw
+.title_hidden
+  REP #$20
+  LDY.w #Journal_HiddenStr
+.title_draw
   JSR Journal_DrawCStr_Near
 
   ; Draw right-aligned status at col 23..28 ($02 + 46)
   SEP #$20
+  LDA.b $0C : BMI .st_undisc            ; undiscovered -> "----" even on count rows!
   LDA.b $0E : BNE .status_count         ; multi-count entry -> "N OF M" or "DONE"
   LDA.b $0C : CMP.b #$02 : BEQ .st_done
   CMP.b #$01 : BEQ .st_actv
@@ -1301,21 +1508,28 @@ Journal_DrawListBody_Near:
     LDA.b $02 : CLC : ADC.w #50 : TAX   ; col 25..28 = "OPEN"
     LDY.w #Journal_OpenStr
     JSR Journal_DrawCStr_Near
-    BRA .next_row
+    BRL .next_row
+.st_undisc
+    REP #$20
+    LDA.w #!JRN_PAL_GRAY : STA.b $06
+    LDA.b $02 : CLC : ADC.w #50 : TAX   ; col 25..28 = "----"
+    LDY.w #Journal_Dash4Str
+    JSR Journal_DrawCStr_Near
+    BRL .next_row
 .st_actv
     REP #$20
     LDA.w #!JRN_PAL_GOLD : STA.b $06
     LDA.b $02 : CLC : ADC.w #50 : TAX   ; col 25..28 = "ACTV"
     LDY.w #Journal_ActvStr
     JSR Journal_DrawCStr_Near
-    BRA .next_row
+    BRL .next_row
 .st_done
     REP #$20
     LDA.w #!JRN_PAL_GOLD : STA.b $06
     LDA.b $02 : CLC : ADC.w #50 : TAX   ; col 25..28 = "DONE"
     LDY.w #Journal_DoneStr
     JSR Journal_DrawCStr_Near
-    BRA .next_row
+    BRL .next_row
 
 .status_count
   ; If cur >= max, display "DONE" in Gold; else "N OF M" at col 23..28
@@ -1404,7 +1618,7 @@ Journal_DrawQuestsTab_Near:
   INC.b $0F
   LDA.b $0F : CMP.b #!JRN_QUEST_CNT : BCC .cnt_loop
 
-  ; Banner Row 4: "SIDE QUESTS  DONE: NN OF 18"
+  ; Banner Row 4: "SIDE QUESTS DONE: NN OF 19"
   REP #$30
   LDA.w #!JRN_PAL_GOLD : STA.b $06
   LDX.w #menu_offset(4,3)
@@ -1415,10 +1629,10 @@ Journal_DrawQuestsTab_Near:
   LDA.b $03 : SEC                       ; zero-pad to 2 digits
   JSR Journal_DrawDec2_Near
   LDA.w #!JRN_PAL_GOLD : STA.b $06
-  LDY.w #Journal_Of18Str                ; " OF 18"
+  LDY.w #Journal_Of19Str                ; " OF 19"
   JSR Journal_DrawCStr_Near
 
-  ; Render 18 Side Quests
+  ; Render 19 Side Quests
   LDA.w #Journal_QuestTable : STA.b $08
   SEP #$20
   LDA.b #!JRN_QUEST_CNT : STA.b $0A
@@ -1552,16 +1766,16 @@ endif
     LDX.b $02
     LDA.w #!JRN_ARROW_R : STA.w $1000+6, X
     LDA.w #!JRN_PAL_GOLD : STA.b $06
-    ; Row 23 AREA detail for highlighted trade step
+    ; Row 23 CLUE detail for highlighted trade step
     LDX.w #menu_offset(23,3)
-    LDY.w #Journal_AreaPrefixStr
+    LDY.w #Journal_CluePrefixStr
     JSR Journal_DrawCStr_Near
     LDA.b $0C : AND.w #$00FF : BEQ .area_locked
       LDA.b $05 : AND.w #$00FF : ASL : TAY
       LDA.w Journal_TradeLeadPtrs, Y : TAY
       BRA .area_draw
     .area_locked
-      LDY.w #Journal_HiddenStr
+      LDY.w #Journal_UndiscStr
     .area_draw
     LDA.w #!JRN_PAL_WHITE : STA.b $06
     JSR Journal_DrawCStr_Near
@@ -1657,11 +1871,12 @@ Journal_Tab1Str:        db "QUESTS",0
 Journal_Tab2Str:        db "TRADE",0
 Journal_LegendStr:      db "L.R:TAB  UD:MOVE  B:BACK",0
 Journal_AreaPrefixStr:  db "AREA: ",0
+Journal_CluePrefixStr:  db "CLUE: ",0
 Journal_EssBannerStr:   db "ESSENCE ",0
 Journal_Of8PendStr:     db " OF 8 PEND ",0
 Journal_Of3Str:         db " OF 3",0
 Journal_QuestBannerStr: db "SIDE QUESTS DONE: ",0
-Journal_Of18Str:        db " OF 18",0
+Journal_Of19Str:        db " OF 19",0
 Journal_TradeBannerStr: db "TRADE CHAIN STEP: ",0
 Journal_Of10Str:        db " OF 10",0
 Journal_HeldStr:        db "HELD: ",0
@@ -1675,71 +1890,78 @@ Journal_OfStr:          db " OF ",0
 Journal_UpStr:          db "UP",0
 Journal_DnStr:          db "DN",0
 Journal_HiddenStr:      db "------------",0
+Journal_UndiscStr:      db "UNDISCOVERED",0
 
-; Tab 0: STORY Milestones (12 entries x 10 bytes = 120 B)
+; Tab 0: STORY Milestones (13 canon entries x 10 bytes = 130 B)
+; Power, Wisdom, Courage shrines are separate events; D7 = Dread Galleon;
+; Sky Islands removed as pseudo-dungeon (Aether Spire = D8).
 ; Format: dw sram_addr_lo : db mode, param1, param2, 0 : dw name_ptr, area_ptr
 Journal_StoryTable:
-  dw MakuTreeQuest&$FFFF     : db 0, !MakuTree_Met, 0, 0             : dw .n00, .a00
-  dw Crystals&$FFFF          : db 0, !Crystal_D1_MushroomGrotto,0,0  : dw .n01, .a01
-  dw Crystals&$FFFF          : db 0, !Crystal_D2_TailPalace, 0, 0    : dw .n02, .a02
-  dw Crystals&$FFFF          : db 0, !Crystal_D3_KalyxoCastle, 0, 0  : dw .n03, .a03
-  dw Crystals&$FFFF          : db 0, !Crystal_D4_ZoraTemple, 0, 0    : dw .n04, .a04
-  dw Crystals&$FFFF          : db 0, !Crystal_D5_GlaciaEstate, 0, 0  : dw .n05, .a05
-  dw Crystals&$FFFF          : db 0, !Crystal_D6_GoronMines, 0, 0    : dw .n06, .a06
-  dw Crystals&$FFFF          : db 0, !Crystal_D7_DragonShip, 0, 0    : dw .n07, .a07
-  dw SkySoaringLearned&$FFFF : db 1, !SKY_SOARING_LEARNED, 0, 0      : dw .n08, .a08
-  dw Crystals&$FFFF          : db 0, !Crystal_D8_Sky, 0, 0           : dw .n09, .a09
-  dw Pendants&$FFFF          : db 3, $07, 3, 0                       : dw .n10, .a10
-  dw MakuTreeQuest&$FFFF     : db 0, !MakuTree_HasSeed, 0, 0         : dw .n11, .a11
+  dw MakuTreeQuest&$FFFF : db 0, !MakuTree_Met, 0, 0             : dw .n00, .a00
+  dw Crystals&$FFFF      : db 0, !Crystal_D1_MushroomGrotto,0,0  : dw .n01, .a01
+  dw Crystals&$FFFF      : db 0, !Crystal_D2_TailPalace, 0, 0    : dw .n02, .a02
+  dw Crystals&$FFFF      : db 0, !Crystal_D3_KalyxoCastle, 0, 0  : dw .n03, .a03
+  dw Pendants&$FFFF      : db 4, 4, 0, 0                         : dw .n04, .a04
+  dw Crystals&$FFFF      : db 0, !Crystal_D4_ZoraTemple, 0, 0    : dw .n05, .a05
+  dw Crystals&$FFFF      : db 0, !Crystal_D5_GlaciaEstate, 0, 0  : dw .n06, .a06
+  dw Pendants&$FFFF      : db 4, 5, 0, 0                         : dw .n07, .a07
+  dw Crystals&$FFFF      : db 0, !Crystal_D6_GoronMines, 0, 0    : dw .n08, .a08
+  dw Crystals&$FFFF      : db 0, !Crystal_D7_DragonShip, 0, 0    : dw .n09, .a09
+  dw Pendants&$FFFF      : db 4, 6, 0, 0                         : dw .n10, .a10
+  dw Crystals&$FFFF      : db 0, !Crystal_D8_Sky, 0, 0           : dw .n11, .a11
+  dw MakuTreeQuest&$FFFF : db 0, !MakuTree_HasSeed, 0, 0         : dw .n12, .a12
 assert (pc()-Journal_StoryTable) == !JRN_STORY_CNT*10
 
 .n00 db "MAKU TREE",0
 .n01 db "MUSHROOM GROTTO",0
 .n02 db "TAIL PALACE",0
 .n03 db "KALYXO CASTLE",0
-.n04 db "ZORA TEMPLE",0
-.n05 db "GLACIA ESTATE",0
-.n06 db "GORON MINES",0
-.n07 db "DRAGON SHIP",0
-.n08 db "SKY ISLANDS",0
-.n09 db "AETHER SPIRE",0
-.n10 db "THREE PENDANTS",0
-.n11 db "MAKU SEED",0
+.n04 db "SHRINE OF WISDOM",0
+.n05 db "ZORA TEMPLE",0
+.n06 db "GLACIA ESTATE",0
+.n07 db "SHRINE OF POWER",0
+.n08 db "GORON MINES",0
+.n09 db "DREAD GALLEON",0
+.n10 db "SHRINE OF COURAGE",0
+.n11 db "AETHER SPIRE",0
+.n12 db "MAKU SEED",0
 
 .a00 db "LAND OF TREE",0
 .a01 db "TOADSTOOL WOODS",0
 .a02 db "TAIL POND",0
 .a03 db "KALYXO CASTLE",0
-.a04 db "SUNKEN CITY",0
-.a05 db "SNOW MOUNTAIN",0
-.a06 db "GORON MINES",0
-.a07 db "LYRA SEA",0
-.a08 db "ROYAL GARRISON",0
-.a09 db "SKY TOWER",0
-.a10 db "SHRINES OF KALYXO",0
-.a11 db "FORTRESS OF SECRETS",0
+.a04 db "ZORA COAST",0
+.a05 db "SUNKEN CITY",0
+.a06 db "SNOW MOUNTAIN",0
+.a07 db "MT. CRENEL",0
+.a08 db "GORON MINES",0
+.a09 db "LYRA SEA",0
+.a10 db "COURAGE JUNGLE",0
+.a11 db "SKY TOWER",0
+.a12 db "FORTRESS OF SECRETS",0
 
-; Tab 1: QUESTS & Collections (18 entries x 10 bytes = 180 B)
-; Aligned 1:1 with Core/sram.asm & Data/npcs/quest_tracker.json (#51).
+; Tab 1: QUESTS & Collections (19 entries x 10 bytes = 190 B)
+; Spoiler-free: unstarted entries stay masked until discovered/started!
 Journal_QuestTable:
-  dw SideQuestProgress2&$FFFF : db 0, !SideQuest2_RanchGirl, 0, 0    : dw .q00, .r00
-  dw WaywardQuestFlags&$FFFF  : db 0, !WaywardQuest_AnjuDone, 0, 0   : dw .q01, .r01
-  dw WaywardQuestFlags&$FFFF  : db 2, !WaywardQuest_PostDone, $06, 0 : dw .q02, .r02
-  dw WaywardQuestFlags&$FFFF  : db 0, !WaywardQuest_CarpDone, 0, 0   : dw .q03, .r03
-  dw RichardQuestFlags&$FFFF  : db 2, !Richard_Rewarded, $07, 0      : dw .q04, .r04
-  dw KorokCoveQuestFlags&$FFFF : db 3, !KorokCove_FoundMask, 5, 0    : dw .q05, .r05
-  dw MagicBeanProgress&$FFFF  : db 4, 0, 4, 0                        : dw .q06, .r06
-  dw GaroQuestFlags&$FFFF     : db 2, !GaroQuest_Complete, $0F, 0    : dw .q07, .r07
-  dw CrescentGearFlags&$FFFF  : db 2, !Crescent_QuestComplete,$0F,0  : dw .q08, .r08
-  dw EonGoronQuest&$FFFF      : db 2, $A0, $1F, 0                    : dw .q09, .r09
-  dw SideQuestProgress2&$FFFF : db 0, $80, 0, 0                      : dw .q10, .r10
-  dw SideQuestProgress&$FFFF  : db 0, !SideQuest_SwapDiamond, 0, 0   : dw .q11, .r11
-  dw $F439                    : db 0, $01, 0, 0                      : dw .q12, .r12
-  dw DekuMask&$FFFF           : db 4, 1, 6, 0                        : dw .q13, .r13
-  dw Flute&$FFFF              : db 4, 2, 6, 0                        : dw .q14, .r14
-  dw MAGICRINGS&$FFFF         : db 3, $3F, 6, 0                      : dw .q15, .r15
-  dw ScrollsFound&$FFFF       : db 3, $FF, 8, 0                      : dw .q16, .r16
-  dw TingleMaps&$FFFF         : db 3, $FF, 8, 0                      : dw .q17, .r17
+  dw SideQuestProgress2&$FFFF    : db 0, !SideQuest2_RanchGirl, 0, 0      : dw .q00, .r00
+  dw WaywardQuestFlags&$FFFF     : db 0, !WaywardQuest_AnjuDone, 0, 0     : dw .q01, .r01
+  dw WaywardQuestFlags&$FFFF     : db 2, !WaywardQuest_PostDone, $06, 0   : dw .q02, .r02
+  dw WaywardQuestFlags&$FFFF     : db 0, !WaywardQuest_CarpDone, 0, 0     : dw .q03, .r03
+  dw RichardQuestFlags&$FFFF     : db 2, !Richard_Rewarded, $07, 0        : dw .q04, .r04
+  dw KorokCoveQuestFlags&$FFFF   : db 3, !KorokCove_FoundMask, 5, 0       : dw .q05, .r05
+  dw MagicBeanProgress&$FFFF     : db 4, 0, 4, 0                          : dw .q06, .r06
+  dw GaroQuestFlags&$FFFF        : db 2, !GaroQuest_Complete, $0F, 0      : dw .q07, .r07
+  dw CrescentGearFlags&$FFFF     : db 2, !Crescent_QuestComplete,$0F,0    : dw .q08, .r08
+  dw EonGoronQuest&$FFFF         : db 2, $A0, $1F, 0                      : dw .q09, .r09
+  dw SideQuestProgress2&$FFFF    : db 0, $80, 0, 0                        : dw .q10, .r10
+  dw SideQuestProgress&$FFFF     : db 0, !SideQuest_SwapDiamond, 0, 0     : dw .q11, .r11
+  dw $F439                       : db 0, $01, 0, 0                        : dw .q12, .r12
+  dw DekuVillageQuestFlags&$FFFF : db 2, !DekuVillage_KingBlessed, $07, 0 : dw .q13, .r13
+  dw DekuMask&$FFFF              : db 4, 1, 9, 0                          : dw .q14, .r14
+  dw Flute&$FFFF                 : db 4, 2, 6, 0                          : dw .q15, .r15
+  dw MAGICRINGS&$FFFF            : db 4, 3, 9, 0                          : dw .q16, .r16
+  dw ScrollsFound&$FFFF          : db 3, $FF, 8, 0                        : dw .q17, .r17
+  dw TingleMaps&$FFFF            : db 3, $FF, 8, 0                        : dw .q18, .r18
 assert (pc()-Journal_QuestTable) == !JRN_QUEST_CNT*10
 
 .q00 db "RANCH OCARINA",0
@@ -1755,11 +1977,12 @@ assert (pc()-Journal_QuestTable) == !JRN_QUEST_CNT*10
 .q10 db "RANCH ARCHERY",0
 .q11 db "SWAP DIAMOND",0
 .q12 db "KING OF LIONS",0
-.q13 db "MASKS FOUND",0
-.q14 db "OCARINA SONGS",0
-.q15 db "MAGIC RINGS",0
-.q16 db "SECRET SCROLLS",0
-.q17 db "TINGLE MAPS",0
+.q13 db "DEKU CANOPY TRIAL",0
+.q14 db "MASKS FOUND",0
+.q15 db "OCARINA SONGS",0
+.q16 db "MAGIC RINGS",0
+.q17 db "SECRET SCROLLS",0
+.q18 db "TINGLE MAPS",0
 
 .r00 db "LOOM RANCH",0
 .r01 db "WAYWARD VILLAGE",0
@@ -1774,13 +1997,14 @@ assert (pc()-Journal_QuestTable) == !JRN_QUEST_CNT*10
 .r10 db "LOOM RANCH",0
 .r11 db "EON ABYSS",0
 .r12 db "ZORA QUAY",0
-.r13 db "KALYXO AND ABYSS",0
-.r14 db "KALYXO AND ABYSS",0
-.r15 db "RING APPRAISER",0
-.r16 db "DUNGEONS D1-D8",0
-.r17 db "TINGLE ISLANDS",0
+.r13 db "DEKU VILLAGE",0
+.r14 db "KALYXO",0
+.r15 db "KALYXO",0
+.r16 db "RING APPRAISER",0
+.r17 db "ANCIENT RUINS",0
+.r18 db "TINGLE MAPS",0
 
-; Tab 2: TRADE Names & Concise Region Leads (Steps $00..$0A)
+; Tab 2: TRADE Names & Spoiler-Free Character Clues (Steps $00..$0A, <= 14 chars)
 Journal_TradeNamePtrs:
   dw .tn00, .tn01, .tn02, .tn03, .tn04, .tn05, .tn06, .tn07, .tn08, .tn09, .tn10
 .tn00 db "NONE YET",0
@@ -1797,16 +2021,16 @@ Journal_TradeNamePtrs:
 
 Journal_TradeLeadPtrs:
   dw .tl00, .tl01, .tl02, .tl03, .tl04, .tl05, .tl06, .tl07, .tl08, .tl09, .tl10
-.tl00 db "MASK SHOP",0
-.tl01 db "WAYWARD VILLAGE",0
-.tl02 db "LOOM RANCH",0
-.tl03 db "TOADSTOOL WOODS",0
-.tl04 db "POTION SHOP",0
-.tl05 db "WAYWARD INN",0
-.tl06 db "HALL OF SECRETS",0
-.tl07 db "ZORA COAST",0
-.tl08 db "KOROK COVE",0
-.tl09 db "ROYAL GARRISON",0
+.tl00 db "MASK COLLECTOR",0
+.tl01 db "VILLAGE CHILD",0
+.tl02 db "CHILLY RANCHER",0
+.tl03 db "WOODS SEEKER",0
+.tl04 db "BREWMASTER",0
+.tl05 db "WEARY TRAVELER",0
+.tl06 db "HIDDEN SCHOLAR",0
+.tl07 db "COASTAL SINGER",0
+.tl08 db "FOREST KEEPER",0
+.tl09 db "TOWER WATCHER",0
 .tl10 db "CHAIN COMPLETE",0
 
 pulltable

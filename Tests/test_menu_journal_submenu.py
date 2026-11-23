@@ -575,22 +575,98 @@ class MenuJournalSubmenuTest(unittest.TestCase):
         self.assertFalse(turn)
         self.assertEqual(self.cpu.r8(0x7E020B), 6)
 
+    def test_spoiler_free_fresh_save_and_progressive_character_dream_unlocks(self) -> None:
+        """Verify fresh save reveals ZERO dungeon/shrine/quest names until marked by character/dream/event."""
+        # 1. Fresh save: Tab 0 STORY hides all 13 beats as "------------" / "----" / "AREA: UNDISCOVERED"
+        self.cpu.call("Journal_OpenDefault_Long", db=0x2D)
+        screen_story = "\n".join(self.cpu.decode_row(r, 2, 29) for r in range(28))
+        for spoiler in (
+            "MAKU TREE", "MUSHROOM GROTTO", "TAIL PALACE", "KALYXO CASTLE",
+            "SHRINE OF WISDOM", "ZORA TEMPLE", "GLACIA ESTATE", "SHRINE OF POWER",
+            "GORON MINES", "DREAD GALLEON", "DRAGON SHIP", "SKY ISLANDS",
+            "SHRINE OF COURAGE", "AETHER SPIRE", "MAKU SEED", "FORTRESS",
+        ):
+            self.assertNotIn(spoiler, screen_story, f"Fresh save leaked {spoiler!r}!")
+        self.assertIn("------------", self.cpu.decode_row(6, 5, 24))
+        self.assertIn("----", self.cpu.decode_row(6, 24, 29))
+        self.assertIn("AREA: UNDISCOVERED", self.cpu.decode_row(23, 2, 29))
+
+        # 2. Fresh save: Tab 1 QUESTS hides all 19 side quests & collections
+        self.cpu.w8(0x7E00F6, 0x10)  # R -> QUESTS
+        self.cpu.call("Journal_Handler", db=0x2D)
+        self.assertIn("SIDE QUESTS DONE: 00 OF 19", self.cpu.decode_row(4, 2, 29))
+        self.assertIn("------------", self.cpu.decode_row(6, 5, 24))
+        self.assertIn("----", self.cpu.decode_row(6, 24, 29))
+        self.assertIn("AREA: UNDISCOVERED", self.cpu.decode_row(23, 2, 29))
+
+        # 3. Impa intro ($7EF3C6 bit 0) marks ONLY MAKU TREE; D1 still masked!
+        self.cpu.w8(0x7EF3C6, 0x01)
+        self.cpu.call("Journal_OpenDefault_Long", db=0x2D)
+        self.assertIn("MAKU TREE", self.cpu.decode_row(6, 5, 24))
+        self.assertIn("OPEN", self.cpu.decode_row(6, 24, 29))
+        self.assertIn("AREA: LAND OF TREE", self.cpu.decode_row(23, 2, 29))
+        self.assertIn("------------", self.cpu.decode_row(8, 5, 24))
+
+        # 4. Dream 1 ($7EF410 bit 0) marks SHRINE OF WISDOM as ACTV; Pack Peddler ($7EF43B bit 5) marks SHRINE OF POWER!
+        self.cpu.w8(0x7EF410, 0x01)  # !Dream_Wisdom
+        self.cpu.w8(0x7EF43B, 0x20)  # !WaywardQuest_PeddlerMet
+        self.cpu.call("Journal_OpenDefault_Long", db=0x2D)
+        # Row 4 (index 4 -> screen row 14) = SHRINE OF WISDOM ACTV
+        self.assertIn("SHRINE OF WISDOM", self.cpu.decode_row(14, 5, 24))
+        self.assertIn("ACTV", self.cpu.decode_row(14, 24, 29))
+        # Row 7 (index 7 -> screen row 20) = SHRINE OF POWER OPEN
+        self.assertIn("SHRINE OF POWER", self.cpu.decode_row(20, 5, 24))
+        self.assertIn("OPEN", self.cpu.decode_row(20, 24, 29))
+
+        # 5. Six Essences ($77) reveals DREAD GALLEON (D7), while SHRINE OF COURAGE / AETHER SPIRE / MAKU SEED stay hidden!
+        self.cpu.w8(0x7EF37A, 0x77)
+        self.cpu.call("Journal_OpenDefault_Long", db=0x2D)
+        self.cpu.w8(0x7E00F6, 0x00)
+        self.cpu.w8(0x7E00F4, 0x04)  # Scroll down to bottom (cursor 12, scroll 5)
+        for _ in range(12):
+            self.cpu.call("Journal_Handler", db=0x2D)
+        # Scroll=5 -> visible indices 5..12: index 9 (slot 4, row 14) = DREAD GALLEON OPEN; index 10..12 masked!
+        self.assertIn("DREAD GALLEON", self.cpu.decode_row(14, 5, 24))
+        self.assertIn("OPEN", self.cpu.decode_row(14, 24, 29))
+        self.assertIn("------------", self.cpu.decode_row(16, 5, 24))  # Shrine of Courage still hidden
+        self.assertIn("------------", self.cpu.decode_row(18, 5, 24))  # Aether Spire still hidden
+        self.assertIn("------------", self.cpu.decode_row(20, 5, 24))  # Maku Seed still hidden
+        self.assertIn("AREA: UNDISCOVERED", self.cpu.decode_row(23, 2, 29))
+
+        # 6. Clearing D7 ($08) reveals SHRINE OF COURAGE + AETHER SPIRE; all 8 Essences ($FF) reveals MAKU SEED!
+        self.cpu.w8(0x7EF37A, 0xFF)
+        self.cpu.w8(0x7EF374, 0x04)  # !Pendant_Courage earned -> DONE
+        self.cpu.call("Menu_DrawJournal", db=0x2D)
+        self.assertIn("DREAD GALLEON", self.cpu.decode_row(14, 5, 24))
+        self.assertIn("DONE", self.cpu.decode_row(14, 24, 29))
+        self.assertIn("SHRINE OF COURAGE", self.cpu.decode_row(16, 5, 24))
+        self.assertIn("DONE", self.cpu.decode_row(16, 24, 29))
+        self.assertIn("AETHER SPIRE", self.cpu.decode_row(18, 5, 24))
+        self.assertIn("DONE", self.cpu.decode_row(18, 24, 29))
+        self.assertIn("MAKU SEED", self.cpu.decode_row(20, 5, 24))
+        self.assertIn("AREA: FORTRESS OF SECRETS", self.cpu.decode_row(23, 2, 29))
+
     def test_fullscreen_journal_tabs_sram_evaluation_and_scrolling(self) -> None:
         # Seed rich mid-game SRAM state using exact canonical Core/sram.asm addresses!
         self.cpu.w8(0x7EF3D4, 0x01)                      # MakuTreeQuest: Met
         self.cpu.w8(0x7EF37A, 0x02 | 0x10 | 0x40 | 0x20) # 4 Essences (D1..D4)
-        self.cpu.w8(0x7EF374, 0x05)                      # 2 Pendants
-        self.cpu.w8(0x7EF3B2, 0xA5)                      # SkySoaringLearned == !SKY_SOARING_LEARNED
+        self.cpu.w8(0x7EF374, 0x05)                      # 2 Pendants (Wisdom + Courage)
         self.cpu.w8(0x7EF3D8, 0x01 | 0x02 | 0x80)        # SideQuestProgress2: RanchOcarina + EponaSong + Archery DONE
         self.cpu.w8(0x7EF43B, 0x01 | 0x02)               # WaywardQuestFlags: Anju DONE, Postman ACTV
+        self.cpu.w8(0x7EF3C4, 0x01)                      # RichardQuestFlags: started (reveals FIND RICHARD!!!)
         self.cpu.w8(0x7EF43C, 0x07)                      # KorokCoveQuestFlags: 3 of 5
         self.cpu.w8(0x7EF39B, 1)                         # MagicBeanProgress: spot 0 planted
         self.cpu.w8(0x7EF3C0, 1)                         # MagicBeanSpot1: spot 1 planted (2 of 4)
-        self.cpu.w8(0x7EF349, 1)                         # Masks 4 of 6
+        self.cpu.w8(0x7EF456, 0x02)                      # DekuVillageQuestFlags: Canopy Trial ACTV!
+        self.cpu.w8(0x7EF349, 1)                         # Masks: 4 legacy + 2 extra = 6 of 9!
         self.cpu.w8(0x7EF347, 1)
         self.cpu.w8(0x7EF358, 1)
         self.cpu.w8(0x7EF348, 1)
-        self.cpu.w8(0x7EF34C, 6)                         # Songs 1..5 + Epona ($08 above) = 6 of 6 DONE!
+        self.cpu.w8(0x7EF466, 1)                         # StalfosMaskOwned
+        self.cpu.w8(0x7EF468, 1)                         # FierceDeityMaskOwned
+        self.cpu.w8(0x7EF3A2, 0x07)                      # MAGICRINGS: 3 legacy
+        self.cpu.w8(0x7EF46A, 0x05)                      # MAGICRINGS_EX: 2 extra -> 5 of 9!
+        self.cpu.w8(0x7EF34C, 6)                         # Songs 1..5 + Epona ($02 above) = 6 of 6 DONE!
         self.cpu.w8(SRAM_TRADING_STEP, 3)                # Trade Step 3: Pocket Watch
 
         # 1. Open Tab 0 (STORY)
@@ -606,6 +682,8 @@ class MenuJournalSubmenuTest(unittest.TestCase):
         self.assertIn(">", self.cpu.decode_row(6, 3, 3))
         self.assertIn("MAKU TREE", self.cpu.decode_row(6, 5, 29))
         self.assertIn("DONE", self.cpu.decode_row(6, 24, 29))
+        self.assertIn("SHRINE OF WISDOM", self.cpu.decode_row(14, 5, 24))
+        self.assertIn("DONE", self.cpu.decode_row(14, 24, 29))
         self.assertIn("DN", self.cpu.decode_row(21, 26, 29))
         self.assertIn("AREA: LAND OF TREE", self.cpu.decode_row(23, 2, 29))
 
@@ -615,36 +693,41 @@ class MenuJournalSubmenuTest(unittest.TestCase):
         self.cpu.call("Journal_Handler", db=0x2D)
         self.assertEqual(self.cpu.r8(0x7EC9E1), 1)
         self.assertIn(">QUESTS<", self.cpu.decode_row(2, 2, 29))
-        self.assertIn("SIDE QUESTS DONE: 04 OF 18", self.cpu.decode_row(4, 2, 29))
+        self.assertIn("SIDE QUESTS DONE: 04 OF 19", self.cpu.decode_row(4, 2, 29))
         self.assertIn("RANCH OCARINA", self.cpu.decode_row(6, 5, 24))
         self.assertIn("DONE", self.cpu.decode_row(6, 24, 29))
         self.assertIn("POSTMAN PARCEL", self.cpu.decode_row(10, 5, 24))
         self.assertIn("ACTV", self.cpu.decode_row(10, 24, 29))
-        # Entry .q04 (slot 4 -> row 14): "FIND RICHARD!!!" (15 chars, cols 6..20) leaves cols 21..24 clear of status
+        # Entry .q04 (slot 4 -> row 14): "FIND RICHARD!!!" active & strictly clear of status
         self.assertEqual(self.cpu.decode_row(14, 6, 20), "FIND RICHARD!!!")
         self.assertEqual(self.cpu.decode_row(14, 21, 24), "    ")
-        self.assertEqual(self.cpu.decode_row(14, 25, 28), "OPEN")
+        self.assertEqual(self.cpu.decode_row(14, 25, 28), "ACTV")
         self.assertIn("KOROK COVE", self.cpu.decode_row(16, 5, 24))
         self.assertIn("3 OF 5", self.cpu.decode_row(16, 22, 29))
         self.assertIn("MAGIC BEANS", self.cpu.decode_row(18, 5, 24))
         self.assertIn("2 OF 4", self.cpu.decode_row(18, 22, 29))
 
-        # 3. Scroll down 14 rows to verify scrolling, UP + DN badges, Masks 4 OF 6, Songs DONE
+        # 3. Scroll down 16 rows -> verify DEKU CANOPY TRIAL (ACTV), MASKS FOUND (6 OF 9), OCARINA SONGS (DONE), MAGIC RINGS (5 OF 9)
         self.cpu.w8(0x7E00F6, 0x00)
         self.cpu.w8(0x7E00F4, 0x04)  # Down
-        for _ in range(14):
+        for _ in range(16):
             self.cpu.call("Journal_Handler", db=0x2D)
-        self.assertEqual(self.cpu.r8(0x7EC9E2), 14)
-        self.assertEqual(self.cpu.r8(0x7EC9E3), 7)
+        self.assertEqual(self.cpu.r8(0x7EC9E2), 16)
+        self.assertEqual(self.cpu.r8(0x7EC9E3), 9)
         self.assertIn("UP", self.cpu.decode_row(5, 26, 29))
         self.assertIn("DN", self.cpu.decode_row(21, 26, 29))
-        # Slot 6 (entry 13 = MASKS FOUND -> row 18), Slot 7 (entry 14 = OCARINA SONGS -> row 20)
-        self.assertIn("MASKS FOUND", self.cpu.decode_row(18, 5, 24))
-        self.assertIn("4 OF 6", self.cpu.decode_row(18, 22, 29))
-        self.assertIn("OCARINA SONGS", self.cpu.decode_row(20, 5, 24))
-        self.assertIn("DONE", self.cpu.decode_row(20, 24, 29))
+        # Scroll=9 -> slot 4 (entry 13, row 14) = DEKU CANOPY TRIAL; slot 5 (14, row 16) = MASKS FOUND;
+        # slot 6 (15, row 18) = OCARINA SONGS; slot 7 (16, row 20) = MAGIC RINGS
+        self.assertIn("DEKU CANOPY TRIAL", self.cpu.decode_row(14, 5, 24))
+        self.assertIn("ACTV", self.cpu.decode_row(14, 24, 29))
+        self.assertIn("MASKS FOUND", self.cpu.decode_row(16, 5, 24))
+        self.assertIn("6 OF 9", self.cpu.decode_row(16, 22, 29))
+        self.assertIn("OCARINA SONGS", self.cpu.decode_row(18, 5, 24))
+        self.assertIn("DONE", self.cpu.decode_row(18, 24, 29))
+        self.assertIn("MAGIC RINGS", self.cpu.decode_row(20, 5, 24))
+        self.assertIn("5 OF 9", self.cpu.decode_row(20, 22, 29))
 
-        # 4. Switch via R -> Tab 2 (TRADE): featured 2x2 icon card + spoiler-free chain!
+        # 4. Switch via R -> Tab 2 (TRADE): featured 2x2 icon card + spoiler-free character clues!
         self.cpu.w8(0x7E00F6, 0x10)
         self.cpu.w8(0x7E00F4, 0x00)
         self.cpu.call("Journal_Handler", db=0x2D)
@@ -657,7 +740,8 @@ class MenuJournalSubmenuTest(unittest.TestCase):
             [0x2904, 0x2905, 0x2914, 0x2915],
         )
         self.assertIn("HELD: POCKET WATCH", self.cpu.decode_row(6, 7, 29))
-        self.assertIn("NEXT: TOADSTOOL WOODS", self.cpu.decode_row(8, 7, 29))
+        self.assertIn("NEXT: WOODS SEEKER", self.cpu.decode_row(8, 7, 29))
+        self.assertIn("CLUE: WOODS SEEKER", self.cpu.decode_row(23, 2, 29))
         self.assertIn("01 YOSHI DOLL", self.cpu.decode_row(12, 5, 24))
         self.assertIn("DONE", self.cpu.decode_row(12, 24, 29))
         self.assertIn("03 POCKET WATCH", self.cpu.decode_row(16, 5, 24))
@@ -665,8 +749,14 @@ class MenuJournalSubmenuTest(unittest.TestCase):
         # Step 4 is spoiler-free!
         self.assertIn("04 ------------", self.cpu.decode_row(18, 5, 24))
         self.assertIn("----", self.cpu.decode_row(18, 24, 29))
+        # Moving down to locked Step 4 shows CLUE: UNDISCOVERED
+        self.cpu.w8(0x7E00F6, 0x00)
+        self.cpu.w8(0x7E00F4, 0x04)
+        self.cpu.call("Journal_Handler", db=0x2D)
+        self.assertIn("CLUE: UNDISCOVERED", self.cpu.decode_row(23, 2, 29))
 
         # 5. L wraps back to QUESTS; R twice wraps TRADE -> STORY!
+        self.cpu.w8(0x7E00F4, 0x00)
         self.cpu.w8(0x7E00F6, 0x10)  # R: 2 -> 0
         self.cpu.call("Journal_Handler", db=0x2D)
         self.assertEqual(self.cpu.r8(0x7EC9E1), 0)

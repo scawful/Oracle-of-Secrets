@@ -1455,7 +1455,7 @@ assert (pc()-DebugMenu_WarpPresets) == (!DBG_WARP_CNT-2)*6
 .w12 db "D4 ZORA TEMPLE",0
 .w13 db "D5 GLACIA ESTATE",0
 .w14 db "D6 GORON MINES",0
-.w15 db "D7 DRAGON SHIP",0
+.w15 db "D7 DREAD GALLEON",0
 .w16 db "D8 AETHER SPIRE",0
 .w17 db "SHRINE OF POWER",0
 .w18 db "SHRINE OF COURAGE",0
