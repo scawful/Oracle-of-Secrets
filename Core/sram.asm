@@ -1082,10 +1082,16 @@ DekuVillageQuestFlags       = $7EF456
   !DekuVillage_KingBlessed  = $08 ; bit 3 - Claimed Deku King's Royal Blessing (+50 Rupees + full restore)
   !DekuVillage_MerchantGift = $10 ; bit 4 - Claimed Friendly Merchant Scrub's Deku-kin supply gift
 
+; World-aware Overworld Maple Event ($7EF457..$7EF458)
+; Allocated exclusively in FreeBlock_Dreams inside vanilla five-page save checksum ($7EF000-$7EF4FF).
+!MAPLE_EVENT_SRAM_DEFINED   = 1
+MapleKillCount              = $7EF457 ; 1B: outdoor enemy kills toward next Maple encounter (threshold 30)
+MapleMeetings               = $7EF458 ; 1B: completed Maple encounters (>=3 unlocks Abyss UFO tier)
+assert MapleMeetings < $7EF49F, "Maple Event SRAM escaped FreeBlock_Dreams"
+
 ; Link's House Back-Room Wardrobe selected Human Link outfit ($7EF459).
 ; Allocated exclusively in FreeBlock_Dreams inside vanilla five-page save checksum
 ; ($7EF000-$7EF4FF), cleared to $00 on new-file init ($0CC321).
-; Leaves $7EF457-$7EF458 clear for agy/maple-event-20261122.
 ;   $00      = Default Minish Cap Link (Bank $10, vanilla SP-7 palettes)
 ;   $01..$08 = Custom Wardrobe outfits in Banks $75..$7A and FastROM $FE..$FF
 ; Out-of-range values (>= 9) clamp safely to $00. Read/written by Menu/menu_wardrobe.asm.

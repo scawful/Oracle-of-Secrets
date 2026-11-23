@@ -80,6 +80,7 @@ Sprite_BigTektite = $BE ; Eon Abyss Big Tektite mini-boss (DragonDePlatino; crou
 Sprite_TorchFreezeSlug = $47 ; Eon Abyss Torch Slug leaving damaging Fire Trail hazards (sub 0; gpYoshifan04)
 Sprite_Caromadillo = $49 ; Eon Abyss Red Caromadillo armadillo (walk patrol -> shell curl -> wall-ricochet boost; gpYoshifan04)
 Sprite_TheyGhost = $4D ; Eon Abyss They / Ghost spectral ambusher (floating pursuit -> phase vanish -> drop ambush; Mister Mike)
+Sprite_MapleEvent = $EA ; World-aware Overworld Maple Event (MC Maple in LW / GBC True Colors + UFO in Eon Abyss)
 
 ; ---------------------------------------------------------
 ; Named Subtype Constants (SprSubtype, X)

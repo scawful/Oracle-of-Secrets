@@ -8,8 +8,8 @@
 
 | Metric | Count |
 |---|---:|
-| Tracked Custom / Hooked Sprite IDs | 69 |
-| Total Tracked Sprite + Subtype / World Entries | 210 |
+| Tracked Custom / Hooked Sprite IDs | 70 |
+| Total Tracked Sprite + Subtype / World Entries | 211 |
 | Multi-Variant / Multi-World / Parameterized IDs | 44 |
 | Parameterized Encounter-Index Sprites (`subtype=*`) | 3 |
 | Named ASM Subtype Constants (`!Sub_*`) | 161 |
@@ -137,13 +137,13 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$3E` | 62 | `Sprite_WindTribe` | `$03` | `!Sub_WindTribe_Scholar` | `Any` | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D | Wind Tribe Sky Scholar | Slot 2 sheet $F8 (spr $85); 3 OAM tiles D / 2 OAM tiles U + shadow; OW $84 (12/13) & Room $00F7 (10/18 & 10/24) |
 | `$46` | 70 | `Sprite_GanonBall` | `$00` | `!Sub_GanonBall_Orb` | `UW` | Room $0000 | Ganon Ball (Energy Volley) | Volley orb spawned by Ganondorf; SprMiscA tracks rally count |
 | `$46` | 70 | `Sprite_GanonBall` | `$01` | `!Sub_GanonBall_Bat` | `UW` | Room $0000 | Ganon Ball (Fire Bat) | Spawned by ganondorf_magic.asm; do not hand-place |
-| `$47` | 71 | `Sprite_TorchFreezeSlug` | `$00` | `!Sub_TorchFreezeSlug_Torch` | `Eon` | Any | Torch Slug (Eon Abyss) | 6 HP; Eon Abyss ($7EF3CA==$40) only; Bank $6F Slot 1 Owner 7; DW SP1; drops sub $02 Fire Trail |
-| `$47` | 71 | `Sprite_TorchFreezeSlug` | `$01` | `!Sub_TorchFreezeSlug_Freeze` | `Eon` | Any | Freeze Slug (Eon Abyss) | 6 HP; Eon Abyss ($7EF3CA==$40) only; Bank $6F Slot 1 Owner 7; DW SP2; drops sub $03 Ice Crystal |
+| `$47` | 71 | `Sprite_TorchFreezeSlug` | `$00` | `!Sub_TorchFreezeSlug_Torch` | `Eon` | Any | Torch Slug (Eon Abyss) | 6 HP; Eon Abyss ($7EF3CA==$40) only; Bank $6F Slot 1 Owner 8; DW SP1; drops sub $02 Fire Trail |
+| `$47` | 71 | `Sprite_TorchFreezeSlug` | `$01` | `!Sub_TorchFreezeSlug_Freeze` | `Eon` | Any | Freeze Slug (Eon Abyss) | 6 HP; Eon Abyss ($7EF3CA==$40) only; Bank $6F Slot 1 Owner 8; DW SP2; drops sub $03 Ice Crystal |
 | `$47` | 71 | `Sprite_TorchFreezeSlug` | `$02` | `!Sub_TorchFreezeSlug_FireTrail` | `Eon` | Any | Torch Slug Fire Hazard | Spawned child hazard ($48/$4A DW SP1); impervious to sword; expires after 96 frames |
 | `$47` | 71 | `Sprite_TorchFreezeSlug` | `$03` | `!Sub_TorchFreezeSlug_IceCrystal` | `Eon` | Any | Freeze Slug Ice Crystal | Spawned child hazard ($4C DW SP2); impervious to sword; expires after 128 frames |
-| `$49` | 73 | `Sprite_Caromadillo` | `$00` | `!Sub_Caromadillo_Red` | `Eon` | Any | Caromadillo (Red) | 8 HP; Eon Abyss ($7EF3CA==$40) only; Bank $6F Slot 1 Owner 7; DW SP1; wall bounce increments speed boost +6/bounce |
-| `$49` | 73 | `Sprite_Caromadillo` | `$01` | `!Sub_Caromadillo_Orange` | `Eon` | Any | Caromadillo (Orange) | 8 HP; Eon Abyss ($7EF3CA==$40) only; Bank $6F Slot 1 Owner 7; DW SP3; wall-ricochet roll boost |
-| `$4D` | 77 | `Sprite_TheyGhost` | `$00` | — | `Eon` | Any | They / Ghost (Eon Abyss) | 8 HP; Eon Abyss ($7EF3CA==$40) only; Bank $6F Slot 1 Owner 7; DW SP2 5-OAM floating wraith |
+| `$49` | 73 | `Sprite_Caromadillo` | `$00` | `!Sub_Caromadillo_Red` | `Eon` | Any | Caromadillo (Red) | 8 HP; Eon Abyss ($7EF3CA==$40) only; Bank $6F Slot 1 Owner 8; DW SP1; wall bounce increments speed boost +6/bounce |
+| `$49` | 73 | `Sprite_Caromadillo` | `$01` | `!Sub_Caromadillo_Orange` | `Eon` | Any | Caromadillo (Orange) | 8 HP; Eon Abyss ($7EF3CA==$40) only; Bank $6F Slot 1 Owner 8; DW SP3; wall-ricochet roll boost |
+| `$4D` | 77 | `Sprite_TheyGhost` | `$00` | — | `Eon` | Any | They / Ghost (Eon Abyss) | 8 HP; Eon Abyss ($7EF3CA==$40) only; Bank $6F Slot 1 Owner 8; DW SP2 5-OAM floating wraith |
 | `$52` | 82 | `Sprite_Collectible` | `$00` | — | `Any` | Default | Collectible (Pineapple & Seashell) | AreaIndex-routed pickup; default areas spawn Pineapple/Seashell |
 | `$52` | 82 | `Sprite_Collectible` | `$00` | — | `Eon` | OW $58 | Collectible (Meadow Blade) | OW $58 only; despawns once Sword ($7EF359) != 0; triggers SwordWarp_Spin |
 | `$52` | 82 | `Sprite_Collectible` | `$00` | — | `Any` | OW $5E/$B0-$B1/$B8-$B9 | Collectible (Rock Meat) | Auto-selected on OW $5E and Lyra $B0/$B1/$B8/$B9; requires Power Gloves for Goron quest |
@@ -246,6 +246,7 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$D7` | 215 | `Sprite_Vasu` | `$00` | `!Sub_Vasu_Appraiser` | `Any` | Any | Vasu (Ring Appraiser) | Appraises Magic Rings in Ring Shop |
 | `$D7` | 215 | `Sprite_Vasu` | `$01` | `!Sub_Vasu_Error` | `Any` | Any | Error (Easter Egg NPC) | Any nonzero subtype draws Sprite_Error_Draw and enters Error_Idle |
 | `$E8` | 232 | `Sprite_MaskSalesman` | `$00` | — | `LW` | Any | Happy Mask Salesman | Tail Pond / Happy Mask Shop Room $011F; teaches Song of Healing and sells masks |
+| `$EA` | 234 | `Sprite_MapleEvent` | `$00` | — | `Any` | LW/Abyss Overworld | Maple (Overworld Event) | Dynamically spawned after 30 outdoor kills; Slot 1 Owner 7 SP-6 Bank $74; MC LW (Silverbolt) vs GBC Abyss + UFO at >=3 meetings (Mister Mike) |
 | `$EF` | 239 | `Sprite_Poltergeist` | `$00` | `!Sub_Poltergeist_Chair` | `UW` | Any | Poltergeist (Chair) | Haunted dungeon furniture; NEVER use subtypes $07 or $0F (Overlord encoding hazard) |
 | `$EF` | 239 | `Sprite_Poltergeist` | `$01` | `!Sub_Poltergeist_Lantern` | `UW` | Any | Poltergeist (Lantern) | Haunted dungeon furniture; avoids $07/$0F Overlord hazard |
 | `$EF` | 239 | `Sprite_Poltergeist` | `$03` | `!Sub_Poltergeist_Pot` | `UW` | Any | Poltergeist (Pot) | Haunted dungeon furniture (note $02 peg switch has bad colors) |

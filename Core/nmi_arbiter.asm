@@ -314,16 +314,22 @@ Slot1_LegacyWram7FAddr:
   else
     dw $0000
   endif
+  if defined("MAPLE_EVENT_WRAM_DEFINED")
+    assert (MapleEvent_VramState>>16) == $7F
+    dw MapleEvent_VramState&$FFFF       ; 7 = MapleEvent ($7F5A58)
+  else
+    dw $0000
+  endif
   if defined("ABYSS_GBC_ENEMIES_WRAM_DEFINED")
     assert (AbyssGbcEnm_VariantsVramState>>16) == $7F
-    dw AbyssGbcEnm_VariantsVramState&$FFFF ; 7 = AbyssGbcEnm ($7F5FC2)
+    dw AbyssGbcEnm_VariantsVramState&$FFFF ; 8 = AbyssGbcEnm ($7F5FD0)
   else
     dw $0000
   endif
 assert pc()-Slot1_LegacyWram7FAddr == !Slot1Owner_Count*2
 
 Slot1_ChunkBytes:
-  dw 0, 256, 256, 256, 256, 256, 256, 256
+  dw 0, 256, 256, 256, 256, 256, 256, 256, 256
 assert pc()-Slot1_ChunkBytes == !Slot1Owner_Count*2
 
 ; ---------------------------------------------------------
@@ -523,10 +529,20 @@ NmiArbiter_RunSlot1:
       LDX.w #6 : BRL .adopt_legacy
     +
   endif
+  if defined("MAPLE_EVENT_WRAM_DEFINED")
+    LDA.l MapleEvent_VramState : BPL +
+      LDX.w #7 : BRL .adopt_legacy
+    +
+  endif
+  if defined("ABYSS_GBC_ENEMIES_WRAM_DEFINED")
+    LDA.l AbyssGbcEnm_VariantsVramState : BPL +
+      LDX.w #8 : BRL .adopt_legacy
+    +
+  endif
   BRL .idle_chain_korok
 
 .adopt_legacy
-  ; X = owner (1..6), A = legacy VramState ($80..$87)
+  ; X = owner (1..8), A = legacy VramState ($80..$87)
   PHA                                   ; 1,S = state
   TXA
   JSL Slot1_InvalidateAll|$800000
@@ -545,7 +561,7 @@ NmiArbiter_RunSlot1:
 .mod_ok
   ; Respect Priority-2 mutual exclusion & <= 3,072 B VBlank budget.
   LDA.l Nmi_CustomDmaUsed : BNE .yield
-  LDA.l Slot1_ActiveOwner : AND.b #$07
+  LDA.l Slot1_ActiveOwner : AND.b #$0F
   REP #$20
   AND.w #$00FF : ASL : TAX
   LDA.l Slot1_ChunkBytes, X : BEQ .idle_chain_korok
@@ -554,7 +570,7 @@ NmiArbiter_RunSlot1:
   ; Dispatch 1 stage (256 B) to the active owner's Bank-local stage DMA handler.
   ; Handler contract: Entry M=8, X=16, DBR=$00; returns new legacy state in 8-bit A.
   SEP #$20
-  LDA.l Slot1_ActiveOwner : AND.b #$07
+  LDA.l Slot1_ActiveOwner : AND.b #$0F
   REP #$20 : AND.w #$00FF : ASL : TAX
   SEP #$20
   LDA.b #$80 : STA.w $2115
@@ -564,7 +580,7 @@ NmiArbiter_RunSlot1:
 .after_stage
   ; A = updated legacy VramState ($81..$87 or $01 when complete)
   PHA
-  LDA.l Slot1_ActiveOwner : AND.b #$07
+  LDA.l Slot1_ActiveOwner : AND.b #$0F
   REP #$20 : AND.w #$00FF : TAX
   SEP #$20
   PLA
@@ -621,7 +637,9 @@ endif
   dw .call_mmdeku
   dw .call_seazora
   dw .call_mmhms
+  dw .call_mapleevent
   dw .call_abyss_enm
+  dw .call_none, .call_none, .call_none, .call_none, .call_none, .call_none, .call_none
 
 .call_guard
 if defined("HYLIAN_GUARD_NMI_UPLOAD")
@@ -666,6 +684,14 @@ endif
 .call_mmhms
 if defined("MM_HMS_NMI_DEFINED")
   JSL MmHms_ArbiterStage
+  JMP .after_stage
+else
+  BRA .call_none
+endif
+
+.call_mapleevent
+if defined("MAPLE_EVENT_NMI_DEFINED")
+  JSL MapleEvent_ArbiterStage
   JMP .after_stage
 else
   BRA .call_none

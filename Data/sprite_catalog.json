@@ -3,8 +3,8 @@
   "schema_version": 1,
   "generated_from": "Sprites/registry.csv",
   "summary": {
-    "base_sprite_ids": 69,
-    "total_entries": 210,
+    "base_sprite_ids": 70,
+    "total_entries": 211,
     "multi_variant_ids": 44,
     "parameterized_ids": 3,
     "subtype_constants": 161
@@ -1166,7 +1166,7 @@
           "display_label": "Torch Slug (Eon Abyss)",
           "subtype_const": "!Sub_TorchFreezeSlug_Torch",
           "notes": "Eon Abyss Torch Slug leaving damaging Fire Trail hazards (sub 0; gpYoshifan04)",
-          "placement_notes": "6 HP; Eon Abyss ($7EF3CA==$40) only; Bank $6F Slot 1 Owner 7; DW SP1; drops sub $02 Fire Trail"
+          "placement_notes": "6 HP; Eon Abyss ($7EF3CA==$40) only; Bank $6F Slot 1 Owner 8; DW SP1; drops sub $02 Fire Trail"
         },
         {
           "name": "Sprite_TorchFreezeSlug",
@@ -1177,7 +1177,7 @@
           "display_label": "Freeze Slug (Eon Abyss)",
           "subtype_const": "!Sub_TorchFreezeSlug_Freeze",
           "notes": "Eon Abyss Freeze Slug leaving damaging Ice Crystal hazards (sub 1; gpYoshifan04)",
-          "placement_notes": "6 HP; Eon Abyss ($7EF3CA==$40) only; Bank $6F Slot 1 Owner 7; DW SP2; drops sub $03 Ice Crystal"
+          "placement_notes": "6 HP; Eon Abyss ($7EF3CA==$40) only; Bank $6F Slot 1 Owner 8; DW SP2; drops sub $03 Ice Crystal"
         },
         {
           "name": "Sprite_TorchFreezeSlug",
@@ -1229,7 +1229,7 @@
           "display_label": "Caromadillo (Red)",
           "subtype_const": "!Sub_Caromadillo_Red",
           "notes": "Eon Abyss Red Caromadillo armadillo (walk patrol -> shell curl -> wall-ricochet boost; gpYoshifan04)",
-          "placement_notes": "8 HP; Eon Abyss ($7EF3CA==$40) only; Bank $6F Slot 1 Owner 7; DW SP1; wall bounce increments speed boost +6/bounce"
+          "placement_notes": "8 HP; Eon Abyss ($7EF3CA==$40) only; Bank $6F Slot 1 Owner 8; DW SP1; wall bounce increments speed boost +6/bounce"
         },
         {
           "name": "Sprite_Caromadillo",
@@ -1240,7 +1240,7 @@
           "display_label": "Caromadillo (Orange)",
           "subtype_const": "!Sub_Caromadillo_Orange",
           "notes": "Eon Abyss Orange Caromadillo armadillo (warm DW SP3 variant)",
-          "placement_notes": "8 HP; Eon Abyss ($7EF3CA==$40) only; Bank $6F Slot 1 Owner 7; DW SP3; wall-ricochet roll boost"
+          "placement_notes": "8 HP; Eon Abyss ($7EF3CA==$40) only; Bank $6F Slot 1 Owner 8; DW SP3; wall-ricochet roll boost"
         }
       ]
     },
@@ -1268,7 +1268,7 @@
           "display_label": "They / Ghost (Eon Abyss)",
           "subtype_const": "",
           "notes": "Eon Abyss They / Ghost spectral ambusher (floating pursuit -> phase vanish -> drop ambush; Mister Mike)",
-          "placement_notes": "8 HP; Eon Abyss ($7EF3CA==$40) only; Bank $6F Slot 1 Owner 7; DW SP2 5-OAM floating wraith"
+          "placement_notes": "8 HP; Eon Abyss ($7EF3CA==$40) only; Bank $6F Slot 1 Owner 8; DW SP2 5-OAM floating wraith"
         }
       ]
     },
@@ -3202,6 +3202,34 @@
           "subtype_const": "",
           "notes": "Happy Mask Salesman (Song of Healing / mask shop)",
           "placement_notes": "Tail Pond / Happy Mask Shop Room $011F; teaches Song of Healing and sells masks"
+        }
+      ]
+    },
+    "$EA": {
+      "id_hex": "$EA",
+      "id_dec": 234,
+      "primary_name": "Sprite_MapleEvent",
+      "asm_names": [
+        "Sprite_MapleEvent"
+      ],
+      "yaze_label": "Maple (Overworld Event)",
+      "group": "maple_event",
+      "paths": [
+        "Sprites/NPCs/maple_event.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [],
+      "variants": [
+        {
+          "name": "Sprite_MapleEvent",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "LW/Abyss Overworld",
+          "display_label": "Maple (Overworld Event)",
+          "subtype_const": "",
+          "notes": "World-aware Overworld Maple Event (MC Maple in LW / GBC True Colors + UFO in Eon Abyss)",
+          "placement_notes": "Dynamically spawned after 30 outdoor kills; Slot 1 Owner 7 SP-6 Bank $74; MC LW (Silverbolt) vs GBC Abyss + UFO at >=3 meetings (Mister Mike)"
         }
       ]
     },
@@ -5330,6 +5358,7 @@
     "213": "Ice Block",
     "215": "Vasu (Ring Appraiser) / Error (Easter Egg NPC)",
     "232": "Happy Mask Salesman",
+    "234": "Maple (Overworld Event)",
     "239": "Poltergeist (18 variants: Chair / Lantern / Pot / ...)",
     "240": "Mermaid / Maple / Librarian",
     "241": "Korok (Makar / Hollo / Rown)",
@@ -5401,6 +5430,7 @@
     "0xD5": "Ice Block",
     "0xD7": "Vasu (Ring Appraiser) / Error (Easter Egg NPC)",
     "0xE8": "Happy Mask Salesman",
+    "0xEA": "Maple (Overworld Event)",
     "0xEF": "Poltergeist (18 variants: Chair / Lantern / Pot / ...)",
     "0xF0": "Mermaid / Maple / Librarian",
     "0xF1": "Korok (Makar / Hollo / Rown)",

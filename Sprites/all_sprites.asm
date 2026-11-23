@@ -101,6 +101,10 @@ incsrc "Sprites/NPCs/mermaid.asm"
 incsrc "Sprites/NPCs/maple.asm"
 %log_end("maple", !LOG_SPRITES)
 
+%log_start("maple_event", !LOG_SPRITES)
+incsrc "Sprites/NPCs/maple_event.asm"
+%log_end("maple_event", !LOG_SPRITES)
+
 ; Wisdom dream scene: whole file under !ENABLE_DREAM_WISDOM_SCENE.
 %log_start("dream_wisdom", !LOG_SPRITES)
 incsrc "Sprites/NPCs/dream_wisdom.asm"
