@@ -21,7 +21,7 @@ def _write_obj_ptr(buf: bytearray, rid: int, pc: int) -> None:
     buf[off + 2] = (snes >> 16) & 0xFF
 
 
-def _make_phase3_synthetic_rom(*, with_oosx: bool = False) -> bytearray:
+def _make_phase3_synthetic_rom(*, with_oosx: bool = False, chest_len_count: int | None = None) -> bytearray:
     """Create a 4MB synthetic OOSR ROM with $0128..$012D, 0x012, 0x022, Abyss, and key drops."""
     buf = bytearray(0x400000)
 
@@ -88,6 +88,8 @@ def _make_phase3_synthetic_rom(*, with_oosx: bool = False) -> bytearray:
         struct.pack_into("<HB", buf, p3.CHEST_TABLE_PC + idx * 3, word, 0x24)
         if with_oosx:
             struct.pack_into("<HB", buf, p3.OOSX_CHEST_TABLE_PC + idx * 3, word, 0x24)
+    if chest_len_count is not None:
+        struct.pack_into("<H", buf, p3.CHEST_LEN_PC, chest_len_count * 3)
     if with_oosx:
         buf[p3.OOSX_META_PC : p3.OOSX_META_PC + 4] = b"OOSX"
 
@@ -116,14 +118,21 @@ class StageUpcomingDungeonsTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     p3.main(["--rom", str(in_rom), "--out-json", str(bad.with_suffix(".json"))])
 
-    def test_apply_blueprints_layouts_corridor_inner_doors_and_preservation(self) -> None:
-        raw = bytes(_make_phase3_synthetic_rom(with_oosx=False))
+    def test_apply_blueprints_layouts_corridor_and_volcanic_hold(self) -> None:
+        raw = bytes(_make_phase3_synthetic_rom(with_oosx=False, chest_len_count=111))
         out_bytes, report = p3.apply_blueprints_bytes(raw)
         out_buf = bytearray(out_bytes)
 
-        # Determinism
+        # Determinism & default Volcanic hold
         out_bytes_2, _ = p3.apply_blueprints_bytes(raw)
         self.assertEqual(out_bytes, out_bytes_2)
+        self.assertFalse(report["volcanic_staged"])
+        for vrid in (0x004, 0x013, 0x014, 0x015, 0x023, 0x024):
+            self.assertEqual(p3._read_room_header(out_buf, vrid), p3._read_room_header(bytearray(raw), vrid))
+            self.assertEqual(
+                p2.parse_room_object_stream(out_buf, vrid),
+                p2.parse_room_object_stream(bytearray(raw), vrid),
+            )
 
         # Preservation flags & POT_PAD_WORDS
         self.assertTrue(report["preserved"]["0x128_identical"])
@@ -135,9 +144,23 @@ class StageUpcomingDungeonsTests(unittest.TestCase):
             b"".join(struct.pack("<H", 0xFFFE) for _ in range(24)),
         )
 
-        # Pending 16-bit forward entry hooks documented in receipt
+        # Contiguous chest append starting at index 111 + $01:EBF6 bump + tail $FF clear + Byrna 0x18 in 0x134
+        chest_tbl = report["allocators"]["chest_table"]
+        self.assertTrue(chest_tbl["managed"])
+        new_count = 111 + len(report["chest_edits"])
+        self.assertEqual(chest_tbl["chest_count"], new_count)
+        self.assertEqual(struct.unpack_from("<H", out_bytes, p3.CHEST_LEN_PC)[0], new_count * 3)
+        byrna_slots = [c["slot"] for c in report["chest_edits"] if c["room"] == "0x134"]
+        self.assertEqual(len(byrna_slots), 1)
+        self.assertEqual(struct.unpack_from("<HB", out_bytes, p3.CHEST_TABLE_PC + byrna_slots[0] * 3), (0x0134, 0x18))
+        for tail_slot in range(new_count, p3.CHEST_TABLE_RECORDS):
+            self.assertEqual(out_bytes[p3.CHEST_TABLE_PC + tail_slot * 3 : p3.CHEST_TABLE_PC + tail_slot * 3 + 3], b"\xFF\xFF\xFF")
+
+        # Pending/forward OOSS stair hooks & forward stair objects
         hooks = {h["edge"] for h in report["pending_asm_hooks"]}
         self.assertEqual(hooks, {"0x0FD -> 0x13C", "0x022 -> 0x135"})
+        pfd = p2.parse_room_object_stream(out_buf, 0x0FD)
+        self.assertIn((0x132, 24, 46), [p2.decode_object_triple(r) for r in pfd["layers"][0]])
 
         # Allocator bounds
         self.assertLessEqual(int(report["allocators"]["bank22_end_pc"], 16), p3.HEADER_ALLOC_END_PC)
@@ -157,13 +180,24 @@ class StageUpcomingDungeonsTests(unittest.TestCase):
         # 0x022 keeps layout=3 left vertical corridor & all objects/sprites strictly inside tx < 28 / sx < 14
         p22 = p2.parse_room_object_stream(out_buf, 0x022)
         self.assertEqual((p22["header_bytes"][1] >> 2) & 0x07, 3)
-        for rec in p22["layers"][0]:
-            _, x, y = p2.decode_object_triple(rec)
+        p22_objs = [p2.decode_object_triple(rec) for rec in p22["layers"][0]]
+        self.assertIn((0x132, 14, 42), p22_objs)
+        for _, x, y in p22_objs:
             self.assertLess(x, 28, f"0x022 object out of left corridor: x={x}, y={y}")
         sp22_ptr = struct.unpack_from("<H", out_buf, p2.SPRITE_PTR_TABLE_PC + 0x022 * 2)[0]
         _, ents22, _ = p2.parse_sprite_list(out_buf, sp22_ptr)
         for sp in ents22:
             self.assertLess(sp.x, 14, f"0x022 sprite out of left corridor: ({sp.x},{sp.y})")
+
+    def test_include_volcanic_inner_doors_and_oosx_chests(self) -> None:
+        buf = _make_phase3_synthetic_rom(with_oosx=True, chest_len_count=111)
+        al = p3.Phase3Allocators(buf)
+        with self.assertRaises(AssertionError):
+            al.write_pot_items(0x130, [(10, 10, 0x08, False)])
+
+        out_bytes, report = p3.apply_blueprints_bytes(bytes(buf), include_volcanic=True)
+        self.assertTrue(report["volcanic_staged"])
+        out_buf = bytearray(out_bytes)
 
         # Abyss rooms preserve/author INNER 0x00 quadrant doors & 0x014 drops South bypass
         dirs = {0: "North", 1: "South", 2: "West", 3: "East"}
@@ -182,19 +216,15 @@ class StageUpcomingDungeonsTests(unittest.TestCase):
             if rid == 0x014:
                 self.assertFalse(any(dirs[b1 & 0x03] == "South" for b1, _ in st["doors"]))
 
-    def test_oosx_chests_mirrored_and_pot_oosr_refused(self) -> None:
-        buf = _make_phase3_synthetic_rom(with_oosx=True)
-        al = p3.Phase3Allocators(buf)
-        with self.assertRaises(AssertionError):
-            al.write_pot_items(0x130, [(10, 10, 0x08, False)])
-
-        out_bytes, report = p3.apply_blueprints_bytes(bytes(buf))
         self.assertTrue(all(c["oosx_mirrored"] for c in report["chest_edits"]))
         for c in report["chest_edits"]:
             slot = c["slot"]
             base_rec = out_bytes[p3.CHEST_TABLE_PC + slot * 3 : p3.CHEST_TABLE_PC + slot * 3 + 3]
             oosx_rec = out_bytes[p3.OOSX_CHEST_TABLE_PC + slot * 3 : p3.OOSX_CHEST_TABLE_PC + slot * 3 + 3]
             self.assertEqual(base_rec, oosx_rec)
+        new_count = report["allocators"]["chest_table"]["chest_count"]
+        self.assertEqual(struct.unpack_from("<H", out_bytes, p3.CHEST_LEN_PC)[0], new_count * 3)
+        self.assertEqual(out_bytes[p3.OOSX_CHEST_TABLE_PC + new_count * 3 : p3.OOSX_CHEST_TABLE_PC + new_count * 3 + 3], b"\xFF\xFF\xFF")
 
 
 if __name__ == "__main__":

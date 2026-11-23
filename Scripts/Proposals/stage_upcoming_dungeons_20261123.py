@@ -49,8 +49,11 @@ POT_ALLOC_START_PC = 0x2E0900     # Bank $5C ($5C:8900, clean zero range < 0x2E4
 POT_ALLOC_END_PC = 0x2E4000
 
 CHEST_TABLE_PC = 0x0E96E          # Uncompiled base $01:E96E (Asar copies to $68:B880)
+CHEST_LEN_PC = 0x00EBF6           # OpenItemChest CPX #len word ($01:EBF6)
 CHEST_TABLE_RECORDS = 168
-CHEST_ALLOC_START_IDX = 108       # Verified dead tail >= 0x120 starts at index 108
+CHEST_ALLOC_START_IDX = 108       # Legacy dead-tail scan start when $01:EBF6 == 0
+ENT_ROOM_PC = 0x78000             # Expanded entrance room table ($0F:8000, 2 B/slot)
+ENT_DUNGEON_PC = 0x79800          # Expanded entrance dungeon byte ($0F:9800, 1 B/slot)
 OOSX_META_PC = 0x342000           # $68:A000 ("OOSX" signature when compiled/editor-saved)
 OOSX_CHEST_TABLE_PC = 0x343880    # $68:B880 relocated OOSX_Chests table
 
@@ -114,12 +117,22 @@ class Phase3Allocators:
         self.alloc29 = p2.Bank29ObjectAllocator(buf)
         self.alloc29.cursor = max_b29_end
 
-        # Pre-collect reusable dead chest slots (>= 0x120) starting from tail index 108
-        self.free_chest_indices: list[int] = []
-        for idx in range(CHEST_ALLOC_START_IDX, CHEST_TABLE_RECORDS):
-            w = struct.unpack_from("<H", buf, CHEST_TABLE_PC + idx * 3)[0]
-            if (w & 0x7FFF) >= 0x120:
-                self.free_chest_indices.append(idx)
+        # Honor $01:EBF6 contiguous chest length when populated; otherwise fall back to legacy tail scan.
+        cur_len = struct.unpack_from("<H", buf, CHEST_LEN_PC)[0]
+        if 0 < cur_len <= CHEST_TABLE_RECORDS * 3 and cur_len % 3 == 0:
+            self.chest_len_managed = True
+            self.start_chest_idx = cur_len // 3
+            self.high_chest_idx = self.start_chest_idx
+            self.free_chest_indices: list[int] = list(range(self.start_chest_idx, CHEST_TABLE_RECORDS))
+        else:
+            self.chest_len_managed = False
+            self.start_chest_idx = CHEST_ALLOC_START_IDX
+            self.high_chest_idx = 0
+            self.free_chest_indices = []
+            for idx in range(CHEST_ALLOC_START_IDX, CHEST_TABLE_RECORDS):
+                w = struct.unpack_from("<H", buf, CHEST_TABLE_PC + idx * 3)[0]
+                if (w & 0x7FFF) >= 0x120:
+                    self.free_chest_indices.append(idx)
 
     def write_oosr_header(self, rid: int, hdr: bytes) -> dict[str, Any]:
         assert 0x130 <= rid <= 0x13E and len(hdr) == 14
@@ -174,12 +187,34 @@ class Phase3Allocators:
         if self.buf[OOSX_META_PC : OOSX_META_PC + 4] == b"OOSX":
             struct.pack_into("<HB", self.buf, OOSX_CHEST_TABLE_PC + idx * 3, word, item_id & 0xFF)
             mirrored_oosx = True
+        if self.chest_len_managed and idx + 1 > self.high_chest_idx:
+            self.high_chest_idx = idx + 1
         return {
             "room": f"0x{rid:03X}",
             "slot": idx,
             "item": f"0x{item_id:02X}",
             "big": is_big,
             "oosx_mirrored": mirrored_oosx,
+        }
+
+    def finalize_chests(self) -> dict[str, Any]:
+        """Update $01:EBF6 chest length and $FF-clear stale tail rows past the active count."""
+        if not self.chest_len_managed:
+            return {"managed": False}
+        new_len = self.high_chest_idx * 3
+        struct.pack_into("<H", self.buf, CHEST_LEN_PC, new_len)
+        oosx = self.buf[OOSX_META_PC : OOSX_META_PC + 4] == b"OOSX"
+        for slot in range(self.high_chest_idx, CHEST_TABLE_RECORDS):
+            off = CHEST_TABLE_PC + slot * 3
+            self.buf[off : off + 3] = b"\xFF\xFF\xFF"
+            if oosx:
+                ooff = OOSX_CHEST_TABLE_PC + slot * 3
+                self.buf[ooff : ooff + 3] = b"\xFF\xFF\xFF"
+        return {
+            "managed": True,
+            "chest_count": self.high_chest_idx,
+            "chest_len_bytes": new_len,
+            "cleared_tail_slots": CHEST_TABLE_RECORDS - self.high_chest_idx,
         }
 
 
@@ -385,8 +420,8 @@ def stage_jabu_rooms(al: Phase3Allocators) -> dict[str, list[dict[str, Any]]]:
             "sprites": sprite_edits, "chests": chest_edits}
 
 
-def apply_blueprints_bytes(raw: bytes) -> tuple[bytes, dict[str, Any]]:
-    """Apply all 4 Phase 3 dungeon wings deterministically to `raw` ROM bytes."""
+def apply_blueprints_bytes(raw: bytes, *, include_volcanic: bool = False) -> tuple[bytes, dict[str, Any]]:
+    """Apply Phase 3 dungeon wings deterministically to `raw` ROM bytes (Abyss Volcanic opt-in)."""
     if raw[p2.OOSR_META_PC : p2.OOSR_META_PC + 4] != b"OOSR":
         raise ValueError("Input ROM must be OOSR-staged (expected 'OOSR' metadata at 0x07FE80)")
 
@@ -399,6 +434,8 @@ def apply_blueprints_bytes(raw: bytes) -> tuple[bytes, dict[str, Any]]:
     pot_edits: list[dict[str, Any]] = []
     chest_edits: list[dict[str, Any]] = []
     sprite_edits: list[dict[str, Any]] = []
+    forward_stair_edits: list[dict[str, Any]] = []
+    entrance_dungeon_edits: list[dict[str, Any]] = []
 
     def add_pot_sk(l0: list[bytes], rid: int, tx: int, ty: int) -> None:
         l0.append(p2.encode_type3_object(0xFAF, tx, ty))
@@ -407,7 +444,14 @@ def apply_blueprints_bytes(raw: bytes) -> tuple[bytes, dict[str, Any]]:
     # =========================================================================
     # WING 1 — Intro Docks Coastal Grotto (tier=intro, 0x0FD, 0x13C..0x13E)
     # =========================================================================
-    # 0x0FD: safe coastal entrance (keep cave objs & South 0x10 exit; trim 5 -> 3 spr)
+    # 0x0FD: safe coastal entrance (keep cave objs & South 0x10 exit; add 3rd spiral stair -> slot 3 -> 0x13C)
+    pfd = p2.parse_room_object_stream(buf, 0x0FD)
+    stair_fd = encode_type2_object(0x132, 24, 46)
+    if stair_fd not in pfd["layers"][0]:
+        pfd["layers"][0].append(stair_fd)
+    fd_stream = {"action": "wing1_0x0FD_forward_stair", **al.alloc29.write_stream(0x0FD, pfd)}
+    object_edits.append(fd_stream)
+    forward_stair_edits.append({"from": "0x0FD", "to": "0x13C", "slot": 3, "oid": "0x132", "x": 24, "y": 46})
     sprite_edits.append(al.alloc09.write_room_sprites(0x0FD, 0x01, _sp_list([
         (0x6D, 13, 17, 0),   # Rat center corridor
         (0x6E, 19, 16, 0),   # Rope SE landing
@@ -497,8 +541,12 @@ def apply_blueprints_bytes(raw: bytes) -> tuple[bytes, dict[str, Any]]:
         encode_type2_object(0x120, 20, 18),
         p2.encode_type3_object(0xF99, 14, 28),
     ])
+    stair_22 = encode_type2_object(0x132, 14, 42)
+    if stair_22 not in p22["layers"][0]:
+        p22["layers"][0].append(stair_22)
     p22["doors"] = []  # Clear stray W8/N8 seams leaving wing bounds cleanly
     object_edits.append({"action": "wing3_0x022_cow", **al.alloc29.write_stream(0x022, p22)})
+    forward_stair_edits.append({"from": "0x022", "to": "0x135", "slot": 2, "oid": "0x132", "x": 14, "y": 42})
     chest_edits.append(al.write_chest(0x022, 0x24))  # SK Source #1
     sprite_edits.append(al.alloc09.write_room_sprites(0x022, 0x01, _sp_list([
         (0xCC, 6, 12, 0),    # Booki NW corridor
@@ -628,198 +676,210 @@ def apply_blueprints_bytes(raw: bytes) -> tuple[bytes, dict[str, Any]]:
 
     # =========================================================================
     # WING 4 — Abyss Volcanic Cave System (tier=late, 0x004, 0x013..0x015, 0x023..0x024)
+    # Held by default pending room ruling; pass include_volcanic=True / --include-volcanic to stage.
     # Enforce TRUE SNES hex grid & clear stale Turtle Rock stairs/holewarps/bypasses.
     # =========================================================================
-    # 0x004: Rim Entrance (keep Chest #0 0x24 SK#1 & 0x1E PegSwitch; ONLY S6 0x00 <-> 0x014 N0)
-    h04 = bytearray(_read_room_header(buf, 0x004))
-    h04[5], h04[6] = 0x00, 0x00
-    h04[9], h04[10], h04[11], h04[12], h04[13] = 0, 0, 0, 0, 0
-    _write_room_header_in_place(buf, 0x004, bytes(h04))
-    header_edits.append({"room": "0x004", "mode": "in_place", "hw": 0, "st": [0, 0, 0, 0]})
+    if include_volcanic:
+        # 0x004: Rim Entrance (keep Chest #0 0x24 SK#1 & 0x1E PegSwitch; ONLY S6 0x00 <-> 0x014 N0)
+        h04 = bytearray(_read_room_header(buf, 0x004))
+        h04[5], h04[6] = 0x00, 0x00
+        h04[9], h04[10], h04[11], h04[12], h04[13] = 0, 0, 0, 0, 0
+        _write_room_header_in_place(buf, 0x004, bytes(h04))
+        header_edits.append({"room": "0x004", "mode": "in_place", "hw": 0, "st": [0, 0, 0, 0]})
 
-    p04 = p2.parse_room_object_stream(buf, 0x004)
-    p04["doors"] = [
-        door_pair("North", 6, 0x00),   # INNER NW <-> SW
-        door_pair("West", 8, 0x00),    # INNER SW <-> SE
-        door_pair("North", 8, 0x00),   # INNER NE <-> SE
-        door_pair("South", 6, 0x00),   # OUTER S6 -> 0x014
-    ]
-    object_edits.append({"action": "wing4_0x004_cow", **al.alloc29.write_stream(0x004, p04)})
-    sprite_edits.append(al.alloc09.write_room_sprites(0x004, 0x01, _sp_list([
-        (0x1E, 9, 4, 0),     # PegSwitch preserved
-        (0x05, 8, 8, 0),     # HelmetChuchu NW clear of NE spikes
-        (0x05, 24, 23, 0),   # HelmetChuchu SE
-        (0x47, 7, 21, 0),    # TorchFreezeSlug SW
-        (0x7E, 10, 21, 0),   # FireBlade SW
-        (0x7E, 21, 23, 0),   # FireBlade SE
-    ])))
+        p04 = p2.parse_room_object_stream(buf, 0x004)
+        p04["doors"] = [
+            door_pair("North", 6, 0x00),   # INNER NW <-> SW
+            door_pair("West", 8, 0x00),    # INNER SW <-> SE
+            door_pair("North", 8, 0x00),   # INNER NE <-> SE
+            door_pair("South", 6, 0x00),   # OUTER S6 -> 0x014
+        ]
+        object_edits.append({"action": "wing4_0x004_cow", **al.alloc29.write_stream(0x004, p04)})
+        sprite_edits.append(al.alloc09.write_room_sprites(0x004, 0x01, _sp_list([
+            (0x1E, 9, 4, 0),     # PegSwitch preserved
+            (0x05, 8, 8, 0),     # HelmetChuchu NW clear of NE spikes
+            (0x05, 24, 23, 0),   # HelmetChuchu SE
+            (0x47, 7, 21, 0),    # TorchFreezeSlug SW
+            (0x7E, 10, 21, 0),   # FireBlade SW
+            (0x7E, 21, 23, 0),   # FireBlade SE
+        ])))
 
-    # 0x014: Caldera Hub (N0 <-> 0x004 S6, W0 <-> 0x013 E6, E6 SK#1 <-> 0x015 W0; SEAL S8 bypass!)
-    h14 = bytearray(_read_room_header(buf, 0x014))
-    h14[5], h14[6] = 0x00, 0x00
-    h14[9], h14[10], h14[11], h14[12], h14[13] = 0, 0, 0, 0, 0
-    _write_room_header_in_place(buf, 0x014, bytes(h14))
-    header_edits.append({"room": "0x014", "mode": "in_place", "hw": 0, "st": [0, 0, 0, 0]})
+        # 0x014: Caldera Hub (N0 <-> 0x004 S6, W0 <-> 0x013 E6, E6 SK#1 <-> 0x015 W0; SEAL S8 bypass!)
+        h14 = bytearray(_read_room_header(buf, 0x014))
+        h14[5], h14[6] = 0x00, 0x00
+        h14[9], h14[10], h14[11], h14[12], h14[13] = 0, 0, 0, 0, 0
+        _write_room_header_in_place(buf, 0x014, bytes(h14))
+        header_edits.append({"room": "0x014", "mode": "in_place", "hw": 0, "st": [0, 0, 0, 0]})
 
-    p14 = p2.parse_room_object_stream(buf, 0x014)
-    add_pot_sk(p14["layers"][0], 0x014, 48, 22)  # SK Source #2 Paired Pot
-    p14["layers"][0].extend([
-        p2.encode_type3_object(0xF83, 24, 20),     # Lava bridge track
-        p2.encode_type1_object(0x0DE, 26, 26, 0),
-    ])
-    p14["doors"] = [
-        door_pair("West", 6, 0x00),    # INNER NW <-> NE
-        door_pair("North", 8, 0x00),   # INNER NE <-> SE
-        door_pair("West", 8, 0x00),    # INNER SW <-> SE
-        door_pair("North", 0, 0x00),
-        door_pair("West", 0, 0x00),
-        door_pair("East", 6, 0x1C),
-    ]
-    object_edits.append({"action": "wing4_0x014_cow", **al.alloc29.write_stream(0x014, p14)})
-    sprite_edits.append(al.alloc09.write_room_sprites(0x014, 0x01, _sp_list([
-        (0x47, 8, 6, 0),
-        (0x47, 24, 24, 0),
-        (0x9B, 25, 7, 0),
-        (0x9B, 5, 22, 0),
-        (0x05, 22, 23, 0),
-        (0x7E, 11, 6, 0),
-        (0x7E, 21, 7, 0),
-        (0x5C, 5, 26, 0),
-    ])))
+        p14 = p2.parse_room_object_stream(buf, 0x014)
+        add_pot_sk(p14["layers"][0], 0x014, 48, 22)  # SK Source #2 Paired Pot
+        p14["layers"][0].extend([
+            p2.encode_type3_object(0xF83, 24, 20),     # Lava bridge track
+            p2.encode_type1_object(0x0DE, 26, 26, 0),
+        ])
+        p14["doors"] = [
+            door_pair("West", 6, 0x00),    # INNER NW <-> NE
+            door_pair("North", 8, 0x00),   # INNER NE <-> SE
+            door_pair("West", 8, 0x00),    # INNER SW <-> SE
+            door_pair("North", 0, 0x00),
+            door_pair("West", 0, 0x00),
+            door_pair("East", 6, 0x1C),
+        ]
+        object_edits.append({"action": "wing4_0x014_cow", **al.alloc29.write_stream(0x014, p14)})
+        sprite_edits.append(al.alloc09.write_room_sprites(0x014, 0x01, _sp_list([
+            (0x47, 8, 6, 0),
+            (0x47, 24, 24, 0),
+            (0x9B, 25, 7, 0),
+            (0x9B, 5, 22, 0),
+            (0x05, 22, 23, 0),
+            (0x7E, 11, 6, 0),
+            (0x7E, 21, 7, 0),
+            (0x5C, 5, 26, 0),
+        ])))
 
-    # 0x015: Magma Vault / Arena beyond SK#1 (ONLY W0 0x1C <-> 0x014 E6; add SK Source #3 Chest)
-    h15 = bytearray(_read_room_header(buf, 0x015))
-    h15[5], h15[6] = 0x00, 0x00
-    h15[9], h15[10], h15[11], h15[12], h15[13] = 0, 0, 0, 0, 0
-    _write_room_header_in_place(buf, 0x015, bytes(h15))
-    header_edits.append({"room": "0x015", "mode": "in_place", "hw": 0, "st": [0, 0, 0, 0]})
+        # 0x015: Magma Vault / Arena beyond SK#1 (ONLY W0 0x1C <-> 0x014 E6; add SK Source #3 Chest)
+        h15 = bytearray(_read_room_header(buf, 0x015))
+        h15[5], h15[6] = 0x00, 0x00
+        h15[9], h15[10], h15[11], h15[12], h15[13] = 0, 0, 0, 0, 0
+        _write_room_header_in_place(buf, 0x015, bytes(h15))
+        header_edits.append({"room": "0x015", "mode": "in_place", "hw": 0, "st": [0, 0, 0, 0]})
 
-    p15 = p2.parse_room_object_stream(buf, 0x015)
-    p15["layers"][0].extend([
-        p2.encode_type3_object(0xF99, 46, 18),
-        p2.encode_type3_object(0xF83, 24, 20),
-        p2.encode_type1_object(0x0DE, 26, 26, 0),
-    ])
-    p15["doors"] = [
-        door_pair("West", 6, 0x00),    # INNER NW <-> NE
-        door_pair("North", 6, 0x00),   # INNER NW <-> SW
-        door_pair("North", 8, 0x00),   # INNER NE <-> SE
-        door_pair("West", 0, 0x1C),
-    ]
-    object_edits.append({"action": "wing4_0x015_cow", **al.alloc29.write_stream(0x015, p15)})
-    chest_edits.append(al.write_chest(0x015, 0x24))  # SK Source #3
-    sprite_edits.append(al.alloc09.write_room_sprites(0x015, 0x01, _sp_list([
-        (0x1D, 6, 6, 0),
-        (0x1D, 24, 22, 0),
-        (0x47, 24, 6, 0),
-        (0x47, 6, 22, 0),
-        (0x91, 10, 6, 0),
-        (0x7E, 21, 6, 0),
-        (0x7E, 10, 22, 0),
-        (0x5C, 24, 24, 0),
-    ])))
+        p15 = p2.parse_room_object_stream(buf, 0x015)
+        p15["layers"][0].extend([
+            p2.encode_type3_object(0xF99, 46, 18),
+            p2.encode_type3_object(0xF83, 24, 20),
+            p2.encode_type1_object(0x0DE, 26, 26, 0),
+        ])
+        p15["doors"] = [
+            door_pair("West", 6, 0x00),    # INNER NW <-> NE
+            door_pair("North", 6, 0x00),   # INNER NW <-> SW
+            door_pair("North", 8, 0x00),   # INNER NE <-> SE
+            door_pair("West", 0, 0x1C),
+        ]
+        object_edits.append({"action": "wing4_0x015_cow", **al.alloc29.write_stream(0x015, p15)})
+        chest_edits.append(al.write_chest(0x015, 0x24))  # SK Source #3
+        sprite_edits.append(al.alloc09.write_room_sprites(0x015, 0x01, _sp_list([
+            (0x1D, 6, 6, 0),
+            (0x1D, 24, 22, 0),
+            (0x47, 24, 6, 0),
+            (0x47, 6, 22, 0),
+            (0x91, 10, 6, 0),
+            (0x7E, 21, 6, 0),
+            (0x7E, 10, 22, 0),
+            (0x5C, 24, 24, 0),
+        ])))
 
-    # 0x013: Lava Rail Track (E6 0x00 <-> 0x014 W0, S8 0x1C SK#2 <-> 0x023 N2; strip stale 0x138!)
-    h13 = bytearray(_read_room_header(buf, 0x013))
-    h13[5], h13[6] = 0x00, 0x00
-    h13[9], h13[10], h13[11], h13[12], h13[13] = 0, 0, 0, 0, 0
-    _write_room_header_in_place(buf, 0x013, bytes(h13))
-    header_edits.append({"room": "0x013", "mode": "in_place", "hw": 0, "st": [0, 0, 0, 0]})
+        # 0x013: Lava Rail Track (E6 0x00 <-> 0x014 W0, S8 0x1C SK#2 <-> 0x023 N2; strip stale 0x138!)
+        h13 = bytearray(_read_room_header(buf, 0x013))
+        h13[5], h13[6] = 0x00, 0x00
+        h13[9], h13[10], h13[11], h13[12], h13[13] = 0, 0, 0, 0, 0
+        _write_room_header_in_place(buf, 0x013, bytes(h13))
+        header_edits.append({"room": "0x013", "mode": "in_place", "hw": 0, "st": [0, 0, 0, 0]})
 
-    p13 = p2.parse_room_object_stream(buf, 0x013)
-    p13["layers"][0] = [
-        rec for rec in p13["layers"][0]
-        if p2.decode_object_triple(rec)[0] != 0x138
-    ]
-    p13["layers"][0].extend([
-        p2.encode_type3_object(0xF83, 24, 20),
-        p2.encode_type1_object(0x0A4, 12, 44, 6),
-        p2.encode_type1_object(0x0DE, 26, 26, 0),
-    ])
-    p13["doors"] = [
-        door_pair("West", 6, 0x00),    # INNER NW <-> NE
-        door_pair("North", 6, 0x00),   # INNER NW <-> SW
-        door_pair("North", 8, 0x00),   # INNER NE <-> SE
-        door_pair("West", 8, 0x00),    # INNER SW <-> SE
-        door_pair("East", 6, 0x00),
-        door_pair("South", 8, 0x1C),
-    ]
-    object_edits.append({"action": "wing4_0x013_cow", **al.alloc29.write_stream(0x013, p13)})
-    sprite_edits.append(al.alloc09.write_room_sprites(0x013, 0x01, _sp_list([
-        (0x64, 7, 6, 0),     # Leever/SandCrab2
-        (0x64, 25, 22, 0),
-        (0x47, 24, 6, 0),
-        (0x47, 4, 24, 0),    # TorchFreezeSlug SW clear of 0x0A4 pit
-        (0x1D, 10, 6, 0),
-        (0x7E, 21, 6, 0),
-        (0x7E, 21, 22, 0),
-        (0x5C, 4, 21, 0),
-    ])))
+        p13 = p2.parse_room_object_stream(buf, 0x013)
+        p13["layers"][0] = [
+            rec for rec in p13["layers"][0]
+            if p2.decode_object_triple(rec)[0] != 0x138
+        ]
+        p13["layers"][0].extend([
+            p2.encode_type3_object(0xF83, 24, 20),
+            p2.encode_type1_object(0x0A4, 12, 44, 6),
+            p2.encode_type1_object(0x0DE, 26, 26, 0),
+        ])
+        p13["doors"] = [
+            door_pair("West", 6, 0x00),    # INNER NW <-> NE
+            door_pair("North", 6, 0x00),   # INNER NW <-> SW
+            door_pair("North", 8, 0x00),   # INNER NE <-> SE
+            door_pair("West", 8, 0x00),    # INNER SW <-> SE
+            door_pair("East", 6, 0x00),
+            door_pair("South", 8, 0x1C),
+        ]
+        object_edits.append({"action": "wing4_0x013_cow", **al.alloc29.write_stream(0x013, p13)})
+        sprite_edits.append(al.alloc09.write_room_sprites(0x013, 0x01, _sp_list([
+            (0x64, 7, 6, 0),     # Leever/SandCrab2
+            (0x64, 25, 22, 0),
+            (0x47, 24, 6, 0),
+            (0x47, 4, 24, 0),    # TorchFreezeSlug SW clear of 0x0A4 pit
+            (0x1D, 10, 6, 0),
+            (0x7E, 21, 6, 0),
+            (0x7E, 21, 22, 0),
+            (0x5C, 4, 21, 0),
+        ])))
 
-    # 0x023: Twin-Torch Crossing (N2 0x1C <-> 0x013 S8, E6 0x18 <-> 0x024 W0; tag1=0x33 + twin 0x120)
-    h23 = bytearray(_read_room_header(buf, 0x023))
-    h23[5], h23[6] = 0x33, 0x00
-    h23[9], h23[10], h23[11], h23[12], h23[13] = 0, 0, 0, 0, 0
-    _write_room_header_in_place(buf, 0x023, bytes(h23))
-    header_edits.append({"room": "0x023", "mode": "in_place", "hw": 0, "st": [0, 0, 0, 0]})
+        # 0x023: Twin-Torch Crossing (N2 0x1C <-> 0x013 S8, E6 0x18 <-> 0x024 W0; tag1=0x33 + twin 0x120)
+        h23 = bytearray(_read_room_header(buf, 0x023))
+        h23[5], h23[6] = 0x33, 0x00
+        h23[9], h23[10], h23[11], h23[12], h23[13] = 0, 0, 0, 0, 0
+        _write_room_header_in_place(buf, 0x023, bytes(h23))
+        header_edits.append({"room": "0x023", "mode": "in_place", "hw": 0, "st": [0, 0, 0, 0]})
 
-    p23 = p2.parse_room_object_stream(buf, 0x023)
-    p23["layers"][0].extend([
-        encode_type2_object(0x120, 42, 10),
-        encode_type2_object(0x120, 52, 10),
-        p2.encode_type1_object(0x0DE, 46, 18, 0),
-    ])
-    p23["doors"] = [
-        door_pair("North", 8, 0x00),   # INNER NE <-> SE
-        door_pair("North", 2, 0x1C),
-        door_pair("East", 6, 0x18),
-    ]
-    object_edits.append({"action": "wing4_0x023_cow", **al.alloc29.write_stream(0x023, p23)})
-    sprite_edits.append(al.alloc09.write_room_sprites(0x023, 0x01, _sp_list([
-        (0x9B, 20, 8, 0),
-        (0x47, 24, 6, 0),
-        (0x7E, 23, 7, 0),
-        (0x5C, 23, 5, 0),
-        (0x1D, 24, 21, 0),
-        (0x47, 24, 26, 0),
-        (0x7E, 26, 22, 0),
-    ])))
+        p23 = p2.parse_room_object_stream(buf, 0x023)
+        p23["layers"][0].extend([
+            encode_type2_object(0x120, 42, 10),
+            encode_type2_object(0x120, 52, 10),
+            p2.encode_type1_object(0x0DE, 46, 18, 0),
+        ])
+        p23["doors"] = [
+            door_pair("North", 8, 0x00),   # INNER NE <-> SE
+            door_pair("North", 2, 0x1C),
+            door_pair("East", 6, 0x18),
+        ]
+        object_edits.append({"action": "wing4_0x023_cow", **al.alloc29.write_stream(0x023, p23)})
+        sprite_edits.append(al.alloc09.write_room_sprites(0x023, 0x01, _sp_list([
+            (0x9B, 20, 8, 0),
+            (0x47, 24, 6, 0),
+            (0x7E, 23, 7, 0),
+            (0x5C, 23, 5, 0),
+            (0x1D, 24, 21, 0),
+            (0x47, 24, 26, 0),
+            (0x7E, 26, 22, 0),
+        ])))
 
-    # 0x024: Volcanic Climax (W0 0x18 + S8 0x0E Cave Exit, tag1=0x17 + 0xFD0 return, pit hw=0x04 -> 0x004)
-    h24 = bytearray(_read_room_header(buf, 0x024))
-    h24[5], h24[6] = 0x17, 0x00
-    h24[9], h24[10], h24[11], h24[12], h24[13] = 0x04, 0, 0, 0, 0
-    _write_room_header_in_place(buf, 0x024, bytes(h24))
-    header_edits.append({"room": "0x024", "mode": "in_place", "hw": 4, "st": [0, 0, 0, 0]})
+        # 0x024: Volcanic Climax (W0 0x18 + S8 0x0E Cave Exit, tag1=0x17 + 0xFD0 return, pit hw=0x04 -> 0x004)
+        h24 = bytearray(_read_room_header(buf, 0x024))
+        h24[5], h24[6] = 0x17, 0x00
+        h24[9], h24[10], h24[11], h24[12], h24[13] = 0x04, 0, 0, 0, 0
+        _write_room_header_in_place(buf, 0x024, bytes(h24))
+        header_edits.append({"room": "0x024", "mode": "in_place", "hw": 4, "st": [0, 0, 0, 0]})
 
-    p24 = p2.parse_room_object_stream(buf, 0x024)
-    p24["layers"][0] = [
-        rec for rec in p24["layers"][0]
-        if p2.decode_object_triple(rec)[0] != 0x139
-    ]
-    p24["layers"][0].extend([
-        p2.encode_type3_object(0xFD0, 8, 16),      # Reopen W0 shutter from Climax
-        p2.encode_type1_object(0x0A4, 10, 44, 2),  # Return pit SW -> 0x004 (clear of SE exit)
-        p2.encode_type1_object(0x0DE, 18, 20, 0),
-    ])
-    p24["doors"] = [
-        door_pair("North", 6, 0x00),   # INNER NW <-> SW
-        door_pair("North", 8, 0x00),   # INNER NE <-> SE
-        door_pair("West", 8, 0x00),    # INNER SW <-> SE
-        door_pair("West", 0, 0x18),
-        door_pair("South", 8, 0x0E),
-    ]
-    object_edits.append({"action": "wing4_0x024_cow", **al.alloc29.write_stream(0x024, p24)})
-    sprite_edits.append(al.alloc09.write_room_sprites(0x024, 0x01, _sp_list([
-        (0x91, 6, 6, 0),     # StalfosKnight volcanic wardens
-        (0x91, 25, 22, 0),
-        (0x1D, 10, 6, 0),
-        (0x47, 22, 21, 0),
-        (0x47, 9, 24, 0),
-        (0x7E, 5, 9, 0),
-        (0x7E, 24, 26, 0),
-        (0x5C, 11, 24, 0),
-    ])))
+        p24 = p2.parse_room_object_stream(buf, 0x024)
+        p24["layers"][0] = [
+            rec for rec in p24["layers"][0]
+            if p2.decode_object_triple(rec)[0] != 0x139
+        ]
+        p24["layers"][0].extend([
+            p2.encode_type3_object(0xFD0, 8, 16),      # Reopen W0 shutter from Climax
+            p2.encode_type1_object(0x0A4, 10, 44, 2),  # Return pit SW -> 0x004 (clear of SE exit)
+            p2.encode_type1_object(0x0DE, 18, 20, 0),
+        ])
+        p24["doors"] = [
+            door_pair("North", 6, 0x00),   # INNER NW <-> SW
+            door_pair("North", 8, 0x00),   # INNER NE <-> SE
+            door_pair("West", 8, 0x00),    # INNER SW <-> SE
+            door_pair("West", 0, 0x18),
+            door_pair("South", 8, 0x0E),
+        ]
+        object_edits.append({"action": "wing4_0x024_cow", **al.alloc29.write_stream(0x024, p24)})
+        sprite_edits.append(al.alloc09.write_room_sprites(0x024, 0x01, _sp_list([
+            (0x91, 6, 6, 0),     # StalfosKnight volcanic wardens
+            (0x91, 25, 22, 0),
+            (0x1D, 10, 6, 0),
+            (0x47, 22, 21, 0),
+            (0x47, 9, 24, 0),
+            (0x7E, 5, 9, 0),
+            (0x7E, 24, 26, 0),
+            (0x5C, 11, 24, 0),
+        ])))
+
+    # Wire OOSD dungeon IDs onto existing entrances (guarded on live target rooms so synthetic fixtures skip)
+    if struct.unpack_from("<H", buf, ENT_ROOM_PC + 0x1A * 2)[0] == 0x00FD and buf[ENT_DUNGEON_PC + 0x1A] == 0xFF:
+        buf[ENT_DUNGEON_PC + 0x1A] = 0x1E
+        entrance_dungeon_edits.append({"entrance": "0x1A", "room": "0x00FD", "dungeon_old": "0xFF", "dungeon_new": "0x1E"})
+    if struct.unpack_from("<H", buf, ENT_ROOM_PC + 0x02 * 2)[0] == 0x0012 and buf[ENT_DUNGEON_PC + 0x02] == 0x10:
+        buf[ENT_DUNGEON_PC + 0x02] = 0x22
+        entrance_dungeon_edits.append({"entrance": "0x02", "room": "0x0012", "dungeon_old": "0x10", "dungeon_new": "0x22"})
+
+    chest_table_summary = al.finalize_chests()
 
     # =========================================================================
     # Post-Staging Preservation Assertions
@@ -839,6 +899,7 @@ def apply_blueprints_bytes(raw: bytes) -> tuple[bytes, dict[str, Any]]:
     report = {
         "input_sha256": hashlib.sha256(raw).hexdigest(),
         "output_sha256": hashlib.sha256(result_bytes).hexdigest(),
+        "volcanic_staged": include_volcanic,
         "preserved": {
             "0x128_identical": True,
             "0x129_to_0x12D_identical": True,
@@ -852,17 +913,20 @@ def apply_blueprints_bytes(raw: bytes) -> tuple[bytes, dict[str, Any]]:
             "bank5C_end_pc": f"0x{al.pot_cursor:06X}",
             "bank09_free_bytes": sum(e - s for s, e in al.alloc09._free_gaps()),
             "chest_slots_used": [c["slot"] for c in chest_edits],
+            "chest_table": chest_table_summary,
         },
         "pending_asm_hooks": [
             {
                 "edge": "0x0FD -> 0x13C",
-                "reason": "SNES 8-bit header stairs/holewarp cannot address >= 0x100; return stair1=0xFD and holewarp=0xFD staged; forward runtime entry needs 16-bit OOSR stair/entrance hook.",
+                "reason": "Staged forward spiral stair slot 3 (`0x132` at 24,46); handled by OOSS v1 (`OOSR_StairOverrides` in `Dungeons/expanded_rooms.asm`) once assembled.",
             },
             {
                 "edge": "0x022 -> 0x135",
-                "reason": "SNES 8-bit header stairs/holewarp cannot address >= 0x100; return stair1=0x22 and holewarp=0x12 staged; forward runtime entry needs 16-bit OOSR stair/entrance hook.",
+                "reason": "Staged forward spiral stair slot 2 (`0x132` at 14,42); handled by OOSS v1 (`OOSR_StairOverrides` in `Dungeons/expanded_rooms.asm`) once assembled.",
             },
         ],
+        "forward_stair_edits": forward_stair_edits,
+        "entrance_dungeon_edits": entrance_dungeon_edits,
         "counts": {
             "header_edits": len(header_edits),
             "object_edits": len(object_edits),
@@ -883,6 +947,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--rom", type=Path, required=True, help="Input Phase-2 OOSR-staged .sfc ROM")
     parser.add_argument("--output", type=Path, default=None, help="Output path (required with --apply)")
     parser.add_argument("--apply", action="store_true", help="Write staged ROM to --output (default: dry-run)")
+    parser.add_argument("--include-volcanic", action="store_true", help="Also stage Wing 4 Abyss Volcanic (held by default)")
     parser.add_argument("--out-json", type=Path, default=None, help="Optional JSON receipt output")
     args = parser.parse_args(argv)
 
@@ -893,7 +958,7 @@ def main(argv: list[str] | None = None) -> int:
         p2._assert_safe_output_path(args.rom)
 
     raw = args.rom.read_bytes()
-    out_bytes, report = apply_blueprints_bytes(raw)
+    out_bytes, report = apply_blueprints_bytes(raw, include_volcanic=args.include_volcanic)
     report["mode"] = "apply" if args.apply else "dry-run"
 
     if args.apply:

@@ -17,7 +17,7 @@ import stage_sky_npc_placements as rosters
 import stage_korok_cove_and_zora_watershed as terrain
 
 
-PHASE2_SHA = "910682bf455ca8343b8a34a2449effcb378ab3767ccc6ac4e3527fc0fca7222c"
+DEFAULT_EXPECT_SHA = None
 MAW_ENTRANCE = 0x9E
 
 
@@ -235,38 +235,80 @@ def add_village_residents(buf: bytearray, tables) -> None:
             struct.pack_into("<H", buf, offset, rosters.pc_to_bank09_ptr(dest))
 
 
-def stage(source: Path, output: Path) -> None:
+def stage(
+    source: Path,
+    output: Path,
+    *,
+    skip_jabu_rooms: bool = False,
+    expect_sha256: str | None = DEFAULT_EXPECT_SHA,
+) -> None:
     raw = source.read_bytes()
-    if hashlib.sha256(raw).hexdigest() != PHASE2_SHA:
-        raise ValueError("Expected the private Phase 2 base")
+    if expect_sha256 is not None and hashlib.sha256(raw).hexdigest() != expect_sha256:
+        raise ValueError(f"Expected SHA-256 {expect_sha256}, got {hashlib.sha256(raw).hexdigest()}")
+    if raw[rooms.OOSR_META_PC : rooms.OOSR_META_PC + 4] != b"OOSR":
+        raise ValueError("Input ROM must be OOSR-staged (expected 'OOSR' metadata at 0x07FE80)")
     if output.exists() or output.resolve() == source.resolve():
         raise ValueError("Choose a new output file")
     rooms._assert_safe_output_path(output)
     buf = bytearray(raw)
-    allocator = upcoming.Phase3Allocators(buf)
-    # Room $124 has one chest and many duplicate item records on this pinned
-    # input. Keep its first (reachable) record and reuse the final surplus one.
-    duplicates = [i for i in allocator.free_chest_indices
-                  if struct.unpack_from("<HB", buf, upcoming.CHEST_TABLE_PC + i * 3) == (0x124, 0x17)]
-    if len(duplicates) < 2:
-        raise ValueError("No surplus duplicate chest record for the Byrna reward")
-    allocator.free_chest_indices = [duplicates[-1]]
-    upcoming.stage_jabu_rooms(allocator)
+
+    # Check Maw entrance $9E is clear before touching rooms or pointers.
+    for field, (base, width, empty) in entrances.ENT_ARRAYS.items():
+        off = base + MAW_ENTRANCE * width
+        if buf[off:off + width] != empty:
+            raise ValueError(f"Maw entrance $9E already owns {field}")
+
+    if skip_jabu_rooms:
+        for rid in range(0x130, 0x135):
+            hdr_ptr = struct.unpack_from("<H", buf, rooms.HEADER_PTR_TABLE_PC + rid * 2)[0]
+            if hdr_ptr < 0x8000:
+                raise ValueError(f"Expected Jabu room 0x{rid:03X} to be pre-staged with Bank $22 header")
+        clen = struct.unpack_from("<H", buf, upcoming.CHEST_LEN_PC)[0]
+        active_slots = (
+            clen // 3
+            if (0 < clen <= upcoming.CHEST_TABLE_RECORDS * 3 and clen % 3 == 0)
+            else upcoming.CHEST_TABLE_RECORDS
+        )
+        has_byrna = any(
+            struct.unpack_from("<HB", buf, upcoming.CHEST_TABLE_PC + s * 3) == (0x0134, 0x18)
+            for s in range(active_slots)
+        )
+        if not has_byrna:
+            raise ValueError("Expected active (0x0134, 0x18) Cane of Byrna chest when --skip-jabu-rooms is set")
+    else:
+        allocator = upcoming.Phase3Allocators(buf)
+        if not allocator.chest_len_managed:
+            # Legacy un-managed chest table fallback: preserve surplus duplicate reuse behavior.
+            duplicates = [
+                i for i in allocator.free_chest_indices
+                if struct.unpack_from("<HB", buf, upcoming.CHEST_TABLE_PC + i * 3) == (0x124, 0x17)
+            ]
+            if len(duplicates) >= 2:
+                allocator.free_chest_indices = [duplicates[-1]]
+        upcoming.stage_jabu_rooms(allocator)
+        allocator.finalize_chests()
+
     # Spike Cave previously held Byrna. Retain its chest as a red rupee
-    # and replace its duplicate editor record in both installed tables.
+    # across active rows in both installed tables.
+    clen = struct.unpack_from("<H", buf, upcoming.CHEST_LEN_PC)[0]
+    active_slots = (
+        clen // 3
+        if (0 < clen <= upcoming.CHEST_TABLE_RECORDS * 3 and clen % 3 == 0)
+        else upcoming.CHEST_TABLE_RECORDS
+    )
     tables = [upcoming.CHEST_TABLE_PC]
     if buf[upcoming.OOSX_META_PC:upcoming.OOSX_META_PC + 4] == b"OOSX":
         tables.append(upcoming.OOSX_CHEST_TABLE_PC)
     for table in tables:
-        for slot in range(upcoming.CHEST_TABLE_RECORDS):
+        for slot in range(active_slots):
             offset = table + slot * 3
             if struct.unpack_from("<HB", buf, offset) == (0x117, 0x18):
                 buf[offset + 2] = 0x36
 
     # Same south-west doorway as the Wayward house, translated from room
-    # grid (8,18) to (0,19), with Jabu's room blockset and native exit cache.
+    # grid (8,18) to (0,19), with Jabu's room blockset, OOSD dungeon $20, and native exit cache.
     spec = dict(entrances.ENT85_SPEC)
-    spec.update(Room=struct.pack("<H", 0x130), Blockset=b"\x01", Exit=b"\x00\x00",
+    spec.update(Room=struct.pack("<H", 0x130), Blockset=b"\x01", Dungeon=b"\x20", Exit=b"\x00\x00",
                 ScrollEdge=bytes([0x27, 0x26, 0x27, 0x27, 0, 0, 0, 1]))
     for field in ("XScroll", "XPos"):
         spec[field] = struct.pack("<H", int.from_bytes(spec[field], "little") - 0x1000)
@@ -274,8 +316,6 @@ def stage(source: Path, output: Path) -> None:
         spec[field] = struct.pack("<H", int.from_bytes(spec[field], "little") + 0x200)
     for field, (base, width, empty) in entrances.ENT_ARRAYS.items():
         off = base + MAW_ENTRANCE * width
-        if buf[off:off + width] != empty:
-            raise ValueError(f"Maw entrance already owns {field}")
         buf[off:off + width] = spec[field]
 
     # Put the sparkle next to the existing treasure, reachable from entrance
@@ -330,5 +370,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--skip-jabu-rooms", action="store_true",
+                        help="Skip staging 0x130..0x134 headers/objects when Phase 3 already staged them")
+    parser.add_argument("--expect-sha256", default=DEFAULT_EXPECT_SHA,
+                        help="Optional expected SHA-256 hex digest of source ROM")
     args = parser.parse_args()
-    stage(args.source, args.output)
+    stage(
+        args.source,
+        args.output,
+        skip_jabu_rooms=args.skip_jabu_rooms,
+        expect_sha256=args.expect_sha256,
+    )
