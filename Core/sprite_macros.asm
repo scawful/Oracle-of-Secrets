@@ -43,6 +43,17 @@ macro Set_Sprite_Properties(SprPrep, SprMain)
 }
 endmacro
 
+macro Hook_Vanilla_Main(SprMain)
+{
+  pushpc
+  org $069283+(!SPRID*2) ; @manifest-org-bank=$06
+  dw NewMainSprFunction
+  org NewSprRoutinesLong+(!SPRID*3) : assert ((NewSprRoutinesLong+(!SPRID*3))>>16) == $30, "Sprite main pointer left bank $30" ; @manifest-org-bank=$30
+  dl <SprMain>
+  pullpc
+}
+endmacro
+
 macro sta(...)
   !a #= 0
   while !a < sizeof(...)

@@ -40,6 +40,9 @@ Sprite_HelmetChuchu_Long:
     LDA.w SprTimerA, X : CMP.b #$0A : BCC .dying
   .draw
   JSR Sprite_HelmetChuchu_Draw : BCS .dying
+if defined("ABYSS_GBC_ENEMIES_NMI_DEFINED")
+    JSL AbyssGbcEnm_Chuchu_PostDraw
+endif
     JSL Sprite_DrawShadow
   .dying
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
@@ -71,6 +74,9 @@ Sprite_HelmetChuchu_Prep:
   CMP.b #$02 : BNE +
     LDA.b #$02 : STA.w SprFrame, X
   +
+if defined("ABYSS_GBC_ENEMIES_NMI_DEFINED")
+  JSL AbyssGbcEnm_Chuchu_InitColor
+endif
   PLB
   RTL
 

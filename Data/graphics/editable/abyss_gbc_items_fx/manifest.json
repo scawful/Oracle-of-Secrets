@@ -1,0 +1,96 @@
+{
+  "generator": "Scripts/Generate/build_abyss_gbc_items_fx.py",
+  "gate": "SavedWorld ($7EF3CA) == #$40 (outdoors AND indoors)",
+  "bank_claim": "$6EA000..$6EFFFF",
+  "credits": [
+    "Nintendo / Capcom (The Legend of Zelda: Oracle of Ages & Oracle of Seasons)",
+    "oracles-disasm (github.com/Stewmath/oracles-disasm)",
+    "Mister Mike (HUD & Gear.png, Playable Characters - Link.png)",
+    "Darth RPG (Effects.png, Time Travel SFX.png)"
+  ],
+  "payload_bytes_total": 13599,
+  "swords": {
+    "L1": {
+      "bytes": 768,
+      "sha256": "068755ed2225856bcdb62e97befeec9e8242f9c7182c05212e813e9c398d6443"
+    },
+    "L2": {
+      "bytes": 768,
+      "sha256": "ac7718ddba35fec4647023c5cc47afb97bb8f6cadeade91e97d8a60a1b15c60b"
+    },
+    "L3": {
+      "bytes": 768,
+      "sha256": "b1ecbceb8ba9afe51cde6da10cc20f9c1b9a1d38c02c0561be59ff21f12cc16a"
+    },
+    "L4": {
+      "bytes": 768,
+      "sha256": "ac7718ddba35fec4647023c5cc47afb97bb8f6cadeade91e97d8a60a1b15c60b"
+    }
+  },
+  "sheets": {
+    "0x73": {
+      "slug": "abyss_spr00_default",
+      "label": "spr $00 ($73) Default/Rods/Bow/Hammer/Hook/Arrows/Beam",
+      "asm_label": "AbyssGbc_Spr00_Default",
+      "encoding": "raw_3bpp",
+      "bytes": 1536,
+      "sha256": "d27b13ac2c2b6675cb6fca14a64739596aa7fba3bfef6193d5bd0f83c6499824"
+    },
+    "0x79": {
+      "slug": "abyss_spr06_fx",
+      "label": "spr $06 ($79) Combat/Enemy/Grass/Fire FX",
+      "asm_label": "AbyssGbc_Spr06_Fx",
+      "encoding": "raw_3bpp",
+      "bytes": 1536,
+      "sha256": "ec92a8d7f258dfe4fa174ca2226b593acd89488280704ecfc0a89a862d980c90"
+    },
+    "0x7A": {
+      "slug": "abyss_spr07_fx2",
+      "label": "spr $07 ($7A) FX Continuation ($D7 Sparkle)",
+      "asm_label": "AbyssGbc_Spr07_Fx2",
+      "encoding": "raw_3bpp",
+      "bytes": 1536,
+      "sha256": "a263a0ab256abbead091016a3defda771de1507ef58abe109a4073e32ac7e1e9"
+    },
+    "0x7D": {
+      "slug": "abyss_spr0a_dungeon_pickups",
+      "label": "spr $0A ($7D) Dungeon Pickups",
+      "asm_label": "AbyssGbc_Spr0A_DungeonPickups",
+      "encoding": "raw_3bpp",
+      "bytes": 1536,
+      "sha256": "130dc87e76934bd72f0a55cf925d64a706fb82cacfe688f048b112663b1a7b8e"
+    },
+    "0x7E": {
+      "slug": "abyss_spr0b_abyss_pickups",
+      "label": "spr $0B ($7E) Eon Abyss OW Pickups",
+      "asm_label": "AbyssGbc_Spr0B_AbyssPickups",
+      "encoding": "raw_3bpp",
+      "bytes": 1536,
+      "sha256": "840db27184e7d0765bb9965f55cf0192cd1ce4266fb620a3fd1ddc25b0454957"
+    },
+    "0xD1": {
+      "slug": "abyss_spr5e_sword_slash",
+      "label": "spr $5E ($D1) Sword Slash & Numbers",
+      "asm_label": "AbyssGbc_Spr5E_SwordSlash",
+      "encoding": "lc_lz2",
+      "bytes": 957,
+      "sha256": "876ff0a652b8b6bb382ca55d306e5b27ac188d4881d18b5aa41e38284b5447f1"
+    },
+    "0xD2": {
+      "slug": "abyss_spr5f_items2",
+      "label": "spr $5F ($D2) Shovel/Quaver/Powder/Book",
+      "asm_label": "AbyssGbc_Spr5F_Items2",
+      "encoding": "lc_lz2",
+      "bytes": 1025,
+      "sha256": "108e96d863c3a64c55bd1b0e7c814b43559ced1f7151f62405043cccb73caa7f"
+    },
+    "0xD3": {
+      "slug": "abyss_spr60_items3",
+      "label": "spr $60 ($D3) Cane of Somaria/Rupees/Bomb",
+      "asm_label": "AbyssGbc_Spr60_Items3",
+      "encoding": "lc_lz2",
+      "bytes": 865,
+      "sha256": "f8c2ed1f172b6ecc2c890b19d73d78e881dd7215258e57384b1e6165b37d6ec7"
+    }
+  }
+}

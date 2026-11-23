@@ -1,0 +1,2920 @@
+{
+  "generator": "Scripts/Generate/build_abyss_gbc_minibosses.py",
+  "credits": {
+    "big_tektite": "DragonDePlatino (big_tektite_boss_dragondeplatino.png)",
+    "tloz_gb_bosses": "Mister Mike (tloz_bosses_gb_mistermike.png)",
+    "gbc_arrghus": "Deathbringer (Arrghus Game Boy-Style)",
+    "gbc_kholdstare": "Deathbringer (Kholdstare Zelda Game Boy-Style)",
+    "gbc_vaati": "Thunder Wool (Vaati Zelda Oracles of-Style)",
+    "gbc_ref_oracle_ages": "Mister Mike (Octogon, Twinrova, Ganon)"
+  },
+  "reserved_sprite_id": "$BE",
+  "bundles": [
+    {
+      "stem": "big_tektite_vram",
+      "height": 64,
+      "compiled_bytes": 4096,
+      "pal_words": [
+        0,
+        0,
+        32259,
+        18271,
+        32767,
+        5311,
+        5631,
+        14498,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "strip_rgb": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          24,
+          131,
+          255
+        ],
+        [
+          255,
+          213,
+          139
+        ],
+        [
+          255,
+          255,
+          255
+        ],
+        [
+          255,
+          41,
+          41
+        ],
+        [
+          255,
+          123,
+          41
+        ],
+        [
+          16,
+          41,
+          115
+        ],
+        [
+          5,
+          5,
+          5
+        ],
+        [
+          12,
+          16,
+          18
+        ],
+        [
+          26,
+          38,
+          44
+        ],
+        [
+          47,
+          71,
+          83
+        ],
+        [
+          75,
+          115,
+          135
+        ],
+        [
+          110,
+          170,
+          200
+        ],
+        [
+          152,
+          236,
+          22
+        ],
+        [
+          201,
+          57,
+          113
+        ]
+      ],
+      "files": {
+        "png": "Data/graphics/editable/abyss_gbc_minibosses/big_tektite_vram_editable.png",
+        "yaze_4bpp": "Data/graphics/editable/abyss_gbc_minibosses/big_tektite_vram_yaze_4bpp.bin",
+        "raw_4bpp": "Data/graphics/editable/abyss_gbc_minibosses/big_tektite_vram.4bpp",
+        "pal": "Data/graphics/editable/abyss_gbc_minibosses/big_tektite_vram.pal"
+      },
+      "sha256": {
+        "png": "b7871e768baadced34eecdef4e4818b1ffd474667e720303f91ace3a78446260",
+        "yaze_4bpp": "374cf8b093f871993a4dba52b771c087a21c3eea489f3d384779cfc774a85ee7",
+        "raw_4bpp": "374cf8b093f871993a4dba52b771c087a21c3eea489f3d384779cfc774a85ee7",
+        "pal": "400f719561641668ea3f8f176345acb87bed74ed7778b287405b046d42af57f3"
+      }
+    },
+    {
+      "stem": "big_tektite_full_sheet",
+      "height": 192,
+      "compiled_bytes": 12288,
+      "pal_words": [
+        0,
+        0,
+        32259,
+        18271,
+        32767,
+        5311,
+        5631,
+        14498,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "strip_rgb": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          24,
+          131,
+          255
+        ],
+        [
+          255,
+          213,
+          139
+        ],
+        [
+          255,
+          255,
+          255
+        ],
+        [
+          255,
+          41,
+          41
+        ],
+        [
+          255,
+          123,
+          41
+        ],
+        [
+          16,
+          41,
+          115
+        ],
+        [
+          5,
+          5,
+          5
+        ],
+        [
+          12,
+          16,
+          18
+        ],
+        [
+          26,
+          38,
+          44
+        ],
+        [
+          47,
+          71,
+          83
+        ],
+        [
+          75,
+          115,
+          135
+        ],
+        [
+          110,
+          170,
+          200
+        ],
+        [
+          152,
+          236,
+          22
+        ],
+        [
+          201,
+          57,
+          113
+        ]
+      ],
+      "files": {
+        "png": "Data/graphics/editable/abyss_gbc_minibosses/big_tektite_full_sheet_editable.png",
+        "yaze_4bpp": "Data/graphics/editable/abyss_gbc_minibosses/big_tektite_full_sheet_yaze_4bpp.bin",
+        "raw_4bpp": "Data/graphics/editable/abyss_gbc_minibosses/big_tektite_full_sheet.4bpp",
+        "pal": "Data/graphics/editable/abyss_gbc_minibosses/big_tektite_full_sheet.pal"
+      },
+      "sha256": {
+        "png": "4e6e274e530888ad57a3841670fd3b432ad0bccc5f1e6909e27b68f03021aabc",
+        "yaze_4bpp": "acedcdcfbf37d40a8edefb6adb3ca8e228c6bb61d2e90b26629951d383bb3070",
+        "raw_4bpp": "acedcdcfbf37d40a8edefb6adb3ca8e228c6bb61d2e90b26629951d383bb3070",
+        "pal": "400f719561641668ea3f8f176345acb87bed74ed7778b287405b046d42af57f3"
+      }
+    },
+    {
+      "stem": "tloz_gb_bosses",
+      "height": 160,
+      "compiled_bytes": 10240,
+      "pal_words": [
+        0,
+        0,
+        32767,
+        18175,
+        1535,
+        8866,
+        32259,
+        5183,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "strip_rgb": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          255,
+          255,
+          255
+        ],
+        [
+          255,
+          189,
+          139
+        ],
+        [
+          255,
+          123,
+          8
+        ],
+        [
+          16,
+          172,
+          65
+        ],
+        [
+          24,
+          131,
+          255
+        ],
+        [
+          255,
+          8,
+          41
+        ],
+        [
+          5,
+          5,
+          5
+        ],
+        [
+          12,
+          16,
+          18
+        ],
+        [
+          26,
+          38,
+          44
+        ],
+        [
+          47,
+          71,
+          83
+        ],
+        [
+          75,
+          115,
+          135
+        ],
+        [
+          110,
+          170,
+          200
+        ],
+        [
+          152,
+          236,
+          22
+        ],
+        [
+          201,
+          57,
+          113
+        ]
+      ],
+      "files": {
+        "png": "Data/graphics/editable/abyss_gbc_minibosses/tloz_gb_bosses_editable.png",
+        "yaze_4bpp": "Data/graphics/editable/abyss_gbc_minibosses/tloz_gb_bosses_yaze_4bpp.bin",
+        "raw_4bpp": "Data/graphics/editable/abyss_gbc_minibosses/tloz_gb_bosses.4bpp",
+        "pal": "Data/graphics/editable/abyss_gbc_minibosses/tloz_gb_bosses.pal"
+      },
+      "sha256": {
+        "png": "bdfe280087940e4a3a3d1410ffd466f2ea5c9d3478f38d1ce484b8262a8c311c",
+        "yaze_4bpp": "a6dedef615e8676f9afdd5cc37cd3658ab0dbff6e9c83214bc3e11c6111ed61e",
+        "raw_4bpp": "a6dedef615e8676f9afdd5cc37cd3658ab0dbff6e9c83214bc3e11c6111ed61e",
+        "pal": "1a667bde9b550408fc70c4ba9b2ff908e10178efed4e801f6f783d951b3019f4"
+      }
+    },
+    {
+      "stem": "gbc_dodongo_vram",
+      "height": 32,
+      "compiled_bytes": 2048,
+      "pal_words": [
+        0,
+        0,
+        32767,
+        18175,
+        1535,
+        8866,
+        32259,
+        5183,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "strip_rgb": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          255,
+          255,
+          255
+        ],
+        [
+          255,
+          189,
+          139
+        ],
+        [
+          255,
+          123,
+          8
+        ],
+        [
+          16,
+          172,
+          65
+        ],
+        [
+          24,
+          131,
+          255
+        ],
+        [
+          255,
+          8,
+          41
+        ],
+        [
+          5,
+          5,
+          5
+        ],
+        [
+          12,
+          16,
+          18
+        ],
+        [
+          26,
+          38,
+          44
+        ],
+        [
+          47,
+          71,
+          83
+        ],
+        [
+          75,
+          115,
+          135
+        ],
+        [
+          110,
+          170,
+          200
+        ],
+        [
+          152,
+          236,
+          22
+        ],
+        [
+          201,
+          57,
+          113
+        ]
+      ],
+      "files": {
+        "png": "Data/graphics/editable/abyss_gbc_minibosses/gbc_dodongo_vram_editable.png",
+        "yaze_4bpp": "Data/graphics/editable/abyss_gbc_minibosses/gbc_dodongo_vram_yaze_4bpp.bin",
+        "raw_4bpp": "Data/graphics/editable/abyss_gbc_minibosses/gbc_dodongo_vram.4bpp",
+        "pal": "Data/graphics/editable/abyss_gbc_minibosses/gbc_dodongo_vram.pal"
+      },
+      "sha256": {
+        "png": "d50d1dcca8ed659916e3602991d454af073bc549185a997d67143fac0affed98",
+        "yaze_4bpp": "391ea653001feb2523d76156ed871bffb025f427e19b0f989da24a6ad3beb761",
+        "raw_4bpp": "391ea653001feb2523d76156ed871bffb025f427e19b0f989da24a6ad3beb761",
+        "pal": "1a667bde9b550408fc70c4ba9b2ff908e10178efed4e801f6f783d951b3019f4"
+      }
+    },
+    {
+      "stem": "gbc_gleeok_vram",
+      "height": 32,
+      "compiled_bytes": 2048,
+      "pal_words": [
+        0,
+        0,
+        32767,
+        18175,
+        1535,
+        8866,
+        32259,
+        5183,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "strip_rgb": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          255,
+          255,
+          255
+        ],
+        [
+          255,
+          189,
+          139
+        ],
+        [
+          255,
+          123,
+          8
+        ],
+        [
+          16,
+          172,
+          65
+        ],
+        [
+          24,
+          131,
+          255
+        ],
+        [
+          255,
+          8,
+          41
+        ],
+        [
+          5,
+          5,
+          5
+        ],
+        [
+          12,
+          16,
+          18
+        ],
+        [
+          26,
+          38,
+          44
+        ],
+        [
+          47,
+          71,
+          83
+        ],
+        [
+          75,
+          115,
+          135
+        ],
+        [
+          110,
+          170,
+          200
+        ],
+        [
+          152,
+          236,
+          22
+        ],
+        [
+          201,
+          57,
+          113
+        ]
+      ],
+      "files": {
+        "png": "Data/graphics/editable/abyss_gbc_minibosses/gbc_gleeok_vram_editable.png",
+        "yaze_4bpp": "Data/graphics/editable/abyss_gbc_minibosses/gbc_gleeok_vram_yaze_4bpp.bin",
+        "raw_4bpp": "Data/graphics/editable/abyss_gbc_minibosses/gbc_gleeok_vram.4bpp",
+        "pal": "Data/graphics/editable/abyss_gbc_minibosses/gbc_gleeok_vram.pal"
+      },
+      "sha256": {
+        "png": "eb4e261d32e9501c8fcacbdacdb7d9fe0cf0d38199e1ee1d023f6072ae8eaca0",
+        "yaze_4bpp": "405813de35e2d1e600f9aba8fd0eb4962b1bbf290b040c9d2a4e639e3e06b2a5",
+        "raw_4bpp": "405813de35e2d1e600f9aba8fd0eb4962b1bbf290b040c9d2a4e639e3e06b2a5",
+        "pal": "1a667bde9b550408fc70c4ba9b2ff908e10178efed4e801f6f783d951b3019f4"
+      }
+    },
+    {
+      "stem": "gbc_manhandla_vram",
+      "height": 64,
+      "compiled_bytes": 4096,
+      "pal_words": [
+        0,
+        0,
+        32767,
+        18175,
+        1535,
+        8866,
+        32259,
+        17664,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "strip_rgb": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          255,
+          255,
+          255
+        ],
+        [
+          255,
+          189,
+          139
+        ],
+        [
+          255,
+          123,
+          8
+        ],
+        [
+          16,
+          172,
+          65
+        ],
+        [
+          24,
+          131,
+          255
+        ],
+        [
+          0,
+          65,
+          139
+        ],
+        [
+          5,
+          5,
+          5
+        ],
+        [
+          12,
+          16,
+          18
+        ],
+        [
+          26,
+          38,
+          44
+        ],
+        [
+          47,
+          71,
+          83
+        ],
+        [
+          75,
+          115,
+          135
+        ],
+        [
+          110,
+          170,
+          200
+        ],
+        [
+          152,
+          236,
+          22
+        ],
+        [
+          201,
+          57,
+          113
+        ]
+      ],
+      "files": {
+        "png": "Data/graphics/editable/abyss_gbc_minibosses/gbc_manhandla_vram_editable.png",
+        "yaze_4bpp": "Data/graphics/editable/abyss_gbc_minibosses/gbc_manhandla_vram_yaze_4bpp.bin",
+        "raw_4bpp": "Data/graphics/editable/abyss_gbc_minibosses/gbc_manhandla_vram.4bpp",
+        "pal": "Data/graphics/editable/abyss_gbc_minibosses/gbc_manhandla_vram.pal"
+      },
+      "sha256": {
+        "png": "57efa4a1a3fde385e0c280f3aea0243a7b25a0bd4f2bc56baedff8dfaff2899c",
+        "yaze_4bpp": "6822c9bfb676f878bf1e7d86d987dbb88d75109da5d5c0062abf42e9aa0d68ac",
+        "raw_4bpp": "6822c9bfb676f878bf1e7d86d987dbb88d75109da5d5c0062abf42e9aa0d68ac",
+        "pal": "61e9111f01bc679ce847a6259e2518e857f792c0afde8064d5ee388ca65b1b5b"
+      }
+    },
+    {
+      "stem": "gbc_arrghus",
+      "height": 96,
+      "compiled_bytes": 6144,
+      "pal_words": [
+        0,
+        0,
+        32767,
+        5183,
+        18271,
+        6879,
+        1535,
+        27,
+        32259,
+        8866,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "strip_rgb": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          255,
+          255,
+          255
+        ],
+        [
+          255,
+          8,
+          41
+        ],
+        [
+          255,
+          213,
+          139
+        ],
+        [
+          255,
+          180,
+          49
+        ],
+        [
+          255,
+          123,
+          8
+        ],
+        [
+          222,
+          0,
+          0
+        ],
+        [
+          24,
+          131,
+          255
+        ],
+        [
+          16,
+          172,
+          65
+        ],
+        [
+          5,
+          5,
+          5
+        ],
+        [
+          12,
+          16,
+          18
+        ],
+        [
+          26,
+          38,
+          44
+        ],
+        [
+          47,
+          71,
+          83
+        ],
+        [
+          75,
+          115,
+          135
+        ],
+        [
+          110,
+          170,
+          200
+        ]
+      ],
+      "files": {
+        "png": "Data/graphics/editable/abyss_gbc_minibosses/gbc_arrghus_editable.png",
+        "yaze_4bpp": "Data/graphics/editable/abyss_gbc_minibosses/gbc_arrghus_yaze_4bpp.bin",
+        "raw_4bpp": "Data/graphics/editable/abyss_gbc_minibosses/gbc_arrghus.4bpp",
+        "pal": "Data/graphics/editable/abyss_gbc_minibosses/gbc_arrghus.pal"
+      },
+      "sha256": {
+        "png": "10d5808189d949d1b8041f8a8f55615ea91c2d8d8c5aedd93e7a05b8805ed14d",
+        "yaze_4bpp": "bfb9ef04b07f6fce5de9504fa4b1c324f098870b332263329565bf27fd6239c5",
+        "raw_4bpp": "bfb9ef04b07f6fce5de9504fa4b1c324f098870b332263329565bf27fd6239c5",
+        "pal": "6d506ec83c0d309fd02c2d240d8f8805b73391c8b8dfed31adee5f997525f6f2"
+      }
+    },
+    {
+      "stem": "gbc_kholdstare_vram",
+      "height": 64,
+      "compiled_bytes": 4096,
+      "pal_words": [
+        0,
+        0,
+        32767,
+        30559,
+        28223,
+        32259,
+        16640,
+        25201,
+        29526,
+        32763,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "strip_rgb": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          255,
+          255,
+          255
+        ],
+        [
+          255,
+          213,
+          238
+        ],
+        [
+          255,
+          139,
+          222
+        ],
+        [
+          24,
+          131,
+          255
+        ],
+        [
+          0,
+          65,
+          131
+        ],
+        [
+          139,
+          156,
+          197
+        ],
+        [
+          180,
+          213,
+          230
+        ],
+        [
+          222,
+          255,
+          255
+        ],
+        [
+          5,
+          5,
+          5
+        ],
+        [
+          12,
+          16,
+          18
+        ],
+        [
+          26,
+          38,
+          44
+        ],
+        [
+          47,
+          71,
+          83
+        ],
+        [
+          75,
+          115,
+          135
+        ],
+        [
+          110,
+          170,
+          200
+        ]
+      ],
+      "files": {
+        "png": "Data/graphics/editable/abyss_gbc_minibosses/gbc_kholdstare_vram_editable.png",
+        "yaze_4bpp": "Data/graphics/editable/abyss_gbc_minibosses/gbc_kholdstare_vram_yaze_4bpp.bin",
+        "raw_4bpp": "Data/graphics/editable/abyss_gbc_minibosses/gbc_kholdstare_vram.4bpp",
+        "pal": "Data/graphics/editable/abyss_gbc_minibosses/gbc_kholdstare_vram.pal"
+      },
+      "sha256": {
+        "png": "c1c7a4a2d07ca8cbd43737df14ed4fcb5ab6ad1cee7e6d49de63b9ca07fb384e",
+        "yaze_4bpp": "02338d871dbc315afa2e27db99e70df6ac41d18577df1fda6519b2b2cd40b6a6",
+        "raw_4bpp": "02338d871dbc315afa2e27db99e70df6ac41d18577df1fda6519b2b2cd40b6a6",
+        "pal": "b25aff9ad1d4c7cc12039618bf0165e96fa9955e21619751a9a6fb55a5f7fc37"
+      }
+    },
+    {
+      "stem": "gbc_vaati",
+      "height": 64,
+      "compiled_bytes": 4096,
+      "pal_words": [
+        0,
+        0,
+        31270,
+        32695,
+        25503,
+        14111,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "strip_rgb": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          49,
+          139,
+          246
+        ],
+        [
+          189,
+          238,
+          255
+        ],
+        [
+          255,
+          230,
+          197
+        ],
+        [
+          255,
+          197,
+          106
+        ],
+        [
+          5,
+          5,
+          5
+        ],
+        [
+          12,
+          16,
+          18
+        ],
+        [
+          26,
+          38,
+          44
+        ],
+        [
+          47,
+          71,
+          83
+        ],
+        [
+          75,
+          115,
+          135
+        ],
+        [
+          110,
+          170,
+          200
+        ],
+        [
+          152,
+          236,
+          22
+        ],
+        [
+          201,
+          57,
+          113
+        ],
+        [
+          1,
+          145,
+          217
+        ],
+        [
+          64,
+          244,
+          78
+        ]
+      ],
+      "files": {
+        "png": "Data/graphics/editable/abyss_gbc_minibosses/gbc_vaati_editable.png",
+        "yaze_4bpp": "Data/graphics/editable/abyss_gbc_minibosses/gbc_vaati_yaze_4bpp.bin",
+        "raw_4bpp": "Data/graphics/editable/abyss_gbc_minibosses/gbc_vaati.4bpp",
+        "pal": "Data/graphics/editable/abyss_gbc_minibosses/gbc_vaati.pal"
+      },
+      "sha256": {
+        "png": "3d92240dc50de0122378c6db42688369e98d766d0c0514bdbd29fe7a71182bbe",
+        "yaze_4bpp": "50907b9590b8775aeb30b4f3cda457f96a02e9a1df429078fbfccf260421e078",
+        "raw_4bpp": "50907b9590b8775aeb30b4f3cda457f96a02e9a1df429078fbfccf260421e078",
+        "pal": "a5adc0f51da85c6da108a2f29bcae5f0930e8dcc4d601b702c68ec48cbbdc3ed"
+      }
+    },
+    {
+      "stem": "ref_octogon",
+      "height": 96,
+      "compiled_bytes": 6144,
+      "pal_words": [
+        0,
+        0,
+        5183,
+        18271,
+        32057,
+        32699,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "strip_rgb": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          255,
+          8,
+          41
+        ],
+        [
+          255,
+          213,
+          139
+        ],
+        [
+          205,
+          74,
+          255
+        ],
+        [
+          222,
+          238,
+          255
+        ],
+        [
+          5,
+          5,
+          5
+        ],
+        [
+          12,
+          16,
+          18
+        ],
+        [
+          26,
+          38,
+          44
+        ],
+        [
+          47,
+          71,
+          83
+        ],
+        [
+          75,
+          115,
+          135
+        ],
+        [
+          110,
+          170,
+          200
+        ],
+        [
+          152,
+          236,
+          22
+        ],
+        [
+          201,
+          57,
+          113
+        ],
+        [
+          1,
+          145,
+          217
+        ],
+        [
+          64,
+          244,
+          78
+        ]
+      ],
+      "files": {
+        "png": "Data/graphics/editable/abyss_gbc_minibosses/ref_octogon_editable.png",
+        "yaze_4bpp": "Data/graphics/editable/abyss_gbc_minibosses/ref_octogon_yaze_4bpp.bin",
+        "raw_4bpp": "Data/graphics/editable/abyss_gbc_minibosses/ref_octogon.4bpp",
+        "pal": "Data/graphics/editable/abyss_gbc_minibosses/ref_octogon.pal"
+      },
+      "sha256": {
+        "png": "c86f3c0277c542ae73ef44ccb289815490883ebd71e04bcef31790121e6a32bd",
+        "yaze_4bpp": "690708f5e8db9ef241893be3be6b3c7bcd5856460005b229f38bae87895c611a",
+        "raw_4bpp": "690708f5e8db9ef241893be3be6b3c7bcd5856460005b229f38bae87895c611a",
+        "pal": "24098d53a9cd4fb9e018041955507b2aeb05b70bef176817c2adc75ae8ef0453"
+      }
+    },
+    {
+      "stem": "ref_twinrova",
+      "height": 128,
+      "compiled_bytes": 8192,
+      "pal_words": [
+        0,
+        0,
+        5183,
+        18271,
+        32767,
+        32259,
+        6879,
+        27,
+        32430,
+        31744,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "strip_rgb": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          255,
+          8,
+          41
+        ],
+        [
+          255,
+          213,
+          139
+        ],
+        [
+          255,
+          255,
+          255
+        ],
+        [
+          24,
+          131,
+          255
+        ],
+        [
+          255,
+          180,
+          49
+        ],
+        [
+          222,
+          0,
+          0
+        ],
+        [
+          115,
+          172,
+          255
+        ],
+        [
+          0,
+          0,
+          255
+        ],
+        [
+          5,
+          5,
+          5
+        ],
+        [
+          12,
+          16,
+          18
+        ],
+        [
+          26,
+          38,
+          44
+        ],
+        [
+          47,
+          71,
+          83
+        ],
+        [
+          75,
+          115,
+          135
+        ],
+        [
+          110,
+          170,
+          200
+        ]
+      ],
+      "files": {
+        "png": "Data/graphics/editable/abyss_gbc_minibosses/ref_twinrova_editable.png",
+        "yaze_4bpp": "Data/graphics/editable/abyss_gbc_minibosses/ref_twinrova_yaze_4bpp.bin",
+        "raw_4bpp": "Data/graphics/editable/abyss_gbc_minibosses/ref_twinrova.4bpp",
+        "pal": "Data/graphics/editable/abyss_gbc_minibosses/ref_twinrova.pal"
+      },
+      "sha256": {
+        "png": "20e37171dbc94813f97a5d3b1d7bc65d86ac683b10d37469b91217ed691d3a47",
+        "yaze_4bpp": "0130091013e5474df7feff74fd6d5cf9c2b8945f30f002af2183872d37480065",
+        "raw_4bpp": "0130091013e5474df7feff74fd6d5cf9c2b8945f30f002af2183872d37480065",
+        "pal": "722ff51c178e9f296298ea3fc782371e30bccc41bfddbb472947c482df97b90e"
+      }
+    },
+    {
+      "stem": "ref_ganon",
+      "height": 128,
+      "compiled_bytes": 8192,
+      "pal_words": [
+        0,
+        31744,
+        0,
+        32767,
+        32259,
+        18271,
+        8866,
+        5183,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "strip_rgb": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          255,
+          255,
+          255
+        ],
+        [
+          24,
+          131,
+          255
+        ],
+        [
+          255,
+          213,
+          139
+        ],
+        [
+          16,
+          172,
+          65
+        ],
+        [
+          255,
+          8,
+          41
+        ],
+        [
+          5,
+          5,
+          5
+        ],
+        [
+          12,
+          16,
+          18
+        ],
+        [
+          26,
+          38,
+          44
+        ],
+        [
+          47,
+          71,
+          83
+        ],
+        [
+          75,
+          115,
+          135
+        ],
+        [
+          110,
+          170,
+          200
+        ],
+        [
+          152,
+          236,
+          22
+        ],
+        [
+          201,
+          57,
+          113
+        ]
+      ],
+      "files": {
+        "png": "Data/graphics/editable/abyss_gbc_minibosses/ref_ganon_editable.png",
+        "yaze_4bpp": "Data/graphics/editable/abyss_gbc_minibosses/ref_ganon_yaze_4bpp.bin",
+        "raw_4bpp": "Data/graphics/editable/abyss_gbc_minibosses/ref_ganon.4bpp",
+        "pal": "Data/graphics/editable/abyss_gbc_minibosses/ref_ganon.pal"
+      },
+      "sha256": {
+        "png": "79b69c57c7132ee0ec3918904c37c5e0a784e5639f6a3956e383016f96dc10f7",
+        "yaze_4bpp": "ee31f40ae3ed3144c823a83d037dee99a7bc6ec62269002c6bc0c8485f451b4c",
+        "raw_4bpp": "ee31f40ae3ed3144c823a83d037dee99a7bc6ec62269002c6bc0c8485f451b4c",
+        "pal": "f8f732ad2f2005cc1abaea3aa03950c307469aaa748dc721e1d052f7ff884486"
+      }
+    }
+  ],
+  "sheet_AC": {
+    "txt": "Data/graphics/editable/abyss_gbc_minibosses/abyss_gbc_sheet_AC.txt",
+    "lz2": "Data/graphics/editable/abyss_gbc_minibosses/abyss_gbc_sheet_AC.lz2",
+    "lz2_sha256": "e93e11a358f571e147b9b71696a61c4a59f1aa1d949bed83910dffc1e8f3e2e0",
+    "txt_sha256": "ff62b12a8d170257af9fc64714aadf6d44e93afcbe9edce1eef4abd368aa476d",
+    "lz2_bytes": 913
+  },
+  "sheet_AD": {
+    "txt": "Data/graphics/editable/abyss_gbc_minibosses/abyss_gbc_sheet_AD.txt",
+    "lz2": "Data/graphics/editable/abyss_gbc_minibosses/abyss_gbc_sheet_AD.lz2",
+    "lz2_sha256": "dced2aea4adaa89b11f2e45f9320d7c2614410d45c8103657fba5187ef1b15bb",
+    "txt_sha256": "2ba4d0c74618b996137aa6c7fccdac00c5250ed86dd4402260825f6d29f12ba3",
+    "lz2_bytes": 833
+  },
+  "asm_include": {
+    "path": "Sprites/Bosses/Generated/abyss_miniboss_data.asm",
+    "sha256": "48799bc075d7bc0fe8e06b2ddb4dfb8fab0dfad0ed157b4f6483d3768b5cec6f"
+  },
+  "big_tektite_oam": {
+    "poses": {
+      "crouch": {
+        "center_w": 48,
+        "center_h": 48,
+        "tiles": [
+          {
+            "dx": -24,
+            "dy": -40,
+            "chr": 128,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": 8,
+            "dy": -40,
+            "chr": 128,
+            "flip": true,
+            "size": 16
+          },
+          {
+            "dx": -24,
+            "dy": -24,
+            "chr": 130,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": 8,
+            "dy": -24,
+            "chr": 130,
+            "flip": true,
+            "size": 16
+          },
+          {
+            "dx": -24,
+            "dy": -8,
+            "chr": 132,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": 8,
+            "dy": -8,
+            "chr": 132,
+            "flip": true,
+            "size": 16
+          },
+          {
+            "dx": -8,
+            "dy": -32,
+            "chr": 134,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": -32,
+            "chr": 134,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": -24,
+            "chr": 135,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": -24,
+            "chr": 135,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": -16,
+            "chr": 136,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": -16,
+            "chr": 137,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": -8,
+            "chr": 138,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": -8,
+            "chr": 138,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": 0,
+            "chr": 139,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": 0,
+            "chr": 139,
+            "flip": true,
+            "size": 8
+          }
+        ]
+      },
+      "wide_idle": {
+        "center_w": 48,
+        "center_h": 48,
+        "tiles": [
+          {
+            "dx": -24,
+            "dy": -40,
+            "chr": 140,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": 8,
+            "dy": -40,
+            "chr": 140,
+            "flip": true,
+            "size": 16
+          },
+          {
+            "dx": -24,
+            "dy": -24,
+            "chr": 142,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": 8,
+            "dy": -24,
+            "chr": 160,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": -24,
+            "dy": -8,
+            "chr": 162,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": 8,
+            "dy": -8,
+            "chr": 162,
+            "flip": true,
+            "size": 16
+          },
+          {
+            "dx": -8,
+            "dy": -40,
+            "chr": 150,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": -40,
+            "chr": 150,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": -32,
+            "chr": 151,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": -32,
+            "chr": 151,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": -24,
+            "chr": 152,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": -24,
+            "chr": 152,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": -16,
+            "chr": 153,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": -16,
+            "chr": 154,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": -8,
+            "chr": 155,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": -8,
+            "chr": 155,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": 0,
+            "chr": 164,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": 0,
+            "chr": 164,
+            "flip": true,
+            "size": 8
+          }
+        ]
+      },
+      "leap": {
+        "center_w": 48,
+        "center_h": 48,
+        "tiles": [
+          {
+            "dx": -24,
+            "dy": -40,
+            "chr": 165,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": 8,
+            "dy": -40,
+            "chr": 165,
+            "flip": true,
+            "size": 16
+          },
+          {
+            "dx": -24,
+            "dy": -24,
+            "chr": 167,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": 8,
+            "dy": -24,
+            "chr": 167,
+            "flip": true,
+            "size": 16
+          },
+          {
+            "dx": -24,
+            "dy": -8,
+            "chr": 169,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": 8,
+            "dy": -8,
+            "chr": 169,
+            "flip": true,
+            "size": 16
+          },
+          {
+            "dx": -8,
+            "dy": -40,
+            "chr": 171,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": -40,
+            "chr": 171,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": -32,
+            "chr": 172,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": -32,
+            "chr": 172,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": -24,
+            "chr": 173,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": -24,
+            "chr": 174,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": -16,
+            "chr": 175,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": -16,
+            "chr": 175,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": -8,
+            "chr": 180,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": -8,
+            "chr": 180,
+            "flip": true,
+            "size": 8
+          }
+        ]
+      },
+      "stomp_left": {
+        "center_w": 80,
+        "center_h": 48,
+        "tiles": [
+          {
+            "dx": 16,
+            "dy": -40,
+            "chr": 192,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": -40,
+            "dy": -32,
+            "chr": 194,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": -16,
+            "dy": -32,
+            "chr": 196,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": 0,
+            "dy": -32,
+            "chr": 198,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": 16,
+            "dy": -24,
+            "chr": 200,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": -40,
+            "dy": -16,
+            "chr": 202,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": -24,
+            "dy": -16,
+            "chr": 204,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": -8,
+            "dy": -16,
+            "chr": 206,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": 8,
+            "dy": -16,
+            "chr": 224,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": 24,
+            "dy": -16,
+            "chr": 226,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": -40,
+            "dy": 0,
+            "chr": 187,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": -32,
+            "dy": 0,
+            "chr": 187,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": -24,
+            "dy": -24,
+            "chr": 188,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": -16,
+            "dy": 0,
+            "chr": 189,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": 0,
+            "chr": 190,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": 0,
+            "chr": 191,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 8,
+            "dy": 0,
+            "chr": 228,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 32,
+            "dy": -24,
+            "chr": 229,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 32,
+            "dy": 0,
+            "chr": 230,
+            "flip": false,
+            "size": 8
+          }
+        ]
+      },
+      "stomp_right": {
+        "center_w": 80,
+        "center_h": 48,
+        "tiles": [
+          {
+            "dx": -32,
+            "dy": -40,
+            "chr": 192,
+            "flip": true,
+            "size": 16
+          },
+          {
+            "dx": 24,
+            "dy": -32,
+            "chr": 194,
+            "flip": true,
+            "size": 16
+          },
+          {
+            "dx": 0,
+            "dy": -32,
+            "chr": 196,
+            "flip": true,
+            "size": 16
+          },
+          {
+            "dx": -16,
+            "dy": -32,
+            "chr": 198,
+            "flip": true,
+            "size": 16
+          },
+          {
+            "dx": -32,
+            "dy": -24,
+            "chr": 200,
+            "flip": true,
+            "size": 16
+          },
+          {
+            "dx": 24,
+            "dy": -16,
+            "chr": 202,
+            "flip": true,
+            "size": 16
+          },
+          {
+            "dx": 8,
+            "dy": -16,
+            "chr": 204,
+            "flip": true,
+            "size": 16
+          },
+          {
+            "dx": -8,
+            "dy": -16,
+            "chr": 206,
+            "flip": true,
+            "size": 16
+          },
+          {
+            "dx": -24,
+            "dy": -16,
+            "chr": 224,
+            "flip": true,
+            "size": 16
+          },
+          {
+            "dx": -40,
+            "dy": -16,
+            "chr": 226,
+            "flip": true,
+            "size": 16
+          },
+          {
+            "dx": 32,
+            "dy": 0,
+            "chr": 187,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": 24,
+            "dy": 0,
+            "chr": 187,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 16,
+            "dy": -24,
+            "chr": 188,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": 8,
+            "dy": 0,
+            "chr": 189,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": 0,
+            "chr": 190,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": 0,
+            "chr": 191,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": -16,
+            "dy": 0,
+            "chr": 228,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": -40,
+            "dy": -24,
+            "chr": 229,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": -40,
+            "dy": 0,
+            "chr": 230,
+            "flip": true,
+            "size": 8
+          }
+        ]
+      },
+      "wide_eye_r": {
+        "center_w": 48,
+        "center_h": 48,
+        "tiles": [
+          {
+            "dx": -24,
+            "dy": -40,
+            "chr": 140,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": 8,
+            "dy": -40,
+            "chr": 140,
+            "flip": true,
+            "size": 16
+          },
+          {
+            "dx": -24,
+            "dy": -24,
+            "chr": 142,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": 8,
+            "dy": -24,
+            "chr": 160,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": -24,
+            "dy": -8,
+            "chr": 162,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": 8,
+            "dy": -8,
+            "chr": 162,
+            "flip": true,
+            "size": 16
+          },
+          {
+            "dx": -8,
+            "dy": -40,
+            "chr": 150,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": -40,
+            "chr": 150,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": -32,
+            "chr": 151,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": -32,
+            "chr": 151,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": -24,
+            "chr": 152,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": -24,
+            "chr": 152,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": -16,
+            "chr": 231,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": -16,
+            "chr": 232,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": -8,
+            "chr": 233,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": -8,
+            "chr": 234,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": 0,
+            "chr": 164,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": 0,
+            "chr": 164,
+            "flip": true,
+            "size": 8
+          }
+        ]
+      },
+      "wide_eye_dl": {
+        "center_w": 48,
+        "center_h": 48,
+        "tiles": [
+          {
+            "dx": -24,
+            "dy": -40,
+            "chr": 140,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": 8,
+            "dy": -40,
+            "chr": 140,
+            "flip": true,
+            "size": 16
+          },
+          {
+            "dx": -24,
+            "dy": -24,
+            "chr": 142,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": 8,
+            "dy": -24,
+            "chr": 160,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": -24,
+            "dy": -8,
+            "chr": 162,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": 8,
+            "dy": -8,
+            "chr": 162,
+            "flip": true,
+            "size": 16
+          },
+          {
+            "dx": -8,
+            "dy": -40,
+            "chr": 150,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": -40,
+            "chr": 150,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": -32,
+            "chr": 151,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": -32,
+            "chr": 151,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": -24,
+            "chr": 152,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": -24,
+            "chr": 152,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": -16,
+            "chr": 231,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": -16,
+            "chr": 235,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": -8,
+            "chr": 233,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": -8,
+            "chr": 236,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": 0,
+            "chr": 164,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": 0,
+            "chr": 164,
+            "flip": true,
+            "size": 8
+          }
+        ]
+      },
+      "wide_eye_dr": {
+        "center_w": 48,
+        "center_h": 48,
+        "tiles": [
+          {
+            "dx": -24,
+            "dy": -40,
+            "chr": 140,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": 8,
+            "dy": -40,
+            "chr": 140,
+            "flip": true,
+            "size": 16
+          },
+          {
+            "dx": -24,
+            "dy": -24,
+            "chr": 142,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": 8,
+            "dy": -24,
+            "chr": 160,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": -24,
+            "dy": -8,
+            "chr": 162,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": 8,
+            "dy": -8,
+            "chr": 162,
+            "flip": true,
+            "size": 16
+          },
+          {
+            "dx": -8,
+            "dy": -40,
+            "chr": 150,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": -40,
+            "chr": 150,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": -32,
+            "chr": 151,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": -32,
+            "chr": 151,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": -24,
+            "chr": 152,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": -24,
+            "chr": 152,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": -16,
+            "chr": 231,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": -16,
+            "chr": 231,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": -8,
+            "chr": 237,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": -8,
+            "chr": 233,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": 0,
+            "chr": 164,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": 0,
+            "chr": 164,
+            "flip": true,
+            "size": 8
+          }
+        ]
+      },
+      "wide_eye_blink": {
+        "center_w": 48,
+        "center_h": 48,
+        "tiles": [
+          {
+            "dx": -24,
+            "dy": -40,
+            "chr": 140,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": 8,
+            "dy": -40,
+            "chr": 140,
+            "flip": true,
+            "size": 16
+          },
+          {
+            "dx": -24,
+            "dy": -24,
+            "chr": 142,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": 8,
+            "dy": -24,
+            "chr": 160,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": -24,
+            "dy": -8,
+            "chr": 162,
+            "flip": false,
+            "size": 16
+          },
+          {
+            "dx": 8,
+            "dy": -8,
+            "chr": 162,
+            "flip": true,
+            "size": 16
+          },
+          {
+            "dx": -8,
+            "dy": -40,
+            "chr": 150,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": -40,
+            "chr": 150,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": -32,
+            "chr": 151,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": -32,
+            "chr": 151,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": -24,
+            "chr": 152,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": -24,
+            "chr": 152,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": -16,
+            "chr": 235,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": -16,
+            "chr": 231,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": -8,
+            "chr": 238,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": -8,
+            "chr": 233,
+            "flip": true,
+            "size": 8
+          },
+          {
+            "dx": -8,
+            "dy": 0,
+            "chr": 164,
+            "flip": false,
+            "size": 8
+          },
+          {
+            "dx": 0,
+            "dy": 0,
+            "chr": 164,
+            "flip": true,
+            "size": 8
+          }
+        ]
+      }
+    },
+    "pal_words": [
+      0,
+      0,
+      32259,
+      18271,
+      32767,
+      5311,
+      5631,
+      14498,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "dodongo_oam": {
+    "pal_words": [
+      0,
+      0,
+      32767,
+      18175,
+      1535,
+      8866,
+      32259,
+      5183,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "frames": {
+      "down_0": [
+        [
+          -8,
+          -12,
+          128,
+          false,
+          16
+        ]
+      ],
+      "down_1": [
+        [
+          -8,
+          -12,
+          130,
+          false,
+          16
+        ]
+      ],
+      "up_0": [
+        [
+          -8,
+          -12,
+          132,
+          false,
+          16
+        ]
+      ],
+      "up_1": [
+        [
+          -8,
+          -12,
+          134,
+          false,
+          16
+        ]
+      ],
+      "right_0": [
+        [
+          -16,
+          -12,
+          136,
+          false,
+          16
+        ],
+        [
+          0,
+          -12,
+          138,
+          false,
+          16
+        ]
+      ],
+      "right_1": [
+        [
+          -16,
+          -12,
+          140,
+          false,
+          16
+        ],
+        [
+          0,
+          -12,
+          142,
+          false,
+          16
+        ]
+      ],
+      "left_0": [
+        [
+          0,
+          -12,
+          136,
+          true,
+          16
+        ],
+        [
+          -16,
+          -12,
+          138,
+          true,
+          16
+        ]
+      ],
+      "left_1": [
+        [
+          0,
+          -12,
+          140,
+          true,
+          16
+        ],
+        [
+          -16,
+          -12,
+          142,
+          true,
+          16
+        ]
+      ],
+      "bloat_right": [
+        [
+          -16,
+          -12,
+          160,
+          false,
+          16
+        ],
+        [
+          0,
+          -12,
+          162,
+          false,
+          16
+        ]
+      ],
+      "bloat_left": [
+        [
+          0,
+          -12,
+          160,
+          true,
+          16
+        ],
+        [
+          -16,
+          -12,
+          162,
+          true,
+          16
+        ]
+      ]
+    }
+  },
+  "gleeok_oam": {
+    "pal_words": [
+      0,
+      0,
+      32767,
+      18175,
+      1535,
+      8866,
+      32259,
+      5183,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "body_tiles": [
+      [
+        -16,
+        -24,
+        128,
+        false,
+        16
+      ],
+      [
+        0,
+        -24,
+        130,
+        false,
+        16
+      ],
+      [
+        -16,
+        -8,
+        160,
+        false,
+        16
+      ],
+      [
+        0,
+        -8,
+        162,
+        false,
+        16
+      ]
+    ],
+    "head_chrs": {
+      "orb": [
+        132,
+        148
+      ],
+      "closed": [
+        133,
+        149
+      ],
+      "open": [
+        134,
+        150
+      ]
+    }
+  },
+  "kholdstare_oam": {
+    "pal_words": [
+      0,
+      0,
+      32767,
+      30559,
+      28223,
+      32259,
+      16640,
+      25201,
+      29526,
+      32763,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "frames": [
+      [
+        128,
+        130,
+        160,
+        162
+      ],
+      [
+        132,
+        134,
+        164,
+        166
+      ],
+      [
+        136,
+        138,
+        168,
+        170
+      ],
+      [
+        140,
+        142,
+        172,
+        174
+      ],
+      [
+        192,
+        194,
+        224,
+        226
+      ],
+      [
+        196,
+        198,
+        228,
+        230
+      ],
+      [
+        200,
+        202,
+        232,
+        234
+      ],
+      [
+        204,
+        206,
+        236,
+        238
+      ]
+    ]
+  }
+}

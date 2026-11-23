@@ -476,6 +476,16 @@ FindEntrance:
   LDA.l Overworld_ExpandedEntranceID, X
 
   .commit_entrance_id
+if defined("PART00_POLISH_DEFINED")
+  JSL Part00_CheckIntroLockedEntrance
+  BCC +
+    LDA.w $04B8 : BNE .intro_door_locked
+      LDA.b #$01 : STA.w $04B8
+      LDA.b #$3C : STA.w $012E ; SFX2.$3C locked/error buzz (no follower message)
+    .intro_door_locked
+    BRA .no_entrance_found
+  +
+endif
   PHA
 if defined("ENABLE_HORSE_FORM")
 if !ENABLE_HORSE_FORM == 1

@@ -2,6 +2,7 @@
 
 incsrc Core/sprite_macros.asm
 incsrc "Sprites/sprite_registry_ids.asm"
+!ABYSS_GBC_ENEMIES_NMI_DEFINED = 1
 
 ; =========================================================
 ; Bank $30
@@ -100,6 +101,10 @@ incsrc "Sprites/NPCs/mermaid.asm"
 incsrc "Sprites/NPCs/maple.asm"
 %log_end("maple", !LOG_SPRITES)
 
+%log_start("maple_event", !LOG_SPRITES)
+incsrc "Sprites/NPCs/maple_event.asm"
+%log_end("maple_event", !LOG_SPRITES)
+
 ; Wisdom dream scene: whole file under !ENABLE_DREAM_WISDOM_SCENE.
 %log_start("dream_wisdom", !LOG_SPRITES)
 incsrc "Sprites/NPCs/dream_wisdom.asm"
@@ -115,6 +120,7 @@ incsrc "Sprites/NPCs/dream_rooms.asm"
 incsrc "Sprites/NPCs/dream_power.asm"
 %log_end("dream_power", !LOG_SPRITES)
 
+!ABYSS_MINIBOSS_HOOKS = 1
 %log_start("manhandla", !LOG_SPRITES)
 incsrc "Sprites/Bosses/manhandla.asm"
 %log_end("manhandla", !LOG_SPRITES)
@@ -213,6 +219,7 @@ Graphics_Transfer:
   +
 
   JSL D8Boss_LoadGfx ; room $96 only (Sprites/Bosses/d8_boss.asm)
+  JSL AbyssGbc_GraphicsTransfer ; Eon Abyss ($7EF3CA == #$40) mini-boss & GBC Manhandla
 
   PLB
   PLY
@@ -668,3 +675,20 @@ assert pc() <= $2CF800, "Bank $2C sprite stream overlaps thin ice slot"
 
 ; Default-off D8 Farore room graphics support.
 incsrc "Sprites/NPCs/farore_d8_graphics.asm"
+
+; Eon Abyss GBC mini-bosses & boss skins: strictly Bank $71/$72 ($718000..$72FFFF).
+; Zero bytes consumed in Bank $2B/$2C/$30-$32.
+AbyssGbcMiniBoss_PC_Before = pc()
+pushpc
+org $718000 ; @manifest-org-bank=$71
+  %log_start("abyss_gbc_minibosses", !LOG_SPRITES)
+  incsrc "Sprites/Bosses/abyss_big_tektite.asm"
+  incsrc "Sprites/Bosses/abyss_gbc_minibosses.asm"
+  assert pc() <= $720000, "Abyss GBC mini-boss code exceeded Bank $71"
+  %log_end("abyss_gbc_minibosses", !LOG_SPRITES)
+pullpc
+AbyssGbcMiniBoss_PC_After = pc()
+assert AbyssGbcMiniBoss_PC_After == AbyssGbcMiniBoss_PC_Before, "abyss_gbc_minibosses consumed Bank $2C cursor bytes"
+
+; Lane 7 Eon Abyss GBC enemy skins + variants (Bank $6F/$70 only; 0 B in $2B/$2C/$32).
+incsrc "Sprites/Enemies/abyss_gbc_enemies.asm"

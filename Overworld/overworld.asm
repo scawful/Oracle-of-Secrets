@@ -191,15 +191,81 @@ LoadOverworldPitAreas:
 ; calling Overworld_GetPitDestination ($1BB860). If camera scroll $E8 is desynced
 ; or clamped on Final Sanctum (OW $4D), $1BB860 can miss the four hole rows and
 ; fall back to Chris Houlihan ($82) while clearing $7EF3CA to Light World ($00).
-; OW $4D only has one pit destination (Entrance $7B -> Room $0002 in Dark World).
+; OW $4D only has one pit destination (Entrance $7B -> Room $0002 in Dark World)
+; and OW $23 only has one pit destination (Entrance $80 -> Room $00FE).
+; Jumping off the cliff north of $80 drops Link before $E8 catches up, which
+; can also hit the $82 Chris Houlihan fallback.
 Overworld_ResolvePitDestination:
 {
   JSL Overworld_GetPitDestination
-  LDA.b $8A : CMP.b #$4D : BNE .done
   LDA.w $010E : CMP.b #$82 : BNE .done
+  LDA.b $8A
+  CMP.b #$23 : BEQ .wayward_hole
+  CMP.b #$4D : BNE .done
     LDA.b #$7B : STA.w $010E
     LDA.b #$40 : STA.l $7EF3CA
   .done
+  RTL
+
+  .wayward_hole
+  LDA.b #$80 : STA.w $010E
+  STZ.w $010F
+  RTL
+}
+
+; OverworldScrollTransition target clamp ($02C057, M=16, X=8, DB=$02).
+; Mosaic transitions ($11=$0D..$14) skip smooth pre-alignment ($02F200),
+; and smooth alignment leaves Up/Left unaligned. When $E2/$E8 is not
+; congruent to $0610,Y (mod 8) -- e.g. $0D2B exiting Link's house ($104),
+; $0C1B exiting cave $2F, or $0B1E left by Up's -2 nudge when returning
+; south -- stepping +/-8 misses `CMP $0610,Y` forever and scrolls off-map.
+; Clamp any overshoot cleanly to $0610,Y. Preserves X ($20,X idx), Y (dir*2).
+Overworld_ClampScrollTarget:
+{
+  LDA.b $00
+  CMP.w $0610, Y
+  BEQ .reached
+
+  TYA
+  BIT.w #$0002                    ; bit 1: 0/4 (Up/Left) = -8, 2/6 (Down/Right) = +8
+  BNE .positive_step
+
+  LDA.b $00
+  SEC : SBC.w $0610, Y
+  BEQ .clamp
+  BMI .clamp
+  BRA .keep_scrolling
+
+  .positive_step
+  LDA.b $00
+  SEC : SBC.w $0610, Y
+  BPL .clamp
+
+  .keep_scrolling
+  LDA.w #$0001                    ; Z=0 -> continue scrolling
+  RTL
+
+  .clamp
+  PHX                             ; preserve Link coord X (0=V, 2=H)
+  LDX.b #$00                      ; H ($E0/$E2)
+  CPY.b #$04
+  BCS +
+    LDX.b #$06                    ; V ($E6/$E8)
+  +
+  LDA.w $0610, Y
+  STA.b $E2, X
+  LDA.b $E0, X                    ; keep Pyramid $96 / Snow relative BG1 intact
+  CMP.b $00
+  BNE +
+    LDA.w $0610, Y
+    STA.b $E0, X
+  +
+  LDA.w $0610, Y
+  STA.b $00
+  PLX
+
+  .reached
+  LDA.w #$0000                    ; Z=1 -> scroll target reached
   RTL
 }
 
@@ -239,6 +305,19 @@ org $0794D9 ; @hook module=Overworld
   assert pc() == $0794E8
 
 org $1AF5C3 : CMP.b #$4B ; Fortress ceremony waterfall (Fortress moved $5E -> $4B)
+
+; Clamp off-phase camera overshoot in OverworldScrollTransition ($02C057)
+pushpc
+org $02BFFA
+OverworldScrollTransition_KeepScrolling:
+pullpc
+
+assert read4($02C057) == $10D900A5 && read3($02C05B) == $9CD006, "OverworldScrollTransition clamp hook site changed"
+org $02C057 ; @hook module=Overworld name=Overworld_ClampScrollTarget kind=jsl target=Overworld_ClampScrollTarget expected_m=16 expected_x=8 protected_size=7
+  JSL Overworld_ClampScrollTarget
+  BNE OverworldScrollTransition_KeepScrolling
+  NOP
+assert pc() == $02C05E
 
 ; [W3 owner: Overworld] USDASM #EXIT_0EF581 ($0EF581) & FlashGanonTowerPalette ($0EF587): flash on DW areas $73/$75/$7D (was $43/$45/$47); see W3 audit #_0EF622 note.
 org $0EF581

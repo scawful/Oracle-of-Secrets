@@ -1369,9 +1369,12 @@ SpriteSFX_QueueSFX3WithPan = $0DBB8A
 !Slot1Owner_MmDeku        = $04     ; Held post-Beta-1 registration slot
 !Slot1Owner_SeaZoraCast   = $05     ; Held post-Beta-1 registration slot
 !Slot1Owner_MmHms         = $06     ; Held post-Beta-1 registration slot
-!Slot1Owner_Count         = $07
+!Slot1Owner_MapleEvent    = $07     ; World-aware Overworld Maple Event (MC LW / GBC Abyss)
+!Slot1Owner_AbyssGbcEnm   = $08     ; Lane 7 Eon Abyss GBC Enemy variants ($47/$49/$4D/$B4)
+!Slot1Owner_Count         = $09
+assert !Slot1Owner_Count <= 12, "Slot1_Lane* arrays hold at most 12 owners (0..11)"
 
-Slot1_ActiveOwner         = $7E022C ; 1B: 0=none, 1..6=registered Slot-1 owner ID
+Slot1_ActiveOwner         = $7E022C ; 1B: 0=none, 1..8=registered Slot-1 owner ID
 Slot1_Stage               = $7E022D ; 1B: $00=idle/resident, $80..$87=active streaming chunk
 Slot1_SubState            = $7E022E ; 1B: active lane pack/sub-pack index (e.g. Wayward pack 0/1)
 Slot1_ArbiterActive       = $7E022F ; 1B: $01 while NmiArbiter_BeginVBlank initialized this frame
@@ -1384,13 +1387,13 @@ Slot1_TransferBytes       = $7E0238 ; 2B: requested byte budget for active Slot-
 Slot1_ArbiterSpare        = $7E023A ; 6B reserved ($7E023A..$7E023F)
 assert Slot1_ArbiterSpare+6 <= $7E0268, "NMI arbiter LowRAM collided with switch_hook ($0268)"
 
-Slot1_LaneVramMirror      = $7F5F02 ; 8B: per-owner stage/state mirror indexed by owner 0..7
-Slot1_LaneAreaCache       = $7F5F0A ; 8B: per-owner last area/room key indexed by owner 0..7
-Slot1_LaneIndCache        = $7F5F12 ; 8B: per-owner last indoor flag indexed by owner 0..7
+Slot1_LaneVramMirror      = $7F5F02 ; 12B ($7F5F02..$7F5F0D): per-owner stage/state mirror
+Slot1_LaneAreaCache       = $7F5F0E ; 12B ($7F5F0E..$7F5F19): per-owner last area/room key
 NmiArbiter_YieldCount     = $7F5F1A ; 2B: cumulative Slot-1 yields (P2 mutex or budget overrun)
 NmiArbiter_Slot1XferCnt   = $7F5F1C ; 2B: cumulative Slot-1 256B stage transfers executed
 NmiArbiter_AnimYieldCnt   = $7F5F1E ; 2B: cumulative AnimBG yields
 NmiArbiter_DiagFlags      = $7F5F20 ; 2B: diagnostic status flags ($7F5F20..$7F5F21)
+assert Slot1_LaneAreaCache+12 <= NmiArbiter_YieldCount, "Slot1_Lane* overlapped NmiArbiter counters"
 assert NmiArbiter_DiagFlags+2 <= $7F5F22, "NMI arbiter WRAM block exceeded 32 bytes ($7F5F02..$7F5F21)"
 
 ; =============================================================================
@@ -1428,6 +1431,19 @@ assert GaroDuel_Facing < $7F5F82, "Garo WRAM overlapped MinecartTrack_Magic ($7F
 MinecartTrack_Magic   = $7F5F82 ; word: $5452 ("TR") armed when a 0x57-0x5A track draws
 MinecartTrack_RoomTag = $7F5F84 ; word: room ID ($A0) matching the armed draw pass
 assert MinecartTrack_Magic >= $7F5F82 && MinecartTrack_RoomTag+2 <= $7F5FA2, "MinecartTrack WRAM escaped $7F5F82-$7F5FA1"
+
+; Eon Abyss GBC mini-boss VRAM/palette/shockwave runtime slice ($7F5F86..$7F5FA1).
+AbyssBoss_NmiState   = $7F5F86 ; $00=idle, $80..$8F=16x256B NMI stages -> $5800..$5FFF, $01=loaded
+AbyssBoss_LoadedKind = $7F5F87 ; 0=none, 1=BigTektite, 2=Dodongo, 3=Kholdstare, 4=Gleeok, 5=Manhandla
+AbyssBoss_LastRoom   = $7F5F88 ; 2B cached room ID ($A0) matching uploaded VRAM
+AbyssBoss_PalKind    = $7F5F8A ; cached SP-6 palette id (bit 7 = angry/vulnerable pulse)
+AbyssBoss_QuakeTimer = $7F5F8B ; local quake frames after stomp shockwave
+AbyssBoss_ShockTimer = $7F5F8C ; shockwave burst countdown
+AbyssBoss_ShockX     = $7F5F8D ; 2B room X of shockwave ring
+AbyssBoss_ShockY     = $7F5F8F ; 2B room Y of shockwave ring
+AbyssBoss_ActiveSlot = $7F5F91 ; active boss slot for NMI / shockwave coordination
+AbyssBoss_WramEnd    = $7F5F92
+assert AbyssBoss_WramEnd <= $7F5FA2, "AbyssBoss WRAM escaped $7F5F86..$7F5FA1"
 
 ; Col 21 Main Items volatile runtime state (Items/col21_items.asm, Bank $69).
 ; Exclusive 52-byte slice inside vanilla-free UNUSED_7F5F02 ($7F5FC2..$7F5FF5),
@@ -1486,3 +1502,48 @@ Lens_SavedColB        = $7F5FF2 ; saved $9E (COLDATA B)
 Col21_WramEnd         = $7F5FF4
 assert Col21_WramStart == $7F5FC2 && Col21_WramEnd == $7F5FF4
 assert Col21_WramEnd <= $7F6000, "Col 21 items WRAM overlapped DMGTABLE ($7F6000)"
+
+; World-aware Overworld Maple Event transient WRAM ($7F5A58..$7F5A88 inside UNUSED_7F5A58..$7F5AFF).
+!MAPLE_EVENT_WRAM_DEFINED = 1
+MapleEvent_VramState     = $7F5A58 ; 1B: 0=idle, $80..$87=8x256B NMI stages, $01=live ($5400-$57FF)
+MapleEvent_LastArea      = $7F5A59 ; 1B: cached $8A overworld area
+MapleEvent_LastWorld     = $7F5A5A ; 1B: cached SavedWorld $7EF3CA ($00=LW, $40=Abyss, $FF=unset)
+MapleEvent_PalSynced     = $7F5A5B ; 1B: 0=unsynced, 1=SP-6 synced for current event
+MapleEvent_PalHour       = $7F5A5C ; 1B: cached TimeState.Hours ($FF=unset)
+MapleEvent_PalSaved      = $7F5A5D ; 1B: 0=none, 1=original SP-6 C1..C15 backed up
+MapleEvent_SavedPalBuf   = $7F5A5E ; 30B ($7F5A5E..$7F5A7B): saved PALB_SPR6A+2..+30 words
+MapleEvent_DebugTrigger  = $7F5A7C ; 1B: deterministic test mailbox (1=force spawn if eligible)
+MapleEvent_Cooldown      = $7F5A7D ; 1B: post-event cooldown frames before re-trigger
+MapleEvent_KillHookSeen  = $7F5A7E ; 1B: diagnostic outdoor kill counter incremented by hook
+MapleEvent_ActiveSlot    = $7F5A7F ; 1B: $FF=none, 0..15=live Sprite_MapleEvent slot
+MapleEvent_BroomXLo      = $7F5A80 ; 1B: detached broom world X low byte
+MapleEvent_BroomXHi      = $7F5A81 ; 1B: detached broom world X high byte
+MapleEvent_BroomYLo      = $7F5A82 ; 1B: detached broom world Y low byte
+MapleEvent_BroomYHi      = $7F5A83 ; 1B: detached broom world Y high byte
+MapleEvent_DropSlots     = $7F5A84 ; 5B ($7F5A84..$7F5A88): spawned collectible sprite slots ($FF=empty)
+MapleEvent_WramEnd       = $7F5A89
+assert MapleEvent_WramEnd <= $7F5A90, "MapleEvent transient WRAM overlapped AbyssGbc_ItemsFx ($7F5A90)"
+
+; Reserved inside UNUSED_7F5A58: $7F5A90..$7F5A9F = AbyssGbc_ItemsFx_* (Items/abyss_gbc_items_fx.asm)
+
+; Lane 7 Eon Abyss GBC Enemy WRAM ($7F5AA0..$7F5AAF inside UNUSED_7F5A58)
+!ABYSS_GBC_ENEMIES_WRAM_DEFINED = 1
+AbyssGbcEnm_VariantsVramState = $7F5AA0 ; 0=idle, $80..$87=8-stage NMI DMA, $01=live ($5400-$57FF)
+AbyssGbcEnm_VariantsArea      = $7F5AA1 ; cached $8A (OW) or $A0 low byte (UW)
+AbyssGbcEnm_VariantsInd       = $7F5AA2 ; cached $00 (OW) or $80|($A1&1) (UW)
+AbyssGbcEnm_PoesStage         = $7F5AA3 ; reserved Poe Abyss 3-stage tag
+assert AbyssGbcEnm_PoesStage < $7F5AB0, "AbyssGbcEnm WRAM overlapped AbyssNpc ($7F5AB0)"
+
+; Eon Abyss GBC NPCs runtime Slot-3 & palette cache ($7F5AB0..$7F5AB6 inside UNUSED_7F5A58)
+AbyssNpc_LoadedPack  = $7F5AB0 ; 1B: active runtime pack ID (0..7), $FF = uninit
+AbyssNpc_AreaKeyLo   = $7F5AB1 ; 1B: cached $A0 low byte (UW) or $8A (OW)
+AbyssNpc_AreaKeyHi   = $7F5AB2 ; 1B: cached $A1 (UW) or $80 (OW)
+AbyssNpc_VramMode    = $7F5AB3 ; 1B: 0=full $C0..$FF, 1=low $C0..$DF, 2=high $E0..$FF
+AbyssNpc_Pal5Tag     = $7F5AB4 ; 1B: reserved palette 5 cache tag
+AbyssNpc_Pal6Tag     = $7F5AB5 ; 1B: reserved palette 6 cache tag
+AbyssNpc_AnimTick    = $7F5AB6 ; 1B: shared animation counter
+assert AbyssNpc_AnimTick+1 <= $7F5AC0, "AbyssNpc WRAM overlapped Slot1_LaneIndCache ($7F5AC0)"
+
+; Extended 12-owner Slot-1 indoor cache ($7F5AC0..$7F5ACB inside UNUSED_7F5A58; leaves $7F5ACC..$7F5AFF free)
+Slot1_LaneIndCache   = $7F5AC0 ; 12B ($7F5AC0..$7F5ACB): per-owner last indoor flag
+assert Slot1_LaneIndCache+12 <= $7F5B00, "Slot1_LaneIndCache overlapped TEXTDECOMP ($7F5B00)"

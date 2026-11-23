@@ -8,11 +8,11 @@
 
 | Metric | Count |
 |---|---:|
-| Tracked Custom / Hooked Sprite IDs | 65 |
-| Total Tracked Sprite + Subtype / World Entries | 194 |
-| Multi-Variant / Multi-World / Parameterized IDs | 41 |
+| Tracked Custom / Hooked Sprite IDs | 70 |
+| Total Tracked Sprite + Subtype / World Entries | 211 |
+| Multi-Variant / Multi-World / Parameterized IDs | 44 |
 | Parameterized Encounter-Index Sprites (`subtype=*`) | 3 |
-| Named ASM Subtype Constants (`!Sub_*`) | 146 |
+| Named ASM Subtype Constants (`!Sub_*`) | 161 |
 
 ## Multi-Variant & Subtype Families (Quick Lookup)
 
@@ -35,6 +35,8 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$34` (52) | River Zora (6 variants: Coral-Teal Walk / Coral-Teal Swim / Swamp Jade Walk / ...) | `subtype` | `$00` River Zora (Coral-Teal Walk) (`!Sub_RiverZora_Walk`)<br>`$01` River Zora (Coral-Teal Swim) (`!Sub_RiverZora_Swim`)<br>`$02` River Zora (Swamp Jade Walk) (`!Sub_RiverZora_JadeWalk`)<br>`$03` River Zora (Swamp Jade Swim) (`!Sub_RiverZora_JadeSwim`)<br>`$04` River Zora (Cobalt Walk) (`!Sub_RiverZora_CobaltWalk`)<br>`$05` River Zora (Cobalt Swim) (`!Sub_RiverZora_CobaltSwim`) |
 | `$3E` (62) | Wind Tribe Elder Gregal / Wind Tribe Maiden Hailey / Wind Tribe Matriarch Siroc / Wind Tribe Sky Scholar | `subtype`, `room_or_area` | `$00` Wind Tribe Elder Gregal [Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D] (`!Sub_WindTribe_Gregal`)<br>`$01` Wind Tribe Maiden Hailey [Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D] (`!Sub_WindTribe_Hailey`)<br>`$02` Wind Tribe Matriarch Siroc [Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D] (`!Sub_WindTribe_Siroc`)<br>`$03` Wind Tribe Sky Scholar [Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D] (`!Sub_WindTribe_Scholar`) |
 | `$46` (70) | Ganon Ball (Energy Volley / Fire Bat) | `subtype`, `room_or_area` | `$00` Ganon Ball (Energy Volley) [UW / Room $0000] (`!Sub_GanonBall_Orb`)<br>`$01` Ganon Ball (Fire Bat) [UW / Room $0000] (`!Sub_GanonBall_Bat`) |
+| `$47` (71) | Torch Slug (Eon Abyss) / Freeze Slug (Eon Abyss) / Torch Slug Fire Hazard / Freeze Slug Ice Crystal | `subtype` | `$00` Torch Slug (Eon Abyss) [Eon] (`!Sub_TorchFreezeSlug_Torch`)<br>`$01` Freeze Slug (Eon Abyss) [Eon] (`!Sub_TorchFreezeSlug_Freeze`)<br>`$02` Torch Slug Fire Hazard [Eon] (`!Sub_TorchFreezeSlug_FireTrail`)<br>`$03` Freeze Slug Ice Crystal [Eon] (`!Sub_TorchFreezeSlug_IceCrystal`) |
+| `$49` (73) | Caromadillo (Red / Orange) | `subtype` | `$00` Caromadillo (Red) [Eon] (`!Sub_Caromadillo_Red`)<br>`$01` Caromadillo (Orange) [Eon] (`!Sub_Caromadillo_Orange`) |
 | `$52` (82) | Collectible (Pineapple & Seashell / Meadow Blade / Rock Meat / Early Gust Jar) | `world`, `room_or_area` | `$00` Collectible (Pineapple & Seashell)<br>`$00` Collectible (Meadow Blade) [Eon / OW $58]<br>`$00` Collectible (Rock Meat) [OW $5E/$B0-$B1/$B8-$B9]<br>`$00` Collectible (Early Gust Jar) [SW $A4] |
 | `$73` (115) | Farore (Oracle of Secrets) / Hyrule Dream Actors (By Room) / Dream Actor (Wisdom Captain) (+6 more) | `subtype`, `world`, `room_or_area` | `$00` Farore (Oracle of Secrets) [LW / Overworld] (`!Sub_Farore_Default`)<br>`$00` Hyrule Dream Actors (By Room) [Indoors]<br>`$D1` Dream Actor (Wisdom Captain) [UW / Room $0051] (`!Sub_Farore_DreamWisdomCaptain`)<br>`$D2` Dream Actor (Wisdom Farore Director) [UW / Room $0051] (`!Sub_Farore_DreamWisdomFarore`)<br>`$D3` Dream Actor (Power King) [UW / Room $0000] (`!Sub_Farore_DreamPowerKing`)<br>`$D4` Dream Actor (Power Farore Director) [UW / Rooms $0000/$0051] (`!Sub_Farore_DreamPowerFarore`)<br>`$D5` Dream Actor (Wisdom Fall Soldier 0-2) [UW / Room $0051] (`!Sub_Farore_DreamWisdomMan0`)<br>`$D8` Dream Actor (Kydrog Silhouette) [UW / Room $0051] (`!Sub_Farore_DreamWisdomSilhouette`)<br>`$D8` Farore (D8 Companion) [UW / D8 Rooms $0090-$00A6] (`!Sub_Farore_D8Companion`) |
 | `$77` (119) | Deku Flower / Beach Whirlpool (OW $3D) | `world`, `room_or_area` | `$00` Deku Flower<br>`$00` Beach Whirlpool (OW $3D) [LW / OW $3D] |
@@ -49,9 +51,10 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$AF` (175) | Mineswitch (Channel Index) | `subtype_parameter` | `*` Mineswitch (Channel Index) [UW] |
 | `$B0` (176) | Switch Track (Channel Index) | `subtype_parameter` | `*` Switch Track (Channel Index) [UW] |
 | `$B1` (177) | Puffstool / Puffstool Spore (Projectile) | `subtype` | `$00` Puffstool (`!Sub_Puffstool_Default`)<br>`$01` Puffstool Spore (Projectile) (`!Sub_Puffstool_Spore`) |
-| `$B4` (180) | Night Poe (Nighttime OW / Always Active) | `subtype` | `$00` Night Poe (Nighttime OW) (`!Sub_NightPoe_NightOW`)<br>`$01` Night Poe (Always Active) (`!Sub_NightPoe_Always`) |
+| `$B4` (180) | Night Poe (Nighttime OW) / Night Poe (Always Active) / Sharp (Abyss Poe Composer) (+4 more) | `subtype`, `world` | `$00` Night Poe (Nighttime OW) (`!Sub_NightPoe_NightOW`)<br>`$01` Night Poe (Always Active) (`!Sub_NightPoe_Always`)<br>`$02` Sharp (Abyss Poe Composer) [Eon] (`!Sub_NightPoe_Sharp`)<br>`$03` Flat (Abyss Poe Composer) [Eon] (`!Sub_NightPoe_Flat`)<br>`$04` Poe Blue Flame Orb [Eon] (`!Sub_NightPoe_BlueOrb`)<br>`$05` Poe Crimson Flame Orb [Eon] (`!Sub_NightPoe_CrimsonOrb`)<br>`$06` Poe Emerald Flame Orb [Eon] (`!Sub_NightPoe_EmeraldOrb`) |
 | `$B7` (183) | Dungeon Web (Horizontal 32x16 / Vertical 16x32 / Sky 32x16) | `subtype`, `world` | `$00` Dungeon Web (Horizontal 32x16) [UW] (`!Sub_DungeonWeb_Horiz`)<br>`$01` Dungeon Web (Vertical 16x32) [UW] (`!Sub_DungeonWeb_Vert`)<br>`$02` Dungeon Web (Sky 32x16) (`!Sub_DungeonWeb_Sky`) |
 | `$B8` (184) | Zora Princess (Legacy Room $0105) / Sea Zora (Kalyxo / Lyra) / Eon Zora (Abyss) (+6 more) | `subtype`, `world`, `room_or_area` | `$00` Zora Princess (Legacy Room $0105) [LW / Room $0105]<br>`$00` Sea Zora (Kalyxo / Lyra) [LW] (`!Sub_Zora_Sea`)<br>`$00` Eon Zora (Abyss) [Eon] (`!Sub_Zora_Sea`)<br>`$01` Eon Zora Elder [LW] (`!Sub_Zora_EonElder`)<br>`$02` D4 Zora Protector (Room $0046) [UW / Room $0046] (`!Sub_Zora_D4Protector`)<br>`$03` D4 Living Zora Princess (Room $0046) [UW / Room $0046] (`!Sub_Zora_D4LivingPrincess`)<br>`$04` D4 Refuge River Witness [UW / Room $0105] (`!Sub_Zora_RefugeRiverWitness`)<br>`$05` D4 Refuge Sea Caretaker [UW / Room $0105] (`!Sub_Zora_RefugeCaretaker`)<br>`$06` D4 Refuge Sea Water Keeper [UW / Room $0105] (`!Sub_Zora_RefugeWaterKeeper`) |
+| `$BE` (190) | Big Tektite (Abyss Mini-Boss) / GBC Dodongo (Abyss Mini-Boss) / GBC Kholdstare (Abyss Mini-Boss) / GBC Gleeok (Abyss Mini-Boss) | `subtype`, `room_or_area` | `$00` Big Tektite (Abyss Mini-Boss) [Eon / Abyss rooms ($7EF3CA == #$40)] (`!Sub_AbyssBoss_BigTektite`)<br>`$01` GBC Dodongo (Abyss Mini-Boss) [Eon / Abyss rooms ($7EF3CA == #$40)] (`!Sub_AbyssBoss_GbcDodongo`)<br>`$02` GBC Kholdstare (Abyss Mini-Boss) [Eon / Abyss rooms ($7EF3CA == #$40)] (`!Sub_AbyssBoss_GbcKholdstare`)<br>`$03` GBC Gleeok (Abyss Mini-Boss) [Eon / Abyss rooms ($7EF3CA == #$40)] (`!Sub_AbyssBoss_Gleeok`) |
 | `$C1` (193) | Dark Link (Boss / Sword Hitbox Child / Ganon Shadow Phase) | `subtype` | `$00` Dark Link (Boss) [UW] (`!Sub_DarkLink_Boss`)<br>`$01` Dark Link (Sword Hitbox Child) [UW] (`!Sub_DarkLink_SwordChild`)<br>`$05` Dark Link (Ganon Shadow Phase) [UW] (`!Sub_DarkLink_GanonShadow`) |
 | `$C8` (200) | Green Great Fairy (Vanilla Fountain / Blessing / Custom Event) | `subtype`, `room_or_area` | `$00` Green Great Fairy (Vanilla Fountain) [Rooms $008/$02C/$114-$116/$72] (`!Sub_GreatFairy_VanillaFountain`)<br>`$01` Green Great Fairy (Blessing) (`!Sub_GreatFairy_Blessing`)<br>`$02` Green Great Fairy (Custom Event) (`!Sub_GreatFairy_CustomEvent`) |
 | `$CD` (205) | Thunder Ghost / Thunder Ghost Bolt (Left) / Thunder Ghost Bolt (Right) | `subtype` | `$00` Thunder Ghost (`!Sub_ThunderGhost_Default`)<br>`$03` Thunder Ghost Bolt (Left) (`!Sub_ThunderGhost_BoltLeft`)<br>`$04` Thunder Ghost Bolt (Right) (`!Sub_ThunderGhost_BoltRight`) |
@@ -134,6 +137,13 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$3E` | 62 | `Sprite_WindTribe` | `$03` | `!Sub_WindTribe_Scholar` | `Any` | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D | Wind Tribe Sky Scholar | Slot 2 sheet $F8 (spr $85); 3 OAM tiles D / 2 OAM tiles U + shadow; OW $84 (12/13) & Room $00F7 (10/18 & 10/24) |
 | `$46` | 70 | `Sprite_GanonBall` | `$00` | `!Sub_GanonBall_Orb` | `UW` | Room $0000 | Ganon Ball (Energy Volley) | Volley orb spawned by Ganondorf; SprMiscA tracks rally count |
 | `$46` | 70 | `Sprite_GanonBall` | `$01` | `!Sub_GanonBall_Bat` | `UW` | Room $0000 | Ganon Ball (Fire Bat) | Spawned by ganondorf_magic.asm; do not hand-place |
+| `$47` | 71 | `Sprite_TorchFreezeSlug` | `$00` | `!Sub_TorchFreezeSlug_Torch` | `Eon` | Any | Torch Slug (Eon Abyss) | 6 HP; Eon Abyss ($7EF3CA==$40) only; Bank $6F Slot 1 Owner 8; DW SP1; drops sub $02 Fire Trail |
+| `$47` | 71 | `Sprite_TorchFreezeSlug` | `$01` | `!Sub_TorchFreezeSlug_Freeze` | `Eon` | Any | Freeze Slug (Eon Abyss) | 6 HP; Eon Abyss ($7EF3CA==$40) only; Bank $6F Slot 1 Owner 8; DW SP2; drops sub $03 Ice Crystal |
+| `$47` | 71 | `Sprite_TorchFreezeSlug` | `$02` | `!Sub_TorchFreezeSlug_FireTrail` | `Eon` | Any | Torch Slug Fire Hazard | Spawned child hazard ($48/$4A DW SP1); impervious to sword; expires after 96 frames |
+| `$47` | 71 | `Sprite_TorchFreezeSlug` | `$03` | `!Sub_TorchFreezeSlug_IceCrystal` | `Eon` | Any | Freeze Slug Ice Crystal | Spawned child hazard ($4C DW SP2); impervious to sword; expires after 128 frames |
+| `$49` | 73 | `Sprite_Caromadillo` | `$00` | `!Sub_Caromadillo_Red` | `Eon` | Any | Caromadillo (Red) | 8 HP; Eon Abyss ($7EF3CA==$40) only; Bank $6F Slot 1 Owner 8; DW SP1; wall bounce increments speed boost +6/bounce |
+| `$49` | 73 | `Sprite_Caromadillo` | `$01` | `!Sub_Caromadillo_Orange` | `Eon` | Any | Caromadillo (Orange) | 8 HP; Eon Abyss ($7EF3CA==$40) only; Bank $6F Slot 1 Owner 8; DW SP3; wall-ricochet roll boost |
+| `$4D` | 77 | `Sprite_TheyGhost` | `$00` | — | `Eon` | Any | They / Ghost (Eon Abyss) | 8 HP; Eon Abyss ($7EF3CA==$40) only; Bank $6F Slot 1 Owner 8; DW SP2 5-OAM floating wraith |
 | `$52` | 82 | `Sprite_Collectible` | `$00` | — | `Any` | Default | Collectible (Pineapple & Seashell) | AreaIndex-routed pickup; default areas spawn Pineapple/Seashell |
 | `$52` | 82 | `Sprite_Collectible` | `$00` | — | `Eon` | OW $58 | Collectible (Meadow Blade) | OW $58 only; despawns once Sword ($7EF359) != 0; triggers SwordWarp_Spin |
 | `$52` | 82 | `Sprite_Collectible` | `$00` | — | `Any` | OW $5E/$B0-$B1/$B8-$B9 | Collectible (Rock Meat) | Auto-selected on OW $5E and Lyra $B0/$B1/$B8/$B9; requires Power Gloves for Goron quest |
@@ -194,6 +204,11 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$B3` | 179 | `Sprite_Pedestal` | `$00` | — | `OW` | OW $1E/$36/$4B | Magic Pedestal Plaque | Song of Zora / Book interaction on Zora Temple ($1E); Goron Desert ($36); Fortress ($4B) |
 | `$B4` | 180 | `Sprite_NightPoe` | `$00` | `!Sub_NightPoe_NightOW` | `Any` | Any | Night Poe (Nighttime OW) | 6 HP; Gust Jar pullable; universal Pal 4; NMI SP3 $EC/$EE; despawns 06:00-17:59 on LW/SW OW |
 | `$B4` | 180 | `Sprite_NightPoe` | `$01` | `!Sub_NightPoe_Always` | `Any` | Any | Night Poe (Always Active) | 6 HP; ignores time of day; universal Pal 4; NMI SP3 $EC/$EE |
+| `$B4` | 180 | `Sprite_NightPoe` | `$02` | `!Sub_NightPoe_Sharp` | `Eon` | Any | Sharp (Abyss Poe Composer) | 12 HP; Eon Abyss ($7EF3CA==$40) only; Bank $6F; NMI $E4-$EE; launches Crimson Flame Orb ($05) |
+| `$B4` | 180 | `Sprite_NightPoe` | `$03` | `!Sub_NightPoe_Flat` | `Eon` | Any | Flat (Abyss Poe Composer) | 12 HP; Eon Abyss ($7EF3CA==$40) only; Bank $6F; NMI $E4-$EE; launches Emerald Flame Orb ($06) |
+| `$B4` | 180 | `Sprite_NightPoe` | `$04` | `!Sub_NightPoe_BlueOrb` | `Eon` | Any | Poe Blue Flame Orb | Spawned by Abyss Poe; 140f animated $E6/$EE orb; DW SP2 |
+| `$B4` | 180 | `Sprite_NightPoe` | `$05` | `!Sub_NightPoe_CrimsonOrb` | `Eon` | Any | Poe Crimson Flame Orb | Spawned by Sharp Poe; 140f animated $E6/$EE orb; DW SP1 |
+| `$B4` | 180 | `Sprite_NightPoe` | `$06` | `!Sub_NightPoe_EmeraldOrb` | `Eon` | Any | Poe Emerald Flame Orb | Spawned by Flat Poe; 140f animated $E6/$EE orb; DW SP4 |
 | `$B7` | 183 | `Sprite_DungeonWeb` | `$00` | `!Sub_DungeonWeb_Horiz` | `UW` | Any | Dungeon Web (Horizontal 32x16) | Burnable (Lit Stick/Fire Rod/Lamp) and Gust Jar shreddable; OBJ Pal 1; persists in $7ECA00 |
 | `$B7` | 183 | `Sprite_DungeonWeb` | `$01` | `!Sub_DungeonWeb_Vert` | `UW` | Any | Dungeon Web (Vertical 16x32) | Two stacked 16x16 solid cells; burnable and Gust Jar shreddable |
 | `$B7` | 183 | `Sprite_DungeonWeb` | `$02` | `!Sub_DungeonWeb_Sky` | `Any` | Any | Dungeon Web (Sky 32x16) | Overworld persistence indexed by area $8A; burnable and Gust Jar shreddable |
@@ -206,6 +221,10 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$B8` | 184 | `Sprite_SeaZora` | `$04` | `!Sub_Zora_RefugeRiverWitness` | `UW` | Room $0105 | D4 Refuge River Witness | Room $0105 only; draws River Zora from custom sheet $E7; msgs $211-$213 |
 | `$B8` | 184 | `Sprite_SeaZora` | `$05` | `!Sub_Zora_RefugeCaretaker` | `UW` | Room $0105 | D4 Refuge Sea Caretaker | Room $0105 only; Sea Zora draw; msgs $214-$216 |
 | `$B8` | 184 | `Sprite_SeaZora` | `$06` | `!Sub_Zora_RefugeWaterKeeper` | `UW` | Room $0105 | D4 Refuge Sea Water Keeper | Room $0105 only; Sea Zora draw; msgs $217-$219 |
+| `$BE` | 190 | `Sprite_BigTektite` | `$00` | `!Sub_AbyssBoss_BigTektite` | `Eon` | Abyss rooms ($7EF3CA == #$40) | Big Tektite (Abyss Mini-Boss) | VRAM Slots 2-3 ($5800-$5FFF); SP-6 ($7EC6C0); Banks $71/$72 only |
+| `$BE` | 190 | `Sprite_BigTektite` | `$01` | `!Sub_AbyssBoss_GbcDodongo` | `Eon` | Abyss rooms ($7EF3CA == #$40) | GBC Dodongo (Abyss Mini-Boss) | VRAM Slots 2-3 ($5800-$5BFF); SP-6 ($7EC6C0); Banks $71/$72 only |
+| `$BE` | 190 | `Sprite_BigTektite` | `$02` | `!Sub_AbyssBoss_GbcKholdstare` | `Eon` | Abyss rooms ($7EF3CA == #$40) | GBC Kholdstare (Abyss Mini-Boss) | VRAM Slots 2-3 ($5800-$5FFF); SP-6 ($7EC6C0); Banks $71/$72 only |
+| `$BE` | 190 | `Sprite_BigTektite` | `$03` | `!Sub_AbyssBoss_Gleeok` | `Eon` | Abyss rooms ($7EF3CA == #$40) | GBC Gleeok (Abyss Mini-Boss) | VRAM Slots 2-3 ($5800-$5BFF); SP-6 ($7EC6C0); Banks $71/$72 only |
 | `$C1` | 193 | `Sprite_DarkLink` | `$00` | `!Sub_DarkLink_Boss` | `UW` | Any | Dark Link (Boss) | Custom boss; spawns Sword hitbox ($01) and Ganon shadow controller ($05) |
 | `$C1` | 193 | `Sprite_DarkLink` | `$01` | `!Sub_DarkLink_SwordChild` | `UW` | Any | Dark Link (Sword Hitbox Child) | Dynamically spawned sword child; do not hand-place |
 | `$C1` | 193 | `Sprite_DarkLink` | `$05` | `!Sub_DarkLink_GanonShadow` | `UW` | Any | Dark Link (Ganon Shadow Phase) | Dynamically spawned Ganon controller child; do not hand-place |
@@ -227,6 +246,7 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$D7` | 215 | `Sprite_Vasu` | `$00` | `!Sub_Vasu_Appraiser` | `Any` | Any | Vasu (Ring Appraiser) | Appraises Magic Rings in Ring Shop |
 | `$D7` | 215 | `Sprite_Vasu` | `$01` | `!Sub_Vasu_Error` | `Any` | Any | Error (Easter Egg NPC) | Any nonzero subtype draws Sprite_Error_Draw and enters Error_Idle |
 | `$E8` | 232 | `Sprite_MaskSalesman` | `$00` | — | `LW` | Any | Happy Mask Salesman | Tail Pond / Happy Mask Shop Room $011F; teaches Song of Healing and sells masks |
+| `$EA` | 234 | `Sprite_MapleEvent` | `$00` | — | `Any` | LW/Abyss Overworld | Maple (Overworld Event) | Dynamically spawned after 30 outdoor kills; Slot 1 Owner 7 SP-6 Bank $74; MC LW (Silverbolt) vs GBC Abyss + UFO at >=3 meetings (Mister Mike) |
 | `$EF` | 239 | `Sprite_Poltergeist` | `$00` | `!Sub_Poltergeist_Chair` | `UW` | Any | Poltergeist (Chair) | Haunted dungeon furniture; NEVER use subtypes $07 or $0F (Overlord encoding hazard) |
 | `$EF` | 239 | `Sprite_Poltergeist` | `$01` | `!Sub_Poltergeist_Lantern` | `UW` | Any | Poltergeist (Lantern) | Haunted dungeon furniture; avoids $07/$0F Overlord hazard |
 | `$EF` | 239 | `Sprite_Poltergeist` | `$03` | `!Sub_Poltergeist_Pot` | `UW` | Any | Poltergeist (Pot) | Haunted dungeon furniture (note $02 peg switch has bad colors) |
@@ -323,6 +343,12 @@ Defined automatically in `Sprites/sprite_registry_ids.asm` (included at the top 
 | `!Sub_WindTribe_Scholar` | `$03` | `$3E` (`Sprite_WindTribe`) | Wind Tribe Sky Scholar | Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D |
 | `!Sub_GanonBall_Orb` | `$00` | `$46` (`Sprite_GanonBall`) | Ganon Ball (Energy Volley) | UW / Room $0000 |
 | `!Sub_GanonBall_Bat` | `$01` | `$46` (`Sprite_GanonBall`) | Ganon Ball (Fire Bat) | UW / Room $0000 |
+| `!Sub_TorchFreezeSlug_Torch` | `$00` | `$47` (`Sprite_TorchFreezeSlug`) | Torch Slug (Eon Abyss) | Eon |
+| `!Sub_TorchFreezeSlug_Freeze` | `$01` | `$47` (`Sprite_TorchFreezeSlug`) | Freeze Slug (Eon Abyss) | Eon |
+| `!Sub_TorchFreezeSlug_FireTrail` | `$02` | `$47` (`Sprite_TorchFreezeSlug`) | Torch Slug Fire Hazard | Eon |
+| `!Sub_TorchFreezeSlug_IceCrystal` | `$03` | `$47` (`Sprite_TorchFreezeSlug`) | Freeze Slug Ice Crystal | Eon |
+| `!Sub_Caromadillo_Red` | `$00` | `$49` (`Sprite_Caromadillo`) | Caromadillo (Red) | Eon |
+| `!Sub_Caromadillo_Orange` | `$01` | `$49` (`Sprite_Caromadillo`) | Caromadillo (Orange) | Eon |
 | `!Sub_Farore_Default` | `$00` | `$73` (`Sprite_Farore`) | Farore (Oracle of Secrets) | LW / Overworld |
 | `!Sub_Farore_DreamWisdomCaptain` | `$D1` | `$73` (`Sprite_Farore`) | Dream Actor (Wisdom Captain) | UW / Room $0051 |
 | `!Sub_Farore_DreamWisdomFarore` | `$D2` | `$73` (`Sprite_Farore`) | Dream Actor (Wisdom Farore Director) | UW / Room $0051 |
@@ -359,6 +385,11 @@ Defined automatically in `Sprites/sprite_registry_ids.asm` (included at the top 
 | `!Sub_Puffstool_Spore` | `$01` | `$B1` (`Sprite_Puffstool`) | Puffstool Spore (Projectile) | Any |
 | `!Sub_NightPoe_NightOW` | `$00` | `$B4` (`Sprite_NightPoe`) | Night Poe (Nighttime OW) | Any |
 | `!Sub_NightPoe_Always` | `$01` | `$B4` (`Sprite_NightPoe`) | Night Poe (Always Active) | Any |
+| `!Sub_NightPoe_Sharp` | `$02` | `$B4` (`Sprite_NightPoe`) | Sharp (Abyss Poe Composer) | Eon |
+| `!Sub_NightPoe_Flat` | `$03` | `$B4` (`Sprite_NightPoe`) | Flat (Abyss Poe Composer) | Eon |
+| `!Sub_NightPoe_BlueOrb` | `$04` | `$B4` (`Sprite_NightPoe`) | Poe Blue Flame Orb | Eon |
+| `!Sub_NightPoe_CrimsonOrb` | `$05` | `$B4` (`Sprite_NightPoe`) | Poe Crimson Flame Orb | Eon |
+| `!Sub_NightPoe_EmeraldOrb` | `$06` | `$B4` (`Sprite_NightPoe`) | Poe Emerald Flame Orb | Eon |
 | `!Sub_DungeonWeb_Horiz` | `$00` | `$B7` (`Sprite_DungeonWeb`) | Dungeon Web (Horizontal 32x16) | UW |
 | `!Sub_DungeonWeb_Vert` | `$01` | `$B7` (`Sprite_DungeonWeb`) | Dungeon Web (Vertical 16x32) | UW |
 | `!Sub_DungeonWeb_Sky` | `$02` | `$B7` (`Sprite_DungeonWeb`) | Dungeon Web (Sky 32x16) | Any |
@@ -369,6 +400,10 @@ Defined automatically in `Sprites/sprite_registry_ids.asm` (included at the top 
 | `!Sub_Zora_RefugeRiverWitness` | `$04` | `$B8` (`Sprite_SeaZora`) | D4 Refuge River Witness | UW / Room $0105 |
 | `!Sub_Zora_RefugeCaretaker` | `$05` | `$B8` (`Sprite_SeaZora`) | D4 Refuge Sea Caretaker | UW / Room $0105 |
 | `!Sub_Zora_RefugeWaterKeeper` | `$06` | `$B8` (`Sprite_SeaZora`) | D4 Refuge Sea Water Keeper | UW / Room $0105 |
+| `!Sub_AbyssBoss_BigTektite` | `$00` | `$BE` (`Sprite_BigTektite`) | Big Tektite (Abyss Mini-Boss) | Eon / Abyss rooms ($7EF3CA == #$40) |
+| `!Sub_AbyssBoss_GbcDodongo` | `$01` | `$BE` (`Sprite_BigTektite`) | GBC Dodongo (Abyss Mini-Boss) | Eon / Abyss rooms ($7EF3CA == #$40) |
+| `!Sub_AbyssBoss_GbcKholdstare` | `$02` | `$BE` (`Sprite_BigTektite`) | GBC Kholdstare (Abyss Mini-Boss) | Eon / Abyss rooms ($7EF3CA == #$40) |
+| `!Sub_AbyssBoss_Gleeok` | `$03` | `$BE` (`Sprite_BigTektite`) | GBC Gleeok (Abyss Mini-Boss) | Eon / Abyss rooms ($7EF3CA == #$40) |
 | `!Sub_DarkLink_Boss` | `$00` | `$C1` (`Sprite_DarkLink`) | Dark Link (Boss) | UW |
 | `!Sub_DarkLink_SwordChild` | `$01` | `$C1` (`Sprite_DarkLink`) | Dark Link (Sword Hitbox Child) | UW |
 | `!Sub_DarkLink_GanonShadow` | `$05` | `$C1` (`Sprite_DarkLink`) | Dark Link (Ganon Shadow Phase) | UW |

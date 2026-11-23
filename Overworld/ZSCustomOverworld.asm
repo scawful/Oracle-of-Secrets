@@ -6799,6 +6799,16 @@ Sprite_LoadGfxProperties_Interupt:
         LDA.b #$00 : STA.l Oracle_MmHms_VramState
         STA.l Oracle_MmHms_PalSynced
       endif
+      if defined("ABYSS_GBC_ENEMIES_WRAM_DEFINED")
+        LDA.b #$00 : STA.l Oracle_AbyssGbcEnm_VariantsVramState
+        STA.l Oracle_AbyssGbcEnm_PoesStage
+      endif
+      if defined("MAPLE_EVENT_WRAM_DEFINED")
+        LDA.b #$00 : STA.l Oracle_MapleEvent_VramState
+        STA.l Oracle_MapleEvent_PalSynced
+        STA.l Oracle_MapleEvent_PalSaved
+        LDA.b #$FF : STA.l Oracle_MapleEvent_ActiveSlot
+      endif
       if defined("NMI_ARBITER_DEFINED")
         LDA.b #$00 : JSL Oracle_Slot1_InvalidateAll|$800000
       endif
