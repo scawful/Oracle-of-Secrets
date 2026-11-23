@@ -50,8 +50,15 @@ Sprite_EonOwl_Long:
   LDA.b $8A : CMP.b #$0E : BNE .NotGaebora
     ; Require the first six essences; D7 must not remove a missed-song teacher.
      LDA.l $7EF37A : AND.b #$77 : CMP.b #$77 : BNE .Despawn
-        ; If the player has the Song of Soaring, despawn
-        LDA.l $7EF34C : CMP.b #$04 : BCS .Despawn
+        ; One talk per save (EonOwlFlags bit 2). Soaring is learned after D1
+        ; from the windmill Owl (decisions.org 2026-11-23), so the song is no
+        ; longer the despawn signal.
+        LDA.l EonOwlFlags : AND.b #!EonOwl_KaeporaTalked : BNE .Despawn
+        ; Saves from before bit 2 learned Soaring here: Soaring without the
+        ; windmill Owl's bit 3 means Kaepora already talked.
+        LDA.l EonOwlFlags : AND.b #!EonOwl_SoaringTaught : BNE .ShowGaebora
+        LDA.b #$03 : JSL Ocarina_SongLearned_Long : BCS .Despawn
+        .ShowGaebora
           LDA.b #$01 : STA.w SprSubtype, X
           JSR Sprite_KaeporaGaebora_Draw
           JMP .HandleSprite
@@ -229,6 +236,7 @@ Sprite_EonOwl_Main:
     .player_said_no
     %GotoAction(5)
     LDA.b #$60 : STA.w SprTimerA, X
+    LDA.l EonOwlFlags : ORA.b #!EonOwl_KaeporaTalked : STA.l EonOwlFlags
 if defined("OCARINA_SONGS_ENGINE_INCLUDED")
     LDA.b #$03 : JSL Ocarina_GrantSong_Long
 else
@@ -574,8 +582,8 @@ EonOwl_Garrison_Prep:
 }
 
 ; Called from EonOwl_Garrison (SprAction 6), M=8, X=8, X=sprite slot.
-; Grants SkySoaringLearned ($7EF3B2 = $A5) when Song of Soaring ($7EF34C >= 4)
-; is owned, with NO Sword Lv4 guard.
+; Grants SkySoaringLearned ($7EF3B2 = $A5) when the Song of Soaring is
+; learned (Ocarina_SongLearned, song 3), with NO Sword Lv4 guard.
 EonOwl_Garrison_Main:
 {
   LDA.b $8A : CMP.b #$8B : BEQ .area_ok

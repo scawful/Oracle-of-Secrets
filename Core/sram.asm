@@ -541,11 +541,18 @@ PortalRodOwned          = $7EF3A6   ; 0 = no, 1 = owned
 ;   bit 0: arrival Owl talked (map $40, message $1FA, before the Pearl;
 ;          needs the base-ROM placement, see Sprites/NPCs/eon_owl.asm)
 ;   bit 1: sword Owl talked (map $50, message $E6, after the Pearl)
+;   bit 2: Kaepora Gaebora talked (OW $0E, message $146, six essences).
+;          Replaces the old "Flute >= 4" despawn, since Soaring is now
+;          learned after D1 (decisions.org 2026-11-23).
+;   bit 3: windmill Owl taught Soaring (Abyss area $63, after D1). Also
+;          tells Kaepora that this save learned Soaring the new way.
 ; Vanilla unused; zero on the SNES Classic saves checked 2026-09-26. Read
-; with AND masks.
+; with AND masks. Bits 2-3 added 2026-11-23; bits 4-7 free.
 EonOwlFlags             = $7EF3A7
 !EonOwl_ArrivalTalked      = $01  ; bit 0 - first Abyss appearance done
 !EonOwl_SwordTalked        = $02  ; bit 1 - second Abyss appearance ($E6) done
+!EonOwl_KaeporaTalked      = $04  ; bit 2 - Kaepora ($0E) talk done
+!EonOwl_SoaringTaught      = $08  ; bit 3 - windmill Owl ($63) taught Soaring
 
 ; ---------------------------------------------------------
 ; Water Gate States ($7EF411)

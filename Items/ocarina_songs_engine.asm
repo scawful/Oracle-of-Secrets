@@ -152,7 +152,8 @@ Ocarina_GrantSong_Long:
   ; Step 3: Non-downgrading Flute ($7EF34C) milestone sync:
   ;   - >= 1 (owns Ocarina)
   ;   - >= 2 if Healing learned; >= 3 if Healing+Storms learned
-  ;   - >= 4 ONLY if Soaring learned (preserves OW $0E Kaepora despawn & D7/Sky gates)
+  ;   - >= 4 ONLY if Soaring learned (after D1 since 2026-11-23, so Flute is
+  ;     not a story-beat signal: read songs with Ocarina_SongLearned)
   ;   - >= 5 if Soaring+Time learned; >= 6 if Soaring+Time+Secrets learned
   .sync_flute
   LDY.b #$01
