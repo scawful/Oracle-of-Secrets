@@ -168,6 +168,73 @@ def stage_village_terrain(buf: bytearray) -> None:
             raise ValueError(f"Unexpected terrain in area {area:02X}")
 
 
+def add_village_residents(buf: bytearray, tables) -> None:
+    # Preserve every existing day and night actor. The four nonempty lists
+    # for these two maps occupy consecutive, independently owned ROM spans.
+    # Reuse their own bytes plus the established overworld allocation pool.
+    placements = {0x70: (0xB8, 16, 13), 0x73: (0xB8, 23, 15)}
+    payloads = []
+    original = []
+    target_offsets = set()
+
+    def encode(actors):
+        return rosters.encode_ow_sprite_list(tuple((y, x, sid, "") for sid, x, y in actors))
+
+    for area, actor in placements.items():
+        for phase in range(3):
+            offsets = [t + 2*area for t in tables[phase::3]]
+            target_offsets.update(offsets)
+            first, second = [struct.unpack_from("<H", buf, o)[0] for o in offsets]
+            if first != second:
+                raise ValueError("Village sprite roster mirrors differ")
+            before = ow.read_ow_sprites_rom(buf, area, phase)
+            start = first + 0x40000
+            previous = encode(before)
+            if buf[start:start+len(previous)] != previous:
+                raise ValueError("Village roster did not round trip")
+            if before:
+                original.append((start, start+len(previous)))
+            payloads.append((encode([*before, actor]), offsets))
+
+    # Only the legacy/native aliases of our own rows may refer to those
+    # bytes. Follow suffix list pointers too, including shared terminators.
+    for i, table in enumerate(tables):
+        for area in range(160 if i < 3 else 192):
+            offset = table + 2*area
+            if offset in target_offsets:
+                continue
+            ptr = struct.unpack_from("<H", buf, offset)[0]
+            cursor = start = ptr + 0x40000
+            if not 0x4C881 <= start < rosters.BANK09_OW_POOL_END:
+                continue
+            while cursor < rosters.BANK09_OW_POOL_END and buf[cursor] != 0xFF:
+                cursor += 3
+            if any(start < end and cursor+1 > begin for begin,end in original):
+                raise ValueError(f"Village roster alias at {offset:06X}")
+
+    spans = []
+    for start,end in sorted(original):
+        if spans and spans[-1][1] > start:
+            raise ValueError("Overlapping village rosters")
+        if spans and spans[-1][1] == start:
+            spans[-1] = (spans[-1][0],end)
+        else:
+            spans.append((start,end))
+    for payload, offsets in sorted(payloads, key=lambda row: -len(row[0])):
+        candidates = [(end-start, i) for i,(start,end) in enumerate(spans)
+                      if end-start >= len(payload)]
+        if candidates:
+            _, i = min(candidates)
+            dest,end = spans[i]
+            spans[i] = (dest+len(payload),end)
+        else:
+            dest = rosters.allocate_top_down_run(buf, rosters.BANK09_OW_POOL_START,
+                rosters.BANK09_OW_POOL_END, len(payload), fill_byte=0xFF, margin_below=1)
+        buf[dest:dest+len(payload)] = payload
+        for offset in offsets:
+            struct.pack_into("<H", buf, offset, rosters.pc_to_bank09_ptr(dest))
+
+
 def stage(source: Path, output: Path) -> None:
     raw = source.read_bytes()
     if hashlib.sha256(raw).hexdigest() != PHASE2_SHA:
@@ -218,7 +285,7 @@ def stage(source: Path, output: Path) -> None:
     actors.append(rooms.SpriteEntry(24, 26, 0xB8, subtype=6))
     rooms.Bank09SpriteAllocator(buf).write_room_sprites(0x11E, sort, actors)
 
-    # Change only three maps in both installed OW pointer tables. Unrelated
+    # Change only the village maps in both installed OW pointer tables. Unrelated
     # maps on this historical source have mismatched mirrors, so a global
     # editor save would rewrite data beyond this quest.
     directory = rosters.native.read_native_directory(bytes(buf), experimental_page_tile16=True)
@@ -250,6 +317,7 @@ def stage(source: Path, output: Path) -> None:
                 existing[key] = rosters.pc_to_bank09_ptr(dest)
             for off in offsets:
                 struct.pack_into("<H", buf, off, existing[key])
+    add_village_residents(buf, tables)
     rosters.refresh_sprite_checksums(buf, [])
     stage_village_terrain(buf)
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:

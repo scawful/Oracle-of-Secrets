@@ -16,10 +16,7 @@ EonJabu_Route:
   LDA.w SprSubtype, X : BEQ .maw_position
   CLC : RTL
   .maw_position
-  LDA.w SprXH, X : CMP.b #$05 : BNE .ordinary
-  LDA.w SprX, X : AND.b #$F0 : CMP.b #$30 : BNE .ordinary
-  LDA.w SprYH, X : CMP.b #$0E : BNE .ordinary
-  LDA.w SprY, X : AND.b #$F0 : CMP.b #$90 : BNE .ordinary
+  JSR EonJabu_IsMawPosition : BCC .ordinary
   JSL Sprite_CheckActive : BCC .handled
   JSR EonJabu_LoadColors
   JSR EonJabu_Maw
@@ -43,6 +40,17 @@ EonJabu_Route:
   SEC : RTL
   .ordinary
   CLC : RTL
+}
+
+EonJabu_IsMawPosition:
+{
+  LDA.w SprXH, X : CMP.b #$05 : BNE .no
+  LDA.w SprX, X : AND.b #$F0 : CMP.b #$30 : BNE .no
+  LDA.w SprYH, X : CMP.b #$0E : BNE .no
+  LDA.w SprY, X : AND.b #$F0 : CMP.b #$90 : BNE .no
+  SEC : RTS
+  .no
+  CLC : RTS
 }
 
 EonJabu_IsElder:
@@ -202,4 +210,68 @@ EonJabu_OpenMaw:
   LDA.b #$01 : STA.b $14
   .done
   RTS
+}
+
+; Mark only the two added spawn points during preparation. Ordinary Eon
+; residents can roam between Map16 cells, and other phase-one Zoras on
+; these same maps must keep their original dialogue and ring behavior.
+EonJabu_PrepareVillageActor:
+{
+  PHB : PHK : PLB
+  LDA.b $1B : BNE .indoors
+  LDA.w SprSubtype, X : BNE .done
+  LDA.b $8A : CMP.b #$7D : BEQ .elder
+  CMP.b #$7A : BEQ .maw
+  LDA.w SprYH, X : CMP.b #$0C : BNE .done
+  LDA.b $8A : CMP.b #$70 : BEQ .west
+  CMP.b #$73 : BNE .done
+  LDA.w SprXH, X : CMP.b #$07 : BNE .done
+  LDA.w SprX, X : CMP.b #$70 : BNE .done
+  LDA.w SprY, X : CMP.b #$F0 : BNE .done
+  BRA .mark
+  .west
+  LDA.w SprXH, X : CMP.b #$01 : BNE .done
+  LDA.w SprX, X : BNE .done
+  LDA.w SprY, X : CMP.b #$D0 : BNE .done
+  .mark
+  LDA.b $8A : STA.w SprMiscC, X
+  BRA .quest_actor
+  .elder
+  JSR EonJabu_IsElder : BRA .return
+  .maw
+  JSR EonJabu_IsMawPosition : BRA .return
+  .indoors
+  LDA.w SprSubtype, X : CMP.b #$06 : BNE .done
+  REP #$20
+  LDA.b $A0 : CMP.w #$011E : SEP #$20 : BNE .done
+  LDA.w $010E : CMP.b #$3D : BNE .done
+  .quest_actor
+  SEC : BRA .return
+  .done
+  CLC
+  .return
+  PLB : RTL
+}
+
+EonJabu_ResidentTalk:
+{
+  LDA.w SprMiscC, X : CMP.b #$70 : BEQ .village
+  CMP.b #$73 : BNE .ordinary
+  .village
+  LDA.l EonJabuQuest : CMP.b #!JabuMawOpen : BEQ .open
+  CMP.b #!JabuPearl : BEQ .carry
+  LDA.w SprMiscC, X : CMP.b #$73 : BEQ .courtyard
+  %ShowSolicitedMessage($0234)
+  SEC : RTL
+  .courtyard
+  %ShowSolicitedMessage($0235)
+  SEC : RTL
+  .carry
+  %ShowSolicitedMessage($0237)
+  SEC : RTL
+  .open
+  %ShowSolicitedMessage($0238)
+  SEC : RTL
+  .ordinary
+  CLC : RTL
 }

@@ -82,6 +82,11 @@ EonZora_Walk:
 
 EonZora_HandleDialogue:
 {
+  if defined("EON_JABU_QUEST")
+    JSL EonJabu_ResidentTalk : BCC .legacy
+    RTS
+    .legacy
+  endif
   LDA.w AreaIndex : CMP.b #$63 : BNE .not_wisdom
     %ShowSolicitedMessage($01AC)
     JMP ++

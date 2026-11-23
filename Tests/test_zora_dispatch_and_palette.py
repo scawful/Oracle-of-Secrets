@@ -306,6 +306,7 @@ def _build_fixture(tmp_dir: Path) -> tuple[bytes, dict[str, int]]:
 EonJabu_Sheet = $6BA800
 EonJabu_Sheet5 = $6BB000
 AbyssGbc_RemapBg = $2CF800
+SprMiscC = $0DE0
 SprMiscD = $0E90
 Overworld_DrawMap16_Persist = $1BC97C
 org $1BC97C
@@ -430,6 +431,34 @@ class ZoraDispatchAndPaletteTests(unittest.TestCase):
                 f.put(0x7EE000, 12)
                 _run_jsl(f, self.labels["Sprite_Zora_Long"], x=2)
                 self.assertEqual(f.get(0x0ED0 + 2), exp_g)
+
+    def test_village_residents_remember_spawn_and_preserve_quest(self) -> None:
+        # Original phase-one residents in each map keep their normal role.
+        for area, x, y, first_line in ((0x70, 0x100, 0xCD0, 0x234),
+                                       (0x73, 0x770, 0xCF0, 0x235),
+                                       (0x70, 0x140, 0xD90, 0),
+                                       (0x73, 0x7B0, 0xC90, 0)):
+            with self.subTest(area=area, x=x, y=y):
+                f = self._fresh()
+                f.put(0x8A, area)
+                f.put(0x0D32, x >> 8)
+                f.put(0x0D12, x & 255)
+                f.put(0x0D22, y >> 8)
+                f.put(0x0D02, y & 255)
+                _run_jsl(f, self.labels["EonJabu_PrepareVillageActor"], x=2)
+                self.assertEqual(f.get(0x0DE2), area if first_line else 0)
+                # Wander away from the spawn and accept each line. Hearing a
+                # resident never grants the ring, Pearl or quest progress.
+                f.put(0x0D12, 0x30)
+                f.put(0x1FF9, 1)
+                for state, line in ((0, first_line), (0xA2, first_line),
+                                    (0xA3, 0x237), (0xA4, 0x238)):
+                    f.put(0x7EF46B, state)
+                    _run_jsl(f, self.labels["EonJabu_ResidentTalk"], x=2)
+                    message = f.get(0x1CF0) | f.get(0x1CF1) << 8
+                    self.assertEqual(message, line if first_line else 0)
+                    self.assertEqual(f.cpu.c, bool(first_line))
+                    self.assertEqual(f.get(0x7EF46B), state)
 
     def test_jabu_offering_sequence_through_sprite_dispatch(self) -> None:
         f = self._fresh()
