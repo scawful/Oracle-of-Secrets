@@ -403,40 +403,32 @@ class AbyssGbcNpcsTests(unittest.TestCase):
         self.assertEqual(read_le(0x1EE2E4, 4), 0x06DC5422)
         self.assertEqual(jml_target(0x06B308), self.labels["Oracle_AbyssGbcNpc_Smithy_Draw"])
 
-        self.assertEqual(jml_target(self.labels["Oracle_Sprite_EonDog_Draw"]), self.labels["Oracle_AbyssGbcNpc_Dog_DrawHook"])
-        self.assertEqual(read_le(self.labels["Oracle_Sprite_EonDog_Draw"] + 6, 2), 0x6038)  # SEC : RTS
-
-        self.assertEqual(jml_target(self.labels["Oracle_GreatFairy_DrawCore"]), self.labels["Oracle_AbyssGbcNpc_GreatFairy_DrawHook"])
-        self.assertEqual(read_le(self.labels["Oracle_GreatFairy_DrawCore"] + 6, 1), 0x60)  # RTS
-
-        self.assertEqual(jml_target(self.labels["Oracle_Sprite_WindmillGuy_Draw"]), self.labels["Oracle_AbyssGbcNpc_Windmill_DrawHook"])
-        self.assertEqual(read_le(self.labels["Oracle_Sprite_WindmillGuy_Draw"] + 6, 2), 0x6038)
-
-        self.assertEqual(jml_target(self.labels["Oracle_Sprite_DekuScrub_Draw"]), self.labels["Oracle_AbyssGbcNpc_DekuScrub_DrawHook"])
-        self.assertEqual(read_le(self.labels["Oracle_Sprite_DekuScrub_Draw"] + 6, 1), 0x60)
-
-        self.assertEqual(jml_target(self.labels["Oracle_Sprite_Vasu_Draw"]), self.labels["Oracle_AbyssGbcNpc_Vasu_DrawHook"])
-        self.assertEqual(read_le(self.labels["Oracle_Sprite_Vasu_Draw_start_index"] - 1, 1), 0x60)
-
+        # Custom Oracle NPCs must stay unhooked so their original art & logic stay intact
+        for unhooked_draw in (
+            "Oracle_Sprite_EonDog_Draw",
+            "Oracle_GreatFairy_DrawCore",
+            "Oracle_Sprite_WindmillGuy_Draw",
+            "Oracle_Sprite_DekuScrub_Draw",
+            "Oracle_Sprite_Vasu_Draw",
+        ):
+            addr = self.labels[unhooked_draw]
+            self.assertEqual(read_le(addr, 1), 0x22, f"{unhooked_draw} should start with JSL Sprite_PrepOamCoord, not JML")
         hms_long = self.labels["Oracle_Sprite_MaskSalesman_Long"]
-        self.assertEqual(jml_target(hms_long), self.labels["Oracle_AbyssGbcNpc_MaskSalesman_Main"])
-        self.assertEqual(read_le(hms_long + 5, 1), 0xF0)  # BEQ .peddler
-        self.assertEqual(read_le(hms_long + 16, 4), 0x31800022)  # JSL Sprite_CheckActive
-        self.assertEqual(read_le(self.labels["Oracle_Sprite_MaskSalesman_Long_peddler"] + 3, 4), 0x31800022)
+        self.assertNotEqual(self.rom[self.snes_to_pc(hms_long)], 0x5C, "Sprite_MaskSalesman_Long should remain unhooked")
 
         # Bank $06 bare RTL trampoline used by PEA.w $DC5B-1 wrappers
         self.assertEqual(read_le(0x06DC5B, 1), 0x6B)
 
-        # NewSprRoutinesLong entries ($0B, $1F, $28, $E3, $F2)
+        # NewSprRoutinesLong entries for vanilla ALTTP NPCs ($0B, $1F, $28, $E3); custom Goron ($F2) stays unhooked
         new_tbl = self.labels["Oracle_NewSprRoutinesLong"]
         for sid, sym in (
             (0x0B, "Oracle_AbyssGbcNpc_Cucco_Main"),
             (0x1F, "Oracle_AbyssGbcNpc_SickKid_Main"),
             (0x28, "Oracle_AbyssGbcNpc_HintNpc_Main"),
             (0xE3, "Oracle_AbyssGbcNpc_SmallFairy_Main"),
-            (0xF2, "Oracle_AbyssGbcNpc_Goron_Main"),
         ):
             self.assertEqual(read_le(new_tbl + sid * 3, 3), self.labels[sym])
+        self.assertNotEqual(read_le(new_tbl + 0xF2 * 3, 3), self.labels["Oracle_AbyssGbcNpc_Goron_Main"])
 
     def test_lz2_decompression_bit_exact_all_packs(self) -> None:
         entry = self.labels["Oracle_AbyssGbcNpc_DecompressLZ2"]
@@ -698,28 +690,15 @@ class AbyssGbcNpcsTests(unittest.TestCase):
             self.assertEqual(f.call_long(self.labels["Oracle_AbyssGbcNpc_SickKid_Main"], x=2), 0x06B950)
             self.assertEqual(f.read_oam_slots(1)[0]["tile"], 0xC6)
 
-            f.traps.clear()
-            self.assertIsNone(f.call_jsr_hook(self.labels["Oracle_Sprite_Vasu_Draw"], x=2, db=0x30))
-            self.assertEqual([s["tile"] for s in f.read_oam_slots(2)], [0xC4, 0xE4])
-
-            self._ready_ensure(f, 6, 0, indoors=1, room=0x11C)
-            f.setup_sprite(2, world=0x40, indoors=1, room=0x11C)
-            f.traps = {0x1EE2E4: "bombshop_shadow_rts"}
-            self.assertEqual(f.call_long(self.labels["Oracle_AbyssGbcNpc_BombShop_Draw"], x=2), 0x1EE2E4)
-            self.assertEqual([s["tile"] for s in f.read_oam_slots(2)], [0xCE, 0xEE])
-
             self._ready_ensure(f, 4, 0, indoors=1, room=0x100)
             f.setup_sprite(2, world=0x40, indoors=1, room=0x100)
-            self.assertIsNone(f.call_jsr_hook(self.labels["Oracle_Sprite_DekuScrub_Draw"], x=2, db=0x31))
+            f.call_long(self.labels["Oracle_AbyssGbcNpc_DekuScrub_Draw"], x=2)
             self.assertEqual([s["tile"] for s in f.read_oam_slots(2)], [0xC8, 0xE2])
 
-            # In-place JSR hooks return cleanly via Bank $30/$31/$32 RTS
             self._ready_ensure(f, 5, 1, indoors=0, ow_area=0x5B)
             f.setup_sprite(2, world=0x40, indoors=0, ow_area=0x5B)
             f.traps.clear()
-            ret = f.call_jsr_hook(self.labels["Oracle_Sprite_EonDog_Draw"], x=2, db=0x31)
-            self.assertIsNone(ret)
-            self.assertFalse(f.cpu.c)  # Dog CLC so shadow draws!
+            f.call_long(self.labels["Oracle_AbyssGbcNpc_Dog_Draw"], x=2)
             self.assertEqual(f.read_oam_slots(1)[0]["tile"], 0xC6)
         finally:
             f.close()
@@ -743,7 +722,6 @@ class AbyssGbcNpcsTests(unittest.TestCase):
                     0x06DBF0: "shop_vanilla",
                     0x1EE2CC: "bombshop_vanilla",
                     0x06B30E: "smithy_vanilla",
-                    0x2CE792: "goron_vanilla",
                     0x06A5C2: "cucco_vanilla",
                     0x06AD6F: "hint_vanilla",
                     0x06B94C: "sickkid_vanilla",
@@ -754,31 +732,10 @@ class AbyssGbcNpcsTests(unittest.TestCase):
                 self.assertEqual(f.call_long(self.labels["Oracle_AbyssGbcNpc_Shopkeeper_Draw"], x=2), 0x06DBF0)
                 self.assertEqual(f.call_long(self.labels["Oracle_AbyssGbcNpc_BombShop_Draw"], x=2), 0x1EE2CC)
                 self.assertEqual(f.call_long(self.labels["Oracle_AbyssGbcNpc_Smithy_Draw"], x=2), 0x06B30E)
-                self.assertEqual(f.call_long(self.labels["Oracle_AbyssGbcNpc_Goron_Main"], x=2), 0x2CE792)
                 self.assertEqual(f.call_long(self.labels["Oracle_AbyssGbcNpc_Cucco_Main"], x=2), 0x06A5C2)
                 self.assertEqual(f.call_long(self.labels["Oracle_AbyssGbcNpc_HintNpc_Main"], x=2), 0x06AD6F)
                 self.assertEqual(f.call_long(self.labels["Oracle_AbyssGbcNpc_SickKid_Main"], x=2), 0x06B94C)
                 self.assertEqual(f.call_long(self.labels["Oracle_AbyssGbcNpc_SmallFairy_Main"], x=2), 0x06CF94)
-
-                # 2. MaskSalesman falls cleanly into Sprite_MaskSalesman_Long+5 preserving $1B and DBR=$30
-                f.traps = {self.labels["Oracle_Sprite_MaskSalesman_Long"] + 5: "hms_vanilla"}
-                hit = f.call_long(self.labels["Oracle_Sprite_MaskSalesman_Long"], x=2)
-                self.assertEqual(hit, self.labels["Oracle_Sprite_MaskSalesman_Long"] + 5)
-                self.assertEqual(f.cpu.db, 0x30)
-
-                # 3. Single-PC JSR draw hooks execute Sprite_PrepOamCoord and resume at +4
-                for hook_name, bank in (
-                    ("Oracle_Sprite_EonDog_Draw", 0x31),
-                    ("Oracle_GreatFairy_DrawCore", 0x32),
-                    ("Oracle_Sprite_WindmillGuy_Draw", 0x30),
-                    ("Oracle_Sprite_DekuScrub_Draw", 0x31),
-                    ("Oracle_Sprite_Vasu_Draw", 0x30),
-                ):
-                    addr = self.labels[hook_name]
-                    f.traps = {addr + 4: hook_name}
-                    hit = f.call_jsr_hook(addr, x=2, db=bank)
-                    self.assertEqual(hit, addr + 4, hook_name)
-                    self.assertIn("Sprite_PrepOamCoord", f.calls)
 
                 # Assert zero Abyss mutation on Light World / Special OW
                 self.assertEqual(f.get(0x0412), 0x10)

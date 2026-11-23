@@ -186,13 +186,8 @@ AbyssGbc_EnsureManhandlaAssets:
 AbyssGbc_ComputeManhandlaFlash:
 {
   LDA.b #$00 : STA.b $08
-  LDA.w SprAction, X : CMP.b #$05 : BEQ .glow
-  LDA.w SprAction, X : CMP.b #$07 : BEQ .glow
   LDA.w SprDeath, X : BEQ .done
-    AND.b #$02 : ASL A : STA.b $08 ; damage flash: $00 or $04 (never SP-7)
-    RTS
-  .glow
-    LDA.b $1A : AND.b #$04 : STA.b $08
+    AND.b #$02 : ASL A : STA.b $08 ; damage flash: $00 or $04 (never during Phase 1/emerge)
   .done
   RTS
 }
@@ -247,9 +242,9 @@ AbyssGbc_ManhandlaDraw_Entry:
   LDY.b #$00
   JSR .emit_16x16_slot
 
-  ; Draw 4th Top/Up Cardinal Bud at (0, -16) strictly during Phase 1 body (SprSubtype==0 && SprAction==6)
+  ; Draw 4th Top/Up Cardinal Bud at (0, -16) strictly during Phase 1 body (SprSubtype==0 && SprMiscD==0)
   LDA.w SprSubtype, X : BNE .done_body
-  LDA.w SprAction, X : CMP.b #$06 : BNE .done_body
+  LDA.w SprMiscD, X : BNE .done_body
     LDA.b $1A : AND.b #$08 : BEQ .top_open
       LDA.b #$8B
       BRA .top_chr_ok

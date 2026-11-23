@@ -433,11 +433,11 @@ endif
   STA.w SprX, Y : XBA : STA.w SprXH, Y
 
   REP #$20
-  LDA.b $E8 : CLC : ADC.w #$0018
+  LDA.b $E8 : CLC : ADC.w #$002E
   SEP #$20
   STA.w SprY, Y : XBA : STA.w SprYH, Y
 
-  LDA.b #$28 : STA.w SprHeight, Y
+  LDA.b #$1C : STA.w SprHeight, Y
   LDA.b #$00 : STA.w SprAction, Y
   LDA.b #$F0 : STA.w SprTimerA, Y
   LDA.b #$00 : STA.w SprMiscA, Y
@@ -486,7 +486,7 @@ Sprite_MapleEvent_Prep:
   LDA.w SprAction, X : BNE .done
   LDA.w SprTimerA, X : BNE .done
     LDA.b #$F0 : STA.w SprTimerA, X
-    LDA.b #$28 : STA.w SprHeight, X
+    LDA.b #$1C : STA.w SprHeight, X
 .done
   TXA : STA.l MapleEvent_ActiveSlot
   PLB

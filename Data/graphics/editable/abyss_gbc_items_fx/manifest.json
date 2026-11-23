@@ -24,7 +24,7 @@
     },
     "L4": {
       "bytes": 768,
-      "sha256": "2f6f4d02c2b17f0be9fe7345c36642fb2c26e8750de42e743353bfabc44a0fa0"
+      "sha256": "ac7718ddba35fec4647023c5cc47afb97bb8f6cadeade91e97d8a60a1b15c60b"
     }
   },
   "sheets": {
@@ -50,7 +50,7 @@
       "asm_label": "AbyssGbc_Spr07_Fx2",
       "encoding": "raw_3bpp",
       "bytes": 1536,
-      "sha256": "c60639eba7c8374ef253d2df06e37e947722337ebb4968528ae8811227ddb398"
+      "sha256": "a263a0ab256abbead091016a3defda771de1507ef58abe109a4073e32ac7e1e9"
     },
     "0x7D": {
       "slug": "abyss_spr0a_dungeon_pickups",

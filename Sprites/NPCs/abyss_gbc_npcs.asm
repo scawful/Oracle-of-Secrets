@@ -105,35 +105,14 @@ org $069283+($28*2) : dw $FFF8
 org $069283+($E3*2) : dw $FFF8
 
 ; Bank $30 NewSprRoutinesLong dispatch overrides:
-;   - $0B/$1F/$28/$E3 are vanilla slots in sprite_new_table.asm
-;   - $F2 is a single shared PC with Core/sprite_macros.asm (len==1 boundary touch)
-; All other expanded custom NPCs ($25/$A0/$B2/$C8/$D7/$E8) use single-PC 4-byte
-; in-place JML hooks below so check_bank_overlap.py stays 100% clean and
-; Banks $2B/$2C/$30/$31/$32 keep 0 size/symbol shift!
+;   - $0B/$1F/$28/$E3 are vanilla ALTTP NPC slots in sprite_new_table.asm
+; Custom Oracle NPCs ($25 EonDog, $A0 DekuScrub, $B2 WindmillGuy, $C8 GreatFairy,
+; $D7 Vasu, $E8 MaskSalesman, $F2 Goron) are intentionally left unhooked so
+; their existing custom art & logic stay 100% intact across all worlds.
 org NewSprRoutinesLong+($0B*3) : dl AbyssGbcNpc_Cucco_Main ; @manifest-org-bank=$30
 org NewSprRoutinesLong+($1F*3) : dl AbyssGbcNpc_SickKid_Main ; @manifest-org-bank=$30
 org NewSprRoutinesLong+($28*3) : dl AbyssGbcNpc_HintNpc_Main ; @manifest-org-bank=$30
 org NewSprRoutinesLong+($E3*3) : dl AbyssGbcNpc_SmallFairy_Main ; @manifest-org-bank=$30
-org NewSprRoutinesLong+($F2*3) : dl AbyssGbcNpc_Goron_Main ; @manifest-org-bank=$30
-
-; Single-PC (4-byte) in-place JML draw/entry hooks in Bank $30/$31/$32
-org Sprite_EonDog_Draw ; @manifest-org-bank=$31 ; @hook module=Sprites name=AbyssGbcNpc_Dog_DrawHook kind=jml target=AbyssGbcNpc_Dog_DrawHook expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=4
-  JML AbyssGbcNpc_Dog_DrawHook
-
-org GreatFairy_DrawCore ; @manifest-org-bank=$32 ; @hook module=Sprites name=AbyssGbcNpc_GreatFairy_DrawHook kind=jml target=AbyssGbcNpc_GreatFairy_DrawHook expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=4
-  JML AbyssGbcNpc_GreatFairy_DrawHook
-
-org Sprite_WindmillGuy_Draw ; @manifest-org-bank=$30 ; @hook module=Sprites name=AbyssGbcNpc_Windmill_DrawHook kind=jml target=AbyssGbcNpc_Windmill_DrawHook expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=4
-  JML AbyssGbcNpc_Windmill_DrawHook
-
-org Sprite_DekuScrub_Draw ; @manifest-org-bank=$31 ; @hook module=Sprites name=AbyssGbcNpc_DekuScrub_DrawHook kind=jml target=AbyssGbcNpc_DekuScrub_DrawHook expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=4
-  JML AbyssGbcNpc_DekuScrub_DrawHook
-
-org Sprite_Vasu_Draw ; @manifest-org-bank=$30 ; @hook module=Sprites name=AbyssGbcNpc_Vasu_DrawHook kind=jml target=AbyssGbcNpc_Vasu_DrawHook expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=4
-  JML AbyssGbcNpc_Vasu_DrawHook
-
-org Sprite_MaskSalesman_Long ; @manifest-org-bank=$30 ; @hook module=Sprites name=AbyssGbcNpc_MaskSalesman_Main kind=jml target=AbyssGbcNpc_MaskSalesman_Main expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=4
-  JML AbyssGbcNpc_MaskSalesman_Main
 
 ; ============================================================================
 ; Bank $73: Code & Draw Handlers ($73:8000..$73:FFFF)

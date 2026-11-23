@@ -95,7 +95,7 @@ SWORD_PALETTES_BGR555: dict[int, tuple[int, ...]] = {
     ),
     4: (
         0x0000, 0x7FFF, 0x17FF, 0x7F52, 0x216E, 0x14A5, 0x0000, 0x0000,
-        0x7B13, 0x7E4E, 0x6FF4, 0x1CF5, 0x373C, 0x18A5, 0x7FFE, 0x5589,
+        0x7B13, 0x7E4E, 0x7FFF, 0x1F3E, 0x373C, 0x18A5, 0x7FFE, 0x5589,
     ),
 }
 
@@ -392,10 +392,10 @@ def _build_sword_grid(level: int) -> Grid:
         arc_bl = _remap(_crop(hud_big_arc, 0, 8, 8, 8), blade_map)
         arc_br = _remap(_crop(hud_big_arc, 8, 8, 8, 8), hilt_map)
     else:
-        # L4 Master Sword: wide blade + ornate windmill L2/Master guard + wide slash arcs
-        v_top = _remap(_tile(wind, 14, 0), blade_map)
-        v_bot = _remap(_tile(wind, 14, 1), hilt_map)
-        h_tip = _remap(_tile(sw, 5, 1), blade_map)
+        # L4 Master Sword: clean aligned GBC sword geometry matching L2/oracles-disasm
+        v_top = _remap(_tile(sw, 11, 0), blade_map)
+        v_bot = _remap(_tile(sw, 11, 1), hilt_map)
+        h_tip = _remap(_tile(sw, 6, 1), blade_map)
         h_hilt = _remap(_tile(sw, 7, 1), hilt_map)
         arc_tl = _remap(_tile(sw, 8, 0), blade_map)
         arc_tr = _remap(_tile(sw, 9, 0), blade_map)
@@ -705,9 +705,9 @@ def _compose_spr07_fx2(grid: Grid) -> None:
     sparkle) with a GBC 4-point star instead of overflowing into $7D Dungeon Pickups.
     """
     spark = _load_disasm("gfx_compressible/seasons/spr_triforce_sparkle.png", bg_is_white=False)
-    fx_warm = {0: 0, 1: 1, 2: 6, 3: 7}
+    fx_glint = {0: 0, 1: 1, 2: 1, 3: 6}
     _clear_tiles(grid, (23,))
-    _put_tile(grid, 23, _remap(_crop(spark, 48, 4, 8, 8), fx_warm))
+    _put_tile(grid, 23, _remap(_crop(spark, 40, 3, 8, 8), fx_glint))
 
 
 def _compose_pickups_shared(grid: Grid, *, is_overworld: bool) -> None:
