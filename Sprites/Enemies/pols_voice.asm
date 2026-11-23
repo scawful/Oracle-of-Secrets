@@ -6,8 +6,8 @@
 !NbrTiles           = 06  ; 4 death poof + max 2 body + 1 shadow (allocates 7 slots)
 !Harmless           = 00  ; 00 = Sprite is Harmful,  01 = Sprite is Harmless
 !HVelocity          = 00  ; Is your sprite going super fast? put 01 if it is
-!Health             = 10  ; Number of Health the sprite have
-!Damage             = 00  ; (08 is a whole heart), 04 is half heart
+!Health             = 08  ; Hit points (sword 1 deals 2, so four hits)
+!Damage             = 01  ; Bump damage class, not raw damage: 0 = quarter heart, 1 = half heart
 !DeathAnimation     = 00  ; 00 = normal death, 01 = no death animation
 !ImperviousAll      = 00  ; 00 = Can be attack, 01 = attack will clink on it
 !SmallShadow        = 00  ; 01 = small shadow, 00 = no shadow
@@ -21,7 +21,7 @@
 !DeflectArrow       = 00  ; 01 = deflect arrows
 !WaterSprite        = 00  ; 01 = can only walk shallow water
 !Blockable          = 00  ; 01 = can be blocked by link's shield?
-!Prize              = 00  ; 00-15 = the prize pack the sprite will drop from
+!Prize              = 01  ; 00-15 = the prize pack the sprite will drop from
 !Sound              = 00  ; 01 = Play different sound when taking damage
 !Interaction        = 00  ; ?? No documentation
 !Statue             = 00  ; 01 = Sprite is statue
@@ -31,6 +31,17 @@
 !Boss               = 00  ; 00 = normal sprite, 01 = sprite is a boss
 
 %Set_Sprite_Properties(Sprite_PolsVoice_Prep, Sprite_PolsVoice_Long)
+
+; Hop tuning. Horizontal speed 16 is one pixel per frame. Lift is the starting
+; upward speed in 1/16 pixel per frame; gravity takes 2 off it every frame.
+!PolsVoice_HopSpeed    = 16   ; hop aimed at Link
+!PolsVoice_FleeSpeed   = 20   ; hop away after being hit
+!PolsVoice_SmallHop    = $14  ; about 7 px high, 20 frames in the air
+!PolsVoice_BigHop      = $20  ; about 17 px high, 32 frames in the air
+!PolsVoice_NoticeRange = $0070 ; |dx| + |dy| inside which it hops at Link
+!PolsVoice_ChainPause  = 6    ; ground time between hops of one chain
+!PolsVoice_RestMin     = 24   ; shortest rest after a chain (plus 0-31)
+!PolsVoice_HitPause    = 8    ; ground time before hopping away from a hit
 
 Sprite_PolsVoice_Long:
 {
@@ -53,80 +64,188 @@ Sprite_PolsVoice_Long:
 Sprite_PolsVoice_Prep:
 {
   PHB : PHK : PLB
-  LDA.b #$80 : STA.w SprTimerA, X
   STZ.w SprDefl, X
   STZ.w SprTileDie, X
+  STZ.w SprMiscB, X  ; hops left in the current chain
+  STZ.w SprMiscD, X  ; set by a hit: the next hop goes away from Link
+  STZ.w SprTimerF, X ; vertical speed
+  ; Stagger the first hop so a group does not jump in step
+  JSL GetRandomInt : AND.b #$1F : CLC : ADC.b #$20 : STA.w SprTimerC, X
   PLB
   RTL
 }
 
+; SprAction: 0 = sitting on the ground, 1 = in the air.
+; SprTimerC: ground time left before the next hop.
+; SprMiscB:  hops left in the current chain (the last one is the tall one).
+; SprMiscD:  nonzero after a sword hit; the next hop goes away from Link.
+; SprTimerF: vertical speed, used by Sprite_MoveAltitude.
 Sprite_PolsVoice_Main:
 {
   JSR PolsVoice_CheckForFluteSong
 
+  JSL Sprite_DamageFlash_Long
+  %DoDamageToPlayerSameLayerOnContact()
+
+  JSL Sprite_CheckDamageFromPlayer : BCC .no_hit
+    ; A hit ends the chain and sends the next hop away from Link
+    LDA.b #$01 : STA.w SprMiscD, X
+    STZ.w SprMiscB, X
+    LDA.b #!PolsVoice_HitPause : STA.w SprTimerC, X
+  .no_hit
+
+  ; Sprite_CheckIfRecoiling moves the sprite itself during knockback, so the
+  ; hop code must not also move it. Gravity still applies if it was hit mid-air.
+  JSL Sprite_CheckIfRecoiling
+  LDA.w SprRecoil, X : BEQ .not_recoiling
+    JSR PolsVoice_Fall
+    RTS
+  .not_recoiling
+
   %SpriteJumpTable(PolsVoice_MoveAround,
                    PolsVoice_HopAround)
 
+  ; Sitting on the ground between hops
   PolsVoice_MoveAround:
   {
-    %StartOnFrame(0)
+    ; Wiggle slowly while resting, quickly just before a hop
+    LDA.w SprFrame, X : CMP.b #$04 : BCC .frame_ok
+      STZ.w SprFrame, X
+    .frame_ok
+    LDA.w SprTimerC, X : CMP.b #$0C : BCS .slow_wiggle
+      %PlayAnimation(0,3,3)
+      BRA .wiggle_done
+    .slow_wiggle
     %PlayAnimation(0,3,10)
+    .wiggle_done
 
-    ;$09 = speed, $08 = max height
-    LDA #$05 : STA $09
-    LDA #$02 : STA $08
-    JSL Sprite_BounceTowardPlayer
-    JSL Sprite_BounceFromTileCollision
-    JSL Sprite_DamageFlash_Long
-
-    %DoDamageToPlayerSameLayerOnContact()
-
-    JSL GetRandomInt : AND #$3F : BNE .not_done
-      LDA #$04 : STA.w SprTimerA, X
-      %GotoAction(1)
-    .not_done
-
-    JSL Sprite_CheckDamageFromPlayer : BCC .no_damage
-      JSL Sprite_DirectionToFacePlayer
-
-      ; Apply the speed positive or negative speed
-      LDA $0E : BPL .not_up
-        LDA #$20 : STA.w SprYSpeed, X
-        BRA .not_down
-      .not_up
-      LDA #$E0 : STA.w SprYSpeed, X
-      .not_down
-      LDA $0F : BPL .not_right
-        LDA #$20 : STA.w SprXSpeed, X
-        BRA .not_left
-      .not_right
-      LDA #$E0 : STA.w SprXSpeed, X
-      .not_left
-      LDA #$04 : STA.w SprTimerA, X
-      %GotoAction(1)
-    .no_damage
+    LDA.w SprTimerC, X : BNE .wait
+      JSR PolsVoice_Launch
+    .wait
     RTS
   }
 
+  ; In the air
   PolsVoice_HopAround:
   {
-    %StartOnFrame(4)
-    %PlayAnimation(4,4,10)
+    LDA.b #$04 : STA.w SprFrame, X
 
-    JSL Sprite_MoveXyz
+    JSL Sprite_Move
     JSL Sprite_BounceFromTileCollision
-    JSL Sprite_DamageFlash_Long
 
-    %DoDamageToPlayerSameLayerOnContact()
-
-    LDA.w SprTimerA, X : BNE .not_done
+    JSR PolsVoice_Fall : BCC .aloft
+      STZ.w SprXSpeed, X
+      STZ.w SprYSpeed, X
+      STZ.w SprFrame, X
       %GotoAction(0)
-    .not_done
-    JSL Sprite_CheckDamageFromPlayer : BCC .no_damage
-      JSL Sprite_InvertSpeed_XY
-    .no_damage
+
+      ; Short pause inside a chain or before fleeing, longer rest after one
+      LDA.w SprMiscB, X : ORA.w SprMiscD, X : BEQ .rest
+        LDA.b #!PolsVoice_ChainPause : STA.w SprTimerC, X
+        RTS
+      .rest
+      JSL GetRandomInt : AND.b #$1F : CLC : ADC.b #!PolsVoice_RestMin
+      STA.w SprTimerC, X
+      ; Rest half as long while Link is close
+      JSR PolsVoice_IsPlayerNear : BCC .aloft
+        LSR.w SprTimerC, X
+    .aloft
     RTS
   }
+}
+
+; Leave the ground: pick a direction and a hop height.
+PolsVoice_Launch:
+{
+  LDA.w SprMiscD, X : BEQ .not_fleeing
+    STZ.w SprMiscD, X
+    STZ.w SprMiscB, X
+    LDA.b #!PolsVoice_FleeSpeed
+    JSL Sprite_ApplySpeedTowardsPlayer
+    JSL Sprite_InvertSpeed_XY
+    LDA.b #!PolsVoice_BigHop
+    BRA .lift_off
+  .not_fleeing
+
+  ; Start a new chain of two or three hops when the last one is used up
+  LDA.w SprMiscB, X : BNE .in_chain
+    JSL GetRandomInt : AND.b #$01 : CLC : ADC.b #$02 : STA.w SprMiscB, X
+  .in_chain
+  DEC.w SprMiscB, X
+
+  ; Near Link: three hops in four are aimed at him. Otherwise wander.
+  JSR PolsVoice_IsPlayerNear : BCC .wander
+  JSL GetRandomInt : AND.b #$03 : BEQ .wander
+    LDA.b #!PolsVoice_HopSpeed
+    JSL Sprite_ApplySpeedTowardsPlayer
+    BRA .aimed
+  .wander
+  JSL GetRandomInt : AND.b #$07 : TAY
+  LDA.w .wander_x, Y : STA.w SprXSpeed, X
+  LDA.w .wander_y, Y : STA.w SprYSpeed, X
+  .aimed
+
+  ; The last hop of a chain is the tall one
+  LDA.w SprMiscB, X : BEQ .tall
+    LDA.b #!PolsVoice_SmallHop
+    BRA .lift_off
+  .tall
+  LDA.b #!PolsVoice_BigHop
+
+  .lift_off
+  STA.w SprTimerF, X
+  LDA.b #$04 : STA.w SprFrame, X
+  %GotoAction(1)
+  RTS
+
+  .wander_x
+    db  14,  10,   0, -10, -14, -10,   0,  10
+  .wander_y
+    db   0,  10,  14,  10,   0, -10, -14, -10
+}
+
+; Apply vertical speed and gravity. Carry set on the frame it touches down.
+PolsVoice_Fall:
+{
+  JSL Sprite_MoveAltitude
+  DEC.w SprTimerF, X : DEC.w SprTimerF, X
+  LDA.w SprHeight, X : BMI .landed
+    CLC
+    RTS
+  .landed
+  STZ.w SprHeight, X
+  STZ.w SprHeightS, X
+  STZ.w SprTimerF, X
+  SEC
+  RTS
+}
+
+; Carry set when Link is within !PolsVoice_NoticeRange (16-bit |dx| + |dy|).
+PolsVoice_IsPlayerNear:
+{
+  LDA.w SprXH, X : XBA : LDA.w SprX, X
+  REP #$20
+  SEC : SBC.b POSX
+  BPL +
+    EOR.w #$FFFF : INC A
+  +
+  STA.b $00
+  SEP #$20
+  LDA.w SprYH, X : XBA : LDA.w SprY, X
+  REP #$20
+  SEC : SBC.b POSY
+  BPL +
+    EOR.w #$FFFF : INC A
+  +
+  CLC : ADC.b $00
+  CMP.w #!PolsVoice_NoticeRange
+  SEP #$20
+  BCC .near
+    CLC
+    RTS
+  .near
+  SEC
+  RTS
 }
 
 PolsVoice_CheckForFluteSong:
@@ -135,7 +254,9 @@ PolsVoice_CheckForFluteSong:
   LDA.b SongFlag : BEQ +
     LDA.b #$06 : STA.w SprState, X
     LDA.b #$1F : STA.w SprTimerA, X
+    PHX
     LDA.b #$09 : JSL SpriteSFX_QueueSFX3WithPan
+    PLX
   +
   RTS
 }
