@@ -43,6 +43,10 @@ STUB_OAM_B = 0x0DBA84
 STUB_OAM_C = 0x0DBA88
 STUB_OAM_D = 0x0DBA8C
 STUB_LOAD_SP7 = 0x3A9000
+STUB_LOAD_DAYNIGHT = 0x348800
+STUB_GET_TILE_ATTR = 0x06E87B
+STUB_DECOMP_SWORD = 0x00D2C8
+STUB_LOAD_SWORD_PAL = 0x1BED03
 STUB_SHOW_MSG_UNCOND = 0x05E219
 STUB_GET_RANDOM_INT = 0x0DBA71
 
@@ -67,6 +71,17 @@ def _assemble(folder: Path) -> tuple[bytes, dict[str, int]]:
     put_rom(0x079E4C, bytes.fromhex("E6 79 A5 79"))
     put_rom(0x06A522, bytes.fromhex("AF 6E F3 7E"))
     put_rom(0x1D863A, bytes.fromhex("9E D0 0D A9 80"))
+    put_rom(0x00D2FC, bytes.fromhex("E2 30 AB 6B"))
+    put_rom(0x1BED24, bytes.fromhex("E2 30 E6 15 6B"))
+    put_rom(0x0DACE0, bytes.fromhex("AF 59 F3 7E"))
+
+    # Ancilla_TileCollisionBehaviorClass1.interaction ($088853): tile $01 = solid wall ($01),
+    # tile $08 = water ($08, passable by magic), tile $20 = pit ($00, passable by magic).
+    tile_tbl = bytearray(256)
+    tile_tbl[0x01] = 0x01
+    tile_tbl[0x08] = 0x08
+    tile_tbl[0x20] = 0x00
+    put_rom(0x088853, bytes(tile_tbl))
 
     vasu_appraise_body = _extract_brace_block(ROOT / "Sprites/NPCs/vasu.asm", "Vasu_AppraiseRing")
     grant_unfound_body = _extract_brace_block(ROOT / "Items/magic_rings.asm", "MagicRing_GrantUnfound")
@@ -141,6 +156,20 @@ GetRandomInt:
 org ${STUB_LOAD_SP7:06X}
 Mask_LoadSp7PaletteTimed:
   RTL
+org ${STUB_LOAD_DAYNIGHT:06X}
+LoadDayNightPaletteEffect:
+  STA.l $7EC300, X
+  RTL
+org ${STUB_GET_TILE_ATTR:06X}
+Sprite_GetTileAttr_Stub:
+  SEP #$30
+  RTL
+org ${STUB_DECOMP_SWORD:06X}
+DecompressSwordGraphics_Stub:
+  RTL
+org ${STUB_LOAD_SWORD_PAL:06X}
+Palettes_Load_Sword_Stub:
+  RTL
 
 incsrc "{(ROOT / 'Core/Generated/extra_mask_sheets.asm').as_posix()}"
 incsrc "{(ROOT / 'Masks/extra_masks.asm').as_posix()}"
@@ -190,6 +219,9 @@ class ExtraMasksFixture(Fixture):
             STUB_OAM_C: "oam_c",
             STUB_OAM_D: "oam_d",
             STUB_LOAD_SP7: "load_sp7",
+            STUB_GET_TILE_ATTR: "get_tile_attr",
+            STUB_DECOMP_SWORD: "decomp_sword",
+            STUB_LOAD_SWORD_PAL: "load_sword_pal",
             STUB_SHOW_MSG_UNCOND: "show_msg",
             STUB_GET_RANDOM_INT: "rng",
         }
@@ -197,6 +229,9 @@ class ExtraMasksFixture(Fixture):
         self.oam_regions: list[str] = []
         self.sp7_calls: list[tuple[int, int]] = []
         self.msg_calls: list[int] = []
+        self.decomp_sword_calls: int = 0
+        self.load_sword_pal_calls: int = 0
+        self.tile_attr_fn = None
         self._oam_d_off = 0x0030
         self.cpu.db = 0x07
 
@@ -215,6 +250,24 @@ class ExtraMasksFixture(Fixture):
             self.oam_regions.append(name)
         elif name == "load_sp7":
             self.sp7_calls.append((self.cpu.a & 0xFF, self.cpu.x & 0xFFFF))
+        elif name == "get_tile_attr":
+            y16 = self.word16(0x00)
+            x16 = self.word16(0x02)
+            floor = self.cpu.a & 0xFF
+            tile = self.tile_attr_fn(x16, y16, floor) if self.tile_attr_fn else 0x00
+            self.cpu.a = tile & 0xFF
+            # Mimic vanilla Sprite_GetTileAttr clobbering DP $00..$07 to prove preservation!
+            for zp in range(8):
+                self.put(zp, 0xEE)
+        elif name == "decomp_sword":
+            self.decomp_sword_calls += 1
+            self.put(0x7E9000, 0x5A)
+            self.put(0x7E92FF, 0xA5)
+        elif name == "load_sword_pal":
+            self.load_sword_pal_calls += 1
+            self.set_word(0x7EC6B2, 0x1111)
+            self.set_word(0x7EC6B4, 0x2222)
+            self.set_word(0x7EC6B6, 0x3333)
         elif name == "show_msg":
             self.msg_calls.append(((self.cpu.y & 0xFF) << 8) | (self.cpu.a & 0xFF))
         elif name == "rng":
@@ -493,41 +546,82 @@ class TestEquipMasksAndRings(unittest.TestCase):
         self.assertEqual(len(bone_oam), 2, "Vanilla Stalfos bone draws 2 mirrored 8x8 halves")
         self.assertIn(bone_oam[0][2], (0x09, 0x0A))
 
-        # 3. Fierce Deity Y -> Helix Tempest Spin (8 MP, 360° melee AoE 10 dmg + 4 radial waves 8 dmg)
+        # 3. Fierce Deity Y -> Upgraded Astral Helix Tempest (8 MP, 42f: 16f Cyclone + 26f 8-Way Starburst!)
         fx.setup_link(mask=0x0D, x=0x0100, y=0x0100, facing=2, mp=0x20)
         fx.put(0x7EF468, 1)
         fx.run_jsl("ExtraMasks_ClearAll")
-        # Near foe at +20px East (takes 10 melee spin dmg), far foe at +48px North (takes 8 radial wave dmg!)
+        # Near foe at +20px East (takes 10 melee spin dmg), far cardinal foe at +48px North (takes 8 dmg),
+        # far diagonal foe at (+36, -36) NE (takes 6 diagonal orb dmg), incoming Octorok Stone ($0C) + Fireball ($55|$40)
+        # to be vaporized, plus real Swimming Zora ($55, gfxprops=0) which must NOT be vaporized!
         fx.place_sprite(0, 0x41, 0x0114, 0x0100, state=9, hp=14)
         fx.place_sprite(1, 0x41, 0x0100, 0x00D0, state=9, hp=12)
+        fx.place_sprite(2, 0x41, 0x0124, 0x00DC, state=9, hp=10)
+        fx.place_sprite(3, 0x0C, 0x0110, 0x0100, state=9, hp=1)                 # Octorok stone
+        fx.place_sprite(4, 0x55, 0x00F4, 0x0100, state=9, hp=1, gfxprops=0x40)  # Fired Zora fireball
+        fx.place_sprite(5, 0x55, 0x0100, 0x0114, state=9, hp=16, gfxprops=0x00) # Real Swimming Zora!
         fx.put(0xF4, 0x40); fx.put(0x012E, 0); fx.put(0x012F, 0)
         fx.run_jsl("ExtraMasks_YActionTick")
-        self.assertEqual(fx.get(0x7ECF1D), 28, "Helix Tempest starts 28-frame timer")
+        self.assertEqual(fx.get(0x7ECF1D), 42, "Astral Helix Tempest starts 42-frame timer")
+        self.assertEqual(fx.get(0x7ECF1F), 0x0F, "4 cardinal crescent waves armed")
+        self.assertEqual(fx.get(0x7ECF27), 0x0F, "4 diagonal braided orbs armed")
+        self.assertEqual(fx.get(0x037B), 1, "Phase 1 grants brief vortex armor ($037B=1)")
         self.assertEqual(fx.get(0x7EF36E), 0x18, "Helix Tempest costs 8 MP")
         self.assertEqual(fx.get(0x012E), 0x37, "Helix Tempest plays SFX2.37")
+        self.assertEqual(fx.get(0x012F), 0x2A, "Helix Tempest plays SFX3.2A cyclone shimmer")
 
-        # Frame 1 executes 360° melee spin AoE (near foe takes 10 dmg; far foe still untouched)
+        # Frame 1 executes Phase 1 Cyclone AoE: vaporizes stone+fireball, hits Soldier & Swimming Zora for 10 dmg!
         fx.put(0xF4, 0x00)
         fx.run_jsl("ExtraMasks_FrameTick")
         self.assertEqual(fx.get(0x0E50 + 0), 4, "Near foe takes 10 melee spin dmg (14->4)")
-        self.assertEqual(fx.get(0x0E50 + 1), 12, "Far foe not hit on spin frame 1")
+        self.assertEqual(fx.get(0x0E50 + 1), 12, "Far cardinal foe not hit during Phase 1 spin")
+        self.assertEqual(fx.get(0x0E50 + 2), 10, "Far diagonal foe not hit during Phase 1 spin")
+        self.assertEqual(fx.get(0x0DD0 + 3), 0, "Octorok stone ($0C) vaporized cleanly")
+        self.assertEqual(fx.get(0x0DD0 + 4), 0, "Fired Zora fireball ($55|$40) vaporized cleanly")
+        self.assertEqual(fx.get(0x0DD0 + 5), 9, "Real Swimming Zora ($55, !bit6) must NOT be vaporized")
+        self.assertEqual(fx.get(0x0E50 + 5), 6, "Real Swimming Zora takes 10 melee cleave dmg (16->6)")
+        self.assertEqual(fx.get(0x7ECF2E), 2, "Vaporized counter records both deflected projectiles")
 
-        # OAM emits 6 Region C sprites (2 orbiting spin blades + 4 radial Helix waves)
+        # Phase 1 OAM emits 6 Region C sprites (4x 16x16 circular quadrants $07 + Orb A + $1A vaporize burst)
         fx.reset_oam()
         fx.run_jsl("ExtraMasks_RenderOam", db=0x0D)
         self.assertEqual(fx.oam_regions, ["oam_c"])
-        self.assertEqual(len(fx.read_oam()), 6, "Helix Tempest emits 6 Region C OAM sprites")
-        for _ in range(15):
+        p1_oam = fx.read_oam()
+        self.assertEqual(len(p1_oam), 6, "Phase 1 Cyclone emits 6 Region C OAM sprites")
+        self.assertEqual([s[2] for s in p1_oam[:4]], [0x07, 0x07, 0x07, 0x07])
+        self.assertEqual([s[3] for s in p1_oam[:4]], [0x3A, 0x7A, 0xBA, 0xFA])
+        self.assertEqual([s[4] & 0x02 for s in p1_oam[:4]], [2, 2, 2, 2], "Quadrants are 16x16")
+        self.assertEqual(p1_oam[5][2], 0x1A, "Vaporize burst flashes tile $1A")
+
+        # Tick through remaining Phase 1 frames (timers 41..26 -> 16 ticks total, already did 1 -> 16 more)
+        saw_tremor = False
+        for _ in range(16):
             fx.run_jsl("ExtraMasks_FrameTick")
-        self.assertEqual(fx.get(0x0E50 + 1), 4, "North radial Helix wave hits far foe for 8 dmg (12->4)")
+            if fx.get(0x011A) != 0:
+                saw_tremor = True
+        self.assertTrue(saw_tremor, "Phase 1 climax must pulse subtle micro-tremor ($011A)")
+        self.assertEqual(fx.get(0x037B), 0, "Vortex armor ($037B) clears cleanly at Phase 2 release")
+        self.assertEqual(fx.get(0x02E4), 0, "Stance unlocks at Phase 2 release")
+        self.assertEqual(fx.get(0x011A), 0, "Micro-tremor clears cleanly at Phase 2 release")
+        self.assertEqual(fx.get(0x2F), 2, "Link facing restored to saved direction")
+
+        # Phase 2 OAM emits 10 Region C sprites (4x vertical $09 + 2x 16x16 $07 + 4x diagonal orbs)
+        fx.reset_oam()
+        fx.run_jsl("ExtraMasks_RenderOam", db=0x0D)
+        self.assertEqual(len(fx.read_oam()), 10, "Phase 2 8-Way Nova allocates 10 Region C OAM slots")
+
+        # Advance Phase 2 so cardinal North wave hits slot 1 (8 dmg) & diagonal NE orb hits slot 2 (6 dmg)!
+        for _ in range(14):
+            fx.run_jsl("ExtraMasks_FrameTick")
+        self.assertEqual(fx.get(0x0E50 + 1), 4, "North cardinal crescent hits far foe for 8 dmg (12->4)")
+        self.assertEqual(fx.get(0x0E50 + 2), 4, "NE diagonal braided orb hits diagonal foe for 6 dmg (10->4)")
         for _ in range(20):
             fx.run_jsl("ExtraMasks_FrameTick")
-        self.assertEqual(fx.get(0x7ECF1D), 0, "Helix Tempest completes cleanly")
-        self.assertEqual(fx.get(0x02E4), 0, "Link stance unlocks after Helix Tempest")
+        self.assertEqual(fx.get(0x7ECF1D), 0, "Astral Helix Tempest completes cleanly")
+        self.assertEqual(fx.get(0x02E4), 0, "Link stance unlocked after Helix Tempest")
 
     def test_fierce_deity_melee_boost_and_double_helix_beam(self):
         fx = self.make_fx()
-        fx.setup_link(mask=0x0D, x=0x0100, y=0x0100, facing=2, mp=0x10)  # Down
+        fx.setup_link(mask=0x0D, x=0x0100, y=0x0100, facing=6, mp=0x10)  # Right
         fx.put(0x7EF468, 1)
         fx.run_jsl("ExtraMasks_ClearAll")
 
@@ -540,18 +634,134 @@ class TestEquipMasksAndRings(unittest.TestCase):
         a_clamp, _, _ = fx.run_jsl("ExtraMasks_FierceDeityMeleeBoost", a=0xE0)
         self.assertEqual(a_clamp & 0xFF, 0xE8)
 
-        # 2. Helix Beam fires at low HP (1 heart!), spends 4 MP, plays SFX2.37 (Master Sword Beam), deals 8 dmg!
+        # 2. Upgraded Helix Beam: fires at 1 heart, spawns at sword tip (+16,+8), skips reeling foe,
+        #    cleaves straight through weak foe #1 (overkill!), hits foe #2 and triggers 4f burst star!
         fx.put(0x7EF36D, 0x08)  # 1 heart
         _, c_fired, _ = fx.run_jsl("ExtraMasks_TryFireHelixBeam")
         self.assertTrue(c_fired)
         self.assertEqual(fx.get(0x7EF36E), 0x0C, "Helix beam costs 4 MP")
-        self.assertEqual(fx.get(0x012E), 0x37, "Helix beam must play SFX2.37 (Master Sword beam)")
-        fx.place_sprite(0, 0x41, 0x0100, 0x0118, state=9, hp=10)
+        self.assertEqual(fx.get(0x012E), 0x37, "Helix beam plays SFX2.37")
+        self.assertEqual(fx.word16(0x7ECF15), 0x0116, "Right beam spawns cleanly past sword tip (x+$16)")
+
+        # Horizontal OAM emits 3 sprites (16x16 $07 CrescentR + 2x 8x8 twirling orbs $0A/$19;
+        # orbs start hidden at Y=$F0 on SpinPhase 0 so they never overlap Link's sword/face!)
+        fx.reset_oam()
+        fx.run_jsl("ExtraMasks_RenderOam", db=0x0D)
+        h_oam = fx.read_oam()
+        self.assertEqual(len(h_oam), 3)
+        self.assertEqual(h_oam[0][2], 0x07)
+        self.assertEqual(h_oam[0][4] & 0x02, 2, "Horizontal crescent is 16x16")
+        self.assertEqual({h_oam[1][2], h_oam[2][2]}, {0x0A, 0x19})
+        self.assertEqual((h_oam[1][1], h_oam[2][1]), (0xF0, 0xF0), "Orbs stay hidden on frame 0")
+
+        # Slot 0: melee-reeling foe at x=$011E (SprRecoil=8 -> skipped!)
+        fx.place_sprite(0, 0x41, 0x011E, 0x0100, state=9, hp=10)
+        fx.put(0x0EA0 + 0, 8)
+        # Slot 1: weak foe at x=$012A (hp=6 -> killed AND beam cleaves straight through!)
+        fx.place_sprite(1, 0x41, 0x012A, 0x0100, state=9, hp=6)
+        # Slot 2: tough foe behind at x=$013E (hp=14 -> takes 8 dmg -> 6 hp & bursts beam!)
+        fx.place_sprite(2, 0x41, 0x013E, 0x0100, state=9, hp=14)
         fx.put(0x012F, 0)
-        for _ in range(5):
+        for _ in range(12):
             fx.run_jsl("ExtraMasks_FrameTick")
-        self.assertEqual(fx.get(0x0E50 + 0), 2, "Helix beam travels Down and deals 8 dmg (10->2)")
-        self.assertEqual(fx.get(0x012F), 0x08, "Helix beam hit must play SFX3.08")
+        self.assertEqual(fx.get(0x0E50 + 0), 10, "Beam skips close foe already reeling from melee slash")
+        self.assertEqual(fx.get(0x0E50 + 1), 0, "Beam kills weak foe #1")
+        self.assertEqual(fx.get(0x0DD0 + 1), 6, "Weak foe #1 enters death state")
+        self.assertEqual(fx.get(0x0E50 + 2), 6, "Overkill cleave carries beam into foe #2 (14->6)")
+        self.assertEqual(fx.get(0x7ECF12), 0, "Surviving foe #2 consumes active beam")
+        self.assertGreater(fx.get(0x7ECF26), 0, "Beam enters 4-frame impact burst timer")
+        fx.reset_oam()
+        fx.run_jsl("ExtraMasks_RenderOam", db=0x0D)
+        b_oam = fx.read_oam()
+        self.assertEqual(len(b_oam), 1)
+        self.assertEqual(b_oam[0][2], 0x1A, "Impact burst draws $1A star")
+
+        # 3. Solid-wall collision vs water/pit passthrough!
+        fx.run_jsl("ExtraMasks_ClearAll")
+        fx.setup_link(mask=0x0D, x=0x0100, y=0x0100, facing=2, mp=0x10)  # Down
+        # Tile $08 (water) at y=$0118 (passable), tile $01 (solid wall) at y >= $0128!
+        fx.tile_attr_fn = lambda x16, y16, fl: 0x01 if y16 >= 0x0128 else (0x08 if y16 >= 0x0118 else 0x00)
+        _, c_dn, _ = fx.run_jsl("ExtraMasks_TryFireHelixBeam")
+        self.assertTrue(c_dn)
+        # Vertical OAM emits 4 sprites (2x mirrored 8x8 $09 + 2x twirling orbs)
+        fx.reset_oam()
+        fx.run_jsl("ExtraMasks_RenderOam", db=0x0D)
+        v_oam = fx.read_oam()
+        self.assertEqual(len(v_oam), 4)
+        self.assertEqual([v_oam[0][2], v_oam[1][2]], [0x09, 0x09])
+        fx.put(0x012F, 0)
+        for _ in range(3):  # y = $0110 -> $0114 -> $0118 -> $011C (over water, stays active!)
+            fx.run_jsl("ExtraMasks_FrameTick")
+        self.assertEqual(fx.get(0x7ECF12), 1, "Beam flies cleanly over water tiles ($08)")
+        for _ in range(5):  # hits solid wall at y >= $0128!
+            fx.run_jsl("ExtraMasks_FrameTick")
+        self.assertEqual(fx.get(0x7ECF12), 0, "Beam bursts on solid wall ($01)")
+        self.assertEqual(fx.get(0x012F), 0x2A, "Wall burst plays SFX3.2A")
+
+    def test_fierce_deity_double_helix_sword_gfx_palette_and_restore(self):
+        fx = self.make_fx()
+        fx.setup_link(mask=0x0D, x=0x0100, y=0x0100, facing=2, mp=0x20)
+        fx.put(0x7EF468, 1)
+        # Sentinel shield colors in SP-5 C8 and C12..C15 to prove ZERO shield bleed!
+        fx.set_word(0x7EC6B0, 0x275E)
+        fx.set_word(0x7EC6B8, 0x6947)
+
+        # 1. Equipping Fierce Deity copies 768 B Double Helix Sword ($7DF020) & SP-5 C9..C11 ($7AEF/$7FF9/$590B)
+        fx.run_jsl("ExtraMasks_ApplyPalette", a=0x0D, db=0x3A)
+        self.assertEqual(fx.get(0xBC), 0x7D)
+        self.assertEqual(fx.get(0x7ECF2F), 1, "FierceDeity_SwordActive marked 1")
+        sword_rom_pc = ((0x7D & 0x7F) * 0x8000) + (0xF020 - 0x8000)
+        expected_sword = self.rom[sword_rom_pc : sword_rom_pc + 0x300]
+        actual_sword = bytes(fx.get(0x7E9000 + i) for i in range(0x300))
+        self.assertEqual(actual_sword, expected_sword, "All 768 B of Double Helix Sword must copy to $7E9000..$7E92FF")
+        self.assertEqual(fx.word16(0x7EC6B2), 0x7AEF, "SP-5 C9 live = Lunar Cyan-Silver $7AEF")
+        self.assertEqual(fx.word16(0x7EC6B4), 0x7FF9, "SP-5 C10 live = Celestial Ice-White $7FF9")
+        self.assertEqual(fx.word16(0x7EC6B6), 0x590B, "SP-5 C11 live = Astral Violet $590B")
+        self.assertEqual(fx.word16(0x7EC4B2), 0x7AEF, "SP-5 C9 aux synced via LoadDayNightPaletteEffect")
+        self.assertEqual(fx.word16(0x7EC4B4), 0x7FF9, "SP-5 C10 aux synced")
+        self.assertEqual(fx.word16(0x7EC4B6), 0x590B, "SP-5 C11 aux synced")
+        self.assertEqual(fx.word16(0x7EC6B0), 0x275E, "Shield C8 untouched")
+        self.assertEqual(fx.word16(0x7EC6B8), 0x6947, "Shield C12 untouched")
+
+        # 2. ExtraMasks_ClearAll preserves FierceDeity_SwordActive ($7ECF2F) for unmask restore!
+        fx.run_jsl("ExtraMasks_ClearAll")
+        self.assertEqual(fx.get(0x7ECF2F), 1, "ExtraMasks_ClearAll must preserve FierceDeity_SwordActive")
+
+        # 3. RefreshSwordPalHook re-applies Double Helix SP-5 palette when wearing $0D
+        fx.set_word(0x7EC6B2, 0x0000)
+        fx.run_jsl("FierceDeity_RefreshSwordPalHook", db=0x34)
+        self.assertEqual(fx.word16(0x7EC6B2), 0x7AEF)
+
+        # 4. Palettes_Load_Sword exit hook ($1BED24) preserves Double Helix SP-5 while wearing $0D
+        fx.set_word(0x7EC6B4, 0x0000)
+        fx.run_jsl(0x1BED24, m16=True, x16=True, db=0x1B)
+        self.assertEqual(fx.word16(0x7EC6B4), 0x7FF9)
+
+        # 4b. LinkOAM_DrawSwordSwingTip ($0DACE0) suppresses vanilla Master Sword tip overlay in FD mode
+        fx.put(0x7EF359, 0x02)
+        a_fd_tip, _, _ = fx.run_jsl("FierceDeity_SuppressSwordTipOverlay", m16=True, x16=True, db=0x0D)
+        self.assertEqual(a_fd_tip & 0x00FF, 0, "Fierce Deity must suppress vanilla Master Sword tip overlay")
+
+        # 5. Unmasking calls FierceDeity_RestoreVanillaSword -> clears flag & calls vanilla decomp+palette!
+        fx.put(0x02B2, 0x00)
+        a_hum_tip, _, _ = fx.run_jsl("FierceDeity_SuppressSwordTipOverlay", m16=True, x16=True, db=0x0D)
+        self.assertEqual(a_hum_tip & 0x00FF, 2, "Unmasked Human Link restores vanilla Master Sword tip overlay")
+        fx.decomp_sword_calls = 0
+        fx.load_sword_pal_calls = 0
+        fx.run_jsl("FierceDeity_RestoreVanillaSword", db=0x3A)
+        self.assertEqual(fx.get(0x7ECF2F), 0)
+        self.assertEqual(fx.decomp_sword_calls, 1, "Vanilla DecompressSwordGraphics called on unmask")
+        self.assertEqual(fx.load_sword_pal_calls, 1, "Vanilla Palettes_Load_Sword called on unmask")
+        self.assertEqual(fx.get(0x7E9000), 0x5A)
+        self.assertEqual(fx.word16(0x7EC6B2), 0x1111)
+
+        # 6. Save & Quit ($10=$17) skips WRAM decompression cleanly
+        fx.put(0x7ECF2F, 1); fx.put(0x10, 0x17)
+        fx.decomp_sword_calls = 0; fx.load_sword_pal_calls = 0
+        fx.run_jsl("FierceDeity_RestoreVanillaSword", db=0x3A)
+        self.assertEqual(fx.get(0x7ECF2F), 0)
+        self.assertEqual(fx.decomp_sword_calls, 0)
+        self.assertEqual(fx.load_sword_pal_calls, 0)
 
     def test_mana_charge_and_whisp_rings_plus_grant_unfound_ex(self):
         fx = self.make_fx()

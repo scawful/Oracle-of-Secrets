@@ -77,17 +77,25 @@ ItemBindings_Route:
   ; Load never writes $0202; the lines below set saved Y and cursor from $0202.
   LDA.l ItemBindingCursor : BNE .hydrated
   LDA.l $7E0202 : BNE .load_bindings
-    LDA.l $7E0000+!CurrentMask : CMP.b #$09 : BNE .decline
-    BRA .hydrated
+    LDA.l $7E0000+!CurrentMask : CMP.b #$09 : BEQ .hydrated
+if defined("EXTRA_MASKS_DEFINED")
+    CMP.b #$0D : BEQ .hydrated
+endif
+    BRL .decline
   .load_bindings
   JSL ItemBindings_Load
   .hydrated
   ; The menu equips Y through $0202; keep the saved Y equal to it. Load
   ; restores $0202 from it (ItemBindings_RestoreY) before the HUD rebuild.
-  ; Mounted Horse ($09) still routes X-Bow even when Y ($0202) is unassigned.
+  ; Mounted Horse ($09) and Fierce Deity ($0D) still route X even when Y ($0202) is unassigned.
   LDA.l $7E0202 : BNE .save_y
-    LDA.l $7E0000+!CurrentMask : CMP.b #$09 : BNE .decline
-    STA.l ItemBindingSavedY
+    LDA.l $7E0000+!CurrentMask : CMP.b #$09 : BEQ .zero_y
+if defined("EXTRA_MASKS_DEFINED")
+    CMP.b #$0D : BEQ .zero_y
+endif
+    BRL .decline
+  .zero_y
+    LDA.b #$00 : STA.l ItemBindingSavedY
     BRA .after_y
   .save_y
   STA.l ItemBindingSavedY : STA.l ItemBindingCursor
@@ -98,6 +106,14 @@ ItemBindings_Route:
   LDA.b $3A : AND.b #$40 : BNE .no_start
   LDA.b $3C : ORA.b $46 : ORA.b $6C : ORA.b $5D : BNE .no_start
   LDA.w $0FFC : BNE .no_start
+if defined("EXTRA_MASKS_DEFINED")
+  ; Fierce Deity ($0D): Y belongs to Astral Helix Tempest (never leak regular Y items),
+  ; and Phase 1 Cyclone lock ($02E4 != 0) blocks starting X-bound Roc's Feather.
+  LDA.l $7E0000+!CurrentMask : CMP.b #$0D : BNE .not_fd_start
+    LDA.l $7E02E4 : BNE .no_start
+    LDA.b $F4 : AND.b #$40 : BNE .no_start
+  .not_fd_start
+endif
   LDA.w $02E0 : BEQ .can_start
     ; Bunny state ($02E0 != 0): only Mirror ($14) and Bottles ($0B) may start
     ; (matches vanilla Link_HandleYItem at $079B16).
@@ -185,13 +201,22 @@ ItemBindings_SyncBottle:
 
 ; C=1 when the prototype may route: a form whose Y uses regular items
 ; (MaskBinding_Tick .regular): base Link, Minish (5), GBC (6), Moosh (7),
-; plus mounted Horse (9) only when X is bound to Bow (with bow/arrows/no follower).
+; plus mounted Horse (9) for X-Bow and owned Fierce Deity ($0D) for X-Roc's Feather.
 ; M8 near helper; A clobbered.
 ItemBindings_Admitted:
 {
   LDA.l $7E0000+!CurrentMask : BEQ .form_ok
   CMP.b #$05 : BCC .no
   CMP.b #$08 : BCC .form_ok
+if defined("EXTRA_MASKS_DEFINED")
+  CMP.b #$0D : BNE .not_fd
+  LDA.l FierceDeityMaskOwned : CMP.b #$01 : BNE .no
+  LDA.l $7EF34D : BEQ .no
+  LDA.l ItemBindingSavedVersion : CMP.b #$01 : BNE .no
+  LDA.l ItemBindingSavedX : CMP.b #$11 : BEQ .form_ok
+  BRA .no
+.not_fd
+endif
 if !ENABLE_HORSE_FORM == 1
   CMP.b #$09 : BNE .no
   LDA.l $7EF3CC : BNE .no

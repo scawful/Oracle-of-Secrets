@@ -800,6 +800,108 @@ class FeatherFlipTests(unittest.TestCase):
         self.assertTrue(vanilla_taken)
         self.assertEqual(fx_cold.run_nmi_upload(), [])
 
+    def test_fierce_deity_mc_somersault_and_bank5e_dma(self) -> None:
+        fd_gfx_path = ROOT / "Data/graphics/link/feather_flip_fd.4bpp"
+        fd_gfx_bytes = fd_gfx_path.read_bytes()
+        self.assertEqual(len(fd_gfx_bytes), 15 * 256)
+        self.assertEqual(self.labels["FeatherFlip_FdGfx"], 0x5ED100)
+        self.assertEqual(self.labels["FeatherFlip_FdGfxEnd"], 0x5EE000)
+
+        dir_cases = [
+            ("Down",  0x02, 0,  False),
+            ("Up",    0x00, 10, False),
+            ("Left",  0x04, 5,  False),
+            ("Right", 0x06, 5,  True),
+        ]
+        for dir_name, facing, dir_base, expect_hflip in dir_cases:
+            with self.subTest(fd_direction=dir_name):
+                fx = self.make_fx()
+                fx.init_mc_link_gameplay(facing=facing, module=0x09, sx=112, sy=88)
+                fx.put(0x02B2, 0x0D)       # Fierce Deity Mask active
+                fx.put(0x7EF468, 0x01)     # FierceDeityMaskOwned == 1
+                fx.put(0xBC, 0x7D)         # Bank $7D MC Fierce Deity sheet
+
+                fx.run_jsl("LinkItem_JumpFeather", db=0x07)
+                self.assertEqual(fx.get(FEATHER_ACTIVE), 1)
+                self.assertEqual(fx.get(FEATHER_TIMER), FEATHER_DURATION)
+                self.assertEqual(fx.get(FEATHER_FRAME), dir_base + EXPECTED_TIMELINE[0])
+
+                prev_frame = None
+                upload_frames = 0
+                zero_dma_frames = 0
+                for step in range(FEATHER_DURATION):
+                    exp_frame = dir_base + EXPECTED_TIMELINE[step]
+                    self.assertEqual(fx.get(FEATHER_FRAME), exp_frame)
+                    fx.put(0x24, max(0, 20 - abs(step - 14)))
+
+                    flip_drawn, vanilla_taken = fx.run_draw_pose_hook()
+                    self.assertTrue(flip_drawn)
+                    self.assertFalse(vanilla_taken)
+                    exp_attr = 0x20 | 0x0E | (0x40 if expect_hflip else 0x00)
+                    self.assertEqual(fx.get(0x0823), exp_attr)
+                    self.assertEqual(fx.get(0x0827), exp_attr)
+
+                    cont_8a5c, native_8a12, xfers, x_out, vm_out = fx.run_dma_prefix()
+                    self.assertTrue(cont_8a5c and not native_8a12)
+                    self.assertEqual((x_out, vm_out), (0x0040, 0x4050))
+                    self.assertEqual(fx.get(FLIP_ROLL_TAG), 0x20 | exp_frame)
+                    if exp_frame != prev_frame:
+                        upload_frames += 1
+                        self.assertEqual(len(xfers), 2)
+                        self.assertEqual([t[0] for t in xfers], [0x4000, 0x4100])
+                        self.assertEqual([t[2] for t in xfers], [0x80, 0x80])
+                        self.assertEqual(
+                            xfers[0][1],
+                            0x5ED100 + exp_frame * 256,
+                            "FD flip burst 1 must read from Bank $5E FeatherFlip_FdGfx",
+                        )
+                        self.assertEqual(
+                            xfers[1][1],
+                            0x5ED100 + exp_frame * 256 + 128,
+                            "FD flip burst 2 must read from Bank $5E FeatherFlip_FdGfx+128",
+                        )
+                        self.assertEqual(
+                            xfers[0][3] + xfers[1][3],
+                            fd_gfx_bytes[exp_frame * 256 : (exp_frame + 1) * 256],
+                            "FD flip DMA bytes must match feather_flip_fd.4bpp bit-for-bit",
+                        )
+                        prev_frame = exp_frame
+                    else:
+                        zero_dma_frames += 1
+                        self.assertEqual(xfers, [])
+
+                    fx.run_jsl("FeatherFlip_FrameTick", db=0x07)
+
+                self.assertEqual(upload_frames, 6)
+                self.assertEqual(zero_dma_frames, FEATHER_DURATION - 6)
+                self.assertEqual(fx.get(FEATHER_ACTIVE), 0)
+                cont_end, nat_end, x_end, _, vm_end = fx.run_dma_prefix()
+                self.assertFalse(cont_end)
+                self.assertTrue(nat_end)
+                self.assertEqual(vm_end, 0x4100)
+                self.assertEqual(x_end, [])
+                self.assertEqual(fx.get(FLIP_ROLL_TAG), 0xFF)
+
+        # Negative guards: unowned $0D, wrong bank under $0D, and Human $02B2=0 with $BC=$7D
+        neg_cases = [
+            ("Unowned FD",   0x0D, 0x00, 0x7D),
+            ("FD bank $10",  0x0D, 0x01, 0x10),
+            ("Human bank7D", 0x00, 0x01, 0x7D),
+        ]
+        for label, mask_id, owned, gfx_bank in neg_cases:
+            with self.subTest(fd_reject=label):
+                fx = self.make_fx()
+                fx.init_mc_link_gameplay(facing=0x02)
+                fx.put(0x02B2, mask_id)
+                fx.put(0x7EF468, owned)
+                fx.put(0xBC, gfx_bank)
+                fx.run_jsl("LinkItem_JumpFeather", db=0x07)
+                self.assertEqual(fx.get(FEATHER_ACTIVE), 0)
+                flip_drawn, vanilla_taken = fx.run_draw_pose_hook()
+                self.assertFalse(flip_drawn)
+                self.assertTrue(vanilla_taken)
+                self.assertEqual(fx.run_nmi_upload(), [])
+
     def test_pause_overlay_edge_clipping_and_colormath_room(self) -> None:
         # 1. Safe $0E overlay (Item Menu $11=$01): FrameTick freezes timer, NMI keeps streaming frame
         fx = self.make_fx()

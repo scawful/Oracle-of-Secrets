@@ -48,6 +48,7 @@ if defined("WARDROBE_WRAM_DEFINED")
 endif
   JSL DekuStick_Drop
 if defined("EXTRA_MASKS_DEFINED")
+  LDA.b #$00 : STA.l FierceDeity_SwordActive
   JSL ExtraMasks_ClearAll|$800000
 endif
   ; Volatile state shared by the Garo/Bombchu/Switch Hook/Gust Jar prototypes.
@@ -205,6 +206,14 @@ endif
 
 Palette_ArmorAndGloves:
 {
+if defined("EXTRA_MASKS_DEFINED")
+  ; Whenever leaving Fierce Deity ($0D) while its Double Helix Sword tiles are loaded,
+  ; cleanly restore Link's real equipped sword graphics & SP-5 palette.
+  LDA.w !CurrentMask : CMP.b #$0D : BEQ .fd_keep_sword
+  LDA.l FierceDeity_SwordActive : BEQ .fd_keep_sword
+    JSL FierceDeity_RestoreVanillaSword|$800000
+.fd_keep_sword
+endif
   LDA !CurrentMask : CMP.b #$01 : BEQ .deku_mask
                      CMP.b #$02 : BEQ .zora_mask
                      CMP.b #$03 : BEQ .wolf_mask

@@ -91,9 +91,13 @@ endif
 !TAP_ROLL_GUST_STATE   = $0273
 !TAP_ROLL_HEAVY_DIZZY  = $7FF3D2
 !TAP_ROLL_DEKU_STICK   = $7E046D
+!TAP_ROLL_FD_OWNED     = $7EF468
 if defined("TAP_ROLL_WRAM_DEFINED")
   assert HeavySword_DizzyTimer == !TAP_ROLL_HEAVY_DIZZY, "HeavySword_DizzyTimer drifted from TapRoll guard"
   assert DekuStick_State       == !TAP_ROLL_DEKU_STICK,  "DekuStick_State drifted from TapRoll guard"
+endif
+if defined("EQUIP_EXTRA_SRAM_DEFINED")
+  assert FierceDeityMaskOwned  == !TAP_ROLL_FD_OWNED,    "FierceDeityMaskOwned drifted from TapRoll guard"
 endif
 
 ; =========================================================
@@ -142,11 +146,16 @@ TapRoll_Clear:
 ; Out: C=1 eligible (without module check), C=0 ineligible.
 TapRoll_BodyEligible:
 {
-  ; Human Link check (default Minish Cap $10 OR custom Wardrobe outfits $75..$7A, $FE..$FF):
-  ;   !CurrentMask ($7E02B2) == $00 (excludes GBC $06 and all masks $01-$0A including Epona $09)
-  ;   !LinkGraphics ($BC)    == $10 or custom Wardrobe bank (double-guards against GBC $3B / mask sheets)
+  ; Human Link check (default Minish Cap $10 OR custom Wardrobe outfits $75..$7A, $FE..$FF)
+  ; PLUS Fierce Deity Mask (!CurrentMask == $0D, owned, $BC == $7D -> Wardrobe-style R1 tumble-flip):
+  ;   !CurrentMask ($7E02B2) == $00 or ($0D when FierceDeityMaskOwned == 1 and $BC == $7D)
   ;   $7E02E0                == $00 (excludes vanilla bunny/pearlless state)
-  LDA.l $7E02B2 : BNE .no_early
+  LDA.l $7E02B2 : BEQ .chk_human_bank
+  CMP.b #$0D : BNE .no_early
+  LDA.l !TAP_ROLL_FD_OWNED : CMP.b #$01 : BNE .no_early
+  LDA.b $BC : CMP.b #$7D : BEQ .gfx_ok
+  BRA .no_early
+  .chk_human_bank
   LDA.b $BC : CMP.b #$10 : BEQ .gfx_ok
   if defined("WARDROBE_DEFINED")
     JSL Wardrobe_IsCustomBank|$800000 : BCS .gfx_ok
@@ -683,11 +692,12 @@ TapRoll_DrawPose:
     SEP #$20
   .no_bonk_hop
 
-  ; R1 Native ZSPR Tumble-Flip path for custom Wardrobe outfits ($BC in $75..$7A, $FE..$FF):
-  ; keeps 100% of Tap-Roll physics while rendering the outfit's own native Head/Body
-  ; tiles (CHR $00/$02 streamed from $BC by vanilla NMI) in a tucked crouch, applying
-  ; hardware OAM V-flip ($80) during mid-roll tumble frames (State 2, elapsed 3..11).
-  LDA.b $BC : CMP.b #$10 : BNE .alt_zspr_roll
+  ; Human MC Link ($BC == $10) AND MC Fierce Deity Link ($BC == $7D) both use the full
+  ; 21-frame authentic Minish Cap ground-roll OAM path; custom non-MC Wardrobe outfits
+  ; ($BC in $75..$7A, $FE..$FF) use the R1 Native ZSPR Tumble-Flip path below.
+  LDA.b $BC : CMP.b #$10 : BEQ .mc_roll_oam
+              CMP.b #$7D : BNE .alt_zspr_roll
+  .mc_roll_oam
 
   ; Attribute byte ($0C) = BG priority ($65) | SP-7 ($0347) | H-flip ($40 if Right $06)
   LDA.b $65 : ORA.w $0347
@@ -842,21 +852,29 @@ TapRoll_LinkDmaPrefix:
 
   .chk_valid
   JSL TapRoll_IsActive : BCC .native
-  ; Custom Wardrobe outfits ($75..$7A, $FE..$FF) skip bespoke MC TapRoll_Gfx DMA so vanilla
-  ; Link DMA ($008A12) streams the outfit's own native .zspr Head+Body from $BC!
-  LDA.b $BC : CMP.b #$10 : BNE .native
-
-  ; Active roll / recovery / bonk mini-recoil: tag = $80 | frame ($80..$94, disjoint from Flip)
+  ; Human MC Link ($BC == $10) -> TapRoll_Gfx (tag $80..$94)
+  ; MC Fierce Deity ($BC == $7D) -> TapRoll_FdGfx (tag $A0..$B4, remapped gunmetal boots/white eyes/warpaint)
+  ; Custom Wardrobe outfits ($75..$7A, $FE..$FF) -> vanilla $008A12 native .zspr DMA!
+  LDA.b $BC : CMP.b #$10 : BEQ .mc_human_tag
+              CMP.b #$7D : BNE .native
+    LDA.b #$A0 : BRA .mc_build_tag
+  .mc_human_tag
+    LDA.b #$80
+  .mc_build_tag
+  PHA                                   ; 1,S = tag base ($80 human, $A0 FD)
   LDA.l TapRoll_Frame : CMP.b #!TAP_ROLL_FRAME_COUNT : BCC +
     LDA.b #$00
   +
-  ORA.b #$80
-  CMP.l !FlipRoll_UploadedTag : BEQ .cache_hit
+  ORA 1, S
+  CMP.l !FlipRoll_UploadedTag : BEQ .cache_hit_pop
     STA.l !FlipRoll_UploadedTag
-    AND.b #$7F
-    REP #$20
-    AND.w #$00FF : XBA                  ; frame * 256 B ($0100)
-    CLC : ADC.w #TapRoll_Gfx : TAY      ; Y = source offset in Bank $5E
+    AND.b #$1F                          ; frame index 0..20
+    XBA                                 ; B (high byte) = frame index
+    PLA : CMP.b #$A0 : BNE .use_human_base
+      LDA.b #$00 : REP #$20 : CLC : ADC.w #TapRoll_FdGfx : TAY : BRA .do_dma
+    .use_human_base
+      LDA.b #$00 : REP #$20 : CLC : ADC.w #TapRoll_Gfx : TAY
+    .do_dma
     SEP #$20
     LDA.b #TapRoll_Gfx>>16 : STA.w $4304
 
@@ -873,7 +891,10 @@ TapRoll_LinkDmaPrefix:
     SEP #$20
     LDX.w #$0080 : STX.w $4305
     LDA.b #$01 : STA.w $420B
+    BRA .cache_hit
 
+  .cache_hit_pop
+  PLA
   .cache_hit
   ; Exact $008A5C entry invariants: VMADDR=$4050, X=$0040, M=8, X=16, DBR=$00
   LDY.w #$4050 : STY.w $2116
@@ -938,10 +959,17 @@ TapRoll_Gfx:
   incbin "Data/graphics/link/tap_roll.4bpp"
 TapRoll_GfxEnd:
 assert TapRoll_GfxEnd-TapRoll_Gfx == $1500, "tap_roll.4bpp must be 21 x 256 B 2-tile frames (5376B)"
-assert (TapRoll_Gfx>>16) == ((TapRoll_GfxEnd-1)>>16), "TapRoll_Gfx crossed Bank $5E boundary"
+
+; 21 x 256 B Fierce Deity remapped MC roll frames (5,376 bytes = $1500: gunmetal boots,
+; blank glowing white eyes, cheek warpaint), generated by Scripts/Generate/build_mc_fierce_deity.py
+TapRoll_FdGfx:
+  incbin "Data/graphics/link/tap_roll_fd.4bpp"
+TapRoll_FdGfxEnd:
+assert TapRoll_FdGfxEnd-TapRoll_FdGfx == $1500, "tap_roll_fd.4bpp must be 21 x 256 B 2-tile frames (5376B)"
+assert (TapRoll_Gfx>>16) == ((TapRoll_FdGfxEnd-1)>>16), "TapRoll_Gfx/TapRoll_FdGfx crossed Bank $5E boundary"
 
 TapRoll_Bank5EEnd:
-assert pc() <= $5EE000, "TapRoll exceeded Bank $5E slice ($5E9000-$5EDFFF)"
-print "Bank5E TapRoll End:               ", pc, " (", dec($5EE000-pc()), " B free in slice, used ", dec(TapRoll_Bank5EEnd-TapRoll_Bank5EStart), " B)"
+assert pc() <= $5ED100, "TapRoll exceeded Bank $5E slice ($5E9000-$5ED0FF; $5ED100-$5EDFFF holds FeatherFlip_FdGfx)"
+print "Bank5E TapRoll End:               ", pc, " (", dec($5ED100-pc()), " B free before $5ED100, used ", dec(TapRoll_Bank5EEnd-TapRoll_Bank5EStart), " B)"
 
 pullpc

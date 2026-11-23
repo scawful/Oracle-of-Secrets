@@ -236,13 +236,18 @@ endif
   JSL HUD_RefreshLong                   ; always refresh Y/X HUD box on R transform
 
   .route
-  LDA.w !CurrentMask : BEQ .base_form
-  CMP.b #$06 : BEQ .base_form
+  LDA.w !CurrentMask : BNE + : BRL .base_form : +
+  CMP.b #$06 : BNE + : BRL .base_form : +
   CMP.b #$08 : BNE + : BRL .no_item : + ; Garo's Y ability is handled above
 if defined("EXTRA_MASKS_DEFINED")
   CMP.b #$0B : BNE + : BRL .no_item : + ; Stalfos owns Y (Bone Toss)
   CMP.b #$0C : BNE + : BRL .no_item : + ; Frog owns Y (Tongue Lash)
-  CMP.b #$0D : BNE + : BRL .no_item : + ; Fierce Deity owns Y (Helix Tempest Spin)
+  CMP.b #$0D : BNE +                    ; Fierce Deity owns Y (Tempest); X routes Roc's Feather
+    JSL ItemBindings_Route : BCC .fd_no_item
+    BRL .set_action
+  .fd_no_item
+    BRL .no_item
+  +
 endif
   CMP.b #$07 : BNE .after_moosh_y
     ; Moosh uses Y for hover/slam and never routes Y/X items (e.g. Ocarina).

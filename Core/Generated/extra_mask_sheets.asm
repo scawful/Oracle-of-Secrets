@@ -3,16 +3,17 @@
 ; Source of truth: Data/extra_mask_roster.json
 ; DO NOT EDIT BY HAND.
 ;
-; Packs 3 Extra Transformation Masks (#7 Stalfos, #8 Frog, #9 Fierce Deity)
+; Packs 3 Extra Transformation Masks (#7 Stalfos, #8 Frog, #9 MC Fierce Deity)
 ; into dedicated Banks $7B, $7C, $7D:
 ;   $XX:8000..$XX:EFFF ($7000 B) -> Full 28 KiB 4BPP Link graphics sheet
 ;   $XX:F000..$XX:F01F ($0020 B) -> SP-7 palette (word 0 = $0000 + 15 BGR555)
-;   $XX:F020..$XX:FFFF ($0FE0 B) -> Zeroed tail
+;   Bank $7D tail ($7D:F020..$7D:F4BF) -> Double Helix Sword (24t) + SP-5 Pal + VFX (12t)
 ; Banks $6E..$74, $75..$7A, $FE..$FF, and $55 remain completely untouched.
 ; ==============================================================================
 
 !EXTRA_MASK_SHEETS_DEFINED = 1
 !EXTRA_MASK_PAL_OFFSET     = $F000
+!FIERCE_DEITY_SWORD_DEFINED = 1
 
 pushpc
 
@@ -42,17 +43,30 @@ assert pc() == $7CF020, "Extra Mask 02 palette must be $0020 bytes"
 ExtraMaskTail_02_frog:
   fillbyte $00 : fill $0FE0
 
-; Extra Mask #3: FIERCE DEITY (Bank $7D, PC 0x3E8000, gfx sha256:17874016ce1af87a)
+; Extra Mask #3: FIERCE DEITY (Bank $7D, PC 0x3E8000, gfx sha256:cdf327817e64a6d3)
 org $7D8000 ; @manifest-org-bank=$7D
 ExtraMaskSheet_03_fierce_deity:
   incbin "extra_masks/03_fierce_deity.4bpp"
 assert pc() == $7DF000, "Extra Mask 03 sheet must be $7000 bytes"
 ExtraMaskPal_03_fierce_deity:
   ; SP-7 palette ($7D:F000, word 0 = $0000 prefix)
-  dw $0000, $7FFF, $6318, $3A14, $4EDA, $14A5, $4629, $1078
-  dw $3125, $49A7, $39CE, $56ED, $6350, $1571, $4A52, $0F5F
+  dw $0000, $7FFF, $7FDD, $3A14, $4EDA, $1463, $6B16, $189B
+  dw $75C5, $20A3, $6F71, $3DA6, $5AAB, $5650, $2D28, $7FEE
 assert pc() == $7DF020, "Extra Mask 03 palette must be $0020 bytes"
+FierceDeity_SwordGfx:
+  incbin "extra_masks/03_fierce_deity_sword.4bpp"
+assert pc() == $7DF320, "Fierce Deity Double Helix Sword must be $0300 bytes"
+FierceDeity_SwordPal:
+  dw $7AEF, $7FF9, $590B ; SP-5 C9..C11 (Lunar Cyan-Silver + Astral Violet, zero shield bleed)
+assert pc() == $7DF326, "Fierce Deity Sword palette must be 6 bytes"
+  fillbyte $00 : fill $1A
+FierceDeity_VfxGfx:
+FierceDeity_VfxCrescentR:
+  incbin "extra_masks/03_fierce_deity_vfx.4bpp"
+assert pc() == $7DF4C0, "Fierce Deity VFX pack must be $0180 bytes"
+FierceDeity_VfxTempestArc = $7DF3C0
+FierceDeity_VfxProps      = $7DF440
 ExtraMaskTail_03_fierce_deity:
-  fillbyte $00 : fill $0FE0
+  fillbyte $00 : fill $0B40
 
 pullpc

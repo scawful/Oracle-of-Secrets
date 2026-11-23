@@ -28,7 +28,7 @@
 !FEATHER_FLIP_DURATION     = 29     ; $1D active somersault frames (fits $46=$20 arc)
 !FEATHER_FLIP_FRAME_COUNT  = 15     ; 3 dirs (Down 0..4, Side 5..9, Up 10..14) x 5 frames
 !FeatherJumpSpeed          = $10
-!FlipRoll_UploadedTag      = $7FF3BB ; shared 1-byte dedup cache: $FF=vanilla, $00-$0E=Flip, $80-$94=Roll
+!FlipRoll_UploadedTag      = $7FF3BB ; shared 1-byte dedup cache: $FF=vanilla, $00-$0E=Flip, $20-$2E=FD Flip, $80-$94=Roll, $A0-$B4=FD Roll
 
 ; Fallback transient WRAM equates for standalone assembly fixtures
 if not(defined("FEATHER_FLIP_WRAM_DEFINED"))
@@ -41,9 +41,13 @@ endif
 
 !FEATHER_KORL_MOUNTED = $7FF3D4
 !FEATHER_KORL_MARKER  = $7FF3E2
+!FEATHER_FD_OWNED     = $7EF468
 if defined("KORL_MOUNT_DEFINED")
   assert KORL_Mounted == !FEATHER_KORL_MOUNTED, "KORL_Mounted address drifted from FeatherFlip guard"
   assert KORL_Marker  == !FEATHER_KORL_MARKER,  "KORL_Marker address drifted from FeatherFlip guard"
+endif
+if defined("EQUIP_EXTRA_SRAM_DEFINED")
+  assert FierceDeityMaskOwned == !FEATHER_FD_OWNED, "FierceDeityMaskOwned drifted from FeatherFlip guard"
 endif
 
 ; =========================================================
@@ -182,12 +186,18 @@ FeatherFlip_Clear:
 ; Entry/Exit: M=8, X=any (never touches X/Y); preserves X, Y, DBR; clobbers A. Out: C=1 eligible, C=0 no.
 FeatherFlip_ContextEligible:
 {
-  ; Strict 16-bit MC Human Link check:
-  ;   !CurrentMask ($7E02B2) == $00 (excludes GBC $06 and all masks $01-$09)
-  ;   !LinkGraphics ($BC)    == $10 (double-guards against GBC $3B / mask sheets)
-  ;   $7E02E0                == $00 (excludes vanilla bunny/pearlless state)
-  LDA.l $7E02B2 : BNE .no_early
+  ; 16-bit MC Link check:
+  ;   - Human MC Link: !CurrentMask ($7E02B2) == $00 AND !LinkGraphics ($BC) == $10
+  ;   - MC Fierce Deity: !CurrentMask == $0D, owned ($7EF468 == 1), AND $BC == $7D
+  ;   - $7E02E0 == $00 (excludes vanilla bunny/pearlless state)
+  LDA.l $7E02B2 : BEQ .chk_human_bank
+    CMP.b #$0D : BNE .no_early
+    LDA.l !FEATHER_FD_OWNED : CMP.b #$01 : BNE .no_early
+    LDA.b $BC : CMP.b #$7D : BEQ .gfx_ok
+    BRA .no_early
+  .chk_human_bank
   LDA.b $BC : CMP.b #$10 : BNE .no_early
+  .gfx_ok
   LDA.l $7E02E0 : BNE .no_early
 
   ; Never flip while mounted on King of Red Lions
@@ -507,20 +517,36 @@ FeatherFlip_EmitOamSlot:
 ; =========================================================
 FeatherFlip_LinkDmaPrefix:
 {
-  LDA.l FeatherFlip_Active : BEQ .chain_or_native
-  JSL FeatherFlip_IsActive : BCC .chain_or_native
+  LDA.l FeatherFlip_Active : BNE + : BRL .chain_or_native : +
+  JSL FeatherFlip_IsActive : BCS + : BRL .chain_or_native : +
 
-  ; Active somersault flip: tag = frame ($00..$0E, bit 7 clear)
+  ; Active somersault flip:
+  ;   Human MC Link ($BC == $10) -> tag $00..$0E, FeatherFlip_Gfx (Bank $5F)
+  ;   MC Fierce Deity ($BC == $7D) -> tag $20..$2E, FeatherFlip_FdGfx (Bank $5E)
+  LDA.b $BC : CMP.b #$7D : BEQ .fd_flip_tag
+    LDA.b #$00 : BRA .build_flip_tag
+  .fd_flip_tag
+    LDA.b #$20
+  .build_flip_tag
+  PHA
   LDA.l FeatherFlip_Frame : CMP.b #!FEATHER_FLIP_FRAME_COUNT : BCC +
     LDA.b #$00
   +
-  CMP.l !FlipRoll_UploadedTag : BEQ .cache_hit
+  ORA 1, S
+  CMP.l !FlipRoll_UploadedTag : BEQ .cache_hit_pop
     STA.l !FlipRoll_UploadedTag
-    REP #$20
-    AND.w #$00FF : XBA                  ; frame * 256 B ($0100)
-    CLC : ADC.w #FeatherFlip_Gfx : TAY  ; Y = source offset in Bank $5F
-    SEP #$20
-    LDA.b #FeatherFlip_Gfx>>16 : STA.w $4304
+    AND.b #$1F
+    XBA                                 ; B (high byte) = frame index (0..14)
+    PLA : CMP.b #$20 : BNE .use_human_flip
+      LDA.b #$00 : REP #$20 : CLC : ADC.w #FeatherFlip_FdGfx : TAY
+      SEP #$20
+      LDA.b #FeatherFlip_FdGfx>>16 : STA.w $4304
+      BRA .do_flip_dma
+    .use_human_flip
+      LDA.b #$00 : REP #$20 : CLC : ADC.w #FeatherFlip_Gfx : TAY
+      SEP #$20
+      LDA.b #FeatherFlip_Gfx>>16 : STA.w $4304
+    .do_flip_dma
 
     ; Burst 1 — Top rows of Tile 0 + Tile 1 (128 B) -> VRAM $4000..$403F (CHR $00..$03)
     LDX.w #$4000 : STX.w $2116
@@ -535,7 +561,10 @@ FeatherFlip_LinkDmaPrefix:
     SEP #$20
     LDX.w #$0080 : STX.w $4305
     LDA.b #$01 : STA.w $420B
+    BRA .cache_hit
 
+  .cache_hit_pop
+  PLA
   .cache_hit
   ; Exact $008A5C entry invariants: VMADDR=$4050, X=$0040, M=8, X=16, DBR=$00
   LDY.w #$4050 : STY.w $2116
@@ -605,4 +634,16 @@ assert (FeatherFlip_Gfx>>16) == ((FeatherFlip_GfxEnd-1)>>16), "FeatherFlip_Gfx c
 FeatherFlip_Bank5FEnd:
 assert pc() <= $600000, "FeatherFlip exceeded Bank $5F ($5FE800-$5FFFFF)"
 print "Bank5F FeatherFlip End:           ", pc, " (", dec($600000-pc()), " B free, used ", dec(FeatherFlip_Bank5FEnd-FeatherFlip_Bank5FStart), " B)"
+
+; 15 x 256 B Fierce Deity remapped MC somersault flip frames ($0F00 B = 3,840 B),
+; placed cleanly in Bank $5E tail ($5ED100..$5EDFFF, strictly after TapRoll <= $5ED100
+; and before Horse helpers $5EF000).
+pushpc
+org $5ED100 ; @manifest-org-bank=$5E
+FeatherFlip_FdGfx:
+  incbin "Data/graphics/link/feather_flip_fd.4bpp"
+FeatherFlip_FdGfxEnd:
+assert FeatherFlip_FdGfxEnd-FeatherFlip_FdGfx == $0F00, "feather_flip_fd.4bpp must be 15 x 256 B 2-tile frames (3840B)"
+assert pc() == $5EE000, "FeatherFlip_FdGfx Bank $5E tail misaligned"
+pullpc
 %log_end("Items/jump_feather.asm", !LOG_ITEMS)
