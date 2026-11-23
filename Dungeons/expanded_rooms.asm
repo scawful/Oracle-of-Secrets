@@ -176,4 +176,166 @@ if read4(!OOSR_META_ADDR) != $52534F4F
     assert pc() == $0FFED0
 endif
 
+;------------------------------------------------------------------------------
+; OOSS v1 — 16-Bit OOSR Forward-Stair & Return-Stair/Warp Hook ($6C:9E00..$6C:9FFF)
+; 0 bytes consumed in Bank $2C or Bank $2B.
+;
+; Solves BOTH directions of 8-bit room header ($7EC000..$7EC004) limitations:
+;   1. Forward (< $0100 -> >= $0100): 5-byte OOSR_StairOverrides table lookup
+;      writes full 16-bit destination room to $A0/$A1 (guarded by Bank $22 room
+;      header pointer >= $8000 so unstaged target rooms fall back safely).
+;   2. Return (>= $0128 -> < $0100): unmatched transitions leaving expanded OOSR
+;      rooms ($0128..$013F) clear stale $A1 -> $00 so 8-bit returns (e.g. 0x13C
+;      -> 0xFD, 0x135 -> 0x22, 0x13A -> 0x12) never land in $01xx. Vanilla rooms
+;      $0000..$0127 leave $A1 untouched (preserving cave-to-cave $01xx stairs).
+;
+; DBR INVARIANT: Bank $6C (>= $40) does NOT mirror $0000-$1FFF. Keep caller DBR
+; untouched; use direct page (.b) and 24-bit long (.l) addressing exclusively.
+;------------------------------------------------------------------------------
+org $6C9E00 ; @manifest-org-bank=$6C
+
+OOSR_StairsHeader:
+  db $4F, $4F, $53, $53                   ; +0x00: ASCII "OOSS"
+  dw $0001                                ; +0x04: schema version (1)
+  db 15                                   ; +0x06: total override table slot capacity
+  db $00                                  ; +0x07: reserved
+  dl OOSR_StairOverrides : db $00         ; +0x08: 24-bit pointer to 5-byte override rows
+assert pc() == $6C9E0C
+
+; $01:C3D0 (Spiral Stairs, X = 0..3 -> slot X+1 in 1..4). Preserves X, Y, DBR, M=8, X=8.
+ExpandedRooms_LoadSpiralStair:
+{
+  PHP : PHX : PHY
+  TXA : INC A
+  JSR OOSR_ResolveStairSlot
+  PLY : PLX : PLP
+  LDA.b $A0
+  RTL
+}
+
+; $02:B670 (Straight Stairs UP, slot 4 = $7EC004). Returns A = $A0 (caller runs DEC A).
+ExpandedRooms_LoadStraightUp:
+{
+  PHP : PHX : PHY
+  LDA.b #$04
+  JSR OOSR_ResolveStairSlot
+  PLY : PLX : PLP
+  LDA.b $A0
+  RTL
+}
+
+; $02:B711 (Straight Stairs DOWN, slot 3 = $7EC003). Returns A = $A0 (caller runs INC A).
+ExpandedRooms_LoadStraightDown:
+{
+  PHP : PHX : PHY
+  LDA.b #$03
+  JSR OOSR_ResolveStairSlot
+  PLY : PLX : PLP
+  LDA.b $A0
+  RTL
+}
+
+; $07:94BA (Pit/Holewarp) & $07:D146 (Warp Tile), slot 0 = $7EC000.
+ExpandedRooms_LoadHoleWarp:
+{
+  PHP : PHX : PHY
+  LDA.b #$00
+  JSR OOSR_ResolveStairSlot
+  PLY : PLX : PLP
+  LDA.b $A0
+  RTL
+}
+
+; Local Bank $6C resolver.
+; Entry: M=8, X=8, A = slot (0..4), $A0/$A1 = 16-bit source room ID.
+; Exit:  M=8, X=8, $A0/$A1 = 16-bit destination room ID. Touches zero DP/WRAM scratch.
+OOSR_ResolveStairSlot:
+{
+  TAY                         ; Y = slot (0..4), YH guaranteed 0 under X=8
+  REP #$30                    ; M=16, X=16
+  LDX.w #$0000
+.scan
+  LDA.l OOSR_StairOverrides, X
+  CMP.w #$FFFF : BEQ .unmatched
+  CMP.b $A0 : BNE .next
+  SEP #$20
+  TYA
+  CMP.l OOSR_StairOverrides+2, X
+  REP #$20
+  BNE .next
+  ; Matched (src_room_16, slot)! Load 16-bit destination room ID.
+  LDA.l OOSR_StairOverrides+3, X
+  CMP.w #!EXPANDED_ROOMS_BASE : BCC .apply_override
+  CMP.w #!EXPANDED_ROOMS_END  : BCS .next
+  ; Guard: only follow expanded target >= $0128 if Bank $22 header pointer >= $8000 (staged).
+  PHA
+  ASL A : TAX
+  LDA.l $228000, X
+  CMP.w #$8000
+  PLA
+  BCC .unmatched
+.apply_override
+  STA.b $A0
+  SEP #$30
+  RTS
+.next
+  TXA : CLC : ADC.w #$0005 : TAX
+  BRA .scan
+
+.unmatched
+  TYX                         ; X = slot (0..4)
+  LDA.b $A0                   ; 16-bit source room ID
+  CMP.w #!EXPANDED_ROOMS_BASE : BCC .keep_hi
+  CMP.w #!EXPANDED_ROOMS_END  : BCS .keep_hi
+  SEP #$30
+  LDA.l $7EC000, X
+  STA.b $A0
+  STZ.b $A1                   ; clear stale high byte when returning from $0128..$013F
+  RTS
+.keep_hi
+  SEP #$30
+  LDA.l $7EC000, X
+  STA.b $A0
+  RTS
+}
+
+; 5-byte entries: dw src_room_16 : db slot (0=hole, 1..4=stair0..3) : dw dst_room_16
+; Terminated by dw $FFFF. Pre-populated forward links auto-activate once target room is staged.
+OOSR_StairOverrides:
+  dw $00FD : db $03 : dw $013C ; Intro Docks (0x0FD stair2 -> 0x13C; preserves stair0/1 $ED)
+  dw $0022 : db $02 : dw $0135 ; HoS Root Nexus (0x022 stair1 -> 0x135; preserves stair0 $12)
+  dw $0065 : db $01 : dw $012E ; Wind Tribe Temple (0x065 stair0 -> 0x12E; preserves hole $66)
+  ; 12 reserved expansion slots + terminator (62 bytes)
+  fillbyte $FF : fill 62
+
+OOSR_Stairs_Bank6C_End:
+print "OOSR Stairs Bank6C Free Space ($6CA000): ", dec($6CA000-OOSR_Stairs_Bank6C_End), " bytes"
+assert pc() <= $6CA000, "OOSR 16-bit stair hooks exceeded $6C:9E00..$6C:9FFF slice"
+
+; Hook all 5 vanilla 6-byte $7EC000..$7EC004 room-load sites
+assert read4($01C3D0) == $7EC001BF && read2($01C3D4) == $A085, "Spiral stair $7EC001,X hook bytes at $01:C3D0 moved"
+org $01C3D0 ; @hook module=Dungeons name=ExpandedRooms_LoadSpiralStair kind=jsl target=ExpandedRooms_LoadSpiralStair expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=6
+  JSL ExpandedRooms_LoadSpiralStair : NOP #2
+assert pc() == $01C3D6
+
+assert read4($02B670) == $7EC004AF && read2($02B674) == $A085, "Straight stair UP $7EC004 hook bytes at $02:B670 moved"
+org $02B670 ; @hook module=Dungeons name=ExpandedRooms_LoadStraightUp kind=jsl target=ExpandedRooms_LoadStraightUp expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=6
+  JSL ExpandedRooms_LoadStraightUp : NOP #2
+assert pc() == $02B676
+
+assert read4($02B711) == $7EC003AF && read2($02B715) == $A085, "Straight stair DOWN $7EC003 hook bytes at $02:B711 moved"
+org $02B711 ; @hook module=Dungeons name=ExpandedRooms_LoadStraightDown kind=jsl target=ExpandedRooms_LoadStraightDown expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=6
+  JSL ExpandedRooms_LoadStraightDown : NOP #2
+assert pc() == $02B717
+
+assert read4($0794BA) == $7EC000AF && read2($0794BE) == $A085, "Holewarp $7EC000 hook bytes at $07:94BA moved"
+org $0794BA ; @hook module=Dungeons name=ExpandedRooms_LoadHoleWarp_Pit kind=jsl target=ExpandedRooms_LoadHoleWarp expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=6
+  JSL ExpandedRooms_LoadHoleWarp : NOP #2
+assert pc() == $0794C0
+
+assert read4($07D146) == $7EC000AF && read2($07D14A) == $A085, "Warp tile $7EC000 hook bytes at $07:D146 moved"
+org $07D146 ; @hook module=Dungeons name=ExpandedRooms_LoadHoleWarp_Tile kind=jsl target=ExpandedRooms_LoadHoleWarp expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=6
+  JSL ExpandedRooms_LoadHoleWarp : NOP #2
+assert pc() == $07D14C
+
 pullpc
