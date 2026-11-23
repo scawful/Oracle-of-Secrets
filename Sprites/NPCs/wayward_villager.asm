@@ -1612,11 +1612,11 @@ WaywardTravel_ScheduleTable:
   db !Sub_Wayward_MilkCart,    $00,  0, 23, $81, $01 : dw $0220, $01E8
   db !Sub_Wayward_MilkCart,    $00,  6,  9, $01, $01 : dw $0220, $01E8
   db !Sub_Wayward_MilkCart,    $00, 20,  5, $01, $01 : dw $0220, $01E8
-  db !Sub_Wayward_MilkCart,    $23, 10, 16, $01, $01 : dw $06F0, $0930
+  db !Sub_Wayward_MilkCart,    $23, 10, 16, $01, $01 : dw $0900, $0AC0
   db !Sub_Wayward_MilkCart,    $11, 17, 19, $01, $00 : dw $0380, $0568
   ; --- Malon (Wayward Milk Stand) ($01, Pack 0, active=true) ---
   db !Sub_Wayward_MalonMarket, $00,  6,  9, $01, $00 : dw $0248, $01E8
-  db !Sub_Wayward_MalonMarket, $23, 10, 16, $01, $00 : dw $0720, $0930
+  db !Sub_Wayward_MalonMarket, $23, 10, 16, $01, $00 : dw $0930, $0AC0
   db !Sub_Wayward_MalonMarket, $11, 17, 19, $01, $00 : dw $03A0, $0580
   ; --- Pack Peddler ($02, Pack 1, active=false) ---
   ; db !Sub_Wayward_PackPeddler, $23,  6,  9, $00, $01 : dw $06F0, $0930
@@ -1636,10 +1636,10 @@ WaywardTravel_ScheduleTable:
   db !Sub_Wayward_SweetGranny, $23,  6,  9, $00, $00 : dw $0960, $0AC0
   db !Sub_Wayward_SweetGranny, $23, 17,  5, $00, $00 : dw $0740, $0B00
   ; --- Talon (Lon Lon Ranch Owner) ($10, Pack 2, active=true) ---
-  db !Sub_Wayward_Talon,       $23, 17,  9, $00, $00 : dw $06F8, $0930
+  db !Sub_Wayward_Talon,       $23, 17,  9, $00, $00 : dw $0900, $0AC0
   db !Sub_Wayward_Talon,       $00, 10, 19, $01, $00 : dw $0220, $01E8
   ; --- MC Elder (Village Elder) ($11, Pack 2, active=true) ---
-  db !Sub_Wayward_McElder,     $23, 17,  9, $00, $00 : dw $0730, $0930
+  db !Sub_Wayward_McElder,     $23, 17,  9, $00, $00 : dw $0930, $0AC0
   ; --- Ranch Dairy Hand (Toto Ranch) ($12, Pack 3, active=true) ---
   db !Sub_Wayward_RanchHand,   $00, 10, 19, $01, $00 : dw $0248, $01E8
 ; === END GENERATED WAYWARD SCHEDULE (Data/npcs/npc_roster.json) ===
@@ -2485,10 +2485,6 @@ endif
 ; Subtle MC NPC pose updater: faces Side L/R or Front toward nearby Link (< 56 px).
 WaywardNpc_FaceLinkIfNear:
 {
-  LDA.w SprXH, X : XBA : LDA.w SprX, X
-  REP #$20
-  LDA.b $22 : SEC : SBC.w #$0000 ; compute dx = LinkX - SprX cleanly below
-  SEP #$20
   ; Read LinkX - SprX in 16-bit -> $00 (signed), |dx| -> $02
   LDA.w SprXH, X : XBA : LDA.w SprX, X
   REP #$20

@@ -141,8 +141,8 @@
           "end_hour": 16,
           "flags_req": "$01",
           "facing": 1,
-          "x": "$06F0",
-          "y": "$0930"
+          "x": "$0900",
+          "y": "$0AC0"
         },
         {
           "area": "$11",
@@ -226,8 +226,8 @@
           "end_hour": 16,
           "flags_req": "$01",
           "facing": 0,
-          "x": "$0720",
-          "y": "$0930"
+          "x": "$0930",
+          "y": "$0AC0"
         },
         {
           "area": "$11",
@@ -740,8 +740,8 @@
           "end_hour": 9,
           "flags_req": "$00",
           "facing": 0,
-          "x": "$06F8",
-          "y": "$0930"
+          "x": "$0900",
+          "y": "$0AC0"
         },
         {
           "area": "$00",
@@ -821,8 +821,8 @@
           "end_hour": 9,
           "flags_req": "$00",
           "facing": 0,
-          "x": "$0730",
-          "y": "$0930"
+          "x": "$0930",
+          "y": "$0AC0"
         }
       ],
       "notes": "Literal 1:1 Minish Cap Elder active in Pack 2 (Bank $6B); accepts Trade Step $02 (Velvet Cloak -> Pocket Watch).",

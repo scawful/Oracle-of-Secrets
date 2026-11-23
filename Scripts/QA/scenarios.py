@@ -323,9 +323,17 @@ def _walk_noclip_to(
     return rt.probe()
 
 
+def _walk_to_wayward_stand(rt: LakeSnesRuntime, target_y: int = 0x0AD8, *, settle_frames: int = 8) -> None:
+    """Walk OW $23 plaza -> east road -> stand without crossing doors or the moat."""
+    for x, y, y_first in ((0x0720, 0x0948, False), (0x0720, 0x09C8, True), (0x0930, 0x09C8, False)):
+        _walk_noclip_to(rt, x, y, y_first=y_first, max_steps=340, settle_frames=4)
+    _walk_noclip_to(rt, 0x0930, target_y, y_first=True, max_steps=340, settle_frames=settle_frames)
+
+
 # ---------------------------------------------------------------------------
 # 1. intro_rain_impa
 # ---------------------------------------------------------------------------
+
 def run_intro_rain_impa(rt: LakeSnesRuntime, out_dir: Path | None, run_label: str) -> dict[str, Any]:
     ctx = ScenarioCtx("intro_rain_impa", rt, out_dir, run_label)
     rt.boot_to_playable()
@@ -737,10 +745,10 @@ def run_wayward_day_night(rt: LakeSnesRuntime, out_dir: Path | None, run_label: 
         {"addr": SRAM_SIDE_QUEST2, "value": 0x01},  # RanchGirl cured -> Milk Cart & normal Wayward schedules
     ]
 
-    # Day (12:00) at Plaza: enter OW $23 at 09:00, walk to Plaza, advance clock -> 12:00 so MilkCart resyncs in place
+    # Day (12:00) at the east-road stand: enter OW $23 at 09:00, walk to the stand, advance clock -> 12:00 so MilkCart resyncs in place
     rt.apply_writes([*base, {"addr": WRAM_TIME_HOURS, "value": 9}])
     rt.load_overworld(0x00FE, 0x23)
-    _walk_noclip_to(rt, 0x0720, 0x0948, y_first=False, max_steps=340, settle_frames=8)
+    _walk_to_wayward_stand(rt, 0x0AD8)
     rt.w8(WRAM_TIME_HOURS, 12)
     rt.step(20)
     s_day = ctx.sweep("ow23_day_walk", "LEFT", 30, fail_on_lag=False)
@@ -782,8 +790,8 @@ def run_wayward_horse_shadow_perf(rt: LakeSnesRuntime, out_dir: Path | None, run
         {"addr": WRAM_TIME_HOURS, "value": 9},
     ])
     rt.load_overworld(0x00FE, 0x23)
-    # Walk smoothly into Midday Wayward Plaza ($0720, $0948) and bump clock to 12:00 so Milk Cart + MalonMarket spawn natively
-    _walk_noclip_to(rt, 0x0720, 0x0948, y_first=False, max_steps=340, settle_frames=8)
+    # Walk to the Wayward east-road milk stand ($0930, $0AD8) and bump clock to 12:00 so Milk Cart + MalonMarket spawn natively
+    _walk_to_wayward_stand(rt, 0x0AD8)
     rt.w8(WRAM_TIME_HOURS, 12)
     rt.step(20)
     s_cart = ctx.sweep("milk_cart_foot", "", 30, fail_on_lag=False)
@@ -970,8 +978,8 @@ def run_wayward_talk_dialogue_nmi(rt: LakeSnesRuntime, out_dir: Path | None, run
         {"addr": WRAM_TIME_HOURS, "value": 9},
     ])
     rt.load_overworld(0x00FE, 0x23)
-    # Walk cleanly to Plaza and advance clock -> 12:00 so MalonMarket/MilkCart spawn beside Link
-    _walk_noclip_to(rt, 0x0720, 0x0944, y_first=False, max_steps=340, settle_frames=8)
+    # Walk cleanly to the east-road stand and advance clock -> 12:00 so MalonMarket/MilkCart spawn beside Link
+    _walk_to_wayward_stand(rt, 0x0AD4)
     rt.w8(WRAM_TIME_HOURS, 12)
     rt.step(20)
     sprs = rt.list_active_sprites()

@@ -48,14 +48,14 @@ EPONA_LANE_X = 424   # tx=26.5 -> grass (26,42)=0x0034, fence (26,43)=0x002C, gr
 EPONA_FENCE_Y = 688  # ty=43 * 16 = 688
 EPONA_LANDING_Y = 716  # ty=44.75 clear south pasture grass
 
-# OW $23 Wayward Village Plaza (Milk Cart $06F0,$0930 & MalonMarket $0720,$0930)
+# OW $23 Wayward Village east-road stand (Milk Cart $0900,$0AC0 & MalonMarket $0930,$0AC0)
 OW23_PLAZA_AREA = 0x23
-WAYWARD_CART_X = 0x06F0  # 1776 (tx=15)
-WAYWARD_CART_Y = 0x0930  # 2352 (ty=19)
-WAYWARD_MALON_X = 0x0720  # 1824 (tx=18)
-WAYWARD_MALON_Y = 0x0930  # 2352 (ty=19)
-WAYWARD_START_X = 1800
-WAYWARD_START_Y = 2404
+WAYWARD_CART_X = 0x0900  # 2304
+WAYWARD_CART_Y = 0x0AC0  # 2752
+WAYWARD_MALON_X = 0x0930  # 2352
+WAYWARD_MALON_Y = 0x0AC0  # 2752
+WAYWARD_START_X = 2328  # $0918, just south of the east-road stand
+WAYWARD_START_Y = 2792  # $0AE8
 
 # OW $0B Castle Courtyard Phase 1 guard skirmish (RedSpearSoldier 0x43 + BlueSoldier 0x41)
 OW0B_COURTYARD_AREA = 0x0B
@@ -404,7 +404,7 @@ def _setup_wayward_malon_cart(driver: PromoDriver) -> None:
         OW23_PLAZA_AREA,
         WAYWARD_START_X,
         WAYWARD_START_Y,
-        dir_code=0,  # Facing north toward Triforce plaza + Malon/Cart
+        dir_code=0,  # Facing north toward the Malon/Cart stand
         game_state=2,
         time_hours=12,  # Midday 10..16 plaza schedule window
         clear_storm=True,
