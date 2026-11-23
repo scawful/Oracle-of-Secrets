@@ -130,6 +130,12 @@ def build_test_rom() -> tuple[bytes, dict[str, int], str]:
         base[lorom_pc(0x05D195) : lorom_pc(0x05D195) + 5] = bytes([0xA0, 0x0C, 0x20, 0x60, 0xB1])
         # $05:BD81 ($4B draw): LDA $0DC0, X : STA $06
         base[lorom_pc(0x05BD81) : lorom_pc(0x05BD81) + 5] = bytes([0xBD, 0xC0, 0x0D, 0x85, 0x06])
+        # $05:CBE9 / $05:CC6E ($45 / $44 parry): JSL Guard_ParrySwordAttacks ($06EB5E)
+        base[lorom_pc(0x05CBE9) : lorom_pc(0x05CBE9) + 4] = bytes([0x22, 0x5E, 0xEB, 0x06])
+        base[lorom_pc(0x05CC6E) : lorom_pc(0x05CC6E) + 4] = bytes([0x22, 0x5E, 0xEB, 0x06])
+        # $05:CBF6 / $05:CC7B ($45 / $44 body contact): JSL Sprite_CheckDamageToLink_long ($06F121)
+        base[lorom_pc(0x05CBF6) : lorom_pc(0x05CBF6) + 4] = bytes([0x22, 0x21, 0xF1, 0x06])
+        base[lorom_pc(0x05CC7B) : lorom_pc(0x05CC7B) + 4] = bytes([0x22, 0x21, 0xF1, 0x06])
         # $05:C67F: RTL (used by Bank $05 RTS trampoline in stalfos_patrol & Draw44/Draw48)
         base[lorom_pc(0x05C67F)] = 0x6B
         # $06:E812 (Sprite_CheckTileProperty): PHX : TYX : LDA.l $1DF6CF, X : PLX
@@ -181,6 +187,7 @@ class Harness:
         self.stubs: dict[int, str] = {}
         self.stub_ops: dict[int, int] = {}
         self.calls: list[str] = []
+        self.parry_points: list[tuple[int, int]] = []
         self.illegal_bank_accesses: list[tuple[str, int]] = []
         self._read_cb = C.CFUNCTYPE(C.c_uint8, C.c_void_p, C.c_uint32)(lambda _, a: self.read(a))
         self._write_cb = C.CFUNCTYPE(None, C.c_void_p, C.c_uint32, C.c_uint8)(lambda _, a, v: self.write(a, v))
@@ -226,6 +233,13 @@ class Harness:
     def read(self, addr: int) -> int:
         if addr in self.stubs:
             self.calls.append(self.stubs[addr])
+            if addr == 0x06EB5E:
+                bx = self.ram[0x0FAB]
+                by = self.ram[0x0FAA]
+                self.parry_points.append((
+                    bx - 256 if bx >= 128 else bx,
+                    by - 256 if by >= 128 else by,
+                ))
             return self.stub_ops[addr]
         off = self.ram_offset(addr)
         if off is not None:
@@ -765,17 +779,18 @@ class TestHylianGuard(unittest.TestCase):
         self.assertEqual((oam[2]["chr"], oam[2]["prop"], oam[2]["y"]), (0x42, 0x63, 100 - 14 - 1))
         self.assertEqual((oam[3]["chr"], oam[3]["prop"], oam[3]["y"]), (0x4E, 0x69, 100 - 1))
 
-        # Pursuit Lunge (SprAction == 4) in all 4 directions -> thrust CHR + extended $0FAB/$0FAA
+        # Pursuit Lunge (SprAction == 4) in all 4 directions -> thrust CHR + two-point halberd parry
         expected_lunge = {
-            0: (0x58, 0x63, 0x49, 0x63, 16, 5),     # East
-            1: (0x58, 0x23, 0x49, 0x23, 0xF4, 5),   # West (-12, +5)
-            2: (0x59, 0xA3, 0x48, 0x23, 0xFC, 16),  # South (-4, +16), V-flip tip!
-            3: (0x59, 0x63, 0x48, 0x63, 10, 0xF4),  # North (+10, -12)
+            0: (0x58, 0x63, 0x49, 0x63, [(24, 7), (17, 7)]),      # East
+            1: (0x58, 0x23, 0x49, 0x23, [(-11, 7), (-4, 7)]),     # West
+            2: (0x59, 0xA3, 0x48, 0x23, [(-1, 21), (-1, 14)]),    # South, V-flip tip!
+            3: (0x59, 0x63, 0x48, 0x63, [(12, -14), (12, -6)]),   # North
         }
-        for d, (t_chr, t_prop, r_chr, r_prop, hx, hy) in expected_lunge.items():
+        for d, (t_chr, t_prop, r_chr, r_prop, want_parry) in expected_lunge.items():
             with self.subTest(lunge_dir=d):
                 h.setup_oam(sx=100, sy=100, prop=0x20, slots=8)
                 h.put(SPR_TYPE, 0x43)
+                h.put(SPR_SUBTYPE, 0x00)
                 h.put(SPR_MISCC, d)
                 h.put(SPR_ACTION, 4)
                 h.put(SPR_XSPD, 0)
@@ -784,8 +799,11 @@ class TestHylianGuard(unittest.TestCase):
                 t_slot, r_slot = (2, 3) if d == 3 else (0, 1)
                 self.assertEqual((oam[t_slot]["chr"], oam[t_slot]["prop"], oam[t_slot]["size"]), (t_chr, t_prop, 0))
                 self.assertEqual((oam[r_slot]["chr"], oam[r_slot]["prop"], oam[r_slot]["size"]), (r_chr, r_prop, 0))
-                self.assertEqual(h.get(0x0FAB), hx)
-                self.assertEqual(h.get(0x0FAA), hy)
+                h.calls.clear()
+                h.parry_points.clear()
+                h.call_jsl(self.labels["HylianGuard_ParryWeapon"], x=0, db=0x05)
+                self.assertEqual(h.calls, ["Guard_ParrySwordAttacks", "Guard_ParrySwordAttacks"])
+                self.assertEqual(h.parry_points, want_parry)
                 self.assertEqual(h.illegal_bank_accesses, [])
 
     def test_07_draw44_draw48_draw4b_and_unarmed_friendly_npc(self) -> None:
@@ -865,14 +883,21 @@ class TestHylianGuard(unittest.TestCase):
         self.assertEqual(h.calls, [], "Friendly NPC must skip contact damage & D3 capture")
         self.assertEqual(res["c"], 0)
 
-        # Hostile guard (SprSubtype == 0) STILL calls vanilla parry & contact!
+        # Hostile Sheet $BC guard (SprSubtype == 0) uses two-point halberd parry & vanilla contact!
         h.put(SPR_SUBTYPE, 0x00)
         h.calls.clear()
+        h.parry_points.clear()
         h.call_jsl(self.labels["IntroPatrol_GuardParry"], x=0, db=0x05)
-        self.assertEqual(h.calls, ["Guard_ParrySwordAttacks"])
+        self.assertEqual(h.calls, ["Guard_ParrySwordAttacks", "Guard_ParrySwordAttacks"])
         h.calls.clear()
         h.call_jsl(self.labels["IntroPatrol_GuardContact"], x=0, db=0x05)
         self.assertEqual(len(h.calls), 1)
+
+        # Sheet $80 Stalfos still executes single vanilla Guard_ParrySwordAttacks
+        h.put(0x0AA3, 0x64)
+        h.calls.clear()
+        h.call_jsl(self.labels["IntroPatrol_GuardParry"], x=0, db=0x05)
+        self.assertEqual(h.calls, ["Guard_ParrySwordAttacks"])
         self.assertEqual(h.illegal_bank_accesses, [])
 
     def test_08_damage_flash_priority_clipping_and_dp_preservation(self) -> None:
@@ -1202,6 +1227,73 @@ class TestHylianGuard(unittest.TestCase):
                 res = h.call_jsl(entry, x=slot, y=tt, db=0x06, m8=True, x8=True)
                 self.assertEqual(res["x"], slot)
                 self.assertEqual(res["a"], expected, f"Non-guard ${spr_id:02X} on tt=${tt:02X}")
+        self.assertEqual(h.illegal_bank_accesses, [])
+
+    def test_15_guard44_45_friendly_contact_and_two_point_parry(self) -> None:
+        check_contact = self.labels["HylianGuard_CheckContact"]
+        parry_weapon = self.labels["HylianGuard_ParryWeapon"]
+
+        expected_contact_hook = bytes([
+            0x22, check_contact & 0xFF, (check_contact >> 8) & 0xFF, (check_contact >> 16) & 0xFF,
+        ])
+        expected_parry_hook = bytes([
+            0x22, parry_weapon & 0xFF, (parry_weapon >> 8) & 0xFF, (parry_weapon >> 16) & 0xFF,
+        ])
+        for hook_addr in (0x05CBF6, 0x05CC7B):
+            pc = lorom_pc(hook_addr)
+            self.assertEqual(self.rom[pc : pc + 4], expected_contact_hook, f"${hook_addr:06X}")
+        for hook_addr in (0x05CBE9, 0x05CC6E):
+            pc = lorom_pc(hook_addr)
+            self.assertEqual(self.rom[pc : pc + 4], expected_parry_hook, f"${hook_addr:06X}")
+
+        h = self._harness()
+        h.put(0x001B, 0x01)
+        h.put(0x001A, 0x01)
+
+        # Unarmed friendly $44 and $45 on Sheet $BC skip body contact AND halberd parry!
+        for slot, spr_id in ((2, 0x44), (3, 0x45)):
+            h.put(0x0AA3, 0x61)  # Sheet $BC
+            h.put(SPR_TYPE + slot, spr_id)
+            h.put(SPR_SUBTYPE + slot, 0x08)
+
+            h.calls.clear()
+            res = h.call_jsl(check_contact, x=slot, db=0x05)
+            self.assertEqual(h.calls, [], f"Friendly ${spr_id:02X} must skip Sprite_CheckDamageToLink_long")
+            self.assertEqual(res["c"], 0)
+            self.assertEqual(res["x"], slot)
+            self.assertEqual(res["db"], 0x05)
+
+            h.calls.clear()
+            h.parry_points.clear()
+            res_p = h.call_jsl(parry_weapon, x=slot, db=0x05)
+            self.assertEqual(h.calls, [], f"Friendly ${spr_id:02X} must skip Guard_ParrySwordAttacks")
+            self.assertEqual(res_p["x"], slot)
+
+            # Hostile $44 / $45 (SprSubtype == 0) on Sheet $BC STILL hurts Link!
+            h.put(SPR_SUBTYPE + slot, 0x00)
+            h.calls.clear()
+            h.call_jsl(check_contact, x=slot, db=0x05)
+            self.assertEqual(h.calls, ["Sprite_CheckDamageToLink_long"])
+
+            # Non-$BC Sheet $80 with SprSubtype == $08 STILL calls vanilla contact!
+            h.put(0x0AA3, 0x64)
+            h.put(SPR_SUBTYPE + slot, 0x08)
+            h.calls.clear()
+            h.call_jsl(check_contact, x=slot, db=0x05)
+            self.assertEqual(h.calls, ["Sprite_CheckDamageToLink_long"])
+
+        # Armed $45 lunge East (SprAction=4, SprMiscC=0) on Sheet $BC probes tip (24,7) then mid (17,7)
+        h.put(0x0AA3, 0x61)
+        h.put(SPR_TYPE + 4, 0x45)
+        h.put(SPR_SUBTYPE + 4, 0x00)
+        h.put(SPR_ACTION + 4, 4)
+        h.put(SPR_MISCC + 4, 0)
+        h.calls.clear()
+        h.parry_points.clear()
+        res_lunge = h.call_jsl(parry_weapon, x=4, db=0x05)
+        self.assertEqual(res_lunge["x"], 4)
+        self.assertEqual(h.calls, ["Guard_ParrySwordAttacks", "Guard_ParrySwordAttacks"])
+        self.assertEqual(h.parry_points, [(24, 7), (17, 7)])
         self.assertEqual(h.illegal_bank_accesses, [])
 
 

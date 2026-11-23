@@ -95,6 +95,15 @@ assert read4($05CC6E) == $06EB5E22, "Vanilla $44 guard parry moved"
 org $05CC6E ; @hook module=Sprites name=HylianGuard_Parry44Hook kind=jsl target=HylianGuard_ParryWeapon expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=4
   JSL HylianGuard_ParryWeapon
 
+; $45 / $44 body contact sites: skip Sprite_CheckDamageToLink_long when unarmed
+; friendly NPC (SprSubtype & $08 on Sheet $BC), matching stalfos_patrol.asm ($41-$43).
+assert read4($05CBF6) == $06F12122, "Vanilla $45 guard contact moved"
+org $05CBF6 ; @hook module=Sprites name=HylianGuard_Contact45Hook kind=jsl target=HylianGuard_CheckContact expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=4
+  JSL HylianGuard_CheckContact
+assert read4($05CC7B) == $06F12122, "Vanilla $44 guard contact moved"
+org $05CC7B ; @hook module=Sprites name=HylianGuard_Contact44Hook kind=jsl target=HylianGuard_CheckContact expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=4
+  JSL HylianGuard_CheckContact
+
 ; $06E812 (Sprite_CheckTileProperty): PHX : TYX : LDA.l $1DF6CF, X : PLX (7B)
 assert read4($06E812) == $CFBFBBDA && read3($06E816) == $FA1DF6, "Vanilla Sprite_CheckTileProperty table lookup moved"
 org $06E812 ; @hook module=Sprites name=HylianGuard_WaterCollisionHook kind=jsl target=HylianGuard_CheckTileSolid expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=7
@@ -988,6 +997,24 @@ HylianGuard_GfxEnd:
 
 assert HylianGuard_GfxEnd-HylianGuard_GfxStart == $0800, "HylianGuard GFX must be 2048 bytes (16 x 16x16)"
 assert (HylianGuard_GfxStart>>16) == ((HylianGuard_GfxEnd-1)>>16), "HylianGuard DMA source crossed bank"
+
+; ------------------------------------------------------------------------------
+; Body contact guard for $44/$45 ($05CC7B / $05CBF6).
+; Replaces JSL Sprite_CheckDamageToLink_long ($06F121):
+;   - Unarmed friendly Hylian NPC (SprSubtype & $08 on Sheet $BC): CLC : RTL
+;   - Hostile or non-$BC (e.g. Sheet $80 Stalfos): tail-call $06F121
+; Entry/exit M=8, X=8, X = slot; preserves X and DBR.
+; ------------------------------------------------------------------------------
+HylianGuard_CheckContact:
+{
+  LDA.w SprSubtype, X : AND.b #$08 : BEQ .hostile
+  JSR HylianGuard_IsHylianSheet : BCS .friendly
+.hostile
+  JML $06F121 ; Sprite_CheckDamageToLink_long
+.friendly
+  CLC
+  RTL
+}
 
 HylianGuard_CodeEnd:
 print "Hylian Guard end PC: ", pc, " (", dec(HylianGuard_CodeEnd-HylianGuard_CodeStart), " bytes)"
