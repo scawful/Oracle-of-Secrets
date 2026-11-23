@@ -129,7 +129,14 @@ GustJar_AncillaHideHook:
 ; ---------------------------------------------------------
 GustJar_LinkPoseOamHook:
 {
-  LDA.w !GustJarState : BEQ .done
+  LDA.w !GustJarState : BNE .gust_active
+if defined("GARO_GLIDE_VISUALS_DEFINED")
+  LDA.w GaroGlideTimer : BEQ .done
+  BMI .done
+  JSL GaroGlide_LinkPoseOamHook
+endif
+  BRA .done
+  .gust_active
   LDA.w !GustJarFlags : BIT.b #$04 : BEQ .render_oam
   LDA.b $5D : ORA.w $02E0 : BNE .render_oam
 
@@ -1977,10 +1984,14 @@ GustJar_NmiUpload:
 {
   PHP : PHA
   LDA.w !GustJarState : BNE .active
+    PLA : PLP
+if defined("GARO_GLIDE_VISUALS_DEFINED")
+    JSL GaroGlide_NmiUpload
+endif
 if defined("FEATHER_FLIP_DEFINED")
-    PLA : PLP : JML FeatherFlip_NmiUpload
+    JML FeatherFlip_NmiUpload
 else
-    PLA : PLP : RTL
+    RTL
 endif
   .active
   ; Stream OBJ VRAM only during gameplay modules ($07 Indoors, $09 OW, $0B Special OW).

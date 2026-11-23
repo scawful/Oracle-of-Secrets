@@ -570,29 +570,48 @@ class TestQ323GustJarAndGaroGlide(unittest.TestCase):
         fx.put(0xF4, 0x00)
         glide_frames = 0
         saw_whoosh = False
+        rustle_count = 0
         z_during_glide = []
-        for frame in range(120):
+        vz_during_glide = []
+        region_b_draws = 0
+        for frame in range(130):
             fx.put(0x1A, frame & 0xFF)
-            fx.put(0xF0, 0x40)  # Keep holding Y
+            fx.put(0xF0, 0x40)  # Keep holding Y (neutral coast)
             fx.put(0x012E, 0)
             fx.run_jsl("GaroMask_FrameTick")
+            fx.reset_oam_frame()
+            fx.run_jsl("GustJar_LinkPoseOamHook", y=0x00, db=0x0D)
             if fx.get(0x0271) not in (0, 0x80):
                 glide_frames += 1
                 z_during_glide.append(fx.get(0x24))
+                vz_during_glide.append(fx.get(0x29))
                 if fx.get(0x012E) == 0x07:
                     saw_whoosh = True
+                elif fx.get(0x012E) == 0x09:
+                    rustle_count += 1
+                self.assertEqual(fx.get(0x0354), 0x16, "Side glide must override LinkOAM pose to $16")
+                self.assertEqual(fx.get(0x02), 0x00, "Glide pose must hold clean tucked frame 0")
+                b_sprites = fx.read_oam_sprites(region="B")
+                if len(b_sprites) == 3:
+                    region_b_draws += 1
             fx.step_vanilla_recoil_physics()
             if fx.get(0x5D) == 0:
                 break
 
         dx = fx.word16(0x22) - x0
         self.assertTrue(saw_whoosh, "Cape unfurl Fwoosh SFX ($07) must play")
-        self.assertGreaterEqual(glide_frames, 48, f"Expected >=48 glide frames, got {glide_frames}")
+        self.assertEqual(rustle_count, 1, "Lift-fade rustle SFX ($09) must fire once (no 16f spam)")
+        self.assertGreaterEqual(glide_frames, 50, f"Expected >=50 glide frames, got {glide_frames}")
         self.assertLessEqual(glide_frames, 56)
-        self.assertGreaterEqual(dx, 80, f"Expected 4-8 tile glide (>=80 px), got {dx} px")
+        self.assertGreaterEqual(dx, 80, f"Expected 5+ tile neutral glide (>=80 px), got {dx} px")
         self.assertLessEqual(dx, 136, f"Glide travel should stay bounded, got {dx} px")
+        # 3-phase Z velocity: updraft catch ($02 -> $00) -> cruise ($FF/$FE) -> lift taper ($FD -> $FB)
+        self.assertEqual(vz_during_glide[0], 0x02, "Tick 1 must apply cape-unfurl updraft catch ($02)")
+        self.assertEqual(vz_during_glide[2], 0x00, "Tick 3 must apply soft float settle ($00)")
+        self.assertIn(vz_during_glide[12], (0xFE, 0xFF), "Cruise must use buoyant $FF/$FE breathing")
+        self.assertEqual(vz_during_glide[-1], 0xFB, "Final frames must smoothly taper lift ($FB)")
         self.assertGreater(z_during_glide[0], z_during_glide[-1], "Glide must gently descend")
-        self.assertGreater(len(fx.oam_allocs), 40, "Cape flutter OAM wisps must draw during glide")
+        self.assertEqual(region_b_draws, glide_frames, "Billowing cape + streaks must draw in Region B every glide frame")
         # Clean landing + next tick resets glide state to 0
         self.assertEqual((fx.get(0x5D), fx.get(0x4D), fx.get(0x037B)), (0, 0, 0))
         fx.put(0xF0, 0x00)
@@ -608,11 +627,11 @@ class TestQ323GustJarAndGaroGlide(unittest.TestCase):
         fx.put(0x28, 0x10); fx.put(0x27, 0x00)
         x0 = fx.word16(0x22)
         entered_glide = False
-        for frame in range(110):
+        for frame in range(120):
             fx.put(0x1A, frame & 0xFF)
             fx.put(0xF0, 0x40)  # Hold Y while airborne from Feather
             fx.run_jsl("GaroMask_FrameTick")
-            if 1 <= fx.get(0x0271) <= 52:
+            if 1 <= fx.get(0x0271) <= 54:
                 entered_glide = True
             fx.step_vanilla_recoil_physics()
             if fx.get(0x5D) == 0:
@@ -625,14 +644,24 @@ class TestQ323GustJarAndGaroGlide(unittest.TestCase):
     def test_garo_glide_perpendicular_steering_all_facings(self):
         cases = [
             # (facing, dpad_bits, expect_vy, expect_vx)
-            (6, 0x08, -6, 0x16),   # Right + Up
-            (6, 0x04, +6, 0x16),   # Right + Down
-            (4, 0x08, -6, -0x16),  # Left + Up
-            (4, 0x04, +6, -0x16),  # Left + Down
-            (0, 0x02, -0x16, -6),  # Up + Left
-            (0, 0x01, -0x16, +6),  # Up + Right
-            (2, 0x02, +0x16, -6),  # Down + Left
-            (2, 0x01, +0x16, +6),  # Down + Right
+            # Neutral forward ($13) + nimble perpendicular steering ($0C)
+            (6, 0x08, -0x0C, 0x13),   # Right + Up
+            (6, 0x04, +0x0C, 0x13),   # Right + Down
+            (4, 0x08, -0x0C, -0x13),  # Left + Up
+            (4, 0x04, +0x0C, -0x13),  # Left + Down
+            (0, 0x02, -0x13, -0x0C),  # Up + Left
+            (0, 0x01, -0x13, +0x0C),  # Up + Right
+            (2, 0x02, +0x13, -0x0C),  # Down + Left
+            (2, 0x01, +0x13, +0x0C),  # Down + Right
+            # Forward throttle ($18) + Air-brake ($06) across all 4 facings
+            (6, 0x01, 0x00, +0x18),   # Right + Right (boost)
+            (6, 0x02, 0x00, +0x06),   # Right + Left (air-brake)
+            (4, 0x02, 0x00, -0x18),   # Left + Left (boost)
+            (4, 0x01, 0x00, -0x06),   # Left + Right (air-brake)
+            (0, 0x08, -0x18, 0x00),   # Up + Up (boost)
+            (0, 0x04, -0x06, 0x00),   # Up + Down (air-brake)
+            (2, 0x04, +0x18, 0x00),   # Down + Down (boost)
+            (2, 0x08, +0x06, 0x00),   # Down + Up (air-brake)
         ]
         for facing, dpad, exp_vy, exp_vx in cases:
             with self.subTest(facing=facing, dpad=dpad):
@@ -645,9 +674,154 @@ class TestQ323GustJarAndGaroGlide(unittest.TestCase):
                 fx.run_jsl("GaroMask_FrameTick")
                 self.assertEqual(fx.signed8(0x27), exp_vy)
                 self.assertEqual(fx.signed8(0x28), exp_vx)
-                self.assertEqual(fx.get(0x29), 0xFE)  # Vanilla -2 -> $FC (-0.25 px/f)
+                self.assertEqual(fx.get(0x29), 0x02)  # Tick 1 updraft air-catch (vanilla -2 -> 0)
                 self.assertEqual(fx.get(0x6B), 0x00)
                 self.assertLess(fx.get(0x46), 0x21)  # Ensures per-frame vanilla wall collision
+
+    def test_garo_glide_forward_boost_and_air_brake_landing_range(self):
+        def fly(hold_dpad: int) -> int:
+            fx = self.make_fx()
+            self._setup_garo(fx, facing=6)  # Right
+            fx.put(0xF0, 0x41); fx.put(0xF4, 0x40)
+            fx.run_jsl("GaroMask_Tick")
+            fx.put(0xF4, 0x40); fx.put(0xF0, 0x40)
+            fx.run_jsl("GaroMask_FrameTick")
+            x0 = fx.word16(0x22)
+            fx.put(0xF4, 0x00)
+            for frame in range(130):
+                fx.put(0x1A, frame & 0xFF)
+                fx.put(0xF0, 0x40 | hold_dpad)
+                fx.run_jsl("GaroMask_FrameTick")
+                fx.step_vanilla_recoil_physics()
+                if fx.get(0x5D) == 0:
+                    break
+            return fx.word16(0x22) - x0
+
+        dx_brake = fly(0x02)    # Hold Left (air-brake)
+        dx_neutral = fly(0x00)  # Neutral Y-hold
+        dx_fwd = fly(0x01)      # Hold Right (boost)
+        self.assertLess(dx_brake, 58, f"Air-brake should allow short narrow landing, got {dx_brake} px")
+        self.assertGreaterEqual(dx_neutral, 80, f"Neutral glide should cover >=5 tiles, got {dx_neutral} px")
+        self.assertGreater(dx_fwd, dx_neutral + 12, f"Forward hold should visibly extend glide ({dx_fwd} vs {dx_neutral})")
+        self.assertLessEqual(dx_fwd, 136, f"Forward boost should remain bounded, got {dx_fwd} px")
+        self.assertGreaterEqual(dx_fwd - dx_brake, 50, f"Expected >=50 px throttle/brake authority, got {dx_fwd - dx_brake} px")
+
+    def test_garo_glide_post_ancilla_pose_cape_oam_and_dp_preservation(self):
+        # 1. All 4 facings: pose override, Region B slots, tile $07 SP-7 cape + $C2/$CC wind streaks,
+        #    AND full zero-page ($00/$01, $03..$0F) + X + DBR preservation!
+        dir_cases = [
+            # (facing, exp_pose, exp_slots, cape_tiles_attrs, streak_tile)
+            (4, 0x16, 3, [(0x07, 0x2E, 0x02)], 0xC2),
+            (6, 0x16, 3, [(0x07, 0x6E, 0x02)], 0xC2),
+            (2, 0x0E, 4, [(0x07, 0x2E, 0x02), (0x07, 0x6E, 0x02)], 0xCC),
+            (0, 0x0E, 4, [(0x07, 0x2E, 0x02), (0x07, 0x6E, 0x02)], 0xCC),
+        ]
+        for facing, exp_pose, exp_slots, exp_capes, exp_streak in dir_cases:
+            with self.subTest(facing=facing):
+                fx = self.make_fx()
+                self._setup_garo(fx, facing=facing)
+                fx.put(0x5D, 2); fx.put(0x4D, 2); fx.put(0x24, 0x10)
+                fx.put(0x0271, 30); fx.put(0x0272, 8)
+                # Populate sentinel values in LinkOAM DP $00..$0F
+                sentinels = {i: 0xA0 + i for i in range(16)}
+                for k, v in sentinels.items():
+                    fx.put(k, v)
+                fx.reset_oam_frame()
+                fx.run_jsl("GustJar_LinkPoseOamHook", x=0x55, y=0x00, db=0x0D)
+
+                self.assertEqual(fx.get(0x0354), exp_pose)
+                self.assertEqual(fx.cpu.y & 0xFF, exp_pose)
+                self.assertEqual(fx.cpu.x & 0xFF, 0x55)
+                self.assertEqual(fx.cpu.db, 0x0D)
+                self.assertEqual(fx.get(0x02), 0x00)
+                for k, v in sentinels.items():
+                    if k == 0x02:
+                        continue
+                    self.assertEqual(fx.get(k), v, f"GaroGlide OAM hook clobbered LinkOAM DP ${k:02X}")
+
+                sprites = fx.read_oam_sprites(region="B")
+                self.assertEqual(len(sprites), exp_slots)
+                self.assertEqual(fx.read_oam_sprites(region="D"), [], "Must use Region B (behind Link), never Region D")
+                for idx, (ctile, cattr, chi) in enumerate(exp_capes):
+                    _, _, _, tile, attr, hi = sprites[idx]
+                    self.assertEqual((tile, attr, hi), (ctile, cattr, chi))
+                for idx in range(len(exp_capes), exp_slots):
+                    _, _, _, tile, attr, hi = sprites[idx]
+                    self.assertEqual(tile, exp_streak)
+                    self.assertEqual(attr & 0x0E, 0x04)  # Pal 2 wind streak
+                    self.assertEqual(hi & 0x02, 0x00)    # 8x8 size
+
+        # 2. Screen-edge 16-bit clipping: Link near right border hides offscreen trailing streaks cleanly
+        fx_edge = self.make_fx()
+        self._setup_garo(fx_edge, facing=4)  # Left -> cape & streaks trail right (+8, +22)
+        fx_edge.set_word(0x22, 0x01F6); fx_edge.set_word(0xE2, 0x0100)  # LinkSX = $F6 (246)
+        fx_edge.put(0x5D, 2); fx_edge.put(0x4D, 2); fx_edge.put(0x24, 0x10)
+        fx_edge.put(0x0271, 30); fx_edge.put(0x0272, 8)
+        fx_edge.reset_oam_frame()
+        fx_edge.run_jsl("GustJar_LinkPoseOamHook", y=0x00, db=0x0D)
+        edge_sprites = fx_edge.read_oam_sprites(region="B")
+        self.assertEqual(len(edge_sprites), 3)
+        # Cape at sx=246+8=254 is visible; streaks at sx=246+22=268 (>=256) MUST clip to Y=$F0!
+        self.assertNotEqual(edge_sprites[0][2], 0xF0)
+        self.assertEqual(edge_sprites[1][2], 0xF0, "Offscreen right streak must clip to Y=$F0 without wrapping")
+        self.assertEqual(edge_sprites[2][2], 0xF0, "Offscreen right streak 2 must clip to Y=$F0 without wrapping")
+
+        # 3. Inactive / spent ($80) passthrough preserves Y, Z flag, and emits zero OAM
+        for timer_val in (0x00, 0x80):
+            fx_off = self.make_fx()
+            self._setup_garo(fx_off, facing=6)
+            fx_off.put(0x5D, 2); fx_off.put(0x4D, 2); fx_off.put(0x0271, timer_val)
+            fx_off.reset_oam_frame()
+            _, _, z5 = fx_off.run_jsl("GustJar_LinkPoseOamHook", y=0x05, db=0x0D)
+            self.assertTrue(z5)
+            self.assertEqual(fx_off.get(0x0354), 0x05)
+            self.assertEqual(fx_off.read_oam_sprites(), [])
+
+    def test_garo_glide_nmi_cape_vram_upload_frames_and_restore(self):
+        cape_bin = (ROOT / "Masks/gfx/garo_glide_cape.4bpp").read_bytes()
+        self.assertEqual(len(cape_bin), 0x300)
+
+        # 1. Inactive / spent ($80) -> 0 DMA transfers, registers preserved
+        for timer_val in (0x00, 0x80):
+            fx0 = self.make_fx()
+            self._setup_garo(fx0, facing=4)
+            fx0.put(0x5D, 2); fx0.put(0x4D, 2); fx0.put(0x0271, timer_val)
+            fx0.set_word(0x0ADC, 0xBEEF)
+            fx0.run_nmi_jsl("GustJar_NmiUpload", a=0x5A, x=0x1234, y=0x5678)
+            self.assertEqual(fx0.dma_transfers, [])
+            self.assertEqual((fx0.cpu.a & 0xFF, fx0.cpu.x, fx0.cpu.y, fx0.cpu.mf, fx0.cpu.xf),
+                             (0x5A, 0x1234, 0x5678, True, False))
+
+        # 2. Active glide streams exact 128 B cape frames (0..2 side, 3..5 front/back) into $4070/$4170
+        cases = [
+            # (label, facing, timer, tick, exp_frame)
+            ("side_unfurl",     4, 52,  2, 0),
+            ("side_cruise_0",   6, 40, 16, 0),
+            ("side_cruise_1",   6, 36, 20, 1),
+            ("side_cruise_2",   4, 32, 24, 2),
+            ("side_cruise_pp",  4, 28, 28, 1),  # Ping-pong 3 -> 1!
+            ("side_fast_fade",  6,  8,  4, 2),  # Fast 2f flutter (4>>1)=2
+            ("down_unfurl",     2, 52,  3, 3),
+            ("up_cruise_1",     0, 36, 20, 4),
+            ("down_cruise_2",   2, 32, 24, 5),
+        ]
+        for label, facing, timer, tick, exp_frame in cases:
+            with self.subTest(nmi=label):
+                fx = self.make_fx()
+                self._setup_garo(fx, facing=facing)
+                fx.put(0x5D, 2); fx.put(0x4D, 2)
+                fx.put(0x0271, timer); fx.put(0x0272, tick)
+                fx.set_word(0x0ADC, 0x9ABC)
+                fx.run_nmi_jsl("GustJar_NmiUpload", a=0x77, x=0xCAFE, y=0xBABE)
+                self.assertEqual([t[0] for t in fx.dma_transfers], [0x4070, 0x4170])
+                self.assertEqual([t[2] for t in fx.dma_transfers], [64, 64])
+                uploaded = fx.dma_transfers[0][3] + fx.dma_transfers[1][3]
+                expected = cape_bin[exp_frame * 128 : (exp_frame + 1) * 128]
+                self.assertEqual(uploaded, expected, f"Frame {exp_frame} bytes drifted")
+                self.assertEqual(fx.hw_regs[0x4304], 0x7E)
+                self.assertEqual(fx.hw_regs[0x4302] | (fx.hw_regs[0x4303] << 8), 0x9ABC)
+                self.assertEqual((fx.cpu.a & 0xFF, fx.cpu.x, fx.cpu.y, fx.cpu.mf, fx.cpu.xf),
+                                 (0x77, 0xCAFE, 0xBABE, True, False))
 
     def test_garo_glide_early_release_drops_and_blocks_reglide(self):
         fx = self.make_fx()
@@ -656,15 +830,15 @@ class TestQ323GustJarAndGaroGlide(unittest.TestCase):
         fx.put(0x24, 0x12); fx.put(0x29, 0x02)
         fx.put(0xF0, 0x40)
         fx.run_jsl("GaroMask_FrameTick")
-        self.assertEqual(fx.get(0x0271), 52)
-        self.assertEqual(fx.signed8(0x28), 0x16)
+        self.assertEqual(fx.get(0x0271), 54)
+        self.assertEqual(fx.signed8(0x28), 0x13)
 
-        # Release Y -> immediate cancel, gravity restored, carry halved, marked $80
+        # Release Y -> smooth cancel, gravity restored ($FA), carry halved, marked $80
         fx.put(0xF0, 0x00)
         fx.run_jsl("GaroMask_FrameTick")
         self.assertEqual(fx.get(0x0271), 0x80)
-        self.assertEqual(fx.get(0x29), 0xF8)
-        self.assertEqual(fx.signed8(0x28), 0x0B)
+        self.assertEqual(fx.get(0x29), 0xFA)
+        self.assertEqual(fx.signed8(0x28), 0x09)
 
         # Holding Y again mid-fall MUST NOT re-engage glide!
         fx.put(0xF0, 0x40)

@@ -12,12 +12,15 @@
 
 ; Volatile Cape Glide scratch in vanilla free RAM ($0224-$027F, zero SRAM).
 ; StartupMasks clears $0271-$027F on boot; GlideTick clears on landing/cancel.
-GaroGlideTimer = $0271 ; 0 = ready, 1..52 = active glide frames, $80 = spent this jump
-GaroGlideTick  = $0272 ; active glide frame counter (SFX/flutter cadence)
-!GaroGlideFrames    = 52  ; ~52 glide frames: crosses 4-8 tile gaps cleanly
-!GaroGlideSpeed     = $16 ; forward carry along facing (1.375 px/frame)
-!GaroGlideSteer     = $06 ; gentle perpendicular steering (+/- 0.375 px/frame)
-!GaroGlideOamAllocD = $0DBA8C ; vanilla OAM_AllocateFromRegionD
+!GARO_GLIDE_VISUALS_DEFINED = 1
+GaroGlideTimer = $0271 ; 0 = ready, 1..54 = active glide frames, $80 = spent this jump
+GaroGlideTick  = $0272 ; active glide frame counter (phase/wave/bob/streak cadence)
+!GaroGlideFrames     = 54  ; ~54 glide frames: crosses 5-7.5 tile gaps cleanly
+!GaroGlideFwdSpeed   = $18 ; holding forward toward $2F (1.50 px/frame sweeping glide)
+!GaroGlideBaseSpeed  = $13 ; neutral coast along $2F (1.1875 px/frame smooth glide)
+!GaroGlideBrakeSpeed = $06 ; holding backward opposite $2F (0.375 px/frame air-brake)
+!GaroGlideSteer      = $0C ; nimble perpendicular steering (+/- 0.75 px/frame)
+!GaroGlideOamAllocB  = $0DBA84 ; vanilla OAM_AllocateFromRegionB (strictly behind Link)
 
 ; Called once by LinkMain_FrameHook (Masks/mask_routines.asm).
 ; M/X=8, DBR=$07. The shared wrapper owns the displaced instructions and
@@ -175,6 +178,8 @@ GaroMask_TryLeap:
 ; The same values as vanilla LinkDirections26 ($078F61).
 GaroFacingBits:
   db $08, $04, $02, $01
+GaroOppositeBits:
+  db $04, $08, $01, $02
 
 !GaroLungeFrames = $0E
 
@@ -295,18 +300,26 @@ GaroMask_CapeHop:
 
 ; =========================================================
 ; Roc's Cape Glide (Garo Mask).
-; Entered seamlessly from either:
+; Entered seamlessly from:
 ;   1. GaroMask_CapeHop (Lunge -> Y -> hold Y at/past apex), OR
-;   2. Roc's Feather jump ($5D=2, $4D=2 while wearing Garo Mask -> hold Y).
+;   2. Roc's Feather jump or Ledge Hop ($5D=2, $4D=2 while wearing Garo Mask -> hold Y).
 ; Runs in FrameTick immediately before vanilla LinkState_Recoil ($0786B5):
-;   - Link_HandleChangeInZVelocity subtracts 2 from $29 each frame, so setting
-;     $29=$FE yields $FC (-4/16 = -0.25 px/frame smooth low-gravity descent).
-;   - Steady forward carry (+/- $16 along $2F) + perpendicular D-pad steering
-;     (+/- $06) carries Link ~100 px (6+ tiles) across Sky/Pit/Lava gaps.
+;   - 3-phase buoyant Z velocity curve (Link_HandleChangeInZVelocity subtracts 2/frame):
+;       Phase 1 (ticks 1..2): $29=$02 -> $00 (crisp cape-unfurl updraft air-catch)
+;       Phase 1 (ticks 3..5): $29=$00 -> $FE (-0.125 px/f soft settle)
+;       Phase 2 (cruise):     $29=$FF/$FE alternating (-0.1875..-0.25 px/f airy float)
+;       Phase 3 (last 10f):   $29=$FD (rem 6..10) -> $FB (rem 1..5) smooth lift taper
+;   - Responsive air control along facing $2F:
+;       Forward held = $18 (1.50 px/f), Neutral = $13 (1.1875 px/f),
+;       Backward held = $06 (0.375 px/f precision air-brake),
+;       Perpendicular steer = +/- $0C (0.75 px/f).
 ;   - Vanilla Link_HandleDiagonalCollision + Link_HandleCardinalCollision run
 ;     every frame ($46 kept < $21), preventing wall clipping or tunneling.
-;   - Releasing Y (or timer expiry) immediately restores normal fall gravity
-;     and marks GaroGlideTimer=$80 so the player cannot re-glide mid-fall.
+;   - Releasing Y (or timer expiry) smoothly restores fall gravity ($29=$FA),
+;     damps carry by half, and latches GaroGlideTimer=$80 (no mid-fall re-glide).
+;   - Visuals (pose $16 L/R / $0E U/D + Region B billowing 16x16 SP-7 Garo Cape
+;     tile $07 + sleek directional $C2/$CC breeze streaks) run post-Ancilla in
+;     GaroGlide_LinkPoseOamHook ($0DA435) and GaroGlide_NmiUpload ($4070/$4170).
 GaroMask_GlideTick:
 {
   ; Must wear owned Garo Mask in live airborne hop state ($5D=2, $4D=2).
@@ -339,12 +352,12 @@ GaroMask_GlideTick:
   RTS
 
   .cancel
-  ; Release Y or timer expiry: immediately restore crisp drop and damp carry
-  ; so landings on narrow platforms are accurate.
+  ; Release Y or timer expiry: smooth natural gravity handoff & damped carry
+  ; so narrow platform landings feel crisp without an abrupt brick-drop.
   LDA.b #$80 : STA.w GaroGlideTimer
   STZ.w GaroGlideTick
   LDA.b #$02 : STA.b $46
-  LDA.b #$F8 : STA.b $29
+  LDA.b #$FA : STA.b $29
   LDA.b $27 : CMP.b #$80 : ROR A : STA.b $27
   LDA.b $28 : CMP.b #$80 : ROR A : STA.b $28
   RTS
@@ -370,108 +383,431 @@ GaroMask_GlideTick:
   LDA.b #$03 : STA.w $02C6 ; keep no-bounce landing
   LDA.b #$01 : STA.w $037B ; keep damage immunity
   STZ.b $6B                ; prevent vanilla corner-bounce velocity inversion
-  LDA.b #$FE : STA.b $29   ; vanilla -2 -> $FC (-0.25 px/frame damped descent)
 
-  ; Forward carry along facing $2F + gentle perpendicular D-pad steering.
-  LDA.b $2F : AND.b #$06
-  CMP.b #$04 : BCS .horiz_facing
+  ; 3-phase buoyant Z velocity curve (vanilla subtracts 2/frame right after this).
+  LDA.w GaroGlideTick
+  CMP.b #$03 : BCS .chk_settle
+    LDA.b #$02 : BRA .set_vz ; ticks 1..2: cape-unfurl updraft catch (net 0 px/f)
+  .chk_settle
+  CMP.b #$06 : BCS .chk_taper
+    LDA.b #$00 : BRA .set_vz ; ticks 3..5: gentle float settle (net -0.125 px/f)
+  .chk_taper
+  LDA.w GaroGlideTimer
+  CMP.b #$06 : BCS .chk_taper_early
+    LDA.b #$FB : BRA .set_vz ; rem 1..5: final lift fade (net -0.4375 px/f)
+  .chk_taper_early
+  CMP.b #$0B : BCS .cruise_vz
+    LDA.b #$FD : BRA .set_vz ; rem 6..10: early lift taper (net -0.3125 px/f)
+  .cruise_vz
+  LDA.w GaroGlideTick : AND.b #$04 : BEQ .cruise_high
+    LDA.b #$FE : BRA .set_vz ; airy breathing -0.25 px/f
+  .cruise_high
+    LDA.b #$FF               ; airy breathing -0.1875 px/f
+  .set_vz
+  STA.b $29
 
-  ; Vertical facing (0=Up, 2=Down): forward in $27, steer X in $28.
-  CMP.b #$00 : BNE .face_down
-    LDA.b #-!GaroGlideSpeed : BRA .set_fy
-  .face_down
-    LDA.b #!GaroGlideSpeed
-  .set_fy
+  ; Forward air-throttle / neutral coast / air-brake along facing $2F.
+  PHX
+  LDA.b $2F : AND.b #$06 : LSR A : TAX ; X: 0=Up, 1=Down, 2=Left, 3=Right
+  LDA.b $F0 : AND.l GaroFacingBits, X : BEQ .chk_brake
+    LDA.b #!GaroGlideFwdSpeed : BRA .sign_fwd
+  .chk_brake
+  LDA.b $F0 : AND.l GaroOppositeBits, X : BEQ .base_fwd
+    LDA.b #!GaroGlideBrakeSpeed : BRA .sign_fwd
+  .base_fwd
+  LDA.b #!GaroGlideBaseSpeed
+  .sign_fwd
+  ; Even X (0=Up, 2=Left) uses negative velocity; odd X (1=Down, 3=Right) positive.
+  PHA
+  TXA : AND.b #$01 : BNE .pos_fwd
+    PLA : EOR.b #$FF : INC A : BRA .apply_axes
+  .pos_fwd
+  PLA
+  .apply_axes
+  CPX.b #$02 : BCS .horiz_facing
+
+  ; Vertical facing (0=Up, 1=Down): forward in $27, steer X in $28.
   STA.b $27
-  LDX.b $F0
-  TXA : AND.b #$02 : BEQ .chk_steer_r
+  LDA.b $F0 : AND.b #$02 : BEQ .chk_steer_r
     LDA.b #-!GaroGlideSteer : BRA .set_sx
   .chk_steer_r
-  TXA : AND.b #$01 : BEQ .no_sx
+  LDA.b $F0 : AND.b #$01 : BEQ .no_sx
     LDA.b #!GaroGlideSteer : BRA .set_sx
   .no_sx
   LDA.b #$00
   .set_sx
   STA.b $28
-  BRA .feedback
+  BRA .axes_done
 
   .horiz_facing
-  ; Horizontal facing (4=Left, 6=Right): forward in $28, steer Y in $27.
-  CMP.b #$04 : BNE .face_right
-    LDA.b #-!GaroGlideSpeed : BRA .set_fx
-  .face_right
-    LDA.b #!GaroGlideSpeed
-  .set_fx
+  ; Horizontal facing (2=Left, 3=Right): forward in $28, steer Y in $27.
   STA.b $28
-  LDX.b $F0
-  TXA : AND.b #$08 : BEQ .chk_steer_d
+  LDA.b $F0 : AND.b #$08 : BEQ .chk_steer_d
     LDA.b #-!GaroGlideSteer : BRA .set_sy
   .chk_steer_d
-  TXA : AND.b #$04 : BEQ .no_sy
+  LDA.b $F0 : AND.b #$04 : BEQ .no_sy
     LDA.b #!GaroGlideSteer : BRA .set_sy
   .no_sy
   LDA.b #$00
   .set_sy
   STA.b $27
 
-  .feedback
-  ; Periodic soft wind flutter cue every 16 frames if channel free.
-  LDA.w GaroGlideTick : AND.b #$0F : BNE .draw
-  LDA.w $012E : BNE .draw
-  LDA.b #$09 : STA.w $012E ; SFX2.09 soft wind flutter
-  .draw
-  JSR GaroMask_DrawGlideOAM
+  .axes_done
+  PLX
+
+  ; Single subtle wind-rustle cue as Phase 3 lift-fade begins (remaining == 10).
+  LDA.w GaroGlideTimer : CMP.b #$0A : BNE .exit
+  LDA.w $012E : BNE .exit
+  LDA.b #$09 : STA.w $012E ; SFX2.09 soft lift-fade rustle
+  .exit
   RTS
 }
 
-; Draws 2 subtle trailing wind/cape-flutter OAM wisps behind airborne Link
-; using vanilla Region D ($0DBA8C) and always-resident OBJ page-0 puff tiles
-; ($CF/$DF) without touching Link's OAM or Garo Master's sprite tiles.
-GaroMask_DrawGlideOAM:
+; Computes billowing cape wave index 0..2 (ping-pong 0->1->2->1) in 8-bit A only.
+; Touches NO index registers — safe for both X=8 (OAM) and X=16 (NMI) callers.
+; Entry: M=8, DBR < $40 (WRAM visible). Exit: A = 0, 1, or 2.
+GaroGlide_ComputeWave:
 {
-  ; Screen coords matching LinkOAM_Main ($22-$E2, $20-$E8-$24).
-  LDA.b $22 : SEC : SBC.b $E2 : STA.b $00
-  CMP.b #$04 : BCC .skip
-  CMP.b #$F0 : BCS .skip
-  LDA.b $20 : SEC : SBC.b $E8 : SEC : SBC.b $24 : STA.b $01
-  CMP.b #$D8 : BCS .skip ; near bottom/offscreen
-
-  LDA.b #$08 ; 2 OAM sprites
-  JSL !GaroGlideOamAllocD
-
-  ; Flutter tile toggles $CF / $DF every 4 frames; H-flip alternates every 2.
-  LDA.w GaroGlideTick : AND.b #$04 : BEQ .tile_a
-    LDA.b #$DF : BRA .tile_ok
-  .tile_a
-    LDA.b #$CF
-  .tile_ok
-  STA.b $02
-  LDA.w GaroGlideTick : AND.b #$02 : BEQ .attr_a
-    LDA.b #$64 : BRA .attr_ok ; H-flip, prio 2, pal 2
-  .attr_a
-    LDA.b #$24                ; prio 2, pal 2
-  .attr_ok
-  STA.b $03
-
-  ; Left & right cloak-edge wisps trailing below/beside Link's body.
-  LDY.b #$00
-  LDA.b $00 : SEC : SBC.b #$03 : STA.b ($90), Y : INY
-  LDA.b $01 : CLC : ADC.b #$0E : STA.b ($90), Y : INY
-  LDA.b $02 : STA.b ($90), Y : INY
-  LDA.b $03 : STA.b ($90), Y : INY
-
-  LDA.b $00 : CLC : ADC.b #$0B : STA.b ($90), Y : INY
-  LDA.b $01 : CLC : ADC.b #$0E : STA.b ($90), Y : INY
-  LDA.b $02 : STA.b ($90), Y : INY
-  LDA.b $03 : EOR.b #$40 : STA.b ($90), Y
-
-  ; Both sprites 8x8, X-MSB = 0.
+  LDA.w GaroGlideTimer : CMP.b #$0B : BCC .fast_flutter
+  LDA.w GaroGlideTick : CMP.b #$06 : BCC .unfurl_open
+    LSR #2 : BRA .pingpong
+  .fast_flutter
+  LDA.w GaroGlideTick : LSR A
+  .pingpong
+  AND.b #$03 : CMP.b #$03 : BNE .ok
+    LDA.b #$01
+  .ok
+  RTS
+  .unfurl_open
   LDA.b #$00
-  LDY.b #$00 : STA.b ($92), Y
-  INY : STA.b ($92), Y
-  .skip
   RTS
 }
+
+; =========================================================
+; Post-Ancilla LinkOAM Pose & Billowing Cape Renderer.
+; Called from GustJar_LinkPoseOamHook ($0DA435) when !GustJarState == 0.
+; Entry: M=8, X=8, DBR=$0D; Y = LinkOAM pose, $02 = anim step.
+; Exit:  M=8, X=8, DBR=$0D; preserves X and zero-page $00..$0F (except $02=0 when active);
+;        overrides Y to $16 (Left/Right forward swoop) or $0E (Up/Down tucked glide),
+;        both of which natively hide Shield ($FF) across all 4 directions.
+GaroGlide_LinkPoseOamHook:
+{
+  LDA.w GaroGlideTimer : BEQ .inactive
+  BMI .inactive
+  LDA.w !CurrentMask : CMP.b #$08 : BNE .inactive
+  LDA.l GaroMaskOwned : CMP.b #$01 : BNE .inactive
+  LDA.b $5D : CMP.b #$02 : BNE .inactive
+  LDA.b $4D : CMP.b #$02 : BNE .inactive
+  LDA.w $02E0 : BNE .inactive ; never override bunny state
+
+  ; Override LinkOAM pose: L/R -> $16 (forward swoop), U/D -> $0E (tall hood/tucked feet).
+  LDY.b #$16
+  LDA.b $2F : CMP.b #$04 : BCS +
+    LDY.b #$0E
+  +
+  STZ.b $02
+
+  JSR GaroGlide_DrawCapeOAM
+  .inactive
+  RTL
+}
+
+; Draws billowing 16x16 SP-7 Garo Cape (tile $07, streamed via GaroGlide_NmiUpload)
+; + 2 sleek directional 8x8 wind streaks ($C2 horiz / $CC vert, Pal 2) in Region B
+; ($0DBA84, strictly behind Link).
+; Keeps DBR=$0D (< $40) so ($90),Y / ($92),Y target OAM WRAM cleanly; reads local
+; Bank $42 tables via .l long addressing. Preserves X, Y, DBR, and DP $00..$0F.
+GaroGlide_DrawCapeOAM:
+{
+  PHX : PHY
+  REP #$20
+  LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA : LDA.b $06 : PHA
+  LDA.b $08 : PHA : LDA.b $0A : PHA : LDA.b $0C : PHA : LDA.b $0E : PHA
+  SEP #$20
+
+  ; Gameplay modules only, no submodule transition, Link visible.
+  LDA.b $11 : BNE .exit_near
+  LDA.b $10 : CMP.b #$07 : BEQ .mod_ok
+  CMP.b #$09 : BEQ .mod_ok
+  CMP.b #$0B : BNE .exit_near
+  .mod_ok
+  LDA.b $4B : CMP.b #$0C : BEQ .exit_near
+  LDA.b $55 : BEQ .visible
+  .exit_near
+  BRL .exit
+
+  .visible
+  ; AirZ ($06/$07) matching LinkOAM_DrawPose ($0DA97C..$0DA98C).
+  LDA.b $25 : BMI .neg_z
+    LDA.b $24 : BRA .have_z
+  .neg_z
+  LDA.b $24 : CMP.b #$F0 : BCC .have_z
+    LDA.b #$00
+  .have_z
+  STA.b $06 : STZ.b $07
+
+  ; 16-bit screen anchor: $00/$01 = LinkSX16, $02/$03 = LinkSY16 - AirZ.
+  REP #$20
+  LDA.b $22 : SEC : SBC.b $E2 : STA.b $00
+  LDA.b $20 : SEC : SBC.b $E8 : SEC : SBC.b $06 : STA.b $02
+  SEP #$20
+
+  ; Base BG priority from layer $EE -> $04 (Cape SP-7) and $05 (Wind Pal 2).
+  LDA.b $EE : AND.b #$03 : TAX
+  LDA.l .prio_tbl, X
+  PHA
+  ORA.b #$0E : STA.b $04 ; BG prio | SP-7 (Garo Master purple/gold/crimson)
+  PLA
+  ORA.b #$04 : STA.b $05 ; BG prio | Pal 2 (crisp breeze streaks)
+
+  ; Wave (0..2) -> vertical bob_y ($06: 0, -1, +1); streak drift ($07: 0..3).
+  JSR GaroGlide_ComputeWave : TAX
+  LDA.l .bob_tbl, X : STA.b $06
+  LDA.w GaroGlideTick : LSR A : AND.b #$03 : STA.b $07
+  LDA.b $2F : AND.b #$06 : STA.b $08
+
+  CMP.b #$04 : BCS .side_facing
+    BRL .up_down
+  .side_facing
+
+  ; --- Left ($04) / Right ($06): 1x 16x16 streaming cape + 2x 8x8 $C2 streaks ---
+  LDA.b #$0C : JSL !GaroGlideOamAllocB ; 3 OAM slots strictly behind Link
+  LDY.b #$00 : LDX.b #$00
+
+  LDA.b $08 : CMP.b #$04 : BNE .face_right
+
+  ; Facing Left: cape streams RIGHT at dx=+8, dy=+5+bob (normal).
+  LDA.b #$08 : STA.b $0A
+  LDA.b #$05 : CLC : ADC.b $06 : STA.b $0B
+  LDA.b #$07 : STA.b $0C
+  LDA.b $04  : STA.b $0D
+  LDA.b #$02 : STA.b $0E
+  JSR .emit_slot
+
+  ; Trailing breeze streaks behind cape tip (x=+22+drift, +20+(drift^2)).
+  LDA.b #$16 : CLC : ADC.b $07 : STA.b $0A
+  LDA.b #$08 : STA.b $0B
+  LDA.b #$C2 : STA.b $0C
+  LDA.b $05  : STA.b $0D
+  STZ.b $0E
+  JSR .emit_slot
+
+  LDA.b $07 : EOR.b #$02 : CLC : ADC.b #$14 : STA.b $0A
+  LDA.b #$0E : STA.b $0B
+  JSR .emit_slot
+  BRL .exit
+
+  .face_right
+  ; Facing Right: cape streams LEFT at dx=-8, dy=+5+bob (H-flipped).
+  LDA.b #-8  : STA.b $0A
+  LDA.b #$05 : CLC : ADC.b $06 : STA.b $0B
+  LDA.b #$07 : STA.b $0C
+  LDA.b $04  : ORA.b #$40 : STA.b $0D
+  LDA.b #$02 : STA.b $0E
+  JSR .emit_slot
+
+  ; Trailing breeze streaks behind cape tip (x=-14-drift, -12-(drift^2)).
+  LDA.b #-14 : SEC : SBC.b $07 : STA.b $0A
+  LDA.b #$08 : STA.b $0B
+  LDA.b #$C2 : STA.b $0C
+  LDA.b $05  : ORA.b #$40 : STA.b $0D
+  STZ.b $0E
+  JSR .emit_slot
+
+  LDA.b $07 : EOR.b #$02 : STA.b $09
+  LDA.b #-12 : SEC : SBC.b $09 : STA.b $0A
+  LDA.b #$0E : STA.b $0B
+  JSR .emit_slot
+  BRL .exit
+
+  .up_down
+  ; --- Up ($00) / Down ($02): 2x symmetric 16x16 cape wings + 2x 8x8 $CC streaks ---
+  LDA.b #$10 : JSL !GaroGlideOamAllocB ; 4 OAM slots strictly behind Link
+  LDY.b #$00 : LDX.b #$00
+
+  ; Cape base Y: Down = +5+bob (high mantle behind shoulders), Up = +8+bob.
+  LDA.b #$08
+  LDX.b $08 : BEQ +
+    LDA.b #$05
+  +
+  CLC : ADC.b $06 : STA.b $09
+  LDX.b #$00
+
+  ; Slot 0: Left wing (normal, dx=-7)
+  LDA.b #-7  : STA.b $0A
+  LDA.b $09  : STA.b $0B
+  LDA.b #$07 : STA.b $0C
+  LDA.b $04  : STA.b $0D
+  LDA.b #$02 : STA.b $0E
+  JSR .emit_slot
+
+  ; Slot 1: Right wing (H-flipped, dx=+7)
+  LDA.b #$07 : STA.b $0A
+  LDA.b $09  : STA.b $0B
+  LDA.b $04  : ORA.b #$40 : STA.b $0D
+  JSR .emit_slot
+
+  ; Slots 2 & 3: Vertical trailing wind streaks ($CC, Pal 2).
+  LDA.b #$CC : STA.b $0C
+  LDA.b $05  : STA.b $0D
+  STZ.b $0E
+
+  LDA.b $08 : BNE .face_down
+  ; Facing Up: streaks trail BELOW mantle (+21+drift, +19+(drift^2)).
+  LDA.b #-5  : STA.b $0A
+  LDA.b #$15 : CLC : ADC.b $07 : STA.b $0B
+  JSR .emit_slot
+
+  LDA.b #$0D : STA.b $0A
+  LDA.b $07 : EOR.b #$02 : CLC : ADC.b #$13 : STA.b $0B
+  JSR .emit_slot
+  BRA .exit
+
+  .face_down
+  ; Facing Down: streaks trail ABOVE mantle (-3-drift, -1-(drift^2)).
+  LDA.b #-5  : STA.b $0A
+  LDA.b #-3  : SEC : SBC.b $07 : STA.b $0B
+  JSR .emit_slot
+
+  LDA.b #$0D : STA.b $0A
+  LDA.b $07 : EOR.b #$02 : STA.b $09
+  LDA.b #-1  : SEC : SBC.b $09 : STA.b $0B
+  JSR .emit_slot
+
+  .exit
+  REP #$20
+  PLA : STA.b $0E : PLA : STA.b $0C : PLA : STA.b $0A : PLA : STA.b $08
+  PLA : STA.b $06 : PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
+  SEP #$20
+  PLY : PLX
+  RTS
+
+  ; Writes 1 OAM slot with clean 16-bit screen-edge clipping.
+  ; In:  M=8, X=8, DBR=$0D; $00/$01=BaseSX16, $02/$03=BaseSY16,
+  ;      $0A=signed dx, $0B=signed dy, $0C=tile, $0D=attr, $0E=size ($00/$02),
+  ;      Y=OAM low offset, X=hi-table slot index.
+  ; Out: M=8, X=8; Y+=4, X+=1; preserves $00..$09, $0C..$0E.
+  .emit_slot
+  LDA.b $0B
+  REP #$20
+  AND.w #$00FF
+  BIT.w #$0080 : BEQ + : ORA.w #$FF00 : +
+  CLC : ADC.b $02
+  PHA ; 1,S = SY16
+  CLC : ADC.w #$000F : CMP.w #$00EF : BCS .off_pop1
+  SEP #$20
+  LDA.b $0A
+  REP #$20
+  AND.w #$00FF
+  BIT.w #$0080 : BEQ + : ORA.w #$FF00 : +
+  CLC : ADC.b $00
+  PHA ; 1,S = SX16, 3,S = SY16
+  CLC : ADC.w #$000F : CMP.w #$010F : BCS .off_pop2
+  SEP #$20
+  PLA : STA.b ($90), Y : INY ; X low
+  PLA : AND.b #$01 : ORA.b $0E : STA.b $0F ; hi byte = X-MSB | size
+  PLA : STA.b ($90), Y : INY ; Y low
+  PLA                        ; discard SY16 hi
+  LDA.b $0C : STA.b ($90), Y : INY
+  LDA.b $0D : STA.b ($90), Y : INY
+  PHY : TXA : TAY
+  LDA.b $0F : STA.b ($92), Y
+  PLY : INX
+  RTS
+
+  .off_pop2
+  PLA
+  .off_pop1
+  PLA
+  SEP #$20
+  LDA.b #$00 : STA.b ($90), Y : INY
+  LDA.b #$F0 : STA.b ($90), Y : INY
+  LDA.b #$00 : STA.b ($90), Y : INY
+  LDA.b #$00 : STA.b ($90), Y : INY
+  PHY : TXA : TAY
+  LDA.b #$01 : STA.b ($92), Y
+  PLY : INX
+  RTS
+
+  .prio_tbl : db $20, $30, $20, $20
+  .bob_tbl  : db $00, $FF, $01
+}
+
+; =========================================================
+; NMI VRAM Streamer for Garo Master Billowing Cape (128 B -> VRAM $4070/$4170).
+; Chained from GustJar_NmiUpload when !GustJarState == 0.
+; Entry: M=8, X=16, DBR=$00; DMA0=$1801, VMAIN=$80.
+; Exit:  A, X, Y, P, DBR preserved; $4304=#$7E & $4302=$0ADC cleanly restored.
+; Fast-exits in 7 cycles (+RTL) whenever GaroGlideTimer == 0 or $80.
+GaroGlide_NmiUpload:
+{
+  PHP : PHA
+  LDA.w GaroGlideTimer : BEQ .exit_fast
+  BMI .exit_fast
+  LDA.w !CurrentMask : CMP.b #$08 : BNE .exit_fast
+  LDA.l GaroMaskOwned : CMP.b #$01 : BNE .exit_fast
+  LDA.b $5D : CMP.b #$02 : BNE .exit_fast
+  LDA.b $4D : CMP.b #$02 : BNE .exit_fast
+  LDA.b $10 : CMP.b #$07 : BEQ .upload
+  CMP.b #$09 : BEQ .upload
+  CMP.b #$0B : BEQ .upload
+  .exit_fast
+  PLA : PLP
+  RTL
+
+  .upload
+  SEP #$20 : REP #$10
+  PHX : PHY
+
+  ; Select cape frame: Left/Right ($2F & 4) -> 0..2; Up/Down -> 3..5.
+  JSR GaroGlide_ComputeWave
+  PHA
+  LDA.b $2F : AND.b #$04 : BNE .side_frame
+    PLA : CLC : ADC.b #$03 : BRA .have_frame
+  .side_frame
+  PLA
+
+  .have_frame
+  REP #$20
+  AND.w #$00FF : ASL #7
+  CLC : ADC.w #GaroGlideCapeGfx : TAY
+  SEP #$20
+
+  LDA.b #GaroGlideCapeGfx>>16 : STA.w $4304
+
+  ; Top row (64 B: TL + TR) -> VRAM $4070 (OAM tile $07 top)
+  LDX.w #$4070 : STX.w $2116
+  STY.w $4302
+  LDX.w #$0040 : STX.w $4305
+  LDA.b #$01 : STA.w $420B
+
+  ; Bottom row (64 B: BL + BR) -> VRAM $4170 (OAM tile $07 bottom)
+  LDX.w #$4170 : STX.w $2116
+  REP #$20
+  TYA : CLC : ADC.w #$0040 : STA.w $4302
+  SEP #$20
+  LDX.w #$0040 : STX.w $4305
+  LDA.b #$01 : STA.w $420B
+
+  ; Restore DMA0 bank ($7E) and animated BG tile source ($0ADC).
+  LDA.b #$7E : STA.w $4304
+  REP #$20
+  LDA.w $0ADC : STA.w $4302
+  SEP #$20
+
+  PLY : PLX
+  .exit
+  PLA : PLP
+  RTL
+}
+
+; 6-frame 16x16 4BPP billowing Garo Cape art ($0300 = 768 B, generated by
+; Scripts/Generate/build_garo_glide_cape_art.py).
+GaroGlideCapeGfx:
+  incbin "gfx/garo_glide_cape.4bpp"
+GaroGlideCapeGfxEnd:
+assert GaroGlideCapeGfxEnd-GaroGlideCapeGfx == $0300, "Garo cape GFX must be 6 x 128 B frames (768 B)"
+assert (GaroGlideCapeGfx>>16) == ((GaroGlideCapeGfxEnd-1)>>16), "Garo cape GFX DMA source crosses Bank $42"
 
 ; Called by the existing contact-damage/Armor Ring hook after damage is queued.
 ; This deliberately does not catch floor damage or grant persistent immunity.
