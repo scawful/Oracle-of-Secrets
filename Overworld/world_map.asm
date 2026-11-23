@@ -148,8 +148,10 @@ DrawEonEscapeIcon:
 ; Rule:  hidden once that dungeon's crystal is set; otherwise shown when
 ;        its reveal crystal is set. D1 shows once the Maku Tree is met
 ;        (MapIconDraw checks OOSPROG bit 1 first); D2 shows once Link
-;        owns the Ocarina ($7EF34C >= 1, beat 10); D7 shows once Link knows
-;        the Song of Soaring ($7EF34C >= 4, beat 22; scawful 2026-09-26).
+;        owns the Ocarina ($7EF34C >= 1, beat 10); D7 shows once Link has
+;        the first six essences (Crystals & $77 = $77), the Kaepora beat
+;        (beat 22; scawful 2026-09-26). It was keyed on the Song of Soaring,
+;        which is now learned after D1 (decisions.org 2026-11-23).
 MapTimeline_ShouldDrawDungeon:
 {
   PHP
@@ -167,11 +169,7 @@ MapTimeline_ShouldDrawDungeon:
     CMP.b #$01 : BCS .show   ; D2: Ocarina owned
     BRA .hide
   .soaring
-if defined("OCARINA_SONGS_ENGINE_INCLUDED")
-    LDA.b #$03 : JSL Ocarina_SongLearned_Bank6A : BCS .show ; D7: Song of Soaring learned
-else
-    CMP.b #$04 : BCS .show   ; D7: Song of Soaring learned
-endif
+    LDA.l Crystals : AND.b #$77 : CMP.b #$77 : BEQ .show ; D7: six essences
   .hide
   REP #$10 : PLX
   PLP : CLC
