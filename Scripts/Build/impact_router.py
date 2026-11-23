@@ -117,6 +117,10 @@ SUBSYSTEM_PROFILES: dict[str, dict[str, Any]] = {
             "Tests/test_finale_breach_pacing.py",
             "Tests/test_finale_ganon_credits.py",
             "Tests/test_dream_and_warp_fixes.py",
+            "Tests/test_maple_event_sprite.py",
+            "Tests/test_abyss_gbc_enemies.py",
+            "Tests/test_abyss_gbc_minibosses.py",
+            "Tests/test_abyss_gbc_npcs.py",
         ],
         "t2_scenes": [
             "Tests/suites/beta_smoke.json#wolfos_blue",
@@ -195,6 +199,7 @@ SUBSYSTEM_PROFILES: dict[str, dict[str, Any]] = {
             "Tests/test_special_soaring_compiled.py",
             "Tests/test_tap_roll.py",
             "Tests/test_windmill_shields.py",
+            "Tests/test_abyss_gbc_items_fx.py",
         ],
         "t2_scenes": [
             "Scripts/Agents/scenes/bombchu_d3_58.json",
@@ -311,10 +316,19 @@ SUBSYSTEM_PROFILES: dict[str, dict[str, Any]] = {
             "Tests/test_finale_breach_pacing.py",
             "Tests/test_finale_ganon_credits.py",
             "Tests/test_intro_containment.py",
+            "Tests/test_early_game_intro_fixes.py",
         ],
         "t2_scenes": [
             "Tests/suites/beta_smoke.json#dlg_boot_intro_box",
             "Tests/suites/beta_smoke.json#sq_lw_link",
+            "Tests/native/intro_smoke.json#intro_beach_to_village_mosaic_gs0",
+            "Tests/native/intro_smoke.json#intro_impa_beach_spawn",
+            "Tests/native/intro_smoke.json#intro_impa_beach_talk_joins_follower",
+            "Tests/native/intro_smoke.json#intro_impa_post_talk_revive_retains_follower",
+            "Tests/native/intro_smoke.json#intro_links_house_open_gs0",
+            "Tests/native/intro_smoke.json#intro_village_music_and_doors_locked_gs0",
+            "Tests/native/intro_smoke.json#intro_fd_north_stair_gated_gs0",
+            "Tests/native/intro_smoke.json#intro_village_hole_80_checkpoint",
         ],
     },
     "Data/graphics": {

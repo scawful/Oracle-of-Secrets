@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Compiled 65816 LakeSNES + static regression tests for World-Aware Maple Event ($EA, Bank $6F):
+"""Compiled 65816 LakeSNES + static regression tests for World-Aware Maple Event ($EA, Bank $74):
   - Yaze editable round-trip parity (`maple_event_lw` & `maple_event_abyss_gbc`)
-  - Bank $6F placement ($6F8000-$6FFFFF), zero PHK:PLB, Dream Hut Room $000F preservation
+  - Bank $74 placement ($74B000-$74FFFF), zero PHK:PLB, Dream Hut Room $000F preservation
   - Outdoor enemy kill hook ($06:F923 -> MapleKillCount) + register/flag preservation
   - Strict spawn gates (KillCount/DebugTrigger, GameState>=2, $1B==0, WORLDFLAG $00/$40,
     InCutScene/$02E4==0, Slot1/Korok mutual exclusion)
@@ -444,7 +444,7 @@ class MapleEventSpriteTests(unittest.TestCase):
             h.put16(PAL_SPR6A + 2 + i * 2, 0x1111 + i)
         return h
 
-    def test_01_art_roundtrip_and_bank6f_isolation(self) -> None:
+    def test_01_art_roundtrip_and_bank74_isolation(self) -> None:
         ok_lw, msg_lw = maple_art._check_bundle("maple_event_lw", maple_art.LW_PATHS, range(16))
         self.assertTrue(ok_lw, msg_lw)
         ok_gbc, msg_gbc = maple_art._check_bundle("maple_event_abyss_gbc", maple_art.GBC_PATHS, range(7))
@@ -454,9 +454,9 @@ class MapleEventSpriteTests(unittest.TestCase):
             self.assertTrue(ok, msg)
 
         src = (ROOT / "Sprites/NPCs/maple_event.asm").read_text(encoding="utf-8")
-        self.assertNotIn("PHK", src, "Bank $6F code must never execute PHK:PLB")
-        self.assertGreaterEqual(self.syms["Oracle_MapleEvent_Bank6FStart"], 0x6F8000)
-        self.assertLessEqual(self.syms["Oracle_MapleEvent_Bank6FEnd"], 0x700000)
+        self.assertNotIn("PHK", src, "Bank $74 code must never execute PHK:PLB")
+        self.assertGreaterEqual(self.syms["Oracle_MapleEvent_Bank74Start"], 0x74B000)
+        self.assertLessEqual(self.syms["Oracle_MapleEvent_Bank74End"], 0x750000)
 
     def test_02_enemy_kill_hook_filtering_and_register_parity(self) -> None:
         h = self.make_ow_harness(world=0x00)

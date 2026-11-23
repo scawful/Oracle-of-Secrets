@@ -19,7 +19,7 @@ Verifies:
        teleport & ambush drop Action 2.
      - `$B4` Sharp (`sub 2`) & Flat (`sub 3`) + Abyss Poe (`sub 0`): 12 HP in Abyss, 3-stage 768B
        NMI DMA (`$80->$81->$82->$01` into `$5E40-$5FFF`), spawns Crimson/Emerald/Blue Flame Orbs.
-     - Slot-1 Owner 7 (`AbyssGbcEnm_ArbiterStage`) streams all 8 x 256B stages of
+     - Slot-1 Owner 8 (`AbyssGbcEnm_ArbiterStage`) streams all 8 x 256B stages of
        `AbyssVariants_Gfx4bpp` (`2,048 B`) cleanly into VRAM `$5400-$57FF` and restores `$4304/$4302`.
      - `$05` Chuchu 4-color helmetless hook forces Action 1 (`GreenChuchu_NoHelmet`),
        `SprMiscD = 1`, `SprFrame = 0`, sets DW `SP4/SP1/SP2/SP3`, and hides `$16` double-tail
@@ -64,7 +64,7 @@ LINK_Y, LINK_X = 0x0020, 0x0022
 CAM_X, CAM_Y = 0x00E2, 0x00E8
 OAM, OAM_HI = 0x0800, 0x0A20
 
-VARIANTS_VRAM_STATE = 0x7F5FC2
+VARIANTS_VRAM_STATE = 0x7F5FD0
 NIGHT_POE_VRAM_STATE = 0x7F540A
 
 
@@ -656,7 +656,7 @@ class AbyssGbcEnemiesCompiled65816Tests(unittest.TestCase):
         self.assertEqual(h.io[0x4304], 0x7E)
         self.assertEqual(h.io[0x4302] | (h.io[0x4303] << 8), 0x55AA)
 
-    def test_slot1_owner7_8stage_dma_and_chuchu_4color_oam(self) -> None:
+    def test_slot1_owner8_8stage_dma_and_chuchu_4color_oam(self) -> None:
         h = self._new()
         h.w8(VARIANTS_VRAM_STATE, 0x80)
         for exp in (0x81, 0x82, 0x83, 0x84, 0x85, 0x86, 0x87, 0x01):

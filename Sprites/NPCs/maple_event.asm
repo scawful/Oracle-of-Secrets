@@ -1,5 +1,5 @@
 ; ==============================================================================
-; World-Aware Overworld Maple Event Sprite ($EA) -- Bank $6F ($6F8000)
+; World-Aware Overworld Maple Event Sprite ($EA) -- Bank $74 ($74B000)
 ;
 ; Credits:
 ;   - Silverbolt (Minish Cap Maple sprite sheet -> maple_event_lw)
@@ -7,7 +7,7 @@
 ;
 ; Architecture:
 ;   - Completely separate from Room $000F Dream Hut Maple ($F0 Subtype 1 in mermaid.asm).
-;   - Lives in expanded Bank $6F ($6F8000-$6FFFFF) with 0 B impact on Banks $30-$34.
+;   - Lives in expanded Bank $74 ($74B000-$74FFFF) with 0 B impact on Banks $30-$34.
 ;   - Streams 2,048 B (63/64 8x8 tiles) into Slot 1 ($5400-$57FF, CHR $40-$7E)
 ;     via NmiArbiter Slot-1 Lane 7 (`!Slot1Owner_MapleEvent = $07`, 256 B/f x 8).
 ;   - Uses SP-6 ($7EC4C0/$7EC6C0, attr $2D / $6D H-flip) with full snapshot/restore
@@ -48,10 +48,10 @@
 %Set_Sprite_Properties(Sprite_MapleEvent_Prep, Sprite_MapleEvent_Long)
 
 pushpc
-org $6F8000
+org $74B000 ; @manifest-org-bank=$74
 
 !MAPLE_EVENT_NMI_DEFINED = 1
-MapleEvent_Bank6FStart:
+MapleEvent_Bank74Start:
 
 !Maple_KillsPerEvent = 30
 !MapleEvent_PropNorm = $2D ; prio=2 ($20) | SP-6 ($0C) | OBJ page 1 ($01)
@@ -1243,7 +1243,7 @@ MapleEvent_EmitOam:
 }
 
 ; ==============================================================================
-; Compiled 4BPP Sheets & Auto-Generated Metasprite Tables (Bank $6F)
+; Compiled 4BPP Sheets & Auto-Generated Metasprite Tables (Bank $74)
 ; ==============================================================================
 incsrc "Data/graphics/npcs/maple_event_tables.asm"
 
@@ -1259,8 +1259,8 @@ MapleEvent_AbyssGfxEnd:
 assert MapleEvent_AbyssGfxEnd-MapleEvent_AbyssGfxStart == $0800
 assert (MapleEvent_AbyssGfxStart>>16) == ((MapleEvent_AbyssGfxEnd-1)>>16)
 
-MapleEvent_Bank6FEnd:
-print "MapleEvent Bank $6F end PC: ", pc, " (", dec(MapleEvent_Bank6FEnd-MapleEvent_Bank6FStart), " bytes)"
-assert pc() <= $700000, "MapleEvent exceeded Bank $6F ($6F8000-$6FFFFF)"
+MapleEvent_Bank74End:
+print "MapleEvent Bank $74 end PC: ", pc, " (", dec(MapleEvent_Bank74End-MapleEvent_Bank74Start), " bytes)"
+assert pc() <= $750000, "MapleEvent exceeded Bank $74 ($74B000-$74FFFF)"
 
 pullpc

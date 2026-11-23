@@ -1963,12 +1963,12 @@ AbyssGbcNpc_CodeEnd:
 warnpc $73FFFF
 
 ; ============================================================================
-; Bank $74: Compressed 3bpp Runtime Sheets & BGR555 Palettes ($74:8000..$74:FFFF)
+; Bank $74: Compressed 3bpp Runtime Sheets & BGR555 Palettes ($74:8000..$74:AFFF)
 ; ============================================================================
 org $748000 ; @manifest-org-bank=$74
 AbyssGbcNpc_DataStart:
   incsrc "Core/Generated/abyss_gbc_npcs_data.asm"
 AbyssGbcNpc_DataEnd:
-warnpc $74FFFF
+assert pc() <= $74B000, "AbyssGbcNpc Bank $74 data overlapped MapleEvent ($74B000)"
 
 pullpc
