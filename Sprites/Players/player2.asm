@@ -888,10 +888,15 @@ P2_TryHurt:
 
   LDA.w $037B : BNE .no_hearts                 ; Link can't be hurt right now
     LDA.w $0CD2,X : AND.b #$0F : STA.b $00
-    ASL : ADC.b $00 : CLC : ADC.l $7EF35B
+    ASL : ADC.b $00 : CLC : ADC.l $7EF35B      ; match P1's owned Armor tier (0..2)
     PHX : TAX
     LDA.l !P2_BumpDamage,X
     PLX
+    PHA
+    LDA.l RingSlot1 : CMP.b #!RingID_Armor : BNE .no_armor_ring
+      PLA : LSR : PHA                          ; match P1's Armor Ring halving
+    .no_armor_ring
+    PLA
     CLC : ADC.w $0373 : STA.w $0373
   .no_hearts
 
@@ -991,32 +996,22 @@ P2_PrepareGfx:
   RTS
 }
 
-; Out: A = tunic variant: 0 none (other forms keep P1's colours), 1 red,
-; 2 blue (P1 in red mail), 3 GBC red, 4 GBC gold (P1 in red mail).
+; Out: A = tunic variant: 0 none (other forms keep P1's colours), 1 purple
+; (human/Minish, distinct from Green/Blue/Red Mail), 2 GBC purple.
 
 P2_TunicVariant:
 {
   LDA.b $BC
-  CMP.b #$10 : BEQ .mail
-  CMP.b #$39 : BEQ .mail                       ; Minish uses Link's mail palette
-  CMP.b #$3B : BEQ .gbc
+  CMP.b #$10 : BEQ .purple
+  CMP.b #$39 : BEQ .purple                     ; Minish uses Link's mail palette
+  CMP.b #$3B : BEQ .gbc_purple
   LDA.b #$00
   RTS
-  .mail
-  JSL Tunic_GetWorn                            ; P1's worn colour (8-bit here)
-  CMP.b #$02 : BEQ .blue
+  .purple
   LDA.b #$01
   RTS
-  .blue
+  .gbc_purple
   LDA.b #$02
-  RTS
-  .gbc
-  JSL Tunic_GetWorn                            ; P1's worn colour (8-bit here)
-  CMP.b #$02 : BEQ .gold
-  LDA.b #$03
-  RTS
-  .gold
-  LDA.b #$04
   RTS
 }
 
@@ -1105,14 +1100,10 @@ P2_BuildHalf:
   ; Target bit k of the new index for source indices 9, 10, 11, 12:
   ; 4 planes x 4 sources per variant ($FF = bit set).
   .sel
-  ; 1 red: 9->5 dark, 10->6 tan, 11->14 brown, 12->7 red
-  db $FF,$00,$00,$FF,  $00,$FF,$FF,$FF,  $FF,$FF,$FF,$FF,  $00,$00,$FF,$00
-  ; 2 blue: 9->5 dark, 10->15 lavender, 11->8 blue, 12->8 blue
-  db $FF,$FF,$00,$00,  $00,$FF,$00,$00,  $FF,$FF,$00,$00,  $00,$FF,$FF,$FF
-  ; 3 GBC red: 9->7 red, others unchanged
-  db $FF,$00,$FF,$00,  $FF,$FF,$FF,$00,  $FF,$00,$00,$FF,  $00,$FF,$FF,$FF
-  ; 4 GBC gold: 9->2 gold, others unchanged
-  db $00,$00,$FF,$00,  $FF,$FF,$FF,$00,  $00,$00,$00,$FF,  $00,$FF,$FF,$FF
+  ; 1 purple: 9->5 charcoal, 10/11/12->15 lavender purple ($7A18, shared across all mails)
+  db $FF,$FF,$FF,$FF,  $00,$FF,$FF,$FF,  $FF,$FF,$FF,$FF,  $00,$FF,$FF,$FF
+  ; 2 GBC purple: 9->15 lavender purple ($7A18), others unchanged (10..12)
+  db $FF,$00,$FF,$00,  $FF,$FF,$FF,$00,  $FF,$00,$00,$FF,  $FF,$FF,$FF,$FF
 }
 
 ; =========================================================
