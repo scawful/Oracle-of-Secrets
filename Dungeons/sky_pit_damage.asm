@@ -11,9 +11,9 @@
 ; a base-table edit cannot drift from this copy.
 
 if !ENABLE_D5_GLACIA_CHUTES == 1
-  !PIT_DAMAGE_EXT_WORDS = 68
+  !PIT_DAMAGE_EXT_WORDS = 70
 else
-  !PIT_DAMAGE_EXT_WORDS = (63+!ENABLE_D5_AF_PIT_RESET+!ENABLE_D5_BF_PIT_RESET)
+  !PIT_DAMAGE_EXT_WORDS = (65+!ENABLE_D5_AF_PIT_RESET+!ENABLE_D5_BF_PIT_RESET)
 endif
 !PIT_DAMAGE_EXT_BYTES = (!PIT_DAMAGE_EXT_WORDS*2)
 
@@ -65,19 +65,19 @@ endif
 
 pushpc
 if !ENABLE_D5_GLACIA_CHUTES == 1
-  org $33F860 ; @hook module=Dungeons kind=data protected_size=136 name=RoomsWithPitDamageExt
-  for glacia_pit_byte = $33F860..$33F8E8
+  org $33F860 ; @hook module=Dungeons kind=data protected_size=140 name=RoomsWithPitDamageExt
+  for glacia_pit_byte = $33F860..$33F8EC
     assert read1(!glacia_pit_byte) == 0, "Extended Glacia pit table slot in bank $33 is not free"
   endfor
 elseif !ENABLE_D5_AF_PIT_RESET == 1 && !ENABLE_D5_BF_PIT_RESET == 1
+  org $33F860 ; @hook module=Dungeons kind=data protected_size=134 name=RoomsWithPitDamageExt
+  assert read4($33F860) == 0 && read4($33F8DA) == 0 && read4($33F8DE) == 0 && read4($33F8E2) == 0, "Extended pit-damage table slot in bank $33 is not free"
+elseif !ENABLE_D5_AF_PIT_RESET == 1 || !ENABLE_D5_BF_PIT_RESET == 1
+  org $33F860 ; @hook module=Dungeons kind=data protected_size=132 name=RoomsWithPitDamageExt
+  assert read4($33F860) == 0 && read4($33F8DA) == 0 && read4($33F8DE) == 0 && read2($33F8E2) == 0, "Extended pit-damage table slot in bank $33 is not free"
+else
   org $33F860 ; @hook module=Dungeons kind=data protected_size=130 name=RoomsWithPitDamageExt
   assert read4($33F860) == 0 && read4($33F8DA) == 0 && read4($33F8DE) == 0, "Extended pit-damage table slot in bank $33 is not free"
-elseif !ENABLE_D5_AF_PIT_RESET == 1 || !ENABLE_D5_BF_PIT_RESET == 1
-  org $33F860 ; @hook module=Dungeons kind=data protected_size=128 name=RoomsWithPitDamageExt
-  assert read4($33F860) == 0 && read4($33F8DA) == 0 && read2($33F8DE) == 0, "Extended pit-damage table slot in bank $33 is not free"
-else
-  org $33F860 ; @hook module=Dungeons kind=data protected_size=126 name=RoomsWithPitDamageExt
-  assert read4($33F860) == 0 && read4($33F8DA) == 0, "Extended pit-damage table slot in bank $33 is not free"
 endif
 RoomsWithPitDamage_Ext:
   ; base ROM table (oos168 $00:990C..$00:9972), order preserved
@@ -107,6 +107,9 @@ endif
 endif
   ; Sky Tower (SkyRoom_List order)
   dw $0093, $0094, $0095, $00A0, $00B0, $00A7, $00A6, $0096
+  ; Root Nexus log room $012B and vent room $012D: a fall costs a heart
+  ; and Link returns to the room entry.
+  dw $012B, $012D
 RoomsWithPitDamage_Ext_end:
 assert pc() <= $340000, "Extended pit-damage table overflows bank $33"
 assert pc() == $33F860+!PIT_DAMAGE_EXT_BYTES, "Extended pit-damage table size mismatch; update protected_size and the LDX"
