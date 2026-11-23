@@ -230,6 +230,45 @@ class ExpandedDungeonsOOSDTests(unittest.TestCase):
             c.put(0x7E040C, 0x20)
             c.call(fn_sel, a=8, m8=True, x8=True, db=0x54, long_call=True)
             self.assertFalse(c.cpu.c)
+
+            # 5. Full $09:869F dispatch for $25 (Compass), $32 (BigKey), and $33 (Secret Scroll):
+            #    ItemReceipt_SecretScroll ($09:86A7) intercepts $33 BEFORE $09:86AE; D1 ($0C)
+            #    sets ScrollsFound ($7EF3BF |= $02), while mini-dungeon IDs >= $20 ($20, $3E)
+            #    exit cleanly at $09:86B9 without modifying ScrollsFound or ExtendedDungeonMap ($7EF47F).
+            c.clear_ram()
+            # $33 in D1 ($0C) -> sets ScrollsFound bit !Scroll_D1_MushroomGrotto ($01)
+            c.put(0x7E040C, 0x0C)
+            c.word(0x7E0000, 0xF368)
+            c.put(0x7E0002, 0x7E)
+            stopped = c.run_until(0x09869F, {0x0986B9, 0x0986BC}, y=0x33, m8=True, x8=True, db=0x09)
+            self.assertEqual(stopped, 0x0986B9)
+            self.assertEqual(c.get(0x7EF3BF), 0x01)
+            self.assertEqual(c.get16(0x7EF368), 0x0000)
+            self.assertEqual(c.get16(0x7EF47F), 0x0000)
+
+            # $33 in mini-dungeon $20 (Jabu-Jabu) and $3E (slot 31) -> clean no-op at $09:86B9
+            for mini_id in (0x20, 0x3E):
+                c.put(0x7E040C, mini_id)
+                c.word(0x7E0000, 0xF368)
+                c.put(0x7E0002, 0x7E)
+                stopped = c.run_until(0x09869F, {0x0986B9, 0x0986BC}, y=0x33, m8=True, x8=True, db=0x09)
+                self.assertEqual(stopped, 0x0986B9, f"dgn=${mini_id:02X}")
+            self.assertEqual(c.get(0x7EF3BF), 0x01)
+            self.assertEqual(c.get16(0x7EF368), 0x0000)
+            self.assertEqual(c.get16(0x7EF47F), 0x0000)
+
+            # $25 (Compass) and $32 (BigKey) through $09:869F still reach $09:86AE for $20/$22!
+            c.put(0x7E040C, 0x20)
+            c.word(0x7E0000, 0xF364)
+            c.put(0x7E0002, 0x7E)
+            self.assertEqual(c.run_until(0x09869F, {0x0986B9}, y=0x25, m8=True, x8=True, db=0x09), 0x0986B9)
+            self.assertEqual(c.get16(0x7EF47B), 0x8000)
+
+            c.put(0x7E040C, 0x22)
+            c.word(0x7E0000, 0xF366)
+            c.put(0x7E0002, 0x7E)
+            self.assertEqual(c.run_until(0x09869F, {0x0986B9}, y=0x32, m8=True, x8=True, db=0x09), 0x0986B9)
+            self.assertEqual(c.get16(0x7EF47D), 0x4000)
         finally:
             c.close()
 

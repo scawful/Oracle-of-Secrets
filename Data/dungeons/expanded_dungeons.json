@@ -13,6 +13,7 @@
     "extended_bigkey_20_3e": "0x7EF47D",
     "extended_map_20_3e": "0x7EF47F"
   },
+  "item_33_scroll_note": "Item $33 (Secret Scroll) is intercepted at $09:86A7 (Items/ocarina.asm:ItemReceipt_SecretScroll) before $09:86AE; D1-D8 set ScrollsFound ($7EF3BF), while dungeon IDs >= $20 jump cleanly to $09:86B9 without touching ScrollsFound or ExtendedDungeonMap ($7EF47F).",
   "dungeons": [
     {"id": "0x00", "slot": 0,  "name": "Sewer / Hyrule Sanctuary", "tier": "vanilla", "mask_word": "base", "mask_bit": "0x8000", "keys_sram": "0x7EF37C"},
     {"id": "0x02", "slot": 1,  "name": "Hyrule Castle (Shared Sewer Keys)", "tier": "vanilla", "mask_word": "base", "mask_bit": "0x4000", "keys_sram": "0x7EF37C"},

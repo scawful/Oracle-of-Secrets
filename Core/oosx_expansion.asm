@@ -550,6 +550,10 @@ assert pc() == $6C9A18
 ; When $20 <= X < $40 and direct-page pointer [$00..$02] points at $7EF364/$7EF366/$7EF368
 ; (AncillaAdd_ItemReceipt for Compass $25, Big Key $32, Map $33), transparently redirects
 ; [$00..$01] to ExtendedDungeonCompass / ExtendedDungeonBigKey / ExtendedDungeonMap.
+; Note: Item $33 (Oracle Secret Scroll) is intercepted earlier at $09:86A7 by
+; ItemReceipt_SecretScroll (Items/ocarina.asm), which writes ScrollsFound ($7EF3BF)
+; for D1-D8 only and jumps to $09:86B9 (clean no-op) for dungeon IDs >= $20; $7EF47F
+; remains available for direct map writers and future non-scroll map receipts.
 OOSD_LoadItemReceiptMask:
 {
   CPX.b #$40 : BCS .oob
