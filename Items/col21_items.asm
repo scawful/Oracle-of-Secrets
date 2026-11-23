@@ -1001,7 +1001,8 @@ Col21_CancelTempest:
     STA.l Tempest_State
     STA.l Tempest_Timer
     STA.l Tempest_BoltCount
-    STZ.w $011A : STZ.w $011C   ; clear thunder rumble camera shake
+    STZ.w $011A : STZ.w $011B   ; clear thunder rumble camera shake (16-bit offsets)
+    STZ.w $011C : STZ.w $011D
     LDA.l Tempest_SavedDir : STA.b $2F
     LDA.l Tempest_PpuSaved : BEQ .no_ppu
       LDA.l Tempest_SavedCGWSEL  : STA.b $99
@@ -1049,11 +1050,13 @@ Col21_TickTempest:
     ; Camera rumble while Tempest_Timer >= 12 (first 12 frames of strike)
     LDA.l Tempest_Timer : CMP.b #$0C : BCC .no_shake
       AND.b #$02 : BEQ .shk_neg
-        LDA.b #$02 : STA.w $011A : STA.w $011C : BRA .chk_flash
+        LDA.b #$02 : STA.w $011A : STA.w $011C
+        STZ.w $011B : STZ.w $011D : BRA .chk_flash
 .shk_neg
-        LDA.b #$FE : STA.w $011A : STA.w $011C : BRA .chk_flash
+        LDA.b #$FE : STA.w $011A : STA.w $011C
+        LDA.b #$FF : STA.w $011B : STA.w $011D : BRA .chk_flash ; -2 px is $FFFE
 .no_shake
-      STZ.w $011A : STZ.w $011C
+      STZ.w $011A : STZ.w $011B : STZ.w $011C : STZ.w $011D
 .chk_flash
     LDA.l Tempest_PpuSaved : BEQ .tick_timer
     LDA.l Lens_Active : BNE .tick_timer
@@ -1092,6 +1095,7 @@ Col21_TickTempest:
   LDA.b #$01 : STA.w $012F      ; SFX3.01 (MagicBat_SpawnLightning) thunderbolt crash!
   ; Immediate opening flash & shake on strike transition frame!
   LDA.b #$02 : STA.w $011A : STA.w $011C
+  STZ.w $011B : STZ.w $011D
   LDA.l Tempest_PpuSaved : BEQ .rad_calc
   LDA.l Lens_Active : BNE .rad_calc
     LDA.b #$33 : STA.b $9A
