@@ -96,6 +96,7 @@ SONG_FLAG = 0x030F
 EXTERNAL_STUBS = [
     "BlindLaser_SpawnTrailGarnish",
     "BossKit_FireTrail",
+    "BossKit_FxAtSprite",
     "CheckIfHitBoxesOverlap",
     "D4Warden_Long",
     "D4Warden_Prep",
@@ -192,8 +193,8 @@ def build_all_enemies_rom() -> CompiledPack:
     stub_defs = "\n".join(extra_defs)
 
     # Assemble all 14 custom enemy modules (plus companion shield/hitbox/eon_scrub)
-    # into LoROM banks. Note darknut.asm JSRs Goriya_HandleTileCollision in goriya.asm,
-    # so both share bank $33.
+    # into LoROM banks. goriya.asm, darknut.asm and the Darknut weapon hitbox share
+    # bank $33, as they share bank $30 in the ROM.
     bank_includes = [
         ("Sprites/Enemies/octorok.asm", 0x31),
         ("Sprites/Enemies/goriya.asm", 0x33),

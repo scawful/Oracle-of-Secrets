@@ -9,7 +9,7 @@
 !Harmless           = 00  ; 00 = Sprite is Harmful,  01 = Sprite is Harmless
 !HVelocity          = 00  ; Is your sprite going super fast? put 01 if it is
 !Health             = 01  ; 1 HP (dies with standard death poof + prize drop)
-!Damage             = 00  ; (08 is a whole heart), 04 is half heart
+!Damage             = 00  ; Bump damage class, not raw damage: 0 = quarter heart, 1 = half heart
 !DeathAnimation     = 00  ; 00 = normal death, 01 = no death animation
 !ImperviousAll      = 00  ; 00 = Can be attack, 01 = attack will clink on it
 !SmallShadow        = 00  ; 01 = small shadow, 00 = no shadow
@@ -33,6 +33,17 @@
 !Boss               = 00  ; 00 = normal sprite, 01 = sprite is a boss
 
 %Set_Sprite_Properties(Sprite_Keese_Prep, Sprite_Keese_Long)
+
+; Flight tuning. Speed 16 is one pixel per frame; ranges are |dx| + |dy|.
+!Keese_WakeRange   = $50  ; a rested, perched Keese takes off inside this
+!Keese_SwoopRange  = $70  ; a flying Keese may dive at Link inside this
+!Keese_SwoopSpeed  = 20
+!Keese_SwoopTime   = 64   ; frames in one dive
+!Keese_SwoopCommit = 40   ; the last frames of a dive fly straight (no re-aim)
+!Keese_TrailTime   = $18  ; fire/ice trail time at the start of the straight part
+!Keese_FlameLife   = $50  ; frames a fire Keese flame stays on the floor
+!Keese_FlameCap    = 3    ; live flames per fire Keese
+!Keese_RestTime    = $40  ; shortest perch before it can take off again
 
 Sprite_Keese_Long:
 {
@@ -87,11 +98,20 @@ Sprite_Keese_Prep:
     BRA ++
   +
   LDA.b #$03 : STA.w SprPrize, X
+  STZ.w SprMiscE, X
+  ; A Keese that Link never walks up to still takes off after 2 to 4 seconds
+  JSL GetRandomInt : ORA.b #$80 : STA.w SprTimerD, X
   ++
   PLB
   RTL
 }
 
+; SprAction: 0 = perched, 1 = flying.
+; SprMiscE:  flying leg, 0 = wander, 1 = dive at Link. (SprMiscB picks the
+;            alternate sheet in the draw routine; do not use it for state.)
+; SprTimerA: frames left in the current leg.
+; SprTimerC: perched = rest left before it may take off; flying = trail time.
+; SprTimerD: perched = time until it takes off anyway; flying = flight time.
 Sprite_Keese_Main:
 {
   LDA.w SprAction, X
@@ -103,59 +123,125 @@ Sprite_Keese_Main:
   Keese_Idle:
   {
     STZ.w SprFrame, X
-    ; Wait til the player is nearby then fly around
-    LDA.w SprTimerC, X : BEQ .move
-    JSR Keese_DistToPlayer : CMP.b #$20 : BCS +
-      .move
-      INC.w SprAction, X
-      JSL GetRandomInt : ORA.b #$40 : STA.w SprTimerD, X
+    ; A perched Keese can be hit and hurts to touch
+    JSL Sprite_CheckDamageToPlayer
+    JSL Sprite_CheckDamageFromPlayer
+    JSL Sprite_DamageFlash_Long
+
+    LDA.w SprTimerC, X : BNE .stay
+    LDA.w SprTimerD, X : BEQ .take_off
+    JSR Keese_DistToPlayer : CMP.b #!Keese_WakeRange : BCS .stay
+      .take_off
+      LDA.b #$01 : STA.w SprAction, X
+      ; 96 to 223 frames in the air
+      JSL GetRandomInt : AND.b #$7F : CLC : ADC.b #$60 : STA.w SprTimerD, X
       STZ.w SprTimerA, X
-    +
+      ; Counts as "just dived", so the first leg is a flutter, not a dive
+      LDA.b #$01 : STA.w SprMiscE, X
+    .stay
     RTS
   }
 
   Keese_FlyAround:
   {
+    ; Flap faster while diving
+    LDA.w SprMiscE, X : BEQ .slow_flap
+      %PlayAnimation(0,5,4)
+      BRA .flap_done
+    .slow_flap
     %PlayAnimation(0,5,8)
+    .flap_done
+
     JSL Sprite_CheckDamageToPlayer
     JSL Sprite_CheckDamageFromPlayer
     JSL Sprite_DamageFlash_Long
+
     JSL Sprite_BounceFromTileCollision
+    ; A dive that hits a wall stops aiming and keeps the bounced heading
+    LDA.w SprCollision, X : BEQ .no_wall
+      STZ.w SprMiscE, X
+    .no_wall
 
-    JSL GetRandomInt : AND.b #$3F : BNE +
-      LDA.b #$10 : STA.w SprTimerC, X
-    +
+    LDA.w SprTimerA, X : BNE .leg_running
+      JSR Keese_NextLeg
+      LDA.w SprAction, X : BEQ .done ; perched
+    .leg_running
+
+    LDA.w SprMiscE, X : BEQ .move
+      ; Dive: re-aim every 8 frames at first, then fly straight so a
+      ; sidestep gets Link out of the way
+      LDA.w SprTimerA, X : CMP.b #!Keese_SwoopCommit : BCC .committed
+        AND.b #$07 : BNE .move
+          LDA.b #!Keese_SwoopSpeed
+          JSL Sprite_ApplySpeedTowardsPlayer
+          BRA .move
+      .committed
+      CMP.b #!Keese_SwoopCommit-1 : BNE .move
+        LDA.b #!Keese_TrailTime : STA.w SprTimerC, X
+    .move
     JSR Sprite_Keese_Attack
-
-    LDA.w SprTimerA, X : BNE +
-      JSL Sprite_SelectNewDirection
-    +
-
-    LDA.w SprTimerD, X : AND.b #$10 : BNE +
-      LDA.b #$40
-      JSL Sprite_ProjectSpeedTowardsPlayer
-    +
-
     JSL Sprite_Move
-
-    LDA.w SprTimerD, X : BNE +
-      LDA.b #$40 : STA.w SprTimerC, X
-      STZ.w SprAction, X
-    +
+    .done
     RTS
   }
 }
 
+; Pick the next leg of a flight, or perch when the flight time is used up.
+Keese_NextLeg:
+{
+  LDA.w SprTimerD, X : BNE .keep_flying
+    STZ.w SprAction, X
+    STZ.w SprMiscE, X
+    STZ.w SprXSpeed, X
+    STZ.w SprYSpeed, X
+    STZ.w SprFrame, X
+    LDA.b #!Keese_RestTime : STA.w SprTimerC, X
+    JSL GetRandomInt : ORA.b #$80 : STA.w SprTimerD, X
+    RTS
+  .keep_flying
+
+  ; Never two dives in a row, and only when Link is close enough to reach
+  LDA.w SprMiscE, X : BNE .wander
+  JSR Keese_DistToPlayer : CMP.b #!Keese_SwoopRange : BCS .wander
+    LDA.b #$01 : STA.w SprMiscE, X
+    LDA.b #!Keese_SwoopTime : STA.w SprTimerA, X
+    LDA.b #!Keese_SwoopSpeed
+    JSL Sprite_ApplySpeedTowardsPlayer
+    RTS
+  .wander
+  STZ.w SprMiscE, X
+  JSL GetRandomInt : AND.b #$07 : TAY
+  LDA.w .wander_x, Y : STA.w SprXSpeed, X
+  LDA.w .wander_y, Y : STA.w SprYSpeed, X
+  ; 32 to 63 frames
+  JSL GetRandomInt : AND.b #$1F : CLC : ADC.b #$20 : STA.w SprTimerA, X
+  RTS
+
+  .wander_x
+    db  12,   9,   0,  -9, -12,  -9,   0,   9
+  .wander_y
+    db   0,   9,  12,   9,   0,  -9, -12,  -9
+}
+
+; Lay a trail while SprTimerC runs. The Keese keeps its own heading: this
+; only drops the fire or ice behind it.
 Sprite_Keese_Attack:
 {
-  LDA.w SprTimerC, X : BEQ +
-    LDA.w SprSubtype, X : BEQ ++
-      LDA.b #$03 : JSL BossKit_FireTrail
-      JMP +
-    ++
+  LDA.w SprTimerC, X : BEQ .done
+    LDA.w SprSubtype, X : BEQ .ice
+      ; Fire: one flame every 8 frames
+      LDA.w SprTimerC, X : AND.b #$07 : BNE .done
+        LDA.b #!Keese_FlameLife : STA.b $08
+        LDA.b #!Keese_FlameCap : STA.b $09
+        LDA.b #$10 : JSL BossKit_FxAtSprite : BCC .done
+          PHX
+          LDA.b #$2A : JSL SpriteSFX_QueueSFX2WithPan
+          PLX
+          RTS
+    .ice
     JSL Sprite_SpawnSparkleGarnish
     JSL BlindLaser_SpawnTrailGarnish
-  +
+  .done
   RTS
 }
 
