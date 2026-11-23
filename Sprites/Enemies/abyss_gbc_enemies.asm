@@ -1272,7 +1272,11 @@ Sprite_TorchFreezeSlug_Draw:
 
   LDA.w SprSubtype, X : CMP.b #$03 : BEQ .draw_ice
     ; Fire trail ($48 / $4A, DW SP1 $23)
-    LDA.b #$48 : LDY.b $1A : TYA : AND.b #$04 : BEQ + : LDA.b #$4A : +
+    LDA.b $1A : AND.b #$04 : BEQ .fire_a
+      LDA.b #$4A : BRA .fire_set
+.fire_a
+    LDA.b #$48
+.fire_set
     STA.b $0A
     LDA.b #$23 : STA.b $0B
     BRA .emit_haz
@@ -1305,8 +1309,12 @@ Sprite_TorchFreezeSlug_Draw:
   ; Pick Slug tile by cardinal facing (0=R,1=L,2=D,3=U) + 2-frame crawl step
   LDA.w SprMiscA, X : CMP.b #$02 : BEQ .f_down
   CMP.b #$03 : BEQ .f_up
-    ; Side crawl ($44/$46, H-flip $40 if facing Left=1)
-    LDA.b #$44 : LDY.w SprMiscC, X : TYA : AND.b #$08 : BEQ + : LDA.b #$46 : +
+    ; Side crawl ($44/$46, H-flip $40 if facing Right=0)
+    LDA.w SprMiscC, X : AND.b #$08 : BEQ .crawl_a
+      LDA.b #$46 : BRA .crawl_set
+.crawl_a
+    LDA.b #$44
+.crawl_set
     STA.b $0A
     LDA.w SprMiscA, X : BNE .no_r_flip
       LDA.b $0B : ORA.b #$40 : STA.b $0B

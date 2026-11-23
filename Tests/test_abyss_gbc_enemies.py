@@ -757,6 +757,63 @@ class AbyssGbcEnemiesCompiled65816Tests(unittest.TestCase):
         self.assertEqual(h.r8(OAM + 6), 0x26)
         self.assertEqual(h.r8(OAM + 7), 0x2B)
 
+    def test_slug_draw_no_tya_clobber_and_all_tile_phases(self) -> None:
+        asm_src = (ROOT / "Sprites" / "Enemies" / "abyss_gbc_enemies.asm").read_text(encoding="utf-8")
+        m = re.search(r"Sprite_TorchFreezeSlug_Draw:\n(.*?\n\})", asm_src, flags=re.DOTALL)
+        self.assertIsNotNone(m)
+        draw_fn = m.group(1)
+        self.assertNotIn("TYA : AND", draw_fn)
+        for token in ("$44", "$46", "$48", "$4A", "$4C", "$40", "$42"):
+            self.assertIn(token, draw_fn)
+
+        h = self._new()
+        h.w8(0x7EF3CA, 0x40)
+        h.w8(VARIANTS_VRAM_STATE, 0x01)
+        h.w8(SPR_STATE + 0, 0x09)
+        h.w8(0x0E20 + 0, 0x47)
+        h.w16(0x00E2, 0x0000)
+        h.w16(0x00E8, 0x0000)
+        h.w8(SPR_X + 0, 0x60)
+        h.w8(SPR_Y + 0, 0x60)
+        h.w8(SPR_TIMERA + 0, 0x40)
+
+        # Side crawl toggles cleanly between $44 and $46 across SprMiscC bit 3
+        # Reset RAM each phase so Call 1 Main's Slot1_Acquire miss doesn't set VramState=$80.
+        for parity, exp_tile in ((0x00, 0x44), (0x08, 0x46)):
+            h.reset_ram()
+            h.w8(0x7EF3CA, 0x40)
+            h.w8(VARIANTS_VRAM_STATE, 0x01)
+            h.w8(SPR_STATE + 0, 0x09)
+            h.w8(0x0E20 + 0, 0x47)
+            h.w16(0x00E2, 0x0000)
+            h.w16(0x00E8, 0x0000)
+            h.w8(SPR_X + 0, 0x60)
+            h.w8(SPR_Y + 0, 0x60)
+            h.w8(SPR_TIMERA + 0, 0x40)
+            h.w8(SPR_TIMERB + 0, 0x40)
+            h.w8(SPR_SUBTYPE + 0, 0)
+            h.w8(SPR_MISCA + 0, 0)
+            h.w8(SPR_MISCC + 0, parity)
+            h.call_jsl("Oracle_Sprite_TorchFreezeSlug_Long", x=0, db=0x30)
+            self.assertEqual(h.r8(OAM + 2), exp_tile)
+
+        # Fire trail toggles cleanly between $48 and $4A across frame $1A bit 2
+        for frame_val, exp_tile in ((0x00, 0x48), (0x04, 0x4A)):
+            h.reset_ram()
+            h.w8(0x7EF3CA, 0x40)
+            h.w8(VARIANTS_VRAM_STATE, 0x01)
+            h.w8(SPR_STATE + 0, 0x09)
+            h.w8(0x0E20 + 0, 0x47)
+            h.w16(0x00E2, 0x0000)
+            h.w16(0x00E8, 0x0000)
+            h.w8(SPR_X + 0, 0x60)
+            h.w8(SPR_Y + 0, 0x60)
+            h.w8(SPR_TIMERA + 0, 0x40)
+            h.w8(SPR_SUBTYPE + 0, 2)
+            h.w8(0x001A, frame_val)
+            h.call_jsl("Oracle_Sprite_TorchFreezeSlug_Long", x=0, db=0x30)
+            self.assertEqual(h.r8(OAM + 2), exp_tile)
+
 
 if __name__ == "__main__":
     unittest.main()
