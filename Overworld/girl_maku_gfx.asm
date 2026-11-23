@@ -10,6 +10,10 @@ GirlMakuChrEnd:
 assert GirlMakuChrEnd-GirlMakuChr == $1D80, "unexpected Girl Maku CHR payload size"
 GirlMakuPal:
   incbin "../Sprites/NPCs/Data/girl_maku/poses.pal"
+; Body BG colors for BG row 5 colors 9-15 (sheet $F3 colors 1-7 in slot 0 HIGH).
+; Data/graphics/girl_maku/girl_maku_body_gF3.txt indexes these colors.
+GirlMakuBodyPal:
+  dw $6200, $010B, $1E54, $1EB9, $335C, $1E6E, $0965 ; body 9-13, $5A grass 14-15
 GirlMakuAssetsEnd:
 assert pc() <= $5A0000, "Girl Maku assets crossed bank $59"
 
@@ -89,7 +93,10 @@ GirlMaku_ScrollPalette:
 GirlMaku_ScenePalette:
 {
   PHP : PHA
-  LDA.b $1B : BNE .done
+  ; The body palette loop puts .done past BNE range.
+  LDA.b $1B : BEQ .outdoors
+    BRL .done
+  .outdoors
   REP #$30 : PHX : PHY
   ; The native loader chooses the active or target buffer with $0AA8.
   LDA.w $0AA8 : CLC : ADC.w #$0122 : TAX
@@ -135,6 +142,20 @@ GirlMaku_ScenePalette:
     STA.l $7EC300, X
     INX #2 : INY #2
     CPY.w #$0020 : BNE .next
+
+  ; Body tiles: BG row 5 colors 9-15. The native OWBG loads restore the row
+  ; on other maps, so leaving $5A needs no restore.
+  LDA.w $0AA8 : CLC : ADC.w #$00B2 : TAX
+  LDY.w #$0000
+  .body
+    PHX : TYX
+    LDA.l GirlMakuBodyPal, X
+    PLX
+    PHY
+    JSL LoadDayNightPaletteEffect
+    PLY
+    INX #2 : INY #2
+    CPY.w #$000E : BNE .body
   .finish
   PLY : PLX : SEP #$30
   .done

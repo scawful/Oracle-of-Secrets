@@ -470,6 +470,15 @@
       "worlds": [
         2
       ]
+    },
+    {
+      "global_sheet": "0xF3",
+      "source": "girl_maku/girl_maku_body_gF3.txt",
+      "decoded_sha256": "71c0be78d01b95dacd003e7c73f34598402974ba280627f2d9ca2279180442c0",
+      "why": "Girl Maku body BG tiles on $5A slot 0 (high colors, BG row 5 colors 9-15); the face stays a sprite.",
+      "worlds": [
+        1
+      ]
     }
   ]
 }

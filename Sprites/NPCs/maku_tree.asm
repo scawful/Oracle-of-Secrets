@@ -83,7 +83,9 @@
 
 ; Maku Seed receipt (see MESSAGES above).
 !MakuSeed_Message   = $01BC
-!GirlMakuCount      = 27
+!GirlMakuCount      = 27 ; pieces per pose in Data/girl_maku/poses.asm
+; The body is BG tiles on $5A (sheet $F3); the sprite draws only the face.
+!GirlMakuFaceCount  = 12
 
 %Set_Sprite_Properties(Sprite_MakuTree_Prep, Sprite_MakuTree_Long)
 
@@ -109,7 +111,7 @@ Sprite_MakuTree_Prep:
   PHB : PHK : PLB
   LDA.b $1B : BNE .old_tree
   LDA.b $8A : CMP.b #!GirlMakuArea : BNE .old_tree
-    LDA.b #($80|(!GirlMakuCount-1)) : STA.w SprNbrOAM, X
+    LDA.b #($80|(!GirlMakuFaceCount-1)) : STA.w SprNbrOAM, X
     BRA .done
   .old_tree
   ; Play the Maku Song
@@ -249,11 +251,13 @@ GirlMaku_Draw:
   STA.w SprFrame, X : TAY
   LDA.w .frame_offsets, Y : STA.b $06 : STZ.b $07
 
-  ; Sprite_TimersAndOAM already reserved the full region A allocation.
+  ; Sprite_TimersAndOAM already reserved the face allocation.
   PHX
   LDX.b #$00
   LDY.b #$00
   .next
+    PHX
+    LDA.w .face, X : TAX
     REP #$20
     LDA.b $00 : CLC : ADC.w .x, X : STA.b ($90), Y
     AND.w #$0100 : XBA : ORA.w #$0002 : STA.b $08
@@ -278,10 +282,17 @@ GirlMaku_Draw:
     TYA : LSR #2 : TAY
     LDA.b $08 : STA.b ($92), Y
     PLY
-    INY #2 : INX #2
-    CPX.b #!GirlMakuCount*2 : BNE .next
+    INY #2
+    PLX : INX
+    CPX.b #!GirlMakuFaceCount : BNE .next
   PLX
   RTS
+
+  ; Pose piece index * 2 for the face pieces. The body pieces
+  ; (0, 10, 11, 15-26) are BG tiles on the map.
+  .face
+  db 1*2, 2*2, 3*2, 4*2, 5*2, 6*2, 7*2, 8*2, 9*2, 12*2, 13*2, 14*2
+  assert pc()-.face == !GirlMakuFaceCount, "Girl Maku face list size"
 
   incsrc "Data/girl_maku/poses.asm"
 }
