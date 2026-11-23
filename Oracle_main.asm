@@ -237,8 +237,11 @@ pullpc
   assert pc() <= $688900, "FastRom_BootInit exceeded $688800..$6888FF"
   pullpc
 
+  if !DISABLE_ITEMS == 0
+    !ABYSS_GBC_ITEMS_FX_NMI_UPLOAD = 1
+  endif
   !ABYSS_MINIBOSS_NMI_UPLOAD = 1
-  if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8BOSS_NMI_UPLOAD") || defined("ABYSS_MINIBOSS_NMI_UPLOAD")
+  if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8BOSS_NMI_UPLOAD") || defined("ABYSS_MINIBOSS_NMI_UPLOAD") || defined("ABYSS_GBC_ITEMS_FX_NMI_UPLOAD")
     pushpc
     org $008B25 ; @hook module=Core name=MidframeGuards_NmiDispatch kind=jml target=MidframeGuards_NmiDispatch
       assert read4($008B25) == $F00AF4AD && read1($008B29) == $26, "Expected LDA $0AF4 : BEQ $008B50 at $008B25"
@@ -267,7 +270,7 @@ pullpc
       if defined("SLINGSHOT_NMI_UPLOAD")
         LDA.l Slingshot_NmiPending : BNE .check_module
       endif
-      if !DISABLE_ITEMS == 0
+      if defined("ABYSS_GBC_ITEMS_FX_NMI_UPLOAD")
         LDA.l AbyssGbc_ItemsFx_NmiPending : BMI .check_module
       endif
       if defined("ABYSS_MINIBOSS_NMI_UPLOAD")
@@ -309,7 +312,7 @@ pullpc
           BCS .done_custom_dma
       endif
     .try_abyss_items_fx
-      if !DISABLE_ITEMS == 0
+      if defined("ABYSS_GBC_ITEMS_FX_NMI_UPLOAD")
         LDA.l AbyssGbc_ItemsFx_NmiPending : BPL .try_abyss_boss
           JSL AbyssGbc_ItemsFx_NmiUpload|$800000
           BCS .done_custom_dma
