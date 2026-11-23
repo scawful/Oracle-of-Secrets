@@ -124,17 +124,20 @@ class OOSR16BitStairsTests(unittest.TestCase):
             self.assertEqual(c.get16(0x7E00A0), 0x00FD)
             self.assertEqual((c.cpu.a & 0xFF, c.cpu.x & 0xFF, c.cpu.y & 0xFF, c.cpu.sp), (0xFD, 0, 0x22, 0x01FF))
 
-            # 3. Return from expanded room 0x13E via Pit/Holewarp ($07:94BA) & Warp Tile ($07:D146):
-            for site, end_pc, src_room, dst_lo in (
-                (0x0794BA, 0x0794C0, 0x013E, 0xFD),  # Intro Docks return pit -> 0x00FD
-                (0x07D146, 0x07D14C, 0x013A, 0x12),  # HoS Root Nexus warp -> 0x0012 Sanctuary
+            # 3. Return from expanded room 0x13E via Pit/Holewarp ($07:94BA, real vanilla M=8 X=16!)
+            #    & Warp Tile ($07:D146, real vanilla M=8 X=8):
+            for site, end_pc, src_room, dst_lo, x_is_8, init_x, init_y in (
+                (0x0794BA, 0x0794C0, 0x013E, 0xFD, False, 0xFFFE, 0x1234),  # Pit: M=8 X=16 (after $07:94A0 REP #$30 / $07:94B4 SEP #$20)
+                (0x07D146, 0x07D14C, 0x013A, 0x12, True, 0x0011, 0x0033),   # Warp tile: M=8 X=8
             ):
                 c.clear_ram()
                 c.word(0x7E00A0, src_room)
                 c.put(0x7EC000, dst_lo)
-                c.run_until(site, {end_pc}, x=0x11, y=0x33, db=0x07, m8=True, x8=True)
+                c.run_until(site, {end_pc}, x=init_x, y=init_y, db=0x07, m8=True, x8=x_is_8)
                 self.assertEqual(c.get16(0x7E00A0), dst_lo, f"site=${site:06X}")
-                self.assertEqual((c.cpu.a & 0xFF, c.cpu.x & 0xFF, c.cpu.y & 0xFF, c.cpu.sp), (dst_lo, 0x11, 0x33, 0x01FF))
+                mask = 0xFF if x_is_8 else 0xFFFF
+                self.assertEqual((c.cpu.a & 0xFF, c.cpu.x & mask, c.cpu.y & mask, c.cpu.sp), (dst_lo, init_x & mask, init_y & mask, 0x01FF))
+                self.assertEqual(bool(c.cpu.xf), x_is_8, f"X-flag corrupted at site=${site:06X}")
 
             # 4. Vanilla $0100..$0127 cave-to-cave stairs MUST preserve $A1=$01 untouched!
             c.clear_ram()

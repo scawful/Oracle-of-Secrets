@@ -202,11 +202,11 @@ OOSR_StairsHeader:
   dl OOSR_StairOverrides : db $00         ; +0x08: 24-bit pointer to 5-byte override rows
 assert pc() == $6C9E0C
 
-; $01:C3D0 (Spiral Stairs, X = 0..3 -> slot X+1 in 1..4). Preserves X, Y, DBR, M=8, X=8.
+; $01:C3D0 (Spiral Stairs, X = 0..3 -> slot X+1 in 1..4). Width-agnostic (preserves X/Y/DBR/P).
 ExpandedRooms_LoadSpiralStair:
 {
-  PHP : PHX : PHY
-  TXA : INC A
+  PHP : REP #$30 : PHX : PHY
+  TXA : AND.w #$0003 : INC A
   JSR OOSR_ResolveStairSlot
   PLY : PLX : PLP
   LDA.b $A0
@@ -216,8 +216,8 @@ ExpandedRooms_LoadSpiralStair:
 ; $02:B670 (Straight Stairs UP, slot 4 = $7EC004). Returns A = $A0 (caller runs DEC A).
 ExpandedRooms_LoadStraightUp:
 {
-  PHP : PHX : PHY
-  LDA.b #$04
+  PHP : REP #$30 : PHX : PHY
+  LDA.w #$0004
   JSR OOSR_ResolveStairSlot
   PLY : PLX : PLP
   LDA.b $A0
@@ -227,19 +227,19 @@ ExpandedRooms_LoadStraightUp:
 ; $02:B711 (Straight Stairs DOWN, slot 3 = $7EC003). Returns A = $A0 (caller runs INC A).
 ExpandedRooms_LoadStraightDown:
 {
-  PHP : PHX : PHY
-  LDA.b #$03
+  PHP : REP #$30 : PHX : PHY
+  LDA.w #$0003
   JSR OOSR_ResolveStairSlot
   PLY : PLX : PLP
   LDA.b $A0
   RTL
 }
 
-; $07:94BA (Pit/Holewarp) & $07:D146 (Warp Tile), slot 0 = $7EC000.
+; $07:94BA (Pit/Holewarp, M=8 X=16!) & $07:D146 (Warp Tile, M=8 X=8), slot 0 = $7EC000.
 ExpandedRooms_LoadHoleWarp:
 {
-  PHP : PHX : PHY
-  LDA.b #$00
+  PHP : REP #$30 : PHX : PHY
+  LDA.w #$0000
   JSR OOSR_ResolveStairSlot
   PLY : PLX : PLP
   LDA.b $A0
@@ -247,12 +247,11 @@ ExpandedRooms_LoadHoleWarp:
 }
 
 ; Local Bank $6C resolver.
-; Entry: M=8, X=8, A = slot (0..4), $A0/$A1 = 16-bit source room ID.
-; Exit:  M=8, X=8, $A0/$A1 = 16-bit destination room ID. Touches zero DP/WRAM scratch.
+; Entry: M=16, X=16, A = slot ($0000..$0004), $A0/$A1 = 16-bit source room ID.
+; Exit:  M=16, X=16, $A0/$A1 = 16-bit destination room ID. Touches zero DP/WRAM scratch.
 OOSR_ResolveStairSlot:
 {
-  TAY                         ; Y = slot (0..4), YH guaranteed 0 under X=8
-  REP #$30                    ; M=16, X=16
+  TAY                         ; Y = 16-bit slot ($0000..$0004)
   LDX.w #$0000
 .scan
   LDA.l OOSR_StairOverrides, X
@@ -276,26 +275,27 @@ OOSR_ResolveStairSlot:
   BCC .unmatched
 .apply_override
   STA.b $A0
-  SEP #$30
   RTS
 .next
   TXA : CLC : ADC.w #$0005 : TAX
   BRA .scan
 
 .unmatched
-  TYX                         ; X = slot (0..4)
+  TYX                         ; X = 16-bit slot ($0000..$0004)
   LDA.b $A0                   ; 16-bit source room ID
   CMP.w #!EXPANDED_ROOMS_BASE : BCC .keep_hi
   CMP.w #!EXPANDED_ROOMS_END  : BCS .keep_hi
-  SEP #$30
+  SEP #$20
   LDA.l $7EC000, X
   STA.b $A0
   STZ.b $A1                   ; clear stale high byte when returning from $0128..$013F
+  REP #$20
   RTS
 .keep_hi
-  SEP #$30
+  SEP #$20
   LDA.l $7EC000, X
   STA.b $A0
+  REP #$20
   RTS
 }
 
@@ -329,7 +329,7 @@ org $02B711 ; @hook module=Dungeons name=ExpandedRooms_LoadStraightDown kind=jsl
 assert pc() == $02B717
 
 assert read4($0794BA) == $7EC000AF && read2($0794BE) == $A085, "Holewarp $7EC000 hook bytes at $07:94BA moved"
-org $0794BA ; @hook module=Dungeons name=ExpandedRooms_LoadHoleWarp_Pit kind=jsl target=ExpandedRooms_LoadHoleWarp expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=6
+org $0794BA ; @hook module=Dungeons name=ExpandedRooms_LoadHoleWarp_Pit kind=jsl target=ExpandedRooms_LoadHoleWarp expected_m=8 expected_x=16 expected_exit_m=8 expected_exit_x=16 protected_size=6
   JSL ExpandedRooms_LoadHoleWarp : NOP #2
 assert pc() == $0794C0
 
