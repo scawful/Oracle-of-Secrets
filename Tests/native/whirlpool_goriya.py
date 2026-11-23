@@ -48,7 +48,9 @@ SPR_TIMERC = 0x7E0E10
 SPR_TYPE = 0x7E0E20
 SPR_SUBTYPE = 0x7E0E30
 SPR_NBROAM = 0x7E0E40
+SPR_MISCD = 0x7E0E90
 SPR_MISCE = 0x7E0EB0
+SPR_MISCF = 0x7E0EC0
 SPR_MISCG = 0x7E0ED0
 SPR_TIMERD = 0x7E0EE0
 SPR_FLASH = 0x7E0B89
@@ -527,6 +529,9 @@ def run_suite(rom_path: Path, sym_path: Path, seed_path: Path, out_dir: Path) ->
         # 5b. Range boundary ($68 exact miss vs $67 hit + 256px page cross) & speed 12 vs 16
         for tbl in (0x7E0EA0, 0x7E0F00, 0x7E0F30, 0x7E0F40, 0x7E0EF0, 0x7E0B89):
             b.write_memory(tbl + g, 0)
+        b.write_memory(SPR_MISCD + g, 0)
+        b.write_memory(SPR_MISCF + g, 0)
+        b.write_memory(SPR_TIMERD + g, 0x40)
         set_spr_xy(b, g, 0x0C40, 0x0AA0)
         b.write_memory(SPR_XSPEED + g, 0)
         b.write_memory(SPR_YSPEED + g, 0)
