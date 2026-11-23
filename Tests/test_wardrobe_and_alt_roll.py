@@ -854,6 +854,48 @@ class TestR1AltSheetTapRoll(unittest.TestCase):
             f3.call_jsl(f3.addr("LinkItem_JumpFeather"), db=0x07, mf=1, xf=1)
             self.assertEqual(f3.get(0x7FF3F9), 0, f"FeatherFlip wrongly armed for bank ${bank:02X}")
 
+    def test_04_fierce_deity_mask_tap_roll_wardrobe_tumble(self) -> None:
+        # 1. Unowned Fierce Deity ($02B2=$0D, FierceDeityMaskOwned=0, $BC=$7D) stays ineligible
+        f_unowned = self._new(bank=0x7D, direction=0x06)
+        f_unowned.put(0x7E02B2, 0x0D)
+        f_unowned.put(0x7EF468, 0x00)
+        dispatched, no_a = f_unowned.press_a_hook(action_x=0x02, ability_a=0x04)
+        self.assertTrue(dispatched)
+        self.assertFalse(no_a)
+        self.assertEqual(f_unowned.get(TAP_STATE), 0)
+
+        # 2. Owned Fierce Deity ($02B2=$0D, FierceDeityMaskOwned=1, $BC=$7D) uses Wardrobe R1 tumble-flip!
+        f = self._new(bank=0x7D, direction=0x06)
+        f.put(0x7E02B2, 0x0D)
+        f.put(0x7EF468, 0x01)
+        self._launch_roll(f)
+        self.assertEqual(f.get(TAP_STATE), 2)
+        self.assertEqual(f.get(TAP_ACTIVE), 1)
+        cont_8a5c, native_8a12, dmas, _, vm = f.run_dma_prefix()
+        self.assertFalse(cont_8a5c, "Bank $7D must NOT enter MC TapRoll_Gfx DMA")
+        self.assertTrue(native_8a12, "Bank $7D keeps native Fierce Deity Head+Body DMA")
+        self.assertEqual(len(dmas), 0)
+        self.assertEqual(vm, 0x4100)
+
+        # Mid-roll frames 3..11 tumble inverted (OAM V-flip $80, Head dy=+7, Body dy=+1)
+        for elapsed in range(TAP_ACTIVE_FRAMES):
+            f.draw_pose_hook()
+            (_, hy, ht, ha), (_, by, bt, ba) = self._read_oam_pair(f)
+            self.assertEqual((ht, bt), (0x00, 0x02))
+            if 3 <= elapsed <= 11:
+                self.assertEqual(ha & 0x80, 0x80)
+                self.assertEqual(ba & 0x80, 0x80)
+                self.assertEqual((hy - 0x60) & 0xFF, 7)
+                self.assertEqual((by - 0x60) & 0xFF, 1)
+            else:
+                self.assertEqual(ha & 0x80, 0x00)
+                self.assertEqual(ba & 0x80, 0x00)
+            new_x = ((f.get(0x7E0022) | (f.get(0x7E0023) << 8)) + 3) & 0xFFFF
+            f.put(0x7E0022, new_x & 0xFF)
+            f.put(0x7E0023, new_x >> 8)
+            f.tick_roll()
+        self.assertEqual(f.get(TAP_STATE), 3, "Fierce Deity roll enters kneel recovery cleanly")
+
 
 if __name__ == "__main__":
     unittest.main()

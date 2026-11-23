@@ -29,8 +29,11 @@
       "slug": "fierce_deity",
       "name": "FIERCE DEITY",
       "bank": "0x7D",
-      "source_kind": "zspr",
-      "source_path": "/Users/scawful/Zelda/fierce-deity-link.3.zspr"
+      "source_kind": "mc_fierce_deity",
+      "source_path": "Data/graphics/link/mc_fierce_deity.4bpp",
+      "sword_path": "Data/graphics/items/fierce_deity_sword.4bpp",
+      "vfx_path": "Data/graphics/items/fierce_deity_vfx.4bpp",
+      "backup_zspr": "Masks/etc/fierce-deity-link.3.zspr"
     }
   ]
 }

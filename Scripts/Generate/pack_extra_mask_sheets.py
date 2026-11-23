@@ -11,10 +11,19 @@ free LoROM Banks $7B, $7C, and $7D (strictly disjoint from Wardrobe $75..$7A/$FE
 Per-bank layout ($XX:8000..$XX:FFFF):
   - $XX:8000..$XX:EFFF ($7000 B = 28,672 B): full 4BPP Link graphics sheet
   - $XX:F000..$XX:F01F ($0020 B = 32 B): SP-7 palette (word 0 = $0000 + 15 BGR555)
-  - $XX:F020..$XX:FFFF ($0FE0 B = 4,064 B): zeroed tail
+  - For Fierce Deity ($7D):
+      $7D:F020..$7D:F31F ($0300 B): Double Helix Sword 4BPP (24 tiles -> GFX_SWORD $7E9000)
+      $7D:F320..$7D:F325 ($0006 B): Double Helix Sword SP-5 C9..C11 palette (3 words)
+      $7D:F326..$7D:F33F ($001A B): alignment pad
+      $7D:F340..$7D:F4BF ($0180 B): Double Helix Crescent Beam & Astral Tempest 4BPP VFX
+      $7D:F4C0..$7D:FFFF ($0B40 B): zeroed tail
+  - For Stalfos/Frog ($7B/$7C):
+      $XX:F020..$XX:FFFF ($0FE0 B = 4,064 B): zeroed tail
 
 Outputs:
   - Core/Generated/extra_masks/<id:02d>_<slug>.4bpp   (3 x 28,672 B)
+  - Core/Generated/extra_masks/03_fierce_deity_sword.4bpp (768 B)
+  - Core/Generated/extra_masks/03_fierce_deity_vfx.4bpp   (384 B)
   - Core/Generated/extra_mask_sheets.asm              (Asar include with assertions)
 """
 from __future__ import annotations
@@ -28,6 +37,12 @@ from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+GEN_DIR = Path(__file__).resolve().parent
+if str(GEN_DIR) not in sys.path:
+    sys.path.insert(0, str(GEN_DIR))
+
+import build_mc_fierce_deity as fd_art  # noqa: E402
+
 DEFAULT_ROSTER = REPO_ROOT / "Data/extra_mask_roster.json"
 DEFAULT_ASM_OUT = REPO_ROOT / "Core/Generated/extra_mask_sheets.asm"
 DEFAULT_BIN_DIR = REPO_ROOT / "Core/Generated/extra_masks"
@@ -36,6 +51,15 @@ LINK_SHEET_BYTES = 0x7000  # 28,672 bytes
 PAL_RAW_BYTES = 30         # 15 BGR555 words (indices 1..15)
 PAL_PREFIXED_BYTES = 32    # word 0 = $0000 + 15 BGR555 words
 TAIL_ZERO_BYTES = 0x8000 - LINK_SHEET_BYTES - PAL_PREFIXED_BYTES  # $0FE0
+FD_SWORD_BYTES = 0x0300    # 768 bytes (24 tiles)
+FD_SWORD_PAL_BYTES = 6     # 3 BGR555 words (SP-5 C9..C11)
+FD_PAD_BYTES = 0x1A        # aligns VFX to $7D:F340
+FD_VFX_BYTES = 0x0180      # 384 bytes (12 tiles: CrescentR + TempestArc + Props)
+FD_TAIL_ZERO_BYTES = (
+    TAIL_ZERO_BYTES - FD_SWORD_BYTES - FD_SWORD_PAL_BYTES - FD_PAD_BYTES - FD_VFX_BYTES
+)  # $0B40 = 2,880 B
+assert FD_TAIL_ZERO_BYTES == 0x0B40
+
 EXPECTED_MASK_COUNT = 3
 EXPECTED_BANKS = (0x7B, 0x7C, 0x7D)
 RESERVED_BANKS = frozenset({
@@ -54,6 +78,11 @@ def _parse_int(val: Any) -> int:
     if isinstance(val, str):
         return int(val, 0)
     raise ValueError(f"Expected int or hex string, got {val!r}")
+
+
+def _resolve_repo_path(raw_path: str) -> Path:
+    p = Path(raw_path)
+    return p if p.is_absolute() else (REPO_ROOT / p)
 
 
 def parse_zspr_mask(data: bytes, source_label: str) -> tuple[bytes, list[int]]:
@@ -111,16 +140,40 @@ def load_roster(roster_path: Path) -> dict[str, Any]:
     return roster
 
 
-def extract_mask_payload(entry: dict[str, Any]) -> tuple[bytes, list[int]]:
-    if entry.get("source_kind") != "zspr":
-        raise ValueError(f"Unsupported source_kind {entry.get('source_kind')!r} for {entry['slug']}")
-    src_path = Path(entry["source_path"])
-    if not src_path.is_file():
-        raise FileNotFoundError(f"Missing ZSPR source for {entry['slug']}: {src_path}")
-    return parse_zspr_mask(src_path.read_bytes(), str(src_path))
+def extract_mask_payload(entry: dict[str, Any]) -> dict[str, Any]:
+    kind = entry.get("source_kind")
+    if kind == "zspr":
+        src_path = _resolve_repo_path(entry["source_path"])
+        if not src_path.is_file():
+            raise FileNotFoundError(f"Missing ZSPR source for {entry['slug']}: {src_path}")
+        gfx, pal_words = parse_zspr_mask(src_path.read_bytes(), str(src_path))
+        return {"gfx": gfx, "pal": pal_words, "sword_gfx": None, "sword_pal": None, "vfx_gfx": None}
+
+    if kind == "mc_fierce_deity":
+        src_path = _resolve_repo_path(entry["source_path"])
+        sword_path = _resolve_repo_path(entry["sword_path"])
+        vfx_path = _resolve_repo_path(entry["vfx_path"])
+        for label, path, exp_len in (
+            ("sheet", src_path, LINK_SHEET_BYTES),
+            ("sword", sword_path, FD_SWORD_BYTES),
+            ("vfx", vfx_path, FD_VFX_BYTES),
+        ):
+            if not path.is_file():
+                raise FileNotFoundError(f"Missing MC Fierce Deity {label}: {path}")
+            if len(path.read_bytes()) != exp_len:
+                raise ValueError(f"MC Fierce Deity {label} size mismatch: {path}")
+        return {
+            "gfx": src_path.read_bytes(),
+            "pal": list(fd_art.FD_SP7_PALETTE),
+            "sword_gfx": sword_path.read_bytes(),
+            "sword_pal": list(fd_art.FD_SWORD_SP5_WORDS),
+            "vfx_gfx": vfx_path.read_bytes(),
+        }
+
+    raise ValueError(f"Unsupported source_kind {kind!r} for {entry['slug']}")
 
 
-def render_asm(roster: dict[str, Any], extracted: dict[int, tuple[bytes, list[int]]]) -> str:
+def render_asm(roster: dict[str, Any], extracted: dict[int, dict[str, Any]]) -> str:
     pal_off = _parse_int(roster["palette_offset_in_bank"])
     masks = roster["masks"]
 
@@ -130,16 +183,17 @@ def render_asm(roster: dict[str, Any], extracted: dict[int, tuple[bytes, list[in
         "; Source of truth: Data/extra_mask_roster.json",
         "; DO NOT EDIT BY HAND.",
         ";",
-        "; Packs 3 Extra Transformation Masks (#7 Stalfos, #8 Frog, #9 Fierce Deity)",
+        "; Packs 3 Extra Transformation Masks (#7 Stalfos, #8 Frog, #9 MC Fierce Deity)",
         "; into dedicated Banks $7B, $7C, $7D:",
         ";   $XX:8000..$XX:EFFF ($7000 B) -> Full 28 KiB 4BPP Link graphics sheet",
         f";   $XX:{pal_off:04X}..$XX:{pal_off + 0x1F:04X} ($0020 B) -> SP-7 palette (word 0 = $0000 + 15 BGR555)",
-        f";   $XX:{pal_off + 0x20:04X}..$XX:FFFF ($0FE0 B) -> Zeroed tail",
+        ";   Bank $7D tail ($7D:F020..$7D:F4BF) -> Double Helix Sword (24t) + SP-5 Pal + VFX (12t)",
         "; Banks $6E..$74, $75..$7A, $FE..$FF, and $55 remain completely untouched.",
         "; ==============================================================================",
         "",
         "!EXTRA_MASK_SHEETS_DEFINED = 1",
         f"!EXTRA_MASK_PAL_OFFSET     = ${pal_off:04X}",
+        "!FIERCE_DEITY_SWORD_DEFINED = 1",
         "",
         "pushpc",
     ]
@@ -150,7 +204,9 @@ def render_asm(roster: dict[str, Any], extracted: dict[int, tuple[bytes, list[in
         name = entry["name"]
         bank = _parse_int(entry["bank"])
         pc_off = (bank & 0x7F) * 0x8000
-        gfx, pal_words = extracted[mid]
+        payload = extracted[mid]
+        gfx = payload["gfx"]
+        pal_words = payload["pal"]
         gfx_sha = hashlib.sha256(gfx).hexdigest()[:16]
         bin_rel = f"extra_masks/{mid:02d}_{slug}.4bpp"
         row0 = ", ".join(f"${w:04X}" for w in pal_words[:8])
@@ -169,10 +225,39 @@ def render_asm(roster: dict[str, Any], extracted: dict[int, tuple[bytes, list[in
                 f"  dw {row0}",
                 f"  dw {row1}",
                 f'assert pc() == ${bank:02X}{pal_off + PAL_PREFIXED_BYTES:04X}, "Extra Mask {mid:02d} palette must be $0020 bytes"',
-                f"ExtraMaskTail_{mid:02d}_{slug}:",
-                f"  fillbyte $00 : fill ${TAIL_ZERO_BYTES:04X}",
             ]
         )
+
+        if payload["sword_gfx"] is not None:
+            sw_rel = f"extra_masks/{mid:02d}_{slug}_sword.4bpp"
+            vfx_rel = f"extra_masks/{mid:02d}_{slug}_vfx.4bpp"
+            sw_pal = ", ".join(f"${w:04X}" for w in payload["sword_pal"])
+            lines.extend(
+                [
+                    "FierceDeity_SwordGfx:",
+                    f'  incbin "{sw_rel}"',
+                    f'assert pc() == ${bank:02X}F320, "Fierce Deity Double Helix Sword must be $0300 bytes"',
+                    "FierceDeity_SwordPal:",
+                    f"  dw {sw_pal} ; SP-5 C9..C11 (Lunar Cyan-Silver + Astral Violet, zero shield bleed)",
+                    f'assert pc() == ${bank:02X}F326, "Fierce Deity Sword palette must be 6 bytes"',
+                    f"  fillbyte $00 : fill ${FD_PAD_BYTES:02X}",
+                    "FierceDeity_VfxGfx:",
+                    "FierceDeity_VfxCrescentR:",
+                    f'  incbin "{vfx_rel}"',
+                    f'assert pc() == ${bank:02X}F4C0, "Fierce Deity VFX pack must be $0180 bytes"',
+                    f"FierceDeity_VfxTempestArc = ${bank:02X}F3C0",
+                    f"FierceDeity_VfxProps      = ${bank:02X}F440",
+                    f"ExtraMaskTail_{mid:02d}_{slug}:",
+                    f"  fillbyte $00 : fill ${FD_TAIL_ZERO_BYTES:04X}",
+                ]
+            )
+        else:
+            lines.extend(
+                [
+                    f"ExtraMaskTail_{mid:02d}_{slug}:",
+                    f"  fillbyte $00 : fill ${TAIL_ZERO_BYTES:04X}",
+                ]
+            )
 
     lines.extend(["", "pullpc", ""])
     return "\n".join(lines)
@@ -187,12 +272,17 @@ def build_or_check(
     roster = load_roster(roster_path)
     masks = roster["masks"]
 
-    extracted: dict[int, tuple[bytes, list[int]]] = {}
-    expected_files: set[str] = set()
+    extracted: dict[int, dict[str, Any]] = {}
+    expected_bins: dict[str, bytes] = {}
     for entry in masks:
         mid = entry["id"]
-        extracted[mid] = extract_mask_payload(entry)
-        expected_files.add(f"{mid:02d}_{entry['slug']}.4bpp")
+        slug = entry["slug"]
+        payload = extract_mask_payload(entry)
+        extracted[mid] = payload
+        expected_bins[f"{mid:02d}_{slug}.4bpp"] = payload["gfx"]
+        if payload["sword_gfx"] is not None:
+            expected_bins[f"{mid:02d}_{slug}_sword.4bpp"] = payload["sword_gfx"]
+            expected_bins[f"{mid:02d}_{slug}_vfx.4bpp"] = payload["vfx_gfx"]
 
     asm_text = render_asm(roster, extracted)
 
@@ -205,23 +295,16 @@ def build_or_check(
 
         if bin_dir.is_dir():
             for existing in sorted(bin_dir.glob("*.4bpp")):
-                if existing.name not in expected_files:
+                if existing.name not in expected_bins:
                     errors.append(f"Unexpected stale 4BPP sheet: {existing}")
 
-        for entry in masks:
-            mid = entry["id"]
-            slug = entry["slug"]
-            expected_gfx, _ = extracted[mid]
-            bin_path = bin_dir / f"{mid:02d}_{slug}.4bpp"
+        for fname, expected_data in sorted(expected_bins.items()):
+            bin_path = bin_dir / fname
             if not bin_path.is_file():
-                errors.append(f"Missing generated 4BPP sheet: {bin_path}")
+                errors.append(f"Missing generated 4BPP asset: {bin_path}")
             else:
                 actual = bin_path.read_bytes()
-                if len(actual) != LINK_SHEET_BYTES:
-                    errors.append(
-                        f"Wrong size for {bin_path}: {len(actual)} != {LINK_SHEET_BYTES}"
-                    )
-                elif actual != expected_gfx:
+                if actual != expected_data:
                     errors.append(f"Byte mismatch for {bin_path}")
 
         if errors:
@@ -229,25 +312,22 @@ def build_or_check(
                 print(f"[!] {err}", file=sys.stderr)
             return 1
         print(
-            "[+] Extra Mask sheets & SP-7 palettes verified (3 banks $7B..$7D, deterministic)."
+            "[+] Extra Mask sheets, SP-7 palettes & Fierce Deity Sword/VFX verified (Banks $7B..$7D, deterministic)."
         )
         return 0
 
     bin_dir.mkdir(parents=True, exist_ok=True)
     for existing in sorted(bin_dir.glob("*.4bpp")):
-        if existing.name not in expected_files:
+        if existing.name not in expected_bins:
             existing.unlink()
 
-    for entry in masks:
-        mid = entry["id"]
-        slug = entry["slug"]
-        gfx, _ = extracted[mid]
-        (bin_dir / f"{mid:02d}_{slug}.4bpp").write_bytes(gfx)
+    for fname, data in sorted(expected_bins.items()):
+        (bin_dir / fname).write_bytes(data)
 
     asm_out.parent.mkdir(parents=True, exist_ok=True)
     asm_out.write_text(asm_text, encoding="utf-8")
     print(
-        f"[+] Packed {len(extracted)} Extra Mask sheets into {bin_dir} and {asm_out} "
+        f"[+] Packed {len(extracted)} Extra Mask sheets + Fierce Deity Double Helix Sword/VFX into {bin_dir} and {asm_out} "
         "(Banks $7B, $7C, $7D)."
     )
     return 0

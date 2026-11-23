@@ -314,10 +314,18 @@ HelixTempest_XLo            = $7ECF22 ; 16-bit radial beam origin X
 HelixTempest_XHi            = $7ECF23
 HelixTempest_YLo            = $7ECF24 ; 16-bit radial beam origin Y
 HelixTempest_YHi            = $7ECF25
-ExtraMask_Reserved0         = $7ECF26
-ExtraMask_Reserved1         = $7ECF27
-ExtraMask_WramEnd           = $7ECF28
-assert ExtraMask_WramEnd == $7ECF28 && ExtraMask_WramEnd <= $7ED000
+HelixBeam_BurstTimer        = $7ECF26 ; 4..0 B-beam wall/enemy impact burst timer
+HelixTempest_DiagMask       = $7ECF27 ; bit0=UR, bit1=DR, bit2=DL, bit3=UL diagonal starburst orbs
+HelixTempest_DiagDist       = $7ECF28 ; diagonal starburst per-axis distance (px)
+HelixTempest_BurstTimer     = $7ECF29 ; 5..0 Tempest vaporize/impact burst timer
+HelixTempest_BurstXLo       = $7ECF2A ; 16-bit world X of Tempest impact/vaporize burst
+HelixTempest_BurstXHi       = $7ECF2B
+HelixTempest_BurstYLo       = $7ECF2C ; 16-bit world Y of Tempest impact/vaporize burst
+HelixTempest_BurstYHi       = $7ECF2D
+HelixTempest_Vaporized      = $7ECF2E ; projectiles vaporized during current Tempest spin
+FierceDeity_SwordActive     = $7ECF2F ; 1 while Double Helix Sword 4BPP is loaded in GFX_SWORD ($7E9000)
+ExtraMask_WramEnd           = $7ECF30
+assert ExtraMask_WramEnd == $7ECF30 && ExtraMask_WramEnd <= $7ED000
 
 ; Lens of Truth circular HDMA Window 1 (WH0/WH1) Direct HDMA table ($7ED000..$7ED1FF, 512 B)
 ; inside vanilla-free UNUSED_7EC900, strictly after ExtraMask_WramEnd and below $7EE000.

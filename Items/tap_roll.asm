@@ -91,9 +91,13 @@ endif
 !TAP_ROLL_GUST_STATE   = $0273
 !TAP_ROLL_HEAVY_DIZZY  = $7FF3D2
 !TAP_ROLL_DEKU_STICK   = $7E046D
+!TAP_ROLL_FD_OWNED     = $7EF468
 if defined("TAP_ROLL_WRAM_DEFINED")
   assert HeavySword_DizzyTimer == !TAP_ROLL_HEAVY_DIZZY, "HeavySword_DizzyTimer drifted from TapRoll guard"
   assert DekuStick_State       == !TAP_ROLL_DEKU_STICK,  "DekuStick_State drifted from TapRoll guard"
+endif
+if defined("EQUIP_EXTRA_SRAM_DEFINED")
+  assert FierceDeityMaskOwned  == !TAP_ROLL_FD_OWNED,    "FierceDeityMaskOwned drifted from TapRoll guard"
 endif
 
 ; =========================================================
@@ -142,11 +146,16 @@ TapRoll_Clear:
 ; Out: C=1 eligible (without module check), C=0 ineligible.
 TapRoll_BodyEligible:
 {
-  ; Human Link check (default Minish Cap $10 OR custom Wardrobe outfits $75..$7A, $FE..$FF):
-  ;   !CurrentMask ($7E02B2) == $00 (excludes GBC $06 and all masks $01-$0A including Epona $09)
-  ;   !LinkGraphics ($BC)    == $10 or custom Wardrobe bank (double-guards against GBC $3B / mask sheets)
+  ; Human Link check (default Minish Cap $10 OR custom Wardrobe outfits $75..$7A, $FE..$FF)
+  ; PLUS Fierce Deity Mask (!CurrentMask == $0D, owned, $BC == $7D -> Wardrobe-style R1 tumble-flip):
+  ;   !CurrentMask ($7E02B2) == $00 or ($0D when FierceDeityMaskOwned == 1 and $BC == $7D)
   ;   $7E02E0                == $00 (excludes vanilla bunny/pearlless state)
-  LDA.l $7E02B2 : BNE .no_early
+  LDA.l $7E02B2 : BEQ .chk_human_bank
+  CMP.b #$0D : BNE .no_early
+  LDA.l !TAP_ROLL_FD_OWNED : CMP.b #$01 : BNE .no_early
+  LDA.b $BC : CMP.b #$7D : BEQ .gfx_ok
+  BRA .no_early
+  .chk_human_bank
   LDA.b $BC : CMP.b #$10 : BEQ .gfx_ok
   if defined("WARDROBE_DEFINED")
     JSL Wardrobe_IsCustomBank|$800000 : BCS .gfx_ok

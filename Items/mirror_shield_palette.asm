@@ -201,6 +201,13 @@ MirrorShield_RefreshColor8:
       JSL Wardrobe_ApplyHumanGfxAndPalette|$800000
   .wardrobe_skip
   endif
+  if defined("EXTRA_MASKS_DEFINED")
+    ; Preserve electrocution zap ($0E == $04) and Bunny ($0E == $03);
+    ; keep Fierce Deity Double Helix Sword SP-5 palette synced on normal equip refresh.
+    LDA.b $0E : CMP.b #$03 : BCS .fd_sword_skip
+      JSL FierceDeity_RefreshSwordPalHook|$800000
+  .fd_sword_skip
+  endif
   INC.b $15
   RTL
 }
