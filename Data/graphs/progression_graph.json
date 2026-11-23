@@ -1,0 +1,398 @@
+{
+  "schema_version": 1,
+  "sources": [
+    "Core/sram.asm",
+    "Core/part00.asm",
+    "Overworld/special_overworld/edge_guard.asm",
+    "Overworld/kalyxo_boat.asm",
+    "Overworld/storm.asm",
+    "Overworld/entrances.asm",
+    "Overworld/lupo_pad_gate.asm",
+    "Overworld/finale_breach_portal.asm",
+    "Overworld/world_map.asm",
+    "Overworld/great_sea_music.asm",
+    "Overworld/aux_palette_extension.asm",
+    "Sprites/NPCs/deku_scrub.asm",
+    "Sprites/NPCs/impa.asm",
+    "Sprites/NPCs/impa_hints.asm",
+    "Sprites/NPCs/eon_owl.asm",
+    "Dungeons/custom_tag.asm",
+    "Dungeons/d6_hub_gate.asm",
+    "Dungeons/sky_d8_award.asm",
+    "Menu/menu_draw.asm",
+    "Data/location_registry.json",
+    "Data/dungeon_metadata.json"
+  ],
+  "phase0_invariants": {
+    "sram_gates": {
+      "game_state_addr": "0x7EF3C5",
+      "game_state_part0": "0x00",
+      "game_state_post_farore_threshold": "0x02",
+      "story_progress_addr": "0x7EF3D6",
+      "story_progress2_addr": "0x7EF3C6",
+      "story2_part0_storm_bit": "0x80",
+      "story2_kydrog_encounter_bit": "0x04",
+      "part00_flags_addr": "0x7EF30F",
+      "part00_checkpoint_bit": "0x01"
+    },
+    "allowed_intro_maps": [
+      "0x23",
+      "0x24",
+      "0x2A",
+      "0x2B",
+      "0x2C",
+      "0x30",
+      "0x31",
+      "0x32",
+      "0x33",
+      "0x34",
+      "0x3A",
+      "0x3B",
+      "0x3C"
+    ],
+    "intro_music": {
+      "house_track_addr": "0x012C",
+      "house_initial_song_symbol": "!Song_DekuTheme",
+      "house_walk_song_symbol": "!Song_Rain",
+      "indoor_rain_silence_hook": "0x02838C",
+      "overworld_intro_silence_range": "0x02C316..0x02C32F",
+      "overworld_intro_ambience": "0x50",
+      "snowpeak_gamestate0_song": "0x03",
+      "impa_approach_music_nop": true
+    },
+    "locked_non_story_doors": [
+      {
+        "id": "kalyxo_docks_boat_boarding",
+        "map_id": "0x30",
+        "source": "Overworld/kalyxo_boat.asm:Boat_TravelBlocked",
+        "condition": "GameState < 0x02 or (StoryProgress2 & 0x80 and not 0x04) or SavedWorld != 0 or FollowerId != 0"
+      },
+      {
+        "id": "castle_door_0x0169",
+        "tile16_id": "0x0169",
+        "source": "Overworld/entrances.asm",
+        "condition": "GameState < 0x04 ($0692 = $0018 gate; GameState 3 behaves as < 4)"
+      },
+      {
+        "id": "peacetime_deku_scrub_despawn",
+        "maps": ["0x2E", "0x2F"],
+        "source": "Sprites/NPCs/deku_scrub.asm",
+        "condition": "Despawn outside peacetime unless GameState >= 0x02 and Crystals & !Crystal_D2_TailPalace"
+      }
+    ],
+    "impa_beach_spawn_respawn_rule": {
+      "source": [
+        "Core/part00.asm",
+        "Sprites/NPCs/impa.asm",
+        "Sprites/NPCs/impa_hints.asm"
+      ],
+      "beach_map": "0x3B",
+      "impa_sprite_id": "0x76",
+      "follower_id": "0x01",
+      "house_room": "0x0104",
+      "pre_checkpoint_death_rule": "GameState == 0x00 and (Part00Flags & 0x01) == 0 -> SpawnPoint = 0x00 (room 0x0104), Part00Flags |= !Part00_DeathPending, FollowerId cleared, sprite 0x76 respawns at beach",
+      "post_checkpoint_death_rule": "Part00Flags & 0x01 set in route rooms 0xFE/0xFD via entrance 0x80 -> Part00_ReviveGate redirects respawn to entrance 0x80",
+      "beach_greeting_hook": "Part00_ImpaGreeting suppresses 0x1C when GameState == 0x00"
+    },
+    "north_cave_route_lock": {
+      "source": [
+        "Overworld/special_overworld/edge_guard.asm",
+        "Core/part00.asm"
+      ],
+      "blocked_north_maps": ["0x23", "0x24"],
+      "blocked_east_maps": ["0x34", "0x3C"],
+      "part0_route_rooms": ["0xFE", "0xFD"],
+      "part0_checkpoint_entrance": "0x80",
+      "wayward_hole_entrance_id": "0x1C"
+    }
+  },
+  "stages": [
+    {
+      "id": "Part0_Intro",
+      "game_state": "0x00",
+      "required_flags": {
+        "GameState": "0x00",
+        "StoryProgress2": "bit 0x80 (!Story2_Part0Storm) set, bit 0x04 clear"
+      },
+      "unlocked_worlds": ["0x00"],
+      "unlocked_areas": ["0x23", "0x24", "0x2A", "0x2B", "0x2C", "0x30", "0x31", "0x32", "0x33", "0x34", "0x3A", "0x3B", "0x3C"],
+      "unlocked_dungeons": [],
+      "npc_gates": ["impa_beach_0x3B", "part00_route_0xFE_0xFD", "boat_blocked"],
+      "warp_gates": []
+    },
+    {
+      "id": "Post_Kydrog",
+      "game_state": "0x01..0x02",
+      "required_flags": {
+        "StoryProgress2": "bit 0x04 (!Story2_KydrogEncounter) set",
+        "SavedWorld_on_arrival": "0x40",
+        "OOSPROG_post_farore": "GameState >= 0x02, bit 0x02 (Maku Tree) / !Story_HallOfSecrets"
+      },
+      "unlocked_worlds": ["0x00", "0x40"],
+      "unlocked_dungeons": ["D1_mushroom_grotto"],
+      "npc_gates": ["eon_owl_0x40_0x50", "boat_unlocked_when_storm_cleared_and_no_follower"],
+      "warp_gates": ["abyss_return_vortex_0x6C", "lw_dw_warp_pads_0x4B"]
+    },
+    {
+      "id": "Post_D1",
+      "game_state": "0x02",
+      "required_flags": {
+        "Crystals": "!Crystal_D1_MushroomGrotto",
+        "EonOwlFlags": "0x08 (!EonOwl_SoaringTaught at 0x63)"
+      },
+      "unlocked_worlds": ["0x00", "0x40", "0x80"],
+      "unlocked_dungeons": ["D1_mushroom_grotto", "D2_tail_palace"],
+      "npc_gates": ["d2_requires_ocarina_0x7EF34C>=1", "windmill_owl_0x63"],
+      "warp_gates": ["song_of_soaring"]
+    },
+    {
+      "id": "Post_D2",
+      "game_state": "0x02",
+      "required_flags": {
+        "Crystals": "!Crystal_D2_TailPalace"
+      },
+      "unlocked_worlds": ["0x00", "0x40", "0x80"],
+      "unlocked_dungeons": ["D1_mushroom_grotto", "D2_tail_palace", "D3_kalyxo_castle"],
+      "npc_gates": ["peacetime_deku_scrubs_0x2E_0x2F_active"],
+      "warp_gates": ["song_of_soaring"]
+    },
+    {
+      "id": "Post_D3",
+      "game_state": "0x02",
+      "required_flags": {
+        "Crystals": "!Crystal_D3_KalyxoCastle"
+      },
+      "unlocked_worlds": ["0x00", "0x40", "0x80"],
+      "unlocked_dungeons": [
+        "D1_mushroom_grotto",
+        "D2_tail_palace",
+        "D3_kalyxo_castle",
+        "D4_zora_temple",
+        "D5_glacia_estate",
+        "D6_goron_mines"
+      ],
+      "npc_gates": ["world_map_pyramid_marker", "parallel_d4_d5_d6_markers"],
+      "warp_gates": ["song_of_soaring", "volcanic_abyss_return_0x47_to_0x07"]
+    },
+    {
+      "id": "Post_D4",
+      "game_state": "0x02",
+      "required_flags": {
+        "Crystals": "!Crystal_D4_ZoraTemple"
+      },
+      "unlocked_worlds": ["0x00", "0x40", "0x80"],
+      "unlocked_dungeons": ["D4_zora_temple", "D5_glacia_estate", "D6_goron_mines"],
+      "npc_gates": ["hookshot_owned_from_room_0x36"],
+      "warp_gates": ["song_of_soaring"]
+    },
+    {
+      "id": "Post_D5",
+      "game_state": "0x02",
+      "required_flags": {
+        "Crystals": "!Crystal_D5_GlaciaEstate"
+      },
+      "unlocked_worlds": ["0x00", "0x40", "0x80"],
+      "unlocked_dungeons": ["D5_glacia_estate", "D6_goron_mines"],
+      "npc_gates": ["glacia_cleared"],
+      "warp_gates": ["song_of_soaring", "volcanic_abyss_return_0x47_to_0x07"]
+    },
+    {
+      "id": "Post_D6",
+      "game_state": "0x02",
+      "required_flags": {
+        "Crystals": "!Crystal_D6_GoronMines"
+      },
+      "unlocked_worlds": ["0x00", "0x40", "0x80"],
+      "unlocked_dungeons": ["D6_goron_mines", "D7_dragon_ship"],
+      "npc_gates": ["d7_revealed_when_crystals_0x77"],
+      "warp_gates": ["song_of_soaring"]
+    },
+    {
+      "id": "Post_D7",
+      "game_state": "0x02..0x03",
+      "required_flags": {
+        "Crystals": "!Crystal_D7_DragonShip"
+      },
+      "unlocked_worlds": ["0x00", "0x40", "0x80"],
+      "unlocked_dungeons": ["D7_dragon_ship"],
+      "npc_gates": ["kaepora_6_essences_0x04"],
+      "warp_gates": ["song_of_soaring"]
+    },
+    {
+      "id": "Post_D7_Rescue",
+      "game_state": "0x03",
+      "required_flags": {
+        "GameState": "0x03 (behaves like 0x02 at castle door 0x0169 until GameState >= 0x04)"
+      },
+      "unlocked_worlds": ["0x00", "0x40", "0x80"],
+      "unlocked_dungeons": ["D8_sky_sanctum", "D8_fortress_of_secrets"],
+      "npc_gates": ["castle_door_0x0169_still_gated_below_0x04"],
+      "warp_gates": ["song_of_soaring", "finale_breach_0x0B_to_0x4B_when_unlocked"]
+    },
+    {
+      "id": "Post_D8",
+      "game_state": "0x04",
+      "required_flags": {
+        "Crystals": "!Crystal_D8_Sky (0x80)"
+      },
+      "unlocked_worlds": ["0x00", "0x40", "0x80"],
+      "unlocked_dungeons": ["D8_sky_sanctum", "D8_fortress_of_secrets"],
+      "npc_gates": ["sky87_beaten_aux_palette_0x29_0x2A", "castle_door_0x0169_open"],
+      "warp_gates": ["finale_breach_0x0B_to_0x4B"]
+    }
+  ],
+  "dungeon_item_timeline": {
+    "D1_mushroom_grotto": {
+      "name": "Mushroom Grotto",
+      "overworld_map": "0x1A",
+      "entrance_room": "0x4A",
+      "crystal_symbol": "!Crystal_D1_MushroomGrotto",
+      "crystal_bit": "0x02",
+      "available_items": ["sword", "shield", "lamp", "moon_pearl"],
+      "acquired_inside": ["deku_mask"],
+      "not_yet_owned": ["ocarina", "hookshot", "zora_mask", "flippers", "fire_rod", "hammer", "wolf_mask", "minish_mask", "somaria", "byrna"]
+    },
+    "D2_tail_palace": {
+      "name": "Tail Palace",
+      "overworld_map": "0x2F",
+      "entrance_room": "0x5F",
+      "crystal_symbol": "!Crystal_D2_TailPalace",
+      "crystal_bit": "0x10",
+      "available_items": ["sword", "shield", "lamp", "moon_pearl", "deku_mask", "ocarina"],
+      "acquired_inside": ["feather"],
+      "not_yet_owned": ["hookshot", "zora_mask", "flippers", "fire_rod", "hammer", "wolf_mask", "minish_mask", "somaria", "byrna"]
+    },
+    "D3_kalyxo_castle": {
+      "name": "Kalyxo Castle",
+      "overworld_map": "0x0B",
+      "entrance_room": "0x56",
+      "crystal_symbol": "!Crystal_D3_KalyxoCastle",
+      "crystal_bit": "0x40",
+      "available_items": ["sword", "shield", "lamp", "moon_pearl", "deku_mask", "ocarina", "feather"],
+      "acquired_inside": ["mirror", "wolf_mask"],
+      "not_yet_owned": ["hookshot", "zora_mask", "flippers", "fire_rod", "hammer", "minish_mask", "somaria", "byrna"]
+    },
+    "D4_zora_temple": {
+      "name": "Zora Temple",
+      "overworld_map": "0x1E",
+      "entrance_room": "0x28",
+      "crystal_symbol": "!Crystal_D4_ZoraTemple",
+      "crystal_bit": "0x20",
+      "available_items": ["sword", "shield", "lamp", "moon_pearl", "deku_mask", "ocarina", "feather", "mirror", "zora_mask", "flippers"],
+      "acquired_inside": ["hookshot"],
+      "not_yet_owned": ["hookshot", "fire_rod", "hammer", "somaria", "byrna"]
+    },
+    "D5_glacia_estate": {
+      "name": "Glacia Estate",
+      "overworld_map": "0x06",
+      "entrance_room": "0xDB",
+      "crystal_symbol": "!Crystal_D5_GlaciaEstate",
+      "crystal_bit": "0x04",
+      "available_items": ["sword", "shield", "lamp", "moon_pearl", "deku_mask", "ocarina", "feather", "mirror", "fire_rod"],
+      "acquired_inside": ["ice_rod"],
+      "not_yet_owned": ["hammer", "somaria", "byrna"]
+    },
+    "D6_goron_mines": {
+      "name": "Goron Mines",
+      "overworld_map": "0x36",
+      "entrance_room": "0x98",
+      "crystal_symbol": "!Crystal_D6_GoronMines",
+      "crystal_bit": "0x01",
+      "available_items": ["sword", "shield", "lamp", "moon_pearl", "deku_mask", "ocarina", "feather", "mirror", "hammer"],
+      "acquired_inside": ["bombs_upgrade"],
+      "not_yet_owned": ["somaria", "byrna"]
+    },
+    "D7_dragon_ship": {
+      "name": "Dragon Ship",
+      "overworld_map": "0x38",
+      "entrance_room": "0xD6",
+      "crystal_symbol": "!Crystal_D7_DragonShip",
+      "crystal_bit": "0x08",
+      "available_items": [
+        "sword",
+        "shield",
+        "lamp",
+        "moon_pearl",
+        "deku_mask",
+        "ocarina",
+        "feather",
+        "mirror",
+        "zora_mask",
+        "flippers",
+        "hookshot",
+        "fire_rod",
+        "hammer"
+      ],
+      "acquired_inside": ["somaria"],
+      "not_yet_owned": ["byrna"]
+    },
+    "D8_sky_sanctum": {
+      "name": "Sky Sanctum",
+      "overworld_map": "0x87",
+      "entrance_room": "0xB8",
+      "crystal_symbol": "!Crystal_D8_Sky",
+      "crystal_bit": "0x80",
+      "available_items": [
+        "sword",
+        "shield",
+        "lamp",
+        "moon_pearl",
+        "deku_mask",
+        "ocarina",
+        "feather",
+        "mirror",
+        "zora_mask",
+        "flippers",
+        "hookshot",
+        "fire_rod",
+        "hammer",
+        "somaria"
+      ],
+      "acquired_inside": ["byrna"],
+      "not_yet_owned": []
+    }
+  },
+  "linked_region_pairs": [
+    {
+      "id": "volcanic_abyss_snowpeak_glacia",
+      "from_region": "volcanic_abyss",
+      "from_maps": ["0x47", "0x4F", "0x57"],
+      "to_region": "mount_snowpeak",
+      "to_maps": ["0x04", "0x05", "0x06", "0x07"],
+      "destination_dungeon": "D5_glacia_estate",
+      "destination_dungeon_map": "0x06",
+      "destination_entrance_room": "0xDB",
+      "destination_entrance_id": "0x34",
+      "link_mechanisms": [
+        "warp_pad_0x4B_on_0x17_ancient_shrine_to_0x57",
+        "return_only_pad_0x47_to_0x07_LupoPadGate",
+        "magic_mirror_area_xor_0x40"
+      ],
+      "naming_note": "Canonical repo ID is D5_glacia_estate (room 0xDB, map 0x06); D6_goron_mines is map 0x36 (room 0x98)"
+    },
+    {
+      "id": "wayward_docks_dragon_ship",
+      "from_region": "wayward_village_and_beach",
+      "from_maps": ["0x23", "0x24", "0x2B", "0x2C", "0x33", "0x34", "0x3B", "0x3C"],
+      "to_region": "kalyxo_docks_and_ship",
+      "to_maps": ["0x30", "0x31", "0x32", "0x38", "0x39"],
+      "link_mechanisms": ["part00_route_0xFE_0xFD", "kalyxo_boat_ferry_0x30_to_0x38"]
+    },
+    {
+      "id": "finale_breach_kalyxo_fortress",
+      "from_region": "kalyxo_castle",
+      "from_maps": ["0x0B"],
+      "to_region": "fortress_of_secrets_breach",
+      "to_maps": ["0x4B"],
+      "link_mechanisms": ["FinaleBreach_IsUnlocked", "LupoPadGate_Check_0x0B_to_0x4B"]
+    },
+    {
+      "id": "lyra_sea_cross_world_edges",
+      "from_region": "kalyxo_east_coast",
+      "from_maps": ["0x1F", "0x27", "0x2F", "0x37", "0x3F"],
+      "to_region": "lyra_sea_west_edge",
+      "to_maps": ["0x98", "0xA0", "0xA8", "0xB0", "0xB8"],
+      "link_mechanisms": ["SpecialOverworld_Transitions_east_west_cross_world"]
+    }
+  ]
+}

@@ -102,6 +102,19 @@ def _gate_command(
         if rom_path is not None and rom_path.is_file():
             cmd.extend(["--rom", str(rom_path)])
         return cmd, None
+    if gate_rel == "Scripts/Build/check_progression_graph.py":
+        cmd = [py, script, "--root", str(repo_root), "--json"]
+        if rom_path is not None and rom_path.is_file():
+            cmd.extend(["--rom", str(rom_path)])
+        return cmd, None
+    if gate_rel == "Scripts/Build/check_tile_family_graph.py":
+        if dry_rom is None:
+            return None, f"{gate_rel} requires --rom"
+        return [py, script, "--rom", str(dry_rom), "--root", str(repo_root), "--check-cross-world", "--json"], None
+    if gate_rel == "Scripts/Build/check_topology_extensions.py":
+        if dry_rom is None:
+            return None, f"{gate_rel} requires --rom"
+        return [py, script, "--rom", str(dry_rom), "--root", str(repo_root), "--check", "all", "--json"], None
 
     if gate_rel in (
         "Scripts/Build/check_overworld_seams.py",

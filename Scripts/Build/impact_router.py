@@ -44,6 +44,8 @@ SUBSYSTEM_PROFILES: dict[str, dict[str, Any]] = {
             "Scripts/Build/verify_feature_flags.py",
             "Scripts/Build/check_intro_containment.py",
             "Scripts/Build/check_overworld_seams.py",
+            "Scripts/Build/check_progression_graph.py",
+            "Scripts/Build/check_tile_family_graph.py",
         ],
         "optional_t0_gates": [
             "Scripts/Build/check_world_topology.py",
@@ -134,6 +136,9 @@ SUBSYSTEM_PROFILES: dict[str, dict[str, Any]] = {
             "Scripts/Build/check_overlay_tile16.py",
             "Scripts/Build/check_sheet_reveal_safety.py",
             "Scripts/Build/check_sprite_sheet_compat.py",
+            "Scripts/Build/check_progression_graph.py",
+            "Scripts/Build/check_tile_family_graph.py",
+            "Scripts/Build/check_topology_extensions.py",
         ],
         "optional_t0_gates": [
             "Scripts/Build/check_world_topology.py",
@@ -291,6 +296,7 @@ SUBSYSTEM_PROFILES: dict[str, dict[str, Any]] = {
             "Scripts/Build/verify_feature_flags.py",
             "Scripts/Generate/validate_expanded_message_source.py",
             "Scripts/Build/check_intro_containment.py",
+            "Scripts/Build/check_progression_graph.py",
         ],
         "t1_tests": [
             "Tests/test_startup_gbc_spawn.py",
@@ -612,9 +618,14 @@ def route_paths(
                     t0_gates.extend([
                         "Scripts/Build/check_tile16_pins.py",
                         "Scripts/Build/check_overlay_tile16.py",
+                        "Scripts/Build/check_tile_family_graph.py",
                     ])
                     tier = _max_tier(tier, "T2")
                     t1_tests.append("Tests/test_tile16_sprite_guardrails.py")
+                if "progression_graph" in path or "dungeon_metadata" in path:
+                    t0_gates.append("Scripts/Build/check_progression_graph.py")
+                if "tile_family_graph" in path:
+                    t0_gates.append("Scripts/Build/check_tile_family_graph.py")
                 if "sprite_catalog" in path:
                     t0_gates.append("Scripts/Validate/validate_sprite_registry.py")
                     t1_tests.append("Tests/test_sprite_registry.py")
@@ -628,6 +639,17 @@ def route_paths(
             t0_gates.append("Scripts/Build/verify_feature_flags.py")
             t1_tests.append("Tests/test_suite_runner.py")
             reasons.append(f"Unmapped non-doc file {path} conservatively routed to T1")
+
+    optional_extension_gates = {
+        "Scripts/Build/check_progression_graph.py",
+        "Scripts/Build/check_tile_family_graph.py",
+        "Scripts/Build/check_topology_extensions.py",
+    }
+    if repo_root.resolve() != REPO_ROOT.resolve():
+        t0_gates = [
+            g for g in t0_gates
+            if g not in optional_extension_gates or _verify_reference_exists(g, repo_root)
+        ]
 
     t0_gates = _dedupe_ordered(t0_gates)
     t1_tests = _dedupe_ordered(t1_tests)

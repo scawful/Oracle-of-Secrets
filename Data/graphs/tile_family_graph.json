@@ -1,0 +1,1257 @@
+{
+  "schema_version": 1,
+  "sources": [
+    "Scripts/Tools/scene_intent_common.py",
+    "Scripts/Build/check_tile16_pins.py",
+    "Scripts/Overworld/check_ow_grammar.py",
+    "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/minish_cap_cliff_patterns_2026-11-22/kit/cliff-kit.json"
+  ],
+  "world_families": {
+    "kalyxo": {
+      "map_range": "0x00..0x3F",
+      "world_byte": "0x00",
+      "default_anim_gfx": "0x5B",
+      "default_slot7_gfx": "0x5B"
+    },
+    "abyss_gbc": {
+      "map_range": "0x40..0x7F",
+      "world_byte": "0x40",
+      "default_anim_gfx": "0x5B",
+      "default_slot7_gfx": "0x59"
+    },
+    "special_lyra": {
+      "map_range": "0x80..0xBF",
+      "world_byte": "0x80",
+      "default_anim_gfx": "0x5B",
+      "default_slot7_gfx": "0x5B",
+      "note": "Sky islands $80-$8F also use sheet 0x59 / 0xF1 profiles"
+    },
+    "minish_cap": {
+      "donor_source": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/minish_cap_cliff_patterns_2026-11-22/kit/cliff-kit.json",
+      "target_world_family": "special_lyra",
+      "materials": {
+        "grass": {
+          "profile_screen": "0x8F",
+          "reference_screens": [
+            "0x8F",
+            "0x8D"
+          ],
+          "tile_count": 29,
+          "tiles": [
+            "0x0128",
+            "0x0166",
+            "0x0167",
+            "0x046E",
+            "0x047F",
+            "0x0529",
+            "0x07FF",
+            "0x0801",
+            "0x087A",
+            "0x08BF",
+            "0x08C0",
+            "0x08CE",
+            "0x08D2",
+            "0x08D6",
+            "0x08D7",
+            "0x08D8",
+            "0x08D9",
+            "0x08DA",
+            "0x08DC",
+            "0x08E0",
+            "0x08E2",
+            "0x08E3",
+            "0x08EA",
+            "0x08ED",
+            "0x08F1",
+            "0x08F2",
+            "0x08F4",
+            "0x0DBA",
+            "0x0DBB"
+          ]
+        },
+        "snow": {
+          "profile_screen": "0x87",
+          "reference_screens": [
+            "0x87"
+          ],
+          "tile_count": 23,
+          "tiles": [
+            "0x0034",
+            "0x011F",
+            "0x0128",
+            "0x0166",
+            "0x0167",
+            "0x016E",
+            "0x0176",
+            "0x017F",
+            "0x01C4",
+            "0x01C5",
+            "0x01D5",
+            "0x01D8",
+            "0x03DC",
+            "0x03DE",
+            "0x03DF",
+            "0x0421",
+            "0x0424",
+            "0x046E",
+            "0x047F",
+            "0x0529",
+            "0x0CE7",
+            "0x0CE8",
+            "0x0CE9"
+          ]
+        },
+        "cloud": {
+          "profile_screen": "0x85",
+          "reference_screens": [
+            "0x85"
+          ],
+          "tile_count": 30,
+          "tiles": [
+            "0x07F8",
+            "0x07F9",
+            "0x07FA",
+            "0x07FB",
+            "0x07FC",
+            "0x07FD",
+            "0x07FE",
+            "0x0800",
+            "0x0802",
+            "0x0803",
+            "0x0804",
+            "0x0806",
+            "0x0807",
+            "0x0808",
+            "0x0809",
+            "0x080A",
+            "0x080B",
+            "0x080C",
+            "0x080D",
+            "0x080E",
+            "0x080F",
+            "0x0813",
+            "0x0814",
+            "0x0815",
+            "0x0816",
+            "0x0817",
+            "0x0818",
+            "0x0819",
+            "0x081A",
+            "0x081B"
+          ]
+        },
+        "crenel": {
+          "profile_screen": "0x36",
+          "reference_screens": [
+            "0x37"
+          ],
+          "tile_count": 16,
+          "tiles": [
+            "0x0152",
+            "0x0EB1",
+            "0x0EB2",
+            "0x0EB3",
+            "0x0EB4",
+            "0x0EB5",
+            "0x0EB6",
+            "0x0EB7",
+            "0x0EB8",
+            "0x0EB9",
+            "0x0EBA",
+            "0x0EBB",
+            "0x0EC2",
+            "0x0EC3",
+            "0x0EC4",
+            "0x0ECE"
+          ]
+        }
+      }
+    },
+    "legends_of_hyrule": {
+      "role": "Donor and vanilla/H-series overworld Tile16 art family (e.g. abyss/mountain terrain such as 0x0432 on 0x4F)",
+      "notable_tiles": [
+        "0x0432"
+      ]
+    }
+  },
+  "verified_handed_pairs": [
+    {
+      "id": "minish_cap_grass_serration",
+      "family": "minish_cap",
+      "west": "0x08BF",
+      "east": "0x08D7",
+      "reference_map": "0x8F"
+    },
+    {
+      "id": "minish_cap_snow_serration",
+      "family": "minish_cap",
+      "west": "0x01C5",
+      "east": "0x01D5",
+      "reference_map": "0x87"
+    }
+  ],
+  "known_broken_tiles": {
+    "0x08DC": "non-handed inside corner error"
+  },
+  "sheet_consumers_5A_5B": {
+    "anim_0x5A": {
+      "count": 0,
+      "maps": []
+    },
+    "anim_0x5B": {
+      "count": 183,
+      "maps": [
+        "0x00",
+        "0x01",
+        "0x02",
+        "0x03",
+        "0x04",
+        "0x05",
+        "0x06",
+        "0x07",
+        "0x08",
+        "0x09",
+        "0x0A",
+        "0x0B",
+        "0x0C",
+        "0x0D",
+        "0x0E",
+        "0x0F",
+        "0x10",
+        "0x11",
+        "0x12",
+        "0x13",
+        "0x14",
+        "0x15",
+        "0x16",
+        "0x17",
+        "0x18",
+        "0x19",
+        "0x1A",
+        "0x1B",
+        "0x1C",
+        "0x1D",
+        "0x1E",
+        "0x1F",
+        "0x20",
+        "0x21",
+        "0x22",
+        "0x23",
+        "0x24",
+        "0x25",
+        "0x26",
+        "0x27",
+        "0x28",
+        "0x29",
+        "0x2A",
+        "0x2B",
+        "0x2C",
+        "0x2D",
+        "0x2E",
+        "0x2F",
+        "0x30",
+        "0x31",
+        "0x32",
+        "0x33",
+        "0x34",
+        "0x35",
+        "0x36",
+        "0x37",
+        "0x38",
+        "0x39",
+        "0x3A",
+        "0x3B",
+        "0x3C",
+        "0x3D",
+        "0x3E",
+        "0x3F",
+        "0x40",
+        "0x41",
+        "0x42",
+        "0x43",
+        "0x44",
+        "0x45",
+        "0x46",
+        "0x47",
+        "0x48",
+        "0x49",
+        "0x4A",
+        "0x4B",
+        "0x4C",
+        "0x4D",
+        "0x4E",
+        "0x4F",
+        "0x50",
+        "0x51",
+        "0x52",
+        "0x53",
+        "0x54",
+        "0x55",
+        "0x56",
+        "0x57",
+        "0x58",
+        "0x59",
+        "0x5A",
+        "0x5B",
+        "0x5C",
+        "0x5D",
+        "0x5E",
+        "0x5F",
+        "0x60",
+        "0x61",
+        "0x62",
+        "0x63",
+        "0x64",
+        "0x65",
+        "0x66",
+        "0x67",
+        "0x68",
+        "0x69",
+        "0x6A",
+        "0x6B",
+        "0x6C",
+        "0x6D",
+        "0x6E",
+        "0x6F",
+        "0x70",
+        "0x71",
+        "0x72",
+        "0x73",
+        "0x74",
+        "0x75",
+        "0x76",
+        "0x77",
+        "0x78",
+        "0x79",
+        "0x7A",
+        "0x7B",
+        "0x7C",
+        "0x7D",
+        "0x7E",
+        "0x7F",
+        "0x80",
+        "0x81",
+        "0x82",
+        "0x83",
+        "0x88",
+        "0x89",
+        "0x8A",
+        "0x8B",
+        "0x90",
+        "0x91",
+        "0x92",
+        "0x93",
+        "0x95",
+        "0x96",
+        "0x97",
+        "0x98",
+        "0x99",
+        "0x9A",
+        "0x9B",
+        "0x9C",
+        "0x9D",
+        "0x9E",
+        "0x9F",
+        "0xA0",
+        "0xA1",
+        "0xA2",
+        "0xA3",
+        "0xA4",
+        "0xA5",
+        "0xA6",
+        "0xA7",
+        "0xA8",
+        "0xA9",
+        "0xAA",
+        "0xAB",
+        "0xAC",
+        "0xAD",
+        "0xAE",
+        "0xAF",
+        "0xB0",
+        "0xB1",
+        "0xB2",
+        "0xB3",
+        "0xB4",
+        "0xB5",
+        "0xB6",
+        "0xB7",
+        "0xB8",
+        "0xB9",
+        "0xBA",
+        "0xBB",
+        "0xBC",
+        "0xBD",
+        "0xBE",
+        "0xBF"
+      ]
+    },
+    "static_gfx_0x5A": {
+      "count": 0,
+      "maps": []
+    },
+    "static_gfx_0x5B": {
+      "count": 116,
+      "maps": [
+        "0x00",
+        "0x01",
+        "0x02",
+        "0x03",
+        "0x04",
+        "0x05",
+        "0x06",
+        "0x07",
+        "0x08",
+        "0x09",
+        "0x0A",
+        "0x0B",
+        "0x0C",
+        "0x0D",
+        "0x0E",
+        "0x0F",
+        "0x10",
+        "0x11",
+        "0x12",
+        "0x13",
+        "0x14",
+        "0x15",
+        "0x16",
+        "0x17",
+        "0x18",
+        "0x19",
+        "0x1A",
+        "0x1B",
+        "0x1C",
+        "0x1D",
+        "0x1E",
+        "0x1F",
+        "0x20",
+        "0x21",
+        "0x22",
+        "0x23",
+        "0x24",
+        "0x25",
+        "0x26",
+        "0x27",
+        "0x28",
+        "0x29",
+        "0x2A",
+        "0x2B",
+        "0x2C",
+        "0x2D",
+        "0x2E",
+        "0x2F",
+        "0x30",
+        "0x31",
+        "0x32",
+        "0x33",
+        "0x34",
+        "0x35",
+        "0x36",
+        "0x37",
+        "0x38",
+        "0x39",
+        "0x3A",
+        "0x3B",
+        "0x3C",
+        "0x3D",
+        "0x3E",
+        "0x3F",
+        "0x80",
+        "0x81",
+        "0x82",
+        "0x83",
+        "0x89",
+        "0x8A",
+        "0x8B",
+        "0x90",
+        "0x91",
+        "0x92",
+        "0x93",
+        "0x95",
+        "0x97",
+        "0x98",
+        "0x99",
+        "0x9A",
+        "0x9B",
+        "0x9D",
+        "0x9E",
+        "0x9F",
+        "0xA0",
+        "0xA1",
+        "0xA2",
+        "0xA3",
+        "0xA4",
+        "0xA5",
+        "0xA6",
+        "0xA7",
+        "0xA8",
+        "0xA9",
+        "0xAA",
+        "0xAB",
+        "0xAC",
+        "0xAD",
+        "0xAE",
+        "0xAF",
+        "0xB0",
+        "0xB1",
+        "0xB2",
+        "0xB3",
+        "0xB4",
+        "0xB5",
+        "0xB6",
+        "0xB7",
+        "0xB8",
+        "0xB9",
+        "0xBA",
+        "0xBB",
+        "0xBC",
+        "0xBD",
+        "0xBE",
+        "0xBF"
+      ]
+    }
+  },
+  "sheet_fallback_note": {
+    "Pool_DefaultGFXGroups_sheet7": {
+      "LW": "0x5B",
+      "DW": "0x59",
+      "SW": "0x5B"
+    },
+    "scene_intent_common_legacy_anim_fallback": "0x5B if parent < 0x40 else 0x5A (when ZSCustomOverworld anim disabled)",
+    "rom_zs_anim_gfx_enabled": "0xFF"
+  },
+  "collision_census_192_maps": {
+    "total_quadrants": 786432,
+    "overall_tiletypes": {
+      "0x00": 251762,
+      "0x01": 144842,
+      "0x02": 113740,
+      "0x08": 108574,
+      "0x48": 71108,
+      "0x09": 32458,
+      "0x20": 18122,
+      "0x27": 11421,
+      "0x1A": 6494,
+      "0x50": 4896,
+      "0x65": 4360,
+      "0x29": 3572,
+      "0x22": 3282,
+      "0x18": 2817,
+      "0x40": 2404,
+      "0x28": 2041,
+      "0x43": 804,
+      "0x44": 718,
+      "0x42": 576,
+      "0x2B": 466,
+      "0x12": 359,
+      "0x2A": 346,
+      "0x52": 327,
+      "0x2E": 255,
+      "0x46": 155,
+      "0x54": 102,
+      "0x2F": 92,
+      "0x53": 70,
+      "0x64": 58,
+      "0x2C": 58,
+      "0x57": 40,
+      "0x55": 30,
+      "0x2D": 22,
+      "0x4B": 20,
+      "0x4F": 16,
+      "0x0E": 10,
+      "0x56": 7,
+      "0x10": 6,
+      "0x51": 2
+    },
+    "by_world": {
+      "kalyxo": {
+        "0x00": 79101,
+        "0x01": 54381,
+        "0x48": 39175,
+        "0x02": 31553,
+        "0x08": 25590,
+        "0x09": 5034,
+        "0x1A": 4167,
+        "0x27": 4125,
+        "0x50": 3220,
+        "0x65": 3015,
+        "0x20": 2233,
+        "0x40": 2224,
+        "0x29": 2142,
+        "0x18": 1964,
+        "0x22": 1519,
+        "0x43": 749,
+        "0x28": 652,
+        "0x42": 229,
+        "0x52": 197,
+        "0x2B": 185,
+        "0x44": 136,
+        "0x46": 131,
+        "0x2A": 107,
+        "0x54": 74,
+        "0x2F": 50,
+        "0x12": 41,
+        "0x64": 27,
+        "0x57": 26,
+        "0x2E": 25,
+        "0x53": 22,
+        "0x55": 21,
+        "0x4B": 20,
+        "0x56": 3,
+        "0x2C": 2,
+        "0x2D": 2,
+        "0x51": 1,
+        "0x10": 1
+      },
+      "abyss_gbc": {
+        "0x00": 110892,
+        "0x02": 60853,
+        "0x01": 57978,
+        "0x48": 14743,
+        "0x08": 8848,
+        "0x50": 1512,
+        "0x22": 1457,
+        "0x27": 1086,
+        "0x65": 996,
+        "0x09": 976,
+        "0x1A": 861,
+        "0x28": 700,
+        "0x18": 518,
+        "0x42": 229,
+        "0x20": 216,
+        "0x52": 108,
+        "0x29": 63,
+        "0x53": 48,
+        "0x54": 24,
+        "0x64": 12,
+        "0x55": 5,
+        "0x57": 4,
+        "0x56": 4,
+        "0x40": 4,
+        "0x43": 3,
+        "0x51": 1,
+        "0x2A": 1,
+        "0x12": 1,
+        "0x10": 1
+      },
+      "special_lyra": {
+        "0x08": 74136,
+        "0x00": 61769,
+        "0x01": 32483,
+        "0x09": 26448,
+        "0x02": 21334,
+        "0x48": 17190,
+        "0x20": 15673,
+        "0x27": 6210,
+        "0x1A": 1466,
+        "0x29": 1367,
+        "0x28": 689,
+        "0x44": 582,
+        "0x65": 349,
+        "0x18": 335,
+        "0x12": 317,
+        "0x22": 306,
+        "0x2B": 281,
+        "0x2A": 238,
+        "0x2E": 230,
+        "0x40": 176,
+        "0x50": 164,
+        "0x42": 118,
+        "0x2C": 56,
+        "0x43": 52,
+        "0x2F": 42,
+        "0x46": 24,
+        "0x52": 22,
+        "0x2D": 20,
+        "0x64": 19,
+        "0x4F": 16,
+        "0x0E": 10,
+        "0x57": 10,
+        "0x54": 4,
+        "0x10": 4,
+        "0x55": 4
+      }
+    }
+  },
+  "minish_cap_donor_tiles": [
+    "0x0034",
+    "0x011F",
+    "0x0128",
+    "0x0152",
+    "0x0166",
+    "0x0167",
+    "0x016E",
+    "0x0176",
+    "0x017F",
+    "0x01C4",
+    "0x01C5",
+    "0x01D5",
+    "0x01D8",
+    "0x03DC",
+    "0x03DE",
+    "0x03DF",
+    "0x0421",
+    "0x0424",
+    "0x046E",
+    "0x047F",
+    "0x0529",
+    "0x07F8",
+    "0x07F9",
+    "0x07FA",
+    "0x07FB",
+    "0x07FC",
+    "0x07FD",
+    "0x07FE",
+    "0x07FF",
+    "0x0800",
+    "0x0801",
+    "0x0802",
+    "0x0803",
+    "0x0804",
+    "0x0806",
+    "0x0807",
+    "0x0808",
+    "0x0809",
+    "0x080A",
+    "0x080B",
+    "0x080C",
+    "0x080D",
+    "0x080E",
+    "0x080F",
+    "0x0813",
+    "0x0814",
+    "0x0815",
+    "0x0816",
+    "0x0817",
+    "0x0818",
+    "0x0819",
+    "0x081A",
+    "0x081B",
+    "0x087A",
+    "0x08BF",
+    "0x08C0",
+    "0x08CE",
+    "0x08D2",
+    "0x08D6",
+    "0x08D7",
+    "0x08D8",
+    "0x08D9",
+    "0x08DA",
+    "0x08DC",
+    "0x08E0",
+    "0x08E2",
+    "0x08E3",
+    "0x08EA",
+    "0x08ED",
+    "0x08F1",
+    "0x08F2",
+    "0x08F4",
+    "0x0CE7",
+    "0x0CE8",
+    "0x0CE9",
+    "0x0DBA",
+    "0x0DBB",
+    "0x0EB1",
+    "0x0EB2",
+    "0x0EB3",
+    "0x0EB4",
+    "0x0EB5",
+    "0x0EB6",
+    "0x0EB7",
+    "0x0EB8",
+    "0x0EB9",
+    "0x0EBA",
+    "0x0EBB",
+    "0x0EC2",
+    "0x0EC3",
+    "0x0EC4",
+    "0x0ECE"
+  ],
+  "notable_tiles": {
+    "0x0432": {
+      "family": "legends_of_hyrule",
+      "verified_map": "0x4F",
+      "words": [
+        "0x193E",
+        "0x193E",
+        "0x193E",
+        "0x193E"
+      ],
+      "chars": [
+        "0x13E",
+        "0x13E",
+        "0x13E",
+        "0x13E"
+      ],
+      "palette": 6,
+      "tiletypes": [
+        "0x00",
+        "0x00",
+        "0x00",
+        "0x00"
+      ],
+      "walkable_land": true
+    },
+    "0x0128": {
+      "family": "minish_cap",
+      "material": "snow",
+      "role": "backdrop"
+    },
+    "0x08D6": {
+      "family": "minish_cap",
+      "material": "grass",
+      "role": "plateau fill"
+    },
+    "0x08C0": {
+      "family": "minish_cap",
+      "material": "grass",
+      "role": "seam-side floor"
+    },
+    "0x08BF": {
+      "family": "minish_cap",
+      "material": "grass",
+      "role": "west serration, land east"
+    },
+    "0x08D7": {
+      "family": "minish_cap",
+      "material": "grass",
+      "role": "east serration, land west"
+    },
+    "0x0166": {
+      "family": "minish_cap",
+      "material": "snow",
+      "role": "northwest shoulder, first row"
+    },
+    "0x0167": {
+      "family": "minish_cap",
+      "material": "snow",
+      "role": "north ridge, first row"
+    },
+    "0x0801": {
+      "family": "minish_cap",
+      "material": "grass",
+      "role": "northwest shoulder, second row"
+    },
+    "0x087A": {
+      "family": "minish_cap",
+      "material": "grass",
+      "role": "north ridge, second row"
+    },
+    "0x08D2": {
+      "family": "minish_cap",
+      "material": "grass",
+      "role": "west inside turn, first row"
+    },
+    "0x08D8": {
+      "family": "minish_cap",
+      "material": "grass",
+      "role": "west inside turn, second row"
+    },
+    "0x07FF": {
+      "family": "minish_cap",
+      "material": "grass",
+      "role": "existing northeast shoulder, first row; reference only"
+    },
+    "0x08CE": {
+      "family": "minish_cap",
+      "material": "grass",
+      "role": "existing northeast shoulder, second row; reference only"
+    },
+    "0x08F4": {
+      "family": "minish_cap",
+      "material": "grass",
+      "role": "east inside turn, second row; reference only"
+    },
+    "0x08D9": {
+      "family": "minish_cap",
+      "material": "grass",
+      "role": "southwest face corner"
+    },
+    "0x08DA": {
+      "family": "minish_cap",
+      "material": "grass",
+      "role": "south face"
+    },
+    "0x08DC": {
+      "family": "minish_cap",
+      "material": "grass",
+      "role": "legacy inside corner with mismatched art; reference only"
+    },
+    "0x08E0": {
+      "family": "minish_cap",
+      "material": "grass",
+      "role": "southeast face corner"
+    },
+    "0x046E": {
+      "family": "minish_cap",
+      "material": "snow",
+      "role": "southwest foot"
+    },
+    "0x047F": {
+      "family": "minish_cap",
+      "material": "snow",
+      "role": "south foot"
+    },
+    "0x0529": {
+      "family": "minish_cap",
+      "material": "snow",
+      "role": "southeast foot"
+    },
+    "0x08F1": {
+      "family": "minish_cap",
+      "material": "grass",
+      "role": "compressed south inset, west land"
+    },
+    "0x08F2": {
+      "family": "minish_cap",
+      "material": "grass",
+      "role": "compressed south inset, east land"
+    },
+    "0x08E2": {
+      "family": "minish_cap",
+      "material": "grass",
+      "role": "east bridge interruption; reference only"
+    },
+    "0x08E3": {
+      "family": "minish_cap",
+      "material": "grass",
+      "role": "west bridge interruption; reference only"
+    },
+    "0x08EA": {
+      "family": "minish_cap",
+      "material": "grass",
+      "role": "east bridge return; reference only"
+    },
+    "0x08ED": {
+      "family": "minish_cap",
+      "material": "grass",
+      "role": "west bridge return; reference only"
+    },
+    "0x0DBA": {
+      "family": "minish_cap",
+      "material": "grass",
+      "role": "upper bridge deck; reference only"
+    },
+    "0x0DBB": {
+      "family": "minish_cap",
+      "material": "grass",
+      "role": "lower bridge deck; reference only"
+    },
+    "0x0034": {
+      "family": "minish_cap",
+      "material": "snow",
+      "role": "snow fill"
+    },
+    "0x011F": {
+      "family": "minish_cap",
+      "material": "snow",
+      "role": "neighboring cloud bank; reference only"
+    },
+    "0x016E": {
+      "family": "minish_cap",
+      "material": "snow",
+      "role": "northeast shoulder, first row; reference only"
+    },
+    "0x0176": {
+      "family": "minish_cap",
+      "material": "snow",
+      "role": "snow northwest shoulder, second row"
+    },
+    "0x017F": {
+      "family": "minish_cap",
+      "material": "snow",
+      "role": "snow north ridge, second row"
+    },
+    "0x01C4": {
+      "family": "minish_cap",
+      "material": "snow",
+      "role": "snow northeast shoulder, second row; reference only"
+    },
+    "0x01C5": {
+      "family": "minish_cap",
+      "material": "snow",
+      "role": "west serration, land east"
+    },
+    "0x01D5": {
+      "family": "minish_cap",
+      "material": "snow",
+      "role": "east serration, land west"
+    },
+    "0x01D8": {
+      "family": "minish_cap",
+      "material": "snow",
+      "role": "west inside turn, first row"
+    },
+    "0x03DC": {
+      "family": "minish_cap",
+      "material": "snow",
+      "role": "southwest snow face corner"
+    },
+    "0x03DE": {
+      "family": "minish_cap",
+      "material": "snow",
+      "role": "south snow face"
+    },
+    "0x0424": {
+      "family": "minish_cap",
+      "material": "snow",
+      "role": "southeast snow face corner"
+    },
+    "0x03DF": {
+      "family": "minish_cap",
+      "material": "snow",
+      "role": "stair left shoulder; reference only"
+    },
+    "0x0421": {
+      "family": "minish_cap",
+      "material": "snow",
+      "role": "stair right shoulder; reference only"
+    },
+    "0x0CE7": {
+      "family": "minish_cap",
+      "material": "snow",
+      "role": "left stair stringer; reference only"
+    },
+    "0x0CE8": {
+      "family": "minish_cap",
+      "material": "snow",
+      "role": "stair tread; reference only"
+    },
+    "0x0CE9": {
+      "family": "minish_cap",
+      "material": "snow",
+      "role": "right stair stringer; reference only"
+    },
+    "0x07F8": {
+      "family": "minish_cap",
+      "material": "cloud",
+      "role": "backdrop for cloud patterns"
+    },
+    "0x0800": {
+      "family": "minish_cap",
+      "material": "cloud",
+      "role": "cloud fill"
+    },
+    "0x07F9": {
+      "family": "minish_cap",
+      "material": "cloud",
+      "role": "northwest crown"
+    },
+    "0x07FC": {
+      "family": "minish_cap",
+      "material": "cloud",
+      "role": "north crown repeat"
+    },
+    "0x0802": {
+      "family": "minish_cap",
+      "material": "cloud",
+      "role": "northeast crown"
+    },
+    "0x0804": {
+      "family": "minish_cap",
+      "material": "cloud",
+      "role": "west round lobe"
+    },
+    "0x0809": {
+      "family": "minish_cap",
+      "material": "cloud",
+      "role": "east round lobe"
+    },
+    "0x080C": {
+      "family": "minish_cap",
+      "material": "cloud",
+      "role": "west outside scallop"
+    },
+    "0x0803": {
+      "family": "minish_cap",
+      "material": "cloud",
+      "role": "east outside scallop"
+    },
+    "0x080B": {
+      "family": "minish_cap",
+      "material": "cloud",
+      "role": "west inner scallop"
+    },
+    "0x0808": {
+      "family": "minish_cap",
+      "material": "cloud",
+      "role": "east inner scallop"
+    },
+    "0x07FA": {
+      "family": "minish_cap",
+      "material": "cloud",
+      "role": "southwest or descending west turn"
+    },
+    "0x080A": {
+      "family": "minish_cap",
+      "material": "cloud",
+      "role": "south skirt repeat"
+    },
+    "0x07FB": {
+      "family": "minish_cap",
+      "material": "cloud",
+      "role": "southeast or descending east turn"
+    },
+    "0x0807": {
+      "family": "minish_cap",
+      "material": "cloud",
+      "role": "west concave join"
+    },
+    "0x0806": {
+      "family": "minish_cap",
+      "material": "cloud",
+      "role": "east concave join"
+    },
+    "0x080D": {
+      "family": "minish_cap",
+      "material": "cloud",
+      "role": "inner skirt fill; reference only"
+    },
+    "0x07FD": {
+      "family": "minish_cap",
+      "material": "cloud",
+      "role": "stone-to-cloud edge, stone east; reference only"
+    },
+    "0x07FE": {
+      "family": "minish_cap",
+      "material": "cloud",
+      "role": "stone-to-cloud edge, stone west; reference only"
+    },
+    "0x080E": {
+      "family": "minish_cap",
+      "material": "cloud",
+      "role": "west stone-to-cloud return; reference only"
+    },
+    "0x080F": {
+      "family": "minish_cap",
+      "material": "cloud",
+      "role": "east stone-to-cloud return; reference only"
+    },
+    "0x0813": {
+      "family": "minish_cap",
+      "material": "cloud",
+      "role": "rock southwest turn"
+    },
+    "0x0814": {
+      "family": "minish_cap",
+      "material": "cloud",
+      "role": "rock southeast turn"
+    },
+    "0x0815": {
+      "family": "minish_cap",
+      "material": "cloud",
+      "role": "rock fill"
+    },
+    "0x0816": {
+      "family": "minish_cap",
+      "material": "cloud",
+      "role": "rock west scallop"
+    },
+    "0x0817": {
+      "family": "minish_cap",
+      "material": "cloud",
+      "role": "rock east scallop"
+    },
+    "0x0818": {
+      "family": "minish_cap",
+      "material": "cloud",
+      "role": "rock foot"
+    },
+    "0x0819": {
+      "family": "minish_cap",
+      "material": "cloud",
+      "role": "rock crown repeat"
+    },
+    "0x081A": {
+      "family": "minish_cap",
+      "material": "cloud",
+      "role": "rock northwest crown"
+    },
+    "0x081B": {
+      "family": "minish_cap",
+      "material": "cloud",
+      "role": "rock northeast crown"
+    },
+    "0x0152": {
+      "family": "minish_cap",
+      "material": "crenel",
+      "role": "dry floor"
+    },
+    "0x0EB1": {
+      "family": "minish_cap",
+      "material": "crenel",
+      "role": "terracotta front wall"
+    },
+    "0x0EB2": {
+      "family": "minish_cap",
+      "material": "crenel",
+      "role": "terracotta stratum"
+    },
+    "0x0EB3": {
+      "family": "minish_cap",
+      "material": "crenel",
+      "role": "terracotta foot"
+    },
+    "0x0EB4": {
+      "family": "minish_cap",
+      "material": "crenel",
+      "role": "west whole face"
+    },
+    "0x0EB5": {
+      "family": "minish_cap",
+      "material": "crenel",
+      "role": "east whole face"
+    },
+    "0x0EB6": {
+      "family": "minish_cap",
+      "material": "crenel",
+      "role": "northwest wall corner"
+    },
+    "0x0EB7": {
+      "family": "minish_cap",
+      "material": "crenel",
+      "role": "northeast wall corner"
+    },
+    "0x0EB8": {
+      "family": "minish_cap",
+      "material": "crenel",
+      "role": "southwest wall foot"
+    },
+    "0x0EB9": {
+      "family": "minish_cap",
+      "material": "crenel",
+      "role": "southeast wall foot"
+    },
+    "0x0EBA": {
+      "family": "minish_cap",
+      "material": "crenel",
+      "role": "existing north rock rim, source study"
+    },
+    "0x0EBB": {
+      "family": "minish_cap",
+      "material": "crenel",
+      "role": "symmetric pointy rock, source study"
+    },
+    "0x0ECE": {
+      "family": "minish_cap",
+      "material": "crenel",
+      "role": "terracotta high lip"
+    },
+    "0x0EC2": {
+      "family": "minish_cap",
+      "material": "crenel",
+      "role": "sandstone stair left end; reference only"
+    },
+    "0x0EC3": {
+      "family": "minish_cap",
+      "material": "crenel",
+      "role": "sandstone stair tread; reference only"
+    },
+    "0x0EC4": {
+      "family": "minish_cap",
+      "material": "crenel",
+      "role": "sandstone stair right end; reference only"
+    }
+  }
+}
