@@ -185,6 +185,16 @@ def stage(source: Path, output: Path) -> None:
         raise ValueError("No surplus duplicate chest record for the Byrna reward")
     allocator.free_chest_indices = [duplicates[-1]]
     upcoming.stage_jabu_rooms(allocator)
+    # Spike Cave previously held Byrna. Retain its chest as a red rupee
+    # and replace its duplicate editor record in both installed tables.
+    tables = [upcoming.CHEST_TABLE_PC]
+    if buf[upcoming.OOSX_META_PC:upcoming.OOSX_META_PC + 4] == b"OOSX":
+        tables.append(upcoming.OOSX_CHEST_TABLE_PC)
+    for table in tables:
+        for slot in range(upcoming.CHEST_TABLE_RECORDS):
+            offset = table + slot * 3
+            if struct.unpack_from("<HB", buf, offset) == (0x117, 0x18):
+                buf[offset + 2] = 0x36
 
     # Same south-west doorway as the Wayward house, translated from room
     # grid (8,18) to (0,19), with Jabu's room blockset and native exit cache.

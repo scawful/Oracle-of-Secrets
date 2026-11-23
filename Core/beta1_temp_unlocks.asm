@@ -58,6 +58,29 @@
 ;        to $02 (Empty Bottle). Never overwrites non-zero bottle contents.
 ; =============================================================================
 
+; Retire each temporary reward when its real source exists on the editor ROM.
+; Every original chest record is a little-endian room word and item byte.
+!Beta1_JabuHasByrna = 0
+!Beta1_ChestSlot = 0
+while !Beta1_ChestSlot < 168
+  if read3($01E96E+(3*!Beta1_ChestSlot)) == $180134
+    !Beta1_JabuHasByrna = 1
+  endif
+  !Beta1_ChestSlot #= !Beta1_ChestSlot+1
+endwhile
+
+; The staged church roster begins with its priest. The room pointer can move
+; when another room is saved. A zero pointer is valid on a ROM-less fixture.
+!Beta1_ChurchHasPriest = 0
+!Beta1_ChurchRoster #= read2($09D2B2+($011A*2))
+if !Beta1_ChurchRoster >= $8000
+  if read1($090000+!Beta1_ChurchRoster+1) != $FF
+    if read1($090000+!Beta1_ChurchRoster+3) == $16
+      !Beta1_ChurchHasPriest = 1
+    endif
+  endif
+endif
+
 ; Verified Kalyxo Docks (OW $30) West Pier deep-water mooring coordinates
 ; (Oracle-of-Secrets.yazeproj/rom: Page $30 tile tx=14, ty=20 -> Tile16 $2CD tt=$08;
 ; walkable pier tx=13, ty=20 -> Tile16 $FC7 tt=$00 at $00D0..$00DF, distance <= 20 px).
@@ -286,10 +309,12 @@ Beta1_EvalSharedRules: ; [BETA1_TEMP_REMOVE_FOR_1_0]
 ; -----------------------------------------------------------------------------
 Beta1_GrantByrnaIfRod: ; [BETA1_TEMP_REMOVE_FOR_1_0]
 {
+if !Beta1_JabuHasByrna == 0
   LDA.l ByrnaOwned : BNE .done
   LDA.l CustomRods : BEQ .done
     LDA.b #$01 : STA.l ByrnaOwned
   .done
+endif
   RTS
 }
 
@@ -315,7 +340,9 @@ Beta1_FillExtraBottles: ; [BETA1_TEMP_REMOVE_FOR_1_0]
   LDA.l Bottle1 : BEQ .done
   LDA.l Bottle2 : BNE + : LDA.b #$02 : STA.l Bottle2 : +
   LDA.l Bottle3 : BNE + : LDA.b #$02 : STA.l Bottle3 : +
+if !Beta1_ChurchHasPriest == 0
   LDA.l Bottle4 : BNE + : LDA.b #$02 : STA.l Bottle4 : +
+endif
   .done
   RTS
 }

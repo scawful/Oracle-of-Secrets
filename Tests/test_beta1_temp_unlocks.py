@@ -109,7 +109,7 @@ HEAVY_TEST_GRANT_DBR = 0x7F5502
 HEAVY_TEST_REFORGE_DBR = 0x7F5503
 
 
-def assemble_beta1_rom(folder: Path, *, enabled: int = 1) -> tuple[bytes, dict[str, int]]:
+def assemble_beta1_rom(folder: Path, *, enabled: int = 1, quest_rewards: bool = False) -> tuple[bytes, dict[str, int]]:
     folder.mkdir(parents=True, exist_ok=True)
     for rel_dir in ("Core", "Masks", "Masks/gfx", "Data/graphics/mounts"):
         (folder / rel_dir).mkdir(parents=True, exist_ok=True)
@@ -268,6 +268,10 @@ org ${STUB_GET_TILE_ATTR:06X}
   SEP #$30 : RTL
 
 org $2B9000
+; The beta rule queries song 3 (Soaring). This fixture uses legacy flute levels.
+Ocarina_SongLearned_Long:
+  LDA.l Flute : CMP.b #$04 : RTL
+
 HeavySword_GrantBroken:
   PHP : SEP #$30 : PHA
   PHB : PLA : STA.l HeavyTest_GrantDBR
@@ -347,7 +351,12 @@ org $0DA126
         encoding="utf-8",
     )
     image = folder / "fixture.sfc"
-    image.write_bytes(b"\x00" * 0x400000)
+    base = bytearray(0x400000)
+    if quest_rewards:
+        base[0x0E96E:0x0E971] = bytes.fromhex("34 01 18")
+        base[0x4D4E6:0x4D4E8] = bytes.fromhex("00 F1")
+        base[0x4F100:0x4F105] = bytes.fromhex("00 14 17 16 FF")
+    image.write_bytes(base)
     res = subprocess.run(
         ["asar", "--no-title-check", "--fix-checksum=off", "--symbols=wla", asm.name, image.name],
         cwd=folder,
@@ -721,6 +730,26 @@ class TestBeta1TempUnlocks(unittest.TestCase):
                     self.assertEqual(fx.get(HEAVY_TEST_GRANT_CALLS), 0)
                     self.assertEqual(fx.get(HEAVY_TEST_REFORGE_CALLS), 0)
 
+    def test_quest_rewards_retire_their_temporary_grants(self):
+        with tempfile.TemporaryDirectory() as folder:
+            rom, labels = assemble_beta1_rom(Path(folder), quest_rewards=True)
+        self.assert_staged_reward_rules(rom, labels)
+
+    def assert_staged_reward_rules(self, rom, labels):
+        fx = KorlFixture(self.lib, rom, labels)
+        self.addCleanup(fx.close)
+        fx.put(SRAM_CUSTOM_RODS, 1)
+        fx.put(SRAM_BOTTLE1, 2)
+        for indoors, location in ((False, 0x76), (True, 0x117), (False, 0x23), (True, 0x109)):
+            with self.subTest(indoors=indoors, location=location):
+                fx.put(0x1B, int(indoors))
+                fx.put(0x10, 0x07 if indoors else 0x09)
+                fx.word(0xA0 if indoors else 0x8A, location)
+                fx.run_jsl("Beta1_TempUnlocks_Tick", mf=True, xf=True)
+                self.assertEqual(fx.get(SRAM_BYRNA_OWNED), 0)
+                self.assertEqual(fx.get(SRAM_BOTTLE4), 0)
+        self.assertEqual(fx.get(SRAM_BOTTLE3), 2)
+
     def test_phase2_byrna_in_spike_cave_and_map76(self):
         # Missing CustomRods prereq -> no Byrna
         for is_uw, area_or_room in ((True, 0x0117), (False, 0x76)):
@@ -777,6 +806,7 @@ class TestBeta1TempUnlocks(unittest.TestCase):
             for is_uw, loc in ((True, 0x0012), (False, 0x23), (False, 0x80), (False, 0xBF)):
                 with self.subTest(flute=flute_in, uw=is_uw, loc=f"${loc:04X}"):
                     fx = self.make_fx()
+                    fx.put(SRAM_CRYSTALS, 0x77)
                     fx.put(0x1B, 0x01 if is_uw else 0x00)
                     fx.put(0x10, 0x07 if is_uw else 0x09)
                     fx.put(0x11, 0x00)
@@ -792,6 +822,7 @@ class TestBeta1TempUnlocks(unittest.TestCase):
 
         # Flute == $06 (missing SkySoaringLearned) -> grants SkySoaringLearned=$A5, keeps Flute=$06
         fx = self.make_fx()
+        fx.put(SRAM_CRYSTALS, 0x77)
         fx.put(0x1B, 0x00)
         fx.put(0x10, 0x09)
         fx.put(0x8A, 0x23)
@@ -803,6 +834,7 @@ class TestBeta1TempUnlocks(unittest.TestCase):
 
         # Flute == $07 preserved and SkySoaringLearned=$A5 ensured
         fx = self.make_fx()
+        fx.put(SRAM_CRYSTALS, 0x77)
         fx.put(0x1B, 0x00)
         fx.put(0x10, 0x09)
         fx.put(0x8A, 0x23)
@@ -817,6 +849,7 @@ class TestBeta1TempUnlocks(unittest.TestCase):
             for is_uw, loc in ((False, 0x22), (False, 0xC0), (True, 0x0109)):
                 with self.subTest(flute=flute_in, neg_loc=f"${loc:04X}"):
                     fx = self.make_fx()
+                    fx.put(SRAM_CRYSTALS, 0x77)
                     fx.put(0x1B, 0x01 if is_uw else 0x00)
                     fx.put(0x10, 0x07 if is_uw else 0x09)
                     fx.put(0x11, 0x00)
@@ -834,6 +867,7 @@ class TestBeta1TempUnlocks(unittest.TestCase):
         for flute_in in (0x00, 0x01, 0x02, 0x03):
             with self.subTest(flute_in=flute_in):
                 fx = self.make_fx()
+                fx.put(SRAM_CRYSTALS, 0x77)
                 fx.put(0x1B, 0x00)
                 fx.put(0x10, 0x09)
                 fx.put(0x8A, 0x23)
