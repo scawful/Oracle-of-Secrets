@@ -169,6 +169,9 @@ Sprite_NightPoe_Main:
   JSL Sprite_CheckDamageFromPlayer
   LDA.w SprRecoil, X : BEQ .check_contact
     ; Hit! Phase ethereal for 28 frames and drift laterally out of sword arc.
+    ; The phase drift replaces knockback, so consume the recoil flag here;
+    ; nothing else clears it, and a stale value re-phases the Poe forever.
+    STZ.w SprRecoil, X
     LDA.b #$01 : STA.w SprAction, X
     LDA.b #$1C : STA.w SprTimerA, X
     LDA.w SprXSpeed, X : EOR.b #$FF : INC A : STA.w SprXSpeed, X

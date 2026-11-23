@@ -366,6 +366,8 @@ class CompiledNightPoeTests(unittest.TestCase):
         self.assertEqual(h.spr(SPR_ACTION), 1)
         self.assertEqual(h.spr(SPR_TIMERA), 0x1C)
         self.assertEqual(h.spr(SPR_XSPD), 0x14)
+        # The phase consumes the recoil flag; a stale value re-phases forever.
+        self.assertEqual(h.spr(SPR_RECOIL), 0)
 
         h.set_spr(SPR_TIMERA, 0x05)
         h.call("Sprite_NightPoe_Main", long=False)
@@ -377,6 +379,10 @@ class CompiledNightPoeTests(unittest.TestCase):
         h.set_spr(SPR_TIMERA, 0x00)
         h.call("Sprite_NightPoe_Main", long=False)
         self.assertEqual(h.spr(SPR_ACTION), 0)
+        # Solid again: no new hit means no new phase, and contact damage runs.
+        h.call("Sprite_NightPoe_Main", long=False)
+        self.assertEqual(h.spr(SPR_ACTION), 0)
+        self.assertIn("Sprite_CheckDamageToPlayer", h.calls)
 
     def test_nmi_upload_fast_exits_and_streams_four_dma_rows(self):
         h = self.harness()
