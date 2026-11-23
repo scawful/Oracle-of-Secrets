@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "room_id": "0xDB",
+  "routes": [
+    {
+      "name": "South entrance to NW alcove pot cluster (8,40)",
+      "layer": "upper",
+      "from_px": [232, 448],
+      "to_px": [64, 336],
+      "expect_walk": true,
+      "intent": "Link can lift the relocated NW alcove pot right beside (6,40)."
+    },
+    {
+      "name": "South entrance to NE alcove pot cluster (54,40)",
+      "layer": "upper",
+      "from_px": [232, 448],
+      "to_px": [432, 336],
+      "expect_walk": true,
+      "intent": "Link can lift the relocated NE alcove pot right beside (56,40)."
+    },
+    {
+      "name": "Cleared old SW floating-pot spot (15,47) to SE spot (47,47)",
+      "layer": "upper",
+      "from_px": [120, 376],
+      "to_px": [376, 376],
+      "expect_walk": true,
+      "intent": "Both old open-floor pot footprints are completely clear walkable foyer floor."
+    }
+  ]
+}

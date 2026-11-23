@@ -1,0 +1,46 @@
+{
+ "base_sha1": "83568f0c6369f04b95951a158f030ef1b32670c0",
+ "edits": [
+  {
+   "id": "map-d5-01",
+   "pc": "0x57637",
+   "snes": "$0AF637",
+   "before": "78 79 7A 00 BB 39 2A DB 7C 11 32 35 7D 00 03 08 0B 01 7E",
+   "after": "9B F8 FA 98 F6 B2 F7 B3 FC A9 FB A2 BB E3 E3 A1 F9 BA E3",
+   "why": "pause map: floor grids and shape lists"
+  },
+  {
+   "id": "map-d5-02",
+   "pc": "0x1095E0",
+   "snes": "$2195E0",
+   "before": "00 00 00 00 00 00 00 00",
+   "after": "E9 4B A2 CB D8 8B D8 CB",
+   "why": "pause map: shape templates"
+  },
+  {
+   "id": "map-d5-03",
+   "pc": "0x1097C1",
+   "snes": "$2197C1",
+   "before": "00",
+   "after": "0B",
+   "why": "pause map: shape templates"
+  },
+  {
+   "id": "map-d5-04",
+   "pc": "0x1097C3",
+   "snes": "$2197C3",
+   "before": "00",
+   "after": "0B",
+   "why": "pause map: shape templates"
+  },
+  {
+   "id": "map-d5-05",
+   "pc": "0x1097C5",
+   "snes": "$2197C5",
+   "before": "00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+   "after": "0B F7 0B EA 0B A2 CB F2 0B A7 8B 82 53 5C 0B 91 0B 91 4B 57 4B 8C 0B A2 0B 5C 0B 78 4B 8F 0B 82 53 82 13 F2 8B F2 CB 91 0B 91 4B A2 8B 58 0B A2 0B F2 4B",
+   "why": "pause map: shape templates"
+  }
+ ],
+ "source": "Scripts/Generate/dungeon_maps.py generate --dungeon D5"
+}

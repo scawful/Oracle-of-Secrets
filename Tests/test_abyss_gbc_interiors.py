@@ -705,7 +705,8 @@ class AbyssGbcCompiled65816Tests(unittest.TestCase):
 
     def test_d5_glacia_caves_81_and_estate_82_remap_and_sync(self) -> None:
         estate_rooms = (0x0AC, 0x0AD, 0x0BB, 0x0BC, 0x0BD, 0x0CB, 0x0CC, 0x0DB)
-        cave_rooms = (0x09E, 0x09F, 0x0AE, 0x0AF, 0x0BE, 0x0BF, 0x0CD, 0x0CE, 0x0CF, 0x0DC, 0x0DD)
+        b1_blue_rooms = (0x0BE, 0x0BF, 0x0CD, 0x0CE, 0x0CF, 0x0DC, 0x0DD)
+        b2_red_rooms = (0x09E, 0x09F, 0x0AE, 0x0AF)
         f = self._new_fixture()
         try:
             for room in estate_rooms:
@@ -732,29 +733,30 @@ class AbyssGbcCompiled65816Tests(unittest.TestCase):
                 _run_call(f, "AbyssGbc_RemapBg", long_return=True, m8=True, x8=False, x=0x5D)
                 self.assertEqual(f.get(0x00C8) | (f.get(0x00C9) << 8) | (f.get(0x00CA) << 16), 0xCCBBAA)
 
-            for room in cave_rooms:
-                f.put(0x001B, 0x01)
-                f.put(0x7EF3CA, 0x00)
-                f.put(0x00A0, room & 0xFF)
-                f.put(0x00A1, 0x00)
-                _run_call(f, "AbyssGbc_GetStyle", long_return=False, m8=True, x8=True)
-                self.assertEqual(f.cpu.a & 0xFF, 0x81, f"Cave room ${room:03X} must be $81")
-                for sheet, label in (
-                    (0x61, "GlaciaCave_Slot0_61"),
-                    (0x14, "GlaciaCave_Slot2_14"),
-                    (0x27, "GlaciaCave_Slot5_27"),
-                    (0x5D, "GlaciaCave_Anim_5D"),
-                ):
-                    f.put(0x00C8, 0x11); f.put(0x00C9, 0x22); f.put(0x00CA, 0x33)
-                    _run_call(f, "AbyssGbc_RemapBg", long_return=True, m8=True, x8=False, x=sheet)
-                    self.assertEqual(f.get(0x00C8) | (f.get(0x00C9) << 8) | (f.get(0x00CA) << 16), self._labels[label])
+            for expected_style, group in ((0x81, b1_blue_rooms), (0x89, b2_red_rooms)):
+                for room in group:
+                    f.put(0x001B, 0x01)
+                    f.put(0x7EF3CA, 0x00)
+                    f.put(0x00A0, room & 0xFF)
+                    f.put(0x00A1, 0x00)
+                    _run_call(f, "AbyssGbc_GetStyle", long_return=False, m8=True, x8=True)
+                    self.assertEqual(f.cpu.a & 0xFF, expected_style, f"Cave room ${room:03X} must be ${expected_style:02X}")
+                    for sheet, label in (
+                        (0x61, "GlaciaCave_Slot0_61"),
+                        (0x14, "GlaciaCave_Slot2_14"),
+                        (0x27, "GlaciaCave_Slot5_27"),
+                        (0x5D, "GlaciaCave_Anim_5D"),
+                    ):
+                        f.put(0x00C8, 0x11); f.put(0x00C9, 0x22); f.put(0x00CA, 0x33)
+                        _run_call(f, "AbyssGbc_RemapBg", long_return=True, m8=True, x8=False, x=sheet)
+                        self.assertEqual(f.get(0x00C8) | (f.get(0x00C9) << 8) | (f.get(0x00CA) << 16), self._labels[label])
 
             # High-byte $01DB must stay unstyled ($00)
             f.put(0x00A0, 0xDB); f.put(0x00A1, 0x01)
             _run_call(f, "AbyssGbc_GetStyle", long_return=False, m8=True, x8=True)
             self.assertEqual(f.cpu.a & 0xFF, 0x00)
 
-            # Door transition $CC ($82 Estate) <-> $DC ($81 Cave) reloads BG & refreshes $5D
+            # Door transition $CC ($82 Estate) <-> $DC ($81 Blue) <-> $AF ($89 Red) reloads BG & refreshes $5D
             f.put(0x00A1, 0x00)
             f.put(0x00A0, 0xCC)
             f.put(0x7F5408, 0x00)
@@ -771,6 +773,12 @@ class AbyssGbcCompiled65816Tests(unittest.TestCase):
             self.assertEqual(f.get(0x0271), 0x5D)
             self.assertEqual(f.get(0x0013), 0x0F)
             self.assertEqual(f.get(0x7F5408), 0x81)
+
+            f.put(0x00A0, 0xAF)
+            f.put(0x0270, 0x00)
+            f.put(0x0271, 0x00)
+            _run_call(f, "AbyssGbc_SyncStyle", long_return=True, m8=True, x8=True)
+            self.assertEqual(f.get(0x7F5408), 0x89)
 
             f.put(0x00A0, 0xCC)
             f.put(0x0270, 0x00)

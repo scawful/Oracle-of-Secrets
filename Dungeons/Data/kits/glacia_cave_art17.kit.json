@@ -7,10 +7,6 @@
  "origin_rom_sha256": "8d6157840e402f98d5c4b1d61da90be072531fa661bc1608ae0eeab1b898e721",
  "base_rom_sha256": "5d6b461b3058a5e277fdd55a634660a5e10bd6d518df9a34ba2abaf7af19cdee",
  "rooms": [
-  "09E",
-  "09F",
-  "0AE",
-  "0AF",
   "0BE",
   "0BF",
   "0CD",
@@ -181,61 +177,61 @@
    {
     "first": 0,
     "words": [
-     "$20C7",
-     "$494E",
-     "$5DF3",
-     "$6A58",
-     "$76DC",
-     "$7B9E",
-     "$7FFF"
+     "$20A3",
+     "$3947",
+     "$49AA",
+     "$5A4E",
+     "$6AD2",
+     "$7757",
+     "$7FDD"
     ]
    },
    {
     "first": 8,
     "words": [
-     "$20C7",
-     "$494E",
-     "$5DF3",
-     "$6A58",
-     "$76DC",
-     "$7B9E",
+     "$20A3",
+     "$3D69",
+     "$520E",
+     "$62B3",
+     "$7358",
+     "$7BBC",
      "$7FFF"
     ]
    },
    {
     "first": 23,
     "words": [
-     "$1C83",
-     "$2CE7",
-     "$3D6A",
-     "$4E0E",
-     "$5EB2",
-     "$6F56",
-     "$7FBB"
+     "$1441",
+     "$24A4",
+     "$3506",
+     "$4169",
+     "$520C",
+     "$6290",
+     "$7335"
     ]
    },
    {
     "first": 38,
     "words": [
-     "$1862",
-     "$28C5",
-     "$3949",
-     "$49EC",
-     "$5A90",
-     "$6B34",
-     "$7B77"
+     "$1041",
+     "$1C83",
+     "$28E5",
+     "$3527",
+     "$45AA",
+     "$564D",
+     "$6AD2"
     ]
    },
    {
     "first": 53,
     "words": [
-     "$20C7",
-     "$350B",
-     "$494E",
-     "$59B2",
-     "$6636",
-     "$6AD7",
-     "$733B"
+     "$2082",
+     "$3926",
+     "$49CA",
+     "$5E4D",
+     "$6AD1",
+     "$7756",
+     "$7FBA"
     ]
    },
    {
@@ -253,8 +249,8 @@
    {
     "first": 88,
     "words": [
-     "$6AD7",
-     "$733B"
+     "$7756",
+     "$7FBA"
     ]
    }
   ]
@@ -336,8 +332,8 @@
   }
  ],
  "free_slot3_left": 0,
- "note": "Literal Minish Cap Temple of Droplets C1 kit (glacia_droplets_cave): 1:1 md04/ex24 full 4-tile trimless faceted rock walls with dynamic WallSel row-4 solid collision ($01), preserved lower-ledge jump rims ($28/$2A), seamless 45-deg rock diagonals (0 $0CAB cyan), 6-tile pale-marble doors & iron-slat shutters, and R1 frosted stone ceiling ($3C15).",
+ "note": "B1 Blue Ice Minish Cap Temple of Droplets C1 kit ($BE,$BF,$CD,$CE,$CF,$DC,$DD): unified cool glacier-blue BG1 upper walls (Row5 HI) & darker shaded abyssal BG2 lower walls (Row3 HI), frosted silver-ice marble doors (Row2), sparkling sky-blue crystal $5D ice (Row7 LO), dynamic WallSel row-4 solid collision ($01), preserved lower-ledge jump rims ($28/$2A), and seamless 45-deg rock diagonals (0 $0CAB cyan). B2 Deep Ice ($9E,$9F,$AE,$AF) uses sibling glacia_cave_b2_red.",
  "notes": "Glacia ice-house cave ART17 walls with proper ALTTP inner floor trim ($0AC-$0AF/$0AB), textured lower outer corner caps ($0F8/$0F9/$196), non-purple cold glacier-slate floors (Pal 3/4 HIGH), and sparkling crystal ice floor palette (Pal 7 LOW, Sheet $5D). Diagonals 009-014 use ART17 glyphs 087/08C/08F (high pal, 1A6/1A7/1A8) and 119 (low pal, 1A9). Slot-6 animation $1B0-$1BF is preserved.",
  "mc_kit": "glacia_droplets_cave",
- "allow_plum_wall_row": true
+ "sync_style": "0x81"
 }

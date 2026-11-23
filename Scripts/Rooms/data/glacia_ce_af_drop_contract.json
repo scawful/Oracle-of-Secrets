@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "source_room": "0xCE",
+  "destination_room": "0xAF",
+  "source_layer": "upper",
+  "destination_layer": "upper",
+  "fall_origins_px": [232, 176, 32, 24],
+  "arrival_offset_px": [0, 0],
+  "return_stance_px": [200, 176]
+}

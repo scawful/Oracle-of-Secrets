@@ -22,7 +22,7 @@ endif
 ; room; both the object stream and its door pointer may relocate together.
 ; The pot payload and sprite streams use their own vanilla loader operands.
 if !ENABLE_D5_GLACIA_CHUTES == 1
-macro require_glacia_bay(room,length,doors,layout,spawn,goalpot)
+macro require_glacia_bay(room,length,doors,layout,spawn,goalpot,altpot)
   !glacia_start #= read3(read3($01874C)+(<room>*3))
   !glacia_door #= read3(read3($01B6CC)+(<room>*3))
   assert (!glacia_door&$7FFFFF) == ((!glacia_start+<doors>)&$7FFFFF), "Glacia room <room> door pointer mismatch"
@@ -49,18 +49,18 @@ macro require_glacia_bay(room,length,doors,layout,spawn,goalpot)
 
   !glacia_pots #= (read2($01E6C8)<<16)|read2(read3($01E6C2)+(<room>*2))
   if <goalpot> != 0
-    assert read3(!glacia_pots) == <goalpot>, "Glacia room <room> goal pot mismatch"
+    assert read3(!glacia_pots) == <goalpot> || read3(!glacia_pots) == <altpot>, "Glacia room <room> goal pot mismatch"
     !glacia_pots #= !glacia_pots+3
   endif
   assert read2(!glacia_pots) == $FFFF, "Glacia room <room> pot layout changed"
 endmacro
 
-; room, object bytes, door offset, layout checksum, raw block, raw goal pot
-%require_glacia_bay($AE,200,188,$03BE3693,$D51418,$881450)
-%require_glacia_bay($AF,326,314,$0369ADF6,$D5110C,$000000)
-%require_glacia_bay($BF,221,215,$032F5C51,$D5100C,$880450)
-%require_glacia_bay($CF,226,218,$0090FE5C,$D51206,$88070C)
-%require_glacia_bay($DD,246,236,$0040FBBA,$D51617,$881970)
+; room, object bytes, door offset, layout checksum, raw block, raw goal pot, post-audit trimmed pot
+%require_glacia_bay($AE,200,188,$03BE3693,$D51418,$881450,$881450)
+%require_glacia_bay($AF,326,314,$0369ADF6,$D5110C,$000000,$000000)
+%require_glacia_bay($BF,221,215,$032F5C51,$D5100C,$880450,$0E0450)
+%require_glacia_bay($CF,226,218,$0090FE5C,$D51206,$88070C,$0C070C)
+%require_glacia_bay($DD,246,236,$0040FBBA,$D51617,$881970,$0C1970)
 endif
 
 pushpc

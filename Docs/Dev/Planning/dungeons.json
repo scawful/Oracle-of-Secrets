@@ -1826,8 +1826,8 @@
       "rooms": [
         {
           "id": "0x9E",
-          "name": "Glacia Estate — Big Chest Key Chamber",
-          "floor": "F1",
+          "name": "Glacia Estate — B2 NW Vault",
+          "floor": "B2",
           "grid_row": 9,
           "grid_col": 14,
           "type": "normal",
@@ -1840,7 +1840,7 @@
         {
           "id": "0x9F",
           "name": "Glacia Estate — Connector",
-          "floor": "F1",
+          "floor": "B2",
           "grid_row": 9,
           "grid_col": 15,
           "type": "connector",
@@ -1852,8 +1852,8 @@
         },
         {
           "id": "0xAC",
-          "name": "Glacia Estate — Boss Chamber",
-          "floor": "F1",
+          "name": "Glacia Estate — Boss Chamber (Twinrova)",
+          "floor": "B1",
           "grid_row": 10,
           "grid_col": 12,
           "type": "boss",
@@ -1865,8 +1865,8 @@
         },
         {
           "id": "0xAD",
-          "name": "Glacia Estate — Room $0AD",
-          "floor": "F1",
+          "name": "Glacia Estate — Boss Drop Antechamber",
+          "floor": "1F",
           "grid_row": 10,
           "grid_col": 13,
           "type": "normal",
@@ -1878,8 +1878,8 @@
         },
         {
           "id": "0xAE",
-          "name": "Glacia Estate — Room $0AE",
-          "floor": "F1",
+          "name": "Glacia Estate — B2 SW Ice Chute Hub",
+          "floor": "B2",
           "grid_row": 10,
           "grid_col": 14,
           "type": "normal",
@@ -1891,8 +1891,8 @@
         },
         {
           "id": "0xAF",
-          "name": "Glacia Estate — Room $0AF",
-          "floor": "F1",
+          "name": "Glacia Estate — B2 SE Ice Bridge Chute",
+          "floor": "B2",
           "grid_row": 10,
           "grid_col": 15,
           "type": "normal",
@@ -1904,8 +1904,8 @@
         },
         {
           "id": "0xBB",
-          "name": "Glacia Estate — Room $0BB",
-          "floor": "F1",
+          "name": "Glacia Estate — West Foyer / Maiden",
+          "floor": "1F",
           "grid_row": 11,
           "grid_col": 11,
           "type": "normal",
@@ -1917,8 +1917,8 @@
         },
         {
           "id": "0xBC",
-          "name": "Glacia Estate — Room $0BC",
-          "floor": "F1",
+          "name": "Glacia Estate — Upper Corridor",
+          "floor": "1F",
           "grid_row": 11,
           "grid_col": 12,
           "type": "normal",
@@ -1930,8 +1930,8 @@
         },
         {
           "id": "0xBD",
-          "name": "Glacia Estate — Room $0BD",
-          "floor": "F1",
+          "name": "Glacia Estate — Library",
+          "floor": "1F",
           "grid_row": 11,
           "grid_col": 13,
           "type": "normal",
@@ -1943,8 +1943,8 @@
         },
         {
           "id": "0xBE",
-          "name": "Glacia Estate — Room $0BE",
-          "floor": "F1",
+          "name": "Glacia Estate — B1 Spike & Block Wing",
+          "floor": "B1",
           "grid_row": 11,
           "grid_col": 14,
           "type": "normal",
@@ -1956,8 +1956,8 @@
         },
         {
           "id": "0xBF",
-          "name": "Glacia Estate — Room $0BF",
-          "floor": "F1",
+          "name": "Glacia Estate — B1 East L-Chute",
+          "floor": "B1",
           "grid_row": 11,
           "grid_col": 15,
           "type": "normal",
@@ -1969,11 +1969,11 @@
         },
         {
           "id": "0xCB",
-          "name": "Glacia Estate — Entrance",
-          "floor": "F1",
+          "name": "Glacia Estate — Great Hall",
+          "floor": "1F",
           "grid_row": 12,
           "grid_col": 11,
-          "type": "entrance",
+          "type": "normal",
           "palette": 19,
           "blockset": 11,
           "spriteset": 28,
@@ -1983,10 +1983,10 @@
         {
           "id": "0xCC",
           "name": "Glacia Estate — Fire Rod Chamber",
-          "floor": "F1",
+          "floor": "1F",
           "grid_row": 12,
           "grid_col": 12,
-          "type": "entrance",
+          "type": "normal",
           "palette": 19,
           "blockset": 11,
           "spriteset": 28,
@@ -1995,8 +1995,8 @@
         },
         {
           "id": "0xCD",
-          "name": "Glacia Estate — Room $0CD",
-          "floor": "F1",
+          "name": "Glacia Estate — B1 Center Conveyor Hub",
+          "floor": "B1",
           "grid_row": 12,
           "grid_col": 13,
           "type": "normal",
@@ -2009,7 +2009,7 @@
         {
           "id": "0xCE",
           "name": "Glacia Estate — Big Key Chamber",
-          "floor": "F1",
+          "floor": "B1",
           "grid_row": 12,
           "grid_col": 14,
           "type": "normal",
@@ -2021,8 +2021,8 @@
         },
         {
           "id": "0xCF",
-          "name": "Glacia Estate — Room $0CF",
-          "floor": "F1",
+          "name": "Glacia Estate — B1 Ice Block Puzzle",
+          "floor": "B1",
           "grid_row": 12,
           "grid_col": 15,
           "type": "normal",
@@ -2035,7 +2035,7 @@
         {
           "id": "0xDB",
           "name": "Glacia Estate — Entrance",
-          "floor": "F1",
+          "floor": "1F",
           "grid_row": 13,
           "grid_col": 11,
           "type": "entrance",
@@ -2047,11 +2047,11 @@
         },
         {
           "id": "0xDC",
-          "name": "Glacia Estate — Entrance",
-          "floor": "F1",
+          "name": "Glacia Estate — B1 Stair Foyer",
+          "floor": "B1",
           "grid_row": 13,
           "grid_col": 12,
-          "type": "entrance",
+          "type": "normal",
           "palette": 19,
           "blockset": 11,
           "spriteset": 41,
@@ -2060,8 +2060,8 @@
         },
         {
           "id": "0xDD",
-          "name": "Glacia Estate — Room $0DD",
-          "floor": "F1",
+          "name": "Glacia Estate — B1 South Peg & Ice Chute",
+          "floor": "B1",
           "grid_row": 13,
           "grid_col": 13,
           "type": "normal",
@@ -2076,19 +2076,24 @@
         {
           "from": "0xCC",
           "to": "0xDC",
-          "label": "North East Entrance ↔ South East Entrance"
+          "label": "1F Fire Rod Vault NW ↔ B1 Stair Foyer NW"
         },
         {
-          "from": "0xDB",
-          "to": "0xDC",
-          "label": "Main (South West) Entrance ↔ South East Entrance"
+          "from": "0xCD",
+          "to": "0xAE",
+          "label": "B1 Center Hub NW ↔ B2 SW Ice Chute NW"
+        },
+        {
+          "from": "0xCE",
+          "to": "0xAF",
+          "label": "B1 Big Key Hub NE ↔ B2 SE Ice Bridge NE"
         }
       ],
       "holewarps": [
         {
-          "from": "0xBC",
+          "from": "0xAD",
           "to": "0xAC",
-          "label": "Conveyor Toilet → Blind The Thief (Boss)"
+          "label": "Boss Drop Antechamber → Twinrova (Boss)"
         }
       ],
       "doors": [

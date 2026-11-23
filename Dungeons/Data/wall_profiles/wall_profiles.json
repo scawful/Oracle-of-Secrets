@@ -79,6 +79,12 @@
    "name": "d8_spire_marble",
    "words": "d8_spire_marble.words.json",
    "kit": "d8_spire_marble"
+  },
+  {
+   "id": 15,
+   "name": "glacia_cave_b2_red",
+   "words": "glacia_cave_b2_red.words.json",
+   "kit": "glacia_cave_b2_red"
   }
  ],
  "groups": [
@@ -135,14 +141,10 @@
    ]
   },
   {
-   "name": "glacia_cave",
+   "name": "glacia_cave_b1",
    "kind": "room_group",
    "profile": "glacia_cave_art17",
    "rooms": [
-    "09E",
-    "09F",
-    "0AE",
-    "0AF",
     "0BE",
     "0BF",
     "0CD",
@@ -150,6 +152,17 @@
     "0CF",
     "0DC",
     "0DD"
+   ]
+  },
+  {
+   "name": "glacia_cave_b2",
+   "kind": "room_group",
+   "profile": "glacia_cave_b2_red",
+   "rooms": [
+    "09E",
+    "09F",
+    "0AE",
+    "0AF"
    ]
   },
   {

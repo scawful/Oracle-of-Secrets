@@ -1,0 +1,101 @@
+{
+ "kit": "glacia_cave_b2_red",
+ "inventory_id": "N9_b2_red",
+ "verdict": "routed",
+ "profile": "glacia_cave_b2_red",
+ "base_blockset": "0x0B",
+ "share_row_kit": "glacia_cave_art17",
+ "sync_style": "0x89",
+ "rooms": [
+  "09E",
+  "09F",
+  "0AE",
+  "0AF"
+ ],
+ "expanded_palette": {
+  "copy_of": "0x08",
+  "copy_offset": "0x02D0",
+  "splices": [
+   {
+    "first": 0,
+    "words": [
+     "$0846",
+     "$146A",
+     "$1CCE",
+     "$2932",
+     "$3996",
+     "$4E5A",
+     "$6B3E"
+    ]
+   },
+   {
+    "first": 8,
+    "words": [
+     "$0C47",
+     "$20CC",
+     "$3172",
+     "$4616",
+     "$5A9A",
+     "$6F5D",
+     "$7FFF"
+    ]
+   },
+   {
+    "first": 23,
+    "words": [
+     "$0824",
+     "$0C48",
+     "$146B",
+     "$1CAE",
+     "$2912",
+     "$39B6",
+     "$4E5A"
+    ]
+   },
+   {
+    "first": 38,
+    "words": [
+     "$0423",
+     "$0826",
+     "$0C48",
+     "$148B",
+     "$20CF",
+     "$3153",
+     "$45F7"
+    ]
+   },
+   {
+    "first": 53,
+    "words": [
+     "$0826",
+     "$106B",
+     "$18AF",
+     "$2514",
+     "$3598",
+     "$4A3B",
+     "$62FE"
+    ]
+   },
+   {
+    "first": 75,
+    "words": [
+     "$0C48",
+     "$1471",
+     "$20D6",
+     "$2D3A",
+     "$41DD",
+     "$5EDF",
+     "$7BDF"
+    ]
+   },
+   {
+    "first": 88,
+    "words": [
+     "$4A3B",
+     "$62FE"
+    ]
+   }
+  ]
+ },
+ "note": "B2 Deep Ice House Red Ice kit ($9E,$9F,$AE,$AF): shares private row $18 & GlaciaCave Slot0/2/5/Anim5D sheets from glacia_cave_art17 while routing sync_style $89 through WallSel_LoadExpandedPal for unified crimson-ruby BG1/BG2 rock, deep garnet lower floor (fl1=1), pale ivory-rose marble doors, and sparkling crimson-rose $5D ice."
+}

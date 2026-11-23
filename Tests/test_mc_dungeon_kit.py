@@ -38,7 +38,8 @@ WORDS_PATH = ROOT / "Dungeons/Data/wall_profiles/glacia_cave_art17.words.json"
 WALL_PROFILES_ASM = ROOT / "Dungeons/Data/wall_profiles/wall_profiles.asm"
 ABYSS_INTERIORS_ASM = ROOT / "Dungeons/abyss_gbc_interiors.asm"
 
-CAVE_ROOMS = {0x9E, 0x9F, 0xAE, 0xAF, 0xBE, 0xBF, 0xCD, 0xCE, 0xCF, 0xDC, 0xDD}
+CAVE_ROOMS = {0xBE, 0xBF, 0xCD, 0xCE, 0xCF, 0xDC, 0xDD}
+B2_RED_CAVE_ROOMS = {0x9E, 0x9F, 0xAE, 0xAF}
 ESTATE_ROOMS = {0xAC, 0xAD, 0xBB, 0xBC, 0xBD, 0xCB, 0xCC, 0xDB}
 
 
@@ -57,10 +58,14 @@ class McDungeonKitGlaciaC1Test(unittest.TestCase):
         cmap = {int(k, 16): int(v, 16) for k, v in kit["char_map"].items()}
         tt = {int(k, 16): int(v, 16) for k, v in kit["tile_types"].items()}
 
-        # All 6 row-4 floor-edge straight-wall chars + inner corner vertex must be solid $01!
-        for base_ch in (0x023, 0x044, 0x04A, 0x04B, 0x052, 0x080, 0x09A):
+        # Outer floor-edge corner vertex stays solid $01, while all 6 row-4 inner
+        # wall-lip chars stay $00 per commit e625641d (keeps N stairs & S shutters open).
+        for base_ch in (0x09A,):
             phys = cmap[base_ch]
             self.assertEqual(tt.get(phys), 0x01, f"Row-4 wall char ${base_ch:03X}->${phys:03X} must be solid 0x01")
+        for base_ch in (0x023, 0x044, 0x04A, 0x04B, 0x052, 0x080):
+            phys = cmap[base_ch]
+            self.assertEqual(tt.get(phys), 0x00, f"Row-4 inner lip char ${base_ch:03X}->${phys:03X} must stay walkable 0x00")
 
         # Lower-ledge jump rims must stay jumpable ($28 N/S, $2A W/E)!
         for base_ch in (0x07B, 0x07C):
@@ -128,7 +133,9 @@ class McDungeonKitGlaciaC1Test(unittest.TestCase):
         for room in range(0x9E, 0xDE):
             val = bytes_list[room - 0x9E]
             if room in CAVE_ROOMS:
-                self.assertEqual(val, 0x81, f"Cave room ${room:03X} must be style $81")
+                self.assertEqual(val, 0x81, f"B1 Blue cave room ${room:03X} must be style $81")
+            elif room in B2_RED_CAVE_ROOMS:
+                self.assertEqual(val, 0x89, f"B2 Red cave room ${room:03X} must be style $89")
             elif room in ESTATE_ROOMS:
                 self.assertEqual(val, 0x82, f"Estate room ${room:03X} must be style $82")
             else:

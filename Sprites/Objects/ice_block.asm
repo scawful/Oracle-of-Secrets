@@ -105,6 +105,7 @@ Sprite_IceBlock_Prep:
   ; off camera, so a slide continues out of view instead of freezing.
   LDA.b #$80 : STA.w SprDefl, X
   JSR IceBlock_CF_LoadSolved
+  JSL Sprite_Get_16_bit_Coords
 if !D5_ACTIVE_ICE_CHUTES == 1
   STZ.w SprMiscB, X
   STZ.w SprTimerC, X
@@ -160,7 +161,7 @@ elseif !D5_ACTIVE_ICE_CHUTES == 1
   JSR IceBlock_IsPitRoom : BEQ .no_damage
 endif
   JSL Sprite_CheckDamageFromPlayer : BCC .no_damage
-if !ENABLE_D5_BF_PIT_RESET == 1
+if !D5_ACTIVE_ICE_CHUTES == 1
   .reset_feedback
     ; Poof at the old location before restoring the cached spawn. Both native
     ; helpers preserve X; SFX3 keeps the short reset cue separate from the slash.
@@ -176,7 +177,7 @@ endif
   .no_damage
 
   JSR IceBlock_CF_LiftGoalPot
-  STZ.w $0642
+  JSR IceBlock_ResetHoldSwitchIfFirst
   JSR Sprite_IceBlock_CheckForSwitch : BCC .no_switch
     STZ.w SprXSpeed, X : STZ.w SprYSpeed, X
     LDA.b #$01 : STA.w $0642
@@ -549,9 +550,9 @@ IceBlock_PitStep:
   STZ.w SprXSpeed, X : STZ.w SprYSpeed, X
   STZ.w SprXRound, X : STZ.w SprYRound, X
   STZ.w SprTimerA, X : STZ.w SprMiscA, X : STZ.w SprMiscC, X
-  STZ.w $0642
   LDA.b #$01 : STA.w SprMiscB, X
   LDA.b #$10 : STA.w SprTimerC, X
+  JSR IceBlock_ClearHoldSwitchIfOnly
   .falling
   LDA.w SprTimerC, X : BNE .waiting
   LDA.w SprMiscD, X : STA.w SprX, X
@@ -614,8 +615,9 @@ Statue_BlockSprites:
   LDY.b #$0F
 
   .next
-  ; SPRITE 1C
+  ; SPRITE 1C / D5 (don't recoil other statues or sibling ice blocks)
   LDA.w SprType, Y : CMP.b #$1C : BEQ .skip
+    CMP.b #$D5 : BEQ .skip
     CPY.w SprSlot : BEQ .skip
       TYA : EOR.b $1A : AND.b #$01 : BNE .skip
         LDA.w SprState, Y : CMP.b #$09 : BCC .skip
@@ -641,7 +643,7 @@ Statue_BlockSprites:
 
   PHY
   LDA.b #$20
-  JSL Sprite_CheckSlopedTileCollision ; JSR Sprite_ProjectSpeedTowardsLocation
+  JSL Sprite_ProjectSpeedTowardsEntityLong
   PLY
 
   LDA.b $00 : STA.w SprYRecoil, Y
@@ -655,6 +657,50 @@ Statue_BlockSprites:
 
   RTS
 }
+
+; Clear $0642 once per frame before any active block checks its switch.
+; Sprite_Main walks slots 15..0, so skip the clear if any higher-slot active
+; Statue ($1C) or non-falling IceBlock ($D5) already cleared/evaluated $0642.
+IceBlock_ResetHoldSwitchIfFirst:
+{
+  PHY
+  LDY.b #$0F
+.scan
+  CPY.w SprSlot : BEQ .clear : BCC .clear
+  LDA.w SprState, Y : CMP.b #$09 : BNE .next
+  LDA.w SprType, Y : CMP.b #$1C : BEQ .keep
+  CMP.b #$D5 : BNE .next
+  LDA.w SprMiscB, Y : BEQ .keep
+.next
+  DEY : BPL .scan
+.clear
+  STZ.w $0642
+.keep
+  PLY
+  RTS
+}
+
+if !D5_ACTIVE_ICE_CHUTES == 1
+; When an IceBlock begins falling into a pit, clear $0642 only if no other
+; active Statue ($1C) or non-falling IceBlock ($D5) exists in the room.
+IceBlock_ClearHoldSwitchIfOnly:
+{
+  PHY
+  LDY.b #$0F
+.scan
+  CPY.w SprSlot : BEQ .next
+  LDA.w SprState, Y : CMP.b #$09 : BNE .next
+  LDA.w SprType, Y : CMP.b #$1C : BEQ .keep
+  CMP.b #$D5 : BNE .next
+  LDA.w SprMiscB, Y : BEQ .keep
+.next
+  DEY : BPL .scan
+  STZ.w $0642
+.keep
+  PLY
+  RTS
+}
+endif
 
 ; =========================================================
 ; Drawing - Renders the 16x16 ice block using 4 8x8 tiles
@@ -678,6 +724,9 @@ if !D5_ACTIVE_ICE_CHUTES == 1
     .sink
     LDA.b #$10 : SEC : SBC.w SprTimerC, X : LSR A
     CLC : ADC.b $02 : STA.b $02
+    BCC .sink_no_carry
+      INC.b $03
+    .sink_no_carry
   .visible
 endif
   JSL Sprite_OAM_AllocateDeferToPlayer

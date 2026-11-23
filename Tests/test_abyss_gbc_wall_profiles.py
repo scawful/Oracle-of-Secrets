@@ -476,7 +476,8 @@ class AbyssGbcWallProfileCompiledCpuTests(unittest.TestCase):
         try:
             for room, pname, kname in (
                 (0x0DB, "glacia_frozen_timber", "glacia_estate_timber"),
-                (0x09E, "glacia_cave_art17", "glacia_cave_art17"),
+                (0x0BE, "glacia_cave_art17", "glacia_cave_art17"),
+                (0x09E, "glacia_cave_b2_red", "glacia_cave_art17"),
             ):
                 doc = json.loads((PROFILES_DIR / f"{pname}.words.json").read_text())
                 cmap = kits[kname]["_cmap"]

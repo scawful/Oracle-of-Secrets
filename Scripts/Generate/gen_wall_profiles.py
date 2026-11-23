@@ -625,6 +625,7 @@ def load_kits() -> list[dict]:
         if k.get("verdict") not in VERDICTS:
             raise SystemExit(f"{f.name}: verdict must be one of {VERDICTS}")
         row = hx(k.get("private_row"))
+        shared_row_kit = k.get("share_row_kit")
         pal = k.get("palette")
         epal = k.get("expanded_palette")
         sheets = k.get("sheets") or []
@@ -632,6 +633,8 @@ def load_kits() -> list[dict]:
         sync_st = hx(k.get("sync_style"))
         cmap = {int(c, 16): int(n, 16) for c, n in (k.get("char_map") or {}).items()}
         types = {int(c, 16): hx(t) for c, t in (k.get("tile_types") or {}).items()}
+        if shared_row_kit is not None and (row is not None or sheets or cmap or types):
+            raise SystemExit(f"{f.name}: share_row_kit cannot also specify private_row, sheets, char_map or tile_types")
         if (sheets or cmap) and row is None:
             raise SystemExit(f"{f.name}: sheets and char_map need a private_row")
         if types and row is None and sync_st is None:
@@ -650,9 +653,9 @@ def load_kits() -> list[dict]:
         if row is not None and row not in PRIVATE_ROWS:
             raise SystemExit(f"{f.name}: private_row must be one of "
                              + ", ".join(f"${r:02X}" for r in PRIVATE_ROWS))
-        if (row is not None or pal or epal or oosg_remaps) and not k.get("profile"):
-            raise SystemExit(f"{f.name}: a kit with a private row, palette or oosg_remaps needs a profile")
-        if (row is not None or pal or epal or oosg_remaps) and k["verdict"] not in ("routed", "partial"):
+        if (row is not None or shared_row_kit is not None or pal or epal or oosg_remaps) and not k.get("profile"):
+            raise SystemExit(f"{f.name}: a kit with a private row, shared row, palette or oosg_remaps needs a profile")
+        if (row is not None or shared_row_kit is not None or pal or epal or oosg_remaps) and k["verdict"] not in ("routed", "partial"):
             raise SystemExit(f"{f.name}: only routed/partial kits may claim a row, palette or oosg_remaps")
         slots_seen = set()
         for s in sheets:
@@ -712,8 +715,16 @@ def load_kits() -> list[dict]:
                 if used & rng or max(rng) >= PAL_WORDS:
                     raise SystemExit(f"{f.name}: expanded_palette splices overlap or exceed {PAL_WORDS} words")
                 used |= rng
-        k["_row"], k["_cmap"], k["_types"] = row, cmap, types
+        k["_row"], k["_cmap"], k["_types"], k["_shared_kit"] = row, cmap, types, None
         kits.append(k)
+    by_kit = {k["kit"]: k for k in kits}
+    for k in kits:
+        sr = k.get("share_row_kit")
+        if sr is not None:
+            src = by_kit.get(sr)
+            if src is None or src["_row"] is None:
+                raise SystemExit(f"{k['kit']}: share_row_kit {sr!r} must name a kit with a private_row")
+            k["_shared_kit"] = src
     routed = sorted((k for k in kits if k["_row"] is not None), key=lambda k: k["_row"])
     rows = [k["_row"] for k in routed]
     if rows != list(range(KIT_ROW0, KIT_ROW0 + len(rows))):
@@ -779,7 +790,7 @@ def bind_kits(profiles: list[dict], kits: list[dict]) -> dict[str, dict]:
             raise SystemExit(f"kit {k['kit']} is bound to two profiles")
         bound[p["name"]] = k
     for k in kits:
-        if (k["_row"] is not None or k.get("palette")) and k.get("profile") not in bound:
+        if (k["_row"] is not None or k.get("share_row_kit") or k.get("palette") or k.get("expanded_palette") or k.get("oosg_remaps")) and k.get("profile") not in bound:
             raise SystemExit(f"kit {k['kit']} has a route but no profile binds it")
     return bound
 
@@ -804,9 +815,11 @@ def render() -> str:
             if len(vals) != span_words(o):
                 raise SystemExit(f"{p['words']}: object {o:03X} needs {span_words(o)} words")
         kit = bound.get(p["name"])
-        if kit and kit["_cmap"]:
-            cmap = kit["_cmap"]
-            cls = {o: [(w & ~0x3FF) | cmap.get(w & 0x3FF, w & 0x3FF) for w in vals]
+        eff_cmap = kit["_cmap"] if kit and kit["_cmap"] else (
+            kit["_shared_kit"]["_cmap"] if kit and kit.get("_shared_kit") else {}
+        )
+        if eff_cmap:
+            cls = {o: [(w & ~0x3FF) | eff_cmap.get(w & 0x3FF, w & 0x3FF) for w in vals]
                    for o, vals in cls.items()}
         words_by_profile.append((p, doc, cls, kit))
 
@@ -899,19 +912,27 @@ def render() -> str:
         route = []
         if k["_row"] is not None:
             route.append(f"row ${k['_row']:02X} (kit {k['_index']})")
+        elif k.get("_shared_kit") is not None:
+            sk = k["_shared_kit"]
+            route.append(f"row ${sk['_row']:02X} (shared from {sk['kit']})")
         if k.get("palette"):
             route.append(f"palette ${hx(k['palette']['id']):02X}")
+        elif k.get("expanded_palette"):
+            route.append(f"expanded_palette (sync ${hx(k['sync_style']):02X})")
         E(f"; kit {k['kit']} [{k['verdict']}] profile {k.get('profile') or '-'}: "
           + (", ".join(route) if route else "no route"))
-    has_route = any(k["_row"] is not None or k.get("palette") for k in kits)
+    has_route = any(k["_row"] is not None or k.get("palette") or k.get("share_row_kit") or k.get("expanded_palette") for k in kits)
     E(f"!WALLSEL_GFX = {1 if has_route else 0}")
     E(f"!WALLSEL_KIT_ROW0 = ${KIT_ROW0:02X}")
     E(f"!WALLSEL_KIT_COUNT = {len(routed)}")
     bs = [0xFF] * len(profiles)
     pl = [0xFF] * len(profiles)
     for p, _doc, _cls, k in words_by_profile:
-        if k and k["_row"] is not None:
-            bs[p["id"] - 1] = k["_row"]
+        row_eff = k["_row"] if k and k["_row"] is not None else (
+            k["_shared_kit"]["_row"] if k and k.get("_shared_kit") is not None else None
+        )
+        if row_eff is not None:
+            bs[p["id"] - 1] = row_eff
         if k and k.get("palette"):
             pl[p["id"] - 1] = hx(k["palette"]["id"])
     E("WallSel_ProfileBlockset:  ; private row per profile-1, $FF = keep the header blockset")
@@ -1047,20 +1068,23 @@ def render_kits() -> str:
     E("  !wsk_r #= !wsk_r+1")
     E("endwhile")
     E("")
-    routed = [k for k in kits if k["_row"] is not None or k.get("palette")]
+    routed = [k for k in kits if k["_row"] is not None or k.get("palette") or k.get("share_row_kit")]
     for k in routed:
-        base_bs = hx(k.get("base_blockset"))
-        base_pal = hx(k["palette"]["copy_of"]) if k.get("palette") else None
+        sk = k.get("_shared_kit")
+        base_bs = hx(k.get("base_blockset") or (sk.get("base_blockset") if sk else None))
+        pal_src = k.get("palette") or k.get("expanded_palette")
+        base_pal = hx(pal_src["copy_of"]) if pal_src else None
         pid = pid_of[k["profile"]]
         E(f"; ---- kit {k['kit']} -> profile {pid} {k['profile']} ----")
         for r in (r for r in range(ROOM_COUNT) if room_profile[r] == pid):
             h = f"($220000|read2($228000+${r * 2:03X}))"
             conds = []
-            if k["_row"] is not None:
+            if k["_row"] is not None or sk is not None:
                 conds.append(f"read1({h}+2) == ${base_bs:02X}")
             if base_pal is not None:
                 conds.append(f"read1($0ED460+(read1({h}+1)*4)) == ${base_pal:02X}")
-            E(f"assert {' && '.join(conds)}, \"room ${r:03X} header no longer matches kit {k['kit']}\"")
+            if conds:
+                E(f"assert {' && '.join(conds)}, \"room ${r:03X} header no longer matches kit {k['kit']}\"")
         if k["_row"] is not None:
             row_a = AA2_ROWS + k["_row"] * 4
             src_a = AA2_ROWS + base_bs * 4

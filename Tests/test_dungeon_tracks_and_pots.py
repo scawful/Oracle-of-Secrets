@@ -758,6 +758,7 @@ class WallProfileParityTests(unittest.TestCase):
             "d1_grotto_floor",
             "glacia_frozen_timber",
             "glacia_cave_art17",
+            "glacia_cave_b2_red",
             "abyss_gbc_ee_p5",
             "abyss_gbc_ee_p3",
             "abyss_gbc_ec_p5",
@@ -765,10 +766,14 @@ class WallProfileParityTests(unittest.TestCase):
             "d6_goron_timber",
             "d6_goron_faceted",
             "d4_zora_dark",
+            "d8_aether_sandstone",
+            "castle_beam",
+            "hos_timber_a",
+            "d8_spire_marble",
         }
         self.assertEqual({p["name"] for p in profiles}, expected_names)
-        self.assertEqual(len(profiles), 10)
-        self.assertEqual([p["id"] for p in profiles], list(range(1, 11)))
+        self.assertEqual(len(profiles), 15)
+        self.assertEqual([p["id"] for p in profiles], list(range(1, 16)))
 
         for p in profiles:
             wpath = ROOT / "Dungeons" / "Data" / "wall_profiles" / p["words"]
@@ -794,9 +799,13 @@ class WallProfileParityTests(unittest.TestCase):
                 "d1_grotto_floor",
                 "glacia_frozen_timber",
                 "glacia_cave_art17",
+                "glacia_cave_b2_red",
                 "d6_goron_timber",
                 "d6_goron_faceted",
                 "d4_zora_dark",
+                "d8_aether_sandstone",
+                "hos_timber_a",
+                "d8_spire_marble",
             },
         )
         seen_rooms: set[int] = set()

@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "room_id": "0xAD",
+  "routes": [
+    {
+      "name": "South shutter to NW corner pot (37,40) lift stance",
+      "layer": "upper",
+      "from_px": [368, 448],
+      "to_px": [296, 336],
+      "expect_walk": true,
+      "intent": "Link approaches the NW boss-prep pot cleanly past the pillar perimeter."
+    },
+    {
+      "name": "South shutter to NE corner pot (57,40) lift stance",
+      "layer": "upper",
+      "from_px": [368, 448],
+      "to_px": [456, 336],
+      "expect_walk": true,
+      "intent": "Link approaches the NE boss-prep pot cleanly past the pillar perimeter."
+    },
+    {
+      "name": "South shutter to center cracked drop target (46,47)",
+      "layer": "upper",
+      "from_px": [368, 448],
+      "to_px": [368, 376],
+      "expect_walk": true,
+      "intent": "Path to bombable floor center remains completely unobstructed."
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "room_id": "0x9E",
+  "routes": [
+    {
+      "name": "SE entrance to unlocked north door (46,36)",
+      "layer": "upper",
+      "from_px": [368, 448],
+      "to_px": [368, 320],
+      "expect_walk": true,
+      "intent": "Link traverses the SE corridor straight to the unlocked north door to NE."
+    },
+    {
+      "name": "SW entrance corridor to NW compass vault stone floor",
+      "layer": "upper",
+      "from_px": [112, 448],
+      "to_px": [112, 192],
+      "expect_walk": true,
+      "intent": "Normal west progression through SW bridge to NW chest foyer stays intact."
+    },
+    {
+      "name": "SE corridor isolated from SW bridge",
+      "layer": "upper",
+      "from_px": [368, 448],
+      "to_px": [112, 448],
+      "expect_walk": false,
+      "intent": "East key-gated loop stays separate from the free west corridor."
+    }
+  ]
+}

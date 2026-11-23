@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "room_id": "0xBE",
+  "routes": [
+    {
+      "name": "South entrance to (43,56) magic pot lift face (east)",
+      "layer": "upper",
+      "from_px": [368, 448],
+      "to_px": [360, 448],
+      "expect_walk": true,
+      "intent": "Link reaches the east side of the corner sill pot cleanly from the south door."
+    },
+    {
+      "name": "West door to (43,56) magic pot lift face (north)",
+      "layer": "upper",
+      "from_px": [312, 376],
+      "to_px": [344, 424],
+      "expect_walk": true,
+      "intent": "Link reaches the north lift face of the (43,56) pot cleanly from the west door."
+    },
+    {
+      "name": "East retreat corridor to SE floor",
+      "layer": "upper",
+      "from_px": [448, 384],
+      "to_px": [368, 448],
+      "expect_walk": true,
+      "intent": "Returning west from $BF enters $BE SE floor cleanly around the pot."
+    },
+    {
+      "name": "SE foyer blocked from NW chest platform",
+      "layer": "upper",
+      "from_px": [368, 448],
+      "to_px": [64, 80],
+      "expect_walk": false,
+      "intent": "Corner pot placement does not bridge or break upper/west puzzle isolation."
+    }
+  ]
+}

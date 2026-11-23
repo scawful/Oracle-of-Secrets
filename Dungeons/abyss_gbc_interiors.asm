@@ -76,7 +76,7 @@ AbyssGbc_RemapBg:
   REP #$20 : AND.w #$00FF : TAX : SEP #$20
   LDA.l GlaciaCave_RoomStyle,X : BNE + : JMP .pop_early : +
   CMP.b #$82 : BNE + : JMP .estate : +
-  CMP.b #$81 : BEQ + : JMP .pop_early : +
+  CMP.b #$81 : BEQ + : CMP.b #$89 : BEQ + : JMP .pop_early : +
   LDA 1,S                       ; sheet ID (low byte of the pushed X)
   CMP.b #$61 : BEQ .glacia_s0
   CMP.b #$14 : BEQ .glacia_s2
@@ -225,8 +225,9 @@ AbyssGbc_PalWrap:
 ; Exit: A (8-bit) = style of room $A0 under the same gate as AbyssGbc_RemapBg:
 ;   $00     = vanilla art
 ;   $01-$7F = Eon Abyss GBC style (sheets + palette)
-;   $81     = Light-World D5 Glacia Caves (Slot 0/2/5 + Anim $5D, WallSel Pal $24)
+;   $81     = Light-World D5 Glacia B1 Blue Caves (Slot 0/2/5 + Anim $5D, WallSel Pal $24)
 ;   $82     = Light-World D5 Glacia Estate House (Slot 0/2/5, WallSel Pal $26)
+;   $89     = Light-World D5 Glacia B2 Red Caves (Slot 0/2/5 + Anim $5D, WallSel ExpandedPal)
 ; Entry M=8, X=8. Clobbers X.
 AbyssGbc_GetStyle:
 {
@@ -265,12 +266,12 @@ AbyssGbc_GetStyle:
   RTS
 }
 
-; 64-byte style table for rooms $009E-$00DD ($81 = Glacia Caves, $82 = Glacia Estate, $00 = other).
+; 64-byte style table for rooms $009E-$00DD ($81 = Glacia B1 Blue Caves, $89 = B2 Red Caves, $82 = Glacia Estate, $00 = other).
 GlaciaCave_RoomStyle:
-  db $81, $81, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $82 ; $9E-$AD ($9E,$9F cave; $AC,$AD estate)
-  db $81, $81, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $82, $82 ; $AE-$BD ($AE,$AF cave; $BB-$BD estate)
-  db $81, $81, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $82, $81 ; $BE-$CD ($BE,$BF,$CD cave; $CB,$CC estate)
-  db $81, $81, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $81, $81 ; $CE-$DD ($CE,$CF,$DC,$DD cave; $DB estate)
+  db $89, $89, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $82 ; $9E-$AD ($9E,$9F B2 red; $AC,$AD estate)
+  db $89, $89, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $82, $82 ; $AE-$BD ($AE,$AF B2 red; $BB-$BD estate)
+  db $81, $81, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $82, $81 ; $BE-$CD ($BE,$BF,$CD B1 blue; $CB,$CC estate)
+  db $81, $81, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $81, $81 ; $CE-$DD ($CE,$CF,$DC,$DD B1 blue; $DB estate)
 
 ; Replaces REP #$30 : LDA.w #$2000 : STA.w VMADDR at $00E219. Every full BG
 ; sheet load passes here, so the recorded style always matches VRAM.

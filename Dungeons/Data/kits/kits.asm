@@ -9,7 +9,7 @@
 ; d8_aether_sandstone (D8SP) [routed]: D8 Aether Spire Palace-of-Winds Sandstone kit (OOSG World-3 $EC Slot-1, sync_style $86). Relocates 56 mc_sandstone glyphs into free Slot-1 cells $040..$077 (preserving $078..$07F, 100% of Slot-3 $E9 sky cracks/cliffs/floors, Slot-4 $EB clouds, and Slot-6 $ED pipes). Consumes 0 PRIVATE_ROWS, 0 PRIVATE_PALETTES, and 0 B Bank $2B; AbyssGbc_SyncStyle guarantees full 8-slot reload and palette restore across D8 <-> $8C/$9C/$CA boundaries.
 ; d8_spire_marble (D8SM) [routed]: D8 Aether Spire Celestial Ivory-Marble Wall & Whole-Family Door Kit (OOSG World-3 $EE/$EF/$F0/$F1, sync_style $88). Separates D8's 11 rooms from Room $00F7 Wind Tribe Temple warm golden sandstone ($EC, sync_style $86). Preserves Slot 3 $E9 sky cracks/cliffs, Slot 4 $EB rolling clouds, Slot 6 $ED golden pipes (Row 5 LO), chests (Row 6 LO), and 0 B Bank $2B delta.
 ; dragon_ship_timber (N5) [in_base]: Dragon ship timber (b9296cc0) is identical to base 5d6b461b for these rooms: 0 edited selector classes, 0 slot-3 glyph changes, 0 palette words (extract-kit probe 2026-11-08). Nothing to route; the base already draws it.
-; glacia_cave_art17 (N9) [partial]: Literal Minish Cap Temple of Droplets C1 kit (glacia_droplets_cave): 1:1 md04/ex24 full 4-tile trimless faceted rock walls with dynamic WallSel row-4 solid collision ($01), preserved lower-ledge jump rims ($28/$2A), seamless 45-deg rock diagonals (0 $0CAB cyan), 6-tile pale-marble doors & iron-slat shutters, and R1 frosted stone ceiling ($3C15).
+; glacia_cave_art17 (N9) [partial]: B1 Blue Ice Minish Cap Temple of Droplets C1 kit ($BE,$BF,$CD,$CE,$CF,$DC,$DD): unified cool glacier-blue BG1 upper walls (Row5 HI) & darker shaded abyssal BG2 lower walls (Row3 HI), frosted silver-ice marble doors (Row2), sparkling sky-blue crystal $5D ice (Row7 LO), dynamic WallSel row-4 solid collision ($01), preserved lower-ledge jump rims ($28/$2A), and seamless 45-deg rock diagonals (0 $0CAB cyan). B2 Deep Ice ($9E,$9F,$AE,$AF) uses sibling glacia_cave_b2_red.
 ;   blocked object 090: not a selector class: the candidate draws other words in rooms 09E 09F 0AE 0AF 0BE 0CD 0CF 0DC 0DD
 ;   blocked object 091: not a selector class: the candidate draws other words in rooms 09E 09F 0AE 0AF 0BE 0BF 0CD 0DC 0DD
 ;   blocked object 0B6: not a selector class: the candidate draws other words in rooms 09E 09F 0AE 0AF 0BE 0CD 0CE 0CF 0DC 0DD
@@ -19,6 +19,7 @@
 ;   blocked object 116: not a selector class: the candidate draws other words in rooms 0CE
 ;   blocked object 117: not a selector class: the candidate draws other words in rooms 0CE
 ;   blocked object FE7: not a selector class: the candidate draws other words in rooms 0AE
+; glacia_cave_b2_red (N9_b2_red) [routed]: B2 Deep Ice House Red Ice kit ($9E,$9F,$AE,$AF): shares private row $18 & GlaciaCave Slot0/2/5/Anim5D sheets from glacia_cave_art17 while routing sync_style $89 through WallSel_LoadExpandedPal for unified crimson-ruby BG1/BG2 rock, deep garnet lower floor (fl1=1), pale ivory-rose marble doors, and sparkling crimson-rose $5D ice.
 ; glacia_estate_timber (N8) [routed]: Glacia estate frozen timber (ce525155); glyphs copied into free slot-3 chars of a sheet-0B copy. Re-extracted on base 5d6b461b (origin 837bd18c) so the fancy-exit chars stay vanilla. Native sheet-0B floor glyphs restored; displaced wall glyphs retain their high palette half in static slot-6 cells. Slot-6 animation $1B0-$1BF is preserved. Diagonals 009-014 use the v6 donor (4ea40cdb) five-glyph family in free slot-6 cells 190/191/1A6/1A7/1A8; 1A8 coping retinted 1->5 7->4 6->6 (scawful pick 2026-11-15, no white).
 ; hos_timber_a (W6-A) [routed]: Option A: Sacred Warm Timber / Maku Heartwood — Wave 6 Gate-3 preview via WallSel_RemapBg (row $1C, sync $87, Bank $45, zero $DF-$FE sheets consumed).
 ; zora_dark_v10 (N2) [routed]: D4 Zora Temple dark completion-v10 walls (N2). Relocates 4 high-palette Slot-0 tiles (01E/01F/022/032 -> 0C8/0D4/0D5/0D6) into free Slot-3 cells and updates 0C1/0D2 in place. Uses WallSel Row $19 + Palette $1A + WallSel_RemapBg Slot-3 redirect ($08 -> Bank $45 stream) so 0 global $DF-$FE sheet IDs are consumed and Kalyxo Castle (blk=$01) + Zora Chambers ($105) have 0 px bleed.
@@ -87,16 +88,16 @@ assert pc() == $1BE3DC, "kit palette must be exactly 90 words"
 pullpc
 
 ; ---- kit d6_goron_faceted -> profile 9 d6_goron_faceted ----
-assert read1(($220000|read2($228000+$0D2))+2) == $04, "room $069 header no longer matches kit d6_goron_faceted"
-assert read1(($220000|read2($228000+$150))+2) == $04, "room $0A8 header no longer matches kit d6_goron_faceted"
-assert read1(($220000|read2($228000+$152))+2) == $04, "room $0A9 header no longer matches kit d6_goron_faceted"
-assert read1(($220000|read2($228000+$170))+2) == $04, "room $0B8 header no longer matches kit d6_goron_faceted"
-assert read1(($220000|read2($228000+$172))+2) == $04, "room $0B9 header no longer matches kit d6_goron_faceted"
-assert read1(($220000|read2($228000+$190))+2) == $04, "room $0C8 header no longer matches kit d6_goron_faceted"
-assert read1(($220000|read2($228000+$1AE))+2) == $04, "room $0D7 header no longer matches kit d6_goron_faceted"
-assert read1(($220000|read2($228000+$1B0))+2) == $04, "room $0D8 header no longer matches kit d6_goron_faceted"
-assert read1(($220000|read2($228000+$1B2))+2) == $04, "room $0D9 header no longer matches kit d6_goron_faceted"
-assert read1(($220000|read2($228000+$1B4))+2) == $04, "room $0DA header no longer matches kit d6_goron_faceted"
+assert read1(($220000|read2($228000+$0D2))+2) == $04 && read1($0ED460+(read1(($220000|read2($228000+$0D2))+1)*4)) == $0E, "room $069 header no longer matches kit d6_goron_faceted"
+assert read1(($220000|read2($228000+$150))+2) == $04 && read1($0ED460+(read1(($220000|read2($228000+$150))+1)*4)) == $0E, "room $0A8 header no longer matches kit d6_goron_faceted"
+assert read1(($220000|read2($228000+$152))+2) == $04 && read1($0ED460+(read1(($220000|read2($228000+$152))+1)*4)) == $0E, "room $0A9 header no longer matches kit d6_goron_faceted"
+assert read1(($220000|read2($228000+$170))+2) == $04 && read1($0ED460+(read1(($220000|read2($228000+$170))+1)*4)) == $0E, "room $0B8 header no longer matches kit d6_goron_faceted"
+assert read1(($220000|read2($228000+$172))+2) == $04 && read1($0ED460+(read1(($220000|read2($228000+$172))+1)*4)) == $0E, "room $0B9 header no longer matches kit d6_goron_faceted"
+assert read1(($220000|read2($228000+$190))+2) == $04 && read1($0ED460+(read1(($220000|read2($228000+$190))+1)*4)) == $0E, "room $0C8 header no longer matches kit d6_goron_faceted"
+assert read1(($220000|read2($228000+$1AE))+2) == $04 && read1($0ED460+(read1(($220000|read2($228000+$1AE))+1)*4)) == $0E, "room $0D7 header no longer matches kit d6_goron_faceted"
+assert read1(($220000|read2($228000+$1B0))+2) == $04 && read1($0ED460+(read1(($220000|read2($228000+$1B0))+1)*4)) == $0E, "room $0D8 header no longer matches kit d6_goron_faceted"
+assert read1(($220000|read2($228000+$1B2))+2) == $04 && read1($0ED460+(read1(($220000|read2($228000+$1B2))+1)*4)) == $0E, "room $0D9 header no longer matches kit d6_goron_faceted"
+assert read1(($220000|read2($228000+$1B4))+2) == $04 && read1($0ED460+(read1(($220000|read2($228000+$1B4))+1)*4)) == $0E, "room $0DA header no longer matches kit d6_goron_faceted"
 assert read1($00E093) == $02, "kit d6_goron_faceted slot 0 source is not sheet $02"
 assert read1($00E094) == $03, "kit d6_goron_faceted slot 1 source is not sheet $03"
 assert read1($00E095) == $12, "kit d6_goron_faceted slot 2 source is not sheet $12"
@@ -148,10 +149,6 @@ assert pc() == $1BE10C, "kit palette must be exactly 90 words"
 pullpc
 
 ; ---- kit glacia_cave_art17 -> profile 3 glacia_cave_art17 ----
-assert read1(($220000|read2($228000+$13C))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$13C))+1)*4)) == $08, "room $09E header no longer matches kit glacia_cave_art17"
-assert read1(($220000|read2($228000+$13E))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$13E))+1)*4)) == $08, "room $09F header no longer matches kit glacia_cave_art17"
-assert read1(($220000|read2($228000+$15C))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$15C))+1)*4)) == $08, "room $0AE header no longer matches kit glacia_cave_art17"
-assert read1(($220000|read2($228000+$15E))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$15E))+1)*4)) == $08, "room $0AF header no longer matches kit glacia_cave_art17"
 assert read1(($220000|read2($228000+$17C))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$17C))+1)*4)) == $08, "room $0BE header no longer matches kit glacia_cave_art17"
 assert read1(($220000|read2($228000+$17E))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$17E))+1)*4)) == $08, "room $0BF header no longer matches kit glacia_cave_art17"
 assert read1(($220000|read2($228000+$19A))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$19A))+1)*4)) == $08, "room $0CD header no longer matches kit glacia_cave_art17"
@@ -168,23 +165,29 @@ pullpc
 assert read2($1BEC53) == $02D0, "kit glacia_cave_art17 palette source $08 offset moved"
 pushpc
 org $1BE3DC ; @hook module=Dungeons kind=data protected_size=180
-  dw $20C7, $494E, $5DF3, $6A58, $76DC, $7B9E
-  dw $7FFF, read2($1BDA12), $20C7, $494E, $5DF3, $6A58
-  dw $76DC, $7B9E, $7FFF, read2($1BDA22), read2($1BDA24), read2($1BDA26)
-  dw read2($1BDA28), read2($1BDA2A), read2($1BDA2C), read2($1BDA2E), read2($1BDA30), $1C83
-  dw $2CE7, $3D6A, $4E0E, $5EB2, $6F56, $7FBB
+  dw $20A3, $3947, $49AA, $5A4E, $6AD2, $7757
+  dw $7FDD, read2($1BDA12), $20A3, $3D69, $520E, $62B3
+  dw $7358, $7BBC, $7FFF, read2($1BDA22), read2($1BDA24), read2($1BDA26)
+  dw read2($1BDA28), read2($1BDA2A), read2($1BDA2C), read2($1BDA2E), read2($1BDA30), $1441
+  dw $24A4, $3506, $4169, $520C, $6290, $7335
   dw read2($1BDA40), read2($1BDA42), read2($1BDA44), read2($1BDA46), read2($1BDA48), read2($1BDA4A)
-  dw read2($1BDA4C), read2($1BDA4E), $1862, $28C5, $3949, $49EC
-  dw $5A90, $6B34, $7B77, read2($1BDA5E), read2($1BDA60), read2($1BDA62)
-  dw read2($1BDA64), read2($1BDA66), read2($1BDA68), read2($1BDA6A), read2($1BDA6C), $20C7
-  dw $350B, $494E, $59B2, $6636, $6AD7, $733B
+  dw read2($1BDA4C), read2($1BDA4E), $1041, $1C83, $28E5, $3527
+  dw $45AA, $564D, $6AD2, read2($1BDA5E), read2($1BDA60), read2($1BDA62)
+  dw read2($1BDA64), read2($1BDA66), read2($1BDA68), read2($1BDA6A), read2($1BDA6C), $2082
+  dw $3926, $49CA, $5E4D, $6AD1, $7756, $7FBA
   dw read2($1BDA7C), read2($1BDA7E), read2($1BDA80), read2($1BDA82), read2($1BDA84), read2($1BDA86)
   dw read2($1BDA88), read2($1BDA8A), read2($1BDA8C), read2($1BDA8E), read2($1BDA90), read2($1BDA92)
   dw read2($1BDA94), read2($1BDA96), read2($1BDA98), $24A4, $5188, $69CB
   dw $7A6E, $7EF2, $7F79, $7FFE, read2($1BDAA8), read2($1BDAAA)
-  dw read2($1BDAAC), read2($1BDAAE), read2($1BDAB0), read2($1BDAB2), $6AD7, $733B
+  dw read2($1BDAAC), read2($1BDAAE), read2($1BDAB0), read2($1BDAB2), $7756, $7FBA
 assert pc() == $1BE490, "kit palette must be exactly 90 words"
 pullpc
+
+; ---- kit glacia_cave_b2_red -> profile 15 glacia_cave_b2_red ----
+assert read1(($220000|read2($228000+$13C))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$13C))+1)*4)) == $08, "room $09E header no longer matches kit glacia_cave_b2_red"
+assert read1(($220000|read2($228000+$13E))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$13E))+1)*4)) == $08, "room $09F header no longer matches kit glacia_cave_b2_red"
+assert read1(($220000|read2($228000+$15C))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$15C))+1)*4)) == $08, "room $0AE header no longer matches kit glacia_cave_b2_red"
+assert read1(($220000|read2($228000+$15E))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$15E))+1)*4)) == $08, "room $0AF header no longer matches kit glacia_cave_b2_red"
 
 ; ---- kit glacia_estate_timber -> profile 2 glacia_frozen_timber ----
 assert read1(($220000|read2($228000+$158))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$158))+1)*4)) == $08, "room $0AC header no longer matches kit glacia_estate_timber"
@@ -223,8 +226,8 @@ assert pc() == $1BE544, "kit palette must be exactly 90 words"
 pullpc
 
 ; ---- kit hos_timber_a -> profile 13 hos_timber_a ----
-assert read1(($220000|read2($228000+$024))+2) == $03, "room $012 header no longer matches kit hos_timber_a"
-assert read1(($220000|read2($228000+$044))+2) == $03, "room $022 header no longer matches kit hos_timber_a"
+assert read1(($220000|read2($228000+$024))+2) == $03 && read1($0ED460+(read1(($220000|read2($228000+$024))+1)*4)) == $16, "room $012 header no longer matches kit hos_timber_a"
+assert read1(($220000|read2($228000+$044))+2) == $03 && read1($0ED460+(read1(($220000|read2($228000+$044))+1)*4)) == $16, "room $022 header no longer matches kit hos_timber_a"
 assert read1($00E08B) == $61, "kit hos_timber_a slot 0 source is not sheet $61"
 assert read1($00E08D) == $13, "kit hos_timber_a slot 2 source is not sheet $13"
 assert read1($00DDA3) == $07, "kit hos_timber_a slot 3 source is not sheet $07"
@@ -234,22 +237,22 @@ org $00DE07 ; @hook module=Dungeons kind=data protected_size=4
 pullpc
 
 ; ---- kit zora_dark_v10 -> profile 10 d4_zora_dark ----
-assert read1(($220000|read2($228000+$00C))+2) == $01, "room $006 header no longer matches kit zora_dark_v10"
-assert read1(($220000|read2($228000+$02C))+2) == $01, "room $016 header no longer matches kit zora_dark_v10"
-assert read1(($220000|read2($228000+$030))+2) == $01, "room $018 header no longer matches kit zora_dark_v10"
-assert read1(($220000|read2($228000+$04A))+2) == $01, "room $025 header no longer matches kit zora_dark_v10"
-assert read1(($220000|read2($228000+$04C))+2) == $01, "room $026 header no longer matches kit zora_dark_v10"
-assert read1(($220000|read2($228000+$04E))+2) == $01, "room $027 header no longer matches kit zora_dark_v10"
-assert read1(($220000|read2($228000+$050))+2) == $01, "room $028 header no longer matches kit zora_dark_v10"
-assert read1(($220000|read2($228000+$068))+2) == $01, "room $034 header no longer matches kit zora_dark_v10"
-assert read1(($220000|read2($228000+$06A))+2) == $01, "room $035 header no longer matches kit zora_dark_v10"
-assert read1(($220000|read2($228000+$06C))+2) == $01, "room $036 header no longer matches kit zora_dark_v10"
-assert read1(($220000|read2($228000+$06E))+2) == $01, "room $037 header no longer matches kit zora_dark_v10"
-assert read1(($220000|read2($228000+$070))+2) == $01, "room $038 header no longer matches kit zora_dark_v10"
-assert read1(($220000|read2($228000+$088))+2) == $01, "room $044 header no longer matches kit zora_dark_v10"
-assert read1(($220000|read2($228000+$08A))+2) == $01, "room $045 header no longer matches kit zora_dark_v10"
-assert read1(($220000|read2($228000+$08C))+2) == $01, "room $046 header no longer matches kit zora_dark_v10"
-assert read1(($220000|read2($228000+$216))+2) == $01, "room $10B header no longer matches kit zora_dark_v10"
+assert read1(($220000|read2($228000+$00C))+2) == $01 && read1($0ED460+(read1(($220000|read2($228000+$00C))+1)*4)) == $0A, "room $006 header no longer matches kit zora_dark_v10"
+assert read1(($220000|read2($228000+$02C))+2) == $01 && read1($0ED460+(read1(($220000|read2($228000+$02C))+1)*4)) == $0A, "room $016 header no longer matches kit zora_dark_v10"
+assert read1(($220000|read2($228000+$030))+2) == $01 && read1($0ED460+(read1(($220000|read2($228000+$030))+1)*4)) == $0A, "room $018 header no longer matches kit zora_dark_v10"
+assert read1(($220000|read2($228000+$04A))+2) == $01 && read1($0ED460+(read1(($220000|read2($228000+$04A))+1)*4)) == $0A, "room $025 header no longer matches kit zora_dark_v10"
+assert read1(($220000|read2($228000+$04C))+2) == $01 && read1($0ED460+(read1(($220000|read2($228000+$04C))+1)*4)) == $0A, "room $026 header no longer matches kit zora_dark_v10"
+assert read1(($220000|read2($228000+$04E))+2) == $01 && read1($0ED460+(read1(($220000|read2($228000+$04E))+1)*4)) == $0A, "room $027 header no longer matches kit zora_dark_v10"
+assert read1(($220000|read2($228000+$050))+2) == $01 && read1($0ED460+(read1(($220000|read2($228000+$050))+1)*4)) == $0A, "room $028 header no longer matches kit zora_dark_v10"
+assert read1(($220000|read2($228000+$068))+2) == $01 && read1($0ED460+(read1(($220000|read2($228000+$068))+1)*4)) == $0A, "room $034 header no longer matches kit zora_dark_v10"
+assert read1(($220000|read2($228000+$06A))+2) == $01 && read1($0ED460+(read1(($220000|read2($228000+$06A))+1)*4)) == $0A, "room $035 header no longer matches kit zora_dark_v10"
+assert read1(($220000|read2($228000+$06C))+2) == $01 && read1($0ED460+(read1(($220000|read2($228000+$06C))+1)*4)) == $0A, "room $036 header no longer matches kit zora_dark_v10"
+assert read1(($220000|read2($228000+$06E))+2) == $01 && read1($0ED460+(read1(($220000|read2($228000+$06E))+1)*4)) == $0A, "room $037 header no longer matches kit zora_dark_v10"
+assert read1(($220000|read2($228000+$070))+2) == $01 && read1($0ED460+(read1(($220000|read2($228000+$070))+1)*4)) == $0A, "room $038 header no longer matches kit zora_dark_v10"
+assert read1(($220000|read2($228000+$088))+2) == $01 && read1($0ED460+(read1(($220000|read2($228000+$088))+1)*4)) == $0A, "room $044 header no longer matches kit zora_dark_v10"
+assert read1(($220000|read2($228000+$08A))+2) == $01 && read1($0ED460+(read1(($220000|read2($228000+$08A))+1)*4)) == $0A, "room $045 header no longer matches kit zora_dark_v10"
+assert read1(($220000|read2($228000+$08C))+2) == $01 && read1($0ED460+(read1(($220000|read2($228000+$08C))+1)*4)) == $0A, "room $046 header no longer matches kit zora_dark_v10"
+assert read1(($220000|read2($228000+$216))+2) == $01 && read1($0ED460+(read1(($220000|read2($228000+$216))+1)*4)) == $0A, "room $10B header no longer matches kit zora_dark_v10"
 assert read1($00DD9B) == $08, "kit zora_dark_v10 slot 3 source is not sheet $08"
 pushpc
 org $00DE03 ; @hook module=Dungeons kind=data protected_size=4
@@ -497,6 +500,23 @@ WallSel_ExpandedPal_d8_spire_marble:
   dw read2($1BD92C), read2($1BD92E), read2($1BD930), $7EAF, $7FD3, $7FF7
   dw read2($1BD938), read2($1BD93A), read2($1BD93C), read2($1BD93E), read2($1BD940), read2($1BD942)
   dw read2($1BD944), read2($1BD946), read2($1BD948), read2($1BD94A), $1863, $1863
+assert read2($1BEC53) == $02D0, "kit glacia_cave_b2_red expanded palette source $08 offset moved"
+WallSel_ExpandedPal_glacia_cave_b2_red:
+  dw $0846, $146A, $1CCE, $2932, $3996, $4E5A
+  dw $6B3E, read2($1BDA12), $0C47, $20CC, $3172, $4616
+  dw $5A9A, $6F5D, $7FFF, read2($1BDA22), read2($1BDA24), read2($1BDA26)
+  dw read2($1BDA28), read2($1BDA2A), read2($1BDA2C), read2($1BDA2E), read2($1BDA30), $0824
+  dw $0C48, $146B, $1CAE, $2912, $39B6, $4E5A
+  dw read2($1BDA40), read2($1BDA42), read2($1BDA44), read2($1BDA46), read2($1BDA48), read2($1BDA4A)
+  dw read2($1BDA4C), read2($1BDA4E), $0423, $0826, $0C48, $148B
+  dw $20CF, $3153, $45F7, read2($1BDA5E), read2($1BDA60), read2($1BDA62)
+  dw read2($1BDA64), read2($1BDA66), read2($1BDA68), read2($1BDA6A), read2($1BDA6C), $0826
+  dw $106B, $18AF, $2514, $3598, $4A3B, $62FE
+  dw read2($1BDA7C), read2($1BDA7E), read2($1BDA80), read2($1BDA82), read2($1BDA84), read2($1BDA86)
+  dw read2($1BDA88), read2($1BDA8A), read2($1BDA8C), read2($1BDA8E), read2($1BDA90), read2($1BDA92)
+  dw read2($1BDA94), read2($1BDA96), read2($1BDA98), $0C48, $1471, $20D6
+  dw $2D3A, $41DD, $5EDF, $7BDF, read2($1BDAA8), read2($1BDAAA)
+  dw read2($1BDAAC), read2($1BDAAE), read2($1BDAB0), read2($1BDAB2), $4A3B, $62FE
 assert read2($1BEC61) == $07BC, "kit hos_timber_a expanded palette source $16 offset moved"
 WallSel_ExpandedPal_hos_timber_a:
   dw read2($1BDEF0), read2($1BDEF2), read2($1BDEF4), read2($1BDEF6), read2($1BDEF8), read2($1BDEFA)
@@ -585,7 +605,7 @@ WallSel_LoadExpandedPal:
   DEC.b $08 : BPL .ep_row_2
   SEP #$30 : PLY : RTL
 .ep_next_2
-  CMP.b #$87 : BNE .ep_next_3
+  CMP.b #$89 : BNE .ep_next_3
   PHY : REP #$30
   LDX.w #$0000
   LDA.l $7E0AA8 : CLC : ADC.w #$0042 : TAY
@@ -594,7 +614,7 @@ WallSel_LoadExpandedPal:
   PHY
   LDA.w #$000E : STA.b $06
 .ep_col_3
-  LDA.l WallSel_ExpandedPal_hos_timber_a,X
+  LDA.l WallSel_ExpandedPal_glacia_cave_b2_red,X
   PHX : TYX : STA.l $7EC300,X : PLX
   INX #2 : INY #2
   DEC.b $06 : BPL .ep_col_3
@@ -602,7 +622,7 @@ WallSel_LoadExpandedPal:
   DEC.b $08 : BPL .ep_row_3
   SEP #$30 : PLY : RTL
 .ep_next_3
-  CMP.b #$85 : BNE .ep_next_4
+  CMP.b #$87 : BNE .ep_next_4
   PHY : REP #$30
   LDX.w #$0000
   LDA.l $7E0AA8 : CLC : ADC.w #$0042 : TAY
@@ -611,7 +631,7 @@ WallSel_LoadExpandedPal:
   PHY
   LDA.w #$000E : STA.b $06
 .ep_col_4
-  LDA.l WallSel_ExpandedPal_zora_dark_v10,X
+  LDA.l WallSel_ExpandedPal_hos_timber_a,X
   PHX : TYX : STA.l $7EC300,X : PLX
   INX #2 : INY #2
   DEC.b $06 : BPL .ep_col_4
@@ -619,6 +639,23 @@ WallSel_LoadExpandedPal:
   DEC.b $08 : BPL .ep_row_4
   SEP #$30 : PLY : RTL
 .ep_next_4
+  CMP.b #$85 : BNE .ep_next_5
+  PHY : REP #$30
+  LDX.w #$0000
+  LDA.l $7E0AA8 : CLC : ADC.w #$0042 : TAY
+  LDA.w #$0005 : STA.b $08
+.ep_row_5
+  PHY
+  LDA.w #$000E : STA.b $06
+.ep_col_5
+  LDA.l WallSel_ExpandedPal_zora_dark_v10,X
+  PHX : TYX : STA.l $7EC300,X : PLX
+  INX #2 : INY #2
+  DEC.b $06 : BPL .ep_col_5
+  PLA : CLC : ADC.w #$0020 : TAY
+  DEC.b $08 : BPL .ep_row_5
+  SEP #$30 : PLY : RTL
+.ep_next_5
   RTL
 assert pc() <= $63C000, "bank $63 kit streams exceeded $638000-$63BFFF"
 assert $FD < !GfxSheet_Rows, "kit sheet $FD is past the sheet table"
