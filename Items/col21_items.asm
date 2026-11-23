@@ -9,7 +9,7 @@
 ;   $21  Lens of Truth     (row 17, col 21) — LensOfTruthOwned     ($7EF45C)
 ;        SNES HDMA Ch5 circular Window 1 ($2126/$2127) color-math true-sight
 ;   $22  Tempest Harp      (row 20, col 18) — TempestHarpOwned     ($7EF45D)
-;        Oracle Harp Option A raised-aloft ($1E) cast + radial thunderbolts
+;        Medallion-style 3-act Prayer pose ($0B) harp prelude, convergence & storm
 ;
 ; Resides in ColorSub-reclaimed Bank $69:C000..$69:FFFF (16 KiB, FastROM $E9).
 ; Bank $69 (>= $40) does NOT mirror low WRAM ($0000-$1FFF) or hardware regs:
@@ -35,11 +35,14 @@ Col21Items_Bank69Start:
 !Col21_LensDrainPeriod  = $10   ; 16 frames per 1 MP drain
 !Col21_LensRadius       = 44    ; 44 px radius (89-scanline circular HDMA window)
 !Col21_TempestMpCost    = $06   ; 6 MP for Tempest Harp thunder invocation
-!Col21_TempestWindup    = 24    ; 24 frames raised-aloft harp melody + storm tint
-!Col21_TempestStrike    = 24    ; 24 frames sky-to-ground forked lightning + burst
+!Col21_TempestPrelude   = 44    ; 44 frames Act 1 Desert Prayer melody & progressive twilight
+!Col21_TempestCrescendo = 18    ; 18 frames Act 2 inward energy convergence & crescendo
+!Col21_TempestStrike    = 46    ; 46 frames Act 3 descending forked lightning & radial vortex
 !Col21_TempestRadNorm   = $0060 ; 96 px normal thunder radius
 !Col21_TempestRadWet    = $0078 ; 120 px shallow-water / storm radius
-!Col21_TempestDamage    = $06   ; 6 shock damage per struck enemy
+!Col21_TempestDamage    = $08   ; 8 shock damage per struck enemy (dry)
+!Col21_TempestDamageWet = $0A   ; 10 shock damage per struck enemy (wet/storm)
+!Col21_TempestStun      = $3C   ; 60-frame shock stun
 
 ; =============================================================================
 ; 1. SHARED 2BPP ICON TILEMAP WORDS & FOOTER LABELS (SINGLE SOURCE OF TRUTH)
@@ -1031,16 +1034,18 @@ Col21_TickLens:
 }
 
 ; =============================================================================
-; 7. ITEM $22 — TEMPEST HARP (2-PHASE ANIMATED HARP + SKY-TO-GROUND LIGHTNING)
+; 7. ITEM $22 — TEMPEST HARP (3-ACT MEDALLION PRAYER + STORM VORTEX)
 ; =============================================================================
 ; Press Y/X (6 MP, grounded):
-;   Phase 1 (24f): Link turns forward ($2F=2) in raised $1E pose holding the
-;     2-frame glowing Tempest Harp while 5 golden/sky-blue melody sparkles rise
-;     around him + subtle twilight storm tint (CGADSUB=$B3, HUD untouched!) + chime.
-;   Phase 2 (24f): 2-beat crisp sky-white flash + thunder rumble ($011A/$011C) +
-;     full sky-to-ground forked 16x16 lightning pillars (2f cyan/gold crackle)
-;     striking nearby enemies (96/120 px, 6 dmg + 48f stun) & crystal switches,
-;     finishing with 16x16 ground impact shockwave bursts on the final 8 frames!
+;   Act 1 (44f Prelude): Link faces front ($2F=2) in Desert Prayer pose ($0B),
+;     ducks BGM ($F2->$012C), plays sanctuary choir + harp SFX, dims world in 3
+;     twilight steps (BG3 HUD crisp), strums harp close to chest + 6 rising sparks.
+;   Act 2 (18f Crescendo): Medallion chime + gale wind, 6 motes converge inward
+;     onto the harp from 42->8 px, sign-extended +-1 px tremor + pre-flash.
+;   Act 3 (46f Tempest Release): Thunder crash (SFX2.2E + SFX3.01), 2-beat sky
+;     flash + sign-extended +-2 px rumble, descending sky-to-ground forked bolts
+;     striking foes (8 dmg dry / 10 wet + 60f stun) & crystal switches, followed by
+;     ground starbursts & a 6-orb rotating stereo-crackling storm vortex, then fade.
 
 Col21_UseTempestHarp:
 {
@@ -1060,7 +1065,7 @@ Col21_UseTempestHarp:
   LDA.b $00 : STA.l Tempest_SavedRoomLo
   LDA.b $01 : STA.l Tempest_SavedRoomHi
 
-  ; Turn Link forward ($2F = $02) so the raised harp melody reads clearly!
+  ; Turn Link forward ($2F = $02) for Desert Prayer harp performance.
   LDA.b $2F : STA.l Tempest_SavedDir
   LDA.b #$02 : STA.b $2F
 
@@ -1074,35 +1079,89 @@ Col21_UseTempestHarp:
     LDA.b $9E : STA.l Tempest_SavedColB
     LDA.b #$01 : STA.l Tempest_PpuSaved
     LDA.b #$00 : STA.b $99      ; CGWSEL: fixed color, full-screen math
-    LDA.b #$B3 : STA.b $9A      ; CGADSUB: subtract on BG1+BG2+OBJ+Backdrop (BG3 HUD untouched!)
-    LDA.b #$28 : STA.b $9C      ; COLDATA R = -8/31
-    LDA.b #$49 : STA.b $9D      ; COLDATA G = -9/31
-    LDA.b #$82 : STA.b $9E      ; COLDATA B = -2/31 -> dramatic storm twilight blue!
+    LDA.b #$24 : LDX.b #$45 : LDY.b #$81
+    JSR Col21_SetTempestTwilight
 .skip_tint
 
   LDA.b #$01 : STA.l Tempest_State
-  LDA.b #!Col21_TempestWindup : STA.l Tempest_Timer
-  LDA.b #$00 : STA.l Tempest_BoltCount
+  LDA.b #!Col21_TempestPrelude : STA.l Tempest_Timer
+  LDA.b #$00
+  STA.l Tempest_BoltCount
+  STA.l Tempest_SubPhase
+  STA.l Tempest_RingRad
+  STA.l Tempest_RingAng
 
-  ; Lock stance cleanly during raised-aloft harp melody + thunder strike.
+  ; Duck BGM ($F2 -> $012C) and launch Sanctuary melody + harp shimmer.
+  LDA.b #$F2 : STA.w $012C
+  LDA.b #$01 : STA.l Tempest_BgmDucked
+  LDA.b #$11 : STA.w $012D      ; SFX1.11 Desert Prayer / Choir melody
+  LDA.b #$2A : STA.w $012F      ; SFX3.2A harp chord shimmer
+
+  ; Lock stance cleanly during performance.
   LDA.b #$40 : TSB.b $3A
   LDA.b #$01 : TSB.b $50 : STA.w $02E4
   LDA.b #$02 : STA.w $02E3
-  LDA.b #$2A : STA.w $012F      ; SFX3.2A mystical harp chord shimmer
   RTS
 }
 
-; Cleanly cancel Tempest Harp cast and restore Link stance, facing, shake, & color math.
+; Write signed 8-bit A to 16-bit BG1/BG2 shake ($011A..$011D). M8/X8, DBR=$7E. Keeps X, Y.
+Col21_SetTempestShake:
+{
+  STA.w $011A : STA.w $011C
+  BPL .pos
+    LDA.b #$FF : STA.w $011B : STA.w $011D
+    RTS
+.pos
+  STZ.w $011B : STZ.w $011D
+  RTS
+}
+
+; Apply additive storm flash tint (BG3 HUD bit $04 omitted). M8/X8, DBR=$7E. Keeps X, Y.
+Col21_SetTempestFlash:
+{
+  LDA.l Tempest_PpuSaved : BEQ .skip
+  LDA.l Lens_Active : BNE .skip
+    LDA.b #$33 : STA.b $9A
+    LDA.b #$2C : STA.b $9C
+    LDA.b #$4E : STA.b $9D
+    LDA.b #$92 : STA.b $9E
+.skip
+  RTS
+}
+
+; Apply subtractive storm twilight tint (A=ColR, X=ColG, Y=ColB; BG3 HUD untouched). M8/X8, DBR=$7E.
+Col21_SetTempestTwilight:
+{
+  PHA
+  LDA.l Tempest_PpuSaved : BEQ .pop_skip
+  LDA.l Lens_Active : BNE .pop_skip
+    LDA.b #$B3 : STA.b $9A
+    PLA : STA.b $9C
+    STX.b $9D
+    STY.b $9E
+    RTS
+.pop_skip
+  PLA
+  RTS
+}
+
+; Cleanly cancel Tempest Harp cast and restore BGM, stance, facing, shake, & color math.
 ; M8/X8, DBR=$7E. Preserves X, Y.
 Col21_CancelTempest:
 {
+  LDA.l Tempest_BgmDucked : BEQ .chk_state
+    LDA.b #$F3 : STA.w $012C    ; restore BGM volume
+    LDA.b #$00 : STA.l Tempest_BgmDucked
+.chk_state
   LDA.l Tempest_State : BEQ .done
     LDA.b #$00
     STA.l Tempest_State
     STA.l Tempest_Timer
     STA.l Tempest_BoltCount
-    STZ.w $011A : STZ.w $011B   ; clear thunder rumble camera shake (16-bit offsets)
-    STZ.w $011C : STZ.w $011D
+    STA.l Tempest_SubPhase
+    STA.l Tempest_RingRad
+    STA.l Tempest_RingAng
+    JSR Col21_SetTempestShake   ; zeroes $011A..$011D
     LDA.l Tempest_SavedDir : STA.b $2F
     LDA.l Tempest_PpuSaved : BEQ .no_ppu
       LDA.l Tempest_SavedCGWSEL  : STA.b $99
@@ -1122,8 +1181,9 @@ Col21_CancelTempest:
 ; Fallback sky-bolt strike offsets around Link when no enemies are in range.
 Tempest_FallbackOffX: dw $FFD4, $002C, $0000 ; -44, +44, 0
 Tempest_FallbackOffY: dw $FFF0, $FFF0, $0024 ; -16, -16, +36
+Tempest_StereoSfx:    db $2A, $6A, $AA       ; center, right, left storm crackles
 
-; Per-frame Tempest Harp melody & sky-lightning tick (M8/X8, DBR=$7E).
+; Per-frame Tempest Harp 3-act tick (M8/X8, DBR=$7E).
 Col21_TickTempest:
 {
   LDA.l Tempest_State : BNE .active
@@ -1134,48 +1194,131 @@ Col21_TickTempest:
   JSR Col21_IsPlayableModule : BCC .cancel_near
   LDA.b $46 : BNE .cancel_near
   LDA.b $11 : BEQ .sub_ok
-  CMP.b #$16 : BNE .cancel_near ; allow dungeon UpdatePegs ($16) after crystal-switch strike!
+  CMP.b #$16 : BNE .cancel_near ; allow dungeon UpdatePegs ($16) after crystal-switch strike
 .sub_ok
   JSR Col21_GetRoomStamp
   LDA.b $00 : CMP.l Tempest_SavedRoomLo : BNE .cancel_near
   LDA.b $01 : CMP.l Tempest_SavedRoomHi : BNE .cancel_near
 
-  ; Maintain forward-facing raised-aloft stance lock throughout the cast.
+  ; Maintain forward-facing Desert Prayer stance lock throughout all 3 acts.
   LDA.b #$02 : STA.b $2F
   LDA.b #$01 : TSB.b $50 : STA.w $02E4
   LDA.b #$02 : STA.w $02E3
 
-  ; State 2 visual pulse: 2-beat crisp lightning flash + 12-frame thunder camera rumble!
-  LDA.l Tempest_State : CMP.b #$02 : BNE .tick_timer
-    ; Camera rumble while Tempest_Timer >= 12 (first 12 frames of strike)
-    LDA.l Tempest_Timer : CMP.b #$0C : BCC .no_shake
-      AND.b #$02 : BEQ .shk_neg
-        LDA.b #$02 : STA.w $011A : STA.w $011C
-        STZ.w $011B : STZ.w $011D : BRA .chk_flash
-.shk_neg
-        LDA.b #$FE : STA.w $011A : STA.w $011C
-        LDA.b #$FF : STA.w $011B : STA.w $011D : BRA .chk_flash ; -2 px is $FFFE
-.no_shake
-      STZ.w $011A : STZ.w $011B : STZ.w $011C : STZ.w $011D
-.chk_flash
-    LDA.l Tempest_PpuSaved : BEQ .tick_timer
-    LDA.l Lens_Active : BNE .tick_timer
-    LDA.l Tempest_Timer
-    CMP.b #$15 : BCS .do_flash  ; beat 1: frames 24..21
-    CMP.b #$0F : BEQ .do_flash  ; beat 2: frames 15..16
-    CMP.b #$10 : BEQ .do_flash
-      ; Between flashes: return to cool storm twilight tint
-      LDA.b #$B3 : STA.b $9A
-      LDA.b #$26 : STA.b $9C
-      LDA.b #$47 : STA.b $9D
-      LDA.b #$81 : STA.b $9E
-      BRA .tick_timer
-.do_flash
-    ; Crisp additive electric sky-white flash (BG3 HUD bit $04 omitted!)
+  LDA.l Tempest_State
+  CMP.b #$01 : BEQ .act1_prelude
+  CMP.b #$02 : BNE + : BRL .act2_crescendo : +
+  BRL .act3_strike
+
+.act1_prelude
+  ; Act 1 audio cues & 3-step progressive storm twilight darkening.
+  LDA.l Tempest_Timer
+  CMP.b #24 : BNE +
+    LDA.b #$23 : STA.w $012F    ; SFX3.23 medallion wind swoosh
+    BRA .a1_tint
+  +
+  CMP.b #14 : BNE .a1_tint
+    LDA.b #$2A : STA.w $012F    ; SFX3.2A harp chord shimmer
+.a1_tint
+  LDA.l Tempest_Timer
+  CMP.b #30 : BCC .a1_mid
+    LDA.b #$24 : LDX.b #$45 : LDY.b #$81
+    JSR Col21_SetTempestTwilight
+    BRL .tick_timer
+.a1_mid
+  CMP.b #15 : BCC .a1_deep
+    LDA.b #$27 : LDX.b #$48 : LDY.b #$82
+    JSR Col21_SetTempestTwilight
+    BRL .tick_timer
+.a1_deep
+  LDA.b #$2A : LDX.b #$4B : LDY.b #$83
+  JSR Col21_SetTempestTwilight
+  BRL .tick_timer
+
+.act2_crescendo
+  ; Building +-1 px tremor on final 10 frames (Timer <= 10).
+  LDA.l Tempest_Timer : CMP.b #11 : BCS .a2_no_shake
+    AND.b #$01 : BEQ .a2_neg
+      LDA.b #$01 : JSR Col21_SetTempestShake
+      BRA .a2_tint
+.a2_neg
+      LDA.b #$FF : JSR Col21_SetTempestShake
+      BRA .a2_tint
+.a2_no_shake
+  LDA.b #$00 : JSR Col21_SetTempestShake
+.a2_tint
+  LDA.l Tempest_Timer
+  CMP.b #$03 : BEQ .a2_preflash
+  CMP.b #$02 : BEQ .a2_preflash
+    LDA.b #$2A : LDX.b #$4B : LDY.b #$83
+    JSR Col21_SetTempestTwilight
+    BRL .tick_timer
+.a2_preflash
+  LDA.l Tempest_PpuSaved : BEQ .a2_done
+  LDA.l Lens_Active : BNE .a2_done
     LDA.b #$33 : STA.b $9A
-    LDA.b #$2C : STA.b $9C
-    LDA.b #$4E : STA.b $9D
-    LDA.b #$92 : STA.b $9E
+    LDA.b #$28 : STA.b $9C
+    LDA.b #$4A : STA.b $9D
+    LDA.b #$8E : STA.b $9E
+.a2_done
+  BRL .tick_timer
+
+.act3_strike
+  ; 16-bit sign-extended +-2 px thunder rumble while Timer >= 28.
+  LDA.l Tempest_Timer : CMP.b #28 : BCC .a3_no_shake
+    AND.b #$02 : BEQ .a3_neg
+      LDA.b #$02 : JSR Col21_SetTempestShake
+      BRA .a3_vortex
+.a3_neg
+      LDA.b #$FE : JSR Col21_SetTempestShake
+      BRA .a3_vortex
+.a3_no_shake
+  LDA.b #$00 : JSR Col21_SetTempestShake
+
+.a3_vortex
+  ; Expand rotating storm vortex from Timer <= 34 & emit stereo crackles every 6f.
+  LDA.l Tempest_Timer : CMP.b #35 : BCS .a3_tint
+    LDA.l Tempest_RingRad : CLC : ADC.b #$03
+    CMP.b #89 : BCC + : LDA.b #88 : +
+    STA.l Tempest_RingRad
+    LDA.l Tempest_RingAng : CLC : ADC.b #$02 : AND.b #$1F
+    STA.l Tempest_RingAng
+
+    LDA.l Tempest_SubPhase
+    BEQ .a3_sfx0
+    CMP.b #$06 : BEQ .a3_sfx1
+    CMP.b #$0C : BEQ .a3_sfx2
+    BRA .a3_sfx_next
+.a3_sfx0 : LDX.b #$00 : BRA .a3_sfx_emit
+.a3_sfx1 : LDX.b #$01 : BRA .a3_sfx_emit
+.a3_sfx2 : LDX.b #$02
+.a3_sfx_emit
+    LDA.l Tempest_StereoSfx, X : STA.w $012F
+.a3_sfx_next
+    LDA.l Tempest_SubPhase : INC A : CMP.b #$12 : BCC + : LDA.b #$00 : +
+    STA.l Tempest_SubPhase
+
+.a3_tint
+  ; 2-beat electric sky flash + fadeout over final 8 frames.
+  LDA.l Tempest_Timer
+  CMP.b #43 : BCS .a3_flash
+  CMP.b #36 : BEQ .a3_flash
+  CMP.b #35 : BEQ .a3_flash
+  CMP.b #9  : BCS .a3_twilight
+  CMP.b #5  : BCS .a3_fade_hi
+    LDA.b #$21 : LDX.b #$42 : LDY.b #$80
+    JSR Col21_SetTempestTwilight
+    BRA .tick_timer
+.a3_fade_hi
+    LDA.b #$23 : LDX.b #$44 : LDY.b #$81
+    JSR Col21_SetTempestTwilight
+    BRA .tick_timer
+.a3_twilight
+    LDA.b #$2A : LDX.b #$4B : LDY.b #$83
+    JSR Col21_SetTempestTwilight
+    BRA .tick_timer
+.a3_flash
+  JSR Col21_SetTempestFlash
 
 .tick_timer
   LDA.l Tempest_Timer : BEQ .phase_end
@@ -1184,32 +1327,42 @@ Col21_TickTempest:
   RTS
 
 .phase_end
-  LDA.l Tempest_State : CMP.b #$01 : BEQ .to_strike
+  LDA.l Tempest_State
+  CMP.b #$01 : BEQ .to_crescendo
+  CMP.b #$02 : BEQ .to_strike
     JMP Col21_CancelTempest
-.to_strike
 
-  ; Transition State 1 (harp melody) -> State 2 (sky-to-ground lightning crash!).
+.to_crescendo
+  ; Act 1 -> Act 2 (18f inward convergence crescendo).
   LDA.b #$02 : STA.l Tempest_State
+  LDA.b #!Col21_TempestCrescendo : STA.l Tempest_Timer
+  LDA.b #$2C : STA.w $012E      ; SFX2.2C medallion chime
+  LDA.b #$09 : STA.w $012D      ; SFX1.09 storm wind
+  RTS
+
+.to_strike
+  ; Act 2 -> Act 3 (46f thunder strike + radial storm vortex).
+  LDA.b #$03 : STA.l Tempest_State
   LDA.b #!Col21_TempestStrike : STA.l Tempest_Timer
-  LDA.b #$00 : STA.l Tempest_BoltCount
-  LDA.b #$01 : STA.w $012F      ; SFX3.01 (MagicBat_SpawnLightning) thunderbolt crash!
-  ; Immediate opening flash & shake on strike transition frame!
-  LDA.b #$02 : STA.w $011A : STA.w $011C
-  STZ.w $011B : STZ.w $011D
-  LDA.l Tempest_PpuSaved : BEQ .rad_calc
-  LDA.l Lens_Active : BNE .rad_calc
-    LDA.b #$33 : STA.b $9A
-    LDA.b #$2C : STA.b $9C
-    LDA.b #$4E : STA.b $9D
-    LDA.b #$92 : STA.b $9E
+  LDA.b #$08 : STA.l Tempest_RingRad
+  LDA.b #$00
+  STA.l Tempest_BoltCount
+  STA.l Tempest_RingAng
+  STA.l Tempest_SubPhase
+  LDA.b #$2E : STA.w $012E      ; SFX2.2E thunder boom
+  LDA.b #$01 : STA.w $012F      ; SFX3.01 (MagicBat_SpawnLightning) thunderbolt crash
+  LDA.b #$02 : JSR Col21_SetTempestShake
+  JSR Col21_SetTempestFlash
 
 .rad_calc
-  ; Compute strike radius: 96 px normal, 120 px shallow water / storm rain.
+  ; Strike radius & damage: 96px/8dmg normal, 120px/10dmg wet or rain storm.
   LDA.b $5B : ORA.w $0359 : ORA.w $0345 : BNE .wet_rad
   LDA.l StoryProgress2 : AND.b #!Story2_Part0Storm : BNE .wet_rad
+    LDA.b #!Col21_TempestDamage : STA.b $0B
     REP #$20 : LDA.w #!Col21_TempestRadNorm : STA.b $0C : SEP #$20
     BRA .scan_targets
 .wet_rad
+    LDA.b #!Col21_TempestDamageWet : STA.b $0B
     REP #$20 : LDA.w #!Col21_TempestRadWet  : STA.b $0C : SEP #$20
 
 .scan_targets
@@ -1245,8 +1398,8 @@ Col21_TickTempest:
 
 .chk_enemy
   JSR Col21_IsDamageableEnemy : BCC .next
-    LDA.b #$30 : STA.b $0E      ; 48-frame shock stun
-    LDA.b #!Col21_TempestDamage ; 6 thunder damage
+    LDA.b #!Col21_TempestStun : STA.b $0E ; 60-frame shock stun
+    LDA.b $0B                             ; 8 dmg dry / 10 dmg wet
     JSR Col21_DamageAndStunSpriteY
     JSR Col21_RecordTempestBolt
     BRA .next
@@ -1750,134 +1903,276 @@ Col21_DrawLensOam:
   RTS
 }
 
-; 5 rising/orbiting melody sparkle offsets relative to Link's harp origin (State 1):
-Tempest_NoteOffX: db $F6, $16, $EE, $1E, $04 ; -10, +22, -18, +30, +4
-Tempest_NoteOffY: db $0A, $06, $FC, $FA, $F4 ; +10,  +6,  -4,  -6, -12
-Tempest_NotePal:  db $32, $34, $34, $32, $34 ; alternating warm gold (Pal 1) & sky cyan (Pal 2)
-Tempest_NoteChr:  db $8D, $8D, $B7, $8D, $B7 ; shimmering stars & melody glints
+; 32-step signed unit circle table [-127..+127] (40 B so Tempest_Cos32 = +8).
+Tempest_Sin32:
+  db $00, $19, $31, $47, $5A, $6A, $75, $7D
+Tempest_Cos32:
+  db $7F, $7D, $75, $6A, $5A, $47, $31, $19
+  db $00, $E7, $CF, $B9, $A6, $96, $8B, $83
+  db $81, $83, $8B, $96, $A6, $B9, $CF, $E7
+  db $00, $19, $31, $47, $5A, $6A, $75, $7D
+Tempest_VortexAngOff:
+  db 0, 5, 11, 16, 21, 27
+Tempest_SegOffY:
+  dw $FFD2, $FFE0, $FFEE, $FFFC ; -46, -32, -18, -4 (top-down sky descent onto target center)
+
+; Multiply signed 8-bit A (-127..+127) by unsigned radius $0D (0..127) >> 7.
+; Entry: M8/X8, A = signed trig value, $0D = unsigned radius (0..88).
+; Exit:  M16/X8, A = signed 16-bit (s * r) >> 7. Clobbers $00..$03, Y. Keeps X, $04..$0F.
+Col21_ScaleByR:
+{
+  TAY                           ; capture sign of A into P.N before PHP
+  PHP
+  BPL + : EOR.b #$FF : INC A : +
+  REP #$20
+  AND.w #$00FF : STA.b $00
+  LDA.w #$0000 : STA.b $02
+  LDA.b $0D : AND.w #$00FF
+  BEQ .done
+  LDY.b #$07
+.bit
+  LSR A : BCC .skip_add
+    PHA
+    LDA.b $02 : CLC : ADC.b $00 : STA.b $02
+    PLA
+.skip_add
+  ASL.b $00
+  DEY : BNE .bit
+.done
+  LDA.b $02 : ASL A : XBA : AND.w #$00FF
+  PLP                           ; restores M8/X8 & N=sign(s) while preserving B=0, A_lo=mag
+  BPL .pos
+    REP #$20
+    EOR.w #$FFFF : INC A
+    RTS
+.pos
+  REP #$20
+  RTS
+}
+
+; Store 16-bit Link screen center into $08..$09 (X) and $0A..$0B (Y).
+; In/Out: M8/X8, DBR=$7E. Keeps X, Y.
+Col21_LinkCenterScreen16:
+{
+  REP #$20
+  LDA.b $22 : SEC : SBC.b $E2 : CLC : ADC.w #$0008 : STA.b $08
+  LDA.b $20 : SEC : SBC.b $E8 : CLC : ADC.w #$0008 : STA.b $0A
+  SEP #$20
+  RTS
+}
+
+; Draw 16x16 Oracle Harp close to Link's praying hands/chest at (LinkX+1, LinkY+2+pulse).
+; Entry: M8/X8, DBR=$7E, A = Y strum pulse (0 or 1), X/Y = OAM cursors. Preserves/updates X, Y.
+Col21_DrawCloseHarpOam:
+{
+  STA.b $0A
+  REP #$20
+  LDA.b $22 : INC A : STA.b $00
+  LDA.b $20 : CLC : ADC.w #$0002 : STA.b $02
+  SEP #$20
+  JSR Col21_WorldToScreen : BCC .skip
+    LDA.b $05 : CLC : ADC.b $0A : STA.b $05
+    LDA.b #$34 : STA.b $06      ; prio 3, Pal 2 (exempt from twilight subtract)
+    LDA.b #$09                  ; tempest_harp.4bpp at $4090/$4190
+    JSR Col21_EmitOam16
+.skip
+  RTS
+}
+
+; Emit one 8x8 Tempest sparkle/mote/orb around ($08..$09, $0A..$0B).
+; Entry: M8/X8, DBR=$7E, $0C=orb idx, $0D=radX, $0E=radY, $0F=angle (0..31).
+; Exit: M8/X8, updates OAM cursors X/Y if onscreen (0<=sx<248, 42<=sy<224).
+Col21_EmitSparkleAt:
+{
+  PHX : PHY
+  LDX.b $0F
+  LDA.l Tempest_Cos32, X : JSR Col21_ScaleByR ; M16 A=dx
+  CLC : ADC.b $08 : STA.b $04
+  SEP #$20
+  LDA.b $0E : STA.b $0D
+  LDX.b $0F
+  LDA.l Tempest_Sin32, X : JSR Col21_ScaleByR ; M16 A=dy
+  CLC : ADC.b $0A : STA.b $06
+  SEP #$20
+  PLY : PLX
+
+  REP #$20
+  LDA.b $04 : CMP.w #$00F8 : BCS .off16
+  LDA.b $06 : CMP.w #$002A : BCC .off16
+  CMP.w #$00E0 : BCS .off16
+  SEP #$20
+  LDA.b $06 : STA.b $05
+  LDA.b $0C : EOR.b $1A : AND.b #$01 : BEQ .pal1
+    LDA.b #$34 : STA.b $06
+    LDA.b #$8D : JSR Col21_EmitOam8
+    RTS
+.pal1
+  LDA.b #$32 : STA.b $06
+  LDA.b #$B7 : JSR Col21_EmitOam8
+  RTS
+.off16
+  SEP #$20
+  RTS
+}
 
 ; Tempest Harp OAM Renderer (Region C):
-;   State 1 (6 sprites): 2-frame glowing 16x16 Oracle Harp above Link's $1E hands
-;     + 5 rising/swirling melody sparkles!
-;   State 2 first 16f (15 sprites): up to 3 full sky-to-ground forked 16x16
-;     lightning pillars (4 stacked segments each from y=44..target, clipped cleanly
-;     below HUD!) + ground starbursts!
-;   State 2 final 8f (9 sprites): 16x16 ground impact shockwave bursts ($09 =
-;     TEMPEST_BURST) + crackling flank sparks at every strike point!
+;   Act 1 (7 sprites): 16x16 harp close to chest/hands + 6 rising 3D helical sparkles.
+;   Act 2 (7 sprites): 16x16 harp close to chest/hands + 6 motes converging 42->8 px.
+;   Act 3 Timer >= 26 (15 sprites): staggered descending sky-to-ground forked bolts.
+;   Act 3 Timer < 26  (12 sprites): 16x16 ground bursts + 6-orb expanding storm vortex.
 Col21_DrawTempestOam:
 {
   LDA.l Tempest_State : BNE + : RTS : +
-  CMP.b #$01 : BEQ .draw_melody
-  BRL .draw_strike
+  CMP.b #$01 : BEQ .draw_act1
+  CMP.b #$02 : BNE + : BRL .draw_act2 : +
+  BRL .draw_act3
 
-.draw_melody
-  LDA.b #$18                    ; 6 OAM sprites (1 glowing harp + 5 rising melody sparkles)
+.draw_act1
+  LDA.b #$1C                    ; 7 OAM sprites (1 close harp + 6 rising helical sparkles)
   JSL !Col21_OamAllocC
   LDX.b #$00 : LDY.b #$00
+  LDA.l Tempest_Timer : LSR #2 : AND.b #$01
+  JSR Col21_DrawCloseHarpOam
 
-  ; Sprite 0: 16x16 animated Tempest Harp raised cleanly above Link's $1E hands!
+  JSR Col21_LinkCenterScreen16
+  LDA.b #!Col21_TempestPrelude : SEC : SBC.l Tempest_Timer
+  LSR A                         ; upward drift 0..21 px
   REP #$20
-  LDA.b $22 : STA.b $00
-  LDA.b $20 : SEC : SBC.w #$000E : STA.b $02
+  AND.w #$00FF : STA.b $00
+  LDA.b $0A : SEC : SBC.b $00 : STA.b $0A
   SEP #$20
-  JSR Col21_WorldToScreen : BCC .mel_pad
-    LDA.b $04 : STA.b $08
-    LDA.b $1A : LSR #2 : AND.b #$07 : PHX : TAX
-    LDA.l Col21_BobTbl, X : PLX : CLC : ADC.b $05 : STA.b $05 : STA.b $09
-    LDA.b #$34 : STA.b $06      ; prio 3, OAM Pal 2 = sprite_01 (gold/bronze/sky-blue/white)
-    LDA.b #$09                  ; 2-frame animated tempest_harp.4bpp at VRAM $4090/$4190
-    JSR Col21_EmitOam16
-
-    ; Progress rise = (24 - Tempest_Timer) >> 1 (0..12 px upward drift!)
-    LDA.b #!Col21_TempestWindup : SEC : SBC.l Tempest_Timer
-    LSR A : STA.b $0B           ; $0B = upward rise px
-
-    ; Sprites 1..5: 5 rising & gently swaying melody sparkles around Link!
-    LDA.b #$00 : STA.b $0C
-.mel_loop
-    LDA.b $0C : CMP.b #$05 : BCS .mel_pad
-    PHX : TAX
-    LDA.l Tempest_NoteOffX, X : CLC : ADC.b $08 : STA.b $04
-    LDA.l Tempest_NoteOffY, X : CLC : ADC.b $09 : SEC : SBC.b $0B : STA.b $05
-    LDA.l Tempest_NotePal, X  : STA.b $06
-    LDA.l Tempest_NoteChr, X  : STA.b $07
-    PLX
-    ; Subtle horizontal shimmer (+/-1 px by frame & note index)
-    LDA.b $1A : LSR A : EOR.b $0C : AND.b #$01 : BEQ .mel_emit
-      INC.b $04
-.mel_emit
-    ; Never draw melody sparkles over top HUD (y < 44)
-    LDA.b $05 : CMP.b #$2C : BCC .mel_next
-    LDA.b $07 : JSR Col21_EmitOam8
-.mel_next
-    INC.b $0C
-    BRA .mel_loop
-
-.mel_pad
-  CPX.b #$06 : BCS .mel_done
+  LDA.b #$00 : STA.b $0C
+.a1_loop
+  LDA.b $0C : CMP.b #$06 : BCS .a1_pad
+  LDA.b #15 : STA.b $0D         ; 15 px horizontal spiral radius
+  LDA.b #5  : STA.b $0E         ; 5 px vertical perspective radius
+  LDA.b #!Col21_TempestPrelude : SEC : SBC.l Tempest_Timer : LSR A
+  PHX : LDX.b $0C
+  CLC : ADC.l Tempest_VortexAngOff, X
+  AND.b #$1F : STA.b $0F
+  PLX
+  JSR Col21_EmitSparkleAt
+  INC.b $0C
+  BRA .a1_loop
+.a1_pad
+  CPX.b #$07 : BCS .a1_done
   LDA.b #$F0 : STA.b $05
   LDA.b #$8D : JSR Col21_EmitOam8
-  BRA .mel_pad
-.mel_done
+  BRA .a1_pad
+.a1_done
   RTS
 
-.draw_strike
-  LDA.l Tempest_Timer : CMP.b #$08 : BCS .draw_pillars
-  BRL .draw_bursts
-
-.draw_pillars
-  ; Up to 3 full sky-to-ground lightning pillars: 4x 16x16 bolt segments + 1x 8x8 base spark = 15 sprites!
-  LDA.b #$3C                    ; 15 OAM sprites (60 B)
+.draw_act2
+  LDA.b #$1C                    ; 7 OAM sprites (1 close glowing harp + 6 converging motes)
   JSL !Col21_OamAllocC
   LDX.b #$00 : LDY.b #$00
-  LDA.b #$00 : STA.b $0C        ; bolt index 0..Tempest_BoltCount-1
+  LDA.l Tempest_Timer : LSR A : AND.b #$01
+  JSR Col21_DrawCloseHarpOam
+
+  REP #$20
+  LDA.b $22 : SEC : SBC.b $E2 : CLC : ADC.w #$0009 : STA.b $08
+  LDA.b $20 : SEC : SBC.b $E8 : CLC : ADC.w #$000A : STA.b $0A
+  SEP #$20
+  LDA.b #$00 : STA.b $0C
+.a2_loop
+  LDA.b $0C : CMP.b #$06 : BCS .a2_pad
+  LDA.l Tempest_Timer : ASL A : CLC : ADC.b #$06
+  STA.b $0D : STA.b $0E         ; 42 -> 8 px radial convergence
+  LDA.b #!Col21_TempestCrescendo : SEC : SBC.l Tempest_Timer
+  PHX : LDX.b $0C
+  CLC : ADC.l Tempest_VortexAngOff, X
+  AND.b #$1F : STA.b $0F
+  PLX
+  JSR Col21_EmitSparkleAt
+  INC.b $0C
+  BRA .a2_loop
+.a2_pad
+  CPX.b #$07 : BCS .a2_done
+  LDA.b #$F0 : STA.b $05
+  LDA.b #$8D : JSR Col21_EmitOam8
+  BRA .a2_pad
+.a2_done
+  RTS
+
+.draw_act3
+  LDA.l Tempest_Timer : CMP.b #26 : BCS .draw_pillars
+  BRL .draw_vortex
+
+.draw_pillars
+  ; Staggered descending sky-to-ground forked lightning pillars (15 sprites = $3C B).
+  LDA.b #$3C
+  JSL !Col21_OamAllocC
+  LDX.b #$00 : LDY.b #$00
+  LDA.b #$00 : STA.b $0C        ; bolt index c = 0..Tempest_BoltCount-1
 .pil_bolt_loop
   LDA.b $0C : CMP.l Tempest_BoltCount : BCC + : BRL .pil_pad : +
   CPX.b #$0F : BCC + : BRL .pil_pad : +
-  ASL #2 : PHX : TAX
+
+  ; Stagger: elapsed = (46 - Tempest_Timer) - c*2; skip until >= 0.
+  LDA.b $0C : ASL A : STA.b $0E
+  LDA.b #!Col21_TempestStrike : SEC : SBC.l Tempest_Timer
+  SEC : SBC.b $0E : BCS + : BRL .pil_bolt_next : +
+  LSR A : INC A
+  CMP.b #$05 : BCC + : LDA.b #$04 : +
+  STA.b $0E                     ; $0E = max descending segments (1..4)
+
+  LDA.b $0C : ASL #2 : PHX : TAX
   LDA.l Tempest_Bolt0XLo, X : STA.b $00
   LDA.l Tempest_Bolt0XHi, X : STA.b $01
   LDA.l Tempest_Bolt0YLo, X : STA.b $02
   LDA.l Tempest_Bolt0YHi, X : STA.b $03
   PLX
-  JSR Col21_WorldToScreen : BCC .pil_bolt_next
-    ; Save target screen center (sx = $08, sy = $09)
-    LDA.b $04 : STA.b $08
-    LDA.b $05 : STA.b $09
+  JSR Col21_WorldToScreen : BCS + : BRL .pil_bolt_next : +
+    LDA.b $04 : STA.b $08 : STZ.b $09 ; $08/$09 = 16-bit target_sx
+    LDA.b $05 : STA.b $0A : STZ.b $0B ; $0A/$0B = 16-bit target_sy
 
-    ; Base impact starburst right on target (bright white-gold / cyan)
-    LDA.b $08 : CLC : ADC.b #$04 : STA.b $04
-    LDA.b $09 : CLC : ADC.b #$02 : STA.b $05
-    LDA.b $1A : AND.b #$02 : BEQ .base_cyan
-      LDA.b #$32 : BRA .base_emit
+    ; Once bolt reaches ground (4 segments), draw ground starburst $B7!
+    LDA.b $0E : CMP.b #$04 : BCC .pil_segs
+      LDA.b $08 : CLC : ADC.b #$04 : CMP.b #$F8 : BCS .pil_segs
+        STA.b $04
+        LDA.b $0A : CLC : ADC.b #$02
+        CMP.b #$2A : BCC .pil_segs
+        CMP.b #$E0 : BCS .pil_segs
+        STA.b $05
+        LDA.b $1A : AND.b #$02 : BEQ .base_cyan
+          LDA.b #$32 : BRA .base_emit
 .base_cyan
-      LDA.b #$34
+          LDA.b #$34
 .base_emit
-    STA.b $06
-    LDA.b #$B7 : JSR Col21_EmitOam8
+        STA.b $06
+        LDA.b #$B7 : JSR Col21_EmitOam8
 
-    ; Stack 4 vertical 16x16 forked lightning segments climbing skyward (step -14 px, clipped at HUD y=44!)
-    LDA.b $09 : SEC : SBC.b #$0E : STA.b $0A ; $0A = current segment Y
-    LDA.b #$00 : STA.b $0D                   ; $0D = segment counter 0..3
+.pil_segs
+    LDA.b #$00 : STA.b $0F        ; segment index s = 0..$0E-1 (top-down!)
 .seg_loop
     CPX.b #$0F : BCS .pil_bolt_next
-    LDA.b $0D : CMP.b #$04 : BCS .pil_bolt_next
-    LDA.b $0A : CMP.b #$2A : BCC .pil_bolt_next ; clip cleanly below HUD (y >= 42)
-    ; Alternate H-flip ($40) and +/-1px crackle jitter per segment & frame!
+    LDA.b $0F : CMP.b $0E : BCS .pil_bolt_next
+    ASL A : PHX : TAX
+    REP #$20
+    LDA.b $0A : CLC : ADC.l Tempest_SegOffY, X
+    CMP.w #$002A : BCC .seg_skip16
+    CMP.w #$00E0 : BCS .seg_skip16
+    SEP #$20
+    PLX
+    STA.b $05
     LDA.b $08 : STA.b $04
-    LDA.b $0A : STA.b $05
-    LDA.b $1A : LSR A : EOR.b $0D : EOR.b $0C : AND.b #$01 : BEQ .seg_noflip
-      LDA.b #$74 : STA.b $06    ; prio 3, OAM Pal 2, H-flip ($40)
-      INC.b $04
-      BRA .seg_emit
+    LDA.b $1A : LSR A : EOR.b $0F : EOR.b $0C : AND.b #$01 : BEQ .seg_noflip
+      LDA.b #$74 : STA.b $06
+      LDA.b $04 : CMP.b #$F6 : BCS .seg_emit
+        INC.b $04
+        BRA .seg_emit
 .seg_noflip
-      LDA.b #$34 : STA.b $06    ; prio 3, OAM Pal 2, normal
-      DEC.b $04
+      LDA.b #$34 : STA.b $06
+      LDA.b $04 : BEQ .seg_emit
+        DEC.b $04
 .seg_emit
-    LDA.b #$09                  ; custom 16x16 tempest_bolt.4bpp (cyan/gold alternating!)
-    JSR Col21_EmitOam16
-    LDA.b $0A : SEC : SBC.b #$0E : STA.b $0A
-    INC.b $0D
+    LDA.b #$09 : JSR Col21_EmitOam16
+    BRA .seg_next
+.seg_skip16
+    SEP #$20
+    PLX
+.seg_next
+    INC.b $0F
     BRA .seg_loop
 
 .pil_bolt_next
@@ -1892,46 +2187,53 @@ Col21_DrawTempestOam:
 .pil_done
   RTS
 
-.draw_bursts
-  ; Final 8 frames: 16x16 Ground Impact Burst ($09 = TEMPEST_BURST) + 2 expanding sparks per bolt (9 sprites)
-  LDA.b #$24                    ; 9 OAM sprites (36 B)
+.draw_vortex
+  ; Ground bursts (Timer 25..16) + 6-orb rotating expanding storm vortex (12 sprites = $30 B).
+  LDA.b #$30
   JSL !Col21_OamAllocC
   LDX.b #$00 : LDY.b #$00
-  LDA.b #$08 : SEC : SBC.l Tempest_Timer : ASL A : STA.b $0B ; 0..14 px outward spark spread
-  LDA.b #$00 : STA.b $0C
-.br_loop
-  LDA.b $0C : CMP.l Tempest_BoltCount : BCS .br_pad
-  CPX.b #$09 : BCS .br_pad
-  ASL #2 : PHX : TAX
-  LDA.l Tempest_Bolt0XLo, X : STA.b $00
-  LDA.l Tempest_Bolt0XHi, X : STA.b $01
-  LDA.l Tempest_Bolt0YLo, X : STA.b $02
-  LDA.l Tempest_Bolt0YHi, X : STA.b $03
-  PLX
-  JSR Col21_WorldToScreen : BCC .br_next
-    LDA.b $04 : STA.b $08 : LDA.b $05 : STA.b $09
-    ; 16x16 electric ground starburst (H-flip crackling every 2 frames)
-    LDA.b #$34 : STA.b $06
-    LDA.b $1A : AND.b #$02 : BEQ + : LDA.b #$74 : STA.b $06 : +
-    LDA.b #$09 : JSR Col21_EmitOam16
-    ; 2 outward crackling sparks
-    CPX.b #$08 : BCS .br_next
-    LDA.b $08 : SEC : SBC.b $0B : STA.b $04
-    LDA.b $09 : CLC : ADC.b #$04 : STA.b $05
-    LDA.b #$32 : STA.b $06 : LDA.b #$8D : JSR Col21_EmitOam8
-    LDA.b $08 : CLC : ADC.b #$0A : CLC : ADC.b $0B : STA.b $04
-    LDA.b $09 : CLC : ADC.b #$04 : STA.b $05
-    LDA.b #$34 : STA.b $06 : LDA.b #$8D : JSR Col21_EmitOam8
-.br_next
-  INC.b $0C
-  BRL .br_loop
 
-.br_pad
-  CPX.b #$09 : BCS .br_done
+  LDA.l Tempest_Timer : CMP.b #16 : BCC .vx_ring
+    LDA.b #$00 : STA.b $0C
+.br_loop
+    LDA.b $0C : CMP.l Tempest_BoltCount : BCS .vx_ring
+    CPX.b #$0C : BCS .vx_ring
+    ASL #2 : PHX : TAX
+    LDA.l Tempest_Bolt0XLo, X : STA.b $00
+    LDA.l Tempest_Bolt0XHi, X : STA.b $01
+    LDA.l Tempest_Bolt0YLo, X : STA.b $02
+    LDA.l Tempest_Bolt0YHi, X : STA.b $03
+    PLX
+    JSR Col21_WorldToScreen : BCC .br_next
+      LDA.b $05 : CMP.b #$2A : BCC .br_next
+        LDA.b #$34 : STA.b $06
+        LDA.b $1A : AND.b #$02 : BEQ + : LDA.b #$74 : STA.b $06 : +
+        LDA.b #$09 : JSR Col21_EmitOam16
+.br_next
+    INC.b $0C
+    BRA .br_loop
+
+.vx_ring
+  JSR Col21_LinkCenterScreen16
+  LDA.b #$00 : STA.b $0C
+.vx_loop
+  CPX.b #$0C : BCS .vx_pad
+  LDA.b $0C : CMP.b #$06 : BCS .vx_pad
+  LDA.l Tempest_RingRad : STA.b $0D : STA.b $0E
+  PHX : TAX
+  LDA.l Tempest_VortexAngOff, X
+  PLX
+  CLC : ADC.l Tempest_RingAng : AND.b #$1F : STA.b $0F
+  JSR Col21_EmitSparkleAt
+  INC.b $0C
+  BRA .vx_loop
+
+.vx_pad
+  CPX.b #$0C : BCS .vx_done
   LDA.b #$F0 : STA.b $05
   LDA.b #$8D : JSR Col21_EmitOam8
-  BRA .br_pad
-.br_done
+  BRA .vx_pad
+.vx_done
   RTS
 }
 
@@ -2029,19 +2331,24 @@ Col21Items_NmiUpload:
   LDA.b #ClockworkBeetleGfx>>16 : STA.w $4304
 
   ; Tempest Harp takes priority if casting:
-  ;   State 1: 2-frame glowing Oracle Harp (TempestHarpGfx + ((Timer>>2)&1)*128)
-  ;   State 2: first 16f = alternating cyan/gold forked bolt (TempestBoltGfx F0/F1),
-  ;            final 8f  = 16x16 ground impact starburst (TempestBoltGfx F2)
+  ;   Act 1/2 (State 1/2): 2-frame glowing Oracle Harp (TempestHarpGfx)
+  ;   Act 3 (State 3): Timer >= 26 -> alternating cyan/gold forked bolt (TempestBoltGfx F0/F1),
+  ;                    Timer < 26  -> 16x16 ground impact starburst (TempestBoltGfx F2)
   LDA.l Tempest_State : BEQ .upload_beetle
-  CMP.b #$01 : BNE .upload_tempest_strike
-    LDA.l Tempest_Timer : LSR #2 : AND.b #$01
+  CMP.b #$03 : BEQ .upload_tempest_strike
+  CMP.b #$02 : BEQ .upload_harp_fast
+    LDA.l Tempest_Timer : LSR #2 : BRA .upload_harp_idx
+.upload_harp_fast
+    LDA.l Tempest_Timer : LSR A
+.upload_harp_idx
+    AND.b #$01
     REP #$20
     AND.w #$00FF : ASL #7
     CLC : ADC.w #(TempestHarpGfx&$FFFF) : TAY
     SEP #$20
     BRA .do_dma16
 .upload_tempest_strike
-    LDA.l Tempest_Timer : CMP.b #$08 : BCS .upload_bolt
+    LDA.l Tempest_Timer : CMP.b #26 : BCS .upload_bolt
       LDY.w #((TempestBoltGfx+$0100)&$FFFF) ; Frame 2: 16x16 Ground Impact Burst
       BRA .do_dma16
 .upload_bolt
@@ -2095,7 +2402,13 @@ endif
   RTL
 }
 
-; Approved 4BPP world action sprites (generated by Scripts/Generate/build_action_4bpp_sprites.py)
+Col21Items_Bank69End:
+print "Bank69 Col21 Items End: ", pc, " (", dec($69E000-pc()), " bytes free in $69C000..$69DFFF)"
+assert pc() <= $69E000, "Items/col21_items.asm exceeded $69C000..$69DFFF slice before OOSI"
+
+; Approved 4BPP world action sprites (1,664 B in upper ColorSub Bank $69 tail after OOSI $69ED99)
+org $69F800 ; @manifest-org-bank=$69
+Col21Items_GfxBank69Start:
 ClockworkBeetleGfx:
   incbin "Data/graphics/items/clockwork_beetle.4bpp"
 ClockworkBeetleGfxEnd:
@@ -2116,8 +2429,6 @@ SwitchHookClawGfx:
 SwitchHookClawGfxEnd:
 assert SwitchHookClawGfxEnd-SwitchHookClawGfx == $0200, "switch_hook_claw.4bpp must be 512 B (4x 16x16)"
 assert (ClockworkBeetleGfx>>16) == ((SwitchHookClawGfxEnd-1)>>16), "Col21 4BPP DMA source crossed Bank $69"
-
-Col21Items_Bank69End:
-print "Bank69 Col21 Items End: ", pc, " (", dec($6A0000-pc()), " bytes free in $69C000..$69FFFF)"
-assert pc() <= $6A0000, "Items/col21_items.asm exceeded Bank $69 slice ($69C000..$69FFFF)"
+assert pc() <= $6A0000, "Items/col21_items.asm GFX tail exceeded Bank $69"
+print "Bank69 Col21 GFX End:   ", pc, " (", dec($6A0000-pc()), " bytes free in $69F800..$69FFFF)"
 pullpc

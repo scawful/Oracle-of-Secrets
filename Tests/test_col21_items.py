@@ -574,8 +574,10 @@ class TestCol21Items(unittest.TestCase):
         self.assertEqual(fx2.get(0x9B) & 0x20, 0, "HDMAENQ bit 5 untouched during Lamp fallback")
         self.assertEqual(fx2.get(0x1C), 0x17, "Lamp fallback preserves BG2 main dungeon floor")
 
-    def test_tempest_harp_aloft_cast_thunderbolts_switches_storm_radius_and_fallback(self):
-        # 1. Dry indoor room: 6 MP, State 1 forward-facing ($2F=2) raised-aloft melody + storm tint -> State 2 sky-to-ground lightning!
+    def test_tempest_harp_3act_prayer_medallion_and_vortex(self):
+        # 1. Dry indoor room: 6 MP, Act 1 (44f Pray prelude + BGM duck $F2 + SFX1.11 + close harp)
+        #    -> Act 2 (18f crescendo + converging motes + +-1px shake + SFX2.2C/SFX1.09)
+        #    -> Act 3 (46f thunder strike + 8 dmg/60f stun + +-2px shake + descending lightning + 6-orb vortex)
         fx = self.make_fx()
         fx.setup_link(x=0x0100, y=0x0100, facing=6, module=0x07, indoors=1, mp=0x40)
         fx.put(0x7EF45D, 1)  # TempestHarpOwned
@@ -584,71 +586,138 @@ class TestCol21Items(unittest.TestCase):
         fx.place_sprite(0, 0x41, 0x0130, 0x0100, state=9, hp=10)
         fx.place_sprite(1, 0x1E, 0x00D8, 0x0100, state=9, hp=1)
         fx.place_sprite(2, 0x41, 0x0170, 0x0100, state=9, hp=10)
-        fx.put(0x7EC172, 0); fx.put(0xF4, 0x40); fx.put(0x012F, 0)
+        fx.put(0x7EC172, 0); fx.put(0xF4, 0x40); fx.put(0x012C, 0); fx.put(0x012D, 0); fx.put(0x012E, 0); fx.put(0x012F, 0)
         fx.run_jsl("Col21Items_Dispatch", a=0x22)
-        self.assertEqual(fx.get(0x7F5FD1), 1, "Tempest Harp starts State 1 raised-aloft melody")
+        self.assertEqual(fx.get(0x7F5FD1), 1, "Tempest Harp starts Act 1 Prelude (State 1)")
+        self.assertEqual(fx.get(0x7F5FD2), 44, "Act 1 Prelude lasts 44 frames")
         self.assertEqual(fx.get(0x2F), 2, "Link turns forward ($2F=2) while playing Tempest Harp")
         self.assertEqual(fx.get(0x7F5FF3), 1, "Storm twilight color-math saved")
-        self.assertEqual(fx.get(0x9A), 0xB3, "Phase 1 applies twilight storm subtract (BG3 HUD untouched)")
+        self.assertEqual(fx.get(0x9A), 0xB3, "Act 1 applies twilight storm subtract (BG3 HUD untouched)")
         self.assertEqual(fx.get(0x7EF36E), 0x3A, "Tempest Harp costs 6 MP")
-        self.assertEqual(fx.get(0x012F), 0x2A, "Harp cast plays SFX3.2A mystical chord")
+        self.assertEqual(fx.get(0x012C), 0xF2, "Act 1 ducks BGM volume ($F2 -> $012C)")
+        self.assertEqual(fx.get(0x7F5FFF), 1, "Tempest_BgmDucked recorded")
+        self.assertEqual(fx.get(0x012D), 0x11, "Act 1 queues Sanctuary/Desert Prayer choir SFX1.11")
+        self.assertEqual(fx.get(0x012F), 0x2A, "Act 1 queues harp shimmer SFX3.2A")
         self.assertEqual(fx.get(0x02E4), 1, "Stance locked while playing Tempest Harp")
 
-        # OAM in State 1 emits 6 Region C sprites: 16x16 glowing Option A harp ($09, size=2) + 5 rising melody sparkles
+        # OAM in Act 1: 7 Region C sprites, harp close to chest/hands (Y ~ LinkSY + 2 = 0x62, NOT 0x52!)
         fx.reset_oam()
         fx.run_jsl("Col21Items_RenderOam", db=0x0D)
         oam1 = fx.read_oam()
-        self.assertEqual(len(oam1), 6)
-        self.assertEqual((oam1[0][2], oam1[0][4]), (0x09, 0x02), "Raised harp uses 16x16 custom tile $09")
+        self.assertEqual(len(oam1), 7)
+        self.assertEqual((oam1[0][2], oam1[0][4]), (0x09, 0x02), "Close harp uses 16x16 custom tile $09")
+        link_sy = (0x0100 - (0x0100 - 0x60))  # 0x60
+        self.assertGreaterEqual(oam1[0][1], link_sy + 2)
+        self.assertLessEqual(oam1[0][1], link_sy + 3)
 
-        # Run 24 windup frames -> triggers State 2 sky-to-ground thunderbolt strikes + flash + rumble!
-        fx.put(0xF4, 0x00); fx.put(0x012F, 0)
-        for _ in range(24):
+        # Advance 44 Act 1 frames (checking wind swoosh at Timer==24 -> frame 20) -> enters Act 2 Crescendo!
+        fx.put(0xF4, 0x00); fx.put(0x012D, 0); fx.put(0x012E, 0); fx.put(0x012F, 0)
+        saw_wind_swoosh = False
+        for _ in range(44):
             fx.run_jsl("Col21Items_FrameTick")
-        self.assertEqual(fx.get(0x7F5FD1), 2, "Enters State 2 thunderbolt display")
-        self.assertEqual(fx.get(0x012F), 0x01, "Thunderbolts play SFX3.01 (MagicBat_SpawnLightning)")
+            if fx.get(0x012F) == 0x23:
+                saw_wind_swoosh = True
+        self.assertTrue(saw_wind_swoosh, "Act 1 mid-prelude queues SFX3.23 wind swoosh")
+        self.assertEqual(fx.get(0x7F5FD1), 2, "Transitions Act 1 -> Act 2 Crescendo (18f)")
+        self.assertEqual(fx.get(0x7F5FD2), 18)
+        self.assertEqual(fx.get(0x012E), 0x2C, "Act 2 plays SFX2.2C medallion chime")
+        self.assertEqual(fx.get(0x012D), 0x09, "Act 2 plays SFX1.09 storm wind")
+
+        # OAM in Act 2: 7 sprites (close glowing harp + 6 inward-converging motes)
+        fx.reset_oam()
+        fx.run_jsl("Col21Items_RenderOam", db=0x0D)
+        oam2_cresc = fx.read_oam()
+        self.assertEqual(len(oam2_cresc), 7)
+        self.assertEqual((oam2_cresc[0][2], oam2_cresc[0][4]), (0x09, 0x02))
+
+        # Run 18 Act 2 frames (verifying sign-extended +-1px tremor on last 10f) -> enters Act 3 Strike!
+        saw_16bit_neg1 = False
+        fx.put(0x012E, 0); fx.put(0x012F, 0)
+        for _ in range(18):
+            fx.run_jsl("Col21Items_FrameTick")
+            if fx.word16(0x011A) == 0xFFFF:
+                saw_16bit_neg1 = True
+        self.assertTrue(saw_16bit_neg1, "Act 2 building tremor sign-extends -1 as $FFFF")
+        self.assertEqual(fx.get(0x7F5FD1), 3, "Transitions Act 2 -> Act 3 Tempest Release (46f)")
+        self.assertEqual(fx.get(0x7F5FD2), 46)
+        self.assertEqual(fx.get(0x012E), 0x2E, "Act 3 plays SFX2.2E thunder boom")
+        self.assertEqual(fx.get(0x012F), 0x01, "Act 3 plays SFX3.01 lightning crack")
         self.assertEqual(fx.get(0x9A), 0x33, "Strike frame triggers crisp additive sky flash")
         self.assertNotEqual(fx.get(0x011A), 0, "Strike triggers thunder camera rumble ($011A)")
-        self.assertEqual(fx.get(0x0E50 + 0), 4, "Near foe takes 6 thunder dmg (10->4)")
+        self.assertEqual(fx.get(0x0E50 + 0), 2, "Near foe takes 8 thunder dmg (10->2)")
         self.assertEqual(fx.get(0x0DD0 + 0), 0x0B, "Struck foe is stunned")
+        self.assertEqual(fx.get(0x0B58 + 0), 0x3C, "Struck foe stunned for 60 frames")
         self.assertEqual(fx.get(0x7EC172), 1, "Nearby crystal switch toggled by lightning")
         self.assertEqual(fx.get(0x0E50 + 2), 10, "Far foe at 112px untouched on dry floor")
 
-        # State 2 first 16f emits 15 Region C OAM slots with 16x16 forked lightning segments ($09, size=2)
+        # Staggered descending lightning on frame 1 shows bolt 0 top-most segment; after 8f all 4 segments visible!
         fx.reset_oam()
         fx.run_jsl("Col21Items_RenderOam", db=0x0D)
-        oam2 = fx.read_oam()
-        self.assertEqual(len(oam2), 15)
-        self.assertTrue(any(t == 0x09 and sz == 0x02 for _, _, t, _, sz in oam2), "State 2 draws 16x16 forked sky bolts")
+        oam3_early = fx.read_oam()
+        self.assertEqual(len(oam3_early), 15)
+        self.assertTrue(any(t == 0x09 and sz == 0x02 for _, _, t, _, sz in oam3_early), "Act 3 draws descending 16x16 bolts")
 
-        # Run 24 strike frames -> ends cleanly and restores stance, facing, shake, & PPU color math!
-        for _ in range(24):
+        # Step 12 frames -> Timer == 34: expanding 6-orb storm vortex + stereo crackle SFX3 + sign-extended -2px ($FFFE)!
+        saw_16bit_neg2 = False
+        for _ in range(21):
+            fx.run_jsl("Col21Items_FrameTick")
+            if fx.word16(0x011A) == 0xFFFE:
+                saw_16bit_neg2 = True
+        self.assertTrue(saw_16bit_neg2, "Act 3 rumble sign-extends -2 as $FFFE")
+        self.assertGreater(fx.get(0x7F5FFD), 8, "Storm vortex radius expands cleanly outward")
+
+        # At Timer == 25 (< 26): draws 12 Region C sprites (ground bursts + 6 orbiting vortex orbs)
+        fx.reset_oam()
+        fx.run_jsl("Col21Items_RenderOam", db=0x0D)
+        oam3_vortex = fx.read_oam()
+        self.assertEqual(len(oam3_vortex), 12)
+        self.assertGreaterEqual(sum(1 for _, y, t, _, sz in oam3_vortex if y != 0xF0 and t in (0x8D, 0xB7) and sz == 0), 6)
+
+        # Finish remaining 25 frames -> restores BGM ($F3), stance, facing, 16-bit shake, & PPU color math!
+        fx.put(0x012C, 0)
+        for _ in range(25):
             fx.run_jsl("Col21Items_FrameTick")
         self.assertEqual(fx.get(0x7F5FD1), 0)
+        self.assertEqual(fx.get(0x7F5FFF), 0)
+        self.assertEqual(fx.get(0x012C), 0xF3, "Tempest completion restores BGM ($F3 -> $012C)")
         self.assertEqual(fx.get(0x02E4), 0)
         self.assertEqual(fx.get(0x2F), 6, "Original facing restored after Tempest Harp")
-        self.assertEqual((fx.get(0x011A), fx.get(0x011C)), (0, 0), "Camera shake cleanly zeroed")
+        self.assertEqual((fx.word16(0x011A), fx.word16(0x011C)), (0, 0), "16-bit camera shake zeroed")
         self.assertEqual((fx.get(0x99), fx.get(0x9A), fx.get(0x9C)), (0x02, 0x20, 0x20), "PPU color math restored exact")
 
-        # 2. Rain storm expands thunder radius to 120 px (hits foe at +112px!)
+        # 2. Early cancel (Pause Menu opened mid-cast) restores BGM ($F3) & PPU cleanly
+        fx_cancel = self.make_fx()
+        fx_cancel.setup_link(x=0x0100, y=0x0100, facing=4, module=0x07, indoors=1, mp=0x40)
+        fx_cancel.put(0x7EF45D, 1); fx_cancel.put(0x99, 0x01); fx_cancel.put(0x9A, 0x22)
+        fx_cancel.put(0xF4, 0x40)
+        fx_cancel.run_jsl("Col21Items_Dispatch", a=0x22)
+        fx_cancel.put(0x012C, 0)
+        fx_cancel.run_jsl("Col21Items_OnMenuOpen")
+        self.assertEqual(fx_cancel.get(0x7F5FD1), 0)
+        self.assertEqual(fx_cancel.get(0x7F5FFF), 0)
+        self.assertEqual(fx_cancel.get(0x012C), 0xF3, "Menu open mid-cast must restore BGM ($F3)")
+        self.assertEqual(fx_cancel.get(0x2F), 4, "Menu open mid-cast must restore facing")
+        self.assertEqual((fx_cancel.get(0x99), fx_cancel.get(0x9A)), (0x01, 0x22))
+
+        # 3. Rain storm expands thunder radius to 120 px and deals 10 dmg!
         fx2 = self.make_fx()
         fx2.setup_link(x=0x0100, y=0x0100, module=0x09, indoors=0, mp=0x40)
         fx2.put(0x7EF45D, 1); fx2.put(0x7EF3D6, 0x01)
-        fx2.place_sprite(0, 0x41, 0x0170, 0x0100, state=9, hp=10)
+        fx2.place_sprite(0, 0x41, 0x0170, 0x0100, state=9, hp=12)
         fx2.put(0xF4, 0x40)
         fx2.run_jsl("Col21Items_Dispatch", a=0x22)
         fx2.put(0xF4, 0x00)
-        for _ in range(24):
+        for _ in range(44 + 18):
             fx2.run_jsl("Col21Items_FrameTick")
-        self.assertEqual(fx2.get(0x0E50 + 0), 4, "Rain storm expands Tempest Harp radius to 120 px")
+        self.assertEqual(fx2.get(0x0E50 + 0), 2, "Rain storm expands radius to 120 px & deals 10 dmg (12->2)")
 
-        # 3. No targets in range -> dramatic 3-bolt sky triangle fallback (BoltCount == 3)!
+        # 4. No targets in range -> dramatic 3-bolt sky triangle fallback (BoltCount == 3)!
         fx3 = self.make_fx()
         fx3.setup_link(x=0x0100, y=0x0100, module=0x09, indoors=0, mp=0x40)
         fx3.put(0x7EF45D, 1); fx3.put(0xF4, 0x40)
         fx3.run_jsl("Col21Items_Dispatch", a=0x22)
         fx3.put(0xF4, 0x00)
-        for _ in range(24):
+        for _ in range(44 + 18):
             fx3.run_jsl("Col21Items_FrameTick")
         self.assertEqual(fx3.get(0x7F5FD3), 3, "Empty room fallback spawns 3-bolt triangle around Link")
 

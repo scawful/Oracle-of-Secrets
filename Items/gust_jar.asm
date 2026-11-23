@@ -133,8 +133,17 @@ GustJar_LinkPoseOamHook:
 if defined("COL21_ITEMS_DEFINED")
   LDA.l Tempest_State : BEQ .not_tempest_pose
   LDA.b $5D : ORA.w $02E0 : BNE .not_tempest_pose
-    LDY.b #$1E                          ; raised two-hand aloft pose holding Tempest Harp!
-    STZ.b $02
+    LDY.b #$0B                          ; Desert Prayer pose bringing hands & harp close to chest
+    LDA.b #$02 : STA.w $0323
+    LDA.l Tempest_State : CMP.b #$01 : BNE .temp_chk2
+      LDA.l Tempest_Timer : LSR #2 : AND.b #$03 : STA.b $02
+      BRA .done
+    .temp_chk2
+    CMP.b #$02 : BNE .temp_act3
+      LDA.l Tempest_Timer : LSR A : AND.b #$01 : ORA.b #$02 : STA.b $02
+      BRA .done
+    .temp_act3
+    LDA.b #$03 : STA.b $02
     BRA .done
   .not_tempest_pose
 endif
