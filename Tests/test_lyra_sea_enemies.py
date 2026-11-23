@@ -38,6 +38,7 @@ SPR_ACTION, SPR_MISCA, SPR_MISCB = 0x0D80, 0x0DA0, 0x0DB0
 SPR_STATE, SPR_MISCC, SPR_TIMERA = 0x0DD0, 0x0DE0, 0x0DF0
 SPR_SUBTYPE, SPR_MISCD, SPR_FLOOR = 0x0E30, 0x0E90, 0x0F20
 SPR_HEIGHT, SPR_FLASH = 0x0F70, 0x0B89
+SPR_RECOIL = 0x0EA0
 LINK_Y, LINK_X = 0x0020, 0x0022
 CAM_X, CAM_Y = 0x00E2, 0x00E8
 OAM, OAM_HI = 0x0800, 0x0A20
@@ -360,6 +361,20 @@ class CompiledLyraSeaEnemiesTests(unittest.TestCase):
         self.assertTrue(landed)
         self.assertEqual(h.spr(SPR_HEIGHT), 0)
         self.assertEqual(h.sfx2.count(0x28), 2)
+
+        # Hit flinch: while SprRecoil runs down the fish holds still in the water
+        # (no movement call) but can still be hit and still hurts Link.
+        h.set_spr(SPR_RECOIL, 2)
+        h.call("Sprite_LyraSea_Main", long=False)
+        self.assertEqual(h.spr(SPR_RECOIL), 1)
+        self.assertNotIn("Sprite_MoveLong", h.calls)
+        self.assertIn("Sprite_CheckDamageFromPlayer", h.calls)
+        self.assertIn("Sprite_CheckDamageToPlayer", h.calls)
+        h.call("Sprite_LyraSea_Main", long=False)
+        self.assertEqual(h.spr(SPR_RECOIL), 0)
+        self.assertNotIn("Sprite_MoveLong", h.calls)
+        h.call("Sprite_LyraSea_Main", long=False)
+        self.assertIn("Sprite_MoveLong", h.calls)
 
     def test_blooper_floats_jets_diagonally_and_stops_at_shore(self):
         h = self.harness()

@@ -136,6 +136,15 @@ Sprite_LyraSea_Main:
   JSR LyraSea_EnsureVram
   INC.w SprMiscC, X
 
+  ; Hit flinch: hold still in the water while the recoil timer runs down.
+  ; Vanilla knockback (Sprite_CheckIfRecoiling) uses land tile collision and
+  ; could push the fish onto the shore, so it is not used here. A Cheep-Cheep
+  ; in mid-leap (SprHeight != 0) finishes its arc.
+  LDA.w SprRecoil, X : BEQ .ai
+    DEC.w SprRecoil, X
+    LDA.w SprHeight, X : BEQ .combat
+
+.ai
   LDA.w SprMiscD, X : BNE .blooper
     JSR LyraSea_CheepMain
     BRA .combat
