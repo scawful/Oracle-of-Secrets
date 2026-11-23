@@ -168,7 +168,7 @@
     },
     {
       "name": "house",
-      "notes": "Abyss cottages and shops: Dream Hut ($0F), 7 b3 houses ($F4/$F5/$100/$102/$107/$110/$11C), and b17 Fortune Teller ($122). SodaComa NEW Dungeons v2 Warm Wood + cedar floorboards.",
+      "notes": "Abyss cottages and shops: Dream Hut ($0F), Maple's Home ($1F, L$63 hut), 7 b3 houses ($F4/$F5/$100/$102/$107/$110/$11C), and b17 Fortune Teller ($122). SodaComa NEW Dungeons v2 Warm Wood + cedar floorboards.",
       "donor": {
         "png_grid": {
           "png": "NEW Dungeons (v2).png",
@@ -184,7 +184,7 @@
       "extra_pal": {"8": [[31, 31, 17], [31, 18, 2], [20, 5, 0], [0, 0, 0]]},
       "accent": {"3": 8, "6": 8},
       "rooms": ["0x00F", "0x100"],
-      "more_rooms": ["0x0F4", "0x0F5", "0x102", "0x107", "0x110", "0x11C", "0x122"]
+      "more_rooms": ["0x01F", "0x0F4", "0x0F5", "0x102", "0x107", "0x110", "0x11C", "0x122"]
     },
     {
       "name": "windmill",

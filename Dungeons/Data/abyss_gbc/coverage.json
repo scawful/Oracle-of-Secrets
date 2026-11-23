@@ -1,6 +1,6 @@
 {
  "schema_version": 2,
- "styles_sha256": "e43032ec7503d669e42a2e897d5bd3c139c63b64d65b39981c9413741b4ca414",
+ "styles_sha256": "689d5582c911d7e87cdd47121a2235700d05886d87dc2c2d4a2c95ff09279cd1",
  "streams": [
   "onox.00",
   "onox.01",
@@ -2920,6 +2920,7 @@
    "rooms": [
     "0F",
     "100",
+    "1F",
     "F4",
     "F5",
     "102",
