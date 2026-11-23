@@ -27,13 +27,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 MC_LINK_SHEET = ROOT / "Data/graphics/link/mc_link_sheet.4bpp"
+MC_ROLL_SHEET = ROOT / "Data/graphics/link/tap_roll.4bpp"
 OUT_LINK_4BPP = ROOT / "Data/graphics/link/mc_fierce_deity.4bpp"
+OUT_ROLL_4BPP = ROOT / "Data/graphics/link/tap_roll_fd.4bpp"
 OUT_SWORD_4BPP = ROOT / "Data/graphics/items/fierce_deity_sword.4bpp"
 OUT_VFX_4BPP = ROOT / "Data/graphics/items/fierce_deity_vfx.4bpp"
 EDIT_LINK_DIR = ROOT / "Data/graphics/editable/mc_fierce_deity"
+EDIT_ROLL_DIR = ROOT / "Data/graphics/editable/tap_roll_fd"
 EDIT_SWORD_DIR = ROOT / "Data/graphics/editable/fierce_deity_sword"
 
 LINK_SHEET_BYTES = 0x7000  # 28,672 B
+ROLL_SHEET_BYTES = 0x1500  # 5,376 B (21 x 256 B full-scale 2-tile MC roll poses)
 SWORD_BYTES = 0x0300       # 768 B (24 x 32 B)
 VFX_BYTES = 0x0180         # 384 B (12 x 32 B)
 
@@ -136,14 +140,17 @@ def encode_4bpp_sheet(grid: list[list[int]]) -> bytes:
     return bytes(out)
 
 
-def encode_tile_8x8(tile: list[list[int]]) -> bytes:
+def encode_tile_8x8(tile: list[list[int]], allowed: set[int] | None = ALLOWED_SWORD_INDICES) -> bytes:
     assert len(tile) == 8 and all(len(r) == 8 for r in tile)
     out = bytearray(32)
     for y in range(8):
         p0 = p1 = p2 = p3 = 0
         for x in range(8):
             v = tile[y][x]
-            assert v in ALLOWED_SWORD_INDICES, f"Forbidden SP-5 index {v} (must be in {sorted(ALLOWED_SWORD_INDICES)})"
+            if allowed is not None:
+                assert v in allowed, f"Forbidden SP-5 index {v} (must be in {sorted(allowed)})"
+            else:
+                assert 0 <= v <= 15, f"Index out of 4BPP range: {v}"
             bit = 0x80 >> x
             if v & 1:
                 p0 |= bit
@@ -620,10 +627,61 @@ def write_yaze_editable_bundle(
     }
 
 
+def build_fd_roll_bytes(raw_mc_roll: bytes) -> bytes:
+    """Build 21-frame (5,376 B) Fierce Deity Minish Cap roll sheet 1:1 from tap_roll.4bpp.
+
+    Remaps MC red shoes (7) -> gunmetal boots (14) and MC blue eyes (8) -> blank glowing
+    white eyes (1) across all 168 8x8 tiles, then stamps Fierce Deity's crimson (7) &
+    cobalt (8) cheek warpaint onto the 4 clear face-visible unroll/kneel poses (Tile 0).
+    """
+    assert len(raw_mc_roll) == ROLL_SHEET_BYTES, f"Expected {ROLL_SHEET_BYTES}B, got {len(raw_mc_roll)}B"
+    # Each 256 B frame holds 8 8x8 tiles in VRAM-contiguous DMA order:
+    #   tile 0 = T0 TL, tile 1 = T0 TR, tile 2 = T1 TL, tile 3 = T1 TR,
+    #   tile 4 = T0 BL, tile 5 = T0 BR, tile 6 = T1 BL, tile 7 = T1 BR.
+    tiles: list[list[list[int]]] = []
+    for ti in range(ROLL_SHEET_BYTES // 32):
+        off = ti * 32
+        t = [[0] * 8 for _ in range(8)]
+        for y in range(8):
+            b0, b1 = raw_mc_roll[off + y * 2], raw_mc_roll[off + y * 2 + 1]
+            b2, b3 = raw_mc_roll[off + 16 + y * 2], raw_mc_roll[off + 16 + y * 2 + 1]
+            for x in range(8):
+                bit = 7 - x
+                v = (
+                    ((b0 >> bit) & 1)
+                    | (((b1 >> bit) & 1) << 1)
+                    | (((b2 >> bit) & 1) << 2)
+                    | (((b3 >> bit) & 1) << 3)
+                )
+                if v == 7:
+                    v = 14  # MC crimson shoes/cuff -> Fierce Deity gunmetal boots
+                elif v == 8:
+                    v = 1   # MC blue eyes -> Fierce Deity blank glowing white eyes
+                t[y][x] = v
+        tiles.append(t)
+
+    def paint_t0(frame_idx: int, x: int, y: int, val: int) -> None:
+        sub = (0 if y < 8 else 4) + (0 if x < 8 else 1)
+        tiles[frame_idx * 8 + sub][y & 7][x & 7] = val
+
+    # Signature Fierce Deity red/blue cheek warpaint on clear face-visible roll poses (all t0_local=(0,0)):
+    paint_t0(5, 6, 12, 7);  paint_t0(5, 9, 12, 8)   # down5_unroll
+    paint_t0(6, 6, 14, 7);  paint_t0(6, 9, 14, 8)   # down6_kneel
+    paint_t0(12, 5, 9, 7);  paint_t0(12, 6, 9, 8)   # side5_unroll
+    paint_t0(13, 4, 10, 7); paint_t0(13, 5, 10, 8)  # side6_kneel
+
+    blob = b"".join(encode_tile_8x8(t, allowed=None) for t in tiles)
+    assert len(blob) == ROLL_SHEET_BYTES
+    return blob
+
+
 def build_all() -> dict[Path, bytes]:
     if not MC_LINK_SHEET.is_file():
         raise FileNotFoundError(f"Missing canonical MC Link sheet: {MC_LINK_SHEET}")
+    if not MC_ROLL_SHEET.is_file():
+        raise FileNotFoundError(f"Missing canonical MC Roll sheet: {MC_ROLL_SHEET}")
     fd_link_4bpp, _ = build_mc_fierce_deity_bytes(MC_LINK_SHEET.read_bytes())
+    fd_roll_4bpp = build_fd_roll_bytes(MC_ROLL_SHEET.read_bytes())
     fd_sword_4bpp, _ = build_sword_bytes()
     fd_vfx_4bpp = build_vfx_bytes()
 
@@ -636,10 +694,12 @@ def build_all() -> dict[Path, bytes]:
 
     outputs: dict[Path, bytes] = {
         OUT_LINK_4BPP: fd_link_4bpp,
+        OUT_ROLL_4BPP: fd_roll_4bpp,
         OUT_SWORD_4BPP: fd_sword_4bpp,
         OUT_VFX_4BPP: fd_vfx_4bpp,
     }
     outputs.update(write_yaze_editable_bundle(EDIT_LINK_DIR, "mc_fierce_deity", fd_link_4bpp, FD_SP7_PALETTE, tiles_w=16))
+    outputs.update(write_yaze_editable_bundle(EDIT_ROLL_DIR, "tap_roll_fd", fd_roll_4bpp, FD_SP7_PALETTE, tiles_w=8))
     outputs.update(write_yaze_editable_bundle(EDIT_SWORD_DIR, "fierce_deity_sword", fd_sword_4bpp + fd_vfx_4bpp, sword_pal16, tiles_w=12))
     return outputs
 
