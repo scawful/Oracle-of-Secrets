@@ -125,9 +125,10 @@ IntroPatrol_GuardCells:
 IntroPatrol_StageGuards:
 {
   CMP.b #$FF : BEQ .end_of_list
-  RTL                                                   ; next record, $09C516
+  JML Part00_FilterOverworldSpriteRecord               ; returns to $09C516 or skips record
 
   .end_of_list
+  JSL Part00_StageBeachImpa
   LDA.w $040A : CMP.b #!IntroPatrol_Area : BNE .done
   LDA.l GameState : CMP.b #$02 : BCS .done              ; phase-0 list only
   LDY.w #$0000

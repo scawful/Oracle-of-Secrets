@@ -155,14 +155,17 @@ Part00_ReviveGate:
     BRA .continue
 
   .house
-    ; Before the hole: spawn point 0, the house (room $104). Impa goes back
-    ; to the beach (her $76 sprite there spawns again once she is not the
-    ; follower), so the villager's B2 "The beach, remember. She's waiting."
-    ; is true.
+    ; Before the hole: spawn point 0, the house (room $104).
+    ; If Link died BEFORE talking to Impa, keep her on Loom Beach and let
+    ; the villager say B2 ("The beach, remember. She's waiting.").
+    ; Once Link talks to Impa ($7EF3CC == #$01 / !Part00_ImpaJoined), dying
+    ; before the hole keeps Impa with Link (FollowerId = #$01).
     LDA.b #$00 : STA.l SpawnPoint
-    LDA.l FollowerId : CMP.b #$01 : BNE +
-      LDA.b #$00 : STA.l FollowerId
-    +
+    LDA.l FollowerId : CMP.b #$01 : BEQ .keep_impa
+    LDA.l Part00Flags : AND.b #!Part00_ImpaJoined : BEQ .no_impa
+      LDA.b #$01 : STA.l FollowerId
+    .keep_impa
+    .no_impa
     LDA.l Part00Flags : ORA.b #!Part00_DeathPending : STA.l Part00Flags
 
   .continue
@@ -341,10 +344,45 @@ HouseVillager_Say:
 ; shows $25, whose first box is line C.
 Part00_ImpaGreeting:
 {
-  LDA.l GameState : BEQ .skip
+  LDA.l GameState : CMP.b #$02 : BCC .skip
     LDA.b #$1C : LDY.b #$00
     JSL Part00_ShowMessage
   .skip
+  RTL
+}
+
+; Stage Impa ($76) on Loom Beach sand south of Link's house stairs (tx=27, ty=35 -> $093B)
+; during GameState < 2, and skip her legacy unreachable NW ledge entry ($0A, $0C, $76).
+; In: A = byte 0 of [Y, X, ID] record, M = 8, X = 16, DB = $09.
+!Part00_BeachImpaCell = (((35&$30)<<6)|((27&$30)<<4)|((35&$0F)<<4)|(27&$0F))
+
+assert read2($09C510) == $00B1, "Overworld_LoadSprites loop head moved"
+Part00_FilterOverworldSpriteRecord:
+{
+  PHY
+  LDA.l GameState : CMP.b #$02 : BCS .pass
+  LDA.w $040A : CMP.b #$33 : BNE .pass
+    LDA ($00), Y : CMP.b #$0A : BNE .pass
+    INY : LDA ($00), Y : CMP.b #$0C : BNE .pass
+    INY : LDA ($00), Y : CMP.b #$76 : BNE .pass
+    PLY
+    PLA : PLA : PLA
+    INY : INY : INY
+    JML $09C510
+  .pass
+  PLY
+  RTL
+}
+
+Part00_StageBeachImpa:
+{
+  LDA.l GameState : CMP.b #$02 : BCS .done
+  LDA.w $040A : CMP.b #$33 : BNE .done
+  LDA.l FollowerId : CMP.b #$01 : BEQ .done
+  LDA.l StoryProgress2 : AND.b #!Story2_KydrogEncounter : BNE .done
+    LDA.b #$77
+    STA.l $7FDF80+!Part00_BeachImpaCell
+  .done
   RTL
 }
 

@@ -63,6 +63,15 @@ Impa_SetSpawnPointFlag:
   RTL
 }
 
+; Record follower join in Part00Flags so dying before the village hole retains Impa.
+; M = 8, X = 8. Called from Zelda_BecomeFollower ($05ED50).
+Impa_SetFollowerAndFlag:
+{
+  LDA.b #$01 : STA.l FollowerId
+  LDA.l Part00Flags : ORA.b #!Part00_ImpaJoined : STA.l Part00Flags
+  RTL
+}
+
 pushpc
 
 ; Zelda_AtSanctuary
@@ -80,6 +89,12 @@ org $05ED43
 Zelda_BecomeFollower:
 STZ.w $02E4
 LDA.b #$00 : STA.l $7EF3C8
+
+assert read4($05ED50) == $CC8F01A9 && read2($05ED54) == $7EF3, "Zelda_BecomeFollower FollowerId store moved"
+org $05ED50 ; @hook module=Sprites name=Impa_SetFollowerAndFlag kind=jsl target=Impa_SetFollowerAndFlag expected_m=8 expected_x=8 protected_size=6
+  JSL Impa_SetFollowerAndFlag
+  NOP #2
+assert pc() == $05ED56
 
 org $05ED63 : NOP #5
 
