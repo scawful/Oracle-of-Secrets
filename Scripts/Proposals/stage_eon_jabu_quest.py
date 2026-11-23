@@ -175,7 +175,16 @@ def stage(source: Path, output: Path) -> None:
     if output.exists() or output.resolve() == source.resolve():
         raise ValueError("Choose a new output file")
     rooms._assert_safe_output_path(output)
-    buf = bytearray(upcoming.apply_blueprints_bytes(raw)[0])
+    buf = bytearray(raw)
+    allocator = upcoming.Phase3Allocators(buf)
+    # Room $124 has one chest and many duplicate item records on this pinned
+    # input. Keep its first (reachable) record and reuse the final surplus one.
+    duplicates = [i for i in allocator.free_chest_indices
+                  if struct.unpack_from("<HB", buf, upcoming.CHEST_TABLE_PC + i * 3) == (0x124, 0x17)]
+    if len(duplicates) < 2:
+        raise ValueError("No surplus duplicate chest record for the Byrna reward")
+    allocator.free_chest_indices = [duplicates[-1]]
+    upcoming.stage_jabu_rooms(allocator)
 
     # Same south-west doorway as the Wayward house, translated from room
     # grid (8,18) to (0,19), with Jabu's room blockset and native exit cache.

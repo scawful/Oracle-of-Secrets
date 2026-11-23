@@ -3256,6 +3256,146 @@
         }
       ],
       "notes": "Sprites/NPCs/fortune_teller.asm ($0122, $7EF3D8:$08, $7EF3C6:$40)."
+    },
+    {
+      "quest_id": "side_eon_jabu_sacred_pearl",
+      "label": "Lord Jabu-Jabu and the Sacred Pearl",
+      "category": "side",
+      "status": "staged",
+      "sram_address": "$7EF46B",
+      "bitmask": "$FF",
+      "sram_symbol": "EonJabuQuest",
+      "sram_claims": [
+        {
+          "symbol": "EonJabuQuest",
+          "address": "$7EF46B",
+          "bitmask": "$FF",
+          "bit_const": "",
+          "exclusive": true,
+          "ownership_mode": "enum"
+        }
+      ],
+      "stages": [
+        {
+          "stage_id": "hear_jabu",
+          "label": "Hear Jabu in the western village",
+          "npc_id": null,
+          "location_kind": "ow",
+          "location_id": "$7A",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "EonJabuQuest",
+            "address": "$7EF46B",
+            "bitmask": "$A1",
+            "bit_const": "!JabuHeard"
+          },
+          "message_ids": [
+            "$0234"
+          ]
+        },
+        {
+          "stage_id": "elder_opens_reef",
+          "label": "Ask the Elder to open the northern reef",
+          "npc_id": "eon_zora_elder",
+          "location_kind": "ow",
+          "location_id": "$7D",
+          "required_items": [],
+          "required_flags": [
+            {
+              "symbol": "EonJabuQuest",
+              "address": "$7EF46B",
+              "bitmask": "$A1",
+              "bit_const": "!JabuHeard"
+            }
+          ],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "EonJabuQuest",
+            "address": "$7EF46B",
+            "bitmask": "$A2",
+            "bit_const": "!JabuErrand"
+          },
+          "message_ids": [
+            "$0235",
+            "$0236"
+          ]
+        },
+        {
+          "stage_id": "grotto_pearl",
+          "label": "Take the Sacred Pearl through the northern grotto entrance ($3D)",
+          "npc_id": null,
+          "location_kind": "room",
+          "location_id": "$011E",
+          "required_items": [],
+          "required_flags": [
+            {
+              "symbol": "EonJabuQuest",
+              "address": "$7EF46B",
+              "bitmask": "$A2",
+              "bit_const": "!JabuErrand"
+            }
+          ],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "EonJabuQuest",
+            "address": "$7EF46B",
+            "bitmask": "$A3",
+            "bit_const": "!JabuPearl"
+          },
+          "message_ids": [
+            "$0239"
+          ]
+        },
+        {
+          "stage_id": "offer_pearl",
+          "label": "Return the Pearl and swim into Jabu’s open mouth",
+          "npc_id": null,
+          "location_kind": "ow",
+          "location_id": "$7A",
+          "required_items": [],
+          "required_flags": [
+            {
+              "symbol": "EonJabuQuest",
+              "address": "$7EF46B",
+              "bitmask": "$A3",
+              "bit_const": "!JabuPearl"
+            }
+          ],
+          "grants_item": "",
+          "sets_flag": {
+            "symbol": "EonJabuQuest",
+            "address": "$7EF46B",
+            "bitmask": "$A4",
+            "bit_const": "!JabuMawOpen"
+          },
+          "message_ids": [
+            "$023A"
+          ]
+        },
+        {
+          "stage_id": "shrine_reward",
+          "label": "Open the Cane of Byrna chest",
+          "npc_id": null,
+          "location_kind": "room",
+          "location_id": "$0134",
+          "required_items": [],
+          "required_flags": [
+            {
+              "symbol": "EonJabuQuest",
+              "address": "$7EF46B",
+              "bitmask": "$A4",
+              "bit_const": "!JabuMawOpen"
+            }
+          ],
+          "grants_item": "ByrnaOwned",
+          "sets_flag": null,
+          "message_ids": [
+            "$0079"
+          ]
+        }
+      ]
     }
   ]
 }

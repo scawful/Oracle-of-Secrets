@@ -162,7 +162,7 @@ class NpcQuestTrackerTest(unittest.TestCase):
         for bad_mid, expect_word in (
             ("$01CC", "reserved-placeholder"),
             ("$01D2", "reservation-disputed"),
-            ("$0234", "unallocated"),
+            (f"${self.msg_alloc.next_append_id:04X}", "unallocated"),
         ):
             bad_q = copy.deepcopy(self.quests)
             bad_q["quests"][0]["stages"][0]["message_ids"].append(bad_mid)
