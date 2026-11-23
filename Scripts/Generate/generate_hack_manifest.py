@@ -472,8 +472,11 @@ def scan_bank_ownership(
                 source_addr = int(m.group(1), 16)
                 addr = _physical_org_address(source_addr)
                 bank = (addr >> 16) & 0xFF
-                # Only track expanded banks (>= $1E, avoiding vanilla $00-$1D)
-                if bank >= 0x1E:
+                # Only track expanded canonical banks ($1E..$7F), avoiding vanilla $00-$1D.
+                # FastROM tail ROM banks $FE/$FF (PC 0x3F0000..0x3FFFFF) lie outside canonical
+                # Yaze editor space and must be omitted from owned_banks because yaze strips bit 7
+                # (`bank & 0x7F`), which would collide onto WRAM banks 0x7E/0x7F.
+                if 0x1E <= bank < 0x80:
                     purpose = ""
                     # Check preceding comment for purpose (truncate to 80 chars)
                     if i > 0:
@@ -517,6 +520,8 @@ def scan_bank_ownership(
             fm = FREEDATA_BANK_RE.match(line)
             if fm:
                 source_bank = int(fm.group(1), 16)
+                if source_bank in (0xFE, 0xFF):
+                    continue
                 if source_bank in (0x7E, 0x7F):
                     bank = source_bank
                 else:
@@ -966,6 +971,15 @@ def compute_protected_regions(hooks: list[HookEntry]) -> list[dict]:
 # Exact editor-managed ROM ranges
 # ---------------------------------------------------------------------------
 
+def _is_fastrom_tail_rom_address(address: int) -> bool:
+    """Return True for 4 MiB LoROM FastROM tail banks $FE:$8000-$FF:$FFFF (PC 0x3F0000..0x3FFFFF)."""
+    if not 0 <= address <= 0xFFFFFF:
+        return False
+    bank = (address >> 16) & 0xFF
+    offset = address & 0xFFFF
+    return bank in (0xFE, 0xFF) and offset >= 0x8000
+
+
 def _canonical_lorom_address(address: int) -> int:
     """Return the canonical mapped LoROM mirror for a 24-bit address."""
     if not 0 <= address <= 0xFFFFFF:
@@ -997,7 +1011,7 @@ def _physical_org_address(address: int) -> int:
     whole mirror bank. WRAM orgs remain RAM metadata and are not ROM-mapped.
     """
     bank = (address >> 16) & 0xFF
-    if bank in (0x7E, 0x7F):
+    if bank in (0x7E, 0x7F) or _is_fastrom_tail_rom_address(address):
         return address
     return _canonical_lorom_address(address)
 
@@ -2091,7 +2105,7 @@ def _validate_expanded_hooks_disjoint_from_editor_regions(
     for hook in hooks:
         physical = _physical_org_address(hook.address)
         bank = (physical >> 16) & 0xFF
-        if bank in (0x7E, 0x7F) or bank < 0x1E:
+        if bank in (0x7E, 0x7F, 0xFE, 0xFF) or bank < 0x1E:
             continue
         hook_start = _strict_lorom_to_pc(
             physical, f"Expanded hook {hook.source}"
@@ -2290,6 +2304,15 @@ def load_exact_hooks(
         kind = entry.get("kind")
         if kind not in EXACT_HOOK_KINDS:
             raise ManifestGenerationError(f"{where} has invalid kind {kind!r}")
+        if _is_fastrom_tail_rom_address(address):
+            tail_start_pc = ((address & 0x7F0000) >> 1) | (address & 0x7FFF)
+            tail_end_pc = tail_start_pc + size
+            if tail_end_pc > len(rom_bytes):
+                raise ManifestGenerationError(
+                    f"{where} span [0x{tail_start_pc:X}, 0x{tail_end_pc:X}) ends past the "
+                    f"patched ROM (0x{len(rom_bytes):X})"
+                )
+            continue
         start_pc = _strict_lorom_to_pc(address, f"{where} address")
         end_pc = start_pc + size
         if end_pc > rom_end:

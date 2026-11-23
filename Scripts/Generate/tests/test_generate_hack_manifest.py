@@ -40,6 +40,7 @@ from generate_hack_manifest import (  # noqa: E402
     SPRITE_TABLE_POINTER_OPERAND_PC,
     ManifestGenerationError,
     BOUNDED_HOOKS_BEFORE_NATIVE_AUTHORING_METADATA,
+    _physical_org_address,
     _validate_expanded_hooks_disjoint_from_editor_regions,
     _pc_to_snes,
     _snes_to_pc,
@@ -49,6 +50,7 @@ from generate_hack_manifest import (  # noqa: E402
     derive_dungeon_stream_regions,
     derive_editor_managed_regions,
     generate_manifest,
+    scan_bank_ownership,
     scan_room_tags,
 )
 from generate_hooks_json import HookEntry, scan_hooks, scan_org_directives  # noqa: E402
@@ -350,6 +352,30 @@ class LoRomConversionTest(unittest.TestCase):
                     ManifestGenerationError, "outside canonical ROM-backed LoROM"
                 ):
                     _pc_to_snes(address)
+
+    def test_fastrom_tail_rom_banks_omitted_from_owned_banks(self) -> None:
+        self.assertEqual(_physical_org_address(0xFE8000), 0xFE8000)
+        self.assertEqual(_physical_org_address(0xFF8000), 0xFF8000)
+        with self.assertRaisesRegex(
+            ManifestGenerationError, "WRAM or its FastROM mirror"
+        ):
+            _physical_org_address(0xFE0000)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            asm_path = root / "wardrobe_fixture.asm"
+            asm_path.write_text(
+                "org $7E2100\norg $758000\norg $FE8000\norg $FF8000\n",
+                encoding="utf-8",
+            )
+            banks = {
+                entry["bank"]: entry
+                for entry in scan_bank_ownership(root, [asm_path])
+            }
+            self.assertEqual(banks["0x7E"]["ownership"], "ram")
+            self.assertIn("0x75", banks)
+            self.assertNotIn("0xFE", banks)
+            self.assertNotIn("0xFF", banks)
 
 
 class ReachableSourceTest(unittest.TestCase):
