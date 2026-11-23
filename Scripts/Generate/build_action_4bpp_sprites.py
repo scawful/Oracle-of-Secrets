@@ -214,8 +214,9 @@ BEETLE_RT_F1 = [
 ]
 
 # ---------------------------------------------------------------------------
-# 4. TEMPEST HARP OPTION A (128 B = 1x 16x16 frame, Oracle Harp silhouette!)
-#    True index-0 transparency between all 3 strings; used for $1E cast & receipt.
+# 4. TEMPEST HARP OPTION A (256 B = 2x 16x16 frames, Oracle Harp silhouette!)
+#    Frame 0: classic gold/sky-blue strings with true index-0 transparency.
+#    Frame 1: illuminated harmonic strum pulse (blazing white/cyan-gold strings).
 # ---------------------------------------------------------------------------
 TEMPEST_HARP_A = [
     "................",
@@ -234,6 +235,164 @@ TEMPEST_HARP_A = [
     "...KBBBBBK......",
     "....KKKKK.......",
     "................",
+]
+TEMPEST_HARP_GLOW = [
+    "................",
+    "....KKKK........",
+    "...KWWWGKK......",
+    "...KWG..KWWKK...",
+    "...KW.L.W..KWGK.",
+    "...KW.L.W.L.KGGK",
+    "...KW.W.W.W.KGGK",
+    "...KW.L.W.L.KGGK",
+    "...KW.W.W.WKGGK.",
+    "...KW.L.W.KGGK..",
+    "...KW.W..KGGK...",
+    "...KWG..KGGK....",
+    "...KWWKKGGK.....",
+    "...KGGGGGK......",
+    "....KKKKK.......",
+    "................",
+]
+
+# ---------------------------------------------------------------------------
+# 5. TEMPEST HARP LIGHTNING & IMPACT BURST (384 B = 3x 16x16 frames, OAM Pal 2)
+#    Frame 0: Electric cyan-white forked sky bolt (LW=DW indices 9/11/12).
+#    Frame 1: Blazing gold-white alternate crackle bolt (LW=DW indices 9/14/15).
+#    Frame 2: Literal donor 16x16 ground impact starburst (pixel_ice_and_lightning).
+# ---------------------------------------------------------------------------
+TEMPEST_BOLT_F0 = [
+    "......DLWD......",
+    ".....DLWLD......",
+    "....DLWLD.......",
+    "...DLWWD........",
+    "....DLWLD.......",
+    ".....DLWLDD.....",
+    "......DLWWLD....",
+    "....DD.DLWLD....",
+    "...DLD..DLWD....",
+    "...DD..DLWLD....",
+    "......DLWLD.....",
+    ".....DLWWD......",
+    "....DLWLD.DD....",
+    ".....DLWLDLD....",
+    "......DLWLD.....",
+    "......DLWD......",
+]
+TEMPEST_BOLT_F1 = [
+    "......BGWB......",
+    ".......BGWGB....",
+    "........BGWGB...",
+    ".......BGWWB....",
+    "......BGWGB.....",
+    ".....BGWGB......",
+    "....BGWWGB......",
+    "...BGWGB.BB.....",
+    "...BGWB..BGB....",
+    "....BGWGB.BB....",
+    ".....BGWGB......",
+    "......BGWWB.....",
+    "....BB.BGWGB....",
+    "...BGBBGWGB.....",
+    ".....BGWGB......",
+    "......BGWB......",
+]
+TEMPEST_BURST = [
+    "................",
+    "................",
+    ".....D...D......",
+    ".....DD.DLD....D",
+    ".....DWDLWD..DDL",
+    "......DWWWWDLWL.",
+    ".....DWWWWWWWD..",
+    "....DWWWWWWWWLD.",
+    "...DDWWWWWWLWD..",
+    "..DD.DWWWWDDLL..",
+    "......WWDD...DD.",
+    "......DD......D.",
+    "......D.........",
+    "................",
+    "................",
+    "................",
+]
+
+# ---------------------------------------------------------------------------
+# 6. SWITCH HOOK AGES PINCER CLAW (512 B = 4x 16x16 frames, OAM Pal 2 LW=DW!)
+#    Literal 1:1 extraction from Oracle of Ages gbc_items.png (open flight ->
+#    clamped swap beat!). V-frames point UP (DOWN uses V-flip $80);
+#    H-frames point RIGHT (LEFT uses H-flip $40).
+# ---------------------------------------------------------------------------
+SWITCH_HOOK_CLAW_V_OPEN = [
+    "................",
+    "................",
+    "................",
+    "................",
+    "..KK........KK..",
+    ".KDK........KDK.",
+    "KDLK........KLDK",
+    "KLGK........KGLK",
+    "KGWK..KKKK..KWGK",
+    "KGK..KDGWLK..KGK",
+    "KGKKKKKKKKKKKKGK",
+    "KGLDDKLGWLKDDDGK",
+    "KGLLLKGKKGKLLLGK",
+    "KWWWWKGKKGKWWWWK",
+    ".KKKKKDGWLKKKKK.",
+    "......KKKK......",
+]
+SWITCH_HOOK_CLAW_V_CLAMP = [
+    "................",
+    "................",
+    "....KKK..KKK....",
+    "...KDDK..KDDK...",
+    "..KDLLK..KLLDK..",
+    ".KDLGWK..KWGLDK.",
+    "KDLGWK....KWGLDK",
+    "KLGGK......KGGLK",
+    "KWGLDKKKKKKDLGWK",
+    ".KWGLKDGWLKLGWK.",
+    "..KWGKKKKKKGWK..",
+    "...KWKLGWLKWK...",
+    "....KKGKKGKK....",
+    ".....KGKKGK.....",
+    ".....KDGWLK.....",
+    "......KKKK......",
+]
+SWITCH_HOOK_CLAW_H_OPEN = [
+    "..KKKKKKKK......",
+    ".KWWWWWGDDK.....",
+    ".KGLLKKGGDDK....",
+    ".KGDDK.KKKKK....",
+    ".KGDDK..........",
+    ".KKKKKK.........",
+    "KLWGDKDK........",
+    "KGKKGKDK........",
+    "KGKKGKDK........",
+    "KLWGLKDK........",
+    ".KKKKKK.........",
+    ".KGDDK..........",
+    ".KGDDK.KKKKK....",
+    ".KGDDKKWGDDK....",
+    ".KGGGWWGLDK.....",
+    "..KKKKKKKK......",
+]
+SWITCH_HOOK_CLAW_H_CLAMP = [
+    ".......KKK......",
+    "......KGDDK.....",
+    ".....KWGGDDK....",
+    "....KWGLGGDDK...",
+    "...KWGLDKGGDDK..",
+    ".KKKKKKK.KGDDK..",
+    "KLWGDKDK..KKKK..",
+    "KGKKGKDK........",
+    "KGKKGKDK........",
+    "KLWGLKDK..KKKK..",
+    ".KKKKKKK.KGDDK..",
+    "...KWGDDKWGDDK..",
+    "....KGGLWGLDK...",
+    ".....KGGGLDK....",
+    "......KGLDK.....",
+    ".......KKK......",
 ]
 
 
@@ -255,7 +414,21 @@ def build_all() -> dict[str, bytes]:
             + encode_4bpp_16x16(BEETLE_RT_F0, SP1_MAP)
             + encode_4bpp_16x16(BEETLE_RT_F1, SP1_MAP)
         ),
-        "tempest_harp.4bpp": encode_4bpp_16x16(TEMPEST_HARP_A, SP1_MAP),
+        "tempest_harp.4bpp": (
+            encode_4bpp_16x16(TEMPEST_HARP_A, SP1_MAP)
+            + encode_4bpp_16x16(TEMPEST_HARP_GLOW, SP1_MAP)
+        ),
+        "tempest_bolt.4bpp": (
+            encode_4bpp_16x16(TEMPEST_BOLT_F0, SP1_MAP)
+            + encode_4bpp_16x16(TEMPEST_BOLT_F1, SP1_MAP)
+            + encode_4bpp_16x16(TEMPEST_BURST, SP1_MAP)
+        ),
+        "switch_hook_claw.4bpp": (
+            encode_4bpp_16x16(SWITCH_HOOK_CLAW_V_OPEN, SP1_MAP)
+            + encode_4bpp_16x16(SWITCH_HOOK_CLAW_V_CLAMP, SP1_MAP)
+            + encode_4bpp_16x16(SWITCH_HOOK_CLAW_H_OPEN, SP1_MAP)
+            + encode_4bpp_16x16(SWITCH_HOOK_CLAW_H_CLAMP, SP1_MAP)
+        ),
     }
 
 

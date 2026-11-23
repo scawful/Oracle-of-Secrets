@@ -107,7 +107,14 @@ Lens_SavedHDMAEN         = $7F5FEF
 Lens_SavedColR           = $7F5FF0
 Lens_SavedColG           = $7F5FF1
 Lens_SavedColB           = $7F5FF2
-Col21_WramEnd            = $7F5FF4
+Tempest_PpuSaved         = $7F5FF3
+Tempest_SavedDir         = $7F5FF4
+Tempest_SavedCGWSEL      = $7F5FF5
+Tempest_SavedCGADSUB     = $7F5FF6
+Tempest_SavedColR        = $7F5FF7
+Tempest_SavedColG        = $7F5FF8
+Tempest_SavedColB        = $7F5FF9
+Col21_WramEnd            = $7F5FFA
 
 SprY         = $0D00
 SprX         = $0D10
@@ -313,17 +320,17 @@ class TestCol21Items(unittest.TestCase):
         # DrawMenuIcons writes exact locked 2bpp tilemap words for owned items
         fx.run_jsl("Col21_DrawMenuIcons_Long", m16=True, x16=True, db=0x2D)
         self.assertEqual(fx.word16(0x1108 + (7 * 64) + (17 * 2)), 0x3452)   # Beetle TL
-        self.assertEqual(fx.word16(0x1108 + (10 * 64) + (17 * 2)), 0x20F5)  # Switch Hook TL (lossless +2px shift)
-        self.assertEqual(fx.word16(0x1108 + (10 * 64) + (18 * 2)), 0x24A7)  # Switch Hook TR
+        self.assertEqual(fx.word16(0x1108 + (10 * 64) + (17 * 2)), 0x20F5)  # Switch Hook TL (centered 2px margin)
+        self.assertEqual(fx.word16(0x1108 + (10 * 64) + (18 * 2)), 0x2CA7)  # Switch Hook TR (Pal 3 Blue!)
         self.assertEqual(fx.word16(0x1108 + (13 * 64) + (17 * 2)), 0x2C5C)  # Lens TL
         self.assertEqual(fx.word16(0x1108 + (16 * 64) + (17 * 2)), 0x2854)  # Tempest Harp A TL
 
         # Y-HUD and X-HUD drawing helpers write exact tilemap words
         fx.run_jsl("Col21_HudDrawY_Long", x=0x0020, m16=True, x16=True, db=0x2E)
         self.assertEqual(fx.word16(0x7EC776), 0x20F5)
-        self.assertEqual(fx.word16(0x7EC778), 0x24A7)
-        self.assertEqual(fx.word16(0x7EC7B6), 0x24A9)
-        self.assertEqual(fx.word16(0x7EC7B8), 0x244B)
+        self.assertEqual(fx.word16(0x7EC778), 0x2CA7)
+        self.assertEqual(fx.word16(0x7EC7B6), 0x2CA9)
+        self.assertEqual(fx.word16(0x7EC7B8), 0x2C4B)
         fx.run_jsl("Col21_HudDrawX_Long", y=0x0022, m16=True, x16=True, db=0x54)
         self.assertEqual(fx.word16(0x7EC770), 0x2854)
         self.assertEqual(fx.word16(0x7EC772), 0x2858)
@@ -370,7 +377,7 @@ class TestCol21Items(unittest.TestCase):
         oam = fx.read_oam()
         self.assertEqual(len(oam), 2)
         self.assertEqual((oam[0][2], oam[0][4]), (0x09, 0x02), "Beetle sprite 0 is 16x16 custom tile $09")
-        self.assertEqual((oam[1][2], oam[1][4]), (0x6C, 0x00), "Beetle sprite 1 is 8x8 drop shadow $6C")
+        self.assertEqual((oam[1][2], oam[1][3], oam[1][4]), (0x38, 0x28, 0x00), "Beetle sprite 1 is complete 8x8 oval shadow $38 Pal 4 ($28)")
 
         # Hit Crystal Switch ($1E) -> flips PEGCOLOR ($7EC172), plays SFX3.25; in Special OW $0B releases directly
         bx, by = fx.word16(0x7F5FC6), fx.word16(0x7F5FC8)
@@ -464,10 +471,11 @@ class TestCol21Items(unittest.TestCase):
         self.assertEqual(fx2.get(0x1C), 0x15, "Lamp fallback strips BG2 occlusion bit cleanly")
 
     def test_tempest_harp_aloft_cast_thunderbolts_switches_storm_radius_and_fallback(self):
-        # 1. Dry indoor room: 6 MP, State 1 raised-aloft melody (SFX3.2A) -> State 2 thunderbolts (SFX3.01)
+        # 1. Dry indoor room: 6 MP, State 1 forward-facing ($2F=2) raised-aloft melody + storm tint -> State 2 sky-to-ground lightning!
         fx = self.make_fx()
-        fx.setup_link(x=0x0100, y=0x0100, facing=2, module=0x07, indoors=1, mp=0x40)
+        fx.setup_link(x=0x0100, y=0x0100, facing=6, module=0x07, indoors=1, mp=0x40)
         fx.put(0x7EF45D, 1)  # TempestHarpOwned
+        fx.put(0x99, 0x02); fx.put(0x9A, 0x20); fx.put(0x9C, 0x20); fx.put(0x9D, 0x40); fx.put(0x9E, 0x80)
         # Near foe at +48px (<=96px), crystal switch at -40px, far foe at +112px (>96px dry)
         fx.place_sprite(0, 0x41, 0x0130, 0x0100, state=9, hp=10)
         fx.place_sprite(1, 0x1E, 0x00D8, 0x0100, state=9, hp=1)
@@ -475,33 +483,48 @@ class TestCol21Items(unittest.TestCase):
         fx.put(0x7EC172, 0); fx.put(0xF4, 0x40); fx.put(0x012F, 0)
         fx.run_jsl("Col21Items_Dispatch", a=0x22)
         self.assertEqual(fx.get(0x7F5FD1), 1, "Tempest Harp starts State 1 raised-aloft melody")
+        self.assertEqual(fx.get(0x2F), 2, "Link turns forward ($2F=2) while playing Tempest Harp")
+        self.assertEqual(fx.get(0x7F5FF3), 1, "Storm twilight color-math saved")
+        self.assertEqual(fx.get(0x9A), 0xB3, "Phase 1 applies twilight storm subtract (BG3 HUD untouched)")
         self.assertEqual(fx.get(0x7EF36E), 0x3A, "Tempest Harp costs 6 MP")
         self.assertEqual(fx.get(0x012F), 0x2A, "Harp cast plays SFX3.2A mystical chord")
         self.assertEqual(fx.get(0x02E4), 1, "Stance locked while playing Tempest Harp")
 
-        # OAM in State 1 emits 7 Region C sprites with 16x16 custom Option A harp ($09, size=2)
+        # OAM in State 1 emits 6 Region C sprites: 16x16 glowing Option A harp ($09, size=2) + 5 rising melody sparkles
         fx.reset_oam()
         fx.run_jsl("Col21Items_RenderOam", db=0x0D)
         oam1 = fx.read_oam()
-        self.assertEqual(len(oam1), 7)
+        self.assertEqual(len(oam1), 6)
         self.assertEqual((oam1[0][2], oam1[0][4]), (0x09, 0x02), "Raised harp uses 16x16 custom tile $09")
 
-        # Run 22 windup frames -> triggers State 2 thunderbolt strikes!
+        # Run 24 windup frames -> triggers State 2 sky-to-ground thunderbolt strikes + flash + rumble!
         fx.put(0xF4, 0x00); fx.put(0x012F, 0)
-        for _ in range(22):
+        for _ in range(24):
             fx.run_jsl("Col21Items_FrameTick")
         self.assertEqual(fx.get(0x7F5FD1), 2, "Enters State 2 thunderbolt display")
         self.assertEqual(fx.get(0x012F), 0x01, "Thunderbolts play SFX3.01 (MagicBat_SpawnLightning)")
+        self.assertEqual(fx.get(0x9A), 0x33, "Strike frame triggers crisp additive sky flash")
+        self.assertNotEqual(fx.get(0x011A), 0, "Strike triggers thunder camera rumble ($011A)")
         self.assertEqual(fx.get(0x0E50 + 0), 4, "Near foe takes 6 thunder dmg (10->4)")
         self.assertEqual(fx.get(0x0DD0 + 0), 0x0B, "Struck foe is stunned")
         self.assertEqual(fx.get(0x7EC172), 1, "Nearby crystal switch toggled by lightning")
         self.assertEqual(fx.get(0x0E50 + 2), 10, "Far foe at 112px untouched on dry floor")
 
-        # Run 18 strike frames -> ends cleanly and unlocks stance
-        for _ in range(18):
+        # State 2 first 16f emits 15 Region C OAM slots with 16x16 forked lightning segments ($09, size=2)
+        fx.reset_oam()
+        fx.run_jsl("Col21Items_RenderOam", db=0x0D)
+        oam2 = fx.read_oam()
+        self.assertEqual(len(oam2), 15)
+        self.assertTrue(any(t == 0x09 and sz == 0x02 for _, _, t, _, sz in oam2), "State 2 draws 16x16 forked sky bolts")
+
+        # Run 24 strike frames -> ends cleanly and restores stance, facing, shake, & PPU color math!
+        for _ in range(24):
             fx.run_jsl("Col21Items_FrameTick")
         self.assertEqual(fx.get(0x7F5FD1), 0)
         self.assertEqual(fx.get(0x02E4), 0)
+        self.assertEqual(fx.get(0x2F), 6, "Original facing restored after Tempest Harp")
+        self.assertEqual((fx.get(0x011A), fx.get(0x011C)), (0, 0), "Camera shake cleanly zeroed")
+        self.assertEqual((fx.get(0x99), fx.get(0x9A), fx.get(0x9C)), (0x02, 0x20, 0x20), "PPU color math restored exact")
 
         # 2. Rain storm expands thunder radius to 120 px (hits foe at +112px!)
         fx2 = self.make_fx()
@@ -511,7 +534,7 @@ class TestCol21Items(unittest.TestCase):
         fx2.put(0xF4, 0x40)
         fx2.run_jsl("Col21Items_Dispatch", a=0x22)
         fx2.put(0xF4, 0x00)
-        for _ in range(22):
+        for _ in range(24):
             fx2.run_jsl("Col21Items_FrameTick")
         self.assertEqual(fx2.get(0x0E50 + 0), 4, "Rain storm expands Tempest Harp radius to 120 px")
 
@@ -521,7 +544,7 @@ class TestCol21Items(unittest.TestCase):
         fx3.put(0x7EF45D, 1); fx3.put(0xF4, 0x40)
         fx3.run_jsl("Col21Items_Dispatch", a=0x22)
         fx3.put(0xF4, 0x00)
-        for _ in range(22):
+        for _ in range(24):
             fx3.run_jsl("Col21Items_FrameTick")
         self.assertEqual(fx3.get(0x7F5FD3), 3, "Empty room fallback spawns 3-bolt triangle around Link")
 

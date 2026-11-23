@@ -466,9 +466,9 @@ class TestEquipMasksAndRings(unittest.TestCase):
         self.assertEqual(oam_u[-1][3], 0xA2)
 
     def test_stalfos_8dir_boomerang_aim_hud_y_icons_and_helix_tempest_spin(self):
-        # 1. ExtraMasks_HudDrawY_Long draws Stalfos ($23), Frog ($24), Fierce Deity ($25) into HUD Y box!
+        # 1. ExtraMasks_HudDrawY_Long draws Stalfos ($23, Pal 2 bone ivory $281C), Frog ($24), Fierce Deity ($25) into HUD Y box!
         fx = self.make_fx()
-        for virt_id, exp_tl in ((0x23, 0x341C), (0x24, 0x3C48), (0x25, 0x2C56)):
+        for virt_id, exp_tl in ((0x23, 0x281C), (0x24, 0x3C48), (0x25, 0x2C56)):
             fx.run_jsl("ExtraMasks_HudDrawY_Long", x=virt_id, m16=True, x16=True, db=0x2E)
             self.assertEqual(fx.word16(0x7EC776), exp_tl)
 

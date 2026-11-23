@@ -85,33 +85,38 @@ def encode_harp_4t() -> tuple[bytes, bytes, bytes, bytes]:
     return tl, tr, bl, br
 
 
+# Approved centered 16x16 Blue Switch Hook twin-pincer 2bpp icon (Pal 3: 1=blue, 2=white, 3=opaque black).
+# Dead-centered at x=2..13, y=2..13 (exact 2px margin on ALL 4 sides in both Menu & HUD boxes!)
+# while keeping TL (x=0..7, y=0..7) 100% solid black ($20F5) -> zero extra 2bpp tiles needed!
+SWITCH_HOOK_2BPP_GRID = [
+    "................",
+    "................",
+    "........222.....",
+    "..........2.....",
+    "..........2.....",
+    "..........2.22..",
+    ".........12..2..",
+    "........11...2..",
+    ".......11....2..",
+    ".....1211...22..",
+    "....111..222....",
+    "...11...........",
+    "..11............",
+    "..2.............",
+    "................",
+    "................",
+]
+
+
 def encode_switch_hook_3t() -> tuple[bytes, bytes, bytes]:
-    """Losslessly pack existing 64B Data/graphics/items/switch_hook.2bpp into 3 tiles (TR, BL, BR)
-    by shifting the 12px-wide art +2px right (cols 14..15 were solid black index 3), leaving TL
-    100% solid black ($20F5) with zero pixels altered or clipped.
-    """
-    src = SWITCH_HOOK_SRC.read_bytes()
-    assert len(src) == 64
-    q = [dec2_tile(src, i) for i in range(4)]
-    full = [[3] * 16 for _ in range(16)]
-    for y in range(16):
-        for x in range(16):
-            qi = (y // 8) * 2 + (x // 8)
-            full[y][x] = q[qi][y % 8][x % 8]
-    # Verify columns 14..15 are pure black (index 3) so +2px shift is 100% lossless
-    for y in range(16):
-        assert full[y][14] == 3 and full[y][15] == 3, f"switch_hook col 14/15 non-black at y={y}"
-    shifted = [[3] * 16 for _ in range(16)]
-    for y in range(16):
-        for x in range(14):
-            shifted[y][x + 2] = full[y][x]
-    # Verify TL quadrant is now 100% solid black (index 3 -> $20F5)
+    """Encode centered 16x16 Blue Switch Hook icon into 3 tiles (TR, BL, BR) with TL 100% blank ($20F5)."""
+    full = [[3 if ch == "." else int(ch) for ch in row] for row in SWITCH_HOOK_2BPP_GRID]
     for y in range(8):
         for x in range(8):
-            assert shifted[y][x] == 3, f"switch_hook shifted TL non-black at ({x},{y})"
-    tr = enc2_tile([r[8:] for r in shifted[:8]])
-    bl = enc2_tile([r[:8] for r in shifted[8:]])
-    br = enc2_tile([r[8:] for r in shifted[8:]])
+            assert full[y][x] == 3, f"switch_hook TL non-black at ({x},{y})"
+    tr = enc2_tile([r[8:] for r in full[:8]])
+    bl = enc2_tile([r[:8] for r in full[8:]])
+    br = enc2_tile([r[8:] for r in full[8:]])
     return tr, bl, br
 
 

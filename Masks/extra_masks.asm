@@ -253,9 +253,9 @@ EquipExt_IconGfx:
   dw $2D6F, $304A, $B049, $B04A ; 34 Whisp Ring  (Pal 4 band + Pal 3 TL $16F)
 
 ; HUD Y-box icon table for Extra Masks ($0023 Stalfos, $0024 Frog, $0025 Fierce Deity).
-; Note: HUD Pal 5 ($34xx) matches Menu Pal 2 ($28xx) warm ivory/bone for Stalfos.
+; Note: HUD Pal 2 ($28xx) matches Equipment Menu Pal 2 ($28xx) warm bone ivory for Stalfos!
 ExtraMasks_HudIconGfx:
-  dw $341C, $3428, $342D, $3430 ; $23 Stalfos Mask (warm bone ivory)
+  dw $281C, $2828, $282D, $2830 ; $23 Stalfos Mask (HUD Pal 2 warm bone ivory)
   dw $3C48, $7C48, $3C50, $7C50 ; $24 Frog Mask    (emerald green)
   dw $2C56, $6C56, $2C61, $6C61 ; $25 Fierce Deity (azure/white)
 

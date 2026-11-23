@@ -308,12 +308,13 @@ SwitchHook_Tick:
 }
 
 ; Called by Goldstar_SetChainProperties after ordinary OAM flags are formed.
-; M=8; preserves X/Y/DBR and all flags. Only the active shot uses palette 3.
+; M=8; preserves X/Y/DBR and all flags. Active Switch Hook uses OAM Pal 2 ($04:
+; sapphire/sky-blue/warm gold/white, LW=DW invariant) for the Ages Pincer Claw & chain!
 SwitchHook_ChainProperties:
 {
   PHP : PHA
   LDA.w !SwitchHookActive : CMP.b #!SwitchHookTag : BNE .ordinary
-  PLA : AND.b #$F1 : ORA.b #$06
+  PLA : AND.b #$F1 : ORA.b #$04
   PLP : RTL
   .ordinary
   PLA : PLP : RTL

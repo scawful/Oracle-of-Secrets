@@ -85,10 +85,13 @@ pullpc
 ; $22D4C0 - Hooked into AncillaDraw_Hookshot @ _08BF2D
 BallChain_DrawOrReturn:
 {
-  LDA.w GoldstarOrHookshot : CMP #$02 : BEQ +
+  LDA.w GoldstarOrHookshot : CMP #$02 : BEQ .big16
+if defined("COL21_ITEMS_DEFINED")
+  LDA.w $07F8 : CMP.b #$A5 : BEQ .big16 ; !SwitchHookActive == !SwitchHookTag (16x16 Ages claw)
+endif
     LDA #$00 : STA ($92),Y
     RTL
-  + ; $22D4CD
+.big16 ; $22D4CD
   LDA #$02 : STA ($92),Y
   RTL
 }
@@ -104,10 +107,16 @@ pullpc
 BallChain_ExtraCollisionLogic:
 {
   TAX
-  LDA.w GoldstarOrHookshot : CMP #$02 : BNE + ; Check if using goldstar
-    TXA : CMP #$0A : BNE ++
-      LDA #$FF : BRA ++
-  +  ; $22D4F2
+  LDA.w GoldstarOrHookshot : CMP #$02 : BEQ .goldstar
+if defined("COL21_ITEMS_DEFINED")
+  LDA.w $07F8 : CMP.b #$A5 : BNE .normal ; !SwitchHookActive == !SwitchHookTag
+    JML Col21_SwitchHookTipDraw          ; Bank $69: skip $0A & center 16x16 Ages pincer claw
+endif
+  BRA .normal
+.goldstar
+  TXA : CMP #$0A : BNE ++
+    LDA #$FF : BRA ++
+.normal ; $22D4F2
   TXA
   ++ ; $22D4F3
   CMP #$FF : BEQ +++

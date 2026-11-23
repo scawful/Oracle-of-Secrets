@@ -1483,6 +1483,13 @@ Lens_SavedHDMAEN      = $7F5FEF ; saved $9B (HDMAENQ)
 Lens_SavedColR        = $7F5FF0 ; saved $9C (COLDATA R)
 Lens_SavedColG        = $7F5FF1 ; saved $9D (COLDATA G)
 Lens_SavedColB        = $7F5FF2 ; saved $9E (COLDATA B)
-Col21_WramEnd         = $7F5FF4
-assert Col21_WramStart == $7F5FC2 && Col21_WramEnd == $7F5FF4
+Tempest_PpuSaved      = $7F5FF3 ; 1 when Tempest storm/flash color-math mirrors saved
+Tempest_SavedDir      = $7F5FF4 ; saved Link facing ($2F) during forward harp cast
+Tempest_SavedCGWSEL   = $7F5FF5 ; saved $99 (CGWSELQ)
+Tempest_SavedCGADSUB  = $7F5FF6 ; saved $9A (CGADSUBQ)
+Tempest_SavedColR     = $7F5FF7 ; saved $9C (COLDATA R)
+Tempest_SavedColG     = $7F5FF8 ; saved $9D (COLDATA G)
+Tempest_SavedColB     = $7F5FF9 ; saved $9E (COLDATA B)
+Col21_WramEnd         = $7F5FFA
+assert Col21_WramStart == $7F5FC2 && Col21_WramEnd == $7F5FFA
 assert Col21_WramEnd <= $7F6000, "Col 21 items WRAM overlapped DMGTABLE ($7F6000)"
