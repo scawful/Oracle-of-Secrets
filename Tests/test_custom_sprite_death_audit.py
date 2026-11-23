@@ -78,6 +78,7 @@ AUX_ENEMY_FILES = [
 # to fit tight !NbrTiles budgets cleanly under the vanilla 4-tile death poof and
 # carry their own dedicated compiled 65816 test suites.
 POOF_ONLY_DEDICATED_ENEMIES = [
+    ("abyss_gbc_enemies.asm", "AbyssGbcEnm_NightPoe_Long", "AbyssGbcEnm_PoeDraw", "test_abyss_gbc_enemies.py"),
     ("deku_baba.asm", "Sprite_DekuBaba_Long", "Sprite_DekuBaba_Draw", "test_deku_baba.py"),
     ("lyra_sea_enemies.asm", "Sprite_LyraSea_Long", "Sprite_LyraSea_Draw", "test_lyra_sea_enemies.py"),
     ("night_poe.asm", "Sprite_NightPoe_Long", "Sprite_NightPoe_Draw", "test_night_poe.py"),
