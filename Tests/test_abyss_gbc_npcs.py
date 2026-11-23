@@ -414,7 +414,7 @@ class AbyssGbcNpcsTests(unittest.TestCase):
             addr = self.labels[unhooked_draw]
             self.assertEqual(read_le(addr, 1), 0x22, f"{unhooked_draw} should start with JSL Sprite_PrepOamCoord, not JML")
         hms_long = self.labels["Oracle_Sprite_MaskSalesman_Long"]
-        self.assertNotEqual(self.rom[self.snes_to_pc(hms_long)], 0x5C, "Sprite_MaskSalesman_Long should remain unhooked")
+        self.assertNotEqual(read_le(hms_long, 1), 0x5C, "Sprite_MaskSalesman_Long should remain unhooked")
 
         # Bank $06 bare RTL trampoline used by PEA.w $DC5B-1 wrappers
         self.assertEqual(read_le(0x06DC5B, 1), 0x6B)

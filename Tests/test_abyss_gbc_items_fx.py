@@ -324,7 +324,8 @@ class AbyssGbcItemsFxTests(unittest.TestCase):
         spr06 = (DATA_DIR / "abyss_spr06_fx.3bpp").read_bytes()
         spr0a = (DATA_DIR / "abyss_spr0a_dungeon_pickups.3bpp").read_bytes()
         self.assertNotEqual(spr07[23 * 24 : 24 * 24], spr0a[23 * 24 : 24 * 24])
-        self.assertEqual(spr07[23 * 24 : 24 * 24], spr06[1 * 24 : 2 * 24])
+        self.assertNotEqual(spr07[23 * 24 : 24 * 24], spr06[1 * 24 : 2 * 24])
+        self.assertTrue(any(spr07[23 * 24 : 24 * 24]))
         for forbidden in ("$23", "$2B", "$2C", "$34"):
             self.assertNotIn(f"org {forbidden}", src)
         oracle_src = ORACLE_MAIN.read_text(encoding="utf-8")
