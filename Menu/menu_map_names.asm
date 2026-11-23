@@ -53,16 +53,16 @@ OverworldLocationNames:
   dw "LOOM_BEACH______" ; 33
   dw "LOOM_BEACH______" ; 34
   dw "BEACH_PATH______" ; 35
-  dw "GARO_DESERT_____" ; 36
-  dw "GARO_DESERT_____" ; 37
+  dw "RED_ROCK_DESERT_" ; 36
+  dw "RED_ROCK_DESERT_" ; 37
   dw "DRAGON_SHIP_____" ; 38
   dw "DRAGON_SHIP_____" ; 39
   dw "LOST_SEA________" ; 3A
   dw "LOOM_BEACH______" ; 3B
   dw "LOOM_BEACH______" ; 3C
   dw "LOOM_WATERFALL__" ; 3D
-  dw "GARO_DESERT_____" ; 3E
-  dw "GARO_DESERT_____" ; 3F
+  dw "RED_ROCK_DESERT_" ; 3E
+  dw "RED_ROCK_DESERT_" ; 3F
 
 ; Abyss names are 15 cells wide. DrawLocationName steps 16 cells per area, so
 ; each entry gets a 16th blank cell.

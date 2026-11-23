@@ -248,6 +248,8 @@ Menu_DrawBackground_Long:
 Menu_OracleTreasureOwned_Long:
   STZ.b $02
   RTL
+MenuMapV2_Move_Long:
+  RTL
 {draw_loc_block}
 ; Character table for menu_map_names.asm (identical to Menu/menu_text.asm)
 'A' = $2550
@@ -452,6 +454,7 @@ class TestMiniMapAndSpecialNames(unittest.TestCase):
             for area_id in range(0x80, 0xC0):
                 expected = EXPECTED_SPECIAL_NAMES[area_id]
                 exp_l1, exp_l2 = EXPECTED_SPECIAL_WRAPPED[expected]
+                first_row = 10 if exp_l2 else 11
 
                 # 1. MenuMap_DrawAreaNameRight_Long (2-line wrapped right of Mini-Map)
                 cpu.reset_ram()
@@ -459,13 +462,13 @@ class TestMiniMapAndSpecialNames(unittest.TestCase):
                 cpu.w16(0x7E008A, area_id)
                 cpu.call("MenuMap_DrawAreaNameRight_Long", long_call=True, db=0x2D)
                 self.assertEqual(
-                    (cpu.decode_row(11), cpu.decode_row(12)),
+                    (cpu.decode_row(first_row), cpu.decode_row(first_row + 1)),
                     (exp_l1, exp_l2),
                     f"MenuMap_DrawAreaNameRight_Long mismatch for ${area_id:02X}",
                 )
                 # Guard: never clip into right border col 27
-                self.assertEqual(cpu.r16(0x7E1000 + 11 * 64 + 27 * 2), PANEL_BLANK)
-                self.assertEqual(cpu.r16(0x7E1000 + 12 * 64 + 27 * 2), PANEL_BLANK)
+                self.assertEqual(cpu.r16(0x7E1000 + first_row * 64 + 27 * 2), PANEL_BLANK)
+                self.assertEqual(cpu.r16(0x7E1000 + (first_row + 1) * 64 + 27 * 2), PANEL_BLANK)
 
                 # 2. DrawLocationName (Bank $2D trampoline -> Bank $54 Menu_DrawLocationName_Long)
                 cpu.reset_ram()
@@ -492,7 +495,10 @@ class TestMiniMapAndSpecialNames(unittest.TestCase):
                 # (indoors, area_8A, room_A0, exp_full, exp_l1, exp_l2)
                 (0, 0x00, 0x0000, "RANCH", "RANCH", ""),
                 (0, 0x23, 0x0000, "WAYWARD VILLAGE", "WAYWARD", "VILLAGE"),
-                (0, 0x36, 0x0000, "GARO DESERT", "GARO DESERT", ""),
+                (0, 0x36, 0x0000, "RED ROCK DESERT", "RED ROCK", "DESERT"),
+                (0, 0x37, 0x0000, "RED ROCK DESERT", "RED ROCK", "DESERT"),
+                (0, 0x3E, 0x0000, "RED ROCK DESERT", "RED ROCK", "DESERT"),
+                (0, 0x3F, 0x0000, "RED ROCK DESERT", "RED ROCK", "DESERT"),
                 (0, 0x40, 0x0000, "TEMPORAL GATE", "TEMPORAL", "GATE"),
                 (0, 0x4B, 0x0000, "THE FORTRESS", "THE FORTRESS", ""),
                 (0, 0x63, 0x0000, "WISDOM SWAMP", "WISDOM SWAMP", ""),
@@ -502,12 +508,17 @@ class TestMiniMapAndSpecialNames(unittest.TestCase):
                 (1, 0x23, 0x0104, "YOUR HOUSE", "YOUR HOUSE", ""),
             ]
             for ind, area, room, full, l1, l2 in cases:
+                first_row = 10 if l2 else 11
                 cpu.reset_ram()
                 cpu.w8(0x7E001B, ind)
                 cpu.w16(0x7E008A, area)
                 cpu.w16(0x7E00A0, room)
                 cpu.call("MenuMap_DrawAreaNameRight_Long", long_call=True, db=0x2D)
-                self.assertEqual((cpu.decode_row(11), cpu.decode_row(12)), (l1, l2), f"Wrapped fail {cases}")
+                self.assertEqual(
+                    (cpu.decode_row(first_row), cpu.decode_row(first_row + 1)),
+                    (l1, l2),
+                    f"Wrapped name mismatch for ${area:02X}",
+                )
 
                 cpu.reset_ram()
                 cpu.w8(0x7E001B, ind)

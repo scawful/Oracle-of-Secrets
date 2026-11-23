@@ -1765,7 +1765,7 @@ assert (pc()-Journal_QuestTable) == !JRN_QUEST_CNT*10
 .r04 db "WAYWARD VILLAGE",0
 .r05 db "KOROK COVE",0
 .r06 db "KALYXO BEAN SPOTS",0
-.r07 db "GARO DESERT",0
+.r07 db "RED ROCK DESERT",0
 .r08 db "CRESCENT ATOLL",0
 .r09 db "EON ABYSS",0
 .r10 db "LOOM RANCH",0
