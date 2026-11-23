@@ -101,6 +101,12 @@ if defined("MM_DEKU_CAST_DEFINED")
   .mm_native_draw
 endif
   JSR Sprite_DekuScrub_Draw
+if defined("TAIL_POND_WITCHES_DEFINED")
+  JSL TailPond_IsHusk : BCC .ordinary
+  JSL TailPond_WitchScene
+  PLB : RTL
+.ordinary
+endif
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
     JSR Sprite_DekuScrub_Main
   .SpriteIsNotActive
@@ -144,6 +150,14 @@ endif
     STZ.w SprState, X
     JMP +
   .continue
+if defined("TAIL_POND_WITCHES_DEFINED")
+  JSL TailPond_IsHusk : BCC .legacy_role
+  LDA.b #$04 : STA.w SprAction,X
+  LDA.b #$02 : STA.w SprFrame,X
+  STZ.w SprMiscC,X
+  PLB : RTL
+.legacy_role
+endif
 
   LDA.w SprSubtype, X : CMP.b #$01 : BEQ .DekuButler
                         CMP.b #$02 : BEQ .DekuPrincess

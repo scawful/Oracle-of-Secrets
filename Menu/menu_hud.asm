@@ -405,6 +405,11 @@ HUD_ItemBoxItem:
   LDA.b $55 : AND.w #$00FF : BEQ .form_check
     LDX.w #$0017 : RTS
   .form_check
+if defined("TAIL_POND_WITCHES_DEFINED")
+  LDA.l DekuVillageQuestFlags : BIT.w #!DekuVillage_Cursed : BEQ +
+  LDX.w $0202 : CPX.w #$000D : BEQ .y_item
+  +
+endif
   LDA.w !CurrentMask : AND.w #$00FF : BEQ .y_item
   CMP.w #$0008 : BNE +
     LDX.w #$001E : RTS

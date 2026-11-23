@@ -1083,6 +1083,7 @@ DekuVillageQuestFlags       = $7EF456
   !DekuVillage_TrialActive  = $02 ; bit 1 - Accepted Village Deku Butler Canopy Glide Trial
   !DekuVillage_TrialWon     = $04 ; bit 2 - Reached Canopy Perch Goal Steward in Deku Mask form
   !DekuVillage_KingBlessed  = $08 ; bit 3 - Claimed Deku King's Royal Blessing (+50 Rupees + full restore)
+  !DekuVillage_Cursed       = $20 ; Tail Pond curse active until Song of Healing is played
   !DekuVillage_MerchantGift = $10 ; bit 4 - Claimed Friendly Merchant Scrub's Deku-kin supply gift
 
 ; World-aware Overworld Maple Event ($7EF457..$7EF458)

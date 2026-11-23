@@ -464,6 +464,11 @@ LinkState_ResetMaskAnimated:
   SEP #$30
   LDA.b #$00 : PHA : PLB
 
+if defined("TAIL_POND_WITCHES_DEFINED")
+  LDA.l DekuVillageQuestFlags : BIT.b #!DekuVillage_Cursed : BEQ +
+  JMP .done
+  +
+endif
   ; Never de-poof inside a doorway transition.
   LDA.b $6C : BNE .done
 
@@ -1870,6 +1875,9 @@ LinkMain_FrameHook:
   %m16()
   PHA : PHX : PHY : PHB
   %m8()
+if defined("TAIL_POND_WITCHES_DEFINED")
+  JSL TailPond_RestoreForm
+endif
   ; Universal anti-stuck DekuFloating guard: if damage, ledge-hop, or a transition
   ; exited LinkState $0A outside DekuHover_CancelCleanup, clear DekuFloating cleanly.
   LDA.b DekuFloating : BEQ +
