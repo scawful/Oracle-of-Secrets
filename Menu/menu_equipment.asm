@@ -204,7 +204,7 @@ Menu_Equipment_Rows:
   db 3,3,3, 3,3,3
 ; Absolute tile column of each icon (menu_offset column + 4), for vertical moves.
 Menu_Equipment_Columns:
-  db 6,9,12,6,9,12, 18,21,24,18,21,24, 6,9,12,18,21,24, 6,9,12,18,21,24, 7,11,17,20,23
+  db 6,9,12,6,9,12, 18,21,24,18,21,24, 6,9,12,18,21,24, 6,9,12,18,21,24, 7,11,18,21,24
   db 6,9,12, 18,21,24
 
 Menu_Equipment_Select:
@@ -262,12 +262,6 @@ Menu_Equipment_Draw:
 .title
   LDA.w .title_text,X : STA.w $1000+menu_offset(6,11),X
   DEX #2 : BPL .title
-  ; E2 divider: horizontal wood divider at row 13, cols 6..25.
-  LDX.w #$0026
-  LDA.w #$217A
-.hdiv
-  STA.w $1000+menu_offset(13,6),X
-  DEX #2 : BPL .hdiv
   SEP #$30
   JSL SwordSlots_Sync
   LDA.b #$7E : STA.b $0A              ; DrawMenuItem reads the variant from $7E
@@ -466,7 +460,7 @@ Menu_Equipment_Gfx:
   dw BananaGFX,PineappleGFX,RockMeatGFX,SeashellGFX,HoneycombGFX,DekuStickGFX
   dw SwordGFX,SwordGFX,TunicGFX,TunicGFX,TunicGFX
 ; E2 3x3 layout (DrawMenuItem adds +4,+4):
-;   Gear (row 10): Story (10,7), Heavy (10,11) | Green (10,17), Blue (10,20), Red (10,23)
+;   Gear (row 10): Story (10,7), Heavy (10,11) | Green (10,18), Blue (10,21), Red (10,24)
 ;   Masks 3x3 (rows 14, 17, 20; cols 6,9,12): Deku,Zora,Wolf / Bunny,Stone,Garo / Stalfos,Frog,FD
 ;   Rings 3x3 (rows 14, 17, 20; cols 18,21,24): Power,Armor,Heart / Light,Blast,Steadfast / Mana,Charge,Whisp
 Menu_Equipment_Pos:
@@ -476,7 +470,7 @@ Menu_Equipment_Pos:
   dw menu_offset(19,2),menu_offset(19,5),menu_offset(19,8)
   dw menu_offset(19,14),menu_offset(19,17),menu_offset(19,20)
   dw menu_offset(6,3),menu_offset(6,7)                       ; story (10,7), heavy (10,11)
-  dw menu_offset(6,13),menu_offset(6,16),menu_offset(6,19)   ; green (10,17), blue (10,20), red (10,23)
+  dw menu_offset(6,14),menu_offset(6,17),menu_offset(6,20)   ; green (10,18), blue (10,21), red (10,24)
   dw menu_offset(16,2),menu_offset(16,5),menu_offset(16,8)   ; 29..31: Stalfos, Frog, Fierce Deity (row 20)
   dw menu_offset(16,14),menu_offset(16,17),menu_offset(16,20) ; 32..34: Mana, Charge, Whisp (row 20)
 assert menu_offset(6,7) == !HEAVY_ICON_POS, "SwordSlots_MarkerSlot recolors the heavy icon at menu_offset(6,7)"
