@@ -43,6 +43,10 @@
 !EonOwl_SpotB_X = $02D0 ; pixel 720
 !EonOwl_SpotB_Y = $0226 ; pixel 550
 
+; Windmill Owl ($63) message. PLACEHOLDER: $0146 is Kaepora's Soaring text;
+; scawful writes and approves the windmill Owl's own text.
+!EonOwl_Windmill_SoaringMsg = $0146
+
 Sprite_EonOwl_Long:
 {
   PHB : PHK : PLB
@@ -144,7 +148,18 @@ Sprite_EonOwl_Prep:
       BRA .not_arrival
     .no_arrival_owl
       STZ.w SprState, X
-  .not_arrival : JSL EonOwl_Garrison_Prep
+  .not_arrival
+  ; Windmill appearance (Abyss large area $63, Yesterwind): teaches the Song
+  ; of Soaring after D1 (decisions.org 2026-11-23). Once per save
+  ; (EonOwl_SoaringTaught); absent before D1 or once Soaring is learned.
+  ; Needs an Eon Owl placed on $63/$64 by scawful (not placed yet).
+  LDA.w AreaIndex : CMP.b #$63 : BNE .not_windmill
+    LDA.l Crystals : AND.b #!Crystal_D1_MushroomGrotto : BEQ .no_windmill_owl
+    LDA.l EonOwlFlags : AND.b #!EonOwl_SoaringTaught : BNE .no_windmill_owl
+    LDA.b #$03 : JSL Ocarina_SongLearned_Long : BCC .not_windmill
+    .no_windmill_owl
+      STZ.w SprState, X
+  .not_windmill : JSL EonOwl_Garrison_Prep
   PLB
   RTL
 }
@@ -187,6 +202,16 @@ Sprite_EonOwl_Main:
       %ShowUnconditionalMessage($01FA)
       BRA .message_shown
     .not_arrival_owl
+    ; Windmill appearance ($63): grant the Song of Soaring and mark it done.
+    LDA.w AreaIndex : CMP.b #$63 : BNE .not_windmill_owl
+      LDA.l EonOwlFlags : ORA.b #!EonOwl_SoaringTaught : STA.l EonOwlFlags
+      ; PLACEHOLDER: Kaepora's Soaring text until scawful approves the
+      ; windmill Owl's own message. Its yes/no answer is ignored here.
+      %ShowUnconditionalMessage(!EonOwl_Windmill_SoaringMsg)
+      LDA.b #$03 : JSL Ocarina_GrantSong_Long
+      LDA.b #$3E : STA.w $012E ; Centered Song of Soaring learned sound
+      BRA .message_shown
+    .not_windmill_owl
     ; Mark the map $50 appearance as done now, so leaving during the
     ; fly-away does not bring the Owl back.
     LDA.w AreaIndex : CMP.b #$50 : BNE .not_sword_owl
