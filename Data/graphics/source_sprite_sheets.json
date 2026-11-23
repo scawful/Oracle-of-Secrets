@@ -412,6 +412,46 @@
       ]
     },
     {
+      "global_sheet": "0xEE",
+      "source": "sky_tower/spire_slot0_doors_EE.txt",
+      "decoded_sha256": "d8314f59273b52693da7a57260f369e5ab354b1ed2569a825acd0e5c359c8882",
+      "why": "Aether Spire D8 Slot 0 (sync_style $88): Sheet $0A preserving $015 void + literal Minish Cap Celestial Marble whole-family doors ($00/$18/$1C/$1E/$02/$A6 NE arch).",
+      "flag": "ENABLE_SKY_ROOM_SKY",
+      "worlds": [
+        3
+      ]
+    },
+    {
+      "global_sheet": "0xEF",
+      "source": "sky_tower/spire_slot1_walls_EF.txt",
+      "decoded_sha256": "5ea3375d1b849c72e55d1d4bb4537be48e24ea856d67f13c217922019bb925b6",
+      "why": "Aether Spire D8 Slot 1 (sync_style $88): Sheet $01 preserving $078-$07F + 50 literal minish_castle_03.png Celestial Ivory-Marble ashlar wall & corner glyphs in $040-$077.",
+      "flag": "ENABLE_SKY_ROOM_SKY",
+      "worlds": [
+        3
+      ]
+    },
+    {
+      "global_sheet": "0xF0",
+      "source": "sky_tower/spire_slot2_lintels_F0.txt",
+      "decoded_sha256": "97b220afcb941c62f57b37d02458f1a836b70c7400096874433a9b15f47722e7",
+      "why": "Aether Spire D8 Slot 2 (sync_style $88): World-3 $E8 + literal Minish Cap marble door lintels, keystone crests, and seamless marble bombable walls ($2E).",
+      "flag": "ENABLE_SKY_ROOM_SKY",
+      "worlds": [
+        3
+      ]
+    },
+    {
+      "global_sheet": "0xF1",
+      "source": "sky_tower/spire_slot5_surrounds_F1.txt",
+      "decoded_sha256": "467b0668638c495c927e11d2be92a3439288156f5eecdb1706a7c17b4af98c84",
+      "why": "Aether Spire D8 Slot 5 (sync_style $88): Sheet $22 preserving chests/statues/switches + fluted marble door surrounds ($140-$171) and Rm $90 South Fancy Exit columns ($14C-$17F).",
+      "flag": "ENABLE_SKY_ROOM_SKY",
+      "worlds": [
+        3
+      ]
+    },
+    {
       "global_sheet": "0xDF",
       "source": "sky_overworld/gDF.txt",
       "decoded_sha256": "e3a095f0871d1a001d7f5718504c0a95e59ebf8018ce661f9c529eacab11ad7a",

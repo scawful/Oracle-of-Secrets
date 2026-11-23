@@ -73,6 +73,12 @@
    "name": "hos_timber_a",
    "words": "hos_timber_a.words.json",
    "kit": "hos_timber_a"
+  },
+  {
+   "id": 14,
+   "name": "d8_spire_marble",
+   "words": "d8_spire_marble.words.json",
+   "kit": "d8_spire_marble"
   }
  ],
  "groups": [
@@ -338,7 +344,7 @@
   {
    "name": "d8_aether_spire",
    "kind": "dungeon",
-   "profile": "d8_aether_sandstone",
+   "profile": "d8_spire_marble",
    "rooms": [
     "090",
     "091",

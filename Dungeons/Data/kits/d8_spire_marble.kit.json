@@ -1,0 +1,235 @@
+{
+ "kit": "d8_spire_marble",
+ "inventory_id": "D8SM",
+ "verdict": "routed",
+ "profile": "d8_spire_marble",
+ "stream_bank": "0x63",
+ "sync_style": "0x88",
+ "source_rom_sha256": "9a46f3006ac315d79d7018a916011ac4e2ef507c00f450e869f30be60df5e5b8",
+ "origin_rom_sha256": "9a46f3006ac315d79d7018a916011ac4e2ef507c00f450e869f30be60df5e5b8",
+ "base_rom_sha256": "9a46f3006ac315d79d7018a916011ac4e2ef507c00f450e869f30be60df5e5b8",
+ "rooms": [
+  "090",
+  "091",
+  "092",
+  "093",
+  "094",
+  "095",
+  "096",
+  "0A0",
+  "0A6",
+  "0A7",
+  "0B0"
+ ],
+ "base_blockset": "0x0A",
+ "base_palette": "0x1C",
+ "private_row": null,
+ "sheets": [],
+ "oosg_remaps": [
+  {
+   "slot": 0,
+   "remap_from": "0x0A",
+   "oosg_sheet": "0xEE",
+   "world": 3,
+   "source": "Data/graphics/sky_tower/spire_slot0_doors_EE.txt",
+   "decoded_sha256": "d8314f59273b52693da7a57260f369e5ab354b1ed2569a825acd0e5c359c8882"
+  },
+  {
+   "slot": 1,
+   "remap_from": "0x01",
+   "oosg_sheet": "0xEF",
+   "world": 3,
+   "source": "Data/graphics/sky_tower/spire_slot1_walls_EF.txt",
+   "decoded_sha256": "5ea3375d1b849c72e55d1d4bb4537be48e24ea856d67f13c217922019bb925b6"
+  },
+  {
+   "slot": 2,
+   "remap_from": "0xE8",
+   "oosg_sheet": "0xF0",
+   "world": 3,
+   "source": "Data/graphics/sky_tower/spire_slot2_lintels_F0.txt",
+   "decoded_sha256": "97b220afcb941c62f57b37d02458f1a836b70c7400096874433a9b15f47722e7"
+  },
+  {
+   "slot": 2,
+   "remap_from": "0x15",
+   "oosg_sheet": "0xF0",
+   "world": 3,
+   "source": "Data/graphics/sky_tower/spire_slot2_lintels_F0.txt",
+   "decoded_sha256": "97b220afcb941c62f57b37d02458f1a836b70c7400096874433a9b15f47722e7"
+  },
+  {
+   "slot": 5,
+   "remap_from": "0x22",
+   "oosg_sheet": "0xF1",
+   "world": 3,
+   "source": "Data/graphics/sky_tower/spire_slot5_surrounds_F1.txt",
+   "decoded_sha256": "467b0668638c495c927e11d2be92a3439288156f5eecdb1706a7c17b4af98c84"
+  }
+ ],
+ "char_map": {},
+ "in_place": [],
+ "tile_types": {
+  "040": "0x01",
+  "041": "0x01",
+  "042": "0x04",
+  "043": "0x01",
+  "044": "0x01",
+  "045": "0x01",
+  "046": "0x04",
+  "047": "0x01",
+  "048": "0x01",
+  "049": "0x04",
+  "04A": "0x01",
+  "04B": "0x01",
+  "04C": "0x01",
+  "04D": "0x04",
+  "04E": "0x01",
+  "04F": "0x01",
+  "050": "0x01",
+  "051": "0x01",
+  "052": "0x01",
+  "053": "0x01",
+  "054": "0x01",
+  "055": "0x01",
+  "056": "0x01",
+  "057": "0x04",
+  "058": "0x04",
+  "059": "0x01",
+  "05A": "0x04",
+  "05B": "0x01",
+  "05C": "0x01",
+  "05D": "0x01",
+  "05E": "0x04",
+  "05F": "0x01",
+  "060": "0x01",
+  "061": "0x01",
+  "062": "0x04",
+  "063": "0x04",
+  "064": "0x04",
+  "065": "0x04",
+  "066": "0x01",
+  "067": "0x01",
+  "068": "0x01",
+  "069": "0x01",
+  "06A": "0x01",
+  "06B": "0x04",
+  "06C": "0x01",
+  "06D": "0x01",
+  "06E": "0x01",
+  "06F": "0x04",
+  "070": "0x01",
+  "071": "0x01"
+ },
+ "palette": null,
+ "expanded_palette": {
+  "copy_of": "0x04",
+  "copy_offset": "0x0168",
+  "splices": [
+   {
+    "first": 0,
+    "words": [
+     "$1C63",
+     "$2CE7",
+     "$418C",
+     "$5652",
+     "$6B18",
+     "$77BD",
+     "$7FFF"
+    ]
+   },
+   {
+    "first": 8,
+    "words": [
+     "$1C63",
+     "$2CE7",
+     "$418C",
+     "$5652",
+     "$6B18",
+     "$77BD",
+     "$7FFF"
+    ]
+   },
+   {
+    "first": 23,
+    "words": [
+     "$1863",
+     "$2928",
+     "$3DCD",
+     "$5272",
+     "$6717",
+     "$77BC",
+     "$6E09"
+    ]
+   },
+   {
+    "first": 38,
+    "words": [
+     "$1863",
+     "$2908",
+     "$39AD",
+     "$4E52",
+     "$2908",
+     "$39AD",
+     "$1C85"
+    ]
+   },
+   {
+    "first": 45,
+    "words": [
+     "$0864",
+     "$0CEB",
+     "$1171",
+     "$1A17",
+     "$2ABB",
+     "$3F3E",
+     "$5BBF"
+    ]
+   },
+   {
+    "first": 53,
+    "words": [
+     "$1C63",
+     "$2CE7",
+     "$418C",
+     "$5652",
+     "$6B18",
+     "$77BD",
+     "$7FFF"
+    ]
+   },
+   {
+    "first": 75,
+    "words": [
+     "$7EAF",
+     "$7FD3",
+     "$7FF7"
+    ]
+   },
+   {
+    "first": 88,
+    "words": [
+     "$1863",
+     "$1863"
+    ]
+   }
+  ]
+ },
+ "blocked": [],
+ "free_chars_left": 6,
+ "note": "D8 Aether Spire Celestial Ivory-Marble Wall & Whole-Family Door Kit (OOSG World-3 $EE/$EF/$F0/$F1, sync_style $88). Separates D8's 11 rooms from Room $00F7 Wind Tribe Temple warm golden sandstone ($EC, sync_style $86). Preserves Slot 3 $E9 sky cracks/cliffs, Slot 4 $EB rolling clouds, Slot 6 $ED golden pipes (Row 5 LO), chests (Row 6 LO), and 0 B Bank $2B delta.",
+ "classes": [
+  "001",
+  "002",
+  "061",
+  "062",
+  "100",
+  "101",
+  "102",
+  "103",
+  "104",
+  "105",
+  "106",
+  "107"
+ ]
+}

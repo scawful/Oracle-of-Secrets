@@ -19,7 +19,8 @@ ABYSS_ASM = (ROOT / "Dungeons/abyss_gbc_interiors.asm").read_text(encoding="utf-
 
 D8_ROOMS = {0x90, 0x91, 0x92, 0x93, 0x94, 0x95, 0x96, 0xA0, 0xA6, 0xA7, 0xB0}
 WIND_TRIBE_TEMPLE_ROOMS = {0xF7}
-SANDSTONE_ROOMS = D8_ROOMS | WIND_TRIBE_TEMPLE_ROOMS
+SANDSTONE_ROOMS = WIND_TRIBE_TEMPLE_ROOMS
+MARBLE_SPIRE_ROOMS = D8_ROOMS
 PROTECTED_NON_D8 = {0x8C, 0x9C, 0xCA, 0x69, 0x77, 0x78, 0x79, 0x87, 0x88, 0x89, 0x73, 0x74, 0x75, 0x76}
 SLOT4_USED_0E_LOCALS = {0x08, 0x0C, 0x18, 0x20, 0x21, 0x26, 0x27, 0x28, 0x2C, 0x30, 0x31, 0x38, 0x3C}
 SLOT4_CLOUD_LOCALS = (
@@ -86,7 +87,7 @@ class AetherSpireOOSGRegistrationTests(unittest.TestCase):
     def test_world3_sheets_registered_after_world2_for_z3ed_parity(self):
         doc = json.loads((ROOT / "Data/graphics/source_sprite_sheets.json").read_text(encoding="utf-8"))
         sheets = doc["sheets"]
-        for gid in (0xEB, 0xEC, 0xED):
+        for gid in (0xEB, 0xEC, 0xED, 0xEE, 0xEF, 0xF0, 0xF1):
             matches = [
                 (i, e) for i, e in enumerate(sheets)
                 if self._global_id(e) == gid
@@ -105,20 +106,89 @@ class AetherSpireOOSGRegistrationTests(unittest.TestCase):
 
 
 class AetherSpireWallProfileIsolationTests(unittest.TestCase):
-    def test_d8_sandstone_profile_strictly_scoped_to_11_d8_rooms(self):
+    def test_d8_marble_and_wind_tribe_sandstone_strict_subtheme_split(self):
         cfg = json.loads((ROOT / "Dungeons/Data/wall_profiles/wall_profiles.json").read_text(encoding="utf-8"))
-        matches = [p for p in cfg["profiles"] if p["name"] == "d8_aether_sandstone"]
-        self.assertEqual(len(matches), 1)
-        prof = matches[0]
-        self.assertEqual(prof["kit"], "d8_aether_sandstone")
-        rooms = {
+        # Wind Tribe Temple ($00F7) keeps warm golden sandstone ($86, World-3 $EC)
+        sand_rooms = {
             int(r, 16)
             for g in cfg["groups"]
             if g.get("profile") == "d8_aether_sandstone"
             for r in g.get("rooms", [])
         }
-        self.assertEqual(rooms, SANDSTONE_ROOMS)
-        self.assertEqual(rooms & PROTECTED_NON_D8, set())
+        self.assertEqual(sand_rooms, SANDSTONE_ROOMS)
+        self.assertEqual(sand_rooms & PROTECTED_NON_D8, set())
+
+        # D8 Aether Spire (11 rooms) uses dedicated Celestial Marble + Doors kit ($88, World-3 $EE-$F1)
+        marble_profs = [p for p in cfg["profiles"] if p["name"] == "d8_spire_marble"]
+        self.assertEqual(len(marble_profs), 1)
+        self.assertEqual(marble_profs[0]["kit"], "d8_spire_marble")
+        marble_rooms = {
+            int(r, 16)
+            for g in cfg["groups"]
+            if g.get("profile") == "d8_spire_marble"
+            for r in g.get("rooms", [])
+        }
+        self.assertEqual(marble_rooms, MARBLE_SPIRE_ROOMS)
+        self.assertEqual(marble_rooms & PROTECTED_NON_D8, set())
+        self.assertEqual(marble_rooms & sand_rooms, set())
+
+    def test_d8_spire_marble_kit_remaps_palettes_and_zero_black_holes(self):
+        kit = json.loads((ROOT / "Dungeons/Data/kits/d8_spire_marble.kit.json").read_text(encoding="utf-8"))
+        self.assertEqual(int(kit["sync_style"], 16), 0x88)
+        self.assertIsNone(kit["private_row"])
+        remaps = {(rm["slot"], rm["remap_from"], rm["oosg_sheet"], rm["world"]) for rm in kit["oosg_remaps"]}
+        self.assertEqual(
+            remaps,
+            {
+                (0, "0x0A", "0xEE", 3),
+                (1, "0x01", "0xEF", 3),
+                (2, "0xE8", "0xF0", 3),
+                (2, "0x15", "0xF0", 3),
+                (5, "0x22", "0xF1", 3),
+            },
+        )
+        # Verify Row 5 LO golden pipes & Row 7 LO rolling clouds stay preserved in expanded_palette
+        splices = {sp["first"]: sp["words"] for sp in kit["expanded_palette"]["splices"]}
+        self.assertEqual(splices[45], ["$0864", "$0CEB", "$1171", "$1A17", "$2ABB", "$3F3E", "$5BBF"])
+        self.assertEqual(splices[75], ["$7EAF", "$7FD3", "$7FF7"])
+        # Verify Slot-1 marble walls (50 canonical tiles) have valid collision and zero color-0 black holes
+        self.assertEqual(len(kit["tile_types"]), 50)
+        for ch, tt in kit["tile_types"].items():
+            self.assertIn(int(tt, 16), {0x01, 0x04}, f"Unexpected tile_type {tt} on ${ch}")
+        # Verify zero color-0 black holes on key door/surround/wall tiles in $EE/$EF/$F0/$F1
+        check_cells = {
+            "Data/graphics/sky_tower/spire_slot0_doors_EE.txt": [0x00, 0x01, 0x02, 0x05, 0x06, 0x08, 0x10, 0x11, 0x12, 0x18, 0x24, 0x25, 0x34, 0x35, 0x36, 0x37],
+            "Data/graphics/sky_tower/spire_slot1_walls_EF.txt": list(range(0x00, 50)),
+            "Data/graphics/sky_tower/spire_slot2_lintels_F0.txt": [0x02, 0x03, 0x04, 0x05, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x12, 0x13, 0x18, 0x19, 0x24, 0x25, 0x3C, 0x3D, 0x3E, 0x3F],
+            "Data/graphics/sky_tower/spire_slot5_surrounds_F1.txt": [0x00, 0x01, 0x10, 0x11, 0x20, 0x21, 0x30, 0x31, 0x0C, 0x0D, 0x0F, 0x1C, 0x1D, 0x1F, 0x2C, 0x2D, 0x2F, 0x3C, 0x3D, 0x3F],
+        }
+        for rel, tids in check_cells.items():
+            grid = sheet_codec.text_to_grid((ROOT / rel).read_text(encoding="utf-8"))
+            for tid in tids:
+                tx, ty = (tid % 16) * 8, (tid // 16) * 8
+                vals = {grid[ty + dy][tx + dx] for dy in range(8) for dx in range(8)}
+                self.assertNotIn(0, vals, f"BG1 color-0 black hole in {rel} tile ${tid:02X}")
+
+    def test_d8_spire_marble_editable_pngs_match_txt_roundtrip(self):
+        from PIL import Image
+        edit_dir = ROOT / "Data/graphics/editable/mc_kits/d8_spire_marble"
+        pairs = [
+            ("d8_spire_slot0_doors_EE", "Data/graphics/sky_tower/spire_slot0_doors_EE.txt"),
+            ("d8_spire_slot1_walls_EF", "Data/graphics/sky_tower/spire_slot1_walls_EF.txt"),
+            ("d8_spire_slot2_lintels_F0", "Data/graphics/sky_tower/spire_slot2_lintels_F0.txt"),
+            ("d8_spire_slot5_surrounds_F1", "Data/graphics/sky_tower/spire_slot5_surrounds_F1.txt"),
+        ]
+        for stem, txt_rel in pairs:
+            png_p = edit_dir / f"{stem}.png"
+            self.assertTrue(png_p.is_file(), f"Missing {png_p}")
+            self.assertTrue((edit_dir / f"{stem}.4bpp").is_file())
+            self.assertTrue((edit_dir / f"{stem}.pal").is_file())
+            im = Image.open(png_p)
+            self.assertEqual((im.mode, im.size), ("P", (128, 40)))
+            px = im.load()
+            png_grid = [[int(px[x, y]) for x in range(128)] for y in range(32)]
+            txt_grid = sheet_codec.text_to_grid((ROOT / txt_rel).read_text(encoding="utf-8"))
+            self.assertEqual(png_grid, txt_grid, f"PNG/TXT drift on {stem}")
 
     def test_kit_uses_oosg_world3_ec_and_sync_style_86(self):
         kit = json.loads((ROOT / "Dungeons/Data/kits/d8_aether_sandstone.kit.json").read_text(encoding="utf-8"))

@@ -7,6 +7,7 @@
 ; d6_goron_faceted (D6B) [routed]: D6 Goron Mines B1/B2 — MC Faceted Rock Walls, Stone Doors & S1 Sand
 ; d6_goron_timber (D6F1) [routed]: D6 Goron Mines F1 — MC Mine Timber Walls, Wood Doors & S1 Sand
 ; d8_aether_sandstone (D8SP) [routed]: D8 Aether Spire Palace-of-Winds Sandstone kit (OOSG World-3 $EC Slot-1, sync_style $86). Relocates 56 mc_sandstone glyphs into free Slot-1 cells $040..$077 (preserving $078..$07F, 100% of Slot-3 $E9 sky cracks/cliffs/floors, Slot-4 $EB clouds, and Slot-6 $ED pipes). Consumes 0 PRIVATE_ROWS, 0 PRIVATE_PALETTES, and 0 B Bank $2B; AbyssGbc_SyncStyle guarantees full 8-slot reload and palette restore across D8 <-> $8C/$9C/$CA boundaries.
+; d8_spire_marble (D8SM) [routed]: D8 Aether Spire Celestial Ivory-Marble Wall & Whole-Family Door Kit (OOSG World-3 $EE/$EF/$F0/$F1, sync_style $88). Separates D8's 11 rooms from Room $00F7 Wind Tribe Temple warm golden sandstone ($EC, sync_style $86). Preserves Slot 3 $E9 sky cracks/cliffs, Slot 4 $EB rolling clouds, Slot 6 $ED golden pipes (Row 5 LO), chests (Row 6 LO), and 0 B Bank $2B delta.
 ; dragon_ship_timber (N5) [in_base]: Dragon ship timber (b9296cc0) is identical to base 5d6b461b for these rooms: 0 edited selector classes, 0 slot-3 glyph changes, 0 palette words (extract-kit probe 2026-11-08). Nothing to route; the base already draws it.
 ; glacia_cave_art17 (N9) [partial]: Literal Minish Cap Temple of Droplets C1 kit (glacia_droplets_cave): 1:1 md04/ex24 full 4-tile trimless faceted rock walls with dynamic WallSel row-4 solid collision ($01), preserved lower-ledge jump rims ($28/$2A), seamless 45-deg rock diagonals (0 $0CAB cyan), 6-tile pale-marble doors & iron-slat shutters, and R1 frosted stone ceiling ($3C15).
 ;   blocked object 090: not a selector class: the candidate draws other words in rooms 09E 09F 0AE 0AF 0BE 0CD 0CF 0DC 0DD
@@ -408,6 +409,41 @@ WallSel_RemapBg:
   LDA.l GfxSheet_WindowBank+$6D : STA.b $CA
   RTL
 .oosg_next_0
+  CMP.b #$88 : BNE .oosg_next_1
+  CPX.w #$000A : BNE .oosg_next_1
+  LDA.l GfxSheet_WindowLow+$6F  : STA.b $C8
+  LDA.l GfxSheet_WindowHigh+$6F : STA.b $C9
+  LDA.l GfxSheet_WindowBank+$6F : STA.b $CA
+  RTL
+.oosg_next_1
+  CMP.b #$88 : BNE .oosg_next_2
+  CPX.w #$0001 : BNE .oosg_next_2
+  LDA.l GfxSheet_WindowLow+$70  : STA.b $C8
+  LDA.l GfxSheet_WindowHigh+$70 : STA.b $C9
+  LDA.l GfxSheet_WindowBank+$70 : STA.b $CA
+  RTL
+.oosg_next_2
+  CMP.b #$88 : BNE .oosg_next_3
+  CPX.w #$00E8 : BNE .oosg_next_3
+  LDA.l GfxSheet_WindowLow+$71  : STA.b $C8
+  LDA.l GfxSheet_WindowHigh+$71 : STA.b $C9
+  LDA.l GfxSheet_WindowBank+$71 : STA.b $CA
+  RTL
+.oosg_next_3
+  CMP.b #$88 : BNE .oosg_next_4
+  CPX.w #$0015 : BNE .oosg_next_4
+  LDA.l GfxSheet_WindowLow+$71  : STA.b $C8
+  LDA.l GfxSheet_WindowHigh+$71 : STA.b $C9
+  LDA.l GfxSheet_WindowBank+$71 : STA.b $CA
+  RTL
+.oosg_next_4
+  CMP.b #$88 : BNE .oosg_next_5
+  CPX.w #$0022 : BNE .oosg_next_5
+  LDA.l GfxSheet_WindowLow+$72  : STA.b $C8
+  LDA.l GfxSheet_WindowHigh+$72 : STA.b $C9
+  LDA.l GfxSheet_WindowBank+$72 : STA.b $CA
+  RTL
+.oosg_next_5
 .done
   RTL
 assert read2($1BEC59) == $04EC, "kit d6_goron_faceted expanded palette source $0E offset moved"
@@ -444,6 +480,23 @@ WallSel_ExpandedPal_d8_aether_sandstone:
   dw read2($1BD92C), read2($1BD92E), read2($1BD930), $7EAF, $7FD3, $7FF7
   dw read2($1BD938), read2($1BD93A), read2($1BD93C), read2($1BD93E), read2($1BD940), read2($1BD942)
   dw read2($1BD944), read2($1BD946), read2($1BD948), read2($1BD94A), read2($1BD94C), read2($1BD94E)
+assert read2($1BEC4F) == $0168, "kit d8_spire_marble expanded palette source $04 offset moved"
+WallSel_ExpandedPal_d8_spire_marble:
+  dw $1C63, $2CE7, $418C, $5652, $6B18, $77BD
+  dw $7FFF, read2($1BD8AA), $1C63, $2CE7, $418C, $5652
+  dw $6B18, $77BD, $7FFF, read2($1BD8BA), read2($1BD8BC), read2($1BD8BE)
+  dw read2($1BD8C0), read2($1BD8C2), read2($1BD8C4), read2($1BD8C6), read2($1BD8C8), $1863
+  dw $2928, $3DCD, $5272, $6717, $77BC, $6E09
+  dw read2($1BD8D8), read2($1BD8DA), read2($1BD8DC), read2($1BD8DE), read2($1BD8E0), read2($1BD8E2)
+  dw read2($1BD8E4), read2($1BD8E6), $1863, $2908, $39AD, $4E52
+  dw $2908, $39AD, $1C85, $0864, $0CEB, $1171
+  dw $1A17, $2ABB, $3F3E, $5BBF, read2($1BD904), $1C63
+  dw $2CE7, $418C, $5652, $6B18, $77BD, $7FFF
+  dw read2($1BD914), read2($1BD916), read2($1BD918), read2($1BD91A), read2($1BD91C), read2($1BD91E)
+  dw read2($1BD920), read2($1BD922), read2($1BD924), read2($1BD926), read2($1BD928), read2($1BD92A)
+  dw read2($1BD92C), read2($1BD92E), read2($1BD930), $7EAF, $7FD3, $7FF7
+  dw read2($1BD938), read2($1BD93A), read2($1BD93C), read2($1BD93E), read2($1BD940), read2($1BD942)
+  dw read2($1BD944), read2($1BD946), read2($1BD948), read2($1BD94A), $1863, $1863
 assert read2($1BEC61) == $07BC, "kit hos_timber_a expanded palette source $16 offset moved"
 WallSel_ExpandedPal_hos_timber_a:
   dw read2($1BDEF0), read2($1BDEF2), read2($1BDEF4), read2($1BDEF6), read2($1BDEF8), read2($1BDEFA)
@@ -515,7 +568,7 @@ WallSel_LoadExpandedPal:
   DEC.b $08 : BPL .ep_row_1
   SEP #$30 : PLY : RTL
 .ep_next_1
-  CMP.b #$87 : BNE .ep_next_2
+  CMP.b #$88 : BNE .ep_next_2
   PHY : REP #$30
   LDX.w #$0000
   LDA.l $7E0AA8 : CLC : ADC.w #$0042 : TAY
@@ -524,7 +577,7 @@ WallSel_LoadExpandedPal:
   PHY
   LDA.w #$000E : STA.b $06
 .ep_col_2
-  LDA.l WallSel_ExpandedPal_hos_timber_a,X
+  LDA.l WallSel_ExpandedPal_d8_spire_marble,X
   PHX : TYX : STA.l $7EC300,X : PLX
   INX #2 : INY #2
   DEC.b $06 : BPL .ep_col_2
@@ -532,7 +585,7 @@ WallSel_LoadExpandedPal:
   DEC.b $08 : BPL .ep_row_2
   SEP #$30 : PLY : RTL
 .ep_next_2
-  CMP.b #$85 : BNE .ep_next_3
+  CMP.b #$87 : BNE .ep_next_3
   PHY : REP #$30
   LDX.w #$0000
   LDA.l $7E0AA8 : CLC : ADC.w #$0042 : TAY
@@ -541,7 +594,7 @@ WallSel_LoadExpandedPal:
   PHY
   LDA.w #$000E : STA.b $06
 .ep_col_3
-  LDA.l WallSel_ExpandedPal_zora_dark_v10,X
+  LDA.l WallSel_ExpandedPal_hos_timber_a,X
   PHX : TYX : STA.l $7EC300,X : PLX
   INX #2 : INY #2
   DEC.b $06 : BPL .ep_col_3
@@ -549,6 +602,23 @@ WallSel_LoadExpandedPal:
   DEC.b $08 : BPL .ep_row_3
   SEP #$30 : PLY : RTL
 .ep_next_3
+  CMP.b #$85 : BNE .ep_next_4
+  PHY : REP #$30
+  LDX.w #$0000
+  LDA.l $7E0AA8 : CLC : ADC.w #$0042 : TAY
+  LDA.w #$0005 : STA.b $08
+.ep_row_4
+  PHY
+  LDA.w #$000E : STA.b $06
+.ep_col_4
+  LDA.l WallSel_ExpandedPal_zora_dark_v10,X
+  PHX : TYX : STA.l $7EC300,X : PLX
+  INX #2 : INY #2
+  DEC.b $06 : BPL .ep_col_4
+  PLA : CLC : ADC.w #$0020 : TAY
+  DEC.b $08 : BPL .ep_row_4
+  SEP #$30 : PLY : RTL
+.ep_next_4
   RTL
 assert pc() <= $63C000, "bank $63 kit streams exceeded $638000-$63BFFF"
 assert $FD < !GfxSheet_Rows, "kit sheet $FD is past the sheet table"
