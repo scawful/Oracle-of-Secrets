@@ -368,6 +368,7 @@ incsrc "Menu/menu_hud_codex.asm"
 assert pc()-HudCodex_SpanStart <= $200, "2-item HUD routines exceeded their $200 span"
 
 incsrc "Menu/menu_item_bindings.asm"
+incsrc "Items/minish_item_size.asm"
 print "End of dual-item/2-item HUD       ", pc
 assert pc() <= $54A000, "Dual-item/2-item HUD exceeded $54A000"
 pullpc

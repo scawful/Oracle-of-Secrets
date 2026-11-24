@@ -155,7 +155,7 @@ endif
     RTL
 
 .form_check
-  CMP.w #$0005 : BNE .not_minish        ; Minish hides combat weapons; keeps non-weapons
+  CMP.w #$0005 : BNE .not_minish        ; use the same size rule as item dispatch
     LDA.l $7E0202 : AND.w #$00FF : BNE + : BRL .zero : +
     SEP #$20
     JSL ItemBindings_IsMinishAllowed_Long

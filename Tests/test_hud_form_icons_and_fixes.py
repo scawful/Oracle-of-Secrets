@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Compiled 65816 LakeSNES tests for Option 2 HUD v2 (opaque black backgrounds,
-restored Shovel, Field Map X fallback), Minish non-weapon filter, and tightened
+restored Shovel, Field Map X fallback), Minish item-size rules, and tightened
 per-form Shield/Boots/Lift gear gates.
 """
 from __future__ import annotations
@@ -181,7 +181,44 @@ class HudFormIconsAndFixesTests(unittest.TestCase):
         finally:
             f.close()
 
-    def test_item_bindings_admitted_and_minish_non_weapon_filter(self) -> None:
+    def test_minish_size_rule_distinguishes_logical_items_and_shared_bow_tier(self) -> None:
+        f = self._fx()
+        try:
+            rule = self._sym("ItemBindings_IsMinishAllowed_Long")
+            # Every live cell, including R-only masks and both hook aliases.
+            small = {0x02, 0x05, 0x06, 0x08, 0x0B, 0x0C, 0x0D, 0x0E,
+                     0x11, 0x12, 0x18, 0x1C, 0x1F, 0x21, 0x22}
+            f.put(0x7EF340, 2)
+            for item in range(0x24):
+                with self.subTest(item=item):
+                    _run_until(f, rule, a=0xA200 | item, x=0x3210, y=0x7654,
+                               m16=True, x16=True)
+                    self.assertEqual(bool(f.cpu.c), item in small)
+                    self.assertEqual((f.cpu.a, f.cpu.x, f.cpu.y),
+                                     (0xA200 | item, 0x3210, 0x7654))
+            for flags, can_use in ((0x81, True), (0x83, False), (0, False)):
+                f.put(self._sym("SlingshotBowFlags"), flags)
+                _run_until(f, rule, a=1)
+                self.assertEqual(bool(f.cpu.c), can_use)
+
+            # Confiscating a sword or leaving Y empty must not erase an owned
+            # Lens on X or turn its aliased rod action into the Field Map.
+            f.put(0x02B2, 5)
+            f.put(0x0202, 0)
+            f.put(0x7EF359, 0)
+            f.put(self._sym("LensOfTruthOwned"), 1)
+            f.put(self._sym("ItemBindingSavedVersion"), 1)
+            f.put(self._sym("ItemBindingSavedX"), 0x21)
+            f.put(0xF6, 0x40)
+            _run_until(f, self._sym("ItemBindings_Route"))
+            self.assertTrue(f.cpu.c)
+            self.assertEqual(f.get(self._sym("ItemBindingLogical")), 0x21)
+            self.assertEqual(f.get(self._sym("ItemBindingAction")), 0x0D)
+            self.assertEqual(f.get(0x0202), 0)
+        finally:
+            f.close()
+
+    def test_item_bindings_admitted_and_minish_item_size(self) -> None:
         f = self._fx()
         try:
             map_press = self._sym("ItemBindings_MapPress")

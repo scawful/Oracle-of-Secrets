@@ -77,7 +77,11 @@ ItemBindings_Route:
   ; Load never writes $0202; the lines below set saved Y and cursor from $0202.
   LDA.l ItemBindingCursor : BNE .hydrated
   LDA.l $7E0202 : BNE .load_bindings
-    LDA.l $7E0000+!CurrentMask : CMP.b #$09 : BEQ .hydrated
+    LDA.l $7E0000+!CurrentMask : CMP.b #$05 : BNE +
+      LDA.l ItemBindingSavedVersion : CMP.b #$01 : BEQ .hydrated
+      BRA .load_bindings
+    +
+    CMP.b #$09 : BEQ .hydrated
 if defined("EXTRA_MASKS_DEFINED")
     CMP.b #$0D : BEQ .hydrated
 endif
@@ -89,7 +93,8 @@ endif
   ; restores $0202 from it (ItemBindings_RestoreY) before the HUD rebuild.
   ; Mounted Horse ($09) and Fierce Deity ($0D) still route X even when Y ($0202) is unassigned.
   LDA.l $7E0202 : BNE .save_y
-    LDA.l $7E0000+!CurrentMask : CMP.b #$09 : BEQ .zero_y
+    LDA.l $7E0000+!CurrentMask : CMP.b #$05 : BEQ .zero_y
+    CMP.b #$09 : BEQ .zero_y
 if defined("EXTRA_MASKS_DEFINED")
     CMP.b #$0D : BEQ .zero_y
 endif
@@ -116,7 +121,7 @@ if defined("EXTRA_MASKS_DEFINED")
     BRA .not_minish_start
   .not_fd_start
 endif
-  ; Tiny Minish ($05): suppress combat X/Y items; only non-weapons (Ocarina, Bottles, Mirror, Lamp, Book, Lens, Harp) may start.
+  ; Test the selected logical item, before shared actions merge Lens with rods.
   CMP.b #$05 : BNE .not_minish_start
     BIT.b $F4 : BVS .minish_y_start
     BIT.b $F6 : BVC .no_start
@@ -294,33 +299,6 @@ ItemBindings_RestoreY:
   RTL
 }
 
-; C=1 when Minish ($05) is allowed to see and use logical item A on X or Y
-; (non-weapon utility only: Bottles 1-4, Lamp, Mirror, Ocarina, Book, Lens, Tempest Harp).
-; M8 near helper; preserves A, X, Y, DBR.
-ItemBindings_IsMinishAllowed:
-{
-  PHX
-  LDX.b #$09
-- CMP.l .minish_allow_tbl, X : BEQ .allow
-  DEX : BPL -
-  PLX : CLC : RTS
-.allow
-  PLX : SEC : RTS
-.minish_allow_tbl
-  db $06, $08, $0B, $0C, $0D, $0E, $12, $18, $21, $22
-}
-
-; Long wrapper for Bank $54 / $66 / $3A callers: any M/X, A low = logical item ID, C=1 allowed.
-; Switches M/X=8 internally; preserves full A, DBR, and caller widths except C.
-ItemBindings_IsMinishAllowed_Long:
-{
-  PHP : SEP #$30
-  JSR ItemBindings_IsMinishAllowed : BCC .no
-  PLP : SEC : RTL
-.no
-  PLP : CLC : RTL
-}
-
 ; C=1 when X belongs to the second item: admitted, hydrated, X assigned.
 ItemBindings_OwnsX:
 {
@@ -328,7 +306,7 @@ ItemBindings_OwnsX:
   LDA.l ItemBindingSavedVersion : CMP.b #$01 : BNE .no
   LDA.l ItemBindingSavedX : JSR ItemBindings_Validate : BCC .no
   PHA : LDA.l $7E0000+!CurrentMask : CMP.b #$05 : BNE .yes_pla
-  PLA : BRA ItemBindings_IsMinishAllowed
+  PLA : JMP.w ItemBindings_IsMinishAllowed
 .yes_pla
   PLA : SEC : RTS
   .no
