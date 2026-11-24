@@ -393,12 +393,19 @@ def supervisor(args: argparse.Namespace, original: list[str]) -> int:
             rom.with_name(CHECKPOINT_NAME).write_bytes(state)
             rom.with_name("resume.png").write_bytes(png)
             rom.with_name("resume-probe.json").write_text(json.dumps(probe))
-        with subprocess.Popen(command, start_new_session=True) as child:
+        # A series starts this supervisor as its own group leader and owns
+        # cleanup of every child in that group, including shim compilers.
+        series_group = os.environ.get("OOS_CAMPAIGN_SERIES_PGID")
+        in_series_group = series_group == str(os.getpgrp()) == str(os.getpid())
+        with subprocess.Popen(command, start_new_session=not in_series_group) as child:
             try:
                 returncode = child.wait(timeout=max(0.01, args.timeout - (time.monotonic() - started)))
             except (subprocess.TimeoutExpired, KeyboardInterrupt) as exc:
                 try:
-                    os.killpg(child.pid, signal.SIGKILL)
+                    if in_series_group:
+                        child.kill()
+                    else:
+                        os.killpg(child.pid, signal.SIGKILL)
                 except ProcessLookupError:
                     pass
                 child.wait()

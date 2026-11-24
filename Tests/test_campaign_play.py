@@ -9,7 +9,7 @@ import sys
 import tempfile
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from PIL import Image
 
@@ -153,6 +153,7 @@ class CampaignPlayTest(unittest.TestCase):
     def test_worker_deadline_is_journaled(self):
         class TimedOutChild:
             pid = 123
+            kill = Mock()
 
             def __enter__(self):
                 return self
@@ -167,17 +168,34 @@ class CampaignPlayTest(unittest.TestCase):
 
         rom = self.out / "test.sfc"
         rom.write_bytes(b"isolated command fixture")
-        target = self.out / "fresh"
-        argv = ["--rom", str(rom), "--out", str(target), "--timeout", "1"]
-        with patch.object(play.subprocess, "Popen", return_value=TimedOutChild()) as launch:
-            with patch.object(play.os, "killpg") as kill:
-                self.assertEqual(play.supervisor(play.parse_args(argv), argv), 1)
-        self.assertTrue(launch.call_args.kwargs["start_new_session"])
-        kill.assert_called_once_with(123, play.signal.SIGKILL)
-        receipt = json.loads((target / "run.json").read_text())
-        self.assertEqual(receipt["status"], "timed_out")
-        self.assertEqual(receipt["mode"], "scripted_control")
-        self.assertEqual(receipt["start"]["kind"], "cold_boot_blank_sram")
+        for label, env, pid, shared in (
+            ("standalone", {}, 456, False),
+            ("series", {"OOS_CAMPAIGN_SERIES_PGID": "456"}, 456, True),
+            ("stale-env", {"OOS_CAMPAIGN_SERIES_PGID": "789"}, 456, False),
+            ("follower", {"OOS_CAMPAIGN_SERIES_PGID": "456"}, 789, False),
+        ):
+            with self.subTest(label=label):
+                child = TimedOutChild()
+                child.kill.reset_mock()
+                target = self.out / label
+                argv = ["--rom", str(rom), "--out", str(target), "--timeout", "1"]
+                with (patch.dict(play.os.environ, env, clear=True),
+                      patch.object(play.os, "getpgrp", return_value=456),
+                      patch.object(play.os, "getpid", return_value=pid),
+                      patch.object(play.subprocess, "Popen", return_value=child) as launch,
+                      patch.object(play.os, "killpg") as kill_group):
+                    self.assertEqual(play.supervisor(play.parse_args(argv), argv), 1)
+                self.assertEqual(launch.call_args.kwargs["start_new_session"], not shared)
+                if shared:
+                    child.kill.assert_called_once_with()
+                    kill_group.assert_not_called()
+                else:
+                    kill_group.assert_called_once_with(123, play.signal.SIGKILL)
+                    child.kill.assert_not_called()
+                receipt = json.loads((target / "run.json").read_text())
+                self.assertEqual(receipt["status"], "timed_out")
+                self.assertEqual(receipt["mode"], "scripted_control")
+                self.assertEqual(receipt["start"]["kind"], "cold_boot_blank_sram")
 
     def checkpoint_fixture(self):
         rom = b"Oracle cartridge fixture"
