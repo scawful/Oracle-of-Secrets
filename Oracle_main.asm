@@ -84,6 +84,10 @@ namespace Oracle
   !OCARINA_SONGS_ENGINE_INCLUDED = 1
   incsrc "Items/ocarina_songs_engine.asm"
   !NMI_ARBITER_DEFINED = 1
+  if !DISABLE_ITEMS == 0
+    !LENS_TRUESIGHT_API = 1
+  endif
+
   if !DISABLE_SPRITES == 0 && !DISABLE_MASKS == 0 && !DISABLE_ITEMS == 0 && !DISABLE_MENU == 0
     !TAIL_POND_SCENE_ENABLED = 1
   endif

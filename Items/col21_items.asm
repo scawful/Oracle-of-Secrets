@@ -797,7 +797,9 @@ Lens_CircleHalfW:
   db 37, 36, 35, 35, 34, 33, 32, 31, 30, 29, 28, 27
   db 25, 24, 22, 20, 18, 16, 13,  9,  0
 
-!LENS_TRUESIGHT_API    = 1
+if not(defined("LENS_TRUESIGHT_API"))
+  !LENS_TRUESIGHT_API = 1
+endif
 !LENS_MODE_DEFAULT     = $00
 !LENS_MODE_REVEAL_BG1  = $01
 !LENS_MODE_PEEL_BG1    = $02
