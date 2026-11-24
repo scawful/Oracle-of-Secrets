@@ -282,6 +282,30 @@ BRIDGE_PULSES = {
 }
 
 
+def route_dialogue(state, live, remaining_frames, skill):
+    """Advance one bounded dialogue interaction or its opening/closing animation."""
+    def blocked(reason):
+        return {"status": "blocked", "reason": reason}
+
+    if state["msg_sub"]:
+        attempts = live.get("text_taps", 0)
+        if attempts >= 100:
+            return blocked("origins_forest_dialogue_did_not_clear")
+        hold = min(4, remaining_frames)
+        live["text_taps"] = attempts + 1
+        return control("a", skill, "A textbox is active on the route.",
+                       "Advance the current textbox.", hold, min(16, remaining_frames - hold))
+    if state["module"] == 0x0E:
+        waited = live.get("text_load_frames", 0)
+        if waited >= 180:
+            return blocked("origins_forest_dialogue_did_not_load")
+        hold = min(12, remaining_frames, 180 - waited)
+        live["text_load_frames"] = waited + hold
+        return control("neutral", skill, "The textbox is opening or closing.",
+                       "Let the text transition settle.", hold)
+    live.pop("text_load_frames", None)
+
+
 def origins_forest(runtime, state, live, atlas, remaining_frames):
     """Cross the Minish bridge and enter the Forest of Dreams after the Pearl."""
     def blocked(reason):
@@ -303,23 +327,9 @@ def origins_forest(runtime, state, live, atlas, remaining_frames):
             return None
     if remaining_frames <= 0:
         return None
-    if state["msg_sub"]:
-        attempts = live.get("text_taps", 0)
-        if attempts >= 100:
-            return blocked("origins_forest_dialogue_did_not_clear")
-        hold = min(4, remaining_frames)
-        live["text_taps"] = attempts + 1
-        return control("a", "read the Minish tutorial", "A textbox is active on the route.",
-                       "Advance the current textbox.", hold, min(16, remaining_frames - hold))
-    if state["module"] == 0x0E:
-        waited = live.get("text_load_frames", 0)
-        if waited >= 180:
-            return blocked("origins_forest_dialogue_did_not_load")
-        hold = min(12, remaining_frames, 180 - waited)
-        live["text_load_frames"] = waited + hold
-        return control("neutral", "read the Minish tutorial", "The textbox is opening or closing.",
-                       "Let the text transition settle.", hold)
-    live.pop("text_load_frames", None)
+    dialogue = route_dialogue(state, live, remaining_frames, "read the Minish tutorial")
+    if dialogue is not None:
+        return dialogue
     if state["module"] != 9:
         return blocked("origins_forest_left_overworld")
 
@@ -404,5 +414,97 @@ def origins_forest(runtime, state, live, atlas, remaining_frames):
                     return blocked("origins_expected_forest_arrival_missing")
                 live["complete"] = True
                 return None
+        live["stage"] = stage + 1
+        live.pop("cursor", None)
+
+
+SOUTHWEST_OWL = {"indoors": 0, "area": 0x50}
+OWL_ROUTE_WAYPOINTS = {1: ((600, 1664),), 3: ((284, 1672), (284, 1548))}
+OWL_ROUTE_PULSES = {
+    0: (("down", 65), ("left", 45)),
+    2: (("left", 110), ("a", 4), ("neutral", 40), ("a", 4), ("left", 60)),
+    4: (("up", 90), ("neutral", 60)),
+}
+SWORD = 0x7EF359
+
+
+def origins_forest_owl(runtime, state, live, atlas, remaining_frames):
+    """Find and hear the second Eon Owl from the earned Forest of Dreams arrival."""
+    def blocked(reason):
+        return {"status": "blocked", "reason": reason}
+
+    if live.get("complete"):
+        return None
+    if (runtime.rom_sha256 != HARBOR_R7_SHA256 or not runtime.u8(MOON_PEARL)
+            or runtime.u8(SWORD) or state["game_state"] != 2):
+        return blocked("origins_owl_progression_changed") if "stage" in live else None
+    owl_heard = bool(runtime.u8(OWL_FLAGS) & 2)
+    if "stage" not in live:
+        if (owl_heard or not settled(state) or not matches_scope(state, FOREST)
+                or not near(state, (847, 1544), 12)):
+            return None
+        live["stage"] = 0
+    if remaining_frames <= 0:
+        return None
+    dialogue = route_dialogue(state, live, remaining_frames, "hear the Eon Owl")
+    if dialogue is not None:
+        return dialogue
+    if state["module"] != 9:
+        return blocked("origins_owl_left_overworld")
+
+    while True:
+        stage = live["stage"]
+        cursor = live.get("cursor", 0)
+        scope = SOUTHWEST_OWL if stage == 5 else FOREST
+        cue = "Follow the western paths toward the Eon Owl."
+        if settled(state) and not matches_scope(state, scope):
+            if stage != 4 or not matches_scope(state, SOUTHWEST_OWL):
+                return blocked("origins_owl_left_expected_area")
+        if stage in OWL_ROUTE_PULSES:
+            sequence = OWL_ROUTE_PULSES[stage]
+            if cursor < len(sequence):
+                return timed_pulse(live, sequence, remaining_frames, "find the Eon Owl",
+                                   cue, "Reach the next part of the forest route.")
+            if stage == 4 and (not settled(state) or not matches_scope(state, SOUTHWEST_OWL)
+                               or not near(state, (284, 1495), 12)):
+                return blocked("origins_owl_expected_area_missing")
+        else:
+            if stage == 5:
+                if owl_heard and settled(state):
+                    live["complete"] = True
+                    return None
+                if "path" not in live:
+                    goal = {"kind": "waypoint", "x": 176, "y": 1280,
+                            "tolerance": 4, "scope": SOUTHWEST_OWL}
+                    path = atlas.waypoints(state, goal, max_nodes=48000)
+                    if path is None:
+                        return blocked("origins_owl_no_walkable_path")
+                    live["path"] = path
+                goals = live["path"]
+            else:
+                goals = [{"kind": "waypoint", "x": x, "y": y,
+                          "tolerance": 4, "scope": scope}
+                         for x, y in OWL_ROUTE_WAYPOINTS[stage]]
+            if cursor < len(goals):
+                goal = goals[cursor]
+                move = choose_action(runtime, goal, live.setdefault("motor", {}),
+                                     remaining_frames=remaining_frames)
+                if move["status"] == "running":
+                    return control(move["action"], "find the Eon Owl", cue, "Reach the next walking waypoint.",
+                                   move["hold_frames"], move["release_frames"],
+                                   waypoint=[goal["x"], goal["y"]], motion=move["evidence"])
+                if move["status"] != "reached":
+                    return move
+                live["cursor"] = cursor + 1
+                continue
+            live.pop("motor", None)
+            if stage == 5:
+                waited = live.get("owl_wait", 0)
+                if waited >= 120:
+                    return blocked("origins_second_owl_did_not_speak")
+                hold = min(remaining_frames, 12, 120 - waited)
+                live["owl_wait"] = waited + hold
+                return control("neutral", "hear the Eon Owl", "Link has reached the Owl's perch.",
+                               "Wait for the Owl to start its dialogue.", hold)
         live["stage"] = stage + 1
         live.pop("cursor", None)

@@ -6,7 +6,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Scripts" / "QA"))
 
 from campaign_intro import HARBOR_R7_SHA256
-from campaign_origins import ENTRANCE, FORM, MINISH, MOON_PEARL, OWL_FLAGS, origins_approach, origins_exit, origins_forest, origins_pearl
+from campaign_origins import ENTRANCE, FORM, MINISH, MOON_PEARL, OWL_FLAGS, origins_approach, origins_exit, origins_forest, origins_forest_owl, origins_pearl
 
 
 class Runtime:
@@ -94,6 +94,20 @@ class OriginsApproachTest(unittest.TestCase):
         self.assertEqual(origins_forest(runtime, loading, live, None, 27)["reason"],
                          "origins_expected_forest_arrival_missing")
         self.assertIsNone(origins_forest(runtime, surface, live, None, 27))
+        self.assertTrue(live["complete"])
+
+
+    def test_second_owl_requires_bit_one_and_settled_area(self):
+        runtime = Runtime()
+        runtime.flags[MOON_PEARL] = 1
+        state = {"indoors": 0, "area": 0x50, "room": 5, "x": 244, "y": 1351,
+                 "module": 9, "sub": 0, "bright_q": 15, "msg_sub": 0, "game_state": 2}
+        live = {"stage": 5, "path": []}
+        waiting = origins_forest_owl(runtime, state, live, None, 12)
+        self.assertEqual(waiting["action"], "neutral")
+        self.assertFalse(live.get("complete"))
+        runtime.flags[OWL_FLAGS] = 3
+        self.assertIsNone(origins_forest_owl(runtime, state, live, None, 12))
         self.assertTrue(live["complete"])
 
 
