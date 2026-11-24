@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import struct
 import sys
 import tempfile
 import time
@@ -149,6 +150,88 @@ class CampaignPlayTest(unittest.TestCase):
         self.assertEqual(receipt["status"], "timed_out")
         self.assertEqual(receipt["mode"], "scripted_control")
         self.assertEqual(receipt["start"]["kind"], "cold_boot_blank_sram")
+
+    def checkpoint_fixture(self):
+        rom = b"Oracle cartridge fixture"
+        rom_record = play.source_record(self.out / "fixture.sfc", rom)
+        state = struct.pack("<4sIIIII", b"LSSF", 2, 24, 1, 1, 1)
+        state_file = self.out / play.CHECKPOINT_NAME
+        state_file.write_bytes(state)
+        png = b"\x89PNG\r\n\x1a\nfixture"
+        png_file = self.out / "frames/last.png"
+        png_file.write_bytes(png)
+        tail = {"image": "frames/last.png", "frame": 12, "timeline_frame": 42,
+                "state": self.runtime.probe() | {"crystals": 0x10}}
+        decision = {"action": "a", "expectation": "advance", "cue": "visible dialog"}
+        run = {
+            "schema": play.SCHEMA, "run_id": "segment-1", "status": "complete",
+            "rom": rom_record, "steps": [{"after": tail}], "frames_run": 12,
+            "player_history": [decision],
+            "checkpoint": {
+                **play.source_record(state_file, state), "path": play.CHECKPOINT_NAME,
+                "format": play.CHECKPOINT_FORMAT, "version": 2, "runtime_sha256": "current",
+                "timeline_frame": 42,
+                "observation": {
+                    **play.source_record(png_file, png), "image": "frames/last.png",
+                },
+            },
+        }
+        play.write_journal(self.out, run)
+        return rom, state, png, decision
+
+    def test_resume_preserves_observation_and_player_history_without_frames(self):
+        rom, state, png, decision = self.checkpoint_fixture()
+        receipt = self.out / "run.json"
+        previous_bytes = receipt.read_bytes()
+        start, save, after_png, probe, history = play.load_prior_run(receipt, rom, "current")
+        self.assertEqual(save, state)
+        self.assertEqual(start["prior_run"], {
+            **play.source_record(receipt, previous_bytes), "run_id": "segment-1"})
+        run = self.run_fixture(decisions=1)
+        run["start"] = start
+        run["player_history"] = history
+
+        def choose(frame, seen, **settings):
+            self.assertEqual(self.runtime.inputs, [])
+            self.assertEqual(frame, png)
+            self.assertEqual(seen, [decision])
+            return {"action": "right", "expectation": "move", "cue": "open path"}
+
+        play.execute_loop(self.runtime, self.out, run, choose=choose, initial_png=after_png,
+                          expected_state=probe, deadline=time.monotonic() + 2)
+        self.assertEqual((run["initial"]["frame"], run["initial"]["timeline_frame"]), (0, 42))
+        self.assertEqual(run["steps"][0]["after"]["timeline_frame"], 62)
+        self.assertEqual([entry["action"] for entry in run["player_history"]], ["a", "right"])
+
+    def test_resume_rejects_wrong_rom_runtime_and_tampered_state(self):
+        rom, state, _, _ = self.checkpoint_fixture()
+        receipt = self.out / "run.json"
+        with self.assertRaisesRegex(ValueError, "ROM differs"):
+            play.load_prior_run(receipt, b"different ROM", "current")
+        with self.assertRaisesRegex(ValueError, "incompatible"):
+            play.load_prior_run(receipt, rom, "outdated")
+        state_file = self.out / play.CHECKPOINT_NAME
+        state_file.write_bytes(state[:-1] + b"\xff")
+        with self.assertRaisesRegex(ValueError, "hash or size mismatch"):
+            play.load_prior_run(receipt, rom, "current")
+
+    def test_resume_rejects_invalid_native_header_even_with_matching_digest(self):
+        rom, state, _, _ = self.checkpoint_fixture()
+        path = self.out / play.CHECKPOINT_NAME
+        corrupt = b"fake" + state[4:]
+        path.write_bytes(corrupt)
+        receipt = self.out / "run.json"
+        run = json.loads(receipt.read_text())
+        run["checkpoint"].update(play.source_record(path, corrupt))
+        play.write_journal(self.out, run)
+        with self.assertRaisesRegex(ValueError, "LSSF checkpoint header"):
+            play.load_prior_run(receipt, rom, "current")
+
+    def test_resume_rejects_tampered_last_observation(self):
+        rom, _, png, _ = self.checkpoint_fixture()
+        (self.out / "frames/last.png").write_bytes(png + b"extra")
+        with self.assertRaisesRegex(ValueError, "hash or size mismatch"):
+            play.load_prior_run(self.out / "run.json", rom, "current")
 
 
 if __name__ == "__main__":
