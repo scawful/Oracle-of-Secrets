@@ -473,16 +473,16 @@ class D3WalkthroughRuntime:
     def reclaim_blade_at_plinth(self) -> None:
         """Walk to $54 plinth south front (X=$0878, Y=$0A90) and press A to reclaim the sword."""
         rt = self.cur
-        self.walk_to_axis("x", 0x0878, max_steps=60)
-        self.walk_to_axis("y", 0x0A90, max_steps=60)
-        for _ in range(8):
+        for _ in range(10):
             if rt.u8(ADDR["SWORD"]) == 2:
                 return
+            rt._until(lambda: rt.u8(ADDR["LINK_STATE"]) == 0 and rt.u8(0x7E004D) == 0, 90, 4)
+            self.walk_to_axis("x", 0x0878, tol=2, max_steps=60)
+            self.walk_to_axis("y", 0x0A90, tol=2, max_steps=60)
             rt.tap("Up", 2, 2)
             rt.tap("A", 6, 12)
             if rt.u8(ADDR["SWORD"]) == 2:
                 return
-            rt.step(4, "Up")
         require(rt.u8(ADDR["SWORD"]) == 2, f"Expected Sword=2 after $54 plinth reclaim, got {rt.u8(ADDR['SWORD'])}")
 
     def cold_save_quit_and_relaunch(self, tag: str) -> bytes:
@@ -814,19 +814,38 @@ def run_loop4(w: D3WalkthroughRuntime) -> None:
     crawl_65_to_64(w, check_moosh=False)
     sneak_64_and_reclaim_54(w)
 
-    # Walk East from $54 TL (14,15) -> TR (34,15) -> East (58,15) -> $55 West (2,15) -> stair (36,15) -> South exit (14,58)
+    # Walk from $54 plinth to East doorway (rx54+176, ry54+116 -> East into $55), re-aligning Y if a Rat/Rope bumps Link
     rx54 = (0x54 & 0x0F) << 9
     ry54 = (0x54 >> 4) << 9
-    w.walk_to_axis("y", ry54 + 120, max_steps=40)
-    entered_55 = w.walk_until("Right", lambda: w.room() == 0x55 and rt.u8(ADDR["SUB"]) == 0, max_steps=160)
+    w.walk_to_axis("x", rx54 + 176, tol=2, max_steps=40)
+    entered_55 = False
+    for _ in range(90):
+        if w.room() == 0x55 and rt.u8(ADDR["SUB"]) == 0:
+            entered_55 = True
+            break
+        if w.room() == 0x54 and rt.u8(ADDR["LINK_STATE"]) == 0 and rt.u8(0x7E004D) == 0:
+            cur_x, cur_y = w.xy()
+            if abs(cur_y - (ry54 + 116)) > 6:
+                if cur_x > rx54 + 188:
+                    w.walk_to_axis("x", rx54 + 176, tol=2, max_steps=20, stop_pred=lambda: w.room() == 0x55)
+                w.walk_to_axis("y", ry54 + 116, tol=2, max_steps=30, stop_pred=lambda: w.room() == 0x55)
+        rt.step(6, "Right")
+    if not entered_55:
+        entered_55 = w.room() == 0x55 and rt.u8(ADDR["SUB"]) == 0
     require(entered_55, f"$54 -> $55 transition failed (room=${w.room():02X}, xy={w.xy()})")
 
+    # In $55 NW->NE->SE->SW: dodge col-6 pillar (x=44->y=90->x=88->y=50), clear table to NE stairs (x=288->y=90->x=296->y=160->x=120), exit South
     rx55 = (0x55 & 0x0F) << 9
     ry55 = (0x55 >> 4) << 9
-    w.walk_to_axis("y", ry55 + 98, tol=2, max_steps=40)
-    w.walk_to_axis("x", rx55 + 296, tol=2, max_steps=110)
-    w.walk_to_axis("y", ry55 + 184, tol=2, max_steps=70)
-    w.walk_to_axis("x", rx55 + 116, tol=2, max_steps=120)
+    w.walk_to_axis("x", rx55 + 44, tol=2, max_steps=40)
+    w.walk_to_axis("y", ry55 + 90, tol=2, max_steps=40)
+    w.walk_to_axis("x", rx55 + 88, tol=2, max_steps=40)
+    w.walk_to_axis("y", ry55 + 50, tol=2, max_steps=40)
+    w.walk_to_axis("x", rx55 + 288, tol=2, max_steps=110)
+    w.walk_to_axis("y", ry55 + 90, tol=2, max_steps=40)
+    w.walk_to_axis("x", rx55 + 296, tol=2, max_steps=30)
+    w.walk_to_axis("y", ry55 + 160, tol=2, max_steps=70)
+    w.walk_to_axis("x", rx55 + 120, tol=2, max_steps=120)
     exited_ow = w.walk_until(
         "Down",
         lambda: rt.u8(ADDR["INDOORS"]) == 0 and rt.u8(ADDR["MODULE"]) == 0x09,
@@ -854,18 +873,27 @@ def run_loop4(w: D3WalkthroughRuntime) -> None:
     )
     require(rt2.u8(ADDR["AMBUSH_FLAGS"]) == 0x2B, "Post-escape flags=$2B did not persist across cold reopen")
 
-    # Verify Ent $32 and $80<->$55 warp pads work post-escape (using exact natural landing coords!)
-    w.enter_overworld_0b_at(nat_x, nat_y + 10)
-    require(w.walk_until("Up", lambda: w.room() == 0x55 and rt2.u8(ADDR["INDOORS"]) == 1, max_steps=40),
-            f"Outdoor Ent $32 remained blocked post-escape! mod={w.module()}, xy={w.xy()}")
-    # Walk from $55 arrival (14,52) -> N along x=116 through y=37..26 passage to middle courtyard (y=184) ->
-    # East to stairs (296) -> N up stairs past statue (y=76) -> NE warp (44,8) -> $80
+    # Verify Ent $32 and $80<->$55 warp pads work post-escape (load OW $0B via $55 so camera aligns at Ent $32)
+    rt2.load_overworld(0x0055, 0x0B)
+    rt2.step(12)
+    require(
+        w.walk_until(
+            "Up",
+            lambda: w.room() == 0x55 and rt2.u8(ADDR["MODULE"]) == 0x07 and rt2.u8(ADDR["SUB"]) == 0,
+            max_steps=80,
+        ),
+        f"Outdoor Ent $32 remained blocked post-escape! mod={w.module()}, xy={w.xy()}",
+    )
+    # Walk from $55 arrival (120,467) -> N through y=37..26 passage (y=160) ->
+    # East to stairs (296) -> N up stairs (y=90) -> East around pillar (340,76) -> NE warp (44,8) -> $80
     rx55 = (0x55 & 0x0F) << 9
     ry55 = (0x55 >> 4) << 9
-    w.walk_to_axis("x", rx55 + 116, tol=2, max_steps=40)
-    w.walk_to_axis("y", ry55 + 184, tol=2, max_steps=160)
+    w.walk_to_axis("x", rx55 + 120, tol=2, max_steps=40)
+    w.walk_to_axis("y", ry55 + 160, tol=2, max_steps=160)
     w.walk_to_axis("x", rx55 + 296, tol=2, max_steps=110)
-    w.walk_to_axis("y", ry55 + 76, tol=2, max_steps=80)
+    w.walk_to_axis("y", ry55 + 90, tol=2, max_steps=80)
+    w.walk_to_axis("x", rx55 + 340, tol=2, max_steps=40)
+    w.walk_to_axis("y", ry55 + 76, tol=2, max_steps=40)
     require(w.step_onto_warp(44, 8, "Up", 0x55, 0x80),
             f"$55 -> $80 warp pad failed post-escape! room=${w.room():02X}, xy={w.xy()}")
     # In $80, warp (42, 8) sits immediately next to landing (44, 8); align X to 42*8 and step onto (42, 8)
