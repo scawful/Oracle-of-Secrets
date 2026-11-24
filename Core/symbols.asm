@@ -406,7 +406,21 @@ DekuAir_VelX                = $7ECF76 ; Reserved airborne X velocity
 DekuAir_VelY                = $7ECF77 ; Reserved airborne Y velocity
 DekuAir_SubX                = $7ECF78 ; Reserved airborne subpixel X
 DekuAir_SubY                = $7ECF79 ; Reserved airborne subpixel Y
-; Reserved $7ECF7A..$7ECF8F (22 B) for Phase 2 form abilities
+WolfPounce_Timer            = $7ECF7A ; Wolf B Pounce Lunge Bite active frames (14 -> 0)
+WolfPounce_CD               = $7ECF7B ; Wolf Pounce cooldown frames (22 -> 0)
+WolfPounce_Dir              = $7ECF7C ; LinkFaceDir ($2F) locked at Wolf Pounce start
+WolfHowl_Timer              = $7ECF7D ; Wolf X Howl Sonic Stun active frames (24 -> 0)
+WolfScent_Timer             = $7ECF7E ; Wolf Scent Sense compass beacon frames (180 -> 0)
+ZoraBarrier_Timer           = $7ECF7F ; Zora X Electric Fin Barrier frames (36 -> 0)
+ZoraBarrier_CD              = $7ECF80 ; Zora Electric Barrier cooldown frames (48 -> 0)
+ZoraSurge_Timer             = $7ECF81 ; Zora Swim Aqua-Jet Surge burst frames (14 -> 0)
+BunnyHop_Timer              = $7ECF82 ; Bunny Hood X Long-Leap active frames (16 -> 0)
+BunnyHop_CD                 = $7ECF83 ; Bunny Long-Leap cooldown frames (22 -> 0)
+BunnySprint_Speed           = $7ECF84 ; Nonzero during Bunny X Long-Leap air boost
+MinishScurry_Timer          = $7ECF85 ; Minish B Scurry-Roll active frames (14 -> 0)
+MinishScurry_CD             = $7ECF86 ; Minish Scurry-Roll cooldown frames (20 -> 0)
+MinishScurry_Dir            = $7ECF87 ; LinkFaceDir ($2F) locked at Minish Scurry start
+; Reserved tail $7ECF88..$7ECF8F (8 B)
 FormAbilities_WramEnd       = $7ECF90
 assert FormAbilities_WramEnd == $7ECF90 && FormAbilities_WramEnd <= $7ED000
 

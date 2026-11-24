@@ -4790,7 +4790,7 @@
       "size": 48,
       "status": "shared",
       "condition": {},
-      "lifetime": "Volatile 48-byte WRAM block inside UNUSED_7EC900 after Portal_WarpFxSrcSlot ($7ECF57): FormAnim_Pose..FormAction_AreaKey ($7ECF60-$7ECF65), Moosh_State..Moosh_ShockYHi ($7ECF66-$7ECF6E), DekuSpin_Timer..DekuAir_SubY ($7ECF6F-$7ECF79), and Phase 2+ tail ($7ECF7A-$7ECF8F).",
+      "lifetime": "Volatile 48-byte WRAM block inside UNUSED_7EC900 after Portal_WarpFxSrcSlot ($7ECF57): FormAnim_Pose..FormAction_AreaKey ($7ECF60-$7ECF65), Moosh ($7ECF66-$7ECF6E), Deku ($7ECF6F-$7ECF79), Wolf ($7ECF7A-$7ECF7E), Zora ($7ECF7F-$7ECF81), Bunny ($7ECF82-$7ECF84), Minish ($7ECF85-$7ECF87), and reserved tail ($7ECF88-$7ECF8F).",
       "reset": "Cleared by FormAbilities_ClearAll on StartupMasks and ResetToLinkGraphics, and auto-cancelled on FormAction_AreaKey transitions.",
       "save": "Volatile WRAM; not saved to SRAM.",
       "provenance": [
@@ -4823,7 +4823,21 @@
         "DekuAir_VelX                = $7ECF76",
         "DekuAir_VelY                = $7ECF77",
         "DekuAir_SubX                = $7ECF78",
-        "DekuAir_SubY                = $7ECF79"
+        "DekuAir_SubY                = $7ECF79",
+        "WolfPounce_Timer            = $7ECF7A",
+        "WolfPounce_CD               = $7ECF7B",
+        "WolfPounce_Dir              = $7ECF7C",
+        "WolfHowl_Timer              = $7ECF7D",
+        "WolfScent_Timer             = $7ECF7E",
+        "ZoraBarrier_Timer           = $7ECF7F",
+        "ZoraBarrier_CD              = $7ECF80",
+        "ZoraSurge_Timer             = $7ECF81",
+        "BunnyHop_Timer              = $7ECF82",
+        "BunnyHop_CD                 = $7ECF83",
+        "BunnySprint_Speed           = $7ECF84",
+        "MinishScurry_Timer          = $7ECF85",
+        "MinishScurry_CD             = $7ECF86",
+        "MinishScurry_Dir            = $7ECF87"
       ],
       "anchors": [
         "FormAbilities_WramStart     = $7ECF60",
@@ -4837,13 +4851,13 @@
     },
     {
       "id": "form_abilities_bank6e",
-      "owner": "Mask & Form Abilities Phase 1 runtime (Bank $6E:$E000..$6E:$FFFF)",
+      "owner": "Mask & Form Abilities Phase 1 & Phase 2 runtime (Bank $6E:$E000..$6E:$FFFF)",
       "space": "snes_rom",
       "base": 7266304,
       "size": 8192,
       "status": "shared",
       "condition": {},
-      "lifetime": "Dedicated 8 KiB Bank $6E tail slice strictly above Items/abyss_gbc_items_fx.asm ($6EA000..$6EDA8F, asserted <= $6EE000). Holds decoupled Moosh flutter/charge/dive/slam engine, Deku spin/shell/water-hop/bubble pose runtime, transition guard, and post-Ancilla pose+VFX OAM hook.",
+      "lifetime": "Dedicated 8 KiB Bank $6E tail slice strictly above Items/abyss_gbc_items_fx.asm ($6EA000..$6EDA8F, asserted <= $6EE000). Holds decoupled Moosh, Deku, Wolf, Zora, Bunny Hood, and Minish abilities, transition guard, and post-Ancilla pose+VFX OAM hook.",
       "reset": "Immutable ROM; bounded by assert pc() <= $6F0000.",
       "save": "Not persisted.",
       "provenance": [

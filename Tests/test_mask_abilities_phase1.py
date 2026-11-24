@@ -514,8 +514,8 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
             self.assertEqual(_run_until(f, owns_x, db=0x54, long_return=False), "RETURN")
             self.assertFalse(f.cpu.c, "ItemBindings_OwnsX stays Carry-clear for Deku")
 
-            # Zora ($02) without X ability retains vanilla field map ($40)
-            f.put(0x02B2, 0x02)
+            # Form without an X ability (Garo $08) retains vanilla field map ($40)
+            f.put(0x02B2, 0x08)
             self.assertEqual(_run_until(f, map_press, db=0x07), "RETURN")
             self.assertEqual(f.cpu.a & 0xFF, 0x40)
         finally:

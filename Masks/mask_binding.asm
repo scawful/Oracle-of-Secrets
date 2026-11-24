@@ -293,10 +293,11 @@ if !ENABLE_HORSE_FORM == 1
   .after_horse_y
 endif
 if defined("FORM_ABILITIES_DEFINED")
-  CMP.b #$01 : BNE .after_deku_x
+  CMP.b #$01 : BCC .after_form_x
+  CMP.b #$05 : BCS .after_form_x
     JSL FormAbilities_HandleXButton|$800000
-    LDA.w !CurrentMask ; preserve A = #$01 for TAIL_POND_WITCHES / .actions lookup
-  .after_deku_x
+    LDA.w !CurrentMask ; preserve A for TAIL_POND_WITCHES / JABU_WATER / .actions lookup
+  .after_form_x
 endif
 if defined("TAIL_POND_WITCHES_DEFINED")
   CMP.b #$01 : BNE .normal_route
