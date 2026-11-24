@@ -80,5 +80,25 @@ class HostConfigTests(unittest.TestCase):
         self.assertEqual(farm.quiet(text), "real line")
 
 
+class LivePullerTests(unittest.TestCase):
+    def test_pull_names_frame_and_sets_record(self):
+        farm = load("farm_test3", REPO / "Scripts/Farm/farm.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            remote = Path(tmp) / "remote"
+            remote.mkdir()
+            (remote / "latest.png").write_bytes(b"png")
+            (remote / "live.json").write_text(json.dumps({"frame": 42, "module": 7, "indoors": 1, "room": 0x104,
+                                                          "area": 0, "at": "t1", "slot": 3}))
+            farm.scp = lambda src, dest, **kw: __import__("shutil").copytree(remote, dest)
+            seen = {}
+            farm.records.update = lambda sid, mutate: mutate(seen)
+            puller = farm.LivePuller({"ssh": "x", "remote_staging": "s"}, "r", Path(tmp), "job", "mm")
+            puller.dir.mkdir()
+            puller.pull()
+            self.assertEqual(seen["live_frame"]["location"], "mm slot 3 · module 0x07 · room 0x104")
+            self.assertTrue(Path(seen["live_frame"]["image"]).name == "frame-00000042.png")
+            self.assertTrue(Path(seen["live_frame"]["image"]).exists())
+
+
 if __name__ == "__main__":
     unittest.main()

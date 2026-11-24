@@ -33,6 +33,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import threading
 import time
 
 HERE = Path(__file__).resolve().parent
@@ -118,7 +119,48 @@ def cmd_status(args) -> int:
     return 0
 
 
-def run_once(h: dict, job: dict, local: Path, attempt: int, wait: float, log) -> dict:
+class LivePuller(threading.Thread):
+    """Copies the host's latest frame and place into the session record so the
+    Probes headless-runs page shows the job while it runs. Observation only:
+    a failed copy is skipped, never retried into the job."""
+
+    def __init__(self, h: dict, remote_id: str, local: Path, job_id: str, host: str, every: float = 5.0):
+        super().__init__(daemon=True)
+        self.h, self.remote_id, self.job_id, self.host, self.every = h, remote_id, job_id, host, every
+        self.dir = local / "live"
+        self.stop = threading.Event()
+        self.seen = None
+
+    def run(self) -> None:
+        self.dir.mkdir(exist_ok=True)
+        while not self.stop.wait(self.every):
+            try:
+                self.pull()
+            except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired):
+                pass
+
+    def pull(self) -> None:
+        tmp = self.dir / "incoming"
+        shutil.rmtree(tmp, ignore_errors=True)
+        scp(f"{self.h['ssh']}:{self.h['remote_staging']}/{self.remote_id}/live", str(tmp), recursive=True, timeout=20)
+        info = json.loads((tmp / "live.json").read_text())
+        if info.get("at") == self.seen:
+            return
+        self.seen = info.get("at")
+        # A new name per sample, so the page never shows a cached older picture.
+        image = self.dir / f"frame-{int(info['frame']):08d}.png"
+        os.replace(tmp / "latest.png", image)
+        for old in sorted(self.dir.glob("frame-*.png"))[:-2]:
+            old.unlink()
+        shutil.rmtree(tmp, ignore_errors=True)
+        place = (f"room 0x{info['room']:03X}" if info.get("indoors") else f"area 0x{info['area']:02X}")
+        location = f"{self.host} slot {info.get('slot', '?')} · module 0x{info['module']:02X} · {place}"
+        frame = {"image": str(image), "frame": info["frame"], "location": location,
+                 "step": f"frame {info['frame']}", "at": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
+        records.update(self.job_id, lambda r: r.update(live_frame=frame))
+
+
+def run_once(h: dict, job: dict, local: Path, attempt: int, wait: float, log, host: str = "") -> dict:
     job = dict(job, attempt=attempt)
     stage = local / f"stage-{attempt}"
     if stage.exists():
@@ -129,9 +171,15 @@ def run_once(h: dict, job: dict, local: Path, attempt: int, wait: float, log) ->
     scp(str(stage), f"{h['ssh']}:{h['remote_staging']}/{remote_id}", recursive=True)
     shutil.rmtree(stage)
     log(f"attempt {attempt}: staged on {h['ssh']}, running")
-    proc = ssh(h, [h["python"], f"{h['farm_home']}/bin/farm_host.py", "run-job", "--staging",
+    puller = LivePuller(h, remote_id, local, job["id"], host or h["ssh"])
+    puller.start()
+    try:
+        proc = ssh(h, [h["python"], f"{h['farm_home']}/bin/farm_host.py", "run-job", "--staging",
                    f"{h['wsl_staging']}/{remote_id}", "--wait", int(wait)],
                timeout=wait + float(job.get("deadline_s", 600)) + 300, check=False)
+    finally:
+        puller.stop.set()
+        puller.join(timeout=30)
     with (local / "farm.log").open("a") as f:
         f.write(quiet(proc.stderr) + "\n")
     back = local / f"attempt-{attempt}"
@@ -183,7 +231,7 @@ def cmd_submit(args) -> int:
     result = {}
     try:
         for attempt in range(1, args.retries + 2):
-            result = run_once(h, job, local, attempt, args.wait, log)
+            result = run_once(h, job, local, attempt, args.wait, log, host=args.host)
             attempts.append({k: result.get(k) for k in ("state", "exit_code", "reason", "slot", "started_at",
                                                         "ended_at", "last_frame")})
             if result.get("exit_code") not in RETRY_CODES:

@@ -27,6 +27,7 @@ process group and Mesen (TERM, then KILL after 5 s) and removes the socket.
 from __future__ import annotations
 
 import argparse
+import base64
 import datetime as dt
 import fcntl
 import json
@@ -106,9 +107,11 @@ def stop_process(proc: subprocess.Popen, group: bool) -> None:
 
 
 class Watchdog(threading.Thread):
-    def __init__(self, sock: str, mesen: subprocess.Popen, job: dict, log):
+    def __init__(self, sock: str, mesen: subprocess.Popen, job: dict, log, live: Path = None):
         super().__init__(daemon=True)
-        self.sock, self.mesen, self.log = sock, mesen, log
+        self.sock, self.mesen, self.log, self.live = sock, mesen, log, live
+        self.sample_s = float(job.get("sample_s", 5))
+        self.last_sample = 0.0
         self.stall_s = float(job.get("stall_s", 120))
         self.socket_stall_s = float(job.get("socket_stall_s", 30))
         self.deadline = time.monotonic() + float(job.get("deadline_s", 600))
@@ -136,6 +139,9 @@ class Watchdog(threading.Thread):
                 last_answer = t
             except (OSError, ValueError, AttributeError):
                 frame = None
+            if frame is not None and self.live is not None and t - self.last_sample >= self.sample_s:
+                self.last_sample = t
+                self.sample(frame)
             if frame is not None:
                 if frame != self.frame:
                     self.frame, last_move = frame, t
@@ -144,6 +150,25 @@ class Watchdog(threading.Thread):
                 return self.trip(EXIT_STALL, f"stall: socket unanswered for {self.socket_stall_s:g}s")
             if t - last_move > self.stall_s:
                 return self.trip(EXIT_STALL, f"stall: frame counter stuck at {self.frame} for {self.stall_s:g}s")
+
+
+    def sample(self, frame: int) -> None:
+        """Latest picture and place for the Probes page; observation only."""
+        try:
+            ram = bytes.fromhex(send(self.sock, {"type": "READBLOCK", "addr": "0x0", "len": 256,
+                                                 "memtype": "wram"})["data"])
+            png = base64.b64decode(send(self.sock, {"type": "SCREENSHOT"}, timeout=5)["data"].strip('"'))
+            self.live.mkdir(exist_ok=True)
+            tmp = self.live / "latest.png.tmp"
+            tmp.write_bytes(png)
+            os.replace(tmp, self.live / "latest.png")
+            info = {"frame": frame, "module": ram[0x10], "indoors": ram[0x1B], "room": ram[0xA0] | ram[0xA1] << 8,
+                    "area": ram[0x8A], "at": now(), "slot": getattr(self, "slot", None)}
+            tmp = self.live / "live.json.tmp"
+            tmp.write_text(json.dumps(info))
+            os.replace(tmp, self.live / "live.json")
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
 
 
 def run_job(staging: Path, wait: float) -> int:
@@ -207,7 +232,8 @@ def run_job(staging: Path, wait: float) -> int:
         log(f"mesen pid {mesen.pid}; command: {' '.join(command)}")
         child = subprocess.Popen(command, cwd=str(work), env=child_env, start_new_session=True,
                                  stdout=open(out / "stdout.log", "w"), stderr=open(out / "stderr.log", "w"))
-        watchdog = Watchdog(sock, mesen, job, log)
+        watchdog = Watchdog(sock, mesen, job, log, live=staging / "live")
+        watchdog.slot = slot
         watchdog.start()
         while child.poll() is None and not watchdog.done.is_set():
             time.sleep(0.5)
