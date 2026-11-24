@@ -4475,8 +4475,8 @@
       ],
       "aliases": [],
       "anchors": [
-        "Mermaid_UploadedFrame = $7ECF31",
-        "Mermaid_BubbleTimer = $7ECF32"
+        "Mermaid_UploadedFrame       = $7ECF31",
+        "Mermaid_BubbleTimer         = $7ECF32"
       ],
       "binding": {
         "source": "shared:Core/symbols.asm",
