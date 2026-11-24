@@ -21,8 +21,8 @@
 ;   - Co-resident VRAM / palette safety:
 ;       * Pack 4/5 (OW $51/$55/$57/$5B/$5E/$76) use slot_mode=1 ($C0..$DF only)
 ;         so Darknut ($E0..$FF) is untouched.
-;       * Pack 6 in Room $123 uses slot_mode=2 ($E0..$FF only) and preserves SP5
-;         so Puffstool ($C0..$D4) and PolsVoice (SP5) are untouched.
+;       * Pack 6 in Room $123 (slot_mode=2) and Room $102 (Vasu $D7 uses $3B/SP5)
+;         preserve SP5 so Puffstool/PolsVoice ($123) and Vasu ($102) keep native colors.
 ;       * Only C1..C7 of SP5/SP6 are written ($7EC4A2..AE / $7EC4C2..CE),
 ;         preserving Sword/Shield (C9..C15 of SP5) and Gloves (C9..C15 of SP6).
 ; ============================================================================
@@ -332,6 +332,14 @@ AbyssGbcNpc_SyncPalettes:
   LDA.b $01
   CMP.b #!AbyssNpc_SlotHighOnly
   BEQ .skip_pal5       ; Preserve SP5 in Room $123 (PolsVoice uses $3B / pal 5)
+  LDA.b $1B
+  BEQ .sync_pal5
+  REP #$20
+  LDA.b $A0
+  CMP.w #$0102
+  SEP #$20
+  BEQ .skip_pal5       ; Preserve SP5 in Room $0102 (Vasu uses $3B / aux[03]; Saria uses SP6 $2D)
+.sync_pal5:
 
   ; --- Sync SP5 C1..C7 ---
   LDA.l AbyssGbcNpc_PackPal5Id, X

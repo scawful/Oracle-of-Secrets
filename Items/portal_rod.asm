@@ -18,6 +18,7 @@ LinkItem_PortalRod:
         .y_button_held
 
         JSR $AE65 ; HaltLinkWhenUsingItems
+        LDA.w $0FA6 : AND.b #$01 : INC A : STA.w $0307 ; 1=Orange(SP1 $02), 2=Blue(SP2 $04), N=0 Page0
         DEC $3D : BPL .return
         LDA $0300 : INC A : STA $0300 : TAX
         LDA RodAnimationTimer, X : STA $3D
@@ -792,9 +793,9 @@ Portal_PrepareWarp_Long:
     RTL
 }
 
-; Draws Action 7 flying bolt (2 pre-allocated OAM slots at ($90)/($92)):
-;   OAM #0 (16x16, size 2): spinning star-orb $EA <-> $EC with 90-deg flips
-;   OAM #1 (8x8,   size 0): trailing comet spark $F9 <-> $C7 with +-2px shimmer
+; Draws Action 7 flying bolt (2 pre-allocated 8x8 OAM slots at ($90)/($92)):
+;   OAM #0 (8x8, size 0): spinning mini-vortex/orb $D7 <-> $C3 with 90-deg flips
+;   OAM #1 (8x8, size 0): trailing sparkle cluster $CF <-> $C7 with +-2px shimmer
 ; Entry: M/X=8, any DBR, X=sprite slot, $00-$03=screen XY, $90/$92=OAM buffer. Preserves X, DBR.
 PortalShot_Draw_Long:
 {
@@ -815,21 +816,29 @@ PortalShot_Draw_Long:
   LDA.l .orb_tiles, X : STA.b $08
   LDA.l .spark_tiles, X : STA.b $09
 
-  ; OAM #0: 16x16 spinning orb at ($00, $02)
+  ; OAM #0: centered 8x8 spinning orb at ($00 + 4, $02 + 4)
   LDY.b #$00
   REP #$20
-  LDA.b $00 : STA ($90), Y
+  LDA.b $00 : CLC : ADC.w #$0004 : STA.b $0C
+  STA ($90), Y
   AND.w #$0100 : STA.b $0E
   INY
-  LDA.b $02 : STA ($90), Y
-  CLC : ADC.w #$0010 : CMP.w #$0100
+  LDA.b $02 : CLC : ADC.w #$0004 : STA ($90), Y
+  CLC : ADC.w #$0008 : CMP.w #$0100
   SEP #$20
   BCC .orb_y_ok
     LDA.b #$F0 : STA ($90), Y
+    BRA .orb_xy_done
   .orb_y_ok
+  REP #$20
+  LDA.b $0C : CLC : ADC.w #$0008 : CMP.w #$0108
+  SEP #$20
+  BCC .orb_xy_done
+    LDA.b #$F0 : STA ($90), Y
+  .orb_xy_done
   INY : LDA.b $08 : STA ($90), Y
   INY : LDA.b $07 : STA ($90), Y
-  LDY.b #$00 : LDA.b #$02 : ORA.b $0F : STA ($92), Y
+  LDY.b #$00 : LDA.b $0F : STA ($92), Y
 
   ; OAM #1: 8x8 trailing spark opposite flight dir SprMiscC, X
   PLX : PHX
@@ -870,10 +879,10 @@ PortalShot_Draw_Long:
   RTL
 
   .spin_flips  : db $00, $40, $C0, $80
-  .orb_tiles   : db $EA, $EC
-  .spark_tiles : db $F9, $C7
-  .trail_dx    : db $02, $06, $02, $06, $0D, $0D, $FB, $FB
-  .trail_dy    : db $0D, $0D, $FB, $FB, $02, $06, $02, $06
+  .orb_tiles   : db $D7, $C3
+  .spark_tiles : db $CF, $C7
+  .trail_dx    : db $02, $06, $02, $06, $0C, $0C, $FC, $FC
+  .trail_dy    : db $0C, $0C, $FC, $FC, $02, $06, $02, $06
 }
 
 ; Draws 4 diagonal 8x8 spr07 sparkles ($C7/$F9) via Region C ($0DBA88) on the

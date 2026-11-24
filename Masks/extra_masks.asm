@@ -812,7 +812,7 @@ ExtraRings_CheckMana:
     LDA.b #$00 : STA.l ManaRing_Timer
     LDA.l MagicPower : INC A : STA.l MagicPower
     LDA.b #$08 : STA.l Ring_ActiveFlashTimer
-    LDA.b #$08 : STA.l Ring_ActiveFlashStyle
+    LDA.b #$04 : STA.l Ring_ActiveFlashStyle
     LDA.l $7E012F : BNE .done
       LDA.b #$1D : STA.l $7E012F        ; SFX3.$1D subtle magic meter pulse
 .done
@@ -837,7 +837,7 @@ ExtraRings_CheckHeart_Near:
     LDA.b #$00 : STA.l Ring_HeartTimer
     LDA.l $7EF36D : INC A : STA.l $7EF36D
     LDA.b #$08 : STA.l Ring_ActiveFlashTimer
-    LDA.b #$02 : STA.l Ring_ActiveFlashStyle
+    LDA.b #$06 : STA.l Ring_ActiveFlashStyle
     LDA.w $012F : BNE .done
       LDA.b #$0D : STA.w $012F          ; SFX3.$0D soft HUD heart blip
 .done
@@ -869,7 +869,7 @@ Ring_OnPowerStrike_Long:
   PHP : PHA
   SEP #$30
   LDA.b #$08 : STA.l Ring_ActiveFlashTimer
-  LDA.b #$04 : STA.l Ring_ActiveFlashStyle
+  LDA.b #$02 : STA.l Ring_ActiveFlashStyle
   LDA.l Ring_SfxCooldown : BNE .done
     LDA.b #$25 : STA.l $7E012F          ; SFX3.$25 heavy impact chime
     LDA.b #16 : STA.l Ring_SfxCooldown
@@ -884,7 +884,7 @@ Ring_OnArmorParry_Long:
   PHP : PHA
   SEP #$30
   LDA.b #10 : STA.l Ring_ActiveFlashTimer
-  LDA.b #$08 : STA.l Ring_ActiveFlashStyle
+  LDA.b #$04 : STA.l Ring_ActiveFlashStyle
   LDA.l Ring_SfxCooldown : BNE .done
     LDA.b #$05 : STA.l $7E012E          ; SFX2.$05 shield/armor clink
     LDA.b #24 : STA.l Ring_SfxCooldown
@@ -893,13 +893,13 @@ Ring_OnArmorParry_Long:
   RTL
 }
 
-; Steadfast Ring ($07) brace feedback: green brace glint + gated SFX2.$22. Preserves A/X/Y/DBR/P.
+; Steadfast Ring ($07) brace feedback: steel blue brace glint + gated SFX2.$22. Preserves A/X/Y/DBR/P.
 Ring_OnSteadfastBrace_Long:
 {
   PHP : PHA
   SEP #$30
   LDA.b #$08 : STA.l Ring_ActiveFlashTimer
-  LDA.b #$06 : STA.l Ring_ActiveFlashStyle
+  LDA.b #$04 : STA.l Ring_ActiveFlashStyle
   LDA.l Ring_SfxCooldown : BNE .done
     LDA.b #$22 : STA.l $7E012E          ; SFX2.$22 firm stance thud
     LDA.b #16 : STA.l Ring_SfxCooldown
@@ -914,7 +914,7 @@ Ring_OnLightBeam_Long:
   PHP : PHA
   SEP #$30
   LDA.b #$08 : STA.l Ring_ActiveFlashTimer
-  LDA.b #$04 : STA.l Ring_ActiveFlashStyle
+  LDA.b #$02 : STA.l Ring_ActiveFlashStyle
   PLA : PLP
   RTL
 }
@@ -986,7 +986,7 @@ ChargeRing_TickSpinCharge:
   LDA.l Ring_ChargeReadyChime : BNE .done
     LDA.b #$01 : STA.l Ring_ChargeReadyChime
     LDA.b #12 : STA.l Ring_ActiveFlashTimer
-    LDA.b #$04 : STA.l Ring_ActiveFlashStyle
+    LDA.b #$02 : STA.l Ring_ActiveFlashStyle
     LDA.b #$2A : STA.l $7E012F          ; SFX3.$2A charged spin chime alongside SFX2.$37
 .done
   LDA.b $79
@@ -2191,7 +2191,7 @@ Ring_DrawFlashOam_Near:
   RTS
 }
 
-; Emits 4 expanding resident spr07 fire-ember sparkles ($C7/$D7, Pal 1/2) on Blast detonation.
+; Emits 4 expanding resident spr07 fire-ember sparkles ($CF/$C7, SP-1 Gold/Orange) on Blast detonation.
 Ring_DrawBlastBurstOam_Near:
 {
   REP #$20
@@ -2203,16 +2203,12 @@ Ring_DrawBlastBurstOam_Near:
   LDA.b $01 : STA.b $09
 
   LDA.b $EE : AND.b #$03 : TAX
-  LDA.l ExtraMasks_OamPrioTbl, X : STA.b $05
+  LDA.l ExtraMasks_OamPrioTbl, X : ORA.b #$02 : STA.b $03 ; SP-1 Gold/Orange
 
   LDA.b #12 : SEC : SBC.l Ring_BlastBurstTimer : ASL A : CLC : ADC.b #$04 : STA.b $0A
   SEC : SBC.b #$04 : STA.b $0B          ; +dist - 4 (0..22)
   LDA.b #$FC : SEC : SBC.b $0A : STA.b $0C ; -dist - 4 (-8..-30)
 
-  LDA.b #$C7 : STA.b $02
-  LDA.l Ring_BlastBurstTimer : AND.b #$02 : BEQ +
-    LDA.b #$D7 : STA.b $02
-  +
   LDA.b #$00 : STA.b $07                ; 8x8
 
   LDA.b #$10 : JSL !ExtraOamAllocC      ; 4 OAM sprites
@@ -2225,12 +2221,12 @@ Ring_DrawBlastBurstOam_Near:
   LDA.b $0C : STA.b $0F
   LDA.b $0D : BIT.b #$02 : BEQ + : LDA.b $0B : STA.b $0F : +
 
-  LDA.b $0D : EOR.l Ring_BlastBurstTimer : AND.b #$01 : BEQ .pal2
-    LDA.b #$02 : BRA .set_attr
-.pal2
-    LDA.b #$04
-.set_attr
-  ORA.b $05 : STA.b $03
+  LDA.b $0D : EOR.l Ring_BlastBurstTimer : AND.b #$01 : BEQ .spark_tile
+    LDA.b #$CF : BRA .set_tile
+.spark_tile
+    LDA.b #$C7
+.set_tile
+  STA.b $02
   JSR ExtraMasks_EmitRelOam_Near
   INC.b $0D : LDA.b $0D : CMP.b #$04 : BCC .ember_loop
   RTS

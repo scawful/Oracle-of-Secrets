@@ -267,6 +267,13 @@ class PortalRodFixture(Fixture):
         self.cache_camera_calls = 0
         self.cpu.db = 0x07
 
+    _JSR_STUBS = frozenset((STUB_SFX3, STUB_HALT_LINK, STUB_CHECK_NEW_Y, STUB_EVAL_MAGIC))
+
+    def read(self, a: int) -> int:
+        if a in self._JSR_STUBS:
+            return 0x60  # Bank $07 local JSR stubs return RTS, not Fixture's 0x6B RTL.
+        return super().read(a)
+
     def reset_oam(self):
         self.oam_allocs.clear()
         self.oam_records.clear()
@@ -519,6 +526,37 @@ class TestPortalRod(unittest.TestCase):
             "Portal_DrawWarpBurst_Long",
         ):
             self.assertEqual(self.labels[sym] >> 16, 0x66, f"{sym} must live in Bank $66")
+
+        # Keep native portal_rod_spawn_return / portal_offcamera JSL/return PCs intact
+        self.assertEqual(self.rom[_snes_to_pc(0x07A52B)], 0x22, "0x07A52B must remain JSL LinkItem_FirePortal")
+        target = int.from_bytes(self.rom[_snes_to_pc(0x07A52C):_snes_to_pc(0x07A52F)], "little")
+        self.assertEqual(target, self.labels["LinkItem_FirePortal"])
+        self.assertEqual(self.rom[_snes_to_pc(0x07A52F)], 0x20, "0x07A52F must remain .y_button_held JSR $AE65")
+
+    def test_link_item_portal_rod_sets_rodtype_for_weapon_oam_palette(self):
+        fx = self.make_fx()
+        fx.setup_context(x=0x0140, y=0x0130, facing=6, indoors=0, floor=0, mp=0x80)
+        fx.put(0x3A, 0x00)
+        fx.put(0x6C, 0x00)
+        fx.put(0x0307, 0x00)
+        fx.new_y_pressed = True
+
+        # 1. Blue cast ($0FA6=1): $0307 = 2 -> LinkOAM_RodTypeID[1] = $04 (SP-2 Blue, N=0 Page 0)
+        fx.run_call("LinkItem_PortalRod", db=0x07, long_call=False)
+        self.assertEqual(fx.get(0x0FA6), 1)
+        self.assertEqual(fx.get(0x0307), 2)
+
+        # Held Y swing frame keeps $0307 = 2 intact for Bank $0D weapon OAM draw
+        fx.put(0x3A, 0x40)
+        fx.put(0x0307, 0x00)
+        fx.run_call("LinkItem_PortalRod", db=0x07, long_call=False)
+        self.assertEqual(fx.get(0x0307), 2)
+
+        # 2. Second cast toggles Orange ($0FA6=0): $0307 = 1 -> LinkOAM_RodTypeID[0] = $02 (SP-1 Orange, N=0)
+        fx.put(0x3A, 0x00)
+        fx.run_call("LinkItem_PortalRod", db=0x07, long_call=False)
+        self.assertEqual(fx.get(0x0FA6), 0)
+        self.assertEqual(fx.get(0x0307), 1)
 
     def test_fire_portal_color_alternation_and_full_slot_refund(self):
         fx = self.make_fx()
@@ -884,13 +922,13 @@ class TestPortalRod(unittest.TestCase):
             self.assertEqual((oam[0][3], oam[0][4], oam[0][5] & 0x02), (0xEE, expected_prop, 0x02))
             self.assertEqual(oam[1][2], 0xF0, "Unused slot 1 on open portal must be hidden at Y=$F0")
 
-        # 2. Action 7 Blue & Orange bolts across frames ($1A) -> distinct $EA/$EC 16x16 + $F9/$C7 8x8 spark
+        # 2. Action 7 Blue & Orange bolts across frames ($1A) -> distinct 8x8 $D7/$C3 orb + $CF/$C7 spark (NOT fairy $EA/$EC!)
         for is_blue, pal_bits in ((1, 0x24), (0, 0x22)):
-            for frame_ctr, exp_orb, exp_spark, exp_flip, exp_trail in (
-                (0x00, 0xEA, 0xF9, 0x00, (0x0D - 0x10 if False else None)),
-                (0x04, 0xEC, 0xC7, 0x40, None),
-                (0x08, 0xEA, 0xF9, 0xC0, None),
-                (0x0E, 0xEC, 0xC7, 0x80, None),
+            for frame_ctr, exp_orb, exp_spark, exp_flip in (
+                (0x00, 0xD7, 0xCF, 0x00),
+                (0x04, 0xC3, 0xC7, 0x40),
+                (0x08, 0xD7, 0xCF, 0xC0),
+                (0x0E, 0xC3, 0xC7, 0x80),
             ):
                 fx.place_portal(2, subtype=0, x=0x0120, y=0x0120, cast_dir=3, action=7)
                 fx.put(0x0DA0 + 2, is_blue)
@@ -902,18 +940,20 @@ class TestPortalRod(unittest.TestCase):
                 self.assertEqual(len(oam), 2)
                 _, x0, y0, t0, p0, h0 = oam[0]
                 _, x1, y1, t1, p1, h1 = oam[1]
-                self.assertEqual((t0, p0, h0 & 0x02), (exp_orb, pal_bits | exp_flip, 0x02))
+                self.assertNotIn(t0, (0xEA, 0xEC), "Portal bolt must not reuse fairy sprites $EA/$EC")
+                self.assertEqual((x0, y0), (0x64, 0x64), "8x8 bolt orb must center at +4,+4")
+                self.assertEqual((t0, p0, h0 & 0x02), (exp_orb, pal_bits | exp_flip, 0x00))
                 self.assertEqual((t1, p1, h1 & 0x02), (exp_spark, pal_bits | exp_flip, 0x00))
-                # Moving Right (dir 3) -> spark trails left (-5px from screen X = 0x60 -> 0x5B)
-                self.assertEqual(x1, (x0 - 5) & 0xFF)
-                self.assertEqual(y1, (y0 + (6 if (frame_ctr & 2) else 2)) & 0xFF)
+                # Moving Right (dir 3) -> spark trails left (-4 px from anchor = -8 px from centered orb)
+                self.assertEqual(x1, (x0 - 8) & 0xFF)
+                self.assertEqual(y1, (0x60 + (6 if (frame_ctr & 2) else 2)) & 0xFF)
 
-        # 2b. Verify all 4 trailing spark offsets for cast directions 0..3
+        # 2b. Verify all 4 trailing spark offsets relative to anchor ($60,$60) for cast directions 0..3
         expected_trail_deltas = {
-            0: (2, 13),   # Up -> spark below (+13 Y)
-            1: (2, -5),   # Down -> spark above (-5 Y)
-            2: (13, 2),   # Left -> spark right (+13 X)
-            3: (-5, 2),   # Right -> spark left (-5 X)
+            0: (2, 12),   # Up -> spark below (+12 Y)
+            1: (2, -4),   # Down -> spark above (-4 Y)
+            2: (12, 2),   # Left -> spark right (+12 X)
+            3: (-4, 2),   # Right -> spark left (-4 X)
         }
         for cdir, (tdx, tdy) in expected_trail_deltas.items():
             fx.place_portal(2, subtype=0, x=0x0120, y=0x0120, cast_dir=cdir, action=7)
@@ -922,7 +962,7 @@ class TestPortalRod(unittest.TestCase):
             fx.reset_oam()
             fx.run_call("Sprite_Portal_Draw", x=2, db=0x31, long_call=False)
             oam = fx.read_oam("defer")
-            self.assertEqual((oam[1][1], oam[1][2]), ((oam[0][1] + tdx) & 0xFF, (oam[0][2] + tdy) & 0xFF))
+            self.assertEqual((oam[1][1], oam[1][2]), ((0x60 + tdx) & 0xFF, (0x60 + tdy) & 0xFF))
 
         # 3. Warp sparkle burst ($7ECF50 = $10 -> 0): 4 diagonal Region-C 8x8 sparkles
         fx.place_portal(5, subtype=2, x=0x0120, y=0x0120, action=1)

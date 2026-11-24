@@ -684,11 +684,22 @@ class AbyssGbcNpcsTests(unittest.TestCase):
             self.assertEqual(f.call_long(self.labels["Oracle_AbyssGbcNpc_HintNpc_Main"], x=2), 0x06AD72)
             self.assertEqual(f.read_oam_slots(1)[0]["tile"], 0xC8)  # Library Scholar in $107
 
+            # Room $102 preserves Vasu's SP5 ($7EC4A2..AE / $7EC6A2..AE) while GBC Saria gets SP6 (ravio7)
+            f.word(0x7EC4A2, 0x7FFF)
+            f.word(0x7EC4A4, 0x23DF)
+            f.word(0x7EC6A2, 0x7FFF)
+            f.word(0x7EC6A4, 0x23DF)
             self._ready_ensure(f, 6, 0, indoors=1, room=0x102)
+            self.assertEqual(f.rword(0x7EC4A2), 0x7FFF)
+            self.assertEqual(f.rword(0x7EC4A4), 0x23DF)
+            self.assertEqual(f.rword(0x7EC6A2), 0x7FFF)
+            self.assertEqual(f.rword(0x7EC6A4), 0x23DF)  # Vasu aux[03] preserved!
+            self.assertEqual(f.rword(0x7EC6C8), 0x6C34)  # ravio7 C4 loaded for Saria ($2D)
             f.setup_sprite(2, world=0x40, indoors=1, room=0x102)
             f.traps = {0x06B950: "saria_resume"}
             self.assertEqual(f.call_long(self.labels["Oracle_AbyssGbcNpc_SickKid_Main"], x=2), 0x06B950)
             self.assertEqual(f.read_oam_slots(1)[0]["tile"], 0xC6)
+            self.assertEqual(f.read_oam_slots(1)[0]["prop"], 0x2D)
 
             self._ready_ensure(f, 4, 0, indoors=1, room=0x100)
             f.setup_sprite(2, world=0x40, indoors=1, room=0x100)

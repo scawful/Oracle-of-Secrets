@@ -357,7 +357,7 @@ class TestMagicRings(unittest.TestCase):
             a_boost, _, _ = fx.run_jsl("MagicRing_CheckForPower", x=2, db=0x06)  # base $08 -> $18
             self.assertEqual(a_boost & 0xFF, 0x18, f"Power Ring must boost sword class ${dmg_cls:02X}")
             self.assertEqual(fx.get(0x7ECF40), 8, "Power Ring triggers gold glint")
-            self.assertEqual(fx.get(0x7ECF41), 0x04)
+            self.assertEqual(fx.get(0x7ECF41), 0x02)
             self.assertEqual(fx.get(0x012F), 0x25, "Power Ring triggers gated SFX3.$25")
             self.assertEqual(fx.get(0x7ECF42), 16)
 
@@ -389,7 +389,7 @@ class TestMagicRings(unittest.TestCase):
         fx.run_jsl("MagicRing_CheckForArmor", y=4, db=0x06)  # group 4 = 8 -> 4
         self.assertEqual(fx.get(0x0373), 4)
         self.assertEqual(fx.get(0x7ECF40), 10)
-        self.assertEqual(fx.get(0x7ECF41), 0x08)
+        self.assertEqual(fx.get(0x7ECF41), 0x04)
         self.assertEqual(fx.get(0x012E), 0x05)
 
         # 1-HP hit halves to 0; 0-HP group skips parry cue
@@ -410,7 +410,7 @@ class TestMagicRings(unittest.TestCase):
         fx.run_jsl("MagicRing_CheckForSteadfast", db=0x07)
         self.assertEqual((fx.get(0x27), fx.get(0x28)), (0, 0))
         self.assertEqual(fx.get(0x7ECF40), 8)
-        self.assertEqual(fx.get(0x7ECF41), 0x06)
+        self.assertEqual(fx.get(0x7ECF41), 0x04)
         self.assertEqual(fx.get(0x012E), 0x22)
 
         # Zero recoil does not spam SFX; $4D == 2 (Feather/ledge hop) preserves speed
@@ -434,6 +434,7 @@ class TestMagicRings(unittest.TestCase):
         self.assertEqual(fx.get(0x7EF36D), 0x11, "Heart Ring heals +1 HP on frame 64 while swimming")
         self.assertEqual(fx.get(0x012F), 0x0D, "Heart tick plays soft SFX3.$0D")
         self.assertGreater(fx.get(0x7ECF40), 0, "Heart tick sets OAM sparkle flash")
+        self.assertEqual(fx.get(0x7ECF41), 0x06, "Heart Ring uses SP-3 pink/rose sparkle")
 
         # Next 5 frames must stay at $11 (no +4 burst!)
         for _ in range(5):
@@ -470,6 +471,7 @@ class TestMagicRings(unittest.TestCase):
         fx.run_jsl("ExtraMasks_FrameTick")
         self.assertEqual(fx.get(0x7EF36E), 0x11, "Mana Ring +1 MP on frame 96 in Special OW + swimming")
         self.assertEqual(fx.get(0x012F), 0x1D, "Mana tick plays SFX3.$1D")
+        self.assertEqual(fx.get(0x7ECF41), 0x04, "Mana Ring uses SP-2 sapphire blue sparkle")
 
     def test_light_ring_threshold_wrap_guard_and_beam_glint(self):
         fx = self.make_fx()
@@ -480,7 +482,7 @@ class TestMagicRings(unittest.TestCase):
         _, c_fire, _ = fx.run_jsl("MagicRing_CheckForLight", a=0x1C, db=0x07)
         self.assertFalse(c_fire, "Light Ring allows beam at -1 heart")
         self.assertEqual(fx.get(0x7ECF40), 8)
-        self.assertEqual(fx.get(0x7ECF41), 0x04)
+        self.assertEqual(fx.get(0x7ECF41), 0x02)
 
         # At full HP -> fires beam (C=0) without unnecessary Light-ring bonus glint
         fx.put(0x7ECF40, 0); fx.put(0x7EF36D, 0x20)
@@ -531,7 +533,8 @@ class TestMagicRings(unittest.TestCase):
         self.assertEqual(fx.oam_regions, ["oam_c"])
         embers = fx.read_oam()
         self.assertEqual(len(embers), 4)
-        self.assertTrue(all(e[2] in (0xC7, 0xD7) for e in embers))
+        self.assertEqual({e[2] for e in embers}, {0xCF, 0xC7})
+        self.assertTrue(all((e[3] & 0x0E) == 0x02 for e in embers), "Blast fire embers must use SP-1 Gold/Orange ($02), never SP-2 Blue")
 
         # 2. Empty-room Bombchu/Bomb detonation ($0C4A==7, $0C5E==1) triggers burst in FrameTick
         fx.run_jsl("ExtraMasks_ClearAll")
@@ -555,6 +558,7 @@ class TestMagicRings(unittest.TestCase):
         self.assertEqual(a_chg & 0xFF, 0x30)
         self.assertEqual(fx.get(0x7ECF4A), 1)
         self.assertEqual(fx.get(0x7ECF40), 12)
+        self.assertEqual(fx.get(0x7ECF41), 0x02)
         self.assertEqual(fx.get(0x012F), 0x2A)
 
         # RenderOam draws 2 orbiting 8x8 spr07 ($C7/$D7) sparkles around Link
