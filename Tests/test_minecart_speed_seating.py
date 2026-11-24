@@ -58,8 +58,9 @@ class SpeedContract(unittest.TestCase):
         walk = px_per_frame(WALK_SPEED)
         self.assertGreaterEqual(ride, walk * 2)
         self.assertLess(ride, 8.0)
-        self.assertEqual(speed, 64)
-        self.assertEqual(ride, 4.0)
+        self.assertEqual(speed, 48)
+        self.assertEqual(ride, 3.0)
+        self.assertEqual(constant("!D6CartHaulSpeed"), 56)
 
     def test_speed_is_an_immediate_outside_the_flag_blocks(self):
         text = SOURCE.read_text()
@@ -91,7 +92,7 @@ class SpeedContract(unittest.TestCase):
         self.assertIn("DEC A", body)
         self.assertIn("INC A", body)
         self.assertIn("ADC.w DragYL, X", body)
-        for delta, drag_step, total in ((4, 1, 4), (-4, -1, -4)):
+        for delta, drag_step, total in ((3, 1, 3), (-3, -1, -3), (4, 1, 4), (-4, -1, -4)):
             extra = delta - drag_step
             self.assertEqual(drag_step + extra, total)
 
@@ -133,6 +134,150 @@ ApplyLinksMovementToCamera:
         outdoor, called = execute_seat(code, cart_y=0x1108, indoors=0)
         self.assertEqual(outdoor, 0x10FD)
         self.assertFalse(called)
+
+    def test_set_direction_updates_link_facing_when_mounted(self):
+        asar = shutil.which("asar")
+        if not asar:
+            self.fail("asar is not on PATH")
+        routines = "\n".join(
+            routine(name) + "\n}"
+            for name in (
+                "Minecart_SetDirectionNorth",
+                "Minecart_SetDirectionEast",
+                "Minecart_SetDirectionSouth",
+                "Minecart_SetDirectionWest",
+            )
+        )
+        asm = f"""lorom
+org $008000
+macro PlayAnimation(s, e, w)
+endmacro
+North = 0
+East  = 1
+South = 2
+West  = 3
+Up    = 0
+Down  = 1
+Left  = 2
+Right = 3
+SprTimerB = $0E00
+SprMiscB = $0ED0
+!LinkInCart = $35
+!MinecartDirection = $0DE0
+!MinecartDirectionCache = $07E9
+!SpriteDirection = $0DE0
+!MinecartCurrent = $07EA
+JMP TestDone
+{routines}
+TestDone:
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "dir_face.asm"
+            rom = Path(tmp) / "dir_face.sfc"
+            src.write_text(asm)
+            rom.write_bytes(b"\x00" * 0x8000)
+            done = subprocess.run([asar, "--no-title-check", str(src), str(rom)],
+                                  capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            code = rom.read_bytes()
+
+        # Entry points are 4 consecutive RTS-terminated routines after 2-byte BRA.
+        def run_routine(entry_pc: int, in_cart: int, initial_facing: int) -> int:
+            mem = bytearray(0x10000)
+            mem[0x35] = in_cart
+            mem[0x2F] = initial_facing
+            a = 0
+            x_reg = 5
+            p = 0x30
+            z = False
+            stack: list[int] = []
+            pc = entry_pc
+            for _ in range(40):
+                op = code[pc]
+                if op == 0x9E:  # STZ.w abs, X
+                    pc += 3
+                elif op == 0x9D:  # STA.w abs, X
+                    addr = code[pc + 1] | (code[pc + 2] << 8)
+                    mem[addr + x_reg] = a & 0xFF
+                    pc += 3
+                elif op == 0x8D:  # STA.w abs
+                    addr = code[pc + 1] | (code[pc + 2] << 8)
+                    wide = not p & 0x20
+                    mem[addr] = a & 0xFF
+                    if wide:
+                        mem[addr + 1] = (a >> 8) & 0xFF
+                    pc += 3
+                elif op == 0xA9:  # LDA.b #imm
+                    a = (a & 0xFF00) | code[pc + 1]
+                    z = code[pc + 1] == 0
+                    pc += 2
+                elif op == 0xA5:  # LDA.b dp
+                    a = (a & 0xFF00) | mem[code[pc + 1]]
+                    z = mem[code[pc + 1]] == 0
+                    pc += 2
+                elif op == 0xF0:  # BEQ
+                    off = code[pc + 1] if code[pc + 1] < 0x80 else code[pc + 1] - 256
+                    pc = pc + 2 + off if z else pc + 2
+                elif op == 0x64:  # STZ.b dp
+                    mem[code[pc + 1]] = 0
+                    pc += 2
+                elif op == 0x85:  # STA.b dp
+                    mem[code[pc + 1]] = a & 0xFF
+                    pc += 2
+                elif op == 0x08:  # PHP
+                    stack.append(p)
+                    pc += 1
+                elif op == 0x28:  # PLP
+                    p = stack.pop()
+                    pc += 1
+                elif op == 0xC2:  # REP
+                    p &= ~code[pc + 1]
+                    pc += 2
+                elif op == 0x8A:  # TXA
+                    wide = not p & 0x20
+                    a = x_reg if wide else (a & 0xFF00) | (x_reg & 0xFF)
+                    z = (a & (0xFFFF if wide else 0xFF)) == 0
+                    pc += 1
+                elif op == 0x29:  # AND #
+                    wide = not p & 0x20
+                    if wide:
+                        imm = code[pc + 1] | (code[pc + 2] << 8)
+                        a &= imm
+                        z = a == 0
+                        pc += 3
+                    else:
+                        a = (a & 0xFF00) | ((a & 0xFF) & code[pc + 1])
+                        z = (a & 0xFF) == 0
+                        pc += 2
+                elif op == 0x60:  # RTS
+                    return mem[0x2F]
+                else:
+                    raise AssertionError(f"unhandled opcode ${op:02X} at {pc}")
+            raise AssertionError("Minecart_SetDirection routine did not return")
+
+        entries: list[int] = []
+        cursor = 3  # skip initial JMP TestDone
+        for _ in range(4):
+            entries.append(cursor)
+            while code[cursor] != 0x60:
+                op = code[cursor]
+                if op in (0x9E, 0x9D, 0x8D):
+                    cursor += 3
+                elif op in (0xA9, 0xA5, 0xF0, 0x64, 0x85, 0xC2):
+                    cursor += 2
+                elif op == 0x29:
+                    # preceded by REP #$20 in these routines
+                    cursor += 3
+                elif op in (0x08, 0x28, 0x8A):
+                    cursor += 1
+                else:
+                    raise AssertionError(f"scan unhandled opcode ${op:02X} at {cursor}")
+            cursor += 1  # past RTS
+
+        for entry, expected_dir in zip(entries, (0x00, 0x06, 0x02, 0x04)):
+            self.assertEqual(run_routine(entry, in_cart=1, initial_facing=0x00 if expected_dir != 0x00 else 0x04),
+                             expected_dir)
+            self.assertEqual(run_routine(entry, in_cart=0, initial_facing=0x04), 0x04)
 
 
 def execute_seat(code: bytes, cart_y: int, indoors: int) -> tuple[int, bool]:

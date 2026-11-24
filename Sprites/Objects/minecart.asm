@@ -56,11 +56,12 @@
 ; Link is in cart
 !LinkInCart         = $35
 ; Sprite_Move* consumes this as 4.4 fixed point (high nibble = pixels).
-; 64 ($40) is 4.0 px/frame. Link's ground walk is SubVelocityValues $18
-; (1.5 px/frame), so riding matches a dash and stays inside one 8px cell.
+; 48 ($30) is 3.0 px/frame (2x Link's $18 1.5 px/frame walk, matching
+; !D6CartApproachSpeed) so rides stay readable without Minish Cap wind-lean
+; sprites and never skip an 8px track/stop cell.
 ; Minecart_SeatPlayer is the 16-bit seat: cart Y - 11, then the same
 ; ApplyLinksMovementToCamera call a moving cart makes each frame.
-!MinecartSpeed      = 64
+!MinecartSpeed      = 48
 !DoubleSpeed        = 30
 
 ; SprMiscB and Minecart movement direction
@@ -608,7 +609,7 @@ Sprite_Minecart_Main:
 
 ; Pilot lane speeds in signed 4.4 px/frame. Outside the marked straight or
 ; approach the calling movement action has already loaded the ordinary speed.
-!D6CartHaulSpeed = 96            ; 6 px/frame
+!D6CartHaulSpeed = 56            ; 3.5 px/frame
 !D6CartApproachSpeed = 48        ; 3 px/frame
 
 ; Horizontal rail in $87, row 26, columns 20 through 37. Either direction
@@ -772,6 +773,7 @@ Minecart_SetDirectionNorth:
   LDA.b #North : STA.w SprMiscB, X
   STA.w !MinecartDirection, X : STA.w !MinecartDirectionCache
   LDA.b #Up    : STA !SpriteDirection, X
+  LDA.b !LinkInCart : BEQ + : STZ.b $2F : +
 
   PHP
   REP #$20
@@ -790,6 +792,7 @@ Minecart_SetDirectionEast:
   LDA.b #East  : STA.w SprMiscB, X
   STA.w !MinecartDirection, X : STA.w !MinecartDirectionCache
   LDA.b #Right : STA !SpriteDirection, X
+  LDA.b !LinkInCart : BEQ + : LDA.b #$06 : STA.b $2F : +
 
   PHP
   REP #$20
@@ -808,6 +811,7 @@ Minecart_SetDirectionSouth:
   LDA.b #South : STA.w SprMiscB, X
   STA.w !MinecartDirection, X : STA.w !MinecartDirectionCache
   LDA.b #Down  : STA.w !SpriteDirection, X
+  LDA.b !LinkInCart : BEQ + : LDA.b #$02 : STA.b $2F : +
 
   PHP
   REP #$20
@@ -826,6 +830,7 @@ Minecart_SetDirectionWest:
   LDA.b #West : STA.w SprMiscB, X
   STA.w !MinecartDirection, X : STA.w !MinecartDirectionCache
   LDA.b #Left : STA.w !SpriteDirection, X
+  LDA.b !LinkInCart : BEQ + : LDA.b #$04 : STA.b $2F : +
 
   PHP
   REP #$20
