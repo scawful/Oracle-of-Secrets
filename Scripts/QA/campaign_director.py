@@ -726,12 +726,12 @@ class CampaignDirector:
                     self.memory.pop("visual_errors", None)
                 return passage
         if state["msg_sub"] or self.memory.get("house_respawn"):
-            from campaign_respawn import house_respawn_exit, inactive_continue_text
+            from campaign_respawn import house_respawn_exit, inactive_gameplay_text
             if not route:
                 exit_house = house_respawn_exit(runtime, state, self.memory.setdefault("house_respawn", {}), capacity)
                 if exit_house:
                     return exit_house
-            if inactive_continue_text(runtime, state):
+            if inactive_gameplay_text(runtime, state):
                 # Ignore the stale UI marker for policy only. The receipt retains it.
                 state = {**state, "msg_sub": 0}
                 capture = {**capture, "state": state}

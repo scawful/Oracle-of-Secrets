@@ -5,14 +5,19 @@ from lakesnes_gauntlet import WRAM_TEXT_SUB
 MESSAGE_BUFFER_OFFSET = 0x7E1CD9  # MSGBFROFF in Core/ram.asm
 
 
-def inactive_continue_text(runtime, state: dict) -> bool:
-    """Recognize the measured Game Over text residue in settled play."""
+def inactive_gameplay_text(runtime, state: dict) -> bool:
+    """Recognize retained text-engine bytes after control returns to the player.
+
+    The verified ROM's ordinary message entry at $05:E219 switches to modal
+    $0E/$02. A retained text phase and buffer cursor in settled Light World
+    play do not imply that the message ID currently names a visible textbox.
+    """
     from campaign_intro import HARBOR_MAKU_SHA256
 
     return (getattr(runtime, "rom_sha256", None) == HARBOR_MAKU_SHA256
             and state["module"] in (7, 9, 11) and state["sub"] == 0 and state["bright_q"] == 15
             and state.get("game_state") == 2 and state.get("saved_world") == 0
-            and state.get("msg_sub") == 1 and state.get("message") == 3
+            and state.get("msg_sub") == 1
             and runtime.u8(WRAM_TEXT_SUB) == 3 and runtime.u8(MESSAGE_BUFFER_OFFSET) == 0x3A)
 
 
@@ -29,7 +34,7 @@ def house_respawn_exit(runtime, state: dict, memory: dict, remaining_frames: int
     doorway = (state["indoors"] and state["room"] == 0x104 and state["module"] == 7
                and state["sub"] == 0 and state["bright_q"] == 15
                and 2416 <= state["x"] <= 2432 and 8632 <= state["y"] <= 8678
-               and inactive_continue_text(runtime, state))
+               and inactive_gameplay_text(runtime, state))
     if doorway and "door_frames" not in memory:
         memory["door_frames"] = 0
     if "door_frames" not in memory:
@@ -39,7 +44,7 @@ def house_respawn_exit(runtime, state: dict, memory: dict, remaining_frames: int
         # The arrival lands at the edge of the re-entry hitbox. Use the
         # same straight south porch approach as the measured starting route.
         if (state["area"] == 0x33 and 1960 <= state["x"] <= 1992 and 3448 <= state["y"] < 3601
-                and inactive_continue_text(runtime, state)):
+                and inactive_gameplay_text(runtime, state)):
             spent = memory.get("porch_frames", 0)
             hold = min(12, 120 - spent, remaining_frames)
             if hold <= 0:

@@ -7,7 +7,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Scripts/QA"))
 from campaign_intro import HARBOR_MAKU_SHA256
 from campaign_motor import snapshot
-from campaign_respawn import MESSAGE_BUFFER_OFFSET, house_respawn_exit, inactive_continue_text
+from campaign_respawn import MESSAGE_BUFFER_OFFSET, house_respawn_exit, inactive_gameplay_text
 from lakesnes_gauntlet import WRAM_TEXT_SUB
 
 
@@ -31,15 +31,18 @@ class Fixture:
 class CampaignRespawnTest(unittest.TestCase):
     def test_stale_continue_byte_is_only_ignored_in_qualified_play(self):
         runtime = Fixture()
-        self.assertTrue(inactive_continue_text(runtime, runtime.state))
+        self.assertTrue(inactive_gameplay_text(runtime, runtime.state))
         self.assertEqual(snapshot(runtime)["msg_sub"], 0)
         self.assertEqual(runtime.state["msg_sub"], 1)
         good = runtime.state.copy()
-        for fields in ({"module": 0x0E, "sub": 2}, {"module": 0x12},
-                       {"sub": 2}, {"message": 4}, {"game_state": 0}, {"saved_world": 0x40}):
+        runtime.state = {**good, "module": 9, "indoors": 0, "area": 0x23, "message": 0x19}
+        self.assertEqual(snapshot(runtime)["msg_sub"], 0)
+        self.assertEqual(runtime.state["msg_sub"], 1)
+        for fields in ({"module": 0x0E, "sub": 2, "message": 0x19}, {"module": 0x12},
+                       {"sub": 2}, {"game_state": 0}, {"saved_world": 0x40}):
             with self.subTest(fields=fields):
                 runtime.state = {**good, **fields}
-                self.assertFalse(inactive_continue_text(runtime, runtime.state))
+                self.assertFalse(inactive_gameplay_text(runtime, runtime.state))
                 self.assertEqual(snapshot(runtime)["msg_sub"], 1)
         runtime.state = good
         runtime.text_bytes[MESSAGE_BUFFER_OFFSET] = 2

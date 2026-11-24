@@ -52,9 +52,9 @@ def snapshot(runtime: Any) -> dict:
     live = runtime.probe()
     fields = (*SCOPE_FIELDS, "x", "y", "module", "sub", "bright_q", "msg_sub")
     observed = {key: live[key] for key in fields}
-    if live["msg_sub"] and live.get("message") == 3:
-        from campaign_respawn import inactive_continue_text
-        if inactive_continue_text(runtime, live):
+    if live["msg_sub"]:
+        from campaign_respawn import inactive_gameplay_text
+        if inactive_gameplay_text(runtime, live):
             observed["msg_sub"] = 0
     return observed
 
