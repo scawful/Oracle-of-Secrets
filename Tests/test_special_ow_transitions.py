@@ -246,7 +246,7 @@ SWPalettes:
   incbin "{ROOT}/Overworld/world_map/sw_palette.bin"
 
 incsrc "{ROOT}/Overworld/special_overworld_transitions.asm"
-org $5FD940
+org $5FDA40
 {korok_guard_asm}
 """
     asm_path.write_text(asm_src, encoding="utf-8")
@@ -625,9 +625,10 @@ class SpecialOverworldTransitionsTests(unittest.TestCase):
                 f.put(0x7F0600 + 0x1C * 8 + k, b)
             f.put(0x7F1400 + 0x1B, 0x02)
             f.put(0x7F1400 + 0x1C, 0x02)
-            # PSet-only mismatch: $33 (PSet $01) <-> $35 (PSet $08), identical Gfx0..7/MPal/Ov.
-            f.put(0x7F1400 + 0x33, 0x01)
+            # PSet-only mismatch on a non-allowlisted seam: $35 (PSet $08) <-> $3D (PSet $01),
+            # identical Gfx0..7/MPal/Ov. ($33 <-> $35 is now in .ViewportSafePairs!)
             f.put(0x7F1400 + 0x35, 0x08)
+            f.put(0x7F1400 + 0x3D, 0x01)
             # Pyramid $96 cannot rebuild on $11=$01-$08.
             f.word(0x7F0400 + 0x2A * 2, 0x0096)
             # DW: $50 main sheet 0, $43 explicit animated, $5E main sheet 7.
@@ -661,8 +662,8 @@ class SpecialOverworldTransitionsTests(unittest.TestCase):
                 (0x2D, 0x23, 0x02, 2, True),
                 (0x23, 0x1B, 0x08, 0, True),
                 (0x1B, 0x23, 0x04, 1, True),
-                (0x33, 0x35, 0x01, 3, True),
-                (0x35, 0x33, 0x02, 2, True),
+                (0x35, 0x3D, 0x04, 1, True),
+                (0x3D, 0x35, 0x08, 0, True),
                 # Pyramid backdrop still mosaics.
                 (0x2A, 0x2B, 0x01, 3, True),
                 (0x2B, 0x2A, 0x02, 2, True),
@@ -788,7 +789,7 @@ class SpecialOverworldTransitionsTests(unittest.TestCase):
         self.assertEqual(len(pal), 256)
         self.assertLess(max(gfx), 128, "Mode 7 pixels must remain in BG palette 0..127")
         self.assertLessEqual(self.labels["SWPalettes"] + len(pal), 0x5FD200)
-        self.assertLessEqual(self.labels["SpecialOverworld_TransitionsCodeEnd"], 0x5FD940)
+        self.assertLessEqual(self.labels["SpecialOverworld_TransitionsCodeEnd"], 0x5FDA40)
         self.assertLessEqual(self.labels["SpecialOverworld_TransitionsCodeEnd"], 0x5FFFFF)
 
         # 2. Link dot save/restore preserves Korok Cove return cache on $80-$BF
@@ -904,6 +905,138 @@ class SpecialOverworldTransitionsTests(unittest.TestCase):
                     f.put(0x0418, didx)
                     _run_jsl(f, self.labels["SpecialOverworld_ShouldMosaic"], x=old_p, y=0x77)
                     self.assertEqual(bool(f.cpu.a & 0xFF), expect)
+        finally:
+            f.close()
+
+    def test_viewport_safe_pairs_allowlist_and_guards(self) -> None:
+        f = self._fresh()
+        try:
+            # Default: all overlays $00FF, all MainPal $00, no MosaicTable bits
+            for a in range(0xC0):
+                f.word(0x7F0400 + a * 2, 0x00FF)
+                f.put(0x7F0300 + a, 0x00)
+                f.put(0x7F0200 + a, 0x00)
+
+            allowlisted = (
+                (0x0E, 0x16),
+                (0x1A, 0x22),
+                (0x1D, 0x25),
+                (0x22, 0x23),
+                (0x2A, 0x32),
+                (0x32, 0x33),
+                (0x32, 0x3A),
+                (0x33, 0x35),
+            )
+            # Give every allowlisted pair distinct PSet & Gfx4/5/6 so it ONLY smooths via .ViewportSafePairs
+            for a, b in allowlisted:
+                f.put(0x7F1400 + a, 0x01)
+                f.put(0x7F1400 + b, 0x08)
+                f.put(0x7F0600 + a * 8 + 4, 0x2F)
+                f.put(0x7F0600 + b * 8 + 4, 0x52)
+
+            for a, b in allowlisted:
+                for old_p, new_p, dbit, didx in ((a, b, 0x01, 3), (b, a, 0x02, 2)):
+                    with self.subTest(pair=f"${old_p:02X}->${new_p:02X}"):
+                        f.word(0x8A, new_p)
+                        f.put(0x0416, dbit)
+                        f.put(0x0418, didx)
+                        _run_jsl(f, self.labels["SpecialOverworld_ShouldMosaic"], x=old_p, y=0x55)
+                        self.assertFalse(bool(f.cpu.a & 0xFF))
+                        self.assertEqual(f.cpu.x & 0xFF, old_p)
+                        self.assertEqual(f.cpu.y & 0xFF, 0x55)
+
+            # Guards: allowlisted ($22, $23) MUST still mosaic if MainPal, Overlay, or MosaicBit differs!
+            f.word(0x8A, 0x23)
+            f.put(0x0416, 0x01)
+            f.put(0x0418, 3)
+
+            f.put(0x7F0300 + 0x23, 0x05)  # MainPal mismatch
+            _run_jsl(f, self.labels["SpecialOverworld_ShouldMosaic"], x=0x22, y=0x55)
+            self.assertTrue(bool(f.cpu.a & 0xFF), "MainPal mismatch must override ViewportSafePairs")
+            f.put(0x7F0300 + 0x23, 0x00)
+
+            f.word(0x7F0400 + 0x23 * 2, 0x009E)  # Overlay mismatch
+            _run_jsl(f, self.labels["SpecialOverworld_ShouldMosaic"], x=0x22, y=0x55)
+            self.assertTrue(bool(f.cpu.a & 0xFF), "Overlay mismatch must override ViewportSafePairs")
+            f.word(0x7F0400 + 0x23 * 2, 0x00FF)
+
+            f.put(0x7F0200 + 0x22, 0x01)  # Explicit outgoing MosaicBit
+            _run_jsl(f, self.labels["SpecialOverworld_ShouldMosaic"], x=0x22, y=0x55)
+            self.assertTrue(bool(f.cpu.a & 0xFF), "Explicit MosaicBit must override ViewportSafePairs")
+        finally:
+            f.close()
+
+    def test_zora_falls_post_d4_rain_hide_and_mosaic_step3(self) -> None:
+        f = self._fresh()
+        try:
+            for a in range(0xC0):
+                f.word(0x7F0400 + a * 2, 0x00FF)
+                f.put(0x7F0300 + a, 0x00)
+                f.put(0x7F1400 + a, 0x09)
+                for k, sh in enumerate((0x3A, 0x3B, 0x3C, 0x3D, 0x55, 0x4A, 0x3E, 0x5B)):
+                    f.put(0x7F0600 + a * 8 + k, sh)
+
+            # $1E (Zora Falls) and $2E (City Road) author $009F rain; $25 (Village Rd) has $00FF
+            f.word(0x7F0400 + 0x1E * 2, 0x009F)
+            f.word(0x7F0400 + 0x2E * 2, 0x009F)
+            f.word(0x7F0400 + 0x25 * 2, 0x00FF)
+            # $1D differs in PSet/GFX4/5 vs $1E -> must STILL mosaic post-D4
+            f.put(0x7F1400 + 0x1D, 0x02)
+            f.put(0x7F0600 + 0x1D * 8 + 4, 0x52)
+
+            # 1. Pre-D4: ZoraFalls_ShouldHideRain C=0; $25 <-> $1E mosaics ($00FF != $009F)
+            f.put(0x7EF37A, 0x00)
+            f.put(0x7EE00E, 0x00)
+            f.put(0x7EF3C6, 0x00)
+            f.put(0x8A, 0x1E)
+            _run_jsl(f, self.labels["ZoraFalls_ShouldHideRain"])
+            self.assertFalse(f.cpu.c)
+
+            for old_p, new_p, dbit, didx in ((0x25, 0x1E, 0x01, 3), (0x1E, 0x25, 0x02, 2)):
+                f.word(0x8A, new_p)
+                f.put(0x0416, dbit)
+                f.put(0x0418, didx)
+                _run_jsl(f, self.labels["SpecialOverworld_ShouldMosaic"], x=old_p, y=0x33)
+                self.assertTrue(bool(f.cpu.a & 0xFF), "Pre-D4 $25<->$1E must mosaic")
+
+            # 2. Post-D4 (clear weather): $1E hides rain (C=1), other areas keep (C=0)
+            f.put(0x7EF37A, 0x20)  # !Crystal_D4_ZoraTemple
+            f.put(0x8A, 0x1E)
+            _run_jsl(f, self.labels["ZoraFalls_ShouldHideRain"])
+            self.assertTrue(f.cpu.c)
+            f.put(0x8A, 0x2E)
+            _run_jsl(f, self.labels["ZoraFalls_ShouldHideRain"])
+            self.assertFalse(f.cpu.c)
+
+            # Post-D4: $25 <-> $1E (matching PSet/GFX) smooth-scrolls!
+            for old_p, new_p, dbit, didx in ((0x25, 0x1E, 0x01, 3), (0x1E, 0x25, 0x02, 2)):
+                f.word(0x8A, new_p)
+                f.put(0x0416, dbit)
+                f.put(0x0418, didx)
+                _run_jsl(f, self.labels["SpecialOverworld_ShouldMosaic"], x=old_p, y=0x33)
+                self.assertFalse(bool(f.cpu.a & 0xFF), "Post-D4 $25<->$1E must smooth-scroll")
+
+            # Post-D4: $1D <-> $1E still mosaics (PSet/GFX diff), $1E <-> $2E still mosaics ($00FF != $009F)!
+            for old_p, new_p, dbit, didx in ((0x1D, 0x1E, 0x01, 3), (0x1E, 0x2E, 0x04, 1)):
+                f.word(0x8A, new_p)
+                f.put(0x0416, dbit)
+                f.put(0x0418, didx)
+                _run_jsl(f, self.labels["SpecialOverworld_ShouldMosaic"], x=old_p, y=0x33)
+                self.assertTrue(bool(f.cpu.a & 0xFF))
+
+            # 3. Song of Storms or Part 0 Storm overrides Post-D4 hide -> C=0 and $25<->$1E mosaics!
+            for ram_addr, val in ((0x7EE00E, 0x01), (0x7EF3C6, 0x80)):
+                f.put(0x7EE00E, 0x00)
+                f.put(0x7EF3C6, 0x00)
+                f.put(ram_addr, val)
+                f.put(0x8A, 0x1E)
+                _run_jsl(f, self.labels["ZoraFalls_ShouldHideRain"])
+                self.assertFalse(f.cpu.c)
+                f.word(0x8A, 0x1E)
+                f.put(0x0416, 0x01)
+                f.put(0x0418, 3)
+                _run_jsl(f, self.labels["SpecialOverworld_ShouldMosaic"], x=0x25, y=0x33)
+                self.assertTrue(bool(f.cpu.a & 0xFF))
         finally:
             f.close()
 

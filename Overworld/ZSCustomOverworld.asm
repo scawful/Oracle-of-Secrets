@@ -6991,14 +6991,15 @@ pullpc
 endif
 
 ; Scrolls retain the loaded BG1 overlay. Hide the forest canopy on the docks
-; and adjoining beach after the storm, but keep $8C and BG1 for the north return.
+; and adjoining beach after the storm (and Zora Falls $1E rain post-D4), while
+; keeping $8C and BG1 for the north return and active weather overrides.
 ; M/X and DB are preserved; A is scratch. Carry set means no subscreen here.
 Docks_ShouldHideSubscreen:
 {
     PHP
     SEP #$20
 
-    LDA.b $8A : CMP.b #$30 : BCC .keep_overlay
+    LDA.b $8A : CMP.b #$30 : BCC .check_zora
     CMP.b #$33 : BCS .keep_overlay
 
     ; Explicit weather still uses the normal overlay path.
@@ -7009,6 +7010,9 @@ Docks_ShouldHideSubscreen:
     PLP
     SEC
     RTL
+
+    .check_zora
+    JSL Oracle_ZoraFalls_ShouldHideRain : BCS .hide_overlay
 
     .keep_overlay
     PLP

@@ -23,8 +23,8 @@
 ; =========================================================
 
 pushpc
-assert SpecialOverworld_TransitionsCodeEnd <= $5FD940, "SpecialOverworld_TransitionsCodeEnd overruns $5FD940"
-org $5FD940 ; @manifest-org-bank=$5F
+assert SpecialOverworld_TransitionsCodeEnd <= $5FDA40, "SpecialOverworld_TransitionsCodeEnd overruns $5FDA40"
+org $5FDA40 ; @manifest-org-bank=$5F
 SpecialOverworld_QualityCodeStart:
 
 if !SPECIAL_OVERWORLD_NATIVE == 1

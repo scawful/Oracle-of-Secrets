@@ -28,7 +28,7 @@
 ;   $7EC13B..$7EC13D: Soaring_MapSwitchPending, Soaring_OriginWorld, Soaring_ViewWorld
 ;   $7EC13E:          SpecialSoaring_LoadStep (0=idle, 1..3=Module $08 submodule+1)
 ;
-; Placed in Bank $5F tail ($5FDB00+, after SpecialOverworld_QualityCodeEnd)
+; Placed in Bank $5F tail ($5FDC00+, after SpecialOverworld_QualityCodeEnd)
 ; so Bank $2B keeps generous headroom alongside Items/ocarina.asm.
 
 !SpecialSoaring_Count        = 8
@@ -39,9 +39,9 @@ SpecialSoaring_LoadStep      = $7EC13E
 
 pushpc
 if !DISABLE_OVERWORLD == 0
-assert SpecialOverworld_QualityCodeEnd <= $5FDB00, "SpecialOverworld_QualityCodeEnd overruns $5FDB00"
+assert SpecialOverworld_QualityCodeEnd <= $5FDC00, "SpecialOverworld_QualityCodeEnd overruns $5FDC00"
 endif
-org $5FDB00 ; @manifest-org-bank=$5F
+org $5FDC00 ; @manifest-org-bank=$5F
 SpecialSoaring_CodeStart:
 
 ; Called by song03 (Items/ocarina.asm) when $8A is in $80..$BF, M8/X8.

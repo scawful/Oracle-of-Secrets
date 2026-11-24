@@ -30,6 +30,10 @@ Soaring_MapSwitchPending        = $7EC13B ; 0 = fresh open, 1 = world-flip reloa
 Soaring_OriginWorld             = $7EC13C ; 0 = Kalyxo LW, 1 = Eon Abyss DW, 2 = Lyra Sea SW
 Soaring_ViewWorld               = $7EC13D ; 0 = Kalyxo LW, 1 = Eon Abyss DW, 2 = Lyra Sea SW
 
+if not(defined("Crystal_D4_ZoraTemple"))
+  !Crystal_D4_ZoraTemple = $20
+endif
+
 pushpc
 org $5FD200
 SpecialOverworld_TransitionsCodeStart:
@@ -233,8 +237,8 @@ SpecialOverworld_FinishSpecialEntry:
     .keep_song
     PLX
   .done_music
-  ; Offload Korok Cove arrival camera & Y guard into Bank $5F Quality slice ($5FD940+)
-  ; so SpecialOverworld_TransitionsCodeEnd stays safely under $5FD940.
+  ; Offload Korok Cove arrival camera & Y guard into Bank $5F Quality slice ($5FDA40+)
+  ; so SpecialOverworld_TransitionsCodeEnd stays safely under $5FDA40.
   JSL SpecialOverworld_KorokArrivalGuard
   LDA.b #$09 : STA.b $10
   LDA.b #$08 : STA.b $11
@@ -250,6 +254,38 @@ SpecialOverworld_NormalizeModule09:
   LDA.b $10 : CMP.b #$0B : BNE .ok
     LDA.b #$09 : STA.b $10
   .ok
+  RTL
+}
+
+; Returns C set when Zora Falls / Sunken City ($1E) rain overlay ($009F) is
+; cleared post-D4 (!Crystal_D4_ZoraTemple in Crystals/$7EF37A) and neither
+; Song of Storms ($7EE00E) nor Part 0 storm ($7EF3C6 bit 7) overrides it.
+; Entry: M/X any, DB any; ZoraFalls_ShouldHideRain reads $8A,
+;        ZoraFalls_ShouldHideRainForArea takes area byte in A (low 8 bits).
+; Exit:  M/X/DB/X/Y preserved; A scratch; C set = hide $009F rain, C clear = keep.
+ZoraFalls_ShouldHideRain:
+{
+  PHP
+  SEP #$20
+  LDA.b $8A
+  BRA ZoraFalls_ShouldHideRainForArea_M8
+}
+
+ZoraFalls_ShouldHideRainForArea:
+{
+  PHP
+  SEP #$20
+ZoraFalls_ShouldHideRainForArea_M8:
+  CMP.b #$1E : BNE .keep
+  LDA.l Crystals : AND.b #!Crystal_D4_ZoraTemple : BEQ .keep
+  LDA.l $7EE00E : BNE .keep           ; Song of Storms keeps rain active
+  LDA.l $7EF3C6 : BMI .keep           ; StoryProgress2 bit 7 (!Story2_Part0Storm)
+  PLP
+  SEC
+  RTL
+.keep
+  PLP
+  CLC
   RTL
 }
 
@@ -654,14 +690,16 @@ SpecialOverworld_ShouldMosaic:
     JMP .yes
 
   .check_overlay
-  ; 3. Overlay, every world, both directions.
+  ; 3. Effective overlay, every world, both directions.
   ; Stack: 1,S = saved Y, 2,S = saved X (old parent).
+  ; Normalize Zora Falls ($1E) rain ($009F) -> $00FF post-D4 so clear-sky
+  ; crossings compare effective overlays rather than raw table entries.
   REP #$30
-  LDA $02,S : AND.w #$00FF : ASL : TAX
-  JSL Lyra_ReadOverlay
-  PHA                                 ; 1,S = old overlay word
-  LDA.b $8A : AND.w #$00FF : ASL : TAX
-  JSL Lyra_ReadOverlay                ; A = new overlay word
+  LDA $02,S : AND.w #$00FF
+  JSR .read_effective_overlay
+  PHA                                 ; 1,S = old effective overlay word
+  LDA.b $8A : AND.w #$00FF
+  JSR .read_effective_overlay         ; A = new effective overlay word
   CMP $01,S : BEQ .overlay_done
     PLA
     SEP #$30
@@ -681,6 +719,31 @@ SpecialOverworld_ShouldMosaic:
     PLA
     JMP .yes
   .same_main_pal
+  PLA
+
+  ; 4a. Viewport-safe allowlist (only reached when neither map requests
+  ; explicit mosaic and both share identical effective overlay & MainPalette).
+  ; Verified by Scripts/Build/check_viewport_safe_mosaics.py to have 0
+  ; conflicting AuxPal/GFX tiles in either 16x14 (+1 deadzone) crossing viewport.
+  LDA $02,S
+  CMP.b $8A : BCC .vp_ordered
+    TAY : LDA.b $8A : BRA .vp_scan    ; A = min ($8A), Y = max (old)
+  .vp_ordered
+    LDY.b $8A                         ; A = min (old), Y = max ($8A)
+  .vp_scan
+  PHA                                 ; 1,S = min, 2,S = saved Y, 3,S = old_parent
+  LDX.b #$00
+  .vp_loop
+    LDA.l .ViewportSafePairs, X
+    CMP.b #$FF : BEQ .vp_miss
+    CMP $01,S : BNE .vp_next
+    TYA : CMP.l .ViewportSafePairs+1, X : BNE .vp_next
+      PLA
+      JMP .no
+  .vp_next
+    INX : INX
+    BRA .vp_loop
+  .vp_miss
   PLA
 
   ; 4b. Aux palette set (PSet), every world, both directions.
@@ -873,9 +936,43 @@ if !SPECIAL_OVERWORLD_SKY_OVERLAY_RESIDENT_COUNT > 0
 endif
 endif
 
+  ; Entry: M=16, X=16, A = parent area ($0000..$00BF).
+  ; Exit:  M=16, X=16, A = effective overlay word ($009F -> $00FF on post-D4 $1E).
+  .read_effective_overlay
+  PHA                                 ; 1,S = parent area word
+  ASL : TAX
+  JSL Lyra_ReadOverlay
+  CMP.w #$009F : BNE .reo_done
+    PHA                               ; 1,S = $009F, 3,S = parent area word
+    LDA $03,S
+    JSL ZoraFalls_ShouldHideRainForArea : BCC .reo_keep
+      PLA : PLA
+      LDA.w #$00FF
+      RTS
+    .reo_keep
+    PLA
+  .reo_done
+  PLX                                 ; discard saved parent area word (A intact)
+  RTS
+
   ; Opposite direction bit indexed by $0418 (0=Up->$04, 1=Down->$08, 2=Left->$01, 3=Right->$02)
   .OppDirBit:
   db $04, $08, $01, $02
+
+  ; Sorted Light World parent-ID pairs (min, max) verified 0-conflict across
+  ; both 16x14 (+1 deadzone) crossing viewports (checked by CI guardrail
+  ; Scripts/Build/check_viewport_safe_mosaics.py).
+  ; Note: ($33, $35) covers physical seam $34 <-> $35 (Loom Beach NE parent $33).
+  .ViewportSafePairs:
+  db $0E, $16   ; Hall of Secrets <-> Path of Secrets
+  db $1A, $22   ; Crossroads S <-> Swordsmiths
+  db $1D, $25   ; Crossroads E <-> Village Road E
+  db $22, $23   ; Swordsmiths <-> Wayward Village NW
+  db $2A, $32   ; Village Road <-> Secret Beach
+  db $32, $33   ; Secret Beach <-> Loom Beach W
+  db $32, $3A   ; Secret Beach <-> Lost Sea
+  db $33, $35   ; Loom Beach NE ($34, parent $33) <-> Beach Path
+  db $FF
 }
 
 ; ---------------------------------------------------------
