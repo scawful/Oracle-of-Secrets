@@ -15,7 +15,9 @@ from campaign_screen import visible_controls
 from campaign_model import CampaignModelError, INPUT_BUTTONS
 from campaign_harbor import harbor_passage
 from campaign_intro import DOCKS, DOCKS_ROUTE_ROMS, UPPER_CABIN, WEST_ROOM, east_rail, village_passage
-from campaign_origins import origins_approach
+from campaign_origins import (
+    origins_approach, origins_exit, origins_forest, origins_forest_owl, origins_pearl, origins_sword_return,
+)
 
 DIRECTIONS = ("up", "down", "left", "right")
 BUTTONS = (*DIRECTIONS, "a", "b", "x", "y", "l", "r", "start", "select", "neutral")
@@ -47,7 +49,7 @@ def add_options(parser: argparse.ArgumentParser, *, series=False) -> None:
     choices = ("model", "first-time", "informed") if series else ("scripted", "model", "first-time", "informed")
     parser.add_argument("--mode", choices=choices, default="model" if series else "scripted")
     parser.add_argument("--objective", default="", help="Player's task in plain language")
-    parser.add_argument("--until", help="credits, impa, village-hole, village-exit, docks-exit, boat-landing, farore, abyss, stop:D1–D8/S0–S3/FORTRESS, room:N, area:N, message:N, crystal:MASK, or item:NAME")
+    parser.add_argument("--until", help="credits, impa, village-hole, village-exit, docks-exit, boat-landing, farore, abyss, origins-exit, forest-of-dreams, forest-owl, kalyxo-return, stop:D1–D8/S0–S3/FORTRESS, room:N, area:N, message:N, crystal:MASK, or item:NAME")
     parser.add_argument("--route", type=Path, help="Informed waypoint, transition and interaction sequence (JSON)")
     parser.add_argument("--profile", choices=tuple(PROFILES), default="average")
 
@@ -89,7 +91,8 @@ def options(args):
 def parse_target(text):
     if not isinstance(text, str):
         raise ValueError("Expected a campaign objective string")
-    if text in ("impa", "village-hole", "village-exit", "docks-exit", "boat-landing", "farore", "abyss", "credits"):
+    if text in ("impa", "village-hole", "village-exit", "docks-exit", "boat-landing", "farore",
+                "abyss", "origins-exit", "forest-of-dreams", "forest-owl", "kalyxo-return", "credits"):
         return text, None
     kind, sep, value = text.partition(":")
     if sep and kind in ("room", "area", "crystal", "message"):
@@ -150,6 +153,25 @@ def reached(target, capture, *, stop=None):
                 and bool(flags.get("story2", 0) & 4))
     if kind == "item":
         return floor and value in observer.get("inventory", {})
+    if kind == "origins-exit":
+        return (floor and state["module"] == 9 and not state["indoors"] and not state["msg_sub"]
+                and state["area"] == 0x40 and state["room"] == 0x005
+                and flags.get("entrance") == 0x76 and "moon_pearl" in observer.get("inventory", {})
+                and abs(state["x"] - 200) <= 8 and abs(state["y"] - 235) <= 8)
+    if kind == "forest-of-dreams":
+        return (floor and state["module"] == 9 and not state["indoors"] and not state["msg_sub"]
+                and state["area"] == 0x58 and state["saved_world"] == 0x40
+                and "moon_pearl" in observer.get("inventory", {}))
+    if kind == "forest-owl":
+        return (floor and state["module"] == 9 and not state["indoors"] and not state["msg_sub"]
+                and state["area"] == 0x50 and state["saved_world"] == 0x40
+                and flags.get("eon_owl", 0) & 2 != 0 and "moon_pearl" in observer.get("inventory", {}))
+    if kind == "kalyxo-return":
+        return (floor and state["module"] == 9 and not state["indoors"] and not state["msg_sub"]
+                and state["area"] == 0x2A and state["saved_world"] == 0
+                and flags.get("eon_owl", 0) & 2 != 0
+                and {"moon_pearl", "sword", "shield"} <= observer.get("inventory", {}).keys()
+                and abs(state["x"] - 1328) <= 8 and abs(state["y"] - 2755) <= 8)
     return floor and state.get("crystals", 0) & value == value
 
 
@@ -567,13 +589,43 @@ class CampaignDirector:
             pick["evidence"] = {"trigger": prior["reason"], "remaining": prior["remaining"]}
         return pick
 
+    def abyss_opening(self, runtime, state, inventory, capacity):
+        in_shrine = state["indoors"] and state["room"] == 0x005
+        if in_shrine:
+            # The chest receipt uses dialogue. Finish the route's own button
+            # release and observe the item before giving the textbox to generic play.
+            pick = origins_pearl(runtime, state, self.memory.setdefault("origins_pearl", {}), capacity)
+            if pick:
+                return pick
+        if "moon_pearl" not in inventory:
+            if (not state["msg_sub"] and state["module"] != 0x0E
+                    and (self.memory.get("origins") or (state["module"] == 9 and state["area"] == 0x40))):
+                return origins_approach(runtime, state, self.memory.setdefault("origins", {}), self.atlas, capacity)
+            return None
+        if in_shrine or self.memory.get("origins_exit"):
+            pick = origins_exit(runtime, state, self.memory.setdefault("origins_exit", {}), capacity)
+            if pick:
+                return pick
+        if self.memory.get("origins_forest") or (not state["indoors"] and state["area"] in (0x40, 0x51)):
+            pick = origins_forest(runtime, state, self.memory.setdefault("origins_forest", {}), self.atlas, capacity)
+            if pick:
+                return pick
+        if self.memory.get("forest_owl") or (not state["indoors"] and state["area"] == 0x58):
+            pick = origins_forest_owl(runtime, state, self.memory.setdefault("forest_owl", {}), self.atlas, capacity)
+            if pick:
+                return pick
+        if self.memory.get("forest_sword") or (not state["indoors"] and state["area"] == 0x50):
+            return origins_sword_return(runtime, state, self.memory.setdefault("forest_sword", {}), self.atlas, capacity)
+        return None
+
     def informed(self, runtime, capture, png, history, capacity, timeout):
         state = capture["state"]
         module = state["module"]
         if module in (0x12, 0x1B):
             # The game loads a spawn after a death. Timed inputs and waypoints
             # earned before the death no longer describe the player's position.
-            for key in ("docks_passage", "village_passage", "harbor", "east_rail", "origins",
+            for key in ("docks_passage", "village_passage", "harbor", "east_rail",
+                        "origins", "origins_pearl", "origins_exit", "origins_forest", "forest_owl", "forest_sword",
                         "rail_witness", "recovery", "walk_plan", "motor"):
                 self.memory.pop(key, None)
             if module == 0x12:
@@ -606,7 +658,8 @@ class CampaignDirector:
         target = self.config["until"]
         requested_kind, requested_value = parse_target(target)
         boat_route = (not route and runtime.rom_sha256 in DOCKS_ROUTE_ROMS and requested_kind in (
-            "credits", "boat-landing", "farore", "abyss", "stop", "crystal", "item"))
+            "credits", "boat-landing", "farore", "abyss", "origins-exit", "forest-of-dreams", "forest-owl", "kalyxo-return",
+            "stop", "crystal", "item"))
         west_route = (not route and runtime.rom_sha256 in DOCKS_ROUTE_ROMS
                       and (boat_route or target == "docks-exit"
                            or (requested_kind, requested_value) == ("room", WEST_ROOM)))
@@ -625,24 +678,23 @@ class CampaignDirector:
             rail = east_rail(runtime, state, self.memory.setdefault("east_rail", {}), capacity)
             if rail:
                 return rail
+        flags = capture.get("observer", {}).get("flags", {})
+        follows_shrine = (not route and state["game_state"] == 2 and flags.get("eon_owl", 0) & 1
+                          and (requested_kind in ("credits", "origins-exit", "forest-of-dreams", "forest-owl", "kalyxo-return", "stop", "item", "crystal")
+                               or (requested_kind == "area" and requested_value in (0x50, 0x58))))
+        if follows_shrine:
+            passage = self.abyss_opening(runtime, state, capture["observer"]["inventory"], capacity)
+            if passage:
+                if "action" in passage:
+                    self.memory.pop("visual_detour", None)
+                    self.memory.pop("visual_errors", None)
+                return passage
         if state["msg_sub"] or module == 0x0E and state["sub"] == 2:
             self.note_dialogue(state, capture.get("observer", {}).get("flags", {}))
 
             return control("a", "advance dialogue", f"Message 0x{state['message']:03X} is active.",
                            "Advance the message.", 3, 16)
         self.memory.pop("active_line", None)
-        flags = capture.get("observer", {}).get("flags", {})
-        seeks_origins = (requested_kind == "credits" or (requested_kind, requested_value) in (
-            ("stop", "S0"), ("item", "moon_pearl")))
-        if (not route and seeks_origins and state["game_state"] == 2
-                and flags.get("eon_owl", 0) & 1 and "moon_pearl" not in capture["observer"]["inventory"]
-                and (self.memory.get("origins") or (module == 9 and state["area"] == 0x40))):
-            passage = origins_approach(runtime, state, self.memory.setdefault("origins", {}), self.atlas, capacity)
-            if passage:
-                if "action" in passage:
-                    self.memory.pop("visual_detour", None)
-                    self.memory.pop("visual_errors", None)
-                return passage
         if boat_route and module == 0x15 and state["sub"] in (7, 8) and state["game_state"] == 2:
             return control("a", "advance story scene", "The story scene is waiting for input.",
                            "Advance the scene and observe the next screen.", 4, 24)

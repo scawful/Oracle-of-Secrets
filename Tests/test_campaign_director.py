@@ -125,6 +125,48 @@ class DirectorTest(unittest.TestCase):
             player.note_dialogue(sample, {})
         self.assertIn("dialogue_cycle", player.memory)
 
+    def test_earned_pearl_route_finishes_receipt_before_generic_dialogue(self):
+        memory = {"visual_detour": {"remaining": 3}, "origins_pearl": {"stage": 6}}
+        player = director.CampaignDirector(self.config(until="stop:D1"), memory)
+        sample = self.floor(indoors=1, room=5, game_state=2, module=0x0E, msg_sub=2)
+        sample["observer"]["flags"].update(follower=0, eon_owl=1)
+        move = director.control("neutral", "seek the Moon Pearl", "The chest opened.", "Finish the receipt.")
+        with patch.object(director, "origins_pearl", return_value=move) as pearl:
+            self.assertEqual(player.informed(Mock(), sample, b"", [], 20, 1), move)
+            self.assertIs(pearl.call_args.args[2], memory["origins_pearl"])
+        self.assertNotIn("visual_detour", memory)
+
+    def test_shrine_exit_requires_the_pearl_and_the_matching_exterior(self):
+        sample = self.floor(area=0x40, room=5, x=200, y=235)
+        sample["observer"]["flags"]["entrance"] = 0x76
+        self.assertFalse(director.reached("origins-exit", sample))
+        sample["observer"]["inventory"]["moon_pearl"] = 1
+        self.assertTrue(director.reached("origins-exit", sample))
+        sample["state"]["room"] = 0xF7
+        self.assertFalse(director.reached("origins-exit", sample))
+
+    def test_forest_owl_requires_a_settled_second_conversation(self):
+        sample = self.floor(area=0x58, saved_world=0x40, game_state=2)
+        sample["observer"]["inventory"]["moon_pearl"] = 1
+        self.assertTrue(director.reached("forest-of-dreams", sample))
+        sample["state"]["area"] = 0x50
+        sample["observer"]["flags"]["eon_owl"] = 1
+        self.assertFalse(director.reached("forest-owl", sample))
+        sample["observer"]["flags"]["eon_owl"] = 3
+        sample["state"]["msg_sub"] = 1
+        self.assertFalse(director.reached("forest-owl", sample))
+        sample["state"]["msg_sub"] = 0
+        self.assertTrue(director.reached("forest-owl", sample))
+
+    def test_kalyxo_return_requires_gear_and_settled_light_world_landing(self):
+        sample = self.floor(area=0x2A, saved_world=0, x=1328, y=2755, game_state=2)
+        sample["observer"].update(flags={"eon_owl": 3}, inventory={"moon_pearl": 1, "sword": 1})
+        self.assertFalse(director.reached("kalyxo-return", sample))
+        sample["observer"]["inventory"]["shield"] = 1
+        self.assertTrue(director.reached("kalyxo-return", sample))
+        sample["state"]["saved_world"] = 0x40
+        self.assertFalse(director.reached("kalyxo-return", sample))
+
     def test_live_recovery_compares_the_pose_before_replaying_the_next_input(self):
         player = director.CampaignDirector(self.config(), {"recovery": {
             "inputs": [{"action": "left", "hold_frames": 20, "release_frames": 2, "expected": {"x": 1}},

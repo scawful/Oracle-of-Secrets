@@ -11,7 +11,7 @@ The equivalent developer invocation from the Oracle checkout is
 ```sh
 BARISTA_ORACLE_BINDING="$HOME/.config/barista/oracle-campaign.json" \
 python3 Scripts/QA/campaign_series.py --pinned-rom --mode informed \
-  --until credits --continue-latest --local-model auto --review \
+  --until credits --continue-latest --local-model auto --review --consult-model auto --consult-budget 8 \
   --timeout 480 --episode-timeout 90 --episodes 10 --decisions 140
 ```
 
@@ -20,6 +20,8 @@ Use `--check` to inspect the bound ROM, digest, model choice, and output without
 **Informed play** uses the compiled map, observed game state, controller movement, and the local vision planner where a route is unknown. It can seek a named stop with `--until stop:D1` through `stop:D8`, `stop:S0` through `stop:S3`, or `stop:FORTRESS`. A stop records entering its settled room and matching entrance. A prize bit, a story event, and the final credits each use separate conditions. Other targets include `impa`, `village-hole`, `village-exit`, `docks-exit`, `boat-landing`, `farore`, `abyss`, `room:0x104`, `area:0x33`, `crystal:0x02`, and `item:hookshot`.
 
 The western passage from the village hole leads to Kalyxo Docks. On the revised ship, the square opening drops Link into the hold. The east rail lines up with the upper cabin exit for a continuous Right press. The older b72 layout uses a door into the hold and a narrower rail opening. The boat milestone checks the jump and landing. The Farore milestone requires her greeting in the forest. The Abyss milestone requires a settled outdoor arrival with the encounter flag set and Impa gone. After the Eon Owl gives directions, `--until stop:S0` follows the pyramid stairs and the westward route to the Shrine of Origins. Each earned checkpoint belongs to its exact ROM.
+
+On the integrated harbor ROM, `--until item:moon_pearl` uses the two pots and the narrow passage to the chest in room `$005`. Use `--until origins-exit` to continue through the item message and return outdoors with the Pearl. `--until forest-of-dreams` crosses the Minish bridge and checks the Forest of Dreams arrival. `--until forest-owl` continues west to the Hollow of Echoes and checks that the second Owl conversation has finished. `--until kalyxo-return` collects the sword and shield in the forest and waits for the automatic return. It checks the gear, the world, and Link's landing position in Kalyxo.
 
 **First-time play** receives the visible picture, its previous controls, a short list of previously attempted landmarks, and any objective supplied in player language. The separate observer checks stop conditions and writes evidence. To compare discovery with a guided route, start both attempts at the same earned checkpoint, provide the same objective and budget, and use `--fresh-memory`.
 
@@ -95,7 +97,9 @@ python3 Scripts/QA/campaign_survey_pair.py --rom "$OOS_CAMPAIGN_ROM" \
 
 Informed play remembers repeated conversations and failed approaches. On a stalled route it can search small controller branches in a second emulator, using at most 24 branches, 768 emulated frames and 8 MiB of retained checkpoints per search. It checks each predicted pose on the playing emulator before issuing the next input. If the normal route still stalls, a configured local vision model can investigate another visible passage. The failure receipt includes the last reached state.
 
-To ask a second local model about an informed decision, pass `--consult-model "$LOCAL_ADVISOR_ID"` to the episode or series. The advisor must be available at a loopback endpoint. By default it can make two requests per continuing policy after three unsuccessful movement decisions. `--consult-on-beat-start` also allows one request on entering a new chapter. Its response can supply one short controller input or abstain. Scripted routes, story dialogue and sustained jump inputs keep their own timing. To ask a human agent to inspect the same evidence, `campaign_consult.py --help` describes the local Markdown packet.
+For local help with an informed movement decision, use `--consult-model auto`. The runner tries four directions from the same private checkpoint, with an equal-duration idle control. It keeps movements that stay in the same settled scene at the same height and health. One viable direction needs no inference. With several viable directions, Oracle Tools 7B can select an observed move or abstain. The run receipt compares the predicted displacement with what Link actually did. The runner loads the registered model on demand under a temporary ID and releases that ID after the choice. A failed request keeps the original plan.
+
+By default, consultation starts after three stationary movement decisions or when the informed controller has no route. The CLI allows two consultations across a continuing policy. The Dock entry allows eight. `--consult-on-beat-start` also checks a chapter's first walk. An explicit `--consult-model "$LOCAL_ADVISOR_ID"` uses a caller-owned model at a loopback endpoint. `campaign_consult.py --help` describes the separate Markdown packet for a human agent.
 
 For OOSR v2, the normal-entrance atlas reads the cartridge data directly. When the installed `z3ed` cannot describe interior door geometry, the player records the diagnostic and can use vision. A compatible existing executable can be supplied through `OOS_Z3ED_BIN`.
 
