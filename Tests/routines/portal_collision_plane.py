@@ -21,8 +21,10 @@ X_COORD, Y_COORD = 0x128, 0x230
 CELL = ((Y_COORD & 0x1F8) << 3) + ((X_COORD & 0x1FF) >> 3)
 CASES = (
     ("floor0-accept00", 0, 0, 0x00, 0x01),
+    ("floor0-accept40", 3, 0, 0x40, 0x01),
     ("floor0-reject02", 7, 0, 0x02, 0x48),
     ("floor1-reject01", 7, 1, 0x00, 0x01),
+    ("floor1-accept09", 11, 1, 0x02, 0x09),
     ("floor1-accept48", 15, 1, 0x02, 0x48),
 )
 NATIVE = bytes.fromhex(
@@ -96,7 +98,8 @@ def verify(entry, case, before, planes, result, control):
     after = bytes(result["reads"][0]["bytes"])
     require(bytes(result["reads"][1]["bytes"]) == planes, f"{name}: collision data modified")
     expected_attr = a if control or floor == 0 else b
-    accepted = expected_attr in (0, 0x48)
+    safe_set = (0, 0x48) if control else (0, 0x09, 0x40, 0x48)
+    accepted = expected_attr in safe_set
     desired_attr = (a, b)[floor]
     require(after[0xFA5] == expected_attr, f"{name}: wrong collision-plane attribute")
     require(after[0xDD0 + slot] == (9 if accepted else 0), f"{name}: wrong acceptance")
@@ -116,9 +119,17 @@ def verify(entry, case, before, planes, result, control):
                 f"{name}: unexpected final RAM change {WRAM + offset:06X}")
     return dict(name=name, passed=True, slot=slot, floor=floor,
                 plane_a_attr=a, plane_b_attr=b, observed_attr=after[0xFA5],
-                accepted=accepted, intended_acceptance=desired_attr in (0, 0x48),
-                observed_bug=accepted != (desired_attr in (0, 0x48)),
+                accepted=accepted, intended_acceptance=desired_attr in safe_set,
+                observed_bug=accepted != (desired_attr in safe_set),
                 steps=result["steps"], registers=regs)
+
+
+def safe_symbol(text):
+    matches = re.findall(r"^([0-9A-Fa-f]{2}):([0-9A-Fa-f]{4})\s+"
+                         r"(?:Oracle_)?Portal_IsSafeFloor_Long\s*$", text, re.M)
+    addresses = {int(bank + offset, 16) for bank, offset in matches}
+    require(len(addresses) == 1, "Missing/ambiguous Portal_IsSafeFloor_Long symbol")
+    return addresses.pop()
 
 
 def main():
@@ -136,7 +147,13 @@ def main():
     require(0 < len(rom) <= 0x400000, "Expected headerless LoROM <=4MiB")
     prefix = bytes.fromhex("BD000D29F88500BD200D8501BD100D29F88502BD300D8503")
     plane = bytes.fromhex("A900" if control else "BD200F")
-    tail = bytes.fromhex("227BE806ADA50F18C900F00EC948F00AA93C8D2E01A9009DD00D60")
+    if control:
+        tail = bytes.fromhex("227BE806ADA50F18C900F00EC948F00AA93C8D2E01A9009DD00D60")
+    else:
+        safe_fn = safe_symbol(sym.decode())
+        tail = (bytes.fromhex("227BE806ADA50F22")
+                + safe_fn.to_bytes(3, "little")
+                + bytes.fromhex("B00AA93C8D2E01A9009DD00D60"))
     require(rom[pc(entry):pc(entry) + len(prefix + plane + tail)] == prefix + plane + tail,
             "Unexpected compiled placement/plane-selection contract")
     require(rom[pc(0x06E87B):pc(0x06E87B) + len(NATIVE)] == NATIVE,

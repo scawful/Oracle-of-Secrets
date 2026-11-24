@@ -3,7 +3,7 @@
 ; =========================================================
 
 !SPRID              = Sprite_Portal
-!NbrTiles           = 00  ; Native allocation uses tiles minus one: one 16x16 tile
+!NbrTiles           = 01  ; 2 OAM slots (8 bytes): bolt orb+spark or open portal+hidden slot
 !Harmless           = 00  ; 00 = Sprite is Harmful,  01 = Sprite is Harmless
 !HVelocity          = 00  ; Is your sprite going super fast? put 01 if it is
 !Health             = 00  ; Number of Health the sprite have
@@ -53,6 +53,18 @@ Sprite_Portal_Prep:
   PLB
   RTL
 }
+
+if not(defined("PORTAL_POLISH_WRAM_DEFINED"))
+  !PORTAL_POLISH_WRAM_DEFINED = 1
+  Portal_WarpFxTimer   = $7ECF50 ; 1B: 16-frame warp sparkle burst countdown ($10..$00)
+  Portal_WarpFxDstSlot = $7ECF51 ; 1B: destination portal slot (0..15, $FF = none)
+  Portal_WarpFxColor   = $7ECF52 ; 1B: OAM palette/prio byte ($24 Blue / $22 Orange)
+  Portal_ExitXLo       = $7ECF53 ; 1B: resolved safe exit X low byte
+  Portal_ExitXHi       = $7ECF54 ; 1B: resolved safe exit X high byte
+  Portal_ExitYLo       = $7ECF55 ; 1B: resolved safe exit Y low byte
+  Portal_ExitYHi       = $7ECF56 ; 1B: resolved safe exit Y high byte
+  Portal_WarpFxSrcSlot = $7ECF57 ; 1B: source portal slot (0..15, $FF = none)
+endif
 
 ; =========================================================
 ; FREE RAM: 0x08
@@ -136,10 +148,6 @@ Sprite_Portal_Main:
   {
     %StartOnFrame(0)
     %PlayAnimation(0,1,8)
-
-    LDA $11 : CMP.b #$2A : BNE .not_warped_yet
-      STZ $11
-    .not_warped_yet
     CLC
 
     LDA.w SprTimerD, X : BNE .NoOverlap
@@ -162,9 +170,6 @@ Sprite_Portal_Main:
   {
     %StartOnFrame(2)
     %PlayAnimation(2,3,8)
-    LDA $11 : CMP.b #$2A : BNE .not_warped_yet
-      STZ $11
-    .not_warped_yet
     CLC
     LDA.w SprTimerD, X : BNE .NoOverlap
     JSR Portal_CheckCounterpart : BCC .NoOverlap
@@ -173,7 +178,6 @@ Sprite_Portal_Main:
 
     JSL CheckIfHitBoxesOverlap : BCC .NoOverlap
     CLC
-    ; JSL $01FF28 ; Player_CacheStatePriorToHandler
 
     LDA $1B : BEQ .outdoors
       %GotoAction(4) ; OrangePortal_WarpDungeon
@@ -195,17 +199,7 @@ Sprite_Portal_Main:
       %GotoAction(1)
       RTS
     .valid_context
-
-    ; Recover in the current quarter/layer, never the room-entry quarter.
-    ; Native cache capture preserves X/Y/DB and returns with M=8.
-    JSL $01FF28 ; CacheCameraProperties
-    LDA.w SprY,  Y : STA $7EC184
-    LDA.w SprYH, Y : STA $7EC185
-    LDA.w SprX,  Y : STA $7EC186
-    LDA.w SprXH, Y : STA $7EC187
-    LDA.b #$40 : STA.w SprTimerD, Y
-    STZ.b $B0 ; Begin native Module07_14 at its camera-recovery stage.
-    LDA.b #$14 : STA.b $11
+    JSL Portal_PrepareWarp_Long
     %GotoAction(1)
     RTS
   }
@@ -220,17 +214,7 @@ Sprite_Portal_Main:
       %GotoAction(2)
       RTS
     .valid_context
-
-    ; Recover in the current quarter/layer, never the room-entry quarter.
-    ; Native cache capture preserves X/Y/DB and returns with M=8.
-    JSL $01FF28 ; CacheCameraProperties
-    LDA.w SprY,  Y : STA $7EC184
-    LDA.w SprYH, Y : STA $7EC185
-    LDA.w SprX,  Y : STA $7EC186
-    LDA.w SprXH, Y : STA $7EC187
-    LDA.b #$40 : STA.w SprTimerD, Y
-    STZ.b $B0 ; Begin native Module07_14 at its camera-recovery stage.
-    LDA.b #$14 : STA.b $11
+    JSL Portal_PrepareWarp_Long
     %GotoAction(2)
     RTS
   }
@@ -245,15 +229,7 @@ Sprite_Portal_Main:
       %GotoAction(1)
       RTS
     .valid_context
-
-    ; The validated target is visible in the current camera context.
-    ; Copy both bytes and retain the current overworld bounds and camera.
-    LDA.w SprY,  Y : STA.b $20
-    LDA.w SprYH, Y : STA.b $21
-    LDA.w SprX,  Y : STA.b $22
-    LDA.w SprXH, Y : STA.b $23
-    LDA.b #$40 : STA.w SprTimerD, Y
-    LDA.b #$01 : STA.b $5D
+    JSL Portal_PrepareWarp_Long
     %GotoAction(1)
     RTS
   }
@@ -268,15 +244,7 @@ Sprite_Portal_Main:
       %GotoAction(2)
       RTS
     .valid_context
-
-    ; The validated target is visible in the current camera context.
-    ; Copy both bytes and retain the current overworld bounds and camera.
-    LDA.w SprY,  Y : STA.b $20
-    LDA.w SprYH, Y : STA.b $21
-    LDA.w SprX,  Y : STA.b $22
-    LDA.w SprXH, Y : STA.b $23
-    LDA.b #$40 : STA.w SprTimerD, Y
-    LDA.b #$01 : STA.b $5D
+    JSL Portal_PrepareWarp_Long
     %GotoAction(2)
     RTS
   }
@@ -384,9 +352,8 @@ RejectOnTileCollision:
   ; Probe the portal's collision plane; overworld lookup ignores this argument.
   LDA.w SprFloor, X : JSL Sprite_GetTileAttr
 
-  ; Load the tile index
-  LDA $0FA5 : CLC : CMP.b #$00 : BEQ .not_out_of_bounds
-                    CMP.b #$48 : BEQ .not_out_of_bounds
+  ; Load the tile index and validate via shared Bank $66 floor predicate
+  LDA.w $0FA5 : JSL Portal_IsSafeFloor_Long : BCS .not_out_of_bounds
 
     ; Clear the sprite and make an error sound
     LDA #$3C ; SFX2.3C Error beep
@@ -419,6 +386,10 @@ Sprite_Portal_Draw:
   SEP #$20
   JSL Sprite_OAM_AllocateDeferToPlayer
 
+  LDA.w SprAction, X : CMP.b #!PortalShotAction : BNE .open_portal
+    JSL PortalShot_Draw_Long
+    RTS
+  .open_portal
   LDA $0DC0, X : CLC : ADC $0D90, X : TAY;Animation Frame
   LDA .start_index, Y : STA $06
 
@@ -467,6 +438,16 @@ Sprite_Portal_Draw:
 
   PLX
 
+  ; Hide OAM slot 1 (!NbrTiles = 01 allocates 8 bytes) on open portals
+  LDY.b #$04 : LDA.b #$00 : STA ($90), Y
+  INY        : LDA.b #$F0 : STA ($90), Y
+  INY        : LDA.b #$00 : STA ($90), Y
+  INY        :              STA ($90), Y
+  LDY.b #$01 :              STA ($92), Y
+
+  LDA.l Portal_WarpFxTimer : BEQ .done
+    JSL Portal_DrawWarpBurst_Long
+  .done
   RTS
 
   .start_index
