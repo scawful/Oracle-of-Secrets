@@ -327,6 +327,10 @@ FierceDeity_SwordActive     = $7ECF2F ; 1 while Double Helix Sword 4BPP is loade
 ExtraMask_WramEnd           = $7ECF30
 assert ExtraMask_WramEnd == $7ECF30 && ExtraMask_WramEnd <= $7ED000
 
+!SWITCH_HOOK_WRAM_DEFINED   = 1
+SwitchHook_TileFlag         = $7ECF30 ; 1 = latched pot/bush throwable ($EC); relocated from $0270 (high byte of !SwitchHookHeldRoom)
+assert SwitchHook_TileFlag < $7ED000
+
 ; Lens of Truth circular HDMA Window 1 (WH0/WH1) Direct HDMA table ($7ED000..$7ED1FF, 512 B)
 ; inside vanilla-free UNUSED_7EC900, strictly after ExtraMask_WramEnd and below $7EE000.
 !LENS_HDMA_WRAM_DEFINED     = 1

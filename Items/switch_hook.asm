@@ -14,13 +14,14 @@
 ; Step 5 (2026-11-15, "Like ages please"): pots and bushes are tile
 ; targets. The tip lifts the tile into a vanilla throwable sprite ($EC),
 ; the beat swaps with it, then the sprite breaks on landing (debris + SFX).
-; Signs and glove rocks are refused. Overworld (module $09, $1B=0, step 3):
+; Signs and glove rocks are refused. Overworld / Special Overworld
+; (modules $09 / $0B, $1B=0):
 ; the place key is area $8A instead of room $A0, there is no layer check,
-; every submodule cancels, and the overworld floor list is plain walkable
-; ground only. Link's landing must sit 16px inside the area's transition
-; thresholds, so the camera never needs to cross an area edge;
-; Overworld_OperateCameraScroll stops at the area bounds. Module $0B
-; (special overworld) is refused.
+; every submodule cancels, and the overworld floor list allows plain walkable
+; ground (plus deep water $08 while in Zora $02 or Mermaid $0E form).
+; Link's landing must sit 16px inside the area's transition thresholds,
+; so the camera never needs to cross an area edge; Overworld_OperateCameraScroll
+; stops at the area bounds.
 ; Link's feet occupy sprite Y+8..15, so Link Y = block Y-8.
 ; Both actors recompute $0642 from their own position every active frame,
 ; after Ancilla_Main, so a moved statue presses or releases a plate itself.
@@ -37,7 +38,10 @@
 ; $0269       : target sprite slot
 ; $026A/$026B : $E2/$E8 low bytes seen on the previous beat frame
 ; $026C       : 1 when the latched target is an enemy (step 4)
-; $0270       : 1 when the latched target is a pot/bush tile ($EC)
+; $026D       : slot+1 of last swapped enemy (0 = none)
+; $026E       : swapped enemy type
+; $026F-$0270 : 16-bit dungeon room word of last swapped enemy
+; SwitchHook_TileFlag ($7ECF30) : 1 when the latched target is a pot/bush tile ($EC)
 ; $07F8       : active-shot tag ($A5, zero otherwise)
 ; $07F9-$07FA : launch place key (dungeon room $A0, or overworld area $8A)
 ; $07FB       : launch layer
@@ -64,8 +68,11 @@ pullpc
 !SwitchHookEnemy  = $026C             ; 1 = latched target is an enemy
 !SwitchHookHeld   = $026D             ; slot+1 of the last swapped enemy (0 = none)
 !SwitchHookHeldType = $026E           ; its sprite type at the swap
-!SwitchHookHeldRoom = $026F           ; full dungeon room word at the swap
-!SwitchHookTile   = $0270             ; 1 = latched pot/bush throwable ($EC)
+!SwitchHookHeldRoom = $026F           ; full dungeon room word at the swap ($026F-$0270)
+if not(defined("SWITCH_HOOK_WRAM_DEFINED"))
+  SwitchHook_TileFlag = $7ECF30
+endif
+!SwitchHookTile   = SwitchHook_TileFlag ; 1 = latched pot/bush throwable ($EC)
 !SwitchHookStun   = $20               ; $0B58 after landing: ~64 frames
 !SwitchHookCling  = 17                ; Ages: 1+4+4+4+4 cling frames
 !SwitchHookRise   = 16                ; Ages: z -1/frame for 16 frames
@@ -84,7 +91,8 @@ pullpc
 !SH_SpawnSilent   = $068156           ; Sprite_SpawnThrowableTerrain_silently
 !SH_BreakSFX      = $1E               ; SFX2.1E: pot/bush shatter (ThrownItemSFX kind 2)
 
-assert !SwitchHookTile < $0800, "Switch Hook exceeds its WRAM reservation"
+assert !SwitchHookHeldRoom+1 < $0280, "Switch Hook exceeds its low-WRAM reservation"
+assert !SwitchHookTile < $7ED000, "Switch Hook tile flag exceeds its WRAM reservation"
 
 pushpc
 ; @hook SwitchHook_ResetSprite kind=jsl target=SwitchHook_ResetSprite
@@ -201,7 +209,7 @@ SwitchHook_Init:
   JSR SwitchHook_ItemAllowed : BCC .done
   STZ.w !SwitchHookBeat
   STZ.w !SwitchHookTarget
-  STZ.w !SwitchHookTile
+  LDA.b #$00 : STA.l !SwitchHookTile
   LDA.b $10 : STA.w !SwitchHookMode
   LDA.b $EE : STA.w !SwitchHookLayer
   JSR SwitchHook_PlaceKey
@@ -223,7 +231,7 @@ SwitchHook_Clear:
   ; Abort or finish: put both actors back on the ground.
   LDY.w !SwitchHookTarget
   LDA.b #$00 : STA.w SprHeight,Y
-  LDA.w !SwitchHookTile : BEQ .not_tile
+  LDA.l !SwitchHookTile : BEQ .not_tile
   ; Ages break-on-land (also cleans up an aborted lift): shatter $EC.
   JSR SwitchHook_SmashTileTarget
   BRA .grounded
@@ -241,7 +249,7 @@ SwitchHook_Clear:
   .idle
   STZ.w !SwitchHookActive
   STZ.w !SwitchHookEnemy
-  STZ.w !SwitchHookTile
+  LDA.b #$00 : STA.l !SwitchHookTile
   STZ.w !SwitchHookRoom : STZ.w !SwitchHookRoom+1
   STZ.w !SwitchHookLayer : STZ.w !SwitchHookMode
   REP #$30 : PLY : PLX : PLA
@@ -352,20 +360,24 @@ SwitchHook_SpriteContact:
   .switch
   JSL SwitchHook_TryExchange
   BCS .beat
+  LDA.w $0C54,X : BNE .continue       ; retracting after blocked landing on a swappable target
   JSL SwitchHook_TryTileExchange
+  BCS .beat
+  ; Non-swap hit (pickups $D8..$E5, Crystal/Minecart switches, Helmet Chuchus, bosses,
+  ; flying/reeling enemies): fall through to vanilla Hookshot sprite collision!
+  JSL Ancilla_CheckSpriteCollision_long
   BCC .continue
+  JML $08BDDC
   .beat
   JML $08BD9C                 ; beat started: draw the clinging hook only
 }
 
 SwitchHook_TileAnchor:
 {
-  LDA.w !SwitchHookActive : CMP.b #!SwitchHookTag : BEQ .retract
+  ; Switch Hook retains vanilla Hookshot $02F6 & $03 anchor grapple-pull parity
+  ; (posts, chests, blocks, switches) when no swap target was latched!
   LDA.w $0C5E,X : CMP.b #$04  ; replay original five bytes
   JML $08BECF
-  .retract
-  JSR SwitchHook_Retract
-  JML $08BEDC                 ; draw chain, never set $037E drag latch
 }
 
 ; M/X=8, DBR can be $08 or our code bank; X=hookshot ancilla.
@@ -397,7 +409,7 @@ SwitchHook_TryExchange:
   PLY : PLX : PLB : CLC : RTL
   .exchange
   ; Start the swap beat. Positions change only on the hidden swap frame.
-  STZ.w !SwitchHookTile
+  LDA.b #$00 : STA.l !SwitchHookTile
   TYA : STA.w !SwitchHookTarget
   LDA.b #$01 : STA.w !SwitchHookBeat
   LDA.b $E2 : STA.w !SwitchHookCamX
@@ -419,7 +431,7 @@ SwitchHook_Beat:
   PHB : PHK : PLB : PHY
   LDA.b $5D : CMP.b #$13 : BNE .abort
   LDY.w !SwitchHookTarget
-  LDA.w !SwitchHookTile : BNE .tile
+  LDA.l !SwitchHookTile : BNE .tile
   LDA.w !SwitchHookEnemy : BNE .enemy
   LDA.w SprState,Y : CMP.b #$09 : BNE .abort
   BRA .alive
@@ -757,7 +769,7 @@ SwitchHook_OverworldCameraStep:
   RTS
 }
 
-; Dungeon: module $07, $1B=1, layer and room keys. Overworld: module $09,
+; Dungeon: module $07, $1B=1, layer and room keys. Overworld/Special OW: module $09/$0B,
 ; $1B=0, area key only. X/Y preserved.
 SwitchHook_ContextValid:
 {
@@ -766,6 +778,7 @@ SwitchHook_ContextValid:
   LDA.b $5D : CMP.b #$13 : BNE .no
   JSR SwitchHook_ItemAllowed : BCC .no
   LDA.b $10 : CMP.b #$09 : BEQ .overworld
+  CMP.b #$0B : BEQ .overworld
   CMP.b #$07 : BNE .no
   LDA.b $1B : CMP.b #$01 : BNE .no
   LDA.b $EE : CMP.b #$02 : BCS .no
@@ -790,20 +803,27 @@ SwitchHook_Targets:
   db Sprite_SwapDiamond, $00               ; Ages Swap Diamond
 .end
 
-; Step 4: ordinary small enemies (vanilla IDs, none replaced by Oracle
-; sprites). All use hitbox class 0 (12x14), are not harmless, impervious or
-; deflecting, and their mains stop at Sprite_CheckIfActive outside state 9,
-; so the vanilla stun state $0B freezes their AI and contact damage.
-; Excluded types keep the step-3 pass-through. Reasons: STEP4_ENEMIES.md.
-SwitchHook_Enemies:
-  db $0D                                   ; Buzzblob
-  db $12                                   ; Moblin
-  db $20                                   ; Sluggula
-  db $26                                   ; Hardhat Beetle
-  db $4E, $4F                              ; Popo
-  db $6D                                   ; Rat
-  db $6E                                   ; Rope
-  db $8B                                   ; Gibdo
+; Sprites < $D5 that must never swap (bosses, multi-part enemies, switches,
+; hazards, projectiles, NPCs, rideables). Rejected non-swappable hits return CLC
+; without retracting so Hookshot collision handles pickups/switches/stuns cleanly.
+SwitchHook_NoSwapEnemies:
+  db $03                                   ; Portal Rod bolt
+  db $05                                   ; Helmet Chuchu (Hookshot strips helmet)
+  db $07, $0A                              ; Bean Vendor/Village Elder, Eon Owl/Kaepora
+  db $09, $0B, $0C                         ; Moldorm, Cucco, Octorok stone
+  db $15, $16, $1A, $1B, $1E, $1F          ; Antifairy, Elder, Smithy, Arrow, Crystal Switch, Sick Kid
+  db $21, $22, $25                         ; Water Switch, Tingle, Village Dog
+  db $28, $29, $2A, $2B, $2D, $2E, $2F     ; NPCs / Loomi / Epona
+  db $30, $31, $32, $33, $34, $35, $36, $37, $38, $39, $3A, $3B, $3C, $3D, $3E, $3F, $40
+  db $46                                   ; Ganondorf energy ball
+  db $50, $51, $52, $53, $54, $57, $59, $5A ; Cannonball, Armos, Collectible, Bosses, Garo NPC, Birds
+  db $61, $62, $65, $66, $67, $68, $69, $6C, $70
+  db $72, $73, $74, $75, $76, $77, $78, $79, $7A, $7B, $7D, $7E, $7F
+  db $82, $88, $89, $8A, $8C, $8D, $92, $93, $94, $95, $96, $97, $98
+  db $9E, $9F, $A0, $A2, $A3, $AD, $AF, $B0 ; Maku Tree, Scrub NPC, Octoboss, Minecart, LilyPad, Mineswitch, Track
+  db $B2, $B3, $B5, $B6, $B7, $B8, $B9, $BA, $BB, $BC
+  db $BD, $BE, $BF, $C0, $C1, $C2, $C3, $C4, $C5, $C6, $C8
+  db $CB, $CE, $CF, $D0, $D1, $D2, $D3, $D4
 .end
 
 ; Y = enemy slot; M/X=8. Hold the vanilla stun state with no movement:
@@ -914,33 +934,67 @@ SwitchHook_EnemyHoldsPlate:
 ; Statue SprFrame is its 0/1 grab flag; its own reset path clears it.
 SwitchHook_TargetValid:
 {
-  LDA.w SprState,Y : CMP.b #$09 : BNE .no
+  LDA.w SprState,Y : CMP.b #$09 : BEQ + : BRL .no : +
   STZ.b $09
   STZ.w !SwitchHookEnemy      ; read only once a beat starts
   PHX
   LDX.b #SwitchHook_Targets_end-SwitchHook_Targets-2
   LDA.w SprType,Y
   .scan
-  CMP.l SwitchHook_Targets,X : BEQ .found
+  CMP.l SwitchHook_Targets,X : BNE + : BRL .found : +
   DEX : DEX : BPL .scan
-  LDX.b #SwitchHook_Enemies_end-SwitchHook_Enemies-1
-  .enemy_scan
-  CMP.l SwitchHook_Enemies,X : BEQ .enemy
-  DEX : BPL .enemy_scan
   PLX
-  BRA .no
-  .enemy
+  ; General safe enemy gate: alive, <$D5 (excludes pickups $D8..$E5 & $EC),
+  ; not harmless ($0E40&$80), not impervious ($0E60&$40), not ignore/stasis
+  ; ($0F60&$C0), not boss-death ($0B6B&$02), and not in NoSwapEnemies/subtypes.
+  LDA.w SprType,Y : CMP.b #$D5 : BCC + : BRL .no : +
+  LDA.w SprHealth,Y : BNE + : BRL .no : +
+  LDA.w SprNbrOAM,Y : BPL + : BRL .no : +
+  LDA.w SprGfxProps,Y : BIT.b #$40 : BEQ + : BRL .no : +
+  LDA.w SprHitbox,Y : BIT.b #$C0 : BEQ + : BRL .no : +
+  LDA.w $0B6B,Y : BIT.b #$02 : BEQ + : BRL .no : +
+  LDA.w SprType,Y
+  CMP.b #$11 : BNE .chk14
+    LDA.w SprSubtype,Y : CMP.b #$02 : BCC .sub_ok
+    BRL .no
+  .chk14
+  CMP.b #$14 : BNE .chk2c
+    LDA.w SprSubtype,Y : CMP.b #$01 : BNE .sub_ok
+    BRL .no
+  .chk2c
+  CMP.b #$2C : BNE .chk47
+    LDA.w SprSubtype,Y : CMP.b #$01 : BNE .sub_ok
+    BRL .no
+  .chk47
+  CMP.b #$47 : BNE .chk86
+    LDA.w SprSubtype,Y : CMP.b #$02 : BCC .sub_ok
+    BRL .no
+  .chk86
+  CMP.b #$86 : BNE .sub_ok
+    LDA.w SprSubtype,Y : CMP.b #$01 : BNE .sub_ok
+    BRL .no
+  .sub_ok
+  LDA.w SprType,Y
+  PHX
+  LDX.b #SwitchHook_NoSwapEnemies_end-SwitchHook_NoSwapEnemies-1
+  .enemy_scan
+  CMP.l SwitchHook_NoSwapEnemies,X : BEQ .denied
+  DEX : BPL .enemy_scan
   PLX
   INC.w !SwitchHookEnemy      ; enemy: hit box is the 16x16 base
   STZ.b $08
   BRA .kind
+  .denied
+  PLX
+  BRL .no
   .found
   LDA.l SwitchHook_Targets+1,X : STA.b $08
   PLX
   LDA.w SprType,Y : CMP.b #!SwitchHookStatue : BNE .kind
-  LDA.w SprFrame,Y : CMP.b #!Stone_Marker : BEQ .no
+  LDA.w SprFrame,Y : CMP.b #!Stone_Marker : BNE .kind
+  BRL .no
   .kind
-  LDA.w SprFloor,Y : CMP.b $EE : BNE .no
+  LDA.w SprFloor,Y : CMP.b $EE : BEQ + : BRL .no : +
   LDA.w SprY,Y : STA.b $0A
   LDA.w SprYH,Y : STA.b $0B
   LDA.w SprX,Y : STA.b $0C
@@ -952,13 +1006,11 @@ SwitchHook_TargetValid:
   CLC : RTS
   .contact
   LDA.w !SwitchHookEnemy : BEQ .object
-  ; Enemy: alive, grounded, not recoiling, dying, bulletproof or impervious.
-  ; Moving and AI timers are allowed: the latch freezes them.
-  LDA.w SprHealth,Y : BEQ .blocked
+  ; Enemy: grounded, not recoiling, dying or bulletproof; non-grounded/reeling
+  ; foes return CLC (.no) without retracting so Hookshot stuns them cleanly.
   LDA.w SprHeight,Y : ORA.w SprRecoil,Y : ORA.w SprDeath,Y
-  ORA.w SprBulletproof,Y : BNE .blocked
-  LDA.w SprGfxProps,Y : AND.b #$40 : BNE .blocked
-  BRA .landing
+  ORA.w SprBulletproof,Y : BEQ .landing
+  BRA .no
   .object
   LDA.w SprHeight,Y : ORA.w SprXSpeed,Y : ORA.w SprYSpeed,Y
   ORA.w SprTimerA,Y : ORA.w SprMiscC,Y : BNE .blocked
@@ -1067,11 +1119,13 @@ SwitchHook_FootprintSafe:
   LDA.b $1B : BEQ .overworld
   LDA.w $0FA5 : BEQ .safe
   CMP.b #$09 : BEQ .safe      ; shallow water
-  CMP.b #$08 : BNE +          ; deep water allowed in Zora form
+  CMP.b #$08 : BNE +          ; deep water allowed in Zora ($02) or Mermaid ($0E) form
     LDA.l $7E02B2 : CMP.b #$02 : BEQ .safe
+    CMP.b #$0E : BEQ .safe
     BRA .no
   +
   CMP.b #$0E : BEQ .safe      ; ice
+  CMP.b #$0F : BEQ .safe      ; ice variant $0F
   CMP.b #$23 : BEQ .safe      ; floor switch variants
   CMP.b #$24 : BEQ .safe
   CMP.b #$25 : BEQ .safe
@@ -1082,11 +1136,15 @@ SwitchHook_FootprintSafe:
   .no
   CLC : RTS
   .overworld
-  ; usdasm bank_07 overworld tile behaviors: plainly walkable ground only.
-  ; Deep water $08, pits $20, ledges $28-$2F, slopes, walls $01-$03,
-  ; liftables, chests, stairs, warps and every other type are refused.
+  ; usdasm bank_07 overworld tile behaviors: plainly walkable ground, plus deep
+  ; water $08 when Zora ($02) or Mermaid ($0E) form is active.
   LDA.w $0FA5 : BEQ .safe     ; ground, sand, bridge
   CMP.b #$09 : BEQ .safe      ; shallow water
+  CMP.b #$08 : BNE +
+    LDA.l $7E02B2 : CMP.b #$02 : BEQ .safe
+    CMP.b #$0E : BEQ .safe
+    BRA .no
+  +
   CMP.b #$40 : BEQ .safe      ; thick grass
   CMP.b #$48 : BEQ .safe      ; diggable ground
   CMP.b #$4A : BEQ .safe      ; diggable ground
@@ -1148,7 +1206,7 @@ SwitchHook_TryTileExchange:
   ; Y = new $EC slot.
   STY.w !SwitchHookTarget
   STZ.w !SwitchHookEnemy
-  LDA.b #$01 : STA.w !SwitchHookTile
+  LDA.b #$01 : STA.l !SwitchHookTile
   LDA.b #$01 : STA.w !SwitchHookBeat
   LDA.b $E2 : STA.w !SwitchHookCamX
   LDA.b $E8 : STA.w !SwitchHookCamY
@@ -1157,7 +1215,7 @@ SwitchHook_TryTileExchange:
   LDA.b #$01 : STA.w $037B
   PLY : PLX : PLB : SEC : RTL
   .no
-  STZ.w !SwitchHookTile
+  LDA.b #$00 : STA.l !SwitchHookTile
   PLY : PLX : PLB : CLC : RTL
 }
 
