@@ -29,6 +29,13 @@ Commands:
       deadline the wrapper stops CMD's process group first, then the Mesens.
   native_session.py register --registry FILE --socket PATH [--since EPOCH] [--timeout SEC]
   native_session.py teardown --registry FILE
+  native_session.py list [--hours 24] [--json]
+  native_session.py gc [--apply]
+      One record per session in scratchpad/native_sessions/ (Scripts/Agents/session_records.py):
+      ID <owner>_<purpose>_<yyyymmdd-hhmmss>-<4 hex>, state, host, run folder, each Mesen
+      (pid, socket, pinned runtime), teardown. Each Mesen is put on the Probes page while
+      it runs (OOS_NATIVE_SPECTATE=0 turns that off). Profiles launched without --home live in
+      <run-dir>/mesen-homes/ and lose their copied runtime libraries at teardown.
       Manual cleanup when a wrapper was killed with SIGKILL and could not
       run its own teardown.
 Exit codes for `run`: CMD's code; 124 deadline; 128+N on signal N; 3 lock wait
@@ -45,13 +52,11 @@ import fcntl
 import importlib.util
 import json
 import os
-import re
 import signal
 import subprocess
 import sys
 import threading
 import time
-import uuid
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -69,6 +74,10 @@ START_SLACK = 2.0
 _spec = importlib.util.spec_from_file_location("heavy_lock", Path(__file__).with_name("heavy_lock.py"))
 heavy_lock = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(heavy_lock)
+_spec = importlib.util.spec_from_file_location("session_records", Path(__file__).with_name("session_records.py"))
+records = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(records)
+RUN_DIR_ENV = "OOS_NATIVE_SESSION_RUN_DIR"
 
 
 class SessionInterrupted(BaseException):
@@ -325,15 +334,16 @@ class NativeSession:
     def __init__(self, owner: str, purpose: str, run_dir, deadline: float = 600.0,
                  wait: float = 3600.0, poll: float = 10.0, term_wait: float = TERM_WAIT,
                  lane: str = "mesen"):
-        slug = re.sub(r"[^A-Za-z0-9]+", "-", owner).strip("-").lower()[:20] or "agent"
-        stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-        self.instance = f"{slug}-{stamp}-{uuid.uuid4().hex[:8]}"
+        self.instance = records.new_session_id(owner, purpose)
         self.owner, self.purpose = owner, purpose
         self.run_dir = Path(run_dir)
         self.deadline, self.wait, self.poll, self.term_wait = deadline, wait, poll, term_wait
         self.lane = _effective_lane(lane)
         inherited = os.environ.get(REGISTRY_ENV)
         self.nested = inherited is not None
+        # Nested sessions report their Mesens into the parent's record.
+        self.record_id = os.environ.get(INSTANCE_ENV, self.instance) if self.nested else self.instance
+        self.exit_code: int | None = None
         self.registry = Registry(Path(inherited) if inherited else self.run_dir / "owned_pids.jsonl")
         self.log_path = self.run_dir / "session.log"
         self.token: str | None = None
@@ -372,6 +382,9 @@ class NativeSession:
         self.log(f"start: owner {self.owner}, purpose {self.purpose}, pid {os.getpid()}, "
                  f"lane {self.lane}, deadline {self.deadline:g}s, registry {self.registry.path}"
                  + (" (nested; the parent session holds the lock)" if self.nested else ""))
+        if not self.nested:
+            records.start(self.instance, owner=self.owner, purpose=self.purpose, lane=self.lane,
+                          run_dir=self.run_dir, deadline=self.deadline, pid=os.getpid())
         for sig in CANCEL_SIGNALS:
             self._saved_handlers[sig] = signal.signal(sig, self._raise_for)
         self._saved_handlers[signal.SIGALRM] = signal.signal(signal.SIGALRM, self._raise_deadline)
@@ -383,6 +396,7 @@ class NativeSession:
                 if self.token is None:
                     raise SessionInterrupted(f"{self.lane} lock not free before the wait ran out", 3)
                 self.log(f"{self.lane} lock acquired")
+                records.set_state(self.instance, "running")
             if self.deadline > 0:
                 signal.setitimer(signal.ITIMER_REAL, self.deadline)
         except BaseException:
@@ -393,8 +407,10 @@ class NativeSession:
     def __exit__(self, exc_type, exc, tb):
         if isinstance(exc, SessionInterrupted):
             self.log(f"interrupted: {exc.reason}")
+            self._final_state = "interrupted"
         elif exc is not None:
             self.log(f"error: {exc_type.__name__}: {exc}")
+            self._final_state = "failed"
         self.close()
         if exc is None and self._deferred:
             signum = self._deferred[0]
@@ -415,6 +431,8 @@ class NativeSession:
             cmd += ["--home", str(home)]
         launch_env = dict(os.environ if env is None else env)
         launch_env.pop(REGISTRY_ENV, None)
+        if home is None:
+            launch_env[RUN_DIR_ENV] = str(self.run_dir.resolve())
         launch_env["OOS_NATIVE_SESSION_OWNER_PID"] = str(os.getpid())
         since = time.time()
         with (self.run_dir / f"launch-{self._launches}.log").open("w") as out:
@@ -429,7 +447,13 @@ class NativeSession:
             self.log(f"register failed: {error}. Kept as pending; teardown checks it again.")
             raise
         self.log(f"registered pid {pid} ({socket})")
+        self._record_mesen(pid, socket)
         return pid
+
+    def _record_mesen(self, pid: int, socket) -> None:
+        entry = records.add_mesen(self.record_id, pid, str(socket), f"{self.owner} · {self.purpose}")
+        self.log(f"session {self.record_id}: {entry['runtime']}"
+                 + (", on the Probes page" if entry["spectator"] else ""))
 
     def close(self) -> None:
         """Teardown. Safe to call twice; cancel signals are deferred meanwhile."""
@@ -460,6 +484,19 @@ class NativeSession:
                 lock = "lock released" if released else "lock release refused"
             self.teardown_result = dict(result, lock=lock, unresolved=unresolved,
                                         clean=clean and lock != "lock release refused")
+            if not result["running"]:
+                trimmed = records.trim_homes(self.run_dir)
+                if trimmed:
+                    self.log(f"trimmed {trimmed // (1 << 20)} MiB of runtime libraries from profiles")
+            if not self.nested:
+                state = getattr(self, "_final_state", None)
+                if state is None:
+                    state = "done" if self.exit_code in (None, 0) else "failed"
+                if not self.teardown_result["clean"]:
+                    state = "cleanup-failed"
+                records.finish(self.instance, state,
+                               {k: self.teardown_result[k] for k in ("stopped", "gone", "running", "lock", "clean")
+                                if k in self.teardown_result}, self.exit_code)
             extra = []
             if result["gone"]:
                 extra.append(f"{result['gone']} already exited")
@@ -543,6 +580,7 @@ def cmd_run(args) -> int:
         with session:
             env = dict(os.environ, **{REGISTRY_ENV: str(session.registry.path),
                                       INSTANCE_ENV: session.instance,
+                                      RUN_DIR_ENV: str(session.run_dir.resolve()),
                                       "OOS_NATIVE_SESSION_OWNER_PID": str(os.getpid())})
             child = subprocess.Popen(command, env=env, start_new_session=True)
             try:
@@ -553,6 +591,7 @@ def cmd_run(args) -> int:
                 session.defer_cancels()
                 session.group_clean = _stop_group(child, session.log)
                 code = child.poll()
+                session.exit_code = code
             session.log(f"command exited: {code}")
         return code
     except CleanupError:
@@ -569,7 +608,36 @@ def cmd_register(args) -> int:
     except LaunchError as error:
         print(f"register failed: {error}", file=sys.stderr)
         return 1
+    if instance != "unknown":
+        record = records.load(instance) or {}
+        label = f"{record.get('owner', 'agent')} · {record.get('purpose', '')}".strip(" ·")
+        records.add_mesen(instance, pid, str(args.socket), label)
     print(pid)
+    return 0
+
+
+def cmd_list(args) -> int:
+    rows = records.records(include_old_hours=args.hours)
+    if args.json:
+        print(json.dumps(rows, indent=2))
+        return 0
+    if not rows:
+        print(f"no sessions in {records.records_dir()} (last {args.hours:g} h)")
+        return 0
+    for r in rows:
+        mesens = r.get("mesens", [])
+        runtime = mesens[-1].get("runtime", "") if mesens else ""
+        print(f"{r.get('shown_state', '?'):14} {r['id']:62} {r.get('host', ''):12} "
+              f"{len(mesens)} mesen  {runtime}")
+    return 0
+
+
+def cmd_gc(args) -> int:
+    result = records.gc(apply=args.apply)
+    print(json.dumps(result, indent=2))
+    if not args.apply and (result["stale_endpoints"] or result["orphaned_sessions"]):
+        print("dry run; add --apply to remove stale status/socket files and mark orphaned records",
+              file=sys.stderr)
     return 0
 
 
@@ -602,8 +670,14 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--timeout", type=float, default=30)
     t = sub.add_parser("teardown")
     t.add_argument("--registry", required=True)
+    ls = sub.add_parser("list", help="Active sessions plus those started in the last --hours")
+    ls.add_argument("--hours", type=float, default=24)
+    ls.add_argument("--json", action="store_true")
+    gc = sub.add_parser("gc", help="Find stale Mesen status/socket files and orphaned session records")
+    gc.add_argument("--apply", action="store_true")
     args = ap.parse_args(argv)
-    return {"run": cmd_run, "register": cmd_register, "teardown": cmd_teardown}[args.cmd](args)
+    return {"run": cmd_run, "register": cmd_register, "teardown": cmd_teardown,
+            "list": cmd_list, "gc": cmd_gc}[args.cmd](args)
 
 
 if __name__ == "__main__":

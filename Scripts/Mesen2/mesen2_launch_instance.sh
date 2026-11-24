@@ -14,6 +14,7 @@ OPTIONS:
   --title TITLE          Window title suffix (default: instance name)
   --source NAME          Agent source tag (default: agent; used in default instance name)
   --rom PATH             ROM to load (default: Roms/oos168x.sfc)
+  --load-state PATH      Load a .mss save-state once the socket becomes ready
   --seed-project-states  Seed F-key slots from Roms/SaveStates/<rom-base>/ into isolated SaveStates (opt-in).
   --no-seed-project-states
                          Do not seed project slot files into isolated SaveStates.
@@ -64,6 +65,7 @@ HOME_DIR_SET=0
 SOCKET_PATH=""
 SOCKET_PATH_SET=0
 APP_PATH="/Applications/Mesen2 OOS.app"
+APP_SET=0
 HEADLESS=0
 NO_SAVE_SETTINGS=0
 ALLOW_DEFAULT_PROFILE=0
@@ -76,6 +78,7 @@ SETTINGS_STATUS=""
 INSTANCE_GUID=""
 INSTANCE_GUID_SET=0
 SEED_PROJECT_STATES=0
+LOAD_STATE=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -84,6 +87,7 @@ while [[ $# -gt 0 ]]; do
     --title) TITLE="$2"; shift 2 ;;
     --source) SOURCE="$2"; shift 2 ;;
     --rom) ROM_PATH="$2"; shift 2 ;;
+    --load-state) LOAD_STATE="$2"; shift 2 ;;
     --seed-project-states) SEED_PROJECT_STATES=1; shift ;;
     --no-seed-project-states) SEED_PROJECT_STATES=0; shift ;;
     --no-state-set) NO_STATE_SET=1; shift ;;
@@ -100,7 +104,7 @@ while [[ $# -gt 0 ]]; do
     --home) HOME_DIR="$2"; HOME_DIR_SET=1; shift 2 ;;
     --socket) SOCKET_PATH="$2"; SOCKET_PATH_SET=1; shift 2 ;;
     --instance-guid) INSTANCE_GUID="$2"; INSTANCE_GUID_SET=1; shift 2 ;;
-    --app) APP_PATH="$2"; shift 2 ;;
+    --app) APP_PATH="$2"; APP_SET=1; shift 2 ;;
     --headless) HEADLESS=1; shift ;;
     --no-save-settings) NO_SAVE_SETTINGS=1; shift ;;
     --copy-settings) COPY_SETTINGS=1; shift ;;
@@ -203,12 +207,21 @@ if [[ "${ROM_BASE}" == *test* || "${ROM_BASE}" == "oos91x" || "${ROM_BASE}" =~ ^
   exit 1
 fi
 
-if [[ -z "${HOME_DIR}" ]]; then
-  if [[ "$(uname -s)" == "Darwin" ]]; then
-    HOME_DIR="${HOME}/Library/Application Support/Mesen2-instances/${INSTANCE}"
+# Inside `native_session.py run` a profile without --home lives in the run folder,
+# so it is kept with the receipt and teardown can trim its runtime libraries;
+# otherwise each run left a folder in Mesen2-instances (427 by 2026-11-24).
+default_home_dir() {
+  if [[ -n "${OOS_NATIVE_SESSION_RUN_DIR:-}" ]]; then
+    printf '%s' "${OOS_NATIVE_SESSION_RUN_DIR}/mesen-homes/${INSTANCE}"
+  elif [[ "$(uname -s)" == "Darwin" ]]; then
+    printf '%s' "${HOME}/Library/Application Support/Mesen2-instances/${INSTANCE}"
   else
-    HOME_DIR="${HOME}/.config/Mesen2-instances/${INSTANCE}"
+    printf '%s' "${HOME}/.config/Mesen2-instances/${INSTANCE}"
   fi
+}
+
+if [[ -z "${HOME_DIR}" ]]; then
+  HOME_DIR="$(default_home_dir)"
 fi
 
 if [[ -z "${SOCKET_PATH}" ]]; then
@@ -230,11 +243,7 @@ if [[ -S "${SOCKET_PATH}" ]]; then
       TITLE="${INSTANCE}"
     fi
     if [[ "${HOME_DIR_SET}" -eq 0 ]]; then
-      if [[ "$(uname -s)" == "Darwin" ]]; then
-        HOME_DIR="${HOME}/Library/Application Support/Mesen2-instances/${INSTANCE}"
-      else
-        HOME_DIR="${HOME}/.config/Mesen2-instances/${INSTANCE}"
-      fi
+      HOME_DIR="$(default_home_dir)"
     fi
     if [[ "${SOCKET_PATH_SET}" -eq 0 ]]; then
       SOCKET_PATH="/tmp/mesen2-${INSTANCE}.sock"
@@ -406,6 +415,23 @@ if [[ "${NO_STATE_SET}" -eq 0 ]]; then
   exit 2
 fi
 
+# Headless agent runs use the pinned copy (Scripts/Mesen2/mesen2_agent_runtime.py)
+# so a running test never blocks an app install and the receipt names the build.
+# OOS_MESEN_AGENT_APP overrides; --app always wins; GUI launches keep /Applications.
+RUNTIME_NOTE="installed app"
+if [[ "${APP_SET}" -eq 0 && "${HEADLESS}" -eq 1 ]]; then
+  if [[ -n "${OOS_MESEN_AGENT_APP:-}" ]]; then
+    APP_PATH="${OOS_MESEN_AGENT_APP}"
+    RUNTIME_NOTE="OOS_MESEN_AGENT_APP"
+  else
+    runtimes="${OOS_MESEN_RUNTIMES:-${HOME}/.local/share/mesen2-oos/runtimes}"
+    if [[ -L "${runtimes}/current" && -d "${runtimes}/current/Mesen2 OOS.app" ]]; then
+      APP_PATH="${runtimes}/$(readlink "${runtimes}/current")/Mesen2 OOS.app"
+      RUNTIME_NOTE="pinned $(readlink "${runtimes}/current")"
+    fi
+  fi
+fi
+
 MESEN_BIN=""
 if [[ -d "${APP_PATH}" ]]; then
   for candidate in \
@@ -460,6 +486,7 @@ echo "Settings: ${SETTINGS_STATUS}"
 echo "Home:     ${HOME_DIR}"
 echo "Socket:   ${SOCKET_PATH}"
 echo "Binary:   ${MESEN_BIN}"
+echo "Runtime:  ${RUNTIME_NOTE}"
 echo "GUID:     ${MESEN2_INSTANCE_GUID}"
 echo "==================================="
 
@@ -537,6 +564,24 @@ if [[ "${REGISTER}" -eq 1 ]]; then
       --app-path "${APP_PATH}" \
       --active \
       --source "${SOURCE}" || true
+  fi
+fi
+
+if [[ -n "${LOAD_STATE}" ]]; then
+  if [[ ! -f "${LOAD_STATE}" ]]; then
+    echo "Error: --load-state file not found: ${LOAD_STATE}" >&2
+    exit 1
+  fi
+  for _ in {1..40}; do
+    if [[ -S "${SOCKET_PATH}" ]]; then
+      break
+    fi
+    sleep 0.25
+  done
+  if [[ -S "${SOCKET_PATH}" ]]; then
+    python3 "${ROOT_DIR}/Scripts/Mesen2/mesen2_client.py" --socket "${SOCKET_PATH}" load "${LOAD_STATE}" || true
+  else
+    echo "Warning: socket ${SOCKET_PATH} did not appear; skipped --load-state ${LOAD_STATE}" >&2
   fi
 fi
 
