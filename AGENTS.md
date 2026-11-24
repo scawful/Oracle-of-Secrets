@@ -22,7 +22,7 @@ done). Preserve shared dirty work. Find when a bug came in with git history
 (`git log -S`, `git bisect`), not with saved ROM copies.
 Authorized shared asset/settings/app changes need before/after hashes and rollback.
 Unexpected hash change: stop, restore, report.
-Follow `AGENT_STORAGE_HYGIENE.md`, including its chat/worktree archive gate.
+Follow `AGENT_STORAGE_HYGIENE.md`: remove clean merged worktrees immediately after merge (`git worktree remove` + `git branch -d`); use the preservation gate only for unmerged, dirty, or unique-data worktrees.
 Never launch, stop or alter scawful's `oos-rc-play` session.
 
 ## Playtest quick fixes
