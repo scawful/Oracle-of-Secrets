@@ -88,6 +88,23 @@ if not(defined("EXTRA_MASK_WRAM_DEFINED"))
   ExtraMask_WramEnd        = $7ECF30
 endif
 
+if not(defined("RINGS_POLISH_WRAM_DEFINED"))
+  RingsPolish_WramStart    = $7ECF40
+  Ring_ActiveFlashTimer    = $7ECF40 ; 1B: 0..16f Link proc glint countdown
+  Ring_ActiveFlashStyle    = $7ECF41 ; 1B: OAM palette bits ($02/$04/$06/$08)
+  Ring_SfxCooldown         = $7ECF42 ; 1B: 0..32f anti-spam cooldown for ring SFX
+  Ring_PrevEquipped        = $7ECF43 ; 1B: last RingSlot1 seen in FrameTick
+  Ring_HeartTimer          = $7ECF44 ; 1B: 0..63 smooth +1 HP tick counter
+  Ring_BlastBurstTimer     = $7ECF45 ; 1B: 0..12f Blast Bomb/Bombchu ember burst
+  Ring_BlastBurstXLo       = $7ECF46 ; 1B: 16-bit world X of exploding Bomb/Bombchu
+  Ring_BlastBurstXHi       = $7ECF47
+  Ring_BlastBurstYLo       = $7ECF48 ; 1B: 16-bit world Y of exploding Bomb/Bombchu
+  Ring_BlastBurstYHi       = $7ECF49
+  Ring_ChargeReadyChime    = $7ECF4A ; 1B: 1-shot latch once $79 >= #$30
+  RingsPolish_WramEnd      = $7ECF4B
+  assert RingsPolish_WramEnd <= $7ECF50
+endif
+
 !EXTRA_MASKS_DEFINED    = 1
 
 !MaskID_Stalfos         = $0B
@@ -99,9 +116,17 @@ endif
 !MaskBank_FierceDeity   = $7D
 !MaskPal_Offset         = $F000
 
+!RingID_Power           = $02
+!RingID_Armor           = $03
+!RingID_Heart           = $04
+!RingID_Light           = $05
+!RingID_Blast           = $06
+!RingID_Steadfast       = $07
 !RingID_Mana            = $08
 !RingID_Charge          = $09
 !RingID_Whisp           = $0A
+
+!HeartRing_Interval     = 64      ; +1 HP every 64 frames (~1.07s) up to MAXHP
 
 !ExtraOamAllocB         = $0DBA84 ; vanilla OAM_AllocateFromRegionB (behind Link)
 !ExtraOamAllocC         = $0DBA88 ; vanilla OAM_AllocateFromRegionC (front of Link)
@@ -394,7 +419,7 @@ EquipExt_Name34: dw "__WHISP_RING__"
 
 EquipExt_Desc32: dw "__REGENERATES_MP__"
 EquipExt_Desc33: dw "_FAST_SPIN_CHARGE_"
-EquipExt_Desc34: dw "_JINX_._SPIKE_SAFE"
+EquipExt_Desc34: dw "NO_CURSE_OR_SPIKES"
 pulltable
 
 ; ------------------------------------------------------------------------------
@@ -429,6 +454,11 @@ ExtraMasks_ClearAll:
   STA.l ExtraMask_WramStart, X
   DEX : BPL .clr
   LDA.b #$FF : STA.l FrogTongue_GrabSlot
+  LDX.w #$000F
+  LDA.b #$00
+.clr_rings
+  STA.l $7ECF40, X
+  DEX : BPL .clr_rings
   REP #$30 : PLX : PLA : PLP
   RTL
 }
@@ -642,7 +672,9 @@ ExtraMasks_ContactDamageGuard:
   LDA.l RingSlot1 : CMP.b #!RingID_Whisp : BNE .allow
     LDA.l $7E0E20, X
     JSR ExtraMasks_IsWhispHazard_Near
-    BCS .blocked
+    BCC .allow
+      JSR Ring_OnWhispWard_Near
+      BRA .blocked
 
 .allow
   LDA.b #$00
@@ -779,6 +811,11 @@ ExtraRings_CheckMana:
   CMP.b #!ManaRing_Interval : BCC .store
     LDA.b #$00 : STA.l ManaRing_Timer
     LDA.l MagicPower : INC A : STA.l MagicPower
+    LDA.b #$08 : STA.l Ring_ActiveFlashTimer
+    LDA.b #$08 : STA.l Ring_ActiveFlashStyle
+    LDA.l $7E012F : BNE .done
+      LDA.b #$1D : STA.l $7E012F        ; SFX3.$1D subtle magic meter pulse
+.done
     RTL
 .store
   STA.l ManaRing_Timer
@@ -788,14 +825,169 @@ ExtraRings_CheckMana:
   RTL
 }
 
+; Smooth +1 HP every 64 frames up to MAXHP while wearing Heart Ring ($04).
+; Called from ExtraMasks_FrameTick during active gameplay ($10=$07/$09/$0B, CURHP > 0).
+ExtraRings_CheckHeart_Near:
+{
+  LDA.l RingSlot1 : CMP.b #!RingID_Heart : BNE .reset
+  LDA.l $7EF36D : BEQ .reset
+  CMP.l $7EF36C : BCS .reset
+  LDA.l Ring_HeartTimer : INC A
+  CMP.b #!HeartRing_Interval : BCC .store
+    LDA.b #$00 : STA.l Ring_HeartTimer
+    LDA.l $7EF36D : INC A : STA.l $7EF36D
+    LDA.b #$08 : STA.l Ring_ActiveFlashTimer
+    LDA.b #$02 : STA.l Ring_ActiveFlashStyle
+    LDA.w $012F : BNE .done
+      LDA.b #$0D : STA.w $012F          ; SFX3.$0D soft HUD heart blip
+.done
+    RTS
+.store
+  STA.l Ring_HeartTimer
+  RTS
+.reset
+  LDA.b #$00 : STA.l Ring_HeartTimer
+  RTS
+}
+
+; Shared Whisp Ring ($0A) ward feedback: violet sparkle + gated SFX3.$30.
+; DBR-agnostic (.l addressing); preserves X, Y, DBR.
+Ring_OnWhispWard_Near:
+{
+  LDA.b #10 : STA.l Ring_ActiveFlashTimer
+  LDA.b #$08 : STA.l Ring_ActiveFlashStyle
+  LDA.l Ring_SfxCooldown : BNE .done
+    LDA.b #$30 : STA.l $7E012F          ; SFX3.$30 magic ward zap/plop
+    LDA.b #24 : STA.l Ring_SfxCooldown
+.done
+  RTS
+}
+
+; Power Ring ($02) strike feedback: gold glint + gated SFX3.$25. Preserves A/X/Y/DBR/P.
+Ring_OnPowerStrike_Long:
+{
+  PHP : PHA
+  SEP #$30
+  LDA.b #$08 : STA.l Ring_ActiveFlashTimer
+  LDA.b #$04 : STA.l Ring_ActiveFlashStyle
+  LDA.l Ring_SfxCooldown : BNE .done
+    LDA.b #$25 : STA.l $7E012F          ; SFX3.$25 heavy impact chime
+    LDA.b #16 : STA.l Ring_SfxCooldown
+.done
+  PLA : PLP
+  RTL
+}
+
+; Armor Ring ($03) parry feedback: blue parry glint + gated SFX2.$05. Preserves A/X/Y/DBR/P.
+Ring_OnArmorParry_Long:
+{
+  PHP : PHA
+  SEP #$30
+  LDA.b #10 : STA.l Ring_ActiveFlashTimer
+  LDA.b #$08 : STA.l Ring_ActiveFlashStyle
+  LDA.l Ring_SfxCooldown : BNE .done
+    LDA.b #$05 : STA.l $7E012E          ; SFX2.$05 shield/armor clink
+    LDA.b #24 : STA.l Ring_SfxCooldown
+.done
+  PLA : PLP
+  RTL
+}
+
+; Steadfast Ring ($07) brace feedback: green brace glint + gated SFX2.$22. Preserves A/X/Y/DBR/P.
+Ring_OnSteadfastBrace_Long:
+{
+  PHP : PHA
+  SEP #$30
+  LDA.b #$08 : STA.l Ring_ActiveFlashTimer
+  LDA.b #$06 : STA.l Ring_ActiveFlashStyle
+  LDA.l Ring_SfxCooldown : BNE .done
+    LDA.b #$22 : STA.l $7E012E          ; SFX2.$22 firm stance thud
+    LDA.b #16 : STA.l Ring_SfxCooldown
+.done
+  PLA : PLP
+  RTL
+}
+
+; Light Ring ($05) sword beam glint when firing below full HP. Preserves A/X/Y/DBR/P.
+Ring_OnLightBeam_Long:
+{
+  PHP : PHA
+  SEP #$30
+  LDA.b #$08 : STA.l Ring_ActiveFlashTimer
+  LDA.b #$04 : STA.l Ring_ActiveFlashStyle
+  PLA : PLP
+  RTL
+}
+
+; Blast Ring ($06) Bomb/Bombchu ember burst at ancilla slot X + gated SFX2.$2A.
+; DBR-agnostic; preserves X, Y, DBR.
+Ring_TriggerBlastBurst_Near:
+{
+  LDA.l Ring_BlastBurstTimer : BNE .sfx_only
+    LDA.l $7E0C04, X : STA.l Ring_BlastBurstXLo
+    LDA.l $7E0C18, X : STA.l Ring_BlastBurstXHi
+    LDA.l $7E0BFA, X : STA.l Ring_BlastBurstYLo
+    LDA.l $7E0C0E, X : STA.l Ring_BlastBurstYHi
+    LDA.b #12 : STA.l Ring_BlastBurstTimer
+.sfx_only
+  LDA.l Ring_SfxCooldown : BNE .done
+    LDA.b #$2A : STA.l $7E012E          ; SFX2.$2A fire splash / Bombos spell
+    LDA.b #24 : STA.l Ring_SfxCooldown
+.done
+  RTS
+}
+
+; Called from MagicRing_CheckForBlast ($06ECBF) when Bomb/Bombchu ($07) damages a sprite.
+; Reads ancilla slot from $0FB6. Preserves X, Y, DBR, P.
+Ring_OnBlastHit_Long:
+{
+  PHP : PHX
+  SEP #$30
+  LDA.l $7E0FB6
+  CMP.b #$0A : BCS .sfx_fallback
+    TAX
+    JSR Ring_TriggerBlastBurst_Near
+    BRA .done
+.sfx_fallback
+  LDA.l Ring_SfxCooldown : BNE .done
+    LDA.b #$2A : STA.l $7E012E
+    LDA.b #24 : STA.l Ring_SfxCooldown
+.done
+  PLX : PLP
+  RTL
+}
+
+; Scans ancilla slots 0..9 for exploding Bomb/Bombchu ($0C4A == $07, $0C5E == $01)
+; so empty-room detonations still emit the Blast ember burst + SFX2.$2A.
+Ring_CheckBlastDetonation_Near:
+{
+  LDX.b #$09
+.scan
+  LDA.l $7E0C4A, X : CMP.b #$07 : BNE .next
+  LDA.l $7E0C5E, X : CMP.b #$01 : BNE .next
+    JSR Ring_TriggerBlastBurst_Near
+    RTS
+.next
+  DEX : BPL .scan
+  RTS
+}
+
 ChargeRing_TickSpinCharge:
 {
   INC.b $79
   LDA.l RingSlot1 : CMP.b #!RingID_Charge : BNE .done
   LDA.b $79
-  CMP.b #$30 : BEQ .done
+  CMP.b #$30 : BEQ .chk_chime
   CMP.b #$40 : BCS .done
     INC.b $79
+    LDA.b $79
+.chk_chime
+  CMP.b #$30 : BCC .done
+  LDA.l Ring_ChargeReadyChime : BNE .done
+    LDA.b #$01 : STA.l Ring_ChargeReadyChime
+    LDA.b #12 : STA.l Ring_ActiveFlashTimer
+    LDA.b #$04 : STA.l Ring_ActiveFlashStyle
+    LDA.b #$2A : STA.l $7E012F          ; SFX3.$2A charged spin chime alongside SFX2.$37
 .done
   LDA.b $79
   RTL
@@ -804,6 +996,7 @@ ChargeRing_TickSpinCharge:
 WhispRing_AntifairyDrain:
 {
   LDA.l RingSlot1 : CMP.b #!RingID_Whisp : BNE .vanilla
+    JSR Ring_OnWhispWard_Near
     JML $06A538
 .vanilla
   LDA.l $7EF36E
@@ -813,6 +1006,7 @@ WhispRing_AntifairyDrain:
 WhispRing_BunnyBeamGuard:
 {
   LDA.l RingSlot1 : CMP.b #!RingID_Whisp : BNE .vanilla
+    JSR Ring_OnWhispWard_Near
     JML $1D8647
 .vanilla
   STZ.w $0DD0, X
@@ -989,10 +1183,50 @@ ExtraMasks_FrameTick:
   ; Decrement Tempest impact/vaporize burst timer when Tempest itself is idle
   LDA.l HelixTempest_BurstTimer : BEQ + : DEC : STA.l HelixTempest_BurstTimer : +
 
-  ; Whisp Ring passive jinx/curse guard
+  ; Ring visual/SFX cooldown timers
+  LDA.l Ring_ActiveFlashTimer : BEQ + : DEC A : STA.l Ring_ActiveFlashTimer : +
+  LDA.l Ring_SfxCooldown      : BEQ + : DEC A : STA.l Ring_SfxCooldown      : +
+  LDA.l Ring_BlastBurstTimer  : BEQ + : DEC A : STA.l Ring_BlastBurstTimer  : +
+
+  ; Reset passive/charge ring state whenever RingSlot1 changes
+  LDA.l RingSlot1 : CMP.l Ring_PrevEquipped : BEQ .same_ring
+    STA.l Ring_PrevEquipped
+    LDA.b #$00
+    STA.l Ring_HeartTimer
+    STA.l ManaRing_Timer
+    STA.l Ring_ChargeReadyChime
+.same_ring
+
+  ; Clear Charge Ring 1-shot chime latch once spin charge resets or ring unequipped
+  LDA.l Ring_ChargeReadyChime : BEQ .after_chg_reset
+    LDA.l RingSlot1 : CMP.b #!RingID_Charge : BNE .clr_chg
+    LDA.b $79 : CMP.b #$30 : BCS .after_chg_reset
+.clr_chg
+    LDA.b #$00 : STA.l Ring_ChargeReadyChime
+.after_chg_reset
+
+  ; Whisp Ring passive jinx/curse guard (clears BOTH $03F5 and $03F6!)
   LDA.l RingSlot1 : CMP.b #!RingID_Whisp : BNE .after_whisp
-    STZ.w $03F6
+    LDA.w $03F5 : ORA.w $03F6 : BEQ .after_whisp
+      STZ.w $03F5
+      STZ.w $03F6
+      JSR Ring_OnWhispWard_Near
 .after_whisp
+
+  ; Active-gameplay passive ticks: Heart Ring (+1 HP/64f), Mana Ring (+1 MP/96f),
+  ; and Blast Ring empty-room Bomb/Bombchu detonation burst detector.
+  LDA.b $11 : BNE .after_passive_rings
+  LDA.b $10
+  CMP.b #$07 : BEQ .ring_gameplay_ok
+  CMP.b #$09 : BEQ .ring_gameplay_ok
+  CMP.b #$0B : BNE .after_passive_rings
+.ring_gameplay_ok
+  LDA.l $7EF36D : BEQ .after_passive_rings
+    JSR ExtraRings_CheckHeart_Near
+    JSL ExtraRings_CheckMana|$800000
+    LDA.l RingSlot1 : CMP.b #!RingID_Blast : BNE .after_passive_rings
+      JSR Ring_CheckBlastDetonation_Near
+.after_passive_rings
 
   ; Stalfos Mask passive undead aggro pacification (within 80 px)
   LDA.w $02B2 : CMP.b #!MaskID_Stalfos : BNE .after_undead
@@ -1885,7 +2119,8 @@ ExtraMasks_RenderOam:
 {
   LDA.l StalfosBone_Active : ORA.l FrogTongue_State
   ORA.l HelixBeam_Active : ORA.l HelixBeam_BurstTimer
-  ORA.l HelixTempest_Timer : ORA.l HelixTempest_BurstTimer : BNE .active
+  ORA.l HelixTempest_Timer : ORA.l HelixTempest_BurstTimer
+  ORA.l Ring_ActiveFlashTimer : ORA.l Ring_BlastBurstTimer : BNE .active
     RTL
 .active
   PHP : REP #$30 : PHA : PHX : PHY : PHB
@@ -1898,12 +2133,107 @@ ExtraMasks_RenderOam:
   LDA.l FrogTongue_State   : BEQ + : JSR FrogTongue_DrawOam_Near  : +
   LDA.l HelixBeam_Active : ORA.l HelixBeam_BurstTimer : BEQ + : JSR HelixBeam_DrawOam_Near : +
   LDA.l HelixTempest_Timer : ORA.l HelixTempest_BurstTimer : BEQ + : JSR HelixTempest_DrawOam_Near : +
+  LDA.l Ring_ActiveFlashTimer : BEQ + : JSR Ring_DrawFlashOam_Near : +
+  LDA.l Ring_BlastBurstTimer  : BEQ + : JSR Ring_DrawBlastBurstOam_Near : +
 
   REP #$30
   PLA : STA.b $0E : PLA : STA.b $0C : PLA : STA.b $0A : PLA : STA.b $08
   PLA : STA.b $06 : PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
   PLB : PLY : PLX : PLA : PLP
   RTL
+}
+
+Ring_SparkleAOffX: db $04, $06, $04, $00
+Ring_SparkleAOffY: db $F4, $F8, $00, $F2
+Ring_SparkleBOffX: db $F4, $F2, $F4, $F8
+Ring_SparkleBOffY: db $00, $FE, $F4, $02
+
+; Emits 2 orbiting resident spr07 sparkles ($C7/$D7) around Link during Ring_ActiveFlashTimer.
+Ring_DrawFlashOam_Near:
+{
+  REP #$20
+  LDA.b $22 : CLC : ADC.w #$0008 : STA.b $00
+  LDA.b $20 : CLC : ADC.w #$0008 : STA.b $02
+  SEP #$20
+  JSR ExtraMasks_WorldToScreen_Near : BCS + : RTS : +
+  LDA.b $00 : STA.b $08
+  LDA.b $01 : STA.b $09
+
+  LDA.b $EE : AND.b #$03 : TAX
+  LDA.l ExtraMasks_OamPrioTbl, X : STA.b $05
+  LDA.l Ring_ActiveFlashStyle : AND.b #$0E : ORA.b $05 : STA.b $03
+
+  LDA.b #$C7 : STA.b $02
+  LDA.l Ring_ActiveFlashTimer : AND.b #$02 : BEQ +
+    LDA.b #$D7 : STA.b $02
+  +
+  LDA.b #$00 : STA.b $07                ; 8x8
+
+  LDA.b #$08 : JSL !ExtraOamAllocC      ; 2 OAM sprites
+  LDX.b #$00 : LDY.b #$00
+  LDA.l Ring_ActiveFlashTimer : LSR A : AND.b #$03 : STA.b $0C
+
+  PHX
+  LDX.b $0C
+  LDA.l Ring_SparkleAOffX, X : STA.b $0E
+  LDA.l Ring_SparkleAOffY, X : STA.b $0F
+  PLX
+  JSR ExtraMasks_EmitRelOam_Near
+
+  LDA.b $02 : EOR.b #$10 : STA.b $02    ; alternate $C7 <-> $D7 on opposite star!
+  LDA.b $03 : ORA.b #$40 : STA.b $03    ; H-flip second sparkle
+  PHX
+  LDX.b $0C
+  LDA.l Ring_SparkleBOffX, X : STA.b $0E
+  LDA.l Ring_SparkleBOffY, X : STA.b $0F
+  PLX
+  JSR ExtraMasks_EmitRelOam_Near
+  RTS
+}
+
+; Emits 4 expanding resident spr07 fire-ember sparkles ($C7/$D7, Pal 1/2) on Blast detonation.
+Ring_DrawBlastBurstOam_Near:
+{
+  REP #$20
+  LDA.l Ring_BlastBurstXLo : CLC : ADC.w #$0004 : STA.b $00
+  LDA.l Ring_BlastBurstYLo : CLC : ADC.w #$0004 : STA.b $02
+  SEP #$20
+  JSR ExtraMasks_WorldToScreen_Near : BCS + : RTS : +
+  LDA.b $00 : STA.b $08
+  LDA.b $01 : STA.b $09
+
+  LDA.b $EE : AND.b #$03 : TAX
+  LDA.l ExtraMasks_OamPrioTbl, X : STA.b $05
+
+  LDA.b #12 : SEC : SBC.l Ring_BlastBurstTimer : ASL A : CLC : ADC.b #$04 : STA.b $0A
+  SEC : SBC.b #$04 : STA.b $0B          ; +dist - 4 (0..22)
+  LDA.b #$FC : SEC : SBC.b $0A : STA.b $0C ; -dist - 4 (-8..-30)
+
+  LDA.b #$C7 : STA.b $02
+  LDA.l Ring_BlastBurstTimer : AND.b #$02 : BEQ +
+    LDA.b #$D7 : STA.b $02
+  +
+  LDA.b #$00 : STA.b $07                ; 8x8
+
+  LDA.b #$10 : JSL !ExtraOamAllocC      ; 4 OAM sprites
+  LDX.b #$00 : LDY.b #$00
+  LDA.b #$00 : STA.b $0D
+
+.ember_loop
+  LDA.b $0C : STA.b $0E
+  LDA.b $0D : BIT.b #$01 : BEQ + : LDA.b $0B : STA.b $0E : +
+  LDA.b $0C : STA.b $0F
+  LDA.b $0D : BIT.b #$02 : BEQ + : LDA.b $0B : STA.b $0F : +
+
+  LDA.b $0D : EOR.l Ring_BlastBurstTimer : AND.b #$01 : BEQ .pal2
+    LDA.b #$02 : BRA .set_attr
+.pal2
+    LDA.b #$04
+.set_attr
+  ORA.b $05 : STA.b $03
+  JSR ExtraMasks_EmitRelOam_Near
+  INC.b $0D : LDA.b $0D : CMP.b #$04 : BCC .ember_loop
+  RTS
 }
 
 ExtraMasks_WorldToScreen_Near:

@@ -112,7 +112,7 @@ if defined("EQUIP_EXTRA_SRAM_DEFINED")
       LDA.b #$00 : STA.l FOUNDRINGS_EX
 endif
       LDA.b #$00 : STA.l FOUNDRINGS
-      JMP .no_rings
+      BRA .no_rings
     .tc_found
     LDA.l MAGICRINGS : AND.b #$3F : BNE .tc_pay
 if defined("EQUIP_EXTRA_SRAM_DEFINED")
@@ -125,7 +125,7 @@ endif
     REP #$20
     LDA.l $7EF360 : CMP.w #$0014 : BCS .tc_enough
       SEP #$30
-      JMP .not_enough_rupees
+      BRA .not_enough_rupees
     .tc_enough
     SEC : SBC.w #$0014 : STA.l $7EF360  ; 20 rupees
     SEP #$30
@@ -137,55 +137,18 @@ if defined("EQUIP_EXTRA_SRAM_DEFINED")
     LDA.l FOUNDRINGS_EX : AND.b #!RingEx_AllMask : ORA.l MAGICRINGS_EX : STA.l MAGICRINGS_EX
     LDA.b #$00 : STA.l FOUNDRINGS_EX
 endif
+    LDA.b #$0F : STA.w $012F           ; SFX3.$0F item fanfare celebration chime
     %GotoAction(3)
     RTS
 
-    ; Check if the player has found any rings to appraise
-    REP #$30
-    LDA.l FOUNDRINGS
-    AND.w #$00FF
-    SEP #$30
-    BEQ .no_rings
-      ; Check if the player has any rings, if not give them one for free
-      LDA.l MAGICRINGS : BEQ .no_rings_yet
-        REP #$20
-        LDA.l $7EF360
-        CMP.w #$14 ; 20 rupees
-        SEP #$30
-        BCC .not_enough_rupees
-
-          REP #$20
-          LDA.l $7EF360
-          SEC
-          SBC.w #$14 ; Subtract 20 rupees
-          STA.l $7EF360
-          SEP #$30
-
-          JMP .appraise_me
-
-        .not_enough_rupees
-          %ShowUnconditionalMessage($0189) ; 'You don't have enough rupees!'
-          %GotoAction(0)
-          RTS
-
-      .no_rings_yet
-      %ShowUnconditionalMessage($00AB) ; 'First one is free!'
-      JMP .appraise_me
+    .not_enough_rupees
+    %ShowUnconditionalMessage($0189) ; 'You don't have enough rupees!'
+    %GotoAction(0)
+    RTS
 
     .no_rings
     %ShowUnconditionalMessage($00AD) ; 'You don't have any rings!'
     %GotoAction(0)
-    RTS
-
-    .appraise_me
-    ; Check the found rings and set the saved rings
-    ; Get the bit from found rings and set it in MAGICRINGS
-    LDA.l FOUNDRINGS
-    ORA.l MAGICRINGS
-    STA.l MAGICRINGS
-
-    %GotoAction(3)
-
     RTS
   }
 

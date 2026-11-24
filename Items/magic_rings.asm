@@ -156,19 +156,25 @@ org $06EDC0 ; @hook module=Items
 JSL MagicRing_CheckForPower
 pullpc
 
-; Power     - Attack Up: sword damage classes 1-3 deal +$10.
+; Power     - Attack Up: sword damage classes 1-5 deal +$10 (clamped <= $E8).
 ;             "Defense Down" is not implemented.
 ; Replaces LDA.l DamageSubclassValue, X (M=8, X=8). Out: A = damage.
 MagicRing_CheckForPower:
 {
   LDA.b #!RingID_Power : JSR MagicRing_IsEquipped : BCC .vanilla
-  LDA.w $0CF2 : CMP.b #$04 : BCS .vanilla
+  LDA.w $0CF2 : CMP.b #$06 : BCS .vanilla
                 CMP.b #$01 : BCC .vanilla
   LDA.l DamageSubclassValue, X
-  ; Keep immunity ($00) and the special codes ($F9-$FF) unchanged.
+  ; Keep immunity ($00) and the special codes ($E9-$FF) unchanged.
   CMP.b #$01 : BCC .done
   CMP.b #$E9 : BCS .done
     CLC : ADC.b #$10
+    CMP.b #$E9 : BCC .boosted
+      LDA.b #$E8
+  .boosted
+if defined("EXTRA_MASKS_DEFINED")
+    JSL Ring_OnPowerStrike_Long|$800000
+endif
   .done
 if defined("EXTRA_MASKS_DEFINED")
   JSL ExtraMasks_FierceDeityMeleeBoost|$800000
@@ -201,7 +207,11 @@ MagicRing_CheckForArmor:
 {
   LDA.w Sprite_BumpDamageGroups, Y : STA.w $0373
   LDA.b #!RingID_Armor : JSR MagicRing_IsEquipped : BCC .done
-    LDA.w $0373 : LSR : STA.w $0373
+    LDA.w $0373 : BEQ .done
+      LSR : STA.w $0373
+if defined("EXTRA_MASKS_DEFINED")
+      JSL Ring_OnArmorParry_Long|$800000
+endif
   .done
 if !DISABLE_MASKS == 0
   JSL GaroMask_ParryContact
@@ -219,8 +229,12 @@ MagicRing_CheckForSteadfast:
   ; Link_HandleRecoiling with $4D = 2; keep their speed.
   LDA.b $4D : CMP.b #$02 : BEQ .done
   LDA.b #!RingID_Steadfast : JSR MagicRing_IsEquipped : BCC .done
-    STZ.b LinkRecoilX
-    STZ.b LinkRecoilY
+    LDA.b LinkRecoilX : ORA.b LinkRecoilY : BEQ .done
+      STZ.b LinkRecoilX
+      STZ.b LinkRecoilY
+if defined("EXTRA_MASKS_DEFINED")
+      JSL Ring_OnSteadfastBrace_Long|$800000
+endif
   .done
   STZ.b $67                 ; replaced vanilla code ($07E1BE)
   LDY.b #$08                ; replaced vanilla code ($07E1C0)
@@ -250,8 +264,27 @@ endif
   LDA.b #!RingID_Light : JSR MagicRing_IsEquipped
   PLA                       ; keeps C
   BCC .compare
-    SEC : SBC.b #$10 : BCS .compare
+    CMP.l $7EF36D
+    PHP                     ; 1,S bit 0 = 1 iff CurrentHP <= MaxHP - 4
+    SEC : SBC.b #$10 : BCS .light_cmp
       LDA.b #$00            ; MaxHP < 20: do not wrap
+  .light_cmp
+    CMP.l $7EF36D
+    BCS .light_no_beam
+if defined("EXTRA_MASKS_DEFINED")
+    PLA : BIT.b #$01 : BEQ .light_beam_ok
+    LDA.l $7EF359 : CMP.b #$02 : BCC .light_beam_ok
+      JSL Ring_OnLightBeam_Long|$800000
+  .light_beam_ok
+else
+    PLA
+endif
+    CLC
+    RTL
+  .light_no_beam
+    PLA
+    SEC
+    RTL
   .compare
   CMP.l $7EF36D
   RTL
@@ -265,11 +298,14 @@ pullpc
 ; =========================================================
 ; Blast     - Bomb Damage up
 
-; In: X = ancilla ID (8-bit). Bomb ($07) uses damage class $0D instead of $08.
+; In: X = ancilla ID (8-bit). Bomb/Bombchu ($07) uses damage class $0D instead of $08.
 MagicRing_CheckForBlast:
 {
   CPX.b #$07 : BNE .vanilla
     LDA.b #!RingID_Blast : JSR MagicRing_IsEquipped : BCC .vanilla
+if defined("EXTRA_MASKS_DEFINED")
+      JSL Ring_OnBlastHit_Long|$800000
+endif
       LDA.b #$0D
       RTL
   .vanilla
@@ -287,20 +323,25 @@ pullpc
 ; =========================================================
 ; Heart     - Slowly regenerate hearts
 
-; +1 HP on 4 frames of every 256 (half a heart about every 4.3 s).
+; Heart & Mana regen run inside ExtraMasks_FrameTick across all active Link states
+; when EXTRA_MASKS_DEFINED is active (no double-ticking at $07810C).
 MagicRings_CheckForHeart:
 {
-  LDA.b #!RingID_Heart : JSR MagicRing_IsEquipped : BCC .done
-  LDA.l CURHP : CMP.l MAXHP : BCS .done
-  LDA.l FrameCounter : LSR #2 : AND.b #$3F : BNE .done
-    LDA.l CURHP : INC A : STA.l CURHP
-  .done
 if defined("EXTRA_MASKS_DEFINED")
-  JSL ExtraRings_CheckMana|$800000
-endif
   LDA.b $F5                 ; replaced vanilla code ($07810C)
   AND.b #$80
   RTL
+else
+  LDA.b #!RingID_Heart : JSR MagicRing_IsEquipped : BCC .done
+  LDA.l CURHP : BEQ .done
+  CMP.l MAXHP : BCS .done
+  LDA.l FrameCounter : AND.b #$3F : BNE .done
+    LDA.l CURHP : INC A : STA.l CURHP
+  .done
+  LDA.b $F5                 ; replaced vanilla code ($07810C)
+  AND.b #$80
+  RTL
+endif
 }
 
 pushpc

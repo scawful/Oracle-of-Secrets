@@ -399,11 +399,16 @@ class TestEquipMasksAndRings(unittest.TestCase):
         fx.run_jsl("EquipExt_DrawSlotIcon", a=1, y=0x22, db=0x2D)
         self.assertEqual(fx.word16(0x1108 + (16 * 64) + (20 * 2)), 0x2D6F)  # Whisp Ring TL ($16F)
 
-        # Footer name + Row 23 description for Row 3 Ring (Mana Ring slot 32=$20)
+        # Footer name + Row 23 description for Row 3 Ring (Mana Ring slot 32=$20 & Whisp Ring slot 34=$22)
         fx.put(0x020B, 0x20)
         fx.run_jsl("EquipExt_DrawNameAndDesc", db=0x2D)
         self.assertEqual(fx.word16(0x1692 + 4), 0x255C)  # 'M' of __MANA_RING___
         self.assertEqual(fx.word16(0x1000 + (23 * 64) + (7 * 2) + 4), 0x2561)  # 'R' of __REGENERATES_MP__
+        fx.put(0x020B, 0x22)
+        fx.run_jsl("EquipExt_DrawNameAndDesc", db=0x2D)
+        self.assertEqual(fx.word16(0x1000 + (23 * 64) + (7 * 2) + 0), 0x255D)  # 'N' of NO_CURSE_OR_SPIKES
+        self.assertEqual(fx.word16(0x1000 + (23 * 64) + (7 * 2) + 4), 0x20F5)  # '_' after NO
+        self.assertEqual(fx.word16(0x1000 + (23 * 64) + (7 * 2) + 34), 0x2562) # 'S' at end of NO_CURSE_OR_SPIKES
 
         # Verify RingGFX in Menu/menu_gfx_table.asm carries all 6 legacy unique crests!
         gfx_txt = (ROOT / "Menu/menu_gfx_table.asm").read_text()
@@ -822,7 +827,7 @@ class TestEquipMasksAndRings(unittest.TestCase):
         self.assertEqual(fx.get(0x7EF36E), 0x11)
 
         # 2. Charge Ring ($09): 2x spin charge ($79) lands squarely on $30 without skipping it!
-        fx.put(0x7EF3A3, 0x09); fx.put(0x79, 0x00)
+        fx.put(0x7EF3A3, 0x09); fx.put(0x79, 0x00); fx.put(0x012F, 0)
         saw_30 = False
         for _ in range(30):
             a_chg, _, _ = fx.run_jsl("ChargeRing_TickSpinCharge")
@@ -831,16 +836,24 @@ class TestEquipMasksAndRings(unittest.TestCase):
                 break
         self.assertTrue(saw_30, "Charge Ring must hit exact $30 charged-spin trigger")
         self.assertEqual(fx.get(0x79), 0x30)
+        self.assertEqual(fx.get(0x7ECF4A), 1)
+        self.assertEqual(fx.get(0x012F), 0x2A)
 
-        # 3. Whisp Ring ($0A): blocks Antifairy drain, BunnyBeam curse, and SpikeBlock contact
-        fx.put(0x7EF3A3, 0x0A)
+        # 3. Whisp Ring ($0A): blocks Antifairy drain, BunnyBeam curse, SpikeBlock contact, and cures $03F5/$03F6
+        fx.put(0x7EF3A3, 0x0A); fx.put(0x7ECF42, 0); fx.put(0x012F, 0)
         a_af, _, _ = fx.run_jsl(0x06A522, db=0x06)
         self.assertEqual(a_af & 0xFF, 0xAA, "Whisp Ring must branch to .dont_drain_magic ($06A538)")
+        self.assertEqual(fx.get(0x012F), 0x30)
+        fx.put(0x7ECF42, 0); fx.put(0x012F, 0)
         a_bb, _, _ = fx.run_jsl(0x1D863A, x=0, db=0x1D)
         self.assertEqual(a_bb & 0xFF, 0xAA, "Whisp Ring must branch to .no_hit ($1D8647)")
+        self.assertEqual(fx.get(0x012F), 0x30)
         fx.place_sprite(0, 0x8A, 0x0100, 0x0100)  # SpikeBlock
         a_sp, _, _ = fx.run_jsl("ExtraMasks_ContactDamageGuard", x=0, db=0x06)
         self.assertEqual(a_sp & 0xFF, 1, "Whisp Ring must block SpikeBlock contact damage")
+        fx.put(0x03F5, 0x40); fx.put(0x03F6, 0x00)
+        fx.run_jsl("ExtraMasks_FrameTick")
+        self.assertEqual((fx.get(0x03F5), fx.get(0x03F6)), (0, 0), "Whisp Ring cures both $03F5 and $03F6")
 
         # 4. ExtraRings_GrantUnfoundEx grants Mana -> Charge -> Whisp deterministically
         fx.put(0x7EF469, 0); fx.put(0x7EF46A, 0)
@@ -864,9 +877,10 @@ class TestEquipMasksAndRings(unittest.TestCase):
         # 1. First ring EVER is an extra ring (Mana $01) -> free ($00AB), appraised into MAGICRINGS_EX
         fx.put(FOUNDRINGS, 0); fx.put(MAGICRINGS, 0)
         fx.put(FOUNDRINGS_EX, 0x01); fx.put(MAGICRINGS_EX, 0)
-        fx.set_word(RUPEES, 5); fx.put(SPR_ACTION, 2); fx.msg_calls.clear()
+        fx.set_word(RUPEES, 5); fx.put(SPR_ACTION, 2); fx.put(0x012F, 0); fx.msg_calls.clear()
         fx.run_jsl("Vasu_AppraiseRing_Entry", x=0, db=0x30)
         self.assertEqual(fx.msg_calls, [0x00AB], "First appraisal (even extra ring) must be free ($00AB)")
+        self.assertEqual(fx.get(0x012F), 0x0F, "Successful appraisal plays SFX3.$0F celebration chime")
         self.assertEqual(fx.get(MAGICRINGS_EX), 0x01)
         self.assertEqual(fx.get(FOUNDRINGS_EX), 0x00)
         self.assertEqual(fx.word16(RUPEES), 5)
