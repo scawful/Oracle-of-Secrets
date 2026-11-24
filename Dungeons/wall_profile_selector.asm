@@ -84,7 +84,9 @@ WallSel_Common:
     JMP .fallback
   +
   ASL : PHA                      ; [class*2]
-  LDA.b $A0 : CMP.w #$0140 : BCS .fallback_pop
+  LDA.b $A0 : CMP.w #$0140 : BCC +
+    JMP .fallback_pop
+  +
   CMP.w #$00AC : BNE .not_abyss_ac
     LDA.l $7EF3CA : AND.w #$00FF : CMP.w #$0040 : BNE .not_abyss_ac
       LDA.w #$0004                  ; abyss_gbc_ee_p5 (Volcanic Abyss walls for Room $AC)

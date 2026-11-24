@@ -66,6 +66,32 @@ if not(defined("PORTAL_POLISH_WRAM_DEFINED"))
   Portal_WarpFxSrcSlot = $7ECF57 ; 1B: source portal slot (0..15, $FF = none)
 endif
 
+if not(defined("PORTAL_V2_WRAM_DEFINED"))
+  !PORTAL_V2_WRAM_DEFINED = 1
+  Portal_AimState        = $7ECF90
+  Portal_AimHoldFrames   = $7ECF91
+  Portal_AimDist         = $7ECF92
+  Portal_AimDir          = $7ECF93
+  Portal_AimXLo          = $7ECF94
+  Portal_AimXHi          = $7ECF95
+  Portal_AimYLo          = $7ECF96
+  Portal_AimYHi          = $7ECF97
+  Portal_AimValid        = $7ECF98
+  Portal_AimColor        = $7ECF99
+  Portal_AimBtnMode      = $7ECF9A
+  Portal_AimCastTimer    = $7ECF9B
+  Portal_BloomTimer      = $7ECF9C
+  Portal_BloomSlot       = $7ECF9D
+  Portal_VramLastOpen    = $7ECF9E
+  Portal_VramLastRoom    = $7ECF9F
+  Portal_TargetDist      = $7ECFA0
+  Portal_BeetleCD        = $7ECFA1
+  Portal_SprCD           = $7ECFA2 ; 16B
+  Portal_AncCD           = $7ECFB2 ; 10B
+  Portal_CooldownFrame   = $7ECFBC
+  Portal_ExitDir         = $7ECFBD
+endif
+
 ; =========================================================
 ; FREE RAM: 0x08
 
@@ -86,8 +112,8 @@ BlueSpriteIndex   = $7E0632
 ; position in this action; the bolt flies straight in Link's facing direction
 ; and opens the portal on the last safe floor it crossed.
 !PortalShotAction = $07
-!PortalShotSpeed  = 3      ; px per frame
-!PortalShotRange  = 96     ; px (6 tiles); must stay below $80 (bit 7 = found)
+!PortalShotSpeed  = 6      ; px per frame
+!PortalShotRange  = 64     ; 2-px units (= 128 px max range; < $80 keeps bit 7 free)
 
 ; Bolt state, per slot:
 ;   SprMiscA = bit 0: color of this cast (the $0FA6 value after the toggle)
@@ -150,6 +176,10 @@ Sprite_Portal_Main:
     %PlayAnimation(0,1,8)
     CLC
 
+    JSR Portal_CheckCounterpart : BCC .blue_skip_trav
+      JSR Portal_CheckWarpContext : BCC .blue_skip_trav
+        JSL Portal_TickTravelers_Long
+    .blue_skip_trav
     LDA.w SprTimerD, X : BNE .NoOverlap
     JSR Portal_CheckCounterpart : BCC .NoOverlap
       JSL Link_SetupHitBox
@@ -171,6 +201,10 @@ Sprite_Portal_Main:
     %StartOnFrame(2)
     %PlayAnimation(2,3,8)
     CLC
+    JSR Portal_CheckCounterpart : BCC .orange_skip_trav
+      JSR Portal_CheckWarpContext : BCC .orange_skip_trav
+        JSL Portal_TickTravelers_Long
+    .orange_skip_trav
     LDA.w SprTimerD, X : BNE .NoOverlap
     JSR Portal_CheckCounterpart : BCC .NoOverlap
     JSL Link_SetupHitBox
@@ -390,6 +424,14 @@ Sprite_Portal_Draw:
     JSL PortalShot_Draw_Long
     RTS
   .open_portal
+  ; Use $4090 bloom tile $09 while active bloom targets this portal slot; otherwise $EE.
+  LDA.b #$EE : STA $07
+  LDA.l Portal_BloomTimer : BEQ .bloom_tile_ready
+  TXA : CMP.l Portal_BloomSlot : BNE .bloom_tile_ready
+  JSL Portal_IsSlot09Free_Long : BCC .bloom_tile_ready
+    LDA.b #$09 : STA $07
+  .bloom_tile_ready
+
   LDA $0DC0, X : CLC : ADC $0D90, X : TAY;Animation Frame
   LDA .start_index, Y : STA $06
 
@@ -422,7 +464,7 @@ Sprite_Portal_Draw:
 
   PLX ; Pullback Animation Index Offset (without the *2 not 16bit anymore)
   INY
-  LDA .chr, X : STA ($90), Y
+  LDA $07 : STA ($90), Y
   INY
   LDA .properties, X : STA ($90), Y
 
@@ -471,7 +513,7 @@ Sprite_Portal_Draw:
     db $EE
   .properties
     db $24
-    db $E4
+    db $24
     db $22
-    db $E2
+    db $22
 }

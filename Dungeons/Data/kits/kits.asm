@@ -20,7 +20,7 @@
 ;   blocked object 117: not a selector class: the candidate draws other words in rooms 0CE
 ;   blocked object FE7: not a selector class: the candidate draws other words in rooms 0AE
 ; glacia_cave_b2_red (N9_b2_red) [routed]: B2 Deep Ice House Red Ice kit ($9E,$9F,$AE,$AF): shares private row $18 & GlaciaCave Slot0/2/5/Anim5D sheets from glacia_cave_art17 while routing sync_style $89 through WallSel_LoadExpandedPal for unified crimson-ruby BG1/BG2 rock, deep garnet lower floor (fl1=1), pale ivory-rose marble doors, and sparkling crimson-rose $5D ice.
-; glacia_estate_timber (N8) [routed]: Glacia Estate MC-A Gothic Frosted Stone walls (MinishDarkHyruleCastle.png + MCGFX/TempleOfDroplets1.png icicle trim) + seamless 5-tile castle stone diagonals (190/191/1A6/1A7/1A8). Packed into 28 verified-free Slot-3 ($FE) + 17 free static Slot-6 ($F3, high_palette_chars) cells; Slot-6 animation $1B0-$1BF & all B1/B2 cave kits (glacia_cave_art17, glacia_cave_b2_red) preserved untouched.
+; glacia_estate_timber (N8) [routed]: Glacia Estate Citadel Upper v4 (MC DarkCastle1 gothic stone + calm ToD2 ice trim, protected 0x0032 logs/furnace/chairs on Pal 2 LOW, obsidian floor on Row3 HI, MC Link's House hearth/crates/barrels & Hyrule Library bookcases on Row2 LO/Pal2 LO, crimson carpet+night ceiling on Row7 HI).
 ; hos_timber_a (W6-A) [routed]: Option A: Sacred Warm Timber / Maku Heartwood — Wave 6 Gate-3 preview via WallSel_RemapBg (row $1C, sync $87, Bank $45, zero $DF-$FE sheets consumed).
 ; zora_dark_v10 (N2) [routed]: D4 Zora Temple dark completion-v10 walls (N2). Relocates 4 high-palette Slot-0 tiles (01E/01F/022/032 -> 0C8/0D4/0D5/0D6) into free Slot-3 cells and updates 0C1/0D2 in place. Uses WallSel Row $19 + Palette $1A + WallSel_RemapBg Slot-3 redirect ($08 -> Bank $45 stream) so 0 global $DF-$FE sheet IDs are consumed and Kalyxo Castle (blk=$01) + Zora Chambers ($105) have 0 px bleed.
 
@@ -207,21 +207,21 @@ pullpc
 assert read2($1BEC53) == $02D0, "kit glacia_estate_timber palette source $08 offset moved"
 pushpc
 org $1BE490 ; @hook module=Dungeons kind=data protected_size=180
-  dw $30E5, $4D6A, $55AC, $5DEE, $6AB3, $7B58
-  dw $7FFF, read2($1BDA12), $30E5, $4D6A, $55AC, $5DEE
-  dw $6AB3, $7B58, $7FFF, read2($1BDA22), read2($1BDA24), read2($1BDA26)
-  dw read2($1BDA28), read2($1BDA2A), read2($1BDA2C), read2($1BDA2E), read2($1BDA30), read2($1BDA32)
-  dw read2($1BDA34), read2($1BDA36), read2($1BDA38), read2($1BDA3A), read2($1BDA3C), read2($1BDA3E)
-  dw read2($1BDA40), read2($1BDA42), read2($1BDA44), read2($1BDA46), read2($1BDA48), read2($1BDA4A)
-  dw read2($1BDA4C), read2($1BDA4E), read2($1BDA50), read2($1BDA52), read2($1BDA54), read2($1BDA56)
-  dw read2($1BDA58), read2($1BDA5A), read2($1BDA5C), read2($1BDA5E), read2($1BDA60), read2($1BDA62)
-  dw read2($1BDA64), read2($1BDA66), read2($1BDA68), read2($1BDA6A), read2($1BDA6C), $30E5
-  dw read2($1BDA70), read2($1BDA72), read2($1BDA74), read2($1BDA76), read2($1BDA78), read2($1BDA7A)
+  dw $0843, $0887, $0CEB, $1530, $19B6, $265A
+  dw $4B7E, read2($1BDA12), $1462, $20A4, $3107, $458A
+  dw $562E, $7313, $7BBB, read2($1BDA22), read2($1BDA24), read2($1BDA26)
+  dw read2($1BDA28), read2($1BDA2A), read2($1BDA2C), read2($1BDA2E), read2($1BDA30), $1042
+  dw $2084, $28E6, $3928, $49AB, $51ED, $6EF2
+  dw $1C83, $30E4, $5186, $6629, $72EE, $7B75
+  dw $7FDD, read2($1BDA4E), read2($1BDA50), read2($1BDA52), read2($1BDA54), read2($1BDA56)
+  dw read2($1BDA58), read2($1BDA5A), read2($1BDA5C), $0823, $0C88, $10ED
+  dw $1D73, $146E, $1CB5, $4B3D, read2($1BDA6C), $1462
+  dw $20A4, $3107, $458A, $562E, $7313, $7BBB
   dw read2($1BDA7C), read2($1BDA7E), read2($1BDA80), read2($1BDA82), read2($1BDA84), read2($1BDA86)
   dw read2($1BDA88), read2($1BDA8A), read2($1BDA8C), read2($1BDA8E), read2($1BDA90), read2($1BDA92)
-  dw read2($1BDA94), read2($1BDA96), read2($1BDA98), read2($1BDA9A), read2($1BDA9C), read2($1BDA9E)
-  dw read2($1BDAA0), read2($1BDAA2), read2($1BDAA4), read2($1BDAA6), read2($1BDAA8), read2($1BDAAA)
-  dw read2($1BDAAC), $5DEE, $7B58, read2($1BDAB2), read2($1BDAB4), read2($1BDAB6)
+  dw read2($1BDA94), read2($1BDA96), read2($1BDA98), $2082, $38E4, $5165
+  dw $6628, $6A69, $72ED, $7B73, read2($1BDAA8), $0C26
+  dw $104B, $146F, $20B4, $2E9A, $24C4, $3507
 assert pc() == $1BE544, "kit palette must be exactly 90 words"
 pullpc
 

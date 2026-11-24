@@ -124,6 +124,41 @@ class WallKitMaskSchemaTest(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError,'protected/unowned'):
                         profiles.verify_kit_glyph_ownership(b'')
 
+    def test_floor_in_place_permits_explicit_floor_override_but_keeps_doors_and_anim_guarded(self):
+        import sheet_table
+        raw = bytearray(1536)
+        raw[0x2E * 24] = 1  # $0EE in slot 3
+        kit = {
+            'kit': 'probe', 'rooms': [], 'private_row': '0x17',
+            'floor_in_place': ['0EE'],
+            'sheets': [{'slot': 3, 'sheet': 'F3', 'copy_of': '0B',
+                        'decoded_sha256': hashlib.sha256(raw).hexdigest()}],
+        }
+        with mock.patch.object(profiles, 'load_kits', return_value=[{**kit, '_cmap': {}, '_row': 0x17}]), \
+             mock.patch.object(profiles, 'floor_chars', return_value={0x0EE}), \
+             mock.patch.object(profiles, 'door_chars', return_value=set()), \
+             mock.patch.object(sheet_table, 'ptr', side_effect=lambda data, sid: sid), \
+             mock.patch.object(profiles, 'kit_sheet_ptr', side_effect=lambda data, sid: sid), \
+             mock.patch.object(sheet_table, 'decomp', side_effect=lambda data, sid: (raw if sid == 0xF3 else bytes(1536), 0)):
+            self.assertEqual(profiles.verify_kit_glyph_ownership(b'')['kit_sheets_checked'], 1)
+        # Anim $1B0 remains unconditionally rejected even if listed in floor_in_place by schema bypass.
+        bad_raw = bytearray(1536)
+        bad_raw[0x30 * 24] = 1  # $1B0 in slot 6
+        bad_kit = {
+            'kit': 'probe_bad', 'rooms': [], 'private_row': '0x17',
+            'floor_in_place': ['1B0'],
+            'sheets': [{'slot': 6, 'sheet': 'F4', 'copy_of': '1D',
+                        'decoded_sha256': hashlib.sha256(bad_raw).hexdigest()}],
+        }
+        with mock.patch.object(profiles, 'load_kits', return_value=[{**bad_kit, '_cmap': {}, '_row': 0x17}]), \
+             mock.patch.object(profiles, 'floor_chars', return_value=set()), \
+             mock.patch.object(profiles, 'door_chars', return_value=set()), \
+             mock.patch.object(sheet_table, 'ptr', side_effect=lambda data, sid: sid), \
+             mock.patch.object(profiles, 'kit_sheet_ptr', side_effect=lambda data, sid: sid), \
+             mock.patch.object(sheet_table, 'decomp', side_effect=lambda data, sid: (bad_raw if sid == 0xF4 else bytes(1536), 0)):
+            with self.assertRaisesRegex(ValueError, 'protected/unowned'):
+                profiles.verify_kit_glyph_ownership(b'')
+
     def test_palette_only_mask_cannot_recolor_a_door_with_identical_3bpp(self):
         import sheet_table
         raw=bytes(1536)

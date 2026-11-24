@@ -170,6 +170,9 @@ endif
 if defined("FORM_ABILITIES_DEFINED")
   JSL FormAnim_PoseOamHook|$800000
 endif
+if defined("PORTAL_V2_DEFINED")
+  JSL PortalRod_LinkPoseOamHook
+endif
   BRA .done
   .gust_active
   LDA.w !GustJarFlags : BIT.b #$04 : BEQ .render_oam
@@ -1319,6 +1322,14 @@ GustJar_FindPortalExit:
   CMP.w SprSubtype, Y : BNE .none
   LDA.w SprType, Y : CMP.b #$03 : BNE .none
   LDA.w SprState, Y : CMP.b #$09 : BCC .none
+if defined("PORTAL_V2_DEFINED")
+  JSL Portal_ResolveExitPos_Long
+  LDA.l Portal_ExitXLo : STA.b $04
+  LDA.l Portal_ExitXHi : STA.b $05
+  LDA.l Portal_ExitYLo : STA.b $06
+  LDA.l Portal_ExitYHi : STA.b $07
+  PLY : SEC : RTS
+else
   JSR GustJar_LoadSprPos16Y
   LDA.w SprSubtype, Y : CMP.b #$02 : BNE .exit_orange
     ; Exit +16 px right of Blue portal.
@@ -1330,6 +1341,7 @@ GustJar_FindPortalExit:
     LDA.b $06 : CLC : ADC.b #$10 : STA.b $06
     LDA.b $07 : ADC.b #$00 : STA.b $07
     PLY : SEC : RTS
+endif
 
   .next16
   SEP #$20
@@ -2037,6 +2049,9 @@ endif
 if defined("COL21_ITEMS_DEFINED")
     JSL Col21Items_NmiUpload
 endif
+if defined("PORTAL_V2_DEFINED")
+    JSL PortalRod_NmiUpload
+endif
 if defined("FORM_ABILITIES_DEFINED")
     JSL FormAbilities_NmiUpload|$800000
 endif
@@ -2120,6 +2135,9 @@ endif
   LDA.w $0ADC : STA.w $4302 ; restore animated BG tile DMA source for $008B5C
   SEP #$20
   PLY : PLX : PLA : PLP
+if defined("PORTAL_V2_DEFINED")
+  JSL PortalRod_NmiUpload
+endif
 if defined("FEATHER_FLIP_DEFINED")
   JML FeatherFlip_NmiUpload
 else

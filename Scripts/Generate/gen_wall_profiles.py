@@ -47,7 +47,8 @@ SUB1 = [0x061, 0x062, 0x001, 0x002, 0x063, 0x064, 0x003, 0x004,
 SUB2 = list(range(0x100, 0x110))
 DIAG = list(range(0x009, 0x015))  # 5-word diagonal columns, appended last
 CARPET_TRIM = [0x034, 0x071]
-CLASSES = SUB1 + SUB2 + DIAG + CARPET_TRIM  # keep existing class indices stable
+EXTRA_WALL_PROPS = [0x05D, 0x090, 0x091, 0x0B6, 0x0B7, 0x0E1]
+CLASSES = SUB1 + SUB2 + DIAG + CARPET_TRIM + EXTRA_WALL_PROPS  # keep existing class indices stable
 ROOM_COUNT = 0x140
 OBJ_TABLE_PC = 0x1B52  # PC of $00:9B52 (RoomDrawObjectData) in a headerless LoROM
 
@@ -636,10 +637,11 @@ def load_kits() -> list[dict]:
         sync_st = hx(k.get("sync_style"))
         cmap = {int(c, 16): int(n, 16) for c, n in (k.get("char_map") or {}).items()}
         types = {int(c, 16): hx(t) for c, t in (k.get("tile_types") or {}).items()}
-        if shared_row_kit is not None and (row is not None or sheets or cmap or types):
-            raise SystemExit(f"{f.name}: share_row_kit cannot also specify private_row, sheets, char_map or tile_types")
-        if (sheets or cmap) and row is None:
-            raise SystemExit(f"{f.name}: sheets and char_map need a private_row")
+        floor_in_place = [hx(c) for c in (k.get("floor_in_place") or [])]
+        if shared_row_kit is not None and (row is not None or sheets or cmap or types or floor_in_place):
+            raise SystemExit(f"{f.name}: share_row_kit cannot also specify private_row, sheets, char_map, tile_types or floor_in_place")
+        if (sheets or cmap or floor_in_place) and row is None:
+            raise SystemExit(f"{f.name}: sheets, char_map and floor_in_place need a private_row")
         if types and row is None and sync_st is None:
             raise SystemExit(f"{f.name}: tile_types need a private_row or sync_style")
         if oosg_remaps and sync_st is None:
@@ -691,6 +693,9 @@ def load_kits() -> list[dict]:
         for c, n in cmap.items():
             if c >= 0x200 or (n >> 6) not in slots_seen:
                 raise SystemExit(f"{f.name}: char {c:03X} -> {n:03X} needs a kit sheet in slot {n >> 6}")
+        for c in floor_in_place:
+            if c is None or c >= 0x200 or (c >> 6) not in slots_seen or 0x1B0 <= c < 0x1D0:
+                raise SystemExit(f"{f.name}: invalid floor_in_place char {c!r}")
         if len(set(cmap.values())) != len(cmap):
             raise SystemExit(f"{f.name}: two chars map to one target")
         for n, t in types.items():
@@ -1427,8 +1432,9 @@ def verify_kit_glyph_ownership(data: bytes) -> dict:
     sheets_checked = 0
     for kit in load_kits():
         rooms = [hx(r) for r in kit.get("rooms", [])]
-        protected = floor_chars(data, rooms) | set(range(0x1B0, 0x1D0))
-        owned = set(kit["_cmap"].values()) | {hx(c) for c in kit.get("in_place", [])}
+        floor_owned = {hx(c) for c in kit.get("floor_in_place", [])}
+        protected = (floor_chars(data, rooms) - floor_owned) | set(range(0x1B0, 0x1D0))
+        owned = set(kit["_cmap"].values()) | {hx(c) for c in kit.get("in_place", [])} | floor_owned
         for sheet in kit.get("sheets", []):
             sid, source, slot = hx(sheet.get("sheet")), hx(sheet["copy_of"]), sheet["slot"]
             if sid is not None:

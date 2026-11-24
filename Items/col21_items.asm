@@ -756,6 +756,13 @@ Col21_TickBeetle:
     LDA.b #$25 : STA.w $012F
     JMP Col21_StartBeetleReturn
 .not_switch
+if defined("PORTAL_V2_DEFINED")
+  ; 4b2. Portal Rod node ($03): warp Beetle cleanly through portal and continue flight!
+  CMP.b #$03 : BNE .not_portal
+    JSL Portal_CheckBeetleWarp_Long : BCC .spr_next
+      JMP .spr_done
+.not_portal
+endif
 
   ; 4c. Damageable enemy: deal 2 dmg (3 during Swoop-Bash) + stun & end burst!
   JSR Col21_IsDamageableEnemy : BCC .spr_next
@@ -2470,34 +2477,56 @@ Col21Items_NmiUpload:
 .upload_tempest_strike
     LDA.l Tempest_Timer : CMP.b #26 : BCS .upload_bolt
       LDY.w #((TempestBoltGfx+$0100)&$FFFF) ; Frame 2: 16x16 Ground Impact Burst
-      BRA .do_dma16
+      BRL .do_dma16
 .upload_bolt
     LSR A : AND.b #$01          ; toggle cyan-white (F0) / gold-white (F1) every 2 frames!
     REP #$20
     AND.w #$00FF : ASL #7
     CLC : ADC.w #(TempestBoltGfx&$FFFF) : TAY
     SEP #$20
-    BRA .do_dma16
+    BRL .do_dma16
 
 .upload_beetle
   LDA.l Beetle_Active : CMP.b #$01 : BEQ .beetle_ok
   CMP.b #$03 : BNE .upload_lens
 .beetle_ok
-  LDA.b #ClockworkBeetleGfx>>16 : STA.w $4304
   ; Select Clockwork Beetle frame (0=UP0, 1=UP1, 2=RT0, 3=RT1):
   ;   side L/R ($04/$06) -> base 2, vertical U/D ($00/$02) -> base 0
   ;   flap frame = (Beetle_Anim >> 2) & 1
   LDA.l Beetle_Anim : LSR #2 : AND.b #$01 : PHA
   LDA.l Beetle_Dir : AND.b #$04 : BEQ .b_vert
-    PLA : CLC : ADC.b #$02 : BRA .b_addr
+    PLA : CLC : ADC.b #$02 : BRA .b_frame_ok
 .b_vert
     PLA
-.b_addr
+.b_frame_ok
+if defined("PORTAL_V2_DEFINED")
+  PHA
+  LDA.l SavedWorld : CMP.b #$40 : BEQ .b_abyss
+    LDA.b #ClockworkBeetleGfx>>16 : STA.w $4304
+    PLA
+    REP #$20
+    AND.w #$00FF : ASL #7
+    CLC : ADC.w #(ClockworkBeetleGfx&$FFFF) : TAY
+    SEP #$20
+    BRA .do_dma16
+.b_abyss
+  LDA.b #ClockworkBeetleGbcGfx>>16 : STA.w $4304
+  PLA
+  REP #$20
+  AND.w #$00FF : ASL #7
+  CLC : ADC.w #(ClockworkBeetleGbcGfx&$FFFF) : TAY
+  SEP #$20
+  BRA .do_dma16
+else
+  PHA
+  LDA.b #ClockworkBeetleGfx>>16 : STA.w $4304
+  PLA
   REP #$20
   AND.w #$00FF : ASL #7
   CLC : ADC.w #(ClockworkBeetleGfx&$FFFF) : TAY
   SEP #$20
   BRA .do_dma16
+endif
 
 .upload_lens
   ; Guard against vanilla receipt / item-hold races during NMI.
