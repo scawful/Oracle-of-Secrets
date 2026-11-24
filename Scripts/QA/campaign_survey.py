@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import signal
 import sys
@@ -12,7 +13,12 @@ import time
 
 from campaign_atlas import OverworldContext
 from campaign_motor import DIRECTIONS
-from campaign_play import fingerprint_runtime, load_prior_run, read_source, source_record
+from campaign_play import (
+    CHECKPOINT_FORMAT, CHECKPOINT_LIMIT, CHECKPOINT_NAME, SCHEMA as RUN_SCHEMA,
+    SRAM_CRYSTALS, STATE_KEYS,
+    fingerprint_runtime, load_prior_run, read_source, source_record, state_version, write_journal,
+)
+from campaign_sessions import publish, session_records, start as start_session
 from campaign_progression import GRAPH_PATH, capture_observer
 from lakesnes_gauntlet import LakeSnesRuntime, find_lakesnes, make_minimal_sram
 
@@ -96,10 +102,7 @@ def bind_seed_room(row: dict, room: int, entrances: list[dict]) -> None:
 
 def gameplay(runtime) -> dict:
     state = runtime.probe()
-    return {key: state[key] for key in (
-        "module", "sub", "bright_q", "indoors", "area", "room", "x", "y",
-        "game_state", "saved_world", "msg_sub",
-    )}
+    return {**{key: state[key] for key in STATE_KEYS}, "crystals": runtime.u8(SRAM_CRYSTALS)}
 
 
 def picture(runtime, directory: Path, name: str) -> dict:
@@ -145,7 +148,42 @@ def classify(before: dict, after: dict, neutral: dict, button: str) -> tuple[str
     return "moved", "input advanced Link beyond matched neutral drift"
 
 
-def exercise(runtime, base: bytes, directory: Path, row: dict) -> None:
+def write_fixture(directory: Path, row: dict, state: bytes, placed_frame: int,
+                  report: dict, observer: dict) -> tuple[Path, dict]:
+    """Export the placed state and initial picture as a zero-input campaign origin."""
+    if len(state) > CHECKPOINT_LIMIT:
+        raise ValueError("Placed fixture exceeded checkpoint size limit")
+    version = state_version(state)
+    out = directory / "fixtures" / row["stop"]
+    out.mkdir(parents=True, exist_ok=False)
+    image = row["before_picture"]
+    still = "initial.png"
+    # Keep the survey's established frame path and one copy of its PNG data.
+    os.link(directory / image["path"], out / still)
+    descriptor = os.open(out / CHECKPOINT_NAME, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, "wb") as file:
+        file.write(state)
+    run = {
+        "schema": RUN_SCHEMA, "run_id": f"fixture-{row['stop'].lower()}", "mode": "scripted_control",
+        "status": "complete", "rom": report["rom"], "runtime_sha256": report["runtime_sha256"],
+        "start": {"kind": "placed_lakesnes_fixture", "warmup_frames": 0, "timeline_frame": 0,
+                  "placement": {"stop": row["stop"], "name": row["name"], "entrance": row["entrance"],
+                                "room": row["fixture_room"], "compiled_map": row["compiled_map"],
+                                "emulator_frame": placed_frame, "base": report["base"], "earned": False}},
+        "initial": {"frame": 0, "timeline_frame": 0, "image": still, "state": row["before"],
+                    "observer": observer},
+        "frames_run": 0, "decision_count": 0, "limits": {}, "steps": [], "player_history": [],
+        "stop_reason": "fixture_placed",
+        "checkpoint": {"path": CHECKPOINT_NAME, "format": CHECKPOINT_FORMAT, "version": version,
+                       "bytes": len(state), "sha256": hashlib.sha256(state).hexdigest(),
+                       "runtime_sha256": report["runtime_sha256"], "timeline_frame": 0,
+                       "observation": {"image": still, "bytes": image["bytes"], "sha256": image["sha256"]}},
+    }
+    write_journal(out, run)
+    return out / "run.json", run
+
+
+def exercise(runtime, base: bytes, directory: Path, row: dict, on_placement) -> None:
     runtime.load_state(base)
     runtime.enter_entrance(row["entrance"], row["fixture_room"], max_frames=SETUP_LIMIT)
     before = row["before"] = gameplay(runtime)
@@ -153,11 +191,13 @@ def exercise(runtime, base: bytes, directory: Path, row: dict) -> None:
         row.update(status="blocked", reason="named placement did not reach the expected settled room")
         return
     row["placement"] = "memory-only entrance loader; no progression writes; not earned entry"
-    row["inherited"] = {**capture_observer(runtime), "crystals": runtime.u8(0x7EF37A)}
+    observer = capture_observer(runtime)
+    row["inherited"] = {**observer, "crystals": before["crystals"]}
     row["before_picture"] = picture(runtime, directory, row["stop"] + "-before.png")
     row["input"] = dict(ACTION)
     placed = runtime.save_state()
     start = runtime.frames_run
+    on_placement(row, placed, start, observer)
     runtime.step(ACTION["hold_frames"], ACTION["button"].upper())
     runtime.step(ACTION["release_frames"])
     after = row["after"] = gameplay(runtime)
@@ -198,6 +238,8 @@ def render(report: dict) -> str:
             reason += f". {row['reason']}"
         pictures = " · ".join(f"[{key.removesuffix('_picture')}]({row[key]['path']})"
                               for key in ("before_picture", "after_picture") if key in row)
+        if row.get("fixture"):
+            pictures += f" · [resume fixture]({row['fixture']['receipt']})"
         inherited = "—"
         if "inherited" in row:
             inherited = (f"Game state {row['before']['game_state']}, "
@@ -267,6 +309,20 @@ def survey(args) -> int:
               "scope": "Each mapped stop starts with a separate in-memory fixture placement. "
                        "One ordinary input is compared with neutral input from the same placed state. "
                        "No result establishes a dungeon clear or earned progression."}
+    recording = out / "coverage.json"
+    session = start_session(args.owner, "Campaign fixture survey", out, args.timeout, recording)
+    report["session"] = session
+    session_records.set_state(session, "running", rom=report["rom"], runtime_sha256=runtime)
+    session_records.set_recording(session, recording, kind="fixture coverage and checkpoints")
+    cache = {}
+
+    def save_placement(row, state, placed_frame, observer):
+        path, run = write_fixture(out, row, state, placed_frame, report, observer)
+        bookmark = path.with_name("bookmark.json")
+        publish(session, path, run, bookmark, cache, f"{row['stop']} {row['name']} entrance")
+        row["fixture"] = {"receipt": str(path.relative_to(out)), "bookmark": str(bookmark.relative_to(out)),
+                          "checkpoint_sha256": run["checkpoint"]["sha256"], "provenance": "fixture"}
+
     try:
         if any(row["status"] == "pending" for row in rows):
             with LakeSnesRuntime(rom, lakesnes_dir=lakesnes) as console:
@@ -277,7 +333,9 @@ def survey(args) -> int:
                     base = console.save_state()
                 for row in rows:
                     if row["status"] == "pending":
-                        exercise(console, base, out, row)
+                        session_records.set_progress(session, f"Checking {row['stop']} {row['name']}",
+                                                     stop=row["stop"], receipt=str(recording))
+                        exercise(console, base, out, row, save_placement)
         report["status"] = "complete"
     except (OSError, RuntimeError, ValueError) as error:
         report.update(status="incomplete", error=str(error)[:500])
@@ -288,8 +346,17 @@ def survey(args) -> int:
             if row["status"] == "pending":
                 row.update(status="not_run", reason="survey ended before this fixture")
         report["wall_seconds"] = round(time.monotonic() - start, 3)
-        (out / "coverage.json").write_text(json.dumps(report, indent=2) + "\n")
-        (out / "coverage.md").write_text(render(report))
+        try:
+            recording.write_text(json.dumps(report, indent=2) + "\n")
+            (out / "coverage.md").write_text(render(report))
+        except OSError as error:
+            session_records.set_state(session, "failed", error=str(error))
+            raise
+        if report["status"] == "complete":
+            session_records.set_progress(session, "Survey complete", receipt=str(recording))
+            session_records.set_state(session, "done")
+        else:
+            session_records.set_state(session, "failed", error=report.get("error"))
     print(out / "coverage.md")
     return 0 if report["status"] == "complete" else 1
 
@@ -308,6 +375,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="Bind a verified SRAM to this compiled room")
     parser.add_argument("--lakesnes", type=Path)
     parser.add_argument("--timeout", type=int, default=45)
+    parser.add_argument("--owner", default=os.environ.get("AGENT_NAME") or "campaign-survey")
     args = parser.parse_args(argv)
     if not 1 <= args.timeout <= MAX_WALL_SECONDS:
         parser.error(f"--timeout must be 1–{MAX_WALL_SECONDS} seconds")

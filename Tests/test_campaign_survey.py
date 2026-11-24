@@ -1,6 +1,8 @@
 """Exact fixture selection and runtime evidence contracts for campaign survey."""
 
 from pathlib import Path
+import hashlib
+import struct
 import sys
 import tempfile
 import unittest
@@ -8,6 +10,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Scripts/QA"))
 import campaign_survey as survey
+from campaign_play import load_prior_run, source_record
 
 
 def entrance(entrance_id, room_id, map_id):
@@ -65,6 +68,39 @@ class CampaignSurveyTest(unittest.TestCase):
             runtime.assert_not_called()
             self.assertFalse((path / "new").exists())
             self.assertEqual(rom.read_bytes(), b"wrong source bytes")
+
+    def test_fixture_origin_resumes_exact_placement_with_one_picture(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            rom = b"exact ROM"
+            state = struct.pack("<4sII", b"LSSF", 2, 24) + bytes(12)
+            image = b"\x89PNG\r\n\x1a\nfixture frame"
+            before = root / "D1-before.png"
+            before.write_bytes(image)
+            stamp = "d" * 64
+            report = {"rom": source_record(root / "rom.sfc", rom), "runtime_sha256": stamp,
+                      "base": {"kind": "synthetic stop SRAM", "earned": False}}
+            pose = {"indoors": 1, "room": 0x4A, "x": 48, "y": 56}
+            row = {"stop": "D1", "name": "Mushroom Grotto", "entrance": 0x26,
+                   "fixture_room": 0x4A, "compiled_map": 0x33, "before": pose,
+                   "before_picture": {"path": before.name, "bytes": len(image),
+                                      "sha256": hashlib.sha256(image).hexdigest()}}
+            receipt, run = survey.write_fixture(root, row, state, 717, report, {})
+            self.assertEqual(run["start"]["kind"], "placed_lakesnes_fixture")
+            self.assertEqual(run["start"]["placement"]["emulator_frame"], 717)
+            self.assertFalse(run["start"]["placement"]["earned"])
+            self.assertEqual((run["frames_run"], run["decision_count"], run["steps"]), (0, 0, []))
+            self.assertEqual(run["initial"]["frame"], 0)
+            initial = receipt.parent / run["initial"]["image"]
+            self.assertTrue(initial.samefile(before))
+            setup, actual, png, recorded, history = load_prior_run(receipt, rom, stamp)
+            self.assertEqual((actual, png, recorded, history), (state, image, pose, []))
+            self.assertEqual(setup["timeline_frame"], 0)
+            with self.assertRaisesRegex(ValueError, "runtime"):
+                load_prior_run(receipt, rom, "0" * 64)
+            (receipt.parent / run["checkpoint"]["path"]).write_bytes(bytes(24))
+            with self.assertRaisesRegex(ValueError, "hash or size mismatch"):
+                load_prior_run(receipt, rom, stamp)
 
     def test_result_requires_a_settled_after_capture(self):
         before = {"indoors": 1, "room": 4, "area": 0, "x": 20, "y": 20,
