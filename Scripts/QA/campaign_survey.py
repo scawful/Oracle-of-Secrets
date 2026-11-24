@@ -80,6 +80,20 @@ def resolve_stop(stop: str, graph: dict, checkpoints: dict, entrances: list[dict
             "fixture_room": room, "compiled_map": map_, "matching_triggers": len(candidates)}
 
 
+def bind_seed_room(row: dict, room: int, entrances: list[dict]) -> None:
+    """Use the producer's verified room when the compiled trigger is unambiguous."""
+    row["verified_seed_room"] = room
+    if row.get("fixture_room") == room:
+        return
+    matches = [entry for entry in entrances if entry["room_id"] == room]
+    routes = {(entry["entrance_id"], entry["map_id"]) for entry in matches}
+    if len(routes) != 1:
+        raise ValueError(f"Verified seed room {room:#x} lacks a unique compiled entrance")
+    entrance, map_ = routes.pop()
+    row.update(status="pending", reason="producer-verified seed room and compiled entrance agree",
+               entrance=entrance, fixture_room=room, compiled_map=map_, matching_triggers=len(matches))
+
+
 def gameplay(runtime) -> dict:
     state = runtime.probe()
     return {key: state[key] for key in (
@@ -232,6 +246,10 @@ def survey(args) -> int:
             raise ValueError("Fixture SRAM size or SHA-256 does not match")
         base_setup = {"kind": "synthetic stop SRAM", "earned": False,
                       "sram": source_record(args.seed_sram, seed)}
+    if args.verified_seed_room is not None:
+        if seed is None or not args.rom_sha256:
+            raise ValueError("--verified-seed-room requires a checked SRAM and ROM hash")
+        bind_seed_room(rows[0], args.verified_seed_room, entrances)
     if args.resume_from:
         setup, base, _, _, _ = load_prior_run(args.resume_from, rom, runtime)
         base_setup = {"kind": "verified same-ROM campaign checkpoint",
@@ -286,6 +304,8 @@ def main(argv: list[str] | None = None) -> int:
     seeds.add_argument("--resume-from", type=Path, help="Use a verified campaign receipt as the fixture seed")
     seeds.add_argument("--seed-sram", type=Path, help="Use a synthetic fixture SRAM for one stop")
     parser.add_argument("--seed-sha256", help="Require this exact fixture SRAM SHA-256")
+    parser.add_argument("--verified-seed-room", type=lambda value: int(value, 0),
+                        help="Bind a verified SRAM to this compiled room")
     parser.add_argument("--lakesnes", type=Path)
     parser.add_argument("--timeout", type=int, default=45)
     args = parser.parse_args(argv)

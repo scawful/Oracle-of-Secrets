@@ -6,6 +6,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Scripts/QA"))
+from campaign_survey import bind_seed_room
 from campaign_survey_pair import selected_seeds
 
 
@@ -25,10 +26,20 @@ class SeedManifestTest(unittest.TestCase):
             first.write_bytes(data)
             late.write_bytes(data)
             self.assertEqual(selected_seeds(manifest, ("D1", "FORTRESS"), "b" * 64)[0],
-                             {"D1": (first, digest), "FORTRESS": (late, digest)})
+                             {"D1": (first, digest, None), "FORTRESS": (late, digest, None)})
             late.write_bytes(b"changed")
             with self.assertRaisesRegex(ValueError, "hash differs"):
                 selected_seeds(manifest, ("D1", "FORTRESS"), "b" * 64)[0]
+
+    def test_binds_producer_verified_room_to_unique_compiled_entrance(self):
+        row = {"fixture_room": 0xC9}
+        entrance = {"room_id": 0xCA, "entrance_id": 0x81, "map_id": 0x91}
+        bind_seed_room(row, 0xCA, [entrance])
+        self.assertEqual((row["fixture_room"], row["entrance"]), (0xCA, 0x81))
+        with self.assertRaisesRegex(ValueError, "unique compiled entrance"):
+            bind_seed_room({"fixture_room": 0xC9}, 0xCA, [
+                entrance, {**entrance, "entrance_id": 0x82},
+            ])
 
     def test_rejects_manifest_for_different_rom(self):
         with tempfile.TemporaryDirectory() as tmp:

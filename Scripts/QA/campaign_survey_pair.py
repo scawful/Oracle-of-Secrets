@@ -39,12 +39,13 @@ def selected_seeds(manifest: Path, stops: tuple[str, ...], rom_hash: str) -> tup
     declared_hashes = (index.get("rom_sha256", rom_hash), verification.get("rom_sha256", rom_hash))
     if any(digest != rom_hash for digest in declared_hashes):
         raise ValueError("Seed manifest is bound to a different ROM")
-    verified = {row["stop"]: row["ok"] for row in verification.get("stops", [])}
+    verified = {row["stop"]: row for row in verification.get("stops", [])}
     records = index["stops"]
     selected = {}
     for stop in stops:
         seed_id = "FORT" if stop == "FORTRESS" else stop
-        if verification and verified.get(seed_id) is not True:
+        checked = verified.get(seed_id, {})
+        if verification and checked.get("ok") is not True:
             raise ValueError(f"Seed manifest did not verify {stop}")
         candidates = [row for row in records if row["stop"].upper() == seed_id]
         if len(candidates) != 1:
@@ -59,7 +60,7 @@ def selected_seeds(manifest: Path, stops: tuple[str, ...], rom_hash: str) -> tup
         data = read_source(source, 8192)
         if len(data) != 8192 or hashlib.sha256(data).hexdigest() != digest:
             raise ValueError(f"Seed manifest hash differs for {stop}")
-        selected[stop] = (source, digest)
+        selected[stop] = (source, digest, int(checked["room"], 16) if checked else None)
     return selected, manifest_sha256
 
 
@@ -78,8 +79,10 @@ def batch(args, stops, seeds, out, rom_hash, started, deadline, report) -> None:
             if args.resume_from:
                 command.extend(("--resume-from", str(args.resume_from)))
             if stop in seeds:
-                seed, digest = seeds[stop]
+                seed, digest, room = seeds[stop]
                 command.extend(("--seed-sram", str(seed), "--seed-sha256", digest))
+                if room is not None:
+                    command.extend(("--verified-seed-room", hex(room)))
             with (out / (stop + ".log")).open("xb") as log:
                 child = subprocess.Popen(command, start_new_session=True, stdin=subprocess.DEVNULL,
                                          stdout=log, stderr=subprocess.STDOUT)
