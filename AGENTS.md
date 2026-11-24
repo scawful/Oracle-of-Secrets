@@ -25,6 +25,16 @@ Unexpected hash change: stop, restore, report.
 Follow `AGENT_STORAGE_HYGIENE.md`, including its chat/worktree archive gate.
 Never launch, stop or alter scawful's `oos-rc-play` session.
 
+## Playtest quick fixes
+
+When a small playtest bug contradicts a decided behavior, fix it directly on
+`master`. Use the lowest applicable verification tier below. Continue from an
+earned checkpoint when one exists. Skip the Yaze proposal, Review Board and PR
+for these fixes. Post a `done` update on the Oracle dashboard with the commit,
+observed behavior, and receipt or frame. Share the checkpoint and its ROM hash
+in AFS so Claude and the Gemini swarms can replay it. Design choices still go
+through the proposal workflow.
+
 ## Verification
 Choose the lowest tier covering the changed risk.
 
