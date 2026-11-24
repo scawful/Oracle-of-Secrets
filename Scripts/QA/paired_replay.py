@@ -472,6 +472,8 @@ def validate_scenario(raw: Any) -> dict[str, Any]:
         raise ScenarioValidationError(f"Scenario 'mode' must be one of {VALID_MODES}, got '{mode}'")
 
     srm_seed = str(raw.get("srm_seed") or "").strip() or None
+    stop = str(raw.get("stop") or "").strip() or None
+    stop_bookmark = str(raw.get("stop_bookmark") or "").strip() or None
     deadline = parse_int(raw.get("deadline", 180), field="deadline")
     if deadline <= 0:
         raise ScenarioValidationError("deadline must be > 0")
@@ -541,6 +543,8 @@ def validate_scenario(raw: Any) -> dict[str, Any]:
         "title": title,
         "mode": mode,
         "srm_seed": srm_seed,
+        "stop": stop,
+        "stop_bookmark": stop_bookmark,
         "deadline": deadline,
         "setup": {
             "writes": writes,
@@ -1493,19 +1497,88 @@ def _run_single_target(
     }
 
 
+def _import_save_audit():
+    """Lazily import Scripts/QA/save_audit.py for earned-save validation."""
+    qa_dir = str(REPO_ROOT / "Scripts" / "QA")
+    if qa_dir not in sys.path:
+        sys.path.insert(0, qa_dir)
+    import save_audit  # type: ignore
+
+    return save_audit
+
+
+def resolve_and_audit_seed(
+    *,
+    scenario: dict[str, Any],
+    landed_rom: Path,
+    cli_srm_seed: Path | None = None,
+    cli_stop: str | None = None,
+    cli_stop_bookmark: Path | None = None,
+    audit_atlas: Path | None = None,
+) -> tuple[Path, dict[str, Any] | None]:
+    """Resolve the effective seed SRM and optionally enforce save_audit stop checks."""
+    raw_bm = cli_stop_bookmark or scenario.get("stop_bookmark")
+    bookmark_path = Path(raw_bm).expanduser().resolve() if raw_bm else None
+    stop_id = str(cli_stop or scenario.get("stop") or "").strip() or None
+    cli_seed_resolved = Path(cli_srm_seed).expanduser().resolve() if cli_srm_seed else None
+
+    if cli_seed_resolved is not None:
+        srm_seed = cli_seed_resolved
+    elif scenario.get("srm_seed"):
+        srm_seed = Path(scenario["srm_seed"]).expanduser().resolve()
+    else:
+        srm_seed = DEFAULT_SRM_SEED
+
+    if bookmark_path is None and stop_id is None:
+        return srm_seed, None
+
+    save_audit = _import_save_audit()
+    if bookmark_path is not None:
+        if not bookmark_path.is_file():
+            raise ValueError(f"Stop bookmark not found: {bookmark_path}")
+        bm_srm, bm_stop = save_audit.battery_from_bookmark(bookmark_path, sha256_file(landed_rom))
+        if cli_seed_resolved is None:
+            srm_seed = bm_srm.expanduser().resolve()
+        if stop_id is None:
+            stop_id = bm_stop
+
+    assert stop_id is not None
+    if not srm_seed.is_file():
+        raise ValueError(f"Seed SRM not found for stop audit ({stop_id}): {srm_seed}")
+
+    atlas_path = Path(audit_atlas).expanduser().resolve() if audit_atlas else save_audit.DEFAULT_ATLAS
+    report = save_audit.check_battery(srm_seed, stop_id, atlas=atlas_path)
+    if not report.get("ok"):
+        summary = "; ".join(
+            f"{err.get('field')} {err.get('addr')} ({err.get('why')})"
+            for err in report.get("errors", [])[:3]
+        ) or "save_audit errors present"
+        raise ValueError(f"Seed SRM failed save_audit for stop {stop_id}: {summary}")
+
+    report["bookmark"] = str(bookmark_path) if bookmark_path is not None else None
+    return srm_seed, report
+
+
 def _execute_worker(
     *,
     landed_rom: Path,
     candidates: list[tuple[str, Path]],
     scenario_path: Path,
     out_dir: Path,
+    cli_srm_seed: Path | None = None,
+    cli_stop: str | None = None,
+    cli_stop_bookmark: Path | None = None,
+    audit_atlas: Path | None = None,
 ) -> int:
     scenario = load_scenario(scenario_path)
     out_dir.mkdir(parents=True, exist_ok=True)
-    srm_seed = (
-        Path(scenario["srm_seed"]).expanduser().resolve()
-        if scenario.get("srm_seed")
-        else DEFAULT_SRM_SEED
+    srm_seed, seed_audit = resolve_and_audit_seed(
+        scenario=scenario,
+        landed_rom=landed_rom,
+        cli_srm_seed=cli_srm_seed,
+        cli_stop=cli_stop,
+        cli_stop_bookmark=cli_stop_bookmark,
+        audit_atlas=audit_atlas,
     )
 
     targets: list[tuple[str, Path]] = [("landed", landed_rom), *candidates]
@@ -1540,6 +1613,7 @@ def _execute_worker(
         "title": scenario["title"],
         "mode": scenario["mode"],
         "srm_seed": str(srm_seed),
+        "seed_audit": seed_audit,
         "ok": overall_ok,
         "comparison_strip": strip_info,
         "targets": results,
@@ -1561,6 +1635,24 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ap.add_argument("--scenario", type=Path, required=True, help="Path to scenario JSON spec")
     ap.add_argument("--out-dir", type=Path, required=False, help="Output directory for receipts and comparison PNG")
+    ap.add_argument("--srm-seed", type=Path, default=None, help="Explicit .srm seed override")
+    ap.add_argument(
+        "--stop",
+        default=None,
+        help="Oracle stop ID (D1..D8, S1..S3, FORT) to audit seed SRM via save_audit.py",
+    )
+    ap.add_argument(
+        "--stop-bookmark",
+        type=Path,
+        default=None,
+        help="oracle.playtest-bookmark.v1 JSON bookmark from stop_saves.py",
+    )
+    ap.add_argument(
+        "--audit-atlas",
+        type=Path,
+        default=None,
+        help="Optional atlas.json override for save_audit.py",
+    )
     ap.add_argument("--owner", default="paired-replay", help="Native session owner name")
     ap.add_argument("--deadline", type=int, default=None, help="Session deadline seconds (overrides scenario deadline)")
     ap.add_argument("--wait", type=int, default=600, help="Seconds to wait for mesen lane lock")
@@ -1590,6 +1682,7 @@ def main(argv: list[str] | None = None) -> int:
             "schema": scenario["schema"],
             "title": scenario["title"],
             "mode": scenario["mode"],
+            "stop": scenario.get("stop"),
             "input_steps": len(scenario["input_steps"]),
             "wram_assertions": len(scenario["wram_assertions"]),
         }
@@ -1616,6 +1709,22 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         candidates.append((label, cpath))
 
+    try:
+        resolve_and_audit_seed(
+            scenario=scenario,
+            landed_rom=landed_rom,
+            cli_srm_seed=args.srm_seed,
+            cli_stop=args.stop,
+            cli_stop_bookmark=args.stop_bookmark,
+            audit_atlas=args.audit_atlas,
+        )
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        if args.json:
+            print(json.dumps({"ok": False, "error": str(exc)}, indent=2))
+        else:
+            print(f"[PairedReplay] {exc}", file=sys.stderr)
+        return 2
+
     out_dir = args.out_dir.expanduser().resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -1626,6 +1735,10 @@ def main(argv: list[str] | None = None) -> int:
             candidates=candidates,
             scenario_path=scenario_path,
             out_dir=out_dir,
+            cli_srm_seed=args.srm_seed,
+            cli_stop=args.stop,
+            cli_stop_bookmark=args.stop_bookmark,
+            audit_atlas=args.audit_atlas,
         )
         if args.json and (out_dir / "paired_replay.json").is_file():
             print((out_dir / "paired_replay.json").read_text(encoding="utf-8").strip())
@@ -1646,6 +1759,14 @@ def main(argv: list[str] | None = None) -> int:
         "--owner",
         args.owner,
     ]
+    if args.srm_seed:
+        worker_cmd.extend(["--srm-seed", str(args.srm_seed.expanduser().resolve())])
+    if args.stop:
+        worker_cmd.extend(["--stop", str(args.stop)])
+    if args.stop_bookmark:
+        worker_cmd.extend(["--stop-bookmark", str(args.stop_bookmark.expanduser().resolve())])
+    if args.audit_atlas:
+        worker_cmd.extend(["--audit-atlas", str(args.audit_atlas.expanduser().resolve())])
     for label, cpath in candidates:
         worker_cmd.extend(["--candidate", f"{label}={cpath}"])
 

@@ -51,8 +51,13 @@ def make_png_bytes(
     )
 
 
-def write_png(path: Path, width: int = 4, height: int = 3) -> tuple[Path, str]:
-    data = make_png_bytes(width=width, height=height)
+def write_png(
+    path: Path,
+    width: int = 4,
+    height: int = 3,
+    rgb: tuple[int, int, int] = (20, 80, 160),
+) -> tuple[Path, str]:
+    data = make_png_bytes(width=width, height=height, rgb=rgb)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
     return path, hashlib.sha256(data).hexdigest()
@@ -231,7 +236,7 @@ class ReviewBoardScriptsTest(unittest.TestCase):
         scratch = self.tmp_path / "scratch"
         src_dir = self.tmp_path / "src"
         img_a, _ = write_png(src_dir / "a.png")
-        img_b, _ = write_png(src_dir / "b.png")
+        img_b, _ = write_png(src_dir / "b.png", rgb=(40, 140, 80))
 
         first = sample_v2_board("sky-8c-v1")
         first_draft = src_dir / "first.json"
@@ -356,7 +361,7 @@ class ReviewBoardScriptsTest(unittest.TestCase):
         scratch = self.tmp_path / "scratch"
         src_dir = self.tmp_path / "src"
         img_a, _ = write_png(src_dir / "a.png")
-        img_b, _ = write_png(src_dir / "b.png")
+        img_b, _ = write_png(src_dir / "b.png", rgb=(40, 140, 80))
         draft = src_dir / "board.json"
         draft.write_text(
             json.dumps(sample_v2_board("triage-01")), encoding="utf-8"
@@ -425,7 +430,7 @@ class ReviewBoardScriptsTest(unittest.TestCase):
         scratch = self.tmp_path / "scratch"
         src_dir = self.tmp_path / "src"
         img_a, _ = write_png(src_dir / "a.png")
-        img_b, _ = write_png(src_dir / "b.png")
+        img_b, _ = write_png(src_dir / "b.png", rgb=(40, 140, 80))
 
         mutators = [
             lambda b: b.update({"priority": "urgent"}),
@@ -601,7 +606,7 @@ class ReviewBoardScriptsTest(unittest.TestCase):
 
         # 2. Stale baseline_sha256 on playable_rom fails, whereas design_pick passes
         good_png, _ = write_png(src_dir / "good.png", width=64, height=64)
-        good_png_b, _ = write_png(src_dir / "good_b.png", width=64, height=64)
+        good_png_b, _ = write_png(src_dir / "good_b.png", width=64, height=64, rgb=(40, 140, 80))
         stale_play = sample_v2_board("fg-stale")
         stale_play["readiness_tier"] = "playable_rom"
         stale_play["baseline_sha256"] = "0" * 64
@@ -638,7 +643,7 @@ class ReviewBoardScriptsTest(unittest.TestCase):
 
         # 3. Live matching playable_rom + >2048px megaboard emits warning; --replace bumps revision
         mega_png, _ = write_png(src_dir / "mega.png", width=2560, height=64)
-        mega_png_b, _ = write_png(src_dir / "mega_b.png", width=2560, height=64)
+        mega_png_b, _ = write_png(src_dir / "mega_b.png", width=2560, height=64, rgb=(40, 140, 80))
         ok_board = sample_v2_board("fg-live")
         ok_board["readiness_tier"] = "playable_rom"
         ok_board["baseline_sha256"] = live_sha
@@ -699,7 +704,7 @@ class ReviewBoardScriptsTest(unittest.TestCase):
             encoding="utf-8",
         )
         img_a, _ = write_png(src_dir / "a.png", width=64, height=64)
-        img_b, _ = write_png(src_dir / "b.png", width=64, height=64)
+        img_b, _ = write_png(src_dir / "b.png", width=64, height=64, rgb=(40, 140, 80))
 
         # 1. Shell-mangled //// summary is always rejected by factory_gate
         mangled = sample_v2_board("prose-mangled")
@@ -763,7 +768,7 @@ class ReviewBoardScriptsTest(unittest.TestCase):
         live_rom.write_bytes(b"LIVE-ROM-HASH")
         live_sha = hashlib.sha256(b"LIVE-ROM-HASH").hexdigest()
         img_a, _ = write_png(src_dir / "a.png", width=64, height=64)
-        img_b, _ = write_png(src_dir / "b.png", width=64, height=64)
+        img_b, _ = write_png(src_dir / "b.png", width=64, height=64, rgb=(40, 140, 80))
 
         # 1. Incomplete current board fails publish by default (no --strict-gate needed)
         incomplete = sample_v2_board("strict-default-fail")
@@ -862,7 +867,7 @@ class ReviewBoardScriptsTest(unittest.TestCase):
         live_rom.write_bytes(b"LIVE-ROM-SOURCE-KIND")
         live_sha = hashlib.sha256(b"LIVE-ROM-SOURCE-KIND").hexdigest()
         img_a, sha_a = write_png(src_dir / "a.png", width=64, height=64)
-        img_b, sha_b = write_png(src_dir / "b.png", width=64, height=64)
+        img_b, sha_b = write_png(src_dir / "b.png", width=64, height=64, rgb=(40, 140, 80))
 
         # 1. Valid source_kind tags preserve across CLI --media and inline media[]
         board = sample_v2_board("sk-preserve")
@@ -965,7 +970,7 @@ class ReviewBoardScriptsTest(unittest.TestCase):
         playtest_sha = hashlib.sha256(b"ASSEMBLED-PLAYTEST-ROM").hexdigest()
 
         img_a, _ = write_png(src_dir / "a.png", width=64, height=64)
-        img_b, _ = write_png(src_dir / "b.png", width=64, height=64)
+        img_b, _ = write_png(src_dir / "b.png", width=64, height=64, rgb=(40, 140, 80))
 
         def make_board() -> dict:
             b = sample_v2_board("pt-lineage")
@@ -1054,6 +1059,54 @@ class ReviewBoardScriptsTest(unittest.TestCase):
             res_stem["checks"]["playtest_lineage"]["build_receipt_path"],
             str(stem_receipt),
         )
+
+    def test_factory_gate_rejects_duplicate_pngs_and_supports_opt_out(self) -> None:
+        src_dir = self.tmp_path / "src"
+        bundle = self.tmp_path / "Sample.yazeproj"
+        bundle.mkdir(parents=True)
+        (bundle / "rom").write_bytes(b"LIVE-DUP-CHECK")
+
+        img_before, _ = write_png(src_dir / "before.png", width=64, height=64, rgb=(20, 80, 160))
+        img_after_same, _ = write_png(src_dir / "after.png", width=64, height=64, rgb=(20, 80, 160))
+        img_after_diff, _ = write_png(src_dir / "after_diff.png", width=64, height=64, rgb=(160, 80, 20))
+
+        board = sample_v2_board("dup-check")
+        board["readiness_tier"] = "art_audition"
+        board["media"] = [
+            {"path": "media/before.png", "caption": "Current shore", "source_kind": "rom_render"},
+            {"path": "media/after.png", "caption": "Proposed shore", "source_kind": "rom_render"},
+        ]
+
+        # 1. Identical PNGs fail strict mode, warn in non-strict mode
+        res_strict = factory_gate.evaluate_board(
+            board, [img_before, img_after_same], bundle_dir=bundle, strict=True
+        )
+        self.assertFalse(res_strict["ok"])
+        self.assertTrue(any("Identical PNG pixels" in e for e in res_strict["errors"]))
+        self.assertEqual(len(res_strict["checks"]["duplicate_media"]["duplicate_groups"]), 1)
+
+        res_nonstrict = factory_gate.evaluate_board(
+            board, [img_before, img_after_same], bundle_dir=bundle, strict=False
+        )
+        self.assertTrue(res_nonstrict["ok"], res_nonstrict["errors"])
+        self.assertTrue(any("Identical PNG pixels" in w for w in res_nonstrict["warnings"]))
+
+        # 2. Explicit allow_duplicate_media opt-out passes strict mode with warning
+        opt_out_board = dict(board)
+        opt_out_board["allow_duplicate_media"] = True
+        res_opt = factory_gate.evaluate_board(
+            opt_out_board, [img_before, img_after_same], bundle_dir=bundle, strict=True
+        )
+        self.assertTrue(res_opt["ok"], res_opt["errors"])
+        self.assertTrue(res_opt["checks"]["duplicate_media"]["allowed"])
+        self.assertTrue(any("Identical PNG pixels" in w for w in res_opt["warnings"]))
+
+        # 3. Distinct pixels pass strict mode with empty duplicate_groups
+        res_diff = factory_gate.evaluate_board(
+            board, [img_before, img_after_diff], bundle_dir=bundle, strict=True
+        )
+        self.assertTrue(res_diff["ok"], res_diff["errors"])
+        self.assertEqual(res_diff["checks"]["duplicate_media"]["duplicate_groups"], [])
 
 
 if __name__ == "__main__":

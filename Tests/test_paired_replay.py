@@ -6,6 +6,7 @@ evaluation, and 2-row comparison strip composition without requiring live Mesen.
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -21,6 +22,7 @@ if str(QA_DIR) not in sys.path:
     sys.path.insert(0, str(QA_DIR))
 
 import paired_replay as pr  # noqa: E402
+import stop_saves as ss  # noqa: E402
 
 
 def _make_frame(path: Path, color: tuple[int, int, int], size: tuple[int, int] = (256, 224)) -> Path:
@@ -306,6 +308,115 @@ class PairedReplayTest(unittest.TestCase):
             pr.parse_candidate_spec("missing_equals.sfc")
         with self.assertRaises(ValueError):
             pr.parse_candidate_spec("=no_label.sfc")
+
+    def test_resolve_and_audit_seed_stop_and_bookmark(self) -> None:
+        beats = [
+            "B01_INTRO", "B02_D1", "B03_POST_D1", "B04_D2", "B05_D3", "B06_HARBOR_S1",
+            "B07_D4", "B08_MID_EXPLORE", "B09_S2_D6", "B10_D7", "B11_GARRISON_S3",
+            "B12_SKY_D8", "B13_FORTRESS_FINALE",
+        ]
+        tracker = {
+            "beats": [{"id": b} for b in beats],
+            "entries": [
+                {"id": "sword", "name": "Sword", "beat": "B01_INTRO", "kind": "required", "sram": "$7EF359=1", "location": "Intro"},
+                {"id": "hookshot", "name": "Hookshot", "beat": "B04_D2", "kind": "required", "sram": "$7EF342", "location": "D2"},
+                {"id": "song_healing", "name": "Healing", "beat": "B03_POST_D1", "kind": "song", "sram": "$7EF3B1 $01", "location": "Post D1"},
+            ],
+            "flags": [
+                {"id": "maku", "name": "Maku", "sram": "$7EF3D6 $02", "beat": "B01_INTRO"},
+            ],
+            "early_allowed": [],
+        }
+        atlas_path = self.tmp / "atlas.json"
+        atlas_path.write_text(json.dumps({"tracker": tracker}), encoding="utf-8")
+
+        def make_srm(path: Path, sets: dict[int, int]) -> Path:
+            blk = bytearray(0x500)
+            for addr, val in sets.items():
+                blk[addr - ss.BASE] = val
+            blk[0x4FE:0x500] = ((0x5A5A - ss.srm.word_sum(blk)) & 0xFFFF).to_bytes(2, "little")
+            img = bytearray(ss.srm.SRM_SIZE)
+            img[0:0x500] = blk
+            path.write_bytes(bytes(img))
+            return path
+
+        good_srm = make_srm(
+            self.tmp / "d1.srm",
+            {0x7EF359: 1, 0x7EF3D6: 2, 0x7EF3C5: 2, 0x7EF36C: 24},
+        )
+        bad_srm = make_srm(
+            self.tmp / "d1_overfull.srm",
+            {0x7EF359: 1, 0x7EF342: 1, 0x7EF3D6: 2, 0x7EF3C5: 2, 0x7EF36C: 24},
+        )
+        landed_rom = self.tmp / "landed.sfc"
+        landed_rom.write_bytes(b"LANDED-TEST-ROM")
+        rom_sha = hashlib.sha256(b"LANDED-TEST-ROM").hexdigest()
+
+        scenario = pr.validate_scenario({
+            "title": "D1 stop audit test",
+            "mode": "dungeon",
+            "stop": "D1",
+            "srm_seed": str(good_srm),
+            "setup": {"warp": {"kind": "dungeon_room", "room_id": "$04A"}},
+            "input_steps": [{"kind": "hold", "button": "Up", "frames": 8}],
+        })
+
+        # 1. Valid D1 seed passes save_audit
+        resolved, report = pr.resolve_and_audit_seed(
+            scenario=scenario, landed_rom=landed_rom, audit_atlas=atlas_path
+        )
+        self.assertEqual(resolved, good_srm.resolve())
+        self.assertIsNotNone(report)
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["stop"], "D1")
+
+        # 2. Invalid D1 seed (has D2 hookshot) fails fast with ValueError
+        with self.assertRaisesRegex(ValueError, "save_audit"):
+            pr.resolve_and_audit_seed(
+                scenario=scenario,
+                landed_rom=landed_rom,
+                cli_srm_seed=bad_srm,
+                audit_atlas=atlas_path,
+            )
+
+        # 3. Matching stop-bookmark resolves SRM and stop; mismatched ROM hash raises
+        bm = self.tmp / "stop_d1.bookmark.json"
+        bm.write_text(
+            json.dumps({
+                "schema": "oracle.playtest-bookmark.v1",
+                "rom": {"sha256": rom_sha},
+                "cartridge_sram": {
+                    "path": str(good_srm),
+                    "sha256": hashlib.sha256(good_srm.read_bytes()).hexdigest(),
+                },
+                "audit": {"stop": "D1", "ok": True},
+            }),
+            encoding="utf-8",
+        )
+        bm_scenario = pr.validate_scenario({
+            "title": "D1 bookmark audit test",
+            "mode": "dungeon",
+            "setup": {"warp": {"kind": "dungeon_room", "room_id": "$04A"}},
+            "input_steps": [{"kind": "hold", "button": "Up", "frames": 8}],
+        })
+        bm_seed, bm_report = pr.resolve_and_audit_seed(
+            scenario=bm_scenario,
+            landed_rom=landed_rom,
+            cli_stop_bookmark=bm,
+            audit_atlas=atlas_path,
+        )
+        self.assertEqual(bm_seed, good_srm.resolve())
+        self.assertEqual(bm_report["stop"], "D1")
+
+        other_rom = self.tmp / "other.sfc"
+        other_rom.write_bytes(b"DIFFERENT-ROM")
+        with self.assertRaisesRegex(ValueError, "job ROM"):
+            pr.resolve_and_audit_seed(
+                scenario=bm_scenario,
+                landed_rom=other_rom,
+                cli_stop_bookmark=bm,
+                audit_atlas=atlas_path,
+            )
 
 
 if __name__ == "__main__":

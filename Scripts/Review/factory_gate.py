@@ -270,6 +270,87 @@ def _sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def _png_pixel_digest(path: Path) -> str:
+    """Return a pixel-normalized SHA-256 digest for PNGs (fallback: file hash)."""
+    try:
+        from PIL import Image
+    except ImportError:
+        return _sha256_file(path)
+
+    with Image.open(path) as img:
+        rgb = img.convert("RGB")
+        w, h = rgb.size
+        return hashlib.sha256(f"{w}x{h}:".encode("ascii") + rgb.tobytes()).hexdigest()
+
+
+def inspect_duplicate_media(
+    board: dict[str, Any],
+    media_paths: list[Path],
+    *,
+    strict: bool = False,
+) -> tuple[list[str], list[str], dict[str, Any]]:
+    """Detect pixel-identical PNG panels across multi-panel board comparisons."""
+    errors: list[str] = []
+    warnings: list[str] = []
+    fg = board.get("factory_gate") if isinstance(board.get("factory_gate"), dict) else {}
+    allow_dup = bool(board.get("allow_duplicate_media") or fg.get("allow_duplicate_media"))
+
+    caption_by_key: dict[str, str] = {}
+    for item in board.get("media") or []:
+        if not isinstance(item, dict):
+            continue
+        cap = str(item.get("caption") or "").strip()
+        if not cap:
+            continue
+        for key_field in ("source_path", "path"):
+            raw = str(item.get(key_field) or "").strip()
+            if raw:
+                caption_by_key.setdefault(raw, cap)
+                caption_by_key.setdefault(Path(raw).name, cap)
+
+    by_digest: dict[str, list[tuple[int, Path, str]]] = {}
+    checked_pngs = 0
+    for idx, path in enumerate(media_paths):
+        if not path.is_file() or path.is_symlink() or path.stat().st_size <= 0:
+            continue
+        if path.suffix.lower() != ".png":
+            continue
+        checked_pngs += 1
+        try:
+            digest = _png_pixel_digest(path)
+        except Exception:
+            continue
+        caption = caption_by_key.get(str(path)) or caption_by_key.get(path.name) or ""
+        by_digest.setdefault(digest, []).append((idx, path, caption))
+
+    duplicate_groups: list[dict[str, Any]] = []
+    for digest, group in by_digest.items():
+        if len(group) < 2:
+            continue
+        names = ", ".join(p.name for _, p, _ in group)
+        captions = [cap for _, _, cap in group if cap]
+        msg = (
+            f"Identical PNG pixels detected across multiple board panels: {names} "
+            f"(digest {digest[:12]}); before/after or multi-panel comparisons must show "
+            f"distinct frames (or set allow_duplicate_media=true for declared unchanged controls)"
+        )
+        (errors if (strict and not allow_dup) else warnings).append(msg)
+        duplicate_groups.append(
+            {
+                "digest": digest[:16],
+                "files": [p.name for _, p, _ in group],
+                "captions": captions,
+            }
+        )
+
+    summary = {
+        "checked_pngs": checked_pngs,
+        "allowed": allow_dup,
+        "duplicate_groups": duplicate_groups,
+    }
+    return errors, warnings, summary
+
+
 def _parse_png_ihdr(path: Path) -> tuple[int, int]:
     data = path.read_bytes()
     if len(data) < 24 or data[:8] != PNG_SIGNATURE or data[12:16] != b"IHDR":
@@ -658,6 +739,14 @@ def evaluate_board(
     errors.extend(sk_errors)
     warnings.extend(sk_warnings)
     checks["source_kinds"] = sk_summary
+
+    # Identical PNG panel check across multi-panel boards (with explicit opt-out)
+    dup_errors, dup_warnings, dup_summary = inspect_duplicate_media(
+        board, media_paths, strict=strict
+    )
+    errors.extend(dup_errors)
+    warnings.extend(dup_warnings)
+    checks["duplicate_media"] = dup_summary
 
     # Playtest ROM hash & sibling .build.json lineage check (when playtest.rom exists locally)
     pt_errors, pt_warnings, pt_lineage = inspect_playtest_lineage(
