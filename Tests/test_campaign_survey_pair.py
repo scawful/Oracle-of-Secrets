@@ -33,7 +33,7 @@ class SeedManifestTest(unittest.TestCase):
     def test_rejects_manifest_for_different_rom(self):
         with tempfile.TemporaryDirectory() as tmp:
             manifest = Path(tmp) / "manifest.json"
-            manifest.write_text(json.dumps({"rom_sha256": "a" * 64, "stops": []}))
+            manifest.write_text(json.dumps({"verify": {"rom_sha256": "a" * 64}, "stops": []}))
             with self.assertRaisesRegex(ValueError, "different ROM"):
                 selected_seeds(manifest, ("D1",), "b" * 64)
 

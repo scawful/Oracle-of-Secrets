@@ -35,12 +35,17 @@ def selected_seeds(manifest: Path, stops: tuple[str, ...], rom_hash: str) -> tup
     data = read_source(manifest, 1 << 20)
     manifest_sha256 = hashlib.sha256(data).hexdigest()
     index = json.loads(data)
-    if index.get("rom_sha256", rom_hash) != rom_hash:
+    verification = index.get("verify", {})
+    declared_hashes = (index.get("rom_sha256", rom_hash), verification.get("rom_sha256", rom_hash))
+    if any(digest != rom_hash for digest in declared_hashes):
         raise ValueError("Seed manifest is bound to a different ROM")
+    verified = {row["stop"]: row["ok"] for row in verification.get("stops", [])}
     records = index["stops"]
     selected = {}
     for stop in stops:
         seed_id = "FORT" if stop == "FORTRESS" else stop
+        if verification and verified.get(seed_id) is not True:
+            raise ValueError(f"Seed manifest did not verify {stop}")
         candidates = [row for row in records if row["stop"].upper() == seed_id]
         if len(candidates) != 1:
             raise ValueError(f"Seed manifest requires exactly one record for {stop}")
