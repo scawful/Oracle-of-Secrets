@@ -252,6 +252,164 @@ class McAssetPipelineTests(unittest.TestCase):
             prov = json.loads((grab_dir / "provenance.json").read_text(encoding="utf-8"))
             self.assertEqual(prov["grabbed"][0]["id"], "z2_crystal_switch_blue")
 
+    def test_spriters_large_formation_above_96px(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            sheet = tmp / "big_ship.png"
+            im = Image.new("RGB", (160, 140), (0, 128, 0))
+            draw = ImageDraw.Draw(im)
+            draw.rectangle([10, 12, 139, 125], fill=(120, 72, 40), outline=(24, 16, 8))
+            draw.rectangle([40, 30, 90, 80], fill=(220, 220, 200))
+            im.save(sheet)
+
+            recs = P.slice_spriters_sheet(
+                sheet, "big_ship.png", tmp / "out", "ship", credit="unit"
+            )
+            self.assertEqual(len(recs), 1)
+            self.assertEqual(recs[0]["bbox"], [10, 12, 130, 114])
+
+    def test_export_yaze_catalog_3bpp_flip_dedup_and_validation(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            ref = tmp / "ref"
+            gfx = tmp / "gfx"
+            (ref / "FSA Tilesets").mkdir(parents=True)
+
+            # 1. Lossless <=7 color symmetric structure (tests H-flip deduplication!)
+            sym_path = ref / "FSA Tilesets" / "SynthArch.png"
+            sym = Image.new("RGBA", (32, 16), (0, 0, 0, 0))
+            spx = sym.load()
+            for y in range(16):
+                for x in range(8):
+                    c = (40, 80, 120, 255) if (x + y) % 3 else (200, 210, 220, 255)
+                    spx[x, y] = c
+                    spx[31 - x, y] = c  # mirrored across vertical center!
+            sym.save(sym_path)
+
+            # 2. >7 color 64x48 multi-tile sprite/building -> triggers color_reduction=True
+            rich_path = ref / "FSA Tilesets" / "RichBuilding.png"
+            rich = Image.new("RGBA", (64, 48), (0, 0, 0, 0))
+            rdraw = ImageDraw.Draw(rich)
+            for i in range(14):
+                rdraw.rectangle(
+                    [4 + i * 4, 4 + i * 2, 10 + i * 4, 42],
+                    fill=((i * 19) % 240 + 8, (i * 37) % 240 + 8, (i * 53) % 240 + 8, 255),
+                )
+            rich.save(rich_path)
+
+            # 3. Synthetic existing catalog to verify --merge-existing preserves prior entries
+            old_dir = tmp / "old_cat"
+            (old_dir / "pages" / "prior-prop").mkdir(parents=True)
+            p_old = Image.new("P", (128, 32), 0)
+            pal = [0, 0, 0, 40, 40, 40, 200, 200, 200] + [0] * (768 - 9)
+            p_old.putpalette(pal)
+            p_old.putpixel((8, 0), 1)
+            p_old.save(old_dir / "pages" / "prior-prop" / "page-00.png", transparency=0)
+            prev_old = Image.new("RGBA", (8, 8), (40, 40, 40, 255))
+            prev_old.save(old_dir / "pages" / "prior-prop" / "source.png")
+            old_cat_path = old_dir / "catalog.json"
+            old_cat = {
+                "schema_version": 1,
+                "title": "Prior",
+                "references": [
+                    {
+                        "id": "minish.prior-prop",
+                        "title": "Prior Prop",
+                        "name": "Prior Prop",
+                        "role": "source-sheet",
+                        "source_kind": "indexed-png",
+                        "bpp": 3,
+                        "group": "Prior",
+                        "category": "prop",
+                        "game": "MC",
+                        "credit": "prior",
+                        "source_sha256": "0" * 64,
+                        "pages": [
+                            {
+                                "path": "pages/prior-prop/page-00.png",
+                                "sha256": P._file_sha256(old_dir / "pages" / "prior-prop" / "page-00.png"),
+                            }
+                        ],
+                        "palette_bgr555": [0, P._rgb_to_bgr555((40, 40, 40)), P._rgb_to_bgr555((200, 200, 200)), 0, 0, 0, 0, 0],
+                        "pixel_size": [8, 8],
+                        "assembly": [{"x": 0, "y": 0, "page": 0, "page_tile": 1, "h": False, "v": False}],
+                        "preview_path": "pages/prior-prop/source.png",
+                        "preview_sha256": P._file_sha256(old_dir / "pages" / "prior-prop" / "source.png"),
+                        "resources_bound": False,
+                    }
+                ],
+            }
+            old_cat_path.write_text(json.dumps(old_cat), encoding="utf-8")
+
+            layout_path = tmp / "layout.json"
+            layout_data = {
+                "schema_version": 1,
+                "default_roots": {"ref": str(ref), "gfx": str(gfx)},
+                "default_outputs": {
+                    "out_root": str(tmp / "exports"),
+                    "catalog": str(tmp / "catalog" / "index.json"),
+                    "sheets_manifest": str(tmp / "catalog" / "sheets.json"),
+                },
+                "mcgfx_vram_palbar": {"dungeon_p1_sheets": [], "dungeon_common_props": []},
+                "sheet_specific_curated": [],
+                "yaze_catalog_packs": [
+                    {
+                        "pack": "synth_pack",
+                        "type": "whole_images",
+                        "items": [
+                            {
+                                "id": "fsa.synth-arch",
+                                "name": "Synth Arch",
+                                "root": "ref",
+                                "sheet": "FSA Tilesets/SynthArch.png",
+                                "group": "Synth",
+                                "category": "overworld",
+                                "material": "stone",
+                                "game": "FSA",
+                                "credit": "unit",
+                            },
+                            {
+                                "id": "fsa.rich-bldg",
+                                "name": "Rich Building",
+                                "root": "ref",
+                                "sheet": "FSA Tilesets/RichBuilding.png",
+                                "group": "Synth",
+                                "category": "overworld",
+                                "material": "wood",
+                                "game": "FSA",
+                                "credit": "unit",
+                            },
+                        ],
+                    }
+                ],
+            }
+            layout_path.write_text(json.dumps(layout_data), encoding="utf-8")
+
+            out_cat_dir = tmp / "yaze_cat"
+            rc = P.main(
+                [
+                    "--layout",
+                    str(layout_path),
+                    "export-yaze-catalog",
+                    "--merge-existing",
+                    str(old_cat_path),
+                    "--out",
+                    str(out_cat_dir),
+                    "--validate",
+                ]
+            )
+            self.assertEqual(rc, 0)
+
+            cat = json.loads((out_cat_dir / "catalog.json").read_text(encoding="utf-8"))
+            by_id = {r["id"]: r for r in cat["references"]}
+            self.assertEqual(set(by_id.keys()), {"minish.prior-prop", "fsa.synth-arch", "fsa.rich-bldg"})
+            self.assertFalse(by_id["fsa.synth-arch"]["color_reduction"])
+            self.assertTrue(by_id["fsa.rich-bldg"]["color_reduction"])
+            # Symmetric 32x16 has mirrored left/right columns -> x=3 must H-flip reuse tile from x=0
+            arch_asm = {(c["x"], c["y"]): c for c in by_id["fsa.synth-arch"]["assembly"]}
+            self.assertTrue(arch_asm[(3, 0)]["h"])
+            self.assertEqual(arch_asm[(3, 0)]["page_tile"], arch_asm[(0, 0)]["page_tile"])
+
 
 if __name__ == "__main__":
     unittest.main()

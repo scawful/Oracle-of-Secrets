@@ -14,6 +14,8 @@ import hashlib
 import json
 import math
 from pathlib import Path
+import re
+import shutil
 import struct
 import sys
 from typing import Any
@@ -31,6 +33,11 @@ UI_BORDER_CURATED = (72, 136, 152)
 UI_TEXT = (224, 230, 242)
 UI_MUTED = (138, 148, 168)
 UI_ACCENT = (145, 232, 226)
+
+
+def _flat_data(img: Image.Image) -> list[Any]:
+    fn = getattr(img, "get_flattened_data", None)
+    return list(fn()) if callable(fn) else list(img.getdata())
 
 
 def _utc_now() -> str:
@@ -618,59 +625,69 @@ def _mark_box_frame_lines(
     h: int,
     bg_rgb: tuple[int, int, int] | None,
 ) -> None:
-    """Clear straight dark/uniform rectangular frame lines (e.g. Spriters box outlines) from foreground."""
+    """Clear straight thin rectangular frame lines (1-2px Spriters dividers) without eroding solids."""
     min_run = max(36, min(w, h) // 5)
-    # Horizontal frame runs
+    orig = [row[:] for row in is_fg]
+
+    def row_is_bg(ry: int, x0: int, x1: int) -> bool:
+        if ry < 0 or ry >= h:
+            return True
+        return sum(1 for k in range(x0, x1) if not orig[ry][k]) > (x1 - x0) * 0.65
+
+    def col_is_bg(rx: int, y0: int, y1: int) -> bool:
+        if rx < 0 or rx >= w:
+            return True
+        return sum(1 for k in range(y0, y1) if not orig[k][rx]) > (y1 - y0) * 0.65
+
+    # Horizontal thin box lines (background on both sides within 1-2px)
     for y in range(h):
         x = 0
         while x < w:
-            if not is_fg[y][x]:
+            if not orig[y][x]:
                 x += 1
                 continue
             col = px[x, y][:3]
             x2 = x + 1
-            while x2 < w and is_fg[y][x2] and px[x2, y][:3] == col:
+            while x2 < w and orig[y][x2] and px[x2, y][:3] == col:
                 x2 += 1
             if x2 - x >= min_run:
-                # Check if row above or below is mostly background (thin box border)
-                above_bg = y == 0 or sum(1 for k in range(x, x2) if not is_fg[y - 1][k]) > (x2 - x) * 0.65
-                below_bg = y == h - 1 or sum(1 for k in range(x, x2) if not is_fg[y + 1][k]) > (x2 - x) * 0.65
-                if above_bg or below_bg:
+                above = row_is_bg(y - 1, x, x2) or row_is_bg(y - 2, x, x2)
+                below = row_is_bg(y + 1, x, x2) or row_is_bg(y + 2, x, x2)
+                if above and below:
                     for k in range(x, x2):
                         is_fg[y][k] = False
             x = x2
 
-    # Vertical frame runs
+    # Vertical thin box lines (background on both sides within 1-2px)
     for x in range(w):
         y = 0
         while y < h:
-            if not is_fg[y][x]:
+            if not orig[y][x]:
                 y += 1
                 continue
             col = px[x, y][:3]
             y2 = y + 1
-            while y2 < h and is_fg[y2][x] and px[x, y2][:3] == col:
+            while y2 < h and orig[y2][x] and px[x, y2][:3] == col:
                 y2 += 1
             if y2 - y >= min_run:
-                left_bg = x == 0 or sum(1 for k in range(y, y2) if not is_fg[k][x - 1]) > (y2 - y) * 0.65
-                right_bg = x == w - 1 or sum(1 for k in range(y, y2) if not is_fg[k][x + 1]) > (y2 - y) * 0.65
-                if left_bg or right_bg:
+                left = col_is_bg(x - 1, y, y2) or col_is_bg(x - 2, y, y2)
+                right = col_is_bg(x + 1, y, y2) or col_is_bg(x + 2, y, y2)
+                if left and right:
                     for k in range(y, y2):
                         is_fg[k][x] = False
             y = y2
 
 
 def _suppress_bottom_credit_banner(is_fg: list[list[bool]], w: int, h: int) -> None:
-    """Clear bottom credit box strips if nearly full-width uniform band exists in bottom 25%."""
-    if h < 120:
+    """Clear full-width bottom credit banner boxes in Spriters sheets (without clipping sprites)."""
+    if h < 120 or w < 200:
         return
     y_start = int(h * 0.72)
     row_density = [sum(1 for x in range(w) if is_fg[y][x]) / max(1, w) for y in range(h)]
     for y in range(y_start, h):
-        if row_density[y] >= 0.85:
-            # Check if contiguous block >= 18px tall is high density -> likely credit banner
+        if row_density[y] >= 0.90:
             y2 = y
-            while y2 < h and row_density[y2] >= 0.75:
+            while y2 < h and row_density[y2] >= 0.85:
                 y2 += 1
             if y2 - y >= 18:
                 for yy in range(y, h):
@@ -689,7 +706,8 @@ def slice_spriters_sheet(
     credit: str = "",
     merge_gap: int = 1,
     min_size: int = 8,
-    max_size: int = 96,
+    max_size: int = 512,
+    extra_bg_keys: list[tuple[int, int, int]] | None = None,
 ) -> list[dict[str, Any]]:
     """Extract clean individual sprite islands from composite/Spriters Resource sheets."""
     sheet_sha = _file_sha256(sheet_path)
@@ -701,22 +719,21 @@ def slice_spriters_sheet(
     w, h = rgba.size
     px = rgba.load()
     bg_rgb = _detect_border_bg_color(rgba)
+    extra_keys = [tuple(c) for c in (extra_bg_keys or [])]
 
-    if bg_rgb is None:
-        is_fg = [[px[x, y][3] > 0 for x in range(w)] for y in range(h)]
-    else:
-        is_fg = [
-            [
-                px[x, y][3] > 0
-                and (
-                    abs(px[x, y][0] - bg_rgb[0]) > 4
-                    or abs(px[x, y][1] - bg_rgb[1]) > 4
-                    or abs(px[x, y][2] - bg_rgb[2]) > 4
-                )
-                for x in range(w)
-            ]
-            for y in range(h)
-        ]
+    def _is_key_color(c: tuple[int, int, int, int]) -> bool:
+        if c[3] == 0:
+            return True
+        if bg_rgb is not None and (
+            abs(c[0] - bg_rgb[0]) <= 4 and abs(c[1] - bg_rgb[1]) <= 4 and abs(c[2] - bg_rgb[2]) <= 4
+        ):
+            return True
+        for ek in extra_keys:
+            if abs(c[0] - ek[0]) <= 4 and abs(c[1] - ek[1]) <= 4 and abs(c[2] - ek[2]) <= 4:
+                return True
+        return False
+
+    is_fg = [[not _is_key_color(px[x, y]) for x in range(w)] for y in range(h)]
 
     _mark_box_frame_lines(is_fg, px, w, h, bg_rgb)
     _suppress_bottom_credit_banner(is_fg, w, h)
@@ -773,6 +790,8 @@ def slice_spriters_sheet(
         crop = rgba.crop((x0, y0, x1, y1))
         if bg_rgb is not None:
             crop = flood_exterior_bg(crop, bg_rgb=bg_rgb, tolerance=6)
+        for ek in extra_keys:
+            crop = flood_exterior_bg(crop, bg_rgb=ek, tolerance=4)
         tight = crop.getbbox()
         if not tight:
             continue
@@ -825,7 +844,7 @@ def run_slice(
     tile_size: int = 16,
     merge_gap: int = 1,
     min_size: int = 8,
-    max_size: int = 96,
+    max_size: int = 512,
 ) -> dict[str, Any]:
     assets: list[dict[str, Any]] = []
 
@@ -1282,6 +1301,591 @@ def run_grab(
     return provenance
 
 
+def _rgb_to_bgr555(rgb: tuple[int, int, int]) -> int:
+    return ((rgb[2] >> 3) << 10) | ((rgb[1] >> 3) << 5) | (rgb[0] >> 3)
+
+
+def _bgr555_to_rgb(word: int) -> tuple[int, int, int]:
+    r5 = word & 0x1F
+    g5 = (word >> 5) & 0x1F
+    b5 = (word >> 10) & 0x1F
+    return ((r5 << 3) | (r5 >> 2), (g5 << 3) | (g5 >> 2), (b5 << 3) | (b5 >> 2))
+
+
+def _mask_zebra_tiles_in_panel(rgba: Image.Image) -> Image.Image:
+    """Replace 16x16 empty or 2-color zebra-stripe filler tiles in MCGFX panels with alpha=0."""
+    out = rgba.convert("RGBA")
+    px = out.load()
+    for ty in range(0, out.height - 15, 16):
+        for tx in range(0, out.width - 15, 16):
+            tile = out.crop((tx, ty, tx + 16, ty + 16))
+            if _tile_is_empty_or_zebra(tile):
+                for dy in range(16):
+                    for dx in range(16):
+                        px[tx + dx, ty + dy] = (0, 0, 0, 0)
+    return out
+
+
+def _quantize_rgba_to_3bpp(
+    rgba: Image.Image,
+) -> tuple[list[int], int, int, list[int], list[tuple[int, int, int]], bool]:
+    """Pad image to 8px grid and encode to 3bpp indices (0..7) + 8-entry BGR555 palette.
+
+    Slot 0 is always transparent (0x0000); slots 1..7 hold BGR555-snapped opaque colors.
+    """
+    src_rgba = rgba.convert("RGBA")
+    pad_w = max(8, ((src_rgba.width + 7) // 8) * 8)
+    pad_h = max(8, ((src_rgba.height + 7) // 8) * 8)
+    padded = Image.new("RGBA", (pad_w, pad_h), (0, 0, 0, 0))
+    padded.paste(src_rgba, (0, 0), src_rgba)
+    px = padded.load()
+
+    opaque_coords: list[tuple[int, int]] = []
+    opaque_rgbs: list[tuple[int, int, int]] = []
+    unique_bgr_map: dict[tuple[int, int, int], int] = {}
+    for y in range(pad_h):
+        for x in range(pad_w):
+            r, g, b, a = px[x, y]
+            if a < 128:
+                continue
+            rgb = (r, g, b)
+            opaque_coords.append((x, y))
+            opaque_rgbs.append(rgb)
+            if rgb not in unique_bgr_map:
+                unique_bgr_map[rgb] = _rgb_to_bgr555(rgb)
+
+    distinct_words: list[int] = []
+    for w in unique_bgr_map.values():
+        if w not in distinct_words:
+            distinct_words.append(w)
+
+    if len(distinct_words) <= 7:
+        color_reduction = False
+        chosen_words = distinct_words
+        rgb_to_idx: dict[tuple[int, int, int], int] = {
+            rgb: chosen_words.index(word) + 1 for rgb, word in unique_bgr_map.items()
+        }
+    else:
+        color_reduction = True
+        strip = Image.new("RGB", (len(opaque_rgbs), 1))
+        strip.putdata(opaque_rgbs)
+        qstrip = strip.quantize(colors=7, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+        qpal_raw = qstrip.getpalette() or []
+        qdata = _flat_data(qstrip)
+        q_idx_to_word: dict[int, int] = {}
+        chosen_words = []
+        for qi in set(qdata):
+            qr, qg, qb = qpal_raw[qi * 3], qpal_raw[qi * 3 + 1], qpal_raw[qi * 3 + 2]
+            w = _rgb_to_bgr555((qr, qg, qb))
+            if w not in chosen_words:
+                chosen_words.append(w)
+            q_idx_to_word[qi] = w
+        word_to_slot = {w: idx + 1 for idx, w in enumerate(chosen_words)}
+        coord_slot: dict[tuple[int, int], int] = {}
+        for i, xy in enumerate(opaque_coords):
+            coord_slot[xy] = word_to_slot[q_idx_to_word[qdata[i]]]
+
+    palette_bgr555 = [0] + chosen_words[:7]
+    while len(palette_bgr555) < 8:
+        palette_bgr555.append(0)
+    palette_rgb = [(0, 0, 0)] + [_bgr555_to_rgb(w) for w in palette_bgr555[1:8]]
+
+    indices = [0] * (pad_w * pad_h)
+    if not color_reduction:
+        for x, y in opaque_coords:
+            indices[y * pad_w + x] = rgb_to_idx[px[x, y][:3]]
+    else:
+        for (x, y), slot in coord_slot.items():
+            indices[y * pad_w + x] = slot
+
+    return indices, pad_w, pad_h, palette_bgr555, palette_rgb, color_reduction
+
+
+def _flip_8x8_tile(tile: tuple[int, ...], h: bool, v: bool) -> tuple[int, ...]:
+    if not h and not v:
+        return tile
+    out: list[int] = [0] * 64
+    for y in range(8):
+        sy = 7 - y if v else y
+        for x in range(8):
+            sx = 7 - x if h else x
+            out[y * 8 + x] = tile[sy * 8 + sx]
+    return tuple(out)
+
+
+def _pack_3bpp_8x8_tiles(
+    indices: list[int],
+    pad_w: int,
+    pad_h: int,
+    palette_rgb: list[tuple[int, int, int]],
+    pages_dir: Path,
+) -> tuple[list[dict[str, str]], list[dict[str, Any]]]:
+    """Pack unique 8x8 tiles (with H/V flip dedup) into 128x32 indexed PNG pages."""
+    pages_dir.mkdir(parents=True, exist_ok=True)
+    unique_tiles: list[tuple[int, ...]] = [(0,) * 64]  # page 0, tile 0 reserved blank
+    seen_variants: dict[tuple[int, ...], tuple[int, int, bool, bool]] = {
+        (0,) * 64: (0, 0, False, False)
+    }
+    assembly: list[dict[str, Any]] = []
+    cols = pad_w // 8
+    rows = pad_h // 8
+
+    for ty in range(rows):
+        for tx in range(cols):
+            tile_px = tuple(
+                indices[(ty * 8 + py) * pad_w + (tx * 8 + px_x)]
+                for py in range(8)
+                for px_x in range(8)
+            )
+            match = seen_variants.get(tile_px)
+            if match is not None:
+                pg, pt, fh, fv = match
+            else:
+                idx = len(unique_tiles)
+                unique_tiles.append(tile_px)
+                pg = idx // 64
+                pt = idx % 64
+                fh, fv = False, False
+                for opt_h, opt_v in ((False, False), (True, False), (False, True), (True, True)):
+                    variant = _flip_8x8_tile(tile_px, opt_h, opt_v)
+                    if variant not in seen_variants:
+                        seen_variants[variant] = (pg, pt, opt_h, opt_v)
+            cell_dict: dict[str, Any] = {"x": tx, "y": ty, "page": pg, "page_tile": pt}
+            if fh:
+                cell_dict["h"] = True
+            if fv:
+                cell_dict["v"] = True
+            assembly.append(cell_dict)
+
+    page_count = max(1, (len(unique_tiles) + 63) // 64)
+    flat_pal: list[int] = []
+    for r, g, b in palette_rgb[:8]:
+        flat_pal.extend([r, g, b])
+    flat_pal.extend([0] * (768 - len(flat_pal)))
+
+    page_entries: list[dict[str, str]] = []
+    for pg in range(page_count):
+        p_img = Image.new("P", (128, 32), 0)
+        p_img.putpalette(flat_pal)
+        p_img.info["transparency"] = 0
+        ppx = p_img.load()
+        base = pg * 64
+        for pt in range(64):
+            t_idx = base + pt
+            if t_idx >= len(unique_tiles):
+                break
+            tile = unique_tiles[t_idx]
+            ox = (pt % 16) * 8
+            oy = (pt // 16) * 8
+            for py in range(8):
+                for px_x in range(8):
+                    ppx[ox + px_x, oy + py] = tile[py * 8 + px_x]
+        page_path = pages_dir / f"page-{pg:02d}.png"
+        p_img.save(page_path, transparency=0)
+        page_entries.append({"abs_path": page_path, "sha256": _file_sha256(page_path)})
+
+    return page_entries, assembly
+
+
+def _resolve_resource_kind(category: str) -> str:
+    low = category.lower()
+    if low == "overworld":
+        return "overworld-tile"
+    if low == "dungeon":
+        return "dungeon-tile"
+    if low == "interior":
+        return "interior-tile"
+    if low in ("sprite", "enemy", "lever", "switch", "trap", "pedestal", "statue"):
+        return "sprite-pose"
+    return "other-sheet"
+
+
+def _slugify(text: str) -> str:
+    s = re.sub(r"[^a-zA-Z0-9]+", "-", text.strip().lower()).strip("-")
+    return s or "asset"
+
+
+def _build_yaze_pack_candidates(
+    layout: dict[str, Any],
+    ref_root: Path,
+    extra_root: Path | None,
+    packs_filter: set[str] | None,
+) -> list[dict[str, Any]]:
+    candidates: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+
+    def register(entry: dict[str, Any]) -> None:
+        aid = entry["id"]
+        if aid in seen_ids:
+            return
+        seen_ids.add(aid)
+        candidates.append(entry)
+
+    # Pre-index curated definitions by id for curated_ids pack.
+    curated_by_id = {c["id"]: c for c in layout.get("sheet_specific_curated", [])}
+
+    for pack in layout.get("yaze_catalog_packs", []):
+        pname = pack["pack"]
+        if packs_filter and pname not in packs_filter:
+            continue
+        ptype = pack["type"]
+
+        if ptype == "mcgfx_panels":
+            for spec in pack["sheets"]:
+                p = ref_root / spec["sheet"]
+                if not p.exists():
+                    continue
+                sheet_sha = _file_sha256(p)
+                with Image.open(p) as im:
+                    rgba = im.convert("RGBA")
+                stem_slug = _slugify(p.stem.rstrip("1"))
+                regions = [
+                    ("upper", "Upper Tiles", [0, 0, rgba.width, 128]),
+                    ("lower", "Lower Tiles", [0, 136, rgba.width, 248]),
+                ]
+                for tag, label_suf, rect in regions:
+                    sub = _mask_zebra_tiles_in_panel(rgba.crop(tuple(rect)))
+                    if not sub.getbbox():
+                        continue
+                    register(
+                        {
+                            "id": f"minish.mc-{stem_slug}-{tag}",
+                            "name": f"MC {spec['group']} ({label_suf})",
+                            "group": spec["group"],
+                            "category": spec["category"],
+                            "material": spec["material"],
+                            "game": "The Legend of Zelda: The Minish Cap",
+                            "credit": f"Nintendo / Capcom (MCGFX {p.name})",
+                            "source_origin": p.name,
+                            "source_sha256": sheet_sha,
+                            "source_rect": rect,
+                            "image": sub,
+                            "notes": f"MCGFX {tag} panel cleanly offset around y=128 GBA palette strip.",
+                        }
+                    )
+
+        elif ptype == "whole_images":
+            for spec in pack["items"]:
+                p = resolve_sheet_path(spec["sheet"], spec.get("root"), ref_root, extra_root)
+                if not p.exists():
+                    continue
+                sheet_sha = _file_sha256(p)
+                with Image.open(p) as im:
+                    rgba = im.convert("RGBA")
+                register(
+                    {
+                        "id": spec["id"],
+                        "name": spec["name"],
+                        "group": spec["group"],
+                        "category": spec["category"],
+                        "material": spec["material"],
+                        "game": spec["game"],
+                        "credit": spec["credit"],
+                        "source_origin": p.name,
+                        "source_sha256": sheet_sha,
+                        "source_rect": [0, 0, rgba.width, rgba.height],
+                        "image": rgba,
+                        "notes": spec.get("notes", ""),
+                    }
+                )
+
+        elif ptype == "spriters_pack":
+            import tempfile
+
+            for src in pack["sources"]:
+                p = resolve_sheet_path(src["sheet"], src.get("root"), ref_root, extra_root)
+                if not p.exists():
+                    continue
+                with tempfile.TemporaryDirectory() as td:
+                    recs = slice_spriters_sheet(
+                        p,
+                        src["sheet"],
+                        Path(td),
+                        src["slug"],
+                        family="minish-cap",
+                        category=src["category"],
+                        credit=src["credit"],
+                        merge_gap=src.get("merge_gap", 1),
+                        min_size=src.get("min_size", 12),
+                        max_size=src.get("max_size", 512),
+                        extra_bg_keys=src.get("extra_bg_keys"),
+                    )
+                    if src.get("sort_by") == "area_desc":
+                        recs.sort(key=lambda r: (-(r["width"] * r["height"]), r["bbox"][1], r["bbox"][0]))
+                    max_items = src.get("max_items")
+                    if max_items is not None:
+                        recs = recs[:max_items]
+                    for idx, r in enumerate(recs, start=1):
+                        bx, by, bw, bh = r["bbox"]
+                        with Image.open(r["exported_path"]) as sim:
+                            s_rgba = sim.convert("RGBA")
+                        register(
+                            {
+                                "id": f"minish.{src['slug']}-{idx:02d}",
+                                "name": f"{src['group']} {p.stem} #{idx:02d} ({r['size']})",
+                                "group": src["group"],
+                                "category": src["category"],
+                                "material": src["material"],
+                                "game": src["game"],
+                                "credit": src["credit"],
+                                "source_origin": p.name,
+                                "source_sha256": r["source_sheet_sha256"],
+                                "source_rect": [bx, by, bx + bw, by + bh],
+                                "image": s_rgba,
+                                "notes": f"Extracted multi-tile sprite/structure {r['size']} from {p.name}.",
+                            }
+                        )
+
+        elif ptype == "curated_ids":
+            for cid in pack["ids"]:
+                item = curated_by_id.get(cid)
+                if not item:
+                    continue
+                p = resolve_sheet_path(item["sheet"], item.get("root"), ref_root, extra_root)
+                if not p.exists():
+                    continue
+                sheet_sha = _file_sha256(p)
+                x, y, w, h = item["box"]
+                with Image.open(p) as im:
+                    rgba = _apply_bg_key(im.crop((x, y, x + w, y + h)), item.get("bg_key"))
+                register(
+                    {
+                        "id": f"minish.{_slugify(cid)}",
+                        "name": cid.replace("_", " ").title(),
+                        "group": "MC & Zelda Dungeon Props",
+                        "category": item["category"],
+                        "material": item.get("family", "minish-cap"),
+                        "game": "The Legend of Zelda: The Minish Cap / Oracle Ref",
+                        "credit": item.get("credit", p.name),
+                        "source_origin": p.name,
+                        "source_sha256": sheet_sha,
+                        "source_rect": [x, y, x + w, y + h],
+                        "image": rgba,
+                        "notes": item.get("notes", ""),
+                    }
+                )
+
+    return candidates
+
+
+def validate_yaze_catalog(catalog_json_path: Path) -> list[str]:
+    """Validate every Yaze C++ CatalogTileTransfer / BundledCatalogAssets invariant."""
+    errors: list[str] = []
+    if not catalog_json_path.exists():
+        return [f"Catalog file missing: {catalog_json_path}"]
+    raw_bytes = catalog_json_path.read_bytes()
+    if len(raw_bytes) > 4 * 1024 * 1024:
+        errors.append(f"catalog.json exceeds 4 MiB cap ({len(raw_bytes)} bytes)")
+    try:
+        data = json.loads(raw_bytes.decode("utf-8"))
+    except Exception as exc:
+        return [f"Malformed catalog JSON: {exc}"]
+
+    if data.get("schema_version") != 1:
+        errors.append(f"Expected schema_version=1, got {data.get('schema_version')!r}")
+
+    refs = data.get("references", [])
+    if not refs:
+        errors.append("Catalog has zero references")
+
+    root = catalog_json_path.parent.resolve()
+    total_pages = 0
+    total_cells = 0
+    seen_ids: set[str] = set()
+
+    for ref in refs:
+        rid = ref.get("id", "")
+        if not rid or rid in seen_ids:
+            errors.append(f"Duplicate or empty catalog reference id: {rid!r}")
+            continue
+        seen_ids.add(rid)
+        if ref.get("resources_bound") is not False:
+            errors.append(f"{rid}: resources_bound must be false")
+        for req_txt in ("credit", "game", "preview_path", "source_sha256"):
+            val = ref.get(req_txt, "")
+            if not isinstance(val, str) or not val:
+                errors.append(f"{rid}: missing non-empty {req_txt}")
+        ssha = ref.get("source_sha256", "")
+        if len(ssha) != 64 or any(c not in "0123456789abcdefABCDEF" for c in ssha):
+            errors.append(f"{rid}: invalid source_sha256 {ssha!r}")
+
+        bpp = ref.get("bpp", 3)
+        if bpp not in (3, 4):
+            errors.append(f"{rid}: unsupported bpp={bpp}")
+        pal = ref.get("palette_bgr555", [])
+        if len(pal) != (1 << bpp) or any((not isinstance(c, int) or c < 0 or c > 0x7FFF) for c in pal):
+            errors.append(f"{rid}: palette_bgr555 invalid (len={len(pal)})")
+
+        ps = ref.get("pixel_size", [128, 32])
+        if (
+            not isinstance(ps, list)
+            or len(ps) != 2
+            or any(v < 8 or v > 2048 or v % 8 != 0 for v in ps)
+            or ps[0] * ps[1] > 1024 * 1024
+        ):
+            errors.append(f"{rid}: invalid pixel_size {ps!r}")
+
+        pages = ref.get("pages", [])
+        if not pages or len(pages) > 256:
+            errors.append(f"{rid}: invalid page count {len(pages)}")
+            continue
+        total_pages += len(pages)
+
+        # Validate preview image inside root
+        prev_rel = ref.get("preview_path", "")
+        if prev_rel:
+            prev_abs = (root / prev_rel).resolve()
+            if not str(prev_abs).startswith(str(root) + "/") or not prev_abs.exists():
+                errors.append(f"{rid}: preview_path missing or escapes root: {prev_rel}")
+            else:
+                if "preview_sha256" in ref and _file_sha256(prev_abs) != ref["preview_sha256"].lower():
+                    errors.append(f"{rid}: preview_sha256 mismatch")
+
+        for pg in pages:
+            p_rel = pg.get("path", "")
+            p_abs = (root / p_rel).resolve()
+            if not str(p_abs).startswith(str(root) + "/") or not p_abs.exists():
+                errors.append(f"{rid}: page missing or escapes root: {p_rel}")
+                continue
+            if _file_sha256(p_abs) != pg.get("sha256", "").lower():
+                errors.append(f"{rid}: page sha256 mismatch: {p_rel}")
+            with Image.open(p_abs) as pim:
+                if pim.mode != "P" or pim.size != (128, 32):
+                    errors.append(f"{rid}: page {p_rel} must be indexed P 128x32 (got {pim.mode} {pim.size})")
+                    continue
+                px_vals = _flat_data(pim)
+                if any(v >= (1 << bpp) for v in px_vals):
+                    errors.append(f"{rid}: page {p_rel} contains index >= {1 << bpp}")
+                if 0 in px_vals and pim.info.get("transparency") != 0:
+                    errors.append(f"{rid}: page {p_rel} uses index 0 without binary index0 transparency")
+
+        asm = ref.get("assembly", [])
+        total_cells += len(asm) * len(pages)
+        seen_xy: set[tuple[int, int]] = set()
+        max_tx = max(1, ps[0] // 8)
+        max_ty = max(1, ps[1] // 8)
+        for cell in asm:
+            xy = (cell.get("x", -1), cell.get("y", -1))
+            if (
+                xy[0] < 0
+                or xy[0] >= max_tx
+                or xy[1] < 0
+                or xy[1] >= max_ty
+                or xy in seen_xy
+                or not (0 <= cell.get("page", -1) < len(pages))
+                or not (0 <= cell.get("page_tile", -1) < 64)
+            ):
+                errors.append(f"{rid}: invalid assembly cell {cell}")
+                break
+            seen_xy.add(xy)
+
+    if total_pages > 4096:
+        errors.append(f"Total catalog source pages {total_pages} exceeds Yaze kMaxSources (4096)")
+    if total_cells > 256 * 1024:
+        errors.append(f"Total retained assembly cells {total_cells} exceeds Yaze 262,144 limit")
+    return errors
+
+
+def export_yaze_catalog(
+    layout: dict[str, Any],
+    ref_root: Path,
+    extra_root: Path | None,
+    out_dir: Path,
+    *,
+    merge_existing: Path | None = None,
+    packs_filter: set[str] | None = None,
+) -> dict[str, Any]:
+    """Build a native Yaze 3bpp Art Catalog directory (pages/<slug>/ + catalog.json)."""
+    out_dir = out_dir.resolve()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    references: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+
+    if merge_existing is not None:
+        existing = json.loads(merge_existing.read_text(encoding="utf-8"))
+        ex_root = merge_existing.parent.resolve()
+        for ref in existing.get("references", []):
+            rid = ref["id"]
+            seen_ids.add(rid)
+            copied_ref = dict(ref)
+            for pg in copied_ref.get("pages", []):
+                src = ex_root / pg["path"]
+                dst = out_dir / pg["path"]
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(src, dst)
+            if copied_ref.get("preview_path"):
+                psrc = ex_root / copied_ref["preview_path"]
+                pdst = out_dir / copied_ref["preview_path"]
+                pdst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(psrc, pdst)
+            references.append(copied_ref)
+
+    candidates = _build_yaze_pack_candidates(layout, ref_root, extra_root, packs_filter)
+    for cand in candidates:
+        aid = cand["id"]
+        if aid in seen_ids:
+            continue
+        seen_ids.add(aid)
+        slug = _slugify(aid.split(".", 1)[-1])
+        asset_dir = out_dir / "pages" / slug
+        asset_dir.mkdir(parents=True, exist_ok=True)
+
+        img_rgba = cand["image"].convert("RGBA")
+        indices, pad_w, pad_h, pal_bgr, pal_rgb, color_reduced = _quantize_rgba_to_3bpp(img_rgba)
+        page_entries, assembly = _pack_3bpp_8x8_tiles(indices, pad_w, pad_h, pal_rgb, asset_dir)
+
+        preview_path = asset_dir / "source.png"
+        img_rgba.save(preview_path)
+        preview_sha = _file_sha256(preview_path)
+
+        pages_json = [
+            {
+                "path": pe["abs_path"].relative_to(out_dir).as_posix(),
+                "sha256": pe["sha256"],
+            }
+            for pe in page_entries
+        ]
+        references.append(
+            {
+                "id": aid,
+                "title": cand["name"],
+                "name": cand["name"],
+                "role": "source-sheet",
+                "source_kind": "indexed-png",
+                "resource_kind": _resolve_resource_kind(cand["category"]),
+                "bpp": 3,
+                "group": cand["group"],
+                "category": cand["category"],
+                "material": cand["material"],
+                "game": cand["game"],
+                "credit": cand["credit"],
+                "source_sha256": cand["source_sha256"],
+                "source_origin": cand["source_origin"],
+                "source_rect": cand["source_rect"],
+                "pages": pages_json,
+                "palette_bgr555": pal_bgr,
+                "pixel_size": [pad_w, pad_h],
+                "assembly": assembly,
+                "preview_path": preview_path.relative_to(out_dir).as_posix(),
+                "preview_sha256": preview_sha,
+                "color_reduction": color_reduced,
+                "notes": cand.get("notes", ""),
+                "resources_bound": False,
+            }
+        )
+
+    manifest = {
+        "schema_version": 1,
+        "title": "Minish Cap & Zelda Reference Art Catalog (Expanded)",
+        "references": references,
+    }
+    cat_path = out_dir / "catalog.json"
+    compact = json.dumps(manifest, separators=(",", ":")) + "\n"
+    pretty = json.dumps(manifest, indent=2) + "\n"
+    cat_path.write_text(pretty if len(pretty.encode("utf-8")) <= 3 * 1024 * 1024 else compact, encoding="utf-8")
+    return manifest
+
+
 def build_arg_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Minish Cap & Zelda reference asset extraction pipeline.")
     p.add_argument("--layout", type=Path, default=DEFAULT_LAYOUT_PATH, help="Path to mc_vram_layouts.json")
@@ -1308,7 +1912,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     sl.add_argument("--tile-size", type=int, default=16)
     sl.add_argument("--merge-gap", type=int, default=1)
     sl.add_argument("--min-size", type=int, default=8)
-    sl.add_argument("--max-size", type=int, default=96)
+    sl.add_argument("--max-size", type=int, default=512)
 
     for name in ("search", "contact-sheet"):
         subp = sub.add_parser(
@@ -1341,6 +1945,17 @@ def build_arg_parser() -> argparse.ArgumentParser:
     gr.add_argument("--out", type=Path, required=True)
     gr.add_argument("--snes-palette", default=None, help="Comma-separated palette names from mc_vram_layouts.json")
     gr.add_argument("--yaze-editable", action="store_true")
+
+    ey = sub.add_parser("export-yaze-catalog", help="Package multi-size 3bpp catalog compatible with Yaze Art Catalog")
+    ey.add_argument("--ref-root", type=Path, default=None)
+    ey.add_argument("--extra-root", type=Path, default=None)
+    ey.add_argument("--out", type=Path, required=True)
+    ey.add_argument("--merge-existing", type=Path, default=None, help="Optional existing minish/catalog.json to preserve and extend")
+    ey.add_argument("--packs", default="all", help="Comma-separated pack names from mc_vram_layouts.json or 'all'")
+    ey.add_argument("--validate", action="store_true", help="Run validate-yaze-catalog immediately after export")
+
+    vy = sub.add_parser("validate-yaze-catalog", help="Validate catalog.json against Yaze C++ CatalogTileTransfer invariants")
+    vy.add_argument("--catalog", type=Path, required=True)
 
     return p
 
@@ -1461,6 +2076,47 @@ def main(argv: list[str] | None = None) -> int:
             yaze_editable=args.yaze_editable,
         )
         print(f"Grabbed {len(prov['grabbed'])} asset(s) -> {args.out} (provenance.json written)")
+        return 0
+
+    if args.cmd == "export-yaze-catalog":
+        packs = None if args.packs == "all" else {s.strip() for s in args.packs.split(",") if s.strip()}
+        manifest = export_yaze_catalog(
+            layout,
+            ref_root,
+            extra_root,
+            args.out,
+            merge_existing=args.merge_existing,
+            packs_filter=packs,
+        )
+        refs = manifest["references"]
+        total_pages = sum(len(r["pages"]) for r in refs)
+        total_cells = sum(len(r["assembly"]) * len(r["pages"]) for r in refs)
+        cat_file = args.out.resolve() / "catalog.json"
+        print(
+            f"Packaged {len(refs)} assets / {total_pages} indexed pages / {total_cells} retained cells "
+            f"({cat_file.stat().st_size / 1024:.1f} KiB) -> {cat_file}"
+        )
+        if args.validate:
+            errs = validate_yaze_catalog(cat_file)
+            if errs:
+                for e in errs:
+                    print(f"ERROR: {e}", file=sys.stderr)
+                return 1
+            print(f"validate-yaze-catalog OK ({len(refs)} assets valid)")
+        return 0
+
+    if args.cmd == "validate-yaze-catalog":
+        errs = validate_yaze_catalog(args.catalog)
+        if errs:
+            for e in errs:
+                print(f"ERROR: {e}", file=sys.stderr)
+            return 1
+        data = json.loads(args.catalog.read_text(encoding="utf-8"))
+        refs = data["references"]
+        print(
+            f"validate-yaze-catalog OK: {len(refs)} assets, "
+            f"{sum(len(r['pages']) for r in refs)} pages ({args.catalog.stat().st_size / 1024:.1f} KiB)"
+        )
         return 0
 
     return 2
