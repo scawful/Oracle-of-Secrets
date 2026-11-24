@@ -135,8 +135,8 @@ class D8FracturedSpireProposalTests(unittest.TestCase):
 
             self.assertIn("dw $0093, $0094, $0095, $00A0, $00B0, $00A7, $00A6, $0096", sky_txt)
             self.assertIn("dw $008C, $0090, $0091, $0092, $009B, $009C, $009D", sky_txt)
-            self.assertIn("!PIT_DAMAGE_EXT_WORDS = (63+", pit_txt)
-            for size in (126, 128, 130):
+            self.assertIn("!PIT_DAMAGE_EXT_WORDS = (65+", pit_txt)
+            for size in (130, 132, 134):
                 self.assertIn(f"protected_size={size} name=RoomsWithPitDamageExt", pit_txt)
             self.assertEqual(pit_txt.count("dw $0079"), 1)
             P.patch_sandbox_asm(sb)
@@ -161,11 +161,11 @@ class D8FracturedSpireProposalTests(unittest.TestCase):
             path.write_text(legacy, encoding="utf-8")
             P.patch_sandbox_asm(sb)
             result = path.read_text(encoding="utf-8")
-            self.assertIn("!PIT_DAMAGE_EXT_WORDS = (62+", result)
-            for size in (124, 126, 128):
+            self.assertIn("!PIT_DAMAGE_EXT_WORDS = (64+", result)
+            for size in (128, 130, 132):
                 self.assertIn(f"protected_size={size} name=RoomsWithPitDamageExt", result)
-            self.assertIn("read4($33F8D8) == 0 && read4($33F8DC) == 0", result)
-            self.assertIn("read4($33F8D8) == 0 && read2($33F8DC) == 0", result)
+            self.assertIn("read4($33F8D8) == 0 && read4($33F8DC) == 0 && read4($33F8E0) == 0", result)
+            self.assertIn("read4($33F8D8) == 0 && read4($33F8DC) == 0 && read2($33F8E0) == 0", result)
             P.patch_sandbox_asm(sb)
             self.assertEqual(path.read_text(encoding="utf-8"), result)
 
