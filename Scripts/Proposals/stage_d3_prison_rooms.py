@@ -144,10 +144,15 @@ def assert_safe_out_path(path: Path, *, allow_live_rom: bool) -> None:
 def find_z3ed(explicit: str | None) -> str:
     if explicit:
         return explicit
-    env = os.environ.get("Z3ED_BIN")
+    env = os.environ.get("OOS_Z3ED_BIN") or os.environ.get("Z3ED_BIN")
     if env:
         return env
-    local_bin = Path("/Users/scawful/.local/bin/z3ed")
+    oracle_app = Path.home() / ".yaze/oracle/yaze.app"
+    if oracle_app.is_dir():
+        paired_cli = oracle_app.resolve().parent / "z3ed"
+        if os.access(paired_cli, os.X_OK) and paired_cli.is_file():
+            return str(paired_cli)
+    local_bin = Path.home() / ".local/bin/z3ed"
     if local_bin.is_file():
         return str(local_bin)
     found = shutil.which("z3ed")
@@ -528,14 +533,7 @@ def verify_staged_rom(z3ed: str, base_bytes: bytes, staged_path: Path, collision
         tf.write(base_bytes)
         base_tmp = Path(tf.name)
     try:
-        for rid in (0x39, 0x48, 0x55, 0x56, 0x59, 0x71):
-            if read_ptr24(staged, PC_ROOM_OBJ_PTRS + rid * 3) != read_ptr24(base_bytes, PC_ROOM_OBJ_PTRS + rid * 3):
-                raise AssertionError(f"Room ${rid:02X} object pointer changed")
-            if read_ptr24(staged, PC_ROOM_DOOR_PTRS + rid * 3) != read_ptr24(base_bytes, PC_ROOM_DOOR_PTRS + rid * 3):
-                raise AssertionError(f"Room ${rid:02X} door pointer changed")
-            if staged[PC_ROOM_SPR_PTRS + rid * 2 : PC_ROOM_SPR_PTRS + rid * 2 + 2] != base_bytes[PC_ROOM_SPR_PTRS + rid * 2 : PC_ROOM_SPR_PTRS + rid * 2 + 2]:
-                raise AssertionError(f"Room ${rid:02X} sprite pointer changed")
-        for rid in (0x80, 0xE3):
+        for rid in (0x39, 0x48, 0x55, 0x56, 0x59, 0x71, 0x80, 0xE3):
             if read_ptr24(staged, PC_ROOM_OBJ_PTRS + rid * 3) != read_ptr24(base_bytes, PC_ROOM_OBJ_PTRS + rid * 3):
                 raise AssertionError(f"Room ${rid:02X} object pointer changed")
             if read_ptr24(staged, PC_ROOM_DOOR_PTRS + rid * 3) != read_ptr24(base_bytes, PC_ROOM_DOOR_PTRS + rid * 3):
@@ -544,8 +542,8 @@ def verify_staged_rom(z3ed: str, base_bytes: bytes, staged_path: Path, collision
                 raise AssertionError(f"Room ${rid:02X} sprite pointer changed")
             b_desc = run_z3ed_json(z3ed, ["dungeon-describe-room", f"--rom={base_tmp}", f"--room=0x{rid:02X}", "--include-objects"])
             s_desc = run_z3ed_json(z3ed, ["dungeon-describe-room", f"--rom={staged_path}", f"--room=0x{rid:02X}", "--include-objects"])
-            for k in ("properties", "objects", "sprites", "doors"):
-                if s_desc.get(k) != b_desc.get(k):
+            for k in ("properties", "objects", "sprites", "doors", "staircases", "chests"):
+                if s_desc[k] != b_desc[k]:
                     raise AssertionError(f"Room ${rid:02X} {k} changed")
     finally:
         base_tmp.unlink(missing_ok=True)

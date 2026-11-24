@@ -94,7 +94,8 @@ def decode_collision_stream(rom: bytes, snes_ptr: int) -> tuple[dict[int, int], 
 
 
 def z3ed_json(args: list[str]) -> dict:
-    proc = subprocess.run(["z3ed", *args, "--format=json"], capture_output=True, text=True, check=True)
+    binary = os.environ.get("OOS_Z3ED_BIN") or os.environ.get("Z3ED_BIN") or "z3ed"
+    proc = subprocess.run([binary, *args, "--format=json"], capture_output=True, text=True, check=True)
     return json.loads(proc.stdout)
 
 
@@ -232,24 +233,7 @@ class TestD3PrisonStaging(unittest.TestCase):
         self.assertEqual(aux4f, [0x08, 0x00, 0xF6, 0xF5], f"Aux group $4F mismatch: {aux4f}")
 
         # 5. Room $80, $E3, and untouched castle flow rooms ($39/$48/$55/$56/$59/$71) preservation
-        for preserved_room in (0x39, 0x48, 0x55, 0x56, 0x59, 0x71):
-            self.assertEqual(
-                read_ptr24(staged, PC_ROOM_OBJ_PTRS + preserved_room * 3),
-                read_ptr24(base, PC_ROOM_OBJ_PTRS + preserved_room * 3),
-                f"Room ${preserved_room:02X} object pointer changed",
-            )
-            self.assertEqual(
-                read_ptr24(staged, PC_ROOM_DOOR_PTRS + preserved_room * 3),
-                read_ptr24(base, PC_ROOM_DOOR_PTRS + preserved_room * 3),
-                f"Room ${preserved_room:02X} door pointer changed",
-            )
-            spr_off = PC_ROOM_SPR_PTRS + preserved_room * 2
-            self.assertEqual(
-                staged[spr_off : spr_off + 2],
-                base[spr_off : spr_off + 2],
-                f"Room ${preserved_room:02X} sprite pointer changed",
-            )
-        for preserved_room in (0x80, 0xE3):
+        for preserved_room in (0x39, 0x48, 0x55, 0x56, 0x59, 0x71, 0x80, 0xE3):
             self.assertEqual(
                 read_ptr24(staged, PC_ROOM_OBJ_PTRS + preserved_room * 3),
                 read_ptr24(base, PC_ROOM_OBJ_PTRS + preserved_room * 3),
@@ -268,10 +252,9 @@ class TestD3PrisonStaging(unittest.TestCase):
             )
             b_desc = z3ed_json(["dungeon-describe-room", f"--rom={BASE_ROM}", f"--room=0x{preserved_room:02X}", "--include-objects"])
             s_desc = z3ed_json(["dungeon-describe-room", f"--rom={STAGED_ROM}", f"--room=0x{preserved_room:02X}", "--include-objects"])
-            self.assertEqual(s_desc.get("properties"), b_desc.get("properties"))
-            self.assertEqual(s_desc.get("objects"), b_desc.get("objects"))
-            self.assertEqual(s_desc.get("sprites"), b_desc.get("sprites"))
-            self.assertEqual(s_desc.get("doors"), b_desc.get("doors"))
+            for key in ("properties", "objects", "sprites", "doors", "staircases", "chests"):
+                with self.subTest(room=hex(preserved_room), field=key):
+                    self.assertEqual(s_desc[key], b_desc[key])
 
     def test_staged_rom_room_65_64_54_sprites_headers_and_objects(self) -> None:
         if not STAGED_ROM.is_file():

@@ -18,7 +18,7 @@ And an additional 3 banks at the end of the 2.0MB 0x1E8000 to 0x1FFFFF
 
 0x118000 - 0x11FFFF: 1 Bank
     Legacy object expansion reservation retained except these source-policy fields:
-    [0x11C000,0x11D000): legacy D3 B/V20 6F/70 reservation (left untouched; runtime V20 sheets moved to OOSG World-3 $F5/$F6 in Bank $44)
+    [0x11C000,0x11D000): legacy D3 B/V20 6F/70 reservation (left untouched; runtime V20 sheets moved to OOSG World-3 $F5/$F6 through the source-sheet allocator)
     [0x11FC00,0x120000): exclusive Oracle graphics helpers/tables, including padding
     Other graphics use remains constrained by the manifest; no bank 24 grant.
 
@@ -27,7 +27,7 @@ And an additional 3 banks at the end of the 2.0MB 0x1E8000 to 0x1FFFFF
 
 0x128000 - 0x12FFFF: 1 Bank
     Custom collision data, editor-owned with its existing pointer table
-    [0x12CE00,0x12DFFF): staged D3 prison room $65/$54 collision window (0x12C800..0x12CD31 untouched)
+    [0x12CE00,0x12E000): staged D3 prison room $65/$54 collision window (0x12C800..0x12CD31 untouched)
     WaterFill [0x12E000,0x130000) remains separate ASM storage
 
 0x130000 - 0x137FFF: 1 Bank
