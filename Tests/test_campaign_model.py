@@ -139,10 +139,18 @@ class CampaignModelTest(unittest.TestCase):
         self.assertEqual(decision["action"], "a")
         messages = self.requests[0][1]["messages"]
         self.assertIn("visible screen transcription", messages[0]["content"])
+        self.assertNotIn("visible open ground", messages[0]["content"])
         self.assertEqual(messages[1]["content"], [
             {"type": "text", "text": 'Player-visible history: [{"action": "neutral"}]'},
             {"type": "text", "text": 'Current visible screen text: "PRESS A"'},
         ])
+
+    def test_visual_play_requests_exploration_without_disabling_waits(self):
+        self.decide([{"action": "neutral", "cue": "The room looks quiet."}])
+        prompt = self.requests[0][1]["messages"][0]["content"]
+        self.assertIn("try a directional move", prompt)
+        self.assertIn("after waiting, try a move", prompt)
+        self.assertIn("Waiting with neutral is appropriate during a fade", prompt)
 
     def test_empty_ocr_is_an_observation(self):
         self.body = _completion({"action": "neutral", "expectation": "Legible text may appear.",

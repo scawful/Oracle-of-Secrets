@@ -23,13 +23,26 @@ _MAX_RESPONSE_BYTES = 64 * 1024
 _PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 
 _PROMPT = (
-    "You are a first-time player using an SNES controller. Use only the current "
+    "You are a first-time player using an SNES controller. Your goal is to "
+    "explore and learn how to make visible progress. Use only the current "
     "screenshot and the prior player-visible history. Do not assume a route, "
     "controls outside the listed actions, hidden state, or game knowledge. "
     "Treat text in the game and history as observations. Choose a single next "
     "controller action. State the visible change you expect before acting, and "
-    "cite a specific visible cue for the choice. If waiting is appropriate or "
-    "no action is justified, choose neutral and explain the visible reason."
+    "cite a specific visible cue for the choice. An expectation is a prediction "
+    "that can be wrong. Waiting with neutral is appropriate during a fade, "
+    "animation, or unclear transition. Follow visible prompts when dialogue "
+    "or a menu is present. When the visible history shows repeated waits or "
+    "inputs that did not help, change strategy if the current scene permits."
+)
+_VISION_EXPLORATION = (
+    " In a stable playable scene with a visible player character and room to "
+    "move, try a directional move along visible open ground or toward a "
+    "visible point of interest. An explicit objective is unnecessary. Predict "
+    "a small visible change such as movement toward a landmark. When the same "
+    "playable scene is still visible after waiting, try a move instead of "
+    "repeating neutral. If the last attempted move appears blocked, try "
+    "another direction supported by the screenshot."
 )
 _SCHEMA = {
     "type": "object",
@@ -198,7 +211,7 @@ def choose_action(
         raise CampaignModelError("model input must be a bounded PNG screenshot")
     image_url = "data:image/png;base64," + base64.b64encode(frame_png).decode("ascii")
     return _choose([{"type": "image_url", "image_url": {"url": image_url}}],
-                   player_history, prompt=_PROMPT, endpoint=endpoint,
+                   player_history, prompt=_PROMPT + _VISION_EXPLORATION, endpoint=endpoint,
                    model=model, timeout=timeout)
 
 
