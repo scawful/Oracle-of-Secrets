@@ -20,7 +20,7 @@ This document provides an analysis of the Non-Player Character (NPC) sprites fou
 | `hyrule_dream.asm` | (Part of `farore.asm`) | Logic for NPCs appearing in Link's dream sequences (Zelda, King, Soldier). |
 | `impa.asm` | (Vanilla Hook) | Modifies Impa's behavior, particularly in setting spawn points. |
 | `korok.asm` | `Sprite_Korok` | A friendly Korok NPC. |
-| `maku_tree.asm` | `Sprite_MakuTree` | The Maku Tree, a key story NPC who provides a Heart Container. |
+| `maku_tree.asm` | `Sprite_MakuTree` | The Old Maku Tree marks Mushroom Grotto at the first Kalyxo briefing and later gives the Maku Seed. Girl Maku appears in Abyss area `$5A`. |
 | `maple.asm` | (Part of `mermaid.asm`)| Maple the witch, who can send Link to dream worlds. |
 | `mask_salesman.asm` | `Sprite_MaskSalesman` | The Happy Mask Salesman, who sells the Bunny Hood and Stone Mask. |
 | `mermaid.asm` | `Sprite_Mermaid` | A friendly mermaid NPC. Also contains logic for Maple and the Librarian. |

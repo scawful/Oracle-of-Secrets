@@ -210,7 +210,7 @@
           "value": "0x18",
           "name": "MaxHealth",
           "inferred": true,
-          "why": "3 hearts: the runtime save (Roms/device-saves/snesclassic/20260926T111512Z-CLV-H-OOSRA slot 1) has $20 after the Maku Tree's heart container (Sprites/NPCs/maku_tree.asm:147)"
+          "why": "Three starting hearts (0x18); the first Kalyxo Maku briefing does not increase max health."
         },
         {
           "addr": "0x7EF36D",
@@ -470,13 +470,14 @@
         },
         {
           "addr": "0x7EF36C",
-          "value": "0x20",
+          "value": "0x18",
           "name": "MaxHealth",
-          "evidence": "Sprites/NPCs/maku_tree.asm:147 (heart container); runtime save slot 1 = $20"
+          "inferred": true,
+          "why": "Three starting hearts after the Kalyxo Maku briefing."
         },
         {
           "addr": "0x7EF36D",
-          "value": "0x20",
+          "value": "0x18",
           "name": "CurrentHealth",
           "inferred": true,
           "why": "full health"
@@ -578,14 +579,14 @@
         },
         {
           "addr": "0x7EF36C",
-          "value": "0x28",
+          "value": "0x20",
           "name": "MaxHealth",
           "inferred": true,
-          "why": "one heart container per boss, as in vanilla; no Oracle doc lists boss heart containers"
+          "why": "Fixture estimate of one heart container per prior dungeon boss."
         },
         {
           "addr": "0x7EF36D",
-          "value": "0x28",
+          "value": "0x20",
           "name": "CurrentHealth",
           "inferred": true,
           "why": "full health"
@@ -663,14 +664,14 @@
         },
         {
           "addr": "0x7EF36C",
-          "value": "0x30",
+          "value": "0x28",
           "name": "MaxHealth",
           "inferred": true,
-          "why": "one heart container per boss, as in vanilla; no Oracle doc lists boss heart containers"
+          "why": "Fixture estimate of one heart container per prior dungeon boss."
         },
         {
           "addr": "0x7EF36D",
-          "value": "0x30",
+          "value": "0x28",
           "name": "CurrentHealth",
           "inferred": true,
           "why": "full health"
@@ -749,14 +750,14 @@
         },
         {
           "addr": "0x7EF36C",
-          "value": "0x38",
+          "value": "0x30",
           "name": "MaxHealth",
           "inferred": true,
-          "why": "one heart container per boss, as in vanilla; no Oracle doc lists boss heart containers"
+          "why": "Fixture estimate of one heart container per prior dungeon boss."
         },
         {
           "addr": "0x7EF36D",
-          "value": "0x38",
+          "value": "0x30",
           "name": "CurrentHealth",
           "inferred": true,
           "why": "full health"
@@ -834,14 +835,14 @@
         },
         {
           "addr": "0x7EF36C",
-          "value": "0x40",
+          "value": "0x38",
           "name": "MaxHealth",
           "inferred": true,
-          "why": "one heart container per boss, as in vanilla; no Oracle doc lists boss heart containers"
+          "why": "Fixture estimate of one heart container per prior dungeon boss."
         },
         {
           "addr": "0x7EF36D",
-          "value": "0x40",
+          "value": "0x38",
           "name": "CurrentHealth",
           "inferred": true,
           "why": "full health"
@@ -913,14 +914,14 @@
         },
         {
           "addr": "0x7EF36C",
-          "value": "0x48",
+          "value": "0x40",
           "name": "MaxHealth",
           "inferred": true,
-          "why": "one heart container per boss, as in vanilla; no Oracle doc lists boss heart containers"
+          "why": "Fixture estimate of one heart container per prior dungeon boss."
         },
         {
           "addr": "0x7EF36D",
-          "value": "0x48",
+          "value": "0x40",
           "name": "CurrentHealth",
           "inferred": true,
           "why": "full health"
@@ -998,14 +999,14 @@
         },
         {
           "addr": "0x7EF36C",
-          "value": "0x50",
+          "value": "0x48",
           "name": "MaxHealth",
           "inferred": true,
-          "why": "one heart container per boss, as in vanilla; no Oracle doc lists boss heart containers"
+          "why": "Fixture estimate of one heart container per prior dungeon boss."
         },
         {
           "addr": "0x7EF36D",
-          "value": "0x50",
+          "value": "0x48",
           "name": "CurrentHealth",
           "inferred": true,
           "why": "full health"
@@ -1096,14 +1097,14 @@
         },
         {
           "addr": "0x7EF36C",
-          "value": "0x58",
+          "value": "0x50",
           "name": "MaxHealth",
           "inferred": true,
-          "why": "one heart container per boss, as in vanilla; no Oracle doc lists boss heart containers"
+          "why": "Fixture estimate of one heart container per prior dungeon boss."
         },
         {
           "addr": "0x7EF36D",
-          "value": "0x58",
+          "value": "0x50",
           "name": "CurrentHealth",
           "inferred": true,
           "why": "full health"
@@ -1200,10 +1201,10 @@
       "writes": [
         {
           "addr": "0x7EF36D",
-          "value": "0x58",
+          "value": "0x50",
           "name": "CurrentHealth",
           "inferred": true,
-          "why": "full health for the boss test"
+          "why": "Full health at the inherited D8 entrance maximum."
         }
       ],
       "notes": "The area warp lands outside the D8 Final Boss Route door at ($0F70,$04F0) (Data/debug/warps.json area 0x57). The room $00 hole is about 120 px left and 10 px up; from ($0EF8,$04E8) holding up drops Link into room $00, where Kydreeok (sprite $7A) starts (b45 run, AFS scratchpad/handoffs/kydreeok_dragon_2026-10-19/evidence/log.txt). The hole and the room $00 layout are placeholders (the finale room plan is open)."

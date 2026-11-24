@@ -111,7 +111,7 @@ Working examples exist:
 | Sprite | Status | Location | Role | Notes |
 |--------|--------|----------|------|-------|
 | **Farore** | ✅ Functional | Hall of Secrets, Intro | Oracle of Secrets, main quest giver | 8 states for intro cutscene, TODO: post-rescue states |
-| **Maku Tree** | ⚠️ Needs Work | Hall of Secrets | Quest hub, essence tracker | Gives heart container, sets MapIcon. TODO: OoA/OoS-style progress dialogue |
+| **Maku Tree** | ⚠️ Needs Work | Hall of Secrets | Quest hub, essence tracker | Marks Mushroom Grotto at the first briefing. Gives the Maku Seed once all eight essences are held. |
 | **Impa** | ✅ Done | Intro sequence | Replaces Zelda as intro guide | ROM hooks extend vanilla behavior, follower system |
 | **Zora Princess** | ✅ Done | D4 (Zora Temple) | Gives Zora Mask, Schism reveal | Part of Zora dispatcher, room 0x105 detection |
 | **Ranch Girl** | ✅ Done | Ranch | Cucco→Human transformation, gives Ocarina | Magic Powder triggers transformation |
