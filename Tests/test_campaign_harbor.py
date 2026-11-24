@@ -5,20 +5,25 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Scripts" / "QA"))
 
-from campaign_harbor import B72_SHA256, harbor_passage
+from campaign_harbor import B72_SHA256, IMPROVED_HARBOR_SHA256, harbor_passage
 
 
 class HarborRuntime:
-    def __init__(self, state, *, sha=B72_SHA256, follower=1):
+    def __init__(self, state, *, sha=B72_SHA256, follower=1, entrance=0, flags=None):
         self.state = state
         self.rom_sha256 = sha
         self.follower = follower
+        self.entrance = entrance
+        self.flags = flags or {}
 
     def probe(self):
         return self.state
 
-    def u8(self, _address):
-        return self.follower
+    def u8(self, address):
+        return self.flags.get(address, self.follower if address == 0x7EF3CC else 0)
+
+    def u16(self, _address):
+        return self.entrance
 
 
 def pose(*, x=552, y=3227, indoors=0, room=0xFD, area=0x30, sub=0):
@@ -55,6 +60,26 @@ class HarborPassageTest(unittest.TestCase):
         self.assertEqual(restored["pulse"], 1)
         self.assertNotIn("elapsed", restored)
         self.assertEqual(harbor_passage(runtime, state, restored, 10)["action"], "right")
+
+    def test_improved_hatch_requires_observed_correct_entrance(self):
+        state = pose(x=5752, y=5512, indoors=1, room=0xAB)
+        memory = {"stage": 1, "pulse": 4}
+        runtime = HarborRuntime(state, sha=IMPROVED_HARBOR_SHA256)
+        self.assertEqual(harbor_passage(runtime, state, memory, 20)["reason"],
+                         "harbor_expected_entrance_missing")
+        runtime.entrance = 8
+        decision = harbor_passage(runtime, state, memory, 20)
+        self.assertEqual((memory["stage"], decision["action"]), (2, "up"))
+
+    def test_improved_exit_waits_for_measured_switch(self):
+        state = pose(x=4731, y=7456, indoors=1, room=0xE9)
+        memory = {"stage": 6, "pulse": 4}
+        runtime = HarborRuntime(state, sha=IMPROVED_HARBOR_SHA256)
+        self.assertEqual(harbor_passage(runtime, state, memory, 20)["reason"],
+                         "harbor_expected_interaction_missing")
+        runtime.flags[0x7EC172] = 1
+        decision = harbor_passage(runtime, state, memory, 20)
+        self.assertEqual((memory["stage"], decision["action"]), (7, "down"))
 
     def test_interruptions_stop_before_issuing_a_pulse(self):
         for module, reason in ((0x0E, "harbor_dialogue_interrupted"),
