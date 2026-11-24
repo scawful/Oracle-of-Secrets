@@ -505,6 +505,64 @@ def run_extract_taste(ledger_file: Path, boards_dir: Path, since: str = "") -> d
     }
 
 
+def run_check_admission(
+    queue_file: Path,
+    previews_dir: Path,
+    boards_dir: Path,
+    live_rom: Path,
+    target_id: str,
+    allow_blank_sketchpad: bool = False,
+) -> dict[str, Any]:
+    entries = load_queue_entries(queue_file)
+    live_sha = sha256_file(live_rom) if live_rom.is_file() else ""
+    if target_id == "__ALL__":
+        targets = [e for e in entries if str(e.get("state") or "queued") in ("queued", "in_review")]
+    else:
+        targets = [e for e in entries if str(e.get("id") or "") == target_id]
+        if not targets:
+            return {
+                "checked": 0,
+                "passed": [],
+                "rejected": [{"id": target_id, "reasons": ["proposal id not found in queue"]}],
+                "ok": False,
+            }
+
+    passed: list[str] = []
+    rejected: list[dict[str, Any]] = []
+    for e in targets:
+        eid = str(e.get("id") or "")
+        reasons: list[str] = []
+        base = str(e.get("baseline_sha256") or "").strip().lower()
+        cand = str(e.get("candidate_sha256") or "").strip().lower()
+        if base and live_sha and base != live_sha:
+            reasons.append(f"stale_base ({base[:8]} != live {live_sha[:8]})")
+        if base and cand and base == cand and not allow_blank_sketchpad:
+            reasons.append("same_base_cand (baseline_sha256 == candidate_sha256)")
+        has_prev = entry_has_preview(e, previews_dir)
+        rb_id = str(e.get("review_board_id") or "").strip()
+        if not has_prev and rb_id:
+            bj = boards_dir / rb_id / "board.json"
+            if bj.is_file():
+                try:
+                    bd = json.loads(bj.read_text(encoding="utf-8"))
+                    has_prev = bool(bd.get("media"))
+                except (OSError, json.JSONDecodeError):
+                    pass
+        if not has_prev:
+            reasons.append("missing_preview (no sidecar json or packet preview png)")
+        if reasons:
+            rejected.append({"id": eid, "reasons": reasons})
+        else:
+            passed.append(eid)
+
+    return {
+        "checked": len(targets),
+        "passed": passed,
+        "rejected": rejected,
+        "ok": len(rejected) == 0,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Proposal Queue and Review Board v2 hygiene tooling.")
     parser.add_argument("--project", default=str(default_project_path()), help="Path to project.yaze")
@@ -515,6 +573,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--audit", action="store_true", help="Audit queue and review boards")
     parser.add_argument("--render-missing-previews", action="store_true", help="Render PNG sidecars for waiting entries without previews")
     parser.add_argument("--extract-taste", action="store_true", help="Summarize taste signals from feedback-ledger.jsonl and review boards")
+    parser.add_argument("--check-admission", nargs="?", const="__ALL__", default=None, metavar="PROPOSAL_ID", help="Enforce Queue Owner admission gate on one proposal or all active entries")
+    parser.add_argument("--allow-blank-sketchpad", action="store_true", help="Allow baseline==candidate in --check-admission for empty user sketchpads")
     parser.add_argument("--z3ed", default="z3ed", help="Path to z3ed binary")
     parser.add_argument("--dry-run", action="store_true", help="Validate without writing previews")
     parser.add_argument("--limit", type=int, default=0, help="Max waiting entries to process during preview render")
@@ -530,7 +590,7 @@ def main(argv: list[str] | None = None) -> int:
     boards_dir = Path(args.review_boards).expanduser() if args.review_boards else (workspace / "yaze/review_boards")
     live_rom = Path(args.rom).expanduser() if args.rom else (project_path.parent / "rom")
 
-    do_audit = args.audit or not (args.render_missing_previews or args.extract_taste)
+    do_audit = args.audit or not (args.render_missing_previews or args.extract_taste or args.check_admission is not None)
     out: dict[str, Any] = {}
     if do_audit:
         out["audit"] = run_audit(queue_file, previews_dir, boards_dir, live_rom)
@@ -540,6 +600,10 @@ def main(argv: list[str] | None = None) -> int:
         )
     if args.extract_taste:
         out["taste"] = run_extract_taste(ledger_file, boards_dir, since=args.since)
+    if args.check_admission is not None:
+        out["admission"] = run_check_admission(
+            queue_file, previews_dir, boards_dir, live_rom, args.check_admission, allow_blank_sketchpad=args.allow_blank_sketchpad
+        )
 
     if args.json:
         print(json.dumps(out, indent=2, ensure_ascii=False))
@@ -573,8 +637,15 @@ def main(argv: list[str] | None = None) -> int:
                 f"Taste: decisions={t['decision_counts']} tags={t['tag_counts']} "
                 f"notes={len(t['notes'])} story_revisions={len(t['story_revisions'])}"
             )
+        if "admission" in out:
+            adm = out["admission"]
+            print(f"Admission: checked={adm['checked']} passed={len(adm['passed'])} rejected={len(adm['rejected'])}")
+            for r in adm["rejected"]:
+                print(f"  reject: {r['id']} -> {', '.join(r['reasons'])}")
 
     if "render" in out and out["render"]["errors"]:
+        return 1
+    if "admission" in out and not out["admission"]["ok"]:
         return 1
     return 0
 

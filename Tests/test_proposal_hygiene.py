@@ -212,6 +212,75 @@ Path(out_path).write_bytes(b"\\x89PNG\\r\\n\\x1a\\n" + sub.encode("utf-8"))
             self.assertIn("--graphics-entrance=0x5B", invocations[1])
             self.assertIn(f"--project-context={pkt_b / 'Draft.yazeproj' / 'project.yaze'}", invocations[2])
 
+    def test_check_admission_enforces_live_base_distinct_cand_and_preview(self):
+        with tempfile.TemporaryDirectory() as root_str:
+            root = Path(root_str)
+            proj = root / "Oracle.yazeproj"
+            ws = proj / ".workspace"
+            props = ws / "proposals"
+            media = props / "previews" / "media"
+            media.mkdir(parents=True)
+            (proj / "project.yaze").write_text("[project]\nname=Oracle\n", encoding="utf-8")
+            (proj / "rom").write_bytes(b"LIVE-ROM")
+            live_sha = hashlib.sha256(b"LIVE-ROM").hexdigest()
+            cand_sha = hashlib.sha256(b"CAND-ROM").hexdigest()
+            png_sha = hashlib.sha256(b"PNG").hexdigest()
+            (media / f"{png_sha}.png").write_bytes(b"PNG")
+            rev_ok = hashlib.sha256(b"rev-ok").hexdigest()
+            (props / "previews" / f"{rev_ok}.json").write_text(json.dumps({
+                "schema": "yaze.proposal-preview.v1",
+                "revision_sha256": rev_ok,
+                "images": [{"file": f"media/{png_sha}.png", "sha256": png_sha}],
+            }), encoding="utf-8")
+
+            (props / "proposal-queue.json").write_text(json.dumps({
+                "entries": [
+                    {
+                        "id": "good-entry",
+                        "state": "queued",
+                        "revision_sha256": rev_ok,
+                        "baseline_sha256": live_sha,
+                        "candidate_sha256": cand_sha,
+                    },
+                    {
+                        "id": "bad-same-bc",
+                        "state": "queued",
+                        "revision_sha256": rev_ok,
+                        "baseline_sha256": live_sha,
+                        "candidate_sha256": live_sha,
+                    },
+                    {
+                        "id": "bad-stale",
+                        "state": "queued",
+                        "revision_sha256": rev_ok,
+                        "baseline_sha256": "0" * 64,
+                        "candidate_sha256": cand_sha,
+                    },
+                ],
+            }), encoding="utf-8")
+
+            ok_res = subprocess.run(
+                [sys.executable, str(SCRIPT), "--project", str(proj / "project.yaze"), "--check-admission", "good-entry", "--json"],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(ok_res.returncode, 0, ok_res.stdout + ok_res.stderr)
+            self.assertTrue(json.loads(ok_res.stdout)["admission"]["ok"])
+
+            bad_res = subprocess.run(
+                [sys.executable, str(SCRIPT), "--project", str(proj / "project.yaze"), "--check-admission", "--json"],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(bad_res.returncode, 1)
+            rej = {r["id"]: r["reasons"] for r in json.loads(bad_res.stdout)["admission"]["rejected"]}
+            self.assertIn("bad-same-bc", rej)
+            self.assertIn("bad-stale", rej)
+
+            sketch_res = subprocess.run(
+                [sys.executable, str(SCRIPT), "--project", str(proj / "project.yaze"), "--check-admission", "bad-same-bc", "--allow-blank-sketchpad", "--json"],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(sketch_res.returncode, 0)
+
 
 if __name__ == "__main__":
     unittest.main()
