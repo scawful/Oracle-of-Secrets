@@ -6,7 +6,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Scripts" / "QA"))
 
 from campaign_intro import HARBOR_R7_SHA256
-from campaign_origins import ENTRANCE, FORM, MINISH, MOON_PEARL, OWL_FLAGS, origins_approach, origins_exit, origins_pearl
+from campaign_origins import ENTRANCE, FORM, MINISH, MOON_PEARL, OWL_FLAGS, origins_approach, origins_exit, origins_forest, origins_pearl
 
 
 class Runtime:
@@ -80,6 +80,20 @@ class OriginsApproachTest(unittest.TestCase):
                          "origins_expected_shrine_exit_missing")
         exterior = {**chest, "indoors": 0, "area": 0x40, "x": 200, "y": 235, "module": 9}
         self.assertIsNone(origins_exit(runtime, exterior, live, 240))
+        self.assertTrue(live["complete"])
+
+
+    def test_forest_requires_pearl_and_settled_forest_surface(self):
+        runtime = Runtime()
+        surface = {"indoors": 0, "area": 0x58, "room": 5, "x": 846, "y": 1544,
+                   "module": 9, "sub": 0, "bright_q": 15, "msg_sub": 0, "game_state": 2}
+        self.assertIsNone(origins_forest(runtime, surface, {}, None, 27))
+        runtime.flags[MOON_PEARL] = 1
+        live = {"stage": 7, "cursor": 4}
+        loading = {**surface, "sub": 6}
+        self.assertEqual(origins_forest(runtime, loading, live, None, 27)["reason"],
+                         "origins_expected_forest_arrival_missing")
+        self.assertIsNone(origins_forest(runtime, surface, live, None, 27))
         self.assertTrue(live["complete"])
 
 

@@ -265,3 +265,144 @@ def origins_exit(runtime, state, live, remaining_frames):
                 return None
         live["stage"] = stage + 1
         live.pop("cursor", None)
+
+
+MINISH_BRIDGE = {"indoors": 0, "area": 0x51}
+FOREST = {"indoors": 0, "area": 0x58}
+BRIDGE_WAYPOINTS = {
+    1: ((704, 1112), (704, 1128), (651, 1128), (656, 1212),
+        (568, 1240), (553, 1240), (553, 1224), (560, 1224)),
+    3: ((553, 1272),),
+    5: ((896, 1352), (896, 1428)),
+}
+BRIDGE_PULSES = {
+    2: (("down", 15), ("left", 4), ("up", 30), ("neutral", 90)),
+    6: (("down", 14), ("right", 42), ("up", 12), ("right", 1), ("neutral", 120)),
+    7: (("down", 10), ("left", 75), ("down", 100), ("neutral", 90)),
+}
+
+
+def origins_forest(runtime, state, live, atlas, remaining_frames):
+    """Cross the Minish bridge and enter the Forest of Dreams after the Pearl."""
+    def blocked(reason):
+        return {"status": "blocked", "reason": reason}
+
+    if live.get("complete"):
+        return None
+    if (runtime.rom_sha256 != HARBOR_R7_SHA256 or not runtime.u8(MOON_PEARL)
+            or state["game_state"] != 2):
+        return blocked("origins_forest_progression_changed") if "stage" in live else None
+    if "stage" not in live:
+        if not settled(state):
+            return None
+        if matches_scope(state, ABYSS) and near(state, (200, 235), 12):
+            live["stage"] = 0
+        elif matches_scope(state, MINISH_BRIDGE) and near(state, (704, 1032), 16):
+            live["stage"] = 1
+        else:
+            return None
+    if remaining_frames <= 0:
+        return None
+    if state["msg_sub"]:
+        attempts = live.get("text_taps", 0)
+        if attempts >= 100:
+            return blocked("origins_forest_dialogue_did_not_clear")
+        hold = min(4, remaining_frames)
+        live["text_taps"] = attempts + 1
+        return control("a", "read the Minish tutorial", "A textbox is active on the route.",
+                       "Advance the current textbox.", hold, min(16, remaining_frames - hold))
+    if state["module"] == 0x0E:
+        waited = live.get("text_load_frames", 0)
+        if waited >= 180:
+            return blocked("origins_forest_dialogue_did_not_load")
+        hold = min(12, remaining_frames, 180 - waited)
+        live["text_load_frames"] = waited + hold
+        return control("neutral", "read the Minish tutorial", "The textbox is opening or closing.",
+                       "Let the text transition settle.", hold)
+    live.pop("text_load_frames", None)
+    if state["module"] != 9:
+        return blocked("origins_forest_left_overworld")
+
+    while True:
+        stage = live["stage"]
+        cursor = live.get("cursor", 0)
+        scope = ABYSS if stage == 0 else MINISH_BRIDGE
+        if stage == 0 and settled(state) and matches_scope(state, MINISH_BRIDGE):
+            live["stage"] = 1
+            live.pop("path", None)
+            live.pop("cursor", None)
+            live.pop("motor", None)
+            continue
+        if settled(state) and not matches_scope(state, scope):
+            if stage != 7 or not matches_scope(state, FOREST):
+                return blocked("origins_forest_left_expected_area")
+
+        if stage == 1 and runtime.u8(FORM) == MINISH and near(state, (553, 1231), 16):
+            live["stage"], live["cursor"] = 2, 3
+            live.pop("motor", None)
+            continue
+        if stage in BRIDGE_WAYPOINTS or stage == 0:
+            if stage == 0:
+                if "path" not in live:
+                    seam = {"kind": "waypoint", "x": 704, "y": 1000, "tolerance": 4,
+                            "scope": ABYSS}
+                    path = atlas.waypoints(state, seam, max_nodes=48000)
+                    if path is None:
+                        return blocked("origins_forest_no_walkable_bridge_approach")
+                    live["path"] = [goal for goal in path if not near(goal, (704, 1000), 5)] + [seam]
+                goals = live["path"]
+            else:
+                goals = [{"kind": "waypoint", "x": x, "y": y, "tolerance": 4, "scope": scope}
+                         for x, y in BRIDGE_WAYPOINTS[stage]]
+            if cursor < len(goals):
+                goal = goals[cursor]
+                movement = choose_action(runtime, goal, live.setdefault("motor", {}),
+                                         remaining_frames=remaining_frames)
+                if movement["status"] == "running":
+                    return control(movement["action"], "approach the Forest of Dreams",
+                                   "Follow the path through the Abyss.", "Reach the next walking waypoint.",
+                                   movement["hold_frames"], movement["release_frames"],
+                                   waypoint=[goal["x"], goal["y"]], motion=movement["evidence"])
+                if movement["status"] != "reached":
+                    return movement
+                live["cursor"] = cursor + 1
+                continue
+            live.pop("motor", None)
+            if stage == 0:
+                spent = live.get("seam_frames", 0)
+                if spent >= 180:
+                    return blocked("origins_forest_bridge_area_did_not_load")
+                hold = min(remaining_frames, 12, 180 - spent)
+                live["seam_frames"] = spent + hold
+                return control("down" if settled(state) else "neutral", "cross to the Minish bridge",
+                               "Continue south past the terrace.", "Enter area $51.", hold)
+        elif stage == 4:
+            if runtime.u8(FORM) != MINISH or not 1267 <= state["y"] <= 1276:
+                return blocked("origins_forest_minish_bridge_lost_alignment")
+            if state["x"] < 887:
+                spent = live.get("cross_frames", 0)
+                if spent >= 600:
+                    return blocked("origins_forest_minish_bridge_did_not_cross")
+                hold = min(remaining_frames, 24, 600 - spent)
+                live["cross_frames"] = spent + hold
+                return control("right", "cross the Minish bridge", "Walk east on the narrow bridge.",
+                               "Reach the east bank.", hold)
+        else:
+            sequence = BRIDGE_PULSES[stage]
+            if cursor < len(sequence):
+                cue = {2: "Step onto the west stump from below.",
+                       6: "Step onto the east stump to grow.",
+                       7: "Continue south from the east bank."}[stage]
+                return timed_pulse(live, sequence, remaining_frames, "approach the Forest of Dreams",
+                                   cue, "Confirm the transformation or forest arrival.")
+            if stage == 2 and runtime.u8(FORM) != MINISH:
+                return blocked("origins_forest_west_stump_did_not_shrink")
+            if stage == 6 and runtime.u8(FORM) != ABYSS_FORM:
+                return blocked("origins_forest_east_stump_did_not_restore_form")
+            if stage == 7:
+                if not settled(state) or not matches_scope(state, FOREST) or not near(state, (846, 1544), 12):
+                    return blocked("origins_expected_forest_arrival_missing")
+                live["complete"] = True
+                return None
+        live["stage"] = stage + 1
+        live.pop("cursor", None)
