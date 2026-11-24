@@ -21,8 +21,9 @@
 ;                sapphire/coral) with automatic Day/Night ColorSubEffect tinting.
 ;   - SRAM:      GlaciaWitchesFlags ($7EF483): bit 0 = CourtyardDone, bit 1 =
 ;                MountainDone. Suppresses completely once D5 Crystal $04 cleared.
-;   - DIALOGUE:  Uses safe existing placeholder message IDs pending scawful's
-;                exact-text approval in LW_TWINROVA_SCENES_SPEC.md.
+;   - DIALOGUE:  Uses working-draft expanded messages $023B (OW $06 Courtyard)
+;                and $023C (OW $07 Mountain), approved as draft-not-canon on
+;                2026-11-23.
 ; ==============================================================================
 
 !SPRID              = Sprite_GlaciaWitches
@@ -84,11 +85,11 @@ GlaciaWitches_Bank6DStart:
 !GW_CHR_BOT_R      = $A6
 !GW_CHR_SHADOW     = $6C
 
-; Safe existing message placeholders until scawful approves new dialogue text:
-;   $0123 = Twinrova ("Hohoho! Foolish boy! You've stumbled right into my trap!")
-;   $00C4 = Glacia Estate Hint ("The power of fire lies hidden within in the icy catacombs...")
-!GlaciaWitches_MsgPlaceholder_Courtyard = $0123
-!GlaciaWitches_MsgPlaceholder_Mountain  = $0123
+; Working-draft Twinrova encounter dialogue (non-canon provisional drafts):
+;   $023B = Encounter 1 (OW $06 Courtyard)
+;   $023C = Encounter 2 (OW $07 Mountain)
+!GlaciaWitches_Msg_Courtyard = $023B
+!GlaciaWitches_Msg_Mountain  = $023C
 
 ; ------------------------------------------------------------------------------
 ; GlaciaWitches_CheckContext: Verify LW outdoor, GameState >= 2, D5 undefeated,
@@ -430,12 +431,12 @@ GlaciaWitches_UpdateMain:
   LDA.b #$36 : JSL Sound_SetSfx3PanLong  ; Twinrova magic cast cue
   PHX
   LDA.w SprSubtype, X : CMP.b #!GW_SUB_MOUNTAIN : BEQ .msg_mtn
-    LDA.b #!GlaciaWitches_MsgPlaceholder_Courtyard&$FF
-    LDY.b #!GlaciaWitches_MsgPlaceholder_Courtyard>>8
+    LDA.b #!GlaciaWitches_Msg_Courtyard&$FF
+    LDY.b #!GlaciaWitches_Msg_Courtyard>>8
     BRA .show_msg
 .msg_mtn
-    LDA.b #!GlaciaWitches_MsgPlaceholder_Mountain&$FF
-    LDY.b #!GlaciaWitches_MsgPlaceholder_Mountain>>8
+    LDA.b #!GlaciaWitches_Msg_Mountain&$FF
+    LDY.b #!GlaciaWitches_Msg_Mountain>>8
 .show_msg
   JSL Sprite_ShowMessageUnconditional
   PLX

@@ -10,7 +10,7 @@ Verifies:
   4. Slot-2 2-stage NMI VRAM uploader ($5A00/$5B00, 256 B/f): NmiArbiter_TrySpend yield on full
      VBlank budget, clean DMA restoration ($4302=$0ADC), and abort on area/indoor switch.
   5. Full OW $06 Glacia Courtyard scene lifecycle (Day & Night, hidden off-box -> descent 48->4px ->
-     dialogue $0123 visible during module $0E/$02 -> fire/ice vanish flash -> twin PoofGarnish
+     dialogue $023B visible during module $0E/$02 -> fire/ice vanish flash -> twin PoofGarnish
      at Koume/Kotake coords -> GlaciaWitchesFlags=$01 -> lock release -> non-repeating _Prep).
   6. Full OW $07 Mountain ambush gating on !SideQuest_OldManMountain ($7EF3D7:$10), FollowerId==4,
      GoldstarOwned, or CourtyardDone, plus screen-seam interruption lock release without consuming flag.
@@ -495,7 +495,7 @@ class TestGlaciaLwTwinrovaCompiled(unittest.TestCase):
                 h.call_jsl(main, x=0, dbr=0x06)
                 if h.msgs:
                     break
-            self.assertEqual(h.msgs, [0x0123])
+            self.assertEqual(h.msgs, [0x023B])
             self.assertEqual(h.sfx3, [0x28, 0x36])
             self.assertEqual(h.get(SPR_ACTION), 0x03)
             self.assertGreater(len(h.sparkles), 0)
@@ -593,6 +593,7 @@ class TestGlaciaLwTwinrovaCompiled(unittest.TestCase):
             h.call_jsl(main, x=0, dbr=0x06)
             if h.msgs:
                 break
+        self.assertEqual(h.msgs, [0x023C])
         h.put(0x10, 0x09)
         h.put(0x11, 0x00)
         for f in range(30):

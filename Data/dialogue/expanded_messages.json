@@ -1,6 +1,6 @@
 {
   "counts": {
-    "expanded": 174,
+    "expanded": 176,
     "vanilla": 0
   },
   "format": "yaze-message-bundle",
@@ -874,6 +874,16 @@
       "bank": "expanded",
       "id": 173,
       "text": "Lord Jabu-Jabu takes the pearl.[2]His mouth opens wide."
+    },
+    {
+      "bank": "expanded",
+      "id": 174,
+      "text": "[W:02]Koume - Hohoho! Look who[2]wandered up to Glacia[3]Estate, Kotake![K][V]Kotake - An errand boy in[V]green, Sister? How quaint.[V]Does he seek the Maiden?[K][V]Koume - Too late! Our twin[V]flames and frost sealed[V]that cold hall long ago![K][V]Kotake - Keep freezing,[V]little hero - lest our mirror[V]claim you next! Hohoho!"
+    },
+    {
+      "bank": "expanded",
+      "id": 175,
+      "text": "[W:02]Kotake - First that snooping[2]old hermit, and now a brat[3]clinging to the peaks?[K][V]Koume - Tossing him onto[V]frozen rock wasn't enough[V]to keep mortals away![K][V]Kotake - No matter - neither[V]the beasts in yonder cave[V]nor Glacia's chill will[K][V]spare a trespasser![V]Come to our mirror realm if[V]you dare! Hohoho!"
     }
   ],
   "version": 1
