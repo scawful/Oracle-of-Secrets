@@ -143,9 +143,9 @@ work; a changed plot does not establish a changed flag setter.
 | `MapIcon` | `$7EF3C7` | `0x01` | Mushroom Grotto objective. |
 | `OOSPROG` | `$7EF3D6` | `bit $02` | Older guide identifies this as the quest-start flag. |
 
-The older guide records `Link_ReceiveItem` with `Y=$3E` for the first Maku
-Tree Heart Container, and a planned Impa Mirror grant in the Hall of Secrets
-with its setter untraced. These are implementation notes, not new story rulings.
+The first Maku Tree meeting gives the briefing and marks Mushroom Grotto on the map.
+Link keeps his existing heart capacity. The older guide also records a planned
+Impa Mirror grant in the Hall of Secrets, with its setter untraced.
 
 ---
 

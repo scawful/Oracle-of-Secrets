@@ -15,8 +15,8 @@
 ;
 ; STATES:
 ;   0: Handler - Check if met before, branch accordingly
-;   1: MeetLink - First meeting, show message 0x20, give heart container
-;   2: SpawnHeartContainer - Award heart container item
+;   1: MeetLink - First briefing, show message 0x20 and mark Mushroom Grotto
+;   2: Legacy post-briefing state - resume through Handler
 ;   3: HasMetLink - Threshold-based reaction table via SelectReactionMessage
 ;
 ; MESSAGES:
@@ -49,8 +49,8 @@
 ;   - kydrog.asm (sets OOSPROG2 bit 2)
 ;   - Docs/Planning/Status/decisions.org (story rulings)
 ;
-; ITEMS GIVEN:
-;   0x3E - Heart Container (first meeting only)
+; QUEST REWARD:
+;   Maku Seed after all eight essences
 ; =========================================================
 
 !SPRID              = Sprite_MakuTree
@@ -332,7 +332,7 @@ Sprite_MakuTree_Main:
 
   dw MakuTree_Handler
   dw MakuTree_MeetLink
-  dw MakuTree_SpawnHeartContainer
+  dw MakuTree_Handler         ; Old emulator states can resume here after the briefing.
   dw MakuTree_HasMetLink
 
   MakuTree_Handler:
@@ -353,16 +353,8 @@ Sprite_MakuTree_Main:
       LDA.b #$01 : STA.l MakuTreeQuest
       LDA.b #$01 : STA.l MapIcon ; Mushroom Grotto
       LDA.l $7EF3D6 : ORA.b #$02 : STA.l $7EF3D6
-      %GotoAction(2)
+      %GotoAction(3)
     .not_too_close
-    RTS
-  }
-
-  MakuTree_SpawnHeartContainer:
-  {
-    ; Give Link a heart container
-    LDY #$3E : JSL Link_ReceiveItem
-    %GotoAction(3)
     RTS
   }
 
