@@ -35,6 +35,17 @@ RING_PHASE, RING_TIMER, FLASH_SAVED = 0x7F5F97, 0x7F5F98, 0x7F5F9F
 PPU_COLOR, MSG_MODULE = 0x7E0099, 0x0E
 SP5_PAL, FADE_ACTIVE = 0x7EC6A2, 0x7EC007
 FARORE_AUX03 = [0x7FFF, 0x237E, 0x1175, 0x369E, 0x14A5, 0x1B71, 0x1E60]
+# Expected 8-Essence live CGRAM palettes in SP-1/SP-2/SP-4/SP-6 LOW+HIGH ($7EC620..$7EC6DF)
+ESSENCE_PALS = {
+    "D2_Amber_SP1_LOW":    (0x7EC620, [0x0000, 0x0000, 0x0000, 0x04F4, 0x0DDC, 0x0000, 0x67DF, 0x22BF]),
+    "D1_Emerald_SP1_HIGH": (0x7EC630, [0x0000, 0x0000, 0x0000, 0x19C3, 0x26E5, 0x0000, 0x73FB, 0x43AD]),
+    "D4_Aqua_SP2_LOW":     (0x7EC640, [0x0000, 0x0000, 0x0000, 0x41A1, 0x66A3, 0x0000, 0x7FFB, 0x7FAA]),
+    "D5_Amethyst_SP2_HIGH":(0x7EC650, [0x0000, 0x0000, 0x0000, 0x508C, 0x6D33, 0x0000, 0x7F9E, 0x7E3A]),
+    "D6_Ruby_SP4_LOW":     (0x7EC680, [0x0000, 0x0000, 0x0000, 0x1052, 0x1CBB, 0x0000, 0x739F, 0x39BF]),
+    "D7_Gold_SP4_HIGH":    (0x7EC690, [0x0000, 0x0000, 0x0000, 0x01B4, 0x0ABC, 0x0000, 0x6BFF, 0x279F]),
+    "D8_Sky_SP6_LOW":      (0x7EC6C0, [0x0000, 0x418A, 0x6ED2, 0x766B, 0x7F73, 0x0000, 0x7FFF, 0x7FDC]),
+    "D3_Sapphire_SP6_HIGH":(0x7EC6D0, [0x0000, 0x7FFF, 0x0000, 0x5907, 0x6E0E, 0x0000, 0x7FBB, 0x7672]),
+}
 EXIT_AREAS = 0x02DE28 + 0x42
 ALLOWED_EXIT_AREAS = (0x7A, 0x83, 0x87)
 WATCHES = {"crystals": (CRYSTALS, 1, 16), "follower": (FOLLOWER, 8, 64), "map_icon": (MAP_ICON, 1, 16)}
@@ -315,7 +326,13 @@ class SkyEighth:
                 if phase == 0 and "ring-phase-0" not in ceremony_snaps and timer >= 20:
                     ceremony_snaps.add("ring-phase-0")
                     self.snap("ring-phase-0")
-                elif phase == 1 and "ring-phase-1" not in ceremony_snaps and timer >= 25:
+                    ess_cgram = {}
+                    for pname, (addr, expected_words) in ESSENCE_PALS.items():
+                        actual_words = [self.w16(addr + i * 2) for i in range(8)]
+                        ess_cgram[pname] = [f"0x{w:04X}" for w in actual_words]
+                        self.check(f"Essence CGRAM {pname}", actual_words, expected_words)
+                    self.result["essence_cgram"] = ess_cgram
+                elif phase == 1 and "ring-phase-1" not in ceremony_snaps and timer >= 36:
                     ceremony_snaps.add("ring-phase-1")
                     self.snap("ring-phase-1")
                 elif phase == 2 and "ring-phase-2-flash" not in ceremony_snaps and timer >= 12:

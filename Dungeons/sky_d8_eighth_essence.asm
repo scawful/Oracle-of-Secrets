@@ -4,15 +4,19 @@
 ; Option 2 (scawful-approved architecture):
 ;   1. SkyD8_EssenceSpawn  (from SkyD8_MaidenFollowerGfx, $1ECD8B, room $0096):
 ;        - Decompress Farore sheet $55 into Low4bpp VRAM buffer ($7F1800, slot 3).
-;        - Load Farore Aux1 palette $03 into OBJ5 target buffer ($1BECC5).
+;        - Inject literal Sheet $5C Crystal ($CE/$CF/$DE/$DF) and 1px hollow 8th
+;          socket ($EE/$EF/$FE/$FF) into blank 2x2 blocks of $7F1800.
+;        - Load Farore Aux1 palette $03 into OBJ5 target buffer ($1BECC5) and
+;          load 8 jewel-toned Essence palettes into SP-1/SP-2/SP-4/SP-6 LOW+HIGH.
 ;        - Schedule incremental VRAM upload ($0412 = $0C, LASTSPRSET3 = $55).
 ;        - Zero $7EF3CC writes (never sets or overwrites Follower).
 ;   2. SkyD8_EssenceDraw   (from SkyD8_MaidenDraw, $1ECE1B, room $0096):
 ;        - Upload chunks $0C..$0F via $00DEFF while $0412 < $10.
 ;        - Once vanilla crystal growth finishes (stage >= 3):
-;            Phase 0 (90f): 7 held essences orbit Link (r=40px, tile $24, props $32)
-;            Phase 1 (60f): 8th essence (tile $24, props $30) drops into open 8th slot
-;            Phase 2 (40f): all 8 essences locked + COLDATA white flash ramp & restore
+;            Phase 0 (90f): 7 held essences + hollow 8th socket orbit Link (r=40px)
+;            Phase 1 (60f): 7 held + socket orbiting, Celestial White 8th essence
+;                           descends into open slot 7
+;            Phase 2 (40f): all 8 essences locked + COLDATA white flash & restore
 ;            Phase 3: Farore stands beside Link (sheet $55 tiles $E8/$EA, props $3B)
 ;        - Holds Stage 4 until PaletteFilter_SP5F finishes ($7EC007 == 0) AND
 ;          SkyD8_RingPhase == 3 so all ring phases + flash complete before speech.
@@ -71,6 +75,17 @@ SkyD8_EssenceSpawn:
   PEA.w SkyD8_Bank00RTL-1
   JML $00DFB8
   .converted
+
+  ; Inject LOW-4bpp Crystal ($CE/$CF/$DE/$DF) & hollow 8th socket ($EE/$EF/$FE/$FF)
+  ; into blank 2x2 blocks of Sheet $55 staging buffer ($7F1800..$7F1FFF).
+  REP #$30
+  LDX.w #$003E
+  .copy_crystal_gfx
+    LDA.l SkyD8_CrystalLowTop, X : STA.l $7F19C0, X
+    LDA.l SkyD8_CrystalLowBot, X : STA.l $7F1BC0, X
+    LDA.l SkyD8_SocketLowTop, X  : STA.l $7F1DC0, X
+    LDA.l SkyD8_SocketLowBot, X  : STA.l $7F1FC0, X
+    DEX : DEX : BPL .copy_crystal_gfx
   SEP #$30
 
   ; Palettes_Load_SpriteAux1 ($1BECC5): load Farore colors into OBJ5 target ($7EC4A2).
@@ -86,6 +101,28 @@ SkyD8_EssenceSpawn:
   PLA : STA.w $0AA9
   PLA : STA.w $0AA8
   PLA : STA.w $0AAD
+
+  ; Load 8 dedicated jewel-toned Essence palettes into SP-1/SP-2/SP-4/SP-6
+  ; LOW + HIGH (both target $7EC4xx and live $7EC6xx), leaving SP-0/SP-3/SP-5/SP-7
+  ; untouched for Link, Sword/Shield, Farore aux[03], and translucency swap.
+  REP #$30
+  LDX.w #$003E
+  .copy_pal_12
+    LDA.l SkyD8_EssPal12, X
+    STA.l $7EC420, X
+    STA.l $7EC620, X
+    DEX : DEX : BPL .copy_pal_12
+  LDX.w #$001E
+  .copy_pal_46
+    LDA.l SkyD8_EssPal4, X
+    STA.l $7EC480, X
+    STA.l $7EC680, X
+    LDA.l SkyD8_EssPal6, X
+    STA.l $7EC4C0, X
+    STA.l $7EC6C0, X
+    DEX : DEX : BPL .copy_pal_46
+  SEP #$30
+  INC.b $15
 
   ; Initialize Farore VRAM queue and 8th-essence ring ceremony WRAM slice.
   LDA.b #$0C : STA.w $0412
@@ -154,10 +191,20 @@ SkyD8_EssenceDraw:
 .phase2_jmp
   JMP .phase2
 
-  ; --- Phase 0: 7 held essences orbiting Link (90 frames, $5A) ---
+  ; --- Phase 0: 7 held essences + hollow 8th socket orbiting Link (90 frames, $5A) ---
   .phase0
   LDA.l SkyD8_RingAngle : CLC : ADC.b #$02 : STA.l SkyD8_RingAngle
   JSR SkyD8_DrawHeldSeven
+  LDA.l SkyD8_RingAngle : CLC : ADC.b #$E0
+  LSR : AND.b #$7E : TAX
+  REP #$20
+  LDA.b $00 : CLC : ADC.l SkyD8_Cos40, X : STA.b $04
+  LDA.b $02 : CLC : ADC.l SkyD8_Sin40, X : STA.b $06
+  SEP #$20
+  LDY.b #$07
+  LDA.b #$EE : STA.b $08                 ; hollow dim 8th-slot socket
+  LDA.b #$3D                            ; SP-6 LOW (page 1)
+  JSR SkyD8_WriteCustomTileSlot
   LDA.l SkyD8_RingTimer : INC : STA.l SkyD8_RingTimer
   CMP.b #$5A : BCC .draw_end_0
     LDA.b #$01 : STA.l SkyD8_RingPhase
@@ -166,25 +213,33 @@ SkyD8_EssenceDraw:
   .draw_end_0
   JMP .stage_gate
 
-  ; --- Phase 1: 7 held orbiting + 8th essence dropping from above into slot 7 (60 frames, $3C) ---
+  ; --- Phase 1: 7 held + socket orbiting + Celestial White 8th essence dropping (60 frames, $3C) ---
   .phase1
   LDA.l SkyD8_RingAngle : CLC : ADC.b #$02 : STA.l SkyD8_RingAngle
   JSR SkyD8_DrawHeldSeven
 
-  ; Compute slot 7 base X/Y at angle + $E0 (224), Y elevated by (60 - timer).
+  ; Compute slot 7 base X/Y at angle + $E0 (224); draw hollow socket in slot 7.
   LDA.l SkyD8_RingAngle : CLC : ADC.b #$E0
   LSR : AND.b #$7E : TAX
   REP #$20
   LDA.b $00 : CLC : ADC.l SkyD8_Cos40, X : STA.b $04
-  SEP #$20
-  LDA.b #$3C : SEC : SBC.l SkyD8_RingTimer
-  REP #$20
-  AND.w #$00FF : STA.b $06
-  LDA.b $02 : CLC : ADC.l SkyD8_Sin40, X : SEC : SBC.b $06 : STA.b $06
+  LDA.b $02 : CLC : ADC.l SkyD8_Sin40, X : STA.b $06
   SEP #$20
   LDY.b #$07
-  LDA.b #$30                            ; bright OBJ0 props for descending 8th essence
-  JSR SkyD8_WriteOamSlot
+  LDA.b #$EE : STA.b $08                 ; hollow dim 8th-slot socket
+  LDA.b #$3D
+  JSR SkyD8_WriteCustomTileSlot
+
+  ; Draw descending Celestial White 8th essence in slot 8 at Y - (60 - timer).
+  LDA.b #$3C : SEC : SBC.l SkyD8_RingTimer
+  REP #$20
+  AND.w #$00FF : STA.b $08               ; temporary delta Y
+  LDA.b $06 : SEC : SBC.b $08 : STA.b $06
+  SEP #$20
+  LDY.b #$08
+  LDA.b #$CE : STA.b $08                 ; literal Sheet $5C Crystal (LOW 4bpp)
+  LDA.b #$3D                            ; SP-6 LOW Celestial Diamond White/Sky
+  JSR SkyD8_WriteCustomTileSlot
 
   LDA.l SkyD8_RingTimer : INC : STA.l SkyD8_RingTimer
   CMP.b #$3C : BCC .draw_end_1
@@ -213,8 +268,9 @@ SkyD8_EssenceDraw:
   LDA.b $02 : CLC : ADC.l SkyD8_Sin40, X : STA.b $06
   SEP #$20
   LDY.b #$07
-  LDA.b #$30
-  JSR SkyD8_WriteOamSlot
+  LDA.b #$CE : STA.b $08                 ; locked Celestial White 8th essence
+  LDA.b #$3D
+  JSR SkyD8_WriteCustomTileSlot
 
   ; White flash curve: ramp 0..15 -> 0..30, ramp 16..39 -> 31..0.
   LDA.l SkyD8_RingTimer
@@ -307,7 +363,8 @@ SkyD8_RestoreColorMath:
   RTS
 }
 
-; Draws 7 held essences (slots 0..6 at angle + i*32, tile $24, props $32).
+; Draws 7 held essences (slots 0..6 at angle + i*32) with per-essence Crystal art
+; and jewel palettes, or hollow dim socket if the bit is unowned in Crystals.
 ; Preserves $00..$03 (center X/Y). M/X=8, DBR=$00.
 SkyD8_DrawHeldSeven:
 {
@@ -323,21 +380,25 @@ SkyD8_DrawHeldSeven:
     SEP #$20
     PLY
     PHY
-    LDA.b #$32                          ; OBJ1 props (non-black during ceremony)
-    JSR SkyD8_WriteOamSlot
+    TYX
+    LDA.l Crystals : AND.l SkyD8_SlotBit, X : BEQ .unowned_slot
+      LDA.l SkyD8_SlotTile, X : STA.b $08
+      LDA.l SkyD8_SlotProps, X
+      BRA .draw_slot
+    .unowned_slot
+      LDA.b #$EE : STA.b $08
+      LDA.b #$3D
+    .draw_slot
+    JSR SkyD8_WriteCustomTileSlot
     PLY
     INY : CPY.b #$07 : BCC .loop
   RTS
 }
 
-; Writes OAM slot Y (0..9) using tile $24 and A=props, ($04,$05)=screen X, ($06,$07)=screen Y.
-SkyD8_WriteOamSlot:
-{
-  PHA
-  LDA.b #$24 : STA.b $08
-  PLA
-; Fall through to SkyD8_WriteCustomTileSlot ($08 = tile CHR).
+; Writes OAM slot Y (0..9) using $08=tile CHR and A=props, ($04,$05)=screen X, ($06,$07)=screen Y.
+; Preserves $00..$07.
 SkyD8_WriteCustomTileSlot:
+{
   PHA                                   ; save props
   REP #$20
   LDA.b $06 : CLC : ADC.w #$0010 : CMP.w #$0100 : BCS .clip
@@ -398,6 +459,67 @@ SkyD8_Sin40:
   dw -28, -31, -33, -35, -37, -38, -39, -40
   dw -40, -40, -39, -38, -37, -35, -33, -31
   dw -28, -25, -22, -19, -15, -12,  -8,  -4
+
+; Clockwise D1..D7 slot tables matching Menu/menu_quest.asm Crystal bit order.
+SkyD8_SlotBit:
+  db $02, $10, $40, $20, $04, $01, $08
+SkyD8_SlotTile:
+  db $24, $CE, $24, $CE, $24, $CE, $24
+SkyD8_SlotProps:
+  db $32, $33, $3C, $35, $34, $39, $38
+
+; Literal Sheet $5C tiles 5, 6, 21, 22 converted to LOW-4bpp (plane 3 = 0).
+SkyD8_CrystalLowTop:
+  ; Tile $CE (top-left)
+  db $00, $00, $01, $01, $03, $03, $03, $03, $07, $07, $0F, $0F, $0F, $0F, $1F, $1F
+  db $00, $00, $01, $00, $03, $00, $03, $00, $07, $00, $0F, $00, $0F, $00, $1F, $00
+  ; Tile $CF (top-right)
+  db $00, $00, $00, $80, $00, $C0, $00, $C0, $00, $E0, $00, $F0, $00, $F0, $00, $F8
+  db $00, $00, $80, $00, $C0, $00, $C0, $00, $E0, $00, $F0, $00, $F0, $00, $F8, $00
+SkyD8_CrystalLowBot:
+  ; Tile $DE (bottom-left)
+  db $1F, $1F, $0F, $0F, $0F, $0F, $07, $07, $03, $03, $03, $03, $01, $01, $00, $00
+  db $0F, $00, $03, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  ; Tile $DF (bottom-right)
+  db $00, $F0, $00, $C0, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $F8, $00, $F0, $00, $F0, $00, $E0, $00, $C0, $00, $C0, $00, $80, $00, $00, $00
+
+; 1px hollow 8th-slot socket derived from Sheet $5C Crystal silhouette (colors 1..2).
+SkyD8_SocketLowTop:
+  ; Tile $EE (top-left)
+  db $00, $00, $00, $01, $02, $00, $02, $00, $04, $00, $08, $00, $08, $00, $10, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  ; Tile $EF (top-right)
+  db $00, $00, $00, $80, $00, $40, $00, $40, $00, $20, $00, $10, $00, $10, $08, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+SkyD8_SocketLowBot:
+  ; Tile $FE (bottom-left)
+  db $10, $00, $08, $00, $08, $00, $04, $00, $02, $00, $02, $00, $01, $00, $00, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  ; Tile $FF (bottom-right)
+  db $08, $00, $10, $00, $10, $00, $20, $00, $40, $00, $40, $00, $80, $00, $00, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+
+; Dedicated jewel-toned Essence palettes loaded into SP-1/SP-2/SP-4/SP-6 LOW+HIGH.
+SkyD8_EssPal12:
+  ; SP-1 LOW ($7EC620): D2 Amber (tile $CE, props $33)
+  dw $0000, $0000, $0000, $04F4, $0DDC, $0000, $67DF, $22BF
+  ; SP-1 HIGH ($7EC630): D1 Emerald (tile $24, props $32)
+  dw $0000, $0000, $0000, $19C3, $26E5, $0000, $73FB, $43AD
+  ; SP-2 LOW ($7EC640): D4 Aqua (tile $CE, props $35)
+  dw $0000, $0000, $0000, $41A1, $66A3, $0000, $7FFB, $7FAA
+  ; SP-2 HIGH ($7EC650): D5 Amethyst (tile $24, props $34)
+  dw $0000, $0000, $0000, $508C, $6D33, $0000, $7F9E, $7E3A
+SkyD8_EssPal4:
+  ; SP-4 LOW ($7EC680): D6 Ruby (tile $CE, props $39)
+  dw $0000, $0000, $0000, $1052, $1CBB, $0000, $739F, $39BF
+  ; SP-4 HIGH ($7EC690): D7 Gold (tile $24, props $38)
+  dw $0000, $0000, $0000, $01B4, $0ABC, $0000, $6BFF, $279F
+SkyD8_EssPal6:
+  ; SP-6 LOW ($7EC6C0): D8 Sky White (tile $CE) + Hollow Socket rim colors 1..2 (tile $EE)
+  dw $0000, $418A, $6ED2, $766B, $7F73, $0000, $7FFF, $7FDC
+  ; SP-6 HIGH ($7EC6D0): D3 Sapphire - literal PaletteData_environment_04 (tile $24, props $3C)
+  dw $0000, $7FFF, $0000, $5907, $6E0E, $0000, $7FBB, $7672
 
 SkyD8_EssenceEnd:
 assert pc() <= $6AF000, "Bank $6A SkyD8 8th Essence exceeded $6AE000-$6AEFFF"

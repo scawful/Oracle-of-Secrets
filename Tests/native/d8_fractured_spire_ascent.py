@@ -625,6 +625,30 @@ def main(argv=None) -> int:
         act2.snap("t3_cold_reopen_ok")
         require(reopen_res.get("passed"), f"T3 cold reopen failed: {reopen_res}")
 
+        # Open Pause Menu -> cycle R until Quest screen ($0200 == 6, MenuScrollLevelH == 0)
+        # to prove all 8/8 Essences (Crystals == $FF) render lit in the Quest Essence Ring.
+        act2.tap("Start", 4, 24)
+        for _ in range(40):
+            if act2.r(M["module"]) == 0x0E and act2.r(0x7E0200) in (4, 6):
+                break
+            act2.step(4)
+        require(act2.r(M["module"]) == 0x0E, f"Pause menu failed to open: {act2.state()}")
+        for _ in range(5):
+            if act2.r(0x7E0200) == 6 and act2.r(0x7E1E71) == 0:
+                break
+            act2.tap("R", 4, 36)
+            for _ in range(30):
+                if act2.r(0x7E0200) in (4, 6):
+                    break
+                act2.step(4)
+        require(act2.r(0x7E0200) == 6 and act2.r(0x7E1E71) == 0,
+                f"Quest screen not reached: mode={act2.r(M['module']):02X} state={act2.r(0x7E0200)} page={act2.r(0x7E1E71)}")
+        act2.step(8)
+        act2.snap("t3_quest_screen_8_essences")
+        summary["quest_screen_crystals"] = act2.r(0x7EF37A)
+        require(summary["quest_screen_crystals"] == 0xFF,
+                f"Expected Crystals=$FF on Quest screen, got {summary['quest_screen_crystals']:#02x}")
+
         summary["snaps"].extend(act2.snaps)
         stop_pid(pid2)
 
