@@ -22,7 +22,7 @@ else:
 SCHEMA = "oracle.campaign-play.v1"
 STATUSES = ("running", "complete", "failed", "timed_out")
 MODES = ("scripted_control", "model_control", "informed_control")
-STARTS = ("cold_boot_blank_sram", "cold_boot_supplied_sram", "resumed_lakesnes_checkpoint")
+STARTS = ("cold_boot_blank_sram", "cold_boot_supplied_sram", "resumed_lakesnes_checkpoint", "placed_lakesnes_fixture")
 PHASES = (
     "Title / attract screen",
     "File select",
@@ -107,10 +107,11 @@ def validate_capture(path: Path, value: object, field: str, timeline_start: int)
             fields = data.get(key)
             require(isinstance(fields, dict) and all(number(v) and v <= 0xFF for v in fields.values()),
                     f"{field}.observer.{key}")
-        if "supplies" in data:
-            fields = data["supplies"]
-            require(isinstance(fields, dict) and all(number(v) and v <= 0xFFFF for v in fields.values()),
-                    f"{field}.observer.supplies")
+        for key in ("supplies", "resources"):
+            if key in data:
+                fields = data[key]
+                require(isinstance(fields, dict) and all(number(v) and v <= 0xFFFF for v in fields.values()),
+                        f"{field}.observer.{key}")
     image = value.get("image")
     require(isinstance(image, str) and bool(image) and not Path(image).is_absolute(),
             f"{field}.image")
@@ -134,6 +135,13 @@ def load_run(path: Path) -> dict:
         require(number(start.get("warmup_frames")), "start.warmup_frames")
         if start["kind"] == "cold_boot_supplied_sram":
             source_record(start.get("sram"), "start.sram")
+        if start["kind"] == "placed_lakesnes_fixture":
+            placement = start.get("placement", {})
+            require(isinstance(placement, dict) and placement.get("earned") is False
+                    and number(placement.get("entrance")) and number(placement.get("room"))
+                    and number(placement.get("emulator_frame")), "start.placement")
+            require(placement.get("provenance", "fixture") in ("fixture", "warp"), "start.placement.provenance")
+            require(start.get("timeline_frame") == 0 and start["warmup_frames"] == 0, "start.fixture_frame")
         if start["kind"] == "resumed_lakesnes_checkpoint":
             source_record(start.get("prior_run"), "start.prior_run")
             require(number(start.get("timeline_frame")), "start.timeline_frame")
@@ -371,6 +379,11 @@ def render_report(episodes: list[tuple[Path, dict]], base: Path) -> str:
             boot = "Cold boot with blank SRAM"
             if start["kind"] == "cold_boot_supplied_sram":
                 boot = f"Cold boot with supplied SRAM `{start['sram']['sha256']}`"
+            elif start["kind"] == "placed_lakesnes_fixture":
+                placement = start["placement"]
+                method = "Debug warp" if placement.get("provenance") == "warp" else "Fixture placement"
+                boot = (f"{method} through entrance `0x{placement['entrance']:02X}` into "
+                        f"room `0x{placement['room']:03X}` at setup frame {placement['emulator_frame']}")
             elif start["kind"] == "resumed_lakesnes_checkpoint":
                 prior = start["prior_run"]
                 boot = (f"Restored checkpoint at timeline frame {start['timeline_frame']}. "

@@ -1,0 +1,73 @@
+"""The shared bookmark catalog preserves the origin and evidence of a saved scene."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import Mock, patch
+
+from Scripts.QA import campaign_sessions as sessions
+
+
+class BookmarkEvidenceTest(unittest.TestCase):
+    def test_live_frame_uses_the_owned_session_and_existing_image(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            with patch.dict(os.environ, OOS_NATIVE_SESSIONS_DIR=str(root / "registry")):
+                out = root / "episode"
+                out.mkdir()
+                session = sessions.start("unit-test", "watch", out, 10, out / "run.json")
+                write = Mock()
+                journal = sessions.live_journal(session, out, write)
+                frame = {"state": {"module": 0, "sub": 0}, "timeline_frame": 5, "image": "still.png"}
+                (out / "still.png").write_bytes(b"existing frame")
+                run = {"initial": frame, "rom": {"sha256": "test"}, "decision_count": 0}
+                journal(out, run, "initial")
+                write.assert_called_once_with(out, run, "initial")
+                row = json.loads(sessions.session_records.record_path(session).read_text())
+                self.assertEqual(row["live_frame"]["image"], str(out / "still.png"))
+                self.assertEqual((row["live_frame"]["frame"], row["live_frame"]["step"]), (5, 0))
+                with self.assertRaisesRegex(ValueError, "does not belong"):
+                    sessions.live_journal(session, root, write)
+
+    def test_resumed_checkpoint_keeps_verified_origin(self):
+        with tempfile.TemporaryDirectory() as folder:
+            receipt = Path(folder) / "run.json"
+            cache = {}
+            for source, expected in (
+                ({"kind": "cold_boot_blank_sram"}, "natural"),
+                ({"kind": "cold_boot_supplied_sram"}, "unknown"),
+                ({"kind": "placed_lakesnes_fixture", "placement": {"earned": False}}, "fixture"),
+                ({"kind": "placed_lakesnes_fixture", "placement": {"earned": False, "provenance": "warp"}}, "warp"),
+            ):
+                parent = {"rom": {"sha256": "rom"}, "start": source, "checkpoint": {"sha256": "state"}}
+                raw = json.dumps(parent).encode()
+                receipt.write_bytes(raw)
+                start = {"kind": "resumed_lakesnes_checkpoint", "checkpoint": {"sha256": "state"},
+                         "prior_run": {"sha256": hashlib.sha256(raw).hexdigest(), "source": str(receipt),
+                                       "bytes": len(raw)}}
+                child = {"rom": parent["rom"], "start": start}
+                with self.subTest(expected=expected):
+                    self.assertEqual(sessions.provenance(child, cache), expected)
+                    self.assertEqual(sessions.provenance({**child, "rom": {"sha256": "other"}}, cache), "unknown")
+                    start["checkpoint"] = {"sha256": "wrong"}
+                    self.assertEqual(sessions.provenance(child, cache), "unknown")
+
+    def test_registered_name_and_recorded_changes_use_real_endpoints(self):
+        state = {"module": 7, "sub": 0, "bright_q": 15, "indoors": 1, "room": 0x108, "area": 0,
+                 "x": 100, "y": 200, "msg_sub": 0, "saved_world": 0}
+        before = {"frame": 1, "timeline_frame": 50, "image": "a.png", "state": state,
+                  "observer": {"resources": {"small_keys": 2}, "health": 12}}
+        after = {"frame": 11, "timeline_frame": 60, "image": "b.png", "state": {**state, "y": 195},
+                 "observer": {"resources": {"small_keys": 1}, "health": 8}}
+        self.assertIn("Ranch House", sessions.location_label(before))
+        inputs = {"button": "up", "hold_frames": 8, "release_frames": 2}
+        motion = sessions.telemetry({"initial": before, "steps": [
+            {"step": 1, "input": inputs, "before": before, "after": after}]})
+        self.assertEqual(motion["metrics"]["position_delta"], 5)
+        self.assertEqual(motion["moments"], [{"step": 1, "input": inputs,
+            "before": {"frame": 50, "image": "a.png", "xy": [100, 200]},
+            "after": {"frame": 60, "image": "b.png", "xy": [100, 195]},
+            "changes": {"resources.small_keys": [2, 1], "health": [12, 8]}, "events": []}])
+

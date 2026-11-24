@@ -105,6 +105,43 @@ For OOSR v2, the normal-entrance atlas reads the cartridge data directly. When t
 
 ## Storage and resumption
 
+### Shared headless sessions
+
+Open **Oracle dashboard → Emulator Sessions → Headless runs** to follow a running
+agent or find a named checkpoint. The AFS registry is
+`~/.context/projects/oracle-of-secrets/scratchpad/native_sessions/`. Campaign Play,
+Campaign Series and fixture surveys publish into the same registry as headless
+Mesen. Give each run an owner. For a series, `--label "Reach Mushroom Grotto"`
+names the objective. Each episode also records its observed location.
+
+The session card shows the latest sampled picture. LakeSnes points to existing
+controller screenshots during play and at the final checkpoint. Mesen takes one
+passive sample every ten seconds. It keeps the first 120 pictures and continues
+refreshing the latest picture and telemetry for the rest of a long run. An
+explicit Mesen bookmark preserves the paused native state and that exact picture.
+
+A campaign bookmark links to the native state, its matching screenshot, the
+cartridge and runtime hashes, and the full input receipt. Each episode records
+controller timing, position, rooms, dialogue, health, inventory, quest flags and
+resource balances. Its compact bookmark lists the intervals where those values
+changed. The initial and final pictures bound each interval. The full receipt
+retains the intervening controls. Cartridge SRAM is also exported when available.
+
+The provenance follows the source of the state. A walk from a verified blank save
+is `natural`. An emulator placement is `fixture`. A debug jump is `warp`.
+Supplied SRAM with an unverified history is `unknown`. An episode resumed from
+a fixture keeps its fixture provenance as the player walks. Campaign Play checks
+the ROM and runtime before it resumes. Mesen uses its own native save-state format.
+
+Open a LakeSnes bookmark with
+`python3 Scripts/QA/campaign_series.py --rom "$ROM" --mode informed --until credits --resume-bookmark "$BOOKMARK"`.
+The command checks the ROM, runtime, receipt, state and screenshot. For Mesen,
+use the matching ROM and Mesen2-OOS runtime to load the bookmark’s `.mss`.
+
+To add a bookmark to an existing campaign receipt, run
+`python3 Scripts/QA/campaign_sessions.py --owner "$AGENT_NAME" --out "$FRESH_AFS_DIR" --bookmark "Forest Owl before the sword" "$EPISODE/run.json"`.
+This indexes the existing state and screenshot without copying them.
+
 Each play session owns its temporary ROM and process group. Episode inputs and observations append to a recovery journal. On completion the runner writes one final receipt and removes the journal. Repeated identical pictures reuse an image within an episode. Decision, frame and wall-time limits bound each run. The 128 MiB default storage threshold stops the series before it starts another episode. `retained_bytes` gives the measured size of its output. A managed local model uses links to cached weights and the runner releases its instance on exit.
 
 `series.json` distinguishes an observed objective, exhausted budget, a blocked policy, and a worker error. `resume_receipt` points to the last completed checkpoint. A navigation block is evidence about this player at this save. Inspect `coverage.md`, `review.md`, and the controller replay before recording a design issue.

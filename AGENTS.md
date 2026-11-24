@@ -55,6 +55,16 @@ Use the episode's own deadline and a fresh receipt directory. Launch through
 runner checks child exit before reporting success; its receipt is `$RUN_DIR/session.log`.
 Static ROM profiling uses bounded CLI calls and needs no emulator.
 
+All agent headless gameplay tests must be visible in **Oracle dashboard → Emulator
+Sessions → Headless runs**. Keep the run folder in project AFS so other agents can
+read the recording. The campaign runner registers LakeSnes sessions automatically.
+For headless Mesen use the wrapper above. From the wrapped driver, use
+`native_session.py progress --step "Testing the ranch entrance"` and
+`native_session.py bookmark "Ranch entrance" --provenance warp --rom "$ROM"`
+when Link has arrived. Mark walked-to scenes `natural`, debug jumps `warp`,
+prepared setups `fixture`, and unverified histories `unknown`. Share the session
+ID and bookmark in the test result. See [campaign saves and replay](Scripts/QA/CAMPAIGN.md#shared-headless-sessions).
+
 `Data/` and software-consumed JSON are build data. Comment-only ASM: one build;
 an unchanged ROM hash ends verification. CI edits need exact-commit CI and review
 of removed/loosened checks. No routine full suite or repeated independent reviews.

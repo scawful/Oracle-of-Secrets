@@ -18,9 +18,10 @@ import tempfile
 import time
 
 if __package__:
-    from . import campaign_report
+    from . import campaign_report, campaign_sessions
 else:
     import campaign_report
+    import campaign_sessions
 
 PLAY = Path(__file__).with_name("campaign_play.py")
 AFS_RUNS = Path.home() / ".context/projects/oracle-of-secrets/scratchpad/campaign_play_runs"
@@ -147,7 +148,7 @@ def _run_play(arguments: list[str], log: Path, deadline: float) -> int:
 def _episode_args(args: argparse.Namespace, out: Path, previous: Path | None,
                   budget: float, *, first: bool) -> list[str]:
     command = [
-        "--rom", str(args.rom), "--out", str(out), "--export-checkpoint",
+        "--rom", str(args.rom), "--out", str(out), "--export-checkpoint", "--export-sram",
         "--mode", args.mode, "--perception", args.perception,
         "--endpoint", args.endpoint, "--model", args.model,
         "--decisions", str(args.decisions), "--max-frames", str(args.max_frames),
@@ -178,12 +179,23 @@ def _episode_args(args: argparse.Namespace, out: Path, previous: Path | None,
 
 
 def run_series(args: argparse.Namespace) -> Path:
+    out = args.out.expanduser().resolve()
+    out.mkdir(parents=True, exist_ok=False)
+    session = campaign_sessions.start(args.owner, args.label or f"Campaign to {args.until or args.mode}",
+                                      out, args.timeout, out / "series.json")
+    try:
+        return _record_series(args, out, session)
+    except BaseException as error:
+        state = "interrupted" if isinstance(error, KeyboardInterrupt) else "failed"
+        campaign_sessions.session_records.set_state(session, state, error=str(error)[:500])
+        raise
+
+
+def _record_series(args, out, session):
     from campaign_consult import config_from_args
     consultation = config_from_args(args)
     started = time.monotonic()
     deadline = started + args.timeout
-    out = args.out.expanduser().resolve()
-    out.mkdir(parents=True, exist_ok=False)
     series = {
         "schema": "oracle.campaign-series.v1",
         "status": "running",
@@ -198,6 +210,8 @@ def run_series(args: argparse.Namespace) -> Path:
     }
     if consultation is not None:
         series["consultation"] = consultation
+    series["session_id"] = session
+    origins = {}
     write_series(out, series)
     print(f"Campaign evidence · {out}", flush=True)
     previous = args.resume_from
@@ -216,10 +230,14 @@ def run_series(args: argparse.Namespace) -> Path:
             receipt = episode_dir / "run.json"
             summary = {"index": index, "log": log.name, "budget_seconds": budget}
             series["episodes"].append(summary)
+            campaign_sessions.session_records.set_progress(
+                session, f"Playing episode {index}", episode=index, receipt=str(receipt),
+                journal=str(episode_dir / "run.events.jsonl"), log=str(log))
             write_series(out, series)
             run = None
             try:
                 command = _episode_args(args, episode_dir, previous, budget, first=index == 1)
+                command.extend(("--_session-id", session))
                 code = _run_play(command, log, deadline)
                 summary["returncode"] = code
             finally:
@@ -247,6 +265,15 @@ def run_series(args: argparse.Namespace) -> Path:
                 raise ValueError(f"Episode {index} did not produce a complete checkpoint receipt")
             previous = receipt
             series["resume_receipt"] = f"{name}/run.json"
+            write_series(out, series)
+            if run.get("initial"):
+                bookmark = episode_dir / "bookmark.json"
+                try:
+                    reached = run.get("policy_result", {}).get("status") == "reached"
+                    campaign_sessions.publish(session, receipt, run, bookmark, origins, args.label if reached else None)
+                    summary["bookmark"] = f"{name}/bookmark.json"
+                except (OSError, ValueError, KeyError) as error:
+                    summary["bookmark_error"] = str(error)[:500]
             print(f"{name} · {run['decision_count']} inputs · {run.get('stop_reason', 'checkpoint saved')}", flush=True)
             terminal = run.get("policy_result")
             if terminal:
@@ -306,6 +333,9 @@ def run_series(args: argparse.Namespace) -> Path:
             break
         series["retained_bytes"] = total
     write_series(out, series)
+    campaign_sessions.session_records.set_state(
+        session, {"failed": "failed", "timed_out": "failed", "interrupted": "interrupted"}.get(series["status"], "done"),
+        campaign_status=series["status"], stop_reason=series.get("stop_reason"), resume_receipt=series.get("resume_receipt"))
     return out / "series.json"
 
 
@@ -329,6 +359,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--review", action="store_true", help="Generate a local evidence review in the same session")
     parser.add_argument("--review-windows", type=int, choices=(1, 2, 3), default=3)
     parser.add_argument("--storage-mib", type=int, default=128, help="Stop before another episode after this many MiB")
+    parser.add_argument("--owner", default=os.environ.get("AFS_AGENT_NAME") or os.environ.get("AGENT_NAME") or "Campaign Playtester",
+                        help="Agent or player shown in Oracle Emulator Sessions")
+    parser.add_argument("--label", help="Name the series and its reached objective in Oracle Emulator Sessions")
     parser.add_argument("--episodes", type=int)
     parser.add_argument("--decisions", type=int, help="Decision limit per episode")
     parser.add_argument("--max-frames", type=int, help="Frame limit per episode")
@@ -342,6 +375,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                         help="Drop prior player history only for the initial resumed episode")
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--resume-from", type=Path)
+    source.add_argument("--resume-bookmark", type=Path,
+                        help="Continue from a verified LakeSnes bookmark from Emulator Sessions")
     source.add_argument("--sram", type=Path)
     source.add_argument("--resume-series", type=Path, help="Continue the most recent completed episode in this series")
     source.add_argument("--continue-latest", action="store_true", help="Continue a compatible unfinished AFS campaign or start fresh")
@@ -352,7 +387,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
             args.rom, args.expected_rom_sha256 = bound_rom(Path(os.environ.get("BARISTA_ORACLE_BINDING", "~/.config/barista/oracle.json")).expanduser())
         if args.resume_series:
             args.resume_from = resume_receipt(args.resume_series)
-    except (KeyError, OSError, ValueError) as error:
+        if args.resume_bookmark:
+            from campaign_sessions import resolve_bookmark
+            args.resume_from = resolve_bookmark(args.resume_bookmark, args.rom, args.lakesnes)
+    except (KeyError, OSError, ValueError, RuntimeError) as error:
         parser.error(str(error))
     if args.out is None:
         args.out = AFS_RUNS / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")

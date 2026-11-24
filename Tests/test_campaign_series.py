@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 from pathlib import Path
+import struct
 import subprocess
 import tempfile
 import textwrap
@@ -20,6 +23,9 @@ class CampaignSeriesTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name).resolve()
         self.out = self.root / "series"
+        context = patch.dict(os.environ, OOS_NATIVE_SESSIONS_DIR=str(self.root / "sessions"))
+        context.start()
+        self.addCleanup(context.stop)
 
     def args(self, *extra):
         return series.parse_args([
@@ -32,6 +38,73 @@ class CampaignSeriesTest(unittest.TestCase):
 
     def read(self, receipt):
         return json.loads(receipt.read_text(encoding="utf-8"))
+
+    def test_resume_bookmark_binds_earned_and_fixture_artifacts(self):
+        self.args()  # Load the parser's sibling modules before mocking runtime discovery.
+        path = self.root / "bookmark.json"
+        rom = self.root / "source.sfc"
+        rom.write_bytes(b"selected ROM")
+        state = self.root / "checkpoint.lssf"
+        state.write_bytes(struct.pack("<4sII", b"LSSF", 2, 24) + bytes(12))
+        image = self.root / "initial.png"
+        image.write_bytes(b"\x89PNG\r\n\x1a\nverified frame")
+        receipt = self.root / "run.json"
+        runtime = "a" * 64
+
+        def artifact(file: Path, key="path"):
+            raw = file.read_bytes()
+            return {key: str(file), "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
+
+        checkpoint = {
+            **artifact(state), "path": state.name, "version": 2, "format": "LakeSnes LSSF",
+            "runtime_sha256": runtime, "timeline_frame": 0,
+            "observation": {**artifact(image, "image"), "image": image.name},
+        }
+        run = {
+            "schema": "oracle.campaign-play.v1", "status": "complete", "run_id": "test",
+            "rom": artifact(rom, "source"), "checkpoint": checkpoint, "steps": [],
+            "initial": {"timeline_frame": 0, "frame": 0, "image": image.name, "state": {}},
+            "frames_run": 0, "player_history": [],
+        }
+        manifest = {
+            "schema": "oracle.playtest-bookmark.v1", "engine": "LakeSnes", "frame": 0,
+            "state": {**artifact(state), "format": "LakeSnes LSSF"}, "screenshot": artifact(image),
+            "rom": run["rom"], "runtime_sha256": runtime, "recording": str(receipt),
+        }
+        for source in ("cold_boot_blank_sram", "placed_lakesnes_fixture"):
+            with self.subTest(source=source):
+                run["start"] = {"kind": source}
+                receipt.write_text(json.dumps(run))
+                manifest["receipt_sha256"] = artifact(receipt)["sha256"]
+                with patch("lakesnes_gauntlet.find_lakesnes", return_value=self.root), \
+                     patch("campaign_play.fingerprint_runtime", return_value=runtime):
+                    path.write_text(json.dumps(manifest))
+                    args = self.args("--resume-bookmark", str(path))
+                    self.assertEqual(args.resume_from, receipt)
+                    self.assertIsNone(args.warmup_frames)
+                    for field, value in (
+                        ("rom", {**manifest["rom"], "sha256": "0" * 64}),
+                        ("runtime_sha256", "0" * 64),
+                        ("receipt_sha256", "0" * 64),
+                        ("state", {**manifest["state"], "sha256": "0" * 64}),
+                        ("screenshot", {**manifest["screenshot"], "path": str(self.root / "substitute.png")}),
+                    ):
+                        with self.subTest(mismatch=field), patch("sys.stderr"):
+                            path.write_text(json.dumps({**manifest, field: value}))
+                            with self.assertRaises(SystemExit):
+                                self.args("--resume-bookmark", str(path))
+
+    def test_mesen_bookmark_fails_with_matching_engine_instruction(self):
+        bookmark = self.root / "mss-bookmark.json"
+        bookmark.write_text(json.dumps({"schema": "oracle.playtest-bookmark.v1", "engine": "mesen2-oos"}))
+        for path in (bookmark, self.root / "state.mss"):
+            with self.subTest(path=path), patch("sys.stderr") as err, self.assertRaises(SystemExit):
+                try:
+                    self.args("--resume-bookmark", str(path))
+                finally:
+                    self.assertIn("matching Mesen2-OOS runtime and ROM", "".join(x.args[0] for x in err.write.call_args_list))
+        with patch("sys.stderr"), self.assertRaises(SystemExit):
+            self.args("--resume-bookmark", str(bookmark), "--resume-from", str(self.root / "run.json"))
 
     def test_chains_receipts_without_resetting_player_history(self):
         args = self.args("--sram", str(self.root / "source.srm"), "--warmup-frames", "1500")
@@ -54,11 +127,15 @@ class CampaignSeriesTest(unittest.TestCase):
             receipt = self.read(series.run_series(args))
 
         self.assertEqual(receipt["status"], "complete")
+        session = self.read(self.root / "sessions" / (receipt["session_id"] + ".json"))
+        self.assertEqual((session["state"], session["lane"]), ("done", "lakesnes"))
+        self.assertEqual(session["recording"]["path"], str(self.out / "series.json"))
         self.assertNotIn("--resume-from", commands[0])
         self.assertIn("--sram", commands[0])
         self.assertEqual(commands[0][commands[0].index("--warmup-frames") + 1], "1500")
         for number, command in enumerate(commands, 1):
             self.assertIn("--export-checkpoint", command)
+            self.assertIn("--export-sram", command)
             self.assertNotIn("--fresh-memory", command)
             if number > 1:
                 self.assertNotIn("--sram", command)

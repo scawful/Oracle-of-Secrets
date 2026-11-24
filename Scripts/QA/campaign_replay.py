@@ -5,19 +5,22 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import sys
+import tempfile
 
 from PIL import Image
 
 from campaign_play import (ACTIONS, SRAM_CRYSTALS, fingerprint_runtime, find_lakesnes, load_prior_run,
                            read_source, source_record)
+import campaign_sessions
 from campaign_progression import capture_observer
 from campaign_report import capture_path, load_run
 from lakesnes_gauntlet import LakeSnesRuntime
 
 
-def verify(path, rom, *, lakesnes=None, sram=None):
+def verify(path, rom, *, lakesnes=None, sram=None, progress=None):
     path = path.resolve()
     run = load_run(path)
     if run["status"] != "complete":
@@ -32,7 +35,6 @@ def verify(path, rom, *, lakesnes=None, sram=None):
         raise ValueError("LakeSnes runtime differs from the recording")
     report = {"receipt": str(path), "rom_sha256": run["rom"]["sha256"], "runtime_sha256": stamp,
               "status": "verified", "inputs_matched": 0, "pictures_matched": 0}
-
     def mismatch(capture, field):
         report.update(status="diverged", first_difference=field, frame=capture["timeline_frame"])
 
@@ -48,7 +50,7 @@ def verify(path, rom, *, lakesnes=None, sram=None):
             for key, value in captured["observer"].items():
                 if isinstance(value, dict):
                     # The observer can gain new flags in a later runner version.
-                    observed = active[key]
+                    observed = active.get(key)
                     if key == "flags":
                         observed = {k: observed.get(k) for k in value}
                 else:
@@ -79,6 +81,15 @@ def verify(path, rom, *, lakesnes=None, sram=None):
             if image != capture_path(path, run["initial"]).read_bytes():
                 raise ValueError("The inherited first picture differs from the parent checkpoint")
             runtime.load_state(saved)
+        elif start["kind"] == "placed_lakesnes_fixture":
+            # The zero-input fixture defines a starting point. The setup is
+            # recorded separately in its survey. Only its saved state is checked here.
+            if run["steps"] or not run.get("checkpoint"):
+                raise ValueError("A fixture origin requires a zero-input placement checkpoint")
+            _, saved, _, _, _ = load_prior_run(path, rom_bytes, stamp)
+            runtime.load_state(saved)
+            resumed = True
+            report["scope"] = "restored fixture observation"
         else:
             if start["kind"] == "cold_boot_supplied_sram":
                 seed = read_source(sram or Path(start["sram"]["source"]), 1024**2)
@@ -90,6 +101,8 @@ def verify(path, rom, *, lakesnes=None, sram=None):
             runtime.step(start["warmup_frames"])
         if not match(runtime, run["initial"], rendered=not resumed):
             return report
+        if progress:
+            progress(0, run, run["initial"])
         for event in run["steps"]:
             control = event["input"]
             hold, release = control["hold_frames"], control["release_frames"]
@@ -102,6 +115,9 @@ def verify(path, rom, *, lakesnes=None, sram=None):
             if not match(runtime, event["after"]):
                 return report
             report["inputs_matched"] += 1
+            count = report["inputs_matched"]
+            if progress and (count % 64 == 0 or count == len(run["steps"])):
+                progress(count, run, event["after"])
     return report
 
 
@@ -112,18 +128,38 @@ def main(argv=None):
     parser.add_argument("--lakesnes", type=Path)
     parser.add_argument("--sram", type=Path)
     parser.add_argument("--out", type=Path, help="Fresh optional replay report")
+    parser.add_argument("--owner", default=os.environ.get("AFS_AGENT_NAME") or os.environ.get("AGENT_NAME") or "Campaign Replay")
     args = parser.parse_args(argv)
+    session = None
+    code = 1
     try:
-        report = verify(args.receipt, args.rom, lakesnes=args.lakesnes, sram=args.sram)
+        if args.out is None:
+            parent = campaign_sessions.session_records.records_dir().parent / "campaign_replays"
+            parent.mkdir(parents=True, exist_ok=True)
+            args.out = Path(tempfile.mkdtemp(prefix="replay-", dir=parent)) / "replay.json"
+        output = args.out.resolve()
+        if output.exists():
+            raise FileExistsError(f"Replay output already exists: {output}")
+        session = campaign_sessions.start(args.owner, "Replay recorded controller inputs", output.parent, 0,
+                                          args.receipt.resolve())
+        def progress(step, run, capture):
+            campaign_sessions.update_frame(session, args.receipt.resolve().parent, run, capture, step=step)
+            campaign_sessions.session_records.set_progress(session, f"Replayed {step} of {len(run['steps'])} inputs",
+                                                          receipt=str(args.receipt.resolve()))
+        report = verify(args.receipt, args.rom, lakesnes=args.lakesnes, sram=args.sram, progress=progress)
         result = json.dumps(report, indent=2) + "\n"
-        if args.out:
-            with args.out.open("x", encoding="utf-8") as file:
-                file.write(result)
+        with output.open("x", encoding="utf-8") as file:
+            file.write(result)
         print(result, end="")
-        return 0 if report["status"] == "verified" else 2
+        code = 0 if report["status"] == "verified" else 2
+        return code
     except (OSError, KeyError, ValueError, RuntimeError) as error:
         print(str(error), file=sys.stderr)
         return 1
+    finally:
+        if session:
+            campaign_sessions.session_records.set_state(session, "done" if code == 0 else "failed",
+                                                       exit_code=code, replay_report=str(output))
 
 
 if __name__ == "__main__":

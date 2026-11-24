@@ -448,6 +448,8 @@ def worker(args: argparse.Namespace, out: Path) -> int:
     started = time.monotonic()
     runtime = None
     try:
+        from campaign_sessions import live_journal
+        journal = live_journal(run.get("session_id"), out, campaign_journal.write)
         choose = None
         read_screen = None
         initial_png = None
@@ -493,7 +495,7 @@ def worker(args: argparse.Namespace, out: Path) -> int:
                          script=args.script_actions, endpoint=args.endpoint, model=args.model,
                          deadline=hard_deadline - reserve, initial_png=initial_png,
                          expected_state=expected_state, director=director, observe=capture_observer,
-                         journal=campaign_journal.write, pictures=pictures,
+                         journal=journal, pictures=pictures,
                          checkpoint_on_budget=args.export_checkpoint)
             run["distinct_pictures"] = len(pictures)
             if director:
@@ -607,6 +609,8 @@ def supervisor(args: argparse.Namespace, original: list[str]) -> int:
            "stop_reason": None}
     if runtime_sha is not None:
         run["runtime_sha256"] = runtime_sha
+    if args._session_id:
+        run["session_id"] = args._session_id
     if config:
         run.update(policy=config, policy_key=key, policy_memory=memory)
     if args.mode != "scripted":
@@ -675,6 +679,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rom", type=Path, required=True)
     parser.add_argument("--out", type=Path, help="Fresh run directory (default: AFS campaign_play_runs)")
+    parser.add_argument("--owner", default=os.environ.get("AFS_AGENT_NAME") or os.environ.get("AGENT_NAME") or "Campaign Playtester")
+    parser.add_argument("--label", help="Name this standalone session and its saved state")
     parser.add_argument("--lakesnes", type=Path, help="LakeSnes source checkout")
     parser.add_argument("--expected-rom-sha256", help="Require the staged cartridge to match this digest")
     parser.add_argument("--sram", type=Path, help="Optional caller-supplied cartridge SRAM")
@@ -700,6 +706,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--max-frames", type=int, default=1600)
     parser.add_argument("--warmup-frames", type=int, help="Cold boot neutral frames (default: 600)")
     parser.add_argument("--_worker", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--_session-id", help=argparse.SUPPRESS)
     parser.add_argument("--_wall-deadline", type=float, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if args.resume_from and (args.sram or args.warmup_frames is not None):
@@ -741,11 +748,37 @@ def main() -> int:
     args = parse_args(argv)
     if args._worker:
         return worker(args, args.out)
+    in_series = os.environ.get("OOS_CAMPAIGN_SERIES_PGID") == str(os.getpgrp()) == str(os.getpid())
+    session = None
+    code = 1
     try:
-        return supervisor(args, argv)
+        if not in_series:
+            import campaign_sessions
+            args.out = (args.out or DEFAULT_OUTPUT / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")).resolve()
+            if args.out.exists():
+                raise FileExistsError(f"Campaign output already exists: {args.out}")
+            args.export_checkpoint = args.export_sram = True
+            argv = [*argv, "--export-checkpoint", "--export-sram"]
+            session = campaign_sessions.start(args.owner, args.label or "Campaign episode", args.out,
+                                              args.timeout, args.out / "run.json")
+            args._session_id = session
+            campaign_sessions.session_records.set_progress(
+                session, "Playing episode", receipt=str(args.out / "run.json"),
+                journal=str(args.out / "run.events.jsonl"))
+        code = supervisor(args, argv)
+        if session and code == 0:
+            path = args.out / "run.json"
+            run = campaign_sessions.campaign_report.load_run(path)
+            if run.get("checkpoint"):
+                campaign_sessions.publish(session, path, run, args.out / "bookmark.json", {}, args.label)
+        return code
     except (OSError, ValueError) as exc:
+        code = 1
         print(exc, file=sys.stderr)
         return 1
+    finally:
+        if session:
+            campaign_sessions.session_records.set_state(session, "done" if code == 0 else "failed", exit_code=code)
 
 
 if __name__ == "__main__":

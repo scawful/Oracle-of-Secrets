@@ -69,6 +69,10 @@ def capture_observer(runtime) -> dict:
         },
         "health": runtime.u8(0x7EF36D),
         "max_health": runtime.u8(0x7EF36C),
+        "resources": {"magic": runtime.u8(0x7EF36E), "small_keys": runtime.u8(0x7EF36F),
+                      "heart_pieces": runtime.u8(0x7EF36B),
+                      "big_key_bits": runtime.u16(0x7EF366), "map_bits": runtime.u16(0x7EF368),
+                      "compass_bits": runtime.u16(0x7EF364)},
         "finale_fight": runtime.u8(0x7E1EA6),  # Core/symbols.asm, volatile.
         "breach_event": runtime.u8(0x7EF2CB) & 0x20,  # FinaleBreach_IsUnlocked.
     }
