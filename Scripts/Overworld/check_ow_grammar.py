@@ -333,10 +333,10 @@ class GrammarContext(cos.OverworldContext):
             elif self.sky_tt is not None:
                 table = self.sky_tt
         return (
-            table[w0 & 0x1FF],
-            table[w1 & 0x1FF],
-            table[w2 & 0x1FF],
-            table[w3 & 0x1FF],
+            cos.effective_tile8_type(map_id, w0, table),
+            cos.effective_tile8_type(map_id, w1, table),
+            cos.effective_tile8_type(map_id, w2, table),
+            cos.effective_tile8_type(map_id, w3, table),
         )
 
     def class_grid(self, map_id: int) -> list[list[str]]:

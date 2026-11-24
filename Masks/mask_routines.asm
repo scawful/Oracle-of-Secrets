@@ -1968,6 +1968,9 @@ endif ; [BETA1_TEMP_REMOVE_FOR_1_0]
 if defined("KORL_MOUNT_DEFINED")
   JSL KORL_FrameTick
 endif
+if defined("COURAGE_GATE_DEFINED")
+  JSL CourageGate_FrameTick|$800000
+endif
   JSL GaroMask_FrameTick
 if defined("EXTRA_MASKS_DEFINED")
   JSL ExtraMasks_FrameTick|$800000

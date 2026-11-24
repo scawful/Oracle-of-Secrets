@@ -382,6 +382,10 @@ LyraSea_CheckWaterAhead:
   CMP.b #$08 : BEQ .is_water
   CMP.b #$09 : BEQ .is_water
   CMP.b #$4B : BEQ .is_water
+  ; Admit Lyra Sea Strong Currents ($68-$6B) and Rough Water ($6C-$6F) as swimmable water.
+  CMP.b #$68 : BCC .dry
+  CMP.b #$70 : BCC .is_water
+.dry
     SEC
     RTS
 .is_water

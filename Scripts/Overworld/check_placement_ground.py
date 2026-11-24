@@ -63,6 +63,7 @@ SEVERITY_RANK = {"OK": 0, "INFO": 1, "WARN": 2, "ERROR": 3}
 AERIAL_OR_PERCHED_SPRITES: frozenset[int] = owg.NON_GROUND_SPRITES
 WATER_ONLY_SPRITES: frozenset[int] = frozenset(cssc.WATER_ONLY_SPRITES) | frozenset({
     0xA2,  # Sprite_Octoboss (Abyss water boss)
+    0xAB,  # Sprite_CheepCheep / Blooper
     0xBA,  # Whirlpool
     0xC0,  # Catfish
 })

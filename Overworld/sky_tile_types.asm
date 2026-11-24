@@ -131,17 +131,50 @@ endif
   ; swamp lagoon. Map $0153 -> $08 (Deep Water) exclusively on the 4 Deku Swamp maps
   ; so walking respects the bog (splash/swim, zero stuck-in-solid) while Deku Hover
   ; glides cleanly across it.
-  CPX.w #$0153 : BNE .vanilla_table
-  LDA.l $7E001B : AND.w #$00FF : BNE .vanilla_table
+  CPX.w #$0153 : BNE .check_lyra_currents
+  LDA.l $7E001B : AND.w #$00FF : BNE .to_vanilla
   LDA.l $7E008A : AND.w #$00FF
   CMP.w #$002E : BEQ .swamp_bog_water
   CMP.w #$002F : BEQ .swamp_bog_water
   CMP.w #$00A8 : BEQ .swamp_bog_water
-  CMP.w #$00A9 : BNE .vanilla_table
+  CMP.w #$00A9 : BNE .to_vanilla
 .swamp_bog_water
   PLP
   LDA.w #$0008
   RTL
+
+.check_lyra_currents
+  ; Special Overworld ($90-$BF) common Slot-6 sea currents & rough water:
+  ;   $018C..$018F -> Rough Water N/S/W/E ($6C..$6F)
+  ;   $019C..$019F -> Strong Sea Currents N/S/W/E ($68..$6B)
+  ; Outdoors only ($1B == 0); preserves X, Y, DP, DB, SP, P & $7D, and sets N/Z.
+  TXA
+  CMP.w #$018C : BCC .to_vanilla
+  CMP.w #$01A0 : BCS .to_vanilla
+  AND.w #$000F
+  CMP.w #$000C : BCC .to_vanilla
+  LDA.l $7E001B : AND.w #$00FF : BNE .to_vanilla
+  LDA.l $7E008A : AND.w #$00FF
+  CMP.w #$0090 : BCC .to_vanilla
+  CMP.w #$00C0 : BCS .to_vanilla
+  TXA
+  BIT.w #$0010 : BNE .strong_current
+    AND.w #$0003
+    BEQ .rw_n : CMP.w #$0001 : BEQ .rw_s : CMP.w #$0002 : BEQ .rw_w
+    PLP : LDA.w #$006F : RTL
+  .rw_n: PLP : LDA.w #$006C : RTL
+  .rw_s: PLP : LDA.w #$006D : RTL
+  .rw_w: PLP : LDA.w #$006E : RTL
+  .to_vanilla
+    BRL .vanilla_table
+  .strong_current
+    AND.w #$0003
+    BEQ .sc_n : CMP.w #$0001 : BEQ .sc_s : CMP.w #$0002 : BEQ .sc_w
+    PLP : LDA.w #$006B : RTL
+  .sc_n: PLP : LDA.w #$0068 : RTL
+  .sc_s: PLP : LDA.w #$0069 : RTL
+  .sc_w: PLP : LDA.w #$006A : RTL
+
 .vanilla_table
   PLP
   LDA.l $0E9459, X

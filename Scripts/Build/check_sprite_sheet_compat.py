@@ -38,6 +38,7 @@ sys.path.insert(0, str(ROOT / "Scripts" / "Build"))
 sys.path.insert(0, str(ROOT / "Scripts" / "Tools"))
 
 import check_tile16_pins as ctp  # noqa: E402
+from check_overworld_seams import effective_tile8_type  # noqa: E402
 import scene_intent_common as sic  # noqa: E402
 from dungeon_room_layout import LEGACY_ROOM_COUNT, METADATA_PC, V2_BASE, RoomLayout, lorom_span
 
@@ -74,7 +75,7 @@ DEFAULT_CUSTOM_3BPP_SPRITE_SHEETS_BY_WORLD: dict[int, set[int]] = {
     w: {sid for sid, ws in DEFAULT_CUSTOM_3BPP_SPRITE_WORLDS.items() if w in ws}
     for w in range(4)
 }
-WATER_TILE_TYPES = {0x08, 0x09, 0x0C, 0x0D, 0x0E, 0x0F, 0x4A, 0x80}
+WATER_TILE_TYPES = {0x08, 0x09, 0x0C, 0x0D, 0x0E, 0x0F, 0x4A, *range(0x68, 0x70), 0x80}
 
 # Water-only enemies (error if placed on non-water tile) & coastal enemies (warn)
 WATER_ONLY_SPRITES: dict[int, str] = {
@@ -82,6 +83,7 @@ WATER_ONLY_SPRITES: dict[int, str] = {
     0x56: "WalkingZora",
     0x81: "WaterBug_Hover",
     0x82: "FourBubbles",
+    0xAB: "CheepCheep_Blooper",
 }
 COASTAL_WATER_SPRITES: dict[int, str] = {
     0xAE: "SeaUrchin",
@@ -544,6 +546,7 @@ def _resolve_sprite_requirement(
     phase: int = -1,
     spr_gfx: int = -1,
     sheets: list[int] | None = None,
+    contracts: dict[str, Any] | None = None,
 ) -> tuple[str, int, set[int], tuple[int, set[int]] | None] | None:
     """Return (label, primary_slot, allowed_sheets, alt_slot) or None if Page-0/dynamic."""
     if sid in PAGE0_INDEPENDENT_SPRITES:
@@ -593,8 +596,11 @@ def _resolve_sprite_requirement(
             return None  # Non-ranch BeanVendor/Flower runs MagicBean dynamic NMI
 
     if sid == 0xB8:
-        if scope == "ow" and 0x40 <= context_id < 0x80:
-            return ("EonZora", 1, {0xCA}, None)
+        if scope == "ow":
+            if context_id in _get_sea_zora_cast_ow_areas(contracts):
+                return None  # SeaZoraCast streams custom 4bpp GFX into Slot 1 ($5400-$57FF) via NMI
+            if 0x40 <= context_id < 0x80:
+                return ("EonZora", 1, {0xCA}, None)
         if scope == "dungeon" and context_id == 0x0046:
             return ("D4Warden_ZoraProtector", 3, {0xE2}, None)
         return ("SeaZora_ZoraPrincess", 3, {0xC9, 0xE7, 0xB7}, None)
@@ -631,8 +637,9 @@ def _check_sprite_rule(
     spr_gfx: int = -1,
     *,
     effective_sheets: list[int] | None = None,
+    contracts: dict[str, Any] | None = None,
 ) -> dict[str, Any] | None:
-    resolved = _resolve_sprite_requirement(sid, scope, context_id, phase, spr_gfx, sheets)
+    resolved = _resolve_sprite_requirement(sid, scope, context_id, phase, spr_gfx, sheets, contracts)
     if resolved is None:
         return None
     label, slot, allowed, alt = resolved
@@ -655,11 +662,12 @@ def _sprite_consumed_slots_and_tiles(
     context_id: int,
     phase: int,
     spr_gfx: int,
+    contracts: dict[str, Any] | None = None,
 ) -> list[tuple[str, int, set[int], set[int] | None]]:
     """Return list of (label, slot_idx, allowed_sheets, specific_tiles_or_None) read by sid."""
     if sid in PAGE0_INDEPENDENT_SPRITES or sid in DYNAMIC_VRAM_SPRITES:
         return []
-    resolved = _resolve_sprite_requirement(sid, scope, context_id, phase, spr_gfx, sheets)
+    resolved = _resolve_sprite_requirement(sid, scope, context_id, phase, spr_gfx, sheets, contracts)
     if resolved is None:
         return []
     label, slot, allowed, alt = resolved
@@ -690,6 +698,42 @@ def _parse_hex_tokens(line: str) -> list[int]:
     return [int(m, 16) for m in re.findall(r"\$([0-9A-Fa-f]{2,4})", line)]
 
 
+_DEFAULT_SEA_ZORA_CAST_OW_AREAS = frozenset({0xA6})
+_CACHED_SEA_ZORA_CAST_OW_AREAS: set[int] | None = None
+
+
+def _parse_sea_zora_cast_ow_areas(root: Path = ROOT) -> set[int]:
+    """Parse active area IDs from SeaZoraCast_OwAreaTable in Sprites/NPCs/sea_zora_cast.asm."""
+    szc_path = root / "Sprites" / "NPCs" / "sea_zora_cast.asm"
+    if szc_path.exists():
+        txt = szc_path.read_text(encoding="utf-8", errors="ignore")
+        m_tbl = re.search(
+            r"SeaZoraCast_OwAreaTable:(.*?)SeaZoraCast_OwAreaTableEnd:",
+            txt,
+            re.S,
+        )
+        if m_tbl:
+            areas = {
+                int(m.group(1), 16)
+                for m in re.finditer(
+                    r"db\s+\$([0-9A-Fa-f]{2}),\s*!Sub_SeaZora_",
+                    m_tbl.group(1),
+                )
+            }
+            if areas:
+                return areas
+    return set(_DEFAULT_SEA_ZORA_CAST_OW_AREAS)
+
+
+def _get_sea_zora_cast_ow_areas(contracts: dict[str, Any] | None = None) -> set[int]:
+    global _CACHED_SEA_ZORA_CAST_OW_AREAS
+    if contracts is not None and "sea_zora_cast_ow_areas" in contracts:
+        return contracts["sea_zora_cast_ow_areas"]
+    if _CACHED_SEA_ZORA_CAST_OW_AREAS is None:
+        _CACHED_SEA_ZORA_CAST_OW_AREAS = _parse_sea_zora_cast_ow_areas(ROOT)
+    return _CACHED_SEA_ZORA_CAST_OW_AREAS
+
+
 def parse_runtime_vram_contracts(root: Path = ROOT) -> dict[str, Any]:
     """Parse runtime VRAM / sheet override specs directly from ASM files (with safe fallback)."""
     contracts: dict[str, Any] = {
@@ -699,6 +743,7 @@ def parse_runtime_vram_contracts(root: Path = ROOT) -> dict[str, Any]:
         "eon_owl_arrival": {"area": 0x40, "spriteset": 0x18, "slot": 0, "sheet": 0xB5},
         "wolfos_slots": {2, 3},
         "korok_slots": {0, 1, 2},
+        "sea_zora_cast_ow_areas": _parse_sea_zora_cast_ow_areas(root),
     }
 
     gm_path = root / "Overworld" / "girl_maku_gfx.asm"
@@ -841,6 +886,21 @@ def _detect_runtime_vram_collisions(
             "self_exempt": {0xF1},
         })
 
+    # 5b. SeaZoraCast Slot 1 ($5400-$57FF) NMI uploader on listed OW areas
+    if (
+        scope == "ow"
+        and context_id in _get_sea_zora_cast_ow_areas(contracts)
+        and 0xB8 in spr_ids
+    ):
+        writers.append({
+            "writer": "SeaZoraCast_EnsureVram (Sprites/NPCs/sea_zora_cast.asm)",
+            "trigger_sprite": "0xB8",
+            "slots": {1: -1},
+            "tiles": None,
+            "targets": ["$5400-$57FF (Slot 1)"],
+            "self_exempt": {0xB8},
+        })
+
     # 6. Staged NMI Slot 2/3 tile uploaders co-present with static slot consumers
     for dyn_id in sorted(spr_ids & set(DYNAMIC_VRAM_SPRITES)):
         dyn = DYNAMIC_VRAM_SPRITES[dyn_id]
@@ -866,7 +926,7 @@ def _detect_runtime_vram_collisions(
             if sid in w["self_exempt"]:
                 continue
             for v_name, slot, allowed, v_tiles in _sprite_consumed_slots_and_tiles(
-                sid, eff_sheets, scope, context_id, phase, spr_gfx
+                sid, eff_sheets, scope, context_id, phase, spr_gfx, contracts
             ):
                 if slot not in w["slots"]:
                     continue
@@ -1059,7 +1119,7 @@ def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
                 }
 
             for sy, sx, sid in sprs:
-                resolved = _resolve_sprite_requirement(sid, "ow", m, phase, sg, eff_sheets)
+                resolved = _resolve_sprite_requirement(sid, "ow", m, phase, sg, eff_sheets, contracts)
                 if resolved is not None and resolved[1] < 0:
                     ow_unmapped_sprites.append({
                         "map_id": f"0x{m:02X}",
@@ -1073,7 +1133,7 @@ def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
                     })
                 else:
                     mm = _check_sprite_rule(
-                        sid, sheets, "ow", m, phase, sg, effective_sheets=eff_sheets
+                        sid, sheets, "ow", m, phase, sg, effective_sheets=eff_sheets, contracts=contracts
                     )
                     if mm is not None:
                         ow_sheet_mismatches.append({
@@ -1091,7 +1151,7 @@ def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
                     name = WATER_ONLY_SPRITES.get(sid) or COASTAL_WATER_SPRITES[sid]
                     if 0 <= sy < len(grid) and 0 <= sx < len(grid[0]):
                         tid = grid[sy][sx]
-                        tts = [ow_tt[w & 0x1FF] for w in tile16[tid]]
+                        tts = [effective_tile8_type(m, w, ow_tt) for w in tile16[tid]]
                         if not any(t in WATER_TILE_TYPES for t in tts):
                             ow_water_terrain.append({
                                 "severity": "error" if is_strict_water else "warn",
@@ -1253,7 +1313,7 @@ def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
             if b1 >= 0xE0:
                 continue  # Underworld Overlord ($09:C353 CMP #$E0)
             room_sprs.append((sy, sx, sid))
-            resolved = _resolve_sprite_requirement(sid, "dungeon", room_id, -1, effective_ss, sheets)
+            resolved = _resolve_sprite_requirement(sid, "dungeon", room_id, -1, effective_ss, sheets, contracts)
             if resolved is not None and resolved[1] < 0:
                 dun_unmapped_sprites.append({
                     "room_id": f"0x{room_id:04X}",
@@ -1266,7 +1326,7 @@ def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
                     "all_loaded_sheets": [f"0x{x:02X}" for x in sheets],
                 })
                 continue
-            mm = _check_sprite_rule(sid, sheets, "dungeon", room_id, -1, effective_ss)
+            mm = _check_sprite_rule(sid, sheets, "dungeon", room_id, -1, effective_ss, contracts=contracts)
             if mm is not None:
                 dun_sheet_mismatches.append({
                     "room_id": f"0x{room_id:04X}",

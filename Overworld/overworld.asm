@@ -319,6 +319,7 @@ org $6CA000 ; @manifest-org-bank=$6C
   incsrc "Overworld/liftables_palette_fix.asm"
   assert pc() <= $6CA800, "Liftables palette fix exceeded Bank $6C slice ($6CA000-$6CA7FF)"
 pullpc
+incsrc "Overworld/courage_island_gate.asm"
 
 Overworld_Bank34CodeEnd:
 ; Wayward Villager (Sprites/NPCs/wayward_villager.asm) owns $34BC00-$34DFFF and

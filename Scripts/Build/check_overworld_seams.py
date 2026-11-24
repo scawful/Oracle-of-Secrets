@@ -104,7 +104,7 @@ CROSS_WORLD_SEAMS: tuple[tuple[int, int], ...] = (
 # ---------------------------------------------------------------------------
 # OverworldTileTypes classification (grounded in Bank $0E + tile_type_classes.json)
 # ---------------------------------------------------------------------------
-DEEP_WATER_TT = frozenset({0x08, 0x4B, 0x80})
+DEEP_WATER_TT = frozenset({0x08, 0x4B, *range(0x68, 0x70), 0x80})
 SHALLOW_WATER_TT = frozenset({0x09})
 LEDGE_TT = frozenset({0x28, 0x29, 0x2A, 0x2B, 0x2C, 0x2D, 0x2E, 0x2F})
 INTERACTIVE_TT = frozenset({0x50, 0x51, 0x52, 0x53, 0x54, 0x55, 0x56, 0x57})
@@ -155,6 +155,24 @@ DEFAULT_LYRA_EDGE_PERMS: tuple[int, ...] = (
 SELF_LOOP_ONLY_SEAMS: frozenset[tuple[int, int, str]] = frozenset({
     (0x9D, 0xA5, "V"),  # SW $A5 (Lost Sea) North loops back to $A5; overlay $9D is never entered
 })
+
+
+def effective_tile8_type(map_id: int, char_id: int, table: list[int]) -> int:
+    """Apply Overworld/sky_tile_types.asm scoped overrides over table[char_id & 0x1FF]."""
+    ch = char_id & 0x1FF
+    if ch == 0x0153 and map_id in (0x2E, 0x2F, 0xA8, 0xA9):
+        return 0x08
+    if 0x90 <= map_id < 0xC0:
+        if 0x018C <= ch <= 0x018F:
+            return 0x6C + (ch & 0x03)
+        if 0x019C <= ch <= 0x019F:
+            return 0x68 + (ch & 0x03)
+    if map_id in (0xB5, 0xBD):
+        if ch == 0x00EC:
+            return 0x08
+        if ch in (0x00ED, 0x00EE, 0x00EF, 0x00FD, 0x00FE, 0x00FF):
+            return 0x01
+    return table[ch]
 
 
 def classify_tiletype(tt: int) -> str:
@@ -324,13 +342,13 @@ class OverworldContext:
         return (0, 0, 0, 0)
 
     def tile16_quadrant_types(self, map_id: int, tid: int) -> tuple[int, int, int, int]:
-        """Return raw OverworldTileTypes (tl, tr, bl, br) for a Tile16 on physical map_id."""
+        """Return OverworldTileTypes (tl, tr, bl, br) for a Tile16 on physical map_id."""
         w0, w1, w2, w3 = self.tile16_words(map_id, tid)
         return (
-            self.ow_tt[w0 & 0x1FF],
-            self.ow_tt[w1 & 0x1FF],
-            self.ow_tt[w2 & 0x1FF],
-            self.ow_tt[w3 & 0x1FF],
+            effective_tile8_type(map_id, w0, self.ow_tt),
+            effective_tile8_type(map_id, w1, self.ow_tt),
+            effective_tile8_type(map_id, w2, self.ow_tt),
+            effective_tile8_type(map_id, w3, self.ow_tt),
         )
 
     def tile16_quadrant_classes(self, map_id: int, tid: int) -> tuple[str, str, str, str]:

@@ -85,6 +85,11 @@ Sprite_ZoraPrincess_Prep:
     BRA .doesnt_have_mask
     .legacy_mask
   endif
+  if defined("SEA_ZORA_CAST_NMI_UPLOAD")
+    JSL SeaZoraCast_PrepHook : BCC .not_sea_zora_cast
+    RTL
+    .not_sea_zora_cast
+  endif
   ; The former Princess placement becomes an unpopulated refuge in this
   ; mechanics prototype; it must never remain a second Mask donor.
   LDA.w ROOM : CMP.b #$05 : BNE .not_refuge_d4

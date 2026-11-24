@@ -28,6 +28,9 @@
 ; Immediately after HeavySword ($7FF3D0-$7FF3D2), strictly < $7FF400 (2P PoC).
 ; ---------------------------------------------------------
 KORL_Mounted        = $7FF3D4 ; byte: 0=off boat, 1=sailing King of Red Lions (Lyra current bypass!)
+if not(defined("SeaCurrentDir"))
+  !SeaCurrentDir     = $0AB9   ; byte: active Zora/Overworld current latch shared with Masks/zora_mask.asm
+endif
 KORL_SailActive     = $7FF3D5 ; byte: 0=cruise (2.00 px/f), 1=Wind Waker sail boost (2.91 px/f)
 KORL_Frame          = $7FF3D6 ; byte: desired mounted frame ID (0..11)
 KORL_UploadedFrame  = $7FF3D7 ; byte: resident mounted Page 0 VRAM frame ($FF = none / restore needed)
@@ -314,6 +317,7 @@ KORL_Mount:
   LDA.b #$04 : STA.b $5D
   LDA.b #$01 : STA.w $0345
   STZ.b $3C : STZ.b $3A : STZ.b $55
+  STZ.w !SeaCurrentDir
   JSL KORL_ResetSwimmingState
 
   LDA.b #$01 : STA.l KORL_Mounted
@@ -594,6 +598,14 @@ endif
 
   ; Advance wave-bob / sail-billow animation timer and select KORL_Frame (0..11).
   LDA.l KORL_AnimTimer : INC : STA.l KORL_AnimTimer
+  ; Emit throttled #$15 bow-spray splashes when sailing through Strong Currents / Rough Water ($68-$6F).
+  AND.b #$07 : BNE .no_bow_spray
+  LDA.b $10 : CMP.b #$09 : BNE .no_bow_spray
+  LDA.w $03F1 : ORA.w $03F2 : BEQ .no_bow_spray
+    PHP : SEP #$30
+    LDA.b #$15 : LDY.b #$00 : JSL $0998FC
+    PLP
+  .no_bow_spray
   JSR KORL_SelectFrame
 
   PLB : PLP

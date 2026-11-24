@@ -176,9 +176,9 @@ SeaZoraCast_PoseOffsets:
   db $00, $1A, $2A, $44, $68, $78, $88, $98, $A3, $D1
 
 ; ------------------------------------------------------------------------------
-; Hook called from Sprite_Zora_Prep (Bank $2C) via JML.
-; Handles Subtypes $07..$0B (and OW table hits) directly; otherwise returns
-; cleanly with normal vanilla prep semantics.
+; Hook called from Sprite_ZoraPrincess_Prep / Sprite_Zora_Prep (Bank $2C) via JML/JSL.
+; Handles Subtypes $07..$0B (and OW table hits) directly; returns C=1 when
+; claimed so Sprite_ZoraPrincess_Prep skips Room $0105/$7EF302 checks, else C=0.
 ; ------------------------------------------------------------------------------
 SeaZoraCast_PrepHook:
 {
@@ -201,15 +201,22 @@ SeaZoraCast_PrepHook:
   PHX : TAX : LDA.l SeaZoraCast_SubOamCount, X : PLX
   STA.b $00
   LDA.w SprNbrOAM, X : AND.b #$E0 : ORA.b $00 : STA.w SprNbrOAM, X
+  STZ.w SprDefl, X
+  STZ.w SprTileDie, X
+  STZ.w SprMiscE, X
   STZ.w SprAction, X
   STZ.w SprFrame, X
   STZ.w SprMiscC, X
   STZ.w SprMiscD, X
   STZ.w SprTimerA, X
   JSR SeaZoraCast_EnsureVram
+  PLB
+  SEC
+  RTL
 
 .not_cast
   PLB
+  CLC
   RTL
 }
 
@@ -747,7 +754,8 @@ assert (SeaZoraCast_GfxStart>>16) == ((SeaZoraCast_GfxEnd-1)>>16), "SeaZoraCast 
 ; $FF-filled so unlisted OW $B8 actors like LW $1E / SW $90 retain vanilla visuals).
 ; Entry format: db area_id, subtype, facing_and_flags : dw world_x, world_y
 SeaZoraCast_OwAreaTable:
-  fillbyte $FF : fill 64
+  db $A6, !Sub_SeaZora_Sentinel, $00 : dw $0E70, $0B70 ; SW $A6 (39,55) South Wreck Cove Sentinel
+  fillbyte $FF : fill 57
 SeaZoraCast_OwAreaTableEnd:
 assert SeaZoraCast_OwAreaTableEnd-SeaZoraCast_OwAreaTable == 64
 
