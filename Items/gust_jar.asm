@@ -147,6 +147,20 @@ if defined("COL21_ITEMS_DEFINED")
     BRA .done
   .not_tempest_pose
 endif
+if defined("EXTRA_MASKS_DEFINED")
+  LDA.w $02B2 : CMP.b #!MaskID_FierceDeity : BNE .not_fd_spin_pose
+  LDA.l HelixTempest_Timer : CMP.b #!HelixTempest_SpinEnd : BCC .not_fd_spin_pose
+  LDA.b $5D : ORA.w $02E0 : BNE .not_fd_spin_pose
+    LDY.b #$0F                          ; Native 360-deg Spin Attack Pose + Double Helix Sword!
+    PHX
+    LDA.b $2F : LSR A : AND.b #$03 : TAX
+    LDA.b #!HelixTempest_Frames : SEC : SBC.l HelixTempest_Timer
+    CLC : ADC.l ExtraMasks_SpinDirStart, X
+    AND.b #$07 : CLC : ADC.b #$02 : STA.b $02
+    PLX
+    BRA .done
+  .not_fd_spin_pose
+endif
 if defined("GARO_GLIDE_VISUALS_DEFINED")
   LDA.w GaroGlideTimer : BEQ .done
   BMI .done

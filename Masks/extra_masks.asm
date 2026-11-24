@@ -127,8 +127,8 @@ endif
 !HelixBeam_BurstFrames  = 4
 
 !HelixTempest_MpCost    = 8       ; Fierce Deity Y: 8 MP Astral Cyclone + 8-Way Starburst Nova
-!HelixTempest_Frames    = 42      ; 16f Phase 1 Cyclone (42..26) + 26f Phase 2 8-Way Nova (25..0)
-!HelixTempest_SpinEnd   = 26      ; Timer 42..26 spins 360 deg x2 w/ projectile vaporize + melee AoE
+!HelixTempest_Frames    = 46      ; 20f Phase 1 Spin (46..27 + release 26) + 25f Phase 2 8-Way Nova (25..1)
+!HelixTempest_SpinEnd   = 26      ; Timer >= 26 spins 360 deg via Pose $0F + Double Helix Sword; unlocks at 26
 !HelixTempest_SlashDmg  = 10
 !HelixTempest_WaveDmg   = 8
 !HelixTempest_DiagDmg   = 6
@@ -205,6 +205,16 @@ org $0DACE0 ; @hook module=Masks name=FierceDeity_SuppressSwordTipOverlay kind=j
   assert read4($0DACE0) == $7EF359AF, "LinkOAM_DrawSwordSwingTip $7EF359 load moved"
   JSL FierceDeity_SuppressSwordTipOverlay|$800000
 assert pc() == $0DACE4
+
+; 9. LinkOAM_NoAux ($0DA5DB, M=16, X=16): force spinning sword draw (A=#$0003 -> .is_spinning_mode)
+;    while Fierce Deity ($0D) performs Astral Helix Tempest Phase 1 (Pose $0F) so the Double
+;    Helix Sword renders through all 8 spin angles cleanly!
+;    Replaces 5 bytes: LDA.b $5D : AND.w #$00FF ($A5 $5D $29 $FF $00).
+org $0DA5DB ; @hook module=Masks name=FierceDeity_SpinWeaponCheck kind=jsl target=FierceDeity_SpinWeaponCheck expected_m=16 expected_x=16 protected_size=5
+  assert read4($0DA5DB) == $FF295DA5 && read1($0DA5DF) == $00, "LinkOAM_NoAux $5D spin check moved"
+  JSL FierceDeity_SpinWeaponCheck|$800000
+  NOP
+assert pc() == $0DA5E0
 
 ; ==============================================================================
 ; Bank $6C:D000..$6C:FFFF Exclusive Code & Tables (12 KiB slice after Wardrobe)
@@ -399,13 +409,17 @@ ExtraMasks_ClearAll:
 {
   PHP : REP #$30 : PHA : PHX
   SEP #$20
-  ; Release movement/facing/vortex-armor/tremor locks if Frog Tongue or Helix Tempest held them!
+  ; Release movement/facing/vortex-armor/16-bit shake locks if Frog Tongue or Helix Tempest held them!
   LDA.l FrogTongue_State : ORA.l HelixTempest_Timer : BEQ .clr_wram
     LDA.b #$00
     STA.l $7E02E4
-    STA.l $7E011A
-    LDA.l HelixTempest_Timer : CMP.b #!HelixTempest_SpinEnd : BCC .no_vortex_inv
-      LDA.b #$00 : STA.l $7E037B
+    LDA.l HelixTempest_Timer : BEQ .no_vortex_inv
+      PHA
+      LDA.b #$00
+      STA.l $7E011A : STA.l $7E011B : STA.l $7E011C : STA.l $7E011D
+      PLA
+      CMP.b #!HelixTempest_SpinEnd : BCC .no_vortex_inv
+        LDA.b #$00 : STA.l $7E037B
 .no_vortex_inv
     LDA.l $7E0050 : AND.b #$FE : STA.l $7E0050
 .clr_wram
@@ -518,6 +532,24 @@ FierceDeity_SuppressSwordTipOverlay:
     RTL
 .vanilla
   LDA.l $7EF359
+  RTL
+}
+
+; Starting Pose $0F spin ring offset in $02..$09 by ($2F >> 1): U=4($06), D=0($02), L=2($04), R=6($08).
+ExtraMasks_SpinDirStart:
+  db $04, $00, $02, $06
+
+; Hook at LinkOAM_NoAux ($0DA5DB, M=16, X=16, DBR=$0D).
+; Routes Pose $0F Double Helix Sword rendering via vanilla .check_sword during Fierce Deity spin!
+FierceDeity_SpinWeaponCheck:
+{
+  LDA.l $7E02B2 : AND.w #$00FF : CMP.w #!MaskID_FierceDeity : BNE .vanilla
+  LDA.l HelixTempest_Timer : AND.w #$00FF : CMP.w #!HelixTempest_SpinEnd : BCC .vanilla
+  LDA.b $5D : ORA.w $02E0 : AND.w #$00FF : BNE .vanilla
+    LDA.w #$0003
+    RTL
+.vanilla
+  LDA.b $5D : AND.w #$00FF
   RTL
 }
 
@@ -900,7 +932,7 @@ ExtraMasks_YActionTick:
   LDA.l HelixTempest_Timer : BEQ + : BRL .done : +
   LDA.l MagicPower : CMP.b #!HelixTempest_MpCost : BCS .fd_mp_ok
     LDA.b #$3C : STA.w $012E            ; SFX2.3C insufficient MP buzz
-    BRA .done
+    BRL .done
 .fd_mp_ok
   SEC : SBC.b #!HelixTempest_MpCost : STA.l MagicPower
 
@@ -913,6 +945,9 @@ ExtraMasks_YActionTick:
   LDA.b #$00
   STA.l HelixTempest_BurstTimer
   STA.l HelixTempest_Vaporized
+  STA.l HelixBeam_Active
+  STA.l HelixBeam_Timer
+  STA.l HelixBeam_BurstTimer
   LDA.b $2F : AND.b #$06 : STA.l HelixTempest_SavedDir
   REP #$20
   LDA.b $22 : CLC : ADC.w #$0008 : STA.l HelixTempest_XLo
@@ -928,7 +963,7 @@ ExtraMasks_YActionTick:
   LDA.b #$01 : TSB.b $50 : STA.w $02E4 : STA.w $037B
   LDA.b #$02 : STA.w $02E3
   LDA.b #$37 : STA.w $012E              ; SFX2.37 Master Sword astral burst
-  LDA.b #$2A : STA.w $012F              ; SFX3.2A tempest cyclone shimmer
+  LDA.b #$23 : STA.w $012F              ; SFX3.23 spin sword whoosh
 
 .done
   PLB : PLY : PLX : PLP
@@ -1470,8 +1505,33 @@ HelixBeam_Tick_Near:
 ;   Phase 2 (Timer 25..1, 25 frames):
 ;     - 4 Cardinal 16x16 Double Helix Crescent Waves (+4 px/f, 8 dmg, overkill cleave, wall burst!)
 ;     - 4 Diagonal 8x8 Braided Helix Orbs (+3,+-3 px/f, 6 dmg, wall burst!)
-HelixTempest_SpinDirs:
-  db $02, $04, $00, $06                 ; D -> L -> U -> R crisp 360 spin
+; Sets 16-bit signed BG shake ($011A/$011B = X, $011C/$011D = Y). M=8, DBR=$7E.
+; Input: A = signed X offset, $00 = signed Y offset. Clobbers A.
+HelixTempest_SetShake16_Near:
+{
+  STA.w $011A
+  BPL .xp
+    LDA.b #$FF : BRA .xh
+.xp
+    LDA.b #$00
+.xh
+  STA.w $011B
+  LDA.b $00 : STA.w $011C
+  BPL .yp
+    LDA.b #$FF : BRA .yh
+.yp
+    LDA.b #$00
+.yh
+  STA.w $011D
+  RTS
+}
+
+HelixTempest_ClearShake16_Near:
+{
+  STZ.w $011A : STZ.w $011B : STZ.w $011C : STZ.w $011D
+  RTS
+}
+
 HelixTempest_WaveBits:
   db $01, $02, $04, $08
 HelixTempest_WaveRecoil:
@@ -1487,7 +1547,10 @@ HelixTempest_Tick_Near:
   LDA.b $A0
 .cmp_key
   CMP.l HelixTempest_AreaKey : BEQ + : BRL .abort : +
-  LDA.b $11 : BEQ + : BRL .abort : +
+  LDA.b $11 : BEQ .sub_ok
+  CMP.b #$16 : BEQ .sub_ok              ; allow crystal-switch peg update mid-spin!
+    BRL .abort
+.sub_ok
 
   LDA.l HelixTempest_Timer
   CMP.b #!HelixTempest_SpinEnd : BCS .phase1_spin
@@ -1498,24 +1561,29 @@ HelixTempest_Tick_Near:
   LDA.w $02B2 : CMP.b #!MaskID_FierceDeity : BEQ + : BRL .release_spin : +
   LDA.b #$01 : TSB.b $50 : STA.w $02E4 : STA.w $037B
   LDA.b #$02 : STA.w $02E3
+  ; Keep Link facing steady on SavedDir (Pose $0F animates 360 deg via $02!)
+  LDA.l HelixTempest_SavedDir : STA.b $2F
   ; Keep nova origin locked on Link center throughout the spin!
   REP #$20
   LDA.b $22 : CLC : ADC.w #$0008 : STA.l HelixTempest_XLo
   LDA.b $20 : CLC : ADC.w #$0008 : STA.l HelixTempest_YLo
   SEP #$20
 
-  ; Rotate Link facing smoothly (2 full 360-deg revolutions)
-  LDA.l HelixTempest_Timer : LSR A : AND.b #$03 : TAX
-  LDA.l HelixTempest_SpinDirs, X : STA.b $2F
+  ; Mid-spin audio flourish on Timer == 36
+  LDA.l HelixTempest_Timer : CMP.b #36 : BNE .no_mid_sfx
+    LDA.b #$23 : STA.w $012F            ; SFX3.23 second spin-whoosh
+.no_mid_sfx
 
-  ; Subtle 2px climax micro-tremor on final 3 spin frames (Timer 28..26)
+  ; 16-bit sign-extended ±1 px climax tremor on Timer 28..27 (zero 255 px jump!)
   LDA.l HelixTempest_Timer : CMP.b #(!HelixTempest_SpinEnd+3) : BCS .no_shake
+    CMP.b #!HelixTempest_SpinEnd : BEQ .no_shake
+    STZ.b $00
     AND.b #$01 : BEQ .shake_neg
       LDA.b #$01 : BRA .store_shake
 .shake_neg
       LDA.b #$FF
 .store_shake
-    STA.w $011A
+    JSR HelixTempest_SetShake16_Near
 .no_shake
 
   ; Cyclone AoE: vaporize enemy projectiles + 36 px melee cleave + flip crystal switches!
@@ -1529,12 +1597,28 @@ HelixTempest_Tick_Near:
   LDA.l HelixTempest_SavedDir : STA.b $2F
   STZ.w $02E4
   STZ.w $037B
-  STZ.w $011A
   LDA.b #$01 : TRB.b $50
+  LDA.b #$01 : STA.b $00
+  LDA.b #$02 : JSR HelixTempest_SetShake16_Near ; climax release beat 1 (+2,+1 px)
   LDA.b #$37 : STA.w $012E              ; SFX2.37 8-way astral starburst release!
+  LDA.b #$26 : STA.w $012F              ; SFX3.26 shockwave release impact!
   BRL .tick_timer
 
 .phase2_nova
+  ; Climax shockwave tremor decay across Timer 25, 24, clearing cleanly at 23
+  CMP.b #25 : BNE .chk_s24
+    LDA.b #$FF : STA.b $00
+    LDA.b #$FE : JSR HelixTempest_SetShake16_Near
+    BRA .nova_waves
+.chk_s24
+  CMP.b #24 : BNE .chk_s23
+    STZ.b $00
+    LDA.b #$02 : JSR HelixTempest_SetShake16_Near
+    BRA .nova_waves
+.chk_s23
+  CMP.b #23 : BNE .nova_waves
+    JSR HelixTempest_ClearShake16_Near
+.nova_waves
   ; --- 2A. Advance 4 Cardinal 16x16 Crescent Waves (+4 px/f up to 116 px) ---
   LDA.l HelixTempest_Dist : CLC : ADC.b #$04
   CMP.b #(!HelixTempest_MaxDist+1) : BCC .dist_ok
@@ -1631,11 +1715,11 @@ HelixTempest_Tick_Near:
   LDA.l HelixTempest_Timer : DEC A : STA.l HelixTempest_Timer
   BNE .ret
 .abort
+  JSR HelixTempest_ClearShake16_Near
   LDA.l HelixTempest_Timer : CMP.b #!HelixTempest_SpinEnd : BCC .clr_only
     LDA.l HelixTempest_SavedDir : STA.b $2F
     STZ.w $02E4
     STZ.w $037B
-    STZ.w $011A
     LDA.b #$01 : TRB.b $50
 .clr_only
   LDA.b #$00
@@ -1747,10 +1831,10 @@ HelixTempest_CycloneAoE_Near:
     LDA.w SprYH, Y : STA.l HelixTempest_BurstYHi
     LDA.b #$05 : STA.l HelixTempest_BurstTimer
     LDA.b #$2A : STA.w $012F            ; SFX3.2A astral deflect chime
-    BRA .next
+    BRL .next
 
 .not_proj
-  LDA.w SprRecoil, Y : BNE .next
+  LDA.w SprRecoil, Y : BEQ + : BRL .next : +
   LDA.w SprType, Y : CMP.b #$1E : BNE .not_sw
     JSR ExtraMasks_FlipCrystalSwitch_Near
     BRA .next
@@ -1758,7 +1842,29 @@ HelixTempest_CycloneAoE_Near:
   CMP.b #$D8 : BCS .next
   LDA.w SprNbrOAM, Y : BMI .next
   LDA.w SprGfxProps, Y : BIT.b #$40 : BNE .next
-    LDA.b $2F : AND.b #$06 : STA.b $06
+    ; Radial outward knockback direction (0=U, 2=D, 4=L, 6=R) along dominant axis from Link center
+    REP #$20
+    LDA.w SprX, Y : AND.w #$00FF : STA.b $04
+    LDA.w SprXH, Y : XBA : AND.w #$FF00 : ORA.b $04
+    CLC : ADC.w #$0008 : SEC : SBC.b $00
+    STA.b $08
+    BPL + : EOR.w #$FFFF : INC A : +
+    STA.b $0A
+    LDA.w SprY, Y : AND.w #$00FF : STA.b $04
+    LDA.w SprYH, Y : XBA : AND.w #$FF00 : ORA.b $04
+    CLC : ADC.w #$0008 : SEC : SBC.b $02
+    STA.b $0C
+    BPL + : EOR.w #$FFFF : INC A : +
+    CMP.b $0A : BCC .knock_horiz
+      LDX.b #$02
+      LDA.b $0C : BPL + : LDX.b #$00 : +
+      BRA .knock_set
+.knock_horiz
+    LDX.b #$06
+    LDA.b $08 : BPL + : LDX.b #$04 : +
+.knock_set
+    SEP #$20
+    STX.b $06
     LDA.b #!HelixTempest_SlashDmg
     JSR ExtraMasks_DamageSprite_Near
     BRA .next
@@ -2145,19 +2251,35 @@ HelixBeam_DrawOam_Near:
   RTS
 }
 
-; Custom 4BPP Astral Helix Tempest OAM (Region C, SP-5):
-;   Phase 1 (Timer >= SpinEnd, 6 sprites = 24 B):
-;     - 4x 16x16 Seamless Circular Cyclone Quadrants (tile $07 = FDVfx_TempestArc, $3A/$7A/$BA/$FA)
-;     - 2x 8x8 Orbiting Braided Helix Orbs ($0A/$19), or $1A burst star on projectile vaporize!
+; Floor-inherited OAM priority bits ($EE & 3 -> 0=P2 $20, 1=P1 $10, 2=P3 $30, 3=P2 $20)
+ExtraMasks_OamPrioTbl:
+  db $20, $10, $30, $20
+
+; Custom 4BPP Astral Helix Tempest OAM (Region C):
+;   Phase 1 (Timer >= SpinEnd, 7 sprites = 28 B):
+;     - 4x 16x16 Rotating, Expanding TempestArc Blades (tile $07, SP-5, 16-angle ring)
+;     - 2x 8x8 Counter-Orbiting Braided Astral Orbs ($0A/$19, OBJ Pal 2 $04 canopy-exempt!)
+;     - 1x 8x8 Projectile-Vaporize Burst Star ($1A, OBJ Pal 2) or offscreen
 ;   Phase 2 (Timer < SpinEnd, 10 sprites = 40 B):
-;     - Up/Down 16x8 mirrored Crescents (4x 8x8 tile $09)
-;     - Left/Right 16x16 Crescents (2x 16x16 tile $07)
-;     - 4x Diagonal twirling Braided Helix Orbs (4x 8x8 tile $0A/$19) + impact burst star ($1A)
-HelixTempest_OrbitX: db $00, $0A, $0E, $0A, $00, $F6, $F2, $F6
-HelixTempest_OrbitY: db $F2, $F6, $00, $0A, $0E, $0A, $00, $F6
-HelixTempest_QuadX:  db $F0, $00, $F0, $00 ; -16, 0, -16, 0 around Link center (seamless!)
-HelixTempest_QuadY:  db $F0, $F0, $00, $00 ; -16, -16, 0, 0
-HelixTempest_QuadAt: db $3A, $7A, $BA, $FA ; TL, TR(H), BL(V), BR(HV) -> seamless 32x32 circle!
+;     - Up/Down 16x8 mirrored Crescents (4x 8x8 tile $09, SP-5 | floor_prio)
+;     - Left/Right 16x16 Crescents (2x 16x16 tile $07, SP-5 | floor_prio)
+;     - 4x Diagonal twirling Braided Helix Orbs ($0A/$19 alternating Pal 2 & SP-5) + $1A burst star
+HelixTempest_BladeAttr:
+  db $0A, $0A, $0A, $0A, $4A, $4A, $4A, $4A, $CA, $CA, $CA, $CA, $8A, $8A, $8A, $8A
+HelixTempest_BladeX:
+  ; Inner 16x16 ring (r_c=10 px, elapsed < 10)
+  db $EE, $F0, $F2, $F6, $FA, $FE, $00, $02, $02, $00, $FE, $FA, $F6, $F2, $F0, $EE
+  ; Outer 16x16 ring (r_c=15 px, elapsed >= 10)
+  db $E9, $EC, $F0, $F5, $FB, $00, $04, $07, $07, $04, $00, $FB, $F5, $F0, $EC, $E9
+HelixTempest_BladeY:
+  ; Inner 16x16 ring
+  db $F6, $F2, $F0, $EE, $EE, $F0, $F2, $F6, $FA, $FE, $00, $02, $02, $00, $FE, $FA
+  ; Outer 16x16 ring
+  db $F5, $F0, $EC, $E9, $E9, $EC, $F0, $F5, $FB, $00, $04, $07, $07, $04, $00, $FB
+HelixTempest_OrbX:
+  db $EA, $ED, $F2, $F8, $00, $06, $0B, $0E, $0E, $0B, $06, $00, $F8, $F2, $ED, $EA
+HelixTempest_OrbY:
+  db $F8, $F2, $ED, $EA, $EA, $ED, $F2, $F8, $00, $06, $0B, $0E, $0E, $0B, $06, $00
 
 HelixTempest_DrawOam_Near:
 {
@@ -2169,12 +2291,17 @@ HelixTempest_DrawOam_Near:
   LDA.l HelixTempest_BurstYLo : SEC : SBC.w #$0004 : STA.b $02
   SEP #$20
   JSR ExtraMasks_WorldToScreen_Near : BCS + : RTS : +
+  LDA.b $EE : AND.b #$03 : TAX
+  LDA.l ExtraMasks_OamPrioTbl, X : STA.b $05
   LDA.b #$04 : JSL !ExtraOamAllocC
   LDY.b #$00
   LDA.b $00 : STA.b ($90), Y : INY
   LDA.b $01 : STA.b ($90), Y : INY
   LDA.b #$1A : STA.b ($90), Y : INY
-  LDA.b #$3A : STA.b ($90), Y
+  LDA.l HelixTempest_BurstTimer : AND.b #$01 : BEQ + : LDA.b #$C4 : BRA .st_ba
+  + : LDA.b #$04
+.st_ba
+  ORA.b $05 : STA.b ($90), Y
   LDY.b #$00 : LDA.b #$00 : STA.b ($92), Y
   RTS
 
@@ -2183,7 +2310,7 @@ HelixTempest_DrawOam_Near:
   BRL .draw_phase2
 
 .draw_phase1
-  ; --- PHASE 1: Seamless 32x32 Circular Double-Helix Cyclone Ring + 2 Orbs/Burst (6 sprites = 24 B) ---
+  ; --- PHASE 1: 4 Rotating Expanding Cyclone Blades + 2 Pal-2 Orbs + 1 Burst Slot (7 sprites = 28 B) ---
   REP #$20
   LDA.b $22 : CLC : ADC.w #$0008 : STA.b $00
   LDA.b $20 : CLC : ADC.w #$0008 : STA.b $02
@@ -2192,60 +2319,86 @@ HelixTempest_DrawOam_Near:
   LDA.b $00 : STA.b $08                 ; $08 = Link center SX
   LDA.b $01 : STA.b $09                 ; $09 = Link center SY
 
-  LDA.b #$18 : JSL !ExtraOamAllocC      ; 6 OAM sprites (24 B)
+  LDA.b $EE : AND.b #$03 : TAX
+  LDA.l ExtraMasks_OamPrioTbl, X : STA.b $05 ; set AFTER WorldToScreen ($04/$05 clobber)!
+
+  LDA.b #!HelixTempest_Frames : SEC : SBC.l HelixTempest_Timer : STA.b $04 ; elapsed 0..20
+  LDA.b #$00
+  LDX.b $04 : CPX.b #$0A : BCC + : LDA.b #$10 : +
+  STA.b $06                             ; 0=inner (elapsed < 10), 16=outer (elapsed >= 10)
+
+  LDA.b #$1C : JSL !ExtraOamAllocC      ; 7 OAM sprites (28 B)
   LDX.b #$00 : LDY.b #$00
 
-  ; 4 seamless 16x16 circular quadrant arcs locked edge-to-edge (zero seam gap!)
-  LDA.b #$07 : STA.b $02                ; FDVfx_TempestArc (16x16)
+  ; Slots 0..3: 4 rotating 16x16 TempestArc blades ($07)
+  LDA.b #$07 : STA.b $02
   LDA.b #$02 : STA.b $07                ; 16x16
   LDA.b #$00 : STA.b $0C
-.q_loop
+.blade_loop
   PHX
-  LDX.b $0C
-  LDA.l HelixTempest_QuadX, X : STA.b $0E
-  LDA.l HelixTempest_QuadY, X : STA.b $0F
-  LDA.l HelixTempest_QuadAt, X : STA.b $03
+  LDA.b $0C : ASL #2
+  CLC : ADC.b $04 : AND.b #$0F : TAX
+  LDA.l HelixTempest_BladeAttr, X : ORA.b $05 : STA.b $03
+  TXA : CLC : ADC.b $06 : TAX
+  LDA.l HelixTempest_BladeX, X : STA.b $0E
+  LDA.l HelixTempest_BladeY, X : STA.b $0F
   PLX
   JSR ExtraMasks_EmitRelOam_Near
-  INC.b $0C : LDA.b $0C : CMP.b #$04 : BCC .q_loop
+  INC.b $0C : LDA.b $0C : CMP.b #$04 : BCC .blade_loop
 
-  ; Slot 4: Orbiting braided Helix Orb A (radius 17 px)
+  ; Slots 4..5: 2 counter-orbiting braided astral orbs in OBJ Pal 2 ($04 | prio)
   LDA.b #$00 : STA.b $07                ; 8x8
   PHX
-  LDA.l HelixTempest_Timer : AND.b #$07 : TAX
-  LDA.l HelixTempest_OrbitX, X : SEC : SBC.b #$04 : STA.b $0E
-  LDA.l HelixTempest_OrbitY, X : SEC : SBC.b #$04 : STA.b $0F
+  LDA.b #$0F : SEC : SBC.b $04 : AND.b #$0F : TAX
+  LDA.l HelixTempest_OrbX, X : STA.b $0E
+  LDA.l HelixTempest_OrbY, X : STA.b $0F
   PLX
-  LDA.b #$0A : STA.b $02
-  LDA.b #$3A : STA.b $03
+  LDA.l HelixTempest_Timer : AND.b #$02 : BEQ .p1_orb0
+    LDA.b #$19 : BRA .p1_orb_set
+.p1_orb0
+    LDA.b #$0A
+.p1_orb_set
+  STA.b $02
+  LDA.b #$04 : ORA.b $05 : STA.b $03
   JSR ExtraMasks_EmitRelOam_Near
 
-  ; Slot 5: If a projectile was just vaporized, draw $1A burst star at its spot; else Orb B!
-  LDA.l HelixTempest_BurstTimer : BEQ .orb_b
-    PHX
+  PHX
+  LDA.b #$0F : SEC : SBC.b $04 : CLC : ADC.b #$08 : AND.b #$0F : TAX
+  LDA.l HelixTempest_OrbX, X : STA.b $0E
+  LDA.l HelixTempest_OrbY, X : STA.b $0F
+  PLX
+  LDA.b $02 : EOR.b #$13 : STA.b $02
+  LDA.b #$44 : ORA.b $05 : STA.b $03
+  JSR ExtraMasks_EmitRelOam_Near
+
+  ; Slot 6: Dedicated projectile-vaporize $1A burst star (OBJ Pal 2) or offscreen
+  LDA.l HelixTempest_BurstTimer : BEQ .p1_no_burst
+    PHX : PHY
     REP #$20
     LDA.l HelixTempest_BurstXLo : SEC : SBC.w #$0004 : STA.b $00
     LDA.l HelixTempest_BurstYLo : SEC : SBC.w #$0004 : STA.b $02
     SEP #$20
-    JSR ExtraMasks_WorldToScreen_Near : BCC .orb_b_pop
-    PLX
+    JSR ExtraMasks_WorldToScreen_Near : BCC .p1_burst_off
+    PLY : PLX
     LDA.b $00 : STA.b ($90), Y : INY
     LDA.b $01 : STA.b ($90), Y : INY
     LDA.b #$1A : STA.b ($90), Y : INY
-    LDA.b #$3A : STA.b ($90), Y
-    LDY.b #$05 : LDA.b #$00 : STA.b ($92), Y
-    RTS
-.orb_b_pop
+    PHX
+    LDA.b $EE : AND.b #$03 : TAX
+    LDA.l ExtraMasks_OamPrioTbl, X : STA.b $05
     PLX
-.orb_b
-  PHX
-  LDA.l HelixTempest_Timer : CLC : ADC.b #$04 : AND.b #$07 : TAX
-  LDA.l HelixTempest_OrbitX, X : SEC : SBC.b #$04 : STA.b $0E
-  LDA.l HelixTempest_OrbitY, X : SEC : SBC.b #$04 : STA.b $0F
-  PLX
-  LDA.b #$19 : STA.b $02
-  LDA.b #$7A : STA.b $03
-  JSR ExtraMasks_EmitRelOam_Near
+    LDA.l HelixTempest_BurstTimer : AND.b #$01 : BEQ + : LDA.b #$C4 : BRA .p1_ba
+    + : LDA.b #$04
+.p1_ba
+    ORA.b $05 : STA.b ($90), Y
+    PHY : TXY : LDA.b #$00 : STA.b ($92), Y : PLY
+    RTS
+.p1_burst_off
+    PLY : PLX
+.p1_no_burst
+  LDA.b #$1A : STA.b $02
+  LDA.b #$04 : ORA.b $05 : STA.b $03
+  JSR ExtraMasks_EmitOffscreenOam_Near
   RTS
 
 .draw_phase2
@@ -2266,11 +2419,17 @@ HelixTempest_DrawOam_Near:
     PLX
     LDA.b $00 : STA.b $08
     LDA.b $01 : STA.b $09
-    ; Choose attr by dir (0=Up V-flip $BA/$FA, 1=Down $3A/$7A)
+    PHX
+    LDA.b $EE : AND.b #$03 : TAX
+    LDA.l ExtraMasks_OamPrioTbl, X : STA.b $05
+    PLX
+    ; Choose attr by dir (0=Up V-flip $8A/$CA | prio, 1=Down $0A/$4A | prio)
     LDA.b $0C : BNE .v_dn
-      LDA.b #$BA : STA.b $0A : LDA.b #$FA : STA.b $0B : BRA .v_emit
+      LDA.b #$8A : ORA.b $05 : STA.b $0A
+      LDA.b #$CA : ORA.b $05 : STA.b $0B : BRA .v_emit
 .v_dn
-      LDA.b #$3A : STA.b $0A : LDA.b #$7A : STA.b $0B
+      LDA.b #$0A : ORA.b $05 : STA.b $0A
+      LDA.b #$4A : ORA.b $05 : STA.b $0B
 .v_emit
     LDA.b #$00 : STA.b $07
     LDA.b #$09 : STA.b $02
@@ -2300,15 +2459,19 @@ HelixTempest_DrawOam_Near:
     PLX
     LDA.b $00 : STA.b $08
     LDA.b $01 : STA.b $09
+    PHX
+    LDA.b $EE : AND.b #$03 : TAX
+    LDA.l ExtraMasks_OamPrioTbl, X : STA.b $05
+    PLX
     LDA.b #$F8 : STA.b $0E : STA.b $0F
     LDA.b #$07 : STA.b $02
     LDA.b #$02 : STA.b $07              ; 16x16
     LDA.b $0C : CMP.b #$02 : BEQ .hl_attr
-      LDA.b #$3A : BRA .h_store
+      LDA.b #$0A : BRA .h_store
 .hl_attr
-      LDA.b #$7A
+      LDA.b #$4A
 .h_store
-    STA.b $03
+    ORA.b $05 : STA.b $03
     JSR ExtraMasks_EmitRelOam_Near
     BRA .h_next
 .h_skip
@@ -2316,7 +2479,7 @@ HelixTempest_DrawOam_Near:
 .h_next
   INC.b $0C : LDA.b $0C : CMP.b #$04 : BCC .h_loop
 
-  ; 2C. 4 Diagonal Twirling Braided Helix Orbs (k=0..3: UR, DR, DL, UL)
+  ; 2C. 4 Diagonal Twirling Braided Helix Orbs (k=0..3: alternate OBJ Pal 2 $04 & SP-5 $0A)
   LDA.b #$00 : STA.b $0C
 .d_loop
   CPX.b #$0A : BCC + : BRL .pad_done : +
@@ -2329,6 +2492,10 @@ HelixTempest_DrawOam_Near:
     PLX
     LDA.b $00 : STA.b $08
     LDA.b $01 : STA.b $09
+    PHX
+    LDA.b $EE : AND.b #$03 : TAX
+    LDA.l ExtraMasks_OamPrioTbl, X : STA.b $05
+    PLX
     LDA.b #$FC : STA.b $0E : STA.b $0F
     LDA.b #$00 : STA.b $07              ; 8x8
     LDA.l HelixTempest_Timer : EOR.b $0C : AND.b #$02 : BEQ .d_f0
@@ -2337,7 +2504,12 @@ HelixTempest_DrawOam_Near:
       LDA.b #$0A
 .d_tile
     STA.b $02
-    LDA.b #$3A : STA.b $03
+    LDA.b $0C : AND.b #$01 : BNE .d_sp5
+      LDA.b #$04 : BRA .d_attr
+.d_sp5
+      LDA.b #$0A
+.d_attr
+    ORA.b $05 : STA.b $03
     JSR ExtraMasks_EmitRelOam_Near
     BRA .d_next
 .d_skip
@@ -2345,8 +2517,8 @@ HelixTempest_DrawOam_Near:
 .d_next
   INC.b $0C : LDA.b $0C : CMP.b #$04 : BCC .d_loop
 
-  ; 2D. If a Phase 2 wave/orb just burst on a wall/foe and a slot is free, draw $1A burst star!
-  CPX.b #$0A : BCS .pad_done
+  ; 2D. If a Phase 2 wave/orb just burst on a wall/foe and a slot is free, draw $1A burst star (Pal 2)!
+  CPX.b #$0A : BCC + : BRL .pad_done : +
   LDA.l HelixTempest_BurstTimer : BEQ .pad_loop
     PHX
     REP #$20
@@ -2358,12 +2530,16 @@ HelixTempest_DrawOam_Near:
     LDA.b $00 : STA.b ($90), Y : INY
     LDA.b $01 : STA.b ($90), Y : INY
     LDA.b #$1A : STA.b ($90), Y : INY
+    PHX
+    LDA.b $EE : AND.b #$03 : TAX
+    LDA.l ExtraMasks_OamPrioTbl, X : STA.b $05
+    PLX
     LDA.l HelixTempest_BurstTimer : AND.b #$01 : BEQ .b2_n
-      LDA.b #$FA : BRA .b2_a
+      LDA.b #$C4 : BRA .b2_a
 .b2_n
-      LDA.b #$3A
+      LDA.b #$04
 .b2_a
-    STA.b ($90), Y : INY
+    ORA.b $05 : STA.b ($90), Y : INY
     PHY : TXY : LDA.b #$00 : STA.b ($92), Y : PLY : INX
     BRA .pad_loop
 .b2_skip
@@ -2375,7 +2551,7 @@ HelixTempest_DrawOam_Near:
   LDA.b #$00 : STA.b ($90), Y : INY
   LDA.b #$F0 : STA.b ($90), Y : INY
   LDA.b #$0A : STA.b ($90), Y : INY
-  LDA.b #$3A : STA.b ($90), Y : INY
+  LDA.b #$2A : STA.b ($90), Y : INY
   PHY : TXY : LDA.b #$00 : STA.b ($92), Y : PLY : INX
   BRA .pad_loop
 .pad_done

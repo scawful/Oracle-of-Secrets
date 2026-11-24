@@ -74,6 +74,7 @@ def _assemble(folder: Path) -> tuple[bytes, dict[str, int]]:
     put_rom(0x00D2FC, bytes.fromhex("E2 30 AB 6B"))
     put_rom(0x1BED24, bytes.fromhex("E2 30 E6 15 6B"))
     put_rom(0x0DACE0, bytes.fromhex("AF 59 F3 7E"))
+    put_rom(0x0DA5DB, bytes.fromhex("A5 5D 29 FF 00"))
 
     # Ancilla_TileCollisionBehaviorClass1.interaction ($088853): tile $01 = solid wall ($01),
     # tile $08 = water ($08, passable by magic), tile $20 = pit ($00, passable by magic).
@@ -546,11 +547,13 @@ class TestEquipMasksAndRings(unittest.TestCase):
         self.assertEqual(len(bone_oam), 2, "Vanilla Stalfos bone draws 2 mirrored 8x8 halves")
         self.assertIn(bone_oam[0][2], (0x09, 0x0A))
 
-        # 3. Fierce Deity Y -> Upgraded Astral Helix Tempest (8 MP, 42f: 16f Cyclone + 26f 8-Way Starburst!)
+        # 3. Fierce Deity Y -> Upgraded Astral Helix Tempest (8 MP, 46f: 20f Spin + 26f release/8-Way Starburst!)
         fx.setup_link(mask=0x0D, x=0x0100, y=0x0100, facing=2, mp=0x20)
         fx.put(0x7EF468, 1)
         fx.run_jsl("ExtraMasks_ClearAll")
-        # Near foe at +20px East (takes 10 melee spin dmg), far cardinal foe at +48px North (takes 8 dmg),
+        # In-flight HelixBeam must cleanly cancel on Tempest launch to avoid $4070 VRAM clash
+        fx.put(0x7ECF12, 1); fx.put(0x7ECF13, 20); fx.put(0x7ECF26, 2)
+        # Near foe at +20px East (takes 10 melee spin dmg + radial East recoil), far cardinal foe at +48px North (8 dmg),
         # far diagonal foe at (+36, -36) NE (takes 6 diagonal orb dmg), incoming Octorok Stone ($0C) + Fireball ($55|$40)
         # to be vaporized, plus real Swimming Zora ($55, gfxprops=0) which must NOT be vaporized!
         fx.place_sprite(0, 0x41, 0x0114, 0x0100, state=9, hp=14)
@@ -561,48 +564,91 @@ class TestEquipMasksAndRings(unittest.TestCase):
         fx.place_sprite(5, 0x55, 0x0100, 0x0114, state=9, hp=16, gfxprops=0x00) # Real Swimming Zora!
         fx.put(0xF4, 0x40); fx.put(0x012E, 0); fx.put(0x012F, 0)
         fx.run_jsl("ExtraMasks_YActionTick")
-        self.assertEqual(fx.get(0x7ECF1D), 42, "Astral Helix Tempest starts 42-frame timer")
+        self.assertEqual(fx.get(0x7ECF1D), 46, "Astral Helix Tempest starts 46-frame timer")
+        self.assertEqual(fx.get(0x7ECF12), 0, "In-flight HelixBeam cleared on Tempest trigger")
+        self.assertEqual(fx.get(0x7ECF13), 0)
+        self.assertEqual(fx.get(0x7ECF26), 0)
         self.assertEqual(fx.get(0x7ECF1F), 0x0F, "4 cardinal crescent waves armed")
         self.assertEqual(fx.get(0x7ECF27), 0x0F, "4 diagonal braided orbs armed")
         self.assertEqual(fx.get(0x037B), 1, "Phase 1 grants brief vortex armor ($037B=1)")
         self.assertEqual(fx.get(0x7EF36E), 0x18, "Helix Tempest costs 8 MP")
         self.assertEqual(fx.get(0x012E), 0x37, "Helix Tempest plays SFX2.37")
-        self.assertEqual(fx.get(0x012F), 0x2A, "Helix Tempest plays SFX3.2A cyclone shimmer")
+        self.assertEqual(fx.get(0x012F), 0x23, "Helix Tempest launches with SFX3.23 spin whoosh")
 
-        # Frame 1 executes Phase 1 Cyclone AoE: vaporizes stone+fireball, hits Soldier & Swimming Zora for 10 dmg!
+        # LinkOAM $0DA5DB hook returns #$0003 during active FD Phase 1 spin, else real $5D
+        a_spin, _, _ = fx.run_jsl("FierceDeity_SpinWeaponCheck", m16=True, x16=True, db=0x0D)
+        self.assertEqual(a_spin & 0xFFFF, 0x0003, "$0DA5DB forces spinning sword draw during FD spin")
+        fx.put(0x5D, 0x04)
+        a_swim, _, _ = fx.run_jsl("FierceDeity_SpinWeaponCheck", m16=True, x16=True, db=0x0D)
+        self.assertEqual(a_swim & 0xFFFF, 0x0004, "$0DA5DB falls back to real $5D outside default state")
+        fx.put(0x5D, 0x00)
+
+        # Submodule $11 == #$16 (UpdatePegs) must NOT abort an active Helix Tempest!
         fx.put(0xF4, 0x00)
+        fx.put(0x11, 0x16)
         fx.run_jsl("ExtraMasks_FrameTick")
+        fx.put(0x11, 0x00)
+        self.assertEqual(fx.get(0x7ECF1D), 45, "$11 == $16 UpdatePegs does not abort Tempest")
         self.assertEqual(fx.get(0x0E50 + 0), 4, "Near foe takes 10 melee spin dmg (14->4)")
+        self.assertEqual(fx.get(0x0F40 + 0), 0x20, "East foe receives radial East knockback ($20)")
         self.assertEqual(fx.get(0x0E50 + 1), 12, "Far cardinal foe not hit during Phase 1 spin")
         self.assertEqual(fx.get(0x0E50 + 2), 10, "Far diagonal foe not hit during Phase 1 spin")
         self.assertEqual(fx.get(0x0DD0 + 3), 0, "Octorok stone ($0C) vaporized cleanly")
         self.assertEqual(fx.get(0x0DD0 + 4), 0, "Fired Zora fireball ($55|$40) vaporized cleanly")
         self.assertEqual(fx.get(0x0DD0 + 5), 9, "Real Swimming Zora ($55, !bit6) must NOT be vaporized")
         self.assertEqual(fx.get(0x0E50 + 5), 6, "Real Swimming Zora takes 10 melee cleave dmg (16->6)")
+        self.assertEqual(fx.get(0x0F30 + 5), 0x20, "South Zora receives radial South knockback ($20)")
         self.assertEqual(fx.get(0x7ECF2E), 2, "Vaporized counter records both deflected projectiles")
 
-        # Phase 1 OAM emits 6 Region C sprites (4x 16x16 circular quadrants $07 + Orb A + $1A vaporize burst)
+        # Phase 1 OAM emits 7 Region C sprites: 4 rotating $07 blades (floor prio) + 2 Pal-2 $04 orbs + $1A burst
+        fx.put(0xEE, 0x00)
         fx.reset_oam()
         fx.run_jsl("ExtraMasks_RenderOam", db=0x0D)
         self.assertEqual(fx.oam_regions, ["oam_c"])
         p1_oam = fx.read_oam()
-        self.assertEqual(len(p1_oam), 6, "Phase 1 Cyclone emits 6 Region C OAM sprites")
+        self.assertEqual(len(p1_oam), 7, "Phase 1 Cyclone emits 7 Region C OAM sprites")
         self.assertEqual([s[2] for s in p1_oam[:4]], [0x07, 0x07, 0x07, 0x07])
-        self.assertEqual([s[3] for s in p1_oam[:4]], [0x3A, 0x7A, 0xBA, 0xFA])
-        self.assertEqual([s[4] & 0x02 for s in p1_oam[:4]], [2, 2, 2, 2], "Quadrants are 16x16")
-        self.assertEqual(p1_oam[5][2], 0x1A, "Vaporize burst flashes tile $1A")
+        self.assertEqual([s[3] & 0x30 for s in p1_oam[:4]], [0x20, 0x20, 0x20, 0x20], "Floor 0 inherits prio $20")
+        self.assertEqual([s[4] & 0x02 for s in p1_oam[:4]], [2, 2, 2, 2], "Blades are 16x16")
+        self.assertEqual(p1_oam[4][3] & 0x0E, 0x04, "Orb A uses canopy-piercing OBJ Pal 2 ($04)")
+        self.assertEqual(p1_oam[5][3] & 0x0E, 0x04, "Orb B uses canopy-piercing OBJ Pal 2 ($04)")
+        self.assertEqual(p1_oam[6][2], 0x1A, "Slot 6 flashes vaporize burst tile $1A")
 
-        # Tick through remaining Phase 1 frames (timers 41..26 -> 16 ticks total, already did 1 -> 16 more)
-        saw_tremor = False
-        for _ in range(16):
+        # Check floor 1 inherits priority $10
+        fx.put(0xEE, 0x01)
+        fx.reset_oam()
+        fx.run_jsl("ExtraMasks_RenderOam", db=0x0D)
+        self.assertEqual(fx.read_oam()[0][3] & 0x30, 0x10, "Floor 1 inherits prio $10")
+        fx.put(0xEE, 0x00)
+
+        # Tick through remaining Phase 1 + 3-frame shockwave release (timers 45..23 = 23 ticks)
+        saw_neg_shake = False
+        saw_pos_shake = False
+        for _ in range(23):
             fx.run_jsl("ExtraMasks_FrameTick")
-            if fx.get(0x011A) != 0:
-                saw_tremor = True
-        self.assertTrue(saw_tremor, "Phase 1 climax must pulse subtle micro-tremor ($011A)")
+            sx_lo, sx_hi = fx.get(0x011A), fx.get(0x011B)
+            sy_lo, sy_hi = fx.get(0x011C), fx.get(0x011D)
+            if sx_lo != 0:
+                if sx_lo >= 0x80:
+                    self.assertEqual(sx_hi, 0xFF, f"Negative shake ${sx_lo:02X} must sign-extend $011B=$FF")
+                    saw_neg_shake = True
+                else:
+                    self.assertEqual(sx_hi, 0x00, f"Positive shake ${sx_lo:02X} must sign-extend $011B=$00")
+                    saw_pos_shake = True
+            else:
+                self.assertEqual(sx_hi, 0x00)
+            if sy_lo >= 0x80:
+                self.assertEqual(sy_hi, 0xFF)
+            else:
+                self.assertEqual(sy_hi, 0x00)
+        self.assertTrue(saw_neg_shake and saw_pos_shake, "Tempest must pulse sign-extended +/- 16-bit shake")
         self.assertEqual(fx.get(0x037B), 0, "Vortex armor ($037B) clears cleanly at Phase 2 release")
         self.assertEqual(fx.get(0x02E4), 0, "Stance unlocks at Phase 2 release")
-        self.assertEqual(fx.get(0x011A), 0, "Micro-tremor clears cleanly at Phase 2 release")
+        self.assertEqual((fx.get(0x011A), fx.get(0x011B), fx.get(0x011C), fx.get(0x011D)), (0, 0, 0, 0),
+                         "All 4 shake bytes clear cleanly after Timer 23 shockwave decay")
         self.assertEqual(fx.get(0x2F), 2, "Link facing restored to saved direction")
+        a_post, _, _ = fx.run_jsl("FierceDeity_SpinWeaponCheck", m16=True, x16=True, db=0x0D)
+        self.assertEqual(a_post & 0xFFFF, 0x0000, "$0DA5DB returns normal $5D=0 once Phase 2 begins")
 
         # Phase 2 OAM emits 10 Region C sprites (4x vertical $09 + 2x 16x16 $07 + 4x diagonal orbs)
         fx.reset_oam()
@@ -610,7 +656,7 @@ class TestEquipMasksAndRings(unittest.TestCase):
         self.assertEqual(len(fx.read_oam()), 10, "Phase 2 8-Way Nova allocates 10 Region C OAM slots")
 
         # Advance Phase 2 so cardinal North wave hits slot 1 (8 dmg) & diagonal NE orb hits slot 2 (6 dmg)!
-        for _ in range(14):
+        for _ in range(11):
             fx.run_jsl("ExtraMasks_FrameTick")
         self.assertEqual(fx.get(0x0E50 + 1), 4, "North cardinal crescent hits far foe for 8 dmg (12->4)")
         self.assertEqual(fx.get(0x0E50 + 2), 4, "NE diagonal braided orb hits diagonal foe for 6 dmg (10->4)")
