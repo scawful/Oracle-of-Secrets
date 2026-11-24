@@ -88,11 +88,16 @@ FormAbilities_WolfFwdX10:
 FormAbilities_WolfFwdY10:
   dw $FFF6, $000A, $0000, $0000
 
-; 8-bit forward 12px slash VFX offsets for Wolf Pounce (U,D,L,R)
+; 8-bit forward 12px slash VFX offsets & directional OAM flip bits (U, D, L, R)
+; (Up=$80 V-flip, Down=$00, Left=$40 H-flip, Right=$00 for 16x16 VRAM $07 claws)
 FormAbilities_WolfSlashX:
   db $00, $00, $F4, $0C
 FormAbilities_WolfSlashY:
   db $F4, $0C, $00, $00
+FormAbilities_WolfClawDY:
+  db $F6, $0E, $00, $00
+FormAbilities_WolfClawFlip:
+  db $80, $00, $40, $00
 
 ; 8-step orbiting spark offsets (r=13px, U/UR/R/DR/D/DL/L/UL) for Zora Electric Barrier
 FormAbilities_SparkOrbitDX:
@@ -754,17 +759,19 @@ FormAbilities_TickWolf:
     LDA.l FormAbilities_WolfPounceZ, X : STA.b $24 : STZ.b $25
     LDA.b #$01 : STA.l FormAnim_Timer
     TXA : CMP.b #$05 : BCC .pounce_bite_pose
-      ; Mid-lunge (timer 13..5): Pose $13 (Prone Lunge), +2px forward drag
-      LDA.b #$13 : STA.l FormAnim_Pose
-      TXA : LSR #2 : AND.b #$01 : STA.l FormAnim_Frame
+      ; Mid-lunge (timer 13..5): Pose $1C (ArmSwing/Paw Swipe, s0->s2), +2px forward drag
+      LDA.b #$1C : STA.l FormAnim_Pose
+      LDA.b #13 : SEC : SBC.l WolfPounce_Timer : LSR A
+      CMP.b #$03 : BCC + : LDA.b #$02 : +
+      STA.l FormAnim_Frame
       LDA.l WolfPounce_Dir : LSR A : AND.b #$03 : TAX
       LDA.b #$02
       JSR FormAbilities_ApplyDirDrag
       BRA .pounce_hitbox
     .pounce_bite_pose
-      ; Snap Bite finish (timer 4..1): Pose $0E (Forward Bite)
+      ; Snap Bite finish (timer 4..1): Pose $0E Frame 1 (Forward Bite Lunge)
       LDA.b #$0E : STA.l FormAnim_Pose
-      LDA.b #$00 : STA.l FormAnim_Frame
+      LDA.b #$01 : STA.l FormAnim_Frame
 
     .pounce_hitbox
     LDA.l WolfPounce_Timer : AND.b #$01 : BNE .chk_howl
@@ -796,11 +803,9 @@ FormAbilities_TickWolf:
   .howl_active
   LDA.l WolfHowl_Timer : DEC A : STA.l WolfHowl_Timer
   BEQ .howl_done
-    LDA.b #$0B : STA.l FormAnim_Pose
+    LDA.b #$1E : STA.l FormAnim_Pose ; 2-Hand Raise rearing howl (cnt=1, Frame=0 only)
     LDA.b #$01 : STA.l FormAnim_Timer
-    LDA.b #24 : SEC : SBC.l WolfHowl_Timer : LSR #3
-    CMP.b #$04 : BCC + : LDA.b #$03 : +
-    STA.l FormAnim_Frame
+    LDA.b #$00 : STA.l FormAnim_Frame
     RTS
   .howl_done
     LDA.b #$FF : STA.l FormAnim_Pose
@@ -1011,12 +1016,16 @@ FormAnim_PoseOamHook:
   LDA.b $4B : CMP.b #$0C : BEQ .vfx_exit_near
   LDA.b $55 : BNE .vfx_exit_near
 
-  ; Compute BG priority base into $04 (layer $EE & 3) + Pal 2 / Pal 4
+  ; Compute BG priority base into $04 (layer $EE & 3)
   LDA.b $EE : AND.b #$03 : TAX
   LDA.l FormAbilities_OamPrioTbl, X : STA.b $04
 
-  ; --- A. Moosh Ground-Pound Impact Shockwave (Moosh_State == 3, Region C 4 puffs) ---
-  LDA.l Moosh_State : CMP.b #$03 : BNE .chk_spin_vfx
+  ; IMPORTANT ($0DBB0A contract): SpriteDraw_AllocateOAMFromRegion* ALWAYS clobbers
+  ; DP $0E (requested byte count), $0F (0), and on region wraparound clobbers $0C/$0D.
+  ; Every emitter below MUST load $0C/$0D/$0E AFTER JSL !Form_OamAllocB/C.
+
+  ; --- A. Moosh Ground-Pound Impact Shockwave (Moosh_State == 3, Region C 4 vanilla dust puffs) ---
+  LDA.l Moosh_State : CMP.b #$03 : BEQ + : BRL .chk_spin_vfx : +
     LDA.l Moosh_ShockXLo : STA.b $00
     LDA.l Moosh_ShockXHi : STA.b $01
     LDA.l Moosh_ShockYLo : STA.b $02
@@ -1028,11 +1037,20 @@ FormAnim_PoseOamHook:
 
     ; Expansion radius r = (15 - Moosh_Timer) * 2
     LDA.b #15 : SEC : SBC.l Moosh_Timer : ASL A : STA.b $07
-    LDA.b $04 : ORA.b #$04 : STA.b $0D     ; Pal 2 golden/dust ring
-    LDA.b #$86 : STA.b $0C                 ; 8x8 dust puff tile
-    STZ.b $0E                              ; 8x8 size bit
 
     LDA.b #$10 : JSL !Form_OamAllocC
+    LDA.l Moosh_Timer
+    CMP.b #10 : BCS .moosh_puff_a9
+    CMP.b #$05 : BCS .moosh_puff_cf
+      LDA.b #$DF : BRA .moosh_set_tile
+    .moosh_puff_cf
+      LDA.b #$CF : BRA .moosh_set_tile
+    .moosh_puff_a9
+      LDA.b #$A9
+    .moosh_set_tile
+    STA.b $0C
+    LDA.b $04 : ORA.b #$04 : STA.b $0D     ; Pal 2 vanilla DashDust white/sky
+    STZ.b $0E                              ; 8x8 size bit
     LDY.b #$00 : LDX.b #$00
     .shock_loop
       LDA.l FormAbilities_ShockQuadX, X : BPL +
@@ -1051,18 +1069,22 @@ FormAnim_PoseOamHook:
       CPX.b #$04 : BCC .shock_loop
 
   .chk_spin_vfx
-  LDA.l DekuSpin_Timer : BEQ .chk_water_vfx
-    ; --- B. Deku Spin Leaf Swirl (2 x 8x8 orbiting flecks in Region C) ---
+  LDA.l DekuSpin_Timer : BNE + : BRL .chk_water_vfx : +
+    ; --- B. Deku Spin Leaf Swirl (2 x 8x8 bush leaves $C8/$C9 Pal 1 green in Region C) ---
     REP #$20
     LDA.b $22 : SEC : SBC.b $E2 : CLC : ADC.w #$0004 : STA.b $00
     LDA.b $20 : SEC : SBC.b $E8 : CLC : ADC.w #$0006 : STA.b $02
     SEP #$20
 
-    LDA.b $04 : ORA.b #$04 : STA.b $0D     ; Pal 2 leaf fleck
-    LDA.b #$B2 : STA.b $0C                 ; sparkle/leaf fleck tile
-    STZ.b $0E                              ; 8x8
-
     LDA.b #$08 : JSL !Form_OamAllocC
+    LDA.l DekuSpin_Timer : AND.b #$02 : BEQ +
+      LDA.b #$C8 : BRA ++
+    +
+      LDA.b #$C9
+    ++
+    STA.b $0C                              ; green bush leaf tiles (Sheet $06)
+    LDA.b $04 : ORA.b #$02 : STA.b $0D     ; Pal 1 ($1BD218) green foliage palette
+    STZ.b $0E                              ; 8x8
     LDY.b #$00 : LDX.b #$00
     LDA.l DekuSpin_Timer : AND.b #$03 : ASL A : STA.b $07 ; 0, 2, 4, 6
     .spin_vfx_loop
@@ -1075,110 +1097,97 @@ FormAnim_PoseOamHook:
       CPX.b #$02 : BCC .spin_vfx_loop
 
   .chk_water_vfx
-  LDA.l DekuWater_HopTimer : BEQ .chk_wolf_pounce_vfx
-    ; --- C. Deku Water-Hop Splash Puffs (2 x 8x8 droplets in Region B) ---
+  LDA.l DekuWater_HopTimer : BNE + : BRL .chk_wolf_pounce_vfx : +
+    ; --- C. Deku Water-Hop Splash Puffs (2 x 8x8 $CF/$DF Pal 2 droplets in Region B) ---
     REP #$20
     LDA.b $22 : SEC : SBC.b $E2 : CLC : ADC.w #$0004 : STA.b $00
     LDA.b $20 : SEC : SBC.b $E8 : CLC : ADC.w #$000B : STA.b $02
     SEP #$20
 
     LDA.b #15 : SEC : SBC.l DekuWater_HopTimer : LSR A : STA.b $07
-    LDA.b $04 : ORA.b #$08 : STA.b $0D     ; Pal 4 water splash
-    LDA.b #$86 : STA.b $0C                 ; water droplet/puff tile
-    STZ.b $0E
 
     LDA.b #$08 : JSL !Form_OamAllocB
+    LDA.l DekuWater_HopTimer : CMP.b #$08 : BCS +
+      LDA.b #$DF : BRA ++
+    +
+      LDA.b #$CF
+    ++
+    STA.b $0C                              ; crisp splash droplets
+    LDA.b $04 : ORA.b #$04 : STA.b $0D     ; Pal 2 water cyan/white
+    STZ.b $0E
     LDY.b #$00 : LDX.b #$00
     ; Left splash (-4 - spread, 0)
     LDA.b #$FC : SEC : SBC.b $07 : STA.b $0A
     STZ.b $0B
     JSR FormAbilities_EmitOamSlot
-    ; Right splash (+4 + spread, 0)
+    ; Right splash (+4 + spread, 0), mirrored H-flip
+    LDA.b $0D : EOR.b #$40 : STA.b $0D
     LDA.b #$04 : CLC : ADC.b $07 : STA.b $0A
     STZ.b $0B
     JSR FormAbilities_EmitOamSlot
 
   .chk_wolf_pounce_vfx
   LDA.l !Form_CurrentMask : CMP.b #$03 : BEQ + : BRL .chk_zora_vfx : +
-  LDA.l WolfPounce_Timer : BEQ .chk_wolf_howl_vfx
-    ; --- D. Wolf Pounce Slash Sparkles (2 x 8x8 Region C ahead of Link) ---
+  LDA.l WolfPounce_Timer : BNE + : BRL .chk_wolf_howl_vfx : +
+    ; --- D. Wolf B Pounce 16x16 3-Claw Crescent Swipe (VRAM $07 streamed via NMI, Pal 2) ---
+    LDA.b $25 : BMI .wp_zero_z
+      LDA.b $24 : BRA .wp_have_z
+    .wp_zero_z
+      LDA.b #$00
+    .wp_have_z
+    STA.b $06 : STZ.b $07
     REP #$20
-    LDA.b $22 : SEC : SBC.b $E2 : CLC : ADC.w #$0004 : STA.b $00
-    LDA.b $20 : SEC : SBC.b $E8 : CLC : ADC.w #$0006 : STA.b $02
+    LDA.b $22 : SEC : SBC.b $E2 : STA.b $00
+    LDA.b $20 : SEC : SBC.b $E8 : SEC : SBC.b $06 : STA.b $02
     SEP #$20
 
-    LDA.b $04 : ORA.b #$04 : STA.b $0D     ; Pal 2 slash glint
-    LDA.b #$B2 : STA.b $0C
-    STZ.b $0E
-
+    LDA.b #$04 : JSL !Form_OamAllocC
     LDA.l WolfPounce_Dir : LSR A : AND.b #$03 : TAX
-    LDA.l FormAbilities_WolfSlashX, X : STA.b $06
-    LDA.l FormAbilities_WolfSlashY, X : STA.b $07
-
-    LDA.b #$08 : JSL !Form_OamAllocC
+    LDA.l FormAbilities_WolfSlashX, X : STA.b $0A
+    LDA.l FormAbilities_WolfClawDY, X : STA.b $0B
+    LDA.l FormAbilities_WolfClawFlip, X : ORA.b #$04 : ORA.b $04 : STA.b $0D
+    LDA.b #$07 : STA.b $0C
+    LDA.b #$02 : STA.b $0E                 ; 16x16 size bit
     LDY.b #$00 : LDX.b #$00
-    LDA.b $06 : CLC : ADC.b #$FC : STA.b $0A
-    LDA.b $07 : CLC : ADC.b #$FE : STA.b $0B
-    JSR FormAbilities_EmitOamSlot
-    LDA.b $06 : CLC : ADC.b #$04 : STA.b $0A
-    LDA.b $07 : CLC : ADC.b #$02 : STA.b $0B
     JSR FormAbilities_EmitOamSlot
 
   .chk_wolf_howl_vfx
-  LDA.l WolfHowl_Timer : BEQ .chk_wolf_scent_vfx
-    ; --- E. Wolf Howl Sonic Ring (4 x 8x8 Region C expanding pulses) ---
+  LDA.l WolfHowl_Timer : BNE + : BRL .chk_wolf_scent_vfx : +
+  ; Pounce shares VRAM $07 when overlapping with active Howl
+  LDA.l WolfPounce_Timer : BEQ + : BRL .chk_wolf_scent_vfx : +
+    ; --- E. Wolf X Howl Twin Curved 16x16 Sonic Ripples (( Wolf )) on VRAM $07, Pal 2 ---
     REP #$20
-    LDA.b $22 : SEC : SBC.b $E2 : CLC : ADC.w #$0004 : STA.b $00
-    LDA.b $20 : SEC : SBC.b $E8 : CLC : ADC.w #$0006 : STA.b $02
+    LDA.b $22 : SEC : SBC.b $E2 : STA.b $00
+    LDA.b $20 : SEC : SBC.b $E8 : CLC : ADC.w #$0002 : STA.b $02
     SEP #$20
 
-    LDA.b #24 : SEC : SBC.l WolfHowl_Timer : ASL A : CLC : ADC.b #$04
-    CMP.b #48 : BCC + : LDA.b #48 : +
+    ; Radial wave spread r = 12 + ((24 - WolfHowl_Timer) >> 1), clamped <= 24
+    LDA.b #24 : SEC : SBC.l WolfHowl_Timer : LSR A : CLC : ADC.b #12
+    CMP.b #25 : BCC + : LDA.b #24 : +
     STA.b $07
 
-    LDA.l WolfHowl_Timer : AND.b #$02 : BEQ .howl_pal2
-      LDA.b $04 : ORA.b #$08 : BRA .howl_attr
-    .howl_pal2
-      LDA.b $04 : ORA.b #$04
-    .howl_attr
-    STA.b $0D
-    LDA.b #$B2 : STA.b $0C
-    STZ.b $0E
-
-    LDA.b #$10 : JSL !Form_OamAllocC
+    LDA.b #$08 : JSL !Form_OamAllocC
+    LDA.b #$07 : STA.b $0C
+    LDA.b #$02 : STA.b $0E                 ; 16x16 size bit
     LDY.b #$00 : LDX.b #$00
-    .howl_ring_loop
-      LDA.l FormAbilities_ShockQuadX, X : BPL +
-        LDA.b $07 : EOR.b #$FF : INC A : BRA ++
-      +
-        LDA.b $07
-      ++
-      STA.b $0A
-      LDA.l FormAbilities_ShockQuadY, X : BPL +
-        LDA.b $07 : EOR.b #$FF : INC A : BRA ++
-      +
-        LDA.b $07
-      ++
-      STA.b $0B
-      JSR FormAbilities_EmitOamSlot
-      CPX.b #$04 : BCC .howl_ring_loop
+    ; Slot 0: Left arc (( at (-r, 0), Pal 2 normal
+    LDA.b $04 : ORA.b #$04 : STA.b $0D
+    LDA.b $07 : EOR.b #$FF : INC A : STA.b $0A
+    STZ.b $0B
+    JSR FormAbilities_EmitOamSlot
+    ; Slot 1: Right arc )) at (+r, 0), Pal 2 H-flipped ($40)
+    LDA.b $04 : ORA.b #$44 : STA.b $0D
+    LDA.b $07 : STA.b $0A
+    STZ.b $0B
+    JSR FormAbilities_EmitOamSlot
 
   .chk_wolf_scent_vfx
   LDA.l WolfScent_Timer : BNE + : BRL .chk_zora_vfx : +
-    ; --- F. Wolf Scent Sense Live WolfDig_CacheTable Compass Beacon ---
+    ; --- F. Wolf Scent Sense Live WolfDig_CacheTable Compass Beacon ($C7/$80 Pal 1/2) ---
     REP #$20
     LDA.b $22 : SEC : SBC.b $E2 : CLC : ADC.w #$0004 : STA.b $00
     LDA.b $20 : SEC : SBC.b $E8 : CLC : ADC.w #$0006 : STA.b $02
     SEP #$20
-
-    LDA.b $1A : AND.b #$04 : BEQ .scent_pal2
-      LDA.b $04 : ORA.b #$08 : BRA .scent_attr
-    .scent_pal2
-      LDA.b $04 : ORA.b #$04
-    .scent_attr
-    STA.b $0D
-    LDA.b #$B2 : STA.b $0C
-    STZ.b $0E
 
     LDA.b $1B : BNE .to_no_cache
     LDA.l WORLDFLAG : BNE .to_no_cache
@@ -1244,7 +1253,7 @@ FormAnim_PoseOamHook:
 
       ; Both Wolf compass wisp + pulsing beacon on the buried cache!
       LDA.b #$08 : JSL !Form_OamAllocC
-      LDY.b #$00 : LDX.b #$00
+      JSR FormAbilities_LoadScentOamTileAttr
       JSR FormAbilities_EmitOamSlot
       REP #$20
       LDA.b $06 : STA.b $00
@@ -1259,37 +1268,41 @@ FormAnim_PoseOamHook:
     .scent_offscreen
       SEP #$20
       LDA.b #$04 : JSL !Form_OamAllocC
-      LDY.b #$00 : LDX.b #$00
+      JSR FormAbilities_LoadScentOamTileAttr
       JSR FormAbilities_EmitOamSlot
       BRA .chk_zora_vfx
 
     .scent_no_cache
       LDA.b #$04 : JSL !Form_OamAllocC
-      LDY.b #$00 : LDX.b #$00
+      JSR FormAbilities_LoadScentOamTileAttr
       LDA.b $1A : AND.b #$08 : BEQ + : LDA.b #$FC : BRA ++ : + : LDA.b #$04 : ++
       STA.b $0A
       LDA.b #$FC : STA.b $0B
       JSR FormAbilities_EmitOamSlot
 
   .chk_zora_vfx
-  LDA.l !Form_CurrentMask : CMP.b #$02 : BNE .chk_bunny_vfx
-  LDA.l ZoraBarrier_Timer : BEQ .chk_bunny_vfx
-    ; --- G. Zora Electric Fin Barrier (4 orbiting $B2 sparks in Region C) ---
+  LDA.l !Form_CurrentMask : CMP.b #$02 : BEQ + : BRL .chk_bunny_vfx : +
+  LDA.l ZoraBarrier_Timer : BNE + : BRL .chk_bunny_vfx : +
+    ; --- G. Zora Electric Fin Barrier (4 orbiting $B7/$80 stars in Region C, Pal 2/1) ---
     REP #$20
     LDA.b $22 : SEC : SBC.b $E2 : CLC : ADC.w #$0004 : STA.b $00
     LDA.b $20 : SEC : SBC.b $E8 : CLC : ADC.w #$0006 : STA.b $02
     SEP #$20
 
-    LDA.l ZoraBarrier_Timer : AND.b #$02 : BEQ .zora_pal2
-      LDA.b $04 : ORA.b #$08 : BRA .zora_attr ; Pal 4 electric blue
-    .zora_pal2
-      LDA.b $04 : ORA.b #$04                 ; Pal 2 electric gold
+    LDA.b #$10 : JSL !Form_OamAllocC
+    LDA.b $1A : AND.b #$04 : BEQ .zora_tile_80
+      LDA.b #$B7 : BRA .zora_set_tile
+    .zora_tile_80
+      LDA.b #$80
+    .zora_set_tile
+    STA.b $0C
+    LDA.l ZoraBarrier_Timer : AND.b #$02 : BEQ .zora_pal1
+      LDA.b $04 : ORA.b #$04 : BRA .zora_attr ; Pal 2 electric ice-cyan
+    .zora_pal1
+      LDA.b $04 : ORA.b #$02                 ; Pal 1 electric gold-white
     .zora_attr
     STA.b $0D
-    LDA.b #$B2 : STA.b $0C
     STZ.b $0E
-
-    LDA.b #$10 : JSL !Form_OamAllocC
     LDY.b #$00 : LDX.b #$00
     LDA.b $1A : LSR #2 : AND.b #$07 : STA.b $07
     .zora_spark_loop
@@ -1302,42 +1315,72 @@ FormAnim_PoseOamHook:
       CPX.b #$04 : BCC .zora_spark_loop
 
   .chk_bunny_vfx
-  LDA.l !Form_CurrentMask : CMP.b #$04 : BNE .chk_minish_vfx
-  LDA.l BunnyHop_Timer : BEQ .chk_minish_vfx
-  CMP.b #12 : BCS .draw_bunny_dust
-  CMP.b #$03 : BCS .chk_minish_vfx
-  .draw_bunny_dust
-    ; --- H. Bunny Hood Long-Leap Takeoff/Landing Dust Puffs (Region B) ---
+  LDA.l !Form_CurrentMask : CMP.b #$04 : BEQ + : BRL .chk_minish_vfx : +
+  LDA.l BunnyHop_Timer : BNE + : BRL .chk_minish_vfx : +
+  CMP.b #11 : BCS .bunny_takeoff_dust
+  CMP.b #$04 : BCC + : BRL .chk_minish_vfx : +
+  ; Landing frames (timer 3..1): $A9 -> $CF -> $DF, outward drift 0..2
+    LDA.b #$03 : SEC : SBC.l BunnyHop_Timer : STA.b $07
+    LDA.l BunnyHop_Timer
+    CMP.b #$03 : BEQ .bunny_t_a9
+    CMP.b #$02 : BEQ .bunny_t_cf
+    BRA .bunny_t_df
+  .bunny_takeoff_dust
+    ; Takeoff frames (timer 16..11): $A9 -> $CF -> $DF, outward drift 0..2
+    LDA.b #16 : SEC : SBC.l BunnyHop_Timer
+    BPL + : LDA.b #$00 : +
+    LSR A
+    CMP.b #$03 : BCC + : LDA.b #$02 : +
+    STA.b $07
+    LDA.l BunnyHop_Timer
+    CMP.b #14 : BCS .bunny_t_a9
+    CMP.b #12 : BCS .bunny_t_cf
+  .bunny_t_df : LDA.b #$DF : BRA .bunny_draw
+  .bunny_t_cf : LDA.b #$CF : BRA .bunny_draw
+  .bunny_t_a9 : LDA.b #$A9
+  .bunny_draw
+    ; --- H. Bunny Hood Long-Leap Twin Vanilla Dust Clouds (Region B, Pal 2 $04) ---
+    PHA ; save tile ID across JSL !Form_OamAllocB
     REP #$20
     LDA.b $22 : SEC : SBC.b $E2 : CLC : ADC.w #$0004 : STA.b $00
     LDA.b $20 : SEC : SBC.b $E8 : CLC : ADC.w #$000C : STA.b $02
     SEP #$20
-    LDA.b $04 : ORA.b #$04 : STA.b $0D
-    LDA.b #$86 : STA.b $0C
-    STZ.b $0E
     LDA.b #$08 : JSL !Form_OamAllocB
+    PLA : STA.b $0C                        ; $A9 / $CF / $DF AFTER alloc
+    LDA.b $04 : ORA.b #$04 : STA.b $0D     ; Pal 2 vanilla DashDust white/sky
+    STZ.b $0E
     LDY.b #$00 : LDX.b #$00
-    LDA.b #$FA : STA.b $0A : STZ.b $0B
+    ; Slot 0: Left puff (-7 - drift, 0)
+    LDA.b #$F9 : SEC : SBC.b $07 : STA.b $0A
+    STZ.b $0B
     JSR FormAbilities_EmitOamSlot
-    LDA.b #$06 : STA.b $0A : STZ.b $0B
+    ; Slot 1: Right puff (+7 + drift, 0), mirrored H-flip ($40)
+    LDA.b $0D : EOR.b #$40 : STA.b $0D
+    LDA.b #$07 : CLC : ADC.b $07 : STA.b $0A
+    STZ.b $0B
     JSR FormAbilities_EmitOamSlot
 
   .chk_minish_vfx
   LDA.l !Form_CurrentMask : CMP.b #$05 : BNE .vfx_exit
   LDA.l MinishScurry_Timer : CMP.b #$04 : BCC .vfx_exit
-    ; --- I. Minish Scurry-Roll Trailing Dust Puff (Region B) ---
+    ; --- I. Minish Scurry-Roll Trailing Dust Puff (Region B, $CF/$DF Pal 2) ---
     REP #$20
     LDA.b $22 : SEC : SBC.b $E2 : CLC : ADC.w #$0004 : STA.b $00
     LDA.b $20 : SEC : SBC.b $E8 : CLC : ADC.w #$000B : STA.b $02
     SEP #$20
-    LDA.b $04 : ORA.b #$04 : STA.b $0D
-    LDA.b #$86 : STA.b $0C
-    STZ.b $0E
     ; Opposite facing dir (U->+6Y, D->-6Y, L->+6X, R->-6X) using dir ^ 2!
     LDA.l MinishScurry_Dir : EOR.b #$02 : LSR A : AND.b #$03 : TAX
     LDA.l FormAbilities_WolfSlashX, X : STA.b $0A
     LDA.l FormAbilities_WolfSlashY, X : STA.b $0B
     LDA.b #$04 : JSL !Form_OamAllocB
+    LDA.l MinishScurry_Timer : CMP.b #$09 : BCS +
+      LDA.b #$DF : BRA ++
+    +
+      LDA.b #$CF
+    ++
+    STA.b $0C
+    LDA.b $04 : ORA.b #$04 : STA.b $0D     ; Pal 2 white/sky dust
+    STZ.b $0E
     LDY.b #$00 : LDX.b #$00
     JSR FormAbilities_EmitOamSlot
 
@@ -1348,6 +1391,27 @@ FormAnim_PoseOamHook:
   SEP #$20
   PLY : PLX
   RTL
+}
+
+; Loads Wolf Scent crisp sparkle tile ($C7/$80) & Gold/Cyan attr ($02/$04) AFTER JSL !Form_OamAllocC.
+; In: M=8, X=8, $04 = OAM priority base. Out: $0C/$0D/$0E set, Y=0, X=0; preserves $00..$0B.
+FormAbilities_LoadScentOamTileAttr:
+{
+  LDA.b $1A : AND.b #$08 : BEQ +
+    LDA.b #$C7 : BRA ++
+  +
+    LDA.b #$80
+  ++
+  STA.b $0C
+  LDA.b $1A : AND.b #$04 : BEQ +
+    LDA.b $04 : ORA.b #$02 : BRA ++      ; Pal 1 gold glint
+  +
+    LDA.b $04 : ORA.b #$04                 ; Pal 2 cyan glint
+  ++
+  STA.b $0D
+  STZ.b $0E
+  LDY.b #$00 : LDX.b #$00
+  RTS
 }
 
 ; Writes 1 OAM slot with clean 16-bit screen-edge clipping.
@@ -1374,7 +1438,8 @@ FormAbilities_EmitOamSlot:
   CLC : ADC.w #$000F : CMP.w #$010F : BCS .off_pop2
   SEP #$20
   PLA : STA.b ($90), Y : INY
-  PLA : AND.b #$01 : ORA.b $0E : STA.b $0F
+  PLA : AND.b #$01 : STA.b $0F
+  LDA.b $0E : AND.b #$02 : ORA.b $0F : STA.b $0F ; hard mask: bits 2..7 NEVER leak into hi-table
   PLA : STA.b ($90), Y : INY
   PLA
   LDA.b $0C : STA.b ($90), Y : INY
@@ -1461,7 +1526,7 @@ FormAbilities_HandleBButton:
     LDA.b #14 : STA.l WolfPounce_Timer : STA.l FormAnim_Timer
     LDA.b #22 : STA.l WolfPounce_CD
     LDA.b $2F : STA.l WolfPounce_Dir
-    LDA.b #$13 : STA.l FormAnim_Pose
+    LDA.b #$1C : STA.l FormAnim_Pose
     LDA.b #$00 : STA.l FormAnim_Frame
     LDA.b #$01 : STA.b $24 : STZ.b $25
 
@@ -1641,7 +1706,7 @@ FormAbilities_HandleXButton:
       LDA.b #24  : STA.l WolfHowl_Timer : STA.l FormAnim_Timer
       LDA.b #36  : STA.l FormAction_Cooldown
       LDA.b #180 : STA.l WolfScent_Timer
-      LDA.b #$0B : STA.l FormAnim_Pose
+      LDA.b #$1E : STA.l FormAnim_Pose
       LDA.b #$00 : STA.l FormAnim_Frame
 
       ; 40px sonic howl stun/knockback
@@ -1997,6 +2062,94 @@ DekuBubble_TriggerCastPose:
   PLP
   RTL
 }
+
+; ==============================================================================
+; 9. FormAbilities_NmiUpload & Wolf Custom 16x16 VFX Art ($0300 B)
+; ==============================================================================
+; Chained from GustJar_NmiUpload (Items/gust_jar.asm) when !GustJarState == 0.
+; Streams active 16x16 Wolf Claw Swipe or Twin Howl Sonic Ripple frame (128 B)
+; into Shield VRAM slot $4070/$4170 (OAM tile $07). Safe because Wolf hides Shield.
+; Entry: M=8, X=16, DBR=$00; DMA0=$1801, VMAIN=$80.
+; Exit:  A, X, Y, P, DBR preserved; $4304=#$7E & $4302=$0ADC restored.
+FormAbilities_NmiUpload:
+{
+  PHP : PHA
+  LDA.l !Form_CurrentMask : CMP.b #$03 : BNE .fast_exit
+  LDA.l WolfPounce_Timer : ORA.l WolfHowl_Timer : BEQ .fast_exit
+  LDA.b $10
+  CMP.b #$07 : BEQ .mod_ok
+  CMP.b #$09 : BEQ .mod_ok
+  CMP.b #$0B : BEQ .mod_ok
+.fast_exit
+  PLA : PLP
+  RTL
+
+.mod_ok
+  SEP #$20 : REP #$10
+  PHX : PHY
+
+  ; Select 16x16 frame (0..5):
+  ;   WolfPounce_Timer != 0: Side (dir & 4) -> 0/1, U/D -> 2/3; sweep (+1) when timer <= 8.
+  ;   Else (WolfHowl_Timer != 0): 4 early (timer >= 15), 5 expanded (timer < 15).
+  LDA.l WolfPounce_Timer : BEQ .howl_frame
+    LDA.l WolfPounce_Dir : AND.b #$04 : BEQ .pounce_ud
+      LDA.b #$00 : BRA .pounce_phase
+    .pounce_ud
+      LDA.b #$02
+    .pounce_phase
+    PHA
+    LDA.l WolfPounce_Timer : CMP.b #$09 : BCS .pounce_onset
+      PLA : INC A : BRA .have_frame
+    .pounce_onset
+      PLA : BRA .have_frame
+
+  .howl_frame
+    LDA.l WolfHowl_Timer : CMP.b #15 : BCS .howl_early
+      LDA.b #$05 : BRA .have_frame
+    .howl_early
+      LDA.b #$04
+
+  .have_frame
+  REP #$20
+  AND.w #$00FF : ASL #7
+  CLC : ADC.w #WolfVfxGfx : TAY
+  SEP #$20
+
+  LDA.b #WolfVfxGfx>>16 : STA.w $4304
+
+  ; Top row (64 B: TL + TR) -> VRAM $4070 (OAM tile $07 top)
+  LDX.w #$4070 : STX.w $2116
+  STY.w $4302
+  LDX.w #$0040 : STX.w $4305
+  LDA.b #$01 : STA.w $420B
+
+  ; Bottom row (64 B: BL + BR) -> VRAM $4170 (OAM tile $07 bottom)
+  LDX.w #$4170 : STX.w $2116
+  REP #$20
+  TYA : CLC : ADC.w #$0040 : STA.w $4302
+  SEP #$20
+  LDX.w #$0040 : STX.w $4305
+  LDA.b #$01 : STA.w $420B
+
+if defined("NMI_CUSTOM_DMA_WRAM_DEFINED")
+  LDA.b #$01 : STA.l Nmi_CustomDmaUsed
+endif
+  ; Restore DMA0 bank ($7E) and animated BG tile source ($0ADC)
+  LDA.b #$7E : STA.w $4304
+  REP #$20
+  LDA.w $0ADC : STA.w $4302
+  SEP #$20
+
+  PLY : PLX
+  PLA : PLP
+  RTL
+}
+
+WolfVfxGfx:
+  incbin "gfx/wolf_vfx.4bpp"
+WolfVfxGfxEnd:
+assert WolfVfxGfxEnd-WolfVfxGfx == $0300, "Wolf VFX GFX must be 6 x 128 B frames (768 B)"
+assert (WolfVfxGfx>>16) == ((WolfVfxGfxEnd-1)>>16), "Wolf VFX DMA source crossed Bank $6E"
 
 FormAbilities_Bank6EEnd:
 print "End of Masks/form_abilities.asm   ", pc, " (free: ", dec($6F0000-FormAbilities_Bank6EEnd), " bytes)"

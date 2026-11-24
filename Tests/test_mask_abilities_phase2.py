@@ -39,6 +39,41 @@ from _lakesnes_cache import find_lakesnes, load_lakesnes_lib  # noqa: E402
 from d4_compiled_fight_check import Cpu, Fixture  # noqa: E402
 
 
+class NmiDmaFixture(Fixture):
+    """Fixture subclass that records PPU DMA transfers ($2116/$430x/$420B)."""
+
+    def __init__(self, lib, rom: bytes, labels: dict[str, int]):
+        super().__init__(lib, rom, labels)
+        self.hw_regs: dict[int, int] = {}
+        self.dma_transfers: list[tuple[int, int, int, bytes]] = []
+
+    def read(self, a: int) -> int:
+        lo = a & 0xFFFF
+        if (a >> 16) in (0x00, 0x80) and (0x2100 <= lo <= 0x21FF or 0x4200 <= lo <= 0x43FF):
+            return self.hw_regs.get(lo, 0)
+        return super().read(a)
+
+    def write(self, a: int, v: int) -> None:
+        lo = a & 0xFFFF
+        if (a >> 16) in (0x00, 0x80) and (0x2100 <= lo <= 0x21FF or 0x4200 <= lo <= 0x43FF):
+            self.hw_regs[lo] = v & 0xFF
+            if lo == 0x420B and (v & 0x01):
+                vram_addr = self.hw_regs.get(0x2116, 0) | (self.hw_regs.get(0x2117, 0) << 8)
+                src = (
+                    self.hw_regs.get(0x4302, 0)
+                    | (self.hw_regs.get(0x4303, 0) << 8)
+                    | (self.hw_regs.get(0x4304, 0) << 16)
+                )
+                size = self.hw_regs.get(0x4305, 0) | (self.hw_regs.get(0x4306, 0) << 8)
+                if size == 0:
+                    size = 0x10000
+                pc = ((src >> 16) & 0x7F) * 0x8000 + (src & 0x7FFF)
+                self.dma_transfers.append((vram_addr, src, size, bytes(self.rom[pc : pc + size])))
+                self.hw_regs[0x420B] = 0
+            return
+        super().write(a, v)
+
+
 def _parse_sym(sym_path: Path) -> dict[str, int]:
     labels: dict[str, int] = {}
     section = None
@@ -185,16 +220,24 @@ class MaskAbilitiesPhase2Tests(unittest.TestCase):
 
     def _run_oam_hook(self, f: Fixture, y_pose: int = 0x00) -> dict[str, int]:
         alloc_calls = {"B": [], "C": []}
+        oam_slots: list[dict[str, int]] = []
+
+        def _clobber_and_set(fx: Fixture, region: str, low_base: int, hi_base: int) -> None:
+            req = fx.cpu.a & 0xFF
+            alloc_calls[region].append(req)
+            # Exact $0DBB0A clobber contract: STA $0E, STZ $0F, wraparound STY $0C : STZ $0D
+            fx.put(0x0E, req)
+            fx.put(0x0F, 0x00)
+            fx.put(0x0C, 0x04)
+            fx.put(0x0D, 0x00)
+            fx.word(0x90, low_base)
+            fx.word(0x92, hi_base)
 
         def stub_alloc_b(fx: Fixture) -> None:
-            alloc_calls["B"].append(fx.cpu.a & 0xFF)
-            fx.word(0x90, 0x09D0)
-            fx.word(0x92, 0x0A54)
+            _clobber_and_set(fx, "B", 0x09D0, 0x0A54)
 
         def stub_alloc_c(fx: Fixture) -> None:
-            alloc_calls["C"].append(fx.cpu.a & 0xFF)
-            fx.word(0x90, 0x0800)
-            fx.word(0x92, 0x0A20)
+            _clobber_and_set(fx, "C", 0x0800, 0x0A20)
 
         res = _run_until(
             f,
@@ -207,7 +250,28 @@ class MaskAbilitiesPhase2Tests(unittest.TestCase):
             },
         )
         self.assertEqual(res, "RETURN")
-        return {"alloc": alloc_calls, "y": f.cpu.y & 0xFF, "dp02": f.get(0x02)}
+        # Verify EVERY emitted hi-table byte strictly masks bits 2..7 (0xFC == 0)!
+        bases = {"B": (0x09D0, 0x0A54), "C": (0x0800, 0x0A20)}
+        for reg, reqs in alloc_calls.items():
+            low_b, hi_b = bases[reg]
+            for req in reqs:
+                n_slots = req // 4
+                for i in range(n_slots):
+                    hi = f.get(hi_b + i)
+                    self.assertEqual(
+                        hi & 0xFC,
+                        0x00,
+                        f"Region {reg} slot {i} hi-table leaked upper bits: {hi:#04x}",
+                    )
+                    oam_slots.append({
+                        "reg": reg,
+                        "x": f.get(low_b + i * 4),
+                        "y": f.get(low_b + i * 4 + 1),
+                        "tile": f.get(low_b + i * 4 + 2),
+                        "attr": f.get(low_b + i * 4 + 3),
+                        "hi": hi,
+                    })
+        return {"alloc": alloc_calls, "slots": oam_slots, "y": f.cpu.y & 0xFF, "dp02": f.get(0x02)}
 
     def test_allocation_and_clear_all_48_bytes(self) -> None:
         self.assertEqual(self._sym("FormAbilities_WramStart"), 0x7ECF60)
@@ -324,14 +388,15 @@ class MaskAbilitiesPhase2Tests(unittest.TestCase):
             self.assertEqual(f.cpu.a & 0xFF, 0x10, "Wolf B must never leak sword")
             self.assertEqual(f.get(self._sym("WolfPounce_Timer")), 14)
             self.assertEqual(f.get(self._sym("WolfPounce_CD")), 22)
-            self.assertEqual(f.get(self._sym("FormAnim_Pose")), 0x13)
+            self.assertEqual(f.get(self._sym("FormAnim_Pose")), 0x1C)
             self.assertEqual(f.get(0x0B7C), 0x02)  # +2px Right drag
             self.assertEqual(f.get(0x0E50 + 0), 0x02)  # 2 dmg dealt
             self.assertEqual(f.get(0x0E50 + 1), 0x04)  # behind untouched
 
-            # Verify Pose $13 -> $0E transition & Z-arc restore in FormAnim_PoseOamHook
+            # Verify Pose $1C (frames 0..2) -> $0E (frame 1), Z-arc restore, and 16x16 tile $07 claw OAM
             poses = []
             max_z = 0
+            claw_slots = []
             for _ in range(14):
                 f.word(0x0B7C, 0)
                 f.word(0x0B7E, 0)
@@ -345,14 +410,21 @@ class MaskAbilitiesPhase2Tests(unittest.TestCase):
                 if t > 0:
                     poses.append(oam["y"])
                     max_z = max(max_z, f.get(0x24))
-                    self.assertIn(8, oam["alloc"]["C"], "Wolf Pounce must emit 2 Region C sparkles")
-            self.assertIn(0x13, poses)
+                    self.assertEqual(oam["alloc"]["C"], [4], "Wolf Pounce must allocate 1 Region C 16x16 claw slot")
+                    claw = [s for s in oam["slots"] if s["reg"] == "C"][0]
+                    self.assertEqual(claw["tile"], 0x07)
+                    self.assertEqual(claw["hi"] & 0x02, 0x02)
+                    self.assertEqual(claw["attr"] & 0xCE, 0x04)  # Right: Pal 2 ($04), no H/V flip
+                    claw_slots.append(claw)
+            self.assertIn(0x1C, poses)
             self.assertIn(0x0E, poses)
+            self.assertNotIn(0x13, poses)
             self.assertEqual(max_z, 5)
+            self.assertGreaterEqual(len(claw_slots), 10)
             self.assertEqual(f.get(self._sym("WolfPounce_Timer")), 0)
             self.assertEqual(f.get(self._sym("FormAnim_Pose")), 0xFF)
 
-            # X press -> Howl (1 MP, Pose $0B, 40px stun, WolfScent_Timer=180)
+            # X press -> Howl (1 MP, Pose $1E frame 0, 40px stun, WolfScent_Timer=180)
             f.put(0x0E50 + 1, 0x04)
             f.put(0x0DD0 + 1, 0x09)
             f.put(0x0D10 + 1, 0xF8)  # 24px West
@@ -362,25 +434,45 @@ class MaskAbilitiesPhase2Tests(unittest.TestCase):
             self.assertEqual(f.get(0x7EF36E), 0x01)
             self.assertEqual(f.get(self._sym("WolfHowl_Timer")), 24)
             self.assertEqual(f.get(self._sym("WolfScent_Timer")), 180)
-            self.assertEqual(f.get(self._sym("FormAnim_Pose")), 0x0B)
+            self.assertEqual(f.get(self._sym("FormAnim_Pose")), 0x1E)
+            self.assertEqual(f.get(self._sym("FormAnim_Frame")), 0x00)
             self.assertEqual(f.get(0x0DD0 + 1), 0x0B)  # stunned!
 
-            # OAM emits both 4-slot sonic howl ring + 2-slot on-screen Ranch dig beacon
+            # OAM emits both 2x 16x16 twin sonic ripples ($07, 8B) + 2-slot Ranch dig beacon ($C7/$80, 8B)
             oam = self._run_oam_hook(f, y_pose=0x00)
-            self.assertIn(16, oam["alloc"]["C"])
-            self.assertIn(8, oam["alloc"]["C"])
+            self.assertEqual(oam["alloc"]["C"], [8, 8])
+            c_slots = [s for s in oam["slots"] if s["reg"] == "C"]
+            # Remember second alloc reuses stub_alloc_c base in unit harness, check both individually too:
+            f.put(self._sym("WolfScent_Timer"), 0)
+            howl_only = self._run_oam_hook(f, y_pose=0x00)
+            self.assertEqual(howl_only["alloc"]["C"], [8])
+            h_slots = [s for s in howl_only["slots"] if s["reg"] == "C"]
+            self.assertEqual([(s["tile"], s["hi"] & 0x02, s["attr"] & 0xCE) for s in h_slots], [
+                (0x07, 0x02, 0x04),   # Left (( normal Pal 2
+                (0x07, 0x02, 0x44),   # Right )) H-flipped Pal 2
+            ])
+            f.put(self._sym("WolfScent_Timer"), 180)
 
-            # Move camera far away -> offscreen cache emits 1-slot directional compass (4B)
+            # Wolf on-screen at LinkX=0x0020 (CamX=0x0000), cache at $0130 off-screen -> 1-slot compass ($C7/$80, 4B)
             f.put(self._sym("WolfHowl_Timer"), 0)
-            f.word(0xE2, 0x0400)
+            f.word(0x22, 0x0020)
+            f.word(0xE2, 0x0000)
             oam = self._run_oam_hook(f, y_pose=0x00)
             self.assertEqual(oam["alloc"]["C"], [4])
+            scent_s = [s for s in oam["slots"] if s["reg"] == "C"][0]
+            self.assertIn(scent_s["tile"], (0xC7, 0x80))
+            self.assertIn(scent_s["attr"] & 0x0E, (0x02, 0x04))
+            self.assertEqual(scent_s["hi"] & 0x02, 0x00)
 
-            # Collect Ranch cache -> emits 1-slot fallback sniff glint (4B)
+            # Collect Ranch cache -> emits 1-slot fallback sniff glint ($C7/$80, 4B)
             f.put(0x7EF3A0, 0x01)
+            f.word(0x22, 0x0110)
             f.word(0xE2, 0x00A0)
             oam = self._run_oam_hook(f, y_pose=0x00)
             self.assertEqual(oam["alloc"]["C"], [4])
+            sniff_s = [s for s in oam["slots"] if s["reg"] == "C"][0]
+            self.assertIn(sniff_s["tile"], (0xC7, 0x80))
+            self.assertEqual(sniff_s["hi"] & 0xFC, 0x00)
 
             # Insufficient MP test on Wolf X
             f.put(0x7EF36E, 0x00)
@@ -423,7 +515,11 @@ class MaskAbilitiesPhase2Tests(unittest.TestCase):
             oam = self._run_oam_hook(f, y_pose=0x00)
             self.assertEqual(oam["y"], 0x14)
             self.assertEqual(oam["dp02"], 0x00)
-            self.assertEqual(oam["alloc"]["C"], [16])  # 4 orbiting sparks
+            self.assertEqual(oam["alloc"]["C"], [16])  # 4 orbiting stars ($B7/$80)
+            z_slots = [s for s in oam["slots"] if s["reg"] == "C"]
+            self.assertEqual(len(z_slots), 4)
+            self.assertIn(z_slots[0]["tile"], (0xB7, 0x80))
+            self.assertIn(z_slots[0]["attr"] & 0x0E, (0x02, 0x04))
 
             # Tick all 36 frames -> Pose $14 ends cleanly at 10, $037B restores at 36
             for i in range(36):
@@ -500,6 +596,7 @@ class MaskAbilitiesPhase2Tests(unittest.TestCase):
 
             max_z = 0
             dragged_right = False
+            bunny_tiles = {}
             for _ in range(16):
                 f.word(0x0B7C, 0)
                 f.word(0x0B7E, 0)
@@ -509,13 +606,27 @@ class MaskAbilitiesPhase2Tests(unittest.TestCase):
                     dragged_right = True
                 f.put(0x24, 0xFF)
                 f.put(0x25, 0xFF)
-                t = f.get(self._sym("BunnyHop_Timer"))
                 oam = self._run_oam_hook(f, y_pose=0x00)
+                t = f.get(self._sym("BunnyHop_Timer"))
                 if t > 0:
                     max_z = max(max_z, f.get(0x24))
                     self.assertEqual(oam["y"], 0x1C)
-                    if t >= 12 or t <= 2:
+                    if t >= 11 or t <= 3:
                         self.assertEqual(oam["alloc"]["B"], [8])
+                        bs = [s for s in oam["slots"] if s["reg"] == "B"]
+                        self.assertEqual(bs[0]["hi"] & 0x02, 0x00)
+                        self.assertEqual(bs[1]["hi"] & 0x02, 0x00)
+                        self.assertEqual(bs[0]["attr"] & 0x4E, 0x04)  # Left normal Pal 2
+                        self.assertEqual(bs[1]["attr"] & 0x4E, 0x44)  # Right H-flip Pal 2
+                        bunny_tiles[t] = bs[0]["tile"]
+                    else:
+                        self.assertEqual(oam["alloc"]["B"], [])
+            self.assertEqual(bunny_tiles.get(15), 0xA9)
+            self.assertEqual(bunny_tiles.get(12), 0xCF)
+            self.assertEqual(bunny_tiles.get(11), 0xDF)
+            self.assertEqual(bunny_tiles.get(3), 0xA9)
+            self.assertEqual(bunny_tiles.get(2), 0xCF)
+            self.assertEqual(bunny_tiles.get(1), 0xDF)
             self.assertEqual(max_z, 12)
             self.assertTrue(dragged_right)
             self.assertEqual(f.get(self._sym("BunnyHop_Timer")), 0)
@@ -612,6 +723,78 @@ class MaskAbilitiesPhase2Tests(unittest.TestCase):
             self.assertEqual(f.get(0x24), 0x00)
         finally:
             f.close()
+
+    def test_wolf_nmi_upload_vram07(self) -> None:
+        vfx_bin = (ROOT / "Masks/gfx/wolf_vfx.4bpp").read_bytes()
+        self.assertEqual(len(vfx_bin), 0x300)
+        nmi_entry = self._sym("FormAbilities_NmiUpload")
+        gust_nmi = self._sym("GustJar_NmiUpload")
+
+        # 1. Inactive / wrong mask / Gust Jar active -> 0 Wolf VRAM $4070/$4170 transfers, A/X/Y preserved
+        for mask_id, pounce_t, howl_t, gust_s, use_gust in (
+            (0x00, 10, 0, 0, False),
+            (0x03, 0, 0, 0, False),
+            (0x03, 10, 0, 1, True),
+        ):
+            fx = NmiDmaFixture(self.lib, self.rom, self.syms)
+            try:
+                fx.put(0x10, 0x09)
+                fx.put(0x02B2, mask_id)
+                fx.put(self._sym("WolfPounce_Timer"), pounce_t)
+                fx.put(self._sym("WolfHowl_Timer"), howl_t)
+                fx.put(0x0273, gust_s)
+                res = _run_until(
+                    fx,
+                    gust_nmi if use_gust else nmi_entry,
+                    db=0x00,
+                    x16=True,
+                    a=0x5A,
+                    x=0x1234,
+                    y=0x5678,
+                )
+                self.assertEqual(res, "RETURN")
+                if use_gust:
+                    self.assertNotIn(0x4070, [t[0] for t in fx.dma_transfers])
+                    self.assertNotIn(0x4170, [t[0] for t in fx.dma_transfers])
+                else:
+                    self.assertEqual(fx.dma_transfers, [])
+                self.assertEqual((fx.cpu.a & 0xFF, fx.cpu.x, fx.cpu.y), (0x5A, 0x1234, 0x5678))
+            finally:
+                fx.close()
+
+        # 2. All 6 frames (0..5) via full GustJar_NmiUpload chain stream exact 128 B into $4070/$4170
+        cases = [
+            # (label, facing_dir, pounce_t, howl_t, exp_frame)
+            ("side_claw_onset", 0x06, 12, 0, 0),
+            ("side_claw_sweep", 0x04, 6, 0, 1),
+            ("vert_claw_onset", 0x02, 10, 0, 2),
+            ("vert_claw_sweep", 0x00, 7, 0, 3),
+            ("howl_early", 0x02, 0, 18, 4),
+            ("howl_expanded", 0x02, 0, 8, 5),
+        ]
+        for label, dir_v, pounce_t, howl_t, exp_frame in cases:
+            with self.subTest(nmi=label):
+                fx = NmiDmaFixture(self.lib, self.rom, self.syms)
+                try:
+                    fx.put(0x10, 0x09)
+                    fx.put(0x02B2, 0x03)
+                    fx.put(0x0273, 0x00)
+                    fx.put(self._sym("WolfPounce_Timer"), pounce_t)
+                    fx.put(self._sym("WolfPounce_Dir"), dir_v)
+                    fx.put(self._sym("WolfHowl_Timer"), howl_t)
+                    fx.word(0x0ADC, 0xBEEF)
+                    res = _run_until(fx, gust_nmi, db=0x00, x16=True, a=0x77, x=0xCAFE, y=0xBABE)
+                    self.assertEqual(res, "RETURN")
+                    self.assertEqual([t[0] for t in fx.dma_transfers], [0x4070, 0x4170])
+                    self.assertEqual([t[2] for t in fx.dma_transfers], [64, 64])
+                    uploaded = fx.dma_transfers[0][3] + fx.dma_transfers[1][3]
+                    expected = vfx_bin[exp_frame * 128 : (exp_frame + 1) * 128]
+                    self.assertEqual(uploaded, expected)
+                    self.assertEqual(fx.hw_regs[0x4304], 0x7E)
+                    self.assertEqual(fx.hw_regs[0x4302] | (fx.hw_regs[0x4303] << 8), 0xBEEF)
+                    self.assertEqual((fx.cpu.a & 0xFF, fx.cpu.x, fx.cpu.y), (0x77, 0xCAFE, 0xBABE))
+                finally:
+                    fx.close()
 
 
 if __name__ == "__main__":
