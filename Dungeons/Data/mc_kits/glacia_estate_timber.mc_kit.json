@@ -19,6 +19,7 @@
     "glacia_cave_art17"
   ],
   "donors": {
+    "dark_castle": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/MinishDarkHyruleCastle.png",
     "linkshouse_north": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/dungeon_wall_completion_2026-11-05/glacia-door-source-reference-v1/wood-native-north-frame32.png",
     "linkshouse_south": "/Users/scawful/.context/projects/oracle-of-secrets/scratchpad/handoffs/dungeon_wall_completion_2026-11-05/glacia-door-source-reference-v1/wood-native-south-frame32.png",
     "md04": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_dungeon_04.png",
@@ -33,7 +34,7 @@
   },
   "palette_splices": [
     {
-      "role": "Row 2 LOW - Frozen-Timber Pilasters ($146-$169) & Gargoyle Top Trim ($142-$143)",
+      "role": "Row 2 LOW - MC-A Gothic Stone Pilasters ($146-$169) & Gargoyle Top Trim ($142-$143)",
       "first": 0,
       "words": [
         "$30E5",
@@ -46,7 +47,7 @@
       ]
     },
     {
-      "role": "Row 2 HIGH - Frozen-Timber Doors, Iron Shutters, Keyholes & Bombable Planks",
+      "role": "Row 2 HIGH - MC-A Gothic Stone Doors, Iron Shutters, Keyholes & Bombable Masonry",
       "first": 8,
       "words": [
         "$30E5",
@@ -59,7 +60,7 @@
       ]
     },
     {
-      "role": "Row 5 HIGH - Glacia Estate Frozen-Timber Walls (#283860..#F8F8F8, zero purple drift)",
+      "role": "Row 5 HIGH - Glacia Estate MC-A Frosted Stone Walls (#283860..#F8F8F8, zero purple drift)",
       "first": 53,
       "words": [
         "$30E5",
@@ -72,7 +73,7 @@
       ]
     },
     {
-      "role": "Row 7 HIGH[3..4] - Diagonal Coping Match Against Cyan Snowy Roof ($3C15)",
+      "role": "Row 7 HIGH[3..4] - Legacy Coping Slot Preserved",
       "first": 85,
       "words": [
         "$5DEE",
@@ -80,5 +81,5 @@
       ]
     }
   ],
-  "source_attribution": "OMEGA PRODUCTIONS (linkshouse.PNG crop rows 8-31 preserved in scratchpad handoff packet glacia-door-source-reference-v1) + Nintendo/Capcom MC lock/shutter plates from md04/ex24."
+  "source_attribution": "Nintendo/Capcom MinishDarkHyruleCastle.png Gothic Castle stone arches/pilasters/masonry + MCGFX/TempleOfDroplets1.png frost icicles + md04/ex24 MC lock/shutter plates."
 }

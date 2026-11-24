@@ -1007,7 +1007,9 @@ def _overlay_bomb_crack(plank: list[list[int]], vanilla_crack: list[list[int]]) 
 
 
 def extract_glacia_estate(spec: dict, rom_path: Path) -> None:
-    """Build Yaze-editable Minish Cap frozen-timber door + pilaster sheets for Glacia Estate ($82)."""
+    """Build Yaze-editable MC-A Gothic Stone door + pilaster sheets for Glacia Estate ($82)."""
+    import build_glacia_estate_mca_kit as mca
+
     rom = rom_path.read_bytes()
     ramps = build_palette_ramps(spec)
     donors = {k: Image.open(v).convert("RGB") for k, v in spec["donors"].items()}
@@ -1032,28 +1034,26 @@ def extract_glacia_estate(spec: dict, rom_path: Path) -> None:
     slot5 = load_rom_sheet_3bpp(rom, parse_word(spec["base_door_sheets"]["slot5"]))
     vanilla_s2 = [row[:] if isinstance(row[0], int) else [r[:] for r in row] for row in slot2]
 
-    # 1) Literal Minish Cap Link-house north beam frame (OMEGA PRODUCTIONS linkshouse.PNG rows 8..31)
-    lh_n = donors["linkshouse_north"]
-    wood_map = {
-        (8, 8, 40): 1,
-        (104, 40, 80): 2,
-        (120, 72, 24): 2,
-        (104, 112, 120): 2,
-        (144, 72, 88): 3,
-        (160, 160, 160): 3,
-        (168, 120, 64): 4,
-        (184, 104, 88): 4,
-        (208, 136, 104): 5,
-        (216, 144, 96): 5,
-        (232, 184, 128): 6,
-        (248, 192, 96): 6,
-        (248, 216, 160): 7,
-    }
-    door_ramp = ramps["Row2_HI"]
-    m_088 = _map_rgb_tile(lh_n.crop((0, 8, 8, 16)), wood_map, door_ramp)
-    m_089 = _map_rgb_tile(lh_n.crop((8, 8, 16, 16)), wood_map, door_ramp)
-    m_008 = _map_rgb_tile(lh_n.crop((0, 16, 8, 24)), wood_map, door_ramp)
-    m_018 = _map_rgb_tile(lh_n.crop((0, 24, 8, 32)), wood_map, door_ramp)
+    # 1) Literal Minish Cap Dark Hyrule Castle gothic stone doorway arches & jambs (zero black holes)
+    dhc = donors["dark_castle"]
+    cal_strip = Image.new("RGB", (32 * 9, 32))
+    for i, box in enumerate((
+        (224, 208, 240, 240), (224, 160, 240, 192), (240, 192, 272, 208), (192, 192, 224, 208),
+        (192, 96, 224, 128), (192, 128, 224, 160), (224, 96, 256, 128), (224, 128, 256, 160),
+        (192, 160, 224, 192),
+    )):
+        cal_strip.paste(dhc.crop(box), (i * 32, 0))
+    _, (lo, hi) = mca._quantize_stretch_7(cal_strip)
+
+    def _q_stone_tile(x0: int, y0: int, *, clamp_max: int = 6) -> list[list[int]]:
+        g = mca._quantize_stretch_7(dhc.crop((x0, y0, x0 + 8, y0 + 8)), lo=lo, hi=hi)[0]
+        return [[min(clamp_max, max(1, v)) for v in row] for row in g]
+
+    m_088 = _q_stone_tile(296, 14)
+    m_088[0] = [6 if v >= 5 else v for v in m_088[0]]
+    m_089 = _q_stone_tile(304, 14)
+    m_008 = _q_stone_tile(296, 22)
+    m_018 = _q_stone_tile(296, 30)
 
     # Normal N/S (0x00), Fancy Exit (0x0A), Top/Bottom Shutter arches
     slot2[0x08] = m_088  # $088
@@ -1063,17 +1063,17 @@ def extract_glacia_estate(spec: dict, rom_path: Path) -> None:
     slot2[0x02] = m_088  # $082 shared closed/key/shutter arch outer
     slot2[0x03] = m_089  # $083 shared closed/key/shutter arch center
 
-    # N/S Key (0x1C) & Big Key (0x1E) using exact MC timber jambs + dark steel/silver lock panels
+    # N/S Key (0x1C) & Big Key (0x1E) using exact MC stone jambs + dark steel/silver lock panels
     dl_lock = crop_iron_tiles(donors["md04"], 336, 128, 6, 4, preserve_bright_keyhole=True)
     dbk_t = crop_iron_tiles(donors["md04"], 416, 160, 6, 4, preserve_bright_keyhole=True)
-    slot0[0x00] = m_008         # $000 MC timber jamb upper
-    slot0[0x10] = m_018         # $010 MC timber jamb lower
+    slot0[0x00] = m_008         # $000 MC stone jamb upper
+    slot0[0x10] = m_018         # $010 MC stone jamb lower
     slot0[0x02] = dl_lock[1][2] # $002 keyhole upper
     slot0[0x12] = dl_lock[2][2] # $012 keyhole lower
     slot0[0x01] = dbk_t[1][2]   # $001 Big Key crest upper (Rm $00BB)
     slot0[0x11] = dbk_t[2][2]   # $011 Big Key crest lower (Rm $00BB)
 
-    # N/S Shutter (0x18 / 0x12 / 0x36 / 0x38) — MC timber jambs + seamless horizontal iron slats
+    # N/S Shutter (0x18 / 0x12 / 0x36 / 0x38) — MC stone jambs + seamless horizontal iron slats
     ns_t = crop_iron_tiles(donors["md04"], 400, 0, 4, 2, preserve_bright_keyhole=False)
     slot0[0x24] = m_008  # $024
     slot0[0x34] = m_018  # $034
@@ -1088,7 +1088,7 @@ def extract_glacia_estate(spec: dict, rom_path: Path) -> None:
     slot2[0x31] = m_089  # $0B1
     slot0[0x0C] = m_018  # $00C
 
-    # 2) Rotated 90-deg CCW (exact transpose) W/E MC timber frames, keys & shutters
+    # 2) Rotated 90-deg CCW (exact transpose) W/E MC stone frames, keys & shutters
     m_08a = _transpose_8x8(m_088)
     m_08b = _transpose_8x8(m_089)
     m_009 = _transpose_8x8(m_008)
@@ -1122,25 +1122,34 @@ def extract_glacia_estate(spec: dict, rom_path: Path) -> None:
     slot0[0x1C] = m_00a          # $01C
 
     # 3) Bombable Walls (0x2E) N/S (Rm $00BD) & W/E (Rm $00CC, Rm $00CB)
-    #    Built from glacia_estate_timber Slot-3 wall planks + preserved vanilla crack fissures!
-    #    Note: $0AC and $0AD remain 100% untouched vanilla wall floor trim!
-    t_c1_hv = _flip_8x8(_plank_for_row2(slot3[0x01]), fh=True, fv=True)
-    t_c1_v = _flip_8x8(_plank_for_row2(slot3[0x01]), fh=False, fv=True)
-    t_cb = _plank_for_row2(slot3[0x0B])
-    t_c8 = _plank_for_row2(slot3[0x08])
-    t_c7_hv = _flip_8x8(_plank_for_row2(slot3[0x07]), fh=True, fv=True)
-    t_ca_v = _flip_8x8(_plank_for_row2(slot3[0x0A]), fh=False, fv=True)
+    #    Decoded verbatim from glacia_frozen_timber class 001 (MC-A North wall stone masonry)
+    #    + preserved vanilla crack fissures (Row 5 HI == Row 2 HI word values 1..7 identically)!
+    wdoc = json.loads((REPO / "Dungeons/Data/wall_profiles/glacia_frozen_timber.words.json").read_text())
+    cmap = {parse_word(k): parse_word(v) for k, v in kit.get("char_map", {}).items()}
 
-    b_top0, b_top1 = t_c1_hv, t_c1_v
-    b_mid0, b_mid1 = t_cb, t_c8
-    b_bot0, b_bot1 = t_c7_hv, t_ca_v
-    c_8c = _overlay_bomb_crack(t_c8, vanilla_s2[0x0C])
-    c_8d = _overlay_bomb_crack(t_cb, vanilla_s2[0x0D])
-    c_8e = _overlay_bomb_crack(t_ca_v, vanilla_s2[0x0E])
-    c_8f = _overlay_bomb_crack(t_c7_hv, vanilla_s2[0x0F])
+    def _decode_wall_word(w_str: str) -> list[list[int]]:
+        w = parse_word(w_str)
+        ch = cmap.get(w & 0x3FF, w & 0x3FF)
+        fh, fv = bool(w & 0x4000), bool(w & 0x8000)
+        if 0x0C0 <= ch <= 0x0FF:
+            base_t = slot3[ch - 0x0C0]
+        elif 0x180 <= ch <= 0x1BF:
+            base_t = slot6[ch - 0x180]
+        else:
+            raise RuntimeError(f"Unexpected char 0x{ch:03X} in class 001 for bombable wall")
+        return _flip_8x8(base_t, fh=fh, fv=fv)
+
+    dec_001 = [_decode_wall_word(ws) for ws in wdoc["classes"]["001"]]
+    b_top0, b_top1 = dec_001[0], dec_001[4]
+    b_mid0, b_mid1 = dec_001[1], dec_001[5]
+    b_bot0, b_bot1 = dec_001[2], dec_001[6]
+    c_8c = _overlay_bomb_crack(b_mid0, vanilla_s2[0x0C])
+    c_8d = _overlay_bomb_crack(b_mid1, vanilla_s2[0x0D])
+    c_8e = _overlay_bomb_crack(b_bot0, vanilla_s2[0x0E])
+    c_8f = _overlay_bomb_crack(b_bot1, vanilla_s2[0x0F])
 
     slot2[0x10] = b_top0; slot2[0x11] = b_top1  # $090/$091 N/S outer coping
-    slot2[0x16] = b_mid0; slot2[0x17] = b_mid1  # $096/$097 N/S flank plank
+    slot2[0x16] = b_mid0; slot2[0x17] = b_mid1  # $096/$097 N/S flank brick
     slot2[0x22] = b_bot0; slot2[0x23] = b_bot1  # $0A2/$0A3 N/S flank base
     slot2[0x0C] = c_8c;   slot2[0x0D] = c_8d    # $08C/$08D N/S crack upper
     slot2[0x0E] = c_8e;   slot2[0x0F] = c_8f    # $08E/$08F N/S crack lower
@@ -1151,11 +1160,11 @@ def extract_glacia_estate(spec: dict, rom_path: Path) -> None:
     slot2[0x3C] = _transpose_8x8(c_8c);   slot2[0x3D] = _transpose_8x8(c_8d)    # $0BC/$0BD W/E crack top/mid
     slot2[0x3E] = _transpose_8x8(c_8e);   slot2[0x3F] = _transpose_8x8(c_8f)    # $0BE/$0BF W/E crack inner
 
-    # 4) Slot 5 ($27 base): Convert jagged cyan stalagmites 0x00B6/B7/90/91 ($146-$169)
-    #    into symmetrical carved MC frozen-timber house pilasters while keeping gargoyles ($142-$163) intact!
+    # 4) Slot 5 ($27 base): Symmetrical carved MC-A gothic stone pilasters 0x00B6/B7/90/91 ($146-$169)
+    #    while keeping crystal gargoyles ($142-$163) intact!
     pil_top_l = [row[:6] + [row[5], row[4]] for row in m_088]
-    pil_top_l[0] = [3] + [7] * 7
-    pil_top_l[1] = [4] + [6] * 7
+    pil_top_l[0] = [3] + [6] * 7
+    pil_top_l[1] = [4] + [5] * 7
     pil_mid_l = [[1 if x == 0 else (3 if x >= 6 else row[x]) for x in range(6)] + [5, 4] for row in m_008]
     pil_bot_l = [row[:6] + [4 if row[5] <= 2 else row[5], 4] for row in m_018]
     pil_bot_l[7] = [1] * 8
@@ -1179,6 +1188,17 @@ def extract_glacia_estate(spec: dict, rom_path: Path) -> None:
     slot5[0x21] = _transpose_8x8(pil_mid_l); slot5[0x31] = _transpose_8x8(pil_bot_l)
 
     verify_slot5_no_black_holes(slot5)
+    for mod_idx in (0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x08, 0x09, 0x0A, 0x0C, 0x0D,
+                    0x10, 0x11, 0x12, 0x13, 0x14, 0x18, 0x1C, 0x1D, 0x24, 0x25, 0x26, 0x27,
+                    0x2C, 0x2D, 0x34, 0x35, 0x36, 0x37, 0x3C, 0x3D):
+        for row in slot0[mod_idx]:
+            assert all(1 <= v <= 7 for v in row), f"Black hole in Slot-0 0x{mod_idx:02X}"
+    for mod_idx in (0x02, 0x03, 0x04, 0x05, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F,
+                    0x10, 0x11, 0x12, 0x13, 0x16, 0x17, 0x18, 0x19, 0x22, 0x23, 0x24, 0x25,
+                    0x30, 0x31, 0x32, 0x33, 0x3C, 0x3D, 0x3E, 0x3F):
+        for row in slot2[mod_idx]:
+            assert all(1 <= v <= 7 for v in row), f"Black hole in Slot-2 0x{mod_idx:02X}"
+
     _save_mc_outputs(spec, ramps, slot3, slot6, [("slot0", slot0), ("slot2", slot2), ("slot5", slot5)])
 
 

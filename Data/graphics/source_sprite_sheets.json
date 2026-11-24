@@ -519,6 +519,33 @@
       "worlds": [
         1
       ]
+    },
+    {
+      "global_sheet": "0xE8",
+      "source": "glacia_citadel/glacia_citadel_gE8_slot3.txt",
+      "decoded_sha256": "a3107c904168dba5328c241a68ca4e565b65e8c470a25dae0f842b5ddb79a3cb",
+      "why": "Area $06 D5 Glacia Citadel Slot 3 HIGH (copy of $3D + 39 solid + 2 walk chars for 160px PW tribute citadel); isolated to Area $06.",
+      "worlds": [
+        0
+      ]
+    },
+    {
+      "global_sheet": "0xE9",
+      "source": "glacia_citadel/glacia_citadel_gE9_slot5.txt",
+      "decoded_sha256": "743d7f699ca49e5ce1b756300a761d240fffd84ba53db41bee535015263f442c",
+      "why": "Area $06 D5 Glacia Citadel Slot 5 HIGH (copy of $2E + 21 solid chars for 160px PW tribute citadel + PW $07 stone arch); isolated to Area $06.",
+      "worlds": [
+        0
+      ]
+    },
+    {
+      "global_sheet": "0xF4",
+      "source": "glacia_citadel/glacia_citadel_gF4_slot6.txt",
+      "decoded_sha256": "9de66924756dcef53ac146b48882ce22a4b420231365845057381963745e81d9",
+      "why": "Area $06 D5 Glacia Citadel Slot 6 LOW (copy of $3E + 3 solid + 3 walk lower wall/foundation chars); isolated to Area $06.",
+      "worlds": [
+        0
+      ]
     }
   ]
 }

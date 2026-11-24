@@ -356,6 +356,14 @@ endif
       JMP FindEntrance
   .not_sw80_maku
 
+  ; D5 Glacia Citadel ($06) arched portal ($0DAC/$0DAD at [10..11, 14], cell $0714 -> Ent $34).
+  LDA.w $040A : CMP.w #$0006 : BNE .not_glacia_citadel
+    CPY.w #$0714 : BNE .not_glacia_citadel
+    LDA.b $00 : CMP.w #$00FE : BNE .not_glacia_citadel
+    LDA.b $02 : CMP.w #$00C1 : BNE .not_glacia_citadel
+    JMP FindEntrance
+  .not_glacia_citadel
+
   ; The cabin finishes the ship route and is an exit only.
   ; The east boat drop-in (H1-B at cols 43..44, rows 24..25) is now a native
   ; tt=$20 pit hole routed via OverworldHoleTable / Overworld_ResolvePitDestination -> Ent $08.

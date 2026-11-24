@@ -81,6 +81,14 @@ SPECIAL_ENTRANCE_RULES: list[dict[str, Any]] = [
         "cells": {0x0BD6, 0x0BD8, 0x0956, 0x0958},
         "source": "Overworld/entrances.asm:354-371",
     },
+    {
+        "name": "glacia_06_citadel_arch",
+        "map_id": 0x06,
+        "cells": {0x0714},
+        "tile16s": {0x0DAC},
+        "east_bl_br": (0x00FE, 0x00C1),
+        "source": "Overworld/entrances.asm:359-365",
+    },
 ]
 
 
