@@ -104,46 +104,58 @@ def _lz2_stream_len(buf: bytes | bytearray, pc: int) -> int:
     raise ValueError("Unterminated LZ2 stream")
 
 
-def _paint_grass_meadow_box(g: list[list[int]], x0: int, y0: int, x1: int, y1: int) -> None:
-    """Fill inclusive rectangle (x0..x1, y0..y1) with native grass (0x034) and sand rims (0xF60..0xF67)."""
-    if x1 - x0 < 2 or y1 - y0 < 2:
-        raise ValueError("Meadow box must be at least 3x3")
-    for y in range(y0 + 1, y1):
-        for x in range(x0 + 1, x1):
-            g[y][x] = 0x034
-    for x in range(x0 + 1, x1):
-        g[y0][x] = 0xF60
-        g[y1][x] = 0xF62
-    for y in range(y0 + 1, y1):
-        g[y][x0] = 0xF63
-        g[y][x1] = 0xF61
-    g[y0][x0] = 0xF64
-    g[y0][x1] = 0xF65
-    g[y1][x0] = 0xF66
-    g[y1][x1] = 0xF67
-
-
 def _set_if_open_sea(g: list[list[int]], x: int, y: int, tid: int) -> None:
     if g[y][x] == 0x2C3:
         g[y][x] = tid
+
+
+def _paint_tapered_cols(
+    g: list[list[int]],
+    col_spans: dict[int, list[tuple[int, int]]],
+    tid: int,
+) -> None:
+    """Paint staggered vertical spans of sea current tiles onto open deep water."""
+    for x, spans in col_spans.items():
+        for y0, y1 in spans:
+            for y in range(y0, y1 + 1):
+                _set_if_open_sea(g, x, y, tid)
+
+
+def _paint_tapered_rows(
+    g: list[list[int]],
+    row_spans: dict[int, list[tuple[int, int]]],
+    tid: int,
+) -> None:
+    """Paint staggered horizontal spans of sea current tiles onto open deep water."""
+    for y, spans in row_spans.items():
+        for x0, x1 in spans:
+            for x in range(x0, x1 + 1):
+                _set_if_open_sea(g, x, y, tid)
 
 
 def _build_map_a3(base_grid: list[list[int]]) -> list[list[int]]:
     g = [r[:] for r in base_grid]
     # Seam parity against $A2 c31, $AB r00, and $A4 c00
     g[30][0] = 0xC80
+    g[30][1] = 0xC80
     g[31][0] = 0xC80
     g[31][1] = 0xC80
     g[1][30] = 0x2C3
     g[1][31] = 0x2C3
+    g[30][30] = 0x2C3
+    g[30][31] = 0x2C3
     g[31][30] = 0x387
     g[31][31] = 0xC7C
-    # East Rough Water ($6E West-push): allows Zora Link or KORL, pushes Human back W
-    for y in range(4, 23):
-        for x in range(29, 32):
-            if y == 1 and x >= 30:
-                continue
-            _set_if_open_sea(g, x, y, RGH_W)
+    # East Rough Water ($6E West-push): tapered organic plume feeding into $A4(0..2)
+    _paint_tapered_cols(
+        g,
+        {
+            29: [(9, 13)],
+            30: [(8, 15), (18, 19)],
+            31: [(7, 20)],
+        },
+        RGH_W,
+    )
     return g
 
 
@@ -153,11 +165,7 @@ def _build_map_a4(base_grid: list[list[int]]) -> list[list[int]]:
     for y in range(1, 31):
         for x in range(32):
             g[y][x] = 0x2C3
-    g[30][0] = 0x2C3
-    g[30][1] = 0x2C3
-    g[30][30] = 0x2C3
-    g[30][31] = 0x2C3
-    # South seams matching $AC r00 (387, C7C at 0..1 & 30..31) & $A3/$A5 corners
+    # South seams matching $AD r00 (387, C7C at 0..1 & 30..31)
     g[31][0] = 0x387
     g[31][1] = 0xC7C
     for x in range(2, 30):
@@ -165,84 +173,64 @@ def _build_map_a4(base_grid: list[list[int]]) -> list[list[int]]:
     g[31][30] = 0x387
     g[31][31] = 0xC7C
 
-    # 1. West Organic Bug-Catch Meadow Island (asymmetric stepped silhouette, fill < 0.78 -> CURV-003=0)
-    # Recessed NE shoulder + curving SE peninsula + SW cove bay around walkable meadow
-    for x in range(7, 13):
-        g[6][x] = 0x2D9
-    g[7][6] = 0x2D8
-    for x in range(7, 13):
-        g[7][x] = 0x2BC
-    g[7][13] = 0x2D7
-    g[8][5] = 0x2D8
-    for x in range(6, 14):
-        g[8][x] = 0x2BC
-    g[8][14] = 0x2DC
-    g[9][4] = 0x2DB
-    for x in range(5, 15):
-        g[9][x] = 0x2BC
-    g[9][15] = 0x2DC
-    for y in range(10, 15):
-        g[y][4] = 0x2F5
-        for x in range(5, 16):
-            g[y][x] = 0x2BC
-        g[y][16] = 0x2DD
-    g[15][4] = 0x2DA
-    for x in range(5, 16):
-        g[15][x] = 0x2BC
-    g[15][16] = 0xB04
-    g[16][5] = 0xB13
-    for x in range(6, 15):
-        g[16][x] = 0x2BC
-    g[16][15] = 0x2DD
-    g[17][6] = 0x2F6; g[17][7] = 0x2F6; g[17][8] = 0xB13
-    for x in range(9, 15):
-        g[17][x] = 0x2BC
-    g[17][15] = 0xB04
-    g[18][9] = 0x2F6; g[18][10] = 0x2F6
-    for x in range(11, 14):
-        g[18][x] = 0x2BC
-    g[18][14] = 0xB12
-    g[19][11] = 0x2F6; g[19][12] = 0x2F6; g[19][13] = 0x2F6
+    # 1. West Organic Bug-Catch Meadow Island (curvilinear shoreline + beveled F60..F6B meadow)
+    # Every shoreline, corner bevel, and grass/sand pair strictly follows sw-lyra-sea_kit grammar:
+    # east cliff wall uses <=2 straight rows (0xAFF at y=11..12) curving smoothly via 0x542/0xB0F/0xB08.
+    west_patch: dict[int, dict[int, int]] = {
+        6:  {7: 0x2D9, 8: 0x2D9, 9: 0x2D9, 10: 0x2D9, 11: 0x2D9, 12: 0x2D9},
+        7:  {6: 0x2D8, 7: 0x2BC, 8: 0x2BC, 9: 0x2BC, 10: 0x2BC, 11: 0x2BC, 12: 0x2BC, 13: 0x2D7},
+        8:  {5: 0x2D8, 6: 0x2BC, 7: 0x2BC, 8: 0xB09, 9: 0xC90, 10: 0xC90, 11: 0xC90, 12: 0xC91, 13: 0x2BC, 14: 0x2D7},
+        9:  {4: 0x2DB, 5: 0x2BC, 6: 0x2BC, 7: 0xB09, 8: 0xC88, 9: 0xC82, 10: 0xC82, 11: 0xC82, 12: 0xC92, 13: 0xC91, 14: 0x2BC, 15: 0x2D7},
+        10: {4: 0x2F5, 5: 0x2BC, 6: 0xB09, 7: 0xC88, 8: 0xC82, 9: 0xF6B, 10: 0xF62, 11: 0xF6A, 12: 0xC82, 13: 0xC92, 14: 0xC91, 15: 0x2BC, 16: 0x2DC},
+        11: {4: 0x2F5, 5: 0x2BC, 6: 0xB14, 7: 0xC82, 8: 0xF6B, 9: 0xF67, 10: 0x034, 11: 0xF63, 12: 0xC82, 13: 0xC82, 14: 0xAFF, 15: 0x2BC, 16: 0x2DD},
+        12: {4: 0x2F5, 5: 0x2BC, 6: 0xB14, 7: 0xC82, 8: 0xF61, 9: 0x034, 10: 0x034, 11: 0xF63, 12: 0xC82, 13: 0xC82, 14: 0xAFF, 15: 0x2BC, 16: 0x2DD},
+        13: {4: 0x2F5, 5: 0x2BC, 6: 0xB14, 7: 0xC82, 8: 0xF69, 9: 0xF60, 10: 0xF60, 11: 0xF68, 12: 0xC82, 13: 0x542, 14: 0xB0F, 15: 0x2BC, 16: 0xB04},
+        14: {4: 0x2F5, 5: 0x2BC, 6: 0xB14, 7: 0xC82, 8: 0xC82, 9: 0xC82, 10: 0xC82, 11: 0xC82, 12: 0x542, 13: 0xB0F, 14: 0x2BC, 15: 0xB12},
+        15: {4: 0x2DA, 5: 0x2BC, 6: 0xB11, 7: 0xB07, 8: 0xC82, 9: 0xC82, 10: 0xC82, 11: 0x542, 12: 0xB0F, 13: 0x2BC, 14: 0xB12},
+        16: {5: 0xB13, 6: 0x2BC, 7: 0xB0E, 8: 0xB10, 9: 0xB10, 10: 0xB10, 11: 0xB08, 12: 0x2BC, 13: 0xB12},
+        17: {6: 0xB13, 7: 0x2BC, 8: 0x2BC, 9: 0x2BC, 10: 0x2BC, 11: 0x2BC, 12: 0xB12},
+        18: {7: 0x2F6, 8: 0x2F6, 9: 0x2F6, 10: 0x2F6, 11: 0x2F6},
+    }
+    for y, row in west_patch.items():
+        for x, tid in row.items():
+            g[y][x] = tid
 
-    # Walkable sand + top cliff rim + stepped diagonal beach
-    g[8][8] = 0xB09; g[8][9] = 0xC90; g[8][10] = 0xC90; g[8][11] = 0xC91
-    g[9][7] = 0xB09; g[9][8] = 0xC88; g[9][9] = 0xC82; g[9][10] = 0xC82; g[9][11] = 0xC92; g[9][12] = 0xC91
-    g[10][6] = 0xB09; g[10][7] = 0xC88; g[10][8] = 0xC82; g[10][9] = 0xC82; g[10][10] = 0xC82; g[10][11] = 0xC82; g[10][12] = 0xC92; g[10][13] = 0xC91
-    for y in (11, 12, 13):
-        g[y][6] = 0xB14
-        for x in range(7, 14):
-            g[y][x] = 0xC82
-        g[y][14] = 0xAFF
-    g[14][6] = 0xB11; g[14][7] = 0xB07
-    for x in range(8, 14):
-        g[14][x] = 0xC82
-    g[14][14] = 0xAFF
-    g[15][7] = 0xB0E; g[15][8] = 0xB10; g[15][9] = 0xB11; g[15][10] = 0xB07
-    g[15][11] = 0xC82; g[15][12] = 0xC82; g[15][13] = 0x542; g[15][14] = 0xB0F
-    g[16][10] = 0xB0E; g[16][11] = 0xB10; g[16][12] = 0x542; g[16][13] = 0xB0F
+    # 2. East Asymmetric Crescent Sandbar (clean 2D7->SE->2DC NE corner bevel + 2BC shallow halo)
+    east_patch: dict[int, dict[int, int]] = {
+        13: {21: 0x2D9, 22: 0x2D9, 23: 0x2D9},
+        14: {20: 0x2D8, 21: 0x2BC, 22: 0x2BC, 23: 0x2BC, 24: 0x2D7},
+        15: {19: 0x2DB, 20: 0x2BC, 21: 0xB09, 22: 0xC90, 23: 0xC91, 24: 0x2BC, 25: 0x2DC},
+        16: {19: 0x2F5, 20: 0x2BC, 21: 0xB14, 22: 0xC82, 23: 0xC92, 24: 0xC91, 25: 0x2BC, 26: 0x2DC},
+        17: {19: 0x2F5, 20: 0x2BC, 21: 0xB14, 22: 0xC82, 23: 0xC82, 24: 0xAFF, 25: 0x2BC, 26: 0x2DD},
+        18: {19: 0x2F5, 20: 0x2BC, 21: 0xB11, 22: 0xB07, 23: 0x542, 24: 0xB0F, 25: 0x2BC, 26: 0xB04},
+        19: {19: 0x2DA, 20: 0x2BC, 21: 0x2BC, 22: 0xB0E, 23: 0xB08, 24: 0x2BC, 25: 0xB12},
+        20: {20: 0xB13, 21: 0x2BC, 22: 0x2BC, 23: 0x2BC, 24: 0xB12},
+        21: {21: 0x2F6, 22: 0x2F6, 23: 0x2F6},
+    }
+    for y, row in east_patch.items():
+        for x, tid in row.items():
+            g[y][x] = tid
 
-    # Inner Bug-Catch Grass Meadow tucked cleanly inside West Island (walkable 0x034 center)
-    _paint_grass_meadow_box(g, 8, 11, 12, 13)
-
-    # 2. East Asymmetric Crescent Sandbar (small 6x9 crescent, distinct from West Island -> CURV-003=0)
-    for x in range(21, 25):
-        g[13][x] = 0x2D9
-    g[14][20] = 0x2D8; g[14][21] = 0x2BC; g[14][22] = 0x2BC; g[14][23] = 0x2BC; g[14][24] = 0x2BC; g[14][25] = 0x2D7
-    g[15][19] = 0x2DB; g[15][20] = 0x2BC; g[15][21] = 0xB09; g[15][22] = 0xC90; g[15][23] = 0xC90; g[15][24] = 0xC91; g[15][25] = 0x2DC
-    g[16][19] = 0x2F5; g[16][20] = 0x2BC; g[16][21] = 0xB14; g[16][22] = 0xC82; g[16][23] = 0xC82; g[16][24] = 0xAFF; g[16][25] = 0x2DD
-    g[17][19] = 0x2F5; g[17][20] = 0x2BC; g[17][21] = 0xB14; g[17][22] = 0xC82; g[17][23] = 0x542; g[17][24] = 0xB0F; g[17][25] = 0x2DD
-    g[18][19] = 0x2F5; g[18][20] = 0x2BC; g[18][21] = 0xB11; g[18][22] = 0xB07; g[18][23] = 0xB08; g[18][24] = 0x2BC; g[18][25] = 0xB04
-    g[19][19] = 0x2DA; g[19][20] = 0x2BC; g[19][21] = 0x2BC; g[19][22] = 0xB0E; g[19][23] = 0x2BC; g[19][24] = 0xB12
-    g[20][20] = 0xB13; g[20][21] = 0x2BC; g[20][22] = 0x2BC; g[20][23] = 0xB12
-    g[21][21] = 0x2F6; g[21][22] = 0x2F6
-
-    # 3. Currents: West Rough Water ($6E West-push) & East Strong Current ($6A West-push)
-    for y in range(4, 23):
-        for x in range(0, 3):
-            _set_if_open_sea(g, x, y, RGH_W)
-    for y in range(4, 27):
-        for x in range(28, 32):
-            _set_if_open_sea(g, x, y, CUR_W)
+    # 3. Currents: tapered organic West Rough Water ($6E, seam-matched to $A3 c31) & East Strong ($6A -> $A5 c0)
+    _paint_tapered_cols(
+        g,
+        {
+            0: [(7, 20)],
+            1: [(8, 18)],
+            2: [(10, 15)],
+        },
+        RGH_W,
+    )
+    _paint_tapered_cols(
+        g,
+        {
+            28: [(10, 17)],
+            29: [(8, 20)],
+            30: [(7, 23)],
+            31: [(9, 25)],
+        },
+        CUR_W,
+    )
     return g
 
 
@@ -262,10 +250,20 @@ def _build_map_a5(base_grid: list[list[int]]) -> list[list[int]]:
     g[31][1] = 0xC7C
     g[31][30] = 0x387
     g[31][31] = 0xC7C
-    # Edge currents ($6A West-push) leaving central Lost Sea channel clear for KORL
-    for y in range(4, 27):
-        for x in (0, 1, 30, 31):
-            _set_if_open_sea(g, x, y, CUR_W)
+    # Tapered organic edge currents ($6A West-push) across $A4/$A5 & $A5/$A6 seams,
+    # keeping central Lost Sea lane clear for KORL and staying clear of NW/SE islets.
+    _paint_tapered_cols(
+        g,
+        {
+            0: [(9, 25)],
+            1: [(13, 23)],
+            2: [(16, 20)],
+            29: [(10, 16)],
+            30: [(8, 19)],
+            31: [(7, 21)],
+        },
+        CUR_W,
+    )
     return g
 
 
@@ -293,7 +291,10 @@ def _build_courage_64(base64: list[list[int]]) -> list[list[int]]:
             elif x == 41 and g[y][x] == 0xF52:
                 g[y][x] = 0xF2C
 
-    # 3. Border seam alignment on $AE (0..31, 32..63) & $AF (32..63, 32..63)
+    # 3. Border seam alignment on $A6 (0..31, 0..31), $AE (0..31, 32..63) & $AF (32..63, 32..63)
+    # $A6(0..1, 30..31) matches both $A5(31,30..31) and $AE(0..1, 0)
+    g[30][0] = 0x2C3; g[30][1] = 0x2C3
+    g[31][0] = 0x387; g[31][1] = 0xC7C
     # $AD col 31 y=1 = C80 -> $AE(0,33)
     g[33][0] = 0xC80
     # $B6 r00 (x=0,1,30,31) = 387, C7C, C80, C80 -> $AE r31 (y=63)
@@ -302,19 +303,29 @@ def _build_courage_64(base64: list[list[int]]) -> list[list[int]]:
     # $B7 r00 (x=29,30,31) = 387, C7C, C80 -> $AF r31 (y=63)
     g[63][61] = 0x387; g[63][62] = 0xC7C; g[63][63] = 0xC80
 
-    # 4. Coastal Strong Sea Currents guiding player cleanly into calm South Wreck Cove (32..48, 54..61)
-    # West coast of $A6 ($6A West-push)
-    for y in range(4, 29):
-        for x in range(0, 3):
-            _set_if_open_sea(g, x, y, CUR_W)
-    # West coast of $AE ($6A West-push)
-    for y in range(35, 55):
-        for x in (1, 2):
-            _set_if_open_sea(g, x, y, CUR_W)
-    # SE outer barrier off $AF ($69 South-push, south of x=49 so cove approach stays wide open)
-    for y in range(58, 62):
-        for x in range(50, 62):
-            _set_if_open_sea(g, x, y, CUR_S)
+    # 4. Organic tapered coastal currents guiding cleanly into calm South Wreck Cove (32..48, 54..61)
+    # West coast of $A6 ($6A West-push, seam-matched to $A5 c31) & curved plume off $AE
+    _paint_tapered_cols(
+        g,
+        {
+            0: [(7, 21)],
+            1: [(9, 23), (36, 48)],
+            2: [(12, 20), (40, 52)],
+            3: [(49, 53)],
+        },
+        CUR_W,
+    )
+    # SE curved outer crescent off $AF ($69 South-push, keeping y=58 below 0x2F6 & cove approach open)
+    _paint_tapered_rows(
+        g,
+        {
+            59: [(53, 57)],
+            60: [(51, 59)],
+            61: [(50, 60)],
+            62: [(52, 57)],
+        },
+        CUR_S,
+    )
     return g
 
 
