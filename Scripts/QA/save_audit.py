@@ -1,0 +1,245 @@
+#!/usr/bin/env python3
+"""Check a save against the planning item map for one Oracle stop (D1..Fortress).
+
+The expectation comes only from AFS scratchpad/planning_board/atlas.json
+(tracker.entries and tracker.flags) and the stop table in stop_saves.py:
+
+errors (exit 1)
+  - an item a main-path player has earned before the stop is missing
+  - an item from a later beat (or a higher tier of an earned one) is present
+  - crystals or pendants differ from the stops already cleared
+  - a dungeon not yet cleared has a small key, compass, big key or map
+  - a tracker.flags rule with `beat` is unset after that beat / set before it
+  - the file's checksum is wrong (SRM sources)
+warnings
+  - an earned bottle is missing (bottles never gate progress)
+  - a later item listed in tracker.early_allowed is present (with its reason)
+  - a tracker.flags rule with `clear_through` is set at or before that beat
+  - GameState or max hearts differ from the stop builder's estimate
+
+Optional, ring and Maple items are not checked: either state is valid.
+
+  save_audit.py --stop D1 --srm SAVE.srm [--file 1]
+  save_audit.py --stop D1 --bookmark bookmark.json    (LakeSnes LSSF; checks the ROM hash)
+  save_audit.py --stop D1 --block wram_7EF000.bin      (0x500 bytes from $7EF000)
+Add --json for the full report.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import stop_saves as ss  # noqa: E402
+
+DEFAULT_ATLAS = Path.home() / ".context/projects/oracle-of-secrets/scratchpad/planning_board/atlas.json"
+BLOCK = 0x500
+BOTTLES = range(0x7EF35C, 0x7EF360)
+
+
+def stop_index(stop: str) -> int:
+    ids = [s[0] for s in ss.STOPS]
+    key = "FORT" if stop.upper() in ("FORT", "FORTRESS") else stop.upper()
+    if key not in ids:
+        raise ValueError(f"unknown stop {stop}; known: {', '.join(ids)}")
+    return ids.index(key)
+
+
+def parse_mask(raw: str) -> tuple[int, int]:
+    m = re.fullmatch(r"\$([0-9A-Fa-f]{6})\s+\$([0-9A-Fa-f]{2})", raw.strip())
+    if not m:
+        raise ValueError(f"flag sram must be '$ADDR $MASK': {raw!r}")
+    return int(m.group(1), 16), int(m.group(2), 16)
+
+
+def expectations(tracker: dict, index: int) -> dict:
+    beats = [b["id"] for b in tracker["beats"]]
+    pos = beats.index(ss.STOPS[index][2])
+    earned = ss.earned_entries(tracker, index)
+    earned_ids = {e["id"] for e in earned}
+    need_min: dict[int, int] = {}     # address -> earned value (set mode; actual must be >=)
+    need_bits: dict[int, int] = {}    # address -> bits that must be set
+    for e in earned:
+        for a, v, mode in ss.parse_grants(e):
+            if mode == "or":
+                need_bits[a] = need_bits.get(a, 0) | v
+            else:
+                need_min[a] = max(need_min.get(a, 0), v)
+    forbid_from: dict[int, tuple[int, str]] = {}   # address -> (lowest unearned higher value, entry id)
+    forbid_bits: dict[int, tuple[int, list]] = {}
+    for e in tracker["entries"]:
+        if e["id"] in earned_ids or (e.get("kind") not in ss.INCLUDED_KINDS and e["id"] != "titans_mitt"):
+            continue
+        if e["id"] == "titans_mitt" and index > 7:
+            continue
+        for a, v, mode in ss.parse_grants(e):
+            if mode == "or":
+                extra = v & ~need_bits.get(a, 0)
+                if extra:
+                    bits, ids = forbid_bits.get(a, (0, []))
+                    forbid_bits[a] = (bits | extra, ids + [e["id"]])
+            elif v > need_min.get(a, 0) and a not in BOTTLES:
+                if a not in forbid_from or v < forbid_from[a][0]:
+                    forbid_from[a] = (v, e["id"])
+    cleared = ss.STOPS[:index]
+    return {
+        "pos": pos, "beats": beats, "earned": sorted(earned_ids), "need_min": need_min,
+        "need_bits": need_bits, "forbid_from": forbid_from, "forbid_bits": forbid_bits,
+        "crystals": sum(s[5] for s in cleared), "pendants": sum(s[6] for s in cleared),
+        "uncleared_dungeons": sorted({s[4] for s in ss.STOPS[index:]}),
+    }
+
+
+def audit(block: bytes, tracker: dict, stop: str, *, checksum: bool = True) -> dict:
+    index = stop_index(stop)
+    sid, label, beat, *_ = ss.STOPS[index]
+    exp = expectations(tracker, index)
+    errors: list[dict] = []
+    warnings: list[dict] = []
+
+    def at(addr: int) -> int:
+        return block[addr - ss.BASE]
+
+    def add(level: list, field: str, addr: int, expected: str, actual: int, why: str) -> None:
+        level.append({"field": field, "addr": f"${addr:06X}", "expected": expected,
+                      "actual": f"${actual:02X}", "why": why})
+
+    if len(block) < BLOCK:
+        raise ValueError(f"save block must be at least {BLOCK:#x} bytes")
+    if checksum and ss.srm.word_sum(block[:BLOCK]) != 0x5A5A:
+        errors.append({"field": "checksum", "addr": "$7EF4FE", "expected": "word sum $5A5A",
+                       "actual": f"${ss.srm.word_sum(block[:BLOCK]):04X}", "why": "invalid save file"})
+    names = {e["id"]: e["name"] for e in tracker["entries"]}
+    early = {r["entry"]: r["reason"] for r in tracker.get("early_allowed") or []}
+    for a, v in sorted(exp["need_min"].items()):
+        if a in BOTTLES:
+            if at(a) == 0:
+                add(warnings, "item", a, "a bottle", at(a), "earned bottle missing (bottles never gate progress)")
+        elif at(a) < v:
+            add(errors, "item", a, f">= ${v:02X}", at(a), "earned item missing")
+    for a, bits in sorted(exp["need_bits"].items()):
+        if at(a) & bits != bits:
+            add(errors, "item bits", a, f"bits ${bits:02X} set", at(a), "earned item/song missing")
+    for a, (v, eid) in sorted(exp["forbid_from"].items()):
+        if at(a) >= v:
+            level, why = (warnings, f"allowed early: {early[eid]}") if eid in early else (errors, "later item present")
+            add(level, "item", a, f"< ${v:02X}", at(a), f"{why}: {names.get(eid, eid)}")
+    for a, (bits, ids) in sorted(exp["forbid_bits"].items()):
+        if at(a) & bits:
+            allowed = all(i in early for i in ids)
+            level = warnings if allowed else errors
+            why = ("allowed early: " + "; ".join(early[i] for i in ids)) if allowed else "later item/song present"
+            add(level, "item bits", a, f"bits ${bits:02X} clear", at(a), why + ": " + ", ".join(names.get(i, i) for i in ids))
+    if at(ss.CRYSTALS) != exp["crystals"]:
+        add(errors, "crystals", ss.CRYSTALS, f"${exp['crystals']:02X}", at(ss.CRYSTALS), "crystals of cleared stops")
+    if at(ss.PENDANTS) != exp["pendants"]:
+        add(errors, "pendants", ss.PENDANTS, f"${exp['pendants']:02X}", at(ss.PENDANTS), "pendants of cleared stops")
+    for dungeon in exp["uncleared_dungeons"]:
+        key = ss.KEYS_BASE + dungeon // 2
+        if at(key):
+            add(errors, "dungeon keys", key, "$00", at(key), f"dungeon ${dungeon:02X} not yet cleared")
+        bit = 0x8000 >> (dungeon // 2)
+        for addr, what in ((ss.COMPASS, "compass"), (ss.BIGKEY, "big key"), (ss.DMAP, "map")):
+            word = at(addr) | at(addr + 1) << 8
+            if word & bit:
+                errors.append({"field": what, "addr": f"${addr:06X}", "expected": f"bit ${bit:04X} clear",
+                               "actual": f"${word:04X}", "why": f"dungeon ${dungeon:02X} not yet cleared"})
+    beats, pos = exp["beats"], exp["pos"]
+    for rule in tracker.get("flags") or []:
+        a, mask = parse_mask(rule["sram"])
+        value = at(a) & mask
+        if rule.get("beat"):
+            rpos = beats.index(rule["beat"])
+            if rpos < pos and value != mask:
+                add(errors, "flag", a, f"bits ${mask:02X} set", at(a), f"{rule['name']} (set in {rule['beat']})")
+            elif rpos > pos and value:
+                add(errors, "flag", a, f"bits ${mask:02X} clear", at(a), f"{rule['name']} (not until {rule['beat']})")
+        if rule.get("clear_through") and pos <= beats.index(rule["clear_through"]) and value:
+            add(warnings, "flag", a, f"bits ${mask:02X} clear", at(a),
+                f"{rule['name']} (clear through {rule['clear_through']}: {rule.get('evidence', '')[:80]})")
+    game_state = at(ss.GAME_STATE)
+    if game_state not in ((2,) if index <= ss.D7_STOP_INDEX else (3, 4)):
+        add(warnings, "game state", ss.GAME_STATE, "$02" if index <= ss.D7_STOP_INDEX else "$03/$04",
+            game_state, "GameState for this stop")
+    hearts = at(ss.MAX_HP) // 8
+    if abs(hearts - ss.HEARTS[sid]) > 2:
+        add(warnings, "hearts", ss.MAX_HP, f"about {ss.HEARTS[sid]} hearts", at(ss.MAX_HP),
+            "max hearts far from the stop estimate")
+    return {"stop": sid, "label": label, "beat": beat, "ok": not errors,
+            "errors": errors, "warnings": warnings, "earned": exp["earned"],
+            "expected_crystals": f"${exp['crystals']:02X}", "expected_pendants": f"${exp['pendants']:02X}"}
+
+
+def block_from_srm(path: Path, file_no: int = 1) -> bytes:
+    data = path.read_bytes()
+    if len(data) < ss.srm.SRM_SIZE:
+        raise ValueError(f"{path}: not an 8 KiB SRM")
+    start = (file_no - 1) * ss.srm.BLOCK_SIZE
+    return data[start:start + ss.srm.BLOCK_SIZE]
+
+
+def block_from_bookmark(manifest: Path) -> tuple[bytes, dict]:
+    """Save area ($7EF000..$7EF4FF) of a LakeSnes bookmark, after checking its ROM and state hashes."""
+    m = json.loads(manifest.read_text())
+    state = m.get("state") or {}
+    if state.get("format") != "LakeSnes LSSF":
+        raise ValueError(f"{manifest}: only LakeSnes LSSF bookmarks are supported (got {state.get('format')})")
+    rom = Path(m["rom"]["source"]).read_bytes()
+    if hashlib.sha256(rom).hexdigest() != m["rom"]["sha256"]:
+        raise ValueError(f"{manifest}: ROM at {m['rom']['source']} no longer matches the bookmark")
+    blob = Path(state["path"]).read_bytes()
+    if hashlib.sha256(blob).hexdigest() != state["sha256"]:
+        raise ValueError(f"{manifest}: state file changed since the bookmark")
+    import lakesnes_gauntlet as g
+    rt = g.LakeSnesRuntime(rom)
+    try:
+        rt.load_state(blob)
+        block = rt.read_wram_block(ss.BASE, BLOCK)
+    finally:
+        rt.close()
+    return block, {"bookmark": str(manifest), "name": m.get("name"), "provenance": m.get("provenance"),
+                   "rom_sha256": m["rom"]["sha256"]}
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--stop", required=True, help="D1..D8, S1..S3, FORT")
+    src = ap.add_mutually_exclusive_group(required=True)
+    src.add_argument("--srm", type=Path)
+    src.add_argument("--bookmark", type=Path, help="oracle.playtest-bookmark.v1 bookmark.json (LakeSnes)")
+    src.add_argument("--block", type=Path, help="raw $7EF000 save area (0x500 bytes)")
+    ap.add_argument("--file", type=int, default=1, choices=(1, 2, 3), help="SRM file slot")
+    ap.add_argument("--atlas", type=Path, default=DEFAULT_ATLAS)
+    ap.add_argument("--json", action="store_true")
+    args = ap.parse_args(argv)
+    tracker = json.loads(args.atlas.read_text())["tracker"]
+    source: dict = {}
+    if args.srm:
+        block, checksum = block_from_srm(args.srm, args.file), True
+        source = {"srm": str(args.srm), "file": args.file}
+    elif args.bookmark:
+        (block, source), checksum = block_from_bookmark(args.bookmark), False
+    else:
+        block, checksum = args.block.read_bytes(), False
+        source = {"block": str(args.block)}
+    report = audit(block, tracker, args.stop, checksum=checksum)
+    report["source"] = source
+    report["atlas_sha256"] = hashlib.sha256(args.atlas.read_bytes()).hexdigest()
+    if args.json:
+        print(json.dumps(report, indent=1))
+    else:
+        print(f"{report['stop']} {report['label']}: {'PASS' if report['ok'] else 'FAIL'} "
+              f"({len(report['errors'])} errors, {len(report['warnings'])} warnings)")
+        for level, rows in (("error", report["errors"]), ("warn", report["warnings"])):
+            for r in rows:
+                print(f"  {level:5} {r['field']:12} {r['addr']} expected {r['expected']}, got {r['actual']}: {r['why']}")
+    return 0 if report["ok"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

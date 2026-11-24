@@ -17,7 +17,7 @@ class SeedManifestTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             manifest = root / "manifest.json"
-            manifest.write_text(json.dumps({"stops": [
+            manifest.write_text(json.dumps({"rom_sha256": "b" * 64, "stops": [
                 {"stop": "D1", "file": "stop_d1.srm", "sha256": digest},
                 {"stop": "FORT", "file": "stop_fort.srm", "sha256": digest},
                 {"stop": "D2", "file": "unused.srm", "sha256": digest},
@@ -51,10 +51,17 @@ class SeedManifestTest(unittest.TestCase):
     def test_rejects_traversal_even_with_well_formed_hash(self):
         with tempfile.TemporaryDirectory() as tmp:
             manifest = Path(tmp) / "manifest.json"
-            manifest.write_text(json.dumps({"stops": [
+            manifest.write_text(json.dumps({"rom_sha256": "b" * 64, "stops": [
                 {"stop": "D1", "file": "../stop_d1.srm", "sha256": "a" * 64},
             ]}))
             with self.assertRaisesRegex(ValueError, "Invalid seed manifest"):
+                selected_seeds(manifest, ("D1",), "b" * 64)
+
+    def test_rejects_manifest_that_names_no_rom(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest = Path(tmp) / "manifest.json"
+            manifest.write_text(json.dumps({"stops": []}))
+            with self.assertRaisesRegex(ValueError, "does not name the ROM"):
                 selected_seeds(manifest, ("D1",), "b" * 64)
 
 

@@ -10,9 +10,19 @@ item map (AFS scratchpad/planning_board/atlas.json, tracker.entries):
   Optional, ring and Maple entries are left out. Upgrades keep the highest tier.
 - hearts: HEARTS table below (calibrated on scawful's b59 handheld save:
   9 hearts with D1-D5 cleared, heading to D6). An estimate, not a rule.
+- songs: SongBits ($7EF3B1) bits from the item map's song entries, plus the
+  active bit $80 once any song is earned.
+- story flags: tracker.flags rules (set after their beat, cleared before it or
+  through their clear_through beat).
 - crystals/pendants/game state/map icon from the stops already cleared.
-- the stop's own rooms are reset: room flags $7EF000+2*room, dungeon keys,
-  and compass/big key/map bits, so the dungeon plays fresh.
+- every dungeon not yet cleared loses its small keys and compass/big key/map
+  bits; the stop's own rooms are reset (room flags $7EF000+2*room) so the
+  dungeon plays fresh.
+
+The base should be an earned save (--base-bookmark: a natural LakeSnes
+bookmark) so that bytes the item map does not describe are a real player's.
+Each built save is checked with save_audit.py against the item map; --verify-rom
+also boots it and audits the live save area. Any error fails the run.
 
 Link spawns at Link's House (spawn $00). Placing him at the stop entrance is
 the campaign runner's entrance loader. Offline; writes only --out.
@@ -64,6 +74,7 @@ CRYSTALS, PENDANTS = 0x7EF37A, 0x7EF374
 MAX_HP, HP, MAGIC = 0x7EF36C, 0x7EF36D, 0x7EF36E
 BOMBS, ARROWS, RUPEES, RUPEES_SHOWN = 0x7EF343, 0x7EF377, 0x7EF360, 0x7EF362
 FLUTE = 0x7EF34C
+SONG_BITS, SONG_ACTIVE = 0x7EF3B1, 0x80
 CUR_KEYS, KEYS_BASE = 0x7EF36F, 0x7EF37C
 COMPASS, BIGKEY, DMAP = 0x7EF364, 0x7EF366, 0x7EF368
 D7_STOP_INDEX = 8  # GameState 3 (Farore rescued) after D7
@@ -75,13 +86,14 @@ def parse_grants(entry: dict) -> list[tuple[int, int, str]]:
     out: list[tuple[int, int, str]] = []
     special = {
         "fighter_gear": [(0x7EF359, 1, "set"), (0x7EF35A, 1, "set")],
-        "slingshot": [(0x7EF340, 1, "set"), (0x7EF3C3, 1, "set")],  # game keeps it in the bow slot
-        "ocarina_epona": [(FLUTE, 1, "set")],
+        # game keeps it in the bow slot; SlingshotBowFlags $7EF3C3 bit $01 = slingshot, $02 = Full Bow
+        "slingshot": [(0x7EF340, 1, "set"), (0x7EF3C3, 0x01, "or")],
+        "ocarina_epona": [(FLUTE, 1, "set"), (SONG_BITS, 0x20, "or")],
     }
     if entry["id"] in special:
         return special[entry["id"]]
-    if entry.get("kind") in SONG_KINDS and "=" not in raw:
-        return []  # counted into the Flute byte instead
+    if entry.get("kind") in SONG_KINDS and re.fullmatch(r"\$[0-9A-Fa-f]{6}", raw):
+        return []  # song with no SongBits bit recorded yet; counted into the Flute byte only
     m = re.fullmatch(r"\$([0-9A-Fa-f]{6})\s*=\s*(\$[0-9A-Fa-f]+|\d+)", raw)
     if m:
         v = m.group(2)
@@ -167,10 +179,23 @@ def build_stop(base_block: bytes, tracker: dict, stop_index: int, groups: dict[i
     songs = sum(1 for e in earned if e.get("kind") == "song" and e["id"] != "ocarina_epona")
     if get(FLUTE):
         put(FLUTE, min(7, 1 + songs))
+    if get(SONG_BITS) & 0x7F:
+        put(SONG_BITS, get(SONG_BITS) | SONG_ACTIVE)
+    beats = [x["id"] for x in tracker["beats"]]
+    pos = beats.index(beat)
+    for rule in tracker.get("flags") or []:
+        m = re.fullmatch(r"\$([0-9A-Fa-f]{6})\s+\$([0-9A-Fa-f]{2})", rule["sram"].strip())
+        addr, mask = int(m.group(1), 16), int(m.group(2), 16)
+        if rule.get("beat") and beats.index(rule["beat"]) < pos:
+            put(addr, get(addr) | mask)
+        elif rule.get("beat") and beats.index(rule["beat"]) > pos:
+            put(addr, get(addr) & ~mask)
+        if rule.get("clear_through") and pos <= beats.index(rule["clear_through"]):
+            put(addr, get(addr) & ~mask)
 
     cleared = STOPS[:stop_index]
     put(CRYSTALS, sum(s[5] for s in cleared))
-    put(PENDANTS, get(PENDANTS) | sum(s[6] for s in cleared))
+    put(PENDANTS, sum(s[6] for s in cleared))
     put(GAME_STATE, 3 if stop_index > D7_STOP_INDEX else 2)
     put(MAP_ICON, icon)
     put(SPAWN, 0)
@@ -189,11 +214,12 @@ def build_stop(base_block: bytes, tracker: dict, stop_index: int, groups: dict[i
     for r in rooms:
         b[2 * r:2 * r + 2] = b"\0\0"
     put(CUR_KEYS, 0)
-    put(KEYS_BASE + dungeon // 2, 0)
-    bit = 0x8000 >> (dungeon // 2)
-    for addr in (COMPASS, BIGKEY, DMAP):
-        word = int.from_bytes(b[addr - BASE:addr - BASE + 2], "little") & ~bit
-        b[addr - BASE:addr - BASE + 2] = word.to_bytes(2, "little")
+    for d in {s[4] for s in STOPS[stop_index:]}:   # every dungeon not yet cleared
+        put(KEYS_BASE + d // 2, 0)
+        bit = 0x8000 >> (d // 2)
+        for addr in (COMPASS, BIGKEY, DMAP):
+            word = int.from_bytes(b[addr - BASE:addr - BASE + 2], "little") & ~bit
+            b[addr - BASE:addr - BASE + 2] = word.to_bytes(2, "little")
 
     b[0x4FE:0x500] = b"\0\0"
     b[0x4FE:0x500] = ((0x5A5A - srm.word_sum(b)) & 0xFFFF).to_bytes(2, "little")
@@ -209,7 +235,10 @@ def build_stop(base_block: bytes, tracker: dict, stop_index: int, groups: dict[i
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--base", type=Path, required=True, help="8 KiB SRM; file 1 is the structural base")
+    base = ap.add_mutually_exclusive_group(required=True)
+    base.add_argument("--base", type=Path, help="8 KiB SRM; file 1 is the structural base")
+    base.add_argument("--base-bookmark", type=Path,
+                      help="natural LakeSnes bookmark.json; its save area is the base (preferred)")
     ap.add_argument("--atlas", type=Path, required=True, help="planning_board/atlas.json")
     ap.add_argument("--keys-json", type=Path, required=True, help="z3ed dungeon-key-balance JSON for the target ROM")
     ap.add_argument("--out", type=Path, required=True)
@@ -217,10 +246,23 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--verify-rom", type=Path, help="Boot each save on this ROM in LakeSnes and check it")
     args = ap.parse_args(argv)
 
-    data = args.base.read_bytes()
-    if len(data) != srm.SRM_SIZE:
-        ap.error("base must be an 8192-byte SRM")
-    block = data[FILE1:FILE1 + srm.BLOCK_SIZE]
+    import save_audit
+    base_info: dict = {}
+    if args.base_bookmark:
+        live, base_info = save_audit.block_from_bookmark(args.base_bookmark)
+        if base_info.get("provenance") != "natural":
+            ap.error(f"base bookmark provenance is {base_info.get('provenance')}, not natural")
+        block = bytearray(live)
+        block[0x4FE:0x500] = b"\0\0"
+        block[0x4FE:0x500] = ((0x5A5A - srm.word_sum(block)) & 0xFFFF).to_bytes(2, "little")
+        block = bytes(block)
+        data = bytes(srm.SRM_SIZE)
+    else:
+        data = args.base.read_bytes()
+        if len(data) != srm.SRM_SIZE:
+            ap.error("base must be an 8192-byte SRM")
+        block = data[FILE1:FILE1 + srm.BLOCK_SIZE]
+        base_info = {"srm": str(args.base), "provenance": "unknown (SRM file)"}
     if srm.word_sum(block) != 0x5A5A:
         ap.error("base file 1 checksum is invalid")
     tracker = json.loads(args.atlas.read_text())["tracker"]
@@ -228,15 +270,21 @@ def main(argv: list[str] | None = None) -> int:
     args.out.mkdir(parents=True, exist_ok=True)
 
     manifest = {
-        "base": str(args.base), "base_sha256": hashlib.sha256(data).hexdigest(),
+        "base": base_info, "base_block_sha256": hashlib.sha256(block).hexdigest(),
         "atlas": str(args.atlas), "atlas_updated": tracker.get("updated"),
-        "keys_json": str(args.keys_json), "spawn": "Link's House ($00); place at the stop with the entrance loader",
+        "atlas_sha256": hashlib.sha256(args.atlas.read_bytes()).hexdigest(),
+        "keys_json": str(args.keys_json), "keys_json_sha256": hashlib.sha256(args.keys_json.read_bytes()).hexdigest(),
+        "spawn": "Link's House ($00); place at the stop with the entrance loader",
         "stops": [],
     }
+    if args.verify_rom:
+        manifest["rom_sha256"] = hashlib.sha256(args.verify_rom.read_bytes()).hexdigest()
     for i, stop in enumerate(STOPS):
         if args.stop and stop[0] not in args.stop:
             continue
         new_block, info = build_stop(block, tracker, i, groups)
+        report = save_audit.audit(new_block, tracker, stop[0])
+        info["audit"] = {"ok": report["ok"], "errors": report["errors"], "warnings": report["warnings"]}
         img = bytearray(srm.SRM_SIZE)          # file 1 only; files 2-3 empty
         img[0:srm.BLOCK_SIZE] = new_block
         img[srm.BACKUP_OFFSET:srm.BACKUP_OFFSET + srm.BLOCK_SIZE] = new_block
@@ -246,15 +294,20 @@ def main(argv: list[str] | None = None) -> int:
         info["file"] = path.name
         info["sha256"] = hashlib.sha256(img).hexdigest()
         manifest["stops"].append(info)
-    for s in manifest["stops"]:
-        print(f"{s['stop']:5} hearts={s['hearts']:2} crystals={s['crystals']} pendants={s['pendants']} "
-              f"items={len(s['granted'])} reset_rooms={len(s['reset_rooms'])}")
     failed = 0
+    for s in manifest["stops"]:
+        a = s["audit"]
+        print(f"{s['stop']:5} hearts={s['hearts']:2} crystals={s['crystals']} pendants={s['pendants']} "
+              f"items={len(s['granted'])} reset_rooms={len(s['reset_rooms'])} "
+              f"audit={'PASS' if a['ok'] else 'FAIL'} ({len(a['errors'])} errors, {len(a['warnings'])} warnings)")
+        for e in a["errors"]:
+            print(f"      error {e['field']} {e['addr']} expected {e['expected']}, got {e['actual']}: {e['why']}")
+        failed += not a["ok"]
     if args.verify_rom:
-        manifest["verify"] = verify(args.verify_rom, args.out, manifest["stops"])
+        manifest["verify"] = verify(args.verify_rom, args.out, manifest["stops"], tracker)
         for v in manifest["verify"]["stops"]:
             print(f"verify {v['stop']:5} {'PASS' if v['ok'] else 'FAIL'} room={v.get('room')} "
-                  f"hearts={v.get('max_hearts')} items_match={v.get('items_match')} {v.get('error', '')}")
+                  f"hearts={v.get('max_hearts')} live_audit={v.get('live_audit_ok')} {v.get('error', '')}")
             failed += not v["ok"]
     (args.out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return 1 if failed else 0
@@ -267,9 +320,11 @@ EXPECTED_ROOM = {"D1": 0x04A, "D2": 0x05F, "D3": 0x056, "S1": 0x0CA, "D4": 0x028
                  "S2": 0x084, "D6": 0x098, "D7": 0x0D6, "S3": 0x053, "D8": 0x090, "FORT": 0x00C}
 
 
-def verify(rom_path: Path, out: Path, stops: list[dict]) -> dict:
-    """Boot each save in LakeSnes, load file 1, enter the stop and read back WRAM."""
+def verify(rom_path: Path, out: Path, stops: list[dict], tracker: dict) -> dict:
+    """Boot each save in LakeSnes, load file 1, audit the live save area against
+    the item map, then enter the stop."""
     import lakesnes_gauntlet as g  # Scripts/QA
+    import save_audit
 
     rom = rom_path.read_bytes()
     result = {"rom": str(rom_path), "rom_sha256": hashlib.sha256(rom).hexdigest(), "stops": []}
@@ -282,9 +337,9 @@ def verify(rom_path: Path, out: Path, stops: list[dict]) -> dict:
                 rt.load_sram(img)
                 probe = rt.boot_to_playable(slot=1, use_cache=False, seed_sram=False)
                 row["boot_module"] = probe.get("module")
-                save_items = img[0x340:0x360]
-                live_items = bytes(rt.u8(0x7EF340 + i) for i in range(0x20))
-                row["items_match"] = live_items == save_items
+                live = save_audit.audit(rt.read_wram_block(BASE, 0x500), tracker, s["stop"], checksum=False)
+                row["live_audit_ok"] = live["ok"]
+                row["live_audit_errors"] = live["errors"]
                 row["max_hearts"] = rt.u8(MAX_HP) // 8
                 rt.enter_entrance(ENTRANCES[s["stop"]], EXPECTED_ROOM[s["stop"]])
                 row["room"] = f"0x{rt.u16(g.WRAM_ROOM):03X}"
@@ -292,7 +347,7 @@ def verify(rom_path: Path, out: Path, stops: list[dict]) -> dict:
                 shot = out / f"stop_{s['stop'].lower()}_entry.png"
                 rt.save_screenshot(shot)
                 row["screenshot"] = shot.name
-                row["ok"] = (row["items_match"] and row["max_hearts"] == s["hearts"]
+                row["ok"] = (row["live_audit_ok"] and row["max_hearts"] == s["hearts"]
                              and rt.u16(g.WRAM_ROOM) == EXPECTED_ROOM[s["stop"]] and row["module"] == 0x07)
             except Exception as exc:  # report and continue with the next stop
                 row["error"] = f"{type(exc).__name__}: {exc}"[:300]
