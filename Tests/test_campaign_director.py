@@ -167,6 +167,26 @@ class DirectorTest(unittest.TestCase):
         sample["state"]["saved_world"] = 0x40
         self.assertFalse(director.reached("kalyxo-return", sample))
 
+    def test_only_the_western_light_world_grove_uses_its_south_exit(self):
+        player = director.CampaignDirector(self.config(), {})
+        atlas = player._atlas = Mock()
+        atlas.entrances.return_value = [{"area": 0x2A, "room": 0x4A}]
+        atlas.available_entrances.return_value = []
+        atlas.world_entrances.return_value = []
+        runtime = Mock(rom_sha256=next(iter(director.HARBOR_R7_ROMS)))
+        state = self.floor(area=0x80, room=0x180, x=113, saved_world=0)["state"]
+        with patch.object(player, "next_area", return_value=None):
+            self.assertEqual(player.destination(runtime, state, "area", 0x2A)["direction"], "down")
+            self.assertEqual(player.destination(runtime, state, "room", 0x4A)["destination"]["area"], 0x2A)
+            for change in ({"room": 0x104}, {"x": 256}, {"saved_world": 0x40}, {"area": 0x81}):
+                with self.subTest(change=change):
+                    self.assertIsNone(player.destination(runtime, {**state, **change}, "area", 0x2A))
+            self.assertIsNone(player.destination(runtime, state, "area", 0x58))
+            atlas.available_entrances.return_value = [{"room": 0x4A}]
+            self.assertIsNone(player.destination(runtime, state, "room", 0x4A))
+            runtime.rom_sha256 = "other cartridge"
+            self.assertIsNone(player.destination(runtime, state, "area", 0x2A))
+
     def test_maku_briefing_owns_dialogue_and_checks_delayed_reward(self):
         memory = {"maku_briefing": {"stage": 2}}
         player = director.CampaignDirector(self.config(until="maku-briefing"), memory)

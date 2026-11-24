@@ -14,7 +14,7 @@ from campaign_progression import CREDITS_END, ITEMS, suggest, progression_graph
 from campaign_screen import visible_controls
 from campaign_model import CampaignModelError, INPUT_BUTTONS
 from campaign_harbor import harbor_passage
-from campaign_intro import DOCKS, DOCKS_ROUTE_ROMS, UPPER_CABIN, WEST_ROOM, east_rail, village_passage
+from campaign_intro import DOCKS, DOCKS_ROUTE_ROMS, HARBOR_R7_ROMS, UPPER_CABIN, WEST_ROOM, east_rail, village_passage
 from campaign_maku import BRIEFING_SETTLE_FRAMES, maku_briefing
 from campaign_origins import (
     origins_approach, origins_exit, origins_forest, origins_forest_owl, origins_pearl, origins_sword_return,
@@ -446,6 +446,16 @@ class CampaignDirector:
                         entrance["room"] == target for entrance in atlas.entrances()):
                     return None
             return atlas.underworld_exit_goal(state)
+        # Grove and Tree House share $80. Only the western grove entered
+        # through fake room $180 has the south passage back to Kalyxo.
+        if (runtime.rom_sha256 in HARBOR_R7_ROMS and state["area"] == 0x80
+                and state["room"] == 0x180 and state["x"] < 256 and state["saved_world"] == 0
+                and ((kind == "area" and target < 0x40) or
+                     (kind == "room" and not any(e["room"] == target for e in atlas.available_entrances(state))
+                      and any(e["room"] == target and e["area"] < 0x40 for e in atlas.entrances())))):
+            return {"kind": "transition", "x": 128, "y": 478, "tolerance": 5, "direction": "down",
+                    "scope": {"indoors": 0, "area": 0x80, "room": 0x180},
+                    "destination": {"indoors": 0, "area": 0x2A}}
         if kind == "area":
             return self.next_area(state, target)
         entries = [e for e in atlas.world_entrances(state) if e["room"] == target]
@@ -644,7 +654,8 @@ class CampaignDirector:
             # earned before the death no longer describe the player's position.
             for key in ("docks_passage", "village_passage", "harbor", "east_rail",
                         "origins", "origins_pearl", "origins_exit", "origins_forest", "forest_owl", "forest_sword",
-                        "maku_briefing", "maku_settled_at", "rail_witness", "recovery", "walk_plan", "motor"):
+                        "maku_briefing", "maku_settled_at", "rail_witness", "recovery", "walk_plan",
+                        "motor", "house_respawn"):
                 self.memory.pop(key, None)
             if module == 0x12:
                 return control("a", "continue", "Game Over is active.", "Return to play.", 4, 36)
@@ -714,6 +725,16 @@ class CampaignDirector:
                     self.memory.pop("visual_detour", None)
                     self.memory.pop("visual_errors", None)
                 return passage
+        if state["msg_sub"] or self.memory.get("house_respawn"):
+            from campaign_respawn import house_respawn_exit, inactive_continue_text
+            if not route:
+                exit_house = house_respawn_exit(runtime, state, self.memory.setdefault("house_respawn", {}), capacity)
+                if exit_house:
+                    return exit_house
+            if inactive_continue_text(runtime, state):
+                # Ignore the stale UI marker for policy only. The receipt retains it.
+                state = {**state, "msg_sub": 0}
+                capture = {**capture, "state": state}
         if state["msg_sub"] or module == 0x0E and state["sub"] == 2:
             self.note_dialogue(state, capture.get("observer", {}).get("flags", {}))
 

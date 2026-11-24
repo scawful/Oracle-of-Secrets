@@ -51,7 +51,12 @@ def validate_goal(goal: dict) -> None:
 def snapshot(runtime: Any) -> dict:
     live = runtime.probe()
     fields = (*SCOPE_FIELDS, "x", "y", "module", "sub", "bright_q", "msg_sub")
-    return {key: live[key] for key in fields}
+    observed = {key: live[key] for key in fields}
+    if live["msg_sub"] and live.get("message") == 3:
+        from campaign_respawn import inactive_continue_text
+        if inactive_continue_text(runtime, live):
+            observed["msg_sub"] = 0
+    return observed
 
 
 def distance(x: int, y: int, goal: dict) -> int:
