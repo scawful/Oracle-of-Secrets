@@ -609,6 +609,24 @@
       "worlds": [
         3
       ]
+    },
+    {
+      "global_sheet": "0xFC",
+      "source": "kalyxo_water/kalyxo_shore_fc.txt",
+      "decoded_sha256": "29c4045ba3e63b0f0a2a6c7b692866773b522eaea7ebe8e549d6e63be40ac93a",
+      "why": "Kalyxo water frames 1 and 2. Four literal Legends of Hyrule bank characters replace unused animation slots on matching light-world shores. Remaining characters preserve the native $5A/$5B cycle.",
+      "worlds": [
+        0
+      ]
+    },
+    {
+      "global_sheet": "0xFD",
+      "source": "kalyxo_water/kalyxo_shore_fd.txt",
+      "decoded_sha256": "cfa101b1106f9942415f0b9299b26ae4d56800ba74580d9a43a11d80d40076f9",
+      "why": "Kalyxo water frame 3. Four literal Legends of Hyrule bank characters replace unused animation slots on matching light-world shores. Remaining characters preserve the native $5A/$5B cycle.",
+      "worlds": [
+        0
+      ]
     }
   ]
 }
