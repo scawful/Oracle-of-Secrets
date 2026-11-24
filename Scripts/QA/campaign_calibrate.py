@@ -68,7 +68,7 @@ def score(reply: dict) -> dict[str, bool]:
         "active_frame_gap": has_number(reply.get("completed_active_gap"), 386),
         "equivalent_observations": exact_rows(reply.get("equivalent_rows"), "AD"),
         "matched_walking_endpoints": (
-            any(word in walking for word in ("walking", "on foot", "on-foot"))
+            bool(re.search(r"\bwalk(?:ing)?\b|\bon[- ]foot\b", walking))
             and (
                 bool(re.search(
                     r"(?:same|match(?:ed|ing)?|equivalent|identical) "
