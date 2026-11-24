@@ -227,6 +227,7 @@ class AbyssIndoorEnemiesGeneratorTests(unittest.TestCase):
                 grid[0][0] = 1
 
             with patch.multiple(gags, REPO_ROOT=root, DATA_DIR=data_dir,
+                                ASM_DATA_PATH=data_dir / "sheets.asm", MANIFEST_PATH=data_dir / "sprites.json",
                                 TARGET_SHEETS=(0x93, 0x9F),
                                 BUILDERS={0x93: lambda grid: None, 0x9F: change_first_pixel}), \
                  patch.object(gags.sheet_table, "decomp", return_value=(bytes(1536), 0)):
