@@ -2656,7 +2656,7 @@ Lens_IsSpriteRevealed:
   RTL
 }
 
-; Draw Lost Woods/Sea path wisp, Chest X-Ray v2.5, Pot Secrets, Bombable Floors,
+; Draw Lost Sea ($A5) path wisp, Chest X-Ray v2.5, Pot Secrets, Bombable Floors,
 ; and Lens_SecretGlintTable markers within OAM slot budget (X < 6, M8/X8, DBR=$7E).
 Col21_DrawLensWispAndChests:
 {
@@ -2669,19 +2669,13 @@ Col21_DrawLensWispAndChests:
   JMP Lens_DrawSecretGlints
 }
 
+; Lost Sea ($A5) directional path wisp only (Lost Woods $29 uses early NPC warning per scawful 2026-11-24).
 Lens_DrawLostPathWisp:
 {
   LDA.b $1B : BNE .done
-  LDA.b $8A
-  CMP.b #$29 : BEQ .wisp_lw
-  CMP.b #$A5 : BNE .done
-    LDA.w $1CF7 : AND.b #$03
-    PHX : TAX : LDA.l Lens_LostSeaDirOff, X : PLX
-    BRA .emit
-.wisp_lw
+  LDA.b $8A : CMP.b #$A5 : BNE .done
   LDA.w $1CF7 : AND.b #$03
-  PHX : TAX : LDA.l Lens_LostWoodsDirOff, X : PLX
-.emit
+  PHX : TAX : LDA.l Lens_LostSeaDirOff, X : PLX
   CPX.b #$06 : BCS .done
   PHX : TAX                     ; X = delta index (0=N, 2=W, 4=S, 6=E)
   REP #$20
@@ -2750,8 +2744,6 @@ Lens_DrawSecretGlints:
   RTS
 }
 
-Lens_LostWoodsDirOff:
-  db $00, $02, $04, $02         ; N(0), W(2), S(4), W(2)
 Lens_LostSeaDirOff:
   db $00, $06, $04, $06         ; N(0), E(6), S(4), E(6)
 Lens_WispDx:
