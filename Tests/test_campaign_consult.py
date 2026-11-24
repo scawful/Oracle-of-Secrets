@@ -113,6 +113,63 @@ class CampaignConsultTest(unittest.TestCase):
                 self.assertIsNone(action)
                 self.assertEqual(evidence["status"], expected)
 
+    def test_grounded_consult_can_only_dispatch_measured_timing(self):
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            run, last, policy = self.runtime_fixture(folder)
+            choices = [
+                dict(action="up", hold_frames=9, release_frames=2, dx=0, dy=-12, distance_gain=12),
+                dict(action="right", hold_frames=6, release_frames=2, dx=9, dy=0, distance_gain=-9),
+            ]
+            memory = {}
+            with patch.object(consult.campaign_model, "chat_json", return_value={"choice": "route1"}) as chat:
+                action, evidence = consult.next_decision(
+                    policy, memory, run["steps"], last, baseline={"status": "blocked"},
+                    out=folder, seconds_left=9, choices=lambda: choices)
+            self.assertEqual((action["action"], action["hold_frames"], action["release_frames"]),
+                             ("up", 9, 2))
+            self.assertEqual(evidence["selection_source"], "local_model")
+            self.assertEqual(chat.call_args.kwargs["schema"]["properties"]["choice"]["enum"],
+                             ["route1", "route2", "abstain"])
+
+    def test_no_model_call_for_empty_single_or_invalid_grounded_probes(self):
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            run, last, policy = self.runtime_fixture(folder)
+            option = dict(action="right", hold_frames=6, release_frames=2, dx=9, dy=0)
+            with patch.object(consult.campaign_model, "chat_json") as chat:
+                for choices, expected in (([], "fallback_no_choices"),
+                                          ([option], "proposed"),
+                                          ([option | {"hold_frames": 13}], "fallback_error")):
+                    action, evidence = consult.next_decision(
+                        policy, {}, run["steps"], last, baseline={"status": "blocked"},
+                        out=folder, seconds_left=9, choices=lambda: choices)
+                    self.assertEqual(evidence["status"], expected)
+                    self.assertEqual(action is not None, expected == "proposed")
+                chat.assert_not_called()
+
+    def test_grounded_probe_spends_model_deadline_and_is_lazy_when_skipped(self):
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            run, last, policy = self.runtime_fixture(folder)
+            row = dict(action="right", hold_frames=6, release_frames=2, dx=9, dy=0)
+
+            def probe():
+                return [row]
+
+            with patch.object(consult.campaign_model, "chat_json") as chat:
+                self.assertEqual(consult.next_decision(
+                    policy, {}, run["steps"], last, baseline={"status": "reached"},
+                    out=folder, seconds_left=9, choices=lambda: self.fail("unexpected probe")),
+                    (None, None))
+                with patch.object(consult, "monotonic", side_effect=[2, 5, 5]):
+                    action, evidence = consult.next_decision(
+                        policy, {}, run["steps"], last, baseline={"status": "blocked"},
+                        out=folder, seconds_left=4, choices=probe)
+                self.assertIsNone(action)
+                self.assertEqual(evidence["status"], "fallback_budget")
+                chat.assert_not_called()
+
     def test_config_rejects_nonloopback_or_first_time_and_forwards_only_opt_in(self):
         parser = argparse.ArgumentParser()
         parser.add_argument("--mode", default="informed")
