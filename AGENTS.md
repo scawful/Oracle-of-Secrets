@@ -35,6 +35,16 @@ Choose the lowest tier covering the changed risk.
 | T2 | Gameplay behavior the bytes cannot show | T1 + one focused native check |
 | T3 | Save format/shared hooks/editor writers | T2 + independent review + native save/reopen |
 
+Run the entire headless test driver inside an owned session.
+```sh
+python3 Scripts/Agents/native_session.py run --lane mesen --owner "$AGENT_NAME" \
+  --purpose "$TEST_NAME" --run-dir "$RUN_DIR" --deadline 120 -- python3 "$DRIVER"
+```
+Use the episode's own deadline and a fresh receipt directory. Launch through
+`Scripts/Mesen2/mesen2_launch_instance.sh --headless` inside the driver. The
+runner checks child exit before reporting success; its receipt is `$RUN_DIR/session.log`.
+Static ROM profiling uses bounded CLI calls and needs no emulator.
+
 `Data/` and software-consumed JSON are build data. Comment-only ASM: one build;
 an unchanged ROM hash ends verification. CI edits need exact-commit CI and review
 of removed/loosened checks. No routine full suite or repeated independent reviews.

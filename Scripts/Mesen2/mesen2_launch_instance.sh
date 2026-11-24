@@ -26,7 +26,7 @@ OPTIONS:
   --home PATH            MESEN2_HOME override (default: platform-specific isolated dir)
   --socket PATH          Socket path override (default: /tmp/mesen2-<instance>.sock)
   --app PATH             Mesen2 OOS.app path override
-  --headless             Launch without UI (--headless)
+  --headless             Run without UI while the private socket and profile exist.
   --no-save-settings     Launch with --doNotSaveSettings
   --copy-settings        Seed settings.json/Input.xml from default profile (default)
   --copy-settings-force  Overwrite settings.json with seeded copy (repairs corrupt configs)
@@ -482,30 +482,27 @@ if [[ "${NO_SAVE_SETTINGS}" -eq 1 ]]; then
   launch_args+=("--doNotSaveSettings")
 fi
 
-open_args=(-n -a "${APP_PATH}")
-if [[ "${HEADLESS}" -eq 1 ]]; then
-  # Headless agents must not activate an app or switch the user's Space.
-  open_args=(-n -g -a "${APP_PATH}")
-fi
-
 if [[ "${REUSE}" -eq 0 ]]; then
   LAUNCH_SINCE="$(date +%s)"
-  if command -v nohup >/dev/null 2>&1; then
+  if [[ "${HEADLESS}" -eq 1 ]]; then
+    MESEN_PID="$(python3 "${SCRIPT_DIR}/headless_lifetime.py" "/tmp/mesen2_${INSTANCE}.log" "${MESEN_BIN}" "${launch_args[@]}")"
+    echo "Headless PID: ${MESEN_PID}"
+  elif command -v nohup >/dev/null 2>&1; then
     if [[ "$(uname -s)" == "Darwin" ]]; then
       # Launch the app bundle; it inherits our exported env (socket path, home).
-      nohup open "${open_args[@]}" --args "${launch_args[@]}" >/tmp/mesen2_"${INSTANCE}".log 2>&1 &
+      nohup open -n -a "${APP_PATH}" --args "${launch_args[@]}" >/tmp/mesen2_"${INSTANCE}".log 2>&1 &
     else
       nohup "${MESEN_BIN}" "${launch_args[@]}" >/tmp/mesen2_"${INSTANCE}".log 2>&1 &
     fi
   else
     if [[ "$(uname -s)" == "Darwin" ]]; then
-      open "${open_args[@]}" --args "${launch_args[@]}" >/tmp/mesen2_"${INSTANCE}".log 2>&1 &
+      open -n -a "${APP_PATH}" --args "${launch_args[@]}" >/tmp/mesen2_"${INSTANCE}".log 2>&1 &
     else
       "${MESEN_BIN}" "${launch_args[@]}" >/tmp/mesen2_"${INSTANCE}".log 2>&1 &
     fi
   fi
   # Prevent SIGHUP from killing the background process when the shell exits.
-  if [[ -n "${BASH_VERSION:-}" ]]; then
+  if [[ "${HEADLESS}" -eq 0 && -n "${BASH_VERSION:-}" ]]; then
     disown || true
   fi
   # Inside `Scripts/Agents/native_session.py run`, record this Mesen as owned
@@ -545,10 +542,10 @@ fi
 
 echo ""
 echo "Exports:"
-echo "  export MESEN2_HOME=\"${MESEN2_HOME}\""
-echo "  export MESEN2_SOCKET_PATH=\"${MESEN2_SOCKET_PATH}\""
-echo "  export MESEN2_INSTANCE=\"${MESEN2_INSTANCE}\""
-echo "  export MESEN2_INSTANCE_GUID=\"${MESEN2_INSTANCE_GUID}\""
+printf 'export MESEN2_HOME=%q\n' "${MESEN2_HOME}"
+printf 'export MESEN2_SOCKET_PATH=%q\n' "${MESEN2_SOCKET_PATH}"
+printf 'export MESEN2_INSTANCE=%q\n' "${MESEN2_INSTANCE}"
+printf 'export MESEN2_INSTANCE_GUID=%q\n' "${MESEN2_INSTANCE_GUID}"
 echo ""
 echo "Verify:"
 echo "  python3 ${ROOT_DIR}/Scripts/Mesen2/mesen2_client.py --socket \"${MESEN2_SOCKET_PATH}\" health"

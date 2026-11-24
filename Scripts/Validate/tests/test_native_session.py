@@ -11,6 +11,7 @@ import json
 import os
 import shutil
 import signal
+import socket as ipc
 import subprocess
 import sys
 import tempfile
@@ -117,6 +118,24 @@ class NativeSessionTest(unittest.TestCase):
         self.assertEqual(session.teardown_result["reused"], 1)
         self.assertIn("teardown: stopped 0 pids, lock released", self.log_text())
 
+    def test_teardown_preserves_a_replacement_socket(self):
+        since = time.time()
+        pid, endpoint = self.fake_mesen("replaced")
+        with ipc.socket(ipc.AF_UNIX) as original, ipc.socket(ipc.AF_UNIX) as replacement:
+            original.bind(str(endpoint))
+            with self.session() as session:
+                self.assertEqual(session.register(endpoint, since, 1), pid)
+                endpoint.unlink()
+                replacement.bind(str(endpoint))
+            self.assertTrue(endpoint.is_socket())
+
+    def test_library_reports_incomplete_teardown(self):
+        with self.assertRaises(ns.CleanupError):
+            with self.session() as session:
+                session.registry.add({"pending": True, "since": time.time(),
+                                      "socket": str(self.root / "never-started.sock")})
+        self.assertFalse(session.teardown_result["clean"])
+
     def test_status_file_for_another_socket_older_or_non_mesen_process_is_refused(self):
         since = time.time()
         pid, socket = self.fake_mesen("mismatch")
@@ -126,7 +145,7 @@ class NativeSessionTest(unittest.TestCase):
         self.strays.append(stranger)
         stranger_socket = self.root / "mesen2-stranger.sock"
         write_status(stranger_socket, stranger)
-        with self.session() as session:
+        with self.assertRaises(ns.CleanupError), self.session() as session:
             with self.assertRaisesRegex(ns.LaunchError, "another socket"):
                 session.register(socket, since=since, timeout=0.5)
             with self.assertRaisesRegex(ns.LaunchError, "before this launch"):

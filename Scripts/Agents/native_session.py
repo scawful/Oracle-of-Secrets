@@ -85,6 +85,10 @@ class LaunchError(RuntimeError):
     """The launched Mesen could not be identified as this run's."""
 
 
+class CleanupError(RuntimeError):
+    """A test completed but its native cleanup could not be verified."""
+
+
 def _now() -> str:
     return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
 
@@ -180,6 +184,34 @@ def find_owned_pid(socket: Path, since: float, timeout: float) -> tuple[int, str
         time.sleep(0.2)
 
 
+def _socket_identity(socket: Path):
+    try:
+        info = socket.lstat()
+    except FileNotFoundError:
+        return None
+    return [info.st_dev, info.st_ino]
+
+
+def _remove_owned_files(entry: dict) -> None:
+    if not entry.get("socket"):
+        return
+    socket = Path(entry["socket"])
+    status = status_path(socket)
+    try:
+        data = json.loads(status.read_text())
+    except (FileNotFoundError, ValueError):
+        return
+    if (not isinstance(data, dict) or data.get("pid") != entry["pid"]
+            or data.get("socketPath") != str(socket)):
+        return
+    current = _socket_identity(socket)
+    if current is not None:
+        if current != entry.get("socket_identity"):
+            return
+        socket.unlink(missing_ok=True)
+    status.unlink(missing_ok=True)
+
+
 def register(registry: Registry, socket: Path, since: float, timeout: float, instance: str) -> int:
     """Register the Mesen serving `socket`. On failure the socket is kept as a
     pending entry, so teardown can still stop a Mesen that came up late."""
@@ -190,6 +222,7 @@ def register(registry: Registry, socket: Path, since: float, timeout: float, ins
                       "instance": instance, "reason": str(error), "at": _now()})
         raise
     registry.add({"pid": pid, "pid_start": start, "socket": str(socket),
+                  "socket_identity": _socket_identity(socket),
                   "instance": instance, "registered_at": _now()})
     return pid
 
@@ -210,6 +243,7 @@ def resolve_pending(registry: Registry, log=print, instance: str | None = None) 
             unresolved.append(entry["socket"])
             continue
         registry.add({"pid": pid, "pid_start": start, "socket": entry["socket"],
+                      "socket_identity": _socket_identity(Path(entry["socket"])),
                       "instance": entry.get("instance"), "registered_at": _now(), "late": True})
         known.add(entry["socket"])
         log(f"late registration: pid {pid} ({entry['socket']})")
@@ -234,13 +268,20 @@ def stop_owned(entries: list[dict], log=print, term_wait: float = TERM_WAIT) -> 
             continue
         if start is None:
             result["gone"] += 1
+            _remove_owned_files(entry)
             continue
         if not want or start != want:
             log(f"pid {pid}: start time changed (reused); not stopped")
             result["reused"] += 1
             continue
         try:
-            for sig, wait in ((signal.SIGTERM, term_wait), (signal.SIGKILL, 3.0)):
+            signals = [(signal.SIGTERM, term_wait), (signal.SIGKILL, 3.0)]
+            if entry.get("socket_identity") and entry.get("socket"):
+                current = _socket_identity(Path(entry["socket"]))
+                if current and current != entry["socket_identity"]:
+                    # Mesen unlinks its socket name on graceful shutdown.
+                    signals = [(signal.SIGKILL, 3.0)]
+            for sig, wait in signals:
                 if heavy_lock.process_start(pid) != want:
                     break
                 try:
@@ -258,9 +299,7 @@ def stop_owned(entries: list[dict], log=print, term_wait: float = TERM_WAIT) -> 
             result["running"].append(pid)
         else:
             result["stopped"] += 1
-            for path in (Path(entry.get("socket", "")), status_path(Path(entry.get("socket", "")))):
-                if entry.get("socket") and path.exists():
-                    path.unlink(missing_ok=True)
+            _remove_owned_files(entry)
     return result
 
 
@@ -360,6 +399,8 @@ class NativeSession:
         if exc is None and self._deferred:
             signum = self._deferred[0]
             raise SessionInterrupted(f"signal {signal.Signals(signum).name} during teardown", 128 + signum)
+        if exc is None and not self.teardown_result["clean"]:
+            raise CleanupError(f"native teardown incomplete; see {self.log_path}")
         return False
 
     def launch_mesen(self, rom, home=None, launcher_args=(), env=None, timeout: float = 40.0):
@@ -374,6 +415,7 @@ class NativeSession:
             cmd += ["--home", str(home)]
         launch_env = dict(os.environ if env is None else env)
         launch_env.pop(REGISTRY_ENV, None)
+        launch_env["OOS_NATIVE_SESSION_OWNER_PID"] = str(os.getpid())
         since = time.time()
         with (self.run_dir / f"launch-{self._launches}.log").open("w") as out:
             subprocess.run(cmd, cwd=REPO, stdout=out, stderr=out, check=True, timeout=timeout,
@@ -496,10 +538,12 @@ def cmd_run(args) -> int:
         return 2
     session = NativeSession(args.owner, args.purpose, args.run_dir, deadline=args.deadline,
                             wait=args.wait, poll=args.poll, lane=args.lane)
+    code = None
     try:
         with session:
             env = dict(os.environ, **{REGISTRY_ENV: str(session.registry.path),
-                                      INSTANCE_ENV: session.instance})
+                                      INSTANCE_ENV: session.instance,
+                                      "OOS_NATIVE_SESSION_OWNER_PID": str(os.getpid())})
             child = subprocess.Popen(command, env=env, start_new_session=True)
             try:
                 session.log(f"command started: pid {child.pid}")
@@ -510,9 +554,9 @@ def cmd_run(args) -> int:
                 session.group_clean = _stop_group(child, session.log)
                 code = child.poll()
             session.log(f"command exited: {code}")
-        if code:
-            return code
-        return 0 if session.teardown_result["clean"] else 1
+        return code
+    except CleanupError:
+        return code or 1
     except SessionInterrupted as interrupted:
         return interrupted.exit_code
 
