@@ -12,7 +12,9 @@ from lakesnes_gauntlet import SRAM_FOLLOWER_ID
 B68_SHA256 = "9d3dc56473a15a223cea86b4318fc4640e59288b85abf8f23da5f9dcb034584e"
 B72_SHA256 = "1205beaa7392d7c4b3777632235e5c7ce34d2ad57900aeb1ec791f535a257fc8"
 HARBOR_R7_SHA256 = "a6a7f22585d15006104d7201f41b9197216e0e36fe38e2005bc8cd86fc19d4d9"
-DOCKS_ROUTE_ROMS = frozenset((B72_SHA256, HARBOR_R7_SHA256))
+HARBOR_MAKU_SHA256 = "fc242b826243749e067b6d816035d197c22f1ee5dc3f8d0a84ef5d987162245d"
+HARBOR_R7_ROMS = frozenset((HARBOR_R7_SHA256, HARBOR_MAKU_SHA256))
+DOCKS_ROUTE_ROMS = HARBOR_R7_ROMS | {B72_SHA256}
 VILLAGE = 0x23
 HOLE_ROOM = 0x00FE
 HOLE_ENTRANCE = 0x80
@@ -131,7 +133,7 @@ def docks_passage(runtime, state, live, remaining_frames):
         live["contact_frames"] = spent + hold
         return control(button, skill, cue, expectation, hold, **evidence)
 
-    harbor_contact = (runtime.rom_sha256 == HARBOR_R7_SHA256 and state["room"] == room
+    harbor_contact = (runtime.rom_sha256 in HARBOR_R7_ROMS and state["room"] == room
                       and state["module"] == 7 and state["sub"] == 0 and state["bright_q"] == 15)
     while step < len(points):
         if harbor_contact and room == HOLE_ROOM and step == 4:
@@ -214,7 +216,7 @@ def east_rail(runtime, state: dict, live: dict, remaining_frames: int) -> dict |
             return None
         # The revised rail lines up with the cabin door. The b72 rail needs
         # a horizontal and a vertical alignment before the sustained press.
-        live["stage"] = "jump" if runtime.rom_sha256 == HARBOR_R7_SHA256 else "x"
+        live["stage"] = "jump" if runtime.rom_sha256 in HARBOR_R7_ROMS else "x"
     if not on_deck:
         return {"status": "blocked", "reason": "ship_rail_left_expected_scene"}
     if live["stage"] == "x" and abs(724 - x) <= 1:

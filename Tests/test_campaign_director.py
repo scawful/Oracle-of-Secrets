@@ -167,6 +167,38 @@ class DirectorTest(unittest.TestCase):
         sample["state"]["saved_world"] = 0x40
         self.assertFalse(director.reached("kalyxo-return", sample))
 
+    def test_maku_briefing_owns_dialogue_and_checks_delayed_reward(self):
+        memory = {"maku_briefing": {"stage": 2}}
+        player = director.CampaignDirector(self.config(until="maku-briefing"), memory)
+        sample = self.floor(area=0x80, module=0x0E, sub=2, game_state=2, msg_sub=1)
+        sample["observer"].update(flags={"maku_tree": 1, "story": 2, "map_icon": 1, "eon_owl": 3},
+                                  inventory={"moon_pearl": 1, "sword": 1, "shield": 1})
+        self.assertIsNone(player.milestone(sample))
+        cue = director.control("a", "read the Maku briefing", "The tree is speaking.", "Advance the text.")
+        with patch.object(director, "maku_briefing", return_value=cue) as brief:
+            self.assertEqual(player.informed(Mock(), sample, b"", [], 24, 1), cue)
+            self.assertIs(brief.call_args.args[2], memory["maku_briefing"])
+        sample["state"].update(module=9, sub=0, msg_sub=0)
+        self.assertIsNone(player.milestone(sample))
+        def finish(runtime, state, live, remaining_frames):
+            live["complete"] = True
+        with patch.object(director, "maku_briefing", side_effect=finish):
+            self.assertEqual(player.informed(Mock(), sample, b"", [], 24, 1)["reason"], "maku-briefing")
+        self.assertEqual(player.milestone(sample)["reason"], "maku-briefing")
+
+    def test_blind_maku_observer_waits_for_continuous_settled_control(self):
+        player = director.CampaignDirector(self.config(mode="first-time", until="maku-briefing"), {})
+        sample = self.floor(area=0x80, game_state=2)
+        sample["observer"]["flags"].update(maku_tree=1, story=2, map_icon=1)
+        for frame, msg_sub in ((100, 0), (219, 0), (220, 1), (240, 0), (359, 0)):
+            sample.update(timeline_frame=frame)
+            sample["state"]["msg_sub"] = msg_sub
+            self.assertIsNone(player.milestone(sample))
+        sample.update(timeline_frame=360)
+        self.assertEqual(player.milestone(sample)["reason"], "maku-briefing")
+        sample["observer"]["flags"]["map_icon"] = 0
+        self.assertIsNone(player.milestone(sample))
+
     def test_live_recovery_compares_the_pose_before_replaying_the_next_input(self):
         player = director.CampaignDirector(self.config(), {"recovery": {
             "inputs": [{"action": "left", "hold_frames": 20, "release_frames": 2, "expected": {"x": 1}},

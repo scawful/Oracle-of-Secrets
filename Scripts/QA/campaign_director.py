@@ -15,6 +15,7 @@ from campaign_screen import visible_controls
 from campaign_model import CampaignModelError, INPUT_BUTTONS
 from campaign_harbor import harbor_passage
 from campaign_intro import DOCKS, DOCKS_ROUTE_ROMS, UPPER_CABIN, WEST_ROOM, east_rail, village_passage
+from campaign_maku import BRIEFING_SETTLE_FRAMES, maku_briefing
 from campaign_origins import (
     origins_approach, origins_exit, origins_forest, origins_forest_owl, origins_pearl, origins_sword_return,
 )
@@ -30,6 +31,7 @@ VILLAGE_CLIFF = {"kind": "transition", "x": 0x970, "y": 0xAD0, "tolerance": 5,
                  "destination": {"indoors": 1, "room": 0xFE}}
 FLOOR_MODULES = (0x07, 0x09, 0x0B)
 PROFILES = ("average", "careful", "sloppy")
+AFTER_ABYSS = ("origins-exit", "forest-of-dreams", "forest-owl", "kalyxo-return", "maku-briefing")
 
 
 def timing(pick, profile, memory, capacity):
@@ -49,7 +51,7 @@ def add_options(parser: argparse.ArgumentParser, *, series=False) -> None:
     choices = ("model", "first-time", "informed") if series else ("scripted", "model", "first-time", "informed")
     parser.add_argument("--mode", choices=choices, default="model" if series else "scripted")
     parser.add_argument("--objective", default="", help="Player's task in plain language")
-    parser.add_argument("--until", help="credits, impa, village-hole, village-exit, docks-exit, boat-landing, farore, abyss, origins-exit, forest-of-dreams, forest-owl, kalyxo-return, stop:D1–D8/S0–S3/FORTRESS, room:N, area:N, message:N, crystal:MASK, or item:NAME")
+    parser.add_argument("--until", help="credits, impa, village-hole, village-exit, docks-exit, boat-landing, farore, abyss, " + ", ".join(AFTER_ABYSS) + ", stop:D1–D8/S0–S3/FORTRESS, room:N, area:N, message:N, crystal:MASK, or item:NAME")
     parser.add_argument("--route", type=Path, help="Informed waypoint, transition and interaction sequence (JSON)")
     parser.add_argument("--profile", choices=tuple(PROFILES), default="average")
 
@@ -92,7 +94,7 @@ def parse_target(text):
     if not isinstance(text, str):
         raise ValueError("Expected a campaign objective string")
     if text in ("impa", "village-hole", "village-exit", "docks-exit", "boat-landing", "farore",
-                "abyss", "origins-exit", "forest-of-dreams", "forest-owl", "kalyxo-return", "credits"):
+                "abyss", *AFTER_ABYSS, "credits"):
         return text, None
     kind, sep, value = text.partition(":")
     if sep and kind in ("room", "area", "crystal", "message"):
@@ -172,6 +174,11 @@ def reached(target, capture, *, stop=None):
                 and flags.get("eon_owl", 0) & 2 != 0
                 and {"moon_pearl", "sword", "shield"} <= observer.get("inventory", {}).keys()
                 and abs(state["x"] - 1328) <= 8 and abs(state["y"] - 2755) <= 8)
+    if kind == "maku-briefing":
+        return (floor and state["module"] == 9 and not state["indoors"] and not state["msg_sub"]
+                and state["area"] == 0x80 and state["saved_world"] == 0 and state["game_state"] == 2
+                and bool(flags.get("maku_tree", 0) & 1) and bool(flags.get("story", 0) & 2)
+                and flags.get("map_icon") == 1)
     return floor and state.get("crystals", 0) & value == value
 
 
@@ -315,6 +322,17 @@ class CampaignDirector:
 
     def target_reached(self, target, capture):
         kind, value = parse_target(target)
+        if kind == "maku-briefing":
+            if not reached(target, capture):
+                self.memory.pop("maku_settled_at", None)
+                return False
+            briefing = self.memory.get("maku_briefing", {})
+            if "stage" in briefing:
+                return bool(briefing.get("complete"))
+            # A screen-only player (or a fresh planner) has no route cursor.
+            # The observer waits through the same post-dialogue reward window.
+            frame = capture["timeline_frame"]
+            return frame - self.memory.setdefault("maku_settled_at", frame) >= BRIEFING_SETTLE_FRAMES
         if kind == "boat-landing":
             state = capture["state"]
             flags = capture.get("observer", {}).get("flags", {})
@@ -626,7 +644,7 @@ class CampaignDirector:
             # earned before the death no longer describe the player's position.
             for key in ("docks_passage", "village_passage", "harbor", "east_rail",
                         "origins", "origins_pearl", "origins_exit", "origins_forest", "forest_owl", "forest_sword",
-                        "rail_witness", "recovery", "walk_plan", "motor"):
+                        "maku_briefing", "maku_settled_at", "rail_witness", "recovery", "walk_plan", "motor"):
                 self.memory.pop(key, None)
             if module == 0x12:
                 return control("a", "continue", "Game Over is active.", "Return to play.", 4, 36)
@@ -658,7 +676,7 @@ class CampaignDirector:
         target = self.config["until"]
         requested_kind, requested_value = parse_target(target)
         boat_route = (not route and runtime.rom_sha256 in DOCKS_ROUTE_ROMS and requested_kind in (
-            "credits", "boat-landing", "farore", "abyss", "origins-exit", "forest-of-dreams", "forest-owl", "kalyxo-return",
+            "credits", "boat-landing", "farore", "abyss", *AFTER_ABYSS,
             "stop", "crystal", "item"))
         west_route = (not route and runtime.rom_sha256 in DOCKS_ROUTE_ROMS
                       and (boat_route or target == "docks-exit"
@@ -680,10 +698,17 @@ class CampaignDirector:
                 return rail
         flags = capture.get("observer", {}).get("flags", {})
         follows_shrine = (not route and state["game_state"] == 2 and flags.get("eon_owl", 0) & 1
-                          and (requested_kind in ("credits", "origins-exit", "forest-of-dreams", "forest-owl", "kalyxo-return", "stop", "item", "crystal")
+                          and (requested_kind in ("credits", *AFTER_ABYSS, "stop", "item", "crystal")
                                or (requested_kind == "area" and requested_value in (0x50, 0x58))))
         if follows_shrine:
-            passage = self.abyss_opening(runtime, state, capture["observer"]["inventory"], capacity)
+            inventory = capture["observer"]["inventory"]
+            passage = self.abyss_opening(runtime, state, inventory, capacity)
+            if (not passage and not state["saved_world"] and not state["indoors"]
+                    and state["area"] in (0x2A, 0x80) and {"moon_pearl", "sword", "shield"} <= inventory.keys()):
+                briefing = self.memory.setdefault("maku_briefing", {})
+                passage = maku_briefing(runtime, state, briefing, capacity)
+                if target == "maku-briefing" and briefing.get("complete") and reached(target, capture):
+                    return {"status": "reached", "reason": target}
             if passage:
                 if "action" in passage:
                     self.memory.pop("visual_detour", None)

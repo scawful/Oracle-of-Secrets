@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from campaign_intro import B72_SHA256, HARBOR_R7_SHA256, control
+from campaign_intro import B72_SHA256, HARBOR_R7_ROMS, control
 from campaign_motor import choose_action, matches_scope, settled
 from lakesnes_gauntlet import SRAM_FOLLOWER_ID
 
@@ -70,7 +70,7 @@ IMPROVED_ROUTE = (
     Pulse(CABIN, (("down", 230), ("neutral", 240)),
           "leave through the cabin door", "Reach the upper east deck.", DOCKS, (696, 3371)),
 )
-ROUTES = {B72_SHA256: B72_ROUTE, HARBOR_R7_SHA256: IMPROVED_ROUTE}
+ROUTES = {B72_SHA256: B72_ROUTE, **dict.fromkeys(HARBOR_R7_ROMS, IMPROVED_ROUTE)}
 
 
 def near(state: dict, point: tuple[int, int], tolerance: int) -> bool:

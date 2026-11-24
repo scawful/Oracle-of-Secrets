@@ -1,7 +1,7 @@
 """Informed controller route to the Shrine of Origins and its Moon Pearl."""
 from __future__ import annotations
 
-from campaign_intro import HARBOR_R7_SHA256, control
+from campaign_intro import HARBOR_R7_ROMS, control
 from campaign_motor import choose_action, matches_scope, settled
 
 ABYSS = {"indoors": 0, "area": 0x40}
@@ -42,7 +42,7 @@ def origins_approach(runtime, state, live, atlas, remaining_frames):
 
     if live.get("complete"):
         return None
-    if (runtime.rom_sha256 != HARBOR_R7_SHA256
+    if (runtime.rom_sha256 not in HARBOR_R7_ROMS
             or not runtime.u8(OWL_FLAGS) & 1 or runtime.u8(MOON_PEARL)):
         return blocked("origins_progression_changed") if "stage" in live else None
     if "stage" not in live:
@@ -136,7 +136,7 @@ def origins_pearl(runtime, state, live, remaining_frames):
     if live.get("complete"):
         return None
     pearl = runtime.u8(MOON_PEARL)
-    if (runtime.rom_sha256 != HARBOR_R7_SHA256 or not matches_scope(state, SHRINE)
+    if (runtime.rom_sha256 not in HARBOR_R7_ROMS or not matches_scope(state, SHRINE)
             or runtime.u16(ENTRANCE) != 0x76 or state["game_state"] != 2):
         return blocked("origins_left_pearl_route") if "stage" in live else None
     if "stage" not in live:
@@ -212,7 +212,7 @@ def origins_exit(runtime, state, live, remaining_frames):
 
     if live.get("complete"):
         return None
-    if (runtime.rom_sha256 != HARBOR_R7_SHA256 or not runtime.u8(MOON_PEARL)
+    if (runtime.rom_sha256 not in HARBOR_R7_ROMS or not runtime.u8(MOON_PEARL)
             or state["game_state"] != 2):
         return blocked("origins_exit_progression_changed") if "stage" in live else None
     if "stage" not in live:
@@ -313,7 +313,7 @@ def origins_forest(runtime, state, live, atlas, remaining_frames):
 
     if live.get("complete"):
         return None
-    if (runtime.rom_sha256 != HARBOR_R7_SHA256 or not runtime.u8(MOON_PEARL)
+    if (runtime.rom_sha256 not in HARBOR_R7_ROMS or not runtime.u8(MOON_PEARL)
             or state["game_state"] != 2):
         return blocked("origins_forest_progression_changed") if "stage" in live else None
     if "stage" not in live:
@@ -435,7 +435,7 @@ def origins_forest_owl(runtime, state, live, atlas, remaining_frames):
 
     if live.get("complete"):
         return None
-    if (runtime.rom_sha256 != HARBOR_R7_SHA256 or not runtime.u8(MOON_PEARL)
+    if (runtime.rom_sha256 not in HARBOR_R7_ROMS or not runtime.u8(MOON_PEARL)
             or runtime.u8(SWORD) or state["game_state"] != 2):
         return blocked("origins_owl_progression_changed") if "stage" in live else None
     owl_heard = bool(runtime.u8(OWL_FLAGS) & 2)
@@ -530,7 +530,7 @@ def origins_sword_return(runtime, state, live, atlas, remaining_frames):
 
     if live.get("complete"):
         return None
-    if (runtime.rom_sha256 != HARBOR_R7_SHA256 or not runtime.u8(MOON_PEARL)
+    if (runtime.rom_sha256 not in HARBOR_R7_ROMS or not runtime.u8(MOON_PEARL)
             or not runtime.u8(OWL_FLAGS) & 2 or state["game_state"] != 2):
         return blocked("origins_sword_progression_changed") if "stage" in live else None
     if "stage" not in live:

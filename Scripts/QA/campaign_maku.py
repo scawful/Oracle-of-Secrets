@@ -1,7 +1,7 @@
 """Informed first visit to the Maku Tree after the Forest sword return."""
 from __future__ import annotations
 
-from campaign_intro import HARBOR_R7_SHA256, control
+from campaign_intro import HARBOR_R7_ROMS, control
 from campaign_motor import choose_action, matches_scope, settled
 from campaign_origins import MOON_PEARL, SHIELD, SWORD, near, timed_pulse
 
@@ -26,7 +26,7 @@ def maku_briefing(runtime, state, live, remaining_frames):
 
     if live.get("complete"):
         return None
-    if (runtime.rom_sha256 != HARBOR_R7_SHA256 or state["game_state"] != 2
+    if (runtime.rom_sha256 not in HARBOR_R7_ROMS or state["game_state"] != 2
             or state["saved_world"] or not all(runtime.u8(addr) for addr in (MOON_PEARL, SWORD, SHIELD))):
         return blocked("maku_briefing_progression_changed") if "stage" in live else None
     met = bool(runtime.u8(MAKU) & 1)
