@@ -41,14 +41,15 @@ def choose_row(tile, rows):
 
 
 def detailed_row(colors):
-    if len(colors) <= 14:
+    # One opaque palette entry remains available for exact transparent-edge compositing.
+    if len(colors) <= 13:
         return tuple(sorted(colors))
     samples = [rgb(color) for color, count in sorted(colors.items()) for _ in range(count)]
     strip = Image.new("RGB", (len(samples), 1))
     strip.putdata(samples)
-    indexed = strip.quantize(14, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    indexed = strip.quantize(13, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
     palette = indexed.getpalette()
-    return tuple(dict.fromkeys(color_word(palette[i:i+3]) for i in range(0, 42, 3)))
+    return tuple(dict.fromkeys(color_word(palette[i:i+3]) for i in range(0, 39, 3)))
 
 
 def encode(values, depth):
