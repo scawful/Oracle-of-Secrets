@@ -33,6 +33,8 @@ ANC_TYPE, ANC_YL, ANC_YH, ANC_XL, ANC_XH, ANC_ITEM = 0x7E0C4A, 0x7E0BFA, 0x7E0C0
 CRYSTALS, MAP_ICON, FOLLOWER, WORLD, HP = 0x7EF37A, 0x7EF3C7, 0x7EF3CC, 0x7EF3CA, 0x7EF36D
 RING_PHASE, RING_TIMER, FLASH_SAVED = 0x7F5F97, 0x7F5F98, 0x7F5F9F
 PPU_COLOR, MSG_MODULE = 0x7E0099, 0x0E
+SP5_PAL, FADE_ACTIVE = 0x7EC6A2, 0x7EC007
+FARORE_AUX03 = [0x7FFF, 0x237E, 0x1175, 0x369E, 0x14A5, 0x1B71, 0x1E60]
 EXIT_AREAS = 0x02DE28 + 0x42
 ALLOWED_EXIT_AREAS = (0x7A, 0x83, 0x87)
 WATCHES = {"crystals": (CRYSTALS, 1, 16), "follower": (FOLLOWER, 8, 64), "map_icon": (MAP_ICON, 1, 16)}
@@ -319,7 +321,9 @@ class SkyEighth:
                 elif phase == 2 and "ring-phase-2-flash" not in ceremony_snaps and timer >= 12:
                     ceremony_snaps.add("ring-phase-2-flash")
                     self.snap("ring-phase-2-flash")
-                elif phase == 3 and "ring-phase-3-farore" not in ceremony_snaps and timer >= 4:
+                elif phase == 3 and "ring-phase-3-farore" not in ceremony_snaps and (
+                    (timer >= 40 and self.r(FLASH_SAVED) == 0 and self.w16(FADE_ACTIVE) == 0) or timer >= 44
+                ):
                     ceremony_snaps.add("ring-phase-3-farore")
                     self.snap("ring-phase-3-farore")
             if "crystal_grown" not in self.result:
@@ -332,17 +336,23 @@ class SkyEighth:
                 self.snap("receipt")
             if mode == list(EXIT_MODE) and any(m[0] == VICTORY_MODULE for m in seen):
                 break
+            def capture_hint_msg():
+                nonlocal captured_msg
+                captured_msg = True
+                self.snap("farore-hint-msg")
+                sp5_liv = [self.w16(SP5_PAL + i * 2) for i in range(7)]
+                self.result["farore_sp5_cgram"] = [f"0x{w:04X}" for w in sp5_liv]
+                self.check("Farore SP-5 live CGRAM matches exact aux[03]", sp5_liv, FARORE_AUX03)
+
             if mode[0] == MSG_MODULE:
                 if not captured_msg and msg_frames < 24:
                     self.step(CEREMONY_STEP)
                     msg_frames += CEREMONY_STEP
                     if msg_frames >= 24:
-                        captured_msg = True
-                        self.snap("farore-hint-msg")
+                        capture_hint_msg()
                 else:
                     if not captured_msg:
-                        captured_msg = True
-                        self.snap("farore-hint-msg")
+                        capture_hint_msg()
                     self.step(4, "A")
                     self.step(8, "")
             else:

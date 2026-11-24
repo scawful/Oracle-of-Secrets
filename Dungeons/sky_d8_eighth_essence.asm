@@ -17,9 +17,10 @@
 ;        - Holds Stage 4 until PaletteFilter_SP5F finishes ($7EC007 == 0) AND
 ;          SkyD8_RingPhase == 3 so all ring phases + flash complete before speech.
 ;   3. SkyD8_EssenceSpeech (from SkyD8_MaidenSpeech, $1ECECE, room $0096):
-;        - Failsafe restore COLDATA if saved; show 1 placeholder Maku Tree hint box
-;          (!SkyD8_EssenceHintMsg = $013C, no unapproved story prose); jump to
-;          Stage 8 (CrystalMaiden_KickOutOfDungeon) without touching MapIcon/$7EF3CC.
+;        - Failsafe restore COLDATA if saved; show 1 existing placeholder line
+;          (!SkyD8_EssenceHintMsg = $013B, existing Fortress barrier message
+;          pending final Farore text); jump to Stage 8
+;          (CrystalMaiden_KickOutOfDungeon) without touching MapIcon/$7EF3CC.
 ;
 ; Memory & Bank contract:
 ;   - Lives strictly in reclaimed Bank $6A ($6AE000..$6AEFFF).
@@ -29,7 +30,7 @@
 
 !SkyD8_FaroreSheet   = $55   ; Farore sprite sheet (dream scenes)
 !SkyD8_FaroreAux1    = $03   ; Farore Aux1 OBJ5 palette
-!SkyD8_EssenceHintMsg = $013C ; Existing all-crystals placeholder pending final text
+!SkyD8_EssenceHintMsg = $013B ; Existing Fortress barrier line pending final text
 SkyD8_Bank00RTL      = $00E33A
 
 assert read1($00E33A) == $6B, "SkyD8 Bank $00 RTL trampoline moved"
@@ -72,10 +73,18 @@ SkyD8_EssenceSpawn:
   .converted
   SEP #$30
 
-  ; Palettes_Load_SpriteAux1 ($1BECC5): load Farore colors into OBJ5 target.
+  ; Palettes_Load_SpriteAux1 ($1BECC5): load Farore colors into OBJ5 target ($7EC4A2).
+  ; Ancilla29_FallingPrize leaves $0AA9=$02 ($0AA8=$0200, live CGRAM offset), which
+  ; otherwise writes aux[03] into live $7EC6A2 and causes PaletteFilter_SP5F to double-add it.
   LDA.w $0AAD : PHA
+  LDA.w $0AA8 : PHA
+  LDA.w $0AA9 : PHA
   LDA.b #!SkyD8_FaroreAux1 : STA.w $0AAD
+  STZ.w $0AA8
+  STZ.w $0AA9
   JSL $1BECC5
+  PLA : STA.w $0AA9
+  PLA : STA.w $0AA8
   PLA : STA.w $0AAD
 
   ; Initialize Farore VRAM queue and 8th-essence ring ceremony WRAM slice.
@@ -273,7 +282,7 @@ SkyD8_EssenceDraw:
   LDA.w $0D80, X : CMP.b #$05 : BNE .normal_cutscene
   LDA.l SkyD8_RingPhase : CMP.b #$03 : BCC .hold_cutscene
   BNE .normal_cutscene
-  LDA.l SkyD8_RingTimer : CMP.b #$0C : BCS .normal_cutscene
+  LDA.l SkyD8_RingTimer : CMP.b #$30 : BCS .normal_cutscene
   .hold_cutscene
     LDA.b #$01 : STA.w $012A : STA.w $1F00
     PLB

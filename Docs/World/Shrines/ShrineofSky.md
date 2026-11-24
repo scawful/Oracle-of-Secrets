@@ -48,4 +48,4 @@ Link enters the **1F Enclosed Stone Crown** from OW `$87` and descends through o
 - Restricted strictly to room `$0096` (`Module07_18`, `Sprite_AB_CrystalMaiden` gateways):
   1. Boss defeat spawns falling prize (`Ancilla29`) -> rising crystal (`Ancilla3E`) -> `SkyD8_CrystalCollector` commits `!Crystal_D8_Sky` (`$80`) via `$08CC48`.
   2. `SkyD8_EssenceSpawn` loads sheet `$55` (`Farore`) and aux palette `$03` without writing follower SRAM `$7EF3CC` or `MapIcon` `$7EF3C7`.
-  3. `SkyD8_EssenceDraw` runs the 4-phase OAM ring sequence: 7 held essences orbit Link -> 8th essence descends into the open slot -> ring locks with single `COLDATA` white flash -> Farore stands beside Link and delivers the placeholder Maku hint (`!SkyD8_EssenceHintMsg`) before exiting through `$0090` to OW `$87`.
+  3. `SkyD8_EssenceDraw` runs the 4-phase OAM ring sequence: 7 held essences orbit Link -> 8th essence descends into the open slot -> ring locks with single `COLDATA` white flash -> Farore stands beside Link and delivers the existing Fortress barrier placeholder line (`!SkyD8_EssenceHintMsg = $013B`, pending final text) before exiting through `$0090` to OW `$87`.

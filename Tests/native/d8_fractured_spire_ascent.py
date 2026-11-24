@@ -10,7 +10,7 @@ Exercises:
      enemies + L-swap blocked, $A6 Farore wait anchor $0C38/$1440, $96 Boss $C3 +
      L-swap blocked).
   2. Part B (T3): sky_eighth_essence.py `sky` ceremony (7-orbit -> 8th-drop -> flash
-     + restore -> Farore beside Link + 1 placeholder hint box $013C -> exit to $87)
+     + restore -> Farore beside Link + 1 placeholder line $013B -> exit to $87)
      -> in-game Save & Quit -> cold Mesen2 restart -> `verify_reopened` SRAM proof ->
      `owned` & `legacy-owned` control checks.
 """
@@ -303,13 +303,23 @@ def load_room_quadrant(act: ActiveBridge, room: int, local_x: int = 0x78, local_
     by = (room & 0xF0) << 5
     cx = bx + (qx << 8)
     cy = by + (qy << 8)
-    cur = act.w16(M["room"])
-    act.poke([
-        (M["prev_room"], cur & 0xFF),
-        (M["room"], room & 0xFF), (M["room"] + 1, room >> 8),
-        (M["sub"], 0x0E), (M["subsub"], 3),
+    act.poke16([
+        (M["link_x"], bx + local_x), (M["link_y"], by + local_y),
+        (0x7E0600, cy), (0x7E0602, cy), (0x7E0604, cy + 0x10), (0x7E0606, cy + 0x10),
+        (0x7E0608, cx), (0x7E060A, cx), (0x7E060C, cx), (0x7E060E, cx),
+        (0x7E00E0, cx), (0x7E00E2, cx), (0x7E00E6, cy), (0x7E00E8, cy),
     ])
-    act.step(120)
+    act.poke([
+        (0x7E00A9, qx),
+        (0x7E00AA, qy),
+        (M["link_dir"], facing),
+        (M["prev_room"], room & 0xFF),
+        (M["room"], room & 0xFF),
+        (M["room"] + 1, room >> 8),
+        (M["sub"], 0x15),
+        (M["subsub"], 0),
+    ])
+    wait_playable(act, indoors=1, room=room, max_steps=200)
     act.poke16([
         (M["link_x"], bx + local_x), (M["link_y"], by + local_y),
         (0x7E0600, cy), (0x7E0602, cy), (0x7E0604, cy + 0x10), (0x7E0606, cy + 0x10),
@@ -320,7 +330,7 @@ def load_room_quadrant(act: ActiveBridge, room: int, local_x: int = 0x78, local_
     face_btn = {0: "Up", 2: "Down", 4: "Left", 6: "Right"}[facing]
     act.step(2, face_btn)
     act.step(60)
-    s = wait_playable(act, indoors=1, room=room)
+    wait_playable(act, indoors=1, room=room)
     act.step(12)
     return act.state()
 
@@ -392,47 +402,77 @@ def run_t2_ascent(act: ActiveBridge) -> dict:
     record("90_farore_follows_4dir", s90_after["module"] == 7 and s90_after["bright"] == 0x0F and moved,
            {"start": start_f, "end": f90_after, "state": s90_after})
 
-    # 2. Room $91: verify relocated NW Beamos + SE L-Swap + Hold-on-Plate opening East $24 shutter + touch-release
-    s91_nw = load_room_quadrant(act, 0x91, local_x=152, local_y=168, qx=0, qy=0, facing=0)
-    beamos = [sp for sp in act.sprites() if sp["type"] == 0x61]
-    f91_nw = act.farore_actor()
-    act.snap("t2_91_beamos_start")
-    record("91_beamos_nw_loaded",
-           s91_nw["room"] == 0x91 and len(beamos) >= 1 and f91_nw is not None and f91_nw["misc_b"] == 1,
-           {"beamos": beamos, "farore": f91_nw})
+    # 2. Walk Link naturally through $90's East door into $91 SW, then East into SE.
+    # Preserves clean room palette filter ($7EC540==$7EC340) & Farore SP-6 (aux[03]).
+    FARORE_AUX03 = [0x7FFF, 0x237E, 0x1175, 0x369E, 0x14A5, 0x1B71, 0x1E60]
 
-    # Load $91 SE center (368, 384): all +-32px directions stay on open floor between
-    # the (320, 424) SW plate and (416, 424) SE plate, keeping shutter closed before L-swap.
-    s91 = load_room_quadrant(act, 0x91, local_x=368, local_y=384, qx=1, qy=1, facing=6)
+    def cgram_snapshot() -> dict:
+        return {
+            "bg2_bak": [act.w16(0x7EC340 + i * 2) for i in range(4)],
+            "bg2_liv": [act.w16(0x7EC540 + i * 2) for i in range(4)],
+            "sp6_liv": [act.w16(0x7EC6C2 + i * 2) for i in range(7)],
+        }
+
+    bx90, by90 = (0x90 & 0x0F) << 9, (0x90 & 0xF0) << 5
+    steer_to(act, bx90 + 440, by90 + 376, tol=4, max_steps=160)
+    for _ in range(15):
+        act.step(16, "Right")
+        if act.w16(M["room"]) == 0x0091:
+            break
+    wait_playable(act, indoors=1, room=0x0091)
+
+    bx91, by91 = (0x91 & 0x0F) << 9, (0x91 & 0xF0) << 5
+    steer_to(act, bx91 + 368, by91 + 376, tol=4, max_steps=240)
+    if act.r(M["sub"]) != 0:
+        wait_playable(act, indoors=1, room=0x0091)
+    steer_to(act, bx91 + 368, by91 + 384, tol=4, max_steps=160)
+    act.step(30)
+    s91 = act.state()
     f91 = act.farore_actor()
-    record("91_se_shutter_closed", f91 is not None and f91["misc_b"] == 1 and s91["shutter"] == 1,
-           {"farore": f91, "shutter": s91["shutter"]})
+    cg91 = cgram_snapshot()
+    record("91_se_shutter_closed",
+           s91["room"] == 0x91 and f91 is not None and f91["misc_b"] == 1 and s91["shutter"] == 1
+           and cg91["bg2_liv"] == cg91["bg2_bak"] and cg91["sp6_liv"] == FARORE_AUX03,
+           {"farore": f91, "shutter": s91["shutter"], "cgram": cg91})
 
-    # L-swap into Playable Farore ($0A / bank $61), steer onto (52,53) switch tile, L-swap back to Link
-    act.tap("L", 4, 24)
+    # L-swap into Playable Farore ($0A / bank $61), wait 32f so transform cloud clears, snap proof
+    act.tap("L", 4, 32)
     s_pf = act.state()
+    act.snap("t2_91_playable_farore")
     record("91_lswap_to_playable_farore", s_pf["mask"] == 0x0A and s_pf["gfx"] == 0x61, s_pf)
 
     # Steer Playable Farore onto SE pressure plate (bx+416, by+412 -> feet 424,426 inside (416..431, 424..439))
-    plate_target_x = ((0x91 & 0x0F) << 9) + 416
-    plate_target_y = ((0x91 & 0xF0) << 5) + 412
+    plate_target_x = bx91 + 416
+    plate_target_y = by91 + 412
     end_pf = steer_to(act, plate_target_x, plate_target_y, tol=2, max_steps=80)
-    # Press L to swap back to Link: FaroreSwap_RestoreLink calls D8Farore_CheckPlateAutoLatch!
-    act.tap("L", 4, 8)
+    # Press L to swap back to Link and settle 32f so AddTransformationCloud clears cleanly
+    act.tap("L", 4, 32)
     s_hold = act.state()
     f_hold = act.farore_actor()
+    cg_hold = cgram_snapshot()
     act.snap("t2_91_hold_shutter_open")
     record("91_hold_opens_tag24_shutter",
            s_hold["mask"] == 0x00 and s_hold["hold"] == 1 and s_hold["switch"] == 1
-           and s_hold["shutter"] == 0 and f_hold is not None,
-           {"state": s_hold, "farore": f_hold, "pf_end": end_pf})
+           and s_hold["shutter"] == 0 and f_hold is not None
+           and cg_hold["bg2_liv"] == cg_hold["bg2_bak"] and cg_hold["sp6_liv"] == FARORE_AUX03,
+           {"state": s_hold, "farore": f_hold, "pf_end": end_pf, "cgram": cg_hold})
 
-    # Wait out grace & steer Link onto anchored Farore (<14px) to verify touch-release clears HoldActive
-    act.step(30)
+    # Steer Link onto anchored Farore (<14px) to verify touch-release clears HoldActive
     steer_to(act, f_hold["x"], f_hold["y"], tol=2, max_steps=80,
              stop_fn=lambda: act.r(M["hold_active"]) == 0)
     s_rel = act.state()
     record("91_touch_release_clears_hold", s_rel["hold"] == 0, s_rel)
+
+    # Verify relocated NW Beamos + clean Module07_15_WarpPad CGRAM in $91 NW
+    s91_nw = load_room_quadrant(act, 0x91, local_x=168, local_y=152, qx=0, qy=0, facing=6)
+    beamos = [sp for sp in act.sprites() if sp["type"] == 0x61]
+    f91_nw = act.farore_actor()
+    cg91_nw = cgram_snapshot()
+    act.snap("t2_91_beamos_start")
+    record("91_beamos_nw_loaded",
+           s91_nw["room"] == 0x91 and len(beamos) >= 1 and f91_nw is not None and f91_nw["misc_b"] == 1
+           and cg91_nw["bg2_liv"] == cg91_nw["bg2_bak"] and cg91_nw["sp6_liv"] == FARORE_AUX03,
+           {"beamos": beamos, "farore": f91_nw, "cgram": cg91_nw})
 
     # 3. Remaining ascent rooms across 1F ($92), B1 ($93-$95), B2 ($A0, $A7, $B0), B3 ($A6, $96)
     for rid, lx, ly, qx, qy, fc in (
@@ -536,12 +576,18 @@ def main(argv=None) -> int:
         summary["t2_ascent"] = run_t2_ascent(act1)
 
         # Clean $96 admission: clear tags ($00AE/$00AF) before zeroing sprites so kill-room tag $0A
-        # does not trigger door-open submode [7, 5], then wait for [7, 0] before Test A starts.
-        load_room_quadrant(act1, 0x96, local_x=120, local_y=400, qx=0, qy=1, facing=0)
-        act1.poke([(0x7E00AE, 0), (0x7E00AF, 0), (0x7E0403, 0)] + [(M["spr_state"] + i, 0) for i in range(16)])
-        act1.step(8)
-        wait_playable(act1, indoors=1, room=0x96)
+        # does not trigger door-open submode [7, 5], then let any boss contact recoil settle.
+        def prepare_clean_96(act: ActiveBridge) -> None:
+            load_room_quadrant(act, 0x96, local_x=120, local_y=400, qx=0, qy=1, facing=0)
+            act.poke([(0x7E00AE, 0), (0x7E00AF, 0), (0x7E0403, 0)] + [(M["spr_state"] + i, 0) for i in range(16)])
+            for _ in range(30):
+                act.step(4)
+                s = act.state()
+                if s["module"] == 0x07 and s["sub"] == 0 and act.r(0x7E005D) == 0 and act.r(0x7E004D) == 0:
+                    break
+            wait_playable(act, indoors=1, room=0x96)
 
+        prepare_clean_96(act1)
         sky_res = essence.run(act1, run_dir / "t3_sky.json", case="sky")
         summary["t3_sky"] = sky_res
         require(sky_res.get("passed"), f"T3 sky failed: {sky_res}")
@@ -553,10 +599,7 @@ def main(argv=None) -> int:
         # Boot saved slot back to playable, re-enter D8 -> $96 and D1 -> $4A for negative controls
         boot_to_playable(act1)
         enter_dungeon(act1, 0x29, 0x0090, clear_d8_crystal=False)
-        load_room_quadrant(act1, 0x96, local_x=120, local_y=400, qx=0, qy=1, facing=0)
-        act1.poke([(0x7E00AE, 0), (0x7E00AF, 0), (0x7E0403, 0)] + [(M["spr_state"] + i, 0) for i in range(16)])
-        act1.step(4)
-        wait_playable(act1, indoors=1, room=0x96)
+        prepare_clean_96(act1)
         owned_res = essence.run(act1, run_dir / "t3_owned.json", case="owned")
         summary["t3_owned"] = owned_res
         require(owned_res.get("passed"), f"T3 owned control failed: {owned_res}")

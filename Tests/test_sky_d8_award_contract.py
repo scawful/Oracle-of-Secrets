@@ -528,7 +528,8 @@ class SkyAwardSource(unittest.TestCase):
                 else:
                     self.assertIn(f"{operand}:", eighth_text, f"{name} -> {operand}")
         self.assertIn(0x08CC3A, self.asserts, "native PHX before the collector")
-        self.assertIn("!SkyD8_EssenceHintMsg = $013C", eighth_text)
+        self.assertIn("!SkyD8_EssenceHintMsg = $013B", eighth_text)
+        self.assertIn("STZ.w $0AA9", eighth_text)
         self.assertNotIn("7EF3CC", eighth_text.split("SkyD8_EssenceStart:", 1)[1])
         self.assertNotIn("7EF3C7", eighth_text)
         self.assertIn("assert pc() <= $6AF000", eighth_text)
