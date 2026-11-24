@@ -1,0 +1,235 @@
+{
+  "schema_version": 1,
+  "source_game": "The Legend of Zelda: The Minish Cap",
+  "source_credit": "Nintendo / Capcom",
+  "source_basis": "Local reference sheets. Transparent masks isolate the placed formation from neighboring map cells.",
+  "palettes": {
+    "stone": [
+      "#313152",
+      "#5a5a7b",
+      "#848ca5",
+      "#adbdce",
+      "#dee7e7",
+      "#bd9c6b",
+      "#efdea5"
+    ],
+    "town": [
+      "#393152",
+      "#5a5273",
+      "#7b6ba5",
+      "#9c8cc6",
+      "#bdadde",
+      "#948c7b",
+      "#d6c6b5"
+    ],
+    "blue": [
+      "#314263",
+      "#4a638c",
+      "#5a84ad",
+      "#7badc6",
+      "#9cced6",
+      "#948c7b",
+      "#d6c6b5"
+    ],
+    "wood": [
+      "#4a4239",
+      "#6b5242",
+      "#84634a",
+      "#a57b52",
+      "#b5946b",
+      "#cead7b",
+      "#d6cead"
+    ],
+    "lock": [
+      "#29426b",
+      "#426b94",
+      "#5a84b5",
+      "#73a5bd",
+      "#8ccece",
+      "#bdcebd",
+      "#e7e7c6"
+    ],
+    "hut": [
+      "#393942",
+      "#5a4a52",
+      "#736352",
+      "#9c7b5a",
+      "#ad8c73",
+      "#c6a57b",
+      "#e7d6ad"
+    ],
+    "gold": [
+      "#4a424a",
+      "#6b6352",
+      "#947b63",
+      "#a58c6b",
+      "#c6a584",
+      "#dec69c",
+      "#e7deb5"
+    ]
+  },
+  "assets": [
+    {
+      "id": "silver_gate",
+      "name": "Civic arch",
+      "source_file": "Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Hyrule Town.gif",
+      "source_sheet_sha256": "2031bbb5e2d7b8c5c599099b8d87b9e13f70a955ee55b8f7d257897bed53cb39",
+      "crop_xyxy": [
+        376,
+        1086,
+        514,
+        1151
+      ],
+      "editable_source": "source/silver_gate.png",
+      "palettes": [
+        "stone"
+      ]
+    },
+    {
+      "id": "lavender_shop",
+      "name": "Hyrule Town lavender-roof house",
+      "source_file": "Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Hyrule Town.gif",
+      "source_sheet_sha256": "2031bbb5e2d7b8c5c599099b8d87b9e13f70a955ee55b8f7d257897bed53cb39",
+      "crop_xyxy": [
+        704,
+        688,
+        784,
+        768
+      ],
+      "editable_source": "source/lavender_shop.png",
+      "palettes": [
+        "town"
+      ]
+    },
+    {
+      "id": "blue_shop",
+      "name": "Hyrule Town blue-roof house",
+      "source_file": "Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Hyrule Town.gif",
+      "source_sheet_sha256": "2031bbb5e2d7b8c5c599099b8d87b9e13f70a955ee55b8f7d257897bed53cb39",
+      "crop_xyxy": [
+        800,
+        688,
+        880,
+        776
+      ],
+      "editable_source": "source/blue_shop.png",
+      "palettes": [
+        "blue"
+      ]
+    },
+    {
+      "id": "wind_lintel",
+      "name": "Wind Shrine stone lintel",
+      "source_file": "Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Wind Shrine.gif",
+      "source_sheet_sha256": "4f166267860b2a6ba1adaad169329dcae6b3ec9b3bf2049b88766d483b19fa87",
+      "crop_xyxy": [
+        0,
+        454,
+        78,
+        481
+      ],
+      "editable_source": "source/wind_lintel.png",
+      "palettes": [
+        "gold"
+      ]
+    },
+    {
+      "id": "plinth",
+      "name": "Wind Shrine plinth",
+      "source_file": "Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Wind Shrine.gif",
+      "source_sheet_sha256": "4f166267860b2a6ba1adaad169329dcae6b3ec9b3bf2049b88766d483b19fa87",
+      "crop_xyxy": [
+        94,
+        456,
+        122,
+        482
+      ],
+      "editable_source": "source/plinth.png",
+      "palettes": [
+        "gold"
+      ]
+    },
+    {
+      "id": "lake_planks",
+      "name": "Lake pontoon deck",
+      "source_file": "Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Minish Village (Lake).png",
+      "source_sheet_sha256": "ab77b5c13e17da41e46780d8f09795973e797b5376016d56a6666a884a04b258",
+      "crop_xyxy": [
+        245,
+        128,
+        261,
+        144
+      ],
+      "editable_source": "source/lake_planks.png",
+      "palettes": [
+        "wood"
+      ]
+    },
+    {
+      "id": "lake_sill",
+      "name": "Lake pontoon sill",
+      "source_file": "Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Minish Village (Lake).png",
+      "source_sheet_sha256": "ab77b5c13e17da41e46780d8f09795973e797b5376016d56a6666a884a04b258",
+      "crop_xyxy": [
+        242,
+        147,
+        274,
+        174
+      ],
+      "editable_source": "source/lake_sill.png",
+      "palettes": [
+        "wood"
+      ]
+    },
+    {
+      "id": "lake_ladder",
+      "name": "Lake pontoon ladder",
+      "source_file": "Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Minish Village (Lake).png",
+      "source_sheet_sha256": "ab77b5c13e17da41e46780d8f09795973e797b5376016d56a6666a884a04b258",
+      "crop_xyxy": [
+        336,
+        148,
+        353,
+        175
+      ],
+      "editable_source": "source/lake_ladder.png",
+      "palettes": [
+        "wood"
+      ]
+    },
+    {
+      "id": "sluice",
+      "name": "Hyrule Town canal sluice",
+      "source_file": "Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Hyrule Town.gif",
+      "source_sheet_sha256": "2031bbb5e2d7b8c5c599099b8d87b9e13f70a955ee55b8f7d257897bed53cb39",
+      "crop_xyxy": [
+        100,
+        650,
+        232,
+        755
+      ],
+      "editable_source": "source/sluice.png",
+      "palettes": [
+        "hut",
+        "lock"
+      ]
+    },
+    {
+      "id": "fish_house",
+      "name": "Hyrule Town timber house",
+      "source_file": "Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Hyrule Town.gif",
+      "source_sheet_sha256": "2031bbb5e2d7b8c5c599099b8d87b9e13f70a955ee55b8f7d257897bed53cb39",
+      "crop_xyxy": [
+        260,
+        820,
+        357,
+        922
+      ],
+      "editable_source": "source/fish_house.png",
+      "palettes": [
+        "hut",
+        "stone"
+      ]
+    }
+  ]
+}
