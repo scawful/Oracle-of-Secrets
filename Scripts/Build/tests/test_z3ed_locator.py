@@ -49,6 +49,20 @@ class Z3edLocatorTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(Path(result.stdout.strip()).resolve(), sibling.resolve())
 
+    def test_oracle_editor_companion_precedes_stale_checkout_and_path(self):
+        release = self.home / ".yaze/qualified/installed"
+        app = release / "yaze.app"
+        app.mkdir(parents=True)
+        pinned_app = self.home / ".yaze/oracle/yaze.app"
+        pinned_app.parent.mkdir(parents=True)
+        pinned_app.symlink_to(app)
+        companion = make_exe(release / "z3ed")
+        make_exe(self.root / "work/yaze/scripts/z3ed")
+        make_exe(self.bin / "z3ed")
+        result = self.find()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(Path(result.stdout.strip()).resolve(), companion.resolve())
+
     def test_path_is_used(self):
         on_path = make_exe(self.bin / "z3ed")
         result = self.find()

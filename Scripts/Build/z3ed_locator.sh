@@ -1,7 +1,7 @@
 # Locate the z3ed CLI for build stages. Sourced by build_rom.sh.
 #
-# Order: OOS_Z3ED_BIN (override, returned as given), the sibling yaze checkout,
-# PATH, the Yaze Nightly current release bundle, then ~/.local/yaze. A GUI
+# Order: OOS_Z3ED_BIN (override, returned as given), the Oracle editor's
+# companion CLI, the sibling yaze checkout, PATH, Nightly, then ~/.local/yaze. A GUI
 # launch (yaze Build/Run) often has a PATH without ~/.local/bin, so the
 # install locations are checked directly.
 #
@@ -17,6 +17,14 @@ oos_find_z3ed() {
   local yaze_home="${OOS_YAZE_HOME:-$HOME/.local/yaze}"
   local nightly_app="${OOS_YAZE_NIGHTLY_APP:-$HOME/Applications/Yaze Nightly.app}"
   local candidates=()
+  local oracle_app="$HOME/.yaze/oracle/yaze.app"
+  if [[ -d "$oracle_app" ]]; then
+    # The qualified macOS release keeps its CLI alongside the real app bundle.
+    local oracle_bundle
+    if oracle_bundle="$(cd -P -- "$oracle_app" && pwd -P)"; then
+      candidates+=("$oracle_bundle/Contents/MacOS/z3ed" "$(dirname "$oracle_bundle")/z3ed")
+    fi
+  fi
   if [[ -n "$repo" ]]; then
     candidates+=("$repo/../yaze/scripts/z3ed")
   fi
