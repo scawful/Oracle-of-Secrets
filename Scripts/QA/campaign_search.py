@@ -23,6 +23,51 @@ def scene(observed: dict) -> tuple[int, int]:
     return indoors, observed["room" if indoors else "area"]
 
 
+def probe_directions(runtime, goal, *, lakesnes_dir=None, capacity, deadline, hold=12, release=2):
+    """Measure short walks against an equal-length idle trial in one private emulator."""
+    if (not 1 <= hold <= 12 or not 0 <= release <= 3 or capacity < hold + release
+            or time.monotonic() >= deadline):
+        return []
+    origin = snapshot(runtime)
+    if not settled(origin):
+        return []
+    health = runtime.u8(0x7EF36D)
+    height = runtime.u16(0x7E0024)
+    checkpoint = runtime.save_state()
+    goal = goal if goal and matches_scope(origin, goal.get("scope", {})) else None
+    choices = []
+    with LakeSnesRuntime(runtime.rom_bytes, lakesnes_dir=lakesnes_dir) as private:
+        if private is runtime or private.rom_sha256 != runtime.rom_sha256:
+            raise ValueError("Movement probes require an independent same-ROM emulator")
+        for direction in ("", *DIRECTIONS):
+            private.load_state(checkpoint)
+            after = snapshot(private)
+            if after != origin:
+                raise ValueError("Movement probe restore disagrees with the playing position")
+            valid = True
+            for frame in range(hold + release):
+                if time.monotonic() >= deadline:
+                    return []  # Do not favor the first direction when the budget is short.
+                private.step(1, direction.upper() if frame < hold else "")
+                after = snapshot(private)
+                if (not settled(after) or scene(after) != scene(origin)
+                        or private.u8(0x7EF36D) != health or private.u16(0x7E0024) != height):
+                    valid = False
+                    break
+                if not direction and (after["x"], after["y"]) != (origin["x"], origin["y"]):
+                    return []  # Link is already moving without a button.
+            if not direction and not valid:
+                return []
+            dx, dy = after["x"] - origin["x"], after["y"] - origin["y"]
+            if direction and valid and (dx or dy):
+                option = dict(action=direction, hold_frames=hold, release_frames=release, dx=dx, dy=dy)
+                if goal is not None:
+                    option["distance_gain"] = (distance(origin["x"], origin["y"], goal)
+                                               - distance(after["x"], after["y"], goal))
+                choices.append(option)
+    return choices
+
+
 def plan(runtime, goal: dict, *, lakesnes_dir: Path | None = None,
          max_branches: int = 24, max_frames: int = 768, timeout: float = 2.0,
          max_checkpoint_bytes: int = 8 * 1024 * 1024, min_progress: int = 24) -> dict:

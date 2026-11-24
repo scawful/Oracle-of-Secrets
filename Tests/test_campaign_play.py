@@ -95,7 +95,11 @@ class CampaignPlayTest(unittest.TestCase):
 
         director.informed.side_effect = plan
         state = dict.fromkeys(play.STATE_KEYS, 0) | {"module": 9, "area": 0x23, "bright_q": 15}
-        answer = {"action": "up", "cue": "Test the north approach", "expectation": "A different position"}
+        director.consult_choices.return_value = [
+            {"action": "up", "hold_frames": 12, "release_frames": 2, "dx": 0, "dy": -18},
+            {"action": "left", "hold_frames": 12, "release_frames": 2, "dx": -18, "dy": 0},
+        ]
+        answer = {"choice": "route1"}
         with patch.object(self.runtime, "probe", return_value=state), \
              patch.object(campaign_model, "chat_json", return_value=answer) as chat:
             play.execute_loop(self.runtime, self.out, run, director=director,
@@ -106,7 +110,19 @@ class CampaignPlayTest(unittest.TestCase):
         self.assertEqual(director.memory["baseline_probes"], 1)
         self.assertEqual(chat.call_count, 1)
         self.assertTrue((self.out / AUDIT_NAME).is_file())
-        self.assertIn((6, "UP"), self.runtime.inputs)
+        self.assertIn((12, "UP"), self.runtime.inputs)
+        director.consult_choices.assert_called_once()
+
+    def test_switching_advisors_retains_earned_route_and_resets_only_the_advisor(self):
+        from campaign_director import policy_key
+        config = {"mode": "informed", "until": "item:moon_pearl", "profile": "average"}
+        memory = {"origins_pearl": {"stage": 5}, "local_consult": {"attempts": 2}}
+        prior = {"config": config, "key": policy_key(config), "memory": memory, "verdict": {}}
+        new = {**config, "until": "credits", "consult": {"model": "auto"}}
+        self.assertEqual(play.resume_navigation(new, prior), {"origins_pearl": {"stage": 5}})
+        self.assertEqual(play.resume_navigation(config, prior), memory)
+        self.assertEqual(play.resume_navigation({**new, "mode": "first-time"}, prior), {})
+        self.assertEqual(play.resume_navigation({**new, "route": [{"x": 5}]}, prior), {})
 
     def test_model_reads_only_keyframes_and_decision_history(self):
         observations = []

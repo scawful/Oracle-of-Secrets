@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Scripts" / "QA"))
 
-from campaign_search import plan
+from campaign_search import plan, probe_directions
 
 
 class Maze:
@@ -77,6 +77,30 @@ class FadingCrossing(Crossing):
 
 
 class CampaignSearchTest(unittest.TestCase):
+    def test_direction_probes_require_stationary_idle_and_safe_observed_motion(self):
+        import time
+
+        class Fork(Crossing):
+            def u8(self, address):
+                return 2 if self.x > 64 else 4  # Moving right costs health.
+
+            def u16(self, address):
+                return 0
+
+        live = Fork()
+        with patch("campaign_search.LakeSnesRuntime", side_effect=Fork):
+            choices = probe_directions(live, {"x": 64, "y": 32}, capacity=14, deadline=time.monotonic() + 2)
+        self.assertEqual(choices, [{"action": "up", "hold_frames": 12, "release_frames": 2,
+                                    "dx": 0, "dy": -12, "distance_gain": 12}])
+        self.assertEqual(live.frames_run, 0)
+        self.assertEqual((live.x, live.y), (64, 64))
+        class Sliding(Fork):
+            def step(self, frames, button=""):
+                self.x -= frames
+
+        with patch("campaign_search.LakeSnesRuntime", side_effect=Sliding):
+            self.assertEqual(probe_directions(live, None, capacity=14, deadline=time.monotonic() + 2), [])
+
     @patch("campaign_search.LakeSnesRuntime", side_effect=Maze)
     def test_detour_replays_with_no_live_frames_or_restore(self, factory):
         live = Maze()

@@ -67,6 +67,16 @@ class CampaignJournalTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "entry 3"):
             journal.recover(self.out)
 
+    def test_crash_after_consultation_retains_measured_result(self):
+        step = {"action": "down", "before": self.run["initial"], "after": None, "step": 1,
+                "consultation": {"expected_delta": [0, 12]}}
+        self.run["steps"].append(step)
+        self.run["decision_count"] = 1
+        journal.write(self.out, self.run, "before")
+        step["consultation"].update(observed_delta=[0, 12], delta_matched=True)
+        self.finish(step, 10)
+        self.assertEqual(journal.recover(self.out), self.run)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -45,6 +45,9 @@ def _encode_event(run: dict, event: str) -> dict:
         record["last_history"] = history[-1]
     if "visible_outcome" in step:
         record["visible_outcome"] = step["visible_outcome"]
+    comparison = step.get("consultation", {})
+    if "delta_matched" in comparison:
+        record["movement_comparison"] = {k: comparison[k] for k in ("observed_delta", "delta_matched")}
     return record
 
 
@@ -91,6 +94,8 @@ def _replay(run: dict, entry: dict) -> None:
         steps[-1]["after"] = entry["after"]
         if "visible_outcome" in entry:
             steps[-1]["visible_outcome"] = entry["visible_outcome"]
+        if "movement_comparison" in entry:
+            steps[-1]["consultation"].update(entry["movement_comparison"])
         run["frames_run"] = entry["frames_run"]
         size = entry["history_size"]
         if type(size) is not int or size < 0:

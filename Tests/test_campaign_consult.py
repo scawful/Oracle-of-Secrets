@@ -214,6 +214,21 @@ class CampaignConsultTest(unittest.TestCase):
         self.assertEqual(consult.config_from_args(parser.parse_args(argv)),
                          consult.config_from_args(active))
 
+    def test_missing_route_uses_one_measured_choice_once_per_scene(self):
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            _, frame, policy = self.runtime_fixture(folder)
+            memory = {}
+            kwargs = dict(baseline={"status": "blocked", "reason_code": "missing_navigation_goal"},
+                          out=folder, seconds_left=6, choices=lambda: [
+                              dict(action="down", hold_frames=6, release_frames=2, dx=0, dy=9)])
+            with patch.object(consult.campaign_model, "chat_json") as chat:
+                action, evidence = consult.next_decision(policy, memory, [], frame, **kwargs)
+                self.assertEqual((action["action"], evidence["trigger"]), ("down", "missing_route"))
+                frame["state"]["y"] += 9
+                self.assertEqual(consult.next_decision(policy, memory, [], frame, **kwargs), (None, None))
+                chat.assert_not_called()
+
     def test_skips_boat_holds_explicit_routes_unsettled_and_first_time(self):
         with TemporaryDirectory() as directory:
             folder = Path(directory)

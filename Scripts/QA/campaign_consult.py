@@ -7,6 +7,7 @@ import hashlib
 import json
 import math
 import os
+from collections.abc import Callable
 from pathlib import Path
 from time import monotonic
 
@@ -88,6 +89,7 @@ def render(receipt: Path, *, folder: Path, stake: str, question: str, trigger: s
 
 
 DIRECTIONS = ("up", "down", "left", "right")
+WALK_SKILLS = ("walk", "visual navigation", "explore alternate passage")
 CONSULT_ACTIONS = (*DIRECTIONS, "a", "abstain")
 AUDIT_NAME = "consult-events.jsonl"
 CONSULT_SCHEMA = {
@@ -245,7 +247,7 @@ def stalled_controls(steps: list[dict], current: dict, limit: int) -> list[dict]
         button = step["input"]["button"]
         if (after is None or button not in DIRECTIONS or not quiet_floor(before)
                 or not quiet_floor(after) or pose(before) != origin or pose(after) != origin
-                or step.get("skill") != "walk"
+                or step.get("skill") not in WALK_SKILLS
                 or step["input"]["hold_frames"] > 30):
             break
         recent.append(step)
@@ -263,13 +265,15 @@ def append_audit(out: Path, event: dict) -> None:
 
 def next_decision(policy: dict, memory: dict, steps: list[dict], current: dict, *,
                   baseline: dict, out: Path, seconds_left: float,
-                  choices: dict | None = None) -> tuple[dict | None, dict | None]:
+                  choices: Callable[[], list[dict]] | None = None) -> tuple[dict | None, dict | None]:
     """Return a one-input alternate and its receipt, or resume the normal policy."""
     cfg = policy.get("consult")
     if (not cfg or (cfg["model"] == "auto" and choices is None)
             or policy.get("mode") != "informed" or not quiet_floor(current)
             or baseline.get("status") == "reached"
-            or (baseline.get("status") != "blocked" and baseline.get("skill") != "walk")):
+            or (baseline.get("status") != "blocked"
+                and (baseline.get("skill") not in WALK_SKILLS
+                     or baseline.get("skill") != "walk" and baseline.get("action") not in DIRECTIONS))):
         return None, None
     if (policy.get("route") and memory.get("route_index", 0) < len(policy["route"])
             or memory.get("recovery")):
@@ -282,21 +286,24 @@ def next_decision(policy: dict, memory: dict, steps: list[dict], current: dict, 
     counter = memory.setdefault("local_consult", {"attempts": 0, "seen": []})
     if counter["attempts"] >= cfg["budget"]:
         return None, None
-    chapter = campaign_progression.suggest(current)["stage"]
-    if chapter in ("unknown", "file_setup", "game_over"):
-        return None, None
     recent = stalled_controls(steps, current, cfg["stall_decisions"])
-    objective = policy.get("objective") or policy.get("until") or "Explore the current area"
     stalled = bool(recent and len(recent) == cfg["stall_decisions"])
     if stalled:
         reason = "repeated_failure"
-        signature = [reason, chapter, objective, pose(current), current["state"]["crystals"]
-                     if "crystals" in current["state"] else None]
+        identity = [pose(current), current["state"].get("crystals")]
+    elif choices and cfg["stall_decisions"] and baseline.get("reason_code") == "missing_navigation_goal":
+        reason = "missing_route"
+        identity = list(pose(current)[:2])
     elif cfg["beat_start"] and baseline.get("skill") == "walk":
         reason = "beat_start"
-        signature = [reason, chapter, objective]
+        identity = []
     else:
         return None, None
+    chapter = campaign_progression.suggest(current)["stage"]
+    if chapter in ("unknown", "file_setup", "game_over"):
+        return None, None
+    objective = policy.get("objective") or policy.get("until") or "Explore the current area"
+    signature = [reason, chapter, objective, *identity]
     fingerprint = hashlib.sha256(json.dumps(signature).encode()).hexdigest()
     if fingerprint in counter["seen"]:
         return None, None
@@ -312,7 +319,8 @@ def next_decision(policy: dict, memory: dict, steps: list[dict], current: dict, 
     observer = campaign_progression.observer(current)
     controls = [{"button": step["input"]["button"], "hold_frames": step["input"]["hold_frames"]}
                 for step in recent[-6:]]
-    data = {"objective": objective[:300], "chapter": chapter, "trigger": reason,
+    data = {"objective": objective[:300], "current_task": str(baseline.get("cue") or baseline.get("reason") or "")[:220],
+            "chapter": chapter, "trigger": reason,
             "location": {"indoors": bool(state["indoors"]),
                          "room" if state["indoors"] else "area": pose(current)[1]},
             "sampled_xyz": list(pose(current)[2:]), "follower": observer.get("flags", {}).get("follower"),
@@ -320,7 +328,8 @@ def next_decision(policy: dict, memory: dict, steps: list[dict], current: dict, 
     if choices is not None:
         try:
             started = monotonic()
-            options = measured_choices(choices())
+            probes = choices()
+            options = measured_choices(probes)
             failed = {(row["input"]["button"], row["input"]["hold_frames"], row["input"]["release_frames"])
                       for row in recent}
             options = {key: option for key, option in options.items()
@@ -360,6 +369,9 @@ def next_decision(policy: dict, memory: dict, steps: list[dict], current: dict, 
             details.update(status="fallback_error", error=str(error)[:240])
             append_audit(out, details)
             return None, details
+        if option is not None:
+            probe = next(row for row in probes if row["action"] == option["action"])
+            details["expected_delta"] = [probe["dx"], probe["dy"]]
         details.update(choice=selected, status="proposed" if option else "fallback_abstained")
         append_audit(out, details)
         if option is None:

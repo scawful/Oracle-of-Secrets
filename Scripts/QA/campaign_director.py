@@ -191,6 +191,16 @@ class CampaignDirector:
         return control(result["action"], "walk", label, "Approach the target and check the resulting position.",
                        result["hold_frames"], result["release_frames"], result["evidence"])
 
+    def consult_choices(self, runtime, capacity, deadline, schedule):
+        from campaign_search import probe_directions
+        motor_goal = self.memory.get("motor", {}).get("goal")
+        goal = json.loads(motor_goal) if motor_goal else self.memory.get("active_goal")
+        durations = {}
+        if schedule and schedule["hold_frames"] <= 12 and schedule["release_frames"] <= 3:
+            durations = {"hold": schedule["hold_frames"], "release": schedule["release_frames"]}
+        return probe_directions(runtime, goal, lakesnes_dir=self.lakesnes_dir,
+                                capacity=capacity, deadline=deadline, **durations)
+
     def walk(self, runtime, state, goal, label, capacity):
         # Keep an earned route across episodes. A new destination or observed area
         # invalidates the intermediate points, including after an early transition.
@@ -841,4 +851,7 @@ class CampaignDirector:
 
         if self.model:
             return self.vision(png, history, timeout, objective)
-        return {"status": "blocked", "reason": f"{objective} {reason}"}
+        blocked = {"status": "blocked", "reason": f"{objective} {reason}"}
+        if not goal:
+            blocked["reason_code"] = "missing_navigation_goal"
+        return blocked

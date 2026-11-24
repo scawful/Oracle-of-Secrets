@@ -134,7 +134,8 @@ def load_prior_run(receipt: Path, rom_bytes: bytes, runtime_sha: str, *, policy_
             recorded = checkpoint.get("policy_memory_sha256")
             if recorded and recorded != memory_digest(memory):
                 raise ValueError("Policy memory changed since checkpoint export")
-            policy_context.update(mode=prior["mode"], key=prior.get("policy_key"), verdict=prior.get("policy_result", {}),
+            policy_context.update(mode=prior["mode"], key=prior.get("policy_key"), config=prior.get("policy"),
+                                  verdict=prior.get("policy_result", {}),
                                   memory=memory if recorded else {})
         return start, state, png, tail["state"], history
     except (KeyError, TypeError, AttributeError) as exc:
@@ -143,6 +144,25 @@ def load_prior_run(receipt: Path, rom_bytes: bytes, runtime_sha: str, *, policy_
 
 def memory_digest(memory):
     return hashlib.sha256(json.dumps(memory, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def resume_navigation(config, prior):
+    """Carry a learned route across advisor changes, resetting only that advisor's budget."""
+    from campaign_director import policy_key
+    old = prior.get("config")
+    if prior["key"] == policy_key(config):
+        memory = dict(prior["memory"])
+    elif (isinstance(old, dict) and prior["key"] == policy_key(old)
+          and {k: v for k, v in old.items() if k not in ("until", "consult")}
+          == {k: v for k, v in config.items() if k not in ("until", "consult")}):
+        memory = {key: value for key, value in prior["memory"].items() if key != "local_consult"}
+    else:
+        return {}
+    if prior["verdict"].get("status") == "blocked":
+        for field in ("visual_errors", "still_picture", "active_line", "dialogue_cycle",
+                      "settled_visits", "visual_detour", "motor", "walk_plan"):
+            memory.pop(field, None)
+    return memory
 
 
 def capture(runtime: LakeSnesRuntime, out: Path, filename: str, timeline_start: int,
@@ -312,24 +332,36 @@ def execute_loop(runtime: LakeSnesRuntime, out: Path, run: dict, *, choose=None,
                     pick = director.vision(observation, history, timeout, director.config["objective"])
                 else:
                     consult_enabled = bool(director.config.get("consult"))
-                    pre_plan = deepcopy(director.memory) if consult_enabled else None
+                    pre_plan = prior_memory
+                    if consult_enabled and pre_plan is None:
+                        pre_plan = deepcopy(director.memory)
                     pick = director.informed(runtime, before, observation, history, capacity, timeout)
                     if consult_enabled:
                         from campaign_consult import next_decision
+                        planned = (timing(pick, director.config["profile"], dict(director.memory), capacity)
+                                   if pick.get("skill") == "walk" else None)
                         alternate, receipt = next_decision(
                             director.config, director.memory, run["steps"], before, baseline=pick,
                             out=out, seconds_left=deadline - time.monotonic(),
+                            choices=lambda: director.consult_choices(
+                                runtime, capacity, min(deadline - 1.0, time.monotonic() + 1.5), planned),
                         )
                         if receipt is not None:
                             detail["consultation"] = {**receipt, "source_selected": alternate is not None}
-                        if alternate is not None:
+                        if alternate and planned == {"button": alternate["action"],
+                                                     "hold_frames": alternate["hold_frames"],
+                                                     "release_frames": alternate["release_frames"]}:
+                            # The advisor confirmed the original control. Keep its
+                            # pending motor observation and apply the normal profile.
+                            detail["consultation"]["kept_baseline"] = True
+                        elif alternate is not None:
                             consultation = director.memory["local_consult"]
                             director.memory.clear()
                             director.memory.update(pre_plan)
                             director.memory["local_consult"] = consultation
                             motor = director.memory.get("motor")
-                            if isinstance(motor, dict):
-                                motor.pop("pending", None)
+                            if isinstance(motor, dict) and "pending" in motor:
+                                director.memory["motor"] = {k: v for k, v in motor.items() if k != "pending"}
                             pick = alternate
                 if time.monotonic() >= deadline:
                     raise PlanningBudgetExpired("Campaign planning reached the wall budget")
@@ -388,6 +420,15 @@ def execute_loop(runtime: LakeSnesRuntime, out: Path, run: dict, *, choose=None,
         runtime.step(schedule["release_frames"])
         before = event["after"] = capture(runtime, out, f"{index + 1:04d}-after", timeline_start, observe=observe, pictures=pictures)
         run["frames_run"] = runtime.frames_run
+        consultation = event.get("consultation", {})
+        if consultation.get("source_selected") and "expected_delta" in consultation:
+            start, end = event["before"]["state"], before["state"]
+            observed = [end[key] - start[key] for key in ("x", "y")]
+            consultation["observed_delta"] = observed
+            consultation["delta_matched"] = (observed == consultation["expected_delta"]
+                                              and end["indoors"] == start["indoors"]
+                                              and end["room" if end["indoors"] else "area"]
+                                              == start["room" if start["indoors"] else "area"])
         if (choose is not None and read_screen is None) or (director and director.config["mode"] == "first-time"):
             outcome = compare_visible_pixels(observation, out / before["image"])
             event["visible_outcome"] = outcome
@@ -546,14 +587,8 @@ def supervisor(args: argparse.Namespace, original: list[str]) -> int:
         resume_data = state, png, probe
         fresh = args.fresh_memory or (prior_policy["mode"] == "informed_control" and args.mode != "informed")
         history = [] if fresh else prior_history
-        if config and not fresh and prior_policy["key"] == key:
-            memory = prior_policy["memory"]
-            if prior_policy["verdict"].get("status") == "blocked":
-                # A deliberate continuation gets a fresh decision at the same
-                # saved frame, while retaining failed lanes and visited rooms.
-                for field in ("visual_errors", "still_picture", "active_line", "dialogue_cycle",
-                              "settled_visits", "visual_detour", "motor", "walk_plan"):
-                    memory.pop(field, None)
+        if config and not fresh:
+            memory = resume_navigation(config, prior_policy)
         start["memory"] = "fresh_experiment" if fresh else "continued"
         start["inherited_history_count"] = len(history)
     out = args.out or DEFAULT_OUTPUT / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
