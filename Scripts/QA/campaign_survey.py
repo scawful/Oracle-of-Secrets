@@ -223,6 +223,15 @@ def survey(args) -> int:
     runtime = fingerprint_runtime(lakesnes)
     base, base_setup = None, {"kind": "minimal synthetic boot SRAM", "earned": False,
                              "sram_sha256": hashlib.sha256(make_minimal_sram()).hexdigest()}
+    seed = None
+    if args.seed_sram:
+        if len(args.stop_ids) != 1 or not args.seed_sha256:
+            raise ValueError("--seed-sram requires one stop and its --seed-sha256")
+        seed = read_source(args.seed_sram, 8192)
+        if len(seed) != 8192 or hashlib.sha256(seed).hexdigest() != args.seed_sha256:
+            raise ValueError("Fixture SRAM size or SHA-256 does not match")
+        base_setup = {"kind": "synthetic stop SRAM", "earned": False,
+                      "sram": source_record(args.seed_sram, seed)}
     if args.resume_from:
         setup, base, _, _, _ = load_prior_run(args.resume_from, rom, runtime)
         base_setup = {"kind": "verified same-ROM campaign checkpoint",
@@ -244,7 +253,9 @@ def survey(args) -> int:
         if any(row["status"] == "pending" for row in rows):
             with LakeSnesRuntime(rom, lakesnes_dir=lakesnes) as console:
                 if base is None:
-                    console.boot_to_playable(use_cache=False)
+                    if seed is not None and not console.load_sram(seed):
+                        raise RuntimeError("Native runtime refused fixture SRAM")
+                    console.boot_to_playable(use_cache=False, seed_sram=seed is None)
                     base = console.save_state()
                 for row in rows:
                     if row["status"] == "pending":
@@ -271,7 +282,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, required=True, help="Fresh output directory")
     parser.add_argument("--stops", help="Comma-separated stop IDs (default all mapped stops)")
     parser.add_argument("--rom-sha256", help="Require an exact ROM hash")
-    parser.add_argument("--resume-from", type=Path, help="Use a verified campaign receipt as the fixture seed")
+    seeds = parser.add_mutually_exclusive_group()
+    seeds.add_argument("--resume-from", type=Path, help="Use a verified campaign receipt as the fixture seed")
+    seeds.add_argument("--seed-sram", type=Path, help="Use a synthetic fixture SRAM for one stop")
+    parser.add_argument("--seed-sha256", help="Require this exact fixture SRAM SHA-256")
     parser.add_argument("--lakesnes", type=Path)
     parser.add_argument("--timeout", type=int, default=45)
     args = parser.parse_args(argv)
