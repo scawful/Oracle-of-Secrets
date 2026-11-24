@@ -227,6 +227,7 @@ Menu_Equipment_Select:
   SEC : SBC.b #$0B : STA.w CurrentSong
   STA.l SavedOcarinaSong              ; survives save/reload ($030F does not)
   LDA.b #$0D : STA.w $0202            ; normal Y item, independent of mask
+  STA.l ItemBindingMenuY              ; Menu_Bindings_Close restores $0202 from this
 .sound
   LDA.b #$20 : STA.w $012F
   LDA.b #$20 : STA.w $0207

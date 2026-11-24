@@ -179,15 +179,17 @@ assert HudClockBuffer == $7EC858 && HudClockBufferEnd == $7EC866
 HudCarrotTopBuffer  = HudClockBufferEnd      ; $7EC866..$7EC86F (5 tiles = 10 bytes)
 HudCarrotBotBuffer  = HudCarrotTopBuffer+10  ; $7EC870..$7EC879 (5 tiles = 10 bytes)
 HudCarrotBufferEnd  = HudCarrotBotBuffer+10  ; $7EC87A
-HudChrCache         = HudCarrotBufferEnd     ; $7EC87A: bits0-1 Sun(1)/Moon(2), bit7 Carrots CHR resident
+HudChrCache         = HudCarrotBufferEnd     ; $7EC87A: bits0-1 Sun(1)/Moon(2), bit2 FormHud X/Y, bit7 Carrots CHR
 HudChrContext       = HudChrCache+1          ; $7EC87B: cached $10 module for CHR invalidation
 HudChrCacheEnd      = HudChrCache+2          ; $7EC87C
 !TRADING_QUEST_CHR_CACHE_DEFINED = 1
 TradingQuestChrCache = HudChrCacheEnd        ; $7EC87C: cached step ($01..$0A) for menu VRAM $7820/$78A0
 HudTradeChrCache     = TradingQuestChrCache+1 ; $7EC87D: cached step ($01..$0A) for gameplay HUD VRAM $7820/$78A0
 JournalIconChrCache  = HudTradeChrCache+1    ; $7EC87E: 1 when Journal Book CHR ($121/$122/$13B/$13C) resident in menu
+!FORM_HUD_CHR_CACHE_DEFINED = 1
+HudActionChrCache    = JournalIconChrCache+1 ; $7EC87F: packed (x_icon<<4)|y_icon resident in gameplay BG3 VRAM
 assert HudCarrotTopBuffer == $7EC866 && HudCarrotBotBuffer == $7EC870
-assert JournalIconChrCache+1 <= $7EC880
+assert HudActionChrCache+1 <= $7EC880
 
 !HUD_DIRTY_WRAM_DEFINED = 1
 HudBufferDirty      = $7EC9D7                ; non-zero when tilemap buffer $7EC700 needs $16 upload (after HudCache_CodexFoll)

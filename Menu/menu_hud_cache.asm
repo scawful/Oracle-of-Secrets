@@ -235,7 +235,8 @@ endif
   LDA.l HudCornerBuffer : CMP.w #$3CA8 : BNE .draw_codex_m8
   LDA.l $7EC770 : CMP.l HudCache_CodexTile0 : BNE .draw_codex_m8
   SEP #$20
-  LDA.l $7E0000+!CurrentMask : CMP.l HudCache_CodexMask : BNE .draw_codex
+  LDA.l $7E0055 : BEQ + : LDA.b #$80 : +
+  ORA.l $7E0000+!CurrentMask : CMP.l HudCache_CodexMask : BNE .draw_codex
   LDA.l $7EF3CC : CMP.l HudCache_CodexFoll : BNE .draw_codex
   LDA.l ItemBindingSavedVersion : CMP.l HudCache_CodexVer : BNE .draw_codex
   LDA.l ItemBindingSavedX : CMP.l HudCache_CodexX : BNE .draw_codex
@@ -258,7 +259,8 @@ endif
   PLA : STA.l HudCache_CodexOwn
   PLA : STA.l HudCache_CodexAmmo
   LDA.b #$01 : STA.l HudBufferDirty
-  LDA.l $7E0000+!CurrentMask : STA.l HudCache_CodexMask
+  LDA.l $7E0055 : BEQ + : LDA.b #$80 : +
+  ORA.l $7E0000+!CurrentMask : STA.l HudCache_CodexMask
   LDA.l $7EF3CC : STA.l HudCache_CodexFoll
   LDA.l ItemBindingSavedVersion : STA.l HudCache_CodexVer
   LDA.l ItemBindingSavedX : STA.l HudCache_CodexX

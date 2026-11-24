@@ -94,6 +94,9 @@ namespace Oracle
   if !DISABLE_MENU == 0
     !WARDROBE_DEFINED = 1
   endif
+  if !DISABLE_MENU == 0 && !DISABLE_ITEMS == 0
+    !FORM_HUD_ICONS_DEFINED = 1
+  endif
   !PART00_POLISH_DEFINED = 1
   if !DISABLE_ITEMS == 0
     !COL21_ITEMS_DEFINED = 1

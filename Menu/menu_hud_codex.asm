@@ -35,14 +35,18 @@ HUD_CodexCells:
   LDA.w #$2071 : STA.l HudCornerBuffer+$0A      ; key icon, bottom right
 
   PHY
-  ; Forms ItemBindings_Admitted rejects (Deku/Zora/Wolf/Goron, Garo,
-  ; Horse without mounted bow, Fierce Deity without X-Feather) route X to the
-  ; field map, so the X box stays empty under them. Mounted Horse ($09) keeps
-  ; Bow ($01) visible with no follower; owned Fierce Deity ($0D) keeps Roc's
-  ; Feather ($11) visible, matching ItemBindings_Admitted.
-  LDA.l $7E0000+!CurrentMask : AND.w #$00FF : BEQ .form_ok
-  CMP.w #$0005 : BCC .empty
-  CMP.w #$0008 : BCC .form_ok
+  ; Forms ItemBindings_Admitted admits keep X items: Human ($00), GBC ($06),
+  ; Mermaid ($0E), Playable Farore ($0A) when Stone Mask ($55) is off, Minish ($05),
+  ; Mounted Horse ($09) with Bow ($01) and no follower, and Fierce Deity ($0D)
+  ; with Roc's Feather ($11). Moosh ($07) and Stone ($55) no longer claim X.
+  LDA.l $7E0000+!CurrentMask : AND.w #$00FF
+  BEQ .stone_guard
+  CMP.w #$0006 : BEQ .stone_guard
+if defined("MERMAID_FORM_DEFINED")
+  CMP.w #$000E : BEQ .stone_guard
+endif
+  CMP.w #$0005 : BEQ .form_ok
+  CMP.w #$000A : BEQ .form_ok
 if defined("EXTRA_MASKS_DEFINED")
   CMP.w #$000D : BNE .not_fd
   LDA.l FierceDeityMaskOwned : AND.w #$00FF : CMP.w #$0001 : BNE .empty
@@ -61,12 +65,17 @@ if !ENABLE_HORSE_FORM == 1
   LDA.l ItemBindingSavedX : AND.w #$00FF : CMP.w #$0001 : BEQ .form_ok
 endif
   BRA .empty
+.stone_guard
+  LDA.l $7E0055 : AND.w #$00FF : BNE .empty
   .form_ok
   LDA.l ItemBindingSavedVersion : AND.w #$00FF : CMP.w #$0001 : BNE .empty
   LDA.l ItemBindingSavedX : AND.w #$00FF : BEQ .empty
   JSL ItemBindings_IsLatchable : BCS .icon
 
   .empty
+if defined("FORM_HUD_ICONS_DEFINED")
+    JSL FormHud_TryDrawX_Long|$800000 : BCS .no_count
+endif
     LDA.w #$20AA                                ; item box background
     STA.l $7EC770 : STA.l $7EC772 : STA.l $7EC7B0 : STA.l $7EC7B2
   .no_count

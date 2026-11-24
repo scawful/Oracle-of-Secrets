@@ -56,17 +56,28 @@ HeavySword_SwingTimer:
 }
 
 ; $06F18B (projectile block) and $0596CB (fireball block), M=8: shield level
-; read. Heavy sword and Playable Farore ($0A) report 0 (sets Z) so no shield blocks.
+; read. Heavy sword and every shieldless form matching LinkOAM_CheckForDrawShield
+; report 0 (sets Z) so passive phantom shields never block. Preserves X/Y/DBR/M/X.
 HeavySword_ShieldLevel:
 {
-  LDA.l $7E02B2 : CMP.b #$0A : BEQ .no_shield
+  PHX : PHP : SEP #$30
+  LDA.l $7E02B2 : CMP.b #$0F : BCS .chk_heavy
+  TAX
+  LDA.l .no_shield_form, X : BEQ .chk_heavy
+  PLP : PLX
+  LDA.b #$00
+  RTL
+.chk_heavy
+  PLP : PLX
   JSL HeavySword_Active : BCC +
-  .no_shield
   LDA.b #$00
   RTL
 +
   LDA.l $7EF35A
   RTL
+.no_shield_form
+  ;  00   01   02   03   04   05   06   07   08   09   0A   0B   0C   0D   0E
+  db $00, $01, $00, $01, $00, $01, $00, $01, $00, $01, $01, $00, $01, $01, $01
 }
 
 ; Grants the Broken Greatblade (owned, not reforged; plus the initialized
