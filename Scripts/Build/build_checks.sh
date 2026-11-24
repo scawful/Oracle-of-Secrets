@@ -53,7 +53,7 @@ snapshot_build_outputs() {
   # source, receipt and diagnostic reports outside it.
   build_output_paths=(
     "$patched_rom" "$symbols_path" "$mlb_path"
-    "$rom_dir/hooks.json" "${manifest_output:-$rom_dir/hack_manifest.json}" "$rom_dir/sourcemap.json"
+    "${hooks_json:-$rom_dir/hooks.json}" "${manifest_output:-$rom_dir/hack_manifest.json}" "${sourcemap_path:-$rom_dir/sourcemap.json}"
     "$repo_root/.cache/annotations.json"
     "$repo_root/.cache/special_overworld_reader_constants.asm"
     "$repo_root/.cache/special_overworld_native_source.json"
@@ -74,7 +74,7 @@ snapshot_build_outputs() {
       return 1
     fi
   done
-  build_output_backup="$(mktemp -d "$rom_dir/.build-outputs.XXXXXX")" || return $?
+  build_output_backup="$(mktemp -d "${artifact_dir:-$rom_dir}/.build-outputs.XXXXXX")" || return $?
   for index in "${!build_output_paths[@]}"; do
     path="${build_output_paths[$index]}"
     if [[ -f "$path" ]]; then

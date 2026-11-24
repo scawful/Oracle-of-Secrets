@@ -9,6 +9,7 @@ usage() {
   echo "" >&2
   echo "Options:" >&2
   echo "  --fast-asm        Skip slow post-assembly generators (hooks_generation, hack_manifest, export_symbols) for local iteration; stamps build_mode=fast_asm in receipt." >&2
+  echo "  --private-rom <in> --out <out>  Assemble isolated private copy without touching Roms/." >&2
   echo "" >&2
   echo "Feature flag overrides:" >&2
   echo "  --enable  <csv>   Comma-separated feature names to enable (e.g. water_gate_hooks, ENABLE_WATER_GATE_HOOKS)." >&2
@@ -50,11 +51,21 @@ feat_disable=""
 feat_profile="defaults"
 persist_flags=0
 experimental_page_tile16=0
+private_rom_in=""
+private_rom_out=""
 
 while [[ $# -gt 0 ]]; do
   case $1 in
     -h|--help)
       usage 0
+      ;;
+    --private-rom)
+      private_rom_in="${2:-}"
+      shift 2
+      ;;
+    --out)
+      private_rom_out="${2:-}"
+      shift 2
       ;;
     --experimental-page-tile16)
       experimental_page_tile16=1
@@ -109,8 +120,25 @@ done
 
 repo_root="$(cd "$(dirname "$0")/../.." && pwd)"
 rom_dir="$repo_root/Roms"
+artifact_dir="$rom_dir"
+private_mode=0
+if [[ -n "$private_rom_in" || -n "$private_rom_out" ]]; then
+  if [[ -z "$private_rom_in" || -z "$private_rom_out" ]]; then
+    echo "ERROR: --private-rom and --out must be supplied together" >&2
+    exit 2
+  fi
+  case "$private_rom_out" in
+    *".yazeproj"*|*"/Roms/"*|"$repo_root/Roms/"*)
+      echo "ERROR: refusing to write --out into protected .yazeproj or Roms/: $private_rom_out" >&2
+      exit 2
+      ;;
+  esac
+  private_mode=1
+fi
 feature_flags_path="$repo_root/Config/feature_flags.asm"
-mkdir -p "$rom_dir"
+if [[ "$private_mode" != "1" ]]; then
+  mkdir -p "$rom_dir"
+fi
 
 # Optional: temporarily generate Config/feature_flags.asm for this build, then restore.
 flags_modified=0
@@ -150,7 +178,23 @@ fi
 default_base="$rom_dir/oos${version}.sfc"
 legacy_base="$rom_dir/oos${version}_test2.sfc"
 base_override="${OOS_BASE_ROM:-${YAZE_PROJECT_ROM:-}}"
-if [[ -z "$base_override" ]]; then
+if [[ "$private_mode" == "1" ]]; then
+  base_rom="$private_rom_in"
+  if [[ "$private_rom_out" != /* ]]; then
+    private_rom_out="$(pwd -P)/$private_rom_out"
+  fi
+  mkdir -p "$(dirname "$private_rom_out")"
+  patched_rom="$private_rom_out"
+  artifact_dir="$(dirname "$patched_rom")"
+  out_stem="${patched_rom%.sfc}"
+  symbols_rel="${out_stem}.sym"
+  symbols_path="${out_stem}.sym"
+  mlb_rel="${out_stem}.mlb"
+  mlb_path="${out_stem}.mlb"
+  manifest_output="${OOS_MANIFEST_OUTPUT:-${out_stem}.manifest.json}"
+  OOS_BUILD_RECEIPT="${OOS_BUILD_RECEIPT:-${patched_rom}.build.json}"
+  export OOS_BUILD_RECEIPT
+elif [[ -z "$base_override" ]]; then
   if [[ -f "$default_base" ]]; then
     base_rom="$default_base"
   elif [[ -f "$legacy_base" ]]; then
@@ -162,13 +206,17 @@ if [[ -z "$base_override" ]]; then
 else
   base_rom="$base_override"
 fi
-patched_rom="$rom_dir/oos${version}x.sfc"
-symbols_rel="Roms/oos${version}x.sym"
-symbols_path="$rom_dir/oos${version}x.sym"
-mlb_rel="Roms/oos${version}x.mlb"
-mlb_path="$rom_dir/oos${version}x.mlb"
-manifest_output="$rom_dir/hack_manifest.json"
-if [[ -n "${OOS_MANIFEST_OUTPUT:-}" ]]; then
+if [[ "$private_mode" != "1" ]]; then
+  patched_rom="$rom_dir/oos${version}x.sfc"
+  symbols_rel="Roms/oos${version}x.sym"
+  symbols_path="$rom_dir/oos${version}x.sym"
+  mlb_rel="Roms/oos${version}x.mlb"
+  mlb_path="$rom_dir/oos${version}x.mlb"
+  manifest_output="$rom_dir/hack_manifest.json"
+fi
+hooks_json="${artifact_dir}/hooks.json"
+sourcemap_path="${artifact_dir}/sourcemap.json"
+if [[ -n "${OOS_MANIFEST_OUTPUT:-}" && "$private_mode" != "1" ]]; then
   # Check before receipt creation or source generation. The per-output artifact
   # must not overwrite policy, saved inputs, or another managed output.
   manifest_output="$(python3 - "$OOS_MANIFEST_OUTPUT" \
@@ -255,7 +303,7 @@ echo "Using base ROM: $base_rom"
 
 if [[ -n "$feat_enable" || -n "$feat_disable" || "$feat_profile" != "defaults" ]]; then
   if [[ -f "$feature_flags_path" ]]; then
-    flags_backup="$(mktemp "$rom_dir/.feature_flags_backup.XXXXXX")"
+    flags_backup="$(mktemp "$artifact_dir/.feature_flags_backup.XXXXXX")"
     cp -f "$feature_flags_path" "$flags_backup"
   fi
   flags_modified=1
@@ -272,7 +320,7 @@ fi
 # Source sheets must match the selected editable base and tracked generated
 # streams. Refuse a changed base sheet before replacing any prior build output.
 check_source_sprite_sheets() {
-  if [[ -n "${YAZE_PROJECT_FILE:-}" ]]; then
+  if [[ "${private_mode:-0}" != "1" && -n "${YAZE_PROJECT_FILE:-}" ]]; then
     python3 "$repo_root/Scripts/Build/authoring_bundle_build.py" \
       --project "$YAZE_PROJECT_FILE" --prepare-source-graphics --base-rom "$base_rom" || return $?
   fi
@@ -458,7 +506,7 @@ else
   fi
 fi
 
-if [[ -f "$patched_rom" ]]; then
+if [[ "$private_mode" != "1" && -f "$patched_rom" ]]; then
   timestamp="$(date +"%Y%m%d-%H%M%S")"
   backup_path="$backup_root/oos${version}x_${timestamp}.sfc"
   cp -p "$patched_rom" "$backup_path"
@@ -539,17 +587,21 @@ current_stage="source_snapshot"
 receipt snapshot --phase pre_assembly
 
 # z3asm writes hooks.json from the bytes it assembles (see z3dk docs/Z3DK_HOOKS.md).
-hooks_json="$repo_root/Roms/hooks.json"
+hooks_json="${hooks_json:-$artifact_dir/hooks.json}"
+sourcemap_path="${sourcemap_path:-$artifact_dir/sourcemap.json}"
 assembler_emits=()
 # Never accept symbols or hook metadata left by a prior build at these paths.
-rm -f "$hooks_json" "$symbols_path" "$mlb_path"
+rm -f "$hooks_json" "$symbols_path" "$mlb_path" "$sourcemap_path"
 current_stage="assembly"
 if [[ "$asar_bin" == *"z3asm"* ]]; then
-  assembler_emits+=("--emit=sourcemap:$repo_root/Roms/sourcemap.json" "--emit=hooks:$hooks_json")
+  assembler_emits+=("--emit=sourcemap:$sourcemap_path" "--emit=hooks:$hooks_json")
 fi
 
 # Assembler stdout is kept for the bank headroom check (pipefail keeps asar's exit).
-assembly_log="$rom_dir/oos${version}x.asm.log"
+assembly_log="$artifact_dir/oos${version}x.asm.log"
+if [[ "$private_mode" == "1" ]]; then
+  assembly_log="${patched_rom}.asm.log"
+fi
 rm -f "$assembly_log"
 assemble_rom() {
   if [[ $emit_symbols -eq 1 ]]; then
@@ -764,7 +816,8 @@ elif [[ -z "${OOS_TEST_SOCKET:-}" ]]; then
   omit_check smoke unavailable "$smoke_required" "No OOS_TEST_SOCKET; no emulator autodiscovery attempted"
 else
   current_stage="smoke"
-  smoke_report="$rom_dir/oos${version}x.smoke.json"
+  smoke_report="${artifact_dir}/oos${version}x.smoke.json"
+  if [[ "$private_mode" == "1" ]]; then smoke_report="${patched_rom}.smoke.json"; fi
   if python3 "$repo_root/Scripts/Build/run_build_smoke.py" --rom "$patched_rom" --socket "$OOS_TEST_SOCKET" > "$smoke_report"; then
     receipt artifact --name smoke_report --path "$smoke_report"
     cat "$smoke_report"
@@ -788,7 +841,8 @@ if [[ $reload -eq 1 ]]; then
   if [[ -z "${OOS_TEST_SOCKET:-}" ]]; then
     omit_check reload unavailable 1 "--reload requires OOS_TEST_SOCKET; no autodiscovery attempted"
   fi
-  reload_report="$rom_dir/oos${version}x.reload-identity.json"
+  reload_report="${artifact_dir}/oos${version}x.reload-identity.json"
+  if [[ "$private_mode" == "1" ]]; then reload_report="${patched_rom}.reload-identity.json"; fi
   current_stage="reload_identity"
   if python3 "$repo_root/Scripts/Build/run_build_smoke.py" --rom "$patched_rom" --socket "$OOS_TEST_SOCKET" --verify-only > "$reload_report"; then
     receipt artifact --name reload_identity --path "$reload_report"
