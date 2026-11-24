@@ -113,8 +113,8 @@ pullpc
 ; Add new dock stops simply by inserting another 10-byte row before $FF.
 ; ---------------------------------------------------------
 Ferryman_StopTable:
-  ; Stop 0: Kalyxo Docks main ($30) -> crosses to Sea Zora Quay (stop 1)
-  db $30, 48, 22, $01
+  ; Stop 0: Kalyxo Docks West Pier ($30) -> crosses to Sea Zora Quay (stop 1)
+  db $30, 10, 20, $01
   dw !FerryMsg_Prompt_ToQuay, !FerryMsg_Blocked, !FerryMsg_Declined
   ; Stop 1: Sea Zora Quay ($99) -> crosses to Kalyxo Docks (stop 0)
   db $99, 23, 18, $00
@@ -122,8 +122,8 @@ Ferryman_StopTable:
   ; Stop 2: Fishing Village Quay ($A0) -> crosses to Kalyxo Docks (stop 0)
   db $A0, 26, 29, $00
   dw !FerryMsg_Prompt_ToDocks, !FerryMsg_Blocked, !FerryMsg_Declined
-  ; Stop 3: Kalyxo Docks East Pier ($31) -> parent $30 coords (48,22) -> crosses to Sea Zora Quay (stop 1)
-  db $31, 48, 22, $01
+  ; Stop 3: Kalyxo Docks East Pier ($31) -> parent $30 West Pier (10,20) -> crosses to Sea Zora Quay (stop 1)
+  db $31, 10, 20, $01
   dw !FerryMsg_Prompt_ToQuay, !FerryMsg_Blocked, !FerryMsg_Declined
   db $FF
 Ferryman_StopTableEnd:
@@ -208,11 +208,13 @@ endif
   LDA.l Ferryman_StopTable+1, X          ; tile_x (0..63)
   AND.b #$3F : STA.b $01
 
-  ; Wide $30/$31 shares parent $30 (48,22); if $09C4AC loaded subscreen $31
-  ; ($0FBC = $0200, i.e. $0FBD == $02), adjust tile_x by -32 relative to $0FBC.
+  ; Wide $30/$31 shares parent $30 (10,20) on the west pier; if $09C4AC loaded
+  ; subscreen $31 ($0FBC = $0200, i.e. $0FBD == $02), adjust tile_x by -32 only
+  ; when tile_x >= 32 (skip without wrapping negative when tile_x < 32).
   LDA.b $8A : AND.b #$FE : CMP.b #$30 : BNE .coord_ok
   LDA.w $0FBD : CMP.b #$02 : BNE .coord_ok
-    LDA.b $01 : SEC : SBC.b #$20 : AND.b #$3F : STA.b $01
+    LDA.b $01 : CMP.b #$20 : BCC .skip_write
+    SEC : SBC.b #$20 : AND.b #$3F : STA.b $01
 .coord_ok
   LDA.b $00 : LSR #4 : ASL #2 : STA.b $02 ; (tile_y >> 4) << 2
   LDA.b $01 : LSR #4 : CLC : ADC.b $02
@@ -251,8 +253,9 @@ Ferryman_Prep:
 
   LDA.b #$01 : STA.w SprGfx, X           ; stationary ShopMan facing pose
   ; Sprite_DrawMultiple ($05DFB2) XORs $05F8FB+$0C (pal 6, page 0) with $04 ($0F50):
-  ; $01 sets bit 0 (VRAM page 1 = Slot 0 $BE) and keeps palette 6 (OBJ6, rain-math safe).
-  LDA.b #$01 : STA.w $0F50, X
+  ; $05 sets bit 0 (VRAM page 1 = Slot 0 $BE) and selects palette 4 (OBJ4 $1BD272,
+  ; skin/warm cream tunic, rain-math safe across $30/$99/$A0).
+  LDA.b #$05 : STA.w $0F50, X
   LDA.b #$00
   STA.w SprAction, X
   STA.w SprMiscA, X

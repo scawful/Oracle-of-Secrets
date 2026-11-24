@@ -357,25 +357,11 @@ endif
   .not_sw80_maku
 
   ; The cabin finishes the ship route and is an exit only.
-  ; The hatch still accepts both halves of its 2-tile-wide opening.
+  ; The east boat drop-in (H1-B at cols 43..44, rows 24..25) is now a native
+  ; tt=$20 pit hole routed via OverworldHoleTable / Overworld_ResolvePitDestination -> Ent $08.
   LDA.w $040A : CMP.w #$0030 : BNE .not_docks_boat_doors
     CPY.w #$0956 : BEQ .no_door
     CPY.w #$0958 : BEQ .no_door
-    .docks_check_hatch_left
-    CPY.w #$0BD6 : BNE .docks_check_hatch_right
-      LDA.b $00 : CMP.w #$00FE : BNE .not_docks_boat_doors
-      LDA.b $02 : CMP.w #$0114 : BNE .not_docks_boat_doors
-      JMP FindEntrance
-    .docks_check_hatch_right
-    CPY.w #$0BD8 : BNE .not_docks_boat_doors
-      LDA.b $00 : CMP.w #$010D : BNE .docks_hatch_semantic
-      LDA.b $02 : CMP.w #$010D : BEQ .docks_hatch_enter
-      .docks_hatch_semantic
-      LDA.b $00 : CMP.w #$00FE : BNE .not_docks_boat_doors
-      LDA.b $02 : CMP.w #$0114 : BNE .not_docks_boat_doors
-      .docks_hatch_enter
-      LDY.w #$0BD6
-      JMP FindEntrance
   .not_docks_boat_doors
 
   ; Size of ValidDoorTypes

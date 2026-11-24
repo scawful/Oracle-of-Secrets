@@ -156,14 +156,11 @@ class DocksBoatEntrancesCompiledTests(unittest.TestCase):
             put_u16(0x1BBA71 + i * 2, 0xFFFF)
             buf[snes_to_pc(0x1BBB73 + i)] = 0xFF
 
-        # Register Ent $83 (index 126) -> OW $30 cell $0956; Ent $08 (index 127) -> OW $30 cell $0BD6
+        # Register Ent $83 (index 126) -> OW $30 cell $0956 (exit-only cabin);
+        # OWEnt[127] ($0BD6) is retired now that H1-B (43..44, 24..25) is a native tt=$20 pit hole.
         put_u16(0x1BB96F + 126 * 2, 0x0030)
         put_u16(0x1BBA71 + 126 * 2, 0x0956)
         buf[snes_to_pc(0x1BBB73 + 126)] = 0x83
-
-        put_u16(0x1BB96F + 127 * 2, 0x0030)
-        put_u16(0x1BBA71 + 127 * 2, 0x0BD6)
-        buf[snes_to_pc(0x1BBB73 + 127)] = 0x08
 
         # Seed Map16 definitions at $3D8000 for OW $30 boat cabin & deck hatch tiles
         for tid, ws in (
@@ -227,22 +224,10 @@ incsrc "{ROOT}/Overworld/entrances.asm"
                 fx.word(0x7E2000 + 0x0BDA, 0x058A)
 
             for follower in (0x00, 0x01):  # Solo Link and Impa follower
-                for cx, cy, exp_eid in (
-                    (43, 23, 0x08),  # Deck Hatch left
-                    (44, 23, 0x08),  # Deck Hatch right
-                ):
-                    fx = Fixture(lib, rom, labels)
-                    setup_ow30(fx, cx, cy, follower)
-                    _run_call(fx, entry)
-                    self.assertEqual(
-                        fx.get(0x7E010E),
-                        exp_eid,
-                        f"Expected Ent 0x{exp_eid:02X} at ({cx},{cy}) follower={follower}",
-                    )
-                    self.assertEqual(fx.get(0x7E010C), 0x06)
-
-                # Exit-only cabin door ($0956/$0958) and non-hatch wood deck must NOT falsely enter
-                for cx, cy in ((43, 18), (44, 18), (45, 18), (42, 23)):
+                # Exit-only cabin door ($0956/$0958), retired legacy hatch ($0BD6/$0BD8),
+                # and non-hatch wood deck must NOT trigger walk-in door entry; the east boat
+                # drop-in (H1-B at cols 43..44, rows 24..25) is now a native tt=$20 pit hole.
+                for cx, cy in ((43, 18), (44, 18), (45, 18), (42, 23), (43, 23), (44, 23)):
                     fx = Fixture(lib, rom, labels)
                     setup_ow30(fx, cx, cy, follower)
                     _run_call(fx, entry)

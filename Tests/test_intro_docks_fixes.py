@@ -830,9 +830,8 @@ class TestIntroDocksFixes(unittest.TestCase):
         c = CpuClient(self.cpu_bin, self.rom_wt)
         try:
             for area, x_hi, exp_cell in (
-                (0x30, 0x00, ow_cell(48, 22)),
-                (0x31, 0x00, ow_cell(48, 22)),
-                (0x31, 0x02, ow_cell(16, 22)),
+                (0x30, 0x00, ow_cell(10, 20)),
+                (0x31, 0x00, ow_cell(10, 20)),
                 (0x99, 0x02, ow_cell(23, 18)),
             ):
                 c.reset_wram()
@@ -841,6 +840,19 @@ class TestIntroDocksFixes(unittest.TestCase):
                 c.wb(0x7E0FBD, x_hi)
                 c.jsl(self.labels_wt["Ferryman_StageCurrentArea"])
                 self.assertEqual(c.rb(0x7FDF80 + exp_cell), 0xD1, f"Area ${area:02X} x_hi={x_hi} cell=${exp_cell:04X}")
+
+            # Subscreen $31 origin ($0FBD=$02) must NOT wrap tile_x=10 (<32) to tile_x=42, and must preserve ZP $00-$03
+            c.reset_wram()
+            c.wb(0x7E001B, 0x00)
+            c.wb(0x7E008A, 0x31)
+            c.wb(0x7E0FBD, 0x02)
+            for zp, val in enumerate((0x11, 0x22, 0x33, 0x44)):
+                c.wb(0x7E0000 + zp, val)
+            c.jsl(self.labels_wt["Ferryman_StageCurrentArea"])
+            self.assertEqual(c.rb(0x7FDF80 + ow_cell(42, 20)), 0x00)
+            self.assertEqual(c.rb(0x7FDF80 + ow_cell(10, 20)), 0x00)
+            for zp, val in enumerate((0x11, 0x22, 0x33, 0x44)):
+                self.assertEqual(c.rb(0x7E0000 + zp), val)
 
             # Verify zero-page $00-$03 preserved & indoor skip
             c.reset_wram()
@@ -856,28 +868,28 @@ class TestIntroDocksFixes(unittest.TestCase):
             c.wb(0x7E001B, 0x01)
             c.wb(0x7E008A, 0x30)
             c.jsl(self.labels_wt["Ferryman_StageCurrentArea"])
-            self.assertEqual(c.rb(0x7FDF80 + ow_cell(48, 22)), 0x00)
+            self.assertEqual(c.rb(0x7FDF80 + ow_cell(10, 20)), 0x00)
         finally:
             c.close()
 
-        # Full LakeSNES PPU render of Kalyxo Docks (Ferryman $D0 at (768, 3424) + sprSet $3C sheets + $32->$31 scroll)
+        # Full LakeSNES PPU render of Kalyxo Docks (Ferryman $D0 at West Pier (160, 3392) + sprSet $3C sheets + $32->$31 scroll)
         r = PpuRunner(self.ppu_lib, self.bytes_comb)
         try:
             r.boot_new_game()
             r.w8(0x7EF3CC, 0x00)
-            r.native_ow_warp(self.bytes_comb, 0x30, 768, 352, gs=1)
+            r.native_ow_warp(self.bytes_comb, 0x30, 160, 320, gs=1)
             r.step(16)
             vram = [r.r8(0x7EC2F8 + k) for k in range(8)]
             self.assertEqual(vram[4:], [0x4B, 0x57, 0x62, 0x56], f"Unexpected Docks sprite sheets: {[hex(x) for x in vram]}")
             ferry_slots = [s for s in range(16) if r.r8(0x7E0DD0 + s) and r.r8(0x7E0E20 + s) == 0xD0]
-            self.assertEqual(len(ferry_slots), 1, "Expected 1 Ferryman ($D0) on OW $30/$31 pier")
+            self.assertEqual(len(ferry_slots), 1, "Expected 1 Ferryman ($D0) on OW $30 West Pier")
             fs = ferry_slots[0]
             fx = r.r8(0x7E0D10 + fs) | (r.r8(0x7E0D30 + fs) << 8)
             fy = r.r8(0x7E0D00 + fs) | (r.r8(0x7E0D20 + fs) << 8)
-            self.assertEqual((fx, fy), (768, 3424), f"Ferryman misplaced: ({fx},{fy}) != (768,3424)")
+            self.assertEqual((fx, fy), (160, 3392), f"Ferryman misplaced: ({fx},{fy}) != (160,3392)")
             oam_docks = r.read_visible_oam()
-            ferry_oam = [o for o in oam_docks if o["page"] == 1 and o["pal"] == 6 and o["tile"] in (0x00, 0x10)]
-            self.assertGreaterEqual(len(ferry_oam), 2, f"Expected Ferryman OAM on page 1 (Slot 0 $BE) pal 6: {oam_docks}")
+            ferry_oam = [o for o in oam_docks if o["page"] == 1 and o["pal"] == 4 and o["tile"] in (0x00, 0x10)]
+            self.assertGreaterEqual(len(ferry_oam), 2, f"Expected Ferryman OAM on page 1 (Slot 0 $BE) pal 4 (OBJ4): {oam_docks}")
 
             # Smooth West transition $32 -> $31 (Wide parent $30)
             r.native_ow_warp(self.bytes_comb, 0x32, 32, 144, gs=1)

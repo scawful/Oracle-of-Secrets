@@ -512,11 +512,10 @@ class PostB1QuestsGameplayTests(unittest.TestCase):
 
         # Verify stop staging on all 4 dock areas ($30, $99, $A0, $31)
         expected_cells = [
-            (0x30, 0, ow_cell(48, 22), 0x01),
+            (0x30, 0, ow_cell(10, 20), 0x01),
             (0x99, 2, ow_cell(23, 18), 0x00),
             (0xA0, 0, ow_cell(26, 29), 0x00),
-            (0x31, 0, ow_cell(48, 22), 0x01),
-            (0x31, 2, ow_cell(16, 22), 0x01),
+            (0x31, 0, ow_cell(10, 20), 0x01),
         ]
         for area, x_hi_orig, cell_off, dest_stop in expected_cells:
             c.reset_wram()
@@ -533,12 +532,21 @@ class PostB1QuestsGameplayTests(unittest.TestCase):
             self.assertEqual(c.rb(0x7F5F63), dest_stop)
             self.assertNotEqual(c.rb(0x7E0DB0 + 2), 0xFF)  # SprMiscB cached
 
+        # Subscreen $31 ($0FBD=$02) must skip West Pier tile_x=10 (<32) without wrapping to 42
+        c.reset_wram()
+        c.wb(0x7E001B, 0x00)
+        c.wb(0x7E008A, 0x31)
+        c.wb(0x7E0FBD, 0x02)
+        c.jsl(self.labels["Ferryman_StageCurrentArea"])
+        self.assertEqual(c.rb(0x7FDF80 + ow_cell(42, 20)), 0x00)
+        self.assertEqual(c.rb(0x7FDF80 + ow_cell(10, 20)), 0x00)
+
         # Indoors & non-dock areas must not stage Boatman
         c.reset_wram()
         c.wb(0x7E001B, 0x01)
         c.wb(0x7E008A, 0x30)
         c.jsl(self.labels["Ferryman_StageCurrentArea"])
-        self.assertEqual(c.rb(0x7FDF80 + ow_cell(48, 22)), 0x00)
+        self.assertEqual(c.rb(0x7FDF80 + ow_cell(10, 20)), 0x00)
 
         # Extensible stop selector API checks valid range 0..3 and rejects 4
         for idx, exp_dest in [(0, 1), (1, 0), (2, 0), (3, 1)]:
@@ -548,21 +556,22 @@ class PostB1QuestsGameplayTests(unittest.TestCase):
         res_bad = c.jsl(self.labels["Ferryman_SelectStop"], a=4)
         self.assertFalse(res_bad["C"], "Out-of-bounds stop must clear carry")
 
-        # Full Yes/No $1CE8 state machine + kalyxo_boat.asm crossing from Kalyxo Docks ($30)
+        # Full Yes/No $1CE8 state machine + kalyxo_boat.asm crossing from Kalyxo Docks ($30 West Pier)
         c.reset_wram()
+        c.wb(0x7EF3C5, 0x02)   # GameState >= KydrogComplete (ferry unlocked)
         c.wb(0x7E001B, 0x00)   # Outdoors
         c.wb(0x7E0010, 0x09)   # Overworld module
         c.wb(0x7E008A, 0x30)   # Kalyxo Docks
         c.wb(0x7E00EE, 0x00)   # Layer 0
         c.wb(0x7E002F, 0x00)   # Facing Up toward Ferryman
-        c.ww(0x7E0022, 0x0300) # Link X
-        c.ww(0x7E0020, 0x0D64) # Link Y (Link hitbox [$20+8,$20+16) overlaps Ferryman [$0D58,$0D70))
+        c.ww(0x7E0022, 0x00A0) # Link X (West Pier col 10)
+        c.ww(0x7E0020, 0x0D44) # Link Y (Link hitbox [$20+8,$20+16) overlaps Ferryman [$0D38,$0D50))
         c.wb(0x7E0DD0 + 1, 0x09)
         c.wb(0x7E0E20 + 1, 0xD0)
         c.wb(0x7E0F20 + 1, 0x00)
-        c.wb(0x7E0D10 + 1, 0x00)
-        c.wb(0x7E0D30 + 1, 0x03)
-        c.wb(0x7E0D00 + 1, 0x5C)
+        c.wb(0x7E0D10 + 1, 0xA0)
+        c.wb(0x7E0D30 + 1, 0x00)
+        c.wb(0x7E0D00 + 1, 0x3C)
         c.wb(0x7E0D20 + 1, 0x0D)
         c.wb(0x7E0E40 + 1, 0x02)
         c.wb(0x7E0CD2 + 1, 0x02)
@@ -601,9 +610,9 @@ class PostB1QuestsGameplayTests(unittest.TestCase):
         c.ww(0x7E070A, 0x07F8)
         c.ww(0x7E070C, 0x0000)
         c.ww(0x7E070E, 0x007E)
-        c.ww(0x7E2000 + (((0x0D7C - 0x0C00) & 0x07F8) << 3) + ((0x0308 >> 3) & 0x007E), 0x0FC0)
-        c.ww(0x7E0022, 0x0300)
-        c.ww(0x7E0020, 0x0D64) # Re-approach after Sprite_PlayerCantPassThrough pushed Link back
+        c.ww(0x7E2000 + (((0x0D5C - 0x0C00) & 0x07F8) << 3) + ((0x00A8 >> 3) & 0x007E), 0x0FC0)
+        c.ww(0x7E0022, 0x00A0)
+        c.ww(0x7E0020, 0x0D44) # Re-approach after Sprite_PlayerCantPassThrough pushed Link back
         c.wb(0x7E0010, 0x09)
         c.wb(0x7E0011, 0x00)
         c.wb(0x7E0F10 + 1, 0x00) # Clear SprTimerD cooldown from prior dialog
@@ -623,6 +632,7 @@ class PostB1QuestsGameplayTests(unittest.TestCase):
 
         # Verify LyraTalker entry 4 bridge works cleanly on $A0 -> crosses back to stop 0 ($30)
         c.reset_wram()
+        c.wb(0x7EF3C5, 0x02)
         c.wb(0x7E001B, 0x00)
         c.wb(0x7E0010, 0x09)
         c.wb(0x7E008A, 0xA0)
@@ -653,6 +663,7 @@ class PostB1QuestsGameplayTests(unittest.TestCase):
 
         # Verify extended dock stop ($31 Kalyxo East Pier) -> crosses cleanly to stop 1 (Sea Zora Quay)
         c.reset_wram()
+        c.wb(0x7EF3C5, 0x02)
         c.wb(0x7E001B, 0x00)
         c.wb(0x7E0010, 0x09)
         c.wb(0x7E008A, 0x31)

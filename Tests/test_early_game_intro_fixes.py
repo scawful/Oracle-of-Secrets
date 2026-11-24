@@ -73,14 +73,20 @@ class OverworldScrollAndPitTests(unittest.TestCase):
         ow_src = (ROOT / "Overworld" / "overworld.asm").read_text(encoding="utf-8")
         clamp_fn = _extract_block(ow_src, "Overworld_ClampScrollTarget:")
         pit_fn = _extract_block(ow_src, "Overworld_ResolvePitDestination:")
+        compact_fn = _extract_block(ow_src, "Overworld_CheckCompactPitFall:")
         hook_idx = ow_src.find("assert read4($02C057)")
         assert hook_idx >= 0
         hook_end = ow_src.find("assert pc() == $02C05E", hook_idx) + len("assert pc() == $02C05E")
         clamp_hook = ow_src[hook_idx:hook_end]
+        cp_idx = ow_src.find("assert read4($07885F)")
+        assert cp_idx >= 0
+        cp_end = ow_src.find("assert pc() == $078865", cp_idx) + len("assert pc() == $078865")
+        compact_hook = ow_src[cp_idx:cp_end]
 
         buf = bytearray(0x200000)
-        # Seed exact preimage bytes at $02C057..$02C05D asserted by overworld.asm
+        # Seed exact preimage bytes at $02C057..$02C05D and $07885F..$078864 asserted by overworld.asm
         buf[snes_to_pc(0x02C057) : snes_to_pc(0x02C05E)] = bytes.fromhex("A500D91006D09C")
+        buf[snes_to_pc(0x07885F) : snes_to_pc(0x078865)] = bytes.fromhex("A559290FC90F")
 
         asm_src = f"""lorom
 Overworld_GetPitDestination = $1BB860
@@ -88,6 +94,7 @@ Overworld_GetPitDestination = $1BB860
 org $34A800
 {clamp_fn}
 {pit_fn}
+{compact_fn}
 
 org $02BFFA
 OverworldScrollTransition_KeepScrolling:
@@ -106,6 +113,21 @@ Test_RunClampScrollHook:
   RTL
 
 {clamp_hook}
+{compact_hook}
+org $078865
+  BNE Test_CompactSkip
+  LDA.b #$01
+  STA.l $7F2004
+  RTL
+Test_CompactSkip:
+  LDA.b #$00
+  STA.l $7F2004
+  RTL
+
+org $07F000
+Test_RunCompactPitHook:
+  JMP $885F
+
 ; Re-wire $02C057 entry test wrapper cleanly using JSR -> RTL return:
 org $02F000
 Test_ClampEntry:
@@ -245,6 +267,8 @@ org $02C05E
         for returned_eid, area, exp_eid, exp_world in (
             (0x82, 0x23, 0x80, 0x00),
             (0x80, 0x23, 0x80, 0x00),
+            (0x82, 0x30, 0x08, 0x00),
+            (0x08, 0x30, 0x08, 0x00),
             (0x82, 0x4D, 0x7B, 0x40),
             (0x82, 0x0F, 0x82, 0x00),
         ):
@@ -263,6 +287,37 @@ org $02C05E
             self.assertEqual(fx.read(0x7EF3CA), exp_world)
             if area == 0x23 and returned_eid == 0x82:
                 self.assertEqual(fx.read(0x010F), 0x00)
+
+    def test_compact_pit_fall_hook_ow30_h1b_and_guards(self) -> None:
+        cases = (
+            # (corners_59, ind_1b, area_8a, link_x, link_y, expect_fall)
+            (0x00, 0, 0x30, 0x02B8, 0x0D80, 0),  # no pit corners -> skip
+            (0x0F, 1, 0x23, 0x0000, 0x0000, 1),  # all 4 corners -> always fall (vanilla)
+            (0x0F, 0, 0x0F, 0x0100, 0x0100, 1),  # all 4 corners outdoors anywhere -> fall
+            (0x03, 0, 0x30, 0x02B0, 0x0D78, 1),  # OW $30 H1-B NW bound -> fall
+            (0x0C, 0, 0x30, 0x02BF, 0x0D87, 1),  # OW $30 H1-B SE bound -> fall
+            (0x05, 0, 0x30, 0x02B8, 0x0D80, 1),  # OW $30 H1-B center -> fall
+            (0x03, 0, 0x30, 0x02AF, 0x0D80, 0),  # 1px west of box -> skip
+            (0x03, 0, 0x30, 0x02C0, 0x0D80, 0),  # 1px east of box -> skip
+            (0x03, 0, 0x30, 0x02B8, 0x0D77, 0),  # 1px north of box -> skip
+            (0x03, 0, 0x30, 0x02B8, 0x0D88, 0),  # 1px south of box -> skip
+            (0x05, 1, 0x30, 0x02B8, 0x0D80, 0),  # indoors with partial corners -> skip
+            (0x05, 0, 0x23, 0x02B8, 0x0D80, 0),  # other OW area with partial corners -> skip
+        )
+        for corners, ind, area, lx, ly, expect in cases:
+            with self.subTest(corners=hex(corners), ind=ind, area=hex(area), lx=hex(lx), ly=hex(ly)):
+                fx = TraceFixture(self._lib, self._rom, self._labels)
+                fx.ram[0x59] = corners
+                fx.ram[0x1B] = ind
+                fx.ram[0x8A] = area
+                fx.write_w(0x22, lx)
+                fx.write_w(0x20, ly)
+                fx.write(0x7F2004, 0xFF)
+                fx.call_jsl(self._labels["Test_RunCompactPitHook"], db=0x07, m16=False, x16=False)
+                self.assertEqual(fx.read(0x7F2004), expect)
+                # Verify M=8, X=8 preserved on exit
+                self.assertTrue(fx.cpu.mf)
+                self.assertTrue(fx.cpu.xf)
 
 
 @unittest.skipUnless(

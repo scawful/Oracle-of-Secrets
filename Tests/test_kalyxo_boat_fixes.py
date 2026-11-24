@@ -35,14 +35,14 @@ class KalyxoBoatEndpointBounds(unittest.TestCase):
         calls = re.findall(r"^  %BoatNativeCache\(([^)]+)\)", source, re.M)
         self.assertEqual(len(calls), 2)
         docks, quay = ([int(v.strip()[1:], 16) for v in call.split(",")] for call in calls)
-        # area, scroll Y/X, Link Y/X. Parent $30 area tile (48, 23) and $99 (23, 19).
+        # area, scroll Y/X, Link Y/X. Parent $30 West Pier tile (10, 21) and $99 (23, 19).
         self.assertEqual(docks[0], 0x30)
-        self.assertEqual(docks[3], 0x0D70)
-        self.assertEqual(docks[4], 0x0300)
+        self.assertEqual(docks[3], 0x0D50)
+        self.assertEqual(docks[4], 0x00A0)
         self.assertEqual(quay[0], 0x99)
         self.assertEqual(quay[3], 0x0730)
         self.assertEqual(quay[4], 0x0370)
-        self.assertEqual((0x0D70, 0x0300), (6 * 0x200 + 23 * 16, 1 * 0x200 + 16 * 16))
+        self.assertEqual((0x0D50, 0x00A0), (6 * 0x200 + 21 * 16, 0 * 0x200 + 10 * 16))
         self.assertEqual((0x0730, 0x0370), (115 * 16, 55 * 16))
         for name, value in {
             "DocksOpenTile": 0x0FC0,

@@ -1,7 +1,7 @@
 ; Current native cached-exit contract used by GoronCheckpoint/SpecialSoaring.
 ; NOT historical STV2 keys0186/0187. No exit/entrance allocation is emitted.
-; Bound in QUEUE225: Kalyxo Docks $30/$31 (16, 23) <-> Sea Zora Quay $99 (23, 19).
-; Live rev5 parent $30 area tile (48, 23) is still $0FC0; $99 tile (23, 19) is still $085E.
+; Bound in QUEUE225 / Harbor Option 2: Kalyxo Docks $30 West Pier (10, 21) <-> Sea Zora Quay $99 (23, 19).
+; Live rev5 parent $30 West Pier tile (10, 21) is $0FC0; $99 tile (23, 19) is still $085E.
 !KALYXO_BOAT_ENDPOINTS_BOUND = 1
 !Boat_StopCount = 2
 !Boat_EndpointWords = !Boat_StopCount*2
@@ -41,8 +41,8 @@ if !KALYXO_BOAT_ENDPOINTS_BOUND == 1
 endif
 Boat_Caches:
 Boat_DocksCache:
-  ; Docks $30/$31 subscreen tile (16, 23) = area tile (48, 23): Y=$0D70, X=$0300
-  %BoatNativeCache($0030,$0D1E,$0288,$0D70,$0300,$08D0,$0D8F,$0307,$0C00,$0D1E,$0000,$0300,$0B20,$0E00,$FF00,$0400,$2000,$1C38)
+  ; Docks $30 West Pier area tile (10, 21): Y=$0D50, X=$00A0
+  %BoatNativeCache($0030,$0D00,$0028,$0D50,$00A0,$0804,$0D6F,$00A7,$0C00,$0D1E,$0000,$0300,$0B20,$0E00,$FF00,$0400,$2000,$1C38)
 Boat_IslandCache:
   ; Sea Zora Quay $99 tile (23, 19): Y=$0730, X=$0370
   %BoatNativeCache($0099,$06E0,$02F8,$0730,$0370,$071E,$074F,$0377,$0600,$071E,$0200,$0300,$0520,$0800,$0100,$0400,$2000,$2F2B)

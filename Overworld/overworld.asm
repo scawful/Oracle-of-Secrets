@@ -171,6 +171,7 @@ LoadOverworldPitAreas:
   LDA $8A : CMP.b #$0F : BEQ .allow_transition
             CMP.b #$11 : BEQ .allow_transition
             CMP.b #$23 : BEQ .allow_transition
+            CMP.b #$30 : BEQ .allow_transition
             CMP.b #$4D : BEQ .check_sanctum_gate
     SEC ; fall in the pit
     RTL
@@ -191,7 +192,8 @@ LoadOverworldPitAreas:
 ; calling Overworld_GetPitDestination ($1BB860). If camera scroll $E8 is desynced
 ; or clamped on Final Sanctum (OW $4D), $1BB860 can miss the four hole rows and
 ; fall back to Chris Houlihan ($82) while clearing $7EF3CA to Light World ($00).
-; OW $4D only has one pit destination (Entrance $7B -> Room $0002 in Dark World)
+; OW $4D only has one pit destination (Entrance $7B -> Room $0002 in Dark World),
+; OW $30 only has one pit destination (Entrance $08 -> Room $00AB east boat hole),
 ; and OW $23 only has one pit destination (Entrance $80 -> Room $00FE).
 ; Jumping off the cliff north of $80 drops Link before $E8 catches up, which
 ; can also hit the $82 Chris Houlihan fallback.
@@ -201,6 +203,7 @@ Overworld_ResolvePitDestination:
   LDA.w $010E : CMP.b #$82 : BNE .done
   LDA.b $8A
   CMP.b #$23 : BEQ .wayward_hole
+  CMP.b #$30 : BEQ .docks_boat_hole
   CMP.b #$4D : BNE .done
     LDA.b #$7B : STA.w $010E
     LDA.b #$40 : STA.l $7EF3CA
@@ -210,6 +213,40 @@ Overworld_ResolvePitDestination:
   .wayward_hole
   LDA.b #$80 : STA.w $010E
   STZ.w $010F
+  RTL
+
+  .docks_boat_hole
+  LDA.b #$08 : STA.w $010E
+  STZ.w $010F
+  RTL
+}
+
+; Compact 16x16 overworld pit trigger (OW $30 East Boat H1-B open square drop hole
+; at cols 43..44, rows 24..25 -> 0x1EE inner pixels X=[$02B8..$02C7], Y=[$0D88..$0D97]).
+; Vanilla $07:885F requires all 4 TileDetect_BigArea corners ($59&$0F == #$0F) inside
+; tt=$20, leaving only a 1x1-px fall window for a 16x16 hole. On OW $30 outdoors,
+; enter LinkState_Pits whenever Link touches 0x1EE ($59&$0F != 0) and his foot center
+; (X+8, Y+16) is inside the open shaft ($22 in [$02B0..$02BF], $20 in [$0D78..$0D87]),
+; matching LinkState_Pits ($07:9316) center-probe $59&$01.
+; In/Out: M=8, X=8, DB=$07; returns Z=1 -> fall, Z=0 -> skip.
+Overworld_CheckCompactPitFall:
+{
+  LDA.b $59 : AND.b #$0F
+  BEQ .skip
+  CMP.b #$0F : BEQ .fall
+  LDA.b $1B : BNE .skip
+  LDA.b $8A : CMP.b #$30 : BNE .skip
+  REP #$20
+  LDA.b $22 : SEC : SBC.w #$02B0 : CMP.w #$0010 : BCS .skip16
+  LDA.b $20 : SEC : SBC.w #$0D78 : CMP.w #$0010 : BCS .skip16
+  SEP #$20
+.fall
+  LDA.b #$00
+  RTL
+.skip16
+  SEP #$20
+.skip
+  LDA.b #$01
   RTL
 }
 
@@ -294,6 +331,13 @@ assert pc() <= $34BC00, "Overworld bank $34 code overlaps Wayward Villager slice
 incsrc "Overworld/great_sea_music.asm"
 
 Overworld_GetPitDestination = $1BB860
+
+; LinkState_Default pit entry ($07:885F): allow compact 16x16 OW $30 H1-B boat drop hole
+assert read4($07885F) == $0F2959A5 && read2($078863) == $0FC9, "LinkState_Default pit check moved"
+org $07885F ; @hook module=Overworld name=Overworld_CheckCompactPitFall kind=jsl target=Overworld_CheckCompactPitFall expected_m=8 expected_x=8 protected_size=6
+  JSL Overworld_CheckCompactPitFall
+  NOP #2
+assert pc() == $078865
 
 ; DetermineConsequencesOfFalling
 org $0794D9 ; @hook module=Overworld

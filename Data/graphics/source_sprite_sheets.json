@@ -54,10 +54,10 @@
       "why": "Deku Scrub NPCs ($A0) outline consistency cleanup across F0-F4 and 2-frame idle blink/breathing tiles for Deku Butler ($09/$0A/$19/$1A) and Deku Princess ($29/$2A/$39/$3A); col $B kept free."
     },
     {
-      "decoded_sha256": "705208a1541b6ffb1d84cd05b00e284c2b6bfcf08a1ad5b14d72088b3205cd24",
+      "decoded_sha256": "4c3a5c2ed1a8c080d63cb30b019d48ba4e8fe109af21682e504850af879ed7c3",
       "global_sheet": "0xE3",
       "source": "docks/docks_gE3_slot6.txt",
-      "why": "Kalyxo Docks ordinary 3bpp background; shared Secret Beach LOW deck sheet.",
+      "why": "Kalyxo Docks thick-edge Minish Cap Cool Driftwood 3bpp deck & J1 rim (pal=4 LOW); shared Secret Beach LOW deck sheet.",
       "worlds": [
         0
       ]
@@ -83,10 +83,10 @@
       ]
     },
     {
-      "decoded_sha256": "f2bd4760350785a45a244b53e6c832573d88a2aab8b076845d2a4e92759d7fe0",
+      "decoded_sha256": "8ab1faaafc584f0625920f96a8acc50796907b691ec356f63947e436c99b08be",
       "global_sheet": "0xE6",
       "source": "docks/docks_gE6_slot5.txt",
-      "why": "Kalyxo Docks ordinary 3bpp background; native HIGH background slot; no map-specific graphics upload.",
+      "why": "Kalyxo Docks ordinary 3bpp background (MC pilings, playable swim ladder, West Ship stairs/barrels, H1-B open square hole & 16 harbor props); native HIGH background slot.",
       "worlds": [
         0,
         2
