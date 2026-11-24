@@ -69,6 +69,27 @@ class CampaignSeriesTest(unittest.TestCase):
         self.assertEqual(len(report.call_args.args[0]), 3)
         self.assertEqual((self.out / "coverage.md").read_text(), "# Coverage\n")
 
+    def test_newest_cooperative_checkpoint_is_used_for_the_next_episode(self):
+        commands = []
+
+        def play(command, log, deadline):
+            commands.append(command)
+            out = Path(command[command.index("--out") + 1])
+            out.mkdir()
+            (out / "run.json").write_text("{}")
+            return 0 if len(commands) == 1 else 17
+
+        with (patch.object(series, "_run_play", side_effect=play),
+              patch.object(series.campaign_report, "load_run", return_value={
+                  "status": "complete", "decision_count": 2,
+                  "stop_reason": "wall_budget_checkpoint", "checkpoint": {"path": "checkpoint.lssf"},
+              }),
+              patch.object(series.campaign_report, "render_report", return_value="# Coverage\n")):
+            result = self.read(series.run_series(self.args("--episodes", "2")))
+        self.assertEqual(result["resume_receipt"], "episode-001/run.json")
+        self.assertEqual(result["episodes"][0]["stop_reason"], "wall_budget_checkpoint")
+        self.assertIn(str(self.out / "episode-001/run.json"), commands[1])
+
     def test_stops_at_first_failing_episode_and_records_returncode(self):
         args = self.args("--resume-from", str(self.root / "prior/run.json"), "--fresh-memory")
         with patch.object(series, "_run_play", return_value=17) as play:

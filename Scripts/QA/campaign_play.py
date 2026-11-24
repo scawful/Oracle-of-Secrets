@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from copy import deepcopy
 from datetime import datetime, timezone
 import hashlib
 from io import BytesIO
@@ -32,6 +33,7 @@ SRAM_CRYSTALS = 0x7EF37A
 CHECKPOINT_NAME = "checkpoint.lssf"
 CHECKPOINT_FORMAT = "LakeSnes LSSF"
 CHECKPOINT_LIMIT = 16 * 1024 * 1024
+CHECKPOINT_WRITE_RESERVE = 0.75
 HISTORY_LIMIT = 512
 DEFAULT_OUTPUT = (Path.home() / ".context/projects/oracle-of-secrets/scratchpad"
                   / "campaign_play_runs")
@@ -232,9 +234,22 @@ def input_schedule(action: str, capacity: int) -> dict:
             "release_frames": min(8, capacity - hold)}
 
 
+class PlanningBudgetExpired(TimeoutError):
+    """No action was dispatched before the cooperative planning boundary."""
+
+
+def planning_timeout(error: Exception) -> bool:
+    """Identify timeout errors without treating a bad model decision as a limit."""
+    from campaign_model import CampaignModelError
+    return (isinstance(error, (TimeoutError, subprocess.TimeoutExpired)) or
+            isinstance(error, CampaignModelError) and str(error) == "model request timed out")
+
+
 def execute_loop(runtime: LakeSnesRuntime, out: Path, run: dict, *, choose=None,
                  read_screen=None, script=SMOKE, endpoint="", model="", deadline: float,
-                 initial_png: bytes | None = None, expected_state: dict | None = None, director=None, observe=None, journal=None, pictures=None) -> None:
+                 initial_png: bytes | None = None, expected_state: dict | None = None,
+                 director=None, observe=None, journal=None, pictures=None,
+                 checkpoint_on_budget: bool = False) -> None:
     """Drive only the controller API. Diagnostics are excluded from model history."""
     record = journal or (lambda output, receipt, _event: write_journal(output, receipt))
     limits = run["limits"]
@@ -254,6 +269,13 @@ def execute_loop(runtime: LakeSnesRuntime, out: Path, run: dict, *, choose=None,
         run.update(policy_result=terminal, stop_reason="objective_reached")
         return True
 
+    def stop_at_budget():
+        if (checkpoint_on_budget and run["steps"] and run["steps"][-1]["after"] is not None
+                and run["steps"][-1]["after"]["frame"] == runtime.frames_run):
+            run["stop_reason"] = "wall_budget_checkpoint"
+            return
+        raise PlanningBudgetExpired("Campaign wall budget ended without a resumable input boundary")
+
     for index in range(limits["decisions"]):
         if finish_if_reached():
             break
@@ -263,49 +285,75 @@ def execute_loop(runtime: LakeSnesRuntime, out: Path, run: dict, *, choose=None,
             break
         remaining = deadline - time.monotonic()
         if remaining <= 0:
-            raise TimeoutError("Campaign deadline exceeded")
+            stop_at_budget()
+            break
         schedule = None
         detail = {}
-        if director is not None:
-            from campaign_director import timing
-            observation = (out / before["image"]).read_bytes()
-            timeout = min(limits["model_timeout"], remaining)
-            if director.config["mode"] == "first-time":
-                pick = director.vision(observation, history, timeout, director.config["objective"])
+        # A timed-out planner may already have changed its scratch policy.
+        # A cooperative checkpoint must carry memory from before that input.
+        prior_memory = deepcopy(director.memory) if director and checkpoint_on_budget else None
+        budget_limited = remaining <= limits["model_timeout"]
+
+        def stop_after_planning():
+            if prior_memory is not None:
+                director.memory.clear()
+                director.memory.update(prior_memory)
+            stop_at_budget()
+
+        try:
+            if director is not None:
+                from campaign_director import timing
+                observation = (out / before["image"]).read_bytes()
+                timeout = min(limits["model_timeout"], remaining)
+                if director.config["mode"] == "first-time":
+                    pick = director.vision(observation, history, timeout, director.config["objective"])
+                else:
+                    pick = director.informed(runtime, before, observation, history, capacity, timeout)
+                if time.monotonic() >= deadline:
+                    raise PlanningBudgetExpired("Campaign planning reached the wall budget")
+                if pick.get("status") in ("reached", "blocked"):
+                    reason = pick.get("reason") or pick.get("evidence", {}).get("reason", "route blocked")
+                    run.update(policy_result={"status": pick["status"], "reason": reason},
+                               stop_reason="objective_reached" if pick["status"] == "reached" else "navigation_blocked")
+                    break
+                decision = valid_decision(pick)
+                hold = pick["hold_frames"]
+                release = pick["release_frames"]
+                if any(type(t) is not int for t in (hold, release)) or not 1 <= hold <= 600 or not 0 <= release <= 600:
+                    raise ValueError("Campaign policy returned invalid frame timing")
+                schedule = timing(pick, director.config["profile"], director.memory, capacity)
+                detail = {"skill": pick["skill"]}
+                if pick.get("evidence"):
+                    detail["evidence"] = pick["evidence"]
+            elif choose is None:
+                if index == len(script):
+                    run["stop_reason"] = "script_exhausted"
+                    break
+                decision = {"action": script[index], "expectation": "", "cue": ""}
             else:
-                pick = director.informed(runtime, before, observation, history, capacity, timeout)
-            if pick.get("status") in ("reached", "blocked"):
-                reason = pick.get("reason") or pick.get("evidence", {}).get("reason", "route blocked")
-                run.update(policy_result={"status": pick["status"], "reason": reason},
-                           stop_reason="objective_reached" if pick["status"] == "reached" else "navigation_blocked")
-                break
-            decision = valid_decision(pick)
-            hold = pick["hold_frames"]
-            release = pick["release_frames"]
-            if any(type(t) is not int for t in (hold, release)) or not 1 <= hold <= 600 or not 0 <= release <= 600:
-                raise ValueError("Campaign policy returned invalid frame timing")
-            schedule = timing(pick, director.config["profile"], director.memory, capacity)
-            detail = {"skill": pick["skill"]}
-            if pick.get("evidence"):
-                detail["evidence"] = pick["evidence"]
-        elif choose is None:
-            if index == len(script):
-                run["stop_reason"] = "script_exhausted"
-                break
-            decision = {"action": script[index], "expectation": "", "cue": ""}
-        else:
-            observation = (out / before["image"]).read_bytes()
-            if read_screen:
-                observation = read_screen(
-                    observation, timeout=min(limits["model_timeout"], remaining))
-                before = {**before, "screen_text": observation}
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                raise TimeoutError("Campaign deadline exceeded")
-            seen = [valid_decision(item) if read_screen else dict(item) for item in history]
-            decision = choose(observation, seen,
-                              endpoint=endpoint, model=model,
-                              timeout=min(limits["model_timeout"], remaining))
+                observation = (out / before["image"]).read_bytes()
+                if read_screen:
+                    observation = read_screen(
+                        observation, timeout=min(limits["model_timeout"], remaining))
+                    before = {**before, "screen_text": observation}
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise PlanningBudgetExpired("Campaign planning reached the wall budget")
+                budget_limited = remaining <= limits["model_timeout"]
+                seen = [valid_decision(item) if read_screen else dict(item) for item in history]
+                decision = choose(observation, seen,
+                                  endpoint=endpoint, model=model,
+                                  timeout=min(limits["model_timeout"], remaining))
+        except Exception as error:
+            expired = isinstance(error, PlanningBudgetExpired) or (
+                budget_limited and time.monotonic() >= deadline and planning_timeout(error))
+            if not checkpoint_on_budget or not expired:
+                raise
+            stop_after_planning()
+            break
+        if time.monotonic() >= deadline:
+            stop_after_planning()
+            break
         decision = valid_decision(decision)
         schedule = schedule or input_schedule(decision["action"], capacity)
         event = {"step": index + 1, **decision, **detail, "input": schedule,
@@ -375,11 +423,15 @@ def worker(args: argparse.Namespace, out: Path) -> int:
                 runtime.reset(hard=True)
             initial_sram = runtime.read_sram() if args.export_sram else None
             pictures = {}
+            hard_deadline = args._wall_deadline if args._wall_deadline is not None else started + args.timeout
+            reserve = min(CHECKPOINT_WRITE_RESERVE, args.timeout / 4) if args.export_checkpoint else 0
+            run["limits"]["checkpoint_write_reserve"] = reserve
             execute_loop(runtime, out, run, choose=choose, read_screen=read_screen,
                          script=args.script_actions, endpoint=args.endpoint, model=args.model,
-                         deadline=started + args.timeout, initial_png=initial_png,
+                         deadline=hard_deadline - reserve, initial_png=initial_png,
                          expected_state=expected_state, director=director, observe=capture_observer,
-                         journal=campaign_journal.write, pictures=pictures)
+                         journal=campaign_journal.write, pictures=pictures,
+                         checkpoint_on_budget=args.export_checkpoint)
             run["distinct_pictures"] = len(pictures)
             if director:
                 from campaign_progression import suggest
@@ -414,12 +466,22 @@ def worker(args: argparse.Namespace, out: Path) -> int:
                         "changed_since_start": saved != initial_sram,
                     }
         run["status"] = "complete"
+    except PlanningBudgetExpired as exc:
+        run.update(status="timed_out", stop_reason="wall_budget_without_checkpoint", error=str(exc))
     except TimeoutError as exc:
-        run.update(status="timed_out", stop_reason="wall_timeout", error=str(exc))
+        in_flight = run["steps"] and run["steps"][-1]["after"] is None
+        run.update(status="timed_out",
+                   stop_reason="inflight_input_timeout" if in_flight else "execution_timeout",
+                   error=str(exc))
     except Exception as exc:
-        run.update(status="failed", stop_reason="error",
+        from campaign_model import CampaignModelError
+        run.update(status="failed",
+                   stop_reason="model_error" if isinstance(exc, CampaignModelError) else "error",
                    error=f"{type(exc).__name__}: {exc}"[:1500])
     finally:
+        if args.export_checkpoint and run["status"] != "complete":
+            run.pop("checkpoint", None)
+            (out / CHECKPOINT_NAME).unlink(missing_ok=True)
         if runtime is not None:
             run["frames_run"] = runtime.frames_run
         run["wall_seconds"] = round(time.monotonic() - started, 3)
@@ -495,8 +557,10 @@ def supervisor(args: argparse.Namespace, original: list[str]) -> int:
                                      dir=os.environ.get("OOS_CAMPAIGN_STAGE_ROOT")) as staging:
         rom = Path(staging) / "campaign.sfc"
         rom.write_bytes(rom_bytes)
+        hard_deadline = started + args.timeout
         command = [sys.executable, str(Path(__file__).resolve()), *original,
-                   "--_worker", "--out", str(out), "--rom", str(rom)]
+                   "--_worker", "--_wall-deadline", str(hard_deadline),
+                   "--out", str(out), "--rom", str(rom)]
         if lakesnes is not None:
             command.extend(("--lakesnes", str(lakesnes)))
         if args.sram:
@@ -514,7 +578,7 @@ def supervisor(args: argparse.Namespace, original: list[str]) -> int:
         in_series_group = series_group == str(os.getpgrp()) == str(os.getpid())
         with subprocess.Popen(command, start_new_session=not in_series_group) as child:
             try:
-                returncode = child.wait(timeout=max(0.01, args.timeout - (time.monotonic() - started)))
+                returncode = child.wait(timeout=max(0.01, hard_deadline - time.monotonic()))
             except (subprocess.TimeoutExpired, KeyboardInterrupt) as exc:
                 try:
                     if in_series_group:
@@ -525,6 +589,9 @@ def supervisor(args: argparse.Namespace, original: list[str]) -> int:
                     pass
                 child.wait()
                 run = campaign_journal.recover(out)
+                if args.export_checkpoint:
+                    run.pop("checkpoint", None)
+                    (out / CHECKPOINT_NAME).unlink(missing_ok=True)
                 interrupted = isinstance(exc, KeyboardInterrupt)
                 run.update(status="failed" if interrupted else "timed_out",
                            stop_reason="interrupted" if interrupted else "wall_timeout",
@@ -567,6 +634,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--max-frames", type=int, default=1600)
     parser.add_argument("--warmup-frames", type=int, help="Cold boot neutral frames (default: 600)")
     parser.add_argument("--_worker", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--_wall-deadline", type=float, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if args.resume_from and (args.sram or args.warmup_frames is not None):
         parser.error("--resume-from excludes --sram and --warmup-frames")
@@ -591,6 +659,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         parser.error("Campaign objectives and profiles require first-time or informed mode")
     if args.mode in ("model", "first-time") and (args.script is not None or not args.endpoint or not args.model):
         parser.error("Model mode requires --endpoint and --model and excludes --script")
+    if args._wall_deadline is not None and not args._worker:
+        parser.error("Internal worker deadline requires worker mode")
     if args._worker and args.out is None:
         parser.error("Internal worker requires a run directory")
     return args

@@ -42,7 +42,7 @@ def resume_receipt(series_path: Path):
     series_path = series_path.resolve(strict=True)
     series = json.loads(series_path.read_text())
     if series.get("schema") != "oracle.campaign-series.v1" or not series.get("resume_receipt"):
-        raise ValueError("The series has no completed checkpoint to continue")
+        raise ValueError("The series has no resumable checkpoint to continue")
     relative = Path(series["resume_receipt"])
     receipt = (series_path.parent / relative).resolve(strict=True)
     if relative.is_absolute() or not receipt.is_relative_to(series_path.parent):
@@ -232,6 +232,7 @@ def run_series(args: argparse.Namespace) -> Path:
                         verified.append((receipt, run))
                         summary["status"] = run["status"]
                         summary["decisions"] = run["decision_count"]
+                        summary["stop_reason"] = run.get("stop_reason")
             if code:
                 series.update(status="failed", stop_reason="episode_exit",
                               error=f"Episode {index} exited with status {code}")

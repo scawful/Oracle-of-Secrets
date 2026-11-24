@@ -96,6 +96,66 @@ class CampaignPlayTest(unittest.TestCase):
         self.assertEqual(run["stop_reason"], "decision_limit")
         self.assertEqual(run["steps"][0]["visible_outcome"], UNCHANGED)
 
+    def test_budget_limited_plan_preserves_the_last_observed_input(self):
+        from campaign_model import CampaignModelError
+
+        run = self.run_fixture()
+        clock = [100]
+        trial = Mock()
+        trial.memory = {"committed": []}
+        trial.config = {"mode": "first-time", "objective": "", "profile": "average"}
+        trial.milestone.return_value = None
+
+        def choose(_frame, _history, timeout, _objective):
+            if not trial.memory["committed"]:
+                trial.memory["committed"].append("first")
+                return {"action": "a", "expectation": "advance", "cue": "visible prompt",
+                        "hold_frames": 4, "release_frames": 8, "skill": "fixture"}
+            self.assertLessEqual(timeout, 1)
+            trial.memory["committed"].append("unissued")
+            clock[0] = 101
+            raise CampaignModelError("model request timed out")
+
+        trial.vision.side_effect = choose
+        with patch.object(play.time, "monotonic", side_effect=lambda: clock[0]):
+            play.execute_loop(self.runtime, self.out, run, director=trial,
+                              deadline=101, checkpoint_on_budget=True)
+        self.assertEqual(run["stop_reason"], "wall_budget_checkpoint")
+        self.assertEqual(len(run["steps"]), 1)
+        self.assertEqual(run["frames_run"], run["steps"][0]["after"]["frame"])
+        self.assertEqual(run["player_history"][0]["action"], "a")
+        self.assertEqual(trial.memory["committed"], ["first"])
+
+    def test_bad_model_reply_at_budget_is_not_a_cooperative_stop(self):
+        from campaign_model import CampaignModelError
+
+        run = self.run_fixture()
+        clock = [100]
+
+        def choose(_frame, history, **_settings):
+            if not history:
+                return {"action": "a", "expectation": "advance", "cue": "visible prompt"}
+            clock[0] = 101
+            raise CampaignModelError("invalid controller decision")
+
+        with patch.object(play.time, "monotonic", side_effect=lambda: clock[0]):
+            with self.assertRaisesRegex(CampaignModelError, "invalid controller"):
+                play.execute_loop(self.runtime, self.out, run, choose=choose,
+                                  deadline=101, checkpoint_on_budget=True)
+        self.assertEqual(len(run["steps"]), 1)
+        self.assertIsNotNone(run["steps"][0]["after"])
+        self.assertNotIn("stop_reason", run)
+
+    def test_input_timeout_is_not_a_resumable_boundary(self):
+        run = self.run_fixture()
+        run["start"]["warmup_frames"] = 0
+        with patch.object(self.runtime, "step", side_effect=TimeoutError("input interrupted")):
+            with self.assertRaisesRegex(TimeoutError, "input interrupted"):
+                play.execute_loop(self.runtime, self.out, run, script=("a",),
+                                  deadline=time.monotonic() + 2, checkpoint_on_budget=True)
+        self.assertIsNone(run["steps"][0]["after"])
+        self.assertNotIn("stop_reason", run)
+
     def test_pixel_count_and_inclusive_bounds_come_from_rgb_changes(self):
         after = Image.new("RGBA", (256, 224), (0, 0, 0, 255))
         after.putpixel((13, 4), (0, 0, 1, 255))
