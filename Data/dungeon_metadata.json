@@ -1169,5 +1169,146 @@
       }
     },
     "anomalies": []
+  },
+  "D8_fractured_spire": {
+    "name": "Fractured Spire",
+    "entrance_room": "0x90",
+    "expected_blockset": 10,
+    "expected_palette": 8,
+    "rooms": {
+      "0x90": {
+        "room_id": 144,
+        "room_hex": "0x90",
+        "blockset": 10,
+        "spriteset": 22,
+        "palette": 8,
+        "layout": 3,
+        "floor1": 1,
+        "floor2": 0,
+        "effect": 0,
+        "object_count": 63
+      },
+      "0x91": {
+        "room_id": 145,
+        "room_hex": "0x91",
+        "blockset": 10,
+        "spriteset": 10,
+        "palette": 8,
+        "layout": 0,
+        "floor1": 1,
+        "floor2": 0,
+        "effect": 0,
+        "object_count": 67
+      },
+      "0x92": {
+        "room_id": 146,
+        "room_hex": "0x92",
+        "blockset": 10,
+        "spriteset": 10,
+        "palette": 8,
+        "layout": 0,
+        "floor1": 1,
+        "floor2": 0,
+        "effect": 0,
+        "object_count": 78
+      },
+      "0x93": {
+        "room_id": 147,
+        "room_hex": "0x93",
+        "blockset": 10,
+        "spriteset": 36,
+        "palette": 8,
+        "layout": 0,
+        "floor1": 1,
+        "floor2": 0,
+        "effect": 0,
+        "object_count": 117
+      },
+      "0x94": {
+        "room_id": 148,
+        "room_hex": "0x94",
+        "blockset": 10,
+        "spriteset": 36,
+        "palette": 8,
+        "layout": 0,
+        "floor1": 0,
+        "floor2": 0,
+        "effect": 0,
+        "object_count": 65
+      },
+      "0x95": {
+        "room_id": 149,
+        "room_hex": "0x95",
+        "blockset": 10,
+        "spriteset": 36,
+        "palette": 8,
+        "layout": 0,
+        "floor1": 0,
+        "floor2": 0,
+        "effect": 0,
+        "object_count": 112
+      },
+      "0x96": {
+        "room_id": 150,
+        "room_hex": "0x96",
+        "blockset": 10,
+        "spriteset": 45,
+        "palette": 8,
+        "layout": 0,
+        "floor1": 1,
+        "floor2": 0,
+        "effect": 0,
+        "object_count": 23
+      },
+      "0xA0": {
+        "room_id": 160,
+        "room_hex": "0xA0",
+        "blockset": 10,
+        "spriteset": 36,
+        "palette": 8,
+        "layout": 3,
+        "floor1": 6,
+        "floor2": 0,
+        "effect": 0,
+        "object_count": 94
+      },
+      "0xA6": {
+        "room_id": 166,
+        "room_hex": "0xA6",
+        "blockset": 10,
+        "spriteset": 36,
+        "palette": 8,
+        "layout": 0,
+        "floor1": 0,
+        "floor2": 0,
+        "effect": 0,
+        "object_count": 38
+      },
+      "0xA7": {
+        "room_id": 167,
+        "room_hex": "0xA7",
+        "blockset": 10,
+        "spriteset": 25,
+        "palette": 8,
+        "layout": 4,
+        "floor1": 2,
+        "floor2": 14,
+        "effect": 0,
+        "object_count": 85
+      },
+      "0xB0": {
+        "room_id": 176,
+        "room_hex": "0xB0",
+        "blockset": 10,
+        "spriteset": 36,
+        "palette": 8,
+        "layout": 0,
+        "floor1": 6,
+        "floor2": 0,
+        "effect": 0,
+        "object_count": 83
+      }
+    },
+    "anomalies": []
   }
 }

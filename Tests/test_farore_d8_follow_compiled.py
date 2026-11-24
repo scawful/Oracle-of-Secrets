@@ -15,7 +15,7 @@ def main():
         p=Path(t);rom,labels=assemble(p)
         image=p/'follow.sfc';image.write_bytes(rom)
         lib=load_lakesnes_lib(lakesnes=a.lakesnes,cpu_cls=Cpu)
-        scenarios={'right':(0x140,0x100,0x101,0x100),'left':(0xC0,0x100,0xFF,0x100),'north':(0x100,0xC0,0x100,0xFF),'south':(0x100,0x140,0x100,0x101),'near':(0x118,0x118,0x100,0x100),'pit':(0x140,0x100,0x100,0x100),'wall':(0x140,0x100,0x100,0x100),'other-layer':(0x140,0x100,0x100,0x100),'link-state':(0x140,0x100,0x100,0x100),'blocked-x-y-open':(0x140,0x140,0x100,0x101)}
+        scenarios={'right':(0x140,0x100,0x101,0x100),'left':(0xC0,0x100,0xFF,0x100),'north':(0x100,0xC0,0x100,0xFF),'south':(0x100,0x140,0x100,0x101),'diagonal':(0x140,0x140,0x101,0x101),'catchup-2px':(0x150,0x100,0x102,0x100),'near':(0x118,0x118,0x100,0x100),'pit':(0x140,0x100,0x100,0x100),'wall':(0x140,0x100,0x100,0x100),'other-layer':(0x140,0x100,0x100,0x100),'link-state':(0x140,0x100,0x100,0x100),'blocked-x-y-open':(0x140,0x140,0x100,0x101)}
         for name,(lx,ly,ex,ey) in scenarios.items():
             f=PresenceFixture(lib,image.read_bytes(),labels)
             try:
@@ -34,7 +34,7 @@ def main():
         def actor(f,x=0x100,y=0x1300):
             setup(f);f.word(0x22,x);f.word(0x20,y)
             f.put(0xD16,x&255);f.put(0xD36,x>>8);f.put(0xD06,y&255);f.put(0xD26,y>>8)
-            f.put(0xDB6,1);f.put(0xE96,0x90);f.put(0xEB6,0);f.put(0xDD6,9)
+            f.put(0xDB6,1);f.put(0xE96,0x90);f.put(0xEB6,0);f.put(0xDD6,9);f.put(0xE26,0x73);f.put(0xE36,0xD8)
         def pos(f):return f.get(0xD16)|f.get(0xD36)<<8,f.get(0xD06)|f.get(0xD26)<<8
         def follow(f):
             before=(f.cpu.sp,f.cpu.db);f.call('D8Farore_Follow',long_return=True);assert f.cpu.sp==before[0] and f.cpu.db==before[1]
@@ -52,8 +52,28 @@ def main():
             actor(f);f.word(0x20,0x12C0);f.put(0x1A,0);follow(f);assert f.get(0xDC6)==3
             f.put(0x1A,8);follow(f);assert f.get(0xDC6)==4
             f.word(0x20,pos(f)[1]-32);follow(f);assert f.get(0xDC6)==0
-            f.word(0x22,pos(f)[0]+64);follow(f);assert f.get(0xDC6)==0
-            checks.append('north-walk-frames-movement-only-stop-turn')
+            f.word(0x22,pos(f)[0]+64);f.put(0x1A,0);follow(f);assert f.get(0xDC6)==0
+            f.put(0x1A,8);follow(f);assert f.get(0xDC6)==6
+            actor(f);f.word(0x20,0x1340);f.put(0x1A,0);follow(f);assert f.get(0xDC6)==1
+            f.put(0x1A,8);follow(f);assert f.get(0xDC6)==2
+            checks.append('4dir-walk-frames-and-stop-zero')
+            # 45-frame blocked/layer mismatch triggers rejoin behind Link on current layer
+            for wram_addr in range(0x7F5F92, 0x7F5FA2): f.put(wram_addr, 0)
+            actor(f);f.word(0x22,0x100);f.word(0x20,0x1340);f.put(0xEE,1);f.put(0xF26,0);f.put(0x2F,0)
+            for _ in range(44):follow(f);assert pos(f)==(0x100,0x1300) and f.get(0xF26)==0
+            follow(f);assert pos(f)==(0x100,0x1360) and f.get(0xF26)==1
+            checks.append('45f-stuck-layer-rejoin')
+            # Hold-on-Plate [A] latch -> $0642 == 1 -> D8Farore_IsHoldingPlate C=1 -> touch-release
+            actor(f);f.word(0x22,0x108);f.word(0x20,0x1310);f.put(0xF26,0);f.put(0xEE,0)
+            f.tile=lambda x,y:0x24
+            f.put(0xF6,0x80);follow(f);f.put(0xF6,0x00)
+            assert f.get(0x7F5F92)==1 and f.get(0x642)==1,'HoldActive/[A] did not latch'
+            f.call('D8Farore_IsHoldingPlate',long_return=True);assert f.cpu.c,'IsHoldingPlate C=0'
+            f.word(0x22,0x108);f.word(0x20,0x1308) # move within <14px touch-release radius
+            for _ in range(25):follow(f) # expire HoldTouchGrace -> touch-release
+            assert f.get(0x7F5F92)==0,'Touch-release did not clear HoldActive'
+            checks.append('hold-on-plate-latch-and-touch-release')
+            f.tile=lambda x,y:0
             f.put(0xDA6,1);f.put(0xDC6,4);f.put(0xEE,1);held=pos(f);follow(f)
             assert pos(f)==held and f.get(0xDA6)==0 and f.get(0xDC6)==0
             checks.append('layer-hold-clears-animation-latch')

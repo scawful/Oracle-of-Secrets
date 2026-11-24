@@ -21,6 +21,7 @@ D8Farore_Presence:
   CMP.w #$0090 : BCC .absent
   CMP.w #$0096 : BCC .follow
   CMP.w #$00A0 : BEQ .follow
+  CMP.w #$00A7 : BEQ .follow
   CMP.w #$00A6 : BEQ .wait
 .absent
   SEP #$20 : LDA.b #$00 : RTL
@@ -87,6 +88,13 @@ D8Farore_Prep:
   STZ.w SprHeight,X
   LDA.b #$80 : STA.w SprDefl,X
   LDA.b #$82 : STA.w SprNbrOAM,X ; harmless, two existing large OAM pieces
+  LDA.b #$00
+  STA.l D8Farore_HoldActive
+  STA.l D8Farore_HoldTouchGrace
+  STA.l D8Farore_StuckTimer
+  STA.l D8Farore_HoldRoomLo
+  STA.l D8Farore_CueTimer
+  STA.l D8Farore_LastDir
   RTL
 }
 
@@ -138,6 +146,9 @@ D8Farore_Frame:
 .remove
   STZ.w SprState,X
 .hidden
+  LDA.b #$00
+  STA.l D8Farore_HoldActive
+  STA.l D8Farore_StuckTimer
   PLB : CLC : RTL
 }
 

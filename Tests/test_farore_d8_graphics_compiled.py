@@ -31,7 +31,7 @@ def pc(address):
 
 def assemble(folder, enabled, source=None):
     folder.mkdir()
-    initial = bytearray(b'\xff' * 0x200000)
+    initial = bytearray(b'\xff' * 0x400000)
     for address, target in HOOKS.items():
         initial[pc(address):pc(address)+4] = b'\x22'+target.to_bytes(3, 'little')
     initial[pc(0x01B63A):pc(0x01B641)] = bytes.fromhex('bf63d40e8dae0a')
@@ -46,7 +46,7 @@ def assemble(folder, enabled, source=None):
         helper.write_text(source)
     draw = (ROOT/'Sprites/NPCs/farore.asm').read_text().split('Sprite_Farore_Draw:',1)[1]
     draw_source = 'Sprite_Farore_Draw:'+draw
-    fields = '\n'.join(m[0] for m in re.finditer(r'(?m)^Spr[A-Z]\w*\s*=\s*\$[0-9a-fA-F]+', (ROOT/'Core/symbols.asm').read_text()))
+    fields = '\n'.join(m[0] for m in re.finditer(r'(?m)^(?:Spr[A-Z]|D8Farore_|FaroreSwap_)\w*\s*=\s*\$[0-9a-fA-F]+', (ROOT/'Core/symbols.asm').read_text()))
     asm.write_text(fields+'\nSprite_Farore = $73\nInCutScene = $7EF303\nSprite_GetTileAttr = $06E87B\n'+f'lorom\n!ENABLE_D8_FARORE_GRAPHICS = {enabled}\norg $308000\nincsrc "{helper}"\n'+
                    ('Sprite_PrepOamCoord = $018000\nSprite_OAM_AllocateDeferToPlayer = $018010\n'+draw_source+'\nincsrc "'+str(ROOT/'Sprites/NPCs/farore_d8_follow.asm')+'"\n' if enabled else ''))
     result = subprocess.run(['asar', '-I'+str(ROOT), '--no-title-check', '--fix-checksum=off',
@@ -238,7 +238,7 @@ def main():
     args=ap.parse_args();blob=(ROOT/'Sprites/NPCs/Data/farore_d8_low.4bpp').read_bytes()
     assert len(blob)==896 and hashlib.sha256(blob).hexdigest()=='315e544895aebbac94ea652aab5008e29f64439e159114e8da3292c299b911ae'
     for file in ('Util/macros.asm','Config/feature_flags.asm'):
-        assert re.search(r'^!ENABLE_D8_FARORE_GRAPHICS\s*=\s*0\b',(ROOT/file).read_text(),re.M)
+        assert re.search(r'^!ENABLE_D8_FARORE_GRAPHICS\s*=\s*1\b',(ROOT/file).read_text(),re.M)
     with tempfile.TemporaryDirectory(prefix='oos-farore-graphics-') as temp:
         p=Path(temp)
         lib=load_lakesnes_lib(lakesnes=args.lakesnes,cpu_cls=Cpu)

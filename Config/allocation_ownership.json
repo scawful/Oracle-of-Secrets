@@ -291,6 +291,22 @@
       "source_set": "shared",
       "path": "Sprites/NPCs/farore_d8_companion.asm"
     },
+    "shared:Sprites/NPCs/farore_d8_follow.asm": {
+      "source_set": "shared",
+      "path": "Sprites/NPCs/farore_d8_follow.asm"
+    },
+    "shared:Sprites/all_sprites.asm": {
+      "source_set": "shared",
+      "path": "Sprites/all_sprites.asm"
+    },
+    "shared:Dungeons/sky_d8_eighth_essence.asm": {
+      "source_set": "shared",
+      "path": "Dungeons/sky_d8_eighth_essence.asm"
+    },
+    "shared:Dungeons/dungeons.asm": {
+      "source_set": "shared",
+      "path": "Dungeons/dungeons.asm"
+    },
     "shared:Masks/horse_form.asm": {
       "source_set": "shared",
       "path": "Masks/horse_form.asm"
@@ -4870,6 +4886,80 @@
         "FormAbilities_Bank6EEnd:"
       ],
       "aliases": []
+    },
+    {
+      "id": "d8_farore_follow_bank6a",
+      "owner": "D8 Fractured Spire Farore companion follow, hold-on-plate and rejoin ($6AD000-$6ADFFF)",
+      "space": "snes_rom",
+      "base": 7000064,
+      "size": 4096,
+      "status": "shared",
+      "condition": {
+        "ENABLE_D8_FARORE_GRAPHICS": 1,
+        "DISABLE_SPRITES": 0
+      },
+      "lifetime": "Bounded read-only 65816 Bank $6A slice ($6AD000-$6ADFFF, 4 KiB, strictly after WaterBug_CodeEnd < $6AD000 and before $6AE000). Owns 4-dir follow, diagonal/catch-up stepping, stuck rejoin, Hold-on-Plate, and RoomTag $24 plate probe.",
+      "reset": "Immutable ROM; bounded by assert pc() <= $6AE000.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Sprites/NPCs/farore_d8_follow.asm",
+        "shared:Sprites/all_sprites.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $6AD000",
+        "D8Farore_FollowStart:",
+        "D8Farore_FollowEnd:"
+      ]
+    },
+    {
+      "id": "sky_d8_eighth_essence_bank6a",
+      "owner": "D8 Fractured Spire 8th Essence 7+1 ring ceremony & Farore award finale ($6AE000-$6AEFFF)",
+      "space": "snes_rom",
+      "base": 7004160,
+      "size": 4096,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Bounded read-only 65816 Bank $6A slice ($6AE000-$6AEFFF, 4 KiB, strictly after $6AE000 and before $6AF000). Handles sheet $55 upload, 7-orbit -> 8th-drop -> lock+COLDATA flash -> Farore beside Link OAM + single hint box without $7EF3CC writes.",
+      "reset": "Immutable ROM; bounded by assert pc() <= $6AF000.",
+      "save": "No new SRAM fields; existing $7EF37A bit 7 crystal collector unchanged.",
+      "provenance": [
+        "shared:Dungeons/sky_d8_eighth_essence.asm",
+        "shared:Dungeons/dungeons.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $6AE000",
+        "SkyD8_EssenceStart:",
+        "SkyD8_EssenceEnd:"
+      ]
+    },
+    {
+      "id": "d8_farore_essence_wram",
+      "owner": "D8 Farore companion hold/stuck state & 8th Essence ring ceremony WRAM ($7F5F92-$7F5FA1)",
+      "space": "wram",
+      "base": 8347538,
+      "size": 16,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 16-byte WRAM slice in vanilla-free UNUSED_7F5F02 ($7F5F92..$7F5FA1, strictly between AbyssBoss_WramEnd $7F5F92 and Horse_ArrowVramLoaded $7F5FA2). Holds D8Farore Hold/Stuck/Dir state ($7F5F92..$7F5FA1) and SkyD8 RingPhase/Timer/Angle/COLDATA snapshot ($7F5F97..$7F5F9F).",
+      "reset": "D8Farore hold/stuck bytes reset on D8Farore_Prep/despawn/L-swap; SkyD8 ring bytes reset on SkyD8_EssenceSpawn and COLDATA restores after flash or speech.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Sprites/NPCs/farore_d8_follow.asm",
+        "shared:Dungeons/sky_d8_eighth_essence.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "D8Farore_WramStart      = $7F5F92",
+        "D8Farore_WramEnd        = $7F5FA2"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "D8Farore_WramStart",
+        "bank00_mirror": false
+      }
     }
   ],
   "lifetime_aliases": [],

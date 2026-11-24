@@ -236,39 +236,39 @@ SkyD8_BossExit:
 }
 
 ; Entry $1ECD8B, M=8 X=8, Y = maiden slot (kept).
-; Sky: no maiden follower graphics and no $7EF3CC write.
-; Exit: $1ECDAD or $1ECD90 (legacy, Z from CMP $040C,#$18).
+; Sky: hand off to SkyD8_EssenceSpawn ($55 Farore upload + ring init, no $7EF3CC).
+; Exit: SkyD8_EssenceSpawn or $1ECD90 (legacy, Z from CMP $040C,#$18).
 SkyD8_MaidenFollowerGfx:
 {
   LDA.b $A1 : BNE .legacy
   LDA.b $A0 : CMP.b #$96 : BNE .legacy
-    JML $1ECDAD
+    JML SkyD8_EssenceSpawn
   .legacy
   LDA.w $040C : CMP.b #$18
   JML $1ECD90
 }
 
-; Entry $1ECE1B, M=8 X=8, X = maiden slot. Sky: never draw the maiden.
-; Exit: $1ECE26 (.invisible) or $1ECE20 (legacy, C from CMP $0D80,X,#$03).
+; Entry $1ECE1B, M=8 X=8, X = maiden slot.
+; Sky: incremental Farore upload, 7+1 essence ring + flash, then Farore beside Link.
+; Exit: SkyD8_EssenceDraw or $1ECE20 (legacy, C from CMP $0D80,X,#$03).
 SkyD8_MaidenDraw:
 {
   LDA.b $A1 : BNE .legacy
   LDA.b $A0 : CMP.b #$96 : BNE .legacy
-    JML $1ECE26
+    JML SkyD8_EssenceDraw
   .legacy
   LDA.w $0D80, X : CMP.b #$03
   JML $1ECE20
 }
 
 ; Entry $1ECECE (cutscene stage 5), M=8 X=8, X = maiden slot.
-; Sky: no message and no MapIcon write; next frame runs stage 8
-; (KickOutOfDungeon). Exit: $1ECF17 (RTS) or $1ECED2 (legacy, A=$040C, C=1).
+; Sky: hand off to SkyD8_EssenceSpeech (single placeholder box + stage 8, no MapIcon).
+; Exit: SkyD8_EssenceSpeech (RTS) or $1ECED2 (legacy, A=$040C, C=1).
 SkyD8_MaidenSpeech:
 {
   LDA.b $A1 : BNE .legacy
   LDA.b $A0 : CMP.b #$96 : BNE .legacy
-    LDA.b #$08 : STA.w $0D80, X
-    JML $1ECF17
+    JML SkyD8_EssenceSpeech
   .legacy
   LDA.w $040C : SEC
   JML $1ECED2

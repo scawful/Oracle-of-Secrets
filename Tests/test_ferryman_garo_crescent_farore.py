@@ -1114,6 +1114,48 @@ class PostB1QuestsGameplayTests(unittest.TestCase):
         self.assertEqual(c.rb(0x7E00BC), 0x3B)
         self.assertEqual(c.rb(0x7F5F6F), 0x00)
 
+        # D8 solo rooms $0096 (Boss) and $00B0 (Vault) forbid L-swap without AllowOverride
+        for blocked_room in (0x0096, 0x00B0):
+            c.wb(0x7E00F6, 0x00)
+            for _ in range(18):
+                c.jsl(self.labels["FaroreSwap_FrameTick"])
+            c.ww(0x7E00A0, blocked_room)
+            c.wb(0x7E0010, 0x07)
+            c.wb(0x7E001B, 0x01)
+            c.wb(0x7E040C, 0x04)
+            c.wb(0x7F5F7A, 0x00)
+            c.wb(0x7E02B2, 0x00)
+            c.wb(0x7E00F6, 0x20)
+            c.jsl(self.labels["FaroreSwap_FrameTick"])
+            self.assertEqual(c.rb(0x7E02B2), 0x00, f"L-swap leaked into solo room ${blocked_room:04X}")
+
+        # Swap on different floors swaps SprFloor,Y <-> $EE and auto-latch check preserves M/X=8 cleanly
+        c.reset_wram()
+        c.wb(0x7E0010, 0x07)
+        c.wb(0x7E001B, 0x01)
+        c.wb(0x7E040C, 0x04)
+        c.ww(0x7E00A0, 0x0094)
+        c.wb(0x7E00BC, 0x10)
+        c.wb(0x7E02B2, 0x00)
+        c.wb(0x7E00EE, 0x00)  # Link lower floor
+        c.wb(0x7E0DD0 + 2, 0x09)
+        c.wb(0x7E0E20 + 2, 0x73)
+        c.wb(0x7E0DB0 + 2, 0x01)
+        c.wb(0x7E0F20 + 2, 0x01)  # Farore upper floor
+        c.wb(0x7E00F6, 0x20)
+        c.jsl(self.labels["FaroreSwap_FrameTick"])
+        self.assertEqual(c.rb(0x7E02B2), 0x0A)
+        self.assertEqual(c.rb(0x7E00EE), 0x01)
+        self.assertEqual(c.rb(0x7E0F20 + 2), 0x00)
+        c.wb(0x7E00F6, 0x00)
+        for _ in range(18):
+            c.jsl(self.labels["FaroreSwap_FrameTick"])
+        c.wb(0x7E00F6, 0x20)
+        c.jsl(self.labels["FaroreSwap_FrameTick"])
+        self.assertEqual(c.rb(0x7E02B2), 0x00)
+        self.assertEqual(c.rb(0x7E00EE), 0x00)
+        self.assertEqual(c.rb(0x7E0F20 + 2), 0x01)
+
         # ForceResetMask_SaveAndQuit + OnFileLoad clears active L-swap cleanly
         c.wb(0x7E00F6, 0x00)
         for _ in range(18):

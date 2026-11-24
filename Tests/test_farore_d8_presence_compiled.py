@@ -29,10 +29,10 @@ def setup(f,room=0x90,crystal=0):
 
 def assemble(p, enabled=1):
     source=(ROOT/'Core/symbols.asm').read_text()
-    defs='\n'.join(m[0] for m in re.finditer(r'(?m)^Spr\w+\s*=\s*\$[0-9a-fA-F]+',source))
+    defs='\n'.join(m[0] for m in re.finditer(r'(?m)^(?:Spr|D8Farore_|FaroreSwap_)\w+\s*=\s*\$[0-9a-fA-F]+',source))
     graphics=(ROOT/'Sprites/NPCs/farore_d8_graphics.asm').read_text()
     membership=graphics[graphics.index('D8Farore_IsMember:'):graphics.index('; Header ABI')]
-    asm=p/'fixture.asm';rom=p/'fixture.sfc';rom.write_bytes(b'\xff'*0x200000)
+    asm=p/'fixture.asm';rom=p/'fixture.sfc';rom.write_bytes(b'\xff'*0x400000)
     asm.write_text('lorom\n'+defs+'\nSprite_Farore = $73\nInCutScene = $7EF303\norg $2C8000\n'+membership+'\nincsrc "'+str(ROOT/'Sprites/NPCs/farore_d8_companion.asm')+'"\n')
     callers=(ROOT/'Sprites/NPCs/farore.asm').read_text()
     callers=callers[callers.index('Sprite_Farore_Long:'):callers.index('; Movement key bitwise')]
@@ -99,7 +99,7 @@ def main():
             try:
                 setup(f,room,crystal);f.put(2,3)
                 call(f,'D8Farore_Stage',db=0x09)
-                yes=(room in set(range(0x90,0x96))|{0xA0,0xA6}) and not crystal
+                yes=(room in set(range(0x90,0x96))|{0xA0,0xA6,0xA7}) and not crystal
                 assert f.get(0xDD3)==(8 if yes else 0),(hex(room),crystal)
                 if yes:
                     assert (f.get(0xE23),f.get(0xE33),f.get(0xE93),f.get(0xEB3),f.get(2))==(0x73,0xD8,room&255,room>>8,4)
@@ -144,9 +144,9 @@ def main():
                 if placed:
                     x=f.get(0xD16)|f.get(0xD36)<<8;y=f.get(0xD06)|f.get(0xD26)<<8
                     assert (x,y)==({'join':(0x100,0x120),'blocked-straight':(0xE0,0x120),'A6-wait':(0xC38,0x1440)}[scenario])
-                    # Moving Link engages ordinary following but never drags the A6 anchor.
+                    # Moving Link engages ordinary following (+2px/f when >64px) without dragging A6 anchor.
                     f.word(0x22,0x190);f.call('D8Farore_Frame',long_return=True)
-                    assert (f.get(0xD16)|f.get(0xD36)<<8)==(x if scenario=='A6-wait' else x+1)
+                    assert (f.get(0xD16)|f.get(0xD36)<<8)==(x if scenario=='A6-wait' else x+2)
                 if scenario in ('completion','stale-room','B0','96'):assert f.get(0xDD6)==0
                 if scenario=='transition-room-change':
                     assert f.get(0xDD6)==8, 'transition must not discard pending new-room actor'

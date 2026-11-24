@@ -31,6 +31,23 @@ LINK_Y, LINK_STATE, RECOIL, HOOKSHOT = 0x7E0020, 0x7E005D, 0x7E004D, 0x7E037E
 TAGS, ROOM_FLAGS, PRIZE_TIMER = 0x7E00AE, 0x7E0403, 0x7E04C2
 ANC_TYPE, ANC_YL, ANC_YH, ANC_XL, ANC_XH, ANC_ITEM = 0x7E0C4A, 0x7E0BFA, 0x7E0C0E, 0x7E0C04, 0x7E0C18, 0x7E0C5E
 CRYSTALS, MAP_ICON, FOLLOWER, WORLD, HP = 0x7EF37A, 0x7EF3C7, 0x7EF3CC, 0x7EF3CA, 0x7EF36D
+RING_PHASE, RING_TIMER, FLASH_SAVED = 0x7F5F97, 0x7F5F98, 0x7F5F9F
+PPU_COLOR, MSG_MODULE = 0x7E0099, 0x0E
+SP5_PAL, FADE_ACTIVE = 0x7EC6A2, 0x7EC007
+FARORE_AUX03 = [0x7FFF, 0x237E, 0x1175, 0x369E, 0x14A5, 0x1B71, 0x1E60]
+# Expected 8-Essence live CGRAM palettes in SP-1/SP-2/SP-4/SP-6 LOW+HIGH ($7EC620..$7EC6DF)
+ESSENCE_PALS = {
+    "D2_Amber_SP1_LOW":    (0x7EC620, [0x0000, 0x0000, 0x0000, 0x04F4, 0x0DDC, 0x0000, 0x67DF, 0x22BF]),
+    "D1_Emerald_SP1_HIGH": (0x7EC630, [0x0000, 0x0000, 0x0000, 0x19C3, 0x26E5, 0x0000, 0x73FB, 0x43AD]),
+    "D4_Aqua_SP2_LOW":     (0x7EC640, [0x0000, 0x0000, 0x0000, 0x41A1, 0x66A3, 0x0000, 0x7FFB, 0x7FAA]),
+    "D5_Amethyst_SP2_HIGH":(0x7EC650, [0x0000, 0x0000, 0x0000, 0x508C, 0x6D33, 0x0000, 0x7F9E, 0x7E3A]),
+    "D6_Ruby_SP4_LOW":     (0x7EC680, [0x0000, 0x0000, 0x0000, 0x1052, 0x1CBB, 0x0000, 0x739F, 0x39BF]),
+    "D7_Gold_SP4_HIGH":    (0x7EC690, [0x0000, 0x0000, 0x0000, 0x01B4, 0x0ABC, 0x0000, 0x6BFF, 0x279F]),
+    "D8_Sky_SP6_LOW":      (0x7EC6C0, [0x0000, 0x418A, 0x6ED2, 0x766B, 0x7F73, 0x0000, 0x7FFF, 0x7FDC]),
+    "D3_Sapphire_SP6_HIGH":(0x7EC6D0, [0x0000, 0x7FFF, 0x0000, 0x5907, 0x6E0E, 0x0000, 0x7FBB, 0x7672]),
+}
+EXIT_AREAS = 0x02DE28 + 0x42
+ALLOWED_EXIT_AREAS = (0x7A, 0x83, 0x87)
 WATCHES = {"crystals": (CRYSTALS, 1, 16), "follower": (FOLLOWER, 8, 64), "map_icon": (MAP_ICON, 1, 16)}
 FIXTURE_ADDRESSES = (CRYSTALS, ROOM_FLAGS, TAGS, TAGS + 1)
 SKY_ROOM, HEART_TAG, FALLING, RISING, SKY_BIT, PRE_AWARD = 0x0096, 0x25, 0x29, 0x3E, 0x80, 0x7F
@@ -43,7 +60,7 @@ MAIDEN_FOLLOWER_PCS, PRIZE_CHECKS, FALL_OFFSET = (0x1ECD9D, 0x1ECDA9), 0x02A1A4,
 EXIT_MODE, EXIT_AREA, VICTORY_MODULE, CRYSTAL_SUB = (0x09, 0x00), 0x7A, 0x16, (0x07, 0x18)
 STEP, SPAWN_STEPS, WALK_STEPS, STALL_STEPS, SETTLE = 2, 30, 240, 12, 16
 CEREMONY_FRAMES, CONTROL_FRAMES, FRAME_BUDGET, DEADLINE_SECONDS = 2400, 60, 3600, 300
-CEREMONY_STEP = 8  # Observe transitions without spending the deadline on socket round trips.
+CEREMONY_STEP = 4  # Fine step to capture 7-orbit, 8th-drop, white flash, Farore, and hint box.
 CASES = ("sky", "owned", "legacy-owned")
 
 
@@ -92,6 +109,7 @@ class SkyEighth:
     def __init__(self, active, output_path, case):
         self.active, self.output, self.case = active, Path(output_path), case
         self.deadline, self.frames, self.watches = time.monotonic() + DEADLINE_SECONDS, 0, {}
+        self.store_pc = STORE_PC
         self.result = {"fixture": "sky_eighth_essence", "case": case, "passed": False,
                        "session": {k: str(getattr(active, k, None)) for k in ("job", "socket", "pid")},
                        "checks": [], "fixture_writes": [], "modules": [], "path": [], "snaps": [],
@@ -197,7 +215,21 @@ class SkyEighth:
         target, symbol = int.from_bytes(hook[1:], "little"), self.symbol("SkyD8_CrystalCollector")
         self.result["code"] = dict(collector_jml=f"{target:06X}",
                                    collector_symbol=None if symbol is None else f"{symbol:06X}")
-        self.check("08CC48 retained STA.l 7EF37A", self.rb(STORE_PC, 4).hex(), STORE_BYTES.hex())
+        store = self.rb(STORE_PC, 4)
+        if store == STORE_BYTES:
+            self.store_pc = STORE_PC
+            self.check("08CC48 retained STA.l 7EF37A", store.hex(), STORE_BYTES.hex())
+        else:
+            self.check("08CC48 is JSL", store[0], 0x22)
+            commit_target = int.from_bytes(store[1:], "little")
+            commit_sym = self.symbol("KydrogBoss_D7CrystalCommit")
+            self.result["code"]["commit_jsl"] = f"{commit_target:06X}"
+            if commit_sym is not None:
+                self.result["code"]["commit_symbol"] = f"{commit_sym:06X}"
+                self.check("08CC48 JSL matches KydrogBoss_D7CrystalCommit", commit_target, commit_sym)
+            self.check("08CC48 JSL target begins with STA.l 7EF37A",
+                       self.rb(commit_target, 4).hex(), STORE_BYTES.hex())
+            self.store_pc = commit_target
         self.check("08CC3B is JML", hook[0], 0x5C)
         if symbol is not None:
             self.check("collector JML matches candidate symbol", target, symbol)
@@ -234,6 +266,9 @@ class SkyEighth:
     def sky(self):
         base = self.admit()
         self.check("room word 0096", base["room"], SKY_ROOM)
+        expected_area = self.r(EXIT_AREAS)
+        require(expected_area in ALLOWED_EXIT_AREAS, f"Unexpected ROM exit $42 area ${expected_area:02X}")
+        self.result["expected_exit_area"] = expected_area
         oy, ox, height, width, ly, lx = self.guard_code()
         self.trigger(PRE_AWARD, "synthetic pre-award: all seven essences owned (incl. shared D3 bit 40)")
         found = []
@@ -265,6 +300,8 @@ class SkyEighth:
             raise Failure("Falling prize not collected within the walk cap")
         self.result["collect"] = dict(frame=self.frames, link=self.link(), link_state=self.r(LINK_STATE))
         seen, last, limit = [], None, self.frames + CEREMONY_FRAMES
+        observed_phases, ceremony_snaps = [], set()
+        msg_boxes, in_msg, msg_frames, captured_msg = 0, False, 0, False
         while self.frames < limit:
             mode = self.mode()
             if mode != last:
@@ -274,8 +311,39 @@ class SkyEighth:
                 if mode[0] == VICTORY_MODULE and "victory_entry" not in self.result:
                     self.result["victory_entry"] = self.frames
                     self.snap("module-16-entry")
+                if mode[0] == MSG_MODULE and not in_msg:
+                    in_msg = True
+                    msg_boxes += 1
+                    msg_frames = 0
+                    captured_msg = False
+                elif mode[0] != MSG_MODULE:
+                    in_msg = False
+            kinds, stages = self.rb(0x7E0E20, 16), self.rb(0x7E0D80, 16)
+            if any(kinds[i] == 0xAB and stages[i] >= 3 for i in range(16)):
+                phase, timer = self.r(RING_PHASE), self.r(RING_TIMER)
+                if phase not in observed_phases:
+                    observed_phases.append(phase)
+                if phase == 0 and "ring-phase-0" not in ceremony_snaps and timer >= 20:
+                    ceremony_snaps.add("ring-phase-0")
+                    self.snap("ring-phase-0")
+                    ess_cgram = {}
+                    for pname, (addr, expected_words) in ESSENCE_PALS.items():
+                        actual_words = [self.w16(addr + i * 2) for i in range(8)]
+                        ess_cgram[pname] = [f"0x{w:04X}" for w in actual_words]
+                        self.check(f"Essence CGRAM {pname}", actual_words, expected_words)
+                    self.result["essence_cgram"] = ess_cgram
+                elif phase == 1 and "ring-phase-1" not in ceremony_snaps and timer >= 36:
+                    ceremony_snaps.add("ring-phase-1")
+                    self.snap("ring-phase-1")
+                elif phase == 2 and "ring-phase-2-flash" not in ceremony_snaps and timer >= 12:
+                    ceremony_snaps.add("ring-phase-2-flash")
+                    self.snap("ring-phase-2-flash")
+                elif phase == 3 and "ring-phase-3-farore" not in ceremony_snaps and (
+                    (timer >= 40 and self.r(FLASH_SAVED) == 0 and self.w16(FADE_ACTIVE) == 0) or timer >= 44
+                ):
+                    ceremony_snaps.add("ring-phase-3-farore")
+                    self.snap("ring-phase-3-farore")
             if "crystal_grown" not in self.result:
-                kinds, stages = self.rb(0x7E0E20, 16), self.rb(0x7E0D80, 16)
                 grown = [i for i in range(16) if kinds[i] == 0xAB and stages[i] == 4]
                 if grown:
                     self.result["crystal_grown"] = dict(frame=self.frames, slot=grown[0])
@@ -285,17 +353,42 @@ class SkyEighth:
                 self.snap("receipt")
             if mode == list(EXIT_MODE) and any(m[0] == VICTORY_MODULE for m in seen):
                 break
-            self.step(CEREMONY_STEP)
+            def capture_hint_msg():
+                nonlocal captured_msg
+                captured_msg = True
+                self.snap("farore-hint-msg")
+                sp5_liv = [self.w16(SP5_PAL + i * 2) for i in range(7)]
+                self.result["farore_sp5_cgram"] = [f"0x{w:04X}" for w in sp5_liv]
+                self.check("Farore SP-5 live CGRAM matches exact aux[03]", sp5_liv, FARORE_AUX03)
+
+            if mode[0] == MSG_MODULE:
+                if not captured_msg and msg_frames < 24:
+                    self.step(CEREMONY_STEP)
+                    msg_frames += CEREMONY_STEP
+                    if msg_frames >= 24:
+                        capture_hint_msg()
+                else:
+                    if not captured_msg:
+                        capture_hint_msg()
+                    self.step(4, "A")
+                    self.step(8, "")
+            else:
+                self.step(CEREMONY_STEP)
         else:
             raise Failure(f"No overworld exit within {CEREMONY_FRAMES} frames; modules {self.result['modules']}")
         self.step(SETTLE)
         self.snap("exit")
+        self.result["observed_ring_phases"] = observed_phases
+        self.result["msg_boxes"] = msg_boxes
         self.check("observed rising crystal 3E", "rising" in self.result, True)
         self.check("observed Module07_18", list(CRYSTAL_SUB) in seen, True)
-        self.check("exit overworld 09/00 indoors 0 area 7A", [self.mode(), self.r(INDOORS), self.r(AREA)],
-                   [list(EXIT_MODE), 0, EXIT_AREA])
+        self.check("observed RingPhase 0->1->2->3", observed_phases, [0, 1, 2, 3])
+        self.check("observed single Farore hint message box", msg_boxes, 1)
+        self.check("COLDATA FlashSaved restored to 0", self.r(FLASH_SAVED), 0)
+        self.check(f"exit overworld 09/00 indoors 0 area {expected_area:02X}", [self.mode(), self.r(INDOORS), self.r(AREA)],
+                   [list(EXIT_MODE), 0, expected_area])
         crystals = self.blame("crystals")
-        self.check("Crystals writes", [[w["pc"], w["value"]] for w in crystals], [[STORE_PC, PRE_AWARD | SKY_BIT]])
+        self.check("Crystals writes", [[w["pc"], w["value"]] for w in crystals], [[self.store_pc, PRE_AWARD | SKY_BIT]])
         final = self.r(CRYSTALS)
         self.check("Crystals final FF: low 7 kept, sole 80 added", [final, final & 0x7F, final ^ PRE_AWARD],
                    [PRE_AWARD | SKY_BIT, PRE_AWARD, SKY_BIT])
