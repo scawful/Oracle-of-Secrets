@@ -51,41 +51,38 @@ class D7DragonShipPolishTests(unittest.TestCase):
         rooms = self.recipe["rooms"]
         self.assertEqual(set(self.recipe["room_order"]), set(rooms.keys()))
 
+        # Untouched / pit-restored rooms are NOT modified in recipe object/header rules
+        for untouched in ("0x0A3", "0x0B3", "0x0B5", "0x0B7", "0x0C6", "0x0C7"):
+            self.assertNotIn(untouched, rooms, f"{untouched} must stay untouched in D7 polish recipe")
+
         # Hold rooms preserve purple enemy palette (0x1F) with timber blockset 3
         for rid in ("0x0A1", "0x0A2", "0x0B1", "0x0B2", "0x0C1", "0x0C2"):
             hdr = rooms[rid]["header"]
             self.assertEqual(hdr["blockset"], 3, f"{rid} hold blockset must be 3")
             self.assertEqual(int(str(hdr["palette"]), 0), 0x1F, f"{rid} hold palette must be 0x1F")
 
-        # Main & upper deck header overrides use timber blockset 3 + palette 5
-        for rid in ("0x0D6", "0x0D5", "0x0B7", "0x0C6", "0x0C7"):
+        # Converted main/upper deck header overrides use timber blockset 3 + palette 5
+        for rid in ("0x0D6", "0x0D5"):
             hdr = rooms[rid]["header"]
             self.assertEqual(hdr["blockset"], 3, f"{rid} upper blockset must be 3")
             self.assertEqual(int(str(hdr["palette"]), 0), 5, f"{rid} upper palette must be 5")
 
-        # $0B5 fixes dead tag1=23 -> 0, clears vanilla Turtle Rock dark bit, removes glitchy 0x007C, adds 4x 0x120 torches
-        self.assertEqual(int(str(rooms["0x0B5"]["header"]["tag1"]), 0), 0)
-        self.assertEqual(int(str(rooms["0x0B5"]["header"]["is_dark"]), 0), 0)
-        b5_torches = [p for p in rooms["0x0B5"]["place"] if int(str(p["id"]), 0) == 0x120]
-        self.assertEqual(len(b5_torches), 4)
-        b5_bad = [p for p in rooms["0x0B5"]["place"] if int(str(p["id"]), 0) == 0x07C]
-        self.assertEqual(b5_bad, [])
-
-        # $0C5 removes all 8x 0x0128 pew/bed rows and glitchy 0x007C vertical strip
-        c5_rems = set(rooms["0x0C5"]["remove_keys"])
-        for x in (18, 24, 30, 36):
-            for y in (43, 50):
-                self.assertIn(f"128@{x},{y}", c5_rems)
-        c5_bad = [p for p in rooms["0x0C5"]["place"] if int(str(p["id"]), 0) == 0x07C]
-        self.assertEqual(c5_bad, [])
+        # $0C5 preserves 8x 0x0128 crew beds, bar shelf, and dresser; fixes only 0x093@10,40 peg size 9 -> 4
+        self.assertEqual(rooms["0x0C5"]["remove_keys"], [])
+        self.assertEqual(rooms["0x0C5"]["place"], [])
+        self.assertEqual(len(rooms["0x0C5"]["replace_exact"]), 1)
+        rep = rooms["0x0C5"]["replace_exact"][0]
+        self.assertEqual((rep["old"]["id"], rep["old"]["size"], rep["new"]["size"]), ("0x093", 9, 4))
 
         # $0A5 sets tag2 = 0x0A (Wizzrobe Coven full-clear shutter trigger)
         self.assertEqual(int(str(rooms["0x0A5"]["header"]["tag2"]), 0), 0x0A)
 
-        # Every Subtype-3 placed object (>= 0xF80) must carry canonical size
+        # Never place fake wall buttress/corner block IDs or glitch strips, and enforce Subtype-3 canonical sizes
+        fake_wall_ids = {0x061, 0x062, 0x07C, 0x0C0, 0x100, 0x101, 0x102, 0x103, 0x104, 0x105, 0x106, 0x107}
         for rid, spec in rooms.items():
             for p in spec.get("place", []):
                 oid = int(str(p["id"]), 0)
+                self.assertNotIn(oid, fake_wall_ids, f"{rid} must not place fake wall/glitch object 0x{oid:03X}")
                 if oid >= 0xF80:
                     expected_sz = ((oid & 0x03) << 2) | ((oid >> 2) & 0x03)
                     self.assertEqual(
@@ -129,12 +126,17 @@ class D7DragonShipPolishTests(unittest.TestCase):
         ver = d7_mod.verify_staged_rom(self.z3ed, staged, self.recipe)
         self.assertEqual(ver["church_remaining"], 0)
         self.assertEqual(ver["key_drops_verified"], 7)
-        self.assertEqual(ver["room_0B5_props"]["tag1"], 0)
-        self.assertEqual(ver["room_0B5_props"]["is_dark"], 0)
+        self.assertEqual(ver["room_0B5_props"]["tag1"], 0x17)
+        self.assertEqual(ver["room_0B5_props"]["is_dark"], 1)
+        self.assertEqual(ver["pit_counts"]["0x0B5"], 9)
+        self.assertEqual(ver["pit_counts"]["0x0C6"], 9)
+        self.assertEqual(ver["pit_counts"]["0x0C7"], 9)
+        self.assertEqual(ver["c5_bed_count"], 8)
         self.assertEqual(ver["room_0A5_props"]["tag2"], 0x0A)
         self.assertEqual(ver["room_0A5_props"]["spriteset"], 0x24)
-        self.assertEqual([o for o in d7_mod.list_room_objects(self.z3ed, staged, "0x0B5") if o["id"] == 0x07C], [])
-        self.assertEqual([o for o in d7_mod.list_room_objects(self.z3ed, staged, "0x0C5") if o["id"] in (0x07C, 0x128)], [])
+        c5_objs = d7_mod.list_room_objects(self.z3ed, staged, "0x0C5")
+        self.assertEqual(len([o for o in c5_objs if o["id"] == 0x128]), 8)
+        self.assertEqual(len([o for o in d7_mod.list_room_objects(self.z3ed, staged, "0x0B5") if o["id"] == 0x0C2]), 9)
 
         # Confirm zero D7 sprite-sheet mismatches or VRAM collisions via compatibility auditor
         with tempfile.TemporaryDirectory(prefix="oos-d7-compat-") as td:

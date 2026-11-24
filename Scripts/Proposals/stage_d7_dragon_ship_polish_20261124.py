@@ -7,11 +7,11 @@ Chains:
      + Scripts/Generate/dungeon_bg_overrides.py injects d7_fd0_floor_plate at build time)
   2. Scripts/Proposals/stage_ship_c4_stepped_hold.py (Ship $C4 stepped hold & pot switch)
   3. Data/dungeons/d7_dragon_ship_polish_20261124.json:
-     - hold_fuller_pass ($A1,$A2,$B1,$B2,$C1,$C2) with blockset=3, palette=0x1F
-     - rest_fuller_pass ($D6,$D5,$C5,$A3,$C3,$B3,$A5,$B7,$C6,$C7) with blockset=3, palette=5
-     - Wave 5 freight nexus ($B5 + Farore's Light lit torches 0x120 + tag1=0),
-       ballast hold / $A5 drop landing ($B7), and Cargo Lift / peg fix ($C5)
-     - Complete church-object removal across all 22 D7 rooms
+     - hold_clean_pass ($A1,$A2,$B1,$B2,$C1,$C2) with blockset=3, palette=0x1F
+     - rest_clean_pass ($D6,$D5,$A5,$C3) with blockset=3, palette=5
+     - $C5 crew berth preserved (8x 0x0128 bunks, 0x13E bar, 0x124 dresser) + 0x093 peg fix
+     - $0B5 dark pit maze preserved (is_dark=1, tag1=0x17, 9x 0x0C2 pits) & $0C6/$0C7 intact
+     - Church-object + stained-glass window removal across all 8 converted rooms
      - $A5 Wizzrobe Coven overhaul (tag2=0x0A trigger, 4x Wizzrobe + 2x EyeLaser)
      - All D7 sprite-sheet mismatch fixes while preserving all 7 key drops (0xFD/0xFE)
 
@@ -37,6 +37,8 @@ DEFAULT_C3_RECIPE = REPO_ROOT / "Data" / "dungeons" / "ship_c3_somaria_deck.json
 DEFAULT_MANIFEST = REPO_ROOT / "Roms" / "hack_manifest.json"
 
 CHURCH_OBJECT_IDS = frozenset({0x13C, 0x13E, 0x13F, 0x124, 0x129})
+SANCTUARY_WINDOW_IDS = frozenset({0x076, 0x083, 0x084})
+CONVERTED_SHIP_ROOMS = (0xA1, 0xA2, 0xB1, 0xB2, 0xC1, 0xC2, 0xD5, 0xD6)
 D7_ROOMS = (
     0xA1, 0xA2, 0xA3, 0xA4, 0xA5,
     0xB1, 0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7,
@@ -451,13 +453,14 @@ def apply_sprite_edits_preserve_drops(rom_path: Path, recipe: dict[str, Any]) ->
 def verify_staged_rom(z3ed: str, rom: Path, recipe: dict[str, Any]) -> dict[str, Any]:
     raw = rom.read_bytes()
     church_found: list[tuple[str, int, int, int]] = []
-    for rid in D7_ROOMS:
+    banned_converted = CHURCH_OBJECT_IDS | SANCTUARY_WINDOW_IDS
+    for rid in CONVERTED_SHIP_ROOMS:
         rhex = f"0x{rid:03X}"
         for o in list_room_objects(z3ed, rom, rhex):
-            if o["id"] in CHURCH_OBJECT_IDS:
+            if o["id"] in banned_converted:
                 church_found.append((rhex, o["id"], o["x"], o["y"]))
     if church_found:
-        raise AssertionError(f"Church objects still present in D7: {church_found}")
+        raise AssertionError(f"Church/window objects still present in converted D7 rooms: {church_found}")
 
     found_drops: dict[str, list[dict[str, Any]]] = {}
     for rid in D7_ROOMS:
@@ -477,18 +480,37 @@ def verify_staged_rom(z3ed: str, rom: Path, recipe: dict[str, Any]) -> dict[str,
         raise AssertionError(f"Key drop mismatch:\nexpected={recipe['key_drops_expected']}\nactual={found_drops}")
 
     d_b5 = describe_room(z3ed, rom, "0x0B5", include_objects=False)["properties"]
-    if d_b5["tag1"] != 0:
-        raise AssertionError(f"0x0B5 tag1 expected 0, got {d_b5['tag1']}")
-    if read_room_header_dark_bit(raw, 0x0B5) != 0:
-        raise AssertionError(f"0x0B5 raw header dark bit expected 0, got 1")
-    b5_glitch = [o for o in list_room_objects(z3ed, rom, "0x0B5") if o["id"] == 0x07C]
-    if b5_glitch:
-        raise AssertionError(f"0x0B5 still contains glitchy 0x007C objects: {b5_glitch}")
+    if d_b5["tag1"] != 0x17:
+        raise AssertionError(f"0x0B5 tag1 expected 0x17, got {d_b5['tag1']}")
+    if read_room_header_dark_bit(raw, 0x0B5) != 1:
+        raise AssertionError("0x0B5 raw header dark bit expected 1, got 0")
+    b5_objs = list_room_objects(z3ed, rom, "0x0B5")
+    b5_pits = sum(1 for o in b5_objs if o["id"] == 0x0C2)
+    if b5_pits < 9:
+        raise AssertionError(f"0x0B5 expected >= 9 pits (0x0C2), got {b5_pits}")
+    b5_wave5 = [o for o in b5_objs if o["id"] in (0x050, 0x120)]
+    if b5_wave5:
+        raise AssertionError(f"0x0B5 contains unwanted Wave-5 0x050/0x120 objects: {b5_wave5}")
+
+    pit_counts = {"0x0B5": b5_pits}
+    for pr in ("0x0C6", "0x0C7"):
+        pcnt = sum(1 for o in list_room_objects(z3ed, rom, pr) if o["id"] == 0x0C2)
+        if pcnt < 9:
+            raise AssertionError(f"{pr} expected >= 9 pits (0x0C2), got {pcnt}")
+        pit_counts[pr] = pcnt
+    if read_room_header_dark_bit(raw, 0x0C7) != 1:
+        raise AssertionError("0x0C7 raw header dark bit expected 1, got 0")
 
     c5_objs = list_room_objects(z3ed, rom, "0x0C5")
-    c5_bad = [o for o in c5_objs if o["id"] in (0x07C, 0x128)]
-    if c5_bad:
-        raise AssertionError(f"0x0C5 still contains banned 0x007C/0x0128 objects: {c5_bad}")
+    c5_beds = [o for o in c5_objs if o["id"] == 0x128]
+    if len(c5_beds) != 8:
+        raise AssertionError(f"0x0C5 expected 8x 0x0128 crew beds, got {len(c5_beds)}")
+    if not any(o["id"] == 0x13E and o["x"] == 44 and o["y"] == 39 for o in c5_objs):
+        raise AssertionError("0x0C5 missing preserved 0x13E@44,39 bar shelf")
+    if not any(o["id"] == 0x124 and o["x"] == 54 and o["y"] == 38 for o in c5_objs):
+        raise AssertionError("0x0C5 missing preserved 0x124@54,38 plate dresser")
+    if not any(o["id"] == 0x093 and o["x"] == 10 and o["y"] == 40 and o["size"] == 4 for o in c5_objs):
+        raise AssertionError("0x0C5 expected fixed 0x093@10,40 size=4 peg switch")
 
     d_a5 = describe_room(z3ed, rom, "0x0A5", include_objects=False)["properties"]
     if d_a5["tag2"] != 0x0A:
@@ -500,6 +522,8 @@ def verify_staged_rom(z3ed: str, rom: Path, recipe: dict[str, Any]) -> dict[str,
     return {
         "church_remaining": 0,
         "key_drops_verified": sum(len(v) for v in found_drops.values()),
+        "pit_counts": pit_counts,
+        "c5_bed_count": len(c5_beds),
         "room_0B5_props": {**d_b5, "is_dark": read_room_header_dark_bit(raw, 0x0B5)},
         "room_0A5_props": d_a5,
         "dungeon_doctor_status": doc_json.get("status", "ok"),
