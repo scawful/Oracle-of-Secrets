@@ -9,7 +9,10 @@ import json
 from pathlib import Path
 import re
 
-from campaign_model import CampaignModelError, chat_json
+if __package__:
+    from .campaign_model import CampaignModelError, chat_json
+else:
+    from campaign_model import CampaignModelError, chat_json
 
 SCHEMA = {
     "type": "object",

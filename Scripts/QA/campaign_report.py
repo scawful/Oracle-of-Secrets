@@ -11,7 +11,12 @@ from pathlib import Path
 import re
 from urllib.parse import quote
 
-import campaign_progression as progression
+if __package__:
+    from . import campaign_journal as journal
+    from . import campaign_progression as progression
+else:
+    import campaign_journal as journal
+    import campaign_progression as progression
 
 SCHEMA = "oracle.campaign-play.v1"
 STATUSES = ("running", "complete", "failed", "timed_out")
@@ -113,7 +118,8 @@ def validate_capture(path: Path, value: object, field: str, timeline_start: int)
 def load_run(path: Path) -> dict:
     path = path.resolve()
     try:
-        run = json.loads(path.read_text(encoding="utf-8"))
+        run = (journal.recover(path.parent) if path.name == journal.RECEIPT
+               else json.loads(path.read_text(encoding="utf-8")))
         require(isinstance(run, dict) and run.get("schema") == SCHEMA, "schema")
         require(run.get("status") in STATUSES, "status")
         require(run.get("mode") in MODES, "mode")
@@ -158,7 +164,7 @@ def load_run(path: Path) -> dict:
             predecessor = step.get("before")
             require(isinstance(predecessor, dict) and all(
                 predecessor.get(key) == before.get(key)
-                for key in ("frame", "timeline_frame", "image", "state")
+                for key in ("frame", "timeline_frame", "image", "state", "observer")
             ), f"{field}.before (episode continuity)")
             after = step.get("after")
             if after is None:

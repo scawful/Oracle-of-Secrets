@@ -4,6 +4,7 @@
 import argparse
 import base64
 from collections import Counter
+from dataclasses import dataclass
 import hashlib
 import io
 import json
@@ -12,10 +13,14 @@ import subprocess
 
 from PIL import Image
 
-from campaign_calibrate import score as score_ride_review
-import campaign_model
-import campaign_report
-from campaign_screen import read_screen_text
+if __package__:
+    from . import campaign_model, campaign_progression, campaign_report
+    from .campaign_screen import read_screen_text
+else:
+    import campaign_model
+    import campaign_progression
+    import campaign_report
+    from campaign_screen import read_screen_text
 
 
 MAX_STEPS = 8
@@ -58,6 +63,14 @@ def evidence_image(path):
     return data
 
 
+def score_ride_review(reply):
+    if __package__:
+        from .campaign_calibrate import score
+    else:
+        from campaign_calibrate import score
+    return score(reply)
+
+
 def calibration_note(path, model, base):
     if path is None:
         return "No blind calibration supplied for this model."
@@ -79,13 +92,21 @@ def calibration_note(path, model, base):
 
 
 def review(path, *, first, last, question, perception, endpoint, model, timeout, base,
-           calibration=None):
+           calibration=None, allow_reasoning_json=False):
     path = path.resolve()
     base = base.resolve()
     reliability = calibration_note(calibration, model, base)
     run = campaign_report.load_run(path)
     if run["status"] == "running":
         raise ValueError("review the receipt after the episode stops")
+    return _review_interval(path, run, first=first, last=last, question=question,
+                            perception=perception, endpoint=endpoint, model=model,
+                            timeout=timeout, base=base, reliability=reliability,
+                            allow_reasoning_json=allow_reasoning_json)
+
+
+def _review_interval(path, run, *, first, last, question, perception, endpoint, model,
+                     timeout, base, reliability, allow_reasoning_json):
     steps = select_steps(run, first, last)
     captures = (steps[0]["before"], steps[-1]["after"])
     controls = [{"step": s["step"], **s["input"]} for s in steps]
@@ -114,14 +135,15 @@ def review(path, *, first, last, question, perception, endpoint, model, timeout,
                        if perception == "ocr" else "")
     reply = campaign_model.chat_json(
         [{"role": "system", "content": prompt}, {"role": "user", "content": content}],
-        endpoint=endpoint, model=model, timeout=timeout, schema=schema)
+        endpoint=endpoint, model=model, timeout=timeout, schema=schema,
+        allow_reasoning_json=allow_reasoning_json)
     if (set(reply) != set(schema["required"]) or reply["judgment"] not in JUDGMENTS
             or any(not isinstance(reply[key], str) or not 0 < len(reply[key].strip()) <= 500
                    for key in TEXT_FIELDS)):
         raise ValueError("invalid review from local model")
     cites = reply["evidence"]
     if (not isinstance(cites, list) or not 1 <= len(cites) <= len(ids)
-            or any(ref not in ids for ref in cites) or len(set(cites)) != len(cites)
+            or any(not isinstance(ref, str) or ref not in ids for ref in cites) or len(set(cites)) != len(cites)
             or (reply["judgment"] != "insufficient_evidence" and not {"before", "after"}.intersection(cites))):
         raise ValueError("review has missing or invalid evidence references")
     literal = campaign_report.literal
@@ -141,15 +163,193 @@ def review(path, *, first, last, question, perception, endpoint, model, timeout,
         f"{captures[1]['frame'] - captures[0]['frame']} emulated frames. {links['inputs']}", "",
         f"**Observer measurement** · {campaign_report.measured_delta(*captures)}. "
         f"{links['before']} → {links['after']}", "",
-        f"Model {literal(model)} with {perception} input. Episode control "
+        f"Model {literal(model)} with {perception} input. "
+        + ("Exact JSON reasoning-field fallback enabled. " if allow_reasoning_json else "")
+        + "Episode control "
         f"{literal(run['mode'])}. ROM SHA-256 `{run['rom']['sha256']}`. "
         f"Receipt SHA-256 `{hashlib.sha256(path.read_bytes()).hexdigest()}`.", "",
     ])
 
 
+@dataclass(frozen=True)
+class ReviewWindow:
+    episode: int
+    first: int
+    last: int
+    kind: str
+    detail: str
+    rank: int
+
+
+WINDOW_QUESTIONS = {
+    "progress": "What visibly changed after these inputs, and how could a player notice it?",
+    "stall": "What visible obstacle or response, if any, explains the input sequence?",
+    "health": "What visible feedback, if any, could help the player understand what changed?",
+    "sample": QUESTION,
+}
+
+
+def candidate_windows(run, episode):
+    steps = [step for step in run["steps"] if step.get("after") is not None]
+    stall = []
+    for step in steps:
+        index = step["step"]
+        before, after = step["before"], step["after"]
+        old, new = before["state"], after["state"]
+        old_location = campaign_progression.location(before)
+        new_location = campaign_progression.location(after)
+        old_probe = campaign_progression.observer(before)
+        new_probe = campaign_progression.observer(after)
+        crystals = new.get("crystals", 0) & ~old.get("crystals", 0)
+        items = new_probe.get("inventory", {}).keys() - old_probe.get("inventory", {}).keys()
+        old_follower = old_probe.get("flags", {}).get("follower")
+        new_follower = new_probe.get("flags", {}).get("follower")
+        next_follower = (campaign_progression.observer(steps[index]["after"])
+                         .get("flags", {}).get("follower") if index < len(steps) else None)
+        if old_follower == 0 and new_follower and next_follower == new_follower and new_location:
+            yield ReviewWindow(episode, max(1, index - 2), index, "progress",
+                               f"Follower ID became `0x{new_follower:02X}` at step {index} "
+                               "and persisted in the next capture.", 4)
+        elif "crystals" in old and "crystals" in new and crystals:
+            yield ReviewWindow(episode, max(1, index - 1), index, "progress",
+                               f"New crystal bits `0x{crystals:02X}` at step {index}.", 4)
+        elif "inventory" in old_probe and "inventory" in new_probe and items:
+            names = ", ".join(sorted(items))
+            yield ReviewWindow(episode, max(1, index - 1), index, "progress",
+                               f"New active inventory slots at step {index} ({names}).", 3)
+        elif old.get("module") != 0x1A and new.get("module") == 0x1A:
+            yield ReviewWindow(episode, max(1, index - 1), index, "progress",
+                               f"Entered credits at step {index}.", 4)
+        elif new_location and old_location != new_location:
+            kind, number = new_location
+            first = max(1, index - 1)
+            for prior in reversed(steps[max(0, index - MAX_STEPS):index]):
+                origin = campaign_progression.location(prior["before"])
+                if origin and origin != new_location:
+                    first = prior["step"]
+                    break
+            yield ReviewWindow(episode, first, index, "progress",
+                               f"First settled capture in {kind} `0x{number:02X}` after "
+                               f"the preceding sample at step {index}.", 2)
+        elif old["module"] != new["module"]:
+            yield ReviewWindow(episode, index, index, "progress",
+                               f"Observed module `0x{old['module']:02X}` → "
+                               f"`0x{new['module']:02X}` at step {index}.", 1)
+
+        if old["module"] != 0x12 and new["module"] == 0x12:
+            yield ReviewWindow(episode, max(1, index - 2), index, "health",
+                               f"Entered Game Over at step {index}.", 0x100)
+        elif old_location and new_location and "health" in old_probe and "health" in new_probe:
+            hp = old_probe["health"] - new_probe["health"]
+            if hp > 0:
+                yield ReviewWindow(episode, max(1, index - 1), index, "health",
+                                   f"Observer HP fell by {hp} at step {index}. "
+                                   "Cause remains open.", hp)
+
+        stationary = (old_location and old_location == new_location
+                      and (old["x"], old["y"]) == (new["x"], new["y"])
+                      and old["msg_sub"] == new["msg_sub"] == 0
+                      and step["input"]["button"] in ("up", "left", "down", "right"))
+        if stationary:
+            stall.append(index)
+            if len(stall) >= 3:
+                yield ReviewWindow(episode, max(stall[0], index - MAX_STEPS + 1), index, "stall",
+                                   f"{min(len(stall), MAX_STEPS)} consecutive directional inputs "
+                                   "with unchanged sampled XY in the same settled location.",
+                                   min(len(stall), MAX_STEPS))
+        else:
+            stall.clear()
+
+
+def select_campaign_windows(runs, max_windows=3):
+    """Prefer measured health, progress and repeated stationary inputs across episodes."""
+    if type(max_windows) is not int or not 1 <= max_windows <= 3:
+        raise ValueError("Campaign review allows one through three windows")
+    candidates = [window for index, run in enumerate(runs) for window in candidate_windows(run, index)]
+    windows = []
+
+    def distinct(window):
+        return all(window.episode != selected.episode or window.last < selected.first
+                   or selected.last < window.first for selected in windows)
+
+    for kind in ("health", "progress", "stall"):
+        matches = [window for window in candidates if window.kind == kind and distinct(window)]
+        if matches:
+            windows.append(max(matches, key=lambda window: window.rank))
+        if len(windows) == max_windows:
+            break
+    # If one signal is absent, use a measured window from another episode
+    # before sampling a second window from the same episode.
+    for window in sorted(candidates, key=lambda item: item.rank, reverse=True):
+        if len(windows) == max_windows:
+            break
+        if distinct(window) and all(window.episode != current.episode or window.kind != current.kind
+                                    for current in windows):
+            windows.append(window)
+    if not windows:
+        for index, run in enumerate(runs):
+            if any(step.get("after") is not None for step in run["steps"]):
+                windows.append(ReviewWindow(index, 1, 1, "sample",
+                                            "One completed input with captured endpoints.", 0))
+                break
+    return sorted(windows, key=lambda window: (window.episode, window.first))
+
+
+def review_campaign(paths, *, perception, endpoint, model, timeout, base, calibration=None,
+                    allow_reasoning_json=False, max_windows=3):
+    """Review a bounded set of measured gameplay windows across stopped receipts."""
+    paths = list(dict.fromkeys(path.resolve() for path in paths))
+    if not paths:
+        raise ValueError("Provide at least one episode receipt")
+    base = base.resolve()
+    reliability = calibration_note(calibration, model, base)
+    runs = [campaign_report.load_run(path) for path in paths]
+    if any(run["status"] == "running" for run in runs):
+        raise ValueError("Review the receipts after all episodes stop")
+    windows = select_campaign_windows(runs, max_windows)
+    lines = ["# Local campaign evidence review", "", f"Reviewer calibration · {reliability}", "",
+             "Each window uses captures from a single episode. Measurements select windows. "
+             "The reviewer receives only the selected keyframes or OCR and intervening controller inputs.",
+             "", "## Episodes", ""]
+    for index, (path, run) in enumerate(zip(paths, runs), 1):
+        label = campaign_report.link(f"Episode {index}", path, base)
+        metrics = campaign_progression.episode_metrics(run)
+        lines.append(f"- {label}. ROM `{run['rom']['sha256']}`. Runner {run['status']}, "
+                     f"{run['frames_run']} frames, {metrics['location_changes']} "
+                     f"settled location changes and {metrics['game_over_entries']} "
+                     "observed Game Over entries.")
+    if not windows:
+        lines.extend(("", "No completed input windows were captured."))
+    for window in windows:
+        path, run = paths[window.episode], runs[window.episode]
+        steps = select_steps(run, window.first, window.last)
+        before, after = steps[0]["before"], steps[-1]["after"]
+        before_link = campaign_report.frame_link(path, before, base)
+        after_link = campaign_report.frame_link(path, after, base)
+        lines.extend(("", f"## Episode {window.episode + 1} · {window.kind.title()} "
+                      f"· steps {window.first}–{window.last}", "",
+                      f"Selection evidence · {campaign_report.literal(window.detail)} "
+                      f"{before_link} → {after_link}."))
+        try:
+            interval = _review_interval(path, run, first=window.first, last=window.last,
+                                        question=WINDOW_QUESTIONS[window.kind], perception=perception,
+                                        endpoint=endpoint, model=model, timeout=timeout, base=base,
+                                        reliability=reliability, allow_reasoning_json=allow_reasoning_json)
+        except (ValueError, OSError, RuntimeError, subprocess.TimeoutExpired) as error:
+            lines.extend(("", f"Local reviewer returned no usable interpretation. "
+                          f"{campaign_report.literal(error)}"))
+        else:
+            lines.append(interval.removeprefix("# Local playtest review\n\n").rstrip())
+    return "\n".join(lines) + "\n"
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("run", type=Path, help="Episode run.json")
+    parser.add_argument("runs", nargs="+", type=Path, help="Episode run.json files")
+    parser.add_argument("--campaign", action="store_true", help="Select bounded evidence windows")
+    parser.add_argument("--max-windows", type=int, default=3, choices=range(1, 4))
+    parser.add_argument("--allow-reasoning-json", action="store_true",
+                        help="Accept exact typed JSON in reasoning_content when content is empty")
     parser.add_argument("--calibration", type=Path, help="Blind scoring receipt for this model")
     parser.add_argument("--from-step", type=int, default=1)
     parser.add_argument("--through-step", type=int, help="Inclusive end, up to eight steps per review")
@@ -163,10 +363,19 @@ def main(argv=None):
     try:
         if args.out and args.out.exists():
             raise FileExistsError(f"review already exists: {args.out}")
-        result = review(args.run, first=args.from_step, last=args.through_step,
-                        question=args.question, perception=args.perception, endpoint=args.endpoint,
-                        model=args.model, timeout=args.timeout, calibration=args.calibration,
-                        base=args.out.resolve().parent if args.out else Path.cwd())
+        common = dict(perception=args.perception, endpoint=args.endpoint, model=args.model,
+                      timeout=args.timeout, calibration=args.calibration,
+                      allow_reasoning_json=args.allow_reasoning_json,
+                      base=args.out.resolve().parent if args.out else Path.cwd())
+        if args.campaign:
+            if args.from_step != 1 or args.through_step is not None or args.question != QUESTION:
+                raise ValueError("Campaign review chooses its own windows and questions")
+            result = review_campaign(args.runs, max_windows=args.max_windows, **common)
+        else:
+            if len(args.runs) != 1:
+                raise ValueError("Use --campaign when providing more than one episode")
+            result = review(args.runs[0], first=args.from_step, last=args.through_step,
+                            question=args.question, **common)
         if args.out:
             with args.out.open("x", encoding="utf-8") as output:
                 output.write(result)

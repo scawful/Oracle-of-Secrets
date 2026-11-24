@@ -95,6 +95,59 @@ class CampaignJudgeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "totals"):
             judge.calibration_note(receipt, "local", self.root)
 
+    def test_opt_in_reasoning_json_retains_schema_and_citation_validation(self):
+        valid = {**self.options, "allow_reasoning_json": True}
+        with patch.object(judge.campaign_model, "chat_json", return_value=self.answer) as chat:
+            markdown = judge.review(self.path, **valid)
+        self.assertTrue(chat.call_args.kwargs["allow_reasoning_json"])
+        self.assertEqual(chat.call_args.kwargs["schema"]["additionalProperties"], False)
+        self.assertIn("Exact JSON reasoning-field fallback enabled", markdown)
+        with patch.object(judge.campaign_model, "chat_json",
+                          return_value={**self.answer, "evidence": ["unavailable frame"]}):
+            with self.assertRaisesRegex(ValueError, "references"):
+                judge.review(self.path, **valid)
+
+    def test_campaign_uses_measured_progress_stall_and_health_without_leaking_probe(self):
+        samples = []
+        for index in range(8):
+            img = f"campaign-{index}.png"
+            Image.new("RGB", (256, 224), (index, 0, 0)).save(self.root / img)
+            state = dict.fromkeys(campaign_report.STATE_FIELDS, 0)
+            state.update(module=1 if index == 0 else 9, x=1 if index >= 6 else 0)
+            record = {"schema": judge.campaign_progression.OBSERVER_SCHEMA,
+                      "health": 16 if index == 7 else 24, "max_health": 24,
+                      "breach_event": 0, "finale_fight": 0, "flags": {}, "inventory": {}}
+            samples.append({"state": state, "image": img, "frame": 12 * index, "observer": record})
+        run = {**self.run, "initial": samples[0], "frames_run": 84, "decision_count": 7, "steps": []}
+        for index, (before, after) in enumerate(zip(samples, samples[1:]), 1):
+            run["steps"].append({
+                "step": index, "action": "right", "before": before, "after": after,
+                "expectation": "secret prediction", "cue": "hidden cue",
+                "input": {"button": "right", "hold_frames": 4, "release_frames": 8},
+            })
+        self.path.write_text(json.dumps(run))
+        extra = {name: self.options[name] for name in ("perception", "endpoint", "model", "timeout", "base")}
+        with patch.object(judge.campaign_model, "chat_json", return_value=self.answer) as chat:
+            result = judge.review_campaign([self.path], **extra)
+        self.assertEqual(chat.call_count, 3)
+        self.assertIn("Progress · steps 1–1", result)
+        self.assertIn("Stall · steps 2–5", result)
+        self.assertIn("Health · steps 6–7", result)
+        self.assertIn("Observer HP fell by 8", result)
+        for call in chat.call_args_list:
+            request = json.dumps(call.args[0])
+            self.assertNotIn("Observer HP", request)
+            self.assertNotIn("crystals", request)
+            self.assertNotIn("hidden cue", request)
+            self.assertFalse(call.kwargs["allow_reasoning_json"])
+
+        with patch.object(judge.campaign_model, "chat_json",
+                          side_effect=judge.campaign_model.CampaignModelError("endpoint closed")):
+            partial = judge.review_campaign([self.path], max_windows=1, **extra)
+        self.assertIn("Selection evidence", partial)
+        self.assertIn("endpoint closed", partial)
+        self.assertNotIn("Model hypothesis", partial)
+
     def test_wrong_frame_dimensions_rejected_before_ocr(self):
         data = io.BytesIO()
         Image.new("RGB", (10, 10)).save(data, format="PNG")
