@@ -783,6 +783,8 @@ class MaskAbilitiesPhase2Tests(unittest.TestCase):
                     fx.put(self._sym("WolfPounce_Dir"), dir_v)
                     fx.put(self._sym("WolfHowl_Timer"), howl_t)
                     fx.word(0x0ADC, 0xBEEF)
+                    if any(k in self.syms for k in ("Oracle_Portal_VramLastOpen", "Portal_VramLastOpen")):
+                        fx.put(self._sym("Portal_VramLastOpen"), 0xFF)
                     res = _run_until(fx, gust_nmi, db=0x00, x16=True, a=0x77, x=0xCAFE, y=0xBABE)
                     self.assertEqual(res, "RETURN")
                     self.assertEqual([t[0] for t in fx.dma_transfers], [0x4070, 0x4170])
