@@ -68,6 +68,14 @@ org $1ECF24 : JML D7Farore_Stage7Gate ; @hook module=Dungeons name=D7Farore_Stag
 NOP
 assert pc() == $1ECF29
 
+; ParseText_SetWindowType ($0EC65D): force bordered window ($1CD4=0) for D7 Farore rescue msg ($0138)
+assert read4($0EC65D) == $D48D04B7, "ParseText_SetWindowType moved"
+assert read1($0EC661) == $1C, "ParseText_SetWindowType STA moved"
+assert read1($0EC662) == $C8, "ParseText_SetWindowType INY moved"
+org $0EC65D : JML D7Farore_WindowType ; @hook module=Dungeons name=D7Farore_WindowType kind=jml target=D7Farore_WindowType expected_m=8 expected_x=16 expected_exit_m=8 expected_exit_x=16 protected_size=5
+NOP
+assert pc() == $0EC662
+
 pullpc
 
 ; Expanded Bank $2E body ($2EB000-$2EB3FF; WRAM-mirroring < $40, 4.6 KiB clear after menu.asm)
@@ -327,6 +335,27 @@ D7Farore_SpawnDepartureSparkle:
   LDA.b $03 : STA.w $0C18, Y
   PLB
   RTS
+}
+
+; Entry $0EC65D (ParseText_SetWindowType), M=8 X=16, Y = $1CDD + 1.
+; Forces bordered message box ($1CD4 = $00) for D7 Farore rescue ($040C == $18, $1CF0 == !D7Farore_Msg)
+; without modifying canon message bytes in ROM. Other dungeons/messages preserve [W:xx] verbatim.
+; Exit: $0EC662 with M=8 X=16, Y preserved.
+D7Farore_WindowType:
+{
+  LDA.b [$04], Y
+  PHA
+  LDA.l $7E040C : CMP.b #$18 : BNE .vanilla
+  LDA.l $7E1CF1 : CMP.b #(!D7Farore_Msg>>8) : BNE .vanilla
+  LDA.l $7E1CF0 : CMP.b #(!D7Farore_Msg&$FF) : BNE .vanilla
+    PLA
+    LDA.b #$00
+    BRA .store
+  .vanilla
+  PLA
+  .store
+  STA.l $7E1CD4
+  JML $0EC662
 }
 
 assert pc() <= $2EB400

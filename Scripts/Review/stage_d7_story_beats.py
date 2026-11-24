@@ -17,6 +17,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import struct
 import sys
 import tempfile
 from typing import Any
@@ -27,7 +28,16 @@ DEFAULT_QUEUE = Path(
 )
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 MAX_SNES_LINE_LEN = 21
+MAX_PREVIEW_SIDE = 1024
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 VALID_KINDS = ("actor", "dungeon", "overworld", "workbench", "private_rom")
+
+
+def png_dimensions(path: Path) -> tuple[int, int]:
+    header = path.read_bytes()[:24]
+    if len(header) < 24 or header[:8] != PNG_SIGNATURE or header[12:16] != b"IHDR":
+        raise ValueError(f"Invalid PNG image header: {path}")
+    return struct.unpack(">II", header[16:24])
 
 
 def utc_now_iso() -> str:
@@ -88,12 +98,35 @@ def validate_payload_item(item: dict[str, Any], base_dir: Path) -> tuple[dict[st
             src = (base_dir / src).resolve()
         if not src.is_file() or src.suffix.lower() != ".png":
             raise ValueError(f"{eid}: missing or non-PNG preview image {src}")
+        w, h = png_dimensions(src)
+        if max(w, h) > MAX_PREVIEW_SIDE:
+            raise ValueError(
+                f"{eid}: preview image {src.name} ({w}x{h}) exceeds {MAX_PREVIEW_SIDE}px max side"
+            )
         label = str(im.get("label") or src.stem).strip()
         resolved_imgs.append({"src": src, "sha256": sha256_file(src), "label": label})
 
     kind = str(item.get("kind") or "private_rom")
     if kind not in VALID_KINDS:
         raise ValueError(f"{eid}: unsupported kind {kind!r}; expected one of {VALID_KINDS}")
+
+    review_board_id = str(item.get("review_board_id") or "").strip()
+    if not review_board_id:
+        raise ValueError(f"{eid}: review_board_id must be non-empty")
+    base_rom_raw = str(item.get("baseline_rom_path") or "").strip()
+    cand_rom_raw = str(item.get("candidate_rom_path") or "").strip()
+    base_sha = str(item.get("baseline_sha256") or "").strip().lower()
+    cand_sha = str(item.get("candidate_sha256") or "").strip().lower()
+    if not base_rom_raw or not Path(base_rom_raw).expanduser().is_file():
+        raise ValueError(f"{eid}: baseline_rom_path must point to an existing ROM file ({base_rom_raw!r})")
+    if not cand_rom_raw or not Path(cand_rom_raw).expanduser().is_file():
+        raise ValueError(f"{eid}: candidate_rom_path must point to an existing ROM file ({cand_rom_raw!r})")
+    if not SHA256_RE.fullmatch(base_sha):
+        raise ValueError(f"{eid}: baseline_sha256 must be valid 64-char hex ({base_sha!r})")
+    if not SHA256_RE.fullmatch(cand_sha):
+        raise ValueError(f"{eid}: candidate_sha256 must be valid 64-char hex ({cand_sha!r})")
+    if base_sha == cand_sha:
+        raise ValueError(f"{eid}: baseline_sha256 == candidate_sha256 ({base_sha[:12]})")
 
     entry: dict[str, Any] = {
         "schema": str(item.get("schema") or "yaze.proposal_queue_entry.v1"),
@@ -107,12 +140,12 @@ def validate_payload_item(item: dict[str, Any], base_dir: Path) -> tuple[dict[st
         "target": str(item.get("target") or ""),
         "revision": int(item.get("revision") or 1),
         "viewer_kind": str(item.get("viewer_kind") or ""),
-        "review_board_id": str(item.get("review_board_id") or ""),
-        "packet_path": str(item.get("packet_path") or ""),
-        "baseline_rom_path": str(item.get("baseline_rom_path") or ""),
-        "baseline_sha256": str(item.get("baseline_sha256") or ""),
-        "candidate_rom_path": str(item.get("candidate_rom_path") or ""),
-        "candidate_sha256": str(item.get("candidate_sha256") or ""),
+        "review_board_id": review_board_id,
+        "packet_path": str(item.get("packet_path") or cand_rom_raw),
+        "baseline_rom_path": base_rom_raw,
+        "baseline_sha256": base_sha,
+        "candidate_rom_path": cand_rom_raw,
+        "candidate_sha256": cand_sha,
         "previous_packet_paths": list(item.get("previous_packet_paths") or []),
     }
     if item.get("playtest") is not None:

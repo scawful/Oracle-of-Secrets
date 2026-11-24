@@ -20,8 +20,8 @@
 1. **Zero Church Clutter:** Removed all remaining Sanctuary/Church objects (`0x13C` SancWall, `0x13E` Pew, `0x13F` BatAltar, `0x124` FairyStatue, `0x129` Fireplace) across all 22 D7 rooms (`hold_fuller_pass` + `rest_fuller_pass` unified pass).
 2. **Zero Sprite-Sheet Mismatches (`0` mismatches, `0` VRAM collisions):** Replaced incompatible `0xA4` PolsVoice, off-sheet `0x9B` Wizzrobes, and `0x41/0x42/0x43` Castle Soldiers with valid undead/construct ship crew (`0xA7` Stalfos, `0x85` YellowStalfos, `0x91` StalfosKnight, `0x8B` Gibdo, `0x8F` Blob, `0x4E` Popo, `0x6F` Keese, `0x83/0x84` Eyegores) while preserving all 7 key drops (`0xFD`/`0xFE`) in-place on their exact carrier slots.
 3. **`$0A5` Wizzrobe Coven Gate:** Cleared unused SpikeBlock/PegSwitch/soldier noise, preserved the 4× `0x9B` Wizzrobe coven (with `(26,5)` Small Key drop `0xFE`) + 2× `0x97` EyeLaser guards, and wired `tag2=0x0A` (`RoomTag_RoomTrigger`) so clearing the 4 Wizzrobes reliably opens shutter `0x36` at `(14,36)`.
-4. **`$0B5` Freight Nexus & Farore's Light:** Added the pre-Cane East-to-SE catwalk and 4 Somaria shuttle tracks (`stage_d7_d8_late_wave5.py`), placed 4 Farore's Light corner lanterns (`0x120`, layer 2), and cleared dead `tag1=23` -> `0`.
-5. **`$0B7`, `$0C3`, `$0C4`, `$0C5` Mechanics:** `$0B7` clears `$A5` drop-landing traps and outfits NE/SE ballast hold; `$0C3` installs the `(15,16)` Somaria pressure plate (`0xFD0`) revealing the Boss Key chest; `$0C4` pairs Pot #5 and adds the stepped hold rail circuit; `$0C5` resolves the `(10,40)` orange-peg deadlock and opens the Cargo Lift shaftway.
+4. **`$0B5` Freight Nexus & Farore's Light:** Cleared vanilla Turtle Rock dark-room flag (`hdr[0]` bit `0x01 -> 0`) and dead `tag1=23 -> 0`, kept the clean East-to-SE catwalk and 2 horizontal `0x0050` shuttles (removing glitchy vertical `0x007C` strips), and placed 4 Farore's Light corner lanterns (`0x120`, layer 2).
+5. **`$0B7`, `$0C3`, `$0C4`, `$0C5` Mechanics:** `$0B7` clears `$A5` drop-landing traps and outfits NE/SE ballast hold; `$0C3` installs the `(15,16)` Somaria pressure plate (`0xFD0`) revealing the Boss Key chest; `$0C4` pairs Pot #5 and adds the stepped hold rail circuit; `$0C5` resolves the `(10,40)` orange-peg deadlock and removes the bottom `0x0128` bunk/pew rows and torn vertical strip.
 
 ---
 
@@ -38,14 +38,14 @@
 | `0x0B2` | Hold — Chomp & Roller Deck | 3 | `0x1F` | `0x1E` | `0 / 22` | 79 | SK drop (`0x91` StalfosKnight `@(10,24)`) |
 | `0x0B3` | Main Deck — Spike Chest Room | 3 | `0x05` | `0x1D` | `0 / 0` | 74 | **Cane of Somaria** chest |
 | `0x0B4` | Ante-Chamber to Boss Helm | 3 | `0x05` | `0x25` | `0 / 0` | 60 | Safe breather before `0x0A4` |
-| `0x0B5` | Freight Nexus (Somaria Hub) | 3 | `0x05` | `0x25` | `0 / 0` | 134 | 4× Somaria shuttles, East->SE catwalk, 4× `0x120` Farore's Light lanterns |
+| `0x0B5` | Freight Nexus (Somaria Hub) | 3 | `0x05` | `0x25` | `0 / 0` | 128 | 2× horiz `0x0050` shuttles, East->SE catwalk, 4× `0x120` Farore's Light, lit (`is_dark=0`) |
 | `0x0B6` | Midship — Chain Chomp / Blobs | 3 | `0x05` | `0x1E` | `22 / 0` | 67 | SK drop (`0xC7` FuzzyStack `@(12,5)`) |
 | `0x0B7` | Map Room & Ballast Hold | 3 | `0x05` | `0x1E` | `22 / 0` | 47 | **Map** chest; safe `$A5` drop-landing zone & NE crates/torches |
 | `0x0C1` | Hold — Eyegore & Chest Gallery | 3 | `0x1F` | `0x13` | `1 / 2` | 77 | Eyegores (`0x83/0x84`) + Stalfos + Blob |
 | `0x0C2` | Hold — Big Hub | 3 | `0x1F` | `0x1D` | `10 / 0` | 80 | PegSwitch hub; church pews/fireplaces replaced |
 | `0x0C3` | Captain's Quarters & Weighing Deck | 3 | `0x05` | `0x1D` | `0 / 0` | 72 | `(15,16)` Somaria `$24` plate reveals **Boss Key** chest at `(20,17)` |
 | `0x0C4` | Stepped Hold & Rail Circuit | 3 | `0x05` | `0x24` | `0 / 0` | 113 | Stepped peg switch circuit, Pot #5 paired switch, custom rail collision |
-| `0x0C5` | Cargo Lift & Laser Bridge | 3 | `0x05` | `0x24` | `22 / 0` | 82 | Cargo Lift shaftway, peg deadlock cleared; SK drop (`0x85` `@(9,8)`) |
+| `0x0C5` | Cargo Lift & Galley Deck | 3 | `0x05` | `0x24` | `22 / 0` | 67 | Peg deadlock cleared, bottom pew/bed rows purged; SK drop (`0x85` `@(9,8)`) |
 | `0x0C6` | Mid-Ship Deck Loop | 3 | `0x05` | `0x1E` | `0 / 0` | 138 | StalfosKnight + Keese; 8-door connector |
 | `0x0C7` | Torch Puzzle Deck | 3 | `0x05` | `0x1E` | `51 / 0` | 103 | Lighting puzzle; Stalfos + Keese |
 | `0x0D4` | Deep Bilge Connector | 20 | `0x13` | `0x01` | `0 / 0` | 43 | Keese + guards + EyeLasers |

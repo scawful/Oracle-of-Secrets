@@ -111,6 +111,15 @@ class D7KydrogFaroreCompiledTests(unittest.TestCase):
         self.assertEqual(self.rom_bytes[pc_stage7], 0x5C)  # JML
         self.assertEqual(self.rom_bytes[pc_stage7 + 4], 0xEA)  # NOP
 
+        # ParseText_SetWindowType hook at $0EC65D -> JML D7Farore_WindowType : NOP
+        pc_win = (0x0E * 0x8000) + (0xC65D - 0x8000)
+        self.assertEqual(self.rom_bytes[pc_win], 0x5C)  # JML
+        self.assertEqual(self.rom_bytes[pc_win + 4], 0xEA)  # NOP
+
+        win_addr = self.labels.get("Oracle_D7Farore_WindowType") or self.labels.get("D7Farore_WindowType")
+        self.assertIsNotNone(win_addr, "Missing symbol D7Farore_WindowType")
+        self.assertTrue(0x2EB000 <= win_addr < 0x2EB400, f"D7Farore_WindowType at ${win_addr:06X} outside $2EB000..$2EB3FF")
+
         # Default message table contains ONLY temporary $0138 + $FFFF terminator (no unapproved canon prose)
         tbl_snes = self.labels.get("Oracle_D7Farore_BeatMsgTable") or self.labels["D7Farore_BeatMsgTable"]
         tbl_pc = ((tbl_snes >> 16) & 0x7F) * 0x8000 + (tbl_snes & 0x7FFF)
@@ -332,6 +341,42 @@ class D7KydrogFaroreCompiledTests(unittest.TestCase):
             cpu.call(0x1ECF24, x=slot, long_call=False)
             self.assertIn("Sprite_ShowMessageUnconditional", cpu.stub_hits)
             self.assertEqual(cpu.get(SPR_ACTION + slot), 0x08)
+        finally:
+            cpu.close()
+
+    def test_d7_farore_window_type_forces_framed_box_only_in_d7(self):
+        cpu = self._cpu()
+        try:
+            # Set up 24-bit pointer at DP $04..$06 -> WRAM $7E:2000 containing [W:02] payload byte ($02)
+            cpu.word(0x0004, 0x2000)
+            cpu.put(0x0006, 0x7E)
+            cpu.put(0x7E2010, 0x02)
+
+            # Case 1: D7 ($040C == $18) + Farore rescue ($1CF0/$1CF1 == $0138) forces bordered window $00
+            cpu.put(DUNGEON_ID, 0x18)
+            cpu.word(0x1CF0, 0x0138)
+            cpu.put(0x1CD4, 0xFF)
+            cpu.word(0x1CDD, 0x0000)
+            cpu.call(0x0EC65D, y=0x0010, db=0x0E, long_call=False, m8=True, x8=False)
+            self.assertEqual(cpu.get(0x1CD4), 0x00)
+            self.assertEqual(cpu.get16(0x1CDD), 0x0011)
+            self.assertTrue(cpu.cpu.mf)
+            self.assertFalse(cpu.cpu.xf)
+
+            # Case 2: D7 ($040C == $18) + different message ($0139) preserves $02 from stream
+            cpu.word(0x1CF0, 0x0139)
+            cpu.put(0x1CD4, 0xFF)
+            cpu.call(0x0EC65D, y=0x0010, db=0x0E, long_call=False, m8=True, x8=False)
+            self.assertEqual(cpu.get(0x1CD4), 0x02)
+            self.assertEqual(cpu.get16(0x1CDD), 0x0011)
+
+            # Case 3: Non-D7 ($040C == $16) + msg $0138 preserves $02 from stream
+            cpu.put(DUNGEON_ID, 0x16)
+            cpu.word(0x1CF0, 0x0138)
+            cpu.put(0x1CD4, 0xFF)
+            cpu.call(0x0EC65D, y=0x0010, db=0x0E, long_call=False, m8=True, x8=False)
+            self.assertEqual(cpu.get(0x1CD4), 0x02)
+            self.assertEqual(cpu.get16(0x1CDD), 0x0011)
         finally:
             cpu.close()
 

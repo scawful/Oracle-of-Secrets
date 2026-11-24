@@ -63,10 +63,21 @@ class D7DragonShipPolishTests(unittest.TestCase):
             self.assertEqual(hdr["blockset"], 3, f"{rid} upper blockset must be 3")
             self.assertEqual(int(str(hdr["palette"]), 0), 5, f"{rid} upper palette must be 5")
 
-        # $0B5 fixes dead tag1=23 -> 0 and adds Farore's Light lit torches 0x120
+        # $0B5 fixes dead tag1=23 -> 0, clears vanilla Turtle Rock dark bit, removes glitchy 0x007C, adds 4x 0x120 torches
         self.assertEqual(int(str(rooms["0x0B5"]["header"]["tag1"]), 0), 0)
+        self.assertEqual(int(str(rooms["0x0B5"]["header"]["is_dark"]), 0), 0)
         b5_torches = [p for p in rooms["0x0B5"]["place"] if int(str(p["id"]), 0) == 0x120]
         self.assertEqual(len(b5_torches), 4)
+        b5_bad = [p for p in rooms["0x0B5"]["place"] if int(str(p["id"]), 0) == 0x07C]
+        self.assertEqual(b5_bad, [])
+
+        # $0C5 removes all 8x 0x0128 pew/bed rows and glitchy 0x007C vertical strip
+        c5_rems = set(rooms["0x0C5"]["remove_keys"])
+        for x in (18, 24, 30, 36):
+            for y in (43, 50):
+                self.assertIn(f"128@{x},{y}", c5_rems)
+        c5_bad = [p for p in rooms["0x0C5"]["place"] if int(str(p["id"]), 0) == 0x07C]
+        self.assertEqual(c5_bad, [])
 
         # $0A5 sets tag2 = 0x0A (Wizzrobe Coven full-clear shutter trigger)
         self.assertEqual(int(str(rooms["0x0A5"]["header"]["tag2"]), 0), 0x0A)
@@ -119,8 +130,11 @@ class D7DragonShipPolishTests(unittest.TestCase):
         self.assertEqual(ver["church_remaining"], 0)
         self.assertEqual(ver["key_drops_verified"], 7)
         self.assertEqual(ver["room_0B5_props"]["tag1"], 0)
+        self.assertEqual(ver["room_0B5_props"]["is_dark"], 0)
         self.assertEqual(ver["room_0A5_props"]["tag2"], 0x0A)
         self.assertEqual(ver["room_0A5_props"]["spriteset"], 0x24)
+        self.assertEqual([o for o in d7_mod.list_room_objects(self.z3ed, staged, "0x0B5") if o["id"] == 0x07C], [])
+        self.assertEqual([o for o in d7_mod.list_room_objects(self.z3ed, staged, "0x0C5") if o["id"] in (0x07C, 0x128)], [])
 
         # Confirm zero D7 sprite-sheet mismatches or VRAM collisions via compatibility auditor
         with tempfile.TemporaryDirectory(prefix="oos-d7-compat-") as td:

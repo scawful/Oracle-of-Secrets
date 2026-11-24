@@ -44,6 +44,40 @@ D7_ROOMS = (
     0xD4, 0xD5, 0xD6,
 )
 ROOMS_SPRITE_PTR_OPERAND_PC = 0x04C298
+ROOM_HEADER_PTR_OPERAND_PC = 0x00B5DD
+ROOM_HEADER_BANK_OPERAND_PC = 0x00B5E7
+
+
+def _snes_to_pc(snes_addr: int) -> int:
+    return ((snes_addr >> 16) & 0x7F) * 0x8000 + (snes_addr & 0x7FFF)
+
+
+def resolve_room_header_pc(rom_bytes: bytes, room_id: int) -> int:
+    """Resolve raw 14-byte room header PC offset via Bank $00 pointer table."""
+    tbl_snes = int.from_bytes(
+        rom_bytes[ROOM_HEADER_PTR_OPERAND_PC : ROOM_HEADER_PTR_OPERAND_PC + 3], "little"
+    )
+    hdr_bank = rom_bytes[ROOM_HEADER_BANK_OPERAND_PC]
+    tbl_pc = _snes_to_pc(tbl_snes)
+    hdr_off = int.from_bytes(rom_bytes[tbl_pc + room_id * 2 : tbl_pc + room_id * 2 + 2], "little")
+    return _snes_to_pc((hdr_bank << 16) | hdr_off)
+
+
+def read_room_header_dark_bit(rom_bytes: bytes, room_id: int) -> int:
+    hdr_pc = resolve_room_header_pc(rom_bytes, room_id)
+    return rom_bytes[hdr_pc] & 0x01
+
+
+def set_room_header_dark_bit(rom_path: Path, room_id: int, is_dark: bool) -> dict[str, Any]:
+    """Update only bit 0 of room header byte 0 (RMFADE $7EC005 dark-room flag)."""
+    guard_protected_path(rom_path)
+    raw = bytearray(rom_path.read_bytes())
+    hdr_pc = resolve_room_header_pc(bytes(raw), room_id)
+    before = raw[hdr_pc]
+    after = (before | 0x01) if is_dark else (before & ~0x01)
+    raw[hdr_pc] = after
+    rom_path.write_bytes(raw)
+    return {"hdr_pc": hex(hdr_pc), "before_byte0": hex(before), "after_byte0": hex(after)}
 
 
 def sha256_file(path: Path) -> str:
@@ -314,6 +348,9 @@ def apply_room_edits(
 
         for prop, raw_val in rspec.get("header", {}).items():
             val_int = int(str(raw_val), 0)
+            if prop == "is_dark":
+                set_room_header_dark_bit(rom, room_id, bool(val_int & 0x01))
+                continue
             hex_val = f"0x{val_int:02X}"
             run_cmd([
                 z3ed, "dungeon-set-room-property", f"--rom={rom}", f"--room={rid_hex}",
@@ -442,6 +479,17 @@ def verify_staged_rom(z3ed: str, rom: Path, recipe: dict[str, Any]) -> dict[str,
     d_b5 = describe_room(z3ed, rom, "0x0B5", include_objects=False)["properties"]
     if d_b5["tag1"] != 0:
         raise AssertionError(f"0x0B5 tag1 expected 0, got {d_b5['tag1']}")
+    if read_room_header_dark_bit(raw, 0x0B5) != 0:
+        raise AssertionError(f"0x0B5 raw header dark bit expected 0, got 1")
+    b5_glitch = [o for o in list_room_objects(z3ed, rom, "0x0B5") if o["id"] == 0x07C]
+    if b5_glitch:
+        raise AssertionError(f"0x0B5 still contains glitchy 0x007C objects: {b5_glitch}")
+
+    c5_objs = list_room_objects(z3ed, rom, "0x0C5")
+    c5_bad = [o for o in c5_objs if o["id"] in (0x07C, 0x128)]
+    if c5_bad:
+        raise AssertionError(f"0x0C5 still contains banned 0x007C/0x0128 objects: {c5_bad}")
+
     d_a5 = describe_room(z3ed, rom, "0x0A5", include_objects=False)["properties"]
     if d_a5["tag2"] != 0x0A:
         raise AssertionError(f"0x0A5 tag2 expected 0x0A, got {d_a5['tag2']}")
@@ -452,7 +500,7 @@ def verify_staged_rom(z3ed: str, rom: Path, recipe: dict[str, Any]) -> dict[str,
     return {
         "church_remaining": 0,
         "key_drops_verified": sum(len(v) for v in found_drops.values()),
-        "room_0B5_props": d_b5,
+        "room_0B5_props": {**d_b5, "is_dark": read_room_header_dark_bit(raw, 0x0B5)},
         "room_0A5_props": d_a5,
         "dungeon_doctor_status": doc_json.get("status", "ok"),
         "dungeon_key_balance_status": kb_json.get("status", "ok"),
