@@ -57,6 +57,14 @@ And an additional 3 banks at the end of the 2.0MB 0x1E8000 to 0x1FFFFF
     Native special-overworld terrain streams (descriptor entries 210-213), editor-owned
     Yaze native Save reuses every byte no live stream covers: no ASM or other allocation
 
+0x324000 - 0x327FFF: 0.5 Bank
+    World-1 (Eon Abyss $40-$7F) Expanded Tile16 table LOW 0x000..0x7FF (OOST v1, Bank $64:C000-$64:FFFF)
+    Editor-owned 2048 x 8-byte Tile16 definitions; no ASM allocation
+
+0x33C000 - 0x33FFFF: 0.5 Bank
+    World-1 (Eon Abyss $40-$7F) Expanded Tile16 table HIGH 0x800..0xFFF (OOST v1, Bank $67:C000-$67:FFFF)
+    Editor-owned 2048 x 8-byte Tile16 definitions; no ASM allocation
+
 0x2E0000 - 0x2E7FFF: 1 Bank
     Pot-item lists (bank $5C), read by RevealPotItem through the operand at $01:E6C8
     Editor-owned 0x2E0000-0x2E7FFE; FFFF pad terminator at 0x2E7FFE; no ASM allocation

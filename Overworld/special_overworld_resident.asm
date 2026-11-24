@@ -61,6 +61,29 @@ macro LyraResidentWord(name, old, quadrant, source, full, destination)
 <name>:
     ; Fast native bypass for LW/DW (< $80): preserves C/V/D/I, sets N/Z from A.
     LDA.l $7E008A : AND.w #$0080 : BNE ?special
+if defined("ABYSS_TILE16_BANK_ACTIVE")
+if <full> == 1
+  if <quadrant> == $0000
+    JML AbyssTile16_Full0|$800000
+  elseif <quadrant> == $0002
+    JML AbyssTile16_Full1|$800000
+  elseif <quadrant> == $0004
+    JML AbyssTile16_Full2|$800000
+  else
+    JML AbyssTile16_Full3|$800000
+  endif
+else
+  if <quadrant> == $0000
+    JML AbyssTile16_Read0|$800000
+  elseif <quadrant> == $0002
+    JML AbyssTile16_Read2|$800000
+  elseif <quadrant> == $0004
+    JML AbyssTile16_Read4|$800000
+  else
+    JML AbyssTile16_Read6|$800000
+  endif
+endif
+else
 if <full> == 1
     LDA.w <old>, Y
     STA.l <destination>, X
@@ -68,6 +91,7 @@ else
     LDA.l <old>, X
 endif
     RTL
+endif
 ?special:
     PHP : PHD : PEA.w $0000 : PLD : CLD
 if <full> == 1

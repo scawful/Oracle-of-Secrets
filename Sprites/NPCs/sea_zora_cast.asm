@@ -765,6 +765,6 @@ assert IndigoGoZoras_PaletteEnd-IndigoGoZoras_PaletteStart == 30, "IndigoGoZoras
 
 SeaZoraCast_Bank67End:
 print "SeaZoraCast Bank $67 end PC: ", pc, " (", dec(SeaZoraCast_Bank67End-SeaZoraCast_Bank67Start), " bytes)"
-assert pc() <= $680000, "SeaZoraCast exceeded reserved Bank $67 ($678000-$67FFFF)"
+assert pc() <= $67C000, "SeaZoraCast exceeded lower Bank $67 slice ($678000-$67BFFF; $67C000+ is OOST World-1 Tile16 hi)"
 
 pullpc

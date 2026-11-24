@@ -116,6 +116,7 @@ namespace Oracle
   endif
 
   if !DISABLE_OVERWORLD == 0
+    !ABYSS_TILE16_BANK_ACTIVE = 1
     %log_section("Overworld", !LOG_OVERWORLD)
     incsrc "Overworld/colorsub_lut.asm"
     incsrc "Overworld/overworld.asm"
@@ -530,6 +531,11 @@ namespace off
 ; Relocated graphics sheet pointer table (copies the base ROM rows).
 incsrc "Core/gfx_sheet_table.asm"
 incsrc "Core/link_sheet_patch.asm"
+
+; OOST v1 dedicated World-1 (Eon Abyss) Tile16 bank header & hooks ($0F:FF10, Banks $64/$67, code $6A:F000).
+if !DISABLE_OVERWORLD == 0
+  incsrc "Overworld/abyss_tile16_bank.asm"
+endif
 
 ; Source-owned compressed sheets patch their streams and rows of the table above.
 incsrc "Core/Generated/source_sprite_sheets/sheet_overrides.asm"

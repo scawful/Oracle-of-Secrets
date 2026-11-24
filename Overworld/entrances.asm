@@ -71,6 +71,8 @@ Overworld_UseEntrance:
 if !SPECIAL_OVERWORLD_SEMANTIC_ENABLED == 1
     #Lyra_SemanticEntranceSite2:
     JSL Lyra_SemanticEntrance2
+elseif defined("ABYSS_TILE16_BANK_ACTIVE")
+    JSL AbyssTile16_Read2|$800000
 else
     LDA.l Map16Definitions+2, X
 endif
@@ -92,6 +94,8 @@ endif
 if !SPECIAL_OVERWORLD_SEMANTIC_ENABLED == 1
     #Lyra_SemanticNeighborSite0:
     JSL Lyra_SemanticNeighbor0
+elseif defined("ABYSS_TILE16_BANK_ACTIVE")
+    JSL AbyssTile16_Read0|$800000
 else
     LDA.l Map16Definitions+0, X
 endif
@@ -215,6 +219,9 @@ if !SPECIAL_OVERWORLD_SEMANTIC_ENABLED == 1
   #Lyra_SemanticPlainSite6:
   JSL Lyra_SemanticEntrance6 : AND.w #$01FF : STA.b $02
   .door_words_ready
+elseif defined("ABYSS_TILE16_BANK_ACTIVE")
+  JSL AbyssTile16_Read4|$800000 : AND.w #$01FF : STA.b $00
+  JSL AbyssTile16_Read6|$800000 : AND.w #$01FF : STA.b $02
 else
   LDA.l Map16Definitions+4, X : AND.w #$01FF : STA.b $00
   LDA.l Map16Definitions+6, X : AND.w #$01FF : STA.b $02

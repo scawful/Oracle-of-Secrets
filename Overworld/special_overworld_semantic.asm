@@ -153,8 +153,12 @@ Lyra_SemanticCollisionWord:
     PLX
 .fast_native:
     PLP
+if defined("ABYSS_TILE16_BANK_ACTIVE")
+    JML AbyssTile16_Read0|$800000
+else
     LDA.l !LYRA_CURRENT_MAP16_DEFINITIONS, X
     RTL
+endif
 Lyra_SemanticCollisionWord_End:
 
 ; Explicit foreground query: A=raw terrain byte offset, X=Tile16*8+quadrant*2.
@@ -197,8 +201,12 @@ Lyra_SemanticTerrainSourceWord:
 .fast_native:
     PLA
     PLP
+if defined("ABYSS_TILE16_BANK_ACTIVE")
+    JML AbyssTile16_Read0|$800000
+else
     LDA.l !LYRA_CURRENT_MAP16_DEFINITIONS, X
     RTL
+endif
 Lyra_SemanticTerrainSourceWord_End:
 
 ; Entrance/trigger readers keep their original terrain offset in Y; the
