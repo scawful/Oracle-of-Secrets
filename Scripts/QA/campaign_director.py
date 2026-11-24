@@ -15,6 +15,7 @@ from campaign_screen import visible_controls
 from campaign_model import CampaignModelError, INPUT_BUTTONS
 from campaign_harbor import harbor_passage
 from campaign_intro import DOCKS, DOCKS_ROUTE_ROMS, UPPER_CABIN, WEST_ROOM, east_rail, village_passage
+from campaign_origins import origins_approach
 
 DIRECTIONS = ("up", "down", "left", "right")
 BUTTONS = (*DIRECTIONS, "a", "b", "x", "y", "l", "r", "start", "select", "neutral")
@@ -562,7 +563,7 @@ class CampaignDirector:
         if module in (0x12, 0x1B):
             # The game loads a spawn after a death. Timed inputs and waypoints
             # earned before the death no longer describe the player's position.
-            for key in ("docks_passage", "village_passage", "harbor", "east_rail",
+            for key in ("docks_passage", "village_passage", "harbor", "east_rail", "origins",
                         "rail_witness", "recovery", "walk_plan", "motor"):
                 self.memory.pop(key, None)
             if module == 0x12:
@@ -620,6 +621,18 @@ class CampaignDirector:
             return control("a", "advance dialogue", f"Message 0x{state['message']:03X} is active.",
                            "Advance the message.", 3, 16)
         self.memory.pop("active_line", None)
+        flags = capture.get("observer", {}).get("flags", {})
+        seeks_origins = (requested_kind == "credits" or (requested_kind, requested_value) in (
+            ("stop", "S0"), ("item", "moon_pearl")))
+        if (not route and seeks_origins and state["game_state"] == 2
+                and flags.get("eon_owl", 0) & 1 and "moon_pearl" not in capture["observer"]["inventory"]
+                and (self.memory.get("origins") or (module == 9 and state["area"] == 0x40))):
+            passage = origins_approach(runtime, state, self.memory.setdefault("origins", {}), self.atlas, capacity)
+            if passage:
+                if "action" in passage:
+                    self.memory.pop("visual_detour", None)
+                    self.memory.pop("visual_errors", None)
+                return passage
         if boat_route and module == 0x15 and state["sub"] in (7, 8) and state["game_state"] == 2:
             return control("a", "advance story scene", "The story scene is waiting for input.",
                            "Advance the scene and observe the next screen.", 4, 24)

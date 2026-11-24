@@ -102,6 +102,18 @@ class DirectorTest(unittest.TestCase):
         self.assertNotIn("docks_passage", memory)
         self.assertNotIn("recovery", memory)
 
+    def test_owl_route_resumes_before_an_old_visual_detour(self):
+        memory = {"visual_detour": {"remaining": 4}, "visual_errors": 3}
+        player = director.CampaignDirector(self.config(until="stop:s0"), memory)
+        sample = self.floor(area=0x40, game_state=2, saved_world=0x40)
+        sample["observer"]["flags"].update(follower=0, eon_owl=1)
+        route_control = director.control("down", "descend pyramid", "The owl spoke.", "Reach the lower path.")
+        with patch.object(director, "origins_approach", return_value=route_control) as approach:
+            self.assertEqual(player.informed(Mock(), sample, b"", [], 20, 1), route_control)
+            approach.assert_called_once()
+        self.assertNotIn("visual_detour", memory)
+        self.assertNotIn("visual_errors", memory)
+
     def test_repeated_dialogue_frames_count_as_a_single_opening(self):
         player = director.CampaignDirector(self.config(), {})
         sample = self.floor()["state"]
