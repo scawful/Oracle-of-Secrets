@@ -1,5 +1,6 @@
 """Session records, profile trim, stale-endpoint gc and the pinned agent runtime."""
 import base64
+import hashlib
 import importlib.util
 import json
 import os
@@ -8,6 +9,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
 REPO = Path(__file__).resolve().parents[1]
 NATIVE = REPO / "Scripts/Agents/native_session.py"
@@ -185,6 +188,69 @@ class BookmarkCaptureTests(unittest.TestCase):
         self.assertEqual(row["kind"], "non_atomic_sample")
         self.assertEqual(json.loads((target / "samples.jsonl").read_text()), row)
         self.assertTrue((target / row["image"]).read_bytes().startswith(self.evidence.PNG))
+
+
+    def test_owner_keeps_sampling_with_bounded_files_after_history_fills(self):
+        native = load("native_recording_test", NATIVE)
+        record = {}
+        indexes = []
+        socket = "/tmp/mesen2-test.sock"
+        current = 0
+
+        def update(instance, mutate):
+            mutate(record)
+            indexes.append(dict(record["recording"]))
+
+        def send(command, params, timeout):
+            if command == "ROMINFO":
+                data = {"sha1": "1" * 40}
+            elif command == "STATE":
+                data = {"frame": 100 + current}
+            elif command == "SCREENSHOT":
+                data = base64.b64encode(native.evidence.PNG + bytes([current])).decode()
+            else:
+                self.fail(f"Unexpected active command: {command}")
+            return {"success": True, "data": data}
+
+        def wait(seconds):
+            nonlocal current
+            current += 1
+
+        stop = SimpleNamespace(is_set=lambda: current == 5, wait=wait)
+        session = SimpleNamespace(
+            registry=SimpleNamespace(entries=lambda: [{"pid": 42, "socket": socket}]),
+            run_dir=self.root, instance="test", log=self.fail,
+        )
+        with (patch.object(native, "owns_endpoint", return_value=True),
+              patch.object(native.records, "update", side_effect=update),
+              patch.object(native.evidence, "connect", return_value=SimpleNamespace(send_command=send)),
+              patch.object(native.evidence, "SAMPLE_LIMIT", 2),
+              patch.object(native.time, "monotonic", side_effect=lambda: current * 10.0)):
+            native.record_samples(session, stop)
+
+        self.assertEqual([row["frame"] for row in indexes], [100, 101, 102, 103, 104])
+        self.assertEqual([row["retention"] for row in indexes], ["archived"] * 2 + ["live_only"] * 3)
+        latest = record["native_samples"][socket]
+        self.assertEqual(latest, record["recording"])
+        archive = Path(latest["path"])
+        history = [json.loads(line) for line in archive.read_text().splitlines()]
+        self.assertEqual([row["sample_number"] for row in history], [1, 2])
+        self.assertEqual([row["image"] for row in history], ["frame-0001.png", "frame-0002.png"])
+        self.assertEqual(
+            [(archive.parent / row["image"]).read_bytes() for row in history],
+            [native.evidence.PNG + b"\x00", native.evidence.PNG + b"\x01"],
+        )
+        live = json.loads(Path(latest["latest_sample"]).read_text())
+        self.assertEqual(live["sample_number"], latest["sample_number"])
+        self.assertEqual(live["state"]["frame"], 104)
+        image = Path(latest["latest_image"]).read_bytes()
+        self.assertEqual(image, native.evidence.PNG + b"\x04")
+        self.assertEqual(live["image_sha256"], hashlib.sha256(image).hexdigest())
+        self.assertEqual(latest["image_sha256"], live["image_sha256"])
+        self.assertEqual(
+            sorted(path.name for path in archive.parent.iterdir()),
+            ["frame-0001.png", "frame-0002.png", "live.json", "live.png", "samples.jsonl"],
+        )
 
 
 class TrimAndGcTests(unittest.TestCase):

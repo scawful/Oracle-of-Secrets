@@ -147,18 +147,38 @@ def bookmark(client, folder, *, name, provenance, session, endpoint, at, still_o
             shutil.rmtree(staging)
 
 
+def replace_sample_file(path, contents):
+    """Publish a live file without exposing partial reads."""
+    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".sample-", delete=False) as staging:
+        pending = Path(staging.name)
+        try:
+            staging.write(contents)
+            staging.close()
+            pending.replace(path)
+        finally:
+            pending.unlink(missing_ok=True)
+
+
 def sample(client, directory, number, at, *, identity=None):
-    """Passive sample. State and image may span frames while the core runs."""
+    """Retain early samples, then replace only the explicitly live observation."""
     started = time.monotonic()
     state = command(client, "STATE", timeout=0.75)
     data = screenshot(client, timeout=0.75)
     directory.mkdir(parents=True, exist_ok=True)
-    rule = f"frame-{number:04d}.png"
-    (directory / rule).write_bytes(data)
-    entry = {"at": at, "state": state, "image": rule, "kind": "non_atomic_sample",
+    archived = number <= SAMPLE_LIMIT
+    image = f"frame-{number:04d}.png" if archived else "live.png"
+    entry = {"at": at, "state": state, "image": image, "kind": "non_atomic_sample",
+             "sample_number": number, "retention": "archived" if archived else "live_only",
              "sample_seconds": round(time.monotonic() - started, 3)}
     if identity:
         entry["identity"] = identity
-    with (directory / "samples.jsonl").open("a", encoding="utf-8") as journal:
-        journal.write(json.dumps(entry, separators=(",", ":")) + "\n")
+    if archived:
+        (directory / image).write_bytes(data)
+        with (directory / "samples.jsonl").open("a", encoding="utf-8") as journal:
+            journal.write(json.dumps(entry, separators=(",", ":")) + "\n")
+    else:
+        # This digest lets a reader detect rollover between separate JSON and PNG reads.
+        entry["image_sha256"] = hashlib.sha256(data).hexdigest()
+        replace_sample_file(directory / image, data)
+        replace_sample_file(directory / "live.json", (json.dumps(entry, separators=(",", ":")) + "\n").encode())
     return entry

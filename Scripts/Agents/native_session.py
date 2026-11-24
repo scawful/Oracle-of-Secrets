@@ -368,7 +368,7 @@ def record_samples(session, stop: threading.Event) -> None:
             key = (entry["pid"], socket)
             count = counts.get(key, 0)
             now = time.monotonic()
-            if (stop.is_set() or count >= evidence.SAMPLE_LIMIT
+            if (stop.is_set()
                     or now - last_read.get(key, -float("inf")) < (evidence.SAMPLE_INTERVAL if count else 1)
                     or not owns_endpoint(entry)):
                 continue
@@ -382,7 +382,11 @@ def record_samples(session, stop: threading.Event) -> None:
                 last_error.pop(key, None)
                 index = {"path": str((directory / "samples.jsonl").resolve()),
                          "kind": "sampled_frames", "frame": row["state"].get("frame"),
-                         "latest_image": str((directory / row["image"]).resolve()), "at": row["at"]}
+                         "latest_image": str((directory / row["image"]).resolve()), "at": row["at"],
+                         "retention": row["retention"], "sample_number": row["sample_number"]}
+                if row["retention"] == "live_only":
+                    index["latest_sample"] = str((directory / "live.json").resolve())
+                    index["image_sha256"] = row["image_sha256"]
 
                 def index_sample(record):
                     record.setdefault("native_samples", {})[socket] = index
