@@ -161,12 +161,50 @@ def door_chars(base: bytes) -> set[int]:
     return out
 
 
+def _decode_d4_fallback_13(data: bytes, pos: int) -> int:
+    fallback = data[pos:pos + 13]
+    if (
+        len(fallback) != 13
+        or fallback[0] != 0xBF
+        or fallback[4:7] != bytes.fromhex("85 B8 BF")
+        or fallback[10:] != bytes.fromhex("85 B7 6B")
+    ):
+        raise ValueError("unsupported compiled D4 fallback")
+    table = int.from_bytes(fallback[7:10], "little")
+    if int.from_bytes(fallback[1:4], "little") != table + 1:
+        raise ValueError("compiled D4 fallback pointer operands disagree")
+    return table
+
+
+def _decode_d4_fallback(data: bytes, pos: int) -> int:
+    """Decode D4Water_SelectObjects.original (inline or JML OOSR2_SelectObjects)."""
+    if pos < len(data) and data[pos] == 0xBF:
+        return _decode_d4_fallback_13(data, pos)
+    if pos + 4 <= len(data) and data[pos] == 0x5C:
+        target = int.from_bytes(data[pos + 1:pos + 4], "little")
+        if target & 0xFFFF < 0x8000 or (target >> 16) & 0x7F >= 0x7E:
+            raise ValueError("unsupported compiled D4 fallback target")
+        tp = snes_pc(target)
+        if tp + 36 > len(data):
+            raise ValueError("unsupported compiled D4 fallback target")
+        if (
+            data[tp:tp + 10] != bytes.fromhex("E0 C0 03 90 12 E0 F0 03 B0 0D")
+            or data[tp + 10] != 0xBF
+            or data[tp + 14:tp + 17] != bytes.fromhex("85 B8 BF")
+            or data[tp + 20:tp + 23] != bytes.fromhex("85 B7 6B")
+            or int.from_bytes(data[tp + 11:tp + 14], "little") != int.from_bytes(data[tp + 17:tp + 20], "little") + 1
+        ):
+            raise ValueError("unsupported compiled OOSR2_SelectObjects dispatch")
+        return _decode_d4_fallback_13(data, tp + 23)
+    raise ValueError("unsupported compiled D4 fallback")
+
+
 def room_object_table(data: bytes, rooms: list[int]) -> int:
     """Read the vanilla table or the qualified D4 fallback, never its NOP operand.
 
-    Same two exact compiled dispatch shapes as Yaze room.cc's
-    GetObjectPointerTablePc. D4 state rooms need state-specific inspection;
-    a kit claiming one is refused instead of silently using its fallback.
+    Same exact compiled dispatch shapes as Yaze room.cc's GetObjectPointerTablePc
+    (including OOSR v2 JML OOSR2_SelectObjects). D4 state rooms need state-specific
+    inspection; a kit claiming one is refused instead of silently using its fallback.
     """
     op = snes_pc(OBJ_PTR_LOAD)
     if data[op] == 0xBF:
@@ -175,21 +213,18 @@ def room_object_table(data: bytes, rooms: list[int]) -> int:
         hook, dispatcher = snes_pc(0x018745), snes_pc(0x508000)
         if data[hook:hook + 12] != bytes.fromhex("22 00 80 50 EA EA EA EA EA EA EA EA"):
             raise ValueError("unsupported compiled room-object loader")
-        layouts = (("AF A0 00 7E C9 25 00 F0 12 C9 37 00 F0 35", {0x25, 0x37}),
-                   ("AF A0 00 7E C9 25 00 F0 17 C9 26 00 F0 3A C9 37 00 F0 59", {0x25, 0x26, 0x37}))
+        layouts = (
+            ("AF A0 00 7E C9 25 00 F0 12 C9 37 00 F0 35", {0x25, 0x37}),
+            ("AF A0 00 7E C9 25 00 F0 17 C9 26 00 F0 3A C9 37 00 F0 59", {0x25, 0x26, 0x37}),
+            ("AF A0 00 7E C9 25 00 F0 0E C9 26 00 F0 31 C9 37 00 F0 50", {0x25, 0x26, 0x37}),
+        )
         for prefix, state_rooms in layouts:
             signature = bytes.fromhex(prefix)
             if data[dispatcher:dispatcher + len(signature)] != signature:
                 continue
             if set(rooms) & state_rooms:
                 raise ValueError("kit floor ownership requires D4 state-specific room inspection")
-            p = dispatcher + len(signature)
-            fallback = data[p:p + 13]
-            if len(fallback) != 13 or fallback[0] != 0xBF or fallback[4:7] != bytes.fromhex("85 B8 BF") or fallback[10:] != bytes.fromhex("85 B7 6B"):
-                raise ValueError("unsupported compiled D4 fallback")
-            table = int.from_bytes(fallback[7:10], "little")
-            if int.from_bytes(fallback[1:4], "little") != table + 1:
-                raise ValueError("compiled D4 fallback pointer operands disagree")
+            table = _decode_d4_fallback(data, dispatcher + len(signature))
             break
         else:
             raise ValueError("unsupported compiled D4 dispatch")
@@ -201,19 +236,21 @@ def room_object_table(data: bytes, rooms: list[int]) -> int:
 def _d4_state_room_pointers(data: bytes) -> tuple[int, dict[int, list[int]]]:
     """Decode D4Water_SelectObjects ($50:8000) to inspect all water-state room pointers."""
     hook, disp = snes_pc(0x018745), snes_pc(0x508000)
-    prefix = bytes.fromhex("AF A0 00 7E C9 25 00 F0 17 C9 26 00 F0 3A C9 37 00 F0 59")
-    if (
-        len(data) < disp + 128
-        or data[hook:hook + 12] != bytes.fromhex("22 00 80 50 EA EA EA EA EA EA EA EA")
-        or data[disp:disp + len(prefix)] != prefix
-    ):
+    if len(data) < disp + 128 or data[hook:hook + 12] != bytes.fromhex("22 00 80 50 EA EA EA EA EA EA EA EA"):
         raise ValueError("kit floor ownership requires D4 state-specific room inspection")
-    fb = data[disp + len(prefix):disp + len(prefix) + 13]
-    if len(fb) != 13 or fb[0] != 0xBF or fb[4:7] != bytes.fromhex("85 B8 BF") or fb[10:] != bytes.fromhex("85 B7 6B"):
-        raise ValueError("unsupported compiled D4 fallback")
-    table = int.from_bytes(fb[7:10], "little")
-    if int.from_bytes(fb[1:4], "little") != table + 1:
-        raise ValueError("compiled D4 fallback pointer operands disagree")
+
+    legacy_prefix = bytes.fromhex("AF A0 00 7E C9 25 00 F0 17 C9 26 00 F0 3A C9 37 00 F0 59")
+    oosr2_prefix = bytes.fromhex("AF A0 00 7E C9 25 00 F0 0E C9 26 00 F0 31 C9 37 00 F0 50")
+    if data[disp:disp + len(legacy_prefix)] == legacy_prefix:
+        prefix = legacy_prefix
+        dam, res, spill = disp + 32, disp + 72, disp + 108
+    elif data[disp:disp + len(oosr2_prefix)] == oosr2_prefix:
+        prefix = oosr2_prefix
+        dam, res, spill = disp + 23, disp + 63, disp + 99
+    else:
+        raise ValueError("kit floor ownership requires D4 state-specific room inspection")
+
+    table = _decode_d4_fallback(data, disp + len(prefix))
 
     def decode_ptr_load(pos: int) -> int:
         # REP #$20; LDA.w #ptr>>8; STA.b $B8; LDA.w #ptr; STA.b $B7; RTL
@@ -228,7 +265,6 @@ def _d4_state_room_pointers(data: bytes) -> tuple[int, dict[int, list[int]]]:
             raise ValueError("kit floor ownership requires D4 state-specific room inspection")
         return (b[4] << 16) | (b[3] << 8) | b[8]
 
-    dam, res, spill = disp + 32, disp + 72, disp + 108
     if (
         data[dam:dam + 12] != bytes.fromhex("E2 20 64 AD AF 11 F4 7E 29 04 F0 0D")
         or data[dam + 25:dam + 27] != bytes.fromhex("64 AD")
