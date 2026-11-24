@@ -39,6 +39,10 @@ an unchanged ROM hash ends verification. CI edits need exact-commit CI and revie
 of removed/loosened checks. No routine full suite or repeated independent reviews.
 Proven art/layout handlers use render + affected-data checks; novel behavior gets a focused check.
 PRs state required build-receipt results and the relevant native scenario/fixtures.
+Changes to versioned tables, editor-facing hooks or multi-file generators must follow
+the [expansion verification rules](Docs/Technical/StyleGuide.md#56-expansion-verification).
+Report the tool revision, ROM role, declared capacity, decoded count and skipped IDs
+when claiming coverage. An unsupported descriptor must fail before a success report or write.
 A build/test result must keep its exit status: nothing after it (`| tail`, `; echo`, `|| true`).
 Trim output with `CMD > /tmp/oos-check.log 2>&1; rc=$?; tail -30 /tmp/oos-check.log; (exit $rc)`.
 

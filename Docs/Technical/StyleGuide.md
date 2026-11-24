@@ -363,6 +363,14 @@ Routines called from multiple contexts (e.g. Oracle_CheckIfNight from ZSCustomOv
 4. Regenerate `Config/feature_flags.asm` with `Scripts/Build/set_feature_flags.py`.
 5. Test that the flag-off build is byte-identical to the baseline.
 
+### 5.6 Expansion verification
+
+1. **Test the bytes each reader actually opens.** Identify the editable input and its compiled image by SHA-256. If assembly replaces a table load with a hook, inspect the opcode before reading its operand. For example, the editable room-header lookup at `$01:B5DC` uses `LDA.l table,X`. On compiled OOSR v2 it uses `JSL` to a dispatcher. Resolve the table from the supported layout and check that both images identify the same room header.
+2. **Count what the command decoded.** Use the shared layout resolver for each toolchain. Exercise its production command on the last legacy ID, the first and last expanded IDs, the first out-of-range ID, and an unknown version. For OOSR v2 include both sides of the second split at `$13F/$140`. Report capacity, readable entries and skipped IDs. A zero OOSR header pointer identifies an empty room slot. An invalid table, unknown version or unrecognized dispatcher must return an error before reporting coverage or opening an output for writing.
+3. **Prove what the editor can save.** For a writer or format change, edit a populated high ID on a private copy, save, reopen and read that same ID through the editor. Compare its low-byte alias and adjacent rows before and after. Record the editor revision and the changed byte spans. Use a headless read-only result for a read-only claim.
+4. **Check the full hook span and processor state.** Include branch bytes and padding in a source-scanned hook's `protected_size`. Where the continuation is fixed, assert its address after the last byte. For disassembler changes compare instruction lengths with z3dk's opcode table in all four M/X width combinations. A long relative branch has a signed 16-bit displacement and stays in the same program bank.
+5. **Validate every generated output before replacing any.** Check tile ownership, encode/decode round trips and the total bank budget for the whole set. Exercise a late validation failure with existing outputs present and compare their bytes afterward. On success, regenerate twice or compare every output with its tracked counterpart.
+
 ## 6. Comments and Documentation
 
 ### 6.1 Section Dividers
@@ -544,9 +552,9 @@ LDA.l OOSPROG : AND.b #$01 : BEQ .not_complete
 
 ### 10.3 After Writing Code
 
-1. **Run build** - Use `mcp__book-of-mudora__dev_ops(action="build")`
-2. **Run lint** - Use `mcp__book-of-mudora__dev_ops(action="lint")`
-3. **Verify in emulator** - Test before marking complete
+1. Select the verification tier in the repository's `AGENTS.md`. Build ASM with `Scripts/Build/build_rom.sh` in the authorized checkout and run `python3 Scripts/Build/check_zscream_overlap.py` against the resulting symbols.
+2. Record the build receipt, relevant byte changes and the result of the focused scenario required by that tier. Identify which checks used a static reader, CPU harness, native emulator or editor save/reopen.
+3. Commit checks must validate the Git index. When changing a staged-file check, test with different bytes in the index and the working copy.
 
 ---
 
