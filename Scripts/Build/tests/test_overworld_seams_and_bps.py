@@ -451,7 +451,20 @@ class TestShowcaseSrm(unittest.TestCase):
             self.assertEqual(p_blk[0x412], 0xFF)      # TravelSpotsVisited = $FF
             self.assertEqual(p_blk[0x438], 0x7F)      # SpecialTravelSpotsVisited = $7F
             self.assertEqual(p_blk[0x439], 0x01)      # KORL_Unlocked (King of Red Lions)
+            self.assertEqual(p_blk[0x43A], 0xFF)      # AbyssTravelSpotsVisited = $FF
+            self.assertEqual(p_blk[0x3B1], 0xBF)      # SongBits active + all 6 songs
             self.assertEqual(p_blk[0x3B2], 0xA5)      # SkySoaringLearned = $A5
+            self.assertEqual(p_blk[0x3C3], 0x83)      # SlingshotBowFlags (Init|Slingshot|FullBow)
+            self.assertEqual(p_blk[0x3A1], 0x3F)      # FOUNDRINGS
+            self.assertEqual(p_blk[0x45A], 0x01)      # ClockworkBeetleOwned
+            self.assertEqual(p_blk[0x45B], 0x01)      # SwitchHookCol21Owned
+            self.assertEqual(p_blk[0x45C], 0x01)      # LensOfTruthOwned
+            self.assertEqual(p_blk[0x45D], 0x01)      # TempestHarpOwned
+            self.assertEqual(p_blk[0x466], 0x01)      # StalfosMaskOwned
+            self.assertEqual(p_blk[0x467], 0x01)      # FrogMaskOwned
+            self.assertEqual(p_blk[0x468], 0x01)      # FierceDeityMaskOwned
+            self.assertEqual(p_blk[0x469], 0x07)      # FOUNDRINGS_EX
+            self.assertEqual(p_blk[0x46A], 0x07)      # MAGICRINGS_EX
             self.assertEqual(p_blk[0x3C6] & 0x80, 0)  # Part0Storm clear
 
         # Slot-specific assertions
@@ -459,6 +472,11 @@ class TestShowcaseSrm(unittest.TestCase):
         self.assertEqual(s1[0x3CA], 0x00)  # Light World
         self.assertEqual(s1[0x3C8], 0x00)  # Link's House
         self.assertEqual(s1[0x359], 0x02)  # Master Sword
+        self.assertEqual(s1[0x36C], 0xA0)  # 20 Hearts max
+        self.assertEqual(s1[0x36D], 0xA0)  # 20 Hearts current
+        self.assertEqual(s1[0x3A8], 0x09)  # Fierce Deity Mask on R
+        self.assertEqual(s1[0x3BA], 0x1F)  # Clockwork Beetle on Y
+        self.assertEqual(s1[0x3BB], 0x22)  # Tempest Harp on X
         self.assertEqual(s1[0x3C4], 0x00)  # RichardQuestFlags fresh
         self.assertEqual(s1[0x439], 0x01)  # KORL_Unlocked
 
@@ -467,13 +485,21 @@ class TestShowcaseSrm(unittest.TestCase):
         self.assertEqual(s2[0x3C5], 0x02)  # GameState=2 (GoronCheckpoint compatible)
         self.assertEqual(s2[0x3C8], 0x07)  # Outdoors East Kalyxo checkpoint
         self.assertEqual(s2[0x3CC], 0x00)  # No follower (Boat compatible)
+        self.assertEqual(s2[0x3A8], 0x02)  # Zora Mask on R
+        self.assertEqual(s2[0x3BA], 0x20)  # Switch Hook on Y
+        self.assertEqual(s2[0x3BB], 0x0D)  # Ocarina on X
         self.assertEqual(s2[0x439], 0x01)  # KORL_Unlocked
+        self.assertEqual(s2[0x481], 0xA4)  # JabuMawOpen
 
         s3 = srm_a[0xA00:0xF00]
         self.assertEqual(s3[0x3CA], 0x40)  # Eon Abyss Dark World
         self.assertEqual(s3[0x3C5], 0x03)  # FaroreRescued -> AbyssSpawnMenu
         self.assertEqual(s3[0x37A], 0x7F)  # D1-D7 Essences complete
+        self.assertEqual(s3[0x3A8], 0x07)  # Stalfos Mask on R
+        self.assertEqual(s3[0x3BA], 0x21)  # Lens of Truth on Y
+        self.assertEqual(s3[0x3BB], 0x1F)  # Clockwork Beetle on X
         self.assertEqual(s3[0x3D4], 0x03)  # MakuTree Met + Maku Seed
+        self.assertEqual(s3[0x481], 0xA4)  # JabuMawOpen
 
     def test_validate_rejects_bad_checksum_or_mirror(self) -> None:
         good = bytearray(gsrm.build_showcase_srm())

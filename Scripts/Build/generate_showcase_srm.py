@@ -184,12 +184,13 @@ def _common_showcase_kit() -> tuple[dict[int, int], dict[int, int]]:
         0x7EF396: 0xFF,  # TingleMaps (all owned)
         0x7EF398: 0xFF,  # DungeonScrolls translated
         0x7EF39E: 0x02,  # IntroState done
-        # Extended SRAM ($7EF3A1-$7EF3C4)
-        0x7EF3A2: 0x3F,  # MAGICRINGS (all 6 rings owned)
+        # Extended SRAM ($7EF3A1-$7EF480)
+        0x7EF3A1: 0x3F,  # FOUNDRINGS (all 6 core rings found)
+        0x7EF3A2: 0x3F,  # MAGICRINGS (all 6 core rings owned)
         0x7EF3A3: 0x02,  # RingSlot1 = Power Ring
         0x7EF3A6: 0x01,  # PortalRodOwned
         0x7EF3A7: 0x03,  # EonOwlFlags (both talks done)
-        0x7EF3A8: 0x06,  # BoundMask = 6 (Garo Mask ready on R)
+        0x7EF3A8: 0x09,  # BoundMask = 9 (Fierce Deity Mask ready on R)
         0x7EF3A9: 0x01,  # GoldstarOwned
         0x7EF3AA: 0xA5,  # GoldstarInventoryVersion migrated
         0x7EF3AB: 0x03,  # SavedOcarinaSong = 3 (Song of Soaring)
@@ -198,24 +199,41 @@ def _common_showcase_kit() -> tuple[dict[int, int], dict[int, int]]:
         0x7EF3AE: 0x01,  # GustJarOwned (SwitchHookOwned alias)
         0x7EF3AF: 0x01,  # GaroMaskOwned
         0x7EF3B0: 20,    # BombchuAmmo
+        0x7EF3B1: 0xBF,  # SongBits (!SongBit_Active | all 6 songs)
         0x7EF3B2: 0xA5,  # SkySoaringLearned (!SKY_SOARING_LEARNED)
         0x7EF3B9: 0x01,  # ItemBindingSavedVersion = 1
-        0x7EF3BA: 0x1D,  # ItemBindingSavedY = $1D (Gust Jar)
-        0x7EF3BB: 0x0D,  # ItemBindingSavedX = $0D (Ocarina)
+        0x7EF3BA: 0x1F,  # ItemBindingSavedY = $1F (Clockwork Beetle)
+        0x7EF3BB: 0x22,  # ItemBindingSavedX = $22 (Tempest Harp)
         0x7EF3BC: 0x02,  # SwordStoryBlade = Master Sword (Lv.2)
         0x7EF3BD: 0x8D,  # SwordSlotFlags: Init($80)|WornTunic=Green($08)|Reforged($04)|HeavyOwned($01)
         0x7EF3BF: 0xFF,  # ScrollsFound (all 8)
+        0x7EF3C3: 0x83,  # SlingshotBowFlags (Init | Slingshot | FullBow)
         0x7EF3C4: 0x00,  # RichardQuestFlags = 0 (Wayward Village dog quest playable fresh)
         # World / Progression defaults (customized per slot)
         0x7EF3C6: 0x3F,  # OOSPROG2 (all intro bits set; bit 7 Part0Storm CLEAR)
         0x7EF3D6: 0x07,  # OOSPROG (Intro + HallOfSecrets + PendantQuest)
         0x7EF3D7: 0x3F,  # SideQuestProgress
         0x7EF3D8: 0x7F,  # SideQuestProgress2 (EponaSong + SongOfHealing + TingleMet + Beanstalk)
-        # Travel Spots & Dreams
+        # Travel Spots, Dreams, Col 21, Extra Masks/Rings & OOSD
         0x7EF410: 0x07,  # Dreams (all 3)
         0x7EF412: 0xFF,  # TravelSpotsVisited = $FF (all 8 Kalyxo soaring spots unlocked)
         0x7EF438: 0x7F,  # SpecialTravelSpotsVisited = $7F (all 7 Lyra Sea regions + Sky = 8 pins)
         0x7EF439: 0x01,  # KORL_Unlocked (!KORL_Flag_Unlocked, King of Red Lions boat)
+        0x7EF43A: 0xFF,  # AbyssTravelSpotsVisited = $FF
+        0x7EF450: 3,     # KeysDungeon1C
+        0x7EF451: 3,     # KeysDungeon1E
+        0x7EF459: 0x00,  # WardrobeOutfitID = default MC Link
+        0x7EF45A: 0x01,  # ClockworkBeetleOwned ($1F)
+        0x7EF45B: 0x01,  # SwitchHookCol21Owned ($20)
+        0x7EF45C: 0x01,  # LensOfTruthOwned ($21)
+        0x7EF45D: 0x01,  # TempestHarpOwned ($22)
+        0x7EF466: 0x01,  # StalfosMaskOwned (#7)
+        0x7EF467: 0x01,  # FrogMaskOwned (#8)
+        0x7EF468: 0x01,  # FierceDeityMaskOwned (#9)
+        0x7EF469: 0x07,  # FOUNDRINGS_EX (Mana | Charge | Whisp)
+        0x7EF46A: 0x07,  # MAGICRINGS_EX (Mana | Charge | Whisp)
+        **{addr: 3 for addr in range(0x7EF46B, 0x7EF47B)},     # ExtendedDungeonKeys ($20..$3E)
+        **{addr: 0xFF for addr in range(0x7EF47B, 0x7EF481)},  # ExtendedDungeon Compass/BigKey/Map
     }
     u16: dict[int, int] = {
         0x7EF360: 999,   # Rupees
@@ -230,8 +248,8 @@ SLOT_SPECS: tuple[dict[str, Any], ...] = (
         "name": "LINK",
         "title": "Kalyxo & Full Kit Showcase (Wayward Village / Link's House)",
         "summary": (
-            "Light World ($7EF3CA=$00), Link's House / Wayward Village spawn, Gust Jar (Y), "
-            "Ocarina + all 6 songs (X), Garo Mask (R), all masks/bottles/rods/rings, "
+            "Light World ($7EF3CA=$00), Link's House / Wayward Village spawn, Clockwork Beetle (Y), "
+            "Tempest Harp (X), Fierce Deity Mask (R), 20 hearts, all 9 masks/9 rings/Col 21 items/bottles/rods, "
             "Master Sword + Red Mail + Mirror Shield, TravelSpotsVisited=$FF, SkySoaringLearned=$A5."
         ),
     },
@@ -241,8 +259,8 @@ SLOT_SPECS: tuple[dict[str, Any], ...] = (
         "title": "Special Overworld & Lyra Sea Tour (Outdoors East Kalyxo)",
         "summary": (
             "Light World ($7EF3CA=$00), one-shot outdoor East Kalyxo spawn ($36 via SpawnPoint=$07), "
-            "Ocarina (Y) + Gust Jar (X) + Zora Mask (R), King of Red Lions boat ($7EF439=$01) & "
-            "Special/Sky Soaring ready immediately."
+            "Switch Hook (Y) + Ocarina (X) + Zora Mask (R), King of Red Lions boat ($7EF439=$01), "
+            "Jabu Maw Open ($7EF481=$A4) & Special/Sky Soaring ready immediately."
         ),
     },
     {
@@ -251,8 +269,8 @@ SLOT_SPECS: tuple[dict[str, Any], ...] = (
         "title": "Eon Abyss GBC Tour (Dark World Windmill / Breach / Twin Brothers)",
         "summary": (
             "Dark World ($7EF3CA=$40, GameState=3 -> Abyss/Kalyxo spawn chooser outside Abyss Windmill $63), "
-            "GBC Mirror Shield + Golden Sword + full kit, D1-D7 Essences + Maku Seed, "
-            "Twin Brothers ($00F5) & DW $4B <-> LW $0B Breach Portal ready."
+            "Lens of Truth (Y) + Clockwork Beetle (X) + Stalfos Mask (R), GBC Mirror Shield + Golden Sword + full kit, "
+            "D1-D7 Essences + Maku Seed, Twin Brothers ($00F5) & DW $4B <-> LW $0B Breach Portal ready."
         ),
     },
 )
@@ -260,11 +278,16 @@ SLOT_SPECS: tuple[dict[str, Any], ...] = (
 
 def build_showcase_srm() -> bytes:
     """Build and strictly validate the 8192-byte 3-slot Feature Beta Showcase .srm."""
-    # Slot 1: LINK — Kalyxo & Full Kit (Wayward Village / Day-Night / Gust Jar / Dogs / Scrubs)
+    # Slot 1: LINK — Kalyxo & Full Kit (Fierce Deity Mask on R, Clockwork Beetle Y, Tempest Harp X)
     s1_u8, s1_u16 = _common_showcase_kit()
     s1_u8.update({
+        0x7EF36C: 0xA0,  # 20 Hearts max
+        0x7EF36D: 0xA0,  # 20 Hearts current
         0x7EF374: 0x07,  # All 3 Pendants
         0x7EF37A: 0x32,  # D1 + D2 + D4 Essences (mid/late Kalyxo without endgame lock)
+        0x7EF3A8: 0x09,  # BoundMask = 9 (Fierce Deity Mask on R)
+        0x7EF3BA: 0x1F,  # ItemBindingSavedY = $1F (Clockwork Beetle)
+        0x7EF3BB: 0x22,  # ItemBindingSavedX = $22 (Tempest Harp)
         0x7EF3C5: 0x02,  # GameState = KydrogComplete (sunny Kalyxo)
         0x7EF3C7: 0x05,  # MapIcon = D5
         0x7EF3C8: 0x00,  # SpawnPoint = Link's House (Wayward Village)
@@ -278,14 +301,15 @@ def build_showcase_srm() -> bytes:
         0x7EF374: 0x07,  # All 3 Pendants
         0x7EF37A: 0x7F,  # D1-D7 Essences
         0x7EF3A8: 0x02,  # BoundMask = 2 (Zora Mask ready on R for coast/sea)
-        0x7EF3BA: 0x0D,  # ItemBindingSavedY = $0D (Ocarina / Song of Soaring ready on Y)
-        0x7EF3BB: 0x1D,  # ItemBindingSavedX = $1D (Gust Jar ready on X)
+        0x7EF3BA: 0x20,  # ItemBindingSavedY = $20 (Switch Hook)
+        0x7EF3BB: 0x0D,  # ItemBindingSavedX = $0D (Ocarina / Song of Soaring)
         0x7EF3C5: 0x02,  # GameState = 2 (required by Spawn_GoronCheckpoint one-shot outdoor load)
         0x7EF3C7: 0x07,  # MapIcon = D7 Dragon Ship
         0x7EF3C8: 0x07,  # SpawnPoint = !Spawn_GoronCheckpoint (outdoors East Kalyxo $36)
         0x7EF3CA: 0x00,  # SavedWorld = Light World
         0x7EF3CC: 0x00,  # FollowerId = 0 (required by Boat + GoronCheckpoint)
         0x7EF3D4: 0x01,  # MakuTreeQuest = Met
+        0x7EF481: 0xA4,  # EonJabuQuest = !JabuMawOpen
     })
 
     # Slot 3: ABYSS — Eon Abyss GBC Tour (Dark World $40, AbyssSpawnMenu, Twin Brothers & Breach)
@@ -295,14 +319,15 @@ def build_showcase_srm() -> bytes:
         0x7EF3BC: 0x04,  # SwordStoryBlade = Lv.4
         0x7EF374: 0x07,  # All 3 Pendants
         0x7EF37A: 0x7F,  # D1-D7 Essences complete (D8 open)
-        0x7EF3A8: 0x06,  # BoundMask = 6 (Garo Mask on R)
-        0x7EF3BA: 0x1D,  # ItemBindingSavedY = $1D (Gust Jar)
-        0x7EF3BB: 0x01,  # ItemBindingSavedX = $01 (Silver Bow)
+        0x7EF3A8: 0x07,  # BoundMask = 7 (Stalfos Mask on R)
+        0x7EF3BA: 0x21,  # ItemBindingSavedY = $21 (Lens of Truth)
+        0x7EF3BB: 0x1F,  # ItemBindingSavedX = $1F (Clockwork Beetle)
         0x7EF3C5: 0x03,  # GameState = FaroreRescued (triggers AbyssSpawnMenu -> Abyss Windmill $63)
         0x7EF3C7: 0x08,  # MapIcon = Fortress
         0x7EF3C8: 0x00,  # SpawnPoint = 0
         0x7EF3CA: 0x40,  # SavedWorld = $40 (Eon Abyss / Dark World)
         0x7EF3D4: 0x03,  # MakuTreeQuest = Met + HasSeed (Fortress / Finale ready)
+        0x7EF481: 0xA4,  # EonJabuQuest = !JabuMawOpen
     })
 
     blocks = (
