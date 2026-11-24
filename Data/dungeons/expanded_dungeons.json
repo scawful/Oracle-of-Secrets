@@ -31,7 +31,7 @@
     {"id": "0x1A", "slot": 13, "name": "Fortress of Secrets", "tier": "main", "mask_word": "base", "mask_bit": "0x0004", "keys_sram": "0x7EF389"},
     {"id": "0x1C", "slot": 14, "name": "S3 Shrine of Courage", "tier": "shrine", "mask_word": "base", "mask_bit": "0x0002", "keys_sram": "0x7EF450", "notes": "Canonical even ID replacing legacy odd $09."},
     {"id": "0x1E", "slot": 15, "name": "Intro Docks Coastal Grotto", "tier": "mini_dungeon", "mask_word": "base", "mask_bit": "0x0001", "keys_sram": "0x7EF451", "rooms": ["0x0FD", "0x13C", "0x13D", "0x13E"]},
-    {"id": "0x20", "slot": 16, "name": "Inside Lord Jabu-Jabu", "tier": "mini_dungeon", "mask_word": "extended", "mask_bit": "0x8000", "keys_sram": "0x7EF46B", "rooms": ["0x130", "0x131", "0x132", "0x133", "0x134"]},
+    {"id": "0x20", "slot": 16, "name": "Inside Lord Jabu-Jabu", "tier": "mini_dungeon", "mask_word": "extended", "mask_bit": "0x8000", "keys_sram": "0x7EF46B", "rooms": ["0x130", "0x131", "0x132", "0x133", "0x134", "0x140", "0x141", "0x142", "0x143", "0x144"]},
     {"id": "0x22", "slot": 17, "name": "Hall of Secrets Root Nexus", "tier": "mini_dungeon", "mask_word": "extended", "mask_bit": "0x4000", "keys_sram": "0x7EF46C", "rooms": ["0x012", "0x022", "0x135", "0x136", "0x137", "0x138", "0x139", "0x13A"], "notes": "Decoupled from D3 Kalyxo Castle ($10)."},
     {"id": "0x24", "slot": 18, "name": "Graveyard Shadow Crypt", "tier": "mini_dungeon", "mask_word": "extended", "mask_bit": "0x2000", "keys_sram": "0x7EF46D"},
     {"id": "0x26", "slot": 19, "name": "Hyrule Garrison Armory", "tier": "mini_dungeon", "mask_word": "extended", "mask_bit": "0x1000", "keys_sram": "0x7EF46E", "rooms": ["0x0AD", "0x0C0", "0x0E9", "0x11D"]},

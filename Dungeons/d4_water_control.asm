@@ -27,7 +27,11 @@ org $01883E ; @hook module=Dungeons name=D4Water_SelectObjectLists kind=jsl targ
   ; Recover custody after shared layout drawing, before native sprite reset.
   JSL D4Hub_RecoverBeforeRoomLoad
   JSL D4Water_SelectObjects
-  NOP #4
+  if defined("OOSR2_DEFINED")
+    JSL OOSR2_SelectObjects
+  else
+    NOP #4
+  endif
 assert pc() == $01884A
 
 
@@ -86,13 +90,9 @@ D4Water_SelectObjects:
   CMP.w #$0026 : BEQ .reservoir
   CMP.w #$0037 : BEQ .spillway
   .original
-  if defined("OOSR2_DEFINED")
-    JML OOSR2_SelectObjects
-  else
-    LDA.l !D4Water_ObjectTable+1,X : STA.b $B8
-    LDA.l !D4Water_ObjectTable,X : STA.b $B7
-    RTL
-  endif
+  LDA.l !D4Water_ObjectTable+1,X : STA.b $B8
+  LDA.l !D4Water_ObjectTable,X : STA.b $B7
+  RTL
   .dam
   SEP #$20
   STZ.b $AD ; still water in both states; inherited effect03 adds a left current
@@ -135,9 +135,7 @@ D4Water_SelectObjects:
 D4Water_PlayerControl:
     JSL DreamReturn_PlayerControl
   JSL D4Water_Tick
-  if defined("JABU_WATER_DEFINED")
-    JSL JabuWater_Tick
-  endif
+  JSL JabuWater_Tick
   RTL
 
 D4Water_Tick:

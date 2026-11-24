@@ -46,7 +46,8 @@ CustomRoomCollision:
   TCD
 
   REP #$30
-  LDA.b $A0 : ASL : ADC.b $A0 : TAX
+  LDA.b $A0 : CMP.w #$0140 : BCS .plp_rtl
+  ASL : ADC.b $A0 : TAX
   LDA.l RoomPointer, X : BEQ .plp_rtl
 
   STA.b $08

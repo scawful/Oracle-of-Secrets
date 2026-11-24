@@ -164,21 +164,38 @@ OOSR2_LoadHeaderPtr:
 }
 
 ;------------------------------------------------------------------------------
-; OOSR2_SelectObjects (chained from D4Water_SelectObjects.original)
-; Entry: M=16 X=16, X = room*3 ($0110). Sets $B7/$B8; X/Y/DBR/P intact.
+; OOSR2_SelectObjects (post-hook at $01:8846 after D4Water_SelectObjects)
+; Entry: M=16 X=16, X = room*3 ($0110). Overrides $B7/$B8 only for $0140..$014F;
+; preserves X/Y/DBR/P. (Leaves $50:8000 bit-identical for Yaze & gen_wall_profiles.)
 ;------------------------------------------------------------------------------
 OOSR2_SelectObjects:
 {
   CPX.w #(!OOSR2_EXT_BASE*3)
-  BCC .base_v1
+  BCC .done
   CPX.w #(!EXPANDED_ROOMS_END*3)
-  BCS .base_v1
+  BCS .done
   LDA.l ExpandedRooms_ExtObjPtrs-(!OOSR2_EXT_BASE*3)+1,X : STA.b $B8
   LDA.l ExpandedRooms_ExtObjPtrs-(!OOSR2_EXT_BASE*3),X   : STA.b $B7
+.done
   RTL
-.base_v1
-  LDA.l !D4Water_ObjectTable+1,X : STA.b $B8
-  LDA.l !D4Water_ObjectTable,X   : STA.b $B7
+}
+
+;------------------------------------------------------------------------------
+; OOSR2_PostSelectObjects (hooked at $01:8751 right after D4Water_SelectObjects)
+; Entry: M=16 X=16, X = room*3. Overrides $B7/$B8 for $0140..$014F, then replays
+; vanilla `LDA.b $AD : STA.w $0428` (5 bytes at $01:8751..$01:8755).
+;------------------------------------------------------------------------------
+OOSR2_PostSelectObjects:
+{
+  CPX.w #(!OOSR2_EXT_BASE*3)
+  BCC .replay
+  CPX.w #(!EXPANDED_ROOMS_END*3)
+  BCS .replay
+  LDA.l ExpandedRooms_ExtObjPtrs-(!OOSR2_EXT_BASE*3)+1,X : STA.b $B8
+  LDA.l ExpandedRooms_ExtObjPtrs-(!OOSR2_EXT_BASE*3),X   : STA.b $B7
+.replay
+  LDA.b $AD
+  STA.w $0428
   RTL
 }
 
@@ -505,6 +522,11 @@ endif
 ;------------------------------------------------------------------------------
 ; OOSR v2 Room Header / Door / Pot / Saved Room-Flag Hooks ($01/$02)
 ;------------------------------------------------------------------------------
+assert read2($018751) == $ADA5 && read3($018753) == $04288D, "RoomLoad post-SelectObjects bytes at $01:8751 moved"
+org $018751 ; @hook module=Dungeons name=OOSR2_PostSelectObjects kind=jsl target=OOSR2_PostSelectObjects expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=5
+  JSL OOSR2_PostSelectObjects : NOP
+assert pc() == $018756
+
 assert read4($01B5DC) == $228000BF, "RoomHeader_RoomToPointer lookup at $01:B5DC moved"
 org $01B5DC ; @hook module=Dungeons name=OOSR2_LoadHeaderPtr kind=jsl target=OOSR2_LoadHeaderPtr expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=4
   JSL OOSR2_LoadHeaderPtr

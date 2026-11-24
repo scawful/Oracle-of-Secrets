@@ -215,8 +215,8 @@ JabuWater_BasinTable:
   db $40, $01, 10, 22, 44, 24  ; x=10..53, y=22..45
   ; Rm $0141 (B1 Current Channel)
   db $41, $01, 10, 22, 44, 30  ; x=10..53, y=22..51
-  ; Rm $0142 (B1 Switch-Hook Basin): leaves outer ring & walled east chest alcove clear
-  db $42, $01, 10, 22, 44, 30  ; x=10..53, y=22..51
+  ; Rm $0142 (B1 Switch-Hook Basin): leaves outer ring & walled east chest alcove (x=38..55) dry
+  db $42, $01, 10, 22, 28, 30  ; x=10..37, y=22..51
   ; Rm $0143 (B1 Sunken Conduit)
   db $43, $01, 10, 22, 44, 30  ; x=10..53, y=22..51
   db $FF
@@ -427,6 +427,22 @@ JabuWater_Tick:
     LDA.b #$62 : STA.b $9A
 
 .after_dry_check
+  SEP #$30
+
+  ; --- 3b. Restore Zora surface swimming after Switch Hook lands in deep water
+  LDA.w $0AAB : ORA.b $5D : ORA.w $0345 : ORA.b $46 : ORA.b $6C : ORA.w $0301 : ORA.w $037A : BNE .after_swim_restore
+  LDA.w $02B2 : CMP.b #$02 : BNE .after_swim_restore
+  REP #$30
+  LDA.b $00 : PHA
+  LDA.b $22 : CLC : ADC.w #$0008 : AND.w #$01FF : LSR #3 : STA.b $00
+  LDA.b $20 : CLC : ADC.w #$000C : AND.w #$01F8 : ASL #3 : CLC : ADC.b $00 : TAX
+  PLA : STA.b $00
+  SEP #$20
+  LDA.l $7F2000,X : CMP.b #$08 : BNE .after_swim_restore
+    LDA.b #$04 : STA.b $5D
+    LDA.b #$01 : STA.w $0345
+
+.after_swim_restore
   SEP #$30
 
   ; --- 4. Room $0141 Westward Current Channel ($0AB9 = #$83 when flooded) ----

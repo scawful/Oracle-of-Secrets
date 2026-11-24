@@ -1042,24 +1042,25 @@ SwitchHook_TargetValid:
   CLC : RTS
 }
 
-; Head is an 8x8 box; target is 16 wide and 16+$08 tall (top = Y-$08).
+; Head is a 16x16 pincer box; target is 16 wide and 16+$08 tall (top = Y-$08).
 ; Unsigned wrapped differences reject all non-overlap, including false
-; low-byte matches across pages. With $08=0 this is the ice-block test.
+; low-byte matches across pages, while latching before vanilla
+; Ancilla_CheckSpriteCollision_long ($08:8D68) can clink impervious targets.
 SwitchHook_HeadOverlaps:
 {
   LDA.w $0C04,X : STA.b $06
   LDA.w $0C18,X : STA.b $07
   %a16()
-  LDA.b $06 : SEC : SBC.b $0C : CLC : ADC.w #$0007
-  CMP.w #$0017
+  LDA.b $06 : SEC : SBC.b $0C : CLC : ADC.w #$0010
+  CMP.w #$0020
   %a8()
   BCS .no
   LDA.w $0BFA,X : STA.b $06
   LDA.w $0C0E,X : STA.b $07
   %a16()
   LDA.b $06 : SEC : SBC.b $0A : CLC : ADC.b $08
-  CLC : ADC.w #$0007 : STA.b $06
-  LDA.w #$0017 : CLC : ADC.b $08
+  CLC : ADC.w #$0010 : STA.b $06
+  LDA.w #$0020 : CLC : ADC.b $08
   CMP.b $06                   ; carry set: limit >= distance
   %a8()
   BEQ .no
