@@ -19,6 +19,7 @@
 
 
 !RoomStateDungeonMask = $0098C0 ; vanilla DungeonMask, bank $00
+!RoomStateGrottoStarFloor = $004B
 
 pushpc
 ; Room header load: shutters start closed. Solved mode-2 rooms start open.
@@ -49,6 +50,13 @@ org $01C4A8 ; @hook module=Dungeons name=RoomState_OnShuttersOpened kind=jsl tar
   JSL RoomState_OnShuttersOpened
   NOP #2
 assert pc() == $01C4AE
+
+; Restore the solved floor after drawing objects, before the room is uploaded.
+assert read3($01889C) == $042CAD && read3($01889F) == $042E8D, "Room object draw tail moved"
+org $01889C ; @hook module=Dungeons name=RoomState_RestoreStarFloor kind=jsl target=RoomState_RestoreStarFloor expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16
+  JSL RoomState_RestoreStarFloor
+  NOP #2
+assert pc() == $0188A2
 pullpc
 
 ; Code and table live in a fixed bank $54 slot (bank $2C is full).
@@ -184,7 +192,9 @@ RoomState_FlagSolvedShutter:
   LDA.w $0468 : BNE .done
   LDA.w $1980,X : AND.w #$00FF
   CMP.w #$0018 : BEQ .shutter
-  CMP.w #$0044 : BNE .done
+  CMP.w #$0044 : BEQ .shutter
+  CMP.w #$0036 : BNE .done
+  LDA.b $A0 : CMP.w #!RoomStateGrottoStarFloor : BNE .done
   .shutter
   JSR RoomState_CurrentStaysOpen : BCC .done
   TYX
@@ -233,11 +243,48 @@ RoomState_OnShuttersOpened:
   STZ.w $0468
   STZ.w $068E
   PHX
-  LDA.b $A0 : JSR RoomState_ModeOf
+  LDA.b $A0 : CMP.w #!RoomStateGrottoStarFloor : BEQ .done ; Its floor tag owns the solve trigger.
+  JSR RoomState_ModeOf
   AND.w #$000F : CMP.w #$0002 : BNE .done
   LDA.b $A0 : JSR RoomState_SetRoom
   .done
   PLX
+  RTL
+}
+
+RoomState_RestoreStarFloor:
+{
+  LDA.b $A0 : CMP.w #!RoomStateGrottoStarFloor : BNE .done
+  JSL RoomState_IsSolved : BCC .done
+  PHX
+  ; Convert only the four-corner unlit metatiles of the Star Floor.
+  LDX.w #$1F7C
+  .next
+    LDA.l $7E2000,X : CMP.w #$0DED : BNE .skip
+    LDA.l $7E2002,X : CMP.w #$4DED : BNE .skip
+    LDA.l $7E2080,X : CMP.w #$8DED : BNE .skip
+    LDA.l $7E2082,X : CMP.w #$CDED : BNE .skip
+    LDA.w #$0DEE : STA.l $7E2000,X
+    LDA.w #$4DEE : STA.l $7E2002,X
+    LDA.w #$8DEE : STA.l $7E2080,X
+    LDA.w #$CDEE : STA.l $7E2082,X
+    .skip
+    DEX : DEX : BPL .next
+  PLX
+  .done
+  LDA.w $042C : STA.w $042E
+  RTL
+}
+
+; Called only after the floor tag found no unlit cells. Restore the original
+; M8/X8 shutter test and its Z flag for the caller.
+RoomState_FinishStarFloor:
+{
+  LDA.b $A0 : CMP.w #!RoomStateGrottoStarFloor : BNE .test_shutter
+  JSL RoomState_MarkSolved
+  .test_shutter
+  SEP #$30
+  LDA.w $0468
   RTL
 }
 

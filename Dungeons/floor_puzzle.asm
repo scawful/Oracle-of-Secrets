@@ -253,8 +253,8 @@ SearchForEmptyStar:
   DEX : DEX
   BPL --
   ; all tiles were on
-  SEP #$30
-  LDA.w $0468 : BEQ +
+  JSL RoomState_FinishStarFloor : NOP
+  BEQ +
   STZ.w $0468
   STZ.w $068E
   STZ.w $0690
