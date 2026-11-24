@@ -293,13 +293,25 @@ Slingshot_OnRoomGfxLoad:
 {
   PHP : SEP #$20
   PHA
+  LDA.l $7E0AAA : BNE .chr_load
+  LDA.l $7E0010 : CMP.b #$05 : BCC .skip_chr
+  JSR Slingshot_GetActiveTier
+  BEQ .skip_chr
+  CMP.b #$01 : BEQ .check_tier
+    LDA.b #$02
+  .check_tier
+  CMP.l Slingshot_VramTier : BEQ .skip_chr
+  JSR Slingshot_SyncTierGfx
+.skip_chr
+  PLA : PLP
+  RTL
+
+.chr_load
   LDA.b #$00 : STA.l Slingshot_VramTier
   JSR Slingshot_SyncTierGfx
   PLA : PLP
-  LDX.w $0AAA : BEQ .skip_chr
+  LDX.w $0AAA
   JML $00E3FF|$800000
-.skip_chr
-  RTL
 }
 
 Slingshot_OnShootBow:

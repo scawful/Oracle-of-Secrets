@@ -19,7 +19,7 @@ SCRATCH = Path(
 )
 SCRIPTS_PROPOSALS = ROOT / "Scripts" / "Proposals"
 PLANS_DIR = ROOT / "Scripts" / "Rooms" / "data" / "d3_castle"
-BASE_ROM = Path(os.environ.get("OOS_D3_BASE_ROM", str(SCRATCH / "base_46e5bed6.sfc")))
+BASE_ROM = Path(os.environ.get("OOS_D3_BASE_ROM", str(SCRATCH / "base_10c131f3.sfc")))
 STAGED_ROM = Path(os.environ.get("OOS_D3_STAGED_ROM", str(SCRATCH / "d3_rooms_staged.sfc")))
 
 REDESIGN_SCRIPT = SCRIPTS_PROPOSALS / "stage_d3_castle_redesign.py"
@@ -320,11 +320,24 @@ class TestD3PrisonStaging(unittest.TestCase):
         for xy in ((12, 4), (18, 4), (44, 4), (50, 4), (28, 36), (34, 36)):
             self.assertIn(xy, pier_coords, f"Room $64 missing pier 0x05 at {xy}")
 
-        # Room $54: preserves plinth $129 at (14,15) and has SW grow pad $F93 at (15,48)
+        # Room $54: preserves plinth $129 at (14,15), has SW grow pad $F93 at (15,48),
+        # and NW Big Chest $FB1 at (14,9) holding $0B (Full Bow) while Room $66 keeps $25 (Compass)
         d54 = z3ed_json(["dungeon-describe-room", "--room=0x54", f"--rom={STAGED_ROM}", "--include-objects"])
         objs54 = [(int(o["object_id"], 16), o["x"], o["y"], o.get("size", 0)) for o in d54.get("objects", [])]
         self.assertIn((0x129, 14, 15, 0), objs54)
         self.assertIn((0xF93, 15, 48, 12), objs54)
+        self.assertIn((0xFB1, 14, 9, 4), objs54)
+
+        ptr = read_ptr24(staged, 0x00EBFB)
+        tbl_pc = 0x343880 if ptr == 0x68B880 else 0x00E96E
+        rec_len = int.from_bytes(staged[0x00EBF6:0x00EBF8], "little")
+        self.assertEqual(rec_len % 3, 0)
+        chests = {
+            int.from_bytes(staged[tbl_pc + i * 3 : tbl_pc + i * 3 + 2], "little"): staged[tbl_pc + i * 3 + 2]
+            for i in range(rec_len // 3)
+        }
+        self.assertEqual(chests.get(0x8054), 0x0B)
+        self.assertEqual(chests.get(0x0066), 0x25)
 
 
 if __name__ == "__main__":

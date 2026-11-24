@@ -96,11 +96,11 @@ D3Prison_PatrolUnfrozen:
 }
 
 ; Action states in SprAction ($0D80, X):
-;   0 = Patrol horizontally & scan sight strip
-;   1 = Alert pause (12 frames, whistle SFX3=$04, lock Link, face Link)
-;   2 = Fast chase toward Link (2 px/f, 4-dir GuardBodySteps, 60f failsafe)
+;   0 = Patrol horizontally & scan sight strip (SprXSpeed = 1 when stepping)
+;   3 = Alert pause (12 frames, whistle SFX3=$04, lock Link, raise halberd -2px)
+;   4 = Fast chase toward Link (2 px/f, SprXSpeed = 2, halberd lunge thrust, 60f failsafe)
 ;       -> opens !Msg_GuardCaptureTaunt ($01CC)
-;   3 = Post-dialogue arrest commit -> clear locks & D3Prison_PatrolCaught ($65)
+;   5 = Post-dialogue arrest commit -> clear locks & D3Prison_PatrolCaught ($65)
 D3Prison_GuardMain:
 {
   JSL $05C676 ; Guard_HandleAllAnimation_long; preserves X and DB
@@ -108,16 +108,18 @@ D3Prison_GuardMain:
   SEP #$30
   LDA.b #$00 : PHA : PLB
   LDA.w SprAction, X : BEQ .state_patrol
-  CMP.b #$01 : BNE + : JMP .state_alert : +
-  CMP.b #$02 : BNE + : JMP .state_chase : +
-  CMP.b #$03 : BNE + : JMP .state_commit : +
+  CMP.b #$03 : BNE + : JMP .state_alert : +
+  CMP.b #$04 : BNE + : JMP .state_chase : +
+  CMP.b #$05 : BNE + : JMP .state_commit : +
   STZ.w SprAction, X
 
   .state_patrol
+  STZ.w SprXSpeed, X
   JSL D3Prison_PatrolStep
   JSL D3Prison_PatrolCanSee : BCC .done
-  LDA.b #$01 : STA.w SprAction, X
-  STA.w $02E4 : STA.w $0FFC : STA.w $0FC1
+  LDA.b #$03 : STA.w SprAction, X
+  STZ.w SprXSpeed, X : STZ.w SprYSpeed, X
+  LDA.b #$01 : STA.w $02E4 : STA.w $0FFC : STA.w $0FC1
   LDA.b #$0C : STA.w SprTimerA, X
   LDA.w $012F : BNE +
     LDA.b #$04 : STA.w $012F
@@ -129,6 +131,7 @@ D3Prison_GuardMain:
 
   .abort_locks
   STZ.w $02E4 : STZ.w $0FFC : STZ.w $0FC1
+  STZ.w SprXSpeed, X : STZ.w SprYSpeed, X
   STZ.w SprAction, X
   .done
   PLB : PLP
@@ -140,10 +143,12 @@ D3Prison_GuardMain:
   LDA.b $10 : CMP.b #$07 : BNE .done
   LDA.b $11 : BNE .done
   LDA.b #$01 : STA.w $02E4 : STA.w $0FFC : STA.w $0FC1
+  STZ.w SprXSpeed, X : STZ.w SprYSpeed, X
   LDA.b #$00
   JSR D3Prison_PatrolFaceLink
   DEC.w SprTimerA, X : BNE .done
-  LDA.b #$02 : STA.w SprAction, X
+  LDA.b #$04 : STA.w SprAction, X
+  LDA.b #$02 : STA.w SprXSpeed, X
   LDA.b #$3C : STA.w SprTimerA, X
   BRA .done
 
@@ -153,6 +158,7 @@ D3Prison_GuardMain:
   LDA.b $10 : CMP.b #$07 : BNE .done
   LDA.b $11 : BNE .done
   STZ.w $02E4 : STZ.w $0FFC : STZ.w $0FC1
+  STZ.w SprXSpeed, X : STZ.w SprYSpeed, X
   STZ.w SprAction, X
   JSL D3Prison_PatrolCaught
   BRA .done
@@ -163,6 +169,7 @@ D3Prison_GuardMain:
   LDA.b $10 : CMP.b #$07 : BEQ + : JMP .done : +
   LDA.b $11 : BEQ + : JMP .done : +
   LDA.b #$01 : STA.w $02E4 : STA.w $0FFC : STA.w $0FC1
+  LDA.b #$02 : STA.w SprXSpeed, X
   REP #$20
   LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA
   SEP #$20
@@ -190,7 +197,8 @@ D3Prison_GuardMain:
   BRL .done
 
   .open_dialogue
-  LDA.b #$03 : STA.w SprAction, X
+  STZ.w SprXSpeed, X : STZ.w SprYSpeed, X
+  LDA.b #$05 : STA.w SprAction, X
   REP #$20
   LDA.w #!Msg_GuardCaptureTaunt
   JSR D3Prison_ShowSceneMessage
@@ -330,6 +338,7 @@ D3Prison_PatrolStep:
   STA $01, S : PLA
   JSR .store_x
   .animate
+  LDA.b #$01 : STA.w SprXSpeed, X
   INC.w SprMiscD, X
   LDA.w SprMiscD, X : LSR #3 : AND.b #$03 : TAY
   LDA.w SprMiscC, X : BEQ .right_frame

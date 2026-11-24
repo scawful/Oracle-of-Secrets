@@ -447,7 +447,6 @@
       "source_set": "shared",
       "path": "Sprites/Objects/portal_sprite.asm"
     },
-<<<<<<< HEAD
     "shared:Masks/form_abilities.asm": {
       "source_set": "shared",
       "path": "Masks/form_abilities.asm"
@@ -455,7 +454,7 @@
     "shared:Items/abyss_gbc_items_fx.asm": {
       "source_set": "shared",
       "path": "Items/abyss_gbc_items_fx.asm"
-=======
+    },
     "shared:Dungeons/d3_prison.asm": {
       "source_set": "shared",
       "path": "Dungeons/d3_prison.asm"
@@ -475,7 +474,6 @@
     "shared:Core/Generated/source_sprite_sheets/sheet_overrides.asm": {
       "source_set": "shared",
       "path": "Core/Generated/source_sprite_sheets/sheet_overrides.asm"
->>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
     }
   },
   "claims": [
@@ -1043,13 +1041,13 @@
     },
     {
       "id": "CastleAmbushFlags",
-      "owner": "CastleAmbushFlags (D3 prison capture/sword-backup/escape state)",
+      "owner": "CastleAmbushFlags",
       "space": "save_buffer",
       "base": 8319750,
       "size": 1,
       "status": "shared",
       "condition": {},
-      "lifetime": "Save file ($7EF306: bit0 captured, bit1 escaped, bit2 ambush pending, bit3 reclaimed, bits4-6 sword backup, bit7 preserved).",
+      "lifetime": "Save file",
       "reset": "New-file initialization plus owner-specific updates; do not infer free bytes from zero saves.",
       "save": "Inside vanilla $7EF000-$7EF4FF save buffer; physical slot/checksum mapping is separate. No save migration in this slice.",
       "provenance": [
@@ -4805,7 +4803,6 @@
       ]
     },
     {
-<<<<<<< HEAD
       "id": "form_abilities_wram_7ecf60",
       "owner": "Mask & Form Abilities volatile runtime WRAM ($7ECF60-$7ECF8F)",
       "space": "wram",
@@ -4879,7 +4876,8 @@
         "FormAbilities_Bank6EEnd:"
       ],
       "aliases": []
-=======
+    },
+    {
       "id": "d3_prison_bank73",
       "owner": "D3 Kalyxo Castle prison sequence & Object 0x6E handler (Bank $73 tail $73E000-$73FFFF)",
       "space": "snes_rom",
@@ -4950,7 +4948,6 @@
         "symbol": "D3Prison_ExitMessage",
         "bank00_mirror": false
       }
->>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
     }
   ],
   "lifetime_aliases": [],

@@ -49,6 +49,18 @@ PC_CC_WINDOW_START = 0x12CE00
 PC_CC_WINDOW_END = 0x12E000
 PC_WATER_FILL_END = 0x130000
 
+PC_CHEST_TABLE = 0x00E96E
+NATIVE_CHEST_MAX_RECORDS = 168
+PC_CHEST_LEN = 0x00EBF6
+PC_CHEST_PTR = 0x00EBFB
+OOSX_CHEST_SNES = 0x68B880
+OOSX_CHEST_PC = 0x343880
+OOSX_CHEST_MAX_RECORDS = 512
+RM54_BIG_CHEST_HEADER = 0x8054
+RM54_BIG_CHEST_ITEM = 0x0B  # Full Bow & Arrow
+RM66_COMPASS_HEADER = 0x0066
+RM66_COMPASS_ITEM = 0x25  # Compass preserved in $66 when $54 Armory holds Full Bow
+
 FALLBACK_DUNGEON_STREAM_REGIONS: dict[str, Any] = {
     "objects": {
         "pointer_table": "0x1F8000",
@@ -82,6 +94,7 @@ ROOM_64_ADDITIONS = [
 
 ROOM_54_ADDITIONS = [
     {"id": 0x0F93, "x": 15, "y": 48, "size": 12, "list": 0},
+    {"id": 0x0FB1, "x": 14, "y": 9, "size": 4, "list": 0},
 ]
 
 
@@ -389,6 +402,73 @@ def apply_object_plan(z3ed: str, rom_path: Path, room_id: int, edits: list[dict[
         plan_path.unlink(missing_ok=True)
 
 
+def resolve_chest_table(rom: bytes | bytearray) -> tuple[int, int, int]:
+    """Return (table_pc, active_count, max_records) honoring vanilla or OOSX chest tables."""
+    ptr = read_ptr24(rom, PC_CHEST_PTR)
+    rec_len = int.from_bytes(rom[PC_CHEST_LEN : PC_CHEST_LEN + 2], "little")
+    if rec_len < 3 or rec_len % 3 != 0:
+        raise ValueError(f"Invalid chest table byte length at $01:EBF6: {rec_len}")
+    if ptr == OOSX_CHEST_SNES:
+        table_pc, max_records = OOSX_CHEST_PC, OOSX_CHEST_MAX_RECORDS
+    elif ptr == 0x01E96E:
+        table_pc, max_records = PC_CHEST_TABLE, NATIVE_CHEST_MAX_RECORDS
+    else:
+        raise ValueError(f"Unexpected chest pointer at $01:EBFB: ${ptr:06X}")
+    count = rec_len // 3
+    if count > max_records:
+        raise ValueError(f"Chest count {count} exceeds table capacity {max_records}")
+    return table_pc, count, max_records
+
+
+def ensure_room54_bow_big_chest(rom: bytearray, *, write: bool = True) -> dict[str, Any]:
+    """Idempotently ensure Room $54 Big Chest ($8054 -> $0B Full Bow) while keeping $66 Compass ($25)."""
+    table_pc, count, max_records = resolve_chest_table(rom)
+    matches_66: list[int] = []
+    matches_54: list[int] = []
+    for i in range(count):
+        off = table_pc + i * 3
+        hdr = int.from_bytes(rom[off : off + 2], "little")
+        if hdr == RM66_COMPASS_HEADER:
+            matches_66.append(i)
+        elif hdr == RM54_BIG_CHEST_HEADER:
+            matches_54.append(i)
+    if len(matches_66) != 1:
+        raise ValueError(f"Expected 1 Room $66 chest record, found {matches_66}")
+    item_66 = rom[table_pc + matches_66[0] * 3 + 2]
+    if item_66 != RM66_COMPASS_ITEM:
+        raise ValueError(f"Expected Room $66 item 0x{RM66_COMPASS_ITEM:02X} (Compass), found 0x{item_66:02X}")
+
+    if len(matches_54) > 1:
+        raise ValueError(f"Duplicate Room $54 Big Chest records at slots {matches_54}")
+    if matches_54:
+        slot = matches_54[0]
+        item_pc = table_pc + slot * 3 + 2
+        cur_item = rom[item_pc]
+        action = "already_present" if cur_item == RM54_BIG_CHEST_ITEM else "updated_item"
+        if write and cur_item != RM54_BIG_CHEST_ITEM:
+            rom[item_pc] = RM54_BIG_CHEST_ITEM
+        new_count = count
+    else:
+        if count >= max_records:
+            raise ValueError(f"Chest table full ({count}/{max_records}), cannot append $8054")
+        slot = count
+        slot_pc = table_pc + slot * 3
+        if bytes(rom[slot_pc : slot_pc + 3]) != b"\xFF\xFF\xFF":
+            raise ValueError(f"Expected unused FF FF FF chest slot[{slot}], found {rom[slot_pc:slot_pc+3].hex()}")
+        action = "appended"
+        new_count = count + 1
+        if write:
+            rom[slot_pc : slot_pc + 3] = struct.pack("<HB", RM54_BIG_CHEST_HEADER, RM54_BIG_CHEST_ITEM)
+            struct.pack_into("<H", rom, PC_CHEST_LEN, new_count * 3)
+    return {
+        "chest_slot": slot,
+        "chest_action": action,
+        "chest_count": new_count,
+        "chest_table_pc": f"0x{table_pc:06X}",
+        "room66_compass_item": f"0x{item_66:02X}",
+    }
+
+
 def verify_staged_rom(z3ed: str, base_bytes: bytes, staged_path: Path, collision_rooms: dict[str, list[list[int]]]) -> None:
     staged = staged_path.read_bytes()
     if len(staged) != len(base_bytes):
@@ -431,6 +511,17 @@ def verify_staged_rom(z3ed: str, base_bytes: bytes, staged_path: Path, collision
                 raise AssertionError(f"Collision ${rid:02X} decode mismatch vs V20 source")
         elif staged[off : off + 3] != base_bytes[off : off + 3]:
             raise AssertionError(f"Unexpected collision pointer change on room ${rid:02X}")
+
+    # Chest table Option 1 invariant: Room $54 Big Chest = $0B (Full Bow), Room $66 = $25 (Compass)
+    ensure_room54_bow_big_chest(bytearray(staged), write=False)
+    table_pc, count, _ = resolve_chest_table(staged)
+    found_54 = any(
+        int.from_bytes(staged[table_pc + i * 3 : table_pc + i * 3 + 2], "little") == RM54_BIG_CHEST_HEADER
+        and staged[table_pc + i * 3 + 2] == RM54_BIG_CHEST_ITEM
+        for i in range(count)
+    )
+    if not found_54:
+        raise AssertionError("Room $54 Big Chest (0x8054 -> 0x0B) missing from staged chest table")
 
     # Room $80 and $E3 preservation (raw pointers + z3ed describe)
     with tempfile.NamedTemporaryFile(suffix="_base.sfc", delete=False) as tf:
@@ -501,6 +592,7 @@ def main(argv: list[str] | None = None) -> int:
         edits_54 = encode_type1_plan_edits(d54_before.get("objects", []), ROOM_54_ADDITIONS)
 
         if args.dry_run_only:
+            chest_plan = ensure_room54_bow_big_chest(bytearray(base_bytes), write=False)
             apply_object_plan(z3ed, work_rom, 0x64, edits_64, manifest, write=False)
             apply_object_plan(z3ed, work_rom, 0x54, edits_54, manifest, write=False)
             summary = {
@@ -511,8 +603,9 @@ def main(argv: list[str] | None = None) -> int:
                 "edits_64": len(edits_64),
                 "edits_54": len(edits_54),
                 "collision_bytes": cc_total,
+                **chest_plan,
             }
-            print(json.dumps(summary, indent=2) if args.json else f"Dry-run OK: $65={len(r65_stream)}B, $64 edits={len(edits_64)}, $54 edits={len(edits_54)}, collision={cc_total}B")
+            print(json.dumps(summary, indent=2) if args.json else f"Dry-run OK: $65={len(r65_stream)}B, $64 edits={len(edits_64)}, $54 edits={len(edits_54)}, collision={cc_total}B, chest={chest_plan['chest_action']}")
             return 0
 
         # Allocate and write binary patches onto work_rom
@@ -551,6 +644,9 @@ def main(argv: list[str] | None = None) -> int:
         rom[cc_54_pc : cc_54_pc + len(cc_54_bytes)] = cc_54_bytes
         write_ptr24(rom, PC_CC_PTRS + 0x65 * 3, pc_to_snes(cc_65_pc, fastrom=False))
         write_ptr24(rom, PC_CC_PTRS + 0x54 * 3, pc_to_snes(cc_54_pc, fastrom=False))
+
+        # Option 1 chest assignment: Room $54 Big Chest ($8054 -> $0B Full Bow), keeping $66 Compass ($25)
+        chest_info = ensure_room54_bow_big_chest(rom, write=True)
 
         work_rom.write_bytes(bytes(rom))
 
@@ -593,6 +689,7 @@ def main(argv: list[str] | None = None) -> int:
         "collision_65_pc": f"0x{cc_65_pc:06X}",
         "collision_54_pc": f"0x{cc_54_pc:06X}",
         "collision_total_bytes": cc_total,
+        **chest_info,
     }
     print(json.dumps(summary, indent=2) if args.json else f"Staged {args.out_rom} (sha256={expected_sha})")
     return 0

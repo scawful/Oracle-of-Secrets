@@ -137,6 +137,47 @@ D3Prison_ApplyCellProfile:
   RTL
 }
 
+; Module05 checkpoint resume (moved from Bank $34 Overworld/goron_checkpoint.asm).
+; M8/X8, DB/DP unchanged. C=1: caller JMLs $028208 (LoadUnderworldRoomRebuildHUD);
+; C=0: fall through to Spawn_GoronCheckpoint / native load. A is scratch.
+D3Prison_TryResumeLoadCheckpoint:
+{
+  PHP
+  SEP #$20
+  JSL D3Prison_ShouldResumeCell : BCC .not_captured
+    LDA.b #$32
+    BRA .arm_entrance
+  .not_captured
+  JSL D3Prison_ShouldResumeHall : BCC .not_pending
+    LDA.b #$28
+    BRA .arm_entrance
+  .not_pending
+  ; Spawn_Prison is a saved selector, not an entrance number. Its vanilla
+  ; record still names room80. Only an unfinished capture owns entrance32.
+  LDA.l SpawnPoint : CMP.b #!Spawn_Prison : BNE .no
+  LDA.l CastleAmbushFlags
+  AND.b #(!CastleAmbush_HasBeenCaptured|!CastleAmbush_HasEscaped)
+  CMP.b #!CastleAmbush_HasBeenCaptured : BEQ .captured_prison
+    LDA.b #!Spawn_Sanctuary : STA.l SpawnPoint
+    BRA .no
+  .captured_prison
+    LDA.b #$32
+  .arm_entrance
+    STA.l $7E010E
+    LDA.b #$01 : STA.l $7E010A ; Skip recaching a nonexistent overworld exit
+    LDA.b #$00
+    STA.l $7E010F
+    STA.l $7E04AA
+    STA.l $7E04AB              ; Select EntranceData, not SpawnPointData
+    PLP
+    SEC
+    RTL
+  .no
+    PLP
+    CLC
+    RTL
+}
+
 pushpc
 org $09F540 ; @hook module=Dungeons name=D3Prison_RestartBeforeSave kind=jsl target=D3Prison_RestartBeforeSave expected_m=8 expected_x=8
   JSL D3Prison_RestartBeforeSave

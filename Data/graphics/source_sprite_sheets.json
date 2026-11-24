@@ -521,7 +521,6 @@
       ]
     },
     {
-<<<<<<< HEAD
       "global_sheet": "0xE8",
       "source": "glacia_citadel/glacia_citadel_gE8_slot3.txt",
       "decoded_sha256": "a3107c904168dba5328c241a68ca4e565b65e8c470a25dae0f842b5ddb79a3cb",
@@ -546,7 +545,9 @@
       "why": "Area $06 D5 Glacia Citadel Slot 6 LOW (copy of $3E + 3 solid + 3 walk lower wall/foundation chars); isolated to Area $06.",
       "worlds": [
         0
-=======
+      ]
+    },
+    {
       "global_sheet": "0xF5",
       "source": "d3_prison/sheet6F_w3.txt",
       "decoded_sha256": "6c82cf87d5ad1b406e54ff1ffd2dc7538bb9a9a613c0c9870dcb9cb9b58ead47",
@@ -562,7 +563,6 @@
       "why": "Kalyxo Castle Prison Aux $4F Slot 5 (V20 sheet70 copy): remapped stone wall surrounds and trim for rooms $64/$65 (preserves global $70 for Special OW $83/$8B).",
       "worlds": [
         3
->>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
       ]
     }
   ]

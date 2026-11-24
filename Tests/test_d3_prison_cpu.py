@@ -820,11 +820,12 @@ class TestD3PrisonCpu(unittest.TestCase):
                 self.assertEqual(m.get(WRAM + 0xD10 + SLOT) | (m.get(WRAM + 0xD30 + SLOT) << 8), ex)
                 self.assertEqual(m.get(WRAM + 0xD00 + SLOT) | (m.get(WRAM + 0xD20 + SLOT) << 8), ey)
 
-        # Step right endpoint turn
-        m, _ = setup_patrol({0xD10 + SLOT: 0x7F, 0xD30 + SLOT: 0x09, 0xDE0 + SLOT: 0})
+        # Step right endpoint turn (+ active stride speed)
+        m, _ = setup_patrol({0xD10 + SLOT: 0x7F, 0xD30 + SLOT: 0x09, 0xDE0 + SLOT: 0, 0xD50 + SLOT: 0})
         m.run(self._sym(STEP), x=SLOT, p=0xF5, db=0x35)
         self.assertEqual(m.get(WRAM + 0xD10 + SLOT) | (m.get(WRAM + 0xD30 + SLOT) << 8), 0x980)
         self.assertEqual(m.get(WRAM + 0xDE0 + SLOT), 1)
+        self.assertEqual(m.get(WRAM + 0xD50 + SLOT), 1)
 
         # Caught sequence: resets Link, clears Minish portal timer, initiates $02A1B1 mirror fade to Ent $32
         m, _ = setup_patrol({0x2B2: 5, 0x5D: 4, 0xAE: 1, 0xAF: 2})
@@ -839,7 +840,8 @@ class TestD3PrisonCpu(unittest.TestCase):
         self.assertEqual(m.get(0x7E010A), 1)
         self.assertEqual(m.get(0x7E005D), 0)
 
-        # GuardMain 4-state arrest: Patrol -> Alert (12f + SFX3=$04) -> Chase (2 px/f) -> $01CC -> Commit
+        # GuardMain 4-state arrest (HylianGuard SprAction 0 -> 3 -> 4 -> 5):
+        # Patrol -> Alert (12f + SFX3=$04, SprXSpeed=0) -> Chase (2 px/f, SprXSpeed=2) -> $01CC -> Commit
         GUARD_MAIN = "D3Prison_GuardMain"
         m, _ = setup_patrol({
             0xD10 + SLOT: 0xF0, 0xD30 + SLOT: 0x08,  # Guard_X = $08F0
@@ -853,35 +855,38 @@ class TestD3PrisonCpu(unittest.TestCase):
         m.add_stub(self._sym("ResetToLinkGraphics"), "ResetToLinkGraphics")
         m.add_stub(0x02A1B1, "Mirror_SaveRoomData")
 
-        # Tick 1 (Patrol sees Link -> Alert)
+        # Tick 1 (Patrol sees Link -> Alert state 3)
         m.run(self._sym(GUARD_MAIN), x=SLOT, p=0xF5, db=0x35)
-        self.assertEqual(m.get(WRAM + 0xD80 + SLOT), 1)
+        self.assertEqual(m.get(WRAM + 0xD80 + SLOT), 3)
+        self.assertEqual(m.get(WRAM + 0xD50 + SLOT), 0)
         self.assertEqual(m.get(WRAM + 0xDF0 + SLOT), 12)
         self.assertEqual(m.get(0x7E012F), 4)
         self.assertEqual((m.get(0x7E02E4), m.get(0x7E0FFC), m.get(0x7E0FC1)), (1, 1, 1))
 
-        # 12 alert ticks -> Chase (Action=2, TimerA=60)
+        # 12 alert ticks -> Chase (Action=4, SprXSpeed=2, TimerA=60)
         for _ in range(12):
             m.run(self._sym(GUARD_MAIN), x=SLOT, p=0xF5, db=0x35)
-        self.assertEqual(m.get(WRAM + 0xD80 + SLOT), 2)
+        self.assertEqual(m.get(WRAM + 0xD80 + SLOT), 4)
+        self.assertEqual(m.get(WRAM + 0xD50 + SLOT), 2)
         self.assertEqual(m.get(WRAM + 0xDF0 + SLOT), 60)
 
         # Chase until arrival (dx goes 52 -> <= 14 across $08FF -> $0900 boundary)
         chase_frames = 0
         seen_gfx = set()
-        while m.get(WRAM + 0xD80 + SLOT) == 2 and chase_frames < 40:
+        while m.get(WRAM + 0xD80 + SLOT) == 4 and chase_frames < 40:
             m.run(self._sym(GUARD_MAIN), x=SLOT, p=0xF5, db=0x35)
             chase_frames += 1
             seen_gfx.add(m.get(WRAM + 0xDC0 + SLOT))
         gx = m.get(WRAM + 0xD10 + SLOT) | (m.get(WRAM + 0xD30 + SLOT) << 8)
         self.assertGreaterEqual(gx, 0x0916)
         self.assertLessEqual(abs(0x0924 - gx), 14)
-        self.assertEqual(m.get(WRAM + 0xD80 + SLOT), 3)
+        self.assertEqual(m.get(WRAM + 0xD80 + SLOT), 5)
+        self.assertEqual(m.get(WRAM + 0xD50 + SLOT), 0)
         self.assertEqual(m.get16(0x7E1CF0), 0x01CC)
         self.assertIn("Sprite_ShowMessageMinimal", m.stub_calls)
         self.assertTrue(seen_gfx & {0x0B, 0x0C, 0x0D})
 
-        # Post-dialogue tick in State 3 -> clears locks, resets action, commits PatrolCaught
+        # Post-dialogue tick in State 5 -> clears locks, resets action, commits PatrolCaught
         m.run(self._sym(GUARD_MAIN), x=SLOT, p=0xF5, db=0x35)
         self.assertEqual(m.get(WRAM + 0xD80 + SLOT), 0)
         self.assertEqual((m.get(0x7E02E4), m.get(0x7E0FFC), m.get(0x7E0FC1)), (0, 0, 0))
@@ -893,14 +898,14 @@ class TestD3PrisonCpu(unittest.TestCase):
         m, _ = setup_patrol({
             0xD10 + SLOT: 0x40, 0xD30 + SLOT: 0x08,
             0xD00 + SLOT: 0x80, 0xD20 + SLOT: 0x0C,
-            0xD80 + SLOT: 2, 0xDF0 + SLOT: 60,
+            0xD80 + SLOT: 4, 0xDF0 + SLOT: 60,
             0x22: 0xC0, 0x23: 0x09, 0x20: 0x80, 0x21: 0x0C,
         })
         m.add_stub(0x05C676, "Guard_HandleAllAnimation_long")
         m.add_stub(0x05FA8E, "Sprite_ShowMessageMinimal")
         for _ in range(60):
             m.run(self._sym(GUARD_MAIN), x=SLOT, p=0xF5, db=0x35)
-        self.assertEqual(m.get(WRAM + 0xD80 + SLOT), 3)
+        self.assertEqual(m.get(WRAM + 0xD80 + SLOT), 5)
         self.assertEqual(m.get16(0x7E1CF0), 0x01CC)
         self.assertIn("Sprite_ShowMessageMinimal", m.stub_calls)
 

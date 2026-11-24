@@ -19,47 +19,11 @@ LoadCheckpointOrWorld:
 if !ENABLE_D3_PRISON_SEQUENCE == 1
   if defined("D3_PRISON_ASM_LINKED")
     if !DISABLE_DUNGEON == 0
-      JSL D3Prison_ShouldResumeCell : BCC .not_captured
-        ; Preserve the outdoor return cache and bypass the house/mountain chooser.
-        ; The common entrance-loader hook supplies the full cell profile before
-        ; any room drawing. Do not use saved Spawn_Prison, which points at room80.
-        LDA.b #$01 : STA.w $010A
-        LDA.b #$32 : STA.w $010E
-        STZ.w $010F
-        STZ.w $04AA
-        STZ.w $04AB
+      JSL D3Prison_TryResumeLoadCheckpoint : BCC +
         JML $028208 ; LoadUnderworldRoomRebuildHUD -> Module06 loader
-      .not_captured
-      JSL D3Prison_ShouldResumeHall : BCC .not_pending
-        ; A death/load with the blade but before arrest resumes in the hall.
-        ; Entrance28 is room56's normal south entrance; retain the blade/pending
-        ; flag so the same hall scene runs, never silently confiscate on load.
-        LDA.b #$01 : STA.w $010A
-        LDA.b #$28 : STA.w $010E
-        STZ.w $010F : STZ.w $04AA : STZ.w $04AB
-        JML $028208
-      .not_pending
+      +
     endif
   endif
-  ; Spawn_Prison is a saved selector, not an entrance number. Its vanilla
-  ; record still names room80. Only an unfinished capture owns entrance32.
-  ; Legacy/escaped selector02 saves migrate to the same normal checkpoint
-  ; used by PrisonEscape_CheckAndComplete; do not replay their capture.
-  LDA.l SpawnPoint : CMP.b #!Spawn_Prison : BNE .not_prison
-  LDA.l CastleAmbushFlags
-  AND.b #(!CastleAmbush_HasBeenCaptured|!CastleAmbush_HasEscaped)
-  CMP.b #!CastleAmbush_HasBeenCaptured : BEQ .captured_prison
-    LDA.b #!Spawn_Sanctuary : STA.l SpawnPoint
-    BRA .not_prison
-  .captured_prison
-    LDA.b #$32 : STA.w $010E
-    STZ.w $010F
-    LDA.b #$01 : STA.w $010A ; Skip recaching a nonexistent overworld exit
-    STZ.w $04AA : STZ.w $04AB ; Select EntranceData, not SpawnPointData
-    ; Reuse the native HUD and Module06 loader. The hook is a JML, so the
-    ; existing Module05 long return stays on the stack unchanged.
-    JML $028208 ; LoadUnderworldRoomRebuildHUD
-  .not_prison
 endif
   LDA.l SpawnPoint : CMP.b #!Spawn_GoronCheckpoint : BNE .legacy
     ; Consume even a malformed marker before the seven-record spawn arrays.
