@@ -11,7 +11,7 @@ OBSERVER_SCHEMA = "oracle.campaign-observer.v1"
 
 # Core/sram.asm. Only stable values with a documented gameplay meaning are decoded.
 FLAGS = {
-    "part00": 0x7EF30F, "intro_state": 0x7EF39E,
+    "entrance": 0x7E010E, "part00": 0x7EF30F, "intro_state": 0x7EF39E,
     "story": 0x7EF3D6, "story2": 0x7EF3C6, "pendants": 0x7EF374,
     "maku_tree": 0x7EF3D4, "eon_owl": 0x7EF3A7, "sky_soaring": 0x7EF3B2,
     "map_icon": 0x7EF3C7, "follower": 0x7EF3CC,

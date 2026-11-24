@@ -1,0 +1,133 @@
+"""Behavior of the campaign's normal controller entry points and replay boundaries."""
+import hashlib
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import Mock, patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Scripts/QA"))
+import campaign_director as director
+import campaign_play as play
+import campaign_series as series
+
+
+class DirectorTest(unittest.TestCase):
+    def config(self, **updates):
+        return {"mode": "informed", "until": "credits", "route": [], "objective": "",
+                "profile": "average", "finish_on_route": False, **updates}
+
+    def floor(self, **updates):
+        state = {"module": 9, "sub": 0, "bright_q": 15, "indoors": 0, "room": 0x104,
+                 "area": 0x33, "x": 1976, "y": 3605, "msg_sub": 0, "game_state": 0,
+                 "saved_world": 0, "message": 0, "crystals": 0}
+        return {"state": {**state, **updates},
+                "observer": {"flags": {"follower": 1, "part00": 0x10}, "inventory": {}}}
+
+    def test_stops_require_actual_scene_and_village_checkpoint(self):
+        outside = self.floor()
+        self.assertFalse(director.reached("room:0x104", outside))
+        self.assertTrue(director.reached("impa", outside))
+        fade = self.floor(module=7, bright_q=5, indoors=1, room=0xFE)
+        fade["observer"]["flags"]["part00"] |= 2
+        self.assertFalse(director.reached("village-hole", fade))
+        fade["state"]["bright_q"] = 15
+        self.assertTrue(director.reached("village-hole", fade))
+        self.assertFalse(director.reached("credits", fade))
+        self.assertTrue(director.reached("credits", self.floor(module=0x1A, sub=0x26)))
+
+    def test_dungeon_stop_checks_compiled_entrance_and_settled_room(self):
+        sample = self.floor(module=7, indoors=1, room=0x90)
+        binding = {"fixture_room": 0x90, "entrance": 0x29}
+        sample["observer"]["flags"]["entrance"] = 0x28
+        self.assertFalse(director.reached("stop:D8", sample, stop=binding))
+        sample["observer"]["flags"]["entrance"] = 0x29
+        self.assertTrue(director.reached("stop:D8", sample, stop=binding))
+
+    def test_explicit_goal_survives_route_end(self):
+        route = [{"kind": "waypoint", "x": 0, "y": 0}]
+        player = director.CampaignDirector(self.config(route=route), {"route_index": 1})
+        self.assertIsNone(player.milestone(self.floor()))
+        player.config["finish_on_route"] = True
+        self.assertEqual(player.milestone(self.floor())["reason"], "route_complete")
+
+    def test_repeated_dialogue_frames_count_as_a_single_opening(self):
+        player = director.CampaignDirector(self.config(), {})
+        sample = self.floor()["state"]
+        for _ in range(25):
+            player.note_dialogue(sample, {})
+        self.assertEqual(len(player.memory["dialogue_starts"]), 1)
+        for _ in range(3):
+            player.memory.pop("active_line")
+            player.note_dialogue(sample, {})
+        self.assertIn("dialogue_cycle", player.memory)
+
+    def test_live_recovery_compares_the_pose_before_replaying_the_next_input(self):
+        player = director.CampaignDirector(self.config(), {"recovery": {
+            "inputs": [{"action": "left", "hold_frames": 20, "release_frames": 2, "expected": {"x": 1}},
+                       {"action": "up", "hold_frames": 20, "release_frames": 2, "expected": {"x": 2}}],
+            "objective": "reach an open door", "evidence": {"branches": 5}}})
+        self.assertEqual(player.pending_search(None, 24)["action"], "left")
+        with patch.object(director, "snapshot", return_value={"x": 3}):
+            self.assertIsNone(player.pending_search(None, 24))
+        self.assertNotIn("recovery", player.memory)
+
+    def test_response_profiles_preserve_uninterrupted_ledge_holds(self):
+        drop = director.control("down", "village ledge drop", "ledge", "jump", 328, 0)
+        for profile in director.PROFILES:
+            self.assertEqual(director.timing(drop, profile, {}, 330)["hold_frames"], 328)
+        walk = director.control("right", "walk", "path", "move", 12, 2)
+        self.assertEqual(director.timing(walk, "careful", {}, 100)["hold_frames"], 6)
+        self.assertEqual(director.timing(walk, "sloppy", {"directional_decisions": 5}, 16),
+                         {"button": "right", "hold_frames": 15, "release_frames": 1})
+
+    def test_blind_model_failure_reobserves_then_keeps_a_blocked_receipt(self):
+        player = director.CampaignDirector(self.config(mode="first-time"), {})
+        with (patch.object(director, "visible_controls", return_value=None),
+              patch("campaign_vision.navigate", side_effect=director.CampaignModelError("invalid visual goal")) as read):
+            picks = [player.vision(b"frame", [], 0.1, "") for _ in range(3)]
+        self.assertEqual([p.get("action") for p in picks], ["neutral", "neutral", None])
+        self.assertEqual(picks[-1]["status"], "blocked")
+        self.assertEqual(read.call_args.args[:2], (b"frame", []))
+        self.assertNotIn("observer", read.call_args.kwargs)
+
+    def test_matching_pictures_share_storage_but_have_separate_frame_numbers(self):
+        runtime = Mock(frames_run=1)
+        runtime.probe.return_value = dict.fromkeys(play.STATE_KEYS, 0)
+        runtime.u8.return_value = 0
+        runtime.screenshot_rgba.return_value = b"\x00\x00\x00\xff" * (224*256)
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out/"frames").mkdir()
+            pictures = {}
+            a = play.capture(runtime, out, "one", 40, pictures=pictures)
+            runtime.frames_run = 2
+            b = play.capture(runtime, out, "two", 40, pictures=pictures)
+            self.assertEqual(a["image"], b["image"])
+            self.assertEqual((a["timeline_frame"], b["timeline_frame"]), (41, 42))
+            self.assertEqual(len(list((out/"frames").iterdir())), 1)
+
+    def test_pinned_rom_and_series_continuation_validate_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            cart = root/"tiny.sfc"
+            cart.write_bytes(b"two private bytes")
+            digest = hashlib.sha256(cart.read_bytes()).hexdigest()
+            binding = root/"config.json"
+            binding.write_text(json.dumps({"main_test_rom": str(cart), "main_test_rom_sha256": digest,
+                                          "main_test_pin": {"rom_path": str(cart), "rom_hash": digest}}))
+            self.assertEqual(series.bound_rom(binding), (cart, digest))
+            cart.write_bytes(b"different")
+            with self.assertRaisesRegex(ValueError, "digest"):
+                series.bound_rom(binding)
+            output = root/"series"
+            output.mkdir()
+            manifest = output/"series.json"
+            manifest.write_text(json.dumps({"schema":"oracle.campaign-series.v1", "resume_receipt":"../config.json"}))
+            with self.assertRaisesRegex(ValueError, "inside"):
+                series.resume_receipt(manifest)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 import json
+import shutil
 from pathlib import Path
 import subprocess
+import time
 from typing import Iterator
 import uuid
 
@@ -22,9 +24,10 @@ _CACHED = {
 
 
 def _lms(*args: str) -> str:
+    executable = shutil.which("lms") or str(Path.home() / ".lmstudio/bin/lms")
     try:
         completed = subprocess.run(
-            ["lms", *args], check=True, capture_output=True, text=True, timeout=80,
+            [executable, *args], check=True, capture_output=True, text=True, timeout=80,
         )
     except (OSError, subprocess.SubprocessError) as error:
         raise CampaignModelError(f"LM Studio {args[0]} failed: {error}") from error
@@ -80,6 +83,16 @@ def _loaded(identifier: str) -> bool:
     return any(row.get("identifier") == identifier for row in _inventory("ps"))
 
 
+def _wait_for(check, seconds=8.0):
+    deadline = time.monotonic() + seconds
+    while not check():
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return False
+        time.sleep(min(0.4, remaining))
+    return True
+
+
 def _remove_owned(folder: Path, links: dict[Path, Path]) -> None:
     if folder.is_symlink():
         raise CampaignModelError(f"LM Studio registration changed; retained {folder}")
@@ -129,18 +142,21 @@ def managed_model(
     try:
         for link, source in links.items():
             link.symlink_to(source)
-        listed = (row for row in _inventory("ls") if row.get("modelKey") == identifier)
-        if not any(row.get("vision") is True for row in listed):
+        def indexed():
+            return any(row.get("modelKey") == identifier and row.get("vision") is True
+                       for row in _inventory("ls"))
+
+        if not _wait_for(indexed):
             raise CampaignModelError("LM Studio did not index the cached vision model")
         loading_started = True
         _lms("load", identifier, "--identifier", identifier, "--context-length", "4096",
              "--parallel", "1", "--ttl", "2700", "--yes")
-        if not _loaded(identifier):
+        if not _wait_for(lambda: _loaded(identifier)):
             raise CampaignModelError("LM Studio did not load the owned vision identifier")
         yield DEFAULT_ENDPOINT, identifier
     finally:
         if loading_started and _loaded(identifier):
             _lms("unload", identifier)
-            if _loaded(identifier):
+            if not _wait_for(lambda: not _loaded(identifier)):
                 raise CampaignModelError(f"LM Studio still has {identifier} loaded")
         _remove_owned(registration, links)

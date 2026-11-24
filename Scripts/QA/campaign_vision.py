@@ -57,7 +57,7 @@ def _point(value: object, *, screen: bool) -> bool:
 
 def select_goal(
     frame_png: bytes, player_history: list[dict], *,
-    endpoint: str, model: str, timeout: float, previous: str = "", objective: str = "",
+    endpoint: str, model: str, timeout: float, previous: str = "", objective: str = "", landmarks=(),
 ) -> dict:
     """Select a visible goal, two screen locations and an interaction."""
     history = [{key: row[key][:200] for key in ("action", "cue", "visible_outcome")
@@ -67,8 +67,11 @@ def select_goal(
     if previous:
         prompt += (" The previous visual goal stalled or ended: " + previous[:120]
                    + ". If it still appears blocked, choose another visible goal or approach.")
+    if landmarks:
+        prompt += (" Past visible landmarks (player observations, outcomes can be uncertain): "
+                   + json.dumps(list(landmarks)[-6:], ensure_ascii=False))
     if objective:
-        prompt += (" The operator supplied this objective for informed navigation: "
+        prompt += (" The player was given this objective: "
                    + json.dumps(objective[:300]) + ". Continue to choose only a visible target.")
     frame = _open_frame(frame_png)
     enlarged = BytesIO()
@@ -87,6 +90,13 @@ def select_goal(
     screen = goal["kind"] == "screen"
     expected_button = {"talk": ("a",), "tool": ("b", "y"),
                        "door": ("neutral",), "walk": ("neutral",), "screen": ACTIONS}
+    # Walk/door execution always derives a direction from the two points.
+    # A model-proposed cardinal button on those kinds is redundant. The menu
+    # branch only uses its button, so coordinates there have no meaning.
+    if screen and all(_point(goal[k], screen=True) for k in ("target", "player")):
+        goal = {**goal, "target": [-1, -1], "player": [-1, -1]}
+    if goal["kind"] in ("walk", "door") and goal["button"] in _DIRECTIONS:
+        goal = {**goal, "button": "neutral"}
     if (not _point(goal["player"], screen=screen) or not _point(goal["target"], screen=screen)
             or (screen and (goal["player"] != [-1, -1] or goal["target"] != [-1, -1]))
             or goal["button"] not in expected_button[goal["kind"]]
@@ -236,6 +246,7 @@ def navigate(
     model: str,
     timeout: float,
     objective: str = "",
+    landmarks=(),
 ) -> tuple[dict, dict]:
     """Return one action plus JSON-only state from visible screen observations.
 
@@ -299,7 +310,7 @@ def navigate(
                     return _advance(state)
 
     goal = select_goal(frame_png, player_history, endpoint=endpoint, model=model,
-                       timeout=timeout, previous=old_goal.get("label", ""), objective=objective)
+                       timeout=timeout, previous=old_goal.get("label", ""), objective=objective, landmarks=landmarks)
     player = _pixels(goal["player"])
     state = {"version": 1, "objective": objective, "goal": goal, "player": player,
              "target": _pixels(goal["target"]),

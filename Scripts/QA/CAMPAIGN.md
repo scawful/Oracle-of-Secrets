@@ -2,6 +2,32 @@
 
 Use the campaign player to watch what a first-time player can discover in Oracle of Secrets. It runs a private copy of the input ROM in LakeSnes. The player gets native screenshots, controller history, and a description of visible pixel changes. A separate observer records the game location and player coordinates for later verification.
 
+## Run or continue the campaign
+
+On this Mac use **Barista Dock → Oracle of Secrets → More → Campaign Playtester**. The launcher verifies the ROM against the current beta pin, starts a private headless LakeSnes instance, and loads one cached local vision model. It continues the latest compatible unfinished campaign in AFS. A second click while that campaign is running leaves the existing run in charge. Terminal prints the path to the coverage report and the review.
+
+The equivalent developer invocation from the Oracle checkout is
+
+```sh
+python3 Scripts/QA/campaign_series.py --pinned-rom --mode informed \
+  --until credits --continue-latest --local-model auto --review \
+  --timeout 480 --episode-timeout 90 --episodes 10 --decisions 140
+```
+
+Use `--check` to inspect the bound ROM, digest, model choice, and output without starting play. Use `--rom /absolute/path/to/private.sfc` for another cartridge. A fresh run starts at the title on blank SRAM. `--resume-series /path/to/series.json` continues an exact exported checkpoint. `--sram /path/to/save.srm` boots a copy of that save. Each receipt records which starting point it used.
+
+**Informed play** uses the compiled map, observed game state, controller movement, and the local vision planner where a route is unknown. It can seek a named stop with `--until stop:D1` through `stop:D8`, `stop:S0` through `stop:S3`, or `stop:FORTRESS`. A stop records entering its settled room and matching entrance. A prize bit, a story event, and the final credits each use separate conditions. Other targets include `impa`, `village-hole`, `village-exit`, `farore`, `abyss`, `room:0x104`, `area:0x33`, `crystal:0x02`, and `item:hookshot`.
+
+**First-time play** receives the visible picture, its previous controls, a short list of previously attempted landmarks, and any objective supplied in player language. The separate observer checks stop conditions and writes evidence. To compare discovery with a guided route, start both attempts at the same earned checkpoint, provide the same objective and budget, and use `--fresh-memory`.
+
+```sh
+python3 Scripts/QA/campaign_series.py --pinned-rom --mode first-time \
+  --resume-series "$earned_series" --fresh-memory --local-model auto \
+  --objective "Find and enter the nearby house." --until room:0x104 --review
+```
+
+The `average`, `careful`, and `sloppy` profiles control response timing. Careful play samples movement in bursts of at most six frames. Sloppy play adds three frames to every sixth walking burst and releases the direction for ten extra frames. Menu commands and continuous ledge holds keep their required timing. These profiles have no human difficulty calibration yet.
+
 ## First playable inputs
 
 Start with a blank cartridge. On the native Oracle menus the player can open the highlighted file with Start, enter one letter with A, finish the name with Start, and open the new file. A screen-based helper performs those menu inputs and records its decisions as `menu_helper`. The model chooses exploration inputs. It releases the buttons during completely black frames. The receipt records a menu choice in `controller_intent` alongside the button actually pressed.
@@ -10,7 +36,7 @@ Check one dialogue advance and one directional move. For movement, replay the sa
 
 ## Play consecutive episodes
 
-Start the cached vision model using [the local setup and cleanup instructions](CAMPAIGN_LOCAL_MODEL.md). From the Oracle checkout, set `OOS_CAMPAIGN_ROM` to an existing private ROM. This example creates a fresh AFS directory and plays two short episodes. The second begins at the exact frame where the first ended.
+For an already running local endpoint, use the explicit model selection in [the local setup guide](CAMPAIGN_LOCAL_MODEL.md). From the Oracle checkout, set `OOS_CAMPAIGN_ROM` to an existing private ROM. This example creates a fresh AFS directory and plays two short episodes. The second begins at the exact frame where the first ended.
 
 ```sh
 campaign_runs="$HOME/.context/projects/oracle-of-secrets/scratchpad/campaign_play_runs"
@@ -47,8 +73,21 @@ python3 Scripts/QA/campaign_calibrate.py "$campaign_design/BLIND_RIDE_REVIEW.md"
   --out "$campaign_output/calibration.json"
 ```
 
-## Cost and interpretation
+## Check one route or the whole game
 
-Only one episode runs at a time. The series has an overall deadline, each episode has frame and decision limits, and individual model calls have timeouts. Each step retains a small PNG and a JSON input record. Checkpoint export retains one emulator state per episode. The temporary ROM copy is released on exit. After review, use the model cleanup command in the setup guide.
+1. **Reproduce a run.** Run `python3 Scripts/QA/campaign_replay.py "$episode/run.json" --rom "$OOS_CAMPAIGN_ROM"`. It replays the recorded button timings, compares Link's state and each rendered picture, and identifies the first divergence. The first picture of a restored checkpoint comes from its verified parent. Later pictures are rendered by the replay.
+2. **Inspect broad coverage.** Run `python3 Scripts/QA/campaign_survey.py --rom "$OOS_CAMPAIGN_ROM" --out "$fresh_survey"`. It places one private fixture at each registered dungeon, shrine and Fortress entrance and tests one controller input. Each trial begins at the same placement as a 20-frame idle control. The output includes both endpoint deltas, inherited state, and two keyframes per supported stop. Use `--stops D2,D8,FORTRESS` to select a subset. These rows measure play after placement. A continuous campaign records how Link actually got there.
+3. **Compare two players.** Run `python3 Scripts/QA/campaign_report.py --compare "$first/run.json" "$second/run.json" --out "$new_report"`. The report groups compatible starts and surfaces observed health changes, Game Over, stationary directional inputs and revisited cells. Separate starts stay identifiable.
+4. **Review a moment automatically.** Add `--review` to a series. The local judge inspects up to three windows with measurable changes or stalled inputs. It must cite the two endpoints for a verified movement or scene claim. For other interpretations the report preserves the model's text for inspection.
 
-The player can make a poor choice, including repeatedly pressing a button at a wall. When the same direction was tried twice and the last before/after screenshots are pixel-identical, the vision player chooses among the other controls for one turn. A stalled agent is a reason to inspect its inputs and compare a scripted run. The model's design comments are hypotheses. Use the linked frames and measurements to decide which findings deserve a replay.
+## Recover from a stall
+
+Informed play remembers repeated conversations and failed approaches. On a stalled route it can search small controller branches in a second emulator, using at most 24 branches, 768 emulated frames and 8 MiB of retained checkpoints per search. It checks each predicted pose on the playing emulator before issuing the next input. If the normal route still stalls, a configured local vision model can investigate another visible passage. The failure receipt includes the last reached state.
+
+For OOSR v2, the normal-entrance atlas reads the cartridge data directly. When the installed `z3ed` cannot describe interior door geometry, the player records the diagnostic and can use vision. A compatible existing executable can be supplied through `OOS_Z3ED_BIN`.
+
+## Storage and resumption
+
+Each play session owns its temporary ROM and process group. Episode inputs and observations append to a recovery journal. On completion the runner writes one final receipt and removes the journal. Repeated identical pictures reuse an image within an episode. Decision, frame and wall-time limits bound each run. The 128 MiB default storage threshold stops the series before it starts another episode. `retained_bytes` gives the measured size of its output. A managed local model uses links to cached weights and the runner releases its instance on exit.
+
+`series.json` distinguishes an observed objective, exhausted budget, a blocked policy, and a worker error. `resume_receipt` points to the last completed checkpoint. A navigation block is evidence about this player at this save. Inspect `coverage.md`, `review.md`, and the controller replay before recording a design issue.

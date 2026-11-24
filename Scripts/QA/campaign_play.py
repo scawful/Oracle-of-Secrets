@@ -19,6 +19,7 @@ import time
 
 from PIL import Image, ImageChops
 
+import campaign_journal
 from lakesnes_gauntlet import BUTTON_BITS, LakeSnesRuntime, find_lakesnes
 
 SCHEMA = "oracle.campaign-play.v1"
@@ -87,7 +88,7 @@ def verified_artifact(out: Path, name: str, record: dict, limit: int) -> bytes:
     return contents
 
 
-def load_prior_run(receipt: Path, rom_bytes: bytes, runtime_sha: str) -> tuple:
+def load_prior_run(receipt: Path, rom_bytes: bytes, runtime_sha: str, *, policy_context=None) -> tuple:
     receipt = receipt.resolve()
     contents = read_source(receipt, 32 * 1024 * 1024)
     prior = json.loads(contents)
@@ -124,24 +125,55 @@ def load_prior_run(receipt: Path, rom_bytes: bytes, runtime_sha: str) -> tuple:
         start = {"kind": "resumed_lakesnes_checkpoint", "warmup_frames": 0,
                  "timeline_frame": frame, "checkpoint": checkpoint,
                  "prior_run": {**source_record(receipt, contents), "run_id": run_id}}
+        if policy_context is not None:
+            memory = prior.get("policy_memory", {})
+            if not isinstance(memory, dict):
+                raise ValueError("Invalid campaign policy memory")
+            recorded = checkpoint.get("policy_memory_sha256")
+            if recorded and recorded != memory_digest(memory):
+                raise ValueError("Policy memory changed since checkpoint export")
+            policy_context.update(mode=prior["mode"], key=prior.get("policy_key"), verdict=prior.get("policy_result", {}),
+                                  memory=memory if recorded else {})
         return start, state, png, tail["state"], history
     except (KeyError, TypeError, AttributeError) as exc:
         raise ValueError("Invalid campaign checkpoint receipt") from exc
 
 
+def memory_digest(memory):
+    return hashlib.sha256(json.dumps(memory, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
 def capture(runtime: LakeSnesRuntime, out: Path, filename: str, timeline_start: int,
-            *, image: bytes | None = None) -> dict:
+            *, image: bytes | None = None, observe=None, pictures=None) -> dict:
     relative = f"frames/{filename}.png"
-    if image is None:
+    if pictures is not None:
+        if image is None:
+            pixels = runtime.screenshot_rgba()
+        else:
+            with Image.open(BytesIO(image)) as frame:
+                pixels = frame.convert("RGBA").tobytes()
+        digest = hashlib.sha256(pixels).digest()
+        existing = pictures.get(digest)
+        if existing is not None:
+            relative = existing
+        else:
+            if image is not None:
+                (out / relative).write_bytes(image)
+            else:
+                Image.frombytes("RGBA", (256, 224), pixels).save(out / relative)
+            pictures[digest] = relative
+    elif image is None:
         runtime.save_screenshot(out / relative)
     else:
         (out / relative).write_bytes(image)
     probe = runtime.probe()
     state = {key: probe[key] for key in STATE_KEYS}
     state["crystals"] = runtime.u8(SRAM_CRYSTALS)
-    return {"image": relative, "frame": runtime.frames_run,
-            "timeline_frame": timeline_start + runtime.frames_run,
-            "state": state}
+    result = {"image": relative, "frame": runtime.frames_run,
+              "timeline_frame": timeline_start + runtime.frames_run, "state": state}
+    if observe is not None:
+        result["observer"] = observe(runtime)
+    return result
 
 
 def valid_decision(value: dict) -> dict:
@@ -202,19 +234,29 @@ def input_schedule(action: str, capacity: int) -> dict:
 
 def execute_loop(runtime: LakeSnesRuntime, out: Path, run: dict, *, choose=None,
                  read_screen=None, script=SMOKE, endpoint="", model="", deadline: float,
-                 initial_png: bytes | None = None, expected_state: dict | None = None) -> None:
+                 initial_png: bytes | None = None, expected_state: dict | None = None, director=None, observe=None, journal=None, pictures=None) -> None:
     """Drive only the controller API. Diagnostics are excluded from model history."""
+    record = journal or (lambda output, receipt, _event: write_journal(output, receipt))
     limits = run["limits"]
     if run["start"]["warmup_frames"]:
         runtime.step(run["start"]["warmup_frames"])
     timeline_start = run["start"].get("timeline_frame", 0)
-    before = run["initial"] = capture(runtime, out, "0000-initial", timeline_start, image=initial_png)
+    before = run["initial"] = capture(runtime, out, "0000-initial", timeline_start, image=initial_png, observe=observe, pictures=pictures)
     if expected_state is not None and before["state"] != expected_state:
         raise ValueError("Restored runtime state disagrees with the checkpoint observation")
     run["frames_run"] = runtime.frames_run
-    write_journal(out, run)
+    record(out, run, "initial")
     history = run.setdefault("player_history", [])
+    def finish_if_reached():
+        terminal = director.milestone(before) if director else None
+        if not terminal:
+            return False
+        run.update(policy_result=terminal, stop_reason="objective_reached")
+        return True
+
     for index in range(limits["decisions"]):
+        if finish_if_reached():
+            break
         capacity = limits["max_frames"] - runtime.frames_run
         if capacity <= 0:
             run["stop_reason"] = "frame_limit"
@@ -222,7 +264,31 @@ def execute_loop(runtime: LakeSnesRuntime, out: Path, run: dict, *, choose=None,
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise TimeoutError("Campaign deadline exceeded")
-        if choose is None:
+        schedule = None
+        detail = {}
+        if director is not None:
+            from campaign_director import timing
+            observation = (out / before["image"]).read_bytes()
+            timeout = min(limits["model_timeout"], remaining)
+            if director.config["mode"] == "first-time":
+                pick = director.vision(observation, history, timeout, director.config["objective"])
+            else:
+                pick = director.informed(runtime, before, observation, history, capacity, timeout)
+            if pick.get("status") in ("reached", "blocked"):
+                reason = pick.get("reason") or pick.get("evidence", {}).get("reason", "route blocked")
+                run.update(policy_result={"status": pick["status"], "reason": reason},
+                           stop_reason="objective_reached" if pick["status"] == "reached" else "navigation_blocked")
+                break
+            decision = valid_decision(pick)
+            hold = pick["hold_frames"]
+            release = pick["release_frames"]
+            if any(type(t) is not int for t in (hold, release)) or not 1 <= hold <= 600 or not 0 <= release <= 600:
+                raise ValueError("Campaign policy returned invalid frame timing")
+            schedule = timing(pick, director.config["profile"], director.memory, capacity)
+            detail = {"skill": pick["skill"]}
+            if pick.get("evidence"):
+                detail["evidence"] = pick["evidence"]
+        elif choose is None:
             if index == len(script):
                 run["stop_reason"] = "script_exhausted"
                 break
@@ -241,32 +307,33 @@ def execute_loop(runtime: LakeSnesRuntime, out: Path, run: dict, *, choose=None,
                               endpoint=endpoint, model=model,
                               timeout=min(limits["model_timeout"], remaining))
         decision = valid_decision(decision)
-        schedule = input_schedule(decision["action"], capacity)
-        event = {"step": index + 1, **decision, "input": schedule,
+        schedule = schedule or input_schedule(decision["action"], capacity)
+        event = {"step": index + 1, **decision, **detail, "input": schedule,
                  "before": before, "after": None}
         run["steps"].append(event)
         run["decision_count"] += 1
-        write_journal(out, run)
+        record(out, run, "before")
         runtime.step(schedule["hold_frames"],
                      "" if schedule["button"] == "neutral" else schedule["button"].upper())
         runtime.step(schedule["release_frames"])
-        before = event["after"] = capture(runtime, out, f"{index + 1:04d}-after", timeline_start)
+        before = event["after"] = capture(runtime, out, f"{index + 1:04d}-after", timeline_start, observe=observe, pictures=pictures)
         run["frames_run"] = runtime.frames_run
-        if choose is not None and read_screen is None:
+        if (choose is not None and read_screen is None) or (director and director.config["mode"] == "first-time"):
             outcome = compare_visible_pixels(observation, out / before["image"])
             event["visible_outcome"] = outcome
             decision = {**decision, "visible_outcome": outcome}
         history.append(decision)
         if len(history) > HISTORY_LIMIT:
             del history[:-HISTORY_LIMIT]
-        write_journal(out, run)
+        record(out, run, "after")
     else:
-        run["stop_reason"] = ("frame_limit" if runtime.frames_run >= limits["max_frames"]
-                              else "decision_limit")
+        if not finish_if_reached():
+            run["stop_reason"] = ("frame_limit" if runtime.frames_run >= limits["max_frames"]
+                                  else "decision_limit")
 
 
 def worker(args: argparse.Namespace, out: Path) -> int:
-    run = json.loads((out / "run.json").read_text(encoding="utf-8"))
+    run = campaign_journal.recover(out)
     started = time.monotonic()
     runtime = None
     try:
@@ -284,6 +351,12 @@ def worker(args: argparse.Namespace, out: Path) -> int:
                 from campaign_model import choose_action
                 choose = choose_action
 
+        from campaign_progression import capture_observer
+        director = None
+        if "policy" in run:
+            from campaign_director import CampaignDirector
+            director = CampaignDirector(run["policy"], run["policy_memory"], endpoint=args.endpoint, model=args.model,
+                                        rom=args.rom, lakesnes_dir=args.lakesnes)
         runtime = LakeSnesRuntime(args.rom.read_bytes(), lakesnes_dir=args.lakesnes)
         with runtime:
             if run.get("runtime_sha256") and fingerprint_runtime(find_lakesnes(args.lakesnes)) != run["runtime_sha256"]:
@@ -301,10 +374,17 @@ def worker(args: argparse.Namespace, out: Path) -> int:
                     raise ValueError("LakeSnes rejected the supplied SRAM size or cartridge type")
                 runtime.reset(hard=True)
             initial_sram = runtime.read_sram() if args.export_sram else None
+            pictures = {}
             execute_loop(runtime, out, run, choose=choose, read_screen=read_screen,
                          script=args.script_actions, endpoint=args.endpoint, model=args.model,
                          deadline=started + args.timeout, initial_png=initial_png,
-                         expected_state=expected_state)
+                         expected_state=expected_state, director=director, observe=capture_observer,
+                         journal=campaign_journal.write, pictures=pictures)
+            run["distinct_pictures"] = len(pictures)
+            if director:
+                from campaign_progression import suggest
+                final_capture = run["steps"][-1]["after"] if run["steps"] else run["initial"]
+                run["objectives"] = [obj["title"] for obj in suggest(final_capture)["objectives"]]
             if args.export_checkpoint:
                 tail = run["steps"][-1]["after"] if run["steps"] else run["initial"]
                 state = runtime.save_state()
@@ -322,6 +402,8 @@ def worker(args: argparse.Namespace, out: Path) -> int:
                     "observation": {"image": tail["image"], "bytes": len(png),
                                     "sha256": hashlib.sha256(png).hexdigest()},
                 }
+                if director:
+                    run["checkpoint"]["policy_memory_sha256"] = memory_digest(run["policy_memory"])
             if args.export_sram:
                 saved = runtime.read_sram()
                 if saved:
@@ -341,14 +423,20 @@ def worker(args: argparse.Namespace, out: Path) -> int:
         if runtime is not None:
             run["frames_run"] = runtime.frames_run
         run["wall_seconds"] = round(time.monotonic() - started, 3)
-        write_journal(out, run)
+        campaign_journal.write(out, run, "final")
     return 0 if run["status"] == "complete" else 1
 
 
 def supervisor(args: argparse.Namespace, original: list[str]) -> int:
     started = time.monotonic()
     rom_bytes = read_source(args.rom, 16 * 1024 * 1024)
+    if args.expected_rom_sha256 and hashlib.sha256(rom_bytes).hexdigest() != args.expected_rom_sha256:
+        raise ValueError("The input ROM changed after pin verification")
     sram_bytes = read_source(args.sram, 1024 * 1024) if args.sram else None
+    from campaign_director import options, policy_key
+    config = options(args) if args.mode in ("first-time", "informed") else None
+    key = policy_key(config) if config else None
+    memory = {}
     history = []
     resume_data = None
     lakesnes = None
@@ -361,17 +449,29 @@ def supervisor(args: argparse.Namespace, original: list[str]) -> int:
         lakesnes = find_lakesnes(args.lakesnes).resolve()
         runtime_sha = fingerprint_runtime(lakesnes)
     if args.resume_from:
-        start, state, png, probe, prior_history = load_prior_run(args.resume_from, rom_bytes, runtime_sha)
+        prior_policy = {}
+        start, state, png, probe, prior_history = load_prior_run(args.resume_from, rom_bytes, runtime_sha,
+                                                                policy_context=prior_policy)
         resume_data = state, png, probe
-        history = [] if args.fresh_memory else prior_history
-        start["memory"] = "fresh_experiment" if args.fresh_memory else "continued"
+        fresh = args.fresh_memory or (prior_policy["mode"] == "informed_control" and args.mode != "informed")
+        history = [] if fresh else prior_history
+        if config and not fresh and prior_policy["key"] == key:
+            memory = prior_policy["memory"]
+            if prior_policy["verdict"].get("status") == "blocked":
+                # A deliberate continuation gets a fresh decision at the same
+                # saved frame, while retaining failed lanes and visited rooms.
+                for field in ("visual_errors", "still_picture", "active_line", "dialogue_cycle",
+                              "settled_visits", "visual_detour", "motor", "walk_plan"):
+                    memory.pop(field, None)
+        start["memory"] = "fresh_experiment" if fresh else "continued"
         start["inherited_history_count"] = len(history)
     out = args.out or DEFAULT_OUTPUT / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     out = out.expanduser().resolve()
     out.mkdir(parents=True, exist_ok=False)
     (out / "frames").mkdir()
     run = {"schema": SCHEMA, "run_id": out.name, "status": "running",
-           "mode": "model_control" if args.mode == "model" else "scripted_control",
+           "mode": {"model": "model_control", "first-time": "model_control", "informed": "informed_control",
+                    "scripted": "scripted_control"}[args.mode],
            "runtime": "LakeSnes headless controller",
            "rom": source_record(args.rom, rom_bytes), "start": start,
            "limits": {"decisions": args.decisions, "max_frames": args.max_frames,
@@ -381,15 +481,18 @@ def supervisor(args: argparse.Namespace, original: list[str]) -> int:
            "stop_reason": None}
     if runtime_sha is not None:
         run["runtime_sha256"] = runtime_sha
-    if args.mode == "model":
+    if config:
+        run.update(policy=config, policy_key=key, policy_memory=memory)
+    if args.mode != "scripted":
         run["model"] = args.model
         run["perception"] = args.perception
     else:
         run["script"] = args.script_actions
-    write_journal(out, run)
+    campaign_journal.write(out, run, "start")
     print(out / "run.json", flush=True)
 
-    with tempfile.TemporaryDirectory(prefix="oos-campaign-input-") as staging:
+    with tempfile.TemporaryDirectory(prefix="oos-campaign-input-",
+                                     dir=os.environ.get("OOS_CAMPAIGN_STAGE_ROOT")) as staging:
         rom = Path(staging) / "campaign.sfc"
         rom.write_bytes(rom_bytes)
         command = [sys.executable, str(Path(__file__).resolve()), *original,
@@ -421,19 +524,19 @@ def supervisor(args: argparse.Namespace, original: list[str]) -> int:
                 except ProcessLookupError:
                     pass
                 child.wait()
-                run = json.loads((out / "run.json").read_text(encoding="utf-8"))
+                run = campaign_journal.recover(out)
                 interrupted = isinstance(exc, KeyboardInterrupt)
                 run.update(status="failed" if interrupted else "timed_out",
                            stop_reason="interrupted" if interrupted else "wall_timeout",
                            wall_seconds=round(time.monotonic() - started, 3))
-                write_journal(out, run)
+                campaign_journal.write(out, run, "final")
                 return 1
         if returncode:
-            run = json.loads((out / "run.json").read_text(encoding="utf-8"))
+            run = campaign_journal.recover(out)
             if run["status"] == "running":
                 run.update(status="failed", stop_reason="worker_exit",
                            error=f"Worker exited with status {returncode}")
-                write_journal(out, run)
+                campaign_journal.write(out, run, "final")
     return returncode
 
 
@@ -442,6 +545,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--rom", type=Path, required=True)
     parser.add_argument("--out", type=Path, help="Fresh run directory (default: AFS campaign_play_runs)")
     parser.add_argument("--lakesnes", type=Path, help="LakeSnes source checkout")
+    parser.add_argument("--expected-rom-sha256", help="Require the staged cartridge to match this digest")
     parser.add_argument("--sram", type=Path, help="Optional caller-supplied cartridge SRAM")
     parser.add_argument("--export-checkpoint", action="store_true",
                         help="Retain a local LakeSnes checkpoint and its compatible receipt")
@@ -451,7 +555,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
                         help="Resume state with empty player history as a separate experiment")
     parser.add_argument("--export-sram", action="store_true",
                         help="Retain actual cartridge SRAM from the end of the run")
-    parser.add_argument("--mode", choices=("scripted", "model"), default="scripted")
+    from campaign_director import add_options
+    add_options(parser)
     parser.add_argument("--perception", choices=("vision", "ocr"), default="vision")
     parser.add_argument("--script", help="Comma-separated scripted controls (default: built-in smoke)")
     parser.add_argument("--endpoint", default="")
@@ -465,7 +570,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     args = parser.parse_args(argv)
     if args.resume_from and (args.sram or args.warmup_frames is not None):
         parser.error("--resume-from excludes --sram and --warmup-frames")
-    if args.fresh_memory and (not args.resume_from or args.mode != "model"):
+    if args.fresh_memory and (not args.resume_from or args.mode == "scripted"):
         parser.error("--fresh-memory requires a resumed model run")
     if args.warmup_frames is None:
         args.warmup_frames = 0 if args.resume_from else 600
@@ -478,7 +583,13 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         parser.error("Use 1–120000 max frames and 0–1800 warmup frames within that budget")
     if not 0 < args.model_timeout <= 3600 or not 0 < args.timeout <= 3600:
         parser.error("Use positive timeouts up to 3600 seconds")
-    if args.mode == "model" and (args.script is not None or not args.endpoint or not args.model):
+    if args.mode == "informed" and (bool(args.endpoint) != bool(args.model) or args.script is not None):
+        parser.error("Informed mode accepts a paired endpoint and model and excludes --script")
+    if args.mode in ("first-time", "informed") and args.perception != "vision":
+        parser.error("Navigation mode requires vision")
+    if args.mode in ("scripted", "model") and (args.route or args.until or args.objective or args.profile != "average"):
+        parser.error("Campaign objectives and profiles require first-time or informed mode")
+    if args.mode in ("model", "first-time") and (args.script is not None or not args.endpoint or not args.model):
         parser.error("Model mode requires --endpoint and --model and excludes --script")
     if args._worker and args.out is None:
         parser.error("Internal worker requires a run directory")

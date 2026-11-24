@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
+import fcntl
+import hashlib
+from contextlib import nullcontext
 import json
 import math
 import os
@@ -10,14 +14,58 @@ from pathlib import Path
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 
-try:
+if __package__:
     from . import campaign_report
-except ImportError:
+else:
     import campaign_report
 
 PLAY = Path(__file__).with_name("campaign_play.py")
+AFS_RUNS = Path.home() / ".context/projects/oracle-of-secrets/scratchpad/campaign_play_runs"
+
+
+def bound_rom(binding: Path):
+    data = json.loads(binding.read_text())
+    pin = data["main_test_pin"]
+    rom = Path(pin["rom_path"]).expanduser().resolve(strict=True)
+    sha = pin["rom_hash"]
+    if (rom != Path(data["main_test_rom"]).expanduser().resolve()
+            or sha != data["main_test_rom_sha256"] or rom.stat().st_size > 16 * 1024**2
+            or hashlib.sha256(rom.read_bytes()).hexdigest() != sha):
+        raise ValueError("The configured Oracle ROM and its pinned digest disagree")
+    return rom, sha
+
+
+def resume_receipt(series_path: Path):
+    series_path = series_path.resolve(strict=True)
+    series = json.loads(series_path.read_text())
+    if series.get("schema") != "oracle.campaign-series.v1" or not series.get("resume_receipt"):
+        raise ValueError("The series has no completed checkpoint to continue")
+    relative = Path(series["resume_receipt"])
+    receipt = (series_path.parent / relative).resolve(strict=True)
+    if relative.is_absolute() or not receipt.is_relative_to(series_path.parent):
+        raise ValueError("The resume receipt must be inside the series directory")
+    return receipt
+
+
+def recent_resume(parent: Path, args):
+    if not parent.is_dir():
+        return None
+    sha = hashlib.sha256(args.rom.read_bytes()).hexdigest()
+    for path in sorted(parent.glob("*/series.json"), key=lambda p: p.stat().st_mtime, reverse=True):
+        doc = json.loads(path.read_text())
+        if (doc.get("mode"), doc.get("profile"), doc.get("objective", ""), doc.get("until")) != (
+                args.mode, args.profile, args.objective, args.until):
+            continue
+        if doc.get("status") in ("complete", "running") or not doc.get("resume_receipt"):
+            continue
+        receipt = resume_receipt(path)
+        run = json.loads(receipt.read_text())
+        if run["rom"]["sha256"] == sha and run.get("checkpoint"):
+            return receipt
+    return None
 # The episode worker joins this new process group. Campaign Play retains its
 # own inner deadline, and the series can stop the entire group as a fallback.
 _PLAY_IN_GROUP = (
@@ -77,10 +125,11 @@ def _drain_group(child: subprocess.Popen, deadline: float) -> int:
 
 
 def _run_play(arguments: list[str], log: Path, deadline: float) -> int:
-    with log.open("xb") as stream:
+    with tempfile.TemporaryDirectory(prefix="oos-campaign-episode-") as stage, log.open("xb") as stream:
         child = subprocess.Popen(
             [sys.executable, "-c", _PLAY_IN_GROUP, str(PLAY), *arguments],
-            start_new_session=True, stdin=subprocess.DEVNULL, stdout=stream,
+            start_new_session=True, env={**os.environ, "OOS_CAMPAIGN_STAGE_ROOT": stage},
+            stdin=subprocess.DEVNULL, stdout=stream,
             stderr=subprocess.STDOUT,
         )
         wait_until = deadline - _CLEANUP_RESERVE
@@ -99,11 +148,19 @@ def _episode_args(args: argparse.Namespace, out: Path, previous: Path | None,
                   budget: float, *, first: bool) -> list[str]:
     command = [
         "--rom", str(args.rom), "--out", str(out), "--export-checkpoint",
-        "--mode", "model", "--perception", args.perception,
+        "--mode", args.mode, "--perception", args.perception,
         "--endpoint", args.endpoint, "--model", args.model,
         "--decisions", str(args.decisions), "--max-frames", str(args.max_frames),
         "--timeout", str(budget), "--model-timeout", str(min(args.model_timeout, budget)),
     ]
+    if args.expected_rom_sha256:
+        command.extend(("--expected-rom-sha256", args.expected_rom_sha256))
+    if args.mode in ("informed", "first-time"):
+        command.extend(("--profile", args.profile))
+        for name in ("objective", "until", "route"):
+            value = getattr(args, name)
+            if value:
+                command.extend(("--" + name, str(value)))
     if previous is not None:
         command.extend(("--resume-from", str(previous)))
         if first and args.fresh_memory:
@@ -128,16 +185,22 @@ def run_series(args: argparse.Namespace) -> Path:
         "status": "running",
         "model": args.model,
         "perception": args.perception,
+        "mode": args.mode, "objective": args.objective, "until": args.until,
+        "profile": args.profile, "storage_mib": args.storage_mib,
         "rom": str(args.rom.expanduser().resolve()),
         "episode_limit": args.episodes,
         "wall_timeout": args.timeout,
         "episodes": [],
     }
     write_series(out, series)
+    print(f"Campaign evidence · {out}", flush=True)
     previous = args.resume_from
     verified = []
     try:
         for index in range(1, args.episodes + 1):
+            if index > 1 and sum(p.stat().st_size for p in out.rglob("*") if p.is_file()) >= args.storage_mib * 1024**2:
+                series.update(status="budget_exhausted", stop_reason="storage_budget")
+                break
             budget = min(args.episode_timeout, deadline - time.monotonic() - _CLEANUP_RESERVE)
             if budget <= 0:
                 raise subprocess.TimeoutExpired("campaign series", args.timeout)
@@ -155,6 +218,11 @@ def run_series(args: argparse.Namespace) -> Path:
                 summary["returncode"] = code
             finally:
                 if receipt.is_file():
+                    from campaign_journal import recover, write
+                    partial = recover(episode_dir)
+                    if partial.get("status") == "running" and (episode_dir / "run.events.jsonl").is_file():
+                        partial.update(status="failed", stop_reason="worker_interrupted")
+                        write(episode_dir, partial, "final")
                     summary["receipt"] = f"{name}/run.json"
                     try:
                         run = campaign_report.load_run(receipt)
@@ -171,9 +239,20 @@ def run_series(args: argparse.Namespace) -> Path:
             if run is None or run["status"] != "complete" or not run.get("checkpoint"):
                 raise ValueError(f"Episode {index} did not produce a complete checkpoint receipt")
             previous = receipt
+            series["resume_receipt"] = f"{name}/run.json"
+            print(f"{name} · {run['decision_count']} inputs · {run.get('stop_reason', 'checkpoint saved')}", flush=True)
+            terminal = run.get("policy_result")
+            if terminal:
+                series["policy_result"] = terminal
+                if terminal["status"] == "reached":
+                    series.update(status="complete", stop_reason="objective_reached")
+                else:
+                    series.update(status="blocked", stop_reason="navigation_blocked")
+                break
             write_series(out, series)
         else:
-            series.update(status="complete", stop_reason="episode_limit")
+            series.update(status="complete" if args.mode == "model" else "budget_exhausted",
+                          stop_reason="episode_limit")
     except subprocess.TimeoutExpired:
         series.update(status="timed_out", stop_reason="wall_timeout")
     except KeyboardInterrupt:
@@ -193,18 +272,57 @@ def run_series(args: argparse.Namespace) -> Path:
             series["report_error"] = str(error)[:1500]
         series["wall_seconds"] = round(time.monotonic() - started, 3)
         write_series(out, series)
+    if args.review and verified:
+        from campaign_judge import review_campaign
+        remaining = deadline - time.monotonic()
+        if remaining <= 1:
+            series.update(review_status="budget_exhausted")
+        else:
+            try:
+                analysis = review_campaign([path for path, _ in verified], perception=args.perception,
+                                           endpoint=args.endpoint, model=args.model, base=out,
+                                           timeout=min(args.model_timeout, remaining / args.review_windows),
+                                           allow_reasoning_json=True, max_windows=args.review_windows)
+                with (out / "review.md").open("x", encoding="utf-8") as output:
+                    output.write(analysis)
+                series.update(review="review.md", review_status="written")
+            except (OSError, RuntimeError, ValueError) as error:
+                series.update(review_status="failed", review_error=str(error)[:500])
+    payload = sum(f.stat().st_size for f in out.rglob("*") if f.is_file() and f != out / "series.json")
+    series["wall_seconds"] = round(time.monotonic() - started, 3)
+    series["retained_bytes"] = 0
+    # Include the final manifest itself. Its own size changes only with the
+    # number of digits in retained_bytes.
+    while True:
+        total = payload + len((json.dumps(series, indent=2) + "\n").encode())
+        if series["retained_bytes"] == total:
+            break
+        series["retained_bytes"] = total
+    write_series(out, series)
     return out / "series.json"
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--rom", required=True, type=Path)
-    parser.add_argument("--out", required=True, type=Path, help="Fresh series output directory")
-    parser.add_argument("--endpoint", required=True)
-    parser.add_argument("--model", required=True)
-    parser.add_argument("--episodes", default=3, type=int)
-    parser.add_argument("--decisions", default=8, type=int, help="Decision limit per episode")
-    parser.add_argument("--max-frames", default=1600, type=int, help="Frame limit per episode")
+    cartridge = parser.add_mutually_exclusive_group(required=True)
+    cartridge.add_argument("--rom", type=Path)
+    cartridge.add_argument("--pinned-rom", action="store_true", help="Verify and read the Barista Oracle beta pin")
+    parser.add_argument("--out", type=Path, help="Fresh series directory (default: dated directory in AFS)")
+    parser.add_argument("--check", action="store_true", help="Resolve the source and settings without playing or loading a model")
+    # Keep direct script invocation and package imports using the same option contract.
+    if str(PLAY.parent) not in sys.path:
+        sys.path.insert(0, str(PLAY.parent))
+    from campaign_director import add_options, options
+    add_options(parser, series=True)
+    parser.add_argument("--endpoint", default="")
+    parser.add_argument("--model", default="")
+    parser.add_argument("--local-model", choices=("auto", "2b", "4b"), help="Load and release a cached local vision model")
+    parser.add_argument("--review", action="store_true", help="Generate a local evidence review in the same session")
+    parser.add_argument("--review-windows", type=int, choices=(1, 2, 3), default=3)
+    parser.add_argument("--storage-mib", type=int, default=128, help="Stop before another episode after this many MiB")
+    parser.add_argument("--episodes", type=int)
+    parser.add_argument("--decisions", type=int, help="Decision limit per episode")
+    parser.add_argument("--max-frames", type=int, help="Frame limit per episode")
     parser.add_argument("--timeout", default=180, type=float, help="Total wall deadline in seconds")
     parser.add_argument("--episode-timeout", default=60, type=float)
     parser.add_argument("--model-timeout", default=20, type=float)
@@ -216,7 +334,50 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--resume-from", type=Path)
     source.add_argument("--sram", type=Path)
+    source.add_argument("--resume-series", type=Path, help="Continue the most recent completed episode in this series")
+    source.add_argument("--continue-latest", action="store_true", help="Continue a compatible unfinished AFS campaign or start fresh")
     args = parser.parse_args(argv)
+    args.expected_rom_sha256 = None
+    try:
+        if args.pinned_rom:
+            args.rom, args.expected_rom_sha256 = bound_rom(Path(os.environ.get("BARISTA_ORACLE_BINDING", "~/.config/barista/oracle.json")).expanduser())
+        if args.resume_series:
+            args.resume_from = resume_receipt(args.resume_series)
+    except (KeyError, OSError, ValueError) as error:
+        parser.error(str(error))
+    if args.out is None:
+        args.out = AFS_RUNS / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    navigation = args.mode in ("informed", "first-time")
+    if args.episodes is None:
+        args.episodes = 8 if navigation else 3
+    if args.decisions is None:
+        args.decisions = 128 if navigation else 8
+    if args.max_frames is None:
+        args.max_frames = 6000 if navigation else 1600
+    if navigation and not args.until and not args.route:
+        args.until = "credits"
+    if args.review and not (args.endpoint or args.local_model):
+        parser.error("--review requires --local-model or a paired local endpoint and model")
+    if args.continue_latest and args.route:
+        parser.error("Use --resume-series to continue a named route")
+    if args.continue_latest and args.warmup_frames is not None:
+        parser.error("--continue-latest selects cold warmup or checkpoint restore automatically")
+    if navigation and not (args.resume_from or args.continue_latest) and args.warmup_frames is None:
+        args.warmup_frames = 1500
+    if (bool(args.endpoint) != bool(args.model) or (args.local_model and args.endpoint)
+            or (not args.local_model and not args.endpoint and args.mode != "informed")):
+        parser.error("Choose --local-model or paired --endpoint/--model; informed mode can run without either")
+    if not 1 <= args.storage_mib <= 4096:
+        parser.error("Use a storage budget of 1–4096 MiB")
+    if args.mode == "model" and (args.until or args.objective or args.route or args.profile != "average"):
+        parser.error("Campaign objectives and profiles require informed or first-time mode")
+    if args.mode != "model":
+        if args.perception != "vision":
+            parser.error("Navigation mode requires vision")
+        try:
+            options(args)
+        except (OSError, ValueError, TypeError) as error:
+            parser.error(str(error))
     if not 1 <= args.episodes <= 64 or not 1 <= args.decisions <= 512:
         parser.error("Use 1–64 episodes and 1–512 decisions per episode")
     if args.resume_from and args.warmup_frames is not None:
@@ -246,14 +407,47 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parse_args(argv)
     sigterm = signal.signal(signal.SIGTERM, interrupt)
+    lock = None
     try:
-        receipt = run_series(args)
+        if args.check:
+            print(json.dumps({"rom": str(args.rom), "mode": args.mode, "local_model": args.local_model,
+                              "objective": args.until, "profile": args.profile, "expected_rom_sha256": args.expected_rom_sha256, "out": str(args.out)}))
+            return 0
+        if args.continue_latest:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            lock = (args.out.parent / ".campaign-continuation.lock").open("a")
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise ValueError("A continuing campaign is already running in this directory") from None
+            args.resume_from = recent_resume(args.out.parent, args)
+            if not args.resume_from and args.warmup_frames is None:
+                args.warmup_frames = min(1500, args.max_frames)
+        if args.local_model or args.endpoint:
+            from campaign_local import managed_model
+            model_session = managed_model(args.local_model or "auto", endpoint=args.endpoint, model=args.model)
+        else:
+            model_session = nullcontext(("", ""))
+        with model_session as (args.endpoint, args.model):
+            receipt = run_series(args)
         print(receipt)
-        return 0 if json.loads(receipt.read_text(encoding="utf-8"))["status"] == "complete" else 1
-    except (OSError, ValueError) as error:
+        result = json.loads(receipt.read_text(encoding="utf-8"))
+        status = result["status"]
+        if result.get("coverage"):
+            print(receipt.parent / result["coverage"])
+        if result.get("review"):
+            print(receipt.parent / result["review"])
+        if result.get("review_status") in ("failed", "budget_exhausted"):
+            return 1
+        if status in ("budget_exhausted", "blocked"):
+            return 2
+        return 0 if status == "complete" else 1
+    except (OSError, ValueError, RuntimeError) as error:
         print(f"{Path(sys.argv[0]).name}: {error}", file=sys.stderr)
         return 1
     finally:
+        if lock is not None:
+            lock.close()
         signal.signal(signal.SIGTERM, sigterm)
 
 

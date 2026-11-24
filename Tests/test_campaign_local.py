@@ -49,6 +49,12 @@ class CampaignLocalModelTest(unittest.TestCase):
                 self.fail("accepted a remote endpoint")
         lms.assert_not_called()
 
+    def test_waits_for_delayed_model_index(self):
+        visible = iter((False, False, True))
+        with patch.object(local.time, "sleep") as sleep:
+            self.assertTrue(local._wait_for(lambda: next(visible)))
+        self.assertEqual(sleep.call_count, 2)
+
     def test_owned_links_and_instance_are_removed_on_keyboard_interrupt(self):
         with (patch.object(local, "_snapshot", return_value=(self.snapshot, "4b")),
               patch.object(local, "_models_root", return_value=self.models),
