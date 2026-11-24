@@ -271,6 +271,11 @@ Sprite_Minecart_Prep:
 
     BRA .active2
   .notActive
+    JSR Minecart_HasOtherCartAtCoords : BCC .noDupSpawn
+      STZ.w SprState, X
+      PLB
+      RTL
+    .noDupSpawn
     JSR Minecart_SetStartFromStopTile
 
     ; A staircase entry (module 07/0E) runs Prep before the room's
@@ -839,6 +844,10 @@ HandleTileDirections:
     RTS
   .player_on_cart
   JSR D6Yard_UpdateTrailingPoints
+
+  JSR Minecart_CheckOtherCartCollision : BCC .no_cart_hit
+    RTS
+  .no_cart_hit
 
   ; Setup Minecart position to look for tile IDs
   ; We use AND #$F8 to clamp to a 8x8 grid.
@@ -1451,6 +1460,142 @@ CheckIfPlayerIsOn:
   SEP #$20
   CLC
   RTS ; Return with carry cleared
+}
+
+; =========================================================
+; Prevent two active minecarts from occupying the same 16px footprint.
+; Entry/exit: M8/X8, preserve X, return SEC if another active cart sits
+; within +-15 px on the same floor.
+Minecart_HasOtherCartAtCoords:
+{
+  TXA : STA.b $04
+  LDA.w SprX, X  : STA.b $00
+  LDA.w SprXH, X : STA.b $01
+  LDA.w SprY, X  : STA.b $02
+  LDA.w SprYH, X : STA.b $03
+  LDA.w SprFloor, X : STA.b $05
+
+  LDY.b #$0F
+.scan
+  TYA : CMP.b $04 : BEQ .next
+  LDA.w SprState, Y : CMP.b #$09 : BNE .next
+  LDA.w SprType, Y : CMP.b #Sprite_Minecart : BNE .next
+  LDA.w SprAction, Y : CMP.b #$07 : BEQ .next
+  LDA.w SprFloor, Y : CMP.b $05 : BNE .next
+  LDA.w SprMiscG, Y : ORA.w SprHeight, Y : BNE .next
+
+  LDA.w SprYH, Y : XBA : LDA.w SprY, Y
+  REP #$20
+  SEC : SBC.b $02 : CLC : ADC.w #$000F
+  CMP.w #$001F : BCS .next_m16
+  SEP #$20
+  LDA.w SprXH, Y : XBA : LDA.w SprX, Y
+  REP #$20
+  SEC : SBC.b $00 : CLC : ADC.w #$000F
+  CMP.w #$001F : BCS .next_m16
+  SEP #$20
+  SEC
+  RTS
+
+.next_m16
+  SEP #$20
+.next
+  DEY : BPL .scan
+  CLC
+  RTS
+}
+
+; =========================================================
+; Bump and reverse a moving cart if another active cart blocks the rail
+; within 16px ahead (|cross-axis| <= 12px) on the same floor.
+; Entry/exit: M8/X8, preserve X, SEC if bounced (direction & action updated).
+Minecart_CheckOtherCartCollision:
+{
+  TXA : STA.b $04
+  LDA.w SprX, X  : STA.b $00
+  LDA.w SprXH, X : STA.b $01
+  LDA.w SprY, X  : STA.b $02
+  LDA.w SprYH, X : STA.b $03
+  LDA.w SprFloor, X : STA.b $05
+
+  LDY.b #$0F
+.scan
+  TYA : CMP.b $04 : BEQ .next_near
+  LDA.w SprState, Y : CMP.b #$09 : BNE .next_near
+  LDA.w SprType, Y : CMP.b #Sprite_Minecart : BNE .next_near
+  LDA.w SprAction, Y : CMP.b #$07 : BEQ .next_near
+  LDA.w SprFloor, Y : CMP.b $05 : BNE .next_near
+  LDA.w SprMiscG, Y : ORA.w SprHeight, Y : BNE .next_near
+
+  LDA.w SprYH, Y : XBA : LDA.w SprY, Y
+  REP #$20
+  SEC : SBC.b $02 : STA.b $06
+  CLC : ADC.w #$0010 : CMP.w #$0021 : BCC .y_in_range
+.next_m16
+  SEP #$20
+.next_near
+  DEY : BMI .none
+  JMP .scan
+.none
+  CLC
+  RTS
+
+.y_in_range
+  SEP #$20
+  LDA.w SprXH, Y : XBA : LDA.w SprX, Y
+  REP #$20
+  SEC : SBC.b $00 : STA.b $08
+  CLC : ADC.w #$0010 : CMP.w #$0021 : BCS .next_m16
+
+  SEP #$20
+  LDA.w SprMiscB, X
+  BNE .not_north
+    REP #$20
+    LDA.b $08 : CLC : ADC.w #$000C : CMP.w #$0019 : BCS .next_m16
+    LDA.b $06 : CLC : ADC.w #$0010 : CMP.w #$0011 : BCS .next_m16
+    SEP #$20
+    JSR Minecart_SetDirectionSouth
+    %GotoAction(4)
+    BRA .bounced
+
+.not_north
+  CMP.b #$01 : BNE .not_east
+    REP #$20
+    LDA.b $06 : CLC : ADC.w #$000C : CMP.w #$0019 : BCC +
+      JMP .next_m16
++   LDA.b $08 : CMP.w #$0011 : BCC +
+      JMP .next_m16
++   SEP #$20
+    JSR Minecart_SetDirectionWest
+    %GotoAction(5)
+    BRA .bounced
+
+.not_east
+  CMP.b #$02 : BNE .west
+    REP #$20
+    LDA.b $08 : CLC : ADC.w #$000C : CMP.w #$0019 : BCC +
+      JMP .next_m16
++   LDA.b $06 : CMP.w #$0011 : BCC +
+      JMP .next_m16
++   SEP #$20
+    JSR Minecart_SetDirectionNorth
+    %GotoAction(2)
+    BRA .bounced
+
+.west
+  REP #$20
+  LDA.b $06 : CLC : ADC.w #$000C : CMP.w #$0019 : BCC +
+    JMP .next_m16
++ LDA.b $08 : CLC : ADC.w #$0010 : CMP.w #$0011 : BCC +
+    JMP .next_m16
++ SEP #$20
+  JSR Minecart_SetDirectionEast
+  %GotoAction(3)
+
+.bounced
+  LDA.b #$0A : STA.w $012E
+  SEC
+  RTS
 }
 
 ; =========================================================

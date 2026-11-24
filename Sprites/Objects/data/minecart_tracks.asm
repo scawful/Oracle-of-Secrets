@@ -23,10 +23,10 @@
   ; Planned tracks 4-31 are part of the shipped 32-word table.
   ;
   .TrackStartingRooms
-  dw $0098, $0097, $0087, $0088  ; Tracks 0-3  (ACTIVE)
+  dw $0098, $0000, $0000, $0088  ; Tracks 0-3  (0: $98<->$97, 1/2 retired, 3: $88/$87/$77/$97N)
   dw $0077, $00A8, $00B8, $00B8  ; Tracks 4-7  (planned: NW Hall, B1 NW, B1 SW x2)
   dw $00B9, $0078, $0089, $00DA  ; Tracks 8-11 (planned: B1 SE, Miniboss, E Hall, B2 E)
-  dw $00D9, $00D8, $0079, $0097  ; Tracks 12-15(planned: B2 Mid, B2 West, NE Hall, SW Hall)
+  dw $00D9, $00D8, $0079, $0000  ; Tracks 12-15(B2 Mid, B2 West, NE Hall, 15 retired)
   dw $00D8, $0000, $0000, $0000  ; Track 16 (Pre-Boss), 17-19 reserved
   dw $0000, $0000, $0000, $0000  ; Tracks 20-23 reserved
   dw $0000, $0000, $0000, $0000  ; Tracks 24-27 reserved
@@ -45,10 +45,10 @@
   ;
   ;   Track  Room  Stop tile       Tile(X,Y)  Stop type
   ;   ─────  ────  ──────────────  ─────────  ─────────
-  ;     0    0x98  (50,48)         (50, 48)   BA STOP_W   ✓ verified
-  ;     1    0x97  ( 8,44)         ( 8, 44)   B7 STOP_S   existing cart and stop
-  ;     2    0x87  (46,48)         (46, 48)   BA STOP_W   route-repair stop
-  ;     3    0x88  (44,26)         (44, 26)   BA STOP_W   existing start unchanged
+  ;     0    0x98  (50,48)         (50, 48)   BA STOP_W   ✓ verified ($98<->$97)
+  ;     1    retired             —          —          merged into Track 0
+  ;     2    retired             —          —          merged into Track 3
+  ;     3    0x88  (44,26)         (44, 26)   BA STOP_W   ✓ verified ($88/$87/$77/$97N)
   ;     4    0x77  (16,21)         (16, 21)   B7 STOP_S
   ;     5    0xA8  (14,44)         (14, 44)   B7 STOP_S
   ;     6    0xB8  (14, 2)         (14,  2)   B7 STOP_S
@@ -60,17 +60,17 @@
   ;    12    0xD9  (11,16)         (11, 16)   B9 STOP_E
   ;    13    0xD8  (56,54)         (56, 54)   BA STOP_W; paired D7(34,42)
   ;    14    0x79  (14,28)         (14, 28)   B8 STOP_N
-  ;    15    0x97  ( 8,44)         ( 8, 44)   B7 STOP_S
+  ;    15    retired             —          —          merged into Track 0
   ;    16    0xD8  (14,14)         (14, 14)   B9 STOP_E
   ;
   .TrackStartingRoomsEnd
   assert .TrackStartingRoomsEnd-.TrackStartingRooms == $20*2, "Minecart Rooms table must contain 32 words"
 
   .TrackStartingX
-  dw $1190, $0E40, $0F70, $1160  ; Tracks 0-3  (T1/T2 preserve placed carts)
+  dw $1190, $0000, $0000, $1160  ; Tracks 0-3  (T1/T2 retired -> $0000)
   dw $0E80, $1070, $1070, $1070  ; Tracks 4-7  (0x77 t16, 0xA8 t14, 0xB8 t14 x2)
-  dw $1310, $0F90, $1270, $15A0  ; Tracks 8-11 (0xB9 t34, 0x78 t18, 0x89 t14, 0xDA t52)
-  dw $1258, $11C0, $1270, $0E40  ; Tracks 12-15(0xD9 t11, D8 SE t56, 0x79 t14, 0x97 t8)
+  dw $1310, $1090, $1270, $15A0  ; Tracks 8-11 (0xB9 t34, 0x78 t18, 0x89 t14, 0xDA t52)
+  dw $1258, $11C0, $1270, $0000  ; Tracks 12-15(0xD9 t11, D8 SE t56, 0x79 t14, T15 retired)
   dw $1070, $0000, $0000, $0000  ; Track 16 (0xD8 t14), 17-19 reserved
   dw $0000, $0000, $0000, $0000  ; Tracks 20-23 reserved
   dw $0000, $0000, $0000, $0000  ; Tracks 24-27 reserved
@@ -80,10 +80,10 @@
   assert .TrackStartingXEnd-.TrackStartingX == $20*2, "Minecart X table must contain 32 words"
 
   .TrackStartingY
-  dw $1380, $1360, $1180, $10D0  ; Tracks 0-3  (T1/T2 preserve placed carts)
+  dw $1380, $0000, $0000, $10D0  ; Tracks 0-3  (T1/T2 retired -> $0000)
   dw $0EA8, $1560, $1610, $1700  ; Tracks 4-7  (0x77 t21, 0xA8 t44, 0xB8 t2, 0xB8 t32)
   dw $1660, $0F70, $1110, $1A50  ; Tracks 8-11 (0xB9 t12, 0x78 t46, 0x89 t34, 0xDA t10)
-  dw $1A80, $1BB0, $0EE0, $1360  ; Tracks 12-15(0xD9 t16, D8 SE t54, 0x79 t28, 0x97 t44)
+  dw $1A80, $1BB0, $0EE0, $0000  ; Tracks 12-15(0xD9 t16, D8 SE t54, 0x79 t28, T15 retired)
   dw $1A70, $0000, $0000, $0000  ; Track 16 (0xD8 t14), 17-19 reserved
   dw $0000, $0000, $0000, $0000  ; Tracks 20-23 reserved
   dw $0000, $0000, $0000, $0000  ; Tracks 24-27 reserved

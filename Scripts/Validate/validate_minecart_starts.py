@@ -508,6 +508,27 @@ def check_starts(starts: list[dict], placements: list[dict], collisions: dict,
             for row in results:
                 if row["track"] in owners:
                     row["status"] = "fail"
+    stop_coords: dict[tuple[int, int, int, int], list[int]] = {}
+    selected_set = set(tracks)
+    for p in placements:
+        stop_coords.setdefault((p["room"], p["x"], p["y"], p["layer"]), []).append(p["subtype"])
+    for (rm, px, py, layer), subs in sorted(stop_coords.items()):
+        distinct = sorted(set(subs))
+        if len(distinct) > 1 and any(s in selected_set for s in distinct):
+            flagged = [s for s in distinct if s in selected_set]
+            issues.append({
+                "code": "duplicate_stop_placement",
+                "tracks": distinct,
+                "room": f"0x{rm:03X}",
+                "layer": layer,
+                "message": (
+                    f"Room 0x{rm:03X} layer {layer} places multiple distinct minecart subtypes "
+                    f"{distinct} at the same stop ({px}, {py})"
+                ),
+            })
+            for row in results:
+                if row["track"] in flagged:
+                    row["status"] = "fail"
     if rail_rooms is not None:
         binding_issues = check_track_room_bindings(starts, placements, rail_rooms, tracks)
         issues.extend(binding_issues)

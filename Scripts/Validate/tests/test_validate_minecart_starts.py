@@ -45,6 +45,12 @@ class InitialPlacementTests(unittest.TestCase):
         self.assertEqual(result["tracks"][0]["initial_match_count"], 1)
         self.assertEqual(len(result["tracks"][0]["placements"]), 3)
 
+    def test_duplicate_distinct_subtypes_at_same_stop_fail(self):
+        dup = placement(track=2, room=0x88, x=0x1160, y=0x10D0)
+        res = self.audit([placement(), dup], tracks=(3,))
+        self.assertIn("duplicate_stop_placement", self.codes(res))
+        self.assertEqual(res["status"], "fail")
+
     def test_other_subtype_on_same_stop_is_not_a_match(self):
         self.assertIn("missing_initial_placement", self.codes(self.audit([placement(track=1)])))
 
@@ -58,8 +64,9 @@ class InitialPlacementTests(unittest.TestCase):
     def test_duplicate_nonzero_start_tuple_fails(self):
         self.starts[1] = start()
         result = self.audit([placement(), placement(track=1)], tracks=(1, 3))
-        self.assertEqual(self.codes(result), ["duplicate_start_tuple"])
-        self.assertEqual(result["issues"][0]["tracks"], [1, 3])
+        self.assertIn("duplicate_start_tuple", self.codes(result))
+        dup_issue = next(i for i in result["issues"] if i["code"] == "duplicate_start_tuple")
+        self.assertEqual(dup_issue["tracks"], [1, 3])
 
     def test_unselected_duplicate_does_not_fail_selected_track(self):
         self.starts[1] = start()
@@ -152,7 +159,7 @@ class TrackRoomBindingTests(unittest.TestCase):
         placements = [
             placement(track=2, room=0x87, x=0x0F70, y=0x10E0),
             placement(track=3, room=0x88, x=0x1160, y=0x10D0),
-            placement(track=2, room=0x88, x=0x1160, y=0x10D0),
+            placement(track=2, room=0x88, x=0x1100, y=0x10D0),
             placement(track=3, room=0x87, x=0x0E70, y=0x10D0),
         ]
         result = validator.check_starts(
