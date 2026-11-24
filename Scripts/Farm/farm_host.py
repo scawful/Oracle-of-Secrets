@@ -21,7 +21,12 @@ Watchdog (every 5 s), first match stops the job:
   exit 125  stall: no ROMINFO answer for `socket_stall_s`, or the frame counter
             did not move for `stall_s` (job.json, defaults 30 / 120)
   exit 124  deadline (job.json `deadline_s`, default 600)
-Otherwise the command's own exit code. Teardown always stops the command's
+Otherwise the command's own exit code.
+
+Input cache: job.json `cached` maps an input name to its sha256. The file comes
+from <farm>/cache/<sha>, or from staging cache/<sha> (checked, then kept). When
+neither has it the job ends with state "cache-miss" before taking a slot, and
+farm.py sends it again with the file. The newest CACHE_KEEP files are kept. Teardown always stops the command's
 process group and Mesen (TERM, then KILL after 5 s) and removes the socket.
 """
 from __future__ import annotations
@@ -30,6 +35,7 @@ import argparse
 import base64
 import datetime as dt
 import fcntl
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -43,6 +49,7 @@ import time
 
 FARM = Path(os.environ.get("OOS_FARM_HOME", Path.home() / "oos-farm"))
 EXIT_DEADLINE, EXIT_STALL, EXIT_MESEN = 124, 125, 126
+CACHE_KEEP = 24
 
 
 def now() -> str:
@@ -171,6 +178,43 @@ class Watchdog(threading.Thread):
             pass
 
 
+def file_sha(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def fill_cached(job: dict, staging: Path, inputs: Path) -> list:
+    """Copy each cached input into `inputs`; return the names that were missing."""
+    cache = FARM / "cache"
+    cache.mkdir(parents=True, exist_ok=True)
+    missing = []
+    with open(cache / ".lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        for name, sha in (job.get("cached") or {}).items():
+            kept = cache / sha
+            sent = staging / "cache" / sha
+            if not kept.exists() and sent.exists():
+                tmp = cache / (sha + ".tmp")
+                shutil.copy(sent, tmp)
+                if file_sha(tmp) != sha:
+                    tmp.unlink()
+                    raise RuntimeError(f"cached input {name}: sha mismatch")
+                os.replace(tmp, kept)
+            if not kept.exists():
+                missing.append(name)
+                continue
+            shutil.copy(kept, inputs / name)
+            os.utime(kept)
+        files = sorted((f for f in cache.iterdir() if len(f.name) == 64),
+                       key=lambda f: f.stat().st_mtime, reverse=True)
+        for old in files[CACHE_KEEP:]:
+            old.unlink()
+    return missing
+
+
 def run_job(staging: Path, wait: float) -> int:
     cfg = host_config()
     job = json.loads((staging / "job.json").read_text())
@@ -191,6 +235,12 @@ def run_job(staging: Path, wait: float) -> int:
         print(line, file=sys.stderr, flush=True)
 
     result = {"id": job_id, "host": socket.gethostname(), "queued_at": now(), "attempt": job.get("attempt", 1)}
+    missing = fill_cached(job, staging, work / "inputs")
+    if missing:
+        result.update(state="cache-miss", exit_code=1, missing=missing, ended_at=now())
+        return finish(staging, work, result, log)
+    if job.get("cached"):
+        log(f"cached inputs: {', '.join(job['cached'])}")
     slot, handle = take_slot(int(cfg.get("slots", 4)), wait)
     if slot is None:
         result.update(state="no-slot", exit_code=3, ended_at=now())

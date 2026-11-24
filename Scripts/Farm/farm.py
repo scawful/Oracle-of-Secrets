@@ -20,6 +20,8 @@ built-in default: "mm" = Medical Mechanica WSL Ubuntu, 8 slots.
       land in DIR/out (default: a folder under AFS scratchpad/farm_runs/).
       A stalled job or exited Mesen (exit 125/126) is retried once on a fresh
       slot; a second failure is reported, not retried.
+      Inputs of CACHE_MIN bytes or more (the ROM) go once per host into its
+      cache by sha256; later jobs send only the hash.
       --host auto sends the job to the reachable host with the most free
       slots, counting jobs this Mac has already sent there.
 
@@ -30,6 +32,7 @@ from __future__ import annotations
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import fcntl
+import hashlib
 import importlib.util
 import json
 import os
@@ -43,6 +46,7 @@ import time
 HERE = Path(__file__).resolve().parent
 HOST_SCRIPT = HERE / "farm_host.py"
 RETRY_CODES = (125, 126)
+CACHE_MIN = 256 * 1024
 DEFAULT_HOSTS = {
     "mm": {
         "ssh": "mm", "wsl": "Ubuntu", "remote_staging": "oos-farm-staging",
@@ -158,6 +162,34 @@ def choose_host(statuses: dict, slots: dict, active: dict) -> str | None:
     return min(rows)[3] if rows else None
 
 
+def sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def cache_memo(host: str) -> Path:
+    return Path(os.environ.get("OOS_FARM_CACHE_MEMO") or Path.home() / ".cache/oos/farm") / f"{host}.json"
+
+
+def memo_update(host: str, add: set = frozenset(), drop: set = frozenset()) -> set:
+    """Hashes this Mac believes `host` has cached; read-modify-write under a lock."""
+    path = cache_memo(host)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path.with_suffix(".lock"), "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            known = set(json.loads(path.read_text()))
+        except (OSError, ValueError):
+            known = set()
+        if add or drop:
+            known = (known | set(add)) - set(drop)
+            path.write_text(json.dumps(sorted(known)))
+    return known
+
+
 def pick_lock() -> Path:
     return records.records_dir() / ".farm-pick.lock"
 
@@ -204,11 +236,27 @@ class LivePuller(threading.Thread):
 
 
 def run_once(h: dict, job: dict, local: Path, attempt: int, wait: float, log, host: str = "") -> dict:
+    result = run_staged(h, job, local, attempt, wait, log, host, send_all=False)
+    if result.get("state") == "cache-miss":
+        memo_update(host or h["ssh"], drop={job["cached"][n] for n in result.get("missing", [])})
+        log(f"attempt {attempt}: host cache lacked {', '.join(result.get('missing', []))}; sending them")
+        result = run_staged(h, job, local, attempt, wait, log, host, send_all=True)
+    return result
+
+
+def run_staged(h: dict, job: dict, local: Path, attempt: int, wait: float, log, host: str,
+               send_all: bool) -> dict:
     job = dict(job, attempt=attempt)
     stage = local / f"stage-{attempt}"
     if stage.exists():
         shutil.rmtree(stage)
-    shutil.copytree(local / "inputs", stage / "inputs")
+    cached = job.get("cached") or {}
+    shutil.copytree(local / "inputs", stage / "inputs", ignore=lambda d, names: [n for n in names if n in cached])
+    known = set() if send_all else memo_update(host or h["ssh"])
+    for name, sha in cached.items():
+        if sha not in known:
+            (stage / "cache").mkdir(exist_ok=True)
+            shutil.copy(local / "inputs" / name, stage / "cache" / sha)
     (stage / "job.json").write_text(json.dumps(job, indent=1))
     remote_id = f"{job['id']}-a{attempt}"
     scp(str(stage), f"{h['ssh']}:{h['remote_staging']}/{remote_id}", recursive=True)
@@ -238,6 +286,8 @@ def run_once(h: dict, job: dict, local: Path, attempt: int, wait: float, log, ho
     except (OSError, ValueError):
         result = {"state": "transport-failed", "exit_code": proc.returncode or 1,
                   "reason": quiet(proc.stderr)[-300:]}
+    if result.get("state") != "cache-miss" and cached:
+        memo_update(host or h["ssh"], add=set(cached.values()))
     log(f"attempt {attempt}: {result.get('state')} exit {result.get('exit_code')}"
         + (f" ({result['reason']})" if result.get("reason") else "") + f" slot {result.get('slot')}")
     return result
@@ -264,7 +314,9 @@ def cmd_submit(args) -> int:
             shutil.copy(f, local / "inputs" / Path(f).name)
     job = {"id": job_id, "owner": args.owner, "purpose": args.purpose, "rom": Path(args.rom).name,
            "battery": Path(args.battery).name if args.battery else None, "command": command,
-           "deadline_s": args.deadline, "stall_s": args.stall, "max_speed": not args.realtime}
+           "deadline_s": args.deadline, "stall_s": args.stall, "max_speed": not args.realtime,
+           "cached": {f.name: sha256(f) for f in sorted((local / "inputs").iterdir())
+                      if f.is_file() and f.stat().st_size >= CACHE_MIN}}
     (local / "job.json").write_text(json.dumps(job, indent=1))
 
     def log(msg: str) -> None:

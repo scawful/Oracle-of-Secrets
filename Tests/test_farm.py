@@ -100,6 +100,94 @@ class LivePullerTests(unittest.TestCase):
             self.assertTrue(Path(seen["live_frame"]["image"]).exists())
 
 
+class HostCacheTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix="farm-cache-")
+        self.root = Path(self.tmp.name)
+        self.host = load("farm_host_cache", REPO / "Scripts/Farm/farm_host.py",
+                         {"OOS_FARM_HOME": str(self.root / "farm")})
+        self.staging = self.root / "staging"
+        (self.staging / "cache").mkdir(parents=True)
+        self.inputs = self.root / "inputs"
+        self.inputs.mkdir()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def sha(self, data):
+        import hashlib
+        return hashlib.sha256(data).hexdigest()
+
+    def test_sent_file_is_kept_then_reused(self):
+        sha = self.sha(b"rom")
+        (self.staging / "cache" / sha).write_bytes(b"rom")
+        job = {"cached": {"oos.sfc": sha}}
+        self.assertEqual(self.host.fill_cached(job, self.staging, self.inputs), [])
+        self.assertEqual((self.inputs / "oos.sfc").read_bytes(), b"rom")
+        (self.staging / "cache" / sha).unlink()
+        (self.inputs / "oos.sfc").unlink()
+        self.assertEqual(self.host.fill_cached(job, self.staging, self.inputs), [])
+        self.assertEqual((self.inputs / "oos.sfc").read_bytes(), b"rom")
+
+    def test_unknown_hash_is_missing(self):
+        self.assertEqual(self.host.fill_cached({"cached": {"oos.sfc": "0" * 64}}, self.staging, self.inputs),
+                         ["oos.sfc"])
+
+    def test_corrupt_upload_is_refused(self):
+        (self.staging / "cache" / ("1" * 64)).write_bytes(b"not it")
+        with self.assertRaises(RuntimeError):
+            self.host.fill_cached({"cached": {"oos.sfc": "1" * 64}}, self.staging, self.inputs)
+        self.assertFalse((self.root / "farm" / "cache" / ("1" * 64)).exists())
+
+    def test_prune_keeps_newest(self):
+        self.host.CACHE_KEEP = 2
+        for n in range(3):
+            data = f"rom{n}".encode()
+            (self.staging / "cache" / self.sha(data)).write_bytes(data)
+            self.host.fill_cached({"cached": {f"r{n}.sfc": self.sha(data)}}, self.staging, self.inputs)
+            os.utime(self.root / "farm" / "cache" / self.sha(data), (1000 + n, 1000 + n))
+        self.host.fill_cached({}, self.staging, self.inputs)
+        kept = sorted(f.name for f in (self.root / "farm" / "cache").iterdir() if len(f.name) == 64)
+        self.assertEqual(kept, sorted([self.sha(b"rom1"), self.sha(b"rom2")]))
+
+
+class DispatchCacheTests(unittest.TestCase):
+    def test_known_hash_not_sent_and_miss_resends(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.environ["OOS_FARM_CACHE_MEMO"] = str(Path(tmp) / "memo")
+            try:
+                farm = load("farm_test7", REPO / "Scripts/Farm/farm.py")
+                local = Path(tmp) / "run"
+                (local / "inputs").mkdir(parents=True)
+                (local / "inputs" / "oos.sfc").write_bytes(b"rom")
+                (local / "inputs" / "drv.py").write_text("x")
+                sha = farm.sha256(local / "inputs" / "oos.sfc")
+                job = {"id": "j", "cached": {"oos.sfc": sha}, "deadline_s": 1}
+                farm.memo_update("mm", add={sha})
+                staged, replies = [], [{"state": "cache-miss", "missing": ["oos.sfc"]}, {"state": "done", "exit_code": 0}]
+
+                def fake_scp(src, dest, recursive=False, timeout=300):
+                    if dest.startswith("mm:"):  # upload: record what was staged
+                        staged.append(sorted(str(p.relative_to(src)) for p in Path(src).rglob("*") if p.is_file()))
+                    else:  # download: the host's result
+                        Path(dest).mkdir(parents=True)
+                        (Path(dest) / "result.json").write_text(json.dumps(replies.pop(0)))
+
+                farm.scp = fake_scp
+                farm.ssh = lambda *a, **k: subprocess.CompletedProcess([], 0, "", "")
+                farm.ssh_windows = lambda *a, **k: None
+                farm.LivePuller.start = lambda self: None
+                farm.LivePuller.join = lambda self, timeout=None: None
+                h = {"ssh": "mm", "remote_staging": "s", "wsl_staging": "/s", "farm_home": "/f", "python": "p"}
+                result = farm.run_once(h, job, local, 1, 1, lambda m: None, host="mm")
+                self.assertEqual(result["state"], "done")
+                self.assertEqual(staged[0], ["inputs/drv.py", "job.json"])  # hash known: ROM not sent
+                self.assertEqual(staged[1], [f"cache/{sha}", "inputs/drv.py", "job.json"])
+                self.assertIn(sha, farm.memo_update("mm"))
+            finally:
+                os.environ.pop("OOS_FARM_CACHE_MEMO", None)
+
+
 def status(busy, total, load=0.0, cpus=12):
     return {"slots": [{"slot": n, "busy": n < busy} for n in range(total)], "load": [load], "cpus": cpus}
 
