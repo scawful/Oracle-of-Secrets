@@ -82,9 +82,15 @@ LinkState_CheckMinishTile:
   RTS
 }
 
-; Prevent lifting while minish
+; Per-form AbilityFlags ($7EF379) gate at $079C32 (Lift/Boots/Grab/Signs/Chests).
+; Keeps Deku ($01) Lift enabled; disables Pegasus Boots on masked forms and Lift on
+; Minish ($05), Wolf ($03), and Moosh ($07). Preserves X, Y, DBR, M=8, X=8.
 CheckForMinishLift:
 {
+if defined("FORM_ABILITIES_DEFINED")
+  JSL FormAbilities_MaskAbilityFlags|$800000
+  RTL
+else
   PHA
   LDA.w $02E0 : BNE .no_lift ; bunny form
   LDA.w $02B2 : CMP.b #$05 : BNE .return
@@ -96,6 +102,7 @@ CheckForMinishLift:
   PLA
   AND.l $7EF379
   RTL
+endif
 }
 
 print  "End of Masks/minish_form.asm      ", pc

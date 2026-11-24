@@ -106,14 +106,26 @@ endif
   LDA.b $3A : AND.b #$40 : BNE .no_start
   LDA.b $3C : ORA.b $46 : ORA.b $6C : ORA.b $5D : BNE .no_start
   LDA.w $0FFC : BNE .no_start
+  LDA.l $7E0000+!CurrentMask
 if defined("EXTRA_MASKS_DEFINED")
   ; Fierce Deity ($0D): Y belongs to Astral Helix Tempest (never leak regular Y items),
   ; and Phase 1 Cyclone lock ($02E4 != 0) blocks starting X-bound Roc's Feather.
-  LDA.l $7E0000+!CurrentMask : CMP.b #$0D : BNE .not_fd_start
+  CMP.b #$0D : BNE .not_fd_start
     LDA.l $7E02E4 : BNE .no_start
-    LDA.b $F4 : AND.b #$40 : BNE .no_start
+    BIT.b $F4 : BVS .no_start
+    BRA .not_minish_start
   .not_fd_start
 endif
+  ; Tiny Minish ($05): suppress combat X/Y items; only non-weapons (Ocarina, Bottles, Mirror, Lamp, Book, Lens, Harp) may start.
+  CMP.b #$05 : BNE .not_minish_start
+    BIT.b $F4 : BVS .minish_y_start
+    BIT.b $F6 : BVC .no_start
+    LDA.l ItemBindingSavedX : BRA .minish_chk_start
+    .minish_y_start
+    LDA.l $7E0202
+    .minish_chk_start
+    JSR ItemBindings_IsMinishAllowed : BCC .no_start
+  .not_minish_start
   LDA.w $02E0 : BEQ .can_start
     ; Bunny state ($02E0 != 0): only Mirror ($14) and Bottles ($0B) may start
     ; (matches vanilla Link_HandleYItem at $079B16).
@@ -282,12 +294,43 @@ ItemBindings_RestoreY:
   RTL
 }
 
+; C=1 when Minish ($05) is allowed to see and use logical item A on X or Y
+; (non-weapon utility only: Bottles 1-4, Lamp, Mirror, Ocarina, Book, Lens, Tempest Harp).
+; M8 near helper; preserves A, X, Y, DBR.
+ItemBindings_IsMinishAllowed:
+{
+  PHX
+  LDX.b #$09
+- CMP.l .minish_allow_tbl, X : BEQ .allow
+  DEX : BPL -
+  PLX : CLC : RTS
+.allow
+  PLX : SEC : RTS
+.minish_allow_tbl
+  db $06, $08, $0B, $0C, $0D, $0E, $12, $18, $21, $22
+}
+
+; Long wrapper for Bank $54 / $66 / $3A callers: any M/X, A low = logical item ID, C=1 allowed.
+; Switches M/X=8 internally; preserves full A, DBR, and caller widths except C.
+ItemBindings_IsMinishAllowed_Long:
+{
+  PHP : SEP #$30
+  JSR ItemBindings_IsMinishAllowed : BCC .no
+  PLP : SEC : RTL
+.no
+  PLP : CLC : RTL
+}
+
 ; C=1 when X belongs to the second item: admitted, hydrated, X assigned.
 ItemBindings_OwnsX:
 {
   JSR ItemBindings_Admitted : BCC .no
   LDA.l ItemBindingSavedVersion : CMP.b #$01 : BNE .no
-  LDA.l ItemBindingSavedX : JSR ItemBindings_Validate : RTS
+  LDA.l ItemBindingSavedX : JSR ItemBindings_Validate : BCC .no
+  PHA : LDA.l $7E0000+!CurrentMask : CMP.b #$05 : BNE .yes_pla
+  PLA : BRA ItemBindings_IsMinishAllowed
+.yes_pla
+  PLA : SEC : RTS
   .no
   CLC : RTS
 }

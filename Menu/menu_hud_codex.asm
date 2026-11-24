@@ -45,6 +45,11 @@ HUD_CodexCells:
 if defined("MERMAID_FORM_DEFINED")
   CMP.w #$000E : BEQ .stone_guard
 endif
+if defined("FORM_HUD_ICONS_DEFINED")
+  JSL FormHud_CodexFormAllowed_Long|$800000
+  BCS .form_ok
+  BRA .empty
+else
   CMP.w #$0005 : BEQ .form_ok
   CMP.w #$000A : BEQ .form_ok
 if defined("EXTRA_MASKS_DEFINED")
@@ -65,6 +70,7 @@ if !ENABLE_HORSE_FORM == 1
   LDA.l ItemBindingSavedX : AND.w #$00FF : CMP.w #$0001 : BEQ .form_ok
 endif
   BRA .empty
+endif
 .stone_guard
   LDA.l $7E0055 : AND.w #$00FF : BNE .empty
   .form_ok
