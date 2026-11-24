@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 
 import campaign_encounter as encounter
+import campaign_woods
 from campaign_atlas import CampaignAtlas
 from campaign_motor import choose_action as move_toward, snapshot, validate_goal
 from campaign_progression import CREDITS_END, ITEMS, suggest, progression_graph
@@ -51,7 +52,7 @@ def add_options(parser: argparse.ArgumentParser, *, series=False) -> None:
     choices = ("model", "first-time", "informed") if series else ("scripted", "model", "first-time", "informed")
     parser.add_argument("--mode", choices=choices, default="model" if series else "scripted")
     parser.add_argument("--objective", default="", help="Player's task in plain language")
-    parser.add_argument("--until", help="credits, impa, village-hole, village-exit, docks-exit, boat-landing, farore, abyss, " + ", ".join(AFTER_ABYSS) + ", stop:D1–D8/S0–S3/FORTRESS, room:N, area:N, message:N, crystal:MASK, or item:NAME")
+    parser.add_argument("--until", help="credits, impa, village-hole, village-exit, docks-exit, boat-landing, farore, abyss, " + ", ".join(AFTER_ABYSS) + ", woods:north/first-west/south/exit, stop:D1–D8/S0–S3/FORTRESS, room:N, area:N, message:N, crystal:MASK, or item:NAME")
     parser.add_argument("--route", type=Path, help="Informed waypoint, transition and interaction sequence (JSON)")
     parser.add_argument("--profile", choices=tuple(PROFILES), default="average")
 
@@ -97,6 +98,8 @@ def parse_target(text):
                 "abyss", *AFTER_ABYSS, "credits"):
         return text, None
     kind, sep, value = text.partition(":")
+    if kind == "woods" and (value in campaign_woods.INTERMEDIATE_EXITS or value == "exit"):
+        return kind, value
     if sep and kind in ("room", "area", "crystal", "message"):
         try:
             number = int(value, 0)
@@ -121,6 +124,8 @@ def reached(target, capture, *, stop=None):
     observer = capture.get("observer", {})
     flags = observer.get("flags", {})
     floor = state["module"] in FLOOR_MODULES and state["sub"] == 0 and state["bright_q"] == 15
+    if kind == "woods":
+        return campaign_woods.reached(value, capture, {})
     if kind == "stop":
         return bool(stop and stop.get("fixture_room") == state["room"] and floor and state["module"] == 7
                     and state["indoors"] == 1 and flags.get("entrance") == stop.get("entrance"))
@@ -235,7 +240,8 @@ class CampaignDirector:
         # invalidates the intermediate points, including after an early transition.
         if state["indoors"] or not self.atlas:
             return self.motor(runtime, goal, label, capacity)
-        key = [state["area"], goal["kind"], goal["x"], goal["y"], goal.get("direction")]
+        key = [state["area"], goal["kind"], goal["x"], goal["y"], goal.get("direction"),
+               state.get("current_form", 0)]
         plan = self.memory.get("walk_plan", {})
         if plan.get("key") != key:
             plan = self.memory["walk_plan"] = {"key": key, "blocked": [], "index": 0}
@@ -322,6 +328,8 @@ class CampaignDirector:
 
     def target_reached(self, target, capture):
         kind, value = parse_target(target)
+        if kind == "woods":
+            return campaign_woods.reached(value, capture, self.memory)
         if kind == "maku-briefing":
             if not reached(target, capture):
                 self.memory.pop("maku_settled_at", None)
@@ -648,6 +656,10 @@ class CampaignDirector:
 
     def informed(self, runtime, capture, png, history, capacity, timeout):
         state = capture["state"]
+        flags = capture.get("observer", {}).get("flags", {})
+        if "current_form" in flags:
+            state = {**state, "current_form": flags["current_form"]}
+            capture = {**capture, "state": state}
         module = state["module"]
         if module in (0x12, 0x1B):
             # The game loads a spawn after a death. Timed inputs and waypoints
@@ -655,7 +667,7 @@ class CampaignDirector:
             for key in ("docks_passage", "village_passage", "harbor", "east_rail",
                         "origins", "origins_pearl", "origins_exit", "origins_forest", "forest_owl", "forest_sword",
                         "maku_briefing", "maku_settled_at", "rail_witness", "recovery", "walk_plan",
-                        "motor", "house_respawn"):
+                        "motor", "house_respawn", "lost_woods", "woods_approach", "woods_grotto", "woods_final_west"):
                 self.memory.pop(key, None)
             if module == 0x12:
                 return control("a", "continue", "Game Over is active.", "Return to play.", 4, 36)
@@ -707,7 +719,11 @@ class CampaignDirector:
             rail = east_rail(runtime, state, self.memory.setdefault("east_rail", {}), capacity)
             if rail:
                 return rail
-        flags = capture.get("observer", {}).get("flags", {})
+        woods = not route and campaign_woods.first_visit(
+            runtime.rom_sha256, state, flags, (requested_kind, requested_value))
+        if woods and state["area"] == 0x29 and module == 9 and state["sub"]:
+            return control("neutral", "watch Lost Woods crossing", "The forest is scrolling.",
+                           "Read the counter and Link's arrival position.", 24, 0)
         follows_shrine = (not route and state["game_state"] == 2 and flags.get("eon_owl", 0) & 1
                           and (requested_kind in ("credits", *AFTER_ABYSS, "stop", "item", "crystal")
                                or (requested_kind == "area" and requested_value in (0x50, 0x58))))
@@ -758,6 +774,26 @@ class CampaignDirector:
         if self.memory.get("route_index", 0) < len(route):
             pick = self.route_action(runtime, capture, capacity)
             if pick.get("status") != "reached" or self.config.get("finish_on_route"):
+                return pick
+
+        if woods:
+            if requested_kind in ("credits", "stop", "room") and state["area"] in (0x28, 0x18, 0x10):
+                from campaign_woods_grotto import approach
+                passage = approach(runtime, state, self.memory)
+                if passage:
+                    if "blocked" in passage:
+                        return {"status": "blocked", "reason": passage["blocked"]}
+                    if "control" in passage:
+                        return passage["control"]
+                    goal = passage["goal"]
+                    pick = self.walk(runtime, state, goal, goal["name"], capacity)
+                    if pick.get("status") == "reached":
+                        return {"status": "blocked", "reason": "grotto_contact_reached_without_expected_change"}
+                    return pick
+            pick = campaign_woods.navigate(
+                state, flags, self.memory,
+                lambda goal, label: self.walk(runtime, state, goal, label, capacity), capacity)
+            if pick:
                 return pick
 
         # Repeated exact settled scenes can also form a cycle (e.g. exiting a

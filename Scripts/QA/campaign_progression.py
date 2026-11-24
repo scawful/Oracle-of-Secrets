@@ -16,6 +16,8 @@ FLAGS = {
     "maku_tree": 0x7EF3D4, "eon_owl": 0x7EF3A7, "sky_soaring": 0x7EF3B2,
     "map_icon": 0x7EF3C7, "follower": 0x7EF3CC,
     "link_state": 0x7E005D,  # Live player action, including the $0C ledge jump.
+    "current_form": 0x7E02B2,  # Minish is $05, including transformations earned at stumps.
+    "woods_combo": 0x7E1CF7,  # Lost Woods counts correct exits before it scrolls the map.
 }
 ITEMS = {
     "bow": (0x7EF340, range(1, 5)), "boomerang": (0x7EF341, (1, 2)),
@@ -265,6 +267,12 @@ def observed_changes(before: dict, after: dict) -> list[dict]:
         if rising:
             changes.append({"event": "crystal_bits_set", "mask": rising})
     old_flags, new_flags = left.get("flags", {}), right.get("flags", {})
+    for flag, event in (("current_form", "form_changed"), ("woods_combo", "woods_combo_changed")):
+        if (flag == "woods_combo" and not any(
+                state.get("indoors") == 0 and state.get("area") == 0x29 for state in (old, new))):
+            continue
+        if flag in old_flags and flag in new_flags and old_flags[flag] != new_flags[flag]:
+            changes.append({"event": event, "previous": old_flags[flag], "current": new_flags[flag]})
     for key, mask in (("pendants", 0x07), ("maku_tree", 0x02), ("story", 0x80), ("part00", 0x1F)):
         if key in old_flags and key in new_flags:
             rising = new_flags[key] & ~old_flags[key] & mask

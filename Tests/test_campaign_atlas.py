@@ -142,6 +142,19 @@ class CampaignAtlasTest(unittest.TestCase):
         self.instance.walkable = lambda world, x, y: y >= 3072
         self.assertIsNone(self.instance.seam_goal(self.outside, 0x2B))
 
+    def test_minish_terrain_requires_eligible_quadrants_and_observed_form(self):
+        self.instance._body_tiles = {(0, 2, 2): (0x65, 0x48, 0x01, 0x02)}
+        self.assertFalse(self.instance.walkable(0, 32, 32))
+        self.assertTrue(self.instance.walkable(0, 32, 32, mode="minish_nocut"))
+        self.assertFalse(self.instance.walkable(0, 32, 40, mode="minish_nocut"))
+        self.instance._body_tiles[(0, 2, 2)] = (0x65, 0x50, 0, 0)
+        self.assertFalse(self.instance.walkable(0, 32, 32, mode="minish_nocut"))
+        start = self.outside | {"x": 1600, "y": 3200}
+        goal = {"kind": "waypoint", "x": 1608, "y": 3200, "tolerance": 1}
+        self.instance.walkable = lambda world, x, y, *, mode="normal": mode == "minish_nocut"
+        self.assertIsNone(self.instance.waypoints(start, goal))
+        self.assertTrue(self.instance.waypoints(start | {"current_form": 5}, goal))
+
     def test_walk_astar_uses_body_lattice_to_find_detour(self):
         start = self.outside | {"x": 1600, "y": 3200}
         goal = {"kind": "waypoint", "x": 1680, "y": 3200, "tolerance": 2}

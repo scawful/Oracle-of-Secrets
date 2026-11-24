@@ -22,7 +22,7 @@ if str(BUILD_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(BUILD_SCRIPTS))
 
 from check_overworld_seams import OverworldContext
-from check_world_topology import PROBE_OFFSETS, WALK_BASE_TYPES
+from check_world_topology import PROBE_OFFSETS, is_quadrant_passable
 
 DIRECTIONS = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
 DOOR_CONTROLS = {"North": "up", "South": "down", "West": "left", "East": "right"}
@@ -390,7 +390,7 @@ class CampaignAtlas:
             goal["atlas"]["fallback"] = "no_qualified_dungeon_route"
         return goal
 
-    def walkable(self, world: int, x: int, y: int) -> bool:
+    def walkable(self, world: int, x: int, y: int, *, mode: str = "normal") -> bool:
         if not 0 <= x < 4096 or not 0 <= y < 4096:
             return False
         screen = world + x // 512 + 8 * (y // 512)
@@ -402,10 +402,11 @@ class CampaignAtlas:
             tile = self.context.screen_grid(screen)[ty][tx]
             self._body_tiles[key] = self.context.tile16_quadrant_types(screen, tile)
         index = ((x % 16) // 8) + 2 * ((y % 16) // 8)
-        return self._body_tiles[key][index] in WALK_BASE_TYPES
+        quadrants = self._body_tiles[key]
+        return is_quadrant_passable(quadrants[index], quadrants, mode)
 
     def waypoints(self, observed: dict, goal: dict, *, blocked=(), max_nodes: int = 16000) -> list[dict] | None:
-        """Bounded same-area normal-walk A*. The real motor still admits each edge."""
+        """Bounded same-area A* using the observed form. The motor admits each edge."""
         if not 1 <= max_nodes <= 48000:
             raise ValueError("A* node budget must be from 1 to 48000")
         if observed["indoors"] or not 0 <= observed["area"] < 0x80:
@@ -438,6 +439,8 @@ class CampaignAtlas:
 
         @lru_cache(maxsize=None)
         def walk_tile(x, y):
+            if observed.get("current_form") == 5:
+                return self.walkable(world, x * WALK_STEP, y * WALK_STEP, mode="minish_nocut")
             return self.walkable(world, x * WALK_STEP, y * WALK_STEP)
 
         # Every node has the same pixel offset within its Tile8. Convert
