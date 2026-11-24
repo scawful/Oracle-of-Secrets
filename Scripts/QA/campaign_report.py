@@ -14,7 +14,7 @@ from urllib.parse import quote
 SCHEMA = "oracle.campaign-play.v1"
 STATUSES = ("running", "complete", "failed", "timed_out")
 MODES = ("scripted_control", "model_control")
-STARTS = ("cold_boot_blank_sram", "cold_boot_supplied_sram")
+STARTS = ("cold_boot_blank_sram", "cold_boot_supplied_sram", "resumed_lakesnes_checkpoint")
 PHASES = (
     "Title / attract screen",
     "File select",
@@ -23,8 +23,26 @@ PHASES = (
     "Overworld play",
     "Indoor play",
     "Regional peacetime",
+    "Finale encounter",
     "Ending credits",
+    "Clear-file peacetime",
 )
+# Canonical anchor-room ownership from the Oracle difficulty survey (ORACLE_STOPS).
+# The room ID alone says nothing about clearing the stop or earning access.
+ROOM_STOPS = {
+    0x04A: "D1 Mushroom Grotto",
+    0x05F: "D2 Tail Palace",
+    0x056: "D3 Kalyxo Castle",
+    0x0CA: "S1 Shrine of Wisdom",
+    0x028: "D4 Zora Temple",
+    0x0DB: "D5 Glacia Estate",
+    0x084: "S2 Shrine of Power",
+    0x098: "D6 Goron Mines",
+    0x0D6: "D7 Dread Galleon",
+    0x053: "S3 Shrine of Courage",
+    0x096: "D8 Aether Spire",
+    0x00C: "Fortress of Secrets",
+}
 # IDs from Docs/Dev/Planning/oracle_resource_labels.json and Overworld/overworld.asm.
 AREA_NAMES = {
     0x1E: "Zora Sanctuary",
@@ -61,9 +79,12 @@ def capture_path(path: Path, capture: dict) -> Path:
     return (path.parent / capture["image"]).resolve()
 
 
-def validate_capture(path: Path, value: object, field: str) -> None:
+def validate_capture(path: Path, value: object, field: str, timeline_start: int) -> None:
     require(isinstance(value, dict), field)
     require(number(value.get("frame")), f"{field}.frame")
+    if "timeline_frame" in value or timeline_start:
+        require(number(value.get("timeline_frame"))
+                and value["timeline_frame"] == timeline_start + value["frame"], f"{field}.timeline_frame")
     state = value.get("state")
     require(isinstance(state, dict), f"{field}.state")
     for key in STATE_FIELDS + tuple(k for k in ("crystals", "bright_q") if k in state):
@@ -90,6 +111,12 @@ def load_run(path: Path) -> dict:
         require(number(start.get("warmup_frames")), "start.warmup_frames")
         if start["kind"] == "cold_boot_supplied_sram":
             source_record(start.get("sram"), "start.sram")
+        if start["kind"] == "resumed_lakesnes_checkpoint":
+            source_record(start.get("prior_run"), "start.prior_run")
+            require(number(start.get("timeline_frame")), "start.timeline_frame")
+            require(isinstance(start.get("checkpoint"), dict), "start.checkpoint")
+            require(start.get("memory") in ("continued", "fresh_experiment"), "start.memory")
+            require(number(start.get("inherited_history_count")), "start.inherited_history_count")
         require(isinstance(run.get("limits"), dict), "limits")
         require(number(run.get("frames_run")), "frames_run")
         require(run.get("stop_reason") is None or isinstance(run["stop_reason"], str), "stop_reason")
@@ -98,8 +125,9 @@ def load_run(path: Path) -> dict:
         require(number(run.get("decision_count")) and run["decision_count"] == len(steps),
                 "decision_count")
         initial = run.get("initial")
+        timeline_start = start.get("timeline_frame", 0) if start["kind"] == STARTS[2] else 0
         if initial is not None:
-            validate_capture(path, initial, "initial")
+            validate_capture(path, initial, "initial", timeline_start)
             require(initial["frame"] == start["warmup_frames"], "initial.frame")
         else:
             require(not steps and run["status"] != "complete", "initial")
@@ -117,13 +145,14 @@ def load_run(path: Path) -> dict:
             require(number(hold) and hold > 0 and number(release), f"{field}.input frames")
             predecessor = step.get("before")
             require(isinstance(predecessor, dict) and all(
-                predecessor.get(key) == before[key] for key in ("frame", "image", "state")
+                predecessor.get(key) == before.get(key)
+                for key in ("frame", "timeline_frame", "image", "state")
             ), f"{field}.before (episode continuity)")
             after = step.get("after")
             if after is None:
                 require(index == len(steps) and run["status"] != "complete", f"{field}.after")
             else:
-                validate_capture(path, after, f"{field}.after")
+                validate_capture(path, after, f"{field}.after", timeline_start)
                 require(after["frame"] == before["frame"] + hold + release, f"{field}.after.frame")
                 before = after
         if before is not None:
@@ -135,22 +164,32 @@ def load_run(path: Path) -> dict:
 
 def phases_and_location(state: dict) -> tuple[list[str], str]:
     module = state["module"]
-    if module in (0x00, 0x01, 0x04, 0x1A):
-        phase = {0x00: PHASES[0], 0x01: PHASES[1], 0x04: PHASES[2], 0x1A: PHASES[7]}[module]
-        return [phase], phase
+    interface = {
+        0x00: (PHASES[0], "Title screen"),
+        0x14: (PHASES[0], "Pre-game story"),
+        0x01: (PHASES[1], PHASES[1]),
+        0x04: (PHASES[2], PHASES[2]),
+        0x1A: (PHASES[8], PHASES[8]),
+    }
+    if module in interface:
+        phase, location = interface[module]
+        return [phase], location
     if state["sub"] != 0 or state.get("bright_q", 0x0F) != 0x0F:
         return [], f"Module `0x{module:02X}`, submodule `0x{state['sub']:02X}`"
     if module == 0x07 and state["indoors"]:
         room = state["room"]
-        if room in (0xAB, 0xE9):
+        if room == 0xAB:
             return [PHASES[3], PHASES[5]], f"Intro ship interior (room `0x{room:03X}`)"
+        if room in ROOM_STOPS:
+            stop = ROOM_STOPS[room]
+            return [PHASES[5], stop], f"{stop} (room `0x{room:03X}`)"
+        if room == 0:
+            return [PHASES[5]], "Shared Finale / Power Dream (room `0x000`)"
         return [PHASES[5]], f"Indoor room `0x{room:03X}`"
     if module in (0x09, 0x0B) and not state["indoors"]:
         area = state["area"]
         name = AREA_NAMES.get(area, "Overworld")
         phases = [PHASES[4]]
-        if area == 0x30:
-            phases.append(PHASES[3])
         # Regional sprite-selection criteria in Overworld/time_system.asm.
         mask = {0x2E: 0x10, 0x2F: 0x10, 0x1E: 0x20}.get(area, 0)
         if state.get("crystals", 0) & mask:
@@ -172,7 +211,10 @@ def link(label: str, target: Path, base: Path) -> str:
 
 
 def frame_link(path: Path, capture: dict, base: Path) -> str:
-    return link(f"Frame {capture['frame']}", capture_path(path, capture), base)
+    label = f"Frame {capture['frame']}"
+    if capture.get("timeline_frame", capture["frame"]) != capture["frame"]:
+        label += f" (timeline {capture['timeline_frame']})"
+    return link(label, capture_path(path, capture), base)
 
 
 def measured_delta(before: dict, after: dict) -> str:
@@ -199,8 +241,8 @@ def render_report(episodes: list[tuple[Path, dict]], base: Path) -> str:
     for index, (path, run) in enumerate(episodes, 1):
         roms[run["rom"]["sha256"].lower()].append((index, path, run))
     lines = ["# Oracle of Secrets campaign review", "",
-             "Coverage reflects captured frames from separate cold boots. An episode’s status describes "
-             "the runner, and supplied SRAM gives only the starting save context."]
+             "Coverage reflects captured frames from the listed episodes. Runner status describes "
+             "the episode, and supplied SRAM or restored checkpoints give starting context."]
     for sha, group in roms.items():
         coverage = defaultdict(list)
         details = []
@@ -233,6 +275,12 @@ def render_report(episodes: list[tuple[Path, dict]], base: Path) -> str:
             boot = "Cold boot with blank SRAM"
             if start["kind"] == "cold_boot_supplied_sram":
                 boot = f"Cold boot with supplied SRAM `{start['sram']['sha256']}`"
+            elif start["kind"] == "resumed_lakesnes_checkpoint":
+                prior = start["prior_run"]
+                boot = (f"Restored checkpoint at timeline frame {start['timeline_frame']}. "
+                        f"Recorded prior receipt SHA-256 `{prior['sha256']}`. "
+                        f"Player memory {literal(start['memory'])} "
+                        f"({start['inherited_history_count']} inherited decisions)")
             stop = f" ({literal(run['stop_reason'])})" if run.get("stop_reason") else ""
             details.extend(("", f"### Episode {index}", "",
                             f"{control}. {boot}. {link('Episode receipt', path, base)}.",
@@ -269,10 +317,20 @@ def render_report(episodes: list[tuple[Path, dict]], base: Path) -> str:
         lines.extend(("", f"## ROM `{sha}`", "",
                       f"Recorded ROM sources · {', '.join(map(literal, sources))}.", "",
                       "### Campaign coverage", "",
+                      "Regional peacetime tracks local crystal and area conditions. "
+                      "Clear-file peacetime requires evidence of a cleared file loaded into gameplay.", "",
                       "| Phase | First capture per observing episode |", "| --- | --- |"))
         for phase in PHASES:
             evidence = ", ".join(coverage[phase]) or "Unvisited in captured evidence"
             lines.append(f"| {phase} | {evidence} |")
+        lines.extend(("", "### Dungeon, shrine, and fortress room visits", "",
+                      "Each row tracks one identified room. Other rooms at the same stop may "
+                      "have been visited between captures or appear under their room IDs.", "",
+                      "| Stop | Anchor room | First capture per observing episode |",
+                      "| --- | --- | --- |"))
+        for room, stop in ROOM_STOPS.items():
+            evidence = ", ".join(coverage[stop]) or "Unvisited in captured evidence"
+            lines.append(f"| {stop} | `0x{room:03X}` | {evidence} |")
         lines.extend(details)
     return "\n".join(lines) + "\n"
 

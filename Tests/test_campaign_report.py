@@ -113,13 +113,56 @@ class CampaignReportTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, 1)
         self.assertIn("missing.png", stderr.getvalue())
 
+    def test_resume_shows_recorded_prior_digest_and_distinct_clocks(self):
+        start = {"kind": "resumed_lakesnes_checkpoint", "warmup_frames": 0,
+                 "prior_run": self.source("prior/run.json", "d"), "timeline_frame": 612,
+                 "memory": "fresh_experiment", "inherited_history_count": 0, "checkpoint": {}}
+        initial = {**self.destination, "frame": 0, "timeline_frame": 612}
+        after = {**self.destination, "frame": 12, "timeline_frame": 624}
+        step = {**self.step, "before": initial, "after": after}
+        resumed = {**self.run, "start": start, "initial": initial, "steps": [step], "frames_run": 12}
+        self.write(resumed)
+        markdown = report.render_report([(self.path, report.load_run(self.path))], self.root)
+        self.assertIn("Restored checkpoint at timeline frame 612", markdown)
+        self.assertIn("Recorded prior receipt SHA-256 `" + "d" * 64 + "`", markdown)
+        self.assertIn("[Frame 12 (timeline 624)]", markdown)
+        after["timeline_frame"] = 623
+        self.write(resumed)
+        with self.assertRaisesRegex(ValueError, "timeline_frame"):
+            report.load_run(self.path)
+
+    def test_coverage_requires_room_context_and_separates_credits_from_clear_file(self):
+        episode = {**self.run, "steps": [], "decision_count": 0, "frames_run": 600}
+        cases = [
+            ("storybook", {"module": 0x14}, "| Title / attract screen | [Episode 1"),
+            ("dock", {"module": 9, "area": 0x30, "room": 0xAB},
+             "| Intro ship | Unvisited in captured evidence |"),
+            ("spire", {"module": 7, "indoors": 1, "room": 0x096},
+             "| D8 Aether Spire | `0x096` | [Episode 1"),
+            ("outdoors", {"module": 9, "room": 0x096},
+             "| D8 Aether Spire | `0x096` | Unvisited in captured evidence |"),
+            ("dream", {"module": 7, "indoors": 1, "room": 0x000},
+             "| Finale encounter | Unvisited in captured evidence |"),
+            ("credits", {"module": 0x1A},
+             "| Ending credits | [Episode 1"),
+            ("ship", {"module": 7, "indoors": 1, "room": 0xAB},
+             "| Intro ship | [Episode 1"),
+        ]
+        for name, state, evidence in cases:
+            with self.subTest(name=name):
+                episode["initial"] = self.capture(f"{name}.png", 600, **state)
+                self.write(episode)
+                markdown = report.render_report([(self.path, report.load_run(self.path))], self.root)
+                self.assertIn(evidence, markdown)
+                self.assertIn("| Clear-file peacetime | Unvisited in captured evidence |", markdown)
+
     def test_preboot_failure_has_no_coverage(self):
         failed = {**self.run, "initial": None, "steps": [], "frames_run": 0, "decision_count": 0,
                   "status": "failed", "stop_reason": "worker_exit", "error": "Worker failed"}
         self.write(failed)
         markdown = report.render_report([(self.path, report.load_run(self.path))], self.root)
         self.assertIn("Runner error · Worker failed", markdown)
-        self.assertEqual(markdown.count("Unvisited in captured evidence"), len(report.PHASES))
+        self.assertEqual(markdown.count("Unvisited in captured evidence"), len(report.PHASES) + len(report.ROOM_STOPS))
 
 
 if __name__ == "__main__":
