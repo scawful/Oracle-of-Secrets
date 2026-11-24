@@ -499,6 +499,28 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
         finally:
             f.close()
 
+        # 1b) ItemBindings_MapPress suppresses field map X hijack on Deku ($01) without admitting regular X inventory
+        f = self._fx()
+        try:
+            map_press = self._sym("ItemBindings_MapPress")
+            owns_x = self._sym("ItemBindings_OwnsX")
+            f.put(0x7EF3B9, 0x01)  # ItemBindingSavedVersion = 1
+            f.put(0x7EF3BB, 0x05)  # ItemBindingSavedX = Fire Rod
+            f.put(0x7EF345, 0x01)  # Fire Rod owned
+            f.put(0xF6, 0x40)      # Fresh X press
+            f.put(0x02B2, 0x01)    # Deku Link
+            self.assertEqual(_run_until(f, map_press, db=0x07), "RETURN")
+            self.assertEqual(f.cpu.a & 0xFF, 0x00, "Deku X must suppress field map open")
+            self.assertEqual(_run_until(f, owns_x, db=0x54, long_return=False), "RETURN")
+            self.assertFalse(f.cpu.c, "ItemBindings_OwnsX stays Carry-clear for Deku")
+
+            # Zora ($02) without X ability retains vanilla field map ($40)
+            f.put(0x02B2, 0x02)
+            self.assertEqual(_run_until(f, map_press, db=0x07), "RETURN")
+            self.assertEqual(f.cpu.a & 0xFF, 0x40)
+        finally:
+            f.close()
+
         # 2) Off-flower Bubble Cast sets Pose $08 for 10 frames (on-flower does not)
         f = self._fx()
         try:

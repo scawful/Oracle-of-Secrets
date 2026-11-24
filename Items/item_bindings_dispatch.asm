@@ -310,9 +310,12 @@ ItemBindings_ConsumeX:
 }
 
 ; Replaces LDA $F6 : AND #$40 at both native X field-map reads, M8.
-; Zero while the prototype owns X; the original bit otherwise.
+; Zero while the prototype owns X (or Deku owns Shell Tuck); the original bit otherwise.
 ItemBindings_MapPress:
 {
+if defined("FORM_ABILITIES_DEFINED")
+  LDA.l $7E0000+!CurrentMask : CMP.b #$01 : BEQ .owned
+endif
   PHX : PHY
   JSR ItemBindings_OwnsX
   PLY : PLX
