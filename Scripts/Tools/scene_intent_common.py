@@ -15,6 +15,7 @@ import math
 import os
 from pathlib import Path
 import shutil
+import sys
 import subprocess
 import tempfile
 from typing import Any, Iterable
@@ -22,6 +23,9 @@ from typing import Any, Iterable
 from PIL import Image
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT / "Scripts" / "Generate"))
+from dungeon_room_layout import HEADER_BANK_PC, HEADER_OPERAND_PC, LEGACY_ROOM_COUNT, RoomLayout
+
 DEFAULT_PROJ_ROM = Path.home() / "Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/rom"
 DEFAULT_VANILLA_ROM = Path.home() / "src/hobby/roms/Legend of Zelda, The - A Link to the Past (USA).sfc"
 DEFAULT_AFS_ROOT = Path.home() / ".context/projects/oracle-of-secrets"
@@ -71,9 +75,9 @@ PC_ZS_OVERLAY_ARR = 0x140340
 PC_ZS_TILE_GFX_ARR = 0x140480
 PC_ZS_PARENT_EXPANDED = 0x140998
 
-PC_ROOM_HEADER_PTR = 0xB5DD
-PC_ROOM_HEADER_BANK = 0xB5E7
-ROOM_COUNT = 296
+PC_ROOM_HEADER_PTR = HEADER_OPERAND_PC
+PC_ROOM_HEADER_BANK = HEADER_BANK_PC
+ROOM_COUNT = LEGACY_ROOM_COUNT
 
 HIGH_PALETTE_SLOTS = frozenset({0, 3, 4, 5})
 FOLLOWER_DMA_SHEETS = frozenset({0xCB, 0xD7, 0xD9})
@@ -662,34 +666,11 @@ def render_tile16_rgba(words: tuple[int, int, int, int],
     return canvas
 
 
-def read_room_header(rom: bytes, room_id: int) -> dict[str, int] | None:
-    """Read dungeon room header directly from ROM (supports OOSR v1 & v2)."""
-    if PC_ROOM_HEADER_PTR + 2 >= len(rom) or PC_ROOM_HEADER_BANK >= len(rom):
-        return None
-    bank = rom[PC_ROOM_HEADER_BANK]
-    table_pc = -1
-    if (
-        len(rom) >= 0x07FE80 + 32
-        and rom[0x07FE80:0x07FE84] == b"OOSR"
-        and read_u16(rom, 0x07FE84) >= 2
-    ):
-        room_count = read_u16(rom, 0x07FE86)
-        ext_base = read_u16(rom, 0x07FE92)
-        ext_hdr_snes = rom[0x07FE94] | (rom[0x07FE95] << 8) | (rom[0x07FE96] << 16)
-        if ext_base <= room_id < room_count and ext_hdr_snes:
-            table_pc = snes_to_pc(ext_hdr_snes) + (room_id - ext_base) * 2
-            bank = (ext_hdr_snes >> 16) & 0xFF
-    if table_pc < 0:
-        hdr_ptr_snes = rom[PC_ROOM_HEADER_PTR] | (rom[PC_ROOM_HEADER_PTR + 1] << 8) | (rom[PC_ROOM_HEADER_PTR + 2] << 16)
-        table_pc = snes_to_pc(hdr_ptr_snes) + room_id * 2
-    if table_pc < 0 or table_pc + 1 >= len(rom):
-        return None
-    ptr16 = read_u16(rom, table_pc)
-    if ptr16 < 0x8000:
-        return None
-    room_snes = (bank << 16) | ptr16
-    loc = snes_to_pc(room_snes)
-    if loc < 0 or loc + 13 >= len(rom):
+def read_room_header(rom: bytes, room_id: int, layout: RoomLayout | None = None) -> dict[str, int] | None:
+    layout = layout or RoomLayout.read(rom)
+    try:
+        loc = layout.header_pc(rom, room_id)
+    except ValueError:
         return None
     b0 = rom[loc]
     return {

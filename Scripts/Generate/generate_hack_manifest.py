@@ -47,6 +47,7 @@ from pathlib import Path
 from typing import Iterable, Optional
 
 # Shared source parsing (define evaluation, active-line filtering)
+from dungeon_room_layout import RoomLayout
 from asm_source import (
     DEFINE_ANY_ASSIGN_RE,
     _load_global_defines,
@@ -1966,12 +1967,11 @@ def derive_editor_managed_regions(
             f"Unable to read dev ROM {dev_rom_path}: {exc}"
         ) from exc
 
-    header_table_snes = _read_u24(
-        data, ROOM_HEADER_POINTER_PC, "room-header pointer-table operand"
-    )
-    header_table_pc = _strict_lorom_to_pc(
-        header_table_snes, "Room-header pointer-table operand"
-    )
+    try:
+        header_table_snes = RoomLayout.read(data).primary_header_address(data)
+    except ValueError as exc:
+        raise ManifestGenerationError(str(exc)) from exc
+    header_table_pc = _strict_lorom_to_pc(header_table_snes, "Room-header pointer-table operand")
     _require_rom_span(
         data,
         header_table_pc,

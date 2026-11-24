@@ -4,7 +4,7 @@ Water-Enemy Terrain, and Runtime VRAM Compatibility Auditor.
 
 Decodes:
   - All 192 overworld maps ($00-$BF, phases 0/1/2) including rev5 OOSOW192 tail maps ($A0-$BF)
-  - All dungeon rooms ($000-$127, or $000-$13F when OOSR v1 header is present)
+  - Dungeon rooms advertised by legacy, OOSR v1, and split-table OOSR v2 layouts
   - Loaded 4-sheet SpriteBlockset ($00DB57 -> global sheet = byte + $73) and sprite palette IDs
   - OOSG v1 per-world ($DF-$FE) 3bpp window metadata ($0FFED0 + Data/graphics/source_sprite_sheets.json)
   - ASM-derived runtime VRAM / sheet overrides (GirlMaku, KydrogAmbush, EonOwl_ArrivalSheet,
@@ -39,6 +39,7 @@ sys.path.insert(0, str(ROOT / "Scripts" / "Tools"))
 
 import check_tile16_pins as ctp  # noqa: E402
 import scene_intent_common as sic  # noqa: E402
+from dungeon_room_layout import LEGACY_ROOM_COUNT, METADATA_PC, V2_BASE, RoomLayout, lorom_span
 
 SPRITE_BLOCKSET_PC = 0x005B57  # $00:DB57 (4 bytes per spriteset; global = byte + $73 if nonzero)
 OW_SPR_GFX_PC = 0x007A41       # LW ph0 (+0), LW ph1 (+$40), LW ph2 (+$80), DW (+$80)
@@ -47,7 +48,7 @@ SW_SPR_GFX_PC = 0x0166E1       # $02:E6E1 ($80-$9F, 32B)
 SW_SPR_PAL_PC = 0x016701       # $02:E701 ($80-$9F, 32B)
 OW_SPR_PTRS_EXPANDED = (0x141438, 0x141578, 0x1416B8)
 ROOMS_SPRITE_PTR_PC = 0x04C298  # Operand of LDA.w RoomData_SpritePointers,Y at $09:C297
-OOSR_META_PC = 0x07FE80        # Expanded rooms metadata ($0F:FE80)
+OOSR_META_PC = METADATA_PC        # Expanded rooms metadata ($0F:FE80)
 OOSG_META_PC = 0x07FED0        # OOSG v1 per-world $DF-$FE window metadata ($0F:FED0)
 
 MAX_VALID_OW_SPR_PAL = 0x14    # $0ED580 table has 20 entries ($00-$13)
@@ -894,27 +895,6 @@ def _detect_runtime_vram_collisions(
     return collisions
 
 
-def _uw_room_table_and_ext(rom: bytes) -> tuple[int, int, int, int, int]:
-    """Return (base_296_tbl_pc, ext_v1_tbl_pc, total_rooms, ext_v2_base, ext_v2_spr_pc)."""
-    tbl_snes = 0x090000 | ctp.read_u16(rom, ROOMS_SPRITE_PTR_PC)
-    base_pc = ctp.snes_to_pc(tbl_snes)
-    if len(rom) >= OOSR_META_PC + 32 and rom[OOSR_META_PC:OOSR_META_PC + 4] == b"OOSR":
-        ver = ctp.read_u16(rom, OOSR_META_PC + 4)
-        room_count = ctp.read_u16(rom, OOSR_META_PC + 6)
-        ext_snes = rom[OOSR_META_PC + 8] | (rom[OOSR_META_PC + 9] << 8) | (rom[OOSR_META_PC + 10] << 16)
-        ext_pc = ctp.snes_to_pc(ext_snes) if ext_snes else 0
-        ext_v2_base = ctp.read_u16(rom, OOSR_META_PC + 0x12) if ver >= 2 else 0x0140
-        ext_v2_snes = (
-            (rom[OOSR_META_PC + 0x18] | (rom[OOSR_META_PC + 0x19] << 8) | (rom[OOSR_META_PC + 0x1A] << 16))
-            if ver >= 2
-            else 0
-        )
-        ext_v2_pc = ctp.snes_to_pc(ext_v2_snes) if ext_v2_snes else 0
-        if room_count >= 296 and ext_pc > 0:
-            return base_pc, ext_pc, room_count, ext_v2_base, ext_v2_pc
-    return base_pc, 0, 296, 0x0140, 0
-
-
 def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
     """Run complete overworld (192 maps x 3 phases) + dungeon (296/320-room) audit."""
     custom_names = load_custom_sprite_names(root)
@@ -1224,11 +1204,24 @@ def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
     dun_sheet_mismatches: list[dict[str, Any]] = []
     dun_unmapped_sprites: list[dict[str, Any]] = []
     dun_runtime_vram_collisions: list[dict[str, Any]] = []
-    spr_tbl_pc, ext_tbl_pc, total_rooms, ext_v2_base, ext_v2_spr_pc = _uw_room_table_and_ext(rom)
+    layout = RoomLayout.read(rom)
+    total_rooms = layout.count
+    spr_tbl_pc = lorom_span(rom, 0x090000 | ctp.read_u16(rom, ROOMS_SPRITE_PTR_PC), LEGACY_ROOM_COUNT * 2)
+    sprite_tables = [(0, spr_tbl_pc)]
+    for start, end, address in (
+        (LEGACY_ROOM_COUNT, min(V2_BASE, total_rooms), layout.sprite_table_v1),
+        (V2_BASE, total_rooms, layout.sprite_table_v2),
+    ):
+        if end > start:
+            if (address >> 16) & 0x7F != 0x09:
+                raise ValueError(f"Invalid OOSR sprite table bank at ${address:06X}")
+            sprite_tables.append((start, lorom_span(rom, address, (end - start) * 2)))
 
+    unreadable_headers = []
     for room_id in range(total_rooms):
-        rh = sic.read_room_header(rom, room_id)
+        rh = sic.read_room_header(rom, room_id, layout)
         if not rh:
+            unreadable_headers.append(room_id)
             continue
         ss = rh["spriteset"]
         effective_ss = ss if (room_id == 0x00C9 and ss == 0x22) else (ss + 0x40)
@@ -1240,12 +1233,8 @@ def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
                 **b,
                 "all_loaded_sheets": [f"0x{x:02X}" for x in sheets],
             })
-        if room_id < 296:
-            ptr = ctp.read_u16(rom, spr_tbl_pc + room_id * 2)
-        elif room_id < ext_v2_base or ext_v2_spr_pc <= 0:
-            ptr = ctp.read_u16(rom, ext_tbl_pc + (room_id - 296) * 2)
-        else:
-            ptr = ctp.read_u16(rom, ext_v2_spr_pc + (room_id - ext_v2_base) * 2)
+        first_room, table = next(row for row in reversed(sprite_tables) if row[0] <= room_id)
+        ptr = ctp.read_u16(rom, table + 2 * (room_id - first_room))
         p = ctp.snes_to_pc(0x090000 | ptr) + 1  # skip sort byte
         seen_in_room = 0
         room_sprs: list[tuple[int, int, int]] = []
@@ -1296,7 +1285,9 @@ def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
 
     return {
         "overworld_maps_scanned": capacity,
-        "dungeon_rooms_scanned": total_rooms,
+        "dungeon_room_capacity": total_rooms,
+        "dungeon_rooms_scanned": total_rooms - len(unreadable_headers),
+        "dungeon_room_headers_unreadable": unreadable_headers,
         "summary": {
             "ow_palette_oob": len(ow_palette_oob),
             "ow_invalid_sheet_fmt": len(ow_invalid_sheet_fmt),
@@ -1332,7 +1323,7 @@ def format_markdown(report: dict[str, Any]) -> str:
         "# Sprite-Sheet, Sprite-Palette, Runtime VRAM & Terrain Compatibility Audit",
         "",
         f"- **Overworld maps scanned:** {report['overworld_maps_scanned']} (all 3 phases)",
-        f"- **Dungeon rooms scanned:** {report['dungeon_rooms_scanned']}",
+        f"- **Dungeon rooms scanned:** {report['dungeon_rooms_scanned']} of {report['dungeon_room_capacity']}",
         f"- **OW Sprite Palette OOB (`>= $14`):** {s['ow_palette_oob']}",
         f"- **OW Invalid Sprite Sheet Format (2bpp/3bpp/world):** {s['ow_invalid_sheet_fmt']}",
         f"- **OW Sprite-Sheet Mismatches:** {s['ow_sheet_mismatches']}",

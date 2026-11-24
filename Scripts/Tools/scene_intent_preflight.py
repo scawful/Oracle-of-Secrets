@@ -836,14 +836,15 @@ def compute_room_blast_radius(rom: bytes, room_id: int,
                               ledger_map: dict[int, dict[str, Any]],
                               main_blockset: int | None = None) -> dict[str, Any]:
     """Find every room sharing blockset, spriteset, or palette, plus follower DMA conflicts."""
-    hdr = C.read_room_header(rom, room_id)
+    layout = C.RoomLayout.read(rom)
+    hdr = C.read_room_header(rom, room_id, layout)
     if hdr is None:
         return {"error": f"room 0x{room_id:03X} header unreadable"}
     bs, pal, ss = hdr["blockset"], hdr["palette"], hdr["spriteset"]
     same_bs, same_pal, same_ss = [], [], []
     room_lbls = labels.get("room", {})
-    for r in range(C.ROOM_COUNT):
-        rh = C.read_room_header(rom, r)
+    for r in range(layout.count):
+        rh = C.read_room_header(rom, r, layout)
         if rh is None:
             continue
         rname = room_lbls.get(f"0x{r:02x}") or room_lbls.get(f"0x{r:03x}") or f"Room ${r:03X}"
@@ -1261,6 +1262,10 @@ def build_preflight_packet(
 
     with C.staged_ro_rom(rom_path) as (staged_rom, rom_sha):
         rom = C.load_rom_bytes(staged_rom)
+        if room_ids:
+            count = C.RoomLayout.read(rom).count
+            if any(rid < 0 or rid >= count for rid in room_ids):
+                raise ValueError(f"Room IDs must be between 0 and 0x{count - 1:03X}")
         active_staged = staged_rom if z3ed else None
         ledger_map = _ledger_summary_for_sheets(rom, active_staged, z3ed, repo_root)
 
@@ -1462,8 +1467,6 @@ def main(argv: list[str] | None = None) -> int:
 
     ow_ids = [C.parse_hex_int(x) for x in args.ow]
     room_ids = [C.parse_hex_int(x) for x in args.room]
-    if any(rid < 0 or rid >= C.ROOM_COUNT for rid in room_ids):
-        ap.error(f"Room IDs must be between 0 and 0x{C.ROOM_COUNT - 1:03X}")
     prop_dirs = list(args.proposals_dir) + [
         C.REPO_ROOT / "Docs" / "Planning",
         C.REPO_ROOT.parent / "design-proposals",

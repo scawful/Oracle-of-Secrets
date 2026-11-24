@@ -42,6 +42,31 @@ def _encode_3bpp_tile8(px: tuple[int, ...]) -> bytes:
 
 
 class SceneIntentToolsTest(unittest.TestCase):
+    def test_oosr_preflight_uses_the_same_headers_before_and_after_assembly(self):
+        rom = bytearray(0x400000)
+        rom[0x7FE80:0x7FEA0] = bytes.fromhex(
+            "4f4f5352 0200 5001 bcea0900 a0fe0f00 ff00 4001 00fe2200 00ec0900 f0fe0f00")
+        rom[0xB5DC:0xB5E0] = bytes.fromhex("bf 008022")
+        rom[0xB5E7] = 0x22
+        for slot in (0x110000, 0x110250, 0x117E00, 0x117E1E):
+            rom[slot:slot + 2] = bytes.fromhex("00b6")
+        def check_headers():
+            for rid in (0, 0x128, 0x140, 0x14F):
+                self.assertEqual(C.read_room_header(rom, rid)["header_pc"], 0x113600)
+            self.assertIsNone(C.read_room_header(rom, 0x150))
+            self.assertEqual(P.compute_room_blast_radius(rom, 0x14F, {}, {})["rooms_sharing_blockset_count"], 4)
+        check_headers()
+        rom[0xB5DC:0xB5E0] = bytes.fromhex("22 79a86c")
+        rom[0x362879:0x362890] = bytes.fromhex(
+            "e0 8002 90 0e e0 a002 b0 05 bf 80fb22 6b a9 0000 6b bf 008022 6b")
+        check_headers()
+        rom[0x362879] = 0xEA
+        with self.assertRaisesRegex(ValueError, "dispatcher"):
+            C.read_room_header(rom, 0)
+        rom[0x7FE84] = 3
+        with self.assertRaisesRegex(ValueError, "Unsupported OOSR"):
+            C.read_room_header(rom, 0)
+
     def test_room_contacts_follow_named_planes_and_partition_only_upper(self):
         upper = {"layer": "upper", "rows": [" ".join(["01"] * 64)] * 64}
         lower = {"layer": "lower", "rows": [" ".join(["00"] * 64)] * 64}

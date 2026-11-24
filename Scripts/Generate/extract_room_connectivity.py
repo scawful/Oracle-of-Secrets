@@ -20,95 +20,26 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from dungeon_room_layout import RoomLayout
+
 try:
     signal.signal(signal.SIGPIPE, signal.SIG_DFL)
 except (AttributeError, ValueError):
     pass
 
-ROOM_HEADER_POINTER_OFFSET = 0xB5DD
-ROOM_HEADER_BANK_OFFSET = 0xB5E7
 ROOM_PROFILE_FIELDS = ("palette", "blockset", "spriteset", "tag1", "tag2")
-
-
-def snes_to_pc(addr: int) -> int:
-    """Convert SNES LoROM address to PC file offset."""
-    bank = (addr >> 16) & 0xFF
-    offset = addr & 0xFFFF
-    if bank < 0x80:
-        return (bank * 0x8000) + (offset - 0x8000)
-    else:
-        return ((bank - 0x80) * 0x8000) + (offset - 0x8000)
 
 
 def get_room_header_location(rom: bytes, room_id: int) -> int:
     """Get the PC offset of a room's 14-byte header."""
-    if len(rom) < ROOM_HEADER_BANK_OFFSET + 1:
-        raise ValueError(
-            f"ROM truncated: length {len(rom)} bytes is smaller than required header pointer area"
-        )
-    base_ptr = (
-        rom[ROOM_HEADER_POINTER_OFFSET]
-        | (rom[ROOM_HEADER_POINTER_OFFSET + 1] << 8)
-        | (rom[ROOM_HEADER_POINTER_OFFSET + 2] << 16)
-    )
-    base_pc = snes_to_pc(base_ptr)
-    if base_pc < 0 or base_pc >= len(rom):
-        raise ValueError(
-            f"ROM malformed: base pointer 0x{base_ptr:06X} resolves to invalid PC offset {base_pc}"
-        )
-    bank = rom[ROOM_HEADER_BANK_OFFSET]
-    table_offset = base_pc + (room_id * 2)
-    if table_offset < 0 or table_offset + 2 > len(rom):
-        raise ValueError(
-            f"ROM malformed or truncated: table offset {table_offset} for room 0x{room_id:02X} exceeds ROM size {len(rom)}"
-        )
-    room_ptr = (bank << 16) | (rom[table_offset + 1] << 8) | rom[table_offset]
-    loc = snes_to_pc(room_ptr)
-    if loc < 0 or loc + 14 > len(rom):
-        raise ValueError(
-            f"ROM malformed or truncated: room 0x{room_id:02X} header offset {loc} exceeds ROM size {len(rom)}"
-        )
-    return loc
+    return RoomLayout.read(rom).header_pc(rom, room_id)
 
 
 def validate_rom_spans(rom: bytes, room_ids: set[int]) -> dict[int, int]:
-    """Validate room-header pointer table and header spans for all requested rooms.
-
-    Returns a map of room_id -> PC offset.
-    Raises ValueError on any truncated, malformed, or out-of-bounds structure.
-    """
-    if len(rom) < ROOM_HEADER_BANK_OFFSET + 1:
-        raise ValueError(
-            f"ROM truncated: size {len(rom)} bytes is smaller than required pointer table area ({ROOM_HEADER_BANK_OFFSET + 1} bytes)"
-        )
-    base_ptr = (
-        rom[ROOM_HEADER_POINTER_OFFSET]
-        | (rom[ROOM_HEADER_POINTER_OFFSET + 1] << 8)
-        | (rom[ROOM_HEADER_POINTER_OFFSET + 2] << 16)
-    )
-    base_pc = snes_to_pc(base_ptr)
-    if base_pc < 0 or base_pc >= len(rom):
-        raise ValueError(
-            f"ROM malformed: base pointer 0x{base_ptr:06X} resolves to invalid PC offset {base_pc}"
-        )
-    bank = rom[ROOM_HEADER_BANK_OFFSET]
-
-    room_locs = {}
-    for rid in sorted(room_ids):
-        table_offset = base_pc + (rid * 2)
-        if table_offset < 0 or table_offset + 2 > len(rom):
-            raise ValueError(
-                f"ROM malformed or truncated: table offset {table_offset} for room 0x{rid:02X} exceeds ROM size {len(rom)}"
-            )
-        room_ptr = (bank << 16) | (rom[table_offset + 1] << 8) | rom[table_offset]
-        loc = snes_to_pc(room_ptr)
-        if loc < 0 or loc + 14 > len(rom):
-            raise ValueError(
-                f"ROM malformed or truncated: room 0x{rid:02X} header offset {loc} (pointer 0x{room_ptr:06X}) exceeds ROM size {len(rom)}"
-            )
-        room_locs[rid] = loc
-
-    return room_locs
+    """Resolve every requested header before producing connectivity output."""
+    layout = RoomLayout.read(rom)
+    return {rid: layout.header_pc(rom, rid) for rid in sorted(room_ids)}
 
 
 def extract_room_header(rom: bytes, loc: int, room_id: int) -> dict:
