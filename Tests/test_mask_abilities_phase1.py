@@ -653,14 +653,14 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
                 _run_until(f, quake_entry, db=0x07, long_return=False, jsl_stubs=stubs)
             self.assertEqual(f.get(0x24), 0x0A)
 
-            # Mid-air B press -> State 2 (Dive Drop, Pose $05)
+            # Mid-air B press -> State 2 (Dive Drop, Pose $1B)
             f.put(0xF4, 0x80)
             _run_until(f, quake_entry, db=0x07, long_return=False, jsl_stubs=stubs)
             self.assertEqual(f.get(0x7ECF43), 0x02)
             self.assertEqual(f.get(0xF4) & 0x80, 0x00)
             res = _run_until(f, spin_or_recoil, db=0x0D, long_return=False, stop_addrs=(pose_continue,))
             self.assertEqual(res & 0x7FFFFF, pose_continue)
-            self.assertEqual(f.cpu.y, 0x05)
+            self.assertEqual(f.cpu.y, 0x1B)
 
             # Place targetable enemy at +30px (within 36px shockwave) and +48px (outside)
             f.put(0x0DD0, 0x09); f.put(0x0E20, 0x41); f.put(0x0E50, 0x02)
@@ -686,7 +686,7 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
 
             res = _run_until(f, spin_or_recoil, db=0x0D, long_return=False, stop_addrs=(pose_continue,))
             self.assertEqual(res & 0x7FFFFF, pose_continue)
-            self.assertEqual(f.cpu.y, 0x06)
+            self.assertEqual(f.cpu.y, 0x1F)
 
             # 14 hold ticks finish cleanly via Moosh_EndHover
             for _ in range(14):
@@ -730,7 +730,7 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
                     self.assertEqual(f.get(0x02F1), 0x00)
                     self.assertEqual(f.get(0x7ECF43), 0x04)
                     self.assertEqual(f.get(0x7ECF45), 24)
-                    self.assertEqual(f.get(0x7ECF3D), 0x02)
+                    self.assertEqual(f.get(0x7ECF3D), 0x1C)
 
                     # BunnyHoodRun speed hook returns $2C while Moosh_State == 4
                     res_spd = _run_until(f, bunny_run, db=0x07, x=0x00)

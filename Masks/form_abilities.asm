@@ -580,7 +580,7 @@ FormAbilities_TickMooshCharge:
   LDA.l Moosh_Timer : BEQ .charge_end
     DEC A : STA.l Moosh_Timer
     BEQ .charge_end
-      LDA.b #$02 : STA.l FormAnim_Pose
+      LDA.b #$1C : STA.l FormAnim_Pose
       LDA.l Moosh_Timer : LSR #2 : AND.b #$01 : STA.l FormAnim_Frame
       LDA.b #$01 : STA.l FormAnim_Timer
       LDA.b $F0 : AND.b #$0F : BNE .ret
@@ -655,7 +655,7 @@ FormAnim_PoseOamHook:
     ; Expansion radius r = (15 - Moosh_Timer) * 2
     LDA.b #15 : SEC : SBC.l Moosh_Timer : ASL A : STA.b $07
     LDA.b $04 : ORA.b #$04 : STA.b $0D     ; Pal 2 golden/dust ring
-    LDA.b #$84 : STA.b $0C                 ; 8x8 dust puff tile
+    LDA.b #$86 : STA.b $0C                 ; 8x8 dust puff tile
     STZ.b $0E                              ; 8x8 size bit
 
     LDA.b #$10 : JSL !Form_OamAllocC
@@ -985,12 +985,12 @@ Moosh_SelectAirPose:
 {
   LDA.l Moosh_State
   CMP.b #$02 : BNE .chk3
-    LDY.b #$05 ; tucked dive drop
+    LDY.b #$1B ; weaponless wings-tucked dive drop
     STZ.b $02
     JML $0DA435
   .chk3
   CMP.b #$03 : BNE .flutter
-    LDY.b #$06 ; heavy slam squash
+    LDY.b #$1F ; weaponless curled belly-squash slam
     STZ.b $02
     JML $0DA435
 
@@ -1013,7 +1013,7 @@ Moosh_SelectAirPose:
 
 ; Triggered at $079093 (Link_HoverIfMooshWantsToDash) when !CurrentMask == #$07.
 ; Accepts BOTH $5D == #$11 (real LinkState_Dashing after Boots A-press) and $5D == #$00.
-; Starts Moosh Bear Charge (Moosh_State=4, Moosh_Timer=24, Pose $02).
+; Starts Moosh Bear Charge (Moosh_State=4, Moosh_Timer=24, Pose $1C).
 ; Preserves X, Y, DBR, caller M/X. Caller STILL invokes Link_HandleMovingAnimation_FullLongEntry!
 Moosh_TryStartBearCharge:
 {
@@ -1037,7 +1037,7 @@ Moosh_TryStartBearCharge:
   LDA.l Moosh_State : CMP.b #$04 : BEQ .exit
   LDA.b #$04 : STA.l Moosh_State
   LDA.b #24  : STA.l Moosh_Timer : STA.l FormAnim_Timer
-  LDA.b #$02 : STA.l FormAnim_Pose
+  LDA.b #$1C : STA.l FormAnim_Pose
   LDA.b #$00 : STA.l FormAnim_Frame
   LDA.b #$07 : STA.l $7E012E ; charge dash whoosh
 
