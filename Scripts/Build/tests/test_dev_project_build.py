@@ -47,6 +47,9 @@ class DevBuildPublishTest(unittest.TestCase):
             incoming.parent.mkdir()
             output.parent.mkdir()
             suffixes = (".sym", ".mlb", ".sfc")
+            incoming.with_suffix(".manifest.json").write_text("new ownership")
+            manifest = output.parent / "hack_manifest.json"
+            manifest.write_text("old ownership")
             for suffix in suffixes:
                 incoming.with_suffix(suffix).write_text(f"new {suffix}")
                 output.with_suffix(suffix).write_text(f"old {suffix}")
@@ -59,11 +62,13 @@ class DevBuildPublishTest(unittest.TestCase):
 
             with mock.patch.object(dev.os, "replace", side_effect=fail_before_rom):
                 with self.assertRaises(OSError):
-                    dev._publish(incoming, output)
+                    dev._publish(incoming, output, publish_manifest=True)
+            self.assertEqual(manifest.read_text(), "old ownership")
             for suffix in suffixes:
                 self.assertEqual(output.with_suffix(suffix).read_text(), f"old {suffix}")
 
-            dev._publish(incoming, output)
+            dev._publish(incoming, output, publish_manifest=True)
+            self.assertEqual(manifest.read_text(), "new ownership")
             for suffix in suffixes:
                 self.assertEqual(output.with_suffix(suffix).read_text(), f"new {suffix}")
 

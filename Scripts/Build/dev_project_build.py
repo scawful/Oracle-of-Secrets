@@ -31,18 +31,19 @@ def _cancel_publication(signum: int, _frame: object) -> None:
     raise InterruptedError(f"Build publication interrupted by {signal.Signals(signum).name}")
 
 
-def _publish(built: Path, output: Path) -> None:
+def _publish(built: Path, output: Path, *, publish_manifest: bool = False) -> None:
     # Publish the cartridge last. Until that replace succeeds the previous
     # Run cartridge remains usable, including when any companion copy fails.
-    suffixes = (".sym", ".mlb", ".sfc")
+    files = [(built.with_suffix(s), output.with_suffix(s)) for s in (".sym", ".mlb")]
+    if publish_manifest:
+        files.append((built.with_suffix(".manifest.json"), output.parent / "hack_manifest.json"))
+    files.append((built, output))
     if output.parent.resolve(strict=True) != output.parent:
         raise ValueError("Build output directory changed during compilation")
     transaction = Path(tempfile.mkdtemp(prefix=".dev-build-output-", dir=output.parent))
     retain_recovery = False
     try:
-        for suffix in suffixes:
-            incoming = built.with_suffix(suffix)
-            target = output.with_suffix(suffix)
+        for incoming, target in files:
             if target.is_symlink() or (target.exists() and (
                     not target.is_file() or target.stat().st_nlink != 1)):
                 raise ValueError(f"Build output must be an unaliased regular file: {target}")
@@ -52,8 +53,7 @@ def _publish(built: Path, output: Path) -> None:
         published = []
         previous_handler = signal.signal(signal.SIGTERM, _cancel_publication)
         try:
-            for suffix in suffixes:
-                target = output.with_suffix(suffix)
+            for _, target in files:
                 # Record the target before rename so cancellation immediately
                 # after a successful replacement still restores that target.
                 published.append(target)
@@ -118,7 +118,9 @@ def build(project: Path, *, enable: str = "", disable: str = "") -> None:
             if (_digest(project), _digest(rom)) != before:
                 raise ValueError("Project inputs changed during Dev Build")
             (stage / ".published").touch()
-            _publish(built, output)
+            bound_manifest = config.get("files", "hack_manifest_file", fallback="").strip()
+            _publish(built, output, publish_manifest=(
+                bool(bound_manifest) and root / bound_manifest == output.parent / "hack_manifest.json"))
         except (OSError, ValueError, RuntimeError):
             # Keep the terminal compiler receipt, when present, for diagnosis.
             failed = stage / "source-native/Roms" / output.with_suffix(".build.json").name
