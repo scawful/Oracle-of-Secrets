@@ -65,6 +65,10 @@ class NativeSessionTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
+        environment = mock.patch.dict(os.environ, OOS_NATIVE_SESSIONS_DIR=str(self.root / "sessions"),
+                                      OOS_NATIVE_SPECTATE="0")
+        environment.start()
+        self.addCleanup(environment.stop)
         self.saved = (hl.LOCK, hl.ARCHIVE, hl.MODE_FILE, os.environ.pop(ns.REGISTRY_ENV, None))
         hl.LOCK = self.root / "oos-heavy.lock"
         hl.ARCHIVE = self.root / "reclaimed"
