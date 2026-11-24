@@ -58,77 +58,92 @@ def write_png(path: Path, width: int = 4, height: int = 3) -> tuple[Path, str]:
     return path, hashlib.sha256(data).hexdigest()
 
 
-def sample_v2_board(board_id: str = "sky-8c-style-01") -> dict:
+def sample_v2_board(board_id: str = "sky-8c-style-01", *, all_kinds: bool = False) -> dict:
+    questions = [
+        {
+            "id": "cliff_style",
+            "prompt": "Pick cliff style?",
+            "kind": "single",
+            "required": True,
+            "default": "a",
+            "options": [
+                {
+                    "id": "a",
+                    "label": "Brown b58 rock",
+                    "detail": "Matches Sky sheets",
+                    "media": 0,
+                    "recommended": True,
+                },
+                {
+                    "id": "b",
+                    "label": "Vanilla trim",
+                    "detail": "Zero extra tile8",
+                    "media": 1,
+                    "recommended": False,
+                },
+            ],
+            "allow_other": True,
+        },
+        {
+            "id": "keep_layers",
+            "prompt": "Keep optional trim?",
+            "kind": "multi",
+            "required": False,
+            "options": [
+                {"id": "a", "label": "Cloud fringe"},
+                {"id": "c", "label": "Rope posts"},
+            ],
+            "allow_other": True,
+            "default": ["a"],
+        },
+    ]
+    if all_kinds:
+        questions.extend(
+            [
+                {
+                    "id": "notes",
+                    "prompt": "Bridge placement notes",
+                    "kind": "text",
+                    "required": False,
+                    "placeholder": "Optional tile offset note",
+                },
+                {
+                    "id": "bridge_shift",
+                    "prompt": "East bridge shift (tiles)",
+                    "kind": "number",
+                    "required": True,
+                    "min": -4,
+                    "max": 4,
+                    "default": 0,
+                },
+            ]
+        )
+    questions.append(
+        {
+            "id": "ship_now",
+            "prompt": "Apply now?",
+            "kind": "yes_no",
+            "required": True,
+            "default": True,
+        }
+    )
     return {
         "schema": "yaze.review_board.v2",
         "id": board_id,
-        "title": "Sky Island $8C cliff style",
-        "ask": "Pick the $8C cliff style and bridge offset.",
+        "title": "Sky Island SW cliff style",
+        "tldr": "Brown cliff rock blends cleanly with Sky Island south dock tiles.",
+        "changes": [
+            "Match cliff corner rock palette to Sky Island ground tiles.",
+            "Keep rope posts around south landing approach.",
+        ],
+        "ask": "Pick the Sky Island cliff style.",
         "priority": "high",
-        "why": "Compare b58 brown rock vs vanilla mountain trim.",
+        "why": "Compare brown rock vs vanilla trim.",
         "author": "Gemini-4-Carbon",
         "group": "sky-islands",
         "subject": {"kind": "map", "id": "$8C", "label": "Sky Island SW"},
-        "questions": [
-            {
-                "id": "cliff_style",
-                "prompt": "Which cliff style for $8C?",
-                "kind": "single",
-                "required": True,
-                "options": [
-                    {
-                        "id": "a",
-                        "label": "Brown b58 rock",
-                        "detail": "Matches Sky sheets",
-                        "media": 0,
-                        "recommended": True,
-                    },
-                    {
-                        "id": "b",
-                        "label": "Vanilla trim",
-                        "detail": "Zero extra tile8",
-                        "media": 1,
-                        "recommended": False,
-                    },
-                ],
-                "allow_other": True,
-            },
-            {
-                "id": "keep_layers",
-                "prompt": "Which detail passes should stay?",
-                "kind": "multi",
-                "required": False,
-                "options": [
-                    {"id": "a", "label": "Cloud fringe"},
-                    {"id": "c", "label": "Rope posts"},
-                ],
-                "allow_other": True,
-                "default": ["a"],
-            },
-            {
-                "id": "notes",
-                "prompt": "Bridge placement notes",
-                "kind": "text",
-                "required": False,
-                "placeholder": "Optional tile offset note",
-            },
-            {
-                "id": "bridge_shift",
-                "prompt": "East bridge shift (tiles)",
-                "kind": "number",
-                "required": True,
-                "min": -4,
-                "max": 4,
-                "default": 0,
-            },
-            {
-                "id": "ship_now",
-                "prompt": "Port onto $8C immediately?",
-                "kind": "yes_no",
-                "required": True,
-                "default": True,
-            },
-        ],
+        "factory_gate": {"visual_critic": {"passed": True, "reviewer": "unit-test"}},
+        "questions": questions,
     }
 
 
@@ -172,22 +187,24 @@ class ReviewBoardScriptsTest(unittest.TestCase):
         )
 
         draft_path = src_dir / "draft.json"
-        draft_path.write_text(json.dumps(sample_v2_board()), encoding="utf-8")
+        draft_path.write_text(json.dumps(sample_v2_board(all_kinds=True)), encoding="utf-8")
 
-        rc = publish_board.main(
-            [
-                "--board",
-                str(draft_path),
-                "--media",
-                str(img_a),
-                "--media",
-                str(img_b),
-                "--dest",
-                str(dest),
-                "--scratch-root",
-                str(scratch),
-            ]
-        )
+        with contextlib.redirect_stderr(io.StringIO()):
+            rc = publish_board.main(
+                [
+                    "--board",
+                    str(draft_path),
+                    "--media",
+                    str(img_a),
+                    "--media",
+                    str(img_b),
+                    "--dest",
+                    str(dest),
+                    "--scratch-root",
+                    str(scratch),
+                    "--skip-factory-gate",
+                ]
+            )
         self.assertEqual(rc, 0)
 
         published_file = dest / "sky-8c-style-01" / "board.json"
@@ -436,7 +453,7 @@ class ReviewBoardScriptsTest(unittest.TestCase):
 
         for idx, mutate in enumerate(mutators):
             with self.subTest(case=idx):
-                bad = sample_v2_board(f"bad-{idx:02d}")
+                bad = sample_v2_board(f"bad-{idx:02d}", all_kinds=True)
                 mutate(bad)
                 draft = src_dir / f"bad_{idx}.json"
                 draft.write_text(json.dumps(bad), encoding="utf-8")
@@ -698,6 +715,7 @@ class ReviewBoardScriptsTest(unittest.TestCase):
         # 2. Recommended single-choice defaults auto-populate + tldr/changes/proposal_ids persist
         board = sample_v2_board("prose-clean")
         board["questions"] = board["questions"][:2]
+        board["questions"][0].pop("default", None)
         board["tldr"] = "Clean cliff edge blends and optional cloud trim on Sky Island."
         board["changes"] = [
             "Match cliff corner rock palette to Sky Island ground tiles.",
@@ -705,6 +723,7 @@ class ReviewBoardScriptsTest(unittest.TestCase):
         ]
         board["ask"] = "Pick which cliff trim reads clearest in-game."
         board["proposal_ids"] = ["prop-unified-1"]
+        board["baseline_sha256"] = "a" * 64
         board["playtest"] = {"rom": "/tmp/fake.sfc"}
         board["story_beats"] = [{"id": "beat-1", "speaker": "Elder", "lines": ["Hi.", "Go east.", ""]}]
 
@@ -733,6 +752,105 @@ class ReviewBoardScriptsTest(unittest.TestCase):
         pub["factory_gate"] = {"visual_critic": {"passed": True}}
         strict_res = factory_gate.evaluate_board(pub, [img_a, img_b], bundle_dir=bundle, strict=True)
         self.assertTrue(strict_res["ok"], strict_res["errors"])
+
+    def test_publish_strict_default_draft_baseline_and_semantic_staleness(self) -> None:
+        dest = self.tmp_path / "review_boards"
+        scratch = self.tmp_path / "scratch"
+        src_dir = self.tmp_path / "src"
+        bundle = self.tmp_path / "Sample.yazeproj"
+        bundle.mkdir(parents=True)
+        live_rom = bundle / "rom"
+        live_rom.write_bytes(b"LIVE-ROM-HASH")
+        live_sha = hashlib.sha256(b"LIVE-ROM-HASH").hexdigest()
+        img_a, _ = write_png(src_dir / "a.png", width=64, height=64)
+        img_b, _ = write_png(src_dir / "b.png", width=64, height=64)
+
+        # 1. Incomplete current board fails publish by default (no --strict-gate needed)
+        incomplete = sample_v2_board("strict-default-fail")
+        incomplete.pop("tldr", None)
+        incomplete.pop("changes", None)
+        incomplete.pop("factory_gate", None)
+        inc_path = src_dir / "incomplete.json"
+        inc_path.write_text(json.dumps(incomplete), encoding="utf-8")
+        with contextlib.redirect_stderr(io.StringIO()):
+            rc_fail = publish_board.main([
+                "--board", str(inc_path),
+                "--media", str(img_a), str(img_b),
+                "--dest", str(dest),
+                "--scratch-root", str(scratch),
+                "--bundle", str(bundle),
+            ])
+        self.assertEqual(rc_fail, 1)
+        self.assertFalse((dest / "strict-default-fail").exists())
+
+        # 2. Same incomplete board succeeds with --draft, records status='draft' & advisory errors
+        rc_draft = publish_board.main([
+            "--board", str(inc_path),
+            "--media", str(img_a), str(img_b),
+            "--dest", str(dest),
+            "--scratch-root", str(scratch),
+            "--bundle", str(bundle),
+            "--draft",
+        ])
+        self.assertEqual(rc_draft, 0)
+        draft_pub = json.loads((dest / "strict-default-fail" / "board.json").read_text(encoding="utf-8"))
+        self.assertEqual(draft_pub["status"], "draft")
+        self.assertTrue(draft_pub["factory_gate"]["draft"])
+        self.assertFalse(draft_pub["factory_gate"]["passed"])
+        self.assertTrue(draft_pub["factory_gate"]["pending_errors"])
+
+        # Promoting incomplete draft -> current via --set-status also fails strict gate
+        with contextlib.redirect_stderr(io.StringIO()):
+            rc_promote = publish_board.main([
+                "--set-status", "strict-default-fail", "current",
+                "--dest", str(dest),
+                "--scratch-root", str(scratch),
+                "--bundle", str(bundle),
+            ])
+        self.assertEqual(rc_promote, 1)
+
+        # 3. playable_rom without baseline_sha256 fails strict publish by default
+        no_base = sample_v2_board("playable-no-base")
+        no_base["readiness_tier"] = "playable_rom"
+        no_base_path = src_dir / "no_base.json"
+        no_base_path.write_text(json.dumps(no_base), encoding="utf-8")
+        with contextlib.redirect_stderr(io.StringIO()):
+            rc_nobase = publish_board.main([
+                "--board", str(no_base_path),
+                "--media", str(img_a), str(img_b),
+                "--dest", str(dest),
+                "--scratch-root", str(scratch),
+                "--bundle", str(bundle),
+            ])
+        self.assertEqual(rc_nobase, 1)
+
+        # 4. Semantic staleness: disjoint scope + verified receipt => minor_baseline_drift warning (ok=True)
+        stale_disjoint = sample_v2_board("stale-disjoint")
+        stale_disjoint["readiness_tier"] = "playable_rom"
+        stale_disjoint["baseline_sha256"] = "0" * 64
+        stale_disjoint["scope_maps"] = ["$8C", "$8D"]
+        stale_disjoint["baseline_drift_receipt"] = {
+            "disjoint_verified": True,
+            "live_changed_maps": ["$99"],
+            "live_changed_rooms": ["$0B5"],
+        }
+        res_disjoint = factory_gate.evaluate_board(stale_disjoint, [img_a, img_b], bundle_dir=bundle, strict=True)
+        self.assertTrue(res_disjoint["ok"], res_disjoint["errors"])
+        self.assertEqual(res_disjoint["checks"]["baseline_drift_kind"], "minor_baseline_drift")
+        self.assertTrue(any("Minor baseline drift" in w for w in res_disjoint["warnings"]))
+
+        # Overlapping scope => scope_conflict hard failure
+        stale_conflict = dict(stale_disjoint)
+        stale_conflict["scope_maps"] = ["0x99"]
+        res_conflict = factory_gate.evaluate_board(stale_conflict, [img_a, img_b], bundle_dir=bundle, strict=True)
+        self.assertFalse(res_conflict["ok"])
+        self.assertEqual(res_conflict["checks"]["baseline_drift_kind"], "scope_conflict")
+        self.assertTrue(any("scope conflict" in e for e in res_conflict["errors"]))
+        # Sanity: matching baseline clears alignment check
+        stale_conflict["baseline_sha256"] = live_sha
+        res_aligned = factory_gate.evaluate_board(stale_conflict, [img_a, img_b], bundle_dir=bundle, strict=True)
+        self.assertTrue(res_aligned["ok"], res_aligned["errors"])
+        self.assertEqual(res_aligned["checks"]["baseline_drift_kind"], "aligned")
 
 
 if __name__ == "__main__":

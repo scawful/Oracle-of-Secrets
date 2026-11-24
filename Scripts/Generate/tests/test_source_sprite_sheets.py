@@ -451,10 +451,10 @@ class SourceSheets(unittest.TestCase):
         (self.root / 'sheet_a.txt').write_text(codec.grid_to_text(grid_a))
         (self.root / 'sheet_b.txt').write_text(codec.grid_to_text(grid_b))
         self.spec['sheets'] = [
-            dict(global_sheet='0xF7', worlds=[1], source='sheet_a.txt',
-                 decoded_sha256=hashlib.sha256(raw_a).hexdigest(), why='DW windmill'),
             dict(global_sheet='0xF7', worlds=[2, 3], source='sheet_b.txt',
                  decoded_sha256=hashlib.sha256(raw_b).hexdigest(), why='Sky Loomi NPC'),
+            dict(global_sheet='0xF7', worlds=[1], source='sheet_a.txt',
+                 decoded_sha256=hashlib.sha256(raw_a).hexdigest(), why='DW windmill'),
         ]
         self.write_spec()
         _, disjoint_items = sheets.build(self.spec_path, self.base)
@@ -584,6 +584,37 @@ class SourceSheets(unittest.TestCase):
             self.assertEqual(checks['source_sprite_sheets']['status'],'failed')
             self.assertIn('need an unheadered' if len(data)==1 else 'base sheet changed',result.stderr)
             self.assertEqual(base.read_bytes(),data)
+
+    def test_world2_unflagged_precedence_rule_and_live_spec(self):
+        # Current repository spec must satisfy World-2 ordering
+        live_spec = sheets.read_spec(ROOT / sheets.SPEC)
+        self.assertTrue(live_spec['sheets'])
+
+        sha = hashlib.sha256(self.raw).hexdigest()
+        # World-2 entry before World-0/1 entry passes
+        self.spec.update(schema_version=2, sheets=[
+            dict(global_sheet='0xF3', worlds=[2], source='sheet.txt', decoded_sha256=sha, why='world 2 first'),
+            dict(global_sheet='0xF3', worlds=[0, 1], source='sheet.txt', decoded_sha256=sha, why='lw/dw second'),
+        ])
+        self.write_spec()
+        self.assertEqual(len(sheets.read_spec(self.spec_path)['sheets']), 2)
+
+        # Unflagged non-World-2 entry before unflagged World-2 entry fails cleanly
+        self.spec['sheets'] = [
+            dict(global_sheet='0xF3', worlds=[0, 1], source='sheet.txt', decoded_sha256=sha, why='lw/dw first'),
+            dict(global_sheet='0xF3', worlds=[2], source='sheet.txt', decoded_sha256=sha, why='world 2 second'),
+        ]
+        self.write_spec()
+        with self.assertRaisesRegex(ValueError, r'unflagged world-2 entry must precede non-world-2 entries'):
+            sheets.read_spec(self.spec_path)
+
+        # Flagged variants are unaffected by the unflagged World-2 precedence rule
+        self.spec['sheets'] = [
+            dict(global_sheet='0xF3', worlds=[0], source='sheet.txt', decoded_sha256=sha, why='lw unflagged'),
+            dict(global_sheet='0xF3', worlds=[2], flag='ENABLE_LYRA_ALT', source='sheet.txt', decoded_sha256=sha, why='flagged w2'),
+        ]
+        self.write_spec()
+        self.assertEqual(len(sheets.read_spec(self.spec_path)['sheets']), 2)
 
 
 if __name__=='__main__':unittest.main()

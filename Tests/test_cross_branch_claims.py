@@ -548,6 +548,23 @@ class TestCrossBranchClaimsGitCLI(unittest.TestCase):
         )
         self.assertEqual([f for f in clean_findings if f.severity == "HARD"], [])
 
+    def test_11_git_batch_read_blobs_large_payload_no_deadlock(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            subprocess.run(["git", "-C", str(repo), "init", "-b", "master"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.com"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.name", "Test"], check=True, capture_output=True)
+            (repo / "sample.asm").write_text("; hello\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "add", "sample.asm"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-m", "init"], check=True, capture_output=True)
+            # > 180 KB spec list exceeds OS pipe buffers; must stream cleanly without deadlocking.
+            specs = ["master:sample.asm"] + [
+                f"master:nonexistent/deeply/nested/path_{i:04d}_with_long_padding_segment.asm"
+                for i in range(2500)
+            ]
+            out = cbc.git_batch_read_blobs(repo, specs)
+            self.assertEqual(out, {"master:sample.asm": "; hello\n"})
+
 
 if __name__ == "__main__":
     unittest.main()

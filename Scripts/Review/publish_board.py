@@ -46,7 +46,7 @@ ITEM_ID_RE = re.compile(r"^[a-z0-9_]{1,40}$")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
 VALID_PRIORITIES = ("high", "normal", "low")
-VALID_STATUSES = ("current", "superseded", "stale_landed", "stale_decided")
+VALID_STATUSES = ("current", "draft", "superseded", "stale_landed", "stale_decided")
 VALID_QUESTION_KINDS = ("single", "multi", "text", "number", "yes_no")
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
@@ -640,6 +640,17 @@ def build_and_validate_board(
         for opt_key in ("baseline_sha256", "candidate_sha256", "branch"):
             if opt_key in subj and subj[opt_key] is not None:
                 subject_out[opt_key] = _require_str(subj, opt_key, allow_empty=True)
+        for num_key in ("room_id", "map_id"):
+            if num_key in subj and subj[num_key] is not None:
+                if isinstance(subj[num_key], bool) or not isinstance(subj[num_key], (int, str)):
+                    raise BoardValidationError(f"subject.{num_key} must be int or string")
+                subject_out[num_key] = subj[num_key]
+        for list_key in ("scope_maps", "scope_rooms"):
+            vals = _require_str_list(subj, list_key)
+            if vals:
+                subject_out[list_key] = vals
+        if isinstance(subj.get("baseline_drift_receipt"), dict):
+            subject_out["baseline_drift_receipt"] = dict(subj["baseline_drift_receipt"])
 
     supersedes = _require_str_list(raw_board, "supersedes")
     for sid in supersedes:
@@ -750,6 +761,14 @@ def build_and_validate_board(
         board_out["readiness_tier"] = _require_str(raw_board, "readiness_tier", allow_empty=True)
     if "baseline_sha256" in raw_board and raw_board["baseline_sha256"]:
         board_out["baseline_sha256"] = _require_str(raw_board, "baseline_sha256", allow_empty=True)
+    scope_maps = _require_str_list(raw_board, "scope_maps")
+    if scope_maps:
+        board_out["scope_maps"] = scope_maps
+    scope_rooms = _require_str_list(raw_board, "scope_rooms")
+    if scope_rooms:
+        board_out["scope_rooms"] = scope_rooms
+    if isinstance(raw_board.get("baseline_drift_receipt"), dict):
+        board_out["baseline_drift_receipt"] = dict(raw_board["baseline_drift_receipt"])
     if isinstance(raw_board.get("factory_gate"), dict):
         board_out["factory_gate"] = dict(raw_board["factory_gate"])
     if subject_out and any(subject_out.values()):
@@ -878,6 +897,9 @@ def run_set_status(
     reason: str,
     dry_run: bool,
     scratch_root: Path,
+    *,
+    bundle_dir: Path | None = None,
+    skip_factory_gate: bool = False,
 ) -> dict[str, Any]:
     if not valid_board_id(board_id):
         raise BoardValidationError(f"Invalid board id '{board_id}'")
@@ -893,6 +915,22 @@ def run_set_status(
         raise BoardValidationError(f"{board_file} is not a JSON object")
 
     old_status = data.get("status", "")
+    if new_status == "current" and old_status != "current" and not skip_factory_gate:
+        resolved_media: list[Path] = []
+        for entry in data.get("media") or []:
+            rel = entry.get("path") if isinstance(entry, dict) else (entry if isinstance(entry, str) else "")
+            if rel:
+                resolved_media.append((board_file.parent / rel).resolve())
+        gate_result = factory_gate.evaluate_board(
+            data,
+            resolved_media,
+            bundle_dir=bundle_dir,
+            strict=True,
+        )
+        if not gate_result["ok"]:
+            raise BoardValidationError(
+                "Factory gate failed while promoting board to current: " + "; ".join(gate_result["errors"])
+            )
     data["status"] = new_status
     if reason:
         data["status_reason"] = reason
@@ -925,6 +963,25 @@ def run_set_status(
     return receipt
 
 
+def _resolve_gate_media(
+    board_out: dict[str, Any],
+    copy_plan: list[tuple[Path, str]],
+    target_dir: Path,
+    source_dir: Path,
+) -> list[Path]:
+    copy_map = {rel: src for src, rel in copy_plan}
+    resolved: list[Path] = []
+    for entry in board_out["media"]:
+        rel = entry["path"]
+        if rel in copy_map:
+            resolved.append(copy_map[rel])
+        elif (target_dir / rel).is_file():
+            resolved.append((target_dir / rel).resolve())
+        elif (source_dir / rel).is_file():
+            resolved.append((source_dir / rel).resolve())
+    return resolved
+
+
 def run_publish(
     board_json_path: Path,
     cli_media: list[Path],
@@ -935,9 +992,13 @@ def run_publish(
     *,
     skip_factory_gate: bool = False,
     bundle_dir: Path | None = None,
-    strict_gate: bool = False,
+    strict_gate: bool = True,
+    draft: bool = False,
 ) -> dict[str, Any]:
     raw_board = json.loads(board_json_path.read_text(encoding="utf-8"))
+    if draft and isinstance(raw_board, dict):
+        raw_board = dict(raw_board)
+        raw_board["status"] = "draft"
     board_out, copy_plan = build_and_validate_board(
         raw_board, board_json_path.parent.resolve(), cli_media, dest, replace
     )
@@ -947,35 +1008,57 @@ def run_publish(
     existed = target_board_file.is_file()
 
     gate_result: dict[str, Any] | None = None
-    if board_out["status"] == "current" and not skip_factory_gate:
-        copy_map = {rel: src for src, rel in copy_plan}
-        resolved_media: list[Path] = []
-        for entry in board_out["media"]:
-            rel = entry["path"]
-            if rel in copy_map:
-                resolved_media.append(copy_map[rel])
-            elif (target_dir / rel).is_file():
-                resolved_media.append((target_dir / rel).resolve())
-            elif (board_json_path.parent.resolve() / rel).is_file():
-                resolved_media.append((board_json_path.parent.resolve() / rel).resolve())
+    if board_out["status"] == "current":
+        if skip_factory_gate:
+            print(
+                f"WARN [publish_board {board_id}]: --skip-factory-gate used on current board; prefer --draft for WIP packets",
+                file=sys.stderr,
+            )
+        else:
+            resolved_media = _resolve_gate_media(
+                board_out, copy_plan, target_dir, board_json_path.parent.resolve()
+            )
+            gate_result = factory_gate.evaluate_board(
+                board_out,
+                resolved_media,
+                bundle_dir=bundle_dir,
+                strict=strict_gate,
+            )
+            if not gate_result["ok"]:
+                raise BoardValidationError(
+                    "Factory gate failed: " + "; ".join(gate_result["errors"])
+                )
+            for w in gate_result["warnings"]:
+                print(f"WARN [factory_gate {board_id}]: {w}", file=sys.stderr)
+            fg_meta = dict(board_out.get("factory_gate") or {})
+            fg_meta.update({
+                "passed": True,
+                "strict": strict_gate,
+                "readiness_tier": gate_result["readiness_tier"],
+                "checked_at": utc_now_iso(),
+                "warnings": gate_result["warnings"],
+            })
+            board_out["readiness_tier"] = gate_result["readiness_tier"]
+            board_out["factory_gate"] = fg_meta
+    elif board_out["status"] == "draft" and not skip_factory_gate:
+        resolved_media = _resolve_gate_media(
+            board_out, copy_plan, target_dir, board_json_path.parent.resolve()
+        )
         gate_result = factory_gate.evaluate_board(
             board_out,
             resolved_media,
             bundle_dir=bundle_dir,
-            strict=strict_gate,
+            strict=True,
         )
-        if not gate_result["ok"]:
-            raise BoardValidationError(
-                "Factory gate failed: " + "; ".join(gate_result["errors"])
-            )
-        for w in gate_result["warnings"]:
-            print(f"WARN [factory_gate {board_id}]: {w}", file=sys.stderr)
         fg_meta = dict(board_out.get("factory_gate") or {})
         fg_meta.update({
-            "passed": True,
+            "passed": bool(gate_result["ok"]),
+            "draft": True,
+            "strict": True,
             "readiness_tier": gate_result["readiness_tier"],
             "checked_at": utc_now_iso(),
             "warnings": gate_result["warnings"],
+            "pending_errors": gate_result["errors"],
         })
         board_out["readiness_tier"] = gate_result["readiness_tier"]
         board_out["factory_gate"] = fg_meta
@@ -1153,8 +1236,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--strict-gate",
+        dest="strict_gate",
         action="store_true",
-        help="Promote factory_gate warnings (critic/neon/glitch) to hard publish errors.",
+        default=True,
+        help="Strict factory_gate is enabled by default for current boards (accepted as backward-compatible alias).",
+    )
+    parser.add_argument(
+        "--draft",
+        action="store_true",
+        help="Publish board as status='draft' (hidden from waiting queue; records advisory factory_gate diagnostics).",
     )
     return parser
 
@@ -1173,6 +1263,7 @@ def main(argv: list[str] | None = None) -> int:
             else resolve_default_dest()
         )
         scratch_root = args.scratch_root.expanduser().resolve()
+        bundle_dir = args.bundle.expanduser().resolve() if args.bundle else None
         if args.set_status:
             board_id, new_status = args.set_status
             receipt = run_set_status(
@@ -1182,6 +1273,8 @@ def main(argv: list[str] | None = None) -> int:
                 reason=args.reason,
                 dry_run=args.dry_run,
                 scratch_root=scratch_root,
+                bundle_dir=bundle_dir,
+                skip_factory_gate=args.skip_factory_gate,
             )
         else:
             receipt = run_publish(
@@ -1192,8 +1285,9 @@ def main(argv: list[str] | None = None) -> int:
                 replace=args.replace,
                 scratch_root=scratch_root,
                 skip_factory_gate=args.skip_factory_gate,
-                bundle_dir=args.bundle.expanduser().resolve() if args.bundle else None,
+                bundle_dir=bundle_dir,
                 strict_gate=args.strict_gate,
+                draft=args.draft,
             )
     except (BoardValidationError, FileExistsError, FileNotFoundError, json.JSONDecodeError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)

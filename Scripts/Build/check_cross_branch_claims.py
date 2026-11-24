@@ -32,6 +32,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import threading
 import time
 from typing import Any
 
@@ -1757,21 +1758,39 @@ def _git(root: Path, *args: str, check: bool = True) -> str:
 
 
 def git_batch_read_blobs(root: Path, specs: list[str]) -> dict[str, str]:
-    """Read many `<ref>:<path>` blobs in ONE `git cat-file --batch` subprocess."""
-    if not specs:
+    """Read many `<ref>:<path>` blobs in ONE `git cat-file --batch` subprocess without pipe deadlock."""
+    unique_specs = [s for s in dict.fromkeys(specs) if s and "\n" not in s and "\r" not in s]
+    if not unique_specs:
         return {}
-    unique_specs = list(dict.fromkeys(specs))
     results: dict[str, str] = {}
     with subprocess.Popen(
         ["git", "-C", str(root), "cat-file", "--batch"],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
     ) as proc:
         assert proc.stdin is not None and proc.stdout is not None
         payload = ("\n".join(unique_specs) + "\n").encode("utf-8")
-        proc.stdin.write(payload)
-        proc.stdin.close()
+        writer_errors: list[BaseException] = []
+
+        def _feed_stdin() -> None:
+            try:
+                assert proc.stdin is not None
+                proc.stdin.write(payload)
+                proc.stdin.flush()
+            except BrokenPipeError:
+                pass
+            except BaseException as exc:  # pragma: no cover - defensive
+                writer_errors.append(exc)
+            finally:
+                try:
+                    if proc.stdin is not None:
+                        proc.stdin.close()
+                except OSError:
+                    pass
+
+        writer = threading.Thread(target=_feed_stdin, daemon=True)
+        writer.start()
 
         for spec in unique_specs:
             header_b = proc.stdout.readline()
@@ -1790,7 +1809,10 @@ def git_batch_read_blobs(root: Path, specs: list[str]) -> dict[str, str]:
             if obj_type == "blob":
                 results[spec] = content.decode("utf-8", errors="replace")
 
+        writer.join(timeout=10.0)
         proc.wait()
+        if writer_errors:
+            raise RuntimeError(f"git cat-file stdin writer failed: {writer_errors[0]}")
     return results
 
 

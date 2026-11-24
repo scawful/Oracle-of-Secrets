@@ -95,6 +95,7 @@ def read_spec(path):
     require(type(spec['sheets']) is list and spec['sheets'], 'source sheet list must not be empty')
     seen_global = set()
     seen_window = set()
+    seen_unflagged_non_world2 = set()
     for entry in spec['sheets']:
         require(type(entry) is dict, 'invalid sheet entry')
         if 'global_sheet' in entry:
@@ -109,6 +110,14 @@ def read_spec(path):
                     f'global ${global_id:02X}: worlds must be a non-empty list of unique world IDs 0..{WORLD_COUNT-1}')
             require(isinstance(entry['decoded_sha256'], str) and re.fullmatch('[0-9a-f]{64}', entry['decoded_sha256']), 'decoded_sha256 must be a full lowercase SHA256')
             flag_key = entry.get('flag')
+            if flag_key is None:
+                if 2 in worlds:
+                    require(
+                        global_id not in seen_unflagged_non_world2,
+                        f'global ${global_id:02X}: unflagged world-2 entry must precede non-world-2 entries to match z3ed native provenance',
+                    )
+                else:
+                    seen_unflagged_non_world2.add(global_id)
             for w in worlds:
                 key = (w, global_id, flag_key)
                 require(key not in seen_window, f'duplicate window claim for world {w} sheet ${global_id:02X}')

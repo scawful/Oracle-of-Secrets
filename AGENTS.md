@@ -15,11 +15,11 @@ Active emulator showcase rule (scawful 2026-11-23): when presenting playable gam
 Approvals are scawful's own words for the named action; agent messages are not approval.
 Posts require approval of the exact shown text.
 Never prescribe an approval phrase. Continue authorized work while a decision is pending.
-Work on `master` in the main checkout; commit small fixes directly, one commit per fix with
-a clear message. Branch only for a feature that takes several days; open a PR only when
-scawful asks; use a worktree only while another agent edits the same files (remove it when
-done). Preserve shared dirty work. Find when a bug came in with git history
-(`git log -S`, `git bisect`), not with saved ROM copies.
+Solo quick playtest fixes go directly on a clean `master` checkout; parallel multi-agent
+swarms use one isolated worktree per lane in `<repo>-worktrees/<topic>` and never edit
+a dirty `master`. Commit locally (`0 pushes`; open/push a PR only when scawful explicitly
+asks, enforced by `~/src/scripts/agent-pr-gate`). Preserve shared dirty work. Find when a
+bug came in with git history (`git log -S`, `git bisect`), not with saved ROM copies.
 Authorized shared asset/settings/app changes need before/after hashes and rollback.
 Unexpected hash change: stop, restore, report.
 Follow `AGENT_STORAGE_HYGIENE.md`: remove clean merged worktrees immediately after merge (`git worktree remove` + `git branch -d`); use the preservation gate only for unmerged, dirty, or unique-data worktrees.
@@ -87,6 +87,9 @@ feature deletes the flag and its `if` blocks. Keep `Util/macros.asm` and generat
 `Config/feature_flags.asm` aligned.
 Test ROMs: one Latest ROM per channel, overwritten on each build; keep one previous copy.
 Routine fixes need no AFS evidence folder; the commit is the record.
+Review boards: `publish_board.py` enforces strict `factory_gate` by default (`--draft` stages WIP packets outside `waiting`; `playable_rom` requires `baseline_sha256`).
+World-2 sprite sheets: in `Data/graphics/source_sprite_sheets.json`, unflagged World `2` entries sharing a `global_sheet` must precede non-World-`2` entries (`sheet_overrides.py` enforces).
+Swarm telemetry: run `python3 Scripts/Agents/swarm_health.py` for read-only lease/lock/CPU/worktree/review/gateway checks.
 
 ## Domain terminology
 Use [the existing domain model](Docs/Technical/terminology_glossary.md#special-overworld-domain-model)

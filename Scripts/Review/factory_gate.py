@@ -22,6 +22,7 @@ COMMIT_HASH_RE = re.compile(r"\b[0-9a-f]{8,40}\b")
 SCRATCH_PATH_RE = re.compile(r"(?:/Users/[^\s]+|oracle-of-secrets-scratch/)")
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 VALID_TIERS = ("design_pick", "art_audition", "playable_rom")
 DEFAULT_BUNDLE = Path(
     "~/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj"
@@ -233,6 +234,92 @@ def lint_prose_and_format(
     return errors, warnings, metrics
 
 
+def _normalize_id_set(values: Any) -> set[str]:
+    """Normalize map/room identifiers ($8C, 0x8C, 140) into canonical uppercase tokens."""
+    if not isinstance(values, (list, tuple, set)):
+        return set()
+    out: set[str] = set()
+    for item in values:
+        if isinstance(item, bool):
+            continue
+        if isinstance(item, int):
+            out.add(f"${item:02X}" if item < 0x100 else f"${item:03X}")
+            continue
+        text = str(item).strip().upper()
+        if not text:
+            continue
+        if text.startswith("0X"):
+            text = "$" + text[2:]
+        if text.startswith("$"):
+            try:
+                val = int(text[1:], 16)
+                out.add(f"${val:02X}" if val < 0x100 else f"${val:03X}")
+                continue
+            except ValueError:
+                pass
+        out.add(text)
+    return out
+
+
+def evaluate_baseline_staleness(
+    board: dict[str, Any],
+    live_sha: str,
+    declared_base: str,
+) -> dict[str, Any]:
+    """Distinguish scope-conflicting baseline drift from verified disjoint minor drift."""
+    if declared_base == live_sha:
+        return {"kind": "aligned", "ok": True, "warning": None, "error": None}
+
+    subject = board.get("subject") if isinstance(board.get("subject"), dict) else {}
+    scope_maps = _normalize_id_set(board.get("scope_maps") or subject.get("scope_maps"))
+    scope_rooms = _normalize_id_set(board.get("scope_rooms") or subject.get("scope_rooms"))
+    declared_scope = bool(scope_maps or scope_rooms)
+
+    receipt = board.get("baseline_drift_receipt")
+    if not isinstance(receipt, dict):
+        subj_receipt = subject.get("baseline_drift_receipt")
+        receipt = subj_receipt if isinstance(subj_receipt, dict) else {}
+
+    disjoint_verified = bool(receipt.get("disjoint_verified")) if receipt else False
+    live_maps = _normalize_id_set(receipt.get("live_changed_maps"))
+    live_rooms = _normalize_id_set(receipt.get("live_changed_rooms"))
+    overlap_tokens = sorted((scope_maps & live_maps) | (scope_rooms & live_rooms))
+
+    if overlap_tokens:
+        overlap_desc = ", ".join(overlap_tokens)
+        return {
+            "kind": "scope_conflict",
+            "ok": False,
+            "warning": None,
+            "error": (
+                f"Stale baseline_sha256 {declared_base[:12]} != live bundle {live_sha[:12]}; "
+                f"scope conflict on {overlap_desc} — rebase before publishing"
+            ),
+        }
+
+    if declared_scope and disjoint_verified:
+        return {
+            "kind": "minor_baseline_drift",
+            "ok": True,
+            "warning": (
+                f"Minor baseline drift ({declared_base[:12]} vs live {live_sha[:12]}); "
+                "declared scope is disjoint from live changes (rebasable at Integrator landing)"
+            ),
+            "error": None,
+        }
+
+    kind = "scope_conflict" if receipt else "undeclared_scope_stale"
+    return {
+        "kind": kind,
+        "ok": False,
+        "warning": None,
+        "error": (
+            f"Stale baseline_sha256 {declared_base[:12]} != live bundle {live_sha[:12]}; "
+            "rebase before publishing"
+        ),
+    }
+
+
 def evaluate_board(
     board: dict[str, Any],
     media_paths: list[Path],
@@ -289,7 +376,7 @@ def evaluate_board(
             + "); include per-panel <=1024px PNGs for mobile Compare"
         )
 
-    # Baseline ROM hash check (when board or proposal declares baseline_sha256)
+    # Baseline ROM hash check (playable_rom requires baseline_sha256 in strict mode)
     subject = board.get("subject") if isinstance(board.get("subject"), dict) else {}
     declared_base = str(
         board.get("baseline_sha256")
@@ -299,18 +386,28 @@ def evaluate_board(
     ).strip().lower()
     checks["declared_baseline_sha256"] = declared_base
 
-    if declared_base and tier != "design_pick":
-        bdir = (bundle_dir or DEFAULT_BUNDLE).expanduser()
-        live_rom = bdir / "rom"
-        if live_rom.is_file():
-            live_sha = _sha256_file(live_rom)
-            checks["live_rom_sha256"] = live_sha
-            if declared_base != live_sha:
-                errors.append(
-                    f"Stale baseline_sha256 {declared_base[:12]} != live bundle {live_sha[:12]}; rebase before publishing"
-                )
+    if tier == "playable_rom" and strict and (not declared_base or not SHA256_RE.match(declared_base)):
+        errors.append("Missing or invalid baseline_sha256 on playable_rom board (required in strict mode)")
+    elif declared_base and tier != "design_pick":
+        if not SHA256_RE.match(declared_base):
+            if strict:
+                errors.append("Invalid baseline_sha256 format (expected 64 lowercase hex characters)")
+            else:
+                warnings.append("Invalid baseline_sha256 format (expected 64 lowercase hex characters)")
         else:
-            warnings.append(f"Live bundle ROM not found at {live_rom}; skipped live hash check")
+            bdir = (bundle_dir or DEFAULT_BUNDLE).expanduser()
+            live_rom = bdir / "rom"
+            if live_rom.is_file():
+                live_sha = _sha256_file(live_rom)
+                checks["live_rom_sha256"] = live_sha
+                staleness = evaluate_baseline_staleness(board, live_sha, declared_base)
+                checks["baseline_drift_kind"] = staleness["kind"]
+                if staleness["error"]:
+                    errors.append(staleness["error"])
+                if staleness["warning"]:
+                    warnings.append(staleness["warning"])
+            else:
+                warnings.append(f"Live bundle ROM not found at {live_rom}; skipped live hash check")
 
     # Visual critic attestation (advisory unless --strict)
     critic = (board.get("factory_gate") or {}).get("visual_critic") if isinstance(board.get("factory_gate"), dict) else None

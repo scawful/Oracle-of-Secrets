@@ -1,0 +1,540 @@
+#!/usr/bin/env python3
+"""Read-only swarm health & pipeline diagnostic CLI for Oracle of Secrets.
+
+Inspects five operational dimensions without mutating processes, locks, or files:
+  1. Active/expired lane leases (scratchpad/leases.json).
+  2. Heavy lock build mode and held/stale slots (heavy, mesen, yaze-build).
+  3. Runaway CPU processes (z3ed, Mesen, python >= 80% CPU and >= 30m elapsed).
+  4. OOS & Yaze git worktree inventory + clean 0-ahead prune candidates.
+  5. Review queue strict-gate/staleness summary (:55260) and gateway vs live ROM drift (:8080).
+"""
+from __future__ import annotations
+
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+from typing import Any
+import urllib.error
+import urllib.request
+
+DEFAULT_OOS_REPO = Path("/Users/scawful/src/hobby/oracle-of-secrets")
+DEFAULT_YAZE_REPO = Path("/Users/scawful/src/hobby/yaze")
+DEFAULT_BUNDLE = Path(
+    "~/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj"
+).expanduser()
+DEFAULT_LEASES_FILE = Path(
+    "~/.context/projects/oracle-of-secrets/scratchpad/leases.json"
+).expanduser()
+DEFAULT_BUILD_MODE_FILE = Path("~/.config/oos/build_mode").expanduser()
+DEFAULT_BOARD_URL = "http://127.0.0.1:55260/api/review-items"
+DEFAULT_GATEWAY_URL = "http://127.0.0.1:8080/api/v1/health"
+
+LOCK_SLOT_MAP = {
+    "heavy": [Path("/tmp/oos-heavy.lock"), Path("/tmp/oos-heavy.lock.1"), Path("/tmp/oos-heavy.lock.2")],
+    "mesen": [Path("/tmp/oos-mesen-headless.lock"), Path("/tmp/oos-mesen-headless.lock.1")],
+    "yaze-build": [Path("/tmp/oos-yaze-build.lock")],
+}
+
+ETIME_RE = re.compile(r"^(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)$")
+TARGET_PROC_RE = re.compile(r"(?:z3ed|mesen|python)", re.IGNORECASE)
+
+
+def parse_etime_seconds(raw: str) -> int | None:
+    """Parse ps `etime` strings (MM:SS, HH:MM:SS, D-HH:MM:SS) to total seconds."""
+    m = ETIME_RE.match(raw.strip())
+    if not m:
+        return None
+    days = int(m.group(1) or 0)
+    hours = int(m.group(2) or 0)
+    minutes = int(m.group(3) or 0)
+    seconds = int(m.group(4) or 0)
+    return ((days * 24 + hours) * 60 + minutes) * 60 + seconds
+
+
+def _parse_iso_utc(raw: str) -> datetime | None:
+    text = str(raw or "").strip()
+    if not text:
+        return None
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    try:
+        parsed = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def _pid_alive(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+def collect_lane_leases(leases_file: Path, *, now: datetime | None = None) -> dict[str, Any]:
+    """Read AFS lane leases and classify active vs expired entries."""
+    now_dt = now or datetime.now(timezone.utc)
+    result: dict[str, Any] = {
+        "path": str(leases_file),
+        "exists": leases_file.is_file(),
+        "active": [],
+        "expired_count": 0,
+    }
+    if not leases_file.is_file():
+        return result
+    try:
+        data = json.loads(leases_file.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        result["error"] = f"Failed to read leases: {exc}"
+        return result
+
+    raw_leases = data.get("leases") if isinstance(data, dict) else data
+    if not isinstance(raw_leases, list):
+        return result
+
+    for entry in raw_leases:
+        if not isinstance(entry, dict):
+            continue
+        exp_dt = _parse_iso_utc(str(entry.get("expires_at") or ""))
+        if exp_dt is not None and exp_dt <= now_dt:
+            result["expired_count"] += 1
+            continue
+        result["active"].append(
+            {
+                "owner": entry.get("owner", ""),
+                "scope": entry.get("scope", ""),
+                "maps": entry.get("maps") or [],
+                "rooms": entry.get("rooms") or [],
+                "expires_at": entry.get("expires_at", ""),
+            }
+        )
+    return result
+
+
+def collect_heavy_locks(
+    mode_file: Path,
+    lock_map: dict[str, list[Path]] | None = None,
+) -> dict[str, Any]:
+    """Read build mode and inspect heavy/mesen/yaze-build lock slot directories."""
+    mode = "laptop"
+    if mode_file.is_file():
+        raw_mode = mode_file.read_text(encoding="utf-8", errors="replace").strip().lower()
+        if raw_mode in ("desk", "laptop"):
+            mode = raw_mode
+
+    lanes_out: dict[str, Any] = {}
+    held_total = 0
+    stale_total = 0
+    for lane, paths in (lock_map or LOCK_SLOT_MAP).items():
+        slots: list[dict[str, Any]] = []
+        for path in paths:
+            if not path.exists():
+                slots.append({"path": str(path), "state": "free"})
+                continue
+            owner_file = path / "owner"
+            owner_meta: dict[str, Any] = {}
+            if owner_file.is_file():
+                try:
+                    owner_meta = json.loads(owner_file.read_text(encoding="utf-8"))
+                except (OSError, json.JSONDecodeError):
+                    owner_meta = {"raw": owner_file.read_text(encoding="utf-8", errors="replace").strip()}
+            pid = owner_meta.get("pid")
+            alive = isinstance(pid, int) and _pid_alive(pid)
+            state = "held" if alive or not isinstance(pid, int) else "stale"
+            if state == "held":
+                held_total += 1
+            else:
+                stale_total += 1
+            slots.append(
+                {
+                    "path": str(path),
+                    "state": state,
+                    "owner": owner_meta.get("owner"),
+                    "purpose": owner_meta.get("purpose"),
+                    "pid": pid,
+                }
+            )
+        lanes_out[lane] = {
+            "held": sum(1 for s in slots if s["state"] == "held"),
+            "stale": sum(1 for s in slots if s["state"] == "stale"),
+            "slots": slots,
+        }
+    return {
+        "mode": mode,
+        "mode_file": str(mode_file),
+        "held_total": held_total,
+        "stale_total": stale_total,
+        "lanes": lanes_out,
+    }
+
+
+def detect_runaway_processes(
+    ps_output: str | None = None,
+    *,
+    min_cpu: float = 80.0,
+    min_elapsed_seconds: int = 1800,
+) -> list[dict[str, Any]]:
+    """Return read-only warnings for z3ed/Mesen/python processes >=80% CPU and >=30m runtime."""
+    if ps_output is None:
+        proc = subprocess.run(
+            ["ps", "-eo", "pid=,pcpu=,etime=,comm=,args="],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if proc.returncode != 0:
+            return []
+        ps_output = proc.stdout
+
+    flagged: list[dict[str, Any]] = []
+    for raw_line in ps_output.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        parts = line.split(None, 4)
+        if len(parts) < 4:
+            continue
+        pid_s, cpu_s, etime_s, comm = parts[0], parts[1], parts[2], parts[3]
+        args = parts[4] if len(parts) > 4 else comm
+        try:
+            pid = int(pid_s)
+            cpu = float(cpu_s)
+        except ValueError:
+            continue
+        elapsed_s = parse_etime_seconds(etime_s)
+        if elapsed_s is None:
+            continue
+        if cpu >= min_cpu and elapsed_s >= min_elapsed_seconds and (
+            TARGET_PROC_RE.search(comm) or TARGET_PROC_RE.search(args)
+        ):
+            flagged.append(
+                {
+                    "pid": pid,
+                    "pcpu": cpu,
+                    "etime": etime_s,
+                    "elapsed_seconds": elapsed_s,
+                    "comm": Path(comm).name,
+                    "args": args[:160],
+                }
+            )
+    return flagged
+
+
+def _parse_porcelain_worktrees(porcelain: str) -> list[dict[str, str]]:
+    items: list[dict[str, str]] = []
+    cur: dict[str, str] = {}
+    for line in porcelain.splitlines():
+        if not line.strip():
+            if cur:
+                items.append(cur)
+                cur = {}
+            continue
+        key, _, val = line.partition(" ")
+        cur[key] = val.strip()
+    if cur:
+        items.append(cur)
+    return items
+
+
+def inspect_repo_worktrees(repo: Path, *, base_branch: str = "master") -> dict[str, Any]:
+    """Summarize total worktrees and clean zero-ahead prune candidates for one git repo."""
+    summary: dict[str, Any] = {
+        "repo": str(repo),
+        "exists": repo.is_dir(),
+        "total": 0,
+        "prune_candidates": [],
+        "error": None,
+    }
+    if not repo.is_dir():
+        summary["error"] = "repo directory missing"
+        return summary
+
+    proc = subprocess.run(
+        ["git", "-C", str(repo), "worktree", "list", "--porcelain"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        summary["error"] = proc.stderr.strip() or "git worktree list failed"
+        return summary
+
+    entries = _parse_porcelain_worktrees(proc.stdout)
+    summary["total"] = len(entries)
+    repo_resolved = repo.resolve()
+
+    def _check_entry(entry: dict[str, str]) -> dict[str, str] | None:
+        wt_path = Path(entry.get("worktree", ""))
+        if not wt_path.is_dir() or wt_path.resolve() == repo_resolved:
+            return None
+        branch_ref = entry.get("branch", "")
+        branch = branch_ref.removeprefix("refs/heads/") if branch_ref else "detached"
+        if branch == base_branch:
+            return None
+        st = subprocess.run(
+            ["git", "-C", str(wt_path), "status", "--porcelain"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if st.returncode != 0 or st.stdout.strip():
+            return None
+        ahead = subprocess.run(
+            ["git", "-C", str(repo), "rev-list", "--count", f"{base_branch}..{entry.get('HEAD', 'HEAD')}"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if ahead.returncode == 0 and ahead.stdout.strip().isdigit() and int(ahead.stdout.strip()) == 0:
+            return {"path": str(wt_path), "branch": branch}
+        return None
+
+    if entries:
+        with ThreadPoolExecutor(max_workers=min(12, len(entries))) as pool:
+            for cand in pool.map(_check_entry, entries):
+                if cand is not None:
+                    summary["prune_candidates"].append(cand)
+    return summary
+
+
+def _fetch_json(url: str, timeout: float = 2.0) -> tuple[dict[str, Any] | None, str | None]:
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8")), None
+    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+        return None, str(exc)
+
+
+def _rom_hashes(rom_path: Path) -> dict[str, str]:
+    if not rom_path.is_file():
+        return {"sha256": "", "sha1": ""}
+    h256 = hashlib.sha256()
+    h1 = hashlib.sha1()
+    with rom_path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            h256.update(chunk)
+            h1.update(chunk)
+    return {"sha256": h256.hexdigest(), "sha1": h1.hexdigest()}
+
+
+def collect_services_and_rom_drift(
+    *,
+    bundle_dir: Path,
+    board_url: str,
+    gateway_url: str,
+) -> dict[str, Any]:
+    """Check :55260 review queue health and :8080 gateway ROM SHA-1 vs live bundle ROM."""
+    live_rom = bundle_dir / "rom"
+    hashes = _rom_hashes(live_rom)
+    review_boards_dir = bundle_dir / ".workspace" / "yaze" / "review_boards"
+
+    board_data, board_err = _fetch_json(board_url)
+    review_summary: dict[str, Any] = {"reachable": board_err is None, "error": board_err}
+    if board_data is not None:
+        items = board_data.get("items") or []
+        waiting_items = [it for it in items if isinstance(it, dict) and it.get("waiting")]
+        missing_summary: list[str] = []
+        stale_waiting: list[str] = []
+        gate_unverified: list[str] = []
+        for it in waiting_items:
+            iid = str(it.get("id") or "")
+            if not str(it.get("tldr") or "").strip() or not (it.get("changes") or []):
+                missing_summary.append(iid)
+            rom_diff = it.get("rom_diff") if isinstance(it.get("rom_diff"), dict) else {}
+            if rom_diff.get("stale_vs_live"):
+                stale_waiting.append(iid)
+            bid = str(it.get("board_id") or "")
+            if bid and (review_boards_dir / bid / "board.json").is_file():
+                try:
+                    bjson = json.loads((review_boards_dir / bid / "board.json").read_text(encoding="utf-8"))
+                    fg = bjson.get("factory_gate") if isinstance(bjson.get("factory_gate"), dict) else {}
+                    passed = bool(fg.get("passed"))
+                    has_critic = bool(fg.get("visual_critic")) or not (bjson.get("media") or [])
+                    if not (passed and (fg.get("strict") or has_critic)):
+                        gate_unverified.append(iid)
+                except (OSError, json.JSONDecodeError):
+                    pass
+        review_summary.update(
+            {
+                "total": board_data.get("total", len(items)),
+                "waiting": board_data.get("waiting", len(waiting_items)),
+                "waiting_missing_tldr_or_changes": missing_summary,
+                "waiting_stale_vs_live": stale_waiting,
+                "waiting_without_strict_gate": gate_unverified,
+            }
+        )
+
+    gw_data, gw_err = _fetch_json(gateway_url)
+    gw_summary: dict[str, Any] = {"reachable": gw_err is None, "error": gw_err}
+    if gw_data is not None:
+        gw_sha1 = str(gw_data.get("rom_sha1") or "").lower()
+        live_sha1 = hashes["sha1"].lower()
+        gw_summary.update(
+            {
+                "status": gw_data.get("status"),
+                "gateway_rom_sha1": gw_sha1,
+                "live_rom_sha1": live_sha1,
+                "drifted": bool(gw_sha1 and live_sha1 and gw_sha1 != live_sha1),
+            }
+        )
+
+    return {
+        "live_bundle_rom": str(live_rom),
+        "live_rom_sha256": hashes["sha256"],
+        "live_rom_sha1": hashes["sha1"],
+        "planning_board": review_summary,
+        "yaze_gateway": gw_summary,
+    }
+
+
+def collect_swarm_health(
+    *,
+    oos_repo: Path = DEFAULT_OOS_REPO,
+    yaze_repo: Path = DEFAULT_YAZE_REPO,
+    bundle_dir: Path = DEFAULT_BUNDLE,
+    leases_file: Path = DEFAULT_LEASES_FILE,
+    build_mode_file: Path = DEFAULT_BUILD_MODE_FILE,
+    board_url: str = DEFAULT_BOARD_URL,
+    gateway_url: str = DEFAULT_GATEWAY_URL,
+    ps_output: str | None = None,
+) -> dict[str, Any]:
+    """Assemble the complete read-only swarm health snapshot."""
+    leases = collect_lane_leases(leases_file)
+    locks = collect_heavy_locks(build_mode_file)
+    runaways = detect_runaway_processes(ps_output)
+    worktrees = {
+        "oos": inspect_repo_worktrees(oos_repo),
+        "yaze": inspect_repo_worktrees(yaze_repo),
+    }
+    services = collect_services_and_rom_drift(
+        bundle_dir=bundle_dir,
+        board_url=board_url,
+        gateway_url=gateway_url,
+    )
+
+    warnings: list[str] = []
+    if locks["stale_total"] > 0:
+        warnings.append(f"{locks['stale_total']} stale lock slot(s)")
+    if runaways:
+        pids = ", ".join(f"{r['comm']}:{r['pid']}({r['pcpu']}%/{r['etime']})" for r in runaways)
+        warnings.append(f"runaway CPU process(es): {pids}")
+    for key in ("oos", "yaze"):
+        cands = worktrees[key]["prune_candidates"]
+        if cands:
+            warnings.append(f"{key} has {len(cands)} clean 0-ahead worktree prune candidate(s)")
+    pb = services["planning_board"]
+    if pb.get("waiting_stale_vs_live"):
+        warnings.append(f"waiting review item(s) stale vs live: {', '.join(pb['waiting_stale_vs_live'])}")
+    if pb.get("waiting_without_strict_gate"):
+        warnings.append(
+            f"waiting board(s) without strict factory_gate: {', '.join(pb['waiting_without_strict_gate'])}"
+        )
+    gw = services["yaze_gateway"]
+    if gw.get("drifted"):
+        warnings.append(
+            f"gateway :8080 rom_sha1 {gw['gateway_rom_sha1'][:8]} != live bundle {gw['live_rom_sha1'][:8]}"
+        )
+
+    return {
+        "schema": "oos.swarm_health.v1",
+        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "healthy": len(warnings) == 0,
+        "warnings": warnings,
+        "leases": leases,
+        "heavy_locks": locks,
+        "runaway_processes": runaways,
+        "worktrees": worktrees,
+        "services": services,
+    }
+
+
+def render_text(snapshot: dict[str, Any]) -> str:
+    """Render a concise human-readable swarm health report."""
+    leases = snapshot["leases"]
+    locks = snapshot["heavy_locks"]
+    runaways = snapshot["runaway_processes"]
+    wt = snapshot["worktrees"]
+    svc = snapshot["services"]
+    pb = svc["planning_board"]
+    gw = svc["yaze_gateway"]
+
+    lines = [
+        f"[SwarmHealth] generated_at={snapshot['generated_at']} healthy={snapshot['healthy']} warnings={len(snapshot['warnings'])}",
+        f"  Leases: active={len(leases['active'])} expired={leases['expired_count']} ({leases['path']})",
+        f"  HeavyLocks: mode={locks['mode']} held={locks['held_total']} stale={locks['stale_total']}",
+        f"  RunawayCPU (>=80% & >=30m): {len(runaways)}",
+        (
+            f"  Worktrees: oos={wt['oos']['total']} (prune_cand={len(wt['oos']['prune_candidates'])}) | "
+            f"yaze={wt['yaze']['total']} (prune_cand={len(wt['yaze']['prune_candidates'])})"
+        ),
+        (
+            f"  PlanningBoard (:55260): reachable={pb['reachable']}"
+            + (
+                f" total={pb.get('total')} waiting={pb.get('waiting')} "
+                f"stale_waiting={len(pb.get('waiting_stale_vs_live') or [])} "
+                f"non_strict={len(pb.get('waiting_without_strict_gate') or [])}"
+                if pb["reachable"]
+                else f" err={pb.get('error')}"
+            )
+        ),
+        (
+            f"  YazeGateway (:8080): reachable={gw['reachable']} live_sha1={svc['live_rom_sha1'][:12]}"
+            + (
+                f" gw_sha1={str(gw.get('gateway_rom_sha1') or '')[:12]} drifted={gw.get('drifted')}"
+                if gw["reachable"]
+                else f" err={gw.get('error')}"
+            )
+        ),
+    ]
+    for w in snapshot["warnings"]:
+        lines.append(f"  WARN: {w}")
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--json", action="store_true", help="Emit structured JSON report.")
+    parser.add_argument("--strict", action="store_true", help="Exit 1 when any warnings are present.")
+    parser.add_argument("--oos-repo", type=Path, default=DEFAULT_OOS_REPO)
+    parser.add_argument("--yaze-repo", type=Path, default=DEFAULT_YAZE_REPO)
+    parser.add_argument("--bundle", type=Path, default=DEFAULT_BUNDLE)
+    parser.add_argument("--leases-file", type=Path, default=Path(os.environ.get("OOS_LANE_LEASES", str(DEFAULT_LEASES_FILE))).expanduser())
+    parser.add_argument("--build-mode-file", type=Path, default=Path(os.environ.get("OOS_BUILD_MODE_FILE", str(DEFAULT_BUILD_MODE_FILE))).expanduser())
+    parser.add_argument("--board-url", default=DEFAULT_BOARD_URL)
+    parser.add_argument("--gateway-url", default=DEFAULT_GATEWAY_URL)
+    args = parser.parse_args(argv)
+
+    snapshot = collect_swarm_health(
+        oos_repo=args.oos_repo.expanduser(),
+        yaze_repo=args.yaze_repo.expanduser(),
+        bundle_dir=args.bundle.expanduser(),
+        leases_file=args.leases_file.expanduser(),
+        build_mode_file=args.build_mode_file.expanduser(),
+        board_url=args.board_url,
+        gateway_url=args.gateway_url,
+    )
+    if args.json:
+        print(json.dumps(snapshot, indent=2))
+    else:
+        print(render_text(snapshot))
+    if args.strict and snapshot["warnings"]:
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
