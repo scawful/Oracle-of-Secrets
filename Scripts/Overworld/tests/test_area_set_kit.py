@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""Unit tests for Scripts/Overworld/area_set_kit.py."""
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+import struct
+import sys
+import tempfile
+import unittest
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO_ROOT / "Scripts/Overworld"))
+sys.path.insert(0, str(REPO_ROOT / "Scripts/Build"))
+
+from unittest import mock  # noqa: E402
+import area_set_kit as ask  # noqa: E402
+import check_overworld_seams as cos  # noqa: E402
+
+
+LIVE_ROM = Path("/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/rom")
+BASE_SCRATCH_ROM = Path("/Users/scawful/src/hobby/oracle-of-secrets-scratch/glacia-twinrova-swarm-20261123/snowpeak_redesign/base_14b40265.sfc")
+PROTO_V2_ROM = Path("/Users/scawful/src/hobby/oracle-of-secrets-scratch/glacia-twinrova-swarm-20261123/snowpeak_redesign/snowpeak_volcanic_proto_v2.sfc")
+
+
+def _active_rom() -> Path:
+    if BASE_SCRATCH_ROM.is_file():
+        return BASE_SCRATCH_ROM
+    return LIVE_ROM
+
+
+class AreaSetKitTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        rom_path = _active_rom()
+        if not rom_path.is_file():
+            raise unittest.SkipTest(f"Missing ROM fixture: {rom_path}")
+        cls.base_bytes = rom_path.read_bytes()
+        cls.cls = ask.classify_area_sets(cls.base_bytes)
+
+    def test_classify_all_192_maps(self) -> None:
+        self.assertEqual(self.cls["capacity"], 192)
+        self.assertEqual(len(self.cls["map_to_slug"]), 192)
+        for m in range(0x03, 0x08):
+            self.assertEqual(self.cls["map_to_slug"][m], "lw-snowpeak")
+        for m in (0x43, 0x44, 0x45, 0x46, 0x47, 0x4E, 0x4F, 0x56, 0x57):
+            self.assertEqual(self.cls["map_to_slug"][m], "dw-volcanic")
+
+    def test_self_audit_zero_findings(self) -> None:
+        for maps in ([0x03, 0x04, 0x05, 0x06, 0x07], [0x43, 0x44, 0x45, 0x46, 0x47]):
+            rep = ask.audit_against_kit(self.base_bytes, self.base_bytes, maps)
+            self.assertEqual(rep["summary"]["finding_count"], 0)
+
+    def test_extract_curated_kits(self) -> None:
+        ctx = cos.OverworldContext(self.base_bytes)
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp)
+            lw = ask.extract_area_set_kit(self.base_bytes, ctx, self.cls, "lw-snowpeak")
+            dw = ask.extract_area_set_kit(self.base_bytes, ctx, self.cls, "dw-volcanic")
+            self.assertGreaterEqual(lw["summary"]["distinct_tile16_total"], 120)
+            self.assertGreaterEqual(dw["summary"]["distinct_tile16_total"], 100)
+            self.assertEqual(len(lw["stamps"]), 9)
+            self.assertEqual(len(dw["stamps"]), 5)
+            out_json = out_dir / "lw.json"
+            ask._save_serializable_kit(lw, out_json)
+            self.assertTrue(out_json.is_file())
+
+    def test_synthetic_audit_catches_all_four_rules(self) -> None:
+        with self.assertRaises(ValueError):
+            ask.parse_map_spec("0x07-0x03")
+        self.assertEqual(ask.parse_map_spec("0x03-0x05"), [3, 4, 5])
+
+        # Build an in-memory copy of base_bytes and patch mocked screen grids to test all 4 checks deterministically.
+        base_ctx = cos.OverworldContext(self.base_bytes)
+        mutated_grids = {m: [list(r) for r in base_ctx.screen_grid(m)] for m in range(0x03, 0x08)}
+        # 1) BACKDROP-LOSS on $05: overwrite rows y=0..2 8F3 backdrop with solid 0x7C2 cliff face
+        for y in range(3):
+            for x in range(32):
+                mutated_grids[0x05][y][x] = 0x7C2
+        # 2) ADJ-NOVEL + RARE-SPAM on $04: stamp two redundant Snow Minish Bridges (44 extra cells each)
+        for row_y in (19, 24):
+            for x in range(4, 26):
+                mutated_grids[0x04][row_y][x] = 0x0E6
+                mutated_grids[0x04][row_y + 1][x] = 0x416
+                mutated_grids[0x04][row_y + 2][x] = 0x08B
+        # 3) SHAPE-DOWNGRADE on $03: replace screen $03 interior with flat solid box inside flat snow
+        for y in range(32):
+            for x in range(32):
+                mutated_grids[0x03][y][x] = 0x7C2 if (4 <= x <= 27 and 4 <= y <= 27) else 0x034
+
+        orig_cls = cos.OverworldContext
+
+        class PatchedCtx(orig_cls):  # type: ignore[misc]
+            def screen_grid(self, map_id: int) -> list[list[int]]:
+                if map_id in mutated_grids:
+                    return mutated_grids[map_id]
+                return super().screen_grid(map_id)
+
+        calls = 0
+
+        def ctx_factory(rom_bytes: bytes) -> cos.OverworldContext:
+            nonlocal calls
+            calls += 1
+            return orig_cls(rom_bytes) if calls == 1 else PatchedCtx(rom_bytes)
+
+        with mock.patch.object(ask.cos, "OverworldContext", side_effect=ctx_factory):
+            rep = ask.audit_against_kit(self.base_bytes, self.base_bytes, [0x03, 0x04, 0x05, 0x06, 0x07])
+        codes = {f["code"] for f in rep["findings"]}
+        self.assertTrue({"ADJ-NOVEL", "BACKDROP-LOSS", "RARE-SPAM", "SHAPE-DOWNGRADE"}.issubset(codes), codes)
+
+    @unittest.skipUnless(BASE_SCRATCH_ROM.is_file() and PROTO_V2_ROM.is_file(), "Requires private v2 proto ROM fixture")
+    def test_retroactive_audit_catches_snowpeak_and_volcanic_v2_flaws(self) -> None:
+        v2_bytes = PROTO_V2_ROM.read_bytes()
+        lw_rep = ask.audit_against_kit(self.base_bytes, v2_bytes, [0x03, 0x04, 0x05, 0x06, 0x07])
+        lw_codes = {f["code"] for f in lw_rep["findings"]}
+        self.assertIn("ADJ-NOVEL", lw_codes)
+        self.assertIn("BACKDROP-LOSS", lw_codes)
+        self.assertIn("RARE-SPAM", lw_codes)
+        self.assertGreater(lw_rep["summary"]["error_count"], 0)
+
+        dw_rep = ask.audit_against_kit(self.base_bytes, v2_bytes, [0x43, 0x44, 0x45, 0x46, 0x47])
+        dw_codes = {f["code"] for f in dw_rep["findings"]}
+        self.assertIn("ADJ-NOVEL", dw_codes)
+        self.assertIn("SHAPE-DOWNGRADE", dw_codes)
+        self.assertGreater(dw_rep["summary"]["error_count"], 0)
+
+    def test_kalyxo_snowpeak_cliff_audit_finds_verified_baseline_defects(self) -> None:
+        rep = ask.audit_kalyxo_snowpeak_cliffs(self.base_bytes)
+        self.assertGreaterEqual(rep["summary"]["scanned_map_count"], 35)
+        codes = {f["code"] for f in rep["findings"]}
+        self.assertTrue(
+            {
+                "CLIFF-CAP-ORDER",
+                "CLIFF-BIOME-LEAK",
+                "CLIFF-UNFOOTED-BOTTOM",
+                "CLIFF-SIDE-UNLIPPED",
+                "CLIFF-EAST-LIP-MISSING-15B",
+                "CLIFF-CREST-UNPAIRED",
+            }.issubset(codes),
+            codes,
+        )
+        # Paired spurs ($05 30,11; $07 30,12; $07 1,20) must not be flagged; only $04(23,2).
+        crest_locs = {(f["map_id"], f["x"], f["y"]) for f in rep["findings"] if f["code"] == "CLIFF-CREST-UNPAIRED"}
+        self.assertEqual(crest_locs, {(0x04, 23, 2)})
+
+
+if __name__ == "__main__":
+    unittest.main()
