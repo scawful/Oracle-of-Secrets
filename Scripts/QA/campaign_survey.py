@@ -1,0 +1,252 @@
+#!/usr/bin/env python3
+"""Run one controller smoke check per named dungeon fixture on an exact ROM."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import signal
+import sys
+import time
+
+from campaign_atlas import OverworldContext
+from campaign_play import fingerprint_runtime, load_prior_run, read_source, source_record
+from campaign_progression import GRAPH_PATH, capture_observer
+from lakesnes_gauntlet import LakeSnesRuntime, find_lakesnes, make_minimal_sram
+
+CHECKPOINTS = Path(__file__).resolve().parents[2] / "Data/debug/checkpoints.json"
+SCHEMA = "oracle.campaign-survey.v1"
+ACTION = {"button": "up", "hold_frames": 12, "release_frames": 8}
+SETUP_LIMIT = 300
+MAX_WALL_SECONDS = 180
+EXTRAS = {
+    "S0": ("Shrine of Origins", "origins"),
+    "S1": ("Shrine of Wisdom", "jump-shrine-wisdom"),
+    "S2": ("Shrine of Power", "jump-shrine-power"),
+    "S3": ("Shrine of Courage", "jump-shrine-courage"),
+    "FORTRESS": ("Fortress of Secrets", "fortress-open"),
+}
+STOPS = tuple(f"D{i}" for i in range(1, 9)) + tuple(EXTRAS)
+
+
+def select_stops(text: str | None) -> tuple[str, ...]:
+    if text is None:
+        return STOPS
+    stops = tuple(part.strip().upper() for part in text.split(","))
+    if len(set(stops)) != len(stops) or any(stop not in STOPS for stop in stops):
+        raise ValueError("--stops takes distinct comma-separated D1–D8, S0–S3 or FORTRESS")
+    return stops
+
+
+def resolve_stop(stop: str, graph: dict, checkpoints: dict, entrances: list[dict]) -> dict:
+    """Select a mapping from the compiled ROM, with an explicit named record."""
+    if stop in EXTRAS:
+        name, seed = EXTRAS[stop]
+        anchor, overworld = None, None
+    else:
+        entry = next(data for key, data in graph["dungeon_item_timeline"].items()
+                     if key.startswith(stop + "_"))
+        name = entry["name"]
+        anchor, overworld = (int(entry[key], 16) for key in ("entrance_room", "overworld_map"))
+        seed = "jump-d8-sky" if stop == "D8" else stop.lower() + "-entrance"
+    fixture = next((entry for entry in checkpoints["checkpoints"] if entry["id"] == seed), None)
+    result = {"stop": stop, "name": name, "named_checkpoint": seed,
+              "graph_room": anchor, "graph_map": overworld, "status": "unsupported"}
+    if not fixture or "entrance" not in fixture["location"] or "room" not in fixture["expect"]:
+        return {**result, "reason": "no concrete named entrance checkpoint"}
+    named_id = int(fixture["location"]["entrance"], 16)
+    named_room = int(fixture["expect"]["room"], 16)
+    result.update(named_entrance=named_id, named_room=named_room,
+                  named_progression_writes_applied=False)
+    named = [row for row in entrances if row["entrance_id"] == named_id and row["room_id"] == named_room]
+    if anchor is None or anchor == named_room:
+        candidates, reason = named, "named entrance and compiled room agree"
+    else:
+        candidates = [row for row in entrances if row["room_id"] == anchor
+                      and overworld in (row["map_id"], row["parent_id"])]
+        reason = "compiled graph anchor differs from named checkpoint room"
+        if stop == "D8" and not candidates:
+            candidates = [row for row in named if overworld in (row["map_id"], row["parent_id"])]
+            reason = "named Sky entrance room is an alternate to the unbound graph anchor"
+    # Repeated triggers for the same loader/room/map do not change this indoor fixture.
+    routes = {(row["entrance_id"], row["room_id"], row["map_id"]) for row in candidates}
+    if len(routes) != 1:
+        return {**result, "reason": "no matching live ROM entrance trigger" if not routes
+                else "multiple distinct compiled entrance mappings"}
+    entrance, room, map_ = routes.pop()
+    return {**result, "status": "pending", "reason": reason, "entrance": entrance,
+            "fixture_room": room, "compiled_map": map_, "matching_triggers": len(candidates)}
+
+
+def gameplay(runtime) -> dict:
+    state = runtime.probe()
+    return {key: state[key] for key in (
+        "module", "sub", "bright_q", "indoors", "area", "room", "x", "y",
+        "game_state", "saved_world", "msg_sub",
+    )}
+
+
+def picture(runtime, directory: Path, name: str) -> dict:
+    path = directory / name
+    runtime.save_screenshot(path)
+    image = path.read_bytes()
+    return {"path": name, "bytes": len(image), "sha256": hashlib.sha256(image).hexdigest()}
+
+
+def settled(state: dict) -> bool:
+    return state["module"] in (7, 9, 11) and state["sub"] == 0 and state["bright_q"] == 15
+
+
+def classify(before: dict, after: dict) -> tuple[str, str]:
+    if not settled(after):
+        return "blocked", (f"one input did not settle, module 0x{after['module']:02X}, "
+                           f"submodule 0x{after['sub']:02X}")
+    if (before["indoors"], before["room"], before["area"]) != (
+            after["indoors"], after["room"], after["area"]):
+        return "transitioned", "one input reached a different settled scene"
+    if (before["x"], before["y"]) != (after["x"], after["y"]):
+        return "moved", "one input changed Link's position"
+    return "blocked", "one input left Link stationary"
+
+
+def exercise(runtime, base: bytes, directory: Path, row: dict) -> None:
+    runtime.load_state(base)
+    runtime.enter_entrance(row["entrance"], row["fixture_room"], max_frames=SETUP_LIMIT)
+    before = row["before"] = gameplay(runtime)
+    if not settled(before) or before["indoors"] != 1 or before["room"] != row["fixture_room"]:
+        row.update(status="blocked", reason="named placement did not reach the expected settled room")
+        return
+    row["placement"] = "memory-only entrance loader; no progression writes; not earned entry"
+    row["inherited"] = {**capture_observer(runtime), "crystals": runtime.u8(0x7EF37A)}
+    row["before_picture"] = picture(runtime, directory, row["stop"] + "-before.png")
+    row["input"] = dict(ACTION)
+    runtime.step(ACTION["hold_frames"], ACTION["button"].upper())
+    runtime.step(ACTION["release_frames"])
+    after = row["after"] = gameplay(runtime)
+    row["after_picture"] = picture(runtime, directory, row["stop"] + "-after.png")
+    row["status"], row["result"] = classify(before, after)
+
+
+def render(report: dict) -> str:
+    lines = ["# Oracle fixture coverage", "", f"ROM SHA-256 {report['rom']['sha256']}.", "",
+             report["scope"], "",
+             "| Stop | Compiled placement | Inherited state | Result | Frame pair |",
+             "| --- | --- | --- | --- | --- |"]
+    for row in report["stops"]:
+        mapping = (f"0x{row['entrance']:02X} → 0x{row['fixture_room']:03X} (map 0x{row['compiled_map']:02X})"
+                   if "entrance" in row else "—")
+        reason = row.get("result", row["reason"])
+        if "result" in row and row["reason"] != "named entrance and compiled room agree":
+            reason += f". {row['reason']}"
+        pictures = " · ".join(f"[{key.removesuffix('_picture')}]({row[key]['path']})"
+                              for key in ("before_picture", "after_picture") if key in row)
+        inherited = "—"
+        if "inherited" in row:
+            inherited = (f"Game state {row['before']['game_state']}, "
+                         f"crystals 0x{row['inherited']['crystals']:02X}")
+        if row["status"] == "moved":
+            dx = row["after"]["x"] - row["before"]["x"]
+            dy = row["after"]["y"] - row["before"]["y"]
+            reason += f". Position delta ({dx:+d}, {dy:+d})"
+        lines.append(f"| {row['stop']} {row['name']} | {mapping} | {inherited} | "
+                     f"{row['status']}. {reason} | {pictures} |")
+    if report.get("error"):
+        lines.extend(("", f"Survey ended early. {report['error']}"))
+    lines.extend(("", "Inherited flags, inventory, setup identity, input and image hashes are in the [JSON receipt](coverage.json)."))
+    return "\n".join(lines) + "\n"
+
+
+def survey(args) -> int:
+    start = time.monotonic()
+    source = args.rom.resolve(strict=True)
+    if not source.is_file():
+        raise ValueError("Survey ROM must be a regular file")
+    rom = read_source(source, 16 * 1024 * 1024)
+    if args.rom_sha256 and hashlib.sha256(rom).hexdigest() != args.rom_sha256.lower():
+        raise ValueError("Survey ROM differs from --rom-sha256")
+    graph_bytes = read_source(GRAPH_PATH, 1 << 20)
+    checkpoint_bytes = read_source(CHECKPOINTS, 1 << 20)
+    graph = json.loads(graph_bytes)
+    named = json.loads(checkpoint_bytes)
+    if graph["schema_version"] != 1 or named["schema"] != "oracle-debug-checkpoints/1":
+        raise ValueError("Unsupported progression or checkpoint schema")
+    entrances = OverworldContext(rom).read_entrances()
+    rows = [resolve_stop(stop, graph, named, entrances) for stop in args.stop_ids]
+    lakesnes = find_lakesnes(args.lakesnes).resolve()
+    runtime = fingerprint_runtime(lakesnes)
+    base, base_setup = None, {"kind": "minimal synthetic boot SRAM", "earned": False,
+                             "sram_sha256": hashlib.sha256(make_minimal_sram()).hexdigest()}
+    if args.resume_from:
+        setup, base, _, _, _ = load_prior_run(args.resume_from, rom, runtime)
+        base_setup = {"kind": "verified same-ROM campaign checkpoint",
+                      "prior_run": setup["prior_run"], "checkpoint_sha256": hashlib.sha256(base).hexdigest()}
+    out = args.out.resolve()
+    out.mkdir(parents=True, exist_ok=False)
+    report = {"schema": SCHEMA, "rom": source_record(source, rom), "runtime_sha256": runtime,
+              "graph": source_record(GRAPH_PATH, graph_bytes),
+              "named_checkpoints": source_record(CHECKPOINTS, checkpoint_bytes),
+              "base": base_setup, "stops": rows, "status": "running",
+              "budgets": {"wall_seconds": args.timeout, "setup_frames": SETUP_LIMIT,
+                          "inputs_per_stop": 1, **ACTION},
+              "scope": "Each mapped stop starts with a separate in-memory fixture placement. "
+                       "One ordinary input measures a local response. No result establishes a dungeon clear or earned progression."}
+    try:
+        if any(row["status"] == "pending" for row in rows):
+            with LakeSnesRuntime(rom, lakesnes_dir=lakesnes) as console:
+                if base is None:
+                    console.boot_to_playable(use_cache=False)
+                    base = console.save_state()
+                for row in rows:
+                    if row["status"] == "pending":
+                        exercise(console, base, out, row)
+        report["status"] = "complete"
+    except (OSError, RuntimeError, ValueError) as error:
+        report.update(status="incomplete", error=str(error)[:500])
+    except KeyboardInterrupt:
+        report.update(status="incomplete", error="interrupted")
+    finally:
+        for row in rows:
+            if row["status"] == "pending":
+                row.update(status="not_run", reason="survey ended before this fixture")
+        report["wall_seconds"] = round(time.monotonic() - start, 3)
+        (out / "coverage.json").write_text(json.dumps(report, indent=2) + "\n")
+        (out / "coverage.md").write_text(render(report))
+    print(out / "coverage.md")
+    return 0 if report["status"] == "complete" else 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--rom", type=Path, required=True)
+    parser.add_argument("--out", type=Path, required=True, help="Fresh output directory")
+    parser.add_argument("--stops", help="Comma-separated stop IDs (default all mapped stops)")
+    parser.add_argument("--rom-sha256", help="Require an exact ROM hash")
+    parser.add_argument("--resume-from", type=Path, help="Use a verified campaign receipt as the fixture seed")
+    parser.add_argument("--lakesnes", type=Path)
+    parser.add_argument("--timeout", type=int, default=45)
+    args = parser.parse_args(argv)
+    if not 1 <= args.timeout <= MAX_WALL_SECONDS:
+        parser.error(f"--timeout must be 1–{MAX_WALL_SECONDS} seconds")
+    try:
+        args.stop_ids = select_stops(args.stops)
+    except ValueError as error:
+        parser.error(str(error))
+
+    def deadline(_signal, _frame):
+        raise TimeoutError("Survey wall deadline expired")
+
+    previous = signal.signal(signal.SIGALRM, deadline)
+    signal.setitimer(signal.ITIMER_REAL, args.timeout)
+    try:
+        return survey(args)
+    except (OSError, ValueError, RuntimeError) as error:
+        print(f"campaign_survey: {error}", file=sys.stderr)
+        return 1
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

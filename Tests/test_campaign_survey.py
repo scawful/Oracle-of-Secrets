@@ -1,0 +1,79 @@
+"""Exact fixture selection and runtime evidence contracts for campaign survey."""
+
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Scripts/QA"))
+import campaign_survey as survey
+
+
+def entrance(entrance_id, room_id, map_id):
+    return {"entrance_id": entrance_id, "room_id": room_id,
+            "map_id": map_id, "parent_id": map_id}
+
+
+class CampaignSurveyTest(unittest.TestCase):
+    def setUp(self):
+        self.graph = {"dungeon_item_timeline": {
+            "D3_kalyxo": {"name": "Kalyxo Castle", "entrance_room": "0x56", "overworld_map": "0x0B"},
+            "D8_sky": {"name": "Aether Spire", "entrance_room": "0xB8", "overworld_map": "0x87"},
+        }}
+        self.checkpoints = {"checkpoints": [
+            {"id": "d3-entrance", "location": {"entrance": "0x2B"}, "expect": {"room": "0x59"}},
+            {"id": "jump-d8-sky", "location": {"entrance": "0x29"}, "expect": {"room": "0x90"}},
+        ]}
+
+    def test_stop_selection_is_bounded_unique_and_deterministic(self):
+        self.assertEqual(survey.select_stops(None), survey.STOPS)
+        self.assertEqual(survey.select_stops("d8, S3,fortress"), ("D8", "S3", "FORTRESS"))
+        for invalid in ("", "D2,d2", "../D2", "D9", "D1,"):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                survey.select_stops(invalid)
+
+    def test_different_named_room_only_falls_back_to_exact_graph_entrance(self):
+        rows = [entrance(0x2B, 0x59, 0x0B), entrance(0x28, 0x56, 0x0B)]
+        bound = survey.resolve_stop("D3", self.graph, self.checkpoints, rows)
+        self.assertEqual((bound["entrance"], bound["fixture_room"]), (0x28, 0x56))
+        self.assertEqual(bound["named_room"], 0x59)
+        self.assertFalse(bound["named_progression_writes_applied"])
+        wrong_region = [entrance(0x2B, 0x59, 0x0B), entrance(0x28, 0x56, 0x2F)]
+        bound = survey.resolve_stop("D3", self.graph, self.checkpoints, wrong_region)
+        self.assertEqual(bound["status"], "unsupported")
+
+    def test_sky_fixture_stays_alternate_and_real_conflicts_are_unsupported(self):
+        row = entrance(0x29, 0x90, 0x87)
+        bound = survey.resolve_stop("D8", self.graph, self.checkpoints, [row, row])
+        self.assertEqual((bound["fixture_room"], bound["graph_room"]), (0x90, 0xB8))
+        self.assertEqual(bound["matching_triggers"], 2)
+        self.assertIn("alternate", bound["reason"])
+        conflict = [entrance(0x40, 0xB8, 0x87), entrance(0x41, 0xB8, 0x87)]
+        self.assertEqual(survey.resolve_stop("D8", self.graph, self.checkpoints, conflict)["status"],
+                         "unsupported")
+
+    def test_refuses_source_hash_mismatch_before_any_fixture_runtime(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary)
+            rom = path / "rom.sfc"
+            rom.write_bytes(b"wrong source bytes")
+            with patch.object(survey, "LakeSnesRuntime") as runtime:
+                code = survey.main(["--rom", str(rom), "--rom-sha256", "0" * 64,
+                                    "--out", str(path / "new")])
+            self.assertEqual(code, 1)
+            runtime.assert_not_called()
+            self.assertFalse((path / "new").exists())
+            self.assertEqual(rom.read_bytes(), b"wrong source bytes")
+
+    def test_result_requires_a_settled_after_capture(self):
+        before = {"indoors": 1, "room": 4, "area": 0, "x": 20, "y": 20,
+                  "module": 7, "sub": 0, "bright_q": 15}
+        self.assertEqual(survey.classify(before, before)[0], "blocked")
+        self.assertEqual(survey.classify(before, {**before, "y": 16})[0], "moved")
+        self.assertEqual(survey.classify(before, {**before, "room": 8})[0], "transitioned")
+        self.assertEqual(survey.classify(before, {**before, "room": 8, "sub": 2})[0], "blocked")
+
+
+if __name__ == "__main__":
+    unittest.main()
