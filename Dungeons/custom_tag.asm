@@ -460,6 +460,9 @@ RoomTag_SomariaSocketDoor:
     DEX : BPL .next_slot
 
   .closed
+if !ENABLE_D8_FARORE_GRAPHICS == 1
+  JSL D8Farore_IsHoldingPlate : BCS .held
+endif
   REP #$30
   LDX.w #$0001
   BRA .update

@@ -77,7 +77,7 @@ endif
 ; D8 Sky boss (sprite $C3, Sprites/Bosses/d8_boss.asm):
 ; Somaria-socket qualified cycles, credited-hit counter, three stages;
 ; room $96 uses dungeon spriteset $2D (base ROM PC 0x110AB7).
-!ENABLE_D8_FARORE_GRAPHICS          = 0 ; Graphics + presence prototype; no companion control
+!ENABLE_D8_FARORE_GRAPHICS          = 1 ; D8 Farore low4bpp, presence & companion polish
 
 ; Horse Form (!CurrentMask = $09) + Toto Ranch NPC ($2D) + fence jumps:
 ; Off until prototype art and behavior review are complete.

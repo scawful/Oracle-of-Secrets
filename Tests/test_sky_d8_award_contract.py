@@ -47,9 +47,9 @@ EXITS = {
     "SkyD8_CrystalCollector": {"$08CC48", "$08CC40", "$08C453"},
     "SkyD8_CrystalTilemap": {"$0298A7", "$02989B"},
     "SkyD8_BossExit": {"$00F96A", "$00F95D"},
-    "SkyD8_MaidenFollowerGfx": {"$1ECDAD", "$1ECD90"},
-    "SkyD8_MaidenDraw": {"$1ECE26", "$1ECE20"},
-    "SkyD8_MaidenSpeech": {"$1ECF17", "$1ECED2"},
+    "SkyD8_MaidenFollowerGfx": {"SkyD8_EssenceSpawn", "$1ECD90"},
+    "SkyD8_MaidenDraw": {"SkyD8_EssenceDraw", "$1ECE20"},
+    "SkyD8_MaidenSpeech": {"SkyD8_EssenceSpeech", "$1ECED2"},
 }
 # RoomTagPrizeChecks ($02A1A4), 13 entries, then the code byte an index of
 # $0D (Fortress $1A) over-reads.
@@ -444,7 +444,7 @@ class SkyAwardModel(unittest.TestCase):
 
     def test_maiden_follower_gfx_skipped_for_sky_only(self):
         target, machine = self.execute("SkyD8_MaidenFollowerGfx", wram(), y=0x07)
-        self.assertEqual((target, machine.writes, machine.y), ("$1ECDAD", {}, 0x07))
+        self.assertEqual((target, machine.writes, machine.y), ("SkyD8_EssenceSpawn", {}, 0x07))
         for room, dungeon in ((0x0196, 0x18), (0x00A4, 0x18), (0x00DE, 0x12)):
             target, machine = self.execute("SkyD8_MaidenFollowerGfx",
                                             wram(room=room, dungeon=dungeon), y=0x07)
@@ -455,7 +455,7 @@ class SkyAwardModel(unittest.TestCase):
         for stage in range(9):
             memory = wram(extra={0x0D80 + 0x02: stage})
             target, machine = self.execute("SkyD8_MaidenDraw", memory, x=0x02)
-            self.assertEqual((target, machine.writes), ("$1ECE26", {}))
+            self.assertEqual((target, machine.writes), ("SkyD8_EssenceDraw", {}))
             target, machine = self.execute("SkyD8_MaidenDraw",
                                            wram(room=0x0196, extra={0x0D82: stage}), x=0x02)
             self.assertEqual((target, machine.c), ("$1ECE20", stage >= 3))
@@ -463,7 +463,7 @@ class SkyAwardModel(unittest.TestCase):
     def test_maiden_speech_sky_goes_to_kick_out_without_text_or_map_icon(self):
         target, machine = self.execute("SkyD8_MaidenSpeech",
                                        wram(extra={0x0D85: 0x05, 0x7EF3C7: 0x03}), x=0x05)
-        self.assertEqual((target, machine.writes), ("$1ECF17", {0x0D85: 0x08}))
+        self.assertEqual((target, machine.writes), ("SkyD8_EssenceSpeech", {}))
         self.assertNotIn(0x040C, machine.reads, "no D3 message index")
         target, machine = self.execute("SkyD8_MaidenSpeech", wram(room=0x0196), x=0x05)
         self.assertEqual((target, machine.acc(), machine.c, machine.writes),
@@ -517,13 +517,21 @@ class SkyAwardSource(unittest.TestCase):
 
     def test_every_continuation_is_guarded_by_a_read_assert(self):
         guarded = set(self.asserted_bytes())
+        eighth_text = (ROOT / "Dungeons" / "sky_d8_eighth_essence.asm").read_text()
         for name, exits in EXITS.items():
             program, _ = parse(routine(name))
             jumps = {operand for mnemonic, _, operand in program if mnemonic == "JML"}
             self.assertEqual(jumps, exits, name)
             for operand in jumps:
-                self.assertIn(int(operand[1:], 16), guarded, f"{name} -> {operand}")
+                if operand.startswith("$"):
+                    self.assertIn(int(operand[1:], 16), guarded, f"{name} -> {operand}")
+                else:
+                    self.assertIn(f"{operand}:", eighth_text, f"{name} -> {operand}")
         self.assertIn(0x08CC3A, self.asserts, "native PHX before the collector")
+        self.assertIn("!SkyD8_EssenceHintMsg = $013C", eighth_text)
+        self.assertNotIn("7EF3CC", eighth_text.split("SkyD8_EssenceStart:", 1)[1])
+        self.assertNotIn("7EF3C7", eighth_text)
+        self.assertIn("assert pc() <= $6AF000", eighth_text)
 
     def test_exit_binding_is_guarded(self):
         self.assertEqual(self.asserts[0x02DD8A + 0x84], (2, 0x0090))
@@ -622,6 +630,8 @@ class SkyAwardSource(unittest.TestCase):
                 actual = data[pc(address)]
                 if address == 0x08CC48:
                     self.assertIn(actual, (0x8F, 0x22))
+                elif address == 0x02DE6A:
+                    self.assertIn(actual, (0x7A, 0x83, 0x87))
                 else:
                     self.assertEqual(actual, byte)
         self.assertEqual(list(data[pc(0x02A1A4):pc(0x02A1A4) + 14]),

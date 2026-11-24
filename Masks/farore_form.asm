@@ -165,11 +165,21 @@ FaroreSwap_IsSceneEligible:
 
   ; Require partner-active scene: explicit override, live Farore NPC, or D8 pre-crystal.
   ; FaroreSwap_PartnerReady is valid ONLY inside D8 so it can never leak elsewhere.
+  ; Solo D8 rooms $0096 (Boss) and $00B0 (Vault) forbid L-swap unless overridden.
   LDA.l FaroreSwap_AllowOverride : BNE .yes
+  JSL LinkGraphics_IsD8 : BCC .check_partner
+  LDA.b $A1 : BNE .partner_ok
+  LDA.b $A0
+  CMP.b #$96 : BEQ .no
+  CMP.b #$B0 : BEQ .no
+  .partner_ok
   JSR FaroreSwap_FindPartnerSlot : BCS .yes
-  JSL LinkGraphics_IsD8 : BCC .no
   LDA.l FaroreSwap_PartnerReady  : BNE .yes
   LDA.l Crystals : AND.b #$80 : BNE .no  ; D8 Sky crystal already cleared -> solo
+  BRA .yes
+.check_partner
+  JSR FaroreSwap_FindPartnerSlot : BCS .yes
+  BRA .no
 
 .yes
   SEC
@@ -224,6 +234,12 @@ FaroreSwap_SwapActorPositions:
   LDA.b $01 : STA.b $23
   LDA.b $02 : STA.b $20
   LDA.b $03 : STA.b $21
+
+  ; Keep Link ($EE) and Farore companion (SprFloor,Y) on the exact same floor layer.
+  LDA.w SprFloor, Y : PHA
+  LDA.b $EE : STA.w SprFloor, Y
+  PLA : STA.b $EE
+
   RTL
 .no_move
   LDA.b $22 : STA.l FaroreSwap_AnchorX
@@ -256,6 +272,12 @@ FaroreSwap_Toggle:
   LDA.b #!FaroreSwap_GfxBank : STA.b !LinkGraphics
   LDA.b #$01 : STA.l FaroreSwap_Active
   LDA.b #!FaroreSwap_CooldownFrames : STA.l FaroreSwap_Cooldown
+if !ENABLE_D8_FARORE_GRAPHICS == 1
+  LDA.b #$00
+  STA.l D8Farore_HoldActive
+  STA.l D8Farore_HoldTouchGrace
+  STA.l D8Farore_StuckTimer
+endif
   JSL PlayerTransform
   JSL Palette_ArmorAndGloves
   SEC
@@ -276,6 +298,10 @@ FaroreSwap_RestoreLink:
   LDA.l FaroreSwap_Active : BEQ .apply_reset
   JSR FaroreSwap_FindPartnerSlot : BCC .apply_reset
     JSL FaroreSwap_SwapActorPositions
+if !ENABLE_D8_FARORE_GRAPHICS == 1
+    LDA.w SprMiscB, Y : BEQ .apply_reset
+      JSL D8Farore_CheckPlateAutoLatch
+endif
 .apply_reset
   LDA.b #$00 : STA.l FaroreSwap_Active
   JSL ResetToLinkGraphics

@@ -215,5 +215,83 @@ class D8FracturedSpireProposalTests(unittest.TestCase):
             P.assert_no_editor_lock(rom)
 
 
+class D8FracturedSpirePolishTests(unittest.TestCase):
+    SCRATCH_BASE_ROM = Path(
+        "/Users/scawful/src/hobby/oracle-of-secrets-scratch/d8-fractured-spire-20261124/yazeproj_copy/rom"
+    )
+
+    @staticmethod
+    def _import_polish():
+        import sys
+
+        pdir = str(ROOT / "Scripts" / "Proposals")
+        if pdir not in sys.path:
+            sys.path.insert(0, pdir)
+        import stage_d8_fractured_spire_polish as polish
+
+        return polish
+
+    def test_refuses_live_yazeproj_and_shared_roms_targets(self):
+        polish = self._import_polish()
+
+        for bad in (
+            Path("/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/rom"),
+            ROOT / "Roms" / "oos168.sfc",
+        ):
+            with self.subTest(bad=bad):
+                with self.assertRaises(polish.SafetyError):
+                    polish.assert_safe_rom_path(bad)
+                rc = polish.main(["--rom", str(bad), "--mode", "apply"])
+                self.assertEqual(rc, 3)
+
+    def test_spriteset_compatibility_and_protected_ranges(self):
+        polish = self._import_polish()
+
+        if not self.SCRATCH_BASE_ROM.is_file():
+            self.skipTest("Scratch baseline ROM unavailable in this environment")
+        rom = self.SCRATCH_BASE_ROM.read_bytes()
+        for rid, expected_spr in ((0x91, 0x0A), (0xA0, 0x24), (0xB0, 0x24)):
+            hpc = polish.read_room_header_pc(rom, rid)
+            self.assertEqual(rom[hpc + 3], expected_spr, f"Unexpected spriteset on 0x{rid:02X}")
+
+        def spriteset_sheets(spr_id: int) -> set[int]:
+            base = 0x005B57 + (0x40 + spr_id) * 4
+            return set(rom[base : base + 4])
+
+        self.assertIn(0x2F, spriteset_sheets(0x0A))  # Beamos ($61)
+        sheets_24 = spriteset_sheets(0x24)
+        self.assertIn(0x1F, sheets_24)
+        self.assertIn(0x0D, sheets_24)  # Wizzrobe ($9B) & Stalfos ($A7)
+        self.assertIn(0x29, sheets_24)
+
+    def test_apply_and_exact_sha256_revert_on_temp_copy(self):
+        import hashlib
+        import shutil
+        import tempfile
+
+        polish = self._import_polish()
+
+        if not self.SCRATCH_BASE_ROM.is_file():
+            self.skipTest("Scratch baseline ROM unavailable in this environment")
+        with tempfile.TemporaryDirectory(prefix="d8-polish-unit-") as td:
+            tmp = Path(td)
+            rom_copy = tmp / "work.sfc"
+            rollback = tmp / "work.rollback.json"
+            shutil.copy2(self.SCRATCH_BASE_ROM, rom_copy)
+            pre = hashlib.sha256(rom_copy.read_bytes()).hexdigest()
+            z3ed = polish.swt.find_z3ed_bin(None)
+            res = polish.apply_polish(rom_copy, rollback, z3ed, dry_run=False)
+            self.assertEqual(res["status"], "applied")
+            self.assertGreater(res["changed_bytes"], 0)
+            post_bytes = rom_copy.read_bytes()
+            base_bytes = self.SCRATCH_BASE_ROM.read_bytes()
+            a0, a1 = polish.PROTECTED_BANK09_SPAN
+            self.assertEqual(post_bytes[a0:a1], base_bytes[a0:a1])
+            self.assertEqual(post_bytes[0x2EC000:0x2EE000], base_bytes[0x2EC000:0x2EE000])
+            rev = polish.revert_polish(rom_copy, rollback)
+            self.assertEqual(rev["restored_sha256"], pre)
+            self.assertEqual(hashlib.sha256(rom_copy.read_bytes()).hexdigest(), pre)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1475,6 +1475,27 @@ AbyssBoss_ActiveSlot = $7F5F91 ; active boss slot for NMI / shockwave coordinati
 AbyssBoss_WramEnd    = $7F5F92
 assert AbyssBoss_WramEnd <= $7F5FA2, "AbyssBoss WRAM escaped $7F5F86..$7F5FA1"
 
+; D8 Fractured Spire Farore companion & 8th Essence ceremony runtime slice ($7F5F92..$7F5FA1).
+D8Farore_WramStart      = $7F5F92
+D8Farore_HoldActive     = $7F5F92 ; 0=follow, 1=holding floor/pressure plate
+D8Farore_HoldTouchGrace = $7F5F93 ; touch-release / toggle debounce frames
+D8Farore_StuckTimer     = $7F5F94 ; consecutive blocked-follow frames (>=45 triggers rejoin)
+D8Farore_HoldRoomLo     = $7F5F95 ; low room byte ($A0) where hold was latched
+D8Farore_CueTimer       = $7F5F96 ; proximity puzzle-sparkle cooldown timer
+SkyD8_RingPhase         = $7F5F97 ; 0=7-orbit, 1=8th drop-in, 2=lock+flash, 3=Farore beside Link
+SkyD8_RingTimer         = $7F5F98 ; frame timer within current SkyD8_RingPhase
+SkyD8_RingAngle         = $7F5F99 ; 0..255 ring rotation angle
+SkyD8_Saved99           = $7F5F9A ; saved CGWSEL mirror ($99)
+SkyD8_Saved9A           = $7F5F9B ; saved CGADSUB mirror ($9A)
+SkyD8_Saved9C           = $7F5F9C ; saved COLDATA R ($9C)
+SkyD8_Saved9D           = $7F5F9D ; saved COLDATA G ($9D)
+SkyD8_Saved9E           = $7F5F9E ; saved COLDATA B ($9E)
+SkyD8_FlashSaved        = $7F5F9F ; 1 while $99/$9A/$9C/$9D/$9E snapshot is live
+D8Farore_LastDir        = $7F5FA0 ; last dominant walk axis/dir for facing/anim
+D8Farore_Reserved       = $7F5FA1
+D8Farore_WramEnd        = $7F5FA2
+assert D8Farore_WramEnd <= $7F5FA2, "D8Farore/SkyD8 WRAM escaped $7F5F92..$7F5FA1"
+
 ; Col 21 Main Items volatile runtime state (Items/col21_items.asm, Bank $69).
 ; Exclusive 52-byte slice inside vanilla-free UNUSED_7F5F02 ($7F5FC2..$7F5FF5),
 ; strictly after Horse_ArrowVramLoaded (< $7F5FC2) and strictly below DMGTABLE ($7F6000).
