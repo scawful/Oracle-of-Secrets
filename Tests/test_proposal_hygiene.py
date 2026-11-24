@@ -62,9 +62,18 @@ Path(out_path).write_bytes(b"\\x89PNG\\r\\n\\x1a\\n" + sub.encode("utf-8"))
             live_rom.write_bytes(b"LIVE-ROM")
             live_sha = hashlib.sha256(b"LIVE-ROM").hexdigest()
 
-            cand_a = root / "cand_a.sfc"
-            base_a = root / "base_a.sfc"
-            cand_b = root / "cand_b.sfc"
+            pkt_a = root / "pkt_a"
+            (pkt_a / "Draft.yazeproj").mkdir(parents=True)
+            cand_a = pkt_a / "Draft.yazeproj" / "rom"
+            (pkt_a / "Draft.yazeproj" / "project.yaze").write_text("[project]\nname=DraftA\n", encoding="utf-8")
+            (pkt_a / "proposal.json").write_text(json.dumps({"graphics_entrance_slot": 91}), encoding="utf-8")
+            base_a = pkt_a / "baseline.rom"
+
+            pkt_b = root / "pkt_b"
+            (pkt_b / "Draft.yazeproj").mkdir(parents=True)
+            cand_b = pkt_b / "Draft.yazeproj" / "rom"
+            (pkt_b / "Draft.yazeproj" / "project.yaze").write_text("[project]\nname=DraftB\n", encoding="utf-8")
+
             cand_a.write_bytes(b"CAND-A")
             base_a.write_bytes(b"BASE-A")
             cand_b.write_bytes(b"CAND-B")
@@ -81,6 +90,7 @@ Path(out_path).write_bytes(b"\\x89PNG\\r\\n\\x1a\\n" + sub.encode("utf-8"))
                         "kind": "workbench",
                         "state": "queued",
                         "target": "Room $026",
+                        "packet_path": str(pkt_a),
                         "revision_sha256": rev_a,
                         "baseline_rom_path": str(base_a),
                         "baseline_sha256": hashlib.sha256(b"BASE-A").hexdigest(),
@@ -92,6 +102,7 @@ Path(out_path).write_bytes(b"\\x89PNG\\r\\n\\x1a\\n" + sub.encode("utf-8"))
                         "kind": "workbench",
                         "state": "queued",
                         "target": "Map $030",
+                        "packet_path": str(pkt_b),
                         "revision_sha256": rev_b,
                         "baseline_rom_path": str(cand_b),
                         "baseline_sha256": hashlib.sha256(b"CAND-B").hexdigest(),
@@ -196,7 +207,10 @@ Path(out_path).write_bytes(b"\\x89PNG\\r\\n\\x1a\\n" + sub.encode("utf-8"))
 
             invocations = cmd_log.read_text(encoding="utf-8").splitlines()
             self.assertEqual(len(invocations), 3)  # baseline+cand for d4-room-026, cand only for ow-map-030
-            self.assertTrue(any("--project-context=" in line for line in invocations))
+            self.assertNotIn("--project-context=", invocations[0])
+            self.assertIn(f"--project-context={pkt_a / 'Draft.yazeproj' / 'project.yaze'}", invocations[1])
+            self.assertIn("--graphics-entrance=0x5B", invocations[1])
+            self.assertIn(f"--project-context={pkt_b / 'Draft.yazeproj' / 'project.yaze'}", invocations[2])
 
 
 if __name__ == "__main__":

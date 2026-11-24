@@ -203,6 +203,27 @@ def run_audit(queue_file: Path, previews_dir: Path, boards_dir: Path, live_rom: 
     }
 
 
+def _packet_graphics_entrance(entry: dict[str, Any], cand_path: Path) -> int | None:
+    """Read graphics_entrance_slot from packet proposal.json when present."""
+    candidates: list[Path] = []
+    pp = str(entry.get("packet_path") or "").strip()
+    if pp:
+        p = Path(pp)
+        candidates.append((p if p.is_dir() else p.parent) / "proposal.json")
+    candidates.append(cand_path.parent.parent / "proposal.json")
+    for cfg in candidates:
+        if not cfg.is_file():
+            continue
+        try:
+            data = json.loads(cfg.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        val = data.get("graphics_entrance_slot") if isinstance(data, dict) else None
+        if isinstance(val, int) and not isinstance(val, bool) and val >= 0:
+            return val
+    return None
+
+
 def _invoke_render(
     z3ed_bin: str,
     kind: str,
@@ -210,7 +231,17 @@ def _invoke_render(
     rom_path: Path,
     out_png: Path,
     project_path: Path,
+    graphics_entrance: int | None = None,
 ) -> tuple[bool, str]:
+    sibling_project = rom_path.parent / "project.yaze"
+    ctx_project: Path | None = None
+    if sibling_project.is_file():
+        live_rom = (project_path.parent / "rom")
+        if sibling_project.resolve() != project_path.resolve() or (
+            live_rom.exists() and rom_path.resolve() == live_rom.resolve()
+        ):
+            ctx_project = sibling_project
+
     if kind == "room":
         cmd = [
             z3ed_bin,
@@ -219,8 +250,10 @@ def _invoke_render(
             f"--room={hex_arg}",
             f"--output={out_png}",
         ]
-        if project_path.is_file():
-            cmd.append(f"--project-context={project_path}")
+        if ctx_project is not None:
+            cmd.append(f"--project-context={ctx_project}")
+        if graphics_entrance is not None:
+            cmd.append(f"--graphics-entrance=0x{graphics_entrance:X}")
     else:
         cmd = [
             z3ed_bin,
@@ -229,6 +262,8 @@ def _invoke_render(
             f"--screen={hex_arg}",
             f"--out={out_png}",
         ]
+        if ctx_project is not None:
+            cmd.append(f"--project-context={ctx_project}")
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
     if proc.returncode != 0:
         err = (proc.stderr or proc.stdout or f"exit {proc.returncode}").strip()
@@ -313,6 +348,7 @@ def run_render_missing_previews(
             })
             continue
 
+        graphics_entrance = _packet_graphics_entrance(e, cand_path) if kind == "room" else None
         with tempfile.TemporaryDirectory() as tmp_str:
             tmp_dir = Path(tmp_str)
             jobs: list[tuple[str, Path]] = [("Candidate", cand_path)]
@@ -323,7 +359,16 @@ def run_render_missing_previews(
             failed = False
             for idx_job, (role, rpath) in enumerate(jobs):
                 out_png = tmp_dir / f"{idx_job}_{role.lower()}.png"
-                ok, err = _invoke_render(resolved_z3ed, kind, hex_arg, rpath, out_png, project_path)
+                ge = graphics_entrance if role == "Candidate" or base_path is None else graphics_entrance
+                ok, err = _invoke_render(
+                    resolved_z3ed,
+                    kind,
+                    hex_arg,
+                    rpath,
+                    out_png,
+                    project_path,
+                    graphics_entrance=ge,
+                )
                 if not ok:
                     errors.append({"id": eid, "role": role, "error": err})
                     failed = True
