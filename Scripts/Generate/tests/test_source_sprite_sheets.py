@@ -412,6 +412,9 @@ class SourceSheets(unittest.TestCase):
         extended_44 = self.rom+bytearray(0x28000); extended_44[0x220010] = 1
         with self.assertRaisesRegex(ValueError, 'overflow bank \\$44 slot is occupied'):
             sheets.validate_reservation(self.root, extended_44)
+        extended_43 = self.rom+bytearray(0x28000); extended_43[0x21A000] = 1
+        with self.assertRaisesRegex(ValueError, 'overflow bank \\$43 slot is occupied'):
+            sheets.validate_reservation(self.root, extended_43)
         (self.root/'Overworld/world_map.asm').write_text('org $408000\norg $C7C000\n')
         with self.assertRaisesRegex(ValueError, 'owns bank \\$47'):
             sheets.validate_reservation(self.root, self.rom)
@@ -541,8 +544,14 @@ class SourceSheets(unittest.TestCase):
             rows.append(dict(rows[-1], global_sheet=hex(0xDF + len(rows))))
             self.spec['sheets'] = [legacy, *rows]
             self.write_spec()
-            with self.assertRaisesRegex(ValueError, 'shared .* tail are full'):
-                sheets.build(self.spec_path, self.base)
+            _, expanded = sheets.build(self.spec_path, self.base)
+            self.assertEqual(expanded[:-1], packed)
+            self.assertEqual(expanded[-1]['snes'], sheets.MENU_BANK_SPILL_START)
+            self.assertIn('org $43A000', sheets.asm_text(expanded))
+            self.assertIn('assert pc() <= $43C000', sheets.asm_text(expanded))
+            with mock.patch.object(sheets, 'MENU_BANK_SPILL_CAPACITY', stream_size - 1):
+                with self.assertRaisesRegex(ValueError, 'spill are full'):
+                    sheets.build(self.spec_path, self.base)
             self.spec['sheets'] = [*rows, legacy]
             self.write_spec()
             with self.assertRaisesRegex(ValueError, 'source sprite sheet allocation is full'):

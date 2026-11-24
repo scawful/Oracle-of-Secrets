@@ -54,6 +54,15 @@
       "why": "Deku Scrub NPCs ($A0) outline consistency cleanup across F0-F4 and 2-frame idle blink/breathing tiles for Deku Butler ($09/$0A/$19/$1A) and Deku Princess ($29/$2A/$39/$3A); col $B kept free."
     },
     {
+      "global_sheet": "0xE3",
+      "source": "deku_twilight_mire/gE3.txt",
+      "decoded_sha256": "08927e703c120cdf5aecee097292009c2fb4430d8f028421ebdc2578d2b3a743",
+      "why": "Deku Village V2 1:1 Twilight Gnarlwood Mire Slot 4 HIGH (SW $A8/$A9): 1:1 MC swamp lilies (0x0A75), ripples, reeds (0x0A74), twilight shore banks, and 5x5 Crimson Pagoda / 4x4 Gnarlwood chars; 100% decoupled from OW $2E/$2F Sheet $2B.",
+      "worlds": [
+        2
+      ]
+    },
+    {
       "decoded_sha256": "4c3a5c2ed1a8c080d63cb30b019d48ba4e8fe109af21682e504850af879ed7c3",
       "global_sheet": "0xE3",
       "source": "docks/docks_gE3_slot6.txt",
@@ -246,6 +255,15 @@
       "decoded_sha256": "47d2798861e8ca6a9e9ec3613766709b998b23522ba757e3218aee0a47038f9f",
       "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
       "why": "Private Sky slot-1 material variant; F5 removed from wall-kit eligibility; F3/F4 remain Glacia-owned.",
+      "worlds": [
+        2
+      ]
+    },
+    {
+      "global_sheet": "0xF6",
+      "source": "deku_twilight_mire/gF6.txt",
+      "decoded_sha256": "efc898444403f0ea702c87f21b09449d39fa9de3cda5bcf4aca68f2f3de25e29",
+      "why": "Deku Village V2 1:1 Twilight Gnarlwood Mire Slot 3 HIGH (SW $A8/$A9): 5x5 Royal Crimson Pagoda, 4x4 Royal Valley Gnarlwood Tree, Misery Mire Sanctuary Dais/Greek-Key Rims/Steps, and 1:1 MC Horizontal & Vertical Bridges.",
       "worlds": [
         2
       ]
@@ -513,6 +531,15 @@
     },
     {
       "global_sheet": "0xF3",
+      "source": "deku_twilight_mire/gF3.txt",
+      "decoded_sha256": "87715ba80c797d3272a3bf0e5f1f8d1dc96d0e34c2fa5f6dc7175c180b499cc8",
+      "why": "Deku Village V2 1:1 Twilight Gnarlwood Mire Slot 5 HIGH (SW $A8/$A9): deep twilight indigo-teal bog water at $13 (Tile8 $0153 -> @deku-hover-mech hover immunity), 1:1 MC woven timber plinths (0x0AA3/0x0AAD), reeds bottom, twilight shores, and Pagoda/Gnarlwood overflow; 100% decoupled from OW $2E/$2F Sheet $2C.",
+      "worlds": [
+        2
+      ]
+    },
+    {
+      "global_sheet": "0xF3",
       "source": "girl_maku/girl_maku_body_gF3.txt",
       "decoded_sha256": "71c0be78d01b95dacd003e7c73f34598402974ba280627f2d9ca2279180442c0",
       "why": "Girl Maku body BG tiles on $5A slot 0 (high colors, BG row 5 colors 9-15); the face stays a sprite.",
@@ -536,6 +563,15 @@
       "why": "Area $06 D5 Glacia Citadel Slot 5 HIGH (copy of $2E + 21 solid chars for 160px PW tribute citadel + PW $07 stone arch); isolated to Area $06.",
       "worlds": [
         0
+      ]
+    },
+    {
+      "global_sheet": "0xF4",
+      "source": "deku_twilight_mire/gF4.txt",
+      "decoded_sha256": "9f7e95cd2ff0ee73b86c4f6f27fe02aef0653c07d88f8d4f55fd68429fb13e8a",
+      "why": "Deku Village V2 1:1 Twilight Gnarlwood Mire Slot 6 LOW (SW $A8/$A9): 1:1 MC Fern Bush (0x0036 at $00/$01/$10/$11), 3x2 Hollow Deku Stump & 1:1 MC Timber Bridges/Woven Deck (Row 3L == Row 3R) preserving base $3E locals.",
+      "worlds": [
+        2
       ]
     },
     {

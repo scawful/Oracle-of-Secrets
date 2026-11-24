@@ -1279,7 +1279,7 @@ def _validate_graphics_relocation_regions(
         meta = manifest.get(meta_key)
         if not isinstance(meta, dict):
             continue
-        for rkey in ("owned_region", "global_region", "global_overflow_region", "window_region"):
+        for rkey in ("owned_region", "global_region", "global_overflow_region", "global_spill_region", "window_region"):
             reg = meta.get(rkey)
             if isinstance(reg, dict) and "pc_start" in reg and "pc_end" in reg:
                 forbidden.append((

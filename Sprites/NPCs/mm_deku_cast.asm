@@ -413,21 +413,21 @@ MMDekuCast_Prep_Long:
     ; Sub $08: Deku Scout (crimson blossom SP-3 $27)
     LDA.b #$C7 : STA.w SprGfxProps, X
     LDA.b #$27 : STA.w SprMiscE, X
-    ; Auto-tag Canopy Perch Goal Steward when outdoors on SW $A8/$A9 with tx >= 36, ty <= 11
+    ; The trial ends at the steward on the northwest glide islet ($A8 at 18,8).
     LDA.b $1B : BNE .prep_done
     LDA.b AreaIndex : CMP.b #$A8 : BNE .prep_done
       LDA.w SprXH, X : XBA : LDA.w SprX, X
       REP #$20
       AND.w #$03FF : LSR #4
-      CMP.w #36
+      CMP.w #18
       SEP #$20
-      BCC .prep_done
+      BNE .prep_done
       LDA.w SprYH, X : XBA : LDA.w SprY, X
       REP #$20
       AND.w #$01FF : LSR #4
-      CMP.w #12
+      CMP.w #8
       SEP #$20
-      BCS .prep_done
+      BNE .prep_done
         LDA.b #$01 : STA.w SprMiscD, X ; Canopy Glide Trial Goal Steward!
     BRA .prep_done
 .prep_citizen
@@ -1804,15 +1804,15 @@ MMDeku_OwSubtypeTable:
   db $A8, 15, 15, $03 ; Live SW $A8 court northern dais -> MM Deku King
   db $A8, 41, 17, $03 ; Lane B v1 SW $A9 royal shrine court -> MM Deku King
   ; Deku Village v2 Royal Court & Districts ($A8/$A9 Wide 64x32 coords):
-  db $A8, 42, 16, $03 ; Royal Deku Pavilion Throne Dais -> MM Deku King
-  db $A8, 38, 19, $04 ; Royal Forecourt West -> Village Deku Butler (Glide Trial Host)
+  db $A8, 44, 17, $03 ; Royal Deku Pavilion Throne Dais -> MM Deku King
+  db $A8, 39, 18, $04 ; Royal Forecourt West -> Village Deku Butler (Glide Trial Host)
   db $A8, 46, 19, $05 ; Royal Forecourt East -> Village Deku Princess / Noble
   db $A8, 20, 18, $06 ; Market Hummock SE -> Deku Citizen #1 (emerald)
   db $A8,  8, 25, $06 ; SW Lily Meadow -> Deku Citizen #2 (emerald)
   db $A8, 45, 27, $06 ; South Goron-Pass Promenade -> Deku Citizen #3 (emerald)
-  db $A8, 17, 15, $07 ; Market Hummock Stall -> Friendly Deku Merchant Scrub (golden)
+  db $A8, 16, 16, $07 ; Market Hummock Stall -> Friendly Deku Merchant Scrub (golden)
   db $A8,  7, 14, $08 ; West Gate Welcome Plaza -> Deku Village Scout (crimson)
-  db $A8, 42,  8, $08 ; Butler Canopy Perch -> Canopy Glide Trial Goal Steward (crimson)
+  db $A8, 18,  8, $08 ; Northwest Canopy Islet -> Canopy Glide Trial Goal Steward (crimson)
   db $FF
 
 ; Legacy River Zora ($34) coords kept strictly for test_mm_deku_cast compatibility;

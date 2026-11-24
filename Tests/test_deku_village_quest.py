@@ -402,15 +402,15 @@ class TestDekuVillageAndQuest(unittest.TestCase):
     def test_03_ow_subtype_table_resolves_all_deku_village_archetypes(self) -> None:
         h = self._h()
         cases = (
-            (42, 16, 0x03, 0),  # Deku King
-            (38, 19, 0x04, 0),  # Village Butler
+            (44, 17, 0x03, 0),  # Deku King
+            (39, 18, 0x04, 0),  # Village Butler
             (46, 19, 0x05, 0),  # Village Princess
             (20, 18, 0x06, 0),  # Citizen #1
             (8, 25, 0x06, 0),   # Citizen #2
             (45, 27, 0x06, 0),  # Citizen #3
-            (17, 15, 0x07, 0),  # Merchant Scrub
+            (16, 16, 0x07, 0),  # Merchant Scrub
             (7, 14, 0x08, 0),   # West Gate Scout (not Goal Steward)
-            (42, 8, 0x08, 1),   # Canopy Perch Goal Steward (SprMiscD = 1!)
+            (18, 8, 0x08, 1),   # Canopy Perch Goal Steward (SprMiscD = 1!)
         )
         for tx, ty, exp_sub, exp_goal in cases:
             with self.subTest(tx=tx, ty=ty):
@@ -508,8 +508,8 @@ class TestDekuVillageAndQuest(unittest.TestCase):
         h.put(CUR_MP, 0x20)
         h.put16(RUPEES, 970)  # Near cap to verify 999 clamp!
 
-        # Prep Butler ($04), Princess ($05), Goal Steward ($08 @ 42,8), King ($03 @ 42,16)
-        h.set_spr_pos(38 * 16, 19 * 16, 1)
+        # Prep Butler ($04), Princess ($05), Goal Steward ($08 @ 18,8), King ($03 @ 44,17)
+        h.set_spr_pos(39 * 16, 18 * 16, 1)
         h.call_jsl("TestDeku_Prep", x=1, dbr=0x65)
         self.assertEqual(h.get(tmc.SPR_SUB + 1), 0x04)
 
@@ -517,12 +517,12 @@ class TestDekuVillageAndQuest(unittest.TestCase):
         h.call_jsl("TestDeku_Prep", x=2, dbr=0x65)
         self.assertEqual(h.get(tmc.SPR_SUB + 2), 0x05)
 
-        h.set_spr_pos(42 * 16, 8 * 16, 3)
+        h.set_spr_pos(18 * 16, 8 * 16, 3)
         h.call_jsl("TestDeku_Prep", x=3, dbr=0x65)
         self.assertEqual(h.get(tmc.SPR_SUB + 3), 0x08)
         self.assertEqual(h.get(tmc.SPR_MISCD + 3), 0x01)
 
-        h.set_spr_pos(42 * 16, 16 * 16, 4)
+        h.set_spr_pos(44 * 16, 17 * 16, 4)
         h.call_jsl("TestDeku_Prep", x=4, dbr=0x65)
         self.assertEqual(h.get(tmc.SPR_SUB + 4), 0x03)
 

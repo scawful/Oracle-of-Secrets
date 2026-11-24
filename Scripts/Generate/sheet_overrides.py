@@ -7,7 +7,8 @@ base-sheet SHA256 guard. Schema 2 can additionally describe source-authored
 compressed 3bpp globals $DF..$FE, pinned by decoded artwork SHA256 instead of
 an imaginary legacy pointer. Globals pack into bank $47, then the bank $44
 reservation. Additional streams can grow down from the end of the source-owned
-bank $40 tail, whose legacy overrides grow up from $40:D000.
+bank $40 tail, whose legacy overrides grow up from $40:D000. Further whole
+streams fit above the menu icon reservation at $43:A000-$43:BFFF.
 A new global may carry an optional "flag" (an !ENABLE_* define). Flagged streams
 pack after every unflagged stream and assemble only when the flag is set, so the
 flag-off layout and pointers stay byte-identical. A flagged entry may repeat an
@@ -33,6 +34,8 @@ START, CAPACITY = 0x40D000, 0x3000
 # New globals $DF..$FE: Bank $47 primary + Bank $44 low/mid overflow ($448000..$44DFFF; $44E000..$44FFFF is owned by Dungeons/wall_profile_selector.asm).
 GLOBAL_START, GLOBAL_CAPACITY = 0x478000, 0x8000
 GLOBAL_OVERFLOW_START, GLOBAL_OVERFLOW_CAPACITY = 0x448000, 0x6000
+# The menu icon generator owns $43:8000-$43:9FFF directly below this range.
+MENU_BANK_SPILL_START, MENU_BANK_SPILL_CAPACITY = 0x43A000, 0x2000
 D4_FRAME_START = 0x47C000
 D4_FRAME_END = 0x47D000
 # Relocated global pointer arrays (Core/gfx_sheet_table.asm); the base ROM table is only read.
@@ -148,6 +151,9 @@ def validate_reservation(root, rom):
     require(not any(rom[global_begin:global_end]), 'new global sheet bank $47 is occupied in the editable base')
     ovf_begin, ovf_end = pc(GLOBAL_OVERFLOW_START), pc(GLOBAL_OVERFLOW_START)+GLOBAL_OVERFLOW_CAPACITY
     require(not any(rom[ovf_begin:ovf_end]), 'new global sheet overflow bank $44 slot is occupied in the editable base')
+    spill_begin = pc(MENU_BANK_SPILL_START)
+    spill_end = spill_begin + MENU_BANK_SPILL_CAPACITY
+    require(not any(rom[spill_begin:spill_end]), 'source sheet overflow bank $43 slot is occupied in the editable base')
     world = root/'Overworld/world_map'
     require(sum((world/name).stat().st_size for name in ('LwMapTileset.bin', 'LwMapGfx.bin')) <= 0x5000, 'Light World map overlaps the source sheet allocation')
     # The map starts at $408000. Other reachable bank-40 writers need an
@@ -161,6 +167,9 @@ def validate_reservation(root, rom):
             match = ORG_BANK_RE.match(line.split(';', 1)[0])
             if match:
                 address = int(match[1], 16) & 0x7FFFFF
+                if address >> 16 == 0x43:
+                    menu = (root/'Core/Generated/menu_icons/menu_icon_overrides.asm').resolve()
+                    require(source == menu and address == 0x438000, 'another reachable source owns bank $43: '+str(source))
                 require(address >> 16 != 0x40 or (source == (root/'Overworld/world_map.asm').resolve() and address == 0x408000), 'another reachable source owns bank $40: '+str(source))
                 require(address >> 16 != GLOBAL_START >> 16, 'another reachable source owns bank $47: '+str(source))
                 require(
@@ -184,6 +193,7 @@ def validate_reservation(root, rom):
         require(not (begin < end and pc(START) < begin+used), 'base graphics stream overlaps source sheet allocation')
         require(not (begin < global_end and global_begin < begin+used), 'base graphics stream overlaps new global sheet bank $47')
         require(not (begin < ovf_end and ovf_begin < begin+used), 'base graphics stream overlaps new global sheet overflow bank $44 slot')
+        require(not (begin < spill_end and spill_begin < begin+used), 'base graphics stream overlaps source sheet overflow bank $43 slot')
 
 
 def build(spec_path, base_rom, root=None, *, rom_role="editable_base"):
@@ -198,6 +208,7 @@ def build(spec_path, base_rom, root=None, *, rom_role="editable_base"):
     # The source-sheet writer owns this whole reservation. Using opposite
     # ends preserves legacy addresses, including specs with interleaved rows.
     tail_free_end = START + CAPACITY
+    spill_cursor = MENU_BANK_SPILL_START
     # Flagged streams pack last so flag-off addresses never move.
     for entry in sorted(spec['sheets'], key=lambda e: 'flag' in e):
         new_global = 'global_sheet' in entry
@@ -231,10 +242,14 @@ def build(spec_path, base_rom, root=None, *, rom_role="editable_base"):
             bank_end = (GLOBAL_START+GLOBAL_CAPACITY if (address >> 16) == (GLOBAL_START >> 16)
                         else GLOBAL_OVERFLOW_START+GLOBAL_OVERFLOW_CAPACITY)
             if address + len(stream) > bank_end:
-                address = tail_free_end - len(stream)
-                require(address >= cursor[False],
-                        'source sheet banks $47/$44 and shared $40 tail are full')
-                tail_free_end = address
+                if tail_free_end - len(stream) >= cursor[False]:
+                    tail_free_end -= len(stream)
+                    address = tail_free_end
+                else:
+                    address = spill_cursor
+                    spill_cursor += len(stream)
+                    require(spill_cursor <= MENU_BANK_SPILL_START + MENU_BANK_SPILL_CAPACITY,
+                            'source sheet banks $47/$44, shared $40 tail and $43 spill are full')
             else:
                 cursor[True] = address + len(stream)
         else:
@@ -285,7 +300,7 @@ def asm_text(items):
     flagged = [item for item in items if item.get('flag')]
     lines = ['; GENERATED by Scripts/Generate/sheet_overrides.py. Do not edit.',
              '; Source-owned sprite sheets in audited bank $40 tail; global id = sprite + $73.',
-             '; New globals use bank $47, the $44 reservation, then unused bank $40 tail.',
+             '; New globals use bank $47, the $44 reservation, the $40 tail and $43:A000-$43:BFFF.',
              '; Pointer rows are patched in the relocated arrays, so this file follows Core/gfx_sheet_table.asm.',
              'pushpc', 'org $40D000']
     for item in legacy:
@@ -295,6 +310,8 @@ def asm_text(items):
     # builds keep their size.
     def bank_guard(snes_addr):
         bank = snes_addr >> 16
+        if bank == MENU_BANK_SPILL_START >> 16:
+            return f'assert pc() <= ${MENU_BANK_SPILL_START + MENU_BANK_SPILL_CAPACITY:06X}, "New global sheets crossed bank $43 overflow slot"'
         if bank == (GLOBAL_OVERFLOW_START >> 16):
             limit = GLOBAL_OVERFLOW_START + GLOBAL_OVERFLOW_CAPACITY
             return f'assert pc() <= ${limit:06X}, "New global sheets crossed bank ${bank:02X} overflow slot"'
@@ -454,6 +471,7 @@ def source_metadata(root, *, rom_role="build_output", spec_path=SPEC,
                 owned_region=dict(start='0x40D000', end='0x418000', end_exclusive=True, pc_start='0x205000', pc_end='0x208000', size=CAPACITY),
                 global_region=dict(start='0x478000', end='0x480000', end_exclusive=True, pc_start='0x238000', pc_end='0x240000', size=GLOBAL_CAPACITY, global_sheet_ids='0xDF-0xFE'),
                 global_overflow_region=dict(start='0x448000', end='0x44E000', end_exclusive=True, pc_start='0x220000', pc_end='0x226000', size=GLOBAL_OVERFLOW_CAPACITY, global_sheet_ids='0xDF-0xFE'),
+                global_spill_region=dict(start='0x43A000', end='0x43C000', end_exclusive=True, pc_start='0x21A000', pc_end='0x21C000', size=MENU_BANK_SPILL_CAPACITY, global_sheet_ids='0xDF-0xFE'),
                 window_region=dict(bank='0x5D', start='0x5DFC00', end='0x5DFD80', end_exclusive=True, pc_start='0x2EFC00', pc_end='0x2EFD80', size=WORLD_COUNT*WINDOW_COUNT*3),
                 generated_include=(Path(output)/'sheet_overrides.asm').as_posix())
 

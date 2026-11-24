@@ -1,0 +1,1061 @@
+{
+  "schema_version": 2,
+  "kit_name": "Deku Village V2: 1:1 Capcom Twilight Gnarlwood Mire & Royal Crimson Pagoda",
+  "donors": [
+    "SePH Folder/Christmas_Present_2/_MC Style/minish_forest_01.png",
+    "SePH Folder/Christmas_Present_2/_MC Style/minish_forest_02.png",
+    "SePH Folder/Christmas_Present_2/_MC Style/minish_swamp_01.png",
+    "SePH Folder/Christmas_Present_2/_MC Style/royal_valley.bmp",
+    "vanilla.sfc DW $70 Misery Mire"
+  ],
+  "custom_bg_color": "0x2124",
+  "sheets": {
+    "0xE3": {
+      "slot": 4,
+      "worlds": [
+        2
+      ],
+      "file": "Data/graphics/deku_twilight_mire/gE3.txt",
+      "editable_png": "Data/graphics/deku_twilight_mire/gE3_editable.png",
+      "decoded_sha256": "edfbb791f39fcb01b460c62474cb4134dc0e0e000204388576605f9175329edc",
+      "walk_used": 0,
+      "walk_cap": 9,
+      "solid_used": 28,
+      "solid_cap": 28
+    },
+    "0xF3": {
+      "slot": 5,
+      "worlds": [
+        2
+      ],
+      "file": "Data/graphics/deku_twilight_mire/gF3.txt",
+      "editable_png": "Data/graphics/deku_twilight_mire/gF3_editable.png",
+      "decoded_sha256": "399d65eb787352a3e41387fd0b80af10d5cf6d85e09850548fd85565d544a62a",
+      "walk_used": 0,
+      "walk_cap": 9,
+      "solid_used": 26,
+      "solid_cap": 30
+    },
+    "0xF4": {
+      "slot": 6,
+      "worlds": [
+        2
+      ],
+      "file": "Data/graphics/deku_twilight_mire/gF4.txt",
+      "editable_png": "Data/graphics/deku_twilight_mire/gF4_editable.png",
+      "decoded_sha256": "01d546bb980d313486c692238358994072e1af256936470b870fe6d2fbb0d71a",
+      "walk_used": 10,
+      "walk_cap": 10,
+      "solid_used": 10,
+      "solid_cap": 10
+    },
+    "0xF6": {
+      "slot": 3,
+      "worlds": [
+        2
+      ],
+      "file": "Data/graphics/deku_twilight_mire/gF6.txt",
+      "editable_png": "Data/graphics/deku_twilight_mire/gF6_editable.png",
+      "decoded_sha256": "ec04ab518d41eb76c1733830480db4d34001119052df37dce0d42f4941644da8",
+      "walk_used": 13,
+      "walk_cap": 18,
+      "solid_used": 45,
+      "solid_cap": 45
+    }
+  },
+  "palettes": {
+    "main_0C_deku_twilight": {
+      "slot": 12,
+      "pc": "0x22F5A4",
+      "words": 35,
+      "values": [
+        "0x0C42",
+        "0x1C85",
+        "0x28E8",
+        "0x354B",
+        "0x1D03",
+        "0x2585",
+        "0x41AE",
+        "0x0843",
+        "0x0C88",
+        "0x110E",
+        "0x1DB4",
+        "0x329A",
+        "0x4B5E",
+        "0x2585",
+        "0x0C42",
+        "0x1885",
+        "0x24E8",
+        "0x292B",
+        "0x1D03",
+        "0x2585",
+        "0x3D8D",
+        "0x1062",
+        "0x1CE3",
+        "0x2565",
+        "0x2E08",
+        "0x3AAD",
+        "0x1086",
+        "0x14EB",
+        "0x0C62",
+        "0x10A7",
+        "0x190B",
+        "0x258F",
+        "0x1D03",
+        "0x2585",
+        "0x2E08"
+      ]
+    },
+    "aux1_2C_deku_twilight": {
+      "slot": 44,
+      "pc": "0x22FCF0",
+      "words": 21,
+      "values": [
+        "0x0843",
+        "0x0C6A",
+        "0x1093",
+        "0x155C",
+        "0x3EB9",
+        "0x5F9E",
+        "0x2585",
+        "0x0843",
+        "0x0C88",
+        "0x110E",
+        "0x1DB4",
+        "0x329A",
+        "0x4B5E",
+        "0x2585",
+        "0x0C42",
+        "0x1C86",
+        "0x14EB",
+        "0x19D3",
+        "0x2F1C",
+        "0x1D03",
+        "0x2585"
+      ]
+    },
+    "aux2_2D_deku_twilight": {
+      "slot": 45,
+      "pc": "0x22FD1A",
+      "words": 21,
+      "values": [
+        "0x1061",
+        "0x2523",
+        "0x2D85",
+        "0x3A0A",
+        "0x1E9A",
+        "0x1CC2",
+        "0x479F",
+        "0x0C42",
+        "0x1CA6",
+        "0x2D2A",
+        "0x41CF",
+        "0x1DD3",
+        "0x36B9",
+        "0x3F1D",
+        "0x0C42",
+        "0x1C85",
+        "0x28E8",
+        "0x2585",
+        "0x1D03",
+        "0x2E08",
+        "0x41AE"
+      ]
+    },
+    "row7l_e411_sync": {
+      "words": 7,
+      "values": [
+        "0x1061",
+        "0x1CC2",
+        "0x2523",
+        "0x2D85",
+        "0x1C85",
+        "0x3A0A",
+        "0x28E8"
+      ]
+    }
+  },
+  "palette_sets": {
+    "0x16": {
+      "aux1": "0x2C",
+      "aux2": "0x2D",
+      "anim": "0x07",
+      "maps": [
+        "0xA8",
+        "0xA9"
+      ]
+    }
+  },
+  "map_bindings": {
+    "0xA8": {
+      "main_palette": "0x0C",
+      "palette_set": "0x16",
+      "custom_bg": "0x2124",
+      "eid6_sheets": [
+        "0x3A",
+        "0x3B",
+        "0x3C",
+        "0xF6",
+        "0xE3",
+        "0xF3",
+        "0xF4",
+        "0x5B"
+      ],
+      "gfx_slots": {
+        "3": "0xF6",
+        "4": "0xE3",
+        "5": "0xF3",
+        "6": "0xF4"
+      }
+    },
+    "0xA9": {
+      "main_palette": "0x0C",
+      "palette_set": "0x16",
+      "custom_bg": "0x2124",
+      "eid6_sheets": [
+        "0x3A",
+        "0x3B",
+        "0x3C",
+        "0xF6",
+        "0xE3",
+        "0xF3",
+        "0xF4",
+        "0x5B"
+      ],
+      "gfx_slots": {
+        "3": "0xF6",
+        "4": "0xE3",
+        "5": "0xF3",
+        "6": "0xF4"
+      }
+    }
+  },
+  "tile16_count": 56,
+  "tiles": [
+    {
+      "id": "0x03A7",
+      "name": "pagoda_r0_c0",
+      "pal_row": 2,
+      "walkable": false,
+      "donor": "minish_forest_02 (25..29,15) col0",
+      "quads": [
+        "0x18A0",
+        "0x08C0",
+        "0x18A0",
+        "0x08C1"
+      ]
+    },
+    {
+      "id": "0x08C6",
+      "name": "pagoda_r0_c1",
+      "pal_row": 2,
+      "walkable": false,
+      "donor": "minish_forest_02 (25..29,15) col1",
+      "quads": [
+        "0x08C2",
+        "0x08C3",
+        "0x08C4",
+        "0x08C5"
+      ]
+    },
+    {
+      "id": "0x08C7",
+      "name": "pagoda_r0_c2",
+      "pal_row": 2,
+      "walkable": false,
+      "donor": "minish_forest_02 (25..29,15) col2",
+      "quads": [
+        "0x08C6",
+        "0x48C6",
+        "0x08C7",
+        "0x48C7"
+      ]
+    },
+    {
+      "id": "0x08CB",
+      "name": "pagoda_r0_c3",
+      "pal_row": 2,
+      "walkable": false,
+      "donor": "minish_forest_02 (25..29,15) col1 H-mirror",
+      "quads": [
+        "0x48C3",
+        "0x48C2",
+        "0x48C5",
+        "0x48C4"
+      ]
+    },
+    {
+      "id": "0x08D3",
+      "name": "pagoda_r0_c4",
+      "pal_row": 2,
+      "walkable": false,
+      "donor": "minish_forest_02 (25..29,15) col0 H-mirror",
+      "quads": [
+        "0x48C0",
+        "0x58A0",
+        "0x48C1",
+        "0x58A0"
+      ]
+    },
+    {
+      "id": "0x08D4",
+      "name": "pagoda_r1_c0",
+      "pal_row": 2,
+      "walkable": false,
+      "donor": "minish_forest_02 (12..16,12) col0",
+      "quads": [
+        "0x18A0",
+        "0x08C8",
+        "0x18A0",
+        "0x08C9"
+      ]
+    },
+    {
+      "id": "0x08D5",
+      "name": "pagoda_r1_c1",
+      "pal_row": 2,
+      "walkable": false,
+      "donor": "minish_forest_02 (12..16,12) col1",
+      "quads": [
+        "0x08CA",
+        "0x08CD",
+        "0x08CE",
+        "0x08D0"
+      ]
+    },
+    {
+      "id": "0x098A",
+      "name": "pagoda_r1_c2",
+      "pal_row": 2,
+      "walkable": false,
+      "donor": "minish_forest_02 (12..16,12) col2",
+      "quads": [
+        "0x08D1",
+        "0x48D1",
+        "0x08D2",
+        "0x48D2"
+      ]
+    },
+    {
+      "id": "0x098B",
+      "name": "pagoda_r1_c3",
+      "pal_row": 2,
+      "walkable": false,
+      "donor": "minish_forest_02 (12..16,12) col1 H-mirror",
+      "quads": [
+        "0x48CD",
+        "0x48CA",
+        "0x48D0",
+        "0x48CE"
+      ]
+    },
+    {
+      "id": "0x098C",
+      "name": "pagoda_r1_c4",
+      "pal_row": 2,
+      "walkable": false,
+      "donor": "minish_forest_02 (12..16,12) col0 H-mirror",
+      "quads": [
+        "0x48C8",
+        "0x58A0",
+        "0x48C9",
+        "0x58A0"
+      ]
+    },
+    {
+      "id": "0x098D",
+      "name": "pagoda_r2_c0",
+      "pal_row": 2,
+      "walkable": false,
+      "donor": "minish_forest_02 (12..16,13) col0",
+      "quads": [
+        "0x08D3",
+        "0x08D5",
+        "0x08D7",
+        "0x08D8"
+      ]
+    },
+    {
+      "id": "0x098E",
+      "name": "pagoda_r2_c1",
+      "pal_row": 2,
+      "walkable": false,
+      "donor": "minish_forest_02 (12..16,13) col1",
+      "quads": [
+        "0x08D9",
+        "0x08DA",
+        "0x08DB",
+        "0x08DC"
+      ]
+    },
+    {
+      "id": "0x098F",
+      "name": "pagoda_r2_c2",
+      "pal_row": 2,
+      "walkable": false,
+      "donor": "minish_forest_02 (12..16,13) col2",
+      "quads": [
+        "0x08DE",
+        "0x48DE",
+        "0x08E0",
+        "0x08E0"
+      ]
+    },
+    {
+      "id": "0x09A4",
+      "name": "pagoda_r2_c3",
+      "pal_row": 2,
+      "walkable": false,
+      "donor": "minish_forest_02 (12..16,13) col1 H-mirror",
+      "quads": [
+        "0x48DA",
+        "0x48D9",
+        "0x48DC",
+        "0x48DB"
+      ]
+    },
+    {
+      "id": "0x09A9",
+      "name": "pagoda_r2_c4",
+      "pal_row": 2,
+      "walkable": false,
+      "donor": "minish_forest_02 (12..16,13) col0 H-mirror",
+      "quads": [
+        "0x48D5",
+        "0x48D3",
+        "0x48D8",
+        "0x48D7"
+      ]
+    },
+    {
+      "id": "0x09AD",
+      "name": "pagoda_r3_c0",
+      "pal_row": 2,
+      "walkable": false,
+      "donor": "minish_forest_02 (12..16,14) col0",
+      "quads": [
+        "0x18A0",
+        "0x08E1",
+        "0x18A0",
+        "0x08E2"
+      ]
+    },
+    {
+      "id": "0x09AE",
+      "name": "pagoda_r3_c1",
+      "pal_row": 2,
+      "walkable": false,
+      "donor": "minish_forest_02 (12..16,14) col1",
+      "quads": [
+        "0x08E5",
+        "0x08E6",
+        "0x08E7",
+        "0x08E9"
+      ]
+    },
+    {
+      "id": "0x09B2",
+      "name": "pagoda_r3_c2",
+      "pal_row": 2,
+      "walkable": false,
+      "donor": "minish_forest_02 (12..16,14) col2",
+      "quads": [
+        "0x08EA",
+        "0x08EA",
+        "0x08EB",
+        "0x48EB"
+      ]
+    },
+    {
+      "id": "0x09B3",
+      "name": "pagoda_r3_c3",
+      "pal_row": 2,
+      "walkable": false,
+      "donor": "minish_forest_02 (12..16,14) col1 H-mirror",
+      "quads": [
+        "0x48E6",
+        "0x48E5",
+        "0x48E9",
+        "0x48E7"
+      ]
+    },
+    {
+      "id": "0x09B4",
+      "name": "pagoda_r3_c4",
+      "pal_row": 2,
+      "walkable": false,
+      "donor": "minish_forest_02 (12..16,14) col0 H-mirror",
+      "quads": [
+        "0x48E1",
+        "0x58A0",
+        "0x48E2",
+        "0x58A0"
+      ]
+    },
+    {
+      "id": "0x09B8",
+      "name": "pagoda_r4_c1",
+      "pal_row": 2,
+      "walkable": false,
+      "donor": "minish_forest_02 (13,15) doorway L",
+      "quads": [
+        "0x08F0",
+        "0x08F1",
+        "0x08F2",
+        "0x08F3"
+      ]
+    },
+    {
+      "id": "0x09B9",
+      "name": "pagoda_r4_c2",
+      "pal_row": 2,
+      "walkable": false,
+      "donor": "minish_forest_02 (14,15) portal center",
+      "quads": [
+        "0x08F4",
+        "0x48F4",
+        "0x08EA",
+        "0x08EA"
+      ]
+    },
+    {
+      "id": "0x09BA",
+      "name": "pagoda_r4_c3",
+      "pal_row": 2,
+      "walkable": false,
+      "donor": "minish_forest_02 (13,15) H-mirror",
+      "quads": [
+        "0x48F1",
+        "0x48F0",
+        "0x48F3",
+        "0x48F2"
+      ]
+    },
+    {
+      "id": "0x09BC",
+      "name": "deku_stump_r0_c0",
+      "pal_row": 3,
+      "walkable": false,
+      "donor": "minish_swamp_01 (25,0)",
+      "quads": [
+        "0x18A0",
+        "0x0D98",
+        "0x0DA1",
+        "0x0DA4"
+      ]
+    },
+    {
+      "id": "0x09BD",
+      "name": "deku_stump_r0_c1",
+      "pal_row": 3,
+      "walkable": false,
+      "donor": "minish_swamp_01 (26,0)",
+      "quads": [
+        "0x0DA5",
+        "0x0DAD",
+        "0x0DAE",
+        "0x0DB1"
+      ]
+    },
+    {
+      "id": "0x09BF",
+      "name": "deku_stump_r0_c2",
+      "pal_row": 3,
+      "walkable": false,
+      "donor": "minish_swamp_01 (27,0)",
+      "quads": [
+        "0x0DB5",
+        "0x18A0",
+        "0x0DBD",
+        "0x0DBE"
+      ]
+    },
+    {
+      "id": "0x09C0",
+      "name": "deku_stump_r1_c0",
+      "pal_row": 3,
+      "walkable": false,
+      "donor": "minish_swamp_01 (25,1)",
+      "quads": [
+        "0x0CF5",
+        "0x0CF6",
+        "0x18A0",
+        "0x0CF8"
+      ]
+    },
+    {
+      "id": "0x09C2",
+      "name": "deku_stump_r1_c1",
+      "pal_row": 3,
+      "walkable": false,
+      "donor": "minish_swamp_01 (26,1)",
+      "quads": [
+        "0x0CF9",
+        "0x0CFA",
+        "0x0CFC",
+        "0x0D03"
+      ]
+    },
+    {
+      "id": "0x09CA",
+      "name": "deku_stump_r1_c2",
+      "pal_row": 3,
+      "walkable": false,
+      "donor": "minish_swamp_01 (27,1)",
+      "quads": [
+        "0x0D04",
+        "0x0D05",
+        "0x0D06",
+        "0x18A0"
+      ]
+    },
+    {
+      "id": "0x09DF",
+      "name": "gnarlwood_r0_c0",
+      "pal_row": 4,
+      "walkable": false,
+      "donor": "royal_valley (11,29)",
+      "quads": [
+        "0x18A0",
+        "0x18A0",
+        "0x18A0",
+        "0x1107"
+      ]
+    },
+    {
+      "id": "0x09E0",
+      "name": "gnarlwood_r0_c1",
+      "pal_row": 4,
+      "walkable": false,
+      "donor": "royal_valley (12,29)",
+      "quads": [
+        "0x18A0",
+        "0x18A0",
+        "0x1108",
+        "0x1112"
+      ]
+    },
+    {
+      "id": "0x09E3",
+      "name": "gnarlwood_r0_c2",
+      "pal_row": 4,
+      "walkable": false,
+      "donor": "royal_valley (13,29)",
+      "quads": [
+        "0x18A0",
+        "0x18A0",
+        "0x1114",
+        "0x1115"
+      ]
+    },
+    {
+      "id": "0x09E4",
+      "name": "gnarlwood_r1_c0",
+      "pal_row": 4,
+      "walkable": false,
+      "donor": "royal_valley (11,30)",
+      "quads": [
+        "0x18A0",
+        "0x1116",
+        "0x1117",
+        "0x1118"
+      ]
+    },
+    {
+      "id": "0x09E5",
+      "name": "gnarlwood_r1_c1",
+      "pal_row": 4,
+      "walkable": false,
+      "donor": "royal_valley (12,30)",
+      "quads": [
+        "0x1119",
+        "0x1121",
+        "0x1122",
+        "0x1123"
+      ]
+    },
+    {
+      "id": "0x09E7",
+      "name": "gnarlwood_r1_c2",
+      "pal_row": 4,
+      "walkable": false,
+      "donor": "royal_valley (13,30)",
+      "quads": [
+        "0x1125",
+        "0x1126",
+        "0x1127",
+        "0x1128"
+      ]
+    },
+    {
+      "id": "0x09EC",
+      "name": "gnarlwood_r1_c3",
+      "pal_row": 4,
+      "walkable": false,
+      "donor": "royal_valley (14,30)",
+      "quads": [
+        "0x1129",
+        "0x1132",
+        "0x1133",
+        "0x1135"
+      ]
+    },
+    {
+      "id": "0x09ED",
+      "name": "gnarlwood_r2_c0",
+      "pal_row": 4,
+      "walkable": false,
+      "donor": "royal_valley (11,31)",
+      "quads": [
+        "0x1136",
+        "0x1137",
+        "0x1138",
+        "0x1139"
+      ]
+    },
+    {
+      "id": "0x09EE",
+      "name": "gnarlwood_r2_c1",
+      "pal_row": 4,
+      "walkable": false,
+      "donor": "royal_valley (12,31)",
+      "quads": [
+        "0x1143",
+        "0x1145",
+        "0x1146",
+        "0x1147"
+      ]
+    },
+    {
+      "id": "0x09FA",
+      "name": "gnarlwood_r2_c2",
+      "pal_row": 4,
+      "walkable": false,
+      "donor": "royal_valley (13,31)",
+      "quads": [
+        "0x114A",
+        "0x1155",
+        "0x1156",
+        "0x1157"
+      ]
+    },
+    {
+      "id": "0x09FF",
+      "name": "gnarlwood_r2_c3",
+      "pal_row": 4,
+      "walkable": false,
+      "donor": "royal_valley (14,31)",
+      "quads": [
+        "0x1158",
+        "0x115A",
+        "0x1160",
+        "0x1161"
+      ]
+    },
+    {
+      "id": "0x0A00",
+      "name": "gnarlwood_r3_c0",
+      "pal_row": 4,
+      "walkable": false,
+      "donor": "royal_valley (11,32)",
+      "quads": [
+        "0x1162",
+        "0x1163",
+        "0x1164",
+        "0x1165"
+      ]
+    },
+    {
+      "id": "0x0A08",
+      "name": "gnarlwood_r3_c1",
+      "pal_row": 4,
+      "walkable": false,
+      "donor": "royal_valley (12,32)",
+      "quads": [
+        "0x1166",
+        "0x1167",
+        "0x1168",
+        "0x1169"
+      ]
+    },
+    {
+      "id": "0x0A0C",
+      "name": "gnarlwood_r3_c2",
+      "pal_row": 4,
+      "walkable": false,
+      "donor": "royal_valley (13,32)",
+      "quads": [
+        "0x1170",
+        "0x1171",
+        "0x1173",
+        "0x1174"
+      ]
+    },
+    {
+      "id": "0x0A14",
+      "name": "gnarlwood_r3_c3",
+      "pal_row": 4,
+      "walkable": false,
+      "donor": "royal_valley (14,32)",
+      "quads": [
+        "0x1147",
+        "0x1175",
+        "0x1147",
+        "0x1176"
+      ]
+    },
+    {
+      "id": "0x0A18",
+      "name": "sanct_dais_floor",
+      "pal_row": 6,
+      "walkable": true,
+      "donor": "vanilla_misery_mire_70 (11,15) twilight slate",
+      "quads": [
+        "0x18CB",
+        "0x58CB",
+        "0x98CB",
+        "0x18CC"
+      ]
+    },
+    {
+      "id": "0x0A21",
+      "name": "sanct_dais_rim_h",
+      "pal_row": 6,
+      "walkable": true,
+      "donor": "vanilla_misery_mire_70 (11,19) gold greek-key",
+      "quads": [
+        "0x18CC",
+        "0x18CC",
+        "0x18CF",
+        "0x58CF"
+      ]
+    },
+    {
+      "id": "0x0A22",
+      "name": "sanct_dais_rim_v_l",
+      "pal_row": 6,
+      "walkable": true,
+      "donor": "vanilla_misery_mire_70 (10,15) gold greek-key L",
+      "quads": [
+        "0x58CF",
+        "0x18CC",
+        "0xD8CF",
+        "0x18CC"
+      ]
+    },
+    {
+      "id": "0x0A23",
+      "name": "sanct_dais_rim_v_r",
+      "pal_row": 6,
+      "walkable": true,
+      "donor": "vanilla_misery_mire_70 (10,15) H-mirror R",
+      "quads": [
+        "0x58CC",
+        "0x18CF",
+        "0x58CC",
+        "0x98CF"
+      ]
+    },
+    {
+      "id": "0x0A24",
+      "name": "sanct_steps",
+      "pal_row": 6,
+      "walkable": true,
+      "donor": "vanilla_misery_mire_70 (13,21) carved steps",
+      "quads": [
+        "0x18D4",
+        "0x18D6",
+        "0x18D4",
+        "0x18D6"
+      ]
+    },
+    {
+      "id": "0x0A2C",
+      "name": "boardwalk_h_top",
+      "pal_row": 3,
+      "walkable": true,
+      "donor": "minish_forest_01 (21,8) horizontal bridge top",
+      "quads": [
+        "0x14DD",
+        "0x14DF",
+        "0x0D88",
+        "0x0D8B"
+      ]
+    },
+    {
+      "id": "0x0A2D",
+      "name": "boardwalk_h_bot",
+      "pal_row": 3,
+      "walkable": true,
+      "donor": "minish_forest_01 (21,9) horizontal bridge bot",
+      "quads": [
+        "0x0D93",
+        "0x0D9B",
+        "0x14E4",
+        "0x14E8"
+      ]
+    },
+    {
+      "id": "0x0A34",
+      "name": "woven_deck",
+      "pal_row": 3,
+      "walkable": true,
+      "donor": "minish_swamp_01 (14,4) woven deck",
+      "quads": [
+        "0x0DAA",
+        "0x0DAB",
+        "0x0DAF",
+        "0x0DBA"
+      ]
+    },
+    {
+      "id": "0x0A38",
+      "name": "boardwalk_v_r0_c0",
+      "pal_row": 3,
+      "walkable": true,
+      "donor": "minish_swamp_01 (18,11)",
+      "quads": [
+        "0x0DBB",
+        "0x0DBF",
+        "0x0DBB",
+        "0x0CEC"
+      ]
+    },
+    {
+      "id": "0x0A3A",
+      "name": "boardwalk_v_r0_c1",
+      "pal_row": 3,
+      "walkable": true,
+      "donor": "minish_swamp_01 (19,11)",
+      "quads": [
+        "0x0CED",
+        "0x4CED",
+        "0x0CEE",
+        "0x4CEE"
+      ]
+    },
+    {
+      "id": "0x0A47",
+      "name": "boardwalk_v_r1_c0",
+      "pal_row": 3,
+      "walkable": true,
+      "donor": "minish_swamp_01 (18,12)",
+      "quads": [
+        "0x0DBB",
+        "0x0CEF",
+        "0x0DBB",
+        "0x0CEC"
+      ]
+    },
+    {
+      "id": "0x0A4C",
+      "name": "boardwalk_v_r1_c1",
+      "pal_row": 3,
+      "walkable": true,
+      "donor": "minish_swamp_01 (19,12)",
+      "quads": [
+        "0x0CEE",
+        "0x4CEE",
+        "0x0CEE",
+        "0x0CEE"
+      ]
+    }
+  ],
+  "footprints": {
+    "ROYAL_CRIMSON_PAGODA_5x5": [
+      [
+        "0x03A7",
+        "0x08C6",
+        "0x08C7",
+        "0x08CB",
+        "0x08D3"
+      ],
+      [
+        "0x08D4",
+        "0x08D5",
+        "0x098A",
+        "0x098B",
+        "0x098C"
+      ],
+      [
+        "0x098D",
+        "0x098E",
+        "0x098F",
+        "0x09A4",
+        "0x09A9"
+      ],
+      [
+        "0x09AD",
+        "0x09AE",
+        "0x09B2",
+        "0x09B3",
+        "0x09B4"
+      ],
+      [
+        null,
+        "0x09B8",
+        "0x09B9",
+        "0x09BA",
+        null
+      ]
+    ],
+    "DEKU_STUMP_HUT_3x2": [
+      [
+        "0x09BC",
+        "0x09BD",
+        "0x09BF"
+      ],
+      [
+        "0x09C0",
+        "0x09C2",
+        "0x09CA"
+      ]
+    ],
+    "GNARLWOOD_TREE_4x4": [
+      [
+        "0x09DF",
+        "0x09E0",
+        "0x09E3",
+        null
+      ],
+      [
+        "0x09E4",
+        "0x09E5",
+        "0x09E7",
+        "0x09EC"
+      ],
+      [
+        "0x09ED",
+        "0x09EE",
+        "0x09FA",
+        "0x09FF"
+      ],
+      [
+        "0x0A00",
+        "0x0A08",
+        "0x0A0C",
+        "0x0A14"
+      ]
+    ],
+    "BOARDWALK_V_2x2": [
+      [
+        "0x0A38",
+        "0x0A3A"
+      ],
+      [
+        "0x0A47",
+        "0x0A4C"
+      ]
+    ],
+    "SANCTUARY_AND_BOARDWALK": {
+      "dais_floor": "0x0A18",
+      "dais_rim_h": "0x0A21",
+      "dais_rim_v_l": "0x0A22",
+      "dais_rim_v_r": "0x0A23",
+      "steps": "0x0A24",
+      "boardwalk_h_top": "0x0A2C",
+      "boardwalk_h_bot": "0x0A2D",
+      "woven_deck": "0x0A34"
+    }
+  }
+}

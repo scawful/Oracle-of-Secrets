@@ -141,7 +141,10 @@ def validate_reservation(root, rom):
             match = ORG_BANK_RE.match(line.split(';', 1)[0])
             if match:
                 address = int(match[1], 16) & 0x7FFFFF
-                require(address >> 16 != 0x43, 'another reachable source owns bank $43: '+str(source))
+                if address >> 16 == 0x43:
+                    sheets = (root/'Core/Generated/source_sprite_sheets/sheet_overrides.asm').resolve()
+                    require(source == sheets and 0x43A000 <= address < 0x43C000,
+                            'another reachable source owns bank $43: '+str(source))
     for global_id in range(N):
         address = ptr(rom, global_id)
         require(address & 0x8000 and (address >> 16 & 0x7F) < 0x7E, 'invalid graphics pointer')

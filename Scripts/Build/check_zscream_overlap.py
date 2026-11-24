@@ -17,6 +17,12 @@ from pathlib import Path
 # emitting source as well as the PC range; never exempt an entire bank for all
 # Oracle code. Bounds are inclusive, in unheadered PC offsets.
 OWNED_REGIONS = (
+    # OOSR v2 room $14F. Keep its three pointer rows disjoint from the other
+    # 15 rooms. The default body is above the Bank $22 header allocator limit.
+    ("Dungeons/deku_village_foyer.asm", 0x117E1E, 0x117E1F),
+    ("Dungeons/deku_village_foyer.asm", 0x117E4D, 0x117E4F),
+    ("Dungeons/deku_village_foyer.asm", 0x117E7D, 0x117E7F),
+    ("Dungeons/deku_village_foyer.asm", 0x117E80, 0x117E9F),
     # Scene-only attract cast in zero padding of the custom-ASM bank.
     # The emitting source guards every input word and its exact 8 KiB end.
     ("Dungeons/attract_royal_graphics.asm", 0x1E4000, 0x1E5FFF),
