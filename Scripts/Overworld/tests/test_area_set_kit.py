@@ -20,6 +20,7 @@ import check_overworld_seams as cos  # noqa: E402
 
 LIVE_ROM = Path("/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/rom")
 PRE_CLIFF_FIX_BACKUP = Path("/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/backups/rom.pre-lw-cliff-20-fixes-ec92ae1e.sfc")
+PRE_STRATA_BACKUP = Path("/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/backups/rom.pre-snowpeak-strata-3efb7f4a.sfc")
 BASE_SCRATCH_ROM = Path("/Users/scawful/src/hobby/oracle-of-secrets-scratch/glacia-twinrova-swarm-20261123/snowpeak_redesign/base_14b40265.sfc")
 PROTO_V2_ROM = Path("/Users/scawful/src/hobby/oracle-of-secrets-scratch/glacia-twinrova-swarm-20261123/snowpeak_redesign/snowpeak_volcanic_proto_v2.sfc")
 
@@ -171,21 +172,46 @@ class AreaSetKitTests(unittest.TestCase):
         )
 
     def test_tile8_cliff_pattern_audit(self) -> None:
+        # Live ROM after snowpeak-cliff-strata-v1 has 0 Snowpeak Tile16 internal defects and 0 $03-$07 findings.
         rep8 = ask.audit_cliff_tile8_patterns(self.base_bytes)
         self.assertGreaterEqual(rep8["summary"]["scanned_map_count"], 35)
-        internal_codes = {c["code"] for c in rep8["tile16_internal_checks"]}
-        self.assertTrue(
-            {"SNOW-T16-7C2-BL", "SNOW-T16-7C3-SCRAMBLED", "SNOW-CAVE-HEADER-MIX"}.issubset(internal_codes),
-            internal_codes,
-        )
+        self.assertEqual(rep8["tile16_internal_checks"], [])
+        snow_rep = ask.audit_cliff_tile8_patterns(self.base_bytes, map_ids=list(range(0x03, 0x08)))
+        self.assertEqual(snow_rep["summary"]["finding_count"], 0, snow_rep["findings"])
+
         map_codes = set(rep8["summary"]["by_code"].keys())
         self.assertTrue(
-            {"STRATA-REPEAT-0C9", "STRATA-FOOT-PHASE", "SNOW-WALL-0X7C2", "SNOW-WALL-0X7C3"}.issubset(map_codes),
+            {"STRATA-REPEAT-0C9", "STRATA-FOOT-PHASE"}.issubset(map_codes),
             map_codes,
         )
         self.assertEqual(rep8["seam_scores"]["kalyxo_0x3B"]["clean_0C9_above_158"], 5)
         self.assertEqual(rep8["seam_scores"]["kalyxo_0x3B"]["bad_158_above_0E3"], 11)
         self.assertEqual(rep8["seam_scores"]["snowpeak_0x2D"]["internal_7C3_scrambled"], 13)
+
+        # Deterministically verify the 3 Snowpeak Tile16 detectors without breaking Lyra directory CRCs.
+        import stage_snowpeak_cliff_strata as sscs
+
+        t16_reverted = list(ask.sic.decode_tile16_table(self.base_bytes))
+        for tid, (before_ws, _after_ws) in sscs.TILE16_PATCHES.items():
+            t16_reverted[tid] = before_ws
+        with mock.patch.object(ask.sic, "decode_tile16_table", return_value=t16_reverted):
+            rev_rep = ask.audit_cliff_tile8_patterns(self.base_bytes, map_ids=list(range(0x03, 0x08)))
+        rev_internal = {c["code"] for c in rev_rep["tile16_internal_checks"]}
+        self.assertTrue(
+            {"SNOW-T16-7C2-BL", "SNOW-T16-7C3-SCRAMBLED", "SNOW-CAVE-HEADER-MIX"}.issubset(rev_internal),
+            rev_internal,
+        )
+
+    @unittest.skipUnless(PRE_STRATA_BACKUP.is_file(), "Requires pre-snowpeak-strata backup ROM")
+    def test_snowpeak_strata_detectors_match_pre_fix_backup(self) -> None:
+        rep = ask.audit_cliff_tile8_patterns(PRE_STRATA_BACKUP.read_bytes(), map_ids=list(range(0x03, 0x08)))
+        internal_codes = {c["code"] for c in rep["tile16_internal_checks"]}
+        self.assertTrue(
+            {"SNOW-T16-7C2-BL", "SNOW-T16-7C3-SCRAMBLED", "SNOW-CAVE-HEADER-MIX"}.issubset(internal_codes),
+            internal_codes,
+        )
+        map_codes = set(rep["summary"]["by_code"].keys())
+        self.assertTrue({"SNOW-WALL-0X7C2", "SNOW-WALL-0X7C3"}.issubset(map_codes), map_codes)
 
     @unittest.skipUnless(PRE_CLIFF_FIX_BACKUP.is_file(), "Requires pre-cliff-fix backup ROM")
     def test_fix_lw_cliff_errors_plan_matches_pre_fix_backup(self) -> None:
