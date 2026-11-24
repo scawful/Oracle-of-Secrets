@@ -266,6 +266,12 @@ def observed_changes(before: dict, after: dict) -> list[dict]:
             rising = new_flags[key] & ~old_flags[key] & mask
             if rising:
                 changes.append({"event": f"{key}_bits_set", "mask": rising})
+    if ("maku_tree" in old_flags and "maku_tree" in new_flags
+            and new_flags["maku_tree"] & ~old_flags["maku_tree"] & 1):
+        changes.append({"event": "maku_first_meeting"})
+    if "max_health" in left and "max_health" in right and left["max_health"] != right["max_health"]:
+        changes.append({"event": "max_health_changed",
+                        "previous": left["max_health"], "current": right["max_health"]})
     if ("follower" in old_flags and "follower" in new_flags
             and old_flags["follower"] != new_flags["follower"]):
         changes.append({"event": "follower_changed",

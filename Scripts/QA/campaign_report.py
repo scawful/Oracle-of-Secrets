@@ -272,6 +272,8 @@ EVENT_LABELS = {
     "crystal_bits_set": "Crystal bits set",
     "pendants_bits_set": "Pendant bits set",
     "maku_tree_bits_set": "Maku Seed bit set",
+    "maku_first_meeting": "Maku Tree first-meeting flag set",
+    "max_health_changed": "Maximum health changed",
     "story_bits_set": "Fortress completion bit set",
     "credits_entered": "Entered credits",
     "credits_terminal": "Reached The End screen",
@@ -284,6 +286,8 @@ EVENT_LABELS = {
 
 def observed_event_text(event: dict) -> str:
     text = EVENT_LABELS[event["event"]]
+    if event["event"] == "max_health_changed":
+        return f"{text} from {event['previous']} to {event['current']} HP units"
     if "mask" in event:
         text += f" (`0x{event['mask']:02X}`)"
     if "items" in event:

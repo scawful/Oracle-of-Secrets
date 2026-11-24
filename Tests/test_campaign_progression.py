@@ -19,6 +19,18 @@ def capture(frame=0, *, module=9, sub=0, room=0, area=0x33, game=2, crystals=0, 
 
 
 class ProgressionTests(unittest.TestCase):
+    def test_first_maku_meeting_and_heart_capacity_have_separate_evidence(self):
+        before = capture(flags={"maku_tree": 0}, health=4)
+        after = capture(flags={"maku_tree": 1}, health=4)
+        before["observer"]["max_health"] = after["observer"]["max_health"] = 24
+        self.assertEqual(progress.observed_changes(before, after), [{"event": "maku_first_meeting"}])
+        received = capture(flags={"maku_tree": 1}, health=32)
+        received["observer"]["max_health"] = 32
+        self.assertEqual(progress.observed_changes(after, received),
+                         [{"event": "max_health_changed", "previous": 24, "current": 32}])
+        del before["observer"]["max_health"]
+        self.assertEqual(progress.observed_changes(before, after), [{"event": "maku_first_meeting"}])
+
     def test_observer_is_read_only_and_distinguishes_paired_items(self):
         class Runtime:
             def u8(self, address):
