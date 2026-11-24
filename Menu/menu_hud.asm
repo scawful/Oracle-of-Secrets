@@ -381,23 +381,34 @@ endif
     RTS
 
   .no_equipped_item
+if defined("FORM_HUD_ICONS_DEFINED")
+  JSL FormHud_TryDrawY_Long|$800000 : BCS .after_form_y
+endif
   ; Restore the four empty item-box tiles from hud.tilemap after unmasking
   ; when there is no normal item selected (for example, an old mask-only save).
   LDA.w #$20AA
   STA.l $7EC776 : STA.l $7EC778 : STA.l $7EC7B6 : STA.l $7EC7B8
+.after_form_y
 if !DISABLE_ITEMS == 0
   JSL TradingQuest_UpdateHudSlot_Long
 endif
   RTS
 }
 
-; The item the Y button uses now. While Link wears a mask form (1-4) the Y
-; button runs that form, even after the Y item ($0202) changed: the change
-; back waits while Zora Link is in water, in a doorway or while the menu is
-; locked (MaskControl_CheckYItem). The HUD keeps that mask until the form ends.
+; The item the Y button uses now.
+; With FORM_HUD_ICONS_DEFINED, Option 2 HUD never shows worn mask faces on Y:
+; only Stone Mask ($55) on base/GBC/Mermaid ($00/$06/$0E) stays as $0017;
+; Minish ($05), Farore ($0A), Horse Bow ($01), Jabu Zora Switch Hook and Cursed
+; Deku Ocarina resolve to normal item IDs; forms with Y action abilities or
+; Wolf Shovel return X=0 so HUD_UpdateItemBox draws the ability icon and clears
+; stale Bomb/Arrow ammo counts.
 ; In: 16-bit A/X/Y. Out: X = item ID to draw (Z from X). A is not kept.
 HUD_ItemBoxItem:
 {
+if defined("FORM_HUD_ICONS_DEFINED")
+  JSL FormHud_ItemBoxItem_Long|$800000
+  RTS
+else
   ; Stone uses the cape flag, not CurrentMask (Zora also uses $55).
   LDA.w !CurrentMask : AND.w #$00FF : BEQ .stone_check
   CMP.w #$0006 : BNE .form_check
@@ -427,6 +438,7 @@ endif
   .y_item
   LDX.w $0202
   RTS
+endif
 }
 
 ; Redraw the HUD buffer and upload it on the next NMI, without the template
@@ -826,9 +838,9 @@ HUD_Tilemap:
 
 ; 2-item HUD layout template (HUD_LAYOUT_02/03): magic box cols 18-22, item
 ; box cols 23-29 with the strip glyph $014, no rupee/key cells on rows 1-2.
-; Row 0, cols 18-29: magic box top, item box top.
+; Row 0, cols 18-29: magic box top, item box top (Col 24 = $29FE 'X', Col 27 = $29FF 'Y').
 org $0DFE9B           ; HUD_Tilemap+$24, row 0, col 18
-  dw $200B, $200C, $200C, $200C, $200C, $206C, $206D, $2014, $2014, $2014, $206E, $206F
+  dw $200B, $200C, $200C, $200C, $200C, $206C, $29FE, $2014, $2014, $29FF, $206E, $206F
 ; Row 1, cols 15-16: old rupee icon off.
 org $0DFED5           ; HUD_Tilemap+$5E, row 1, col 15
   dw $207F, $207F

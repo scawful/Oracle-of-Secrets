@@ -171,7 +171,7 @@ def expected(slot, f6, f4, owned, rings, one_ring):
         return [("$012F", EQUIP_CONFIRM)], {"$0207": 0x20}, [("RingMenu_StoreRingToSlotStack", ring)]
     if slot < 0x12:
         song = slot - 0x0B
-        state = {"CurrentSong": song, "SavedOcarinaSong": song, "$0202": 0x0D, "$0207": 0x20}
+        state = {"CurrentSong": song, "SavedOcarinaSong": song, "$0202": 0x0D, "ItemBindingMenuY": 0x0D, "$0207": 0x20}
         return [("$012F", EQUIP_CONFIRM)], state, []
     if not f6 & 0x80:
         return [], {}, []

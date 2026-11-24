@@ -200,14 +200,21 @@ ItemBindings_SyncBottle:
 }
 
 ; C=1 when the prototype may route: a form whose Y uses regular items
-; (MaskBinding_Tick .regular): base Link, Minish (5), GBC (6), Moosh (7),
-; plus mounted Horse (9) for X-Bow and owned Fierce Deity ($0D) for X-Roc's Feather.
+; (MaskBinding_Tick .regular): base Link ($00), Minish ($05), GBC ($06),
+; Playable Farore ($0A), Mermaid ($0E) when Stone Mask ($55) is off,
+; plus mounted Horse ($09) for X-Bow and owned Fierce Deity ($0D) for X-Feather.
+; Moosh ($07) and Stone ($55) are NOT admitted so X stays Map instead of dead-zone.
 ; M8 near helper; A clobbered.
 ItemBindings_Admitted:
 {
-  LDA.l $7E0000+!CurrentMask : BEQ .form_ok
-  CMP.b #$05 : BCC .no
-  CMP.b #$08 : BCC .form_ok
+  LDA.l $7E0000+!CurrentMask
+  BEQ .stone_guard
+  CMP.b #$06 : BEQ .stone_guard
+if defined("MERMAID_FORM_DEFINED")
+  CMP.b #$0E : BEQ .stone_guard
+endif
+  CMP.b #$05 : BEQ .form_ok             ; Minish
+  CMP.b #$0A : BEQ .form_ok             ; Playable Farore
 if defined("EXTRA_MASKS_DEFINED")
   CMP.b #$0D : BNE .not_fd
   LDA.l FierceDeityMaskOwned : CMP.b #$01 : BNE .no
@@ -233,6 +240,8 @@ if !ENABLE_HORSE_FORM == 1
   BRA .form_ok
 endif
   BRA .no
+.stone_guard
+  LDA.l $7E0055 : BNE .no
   .form_ok
   SEC : RTS
   .no
@@ -310,11 +319,13 @@ ItemBindings_ConsumeX:
 }
 
 ; Replaces LDA $F6 : AND #$40 at both native X field-map reads, M8.
-; Zero while the prototype owns X (or Deku owns Shell Tuck); the original bit otherwise.
+; Zero while the prototype owns X (or forms $01..$04 own X abilities); original bit otherwise.
 ItemBindings_MapPress:
 {
 if defined("FORM_ABILITIES_DEFINED")
-  LDA.l $7E0000+!CurrentMask : CMP.b #$01 : BEQ .owned
+  LDA.l $7E0000+!CurrentMask : BEQ .check_owns
+  CMP.b #$05 : BCC .owned
+.check_owns
 endif
   PHX : PHY
   JSR ItemBindings_OwnsX

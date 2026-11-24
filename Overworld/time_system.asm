@@ -202,6 +202,9 @@ HUD_NMIUpload:
 if defined("TRADING_QUEST_CHR_CACHE_DEFINED")
     STA.l HudTradeChrCache
 endif
+if defined("FORM_HUD_CHR_CACHE_DEFINED")
+    STA.l HudActionChrCache
+endif
 if defined("ENABLE_HORSE_FORM")
 if !ENABLE_HORSE_FORM == 1
     LDA.l Horse_HudState : BPL .overlay_ret
@@ -226,6 +229,9 @@ endif
 if defined("TRADING_QUEST_CHR_CACHE_DEFINED")
     STA.l HudTradeChrCache
 endif
+if defined("FORM_HUD_CHR_CACHE_DEFINED")
+    STA.l HudActionChrCache
+endif
     LDA.b $10 : STA.l HudChrContext
   .chr_ctx_ok
 
@@ -235,6 +241,9 @@ endif
     LDA.b #$00 : STA.l HudChrCache              ; hidden HUD: force CHR re-upload on unhide
 if defined("TRADING_QUEST_CHR_CACHE_DEFINED")
     STA.l HudTradeChrCache
+endif
+if defined("FORM_HUD_CHR_CACHE_DEFINED")
+    STA.l HudActionChrCache
 endif
     LDX.w #$C700                                ; hidden HUD: blank cells
   .shown
@@ -281,6 +290,9 @@ if !DISABLE_ITEMS == 0
     JSL TradingQuest_NmiHudChr_Long
 endif
 endif
+endif
+if defined("FORM_HUD_ICONS_DEFINED")
+    JSL FormHud_NmiUpload_Long|$800000
 endif
 if defined("ENABLE_HORSE_FORM")
 if !ENABLE_HORSE_FORM == 1

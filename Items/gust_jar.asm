@@ -2037,6 +2037,9 @@ endif
 if defined("COL21_ITEMS_DEFINED")
     JSL Col21Items_NmiUpload
 endif
+if defined("FORM_ABILITIES_DEFINED")
+    JSL FormAbilities_NmiUpload|$800000
+endif
 if defined("FEATHER_FLIP_DEFINED")
     JML FeatherFlip_NmiUpload
 else

@@ -402,4 +402,7 @@ pushpc
 incsrc "Items/ice_rod.asm"
 %log_end("Items/ice_rod.asm", !LOG_ITEMS)
 incsrc "Items/trading_quest.asm"
+if !DISABLE_MENU == 0
+  incsrc "Menu/hud_form_icons.asm"
+endif
 pullpc

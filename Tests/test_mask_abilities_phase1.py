@@ -321,6 +321,12 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
                 self.assertEqual(f.get(i), 0x50 + i, f"DP ${i:02X} clobbered by VFX OAM render")
             self.assertEqual(f.get(0x0FE2) | (f.get(0x0FE3) << 8), 0x01D0 + 8, "Region B must advance by 2 slots")
             self.assertEqual(f.get(0x0FE4) | (f.get(0x0FE5) << 8), 0x0000 + 24, "Region C must advance by 6 slots")
+            for slot_idx in (0, 1, 2, 3, 4, 5, 0x74, 0x75):
+                self.assertEqual(f.get(0x0A20 + slot_idx) & 0xFC, 0x00, f"Hi-table slot {slot_idx:#x} leaked bits")
+            self.assertEqual(f.get(0x0802), 0xA9)       # Moosh Slam dust cloud
+            self.assertIn(f.get(0x0812), (0xC8, 0xC9)) # Deku Spin leaf
+            self.assertEqual(f.get(0x0813) & 0x0E, 0x02) # Pal 1 green foliage
+            self.assertEqual(f.get(0x09D2), 0xCF)       # Deku Water-Hop mini splash
         finally:
             f.close()
 
@@ -514,8 +520,8 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
             self.assertEqual(_run_until(f, owns_x, db=0x54, long_return=False), "RETURN")
             self.assertFalse(f.cpu.c, "ItemBindings_OwnsX stays Carry-clear for Deku")
 
-            # Zora ($02) without X ability retains vanilla field map ($40)
-            f.put(0x02B2, 0x02)
+            # Form without an X ability (Garo $08) retains vanilla field map ($40)
+            f.put(0x02B2, 0x08)
             self.assertEqual(_run_until(f, map_press, db=0x07), "RETURN")
             self.assertEqual(f.cpu.a & 0xFF, 0x40)
         finally:
