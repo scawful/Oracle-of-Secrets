@@ -1,0 +1,1253 @@
+{
+  "schema": "oos.d7_polish_spec.v1",
+  "dungeon": "D7",
+  "name": "Dragon Ship (Dread Galleon) Full Encounter & Port Polish",
+  "c3_c4_scripts": [
+    "Scripts/Proposals/stage_ship_c3_somaria_deck.py",
+    "Scripts/Proposals/stage_ship_c4_stepped_hold.py"
+  ],
+  "room_order": [
+    "0x0A1",
+    "0x0A2",
+    "0x0B1",
+    "0x0B2",
+    "0x0C1",
+    "0x0C2",
+    "0x0D6",
+    "0x0D5",
+    "0x0A5",
+    "0x0C3",
+    "0x0C5"
+  ],
+  "rooms": {
+    "0x0A1": {
+      "source": "hold_clean_pass",
+      "header": {
+        "blockset": 3,
+        "palette": "0x1F"
+      },
+      "remove_keys": [
+        "070@14,8",
+        "071@13,8",
+        "071@18,8",
+        "033@14,15",
+        "034@18,14",
+        "034@14,19",
+        "033@38,15",
+        "034@38,19",
+        "034@38,14",
+        "039@38,11",
+        "087@44,18",
+        "087@50,18",
+        "038@18,6",
+        "038@12,6"
+      ],
+      "place": [
+        {
+          "id": "0x120",
+          "x": 10,
+          "y": 6,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0x120",
+          "x": 20,
+          "y": 6,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0xFDE",
+          "x": 18,
+          "y": 20,
+          "size": 11,
+          "layer": 0
+        },
+        {
+          "id": "0xFDE",
+          "x": 20,
+          "y": 20,
+          "size": 11,
+          "layer": 0
+        },
+        {
+          "id": "0x121",
+          "x": 38,
+          "y": 8,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0x121",
+          "x": 40,
+          "y": 8,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0xFDE",
+          "x": 52,
+          "y": 8,
+          "size": 11,
+          "layer": 0
+        },
+        {
+          "id": "0xFDE",
+          "x": 54,
+          "y": 8,
+          "size": 11,
+          "layer": 0
+        },
+        {
+          "id": "0x121",
+          "x": 6,
+          "y": 44,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0x121",
+          "x": 6,
+          "y": 46,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0xFDE",
+          "x": 18,
+          "y": 54,
+          "size": 11,
+          "layer": 0
+        },
+        {
+          "id": "0xFDE",
+          "x": 16,
+          "y": 54,
+          "size": 11,
+          "layer": 0
+        }
+      ]
+    },
+    "0x0A2": {
+      "source": "hold_clean_pass",
+      "header": {
+        "blockset": 3,
+        "palette": "0x1F"
+      },
+      "remove_keys": [
+        "124@22,15",
+        "13E@40,21",
+        "13E@50,21",
+        "13C@20,34",
+        "13F@44,8",
+        "124@42,8",
+        "124@50,8"
+      ],
+      "place": [
+        {
+          "id": "0x121",
+          "x": 23,
+          "y": 16,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0xFDC",
+          "x": 40,
+          "y": 8,
+          "size": 3,
+          "layer": 0
+        },
+        {
+          "id": "0xFDC",
+          "x": 50,
+          "y": 8,
+          "size": 3,
+          "layer": 0
+        },
+        {
+          "id": "0x120",
+          "x": 42,
+          "y": 13,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0x120",
+          "x": 53,
+          "y": 13,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0x121",
+          "x": 39,
+          "y": 20,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0x121",
+          "x": 55,
+          "y": 20,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0xFDE",
+          "x": 39,
+          "y": 22,
+          "size": 11,
+          "layer": 0
+        },
+        {
+          "id": "0xFDE",
+          "x": 55,
+          "y": 22,
+          "size": 11,
+          "layer": 0
+        },
+        {
+          "id": "0x121",
+          "x": 6,
+          "y": 46,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0x121",
+          "x": 6,
+          "y": 48,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0x121",
+          "x": 56,
+          "y": 46,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0x121",
+          "x": 56,
+          "y": 48,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0xFDE",
+          "x": 44,
+          "y": 54,
+          "size": 11,
+          "layer": 0
+        },
+        {
+          "id": "0xFDE",
+          "x": 42,
+          "y": 54,
+          "size": 11,
+          "layer": 0
+        }
+      ]
+    },
+    "0x0B1": {
+      "source": "hold_clean_pass",
+      "header": {
+        "blockset": 3,
+        "palette": "0x1F"
+      },
+      "remove_keys": [
+        "13F@12,44",
+        "070@14,48",
+        "070@14,54",
+        "071@13,51",
+        "071@18,51",
+        "0BC@14,48"
+      ],
+      "place": [
+        {
+          "id": "0xFDC",
+          "x": 12,
+          "y": 41,
+          "size": 3,
+          "layer": 0
+        },
+        {
+          "id": "0xFAF",
+          "x": 21,
+          "y": 41,
+          "size": 15,
+          "layer": 0
+        },
+        {
+          "id": "0xFDE",
+          "x": 6,
+          "y": 50,
+          "size": 11,
+          "layer": 0
+        },
+        {
+          "id": "0xFDE",
+          "x": 24,
+          "y": 50,
+          "size": 11,
+          "layer": 0
+        },
+        {
+          "id": "0x121",
+          "x": 10,
+          "y": 54,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0x121",
+          "x": 18,
+          "y": 54,
+          "size": 0,
+          "layer": 0
+        }
+      ]
+    },
+    "0x0B2": {
+      "source": "hold_clean_pass",
+      "header": {
+        "blockset": 3,
+        "palette": "0x1F"
+      },
+      "remove_keys": [
+        "070@46,30",
+        "13F@44,13",
+        "070@46,17",
+        "071@45,20",
+        "071@50,20",
+        "071@50,39",
+        "071@45,39",
+        "03D@44,26"
+      ],
+      "place": [
+        {
+          "id": "0xFDE",
+          "x": 39,
+          "y": 18,
+          "size": 11,
+          "layer": 0
+        },
+        {
+          "id": "0xFDE",
+          "x": 56,
+          "y": 18,
+          "size": 11,
+          "layer": 0
+        },
+        {
+          "id": "0x121",
+          "x": 39,
+          "y": 24,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0x121",
+          "x": 56,
+          "y": 24,
+          "size": 0,
+          "layer": 0
+        }
+      ]
+    },
+    "0x0C1": {
+      "source": "hold_clean_pass",
+      "header": {
+        "blockset": 3,
+        "palette": "0x1F"
+      },
+      "remove_keys": [
+        "071@18,42",
+        "034@23,46",
+        "13F@6,42",
+        "13F@50,42",
+        "033@14,47",
+        "13E@13,53",
+        "13E@21,53",
+        "13E@44,53",
+        "13E@36,53",
+        "13E@29,53",
+        "13C@20,38",
+        "034@42,46",
+        "034@39,51",
+        "034@20,51",
+        "071@13,40",
+        "034@14,51",
+        "034@18,46",
+        "070@14,40",
+        "070@14,8",
+        "070@14,18",
+        "071@13,8",
+        "071@18,8"
+      ],
+      "place": [
+        {
+          "id": "0x128",
+          "x": 8,
+          "y": 42,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0x128",
+          "x": 48,
+          "y": 42,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0x121",
+          "x": 10,
+          "y": 52,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0x121",
+          "x": 12,
+          "y": 52,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0xFDE",
+          "x": 50,
+          "y": 52,
+          "size": 11,
+          "layer": 0
+        },
+        {
+          "id": "0xFDE",
+          "x": 52,
+          "y": 52,
+          "size": 11,
+          "layer": 0
+        },
+        {
+          "id": "0x120",
+          "x": 26,
+          "y": 44,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0x120",
+          "x": 36,
+          "y": 44,
+          "size": 0,
+          "layer": 0
+        }
+      ]
+    },
+    "0x0C2": {
+      "source": "hold_clean_pass",
+      "header": {
+        "blockset": 3,
+        "palette": "0x1F"
+      },
+      "remove_keys": [
+        "13F@39,20",
+        "13F@49,20",
+        "13E@38,40",
+        "13E@52,40",
+        "129@37,8",
+        "129@54,8",
+        "071@45,8",
+        "071@50,8",
+        "070@46,8",
+        "071@45,27",
+        "071@50,27",
+        "13E@13,39",
+        "13E@13,21",
+        "13E@13,34",
+        "13E@13,26",
+        "033@6,47",
+        "034@6,46",
+        "034@27,46",
+        "034@21,46",
+        "034@6,51",
+        "034@32,51",
+        "071@50,40",
+        "034@23,51"
+      ],
+      "place": [
+        {
+          "id": "0xFDC",
+          "x": 38,
+          "y": 8,
+          "size": 3,
+          "layer": 0
+        },
+        {
+          "id": "0xFDC",
+          "x": 50,
+          "y": 8,
+          "size": 3,
+          "layer": 0
+        },
+        {
+          "id": "0x121",
+          "x": 42,
+          "y": 14,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0x121",
+          "x": 50,
+          "y": 14,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0x121",
+          "x": 6,
+          "y": 32,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0x121",
+          "x": 6,
+          "y": 36,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0xFDE",
+          "x": 6,
+          "y": 52,
+          "size": 11,
+          "layer": 0
+        },
+        {
+          "id": "0xFDE",
+          "x": 8,
+          "y": 52,
+          "size": 11,
+          "layer": 0
+        }
+      ]
+    },
+    "0x0D6": {
+      "source": "rest_clean_pass",
+      "header": {
+        "blockset": 3,
+        "palette": "0x05"
+      },
+      "remove_keys": [
+        "13E@52,47",
+        "13E@38,47",
+        "13E@20,42",
+        "13E@20,47",
+        "13E@52,42",
+        "13E@38,42",
+        "083@5,41",
+        "083@5,53"
+      ],
+      "place": [
+        {
+          "id": "0x121",
+          "x": 16,
+          "y": 40,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0x121",
+          "x": 18,
+          "y": 40,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0x121",
+          "x": 12,
+          "y": 52,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0x121",
+          "x": 14,
+          "y": 52,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0xFDE",
+          "x": 50,
+          "y": 40,
+          "size": 11,
+          "layer": 0
+        },
+        {
+          "id": "0xFDE",
+          "x": 52,
+          "y": 40,
+          "size": 11,
+          "layer": 0
+        },
+        {
+          "id": "0x121",
+          "x": 50,
+          "y": 50,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0x121",
+          "x": 52,
+          "y": 50,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0x120",
+          "x": 22,
+          "y": 46,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0x120",
+          "x": 40,
+          "y": 46,
+          "size": 0,
+          "layer": 0
+        }
+      ]
+    },
+    "0x0D5": {
+      "source": "rest_clean_pass",
+      "header": {
+        "blockset": 3,
+        "palette": "0x05"
+      },
+      "remove_keys": [
+        "13C@20,33",
+        "13E@22,42",
+        "13E@22,53",
+        "13E@36,53",
+        "13E@36,42",
+        "124@50,41",
+        "124@50,53",
+        "083@9,41",
+        "083@9,52",
+        "084@56,41",
+        "076@6,41",
+        "076@6,52"
+      ],
+      "place": [
+        {
+          "id": "0xFDC",
+          "x": 14,
+          "y": 6,
+          "size": 3,
+          "layer": 0
+        },
+        {
+          "id": "0x121",
+          "x": 54,
+          "y": 16,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0x121",
+          "x": 54,
+          "y": 18,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0xFDE",
+          "x": 50,
+          "y": 41,
+          "size": 11,
+          "layer": 0
+        },
+        {
+          "id": "0xFDE",
+          "x": 52,
+          "y": 41,
+          "size": 11,
+          "layer": 0
+        },
+        {
+          "id": "0x121",
+          "x": 50,
+          "y": 53,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0x121",
+          "x": 52,
+          "y": 53,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0x121",
+          "x": 18,
+          "y": 42,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0x121",
+          "x": 18,
+          "y": 53,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0x121",
+          "x": 42,
+          "y": 42,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0x121",
+          "x": 42,
+          "y": 53,
+          "size": 0,
+          "layer": 0
+        }
+      ],
+      "replace_exact": [
+        {
+          "old": {
+            "id": "0x001",
+            "x": 44,
+            "y": 33,
+            "size": 7,
+            "layer": 0
+          },
+          "new": {
+            "id": "0x001",
+            "x": 38,
+            "y": 33,
+            "size": 10,
+            "layer": 0
+          }
+        },
+        {
+          "old": {
+            "id": "0x003",
+            "x": 13,
+            "y": 36,
+            "size": 3,
+            "layer": 0
+          },
+          "new": {
+            "id": "0x003",
+            "x": 13,
+            "y": 36,
+            "size": 6,
+            "layer": 0
+          }
+        },
+        {
+          "old": {
+            "id": "0x0C4",
+            "x": 28,
+            "y": 40,
+            "size": 4,
+            "layer": 0
+          },
+          "new": {
+            "id": "0x0C4",
+            "x": 24,
+            "y": 40,
+            "size": 12,
+            "layer": 0
+          }
+        },
+        {
+          "old": {
+            "id": "0x0C4",
+            "x": 28,
+            "y": 54,
+            "size": 4,
+            "layer": 0
+          },
+          "new": {
+            "id": "0x0C4",
+            "x": 24,
+            "y": 54,
+            "size": 12,
+            "layer": 0
+          }
+        },
+        {
+          "old": {
+            "id": "0x0C4",
+            "x": 20,
+            "y": 45,
+            "size": 1,
+            "layer": 0
+          },
+          "new": {
+            "id": "0x0C4",
+            "x": 20,
+            "y": 42,
+            "size": 3,
+            "layer": 0
+          }
+        },
+        {
+          "old": {
+            "id": "0x0C4",
+            "x": 40,
+            "y": 45,
+            "size": 1,
+            "layer": 0
+          },
+          "new": {
+            "id": "0x0C4",
+            "x": 40,
+            "y": 42,
+            "size": 3,
+            "layer": 0
+          }
+        }
+      ]
+    },
+    "0x0A5": {
+      "source": "rest_fuller_pass",
+      "header": {
+        "tag2": "0x0A"
+      },
+      "remove_keys": [],
+      "place": [
+        {
+          "id": "0xFDE",
+          "x": 44,
+          "y": 10,
+          "size": 11,
+          "layer": 0
+        },
+        {
+          "id": "0xFDE",
+          "x": 48,
+          "y": 10,
+          "size": 11,
+          "layer": 0
+        },
+        {
+          "id": "0x120",
+          "x": 47,
+          "y": 19,
+          "size": 0,
+          "layer": 0
+        }
+      ]
+    },
+    "0x0C3": {
+      "source": "rest_fuller_pass",
+      "header": {},
+      "remove_keys": [
+        "070@46,8"
+      ],
+      "place": [
+        {
+          "id": "0x127",
+          "x": 6,
+          "y": 45,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0x127",
+          "x": 12,
+          "y": 45,
+          "size": 0,
+          "layer": 0
+        },
+        {
+          "id": "0xFAF",
+          "x": 6,
+          "y": 38,
+          "size": 15,
+          "layer": 0
+        }
+      ]
+    },
+    "0x0C5": {
+      "source": "crew_berth_galley_preserved",
+      "header": {},
+      "remove_keys": [],
+      "replace_exact": [
+        {
+          "old": {
+            "id": "0x093",
+            "x": 10,
+            "y": 40,
+            "size": 9,
+            "layer": 0
+          },
+          "new": {
+            "id": "0x093",
+            "x": 10,
+            "y": 40,
+            "size": 4,
+            "layer": 0
+          }
+        }
+      ],
+      "place": []
+    }
+  },
+  "sprite_edits": {
+    "0x0A2": {
+      "replace": [
+        {
+          "x": 10,
+          "y": 11,
+          "old_id": "0xA4",
+          "new_id": "0xA7",
+          "note": "PolsVoice -> Stalfos (sheet 0x92)"
+        },
+        {
+          "x": 22,
+          "y": 25,
+          "old_id": "0xA4",
+          "new_id": "0x4E",
+          "note": "PolsVoice -> Popo (sheet 0x93)"
+        }
+      ]
+    },
+    "0x0A5": {
+      "remove": [
+        {
+          "x": 23,
+          "y": 8,
+          "id": "0x8A",
+          "note": "SpikeBlock clutter"
+        },
+        {
+          "x": 13,
+          "y": 23,
+          "id": "0x43",
+          "note": "RedSpearSoldier sheet 0xBC mismatch"
+        },
+        {
+          "x": 21,
+          "y": 23,
+          "id": "0x41",
+          "note": "BlueSoldier sheet 0xBC mismatch"
+        },
+        {
+          "x": 3,
+          "y": 23,
+          "id": "0x42",
+          "note": "GreenSoldier sheet 0xBC mismatch"
+        },
+        {
+          "x": 5,
+          "y": 12,
+          "id": "0x1E",
+          "note": "Unused PegSwitch"
+        }
+      ]
+    },
+    "0x0B1": {
+      "replace": [
+        {
+          "x": 5,
+          "y": 26,
+          "old_id": "0xA4",
+          "new_id": "0xA7",
+          "note": "PolsVoice -> Stalfos (sheet 0x92)"
+        },
+        {
+          "x": 19,
+          "y": 4,
+          "old_id": "0xA4",
+          "new_id": "0x8F",
+          "note": "PolsVoice -> Blob (sheet 0x80)"
+        },
+        {
+          "x": 23,
+          "y": 24,
+          "old_id": "0xA4",
+          "new_id": "0x85",
+          "note": "PolsVoice -> YellowStalfos (sheet 0x9C)"
+        },
+        {
+          "x": 11,
+          "y": 24,
+          "old_id": "0x43",
+          "new_id": "0xA7",
+          "note": "RedSpearSoldier -> Stalfos (sheet 0x92)"
+        },
+        {
+          "x": 24,
+          "y": 18,
+          "old_id": "0x43",
+          "new_id": "0xA7",
+          "note": "RedSpearSoldier -> Stalfos (preserves 0xFE SK drop)"
+        }
+      ]
+    },
+    "0x0B3": {
+      "replace": [
+        {
+          "x": 15,
+          "y": 16,
+          "old_id": "0xA4",
+          "new_id": "0x8B",
+          "note": "PolsVoice -> Gibdo (sheet 0x98)"
+        }
+      ]
+    },
+    "0x0B5": {
+      "replace": [
+        {
+          "x": 27,
+          "y": 6,
+          "old_id": "0xA4",
+          "new_id": "0xA7",
+          "note": "PolsVoice -> Stalfos (sheet 0x92)"
+        },
+        {
+          "x": 23,
+          "y": 22,
+          "old_id": "0x9B",
+          "new_id": "0x6F",
+          "note": "Wizzrobe -> Keese (sheet 0x9A)"
+        }
+      ]
+    },
+    "0x0C1": {
+      "replace": [
+        {
+          "x": 4,
+          "y": 4,
+          "old_id": "0xA4",
+          "new_id": "0xA7",
+          "note": "PolsVoice -> Stalfos (sheet 0x92)"
+        },
+        {
+          "x": 19,
+          "y": 23,
+          "old_id": "0xA4",
+          "new_id": "0x8F",
+          "note": "PolsVoice -> Blob (sheet 0x91)"
+        },
+        {
+          "x": 21,
+          "y": 6,
+          "old_id": "0xA4",
+          "new_id": "0xA7",
+          "note": "PolsVoice -> Stalfos (sheet 0x92)"
+        },
+        {
+          "x": 11,
+          "y": 4,
+          "old_id": "0x9B",
+          "new_id": "0x83",
+          "note": "Wizzrobe -> GreenEyegore (sheet 0xA1)"
+        },
+        {
+          "x": 23,
+          "y": 10,
+          "old_id": "0x9B",
+          "new_id": "0x84",
+          "note": "Wizzrobe -> RedEyegore (sheet 0xA1)"
+        }
+      ]
+    },
+    "0x0C3": {
+      "replace": [
+        {
+          "x": 6,
+          "y": 24,
+          "old_id": "0xA4",
+          "new_id": "0xA7",
+          "note": "PolsVoice -> Stalfos (sheet 0x92)"
+        },
+        {
+          "x": 24,
+          "y": 8,
+          "old_id": "0xA4",
+          "new_id": "0x8B",
+          "note": "PolsVoice -> Gibdo (sheet 0x98)"
+        }
+      ]
+    },
+    "0x0C5": {
+      "replace": [
+        {
+          "x": 24,
+          "y": 6,
+          "old_id": "0xA4",
+          "new_id": "0x8F",
+          "note": "PolsVoice -> Blob (sheet 0x80)"
+        },
+        {
+          "x": 14,
+          "y": 24,
+          "old_id": "0x43",
+          "new_id": "0xA7",
+          "note": "RedSpearSoldier -> Stalfos (sheet 0x92)"
+        },
+        {
+          "x": 9,
+          "y": 8,
+          "old_id": "0x43",
+          "new_id": "0x85",
+          "note": "RedSpearSoldier -> YellowStalfos (preserves 0xFE SK drop)"
+        }
+      ]
+    },
+    "0x0C6": {
+      "replace": [
+        {
+          "x": 8,
+          "y": 23,
+          "old_id": "0xA4",
+          "new_id": "0x91",
+          "note": "PolsVoice -> StalfosKnight (sheet 0x93)"
+        },
+        {
+          "x": 24,
+          "y": 20,
+          "old_id": "0x9B",
+          "new_id": "0x6F",
+          "note": "Wizzrobe -> Keese (sheet 0x9A)"
+        }
+      ]
+    },
+    "0x0C7": {
+      "replace": [
+        {
+          "x": 4,
+          "y": 5,
+          "old_id": "0xA4",
+          "new_id": "0xA7",
+          "note": "PolsVoice -> Stalfos (sheet 0x92)"
+        },
+        {
+          "x": 24,
+          "y": 11,
+          "old_id": "0x9B",
+          "new_id": "0x6F",
+          "note": "Wizzrobe -> Keese (sheet 0x9A)"
+        }
+      ]
+    },
+    "0x0D5": {
+      "replace": [
+        {
+          "x": 8,
+          "y": 21,
+          "old_id": "0x43",
+          "new_id": "0x85",
+          "note": "RedSpearSoldier -> YellowStalfos (sheet 0x9C)"
+        },
+        {
+          "x": 8,
+          "y": 26,
+          "old_id": "0x41",
+          "new_id": "0xA7",
+          "note": "BlueSoldier -> Stalfos (sheet 0x92)"
+        }
+      ]
+    },
+    "0x0D6": {
+      "replace": [
+        {
+          "x": 25,
+          "y": 23,
+          "old_id": "0xA4",
+          "new_id": "0xA7",
+          "note": "PolsVoice -> Stalfos (sheet 0x92)"
+        },
+        {
+          "x": 5,
+          "y": 6,
+          "old_id": "0xA4",
+          "new_id": "0x85",
+          "note": "PolsVoice -> YellowStalfos (sheet 0x9C)"
+        },
+        {
+          "x": 8,
+          "y": 25,
+          "old_id": "0xA4",
+          "new_id": "0x8F",
+          "note": "PolsVoice -> Blob (sheet 0x80)"
+        }
+      ]
+    }
+  },
+  "key_drops_expected": {
+    "0x0A1": [
+      {
+        "id": "0x84",
+        "x": 7,
+        "y": 22,
+        "drop": "0xFE"
+      }
+    ],
+    "0x0A2": [
+      {
+        "id": "0x91",
+        "x": 24,
+        "y": 6,
+        "drop": "0xFD"
+      }
+    ],
+    "0x0A5": [
+      {
+        "id": "0x9B",
+        "x": 26,
+        "y": 5,
+        "drop": "0xFE"
+      }
+    ],
+    "0x0B1": [
+      {
+        "id": "0xA7",
+        "x": 24,
+        "y": 18,
+        "drop": "0xFE"
+      }
+    ],
+    "0x0B2": [
+      {
+        "id": "0x91",
+        "x": 10,
+        "y": 24,
+        "drop": "0xFE"
+      }
+    ],
+    "0x0B6": [
+      {
+        "id": "0xC7",
+        "x": 12,
+        "y": 5,
+        "drop": "0xFE"
+      }
+    ],
+    "0x0C5": [
+      {
+        "id": "0x85",
+        "x": 9,
+        "y": 8,
+        "drop": "0xFE"
+      }
+    ]
+  }
+}
