@@ -296,6 +296,9 @@ def execute_loop(runtime: LakeSnesRuntime, out: Path, run: dict, *, choose=None,
 
         def stop_after_planning():
             if prior_memory is not None:
+                consultation = director.memory.get("local_consult")
+                if consultation is not None:
+                    prior_memory["local_consult"] = consultation
                 director.memory.clear()
                 director.memory.update(prior_memory)
             stop_at_budget()
@@ -308,7 +311,26 @@ def execute_loop(runtime: LakeSnesRuntime, out: Path, run: dict, *, choose=None,
                 if director.config["mode"] == "first-time":
                     pick = director.vision(observation, history, timeout, director.config["objective"])
                 else:
+                    consult_enabled = bool(director.config.get("consult"))
+                    pre_plan = deepcopy(director.memory) if consult_enabled else None
                     pick = director.informed(runtime, before, observation, history, capacity, timeout)
+                    if consult_enabled:
+                        from campaign_consult import next_decision
+                        alternate, receipt = next_decision(
+                            director.config, director.memory, run["steps"], before, baseline=pick,
+                            out=out, seconds_left=deadline - time.monotonic(),
+                        )
+                        if receipt is not None:
+                            detail["consultation"] = {**receipt, "source_selected": alternate is not None}
+                        if alternate is not None:
+                            consultation = director.memory["local_consult"]
+                            director.memory.clear()
+                            director.memory.update(pre_plan)
+                            director.memory["local_consult"] = consultation
+                            motor = director.memory.get("motor")
+                            if isinstance(motor, dict):
+                                motor.pop("pending", None)
+                            pick = alternate
                 if time.monotonic() >= deadline:
                     raise PlanningBudgetExpired("Campaign planning reached the wall budget")
                 if pick.get("status") in ("reached", "blocked"):
@@ -322,7 +344,7 @@ def execute_loop(runtime: LakeSnesRuntime, out: Path, run: dict, *, choose=None,
                 if any(type(t) is not int for t in (hold, release)) or not 1 <= hold <= 600 or not 0 <= release <= 600:
                     raise ValueError("Campaign policy returned invalid frame timing")
                 schedule = timing(pick, director.config["profile"], director.memory, capacity)
-                detail = {"skill": pick["skill"]}
+                detail["skill"] = pick["skill"]
                 if pick.get("evidence"):
                     detail["evidence"] = pick["evidence"]
             elif choose is None:
@@ -485,6 +507,9 @@ def worker(args: argparse.Namespace, out: Path) -> int:
         if runtime is not None:
             run["frames_run"] = runtime.frames_run
         run["wall_seconds"] = round(time.monotonic() - started, 3)
+        from campaign_consult import AUDIT_NAME
+        if (out / AUDIT_NAME).is_file():
+            run["consultation_audit"] = AUDIT_NAME
         campaign_journal.write(out, run, "final")
     return 0 if run["status"] == "complete" else 1
 
@@ -497,6 +522,10 @@ def supervisor(args: argparse.Namespace, original: list[str]) -> int:
     sram_bytes = read_source(args.sram, 1024 * 1024) if args.sram else None
     from campaign_director import options, policy_key
     config = options(args) if args.mode in ("first-time", "informed") else None
+    from campaign_consult import config_from_args
+    consult = config_from_args(args)
+    if consult is not None:
+        config["consult"] = consult
     key = policy_key(config) if config else None
     memory = {}
     history = []
@@ -624,6 +653,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
                         help="Retain actual cartridge SRAM from the end of the run")
     from campaign_director import add_options
     add_options(parser)
+    from campaign_consult import add_options as add_consult_options, config_from_args
+    add_consult_options(parser)
     parser.add_argument("--perception", choices=("vision", "ocr"), default="vision")
     parser.add_argument("--script", help="Comma-separated scripted controls (default: built-in smoke)")
     parser.add_argument("--endpoint", default="")
@@ -663,6 +694,10 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         parser.error("Internal worker deadline requires worker mode")
     if args._worker and args.out is None:
         parser.error("Internal worker requires a run directory")
+    try:
+        config_from_args(args)
+    except ValueError as error:
+        parser.error(str(error))
     return args
 
 

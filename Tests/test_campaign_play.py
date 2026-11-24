@@ -76,6 +76,38 @@ class CampaignPlayTest(unittest.TestCase):
         self.assertTrue((self.out / event["after"]["image"]).is_file())
         self.assertEqual(json.loads((self.out / "run.json").read_text())["steps"][0], event)
 
+    def test_informed_consult_executes_one_bounded_action_and_keeps_policy_memory_honest(self):
+        from campaign_consult import AUDIT_NAME, campaign_model
+
+        run = self.run_fixture(decisions=2)
+        director = Mock()
+        director.milestone.return_value = None
+        director.memory = {"baseline_probes": 0}
+        director.config = {"mode": "informed", "objective": "Find village cave", "profile": "average",
+                           "route": [], "consult": {"model": "advisor", "endpoint": "http://127.0.0.1",
+                                                     "budget": 1, "timeout": 3, "stall_decisions": 0,
+                                                     "beat_start": True}}
+
+        def plan(*args):
+            director.memory["baseline_probes"] += 1
+            return {"action": "down", "expectation": "move", "cue": "informed route",
+                    "hold_frames": 4, "release_frames": 2, "skill": "walk"}
+
+        director.informed.side_effect = plan
+        state = dict.fromkeys(play.STATE_KEYS, 0) | {"module": 9, "area": 0x23, "bright_q": 15}
+        answer = {"action": "up", "cue": "Test the north approach", "expectation": "A different position"}
+        with patch.object(self.runtime, "probe", return_value=state), \
+             patch.object(campaign_model, "chat_json", return_value=answer) as chat:
+            play.execute_loop(self.runtime, self.out, run, director=director,
+                              deadline=time.monotonic() + 3)
+        self.assertEqual([step["action"] for step in run["steps"]], ["up", "down"])
+        self.assertEqual(run["steps"][0]["consultation"]["trigger"], "beat_start")
+        self.assertTrue(run["steps"][0]["consultation"]["source_selected"])
+        self.assertEqual(director.memory["baseline_probes"], 1)
+        self.assertEqual(chat.call_count, 1)
+        self.assertTrue((self.out / AUDIT_NAME).is_file())
+        self.assertIn((6, "UP"), self.runtime.inputs)
+
     def test_model_reads_only_keyframes_and_decision_history(self):
         observations = []
         run = self.run_fixture(decisions=2)

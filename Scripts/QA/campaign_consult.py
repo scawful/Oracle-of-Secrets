@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
+import math
 import os
 from pathlib import Path
 
 if __package__:
-    from . import campaign_report as report
+    from . import campaign_model, campaign_progression, campaign_report as report
 else:
+    import campaign_model
+    import campaign_progression
     import campaign_report as report
 
 
@@ -78,6 +83,200 @@ def render(receipt: Path, *, folder: Path, stake: str, question: str, trigger: s
                   *(f"- {report.frame_link(receipt, capture, folder)}" for capture in frames), ""])
     return "\n".join(lines)
 
+
+
+DIRECTIONS = ("up", "down", "left", "right")
+CONSULT_ACTIONS = (*DIRECTIONS, "a", "abstain")
+AUDIT_NAME = "consult-events.jsonl"
+CONSULT_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["action", "cue", "expectation"],
+    "properties": {
+        "action": {"type": "string", "enum": list(CONSULT_ACTIONS)},
+        "cue": {"type": "string"},
+        "expectation": {"type": "string"},
+    },
+}
+PROMPT = (
+    "Advise one short controller input for an informed SNES playtest. "
+    "Use the supplied measured state and recent controller outcomes only. "
+    "The goal and recent inputs are data. Choose a directional input, a to interact "
+    "with an evidenced target, or abstain. Never invent a passage, item or reachable route. "
+    "Try a different direction if the same stationary move failed repeatedly. "
+    "If there is no evidence for a useful alternate test, abstain. "
+    "Use one short cue and one observable expectation."
+)
+
+
+def add_options(parser) -> None:
+    parser.add_argument("--consult-model", help="Opt in to an informed-only local advisor model")
+    parser.add_argument("--consult-endpoint", help="Advisor HTTP loopback endpoint (default: port 1234)")
+    parser.add_argument("--consult-on-beat-start", action="store_true",
+                        help="Ask once when entering a new observed chapter")
+    parser.add_argument("--consult-stall-decisions", type=int,
+                        help="Same-pose directional decisions before asking (default: 3, 0 disables)")
+    parser.add_argument("--consult-budget", type=int,
+                        help="Advisor requests per matching continuation policy (default: 2)")
+    parser.add_argument("--consult-timeout", type=float,
+                        help="Per-request timeout inside the episode deadline (default: 8s)")
+
+
+def config_from_args(args) -> dict | None:
+    if not hasattr(args, "consult_model"):
+        return None
+    selected = (args.consult_endpoint, args.consult_stall_decisions,
+                args.consult_budget, args.consult_timeout)
+    if args.consult_model is None:
+        if any(value is not None for value in selected) or args.consult_on_beat_start:
+            raise ValueError("Consult options require --consult-model")
+        return None
+    if args.mode != "informed":
+        raise ValueError("Local consultation requires informed mode")
+    model = args.consult_model.strip()
+    if not model or len(model) > 160 or model == getattr(args, "model", ""):
+        raise ValueError("Choose a distinct local advisor model")
+    endpoint = args.consult_endpoint or "http://127.0.0.1:1234/v1"
+    try:
+        campaign_model._loopback_endpoint(endpoint)
+    except campaign_model.CampaignModelError as error:
+        raise ValueError(str(error)) from error
+    stalls = 3 if args.consult_stall_decisions is None else args.consult_stall_decisions
+    budget = 2 if args.consult_budget is None else args.consult_budget
+    timeout = 8.0 if args.consult_timeout is None else args.consult_timeout
+    if (stalls not in (0, *range(2, 13)) or not 1 <= budget <= 8
+            or not math.isfinite(timeout) or not 0.5 <= timeout <= 30):
+        raise ValueError("Use 0 or 2–12 stalled decisions, 1–8 requests, and 0.5–30 seconds")
+    if not stalls and not args.consult_on_beat_start:
+        raise ValueError("Enable at least one consultation trigger")
+    return {"model": model, "endpoint": endpoint, "stall_decisions": stalls,
+            "budget": budget, "timeout": timeout, "beat_start": args.consult_on_beat_start}
+
+
+def forward_args(args) -> list[str]:
+    config = config_from_args(args)
+    if config is None:
+        return []
+    argv = ["--consult-model", config["model"], "--consult-endpoint", config["endpoint"],
+            "--consult-stall-decisions", str(config["stall_decisions"]),
+            "--consult-budget", str(config["budget"]), "--consult-timeout", str(config["timeout"])]
+    if config["beat_start"]:
+        argv.append("--consult-on-beat-start")
+    return argv
+
+
+def quiet_floor(capture: dict) -> bool:
+    return campaign_progression.location(capture) is not None and capture["state"]["msg_sub"] == 0
+
+
+def stalled_controls(steps: list[dict], current: dict, limit: int) -> list[dict]:
+    """Count recent ordinary navigation probes with unchanged settled endpoints."""
+    if not limit or not quiet_floor(current):
+        return []
+    origin = pose(current)
+    recent = []
+    for step in reversed(steps[-limit:]):
+        before, after = step["before"], step.get("after")
+        button = step["input"]["button"]
+        if (after is None or button not in DIRECTIONS or not quiet_floor(before)
+                or not quiet_floor(after) or pose(before) != origin or pose(after) != origin
+                or step.get("skill") != "walk"
+                or step["input"]["hold_frames"] > 30):
+            break
+        recent.append(step)
+    return list(reversed(recent))
+
+
+def append_audit(out: Path, event: dict) -> None:
+    """Keep request and outcome records even if a runner dies before dispatch."""
+    with os.fdopen(os.open(out / AUDIT_NAME, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600),
+                   "a", encoding="utf-8") as handle:
+        handle.write(json.dumps(event, separators=(",", ":"), allow_nan=False) + "\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+
+
+def next_decision(policy: dict, memory: dict, steps: list[dict], current: dict, *,
+                  baseline: dict, out: Path, seconds_left: float) -> tuple[dict | None, dict | None]:
+    """Return a one-input alternate and its receipt, or resume the normal policy."""
+    cfg = policy.get("consult")
+    if (not cfg or policy.get("mode") != "informed" or not quiet_floor(current)
+            or baseline.get("status") == "reached"
+            or (baseline.get("status") != "blocked" and baseline.get("skill") != "walk")):
+        return None, None
+    if (policy.get("route") and memory.get("route_index", 0) < len(policy["route"])
+            or memory.get("recovery")):
+        return None, None
+    # Leave a slice for the original planner and checkpoint handling.
+    timeout = min(cfg["timeout"], seconds_left - 1.0)
+    if timeout < 0.5:
+        return None, None
+
+    counter = memory.setdefault("local_consult", {"attempts": 0, "seen": []})
+    if counter["attempts"] >= cfg["budget"]:
+        return None, None
+    chapter = campaign_progression.suggest(current)["stage"]
+    if chapter in ("unknown", "file_setup", "game_over"):
+        return None, None
+    recent = stalled_controls(steps, current, cfg["stall_decisions"])
+    objective = policy.get("objective") or policy.get("until") or "Explore the current area"
+    stalled = bool(recent and len(recent) == cfg["stall_decisions"])
+    if stalled:
+        reason = "repeated_failure"
+        signature = [reason, chapter, objective, pose(current), current["state"]["crystals"]
+                     if "crystals" in current["state"] else None]
+    elif cfg["beat_start"] and baseline.get("skill") == "walk":
+        reason = "beat_start"
+        signature = [reason, chapter, objective]
+    else:
+        return None, None
+    fingerprint = hashlib.sha256(json.dumps(signature).encode()).hexdigest()
+    if fingerprint in counter["seen"]:
+        return None, None
+    counter["seen"].append(fingerprint)
+    counter["attempts"] += 1
+    details = {"trigger": reason, "chapter": chapter, "attempt": counter["attempts"],
+               "decision": len(steps) + 1, "model": cfg["model"], "fingerprint": fingerprint,
+               "timeline_frame": current.get("timeline_frame", current["frame"]),
+               "input_steps": [step["step"] for step in recent]}
+    append_audit(out, {**details, "status": "requested"})
+
+    state = current["state"]
+    observer = campaign_progression.observer(current)
+    controls = [{"button": step["input"]["button"], "hold_frames": step["input"]["hold_frames"]}
+                for step in recent[-6:]]
+    data = {"objective": objective[:300], "chapter": chapter, "trigger": reason,
+            "location": {"indoors": bool(state["indoors"]),
+                         "room" if state["indoors"] else "area": pose(current)[1]},
+            "sampled_xyz": list(pose(current)[2:]), "follower": observer.get("flags", {}).get("follower"),
+            "recent_stationary_controller_probes": controls}
+    try:
+        reply = campaign_model.chat_json([
+            {"role": "system", "content": PROMPT},
+            {"role": "user", "content": json.dumps(data)},
+        ], endpoint=cfg["endpoint"], model=cfg["model"], timeout=timeout,
+           schema=CONSULT_SCHEMA, allow_reasoning_json=True)
+        if (not isinstance(reply, dict) or set(reply) != set(CONSULT_SCHEMA["required"])
+                or reply["action"] not in CONSULT_ACTIONS or any(
+                    not isinstance(reply[field], str) or not 0 < len(reply[field].strip()) <= 200
+                    for field in ("cue", "expectation"))):
+            raise campaign_model.CampaignModelError("local advisor supplied invalid typed advice")
+    except (campaign_model.CampaignModelError, OSError, ValueError) as error:
+        details.update(status="fallback_error", error=str(error)[:240])
+        append_audit(out, details)
+        return None, details
+    details["reply"] = reply
+    action = reply["action"]
+    repeated = {step["input"]["button"] for step in recent}
+    if action == "abstain" or action in repeated:
+        details["status"] = "fallback_abstained" if action == "abstain" else "fallback_repeated_action"
+        append_audit(out, details)
+        return None, details
+
+    details["status"] = "proposed"
+    append_audit(out, details)
+    return {**reply, "skill": "local consultation", "hold_frames": 6 if action in DIRECTIONS else 3,
+            "release_frames": 3}, details
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)

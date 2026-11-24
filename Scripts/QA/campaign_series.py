@@ -153,6 +153,8 @@ def _episode_args(args: argparse.Namespace, out: Path, previous: Path | None,
         "--decisions", str(args.decisions), "--max-frames", str(args.max_frames),
         "--timeout", str(budget), "--model-timeout", str(min(args.model_timeout, budget)),
     ]
+    from campaign_consult import forward_args
+    command.extend(forward_args(args))
     if args.expected_rom_sha256:
         command.extend(("--expected-rom-sha256", args.expected_rom_sha256))
     if args.mode in ("informed", "first-time"):
@@ -176,6 +178,8 @@ def _episode_args(args: argparse.Namespace, out: Path, previous: Path | None,
 
 
 def run_series(args: argparse.Namespace) -> Path:
+    from campaign_consult import config_from_args
+    consultation = config_from_args(args)
     started = time.monotonic()
     deadline = started + args.timeout
     out = args.out.expanduser().resolve()
@@ -192,6 +196,8 @@ def run_series(args: argparse.Namespace) -> Path:
         "wall_timeout": args.timeout,
         "episodes": [],
     }
+    if consultation is not None:
+        series["consultation"] = consultation
     write_series(out, series)
     print(f"Campaign evidence · {out}", flush=True)
     previous = args.resume_from
@@ -315,6 +321,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         sys.path.insert(0, str(PLAY.parent))
     from campaign_director import add_options, options
     add_options(parser, series=True)
+    from campaign_consult import add_options as add_consult_options, config_from_args
+    add_consult_options(parser)
     parser.add_argument("--endpoint", default="")
     parser.add_argument("--model", default="")
     parser.add_argument("--local-model", choices=("auto", "2b", "4b"), help="Load and release a cached local vision model")
@@ -368,6 +376,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     if (bool(args.endpoint) != bool(args.model) or (args.local_model and args.endpoint)
             or (not args.local_model and not args.endpoint and args.mode != "informed")):
         parser.error("Choose --local-model or paired --endpoint/--model; informed mode can run without either")
+    try:
+        config_from_args(args)
+    except ValueError as error:
+        parser.error(str(error))
     if not 1 <= args.storage_mib <= 4096:
         parser.error("Use a storage budget of 1–4096 MiB")
     if args.mode == "model" and (args.until or args.objective or args.route or args.profile != "average"):
@@ -411,8 +423,14 @@ def main(argv: list[str] | None = None) -> int:
     lock = None
     try:
         if args.check:
-            print(json.dumps({"rom": str(args.rom), "mode": args.mode, "local_model": args.local_model,
-                              "objective": args.until, "profile": args.profile, "expected_rom_sha256": args.expected_rom_sha256, "out": str(args.out)}))
+            from campaign_consult import config_from_args
+            resolved = {"rom": str(args.rom), "mode": args.mode, "local_model": args.local_model,
+                        "objective": args.until, "profile": args.profile,
+                        "expected_rom_sha256": args.expected_rom_sha256, "out": str(args.out)}
+            consultation = config_from_args(args)
+            if consultation is not None:
+                resolved["consultation"] = consultation
+            print(json.dumps(resolved))
             return 0
         if args.continue_latest:
             args.out.parent.mkdir(parents=True, exist_ok=True)

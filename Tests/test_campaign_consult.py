@@ -1,3 +1,4 @@
+import argparse
 from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
@@ -5,16 +6,20 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Scripts" / "QA"))
+import campaign_consult as consult
 from campaign_consult import main, render
+from campaign_model import CampaignModelError
+from campaign_report import load_run
 from campaign_report import STATE_FIELDS
 
 
 class CampaignConsultTest(unittest.TestCase):
     def make_receipt(self, folder, mode="informed_control"):
         state = dict.fromkeys(STATE_FIELDS, 0)
-        state.update(module=9, area=0x23, x=1560, y=2849)
+        state.update(module=9, area=0x23, x=1560, y=2849, crystals=0, bright_q=15)
         captures = []
         for index in range(8):
             image = f"frame-{index}.png"
@@ -53,6 +58,99 @@ class CampaignConsultTest(unittest.TestCase):
                 render(receipt, folder=folder, stake="Reach Farore",
                        question="Which route?", trigger="beat_start")
             self.assertFalse((folder / "campaign-consult.md").exists())
+
+    def runtime_fixture(self, folder):
+        run = load_run(self.make_receipt(folder))
+        for step in run["steps"]:
+            step["skill"] = "walk"
+        last = run["steps"][-1]["after"]
+        policy = {"mode": "informed", "until": "room:0x0FE", "route": [],
+                  "consult": {"model": "local-advisor", "endpoint": "http://127.0.0.1:1234/v1",
+                              "budget": 2, "stall_decisions": 3, "timeout": 8, "beat_start": False}}
+        return run, last, policy
+
+    def test_local_stall_request_is_deduped_and_sends_only_minimal_informed_fields(self):
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            run, last, policy = self.runtime_fixture(folder)
+            response = {"action": "right", "cue": "Left inputs left the sampled position unchanged.",
+                        "expectation": "Check for a rightward change."}
+            memory = {}
+            with patch.object(consult.campaign_model, "chat_json", return_value=response) as chat:
+                action, evidence = consult.next_decision(
+                    policy, memory, run["steps"], last, baseline={"status": "blocked"},
+                    out=folder, seconds_left=4)
+                repeated = consult.next_decision(
+                    policy, memory, run["steps"], last, baseline={"status": "blocked"},
+                    out=folder, seconds_left=4)
+            self.assertEqual(repeated, (None, None))
+            self.assertEqual(action["action"], "right")
+            self.assertEqual(action["hold_frames"], 6)
+            self.assertEqual(evidence["status"], "proposed")
+            self.assertEqual(chat.call_count, 1)
+            self.assertEqual(chat.call_args.kwargs["timeout"], 3)
+            payload = json.dumps(chat.call_args.args)
+            self.assertNotIn("/fixture.sfc", payload)
+            self.assertNotIn("frame-7.png", payload)
+            self.assertNotIn("checkpoint", payload)
+            self.assertIn("recent_stationary_controller_probes", payload)
+            events = [json.loads(line) for line in (folder / consult.AUDIT_NAME).read_text().splitlines()]
+            self.assertEqual([event["status"] for event in events], ["requested", "proposed"])
+
+    def test_advisor_failure_and_unhelpful_reply_keep_normal_policy(self):
+        for returned, expected in ((CampaignModelError("unavailable"), "fallback_error"),
+                                    ({"action": "left", "cue": "Try again", "expectation": "Move"},
+                                     "fallback_repeated_action"),
+                                    ({"action": "abstain", "cue": "Insufficient", "expectation": "Unknown"},
+                                     "fallback_abstained")):
+            with self.subTest(expected=expected), TemporaryDirectory() as directory:
+                folder = Path(directory)
+                run, last, policy = self.runtime_fixture(folder)
+                with patch.object(consult.campaign_model, "chat_json", side_effect=[returned]):
+                    action, evidence = consult.next_decision(
+                        policy, {}, run["steps"], last, baseline={"status": "blocked"},
+                        out=folder, seconds_left=9)
+                self.assertIsNone(action)
+                self.assertEqual(evidence["status"], expected)
+
+    def test_config_rejects_nonloopback_or_first_time_and_forwards_only_opt_in(self):
+        parser = argparse.ArgumentParser()
+        parser.add_argument("--mode", default="informed")
+        parser.add_argument("--model", default="baseline")
+        consult.add_options(parser)
+        disabled = parser.parse_args([])
+        self.assertEqual(consult.forward_args(disabled), [])
+        for flags, message in (
+            (["--mode", "first-time", "--consult-model", "expert"], "requires informed"),
+            (["--consult-model", "expert", "--consult-endpoint", "https://example.com"], "loopback"),
+            (["--consult-model", "baseline"], "distinct local advisor"),
+        ):
+            with self.subTest(flags=flags), self.assertRaisesRegex(ValueError, message):
+                consult.config_from_args(parser.parse_args(flags))
+        active = parser.parse_args(["--consult-model", "expert", "--consult-on-beat-start",
+                                    "--consult-stall-decisions", "0", "--consult-budget", "1"])
+        argv = consult.forward_args(active)
+        self.assertEqual(consult.config_from_args(parser.parse_args(argv)),
+                         consult.config_from_args(active))
+
+    def test_skips_boat_holds_explicit_routes_unsettled_and_first_time(self):
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            run, last, policy = self.runtime_fixture(folder)
+            with patch.object(consult.campaign_model, "chat_json") as chat:
+                cases = [
+                    (policy, last, {"skill": "jump from the ship rail"}, 10.0),
+                    (policy, last, {"status": "reached"}, 10.0),
+                    (policy | {"route": [{"kind": "transition"}]}, last, {"skill": "walk"}, 10.0),
+                    (policy | {"mode": "first-time"}, last, {"skill": "walk"}, 10.0),
+                    (policy, last | {"state": last["state"] | {"sub": 2}}, {"skill": "walk"}, 10.0),
+                    (policy, last, {"skill": "walk"}, 1.4),
+                ]
+                for selected, frame, baseline, seconds in cases:
+                    self.assertEqual(consult.next_decision(selected, {}, run["steps"], frame,
+                                                           baseline=baseline, out=folder,
+                                                           seconds_left=seconds), (None, None))
+                chat.assert_not_called()
 
     def test_cli_preserves_an_existing_operator_packet(self):
         with TemporaryDirectory() as directory:
