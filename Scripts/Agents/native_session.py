@@ -140,6 +140,8 @@ class Registry:
 
     def __init__(self, path: Path):
         self.path = Path(path)
+        self._stamp = None
+        self._rows = []
 
     def add(self, entry: dict) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -151,7 +153,13 @@ class Registry:
 
     def _read(self) -> list[dict]:
         try:
-            lines = self.path.read_text(encoding="utf-8").splitlines()
+            info = self.path.stat()
+            stamp = (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
+            if stamp == self._stamp:
+                return self._rows
+            with self.path.open(encoding="utf-8") as handle:
+                fcntl.flock(handle, fcntl.LOCK_SH)
+                lines = handle.readlines()
         except FileNotFoundError:
             return []
         out = []
@@ -162,6 +170,7 @@ class Registry:
                 continue
             if isinstance(entry, dict):
                 out.append(entry)
+        self._stamp, self._rows = stamp, out
         return out
 
     def entries(self) -> list[dict]:
@@ -357,36 +366,82 @@ def owns_endpoint(entry: dict) -> bool:
         return False
 
 
+class EndpointRecording:
+    def __init__(self, directory):
+        self.directory = directory
+        self.number = 0
+        self.next_poll = 0.0
+        self.last_picture = self.last_identity = -float("inf")
+        self.identity = {}
+        self.previous_state = {}
+        self.digest = None
+        self.failures = 0
+        self.last_error = None
+
+    def observe(self, client, now):
+        state = evidence.command(client, "STATE", timeout=0.75)
+        if not isinstance(state, dict):
+            raise ValueError("Mesen STATE did not report an emulator state")
+        frame, old_frame = state.get("frame"), self.previous_state.get("frame")
+        same_pause = (state.get("paused") is True and self.previous_state.get("paused") is True
+                      and type(frame) is int and frame >= 0 and frame == old_frame
+                      and state.get("lastLoad") == self.previous_state.get("lastLoad"))
+        rewound = type(frame) is int and type(old_frame) is int and frame < old_frame
+        refreshed = (not self.identity or rewound or state.get("lastLoad") != self.previous_state.get("lastLoad")
+                     or now - self.last_identity >= evidence.PAUSED_REFRESH)
+        identity = self.identity
+        if refreshed:
+            identity = evidence.command(client, "ROMINFO", timeout=0.75)
+            if not isinstance(identity, dict):
+                raise ValueError("Mesen ROMINFO did not report a cartridge")
+        same_cartridge = bool(identity.get("sha1")) and identity.get("sha1") == self.identity.get("sha1")
+        same_picture_candidate = same_pause and same_cartridge
+        if same_picture_candidate and not refreshed and now - self.last_picture < evidence.PAUSED_REFRESH:
+            return None
+        row = evidence.sample(client, self.directory, self.number + 1, _now(), state=state,
+                              identity=identity if not same_cartridge else None,
+                              previous_image=self.digest if same_picture_candidate else None)
+        if refreshed:
+            self.identity, self.last_identity = identity, now
+        self.previous_state, self.last_picture = state, now
+        if row is None:
+            return None
+        self.number += 1
+        self.digest = row["image_sha256"]
+        index = {"path": str((self.directory / "samples.jsonl").resolve()),
+                 "kind": "sampled_frames", "frame": frame, "at": row["at"],
+                 "paused": state.get("paused"), "rom": self.identity,
+                 "latest_image": str((self.directory / row["image"]).resolve()),
+                 "retention": row["retention"], "sample_number": self.number,
+                 "image_sha256": self.digest}
+        if row["retention"] == "live_only":
+            index["latest_sample"] = str((self.directory / "live.json").resolve())
+        return index
+
+
 def record_samples(session, stop: threading.Event) -> None:
-    """Observe owned endpoints without touching their debugger or input."""
-    counts = {}
-    last_read = {}
-    last_error = {}
+    """Observe only registered endpoints. A held frame keeps one archive slot."""
+    recordings = {}
     while not stop.is_set():
         for entry in session.registry.entries():
             socket = entry["socket"]
-            key = (entry["pid"], socket)
-            count = counts.get(key, 0)
-            now = time.monotonic()
-            if (stop.is_set()
-                    or now - last_read.get(key, -float("inf")) < (evidence.SAMPLE_INTERVAL if count else 1)
-                    or not owns_endpoint(entry)):
-                continue
-            last_read[key] = now
-            try:
-                client = evidence.connect(socket)
+            key = (entry["pid"], entry.get("pid_start"), socket, tuple(entry.get("socket_identity") or ()))
+            if key not in recordings:
                 directory = session.run_dir / "native-recording" / f'{records.slug(Path(socket).stem, 48)}-{entry["pid"]}'
-                identity = evidence.command(client, "ROMINFO", timeout=0.75) if count == 0 else None
-                row = evidence.sample(client, directory, count + 1, _now(), identity=identity)
-                counts[key] = count + 1
-                last_error.pop(key, None)
-                index = {"path": str((directory / "samples.jsonl").resolve()),
-                         "kind": "sampled_frames", "frame": row["state"].get("frame"),
-                         "latest_image": str((directory / row["image"]).resolve()), "at": row["at"],
-                         "retention": row["retention"], "sample_number": row["sample_number"]}
-                if row["retention"] == "live_only":
-                    index["latest_sample"] = str((directory / "live.json").resolve())
-                    index["image_sha256"] = row["image_sha256"]
+                recordings[key] = EndpointRecording(directory)
+            recording = recordings[key]
+            now = time.monotonic()
+            if stop.is_set() or now < recording.next_poll:
+                continue
+            if not owns_endpoint(entry):
+                recording.next_poll = now + evidence.SAMPLE_INTERVAL
+                continue
+            try:
+                index = recording.observe(evidence.connect(socket), now)
+                recording.next_poll = now + evidence.SAMPLE_INTERVAL
+                recording.failures, recording.last_error = 0, None
+                if index is None:
+                    continue
 
                 def index_sample(record):
                     record.setdefault("native_samples", {})[socket] = index
@@ -397,9 +452,13 @@ def record_samples(session, stop: threading.Event) -> None:
                 if not stop.is_set():
                     records.update(session.instance, index_sample)
             except (OSError, ValueError, RuntimeError, ImportError) as error:
-                if last_error.get(key) != str(error):
+                recording.failures += 1
+                recording.next_poll = now + min(evidence.SAMPLE_INTERVAL, 2 ** min(recording.failures - 1, 5))
+                # Drivers often close their socket immediately before outer teardown.
+                if (not stop.is_set() and (recording.failures > 1 or not isinstance(error, ConnectionError))
+                        and recording.last_error != str(error) and owns_endpoint(entry)):
                     session.log(f"native recording sample unavailable: {error}")
-                    last_error[key] = str(error)
+                    recording.last_error = str(error)
         stop.wait(1)
 
 
@@ -603,7 +662,7 @@ class NativeSession:
 
     def _record_mesen(self, pid: int, socket) -> None:
         entry = records.add_mesen(self.record_id, pid, str(socket), f"{self.owner} · {self.purpose}")
-        self.log(f"session {self.record_id}: {entry['runtime']}"
+        self.log(f"session {self.record_id}: emulator runtime {entry['runtime']}"
                  + (", on the Probes page" if entry["spectator"] else ""))
 
     def close(self) -> None:
@@ -765,9 +824,10 @@ def cmd_register(args) -> int:
         return 1
     if instance != "unknown":
         record_id = os.environ.get(RECORD_ENV) or instance
-        record = records.load(record_id) or {}
-        label = f"{record.get('owner', 'agent')} · {record.get('purpose', '')}".strip(" ·")
-        records.add_mesen(record_id, pid, str(args.socket), label)
+        record = records.load(record_id)
+        if record and record.get("state") in records.ACTIVE_STATES:
+            label = f"{record['owner']} · {record.get('purpose', '')}".strip(" ·")
+            records.add_mesen(record_id, pid, str(args.socket), label)
     print(pid)
     return 0
 

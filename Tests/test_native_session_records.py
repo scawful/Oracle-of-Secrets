@@ -161,6 +161,60 @@ class BookmarkCaptureTests(unittest.TestCase):
             self.capture(self.client(after=101))
         self.assertEqual(list((self.root / "bookmarks").iterdir()), [])
 
+    def test_paused_recording_resamples_pixels_and_identity_without_spending_history(self):
+        native = load("paused_recording", NATIVE)
+        timeline = native.EndpointRecording(self.root / "observations")
+        state = {"paused": True, "frame": 98}
+        rom = {"sha1": "1" * 40, "filename": "first.sfc"}
+        pixels = [native.evidence.PNG + b"first"]
+        commands = []
+
+        def send(name, params, timeout):
+            commands.append(name)
+            result = {"ROMINFO": dict(rom), "STATE": dict(state),
+                      "SCREENSHOT": base64.b64encode(pixels[0]).decode()}[name]
+            return {"success": True, "data": result}
+
+        client = SimpleNamespace(send_command=send)
+        self.assertEqual(timeline.observe(client, 0)["rom"], rom)
+        for now in range(10, 120, 10):
+            self.assertIsNone(timeline.observe(client, now))
+        self.assertEqual(commands.count("SCREENSHOT"), 2)
+        self.assertEqual(timeline.number, 1)
+
+        pixels[0] += b"edit at same frame"
+        self.assertEqual(timeline.observe(client, 120)["sample_number"], 2)
+        rom.update(sha1="2" * 40, filename="replacement.sfc")
+        self.assertEqual(timeline.observe(client, 180)["rom"], rom)
+        state["paused"] = False
+        self.assertEqual(timeline.observe(client, 190)["sample_number"], 4)
+        state.update(frame=1, paused=True)
+        self.assertEqual(timeline.observe(client, 200)["frame"], 1)
+
+    def test_closed_socket_retries_without_shutdown_noise_and_reports_persistent_failure(self):
+        native = load("recording_disconnect", NATIVE)
+        tick = [0]
+        owned = {"pid": 1, "socket": "/tmp/recording-test.sock"}
+        missing = {"pid": 2, "socket": "/tmp/missing-test.sock"}
+        checks, logs = [], []
+        session = SimpleNamespace(registry=SimpleNamespace(entries=lambda: [owned, missing]),
+                                  run_dir=self.root, instance="test", log=logs.append)
+        for duration in (1, 6):
+            tick[0] = 0
+            checks.clear()
+            logs.clear()
+            stop = SimpleNamespace(is_set=lambda: tick[0] >= duration,
+                                   wait=lambda _: tick.__setitem__(0, tick[0] + 1))
+            def owns(entry):
+                checks.append(entry["pid"])
+                return entry == owned
+            with (patch.object(native, "owns_endpoint", side_effect=owns),
+                  patch.object(native.evidence, "connect", side_effect=ConnectionRefusedError("socket closed")),
+                  patch.object(native.time, "monotonic", side_effect=lambda: tick[0])):
+                native.record_samples(session, stop)
+            self.assertEqual(len(logs), int(duration > 1))
+            self.assertEqual(checks.count(2), 1)
+
 
     def test_old_runtime_scene_fallback_reads_wram_consistently(self):
         ram = bytearray(162)
@@ -300,6 +354,13 @@ class TrimAndGcTests(unittest.TestCase):
     def test_spectator_id_from_socket(self):
         self.assertEqual(self.records.spectator_id("/tmp/mesen2-a.b.20260101-000000-abcd-1.sock"),
                          "a.b.20260101-000000-abcd-1")
+
+    def test_gc_keeps_remote_owner_with_pid_absent_on_this_host(self):
+        self.records.start("remote-run", owner="farm", purpose="room", lane="lakesnes",
+                           run_dir=self.root, deadline=120, pid=999999)
+        self.records.update("remote-run", lambda r: r.update(host="remote-worker", state="running"))
+        self.assertEqual(self.records.gc(apply=True, tmp=self.root)["orphaned_sessions"], [])
+        self.assertEqual(self.records.load("remote-run")["state"], "running")
 
 
 class RuntimePinTests(unittest.TestCase):

@@ -16,6 +16,7 @@ PNG = b"\x89PNG\r\n\x1a\n"
 PROVENANCE = ("natural", "fixture", "warp", "unknown")
 SAMPLE_INTERVAL = 10
 SAMPLE_LIMIT = 120
+PAUSED_REFRESH = 60
 
 
 def connect(socket):
@@ -28,6 +29,8 @@ def connect(socket):
 
 
 def command(client, name, *, timeout=2.0, **parameters):
+    if name in ("STATE", "ROMINFO", "SCREENSHOT", "GAMESTATE", "READBLOCK"):
+        parameters["observer"] = "spectator"
     reply = client.send_command(name, parameters, timeout=timeout)
     if not reply.get("success"):
         raise ValueError(f"Mesen {name} failed")
@@ -159,17 +162,21 @@ def replace_sample_file(path, contents):
             pending.unlink(missing_ok=True)
 
 
-def sample(client, directory, number, at, *, identity=None):
+def sample(client, directory, number, at, *, identity=None, state=None, previous_image=None):
     """Retain early samples, then replace only the explicitly live observation."""
     started = time.monotonic()
-    state = command(client, "STATE", timeout=0.75)
+    if state is None:
+        state = command(client, "STATE", timeout=0.75)
     data = screenshot(client, timeout=0.75)
+    digest = hashlib.sha256(data).hexdigest()
+    if previous_image is not None and digest == previous_image:
+        return None
     directory.mkdir(parents=True, exist_ok=True)
     archived = number <= SAMPLE_LIMIT
     image = f"frame-{number:04d}.png" if archived else "live.png"
     entry = {"at": at, "state": state, "image": image, "kind": "non_atomic_sample",
              "sample_number": number, "retention": "archived" if archived else "live_only",
-             "sample_seconds": round(time.monotonic() - started, 3)}
+             "image_sha256": digest, "sample_seconds": round(time.monotonic() - started, 3)}
     if identity:
         entry["identity"] = identity
     if archived:
@@ -178,7 +185,6 @@ def sample(client, directory, number, at, *, identity=None):
             journal.write(json.dumps(entry, separators=(",", ":")) + "\n")
     else:
         # This digest lets a reader detect rollover between separate JSON and PNG reads.
-        entry["image_sha256"] = hashlib.sha256(data).hexdigest()
         replace_sample_file(directory / image, data)
         replace_sample_file(directory / "live.json", (json.dumps(entry, separators=(",", ":")) + "\n").encode())
     return entry

@@ -116,7 +116,12 @@ names the objective. Each episode also records its observed location.
 
 The session card shows the latest sampled picture. LakeSnes points to existing
 controller screenshots during play and at the final checkpoint. Mesen takes one
-passive sample every ten seconds. It keeps the first 120 pictures and continues
+passive state reading every ten seconds. On a held paused frame it rechecks the
+picture and cartridge once a minute. Identical paused pictures share one archive
+slot. Resuming, loading a different frame, or changing the paused picture at a
+refresh produces a new sample. The card identifies the sampled cartridge by
+its ROM hash. The runtime pin in the log identifies the emulator executable.
+Mesen keeps the first 120 samples and continues
 refreshing the latest picture and telemetry for the rest of a long run. An
 explicit Mesen bookmark preserves the paused native state and that exact picture.
 

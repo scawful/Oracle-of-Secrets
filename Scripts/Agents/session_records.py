@@ -157,8 +157,9 @@ def _spectator(args: list[str]) -> bool:
     if script is None:
         return False
     try:
+        env = dict(os.environ, OOS_SPECTATOR_TRANSIENT="1") if args[0] == "register" else None
         return subprocess.run([sys.executable, str(script), *args], capture_output=True,
-                              timeout=10).returncode == 0
+                              env=env, timeout=10).returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         return False
 
@@ -218,6 +219,7 @@ def alive(pid) -> bool:
 def records(include_old_hours: float = 24.0) -> list[dict]:
     out = []
     cutoff = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=include_old_hours)
+    local_host = socketlib.gethostname()
     folder = records_dir()
     if not folder.is_dir():
         return out
@@ -226,13 +228,17 @@ def records(include_old_hours: float = 24.0) -> list[dict]:
             r = json.loads(path.read_text())
         except (OSError, ValueError):
             continue
+        if not isinstance(r, dict):
+            continue
         shown = r.get("state")
-        if shown in ACTIVE_STATES and not alive(r.get("pid")):
+        if shown in ACTIVE_STATES and r.get("host") in (None, local_host) and not alive(r.get("pid")):
             shown = "orphaned"
         r["shown_state"] = shown
         try:
             started = dt.datetime.fromisoformat(r.get("started_at", ""))
-        except ValueError:
+            if started.tzinfo is None:
+                started = None
+        except (TypeError, ValueError):
             started = None
         if shown in ACTIVE_STATES + ("orphaned",) or (started and started >= cutoff):
             out.append(r)
