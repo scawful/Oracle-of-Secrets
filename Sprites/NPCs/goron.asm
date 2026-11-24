@@ -81,6 +81,9 @@ Sprite_Goron_Long:
 {
   PHB : PHK : PLB
   JSL D6ChuActor_IsRoom : BCS .kalyxo
+  if defined("GORON_CAST_NMI_UPLOAD")
+    JSL GoronCast_IsD6CrewRoom : BCS .kalyxo
+  endif
   LDA.w SprSubtype, X : CMP.b #$02 : BNE .not_punch_sub
     JSL PunchGoron_EnsureVram
     JSL PunchGoron_Draw
@@ -111,7 +114,12 @@ Sprite_Goron_Long:
 Sprite_Goron_Prep:
 {
   PHB : PHK : PLB
-  JSL D6ChuActor_IsLoadedRoom : BCC .ordinary_prep
+  JSL D6ChuActor_IsLoadedRoom : BCS .d6_crew_prep
+  if defined("GORON_CAST_NMI_UPLOAD")
+    JSL GoronCast_IsD6CrewLoadedRoom : BCS .d6_crew_prep
+  endif
+  BRA .ordinary_prep
+  .d6_crew_prep
     LDA.b #$04 : JSR Goron_SetOamSlots
     LDA.w $0E60,X : ORA.b #$40 : STA.w $0E60,X
     LDA.w SprDefl,X : ORA.b #$80 : STA.w SprDefl,X
@@ -196,10 +204,18 @@ Goron_SetOamSlots:
 Sprite_Goron_Main:
 {
   JSL Sprite_PlayerCantPassThrough
-  JSL D6ChuActor_IsRoom : BCC .ordinary_action
-    STZ.w SprFrame,X
-    STZ.w SprMiscC,X
+  if defined("GORON_CAST_NMI_UPLOAD")
+    JSL D6ChuActor_IsRoom : BCS .d6_crew_action
+    JSL GoronCast_IsD6CrewRoom : BCC .ordinary_action
+  .d6_crew_action
+    JSL GoronCast_D6CrewMainHook
     RTS
+  else
+    JSL D6ChuActor_IsRoom : BCC .ordinary_action
+      STZ.w SprFrame,X
+      STZ.w SprMiscC,X
+      RTS
+  endif
   .ordinary_action
 
   LDA.w SprAction, X
@@ -257,7 +273,11 @@ Sprite_Goron_Main:
       RTS
     .post_idle
     LDA.b $1A : LSR #5 : AND.b #$01 : STA.w SprMiscC, X
-    %ShowSolicitedMessage($01E2)
+    if defined("GORON_CAST_NMI_UPLOAD")
+      JSL GoronCast_OutsideMinesTalk
+    else
+      %ShowSolicitedMessage($01E2)
+    endif
     RTS
   }
 

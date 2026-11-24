@@ -67,6 +67,23 @@
 !GoronMsg_DesertGuidePre  = $01E0
 !GoronMsg_DesertGuidePost = $01E2
 
+; D6 Goron Mines ("Restart the Mine Line") crew + surrounding Red Rock
+; progress-aware reactions. Mapped to safe published expanded IDs on master;
+; [PROVISIONAL DRAFT] lines live in AFS awaiting scawful approval.
+!D6Msg_ForemanEntry          = $01E0
+!D6Msg_ForemanHasHammer      = $01E1
+!D6Msg_ForemanCleared        = $01E4
+!D6Msg_B2CrewNeedHammer      = $01B1
+!D6Msg_B2CrewHasHammer       = $01E2
+!D6Msg_B2CrewCleared         = $01E4
+!GoronMsg_OutsideMinesOpen    = $01E2
+!GoronMsg_OutsideMinesHammer  = $01E1
+!GoronMsg_OutsideMinesCleared = $01E4
+!GoronMsg_ElderHasHammer      = $01E1
+!GoronMsg_ElderD6Cleared      = $01E4
+!GoronMsg_DesertGuideHasHammer = $01E1
+!GoronMsg_DesertGuideD6Cleared = $01E4
+
 !GoronCast_PropRight = $2D ; prio=2 ($20) | SP-6 ($0C) | OBJ page 1 ($01)
 !GoronCast_PropLeft  = $6D ; H-flip ($40) | $2D
 
@@ -384,6 +401,110 @@ GoronCast_PunchTalkHook:
 }
 
 ; ------------------------------------------------------------------------------
+; D6 Entry Hall ($98) Shift Foreman room predicates. Keeps Slot 1 clean for
+; Minecart ($A3) in $98/$D7/$D9 so D6 Goron crew renders natively via Slot 2 ($85).
+; Entry/exit: M=8, X=8, preserves caller P/X/Y/DBR, returns Carry Set iff $0098.
+; ------------------------------------------------------------------------------
+GoronCast_IsD6CrewRoom:
+{
+  PHP
+  SEP #$20
+  LDA.b $1B : BEQ .no
+  LDA.b $A1 : BNE .no
+  LDA.b $A0 : CMP.b #$98 : BNE .no
+  PLP
+  SEC
+  RTL
+.no
+  PLP
+  CLC
+  RTL
+}
+
+GoronCast_IsD6CrewLoadedRoom:
+{
+  PHP
+  SEP #$20
+  LDA.b $1B : BEQ .no
+  LDA.l $7E048F : BNE .no
+  LDA.l $7E048E : CMP.b #$98 : BNE .no
+  PLP
+  SEC
+  RTL
+.no
+  PLP
+  CLC
+  RTL
+}
+
+; ------------------------------------------------------------------------------
+; D6 indoor crew Main hook ($98 Entry Foreman + $D7/$D9 B2 Deep Rail Crew).
+; Entry: M=8, X=8, X=sprite slot. Reuses KalyxoGoron Slot 2 draw + idle/eager
+; vertical bob (SprMiscC) with zero Slot 1 NMI DMA interference.
+; ------------------------------------------------------------------------------
+GoronCast_D6CrewMainHook:
+{
+  PHB : PEA.w $0000 : PLB : PLB
+  SEP #$30
+
+  STZ.w SprFrame, X
+  LDA.l Crystals : AND.b #!Crystal_D6_GoronMines : BNE .calm_bob
+  LDA.l Hammer : BEQ .calm_bob
+    LDA.b $1A : LSR #4 : AND.b #$01 : BRA .set_bob
+.calm_bob
+  LDA.b $1A : LSR #5 : AND.b #$01
+.set_bob
+  STA.w SprMiscC, X
+
+  LDA.b $A0 : CMP.b #$98 : BEQ .entry_foreman
+
+  ; B2 Deep Rail Crew ($D7 / $D9)
+  LDA.l Crystals : AND.b #!Crystal_D6_GoronMines : BNE .b2_cleared
+  LDA.l Hammer : BNE .b2_hammer
+    %ShowSolicitedMessage(!D6Msg_B2CrewNeedHammer)
+    PLB : RTL
+.b2_hammer
+  %ShowSolicitedMessage(!D6Msg_B2CrewHasHammer)
+  PLB : RTL
+.b2_cleared
+  %ShowSolicitedMessage(!D6Msg_B2CrewCleared)
+  PLB : RTL
+
+.entry_foreman
+  LDA.l Crystals : AND.b #!Crystal_D6_GoronMines : BNE .foreman_cleared
+  LDA.l Hammer : BNE .foreman_hammer
+    %ShowSolicitedMessage(!D6Msg_ForemanEntry)
+    PLB : RTL
+.foreman_hammer
+  %ShowSolicitedMessage(!D6Msg_ForemanHasHammer)
+  PLB : RTL
+.foreman_cleared
+  %ShowSolicitedMessage(!D6Msg_ForemanCleared)
+  PLB : RTL
+}
+
+; ------------------------------------------------------------------------------
+; OW $36 Entrance Foreman post-open progression reactions (called from
+; KalyxoGoron_MinesOpened .post_idle in Bank $2C).
+; ------------------------------------------------------------------------------
+GoronCast_OutsideMinesTalk:
+{
+  PHB : PEA.w $0000 : PLB : PLB
+  SEP #$30
+
+  LDA.l Crystals : AND.b #!Crystal_D6_GoronMines : BNE .cleared
+  LDA.l Hammer : BNE .hammer
+    %ShowSolicitedMessage(!GoronMsg_OutsideMinesOpen)
+    PLB : RTL
+.hammer
+  %ShowSolicitedMessage(!GoronMsg_OutsideMinesHammer)
+  PLB : RTL
+.cleared
+  %ShowSolicitedMessage(!GoronMsg_OutsideMinesCleared)
+  PLB : RTL
+}
+
+; ------------------------------------------------------------------------------
 ; Compute signed dx ($00/1 = SprX - LinkX), abs(dx) ($02/3), and abs(dy) ($04/5).
 ; Preserves X, requires DBR=$00, M=8, X=8.
 ; ------------------------------------------------------------------------------
@@ -478,11 +599,19 @@ GoronCast_ShowRoleMessage:
   RTS
 
 .role_elder
+  LDA.l Crystals : AND.b #!Crystal_D6_GoronMines : BNE .elder_d6_cleared
+  LDA.l Hammer : BNE .elder_hammer
   LDA.l $7EF280+$36 : AND.b #$20 : BNE .elder_post
     %ShowSolicitedMessage(!GoronMsg_ElderPreMines)
     RTS
 .elder_post
   %ShowSolicitedMessage(!GoronMsg_ElderPostMines)
+  RTS
+.elder_hammer
+  %ShowSolicitedMessage(!GoronMsg_ElderHasHammer)
+  RTS
+.elder_d6_cleared
+  %ShowSolicitedMessage(!GoronMsg_ElderD6Cleared)
   RTS
 
 .role_young
@@ -520,11 +649,19 @@ GoronCast_ShowRoleMessage:
   RTS
 
 .role_desert_guide
+  LDA.l Crystals : AND.b #!Crystal_D6_GoronMines : BNE .guide_d6_cleared
+  LDA.l Hammer : BNE .guide_hammer
   LDA.l $7EF280+$36 : AND.b #$20 : BNE .guide_post
     %ShowSolicitedMessage(!GoronMsg_DesertGuidePre)
     RTS
 .guide_post
   %ShowSolicitedMessage(!GoronMsg_DesertGuidePost)
+  RTS
+.guide_hammer
+  %ShowSolicitedMessage(!GoronMsg_DesertGuideHasHammer)
+  RTS
+.guide_d6_cleared
+  %ShowSolicitedMessage(!GoronMsg_DesertGuideD6Cleared)
   RTS
 }
 

@@ -49,7 +49,9 @@ PALB_SPR6A = 0x7EC4C0
 PAL_SPR6A = 0x7EC6C0
 TIME_HOURS = 0x7EE000
 SRAM_OW36_FLAG = 0x7EF280 + 0x36
+SRAM_HAMMER = 0x7EF34B
 SRAM_GLOVES = 0x7EF354
+SRAM_CRYSTALS = 0x7EF37A
 SRAM_ROCK_MEAT = 0x7EF38F
 SRAM_GARO_MASK = 0x7EF3AF
 
@@ -119,6 +121,10 @@ incsrc "Core/sprite_macros.asm"
 incsrc "Sprites/sprite_registry_ids.asm"
 
 WORLDFLAG   = $7E0FFF
+INDOORS     = $1B
+ROOM        = $A0
+ROOMH       = $A1
+ChurchCast_Gfx = $008000
 LASTSPRSET3 = $7EC2FF
 PALB_SPR5A  = $7EC4A0
 PAL_SPR5A   = $7EC6A0
@@ -211,6 +217,10 @@ def build_rom() -> tuple[bytes, dict[str, int], str]:
         buf[lorom_pc(0x05CCD8):lorom_pc(0x05CCDD)] = bytes([0xA0, 0x0C, 0x20, 0x60, 0xB1])
         buf[lorom_pc(0x05D195):lorom_pc(0x05D19A)] = bytes([0xA0, 0x0C, 0x20, 0x60, 0xB1])
         buf[lorom_pc(0x05BD81):lorom_pc(0x05BD86)] = bytes([0xBD, 0xC0, 0x0D, 0x85, 0x06])
+        buf[lorom_pc(0x05CBE9):lorom_pc(0x05CBED)] = bytes([0x22, 0x5E, 0xEB, 0x06])
+        buf[lorom_pc(0x05CC6E):lorom_pc(0x05CC72)] = bytes([0x22, 0x5E, 0xEB, 0x06])
+        buf[lorom_pc(0x05CBF6):lorom_pc(0x05CBFA)] = bytes([0x22, 0x21, 0xF1, 0x06])
+        buf[lorom_pc(0x05CC7B):lorom_pc(0x05CC7F)] = bytes([0x22, 0x21, 0xF1, 0x06])
         buf[lorom_pc(0x06E812):lorom_pc(0x06E819)] = bytes([0xDA, 0xBB, 0xBF, 0xCF, 0xF6, 0x1D, 0xFA])
         rom.write_bytes(buf)
         res = subprocess.run(
@@ -976,6 +986,118 @@ class GoronVillagerCastTests(unittest.TestCase):
         h.set_spr_pos(0x0D50, 0x0880, slot=2)
         h.run_jsl(self.labels["Sprite_Goron_Prep"], x=2)
         self.assertEqual(h.get(SPR_ACTION + 2), 0x05)
+
+    def test_red_rock_roles_react_to_hammer_and_d6_clear(self):
+        """Red Rock & Canyon elders/guides/foreman react to Hammer ($7EF34B) and D6 Clear ($7EF37A & $01)."""
+        h = self.make_h()
+        h.put(0x10, 0x09)
+        h.put(0x1B, 0x00)
+        h.put(0x8A, 0x36)
+        h.put(WORLDFLAG, 0x00)
+        h.put(SPR_STATE, 0x09)
+        h.put16(CAM_X, 0x0C80)
+        h.put16(CAM_Y, 0x0DC0)
+        h.set_spr_pos(0x0D00, 0x0E20, slot=0)
+        h.put16(LINK_X, 0x0D00)
+        h.put16(LINK_Y, 0x0E30)
+        h.put(SRAM_OW36_FLAG, 0x20)
+        h.talk_accept = True
+
+        # Village Elder & Desert Guide: Hammer=1 -> $01E1, Crystals=$01 -> $01E4
+        for sub, role in ((SUB_ELDER, ROLE_VILLAGE_ELDER), (SUB_MM_KALYXO, ROLE_DESERT_GUIDE)):
+            h.put(SPR_SUBTYPE, sub)
+            h.put(SPR_MISCB, role)
+            h.put(SRAM_CRYSTALS, 0x00)
+            h.put(SRAM_HAMMER, 0x01)
+            h.msg_log.clear()
+            h.run_jsl(self.labels["GoronCast_LongHook"], x=0, dbr=0x2C)
+            self.assertEqual(h.msg_log, [0x01E1], f"hammer role={role}")
+
+            h.put(SRAM_CRYSTALS, 0x01)
+            h.msg_log.clear()
+            h.run_jsl(self.labels["GoronCast_LongHook"], x=0, dbr=0x2C)
+            self.assertEqual(h.msg_log, [0x01E4], f"d6 clear role={role}")
+
+        # OW $36 Entrance Foreman in Action 2 (KalyxoGoron_MinesOpened, SprMiscD=0)
+        h.put(SPR_SUBTYPE, 0x00)
+        h.put(SPR_MISCB, 0x00)
+        h.put(SPR_ACTION, 0x02)
+        h.put(SPR_MISCD, 0x00)
+        for ham, crys, expected in ((0, 0x00, 0x01E2), (1, 0x76, 0x01E1), (1, 0x77, 0x01E4)):
+            h.put(SRAM_HAMMER, ham)
+            h.put(SRAM_CRYSTALS, crys)
+            h.msg_log.clear()
+            h.run_jsl(self.labels["Sprite_Goron_Long"], x=0)
+            self.assertEqual(h.msg_log, [expected])
+
+    def test_d6_indoor_foreman_and_b2_crew_avoid_slot1_dma_and_track_progress(self):
+        """D6 $98 Foreman and $D7 B2 crew use KalyxoGoron Slot 2 draw (no Slot 1 DMA) and react to Hammer/D6."""
+        # 1) Room $98 Entry Shift Foreman (D6ChuActor_IsRoom=False, detected via GoronCast_IsD6CrewRoom)
+        h98 = self.make_h()
+        h98.d6_chu_room = False
+        h98.put(0x10, 0x07)
+        h98.put(0x1B, 0x01)
+        h98.put(0xA1, 0x00)
+        h98.put(0xA0, 0x98)
+        h98.put(0x048F, 0x00)
+        h98.put(0x048E, 0x98)
+        h98.put(WORLDFLAG, 0x00)
+        h98.put(SPR_STATE, 0x09)
+        h98.put(SPR_SUBTYPE, 0x00)
+        h98.put16(CAM_X, 0x1000)
+        h98.put16(CAM_Y, 0x1200)
+        h98.set_spr_pos(0x1170, 0x1390, slot=0)
+        h98.put16(LINK_X, 0x1170)
+        h98.put16(LINK_Y, 0x13A0)
+        h98.talk_accept = True
+
+        h98.run_jsl(self.labels["Sprite_Goron_Prep"], x=0)
+        self.assertEqual(h98.get(GC_VRAM_STATE), 0x00)
+        self.assertEqual(h98.get(SPR_PROPS0) & 0x1F, 0x04)
+
+        for ham, crys, ticks, exp_bob, exp_msg in (
+            (0, 0x76, 0x20, 1, 0x01E0),
+            (1, 0x76, 0x10, 1, 0x01E1),
+            (1, 0x77, 0x10, 0, 0x01E4),
+        ):
+            h98.put(SRAM_HAMMER, ham)
+            h98.put(SRAM_CRYSTALS, crys)
+            h98.put(0x1A, ticks)
+            h98.msg_log.clear()
+            h98.run_jsl(self.labels["Sprite_Goron_Long"], x=0)
+            self.assertEqual(h98.get(GC_VRAM_STATE), 0x00)
+            self.assertEqual(h98.get(SPR_FRAME), 0x00)
+            self.assertEqual(h98.get(SPR_MISCC), exp_bob)
+            self.assertEqual(h98.msg_log, [exp_msg])
+
+        # 2) Room $D7 B2 Deep Rail Crew (D6ChuActor_IsRoom=True)
+        hd7 = self.make_h()
+        hd7.d6_chu_room = True
+        hd7.put(0x10, 0x07)
+        hd7.put(0x1B, 0x01)
+        hd7.put(0xA1, 0x00)
+        hd7.put(0xA0, 0xD7)
+        hd7.put(0x048F, 0x00)
+        hd7.put(0x048E, 0xD7)
+        hd7.put(WORLDFLAG, 0x00)
+        hd7.put(SPR_STATE, 0x09)
+        hd7.put(SPR_SUBTYPE, 0x00)
+        hd7.put16(CAM_X, 0x0E00)
+        hd7.put16(CAM_Y, 0x1A00)
+        hd7.set_spr_pos(0x0EC0, 0x1B10, slot=0)
+        hd7.put16(LINK_X, 0x0EC0)
+        hd7.put16(LINK_Y, 0x1B20)
+        hd7.talk_accept = True
+
+        hd7.run_jsl(self.labels["Sprite_Goron_Prep"], x=0)
+        self.assertEqual(hd7.get(GC_VRAM_STATE), 0x00)
+        for ham, crys, exp_msg in ((0, 0x76, 0x01B1), (1, 0x76, 0x01E2), (1, 0x77, 0x01E4)):
+            hd7.put(SRAM_HAMMER, ham)
+            hd7.put(SRAM_CRYSTALS, crys)
+            hd7.msg_log.clear()
+            hd7.run_jsl(self.labels["Sprite_Goron_Long"], x=0)
+            self.assertEqual(hd7.get(GC_VRAM_STATE), 0x00)
+            self.assertEqual(hd7.msg_log, [exp_msg])
 
 
 if __name__ == "__main__":
