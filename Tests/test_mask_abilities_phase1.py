@@ -2,7 +2,7 @@
 """Compiled 65816 LakeSNES verification suite for Mask Abilities Phase 1.
 
 Exercises the real Asar-assembled 65816 ROM bytes for:
-  1. Allocation contracts & bank bounds ($7ECF3D..$7ECF56 WRAM, Bank $6E tail,
+  1. Allocation contracts & bank bounds ($7ECF60..$7ECF8F WRAM, Bank $6E tail,
      Masks/moosh.asm <= $33F400, LinkState_UsingQuake <= $07A779,
      LinkState_BunnyHoodRun <= $20AF70, AbyssGbc_ItemsFx <= $6EE000).
   2. FormAbilities_ClearAll, StartupMasks, ResetToLinkGraphics, and
@@ -163,8 +163,8 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
         f.word(0x22, 0x0200)  # LinkX
         f.word(0xE8, 0x0180)  # CamY
         f.word(0xE2, 0x0180)  # CamX
-        f.put(0x7ECF42, indoor ^ area ^ room)  # Pre-sync FormAction_AreaKey
-        f.put(0x7ECF3D, 0xFF)                  # FormAnim_Pose = inactive
+        f.put(0x7ECF65, indoor ^ area ^ room)  # Pre-sync FormAction_AreaKey
+        f.put(0x7ECF60, 0xFF)                  # FormAnim_Pose = inactive
         # Init vanilla OAM region cursors (Region B=$01D0, Region C=$0000)
         f.word(0x0FE2, 0x01D0)
         f.word(0x0FE4, 0x0000)
@@ -176,8 +176,8 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
         return addr
 
     def test_allocation_contracts_and_bank_bounds(self) -> None:
-        self.assertEqual(self._sym("FormAnim_Pose"), 0x7ECF3D)
-        self.assertEqual(self._sym("FormAbilities_WramEnd"), 0x7ECF57)
+        self.assertEqual(self._sym("FormAnim_Pose"), 0x7ECF60)
+        self.assertEqual(self._sym("FormAbilities_WramEnd"), 0x7ECF90)
         self.assertEqual(self._sym("FormAbilities_Bank6EStart"), 0x6EE000)
         self.assertLessEqual(self._sym("FormAbilities_Bank6EEnd"), 0x6F0000)
         self.assertLessEqual(self._sym("AbyssGbc_ItemsFx_Bank6EEnd"), 0x6EE000)
@@ -186,9 +186,9 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
     def test_clear_all_and_transition_cancellation(self) -> None:
         f = self._fx(area=0x23, room=0x00, indoor=0)
         try:
-            for off in range(26):
-                f.put(0x7ECF3D + off, 0x55)
-            f.put(0x7ECF40, 0x01)  # FormAnim_Flags bit 0 owns $037B
+            for off in range(48):
+                f.put(0x7ECF60 + off, 0x55)
+            f.put(0x7ECF63, 0x01)  # FormAnim_Flags bit 0 owns $037B
             f.put(0x037B, 0x01)
 
             res = _run_until(f, self._sym("FormAbilities_ClearAll"), db=0x07, x=0x33, y=0x44)
@@ -196,9 +196,9 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
             self.assertEqual(f.cpu.x, 0x33)
             self.assertEqual(f.cpu.y, 0x44)
             self.assertEqual(f.cpu.db, 0x07)
-            self.assertEqual(f.get(0x7ECF3D), 0xFF)
-            for off in range(1, 26):
-                val = f.get(0x7ECF3D + off)
+            self.assertEqual(f.get(0x7ECF60), 0xFF)
+            for off in range(1, 48):
+                val = f.get(0x7ECF60 + off)
                 if off == 5:  # FormAction_AreaKey synced to $1B ^ $8A ^ $A0
                     self.assertEqual(val, 0x23)
                 else:
@@ -206,8 +206,8 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
             self.assertEqual(f.get(0x037B), 0x00, "Shell-owned $037B must clear cleanly")
 
             # StartupMasks / ResetToLinkGraphics must chain FormAbilities_ClearAll
-            f.put(0x7ECF43, 0x04)
-            f.put(0x7ECF3D, 0x0F)
+            f.put(0x7ECF66, 0x04)
+            f.put(0x7ECF60, 0x0F)
             res = _run_until(
                 f,
                 self._sym("StartupMasks"),
@@ -219,25 +219,25 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
                 },
             )
             self.assertEqual(res, "RETURN")
-            self.assertEqual(f.get(0x7ECF43), 0x00)
-            self.assertEqual(f.get(0x7ECF3D), 0xFF)
+            self.assertEqual(f.get(0x7ECF66), 0x00)
+            self.assertEqual(f.get(0x7ECF60), 0xFF)
 
             # AreaKey change must cancel active Deku Spin + Shell Tuck ($037B) + Moosh Air cleanly
             f.put(0x02B2, 0x01)
-            f.put(0x7ECF42, 0x23)  # prev area key
-            f.put(0x7ECF4C, 0x0A)  # DekuSpin_Timer
-            f.put(0x7ECF4D, 0x04)  # DekuSpin_SavedDir = Left
+            f.put(0x7ECF65, 0x23)  # prev area key
+            f.put(0x7ECF6F, 0x0A)  # DekuSpin_Timer
+            f.put(0x7ECF70, 0x04)  # DekuSpin_SavedDir = Left
             f.put(0x2F, 0x06)      # currently mid-spin Right
-            f.put(0x7ECF52, 0x08)  # DekuShell_Timer
-            f.put(0x7ECF40, 0x01)  # owns $037B
+            f.put(0x7ECF75, 0x08)  # DekuShell_Timer
+            f.put(0x7ECF63, 0x01)  # owns $037B
             f.put(0x037B, 0x01)
             f.put(0x8A, 0x2E)      # crossed area border!
             res = _run_until(f, self._sym("FormAbilities_FrameTick"), db=0x07)
             self.assertEqual(res, "RETURN")
-            self.assertEqual(f.get(0x7ECF42), 0x2E)
-            self.assertEqual(f.get(0x7ECF4C), 0x00)
-            self.assertEqual(f.get(0x7ECF52), 0x00)
-            self.assertEqual(f.get(0x7ECF3D), 0xFF)
+            self.assertEqual(f.get(0x7ECF65), 0x2E)
+            self.assertEqual(f.get(0x7ECF6F), 0x00)
+            self.assertEqual(f.get(0x7ECF75), 0x00)
+            self.assertEqual(f.get(0x7ECF60), 0xFF)
             self.assertEqual(f.get(0x037B), 0x00)
             self.assertEqual(f.get(0x2F), 0x04, "Transition must restore DekuSpin_SavedDir")
 
@@ -245,7 +245,7 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
             f.put(0x02B2, 0x07)
             f.put(0x5D, 0x0A)
             f.put(0x70, 0x01)
-            f.put(0x7ECF43, 0x01)
+            f.put(0x7ECF66, 0x01)
             f.put(0x24, 0x10)
             f.put(0x1B, 0x01)
             f.put(0xA0, 0x12)      # entered indoor room $12
@@ -253,7 +253,7 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
             self.assertEqual(res, "RETURN")
             self.assertEqual(f.get(0x5D), 0x00)
             self.assertEqual(f.get(0x70), 0x00)
-            self.assertEqual(f.get(0x7ECF43), 0x00)
+            self.assertEqual(f.get(0x7ECF66), 0x00)
             self.assertEqual(f.get(0x24), 0x00)
         finally:
             f.close()
@@ -278,8 +278,8 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
                 self.assertEqual(f.get(i), 0xA0 + i)
 
             # 2) Grounded pose override ($0F, frame $07) updates Y, $02, $0354, Z=0, keeps DP $00..$01,$03..$0F
-            f.put(0x7ECF3D, 0x0F)
-            f.put(0x7ECF3E, 0x07)
+            f.put(0x7ECF60, 0x0F)
+            f.put(0x7ECF61, 0x07)
             res = _run_until(f, hook, db=0x0D, x=0x22, y=0x05)
             self.assertEqual(res, "RETURN")
             self.assertEqual(f.cpu.y, 0x0F)
@@ -305,13 +305,13 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
             # 4) Active VFX (Moosh_State=3 + DekuSpin + DekuWater) allocates real Region B/C OAM & preserves DP
             for i in range(16):
                 f.put(i, 0x50 + i)
-            f.put(0x7ECF3D, 0xFF)
-            f.put(0x7ECF43, 0x03)  # Moosh_State = 3 (4 Region C shockwave slots)
-            f.put(0x7ECF45, 0x0A)  # Moosh_Timer = 10
-            f.word(0x7ECF48, 0x0200)
-            f.word(0x7ECF4A, 0x0200)
-            f.put(0x7ECF4C, 0x08)  # DekuSpin_Timer (2 Region C slots)
-            f.put(0x7ECF51, 0x09)  # DekuWater_HopTimer (2 Region B slots)
+            f.put(0x7ECF60, 0xFF)
+            f.put(0x7ECF66, 0x03)  # Moosh_State = 3 (4 Region C shockwave slots)
+            f.put(0x7ECF68, 0x0A)  # Moosh_Timer = 10
+            f.word(0x7ECF6B, 0x0200)
+            f.word(0x7ECF6D, 0x0200)
+            f.put(0x7ECF6F, 0x08)  # DekuSpin_Timer (2 Region C slots)
+            f.put(0x7ECF74, 0x09)  # DekuWater_HopTimer (2 Region B slots)
             res = _run_until(f, hook, db=0x0D, x=0x19, y=0x06)
             self.assertEqual(res, "RETURN")
             self.assertEqual(f.cpu.db, 0x0D)
@@ -358,7 +358,7 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
                     f.put(0x02B2, form)
                     f.put(0x7EF359, 0x01)
                     f.put(0xF4, 0x80)
-                    f.put(0x7ECF4E, 0x05)  # Even on cooldown, vanilla sword must NOT leak!
+                    f.put(0x7ECF71, 0x05)  # Even on cooldown, vanilla sword must NOT leak!
                     res = _run_until(f, sword_entry, db=0x07, long_return=False)
                     self.assertEqual(res, "RETURN")
                     self.assertEqual(f.get(0x3A) & 0x80, 0x00, f"Sword leaked on form {hex(form)}")
@@ -392,10 +392,10 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
             res = _run_until(f, sword_entry, db=0x07, long_return=False)
             self.assertEqual(res, "RETURN")
             self.assertEqual(f.get(0x3A) & 0x80, 0x00)
-            self.assertEqual(f.get(0x7ECF4C), 14)   # DekuSpin_Timer
-            self.assertEqual(f.get(0x7ECF4E), 22)   # DekuSpin_CD
-            self.assertEqual(f.get(0x7ECF4D), 0x04) # DekuSpin_SavedDir
-            self.assertEqual(f.get(0x7ECF3D), 0x0F) # FormAnim_Pose = Spin
+            self.assertEqual(f.get(0x7ECF6F), 14)   # DekuSpin_Timer
+            self.assertEqual(f.get(0x7ECF71), 22)   # DekuSpin_CD
+            self.assertEqual(f.get(0x7ECF70), 0x04) # DekuSpin_SavedDir
+            self.assertEqual(f.get(0x7ECF60), 0x0F) # FormAnim_Pose = Spin
             self.assertEqual(f.get(0x012E), 0x02)
             self.assertEqual(f.get(0x0E50), 0x01, "Nearby enemy took 1 spin dmg")
             self.assertEqual(f.get(0x0DD0), 0x0B, "Nearby enemy stunned")
@@ -407,14 +407,14 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
             saw_dirs = set()
             for _ in range(14):
                 _run_until(f, self._sym("FormAbilities_FrameTick"), db=0x07)
-                if f.get(0x7ECF4C) > 0:
-                    saw_frames.add(f.get(0x7ECF3E))
+                if f.get(0x7ECF6F) > 0:
+                    saw_frames.add(f.get(0x7ECF61))
                     saw_dirs.add(f.get(0x2F))
             self.assertGreater(len(saw_frames), 1, "Spin must cycle animation steps")
             self.assertTrue(all(2 <= fr <= 9 for fr in saw_frames), f"Spin frames out of 2..9: {saw_frames}")
             self.assertGreater(len(saw_dirs), 1, "Spin must cycle facing direction")
-            self.assertEqual(f.get(0x7ECF4C), 0)
-            self.assertEqual(f.get(0x7ECF3D), 0xFF)
+            self.assertEqual(f.get(0x7ECF6F), 0)
+            self.assertEqual(f.get(0x7ECF60), 0xFF)
             self.assertEqual(f.get(0x2F), 0x04, "SavedDir must restore on spin completion")
         finally:
             f.close()
@@ -428,7 +428,7 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
             self.assertEqual(res, "RETURN")
             self.assertEqual(f.get(0x5D), 0x0A)
             self.assertEqual(f.get(0x70), 0x01)
-            self.assertEqual(f.get(0x7ECF43), 0x02)
+            self.assertEqual(f.get(0x7ECF66), 0x02)
             self.assertEqual(f.get(0x24), 0x0C)
             self.assertEqual(f.get(0x5C), 0xFF)
         finally:
@@ -445,7 +445,7 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
             f.put(0xF6, 0x40)
             f.put(0x7EF36E, 0x00)
             _run_until(f, mb_tick, db=0x07, jsl_stubs={hud_ref: lambda fx: None})
-            self.assertEqual(f.get(0x7ECF52), 0x00)
+            self.assertEqual(f.get(0x7ECF75), 0x00)
             self.assertEqual(f.get(0x012E), 0x3C)
 
             # Retry with 10 MP + nearby enemy at 24px
@@ -467,23 +467,23 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
                 },
             )
             self.assertEqual(f.get(0x7EF36E), 0x09)
-            self.assertEqual(f.get(0x7ECF52), 16)
-            self.assertEqual(f.get(0x7ECF41), 36)
-            self.assertEqual(f.get(0x7ECF3D), 0x1F)
+            self.assertEqual(f.get(0x7ECF75), 16)
+            self.assertEqual(f.get(0x7ECF64), 36)
+            self.assertEqual(f.get(0x7ECF60), 0x1F)
             self.assertEqual(f.get(0x037B), 0x01)
-            self.assertEqual(f.get(0x7ECF40) & 0x01, 0x01)
+            self.assertEqual(f.get(0x7ECF63) & 0x01, 0x01)
             self.assertEqual(f.get(0x0DD0), 0x0B, "28px enemy stunned")
             self.assertEqual(f.get(0x0E50), 0x05, "Shell Tuck stuns without damaging HP")
             self.assertEqual(sparkles, [0x26])
 
             for _ in range(16):
                 _run_until(f, self._sym("FormAbilities_FrameTick"), db=0x07)
-            self.assertEqual(f.get(0x7ECF52), 0)
+            self.assertEqual(f.get(0x7ECF75), 0)
             self.assertEqual(f.get(0x037B), 0, "Owned $037B clears after 16 ticks")
-            self.assertEqual(f.get(0x7ECF3D), 0xFF)
+            self.assertEqual(f.get(0x7ECF60), 0xFF)
 
             # If $037B was already set by Cape/Star, expiry must NOT clear it!
-            f.put(0x7ECF41, 0x00)  # clear cooldown
+            f.put(0x7ECF64, 0x00)  # clear cooldown
             f.put(0x037B, 0x01)
             f.put(0xF6, 0x40)
             _run_until(
@@ -492,7 +492,7 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
                 db=0x07,
                 jsl_stubs={hud_ref: lambda fx: None, 0x0993C2: lambda fx: None},
             )
-            self.assertEqual(f.get(0x7ECF40) & 0x01, 0x00)
+            self.assertEqual(f.get(0x7ECF63) & 0x01, 0x00)
             for _ in range(16):
                 _run_until(f, self._sym("FormAbilities_FrameTick"), db=0x07)
             self.assertEqual(f.get(0x037B), 0x01, "Pre-owned $037B preserved cleanly")
@@ -534,11 +534,11 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
                     self._sym("MagicBubbleSwapDynamicGfx"): lambda fx: None,
                 },
             )
-            self.assertEqual(f.get(0x7ECF3D), 0x08)
-            self.assertEqual(f.get(0x7ECF3F), 10)
+            self.assertEqual(f.get(0x7ECF60), 0x08)
+            self.assertEqual(f.get(0x7ECF62), 10)
             for _ in range(10):
                 _run_until(f, self._sym("FormAbilities_FrameTick"), db=0x07)
-            self.assertEqual(f.get(0x7ECF3D), 0xFF)
+            self.assertEqual(f.get(0x7ECF60), 0xFF)
         finally:
             f.close()
 
@@ -558,9 +558,9 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
                 res = _run_until(f, deep_water, db=0x07, m16=True, x16=True)
                 self.assertEqual(res, "RETURN")
                 self.assertEqual(f.get(0x0341), 0x00, f"Hop {hop} must suppress deep water $0341")
-                self.assertEqual(f.get(0x7ECF50), hop)
-                self.assertEqual(f.get(0x7ECF51), 14)
-                self.assertEqual(f.get(0x7ECF3D), 0x05)
+                self.assertEqual(f.get(0x7ECF73), hop)
+                self.assertEqual(f.get(0x7ECF74), 14)
+                self.assertEqual(f.get(0x7ECF60), 0x05)
                 self.assertEqual(f.get(0x24), 0x08)
 
                 # Tick 13 mid-hop frames (deep_water keeps suppressing), then 14th landing tick
@@ -575,8 +575,8 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
                     self.assertEqual(f.get(0x0341), 0x00, f"Mid-hop {hop} must keep suppressing $0341")
                 _run_until(f, tick, db=0x07)
                 self.assertEqual(peak_z, 10)
-                self.assertEqual(f.get(0x7ECF51), 0)
-                self.assertEqual(f.get(0x7ECF50), hop, "Landing tick must retain hop count for TileBehavior_DeepWater")
+                self.assertEqual(f.get(0x7ECF74), 0)
+                self.assertEqual(f.get(0x7ECF73), hop, "Landing tick must retain hop count for TileBehavior_DeepWater")
 
             # 6th contact on deep water with Hops == 5 MUST sink ($0341=$04)
             f.put(0x0341, 0x00)
@@ -590,14 +590,14 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
             f.put(0x0345, 0x00)
             f.put(0x0351, 0x00)
             _run_until(f, tick, db=0x07)
-            self.assertEqual(f.get(0x7ECF50), 0x00, "Dry ground must reset water-hop count")
+            self.assertEqual(f.get(0x7ECF73), 0x00, "Dry ground must reset water-hop count")
 
             # Shallow water + A tap triggers manual hop
             f.put(0x0351, 0x01)
             f.put(0xF6, 0x80)
             _run_until(f, tick, db=0x07)
-            self.assertEqual(f.get(0x7ECF50), 0x01)
-            self.assertEqual(f.get(0x7ECF51), 14)
+            self.assertEqual(f.get(0x7ECF73), 0x01)
+            self.assertEqual(f.get(0x7ECF74), 14)
         finally:
             f.close()
 
@@ -620,8 +620,8 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
             _run_until(f, mb_tick, db=0x07, jsl_stubs={hud_ref: lambda fx: None})
             self.assertEqual(f.get(0x5D), 0x0A)
             self.assertEqual(f.get(0x70), 0x01)
-            self.assertEqual(f.get(0x7ECF43), 0x01)
-            self.assertEqual(f.get(0x7ECF44), 0x78)
+            self.assertEqual(f.get(0x7ECF66), 0x01)
+            self.assertEqual(f.get(0x7ECF67), 0x78)
             self.assertEqual(f.get(0x24), 0x0A)
             self.assertEqual(f.get(0x031D), 0x00, "Must NEVER run 54f PrepareQuakeSpell windup")
 
@@ -644,7 +644,7 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
             _run_until(f, quake_entry, db=0x07, long_return=False, jsl_stubs=stubs)
             self.assertEqual(bombs, [], "Moosh mid-air Y must NEVER spawn bombs!")
             self.assertEqual(f.get(0x24), 0x0B)
-            self.assertEqual(f.get(0x7ECF44), 0x77)
+            self.assertEqual(f.get(0x7ECF67), 0x77)
 
             # Releasing Y soft-glides Z down after 8 ticks
             f.put(0xF4, 0x00)
@@ -656,7 +656,7 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
             # Mid-air B press -> State 2 (Dive Drop, Pose $1B)
             f.put(0xF4, 0x80)
             _run_until(f, quake_entry, db=0x07, long_return=False, jsl_stubs=stubs)
-            self.assertEqual(f.get(0x7ECF43), 0x02)
+            self.assertEqual(f.get(0x7ECF66), 0x02)
             self.assertEqual(f.get(0xF4) & 0x80, 0x00)
             res = _run_until(f, spin_or_recoil, db=0x0D, long_return=False, stop_addrs=(pose_continue,))
             self.assertEqual(res & 0x7FFFFF, pose_continue)
@@ -672,14 +672,14 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
             f.put(0xF4, 0x00)
             for _ in range(5):
                 _run_until(f, quake_entry, db=0x07, long_return=False, jsl_stubs=stubs)
-                if f.get(0x7ECF43) == 0x03:
+                if f.get(0x7ECF66) == 0x03:
                     break
-            self.assertEqual(f.get(0x7ECF43), 0x03)
-            self.assertEqual(f.get(0x7ECF45), 14)
+            self.assertEqual(f.get(0x7ECF66), 0x03)
+            self.assertEqual(f.get(0x7ECF68), 14)
             self.assertEqual(f.get(0x011A), 0x08)
             self.assertEqual(f.get(0x012E), 0x0C)
-            self.assertEqual(f.get(0x7ECF48) | (f.get(0x7ECF49) << 8), 0x0200)
-            self.assertEqual(f.get(0x7ECF4A) | (f.get(0x7ECF4B) << 8), 0x0200)
+            self.assertEqual(f.get(0x7ECF6B) | (f.get(0x7ECF6C) << 8), 0x0200)
+            self.assertEqual(f.get(0x7ECF6D) | (f.get(0x7ECF6E) << 8), 0x0200)
             self.assertEqual(f.get(0x0E50), 0x00, "36px slam must deal 2 dmg & kill HP=2 foe")
             self.assertEqual(f.get(0x0DD0), 0x06)
             self.assertEqual(f.get(0x0E51), 0x05, "48px enemy untouched")
@@ -697,7 +697,7 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
             self.assertEqual(f.get(0x46), 0x01)
             self.assertEqual(f.get(0x29), 0xFF)
             self.assertEqual(f.get(0x02C7), 0x00)
-            self.assertEqual(f.get(0x7ECF43), 0x00)
+            self.assertEqual(f.get(0x7ECF66), 0x00)
             self.assertEqual(f.get(0x011A), 0x00)
         finally:
             f.close()
@@ -728,9 +728,9 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
                     self.assertEqual(f.get(0x0372), 0x00)
                     self.assertEqual(f.get(0x0374), 0x00)
                     self.assertEqual(f.get(0x02F1), 0x00)
-                    self.assertEqual(f.get(0x7ECF43), 0x04)
-                    self.assertEqual(f.get(0x7ECF45), 24)
-                    self.assertEqual(f.get(0x7ECF3D), 0x1C)
+                    self.assertEqual(f.get(0x7ECF66), 0x04)
+                    self.assertEqual(f.get(0x7ECF68), 24)
+                    self.assertEqual(f.get(0x7ECF60), 0x1C)
 
                     # BunnyHoodRun speed hook returns $2C while Moosh_State == 4
                     res_spd = _run_until(f, bunny_run, db=0x07, x=0x00)
@@ -741,8 +741,8 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
                     f.put(0xF4, 0x40)
                     _run_until(f, mb_tick, db=0x07, jsl_stubs={hud_ref: lambda fx: None})
                     self.assertEqual(f.get(0x5D), 0x0A)
-                    self.assertEqual(f.get(0x7ECF43), 0x01)
-                    self.assertEqual(f.get(0x7ECF47), 0x01, "Y from Bear Charge must set Moosh_SwoopSpeed=1")
+                    self.assertEqual(f.get(0x7ECF66), 0x01)
+                    self.assertEqual(f.get(0x7ECF6A), 0x01, "Y from Bear Charge must set Moosh_SwoopSpeed=1")
                 finally:
                     f.close()
 
