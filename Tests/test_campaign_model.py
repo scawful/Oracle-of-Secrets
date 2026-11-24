@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import io
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -10,6 +11,8 @@ import threading
 import time
 import unittest
 from unittest.mock import patch
+
+from PIL import Image
 
 from Scripts.QA.campaign_model import (
     ACTIONS, CampaignModelError, chat_json, choose_action, choose_action_from_text,
@@ -101,6 +104,44 @@ class CampaignModelTest(unittest.TestCase):
             self.decide(history)
         history[-1]["visible_outcome"] = "40 visible pixels changed between samples."
         self.assertEqual(self.decide(history)["action"], "right")
+
+    def test_menu_choice_records_both_intent_and_physical_button(self):
+        for choice, button in (("select_highlighted_file", "start"), ("press_select_button", "select"),
+                               ("enter_highlighted_letter", "a"), ("finish_name", "start"),
+                               ("advance_dialogue", "a")):
+            self.body = _completion(dict(_DECISION, action=choice))
+            with self.subTest(choice=choice):
+                self.assertEqual(self.decide(), dict(_DECISION, action=button, controller_intent=choice))
+
+    def test_black_game_frame_releases_buttons_without_inference(self):
+        png = io.BytesIO()
+        Image.new("RGB", (256, 224)).save(png, format="PNG")
+        decision = choose_action(png.getvalue(), [], endpoint=self.endpoint, model="fixture", timeout=1)
+        self.assertEqual(decision["controller_intent"], "wait_for_picture")
+        self.assertEqual(decision["action"], "neutral")
+        self.assertFalse(self.requests)
+
+    def test_recognized_menu_performs_the_named_input_without_inference(self):
+        with patch("Scripts.QA.campaign_model.visible_controls",
+                   return_value=("REGISTER YOUR NAME, empty name field", ("enter_highlighted_letter",))):
+            decision = self.decide()
+        self.assertEqual((decision["action"], decision["input_source"]), ("a", "menu_helper"))
+        self.assertFalse(self.requests)
+
+    def test_copy_and_erase_rows_do_not_offer_confirm(self):
+        with patch("Scripts.QA.campaign_model.visible_controls",
+                   return_value=("PLAYER SELECT, cursor outside the numbered files", ("up", "down", "neutral"))):
+            self.body = _completion(dict(_DECISION, action="select_highlighted_file"))
+            with self.assertRaisesRegex(CampaignModelError, "valid controller decision"):
+                self.decide()
+            options = self.requests[0][1]["response_format"]["json_schema"]["schema"]["properties"]["action"]
+            self.assertEqual(options["enum"], ["up", "down", "neutral"])
+
+    def test_repeated_waits_do_not_echo_an_old_blank_screen_claim(self):
+        self.decide([{"action": "neutral", "cue": "Blank screen", "visible_outcome": "100 pixels changed."}] * 2)
+        message = self.requests[-1][1]["messages"][1]["content"][0]["text"]
+        self.assertNotIn("Blank screen", message)
+        self.assertIn("100 pixels changed.", message)
 
     def test_rejects_nonloopback_or_ambiguous_endpoint(self):
         for endpoint in ("http://example.com/v1", "http://localhost.example.com/v1",

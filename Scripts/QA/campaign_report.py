@@ -305,6 +305,9 @@ def render_report(episodes: list[tuple[Path, dict]], base: Path) -> str:
                 schedule = step["input"]
                 decision = (f"{step['step']}. {literal(step['action'])} "
                             f"({schedule['hold_frames']} held, {schedule['release_frames']} released)")
+                if step.get("input_source") in ("menu_helper", "blank_frame_wait"):
+                    source = "Menu helper" if step["input_source"] == "menu_helper" else "Wait for picture"
+                    decision += f" · {source}"
                 cue = literal(step["cue"])
                 expectation = literal(step["expectation"])
                 result = measured_delta(before, after) if after else "No outcome capture"

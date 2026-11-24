@@ -152,7 +152,19 @@ def valid_decision(value: dict) -> dict:
     for key in ("expectation", "cue"):
         if not isinstance(value.get(key), str) or len(value[key]) > 1000:
             raise ValueError(f"Controller decision has an invalid {key}")
-    return {key: value[key] for key in ("action", "expectation", "cue")}
+    fields = {key: value[key] for key in ("action", "expectation", "cue")}
+    if "controller_intent" in value:
+        from campaign_model import INPUT_BUTTONS
+        intent = value["controller_intent"]
+        buttons = {**INPUT_BUTTONS, "wait_for_picture": "neutral"}
+        if not isinstance(intent, str) or buttons.get(intent) != value["action"]:
+            raise ValueError("Controller intent does not match its button")
+        fields["controller_intent"] = intent
+    if "input_source" in value:
+        if value["input_source"] not in ("menu_helper", "blank_frame_wait"):
+            raise ValueError("Unknown controller input source")
+        fields["input_source"] = value["input_source"]
+    return fields
 
 
 def history_entry(value: dict) -> dict:

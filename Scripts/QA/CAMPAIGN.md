@@ -2,6 +2,12 @@
 
 Use the campaign player to watch what a first-time player can discover in Oracle of Secrets. It runs a private copy of the input ROM in LakeSnes. The player gets native screenshots, controller history, and a description of visible pixel changes. A separate observer records the game location and player coordinates for later verification.
 
+## First playable inputs
+
+Start with a blank cartridge. On the native Oracle menus the player can open the highlighted file with Start, enter one letter with A, finish the name with Start, and open the new file. A screen-based helper performs those menu inputs and records its decisions as `menu_helper`. The model chooses exploration inputs. It releases the buttons during completely black frames. The receipt records a menu choice in `controller_intent` alongside the button actually pressed.
+
+Check one dialogue advance and one directional move. For movement, replay the same starting frame with the buttons released for the same duration and compare Link's final position. This lets an opening cutscene move the camera or characters without earning credit for a walk.
+
 ## Play consecutive episodes
 
 Start the cached vision model using [the local setup and cleanup instructions](CAMPAIGN_LOCAL_MODEL.md). From the Oracle checkout, set `OOS_CAMPAIGN_ROM` to an existing private ROM. This example creates a fresh AFS directory and plays two short episodes. The second begins at the exact frame where the first ended.
