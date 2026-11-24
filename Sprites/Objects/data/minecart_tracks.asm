@@ -4,12 +4,12 @@
   ; Core track assignments preserve the placed carts (2026-09-14).
   ; Planned tracks remain from goron_mines_minecart_design.md:
   ;  0: 0x98 Entrance (F1)       — ACTIVE   8: 0xB9 B1 SE          — planned
-  ;  1: 0x97 SW Hall (F1)        — ACTIVE   9: 0x78 Miniboss (F1)  — BLOCKED (no collision)
+  ;  1: 0x97 SW Hall (F1)        — ACTIVE   9: 0x78 Miniboss (F1)  — stop (18,46) $B9
   ;  2: 0x87 West Hall (F1)      — ACTIVE  10: 0x89 East Hall (F1) — ACTIVE
   ;  3: 0x88 Big Chest (F1)      — ACTIVE  11: 0xDA B2 East        — planned HIGH
   ;  4: 0x77 NW Hall (F1)        — planned HIGH  12: 0xD9 B2 Mid   — planned HIGH
   ;  5: 0xA8 B1 NW               — planned HIGH  13: D8→D7 lower shuttle — private active
-  ;  6: 0xB8 B1 SW               — planned HIGH  14: 0x79 NE  — BLOCKED (no collision)
+  ;  6: 0xB8 B1 SW               — planned HIGH  14: 0x79 NE  — stop (14,28) $B8
   ;  7: 0xB8 B1 SW #2            — planned HIGH  15: 0x97 SW  — planned
   ;                                               16: 0xD8 Pre-Boss — planned HIGH
   ;
@@ -18,7 +18,7 @@
   ;     T2 also requires the route-repair stop at room $87 tile (46,48).
   ;   - Tracks 4-16: Aligned to actual stop tiles in ROM bank $A5
   ;   - Tracks 6,7: 0xB8 has track tiles but ZERO stop tiles (needs editor fix)
-  ;   - Tracks 9,14: Rooms 0x78/0x79 have no custom collision data at all
+  ;   - Tracks 9,14: Aligned to custom collision stops in 0x78 (18,46) and 0x79 (14,28)
   ;
   ; Planned tracks 4-31 are part of the shipped 32-word table.
   ;
@@ -54,12 +54,12 @@
   ;     6    0xB8  (14, 2)         (14,  2)   B7 STOP_S
   ;     7    0xB8  (14,32)         (14, 32)   B8 STOP_N
   ;     8    0xB9  (34,12)         (34, 12)   B7 STOP_S
-  ;     9    0x78  BLOCKED         ( —,  —)   no collision data
+  ;     9    0x78  (18,46)         (18, 46)   B9 STOP_E
   ;    10    0x89  (14,34)         (14, 34)   B8 STOP_N
   ;    11    0xDA  (52,10)         (52, 10)   B7 STOP_S
   ;    12    0xD9  (11,16)         (11, 16)   B9 STOP_E
   ;    13    0xD8  (56,54)         (56, 54)   BA STOP_W; paired D7(34,42)
-  ;    14    0x79  BLOCKED         ( —,  —)   no collision data
+  ;    14    0x79  (14,28)         (14, 28)   B8 STOP_N
   ;    15    0x97  ( 8,44)         ( 8, 44)   B7 STOP_S
   ;    16    0xD8  (14,14)         (14, 14)   B9 STOP_E
   ;
@@ -69,8 +69,8 @@
   .TrackStartingX
   dw $1190, $0E40, $0F70, $1160  ; Tracks 0-3  (T1/T2 preserve placed carts)
   dw $0E80, $1070, $1070, $1070  ; Tracks 4-7  (0x77 t16, 0xA8 t14, 0xB8 t14 x2)
-  dw $1310, $0F80, $1270, $15A0  ; Tracks 8-11 (0xB9 t34, 0x78 TBD, 0x89 t14, 0xDA t52)
-  dw $1258, $11C0, $1200, $0E40  ; Tracks 12-15(0xD9 t11, D8 SE t56, 0x79 TBD, 0x97 t8)
+  dw $1310, $0F90, $1270, $15A0  ; Tracks 8-11 (0xB9 t34, 0x78 t18, 0x89 t14, 0xDA t52)
+  dw $1258, $11C0, $1270, $0E40  ; Tracks 12-15(0xD9 t11, D8 SE t56, 0x79 t14, 0x97 t8)
   dw $1070, $0000, $0000, $0000  ; Track 16 (0xD8 t14), 17-19 reserved
   dw $0000, $0000, $0000, $0000  ; Tracks 20-23 reserved
   dw $0000, $0000, $0000, $0000  ; Tracks 24-27 reserved
@@ -82,8 +82,8 @@
   .TrackStartingY
   dw $1380, $1360, $1180, $10D0  ; Tracks 0-3  (T1/T2 preserve placed carts)
   dw $0EA8, $1560, $1610, $1700  ; Tracks 4-7  (0x77 t21, 0xA8 t44, 0xB8 t2, 0xB8 t32)
-  dw $1660, $0F00, $1110, $1A50  ; Tracks 8-11 (0xB9 t12, 0x78 TBD, 0x89 t34, 0xDA t10)
-  dw $1A80, $1BB0, $0F80, $1360  ; Tracks 12-15(0xD9 t16, D8 SE t54, 0x79 TBD, 0x97 t44)
+  dw $1660, $0F70, $1110, $1A50  ; Tracks 8-11 (0xB9 t12, 0x78 t46, 0x89 t34, 0xDA t10)
+  dw $1A80, $1BB0, $0EE0, $1360  ; Tracks 12-15(0xD9 t16, D8 SE t54, 0x79 t28, 0x97 t44)
   dw $1A70, $0000, $0000, $0000  ; Track 16 (0xD8 t14), 17-19 reserved
   dw $0000, $0000, $0000, $0000  ; Tracks 20-23 reserved
   dw $0000, $0000, $0000, $0000  ; Tracks 24-27 reserved

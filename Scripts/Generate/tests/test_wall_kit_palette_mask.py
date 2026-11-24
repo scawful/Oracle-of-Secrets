@@ -158,13 +158,17 @@ class WallKitMaskSchemaTest(unittest.TestCase):
 
     def test_generated_descriptor_reuses_selector_tables_and_preserves_class_count(self):
         asm=profiles.render()
-        self.assertIn('db "WSR1"',asm)
+        self.assertIn('db "WSR2"',asm)
         self.assertIn('dl WallSel_SlotSrc',asm)
         self.assertIn('dl WallSel_KitHighPalette',asm)
         for kit in profiles.load_kits():
             if kit['_row'] is not None:
-                # Glacia and D6 kits own the 12 five-word diagonals 009-014.
-                want=36 if kit['kit'] in ('glacia_estate_timber','glacia_cave_art17','d6_goron_timber','d6_goron_faceted') else 24
+                if kit['kit'] in ('d6_goron_timber', 'd6_goron_faceted'):
+                    want = 38
+                elif kit['kit'] in ('glacia_estate_timber', 'glacia_cave_art17', 'hos_timber_a'):
+                    want = 36
+                else:
+                    want = 24
                 self.assertEqual(len(kit['classes']),want)
                 self.assertTrue({int(c,16) for c in kit['classes']}<=set(profiles.CLASSES))
 

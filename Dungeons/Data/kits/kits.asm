@@ -4,8 +4,8 @@
 ; asar evaluates left to right without precedence: keep the parentheses.
 
 ; d1_grotto_floor (N1) [routed]: Palette only: D1 grass floor (chars 0EE/0EF/0FE/0FF body, 0AC-0AF fringe, row 3) in the overworld main green $2669 with its dark shade $19C6. Walls, walkways and water keep palette $10.
-; d6_goron_faceted (D6B) [routed]: D6 Goron Mines B1/B2 — MC Faceted Rock Walls, Stone Doors & S1 Sand
-; d6_goron_timber (D6F1) [routed]: D6 Goron Mines F1 — MC Mine Timber Walls, Wood Doors & S1 Sand
+; d6_goron_faceted (D6B) [routed]: D6 Goron Mines B1/B2 — MC Faceted Rock Walls, Stone Doors — Ash & Ochre
+; d6_goron_timber (D6F1) [routed]: D6 Goron Mines F1 — MC Mine Timber Walls, Wood Doors — Ash & Ochre
 ; d8_aether_sandstone (D8SP) [routed]: D8 Aether Spire Palace-of-Winds Sandstone kit (OOSG World-3 $EC Slot-1, sync_style $86). Relocates 56 mc_sandstone glyphs into free Slot-1 cells $040..$077 (preserving $078..$07F, 100% of Slot-3 $E9 sky cracks/cliffs/floors, Slot-4 $EB clouds, and Slot-6 $ED pipes). Consumes 0 PRIVATE_ROWS, 0 PRIVATE_PALETTES, and 0 B Bank $2B; AbyssGbc_SyncStyle guarantees full 8-slot reload and palette restore across D8 <-> $8C/$9C/$CA boundaries.
 ; d8_spire_marble (D8SM) [routed]: D8 Aether Spire Celestial Ivory-Marble Wall & Whole-Family Door Kit (OOSG World-3 $EE/$EF/$F0/$F1, sync_style $88). Separates D8's 11 rooms from Room $00F7 Wind Tribe Temple warm golden sandstone ($EC, sync_style $86). Preserves Slot 3 $E9 sky cracks/cliffs, Slot 4 $EB rolling clouds, Slot 6 $ED golden pipes (Row 5 LO), chests (Row 6 LO), and 0 B Bank $2B delta.
 ; dragon_ship_timber (N5) [in_base]: Dragon ship timber (b9296cc0) is identical to base 5d6b461b for these rooms: 0 edited selector classes, 0 slot-3 glyph changes, 0 palette words (extract-kit probe 2026-11-08). Nothing to route; the base already draws it.
@@ -130,18 +130,18 @@ pullpc
 assert read2($1BEC59) == $04EC, "kit d6_goron_timber palette source $0E offset moved"
 pushpc
 org $1BE058 ; @hook module=Dungeons kind=data protected_size=180
-  dw $0843, $10A8, $1930, $25D4, $3678, $4B1B
-  dw $5F9E, read2($1BDC2E), $0843, $10A8, $1930, $25D4
-  dw $3678, $4B1B, $5F9E, read2($1BDC3E), read2($1BDC40), read2($1BDC42)
-  dw read2($1BDC44), read2($1BDC46), read2($1BDC48), read2($1BDC4A), read2($1BDC4C), $0843
-  dw $10AA, $1930, $25B5, $3239, $42DC, $577E
+  dw $14A6, $18E9, $1D2B, $216E, $29D1, $3234
+  dw $3E76, read2($1BDC2E), $14A6, $18E9, $1D2B, $216E
+  dw $29D1, $3234, $3E76, read2($1BDC3E), read2($1BDC40), $3611
+  dw $4AB6, read2($1BDC46), read2($1BDC48), read2($1BDC4A), read2($1BDC4C), $10A6
+  dw $18E9, $1D2C, $258E, $2DD1, $3A33, $4296
   dw read2($1BDC5C), read2($1BDC5E), read2($1BDC60), read2($1BDC62), read2($1BDC64), read2($1BDC66)
   dw read2($1BDC68), read2($1BDC6A), $0843, $10A7, $190B, $216F
   dw $14C8, $29B1, $190C, read2($1BDC7A), read2($1BDC7C), read2($1BDC7E)
-  dw read2($1BDC80), read2($1BDC82), read2($1BDC84), read2($1BDC86), read2($1BDC88), $0864
-  dw $10EC, $1972, $2617, $3ABB, $533E, $6BDF
+  dw read2($1BDC80), read2($1BDC82), read2($1BDC84), read2($1BDC86), read2($1BDC88), $10A6
+  dw $18E9, $1D4C, $258F, $2DF2, $3A55, $42B7
   dw read2($1BDC98), read2($1BDC9A), read2($1BDC9C), read2($1BDC9E), read2($1BDCA0), read2($1BDCA2)
-  dw read2($1BDCA4), read2($1BDCA6), $110C, $1DB2, $2E57, $42FB
+  dw read2($1BDCA4), read2($1BDCA6), $25B0, $2DF2, $3634, $3A77
   dw read2($1BDCB0), read2($1BDCB2), read2($1BDCB4), read2($1BDCB6), read2($1BDCB8), read2($1BDCBA)
   dw read2($1BDCBC), read2($1BDCBE), read2($1BDCC0), read2($1BDCC2), read2($1BDCC4), $0C63
   dw $14A7, $1D0B, $254F, $29B3, $0843, $0843
@@ -451,18 +451,18 @@ WallSel_RemapBg:
   RTL
 assert read2($1BEC59) == $04EC, "kit d6_goron_faceted expanded palette source $0E offset moved"
 WallSel_ExpandedPal_d6_goron_faceted:
-  dw $0864, $14A8, $1D0E, $2993, $3A37, $4ADB
-  dw $5F5E, read2($1BDC2E), $0864, $14A8, $1D0E, $2993
-  dw $3A37, $4ADB, $5F5E, read2($1BDC3E), read2($1BDC40), read2($1BDC42)
-  dw read2($1BDC44), read2($1BDC46), read2($1BDC48), read2($1BDC4A), read2($1BDC4C), $0843
-  dw $10A8, $150D, $1D71, $25F5, $3698, $4B3B
+  dw $14A5, $1CE7, $252A, $2D6D, $31AF, $3A12
+  dw $4675, read2($1BDC2E), $14A5, $1CE7, $252A, $2D6D
+  dw $31AF, $3A12, $4675, read2($1BDC3E), read2($1BDC40), $39EF
+  dw $52D6, read2($1BDC46), read2($1BDC48), read2($1BDC4A), read2($1BDC4C), $14A5
+  dw $1CE7, $252A, $296C, $31AE, $3A11, $4274
   dw read2($1BDC5C), read2($1BDC5E), read2($1BDC60), read2($1BDC62), read2($1BDC64), read2($1BDC66)
   dw read2($1BDC68), read2($1BDC6A), $0843, $10A7, $190B, $216F
   dw $14C8, $29B1, $190C, read2($1BDC7A), read2($1BDC7C), read2($1BDC7E)
-  dw read2($1BDC80), read2($1BDC82), read2($1BDC84), read2($1BDC86), read2($1BDC88), $0864
-  dw $10CA, $192F, $25B4, $3658, $46FC, $5F9E
+  dw read2($1BDC80), read2($1BDC82), read2($1BDC84), read2($1BDC86), read2($1BDC88), $18A6
+  dw $1D08, $254B, $2D8E, $35D0, $3A32, $4675
   dw read2($1BDC98), read2($1BDC9A), read2($1BDC9C), read2($1BDC9E), read2($1BDCA0), read2($1BDCA2)
-  dw read2($1BDCA4), read2($1BDCA6), $110C, $1DB2, $2E57, $42FB
+  dw read2($1BDCA4), read2($1BDCA6), $25B0, $2DF2, $3634, $3A77
   dw read2($1BDCB0), read2($1BDCB2), read2($1BDCB4), read2($1BDCB6), read2($1BDCB8), read2($1BDCBA)
   dw read2($1BDCBC), read2($1BDCBE), read2($1BDCC0), read2($1BDCC2), read2($1BDCC4), $0C63
   dw $14A7, $1D0B, $254F, $29B3, $0843, $0843
@@ -657,6 +657,36 @@ WallSel_LoadExpandedPal:
   SEP #$30 : PLY : RTL
 .ep_next_5
   RTL
+; ---- WSR2 read-only remap & expanded-palette metadata tables ----
+WallSel_RowRemapTable:  ; (row, remap_from, dl stream), 5 B/entry
+  db $19, $02 : dl WallSel_KitRemap_d6_goron_timber_slot0
+  db $19, $03 : dl WallSel_KitRemap_d6_goron_timber_slot1
+  db $19, $12 : dl WallSel_KitRemap_d6_goron_timber_slot2
+  db $19, $09 : dl WallSel_KitRemap_d6_goron_timber_slot3
+  db $19, $29 : dl WallSel_KitRemap_d6_goron_timber_slot5
+  db $1A, $02 : dl WallSel_KitRemap_d6_goron_faceted_slot0
+  db $1A, $03 : dl WallSel_KitRemap_d6_goron_faceted_slot1
+  db $1A, $12 : dl WallSel_KitRemap_d6_goron_faceted_slot2
+  db $1A, $09 : dl WallSel_KitRemap_d6_goron_faceted_slot3
+  db $1A, $29 : dl WallSel_KitRemap_d6_goron_faceted_slot5
+  db $1B, $08 : dl WallSel_KitRemap_zora_dark_v10_slot3
+  db $1C, $61 : dl WallSel_KitRemap_hos_timber_a_slot0
+  db $1C, $13 : dl WallSel_KitRemap_hos_timber_a_slot2
+  db $1C, $07 : dl WallSel_KitRemap_hos_timber_a_slot3
+WallSel_SyncRemapTable:  ; (sync_style, remap_from, target_sheet, world), 4 B/entry
+  db $86, $01, $EC, $03
+  db $88, $0A, $EE, $03
+  db $88, $01, $EF, $03
+  db $88, $E8, $F0, $03
+  db $88, $15, $F0, $03
+  db $88, $22, $F1, $03
+WallSel_ExpandedPalTable:  ; (sync_style, dl palette_words), 4 B/entry
+  db $84 : dl WallSel_ExpandedPal_d6_goron_faceted
+  db $86 : dl WallSel_ExpandedPal_d8_aether_sandstone
+  db $88 : dl WallSel_ExpandedPal_d8_spire_marble
+  db $89 : dl WallSel_ExpandedPal_glacia_cave_b2_red
+  db $87 : dl WallSel_ExpandedPal_hos_timber_a
+  db $85 : dl WallSel_ExpandedPal_zora_dark_v10
 assert pc() <= $63C000, "bank $63 kit streams exceeded $638000-$63BFFF"
 assert $FD < !GfxSheet_Rows, "kit sheet $FD is past the sheet table"
 org $5DFC7E ; @hook module=Dungeons kind=data protected_size=1

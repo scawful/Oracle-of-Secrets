@@ -131,28 +131,50 @@ class WallProfileWkpm(unittest.TestCase):
         self.assertIn('db "WKPM", $01', selector)
         self.assertIn("dl WallSel_RenderMetadata", selector)
         asm = PROFILES_ASM.read_text()
+        kits_asm = (KITS / "kits.asm").read_text()
         match = re.search(
-            r'WallSel_RenderMetadata:.*?\n\s*db "WSR1"\n\s*dw \$([0-9A-Fa-f]+)\n'
+            r'WallSel_RenderMetadata:.*?\n\s*db "WSR2"\n\s*dw \$([0-9A-Fa-f]+)\n'
             r'\s*db (\d+), (\d+), \$([0-9A-Fa-f]+), (\d+)\n'
-            r'(?:\s*dl WallSel_(\w+)\n){10}',
+            r'(?:\s*dl WallSel_(\w+)\n){10}'
+            r'\s*db (\d+), (\d+), (\d+)\n'
+            r'\s*dl WallSel_ProfileSyncStyle\n'
+            r'\s*pushns\n\s*namespace off\n'
+            r'(?:\s*dl WallSel_(\w+)\n){3}'
+            r'\s*pullns\n',
             asm)
-        self.assertIsNotNone(match, "WSR1 metadata block missing")
+        self.assertIsNotNone(match, "WSR2 metadata block missing")
         config = json.loads(PROFILES_JSON.read_text())
         routed = 0
+        row_remaps = 0
+        sync_remaps = 0
+        exp_pals = 0
         for path in KITS.glob("*.kit.json"):
             kit = json.loads(path.read_text())
             if kit.get("private_row") is not None:
                 routed += 1
+                row_remaps += sum(
+                    1 for s in (kit.get("sheets") or []) if s.get("sheet") is None
+                )
+            if kit.get("sync_style") is not None:
+                sync_remaps += len(kit.get("oosg_remaps") or [])
+                if kit.get("expanded_palette"):
+                    exp_pals += 1
         self.assertEqual(int(match.group(1), 16), profiles.ROOM_COUNT)
         self.assertEqual(int(match.group(2)), len(profiles.CLASSES))
         self.assertEqual(int(match.group(3)), len(config["profiles"]))
         self.assertEqual(int(match.group(4), 16), profiles.KIT_ROW0)
         self.assertEqual(int(match.group(5)), routed)
+        self.assertEqual(int(match.group(7)), row_remaps)
+        self.assertEqual(int(match.group(8)), sync_remaps)
+        self.assertEqual(int(match.group(9)), exp_pals)
         labels = re.findall(r"dl WallSel_(\w+)", match.group(0))
         self.assertEqual(labels, [
             "RoomProfile", "Sub1Class", "Sub2Class", "ProfileBase", "SlotSrc",
             "SlotLen", "Data", "ProfileBlockset", "ProfilePalette", "KitHighPalette",
+            "ProfileSyncStyle", "RowRemapTable", "SyncRemapTable", "ExpandedPalTable",
         ])
+        for tbl in ("WallSel_RowRemapTable:", "WallSel_SyncRemapTable:", "WallSel_ExpandedPalTable:"):
+            self.assertIn(tbl, kits_asm)
 
 
 if __name__ == "__main__":

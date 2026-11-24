@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Schema, art-guard, and compiled 65816 CPU tests for D6 Goron Mines split walls/doors + S1 sand."""
+"""Schema, art-guard, and compiled 65816 CPU tests for D6 Goron Mines split walls/doors + Ash & Ochre sand."""
 from __future__ import annotations
 
 import ctypes as C
@@ -27,8 +27,8 @@ KITS_DIR = ROOT / "Dungeons" / "Data" / "kits"
 WALLSEL_BUFFER = 0x7E1EA9
 D6_F1_ROOMS = (0x077, 0x078, 0x079, 0x087, 0x088, 0x089, 0x097, 0x098, 0x099)
 D6_LOWER_ROOMS = (0x069, 0x0A8, 0x0A9, 0x0B8, 0x0B9, 0x0C8, 0x0D7, 0x0D8, 0x0D9, 0x0DA)
-D6_EXCLUDED_ROOM = 0x093
-S1_SAND_WORDS = ["$110C", "$1DB2", "$2E57", "$42FB"]
+D6_EXCLUDED_ROOM = 0x080
+D6_SAND_WORDS = ["$25B0", "$2DF2", "$3634", "$3A77"]
 
 LAKESNES_CANDIDATES = [
     Path(os.environ["LAKESNES_DIR"]) if "LAKESNES_DIR" in os.environ else None,
@@ -86,17 +86,21 @@ def _assemble_d6_full_module(folder: Path) -> tuple[bytes, dict[str, int]]:
     image[_snes_to_pc(0x0E97FB)] = 0xFE
     image[_snes_to_pc(0x0E97FC)] = 0x7E
 
-    # Private blockset rows ($00DDF3..$00DE06) & active base rows ($01, $04, $0B)
+    # Private blockset rows ($00DDF3..$00DE0A) & active base rows ($01, $03, $04, $0B)
     image[_snes_to_pc(0x00DDF3):_snes_to_pc(0x00DDF7)] = bytes([0x09, 0x00, 0x24, 0x1B])  # row $17
     image[_snes_to_pc(0x00DDF7):_snes_to_pc(0x00DDFB)] = bytes([0x08, 0x00, 0x22, 0x1B])  # row $18
     image[_snes_to_pc(0x00DDFB):_snes_to_pc(0x00DDFF)] = bytes([0x09, 0x00, 0x25, 0x1B])  # row $19
     image[_snes_to_pc(0x00DDFF):_snes_to_pc(0x00DE03)] = bytes([0x09, 0x00, 0x26, 0x1B])  # row $1A
     image[_snes_to_pc(0x00DE03):_snes_to_pc(0x00DE07)] = bytes([0x0A, 0x00, 0x27, 0x1D])  # row $1B
+    image[_snes_to_pc(0x00DE07):_snes_to_pc(0x00DE0B)] = bytes([0x09, 0x00, 0x28, 0x1E])  # row $1C
 
-    # Main group table ($00E073 + blk*8): blk $04 -> [02, 03, 12, ...], blk $0B -> [00, 01, 10, ...]
+    # Main group table ($00E073 + blk*8): blk $03 -> [61, _, 13, ...], blk $04 -> [02, 03, 12, ...], blk $0B -> [00, 01, 10, ...]
+    image[_snes_to_pc(0x00E08B)] = 0x61
+    image[_snes_to_pc(0x00E08D)] = 0x13
     image[_snes_to_pc(0x00E093):_snes_to_pc(0x00E096)] = bytes([0x02, 0x03, 0x12])
-    # Aux group table ($00DD97 + blk*4): blk $01 -> [08, ...], blk $04 -> [09, 27, 29, C1], blk $0B -> [0B, 27, 29, 1D]
+    # Aux group table ($00DD97 + blk*4): blk $01 -> [08, ...], blk $03 -> [07, ...], blk $04 -> [09, 27, 29, C1], blk $0B -> [0B, 27, 29, 1D]
     image[_snes_to_pc(0x00DD9B):_snes_to_pc(0x00DD9F)] = bytes([0x08, 0x0E, 0x22, 0x1B])
+    image[_snes_to_pc(0x00DDA3)] = 0x07
     image[_snes_to_pc(0x00DDA7):_snes_to_pc(0x00DDAB)] = bytes([0x09, 0x27, 0x29, 0xC1])
     image[_snes_to_pc(0x00DDC3):_snes_to_pc(0x00DDC7)] = bytes([0x0B, 0x27, 0x29, 0x1D])
 
@@ -107,11 +111,13 @@ def _assemble_d6_full_module(folder: Path) -> tuple[bytes, dict[str, int]]:
         image[_snes_to_pc(0x00D05F) + sid] = (addr >> 8) & 0xFF
         image[_snes_to_pc(0x00D13E) + sid] = addr & 0xFF
 
-    # Vanilla palette index ($1BEC53..$1BEC72) + base palette words
+    # Vanilla palette index ($1BEC4F..$1BEC72) + base palette words
+    struct.pack_into("<H", image, _snes_to_pc(0x1BEC4F), 0x0168)  # pal $04
     struct.pack_into("<H", image, _snes_to_pc(0x1BEC53), 0x02D0)  # pal $08
     struct.pack_into("<H", image, _snes_to_pc(0x1BEC55), 0x0384)  # pal $0A
     struct.pack_into("<H", image, _snes_to_pc(0x1BEC59), 0x04EC)  # pal $0E
     struct.pack_into("<H", image, _snes_to_pc(0x1BEC5B), 0x05A0)  # pal $10
+    struct.pack_into("<H", image, _snes_to_pc(0x1BEC61), 0x07BC)  # pal $16
     struct.pack_into("<H", image, _snes_to_pc(0x1BEC65), 0x0924)  # pal $1A
     struct.pack_into("<H", image, _snes_to_pc(0x1BEC6D), 0x0BF4)  # pal $22
     struct.pack_into("<H", image, _snes_to_pc(0x1BEC6F), 0x0CA8)  # pal $24
@@ -120,8 +126,8 @@ def _assemble_d6_full_module(folder: Path) -> tuple[bytes, dict[str, int]]:
         struct.pack_into("<H", image, _snes_to_pc(0x1BDC20) + i * 2, 0x3100 + i)
 
     # Seed 296 clean dummy room headers at $228000 / $220000 + palette set table at $0ED460
-    # pal_set 0->02, 1->08, 2->0E, 3->10, 4->0A
-    for ps, pid in ((0, 0x02), (1, 0x08), (2, 0x0E), (3, 0x10), (4, 0x0A)):
+    # pal_set 0->02, 1->08, 2->0E, 3->10, 4->0A, 5->16
+    for ps, pid in ((0, 0x02), (1, 0x08), (2, 0x0E), (3, 0x10), (4, 0x0A), (5, 0x16)):
         image[_snes_to_pc(0x0ED460) + ps * 4] = pid
     d1_rooms = {0x007, 0x009, 0x00A, 0x00B, 0x017, 0x019, 0x01A, 0x01B,
                 0x02A, 0x02B, 0x031, 0x032, 0x033, 0x03A, 0x03B, 0x043,
@@ -130,6 +136,7 @@ def _assemble_d6_full_module(folder: Path) -> tuple[bytes, dict[str, int]]:
                   0x0AC, 0x0AD, 0x0BB, 0x0BC, 0x0BD, 0x0CB, 0x0CC, 0x0DB}
     d4_zora_all = {0x006, 0x016, 0x018, 0x025, 0x026, 0x027, 0x028, 0x034,
                    0x035, 0x036, 0x037, 0x038, 0x044, 0x045, 0x046, 0x10B}
+    hos_rooms = {0x012, 0x022}
     d6_all = set(D6_F1_ROOMS) | set(D6_LOWER_ROOMS)
     for r in range(0x128):
         hdr_off = 0x8400 + r * 4
@@ -142,6 +149,8 @@ def _assemble_d6_full_module(folder: Path) -> tuple[bytes, dict[str, int]]:
             ps, blk = 3, 0x05
         elif r in d4_zora_all:
             ps, blk = 4, 0x01
+        elif r in hos_rooms:
+            ps, blk = 5, 0x03
         else:
             ps, blk = 0, 0x01
         image[_snes_to_pc(0x220000 | hdr_off) + 1] = ps
@@ -164,11 +173,13 @@ def _assemble_d6_full_module(folder: Path) -> tuple[bytes, dict[str, int]]:
     asm_path.write_text(
         "lorom\n"
         "!DISABLE_SPRITES = 0\n"
+        "!DISABLE_DUNGEON = 0\n"
         f"WallSel_Buffer = ${WALLSEL_BUFFER:06X}\n"
         "Dungeon_LoadCustomTileAttr = $0E9430\n"
         "org $0E9430 : RTL\n"
         "org $0E9500\n"
         "Oracle_EonOwl_ArrivalSheet: RTL\n"
+        "Oracle_AbyssGbc_SprTail: LDA.b $02 : PLD : REP #$10 : PLX : PLP : RTL\n"
         "org $1BEE79\n"
         "VanillaPalLoad:\n"
         "  REP #$30\n"
@@ -275,13 +286,45 @@ class D6GoronSchemaAndDataTests(unittest.TestCase):
         self.assertEqual(f1_kit["private_row"], "0x19")
         self.assertEqual(f1_kit["sync_style"], "0x83")
         self.assertEqual(f1_kit["palette"]["id"], "0x1A")
-        self.assertEqual(f1_kit["palette"]["splices"][-2], {"first": 68, "words": S1_SAND_WORDS})
+        self.assertEqual(f1_kit["palette"]["splices"][-2], {"first": 68, "words": D6_SAND_WORDS})
 
         self.assertEqual(lo_kit["private_row"], "0x1A")
         self.assertEqual(lo_kit["sync_style"], "0x84")
         self.assertIsNone(lo_kit["palette"])
         self.assertEqual(lo_kit["expanded_palette"]["copy_of"], "0x0E")
-        self.assertEqual(lo_kit["expanded_palette"]["splices"][-2], {"first": 68, "words": S1_SAND_WORDS})
+        self.assertEqual(lo_kit["expanded_palette"]["splices"][-2], {"first": 68, "words": D6_SAND_WORDS})
+
+        # Walkable 0x00 inner wall-lips (e625641d), crumble char exclusion, carpet trim, and cart_stop.bin
+        f1_words = json.loads((PROFILES_DIR / "d6_goron_timber.words.json").read_text())["classes"]
+        lo_words = json.loads((PROFILES_DIR / "d6_goron_faceted.words.json").read_text())["classes"]
+        lip_slots = (
+            ("001", (3, 7)), ("002", (0, 4)), ("061", (3, 7)),
+            ("100", (15,)), ("101", (12,)), ("102", (3,)), ("103", (0,)),
+            ("104", (3, 7, 11, 12, 13, 14, 15)),
+            ("105", (0, 4, 8, 12, 13, 14, 15)),
+            ("106", (0, 1, 2, 3, 7, 11, 15)),
+            ("107", (0, 1, 2, 3, 4, 8, 12)),
+        )
+        for kit, wmap in ((f1_kit, f1_words), (lo_kit, lo_words)):
+            for crumble_ch in ("062", "063", "0CC", "0CD", "0DC", "0DD"):
+                self.assertNotIn(crumble_ch, kit["in_place"], kit["kit"])
+            for trim_id in ("034", "071"):
+                self.assertEqual(wmap[trim_id], ["$1573"])
+            lip_chars = {
+                f"{int(wmap[cid][idx][1:], 16) & 0x3FF:03X}"
+                for cid, idxs in lip_slots for idx in idxs
+            }
+            for ch in sorted(lip_chars):
+                self.assertEqual(kit["tile_types"][ch], "0x00", f"{kit['kit']} ${ch}")
+
+        self.assertEqual(lo_kit["free_chars_left"], 2)
+        for ch in ("0DF", "0EB", "0F5", "0FB"):
+            self.assertIn(ch, lo_kit["in_place"])
+            self.assertEqual(lo_kit["tile_types"][ch], "0x00")
+        self.assertEqual(
+            (ROOT / "Dungeons" / "Objects" / "Data" / "cart_stop.bin").read_bytes(),
+            struct.pack("<7H", 0x8002, 0x14DF, 0x14EB, 0x8002, 0x14F5, 0x14FB, 0x0000),
+        )
 
     def test_slot5_minecart_tracks_identical_between_f1_and_lower(self) -> None:
         # Both Slot 5 sheets derive from base $29 (0x31 tracks); only door frame tiles (cols 0..1, rows 0..3) differ.
@@ -384,9 +427,10 @@ class D6GoronCompiled65816Tests(unittest.TestCase):
                     self.assertEqual(f.get(0x0AA2), want_row)
                     self.assertEqual(f.get(0x0AB6), want_pal)
 
-                    # WallSel_Sub1 / Sub2 sample wall & door classes
+                    # WallSel_Sub1 / Sub2 sample wall, door, and carpet trim classes
                     for oid, expected in ((0x001, want_words[0x001]), (0x061, want_words[0x061]),
-                                          (0x003, want_words[0x003]), (0x009, want_words[0x009])):
+                                          (0x003, want_words[0x003]), (0x009, want_words[0x009]),
+                                          (0x034, [0x1573]), (0x071, [0x1573])):
                         _run_call(f, "WallSel_Sub1", m8=False, x8=False, x=oid * 2)
                         self.assertEqual(f.cpu.a, 0x8357)
                         self.assertEqual(self._read_words(f, len(expected)), expected)
@@ -395,7 +439,7 @@ class D6GoronCompiled65816Tests(unittest.TestCase):
                         self.assertEqual(f.cpu.a, 0x8357)
                         self.assertEqual(self._read_words(f, len(want_words[oid])), want_words[oid])
 
-                    # WallSel_LoadTileAttr: dynamic jumpable rims $28/$2A + wood/rock wall $01
+                    # WallSel_LoadTileAttr: dynamic jumpable rims $28/$2A + walkable inner wall lips $00
                     f.ram[0x1FE00:0x20000] = b"\x99" * 0x200
                     _run_call(f, "WallSel_LoadTileAttr", m8=True, x8=True)
                     self.assertEqual(f.get(0x0AA2), want_row)
@@ -407,8 +451,17 @@ class D6GoronCompiled65816Tests(unittest.TestCase):
                     self.assertEqual(f.get(0x7EFE00 + rim_chars[3]), 0x2A)
                     self.assertEqual(f.get(0x7EFE00 + slope_chars[0]), 0x18)
                     self.assertEqual(f.get(0x7EFE00 + slope_chars[1]), 0x10)
+                    lip_slots = (
+                        (0x001, (3, 7)), (0x002, (0, 4)), (0x061, (3, 7)),
+                        (0x100, (15,)), (0x101, (12,)), (0x102, (3,)), (0x103, (0,)),
+                        (0x104, (15,)), (0x105, (12,)), (0x106, (3,)), (0x107, (0,)),
+                    )
+                    for cid, idxs in lip_slots:
+                        for idx in idxs:
+                            ch = want_words[cid][idx] & 0x3FF
+                            self.assertEqual(f.get(0x7EFE00 + ch), 0x00, f"0x{room:03X} ${ch:03X}")
 
-            # Entering control room $0093 / $0055 restores vanilla tile types & keeps header untouched
+            # Entering control room $0080 / $0055 restores vanilla tile types & keeps header untouched
             for ctrl in (D6_EXCLUDED_ROOM, 0x055):
                 f.put(0x00A0, ctrl & 0xFF)
                 f.put(0x00A1, (ctrl >> 8) & 0xFF)
@@ -456,7 +509,7 @@ class D6GoronCompiled65816Tests(unittest.TestCase):
             struct.unpack_from("<H", self.rom, _snes_to_pc(0x1BE058) + i * 2)[0]
             for i in range(90)
         ]
-        self.assertEqual(rom_f1, exp_f1, "ROM Palette $1A bytes must match d6_goron_timber S1+timber palette")
+        self.assertEqual(rom_f1, exp_f1, "ROM Palette $1A bytes must match d6_goron_timber Ash & ochre palette")
         exp_lower = self._expected_kit_palette(KITS_DIR / "d6_goron_faceted.kit.json", "expanded_palette")
 
         f = self._fixture()
@@ -508,7 +561,7 @@ class D6GoronCompiled65816Tests(unittest.TestCase):
             self.assertEqual(got_aux, exp_lower)
             self.assertEqual(got_main, exp_lower)
 
-            # Control rooms $0093 / $0055 return style 0 and keep vanilla sentinel $2468
+            # Control rooms $0080 / $0055 return style 0 and keep vanilla sentinel $2468
             for ctrl in (D6_EXCLUDED_ROOM, 0x055):
                 f.put(0x00A0, ctrl)
                 f.put(0x0011, 0x00)

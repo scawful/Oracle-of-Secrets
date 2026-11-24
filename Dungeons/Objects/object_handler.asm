@@ -334,6 +334,8 @@ CustomObjectHandler2:
       incbin Data/sky_crack_fissure.bin
     .SkyCrackDiag
       incbin Data/sky_crack_diag.bin
+    .CartStop
+      incbin Data/cart_stop.bin
 }
 
 ; Bank $2C cursor after the object handler. together_warp_tag.asm orgs here.

@@ -153,10 +153,13 @@ def audit_kits(rom_bytes: bytes | None = None) -> dict:
             wdoc = json.loads((gw.DATA_DIR / profile["words"]).read_text(encoding="utf-8"))
             cls_words = {gw.hx(k): [gw.hx(w) for w in v] for k, v in wdoc["classes"].items()}
 
-            def inspect_rims(rim_map: dict[int, tuple[int, ...]], tier: str) -> tuple[set[int], bool]:
+            def inspect_rims(rim_map: dict[int, tuple[int, ...]], tier: str) -> tuple[set[int], bool, bool]:
                 trim_pals: set[int] = set()
+                wall_lip_pals: set[int] = set()
+                diag_floor_pals: set[int] = set()
                 solid_pals: set[int] = set()
                 uses_dynamic_solid = False
+                uses_explicit_lip = False
                 for cid, slots in rim_map.items():
                     ws = cls_words.get(cid)
                     if not ws:
@@ -166,19 +169,27 @@ def audit_kits(rom_bytes: bytes | None = None) -> dict:
                         raw_ch = w & 0x3FF
                         remapped = cmap.get(raw_ch, raw_ch)
                         pal = (w >> 10) & 7
-                        # R1: A rim slot must either be a walkable trim glyph ($00) OR
-                        # explicitly patched solid/slope by WallSel_LoadTileAttr ($01/$04/$10-$13/$18).
-                        is_vanilla_trim = remapped in VANILLA_TRIM_CHARS
+                        # R1: A rim slot must be a walkable trim glyph ($0AB-$0AF),
+                        # an explicit walkable inner wall-lip ($00 via WallSel_LoadTileAttr / e625641d),
+                        # or explicitly patched solid/slope by WallSel_LoadTileAttr ($01/$04/$10-$13/$18).
+                        is_dynamic_solid = (remapped in tt_map and tt_map[remapped] in {0x01, 0x04, 0x10, 0x11, 0x12, 0x13, 0x18})
+                        is_explicit_walkable_lip = (remapped in tt_map and tt_map[remapped] == 0x00)
                         is_custom_diag_trim = (
                             0x009 <= cid <= 0x014
                             and (raw_ch in cmap or remapped in tt_map)
                             and tt_map.get(remapped, 0) == 0
                         )
-                        is_dynamic_solid = (remapped in tt_map and tt_map[remapped] in {0x01, 0x04, 0x10, 0x11, 0x12, 0x13, 0x18})
+                        is_vanilla_trim = (not is_explicit_walkable_lip and remapped in VANILLA_TRIM_CHARS)
                         if is_dynamic_solid:
                             uses_dynamic_solid = True
                             solid_pals.add(pal)
-                        elif is_vanilla_trim or is_custom_diag_trim:
+                        elif is_custom_diag_trim:
+                            uses_explicit_lip = True
+                            diag_floor_pals.add(pal)
+                        elif is_explicit_walkable_lip:
+                            uses_explicit_lip = True
+                            wall_lip_pals.add(pal)
+                        elif is_vanilla_trim:
                             trim_pals.add(pal)
                         else:
                             add("error", "R1_TRIM_COLLISION_PARITY", f"{kname}:${cid:03X}[{idx}]",
@@ -187,13 +198,19 @@ def audit_kits(rom_bytes: bytes | None = None) -> dict:
                 if len(trim_pals) > 1:
                     add("error", "R2_TRIM_DECAL_PALETTE_PARITY", f"{kname}:{tier}",
                         f"{tier} walkable wall/corner/diagonal rim trims mix multiple palettes {sorted(trim_pals)}")
+                if len(wall_lip_pals) > 1:
+                    add("error", "R2_TRIM_DECAL_PALETTE_PARITY", f"{kname}:{tier}:lip",
+                        f"{tier} explicit $00 inner wall-lip tiles mix multiple palettes {sorted(wall_lip_pals)}")
+                if len(diag_floor_pals) > 1:
+                    add("error", "R2_TRIM_DECAL_PALETTE_PARITY", f"{kname}:{tier}:diag",
+                        f"{tier} diagonal floor transitions mix multiple palettes {sorted(diag_floor_pals)}")
                 if len(solid_pals) > 1:
                     add("error", "R2_TRIM_DECAL_PALETTE_PARITY", f"{kname}:{tier}:solid",
                         f"{tier} dynamic solid rock rim slots mix multiple palettes {sorted(solid_pals)}")
-                return trim_pals, uses_dynamic_solid
+                return trim_pals, uses_dynamic_solid, uses_explicit_lip
 
-            upper_pals, upper_dyn = inspect_rims(UPPER_RIM_SLOTS, "upper")
-            lower_pals, lower_dyn = inspect_rims(LOWER_RIM_SLOTS, "lower")
+            upper_pals, upper_dyn, _ = inspect_rims(UPPER_RIM_SLOTS, "upper")
+            lower_pals, lower_dyn, _ = inspect_rims(LOWER_RIM_SLOTS, "lower")
             if upper_pals and upper_pals != {3} and "glacia" in kname and not upper_dyn:
                 # Vanilla ice decals $090/$091/$0B6/$0B7 always emit $0AC/$0AD on p3.
                 add("warning", "R2_TRIM_DECAL_PALETTE_PARITY", f"{kname}:upper",

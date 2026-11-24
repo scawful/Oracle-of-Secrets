@@ -2,7 +2,7 @@
 """Generate D6 Goron Mines Split Wall/Door Kits & Yaze-Editable Art.
 
 Implements Scawful's approved D6 Goron Mines art direction:
-  - Floor (Row 6 HI[0..3]): S1 Sunlit Desert Sand ($110C, $1DB2, $2E57, $42FB)
+  - Floor (Row 6 HI[0..3]): Ash & ochre dusty sand ($25B0, $2DF2, $3634, $3A77)
   - F1 Upper Rooms (9 rooms: 077-079, 087-089, 097-099):
       Kit `d6_goron_timber` (Row $19, Pal $1A, Sync Style $83, Bank $63):
       Capcom MC Cave of Flames mine-timber walls (md02) + wood-beam doors.
@@ -31,7 +31,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO = SCRIPT_DIR.parents[1]
@@ -114,12 +114,14 @@ B_PROTECTED_NONWALL = {
 # Slot 5 chars reserved for 0x31 minecart tracks + switch/chest props (never alter!)
 D6_SLOT5_TRACK_RESERVE = set(range(0x142, 0x150)) | set(range(0x152, 0x160)) | set(range(0x162, 0x170)) | set(range(0x172, 0x180))
 
+D6_SAND_WORDS = ["$25B0", "$2DF2", "$3634", "$3A77"]
+
 D6_SPECS: list[dict[str, Any]] = [
     {
         "kit": "d6_goron_timber",
         "profile": "d6_goron_timber",
         "group": "d6_goron_f1",
-        "label": "D6 Goron Mines F1 — MC Mine Timber Walls, Wood Doors & S1 Sand",
+        "label": "D6 Goron Mines F1 — MC Mine Timber Walls, Wood Doors — Ash & Ochre",
         "inventory_id": "D6F1",
         "private_row": "0x19",
         "palette_id": "0x1A",
@@ -128,21 +130,23 @@ D6_SPECS: list[dict[str, Any]] = [
         "free_pool": F1_FREE_POOL,
         "protected_nonwall": F1_PROTECTED_NONWALL,
         "donor": "minish_dungeon_02.png",
+        "donor_wall_ramp": [0x0864, 0x10EC, 0x1972, 0x2617, 0x3ABB, 0x533E, 0x6BDF],
+        "donor_door_ramp": [0x0843, 0x10A8, 0x1930, 0x25D4, 0x3678, 0x4B1B, 0x5F9E],
         "wall_coords": {
             "north": (256, 0),
             "south": (256, 32),
             "west": (224, 0),
-            "outer_nw": (192, 80),
-            "inner_nw": (224, 208),
         },
         "door_theme": "timber",
         "pal_splices": [
-            {"first": 0, "words": ["$0843", "$10A8", "$1930", "$25D4", "$3678", "$4B1B", "$5F9E"]},
-            {"first": 8, "words": ["$0843", "$10A8", "$1930", "$25D4", "$3678", "$4B1B", "$5F9E"]},
-            {"first": 23, "words": ["$0843", "$10AA", "$1930", "$25B5", "$3239", "$42DC", "$577E"]},
+            {"first": 0, "words": ["$14A6", "$18E9", "$1D2B", "$216E", "$29D1", "$3234", "$3E76"]},
+            {"first": 8, "words": ["$14A6", "$18E9", "$1D2B", "$216E", "$29D1", "$3234", "$3E76"]},
+            # Row 3 low, colors 3 and 4: metal on retained mine fixtures.
+            {"first": 17, "words": ["$3611", "$4AB6"]},
+            {"first": 23, "words": ["$10A6", "$18E9", "$1D2C", "$258E", "$2DD1", "$3A33", "$4296"]},
             {"first": 38, "words": ["$0843", "$10A7", "$190B", "$216F", "$14C8", "$29B1", "$190C"]},
-            {"first": 53, "words": ["$0864", "$10EC", "$1972", "$2617", "$3ABB", "$533E", "$6BDF"]},
-            {"first": 68, "words": ["$110C", "$1DB2", "$2E57", "$42FB"]},
+            {"first": 53, "words": ["$10A6", "$18E9", "$1D4C", "$258F", "$2DF2", "$3A55", "$42B7"]},
+            {"first": 68, "words": D6_SAND_WORDS},
             {"first": 83, "words": ["$0C63", "$14A7", "$1D0B", "$254F", "$29B3", "$0843", "$0843"]},
         ],
     },
@@ -150,7 +154,7 @@ D6_SPECS: list[dict[str, Any]] = [
         "kit": "d6_goron_faceted",
         "profile": "d6_goron_faceted",
         "group": "d6_goron_lower",
-        "label": "D6 Goron Mines B1/B2 — MC Faceted Rock Walls, Stone Doors & S1 Sand",
+        "label": "D6 Goron Mines B1/B2 — MC Faceted Rock Walls, Stone Doors — Ash & Ochre",
         "inventory_id": "D6B",
         "private_row": "0x1A",
         "palette_id": None,
@@ -159,21 +163,22 @@ D6_SPECS: list[dict[str, Any]] = [
         "free_pool": B_FREE_POOL,
         "protected_nonwall": B_PROTECTED_NONWALL,
         "donor": "minish_dungeon_04.png",
+        "donor_wall_ramp": [0x0864, 0x10CA, 0x192F, 0x25B4, 0x3658, 0x46FC, 0x5F9E],
+        "donor_door_ramp": [0x0864, 0x14A8, 0x1D0E, 0x2993, 0x3A37, 0x4ADB, 0x5F5E],
         "wall_coords": {
             "north": (256, 0),
             "south": (256, 32),
             "west": (224, 0),
-            "outer_nw": (192, 64),
-            "inner_nw": (224, 160),
         },
         "door_theme": "stone",
         "pal_splices": [
-            {"first": 0, "words": ["$0864", "$14A8", "$1D0E", "$2993", "$3A37", "$4ADB", "$5F5E"]},
-            {"first": 8, "words": ["$0864", "$14A8", "$1D0E", "$2993", "$3A37", "$4ADB", "$5F5E"]},
-            {"first": 23, "words": ["$0843", "$10A8", "$150D", "$1D71", "$25F5", "$3698", "$4B3B"]},
+            {"first": 0, "words": ["$14A5", "$1CE7", "$252A", "$2D6D", "$31AF", "$3A12", "$4675"]},
+            {"first": 8, "words": ["$14A5", "$1CE7", "$252A", "$2D6D", "$31AF", "$3A12", "$4675"]},
+            {"first": 17, "words": ["$39EF", "$52D6"]},
+            {"first": 23, "words": ["$14A5", "$1CE7", "$252A", "$296C", "$31AE", "$3A11", "$4274"]},
             {"first": 38, "words": ["$0843", "$10A7", "$190B", "$216F", "$14C8", "$29B1", "$190C"]},
-            {"first": 53, "words": ["$0864", "$10CA", "$192F", "$25B4", "$3658", "$46FC", "$5F9E"]},
-            {"first": 68, "words": ["$110C", "$1DB2", "$2E57", "$42FB"]},
+            {"first": 53, "words": ["$18A6", "$1D08", "$254B", "$2D8E", "$35D0", "$3A32", "$4675"]},
+            {"first": 68, "words": D6_SAND_WORDS},
             {"first": 83, "words": ["$0C63", "$14A7", "$1D0B", "$254F", "$29B3", "$0843", "$0843"]},
         ],
     },
@@ -469,6 +474,109 @@ def _apply_stone_doors(
     return modified
 
 
+def _wall_motifs(north_tiles, south_tiles, west_tiles, floor_tile):
+    """Adapt the selected straight donor faces to the native corner, slope and pit drawers."""
+    def pixels(tiles):
+        return [[pixel for tile in band for pixel in tile[y]]
+                for band in tiles for y in range(8)]
+
+    north = pixels(north_tiles)
+    south = pixels(south_tiles)
+    west = pixels(west_tiles)
+
+    def tile(sample, left=0, top=0):
+        return [[sample(left + x, top + y) for x in range(8)] for y in range(8)]
+
+    def miter(horizontal, vertical, concave):
+        def sample(x, y):
+            use_north_face = (x >= y) == concave
+            return horizontal(x, y) if use_north_face else vertical(x, y)
+        return sample
+
+    # The north and south are different donor drawings. Mirroring a complete
+    # NW corner reverses both the face lighting and the straight strip phase.
+    # Only the four diagonal tiles per orientation need a unique character.
+    def corner_seams(concave):
+        seams = []
+        for east, south_facing in [(False, False), (False, True), (True, False), (True, True)]:
+            horizontal = south if south_facing else north
+            def sample(x, y):
+                u = 31 - x if east else x
+                v = 31 - y if south_facing else y
+                if (u >= v) == concave:
+                    return horizontal[y][x % 16]
+                return west[y % 16][u]
+            seams.append([tile(sample, (3 - i if east else i) * 8,
+                               (3 - i if south_facing else i) * 8) for i in range(4)])
+        return seams
+
+    # $018C58 draws just five Tile8s before stepping one column east and one
+    # north. The depth stays constant across a join and one motif fits 8px.
+    def diagonal(x, y):
+        depth = x + y
+        if y < 8:
+            # The ceiling-facing half of word 0 shares the dark roof color.
+            # Keep the remaining wedge in the five brown row-7 material tones.
+            return 7 if depth < 7 else min(5, north[depth][(2 * x) % 16])
+        if y < 32:
+            return north[min(31, depth)][(2 * x) % 16]
+        # Walkable word 4 touches floor 9 at all eight authored upper slopes.
+        # Retain the native sand grain and soften its first diagonal pixels.
+        sand = floor_tile[y & 7][x]
+        shadow = x + (y & 7)
+        return max(1, sand - max(0, 4 - shadow))
+
+    # Native deep objects repeat one 8px motif. Their private row-7 graphic
+    # keeps the visible wall at its contact and opens into the existing pit.
+    def pit_shade(index, depth):
+        if depth >= 14:
+            return 0
+        if depth >= 12:
+            return int(index >= 4)
+        return max(1, min(5, index - 1))
+
+    def deep_north(x, y):
+        return pit_shade(north[min(31, 2 * y)][(2 * x) % 16], y)
+
+    def deep_west(x, y):
+        return pit_shade(west[(2 * y) % 16][min(31, 2 * x)], x)
+
+    inside = miter(deep_north, deep_west, True)
+    outside = miter(deep_north, deep_west, False)
+    # Shared by $007/$008/$067/$068, $118..$11B and $FA2..$FA5.
+    # Preserve native object words, including their H/V bits and tile types.
+    pit = {
+        0x06A: tile(deep_north), 0x07A: tile(deep_north, top=8),
+        0x06B: tile(deep_west), 0x06C: tile(deep_west, left=8),
+        0x07B: tile(inside), 0x045: tile(inside, 8, 8),
+        0x07C: tile(outside), 0x055: tile(outside, 8, 8),
+    }
+    diagonal_column = [tile(diagonal, top=8 * row) for row in range(5)]
+    return corner_seams(True), corner_seams(False), diagonal_column, pit
+
+
+def _build_cart_stop_tiles() -> list[list[list[int]]]:
+    """Draw the 16x16 $00DA cart buffer stop (indices 1..7) split into 4 8x8 tiles."""
+    art = Image.new("P", (16, 16), 5)
+    draw = ImageDraw.Draw(art)
+    draw.rectangle((0, 0, 15, 15), fill=4)
+    draw.rectangle((1, 1, 14, 13), fill=5)
+    draw.rectangle((1, 13, 14, 15), fill=2)
+    draw.rectangle((2, 2, 13, 12), fill=1)
+    draw.rectangle((3, 3, 12, 11), fill=4)
+    draw.rectangle((3, 4, 4, 12), fill=3)
+    draw.rectangle((11, 4, 12, 12), fill=3)
+    draw.rectangle((3, 6, 12, 8), fill=2)
+    draw.rectangle((4, 6, 11, 6), fill=6)
+    draw.rectangle((5, 7, 10, 7), fill=4)
+    draw.point([(4, 3), (11, 3), (4, 9), (11, 9)], fill=7)
+    tiles: list[list[list[int]]] = []
+    for i in range(4):
+        ox, oy = (i % 2) * 8, (i // 2) * 8
+        tiles.append([[int(art.getpixel((ox + dx, oy + dy))) for dx in range(8)] for dy in range(8)])
+    return tiles
+
+
 def _build_one_kit(
     spec: dict[str, Any],
     rom: bytes,
@@ -490,20 +598,29 @@ def _build_one_kit(
         5: mck.load_rom_sheet_3bpp(rom, 0x29),
     }
 
-    wall_words = next(sp["words"] for sp in spec["pal_splices"] if sp["first"] == 53)
-    door_words = next(sp["words"] for sp in spec["pal_splices"] if sp["first"] == 8)
-    sand_words = next(sp["words"] for sp in spec["pal_splices"] if sp["first"] == 68)
-    wall_ramp = [mck.bgr555_to_rgb(mck.parse_word(w)) for w in wall_words]
-    door_ramp = [mck.bgr555_to_rgb(mck.parse_word(w)) for w in door_words]
+    # Quantize donor pixels against the authored tile indices. Runtime colors
+    # and editor swatches can change without changing the packed wall patterns.
+    wall_ramp = [mck.bgr555_to_rgb(word) for word in spec["donor_wall_ramp"]]
+    door_ramp = [mck.bgr555_to_rgb(word) for word in spec["donor_door_ramp"]]
 
     donor_im = donors[spec["donor"]]
     wc = spec["wall_coords"]
     north_t = mck.crop_tiles(donor_im, *wc["north"], 2, 4, wall_ramp, forbid_zero=True)
     south_t = mck.crop_tiles(donor_im, *wc["south"], 2, 4, wall_ramp, forbid_zero=True)
     west_t = mck.crop_tiles(donor_im, *wc["west"], 4, 2, wall_ramp, forbid_zero=True)
-    outer_t = mck.crop_tiles(donor_im, *wc["outer_nw"], 4, 4, wall_ramp, forbid_zero=True)
-    inner_t = mck.crop_tiles(donor_im, *wc["inner_nw"], 4, 4, wall_ramp, forbid_zero=True)
-    diags = mck.build_seamless_mc_diagonals(north_t)
+    sand_char = gwp.rom_word(rom, gwp.OBJ_TABLE_PC + 9 * 16) & 0x3FF
+    sand_tile = slots_3bpp[sand_char >> 6][sand_char & 0x3F]
+    outer_t, inner_t, diags, deep_glyphs = _wall_motifs(north_t, south_t, west_t, sand_tile)
+    for ch, glyph in deep_glyphs.items():
+        slots_3bpp[1][ch & 0x3F] = glyph
+
+    # ALTTP mirrors the center half of the closed lock in each orientation.
+    # Preserve the centered Small Key/Big Key indicators and shared door
+    # art $013/$014. Ordinary floor edging $049 and boss trim also draw $014.
+    # The donor jamb, lintel and the independently drawn open/shutter states
+    # continue to use this room's timber or carved-stone surfaces.
+    key_centers = {ch: slots_3bpp[0][ch] for ch in
+                   (0x01, 0x11, 0x02, 0x12, 0x05, 0x06, 0x13, 0x14)}
 
     # Apply themed doors into Slot 0, Slot 2 door cells, Slot 5 surround cells
     if spec["door_theme"] == "timber":
@@ -514,6 +631,9 @@ def _build_one_kit(
         door_mod = _apply_stone_doors(
             slots_3bpp[0], slots_3bpp[2], slots_3bpp[5], donors, door_ramp, north_t, west_t
         )
+
+    for ch, centered_lock in key_centers.items():
+        slots_3bpp[0][ch] = centered_lock
 
     mck.verify_slot5_no_black_holes(slots_3bpp[5])
     if door_mod & D6_SLOT5_TRACK_RESERVE:
@@ -564,6 +684,17 @@ def _build_one_kit(
     for g in c_north + c_south + c_west + c_outer + c_inner:
         for ch in g:
             tile_types[ch] = 0x01
+    # Preserve vanilla 0x00 walkable inner wall-lip tile_types (e625641d):
+    # required so north stairs ($138/$139) and south shutters ($18) stay unblocked.
+    for ch in (
+        c_north[3][0], c_north[3][1],
+        c_south[0][0], c_south[0][1],
+        c_west[0][3], c_west[1][3],
+    ):
+        tile_types[ch] = 0x00
+    for ori in range(4):
+        tile_types[c_outer[ori][3]] = 0x00
+        tile_types[c_inner[ori][3]] = 0x00
     tile_types[c_diag[0]] = 0x01
     tile_types[c_diag[1]] = 0x01
     tile_types[c_diag[2]] = 0x18
@@ -573,6 +704,23 @@ def _build_one_kit(
         tile_types[ch] = 0x28
     for ch in c_ledge_we:
         tile_types[ch] = 0x2A
+
+    extra_free_used = 0
+    cart_stop_chars: tuple[int, ...] = ()
+    if kit_name == "d6_goron_faceted":
+        cart_stop_chars = (0x0DF, 0x0EB, 0x0F5, 0x0FB)
+        remaining = free_pool[alloc_cursor:]
+        assert set(cart_stop_chars).issubset(remaining), (
+            f"{kit_name}: cart_stop chars {[f'{c:03X}' for c in cart_stop_chars]} not in remaining free_pool"
+        )
+        for ch, tile in zip(cart_stop_chars, _build_cart_stop_tiles()):
+            slots_3bpp[3][ch & 0x3F] = tile
+            tile_types[ch] = 0x00
+        extra_free_used = len(cart_stop_chars)
+        cart_stop_words = [0x1400 + c for c in cart_stop_chars]
+        (REPO / "Dungeons/Objects/Data/cart_stop.bin").write_bytes(
+            struct.pack("<7H", 0x8002, *cart_stop_words[:2], 0x8002, *cart_stop_words[2:], 0)
+        )
 
     mw = mck.make_word
 
@@ -613,41 +761,47 @@ def _build_one_kit(
             mw(c_west[1][3], p, 1), mw(c_west[1][2], p, 1), mw(c_west[1][1], p, 1), mw(c_ledge_we[1], p, 1),
         ]
 
-    def corner4(mat_words: list[list[str]]) -> tuple[list[str], list[str], list[str], list[str]]:
-        nw = [mat_words[r][c] for c in range(4) for r in range(4)]
-        sw = [mck.flip_word(mat_words[3 - r][c], fv=True) for c in range(4) for r in range(4)]
-        ne = [mck.flip_word(mat_words[r][3 - c], fh=True) for c in range(4) for r in range(4)]
-        se = [mck.flip_word(mat_words[3 - r][3 - c], fh=True, fv=True) for c in range(4) for r in range(4)]
-        return nw, sw, ne, se
+    def corner_words(seams, concave, palette, jumpable=False):
+        result = []
+        for orientation, (east, south_facing) in enumerate([(0, 0), (0, 1), (1, 0), (1, 1)]):
+            words = []
+            for col in range(4):
+                for row in range(4):
+                    u = 3 - col if east else col
+                    v = 3 - row if south_facing else row
+                    if jumpable and v == 0 and u:
+                        word = mw(c_ledge_ns[col % 2], palette, 0, south_facing)
+                    elif jumpable and u == 0 and v:
+                        word = mw(c_ledge_we[row % 2], palette, east, 0)
+                    elif u == v:
+                        word = mw(seams[orientation][u], palette)
+                    elif (u > v) == concave:
+                        horizontal = c_south if south_facing else c_north
+                        word = mw(horizontal[row][col % 2], palette)
+                    else:
+                        word = mw(c_west[row % 2][u], palette, east)
+                    words.append(word)
+            result.append(words)
+        return result
 
     def diag4(pr: int, pf: int) -> tuple[list[str], list[str], list[str], list[str]]:
-        nw = [mw(c_diag[0], pr), mw(c_diag[1], pr), mw(c_diag[2], pr), mw(c_diag[3], pr), mw(c_diag[4], pf)]
+        nw = [mw(c_diag[0], 7), mw(c_diag[1], pr), mw(c_diag[2], pr), mw(c_diag[3], pr), mw(c_diag[4], pf)]
         sw = [mck.flip_word(w, fv=True) for w in reversed(nw)]
         ne = [mck.flip_word(w, fh=True) for w in nw]
         se = [mck.flip_word(w, fh=True, fv=True) for w in reversed(nw)]
         return nw, sw, ne, se
 
-    outer_up = [[mw(c_outer[r][c], 5) for c in range(4)] for r in range(4)]
-    inner_up = [[mw(c_inner[r][c], 5) for c in range(4)] for r in range(4)]
-    # Lower outer corner (basin NW corner): top row uses $28 N/S jump ledges; left col uses $2A W/E jump ledges;
-    # interior & inner vertex [3][3] keep solid $01 from c_outer.
-    outer_lo_mat = [[mw(c_outer[r][c], 3) for c in range(4)] for r in range(4)]
-    outer_lo_mat[0][1] = mw(c_ledge_ns[0], 3)
-    outer_lo_mat[0][2] = mw(c_ledge_ns[1], 3)
-    outer_lo_mat[0][3] = mw(c_ledge_ns[0], 3)
-    outer_lo_mat[1][0] = mw(c_ledge_we[0], 3)
-    outer_lo_mat[2][0] = mw(c_ledge_we[1], 3)
-    outer_lo_mat[3][0] = mw(c_ledge_we[0], 3)
-    inner_lo_mat = [[mw(c_inner[r][c], 3) for c in range(4)] for r in range(4)]
-
-    w100, w101, w102, w103 = corner4(outer_up)
-    w104, w105, w106, w107 = corner4(inner_up)
-    w108, w109, w10A, w10B = corner4(outer_lo_mat)
-    w10C, w10D, w10E, w10F = corner4(inner_lo_mat)
-    d009, d00A, d00B, d00C = diag4(5, 3)
-    d011, d012, d013, d014 = diag4(3, 4)
+    w100, w101, w102, w103 = corner_words(c_outer, True, 5)
+    w104, w105, w106, w107 = corner_words(c_inner, False, 5)
+    w108, w109, w10A, w10B = corner_words(c_outer, True, 3, jumpable=True)
+    w10C, w10D, w10E, w10F = corner_words(c_inner, False, 3)
+    d009, d00A, d00B, d00C = diag4(5, 6)
+    d011, d012, d013, d014 = diag4(3, 6)
 
     classes = {
+        # These one-word drawers share the native carpet border glyph. Row 5
+        # low uses worn brown metal in place of the door highlight on row 2.
+        "034": [mw(0x173, 5)], "071": [mw(0x173, 5)],
         "061": upper_w(5), "062": upper_e(5),
         "001": upper_n(5), "002": upper_s(5),
         "063": lower_w(3), "064": lower_e(3),
@@ -705,7 +859,7 @@ def _build_one_kit(
         "private_row": spec["private_row"],
         "sheets": sheets_meta,
         "char_map": {},
-        "in_place": [f"{ch:03X}" for ch in sorted(wall_targets | door_mod)],
+        "in_place": [f"{ch:03X}" for ch in sorted(wall_targets | door_mod | deep_glyphs.keys() | set(cart_stop_chars))],
         "tile_types": {f"{ch:03X}": f"0x{tt:02X}" for ch, tt in sorted(tile_types.items())},
         "palette": ({
             "id": spec["palette_id"],
@@ -719,7 +873,7 @@ def _build_one_kit(
             "splices": spec["pal_splices"],
         }),
         "blocked": [],
-        "free_chars_left": len(free_pool) - alloc_cursor,
+        "free_chars_left": len(free_pool) - alloc_cursor - extra_free_used,
         "note": spec["label"],
         "classes": list(classes.keys()),
     }
@@ -751,6 +905,9 @@ def _build_one_kit(
         {"offset": 8192, "hex": "0x2000", "palette": "doors",
          "label": f"Slot 5 ($29 remap) — Door Surrounds $140-$171 Only (Preserves All 0x31 Tracks)"},
     ]
+    wall_words = next(sp["words"] for sp in spec["pal_splices"] if sp["first"] == 53)
+    door_words = next(sp["words"] for sp in spec["pal_splices"] if sp["first"] == 8)
+    sand_words = next(sp["words"] for sp in spec["pal_splices"] if sp["first"] == 68)
     entry = {
         "id": kit_name,
         "category": "dungeon_kits",
@@ -773,7 +930,7 @@ def _build_one_kit(
                 "doors": _make_pal16_from_splice(door_words),
                 "sand": _make_pal16_from_splice(sand_words),
             },
-            "label": f"{kit_name} Row 5 HI Walls + Row 2 HI Doors + S1 Row 6 HI Sand (3BPP 0..7)",
+            "label": f"{kit_name} Row 5 HI Walls + Row 2 HI Doors + Ash & Ochre Row 6 HI Sand (3BPP 0..7)",
             "editable_palette": False,
         },
         "tile_layout": {
@@ -793,34 +950,48 @@ def _build_one_kit(
     swk.upsert_manifest_asset(manifest, entry)
     ysync.export_asset(entry, root=REPO)
     print(f"[OK] {kit_name}: {alloc_cursor}/{len(free_pool)} wall glyphs allocated "
-          f"({len(free_pool) - alloc_cursor} free left), {len(door_mod)} door glyphs skinned, "
+          f"({len(free_pool) - alloc_cursor - extra_free_used} free left), {len(door_mod)} door glyphs skinned, "
           f"Row {spec['private_row']}, Pal {spec['palette_id']}")
 
 
 def _upsert_wall_profiles_json() -> None:
     cfg = json.loads(gwp.CONFIG.read_text())
-    existing_profiles = [p for p in cfg["profiles"] if p["name"] not in {s["profile"] for s in D6_SPECS}]
-    next_id = max(p["id"] for p in existing_profiles) + 1
-    for i, s in enumerate(D6_SPECS):
-        existing_profiles.append({
-            "id": next_id + i,
-            "name": s["profile"],
-            "words": f"{s['profile']}.words.json",
-            "kit": s["kit"],
-        })
-    d6_group_names = {s["group"] for s in D6_SPECS}
-    existing_groups = [g for g in cfg["groups"] if g["name"] not in d6_group_names]
+    by_name = {p["name"]: i for i, p in enumerate(cfg["profiles"])}
+    next_id = max(p["id"] for p in cfg["profiles"]) + 1
     for s in D6_SPECS:
-        existing_groups.append({
+        idx = by_name.get(s["profile"])
+        if idx is not None:
+            pid = cfg["profiles"][idx]["id"]
+            cfg["profiles"][idx] = {
+                "id": pid,
+                "name": s["profile"],
+                "words": f"{s['profile']}.words.json",
+                "kit": s["kit"],
+            }
+        else:
+            cfg["profiles"].append({
+                "id": next_id,
+                "name": s["profile"],
+                "words": f"{s['profile']}.words.json",
+                "kit": s["kit"],
+            })
+            next_id += 1
+
+    group_by_name = {g["name"]: i for i, g in enumerate(cfg["groups"])}
+    for s in D6_SPECS:
+        entry = {
             "name": s["group"],
             "kind": "dungeon",
             "profile": s["profile"],
             "rooms": s["rooms"],
-        })
-    cfg["profiles"] = existing_profiles
-    cfg["groups"] = existing_groups
+        }
+        g_idx = group_by_name.get(s["group"])
+        if g_idx is not None:
+            cfg["groups"][g_idx] = entry
+        else:
+            cfg["groups"].append(entry)
     gwp.CONFIG.write_text(json.dumps(cfg, indent=1) + "\n")
-    print(f"[OK] Updated {gwp.CONFIG.relative_to(REPO)} ({len(existing_profiles)} profiles, {len(existing_groups)} groups)")
+    print(f"[OK] Updated {gwp.CONFIG.relative_to(REPO)} ({len(cfg['profiles'])} profiles, {len(cfg['groups'])} groups)")
 
 
 def cmd_check() -> int:

@@ -46,7 +46,8 @@ SUB1 = [0x061, 0x062, 0x001, 0x002, 0x063, 0x064, 0x003, 0x004,
         0x03A, 0x03B, 0x076, 0x077, 0x081, 0x082]
 SUB2 = list(range(0x100, 0x110))
 DIAG = list(range(0x009, 0x015))  # 5-word diagonal columns, appended last
-CLASSES = SUB1 + SUB2 + DIAG  # class index = position (0..41)
+CARPET_TRIM = [0x034, 0x071]
+CLASSES = SUB1 + SUB2 + DIAG + CARPET_TRIM  # keep existing class indices stable
 ROOM_COUNT = 0x140
 OBJ_TABLE_PC = 0x1B52  # PC of $00:9B52 (RoomDrawObjectData) in a headerless LoROM
 
@@ -78,6 +79,8 @@ VERDICTS = ("routed", "partial", "words_only", "in_base")
 
 
 def span_words(obj: int) -> int:
+    if obj in CARPET_TRIM:
+        return 1  # Both repeat the single native carpet trim word.
     if 0x009 <= obj <= 0x014:
         return 5  # Diagonal columns read only RoomDrawObjectData+0 through +8.
     if obj in (0x03A, 0x03B, 0x076, 0x077, 0x081, 0x082):
@@ -939,8 +942,27 @@ def render() -> str:
     E("  db " + ", ".join(f"${v:02X}" for v in bs))
     E("WallSel_ProfilePalette:  ; BG palette id*2 for $0AB6 per profile-1, $FF = keep")
     E("  db " + ", ".join(f"${v:02X}" for v in pl))
+    ss = [0] * len(profiles)
+    for p, _doc, _cls, k in words_by_profile:
+        if k and k.get("sync_style") is not None:
+            ss[p["id"] - 1] = hx(k["sync_style"])
+    E("WallSel_ProfileSyncStyle:  ; sync style id per profile-1, $00 = none")
+    E("  db " + ", ".join(f"${v:02X}" for v in ss))
     if not routed:
         return "\n".join(out) + "\n"
+    row_remap_count = sum(
+        1 for k in kits for s in (k.get("sheets") or [])
+        if k["_row"] is not None and s.get("sheet") is None
+    )
+    sync_remap_count = sum(
+        len(k.get("oosg_remaps") or [])
+        for k in kits
+        if k.get("oosg_remaps") and k.get("sync_style") is not None
+    )
+    exp_pal_count = sum(
+        1 for k in kits
+        if k.get("expanded_palette") and k.get("sync_style") is not None
+    )
     E("WallSel_KitBase:  ; base blockset per kit (row-!WALLSEL_KIT_ROW0)")
     E("  db " + ", ".join(f"${hx(k['base_blockset']):02X}" for k in routed))
     E("WallSel_KitHighPalette:  ; 64 bytes per kit; slot-6 tile index, 0=low/1=high")
@@ -951,12 +973,20 @@ def render() -> str:
             E("  db " + ", ".join("$01" if i in high else "$00"
                                   for i in range(start, start + 16)))
     E("WallSel_RenderMetadata:  ; compiled read-only view of the SAME selector tables")
-    E('  db "WSR1"')
+    E('  db "WSR2"')
     E(f"  dw ${ROOM_COUNT:04X}")
     E(f"  db {len(CLASSES)}, {len(profiles)}, ${KIT_ROW0:02X}, {len(routed)}")
     for label in ("RoomProfile", "Sub1Class", "Sub2Class", "ProfileBase", "SlotSrc",
                   "SlotLen", "Data", "ProfileBlockset", "ProfilePalette", "KitHighPalette"):
         E(f"  dl WallSel_{label}")
+    E(f"  db {row_remap_count}, {sync_remap_count}, {exp_pal_count}")
+    E("  dl WallSel_ProfileSyncStyle")
+    E("  pushns")
+    E("  namespace off")
+    E("  dl WallSel_RowRemapTable")
+    E("  dl WallSel_SyncRemapTable")
+    E("  dl WallSel_ExpandedPalTable")
+    E("  pullns")
     E("")
     E("; Tile types. Called from WallSel_LoadTileAttr with M=8 X=8 (X/Y untouched).")
     E("; Chars $C0-$FF are restored from the ROM table on every room by the")
@@ -1185,6 +1215,21 @@ def render_kits() -> str:
             E(".done")
             E("  RTL")
 
+        epal_kits = [k for k in kits if k.get("expanded_palette") and k.get("sync_style") is not None]
+
+        def _emit_wsr2_tables() -> None:
+            E("; ---- WSR2 read-only remap & expanded-palette metadata tables ----")
+            E("WallSel_RowRemapTable:  ; (row, remap_from, dl stream), 5 B/entry")
+            for row in sorted(remaps):
+                for _k, s, label in remaps[row]:
+                    E(f"  db ${row:02X}, ${hx(s['remap_from']):02X} : dl {label}")
+            E("WallSel_SyncRemapTable:  ; (sync_style, remap_from, target_sheet, world), 4 B/entry")
+            for st, om in oosg_sync_remaps:
+                E(f"  db ${st:02X}, ${hx(om['remap_from']):02X}, ${hx(om['oosg_sheet']):02X}, ${int(om.get('world', 3)):02X}")
+            E("WallSel_ExpandedPalTable:  ; (sync_style, dl palette_words), 4 B/entry")
+            for k in epal_kits:
+                E(f"  db ${hx(k['sync_style']):02X} : dl WallSel_ExpandedPal_{k['kit']}")
+
         E("pushpc")
         if bank45:
             E(f"org ${KIT_SHEET_ORG:06X}")
@@ -1197,6 +1242,7 @@ def render_kits() -> str:
                     remaps[k["_row"]].append((k, s, label))
             if not bank63:
                 _emit_remap_bg()
+                _emit_wsr2_tables()
             E(f"assert pc() <= ${KIT_SHEET_END:06X}, \"kit sheet streams exceeded ${KIT_SHEET_ORG:06X}-${KIT_SHEET_END - 1:06X}\"")
         if bank63:
             E(f"org ${REMAP_BANK_ORG:06X}")
@@ -1209,7 +1255,6 @@ def render_kits() -> str:
                     remaps[k["_row"]].append((k, s, label))
             _emit_remap_bg()
             # Expanded 90-word palettes (used when PRIVATE_PALETTES $1A/$22/$24/$26 are exhausted)
-            epal_kits = [k for k in kits if k.get("expanded_palette")]
             for k in epal_kits:
                 ep = k["expanded_palette"]
                 cp, cp_off = hx(ep["copy_of"]), hx(ep["copy_offset"])
@@ -1249,6 +1294,7 @@ def render_kits() -> str:
                     E("  SEP #$30 : PLY : RTL")
                     E(f".ep_next_{idx}")
             E("  RTL")
+            _emit_wsr2_tables()
             E(f"assert pc() <= ${REMAP_BANK_END:06X}, \"bank $63 kit streams exceeded ${REMAP_BANK_ORG:06X}-${REMAP_BANK_END - 1:06X}\"")
         for k, s in bank45:
             sid = hx(s.get("sheet"))

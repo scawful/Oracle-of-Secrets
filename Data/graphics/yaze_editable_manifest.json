@@ -6913,7 +6913,7 @@
     {
       "id": "d6_goron_timber",
       "category": "dungeon_kits",
-      "label": "D6 Goron Mines F1 \u2014 MC Mine Timber Walls, Wood Doors & S1 Sand",
+      "label": "D6 Goron Mines F1 \u2014 MC Mine Timber Walls, Wood Doors \u2014 Ash & Ochre",
       "compiled_4bpp": "Data/graphics/editable/mc_kits/d6_goron_timber/d6_goron_timber_yaze_4bpp.bin",
       "compiled_extra": [],
       "editable_png": "Data/graphics/editable/mc_kits/d6_goron_timber/d6_goron_timber_editable.png",
@@ -6929,13 +6929,13 @@
         "primary": "d6_goron_timber_row5",
         "bgr555_words": [
           0,
-          2148,
-          4332,
-          6514,
-          9751,
-          15035,
-          21310,
-          27615,
+          4262,
+          6377,
+          7500,
+          9615,
+          11762,
+          14933,
+          17079,
           0,
           0,
           0,
@@ -6948,13 +6948,13 @@
         "secondary": {
           "doors": [
             0,
-            2115,
-            4264,
-            6448,
-            9684,
-            13944,
-            19227,
-            24478,
+            5286,
+            6377,
+            7467,
+            8558,
+            10705,
+            12852,
+            15990,
             0,
             0,
             0,
@@ -6966,10 +6966,10 @@
           ],
           "sand": [
             0,
-            4364,
-            7602,
-            11863,
-            17147,
+            9648,
+            11762,
+            13876,
+            14967,
             0,
             0,
             0,
@@ -6983,7 +6983,7 @@
             0
           ]
         },
-        "label": "d6_goron_timber Row 5 HI Walls + Row 2 HI Doors + S1 Row 6 HI Sand (3BPP 0..7)",
+        "label": "d6_goron_timber Row 5 HI Walls + Row 2 HI Doors + Ash & Ochre Row 6 HI Sand (3BPP 0..7)",
         "editable_palette": false
       },
       "tile_layout": {
@@ -7043,7 +7043,7 @@
     {
       "id": "d6_goron_faceted",
       "category": "dungeon_kits",
-      "label": "D6 Goron Mines B1/B2 \u2014 MC Faceted Rock Walls, Stone Doors & S1 Sand",
+      "label": "D6 Goron Mines B1/B2 \u2014 MC Faceted Rock Walls, Stone Doors \u2014 Ash & Ochre",
       "compiled_4bpp": "Data/graphics/editable/mc_kits/d6_goron_faceted/d6_goron_faceted_yaze_4bpp.bin",
       "compiled_extra": [],
       "editable_png": "Data/graphics/editable/mc_kits/d6_goron_faceted/d6_goron_faceted_editable.png",
@@ -7059,13 +7059,13 @@
         "primary": "d6_goron_faceted_row5",
         "bgr555_words": [
           0,
-          2148,
-          4298,
-          6447,
-          9652,
-          13912,
-          18172,
-          24478,
+          6310,
+          7432,
+          9547,
+          11662,
+          13776,
+          14898,
+          18037,
           0,
           0,
           0,
@@ -7078,13 +7078,13 @@
         "secondary": {
           "doors": [
             0,
-            2148,
-            5288,
-            7438,
-            10643,
-            14903,
-            19163,
-            24414,
+            5285,
+            7399,
+            9514,
+            11629,
+            12719,
+            14866,
+            18037,
             0,
             0,
             0,
@@ -7096,10 +7096,10 @@
           ],
           "sand": [
             0,
-            4364,
-            7602,
-            11863,
-            17147,
+            9648,
+            11762,
+            13876,
+            14967,
             0,
             0,
             0,
@@ -7113,7 +7113,7 @@
             0
           ]
         },
-        "label": "d6_goron_faceted Row 5 HI Walls + Row 2 HI Doors + S1 Row 6 HI Sand (3BPP 0..7)",
+        "label": "d6_goron_faceted Row 5 HI Walls + Row 2 HI Doors + Ash & Ochre Row 6 HI Sand (3BPP 0..7)",
         "editable_palette": false
       },
       "tile_layout": {
@@ -9925,7 +9925,7 @@
       "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import slingshot_hand --from-yaze-4bpp",
       "palette_spec": {
         "primary": "sp1_universal",
-        "label": "Universal SP1 (OAM Pal 1, prop $22/$62/$A2/$E2 — Tunic/Mask-Invariant)",
+        "label": "Universal SP1 (OAM Pal 1, prop $22/$62/$A2/$E2 \u2014 Tunic/Mask-Invariant)",
         "editable_palette": false
       },
       "tile_layout": {
@@ -10575,7 +10575,24 @@
       },
       "guardrails": {
         "max_bytes": 2048,
-        "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
         "dma_budget": "2048 B -> VRAM $5400-$57FF via 8x 256 B/f NmiArbiter Slot-1 stages",
         "strict_gutters": true
       }
@@ -10613,7 +10630,15 @@
       },
       "guardrails": {
         "max_bytes": 2048,
-        "allowed_indices": [0, 1, 2, 3, 4, 5, 6],
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
         "dma_budget": "2048 B -> VRAM $5400-$57FF via 8x 256 B/f NmiArbiter Slot-1 stages",
         "strict_gutters": true
       }
