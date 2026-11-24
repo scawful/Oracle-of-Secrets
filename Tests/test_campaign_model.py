@@ -228,6 +228,24 @@ class CampaignModelTest(unittest.TestCase):
         with self.assertRaisesRegex(CampaignModelError, "complete JSON object"):
             chat_json(messages, **args)
 
+    def test_reasoning_json_fallback_is_explicit_and_accepts_only_one_object(self):
+        def envelope(content):
+            return json.dumps({"choices": [{"finish_reason": "stop", "message": {
+                "content": "", "reasoning_content": content,
+            }}]}).encode()
+
+        kwargs = {"endpoint": self.endpoint, "model": "fixture", "timeout": 3,
+                  "schema": {"type": "object"}}
+        messages = [{"role": "user", "content": "Return one JSON object."}]
+        self.body = envelope('{"answer":"yes"}')
+        with self.assertRaisesRegex(CampaignModelError, "complete JSON object"):
+            chat_json(messages, **kwargs)
+        self.assertEqual(chat_json(messages, **kwargs, allow_reasoning_json=True),
+                         {"answer": "yes"})
+        self.body = envelope('Reasoning prose {"answer":"yes"}')
+        with self.assertRaisesRegex(CampaignModelError, "complete JSON object"):
+            chat_json(messages, **kwargs, allow_reasoning_json=True)
+
     def test_rejects_bad_screenshot_and_timeout_before_request(self):
         with self.assertRaisesRegex(CampaignModelError, "PNG"):
             choose_action(b"not a png", [], endpoint=self.endpoint, model="fixture", timeout=3)

@@ -153,12 +153,14 @@ def _unique_object(pairs: list[tuple[str, object]]) -> dict:
 
 def chat_json(
     messages: list[dict], *, endpoint: str, model: str, timeout: float,
-    schema: dict | None = None,
+    schema: dict | None = None, allow_reasoning_json: bool = False,
 ) -> dict:
     """Ask a local chat endpoint for one complete JSON object.
 
     A supplied schema constrains model generation. Callers still validate
-    the fields they consume.
+    the fields they consume. Some local templates emit the entire constrained
+    JSON answer in reasoning_content and leave content empty. Callers may opt
+    in to parsing that field as one complete JSON object.
     """
     if not isinstance(model, str) or not model.strip():
         raise CampaignModelError("an explicit local model is required")
@@ -180,7 +182,12 @@ def chat_json(
         reason = choice.get("finish_reason", "stop")
         if reason != "stop":
             raise CampaignModelError(f"model did not return a complete JSON object (finish_reason={reason!r})")
-        response = json.loads(choice["message"]["content"], object_pairs_hook=_unique_object)
+        message = choice["message"]
+        content = message["content"]
+        if (allow_reasoning_json and schema is not None
+                and isinstance(content, str) and not content.strip()):
+            content = message["reasoning_content"]
+        response = json.loads(content, object_pairs_hook=_unique_object)
         if not isinstance(response, dict):
             raise ValueError
     except (ValueError, TypeError, KeyError, IndexError, AttributeError, RecursionError) as error:
