@@ -130,7 +130,22 @@ class VisionNavigationTest(unittest.TestCase):
         self.assertNotIn("hidden", messages[1]["content"][0]["text"])
         self.assertIn("Find a door", messages[0]["content"])
         self.assertTrue(chat.call_args.kwargs["allow_reasoning_json"])
-        invalid = {**valid, "player": [999, 0]}
-        with patch.object(vision, "chat_json", return_value=invalid), self.assertRaisesRegex(
-                CampaignModelError, "invalid visual goal"):
-            vision.select_goal(screen(), [], endpoint="local", model="fixture", timeout=1)
+        properties = chat.call_args.kwargs["schema"]["properties"]
+        self.assertEqual(properties["player"]["items"]["maximum"], 100)
+        self.assertEqual(properties["cue"]["maxLength"], 120)
+
+    def test_invalid_model_goals_report_failed_fields_without_model_text(self):
+        valid = goal()
+        cases = [
+            ({**valid, "player": [999, 0]}, "player coordinates"),
+            ({**valid, "target": [-1, -1]}, "target coordinates"),
+            ({**valid, "kind": "secret bad kind"}, "kind"),
+            ({**valid, "kind": "talk", "button": "b"}, "button for kind"),
+            ({**valid, "cue": "secret text" * 20}, "cue"),
+            ({**valid, "extra": "secret text"}, "field set"),
+        ]
+        for invalid, field in cases:
+            with self.subTest(field=field), patch.object(vision, "chat_json", return_value=invalid):
+                with self.assertRaisesRegex(CampaignModelError, f"invalid visual goal.*{field}") as raised:
+                    vision.select_goal(screen(), [], endpoint="local", model="fixture", timeout=1)
+                self.assertNotIn("secret", str(raised.exception))

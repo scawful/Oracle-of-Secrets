@@ -20,13 +20,15 @@ _FRAME_SIZE = (256, 224)
 _GRID_SIZE = (64, 56)
 _DIRECTIONS = ("up", "down", "left", "right")
 _GOALS = ("door", "talk", "tool", "walk", "screen")
-_POINT = {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2}
+_POINT = {"type": "array", "items": {"type": "integer", "minimum": -1, "maximum": 100},
+          "minItems": 2, "maxItems": 2}
+_SHORT_TEXT = {"type": "string", "minLength": 1, "maxLength": 120}
 _PROPERTIES = {
     "kind": {"type": "string", "enum": list(_GOALS)},
     "player": _POINT,
     "target": _POINT,
-    "label": {"type": "string"},
-    "cue": {"type": "string"},
+    "label": _SHORT_TEXT,
+    "cue": _SHORT_TEXT,
     "button": {"type": "string", "enum": list(ACTIONS)},
 }
 _SCHEMA = {"type": "object", "properties": _PROPERTIES,
@@ -45,7 +47,8 @@ _PROMPT = (
     "For door or walk set button neutral because the controller will walk. "
     "If this is a menu, dialogue, fade or you cannot find the player, use kind "
     "screen, player and target [-1,-1], and one appropriate controller button "
-    "or neutral to wait. Keep label and cue short and tie them to distinct "
+    "or neutral to wait. Keep label and cue nonempty and at most 120 characters each. "
+    "Tie them to distinct "
     "visible features; do not invent hidden doors or assume game progress."
 )
 
@@ -85,8 +88,10 @@ def select_goal(
         ]},
     ], endpoint=endpoint, model=model, timeout=timeout, schema=_SCHEMA,
        allow_reasoning_json=True)
-    if set(goal) != set(_PROPERTIES) or goal["kind"] not in _GOALS:
-        raise CampaignModelError("model returned an invalid visual goal")
+    if set(goal) != set(_PROPERTIES):
+        raise CampaignModelError("model returned an invalid visual goal (field set)")
+    if goal["kind"] not in _GOALS:
+        raise CampaignModelError("model returned an invalid visual goal (kind)")
     screen = goal["kind"] == "screen"
     expected_button = {"talk": ("a",), "tool": ("b", "y"),
                        "door": ("neutral",), "walk": ("neutral",), "screen": ACTIONS}
@@ -97,12 +102,14 @@ def select_goal(
         goal = {**goal, "target": [-1, -1], "player": [-1, -1]}
     if goal["kind"] in ("walk", "door") and goal["button"] in _DIRECTIONS:
         goal = {**goal, "button": "neutral"}
-    if (not _point(goal["player"], screen=screen) or not _point(goal["target"], screen=screen)
-            or (screen and (goal["player"] != [-1, -1] or goal["target"] != [-1, -1]))
-            or goal["button"] not in expected_button[goal["kind"]]
-            or any(not isinstance(goal[key], str) or not goal[key].strip() or len(goal[key]) > 120
-                   for key in ("label", "cue"))):
-        raise CampaignModelError("model returned an invalid visual goal")
+    for key in ("player", "target"):
+        if not _point(goal[key], screen=screen):
+            raise CampaignModelError(f"model returned an invalid visual goal ({key} coordinates)")
+    if goal["button"] not in expected_button[goal["kind"]]:
+        raise CampaignModelError("model returned an invalid visual goal (button for kind)")
+    for key in ("label", "cue"):
+        if not isinstance(goal[key], str) or not goal[key].strip() or len(goal[key]) > 120:
+            raise CampaignModelError(f"model returned an invalid visual goal ({key} text)")
     return goal
 
 
