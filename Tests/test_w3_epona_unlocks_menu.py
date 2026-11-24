@@ -44,7 +44,45 @@ LAKESNES_DIR = Path("/Users/scawful/src/hobby/lakesnes")
 Z3ED_BIN = Path.home() / ".local" / "bin" / "z3ed"
 
 sys.path.insert(0, str(ROOT / "Tests"))
+sys.path.insert(0, str(ROOT / "Scripts" / "Build"))
+from build_receipt import EXCLUDED_DIRS, SOURCE_DIRS  # noqa: E402
 from d4_compiled_fight_check import Cpu  # noqa: E402
+
+
+def stage_test_build_sources(root: Path, destination: Path) -> None:
+    """Copy the working assembly tree and scripts into the disposable build."""
+    inputs = {"Oracle_main.asm", *SOURCE_DIRS} - {"Tests"}
+
+    def ignore(directory: str, names: list[str]) -> set[str]:
+        parent = Path(directory)
+        excluded = set(names) - inputs if parent == root else set()
+        return excluded | {
+            name for name in names
+            if name.startswith(".") or name in EXCLUDED_DIRS
+            or name in {"Roms", "DevBuilds"} or name.endswith(".yazeproj")
+            or (parent / name).is_symlink()
+        }
+
+    shutil.copytree(root, destination, ignore=ignore)
+
+
+class TestBuildSourceStaging(unittest.TestCase):
+    def test_workspace_and_nested_links_are_excluded(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            core = root / "Core"
+            core.mkdir(parents=True)
+            (core / "ram.asm").write_text("test input")
+            (root / "Oracle_main.asm").write_text("incsrc \"Core/ram.asm\"")
+            (root / ".context").symlink_to(root, target_is_directory=True)
+            (core / "workspace").symlink_to(root, target_is_directory=True)
+            (root / "DevBuilds").mkdir()
+            (root / "Tests").mkdir()
+            destination = Path(tmp) / "build"
+            stage_test_build_sources(root, destination)
+            self.assertEqual({p.name for p in destination.iterdir()}, {"Core", "Oracle_main.asm"})
+            self.assertEqual([p.name for p in (destination / "Core").iterdir()], ["ram.asm"])
+            self.assertEqual((destination / "Core/ram.asm").read_text(), "test input")
 
 
 def _lorom_pc(addr: int) -> int:
@@ -273,7 +311,6 @@ class FullRomCpu:
 class TestW3EponaUnlocksMenu(unittest.TestCase):
     """Full-ROM LakeSNES verification for Wave 3 Worker 3 deliverables."""
 
-    _tmp_ctx: tempfile.TemporaryDirectory | None = None
     _tmp_path: Path
     _rom: bytes
     _labels: dict[str, int]
@@ -291,8 +328,9 @@ class TestW3EponaUnlocksMenu(unittest.TestCase):
         if not Z3ED_BIN.is_file():
             raise unittest.SkipTest(f"z3ed CLI not found: {Z3ED_BIN}")
 
-        cls._tmp_ctx = tempfile.TemporaryDirectory(prefix="oos_w3_suite_")
-        cls._tmp_path = Path(cls._tmp_ctx.name)
+        scratch = tempfile.TemporaryDirectory(prefix="oos_w3_suite_")
+        cls.addClassCleanup(scratch.cleanup)
+        cls._tmp_path = Path(scratch.name)
 
         lib_path = cls._tmp_path / "liblakesnes_cpu.so"
         subprocess.run(
@@ -308,10 +346,7 @@ class TestW3EponaUnlocksMenu(unittest.TestCase):
         cls._lib.cpu_init.restype = C.POINTER(Cpu)
 
         work = cls._tmp_path / "src"
-        shutil.copytree(
-            ROOT, work,
-            ignore=shutil.ignore_patterns(".git", ".yazeproj", "Roms", "DevBuilds", ".cache", "__pycache__"),
-        )
+        stage_test_build_sources(ROOT, work)
         (work / "Roms").mkdir(exist_ok=True)
         (work / ".cache").mkdir(exist_ok=True)
         rom = work / "Roms" / "oos168x.sfc"
@@ -371,12 +406,6 @@ class TestW3EponaUnlocksMenu(unittest.TestCase):
                 defines[m2.group(1)] = int(m2.group(2), 16)
         cls._labels = labels
         cls._defines = defines
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        if cls._tmp_ctx is not None:
-            cls._tmp_ctx.cleanup()
-            cls._tmp_ctx = None
 
     def _cpu(self) -> FullRomCpu:
         c = FullRomCpu(self._lib, self._rom, self._labels)

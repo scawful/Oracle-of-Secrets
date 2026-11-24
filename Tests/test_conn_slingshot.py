@@ -56,7 +56,7 @@ sys.path.insert(0, str(ROOT / "Scripts" / "Proposals"))
 
 import apply_slingshot_bow_chests as chest_stager  # noqa: E402
 import generate_showcase_srm as gsrm  # noqa: E402
-from test_w3_epona_unlocks_menu import FullRomCpu  # noqa: E402
+from test_w3_epona_unlocks_menu import FullRomCpu, stage_test_build_sources  # noqa: E402
 from d4_compiled_fight_check import Cpu  # noqa: E402
 
 
@@ -380,7 +380,6 @@ class LakeSnesSession:
 
 
 class ConnSlingshotTests(unittest.TestCase):
-    _tmp_ctx: tempfile.TemporaryDirectory | None = None
     _tmp_path: Path
     _work_dir: Path
     _rom_path: Path
@@ -400,8 +399,9 @@ class ConnSlingshotTests(unittest.TestCase):
         if not Z3ED_BIN.is_file():
             raise unittest.SkipTest(f"z3ed CLI not found: {Z3ED_BIN}")
 
-        cls._tmp_ctx = tempfile.TemporaryDirectory(prefix="oos_slingshot_")
-        cls._tmp_path = Path(cls._tmp_ctx.name)
+        scratch = tempfile.TemporaryDirectory(prefix="oos_slingshot_")
+        cls.addClassCleanup(scratch.cleanup)
+        cls._tmp_path = Path(scratch.name)
         proof_env = os.environ.get("OOS_SLINGSHOT_PROOF_DIR")
         cls._proof_dir = Path(proof_env) if proof_env else (cls._tmp_path / "proofs")
         cls._proof_dir.mkdir(parents=True, exist_ok=True)
@@ -431,10 +431,7 @@ class ConnSlingshotTests(unittest.TestCase):
 
         # Isolated full ROM build inside tempdir (never touches Roms/ or live .yazeproj)
         work = cls._tmp_path / "src"
-        shutil.copytree(
-            ROOT, work,
-            ignore=shutil.ignore_patterns(".git", ".yazeproj", "Roms", "DevBuilds", ".cache", "__pycache__"),
-        )
+        stage_test_build_sources(ROOT, work)
         (work / "Roms").mkdir(exist_ok=True)
         (work / ".cache").mkdir(exist_ok=True)
         rom = work / "Roms" / "oos168x.sfc"
@@ -516,11 +513,6 @@ class ConnSlingshotTests(unittest.TestCase):
         cls._rom = rom.read_bytes()
         cls._build_log = res.stdout + "\n" + res.stderr
         cls._labels, _ = _parse_sym(rom.with_suffix(".sym"))
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        if cls._tmp_ctx is not None:
-            cls._tmp_ctx.cleanup()
 
     def _new_cpu(self) -> FullRomCpu:
         cpu = FullRomCpu(self._cpu_lib, self._rom, self._labels)
