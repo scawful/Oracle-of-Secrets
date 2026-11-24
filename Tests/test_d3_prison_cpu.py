@@ -866,13 +866,21 @@ class TestD3PrisonCpu(unittest.TestCase):
             return m
 
         for name, ch, want in (
-            ("talk-near-center", {}, 1),
-            ("talk-left-bound", {0x22: 0x58, 0x23: 0x0B}, 1),
-            ("talk-left-out", {0x22: 0x57, 0x23: 0x0B}, 0),
-            ("talk-right-bound", {0x22: 0x68, 0x23: 0x0B}, 1),
-            ("talk-right-out", {0x22: 0x69, 0x23: 0x0B}, 0),
-            ("talk-minish-blocked", {0x2B2: 5}, 0),
-            ("talk-face-left-blocked", {0x2F: 4}, 0),
+            ("talk-south-center", {}, 1),
+            ("talk-south-left-bound", {0x22: 0x4E, 0x23: 0x0B}, 1),
+            ("talk-south-left-out", {0x22: 0x4D, 0x23: 0x0B}, 0),
+            ("talk-south-right-bound", {0x22: 0x72, 0x23: 0x0B}, 1),
+            ("talk-south-right-out", {0x22: 0x73, 0x23: 0x0B}, 0),
+            ("talk-south-y-top-bound", {0x20: 0xE4, 0x21: 0x0C}, 1),
+            ("talk-south-y-bot-out", {0x20: 0x05, 0x21: 0x0D}, 0),
+            ("talk-north-face-down", {0x2F: 2, 0x20: 0xD0, 0x21: 0x0C}, 1),
+            ("talk-north-face-down-out", {0x2F: 2, 0x20: 0xBF, 0x21: 0x0C}, 0),
+            ("talk-east-face-left", {0x2F: 4, 0x22: 0x74, 0x23: 0x0B, 0x20: 0xE0, 0x21: 0x0C}, 1),
+            ("talk-east-face-left-out", {0x2F: 4, 0x22: 0x85, 0x23: 0x0B, 0x20: 0xE0, 0x21: 0x0C}, 0),
+            ("talk-west-face-right", {0x2F: 6, 0x22: 0x4C, 0x23: 0x0B, 0x20: 0xE0, 0x21: 0x0C}, 1),
+            ("talk-west-face-right-out", {0x2F: 6, 0x22: 0x3B, 0x23: 0x0B, 0x20: 0xE0, 0x21: 0x0C}, 0),
+            ("talk-facing-away-rejected", {0x2F: 4}, 0),
+            ("talk-minish-allowed", {0x2B2: 5, 0x2F: 6, 0x22: 0x4E, 0x23: 0x0B, 0x20: 0xE0, 0x21: 0x0C}, 1),
             ("talk-no-new-A", {0xF6: 0}, 0),
             ("talk-unarmed-grab-5d-11", {0x5D: 0x11}, 1),
             ("talk-reclaimed-blocked", {FLAGS: 0x29}, 0),
@@ -881,6 +889,7 @@ class TestD3PrisonCpu(unittest.TestCase):
                 m = setup_thief(ch)
                 m.run(self._sym(TALK), x=7, p=0x34 if want else 0xF5)
                 self.assertEqual(get_p(m.cpu) & 1, want)
+                self.assertEqual(m.cpu.x & 0xFF, 7, f"{name}: must preserve sprite slot X")
 
         # Stage into highest free slot (slot 15)
         m = setup_thief({0xDD0 + 5: 0, 0xDD0 + 15: 0})
@@ -1136,7 +1145,7 @@ class TestD3PrisonCpu(unittest.TestCase):
         self.assertIn("lightning gate upstairs", msgs[68])
 
         # Object 0x6E (CustomObjectHandler3): subtype 0 (table), subtype 1 (wall hole), >=2 (noop bounds)
-        for sub, exp_first in ((0, 0x1987), (1, 0x2980), (2, 0xA5A5), (15, 0xA5A5)):
+        for sub, exp_first in ((0, 0x1987), (1, 0x0980), (2, 0xA5A5), (15, 0xA5A5)):
             with self.subTest(obj6e_sub=sub):
                 m = self._new()
                 m.ram[0x2000:0x2800] = b"\xA5" * 0x800
@@ -1149,7 +1158,7 @@ class TestD3PrisonCpu(unittest.TestCase):
                 if sub == 0:
                     self.assertEqual(m.get16(0x7E2100), exp_first)
                 elif sub == 1:
-                    # Row 0 of wall hole is transparent 0000; row 1 (+0x80) col 1 (+2) is $2980
+                    # Row 0 of wall hole is transparent 0000; row 1 (+0x80) col 1 (+2) is $0980 (prio=0)
                     self.assertEqual(m.get16(0x7E2182), exp_first)
                 else:
                     self.assertEqual(m.ram[0x2000:0x2800], b"\xA5" * 0x800)
@@ -1201,6 +1210,55 @@ class TestD3PrisonCpu(unittest.TestCase):
             end_pc, m = run_loader(2, flags, sword)
             self.assertEqual(end_pc, abyss_chk)
             self.assertEqual(m.get(0x7EF3C8), 1)
+
+    def test_10_lens_peel_bg1_room65_and_default_guard(self) -> None:
+        """Room $0065 uses !LENS_MODE_PEEL_BG1 ($02) when enabled; default build leaves Lens table empty."""
+        def_sym = DEFAULT_ROM.with_suffix(".sym")
+        if DEFAULT_ROM.is_file() and def_sym.is_file():
+            def_labels = parse_symbols(def_sym)
+            tbl_pc = snes_to_pc(resolve_sym(def_labels, "Lens_IndoorRoomTable"))
+            self.assertEqual(
+                DEFAULT_ROM.read_bytes()[tbl_pc : tbl_pc + 2],
+                b"\xFF\xFF",
+                "Default build (ENABLE_D3_PRISON_SEQUENCE=0) must leave Lens_IndoorRoomTable empty",
+            )
+
+        m = self._new()
+        lens_active = resolve_sym(self.labels, "Lens_Active")
+        lens_mode = resolve_sym(self.labels, "Lens_RoomMode")
+        item_btn = resolve_sym(self.labels, "ItemBindingButton")
+        tempest_state = resolve_sym(self.labels, "Tempest_State")
+        m.put(resolve_sym(self.labels, "LensOfTruthOwned"), 1)
+        m.put(0x7EF36E, 0x10)
+        m.put(item_btn, 0)
+        m.put(tempest_state, 0)
+        for addr, val, w in (
+            (0x7E0010, 0x07, 1), (0x7E0011, 0x00, 1), (0x7E001B, 0x01, 1),
+            (0x7E00A0, 0x0065, 2), (0x7E003A, 0x00, 1), (0x7E0046, 0x00, 1),
+            (0x7E006C, 0x00, 1), (0x7E0458, 0x00, 1), (0x7E001C, 0x17, 1),
+            (0x7E001D, 0x00, 1), (0x7E001E, 0x00, 1), (0x7E001F, 0x00, 1),
+            (0x7E0096, 0x33, 1), (0x7E0098, 0x00, 1), (0x7E0099, 0x02, 1),
+            (0x7E009A, 0x20, 1), (0x7E009B, 0x80, 1), (0x7E00F4, 0x40, 1),
+            (0x7E0022, 0x0AE0, 2), (0x7E0020, 0x0CD0, 2),
+            (0x7E00E2, 0x0A00, 2), (0x7E00E8, 0x0C00, 2),
+        ):
+            m.put(addr, val) if w == 1 else m.word(addr, val)
+
+        dispatch = resolve_sym(self.labels, "Col21Items_Dispatch")
+        m.run(dispatch, a=0x21, p=0x34, db=0x07, max_steps=6000)
+        self.assertEqual(m.get(lens_active), 1)
+        self.assertEqual(m.get(lens_mode), 2, "Room $0065 must activate !LENS_MODE_PEEL_BG1 ($02)")
+        self.assertEqual(m.get(0x7E001C), 0x17)
+        self.assertEqual(m.get(0x7E0096) & 0x0F, 0x08, "Win2 NORMAL must peel BG1 ceiling inside circle")
+        self.assertEqual(m.get(0x7E001E) & 0x01, 0x01)
+
+        m.put(0x7E00F4, 0x40)
+        m.run(dispatch, a=0x21, p=0x34, db=0x07, max_steps=6000)
+        self.assertEqual(m.get(lens_active), 0)
+        self.assertEqual(m.get(lens_mode), 0)
+        self.assertEqual(m.get(0x7E001C), 0x17)
+        self.assertEqual(m.get(0x7E0096), 0x33)
+        self.assertEqual(m.get(0x7E001E), 0x00)
 
 
 if __name__ == "__main__":

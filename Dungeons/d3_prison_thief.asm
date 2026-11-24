@@ -146,6 +146,8 @@ D3Prison_ThiefMain:
 D3Prison_ThiefCanTalk:
 {
   PHP : PHB
+  SEP #$30
+  PHX
   LDA.b #$00 : PHA : PLB
   JSL D3Prison_ThiefEligible : BCC .early_no
   LDA.b $10 : CMP.b #$07 : BNE .early_no
@@ -153,26 +155,35 @@ D3Prison_ThiefCanTalk:
   LDA.w $02E4 : ORA.w $0FFC : ORA.w $0FC1 : BNE .early_no
   LDA.b $F6 : AND.b #$80 : BEQ .early_no
   LDA.b $EE : BNE .early_no
-  LDA.b $2F : CMP.b #$00 : BNE .early_no
   LDA.b $5D : BEQ .action_ok
   CMP.b #$11 : BNE .early_no ; Link_Main sets $5D=$11 (grab) when pressing A unarmed
   .action_ok
-  LDA.w $02B2 : BNE .early_no
   JSL $07F4D0 : BCS .early_no ; native CheckIfLinkIsBusy, preserves X
-  BRA .position
-  .early_no
-  PLB : PLP : CLC : RTL
-  .position
+  LDA.b $2F
+  BIT.b #$01 : BNE .early_no
+  CMP.b #$08 : BCS .early_no
+  ASL #2 : TAX
   REP #$20
-  LDA.b $22 : CMP.w #$0B58 : BCC .no
-  CMP.w #$0B69 : BCS .no
-  LDA.b $20 : CMP.w #$0CF0 : BCC .no
-  CMP.w #$0CF9 : BCS .no
+  LDA.b $22
+  CMP.l .dir_boxes+0, X : BCC .no
+  CMP.l .dir_boxes+2, X : BCS .no
+  LDA.b $20
+  CMP.l .dir_boxes+4, X : BCC .no
+  CMP.l .dir_boxes+6, X : BCS .no
   SEP #$20
-  PLB : PLP : SEC : RTL
+  PLX : PLB : PLP : SEC : RTL
   .no
   SEP #$20
-  PLB : PLP : CLC : RTL
+  .early_no
+  PLX : PLB : PLP : CLC : RTL
+
+  ; Per-facing talk bounds [x_min, x_max+1, y_min, y_max+1] around ($0B60, $0CE0).
+  ; Accepts human, Minish ($02B2=$05), and masked forms from all 4 approaches.
+  .dir_boxes
+  dw $0B4E, $0B73, $0CE4, $0D05 ; Up    ($00): Link south of thief
+  dw $0B4E, $0B73, $0CC0, $0CE1 ; Down  ($02): Link north of thief
+  dw $0B64, $0B85, $0CCC, $0CF7 ; Left  ($04): Link east of thief
+  dw $0B3C, $0B5D, $0CCC, $0CF7 ; Right ($06): Link west of thief
 }
 
 pushpc

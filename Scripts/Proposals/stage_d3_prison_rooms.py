@@ -186,10 +186,16 @@ def extract_and_remap_room65_stream(r4_rom: bytes) -> tuple[bytes, int]:
     stream = bytearray(r4_rom[obj_pc:end_pc])
     door_rel = door_pc - obj_pc
 
-    # Walk the 3 object lists strictly and remap the two Minish wall holes (0x32, sz=4, list=2).
+    # Walk the 3 object lists strictly: drop redundant y=26..29 list=1 objects
+    # (which otherwise occlude BG2 holes) and remap both 0x32->0x6E holes onto
+    # list=1 (BG1) so prio=0 holes sit in front of BG2 walls yet behind OBJ prio=2 Link.
     pos = 2
     li = 0
+    lists: list[list[bytes]] = [[], [], []]
+    dropped = 0
     remapped: list[tuple[int, int]] = []
+    drop_l1_ceil = {(8, 26), (28, 26), (8, 28), (28, 28)}
+    drop_l1_walls = {(6, 26, 4), (24, 26, 7)}
     while pos < door_rel - 2 and li < 3:
         b0, b1 = stream[pos], stream[pos + 1]
         if b0 == 0xFF and b1 == 0xFF:
@@ -197,22 +203,45 @@ def extract_and_remap_room65_stream(r4_rom: bytes) -> tuple[bytes, int]:
             li += 1
             continue
         b2 = stream[pos + 2]
+        entry = bytes(stream[pos : pos + 3])
+        pos += 3
         if b0 < 0xFC and b2 < 0xF8:
             x = b0 >> 2
             y = b1 >> 2
             sz = ((b0 & 0x03) << 2) | (b1 & 0x03)
+            if li == 1 and (
+                (b2 == 0x00 and sz == 1 and (x, y) in drop_l1_ceil)
+                or (b2 == 0x01 and (x, y, sz) in drop_l1_walls)
+            ):
+                dropped += 1
+                continue
             if b2 == 0x32:
                 if li != 2 or sz != 4 or (x, y) not in ((27, 26), (7, 26)):
                     raise ValueError(f"Unexpected 0x32 object in prison-r4 $65: list={li} ({x},{y}) sz={sz}")
                 new_sz = 1
-                stream[pos] = (x << 2) | ((new_sz >> 2) & 0x03)
-                stream[pos + 1] = (y << 2) | (new_sz & 0x03)
-                stream[pos + 2] = 0x6E
+                nb0 = (x << 2) | ((new_sz >> 2) & 0x03)
+                nb1 = (y << 2) | (new_sz & 0x03)
+                lists[1].append(bytes([nb0, nb1, 0x6E]))
                 remapped.append((x, y))
-        pos += 3
+                continue
+        lists[li].append(entry)
+    if li != 2 or pos != door_rel - 2:
+        raise ValueError(f"Unexpected Room $65 object stream end: li={li}, pos={pos}, door_rel-2={door_rel - 2}")
+    if dropped != 6:
+        raise ValueError(f"Expected 6 redundant list=1 y=26..29 objects dropped in $65, got {dropped}")
     if sorted(remapped) != [(7, 26), (27, 26)]:
         raise ValueError(f"Expected 2 remapped 0x32->0x6E holes at (7,26),(27,26), got {remapped}")
-    return bytes(stream), door_rel
+    out = (
+        bytes(stream[:2])
+        + b"".join(lists[0])
+        + b"\xFF\xFF"
+        + b"".join(lists[1])
+        + b"\xFF\xFF"
+        + b"".join(lists[2])
+        + bytes(stream[door_rel - 2 :])
+    )
+    new_door_rel = len(out) - (len(stream) - door_rel)
+    return out, new_door_rel
 
 
 def find_free_bank29_gap(z3ed: str, rom_path: Path, manifest_path: Path, needed: int) -> int:

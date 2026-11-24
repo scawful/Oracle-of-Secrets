@@ -293,8 +293,14 @@ class TestD3PrisonStaging(unittest.TestCase):
         d65 = z3ed_json(["dungeon-describe-room", "--room=0x65", f"--rom={STAGED_ROM}"])
         self.assertEqual(d65["properties"]["blockset"], 0x4F)
         raw65 = decode_room_objects(staged, 0x65)
-        hole_objs = [o for o in raw65 if o[0] == 0x6E and o[3] == 1]
-        self.assertEqual(len(hole_objs), 2, f"Expected 2 (0x6E, size=1) wall holes in $65, got {hole_objs}")
+        hole_objs = [(o[1], o[2], o[4]) for o in raw65 if o[0] == 0x6E and o[3] == 1]
+        self.assertEqual(
+            set(hole_objs),
+            {(7, 26, 1), (27, 26, 1)},
+            f"Expected 2 (0x6E, size=1) holes on list=1 (BG1) in $65, got {hole_objs}",
+        )
+        l1_walls_y26 = [o for o in raw65 if o[4] == 1 and o[0] == 0x01 and o[2] == 26]
+        self.assertEqual(l1_walls_y26, [], f"Redundant list=1 y=26 walls remain in $65: {l1_walls_y26}")
 
         # Room $64: blockset $4F, 2 wood tables (0x6E, size=0), 2 BlueSoldier ($41) patrols at (15,6) and (8,22)
         d64 = z3ed_json(["dungeon-describe-room", "--room=0x64", f"--rom={STAGED_ROM}", "--include-objects"])
