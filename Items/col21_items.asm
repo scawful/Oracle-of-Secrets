@@ -289,6 +289,7 @@ Col21_EnsureWramInit:
   DEX : BPL .loop
   LDA.b #(!Col21_MagicWord&$FF) : STA.l Col21_Magic
   LDA.b #(!Col21_MagicWord>>8)  : STA.l Col21_Magic+1
+  JSR Lens_ResetV25Wram
   PLX
   RTS
 }
@@ -313,6 +314,7 @@ Col21Items_OnFileLoad:
   DEX : BPL .zero
   LDA.b #(!Col21_MagicWord&$FF) : STA.l Col21_Magic
   LDA.b #(!Col21_MagicWord>>8)  : STA.l Col21_Magic+1
+  JSR Lens_ResetV25Wram
   REP #$30 : PLY : PLX : PLA : PLB : PLP
   RTL
 }
@@ -808,10 +810,16 @@ endif
 
 if not(defined("LENS_V2_WRAM_DEFINED"))
   !LENS_V2_WRAM_DEFINED = 1
-  Lens_RoomMode      = $7ECF33
-  Lens_SavedTSW      = $7ECF34
-  Lens_ChimeCooldown = $7ECF35
-  Lens_RevealHit     = $7ECF36
+  Lens_RoomMode       = $7ECF33
+  Lens_SavedTSW       = $7ECF34
+  Lens_ChimeCooldown  = $7ECF35
+  Lens_RevealHit      = $7ECF36
+  Lens_LoadedItemId   = $7ECF37
+  Lens_RevealArtReady = $7ECF38
+  Lens_RevealArtWidth = $7ECF39
+  Lens_RevealArtProp  = $7ECF3A
+  Lens_ChestGameWin   = $7ECF3B
+  Lens_ChestGameSeen  = $7ECF3C
 endif
 
 Col21_UseLensOfTruth:
@@ -1071,6 +1079,11 @@ Col21_DeactivateLens:
   STA.l Lens_RoomMode
   STA.l Lens_ChimeCooldown
   STA.l Lens_RevealHit
+  STA.l Lens_RevealArtReady
+  STA.l Lens_RevealArtWidth
+  STA.l Lens_RevealArtProp
+  LDA.b #$FF
+  STA.l Lens_LoadedItemId
   RTS
 }
 
@@ -1539,6 +1552,7 @@ Col21Items_FrameTick:
 
   JSR Col21_TickBeetle
   JSR Col21_TickLens
+  JSR Lens_MaintainChestGameState
   JSR Col21_TickTempest
 
   REP #$30 : PLY : PLX : PLB : PLP
@@ -1947,7 +1961,22 @@ Col21_DrawLensOam:
   LDA.b #$8D : JSR Col21_EmitOam8
 
 .draw_extras
+  ; Arbitrate shared VRAM $4090 / tile $09: $07 = 0 iff free for Lens item reveal.
+  LDA.l Beetle_Active : ORA.l Tempest_State : ORA.w $0301 : ORA.w $037A : BNE .slot09_busy
+    JSR Lens_CheckReceiptBusy : BCS .slot09_busy
+      STZ.b $07
+      BRA .run_extras
+.slot09_busy
+  LDA.b #$FF : STA.l Lens_LoadedItemId
+  LDA.b #$00 : STA.l Lens_RevealArtReady
+  INC A : STA.b $07
+.run_extras
   JSR Col21_DrawLensWispAndChests
+  LDA.b $07 : BNE .reload_mystic
+    LDA.b #$00 : STA.l Lens_RevealArtReady
+.reload_mystic
+  LDA.b $EE : AND.b #$03 : PHX : TAX
+  LDA.l Col21_OamPrioTbl, X : PLX : ORA.b #$08 : STA.b $06
 
 .scan_hidden
   LDA.b #$0F : STA.b $0D
@@ -2367,6 +2396,8 @@ Col21Items_NmiUpload:
   LDA.l Tempest_State : BNE .chk_mod
   LDA.l Beetle_Active : CMP.b #$01 : BEQ .chk_mod
   CMP.b #$03 : BEQ .chk_mod
+  LDA.l Lens_Active : BEQ .fast_exit
+  LDA.l Lens_RevealArtReady : BNE .chk_mod
 .fast_exit
   PLA : PLP
   RTL
@@ -2415,13 +2446,15 @@ Col21Items_NmiUpload:
 
   SEP #$20 : REP #$10
   PHX : PHY
-  LDA.b #ClockworkBeetleGfx>>16 : STA.w $4304
 
   ; Tempest Harp takes priority if casting:
   ;   Act 1/2 (State 1/2): 2-frame glowing Oracle Harp (TempestHarpGfx)
   ;   Act 3 (State 3): Timer >= 26 -> alternating cyan/gold forked bolt (TempestBoltGfx F0/F1),
   ;                    Timer < 26  -> 16x16 ground impact starburst (TempestBoltGfx F2)
   LDA.l Tempest_State : BEQ .upload_beetle
+  PHA
+  LDA.b #ClockworkBeetleGfx>>16 : STA.w $4304
+  PLA
   CMP.b #$03 : BEQ .upload_tempest_strike
   CMP.b #$02 : BEQ .upload_harp_fast
     LDA.l Tempest_Timer : LSR #2 : BRA .upload_harp_idx
@@ -2433,7 +2466,7 @@ Col21Items_NmiUpload:
     AND.w #$00FF : ASL #7
     CLC : ADC.w #(TempestHarpGfx&$FFFF) : TAY
     SEP #$20
-    BRA .do_dma16
+    JMP .do_dma16
 .upload_tempest_strike
     LDA.l Tempest_Timer : CMP.b #26 : BCS .upload_bolt
       LDY.w #((TempestBoltGfx+$0100)&$FFFF) ; Frame 2: 16x16 Ground Impact Burst
@@ -2447,6 +2480,10 @@ Col21Items_NmiUpload:
     BRA .do_dma16
 
 .upload_beetle
+  LDA.l Beetle_Active : CMP.b #$01 : BEQ .beetle_ok
+  CMP.b #$03 : BNE .upload_lens
+.beetle_ok
+  LDA.b #ClockworkBeetleGfx>>16 : STA.w $4304
   ; Select Clockwork Beetle frame (0=UP0, 1=UP1, 2=RT0, 3=RT1):
   ;   side L/R ($04/$06) -> base 2, vertical U/D ($00/$02) -> base 0
   ;   flap frame = (Beetle_Anim >> 2) & 1
@@ -2460,6 +2497,21 @@ Col21Items_NmiUpload:
   AND.w #$00FF : ASL #7
   CLC : ADC.w #(ClockworkBeetleGfx&$FFFF) : TAY
   SEP #$20
+  BRA .do_dma16
+
+.upload_lens
+  ; Guard against vanilla receipt / item-hold races during NMI.
+  LDA.w $02E4 : BNE .lens_nmi_abort
+  LDA.l Lens_RevealArtReady : BEQ .lens_nmi_abort
+  LDA.b #$7E : STA.w $4304
+  LDY.w #$BD40
+  BRA .do_dma16
+
+.lens_nmi_abort
+  LDA.b #$7E : STA.w $4304
+  PLY : PLX
+  PLA : PLP
+  RTL
 
 .do_dma16
   ; Top row (64 B: TL + TR) -> VRAM $4090 (OAM tile $09 top)
@@ -2604,12 +2656,16 @@ Lens_IsSpriteRevealed:
   RTL
 }
 
-; Draw Lost Woods/Sea path wisp, Chest X-Ray (dungeon $06E0 & minigame 0x100/0x118),
+; Draw Lost Woods/Sea path wisp, Chest X-Ray v2.5, Pot Secrets, Bombable Floors,
 ; and Lens_SecretGlintTable markers within OAM slot budget (X < 6, M8/X8, DBR=$7E).
 Col21_DrawLensWispAndChests:
 {
   JSR Lens_DrawLostPathWisp
-  JSR Lens_DrawChestXRay
+  JSR Lens_DrawChestXRay_V25
+  JSR Lens_DrawPotSecrets
+  JSR Lens_DrawBombableFloors
+  LDA.b $EE : AND.b #$03 : PHX : TAX
+  LDA.l Col21_OamPrioTbl, X : PLX : ORA.b #$08 : STA.b $06
   JMP Lens_DrawSecretGlints
 }
 
@@ -2637,85 +2693,6 @@ Lens_DrawLostPathWisp:
   LDA.b #$01 : STA.l Lens_RevealHit
   LDA.b #$B7 : JSR Col21_EmitOam8
 .done
-  RTS
-}
-
-Lens_DrawChestXRay:
-{
-  LDA.b $1B : BNE + : RTS : +
-  LDA.w $0496 : BEQ .chk_minigame
-  LDA.b #$00 : STA.b $0D        ; byte offset into $06E0 (0,2,4,6,8)
-  LDA.b #$01 : STA.b $0E        ; $0403 opened mask bit (1<<i)
-.c_loop
-  CPX.b #$06 : BCS .done
-  LDA.b $0D : CMP.w $0496 : BCS .done
-  CMP.b #$0A : BCS .done
-  LDA.b $0E : BIT.w $0403 : BNE .c_next
-  PHX
-  LDX.b $0D
-  REP #$20
-  LDA.w $06E0, X : BEQ .c_skip16
-  STA.b $0A                     ; keep bit $8000 hidden-tag flag
-  AND.w #$007E : ASL #2 : CLC : ADC.w #$0008 : PHA
-  LDA.b $22 : AND.w #$FE00 : ORA 1, S : STA.b $00
-  PLA
-  LDA.b $0A : AND.w #$1F80 : LSR #4 : CLC : ADC.w #$0004 : PHA
-  LDA.b $20 : AND.w #$FE00 : ORA 1, S : STA.b $02
-  PLA
-  SEP #$20
-  JSR Lens_IsPointRevealed_Local : BCC .c_skip8
-  PLX
-  JSR Col21_WorldToScreen : BCC .c_next
-  LDA.b $0B : BMI .c_big_tile   ; hidden room-tag chest -> bright star #$B7
-    LDA.b #$8D : BRA .c_emit
-.c_big_tile
-    LDA.b #$B7
-.c_emit
-  JSR Col21_EmitOam8
-  BRA .c_next
-.c_skip16
-  SEP #$20
-.c_skip8
-  PLX
-.c_next
-  ASL.b $0E
-  INC.b $0D : INC.b $0D
-  BRA .c_loop
-.done
-  RTS
-
-.chk_minigame
-  ; Chest Game ($0100) / Chest Hut ($0118): mark 3 chests while grand prize ($0403 bit $40) remains
-  LDA.w $0403 : AND.b #$40 : BNE .done
-  REP #$20
-  LDA.b $A0
-  CMP.w #$0100 : BEQ .mg_100
-  CMP.w #$0118 : BNE .mg_done16
-  SEP #$20
-  LDA.b #$03 : BRA .mg_run
-.mg_100
-  SEP #$20
-  LDA.b #$00
-.mg_run
-  STA.b $0D
-  LDA.b #$03 : STA.b $0E
-.mg_loop
-  CPX.b #$06 : BCS .done
-  LDA.b $0D : ASL A : PHX : TAX
-  REP #$20
-  LDA.b $22 : AND.w #$FE00 : ORA.l Lens_MinigameChestX, X : STA.b $00
-  LDA.b $20 : AND.w #$FE00 : ORA.l Lens_MinigameChestY, X : STA.b $02
-  SEP #$20
-  PLX
-  JSR Lens_IsPointRevealed_Local : BCC .mg_next
-  JSR Col21_WorldToScreen : BCC .mg_next
-  LDA.b #$8D : JSR Col21_EmitOam8
-.mg_next
-  INC.b $0D
-  DEC.b $0E : BNE .mg_loop
-  RTS
-.mg_done16
-  SEP #$20
   RTS
 }
 
@@ -2801,6 +2778,585 @@ Col21Items_Bank69End:
 print "Bank69 Col21 Items End: ", pc, " (", dec($69E000-pc()), " bytes free in $69C000..$69DFFF)"
 assert pc() <= $69E000, "Items/col21_items.asm exceeded $69C000..$69DFFF slice before OOSI"
 
+; =============================================================================
+; 13. LENS REVEAL V2.5: CHEST X-RAY, POT SECRETS, BOMBABLE FLOORS & $0100 HOOK
+; =============================================================================
+; Placed in free Bank $69 tail ($69:EF00..$69:F7FF, 2,304 B) after OOSI ($69ED99).
+org $69EF00 ; @manifest-org-bank=$69
+LensReveal_Bank69Start:
+
+; Reset Lens Reveal v2.5 WRAM state ($7ECF37..$7ECF3C).
+; Entry/Exit: M8/X8, preserves X, Y, DBR.
+Lens_ResetV25Wram:
+{
+  LDA.b #$FF : STA.l Lens_LoadedItemId
+  LDA.b #$00
+  STA.l Lens_RevealArtReady
+  STA.l Lens_RevealArtWidth
+  STA.l Lens_RevealArtProp
+  STA.l Lens_ChestGameWin
+  STA.l Lens_ChestGameSeen
+  RTS
+}
+
+; Maintain Room $0100 chest game state and clear stale reveal DMA if a live receipt starts.
+; Entry/Exit: M8/X8, DBR=$7E, preserves X, Y.
+Lens_MaintainChestGameState:
+{
+  LDA.b $1B : BEQ .clear_game
+  REP #$20
+  LDA.b $A0 : CMP.w #$0100
+  SEP #$20
+  BEQ .chk_active
+.clear_game
+  LDA.b #$00 : STA.l Lens_ChestGameSeen
+.chk_active
+  LDA.l Lens_Active : BEQ .done
+  JSR Lens_CheckReceiptBusy : BCC .done
+    LDA.b #$00 : STA.l Lens_RevealArtReady
+    LDA.b #$FF : STA.l Lens_LoadedItemId
+.done
+  RTS
+}
+
+; C=1 if vanilla held-item hold/receipt ($02E4 != 0 or Ancilla22_ItemReceipt $22 active).
+; Entry/Exit: M8/X8, DBR=$7E, preserves X, Y.
+Lens_CheckReceiptBusy:
+{
+  LDA.w $02E4 : BNE .busy
+  PHX
+  LDX.b #$04
+.scan
+  LDA.w $0C4A, X : CMP.b #$22 : BEQ .busy_x
+  DEX : BPL .scan
+  PLX
+  CLC : RTS
+.busy_x
+  PLX
+.busy
+  SEC : RTS
+}
+
+; Convert 16-bit dungeon tile/pos_word in A to top-left 16-bit world ($00/$02).
+; Format: bits 6..1 ($007E) -> x8<<1, bits 12..7 ($1F80) -> y8<<7.
+; Entry: M16. Exit: M16, writes $00/$02, preserves X, Y, DBR.
+Lens_PosWordToWorld:
+{
+  PHA
+  AND.w #$007E : ASL #2 : STA.b $00
+  LDA.b $22 : AND.w #$FE00 : CLC : ADC.b $00 : STA.b $00
+  PLA
+  AND.w #$1F80 : LSR #4 : STA.b $02
+  LDA.b $20 : AND.w #$FE00 : CLC : ADC.b $02 : STA.b $02
+  RTS
+}
+
+; Look up receipt GFX ID ($08), width ($09), prop ($0A) for item ID in A ($00..$4B or OOSI).
+; Entry/Exit: M8/X8, DBR=$7E. Returns C=1 if valid, C=0 if unsupported.
+Lens_LookupItemMeta:
+{
+  CMP.b #$4C : BCS .oosi
+  PHX
+  TAX
+  LDA.l $098404, X : STA.b $08
+  LDA.l $098450, X : STA.b $09
+  LDA.l $09849C, X : STA.b $0A
+  PLX
+  SEC : RTS
+.oosi
+  PHA
+  LDA.l $69E000 : CMP.b #$4F : BNE .bad_pop
+  LDA.l $69E001 : CMP.b #$4F : BNE .bad_pop
+  LDA.l $69E002 : CMP.b #$53 : BNE .bad_pop
+  LDA.l $69E003 : CMP.b #$49 : BNE .bad_pop
+  LDA.l $69E006 : STA.b $08      ; oosi_base ($4C)
+  LDA.l $69E007 : BEQ .bad_pop   ; oosi_count
+  STA.b $09
+  PLA
+  SEC : SBC.b $08
+  CMP.b $09 : BCS .bad
+  PHX
+  REP #$30
+  AND.w #$00FF : STA.b $0A       ; idx
+  LDA.b $09 : AND.w #$00FF : STA.b $0C ; count
+  ASL A : CLC : ADC.b $0A : TAX  ; 2*count + idx -> Gfx
+  SEP #$20
+  LDA.l $69E010, X : STA.b $08
+  REP #$20
+  TXA : CLC : ADC.b $0C : TAX    ; 3*count + idx -> Width
+  SEP #$20
+  LDA.l $69E010, X : PHA
+  REP #$20
+  TXA : CLC : ADC.b $0C : TAX    ; 4*count + idx -> Prop
+  SEP #$20
+  LDA.l $69E010, X : STA.b $0A
+  PLA : STA.b $09
+  SEP #$10
+  PLX
+  SEC : RTS
+.bad_pop
+  PLA
+.bad
+  CLC : RTS
+}
+
+; Load 128 B 4BPP receipt art for A = item_id into $7E:BD40 via $00:D4ED when $07 == 0.
+; Entry/Exit: M8/X8, DBR=$7E. Preserves X, Y, DBR and DP $00..$0F (updates $07=1 on success).
+Lens_EnsureItemArtLoaded:
+{
+  PHA
+  LDA.b $07 : BEQ + : PLA : CLC : RTS : +
+  PLA
+  PHX : PHY
+  TAX
+  REP #$20
+  LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA : LDA.b $06 : PHA
+  LDA.b $08 : PHA : LDA.b $0A : PHA : LDA.b $0C : PHA : LDA.b $0E : PHA
+  SEP #$20
+  TXA : PHA
+  JSR Lens_LookupItemMeta : BCC .fail_restore
+  LDA 1, S
+  CMP.l Lens_LoadedItemId : BNE .load_art
+  LDA.l Lens_RevealArtReady : BEQ .load_art
+    LDA.b $09 : STA.l Lens_RevealArtWidth
+    LDA.b $0A : STA.l Lens_RevealArtProp
+    PLA
+    BRA .ok_restore
+.load_art
+  PLA
+  STA.l Lens_LoadedItemId
+  LDA.b $09 : STA.l Lens_RevealArtWidth
+  LDA.b $0A : STA.l Lens_RevealArtProp
+  LDA.b #$01 : STA.l Lens_RevealArtReady
+  LDA.b $72 : PHA
+  LDA.b $08
+  PHB : PHP
+  SEP #$30
+  PHA
+  LDA.b #$00 : PHA : PLB
+  PLA
+  STA.b $72
+  JSL $00D4ED                    ; writes 128 B into $7E:BD40..$7E:BDBF
+  PLP : PLB
+  SEP #$30
+  PLA : STA.b $72
+.ok_restore
+  REP #$20
+  PLA : STA.b $0E : PLA : STA.b $0C : PLA : STA.b $0A : PLA : STA.b $08
+  PLA : STA.b $06 : PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
+  SEP #$20
+  PLY : PLX
+  LDA.b #$01 : STA.b $07
+  SEC : RTS
+.fail_restore
+  PLA
+  REP #$20
+  PLA : STA.b $0E : PLA : STA.b $0C : PLA : STA.b $0A : PLA : STA.b $08
+  PLA : STA.b $06 : PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
+  SEP #$20
+  PLY : PLX
+  CLC : RTS
+}
+
+; Emit real 16x16 or 8x16 revealed item OAM for A = item_id at onscreen ($04=sx, $05=sy).
+; Falls back to subtle #$8D glint when another item owns slot $09 or OAM is tight.
+; Entry/Exit: M8/X8, DBR=$7E, X/Y = OAM cursor. Preserves $00..$03.
+Lens_EmitRevealedItem:
+{
+  PHA
+  LDA.b $07 : BNE .already_claimed
+    PLA
+    JSR Lens_EnsureItemArtLoaded : BCC .fallback
+    BRA .draw
+.already_claimed
+  PLA
+  CMP.l Lens_LoadedItemId : BNE .fallback
+  LDA.l Lens_RevealArtReady : BEQ .fallback
+.draw
+  LDA.l Lens_RevealArtProp : ASL A : ORA.b #$30 : STA.b $06
+  LDA.l Lens_RevealArtWidth : BEQ .narrow8x16
+    CPX.b #$06 : BCS .done
+    LDA.b #$09 : JSR Col21_EmitOam16
+    RTS
+.narrow8x16
+  CPX.b #$05 : BCS .fallback        ; require 2 OAM slots ($09 top + $19 bottom)
+  LDA.b $04 : CMP.b #$F4 : BCS + : CLC : ADC.b #$04 : STA.b $04 : +
+  LDA.b #$09 : JSR Col21_EmitOam8
+  LDA.b $05 : CMP.b #$D8 : BCS .done
+  CLC : ADC.b #$08 : STA.b $05
+  LDA.b #$19 : JSR Col21_EmitOam8
+  RTS
+.fallback
+  CPX.b #$06 : BCS .done
+  LDA.b $EE : AND.b #$03 : PHX : TAX
+  LDA.l Col21_OamPrioTbl, X : PLX : ORA.b #$08 : STA.b $06
+  LDA.b #$8D : JSR Col21_EmitOam8
+.done
+  RTS
+}
+
+; Look up chest item ID for room $A0 ordinal A (0..4) using live $01:EBF6 / $01:EBFB ptrs.
+; Entry/Exit: M8/X8, DBR=$7E. Preserves X, Y, DBR and DP $00..$07. Returns C=1 + A=item_id.
+Lens_LookupDungeonChestItem:
+{
+  PHX : PHY
+  INC A : STA.b $0F
+  REP #$30
+  LDA.l $01EBF6 : BEQ .not_found
+  CMP.w #$0601 : BCS .not_found
+  STA.b $08
+  LDA.l $01EBFB : STA.b $0A
+  SEP #$20
+  LDA.l $01EBFD : STA.b $0C
+  REP #$20
+  LDY.w #$0000
+.loop
+  CPY.b $08 : BCS .not_found
+  LDA.b [$0A], Y
+  CMP.w #$FFFF : BEQ .not_found
+  AND.w #$7FFF
+  CMP.b $A0 : BNE .next
+    SEP #$20
+    DEC.b $0F : BEQ .found
+    REP #$20
+.next
+  INY : INY : INY
+  BRA .loop
+.found
+  INY : INY
+  LDA.b [$0A], Y
+  SEP #$30
+  PLY : PLX
+  SEC : RTS
+.not_found
+  SEP #$30
+  PLY : PLX
+  CLC : RTS
+}
+
+; Dungeon chest X-Ray ($06E0/$0496/$0403) + Village Chest Game ($0100) + Chest Hut ($0118).
+Lens_DrawChestXRay_V25:
+{
+  LDA.b $1B : BNE + : RTS : +
+  LDA.b $11 : BEQ + : RTS : +
+  LDA.w $0496 : BNE + : JMP .chk_minigame : +
+  LDA.b #$00 : STA.b $0D        ; byte offset into $06E0 (0,2,4,6,8)
+  LDA.b #$01 : STA.b $0E        ; $0403 opened mask bit (1<<i)
+.c_loop
+  CPX.b #$06 : BCC + : RTS : +
+  LDA.b $0D : CMP.w $0496 : BCC + : RTS : +
+  CMP.b #$0A : BCC + : RTS : +
+  LDA.b $0E : BIT.w $0403 : BNE .c_next
+  PHX
+  LDX.b $0D
+  REP #$20
+  LDA.w $06E0, X : BEQ .c_skip16
+  PHA                           ; keep bit 15 ($8000) hidden-tag flag
+  JSR Lens_PosWordToWorld
+  LDA.b $00 : CLC : ADC.w #$0008 : STA.b $00
+  LDA.b $02 : CLC : ADC.w #$0004 : STA.b $02
+  PLA
+  XBA : AND.w #$00FF
+  SEP #$20
+  PLX                           ; X = OAM cursor
+  PHA                           ; stash hidden-tag hi byte on stack
+  JSR Lens_IsPointRevealed_Local : BCC .c_miss_pop
+  LDA.b $0D : LSR A
+  JSR Lens_LookupDungeonChestItem : BCC .c_fallback_pop
+    STA.b $0F
+    PLA                         ; discard hidden-tag hi byte
+    REP #$20
+    LDA.b $00 : SEC : SBC.w #$0008 : STA.b $00
+    LDA.b $02 : SEC : SBC.w #$0008 : STA.b $02
+    SEP #$20
+    JSR Col21_WorldToScreen : BCC .c_next
+    LDA.b $0F
+    JSR Lens_EmitRevealedItem
+    BRA .c_next
+.c_fallback_pop
+  LDA.b $EE : AND.b #$03 : PHX : TAX
+  LDA.l Col21_OamPrioTbl, X : PLX : ORA.b #$08 : STA.b $06
+  JSR Col21_WorldToScreen : BCC .c_miss_pop
+  PLA
+  BMI .c_big_tile
+    LDA.b #$8D : BRA .c_emit
+.c_big_tile
+    LDA.b #$B7
+.c_emit
+  JSR Col21_EmitOam8
+  BRA .c_next
+.c_miss_pop
+  PLA
+  BRA .c_next
+.c_skip16
+  SEP #$20
+  PLX
+.c_next
+  ASL.b $0E
+  INC.b $0D : INC.b $0D
+  JMP .c_loop
+.done
+  RTS
+
+.chk_minigame
+  LDA.w $0403 : AND.b #$40 : BNE .done
+  REP #$20
+  LDA.b $A0
+  CMP.w #$0100 : BEQ .mg_100
+  CMP.w #$0118 : BNE .mg_done16
+  SEP #$20
+  ; Chest Hut ($0118): keep 3 subtle glints ($01:EEFF stays with chest_hut_game.asm)
+  LDA.b #$03 : STA.b $0D
+  LDA.b #$03 : STA.b $0E
+.mg118_loop
+  CPX.b #$06 : BCS .done
+  LDA.b $0D : ASL A : PHX : TAX
+  REP #$20
+  LDA.b $22 : AND.w #$FE00 : CLC : ADC.l Lens_MinigameChestX, X : STA.b $00
+  LDA.b $20 : AND.w #$FE00 : CLC : ADC.l Lens_MinigameChestY, X : STA.b $02
+  SEP #$20
+  PLX
+  JSR Lens_IsPointRevealed_Local : BCC .mg118_next
+  JSR Col21_WorldToScreen : BCC .mg118_next
+  LDA.b #$8D : JSR Col21_EmitOam8
+.mg118_next
+  INC.b $0D
+  DEC.b $0E : BNE .mg118_loop
+  RTS
+
+.mg_done16
+  SEP #$20
+  RTS
+
+.mg_100
+  SEP #$20
+  LDA.l Lens_ChestGameSeen : BNE .mg100_draw
+    PHX
+    LDA.b $1A : EOR.b $22 : EOR.b $20 : AND.b #$07 : TAX
+    LDA.l Lens_ChestGameMod3, X : STA.l Lens_ChestGameWin
+    LDA.b #$01 : STA.l Lens_ChestGameSeen
+    PLX
+.mg100_draw
+  ; Pass $0E = 0 tests Lens_ChestGameWin FIRST so 300 Rupees ($46) wins slot $09.
+  LDA.b #$00 : STA.b $0E
+.mg100_loop
+  CPX.b #$06 : BCC + : RTS : +
+  LDA.l Lens_ChestGameWin : CLC : ADC.b $0E
+  CMP.b #$03 : BCC + : SEC : SBC.b #$03 : +
+  ASL A : PHX : TAX
+  REP #$20
+  LDA.b $22 : AND.w #$FE00 : CLC : ADC.l Lens_MinigameChestX, X : STA.b $00
+  LDA.b $20 : AND.w #$FE00 : CLC : ADC.l Lens_MinigameChestY, X : STA.b $02
+  SEP #$20
+  PLX
+  JSR Lens_IsPointRevealed_Local : BCC .mg100_next
+    REP #$20
+    LDA.b $00 : SEC : SBC.w #$0008 : STA.b $00
+    LDA.b $02 : SEC : SBC.w #$000C : STA.b $02
+    SEP #$20
+    JSR Col21_WorldToScreen : BCC .mg100_next
+    LDA.b $0E : BEQ .mg100_win_prize
+      LDA.b #$34 : BRA .mg100_emit
+.mg100_win_prize
+      LDA.b #$46
+.mg100_emit
+    JSR Lens_EmitRevealedItem
+.mg100_next
+  INC.b $0E
+  LDA.b $0E : CMP.b #$03 : BCC .mg100_loop
+  RTS
+}
+
+; Reveal hidden Small Keys ($08->$24), Switches (>=$80), Fairies ($14->$3D),
+; and Magic ($0D/$0E->$45) beneath intact dungeon pots ($7F:2000 & $F0 == $70).
+Lens_DrawPotSecrets:
+{
+  LDA.b $1B : BNE + : RTS : +
+  LDA.b $11 : BEQ + : RTS : +
+  CPX.b #$06 : BCC + : RTS : +
+  LDA.l $01E6C8 : BNE + : RTS : +
+  STA.b $0C
+  PHX
+  REP #$30
+  LDA.b $A0 : ASL A : TAX
+  LDA.l $01DB69, X : STA.b $0A
+  SEP #$30
+  PLX
+  LDA.b #$00 : STA.b $0D : STA.b $0E
+.pot_loop
+  CPX.b #$06 : BCC + : RTS : +
+  LDA.b $0E : CMP.b #$20 : BCC + : RTS : +
+  PHX : PHY
+  REP #$30
+  LDA.b $0D : AND.w #$00FF : TAY
+  LDA.b [$0A], Y
+  CMP.w #$FFFF : BNE + : JMP .pot_done16 : +
+  PHA                           ; stash pos_word
+  INY : INY
+  SEP #$20
+  LDA.b [$0A], Y                ; raw pot item ID (M8, X16)
+  CMP.b #$08 : BNE .not_key
+    LDA.b $0E : CMP.b #$10 : BCS .key_ok
+    REP #$20
+    AND.w #$000F : TAY
+    LDA.w #$0001
+.k_shift
+    DEY : BMI .k_test
+    ASL A : BRA .k_shift
+.k_test
+    PHA
+    LDA.b $A0 : ASL A : TAX
+    LDA.l $7EF580, X
+    AND 1, S
+    BEQ + : JMP .key_taken16 : +
+    PLA
+    SEP #$20
+.key_ok
+    LDA.b #$24 : BRA .check_intact
+.not_key
+  CMP.b #$80 : BCC .not_switch
+    LDA.b #$FE : BRA .check_intact
+.not_switch
+  CMP.b #$14 : BNE .not_fairy
+    LDA.b #$3D : BRA .check_intact
+.not_fairy
+  CMP.b #$0D : BEQ .is_magic
+  CMP.b #$0E : BEQ .is_magic
+    JMP .pot_skip16_poppos
+.is_magic
+  LDA.b #$45
+.check_intact
+  STA.b $0F
+  REP #$20
+  LDA 1, S : AND.w #$3FFF : LSR A : TAX
+  SEP #$20
+  LDA.l $7F2000, X
+  AND.b #$F0 : CMP.b #$70 : BEQ + : JMP .pot_skip16_poppos : +
+  REP #$20
+  PLA                           ; pos_word -> A (M16)
+  JSR Lens_PosWordToWorld
+  LDA.b $00 : CLC : ADC.w #$0008 : STA.b $00
+  LDA.b $02 : CLC : ADC.w #$0008 : STA.b $02
+  SEP #$30
+  PLY : PLX                     ; restore OAM cursor
+  JSR Lens_IsPointRevealed_Local : BCC .pot_next
+  LDA.b $0F : CMP.b #$FE : BEQ .draw_switch
+    REP #$20
+    LDA.b $00 : SEC : SBC.w #$0008 : STA.b $00
+    LDA.b $02 : SEC : SBC.w #$0008 : STA.b $02
+    SEP #$20
+    JSR Col21_WorldToScreen : BCC .pot_next
+    LDA.b $0F
+    JSR Lens_EmitRevealedItem
+    BRA .pot_next
+.draw_switch
+  REP #$20
+  LDA.b $00 : SEC : SBC.w #$0004 : STA.b $00
+  LDA.b $02 : SEC : SBC.w #$0004 : STA.b $02
+  SEP #$20
+  JSR Col21_WorldToScreen : BCC .pot_next
+  LDA.b #$38 : STA.b $06
+  LDA.b $1A : AND.b #$08 : BEQ + : LDA.b #$34 : STA.b $06 : +
+  LDA.b #$B7 : JSR Col21_EmitOam8
+  BRA .pot_next
+.key_taken16
+  PLA
+.pot_skip16_poppos
+  REP #$20
+  PLA
+  SEP #$30
+  PLY : PLX
+.pot_next
+  LDA.b $0D : CLC : ADC.b #$03 : STA.b $0D
+  INC.b $0E
+  JMP .pot_loop
+.pot_done16
+  SEP #$30
+  PLY : PLX
+.pot_exit
+  RTS
+}
+
+; Reveal unbombed bombable floor secrets ($7E:0500, X == $3030) with Bomb sprite ($27).
+Lens_DrawBombableFloors:
+{
+  LDA.b $1B : BNE + : RTS : +
+  LDA.b $11 : BEQ + : RTS : +
+  CPX.b #$06 : BCC + : RTS : +
+  LDA.w $042C : BNE + : RTS : +
+  CMP.b #$21 : BCC + : LDA.b #$20 : +
+  STA.b $0E
+  LDA.b #$00 : STA.b $0D
+.bf_loop
+  CPX.b #$06 : BCS .bf_done
+  LDA.b $0D : CMP.b $0E : BCS .bf_done
+  PHX
+  REP #$30
+  AND.w #$00FF : TAX
+  LDA.w $0500, X : CMP.w #$3030 : BNE .bf_skip16
+  LDA.w $0540, X
+  JSR Lens_PosWordToWorld
+  LDA.b $00 : CLC : ADC.w #$0010 : STA.b $00
+  LDA.b $02 : CLC : ADC.w #$0010 : STA.b $02
+  SEP #$30
+  PLX
+  JSR Lens_IsPointRevealed_Local : BCC .bf_next
+    REP #$20
+    LDA.b $00 : SEC : SBC.w #$0008 : STA.b $00
+    LDA.b $02 : SEC : SBC.w #$0008 : STA.b $02
+    SEP #$20
+    JSR Col21_WorldToScreen : BCC .bf_next
+    LDA.b #$27
+    JSR Lens_EmitRevealedItem
+    BRA .bf_next
+.bf_skip16
+  SEP #$30
+  PLX
+.bf_next
+  INC.b $0D : INC.b $0D
+  JMP .bf_loop
+.bf_done
+  RTS
+}
+
+Lens_ChestGameMod3:
+  db $00, $01, $02, $00, $01, $02, $00, $01
+
+; Room $0100 Village Chest Game honest roll override ($01:EEF7..$01:EEFE).
+; Preserves $01:EEFF (Chest Hut Room $0118 in chest_hut_game.asm) untouched.
+Lens_ChestGame100Roll:
+{
+  PHP : SEP #$30
+  LDA.l Lens_ChestGameSeen : BEQ .vanilla_rng
+    LDA.b #$00 : STA.l Lens_ChestGameSeen
+    LDA.b $22 : CLC : ADC.b #$08
+    CMP.b #$74 : BCC .chest0
+    CMP.b #$9C : BCC .chest1
+      LDA.b #$02 : BRA .chk_win
+.chest0
+    LDA.b #$00 : BRA .chk_win
+.chest1
+    LDA.b #$01
+.chk_win
+    CMP.l Lens_ChestGameWin : BEQ .winner
+      PLP
+      LDA.b #$01               ; $01EED7[1] -> $34 (1 Rupee)
+      JML $01EF08
+.winner
+    PLP
+    LDA.b #$02                 ; $01EED7[2] -> $46 (300 Rupees)
+    JML $01EF08
+.vanilla_rng
+  PLP
+  JSL $0DBA71
+  AND.b #$0F
+  JML $01EF08
+}
+
+LensReveal_Bank69End:
+print "Bank69 Lens Reveal End: ", pc, " (", dec($69F800-pc()), " bytes free in $69EF00..$69F7FF)"
+assert pc() <= $69F800, "Lens Reveal v2.5 exceeded $69EF00..$69F7FF slice"
+
 ; Approved 4BPP world action sprites (1,664 B in upper ColorSub Bank $69 tail after OOSI $69ED99)
 org $69F800 ; @manifest-org-bank=$69
 Col21Items_GfxBank69Start:
@@ -2826,4 +3382,13 @@ assert SwitchHookClawGfxEnd-SwitchHookClawGfx == $0200, "switch_hook_claw.4bpp m
 assert (ClockworkBeetleGfx>>16) == ((SwitchHookClawGfxEnd-1)>>16), "Col21 4BPP DMA source crossed Bank $69"
 assert pc() <= $6A0000, "Items/col21_items.asm GFX tail exceeded Bank $69"
 print "Bank69 Col21 GFX End:   ", pc, " (", dec($6A0000-pc()), " bytes free in $69F800..$69FFFF)"
+pullpc
+
+; Room $0100 Village Chest Game honest Lens hook (8 bytes strictly before $01:EEFF Chest Hut)
+pushpc
+org $01EEF7 ; @hook module=Items name=Lens_ChestGame100Roll kind=jml target=Lens_ChestGame100Roll expected_m=8 expected_x=8 protected_size=8
+  assert read4($01EEF7) == $0DBA7122 && read4($01EEFB) == $09800F29
+  JML Lens_ChestGame100Roll
+  NOP #4
+  assert pc() == $01EEFF
 pullpc

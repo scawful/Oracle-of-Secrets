@@ -4487,6 +4487,7 @@
     {
       "id": "col21_items_code_bank69",
       "owner": "Col 21 Main Items prototypes & menu/HUD helpers (Items/col21_items.asm, $69C000-$69FFFF)",
+      "container": true,
       "space": "snes_rom",
       "base": 6930432,
       "size": 16384,
@@ -4509,17 +4510,41 @@
       ]
     },
     {
-      "id": "lens_v2_wram_7ecf33",
-      "owner": "Lens of Truth v2 volatile true-sight PPU/feedback WRAM ($7ECF33-$7ECF36)",
-      "space": "wram",
-      "base": 8310579,
-      "size": 4,
+      "id": "lens_reveal_v25_bank69",
+      "owner": "Lens of Truth v2.5 reveal engine ($69EF00-$69F7FF)",
+      "contained_by": "col21_items_code_bank69",
+      "space": "snes_rom",
+      "base": 6942464,
+      "size": 2304,
       "status": "shared",
       "condition": {
         "DISABLE_ITEMS": 0
       },
-      "lifetime": "Volatile 4-byte WRAM state inside UNUSED_7EC900 holding Lens_RoomMode ($7ECF33), Lens_SavedTSW ($7ECF34), Lens_ChimeCooldown ($7ECF35), and Lens_RevealHit ($7ECF36).",
-      "reset": "Cleared on Col21_UseLensOfTruth and Col21_DeactivateLens.",
+      "lifetime": "2,304-byte slice in Bank $69 strictly after OOSI_Bank69End ($69ED99) and before Col21Items_GfxBank69Start ($69F800) holding chest/pot/bombable-floor/minigame reveal routines.",
+      "reset": "Immutable ROM; bounded by assert pc() <= $69F800.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Items/col21_items.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $69EF00 ; @manifest-org-bank=$69",
+        "LensReveal_Bank69Start:",
+        "LensReveal_Bank69End:"
+      ]
+    },
+    {
+      "id": "lens_v2_wram_7ecf33",
+      "owner": "Lens of Truth v2/v2.5 volatile true-sight PPU/reveal WRAM ($7ECF33-$7ECF3C)",
+      "space": "wram",
+      "base": 8310579,
+      "size": 10,
+      "status": "shared",
+      "condition": {
+        "DISABLE_ITEMS": 0
+      },
+      "lifetime": "Volatile 10-byte WRAM state inside UNUSED_7EC900 holding Lens_RoomMode ($7ECF33), Lens_SavedTSW ($7ECF34), Lens_ChimeCooldown ($7ECF35), Lens_RevealHit ($7ECF36), Lens_LoadedItemId ($7ECF37), Lens_RevealArtReady ($7ECF38), Lens_RevealArtWidth ($7ECF39), Lens_RevealArtProp ($7ECF3A), Lens_ChestGameWin ($7ECF3B), and Lens_ChestGameSeen ($7ECF3C).",
+      "reset": "Cleared on Col21Items_OnFileLoad and Col21_DeactivateLens; Lens_ChestGameSeen clears outside Room $0100.",
       "save": "Not persisted.",
       "provenance": [
         "shared:Core/symbols.asm",
@@ -4529,7 +4554,13 @@
         "Lens_RoomMode               = $7ECF33",
         "Lens_SavedTSW               = $7ECF34",
         "Lens_ChimeCooldown          = $7ECF35",
-        "Lens_RevealHit              = $7ECF36"
+        "Lens_RevealHit              = $7ECF36",
+        "Lens_LoadedItemId           = $7ECF37",
+        "Lens_RevealArtReady         = $7ECF38",
+        "Lens_RevealArtWidth         = $7ECF39",
+        "Lens_RevealArtProp          = $7ECF3A",
+        "Lens_ChestGameWin           = $7ECF3B",
+        "Lens_ChestGameSeen          = $7ECF3C"
       ],
       "binding": {
         "source": "shared:Core/symbols.asm",

@@ -40,6 +40,23 @@ def _assemble(folder: Path) -> tuple[bytes, dict[str, int]]:
     image = bytearray(0x400000)
     # Seed vanilla PlayerOam_RunFinalAdjustments ($0DAA18 -> PC 0x06AA18): SEP #$30 : LDA #$01 : STA $0E
     image[0x06AA18:0x06AA1E] = bytes.fromhex("E230A901850E")
+    # Seed vanilla Room $0100 Chest Game roll ($01EEF7 -> PC 0x00EEF7): JSL $0DBA71 : AND #$0F : BRA $01EF08
+    image[0x00EEF7:0x00EEFF] = bytes.fromhex("2271BA0D290F8009")
+    # Seed receipt GFX / Width / Prop tables ($09:8404 / $09:8450 / $09:849C)
+    receipt_meta = {
+        0x1A: (0x12, 0x02, 0x02),  # Magic Mirror (16x16, pal 2)
+        0x24: (0x0F, 0x00, 0x02),  # Small Key (8x16, pal 2)
+        0x27: (0x13, 0x02, 0x02),  # Single Bomb (16x16, pal 2)
+        0x32: (0x22, 0x02, 0x04),  # Big Key (16x16, pal 4)
+        0x34: (0x24, 0x00, 0x04),  # 1 Rupee (8x16, pal 4)
+        0x3D: (0x2B, 0x02, 0x02),  # Fairy Bottle (16x16, pal 2)
+        0x45: (0x32, 0x00, 0x04),  # Small Magic (8x16, pal 4)
+        0x46: (0x36, 0x02, 0x04),  # 300 Rupees (16x16, pal 4)
+    }
+    for item_id, (gfx, wid, prp) in receipt_meta.items():
+        image[0x048404 + item_id] = gfx
+        image[0x048450 + item_id] = wid
+        image[0x04849C + item_id] = prp
     rom_path = folder / "fixture.sfc"
     rom_path.write_bytes(image)
     asm = folder / "fixture.asm"
@@ -129,6 +146,12 @@ Lens_RoomMode            = $7ECF33
 Lens_SavedTSW            = $7ECF34
 Lens_ChimeCooldown       = $7ECF35
 Lens_RevealHit           = $7ECF36
+Lens_LoadedItemId        = $7ECF37
+Lens_RevealArtReady      = $7ECF38
+Lens_RevealArtWidth      = $7ECF39
+Lens_RevealArtProp       = $7ECF3A
+Lens_ChestGameWin        = $7ECF3B
+Lens_ChestGameSeen       = $7ECF3C
 
 SprY         = $0D00
 SprX         = $0D10
@@ -158,6 +181,50 @@ Menu_AddressLong:
 org ${STUB_USE_PRESS:06X}
 ItemBindings_UsePress:
   LDA.b $F4 : ORA.b $F6 : AND.b #$40
+  RTL
+
+; Stub $00:D4ED (GetAnimatedSpriteTile_variable) writing recognizable top/bottom bytes to $7E:BD40/$BD80
+org $00D4ED
+  STA.l $7EBD40
+  CLC : ADC.b #$10
+  STA.l $7EBD80
+  RTL
+
+; Stub $01:EBF6 / $01:EBFB / $01:E96E Chest Table (Room 0x0113 -> $1A Mirror, 0x004A -> $24 Key, 0x0007 big -> $32 Big Key)
+org $01EBF6
+  dw $0009
+org $01EBFB
+  dl $01E96E
+org $01E96E
+  dw $0113 : db $1A
+  dw $004A : db $24
+  dw $8007 : db $32
+
+; Stub Bank $5C Pot Table for Room $00C9 (Key $08, Switch $88, Fairy $14, Magic $0D)
+org $01E6C8
+  db $5C
+org $01DB69+($00C9*2)
+  dw $E49D
+org $5CE49D
+  dw $1040 : db $08               ; (32, 32) -> (264, 264) Small Key ($24)
+  dw $1044 : db $88               ; (34, 32) -> (280, 264) Floor Switch
+  dw $1140 : db $14               ; (32, 34) -> (264, 280) Fairy ($3D)
+  dw $1144 : db $0D               ; (34, 34) -> (280, 280) Magic ($45)
+  dw $1048 : db $01               ; (36, 32) -> (296, 264) Filler pot (must NOT trigger switch!)
+  dw $1148 : db $80               ; (36, 34) -> (296, 280) Star Switch ($80 must trigger!)
+  dw $FFFF
+
+; Stub Room $0100 Chest Game return ($01EED7 / $01EF08) & GetRandomInt ($0DBA71, strictly < $0DBA88)
+org $01EED7
+  db $47, $34, $46, $34, $46, $46, $34, $47, $46, $47, $34, $46, $47, $34, $46, $47
+org $01EF08
+  TAX
+  LDA.l $01EED7, X
+  STA.b $0C
+  STX.b $C8
+  RTL
+org $0DBA71
+  LDA.b #$05
   RTL
 
 ; Stub OAM_AllocateFromRegionC (intercepted by harness)
@@ -192,14 +259,29 @@ class Col21Fixture(Fixture):
         self.stubs = {STUB_OAM_C: "oam_c"}
         self.oam_records: list[tuple[int, int, int]] = []
         self.hdma_regs: dict[int, int] = {}
+        self.ppu_io: dict[int, int] = {}
+        self.dma_transfers: list[tuple[int, int, int, int]] = []
         self._oam_c_off = 0x0000
         self.cpu.db = 0x07
 
     def write(self, a: int, v: int):
-        # Capture SNES HDMA Channel 5 ($004350..$00435F) hardware register writes cleanly
-        if 0x004350 <= a <= 0x00435F:
-            self.hdma_regs[a] = v & 0xFF
-            return
+        # Capture SNES HDMA Ch5 ($004350..$00435F) and NMI DMA0/VRAM ($2116..$4305, $420B) writes cleanly
+        lo = a & 0xFFFF
+        if (a >> 16) in (0x00, 0x07, 0x0D) or (a >> 16) < 0x40:
+            if 0x4350 <= lo <= 0x435F:
+                self.hdma_regs[lo] = v & 0xFF
+                return
+            if lo in (0x2116, 0x2117, 0x4302, 0x4303, 0x4304, 0x4305, 0x4306):
+                self.ppu_io[lo] = v & 0xFF
+                return
+            if lo == 0x420B:
+                if v & 0x01:
+                    vram = self.ppu_io.get(0x2116, 0) | (self.ppu_io.get(0x2117, 0) << 8)
+                    src = self.ppu_io.get(0x4302, 0) | (self.ppu_io.get(0x4303, 0) << 8)
+                    bank = self.ppu_io.get(0x4304, 0)
+                    sz = self.ppu_io.get(0x4305, 0) | (self.ppu_io.get(0x4306, 0) << 8)
+                    self.dma_transfers.append((vram, bank, src, sz))
+                return
         super().write(a, v)
 
     def stub(self, name: str):
@@ -877,6 +959,170 @@ class TestCol21Items(unittest.TestCase):
         for _ in range(44 + 18):
             fx3.run_jsl("Col21Items_FrameTick")
         self.assertEqual(fx3.get(0x7F5FD3), 3, "Empty room fallback spawns 3-bolt triangle around Link")
+
+    def test_lens_v25_chest_pot_bombable_and_chest_game_reveals(self):
+        # 1. Room 0x0113 chest -> real 16x16 Magic Mirror ($1A, gfx=$12) + NMI DMA to $4090/$4190
+        fx = self.make_fx()
+        fx.setup_link(x=0x0100, y=0x0100, module=0x07, indoors=1, room=0x0113, mp=0x40)
+        fx.put(0x7EF45C, 1)
+        fx.set_word(0x0496, 2)
+        fx.set_word(0x06E0, 0x1040)  # Tile8 (32, 32) = (256, 256)
+        fx.put(0xF4, 0x40)
+        fx.run_jsl("Col21Items_Dispatch", a=0x21)
+        fx.reset_oam()
+        fx.run_jsl("Col21Items_RenderOam", db=0x0D)
+        oam = fx.read_oam()
+        self.assertEqual(len(oam), 6)
+        self.assertEqual(fx.get(0x7ECF37), 0x1A, "Mirror chest caches item ID $1A")
+        self.assertEqual(fx.get(0x7ECF38), 1, "Lens_RevealArtReady enabled for NMI")
+        self.assertEqual((fx.get(0x7ECF39), fx.get(0x7ECF3A)), (2, 2))
+        self.assertEqual((fx.get(0x7EBD40), fx.get(0x7EBD80)), (0x12, 0x22))
+        self.assertEqual((oam[1][2], oam[1][3], oam[1][4]), (0x09, 0x34, 0x02), "Mirror emits 16x16 $09 Pal 2")
+
+        fx.dma_transfers.clear()
+        fx.run_jsl("Col21Items_NmiUpload", db=0x00)
+        self.assertEqual(
+            fx.dma_transfers,
+            [(0x4090, 0x7E, 0xBD40, 0x0040), (0x4190, 0x7E, 0xBD80, 0x0040)],
+            "NMI DMA uploads Lens revealed art from $7E:BD40/$BD80 to VRAM $4090/$4190",
+        )
+
+        # 2. Room 0x004A Small Key ($24, width=0) -> stacked 8x16 sprites ($09 + $19 at +8 Y)
+        fx_k = self.make_fx()
+        fx_k.setup_link(x=0x0100, y=0x0100, module=0x07, indoors=1, room=0x004A, mp=0x40)
+        fx_k.put(0x7EF45C, 1)
+        fx_k.set_word(0x0496, 2)
+        fx_k.set_word(0x06E0, 0x1040)
+        fx_k.put(0xF4, 0x40)
+        fx_k.run_jsl("Col21Items_Dispatch", a=0x21)
+        fx_k.reset_oam()
+        fx_k.run_jsl("Col21Items_RenderOam", db=0x0D)
+        oam_k = fx_k.read_oam()
+        self.assertEqual(fx_k.get(0x7ECF37), 0x24)
+        self.assertEqual(fx_k.get(0x7ECF39), 0)
+        self.assertEqual((oam_k[1][2], oam_k[1][4]), (0x09, 0x00))
+        self.assertEqual((oam_k[2][2], oam_k[2][4]), (0x19, 0x00))
+        self.assertEqual(oam_k[2][1], (oam_k[1][1] + 8) & 0xFF, "8x16 bottom tile $19 sits 8px below $09")
+
+        # 3. Busy-receipt safety ($02E4=1 / $0C4A[0]=$22): preserves $7E:BD40 and skips NMI DMA
+        fx_busy = self.make_fx()
+        fx_busy.setup_link(x=0x0100, y=0x0100, module=0x07, indoors=1, room=0x0113, mp=0x40)
+        fx_busy.put(0x7EF45C, 1)
+        fx_busy.set_word(0x0496, 2)
+        fx_busy.set_word(0x06E0, 0x1040)
+        fx_busy.put(0xF4, 0x40)
+        fx_busy.run_jsl("Col21Items_Dispatch", a=0x21)
+        fx_busy.put(0x7EBD40, 0xAA)
+        fx_busy.put(0x0C4A, 0x22)
+        fx_busy.reset_oam()
+        fx_busy.run_jsl("Col21Items_RenderOam", db=0x0D)
+        oam_b = fx_busy.read_oam()
+        self.assertEqual(fx_busy.get(0x7ECF38), 0, "Busy receipt must clear Lens_RevealArtReady")
+        self.assertEqual(fx_busy.get(0x7ECF37), 0xFF, "Busy receipt must invalidate Lens_LoadedItemId")
+        self.assertEqual(fx_busy.get(0x7EBD40), 0xAA, "Busy receipt must not clobber $7E:BD40")
+        self.assertEqual((oam_b[1][2], oam_b[1][4]), (0x8D, 0x00))
+        fx_busy.dma_transfers.clear()
+        fx_busy.run_jsl("Col21Items_NmiUpload", db=0x00)
+        self.assertEqual(fx_busy.dma_transfers, [])
+
+        # 4. Room 0x00C9 Pot Secrets (Key $08, Switch $88, Fairy $14, Magic $0D, filler $01, Star Switch $80)
+        fx_p = self.make_fx()
+        fx_p.setup_link(x=0x0108, y=0x0108, module=0x07, indoors=1, room=0x00C9, mp=0x40)
+        fx_p.put(0x7EF45C, 1)
+        fx_p.put(0x7F2820, 0x70)   # $1040 Key pot intact
+        fx_p.put(0x7F2822, 0x71)   # $1044 Floor Switch pot intact
+        fx_p.put(0x7F2824, 0x74)   # $1048 Filler $01 pot intact (must NOT trigger switch!)
+        fx_p.put(0xF4, 0x40)
+        fx_p.run_jsl("Col21Items_Dispatch", a=0x21)
+        fx_p.reset_oam()
+        fx_p.run_jsl("Col21Items_RenderOam", db=0x0D)
+        oam_p1 = fx_p.read_oam()
+        self.assertEqual(fx_p.get(0x7ECF37), 0x24, "Pot Key reveals Small Key $24")
+        self.assertEqual((oam_p1[1][2], oam_p1[2][2], oam_p1[3][2]), (0x09, 0x19, 0xB7),
+                         "Intact Key pot draws $09+$19 and Switch pot draws #$B7 star")
+        self.assertEqual(oam_p1[4][1], 0xF0, "Filler pot ($01) must NOT draw a switch or item marker")
+
+        # Mark Key pot collected ($7EF580+(0xC9*2) bit 0) & smash Switch ($27); enable Fairy ($7F28A0=$72) + Star Switch $80 ($7F28A4=$75)
+        fx_p.set_word(0x7EF580 + (0x00C9 * 2), 0x0001)
+        fx_p.put(0x7F2822, 0x27)
+        fx_p.put(0x7F2824, 0x27)
+        fx_p.put(0x7F28A0, 0x72)
+        fx_p.put(0x7F28A4, 0x75)
+        fx_p.reset_oam()
+        fx_p.run_jsl("Col21Items_RenderOam", db=0x0D)
+        oam_p2 = fx_p.read_oam()
+        self.assertEqual(fx_p.get(0x7ECF37), 0x3D, "Fairy pot reveals Fairy $3D once Key/Switch gone")
+        self.assertEqual(fx_p.get(0x7EBD40), 0x2B)
+        self.assertEqual((oam_p2[1][2], oam_p2[1][4]), (0x09, 0x02))
+        self.assertEqual(oam_p2[2][2], 0xB7, "Star Switch ($80) draws #$B7 marker")
+        self.assertEqual(oam_p2[3][1], 0xF0, "Collected/smashed pots must vanish cleanly")
+
+        # Smash Fairy + Star Switch pots, enable Magic pot ($7F28A2=$73) -> Small Magic $45 (gfx=$32)
+        fx_p.put(0x7F28A0, 0x27)
+        fx_p.put(0x7F28A4, 0x27)
+        fx_p.put(0x7F28A2, 0x73)
+        fx_p.reset_oam()
+        fx_p.run_jsl("Col21Items_RenderOam", db=0x0D)
+        self.assertEqual((fx_p.get(0x7ECF37), fx_p.get(0x7EBD40)), (0x45, 0x32))
+
+        # 5. Bombable floor ($7E:0500 = $3030) -> reveals Single Bomb $27 (gfx=$13) and clears on $FFFF
+        fx_bf = self.make_fx()
+        fx_bf.setup_link(x=0x0108, y=0x0108, module=0x07, indoors=1, room=0x0055, mp=0x40)
+        fx_bf.put(0x7EF45C, 1)
+        fx_bf.set_word(0x042C, 2)
+        fx_bf.set_word(0x0500, 0x3030)
+        fx_bf.set_word(0x0540, 0x1040)
+        fx_bf.put(0xF4, 0x40)
+        fx_bf.run_jsl("Col21Items_Dispatch", a=0x21)
+        fx_bf.reset_oam()
+        fx_bf.run_jsl("Col21Items_RenderOam", db=0x0D)
+        oam_bf = fx_bf.read_oam()
+        self.assertEqual((fx_bf.get(0x7ECF37), fx_bf.get(0x7EBD40)), (0x27, 0x13))
+        self.assertEqual((oam_bf[1][2], oam_bf[1][4]), (0x09, 0x02))
+        fx_bf.set_word(0x0500, 0xFFFF)
+        fx_bf.reset_oam()
+        fx_bf.run_jsl("Col21Items_RenderOam", db=0x0D)
+        self.assertEqual(fx_bf.get(0x7ECF38), 0, "Bombed floor clears RevealArtReady")
+        self.assertEqual(fx_bf.read_oam()[1][1], 0xF0)
+
+        # 6. Room $0100 Village Chest Game: reveals $46 (300r) on winning chest & honors win on $01:EEF7
+        fx_mg = self.make_fx()
+        fx_mg.setup_link(x=0x0080, y=0x018C, module=0x07, indoors=1, room=0x0100, mp=0x40)
+        fx_mg.put(0x7EF45C, 1)
+        fx_mg.put(0xF4, 0x40)
+        fx_mg.run_jsl("Col21Items_Dispatch", a=0x21)
+        # Force deterministic win=2 while checking chest 1 ($0080) & chest 2 ($00A8) both in range!
+        fx_mg.put(0x7ECF3C, 1)
+        fx_mg.put(0x7ECF3B, 2)
+        fx_mg.reset_oam()
+        fx_mg.run_jsl("Col21Items_RenderOam", db=0x0D)
+        oam_mg = fx_mg.read_oam()
+        self.assertEqual((fx_mg.get(0x7ECF37), fx_mg.get(0x7EBD40)), (0x46, 0x36),
+                         "Winner 300 Rupees ($46) prioritizes VRAM slot $09 over losing chest in range")
+        self.assertEqual((oam_mg[1][2], oam_mg[1][4]), (0x09, 0x02))
+        self.assertEqual((oam_mg[2][2], oam_mg[2][4]), (0x8D, 0x00), "Adjacent loser falls back cleanly to #$8D")
+
+        # Turn Lens OFF and walk inside room $0100: Seen stays set until chest opened, then resets
+        fx_mg.put(0xF4, 0x40)
+        fx_mg.run_jsl("Col21Items_Dispatch", a=0x21)
+        fx_mg.run_jsl("Col21Items_FrameTick")
+        self.assertEqual(fx_mg.get(0x7ECF3C), 1, "Room $0100 preserves Lens_ChestGameSeen while in room")
+
+        # Open winning chest (chest 2 at X=$00A8) -> guaranteed $46 (300 Rupees) via $01:EEF7 hook!
+        fx_mg.set_word(0x22, 0x00A8)
+        fx_mg.run_jsl("Lens_ChestGame100Roll", db=0x01)
+        self.assertEqual(fx_mg.get(0x0C), 0x46, "Opening Lens-inspected winning chest yields 300 Rupees ($46)")
+        self.assertEqual(fx_mg.get(0x7ECF3C), 0, "Opening chest clears Lens_ChestGameSeen")
+
+        # Open losing chest when Seen == 1 -> guaranteed $34 (1 Rupee)
+        fx_mg.put(0x7ECF3C, 1); fx_mg.put(0x7ECF3B, 2)
+        fx_mg.set_word(0x22, 0x0058)
+        fx_mg.run_jsl("Lens_ChestGame100Roll", db=0x01)
+        self.assertEqual(fx_mg.get(0x0C), 0x34, "Opening losing chest while Seen == 1 yields 1 Rupee ($34)")
+
+        # Open chest WITHOUT Lens Seen -> passes through to vanilla GetRandomInt ($0DBA71 -> index 5)
+        fx_mg.run_jsl("Lens_ChestGame100Roll", db=0x01)
+        self.assertEqual(fx_mg.get(0xC8), 5, "Uninspected Chest Game roll uses vanilla RNG ($0DBA71 -> 5)")
 
 
 if __name__ == "__main__":

@@ -341,7 +341,13 @@ Lens_RoomMode               = $7ECF33 ; Current room Lens opt-in mode (0=default
 Lens_SavedTSW               = $7ECF34 ; Saved $1F (TSWQ) mirror while Lens is active
 Lens_ChimeCooldown          = $7ECF35 ; Frames remaining before next Lens true-sight reveal chime
 Lens_RevealHit              = $7ECF36 ; Nonzero when an uncollected glint/wisp/sprite enters circle
-assert Lens_RevealHit < $7ED000
+Lens_LoadedItemId           = $7ECF37 ; Cached item ID ($FF=none) currently decoded at $7E:BD40
+Lens_RevealArtReady         = $7ECF38 ; 1 when $7E:BD40..$7E:BDBF is valid for VRAM $4090/$4190 DMA
+Lens_RevealArtWidth         = $7ECF39 ; Cached receipt width (0=8x16 narrow $09/$19, 2=16x16 wide $09)
+Lens_RevealArtProp          = $7ECF3A ; Cached OAM attr ((prop << 1) | $30)
+Lens_ChestGameWin           = $7ECF3B ; Winning chest index (0..2) in Village Chest Game ($0100)
+Lens_ChestGameSeen          = $7ECF3C ; Nonzero once Room $0100 inspected with Lens this visit
+assert Lens_ChestGameSeen < $7ED000
 
 ; Lens of Truth circular HDMA Window 1 (WH0/WH1) Direct HDMA table ($7ED000..$7ED1FF, 512 B)
 ; inside vanilla-free UNUSED_7EC900, strictly after ExtraMask_WramEnd and below $7EE000.
