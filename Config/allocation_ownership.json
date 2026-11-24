@@ -4371,15 +4371,15 @@
     },
     {
       "id": "col21_items_wram_7f5fc2",
-      "owner": "Col 21 Main Items volatile runtime WRAM ($7F5FC2-$7F5FE9)",
+      "owner": "Col 21 Main Items volatile runtime WRAM ($7F5FC2-$7F5FFF)",
       "space": "wram",
       "base": 8347586,
-      "size": 40,
+      "size": 62,
       "status": "shared",
       "condition": {
         "DISABLE_ITEMS": 0
       },
-      "lifetime": "Volatile 40-byte WRAM slice in vanilla-free UNUSED_7F5F02 ($7F5FC2..$7F5FE9, strictly after Horse_ArrowVramLoaded < $7F5FC2 and strictly below DMGTABLE $7F6000). Holds Clockwork Beetle flight state, Thunder Rod bolt/chain-arc state, Lens of Truth active/drain/PPU backup state, and Farore's Wind pending warp state.",
+      "lifetime": "Volatile 62-byte WRAM slice in vanilla-free UNUSED_7F5F02 ($7F5FC2..$7F5FFF, strictly after Horse_ArrowVramLoaded < $7F5FC2 and strictly below DMGTABLE $7F6000). Holds Clockwork Beetle flight/boost/swoop state, Tempest Harp storm state, Lens of Truth active/drain/PPU backup state, and Farore's Wind pending warp state.",
       "reset": "Cold-init magic sentinel Col21_Magic ($3231) clears block on first use/tick; item handlers clear their own state on cancel/expiry/transition.",
       "save": "Volatile WRAM; not saved to SRAM.",
       "provenance": [
@@ -4389,7 +4389,7 @@
       "aliases": [],
       "anchors": [
         "Col21_WramStart       = $7F5FC2",
-        "Col21_WramEnd         = $7F5FEA"
+        "Col21_WramEnd         = $7F6000"
       ],
       "binding": {
         "source": "shared:Core/symbols.asm",
@@ -4399,13 +4399,13 @@
     },
     {
       "id": "equip_extra_masks_wram_7ecf00",
-      "owner": "Equipment 3x3 Extra Masks & Extra Rings volatile runtime WRAM ($7ECF00-$7ECF1F)",
+      "owner": "Equipment 3x3 Extra Masks & Extra Rings volatile runtime WRAM ($7ECF00-$7ECF2F)",
       "space": "wram",
       "base": 8310528,
-      "size": 32,
+      "size": 48,
       "status": "shared",
       "condition": {},
-      "lifetime": "Volatile 32-byte WRAM block inside UNUSED_7EC900 for Stalfos Bone Toss, Frog Tongue Lash, Fierce Deity Helix Beam, and Mana Ring regen timer.",
+      "lifetime": "Volatile 48-byte WRAM block inside UNUSED_7EC900 for Stalfos Bone Toss, Frog Tongue Lash, Fierce Deity Helix Beam/Tempest/SwordActive, and Mana Ring regen timer.",
       "reset": "Cleared by ExtraMasks_ClearAll on StartupMasks, ResetToLinkGraphics, GameOver, and SaveAndQuit.",
       "save": "Volatile WRAM; not saved to SRAM.",
       "provenance": [
@@ -4415,11 +4415,38 @@
       "aliases": [],
       "anchors": [
         "ExtraMask_WramStart         = $7ECF00",
-        "ExtraMask_WramEnd           = $7ECF20"
+        "ExtraMask_WramEnd           = $7ECF30"
       ],
       "binding": {
         "source": "shared:Core/symbols.asm",
         "symbol": "ExtraMask_WramStart",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "switch_hook_wram_7ecf30",
+      "owner": "Switch Hook latched throwable flag ($7ECF30)",
+      "space": "wram",
+      "base": 8310576,
+      "size": 1,
+      "status": "shared",
+      "condition": {
+        "DISABLE_ITEMS": 0
+      },
+      "lifetime": "Volatile 1-byte flag indicating an active latched pot/bush throwable ($EC), relocated out of $0270 (high byte of !SwitchHookHeldRoom).",
+      "reset": "Cleared on Switch Hook reset/expiry and item cleanup.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Items/switch_hook.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "SwitchHook_TileFlag = $7ECF30"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "SwitchHook_TileFlag",
         "bank00_mirror": false
       }
     },
