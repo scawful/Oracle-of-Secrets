@@ -1,6 +1,7 @@
 """The shared launcher must reap its own child even if an episode drops its socket."""
 
 import os
+import json
 from pathlib import Path
 import shutil
 import socket
@@ -58,7 +59,8 @@ class HeadlessLifetimeTest(unittest.TestCase):
         instance = f"lifetime-{self.root.name}"
         log = Path("/tmp") / f"mesen2_{instance}.log"
         self.addCleanup(log.unlink, missing_ok=True)
-        env = dict(os.environ)
+        env = dict(os.environ, OOS_NATIVE_SESSIONS_DIR=str(self.root / "records"),
+                   OOS_NATIVE_SPECTATE="0", OOS_NATIVE_RECORD="0")
         env.pop("OOS_NATIVE_SESSION_REGISTRY", None)
         env.pop("OOS_NATIVE_SESSION_OWNER_PID", None)
         if owner is not None:
@@ -74,6 +76,34 @@ class HeadlessLifetimeTest(unittest.TestCase):
         pid = int((self.home / "pid").read_text())
         self.assertIn(f"Headless PID: {pid}\n", result.stdout)
         return pid
+
+    def test_unwrapped_owned_child_is_visible_and_cleared_when_it_exits(self):
+        pid = self.launch()
+        records = self.root / "records"
+        try:
+            end = time.monotonic() + 5
+            record = {}
+            while time.monotonic() < end:
+                paths = list(records.glob("*.json"))
+                if paths:
+                    record = json.loads(paths[0].read_text())
+                    if record.get("mesens"):
+                        break
+                time.sleep(0.05)
+            self.assertEqual(record.get("state"), "running")
+            self.assertEqual(record.get("ownership"), "headless_supervisor")
+            self.assertEqual(record["mesens"][0]["pid"], pid)
+        finally:
+            shutil.rmtree(self.home)
+            self.wait_for_exit(pid)
+        end = time.monotonic() + 5
+        while time.monotonic() < end:
+            record = json.loads(paths[0].read_text())
+            if record.get("teardown"):
+                break
+            time.sleep(0.05)
+        self.assertTrue(record["teardown"]["clean"])
+        self.assertEqual(record["teardown"]["child_pid"], pid)
 
     def test_removed_endpoint_reaps_child_and_preserves_replacement(self):
         self.binary.write_text(FAKE.replace(

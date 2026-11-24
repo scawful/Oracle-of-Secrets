@@ -361,6 +361,7 @@ def record_samples(session, stop: threading.Event) -> None:
     """Observe owned endpoints without touching their debugger or input."""
     counts = {}
     last_read = {}
+    last_error = {}
     while not stop.is_set():
         for entry in session.registry.entries():
             socket = entry["socket"]
@@ -368,7 +369,7 @@ def record_samples(session, stop: threading.Event) -> None:
             count = counts.get(key, 0)
             now = time.monotonic()
             if (stop.is_set() or count >= evidence.SAMPLE_LIMIT
-                    or now - last_read.get(key, -float("inf")) < evidence.SAMPLE_INTERVAL
+                    or now - last_read.get(key, -float("inf")) < (evidence.SAMPLE_INTERVAL if count else 1)
                     or not owns_endpoint(entry)):
                 continue
             last_read[key] = now
@@ -378,6 +379,7 @@ def record_samples(session, stop: threading.Event) -> None:
                 identity = evidence.command(client, "ROMINFO", timeout=0.75) if count == 0 else None
                 row = evidence.sample(client, directory, count + 1, _now(), identity=identity)
                 counts[key] = count + 1
+                last_error.pop(key, None)
                 index = {"path": str((directory / "samples.jsonl").resolve()),
                          "kind": "sampled_frames", "frame": row["state"].get("frame"),
                          "latest_image": str((directory / row["image"]).resolve()), "at": row["at"]}
@@ -391,7 +393,9 @@ def record_samples(session, stop: threading.Event) -> None:
                 if not stop.is_set():
                     records.update(session.instance, index_sample)
             except (OSError, ValueError, RuntimeError, ImportError) as error:
-                session.log(f"native recording sample unavailable: {error}")
+                if last_error.get(key) != str(error):
+                    session.log(f"native recording sample unavailable: {error}")
+                    last_error[key] = str(error)
         stop.wait(1)
 
 

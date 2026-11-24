@@ -177,7 +177,7 @@ class BookmarkCaptureTests(unittest.TestCase):
         b = self.evidence.game_observation(client, wram=True)
         self.assertEqual(a, b)
         self.assertEqual(calls, ["GAMESTATE", "READBLOCK", "READBLOCK"])
-        self.assertEqual((a["game"]["area_id"], a["link"]["x"]), (0x58, 402))
+        self.assertEqual((a["game"]["overworld_area"], a["link"]["x"]), (0x58, 402))
 
     def test_default_sample_retains_png_and_identifies_non_atomic_observation(self):
         target = self.root / "recording"

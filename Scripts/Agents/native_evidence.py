@@ -82,7 +82,7 @@ def game_observation(client, *, wram=False):
 
     return {"source": "paused_wram", "link": {"x": word(0x22), "y": word(0x20)},
             "game": {"mode": ram[0x10], "submode": ram[0x11], "indoors": bool(ram[0x1B]),
-                     "room_id": word(0xA0), "area_id": ram[0x8A]}}
+                     "room_id": word(0xA0), "overworld_area": ram[0x8A]}}
 
 def bookmark(client, folder, *, name, provenance, session, endpoint, at, still_owned, rom_path=None):
     basename = re.sub(r"[^A-Za-z0-9]+", "-", name).strip("-").lower()[:48]
@@ -127,7 +127,7 @@ def bookmark(client, folder, *, name, provenance, session, endpoint, at, still_o
             runtime["core"] = artifact(core)
         scene = {key: observed.get("link", {}).get(key) for key in ("x", "y")}
         for source, key in (("mode", "module"), ("submode", "sub"), ("indoors", "indoors"),
-                            ("room_id", "room"), ("area_id", "area")):
+                            ("room_id", "room"), ("overworld_area", "area")):
             value = observed.get("game", {}).get(source)
             scene[key] = int(value, 16) if isinstance(value, str) and value.startswith("0x") else value
         recording = session.get("recording") or next(iter(session.get("native_samples", {}).values()), {})
