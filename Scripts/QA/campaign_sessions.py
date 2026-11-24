@@ -1,4 +1,4 @@
-"""Publish LakeSnes campaign recordings and named checkpoints to Oracle Emulator Sessions."""
+"""Publish LakeSnes recordings or find named checkpoints in Oracle Emulator Sessions."""
 from __future__ import annotations
 
 import argparse
@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import sys
 import time
 
@@ -265,12 +266,167 @@ def resolve_bookmark(path: Path, rom: Path, lakesnes: Path | None = None) -> Pat
     return receipt
 
 
+
+BOOKMARK_PROVENANCES = ("natural", "fixture", "warp", "unknown")
+
+
+def _lookup_json(path: Path) -> dict:
+    try:
+        if not path.is_file():
+            return {}
+        with path.open("rb") as stream:
+            raw = stream.read(2 * 1024**2 + 1)
+        if len(raw) > 2 * 1024**2:
+            return {}
+        result = json.loads(raw)
+        return result if isinstance(result, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _bookmark_location(manifest: dict) -> str:
+    label = manifest.get("location")
+    if isinstance(label, str) and label:
+        return label
+    scene = manifest.get("scene")
+    if not isinstance(scene, dict):
+        return ""
+    capture = {"state": scene, "observer": manifest.get("observer")}
+    if (all(type(scene.get(key)) is int for key in ("room", "area", "x", "saved_world"))
+            and campaign_progression.location(capture)):
+        return location_label(capture)
+    room, area = scene.get("room"), scene.get("area")
+    if scene.get("indoors") == 1 and type(room) is int and 0 <= room <= 0xFFFF:
+        world = scene.get("saved_world")
+        return oos_locations.room_label(room, world if type(world) is int else 0)
+    if scene.get("indoors") == 0 and type(area) is int and 0 <= area < 0xC0:
+        return oos_locations.area_label(area) if area < 0x80 else f"Area ${area:02X}"
+    return ""
+
+
+def find_bookmarks(query: str, *, provenance: str | None = None,
+                   rom_hash: str | None = None, limit: int = 10) -> list[dict]:
+    """Read existing registry manifests in newest-bookmark order."""
+    words = query.casefold().split()
+    refs = []
+    for index in session_records.records_dir().glob("*.json"):
+        record = _lookup_json(index)
+        entries = record.get("bookmarks")
+        if not isinstance(entries, list):
+            continue
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            manifest = entry.get("manifest")
+            if not isinstance(manifest, str) or not Path(manifest).is_absolute():
+                continue
+            time_text = entry.get("at") or record.get("updated_at") or ""
+            try:
+                stamp = datetime.fromisoformat(time_text).timestamp()
+            except (ValueError, TypeError, OSError):
+                stamp = 0
+            refs.append((stamp, manifest, entry, time_text))
+
+    matches = []
+    seen = set()
+    for _, path_text, entry, at in sorted(refs, key=lambda ref: (ref[0], ref[1]), reverse=True):
+        try:
+            path = Path(path_text).resolve(strict=True)
+        except (OSError, ValueError, RuntimeError):
+            continue
+        if path in seen:
+            continue
+        seen.add(path)
+        manifest = _lookup_json(path)
+        engine = manifest.get("engine")
+        if (manifest.get("schema") != "oracle.playtest-bookmark.v1"
+                or not isinstance(engine, str)
+                or engine.casefold() not in ("lakesnes", "mesen2-oos", "mesen2")):
+            continue
+        source = manifest.get("provenance", entry.get("provenance"))
+        if source not in BOOKMARK_PROVENANCES:
+            source = "unknown"
+        if provenance and provenance != source:
+            continue
+        rom = manifest.get("rom")
+        if not isinstance(rom, dict):
+            continue
+        hashes = {key: rom[key].lower() for key, count in (("sha256", 64), ("sha1", 40))
+                  if isinstance(rom.get(key), str) and re.fullmatch(rf"[0-9a-fA-F]{{{count}}}", rom[key])}
+        if not hashes or rom_hash and not any(value.startswith(rom_hash.lower()) for value in hashes.values()):
+            continue
+        name = manifest.get("name") or entry.get("name")
+        if not isinstance(name, str) or not name:
+            continue
+        location = _bookmark_location(manifest)
+        if not all(word in f"{name} {location}".casefold() for word in words):
+            continue
+        recording = manifest.get("recording")
+        if engine.casefold() == "lakesnes" and isinstance(recording, str) and recording:
+            if not (path.parent / recording).is_file():
+                continue
+        for key in ("state", "screenshot"):
+            item = manifest.get(key)
+            artifact = item.get("path") if isinstance(item, dict) else None
+            if not isinstance(artifact, str) or not artifact or not (path.parent / artifact).is_file():
+                break
+        else:
+            identity = {"path": next((rom[key] for key in ("source", "path", "filename", "name")
+                                      if isinstance(rom.get(key), str) and rom[key]), None), **hashes}
+            matches.append({"name": name, "location": location, "engine": engine, "provenance": source,
+                            "rom": identity, "manifest": str(path), "at": at})
+            if len(matches) == limit:
+                break
+    return matches
+
+
+def print_bookmarks(matches: list[dict], *, as_json: bool) -> None:
+    if as_json:
+        print(json.dumps(matches, indent=2, ensure_ascii=False))
+        return
+    if not matches:
+        print("No available bookmarks matched.")
+    for row in matches:
+        identity = row["rom"]
+        key = "sha256" if "sha256" in identity else "sha1"
+        print(f"{row['name']} · {row['engine']} · {row['provenance']}")
+        if row["location"] and row["location"] != row["name"]:
+            print(f"  {row['location']}")
+        print(f"  ROM {key.upper()} {identity[key]}")
+        if identity["path"]:
+            print(f"  {identity['path']}")
+        print(f"  {row['manifest']}")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--owner", required=True)
-    parser.add_argument("--out", type=Path, required=True, help="Fresh AFS directory for the index")
-    parser.add_argument("--bookmark", nargs=2, metavar=("LABEL", "RUN_JSON"), action="append", required=True)
+    action = parser.add_mutually_exclusive_group(required=True)
+    action.add_argument("--find", metavar="PLACE", help="Find available bookmarks by name or location")
+    action.add_argument("--bookmark", nargs=2, metavar=("LABEL", "RUN_JSON"), action="append")
+    parser.add_argument("--owner")
+    parser.add_argument("--out", type=Path, help="Fresh AFS directory for the index")
+    parser.add_argument("--provenance", choices=BOOKMARK_PROVENANCES, help="Filter --find by checkpoint provenance")
+    parser.add_argument("--rom-hash", metavar="HEX", help="Filter --find by SHA-1 or SHA-256 prefix (8–64 digits)")
+    parser.add_argument("--limit", type=int, help="Max --find results (default 10, max 50)")
+    parser.add_argument("--json", action="store_true", help="Print --find results as JSON")
     args = parser.parse_args(argv)
+    if args.find is not None:
+        if args.owner or args.out:
+            parser.error("--find cannot be combined with --owner or --out")
+        if not args.find.strip():
+            parser.error("--find requires a place or name")
+        if args.rom_hash is not None and not re.fullmatch(r"[0-9a-fA-F]{8,64}", args.rom_hash):
+            parser.error("--rom-hash must be an 8–64 digit hexadecimal prefix")
+        limit = 10 if args.limit is None else args.limit
+        if not 1 <= limit <= 50:
+            parser.error("--limit must be between 1 and 50")
+        matches = find_bookmarks(args.find, provenance=args.provenance, rom_hash=args.rom_hash, limit=limit)
+        print_bookmarks(matches, as_json=args.json)
+        return 0
+    if not args.owner or not args.out:
+        parser.error("--bookmark requires --owner and --out")
+    if args.provenance or args.rom_hash or args.limit is not None or args.json:
+        parser.error("Search filters require --find")
     out = args.out.expanduser().resolve()
     out.mkdir(parents=True, exist_ok=False)
     index = out / "bookmarks.json"

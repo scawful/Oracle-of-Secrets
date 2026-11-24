@@ -133,6 +133,11 @@ Supplied SRAM with an unverified history is `unknown`. An episode resumed from
 a fixture keeps its fixture provenance as the player walks. Campaign Play checks
 the ROM and runtime before it resumes. Mesen uses its own native save-state format.
 
+Find a bookmark by place with
+`python3 Scripts/QA/campaign_sessions.py --find "Ranch"`.
+Add `--provenance natural` or `--rom-hash fc242b82` to narrow the results. The
+newest available matches show the engine, provenance, ROM and manifest path.
+
 Open a LakeSnes bookmark with
 `python3 Scripts/QA/campaign_series.py --rom "$ROM" --mode informed --until credits --resume-bookmark "$BOOKMARK"`.
 The command checks the ROM, runtime, receipt, state and screenshot. For Mesen,
