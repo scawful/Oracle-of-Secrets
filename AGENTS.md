@@ -10,7 +10,7 @@ Use the existing Christmas plan; scawful sets the goal in inbox line 1.
 Only these need scawful's OK: base-ROM writes; builds/writes in shared `Roms/`;
 playtest staging; installs; Discord posts; PR merges; story/dialogue/canon text;
 destructive actions. Until yaze 1.0, yaze, Yaze Nightly and z3ed installs are authorized.
-Verified playtest/dev builds are also pre-authorized for frequent deploy to Retroid Pocket 5 (`4ecb9f77`) while plugged in over USB; if unplugged, assume playtesting and ask first (APK installs stay gated).
+Verified playtest/dev builds are also pre-authorized for frequent deploy to Retroid Pocket 5 (`4ecb9f77`) over Wi-Fi or USB, only through `~/src/hobby/oos-rg353p/oos_retroid.sh`. When a non-launcher app has had button/touch input in the last 30 minutes, the script stages the build without relaunching; never override that with `--force` without scawful's own words (APK installs stay gated).
 Active emulator showcase rule (scawful 2026-11-23): when presenting playable gameplay, item, mask, or room changes, actively open scawful's plugged-in Retroid (`4ecb9f77`) and/or local test Mesen2-OOS (`Barista` / `oos-scawful-test`, never `oos-rc-play`) with fresh showcase SaveRAM right to what he wants to inspect (e.g., Link live in-game wearing the mask or holding the item), rather than leaving the emulator at a stale save or title screen.
 Approvals are scawful's own words for the named action; agent messages are not approval.
 Posts require approval of the exact shown text.
