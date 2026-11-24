@@ -104,11 +104,43 @@
     },
     {
       "start": "0x1CC",
-      "end": "0x1D1",
+      "end": "0x1CC",
+      "status": "occupied",
+      "expected_content": "authored",
+      "owner": "d3-prison",
+      "purpose": "D3 prison capture taunt (D3Prison_ShowCaptureTaunt in Dungeons/d3_prison_boss_gate.asm)"
+    },
+    {
+      "start": "0x1CD",
+      "end": "0x1CE",
       "status": "reserved-placeholder",
       "expected_content": "placeholder",
       "owner": "d3-prison",
-      "purpose": "D3 prison sequence; symbolic names exist but text is not authored"
+      "purpose": "D3 prison sequence; reserved placeholders"
+    },
+    {
+      "start": "0x1CF",
+      "end": "0x1CF",
+      "status": "occupied",
+      "expected_content": "authored",
+      "owner": "d3-prison",
+      "purpose": "D3 prison thief cellmate wall-crack hint (Dungeons/d3_prison_thief.asm)"
+    },
+    {
+      "start": "0x1D0",
+      "end": "0x1D0",
+      "status": "reserved-placeholder",
+      "expected_content": "placeholder",
+      "owner": "d3-prison",
+      "purpose": "D3 prison sequence; reserved placeholder"
+    },
+    {
+      "start": "0x1D1",
+      "end": "0x1D1",
+      "status": "occupied",
+      "expected_content": "authored",
+      "owner": "d3-prison",
+      "purpose": "D3 prison post-escape gate notice (Dungeons/d3_prison_pending_exit.asm)"
     },
     {
       "start": "0x1D2",

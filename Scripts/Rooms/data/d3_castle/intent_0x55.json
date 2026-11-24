@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "room_id": "0x55",
+  "routes": [
+    {
+      "name": "Upper stair (36,15) to West exit (0x54)",
+      "layer": "upper",
+      "from_px": [296, 104],
+      "to_px": [48, 128],
+      "expect_walk": true,
+      "intent": "Upper prison gallery connects cleanly from stair arrival to 0x54 West doorway."
+    },
+    {
+      "name": "Upper stair (36,15) to Cellblock Warp (44,8)",
+      "layer": "upper",
+      "from_px": [296, 104],
+      "to_px": [352, 72],
+      "expect_walk": true,
+      "intent": "Prison escape upper gallery allows direct approach to Warp (44,8) -> 0x80."
+    }
+  ]
+}

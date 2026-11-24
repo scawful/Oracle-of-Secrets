@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "room_id": "0x59",
+  "routes": [
+    {
+      "name": "0x2B South entry to BL-TL north door",
+      "layer": "upper",
+      "from_px": [120, 448],
+      "to_px": [120, 304],
+      "expect_walk": true,
+      "intent": "Arrival from entrance 0x2B must walk cleanly up the BL royal carpet to North pos=6 (BL->TL)."
+    },
+    {
+      "name": "0x2B South entry to BL West door",
+      "layer": "upper",
+      "from_px": [120, 448],
+      "to_px": [48, 384],
+      "expect_walk": true,
+      "intent": "BL retains walkable access to West pos=2 (0x58)."
+    },
+    {
+      "name": "0x2B South entry to BL-BR east doorway",
+      "layer": "upper",
+      "from_px": [120, 448],
+      "to_px": [200, 384],
+      "expect_walk": true,
+      "intent": "BL cross-carpet connects cleanly to West pos=8 (BL<->BR)."
+    },
+    {
+      "name": "BR entry to BR Warp tile (54,53)",
+      "layer": "upper",
+      "from_px": [304, 384],
+      "to_px": [416, 424],
+      "expect_walk": true,
+      "intent": "BR (54,53) Warp tile to 0x49 must be unblocked from BR entry."
+    }
+  ]
+}

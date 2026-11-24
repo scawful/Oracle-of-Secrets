@@ -1,0 +1,172 @@
+{
+  "version": 1,
+  "room": 113,
+  "rom_sha256": "9304017d631bc9d15815118041cc963c1c01cac16d905119989eab01b06944d2",
+  "edits": [
+    {
+      "op": "replace",
+      "index": 3,
+      "before": {
+        "id": 4062,
+        "x": 42,
+        "y": 40,
+        "size": 11,
+        "list": 0
+      },
+      "object": {
+        "id": 4060,
+        "x": 38,
+        "y": 36,
+        "size": 3,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 54,
+      "before": {
+        "id": 4062,
+        "x": 38,
+        "y": 40,
+        "size": 11,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 55,
+      "before": {
+        "id": 4062,
+        "x": 40,
+        "y": 40,
+        "size": 11,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 56,
+      "before": {
+        "id": 4062,
+        "x": 41,
+        "y": 39,
+        "size": 11,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 58,
+      "before": {
+        "id": 4062,
+        "x": 39,
+        "y": 39,
+        "size": 11,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 89,
+      "before": {
+        "id": 4062,
+        "x": 55,
+        "y": 39,
+        "size": 11,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 90,
+      "before": {
+        "id": 4062,
+        "x": 40,
+        "y": 38,
+        "size": 11,
+        "list": 0
+      }
+    },
+    {
+      "op": "remove",
+      "index": 91,
+      "before": {
+        "id": 4062,
+        "x": 54,
+        "y": 38,
+        "size": 11,
+        "list": 0
+      }
+    },
+    {
+      "op": "append",
+      "object": {
+        "id": 178,
+        "x": 43,
+        "y": 45,
+        "size": 1,
+        "list": 0
+      }
+    },
+    {
+      "op": "append",
+      "object": {
+        "id": 179,
+        "x": 42,
+        "y": 44,
+        "size": 7,
+        "list": 0
+      }
+    },
+    {
+      "op": "append",
+      "object": {
+        "id": 180,
+        "x": 42,
+        "y": 49,
+        "size": 7,
+        "list": 0
+      }
+    },
+    {
+      "op": "append",
+      "object": {
+        "id": 141,
+        "x": 42,
+        "y": 45,
+        "size": 3,
+        "list": 0
+      }
+    },
+    {
+      "op": "append",
+      "object": {
+        "id": 142,
+        "x": 51,
+        "y": 45,
+        "size": 3,
+        "list": 0
+      }
+    },
+    {
+      "op": "append",
+      "object": {
+        "id": 135,
+        "x": 42,
+        "y": 38,
+        "size": 0,
+        "list": 0
+      }
+    },
+    {
+      "op": "append",
+      "object": {
+        "id": 135,
+        "x": 51,
+        "y": 38,
+        "size": 0,
+        "list": 0
+      }
+    }
+  ]
+}

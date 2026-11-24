@@ -1,0 +1,115 @@
+{
+  "version": 1,
+  "room": 57,
+  "rom_sha256": "9304017d631bc9d15815118041cc963c1c01cac16d905119989eab01b06944d2",
+  "edits": [
+    {
+      "op": "replace",
+      "index": 19,
+      "before": {
+        "id": 292,
+        "x": 18,
+        "y": 40,
+        "size": 0,
+        "list": 0
+      },
+      "object": {
+        "id": 61,
+        "x": 18,
+        "y": 40,
+        "size": 0,
+        "list": 0
+      }
+    },
+    {
+      "op": "replace",
+      "index": 20,
+      "before": {
+        "id": 292,
+        "x": 10,
+        "y": 40,
+        "size": 0,
+        "list": 0
+      },
+      "object": {
+        "id": 61,
+        "x": 10,
+        "y": 40,
+        "size": 0,
+        "list": 0
+      }
+    },
+    {
+      "op": "replace",
+      "index": 18,
+      "before": {
+        "id": 284,
+        "x": 38,
+        "y": 40,
+        "size": 0,
+        "list": 0
+      },
+      "object": {
+        "id": 285,
+        "x": 38,
+        "y": 40,
+        "size": 0,
+        "list": 0
+      }
+    },
+    {
+      "op": "replace",
+      "index": 41,
+      "before": {
+        "id": 284,
+        "x": 54,
+        "y": 40,
+        "size": 0,
+        "list": 0
+      },
+      "object": {
+        "id": 285,
+        "x": 54,
+        "y": 40,
+        "size": 0,
+        "list": 0
+      }
+    },
+    {
+      "op": "replace",
+      "index": 50,
+      "before": {
+        "id": 4041,
+        "x": 40,
+        "y": 48,
+        "size": 6,
+        "list": 0
+      },
+      "object": {
+        "id": 135,
+        "x": 44,
+        "y": 20,
+        "size": 0,
+        "list": 0
+      }
+    },
+    {
+      "op": "replace",
+      "index": 59,
+      "before": {
+        "id": 287,
+        "x": 42,
+        "y": 52,
+        "size": 0,
+        "list": 1
+      },
+      "object": {
+        "id": 135,
+        "x": 48,
+        "y": 20,
+        "size": 0,
+        "list": 0
+      }
+    }
+  ]
+}

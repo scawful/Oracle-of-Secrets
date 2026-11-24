@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "room_id": "0x71",
+  "routes": [
+    {
+      "name": "BR West entry to North PegSwitch shutter",
+      "layer": "upper",
+      "from_px": [296, 384],
+      "to_px": [376, 304],
+      "expect_walk": true,
+      "intent": "BR guard checkpoint connects cleanly from BL shutter arrival to North TR shutter."
+    },
+    {
+      "name": "BR West entry to SE combat floor",
+      "layer": "upper",
+      "from_px": [296, 384],
+      "to_px": [432, 416],
+      "expect_walk": true,
+      "intent": "BR framing preserves full combat maneuver space around Soldier patrol."
+    },
+    {
+      "name": "BL spiral stair (14,36) gated behind BL puzzle blocks",
+      "layer": "upper",
+      "from_px": [120, 312],
+      "to_px": [200, 384],
+      "expect_walk": false,
+      "intent": "BL pit-block puzzle gate remains intact and undisturbed."
+    }
+  ]
+}

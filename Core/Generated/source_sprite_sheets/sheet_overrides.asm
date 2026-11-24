@@ -18,9 +18,15 @@ SourceGlobalSheet_E3: incbin "sheets/gE3.bin"
 SourceGlobalSheet_E4: incbin "sheets/gE4.bin"
 SourceGlobalSheet_E5: incbin "sheets/gE5.bin"
 SourceGlobalSheet_E6: incbin "sheets/gE6.bin"
+<<<<<<< HEAD
 SourceGlobalSheet_E8_w3: incbin "sheets/gE8_w3.bin"
 SourceGlobalSheet_E9_w3: incbin "sheets/gE9_w3.bin"
 SourceGlobalSheet_F6: incbin "sheets/gF6.bin"
+=======
+SourceGlobalSheet_E8: incbin "sheets/gE8.bin"
+SourceGlobalSheet_E9: incbin "sheets/gE9.bin"
+SourceGlobalSheet_F6_w0: incbin "sheets/gF6_w0.bin"
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 SourceGlobalSheet_F7_w23: incbin "sheets/gF7_w23.bin"
 SourceGlobalSheet_F7_w1: incbin "sheets/gF7_w1.bin"
 SourceGlobalSheet_F8_w23: incbin "sheets/gF8_w23.bin"
@@ -35,142 +41,255 @@ SourceGlobalSheet_E1: incbin "sheets/gE1.bin"
 SourceGlobalSheet_E2: incbin "sheets/gE2.bin"
 SourceGlobalSheet_E7: incbin "sheets/gE7.bin"
 SourceGlobalSheet_F3: incbin "sheets/gF3.bin"
+<<<<<<< HEAD
 SourceGlobalSheet_E8_w0: incbin "sheets/gE8_w0.bin"
 SourceGlobalSheet_E9_w0: incbin "sheets/gE9_w0.bin"
 SourceGlobalSheet_F4: incbin "sheets/gF4.bin"
 assert pc() <= $480000 || pc() == $488000, "New global sheets crossed bank $47"
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
   org $47EE55
+=======
+SourceGlobalSheet_F5: incbin "sheets/gF5.bin"
+SourceGlobalSheet_F6_w3: incbin "sheets/gF6_w3.bin"
+assert pc() <= $480000 || pc() == $488000, "New global sheets crossed bank $47"
+if !ENABLE_SKY_OVERWORLD_GRAPHICS
+  org $47E849
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 SourceGlobalSheet_E8_sky_overworld_graphics: incbin "sheets/gE8_sky_overworld_graphics.bin"
   assert pc() <= $480000 || pc() == $488000, "New global sheets crossed bank $47"
 endif
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
+<<<<<<< HEAD
   org $47F235
+=======
+  org $47EC29
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 SourceGlobalSheet_E9_sky_overworld_graphics: incbin "sheets/gE9_sky_overworld_graphics.bin"
   assert pc() <= $480000 || pc() == $488000, "New global sheets crossed bank $47"
 endif
 if !ENABLE_SKY_ROOM_SKY
+<<<<<<< HEAD
   org $47F6F0
+=======
+  org $47F0E4
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 SourceGlobalSheet_E8_sky_room_sky: incbin "sheets/gE8_sky_room_sky.bin"
   assert pc() <= $480000 || pc() == $488000, "New global sheets crossed bank $47"
 endif
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
+<<<<<<< HEAD
   org $47FC49
+=======
+  org $47F63D
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 SourceGlobalSheet_EA_sky_overworld_graphics: incbin "sheets/gEA_sky_overworld_graphics.bin"
   assert pc() <= $480000 || pc() == $488000, "New global sheets crossed bank $47"
 endif
 if !ENABLE_SKY_ROOM_SKY
+<<<<<<< HEAD
   org $448000
 SourceGlobalSheet_EA_sky_room_sky: incbin "sheets/gEA_sky_room_sky.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
   org $448294
+=======
+  org $47F9B2
+SourceGlobalSheet_EA_sky_room_sky: incbin "sheets/gEA_sky_room_sky.bin"
+  assert pc() <= $480000 || pc() == $488000, "New global sheets crossed bank $47"
+endif
+if !ENABLE_SKY_OVERWORLD_GRAPHICS
+  org $448000
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 SourceGlobalSheet_EB_sky_overworld_graphics: incbin "sheets/gEB_sky_overworld_graphics.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
+<<<<<<< HEAD
   org $448689
+=======
+  org $4483F5
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 SourceGlobalSheet_EC_sky_overworld_graphics: incbin "sheets/gEC_sky_overworld_graphics.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
+<<<<<<< HEAD
   org $448A7E
+=======
+  org $4487EA
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 SourceGlobalSheet_ED_sky_overworld_graphics: incbin "sheets/gED_sky_overworld_graphics.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
+<<<<<<< HEAD
   org $448E1A
+=======
+  org $448B86
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 SourceGlobalSheet_EE_sky_overworld_graphics: incbin "sheets/gEE_sky_overworld_graphics.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
+<<<<<<< HEAD
   org $449105
+=======
+  org $448E71
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 SourceGlobalSheet_EF_sky_overworld_graphics: incbin "sheets/gEF_sky_overworld_graphics.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
+<<<<<<< HEAD
   org $449574
+=======
+  org $4492E0
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 SourceGlobalSheet_F0_sky_overworld_graphics: incbin "sheets/gF0_sky_overworld_graphics.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
+<<<<<<< HEAD
   org $4498D6
+=======
+  org $449642
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 SourceGlobalSheet_F1_sky_overworld_graphics: incbin "sheets/gF1_sky_overworld_graphics.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
+<<<<<<< HEAD
   org $449C32
+=======
+  org $44999E
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 SourceGlobalSheet_F2_sky_overworld_graphics: incbin "sheets/gF2_sky_overworld_graphics.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
+<<<<<<< HEAD
   org $44A0E7
+=======
+  org $449E53
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 SourceGlobalSheet_F5_sky_overworld_graphics: incbin "sheets/gF5_sky_overworld_graphics.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_ROOM_SKY
+<<<<<<< HEAD
   org $44A4C3
+=======
+  org $44A22F
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 SourceGlobalSheet_EB_sky_room_sky: incbin "sheets/gEB_sky_room_sky.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_ROOM_SKY
+<<<<<<< HEAD
   org $44A873
+=======
+  org $44A5DF
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 SourceGlobalSheet_EC_sky_room_sky: incbin "sheets/gEC_sky_room_sky.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_ROOM_SKY
+<<<<<<< HEAD
   org $44AC95
+=======
+  org $44AA01
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 SourceGlobalSheet_ED_sky_room_sky: incbin "sheets/gED_sky_room_sky.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_ROOM_SKY
+<<<<<<< HEAD
   org $44AFFE
+=======
+  org $44AD6A
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 SourceGlobalSheet_EE_sky_room_sky: incbin "sheets/gEE_sky_room_sky.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_ROOM_SKY
+<<<<<<< HEAD
   org $44B3AF
+=======
+  org $44B11B
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 SourceGlobalSheet_EF_sky_room_sky: incbin "sheets/gEF_sky_room_sky.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_ROOM_SKY
+<<<<<<< HEAD
   org $44B81A
+=======
+  org $44B586
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 SourceGlobalSheet_F0_sky_room_sky: incbin "sheets/gF0_sky_room_sky.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_ROOM_SKY
+<<<<<<< HEAD
   org $44BC4D
+=======
+  org $44B9B9
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 SourceGlobalSheet_F1_sky_room_sky: incbin "sheets/gF1_sky_room_sky.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
+<<<<<<< HEAD
   org $44C0EC
+=======
+  org $44BE58
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 SourceGlobalSheet_DF_sky_overworld_graphics: incbin "sheets/gDF_sky_overworld_graphics.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
+<<<<<<< HEAD
   org $44C43B
+=======
+  org $44C1A7
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 SourceGlobalSheet_E0_sky_overworld_graphics: incbin "sheets/gE0_sky_overworld_graphics.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
+<<<<<<< HEAD
   org $44C821
+=======
+  org $44C58D
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 SourceGlobalSheet_E1_sky_overworld_graphics: incbin "sheets/gE1_sky_overworld_graphics.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
+<<<<<<< HEAD
   org $44CB51
+=======
+  org $44C8BD
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 SourceGlobalSheet_E2_sky_overworld_graphics: incbin "sheets/gE2_sky_overworld_graphics.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
+<<<<<<< HEAD
   org $44CE35
+=======
+  org $44CBA1
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 SourceGlobalSheet_FD_sky_overworld_graphics: incbin "sheets/gFD_sky_overworld_graphics.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
+<<<<<<< HEAD
   org $44D25F
+=======
+  org $44CFCB
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 SourceGlobalSheet_FE_sky_overworld_graphics: incbin "sheets/gFE_sky_overworld_graphics.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
@@ -294,13 +413,21 @@ else
 endif
 org $5DFCE9 ; @hook module=Core kind=data protected_size=1
 if !ENABLE_SKY_ROOM_SKY
+<<<<<<< HEAD
   db $F6
+=======
+  db $F0
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 else
   db $93
 endif
 org $5DFD69 ; @hook module=Core kind=data protected_size=1
 if !ENABLE_SKY_ROOM_SKY
+<<<<<<< HEAD
   db $F0
+=======
+  db $E4
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 else
   db $5D
 endif
@@ -458,6 +585,7 @@ org $5DFCB4 ; @hook module=Core kind=data protected_size=1
   db $DC
 org $5DFD34 ; @hook module=Core kind=data protected_size=1
   db $DC
+<<<<<<< HEAD
 ; Global $E8 [world 0:LW] (sprite-relative $75): Area $06 D5 Glacia Citadel Slot 3 HIGH (copy of $3D + 39 solid + 2 walk chars for 160px PW tribute citadel); isolated to Area $06.
 org $5DFC09 ; @hook module=Core kind=data protected_size=1
   db $C7
@@ -479,238 +607,410 @@ org $5DFC95 ; @hook module=Core kind=data protected_size=1
   db $E9
 org $5DFD15 ; @hook module=Core kind=data protected_size=1
   db $48
+=======
+; Global $F5 [world 3:Dungeon] (sprite-relative $82): Kalyxo Castle Prison Aux $4F Slot 6 (V20 sheet6F copy): Minish wall holes and wood table tiles for rooms $64/$65 (preserves global $6F for Special OW $83/$8B).
+org $5DFC76 ; @hook module=Core kind=data protected_size=1
+  db $C7
+org $5DFCF6 ; @hook module=Core kind=data protected_size=1
+  db $E0
+org $5DFD76 ; @hook module=Core kind=data protected_size=1
+  db $9C
+; Global $F6 [world 3:Dungeon] (sprite-relative $83): Kalyxo Castle Prison Aux $4F Slot 5 (V20 sheet70 copy): remapped stone wall surrounds and trim for rooms $64/$65 (preserves global $70 for Special OW $83/$8B).
+org $5DFC77 ; @hook module=Core kind=data protected_size=1
+  db $C7
+org $5DFCF7 ; @hook module=Core kind=data protected_size=1
+  db $E3
+org $5DFD77 ; @hook module=Core kind=data protected_size=1
+  db $77
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 ; Global $E8 [world 2:Special] (sprite-relative $75): [ENABLE_SKY_OVERWORLD_GRAPHICS] Korok Cove KC-1 Slot 5 HIGH ($81/$82/$89/$8A): literal Capcom Minish Cap Golden Acorn Shrine, Horizontal Log Bridge, Timber Pier, and forest ground tiles.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC49 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCC9 ; @hook module=Core kind=data protected_size=1
+<<<<<<< HEAD
   db $EE
 org $5DFD49 ; @hook module=Core kind=data protected_size=1
   db $55
+=======
+  db $E8
+org $5DFD49 ; @hook module=Core kind=data protected_size=1
+  db $49
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 endif
 ; Global $E9 [world 2:Special] (sprite-relative $76): [ENABLE_SKY_OVERWORLD_GRAPHICS] Korok Cove KC-1 Slot 3 HIGH ($81/$82/$89/$8A): preserves all 6 live $3D locals ($14/$16/$26/$2B/$36/$3B); packs Hollow Stump, Lily/Lotus pads, Deepwood Ivy Stone, Lantern, and Clover Canopy.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC4A ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCCA ; @hook module=Core kind=data protected_size=1
+<<<<<<< HEAD
   db $F2
 org $5DFD4A ; @hook module=Core kind=data protected_size=1
   db $35
+=======
+  db $EC
+org $5DFD4A ; @hook module=Core kind=data protected_size=1
+  db $29
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 endif
 ; Global $EA [world 2:Special] (sprite-relative $77): [ENABLE_SKY_OVERWORLD_GRAPHICS] Unified Sky Islands Slot 3 HIGH ($87 Aeranima Tower Bank A): preserves 10 retained Turtle-Rock gED.txt locals + Aeranima Tower HI chars.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC4B ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCCB ; @hook module=Core kind=data protected_size=1
+<<<<<<< HEAD
   db $FC
 org $5DFD4B ; @hook module=Core kind=data protected_size=1
   db $49
+=======
+  db $F6
+org $5DFD4B ; @hook module=Core kind=data protected_size=1
+  db $3D
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 endif
 ; Global $EA [world 3:Dungeon] (sprite-relative $77): [ENABLE_SKY_ROOM_SKY] Sky room sky layer: legacy 1B with tiles 00-18 replaced by the picked candidate-A cloud chars (scawful 2026-11-10 'Sky in $A0'); 30-3F kept; binding is flag-gated.
 if !ENABLE_SKY_ROOM_SKY
 org $5DFC6B ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCEB ; @hook module=Core kind=data protected_size=1
+<<<<<<< HEAD
   db $80
 org $5DFD6B ; @hook module=Core kind=data protected_size=1
   db $00
+=======
+  db $F9
+org $5DFD6B ; @hook module=Core kind=data protected_size=1
+  db $B2
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 endif
 ; Global $EB [world 2:Special] (sprite-relative $78): [ENABLE_SKY_OVERWORLD_GRAPHICS] Sky shared slot 0 (HIGH): preserves all 41 used Sky chars + $1D; packs 22 Wind Tribe Ramp B chars (Wind Crest, Steps, Threshold, Bridges, Pylon) in free locals.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC4C ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCCC ; @hook module=Core kind=data protected_size=1
+<<<<<<< HEAD
   db $82
 org $5DFD4C ; @hook module=Core kind=data protected_size=1
   db $94
+=======
+  db $80
+org $5DFD4C ; @hook module=Core kind=data protected_size=1
+  db $00
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 endif
 ; Global $EC [world 2:Special] (sprite-relative $79): [ENABLE_SKY_OVERWORLD_GRAPHICS] Selected Revision03 Sky material binding; page-local definitions preserve the shared dictionary; private composition.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC4D ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCCD ; @hook module=Core kind=data protected_size=1
+<<<<<<< HEAD
   db $86
 org $5DFD4D ; @hook module=Core kind=data protected_size=1
   db $89
+=======
+  db $83
+org $5DFD4D ; @hook module=Core kind=data protected_size=1
+  db $F5
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 endif
 ; Global $ED [world 2:Special] (sprite-relative $7A): [ENABLE_SKY_OVERWORLD_GRAPHICS] Sky shared slot 3 (HIGH): preserves all 44 $87/$8C-$8F chars + 11 $3D $84-$86 chars; packs 9 Wind Tribe Ramp B solid chars (Swirl Column, Plinth, Arch) in free locals.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC4E ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCCE ; @hook module=Core kind=data protected_size=1
+<<<<<<< HEAD
   db $8A
 org $5DFD4E ; @hook module=Core kind=data protected_size=1
   db $7E
+=======
+  db $87
+org $5DFD4E ; @hook module=Core kind=data protected_size=1
+  db $EA
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 endif
 ; Global $EE [world 2:Special] (sprite-relative $7B): [ENABLE_SKY_OVERWORLD_GRAPHICS] Sky port slot 4 (be8a E2): pack86 rim art; proposal only.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC4F ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCCF ; @hook module=Core kind=data protected_size=1
+<<<<<<< HEAD
   db $8E
 org $5DFD4F ; @hook module=Core kind=data protected_size=1
   db $1A
+=======
+  db $8B
+org $5DFD4F ; @hook module=Core kind=data protected_size=1
+  db $86
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 endif
 ; Global $EF [world 2:Special] (sprite-relative $7C): [ENABLE_SKY_OVERWORLD_GRAPHICS] Sky slot 5 (HIGH): preserves all 41 used Sky chars; packs 23 Wind Tribe Ramp B chars (5<->6 swapped for $87 Row 7 HI) in free locals.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC50 ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCD0 ; @hook module=Core kind=data protected_size=1
+<<<<<<< HEAD
   db $91
 org $5DFD50 ; @hook module=Core kind=data protected_size=1
   db $05
+=======
+  db $8E
+org $5DFD50 ; @hook module=Core kind=data protected_size=1
+  db $71
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 endif
 ; Global $F0 [world 2:Special] (sprite-relative $7D): [ENABLE_SKY_OVERWORLD_GRAPHICS] Sky shared static slot 6 (LOW): preserves all 18 $87 $F0 chars + 14 $3E Sky chars; adds 9 static $0094 Wind Tribe Blue-Sky Cloud Bank chars + void.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC51 ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCD1 ; @hook module=Core kind=data protected_size=1
+<<<<<<< HEAD
   db $95
 org $5DFD51 ; @hook module=Core kind=data protected_size=1
   db $74
+=======
+  db $92
+org $5DFD51 ; @hook module=Core kind=data protected_size=1
+  db $E0
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 endif
 ; Global $F1 [world 2:Special] (sprite-relative $7E): [ENABLE_SKY_OVERWORLD_GRAPHICS] Sky shared slot 7 (LOW): preserves 18 used $59 top locals + $23 void + 7 $F1 cliff corners; packs 24 static Wind Tribe Ramp A chars (terraces, collars, bollards, Soaring pad, Wind-Birds).
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC52 ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCD2 ; @hook module=Core kind=data protected_size=1
+<<<<<<< HEAD
   db $98
 org $5DFD52 ; @hook module=Core kind=data protected_size=1
   db $D6
+=======
+  db $96
+org $5DFD52 ; @hook module=Core kind=data protected_size=1
+  db $42
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 endif
 ; Global $F2 [world 2:Special] (sprite-relative $7F): [ENABLE_SKY_OVERWORLD_GRAPHICS] Sky port slot 1 (replaces 0x3B on the 7 rim maps $84-$87, $8D-$8F; $8C keeps 0x3B): copy of 0x3B with v11 Meadow rim chars in indices no Sky cell uses
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC53 ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCD3 ; @hook module=Core kind=data protected_size=1
+<<<<<<< HEAD
   db $9C
 org $5DFD53 ; @hook module=Core kind=data protected_size=1
   db $32
+=======
+  db $99
+org $5DFD53 ; @hook module=Core kind=data protected_size=1
+  db $9E
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 endif
 ; Global $F5 [world 2:Special] (sprite-relative $82): [ENABLE_SKY_OVERWORLD_GRAPHICS] Private Sky slot-1 material variant; F5 removed from wall-kit eligibility; F3/F4 remain Glacia-owned.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC56 ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCD6 ; @hook module=Core kind=data protected_size=1
+<<<<<<< HEAD
   db $A0
 org $5DFD56 ; @hook module=Core kind=data protected_size=1
   db $E7
+=======
+  db $9E
+org $5DFD56 ; @hook module=Core kind=data protected_size=1
+  db $53
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 endif
 ; Global $EB [world 3:Dungeon] (sprite-relative $78): [ENABLE_SKY_ROOM_SKY] Aether Spire D8 Q-OOS-03 Slot 4: Sheet $0E preserving all 13 used D8/$8C/$9C chars + 25 SkyRoom BG1 cloud tiles in verified-free locals $00-$07,$09-$0B,$0D-$17,$19-$1B.
 if !ENABLE_SKY_ROOM_SKY
 org $5DFC6C ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCEC ; @hook module=Core kind=data protected_size=1
+<<<<<<< HEAD
   db $A4
 org $5DFD6C ; @hook module=Core kind=data protected_size=1
   db $C3
+=======
+  db $A2
+org $5DFD6C ; @hook module=Core kind=data protected_size=1
+  db $2F
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 endif
 ; Global $EC [world 3:Dungeon] (sprite-relative $79): [ENABLE_SKY_ROOM_SKY] Aether Spire D8 Slot 1: Sheet $01 preserving $078-$07F + 56 Minish Cap Palace-of-Winds Sandstone wall/corner glyphs in $040-$077 (D8-room-scoped via WallSel sync_style $86).
 if !ENABLE_SKY_ROOM_SKY
 org $5DFC6D ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCED ; @hook module=Core kind=data protected_size=1
+<<<<<<< HEAD
   db $A8
 org $5DFD6D ; @hook module=Core kind=data protected_size=1
   db $73
+=======
+  db $A5
+org $5DFD6D ; @hook module=Core kind=data protected_size=1
+  db $DF
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 endif
 ; Global $ED [world 3:Dungeon] (sprite-relative $7A): [ENABLE_SKY_ROOM_SKY] Aether Spire D8 Q-OOS-03 Slot 6: Sheet $1B preserving $28-$3F + 34 vanilla Sheet $16 pipe tiles ($00-$27, index 7 matted to 0) coexisting with Slot-4 $EB clouds.
 if !ENABLE_SKY_ROOM_SKY
 org $5DFC6E ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCEE ; @hook module=Core kind=data protected_size=1
+<<<<<<< HEAD
   db $AC
 org $5DFD6E ; @hook module=Core kind=data protected_size=1
   db $95
+=======
+  db $AA
+org $5DFD6E ; @hook module=Core kind=data protected_size=1
+  db $01
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 endif
 ; Global $EE [world 3:Dungeon] (sprite-relative $7B): [ENABLE_SKY_ROOM_SKY] Aether Spire D8 Slot 0 (sync_style $88): Sheet $0A preserving $015 void + literal Minish Cap Celestial Marble whole-family doors ($00/$18/$1C/$1E/$02/$A6 NE arch).
 if !ENABLE_SKY_ROOM_SKY
 org $5DFC6F ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCEF ; @hook module=Core kind=data protected_size=1
+<<<<<<< HEAD
   db $AF
 org $5DFD6F ; @hook module=Core kind=data protected_size=1
   db $FE
+=======
+  db $AD
+org $5DFD6F ; @hook module=Core kind=data protected_size=1
+  db $6A
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 endif
 ; Global $EF [world 3:Dungeon] (sprite-relative $7C): [ENABLE_SKY_ROOM_SKY] Aether Spire D8 Slot 1 (sync_style $88): Sheet $01 preserving $078-$07F + 50 literal minish_castle_03.png Celestial Ivory-Marble ashlar wall & corner glyphs in $040-$077.
 if !ENABLE_SKY_ROOM_SKY
 org $5DFC70 ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCF0 ; @hook module=Core kind=data protected_size=1
+<<<<<<< HEAD
   db $B3
 org $5DFD70 ; @hook module=Core kind=data protected_size=1
   db $AF
+=======
+  db $B1
+org $5DFD70 ; @hook module=Core kind=data protected_size=1
+  db $1B
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 endif
 ; Global $F0 [world 3:Dungeon] (sprite-relative $7D): [ENABLE_SKY_ROOM_SKY] Aether Spire D8 Slot 2 (sync_style $88): World-3 $E8 + literal Minish Cap marble door lintels, keystone crests, and seamless marble bombable walls ($2E).
 if !ENABLE_SKY_ROOM_SKY
 org $5DFC71 ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCF1 ; @hook module=Core kind=data protected_size=1
+<<<<<<< HEAD
   db $B8
 org $5DFD71 ; @hook module=Core kind=data protected_size=1
   db $1A
+=======
+  db $B5
+org $5DFD71 ; @hook module=Core kind=data protected_size=1
+  db $86
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 endif
 ; Global $F1 [world 3:Dungeon] (sprite-relative $7E): [ENABLE_SKY_ROOM_SKY] Aether Spire D8 Slot 5 (sync_style $88): Sheet $22 preserving chests/statues/switches + fluted marble door surrounds ($140-$171) and Rm $90 South Fancy Exit columns ($14C-$17F).
 if !ENABLE_SKY_ROOM_SKY
 org $5DFC72 ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCF2 ; @hook module=Core kind=data protected_size=1
+<<<<<<< HEAD
   db $BC
 org $5DFD72 ; @hook module=Core kind=data protected_size=1
   db $4D
+=======
+  db $B9
+org $5DFD72 ; @hook module=Core kind=data protected_size=1
+  db $B9
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 endif
 ; Global $DF [world 2:Special] (sprite-relative $6C): [ENABLE_SKY_OVERWORLD_GRAPHICS] Unified Sky Islands Slot 3 HIGH ($84-$86, $8C-$8F): Minish Cap cloud-cradled cliffs, cumulus bellies, sculpted clouds, inner corners ($8DC/$8F4), sky bridges, and $8C slim bollard; preserves all 9 gED.txt Wind Tribe Ramp B locals.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC40 ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCC0 ; @hook module=Core kind=data protected_size=1
+<<<<<<< HEAD
   db $C0
 org $5DFD40 ; @hook module=Core kind=data protected_size=1
   db $EC
+=======
+  db $BE
+org $5DFD40 ; @hook module=Core kind=data protected_size=1
+  db $58
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 endif
 ; Global $E0 [world 2:Special] (sprite-relative $6D): [ENABLE_SKY_OVERWORLD_GRAPHICS] Unified Sky Islands Slot 4 HIGH ($86 Loomi Sky Village): Azure/Coral/Mint 4x4 Mushroom Cottages, 3x3 Ceramic Pot House, 2x2 Clovers, Blossom Bushes, Stepping Path, Fence, and Signpost.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC41 ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCC1 ; @hook module=Core kind=data protected_size=1
+<<<<<<< HEAD
   db $C4
 org $5DFD41 ; @hook module=Core kind=data protected_size=1
   db $3B
+=======
+  db $C1
+org $5DFD41 ; @hook module=Core kind=data protected_size=1
+  db $A7
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 endif
 ; Global $E1 [world 2:Special] (sprite-relative $6E): [ENABLE_SKY_OVERWORLD_GRAPHICS] Unified Sky Islands Slot 4 HIGH ($84+$85 Wind Tribe Temple & Basin): modular 6x5/8x5 sandstone Temple Facade, stepped Wind Shrine basin rim & $22 stairs, plaza pavers, pillars, and 2x2 Wind Altar.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC42 ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCC2 ; @hook module=Core kind=data protected_size=1
+<<<<<<< HEAD
   db $C8
 org $5DFD42 ; @hook module=Core kind=data protected_size=1
   db $21
+=======
+  db $C5
+org $5DFD42 ; @hook module=Core kind=data protected_size=1
+  db $8D
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 endif
 ; Global $E2 [world 2:Special] (sprite-relative $6F): [ENABLE_SKY_OVERWORLD_GRAPHICS] Unified Sky Islands Slot 7 LOW ($87 Aether Spire): preserves gF1.txt $00..$1F (anim=$59 DMA guard) + $23 void + $27 snow; packs snow-cliff cumulus skirts, bellies, and 4x8 south stairs in $20..$3F.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC43 ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCC3 ; @hook module=Core kind=data protected_size=1
+<<<<<<< HEAD
   db $CB
 org $5DFD43 ; @hook module=Core kind=data protected_size=1
   db $51
+=======
+  db $C8
+org $5DFD43 ; @hook module=Core kind=data protected_size=1
+  db $BD
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 endif
 ; Global $FD [world 2:Special] (sprite-relative $8A): [ENABLE_SKY_OVERWORLD_GRAPHICS] Unified Sky Islands Slot 4 HIGH ($87 Aeranima Tower Bank B): dedicated $87 Aeranima Tower HI chars (walls, balconies, turrets, crown, grand stairs).
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC5E ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCDE ; @hook module=Core kind=data protected_size=1
+<<<<<<< HEAD
   db $CE
 org $5DFD5E ; @hook module=Core kind=data protected_size=1
   db $35
+=======
+  db $CB
+org $5DFD5E ; @hook module=Core kind=data protected_size=1
+  db $A1
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 endif
 ; Global $FE [world 2:Special] (sprite-relative $8B): [ENABLE_SKY_OVERWORLD_GRAPHICS] Unified Sky Islands Slot 5 HIGH ($87 Aeranima Tower Bank C): preserves 7 retained Turtle-Rock gEF.txt locals + remaining Aeranima Tower HI chars.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC5F ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCDF ; @hook module=Core kind=data protected_size=1
+<<<<<<< HEAD
   db $D2
 org $5DFD5F ; @hook module=Core kind=data protected_size=1
   db $5F
+=======
+  db $CF
+org $5DFD5F ; @hook module=Core kind=data protected_size=1
+  db $CB
+>>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
 endif
 pullpc

@@ -660,6 +660,10 @@ PendingSupplyAction      = $0434
 ; the text shade ends at $7FF367, the 2P PoC starts at $7FF400).
 !DreamWisdom_SubCaptain = $D1
 !DreamWisdom_SubFarore  = $D2
+; Transient D3 exit-message queue. TextShade reserves through $7FF367;
+; dream scene state begins at $7FF370. No SRAM or shared Lyra/BossKit scratch.
+D3Prison_ExitMessage = $7FF368 ; word: $D355 only after completed escape
+!D3_PRISON_ASM_LINKED = 1
 DreamWisdom_Marker   = $7FF370 ; word: $D1A5 while the scene owns Link (garbage-safe)
 DreamWisdom_Watchdog = $7FF372 ; word
 DreamWisdom_Save99   = $7FF374 ; $99,$9A,$9C,$9D,$9E during the flash

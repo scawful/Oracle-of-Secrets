@@ -224,6 +224,11 @@ JabuWater_Bank2C_Before = pc()
 incsrc "Dungeons/jabu_water_control.asm"
 assert pc() == JabuWater_Bank2C_Before, "jabu_water_control consumed bank $2C"
 
+; D3 Kalyxo Castle prison sequence owns bank $73 tail ($73E000..$73FFFF); 0 B in $2C.
+D3Prison_Bank2C_Before = pc()
+incsrc "Dungeons/d3_prison.asm"
+assert pc() == D3Prison_Bank2C_Before, "d3_prison consumed bank $2C"
+
 assert pc() <= $2CF700 ; Somaria internal-landing helper owns the fixed tail
 print "End of dungeons.asm               ", pc
 

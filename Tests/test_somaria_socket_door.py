@@ -42,8 +42,7 @@ ALLOWED_OPERANDS = {0x001B, 0x0646, 0x0308, 0x03F4, 0x0C4A, 0x0394, 0x03C5,
 ALLOCATION_START = 0x2CFD00
 ALLOCATION_END = 0x2CFE00
 LEGACY_HOOK_ORGS = ["org $01CC18 : JML CustomTag",
-                    "org $01CC10 : JML RoomTag_MinishShutterDoor",
-                    "org $01CC04 : JML RoomTag_MinishSwitch"]
+                    "org $01CC10 : JML RoomTag_MinishShutterDoor"]
 GATEWAY_ADDRESS = 0x01CC89
 GATEWAY_ORG = f"org ${GATEWAY_ADDRESS:06X} : JML {ROUTINE}"
 GATEWAY_BOUND = "assert pc() == $01CC8D"
