@@ -997,9 +997,13 @@ def audit_cliff_tile8_patterns(
     }
 
     tile16_checks: list[dict[str, Any]] = []
+    has_7c2_bug = False
+    has_7c3_bug = False
+    has_cave_mix = False
     if len(t16) > 0xDFC:
         c7c2 = _c(t16[0x7C2])
         if c7c2 == [0x053, 0x054, 0x043, 0x064]:
+            has_7c2_bug = True
             tile16_checks.append({
                 "code": "SNOW-T16-7C2-BL",
                 "severity": "ERROR",
@@ -1010,24 +1014,26 @@ def audit_cliff_tile8_patterns(
             })
         c7c3 = _c(t16[0x7C3])
         if c7c3 == [0x054, 0x043, 0x043, 0x044]:
+            has_7c3_bug = True
             tile16_checks.append({
                 "code": "SNOW-T16-7C3-SCRAMBLED",
                 "severity": "ERROR",
                 "tile16": "0x7C3",
                 "quadrants": [f"0x{x:03X}" for x in c7c3],
-                "expected": ["0x053", "0x054", "0x063", "0x064"],
+                "expected": ["0x063", "0x064", "0x040", "0x041"],
                 "message": "0x7C3 quadrants [054,043/043,044] scramble Row 2 Right & Row 1 Left diagonally (internal V-seam diff 13/16)",
             })
         cdfb = _c(t16[0xDFB])
         cdfc = _c(t16[0xDFC])
-        if cdfb[:2] == [0x043, 0x044] and cdfc[:2] == [0x053, 0x054]:
+        if cdfb[:2] != cdfc[:2]:
+            has_cave_mix = True
             tile16_checks.append({
                 "code": "SNOW-CAVE-HEADER-MIX",
                 "severity": "WARN",
                 "tile16": "0xDFB/0xDFC",
                 "quadrants": [f"0x{x:03X}" for x in cdfb[:2] + cdfc[:2]],
-                "expected": ["0x053", "0x054", "0x053", "0x054"],
-                "message": "Cave top pair 0xDFB [043,044] uses PW Row 1 while adjacent 0xDFC [053,054] uses PW Row 2",
+                "expected": ["0x043", "0x044", "0x043", "0x044"],
+                "message": "Cave top pair 0xDFB uses different upper rock chars than adjacent 0xDFC",
             })
 
     for m in target_maps:
@@ -1074,12 +1080,14 @@ def audit_cliff_tile8_patterns(
                     if (t == 0x0C9 and e == 0x158) or (t == 0x158 and e == 0x0C9):
                         emit("STRATA-H-MISMATCH", "INFO", x, y, t, f"${m:02X}({x},{y}): horizontal strata shift 0x{t:03X}|0x{e:03X} across column boundary")
                 else:
-                    if t == 0x7C3:
+                    if t == 0x7C3 and has_7c3_bug:
                         emit("SNOW-WALL-0X7C3", "WARN", x, y, t, f"${m:02X}({x},{y}): scrambled 0x7C3 tile ([054,043/043,044]) on Snowpeak wall")
-                    elif t == 0x7C2:
+                    elif t == 0x7C2 and has_7c2_bug:
                         emit("SNOW-WALL-0X7C2", "INFO", x, y, t, f"${m:02X}({x},{y}): broken-BL 0x7C2 tile ([053,054/043,064]) on Snowpeak wall")
-                    if t == 0xDFB and e == 0xDFC:
-                        emit("SNOW-CAVE-HEADER-MIX", "WARN", x, y, t, f"${m:02X}({x},{y}): cave top 0xDFB|0xDFC mixes PW Row 1 [043,044] beside Row 2 [053,054]")
+                    if t == 0xDFB and e == 0xDFC and has_cave_mix:
+                        emit("SNOW-CAVE-HEADER-MIX", "WARN", x, y, t, f"${m:02X}({x},{y}): cave top 0xDFB|0xDFC mixes PW Row 1 beside PW Row 2")
+                    if t in (0x7CA, 0x7C2, 0x7C3, 0x0C9) and s == t:
+                        emit("SNOW-STRATA-NONALT", "INFO", x, y, t, f"${m:02X}({x},{y}): Snowpeak cliff 0x{t:03X} repeated vertically without alternating")
 
     top_maps = [
         {"map": m_hex, "total": sum(cnt.values()), "by_code": dict(sorted(cnt.items()))}

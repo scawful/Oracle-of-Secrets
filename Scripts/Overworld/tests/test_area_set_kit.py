@@ -19,11 +19,14 @@ import check_overworld_seams as cos  # noqa: E402
 
 
 LIVE_ROM = Path("/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/rom")
+PRE_CLIFF_FIX_BACKUP = Path("/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/backups/rom.pre-lw-cliff-20-fixes-ec92ae1e.sfc")
 BASE_SCRATCH_ROM = Path("/Users/scawful/src/hobby/oracle-of-secrets-scratch/glacia-twinrova-swarm-20261123/snowpeak_redesign/base_14b40265.sfc")
 PROTO_V2_ROM = Path("/Users/scawful/src/hobby/oracle-of-secrets-scratch/glacia-twinrova-swarm-20261123/snowpeak_redesign/snowpeak_volcanic_proto_v2.sfc")
 
 
 def _active_rom() -> Path:
+    if LIVE_ROM.is_file():
+        return LIVE_ROM
     if BASE_SCRATCH_ROM.is_file():
         return BASE_SCRATCH_ROM
     return LIVE_ROM
@@ -124,10 +127,37 @@ class AreaSetKitTests(unittest.TestCase):
         self.assertIn("SHAPE-DOWNGRADE", dw_codes)
         self.assertGreater(dw_rep["summary"]["error_count"], 0)
 
-    def test_kalyxo_snowpeak_cliff_audit_finds_verified_baseline_defects(self) -> None:
-        rep = ask.audit_kalyxo_snowpeak_cliffs(self.base_bytes)
-        self.assertGreaterEqual(rep["summary"]["scanned_map_count"], 35)
-        codes = {f["code"] for f in rep["findings"]}
+    def test_kalyxo_snowpeak_cliff_audit_is_clean_on_live_and_catches_synthetic_defects(self) -> None:
+        live_rep = ask.audit_kalyxo_snowpeak_cliffs(self.base_bytes)
+        self.assertGreaterEqual(live_rep["summary"]["scanned_map_count"], 35)
+        self.assertEqual(live_rep["summary"]["error_count"], 0, live_rep["findings"])
+        self.assertEqual(live_rep["summary"]["warning_count"], 0, live_rep["findings"])
+
+        # Deterministically verify all 6 structural error/warning detectors via in-memory screen overrides.
+        ctx = cos.OverworldContext(self.base_bytes)
+        mutated = {m: [list(r) for r in ctx.screen_grid(m)] for m in (0x03, 0x04, 0x0D, 0x0F, 0x17)}
+        mutated[0x03][24][4] = 0x0CE
+        mutated[0x03][25][4] = 0x0D3   # CLIFF-CAP-ORDER
+        mutated[0x0D][0][18] = 0x7C2   # CLIFF-BIOME-LEAK
+        mutated[0x17][15][31] = 0x0C9  # CLIFF-UNFOOTED-BOTTOM above 0x152
+        mutated[0x17][16][31] = 0x152
+        mutated[0x0F][3][24] = 0x034   # CLIFF-SIDE-UNLIPPED against 0x158
+        mutated[0x0F][3][25] = 0x158
+        mutated[0x04][2][21] = 0x152   # CLIFF-EAST-LIP-MISSING-15B + CLIFF-CREST-UNPAIRED
+        mutated[0x04][2][22] = 0x0D5
+        mutated[0x04][2][23] = 0x7B9
+
+        orig_cls = cos.OverworldContext
+
+        class PatchedCtx(orig_cls):  # type: ignore[misc]
+            def screen_grid(self, map_id: int) -> list[list[int]]:
+                if map_id in mutated:
+                    return mutated[map_id]
+                return super().screen_grid(map_id)
+
+        with mock.patch.object(ask.cos, "OverworldContext", PatchedCtx):
+            syn_rep = ask.audit_kalyxo_snowpeak_cliffs(self.base_bytes)
+        codes = {f["code"] for f in syn_rep["findings"]}
         self.assertTrue(
             {
                 "CLIFF-CAP-ORDER",
@@ -139,9 +169,6 @@ class AreaSetKitTests(unittest.TestCase):
             }.issubset(codes),
             codes,
         )
-        # Paired spurs ($05 30,11; $07 30,12; $07 1,20) must not be flagged; only $04(23,2).
-        crest_locs = {(f["map_id"], f["x"], f["y"]) for f in rep["findings"] if f["code"] == "CLIFF-CREST-UNPAIRED"}
-        self.assertEqual(crest_locs, {(0x04, 23, 2)})
 
     def test_tile8_cliff_pattern_audit(self) -> None:
         rep8 = ask.audit_cliff_tile8_patterns(self.base_bytes)
@@ -160,10 +187,11 @@ class AreaSetKitTests(unittest.TestCase):
         self.assertEqual(rep8["seam_scores"]["kalyxo_0x3B"]["bad_158_above_0E3"], 11)
         self.assertEqual(rep8["seam_scores"]["snowpeak_0x2D"]["internal_7C3_scrambled"], 13)
 
-    def test_fix_lw_cliff_errors_plan_matches_baseline(self) -> None:
+    @unittest.skipUnless(PRE_CLIFF_FIX_BACKUP.is_file(), "Requires pre-cliff-fix backup ROM")
+    def test_fix_lw_cliff_errors_plan_matches_pre_fix_backup(self) -> None:
         import fix_lw_cliff_errors as flce
 
-        plan = flce.build_fix_plan(self.base_bytes)
+        plan = flce.build_fix_plan(PRE_CLIFF_FIX_BACKUP.read_bytes())
         self.assertEqual(len(plan), 24)
         parents = {(item["map_id"], item["parent"], item["area_x"], item["area_y"]) for item in plan}
         self.assertIn((0x01, 0x00, 62, 31), parents)
