@@ -100,5 +100,39 @@ class LivePullerTests(unittest.TestCase):
             self.assertTrue(Path(seen["live_frame"]["image"]).exists())
 
 
+class SubmitRecordTests(unittest.TestCase):
+    def test_record_keeps_dispatcher_host_so_a_dead_dispatcher_shows_orphaned(self):
+        import socket
+        with tempfile.TemporaryDirectory() as tmp:
+            os.environ["OOS_NATIVE_SESSIONS_DIR"] = str(Path(tmp) / "records")
+            try:
+                farm = load("farm_test4", REPO / "Scripts/Farm/farm.py")
+                rom = Path(tmp) / "t.sfc"
+                rom.write_bytes(b"rom")
+                seen = {}
+
+                def fake_run_once(h, job, local, attempt, wait, log, host=""):
+                    seen.update(farm.records.load(job["id"]))
+                    raise KeyboardInterrupt  # dispatcher dies mid-job
+
+                farm.run_once = fake_run_once
+                farm.records.finish = lambda *a, **k: None  # a hard kill skips teardown
+                args = farm.main.__globals__["argparse"].Namespace(
+                    command=["--", "true"], host="mm", owner="unit", purpose="crash", rom=str(rom),
+                    battery=None, file=[], deadline=60, stall=30, wait=1, retries=0,
+                    run_dir=str(Path(tmp) / "run"), realtime=False)
+                with self.assertRaises(KeyboardInterrupt):
+                    farm.cmd_submit(args)
+                self.assertEqual(seen["host"], socket.gethostname())
+                self.assertEqual(seen["farm_host"], "mm")
+                self.assertEqual(seen["lane"], "farm:mm")
+                self.assertEqual(seen["state"], "running")
+                farm.records.update(seen["id"], lambda r: r.update(pid=2**22 + 12345))  # no such pid
+                shown = {r["id"]: r["shown_state"] for r in farm.records.records()}
+                self.assertEqual(shown[seen["id"]], "orphaned")
+            finally:
+                os.environ.pop("OOS_NATIVE_SESSIONS_DIR", None)
+
+
 if __name__ == "__main__":
     unittest.main()

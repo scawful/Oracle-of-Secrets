@@ -225,7 +225,9 @@ def cmd_submit(args) -> int:
 
     records.start(job_id, owner=args.owner, purpose=args.purpose, lane=f"farm:{args.host}",
                   run_dir=local, deadline=args.deadline, pid=os.getpid())
-    records.update(job_id, lambda r: r.update(host=args.host, log=str(local / "farm.log")))
+    # `host` stays this Mac: `pid` is this dispatcher, so the dashboard and `native_session.py gc`
+    # can see a crashed farm.py and stop showing the job as running. The farm host is `farm_host`.
+    records.update(job_id, lambda r: r.update(farm_host=args.host, log=str(local / "farm.log")))
     records.set_state(job_id, "running")
     attempts = []
     result = {}
