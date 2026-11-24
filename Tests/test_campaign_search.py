@@ -1,0 +1,112 @@
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Scripts" / "QA"))
+
+from campaign_search import plan
+
+
+class Maze:
+    rom_bytes = b"ROM"
+    rom_sha256 = "fixture"
+
+    def __init__(self, *_args, lakesnes_dir=None):
+        self.x = self.y = 64
+        self.module = 9
+        self.frames_run = 0
+        self.directory = lakesnes_dir
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        pass
+
+    def probe(self):
+        return {"indoors": 0, "area": 1, "room": 0, "x": self.x, "y": self.y,
+                "module": self.module, "sub": 0, "bright_q": 15, "msg_sub": 0}
+
+    def save_state(self):
+        return bytes((self.x, self.y, self.module))
+
+    def load_state(self, state):
+        self.x, self.y, self.module = state
+
+    def step(self, frames, button=""):
+        self.frames_run += frames
+        for _ in range(frames):
+            if button == "UP":
+                self.y = max(40, self.y - 1)
+            elif button == "DOWN":
+                self.module = 0x0E
+            elif button == "RIGHT" and (self.y <= 40 or self.x > 80):
+                self.x += 1
+
+
+class Crossing(Maze):
+    def probe(self):
+        observed = super().probe()
+        if self.x >= 80:
+            observed["area"] = 2
+        if self.y <= 40:
+            observed["area"] = 3
+        return observed
+
+    def step(self, frames, button=""):
+        if button == "RIGHT":
+            self.x += frames
+            self.frames_run += frames
+        else:
+            super().step(frames, button)
+
+
+class CampaignSearchTest(unittest.TestCase):
+    @patch("campaign_search.LakeSnesRuntime", side_effect=Maze)
+    def test_detour_replays_with_no_live_frames_or_restore(self, factory):
+        live = Maze()
+        lakesnes_dir = Path("/example/private-lakesnes")
+        with patch.object(live, "load_state", side_effect=AssertionError("live rewind")):
+            result = plan(live, {"kind": "waypoint", "x": 104, "y": 40, "tolerance": 1},
+                          lakesnes_dir=lakesnes_dir)
+        factory.assert_called_once_with(live.rom_bytes, lakesnes_dir=lakesnes_dir)
+        self.assertEqual(live.frames_run, 0)
+        self.assertEqual(live.probe()["x"], 64)
+        self.assertEqual(result["status"], "reached")
+        self.assertEqual([step["action"] for step in result["inputs"]], ["up", "right"])
+        for step in result["inputs"]:
+            live.step(step["hold_frames"], step["action"].upper())
+            live.step(step["release_frames"])
+            self.assertEqual(live.probe(), step["expected"])
+
+    @patch("campaign_search.LakeSnesRuntime", side_effect=Maze)
+    def test_exhausted_budget_does_not_return_partial_unmeasured_input(self, _factory):
+        result = plan(Maze(), {"kind": "waypoint", "x": 112, "y": 64},
+                      max_branches=4, max_frames=23, max_checkpoint_bytes=3)
+        self.assertEqual(result["status"], "exhausted")
+        self.assertFalse(result["inputs"])
+        self.assertEqual(result["evidence"]["reason"], "frame_budget")
+        self.assertLessEqual(result["evidence"]["frames"], 23)
+        self.assertLessEqual(result["evidence"]["peak_checkpoint_bytes"], 3)
+
+    @patch("campaign_search.LakeSnesRuntime", side_effect=Crossing)
+    def test_transition_accepts_only_the_requested_settled_area(self, _factory):
+        goal = {"kind": "transition", "x": 80, "y": 64, "direction": "right",
+                "scope": {"indoors": 0, "area": 1}, "destination": {"indoors": 0, "area": 2}}
+        result = plan(Crossing(), goal)
+        self.assertEqual(result["status"], "reached")
+        self.assertEqual(result["inputs"][0]["action"], "right")
+        self.assertEqual(result["inputs"][0]["expected"]["area"], 2)
+        self.assertGreater(result["evidence"]["branches"], 1)
+
+    @patch("campaign_search.LakeSnesRuntime", side_effect=Maze)
+    def test_dialogue_branch_is_discarded_even_if_held_toward_goal(self, _factory):
+        result = plan(Maze(), {"kind": "waypoint", "x": 64, "y": 106},
+                      max_branches=8)
+        self.assertEqual(result["status"], "exhausted")
+        self.assertFalse(result["inputs"])
+
+
+if __name__ == "__main__":
+    unittest.main()
