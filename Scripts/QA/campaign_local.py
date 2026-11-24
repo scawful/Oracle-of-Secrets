@@ -23,11 +23,11 @@ _CACHED = {
 }
 
 
-def _lms(*args: str) -> str:
+def _lms(*args: str, timeout: float = 80) -> str:
     executable = shutil.which("lms") or str(Path.home() / ".lmstudio/bin/lms")
     try:
         completed = subprocess.run(
-            [executable, *args], check=True, capture_output=True, text=True, timeout=80,
+            [executable, *args], check=True, capture_output=True, text=True, timeout=timeout,
         )
     except (OSError, subprocess.SubprocessError) as error:
         raise CampaignModelError(f"LM Studio {args[0]} failed: {error}") from error
@@ -160,3 +160,42 @@ def managed_model(
             if not _wait_for(lambda: not _loaded(identifier)):
                 raise CampaignModelError(f"LM Studio still has {identifier} loaded")
         _remove_owned(registration, links)
+
+
+ADVISOR_MODEL = "oracle-tools-7b"
+
+
+@contextmanager
+def managed_advisor(endpoint: str, deadline: float) -> Iterator[str]:
+    """Own one short-lived Oracle Tools load on the existing LM Studio server."""
+    if _loopback_endpoint(endpoint) != _loopback_endpoint(DEFAULT_ENDPOINT):
+        raise CampaignModelError("auto consultation requires the local LM Studio endpoint")
+    identifier = f"oracle-consult-7b-{uuid.uuid4().hex[:12]}"
+    loading_started = False
+
+    def remaining() -> float:
+        seconds = deadline - time.monotonic()
+        if seconds < 2.0:
+            raise CampaignModelError("insufficient time to load a local advisor")
+        return seconds
+
+    try:
+        models = json.loads(_lms("ls", "--json", timeout=remaining() - 1.5))
+        if not isinstance(models, list) or not any(
+                isinstance(row, dict) and row.get("modelKey") == ADVISOR_MODEL
+                and row.get("deviceIdentifier") is None for row in models):
+            raise CampaignModelError("registered local Oracle Tools 7B is unavailable")
+        load_timeout = remaining() - 1.5
+        loading_started = True
+        _lms("load", ADVISOR_MODEL, "--identifier", identifier,
+             "--context-length", "4096", "--parallel", "1", "--ttl", "60", "--yes",
+             timeout=load_timeout)
+        yield identifier
+    finally:
+        if loading_started:
+            # A timed-out CLI may still have started the server-side load.
+            # Only address our own ID; the short TTL bounds any delayed load.
+            try:
+                _lms("unload", identifier, timeout=1.0)
+            except CampaignModelError:
+                pass

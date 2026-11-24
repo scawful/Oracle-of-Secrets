@@ -82,3 +82,26 @@ class CampaignLocalModelTest(unittest.TestCase):
             local._remove_owned(registration, {owned: target})
         self.assertTrue(owned.is_symlink())
         self.assertTrue((registration / "unrelated").is_file())
+
+    def test_registered_advisor_uses_unique_bounded_instance_and_cleans_up(self):
+        catalog = '[{"modelKey":"oracle-tools-7b","deviceIdentifier":null}]'
+        with patch.object(local, "_lms", side_effect=[catalog, "", ""]) as lms:
+            with local.managed_advisor(local.DEFAULT_ENDPOINT, local.time.monotonic() + 8) as model:
+                self.assertTrue(model.startswith("oracle-consult-7b-"))
+        inventory, load, unload = lms.call_args_list
+        self.assertEqual(inventory.args, ("ls", "--json"))
+        self.assertEqual(load.args[:4], ("load", "oracle-tools-7b", "--identifier", model))
+        self.assertLess(load.kwargs["timeout"], 7)
+        self.assertEqual(unload.args, ("unload", model))
+
+    def test_advisor_skips_load_for_insufficient_time_missing_model_or_remote_endpoint(self):
+        with patch.object(local, "_lms", return_value="[]") as lms:
+            for endpoint, budget, message in (
+                (local.DEFAULT_ENDPOINT, 1, "insufficient time"),
+                ("http://localhost:9999/v1", 8, "local LM Studio endpoint"),
+                (local.DEFAULT_ENDPOINT, 8, "unavailable"),
+            ):
+                with self.subTest(message=message), self.assertRaisesRegex(CampaignModelError, message):
+                    with local.managed_advisor(endpoint, local.time.monotonic() + budget):
+                        self.fail("unexpected advisor")
+        self.assertEqual(lms.call_count, 1)

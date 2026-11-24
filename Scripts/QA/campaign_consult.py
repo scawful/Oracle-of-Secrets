@@ -11,8 +11,9 @@ from pathlib import Path
 from time import monotonic
 
 if __package__:
-    from . import campaign_model, campaign_progression, campaign_report as report
+    from . import campaign_local, campaign_model, campaign_progression, campaign_report as report
 else:
+    import campaign_local
     import campaign_model
     import campaign_progression
     import campaign_report as report
@@ -172,7 +173,7 @@ def measured_choices(rows: list[dict]) -> dict:
     return options
 
 def add_options(parser) -> None:
-    parser.add_argument("--consult-model", help="Opt in to an informed-only local advisor model")
+    parser.add_argument("--consult-model", help="Informed-only local model ID or auto for Oracle Tools 7B")
     parser.add_argument("--consult-endpoint", help="Advisor HTTP loopback endpoint (default: port 1234)")
     parser.add_argument("--consult-on-beat-start", action="store_true",
                         help="Ask once when entering a new observed chapter")
@@ -196,11 +197,13 @@ def config_from_args(args) -> dict | None:
     if args.mode != "informed":
         raise ValueError("Local consultation requires informed mode")
     model = args.consult_model.strip()
-    if not model or len(model) > 160 or model == getattr(args, "model", ""):
+    if not model or len(model) > 160 or (model != "auto" and model == getattr(args, "model", "")):
         raise ValueError("Choose a distinct local advisor model")
     endpoint = args.consult_endpoint or "http://127.0.0.1:1234/v1"
     try:
-        campaign_model._loopback_endpoint(endpoint)
+        address = campaign_model._loopback_endpoint(endpoint)
+        if model == "auto" and address != campaign_model._loopback_endpoint(campaign_local.DEFAULT_ENDPOINT):
+            raise ValueError("auto consultation requires the local LM Studio endpoint")
     except campaign_model.CampaignModelError as error:
         raise ValueError(str(error)) from error
     stalls = 3 if args.consult_stall_decisions is None else args.consult_stall_decisions
@@ -263,7 +266,8 @@ def next_decision(policy: dict, memory: dict, steps: list[dict], current: dict, 
                   choices: dict | None = None) -> tuple[dict | None, dict | None]:
     """Return a one-input alternate and its receipt, or resume the normal policy."""
     cfg = policy.get("consult")
-    if (not cfg or policy.get("mode") != "informed" or not quiet_floor(current)
+    if (not cfg or (cfg["model"] == "auto" and choices is None)
+            or policy.get("mode") != "informed" or not quiet_floor(current)
             or baseline.get("status") == "reached"
             or (baseline.get("status") != "blocked" and baseline.get("skill") != "walk")):
         return None, None
@@ -333,9 +337,24 @@ def next_decision(policy: dict, memory: dict, steps: list[dict], current: dict, 
                 details["selection_source"] = "only_measured_route"
             else:
                 request_started = monotonic()
-                option, selected = choose_route(data, options, endpoint=cfg["endpoint"],
-                                                 model=cfg["model"], timeout=remaining)
-                details["request_seconds"] = round(monotonic() - request_started, 4)
+                if cfg["model"] == "auto":
+                    deadline = request_started + remaining
+                    with campaign_local.managed_advisor(cfg["endpoint"], deadline) as model:
+                        details["resolved_model"] = campaign_local.ADVISOR_MODEL
+                        details["model_instance"] = model
+                        details["load_seconds"] = round(monotonic() - request_started, 4)
+                        request_timeout = deadline - monotonic() - 1.0
+                        if request_timeout < 0.5:
+                            raise campaign_model.CampaignModelError("advisor load exhausted the request budget")
+                        invocation_started = monotonic()
+                        option, selected = choose_route(data, options, endpoint=cfg["endpoint"],
+                                                         model=model, timeout=request_timeout)
+                        details["request_seconds"] = round(monotonic() - invocation_started, 4)
+                    details["managed_seconds"] = round(monotonic() - request_started, 4)
+                else:
+                    option, selected = choose_route(data, options, endpoint=cfg["endpoint"],
+                                                     model=cfg["model"], timeout=remaining)
+                    details["request_seconds"] = round(monotonic() - request_started, 4)
                 details["selection_source"] = "local_model"
         except (RuntimeError, OSError, ValueError) as error:
             details.update(status="fallback_error", error=str(error)[:240])

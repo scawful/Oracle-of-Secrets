@@ -170,6 +170,30 @@ class CampaignConsultTest(unittest.TestCase):
                 self.assertEqual(evidence["status"], "fallback_budget")
                 chat.assert_not_called()
 
+    def test_auto_loads_only_for_measured_ambiguity(self):
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            run, last, policy = self.runtime_fixture(folder)
+            policy["consult"]["model"] = "auto"
+            row = dict(action="right", hold_frames=6, release_frames=2, dx=9, dy=0)
+            other = row | {"action": "up", "dx": 0, "dy": -9}
+            with (patch.object(consult.campaign_local, "managed_advisor") as advisor,
+                  patch.object(consult.campaign_model, "chat_json",
+                               return_value={"choice": "route2"}) as chat):
+                advisor.return_value.__enter__.return_value = "owned-test-advisor"
+                args = (policy, {}, run["steps"], last)
+                opts = dict(baseline={"status": "blocked"}, out=folder, seconds_left=9)
+                self.assertEqual(consult.next_decision(*args, **opts), (None, None))
+                self.assertIsNotNone(consult.next_decision(*args, **opts, choices=lambda: [row])[0])
+                advisor.assert_not_called()
+                action, evidence = consult.next_decision(policy, {}, run["steps"], last, **opts,
+                                                         choices=lambda: [row, other])
+            self.assertEqual(action["action"], "up")
+            self.assertEqual(evidence["resolved_model"], "oracle-tools-7b")
+            self.assertEqual(chat.call_args.kwargs["model"], "owned-test-advisor")
+            self.assertLess(chat.call_args.kwargs["timeout"], 7)
+            advisor.return_value.__exit__.assert_called_once()
+
     def test_config_rejects_nonloopback_or_first_time_and_forwards_only_opt_in(self):
         parser = argparse.ArgumentParser()
         parser.add_argument("--mode", default="informed")
