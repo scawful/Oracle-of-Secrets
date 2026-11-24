@@ -192,3 +192,76 @@ def origins_pearl(runtime, state, live, remaining_frames):
                 return blocked("origins_west_portal_did_not_restore_form")
         live["stage"] = stage + 1
         live.pop("cursor", None)
+
+
+RETURN_WAYPOINTS = {
+    0: ((2720, 136), (2728, 136)),
+    2: ((2936, 136), (2936, 288), (2936, 440)),
+}
+RETURN_PULSES = {
+    1: ((("down", 24), ("neutral", 60), ("up", 26), ("right", 112), ("neutral", 120)),
+        "Shrink at the west portal and cross back to the east room."),
+    3: ((("down", 90), ("neutral", 260)), "Leave by the south entrance."),
+}
+
+
+def origins_exit(runtime, state, live, remaining_frames):
+    """Leave the shrine after earning the Moon Pearl. Persist a separate `live`."""
+    def blocked(reason):
+        return {"status": "blocked", "reason": reason}
+
+    if live.get("complete"):
+        return None
+    if (runtime.rom_sha256 != HARBOR_R7_SHA256 or not runtime.u8(MOON_PEARL)
+            or state["game_state"] != 2):
+        return blocked("origins_exit_progression_changed") if "stage" in live else None
+    if "stage" not in live:
+        if (not settled(state) or not matches_scope(state, SHRINE)
+                or runtime.u16(ENTRANCE) != 0x76 or not near(state, (2680, 136), 8)):
+            return None
+        live["stage"] = 0
+    if remaining_frames <= 0:
+        return None
+    if state["msg_sub"] or state["module"] not in (0x07, 0x08, 0x09, 0x0F, 0x10):
+        return blocked("origins_exit_interrupted")
+
+    while True:
+        stage = live["stage"]
+        cursor = live.get("cursor", 0)
+        if settled(state) and not matches_scope(state, SHRINE):
+            if stage != 3 or not matches_scope(state, ABYSS):
+                return blocked("origins_exit_left_expected_scene")
+        if stage in RETURN_WAYPOINTS:
+            points = RETURN_WAYPOINTS[stage]
+            if cursor < len(points):
+                x, y = points[cursor]
+                goal = {"kind": "waypoint", "x": x, "y": y, "tolerance": 4, "scope": SHRINE}
+                move = choose_action(runtime, goal, live.setdefault("motor", {}),
+                                     remaining_frames=remaining_frames)
+                if move["status"] == "running":
+                    return control(move["action"], "leave the Shrine of Origins",
+                                   "Return through the shrine toward the entrance.",
+                                   "Reach the next waypoint.", move["hold_frames"],
+                                   move["release_frames"], waypoint=[x, y], motion=move["evidence"])
+                if move["status"] != "reached":
+                    return move
+                live["cursor"] = cursor + 1
+                continue
+            live.pop("motor", None)
+            if stage == 2 and runtime.u8(FORM) != ABYSS_FORM:
+                return blocked("origins_exit_east_portal_did_not_restore_form")
+        else:
+            sequence, cue = RETURN_PULSES[stage]
+            if cursor < len(sequence):
+                return timed_pulse(live, sequence, remaining_frames, "leave the Shrine of Origins",
+                                   cue, "Confirm the return passage or exterior landing.")
+            if stage == 1:
+                if not settled(state) or not near(state, (2856, 120), 8) or runtime.u8(FORM) != MINISH:
+                    return blocked("origins_exit_return_passage_incomplete")
+            else:
+                if not settled(state) or not matches_scope(state, ABYSS) or not near(state, (200, 235), 8):
+                    return blocked("origins_expected_shrine_exit_missing")
+                live["complete"] = True
+                return None
+        live["stage"] = stage + 1
+        live.pop("cursor", None)

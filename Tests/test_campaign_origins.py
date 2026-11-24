@@ -6,7 +6,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Scripts" / "QA"))
 
 from campaign_intro import HARBOR_R7_SHA256
-from campaign_origins import ENTRANCE, FORM, MINISH, MOON_PEARL, OWL_FLAGS, origins_approach, origins_pearl
+from campaign_origins import ENTRANCE, FORM, MINISH, MOON_PEARL, OWL_FLAGS, origins_approach, origins_exit, origins_pearl
 
 
 class Runtime:
@@ -66,6 +66,21 @@ class OriginsApproachTest(unittest.TestCase):
         self.assertFalse(memory.get("complete"))
         self.assertIsNone(origins_pearl(runtime, chest, memory, 20))
         self.assertTrue(memory["complete"])
+
+
+    def test_exit_requires_pearl_and_observed_exterior_landing(self):
+        runtime = Runtime()
+        runtime.flags[ENTRANCE] = 0x76
+        chest = {"indoors": 1, "area": 0, "room": 5, "x": 2680, "y": 136,
+                 "module": 7, "sub": 0, "bright_q": 15, "msg_sub": 0, "game_state": 2}
+        self.assertIsNone(origins_exit(runtime, chest, {}, 240))
+        runtime.flags[MOON_PEARL] = 1
+        live = {"stage": 3, "cursor": 2}
+        self.assertEqual(origins_exit(runtime, chest, live, 240)["reason"],
+                         "origins_expected_shrine_exit_missing")
+        exterior = {**chest, "indoors": 0, "area": 0x40, "x": 200, "y": 235, "module": 9}
+        self.assertIsNone(origins_exit(runtime, exterior, live, 240))
+        self.assertTrue(live["complete"])
 
 
 if __name__ == "__main__":
