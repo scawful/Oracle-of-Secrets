@@ -50,6 +50,42 @@ def _set_chest_item_cas(buf: bytearray, idx: int, expect_room: int, expect_item:
     return "applied"
 
 
+def _swap_allowed_sprites_cas(
+    buf: bytearray,
+    rid: int,
+    *,
+    allowed_coords: set[tuple[int, int]],
+    expect_id: int,
+    new_id: int,
+) -> str:
+    """Swap all expect_id sprites at allowed_coords in rid -> new_id with fail-closed checks."""
+    ptr = struct.unpack_from("<H", buf, sdo.SPRITE_PTR_TABLE_PC + rid * 2)[0]
+    pc = 0x048000 + (ptr - 0x8000) + 1
+    matched = 0
+    changed = 0
+    while buf[pc] != 0xFF:
+        b0, b1, b2 = buf[pc], buf[pc + 1], buf[pc + 2]
+        if b0 in (0xFE, 0xFD) and b2 == 0xE4:
+            pc += 3
+            continue
+        coord = (b1 & 0x1F, b0 & 0x1F)
+        if b2 == expect_id and coord not in allowed_coords:
+            raise ValueError(
+                f"Room 0x{rid:03X} has unexpected 0x{expect_id:02X} outside allowed coords at {coord}"
+            )
+        if coord in allowed_coords and b2 in (expect_id, new_id):
+            matched += 1
+            if b2 == expect_id:
+                buf[pc + 2] = new_id & 0xFF
+                changed += 1
+        pc += 3
+    if matched == 0:
+        raise ValueError(
+            f"Room 0x{rid:03X} missing sprite 0x{expect_id:02X}/0x{new_id:02X} at {sorted(allowed_coords)}"
+        )
+    return "applied" if changed else "already_applied"
+
+
 def _swap_sprite_id_cas(
     buf: bytearray,
     rid: int,
@@ -113,10 +149,21 @@ def stage_audit_fixes(source_rom: Path, manifest_path: Path, work_dir: Path, z3e
 
     actions: list[dict[str, str]] = []
 
-    # 1. 0x0CB tag2=0x33 verification + 4x 0x0120 unlit torches + N(46,4) shutter 0x18
+    # 1. 0x0CB tag2=0x33 restore/verification + 4x 0x0120 unlit torches + N(46,4) shutter 0x18
     cb_info = w5._run_z3ed(z3ed, staged, "dungeon-describe-room", "0xCB")
-    if cb_info["properties"]["tag2"] != 0x33:
-        raise ValueError(f"0xCB expected tag2=0x33, got {cb_info['properties']['tag2']:#04x}")
+    cb_tag1 = cb_info["properties"]["tag1"]
+    cb_tag2 = cb_info["properties"]["tag2"]
+    if cb_tag2 == 0x00:
+        buf = bytearray(staged.read_bytes())
+        sdo.set_room_tags_cas(buf, 0x0CB, expect_tag1=cb_tag1, expect_tag2=0x00, tag2=0x33)
+        staged.write_bytes(buf)
+        if w5._run_z3ed(z3ed, staged, "dungeon-describe-room", "0xCB")["properties"]["tag2"] != 0x33:
+            raise ValueError("0xCB tag2 failed cold readback after restore to 0x33")
+        actions.append({"room": "0xCB", "op": "restore_tag2_0x33", "status": "applied"})
+    elif cb_tag2 == 0x33:
+        actions.append({"room": "0xCB", "op": "restore_tag2_0x33", "status": "already_applied"})
+    else:
+        raise ValueError(f"0xCB expected tag2 in (0x00, 0x33), got {cb_tag2:#04x}")
     for tx, ty in ((44, 8), (50, 8), (44, 11), (50, 11)):
         actions.append({
             "room": "0xCB",
@@ -161,8 +208,14 @@ def stage_audit_fixes(source_rom: Path, manifest_path: Path, work_dir: Path, z3e
     buf = bytearray(staged.read_bytes())
     actions.append({
         "room": "0xCD",
-        "op": "swap_freezor_to_night_poe_14_2",
-        "status": _swap_sprite_id_cas(buf, 0x0CD, expect_x=14, expect_y=2, expect_id=0xA1, new_id=0xB4),
+        "op": "swap_freezors_to_night_poe",
+        "status": _swap_allowed_sprites_cas(
+            buf,
+            0x0CD,
+            allowed_coords={(14, 2), (5, 23), (14, 22)},
+            expect_id=0xA1,
+            new_id=0xB4,
+        ),
     })
     actions.append({
         "room": "0xBE",
