@@ -164,6 +164,7 @@ org $06F962 : db $90       ; snitch guard death song: BNE -> BCC (GameState >= 2
 pullpc
   incsrc "Overworld/storm.asm"
   incsrc "Overworld/finale_breach_portal.asm"
+  incsrc "Sprites/Bosses/finale_boss_checkpoint.asm"
   incsrc "Overworld/lupo_pad_gate.asm"
 
 LoadOverworldPitAreas:
