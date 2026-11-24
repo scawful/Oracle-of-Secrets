@@ -839,6 +839,71 @@ class TestD3PrisonCpu(unittest.TestCase):
         self.assertEqual(m.get(0x7E010A), 1)
         self.assertEqual(m.get(0x7E005D), 0)
 
+        # GuardMain 4-state arrest: Patrol -> Alert (12f + SFX3=$04) -> Chase (2 px/f) -> $01CC -> Commit
+        GUARD_MAIN = "D3Prison_GuardMain"
+        m, _ = setup_patrol({
+            0xD10 + SLOT: 0xF0, 0xD30 + SLOT: 0x08,  # Guard_X = $08F0
+            0xD00 + SLOT: 0x80, 0xD20 + SLOT: 0x0C,  # Guard_Y = $0C80
+            0x22: 0x24, 0x23: 0x09,                  # Link_X  = $0924 (+52 px east -> page cross!)
+            0x20: 0x86, 0x21: 0x0C,                  # Link_Y  = $0C86 (+6 px south)
+            0x12F: 0,
+        })
+        m.add_stub(0x05C676, "Guard_HandleAllAnimation_long")
+        m.add_stub(0x05FA8E, "Sprite_ShowMessageMinimal")
+        m.add_stub(self._sym("ResetToLinkGraphics"), "ResetToLinkGraphics")
+        m.add_stub(0x02A1B1, "Mirror_SaveRoomData")
+
+        # Tick 1 (Patrol sees Link -> Alert)
+        m.run(self._sym(GUARD_MAIN), x=SLOT, p=0xF5, db=0x35)
+        self.assertEqual(m.get(WRAM + 0xD80 + SLOT), 1)
+        self.assertEqual(m.get(WRAM + 0xDF0 + SLOT), 12)
+        self.assertEqual(m.get(0x7E012F), 4)
+        self.assertEqual((m.get(0x7E02E4), m.get(0x7E0FFC), m.get(0x7E0FC1)), (1, 1, 1))
+
+        # 12 alert ticks -> Chase (Action=2, TimerA=60)
+        for _ in range(12):
+            m.run(self._sym(GUARD_MAIN), x=SLOT, p=0xF5, db=0x35)
+        self.assertEqual(m.get(WRAM + 0xD80 + SLOT), 2)
+        self.assertEqual(m.get(WRAM + 0xDF0 + SLOT), 60)
+
+        # Chase until arrival (dx goes 52 -> <= 14 across $08FF -> $0900 boundary)
+        chase_frames = 0
+        seen_gfx = set()
+        while m.get(WRAM + 0xD80 + SLOT) == 2 and chase_frames < 40:
+            m.run(self._sym(GUARD_MAIN), x=SLOT, p=0xF5, db=0x35)
+            chase_frames += 1
+            seen_gfx.add(m.get(WRAM + 0xDC0 + SLOT))
+        gx = m.get(WRAM + 0xD10 + SLOT) | (m.get(WRAM + 0xD30 + SLOT) << 8)
+        self.assertGreaterEqual(gx, 0x0916)
+        self.assertLessEqual(abs(0x0924 - gx), 14)
+        self.assertEqual(m.get(WRAM + 0xD80 + SLOT), 3)
+        self.assertEqual(m.get16(0x7E1CF0), 0x01CC)
+        self.assertIn("Sprite_ShowMessageMinimal", m.stub_calls)
+        self.assertTrue(seen_gfx & {0x0B, 0x0C, 0x0D})
+
+        # Post-dialogue tick in State 3 -> clears locks, resets action, commits PatrolCaught
+        m.run(self._sym(GUARD_MAIN), x=SLOT, p=0xF5, db=0x35)
+        self.assertEqual(m.get(WRAM + 0xD80 + SLOT), 0)
+        self.assertEqual((m.get(0x7E02E4), m.get(0x7E0FFC), m.get(0x7E0FC1)), (0, 0, 0))
+        self.assertIn("ResetToLinkGraphics", m.stub_calls)
+        self.assertIn("Mirror_SaveRoomData", m.stub_calls)
+        self.assertEqual(m.get(0x7E010E), 0x32)
+
+        # Failsafe cap: 60 chase ticks while far triggers $01CC without hanging
+        m, _ = setup_patrol({
+            0xD10 + SLOT: 0x40, 0xD30 + SLOT: 0x08,
+            0xD00 + SLOT: 0x80, 0xD20 + SLOT: 0x0C,
+            0xD80 + SLOT: 2, 0xDF0 + SLOT: 60,
+            0x22: 0xC0, 0x23: 0x09, 0x20: 0x80, 0x21: 0x0C,
+        })
+        m.add_stub(0x05C676, "Guard_HandleAllAnimation_long")
+        m.add_stub(0x05FA8E, "Sprite_ShowMessageMinimal")
+        for _ in range(60):
+            m.run(self._sym(GUARD_MAIN), x=SLOT, p=0xF5, db=0x35)
+        self.assertEqual(m.get(WRAM + 0xD80 + SLOT), 3)
+        self.assertEqual(m.get16(0x7E1CF0), 0x01CC)
+        self.assertIn("Sprite_ShowMessageMinimal", m.stub_calls)
+
     def test_05_thief_staging_talk_and_departure(self) -> None:
         ELIGIBLE = "D3Prison_ThiefEligible"
         TALK = "D3Prison_ThiefCanTalk"
@@ -1145,7 +1210,7 @@ class TestD3PrisonCpu(unittest.TestCase):
         self.assertIn("lightning gate upstairs", msgs[68])
 
         # Object 0x6E (CustomObjectHandler3): subtype 0 (table), subtype 1 (wall hole), >=2 (noop bounds)
-        for sub, exp_first in ((0, 0x1987), (1, 0x0980), (2, 0xA5A5), (15, 0xA5A5)):
+        for sub, exp_first in ((0, 0x1987), (1, 0x6890), (2, 0xA5A5), (15, 0xA5A5)):
             with self.subTest(obj6e_sub=sub):
                 m = self._new()
                 m.ram[0x2000:0x2800] = b"\xA5" * 0x800
@@ -1158,8 +1223,12 @@ class TestD3PrisonCpu(unittest.TestCase):
                 if sub == 0:
                     self.assertEqual(m.get16(0x7E2100), exp_first)
                 elif sub == 1:
-                    # Row 0 of wall hole is transparent 0000; row 1 (+0x80) col 1 (+2) is $0980 (prio=0)
-                    self.assertEqual(m.get16(0x7E2182), exp_first)
+                    # Top half (y=26..27) has prio=1 ($6890/$2890, $2897/$2980/$2981);
+                    # bottom half (y=28..29) has prio=0 ($0982..$0984, $0985..$0986).
+                    self.assertEqual([m.get16(0x7E2100 + c * 2) for c in range(3)], [0x6890, 0x2890, 0x6890])
+                    self.assertEqual([m.get16(0x7E2180 + c * 2) for c in range(3)], [0x2897, 0x2980, 0x2981])
+                    self.assertEqual([m.get16(0x7E2200 + c * 2) for c in range(3)], [0x0982, 0x0983, 0x0984])
+                    self.assertEqual([m.get16(0x7E2280 + c * 2) for c in range(3)], [0xA5A5, 0x0985, 0x0986])
                 else:
                     self.assertEqual(m.ram[0x2000:0x2800], b"\xA5" * 0x800)
 
@@ -1259,6 +1328,25 @@ class TestD3PrisonCpu(unittest.TestCase):
         self.assertEqual(m.get(0x7E001C), 0x17)
         self.assertEqual(m.get(0x7E0096), 0x33)
         self.assertEqual(m.get(0x7E001E), 0x00)
+
+    def test_11_d3_castle_beam_wall_profile(self) -> None:
+        """All 22 D3 Kalyxo Castle rooms use castle_beam ($0C) in candidate and default ROMs."""
+        d3_rooms = (
+            0x29, 0x39, 0x47, 0x48, 0x49, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59,
+            0x64, 0x65, 0x66, 0x67, 0x68, 0x70, 0x71, 0x72, 0x80, 0x81, 0x82,
+        )
+        tbl_pc = snes_to_pc(resolve_sym(self.labels, "WallSel_RoomProfile"))
+        cand = CANDIDATE_ROM.read_bytes()
+        for r in d3_rooms:
+            self.assertEqual(cand[tbl_pc + r], 0x0C, f"Candidate ROM room ${r:02X} must use castle_beam ($0C)")
+
+        def_sym = DEFAULT_ROM.with_suffix(".sym")
+        if DEFAULT_ROM.is_file() and def_sym.is_file():
+            def_labels = parse_symbols(def_sym)
+            def_tbl_pc = snes_to_pc(resolve_sym(def_labels, "WallSel_RoomProfile"))
+            default_bytes = DEFAULT_ROM.read_bytes()
+            for r in d3_rooms:
+                self.assertEqual(default_bytes[def_tbl_pc + r], 0x0C, f"Default ROM room ${r:02X} must use castle_beam ($0C)")
 
 
 if __name__ == "__main__":

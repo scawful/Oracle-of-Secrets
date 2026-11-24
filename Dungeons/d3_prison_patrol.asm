@@ -95,15 +95,186 @@ D3Prison_PatrolUnfrozen:
   CLC : RTS
 }
 
+; Action states in SprAction ($0D80, X):
+;   0 = Patrol horizontally & scan sight strip
+;   1 = Alert pause (12 frames, whistle SFX3=$04, lock Link, face Link)
+;   2 = Fast chase toward Link (2 px/f, 4-dir GuardBodySteps, 60f failsafe)
+;       -> opens !Msg_GuardCaptureTaunt ($01CC)
+;   3 = Post-dialogue arrest commit -> clear locks & D3Prison_PatrolCaught ($65)
 D3Prison_GuardMain:
 {
   JSL $05C676 ; Guard_HandleAllAnimation_long; preserves X and DB
+  PHP : PHB
   SEP #$30
+  LDA.b #$00 : PHA : PLB
+  LDA.w SprAction, X : BEQ .state_patrol
+  CMP.b #$01 : BNE + : JMP .state_alert : +
+  CMP.b #$02 : BNE + : JMP .state_chase : +
+  CMP.b #$03 : BNE + : JMP .state_commit : +
+  STZ.w SprAction, X
+
+  .state_patrol
   JSL D3Prison_PatrolStep
   JSL D3Prison_PatrolCanSee : BCC .done
-  JSL D3Prison_PatrolCaught
+  LDA.b #$01 : STA.w SprAction, X
+  STA.w $02E4 : STA.w $0FFC : STA.w $0FC1
+  LDA.b #$0C : STA.w SprTimerA, X
+  LDA.w $012F : BNE +
+    LDA.b #$04 : STA.w $012F
+  +
+  STZ.w SprMiscD, X
+  LDA.b #$00
+  JSR D3Prison_PatrolFaceLink
+  BRA .done
+
+  .abort_locks
+  STZ.w $02E4 : STZ.w $0FFC : STZ.w $0FC1
+  STZ.w SprAction, X
   .done
+  PLB : PLP
   RTL
+
+  .state_alert
+  JSL D3Prison_PatrolContext : BCC .abort_locks
+  JSR D3Prison_PatrolOwned : BCC .abort_locks
+  LDA.b $10 : CMP.b #$07 : BNE .done
+  LDA.b $11 : BNE .done
+  LDA.b #$01 : STA.w $02E4 : STA.w $0FFC : STA.w $0FC1
+  LDA.b #$00
+  JSR D3Prison_PatrolFaceLink
+  DEC.w SprTimerA, X : BNE .done
+  LDA.b #$02 : STA.w SprAction, X
+  LDA.b #$3C : STA.w SprTimerA, X
+  BRA .done
+
+  .state_commit
+  JSL D3Prison_PatrolContext : BCC .abort_locks
+  JSR D3Prison_PatrolOwned : BCC .abort_locks
+  LDA.b $10 : CMP.b #$07 : BNE .done
+  LDA.b $11 : BNE .done
+  STZ.w $02E4 : STZ.w $0FFC : STZ.w $0FC1
+  STZ.w SprAction, X
+  JSL D3Prison_PatrolCaught
+  BRA .done
+
+  .state_chase
+  JSL D3Prison_PatrolContext : BCS + : JMP .abort_locks : +
+  JSR D3Prison_PatrolOwned : BCS + : JMP .abort_locks : +
+  LDA.b $10 : CMP.b #$07 : BEQ + : JMP .done : +
+  LDA.b $11 : BEQ + : JMP .done : +
+  LDA.b #$01 : STA.w $02E4 : STA.w $0FFC : STA.w $0FC1
+  REP #$20
+  LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA
+  SEP #$20
+  LDA.w SprXH, X : XBA : LDA.w SprX, X
+  REP #$20
+  STA.b $04
+  LDA.b $22 : SEC : SBC.b $04
+  JSR .step_delta
+  SEP #$20
+  STA.w SprX, X : XBA : STA.w SprXH, X
+  LDA.w SprYH, X : XBA : LDA.w SprY, X
+  REP #$20
+  STA.b $04
+  LDA.b $20 : SEC : SBC.b $04
+  JSR .step_delta
+  SEP #$20
+  STA.w SprY, X : XBA : STA.w SprYH, X
+  REP #$20
+  PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
+  SEP #$20
+  LDA.b #$02
+  JSR D3Prison_PatrolFaceLink
+  BCS .open_dialogue
+  DEC.w SprTimerA, X : BEQ .open_dialogue
+  BRL .done
+
+  .open_dialogue
+  LDA.b #$03 : STA.w SprAction, X
+  REP #$20
+  LDA.w #!Msg_GuardCaptureTaunt
+  JSR D3Prison_ShowSceneMessage
+  SEP #$30
+  BRL .done
+
+  .step_delta
+  BEQ .sd_same
+  BMI .sd_neg
+  CMP.w #$0002 : BCC +
+    LDA.w #$0002
+  +
+  CLC : ADC.b $04
+  RTS
+  .sd_neg
+  EOR.w #$FFFF : INC A
+  CMP.w #$0002 : BCC +
+    LDA.w #$0002
+  +
+  EOR.w #$FFFF : INC A
+  CLC : ADC.b $04
+  RTS
+  .sd_same
+  LDA.b $04
+  RTS
+}
+
+; Input: M8/X8, DB=$00, DP=0, X=slot, A=SprMiscD increment (0 or 2).
+; Updates facing/head/step frame; returns C=1 iff |dx|<=14 and |dy|<=14.
+D3Prison_PatrolFaceLink:
+{
+  CLC : ADC.w SprMiscD, X : STA.w SprMiscD, X
+  PHY
+  REP #$20
+  LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA
+  SEP #$20
+  LDA.w SprXH, X : XBA : LDA.w SprX, X
+  REP #$20
+  STA.b $04
+  LDA.b $22 : SEC : SBC.b $04 : STA.b $00 ; $00 = signed dx
+  BPL + : EOR.w #$FFFF : INC A : +
+  STA.b $04                               ; $04 = |dx|
+  SEP #$20
+  LDA.w SprYH, X : XBA : LDA.w SprY, X
+  REP #$20
+  STA.b $02
+  LDA.b $20 : SEC : SBC.b $02 : STA.b $02 ; $02 = signed dy
+  BPL + : EOR.w #$FFFF : INC A : +        ; A = |dy|
+  CMP.b $04 : BCC .horiz
+  BEQ .horiz
+    LDY.b #$02
+    LDA.b $02 : BPL .dir_set
+    INY
+    BRA .dir_set
+  .horiz
+    LDY.b #$00
+    LDA.b $00 : BPL .dir_set
+    INY
+  .dir_set
+  SEP #$20
+  TYA : STA.w SprMiscC, X : STA.w SprMiscE, X
+  LDA.w SprMiscD, X : LSR #3 : AND.b #$03 : STA.b $04
+  TYA : ASL #2 : ORA.b $04 : TAY
+  PHB : PHK : PLB : LDA.w .chase_frames, Y : PLB
+  STA.w SprGfx, X
+  REP #$20
+  LDA.b $00 : CLC : ADC.w #$000E : CMP.w #$001D : BCS .far
+  LDA.b $02 : CLC : ADC.w #$000E : CMP.w #$001D : BCC .close
+  .far
+  CLC
+  BRA .restore
+  .close
+  SEC
+  .restore
+  PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
+  SEP #$20
+  PLY
+  RTS
+  .chase_frames
+  ; usdasm GuardBodySteps $05C339: 0=right, 1=left, 2=down, 3=up.
+  db $0B, $0C, $0D, $0C
+  db $04, $05, $06, $05
+  db $00, $01, $02, $03
+  db $07, $08, $09, $0A
 }
 
 ; Advance one pixel per active tick, turning immediately on the inclusive

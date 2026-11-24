@@ -53,39 +53,56 @@ SourceGlobalSheet_F5: incbin "sheets/gF5.bin"
 SourceGlobalSheet_F6_w3: incbin "sheets/gF6_w3.bin"
 assert pc() <= $480000 || pc() == $488000, "New global sheets crossed bank $47"
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
+<<<<<<< HEAD
   org $47E849
 >>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
+=======
+  org $47E85B
+>>>>>>> cc4b3e0 (wip: d3 prison castle_beam walls, minish hole prio, and patrol chase)
 SourceGlobalSheet_E8_sky_overworld_graphics: incbin "sheets/gE8_sky_overworld_graphics.bin"
   assert pc() <= $480000 || pc() == $488000, "New global sheets crossed bank $47"
 endif
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 <<<<<<< HEAD
+<<<<<<< HEAD
   org $47F235
 =======
   org $47EC29
 >>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
+=======
+  org $47EC3B
+>>>>>>> cc4b3e0 (wip: d3 prison castle_beam walls, minish hole prio, and patrol chase)
 SourceGlobalSheet_E9_sky_overworld_graphics: incbin "sheets/gE9_sky_overworld_graphics.bin"
   assert pc() <= $480000 || pc() == $488000, "New global sheets crossed bank $47"
 endif
 if !ENABLE_SKY_ROOM_SKY
 <<<<<<< HEAD
+<<<<<<< HEAD
   org $47F6F0
 =======
   org $47F0E4
 >>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
+=======
+  org $47F0F6
+>>>>>>> cc4b3e0 (wip: d3 prison castle_beam walls, minish hole prio, and patrol chase)
 SourceGlobalSheet_E8_sky_room_sky: incbin "sheets/gE8_sky_room_sky.bin"
   assert pc() <= $480000 || pc() == $488000, "New global sheets crossed bank $47"
 endif
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 <<<<<<< HEAD
+<<<<<<< HEAD
   org $47FC49
 =======
   org $47F63D
 >>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
+=======
+  org $47F64F
+>>>>>>> cc4b3e0 (wip: d3 prison castle_beam walls, minish hole prio, and patrol chase)
 SourceGlobalSheet_EA_sky_overworld_graphics: incbin "sheets/gEA_sky_overworld_graphics.bin"
   assert pc() <= $480000 || pc() == $488000, "New global sheets crossed bank $47"
 endif
 if !ENABLE_SKY_ROOM_SKY
+<<<<<<< HEAD
 <<<<<<< HEAD
   org $448000
 SourceGlobalSheet_EA_sky_room_sky: incbin "sheets/gEA_sky_room_sky.bin"
@@ -95,6 +112,9 @@ if !ENABLE_SKY_OVERWORLD_GRAPHICS
   org $448294
 =======
   org $47F9B2
+=======
+  org $47F9C4
+>>>>>>> cc4b3e0 (wip: d3 prison castle_beam walls, minish hole prio, and patrol chase)
 SourceGlobalSheet_EA_sky_room_sky: incbin "sheets/gEA_sky_room_sky.bin"
   assert pc() <= $480000 || pc() == $488000, "New global sheets crossed bank $47"
 endif
@@ -424,10 +444,14 @@ endif
 org $5DFD69 ; @hook module=Core kind=data protected_size=1
 if !ENABLE_SKY_ROOM_SKY
 <<<<<<< HEAD
+<<<<<<< HEAD
   db $F0
 =======
   db $E4
 >>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
+=======
+  db $F6
+>>>>>>> cc4b3e0 (wip: d3 prison castle_beam walls, minish hole prio, and patrol chase)
 else
   db $5D
 endif
@@ -621,8 +645,12 @@ org $5DFC77 ; @hook module=Core kind=data protected_size=1
 org $5DFCF7 ; @hook module=Core kind=data protected_size=1
   db $E3
 org $5DFD77 ; @hook module=Core kind=data protected_size=1
+<<<<<<< HEAD
   db $77
 >>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
+=======
+  db $89
+>>>>>>> cc4b3e0 (wip: d3 prison castle_beam walls, minish hole prio, and patrol chase)
 ; Global $E8 [world 2:Special] (sprite-relative $75): [ENABLE_SKY_OVERWORLD_GRAPHICS] Korok Cove KC-1 Slot 5 HIGH ($81/$82/$89/$8A): literal Capcom Minish Cap Golden Acorn Shrine, Horizontal Log Bridge, Timber Pier, and forest ground tiles.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC49 ; @hook module=Core kind=data protected_size=1
@@ -635,8 +663,12 @@ org $5DFD49 ; @hook module=Core kind=data protected_size=1
 =======
   db $E8
 org $5DFD49 ; @hook module=Core kind=data protected_size=1
+<<<<<<< HEAD
   db $49
 >>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
+=======
+  db $5B
+>>>>>>> cc4b3e0 (wip: d3 prison castle_beam walls, minish hole prio, and patrol chase)
 endif
 ; Global $E9 [world 2:Special] (sprite-relative $76): [ENABLE_SKY_OVERWORLD_GRAPHICS] Korok Cove KC-1 Slot 3 HIGH ($81/$82/$89/$8A): preserves all 6 live $3D locals ($14/$16/$26/$2B/$36/$3B); packs Hollow Stump, Lily/Lotus pads, Deepwood Ivy Stone, Lantern, and Clover Canopy.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
@@ -650,8 +682,12 @@ org $5DFD4A ; @hook module=Core kind=data protected_size=1
 =======
   db $EC
 org $5DFD4A ; @hook module=Core kind=data protected_size=1
+<<<<<<< HEAD
   db $29
 >>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
+=======
+  db $3B
+>>>>>>> cc4b3e0 (wip: d3 prison castle_beam walls, minish hole prio, and patrol chase)
 endif
 ; Global $EA [world 2:Special] (sprite-relative $77): [ENABLE_SKY_OVERWORLD_GRAPHICS] Unified Sky Islands Slot 3 HIGH ($87 Aeranima Tower Bank A): preserves 10 retained Turtle-Rock gED.txt locals + Aeranima Tower HI chars.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
@@ -665,8 +701,12 @@ org $5DFD4B ; @hook module=Core kind=data protected_size=1
 =======
   db $F6
 org $5DFD4B ; @hook module=Core kind=data protected_size=1
+<<<<<<< HEAD
   db $3D
 >>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
+=======
+  db $4F
+>>>>>>> cc4b3e0 (wip: d3 prison castle_beam walls, minish hole prio, and patrol chase)
 endif
 ; Global $EA [world 3:Dungeon] (sprite-relative $77): [ENABLE_SKY_ROOM_SKY] Sky room sky layer: legacy 1B with tiles 00-18 replaced by the picked candidate-A cloud chars (scawful 2026-11-10 'Sky in $A0'); 30-3F kept; binding is flag-gated.
 if !ENABLE_SKY_ROOM_SKY
@@ -680,8 +720,12 @@ org $5DFD6B ; @hook module=Core kind=data protected_size=1
 =======
   db $F9
 org $5DFD6B ; @hook module=Core kind=data protected_size=1
+<<<<<<< HEAD
   db $B2
 >>>>>>> af42be2a (wip: d3 prison phase A+B pre-rebase checkpoint)
+=======
+  db $C4
+>>>>>>> cc4b3e0 (wip: d3 prison castle_beam walls, minish hole prio, and patrol chase)
 endif
 ; Global $EB [world 2:Special] (sprite-relative $78): [ENABLE_SKY_OVERWORLD_GRAPHICS] Sky shared slot 0 (HIGH): preserves all 41 used Sky chars + $1D; packs 22 Wind Tribe Ramp B chars (Wind Crest, Steps, Threshold, Bridges, Pylon) in free locals.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
