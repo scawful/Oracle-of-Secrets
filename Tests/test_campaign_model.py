@@ -89,6 +89,19 @@ class CampaignModelTest(unittest.TestCase):
         self.assertEqual(parts[1]["image_url"]["url"], "data:image/png;base64,"
                          + base64.b64encode(_PNG).decode())
 
+    def test_unchanged_repeated_direction_leaves_other_actions_to_the_model(self):
+        history = [{"action": "right"}, {"action": "right",
+                   "visible_outcome": "No visible pixels changed between the sampled screenshots."}]
+        self.assertEqual(self.decide(history)["action"], "up")
+        request = self.requests[-1][1]
+        actions = request["response_format"]["json_schema"]["schema"]["properties"]["action"]["enum"]
+        self.assertEqual(actions, [key for key in ACTIONS if key != "right"])
+        self.body = _completion(dict(_DECISION, action="right"))
+        with self.assertRaisesRegex(CampaignModelError, "valid controller decision"):
+            self.decide(history)
+        history[-1]["visible_outcome"] = "40 visible pixels changed between samples."
+        self.assertEqual(self.decide(history)["action"], "right")
+
     def test_rejects_nonloopback_or_ambiguous_endpoint(self):
         for endpoint in ("http://example.com/v1", "http://localhost.example.com/v1",
                          "http://10.0.0.1/v1", "http://user@127.0.0.1/v1",
