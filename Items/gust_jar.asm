@@ -129,7 +129,7 @@ GustJar_AncillaHideHook:
 ; ---------------------------------------------------------
 GustJar_LinkPoseOamHook:
 {
-  LDA.w !GustJarState : BNE .gust_active
+  LDA.w !GustJarState : BEQ + : BRL .gust_active : +
 if defined("COL21_ITEMS_DEFINED")
   LDA.l Tempest_State : BEQ .not_tempest_pose
   LDA.b $5D : ORA.w $02E0 : BNE .not_tempest_pose
@@ -137,14 +137,14 @@ if defined("COL21_ITEMS_DEFINED")
     LDA.b #$02 : STA.w $0323
     LDA.l Tempest_State : CMP.b #$01 : BNE .temp_chk2
       LDA.l Tempest_Timer : LSR #2 : AND.b #$03 : STA.b $02
-      BRA .done
+      BRL .done
     .temp_chk2
     CMP.b #$02 : BNE .temp_act3
       LDA.l Tempest_Timer : LSR A : AND.b #$01 : ORA.b #$02 : STA.b $02
-      BRA .done
+      BRL .done
     .temp_act3
     LDA.b #$03 : STA.b $02
-    BRA .done
+    BRL .done
   .not_tempest_pose
 endif
 if defined("EXTRA_MASKS_DEFINED")
@@ -158,7 +158,7 @@ if defined("EXTRA_MASKS_DEFINED")
     CLC : ADC.l ExtraMasks_SpinDirStart, X
     AND.b #$07 : CLC : ADC.b #$02 : STA.b $02
     PLX
-    BRA .done
+    BRL .done
   .not_fd_spin_pose
 endif
 if defined("GARO_GLIDE_VISUALS_DEFINED")
