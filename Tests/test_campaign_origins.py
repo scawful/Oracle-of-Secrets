@@ -6,7 +6,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Scripts" / "QA"))
 
 from campaign_intro import HARBOR_R7_SHA256
-from campaign_origins import ENTRANCE, OWL_FLAGS, origins_approach
+from campaign_origins import ENTRANCE, FORM, MINISH, MOON_PEARL, OWL_FLAGS, origins_approach, origins_pearl
 
 
 class Runtime:
@@ -43,6 +43,29 @@ class OriginsApproachTest(unittest.TestCase):
         runtime.flags[ENTRANCE] = 0x76
         self.assertIsNone(origins_approach(runtime, arrival, live, None, 300))
         self.assertTrue(live["complete"])
+
+
+    def test_pearl_path_checks_minish_passage_and_settled_reward(self):
+        runtime = Runtime()
+        runtime.flags[ENTRANCE] = 0x76
+        runtime.flags[FORM] = MINISH
+        west = {"indoors": 1, "area": 0, "room": 0x005, "x": 2769, "y": 120,
+                "module": 7, "sub": 0, "bright_q": 15, "msg_sub": 0, "game_state": 2}
+        memory = {"stage": 1, "cursor": 5}
+        decision = origins_pearl(runtime, west, memory, 20)
+        self.assertEqual(decision["reason"], "origins_minish_passage_incomplete")
+
+        memory = {"stage": 6}
+        chest = {**west, "x": 2680, "y": 136}
+        self.assertEqual(origins_pearl(runtime, chest, memory, 20)["reason"],
+                         "origins_chest_did_not_award_pearl")
+        runtime.flags[MOON_PEARL] = 1
+        text = {**chest, "module": 0x0E, "msg_sub": 1}
+        decision = origins_pearl(runtime, text, memory, 20)
+        self.assertEqual((decision["action"], decision["hold_frames"]), ("a", 4))
+        self.assertFalse(memory.get("complete"))
+        self.assertIsNone(origins_pearl(runtime, chest, memory, 20))
+        self.assertTrue(memory["complete"])
 
 
 if __name__ == "__main__":
