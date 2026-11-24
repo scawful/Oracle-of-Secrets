@@ -1,0 +1,511 @@
+{
+  "schema_version": 1,
+  "default_roots": {
+    "ref": "/Users/scawful/Zelda/ReferenceLibrary",
+    "gfx": "/Users/scawful/Zelda/Graphics"
+  },
+  "default_outputs": {
+    "out_root": "/Users/scawful/Zelda/ReferenceLibrary/exports/minish-cap",
+    "catalog": "/Users/scawful/Zelda/ReferenceLibrary/catalog/minish-cap-index.json",
+    "sheets_manifest": "/Users/scawful/Zelda/ReferenceLibrary/catalog/minish-cap-sheets.json"
+  },
+  "mcgfx_vram_palbar": {
+    "sheet_size": [256, 256],
+    "palbar_y": 128,
+    "palbar_height": 8,
+    "palbar_swatch_x0": 72,
+    "palbar_swatch_count": 15,
+    "palbar_swatch_width": 8,
+    "upper_region": [0, 0, 256, 128],
+    "lower_region": [0, 136, 256, 248],
+    "dungeon_p1_sheets": [
+      "sources/documents-zelda/Graphics/MCGFX/DeepwoodShrine1.png",
+      "sources/documents-zelda/Graphics/MCGFX/CaveOfFlames1.png",
+      "sources/documents-zelda/Graphics/MCGFX/DarkCastle1.png",
+      "sources/documents-zelda/Graphics/MCGFX/PalaceOfWinds1.png",
+      "sources/documents-zelda/Graphics/MCGFX/TempleOfDroplets1.png",
+      "sources/documents-zelda/Graphics/MCGFX/Sewer1.png",
+      "sources/documents-zelda/Graphics/MCGFX/CastleInterior1.png"
+    ],
+    "dungeon_common_props": [
+      {
+        "suffix": "round_floor_switch_up",
+        "category": "switch",
+        "box": [16, 136, 16, 16],
+        "notes": "MCGFX universal dungeon round floor switch (unpressed)"
+      },
+      {
+        "suffix": "round_floor_switch_down",
+        "category": "switch",
+        "box": [32, 136, 16, 16],
+        "notes": "MCGFX universal dungeon round floor switch (pressed)"
+      },
+      {
+        "suffix": "square_floor_switch_up",
+        "category": "switch",
+        "box": [48, 136, 16, 16],
+        "notes": "MCGFX universal dungeon square floor switch (unpressed)"
+      },
+      {
+        "suffix": "square_floor_switch_down",
+        "category": "switch",
+        "box": [64, 136, 16, 16],
+        "notes": "MCGFX universal dungeon square floor switch (pressed)"
+      },
+      {
+        "suffix": "pot_top_urn",
+        "category": "prop",
+        "box": [80, 136, 16, 16],
+        "notes": "MCGFX universal dungeon pot/urn"
+      },
+      {
+        "suffix": "square_pedestal_block",
+        "category": "block",
+        "box": [96, 136, 16, 16],
+        "notes": "MCGFX universal dungeon pushable/pedestal block"
+      },
+      {
+        "suffix": "key_lock_block",
+        "category": "block",
+        "box": [112, 136, 16, 16],
+        "notes": "MCGFX universal dungeon key-locked block"
+      },
+      {
+        "suffix": "cracked_block",
+        "category": "block",
+        "box": [128, 136, 16, 16],
+        "notes": "MCGFX universal dungeon bombable/cracked block"
+      },
+      {
+        "suffix": "small_chest_closed",
+        "category": "chest",
+        "box": [176, 136, 16, 16],
+        "notes": "MCGFX universal dungeon small chest"
+      },
+      {
+        "suffix": "floor_teleporter_ring",
+        "category": "tile",
+        "box": [80, 152, 16, 16],
+        "sheets_exclude": ["CastleInterior1.png"],
+        "notes": "MCGFX universal dungeon concentric square warp/pad tile"
+      }
+    ]
+  },
+  "sheet_specific_curated": [
+    {
+      "id": "mc_cof_lever_left",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/Graphics/MCGFX/CaveOfFlames1.png",
+      "category": "lever",
+      "family": "minish-cap",
+      "box": [72, 32, 16, 16],
+      "bg_key": null,
+      "credit": "Nintendo / Capcom (MCGFX CaveOfFlames1)",
+      "notes": "Minish Cap Cave of Flames dungeon lever switch (left state)"
+    },
+    {
+      "id": "mc_cof_lever_right",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/Graphics/MCGFX/CaveOfFlames1.png",
+      "category": "lever",
+      "family": "minish-cap",
+      "box": [88, 32, 16, 16],
+      "bg_key": null,
+      "credit": "Nintendo / Capcom (MCGFX CaveOfFlames1)",
+      "notes": "Minish Cap Cave of Flames dungeon lever switch (right state)"
+    },
+    {
+      "id": "mc_cof_minecart_tracks",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/Graphics/MCGFX/CaveOfFlames1.png",
+      "category": "track",
+      "family": "minish-cap",
+      "box": [0, 56, 96, 24],
+      "bg_key": null,
+      "credit": "Nintendo / Capcom (MCGFX CaveOfFlames1)",
+      "notes": "Minish Cap Cave of Flames minecart track strip"
+    },
+    {
+      "id": "mc_blade_trap_16x16",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/lots-of-mcrips2.gif",
+      "category": "trap",
+      "family": "minish-cap",
+      "box": [448, 272, 16, 16],
+      "bg_key": "exterior_white",
+      "credit": "Nintendo / Capcom (Minish Cap rip; lots-of-mcrips2.gif)",
+      "notes": "Minish Cap spiked Blade Trap (NOT a crystal switch; keep labeled trap)"
+    },
+    {
+      "id": "mc_skull_prop_13x16",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/lots-of-mcrips2.gif",
+      "category": "prop",
+      "family": "minish-cap",
+      "box": [426, 272, 13, 16],
+      "bg_key": "exterior_white",
+      "credit": "Nintendo / Capcom (Minish Cap rip; lots-of-mcrips2.gif)",
+      "notes": "Minish Cap skull prop"
+    },
+    {
+      "id": "mc_mcrips_pot_16x16",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/lots-of-mcrips2.gif",
+      "category": "pot",
+      "family": "minish-cap",
+      "box": [496, 272, 16, 16],
+      "bg_key": "exterior_white",
+      "credit": "Nintendo / Capcom (Minish Cap rip; lots-of-mcrips2.gif)",
+      "notes": "Minish Cap pot"
+    },
+    {
+      "id": "mc_mcrips_barrel_14x16",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/lots-of-mcrips2.gif",
+      "category": "prop",
+      "family": "minish-cap",
+      "box": [521, 272, 14, 16],
+      "bg_key": "exterior_white",
+      "credit": "Nintendo / Capcom (Minish Cap rip; lots-of-mcrips2.gif)",
+      "notes": "Minish Cap barrel"
+    },
+    {
+      "id": "mc_mcrips_green_pad_16x16",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/lots-of-mcrips2.gif",
+      "category": "switch",
+      "family": "minish-cap",
+      "box": [472, 272, 16, 16],
+      "bg_key": "exterior_white",
+      "credit": "Nintendo / Capcom (Minish Cap rip; lots-of-mcrips2.gif)",
+      "notes": "Minish Cap patterned green floor tile/pad"
+    },
+    {
+      "id": "mc_mcrips_floor_switch_plate",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/lots-of-mcrips2.gif",
+      "category": "switch",
+      "family": "minish-cap",
+      "box": [544, 272, 16, 16],
+      "bg_key": "exterior_white",
+      "credit": "Nintendo / Capcom (Minish Cap rip; lots-of-mcrips2.gif)",
+      "notes": "Minish Cap beveled stone floor switch plate"
+    },
+    {
+      "id": "mc_mcrips_link_head_14x15",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/lots-of-mcrips2.gif",
+      "category": "player",
+      "family": "minish-cap",
+      "box": [569, 273, 14, 15],
+      "bg_key": "exterior_white",
+      "credit": "Nintendo / Capcom (Minish Cap rip; lots-of-mcrips2.gif)",
+      "notes": "Minish Cap Link HUD/map head icon"
+    },
+    {
+      "id": "mc_flame_pedestal_blue_f1",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/Graphics/oracle/Game Boy Advance - The Legend of Zelda_ The Minish Cap - Miscellaneous - Miscellaneous Objects.png",
+      "category": "pedestal",
+      "family": "minish-cap",
+      "box": [125, 7, 26, 24],
+      "bg_key": "exterior_white",
+      "credit": "Ripped/Edit by Fear (Miscellaneous Objects.png)",
+      "notes": "Minish Cap glowing flame/magic pedestal blue frame 1 (NOT a crystal switch)"
+    },
+    {
+      "id": "mc_flame_pedestal_red_f1",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/Graphics/oracle/Game Boy Advance - The Legend of Zelda_ The Minish Cap - Miscellaneous - Miscellaneous Objects.png",
+      "category": "pedestal",
+      "family": "minish-cap",
+      "box": [125, 32, 26, 24],
+      "bg_key": "exterior_white",
+      "credit": "Ripped/Edit by Fear (Miscellaneous Objects.png)",
+      "notes": "Minish Cap glowing flame/magic pedestal red frame 1 (NOT a crystal switch)"
+    },
+    {
+      "id": "mc_stone_push_pillar",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/Graphics/oracle/Game Boy Advance - The Legend of Zelda_ The Minish Cap - Miscellaneous - Miscellaneous Objects.png",
+      "category": "switch",
+      "family": "minish-cap",
+      "box": [145, 58, 44, 36],
+      "bg_key": "exterior_white",
+      "credit": "Ripped/Edit by Fear (Miscellaneous Objects.png)",
+      "notes": "Minish Cap large push switch / stone pillar base"
+    },
+    {
+      "id": "mc_md01_stone_statue_bust",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_dungeon_01.png",
+      "category": "statue",
+      "family": "minish-cap",
+      "box": [400, 16, 32, 32],
+      "bg_key": null,
+      "credit": "xFixium / SePH _MC Style (minish_dungeon_01.png)",
+      "notes": "Minish Cap RM2K stone demon/guard bust statue"
+    },
+    {
+      "id": "mc_md02_warp_crystal_pad",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_dungeon_02.png",
+      "category": "switch",
+      "family": "minish-cap",
+      "box": [384, 64, 16, 16],
+      "bg_key": null,
+      "credit": "xFixium / SePH _MC Style (minish_dungeon_02.png)",
+      "notes": "Minish Cap pink crystal floor pad (minish_dungeon_02)"
+    },
+    {
+      "id": "mc_md02_round_switch",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_dungeon_02.png",
+      "category": "switch",
+      "family": "minish-cap",
+      "box": [368, 80, 16, 16],
+      "bg_key": null,
+      "credit": "xFixium / SePH _MC Style (minish_dungeon_02.png)",
+      "notes": "Minish Cap recessed round switch (minish_dungeon_02)"
+    },
+    {
+      "id": "mc_md03_round_switch_up",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_dungeon_03.png",
+      "category": "switch",
+      "family": "minish-cap",
+      "box": [368, 48, 16, 16],
+      "bg_key": null,
+      "credit": "xFixium / SePH _MC Style (minish_dungeon_03.png)",
+      "notes": "Minish Cap olive stone round floor switch (unpressed)"
+    },
+    {
+      "id": "mc_md03_round_switch_down",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_dungeon_03.png",
+      "category": "switch",
+      "family": "minish-cap",
+      "box": [368, 64, 16, 16],
+      "bg_key": null,
+      "credit": "xFixium / SePH _MC Style (minish_dungeon_03.png)",
+      "notes": "Minish Cap olive stone round floor switch (pressed)"
+    },
+    {
+      "id": "mc_md03_skull_statue",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_dungeon_03.png",
+      "category": "statue",
+      "family": "minish-cap",
+      "box": [400, 16, 32, 32],
+      "bg_key": null,
+      "credit": "xFixium / SePH _MC Style (minish_dungeon_03.png)",
+      "notes": "Minish Cap RM2K skull statue bust"
+    },
+    {
+      "id": "mc_md04_round_switch_up",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_dungeon_04.png",
+      "category": "switch",
+      "family": "minish-cap",
+      "box": [368, 48, 16, 16],
+      "bg_key": null,
+      "credit": "xFixium / SePH _MC Style (minish_dungeon_04.png)",
+      "notes": "Minish Cap ice temple round floor switch (unpressed)"
+    },
+    {
+      "id": "mc_md04_round_switch_down",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_dungeon_04.png",
+      "category": "switch",
+      "family": "minish-cap",
+      "box": [368, 64, 16, 16],
+      "bg_key": null,
+      "credit": "xFixium / SePH _MC Style (minish_dungeon_04.png)",
+      "notes": "Minish Cap ice temple round floor switch (pressed)"
+    },
+    {
+      "id": "z2_crystal_switch_blue",
+      "root": "gfx",
+      "sheet": "New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "switch",
+      "family": "zelda-v2",
+      "box": [80, 144, 16, 16],
+      "bg_key": "alpha",
+      "credit": "scawful Zelda/Graphics New Tileset (v2)",
+      "notes": "16x16 blue faceted crystal switch from NEW Dungeons (v2).png"
+    },
+    {
+      "id": "z2_crystal_switch_red",
+      "root": "gfx",
+      "sheet": "New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "switch",
+      "family": "zelda-v2",
+      "box": [80, 160, 16, 16],
+      "bg_key": "alpha",
+      "credit": "scawful Zelda/Graphics New Tileset (v2)",
+      "notes": "16x16 red faceted crystal switch from NEW Dungeons (v2).png"
+    },
+    {
+      "id": "z2_statue_gargoyle_front",
+      "root": "gfx",
+      "sheet": "New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "statue",
+      "family": "zelda-v2",
+      "box": [32, 80, 16, 16],
+      "bg_key": "alpha",
+      "credit": "scawful Zelda/Graphics New Tileset (v2)",
+      "notes": "16x16 dungeon gargoyle statue from NEW Dungeons (v2).png"
+    },
+    {
+      "id": "z2_statue_cyclops_block",
+      "root": "gfx",
+      "sheet": "New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "statue",
+      "family": "zelda-v2",
+      "box": [48, 80, 16, 16],
+      "bg_key": "alpha",
+      "credit": "scawful Zelda/Graphics New Tileset (v2)",
+      "notes": "16x16 dungeon eye/cyclops block from NEW Dungeons (v2).png"
+    }
+  ],
+  "spriters_mc_sheets": [
+    {
+      "id_prefix": "mcrips2",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/lots-of-mcrips2.gif",
+      "family": "minish-cap",
+      "category": "sprite",
+      "credit": "lots-of-mcrips2.gif"
+    },
+    {
+      "id_prefix": "mc_misc_objects",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/Graphics/oracle/Game Boy Advance - The Legend of Zelda_ The Minish Cap - Miscellaneous - Miscellaneous Objects.png",
+      "family": "minish-cap",
+      "category": "object",
+      "credit": "Ripped/Edit by Fear"
+    },
+    {
+      "id_prefix": "mc_keese",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/Graphics/6475.png",
+      "family": "minish-cap",
+      "category": "enemy",
+      "credit": "Keese tLOZ:MC"
+    },
+    {
+      "id_prefix": "mc_leever",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/Graphics/6478.png",
+      "family": "minish-cap",
+      "category": "enemy",
+      "credit": "Ripped by Sonikku"
+    },
+    {
+      "id_prefix": "mc_baba",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/Graphics/Deku Baba MC style.png",
+      "family": "minish-cap",
+      "category": "enemy",
+      "credit": "Deku Baba MC style"
+    },
+    {
+      "id_prefix": "mc_items_sheet",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minishcapitems.gif",
+      "family": "minish-cap",
+      "category": "item",
+      "credit": "Ripped by legendoflink"
+    },
+    {
+      "id_prefix": "mc_jumping_link",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/Graphics/mc_jumping_link.png",
+      "family": "minish-cap",
+      "category": "player",
+      "credit": "mc_jumping_link.png"
+    },
+    {
+      "id_prefix": "mc_rolling",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/Rolling.png",
+      "family": "minish-cap",
+      "category": "player",
+      "credit": "SePH _MC Style/Rolling.png"
+    },
+    {
+      "id_prefix": "mc_miniblin",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/Leduardo/miniblin30.png",
+      "family": "minish-cap",
+      "category": "enemy",
+      "credit": "Leduardo"
+    }
+  ],
+  "rm2k_dungeon_sheets": [
+    {
+      "id_prefix": "md01",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_dungeon_01.png",
+      "family": "minish-cap",
+      "category": "tile",
+      "credit": "xFixium"
+    },
+    {
+      "id_prefix": "md02",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_dungeon_02.png",
+      "family": "minish-cap",
+      "category": "tile",
+      "credit": "xFixium"
+    },
+    {
+      "id_prefix": "md03",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_dungeon_03.png",
+      "family": "minish-cap",
+      "category": "tile",
+      "credit": "xFixium"
+    },
+    {
+      "id_prefix": "md04",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_dungeon_04.png",
+      "family": "minish-cap",
+      "category": "tile",
+      "credit": "xFixium"
+    }
+  ],
+  "snes_palettes": {
+    "OBJ2_BLUE": [
+      [0, 0, 0],
+      [41, 41, 41],
+      [123, 148, 255],
+      [139, 213, 255],
+      [98, 189, 197],
+      [164, 255, 222],
+      [255, 255, 255],
+      [24, 32, 64]
+    ],
+    "OBJ4_ORANGE": [
+      [0, 0, 0],
+      [41, 41, 41],
+      [82, 115, 205],
+      [180, 148, 255],
+      [180, 98, 41],
+      [246, 164, 106],
+      [255, 255, 255],
+      [64, 32, 16]
+    ],
+    "GRAYSCALE_3BPP": [
+      [0, 0, 0],
+      [32, 32, 32],
+      [72, 72, 72],
+      [112, 112, 112],
+      [152, 152, 152],
+      [192, 192, 192],
+      [224, 224, 224],
+      [255, 255, 255]
+    ]
+  }
+}
