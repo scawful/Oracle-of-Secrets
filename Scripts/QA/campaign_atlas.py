@@ -14,7 +14,6 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-import time
 
 from lakesnes_gauntlet import find_z3ed
 
@@ -35,8 +34,8 @@ WALK_STEP = 8
 WALK_BODY = ((0, 8), (15, 8), (0, 23), (15, 23))
 
 
-def hex_id(value: str) -> int:
-    return int(value, 16)
+def hex_id(value: str | int) -> int:
+    return value if type(value) is int else int(value, 16)
 
 
 def overworld_origin(screen: int) -> tuple[int, int]:
@@ -102,7 +101,9 @@ def paired_door_paths(graph: dict, room: int, target: int, *, layer: int, keys: 
     return [edge for _, _, edge in sorted(choices, key=lambda item: item[:2])]
 
 
-def read_json(binary: Path, rom: Path, timeout: float, *args: str) -> dict:
+def read_json(binary: Path | None, rom: Path, timeout: float, *args: str) -> dict:
+    if binary is None:
+        raise ValueError("No z3ed available for optional atlas geometry (set OOS_Z3ED_BIN)")
     command = [str(binary), *args, f"--rom={rom}", "--format=json"]
     process = subprocess.run(command, capture_output=True, timeout=timeout, text=True)
     if process.returncode:
@@ -110,25 +111,70 @@ def read_json(binary: Path, rom: Path, timeout: float, *args: str) -> dict:
     return json.loads(process.stdout)
 
 
-def entrance_records(ow: dict, uw: dict, context: OverworldContext) -> list[dict]:
-    dungeon = {hex_id(row["entrance"]): row for row in uw["Dungeon Entrances"]["entrances"]}
+def native_entrance_rows(context: OverworldContext):
+    """Extend the shared 129-row scanner for the game's expanded entrance planes."""
+    rom = context.rom
+    expanded = rom[0x01599F:0x0159A6] == b"\x22\x08\xF0\x0F\xBD\x00\x80"
+    dungeon_table = 0x79800 if expanded else 0x1548B
+    for row in context.read_entrances():
+        yield row, dungeon_table, "native_regular_entrance_table"
+    if not expanded:
+        return
+
+    def word(pc):
+        return int.from_bytes(rom[pc:pc + 2], "little")
+
+    def read_rows(screens, tiles, ids, count, *, minimum_id=0):
+        for index in range(count):
+            screen, tile = word(screens + 2 * index), word(tiles + 2 * index)
+            eid = rom[ids + index]
+            if eid < minimum_id or screen >= context.capacity or tile == 0xFFFF:
+                continue
+            parent, size = context.parent_and_size(screen)
+            cell = (tile & 0x7FFF) // 2
+            yield {"entrance_id": eid, "room_id": word(0x78000 + 2 * eid), "map_id": screen,
+                   "parent_id": parent, "size": size, "tile_cell": tile,
+                   "local_tile_x": cell % 64, "local_tile_y": cell // 64}
+
+    # The shared survey stops at the old entrance-ID ceiling, even when a
+    # vanilla marker row references a regular expanded room-loader slot.
+    for row in read_rows(0x0DB96F, 0x0DBA71, 0x0DBB73, 129, minimum_id=133):
+        yield row, dungeon_table, "native_regular_entrance_table"
+
+    # OOSX v1 vouches for the overflow planes used by FindEntrance:
+    # 127 rows in $5E:8000 / $5E:8100 / $5E:8200 alongside 129 base rows.
+    metadata = rom[0x342000:0x342040]
+    if (len(rom) >= 0x2F0300 and metadata[:6] == b"OOSX\x01\x00"
+            and metadata[0x0A:0x0C] == b"\x00\x01"
+            and metadata[0x11:0x14] == b"\x81\x00\x01"
+            and metadata[0x1C:0x20] == b"\x00\x80\x5E\x00"):
+        for row in read_rows(0x2F0000, 0x2F0100, 0x2F0200, 127):
+            yield row, dungeon_table, "native_oosx_entrance_table"
+
+
+def entrance_records(context: OverworldContext) -> list[dict]:
+    """Read normal triggers in parent-area tile space and convert to world pixels."""
     entries = []
-    for marker in ow["Overworld Warps"]["warps"]:
-        if marker["type"] != "entrance" or marker["deleted"] or marker["is_hole"]:
+    dimensions = ((32, 32), (64, 64), (64, 32), (32, 64))
+    for row, dungeon_table, source in native_entrance_rows(context):
+        parent, size = row["parent_id"], row["size"]
+        screen, room, eid = row["map_id"], row["room_id"], row["entrance_id"]
+        tile_x, tile_y = row["local_tile_x"], row["local_tile_y"]
+        if (not 0 <= size < len(dimensions) or not 0 <= parent < context.capacity
+                or not 0 <= room < 0x150 or row["tile_cell"] & 0x8000
+                or parent // 64 != screen // 64):
             continue
-        entrance = hex_id(marker["entrance_id"])
-        if entrance not in dungeon:
+        width, height = dimensions[size]
+        if not (0 <= tile_x < width and 0 <= tile_y < height):
             continue
-        screen = hex_id(marker["map_id"])
-        match = POSITION.fullmatch(marker["position"])
-        if not match or not 0 <= screen < context.capacity:
-            raise ValueError("Invalid overworld entrance coordinate or screen")
-        x, y = map(int, match.groups())
-        parent, _ = context.parent_and_size(screen)
-        row = dungeon[entrance]
-        entries.append({"entrance_id": entrance, "screen": screen, "area": parent, "x": x, "y": y,
-                        "room": hex_id(row["room"]), "dungeon_id": hex_id(row["dungeon_id"]),
-                        "name": marker.get("entrance_name", "")})
+        # Cells are relative to the parent area's 64-cell-stride buffer.
+        origin_x, origin_y = overworld_origin(parent)
+        x, y = origin_x + tile_x * 16, origin_y + tile_y * 16
+        if not (0 <= x < 4096 and 0 <= y < 4096):
+            continue
+        entries.append({"entrance_id": eid, "screen": screen, "area": parent,
+                        "x": x, "y": y, "room": room, "dungeon_id": context.rom[dungeon_table + eid],
+                        "name": "", "source": source})
     return entries
 
 
@@ -138,8 +184,6 @@ class CampaignAtlas:
     def __init__(self, rom_path: Path, *, z3ed: Path | None = None, timeout: float = 8):
         self.rom_path = Path(rom_path).resolve()
         self.z3ed = z3ed or find_z3ed()
-        if self.z3ed is None:
-            raise ValueError("z3ed is needed for campaign atlas entrance and door readback")
         if not 0 < timeout <= 60:
             raise ValueError("Atlas command timeout must be between zero and 60 seconds")
         self.timeout = timeout
@@ -147,19 +191,15 @@ class CampaignAtlas:
         self.rom_sha256 = hashlib.sha256(rom).hexdigest()
         self.context = OverworldContext(rom)
         self._entrances = None
+        self.geometry_issues = {}
         self._rooms = {}
         self._graphs = {}
         self._body_tiles = {}
+        self._sprites = {}
 
     def entrances(self, entrance_id: int | None = None) -> list[dict]:
         if self._entrances is None:
-            deadline = time.monotonic() + self.timeout
-            ow = read_json(self.z3ed, self.rom_path, self.timeout, "overworld-list-warps")
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                raise TimeoutError("Campaign atlas entrance deadline exhausted")
-            uw = read_json(self.z3ed, self.rom_path, remaining, "dungeon-list-entrances")
-            self._entrances = entrance_records(ow, uw, self.context)
+            self._entrances = entrance_records(self.context)
         return [dict(row) for row in self._entrances
                 if entrance_id is None or row["entrance_id"] == entrance_id]
 
@@ -197,7 +237,8 @@ class CampaignAtlas:
                 "scope": {"indoors": 0, "area": observed["area"]},
                 "destination": {"indoors": 1, "room": row["room"]},
                 "atlas": {"kind": "overworld_entrance", "entrance_id": entrance_id,
-                          "anchor": [row["x"], row["y"]], "rom_sha256": self.rom_sha256}}
+                          "anchor": [row["x"], row["y"]], "rom_sha256": self.rom_sha256,
+                          "source": row.get("source", "registered_entrance")}}
 
     @staticmethod
     def _south_facing_markers() -> set[tuple[int, int, int, int]]:
@@ -209,11 +250,33 @@ class CampaignAtlas:
         """Read outside landing records. Landing pixels are not interior targets."""
         return [row for row in self.context.read_exits() if row["room_id"] == room_id]
 
+    def _geometry_json(self, channel: str, key: int, *args: str) -> dict:
+        if "dungeon_descriptor" in self.geometry_issues:
+            return {}
+        try:
+            found = read_json(self.z3ed, self.rom_path, self.timeout, channel, *args)
+            if not isinstance(found, dict):
+                raise ValueError("Expected a z3ed object")
+            return found
+        except (ValueError, OSError, subprocess.TimeoutExpired) as error:
+            diagnostic = str(error)
+            issue = ("dungeon_descriptor" if "unsupported descriptor version" in diagnostic.lower()
+                     else f"{channel}:0x{key:03X}")
+            self.geometry_issues[issue] = diagnostic
+            return {}
+
     def room_description(self, room_id: int) -> dict:
         if room_id not in self._rooms:
-            self._rooms[room_id] = read_json(
-                self.z3ed, self.rom_path, self.timeout, "dungeon-describe-room",
-                f"--room=0x{room_id:03X}", "--include-relationships")
+            result = self._geometry_json("dungeon-describe-room", room_id,
+                                         f"--room=0x{room_id:03X}", "--include-relationships")
+            reported_id = result.get("room_id")
+            if isinstance(reported_id, str) and re.fullmatch(r"(?:0[xX])?[0-9a-fA-F]+", reported_id):
+                reported_id = hex_id(reported_id)
+            if result and (reported_id != room_id or not isinstance(result.get("doors"), list)):
+                self.geometry_issues[f"dungeon-describe-room:0x{room_id:03X}"] = (
+                    "Room readback lacks the requested identity or door list")
+                result = {}
+            self._rooms[room_id] = result
         return self._rooms[room_id]
 
     def underworld_exit_goal(self, observed: dict) -> dict | None:
@@ -226,7 +289,7 @@ class CampaignAtlas:
             return None
         room = self.room_description(room_id)
         doors = {(DOOR_CONTROLS.get(row["direction"]), door_bounds(row))
-                 for row in room["doors"] if hex_id(row["type_id"]) in EXIT_DOOR_TYPES}
+                 for row in room.get("doors", []) if hex_id(row["type_id"]) in EXIT_DOOR_TYPES}
         if len(doors) != 1:
             return None
         direction, bounds = doors.pop()
@@ -245,6 +308,34 @@ class CampaignAtlas:
                 "destination": {"indoors": 0, "area": next(iter(areas))},
                 "atlas": {"kind": "underworld_exit", "door_bounds": list(bounds),
                           "rom_sha256": self.rom_sha256}}
+
+    def sprite_positions(self, area: int, phase: int, sprite: int):
+        key = area, phase
+        if key not in self._sprites:
+            found = read_json(self.z3ed, self.rom_path, self.timeout, "overworld-list-sprites",
+                              f"--screen=0x{area:02X}", f"--phase={phase}")
+            self._sprites[key] = found["Overworld Sprites"]["sprites"]
+        positions = []
+        for row in self._sprites[key]:
+            if hex_id(row["sprite_id"]) == sprite:
+                match = POSITION.fullmatch(row["position"])
+                if match:
+                    positions.append(tuple(map(int, match.groups())))
+        return positions
+
+    def dungeon_rooms(self, entrance: int) -> list[int]:
+        if entrance not in self._graphs:
+            result = self._geometry_json("dungeon-room-graph", entrance,
+                                         f"--entrance=0x{entrance:02X}", "--depth=10")
+            graph = result.get("room_graph")
+            if (not isinstance(graph, dict) or not isinstance(graph.get("rooms"), list)
+                    or not isinstance(graph.get("door_edges"), list)):
+                if result:
+                    self.geometry_issues[f"dungeon-room-graph:0x{entrance:03X}"] = (
+                        "Graph readback lacks the room or door list")
+                graph = {"rooms": [], "door_edges": []}
+            self._graphs[entrance] = graph
+        return [hex_id(row["room_id"]) for row in self._graphs[entrance].get("rooms", [])]
 
     def dungeon_goal(self, observed: dict, target_room: int, *, entrance_id: int | None = None,
                      keys: int | None = None, blocked=(), escape: bool = False) -> dict | None:
@@ -268,16 +359,14 @@ class CampaignAtlas:
             keys = 0
         if entrance_id is not None and layer in (0, 1):
             if entrance_id not in self._graphs:
-                self._graphs[entrance_id] = read_json(
-                    self.z3ed, self.rom_path, self.timeout, "dungeon-room-graph",
-                    f"--entrance=0x{entrance_id:02X}", "--depth=10")["room_graph"]
+                self.dungeon_rooms(entrance_id)
             graph = self._graphs[entrance_id]
             choices = paired_door_paths(graph, room, target_room, layer=layer, keys=keys,
                                         blocked=set(blocked))
             origin_x, origin_y = dungeon_origin(room)
             if (choices and origin_x <= observed["x"] < origin_x + 512
                     and origin_y <= observed["y"] < origin_y + 512):
-                doors = self.room_description(room)["doors"]
+                doors = self.room_description(room).get("doors", [])
                 for edge in choices:
                     directions = {name: button for name, button in DOOR_CONTROLS.items()
                                   if edge["type"] == "door_" + name.lower()}
@@ -394,7 +483,7 @@ class CampaignAtlas:
                 heapq.heappush(frontier, (cost + 1 + estimated_steps(end), cost + 1, end))
         return None
 
-    def seam_goal(self, observed: dict, destination_area: int) -> dict | None:
+    def seam_goal(self, observed: dict, destination_area: int, *, avoid=()) -> dict | None:
         """Offer a normal on-foot, same-world seam candidate from ROM Tile8 types."""
         if observed["indoors"] or not 0 <= observed["area"] < 0x80:
             return None
@@ -420,6 +509,8 @@ class CampaignAtlas:
                 for lane in range(16, 497, 8):
                     x = map_x + (512 if dx > 0 else 0) - dx * 24 if dx else map_x + lane
                     y = map_y + (512 if dy > 0 else 0) - dy * 24 if dy else map_y + lane
+                    if any(abs(x - ax) + abs(y - ay) <= 64 for ax, ay in avoid):
+                        continue
                     if all(self.walkable(world, x + dx * step + px, y + dy * step + py)
                            for step in range(0, 49, 8) for px, py in PROBE_OFFSETS[direction]):
                         distance = abs(observed["x"] - x) + abs(observed["y"] - y)

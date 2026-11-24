@@ -4,6 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Scripts/QA"))
 import campaign_atlas as atlas
@@ -11,6 +12,19 @@ import campaign_atlas as atlas
 
 class FakeOverworld:
     capacity = 192
+    rom = bytes(0x1548C) + bytes((255,))
+
+    def read_entrances(self):
+        records = [
+            {"ow_ent_index": 0, "entrance_id": 1, "room_id": 0x104,
+             "map_id": 0x34, "parent_id": 0x33, "size": 1, "tile_cell": 0x0C36,
+             "local_tile_x": 27, "local_tile_y": 24},
+        ]
+        records.extend([
+            {**records[0], "ow_ent_index": 1, "tile_cell": 0x8C36},
+            {**records[0], "ow_ent_index": 2, "size": 0, "local_tile_x": 34},
+        ])
+        return records
 
     def parent_and_size(self, area):
         return (0x33, 1) if area in (0x33, 0x34, 0x3B, 0x3C) else (area, 0)
@@ -23,20 +37,10 @@ class FakeOverworld:
 class CampaignAtlasTest(unittest.TestCase):
     def setUp(self):
         self.context = FakeOverworld()
-        records = {"Overworld Warps": {"warps": [
-            {"type": "entrance", "deleted": False, "is_hole": False, "entrance_id": "0x01",
-             "map_id": "0x34", "position": "(1968,3456)", "entrance_name": "Link's House"},
-            {"type": "entrance", "deleted": True, "is_hole": False, "entrance_id": "0x01",
-             "map_id": "0x33", "position": "(1,2)"},
-            {"type": "entrance", "deleted": False, "is_hole": True, "entrance_id": "0x01",
-             "map_id": "0x33", "position": "(3,4)"},
-        ]}}
-        dungeon = {"Dungeon Entrances": {"entrances": [
-            {"entrance": "0x01", "room": "0x104", "dungeon_id": "0xFF"},
-        ]}}
         self.instance = atlas.CampaignAtlas.__new__(atlas.CampaignAtlas)
         self.instance.context = self.context
-        self.instance._entrances = atlas.entrance_records(records, dungeon, self.context)
+        self.instance._entrances = None
+        self.instance.geometry_issues = {}
         self.instance.rom_sha256 = "private-rom-fixture"
         door = {"direction": "South", "type_id": "0x12",
                 "bounds_px": {"x": 368, "y": 472, "width": 32, "height": 24}}
@@ -54,6 +58,66 @@ class CampaignAtlasTest(unittest.TestCase):
         self.assertEqual((goal["x"], goal["y"], goal["direction"]), (1976, 3468, "up"))
         self.assertEqual(goal["destination"], {"indoors": 1, "room": 0x104})
         self.assertIsNone(self.instance.entrance_goal(1, self.outside | {"area": 0x21}))
+
+    def test_native_expanded_entrance_id_and_overflow_use_versioned_planes(self):
+        rom = bytearray(0x342040)
+        def write(pc, value, width=2):
+            rom[pc:pc + width] = value.to_bytes(width, "little")
+        rom[0x01599F:0x0159A6] = bytes.fromhex("22 08 F0 0F BD 00 80")
+        rom[0x342000:0x342006] = bytes.fromhex("4F 4F 53 58 01 00")
+        rom[0x342011:0x342014] = bytes.fromhex("81 00 01")
+        write(0x34200A, 256)
+        write(0x34201C, 0x5E8000, 4)
+        for (screens, tiles, ids, count) in ((0x0DB96F, 0x0DBA71, 0x0DBB73, 129),
+                                              (0x2F0000, 0x2F0100, 0x2F0200, 127)):
+            rom[screens:screens + count * 2] = b"\xff" * (count * 2)
+            rom[tiles:tiles + count * 2] = b"\xff" * (count * 2)
+            write(screens, 0x63)
+            write(tiles, 0x035C)
+            write(ids, 0x86 if count == 129 else 0x33, 1)
+        for eid, room, dungeon in ((0x86, 0x140, 0x0C), (0x33, 0x101, 0xFF)):
+            write(0x78000 + 2 * eid, room)
+            write(0x79800 + eid, dungeon, 1)
+        context = FakeOverworld()
+        context.rom = rom
+        context.parent_and_size = lambda area: (area, 1)
+        records = atlas.entrance_records(context)
+        ext = {row["entrance_id"]: row for row in records if row["entrance_id"] != 1}
+        self.assertEqual((ext[0x86]["room"], ext[0x86]["dungeon_id"]), (0x140, 0x0C))
+        self.assertEqual((ext[0x33]["x"], ext[0x33]["y"]), (2272, 2144))
+        self.assertEqual(ext[0x33]["source"], "native_oosx_entrance_table")
+        rom[0x342004] = 2
+        self.assertNotIn(0x33, {row["entrance_id"] for row in atlas.entrance_records(context)})
+
+    def test_unsupported_descriptor_is_cached_and_only_disables_dungeon_geometry(self):
+        self.instance.z3ed = Path("/qualified/bin/z3ed")
+        self.instance.rom_path = Path("/private/controlled.sfc")
+        self.instance.timeout = 1
+        self.instance._graphs = {}
+        self.instance._rooms = {}
+        with patch.object(atlas, "read_json", side_effect=ValueError(
+                "Unsupported or malformed expanded dungeon room metadata: unsupported descriptor version")) as read:
+            self.assertEqual(self.instance.dungeon_rooms(0x26), [])
+            self.assertEqual(self.instance.dungeon_rooms(0x26), [])
+            self.assertEqual(self.instance.room_description(0x4A), {})
+            self.assertEqual(read.call_count, 1)
+            self.assertEqual(self.instance.entrance_goal(1, self.outside)["destination"],
+                             {"indoors": 1, "room": 0x104})
+        self.assertIn("descriptor version", self.instance.geometry_issues["dungeon_descriptor"])
+
+    def test_configured_geometry_reader_is_used_without_changing_the_pin(self):
+        self.instance.z3ed = Path("/qualified/specific/z3ed")
+        self.instance.rom_path = Path("/private/controlled.sfc")
+        self.instance.timeout = 1
+        self.instance._graphs = {}
+        self.instance._rooms = {}
+        with patch.object(atlas, "read_json", side_effect=[
+                {"room_graph": {"rooms": [{"room_id": "0x04A"}], "door_edges": []}},
+                {"room_id": 0x04A, "doors": []},
+        ]) as read:
+            self.assertEqual(self.instance.dungeon_rooms(0x26), [0x4A])
+            self.assertEqual(self.instance.room_description(0x4A)["room_id"], 0x4A)
+            self.assertTrue(all(call.args[0] == self.instance.z3ed for call in read.call_args_list))
 
     def test_underworld_exit_uses_interior_door_geometry(self):
         inside = self.outside | {"indoors": 1}
