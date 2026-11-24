@@ -211,13 +211,15 @@ def choose_action_from_text(
     timeout: float,
 ) -> dict:
     """Choose an action using only current visible OCR text and player history."""
-    if (not isinstance(screen_text, str) or not screen_text.strip()
-            or len(screen_text) > _MAX_SCREEN_TEXT):
-        raise CampaignModelError("model input must be bounded, nonempty screen text")
+    if not isinstance(screen_text, str) or len(screen_text) > _MAX_SCREEN_TEXT:
+        raise CampaignModelError("model input must be a bounded screen text string")
     prompt = _PROMPT.replace(
         "current screenshot", "current visible screen transcription"
     ) + (" The transcription is OCR and may contain errors. You cannot see "
-         "graphics or know the position of objects from OCR alone.")
-    return _choose([{"type": "text", "text": "Current visible screen text: "
-                     + json.dumps(screen_text)}], player_history, prompt=prompt,
+         "graphics or know the position of objects from OCR alone. When no "
+         "text is legible, do not invent screen words. You may choose neutral "
+         "to wait for a legible screen.")
+    observation = ("Current visible screen text: " + json.dumps(screen_text)
+                   if screen_text.strip() else "No legible text in the current screen.")
+    return _choose([{"type": "text", "text": observation}], player_history, prompt=prompt,
                    endpoint=endpoint, model=model, timeout=timeout)

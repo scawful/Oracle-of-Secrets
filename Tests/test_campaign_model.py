@@ -143,8 +143,18 @@ class CampaignModelTest(unittest.TestCase):
             {"type": "text", "text": 'Player-visible history: [{"action": "neutral"}]'},
             {"type": "text", "text": 'Current visible screen text: "PRESS A"'},
         ])
-        with self.assertRaisesRegex(CampaignModelError, "nonempty screen text"):
-            choose_action_from_text(" ", [], **args)
+
+    def test_empty_ocr_is_an_observation(self):
+        self.body = _completion({"action": "neutral", "expectation": "Legible text may appear.",
+                                 "cue": "No legible text in the current screen."})
+        args = {"endpoint": self.endpoint, "model": "local-text", "timeout": 3}
+        self.assertEqual(choose_action_from_text("", [], **args)["action"], "neutral")
+        messages = self.requests[0][1]["messages"]
+        self.assertIn("do not invent screen words", messages[0]["content"])
+        self.assertEqual(messages[1]["content"][1]["text"],
+                         "No legible text in the current screen.")
+        with self.assertRaisesRegex(CampaignModelError, "screen text string"):
+            choose_action_from_text(None, [], **args)
         self.assertEqual(len(self.requests), 1)
 
     def test_generic_chat_requires_a_json_object(self):
