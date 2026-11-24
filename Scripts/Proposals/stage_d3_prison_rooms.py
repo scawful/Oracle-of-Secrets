@@ -523,11 +523,18 @@ def verify_staged_rom(z3ed: str, base_bytes: bytes, staged_path: Path, collision
     if not found_54:
         raise AssertionError("Room $54 Big Chest (0x8054 -> 0x0B) missing from staged chest table")
 
-    # Room $80 and $E3 preservation (raw pointers + z3ed describe)
+    # Room $80, $E3, and untouched castle flow rooms ($39/$48/$55/$56/$59/$71) preservation
     with tempfile.NamedTemporaryFile(suffix="_base.sfc", delete=False) as tf:
         tf.write(base_bytes)
         base_tmp = Path(tf.name)
     try:
+        for rid in (0x39, 0x48, 0x55, 0x56, 0x59, 0x71):
+            if read_ptr24(staged, PC_ROOM_OBJ_PTRS + rid * 3) != read_ptr24(base_bytes, PC_ROOM_OBJ_PTRS + rid * 3):
+                raise AssertionError(f"Room ${rid:02X} object pointer changed")
+            if read_ptr24(staged, PC_ROOM_DOOR_PTRS + rid * 3) != read_ptr24(base_bytes, PC_ROOM_DOOR_PTRS + rid * 3):
+                raise AssertionError(f"Room ${rid:02X} door pointer changed")
+            if staged[PC_ROOM_SPR_PTRS + rid * 2 : PC_ROOM_SPR_PTRS + rid * 2 + 2] != base_bytes[PC_ROOM_SPR_PTRS + rid * 2 : PC_ROOM_SPR_PTRS + rid * 2 + 2]:
+                raise AssertionError(f"Room ${rid:02X} sprite pointer changed")
         for rid in (0x80, 0xE3):
             if read_ptr24(staged, PC_ROOM_OBJ_PTRS + rid * 3) != read_ptr24(base_bytes, PC_ROOM_OBJ_PTRS + rid * 3):
                 raise AssertionError(f"Room ${rid:02X} object pointer changed")
@@ -546,7 +553,7 @@ def verify_staged_rom(z3ed: str, base_bytes: bytes, staged_path: Path, collision
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--baseline-rom", type=Path, default=DEFAULT_SCRATCH / "d3_w5_staged.sfc")
+    ap.add_argument("--baseline-rom", type=Path, default=DEFAULT_SCRATCH / "base_10c131f3.sfc")
     ap.add_argument("--out-rom", type=Path, default=DEFAULT_SCRATCH / "d3_rooms_staged.sfc")
     ap.add_argument("--out-collision-json", type=Path, default=DEFAULT_SCRATCH / "d3_custom_collision.json")
     ap.add_argument("--base-collision-json", type=Path, default=DEFAULT_BASE_COLLISION_JSON)

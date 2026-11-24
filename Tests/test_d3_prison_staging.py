@@ -18,11 +18,9 @@ SCRATCH = Path(
     )
 )
 SCRIPTS_PROPOSALS = ROOT / "Scripts" / "Proposals"
-PLANS_DIR = ROOT / "Scripts" / "Rooms" / "data" / "d3_castle"
 BASE_ROM = Path(os.environ.get("OOS_D3_BASE_ROM", str(SCRATCH / "base_10c131f3.sfc")))
 STAGED_ROM = Path(os.environ.get("OOS_D3_STAGED_ROM", str(SCRATCH / "d3_rooms_staged.sfc")))
 
-REDESIGN_SCRIPT = SCRIPTS_PROPOSALS / "stage_d3_castle_redesign.py"
 PRISON_SCRIPT = SCRIPTS_PROPOSALS / "stage_d3_prison_rooms.py"
 
 PC_CC_PTRS = 0x128090
@@ -133,30 +131,9 @@ def decode_room_objects(rom: bytes, room_id: int) -> list[tuple[int, int, int, i
 
 
 class TestD3PrisonStaging(unittest.TestCase):
-    def test_wave5_castle_plans_exist_and_valid_schema(self) -> None:
-        if not REDESIGN_SCRIPT.is_file():
-            self.skipTest(f"Missing {REDESIGN_SCRIPT} (Phase A pending)")
-        expected_rooms = {
-            "0x39_preboss_throne.json": 0x39,
-            "0x48_tr_bridge.json": 0x48,
-            "0x55_prison_escape.json": 0x55,
-            "0x56_west_hall.json": 0x56,
-            "0x59_entry_sightline.json": 0x59,
-            "0x71_basement_br.json": 0x71,
-        }
-        for fname, room_id in expected_rooms.items():
-            plan_path = PLANS_DIR / fname
-            self.assertTrue(plan_path.is_file(), f"Missing plan {plan_path}")
-            data = json.loads(plan_path.read_text(encoding="utf-8"))
-            self.assertEqual(data["room"], room_id)
-            self.assertIsInstance(data.get("edits"), list)
-            intent = PLANS_DIR / f"intent_0x{room_id:02X}.json"
-            self.assertTrue(intent.is_file(), f"Missing intent {intent}")
-
     def test_live_rom_guards_refuse_protected_targets(self) -> None:
-        missing = [p for p in (REDESIGN_SCRIPT, PRISON_SCRIPT) if not p.is_file()]
-        if missing:
-            self.skipTest(f"Staging scripts not yet present: {missing}")
+        if not PRISON_SCRIPT.is_file():
+            self.skipTest(f"Staging script not yet present: {PRISON_SCRIPT}")
         if not BASE_ROM.is_file():
             self.skipTest(f"Baseline scratch ROM not found: {BASE_ROM}")
 
@@ -167,27 +144,26 @@ class TestD3PrisonStaging(unittest.TestCase):
             ROOT / "DevBuilds" / "bad.sfc",
             Path("/Users/scawful/src/hobby/oracle-of-secrets/Roms/oos168.sfc"),
         ]
-        for script in (REDESIGN_SCRIPT, PRISON_SCRIPT):
-            for bad in protected_targets:
-                with self.subTest(script=script.name, target=str(bad)):
-                    proc = subprocess.run(
-                        [
-                            sys.executable,
-                            str(script),
-                            "--baseline-rom",
-                            str(BASE_ROM),
-                            "--out-rom",
-                            str(bad),
-                        ],
-                        cwd=str(ROOT),
-                        capture_output=True,
-                        text=True,
-                    )
-                    self.assertNotEqual(
-                        proc.returncode,
-                        0,
-                        f"{script.name} failed to refuse protected path {bad}: stdout={proc.stdout}",
-                    )
+        for bad in protected_targets:
+            with self.subTest(script=PRISON_SCRIPT.name, target=str(bad)):
+                proc = subprocess.run(
+                    [
+                        sys.executable,
+                        str(PRISON_SCRIPT),
+                        "--baseline-rom",
+                        str(BASE_ROM),
+                        "--out-rom",
+                        str(bad),
+                    ],
+                    cwd=str(ROOT),
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertNotEqual(
+                    proc.returncode,
+                    0,
+                    f"{PRISON_SCRIPT.name} failed to refuse protected path {bad}: stdout={proc.stdout}",
+                )
 
     def test_staged_rom_collision_bounds_and_protected_preservation(self) -> None:
         if not (BASE_ROM.is_file() and STAGED_ROM.is_file()):
@@ -255,7 +231,24 @@ class TestD3PrisonStaging(unittest.TestCase):
         aux4f = list(staged[0x5ED3:0x5ED7])
         self.assertEqual(aux4f, [0x08, 0x00, 0xF6, 0xF5], f"Aux group $4F mismatch: {aux4f}")
 
-        # 5. Room $80 (Big Key / Morning Star / $FCA warp) & Room $E3 (Mad Batter $3A) untouched!
+        # 5. Room $80, $E3, and untouched castle flow rooms ($39/$48/$55/$56/$59/$71) preservation
+        for preserved_room in (0x39, 0x48, 0x55, 0x56, 0x59, 0x71):
+            self.assertEqual(
+                read_ptr24(staged, PC_ROOM_OBJ_PTRS + preserved_room * 3),
+                read_ptr24(base, PC_ROOM_OBJ_PTRS + preserved_room * 3),
+                f"Room ${preserved_room:02X} object pointer changed",
+            )
+            self.assertEqual(
+                read_ptr24(staged, PC_ROOM_DOOR_PTRS + preserved_room * 3),
+                read_ptr24(base, PC_ROOM_DOOR_PTRS + preserved_room * 3),
+                f"Room ${preserved_room:02X} door pointer changed",
+            )
+            spr_off = PC_ROOM_SPR_PTRS + preserved_room * 2
+            self.assertEqual(
+                staged[spr_off : spr_off + 2],
+                base[spr_off : spr_off + 2],
+                f"Room ${preserved_room:02X} sprite pointer changed",
+            )
         for preserved_room in (0x80, 0xE3):
             self.assertEqual(
                 read_ptr24(staged, PC_ROOM_OBJ_PTRS + preserved_room * 3),

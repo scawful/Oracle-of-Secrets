@@ -4,10 +4,10 @@
 **Entrance IDs:** `0x28` (`0x56`), `0x2B` (`0x59`), `0x2A` (`0x58`), `0x32` (`0x55`)
 **OW Screen:** `0x0B` (Kalyxo Castle)
 **Boss:** Mothula (Room `0x29`, 7 sprites, `tag1=37`, `tag2=21`)
-**Dungeon Items:** Meadow Blade (`Sword` confiscated on `$56` arrest -> reclaimed in `$54`), Big Key (`0x32` in `$80`), Master Sword Big Chest (`0x01` in `$56`), Compass (`$66`), Small Key (`$48`), Piece of Heart (`$77`), Mad Batter 1/2 Magic (`$E3`)
+**Dungeon Items:** Meadow Blade (`Sword` confiscated on `$56` arrest -> reclaimed in `$54`), Full Bow & Arrow (`$0B` Big Chest `0x0FB1` in `$54` Armory), Big Key (`0x32` in `$80`), Master Sword Big Chest (`0x01` in `$56`), Compass (`$25` in `$66`), Small Key (`$48`), Piece of Heart (`$77`), Mad Batter 1/2 Magic (`$E3`)
 **Entrance Rooms:** `0x59` (West Hall), `0x56` (Central / Arrest), `0x58` (East Hall), `0x55` (Prison Escape Exit)
 
-*Third dungeon: multi-entrance castle (`blockset=2, palette=12`) paired with an isolated stone Minish Prison Wing (`$65 -> $64 -> $54 -> $55`, `blockset=79`/`1, palette=1`).*
+*Third dungeon: multi-entrance castle (`blockset=2, palette=12`) paired with an isolated stone Minish Prison Wing (`$65 -> $64 -> $54`, `blockset=79`/`1, palette=1`). Only the core prison rooms (`$65`, `$64`, `$54`) are staged; all other castle rooms (`$39`, `$48`, `$55`, `$56`, `$59`, `$71`, `$80`, `$E3`, etc.) remain untouched for manual authoring.*
 
 ---
 
@@ -15,9 +15,9 @@
 
 | Source | Build, room, and evidence | Design choice and its effect here |
 | --- | --- | --- |
-| **Oracle of Secrets** (author's builds & accepted proposals) | **Historical `Roms/100s/oos110.sfc`** (`$54/$64/$65` empty `0 obj`; `$55` `64 obj` w/o west doors; `$56` `101 obj`, Big Chest `0x01 Master Sword` behind TL Big Key Door; `$80` `116 obj`, Big Key `0x32`); **`Roms/150s/oos155.sfc`** (`$54` `58 obj` / 5 doors; `$55` `54 obj` + West doors `(2,15)` & `(5,47)`; `$64` `6 obj` + 2× `BlueSoldier`; `$65` `0 obj`, 1 West door `(2,47)`); **Live `base_8dd76650.sfc`** (`8dd76650`, same `$54/$55/$64` geometry, `$65` has `0 obj` + 3 stray sprites `2× $43`, `1× $1D`; `$71` `105 obj`); **Wave 5 `post-b1/w5-dungeon-d3-castle-20261122` (`b8bf54da`)** (`0x59_entry_sightline.json`, `0x56_west_hall.json`, `0x55_prison_escape.json`, `0x71_basement_br.json`, `0x48_tr_bridge.json`, `0x39_preboss_throne.json`); **V20 Pick B** (`d3_prison_art_2026-10-19/FINAL_PICK.md`, `PLAN.md`, `prison-r4.sfc` SHA-256 `ea4d0ef5`) | Keeps Kalyxo Castle's multi-entrance West/South/East wing structure (`$56/$59`, `blk=2, pal=12`), `$56` BL->TL Big Key Door gating `Master Sword` (`0x01`), `$80` basement `Big Key` (`0x32`), `$E3` Mad Batter (`0x3A`), and Wave 5's lit-brazier sightlines (`$087`) and clear `$55` escape loop. Layers V20's L-shaped inhabited `$65` cell (`layout=7`, 0 static sprites, `$11C` giant pot shrink trigger, `$F98` key block, `$F97` plinth, Minish wall holes) into `$64` guard patrol hall (`6× $005` stone door surrounds + `2× (0x6E,0)` wood tables) into `$54` armory SW grow-back pad (`$F93` + `2×2` `$64` collision) into `$55` exit (`(14,58)`). |
+| **Oracle of Secrets** (author's builds & accepted proposals) | **Historical `Roms/100s/oos110.sfc`** (`$54/$64/$65` empty `0 obj`; `$55` `64 obj` w/o west doors; `$56` `101 obj`, Big Chest `0x01 Master Sword` behind TL Big Key Door; `$80` `116 obj`, Big Key `0x32`); **`Roms/150s/oos155.sfc`** (`$54` `58 obj` / 5 doors; `$55` `54 obj` + West doors `(2,15)` & `(5,47)`; `$64` `6 obj` + 2× `BlueSoldier`; `$65` `0 obj`, 1 West door `(2,47)`); **Live baseline `rom.pre-red-rock-v7-23ae27ba.sfc`** (`10c131f3`, `$54/$55/$64` baseline geometry, `$65` empty); **V20 Pick B** (`d3_prison_art_2026-10-19/FINAL_PICK.md`, `PLAN.md`, `prison-r4.sfc` SHA-256 `ea4d0ef5`) | Keeps Kalyxo Castle's base multi-entrance West/South/East wing rooms (`$56/$59/$55/$71/$48/$39`) unmodified so the author controls all layout polish outside the cell sequence. Layers V20's L-shaped inhabited `$65` cell (`layout=7`, 0 static sprites, `$11C` giant pot shrink trigger, `$F98` key block, `$F97` plinth, `0x6E,1` Minish wall holes) into `$64` guard patrol hall (`6× $005` stone door surrounds + `2× (0x6E,0)` wood tables) into `$54` armory SW grow-back pad (`$F93` + `2×2` `$64` collision) + NW Big Chest (`0x0FB1` -> `$0B` Full Bow) into untouched `$55` exit (`(14,58)`). |
 | **Nintendo** (`A Link to the Past`) | `/Users/scawful/src/hobby/yaze/roms/vanilla.sfc` — Hyrule Castle Keep/Sewer/Prison: **`$61`** Main Entrance (`103 obj`, `blk=0`, 3-way West/East/Lower doors + West Upper door); **`$51`** Throne (`88 obj`, `2× BlueSoldier`, `Mantle`, North swap); **`$71`** Boomerang Guard Room (`78 obj`, `tag1=8`, `Small Key Door` + `2× Double Shutter`, `Boomerang` chest `0x0C`, `GreenSoldier` + `BlueSoldier`); **`$80`** Jail Cell (`49 obj`, `Zelda` + `GreenSoldier` + `MorningStar`, `Lamp` chest `0x12`, `layout=4`, `blk=1, pal=1`); **`$81`** (`97 obj`, `blk=1`, one-sided North door, 2× `GreenSoldier` guards); **`$82`** Basement Chasm (`104 obj`, `blk=1`, 3× `BlueSoldier`) | Establishes the visual/structural grammar for transitioning from grand upper castle foyer (`blk=0`/`2` in `$61/$51`) into the damp stone basement/prison (`blk=1, pal=1` in `$71/$80-$82`), clear sightlines across guarded cell blocks (`$80-$81`), and one-way/gated prison checkpoints that force a distinct return loop rather than exiting back through the cell's locked entrance. Directly motivates keeping `$56/$59` as the grand castle wing (`blk=2, pal=12`) while scoping V20's cool stone surrounds/wood tables to `$64/$65` only and forcing escape via `$65 -> $64 -> $54 -> $55` instead of letting Link unlock `$65`'s West door directly. |
-| **Zelda III Hacking Community** (`Legend of Hyrule`) | `/Users/scawful/src/hobby/yaze/roms/hyrule_magic/LOH-17b.SMC` (stripped 512B SMC header for `z3ed`): **Castle & Prison `$61/$71/$80`** preserve vanilla keep/prison checkpoint roles; **`$55`** (`93 obj`, `blk=16, pal=1`, `Priest/Uncle + 2× Knight`, `Lamp` chest, North lower + South exit); **Skull Woods Multi-Wing `$56-$59, $67-$68`** (`blk=9, pal=13`, 4 separate `Fancy Dungeon Exit` wing checkpoints in `$56/$57/$58/$59`, `Small Key` + `Big Key` + `Big Chest` across decoupled wings); **Agahnim's Tower `$E0`** (`31 obj`, `blk=2, pal=38`, `2× MorningStar + 2× Warrior`, `Small Key` chest + `Small Key Stairs (Up)` + `Top-Sided Shutter` + `Fancy Dungeon Exit`) | Demonstrates two concrete community patterns relevant to Kalyxo Castle: (1) multi-entrance castle wings (`$E0` using castle `blk=2` with front-loaded guard hazards and key-stair/shutter pacing; `$56-$59` pairing exterior `Fancy Dungeon Exit` portals with `Big Key` / `Small Key` cross-wing locks), and (2) ensuring an isolated checkpoint/escape room (`$55`) keeps unambiguous outward-exit framing (`South Exit`) separate from internal wing doorways. Motivates Wave 5's clear `$56` BL->BR/TR patrol framing (preserving arrest zone and `Big Key` gate) and keeping `$55` `(14,58)` as the sole `D3Prison_Escape` completion exit. |
+| **Zelda III Hacking Community** (`Legend of Hyrule`) | `/Users/scawful/src/hobby/yaze/roms/hyrule_magic/LOH-17b.SMC` (stripped 512B SMC header for `z3ed`): **Castle & Prison `$61/$71/$80`** preserve vanilla keep/prison checkpoint roles; **`$55`** (`93 obj`, `blk=16, pal=1`, `Priest/Uncle + 2× Knight`, `Lamp` chest, North lower + South exit); **Skull Woods Multi-Wing `$56-$59, $67-$68`** (`blk=9, pal=13`, 4 separate `Fancy Dungeon Exit` wing checkpoints in `$56/$57/$58/$59`, `Small Key` + `Big Key` + `Big Chest` across decoupled wings); **Agahnim's Tower `$E0`** (`31 obj`, `blk=2, pal=38`, `2× MorningStar + 2× Warrior`, `Small Key` chest + `Small Key Stairs (Up)` + `Top-Sided Shutter` + `Fancy Dungeon Exit`) | Demonstrates two concrete community patterns relevant to Kalyxo Castle: (1) multi-entrance castle wings (`$E0` using castle `blk=2` with front-loaded guard hazards and key-stair/shutter pacing; `$56-$59` pairing exterior `Fancy Dungeon Exit` portals with `Big Key` / `Small Key` cross-wing locks), and (2) ensuring an isolated checkpoint/escape room (`$55`) keeps unambiguous outward-exit framing (`South Exit`) separate from internal wing doorways. Motivates preserving `$56` BL->BR/TR baseline geometry alongside the arrest zone and keeping `$55` `(14,58)` as the sole `D3Prison_Escape` completion exit. |
 
 ---
 
@@ -36,7 +36,7 @@
                          │ [+ Lightning Barrier before Prison Escape]
 ┌─────────┐   ┌─────────┐┴──┬─────────┐
 │  0x47   │───│  0x48   │───│  0x49   │  [North Wing]
-│  97 obj │   │ 113 obj │   │  77 obj │  $48: Stepped Z-bridge, Small Key
+│  97 obj │   │ 113 obj │   │  77 obj │  $48: Small Key chest
 │[St→104] │   │  5 spr  │   │  9 spr  │  $39: Gate to $29, Lever/Switch
 └────┬────┘   └────┬────┘   └────┬────┘
      │St→0x68       │warp→0x59    │door→0x39
@@ -53,12 +53,9 @@
   OW 0x0B                     OW 0x0B        OW 0x0B
 ```
 
-**Wave 5 Upper Wing Flow Updates (`base 46e5bed6 -> staged 1dc8c498`):**
-- **`0x59` (West Hall / Ent `0x2B`):** Lit torch/brazier sightline markers (`$087` braziers) and red carpet framing leading toward West/North routes; bottom-left `South(0x0A)` exit preserved.
-- **`0x56` (SW Guard Hall / Ent `0x28`):** Sightline and patrol framing across the SW/BL hall while preserving the BL->TL `Big Key Door` (`(14,36)`), `Master Sword` Big Chest, `Fancy Exit` (`(14,58)`), and the arrest trigger zone (`X $0C20..$0CE0, Y $0B20..$0BE0`).
-- **`0x71` (Lower Hall / Basement Connector):** Torch/lever flow leading toward basement stair (`Stair1 -> $81`, `Stair2 -> $70`).
-- **`0x48` (NE Courtyard):** Stepped Z-bridge walkway connecting West key/shutter path toward East wing (`$49`) and warp back to `$59`.
-- **`0x39` (Pre-Boss Hall):** Electric/Lightning Barrier (`D3Prison_BossGate`) visually and physically blocks the North `Big Key Door` `(46,4)` into `$29` until `D3Prison_Escaped` is set (and blocks Stone Mask sneaking past).
+**Staging Scope (`$65`, `$64`, `$54` Prison Wing Only):**
+- **`0x39`, `0x48`, `0x55`, `0x56`, `0x59`, `0x71`:** Untouched baseline geometry (left unmodified so the author can make room edits directly).
+- **`0x39` Runtime Gate:** `D3Prison_BossGate` still dynamically blocks crossing `(46,4)` into `$29` until `D3Prison_Escaped` is set (and blocks Stone Mask sneaking past).
 
 ---
 
@@ -137,6 +134,7 @@
                Room $54 (Armory)
                   │   ├─ Step on SW Grow Pad ($F93 + 2x2 $64 collision) -> Human form
                   │   ├─ Reclaim Meadow Blade from plinth ($129) -> restores Sword tier, clears Captured, sets BladeReclaimed ($08)
+                  │   ├─ Option 1 Big Chest 0x0FB1 @ (14,9) -> awards Full Bow & Arrow ($0B)
                   │   └─ Walk East into $55
                   │
                Room $55 (Prison Escape)
@@ -174,30 +172,30 @@
 
 ## Room Statistics
 
-*(Verified against staged D3 ROM `1dc8c498` via `z3ed dungeon-describe-room`)*
+*(Prison-only staging over genuine `rom.pre-red-rock-v7-23ae27ba.sfc` (`10c131f3`): only `$65`, `$64`, `$54` modified)*
 
 | Room | Obj | Door | Spr | Blk/Pal | Role / Notes |
 |------|-----|------|-----|---------|--------------|
 | `0x29` | 17 | 1 | 7 | 2 / 12 | **BOSS** (Mothula, `tag1=37, tag2=21`) |
 | `0x30` | 26 | 2 | 1 | 2 / 12 | Auxiliary Keep / Maiden chamber |
-| `0x39` | 60 | 4 | 3 | 2 / 12 | Pre-Boss Throne & Electric Barrier (`tag1=3`) |
+| `0x39` | 60 | 4 | 3 | 2 / 12 | Pre-Boss Throne (`tag1=3`; untouched baseline + runtime `D3Prison_BossGate`) |
 | `0x47` | 97 | 3 | 1 | 2 / 12 | NW Corridor (`tag1=22`, Stair `-> 0x68`) |
-| `0x48` | 113 | 6 | 5 | 2 / 12 | NE Courtyard / Stepped Z-Bridge, `Small Key` chest (`tag1=3`) |
+| `0x48` | 113 | 6 | 5 | 2 / 12 | NE Courtyard / Bridge (`Small Key` chest, `tag1=3`; untouched baseline) |
 | `0x49` | 77 | 4 | 9 | 2 / 12 | NE Guard Room (West `-> 0x48`, North `-> 0x39`) |
 | `0x51` | 89 | 0 | 1 | 2 / 12 | Auxiliary Hall (`lay=7`) |
-| `0x54` | 59 | 5 | 6 | 1 / 1 | **Armory / Blade Reclaim** (SW `$F93` Grow Pad + `$129` Plinth) |
-| `0x55` | 66 | 5 | 3 | 1 / 1 | **Prison Escape** (Ent `0x32`, South Exit `(14,58)`, `-> 0x80` warp) |
-| `0x56` | 101 | 5 | 4 | 2 / 12 | **Ent `0x28` / SW Arrest Hall** & **`Master Sword` BIG CHEST** (`tag1=0`) |
+| `0x54` | 59 | 5 | 6 | 1 / 1 | **Armory / Blade Reclaim** (`$F93` Grow Pad, `$129` Plinth, `0x0FB1` `$0B` Full Bow) |
+| `0x55` | 66 | 5 | 3 | 1 / 1 | **Prison Escape** (Ent `0x32`, South Exit `(14,58)`, `-> 0x80` warp; untouched baseline) |
+| `0x56` | 101 | 5 | 4 | 2 / 12 | **Ent `0x28` / SW Arrest Hall** & **`Master Sword` BIG CHEST** (`tag1=0`; untouched baseline) |
 | `0x57` | 68 | 4 | 7 | 2 / 12 | Central Hallway (`$56 <-> $58`) |
 | `0x58` | 73 | 8 | 7 | 2 / 12 | **Ent `0x2A` East Hub** (`tag1=23`, Stairs `-> 0x66, 0x72`) |
-| `0x59` | 111 | 5 | 5 | 2 / 12 | **Ent `0x2B` West Hall** (Wave 5 Braziers, Stair `-> 0x67`) |
+| `0x59` | 111 | 5 | 5 | 2 / 12 | **Ent `0x2B` West Hall** (Stair `-> 0x67`; untouched baseline) |
 | `0x64` | 14 | 4 | 2 | 79 / 1 | **Prison Patrol Gallery** (`6× $005`, `2× (0x6E,0)`, `2× BlueSoldier`) |
 | `0x65` | 162 | 1 | 0 | 79 / 1 | **V20 Prison Cell** (`$11C` Pot, `$F98`, `0x6E,1` cracks, runtime `$C4` Thief) |
-| `0x66` | 85 | 5 | 4 | 2 / 12 | B1 Compass Room (`Compass` chest, Stair `-> 0x58`, `tag1=4`) |
+| `0x66` | 85 | 5 | 4 | 2 / 12 | B1 Compass Room (`$25` Compass chest, Stair `-> 0x58`, `tag1=4`) |
 | `0x67` | 98 | 4 | 5 | 2 / 12 | B1 Guard Room (`Small Key Door`, Stair `-> 0x59`) |
 | `0x68` | 80 | 6 | 3 | 2 / 12 | B1 Connector (`tag1=3`, Stair `-> 0x47`) |
 | `0x70` | 91 | 3 | 7 | 1 / 1 | Basement Key Gate (`tag1=23`, `Small Key Door` `-> 0x80`) |
-| `0x71` | 105 | 2 | 7 | 3 / 14 | Lower Hall / Wave 5 Lever (`tag1=39, tag2=4`, Stairs `-> 0x81, 0x70`) |
+| `0x71` | 105 | 2 | 7 | 3 / 14 | Lower Hall / Connector (`tag1=39, tag2=4`, Stairs `-> 0x81, 0x70`; untouched baseline) |
 | `0x72` | 80 | 2 | 6 | 3 / 2 | Basement Junction (Stairs `-> 0x58, 0x82`) |
 | `0x76` | 360 | 2 | 5 | 13 / 24 | Swamp Drain Room Slot |
 | `0x77` | 138 | 1 | 10 | 4 / 7 | Piece of Heart Room (Stair `-> 0xA8`) |
