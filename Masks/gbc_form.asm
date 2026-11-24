@@ -44,7 +44,11 @@ LinkState_GameboyInDungeonEntrance:
   ; Cosmetic GBC transitions must not replace any active mask/mount form
   ; ($01..$05, $07..$0A); only human ($00) and GBC ($06) participate.
   LDA.w !CurrentMask : BEQ +
-  CMP.b #$06 : BNE .return
+  CMP.b #$06 : BEQ +
+if defined("MERMAID_FORM_DEFINED")
+  CMP.b #$0E : BEQ +
+endif
+    BRA .return
   +
   ; if link is in the dark world, change his sprite to the gbc one
   ; SavedWorld, not $0FFF: Sprite_Main copies it to $0FFF only once sprites
@@ -83,11 +87,25 @@ LoadOverworld_CheckForGbcLink:
   ; Cosmetic GBC transitions must not replace or clear any active mask/mount
   ; form ($01..$05, $07..$0A); only human ($00) and GBC ($06) switch forms.
   LDA.w !CurrentMask : BEQ +
-  CMP.b #$06 : BNE .refresh
+  CMP.b #$06 : BEQ +
+if defined("MERMAID_FORM_DEFINED")
+  CMP.b #$0E : BNE .refresh
+else
+  BNE .refresh
+endif
   +
   ; SavedWorld, not $0FFF: on file load and continue Sprite_Main has not run
   ; yet, so $0FFF is still 0 here and the spotlight showed normal Link.
   LDA.l SavedWorld : BEQ .return_lw
+if defined("MERMAID_FORM_DEFINED")
+    JSL Mermaid_IsUnderwaterArea : BCC .load_gbc
+      LDA.b #$0E : STA.w $02B2
+      LDA.b #$3B : STA.b $BC   ; change link's sprite
+      LDA.b #$FF : STA.l Mermaid_UploadedFrame
+      JSL UpdateGbcPalette|$800000
+      BRA .done
+  .load_gbc
+endif
     LDA.b #$06 : STA.w $02B2
     LDA.b #$3B : STA.b $BC   ; change link's sprite
     JSL UpdateGbcPalette|$800000
@@ -107,9 +125,28 @@ OverworldTransition_CheckForGbcLink:
 {
   LDA.l SavedWorld : BEQ .return
   ; Cosmetic GBC transitions must not replace any active mask/mount form.
-  LDA.w !CurrentMask : BEQ .apply_gbc
-  CMP.b #$06 : BNE .return
+  LDA.w !CurrentMask : BEQ .chk_env
+  CMP.b #$06 : BEQ .chk_env
+if defined("MERMAID_FORM_DEFINED")
+  CMP.b #$0E : BNE .return
+.chk_env
+  JSL Mermaid_IsUnderwaterArea : BCC .want_gbc
+    LDA.w !CurrentMask : CMP.b #$0E : BNE .apply_mermaid
     LDA.b $BC : CMP.b #$3B : BEQ .return
+  .apply_mermaid
+    LDA.b #$3B : STA.b $BC
+    LDA.b #$0E : STA.w $02B2
+    LDA.b #$FF : STA.l Mermaid_UploadedFrame
+    JSL UpdateGbcPalette|$800000
+    BRA .return
+  .want_gbc
+    LDA.w !CurrentMask : CMP.b #$06 : BNE .apply_gbc
+    LDA.b $BC : CMP.b #$3B : BEQ .return
+else
+  BNE .return
+.chk_env
+  LDA.b $BC : CMP.b #$3B : BEQ .return
+endif
   .apply_gbc
     LDA.b #$3B : STA.b $BC   ; change link's sprite
     LDA.b #$06 : STA.w $02B2
@@ -366,9 +403,16 @@ LinkState_GameboyForm:
   SEP #$30
   ; Cosmetic world transitions must preserve any active mask/mount form.
   LDA.w !CurrentMask : BEQ +
-  CMP.b #$06 : BNE .return
+  CMP.b #$06 : BEQ +
+if defined("MERMAID_FORM_DEFINED")
+  CMP.b #$0E : BEQ +
+endif
+    BRA .return
   +
   LDA $02B2 : CMP.b #$06 : BEQ .already_gbc
+if defined("MERMAID_FORM_DEFINED")
+              CMP.b #$0E : BEQ .already_gbc
+endif
     LDA.l SavedWorld : BEQ .return ; not in dark world
       .transform
       JSL PlayerTransform

@@ -19,6 +19,14 @@
       "source_set": "shared",
       "path": "Masks/mask_routines.asm"
     },
+    "shared:Masks/mermaid_form.asm": {
+      "source_set": "shared",
+      "path": "Masks/mermaid_form.asm"
+    },
+    "shared:Core/Generated/mermaid_link_data.asm": {
+      "source_set": "shared",
+      "path": "Core/Generated/mermaid_link_data.asm"
+    },
     "vanilla:bank_02.asm": {
       "source_set": "vanilla",
       "path": "bank_02.asm"
@@ -4451,6 +4459,32 @@
       }
     },
     {
+      "id": "mermaid_form_wram_7ecf31",
+      "owner": "Mermaid Link Form volatile DMA cache & bubble timer WRAM ($7ECF31-$7ECF32)",
+      "space": "wram",
+      "base": 8310577,
+      "size": 2,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 2-byte WRAM state inside UNUSED_7EC900 holding Mermaid_UploadedFrame ($7ECF31) and Mermaid_BubbleTimer ($7ECF32).",
+      "reset": "Cleared by Mermaid_ClearState on StartupMasks, ResetToLinkGraphics, GameOver, and SaveAndQuit.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Masks/mermaid_form.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "Mermaid_UploadedFrame       = $7ECF31",
+        "Mermaid_BubbleTimer         = $7ECF32"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "Mermaid_UploadedFrame",
+        "bank00_mirror": false
+      }
+    },
+    {
       "id": "col21_items_code_bank69",
       "owner": "Col 21 Main Items prototypes & menu/HUD helpers (Items/col21_items.asm, $69C000-$69FFFF)",
       "space": "snes_rom",
@@ -4472,6 +4506,28 @@
         "org $69C000 ; @manifest-org-bank=$69",
         "Col21Items_Bank69Start:",
         "Col21Items_Bank69End:"
+      ]
+    },
+    {
+      "id": "mermaid_form_rom_bank71",
+      "owner": "Mermaid Link Form sparse 4BPP burst art & runtime (Bank $71:$E000..$71:$FFFF)",
+      "space": "snes_rom",
+      "base": 7462912,
+      "size": 8192,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "8 KiB Bank $71 tail slice strictly after Abyss GBC minibosses ($718000..$7194B6). Holds 3,072 B Mermaid_GfxData ($71E000..$71EBFF) plus Mermaid_IsUnderwaterArea / Mermaid_Maintain / Mermaid_LinkDmaPrefix ($71EC00..$71FFFF).",
+      "reset": "Immutable ROM.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Core/Generated/mermaid_link_data.asm",
+        "shared:Masks/mermaid_form.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $71E000 ; @manifest-org-bank=$71",
+        "Mermaid_GfxData:",
+        "Mermaid_Bank71End:"
       ]
     },
     {

@@ -331,6 +331,11 @@ assert ExtraMask_WramEnd == $7ECF30 && ExtraMask_WramEnd <= $7ED000
 SwitchHook_TileFlag         = $7ECF30 ; 1 = latched pot/bush throwable ($EC); relocated from $0270 (high byte of !SwitchHookHeldRoom)
 assert SwitchHook_TileFlag < $7ED000
 
+!MERMAID_FORM_WRAM_DEFINED  = 1
+Mermaid_UploadedFrame       = $7ECF31 ; Cached Mermaid Link frame (0..11; $FF = dirty/inactive)
+Mermaid_BubbleTimer         = $7ECF32 ; Ambient swim ripple / bubble tick counter
+assert Mermaid_BubbleTimer < $7ED000
+
 ; Lens of Truth circular HDMA Window 1 (WH0/WH1) Direct HDMA table ($7ED000..$7ED1FF, 512 B)
 ; inside vanilla-free UNUSED_7EC900, strictly after ExtraMask_WramEnd and below $7EE000.
 !LENS_HDMA_WRAM_DEFINED     = 1

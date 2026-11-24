@@ -160,6 +160,9 @@ endif
   +
   LDA.w !CurrentMask : BEQ .as_link
   CMP.b #$06 : BEQ .as_link
+if defined("MERMAID_FORM_DEFINED")
+  CMP.b #$0E : BEQ .as_link
+endif
   CMP.b #$08 : BEQ .take_off
   CMP.b #$07 : BEQ .take_off
 if !ENABLE_HORSE_FORM == 1
@@ -243,6 +246,9 @@ endif
   .route
   LDA.w !CurrentMask : BNE + : BRL .base_form : +
   CMP.b #$06 : BNE + : BRL .base_form : +
+if defined("MERMAID_FORM_DEFINED")
+  CMP.b #$0E : BNE + : BRL .base_form : +
+endif
   CMP.b #$08 : BNE + : BRL .no_item : + ; Garo's Y ability is handled above
 if defined("EXTRA_MASKS_DEFINED")
   CMP.b #$0B : BNE + : BRL .no_item : + ; Stalfos owns Y (Bone Toss)
