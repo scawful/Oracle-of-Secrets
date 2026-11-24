@@ -22,6 +22,9 @@ Optional, ring and Maple items are not checked: either state is valid.
   save_audit.py --stop D1 --srm SAVE.srm [--file 1]
   save_audit.py --stop D1 --bookmark bookmark.json    (LakeSnes LSSF; checks the ROM hash)
   save_audit.py --stop D1 --block wram_7EF000.bin      (0x500 bytes from $7EF000)
+  save_audit.py --stop D3 --mss state.mss --window      (Mesen2; inside D3 or on the way to S1)
+  save_audit.py --library                               (which stop windows each Mesen library state fits)
+--window accepts a save from the stop's entrance up to the next stop's entrance.
 Add --json for the full report.
 """
 from __future__ import annotations
@@ -96,9 +99,38 @@ def expectations(tracker: dict, index: int) -> dict:
 
 
 def audit(block: bytes, tracker: dict, stop: str, *, checksum: bool = True) -> dict:
+    """Check a save made at the stop's entrance."""
     index = stop_index(stop)
+    return _check(block, tracker, index, index, checksum)
+
+
+def audit_window(block: bytes, tracker: dict, stop: str, *, checksum: bool = True) -> dict:
+    """Check a save made anywhere from the stop's entrance up to the next stop's entrance
+    (inside the dungeon, at its boss, or on the way on): everything earned by the stop
+    must be there, nothing earned after the next stop's entrance may be."""
+    index = stop_index(stop)
+    report = _check(block, tracker, index, index + 1 if index + 1 < len(ss.STOPS) else None, checksum)
+    report["window"] = True
+    return report
+
+
+def place(block: bytes, tracker: dict, *, checksum: bool = True) -> dict:
+    """Which stop windows a save fits. best = first fitting window, else the closest one."""
+    reports = [audit_window(block, tracker, s[0], checksum=checksum) for s in ss.STOPS]
+    fits = [r["stop"] for r in reports if r["ok"]]
+    best = next((r for r in reports if r["ok"]), None) or min(reports, key=lambda r: len(r["errors"]))
+    return {"fits": fits, "best": best}
+
+
+def _check(block: bytes, tracker: dict, index: int, upper: int | None, checksum: bool) -> dict:
+    """Lower bound from stop `index`; upper bound (later items, crystals, uncleared
+    dungeons, not-yet flags) from stop `upper` (None = end of game)."""
     sid, label, beat, *_ = ss.STOPS[index]
     exp = expectations(tracker, index)
+    hi = expectations(tracker, upper) if upper is not None else {
+        "forbid_from": {}, "forbid_bits": {}, "uncleared_dungeons": [],
+        "crystals": sum(s[5] for s in ss.STOPS), "pendants": sum(s[6] for s in ss.STOPS),
+        "pos": len(tracker["beats"])}
     errors: list[dict] = []
     warnings: list[dict] = []
 
@@ -125,21 +157,22 @@ def audit(block: bytes, tracker: dict, stop: str, *, checksum: bool = True) -> d
     for a, bits in sorted(exp["need_bits"].items()):
         if at(a) & bits != bits:
             add(errors, "item bits", a, f"bits ${bits:02X} set", at(a), "earned item/song missing")
-    for a, (v, eid) in sorted(exp["forbid_from"].items()):
+    for a, (v, eid) in sorted(hi["forbid_from"].items()):
         if at(a) >= v:
             level, why = (warnings, f"allowed early: {early[eid]}") if eid in early else (errors, "later item present")
             add(level, "item", a, f"< ${v:02X}", at(a), f"{why}: {names.get(eid, eid)}")
-    for a, (bits, ids) in sorted(exp["forbid_bits"].items()):
+    for a, (bits, ids) in sorted(hi["forbid_bits"].items()):
         if at(a) & bits:
             allowed = all(i in early for i in ids)
             level = warnings if allowed else errors
             why = ("allowed early: " + "; ".join(early[i] for i in ids)) if allowed else "later item/song present"
             add(level, "item bits", a, f"bits ${bits:02X} clear", at(a), why + ": " + ", ".join(names.get(i, i) for i in ids))
-    if at(ss.CRYSTALS) != exp["crystals"]:
-        add(errors, "crystals", ss.CRYSTALS, f"${exp['crystals']:02X}", at(ss.CRYSTALS), "crystals of cleared stops")
-    if at(ss.PENDANTS) != exp["pendants"]:
-        add(errors, "pendants", ss.PENDANTS, f"${exp['pendants']:02X}", at(ss.PENDANTS), "pendants of cleared stops")
-    for dungeon in exp["uncleared_dungeons"]:
+    for addr, what in ((ss.CRYSTALS, "crystals"), (ss.PENDANTS, "pendants")):
+        low, high, value = exp[what], hi[what], at(addr)
+        if value & low != low or value & ~high:
+            shown = f"${low:02X}" if low == high else f"${low:02X}..${high:02X} (bits)"
+            add(errors, what, addr, shown, value, f"{what} of cleared stops")
+    for dungeon in hi["uncleared_dungeons"]:
         key = ss.KEYS_BASE + dungeon // 2
         if at(key):
             add(errors, "dungeon keys", key, "$00", at(key), f"dungeon ${dungeon:02X} not yet cleared")
@@ -157,7 +190,7 @@ def audit(block: bytes, tracker: dict, stop: str, *, checksum: bool = True) -> d
             rpos = beats.index(rule["beat"])
             if rpos < pos and value != mask:
                 add(errors, "flag", a, f"bits ${mask:02X} set", at(a), f"{rule['name']} (set in {rule['beat']})")
-            elif rpos > pos and value:
+            elif rpos > hi["pos"] and value:
                 add(errors, "flag", a, f"bits ${mask:02X} clear", at(a), f"{rule['name']} (not until {rule['beat']})")
         if rule.get("clear_through") and pos <= beats.index(rule["clear_through"]) and value:
             add(warnings, "flag", a, f"bits ${mask:02X} clear", at(a),
@@ -232,6 +265,46 @@ def check_battery(srm_path: Path, stop: str, *, file_no: int = 1, atlas: Path = 
     return report
 
 
+REPO = HERE.parents[1]
+LIBRARY = REPO / "Data/debug/save_state_library.json"
+INACTIVE = ("deprecated", "legacy")
+
+
+def block_from_mss(path: Path) -> bytes:
+    """Save area of a Mesen2 .mss savestate (no emulator)."""
+    sys.path.insert(0, str(REPO / "Scripts/Debug"))
+    import oos_locations
+    _, wram = oos_locations.read_mss_wram(path)
+    return wram[ss.BASE - 0x7E0000:ss.BASE - 0x7E0000 + BLOCK]
+
+
+def audit_library(tracker: dict, library: Path = LIBRARY, *, include_inactive: bool = False) -> list[dict]:
+    """Place every Mesen save library state in the stop windows it fits."""
+    manifest = json.loads(library.read_text())
+    root = REPO / (manifest.get("library_root") or "Roms/SaveStates/library")
+    rows = []
+    for e in manifest["entries"]:
+        if e.get("status") in INACTIVE and not include_inactive:
+            continue
+        path = REPO / e["state_path"] if e.get("state_path") else root / e.get("path", "")
+        row = {"id": e.get("id"), "status": e.get("status"),
+               "label": e.get("label") or (e.get("meta") or {}).get("label") or e.get("description") or "",
+               "path": str(path)}
+        try:
+            block = block_from_mss(path)
+            placed = place(block, tracker, checksum=False)
+        except (OSError, ValueError) as error:
+            row["error"] = str(error)[:200]
+        else:
+            best = placed["best"]
+            row.update(fits=placed["fits"], closest=best["stop"], errors=len(best["errors"]),
+                       crystals=f"${block[ss.CRYSTALS - ss.BASE]:02X}", pendants=f"${block[ss.PENDANTS - ss.BASE]:02X}",
+                       first_errors=[f"{r['field']} {r['addr']} expected {r['expected']}, got {r['actual']}: {r['why']}"
+                                     for r in best["errors"][:3]])
+        rows.append(row)
+    return rows
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--stop", help="D1..D8, S1..S3, FORT (default: the bookmark's audit stop)")
@@ -239,10 +312,30 @@ def main(argv: list[str] | None = None) -> int:
     src.add_argument("--srm", type=Path)
     src.add_argument("--bookmark", type=Path, help="oracle.playtest-bookmark.v1 bookmark.json (LakeSnes)")
     src.add_argument("--block", type=Path, help="raw $7EF000 save area (0x500 bytes)")
+    src.add_argument("--mss", type=Path, help="Mesen2 savestate")
+    src.add_argument("--library", nargs="?", const=LIBRARY, type=Path,
+                     help="every active state in the Mesen save library (default Data/debug/save_state_library.json)")
+    ap.add_argument("--all", action="store_true", help="--library: include deprecated and legacy states")
+    ap.add_argument("--window", action="store_true",
+                    help="accept a save from the stop's entrance up to the next stop's entrance")
     ap.add_argument("--file", type=int, default=1, choices=(1, 2, 3), help="SRM file slot")
     ap.add_argument("--atlas", type=Path, default=DEFAULT_ATLAS)
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
+    if args.library:
+        tracker = json.loads(args.atlas.read_text())["tracker"]
+        rows = audit_library(tracker, args.library, include_inactive=args.all)
+        if args.json:
+            print(json.dumps({"atlas_sha256": hashlib.sha256(args.atlas.read_bytes()).hexdigest(),
+                              "states": rows}, indent=1))
+        for r in rows if not args.json else []:
+            where = ("fits " + ",".join(r["fits"])) if r.get("fits") else (
+                f"fits no stop; closest {r['closest']} ({r['errors']} errors; crystals {r['crystals']}, "
+                f"pendants {r['pendants']})" if "closest" in r else r["error"])
+            print(f"{(r['status'] or '-'):10} {r['id'][:28]:28} {where}  | {r['label'][:50]}")
+            for line in r.get("first_errors", []) if not r.get("fits") else []:
+                print(f"{'':12}{line}")
+        return 0 if all(r.get("fits") for r in rows) else 1
     if not args.stop and args.bookmark:
         args.stop = (json.loads(args.bookmark.read_text()).get("audit") or {}).get("stop")
     if not args.stop:
@@ -254,10 +347,13 @@ def main(argv: list[str] | None = None) -> int:
         source = {"srm": str(args.srm), "file": args.file}
     elif args.bookmark:
         (block, source), checksum = block_from_bookmark(args.bookmark), False
+    elif args.mss:
+        block, checksum = block_from_mss(args.mss), False
+        source = {"mss": str(args.mss)}
     else:
         block, checksum = args.block.read_bytes(), False
         source = {"block": str(args.block)}
-    report = audit(block, tracker, args.stop, checksum=checksum)
+    report = (audit_window if args.window else audit)(block, tracker, args.stop, checksum=checksum)
     report["source"] = source
     report["atlas_sha256"] = hashlib.sha256(args.atlas.read_bytes()).hexdigest()
     if args.json:

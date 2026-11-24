@@ -135,6 +135,29 @@ def room_label(room: int, worldflag: int) -> str:
 
 def read_mss(path: str | Path) -> dict:
     """Parse a Mesen2 savestate and return the fields used for labels and checks."""
+    rom_name, wram = read_mss_wram(path)
+
+    def u8(a): return wram[a]
+    def u16(a): return wram[a] | (wram[a + 1] << 8)
+
+    return {
+        "rom": rom_name,
+        "module": u8(RAM_MODULE),
+        "submodule": u8(RAM_SUBMODULE),
+        "indoors": u8(RAM_INDOORS),
+        "area": u8(RAM_AREA),
+        "room": u16(RAM_ROOM),
+        "worldflag": u8(RAM_WORLDFLAG),
+        "saved_world": u8(RAM_SAVED_WORLD),
+        "game_state": u8(RAM_GAME_STATE),
+        "link_x": u16(RAM_LINK_X),
+        "link_y": u16(RAM_LINK_Y),
+        "entrance": u16(RAM_ENTRANCE),
+    }
+
+
+def read_mss_wram(path: str | Path) -> tuple[str, bytes]:
+    """(ROM name, 128 KiB work RAM) from a Mesen2 savestate. WRAM offset 0 = $7E0000."""
     data = Path(path).read_bytes()
     if data[:3] != b"MSS":
         raise ValueError(f"{path}: not a Mesen2 savestate")
@@ -170,24 +193,7 @@ def read_mss(path: str | Path) -> dict:
         i = j + 5 + n
     if wram is None:
         raise ValueError(f"{path}: no memoryManager.workRam block")
-
-    def u8(a): return wram[a]
-    def u16(a): return wram[a] | (wram[a + 1] << 8)
-
-    return {
-        "rom": rom_name,
-        "module": u8(RAM_MODULE),
-        "submodule": u8(RAM_SUBMODULE),
-        "indoors": u8(RAM_INDOORS),
-        "area": u8(RAM_AREA),
-        "room": u16(RAM_ROOM),
-        "worldflag": u8(RAM_WORLDFLAG),
-        "saved_world": u8(RAM_SAVED_WORLD),
-        "game_state": u8(RAM_GAME_STATE),
-        "link_x": u16(RAM_LINK_X),
-        "link_y": u16(RAM_LINK_Y),
-        "entrance": u16(RAM_ENTRANCE),
-    }
+    return rom_name, bytes(wram)
 
 
 def ram_label(ram: dict) -> str | None:

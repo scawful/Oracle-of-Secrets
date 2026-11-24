@@ -19,7 +19,7 @@ def tracker():
         "entries": [
             item("sword", "B01_INTRO", "$7EF359=1"),
             item("master_sword", "B07_D4", "$7EF359=2"),
-            item("hookshot", "B04_D2", "$7EF342"),
+            item("hookshot", "B04_D2", "$7EF342", loc="D2 Tail Palace chest"),
             item("song_healing", "B03_POST_D1", "$7EF3B1 $01", kind="song"),
             item("song_time", "B06_HARBOR_S1", "$7EF3B1 $08", kind="song"),
             item("bottle1", "B01_INTRO", "$7EF35C", kind="bottle"),
@@ -165,6 +165,39 @@ class SaveGateTests(unittest.TestCase):
             self.assertIsNone(farm.check_save(argparse.Namespace(battery=str(self.srm), rom=None)))
         finally:
             save_audit.check_battery = original
+
+
+class WindowAndMesenTests(unittest.TestCase):
+    # D2 = dungeon $0A: keys at $7EF37C + 5, compass bit $0400 (high byte of the word).
+    MID_D2 = {**D1_GOOD, "x7EF3B1": 0x81, "x7EF37A": 0x02, "x7EF342": 1, "x7EF381": 2,
+              f"x{ss.COMPASS + 1:06X}": 0x04}
+
+    def test_mid_dungeon_save_fits_its_window_not_its_entrance(self):
+        # Inside D2 (dungeon $0A) with its keys, compass and the Hookshot found there.
+        b = block(**self.MID_D2)
+        self.assertFalse(save_audit.audit(b, tracker(), "D2")["ok"])
+        self.assertTrue(save_audit.audit_window(b, tracker(), "D2")["ok"])
+        self.assertEqual(save_audit.place(b, tracker())["fits"], ["D2"])
+
+    def test_window_still_rejects_items_after_the_next_stop(self):
+        b = block(**{**self.MID_D2, "x7EF359": 2})   # Master Sword is a D4-beat item
+        self.assertFalse(save_audit.audit_window(b, tracker(), "D2")["ok"])
+
+    def test_reads_save_area_from_a_mesen_state(self):
+        import struct
+        import tempfile
+        import zlib
+        wram = bytearray(0x20000)
+        wram[0xF000:0xF500] = block(**D1_GOOD)
+        body = b"memoryManager.workRam\0" + struct.pack("<I", len(wram)) + bytes(wram)
+        comp = zlib.compress(body)
+        name = b"oos168x"
+        data = (b"MSS" + struct.pack("<2I", 2, 4) + struct.pack("<I", 0) + struct.pack("<5I", 0, 0, 0, 0, 0)
+                + struct.pack("<I", len(name)) + name + b"\1" + struct.pack("<2I", len(body), len(comp)) + comp)
+        path = Path(tempfile.mkdtemp()) / "s.mss"
+        path.write_bytes(data)
+        self.assertEqual(save_audit.block_from_mss(path), block(**D1_GOOD))
+        self.assertTrue(save_audit.audit(save_audit.block_from_mss(path), tracker(), "D1")["ok"])
 
 
 if __name__ == "__main__":
