@@ -323,6 +323,11 @@ endif
   .regular
   JSL ItemBindings_Route : BCS .set_action
   LDX.w $0202 : CPX.b #Menu_ItemIndex_End-Menu_ItemIndex : BCS .no_item
+if !DISABLE_ITEMS == 0
+  LDA.w !CurrentMask : CMP.b #$05 : BNE .regular_lookup
+    TXA : JSL ItemBindings_IsMinishAllowed_Long : BCC .no_item
+  .regular_lookup
+endif
   LDA.l Menu_ItemIndex, X : BRA .set_action
   .no_item
   LDA.b #$00

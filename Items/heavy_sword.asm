@@ -77,7 +77,7 @@ HeavySword_ShieldLevel:
   RTL
 .no_shield_form
   ;  00   01   02   03   04   05   06   07   08   09   0A   0B   0C   0D   0E
-  db $00, $01, $00, $01, $00, $01, $00, $01, $00, $01, $01, $00, $01, $01, $01
+  db $00, $01, $01, $01, $01, $01, $00, $01, $01, $01, $01, $01, $01, $01, $01
 }
 
 ; Grants the Broken Greatblade (owned, not reforged; plus the initialized

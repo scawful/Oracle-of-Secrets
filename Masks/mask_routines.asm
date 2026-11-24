@@ -1865,34 +1865,22 @@ org $0DA5EA
 
 pullpc
 
-; Minish, Deku, Wolf don't draw shield
+; Only Human ($00) and GBC Link ($06) draw a passive Shield
 LinkOAM_CheckForDrawShield:
 {
-  LDA.w !CurrentMask : AND.w #$00FF : CMP.w #$0005 : BNE +
-    .no_shield
-    LDA.w #$0000
-    RTL
-  +
-  CMP.w #$0001 : BEQ .no_shield
-  CMP.w #$0003 : BEQ .no_shield
-  CMP.w #$0007 : BEQ .no_shield
-if !ENABLE_HORSE_FORM == 1
-  CMP.w #$0009 : BEQ .no_shield
-endif
-  CMP.w #$000A : BEQ .no_shield ; Playable Farore: no shield draw
-if defined("EXTRA_MASKS_DEFINED")
-  CMP.w #$000C : BEQ .no_shield ; Frog Mask: no shield draw
-  CMP.w #$000D : BEQ .no_shield ; Fierce Deity: two-handed Helix Sword, no shield draw
-endif
-if defined("MERMAID_FORM_DEFINED")
-  CMP.w #$000E : BEQ .no_shield ; Mermaid Link: no shield draw
-endif
+  LDA.w !CurrentMask : AND.w #$00FF : BEQ .chk_equip
+  CMP.w #$0006 : BEQ .chk_equip
+  .no_shield
+  LDA.w #$0000
+  RTL
+  .chk_equip
   JSL HeavySword_Active : BCS .no_shield  ; heavy sword: no shield draw
 if !DISABLE_ITEMS == 0
   JSL FeatherFlip_IsActive : BCS .no_shield ; Roc's Feather flip: hide shield
   JSL TapRoll_IsActive     : BCS .no_shield ; Minish Cap tap-roll: hide shield
 endif
   .shield
+  LDA.w #$0001
   RTL
 }
 
