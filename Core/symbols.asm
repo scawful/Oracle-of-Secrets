@@ -1658,3 +1658,9 @@ GlaciaWitches_LastArea  = $7F5ACD ; 1B: cached $8A overworld area
 GlaciaWitches_LastInd   = $7F5ACE ; 1B: cached $00 outdoors flag
 GlaciaWitches_FlashStep = $7F5ACF ; 1B: vanish flash phase / spare transient byte
 assert GlaciaWitches_FlashStep+1 <= $7F5B00, "GlaciaWitches WRAM overlapped TEXTDECOMP ($7F5B00)"
+
+; Lost Woods Squirrel ($5A on $29) palette cache ($7F5AD0..$7F5AD3 inside UNUSED_7F5A58)
+LwSquirrel_PalArea = $7F5AD0 ; 1B: last $8A overworld area where OBJ Pal 0 was synced
+LwSquirrel_PalHour = $7F5AD1 ; 1B: last TimeState.Hours synced
+LwSquirrel_PalC7   = $7F5AD2 ; 1B: last C7/palette epoch synced (+1B spare at $7F5AD3)
+assert LwSquirrel_PalC7+2 <= $7F5B00, "LwSquirrel WRAM overlapped TEXTDECOMP ($7F5B00)"

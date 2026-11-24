@@ -569,6 +569,10 @@ incsrc "Sprites/NPCs/sky_wind_tribe.asm"
 incsrc "Sprites/NPCs/glacia_lw_witches.asm"
 %log_end("glacia_lw_witches", !LOG_SPRITES)
 
+%log_start("lost_woods_squirrel", !LOG_SPRITES)
+incsrc "Sprites/NPCs/lost_woods_squirrel.asm"
+%log_end("lost_woods_squirrel", !LOG_SPRITES)
+
 ; The mantle branches on Z with an 8-bit accumulator. Keep the full room
 ; comparison here at the bank tail, leaving existing sprite addresses stable.
 GlaciaLibrary_CheckMantleLamp:
