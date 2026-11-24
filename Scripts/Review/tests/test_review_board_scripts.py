@@ -22,6 +22,7 @@ if str(REVIEW_DIR) not in sys.path:
     sys.path.insert(0, str(REVIEW_DIR))
 
 import collect_feedback  # noqa: E402
+import factory_gate  # noqa: E402
 import publish_board  # noqa: E402
 
 
@@ -550,6 +551,115 @@ class ReviewBoardScriptsTest(unittest.TestCase):
         lines = buf3.getvalue().strip().splitlines()
         self.assertEqual(len(lines), 1)
         self.assertTrue(lines[0].startswith("board-v2\tdecision=looks_good\tanswers="))
+
+    def test_factory_gate_rejects_black_and_stale_and_increments_revision(self) -> None:
+        dest = self.tmp_path / "review_boards"
+        scratch = self.tmp_path / "scratch"
+        src_dir = self.tmp_path / "src"
+        src_dir.mkdir(parents=True)
+
+        bundle = self.tmp_path / "Sample.yazeproj"
+        bundle.mkdir(parents=True)
+        live_rom = bundle / "rom"
+        live_rom.write_bytes(b"LIVE-ROM-V2")
+        live_sha = hashlib.sha256(b"LIVE-ROM-V2").hexdigest()
+
+        # 1. All-black PNG must fail factory_gate during publish
+        black_png = src_dir / "black.png"
+        black_png.write_bytes(make_png_bytes(width=16, height=16, rgb=(0, 0, 0)))
+        bad_board = sample_v2_board("fg-black")
+        bad_draft = src_dir / "fg_black.json"
+        bad_draft.write_text(json.dumps(bad_board), encoding="utf-8")
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(
+                publish_board.main([
+                    "--board", str(bad_draft),
+                    "--media", str(black_png),
+                    "--dest", str(dest),
+                    "--scratch-root", str(scratch),
+                    "--bundle", str(bundle),
+                ]),
+                1,
+            )
+
+        # 2. Stale baseline_sha256 on playable_rom fails, whereas design_pick passes
+        good_png, _ = write_png(src_dir / "good.png", width=64, height=64)
+        good_png_b, _ = write_png(src_dir / "good_b.png", width=64, height=64)
+        stale_play = sample_v2_board("fg-stale")
+        stale_play["readiness_tier"] = "playable_rom"
+        stale_play["baseline_sha256"] = "0" * 64
+        stale_draft = src_dir / "fg_stale.json"
+        stale_draft.write_text(json.dumps(stale_play), encoding="utf-8")
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(
+                publish_board.main([
+                    "--board", str(stale_draft),
+                    "--media", str(good_png), str(good_png_b),
+                    "--dest", str(dest),
+                    "--scratch-root", str(scratch),
+                    "--bundle", str(bundle),
+                ]),
+                1,
+            )
+
+        design_board = sample_v2_board("fg-design")
+        design_board["readiness_tier"] = "design_pick"
+        design_board["baseline_sha256"] = "0" * 64
+        design_draft = src_dir / "fg_design.json"
+        design_draft.write_text(json.dumps(design_board), encoding="utf-8")
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(
+                publish_board.main([
+                    "--board", str(design_draft),
+                    "--media", str(good_png), str(good_png_b),
+                    "--dest", str(dest),
+                    "--scratch-root", str(scratch),
+                    "--bundle", str(bundle),
+                ]),
+                0,
+            )
+
+        # 3. Live matching playable_rom + >2048px megaboard emits warning; --replace bumps revision
+        mega_png, _ = write_png(src_dir / "mega.png", width=2560, height=64)
+        mega_png_b, _ = write_png(src_dir / "mega_b.png", width=2560, height=64)
+        ok_board = sample_v2_board("fg-live")
+        ok_board["readiness_tier"] = "playable_rom"
+        ok_board["baseline_sha256"] = live_sha
+        ok_draft = src_dir / "fg_live.json"
+        ok_draft.write_text(json.dumps(ok_board), encoding="utf-8")
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(
+                publish_board.main([
+                    "--board", str(ok_draft),
+                    "--media", str(mega_png), str(mega_png_b),
+                    "--dest", str(dest),
+                    "--scratch-root", str(scratch),
+                    "--bundle", str(bundle),
+                ]),
+                0,
+            )
+        b1 = json.loads((dest / "fg-live" / "board.json").read_text(encoding="utf-8"))
+        self.assertEqual(b1["revision"], 1)
+        self.assertTrue(b1["updated_at"].endswith("Z"))
+        self.assertTrue(b1["factory_gate"]["passed"])
+        self.assertTrue(any("megaboard" in w for w in b1["factory_gate"]["warnings"]))
+
+        ok_board["title"] = "Updated Rev 2"
+        ok_draft.write_text(json.dumps(ok_board), encoding="utf-8")
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(
+                publish_board.main([
+                    "--board", str(ok_draft),
+                    "--media", str(good_png), str(good_png_b),
+                    "--dest", str(dest),
+                    "--scratch-root", str(scratch),
+                    "--bundle", str(bundle),
+                    "--replace",
+                ]),
+                0,
+            )
+        b2 = json.loads((dest / "fg-live" / "board.json").read_text(encoding="utf-8"))
+        self.assertEqual(b2["revision"], 2)
 
 
 if __name__ == "__main__":

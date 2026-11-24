@@ -36,7 +36,7 @@ import time
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-AUTO_ACTIVE_PREFIXES = ("post-b1/", "sky-swarm/", "ss/", "claude/", "codex/")
+AUTO_ACTIVE_PREFIXES = ("post-b1/", "sky-swarm/", "ss/", "claude/", "codex/", "agy/", "proto/")
 TIGHT_PRESSURE_BANKS = frozenset({0x2B, 0x34, 0x5D, 0x63, 0x68, 0x6B})
 
 ASM_SCAN_DIRS = (
@@ -289,6 +289,7 @@ def _is_relevant_path(rel: str) -> bool:
         return True
     if rel in (
         "Config/allocation_ownership.json",
+        "Data/resource_claims.json",
         "Data/graphics/source_sprite_sheets.json",
         "Data/graphics/menu_icons.json",
         "Data/dialogue/message_registry.json",
@@ -1295,6 +1296,58 @@ def extract_stager_target_claims(rel_path: str, text: str) -> list[Claim]:
     return claims
 
 
+def extract_resource_claims_json(rel_path: str, text: str) -> list[Claim]:
+    """Parse explicit cross-swarm resource reservations from Data/resource_claims.json."""
+    if rel_path != "Data/resource_claims.json":
+        return []
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        return []
+    raw_claims = data.get("claims") if isinstance(data, dict) else None
+    if not isinstance(raw_claims, list):
+        return []
+
+    out: list[Claim] = []
+    for idx, entry in enumerate(raw_claims, 1):
+        if not isinstance(entry, dict):
+            continue
+        surface = str(entry.get("surface") or "").strip()
+        resource = str(entry.get("resource") or "").strip()
+        owner = str(entry.get("owner") or entry.get("id") or "").strip()
+        if not surface or not resource or not owner:
+            continue
+        start = _parse_int(str(entry["start"])) if entry.get("start") is not None else None
+        end = _parse_int(str(entry["end"])) if entry.get("end") is not None else None
+        allowed = entry.get("allowed_branches") or []
+        allowed_csv = ",".join(str(x).strip() for x in allowed if str(x).strip())
+        aliases = entry.get("aliases") or []
+        alias_csv = ",".join(str(x).strip() for x in aliases if str(x).strip())
+        mode = str(entry.get("mode") or "exclusive").strip() or "exclusive"
+        detail = str(entry.get("label") or f"reserved {resource} -> {owner}").strip()
+        extra_items: list[tuple[str, str]] = [
+            ("kind", "reservation"),
+            ("mode", mode),
+        ]
+        if allowed_csv:
+            extra_items.append(("allowed_branches", allowed_csv))
+        if alias_csv:
+            extra_items.append(("aliases", alias_csv))
+        out.append(Claim(
+            surface=surface,
+            resource=resource,
+            owner=owner,
+            source_file=rel_path,
+            line=idx,
+            detail=detail,
+            start=start,
+            end=end,
+            fingerprint=f"reservation:{mode}:{allowed_csv}",
+            extra=tuple(extra_items),
+        ))
+    return out
+
+
 def extract_all_claims_for_file(rel_path: str, text: str) -> list[Claim]:
     out: list[Claim] = []
     if rel_path.endswith(".asm"):
@@ -1308,6 +1361,8 @@ def extract_all_claims_for_file(rel_path: str, text: str) -> list[Claim]:
     elif rel_path.endswith(".json"):
         if rel_path == "Config/allocation_ownership.json":
             out.extend(extract_wram_claims(rel_path, text))
+        elif rel_path == "Data/resource_claims.json":
+            out.extend(extract_resource_claims_json(rel_path, text))
         elif rel_path == "Data/graphics/source_sprite_sheets.json":
             out.extend(extract_oosg_sheet_claims(rel_path, text))
         elif rel_path == "Data/graphics/menu_icons.json":
@@ -1415,9 +1470,22 @@ def analyze_claims(
 
     base_by_surface: dict[str, list[Claim]] = defaultdict(list)
     base_by_key: dict[tuple[str, str], list[Claim]] = defaultdict(list)
+    base_reservations: list[Claim] = []
     for bc in base_claims:
         base_by_surface[bc.surface].append(bc)
         base_by_key[(bc.surface, bc.resource)].append(bc)
+        if dict(bc.extra).get("kind") == "reservation":
+            base_reservations.append(bc)
+
+    def _branch_allowed_by_reservation(branch_name: str, claim: Claim, resv: Claim) -> bool:
+        b_clean = branch_name[:-8] if branch_name.endswith(" [dirty]") else branch_name
+        meta = dict(resv.extra)
+        allowed = {x.strip() for x in meta.get("allowed_branches", "").split(",") if x.strip()}
+        if b_clean in allowed or b_clean == resv.owner:
+            return True
+        if meta.get("mode") == "shared_contract" and _aliases_match(claim, resv):
+            return True
+        return False
 
     branches = sorted(branch_claims_map.keys())
 
@@ -1429,6 +1497,22 @@ def analyze_claims(
             if c.surface == "wram" and dict(c.extra).get("kind") == "ledger"
         ]
         for c in b_claims:
+            # Explicit Data/resource_claims.json reservation guard across all surfaces
+            for resv in base_reservations:
+                if resv.surface != c.surface:
+                    continue
+                if dict(c.extra).get("kind") == "reservation":
+                    continue
+                matches_res = (c.resource == resv.resource)
+                if not matches_res and c.start is not None and c.end is not None and resv.start is not None and resv.end is not None:
+                    matches_res = _ranges_overlap(c.start, c.end, resv.start, resv.end)
+                if matches_res and not _branch_allowed_by_reservation(b, c, resv):
+                    add_finding(
+                        "HARD", c.surface, resv.resource,
+                        f"Branch claims reserved resource '{resv.resource}' owned by '{resv.owner}' ({resv.detail})",
+                        b, c, base_name, resv,
+                    )
+
             if c.surface == "sram":
                 for bc in base_by_key.get(("sram", c.resource), ()):
                     if bc.owner != c.owner and bc.source_file != c.source_file:
@@ -1759,6 +1843,7 @@ def collect_base_claims(root: Path, base_ref: str) -> tuple[str, list[Claim]]:
             p in (
                 "Core/sram.asm",
                 "Config/allocation_ownership.json",
+                "Data/resource_claims.json",
                 "Data/graphics/source_sprite_sheets.json",
                 "Data/graphics/menu_icons.json",
                 "Data/dialogue/message_registry.json",
@@ -2035,7 +2120,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--auto-active",
         action="store_true",
-        help="Auto-discover recent post-b1/*, sky-swarm/*, ss/*, claude/*, codex/* branches ahead of --base",
+        help="Auto-discover recent post-b1/*, sky-swarm/*, ss/*, claude/*, codex/*, agy/*, proto/* branches ahead of --base",
     )
     parser.add_argument(
         "--max-age-days",

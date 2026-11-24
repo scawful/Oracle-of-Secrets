@@ -466,6 +466,88 @@ class TestCrossBranchClaimsGitCLI(unittest.TestCase):
             )
             self.assertIn("sram:$7EF3C3", md_dirty.read_text(encoding="utf-8"))
 
+    def test_10_resource_claims_json_reservations(self) -> None:
+        claims_doc = json.dumps({
+            "schema_version": 1,
+            "claims": [
+                {
+                    "id": "w2-e3",
+                    "surface": "oosg_sheet",
+                    "resource": "oosg:w2:0xE3",
+                    "owner": "claude/pass5-compose-20261122",
+                    "allowed_branches": ["claude/pass5-compose-20261122"],
+                    "label": "Deku Twilight Mire",
+                    "mode": "exclusive",
+                },
+                {
+                    "id": "sea-dir",
+                    "surface": "wram",
+                    "resource": "wram:$7E0AB9",
+                    "owner": "SeaCurrentDir",
+                    "aliases": ["!SeaCurrentDir"],
+                    "start": "0x7E0AB9",
+                    "end": "0x7E0ABA",
+                    "allowed_branches": ["agy/lyra-currents-courage-20261124"],
+                    "mode": "shared_contract",
+                },
+            ],
+        })
+        base = _claims_from_files({"Data/resource_claims.json": claims_doc})
+        bad_branch = _claims_from_files({
+            "Data/graphics/source_sprite_sheets.json": json.dumps({
+                "schema_version": 2,
+                "sheets": [{
+                    "global_sheet": "0xE3",
+                    "worlds": [2],
+                    "source": "lyra/bad_e3.txt",
+                    "decoded_sha256": "0" * 64,
+                    "why": "conflict test",
+                }],
+            }),
+        })
+        good_branch = _claims_from_files({
+            "Data/graphics/source_sprite_sheets.json": json.dumps({
+                "schema_version": 2,
+                "sheets": [{
+                    "global_sheet": "0xE3",
+                    "worlds": [2],
+                    "source": "deku_twilight_mire/gE3.txt",
+                    "decoded_sha256": "1" * 64,
+                    "why": "authorized owner",
+                }],
+            }),
+        })
+        shared_consumer = _claims_from_files({
+            "Masks/zora_mask.asm": "!SeaCurrentDir = $7E0AB9\n",
+        })
+        findings = cbc.analyze_claims(
+            "master",
+            base,
+            {
+                "agy/rogue-branch": bad_branch,
+                "claude/pass5-compose-20261122": good_branch,
+                "agy/mask-abilities-p2-20261124": shared_consumer,
+            },
+        )
+        hard = [f for f in findings if f.severity == "HARD"]
+        self.assertGreaterEqual(len(hard), 1, findings)
+        self.assertTrue(all(f.resource == "oosg:w2:0xE3" for f in hard), hard)
+        self.assertTrue(
+            any("reserved resource" in f.reason and f.branch_a == "agy/rogue-branch" for f in hard),
+            hard,
+        )
+
+        # Authorized branches only -> 0 HARD collisions even against reservations
+        clean_findings = cbc.analyze_claims(
+            "master",
+            base,
+            {
+                "claude/pass5-compose-20261122": good_branch,
+                "agy/mask-abilities-p2-20261124": shared_consumer,
+            },
+        )
+        self.assertEqual([f for f in clean_findings if f.severity == "HARD"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

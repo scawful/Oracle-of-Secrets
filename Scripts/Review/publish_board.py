@@ -27,6 +27,11 @@ import sys
 import tempfile
 from typing import Any
 
+_REVIEW_DIR = Path(__file__).resolve().parent
+if str(_REVIEW_DIR) not in sys.path:
+    sys.path.insert(0, str(_REVIEW_DIR))
+import factory_gate  # noqa: E402
+
 SCHEMA_V1 = "yaze.review_board.v1"
 SCHEMA_V2 = "yaze.review_board.v2"
 
@@ -570,6 +575,24 @@ def build_and_validate_board(
             ) from exc
 
     raw_order = raw_board.get("order")
+    prev_revision = 0
+    if replace and target_board_json.is_file():
+        try:
+            prev = json.loads(target_board_json.read_text(encoding="utf-8"))
+            if isinstance(prev, dict):
+                if isinstance(prev.get("revision"), int) and not isinstance(prev.get("revision"), bool):
+                    prev_revision = prev["revision"]
+                else:
+                    prev_revision = 1
+        except (OSError, json.JSONDecodeError):
+            prev_revision = 1
+
+    raw_revision = raw_board.get("revision")
+    if isinstance(raw_revision, int) and not isinstance(raw_revision, bool) and raw_revision > 0:
+        revision = max(raw_revision, prev_revision + 1) if prev_revision > 0 else raw_revision
+    else:
+        revision = (prev_revision + 1) if prev_revision > 0 else 1
+
     if raw_order is None:
         existing_order: int | None = None
         if replace and target_board_json.is_file():
@@ -593,7 +616,7 @@ def build_and_validate_board(
     else:
         raise BoardValidationError("order must be an integer")
 
-    subject_out: dict[str, str] | None = None
+    subject_out: dict[str, Any] | None = None
     if "subject" in raw_board and raw_board["subject"] is not None:
         subj = raw_board["subject"]
         if not isinstance(subj, dict):
@@ -603,6 +626,9 @@ def build_and_validate_board(
             "id": _require_str(subj, "id", allow_empty=True),
             "label": _require_str(subj, "label", allow_empty=True),
         }
+        for opt_key in ("baseline_sha256", "candidate_sha256", "branch"):
+            if opt_key in subj and subj[opt_key] is not None:
+                subject_out[opt_key] = _require_str(subj, opt_key, allow_empty=True)
 
     supersedes = _require_str_list(raw_board, "supersedes")
     for sid in supersedes:
@@ -689,10 +715,18 @@ def build_and_validate_board(
     if group:
         board_out["group"] = group
     board_out["created_at"] = created_at
+    board_out["updated_at"] = utc_now_iso()
+    board_out["revision"] = revision
     board_out["status"] = status
     if status_reason:
         board_out["status_reason"] = status_reason
     board_out["order"] = order
+    if "readiness_tier" in raw_board and raw_board["readiness_tier"]:
+        board_out["readiness_tier"] = _require_str(raw_board, "readiness_tier", allow_empty=True)
+    if "baseline_sha256" in raw_board and raw_board["baseline_sha256"]:
+        board_out["baseline_sha256"] = _require_str(raw_board, "baseline_sha256", allow_empty=True)
+    if isinstance(raw_board.get("factory_gate"), dict):
+        board_out["factory_gate"] = dict(raw_board["factory_gate"])
     if subject_out and any(subject_out.values()):
         board_out["subject"] = subject_out
     if supersedes:
@@ -873,6 +907,10 @@ def run_publish(
     dry_run: bool,
     replace: bool,
     scratch_root: Path,
+    *,
+    skip_factory_gate: bool = False,
+    bundle_dir: Path | None = None,
+    strict_gate: bool = False,
 ) -> dict[str, Any]:
     raw_board = json.loads(board_json_path.read_text(encoding="utf-8"))
     board_out, copy_plan = build_and_validate_board(
@@ -882,6 +920,40 @@ def run_publish(
     target_dir = dest / board_id
     target_board_file = target_dir / "board.json"
     existed = target_board_file.is_file()
+
+    gate_result: dict[str, Any] | None = None
+    if board_out["status"] == "current" and not skip_factory_gate:
+        copy_map = {rel: src for src, rel in copy_plan}
+        resolved_media: list[Path] = []
+        for entry in board_out["media"]:
+            rel = entry["path"]
+            if rel in copy_map:
+                resolved_media.append(copy_map[rel])
+            elif (target_dir / rel).is_file():
+                resolved_media.append((target_dir / rel).resolve())
+            elif (board_json_path.parent.resolve() / rel).is_file():
+                resolved_media.append((board_json_path.parent.resolve() / rel).resolve())
+        gate_result = factory_gate.evaluate_board(
+            board_out,
+            resolved_media,
+            bundle_dir=bundle_dir,
+            strict=strict_gate,
+        )
+        if not gate_result["ok"]:
+            raise BoardValidationError(
+                "Factory gate failed: " + "; ".join(gate_result["errors"])
+            )
+        for w in gate_result["warnings"]:
+            print(f"WARN [factory_gate {board_id}]: {w}", file=sys.stderr)
+        fg_meta = dict(board_out.get("factory_gate") or {})
+        fg_meta.update({
+            "passed": True,
+            "readiness_tier": gate_result["readiness_tier"],
+            "checked_at": utc_now_iso(),
+            "warnings": gate_result["warnings"],
+        })
+        board_out["readiness_tier"] = gate_result["readiness_tier"]
+        board_out["factory_gate"] = fg_meta
 
     superseded_updates: list[tuple[str, Path, dict[str, Any]]] = []
     missing_supersedes: list[str] = []
@@ -906,6 +978,8 @@ def run_publish(
         "mode": "publish",
         "dry_run": dry_run,
         "id": board_id,
+        "revision": board_out["revision"],
+        "updated_at": board_out["updated_at"],
         "order": board_out["order"],
         "created_at": board_out["created_at"],
         "questions": len(board_out["questions"]),
@@ -915,6 +989,8 @@ def run_publish(
         "superseded_missing": missing_supersedes,
         "board_file": str(target_board_file),
     }
+    if gate_result is not None:
+        receipt["factory_gate"] = gate_result
     if dry_run:
         return receipt
 
@@ -1012,6 +1088,22 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Validate and compute plan without writing any files.",
     )
+    parser.add_argument(
+        "--skip-factory-gate",
+        action="store_true",
+        help="Bypass factory_gate checks when explicitly staging a diagnostic/raw draft.",
+    )
+    parser.add_argument(
+        "--bundle",
+        type=Path,
+        default=None,
+        help="Project bundle directory for live ROM baseline_sha256 verification.",
+    )
+    parser.add_argument(
+        "--strict-gate",
+        action="store_true",
+        help="Promote factory_gate warnings (critic/neon/glitch) to hard publish errors.",
+    )
     return parser
 
 
@@ -1047,6 +1139,9 @@ def main(argv: list[str] | None = None) -> int:
                 dry_run=args.dry_run,
                 replace=args.replace,
                 scratch_root=scratch_root,
+                skip_factory_gate=args.skip_factory_gate,
+                bundle_dir=args.bundle.expanduser().resolve() if args.bundle else None,
+                strict_gate=args.strict_gate,
             )
     except (BoardValidationError, FileExistsError, FileNotFoundError, json.JSONDecodeError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)

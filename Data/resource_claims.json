@@ -1,0 +1,108 @@
+{
+  "schema_version": 1,
+  "description": "Explicit cross-swarm reservations for World-2 OOSG sheets, expanded ROM banks, SRAM/WRAM contracts, and Tile16/dialogue ranges.",
+  "claims": [
+    {
+      "id": "w2-oosg-deku-e3",
+      "surface": "oosg_sheet",
+      "resource": "oosg:w2:0xE3",
+      "owner": "claude/pass5-compose-20261122",
+      "allowed_branches": ["claude/pass5-compose-20261122", "master"],
+      "label": "Deku Twilight Mire World-2 sheet $E3",
+      "mode": "exclusive"
+    },
+    {
+      "id": "w2-oosg-deku-f3",
+      "surface": "oosg_sheet",
+      "resource": "oosg:w2:0xF3",
+      "owner": "claude/pass5-compose-20261122",
+      "allowed_branches": ["claude/pass5-compose-20261122", "master"],
+      "label": "Deku Twilight Mire World-2 sheet $F3",
+      "mode": "exclusive"
+    },
+    {
+      "id": "w2-oosg-deku-f4",
+      "surface": "oosg_sheet",
+      "resource": "oosg:w2:0xF4",
+      "owner": "claude/pass5-compose-20261122",
+      "allowed_branches": ["claude/pass5-compose-20261122", "master"],
+      "label": "Deku Twilight Mire World-2 sheet $F4",
+      "mode": "exclusive"
+    },
+    {
+      "id": "w2-oosg-deku-f6",
+      "surface": "oosg_sheet",
+      "resource": "oosg:w2:0xF6",
+      "owner": "claude/pass5-compose-20261122",
+      "allowed_branches": ["claude/pass5-compose-20261122", "master"],
+      "label": "Deku Twilight Mire World-2 sheet $F6",
+      "mode": "exclusive"
+    },
+    {
+      "id": "w2-oosg-lyra-loh-fa",
+      "surface": "oosg_sheet",
+      "resource": "oosg:w2:0xFA",
+      "owner": "agy/lyra-q245-q246-20261124",
+      "allowed_branches": ["agy/lyra-q245-q246-20261124", "master"],
+      "label": "Lyra Q245 LOH animated water frame 0/1 ($5A clone, anim=$FB)",
+      "mode": "exclusive"
+    },
+    {
+      "id": "w2-oosg-lyra-loh-fb",
+      "surface": "oosg_sheet",
+      "resource": "oosg:w2:0xFB",
+      "owner": "agy/lyra-q245-q246-20261124",
+      "allowed_branches": ["agy/lyra-q245-q246-20261124", "master"],
+      "label": "Lyra Q245 LOH animated water frame 2 ($5B clone, anim=$FB)",
+      "mode": "exclusive"
+    },
+    {
+      "id": "w2-oosg-lyra-loh-fc",
+      "surface": "oosg_sheet",
+      "resource": "oosg:w2:0xFC",
+      "owner": "agy/lyra-q245-q246-20261124",
+      "allowed_branches": ["agy/lyra-q245-q246-20261124", "master"],
+      "label": "Lyra Q245 LOH Slot-4 sand lip clone ($47 clone, tiles $2A/$2B/$3A/$3B)",
+      "mode": "exclusive"
+    },
+    {
+      "id": "rom-bank-2a-fortress-sanctum",
+      "surface": "rom_bank",
+      "resource": "rom:bank$2A",
+      "owner": "Lane A: Fortress & Sanctum GBC (fortress-finale-partition-v1)",
+      "start": "0x150000",
+      "end": "0x158000",
+      "allowed_branches": ["master", "agy/fortress-finale-partition-20261124", "fortress", "sanctum"],
+      "label": "Bank $2A ($2A:8000-$2A:FFFF) reserved for Track 5 Lane A Fortress/Sanctum",
+      "mode": "exclusive"
+    },
+    {
+      "id": "rom-bank-6d-kalyxo-siege-finale",
+      "surface": "rom_bank",
+      "resource": "rom:bank$6D:$6DE000",
+      "owner": "Lane B: Kalyxo Siege & Finale (fortress-finale-partition-v1)",
+      "start": "0x36E000",
+      "end": "0x370000",
+      "allowed_branches": ["master", "agy/fortress-finale-partition-20261124", "siege", "finale"],
+      "label": "Bank $6D tail ($6D:E000-$6D:FFFF) reserved for Track 5 Lane B Kalyxo Siege & Finale",
+      "mode": "exclusive"
+    },
+    {
+      "id": "wram-sea-current-dir",
+      "surface": "wram",
+      "resource": "wram:$7E0AB9",
+      "owner": "SeaCurrentDir",
+      "aliases": ["RootNexus_SeaCurrentDir", "!SeaCurrentDir", "!RootNexus_SeaCurrentDir"],
+      "start": "0x7E0AB9",
+      "end": "0x7E0ABA",
+      "allowed_branches": [
+        "agy/lyra-currents-courage-20261124",
+        "agy/mask-abilities-p1-20261124",
+        "agy/mask-abilities-p2-20261124",
+        "master"
+      ],
+      "label": "Shared Zora/KORL sea current direction latch ($0AB9) — shared read-only contract with Mask Abilities P2",
+      "mode": "shared_contract"
+    }
+  ]
+}
