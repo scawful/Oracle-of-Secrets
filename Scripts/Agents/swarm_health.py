@@ -33,6 +33,9 @@ DEFAULT_LEASES_FILE = Path(
     "~/.context/projects/oracle-of-secrets/scratchpad/leases.json"
 ).expanduser()
 DEFAULT_BUILD_MODE_FILE = Path("~/.config/oos/build_mode").expanduser()
+DEFAULT_RUNWAY_STATE_FILE = Path(
+    "~/.context/projects/oracle-of-secrets/scratchpad/operations/runway_state.json"
+).expanduser()
 DEFAULT_BOARD_URL = "http://127.0.0.1:55260/api/review-items"
 DEFAULT_GATEWAY_URL = "http://127.0.0.1:8080/api/v1/health"
 
@@ -401,6 +404,159 @@ def collect_services_and_rom_drift(
     }
 
 
+def _extract_usage_buckets(raw: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Normalize either raw `agy -p /usage --output-format json` payload or bucket dict."""
+    if not isinstance(raw, dict):
+        return {}
+    cmd_groups = ((raw.get("command") or {}).get("data") or {}).get("groups")
+    if isinstance(cmd_groups, list):
+        buckets: dict[str, dict[str, Any]] = {}
+        for group in cmd_groups:
+            if not isinstance(group, dict):
+                continue
+            gname = str(group.get("name") or "")
+            for b in group.get("buckets") or []:
+                if not isinstance(b, dict) or not b.get("id"):
+                    continue
+                buckets[str(b["id"])] = {
+                    "remaining_fraction": b.get("remaining_fraction"),
+                    "reset_time": b.get("reset_time"),
+                    "disabled": bool(b.get("disabled", False)),
+                    "group": gname,
+                }
+        return buckets
+    if isinstance(raw.get("buckets"), dict):
+        return {str(k): dict(v) for k, v in raw["buckets"].items() if isinstance(v, dict)}
+    return {str(k): dict(v) for k, v in raw.items() if isinstance(v, dict) and "remaining_fraction" in v}
+
+
+def fetch_agy_usage(timeout: float = 15.0) -> tuple[dict[str, dict[str, Any]] | None, str | None]:
+    """Read live quota buckets via zero-token `agy -p /usage --output-format json`."""
+    try:
+        proc = subprocess.run(
+            ["agy", "-p", "/usage", "--output-format", "json"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+    except (subprocess.SubprocessError, OSError) as exc:
+        return None, str(exc)
+    if proc.returncode != 0:
+        err = (proc.stderr or proc.stdout or f"exit {proc.returncode}").strip()
+        return None, err[:160]
+    try:
+        parsed = json.loads(proc.stdout)
+    except (ValueError, json.JSONDecodeError) as exc:
+        return None, f"invalid JSON: {exc}"
+    buckets = _extract_usage_buckets(parsed)
+    if not buckets:
+        return None, "missing quota buckets in /usage response"
+    return buckets, None
+
+
+def _as_float(val: Any) -> float | None:
+    if isinstance(val, bool) or val is None:
+        return None
+    try:
+        return float(val)
+    except (TypeError, ValueError):
+        return None
+
+
+def classify_runway_band(
+    buckets: dict[str, dict[str, Any]],
+    state: dict[str, Any],
+) -> tuple[str, str]:
+    """Classify informational GREEN / AMBER / RED runway band (never blocks runs)."""
+    g_week = _as_float((buckets.get("gemini-weekly") or {}).get("remaining_fraction"))
+    g_5h = _as_float((buckets.get("gemini-5h") or {}).get("remaining_fraction"))
+    credits_est = _as_float(state.get("credits_remaining_est"))
+    amber_c = _as_float(state.get("credits_amber_threshold"))
+    if amber_c is None:
+        amber_c = 5000.0
+    red_c = _as_float(state.get("credits_red_threshold"))
+    if red_c is None:
+        red_c = 2000.0
+
+    if g_week is None and g_5h is None and credits_est is None:
+        return (
+            "UNKNOWN",
+            "Quota/credit telemetry unavailable; run agy_dispatch.py --quota.",
+        )
+
+    if (
+        (g_5h is not None and g_5h <= 0.10)
+        or (credits_est is not None and credits_est <= red_c)
+        or (
+            g_week is not None
+            and g_week <= 0.05
+            and credits_est is not None
+            and credits_est <= amber_c
+        )
+    ):
+        return (
+            "RED",
+            "Graceful wind-down: commit WIP on agy/* branch, write LANDING_PACKET.md, and update LANDING_MANIFEST.md so nothing is lost.",
+        )
+
+    if (
+        (g_week is not None and g_week <= 0.20)
+        or (g_5h is not None and g_5h <= 0.25)
+        or (credits_est is not None and credits_est <= amber_c)
+    ):
+        return (
+            "AMBER",
+            "Low quota runway: prefer Orchestrator/Argon/Hydrogen, avoid net-new speculative branches, checkpoint WIP and update LANDING_MANIFEST.md.",
+        )
+
+    return ("GREEN", "Expand freely; keep branches clean.")
+
+
+def collect_runway(
+    *,
+    runway_state_file: Path = DEFAULT_RUNWAY_STATE_FILE,
+    usage_data: dict[str, Any] | None = None,
+    include_quota: bool = True,
+) -> dict[str, Any]:
+    """Combine live agy /usage buckets with AFS credit/mode runway state."""
+    state: dict[str, Any] = {}
+    if runway_state_file.is_file():
+        try:
+            loaded = json.loads(runway_state_file.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                state = loaded
+        except (OSError, json.JSONDecodeError):
+            state = {}
+
+    buckets: dict[str, dict[str, Any]] = {}
+    usage_err: str | None = None
+    if usage_data is not None:
+        buckets = _extract_usage_buckets(usage_data)
+        if not buckets:
+            usage_err = "no buckets in usage_data"
+    elif include_quota:
+        fetched, usage_err = fetch_agy_usage()
+        if fetched is not None:
+            buckets = fetched
+    else:
+        usage_err = "quota probe skipped (--no-quota)"
+
+    band, advisory = classify_runway_band(buckets, state)
+    return {
+        "mode": str(state.get("mode") or "expand"),
+        "band": band,
+        "advisory": advisory,
+        "credits_pool": state.get("credits_pool"),
+        "credits_remaining_est": state.get("credits_remaining_est"),
+        "usage_available": bool(buckets),
+        "usage_error": usage_err,
+        "buckets": buckets,
+        "state_path": str(runway_state_file),
+    }
+
+
 def collect_swarm_health(
     *,
     oos_repo: Path = DEFAULT_OOS_REPO,
@@ -408,9 +564,12 @@ def collect_swarm_health(
     bundle_dir: Path = DEFAULT_BUNDLE,
     leases_file: Path = DEFAULT_LEASES_FILE,
     build_mode_file: Path = DEFAULT_BUILD_MODE_FILE,
+    runway_state_file: Path = DEFAULT_RUNWAY_STATE_FILE,
     board_url: str = DEFAULT_BOARD_URL,
     gateway_url: str = DEFAULT_GATEWAY_URL,
     ps_output: str | None = None,
+    usage_data: dict[str, Any] | None = None,
+    include_quota: bool = False,
 ) -> dict[str, Any]:
     """Assemble the complete read-only swarm health snapshot."""
     leases = collect_lane_leases(leases_file)
@@ -424,6 +583,11 @@ def collect_swarm_health(
         bundle_dir=bundle_dir,
         board_url=board_url,
         gateway_url=gateway_url,
+    )
+    runway = collect_runway(
+        runway_state_file=runway_state_file,
+        usage_data=usage_data,
+        include_quota=include_quota,
     )
 
     warnings: list[str] = []
@@ -459,7 +623,14 @@ def collect_swarm_health(
         "runaway_processes": runaways,
         "worktrees": worktrees,
         "services": services,
+        "runway": runway,
     }
+
+
+def _fmt_pct(bucket: dict[str, Any] | None) -> str:
+    if not isinstance(bucket, dict) or bucket.get("remaining_fraction") is None:
+        return "?"
+    return f"{float(bucket['remaining_fraction']):.1%}"
 
 
 def render_text(snapshot: dict[str, Any]) -> str:
@@ -471,6 +642,7 @@ def render_text(snapshot: dict[str, Any]) -> str:
     svc = snapshot["services"]
     pb = svc["planning_board"]
     gw = svc["yaze_gateway"]
+    rw = snapshot.get("runway")
 
     lines = [
         f"[SwarmHealth] generated_at={snapshot['generated_at']} healthy={snapshot['healthy']} warnings={len(snapshot['warnings'])}",
@@ -500,6 +672,20 @@ def render_text(snapshot: dict[str, Any]) -> str:
             )
         ),
     ]
+    if isinstance(rw, dict):
+        bk = rw.get("buckets") or {}
+        c_est = rw.get("credits_remaining_est")
+        c_pool = rw.get("credits_pool")
+        credits_desc = f"{c_est}/{c_pool}" if c_est is not None and c_pool is not None else "?"
+        lines.append(
+            f"  Runway: band={rw.get('band')} mode={rw.get('mode')} "
+            f"gemini_weekly={_fmt_pct(bk.get('gemini-weekly'))} "
+            f"gemini_5h={_fmt_pct(bk.get('gemini-5h'))} "
+            f"3p_weekly={_fmt_pct(bk.get('3p-weekly'))} "
+            f"credits={credits_desc}"
+        )
+        if rw.get("band") in ("AMBER", "RED"):
+            lines.append(f"  RunwayAdvisory: {rw.get('advisory')}")
     for w in snapshot["warnings"]:
         lines.append(f"  WARN: {w}")
     return "\n".join(lines)
@@ -514,6 +700,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--bundle", type=Path, default=DEFAULT_BUNDLE)
     parser.add_argument("--leases-file", type=Path, default=Path(os.environ.get("OOS_LANE_LEASES", str(DEFAULT_LEASES_FILE))).expanduser())
     parser.add_argument("--build-mode-file", type=Path, default=Path(os.environ.get("OOS_BUILD_MODE_FILE", str(DEFAULT_BUILD_MODE_FILE))).expanduser())
+    parser.add_argument("--runway-state", type=Path, default=Path(os.environ.get("OOS_RUNWAY_STATE_FILE", str(DEFAULT_RUNWAY_STATE_FILE))).expanduser())
+    parser.add_argument("--no-quota", action="store_true", help="Skip live `agy -p /usage` quota probe.")
     parser.add_argument("--board-url", default=DEFAULT_BOARD_URL)
     parser.add_argument("--gateway-url", default=DEFAULT_GATEWAY_URL)
     args = parser.parse_args(argv)
@@ -524,8 +712,10 @@ def main(argv: list[str] | None = None) -> int:
         bundle_dir=args.bundle.expanduser(),
         leases_file=args.leases_file.expanduser(),
         build_mode_file=args.build_mode_file.expanduser(),
+        runway_state_file=args.runway_state.expanduser(),
         board_url=args.board_url,
         gateway_url=args.gateway_url,
+        include_quota=not args.no_quota,
     )
     if args.json:
         print(json.dumps(snapshot, indent=2))

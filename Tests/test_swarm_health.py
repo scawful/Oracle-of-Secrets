@@ -141,6 +141,108 @@ class SwarmHealthTests(unittest.TestCase):
             self.assertIn("SwarmHealth", txt)
             self.assertIn("drifted=True", txt)
 
+    def test_runway_classification_and_non_blocking_warnings(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            state_path = root / "runway_state.json"
+            state_path.write_text(
+                json.dumps({
+                    "mode": "expand",
+                    "credits_pool": 20000,
+                    "credits_remaining_est": 20000,
+                    "credits_amber_threshold": 5000,
+                    "credits_red_threshold": 2000,
+                }),
+                encoding="utf-8",
+            )
+
+            def _usage_payload(g_week: float, g_5h: float, p3_week: float = 0.0) -> dict:
+                return {
+                    "command": {
+                        "data": {
+                            "groups": [
+                                {
+                                    "name": "Gemini Models",
+                                    "buckets": [
+                                        {"id": "gemini-weekly", "remaining_fraction": g_week},
+                                        {"id": "gemini-5h", "remaining_fraction": g_5h},
+                                    ],
+                                },
+                                {
+                                    "name": "Claude and GPT models",
+                                    "buckets": [
+                                        {"id": "3p-weekly", "remaining_fraction": p3_week},
+                                    ],
+                                },
+                            ]
+                        }
+                    }
+                }
+
+            # GREEN
+            green = sh.collect_runway(
+                runway_state_file=state_path,
+                usage_data=_usage_payload(0.65, 0.90, 0.50),
+            )
+            self.assertEqual(green["band"], "GREEN")
+            self.assertEqual(green["mode"], "expand")
+
+            # AMBER (today's ~1.59% weekly + 88.7% 5h + 20k credits)
+            amber = sh.collect_runway(
+                runway_state_file=state_path,
+                usage_data=_usage_payload(0.0159, 0.887, 0.0),
+            )
+            self.assertEqual(amber["band"], "AMBER")
+            self.assertIn("Orchestrator/Argon/Hydrogen", amber["advisory"])
+
+            # RED via <= 10% 5h
+            red_5h = sh.collect_runway(
+                runway_state_file=state_path,
+                usage_data=_usage_payload(0.50, 0.08, 0.0),
+            )
+            self.assertEqual(red_5h["band"], "RED")
+            self.assertIn("LANDING_PACKET.md", red_5h["advisory"])
+
+            # RED via <= red credit reserve even if weekly is higher
+            state_path.write_text(
+                json.dumps({
+                    "mode": "consolidate",
+                    "credits_pool": 20000,
+                    "credits_remaining_est": 1500,
+                    "credits_amber_threshold": 5000,
+                    "credits_red_threshold": 2000,
+                }),
+                encoding="utf-8",
+            )
+            red_cr = sh.collect_runway(
+                runway_state_file=state_path,
+                usage_data=_usage_payload(0.80, 0.80, 0.0),
+            )
+            self.assertEqual(red_cr["band"], "RED")
+            self.assertEqual(red_cr["mode"], "consolidate")
+
+            # Verify AMBER/RED never pollutes blocking swarm_health warnings
+            fake_repo = root / "missing_repo"
+            bundle = root / "Bundle.yazeproj"
+            bundle.mkdir()
+            (bundle / "rom").write_bytes(b"ROM")
+            with patch.object(sh, "_fetch_json", return_value=(None, "offline")):
+                snap = sh.collect_swarm_health(
+                    oos_repo=fake_repo,
+                    yaze_repo=fake_repo,
+                    bundle_dir=bundle,
+                    leases_file=root / "none.json",
+                    build_mode_file=root / "none_mode",
+                    runway_state_file=state_path,
+                    usage_data=_usage_payload(0.0159, 0.887, 0.0),
+                    include_quota=True,
+                    ps_output="",
+                )
+            self.assertEqual(snap["warnings"], [])
+            txt = sh.render_text(snap)
+            self.assertIn("Runway: band=RED mode=consolidate", txt)
+            self.assertIn("RunwayAdvisory:", txt)
+
 
 if __name__ == "__main__":
     unittest.main()
