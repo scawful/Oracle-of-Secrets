@@ -51,6 +51,9 @@ if defined("EXTRA_MASKS_DEFINED")
   LDA.b #$00 : STA.l FierceDeity_SwordActive
   JSL ExtraMasks_ClearAll|$800000
 endif
+if defined("MERMAID_FORM_DEFINED")
+  JSL Mermaid_ClearState
+endif
   ; Volatile state shared by the Garo/Bombchu/Switch Hook/Gust Jar prototypes.
   PHX
   LDX.b #$11
@@ -82,6 +85,9 @@ ResetToLinkGraphics:
   JSL GaroMask_Clear
 if defined("EXTRA_MASKS_DEFINED")
   JSL ExtraMasks_ClearAll|$800000
+endif
+if defined("MERMAID_FORM_DEFINED")
+  JSL Mermaid_ClearState
 endif
 if !ENABLE_HORSE_FORM == 1
   JSL HorseForm_ClearState
@@ -151,6 +157,9 @@ ForceResetMask_GameOver:
 if defined("EXTRA_MASKS_DEFINED")
   JSL ExtraMasks_ClearAll|$800000
 endif
+if defined("MERMAID_FORM_DEFINED")
+  JSL Mermaid_ClearState
+endif
   JSL LinkGraphics_ApplyD8Base
 if defined("KORL_MOUNT_DEFINED")
   JSL KORL_ClearState
@@ -181,6 +190,9 @@ ForceResetMask_SaveAndQuit:
   JSL DekuStick_Drop
 if defined("EXTRA_MASKS_DEFINED")
   JSL ExtraMasks_ClearAll|$800000
+endif
+if defined("MERMAID_FORM_DEFINED")
+  JSL Mermaid_ClearState
 endif
   STZ.w !ZoraDiving
   STZ.b DekuFloating
@@ -230,6 +242,9 @@ if defined("EXTRA_MASKS_DEFINED")
                      CMP.b #$0B : BCC .original_sprite
                      CMP.b #$0E : BCC .extra_mask_form
 endif
+if defined("MERMAID_FORM_DEFINED")
+                     CMP.b #$0E : BEQ .mermaid_form
+endif
                         JMP   .original_sprite
 
   .deku_mask
@@ -255,6 +270,10 @@ endif
   .minish_form
   LDA.b #$39 : STA $BC : JMP .original_palette
 
+if defined("MERMAID_FORM_DEFINED")
+  .mermaid_form
+  LDA.b #$3B : STA.b $BC
+endif
   .gbc_form
   JSL UpdateGbcPalette
   RTL
@@ -481,9 +500,12 @@ endif
   ; Never de-poof inside a doorway transition.
   LDA.b $6C : BNE .done
 
-  ; 1. Stone Mask ($55 != 0 while in base Link $00 or GBC $06 form).
+  ; 1. Stone Mask ($55 != 0 while in base Link $00, GBC $06, or Mermaid $0E form).
   LDA.w !CurrentMask : BEQ .chk_stone
   CMP.b #$06 : BEQ .chk_stone
+if defined("MERMAID_FORM_DEFINED")
+  CMP.b #$0E : BEQ .chk_stone
+endif
   BRA .chk_mask_form
 
   .chk_stone
@@ -571,6 +593,9 @@ LinkItem_CheckForSwordSwing_Masks:
   LDA !CurrentMask : BEQ .return
     CMP.b #$02 : BEQ .return  ; zora mask can use sword
       CMP.b #$06 : BEQ .return ; gbc link can use sword
+if defined("MERMAID_FORM_DEFINED")
+      CMP.b #$0E : BEQ .return ; mermaid link can use sword
+endif
 if defined("EXTRA_MASKS_DEFINED")
       CMP.b #$0B : BCC .no_sword
       CMP.b #$0E : BCC .return ; Stalfos ($0B), Frog ($0C), Fierce Deity ($0D) can use sword
@@ -609,6 +634,9 @@ Link_TransformMask:
   LDA.w !CurrentMask : CMP $01,S : BEQ .worn
   CMP.b #$00 : BEQ .as_link
   CMP.b #$06 : BEQ .as_link              ; GBC Link is Link in the Dark World
+if defined("MERMAID_FORM_DEFINED")
+  CMP.b #$0E : BEQ .as_link              ; Mermaid Link is base form in Abyss underwater
+endif
   CMP.b #$05 : BEQ .blocked              ; Minish
   CMP.b #$07 : BEQ .blocked              ; Moosh
   BRA .ignore                            ; another mask: MaskControl_CheckYItem changes it back
@@ -678,6 +706,9 @@ StoneMask_CheckR:
   LDA.w $0202 : CMP.b #$17 : BNE .done
   LDA.w !CurrentMask : BEQ .toggle       ; Link
   CMP.b #$06 : BEQ .toggle               ; GBC Link
+if defined("MERMAID_FORM_DEFINED")
+  CMP.b #$0E : BEQ .toggle               ; Mermaid Link
+endif
   CMP.b #$05 : BEQ .blocked              ; Minish
   CMP.b #$07 : BEQ .blocked              ; Moosh
   RTS                                    ; a mask form: MaskControl changes it back
@@ -1913,6 +1944,9 @@ endif
   JSL GaroMask_FrameTick
 if defined("EXTRA_MASKS_DEFINED")
   JSL ExtraMasks_FrameTick|$800000
+endif
+if defined("MERMAID_FORM_DEFINED")
+  JSL Mermaid_Maintain
 endif
 if defined("OCARINA_SONGS_ENGINE_INCLUDED")
   JSL Ocarina_FrameTick_Long

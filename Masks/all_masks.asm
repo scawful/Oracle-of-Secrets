@@ -16,6 +16,7 @@
 ; 0B = Stalfos Mask (Bank $7B)
 ; 0C = Frog Mask (Bank $7C)
 ; 0D = Fierce Deity Mask (Bank $7D)
+; 0E = Mermaid Link Form (Eon Abyss underwater, Bank $71)
 !CurrentMask  = $02B2
 
 ; Indexed by the bank number
@@ -67,6 +68,7 @@ assert GaroLungeTimer == $07FF
 
 !KORL_MOUNT_DEFINED = 1
 !EXTRA_MASKS_DEFINED = 1
+!MERMAID_FORM_DEFINED = 1
 
 incsrc "Masks/mask_routines.asm"
 
@@ -189,3 +191,5 @@ pullpc
 ; and Extra Rings (#7 Mana, #8 Charge, #9 Whisp) runtime in Bank $6C:D000..$6C:FFFF.
 incsrc "Core/Generated/extra_mask_sheets.asm"
 incsrc "Masks/extra_masks.asm"
+incsrc "Core/Generated/mermaid_link_data.asm"
+incsrc "Masks/mermaid_form.asm"

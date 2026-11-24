@@ -89,7 +89,7 @@ ZoraSwim_GetCruiseMax:
 {
   LDA.l $7E005D : AND.w #$00FF : CMP.w #$0004 : BNE .vanilla
   LDA.l $7E034A : AND.w #$00FF : BNE .vanilla
-  LDA.l $7E02B2 : AND.w #$00FF : CMP.w #$0002 : BNE .vanilla
+  LDA.l $7E02B2 : AND.w #$00FF : CMP.w #$0002 : BEQ + : CMP.w #$000E : BNE .vanilla : +
   LDA.l $7E0000+!ZoraDiving : AND.w #$00FF : BNE .diving
     LDA.w #!ZoraSurfaceSwimMax
     RTL
@@ -161,7 +161,7 @@ ZoraSwim_StepThrust:
 {
   CPY.b #$08 : BCS .vanilla       ; Ice table ($034A != 0) untouched
   LDA.w $005D : AND.w #$00FF : CMP.w #$0004 : BNE .vanilla
-  LDA.w $02B2 : AND.w #$00FF : CMP.w #$0002 : BNE .vanilla
+  LDA.w $02B2 : AND.w #$00FF : CMP.w #$0002 : BEQ + : CMP.w #$000E : BNE .vanilla : +
   LDA.w !ZoraDiving : AND.w #$00FF : BNE .dive
     PHX : TYX : LDA.l ZoraSwim_AccelSurface, X : PLX
     BRA .apply
@@ -475,7 +475,7 @@ TileBehavior_RoughWater_Right:
 
 TileBehavior_RoughWater_Common:
   PHA
-  LDA.w $02B2 : AND.w #$00FF : CMP.w #$0002 : BNE .push_back
+  LDA.w $02B2 : AND.w #$00FF : CMP.w #$0002 : BEQ + : CMP.w #$000E : BNE .push_back : +
     PLA
     LDA.b $0A : TSB.w $0341
     RTS

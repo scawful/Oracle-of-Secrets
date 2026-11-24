@@ -1,0 +1,166 @@
+; =========================================================
+; Mermaid Link Form (ID $0E) — Bank $71
+; Automatic underwater form for Eon Abyss areas $70..$75 and $78..$7D.
+; Uses literal Capcom OOA spr_link Row 11 tiles + GameboyLinkPalette SP-7.
+; =========================================================
+
+!MERMAID_FORM_ID = $0E
+if not(defined("FlipRoll_UploadedTag"))
+  !FlipRoll_UploadedTag = $7FF3BB
+endif
+
+pushpc
+org $71EC00 ; @manifest-org-bank=$71
+
+; Returns C=1 when on Overworld ($1B == 0) in an Abyss underwater area
+; ($70..$75 or $78..$7D); returns C=0 otherwise. Preserves A/X/Y/DBR widths.
+Mermaid_IsUnderwaterArea:
+{
+  PHP
+  SEP #$20
+  LDA.b $1B : BNE .no
+  LDA.b $8A
+  CMP.b #$70 : BCC .no
+  CMP.b #$76 : BCC .yes        ; $70..$75 (Underwater Area + Octobos Arena)
+  CMP.b #$78 : BCC .no
+  CMP.b #$7E : BCC .yes        ; $78..$7D (Underwater Area)
+.no
+  PLP
+  CLC
+  RTL
+.yes
+  PLP
+  SEC
+  RTL
+}
+
+; Reset volatile Mermaid Link DMA/bubble WRAM state (8/16-bit M safe).
+Mermaid_ClearState:
+{
+  PHP
+  SEP #$20
+  LDA.b #$FF : STA.l Mermaid_UploadedFrame
+  LDA.b #$00 : STA.l Mermaid_BubbleTimer
+  PLP
+  RTL
+}
+
+; Frame-tick maintainer called from LinkMain_FrameHook (any M/X, any DBR).
+; - On Abyss underwater areas ($70..$75, $78..$7D): auto-activates Mermaid ($0E)
+;   when Link is in base ($00) or GBC ($06) form; never hijacks explicit masks/mounts.
+; - Elsewhere: cleanly restores GBC ($06) on Abyss dry land ($40..$7F) or Human ($00).
+Mermaid_Maintain:
+{
+  PHP
+  SEP #$20
+  JSL Mermaid_IsUnderwaterArea
+  BCC .not_underwater
+
+  LDA.w !CurrentMask
+  CMP.b #!MERMAID_FORM_ID : BEQ .ensure_gbc_sheet
+  CMP.b #$00 : BEQ .enter_mermaid
+  CMP.b #$06 : BEQ .enter_mermaid
+  BRA .done                    ; Preserve Zora ($02), Fierce Deity ($0D), etc.
+
+.ensure_gbc_sheet
+  LDA.b $BC : CMP.b #$3B : BEQ .done
+.enter_mermaid
+  LDA.b #!MERMAID_FORM_ID : STA.w !CurrentMask
+  LDA.b #$3B : STA.b $BC
+  LDA.b #$FF : STA.l Mermaid_UploadedFrame
+  JSL UpdateGbcPalette
+  BRA .done
+
+.not_underwater
+  LDA.w !CurrentMask
+  CMP.b #!MERMAID_FORM_ID : BNE .done
+  LDA.b #$FF : STA.l Mermaid_UploadedFrame
+  LDA.b $1B : BNE .restore_human
+  LDA.b $8A
+  CMP.b #$40 : BCC .restore_human
+  CMP.b #$80 : BCS .restore_human
+    LDA.b #$06 : STA.w !CurrentMask
+    LDA.b #$3B : STA.b $BC
+    JSL UpdateGbcPalette
+    BRA .done
+.restore_human
+  STZ.w !CurrentMask
+  LDA.b #$10 : STA.b $BC
+  JSL Palette_ArmorAndGloves
+
+.done
+  PLP
+  RTL
+}
+
+; NMI Link DMA prefix entered from TapRoll_LinkDmaPrefix.native.
+; Entry invariants: M=8, X=16, DBR=$00, VMAIN ($2115)=$80, DMA0=$1801.
+; - Non-Mermaid (!CurrentMask != $0E): clears both DMA tags ($FF), sets
+;   VMADDR=$4100, and exits to vanilla Link DMA at $008A12.
+; - Mermaid (!CurrentMask == $0E): computes directional frame 0..5 (Up/Down/Side x 2)
+;   plus +6 when deep swimming ($5D == $04). Streams 2 x 128 B bursts into VRAM
+;   $4000/$4100 on frame change (0 B on cache hit) and exits to $008A5C with
+;   exact continuation invariants Y=$4050, X=$0040.
+Mermaid_LinkDmaPrefix:
+{
+  LDA.w !CurrentMask : CMP.b #!MERMAID_FORM_ID : BEQ .active
+    LDA.b #$FF
+    STA.l Mermaid_UploadedFrame
+    STA.l !FlipRoll_UploadedTag
+    LDY.w #$4100 : STY.w $2116
+    JML $008A12
+
+.active
+  ; Map $2F & $06 (0=Up, 2=Down, 4=Left, 6=Right) -> base 0, 2, 4, 4.
+  LDA.b $2F : AND.b #$06
+  CMP.b #$04 : BCC +
+    LDA.b #$04
+  +
+  PHA
+  ; Alternating swim stroke bit from (($1A >> 3) & 1).
+  LDA.b $1A : AND.b #$08 : BEQ +
+    LDA.b #$01 : BRA ++
+  +
+    LDA.b #$00
+  ++
+  CLC : ADC 1, S : STA 1, S
+  ; Deep water swimming ($5D == $04) uses Tile 0 slots (frames 6..11).
+  LDA.b $5D : CMP.b #$04 : BNE +
+    LDA 1, S : CLC : ADC.b #$06 : STA 1, S
+  +
+  PLA
+  CMP.l Mermaid_UploadedFrame : BEQ .cache_hit
+    STA.l Mermaid_UploadedFrame
+    PHA
+    LDA.b #$FF : STA.l !FlipRoll_UploadedTag
+    PLA
+    XBA : LDA.b #$00            ; C = frame * 256
+    REP #$20
+    CLC : ADC.w #Mermaid_GfxData
+    TAY                         ; Y = low 16 bits in Bank $71
+    SEP #$20
+    LDA.b #Mermaid_GfxData>>16 : STA.w $4304
+
+    ; Burst 1 — Top rows of Tile 0 + Tile 1 (128 B) -> VRAM $4000..$403F
+    LDX.w #$4000 : STX.w $2116
+    STY.w $4302
+    LDX.w #$0080 : STX.w $4305
+    LDA.b #$01 : STA.w $420B
+
+    ; Burst 2 — Bottom rows of Tile 0 + Tile 1 (128 B) -> VRAM $4100..$413F
+    LDX.w #$4100 : STX.w $2116
+    REP #$20
+    TYA : CLC : ADC.w #$0080 : STA.w $4302
+    SEP #$20
+    LDX.w #$0080 : STX.w $4305
+    LDA.b #$01 : STA.w $420B
+
+.cache_hit
+  LDY.w #$4050 : STY.w $2116
+  LDX.w #$0040
+  JML $008A5C
+}
+
+Mermaid_Bank71End:
+assert pc() <= $720000
+pullpc

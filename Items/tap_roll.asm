@@ -846,9 +846,13 @@ TapRoll_LinkDmaPrefix:
       LDA.l TapRoll_State : CMP.b #$01 : BNE .native
         LDA.b #$00 : STA.l TapRoll_State : STA.l TapRoll_Timer
   .native
+if defined("MERMAID_FORM_DEFINED")
+  JML Mermaid_LinkDmaPrefix
+else
   LDA.b #$FF : STA.l !FlipRoll_UploadedTag
   LDY.w #$4100 : STY.w $2116
   JML $008A12
+endif
 
   .chk_valid
   JSL TapRoll_IsActive : BCC .native
