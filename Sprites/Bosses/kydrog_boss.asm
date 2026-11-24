@@ -32,10 +32,12 @@
 
 %Set_Sprite_Properties(Sprite_KydrogBoss_Prep, Sprite_KydrogBoss_Long)
 
-!ConsecutiveHits    = $AC ; 0x01
-!KydrogPhase        = $7A ; 0x01
-!WalkSpeed          = 10  ; 0x01
-!KydrogRescueStage  = SprMiscF ; cleared on prep and death; no reader (rescue text: d7_farore_rescue.asm)
+!ConsecutiveHits       = SprMiscC ; per-sprite slot ($0DE0,X) - zero ZP conflict
+!KydrogPhase           = SprMiscB ; per-sprite slot ($0DB0,X) - avoids $7A Goldstar collision
+!WalkSpeed             = 10       ; 0x01
+!KydrogRescueStage     = SprMiscF ; cleared on prep and death; no reader (rescue text: d7_farore_rescue.asm)
+!Kydrog_InterventionMsg = $FFFF   ; sentinel no-op until canon dialogue ID lands
+!Kydrog_DeathRiseFrames = $60     ; 96 frames ascending spirit beat before vanilla explosion
 
 Sprite_KydrogBoss_Long:
 {
@@ -53,22 +55,7 @@ Sprite_KydrogBoss_Long:
 
 Sprite_KydrogBoss_CheckIfDead:
 {
-  LDA.w SprAction, X : CMP.b #$09 : BEQ .not_dead
-    ; If health is negative, set back to zero
-    LDA.w SprHealth, X : CMP.b #$C3 : BCC .health_not_negative
-      LDA.b #$00 : STA.w SprHealth, X
-    .health_not_negative
-
-    LDA.w SprHealth, X : BNE .not_dead
-      PHX
-      LDA.b #$04 : STA.w SprState, X ;kill sprite boss style
-      LDA.b #$09 : STA.w SprAction, X ;go to KydrogBoss_Death stage
-      STZ.w $0D90,X
-      STZ.w !KydrogRescueStage, X
-
-      LDA.b #$E0 : STA.w SprTimerA,X
-      PLX
-  .not_dead
+  JSL KydrogBoss_CheckIfDeadLong
   RTS
 }
 
@@ -76,7 +63,9 @@ Sprite_KydrogBoss_Prep:
 {
   %BossPrep_DefeatedRemnant()
   PHB : PHK : PLB
-  LDA #$00 : STA !KydrogPhase
+  STZ.w !KydrogPhase, X
+  STZ.w !ConsecutiveHits, X
+  STZ.w SprMiscD, X
   STZ.w !KydrogRescueStage, X
   STZ.w SprMiscG, X ; freeze timer armed flag
 
@@ -116,7 +105,14 @@ endmacro
 RandomStalfosOffspring:
 {
   JSL GetNumberSpawnStalfos
-  LDA $00 : CMP.b #$04 : BCS .too_many_stalfos
+  ; Scale active Stalfos cap by phase (Phase 0: 3, Phase 1: 4, Phase 2: 5)
+  LDA.w !KydrogPhase, X : CLC : ADC.b #$03
+  CMP.b #$06 : BCC + : LDA.b #$05 : +
+  PHA
+  LDA.b $00
+  CMP 1, S
+  PLA
+  BCS .too_many_stalfos
     JSL GetRandomInt : AND.b #$3F : BNE +
       PHX : JSR Sprite_Offspring_Spawn : PLX
     +
@@ -129,8 +125,12 @@ RandomStalfosOffspring:
 
 BounceBasedOnPhase:
 {
-  LDA !KydrogPhase : CMP #$00 : BEQ .phase_one
-    LDA #$10 : STA $08 : LDA #$20 : STA $09
+  LDA.w !KydrogPhase, X : BEQ .phase_one
+    CMP.b #$01 : BEQ .phase_two
+      LDA.b #$14 : STA.b $08 : LDA.b #$28 : STA.b $09
+      BRA .phase_one
+  .phase_two
+    LDA.b #$10 : STA.b $08 : LDA.b #$20 : STA.b $09
   .phase_one
     JSL Sprite_BounceTowardPlayer
   RTS
@@ -168,9 +168,10 @@ Sprite_KydrogBoss_Main:
   dw KydrogBoss_SummonStalfos ; 08
   dw KydrogBoss_Death         ; 09
 
-  dw KydrogBoss_Ascend        ; 0A
-  dw KydrogBoss_Descend       ; 0B
-  dw KydrogBoss_Abscond       ; 0C
+  dw KydrogBoss_Ascend             ; 0A
+  dw KydrogBoss_Descend            ; 0B
+  dw KydrogBoss_Abscond            ; 0C
+  dw KydrogBoss_FaroreIntervention ; 0D
 
   KydrogBoss_Init:
   {
@@ -261,9 +262,9 @@ Sprite_KydrogBoss_Main:
     %StartOnFrame(12)
     %PlayAnimation(12, 14, 8)
 
-    INC !ConsecutiveHits
-    LDA !ConsecutiveHits : CMP #$10 : BCC .continue
-      STZ !ConsecutiveHits
+    INC.w !ConsecutiveHits, X
+    LDA.w !ConsecutiveHits, X : CMP.b #$10 : BCC .continue
+      STZ.w !ConsecutiveHits, X
       ; SFX3.28
       LDA.b #$28 : JSL $0DBB8A  ; SpriteSFX_QueueSFX3WithPan
       %GotoAction($0A) ; Goto KydrogBoss_Ascend
@@ -330,15 +331,13 @@ Sprite_KydrogBoss_Main:
 
   KydrogBoss_Death: ;0x09
   {
-    %StartOnFrame(0)
-    %PlayAnimation(0, 0, 10)
+    JSL KydrogBoss_DeathSpiritLong
+    RTS
+  }
 
-    JSL Sprite_KillFriends
-    LDA.w SprFlash, X : INC : CMP.b #$08 : BNE .dontReset
-      LDA.b #$00
-    .dontReset
-    STA.w SprFlash, X
-
+  KydrogBoss_FaroreIntervention: ;0x0D
+  {
+    JSL KydrogBoss_FaroreInterventionLong
     RTS
   }
 
@@ -435,43 +434,227 @@ Sprite_KydrogBoss_Main:
 
 CheckForNextPhase:
 {
-  LDA !KydrogPhase : CMP.b #$00 : BEQ .phase_one
-                     CMP.b #$01 : BEQ .phase_two
-                     CMP.b #$02 : BEQ .phase_three
-                     CMP.b #$03 : BEQ .phase_four
-                     RTS
-
-  .phase_one
-    ; Check for phase two
-    LDA.w SprHealth,X : CMP.b #$20 : BCC .enter_phase_two
-    RTS
-
-  .phase_two
-    LDA.w SprHealth,X : CMP.b #$20 : BCC .enter_phase_three
-  .enter_phase_two
-    LDA !KydrogPhase : CMP.b #$01 : BEQ .return
-    LDA #$80 : STA.w SprHealth, X
-    LDA #$01 : STA.w SprAction, X
-    STA !KydrogPhase
-    INC.w SprFlash, X
-    RTS
-
-  .phase_three
-    LDA.w SprHealth,X : CMP.b #$20 : BCC .phase_four
-  .enter_phase_three
-    LDA !KydrogPhase : CMP.b #$02 : BEQ .return
-    LDA #$80 : STA.w SprHealth, X
-    LDA #$02 : STA.w SprAction, X
-    STA !KydrogPhase
-    RTS
-
-  .phase_four
-
-    LDA #$03 : STA.w SprAction, X
-    STA !KydrogPhase
-  .return
+  ; Phase transitions are evaluated atomically in KydrogBoss_CheckIfDeadLong
+  ; before death check so lethal hits never skip Phase 1 or Phase 2.
   RTS
 }
+
+; =========================================================
+; Expanded Sprite Bank $30 tail ($30F800-$30FFFF; WRAM-mirroring < $40)
+; Keeps Bank $31 headroom free while housing full phase/intervention/spirit logic.
+; =========================================================
+pushpc
+org $30F800
+
+; Entry: M=8, X=8, DBR=$31, X = Kydrog slot.
+KydrogBoss_CheckIfDeadLong:
+{
+  LDA.w SprAction, X : CMP.b #$09 : BNE +
+    RTL
+  +
+  ; Clamp wrapped/negative health to 0
+  LDA.w SprHealth, X : CMP.b #$C3 : BCC .health_nonneg
+    LDA.b #$00 : STA.w SprHealth, X
+  .health_nonneg
+
+  LDA.w !KydrogPhase, X
+  BNE .check_phase_one
+    ; Phase 0 -> Phase 1 at <= $40 HP (never skipped even on lethal burst)
+    LDA.w SprHealth, X : CMP.b #$41 : BCC .enter_phase_one
+      RTL
+    .enter_phase_one
+    LDA.b #$01 : STA.w !KydrogPhase, X
+    LDA.b #$80 : STA.w SprHealth, X
+    LDA.b #$07 : STA.w SprAction, X ; KydrogBoss_TauntPlayer
+    LDA.b #$48 : STA.w SprTimerD, X
+    STZ.w !ConsecutiveHits, X
+    STZ.w SprXSpeed, X
+    STZ.w SprYSpeed, X
+    INC.w SprFlash, X
+    LDA.b #$28 : JSL $0DBB8A ; SpriteSFX_QueueSFX3WithPan
+    RTL
+
+  .check_phase_one
+  CMP.b #$01 : BNE .check_final_death
+    ; Phase 1 -> Phase 2 via Farore Intervention ($0D) at <= $40 HP
+    LDA.w SprHealth, X : CMP.b #$41 : BCC .enter_phase_two
+      RTL
+    .enter_phase_two
+    LDA.b #$02 : STA.w !KydrogPhase, X
+    LDA.b #$80 : STA.w SprHealth, X
+    LDA.b #$0D : STA.w SprAction, X ; KydrogBoss_FaroreIntervention
+    LDA.b #$78 : STA.w SprTimerD, X
+    STZ.w !KydrogRescueStage, X
+    STZ.w SprMiscD, X
+    STZ.w !ConsecutiveHits, X
+    STZ.w SprXSpeed, X
+    STZ.w SprYSpeed, X
+    %SetHarmless(1)
+    LDA.w SprDefl, X : ORA.b #$04 : STA.w SprDefl, X
+    LDA.b #$2A : STA.w $012F ; Awakening sparkle/warp chime
+    RTL
+
+  .check_final_death
+  LDA.w SprHealth, X : BNE .still_alive
+    ; Keep SprState == $09 during ascending spirit beat (#!Kydrog_DeathRiseFrames);
+    ; KydrogBoss_DeathSpiritLong hands off to SprState=$04 when SprTimerA expires.
+    LDA.b #$09 : STA.w SprAction, X
+    STZ.w $0D90, X
+    STZ.w !KydrogRescueStage, X
+    STZ.w SprMiscD, X
+    STZ.w SprXSpeed, X
+    STZ.w SprYSpeed, X
+    %SetHarmless(1)
+    LDA.w SprDefl, X : ORA.b #$04 : STA.w SprDefl, X
+    LDA.b #!Kydrog_DeathRiseFrames : STA.w SprTimerA, X
+    PHX : JSL Sprite_KillFriends : PLX
+    LDA.b #$28 : JSL $0DBB8A ; SpriteSFX_QueueSFX3WithPan
+  .still_alive
+  RTL
+}
+
+; Action $0D: Farore intervenes mid-fight, awakening the Meadow Blade before Phase 2.
+; Entry: M=8, X=8, X = Kydrog slot.
+KydrogBoss_FaroreInterventionLong:
+{
+  PHB : PHK : PLB
+  STZ.w SprXSpeed, X
+  STZ.w SprYSpeed, X
+  LDA.b #$0C : STA.w SprFrame, X ; stunned/recoil pose
+
+  ; Gentle emerald/gold aura flicker
+  LDA.b $1A : LSR #2 : AND.b #$03 : STA.w SprFlash, X
+
+  LDA.w SprMiscD, X : BNE .beat_running
+    LDA.b #$01 : STA.w SprMiscD, X
+    if !Kydrog_InterventionMsg != $FFFF
+      PHX
+      LDA.b #!Kydrog_InterventionMsg : LDY.b #!Kydrog_InterventionMsg>>8
+      JSL $05E219 ; Sprite_ShowMessageUnconditional
+      PLX
+    endif
+  .beat_running
+
+  ; Emit emerald/gold sparkle bursts around Link's coordinates every 8 frames.
+  LDA.w SprTimerD, X : AND.b #$07 : BNE .no_sparkle
+    JSR KydrogBoss_SpawnSparkleNearLink
+  .no_sparkle
+
+  LDA.w SprTimerD, X : BNE .wait_timer
+    ; End intervention beat -> restore vulnerability and rush into Phase 2
+    LDA.w SprDefl, X : AND.b #$FB : STA.w SprDefl, X
+    %SetHarmless(0)
+    STZ.w SprFlash, X
+    STZ.w SprMiscD, X
+    LDA.b #$01 : STA.w SprAction, X ; KydrogBoss_WalkState
+    LDA.b #$1B : STA.w $012F ; Chime ready for Phase 2
+  .wait_timer
+  PLB
+  RTL
+}
+
+; Action $09: Kydrog's defeated form glows and rises toward the Abyss with spirit sparkles
+; before handing off to vanilla boss explosion ($0DD0 = 4) -> Heart & Farore Crystal.
+KydrogBoss_DeathSpiritLong:
+{
+  PHB : PHK : PLB
+  LDA.b #$00 : STA.w SprFrame, X
+  STZ.w SprXSpeed, X
+  STZ.w SprYSpeed, X
+  PHX : JSL Sprite_KillFriends : PLX
+
+  LDA.w SprFlash, X : INC A : CMP.b #$08 : BNE .no_wrap
+    LDA.b #$00
+  .no_wrap
+  STA.w SprFlash, X
+
+  LDA.w SprTimerA, X : BEQ .trigger_explosion
+    CMP.b #$48 : BCS .hold_before_rise
+      AND.b #$01 : BNE .no_climb
+        LDA.w SprHeight, X : CLC : ADC.b #$02
+        CMP.b #$B0 : BCC .store_h
+          LDA.b #$B0
+        .store_h
+        STA.w SprHeight, X
+      .no_climb
+      LDA.w SprTimerA, X : AND.b #$07 : BNE .hold_before_rise
+        JSR KydrogBoss_SpawnSparkleAtSprite
+    .hold_before_rise
+    PLB
+    RTL
+
+  .trigger_explosion
+  LDA.w SprDefl, X : AND.b #$FB : STA.w SprDefl, X
+  LDA.b #$04 : STA.w SprState, X ; SpriteModule_Explode
+  STZ.w $0D90, X
+  STZ.w !KydrogRescueStage, X
+  LDA.b #$E0 : STA.w SprTimerA, X
+  PLB
+  RTL
+}
+
+; Spawn Ancilla $3C sparkle at Link ($20/$21, $22/$23) with small signed jitter. Preserves X.
+KydrogBoss_SpawnSparkleNearLink:
+{
+  LDA.b $1A : AND.b #$18 : LSR #3
+  TAY
+  LDA.w Kydrog_SparkleOffY, Y : BPL .pos_y
+    CLC : ADC.b $20 : STA.b $00
+    LDA.b $21 : ADC.b #$FF : STA.b $01
+    BRA .calc_x
+  .pos_y
+  CLC : ADC.b $20 : STA.b $00
+  LDA.b $21 : ADC.b #$00 : STA.b $01
+
+  .calc_x
+  LDA.w Kydrog_SparkleOffX, Y : BPL .pos_x
+    CLC : ADC.b $22 : STA.b $02
+    LDA.b $23 : ADC.b #$FF : STA.b $03
+    BRA KydrogBoss_AllocSparkleSlot
+  .pos_x
+  CLC : ADC.b $22 : STA.b $02
+  LDA.b $23 : ADC.b #$00 : STA.b $03
+  BRA KydrogBoss_AllocSparkleSlot
+}
+
+; Spawn Ancilla $3C sparkle at Kydrog's elevated visual position. Preserves X.
+KydrogBoss_SpawnSparkleAtSprite:
+{
+  SEC
+  LDA.w SprY, X : SBC.w SprHeight, X : STA.b $00
+  LDA.w SprYH, X : SBC.b #$00 : STA.b $01
+  LDA.w SprX, X : STA.b $02
+  LDA.w SprXH, X : STA.b $03
+  ; fall through
+}
+
+; Allocate a free Ancilla slot Y in $0C4A[0..9] for $3C sparkle at ($00/$01, $02/$03).
+KydrogBoss_AllocSparkleSlot:
+{
+  LDY.b #$09
+  .find_slot
+  LDA.w $0C4A, Y : BEQ .found
+    DEY : BPL .find_slot
+    RTS
+  .found
+  LDA.b #$3C : STA.w $0C4A, Y
+  LDA.b $EE : STA.w $0C7C, Y
+  LDA.b #$00 : STA.w $0C5E, Y
+  LDA.b #$04 : STA.w $0C68, Y
+  LDA.b $00 : STA.w $0BFA, Y
+  LDA.b $01 : STA.w $0C0E, Y
+  LDA.b $02 : STA.w $0C04, Y
+  LDA.b $03 : STA.w $0C18, Y
+  RTS
+}
+
+Kydrog_SparkleOffY:
+  db $F8, $02, $FC, $04
+Kydrog_SparkleOffX:
+  db $FC, $06, $04, $FA
+
+assert pc() <= $310000
+pullpc
 
 ; Frozen state ($0B) countdown: arm SprTimerC on entry via SprMiscG and
 ; cleanly thaw Kydrog back to active ($09) when the timer expires.
