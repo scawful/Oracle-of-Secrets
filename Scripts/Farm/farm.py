@@ -14,7 +14,7 @@ built-in default: "mm" = Medical Mechanica WSL Ubuntu, 8 slots.
       Slots busy per host.
   farm.py submit --host mm|auto --owner NAME --purpose TEXT --rom ROM [--battery SRM]
                  [--file PATH ...] [--deadline 600] [--stall 120] [--retries 1]
-                 [--run-dir DIR] [--realtime] -- CMD ARG ...
+                 [--run-dir DIR] [--realtime] [--priority high|normal|low|N] -- CMD ARG ...
       CMD runs on the host with {socket} {rom} {inputs} {out} substituted;
       --file and --battery land in {inputs} under their own names. Results
       land in DIR/out (default: a folder under AFS scratchpad/farm_runs/).
@@ -22,6 +22,8 @@ built-in default: "mm" = Medical Mechanica WSL Ubuntu, 8 slots.
       slot; a second failure is reported, not retried.
       Inputs of CACHE_MIN bytes or more (the ROM) go once per host into its
       cache by sha256; later jobs send only the hash.
+      --priority orders jobs waiting for a slot on a host (high=10, normal=0,
+      low=-10, or a number -99..99); a running job is never stopped.
       --host auto sends the job to the reachable host with the most free
       slots, counting jobs this Mac has already sent there.
 
@@ -315,6 +317,7 @@ def cmd_submit(args) -> int:
     job = {"id": job_id, "owner": args.owner, "purpose": args.purpose, "rom": Path(args.rom).name,
            "battery": Path(args.battery).name if args.battery else None, "command": command,
            "deadline_s": args.deadline, "stall_s": args.stall, "max_speed": not args.realtime,
+           "priority": args.priority,
            "cached": {f.name: sha256(f) for f in sorted((local / "inputs").iterdir())
                       if f.is_file() and f.stat().st_size >= CACHE_MIN}}
     (local / "job.json").write_text(json.dumps(job, indent=1))
@@ -373,6 +376,16 @@ def cmd_submit(args) -> int:
     return code
 
 
+def priority_value(text: str) -> int:
+    named = {"high": 10, "normal": 0, "low": -10}
+    if text in named:
+        return named[text]
+    value = int(text)
+    if not -99 <= value <= 99:
+        raise argparse.ArgumentTypeError("priority must be high, normal, low or -99..99")
+    return value
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -393,6 +406,8 @@ def main(argv=None) -> int:
     s.add_argument("--retries", type=int, default=1)
     s.add_argument("--run-dir")
     s.add_argument("--realtime", action="store_true", help="Keep normal emulation speed")
+    s.add_argument("--priority", type=priority_value, default=0,
+                   help="Queue order while waiting for a slot: high, normal, low or -99..99")
     s.add_argument("command", nargs=argparse.REMAINDER)
     args = ap.parse_args(argv)
     return {"deploy": cmd_deploy, "status": cmd_status, "submit": cmd_submit}[args.cmd](args)

@@ -12,6 +12,10 @@ Deployed by Scripts/Farm/farm.py to <farm>/bin/farm_host.py on each farm host
 
 A job takes one slot: an flock on <farm>/slots/slot-N.lock, released by the
 kernel when this process dies, so a crashed job can never leave a slot held.
+Waiting jobs queue by job.json `priority` (higher first, default 0, -99..99),
+then by arrival: each waiter holds an flock on a ticket in <farm>/queue/, and
+takes a free slot only when fewer live tickets are ahead of it than slots are
+free. Running jobs are never stopped for a higher priority.
 The job gets a private profile and socket, a headless Mesen with the job's
 battery file, then runs the job's command with {socket} {rom} {inputs} {out}
 substituted and MESEN2_SOCKET_PATH / FARM_* in its environment.
@@ -78,22 +82,76 @@ def send(sock_path: str, cmd: dict, timeout: float = 5.0) -> dict:
     return json.loads(buf.decode().strip())
 
 
-def take_slot(slots: int, wait: float):
+def ticket_name(priority: int) -> str:
+    # Sorts highest priority first, then oldest first.
+    priority = max(-99, min(99, int(priority)))
+    return f"{999 - priority:04d}-{time.time_ns():020d}-{os.getpid()}.ticket"
+
+
+def tickets_ahead(queue: Path, mine: Path) -> int:
+    """Live tickets that sort before `mine`; dead ones (lock free) are removed."""
+    ahead = 0
+    for other in sorted(queue.glob("*.ticket")):
+        if other.name >= mine.name:
+            break
+        try:
+            with open(other, "a+") as handle:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                other.unlink()  # its waiter is gone
+        except BlockingIOError:
+            ahead += 1
+        except OSError:
+            pass
+    return ahead
+
+
+def queue_rows() -> list:
+    rows = []
+    for ticket in sorted((FARM / "queue").glob("*.ticket")):
+        try:
+            info = json.loads(ticket.read_text() or "{}")
+        except (OSError, ValueError):
+            info = {}
+        rows.append({"priority": 999 - int(ticket.name[:4]), "job": info.get("job"), "since": info.get("since")})
+    return rows
+
+
+def take_slot(slots: int, wait: float, priority: int = 0, job_id: str = ""):
     folder = FARM / "slots"
     folder.mkdir(parents=True, exist_ok=True)
+    queue = FARM / "queue"
+    queue.mkdir(parents=True, exist_ok=True)
+    mine = queue / ticket_name(priority)
+    ticket = open(mine, "a+")
+    fcntl.flock(ticket, fcntl.LOCK_EX)
+    ticket.write(json.dumps({"job": job_id, "since": now(), "pid": os.getpid()}))
+    ticket.flush()
     end = time.monotonic() + wait
-    while True:
-        for n in range(slots):
-            handle = open(folder / f"slot-{n}.lock", "a+")
-            try:
-                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                handle.close()
-                continue
-            return n, handle
-        if time.monotonic() > end:
-            return None, None
-        time.sleep(1)
+    try:
+        while True:
+            ahead = tickets_ahead(queue, mine)
+            free = []
+            for n in range(slots):
+                handle = open(folder / f"slot-{n}.lock", "a+")
+                try:
+                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    handle.close()
+                    continue
+                free.append((n, handle))
+            # Waiters ahead get the first free slots; take one only when one is left over.
+            chosen = free[0] if len(free) > ahead else None
+            for n, handle in free:
+                if chosen is None or n != chosen[0]:
+                    handle.close()
+            if chosen is not None:
+                return chosen
+            if time.monotonic() > end:
+                return None, None
+            time.sleep(1)
+    finally:
+        mine.unlink(missing_ok=True)
+        ticket.close()
 
 
 def stop_process(proc: subprocess.Popen, group: bool) -> None:
@@ -241,7 +299,7 @@ def run_job(staging: Path, wait: float) -> int:
         return finish(staging, work, result, log)
     if job.get("cached"):
         log(f"cached inputs: {', '.join(job['cached'])}")
-    slot, handle = take_slot(int(cfg.get("slots", 4)), wait)
+    slot, handle = take_slot(int(cfg.get("slots", 4)), wait, int(job.get("priority", 0)), job_id)
     if slot is None:
         result.update(state="no-slot", exit_code=3, ended_at=now())
         return finish(staging, work, result, log)
@@ -354,12 +412,13 @@ def status(as_json: bool) -> int:
         rows.append({"slot": n, "busy": busy, "job": job})
     load = os.getloadavg()
     report = {"host": socket.gethostname(), "slots": rows, "load": [round(x, 2) for x in load],
-              "cpus": os.cpu_count()}
+              "cpus": os.cpu_count(), "queue": queue_rows()}
     if as_json:
         print(json.dumps(report))
     else:
         busy = sum(r["busy"] for r in rows)
-        print(f"{report['host']}: {busy}/{len(rows)} slots busy, load {report['load'][0]} on {report['cpus']} cpus")
+        print(f"{report['host']}: {busy}/{len(rows)} slots busy, {len(report['queue'])} waiting, "
+              f"load {report['load'][0]} on {report['cpus']} cpus")
         for r in rows:
             if r["busy"]:
                 print(f"  slot {r['slot']}: {(r['job'] or {}).get('id', '?')}")

@@ -43,6 +43,56 @@ class SlotTests(unittest.TestCase):
         hb.close()
         hc.close()
 
+    def waiter(self, priority, label):
+        code = ("import importlib.util,sys,time;"
+                "s=importlib.util.spec_from_file_location('h',sys.argv[1]);m=importlib.util.module_from_spec(s);"
+                "s.loader.exec_module(m);n,h=m.take_slot(1,30,int(sys.argv[2]),sys.argv[3]);"
+                "print(sys.argv[3],time.time(),flush=True);time.sleep(1.5)")
+        env = dict(os.environ, OOS_FARM_HOME=self.tmp.name)
+        return subprocess.Popen([sys.executable, "-c", code, str(REPO / "Scripts/Farm/farm_host.py"),
+                                 str(priority), label], stdout=subprocess.PIPE, text=True, env=env)
+
+    def wait_queued(self, count):
+        import time
+        for _ in range(50):
+            if len(list((Path(self.tmp.name) / "queue").glob("*.ticket"))) >= count:
+                return
+            time.sleep(0.1)
+        self.fail("waiters did not queue")
+
+    def test_higher_priority_waiter_goes_first(self):
+        n, held = self.host.take_slot(1, wait=0)
+        low = self.waiter(-10, "low")
+        self.wait_queued(1)
+        high = self.waiter(10, "high")
+        self.wait_queued(2)
+        self.assertEqual([r["priority"] for r in self.host.queue_rows()], [10, -10])
+        held.close()
+        got = {}
+        for proc in (low, high):
+            label, at = proc.stdout.readline().split()
+            got[label] = float(at)
+            proc.wait()
+        self.assertLess(got["high"], got["low"])
+
+    def test_dead_waiter_ticket_does_not_block(self):
+        n, held = self.host.take_slot(1, wait=0)
+        ahead = self.waiter(50, "ahead")
+        self.wait_queued(1)
+        ahead.kill()
+        ahead.wait()
+        held.close()
+        n, handle = self.host.take_slot(1, wait=3, priority=0)
+        self.assertEqual(n, 0)
+        handle.close()
+        self.assertEqual(list((Path(self.tmp.name) / "queue").glob("*.ticket")), [])
+
+    def test_priority_names(self):
+        farm = load("farm_test8", REPO / "Scripts/Farm/farm.py")
+        self.assertEqual([farm.priority_value(v) for v in ("high", "normal", "low", "-5")], [10, 0, -10, -5])
+        with self.assertRaises(Exception):
+            farm.priority_value("100")
+
     def test_slot_freed_when_holder_process_dies(self):
         code = ("import importlib.util,os,sys,time;"
                 "s=importlib.util.spec_from_file_location('h',sys.argv[1]);m=importlib.util.module_from_spec(s);"
@@ -238,7 +288,7 @@ class SubmitRecordTests(unittest.TestCase):
                     args = farm.main.__globals__["argparse"].Namespace(
                         command=["--", "true"], host="auto", owner="unit", purpose=f"burst{n}", rom=str(rom),
                         battery=None, file=[], deadline=60, stall=30, wait=1, retries=0,
-                        run_dir=str(Path(tmp) / f"run{n}"), realtime=False)
+                        run_dir=str(Path(tmp) / f"run{n}"), realtime=False, priority=0)
                     with self.assertRaises(KeyboardInterrupt):
                         farm.cmd_submit(args)
                 self.assertEqual(sorted(picked), ["eva-02", "eva-02", "mm", "mm"])
@@ -265,7 +315,7 @@ class SubmitRecordTests(unittest.TestCase):
                 args = farm.main.__globals__["argparse"].Namespace(
                     command=["--", "true"], host="mm", owner="unit", purpose="crash", rom=str(rom),
                     battery=None, file=[], deadline=60, stall=30, wait=1, retries=0,
-                    run_dir=str(Path(tmp) / "run"), realtime=False)
+                    run_dir=str(Path(tmp) / "run"), realtime=False, priority=0)
                 with self.assertRaises(KeyboardInterrupt):
                     farm.cmd_submit(args)
                 self.assertEqual(seen["host"], socket.gethostname())
