@@ -143,6 +143,32 @@ class AreaSetKitTests(unittest.TestCase):
         crest_locs = {(f["map_id"], f["x"], f["y"]) for f in rep["findings"] if f["code"] == "CLIFF-CREST-UNPAIRED"}
         self.assertEqual(crest_locs, {(0x04, 23, 2)})
 
+    def test_tile8_cliff_pattern_audit(self) -> None:
+        rep8 = ask.audit_cliff_tile8_patterns(self.base_bytes)
+        self.assertGreaterEqual(rep8["summary"]["scanned_map_count"], 35)
+        internal_codes = {c["code"] for c in rep8["tile16_internal_checks"]}
+        self.assertTrue(
+            {"SNOW-T16-7C2-BL", "SNOW-T16-7C3-SCRAMBLED", "SNOW-CAVE-HEADER-MIX"}.issubset(internal_codes),
+            internal_codes,
+        )
+        map_codes = set(rep8["summary"]["by_code"].keys())
+        self.assertTrue(
+            {"STRATA-REPEAT-0C9", "STRATA-FOOT-PHASE", "SNOW-WALL-0X7C2", "SNOW-WALL-0X7C3"}.issubset(map_codes),
+            map_codes,
+        )
+        self.assertEqual(rep8["seam_scores"]["kalyxo_0x3B"]["clean_0C9_above_158"], 5)
+        self.assertEqual(rep8["seam_scores"]["kalyxo_0x3B"]["bad_158_above_0E3"], 11)
+        self.assertEqual(rep8["seam_scores"]["snowpeak_0x2D"]["internal_7C3_scrambled"], 13)
+
+    def test_fix_lw_cliff_errors_plan_matches_baseline(self) -> None:
+        import fix_lw_cliff_errors as flce
+
+        plan = flce.build_fix_plan(self.base_bytes)
+        self.assertEqual(len(plan), 24)
+        parents = {(item["map_id"], item["parent"], item["area_x"], item["area_y"]) for item in plan}
+        self.assertIn((0x01, 0x00, 62, 31), parents)
+        self.assertIn((0x27, 0x1E, 42, 46), parents)
+
 
 if __name__ == "__main__":
     unittest.main()

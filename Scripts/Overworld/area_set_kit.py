@@ -948,6 +948,161 @@ def audit_kalyxo_snowpeak_cliffs(
     }
 
 
+def _v_seam_diff(top_char: tuple[int, ...], bot_char: tuple[int, ...]) -> int:
+    """Count mismatched 8px bottom-row vs top-row palette indices across a vertical Tile8 join."""
+    return sum(top_char[56 + x] != bot_char[x] for x in range(8))
+
+
+def _h_seam_diff(left_char: tuple[int, ...], right_char: tuple[int, ...]) -> int:
+    """Count mismatched 8px right-col vs left-col palette indices across a horizontal Tile8 join."""
+    return sum(left_char[y * 8 + 7] != right_char[y * 8] for y in range(8))
+
+
+def audit_cliff_tile8_patterns(
+    rom_bytes: bytes,
+    map_ids: list[int] | None = None,
+) -> dict[str, Any]:
+    """Deep Tile8 pixel-level audit of Kalyxo (0x3B) and Snowpeak (0x2D) cliff strata."""
+    ctx = cos.OverworldContext(rom_bytes)
+    t16 = sic.decode_tile16_table(rom_bytes)
+    sheets = sic.decode_sheet_chars(rom_bytes, [0x2D, 0x3B])
+    s2d = sheets[0x2D]
+    s3b = sheets[0x3B]
+
+    target_maps = map_ids if map_ids is not None else list(range(0x40))
+    scanned_maps: list[int] = []
+    findings: list[dict[str, Any]] = []
+    per_map_counts: dict[str, Counter[str]] = {}
+    code_counts: Counter[str] = Counter()
+
+    def _c(words: tuple[int, int, int, int]) -> list[int]:
+        return [w & 0x3FF for w in words]
+
+    # Measure empirical 8x8 border mismatches directly on ROM Tile8 sheets.
+    seam_scores = {
+        "kalyxo_0x3B": {
+            "clean_0C9_above_158": _v_seam_diff(s3b[0x13], s3b[0x23]) + _v_seam_diff(s3b[0x14], s3b[0x24]),
+            "clean_158_above_0C9": _v_seam_diff(s3b[0x25], s3b[0x03]) + _v_seam_diff(s3b[0x26], s3b[0x04]),
+            "clean_0C9_above_0E3": _v_seam_diff(s3b[0x13], s3b[0x23]) + _v_seam_diff(s3b[0x14], s3b[0x24]),
+            "bad_0C9_above_0C9": _v_seam_diff(s3b[0x13], s3b[0x03]) + _v_seam_diff(s3b[0x14], s3b[0x04]),
+            "bad_158_above_0E3": _v_seam_diff(s3b[0x25], s3b[0x23]) + _v_seam_diff(s3b[0x26], s3b[0x24]),
+        },
+        "snowpeak_0x2D": {
+            "clean_R01_above_R23": _v_seam_diff(s2d[0x03], s2d[0x13]) + _v_seam_diff(s2d[0x04], s2d[0x14]),
+            "clean_R23_above_R01": _v_seam_diff(s2d[0x23], s2d[0x00]) + _v_seam_diff(s2d[0x24], s2d[0x01]),
+            "internal_7C2_broken_BL": _v_seam_diff(s2d[0x13], s2d[0x03]) + _v_seam_diff(s2d[0x14], s2d[0x24]),
+            "internal_7C3_scrambled": _v_seam_diff(s2d[0x14], s2d[0x03]) + _v_seam_diff(s2d[0x03], s2d[0x04]),
+            "internal_clean_PW_R23": _v_seam_diff(s2d[0x13], s2d[0x23]) + _v_seam_diff(s2d[0x14], s2d[0x24]),
+        },
+    }
+
+    tile16_checks: list[dict[str, Any]] = []
+    if len(t16) > 0xDFC:
+        c7c2 = _c(t16[0x7C2])
+        if c7c2 == [0x053, 0x054, 0x043, 0x064]:
+            tile16_checks.append({
+                "code": "SNOW-T16-7C2-BL",
+                "severity": "ERROR",
+                "tile16": "0x7C2",
+                "quadrants": [f"0x{x:03X}" for x in c7c2],
+                "expected": ["0x053", "0x054", "0x063", "0x064"],
+                "message": "0x7C2 BL quadrant uses 0x043 instead of 0x063 (sheet 0x2D Row 3 Left; internal V-seam diff 7/16 vs 4/16)",
+            })
+        c7c3 = _c(t16[0x7C3])
+        if c7c3 == [0x054, 0x043, 0x043, 0x044]:
+            tile16_checks.append({
+                "code": "SNOW-T16-7C3-SCRAMBLED",
+                "severity": "ERROR",
+                "tile16": "0x7C3",
+                "quadrants": [f"0x{x:03X}" for x in c7c3],
+                "expected": ["0x053", "0x054", "0x063", "0x064"],
+                "message": "0x7C3 quadrants [054,043/043,044] scramble Row 2 Right & Row 1 Left diagonally (internal V-seam diff 13/16)",
+            })
+        cdfb = _c(t16[0xDFB])
+        cdfc = _c(t16[0xDFC])
+        if cdfb[:2] == [0x043, 0x044] and cdfc[:2] == [0x053, 0x054]:
+            tile16_checks.append({
+                "code": "SNOW-CAVE-HEADER-MIX",
+                "severity": "WARN",
+                "tile16": "0xDFB/0xDFC",
+                "quadrants": [f"0x{x:03X}" for x in cdfb[:2] + cdfc[:2]],
+                "expected": ["0x053", "0x054", "0x053", "0x054"],
+                "message": "Cave top pair 0xDFB [043,044] uses PW Row 1 while adjacent 0xDFC [053,054] uses PW Row 2",
+            })
+
+    for m in target_maps:
+        if not (0 <= m < 0x40):
+            continue
+        slots = sic.load_area_static_graphics(rom_bytes, m)
+        if slots[1] not in (0x3B, 0x2D):
+            continue
+        scanned_maps.append(m)
+        is_snow = 0x03 <= m <= 0x07
+        m_key = f"0x{m:02X}"
+        mc: Counter[str] = Counter()
+        per_map_counts[m_key] = mc
+        g = ctx.screen_grid(m)
+
+        def emit(code: str, sev: str, x: int, y: int, t: int, msg: str) -> None:
+            mc[code] += 1
+            code_counts[code] += 1
+            findings.append({
+                "group": "SNOWPEAK" if is_snow else "KALYXO",
+                "code": code,
+                "severity": sev,
+                "map": m_key,
+                "map_id": m,
+                "x": x,
+                "y": y,
+                "tile16": f"0x{t:03X}",
+                "message": msg,
+            })
+
+        for y in range(32):
+            for x in range(32):
+                t = g[y][x]
+                s = g[y + 1][x] if y < 31 else None
+                e = g[y][x + 1] if x < 31 else None
+
+                if not is_snow:
+                    if t == 0x0C9 and s == 0x0C9:
+                        emit("STRATA-REPEAT-0C9", "WARN", x, y, t, f"${m:02X}({x},{y}): 0x0C9 stacked above 0x0C9 (skips 0x158 Rows 2-3; seam diff {seam_scores['kalyxo_0x3B']['bad_0C9_above_0C9']}/16 vs 5/16)")
+                    if t == 0x158 and s == 0x158:
+                        emit("STRATA-REPEAT-158", "WARN", x, y, t, f"${m:02X}({x},{y}): 0x158 stacked above 0x158 (skips 0x0C9 Rows 0-1)")
+                    if t == 0x158 and s in (0x0E3, 0x0DB):
+                        emit("STRATA-FOOT-PHASE", "WARN", x, y, t, f"${m:02X}({x},{y}): 0x158 (Row 3) directly above foot 0x{s:03X} (Foot Row 2; seam diff {seam_scores['kalyxo_0x3B']['bad_158_above_0E3']}/16 vs 5/16)")
+                    if (t == 0x0C9 and e == 0x158) or (t == 0x158 and e == 0x0C9):
+                        emit("STRATA-H-MISMATCH", "INFO", x, y, t, f"${m:02X}({x},{y}): horizontal strata shift 0x{t:03X}|0x{e:03X} across column boundary")
+                else:
+                    if t == 0x7C3:
+                        emit("SNOW-WALL-0X7C3", "WARN", x, y, t, f"${m:02X}({x},{y}): scrambled 0x7C3 tile ([054,043/043,044]) on Snowpeak wall")
+                    elif t == 0x7C2:
+                        emit("SNOW-WALL-0X7C2", "INFO", x, y, t, f"${m:02X}({x},{y}): broken-BL 0x7C2 tile ([053,054/043,064]) on Snowpeak wall")
+                    if t == 0xDFB and e == 0xDFC:
+                        emit("SNOW-CAVE-HEADER-MIX", "WARN", x, y, t, f"${m:02X}({x},{y}): cave top 0xDFB|0xDFC mixes PW Row 1 [043,044] beside Row 2 [053,054]")
+
+    top_maps = [
+        {"map": m_hex, "total": sum(cnt.values()), "by_code": dict(sorted(cnt.items()))}
+        for m_hex, cnt in sorted(per_map_counts.items(), key=lambda kv: (-sum(kv[1].values()), kv[0]))
+        if sum(cnt.values()) > 0
+    ]
+
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "scanned_maps": [f"0x{m:02X}" for m in scanned_maps],
+        "summary": {
+            "scanned_map_count": len(scanned_maps),
+            "tile16_internal_check_count": len(tile16_checks),
+            "finding_count": len(findings),
+            "by_code": dict(sorted(code_counts.items())),
+        },
+        "seam_scores": seam_scores,
+        "tile16_internal_checks": tile16_checks,
+        "top_maps": top_maps,
+        "findings": findings,
+    }
+
+
 def _cmd_census(args: argparse.Namespace) -> int:
     rom_path = Path(args.rom)
     rom_bytes = rom_path.read_bytes()
@@ -1072,6 +1227,35 @@ def _cmd_cliff_audit(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_tile8_cliff_audit(args: argparse.Namespace) -> int:
+    rom_bytes = Path(args.rom).read_bytes()
+    cls = classify_area_sets(rom_bytes)
+    map_ids: list[int] | None = None
+    if args.maps:
+        map_ids = parse_map_spec(
+            args.maps,
+            capacity=cls["capacity"],
+            sets_by_slug={k: v["maps"] for k, v in cls["sets"].items()},
+        )
+    report = audit_cliff_tile8_patterns(rom_bytes, map_ids=map_ids)
+    if args.format == "json":
+        print(json.dumps(report, indent=2))
+    else:
+        s = report["summary"]
+        print(
+            f"[tile8-cliff-audit] scanned={s['scanned_map_count']} maps | "
+            f"tile16_checks={s['tile16_internal_check_count']} findings={s['finding_count']}"
+        )
+        for chk in report["tile16_internal_checks"]:
+            print(f"  [{chk['severity']:5s}] {chk['code']:22s}: {chk['message']}")
+        for code, cnt in sorted(s["by_code"].items()):
+            print(f"  [MAP  ] {code:22s}: x{cnt}")
+        if report["top_maps"]:
+            top_s = ", ".join(f"{e['map']}({e['total']})" for e in report["top_maps"][:8])
+            print(f"  top_maps: {top_s}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Per-area-set Overworld Kit extractor & design auditor (read-only).")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -1106,6 +1290,12 @@ def build_parser() -> argparse.ArgumentParser:
     pca.add_argument("--strict", action="store_true")
     pca.add_argument("--format", choices=("text", "json"), default="text")
     pca.set_defaults(func=_cmd_cliff_audit)
+
+    pt8 = sub.add_parser("tile8-cliff-audit", help="Deep Tile8 pixel-level cliff strata & quadrant audit (0x3B vs 0x2D).")
+    pt8.add_argument("--rom", required=True)
+    pt8.add_argument("--maps", default="", help="Optional hex map list/range or area-set slug (defaults to all LW $00-$3F).")
+    pt8.add_argument("--format", choices=("text", "json"), default="text")
+    pt8.set_defaults(func=_cmd_tile8_cliff_audit)
     return p
 
 
