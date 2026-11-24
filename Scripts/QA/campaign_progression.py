@@ -1,0 +1,291 @@
+"""Read-only Oracle campaign observations and source-backed objective candidates."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+import json
+from pathlib import Path
+
+GRAPH_PATH = Path(__file__).resolve().parents[2] / "Data/graphs/progression_graph.json"
+OBSERVER_SCHEMA = "oracle.campaign-observer.v1"
+
+# Core/sram.asm. Only stable values with a documented gameplay meaning are decoded.
+FLAGS = {
+    "story": 0x7EF3D6, "story2": 0x7EF3C6, "pendants": 0x7EF374,
+    "maku_tree": 0x7EF3D4, "eon_owl": 0x7EF3A7, "sky_soaring": 0x7EF3B2,
+    "map_icon": 0x7EF3C7, "follower": 0x7EF3CC,
+}
+ITEMS = {
+    "bow": (0x7EF340, range(1, 5)), "boomerang": (0x7EF341, (1, 2)),
+    "hookshot": (0x7EF342, (1, 2)), "mushroom": (0x7EF344, (1,)),
+    "magic_powder": (0x7EF344, (2,)), "fire_rod": (0x7EF345, (1,)),
+    "ice_rod": (0x7EF346, (1,)), "zora_mask": (0x7EF347, (1,)),
+    "deku_mask": (0x7EF349, (1,)), "lamp": (0x7EF34A, (1,)),
+    "hammer": (0x7EF34B, (1,)), "ocarina": (0x7EF34C, range(1, 8)),
+    "feather": (0x7EF34D, (1,)), "book_of_secrets": (0x7EF34E, (1,)),
+    "somaria": (0x7EF350, (1,)), "mirror": (0x7EF353, (2,)),
+    "power_glove": (0x7EF354, (1, 2)), "flippers": (0x7EF356, (1,)),
+    "moon_pearl": (0x7EF357, (1,)), "wolf_mask": (0x7EF358, (1,)),
+    "sword": (0x7EF359, range(1, 5)), "shield": (0x7EF35A, range(1, 4)),
+    "bombchu": (0x7EF3AD, (1,)), "byrna": (0x7EF3AC, (1,)),
+}
+PENDANTS = {1: "Wisdom", 2: "Power", 4: "Courage"}
+ACTIVE_MODULES = (0x07, 0x09, 0x0B)
+CREDITS_END = 0x26
+POST_CREDITS = (
+    "The staff roll initializes a save at $0EBCD9 with SavedWorld $40. "
+    "The b68 terminal credits vector at $0E986C points to $0EC41A, which loops "
+    "to Credits_DrawTheEnd. The ending and a later playable cleared file require "
+    "separate runtime evidence. The current graph has no clear-file flag contract."
+)
+
+
+@lru_cache(maxsize=1)
+def progression_graph() -> dict:
+    graph = json.loads(GRAPH_PATH.read_text(encoding="utf-8"))
+    if graph.get("schema_version") != 1:
+        raise ValueError("Unsupported campaign progression graph schema")
+    return graph
+
+
+def capture_observer(runtime) -> dict:
+    """Read SRAM/WRAM only. This sidecar is never a blind player's perception."""
+    cache = {address: runtime.u8(address) for address in set(
+        (*FLAGS.values(), *(address for address, _ in ITEMS.values()))
+    )}
+    return {
+        "schema": OBSERVER_SCHEMA,
+        "flags": {name: cache[address] for name, address in FLAGS.items()},
+        "inventory": {
+            name: cache[address] for name, (address, valid) in ITEMS.items() if cache[address] in valid
+        },
+        "health": runtime.u8(0x7EF36D),
+        "max_health": runtime.u8(0x7EF36C),
+        "finale_fight": runtime.u8(0x7E1EA6),  # Core/symbols.asm, volatile.
+        "breach_event": runtime.u8(0x7EF2CB) & 0x20,  # FinaleBreach_IsUnlocked.
+    }
+
+
+def observer(capture: dict) -> dict:
+    data = capture.get("observer")
+    return data if isinstance(data, dict) and data.get("schema") == OBSERVER_SCHEMA else {}
+
+
+def settled(capture: dict) -> bool:
+    state = capture.get("state", {})
+    return (state.get("module") in ACTIVE_MODULES and state.get("sub") == 0
+            and state.get("bright_q", 0x0F) == 0x0F)
+
+
+def objective(id_: str, title: str, evidence: str, kind: str = "candidate", **details) -> dict:
+    return {"id": id_, "title": title, "kind": kind, "evidence": evidence, **details}
+
+
+def suggest(capture: dict) -> dict:
+    """Return current chapter, objective candidates and observed inventory without choosing inputs."""
+    state = capture.get("state", {})
+    observed = observer(capture)
+    module = state.get("module")
+    game_state = state.get("game_state")
+    crystals = state.get("crystals")
+    flags = observed.get("flags", {})
+    inventory = observed.get("inventory", {})
+    story = flags.get("story", 0)
+    story2 = flags.get("story2", 0)
+    timeline = progression_graph()["dungeon_item_timeline"]
+    completed = [key for key, data in timeline.items()
+                 if crystals is not None and crystals & int(data["crystal_bit"], 16)]
+    objectives = []
+    unlocks = []
+    warnings = ["Objective locations and markers are planning evidence. Local route geometry, "
+                "equipment checks, and room transitions remain unverified."]
+    if not observed:
+        warnings.append("Observer sidecar absent. Inventory and additional flags are unknown.")
+
+    def dungeon(index: int, evidence: str, kind: str = "candidate") -> dict:
+        key = next(key for key in timeline if key.startswith(f"D{index}_"))
+        entry = timeline[key]
+        return objective(key, entry["name"], evidence, kind,
+                         overworld_map=entry["overworld_map"], entrance_room=entry["entrance_room"])
+
+    if module == 0x1A:
+        stage = "credits_end" if state.get("sub") == CREDITS_END else "credits"
+        if stage == "credits":
+            objectives.append(objective("credits_end", "Observe the credits to The End",
+                                        "Module $1A is active.", "measured_phase"))
+        warnings.append(POST_CREDITS)
+    elif module == 0x19:
+        stage = "ending"
+        objectives.append(objective("credits", "Observe the ending through the credits",
+                                    "Module $19 is the Triforce room ending sequence.", "measured_phase"))
+    elif module in (0x00, 0x01, 0x04, 0x05, 0x14, 0x1B):
+        stage = "file_setup"
+        objectives.append(objective("enter_play", "Enter the game through File Select",
+                                    "The current module is a title, attract, or file menu."))
+    elif module == 0x12:
+        stage = "game_over"
+        objectives.append(objective("recover", "Choose how to continue from Game Over",
+                                    "Module $12 is active.", "measured_phase"))
+    elif game_state is None or crystals is None:
+        stage = "unknown"
+        warnings.append("Game state or crystal bits are unavailable.")
+    elif game_state == 0 or (game_state == 1 and observed and not story2 & 0x04):
+        stage = "Part0_Intro"
+        if not flags.get("follower") and not story2 & 0x01:
+            objectives.append(objective("impa_beach", "Meet Impa on Loom Beach",
+                                        "The graph records Impa on map $3B in Part 0.", overworld_map="0x3B"))
+        objectives.append(objective("part0_route", "Follow the village route toward Farore",
+                                    "The graph records interior route rooms $FE and $FD."))
+        unlocks.append({"id": "intro_maps", "kind": "graph_candidate",
+                        "areas": progression_graph()["phase0_invariants"]["allowed_intro_maps"]})
+    elif not story & 0x02 and not crystals and (game_state <= 2 or story2 & 0x04):
+        stage = "Post_Kydrog"
+        objectives.append(objective("abyss_opening", "Follow the Abyss opening and return to the Maku Tree",
+                                    "The Hall of Secrets flag is unset or unavailable. "
+                                    "The guide records the Pearl and Forest of Dreams equipment beats."))
+    elif not crystals & 0x02:
+        stage = "D1"
+        objectives.append(dungeon(1, "The first essence is absent.", "marker_candidate"))
+    elif not crystals & 0x10:
+        stage = "Post_D1"
+        if "ocarina" in inventory:
+            objectives.append(dungeon(2, "Ocarina is observed. The map marker reader checks this slot.",
+                                      "marker_candidate"))
+        else:
+            objectives.append(objective("ocarina", "Investigate the ranch curse and Ocarina lead",
+                                        "The first essence is present. Ocarina ownership is absent or unknown."))
+        if "deku_mask" not in inventory:
+            objectives.append(objective("healing", "Investigate the Mask Salesman and withered Deku Scrub",
+                                        "The quest guide places the Healing and Deku Mask beats before D2."))
+    elif not crystals & 0x40:
+        stage = "Post_D2"
+        objectives.append(dungeon(3, "D2 essence is present. The map marker reader reveals D3.",
+                                  "marker_candidate"))
+    elif crystals & 0x77 != 0x77:
+        stage = "D4_D5_D6"
+        for index, bit in ((4, 0x20), (5, 0x04), (6, 0x01)):
+            if not crystals & bit:
+                objectives.append(dungeon(index, "D3 essence is present. The map reader reveals "
+                                          "this unfinished dungeon in parallel.", "marker_candidate"))
+        if observed and not flags.get("pendants", 0) & 0x01:
+            objectives.append(objective("wisdom", "Investigate the Shrine of Wisdom",
+                                        "The guide places Wisdom and Flippers before D4."))
+        if "power_glove" not in inventory:
+            objectives.append(objective("power", "Investigate the Shrine of Power",
+                                        "The guide places Power Glove in the shrine before D6."))
+    elif not crystals & 0x08:
+        stage = "D7"
+        objectives.append(dungeon(7, "The map marker reader requires all first six essences ($77).",
+                                  "marker_candidate"))
+    elif game_state < 3:
+        stage = "Post_D7"
+        objectives.append(objective("farore_rescue", "Resolve the Farore rescue",
+                                    "The D7 essence is present. GameState $03 is not observed."))
+    elif not crystals & 0x80:
+        stage = "Post_D7_Rescue"
+        if observed and not flags.get("pendants", 0) & 0x04:
+            objectives.append(objective("courage", "Investigate the Shrine of Courage",
+                                        "The quest guide places Courage after D7 and requires Somaria."))
+        objectives.append(dungeon(8, "GameState $03 and D7 essence are present. The Sky route "
+                                  "still depends on its entrance and item checks."))
+    else:
+        stage = "Post_D8"
+        if crystals == 0xFF and not flags.get("maku_tree", 0) & 0x02 and not story & 0x80:
+            objectives.append(objective("maku_seed", "Return to the Maku Tree for the Maku Seed",
+                                        "All eight essence bits are set. The Maku Tree grant checks $FF."))
+        if flags.get("maku_tree", 0) & 0x02 or story & 0x80 or observed.get("breach_event"):
+            unlocks.append({"id": "finale_breach", "kind": "gate_condition_met",
+                            "areas": ["0x0B", "0x4B"]})
+            objectives.append(objective("finale_breach", "Investigate the Fortress and finale breach",
+                                        "A FinaleBreach_IsUnlocked input is present.", "gate_condition_met"))
+        if story & 0x80:
+            objectives.append(objective("finale", "Investigate the volcano finale",
+                                        "The Fortress completion bit is present."))
+        warnings.append("The D8 essence records the D8 prize state. Credits and a cleared file "
+                        "require their own observations.")
+
+    if settled(capture) and observed:
+        if (game_state is not None and game_state >= 2 and state.get("saved_world") == 0
+                and flags.get("follower") == 0 and story2 & 0x84 != 0x80):
+            unlocks.append({"id": "kalyxo_ferry", "kind": "persistent_gate_conditions_met",
+                            "areas": ["0x30"],
+                            "evidence": "Boat_TravelBlocked SRAM predicates are met. "
+                                        "Facing, movement state, endpoint binding and deck geometry remain unverified."})
+        if flags.get("sky_soaring") == 0xA5:
+            unlocks.append({"id": "sky_soaring_pin", "kind": "gate_condition_met",
+                            "areas": ["0x8C"], "evidence": "SkySoaringLearned is $A5."})
+    unlocks.extend({"id": entry["id"], "kind": entry["kind"], "areas": [entry["overworld_map"]],
+                    "evidence": entry["evidence"]} for entry in objectives
+                   if entry["kind"] == "marker_candidate")
+    if game_state in (3, 4) and crystals is not None and crystals & 0x7F != 0x7F:
+        warnings.append("The game state and first seven prize bits do not match the documented "
+                        "route order. Treat this save as independent progression evidence.")
+
+    return {
+        "stage": stage,
+        "objectives": objectives,
+        "unlocks": unlocks,
+        "inventory": dict(inventory),
+        "completed_crystal_bits": completed,
+        "observed_pendants": [name for bit, name in PENDANTS.items() if flags.get("pendants", 0) & bit],
+        "warnings": warnings,
+    }
+
+
+def location(capture: dict) -> tuple[str, int] | None:
+    if not settled(capture):
+        return None
+    state = capture["state"]
+    if state.get("module") == 0x07 and state.get("indoors"):
+        return ("room", state["room"])
+    if state.get("module") in (0x09, 0x0B) and not state.get("indoors"):
+        return ("area", state["area"])
+    return None
+
+
+def episode_metrics(run: dict) -> dict:
+    """Summarize observations inside one receipt, without linking inherited flags to player success."""
+    initial = run.get("initial")
+    captures = [initial] if initial else []
+    captures.extend(step["after"] for step in run["steps"] if step.get("after") is not None)
+    events = []
+    metrics = {"position_delta": 0, "location_changes": 0, "hp_lost": 0, "hp_recovered": 0,
+               "game_over_entries": 0, "observer_pairs": 0, "events": events}
+    for before, after in zip(captures, captures[1:]):
+        old, new = before["state"], after["state"]
+        old_location, new_location = location(before), location(after)
+        if old_location and new_location:
+            if old_location == new_location:
+                metrics["position_delta"] += abs(new["x"] - old["x"]) + abs(new["y"] - old["y"])
+            else:
+                metrics["location_changes"] += 1
+        if old.get("module") != 0x12 and new.get("module") == 0x12:
+            metrics["game_over_entries"] += 1
+            events.append({"event": "game_over", "frame": after["frame"], "capture": after})
+        old_observer, new_observer = observer(before), observer(after)
+        if old_observer and new_observer and old_location and new_location:
+            metrics["observer_pairs"] += 1
+            delta = new_observer["health"] - old_observer["health"]
+            metrics["hp_lost"] += max(0, -delta)
+            metrics["hp_recovered"] += max(0, delta)
+            acquired = sorted(new_observer["inventory"].keys() - old_observer["inventory"].keys())
+            if acquired:
+                events.append({"event": "inventory_slots_set", "items": acquired,
+                               "frame": after["frame"], "capture": after})
+        if "crystals" in old and "crystals" in new:
+            rising = new["crystals"] & ~old["crystals"]
+            if rising:
+                events.append({"event": "crystal_bits_set", "mask": rising,
+                               "frame": after["frame"], "capture": after})
+        if old_observer and new_observer:
+            for key, mask in (("pendants", 0x07), ("maku_tree", 0x02), ("story", 0x80)):
+                rising = new_observer["flags"].get(key, 0) & ~old_observer["flags"].get(key, 0) & mask
+                if rising:
+                    events.append({"event": f"{key}_bits_set", "mask": rising,
+                                   "frame": after["frame"], "capture": after})
+        if (old.get("module"), old.get("sub")) != (0x1A, CREDITS_END) and (
+                new.get("module"), new.get("sub")) == (0x1A, CREDITS_END):
+            events.append({"event": "credits_terminal", "frame": after["frame"], "capture": after})
+        if old.get("module") != 0x1A and new.get("module") == 0x1A:
+            events.append({"event": "credits_entered", "frame": after["frame"], "capture": after})
+    return metrics

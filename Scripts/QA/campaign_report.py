@@ -11,9 +11,11 @@ from pathlib import Path
 import re
 from urllib.parse import quote
 
+import campaign_progression as progression
+
 SCHEMA = "oracle.campaign-play.v1"
 STATUSES = ("running", "complete", "failed", "timed_out")
-MODES = ("scripted_control", "model_control")
+MODES = ("scripted_control", "model_control", "informed_control")
 STARTS = ("cold_boot_blank_sram", "cold_boot_supplied_sram", "resumed_lakesnes_checkpoint")
 PHASES = (
     "Title / attract screen",
@@ -26,6 +28,7 @@ PHASES = (
     "Finale encounter",
     "Ending credits",
     "Clear-file peacetime",
+    "The End screen",
 )
 # Canonical anchor-room ownership from the Oracle difficulty survey (ORACLE_STOPS).
 # The room ID alone says nothing about clearing the stop or earning access.
@@ -89,6 +92,15 @@ def validate_capture(path: Path, value: object, field: str, timeline_start: int)
     require(isinstance(state, dict), f"{field}.state")
     for key in STATE_FIELDS + tuple(k for k in ("crystals", "bright_q") if k in state):
         require(number(state.get(key)), f"{field}.state.{key}")
+    if "observer" in value:
+        data = progression.observer(value)
+        require(bool(data), f"{field}.observer.schema")
+        for key in ("health", "max_health", "finale_fight", "breach_event"):
+            require(number(data.get(key)) and data[key] <= 0xFF, f"{field}.observer.{key}")
+        for key in ("flags", "inventory"):
+            fields = data.get(key)
+            require(isinstance(fields, dict) and all(number(v) and v <= 0xFF for v in fields.values()),
+                    f"{field}.observer.{key}")
     image = value.get("image")
     require(isinstance(image, str) and bool(image) and not Path(image).is_absolute(),
             f"{field}.image")
@@ -162,8 +174,10 @@ def load_run(path: Path) -> dict:
         raise ValueError(f"{path}: {exc}") from exc
 
 
-def phases_and_location(state: dict) -> tuple[list[str], str]:
+def phases_and_location(state: dict, observer: dict | None = None) -> tuple[list[str], str]:
     module = state["module"]
+    if module == 0x1A and state["sub"] == progression.CREDITS_END:
+        return [PHASES[8], PHASES[10]], PHASES[10]
     interface = {
         0x00: (PHASES[0], "Title screen"),
         0x14: (PHASES[0], "Pre-game story"),
@@ -184,6 +198,8 @@ def phases_and_location(state: dict) -> tuple[list[str], str]:
             stop = ROOM_STOPS[room]
             return [PHASES[5], stop], f"{stop} (room `0x{room:03X}`)"
         if room == 0:
+            if observer and observer.get("finale_fight") in (1, 2, 3):
+                return [PHASES[5], PHASES[7]], "Active finale state (room `0x000`)"
             return [PHASES[5]], "Shared Finale / Power Dream (room `0x000`)"
         return [PHASES[5]], f"Indoor room `0x{room:03X}`"
     if module in (0x09, 0x0B) and not state["indoors"]:
@@ -219,8 +235,8 @@ def frame_link(path: Path, capture: dict, base: Path) -> str:
 
 def measured_delta(before: dict, after: dict) -> str:
     old, new = before["state"], after["state"]
-    old_location = phases_and_location(old)[1]
-    new_location = phases_and_location(new)[1]
+    old_location = phases_and_location(old, progression.observer(before))[1]
+    new_location = phases_and_location(new, progression.observer(after))[1]
     changes = [f"{old_location} → {new_location}"] if old_location != new_location else []
     old_pos = (old["x"], old["y"], old["z"])
     new_pos = (new["x"], new["y"], new["z"])
@@ -233,7 +249,52 @@ def measured_delta(before: dict, after: dict) -> str:
                        ("crystals", "crystal bits")):
         if key in old and key in new and old[key] != new[key]:
             changes.append(f"{label} `0x{old[key]:02X}` → `0x{new[key]:02X}`")
+    old_health = progression.observer(before).get("health")
+    new_health = progression.observer(after).get("health")
+    if old_health is not None and new_health is not None and old_health != new_health:
+        changes.append(f"HP {old_health} → {new_health}")
     return ". ".join(changes) or "No tracked change between captures"
+
+
+EVENT_LABELS = {
+    "game_over": "Entered Game Over",
+    "crystal_bits_set": "Crystal bits set",
+    "pendants_bits_set": "Pendant bits set",
+    "maku_tree_bits_set": "Maku Seed bit set",
+    "story_bits_set": "Fortress completion bit set",
+    "credits_entered": "Entered credits",
+    "credits_terminal": "Reached The End screen",
+    "inventory_slots_set": "Inventory slots became active",
+}
+
+
+def append_episode_telemetry(lines: list[str], run: dict, path: Path, base: Path, tail: dict) -> None:
+    metrics = progression.episode_metrics(run)
+    lines.extend(("", f"Observed travel · {metrics['location_changes']} settled location changes. "
+                  f"{metrics['position_delta']} units of within-location XY change across samples.",
+                  f"Observed Game Over entries · {metrics['game_over_entries']}."))
+    if metrics["observer_pairs"]:
+        lines.append(f"Observed HP · {metrics['hp_lost']} lost and {metrics['hp_recovered']} recovered "
+                     f"across {metrics['observer_pairs']} settled observer pairs. "
+                     "HP samples alone leave damage source and combat outcomes unknown.")
+    else:
+        lines.append("HP deltas unavailable across settled observer pairs.")
+    for event in metrics["events"]:
+        mask = f" (`0x{event['mask']:02X}`)" if "mask" in event else ""
+        items = f" ({', '.join(map(literal, event['items']))})" if "items" in event else ""
+        lines.append(f"- {EVENT_LABELS[event['event']]}{mask}{items} · "
+                     f"{frame_link(path, event['capture'], base)}")
+    suggestion = progression.suggest(tail)
+    lines.extend(("", f"Observer chapter estimate · {literal(suggestion['stage'])}."))
+    if suggestion["inventory"]:
+        slots = ", ".join(f"{literal(key)} ({value})" for key, value in suggestion["inventory"].items())
+        lines.append(f"Observed inventory slots · {slots}.")
+    if suggestion["objectives"]:
+        lines.extend(f"- {literal(obj['title'])}. {literal(obj['evidence'])}"
+                     for obj in suggestion["objectives"])
+    for warning in suggestion["warnings"]:
+        if warning != progression.POST_CREDITS:
+            lines.append(f"- {literal(warning)}")
 
 
 def render_report(episodes: list[tuple[Path, dict]], base: Path) -> str:
@@ -254,7 +315,7 @@ def render_report(episodes: list[tuple[Path, dict]], base: Path) -> str:
             seen = {}
             locations = {}
             for capture in captures:
-                phases, location = phases_and_location(capture["state"])
+                phases, location = phases_and_location(capture["state"], progression.observer(capture))
                 for phase in phases:
                     seen.setdefault(phase, capture)
                 if phases:
@@ -265,7 +326,9 @@ def render_report(episodes: list[tuple[Path, dict]], base: Path) -> str:
                 )
 
             model = run["mode"] == "model_control"
-            control = "Model control" if model else "Scripted control"
+            informed = run["mode"] == "informed_control"
+            control = {"model_control": "Model control", "scripted_control": "Scripted control",
+                       "informed_control": "Informed policy"}[run["mode"]]
             if model:
                 control += f" ({literal(run.get('model', 'unspecified model'))}"
                 if run.get("perception"):
@@ -290,6 +353,12 @@ def render_report(episodes: list[tuple[Path, dict]], base: Path) -> str:
                             f"{sum(step.get('after') is not None for step in steps)} recorded outcomes."))
             if run.get("error"):
                 details.extend(("", f"Runner error · {literal(run['error'])}"))
+            if run.get("objectives"):
+                details.extend(("", f"Declared objectives · {literal(run['objectives'])}."))
+            if run.get("policy_result"):
+                details.extend(("", f"Policy result · {literal(run['policy_result'])}."))
+            if captures:
+                append_episode_telemetry(details, run, path, base, captures[-1])
             if locations:
                 details.append("")
                 details.extend(f"- {location} · {frame_link(path, capture, base)}"
@@ -297,7 +366,8 @@ def render_report(episodes: list[tuple[Path, dict]], base: Path) -> str:
             elif initial is not None:
                 details.extend(("", f"Initial capture · {frame_link(path, initial, base)}"))
             if steps:
-                evidence_column = "Player cue and expectation" if model else "Script cue and expectation"
+                evidence_column = ("Player cue and expectation" if model else "Policy cue and expectation"
+                                   if informed else "Script cue and expectation")
                 details.extend(("", f"| Decision | {evidence_column} | Measured result | Keyframes |",
                                 "| --- | --- | --- | --- |"))
             for step in steps:
@@ -308,6 +378,8 @@ def render_report(episodes: list[tuple[Path, dict]], base: Path) -> str:
                 if step.get("input_source") in ("menu_helper", "blank_frame_wait"):
                     source = "Menu helper" if step["input_source"] == "menu_helper" else "Wait for picture"
                     decision += f" · {source}"
+                if isinstance(step.get("skill"), str) and step["skill"]:
+                    decision += f" · Skill {literal(step['skill'])}"
                 cue = literal(step["cue"])
                 expectation = literal(step["expectation"])
                 result = measured_delta(before, after) if after else "No outcome capture"
@@ -322,6 +394,7 @@ def render_report(episodes: list[tuple[Path, dict]], base: Path) -> str:
                       "### Campaign coverage", "",
                       "Regional peacetime tracks local crystal and area conditions. "
                       "Clear-file peacetime requires evidence of a cleared file loaded into gameplay.", "",
+                      progression.POST_CREDITS, "",
                       "| Phase | First capture per observing episode |", "| --- | --- |"))
         for phase in PHASES:
             evidence = ", ".join(coverage[phase]) or "Unvisited in captured evidence"
