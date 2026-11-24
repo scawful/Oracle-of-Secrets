@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from io import BytesIO
 from pathlib import Path
 import struct
 import sys
@@ -10,9 +11,20 @@ import time
 import unittest
 from unittest.mock import patch
 
+from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Scripts/QA"))
 import campaign_play as play
+
+
+def png_bytes(image):
+    buffer = BytesIO()
+    image.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+PNG_FIXTURE = png_bytes(Image.new("RGB", (256, 224)))
+UNCHANGED = "No visible pixels changed between the sampled screenshots."
 
 
 class RecordingRuntime:
@@ -33,7 +45,7 @@ class RecordingRuntime:
         return 0x10
 
     def save_screenshot(self, destination):
-        destination.write_bytes(b"png fixture")
+        destination.write_bytes(PNG_FIXTURE)
 
 
 class CampaignPlayTest(unittest.TestCase):
@@ -69,7 +81,7 @@ class CampaignPlayTest(unittest.TestCase):
         run = self.run_fixture(decisions=2)
 
         def choose(frame, history, *, endpoint, model, timeout):
-            self.assertEqual((frame, endpoint, model), (b"png fixture", "local", "player"))
+            self.assertEqual((frame, endpoint, model), (PNG_FIXTURE, "local", "player"))
             self.assertGreater(timeout, 0)
             self.assertLessEqual(timeout, 2)
             observations.append(history)
@@ -78,27 +90,43 @@ class CampaignPlayTest(unittest.TestCase):
         play.execute_loop(self.runtime, self.out, run, choose=choose, model="player",
                           endpoint="local", deadline=time.monotonic() + 2)
         self.assertEqual(observations, [[], [
-            {"action": "a", "expectation": "advance", "cue": "visible prompt"}]])
+            {"action": "a", "expectation": "advance", "cue": "visible prompt",
+             "visible_outcome": UNCHANGED}]])
         self.assertEqual(run["decision_count"], 2)
         self.assertEqual(run["stop_reason"], "decision_limit")
+        self.assertEqual(run["steps"][0]["visible_outcome"], UNCHANGED)
+
+    def test_pixel_count_and_inclusive_bounds_come_from_rgb_changes(self):
+        after = Image.new("RGBA", (256, 224), (0, 0, 0, 255))
+        after.putpixel((13, 4), (0, 0, 1, 255))
+        after.putpixel((2, 9), (1, 2, 3, 255))
+        after.putpixel((254, 1), (0, 0, 0, 1))
+        path = self.out / "after.png"
+        after.save(path)
+        self.assertEqual(play.compare_visible_pixels(PNG_FIXTURE, path),
+                         "2 visible pixels changed between the sampled screenshots, "
+                         "within x=2–13, y=4–9.")
 
     def test_ocr_evidence_and_empty_screen(self):
         run = self.run_fixture(decisions=1)
+        earlier = {"action": "right", "expectation": "advance", "cue": "visible prompt"}
+        run["player_history"] = [{**earlier, "visible_outcome": UNCHANGED}]
 
         def read_screen(png, *, timeout):
-            self.assertEqual(png, b"png fixture")
+            self.assertEqual(png, PNG_FIXTURE)
             self.assertGreater(timeout, 0)
             return ""
 
         def choose(text, history, **settings):
             self.assertEqual(text, "")
-            self.assertEqual(history, [])
+            self.assertEqual(history, [earlier])
             return {"action": "neutral", "expectation": "wait", "cue": ""}
 
         play.execute_loop(self.runtime, self.out, run, choose=choose, read_screen=read_screen,
                           deadline=time.monotonic() + 2)
         self.assertEqual(run["steps"][0]["before"]["screen_text"], "")
         self.assertNotIn("screen_text", run["initial"])
+        self.assertNotIn("visible_outcome", run["steps"][0])
 
     def test_invalid_decision_never_reaches_controller(self):
         run = self.run_fixture()
@@ -157,7 +185,7 @@ class CampaignPlayTest(unittest.TestCase):
         state = struct.pack("<4sIIIII", b"LSSF", 2, 24, 1, 1, 1)
         state_file = self.out / play.CHECKPOINT_NAME
         state_file.write_bytes(state)
-        png = b"\x89PNG\r\n\x1a\nfixture"
+        png = PNG_FIXTURE
         png_file = self.out / "frames/last.png"
         png_file.write_bytes(png)
         tail = {"image": "frames/last.png", "frame": 12, "timeline_frame": 42,
@@ -232,6 +260,15 @@ class CampaignPlayTest(unittest.TestCase):
         (self.out / "frames/last.png").write_bytes(png + b"extra")
         with self.assertRaisesRegex(ValueError, "hash or size mismatch"):
             play.load_prior_run(self.out / "run.json", rom, "current")
+
+    def test_resume_retains_optional_vision_outcome_in_history(self):
+        rom, _, _, decision = self.checkpoint_fixture()
+        receipt = self.out / "run.json"
+        run = json.loads(receipt.read_text())
+        run["player_history"][0]["visible_outcome"] = UNCHANGED
+        play.write_journal(self.out, run)
+        *_, history = play.load_prior_run(receipt, rom, "current")
+        self.assertEqual(history, [{**decision, "visible_outcome": UNCHANGED}])
 
 
 if __name__ == "__main__":

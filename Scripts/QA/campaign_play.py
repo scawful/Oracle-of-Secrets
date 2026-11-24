@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import hashlib
+from io import BytesIO
 import json
 import os
 from pathlib import Path
@@ -15,6 +16,8 @@ import subprocess
 import sys
 import tempfile
 import time
+
+from PIL import Image, ImageChops
 
 from lakesnes_gauntlet import BUTTON_BITS, LakeSnesRuntime, find_lakesnes
 
@@ -114,7 +117,7 @@ def load_prior_run(receipt: Path, rom_bytes: bytes, runtime_sha: str) -> tuple:
         history = prior["player_history"]
         if not isinstance(history, list) or len(history) > HISTORY_LIMIT:
             raise ValueError("Invalid checkpoint player history")
-        history = [valid_decision(item) for item in history]
+        history = [history_entry(item) for item in history]
         run_id = prior["run_id"]
         if not isinstance(run_id, str) or not run_id:
             raise ValueError("Invalid checkpoint run ID")
@@ -150,6 +153,32 @@ def valid_decision(value: dict) -> dict:
         if not isinstance(value.get(key), str) or len(value[key]) > 1000:
             raise ValueError(f"Controller decision has an invalid {key}")
     return {key: value[key] for key in ("action", "expectation", "cue")}
+
+
+def history_entry(value: dict) -> dict:
+    decision = valid_decision(value)
+    if "visible_outcome" in value:
+        outcome = value["visible_outcome"]
+        if not isinstance(outcome, str) or len(outcome) > 1000:
+            raise ValueError("Invalid checkpoint visible outcome")
+        decision["visible_outcome"] = outcome
+    return decision
+
+
+def compare_visible_pixels(before: bytes, after: Path) -> str:
+    """Summarize the two RGB samples without interpreting what moved."""
+    with Image.open(BytesIO(before)) as first, Image.open(after) as last:
+        if first.size != last.size:
+            return "Before and after screenshots have different sizes."
+        red, green, blue = ImageChops.difference(first.convert("RGB"), last.convert("RGB")).split()
+    changed = ImageChops.lighter(ImageChops.lighter(red, green), blue)
+    bounds = changed.getbbox()
+    if bounds is None:
+        return "No visible pixels changed between the sampled screenshots."
+    left, top, right, bottom = bounds
+    count = changed.width * changed.height - changed.histogram()[0]
+    return (f"{count} visible pixels changed between the sampled screenshots, within "
+            f"x={left}–{right - 1}, y={top}–{bottom - 1}.")
 
 
 def input_schedule(action: str, capacity: int) -> dict:
@@ -195,7 +224,8 @@ def execute_loop(runtime: LakeSnesRuntime, out: Path, run: dict, *, choose=None,
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 raise TimeoutError("Campaign deadline exceeded")
-            decision = choose(observation, [dict(item) for item in history],
+            seen = [valid_decision(item) if read_screen else dict(item) for item in history]
+            decision = choose(observation, seen,
                               endpoint=endpoint, model=model,
                               timeout=min(limits["model_timeout"], remaining))
         decision = valid_decision(decision)
@@ -210,6 +240,10 @@ def execute_loop(runtime: LakeSnesRuntime, out: Path, run: dict, *, choose=None,
         runtime.step(schedule["release_frames"])
         before = event["after"] = capture(runtime, out, f"{index + 1:04d}-after", timeline_start)
         run["frames_run"] = runtime.frames_run
+        if choose is not None and read_screen is None:
+            outcome = compare_visible_pixels(observation, out / before["image"])
+            event["visible_outcome"] = outcome
+            decision = {**decision, "visible_outcome": outcome}
         history.append(decision)
         if len(history) > HISTORY_LIMIT:
             del history[:-HISTORY_LIMIT]
