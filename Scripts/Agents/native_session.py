@@ -13,7 +13,7 @@ test batches. Every native run should go through one NativeSession:
   - a deadline (SIGALRM), and SIGTERM/SIGINT/SIGHUP handlers that raise
     SessionInterrupted, so teardown runs and the caller starts no next case;
   - teardown: stop and wait for every registered PID whose start time still
-    matches, release the lock, then log `teardown: stopped N pids, lock released`.
+    matches, release the lock once cleanup is verified, then log `teardown: stopped N pids, lock released`.
 
 Library:
     with NativeSession(owner, purpose, run_dir, deadline=600) as session:
@@ -32,10 +32,10 @@ Commands:
       Manual cleanup when a wrapper was killed with SIGKILL and could not
       run its own teardown.
 Exit codes for `run`: CMD's code; 124 deadline; 128+N on signal N; 3 lock wait
-ran out.
+ran out; 1 if CMD succeeded but teardown could not be verified.
 
-Process inspection is per PID (`ps -p PID -o lstart=`). Nothing here reads
-or prints process arguments, and nothing stops a PID it did not register.
+Process inspection uses PID identity and the command group created by this
+wrapper. Nothing here reads or prints process arguments.
 """
 from __future__ import annotations
 
@@ -194,22 +194,26 @@ def register(registry: Registry, socket: Path, since: float, timeout: float, ins
     return pid
 
 
-def resolve_pending(registry: Registry, log=print) -> None:
+def resolve_pending(registry: Registry, log=print, instance: str | None = None) -> list[str]:
     """Look at each pending socket's status file once more and register the
-    Mesen it names when that process started after the launch."""
+    Mesen it names when that process started after the launch. Return sockets
+    that still lack a verified PID."""
     known = {e.get("socket") for e in registry.entries()}
+    unresolved = []
     for entry in registry.pending():
-        if entry["socket"] in known:
+        if (instance is not None and entry.get("instance") != instance) or entry["socket"] in known:
             continue
         try:
             pid, start = find_owned_pid(Path(entry["socket"]), float(entry.get("since", 0)), 0)
-        except LaunchError as error:
+        except (LaunchError, heavy_lock.ProcessInspectionError) as error:
             log(f"pending launch still unidentified: {error}")
+            unresolved.append(entry["socket"])
             continue
         registry.add({"pid": pid, "pid_start": start, "socket": entry["socket"],
                       "instance": entry.get("instance"), "registered_at": _now(), "late": True})
         known.add(entry["socket"])
         log(f"late registration: pid {pid} ({entry['socket']})")
+    return unresolved
 
 
 def stop_owned(entries: list[dict], log=print, term_wait: float = TERM_WAIT) -> dict:
@@ -235,17 +239,22 @@ def stop_owned(entries: list[dict], log=print, term_wait: float = TERM_WAIT) -> 
             log(f"pid {pid}: start time changed (reused); not stopped")
             result["reused"] += 1
             continue
-        for sig, wait in ((signal.SIGTERM, term_wait), (signal.SIGKILL, 3.0)):
-            try:
-                os.kill(pid, sig)
-            except ProcessLookupError:
-                break
-            end = time.monotonic() + wait
-            while time.monotonic() < end and heavy_lock.process_start(pid) == want:
-                time.sleep(0.1)
-            if heavy_lock.process_start(pid) != want:
-                break
-        if heavy_lock.process_start(pid) == want:
+        try:
+            for sig, wait in ((signal.SIGTERM, term_wait), (signal.SIGKILL, 3.0)):
+                if heavy_lock.process_start(pid) != want:
+                    break
+                try:
+                    os.kill(pid, sig)
+                except ProcessLookupError:
+                    break
+                end = time.monotonic() + wait
+                while time.monotonic() < end and heavy_lock.process_start(pid) == want:
+                    time.sleep(0.1)
+            still_running = heavy_lock.process_start(pid) == want
+        except (OSError, heavy_lock.ProcessInspectionError) as error:
+            log(f"pid {pid}: teardown could not be verified: {error}")
+            still_running = True
+        if still_running:
             result["running"].append(pid)
         else:
             result["stopped"] += 1
@@ -290,6 +299,7 @@ class NativeSession:
         self.log_path = self.run_dir / "session.log"
         self.token: str | None = None
         self.teardown_result: dict | None = None
+        self.group_clean = True
         self._launches = 0
         self._saved_handlers: dict = {}
         self._deferred: list[int] = []
@@ -387,19 +397,27 @@ class NativeSession:
         signal.setitimer(signal.ITIMER_REAL, 0)
         self.defer_cancels()
         try:
-            resolve_pending(self.registry, log=self.log)
-            result = stop_owned(self.registry.entries(), log=self.log, term_wait=self.term_wait)
+            instance = self.instance if self.nested else None
+            unresolved = resolve_pending(self.registry, log=self.log, instance=instance)
+            entries = [entry for entry in self.registry.entries()
+                       if instance is None or entry.get("instance") == instance]
+            result = stop_owned(entries, log=self.log, term_wait=self.term_wait)
+            clean = not (result["running"] or unresolved) and self.group_clean
             if self.nested:
                 lock = "lock held by the parent session"
             elif self.token is None:
                 lock = "lock not held"
-            elif result["running"]:
+            elif not clean:
                 lock = "lock kept"
             else:
-                lock = ("lock released"
-                        if heavy_lock.release(self.token, lane=self.lane)
-                        else "lock release refused")
-            self.teardown_result = dict(result, lock=lock)
+                try:
+                    released = heavy_lock.release(self.token, lane=self.lane)
+                except OSError as error:
+                    self.log(f"lock release failed: {error}")
+                    released = False
+                lock = "lock released" if released else "lock release refused"
+            self.teardown_result = dict(result, lock=lock, unresolved=unresolved,
+                                        clean=clean and lock != "lock release refused")
             extra = []
             if result["gone"]:
                 extra.append(f"{result['gone']} already exited")
@@ -407,6 +425,10 @@ class NativeSession:
                 extra.append(f"{result['reused']} reused, not stopped")
             if result["running"]:
                 extra.append(f"{len(result['running'])} STILL RUNNING {result['running']}")
+            if unresolved:
+                extra.append(f"{len(unresolved)} unresolved launches")
+            if not self.group_clean:
+                extra.append("command group cleanup unverified")
             self.log(f"teardown: stopped {result['stopped']} pids, {lock}"
                      + (f" ({'; '.join(extra)})" if extra else ""))
         finally:
@@ -414,18 +436,57 @@ class NativeSession:
                 signal.signal(sig, handler)
 
 
-def _stop_group(child: subprocess.Popen, log) -> None:
-    """Stop CMD and everything in its process group, waiting for CMD."""
-    for sig, wait in ((signal.SIGTERM, GROUP_WAIT), (signal.SIGKILL, 5.0)):
-        try:
-            os.killpg(child.pid, sig)
-        except ProcessLookupError:
+def _wait_for_command_exit(pid: int) -> None:
+    """Observe exit while retaining the child PID until group cleanup."""
+    if all(hasattr(os, name) for name in ("waitid", "P_PID", "WEXITED", "WNOWAIT")):
+        os.waitid(os.P_PID, pid, os.WEXITED | os.WNOWAIT)
+        return
+
+    # Older Python builds omit waitid. A child we have not reaped remains
+    # visible as a zombie, which a per-PID status check can observe.
+    while True:
+        out = subprocess.run(["/bin/ps", "-p", str(pid), "-o", "stat="],
+                             capture_output=True, text=True, check=True, timeout=2)
+        if out.stdout.strip().startswith("Z"):
             return
-        try:
-            child.wait(timeout=wait)
-            return
-        except subprocess.TimeoutExpired:
-            log(f"command pid {child.pid} still running after {signal.Signals(sig).name}")
+        time.sleep(0.25)
+
+
+def _live_group_members(pgid: int) -> list[int]:
+    """Snapshot live members of the group without reading process arguments."""
+    out = subprocess.run(["/bin/ps", "-axo", "pid=,pgid=,stat="],
+                         capture_output=True, text=True, check=True, timeout=2)
+    live = []
+    for line in out.stdout.splitlines():
+        pid, group, state = line.split()
+        if int(group) == pgid and not state.startswith("Z"):
+            live.append(int(pid))
+    return live
+
+
+def _stop_group(child: subprocess.Popen, log) -> bool:
+    """Drain the command group while the unreaped child reserves its ID."""
+    pgid = child.pid
+    try:
+        for sig, wait in ((signal.SIGTERM, GROUP_WAIT), (signal.SIGKILL, 5.0)):
+            if not _live_group_members(pgid):
+                return True
+            try:
+                os.killpg(pgid, sig)
+            except ProcessLookupError:
+                pass
+            end = time.monotonic() + wait
+            while live := _live_group_members(pgid):
+                if time.monotonic() >= end:
+                    log(f"command group {pgid} still running after "
+                        f"{signal.Signals(sig).name}: {live}")
+                    break
+                time.sleep(0.1)
+            else:
+                return True
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        log(f"command group {pgid}: cleanup could not be verified: {error}")
+    return False
 
 
 def cmd_run(args) -> int:
@@ -440,17 +501,18 @@ def cmd_run(args) -> int:
             env = dict(os.environ, **{REGISTRY_ENV: str(session.registry.path),
                                       INSTANCE_ENV: session.instance})
             child = subprocess.Popen(command, env=env, start_new_session=True)
-            session.log(f"command started: pid {child.pid}")
             try:
-                code = child.wait()
+                session.log(f"command started: pid {child.pid}")
+                _wait_for_command_exit(child.pid)
             finally:
-                if child.poll() is None:
-                    signal.setitimer(signal.ITIMER_REAL, 0)
-                    session.defer_cancels()
-                    session.log("stopping the command's process group")
-                    _stop_group(child, session.log)
+                signal.setitimer(signal.ITIMER_REAL, 0)
+                session.defer_cancels()
+                session.group_clean = _stop_group(child, session.log)
+                code = child.poll()
             session.log(f"command exited: {code}")
+        if code:
             return code
+        return 0 if session.teardown_result["clean"] else 1
     except SessionInterrupted as interrupted:
         return interrupted.exit_code
 
@@ -469,11 +531,12 @@ def cmd_register(args) -> int:
 
 def cmd_teardown(args) -> int:
     registry = Registry(args.registry)
-    resolve_pending(registry, log=lambda m: print(m, file=sys.stderr))
+    unresolved = resolve_pending(registry, log=lambda m: print(m, file=sys.stderr))
     result = stop_owned(registry.entries(), log=lambda m: print(m, file=sys.stderr))
     print(f"teardown: stopped {result['stopped']} pids ({result['gone']} already exited, "
-          f"{result['reused']} reused, {len(result['running'])} still running)")
-    return 1 if result["running"] else 0
+          f"{result['reused']} reused, {len(result['running'])} still running, "
+          f"{len(unresolved)} unresolved launches)")
+    return 1 if result["running"] or unresolved else 0
 
 
 def main(argv: list[str] | None = None) -> int:

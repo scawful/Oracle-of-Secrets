@@ -17,6 +17,7 @@ import tempfile
 import textwrap
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
@@ -224,6 +225,93 @@ class NativeSessionTest(unittest.TestCase):
         self.assertFalse(alive(pid))
         self.assertIn(f"late registration: pid {pid}", self.log_text())
         self.assertIn("teardown: stopped 1 pids, lock released", self.log_text())
+
+    def run_command(self, code, *, deadline=5, bootstrap=None):
+        env = dict(os.environ, OOS_HEAVY_LOCK=str(hl.LOCK),
+                   OOS_HEAVY_LOCK_ARCHIVE=str(hl.ARCHIVE),
+                   OOS_BUILD_MODE_FILE=str(hl.MODE_FILE))
+        # A shorter escalation window keeps the real SIGKILL fixture fast.
+        runner = (f"import sys; sys.path.insert(0, {str(SCRIPT.parent)!r}); "
+                  "import native_session as ns; ns.GROUP_WAIT = 0.15; "
+                  + (bootstrap or "") + "sys.exit(ns.main(sys.argv[1:]))")
+        return subprocess.run(
+            [sys.executable, "-c", runner, "run", "--owner", "Unit Test",
+             "--purpose", "group cleanup", "--run-dir", str(self.root / "run"),
+             "--lane", "heavy", "--deadline", str(deadline), "--", sys.executable, "-c", code],
+            env=env, capture_output=True, text=True, timeout=10)
+
+    def test_run_drains_stubborn_group_after_success_failure_and_deadline(self):
+        # Install SIGTERM ignore before reporting readiness. The command group
+        # leader can then exit while the descendant still needs SIGKILL.
+        descendant = ("import os,signal,time; "
+                      "signal.signal(signal.SIGTERM, signal.SIG_IGN); "
+                      "print(os.getpid(), flush=True); time.sleep(120)")
+        for code in (0, 17, 124):
+            with self.subTest(expected=code):
+                marker = self.root / f"stray-{code}.pid"
+                leader = textwrap.dedent(f"""
+                    import subprocess, sys, time
+                    from pathlib import Path
+                    child = subprocess.Popen([sys.executable, "-c", {descendant!r}],
+                                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+                    Path({str(marker)!r}).write_text(child.stdout.readline())
+                    {"time.sleep(20)" if code == 124 else f"raise SystemExit({code})"}
+                """)
+                try:
+                    result = self.run_command(leader, deadline=1 if code == 124 else 5)
+                finally:
+                    if marker.exists():
+                        pid = int(marker.read_text())
+                        if alive(pid):
+                            self.strays.append(pid)
+                self.assertEqual(result.returncode, code, result.stderr)
+                self.assertIn("still running after SIGTERM", result.stderr)
+                self.assertFalse(alive(pid))
+                self.assertEqual(hl.status()["state"], "free")
+
+    def test_run_fallback_observes_exit_before_reap(self):
+        result = self.run_command(
+            "raise SystemExit(23)",
+            bootstrap="ns.os.__dict__.pop('WNOWAIT', None); ")
+        self.assertEqual(result.returncode, 23, result.stderr)
+
+    def test_run_reports_unresolved_launch_and_preserves_command_failure(self):
+        script = textwrap.dedent(f"""
+            import json, os, sys, time
+            from pathlib import Path
+            Path(os.environ[{ns.REGISTRY_ENV!r}]).write_text(json.dumps({{
+                "pending": True, "since": time.time(), "socket": {str(self.root / "never.sock")!r},
+                "instance": os.environ[{ns.INSTANCE_ENV!r}],
+            }}) + chr(10))
+        """)
+        for code in (0, 17):
+            with self.subTest(command_code=code):
+                result = self.run_command(script + f"\nraise SystemExit({code})")
+                self.assertEqual(result.returncode, code or 1, result.stderr)
+                self.assertIn("pending launch still unidentified", result.stderr)
+                self.assertIn("lock kept", result.stderr)
+        self.assertEqual(ns.main(["teardown", "--registry",
+                                 str(self.root / "run" / "owned_pids.jsonl")]), 1)
+
+    def test_run_reports_unverified_cleanup_or_lock_release_refusal(self):
+        for override in ("ns._stop_group = lambda *args: False; ",
+                         "ns.heavy_lock.release = lambda *args, **kwargs: False; "):
+            with self.subTest(override=override):
+                self.assertEqual(self.run_command("pass", bootstrap=override).returncode, 1)
+                self.assertEqual(self.run_command("raise SystemExit(17)", bootstrap=override).returncode, 17)
+
+    def test_nested_close_does_not_stop_parent_pids(self):
+        since = time.time()
+        parent_pid, parent_socket = self.fake_mesen("parent")
+        child_pid, child_socket = self.fake_mesen("child")
+        with self.session(deadline=0) as parent:
+            parent.register(parent_socket, since=since, timeout=5)
+            with mock.patch.dict(os.environ, {ns.REGISTRY_ENV: str(parent.registry.path)}):
+                with self.session(deadline=0) as child:
+                    child.register(child_socket, since=since, timeout=5)
+            self.assertTrue(alive(parent_pid))
+            self.assertFalse(alive(child_pid))
+        self.assertFalse(alive(parent_pid))
 
     def test_teardown_command_cleans_up_after_a_killed_wrapper(self):
         since = time.time()
