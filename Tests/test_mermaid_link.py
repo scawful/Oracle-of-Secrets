@@ -447,6 +447,8 @@ class MermaidLinkTests(unittest.TestCase):
         self.assertIn('!MERMAID_FORM_DEFINED = 1', masks_txt)
         self.assertIn('incsrc "Masks/mermaid_form.asm"', masks_txt)
         self.assertIn('JSL Mermaid_Maintain', routines_txt)
+        shield_fn = routines_txt.split('LinkOAM_CheckForDrawShield:', 1)[1].split('\n}', 1)[0]
+        self.assertIn('CMP.w #$000E : BEQ .no_shield', shield_fn)
         self.assertIn('JSL Mermaid_IsUnderwaterArea', gbc_txt)
 
 

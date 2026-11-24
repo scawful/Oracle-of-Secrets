@@ -1860,6 +1860,9 @@ if defined("EXTRA_MASKS_DEFINED")
   CMP.w #$000C : BEQ .no_shield ; Frog Mask: no shield draw
   CMP.w #$000D : BEQ .no_shield ; Fierce Deity: two-handed Helix Sword, no shield draw
 endif
+if defined("MERMAID_FORM_DEFINED")
+  CMP.w #$000E : BEQ .no_shield ; Mermaid Link: no shield draw
+endif
   JSL HeavySword_Active : BCS .no_shield  ; heavy sword: no shield draw
 if !DISABLE_ITEMS == 0
   JSL FeatherFlip_IsActive : BCS .no_shield ; Roc's Feather flip: hide shield
