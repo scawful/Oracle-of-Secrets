@@ -59,6 +59,9 @@ LostWoodsSquirrel_Prep:
   ; Impervious to all weapons, manual shadow via Sprite_DrawShadow
   LDA.b #$40 : STA.w $0E60, X
   LDA.w $0CAA, X : ORA.b #$56 : STA.w $0CAA, X
+  ; Centered talk hitbox $0A (offset -8,-8; 32x40) so Link can talk from any
+  ; adjacent tile even during the Squirrel's 6px hop arc.
+  LDA.w $0F60, X : AND.b #$E0 : ORA.b #$0A : STA.w $0F60, X
 
   STZ.w $0D50, X             ; Stationary horizontal velocity
   STZ.w $0D40, X             ; Stationary vertical velocity

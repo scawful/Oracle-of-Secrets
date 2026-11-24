@@ -47,6 +47,7 @@ SPR_OAMHARM = 0x0E40
 SPR_PROPS = 0x0E60
 SPR_MISCD = 0x0E90
 SPR_OAMPROP = 0x0F50
+SPR_F60 = 0x0F60
 SPR_HEIGHT = 0x0F70
 SPR_CAA = 0x0CAA
 
@@ -318,6 +319,7 @@ class TestLostWoodsSquirrel(unittest.TestCase):
             stop = h.run_from(0x068ED2, {0x068ED7, 0x068EEF}, x=5, dbr=0x06)
             self.assertEqual(stop, 0x068ED7)
             self.assertEqual(h.cpu.a & 0xFF, 0x10)
+            self.assertEqual(h.get(SPR_F60 + 5), 0x00)
 
             h.put(SPR_TIMERB + 5, 0)
             stop_m = h.run_from(0x059468, {0x05946D, 0x0594AE}, x=5, dbr=0x05)
@@ -339,6 +341,7 @@ class TestLostWoodsSquirrel(unittest.TestCase):
         self.assertEqual(h.get(SPR_OAMHARM + s), 0x81)
         self.assertEqual(h.get(SPR_PROPS + s), 0x40)
         self.assertEqual(h.get(SPR_OAMPROP + s), 0x61)
+        self.assertEqual(h.get(SPR_F60 + s) & 0x1F, 0x0A)
 
         # Frame 1: decompresses 0x42, expands $7E7800 -> $7F0000, steps chunk 0 ($50), hides OAM until done
         stop_m = h.run_from(0x059468, {0x0594AE}, x=s, dbr=0x05)

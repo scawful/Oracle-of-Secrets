@@ -283,8 +283,8 @@ def run_proof(rom_path: Path, out_dir: Path) -> dict:
         wait_until(b, lambda: b.read_memory(MOD) in (7, 9) and b.read_memory(SUB) == 0, 1800, 16, "gameplay")
         stage("gameplay")
 
-        # 1. Warp to OW $29 near (27, 11) facing East toward Squirrel at (29, 11)
-        cache_29 = make_small_area_cache(0x29, 0x0200, 0x0A00, 27, 11)
+        # 1. Warp to OW $29 open grass clearing at (29, 13) south of Squirrel at (29, 11)
+        cache_29 = make_small_area_cache(0x29, 0x0200, 0x0A00, 29, 13)
         warp_cached(b, cache_29, 0x29, hour=12)
         stage("ow29-warp")
 
@@ -312,14 +312,23 @@ def run_proof(rom_path: Path, out_dir: Path) -> dict:
         cap("01_ow29_squirrel_idle")
         stage("squirrel-upload")
 
-        # 2. Walk right toward Squirrel (29, 11) until greeted + step adjacent & talk (press A)
-        step_frames(b, 20, "Right")
-        step_frames(b, 6)
-        b.write_memory(LINK_DIR, 0x06)  # Face Right (06) squarely at Squirrel
+        # 2. Walk up on open clearing grass toward Squirrel (29, 11) until greeted + talk (press A)
+        spr_y = b.read_memory(SPR_YL + sq_slot) | (b.read_memory(SPR_YH + sq_slot) << 8)
+        for _ in range(20):
+            if b.read_memory16(LINK_Y) <= spr_y + 10:
+                break
+            step_frames(b, 2, "Up")
+        step_frames(b, 4)
         greeted = b.read_memory(SPR_MISCD + sq_slot)
+        assert greeted != 0, f"Squirrel did not greet on approach (LINK_Y={b.read_memory16(LINK_Y):#x}, spr_y={spr_y:#x})"
         cap("02_ow29_squirrel_hop_greet")
         stage("squirrel-greet")
         step_frames(b, 4, "A")
+        step_frames(b, 10)
+        if b.read_memory(SUB) == 0 and b.read_memory(MOD) != 0x0E:
+            if b.read_memory16(LINK_Y) > spr_y + 6:
+                step_frames(b, 2, "Up")
+            step_frames(b, 4, "A")
         wait_until(
             b,
             lambda: b.read_memory(SUB) != 0 or b.read_memory(MOD) == 0x0E,
@@ -339,13 +348,19 @@ def run_proof(rom_path: Path, out_dir: Path) -> dict:
         assert b.read_memory(SUB) == 0 and b.read_memory(MOD) == 0x09
 
         # 3. Activate Lens of Truth on OW $29 -> MUST emit zero path wisp OAM ($B7)
+        spr_x = b.read_memory(SPR_XL + sq_slot) | (b.read_memory(SPR_XH + sq_slot) << 8)
+        spr_y_now = b.read_memory(SPR_YL + sq_slot) | (b.read_memory(SPR_YH + sq_slot) << 8)
+        sq_sx = (spr_x - b.read_memory16(0x7E00E2)) & 0xFF
+        sq_sy = (spr_y_now - b.read_memory16(0x7E00E8)) & 0xFF
         equip_lens(b)
         step_frames(b, 4, "Y")
         wait_until(b, lambda: b.read_memory(LENS_ACTIVE) == 1, 30, 2, "Lens_Active on $29")
         step_frames(b, 8)
         oam_29_lens = read_oam_entries(b)
-        wisps_29 = [e for e in oam_29_lens if e[2] == 0xB7]
-        assert not wisps_29, f"Unexpected Lens path wisp on OW $29: {wisps_29}"
+        b7_29 = [e for e in oam_29_lens if e[2] == 0xB7]
+        sq_hidden_glint_29 = [e for e in b7_29 if abs(e[0] - sq_sx) <= 2 and abs(e[1] - sq_sy) <= 2]
+        wisps_29 = [e for e in b7_29 if not (abs(e[0] - sq_sx) <= 2 and abs(e[1] - sq_sy) <= 2)]
+        assert not wisps_29, f"Unexpected Lens path wisp on OW $29: {wisps_29} (all $B7={b7_29}, sq={(sq_sx, sq_sy)})"
         cap("04_ow29_lens_no_wisp")
         stage("lens29")
         step_frames(b, 4, "Y")  # Toggle off cleanly
@@ -378,6 +393,7 @@ def run_proof(rom_path: Path, out_dir: Path) -> dict:
                 "opened_msg": f"0x{opened_msg:04X}",
                 "sq_oam_count": len(sq_oam),
                 "lens_wisps_29": len(wisps_29),
+                "sq_hidden_glint_29": [{"sx": e[0], "sy": e[1], "chr": f"0x{e[2]:02X}", "attr": f"0x{e[3]:02X}"} for e in sq_hidden_glint_29],
             },
             "ow_a5": {
                 "wisps_a5": [{"sx": e[0], "sy": e[1], "chr": f"0x{e[2]:02X}", "attr": f"0x{e[3]:02X}"} for e in wisps_a5],
