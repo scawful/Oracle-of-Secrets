@@ -349,6 +349,35 @@ Lens_ChestGameWin           = $7ECF3B ; Winning chest index (0..2) in Village Ch
 Lens_ChestGameSeen          = $7ECF3C ; Nonzero once Room $0100 inspected with Lens this visit
 assert Lens_ChestGameSeen < $7ED000
 
+; Magic Rings polish volatile WRAM ($7ECF40..$7ECF4F inside UNUSED_7EC900)
+!RINGS_POLISH_WRAM_DEFINED  = 1
+RingsPolish_WramStart       = $7ECF40 ; Base of 16-byte Rings feedback/regen WRAM
+Ring_ActiveFlashTimer       = $7ECF40 ; 0..16f Link proc glint countdown
+Ring_ActiveFlashStyle       = $7ECF41 ; OAM palette bits ($02/$04/$06/$08)
+Ring_SfxCooldown            = $7ECF42 ; 0..32f anti-spam cooldown for ring SFX
+Ring_PrevEquipped           = $7ECF43 ; Last RingSlot1 seen in ExtraMasks_FrameTick
+Ring_HeartTimer             = $7ECF44 ; 0..63 smooth +1 HP tick counter
+Ring_BlastBurstTimer        = $7ECF45 ; 0..12f Blast Bomb/Bombchu ember burst timer
+Ring_BlastBurstXLo          = $7ECF46 ; 16-bit world X of exploding Bomb/Bombchu
+Ring_BlastBurstXHi          = $7ECF47
+Ring_BlastBurstYLo          = $7ECF48 ; 16-bit world Y of exploding Bomb/Bombchu
+Ring_BlastBurstYHi          = $7ECF49
+Ring_ChargeReadyChime       = $7ECF4A ; 1-shot latch once $79 >= #$30
+RingsPolish_WramEnd         = $7ECF4B ; Cleared $7ECF40..$7ECF4F by ExtraMasks_ClearAll
+assert RingsPolish_WramEnd <= $7ECF50
+
+; Portal Rod polish volatile WRAM ($7ECF50..$7ECF57 inside UNUSED_7EC900)
+!PORTAL_POLISH_WRAM_DEFINED = 1
+Portal_WarpFxTimer          = $7ECF50 ; 16-frame warp sparkle burst countdown ($10..$00)
+Portal_WarpFxDstSlot        = $7ECF51 ; Destination portal slot (0..15, $FF = none)
+Portal_WarpFxColor          = $7ECF52 ; OAM palette/prio byte ($24 Blue / $22 Orange)
+Portal_ExitXLo              = $7ECF53 ; Resolved safe exit X low byte
+Portal_ExitXHi              = $7ECF54 ; Resolved safe exit X high byte
+Portal_ExitYLo              = $7ECF55 ; Resolved safe exit Y low byte
+Portal_ExitYHi              = $7ECF56 ; Resolved safe exit Y high byte
+Portal_WarpFxSrcSlot        = $7ECF57 ; Source portal slot (0..15, $FF = none)
+assert Portal_WarpFxSrcSlot < $7ED000
+
 ; Lens of Truth circular HDMA Window 1 (WH0/WH1) Direct HDMA table ($7ED000..$7ED1FF, 512 B)
 ; inside vanilla-free UNUSED_7EC900, strictly after ExtraMask_WramEnd and below $7EE000.
 !LENS_HDMA_WRAM_DEFINED     = 1

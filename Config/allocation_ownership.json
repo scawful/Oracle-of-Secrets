@@ -438,6 +438,14 @@
     "shared:Core/Generated/extra_mask_sheets.asm": {
       "source_set": "shared",
       "path": "Core/Generated/extra_mask_sheets.asm"
+    },
+    "shared:Items/portal_rod.asm": {
+      "source_set": "shared",
+      "path": "Items/portal_rod.asm"
+    },
+    "shared:Sprites/Objects/portal_sprite.asm": {
+      "source_set": "shared",
+      "path": "Sprites/Objects/portal_sprite.asm"
     }
   },
   "claims": [
@@ -4565,6 +4573,105 @@
       "binding": {
         "source": "shared:Core/symbols.asm",
         "symbol": "Lens_RoomMode",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "rings_polish_wram_7ecf40",
+      "owner": "Magic Rings polish feedback & smooth regen WRAM ($7ECF40-$7ECF4F)",
+      "space": "wram",
+      "base": 8310592,
+      "size": 16,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 16-byte WRAM state inside UNUSED_7EC900 ($7ECF40-$7ECF4F) holding Ring_ActiveFlashTimer ($7ECF40), Ring_ActiveFlashStyle ($7ECF41), Ring_SfxCooldown ($7ECF42), Ring_PrevEquipped ($7ECF43), Ring_HeartTimer ($7ECF44), Ring_BlastBurstTimer ($7ECF45), Ring_BlastBurstXLo/Hi ($7ECF46-$7ECF47), Ring_BlastBurstYLo/Hi ($7ECF48-$7ECF49), and Ring_ChargeReadyChime ($7ECF4A).",
+      "reset": "Cleared ($7ECF40..$7ECF4F) by ExtraMasks_ClearAll on StartupMasks, ResetToLinkGraphics, GameOver, and SaveAndQuit; regen/chime state also resets on RingSlot1 swap.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Masks/extra_masks.asm",
+        "shared:Items/magic_rings.asm"
+      ],
+      "aliases": [
+        "Ring_ActiveFlashTimer       = $7ECF40",
+        "Ring_ActiveFlashStyle       = $7ECF41",
+        "Ring_SfxCooldown            = $7ECF42",
+        "Ring_PrevEquipped           = $7ECF43",
+        "Ring_HeartTimer             = $7ECF44",
+        "Ring_BlastBurstTimer        = $7ECF45",
+        "Ring_BlastBurstXLo          = $7ECF46",
+        "Ring_BlastBurstXHi          = $7ECF47",
+        "Ring_BlastBurstYLo          = $7ECF48",
+        "Ring_BlastBurstYHi          = $7ECF49",
+        "Ring_ChargeReadyChime       = $7ECF4A"
+      ],
+      "anchors": [
+        "RingsPolish_WramStart       = $7ECF40",
+        "RingsPolish_WramEnd         = $7ECF4B"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "RingsPolish_WramStart",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "portal_polish_wram_7ecf50",
+      "owner": "Portal Rod polish directional exit & warp burst WRAM ($7ECF50-$7ECF57)",
+      "space": "wram",
+      "base": 8310608,
+      "size": 8,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 8-byte WRAM state inside UNUSED_7EC900 ($7ECF50-$7ECF57) holding Portal_WarpFxTimer ($7ECF50), Portal_WarpFxDstSlot ($7ECF51), Portal_WarpFxColor ($7ECF52), Portal_ExitXLo/Hi ($7ECF53-$7ECF54), Portal_ExitYLo/Hi ($7ECF55-$7ECF56), and Portal_WarpFxSrcSlot ($7ECF57).",
+      "reset": "Portal_WarpFxTimer/SrcSlot/DstSlot initialized on cast/warp; decrements cleanly per visible sprite draw.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Items/portal_rod.asm",
+        "shared:Sprites/Objects/portal_sprite.asm"
+      ],
+      "aliases": [
+        "Portal_WarpFxTimer          = $7ECF50",
+        "Portal_WarpFxDstSlot        = $7ECF51",
+        "Portal_WarpFxColor          = $7ECF52",
+        "Portal_ExitXLo              = $7ECF53",
+        "Portal_ExitXHi              = $7ECF54",
+        "Portal_ExitYLo              = $7ECF55",
+        "Portal_ExitYHi              = $7ECF56",
+        "Portal_WarpFxSrcSlot        = $7ECF57"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "Portal_WarpFxTimer",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "portal_polish_code_bank66",
+      "owner": "Portal Rod floor parity, directional safe exits, bolt OAM & warp burst helpers ($66F000-$66FFFF)",
+      "space": "snes_rom",
+      "base": 6746112,
+      "size": 4096,
+      "status": "shared",
+      "condition": {
+        "DISABLE_ITEMS": 0
+      },
+      "lifetime": "Read-only 65816 code & tables in free tail of Bank $66 ($66F000-$66FFFF, 4 KiB, well clear of Oracle_MmHms_Bank66End at $66CA9D). Preserves caller DBR and keeps Bank $2B/$31 headroom clean.",
+      "reset": "Immutable ROM; bounded by assert pc() <= $670000.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Items/portal_rod.asm",
+        "shared:Sprites/Objects/portal_sprite.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "PortalRod_Bank66Start:",
+        "PortalRod_Bank66End:"
+      ],
+      "binding": {
+        "source": "shared:Items/portal_rod.asm",
+        "symbol": "PortalRod_Bank66Start",
         "bank00_mirror": false
       }
     },
