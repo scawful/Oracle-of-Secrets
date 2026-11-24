@@ -48,6 +48,7 @@ SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 VALID_PRIORITIES = ("high", "normal", "low")
 VALID_STATUSES = ("current", "draft", "superseded", "stale_landed", "stale_decided")
 VALID_QUESTION_KINDS = ("single", "multi", "text", "number", "yes_no")
+VALID_SOURCE_KINDS = factory_gate.VALID_SOURCE_KINDS
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
@@ -389,6 +390,17 @@ def scan_max_order(dest: Path) -> int:
     return max_order
 
 
+def _optional_source_kind(obj: dict[str, Any], idx: int) -> str | None:
+    raw = obj.get("source_kind")
+    if raw is None or raw == "":
+        return None
+    if not isinstance(raw, str) or raw not in VALID_SOURCE_KINDS:
+        raise BoardValidationError(
+            f"media[{idx}] source_kind '{raw}' must be one of {VALID_SOURCE_KINDS}"
+        )
+    return raw
+
+
 def prepare_media_plan(
     raw_board: dict[str, Any],
     board_source_dir: Path,
@@ -413,6 +425,7 @@ def prepare_media_plan(
             if not isinstance(template, dict):
                 raise BoardValidationError(f"media[{idx}] must be an object")
             caption = _require_str(template, "caption", allow_empty=True)
+            source_kind = _optional_source_kind(template, idx)
             rel_path = _require_str(template, "path", allow_empty=True)
             if not rel_path:
                 candidate = f"media/{src_resolved.name}"
@@ -430,6 +443,8 @@ def prepare_media_plan(
                 "kind": meta["kind"],
                 "caption": caption,
             }
+            if source_kind is not None:
+                entry["source_kind"] = source_kind
             if meta["kind"] == "image":
                 entry["width"] = meta["width"]
                 entry["height"] = meta["height"]
@@ -451,6 +466,7 @@ def prepare_media_plan(
                 f"media[{idx}] path '{rel_path}' must stay inside board folder"
             )
         caption = _require_str(item, "caption", allow_empty=True)
+        source_kind = _optional_source_kind(item, idx)
 
         # Locate backing file if present alongside input board.json or existing board folder.
         src_candidate: Path | None = None
@@ -500,6 +516,8 @@ def prepare_media_plan(
             "kind": kind,
             "caption": caption,
         }
+        if source_kind is not None:
+            entry["source_kind"] = source_kind
         if isinstance(width, int) and not isinstance(width, bool) and width > 0:
             entry["width"] = width
         if isinstance(height, int) and not isinstance(height, bool) and height > 0:

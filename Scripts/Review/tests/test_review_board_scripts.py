@@ -852,6 +852,209 @@ class ReviewBoardScriptsTest(unittest.TestCase):
         self.assertTrue(res_aligned["ok"], res_aligned["errors"])
         self.assertEqual(res_aligned["checks"]["baseline_drift_kind"], "aligned")
 
+    def test_source_kind_preserved_validated_and_enforced_in_strict_gate(self) -> None:
+        dest = self.tmp_path / "review_boards"
+        scratch = self.tmp_path / "scratch"
+        src_dir = self.tmp_path / "src"
+        bundle = self.tmp_path / "Sample.yazeproj"
+        bundle.mkdir(parents=True)
+        live_rom = bundle / "rom"
+        live_rom.write_bytes(b"LIVE-ROM-SOURCE-KIND")
+        live_sha = hashlib.sha256(b"LIVE-ROM-SOURCE-KIND").hexdigest()
+        img_a, sha_a = write_png(src_dir / "a.png", width=64, height=64)
+        img_b, sha_b = write_png(src_dir / "b.png", width=64, height=64)
+
+        # 1. Valid source_kind tags preserve across CLI --media and inline media[]
+        board = sample_v2_board("sk-preserve")
+        board["readiness_tier"] = "playable_rom"
+        board["baseline_sha256"] = live_sha
+        board["media"] = [
+            {"caption": "Landed vs candidate render", "source_kind": "rom_render"},
+            {
+                "path": "media/b.png",
+                "source_path": str(img_b),
+                "caption": "Concept sketch for future trim",
+                "source_kind": "concept",
+            },
+        ]
+        draft = src_dir / "sk_preserve.json"
+        draft.write_text(json.dumps(board), encoding="utf-8")
+        with contextlib.redirect_stderr(io.StringIO()):
+            rc = publish_board.main([
+                "--board", str(draft),
+                "--media", str(img_a),
+                "--dest", str(dest),
+                "--scratch-root", str(scratch),
+                "--bundle", str(bundle),
+            ])
+        self.assertEqual(rc, 0)
+        pub = json.loads((dest / "sk-preserve" / "board.json").read_text(encoding="utf-8"))
+        self.assertEqual(pub["media"][0]["source_kind"], "rom_render")
+        self.assertEqual(pub["media"][0]["sha256"], sha_a)
+        self.assertEqual(pub["media"][1]["source_kind"], "concept")
+        self.assertEqual(pub["media"][1]["sha256"], sha_b)
+
+        # 2. Unknown source_kind is rejected by publish_board
+        bad_sk = sample_v2_board("sk-invalid")
+        bad_sk["media"] = [{"caption": "A", "source_kind": "ai_mockup"}]
+        bad_draft = src_dir / "sk_invalid.json"
+        bad_draft.write_text(json.dumps(bad_sk), encoding="utf-8")
+        with contextlib.redirect_stderr(io.StringIO()):
+            rc_bad = publish_board.main([
+                "--board", str(bad_draft),
+                "--media", str(img_a),
+                "--dest", str(dest),
+                "--scratch-root", str(scratch),
+                "--bundle", str(bundle),
+            ])
+        self.assertEqual(rc_bad, 1)
+
+        # 3. playable_rom with concept-only media fails strict factory_gate
+        concept_only = sample_v2_board("sk-concept-only")
+        concept_only["readiness_tier"] = "playable_rom"
+        concept_only["baseline_sha256"] = live_sha
+        concept_only["media"] = [
+            {"path": "media/a.png", "caption": "Direction A", "source_kind": "concept"},
+            {"path": "media/b.png", "caption": "Direction B", "source_kind": "concept"},
+        ]
+        res_co = factory_gate.evaluate_board(
+            concept_only, [img_a, img_b], bundle_dir=bundle, strict=True
+        )
+        self.assertFalse(res_co["ok"])
+        self.assertTrue(any("concept-only" in e for e in res_co["errors"]))
+        self.assertTrue(res_co["checks"]["source_kinds"]["playable_rom_concept_only"])
+
+        # Same concept-only media on art_audition is allowed (when captions don't claim CURRENT/LIVE/PACKED)
+        art_concepts = dict(concept_only)
+        art_concepts["readiness_tier"] = "art_audition"
+        res_art = factory_gate.evaluate_board(
+            art_concepts, [img_a, img_b], bundle_dir=bundle, strict=True
+        )
+        self.assertTrue(res_art["ok"], res_art["errors"])
+
+        # 4. Concept media whose caption claims CURRENT / LIVE / PACKED fails strict gate
+        for bad_label in ("CURRENT facade", "LIVE shrine preview", "PACKED 3bpp sheet"):
+            with self.subTest(bad_label=bad_label):
+                mis = sample_v2_board("sk-mislabel")
+                mis["readiness_tier"] = "art_audition"
+                mis["baseline_sha256"] = live_sha
+                mis["media"] = [
+                    {"path": "media/a.png", "caption": bad_label, "source_kind": "concept"},
+                    {"path": "media/b.png", "caption": "Donor sheet", "source_kind": "donor_sheet"},
+                ]
+                res_mis = factory_gate.evaluate_board(
+                    mis, [img_a, img_b], bundle_dir=bundle, strict=True
+                )
+                self.assertFalse(res_mis["ok"])
+                self.assertTrue(any("source_kind='concept'" in e for e in res_mis["errors"]))
+
+    def test_factory_gate_playtest_sha256_and_build_receipt_lineage(self) -> None:
+        src_dir = self.tmp_path / "src"
+        bundle = self.tmp_path / "Sample.yazeproj"
+        bundle.mkdir(parents=True)
+        live_rom = bundle / "rom"
+        live_rom.write_bytes(b"LIVE-BASE-ROM")
+        live_sha = hashlib.sha256(b"LIVE-BASE-ROM").hexdigest()
+
+        cand_bytes = b"CANDIDATE-AUTHORING-ROM"
+        cand_sha = hashlib.sha256(cand_bytes).hexdigest()
+
+        playtest_rom = src_dir / "candidate_playtest.sfc"
+        playtest_rom.parent.mkdir(parents=True, exist_ok=True)
+        playtest_rom.write_bytes(b"ASSEMBLED-PLAYTEST-ROM")
+        playtest_sha = hashlib.sha256(b"ASSEMBLED-PLAYTEST-ROM").hexdigest()
+
+        img_a, _ = write_png(src_dir / "a.png", width=64, height=64)
+        img_b, _ = write_png(src_dir / "b.png", width=64, height=64)
+
+        def make_board() -> dict:
+            b = sample_v2_board("pt-lineage")
+            b["readiness_tier"] = "playable_rom"
+            b["baseline_sha256"] = live_sha
+            b["subject"] = {
+                "kind": "region",
+                "id": "$A6",
+                "label": "Courage Island",
+                "candidate_sha256": cand_sha,
+            }
+            b["media"] = [
+                {"path": "media/a.png", "caption": "Live render", "source_kind": "rom_render"},
+                {"path": "media/b.png", "caption": "Mesen replay", "source_kind": "mesen_capture"},
+            ]
+            return b
+
+        # 1. Existing playtest.rom without playtest.rom_sha256 fails strict gate
+        b_missing = make_board()
+        b_missing["playtest"] = {"rom": str(playtest_rom)}
+        res_missing = factory_gate.evaluate_board(
+            b_missing, [img_a, img_b], bundle_dir=bundle, strict=True
+        )
+        self.assertFalse(res_missing["ok"])
+        self.assertTrue(any("rom_sha256 is missing" in e for e in res_missing["errors"]))
+
+        # 2. Mismatched playtest.rom_sha256 fails strict gate
+        b_bad_sha = make_board()
+        b_bad_sha["playtest"] = {"rom": str(playtest_rom), "rom_sha256": "f" * 64}
+        res_bad_sha = factory_gate.evaluate_board(
+            b_bad_sha, [img_a, img_b], bundle_dir=bundle, strict=True
+        )
+        self.assertFalse(res_bad_sha["ok"])
+        self.assertTrue(any("rom_sha256 mismatch" in e for e in res_bad_sha["errors"]))
+
+        # 3. Sibling .build.json with stale base_rom.sha256 fails strict gate
+        receipt_path = Path(f"{playtest_rom}.build.json")
+        receipt_path.write_text(
+            json.dumps({
+                "base_rom": {"sha256": live_sha},
+                "artifacts": {"output_rom": {"sha256": playtest_sha}},
+            }),
+            encoding="utf-8",
+        )
+        b_stale_lineage = make_board()
+        b_stale_lineage["playtest"] = {"rom": str(playtest_rom), "rom_sha256": playtest_sha}
+        res_stale = factory_gate.evaluate_board(
+            b_stale_lineage, [img_a, img_b], bundle_dir=bundle, strict=True
+        )
+        self.assertFalse(res_stale["ok"])
+        self.assertTrue(any("Stale playtest build lineage" in e for e in res_stale["errors"]))
+
+        # 4. Aligned sibling .build.json (base_rom == subject.candidate_sha256) passes strict gate
+        receipt_path.write_text(
+            json.dumps({
+                "base_rom": {"sha256": cand_sha},
+                "artifacts": {"output_rom": {"sha256": playtest_sha}},
+            }),
+            encoding="utf-8",
+        )
+        res_ok = factory_gate.evaluate_board(
+            b_stale_lineage, [img_a, img_b], bundle_dir=bundle, strict=True
+        )
+        self.assertTrue(res_ok["ok"], res_ok["errors"])
+        self.assertTrue(res_ok["checks"]["playtest_lineage"]["rom_sha256_match"])
+        self.assertTrue(res_ok["checks"]["playtest_lineage"]["lineage_match"])
+
+        # 5. Also supports <stem>.build.json naming convention and baseline_sha256 fallback
+        receipt_path.unlink()
+        stem_receipt = playtest_rom.with_suffix(".build.json")
+        stem_receipt.write_text(
+            json.dumps({
+                "base_rom": {"sha256": live_sha},
+                "artifacts": {"output_rom": {"sha256": playtest_sha}},
+            }),
+            encoding="utf-8",
+        )
+        b_asm_only = make_board()
+        b_asm_only["subject"].pop("candidate_sha256", None)
+        b_asm_only["playtest"] = {"rom": str(playtest_rom), "rom_sha256": playtest_sha}
+        res_stem = factory_gate.evaluate_board(
+            b_asm_only, [img_a, img_b], bundle_dir=bundle, strict=True
+        )
+        self.assertTrue(res_stem["ok"], res_stem["errors"])
+        self.assertEqual(
+            res_stem["checks"]["playtest_lineage"]["build_receipt_path"],
+            str(stem_receipt),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -88,6 +88,8 @@ feature deletes the flag and its `if` blocks. Keep `Util/macros.asm` and generat
 Test ROMs: one Latest ROM per channel, overwritten on each build; keep one previous copy.
 Routine fixes need no AFS evidence folder; the commit is the record.
 Review boards: `publish_board.py` enforces strict `factory_gate` by default (`--draft` stages WIP packets outside `waiting`; `playable_rom` requires `baseline_sha256`).
+Board evidence audit: run `python3 Scripts/Review/verify_board_evidence.py --board <id|json>` to verify `playtest.rom` lineage, `source_kind` honesty, and landed-vs-candidate pixel truth.
+Paired replay: run `python3 Scripts/QA/paired_replay.py --landed-rom <rom> --candidate <label=rom> --scenario <spec.json> --out-dir <dir>` for headless overworld/dungeon start-vs-outcome proofs.
 World-2 sprite sheets: in `Data/graphics/source_sprite_sheets.json`, unflagged World `2` entries sharing a `global_sheet` must precede non-World-`2` entries (`sheet_overrides.py` enforces).
 Swarm telemetry: run `python3 Scripts/Agents/swarm_health.py` for read-only lease/lock/CPU/worktree/review/gateway checks.
 
@@ -106,6 +108,7 @@ use `oos-concept-to-tileset` to assemble donor art and `oos-visual-concept-itera
 to compare exterior or room-art revisions in the actual scene. Use
 `oos-proposals-workflow` when offering or revising a map or room. These skills
 share `~/.agents/skills/alttp-scene-semantics/references/map-room-comparisons.md`.
+For mechanics, encounters, and adversarial dungeon checks (minecarts, chutes, water states, WRAM persistence), follow `~/.agents/skills/alttp-scene-semantics/references/mechanic-encounter-comparisons.md` and `~/.agents/skills/alttp-scene-semantics/references/dungeon-adversarial-comparisons.md`.
 
 Playtest/versioning, Dev builds, Zelda menu parity, Emacs and knowledge references:
 AFS `scratchpad/operations/oracle.md`; load only the needed section.

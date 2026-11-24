@@ -24,9 +24,242 @@ SCRATCH_PATH_RE = re.compile(r"(?:/Users/[^\s]+|oracle-of-secrets-scratch/)")
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 VALID_TIERS = ("design_pick", "art_audition", "playable_rom")
+VALID_SOURCE_KINDS = (
+    "rom_render",
+    "mesen_capture",
+    "donor_sheet",
+    "concept",
+    "comparison",
+)
+CONCEPT_MISLABEL_RE = re.compile(r"\b(?:CURRENT|LIVE|PACKED)\b", re.IGNORECASE)
 DEFAULT_BUNDLE = Path(
     "~/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj"
 ).expanduser()
+
+
+def find_sibling_build_receipt(rom_path: Path) -> Path | None:
+    """Return sibling `.build.json` receipt beside a playtest ROM if present."""
+    candidates = (
+        Path(f"{rom_path}.build.json"),
+        rom_path.with_suffix(".build.json"),
+    )
+    for cand in candidates:
+        if cand.is_file() and not cand.is_symlink():
+            return cand
+    return None
+
+
+def inspect_media_source_kinds(
+    board: dict[str, Any],
+    *,
+    tier: str,
+    strict: bool = False,
+) -> tuple[list[str], list[str], dict[str, Any]]:
+    """Audit optional `source_kind` tags on board media items."""
+    errors: list[str] = []
+    warnings: list[str] = []
+    media_items = [m for m in (board.get("media") or []) if isinstance(m, dict)]
+    total_media = len(media_items)
+    concept_count = 0
+    non_concept_count = 0
+    invalid_source_kinds: list[dict[str, Any]] = []
+    mislabeled_concepts: list[dict[str, Any]] = []
+
+    for idx, item in enumerate(media_items):
+        raw_sk = item.get("source_kind")
+        if raw_sk is None or raw_sk == "":
+            continue
+        if not isinstance(raw_sk, str) or raw_sk not in VALID_SOURCE_KINDS:
+            msg = (
+                f"media[{idx}] invalid source_kind '{raw_sk}' "
+                f"(expected one of {VALID_SOURCE_KINDS})"
+            )
+            errors.append(msg)
+            invalid_source_kinds.append(
+                {"index": idx, "path": item.get("path"), "source_kind": raw_sk}
+            )
+            continue
+        if raw_sk == "concept":
+            concept_count += 1
+            caption = str(item.get("caption") or "")
+            match = CONCEPT_MISLABEL_RE.search(caption)
+            if match:
+                token = match.group(0).upper()
+                msg = (
+                    f"media[{idx}] ({item.get('path') or '?'}) has source_kind='concept' "
+                    f"but caption claims '{token}'"
+                )
+                (errors if strict else warnings).append(msg)
+                mislabeled_concepts.append(
+                    {
+                        "index": idx,
+                        "path": item.get("path"),
+                        "token": token,
+                        "caption": caption,
+                    }
+                )
+        else:
+            non_concept_count += 1
+
+    all_concept = total_media > 0 and concept_count == total_media
+    playable_concept_only = tier == "playable_rom" and all_concept
+    if playable_concept_only:
+        msg = (
+            "playable_rom board has concept-only media (all media entries have "
+            "source_kind='concept'; include rom_render, mesen_capture, or comparison proof)"
+        )
+        (errors if strict else warnings).append(msg)
+
+    summary = {
+        "total_media": total_media,
+        "concept_count": concept_count,
+        "non_concept_count": non_concept_count,
+        "untyped_count": total_media - concept_count - non_concept_count - len(invalid_source_kinds),
+        "all_concept": all_concept,
+        "playable_rom_concept_only": playable_concept_only,
+        "mislabeled_concepts": mislabeled_concepts,
+        "invalid_source_kinds": invalid_source_kinds,
+    }
+    return errors, warnings, summary
+
+
+def inspect_playtest_lineage(
+    board: dict[str, Any],
+    *,
+    require_rom_exists: bool = False,
+    strict: bool = False,
+) -> tuple[list[str], list[str], dict[str, Any]]:
+    """Verify `playtest.rom`, `playtest.rom_sha256`, and sibling `.build.json` lineage."""
+    errors: list[str] = []
+    warnings: list[str] = []
+    playtest = board.get("playtest")
+    if not isinstance(playtest, dict):
+        return errors, warnings, {"configured": False}
+
+    rom_raw = str(playtest.get("rom") or "").strip()
+    if not rom_raw:
+        return errors, warnings, {"configured": False}
+
+    rom_path = Path(rom_raw).expanduser()
+    declared_rom_sha = str(playtest.get("rom_sha256") or "").strip().lower()
+    subject = board.get("subject") if isinstance(board.get("subject"), dict) else {}
+    candidate_sha = str(
+        subject.get("candidate_sha256")
+        or board.get("candidate_sha256")
+        or playtest.get("base_sha256")
+        or ""
+    ).strip().lower()
+    baseline_sha = str(
+        board.get("baseline_sha256")
+        or subject.get("baseline_sha256")
+        or ""
+    ).strip().lower()
+
+    expected_lineage = ""
+    expected_source: str | None = None
+    if candidate_sha and SHA256_RE.match(candidate_sha):
+        expected_lineage = candidate_sha
+        expected_source = "subject.candidate_sha256" if subject.get("candidate_sha256") else "candidate_sha256"
+    elif baseline_sha and SHA256_RE.match(baseline_sha):
+        expected_lineage = baseline_sha
+        expected_source = "baseline_sha256"
+
+    info: dict[str, Any] = {
+        "configured": True,
+        "rom_path": str(rom_path),
+        "rom_exists": rom_path.is_file(),
+        "declared_rom_sha256": declared_rom_sha or None,
+        "actual_rom_sha256": None,
+        "rom_sha256_match": None,
+        "build_receipt_path": None,
+        "receipt_base_rom_sha256": None,
+        "receipt_output_rom_sha256": None,
+        "expected_lineage_sha256": expected_lineage or None,
+        "expected_lineage_source": expected_source,
+        "lineage_match": None,
+    }
+
+    if not rom_path.is_file():
+        msg = f"playtest.rom not found locally: {rom_path}"
+        if require_rom_exists:
+            errors.append(msg)
+        else:
+            warnings.append(f"{msg}; skipped local playtest hash/lineage check")
+        return errors, warnings, info
+
+    actual_sha = _sha256_file(rom_path)
+    info["actual_rom_sha256"] = actual_sha
+
+    if not declared_rom_sha:
+        info["rom_sha256_match"] = None
+        msg = f"playtest.rom exists locally ({rom_path.name}) but playtest.rom_sha256 is missing"
+        if strict:
+            errors.append(msg)
+        else:
+            warnings.append(msg)
+    elif not SHA256_RE.match(declared_rom_sha):
+        info["rom_sha256_match"] = False
+        msg = "playtest.rom_sha256 is invalid (expected 64 lowercase hex characters)"
+        (errors if (strict or require_rom_exists) else warnings).append(msg)
+    elif declared_rom_sha != actual_sha:
+        info["rom_sha256_match"] = False
+        msg = (
+            f"playtest.rom_sha256 mismatch for {rom_path.name}: "
+            f"declared {declared_rom_sha[:12]} != actual {actual_sha[:12]}"
+        )
+        (errors if (strict or require_rom_exists) else warnings).append(msg)
+    else:
+        info["rom_sha256_match"] = True
+
+    receipt_path = find_sibling_build_receipt(rom_path)
+    if receipt_path is not None:
+        info["build_receipt_path"] = str(receipt_path)
+        try:
+            receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+            if not isinstance(receipt, dict):
+                raise ValueError("receipt root is not a JSON object")
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            msg = f"Unreadable sibling build receipt {receipt_path.name}: {exc}"
+            (errors if (strict or require_rom_exists) else warnings).append(msg)
+            info["lineage_match"] = False
+            return errors, warnings, info
+
+        base_obj = receipt.get("base_rom") if isinstance(receipt.get("base_rom"), dict) else {}
+        receipt_base_sha = str(base_obj.get("sha256") or "").strip().lower()
+        artifacts_obj = receipt.get("artifacts") if isinstance(receipt.get("artifacts"), dict) else {}
+        out_obj = artifacts_obj.get("output_rom") if isinstance(artifacts_obj.get("output_rom"), dict) else {}
+        receipt_out_sha = str(out_obj.get("sha256") or "").strip().lower()
+
+        info["receipt_base_rom_sha256"] = receipt_base_sha or None
+        info["receipt_output_rom_sha256"] = receipt_out_sha or None
+
+        if receipt_out_sha and receipt_out_sha != actual_sha:
+            msg = (
+                f"Stale playtest build receipt {receipt_path.name}: "
+                f"artifacts.output_rom.sha256 {receipt_out_sha[:12]} != playtest.rom {actual_sha[:12]}"
+            )
+            (errors if (strict or require_rom_exists) else warnings).append(msg)
+            info["lineage_match"] = False
+
+        if expected_lineage:
+            if not receipt_base_sha:
+                msg = (
+                    f"Sibling build receipt {receipt_path.name} missing base_rom.sha256 "
+                    f"(expected {expected_source} {expected_lineage[:12]})"
+                )
+                (errors if (strict or require_rom_exists) else warnings).append(msg)
+                info["lineage_match"] = False
+            elif receipt_base_sha != expected_lineage:
+                msg = (
+                    f"Stale playtest build lineage in {receipt_path.name}: "
+                    f"base_rom.sha256 {receipt_base_sha[:12]} != {expected_source} {expected_lineage[:12]}"
+                )
+                (errors if (strict or require_rom_exists) else warnings).append(msg)
+                info["lineage_match"] = False
+            elif info["lineage_match"] is None:
+                info["lineage_match"] = True
+
+    return errors, warnings, info
 
 
 def _sha256_file(path: Path) -> str:
@@ -417,6 +650,22 @@ def evaluate_board(
             errors.append(msg)
         else:
             warnings.append(msg)
+
+    # Media source_kind truthfulness and concept-only checks
+    sk_errors, sk_warnings, sk_summary = inspect_media_source_kinds(
+        board, tier=tier, strict=strict
+    )
+    errors.extend(sk_errors)
+    warnings.extend(sk_warnings)
+    checks["source_kinds"] = sk_summary
+
+    # Playtest ROM hash & sibling .build.json lineage check (when playtest.rom exists locally)
+    pt_errors, pt_warnings, pt_lineage = inspect_playtest_lineage(
+        board, require_rom_exists=False, strict=strict
+    )
+    errors.extend(pt_errors)
+    warnings.extend(pt_warnings)
+    checks["playtest_lineage"] = pt_lineage
 
     # Prose, formatting & readability gate
     prose_errors, prose_warnings, prose_metrics = lint_prose_and_format(
