@@ -4,11 +4,12 @@ Use the campaign player to watch what a first-time player can discover in Oracle
 
 ## Run or continue the campaign
 
-On this Mac use **Barista Dock → Oracle of Secrets → More → Campaign Playtester**. The launcher verifies the ROM against the current beta pin, starts a private headless LakeSnes instance, and loads one cached local vision model. It continues the latest compatible unfinished campaign in AFS. A second click while that campaign is running leaves the existing run in charge. Terminal prints the path to the coverage report and the review.
+On this Mac use **Barista Dock → Oracle of Secrets → More → Campaign Playtester**. Its dedicated binding selects the private compiled harbor ROM with the redesigned ship and validates its SHA-256. The player starts a private headless LakeSnes instance and can use a cached local vision model. It continues the latest compatible unfinished campaign in AFS. A second click while that campaign is running leaves the existing run in charge. Terminal prints the path to the coverage report and the review.
 
 The equivalent developer invocation from the Oracle checkout is
 
 ```sh
+BARISTA_ORACLE_BINDING="$HOME/.config/barista/oracle-campaign.json" \
 python3 Scripts/QA/campaign_series.py --pinned-rom --mode informed \
   --until credits --continue-latest --local-model auto --review \
   --timeout 480 --episode-timeout 90 --episodes 10 --decisions 140
@@ -16,7 +17,9 @@ python3 Scripts/QA/campaign_series.py --pinned-rom --mode informed \
 
 Use `--check` to inspect the bound ROM, digest, model choice, and output without starting play. Use `--rom /absolute/path/to/private.sfc` for another cartridge. A fresh run starts at the title on blank SRAM. `--resume-series /path/to/series.json` continues an exact exported checkpoint. `--sram /path/to/save.srm` boots a copy of that save. Each receipt records which starting point it used.
 
-**Informed play** uses the compiled map, observed game state, controller movement, and the local vision planner where a route is unknown. It can seek a named stop with `--until stop:D1` through `stop:D8`, `stop:S0` through `stop:S3`, or `stop:FORTRESS`. A stop records entering its settled room and matching entrance. A prize bit, a story event, and the final credits each use separate conditions. Other targets include `impa`, `village-hole`, `village-exit`, `farore`, `abyss`, `room:0x104`, `area:0x33`, `crystal:0x02`, and `item:hookshot`.
+**Informed play** uses the compiled map, observed game state, controller movement, and the local vision planner where a route is unknown. It can seek a named stop with `--until stop:D1` through `stop:D8`, `stop:S0` through `stop:S3`, or `stop:FORTRESS`. A stop records entering its settled room and matching entrance. A prize bit, a story event, and the final credits each use separate conditions. Other targets include `impa`, `village-hole`, `village-exit`, `docks-exit`, `boat-landing`, `farore`, `abyss`, `room:0x104`, `area:0x33`, `crystal:0x02`, and `item:hookshot`.
+
+The western passage from the village hole leads to Kalyxo Docks. On the revised ship, the square opening drops Link into the hold. The east rail lines up with the upper cabin exit for a continuous Right press. The older b72 layout uses a door into the hold and a narrower rail opening. The boat milestone checks the jump and landing. The Farore milestone requires her greeting in the forest. The Abyss milestone requires a settled outdoor arrival with the encounter flag set and Impa gone. Each earned checkpoint belongs to its exact ROM.
 
 **First-time play** receives the visible picture, its previous controls, a short list of previously attempted landmarks, and any objective supplied in player language. The separate observer checks stop conditions and writes evidence. To compare discovery with a guided route, start both attempts at the same earned checkpoint, provide the same objective and budget, and use `--fresh-memory`.
 
@@ -80,9 +83,19 @@ python3 Scripts/QA/campaign_calibrate.py "$campaign_design/BLIND_RIDE_REVIEW.md"
 3. **Compare two players.** Run `python3 Scripts/QA/campaign_report.py --compare "$first/run.json" "$second/run.json" --out "$new_report"`. The report groups compatible starts and surfaces observed health changes, Game Over, stationary directional inputs and revisited cells. Separate starts stay identifiable.
 4. **Review a moment automatically.** Add `--review` to a series. The local judge inspects up to three windows with measurable changes or stalled inputs. It must cite the two endpoints for a verified movement or scene claim. For other interpretations the report preserves the model's text for inspection.
 
+For Claude's per-stop SRAMs, run two stops with one private worker per stop. Each worker checks its ROM and SRAM against the supplied manifest, loads the save, enters the verified room, and compares a short movement with an equal-duration idle control. The runner switches to sequential workers below 25% free memory or when the reading is unavailable. The saved inventory and dungeon flags are the starting conditions for both controls.
+
+```sh
+python3 Scripts/QA/campaign_survey_pair.py --rom "$OOS_CAMPAIGN_ROM" \
+  --seed-manifest "$campaign_design/stop-saves-b72/manifest.json" \
+  --stops D1,D8 --out "$fresh_pair"
+```
+
 ## Recover from a stall
 
 Informed play remembers repeated conversations and failed approaches. On a stalled route it can search small controller branches in a second emulator, using at most 24 branches, 768 emulated frames and 8 MiB of retained checkpoints per search. It checks each predicted pose on the playing emulator before issuing the next input. If the normal route still stalls, a configured local vision model can investigate another visible passage. The failure receipt includes the last reached state.
+
+To ask a second local model about an informed decision, pass `--consult-model "$LOCAL_ADVISOR_ID"` to the episode or series. The advisor must be available at a loopback endpoint. By default it can make two requests per continuing policy after three unsuccessful movement decisions. `--consult-on-beat-start` also allows one request on entering a new chapter. Its response can supply one short controller input or abstain. Scripted routes, story dialogue and sustained jump inputs keep their own timing. To ask a human agent to inspect the same evidence, `campaign_consult.py --help` describes the local Markdown packet.
 
 For OOSR v2, the normal-entrance atlas reads the cartridge data directly. When the installed `z3ed` cannot describe interior door geometry, the player records the diagnostic and can use vision. A compatible existing executable can be supplied through `OOS_Z3ED_BIN`.
 

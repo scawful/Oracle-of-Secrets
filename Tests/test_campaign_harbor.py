@@ -5,7 +5,8 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Scripts" / "QA"))
 
-from campaign_harbor import B72_SHA256, IMPROVED_HARBOR_SHA256, harbor_passage
+from campaign_harbor import harbor_passage
+from campaign_intro import B72_SHA256, HARBOR_R7_SHA256
 
 
 class HarborRuntime:
@@ -64,7 +65,7 @@ class HarborPassageTest(unittest.TestCase):
     def test_improved_hatch_requires_observed_correct_entrance(self):
         state = pose(x=5752, y=5512, indoors=1, room=0xAB)
         memory = {"stage": 1, "pulse": 4}
-        runtime = HarborRuntime(state, sha=IMPROVED_HARBOR_SHA256)
+        runtime = HarborRuntime(state, sha=HARBOR_R7_SHA256)
         self.assertEqual(harbor_passage(runtime, state, memory, 20)["reason"],
                          "harbor_expected_entrance_missing")
         runtime.entrance = 8
@@ -74,7 +75,7 @@ class HarborPassageTest(unittest.TestCase):
     def test_improved_exit_waits_for_measured_switch(self):
         state = pose(x=4731, y=7456, indoors=1, room=0xE9)
         memory = {"stage": 6, "pulse": 4}
-        runtime = HarborRuntime(state, sha=IMPROVED_HARBOR_SHA256)
+        runtime = HarborRuntime(state, sha=HARBOR_R7_SHA256)
         self.assertEqual(harbor_passage(runtime, state, memory, 20)["reason"],
                          "harbor_expected_interaction_missing")
         runtime.flags[0x7EC172] = 1

@@ -22,12 +22,58 @@ class RuntimeProbe:
         return dict(self.state)
 
     def u8(self, address):
+        if address == intro.LINK_STATE:
+            return self.state.get("link_state", 0)
         if address != intro.SRAM_FOLLOWER_ID:
             raise AssertionError(address)
         return self.follower
 
 
 class VillagePassageTest(unittest.TestCase):
+    def test_rail_requires_a_live_jump_and_a_grounded_landing_on_the_lower_pier(self):
+        runtime = RuntimeProbe(intro.B72_SHA256)
+        runtime.state.update(area=0x30, room=0xE9, x=696, y=3371)
+        memory = {}
+        def next_input(budget=60):
+            return intro.east_rail(runtime, runtime.probe(), memory, budget)
+        self.assertEqual(next_input(3)["hold_frames"], 3)
+        runtime.state["x"] = 725
+        self.assertEqual(next_input()["action"], "right")
+        runtime.state.update(x=753, y=3396)
+        self.assertEqual(next_input()["action"], "right")
+        self.assertNotIn("complete", memory)
+        runtime.state["link_state"] = 0x0C
+        self.assertTrue(next_input()["evidence"]["saw_jump"])
+        memory = json.loads(json.dumps(memory))
+        runtime.state.update(x=777, link_state=0)
+        self.assertEqual(next_input()["evidence"]["landing"], [777, 3396])
+        self.assertTrue(memory["complete"])
+
+    def test_revised_rail_accepts_right_directly_from_the_cabin(self):
+        runtime = RuntimeProbe(intro.HARBOR_R7_SHA256)
+        runtime.state.update(area=0x30, room=0xE9, x=696, y=3371)
+        action = intro.east_rail(runtime, runtime.probe(), {}, 4)
+        self.assertEqual((action["action"], action["hold_frames"], action["release_frames"]),
+                         ("right", 4, 0))
+        self.assertEqual(action["evidence"]["stage"], "jump")
+
+    def test_b72_west_corridor_crossing_resumes_on_the_same_controller_frame(self):
+        runtime = RuntimeProbe(intro.B72_SHA256)
+        runtime.state.update(module=7, room=0xFE, indoors=1, x=7187, y=7760)
+        memory = {"leg": 0xFE, "point": len(intro.WEST_PASSAGE)}
+        for budget, expected in ((72, ("left", 72)), (260, ("left", 108)),
+                                 (64, ("neutral", 64)), (180, ("neutral", 96))):
+            pick = intro.village_passage(runtime, remaining_frames=budget, through_docks=True, memory=memory)
+            self.assertEqual((pick["action"], pick["hold_frames"]), expected)
+            memory = json.loads(json.dumps(memory))
+        # A completed timer alone cannot advance the room.
+        self.assertEqual(intro.village_passage(runtime, remaining_frames=120, through_docks=True,
+                                               memory=memory)["status"], "blocked")
+        runtime.state.update(room=0xFD, x=7033, y=7760)
+        pick = intro.village_passage(runtime, remaining_frames=120, through_docks=True, memory=memory)
+        self.assertEqual(pick["evidence"]["waypoint"], list(intro.DOCKS_PASSAGE[0]))
+        self.assertEqual(memory["leg"], 0xFD)
+
     def test_native_drop_uses_a_continuous_burst_and_caps_continuation(self):
         runtime = RuntimeProbe()
         memory = {}

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from campaign_intro import B72_SHA256, control
+from campaign_intro import B72_SHA256, HARBOR_R7_SHA256, control
 from campaign_motor import choose_action, matches_scope, settled
 from lakesnes_gauntlet import SRAM_FOLLOWER_ID
 
@@ -15,9 +15,6 @@ PIER_WAYPOINTS = ((552, 3283), (488, 3283), (424, 3283), (416, 3283),
                   (544, 3451), (608, 3451), (672, 3451), (688, 3451))
 HOLD_WAYPOINTS = ((6008, 5504), (5900, 5504), (5800, 5504), (5748, 5504),
                   (5748, 5400), (5748, 5320), (5752, 5200), (5752, 5174))
-
-IMPROVED_HARBOR_SHA256 = "a6a7f22585d15006104d7201f41b9197216e0e36fe38e2005bc8cd86fc19d4d9"
-
 
 @dataclass(frozen=True)
 class Walk:
@@ -73,7 +70,7 @@ IMPROVED_ROUTE = (
     Pulse(CABIN, (("down", 230), ("neutral", 240)),
           "leave through the cabin door", "Reach the upper east deck.", DOCKS, (696, 3371)),
 )
-ROUTES = {B72_SHA256: B72_ROUTE, IMPROVED_HARBOR_SHA256: IMPROVED_ROUTE}
+ROUTES = {B72_SHA256: B72_ROUTE, HARBOR_R7_SHA256: IMPROVED_ROUTE}
 
 
 def near(state: dict, point: tuple[int, int], tolerance: int) -> bool:

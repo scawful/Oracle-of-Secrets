@@ -11,6 +11,8 @@ from lakesnes_gauntlet import SRAM_FOLLOWER_ID
 
 B68_SHA256 = "9d3dc56473a15a223cea86b4318fc4640e59288b85abf8f23da5f9dcb034584e"
 B72_SHA256 = "1205beaa7392d7c4b3777632235e5c7ce34d2ad57900aeb1ec791f535a257fc8"
+HARBOR_R7_SHA256 = "a6a7f22585d15006104d7201f41b9197216e0e36fe38e2005bc8cd86fc19d4d9"
+DOCKS_ROUTE_ROMS = frozenset((B72_SHA256, HARBOR_R7_SHA256))
 VILLAGE = 0x23
 HOLE_ROOM = 0x00FE
 HOLE_ENTRANCE = 0x80
@@ -21,6 +23,18 @@ DROP_LIMIT = 360
 CAVE_WAYPOINTS = ((7584, 8060), (7584, 7840), (7512, 7824), (7512, 7910), (7416, 7910))
 EXIT_LEDGE_FRAMES = 240
 EXIT_SETTLE_LIMIT = 240
+WEST_ROOM = 0xFD
+DOCKS = 0x30
+UPPER_CABIN = 0xE9
+LINK_STATE = 0x7E005D
+
+# Observed b72 controller routes. The first room has an open west edge.
+# The south doorway in that same room leads back to the village.
+WEST_PASSAGE = ((7584, 8060), (7584, 7840), (7584, 7812), (7392, 7804),
+                (7330, 7817), (7270, 7817), (7268, 7752), (7200, 7752), (7175, 7752))
+DOCKS_PASSAGE = ((6960, 7760), (6920, 7800), (6880, 7840), (6800, 7840),
+                 (6790, 7920), (6800, 7950), (6978, 7950), (6992, 8000),
+                 (6992, 8040), (6900, 8032), (6900, 8076), (6772, 8076), (6768, 8090))
 
 
 def control(action: str, skill: str, cue: str, expectation: str, hold: int,
@@ -83,18 +97,175 @@ def cave_passage(runtime, state: dict, live: dict, remaining_frames: int) -> dic
     return cave_passage(runtime, state, live, remaining_frames)
 
 
-def village_passage(runtime, *, remaining_frames: int, memory: dict | None = None) -> dict | None:
+def docks_passage(runtime, state, live, remaining_frames):
+    """Walk both rooms from the earned hole landing, through normal collisions."""
+    if state["msg_sub"] or remaining_frames <= 0:
+        return None
+    if "leg" not in live:
+        if not (state["indoors"] and state["module"] == 7 and state["sub"] == 0 and state["bright_q"] == 15):
+            return None
+        if state["room"] == HOLE_ROOM and 7536 <= state["x"] <= 7572 and 7988 <= state["y"] <= 8096:
+            live["leg"] = HOLE_ROOM
+        elif state["room"] == WEST_ROOM and 7000 <= state["x"] <= 7072 and 7728 <= state["y"] <= 7792:
+            live["leg"] = WEST_ROOM
+        else:
+            return None
+    room = live["leg"]
+    if room == HOLE_ROOM:
+        points, tolerance = WEST_PASSAGE, 16
+        button, hold, release = "left", 180, 160
+        destination = {"module": 7, "indoors": 1, "room": WEST_ROOM}
+        cue = "Follow the upper corridor through its open west edge."
+    else:
+        points, tolerance = DOCKS_PASSAGE, 18
+        button, hold, release = "down", 245, 220
+        destination = {"module": 9, "indoors": 0, "area": DOCKS}
+        cue = "Follow the passage around the ledges to the south cave mouth."
+    step = live.get("point", 0)
+
+    def contact(button, skill, expectation, frames, **evidence):
+        spent = live.get("contact_frames", 0)
+        if spent >= 280:
+            return {"status": "blocked", "reason": "harbor_cave_contact_budget"}
+        hold = min(remaining_frames, frames, 280 - spent)
+        live["contact_frames"] = spent + hold
+        return control(button, skill, cue, expectation, hold, **evidence)
+
+    harbor_contact = (runtime.rom_sha256 == HARBOR_R7_SHA256 and state["room"] == room
+                      and state["module"] == 7 and state["sub"] == 0 and state["bright_q"] == 15)
+    while step < len(points):
+        if harbor_contact and room == HOLE_ROOM and step == 4:
+            # The harbor cartridge needs sustained contact along the pool's north
+            # bank. Short bursts let the motor turn south into the water.
+            x, y = state["x"], state["y"]
+            if x <= 7310:
+                live["point"] = step = step + 1
+                continue
+            contact_y = 7816
+            if abs(y - contact_y) > 1:
+                action = "up" if y > contact_y else "down"
+                frames = min(remaining_frames, 32, max(1, abs(y - contact_y) * 2 // 3))
+                return contact(action, "align north bank",
+                               "Align with the dry path above the pool.", frames, contact_y=contact_y)
+            return contact("left", "cross north bank",
+                           "Hold Left across the pool's dry north bank.", 64, contact_y=contact_y)
+        if harbor_contact and room == WEST_ROOM and step == 9:
+            # Move below the enemy before crossing the lower corridor. The
+            # older route turns west first and takes contact damage in this ROM.
+            x, y = state["x"], state["y"]
+            if y < 8093:
+                return contact("down", "pass below cave enemy",
+                               "Take the lower edge of the corridor before turning west.",
+                               min(32, max(1, (8095 - y) * 2 // 3)),
+                               contact_y=8094)
+            if x > 6769:
+                return contact("left", "cross lower cave corridor",
+                               "Reach the south exit's column along the lower edge.",
+                               min(150, max(1, (x - 6768) * 2 // 3)),
+                               contact_x=6768)
+            live["point"] = step = len(points)
+            continue
+        x, y = points[step]
+        goal = {"kind": "waypoint", "scope": {"indoors": 1, "room": room},
+                "x": x, "y": y, "tolerance": tolerance}
+        move = choose_action(runtime, goal, live.setdefault("motor", {}), remaining_frames=remaining_frames)
+        if move["status"] == "reached":
+            step += 1
+            live["point"] = step
+            continue
+        if move["status"] != "running":
+            return move
+        return control(move["action"], "village cave passage", cue, "Reach the next position.",
+                       move["hold_frames"], move["release_frames"], room=room, waypoint=[x, y])
+
+    spent = live.get("crossing_frames", 0)
+    if spent < hold:
+        frames = min(hold - spent, remaining_frames)
+        live["crossing_frames"] = spent + frames
+        return control(button, "cross cave passage", cue, "Cross into the next scene.", frames,
+                       destination=destination)
+    waited = live.get("settle_frames", 0)
+    if waited < release:
+        frames = min(release - waited, remaining_frames)
+        live["settle_frames"] = waited + frames
+        return control("neutral", "settle cave passage", cue, "Wait for the destination to settle.",
+                       frames, destination=destination)
+    if state["sub"] != 0 or state["bright_q"] != 15 or any(state[k] != v for k, v in destination.items()):
+        return {"status": "blocked", "reason": "village_passage_missed_destination"}
+    live.clear()
+    if room == WEST_ROOM:
+        live["complete"] = True
+        return None
+    live["leg"] = WEST_ROOM
+    return docks_passage(runtime, state, live, remaining_frames)
+
+
+def east_rail(runtime, state: dict, live: dict, remaining_frames: int) -> dict | None:
+    """Use the ship's rail and verify the jump and the grounded pier landing."""
+    if live.get("complete") or remaining_frames <= 0:
+        return None
+    on_deck = (runtime.rom_sha256 in DOCKS_ROUTE_ROMS and state["area"] == DOCKS
+               and state["room"] == UPPER_CABIN and state["module"] == 9 and not state["indoors"]
+               and state["sub"] == 0 and state["bright_q"] == 15 and not state["msg_sub"]
+               and state["game_state"] == 0 and runtime.u8(SRAM_FOLLOWER_ID) == 1)
+    x, y = state["x"], state["y"]
+    if "stage" not in live:
+        if not on_deck or abs(x - 696) > 4 or abs(y - 3371) > 4:
+            return None
+        # The revised rail lines up with the cabin door. The b72 rail needs
+        # a horizontal and a vertical alignment before the sustained press.
+        live["stage"] = "jump" if runtime.rom_sha256 == HARBOR_R7_SHA256 else "x"
+    if not on_deck:
+        return {"status": "blocked", "reason": "ship_rail_left_expected_scene"}
+    if live["stage"] == "x" and abs(724 - x) <= 1:
+        live["stage"] = "y"
+    if live["stage"] == "y" and abs(3372 - y) <= 1:
+        live["stage"] = "jump"
+
+    actor_state = runtime.u8(LINK_STATE)
+    if live["stage"] == "jump":
+        if actor_state == 0x0C:
+            live["saw_jump"] = True
+        if live.get("saw_jump") and actor_state == 0 and 744 <= x <= 808 and 3383 <= y <= 3412:
+            live["complete"] = True
+            live["landing"] = [x, y]
+            return control("neutral", "land on the east pier", "Link has landed past the rail.",
+                           "Confirm control on the lower pier.", 1, landing=[x, y])
+        button, frames = "right", 6
+    else:
+        axis = live["stage"]
+        delta = 724 - x if axis == "x" else 3372 - y
+        button = (("right" if delta > 0 else "left") if axis == "x"
+                  else ("down" if delta > 0 else "up"))
+        frames = min(12, max(1, abs(delta) // 2))
+    spent = live.get("frames", 0)
+    if spent >= 180:
+        return {"status": "blocked", "reason": "ship_rail_landing_unconfirmed"}
+    hold = min(frames, remaining_frames, 180 - spent)
+    live["frames"] = spent + hold
+    return control(button, "jump from the ship rail", "The lower pier is east of the cabin.",
+                   "Line up at the opening and hold Right through the jump.", hold,
+                   stage=live["stage"], link_state=actor_state, saw_jump=live.get("saw_jump", False))
+
+
+def village_passage(runtime, *, remaining_frames: int, memory: dict | None = None,
+                    through_docks: bool = False) -> dict | None:
     """Return a normal controller action for the observed village-hole route.
 
     Call before the generic motor at the ledge. Preserve `memory` across
     decisions so a split at a frame budget still continues the ongoing drop.
     """
-    if runtime.rom_sha256 not in (B68_SHA256, B72_SHA256):
+    if runtime.rom_sha256 != B68_SHA256 and runtime.rom_sha256 not in DOCKS_ROUTE_ROMS:
         return None
     state = runtime.probe()
     live = memory if memory is not None else {}
     if live.get("complete") or state["game_state"] != 0 or runtime.u8(SRAM_FOLLOWER_ID) != 1:
         return None
+
+    if through_docks and runtime.rom_sha256 in DOCKS_ROUTE_ROMS and ("leg" in live or
+            state["indoors"] and state["room"] in (HOLE_ROOM, WEST_ROOM) and state["module"] == 7):
+        live.pop("drop_frames", None)
+        return docks_passage(runtime, state, live, remaining_frames)
 
     active = live.get("drop_frames", 0) > 0
     if (state["indoors"] and state["room"] == HOLE_ROOM and state["module"] == 7
@@ -127,4 +298,4 @@ def village_passage(runtime, *, remaining_frames: int, memory: dict | None = Non
                    "Hold Down through the ledge jump and settle in the cave.", hold,
                    entrance=HOLE_ENTRANCE, expected_room=HOLE_ROOM,
                    starting_position=[state["x"], state["y"]], drop_frames_before=spent,
-                   rom_sha256=runtime.rom_sha256, qualification="b68 and b72 controller replay")
+                   rom_sha256=runtime.rom_sha256)

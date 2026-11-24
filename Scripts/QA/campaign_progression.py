@@ -15,6 +15,7 @@ FLAGS = {
     "story": 0x7EF3D6, "story2": 0x7EF3C6, "pendants": 0x7EF374,
     "maku_tree": 0x7EF3D4, "eon_owl": 0x7EF3A7, "sky_soaring": 0x7EF3B2,
     "map_icon": 0x7EF3C7, "follower": 0x7EF3CC,
+    "link_state": 0x7E005D,  # Live player action, including the $0C ledge jump.
 }
 ITEMS = {
     "bow": (0x7EF340, range(1, 5)), "boomerang": (0x7EF341, (1, 2)),

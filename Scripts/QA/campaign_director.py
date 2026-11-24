@@ -13,7 +13,8 @@ from campaign_motor import choose_action as move_toward, snapshot, validate_goal
 from campaign_progression import CREDITS_END, ITEMS, suggest, progression_graph
 from campaign_screen import visible_controls
 from campaign_model import CampaignModelError, INPUT_BUTTONS
-from campaign_intro import village_passage
+from campaign_harbor import harbor_passage
+from campaign_intro import DOCKS, DOCKS_ROUTE_ROMS, UPPER_CABIN, WEST_ROOM, east_rail, village_passage
 
 DIRECTIONS = ("up", "down", "left", "right")
 BUTTONS = (*DIRECTIONS, "a", "b", "x", "y", "l", "r", "start", "select", "neutral")
@@ -45,7 +46,7 @@ def add_options(parser: argparse.ArgumentParser, *, series=False) -> None:
     choices = ("model", "first-time", "informed") if series else ("scripted", "model", "first-time", "informed")
     parser.add_argument("--mode", choices=choices, default="model" if series else "scripted")
     parser.add_argument("--objective", default="", help="Player's task in plain language")
-    parser.add_argument("--until", help="credits, impa, village-hole, village-exit, farore, abyss, stop:D1–D8/S0–S3/FORTRESS, room:N, area:N, message:N, crystal:MASK, or item:NAME")
+    parser.add_argument("--until", help="credits, impa, village-hole, village-exit, docks-exit, boat-landing, farore, abyss, stop:D1–D8/S0–S3/FORTRESS, room:N, area:N, message:N, crystal:MASK, or item:NAME")
     parser.add_argument("--route", type=Path, help="Informed waypoint, transition and interaction sequence (JSON)")
     parser.add_argument("--profile", choices=tuple(PROFILES), default="average")
 
@@ -87,7 +88,7 @@ def options(args):
 def parse_target(text):
     if not isinstance(text, str):
         raise ValueError("Expected a campaign objective string")
-    if text in ("impa", "village-hole", "village-exit", "farore", "abyss", "credits"):
+    if text in ("impa", "village-hole", "village-exit", "docks-exit", "boat-landing", "farore", "abyss", "credits"):
         return text, None
     kind, sep, value = text.partition(":")
     if sep and kind in ("room", "area", "crystal", "message"):
@@ -131,10 +132,21 @@ def reached(target, capture, *, stop=None):
         return reached("room:0xfe", capture) and bool(flags.get("part00", 0) & 2)
     if kind == "village-exit":
         return reached("area:0x23", capture) and bool(flags.get("part00", 0) & 2)
+    if kind == "docks-exit":
+        return (floor and state["module"] == 9 and not state["indoors"] and state["area"] == DOCKS
+                and state["room"] == WEST_ROOM and flags.get("follower") == 1
+                and bool(flags.get("part00", 0) & 2))
+    if kind == "boat-landing":
+        return (floor and state["module"] == 9 and not state["indoors"] and state["room"] == UPPER_CABIN
+                and state["area"] == DOCKS and flags.get("follower") == 1
+                and 744 <= state["x"] <= 808 and 3383 <= state["y"] <= 3412)
     if kind == "farore":
         return bool(state["msg_sub"]) and state["message"] == 0x0E and state["area"] == 0x2A
     if kind == "abyss":
-        return floor and state["game_state"] >= 2 and state["saved_world"] == 0x40 and bool(flags.get("story2", 0) & 4)
+        return (floor and state["module"] == 9 and not state["indoors"] and not state["msg_sub"]
+                and 0x40 <= state["area"] < 0x80 and state["game_state"] >= 2
+                and state["saved_world"] == 0x40 and flags.get("follower") == 0
+                and bool(flags.get("story2", 0) & 4))
     if kind == "item":
         return floor and value in observer.get("inventory", {})
     return floor and state.get("crystals", 0) & value == value
@@ -270,6 +282,22 @@ class CampaignDirector:
 
     def target_reached(self, target, capture):
         kind, value = parse_target(target)
+        if kind == "boat-landing":
+            state = capture["state"]
+            flags = capture.get("observer", {}).get("flags", {})
+            witness = self.memory.setdefault("rail_witness", {})
+            on_ship = (state["module"] == 9 and state["area"] == DOCKS and not state["indoors"]
+                       and state["room"] == UPPER_CABIN and flags.get("follower") == 1)
+            if not on_ship:
+                witness.clear()
+            elif 688 <= state["x"] <= 736 and 3363 <= state["y"] <= 3378:
+                witness["deck"] = True
+            if on_ship and witness.get("deck") and flags.get("link_state") == 0x0C:
+                if 722 <= state["x"] <= 788 and 3370 <= state["y"] <= 3412:
+                    witness["airborne"] = True
+            landed = witness.get("airborne") and flags.get("link_state") == 0
+            if not (landed or self.memory.get("east_rail", {}).get("complete")):
+                return False
         return reached(target, capture, stop=self.stop_record(value) if kind == "stop" else None)
 
     def next_area(self, state, destination):
@@ -531,6 +559,15 @@ class CampaignDirector:
     def informed(self, runtime, capture, png, history, capacity, timeout):
         state = capture["state"]
         module = state["module"]
+        if module in (0x12, 0x1B):
+            # The game loads a spawn after a death. Timed inputs and waypoints
+            # earned before the death no longer describe the player's position.
+            for key in ("docks_passage", "village_passage", "harbor", "east_rail",
+                        "rail_witness", "recovery", "walk_plan", "motor"):
+                self.memory.pop(key, None)
+            if module == 0x12:
+                return control("a", "continue", "Game Over is active.", "Return to play.", 4, 36)
+            return control("a", "choose spawn", "Spawn selection is active.", "Load the selected starting point.", 4, 24)
         replay = self.pending_search(runtime, capacity)
         if replay:
             return replay
@@ -555,29 +592,48 @@ class CampaignDirector:
                 pick = self.route_action(runtime, capture, capacity)
                 if pick.get("status") != "reached" or self.config.get("finish_on_route"):
                     return pick
+        target = self.config["until"]
+        requested_kind, requested_value = parse_target(target)
+        boat_route = (not route and runtime.rom_sha256 in DOCKS_ROUTE_ROMS and requested_kind in (
+            "credits", "boat-landing", "farore", "abyss", "stop", "crystal", "item"))
+        west_route = (not route and runtime.rom_sha256 in DOCKS_ROUTE_ROMS
+                      and (boat_route or target == "docks-exit"
+                           or (requested_kind, requested_value) == ("room", WEST_ROOM)))
+        passage_key = "docks_passage" if west_route else "village_passage"
         if (not route and capture.get("observer", {}).get("flags", {}).get("follower") == 1
-                and (self.config["until"] in ("credits", "village-hole", "village-exit", "farore", "abyss", "room:0xfe")
-                     or self.memory.get("village_passage", {}).get("drop_frames"))):
-            passage = village_passage(runtime, remaining_frames=capacity,
-                                      memory=self.memory.setdefault("village_passage", {}))
+                and (west_route or target in ("credits", "village-hole", "village-exit", "farore", "abyss", "room:0xfe")
+                     or self.memory.get(passage_key, {}).get("drop_frames"))):
+            passage = village_passage(runtime, remaining_frames=capacity, through_docks=west_route,
+                                      memory=self.memory.setdefault(passage_key, {}))
             if passage:
                 return passage
+        if boat_route and capture.get("observer", {}).get("flags", {}).get("follower") == 1:
+            passage = harbor_passage(runtime, state, self.memory.setdefault("harbor", {}), capacity)
+            if passage:
+                return passage
+            rail = east_rail(runtime, state, self.memory.setdefault("east_rail", {}), capacity)
+            if rail:
+                return rail
         if state["msg_sub"] or module == 0x0E and state["sub"] == 2:
             self.note_dialogue(state, capture.get("observer", {}).get("flags", {}))
 
             return control("a", "advance dialogue", f"Message 0x{state['message']:03X} is active.",
                            "Advance the message.", 3, 16)
         self.memory.pop("active_line", None)
-        if module == 0x12:
-            return control("a", "continue", "Game Over is active.", "Return to play.", 4, 36)
-        if module == 0x1B:
-            return control("a", "choose spawn", "Spawn selection is active.", "Load the selected starting point.", 4, 24)
+        if boat_route and module == 0x15 and state["sub"] in (7, 8) and state["game_state"] == 2:
+            return control("a", "advance story scene", "The story scene is waiting for input.",
+                           "Advance the scene and observe the next screen.", 4, 24)
         if module not in FLOOR_MODULES or state["sub"] or state["bright_q"] != 15:
             return control("neutral", "wait for game", f"Module 0x{module:02X}, submodule 0x{state['sub']:02X}.",
                            "Reach a stable game screen.", 36, 0)
-        if not route and state["area"] == 0x2A and state["game_state"] <= 1 and runtime.u8(0x7EF303):
+        if (not route and state["area"] in (0x2A, 0x80) and state["game_state"] <= 2
+                and runtime.u8(0x7EF303)):
             return control("neutral", "observe Farore", "The story sequence has control of Link.",
                            "Wait for the next line or the return of player control.", 32, 0)
+        if (boat_route and state["area"] == 0x80 and state["game_state"] == 2
+                and state["message"] == 0x21 and not capture["observer"]["flags"].get("story2", 0) & 4):
+            return control("neutral", "observe Kydrog", "Kydrog has finished speaking in the glade.",
+                           "Watch his ambush and the transition to the Abyss.", 32, 0)
         if self.memory.get("route_index", 0) < len(route):
             pick = self.route_action(runtime, capture, capacity)
             if pick.get("status") != "reached" or self.config.get("finish_on_route"):
@@ -602,7 +658,7 @@ class CampaignDirector:
         frontier = suggest(capture)
         candidates = frontier["objectives"]
         objective = self.config["objective"] or next((g["title"] for g in candidates), "Explore the area")
-        target_kind, target = parse_target(self.config["until"])
+        target_kind, target = requested_kind, requested_value
         goal = None
         flags = capture["observer"]["flags"]
         room, area = state["room"], state["area"]
@@ -611,7 +667,8 @@ class CampaignDirector:
             if flags.get("intro_state", 0) < 2:
                 return control("neutral", "wake up", "The bedroom sequence is still active.", "Regain control.", 24, 0)
             goal, objective = HOUSE_DOOR, "Walk through the south door of the house."
-        elif target_kind in ("room", "area") and not (target_kind == "room" and target == 0xFE and state["game_state"] == 0):
+        elif target_kind in ("room", "area") and not (
+                target_kind == "room" and state["game_state"] == 0 and (target == 0xFE or west_route)):
             goal = self.destination(runtime, state, target_kind, target)
             objective = f"Reach {target_kind} 0x{target:02X}."
         elif state["game_state"] == 0 and not state["indoors"] and area in (0x33, 0x3B) and not flags.get("follower"):
@@ -640,14 +697,25 @@ class CampaignDirector:
                         "scope": {"indoors": 0, "area": area}}
                 objective = "Meet Impa at the occupied beach spawn."
         elif state["game_state"] == 0 and not state["indoors"] and flags.get("follower") == 1:
-            if flags.get("part00", 0) & 2:
-                objective = "Follow the village road west and meet Farore."
+            # The checkpoint also stays set after the short exit back to the
+            # village. An older saved campaign can return to the hole to try
+            # the west passage. Reaching the docks is observed independently.
+            needs_passage = (west_route and area in (0x23, 0x33)
+                             and not self.memory["docks_passage"].get("complete"))
+            if flags.get("part00", 0) & 2 and not needs_passage:
+                objective = "Reach the forest glade and meet Farore."
                 if area == 0x2A:
                     locations = self.atlas.sprite_positions(area, 0, 0x73) if self.atlas else []
                     if len(locations) == 1:
                         x, y = locations[0]
-                        goal = {"kind": "waypoint", "x": x, "y": y + 20, "tolerance": 5,
+                        # Approaching the glade triggers automatic movement toward Farore.
+                        approach = (x + 4, y + 62) if boat_route else (x, y + 20)
+                        goal = {"kind": "waypoint", "x": approach[0], "y": approach[1], "tolerance": 5,
                                 "scope": {"indoors": 0, "area": area}}
+                elif boat_route and area == DOCKS and (
+                        self.memory.get("east_rail", {}).get("complete") or reached("boat-landing", capture)):
+                    goal = self.next_area(state, 0x32)
+                    objective = "Walk east from the lower pier to Secret Beach."
                 else:
                     goal = self.next_area(state, 0x2A)
             else:

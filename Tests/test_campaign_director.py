@@ -45,12 +45,62 @@ class DirectorTest(unittest.TestCase):
         sample["observer"]["flags"]["entrance"] = 0x29
         self.assertTrue(director.reached("stop:D8", sample, stop=binding))
 
+    def test_docks_exit_requires_follower_checkpoint_and_last_cave_room(self):
+        sample = self.floor(area=0x30, room=0xFD)
+        self.assertFalse(director.reached("docks-exit", sample))
+        sample["observer"]["flags"]["part00"] |= 2
+        self.assertTrue(director.reached("docks-exit", sample))
+        for key, invalid in (("room", 0xFE), ("area", 0x23), ("sub", 8), ("indoors", 1)):
+            with self.subTest(key=key), patch.dict(sample["state"], {key: invalid}):
+                self.assertFalse(director.reached("docks-exit", sample))
+        sample["observer"]["flags"]["follower"] = 0
+        self.assertFalse(director.reached("docks-exit", sample))
+
     def test_explicit_goal_survives_route_end(self):
         route = [{"kind": "waypoint", "x": 0, "y": 0}]
         player = director.CampaignDirector(self.config(route=route), {"route_index": 1})
         self.assertIsNone(player.milestone(self.floor()))
         player.config["finish_on_route"] = True
         self.assertEqual(player.milestone(self.floor())["reason"], "route_complete")
+
+    def test_boat_milestone_needs_the_observed_jump_and_the_lower_pier(self):
+        player = director.CampaignDirector(self.config(until="boat-landing"), {})
+        shore = self.floor(area=0x30, room=0xE9, x=777, y=3396)
+        self.assertIsNone(player.milestone(shore))
+        player.memory["east_rail"] = {"complete": True}
+        self.assertEqual(player.milestone(shore)["reason"], "boat-landing")
+        shore["state"]["x"] = 696
+        self.assertIsNone(player.milestone(shore))
+
+    def test_blind_boat_milestone_can_be_checked_from_observer_only(self):
+        player = director.CampaignDirector(self.config(mode="first-time", until="boat-landing"), {})
+        sample = self.floor(area=0x30, room=0xE9, x=725, y=3371)
+        flags = sample["observer"]["flags"]
+        flags["link_state"] = 0
+        self.assertIsNone(player.milestone(sample))
+        sample["state"].update(x=740, y=3396)
+        flags["link_state"] = 12
+        self.assertIsNone(player.milestone(sample))
+        sample["state"]["x"] = 777
+        flags["link_state"] = 0
+        self.assertEqual(player.milestone(sample)["reason"], "boat-landing")
+
+    def test_abyss_requires_arrival_as_well_as_the_warp_flags(self):
+        sample = self.floor(area=0x80, game_state=2, saved_world=0x40)
+        sample["observer"]["flags"].update(story2=0x94, follower=0)
+        self.assertFalse(director.reached("abyss", sample))
+        sample["state"]["area"] = 0x40
+        self.assertTrue(director.reached("abyss", sample))
+        sample["state"]["sub"] = 8
+        self.assertFalse(director.reached("abyss", sample))
+
+    def test_death_discards_controls_that_assumed_the_previous_room(self):
+        memory = {"docks_passage": {"leg": 0xFD, "point": 9}, "recovery": {"inputs": ["left"]}}
+        player = director.CampaignDirector(self.config(), memory)
+        pick = player.informed(None, self.floor(module=0x12), b"", [], 32, 2)
+        self.assertEqual(pick["skill"], "continue")
+        self.assertNotIn("docks_passage", memory)
+        self.assertNotIn("recovery", memory)
 
     def test_repeated_dialogue_frames_count_as_a_single_opening(self):
         player = director.CampaignDirector(self.config(), {})
