@@ -364,7 +364,7 @@ def apply_all_fixes(work_rom: Path, manifest: Path, z3ed_bin: Path) -> dict[str,
             log.append({"step": f"$A9 remove sprite[{idx}]", "res": run_z3ed(z3ed_bin, ["dungeon-remove-sprite", "--room=0xA9", f"--index={idx}", "--write", *common])})
         expected_a9_count = 10
     elif len(sprA9) == 8:
-        assert_sprite_at(sprA9, 0, room_hex="0xA9", sprite_id="0x9F", x=24, y=24, subtype=0)
+        assert_sprite_at(sprA9, 0, room_hex="0xA9", sprite_id="0x1E", x=24, y=24, subtype=0)
         expected_a9_count = 8
     else:
         raise AssertionError(f"0xA9 unexpected initial sprite count {len(sprA9)}")
