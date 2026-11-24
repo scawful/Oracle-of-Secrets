@@ -27,7 +27,7 @@ SCRATCH = Path(
 CANDIDATE_ROM = Path(os.environ.get("OOS_D3_CANDIDATE_ROM", str(SCRATCH / "d3_candidate_assembled.sfc")))
 CANDIDATE_SYM = Path(os.environ.get("OOS_D3_CANDIDATE_SYM", str(SCRATCH / "d3_candidate_assembled.sym")))
 DEFAULT_ROM = Path(os.environ.get("OOS_D3_DEFAULT_ROM", str(SCRATCH / "d3_default_assembled.sfc")))
-BASE_ROM = Path(os.environ.get("OOS_D3_BASE_ROM", str(SCRATCH / "base_8dd76650.sfc")))
+BASE_ROM = Path(os.environ.get("OOS_D3_BASE_ROM", str(SCRATCH / "base_46e5bed6.sfc")))
 
 WRAM = 0x7E0000
 SAVE = 0x7EF300
@@ -874,6 +874,7 @@ class TestD3PrisonCpu(unittest.TestCase):
             ("talk-minish-blocked", {0x2B2: 5}, 0),
             ("talk-face-left-blocked", {0x2F: 4}, 0),
             ("talk-no-new-A", {0xF6: 0}, 0),
+            ("talk-unarmed-grab-5d-11", {0x5D: 0x11}, 1),
             ("talk-reclaimed-blocked", {FLAGS: 0x29}, 0),
         ):
             with self.subTest(thief=name):
@@ -888,6 +889,10 @@ class TestD3PrisonCpu(unittest.TestCase):
         self.assertEqual(m.get(WRAM + 0xE20 + 15), 0xC4)
         self.assertEqual(m.get(WRAM + 0xE30 + 15), 0xD3)
         self.assertEqual(m.get(WRAM + 0xDA0 + 15), 0x65)
+        self.assertEqual(m.get(WRAM + 0xE40 + 15), 0x82)
+        self.assertEqual(m.get(WRAM + 0xCD2 + 15), 0x00)
+        self.assertEqual(m.get(WRAM + 0xCAA + 15), 0x80)
+        self.assertEqual(m.get(WRAM + 0xE60 + 15) & 0x40, 0x40)
 
         # Departure: once BladeReclaimed ($29) or Sword != 0, ThiefMain clears its own SprState
         m = setup_thief({FLAGS: 0x29, SWORD: 2, 0xDD0 + 15: 9, 0xE20 + 15: 0xC4, 0xE30 + 15: 0xD3})

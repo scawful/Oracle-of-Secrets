@@ -19,7 +19,7 @@ SCRATCH = Path(
 )
 SCRIPTS_PROPOSALS = ROOT / "Scripts" / "Proposals"
 PLANS_DIR = ROOT / "Scripts" / "Rooms" / "data" / "d3_castle"
-BASE_ROM = Path(os.environ.get("OOS_D3_BASE_ROM", str(SCRATCH / "base_8dd76650.sfc")))
+BASE_ROM = Path(os.environ.get("OOS_D3_BASE_ROM", str(SCRATCH / "base_46e5bed6.sfc")))
 STAGED_ROM = Path(os.environ.get("OOS_D3_STAGED_ROM", str(SCRATCH / "d3_rooms_staged.sfc")))
 
 REDESIGN_SCRIPT = SCRIPTS_PROPOSALS / "stage_d3_castle_redesign.py"

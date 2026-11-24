@@ -48,6 +48,10 @@ D3Prison_ThiefStage:
   LDA.b #$01 : STA.w SprBulletproof, X
   LDA.b #$FF : STA.w $0BC0, X     ; no room-list sprite-death bit
   STZ.w SprDrop, X
+  LDA.b #$82 : STA.w $0E40, X    ; Harmless (bit 7) + 2 OAM slots
+  STZ.w $0CD2, X                 ; zero contact damage / bump knockback
+  LDA.w $0E60, X : ORA.b #$40 : STA.w $0E60, X ; ignore projectile/recoil interaction
+  LDA.b #$80 : STA.w $0CAA, X    ; friendly NPC deflection flags (matches $76)
   LDA.b #$0F : STA.w $0F50, X    ; native friendly thief palette7/page1
   LDA.b #$02 : STA.w SprGfx, X   ; native standing body
   LDA.b #$02
@@ -127,7 +131,9 @@ D3Prison_ThiefMain:
   JSL $06F864 ; native player-deferred OAM allocator
   JSL $1DCC9E ; SpriteDraw_Thief: two pieces, native clipping and shadow
   JSL Sprite_CheckActive : BCC .done
+  JSL $1EF4F3 ; Sprite_PlayerCantPassThrough / Sprite_BehaveAsBarrier (zero recoil w/ $0E40 bit 7)
   JSL D3Prison_ThiefCanTalk : BCC .done
+  STZ.b $5D   ; clear unarmed grab/pull stance set by Link_Main on [A]
   LDA.b $F6 : AND.b #$7F : STA.b $F6
   LDY.b #!Msg_CellmateHint1>>8
   LDA.b #!Msg_CellmateHint1&$FF
@@ -148,7 +154,9 @@ D3Prison_ThiefCanTalk:
   LDA.b $F6 : AND.b #$80 : BEQ .early_no
   LDA.b $EE : BNE .early_no
   LDA.b $2F : CMP.b #$00 : BNE .early_no
-  LDA.b $5D : BNE .early_no
+  LDA.b $5D : BEQ .action_ok
+  CMP.b #$11 : BNE .early_no ; Link_Main sets $5D=$11 (grab) when pressing A unarmed
+  .action_ok
   LDA.w $02B2 : BNE .early_no
   JSL $07F4D0 : BCS .early_no ; native CheckIfLinkIsBusy, preserves X
   BRA .position

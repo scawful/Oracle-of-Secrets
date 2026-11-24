@@ -437,6 +437,7 @@ class TestWorkspaceNpcs(unittest.TestCase):
     # ------------------------------------------------------------------
     def test_02_great_fairy_vanilla_preservation_and_emerald_palette_sync(self):
         h = self.make_harness()
+        h.put(0x0E20, 0xC8)  # SprType = Great Fairy ($C8)
         h.put(0x1B, 1)  # Indoors
         h.put(0xA0, 0x08)  # Room $008 (fairy_fountain_1)
         h.put(0xA1, 0x00)
@@ -470,8 +471,22 @@ class TestWorkspaceNpcs(unittest.TestCase):
         self.assertEqual(h.get(GF_PAL_SYNCED), 0x15)
         self.assertEqual(h.get(GF_PAL_IND), 0x81)
 
+        # Non-$C8 Bank-$1D sprite (e.g. $C4 Thief w/ SprSubtype=$D3) bypasses GreatFairy completely
+        h2 = self.make_harness()
+        h2.put(0x1B, 1)
+        h2.put(0xA0, 0x65)
+        h2.put(0x0E20, 0xC4)
+        h2.put(SPR_SUBTYPE, 0xD3)
+        h2.put16(PALB_SPR5A + 2, 0x1234)
+        h2.call_jsl(h2.addr("GreatFairy_Long"), x=0)
+        self.assertIn("Vanilla_BigFairy_Main", h2.calls)
+        self.assertEqual(h2.get16(PALB_SPR5A + 2), 0x1234)
+        self.assertEqual(h2.get(0x15), 0)
+        self.assertEqual(h2.get(GF_PAL_SYNCED), 0)
+
     def test_03_great_fairy_custom_subtypes_and_draw_6_mirrored_tiles(self):
         h = self.make_harness()
+        h.put(0x0E20, 0xC8)
         h.put(0x1B, 1)
         h.put(0xA0, 0x15)
         h.put(0xA1, 0x01)
