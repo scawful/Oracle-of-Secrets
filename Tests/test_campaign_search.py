@@ -62,6 +62,20 @@ class Crossing(Maze):
             super().step(frames, button)
 
 
+class FadingCrossing(Crossing):
+    def step(self, frames, button=""):
+        self.frames_run += frames
+        for _ in range(frames):
+            if self.module == 0x0F:
+                self.x += 1
+                if self.x >= 124:
+                    self.module = 9
+            elif button == "RIGHT" and self.x < 124:
+                self.x += 1
+                if self.x == 80:
+                    self.module = 0x0F
+
+
 class CampaignSearchTest(unittest.TestCase):
     @patch("campaign_search.LakeSnesRuntime", side_effect=Maze)
     def test_detour_replays_with_no_live_frames_or_restore(self, factory):
@@ -99,6 +113,32 @@ class CampaignSearchTest(unittest.TestCase):
         self.assertEqual(result["inputs"][0]["action"], "right")
         self.assertEqual(result["inputs"][0]["expected"]["area"], 2)
         self.assertGreater(result["evidence"]["branches"], 1)
+
+    @patch("campaign_search.LakeSnesRuntime", side_effect=FadingCrossing)
+    def test_transition_settles_through_fade_with_bounded_neutral_release(self, _factory):
+        live = FadingCrossing()
+        goal = {"kind": "transition", "x": 80, "y": 64, "direction": "right",
+                "scope": {"indoors": 0, "area": 1}, "destination": {"indoors": 0, "area": 2}}
+        result = plan(live, goal)
+        self.assertEqual(result["status"], "reached")
+        step, = result["inputs"]
+        self.assertEqual(step["release_frames"], 36)
+        live.step(step["hold_frames"], step["action"].upper())
+        live.step(step["release_frames"])
+        self.assertEqual(live.probe(), step["expected"])
+
+    @patch("campaign_search.LakeSnesRuntime", side_effect=FadingCrossing)
+    def test_wrong_area_after_fade_and_waypoint_crossing_are_discarded(self, _factory):
+        live = FadingCrossing()
+        for goal in (
+            {"kind": "transition", "x": 80, "y": 64, "direction": "right",
+             "scope": {"indoors": 0, "area": 1}, "destination": {"indoors": 0, "area": 3}},
+            {"kind": "waypoint", "x": 124, "y": 64},
+        ):
+            with self.subTest(goal=goal):
+                result = plan(live, goal)
+                self.assertEqual(result["status"], "exhausted")
+                self.assertFalse(result["inputs"])
 
     @patch("campaign_search.LakeSnesRuntime", side_effect=Maze)
     def test_dialogue_branch_is_discarded_even_if_held_toward_goal(self, _factory):

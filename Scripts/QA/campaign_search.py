@@ -10,6 +10,13 @@ from campaign_motor import DIRECTIONS, distance, matches_scope, settled, snapsho
 from lakesnes_gauntlet import LakeSnesRuntime, PLAYABLE_MODULES
 
 
+# Core/tables.asm: underworld, overworld and special-overworld loaders,
+# spotlight close/open, and underworld falling entrance.
+SCENE_LOAD_MODULES = (0x06, 0x08, 0x0A, 0x0F, 0x10, 0x11)
+# A house exit can run a spotlight, asset load, and scripted walk.
+MAX_TRANSITION_RELEASE = 240
+
+
 def scene(observed: dict) -> tuple[int, int]:
     indoors = observed["indoors"]
     return indoors, observed["room" if indoors else "area"]
@@ -125,9 +132,10 @@ def plan(runtime, goal: dict, *, lakesnes_dir: Path | None = None,
 
 def trial(private, direction, hold, source, destination, evidence, max_frames, deadline):
     """Apply one complete input, pruning unsafe or unrequested observations."""
+    allowed_modules = PLAYABLE_MODULES + SCENE_LOAD_MODULES if destination else PLAYABLE_MODULES
     after = None
     release = 0
-    for button, limit in ((direction.upper(), hold), ("", 96 if destination else 2)):
+    for button, limit in ((direction.upper(), hold), ("", MAX_TRANSITION_RELEASE if destination else 2)):
         if not button and after is not None and settled(after):
             limit = 2
         for offset in range(0, limit, 2):
@@ -137,14 +145,15 @@ def trial(private, direction, hold, source, destination, evidence, max_frames, d
             private.step(frames, button)
             evidence["frames"] += frames
             after = snapshot(private)
-            if (after["msg_sub"] or after["module"] not in PLAYABLE_MODULES
-                    or scene(after) != source and (not destination or not matches_scope(after, destination))
-                    and settled(after)):
+            if after["msg_sub"] or after["module"] not in allowed_modules:
                 return None, 0
+            if scene(after) != source:
+                if not destination or settled(after) and not matches_scope(after, destination):
+                    return None, 0
             if not button:
                 release += frames
                 if settled(after):
                     break
-    if not settled(after) or (scene(after) != source and not matches_scope(after, destination)):
+    if not settled(after):
         return None, 0
     return after, release
