@@ -154,11 +154,12 @@ def describe(image: bytes, text: str, expect: str) -> dict:
     else:
         init = symbol(text, "Twinrova_Initialize")
         helper = symbol(text, "Twinrova_FirstFightPrep")
+        rod_default = symbol(text, "Twinrova_RodDamageDefault")
         require(raw(image, SPAWN, 4) == b"\x22" + helper.to_bytes(3, "little"),
                 "Candidate fixed hook does not call FirstFightPrep")
         require(raw(image, prep + len(PREP_PREFIX), 5) == b"\x20" + (init & 0xFFFF).to_bytes(2, "little") + b"\xab\x6b",
                 "Candidate normal Prep does not reuse shared startup")
-        require(raw(image, init, len(COMMON) + 1) == COMMON + b"\x60",
+        require(raw(image, init, len(COMMON) + 4) == COMMON + b"\x20" + (rod_default & 0xFFFF).to_bytes(2, "little") + b"\x60",
                 "Candidate shared startup differs")
         expected = (bytes.fromhex("8B4BABDAA200A9CE9D200E2218B80D20")
                     + (init & 0xFFFF).to_bytes(2, "little")
@@ -203,7 +204,7 @@ def fixture_class(portal):
         def write(self, address, value, reason):
             fixed = {a for a, _ in ENTRANCE_WRITES} | {
                 0x7E00A0, 0x7E00A1, 0x7E00A2, 0x7E00A3, 0x7E0020, 0x7E0021,
-                0x7E0022, 0x7E0023, 0x7EF159, 0x7EF3CC, 0x7E0403,
+                0x7E0022, 0x7E0023, 0x7EF159, 0x7EF3CA, 0x7EF3CC, 0x7E0403,
                 0x7FE0D8, 0x7FE0D9, 0x7E0EE0}
             tables = set(FIELDS.values()) | {0x0DD0, 0x0E20, 0x0D00, 0x0D10,
                                              0x0D20, 0x0D30, 0x0F20}
@@ -333,6 +334,15 @@ def fixture_class(portal):
             require(self.b.read_memory(0x7E0E20) == 0xCE and self.b.read_memory(0x7E0DD0) == 0,
                     "Native AC room-list CE did not suppress itself with maiden present")
             require(self.b.read_memory(0x7E0403) & 0x80 == 0, "AC defeated flag unexpectedly set")
+            # Complete the LW -> Eon Abyss ($7EF3CA=$40) Maiden defer & Module07_15 crossing
+            # so Abyss $40 + GBC graphics commit cleanly before the six diagnostic spawn cases.
+            require(self.b.read_memory(0x7EF3CA) == 0x00, "Initial arrival in AC should start in Light World")
+            self.history(trigger=True)
+            self.result["abyss_warp_sequence"] = self.settle_room(0xAC)
+            self.frame(60)
+            self.acknowledge()
+            require(self.b.read_memory(0x7EF3CA) == 0x40, "Maiden trigger did not warp room AC into Eon Abyss $40")
+            self.result["abyss_arrival"] = self.capture("abyss-arrival")
 
         def native_prep(self, name, follower, defeated=False):
             self.check_owner()
@@ -565,7 +575,7 @@ def main():
                 for slot in range(16):
                     fixture.write(0x7E0DD0 + slot, 0, "remove diagnostic actors before caller disposes private process")
                 if saved_before is not None:
-                    for address in (0x7EF159, 0x7EF3CC):
+                    for address in (0x7EF159, 0x7EF3CA, 0x7EF3CC):
                         fixture.write(address, saved_before[address - 0x7EF000], "restore explicit saved-WRAM fixture input; never save")
                 fixture.result["final"] = fixture.capture("final")
                 after = fixture.block(0x7EF000, SIZE)

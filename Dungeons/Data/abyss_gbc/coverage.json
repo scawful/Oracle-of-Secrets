@@ -1,6 +1,6 @@
 {
  "schema_version": 2,
- "styles_sha256": "689d5582c911d7e87cdd47121a2235700d05886d87dc2c2d4a2c95ff09279cd1",
+ "styles_sha256": "739f4ea7f9312b72b404171c8e6517134f46698519abae3fbe01c8d19cb69b50",
  "streams": [
   "onox.00",
   "onox.01",
@@ -3838,7 +3838,8 @@
     "14",
     "15",
     "23",
-    "24"
+    "24",
+    "AC"
    ],
    "row_palettes": {
     "2": 3,

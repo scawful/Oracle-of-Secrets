@@ -116,11 +116,30 @@ LyraSea_GetAreaKey:
 }
 
 ; ------------------------------------------------------------------------------
-; Main entry: skip custom draw over death poof (SprState == $06).
+; Main entry: preserve vanilla CrystalMaiden ($AB) indoors during crystal
+; rescues ($1B != 0 && ($012A != 0 || SprDefl == $04)), and skip custom draw
+; over death poof (SprState == $06).
 ; ------------------------------------------------------------------------------
 Sprite_LyraSea_Long:
 {
   PHB : PHK : PLB
+  LDA.b $1B : BEQ .not_maiden
+    LDA.w SprDefl, X : CMP.b #$04 : BEQ .crystal_maiden
+    LDA.w $012A : BEQ .not_maiden
+.crystal_maiden
+    LDA.w SprDefl, X : CMP.b #$04 : BEQ +
+      LDA.b #$8F : STA.w SprNbrOAM, X
+      LDA.b #$10 : STA.w SprHealth, X
+      LDA.b #$04 : STA.w SprBump, X
+      STA.w SprDefl, X
+      LDA.b #$4A : STA.w SprGfxProps, X
+      LDA.b #$00 : STA.w SprHitbox, X
+      STA.w $0B6B, X
+      STA.w $0BE0, X
+    +
+    PLB
+    JML $1E8B11
+.not_maiden
   LDA.w SprState, X : CMP.b #$06 : BEQ .dying
     JSR Sprite_LyraSea_Draw
 .dying

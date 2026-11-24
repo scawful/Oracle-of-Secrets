@@ -37,6 +37,14 @@
 
 ; =========================================================
 
+Twinrova_WarpPending = $7FF396 ; BossDir_Var+0: 1 while LW->Abyss Module07_15 warp awaits Maiden spawn
+Twinrova_GfxUploaded = $7FF397 ; BossDir_Var+1: $CE once twinrova.bin uploaded after room commit
+Twinrova_SeqPhase    = $7FF398 ; BossDir_Var+2: bit0=Act1 mirror spawned, bit1=Act3 prisms spawned
+Twinrova_SeqAngle    = $7FF399 ; BossDir_Var+3: orbit phase angle (0..255) for Twin Prisms
+Twinrova_PrismCool   = $7FF39A ; BossDir_Var+4: cooldown before shattered prisms respawn
+Twinrova_SeqSubCount = $7FF39B ; BossDir_Var+5: synchronized prism/mirror beat counter
+Twinrova_RetryContinue = $7FF39C ; BossDir_Var+6: $A5 armed on $AC Continue -> $5A on ContinueGate -> $00DB->$00BD checkpoint
+
 Sprite_Twinrova_Long:
 {
   PHB : PHK : PLB
@@ -48,7 +56,13 @@ Sprite_Twinrova_Long:
   JSR Twinrova_RestoreRodDamageOnDeath
 
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
+    LDA.w SprSubtype, X : BEQ .main_boss
+      JSR Twinrova_SubSprite_Main
+      BRA .SpriteIsNotActive
+    .main_boss
+    JSR Twinrova_EnsureAbyssRetry
     JSR Sprite_Twinrova_CheckIfDead
+    LDA.w SprState, X : CMP.b #$09 : BNE .SpriteIsNotActive
     JSR Sprite_Twinrova_Main
   .SpriteIsNotActive
   PLB
@@ -67,8 +81,12 @@ Sprite_Twinrova_CheckIfDead:
     LDA.w SprHealth, X : BNE .not_dead
       PHX
       LDA.b #$04 : STA.w SprState, X     ; Kill sprite boss style
-      LDA.b #$0A : STA.w SprAction, X ; Go to Twinrova_Dead stage
-      LDA.b #$10 : STA.w $0D90, X
+      LDA.b #$0A : STA.w SprAction, X    ; Go to Twinrova_Dead stage
+      STZ.w $0D90, X                     ; Native $09ED9F requires $0D90==0 for boss explosion + $EA drop
+      LDA.b #$FF : STA.w $0DF0, X : STA.w $0EF0, X
+      JSR Twinrova_RodDamageDefault
+      JSR Twinrova_DespawnSubSprites
+      JSL Sprite_KillFriends
       PLX
   .not_dead
   RTS
@@ -238,6 +256,8 @@ Sprite_Twinrova_Main:
     PLX
   .skip_contact
 
+  JSR Twinrova_SequenceTick
+
   LDA.w SprAction, X
   JSL   JumpTableLocal
 
@@ -258,11 +278,19 @@ Sprite_Twinrova_Main:
   Twinrova_Init:
   {
     STZ.w $0DC0, X ; Ensure clean base frame offset on re-entry as well as first fight
+    LDA.l Twinrova_GfxUploaded : CMP.b #$CE : BEQ .gfx_ready
+      JSL ApplyTwinrovaGraphics
+    .gfx_ready
     %ShowUnconditionalMessage($123)
     LDA.w SprTimerD, X : BNE +
       STZ.w SprMiscD, X               ; Act 1: Koume & Kotake Tag-Team
       STZ.w SprMiscF, X
       STZ.w SprMiscA, X
+      LDA.b #$00
+      STA.l Twinrova_SeqPhase
+      STA.l Twinrova_SeqAngle
+      STA.l Twinrova_PrismCool
+      STA.l Twinrova_SeqSubCount
       LDA.b #$88 : STA.w SprTimerD, X ; Opening Koume turn (136 frames)
       LDA.b #$28 : JSL Sound_SetSfx3PanLong ; Dramatic reveal warp SFX
       %GotoAction(8)                  ; Start Act 1 as Koume!
@@ -572,10 +600,9 @@ Sprite_Twinrova_Main:
   ; 0x0A
   Twinrova_Dead:
   {
-    %StartOnFrame(11)
+    STZ.w $0D90, X
     JSR Twinrova_RodDamageDefault
     JSL Sprite_KillFriends
-    %Twinrova_Hurt()
     RTS
   }
 
@@ -991,11 +1018,16 @@ Sprite_Twinrova_Draw:
     JSL Sprite_PrepOamCoord
     JSL Sprite_OAM_AllocateDeferToPlayer
 
+    LDA.w SprSubtype, X : BEQ .main_draw
+      JMP .subsprite_draw
+    .main_draw
+
     LDA $0DC0, X : CLC : ADC $0D90, X : TAY;Animation Frame
     LDA .start_index, Y : STA $06
 
     JSR Twinrova_FlashBits : STA $08
 
+    .draw_loop
     PHX
     LDX   .nbr_of_tiles, Y ;amount of tiles -1
     LDY.b #$00
@@ -1046,6 +1078,49 @@ Sprite_Twinrova_Draw:
 
     PLX
 
+    RTS
+
+  .subsprite_draw
+    CMP.b #$01 : BNE .prism_draw
+      ; Dual-Witch Mirror Mirage ($01): draw opposite sister (Frame 8 Koume / 9 Kotake)
+      LDY.b #$08
+      LDA.w SprFrame : CMP.b #$09 : BEQ +
+        LDY.b #$09
+      +
+      LDA .start_index, Y : STA $06
+      LDA.b $1A : AND.b #$02 : ASL : ORA.w SprFlash, X : STA $08
+      JMP .draw_loop
+
+  .prism_draw
+    ; Twin Elemental Prisms ($02=Fire $33, $03=Ice $35): unused crystal star CHR $20
+    LDA.w SprSubtype, X : CMP.b #$02 : BEQ +
+      LDA.b #$35 ; Frost Cyan/Azure (SP-2)
+      BRA .prism_attr
+    +
+    LDA.b #$33   ; Crimson/Gold Fire (SP-1)
+  .prism_attr
+    PHA
+    LDA.b $1A : AND.b #$0C : ASL #4 : ORA.w SprFlash, X : ORA $01,S : STA $08
+    PLA
+
+    LDY.b #$00
+    REP #$20
+    LDA $00 : SEC : SBC.w #$0008 : STA ($90), Y
+    AND.w #$0100 : STA $0E
+    INY
+    LDA $02 : SEC : SBC.w #$0008 : STA ($90), Y
+    CLC : ADC.w #$0010 : CMP.w #$0100
+    SEP #$20
+    BCC .prism_on_y
+      LDA.b #$F0 : STA ($90), Y
+      STA $0E
+    .prism_on_y
+    INY
+    LDA.b #$20 : STA ($90), Y
+    INY
+    LDA $08 : STA ($90), Y
+    LDA.b #$02 : ORA $0F : STA ($92)
+    SEP #$30
     RTS
 
   .start_index
@@ -1136,6 +1211,7 @@ ApplyTwinrovaGraphics:
     LDX   #$01 : STX $420B                  ; Do the DMA
     SEP #$30
     LDA.b $13 : STA.w $2100                 ; Restore mirrored INIDISP ($13)
+    LDA.b #$CE : STA.l Twinrova_GfxUploaded
     PLX
     RTL
 }
@@ -1219,7 +1295,8 @@ Follower_BasicMover:
       ; Check room flag 0x65
       ; LDA.l $7EF0CA : AND.w #$0100 : BEQ .no_blind_transform
       SEP #$20
-      JSL Follower_CheckBlindTrigger : BCC .no_blind_transform
+      assert pc() == $09A1F7, "Follower trigger site shifted"
+      JSL Twinrova_MaidenTriggerGate : BCC .no_blind_transform
   .blind_transform
   ; Load follower animation step index from $02CF
   LDX.w $02CF
@@ -1368,6 +1445,11 @@ org $01B3E1
     LDA.b $A0
     CMP.w #$00AD
 
+; Companion bomb-floor persistence ($01:D2C9) so bombing $00AD's floor sets $0403|$10
+org $01D2C9
+  LDA.b $A0
+  CMP.w #$00AD
+
 ; =========================================================
 ; Laser trail garnish inherited from Blind's laser attack.
 ; Currently active but AND #$00 disables the delay check,
@@ -1448,9 +1530,19 @@ NewMantlePrep:
 {
   LDA.w SprY, X : CLC : ADC.b #$07 : STA.w SprY, X
   LDA.w SprX, X : CLC : ADC.b #$08 : STA.w SprX, X
-  LDA $7EF0DA : AND #$0F : BEQ +
+  LDA.b $A1 : BNE .check_legacy
+  LDA.b $A0 : CMP.b #$BD : BNE .check_legacy
+    ; Once Twinrova ($00AC) has been reached or D5 beaten, keep Library $00BD's
+    ; Mantle clear of the North door ($00BD -> $00AD) across retries/re-entries.
+    LDA.l $7EF159 : AND.b #$02 : BNE .moved_bd
+    LDA.l $7EF37A : AND.b #$04 : BNE .moved_bd ; Crystals & $04 (D5 Glacia Estate)
+.check_legacy
+  LDA.l $7EF0DA : AND.b #$0F : BEQ .done
     LDA.w SprX, X : CLC : ADC.b #$28 : STA.w SprX, X
-  +
+    RTL
+.moved_bd
+  LDA.w SprX, X : CLC : ADC.b #$38 : STA.w SprX, X
+.done
   RTL
 }
 
@@ -1468,12 +1560,15 @@ pullpc
 
 CheckForMaidenInLibrary:
 {
-  LDA $A0 : CMP.b #$BD : BNE .notTheLibrary
-    LDA $11 : BNE .notTheLibrary
-      LDA $7FF9D2 : BNE .dialogue_played
-        LDA #$1D : LDY #$00
+  LDA.b $A1 : BNE .notTheLibrary
+  LDA.b $A0 : CMP.b #$BD : BNE .notTheLibrary
+    LDA.b $11 : BNE .notTheLibrary
+      LDA.l $7EF159 : AND.b #$02 : BNE .dialogue_played
+      LDA.l $7EF37A : AND.b #$04 : BNE .dialogue_played ; Crystals & $04 (D5 Glacia Estate)
+      LDA.l $7FF9D2 : BNE .dialogue_played
+        LDA.b #$1D : LDY.b #$00
         JSL Sprite_ShowMessageUnconditional
-        LDA #$01 : STA $7FF9D2
+        LDA.b #$01 : STA.l $7FF9D2
       .dialogue_played
   .notTheLibrary
   ; Check for blind room vanilla
@@ -1481,3 +1576,589 @@ CheckForMaidenInLibrary:
   LDA.b $A0
   RTL
 }
+
+; =========================================================
+; Eon Abyss ($7EF3CA == $40) Boss Warp, Lifecycle & Sequence
+
+; Entry from $09A1F7 (M=8, caller X width preserved): gate Maiden transform in
+; room $AC behind Eon Abyss ($7EF3CA == $40) and committed room ($10==7, $11==0).
+Twinrova_MaidenTriggerGate:
+{
+  LDA.l $7EF37A : AND.b #$04 : BNE .defer
+  LDA.b $10 : CMP.b #$07 : BNE .defer
+  LDA.b $11 : BNE .defer
+
+  LDA.l Twinrova_WarpPending : BEQ .check_trigger
+    LDA.l $7EF3CA : CMP.b #$40 : BNE .clear_pending
+      LDA.b #$00 : STA.l Twinrova_WarpPending
+      SEC
+      RTL
+  .clear_pending
+    LDA.b #$00 : STA.l Twinrova_WarpPending
+
+.check_trigger
+  JSL Follower_CheckBlindTrigger : BCC .defer
+    LDA.l $7EF3CA : CMP.b #$40 : BEQ .allow_spawn
+      JSR Twinrova_TriggerAbyssWarp
+.defer
+  CLC
+  RTL
+.allow_spawn
+  SEC
+  RTL
+}
+
+; Initiate crisp Module07_15 in-room warp into Eon Abyss ($7EF3CA = $40) in room $AC.
+; Preserves P (M/X widths) and X; reuses Underworld_SaveRoomData ($02B929).
+Twinrova_TriggerAbyssWarp:
+{
+  PHX : PHP
+  SEP #$20
+  LDA.b #$01 : STA.l Twinrova_WarpPending
+  LDA.l $7EF3CC : CMP.b #$06 : BEQ +
+    LDA.b #$00 : STA.l Twinrova_WarpPending
+  +
+  LDA.b #$40 : STA.l $7EF3CA
+  JSL $02B929                 ; Underworld_SaveRoomData (clobbers M/X, saves $0400..0408)
+  SEP #$20
+  LDA.b $A0 : STA.b $A2
+  STZ.b $A3
+  STZ.b $B0
+  STZ.w $0200
+  LDA.b #$15 : STA.b $11      ; Module07_15 warp fade + Abyss/WallSel reload
+  LDA.b #$28 : JSL Sound_SetSfx3PanLong
+  PLP : PLX
+  RTS
+}
+
+; Fallback guard on Sprite_Twinrova_Long if room $AC retry is active in LW ($0403 & $20).
+Twinrova_EnsureAbyssRetry:
+{
+  LDA.b $10 : CMP.b #$07 : BNE .done
+  LDA.b $11 : BNE .done
+  LDA.b $A1 : BNE .done
+  LDA.b $A0 : CMP.b #$AC : BNE .done
+  LDA.l $7EF37A : AND.b #$04 : BNE .done
+  LDA.w $0403 : AND.b #$20 : BEQ .done
+  LDA.l $7EF3CA : CMP.b #$40 : BEQ .done
+    JSR Twinrova_TriggerAbyssWarp
+.done
+  RTS
+}
+
+; Hooked at $01C715 (GetHeartForPrize world check, M=8 X=8):
+; Room $00AC uses Crystals ($7EF37A) even when fought inside Eon Abyss ($7EF3CA=$40).
+Twinrova_PrizeWorldCheck:
+{
+  LDA.b $A1 : BNE .normal
+  LDA.b $A0 : CMP.b #$AC : BNE .normal
+    LDA.b #$00
+    RTL
+.normal
+  LDA.l $7EF3CA
+  RTL
+}
+
+; Hooked at $00F9BF (PrepareDungeonExitFromBossFight, M=8 X=8):
+; Room $AC mapped to exit room $DB. Restore Light World ($7EF3CA=0) before OW exit ($06).
+Twinrova_BossExitRestoreLW:
+{
+  LDA.b $A1 : BNE .normal
+  LDA.b $A0 : CMP.b #$DB : BNE .normal
+    LDA.b #$00 : STA.l $7EF3CA
+    STA.l Twinrova_RetryContinue
+    STA.l Twinrova_WarpPending
+    LDA.w $02B2 : CMP.b #$06 : BNE .normal
+      STZ.w $02B2
+      LDA.b #$10 : STA.b $BC
+.normal
+  CPX.b #$03 : BCC .pendant
+  JML $00F9C3
+.pendant
+  JML $00F9CF
+}
+
+; Hooked at $0283E4 (Module08_00_LoadProperties before DungeonWeb_OWLoadHook, M=8 X=8):
+; Walking out of D5 ($00DB -> OW $06) also clears any residual Eon Abyss $40 / GBC Link form
+; and disarms volatile Twinrova_RetryContinue so Glacia Courtyard never stays trapped in Abyss.
+Twinrova_OnOverworldExit:
+{
+  LDA.b #$FF : STA.l $7EF36F
+  LDA.b $A1 : BNE .done
+  LDA.b $A0 : CMP.b #$DB : BNE .done
+  LDA.b $8A : CMP.b #$06 : BNE .done
+    LDA.b #$00 : STA.l $7EF3CA
+    STA.l Twinrova_RetryContinue
+    STA.l Twinrova_WarpPending
+    LDA.w $02B2 : CMP.b #$06 : BNE .done
+      STZ.w $02B2
+      LDA.b #$10 : STA.b $BC
+.done
+  RTL
+}
+
+; Hooked at $09F51C (GameOver_FadeAndRevive / Module17_SaveAndQuit shared path, M=8 X=8):
+; Clear Eon Abyss $40 and GBC form if Link dies or Saves & Quits in Twinrova's room $AC.
+; Arm volatile Twinrova_RetryContinue ($A5) only on GameOver->Continue ($10=$12,$B0=0) in $AC.
+Twinrova_RestoreLWOnGameOver:
+{
+  JSL $02856A
+  PHP : SEP #$20
+  LDA.b #$00 : STA.l Twinrova_RetryContinue
+  LDA.b $1B : BEQ .done
+  LDA.b $A1 : BNE .done
+  LDA.b $A0 : CMP.b #$AC : BNE .done
+  LDA.w $0403 : AND.b #$20 : BEQ .check_abyss
+    LDA.l $7EF159 : ORA.b #$02 : STA.l $7EF159
+  .check_abyss
+  LDA.b $10 : CMP.b #$12 : BNE .check_world
+  LDA.b $B0 : BNE .check_world
+  LDA.l $7EF37A : AND.b #$04 : BNE .check_world
+    LDA.b #$A5 : STA.l Twinrova_RetryContinue
+  .check_world
+  LDA.l $7EF3CA : CMP.b #$40 : BNE .done
+    LDA.b #$00 : STA.l $7EF3CA
+    LDA.w $02B2 : CMP.b #$06 : BNE .done
+      STZ.w $02B2
+      LDA.b #$10 : STA.b $BC
+.done
+  PLP
+  RTL
+}
+
+; Hooked at $02D8BA (Underworld_LoadAndDrawEntranceRoom, M=8, DBR=$02):
+; Fresh Overworld/FileSelect entries have $010A==0 and must clear any stale continue token;
+; Continue loads ($010A!=0) promote $A5->$5A for Twinrova_D5ContinueCheckpoint.
+Twinrova_ContinueGate:
+{
+  LDA.w $010A : BEQ .fresh_entry
+    STZ.w $010A
+    LDA.l Twinrova_RetryContinue : CMP.b #$A5 : BNE +
+      LDA.b #$5A : STA.l Twinrova_RetryContinue
+    +
+    JML $02D97C
+.fresh_entry
+  LDA.b #$00 : STA.l Twinrova_RetryContinue
+  JML $02D8C5
+}
+
+; Hooked at $02DB67 (Underworld_LoadEntrance tail, M=16, X=8, DBR=$7E):
+; Redirect D5 Continue (Ent $34 -> $00DB) to safe Library $00BD NE ($1B78,$1678, cam $1B00/$1600)
+; with canonical $00BD NE scroll bounds ($0600..$060E) directly below N doorway -> $00AD -> $00AC,
+; keeping $0AD's bombed floor open ($7EF15B|$01) without touching SpawnPoint.
+Twinrova_D5ContinueCheckpoint:
+{
+  STZ.w $04BC
+  SEP #$20
+  LDA.l Twinrova_RetryContinue : CMP.b #$5A : BNE .clear_and_done
+  LDA.b #$00 : STA.l Twinrova_RetryContinue
+  LDA.b $A1 : BNE .done
+  LDA.b $A0 : CMP.b #$DB : BNE .done
+  LDA.w $040C : CMP.b #$12 : BNE .done
+  LDA.l $7EF37A : AND.b #$04 : BNE .done
+  LDA.l $7EF159 : AND.b #$02 : BNE .redirect
+  BRA .done
+
+.clear_and_done
+  LDA.b #$00 : STA.l Twinrova_RetryContinue
+.done
+  SEP #$30
+  JML $02DB6C
+
+.redirect
+  LDA.l $7EF15B : ORA.b #$01 : STA.l $7EF15B
+  REP #$20
+  LDA.w #$00BD : STA.b $A0 : STA.w $048E
+  LDA.w #$1600 : STA.b $E8 : STA.b $E6 : STA.w $0122 : STA.w $0124
+  LDA.w #$1600 : STA.w $0600 : STA.w $0602
+  LDA.w #$1610 : STA.w $0604
+  LDA.w #$1710 : STA.w $0606
+  LDA.w #$1B00 : STA.w $0608 : STA.w $060C : STA.w $060E
+  LDA.w #$1A00 : STA.w $060A
+  LDA.w #$1B00 : STA.b $E2 : STA.b $E0 : STA.w $011E : STA.w $0120
+  LDA.w #$1678 : STA.b $20
+  LDA.w #$1B78 : STA.b $22
+  LDA.w #$0088 : STA.w $0618 : LDA.w #$008A : STA.w $061A
+  LDA.w #$017F : STA.w $061C : LDA.w #$0181 : STA.w $061E
+  SEP #$20
+  STZ.b $A6
+  LDA.b #$02 : STA.b $A7
+  LDA.b #$01 : STA.b $A9
+  STZ.b $AA
+  SEP #$30
+  JML $02DB6C
+}
+
+; =========================================================
+; Additional Sprite Sequence (SprSubtype $01=Mirage, $02=Fire Prism, $03=Ice Prism)
+
+; Called once per active Main Twinrova frame before JumpTableLocal (M=8 X=8, DBR=$32).
+Twinrova_SequenceTick:
+{
+  LDA.w SprAction, X : CMP.b #$0B : BNE .not_fusion
+    JSR Twinrova_DespawnSubSprites
+    RTS
+  .not_fusion
+  CMP.b #$0A : BNE .not_dead
+    RTS
+  .not_dead
+  LDA.b $A1 : BNE .early_exit
+  LDA.b $A0 : CMP.b #$AC : BEQ +
+  .early_exit
+    RTS
+  +
+  LDA.w SprAction, X
+  CMP.b #$08 : BEQ .act1
+  CMP.b #$09 : BEQ .act1
+
+  ; Act 3 (Actions $01..$07): advance Twin Prism orbit + trigger cast crossfire
+  LDA.w SprMiscD, X : CMP.b #$02 : BNE .done
+    LDA.b #$02
+    LDY.w SprHealth, X : CPY.b #!Twinrova_EnrageHP+1 : BCS +
+      LDA.b #$03
+    +
+    CLC : ADC.l Twinrova_SeqAngle : STA.l Twinrova_SeqAngle
+
+    LDA.l Twinrova_PrismCool : BEQ .check_prisms
+      DEC A : STA.l Twinrova_PrismCool
+      BRA .check_cast_beat
+    .check_prisms
+    LDA.w SprMiscF, X : BNE .want_prisms
+      LDA.w SprHealth, X : CMP.b #$29 : BCS .check_cast_beat
+    .want_prisms
+    JSR Twinrova_HasLivePrism : BCS .check_cast_beat
+      LDA.b #$02 : JSR Twinrova_SpawnSubSprite
+      LDA.b #$03 : JSR Twinrova_SpawnSubSprite
+      LDA.l Twinrova_SeqPhase : ORA.b #$02 : STA.l Twinrova_SeqPhase
+
+    .check_cast_beat
+    LDA.w SprAction, X
+    CMP.b #$05 : BEQ .in_cast
+    CMP.b #$06 : BNE .done
+    .in_cast
+    LDA.w SprTimerD, X : CMP.b #$28 : BNE .done
+      LDA.l Twinrova_SeqSubCount : CMP.b $1A : BEQ .done
+        LDA.b $1A : STA.l Twinrova_SeqSubCount
+        JSR Twinrova_PrismsFireBeat
+  .done
+  RTS
+
+.act1
+  LDA.w SprHealth, X : CMP.b #!Twinrova_FusionHP+1 : BCS .act1_alive
+    JSR Twinrova_DespawnSubSprites
+    RTS
+  .act1_alive
+  LDA.w SprAction, X : CMP.b #$09 : BNE .done
+  LDA.l Twinrova_SeqPhase : AND.b #$01 : BNE .done
+    ORA.b #$01 : STA.l Twinrova_SeqPhase
+    LDA.b #$01 : JSR Twinrova_SpawnSubSprite
+    RTS
+}
+
+; Spawn helper sprite (!SPRID = Sprite_Twinrova) with SprSubtype = A (1..3).
+; Preserves X (slot 0); initializes native $CE property tables + subtype overrides.
+Twinrova_SpawnSubSprite:
+{
+  PHA
+  LDA.b #Sprite_Twinrova
+  JSL Sprite_SpawnDynamically : BMI .spawn_fail
+  PHX : TYX
+  JSL SpritePrep_LoadProperties
+  PLX
+  PLA
+  STA.w SprSubtype, Y
+  LDA.b #$09 : STA.w SprState, Y
+  LDA.b #$80 : STA.w SprDefl, Y
+  LDA.b #$02 : STA.w SprBump, Y
+  LDA.b #$10 : STA.w SprHeight, Y
+  LDA.w SprGfxProps, Y : AND.b #$BF : STA.w SprGfxProps, Y
+  LDA.b #$00 : STA.w $0DC0, Y
+  STA.w SprAction, Y
+  LDA.w SprSubtype, Y
+  CMP.b #$01 : BNE .init_prism
+    ; Mirror Mirage ($01): spawn opposite arena quadrant across ($197C, $156C)
+    LDA.b #$0A : STA.w SprHealth, Y
+    LDA.b #$60 : STA.w SprTimerA, Y
+    LDA.b #$08 : STA.w SprFrame, Y
+    REP #$20
+    LDA.w #$32F8 : SEC : SBC.b $00 : STA.b $00
+    LDA.w #$2AD8 : SEC : SBC.b $02 : STA.b $02
+    SEP #$20
+    LDA.b $00 : STA.w SprX, Y : LDA.b $01 : STA.w SprXH, Y
+    LDA.b $02 : STA.w SprY, Y : LDA.b $03 : STA.w SprYH, Y
+    RTS
+  .init_prism
+  LDA.b #$06 : STA.w SprHealth, Y
+  LDA.b #$00 : STA.w SprTimerA, Y
+  RTS
+.spawn_fail
+  PLA
+  RTS
+}
+
+; Out: Carry set iff any slot 1..15 is an active Twinrova Prism (SprSubtype >= 2).
+Twinrova_HasLivePrism:
+{
+  LDY.b #$0F
+.loop
+  LDA.w SprState, Y : BEQ .next
+  LDA.w SprType, Y : CMP.b #Sprite_Twinrova : BNE .next
+  LDA.w SprSubtype, Y : CMP.b #$02 : BCS .found
+.next
+  DEY : BNE .loop
+  CLC
+  RTS
+.found
+  SEC
+  RTS
+}
+
+; Cleanly despawn every helper ($CE with SprSubtype != 0). Preserves X.
+Twinrova_DespawnSubSprites:
+{
+  PHX
+  LDY.b #$0F
+.loop
+  LDA.w SprState, Y : BEQ .next
+  LDA.w SprType, Y : CMP.b #Sprite_Twinrova : BNE .next
+  LDA.w SprSubtype, Y : BEQ .next
+    LDA.b #$00 : STA.w SprState, Y
+    TYX
+    PHX : JSL Sprite_SpawnPoofGarnish : PLX
+.next
+  DEY : BPL .loop
+  PLX
+  RTS
+}
+
+; Trigger one telegraphed aimed orb from each active Elemental Prism ($02/$03).
+Twinrova_PrismsFireBeat:
+{
+  PHX
+  LDY.b #$0F
+.loop
+  LDA.w SprState, Y : BEQ .next
+  LDA.w SprType, Y : CMP.b #Sprite_Twinrova : BNE .next
+  LDA.w SprSubtype, Y : CMP.b #$02 : BCC .next
+    TYX
+    PHY
+    JSR Twinrova_FireAimedOrb
+    LDA.b #$0E
+    LDY.w SprSubtype, X : CPY.b #$03 : BNE +
+      LDA.b #$0F
+    +
+    JSL Sound_SetSfx2PanLong
+    PLY
+.next
+  DEY : BNE .loop
+  PLX
+  RTS
+}
+
+; Active AI for sub-sprites ($01=Mirror Mirage, $02=Fire Prism, $03=Ice Prism), X = slot.
+Twinrova_SubSprite_Main:
+{
+  ; Despawn immediately if Main Twinrova (slot 0) died, unloaded, or Act1->Act2 fused
+  LDA.w SprState : CMP.b #$09 : BNE .despawn
+  LDA.w SprType : CMP.b #Sprite_Twinrova : BNE .despawn
+  LDA.w SprAction : CMP.b #$0A : BEQ .despawn
+  LDA.w SprSubtype, X : CMP.b #$01 : BNE .parent_ok
+    LDA.w SprAction : CMP.b #$0B : BEQ .despawn
+    LDA.w SprMiscD : BNE .despawn
+  .parent_ok
+
+  JSL Sprite_DamageFlash_Long
+  PHX
+  JSL Sprite_CheckDamageFromPlayer
+  %DoDamageToPlayerSameLayerOnContact()
+  PLX
+
+  LDA.w SprHealth, X : BEQ .shattered
+  CMP.b #$C3 : BCC .alive
+.shattered
+  PHX : JSL Sprite_SpawnPoofGarnish : PLX
+  LDA.b #$1F : JSL Sound_SetSfx2PanLong
+  LDA.w SprSubtype, X : CMP.b #$02 : BCC .mirage_feedback
+    LDA.b #$B4 : STA.l Twinrova_PrismCool
+    LDA.b #$02 : JSR Twinrova_ApplySubFeedback
+    BRA .despawn_quiet
+  .mirage_feedback
+    LDA.b #$04 : JSR Twinrova_ApplySubFeedback
+.despawn_quiet
+  STZ.w SprState, X
+  RTS
+
+.despawn
+  PHX : JSL Sprite_SpawnPoofGarnish : PLX
+  STZ.w SprState, X
+  RTS
+
+.alive
+  LDA.w SprSubtype, X : CMP.b #$01 : BEQ +
+    JMP .prism_orbit
+  +
+    ; Mirror Mirage ($01): approach mirrored arena point ($32F8-MainX, $2AD8-MainY)
+    LDA.b $00 : PHA : LDA.b $02 : PHA
+    LDA.w SprX : STA.b $00 : LDA.w SprXH : STA.b $01
+    REP #$20
+    LDA.w #$32F8 : SEC : SBC.b $00
+    CMP.w #$1928 : BCS + : LDA.w #$1928 : +
+    CMP.w #$19D0 : BCC + : LDA.w #$19D0 : +
+    STA.b $00
+    SEP #$20
+    LDA.w SprX, X : STA.b $02 : LDA.w SprXH, X : STA.b $03
+    JSR Twinrova_StepCoord16
+    LDA.b $02 : STA.w SprX, X : LDA.b $03 : STA.w SprXH, X
+
+    LDA.w SprY : STA.b $00 : LDA.w SprYH : STA.b $01
+    REP #$20
+    LDA.w #$2AD8 : SEC : SBC.b $00
+    CMP.w #$1530 : BCS + : LDA.w #$1530 : +
+    CMP.w #$15B0 : BCC + : LDA.w #$15B0 : +
+    STA.b $00
+    SEP #$20
+    LDA.w SprY, X : STA.b $02 : LDA.w SprYH, X : STA.b $03
+    JSR Twinrova_StepCoord16
+    LDA.b $02 : STA.w SprY, X : LDA.b $03 : STA.w SprYH, X
+    PLA : STA.b $02 : PLA : STA.b $00
+
+    LDA.w SprTimerA, X : BEQ .mirage_fire
+      CMP.b #$18 : BNE .done_sub
+        LDA.b #$04 : STA.w SprFlash, X
+        BRA .done_sub
+    .mirage_fire
+      LDA.b #$60 : STA.w SprTimerA, X
+      JSR Twinrova_FireAimedOrb
+      LDA.b #$0E
+      LDY.w SprFrame : CPY.b #$08 : BNE +
+        LDA.b #$0F
+      +
+      JSL Sound_SetSfx2PanLong
+    .done_sub
+    RTS
+
+.prism_orbit
+  ; Twin Prisms ($02 Fire, $03 Ice): orbit slot 0 at 32px (48px during PrepareAttack)
+  LDA.w SprHeight : STA.w SprHeight, X
+  LDA.l Twinrova_SeqAngle : LSR #3
+  LDY.w SprSubtype, X : CPY.b #$03 : BNE +
+    CLC : ADC.b #$10          ; +180 degrees opposition for Ice Prism
+  +
+  AND.b #$1F : TAY
+  LDA.w Twinrova_Cos32, Y : JSR Twinrova_ExpandRadius : STA.b $00
+  TYA : SEC : SBC.b #$08 : AND.b #$1F : TAY
+  LDA.w Twinrova_Cos32, Y : JSR Twinrova_ExpandRadius : STA.b $01
+
+  ; Apply signed 8-bit offsets ($00=dx, $01=dy) to Main Twinrova position (slot 0)
+  LDA.w SprX : STA.b $02 : LDA.w SprXH : STA.b $03
+  LDA.b $00 : JSR Twinrova_AddSignedOffset16
+  LDA.b $02 : STA.w SprX, X : LDA.b $03 : STA.w SprXH, X
+
+  LDA.w SprY : STA.b $02 : LDA.w SprYH : STA.b $03
+  LDA.b $01 : JSR Twinrova_AddSignedOffset16
+  LDA.b $02 : STA.w SprY, X : LDA.b $03 : STA.w SprYH, X
+  RTS
+}
+
+; Step 16-bit $02..$03 by +/-1 px toward 16-bit target $00..$01 (M=8).
+Twinrova_StepCoord16:
+{
+  REP #$20
+  LDA.b $02 : CMP.b $00 : BEQ .done : BCC .inc
+    DEC A : STA.b $02 : BRA .done
+  .inc
+    INC A : STA.b $02
+  .done
+  SEP #$20
+  RTS
+}
+
+; Apply A damage to Main Twinrova (slot 0) when shattered without underflow or fusion skip.
+Twinrova_ApplySubFeedback:
+{
+  PHA
+  LDA.w SprState : CMP.b #$09 : BNE .skip
+  LDA.w SprAction : CMP.b #$0B : BEQ .skip
+  LDA.w SprHealth : SEC : SBC $01,S : BEQ .skip : BCC .skip
+    STA.w SprHealth
+    LDA.b #$10 : STA.w SprFlash
+  .skip
+  PLA
+  RTS
+}
+
+; In/Out A = signed 8-bit delta; adds +50% when Main Twinrova is in PrepareAttack ($04).
+; Preserves X and Y completely.
+Twinrova_ExpandRadius:
+{
+  PHY
+  LDY.w SprAction : CPY.b #$04 : BNE .keep
+    PHA
+    CMP.b #$80 : ROR A        ; arithmetic right shift (val / 2)
+    CLC : ADC $01,S
+    PLY                       ; discard saved A into Y before restoring real Y
+  .keep
+  PLY
+  RTS
+}
+
+; Add signed 8-bit A to 16-bit $02..$03 in place (M=8 entry and exit; preserves X, Y).
+Twinrova_AddSignedOffset16:
+{
+  REP #$20
+  AND.w #$00FF
+  BIT.w #$0080 : BEQ +
+    ORA.w #$FF00
+  +
+  CLC : ADC.b $02
+  STA.b $02
+  SEP #$20
+  RTS
+}
+
+Twinrova_Cos32:
+  db  32,  31,  30,  27,  23,  18,  12,   6
+  db   0,  -6, -12, -18, -23, -27, -30, -31
+  db -32, -31, -30, -27, -23, -18, -12,  -6
+  db   0,   6,  12,  18,  23,  27,  30,  31
+
+pushpc
+
+assert read1($008000) == $00 || read4($01C715) == $7EF3CAAF, "Twinrova PrizeWorldCheck site moved"
+org $01C715 ; @hook module=Dungeons name=Twinrova_PrizeWorldCheck kind=jsl target=Twinrova_PrizeWorldCheck expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=4
+  JSL Twinrova_PrizeWorldCheck
+  assert pc() == $01C719
+
+assert read1($008000) == $00 || read4($00F9BF) == $0C9003E0, "Twinrova BossExitRestoreLW site moved"
+org $00F9BF ; @hook module=Dungeons name=Twinrova_BossExitRestoreLW kind=jml target=Twinrova_BossExitRestoreLW expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=4
+  JML Twinrova_BossExitRestoreLW
+  assert pc() == $00F9C3
+
+assert read1($008000) == $00 || read4($09F51C) == $02856A22, "Twinrova RestoreLWOnGameOver site moved"
+org $09F51C ; @hook module=Dungeons name=Twinrova_RestoreLWOnGameOver kind=jsl target=Twinrova_RestoreLWOnGameOver expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=4
+  JSL Twinrova_RestoreLWOnGameOver
+  assert pc() == $09F520
+
+assert read1($008000) == $00 || read4($02D8BA) == $F0010AAD, "Twinrova ContinueGate site moved"
+assert read1($008000) == $00 || read4($02D8BE) == $010A9C06, "Twinrova ContinueGate body moved"
+assert read1($008000) == $00 || read3($02D8C2) == $D97C4C, "Twinrova ContinueGate jump moved"
+org $02D8BA ; @hook module=Dungeons name=Twinrova_ContinueGate kind=jml target=Twinrova_ContinueGate expected_m=8 expected_exit_m=8 protected_size=11
+  JML Twinrova_ContinueGate
+  NOP #7
+  assert pc() == $02D8C5
+
+assert read1($008000) == $00 || read4($02DB67) == $E204BC9C, "Twinrova D5ContinueCheckpoint site moved"
+assert read1($008000) == $00 || read1($02DB6B) == $30, "Twinrova D5ContinueCheckpoint SEP moved"
+org $02DB67 ; @hook module=Dungeons name=Twinrova_D5ContinueCheckpoint kind=jml target=Twinrova_D5ContinueCheckpoint expected_m=16 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=5
+  JML Twinrova_D5ContinueCheckpoint
+  NOP
+  assert pc() == $02DB6C
+
+assert read1($008000) == $00 || read4($0283E4) == $6F8FFFA9, "Twinrova OnOverworldExit site moved"
+assert read1($008000) == $00 || read2($0283E8) == $7EF3, "Twinrova OnOverworldExit bank moved"
+org $0283E4 ; @hook module=Dungeons name=Twinrova_OnOverworldExit kind=jsl target=Twinrova_OnOverworldExit expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=6
+  JSL Twinrova_OnOverworldExit
+  NOP #2
+  assert pc() == $0283EA
+
+pullpc

@@ -80,9 +80,17 @@ WallSel_Sub2:
 ; Stack here: [vanillaA:2][P:1][RTL:3]
 WallSel_Common:
 {
-  AND.w #$00FF : CMP.w #$00FF : BEQ .fallback
+  AND.w #$00FF : CMP.w #$00FF : BNE +
+    JMP .fallback
+  +
   ASL : PHA                      ; [class*2]
   LDA.b $A0 : CMP.w #$0140 : BCS .fallback_pop
+  CMP.w #$00AC : BNE .not_abyss_ac
+    LDA.l $7EF3CA : AND.w #$00FF : CMP.w #$0040 : BNE .not_abyss_ac
+      LDA.w #$0004                  ; abyss_gbc_ee_p5 (Volcanic Abyss walls for Room $AC)
+      BRA .have_profile
+  .not_abyss_ac
+  LDA.b $A0
   TAX
   LDA.l WallSel_RoomProfile,X : AND.w #$00FF : BNE .have_profile
   ; Shared LW/Abyss rooms stay 0 in WallSel_RoomProfile (preserving vanilla LW
@@ -268,6 +276,21 @@ WallSel_HeaderGfx:
   PHX : PHP
   REP #$30
   LDA.b $A0 : CMP.w #$0140 : BCS .done
+  CMP.w #$00AC : BNE .check_profile
+    SEP #$20
+    LDA.b #$00 : STA.l $7FF397      ; Clear Twinrova_GfxUploaded on every room $AC load
+    LDA.l $7EF37A : AND.b #$04 : BNE .check_profile16 ; D5 Crystal collected: keep LW glacia_frozen_timber
+    LDA.l $7EF159 : BIT.b #$02 : BEQ .check_ac_world ; $0403&$20 -> $7EF159&$02 via $02:B961 (LSR x4)
+      LDA.b #$40 : STA.l $7EF3CA    ; Retry re-entry: promote to Eon Abyss before sheets/walls load
+    .check_ac_world
+    LDA.l $7EF3CA : CMP.b #$40 : BNE .check_profile16
+      LDA.b #$0D : STA.l $7E0AA1 : STA.l $7E0AA2 ; Volcanic GBC blockset ($02/$03/$12/$0B)
+      LDA.b #$18 : STA.l $7E0AB6                 ; Volcanic PalSet 24 BG palette base
+      BRA .done
+  .check_profile16
+    REP #$20
+    LDA.b $A0
+  .check_profile
   TAX
   LDA.l WallSel_RoomProfile,X : AND.w #$00FF : BEQ .done
   CMP.w #!WALLSEL_PROFILE_COUNT+1 : BCS .done

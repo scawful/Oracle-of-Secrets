@@ -476,12 +476,38 @@ MapleEvent_InitFreeSlot:
 }
 
 ; ==============================================================================
+; Vanilla $EA Heart Container Delegation (Indoors: $1B != 0)
+; Dungeon boss deaths ($09EE4A) dynamically spawn Sprite $EA as a Heart
+; Container, whereas MapleEvent only spawns outdoors ($1B == 0). Restore
+; vanilla $EA RAM properties once and delegate to $05EF01 / $05EF3F.
+; ==============================================================================
+MapleEvent_EnsureHeartContainerProps:
+{
+  LDA.w SprDefl, X : CMP.b #$82 : BEQ .done
+    LDA.b #$A1 : STA.w SprNbrOAM, X
+    LDA.b #$00 : STA.w SprHealth, X
+    STA.w SprBump, X
+    STA.w $0B6B, X
+    STA.w $0BE0, X
+    LDA.b #$D2 : STA.w SprGfxProps, X
+    LDA.b #$C3 : STA.w SprHitbox, X
+    LDA.b #$82 : STA.w SprDefl, X
+.done
+  RTS
+}
+
+; ==============================================================================
 ; Sprite Prep ($EA)
 ; Entry: X = sprite slot, M=8, X=8, DBR=$06.
 ; ==============================================================================
 Sprite_MapleEvent_Prep:
 {
   PHB : PEA.w $0000 : PLB : PLB
+  LDA.b $1B : BEQ .overworld
+    JSR MapleEvent_EnsureHeartContainerProps
+    PLB
+    JML $05EF01
+.overworld
   LDA.w SprDefl, X : ORA.b #$80 : STA.w SprDefl, X
   LDA.w SprAction, X : BNE .done
   LDA.w SprTimerA, X : BNE .done
@@ -500,6 +526,11 @@ Sprite_MapleEvent_Prep:
 Sprite_MapleEvent_Long:
 {
   PHB : PEA.w $0000 : PLB : PLB
+  LDA.b $1B : BEQ .overworld
+    JSR MapleEvent_EnsureHeartContainerProps
+    PLB
+    JML $05EF3F
+.overworld
 
   LDA.w SprState, X : CMP.b #$09 : BNE .ret
   JSR MapleEvent_SyncIfNeeded
