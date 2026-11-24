@@ -69,10 +69,26 @@ class CampaignSurveyTest(unittest.TestCase):
     def test_result_requires_a_settled_after_capture(self):
         before = {"indoors": 1, "room": 4, "area": 0, "x": 20, "y": 20,
                   "module": 7, "sub": 0, "bright_q": 15}
-        self.assertEqual(survey.classify(before, before)[0], "blocked")
-        self.assertEqual(survey.classify(before, {**before, "y": 16})[0], "moved")
-        self.assertEqual(survey.classify(before, {**before, "room": 8})[0], "transitioned")
-        self.assertEqual(survey.classify(before, {**before, "room": 8, "sub": 2})[0], "blocked")
+        for after, neutral, expected in (
+            ({**before, "room": 8}, before, "transitioned"),
+            ({**before, "room": 8}, {**before, "room": 8}, "blocked"),
+            ({**before, "room": 8, "sub": 2}, before, "blocked"),
+        ):
+            self.assertEqual(survey.classify(before, after, neutral, "up")[0], expected)
+
+    def test_input_must_advance_in_its_direction_beyond_idle(self):
+        before = {"indoors": 1, "room": 4, "area": 0, "x": 20, "y": 20,
+                  "module": 7, "sub": 0, "bright_q": 15}
+        for name, after, neutral, expected in (
+            ("collision", before, before, "blocked"),
+            ("idle_only", {**before, "y": 16}, {**before, "y": 16}, "blocked"),
+            ("backward", {**before, "y": 24}, before, "blocked"),
+            ("sideways", {**before, "x": 24}, before, "blocked"),
+            ("against_backward_idle", before, {**before, "y": 24}, "blocked"),
+            ("forward_beyond_idle", {**before, "y": 12}, {**before, "y": 16}, "moved"),
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(survey.classify(before, after, neutral, "up")[0], expected)
 
 
 if __name__ == "__main__":

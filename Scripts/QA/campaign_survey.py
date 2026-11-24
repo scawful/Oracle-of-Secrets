@@ -11,6 +11,7 @@ import sys
 import time
 
 from campaign_atlas import OverworldContext
+from campaign_motor import DIRECTIONS
 from campaign_play import fingerprint_runtime, load_prior_run, read_source, source_record
 from campaign_progression import GRAPH_PATH, capture_observer
 from lakesnes_gauntlet import LakeSnesRuntime, find_lakesnes, make_minimal_sram
@@ -98,16 +99,36 @@ def settled(state: dict) -> bool:
     return state["module"] in (7, 9, 11) and state["sub"] == 0 and state["bright_q"] == 15
 
 
-def classify(before: dict, after: dict) -> tuple[str, str]:
+def scene(state: dict) -> tuple[int, int]:
+    return state["indoors"], state["room"] if state["indoors"] else state["area"]
+
+
+def delta(before: dict, after: dict) -> list[int]:
+    return [after[axis] - before[axis] for axis in ("x", "y")]
+
+
+def directional_delta(before: dict, after: dict, button: str) -> int:
+    dx, dy = DIRECTIONS[button]
+    x, y = delta(before, after)
+    return dx * x + dy * y
+
+
+def classify(before: dict, after: dict, neutral: dict, button: str) -> tuple[str, str]:
     if not settled(after):
         return "blocked", (f"one input did not settle, module 0x{after['module']:02X}, "
                            f"submodule 0x{after['sub']:02X}")
-    if (before["indoors"], before["room"], before["area"]) != (
-            after["indoors"], after["room"], after["area"]):
-        return "transitioned", "one input reached a different settled scene"
-    if (before["x"], before["y"]) != (after["x"], after["y"]):
-        return "moved", "one input changed Link's position"
-    return "blocked", "one input left Link stationary"
+    if not settled(neutral) or scene(neutral) != scene(before):
+        return "blocked", "neutral control left the original settled scene"
+    if scene(after) != scene(before):
+        return "transitioned", "input reached a different settled scene while neutral stayed"
+    motion = directional_delta(before, after, button)
+    if motion <= 0:
+        if motion < 0:
+            return "blocked", "Link moved opposite the explicit input"
+        return "blocked", "input produced no forward displacement"
+    if motion <= directional_delta(before, neutral, button):
+        return "blocked", "neutral motion equaled or exceeded the measured forward displacement"
+    return "moved", "input advanced Link beyond matched neutral drift"
 
 
 def exercise(runtime, base: bytes, directory: Path, row: dict) -> None:
@@ -121,11 +142,33 @@ def exercise(runtime, base: bytes, directory: Path, row: dict) -> None:
     row["inherited"] = {**capture_observer(runtime), "crystals": runtime.u8(0x7EF37A)}
     row["before_picture"] = picture(runtime, directory, row["stop"] + "-before.png")
     row["input"] = dict(ACTION)
+    placed = runtime.save_state()
+    start = runtime.frames_run
     runtime.step(ACTION["hold_frames"], ACTION["button"].upper())
     runtime.step(ACTION["release_frames"])
     after = row["after"] = gameplay(runtime)
     row["after_picture"] = picture(runtime, directory, row["stop"] + "-after.png")
-    row["status"], row["result"] = classify(before, after)
+    stop = runtime.frames_run
+    runtime.load_state(placed)
+    length = ACTION["hold_frames"] + ACTION["release_frames"]
+    runtime.step(length)
+    neutral = gameplay(runtime)
+    row["counterfactual"] = {
+        "button": "neutral", "frames": length, "endpoint": neutral,
+        "delta": delta(before, neutral), "placed_state_sha256": hashlib.sha256(placed).hexdigest(),
+    }
+    # frames_run counts actual emulator work and does not rewind on load_state.
+    # Both logical intervals branch from the same saved fixture frame.
+    row["frame_numbers"] = {"placed": start, "input_endpoint": stop,
+                            "neutral_endpoint": runtime.frames_run,
+                            "logical_endpoint_for_both": start + length}
+    row["input_delta"] = delta(before, after)
+    if scene(before) == scene(after) == scene(neutral):
+        button = ACTION["button"]
+        row["forward_pixels"] = {"input": directional_delta(before, after, button),
+                                 "neutral": directional_delta(before, neutral, button),
+                                 "matched_difference": directional_delta(neutral, after, button)}
+    row["status"], row["result"] = classify(before, after, neutral, ACTION["button"])
 
 
 def render(report: dict) -> str:
@@ -148,12 +191,15 @@ def render(report: dict) -> str:
         if row["status"] == "moved":
             dx = row["after"]["x"] - row["before"]["x"]
             dy = row["after"]["y"] - row["before"]["y"]
-            reason += f". Position delta ({dx:+d}, {dy:+d})"
+            neutral = row["counterfactual"]["delta"]
+            reason += (f". Input delta ({dx:+d}, {dy:+d}), "
+                       f"neutral ({neutral[0]:+d}, {neutral[1]:+d})")
         lines.append(f"| {row['stop']} {row['name']} | {mapping} | {inherited} | "
                      f"{row['status']}. {reason} | {pictures} |")
     if report.get("error"):
         lines.extend(("", f"Survey ended early. {report['error']}"))
-    lines.extend(("", "Inherited flags, inventory, setup identity, input and image hashes are in the [JSON receipt](coverage.json)."))
+    lines.extend(("", "Inherited flags, inventory, matched neutral endpoints, frame numbers and image hashes "
+                  "are in the [JSON receipt](coverage.json)."))
     return "\n".join(lines) + "\n"
 
 
@@ -188,9 +234,12 @@ def survey(args) -> int:
               "named_checkpoints": source_record(CHECKPOINTS, checkpoint_bytes),
               "base": base_setup, "stops": rows, "status": "running",
               "budgets": {"wall_seconds": args.timeout, "setup_frames": SETUP_LIMIT,
-                          "inputs_per_stop": 1, **ACTION},
+                          "inputs_per_stop": 1,
+                          "neutral_frames_per_stop": ACTION["hold_frames"] + ACTION["release_frames"],
+                          **ACTION},
               "scope": "Each mapped stop starts with a separate in-memory fixture placement. "
-                       "One ordinary input measures a local response. No result establishes a dungeon clear or earned progression."}
+                       "One ordinary input is compared with neutral input from the same placed state. "
+                       "No result establishes a dungeon clear or earned progression."}
     try:
         if any(row["status"] == "pending" for row in rows):
             with LakeSnesRuntime(rom, lakesnes_dir=lakesnes) as console:
