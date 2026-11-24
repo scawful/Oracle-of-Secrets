@@ -313,6 +313,11 @@ def validate_question(
         options.append(opt_out)
 
     default_val = raw_q.get("default", None)
+    if default_val is None and kind == "single":
+        for opt in options:
+            if opt.get("recommended"):
+                default_val = opt["id"]
+                break
     if default_val is not None:
         if kind == "single":
             if not isinstance(default_val, str) or default_val not in seen_opt_ids:
@@ -541,6 +546,12 @@ def build_and_validate_board(
         )
 
     title = _require_str(raw_board, "title", allow_empty=False)
+    tldr = _require_str(raw_board, "tldr", allow_empty=True)
+    changes = _require_str_list(raw_board, "changes")
+    proposal_ids = _require_str_list(raw_board, "proposal_ids")
+    for pid in proposal_ids:
+        if not valid_board_id(pid):
+            raise BoardValidationError(f"Invalid proposal_ids entry '{pid}'")
     why = _require_str(raw_board, "why", allow_empty=True)
     ask = _require_str(raw_board, "ask", allow_empty=True)
     author = _require_str(raw_board, "author", allow_empty=True)
@@ -705,11 +716,25 @@ def build_and_validate_board(
         "id": board_id,
         "title": title,
     }
+    if tldr:
+        board_out["tldr"] = tldr
+    if changes:
+        board_out["changes"] = changes
     if ask:
         board_out["ask"] = ask
+    if proposal_ids:
+        board_out["proposal_ids"] = proposal_ids
     board_out["priority"] = priority
     if why:
         board_out["why"] = why
+    if isinstance(raw_board.get("playtest"), dict):
+        board_out["playtest"] = dict(raw_board["playtest"])
+    if isinstance(raw_board.get("story_beats"), list):
+        board_out["story_beats"] = [dict(x) for x in raw_board["story_beats"] if isinstance(x, dict)]
+    if "tech_notes" in raw_board and raw_board["tech_notes"]:
+        tn = raw_board["tech_notes"]
+        if isinstance(tn, (str, list, dict)):
+            board_out["tech_notes"] = tn
     if author:
         board_out["author"] = author
     if group:
@@ -1020,6 +1045,33 @@ def run_publish(
 
     for _, old_file, old_data in superseded_updates:
         atomic_write_json(old_file, old_data)
+
+    # Cross-link proposal_ids -> review_board_id in proposal-queue.json if present.
+    linked_proposals: list[str] = []
+    if proposal_ids := list(board_out.get("proposal_ids") or []):
+        qbase = (
+            (bundle_dir.expanduser() / ".workspace" / "proposals")
+            if bundle_dir is not None
+            else (dest.parent.parent / "proposals" if dest.name == "review_boards" else None)
+        )
+        qfile = (qbase / "proposal-queue.json") if qbase is not None else None
+        if qfile is not None and qfile.is_file() and not qfile.is_symlink():
+            try:
+                qdata = json.loads(qfile.read_text(encoding="utf-8"))
+                qentries = qdata.get("entries") or qdata.get("proposals")
+                if isinstance(qentries, list):
+                    changed = False
+                    pid_set = set(proposal_ids)
+                    for row in qentries:
+                        if isinstance(row, dict) and str(row.get("id") or "") in pid_set:
+                            if row.get("review_board_id") != board_id:
+                                row["review_board_id"] = board_id
+                                changed = True
+                            linked_proposals.append(str(row["id"]))
+                    if changed:
+                        atomic_write_json(qfile, qdata)
+            except (OSError, json.JSONDecodeError):
+                pass
 
     rollback_dir.mkdir(parents=True, exist_ok=True)
     atomic_write_json(

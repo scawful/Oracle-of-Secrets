@@ -10,9 +10,16 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import re
 import struct
 import sys
 from typing import Any
+
+HEX_TOKEN_RE = re.compile(r"(?:\$[0-9A-Fa-f]{2,4}|0x[0-9A-Fa-f]{2,8})")
+SHELL_SLASH_ARTIFACT_RE = re.compile(r"/{3,}")
+SHELL_PAREN_ARTIFACT_RE = re.compile(r"\(\s+cell\b|\(\s*,")
+COMMIT_HASH_RE = re.compile(r"\b[0-9a-f]{8,40}\b")
+SCRATCH_PATH_RE = re.compile(r"(?:/Users/[^\s]+|oracle-of-secrets-scratch/)")
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 VALID_TIERS = ("design_pick", "art_audition", "playable_rom")
@@ -112,6 +119,120 @@ def infer_readiness_tier(board: dict[str, Any]) -> str:
     return "art_audition"
 
 
+def lint_prose_and_format(
+    board: dict[str, Any],
+    *,
+    proposal_entry: dict[str, Any] | None = None,
+    strict: bool = False,
+) -> tuple[list[str], list[str], dict[str, Any]]:
+    """Enforce clean, readable, phone-friendly proposal & board prose."""
+    errors: list[str] = []
+    warnings: list[str] = []
+
+    title = str(board.get("title") or "").strip()
+    tldr = str(board.get("tldr") or "").strip()
+    ask = str(board.get("ask") or "").strip()
+    why = str(board.get("why") or "").strip()
+    changes = [str(c).strip() for c in (board.get("changes") or []) if str(c).strip()]
+    questions = [q for q in (board.get("questions") or []) if isinstance(q, dict)]
+
+    # Hard errors (broken shell substitution, raw local paths in headline fields, no-op ROM diffs)
+    scan_fields: list[tuple[str, str]] = [
+        ("title", title),
+        ("tldr", tldr),
+        ("ask", ask),
+    ]
+    for q in questions:
+        qid = str(q.get("id") or "?")
+        scan_fields.append((f"questions[{qid}].prompt", str(q.get("prompt") or "")))
+    if isinstance(proposal_entry, dict) and proposal_entry.get("summary"):
+        scan_fields.append(("proposal.summary", str(proposal_entry.get("summary") or "")))
+
+    for fname, val in scan_fields:
+        if SHELL_SLASH_ARTIFACT_RE.search(val) or SHELL_PAREN_ARTIFACT_RE.search(val):
+            errors.append(
+                f"{fname} contains shell-mangled empty variable artifact (e.g. //// or '( cell')"
+            )
+
+    for fname, val in (("tldr", tldr), ("ask", ask)):
+        if val and SCRATCH_PATH_RE.search(val):
+            errors.append(
+                f"{fname} leaks local filesystem/scratch path; move paths to tech_notes or details"
+            )
+
+    if isinstance(proposal_entry, dict):
+        p_base = str(proposal_entry.get("baseline_sha256") or "").strip().lower()
+        p_cand = str(proposal_entry.get("candidate_sha256") or "").strip().lower()
+        p_kind = str(proposal_entry.get("kind") or "").strip().lower()
+        is_sketchpad = bool(proposal_entry.get("allow_blank_sketchpad"))
+        if p_base and p_cand and p_base == p_cand and p_kind != "actor" and not is_sketchpad:
+            errors.append(
+                "Linked proposal has baseline_sha256 == candidate_sha256 (empty diff)"
+            )
+
+    # Estimate above-the-fold word count
+    word_parts = [title, tldr, ask, why, *changes]
+    missing_defaults = 0
+    for q in questions:
+        word_parts.append(str(q.get("prompt") or ""))
+        opts = [o for o in (q.get("options") or []) if isinstance(o, dict)]
+        has_rec = False
+        for o in opts:
+            word_parts.append(str(o.get("label") or ""))
+            word_parts.append(str(o.get("detail") or ""))
+            if o.get("recommended"):
+                has_rec = True
+        if str(q.get("kind") or "") == "single" and has_rec and q.get("default") is None:
+            missing_defaults += 1
+
+    above_fold_words = len(" ".join(p for p in word_parts if p).split())
+
+    def _advise(msg: str) -> None:
+        (errors if strict else warnings).append(msg)
+
+    if len(title) > 68:
+        _advise(f"title is {len(title)} chars (target <= 68 chars for phone/inbox clarity)")
+    if COMMIT_HASH_RE.search(title):
+        _advise("title should not contain commit hashes (move to tech_notes/details)")
+
+    if not tldr:
+        _advise("Missing 1-line plain-English tldr (<= 140 chars)")
+    else:
+        if len(tldr) > 140:
+            _advise(f"tldr is {len(tldr)} chars (target <= 140 chars)")
+        if len(HEX_TOKEN_RE.findall(tldr)) >= 3:
+            _advise("tldr has >= 3 hex tokens; keep tldr player-facing and move hex IDs to tech_notes")
+
+    if not changes:
+        _advise("Missing concise changes[] bullet list (3-5 bullets, <= 100 chars each)")
+    else:
+        if len(changes) > 5:
+            _advise(f"changes[] has {len(changes)} bullets (max 5)")
+        long_bullets = [i for i, b in enumerate(changes) if len(b) > 100]
+        if long_bullets:
+            _advise(f"changes[] bullet(s) {long_bullets} exceed 100 chars")
+
+    if len(ask) > 160:
+        _advise(f"ask is {len(ask)} chars (target <= 160 chars; keep decision crisp)")
+    if len(questions) > 3:
+        _advise(f"Board has {len(questions)} questions (target <= 3 so review takes < 30s)")
+    if missing_defaults > 0:
+        _advise(f"{missing_defaults} single-choice question(s) have recommended=true without default set")
+    if above_fold_words > 240:
+        _advise(f"Above-the-fold copy is ~{above_fold_words} words (target <= 240 words)")
+
+    metrics = {
+        "title_len": len(title),
+        "tldr_len": len(tldr),
+        "changes_count": len(changes),
+        "ask_len": len(ask),
+        "question_count": len(questions),
+        "missing_defaults": missing_defaults,
+        "above_fold_words": above_fold_words,
+    }
+    return errors, warnings, metrics
+
+
 def evaluate_board(
     board: dict[str, Any],
     media_paths: list[Path],
@@ -199,6 +320,14 @@ def evaluate_board(
             errors.append(msg)
         else:
             warnings.append(msg)
+
+    # Prose, formatting & readability gate
+    prose_errors, prose_warnings, prose_metrics = lint_prose_and_format(
+        board, proposal_entry=proposal_entry, strict=strict
+    )
+    errors.extend(prose_errors)
+    warnings.extend(prose_warnings)
+    checks["prose"] = prose_metrics
 
     checks["png_count"] = png_count
     checks["small_png_count"] = small_png_count

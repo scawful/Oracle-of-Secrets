@@ -661,6 +661,79 @@ class ReviewBoardScriptsTest(unittest.TestCase):
         b2 = json.loads((dest / "fg-live" / "board.json").read_text(encoding="utf-8"))
         self.assertEqual(b2["revision"], 2)
 
+    def test_prose_gate_auto_defaults_and_unified_fields(self) -> None:
+        dest = self.tmp_path / "review_boards"
+        scratch = self.tmp_path / "scratch"
+        src_dir = self.tmp_path / "src"
+        bundle = self.tmp_path / "Sample.yazeproj"
+        qdir = bundle / ".workspace" / "proposals"
+        qdir.mkdir(parents=True)
+        (qdir / "proposal-queue.json").write_text(
+            json.dumps({
+                "schema": "yaze.proposal_queue.v1",
+                "entries": [{
+                    "id": "prop-unified-1",
+                    "kind": "private_rom",
+                    "state": "queued",
+                    "baseline_sha256": "a" * 64,
+                    "candidate_sha256": "b" * 64,
+                }],
+            }),
+            encoding="utf-8",
+        )
+        img_a, _ = write_png(src_dir / "a.png", width=64, height=64)
+        img_b, _ = write_png(src_dir / "b.png", width=64, height=64)
+
+        # 1. Shell-mangled //// summary is always rejected by factory_gate
+        mangled = sample_v2_board("prose-mangled")
+        mangled_res = factory_gate.evaluate_board(
+            mangled,
+            [img_a, img_b],
+            bundle_dir=bundle,
+            proposal_entry={"summary": "Broken rooms across //// wing"},
+        )
+        self.assertFalse(mangled_res["ok"])
+        self.assertTrue(any("shell-mangled" in e for e in mangled_res["errors"]))
+
+        # 2. Recommended single-choice defaults auto-populate + tldr/changes/proposal_ids persist
+        board = sample_v2_board("prose-clean")
+        board["questions"] = board["questions"][:2]
+        board["tldr"] = "Clean cliff edge blends and optional cloud trim on Sky Island."
+        board["changes"] = [
+            "Match cliff corner rock palette to Sky Island ground tiles.",
+            "Keep rope posts visible around the south landing dock.",
+        ]
+        board["ask"] = "Pick which cliff trim reads clearest in-game."
+        board["proposal_ids"] = ["prop-unified-1"]
+        board["playtest"] = {"rom": "/tmp/fake.sfc"}
+        board["story_beats"] = [{"id": "beat-1", "speaker": "Elder", "lines": ["Hi.", "Go east.", ""]}]
+
+        draft = src_dir / "clean.json"
+        draft.write_text(json.dumps(board), encoding="utf-8")
+        with contextlib.redirect_stderr(io.StringIO()):
+            rc = publish_board.main([
+                "--board", str(draft),
+                "--media", str(img_a), str(img_b),
+                "--dest", str(dest),
+                "--scratch-root", str(scratch),
+                "--bundle", str(bundle),
+            ])
+        self.assertEqual(rc, 0)
+        pub = json.loads((dest / "prose-clean" / "board.json").read_text(encoding="utf-8"))
+        self.assertEqual(pub["questions"][0]["default"], "a")
+        self.assertEqual(pub["tldr"], board["tldr"])
+        self.assertEqual(pub["changes"], board["changes"])
+        self.assertEqual(pub["proposal_ids"], ["prop-unified-1"])
+        self.assertEqual(pub["story_beats"][0]["id"], "beat-1")
+
+        q_after = json.loads((qdir / "proposal-queue.json").read_text(encoding="utf-8"))
+        self.assertEqual(q_after["entries"][0]["review_board_id"], "prose-clean")
+
+        # 3. Direct strict lint check passes when visual_critic is also stamped
+        pub["factory_gate"] = {"visual_critic": {"passed": True}}
+        strict_res = factory_gate.evaluate_board(pub, [img_a, img_b], bundle_dir=bundle, strict=True)
+        self.assertTrue(strict_res["ok"], strict_res["errors"])
+
 
 if __name__ == "__main__":
     unittest.main()
