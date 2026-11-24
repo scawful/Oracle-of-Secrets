@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 from collections import defaultdict
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -439,16 +440,187 @@ def render_report(episodes: list[tuple[Path, dict]], base: Path) -> str:
     return "\n".join(lines) + "\n"
 
 
+def comparison_key(path: Path, run: dict) -> tuple | None:
+    """Group only verified-checkpoint receipts with comparable objectives."""
+    start = run["start"]
+    if (start["kind"] != "resumed_lakesnes_checkpoint" or not run.get("initial")
+            or run["status"] == "running"):
+        return None
+    checkpoint = start["checkpoint"]
+    prior = start["prior_run"]
+    policy = run.get("policy") or {}
+    observed_checkpoint = checkpoint.get("observation") or {}
+    hashes = (run["rom"]["sha256"], checkpoint.get("sha256"), checkpoint.get("runtime_sha256"),
+              observed_checkpoint.get("sha256"), prior.get("sha256"))
+    until = policy.get("until")
+    if (not all(isinstance(digest, str) and re.fullmatch(r"[0-9a-fA-F]{64}", digest)
+                for digest in hashes)
+            or not isinstance(until, str) or not until
+            or policy.get("finish_on_route")
+            or run.get("runtime_sha256") != checkpoint.get("runtime_sha256")
+            or checkpoint.get("timeline_frame") != start["timeline_frame"]
+            or checkpoint.get("format") != "LakeSnes LSSF"
+            or type(checkpoint.get("version")) is not int):
+        return None
+    with capture_path(path, run["initial"]).open("rb") as image:
+        if hashlib.file_digest(image, "sha256").hexdigest() != observed_checkpoint["sha256"].lower():
+            return None
+    return (*[digest.lower() for digest in hashes], checkpoint["format"], checkpoint["version"],
+            start["timeline_frame"], start["memory"], start["inherited_history_count"], until,
+            json.dumps(run["initial"]["state"], sort_keys=True))
+
+
+def comparison_segments(run: dict) -> list[dict]:
+    """Attribute intervals to their last settled stage and report endpoint samples."""
+    initial = run.get("initial")
+    if initial is None:
+        return []
+    seen = set()
+    last_cell = None
+    segments = []
+    scene = ("—", "Awaiting a settled gameplay capture")
+
+    def update_scene(sample):
+        nonlocal scene, last_cell
+        location = progression.location(sample)
+        if location is None:
+            return 0
+        previous = last_cell
+        state = sample["state"]
+        last_cell = (*location, state["x"] // 8, state["y"] // 8)
+        revisit = int(last_cell != previous and last_cell in seen)
+        seen.add(last_cell)
+        label = phases_and_location(state, progression.observer(sample))[1]
+        scene = (progression.suggest(sample)["stage"], label)
+        return revisit
+
+    def active(before, after):
+        if not segments or segments[-1]["scene"] != scene:
+            segments.append({"scene": scene, "before": before, "after": after,
+                             "decisions": 0, "stationary": 0, "revisits": 0, "deaths": 0,
+                             "observer_pairs": 0, "hp_lost": 0, "hp_recovered": 0})
+        segment = segments[-1]
+        segment["after"] = after
+        return segment
+
+    update_scene(initial)
+    active(initial, initial)
+    for step in run["steps"]:
+        before, after = step["before"], step.get("after")
+        if after is None:
+            break
+        revisit = update_scene(after)
+        segment = active(before, after)
+        segment["decisions"] += 1
+        segment["revisits"] += revisit
+        old, new = before["state"], after["state"]
+        old_loc = progression.location(before)
+        new_loc = progression.location(after)
+        segment["stationary"] += int(
+            old_loc is not None and old_loc == new_loc
+            and step["input"]["button"] in ("up", "down", "left", "right")
+            and old["msg_sub"] == new["msg_sub"] == 0
+            and (old["x"], old["y"]) == (new["x"], new["y"])
+        )
+        segment["deaths"] += int(old["module"] != 0x12 and new["module"] == 0x12)
+        a, b = progression.observer(before), progression.observer(after)
+        if old_loc is not None and new_loc is not None and "health" in a and "health" in b:
+            delta = b["health"] - a["health"]
+            segment["observer_pairs"] += 1
+            segment["hp_lost"] += max(0, -delta)
+            segment["hp_recovered"] += max(0, delta)
+    return segments
+
+
+def render_comparison(episodes: list[tuple[Path, dict]], base: Path) -> str:
+    lines = ["# Oracle of Secrets campaign profile comparison", "",
+             "Rows share the recorded ROM, restored checkpoint and observation, runtime fingerprint, "
+             "initial probe, memory policy, and stop target. Inputs and frame budgets are shown per attempt. "
+             "The comparison reports each attempt separately.", "",
+             "Stationary directional inputs had unchanged XY at both settled endpoints. A revisit "
+             "returned to a previously sampled 8-pixel cell in the same location. HP totals use settled "
+             "observer pairs. Game Over counts entries into module `0x12`."]
+    groups = defaultdict(list)
+    separate = []
+    for number_, (path, run) in enumerate(episodes, 1):
+        key = comparison_key(path, run)
+        if key is None:
+            separate.append((number_, path, run, "Matching restored start and objective unavailable"))
+        else:
+            groups[key].append((number_, path, run))
+    for key, group in groups.items():
+        if len(group) == 1:
+            number_, path, run = group[0]
+            separate.append((number_, path, run, "No companion receipt with the same start and target"))
+            continue
+        sha, checkpoint = key[:2]
+        target = key[-2]
+        lines.extend(("", f"## Matched start · target {literal(target)}", "",
+                      f"ROM `{sha}`. Starting checkpoint `{checkpoint}`.", "",
+                      "| Episode | Control | Result | Frames | Decisions | Stationary | Revisits | Game Over | HP lost / recovered |",
+                      "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |"))
+        details = []
+        for number_, path, run in group:
+            segments = comparison_segments(run)
+            sums = {name: sum(row[name] for row in segments) for name in (
+                "stationary", "revisits", "deaths", "observer_pairs", "hp_lost", "hp_recovered")}
+            policy = run.get("policy") or {}
+            mode = {"first-time": "First-time visible", "informed": "Informed"}.get(
+                policy.get("mode"), run["mode"])
+            if "profile" in policy:
+                mode += f" ({policy['profile']})"
+            route = policy.get("route", [])
+            if route:
+                mode += f", {len(route)} supplied route points"
+            result = (run.get("policy_result") or {}).get("status") or run.get("stop_reason") or run["status"]
+            budget = run.get("limits", {})
+            frames = str(run["frames_run"])
+            if budget.get("max_frames"):
+                frames += f" / {budget['max_frames']}"
+            count = str(run["decision_count"])
+            if budget.get("decisions"):
+                count += f" / {budget['decisions']}"
+            hp = (f"{sums['hp_lost']} / {sums['hp_recovered']}"
+                  if sums["observer_pairs"] else "Unavailable")
+            lines.append(f"| {link(f'Episode {number_}', path, base)} | {literal(mode)} | "
+                         f"{literal(result)} | {frames} | {count} | {sums['stationary']} | "
+                         f"{sums['revisits']} | {sums['deaths']} | {hp} |")
+            details.extend(("", f"### Episode {number_} segments", "",
+                            "| Chapter | Last settled scene | Frames | Decisions | Stationary | Revisits | Game Over | HP lost / recovered |",
+                            "| --- | --- | --- | ---: | ---: | ---: | ---: | --- |"))
+            for row in segments:
+                stage, location = row["scene"]
+                start_link = frame_link(path, row["before"], base)
+                end_link = frame_link(path, row["after"], base)
+                hp = (f"{row['hp_lost']} / {row['hp_recovered']}"
+                      if row["observer_pairs"] else "Unavailable")
+                details.append(f"| {literal(stage)} | {location} | {start_link} → {end_link} | "
+                               f"{row['decisions']} | {row['stationary']} | {row['revisits']} | "
+                               f"{row['deaths']} | {hp} |")
+        lines.extend(details)
+    if separate:
+        lines.extend(("", "## Separate starts", ""))
+        for number_, path, run, reason in sorted(separate):
+            start = run["start"]
+            sram = start.get("sram")
+            provenance = f" · SRAM `{sram['sha256']}`" if sram else ""
+            lines.append(f"- {link(f'Episode {number_}', path, base)} · {literal(start['kind'])}"
+                         f"{provenance}. {reason}.")
+    return "\n".join(lines) + "\n"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("runs", nargs="+", type=Path, help="Paths to episode run.json files")
     parser.add_argument("--out", type=Path, help="Write a new Markdown file (default: stdout)")
+    parser.add_argument("--compare", action="store_true", help="Compare matched checkpoint attempts")
     args = parser.parse_args(argv)
     try:
         output = args.out.expanduser().resolve() if args.out else None
         paths = list(dict.fromkeys(path.expanduser().resolve() for path in args.runs))
         episodes = [(path, load_run(path)) for path in paths]
-        report = render_report(episodes, output.parent if output else Path.cwd())
+        render = render_comparison if args.compare else render_report
+        report = render(episodes, output.parent if output else Path.cwd())
         if output:
             with output.open("x", encoding="utf-8") as stream:
                 stream.write(report)

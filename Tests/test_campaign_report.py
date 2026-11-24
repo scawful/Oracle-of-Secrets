@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from contextlib import redirect_stderr
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -155,6 +156,37 @@ class CampaignReportTests(unittest.TestCase):
                 markdown = report.render_report([(self.path, report.load_run(self.path))], self.root)
                 self.assertIn(evidence, markdown)
                 self.assertIn("| Clear-file peacetime | Unvisited in captured evidence |", markdown)
+
+    def test_profile_comparison_separates_checkpoint_and_target_mismatches(self):
+        sha = hashlib.sha256((self.path.parent / self.initial["image"]).read_bytes()).hexdigest()
+        start = {"kind": "resumed_lakesnes_checkpoint", "timeline_frame": 100,
+                 "warmup_frames": 0, "memory": "fresh_experiment", "inherited_history_count": 0,
+                 "prior_run": self.source("prior/run.json", "e"),
+                 "checkpoint": {"sha256": "c" * 64, "runtime_sha256": "d" * 64, "version": 2,
+                                "format": "LakeSnes LSSF", "timeline_frame": 100,
+                                "observation": {"sha256": sha}}}
+        initial = {**self.initial, "frame": 0, "timeline_frame": 100}
+        result = {**self.run, "runtime_sha256": "d" * 64, "start": start, "initial": initial,
+                  "steps": [], "decision_count": 0, "frames_run": 0,
+                  "policy": {"mode": "first-time", "until": "room:0x104", "profile": "average"}}
+        first = self.write(result)
+        informed = {**result, "mode": "informed_control",
+                    "policy": {**result["policy"], "mode": "informed"}}
+        second = self.write(informed, "informed.json")
+        wrong = self.write({**informed, "policy": {**informed["policy"], "until": "room:0x0FE"}},
+                           "wrong.json")
+        supplied = self.write(self.run, "supplied.json")
+        paths = [first, second, wrong, supplied]
+        out = self.root / "comparison.md"
+        self.assertEqual(report.main([*(str(path) for path in paths), "--compare", "--out", str(out)]), 0)
+        markdown = out.read_text()
+        matched, separate = markdown.split("## Separate starts")
+        self.assertIn("First-time visible (average)", matched)
+        self.assertIn("Informed (average)", matched)
+        self.assertNotIn("Episode 3", matched)
+        self.assertIn("Episode 3", separate)
+        self.assertIn("Episode 4", separate)
+        self.assertIn("SRAM `" + "b" * 64, separate)
 
     def test_preboot_failure_has_no_coverage(self):
         failed = {**self.run, "initial": None, "steps": [], "frames_run": 0, "decision_count": 0,
