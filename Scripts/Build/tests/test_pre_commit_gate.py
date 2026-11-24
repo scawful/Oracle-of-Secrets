@@ -94,6 +94,7 @@ class PreCommitGateGitFixtureTests(unittest.TestCase):
             bad_py = root / "Scripts/bad.py"
             bad_py.write_text("def broken(:\n    pass\n")
             subprocess.run(["git", "add", "Scripts/bad.py"], cwd=str(root), check=True)
+            bad_py.write_text("value = 1\n")
 
             res = subprocess.run(
                 [sys.executable, str(root / "Scripts/Build/pre_commit_gate.py"), "--staged", "--root", str(root)],
@@ -118,6 +119,10 @@ class PreCommitGateGitFixtureTests(unittest.TestCase):
             self.assertEqual(bypass.returncode, 0)
             self.assertIn("WARNING: OOS_SKIP_PRECOMMIT=1", bypass.stderr)
 
+            subprocess.run(["git", "add", "Scripts/bad.py"], cwd=root, check=True)
+            bad_py.write_text("def broken(:\n")
+            self.assertEqual(gate.run_gate(root), 0)
+
     def test_staged_graphics_failure_blocks_with_remediation(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
@@ -126,7 +131,8 @@ class PreCommitGateGitFixtureTests(unittest.TestCase):
             kit_file = root / "Dungeons/Data/kits/test.kit.json"
             kit_file.parent.mkdir(parents=True)
             kit_file.write_text("{}\n")
-            subprocess.run(["git", "add", "Dungeons/Data/kits/test.kit.json"], cwd=str(root), check=True)
+            subprocess.run(["git", "add", ".vram_rc", "Dungeons/Data/kits/test.kit.json"], cwd=str(root), check=True)
+            (root / ".vram_rc").write_text("0")
 
             res = subprocess.run(
                 [sys.executable, str(root / "Scripts/Build/pre_commit_gate.py"), "--staged", "--root", str(root)],

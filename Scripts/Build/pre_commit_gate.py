@@ -22,6 +22,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -211,6 +212,28 @@ def run_gate(
 
     root = root.resolve()
     paths = paths_override if paths_override is not None else _git_paths(root, mode=mode)
+    if mode == "staged" and paths_override is None:
+        full_snapshot = any(p.startswith(GRAPHICS_PREFIXES) or p in GATE_SELF_PATHS for p in paths)
+        python_paths = {p for p in paths if p.endswith(".py")}
+        if full_snapshot or python_paths:
+            # The worktree can contain later edits or omit an indexed file entirely.
+            # Only graphics and gate self-tests read dependencies outside the changed paths.
+            with tempfile.TemporaryDirectory(prefix="oos-staged-") as tmp:
+                snapshot = Path(tmp)
+                cmd = ["git", "checkout-index", f"--prefix={snapshot.as_posix()}/"]
+                input_paths = None
+                if full_snapshot:
+                    cmd.append("--all")
+                else:
+                    indexed = subprocess.check_output(["git", "ls-files", "-z", "--", "*.py"], cwd=root)
+                    input_paths = b"".join(p + b"\0" for p in indexed.split(b"\0") if os.fsdecode(p) in python_paths)
+                    cmd.extend(["-z", "--stdin"])
+                subprocess.run(cmd, cwd=root, input=input_paths, check=True)
+                return _run_checks(snapshot, paths, mode, emit_json)
+    return _run_checks(root, paths, mode, emit_json)
+
+
+def _run_checks(root: Path, paths: list[str], mode: str, emit_json: bool) -> int:
     # In --all mode, skip recursive self-test execution if OOS_PRECOMMIT_RUNNING is set,
     # and run self-tests once cleanly otherwise.
     inside_inner = os.environ.get("OOS_PRECOMMIT_RUNNING") == "1"
@@ -229,6 +252,12 @@ def run_gate(
         return 0
 
     child_env = os.environ.copy()
+    # A commit hook can receive a temporary GIT_INDEX_FILE. Fixture repos must
+    # use their own index and object database when the gate runs its tests.
+    if any(step["name"] == "gate_unittests" for step in steps):
+        local_vars = subprocess.check_output(["git", "rev-parse", "--local-env-vars"], text=True)
+        for key in local_vars.splitlines():
+            child_env.pop(key, None)
     child_env["OOS_PRECOMMIT_RUNNING"] = "1"
     child_env.setdefault("PYTHONDONTWRITEBYTECODE", "1")
 
