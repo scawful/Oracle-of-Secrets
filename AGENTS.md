@@ -98,6 +98,12 @@ vocabulary aligned through the existing glossary/index; preserve searchable alia
 ## Task-specific routes
 Dungeon design: complete the three-reference study in `Docs/World/Dungeons/DUNGEON_TEMPLATE.md` using the `alttp-dungeon-design` skill. Compare scawful's Oracle variants, A Link to the Past, and a Zelda III community hack before selecting a design.
 
+Use `alttp-overworld-design` for region layouts and crossings. For graphics,
+use `oos-concept-to-tileset` to assemble donor art and `oos-visual-concept-iteration`
+to compare exterior or room-art revisions in the actual scene. Use
+`oos-proposals-workflow` when offering or revising a map or room. These skills
+share `~/.agents/skills/alttp-scene-semantics/references/map-room-comparisons.md`.
+
 Playtest/versioning, Dev builds, Zelda menu parity, Emacs and knowledge references:
 AFS `scratchpad/operations/oracle.md`; load only the needed section.
 Yaze: its `AGENTS.md` and current `docs/internal/agents/operating-rules.md`;
