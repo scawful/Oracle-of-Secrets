@@ -29,6 +29,12 @@ Commands:
       deadline the wrapper stops CMD's process group first, then the Mesens.
   native_session.py register --registry FILE --socket PATH [--since EPOCH] [--timeout SEC]
   native_session.py teardown --registry FILE
+  native_session.py progress --step TEXT [--recording PATH]
+  native_session.py bookmark NAME [--provenance natural|fixture|warp|unknown] [--rom PATH]
+      A driver can update progress or bookmark its paused Mesen. A bookmark
+      captures the same scene and console frame as a PNG and native .mss.
+      Running Mesen sessions sample state and rendered frames by default.
+      Set OOS_NATIVE_RECORD=0 to skip passive sampling.
   native_session.py list [--hours 24] [--json]
   native_session.py gc [--apply]
       One record per session in scratchpad/native_sessions/ (Scripts/Agents/session_records.py):
@@ -52,6 +58,7 @@ import fcntl
 import importlib.util
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -63,6 +70,7 @@ REPO = Path(__file__).resolve().parents[2]
 LAUNCHER = REPO / "Scripts" / "Mesen2" / "mesen2_launch_instance.sh"
 REGISTRY_ENV = "OOS_NATIVE_SESSION_REGISTRY"
 INSTANCE_ENV = "OOS_NATIVE_SESSION_INSTANCE"
+RECORD_ENV = "OOS_NATIVE_SESSION_RECORD_ID"
 CANCEL_SIGNALS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
 PROCESS_NAME = "mesen"  # a registered PID's executable name must contain this
 TERM_WAIT = 5.0  # seconds between SIGTERM and SIGKILL for an owned PID
@@ -78,6 +86,9 @@ _spec = importlib.util.spec_from_file_location("session_records", Path(__file__)
 records = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(records)
 RUN_DIR_ENV = "OOS_NATIVE_SESSION_RUN_DIR"
+_spec = importlib.util.spec_from_file_location("native_evidence", Path(__file__).with_name("native_evidence.py"))
+evidence = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(evidence)
 
 
 class SessionInterrupted(BaseException):
@@ -330,6 +341,131 @@ def _effective_lane(requested_lane: str) -> str:
     return requested_lane
 
 
+
+def owns_endpoint(entry: dict) -> bool:
+    socket = Path(entry["socket"])
+    if (not socket.is_absolute() or records.PROTECTED_INSTANCE in socket.name
+            or not entry.get("socket_identity")):
+        return False
+    try:
+        status = json.loads(status_path(socket).read_text())
+        return (status.get("pid") == entry["pid"]
+                and Path(status.get("socketPath", "")) == socket
+                and entry["socket_identity"] == _socket_identity(socket)
+                and heavy_lock.process_start(entry["pid"]) == entry["pid_start"])
+    except (OSError, ValueError, KeyError, heavy_lock.ProcessInspectionError):
+        return False
+
+
+def record_samples(session, stop: threading.Event) -> None:
+    """Observe owned endpoints without touching their debugger or input."""
+    counts = {}
+    last_read = {}
+    while not stop.is_set():
+        for entry in session.registry.entries():
+            socket = entry["socket"]
+            key = (entry["pid"], socket)
+            count = counts.get(key, 0)
+            now = time.monotonic()
+            if (stop.is_set() or count >= evidence.SAMPLE_LIMIT
+                    or now - last_read.get(key, -float("inf")) < evidence.SAMPLE_INTERVAL
+                    or not owns_endpoint(entry)):
+                continue
+            last_read[key] = now
+            try:
+                client = evidence.connect(socket)
+                directory = session.run_dir / "native-recording" / f'{records.slug(Path(socket).stem, 48)}-{entry["pid"]}'
+                identity = evidence.command(client, "ROMINFO", timeout=0.75) if count == 0 else None
+                row = evidence.sample(client, directory, count + 1, _now(), identity=identity)
+                counts[key] = count + 1
+                index = {"path": str((directory / "samples.jsonl").resolve()),
+                         "kind": "sampled_frames", "frame": row["state"].get("frame"),
+                         "latest_image": str((directory / row["image"]).resolve()), "at": row["at"]}
+
+                def index_sample(record):
+                    record.setdefault("native_samples", {})[socket] = index
+                    primary = record.get("recording", {})
+                    if not primary or primary.get("path") == index["path"]:
+                        record["recording"] = index
+
+                if not stop.is_set():
+                    records.update(session.instance, index_sample)
+            except (OSError, ValueError, RuntimeError, ImportError) as error:
+                session.log(f"native recording sample unavailable: {error}")
+        stop.wait(1)
+
+
+def owner_ancestor(pid: int) -> bool:
+    ancestor = os.getppid()
+    for _ in range(24):
+        if ancestor == pid:
+            return True
+        if ancestor <= 1:
+            break
+        try:
+            result = subprocess.run(["/bin/ps", "-p", str(ancestor), "-o", "ppid="],
+                                    capture_output=True, text=True, timeout=1, check=True)
+            ancestor = int(result.stdout.strip())
+        except (OSError, ValueError, subprocess.SubprocessError):
+            break
+    return False
+
+
+def owner_context() -> tuple[dict, Registry]:
+    session_id = os.environ.get(RECORD_ENV) or os.environ.get(INSTANCE_ENV, "")
+    path = os.environ.get(REGISTRY_ENV)
+    if not re.fullmatch(r"[a-z0-9_.-]{1,80}", session_id) or ".." in session_id or not path:
+        raise ValueError("run this command inside the owning native_session.py run driver")
+    record = records.load(session_id)
+    if (not record or record.get("state") != "running" or not owner_ancestor(record.get("pid"))
+            or Path(path).resolve() != Path(record["run_dir"], "owned_pids.jsonl").resolve()):
+        raise ValueError("inherited registry does not identify an active owning native session")
+    return record, Registry(Path(path))
+
+
+def cmd_progress(args) -> int:
+    try:
+        record, _ = owner_context()
+        step = args.step.strip()
+        if not step or len(step) > 200:
+            raise ValueError("progress step must contain 1–200 characters")
+        if args.recording and not args.recording.resolve().is_relative_to(Path(record["run_dir"])):
+            raise ValueError("recording path must be inside the owning run directory")
+        records.set_progress(record["id"], step)
+        if args.recording:
+            records.set_recording(record["id"], args.recording, kind="owner_recording")
+    except (OSError, ValueError) as error:
+        print(f"progress: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def cmd_bookmark(args) -> int:
+    try:
+        record, registry = owner_context()
+        selected = os.environ.get("MESEN2_SOCKET_PATH")
+        endpoints = {entry["socket"]: entry for entry in registry.entries()
+                     if (not selected or entry["socket"] == selected) and owns_endpoint(entry)}
+        if len(endpoints) != 1:
+            raise ValueError("select exactly one live owned Mesen with MESEN2_SOCKET_PATH")
+        socket, entry = next(iter(endpoints.items()))
+        binary = records.binary_of(entry["pid"])
+        if not binary or not Path(binary).is_file():
+            raise ValueError("could not verify the owned Mesen executable")
+        endpoint = {"binary": binary, "runtime": records.runtime_of(binary)}
+        manifest = evidence.bookmark(
+            evidence.connect(socket), Path(record["run_dir"]) / "bookmarks",
+            name=args.name, provenance=args.provenance, session=record, endpoint=endpoint,
+            at=_now(), still_owned=lambda: owns_endpoint(entry), rom_path=args.rom,
+        )
+        records.add_bookmark(record["id"], args.name, args.provenance, manifest)
+    except (OSError, ValueError, RuntimeError, ImportError) as error:
+        print(f"bookmark: {error}", file=sys.stderr)
+        return 1
+    print(manifest)
+    return 0
+
+
 class NativeSession:
     def __init__(self, owner: str, purpose: str, run_dir, deadline: float = 600.0,
                  wait: float = 3600.0, poll: float = 10.0, term_wait: float = TERM_WAIT,
@@ -342,13 +478,16 @@ class NativeSession:
         inherited = os.environ.get(REGISTRY_ENV)
         self.nested = inherited is not None
         # Nested sessions report their Mesens into the parent's record.
-        self.record_id = os.environ.get(INSTANCE_ENV, self.instance) if self.nested else self.instance
+        self.record_id = (os.environ.get(RECORD_ENV) or os.environ.get(INSTANCE_ENV, self.instance)
+                          if self.nested else self.instance)
         self.exit_code: int | None = None
         self.registry = Registry(Path(inherited) if inherited else self.run_dir / "owned_pids.jsonl")
         self.log_path = self.run_dir / "session.log"
         self.token: str | None = None
         self.teardown_result: dict | None = None
         self.group_clean = True
+        self._sample_stop = threading.Event()
+        self._sampler = None
         self._launches = 0
         self._saved_handlers: dict = {}
         self._deferred: list[int] = []
@@ -397,6 +536,10 @@ class NativeSession:
                     raise SessionInterrupted(f"{self.lane} lock not free before the wait ran out", 3)
                 self.log(f"{self.lane} lock acquired")
                 records.set_state(self.instance, "running")
+                if self.lane == "mesen" and os.getenv("OOS_NATIVE_RECORD", "1") != "0":
+                    self._sampler = threading.Thread(target=record_samples, args=(self, self._sample_stop),
+                                                     name="native-recording", daemon=True)
+                    self._sampler.start()
             if self.deadline > 0:
                 signal.setitimer(signal.ITIMER_REAL, self.deadline)
         except BaseException:
@@ -462,6 +605,9 @@ class NativeSession:
         self._closed = True
         signal.setitimer(signal.ITIMER_REAL, 0)
         self.defer_cancels()
+        self._sample_stop.set()
+        if self._sampler:
+            self._sampler.join(timeout=3.5)
         try:
             instance = self.instance if self.nested else None
             unresolved = resolve_pending(self.registry, log=self.log, instance=instance)
@@ -580,6 +726,7 @@ def cmd_run(args) -> int:
         with session:
             env = dict(os.environ, **{REGISTRY_ENV: str(session.registry.path),
                                       INSTANCE_ENV: session.instance,
+                                      RECORD_ENV: session.record_id,
                                       RUN_DIR_ENV: str(session.run_dir.resolve()),
                                       "OOS_NATIVE_SESSION_OWNER_PID": str(os.getpid())})
             child = subprocess.Popen(command, env=env, start_new_session=True)
@@ -609,9 +756,10 @@ def cmd_register(args) -> int:
         print(f"register failed: {error}", file=sys.stderr)
         return 1
     if instance != "unknown":
-        record = records.load(instance) or {}
+        record_id = os.environ.get(RECORD_ENV) or instance
+        record = records.load(record_id) or {}
         label = f"{record.get('owner', 'agent')} · {record.get('purpose', '')}".strip(" ·")
-        records.add_mesen(instance, pid, str(args.socket), label)
+        records.add_mesen(record_id, pid, str(args.socket), label)
     print(pid)
     return 0
 
@@ -673,11 +821,18 @@ def main(argv: list[str] | None = None) -> int:
     ls = sub.add_parser("list", help="Active sessions plus those started in the last --hours")
     ls.add_argument("--hours", type=float, default=24)
     ls.add_argument("--json", action="store_true")
+    progress = sub.add_parser("progress", help="Update the inherited owned session record")
+    progress.add_argument("--step", required=True)
+    progress.add_argument("--recording", type=Path)
+    bookmark = sub.add_parser("bookmark", help="Save a scene from the paused owned Mesen")
+    bookmark.add_argument("name")
+    bookmark.add_argument("--provenance", choices=evidence.PROVENANCE, default="unknown")
+    bookmark.add_argument("--rom", type=Path, help="Verify the live ROM hash against this local ROM file")
     gc = sub.add_parser("gc", help="Find stale Mesen status/socket files and orphaned session records")
     gc.add_argument("--apply", action="store_true")
     args = ap.parse_args(argv)
     return {"run": cmd_run, "register": cmd_register, "teardown": cmd_teardown,
-            "list": cmd_list, "gc": cmd_gc}[args.cmd](args)
+            "list": cmd_list, "gc": cmd_gc, "progress": cmd_progress, "bookmark": cmd_bookmark}[args.cmd](args)
 
 
 if __name__ == "__main__":

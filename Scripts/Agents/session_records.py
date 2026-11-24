@@ -272,3 +272,19 @@ def gc(apply: bool, tmp: Path = Path("/tmp")) -> dict:
     return {"applied": apply, "stale_endpoints": endpoints, "orphaned_sessions": [r["id"] for r in orphans],
             "live_mesens_in_orphans": [m["pid"] for r in orphans for m in r.get("mesens", []) if alive(m.get("pid"))],
             "legacy_profiles_kept": sum(1 for _ in legacy.iterdir()) if legacy.is_dir() else 0}
+
+
+def set_progress(session_id: str, step: str, **details) -> dict | None:
+    return update(session_id, lambda row: row.update(progress={**details, "step": step, "at": _now()}))
+
+
+def set_recording(session_id: str, path: Path, *, kind: str) -> dict | None:
+    return update(session_id, lambda row: row.update(recording={
+        "path": str(Path(path).resolve()), "kind": kind, "at": _now(),
+    }))
+
+
+def add_bookmark(session_id: str, name: str, provenance: str, manifest: Path) -> dict | None:
+    return update(session_id, lambda row: row.setdefault("bookmarks", []).append({
+        "name": name, "provenance": provenance, "manifest": str(Path(manifest).resolve()), "at": _now(),
+    }))

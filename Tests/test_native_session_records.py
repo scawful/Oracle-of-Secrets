@@ -1,4 +1,5 @@
 """Session records, profile trim, stale-endpoint gc and the pinned agent runtime."""
+import base64
 import importlib.util
 import json
 import os
@@ -79,6 +80,111 @@ class SessionRecordTests(unittest.TestCase):
                              capture_output=True, text=True, check=True).stdout
         rows = json.loads(out)
         self.assertEqual(rows[0]["shown_state"], "orphaned")
+
+
+    def test_driver_can_update_live_progress_inside_existing_record(self):
+        code = (
+            "import os,pathlib,subprocess,sys;"
+            "run=pathlib.Path(os.environ['OOS_NATIVE_SESSION_RUN_DIR']);"
+            f"tool={str(NATIVE)!r};"
+            "subprocess.run([sys.executable,tool,'progress','--step','Crossing Ranch',"
+            "'--recording',str(run/'movie.avi')],check=True)"
+        )
+        proc, records, run_dir = self.run_session(code)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(records[0]["progress"]["step"], "Crossing Ranch")
+        self.assertEqual(records[0]["recording"]["path"], str((run_dir / "movie.avi").resolve()))
+
+    def test_detached_command_cannot_capture_target_by_socket_environment(self):
+        proc = subprocess.run(
+            [sys.executable, str(NATIVE), "bookmark", "Lon Lon Ranch"],
+            env=dict(self.env, MESEN2_SOCKET_PATH="/tmp/mesen2-oos-rc-play.sock"),
+            capture_output=True, text=True,
+        )
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("owning native_session.py", proc.stderr)
+
+
+class BookmarkCaptureTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.binary = self.root / "Mesen"
+        self.binary.write_bytes(b"executable")
+        self.evidence = load("native_evidence_test", REPO / "Scripts/Agents/native_evidence.py")
+
+    def client(self, after=100):
+        frames = iter([100, after, after])
+        scene = {"game": {"mode": 9}, "link": {"x": 402, "y": 618}}
+        def send(command, params, timeout):
+            if command == "STATE":
+                result = {"paused": True, "frame": next(frames)}
+            elif command == "ROMINFO":
+                result = {"sha1": "1" * 40, "format": "Sfc"}
+            elif command == "GAMESTATE":
+                result = scene
+            elif command == "SCREENSHOT":
+                result = base64.b64encode(self.evidence.PNG + b"fake image").decode()
+            elif command == "SAVESTATE":
+                Path(params["path"]).write_bytes(b"real state placeholder")
+                result = {}
+            else:
+                raise AssertionError(command)
+            return {"success": True, "data": result}
+        class Client:
+            send_command = staticmethod(send)
+        return Client()
+
+    def capture(self, client):
+        return self.evidence.bookmark(
+            client, self.root / "bookmarks", name="Lon Lon Ranch", provenance="fixture",
+            session={"id": "owned", "owner": "tester"},
+            endpoint={"binary": str(self.binary), "runtime": "fixture"}, at="2026-11-24T12:00:00Z",
+            still_owned=lambda: True,
+        )
+
+    def test_bookmark_pair_has_native_identity_digests_and_provenance(self):
+        result = self.capture(self.client())
+        row = json.loads(result.read_text())
+        self.assertEqual((row["frame"], row["provenance"], row["scene"]["x"]),
+                         (100, "fixture", 402))
+        for field in ("screenshot", "state"):
+            path = result.parent / row[field]["path"]
+            self.assertEqual(self.evidence.artifact(path), {k: v for k, v in row[field].items() if k != "format"})
+
+    def test_frame_change_rolls_back_capture(self):
+        with self.assertRaisesRegex(ValueError, "frame changed"):
+            self.capture(self.client(after=101))
+        self.assertEqual(list((self.root / "bookmarks").iterdir()), [])
+
+
+    def test_old_runtime_scene_fallback_reads_wram_consistently(self):
+        ram = bytearray(162)
+        ram[0x10], ram[0x8A], ram[0xA0] = 9, 0x58, 0x4A
+        ram[0x22:0x24] = (402).to_bytes(2, "little")
+        calls = []
+
+        class Client:
+            def send_command(self, command, params, timeout):
+                calls.append(command)
+                if command == "GAMESTATE":
+                    return {"success": False}
+                return {"success": True, "data": ram.hex()}
+
+        client = Client()
+        a = self.evidence.game_observation(client)
+        b = self.evidence.game_observation(client, wram=True)
+        self.assertEqual(a, b)
+        self.assertEqual(calls, ["GAMESTATE", "READBLOCK", "READBLOCK"])
+        self.assertEqual((a["game"]["area_id"], a["link"]["x"]), (0x58, 402))
+
+    def test_default_sample_retains_png_and_identifies_non_atomic_observation(self):
+        target = self.root / "recording"
+        row = self.evidence.sample(self.client(), target, 1, "2026-11-24T12:00:00Z")
+        self.assertEqual(row["kind"], "non_atomic_sample")
+        self.assertEqual(json.loads((target / "samples.jsonl").read_text()), row)
+        self.assertTrue((target / row["image"]).read_bytes().startswith(self.evidence.PNG))
 
 
 class TrimAndGcTests(unittest.TestCase):
