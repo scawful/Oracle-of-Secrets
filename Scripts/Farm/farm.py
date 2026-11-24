@@ -12,7 +12,7 @@ built-in default: "mm" = Medical Mechanica WSL Ubuntu, 8 slots.
       Copy farm_host.py and host.json to the host.
   farm.py status [--host mm]
       Slots busy per host.
-  farm.py submit --host mm --owner NAME --purpose TEXT --rom ROM [--battery SRM]
+  farm.py submit --host mm|auto --owner NAME --purpose TEXT --rom ROM [--battery SRM]
                  [--file PATH ...] [--deadline 600] [--stall 120] [--retries 1]
                  [--run-dir DIR] [--realtime] -- CMD ARG ...
       CMD runs on the host with {socket} {rom} {inputs} {out} substituted;
@@ -20,12 +20,16 @@ built-in default: "mm" = Medical Mechanica WSL Ubuntu, 8 slots.
       land in DIR/out (default: a folder under AFS scratchpad/farm_runs/).
       A stalled job or exited Mesen (exit 125/126) is retried once on a fresh
       slot; a second failure is reported, not retried.
+      --host auto sends the job to the reachable host with the most free
+      slots, counting jobs this Mac has already sent there.
 
 Exit code: the job's final exit code (3 when no slot came free in --wait).
 """
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+import fcntl
 import importlib.util
 import json
 import os
@@ -119,6 +123,45 @@ def cmd_status(args) -> int:
     return 0
 
 
+def host_status(h: dict) -> dict | None:
+    """The host's `farm_host.py status --json` report, or None when unreachable."""
+    try:
+        proc = ssh(h, [h["python"], f"{h['farm_home']}/bin/farm_host.py", "status", "--json"], timeout=30)
+        return json.loads(proc.stdout.strip().splitlines()[-1])
+    except (RuntimeError, subprocess.TimeoutExpired, ValueError, IndexError):
+        return None
+
+
+def local_active() -> dict:
+    """Farm jobs this Mac is still running, per farm host (a job counts from the
+    moment its record starts, before it takes a slot on the host)."""
+    out = {}
+    for r in records.records(include_old_hours=0):
+        lane = r.get("lane") or ""
+        if lane.startswith("farm:") and r.get("shown_state") in ("waiting", "running"):
+            out[lane[5:]] = out.get(lane[5:], 0) + 1
+    return out
+
+
+def choose_host(statuses: dict, slots: dict, active: dict) -> str | None:
+    """Most free slots wins; ties go to the lower load per cpu, then the name.
+    Unreachable hosts (status None) are skipped. When every host is full the job
+    goes to the host with the most slots and waits there for one."""
+    rows = []
+    for name, st in statuses.items():
+        if st is None:
+            continue
+        total = len(st.get("slots") or []) or int(slots.get(name, 0))
+        busy = max(sum(1 for s in st.get("slots") or [] if s.get("busy")), active.get(name, 0))
+        load = (st.get("load") or [0])[0] / max(1, st.get("cpus") or 1)
+        rows.append((-(total - busy), load, -total, name))
+    return min(rows)[3] if rows else None
+
+
+def pick_lock() -> Path:
+    return records.records_dir() / ".farm-pick.lock"
+
+
 class LivePuller(threading.Thread):
     """Copies the host's latest frame and place into the session record so the
     Probes headless-runs page shows the job while it runs. Observation only:
@@ -205,7 +248,14 @@ def cmd_submit(args) -> int:
     if not command:
         print("submit: give the command after --", file=sys.stderr)
         return 2
-    h = hosts()[args.host]
+    all_hosts = hosts()
+    statuses = {}
+    if args.host == "auto":
+        with ThreadPoolExecutor(max_workers=max(1, len(all_hosts))) as pool:
+            statuses = dict(zip(all_hosts, pool.map(host_status, all_hosts.values())))
+    elif args.host not in all_hosts:
+        print(f"submit: unknown host {args.host}; known: {', '.join(all_hosts)}, auto", file=sys.stderr)
+        return 2
     job_id = records.new_session_id(args.owner, args.purpose)
     local = Path(args.run_dir or Path.home() / ".context/projects/oracle-of-secrets/scratchpad/farm_runs" / job_id)
     (local / "inputs").mkdir(parents=True, exist_ok=True)
@@ -223,8 +273,23 @@ def cmd_submit(args) -> int:
             f.write(line + "\n")
         print(line, file=sys.stderr, flush=True)
 
-    records.start(job_id, owner=args.owner, purpose=args.purpose, lane=f"farm:{args.host}",
-                  run_dir=local, deadline=args.deadline, pid=os.getpid())
+    lock_path = pick_lock()
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(lock_path, "a") as lock:
+        # Pick and start the record under one lock, so a burst of submits spreads out.
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if args.host == "auto":
+            picked = choose_host(statuses, {n: c.get("slots", 0) for n, c in all_hosts.items()}, local_active())
+            if picked is None:
+                print("submit: no farm host reachable", file=sys.stderr)
+                return 3
+            args.host = picked
+        records.start(job_id, owner=args.owner, purpose=args.purpose, lane=f"farm:{args.host}",
+                      run_dir=local, deadline=args.deadline, pid=os.getpid())
+    h = all_hosts[args.host]
+    log(f"host {args.host}" + (" (auto: " + ", ".join(
+        f"{n} {'down' if s is None else str(sum(1 for x in s['slots'] if x['busy'])) + '/' + str(len(s['slots']))}"
+        for n, s in statuses.items()) + ")" if statuses else ""))
     # `host` stays this Mac: `pid` is this dispatcher, so the dashboard and `native_session.py gc`
     # can see a crashed farm.py and stop showing the job as running. The farm host is `farm_host`.
     records.update(job_id, lambda r: r.update(farm_host=args.host, log=str(local / "farm.log")))
@@ -264,7 +329,7 @@ def main(argv=None) -> int:
     st = sub.add_parser("status")
     st.add_argument("--host")
     s = sub.add_parser("submit")
-    s.add_argument("--host", required=True)
+    s.add_argument("--host", required=True, help="Host from farm_hosts.json, or auto")
     s.add_argument("--owner", required=True)
     s.add_argument("--purpose", required=True)
     s.add_argument("--rom", required=True)

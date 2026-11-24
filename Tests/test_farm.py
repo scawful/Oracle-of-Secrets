@@ -100,7 +100,64 @@ class LivePullerTests(unittest.TestCase):
             self.assertTrue(Path(seen["live_frame"]["image"]).exists())
 
 
+def status(busy, total, load=0.0, cpus=12):
+    return {"slots": [{"slot": n, "busy": n < busy} for n in range(total)], "load": [load], "cpus": cpus}
+
+
+class ChooseHostTests(unittest.TestCase):
+    def setUp(self):
+        self.farm = load("farm_test5", REPO / "Scripts/Farm/farm.py")
+
+    def test_most_free_slots_wins(self):
+        self.assertEqual(self.farm.choose_host({"mm": status(6, 8), "eva-02": status(1, 6)}, {}, {}), "eva-02")
+
+    def test_tie_goes_to_lower_load_per_cpu(self):
+        self.assertEqual(self.farm.choose_host({"mm": status(0, 4, load=6), "eva-02": status(0, 4, load=1)},
+                                               {}, {}), "eva-02")
+
+    def test_unreachable_host_skipped_and_none_when_all_down(self):
+        self.assertEqual(self.farm.choose_host({"mm": None, "eva-02": status(5, 6)}, {}, {}), "eva-02")
+        self.assertIsNone(self.farm.choose_host({"mm": None}, {}, {}))
+
+    def test_local_jobs_not_yet_on_a_slot_count_as_busy(self):
+        # mm reports 2 busy, but this Mac has 7 jobs heading there.
+        self.assertEqual(self.farm.choose_host({"mm": status(2, 8), "eva-02": status(0, 6)},
+                                               {}, {"mm": 7}), "eva-02")
+
+    def test_all_full_goes_to_biggest_host(self):
+        self.assertEqual(self.farm.choose_host({"mm": status(8, 8), "eva-02": status(6, 6)}, {}, {}), "mm")
+
+
 class SubmitRecordTests(unittest.TestCase):
+    def test_auto_spreads_a_burst_across_hosts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.environ["OOS_NATIVE_SESSIONS_DIR"] = str(Path(tmp) / "records")
+            try:
+                farm = load("farm_test6", REPO / "Scripts/Farm/farm.py")
+                farm.hosts = lambda: {"mm": {"slots": 2}, "eva-02": {"slots": 2}}
+                farm.host_status = lambda h: status(0, h["slots"])
+                rom = Path(tmp) / "t.sfc"
+                rom.write_bytes(b"rom")
+                picked = []
+
+                def fake_run_once(h, job, local, attempt, wait, log, host=""):
+                    picked.append(host)
+                    raise KeyboardInterrupt  # leave the record running, like a job in flight
+
+                farm.run_once = fake_run_once
+                farm.records.finish = lambda *a, **k: None
+                for n in range(4):
+                    args = farm.main.__globals__["argparse"].Namespace(
+                        command=["--", "true"], host="auto", owner="unit", purpose=f"burst{n}", rom=str(rom),
+                        battery=None, file=[], deadline=60, stall=30, wait=1, retries=0,
+                        run_dir=str(Path(tmp) / f"run{n}"), realtime=False)
+                    with self.assertRaises(KeyboardInterrupt):
+                        farm.cmd_submit(args)
+                self.assertEqual(sorted(picked), ["eva-02", "eva-02", "mm", "mm"])
+            finally:
+                os.environ.pop("OOS_NATIVE_SESSIONS_DIR", None)
+
+
     def test_record_keeps_dispatcher_host_so_a_dead_dispatcher_shows_orphaned(self):
         import socket
         with tempfile.TemporaryDirectory() as tmp:
