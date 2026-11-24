@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
+
+from planar_source import publish_artwork
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -143,20 +145,18 @@ def build_bytes() -> bytes:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--check", action="store_true", help="Verify col21_items.2bpp matches byte-exact")
+    ap.add_argument("--check", action="store_true", help="Validate the source size, or compare pixels with --from-builtin")
+    ap.add_argument("--out", type=Path, default=OUT_PATH)
+    ap.add_argument("--from-builtin", action="store_true", help="Use the original reference pixels instead of the edited artwork")
     args = ap.parse_args(argv)
 
-    data = build_bytes()
-    if args.check:
-        if not OUT_PATH.is_file() or OUT_PATH.read_bytes() != data:
-            print(f"STALE/MISSING: {OUT_PATH}", file=sys.stderr)
-            return 1
-        print(f"OK: {OUT_PATH} matches deterministic build ({len(data)} B, 11 tiles)")
-        return 0
-
-    OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    OUT_PATH.write_bytes(data)
-    print(f"Wrote {OUT_PATH} ({len(data)} B, 11 tiles)")
+    try:
+        artwork = publish_artwork(args.out, build_bytes(),
+                                  check=args.check, from_builtin=args.from_builtin)
+    except (OSError, ValueError) as error:
+        print(error, file=sys.stderr)
+        return 1
+    print(f"{args.out} ({len(artwork)} bytes, 11 menu tiles)")
     return 0
 
 

@@ -330,8 +330,16 @@ check_source_sprite_sheets() {
 run_check source_sprite_sheets 1 check_source_sprite_sheets
 
 # Prototype HUD icons preserve every unallocated tile in the editable base.
-run_check menu_icon_sheets 1 python3 "$repo_root/Scripts/Generate/menu_icon_overrides.py" \
-  --root "$repo_root" --base-rom "$base_rom" --check
+check_menu_icon_sheets() {
+  local menu_args=(--root "$repo_root" --base-rom "$base_rom")
+  if [[ -n "${YAZE_PROJECT_FILE:-}" && "${YAZE_PROJECT_CODE_FOLDER:-}" -ef "$repo_root" &&
+        "${YAZE_PROJECT_ROM:-}" -ef "$base_rom" ]]; then
+    # Build the saved pixels into the three derived HUD sheets of this project.
+    python3 "$repo_root/Scripts/Generate/menu_icon_overrides.py" "${menu_args[@]}" || return $?
+  fi
+  python3 "$repo_root/Scripts/Generate/menu_icon_overrides.py" "${menu_args[@]}" --check
+}
+run_check menu_icon_sheets 1 check_menu_icon_sheets
 
 # Audited dungeon BG overrides preserve every unallocated tile in the editable base.
 run_check dungeon_bg_sheets 1 python3 "$repo_root/Scripts/Generate/dungeon_bg_overrides.py" \

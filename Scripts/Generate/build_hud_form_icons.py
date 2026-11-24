@@ -26,6 +26,8 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
+
+from planar_source import publish_artwork
 import sys
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -450,25 +452,18 @@ def build_payload() -> bytes:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--check", action="store_true", help="Verify existing binary matches generator deterministically")
+    parser.add_argument("--check", action="store_true", help="Validate the source size, or compare pixels with --from-builtin")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
+    parser.add_argument("--from-builtin", action="store_true", help="Use the original reference pixels instead of the edited artwork")
     args = parser.parse_args()
 
-    payload = build_payload()
-    if args.check:
-        if not args.out.exists():
-            print(f"MISSING: {args.out}", file=sys.stderr)
-            return 1
-        cur = args.out.read_bytes()
-        if cur != payload:
-            print(f"DRIFT: {args.out} ({len(cur)} B) differs from deterministic build ({len(payload)} B)", file=sys.stderr)
-            return 1
-        print(f"OK: {args.out} matches deterministically ({len(payload)} B, 2 headers + {len(ACTION_ICONS)} form action icons)")
-        return 0
-
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_bytes(payload)
-    print(f"Wrote {args.out} ({len(payload)} B)")
+    try:
+        artwork = publish_artwork(args.out, build_payload(),
+                                  check=args.check, from_builtin=args.from_builtin)
+    except (OSError, ValueError) as error:
+        print(error, file=sys.stderr)
+        return 1
+    print(f"{args.out} ({len(artwork)} bytes, 2 headers and 14 action icons)")
     return 0
 
 

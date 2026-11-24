@@ -717,12 +717,21 @@ def load_palettes(rom_bytes: bytes) -> Dict[str, Dict[int, List[Tuple[int, int, 
     return out
 
 
+def read_blocks(path: Path, count: int) -> List[List[List[int]]]:
+    raw = path.read_bytes()
+    if len(raw) != count * 128:
+        raise ValueError(f"{path}: expected {count} 16x16 blocks, found {len(raw)} bytes")
+    return [decode_16x16_block(raw[i:i + 128]) for i in range(0, len(raw), 128)]
+
+
 def render_proof_png(pals: Dict[str, Dict[int, List[Tuple[int, int, int]]]], preview_path: Path) -> None:
     lw = pals["lw"]
     ab = pals["abyss"]
-    lw_b_raw = LW_BEETLE_4BPP.read_bytes()
-    lw_beetle = [decode_16x16_block(lw_b_raw[i * 128 : (i + 1) * 128]) for i in range(4)]
-    gbc_beetle = [GBC_BEETLE_UP0, GBC_BEETLE_UP1, GBC_BEETLE_RT0, GBC_BEETLE_RT1]
+    lw_beetle = read_blocks(LW_BEETLE_4BPP, 4)
+    gbc_beetle = read_blocks(OUT_ITEMS / "clockwork_beetle_gbc.4bpp", 4)
+    lw_hilts = read_blocks(OUT_ITEMS / "portal_rod_lw.4bpp", 15)[:4]
+    gbc_hilts = read_blocks(OUT_ITEMS / "portal_rod_gbc.4bpp", 15)[:4]
+    directions = ("Down", "Up", "Left", "Right")
 
     W, H = 980, 440
     canvas = Image.new("RGB", (W, H), (20, 24, 34))
@@ -741,14 +750,14 @@ def render_proof_png(pals: Dict[str, Dict[int, List[Tuple[int, int, int]]]], pre
 
     # Row 1: LW & GBC Updated Hilts (4 dirs each)
     draw.text((16, 44), "LW Updated Hilts (SP-4):", fill=(140, 220, 255))
-    for i, (nm, g) in enumerate([("Down", LW_HILT_DOWN), ("Up", LW_HILT_UP), ("Left", LW_HILT_LEFT), ("Right", LW_HILT_RIGHT)]):
+    for i, (nm, g) in enumerate(zip(directions, lw_hilts)):
         x = 20 + i * 110
         canvas.paste(grid_to_img(g, lw[4], (58, 118, 52), 5), (x, 66))
         canvas.paste(grid_to_img(g, lw[4], (58, 118, 52), 1), (x + 84, 66))
         draw.text((x, 152), f"LW {nm}", fill=(220, 232, 244))
 
     draw.text((500, 44), "GBC Updated Hilts (Abyss SP-4):", fill=(164, 244, 178))
-    for i, (nm, g) in enumerate([("Down", GBC_HILT_DOWN), ("Up", GBC_HILT_UP), ("Left", GBC_HILT_LEFT), ("Right", GBC_HILT_RIGHT)]):
+    for i, (nm, g) in enumerate(zip(directions, gbc_hilts)):
         x = 500 + i * 110
         canvas.paste(grid_to_img(g, ab[4], (112, 134, 52), 5), (x, 66))
         canvas.paste(grid_to_img(g, ab[4], (112, 134, 52), 1), (x + 84, 66))
@@ -774,13 +783,7 @@ def render_proof_png(pals: Dict[str, Dict[int, List[Tuple[int, int, int]]]], pre
     canvas.save(preview_path)
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Build Portal Rod V2 & GBC Beetle 4BPP assets.")
-    parser.add_argument("--preview", type=Path, default=None, help="Optional verification PNG path")
-    args = parser.parse_args()
-
-    rom_bytes = ROM_OOS.read_bytes()
-
+def builtin_artwork(rom_bytes: bytes) -> Dict[str, bytes]:
     lw_blocks = [
         LW_HILT_DOWN, LW_HILT_UP, LW_HILT_LEFT, LW_HILT_RIGHT,
         LW_PRONG_FLARE, LW_RETICLE_VALID, LW_RETICLE_INVALID,
@@ -817,22 +820,35 @@ def main() -> None:
     ee_gbc_bin = extract_vanilla_ee_16x16(ABYSS_SPR07_3BPP.read_bytes())
     assert len(ee_lw_bin) == 128 and len(ee_gbc_bin) == 128
 
-    (OUT_ITEMS / "portal_rod_lw.4bpp").write_bytes(lw_bin)
-    (OUT_ITEMS / "portal_rod_gbc.4bpp").write_bytes(gbc_bin)
-    (OUT_ITEMS / "clockwork_beetle_gbc.4bpp").write_bytes(beetle_bin)
-    (OUT_ITEMS / "portal_vanilla_ee_lw.4bpp").write_bytes(ee_lw_bin)
-    (OUT_ITEMS / "portal_vanilla_ee_gbc.4bpp").write_bytes(ee_gbc_bin)
+    return {
+        "portal_rod_lw.4bpp": lw_bin,
+        "portal_rod_gbc.4bpp": gbc_bin,
+        "clockwork_beetle_gbc.4bpp": beetle_bin,
+        "portal_vanilla_ee_lw.4bpp": ee_lw_bin,
+        "portal_vanilla_ee_gbc.4bpp": ee_gbc_bin,
+    }
 
-    print(f"Wrote portal_rod_lw.4bpp ({len(lw_bin)} B)")
-    print(f"Wrote portal_rod_gbc.4bpp ({len(gbc_bin)} B)")
-    print(f"Wrote clockwork_beetle_gbc.4bpp ({len(beetle_bin)} B)")
-    print(f"Wrote portal_vanilla_ee_lw.4bpp ({len(ee_lw_bin)} B) from 0x{lw_spr07_pc:06X}")
-    print(f"Wrote portal_vanilla_ee_gbc.4bpp ({len(ee_gbc_bin)} B)")
 
-    if args.preview is not None:
-        pals = load_palettes(rom_bytes)
-        render_proof_png(pals, args.preview)
-        print(f"Wrote preview: {args.preview}")
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Validate the edited Portal Rod and Beetle art or initialize their source files.")
+    parser.add_argument("--preview", type=Path, help="Render the current source artwork")
+    parser.add_argument("--rom", type=Path, default=ROM_OOS, help="Compiled ROM supplying palettes and the LW restore tile")
+    parser.add_argument("--from-builtin", action="store_true", help="Restore reference pixels to all five files")
+    args = parser.parse_args()
+    blocks = {"portal_rod_lw.4bpp": 15, "portal_rod_gbc.4bpp": 15,
+              "clockwork_beetle_gbc.4bpp": 4, "portal_vanilla_ee_lw.4bpp": 1,
+              "portal_vanilla_ee_gbc.4bpp": 1}
+    targets = {name: OUT_ITEMS / name for name in blocks}
+    missing = [name for name, path in targets.items() if not path.exists()]
+    if args.from_builtin or missing:
+        reference = builtin_artwork(args.rom.read_bytes())
+        for name in (targets if args.from_builtin else missing):
+            targets[name].write_bytes(reference[name])
+    for name, path in targets.items():
+        read_blocks(path, blocks[name])
+    if args.preview:
+        render_proof_png(load_palettes(args.rom.read_bytes()), args.preview)
+    print("Validated both Portal Rod sheets, both restore tiles and the GBC Beetle.")
 
 
 if __name__ == "__main__":

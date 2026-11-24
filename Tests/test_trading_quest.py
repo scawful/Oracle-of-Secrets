@@ -168,6 +168,8 @@ def assemble_trading_fixture() -> tuple[bytes, dict[str, int], dict[str, list[in
     menu_v5_ext = (ROOT / "Menu" / "menu_v5_ext.asm").read_text(encoding="utf-8")
     menu_map_names = (ROOT / "Menu" / "menu_map_names.asm").read_text(encoding="utf-8")
     menu_journal = (ROOT / "Menu" / "menu_journal.asm").read_text(encoding="utf-8")
+    ownership = (ROOT / "Core" / "oosx_expansion.asm").read_text(encoding="utf-8")
+    receipt_masks = ownership.split("OOSX_ItemReceiptMasks:\n", 1)[1].split("assert pc()", 1)[0]
 
     draw_bg_block = extract_block(menu_draw, "Menu_DrawBackground")
     map_travel_draw_block = extract_block(menu_map_travel, "MenuMapTravel_Draw")
@@ -201,6 +203,10 @@ JournalIconChrCache  = $7EC87E
 HudBufferDirty       = $7EC870
 
 org $2D8000
+OOSX_ItemReceiptMasks:
+{receipt_masks}
+{extract_block(ownership, "OOSD_CheckBigKey_Long")}
+{extract_block(ownership, "OOSD_CheckCompass_Long")}
 menu_frame:
   incbin "{ROOT / 'Menu' / 'tilemaps' / 'menu_frame.tilemap'}"
 {draw_bg_block}

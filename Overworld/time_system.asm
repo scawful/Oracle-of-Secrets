@@ -384,18 +384,14 @@ endif
 ; Tile $015: Majora's Mask-inspired 8x8 Sun (Pal 5 gold) or Crescent Moon (Pal 3 blue/silver).
 HUD_StripAndSunTiles:
 HUD_StripTile:
-  db $00, $00, $00, $00, $00, $00, $00, $00
-  db $FF, $FF, $00, $FF, $FF, $00, $00, $FF
+  incbin "Menu/gfx/hud_clock.2bpp":$0..$10
 HUD_SunTile:
-  db $28, $38, $28, $7C, $C6, $BA, $01, $FF
-  db $C6, $BA, $2A, $7E, $28, $38, $10, $10
+  incbin "Menu/gfx/hud_clock.2bpp":$10..$20
 
 HUD_StripAndMoonTiles:
-  db $00, $00, $00, $00, $00, $00, $00, $00
-  db $FF, $FF, $00, $FF, $FF, $00, $00, $FF
+  incbin "Menu/gfx/hud_clock.2bpp":$0..$10
 HUD_MoonTile:
-  db $38, $38, $4C, $74, $98, $E8, $98, $E8
-  db $98, $E8, $9E, $E6, $42, $7E, $3C, $3C
+  incbin "Menu/gfx/hud_clock.2bpp":$20..$30
 assert (HUD_StripAndSunTiles>>16) == (HUD_StripAndMoonTiles>>16)
 
 if defined("ENABLE_HORSE_FORM")
@@ -404,11 +400,9 @@ if !ENABLE_HORSE_FORM == 1
 ; Full Top ($0149, Pal 7 emerald leaf) + Full Bot ($014A, Pal 2 warm amber body)
 ; Empty Top ($0142, Pal 4 grey leaf) + Empty Bot ($0143, Pal 4 shaded grey silhouette)
 Horse_CarrotFullChr:
-  db $00,$00,$00,$00,$00,$00,$0A,$0A, $1F,$15,$2E,$32,$3C,$24,$7C,$64
-  db $5E,$62,$5E,$6A,$7C,$44,$58,$68, $70,$50,$60,$60,$00,$00,$00,$00
+  incbin "Menu/gfx/horse_carrots.2bpp":$0..$20
 Horse_CarrotEmptyChr:
-  db $00,$00,$00,$00,$00,$00,$0A,$0A, $1F,$15,$3E,$22,$3C,$24,$7C,$64
-  db $7E,$42,$66,$42,$6C,$44,$78,$48, $70,$50,$60,$60,$00,$00,$00,$00
+  incbin "Menu/gfx/horse_carrots.2bpp":$20..$40
 assert pc()-Horse_CarrotFullChr == 64
 assert (Horse_CarrotFullChr>>16) == (Horse_CarrotEmptyChr>>16)
 endif

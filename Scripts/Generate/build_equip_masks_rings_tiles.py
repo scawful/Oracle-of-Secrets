@@ -22,6 +22,8 @@ import argparse
 import sys
 from pathlib import Path
 
+from planar_source import publish_artwork
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OUT = REPO_ROOT / "Data/graphics/items/equip_masks_rings.2bpp"
 
@@ -216,19 +218,16 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--from-builtin", action="store_true", help="Use the original reference pixels instead of the edited artwork")
     args = parser.parse_args(argv)
 
-    meta, payload = build_tiles_bytes()
-    if args.check:
-        if not args.out.is_file() or args.out.read_bytes() != payload:
-            print(f"[!] Stale or missing {args.out}", file=sys.stderr)
-            return 1
-        print(f"[+] Verified {args.out} ({len(meta)} tiles, {len(payload)} bytes).")
-        return 0
-
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_bytes(payload)
-    print(f"[+] Wrote {args.out} ({len(meta)} tiles, {len(payload)} bytes).")
+    try:
+        artwork = publish_artwork(args.out, build_tiles_bytes()[1],
+                                  check=args.check, from_builtin=args.from_builtin)
+    except (OSError, ValueError) as error:
+        print(error, file=sys.stderr)
+        return 1
+    print(f"{args.out} ({len(artwork)} bytes, 17 mask and ring tiles)")
     return 0
 
 

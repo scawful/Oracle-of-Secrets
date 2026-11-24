@@ -658,17 +658,14 @@ assert pc()-TradingQuest_HudIconTable == (!TradeStep_Max+1)*8, "TradingQuest_Hud
 ; cover, crisp arched white parchment pages, sepia script lines, dark spine).
 ; Dynamically streamed to reclaimed blank-pendant tiles $121/$122/$13B/$13C.
 JournalBook_IconChr:
-  db $FF,$FF,$FF,$FF,$C3,$FF,$C1,$BE,$DD,$A3,$C1,$BF,$DD,$A3,$C1,$BF ; TL $121
-  db $FF,$FF,$FF,$FF,$C3,$FF,$83,$7D,$BB,$C5,$83,$FD,$BB,$C5,$83,$FD ; TR $122
-  db $DD,$A3,$C1,$BF,$C1,$BE,$C3,$BD,$FF,$81,$FF,$80,$FF,$F8,$FF,$FF ; BL $13B
-  db $BB,$C5,$83,$FD,$83,$7D,$C3,$BD,$FF,$81,$FF,$01,$FF,$1F,$FF,$FF ; BR $13C
+  incbin "../Data/graphics/items/journal_book.2bpp"
 assert pc()-JournalBook_IconChr == 64, "JournalBook_IconChr size mismatch"
 
 ; Crisp 16-byte 2bpp '!' exclamation glyph matching HUD font ($150-$179: index-2
 ; foreground on opaque index-3 black, 2px stroke rows 0..3 + 2x2 dot rows 5..6).
 ; Dynamically streamed to unused blank tile $111 (VRAM $7888) once per menu open.
 JournalBang_Chr:
-  db $CF,$FF,$CF,$FF,$CF,$FF,$CF,$FF,$FF,$FF,$CF,$FF,$CF,$FF,$FF,$FF ; '!' $111
+  incbin "../Data/graphics/items/journal_bang.2bpp"
 assert pc()-JournalBang_Chr == 16, "JournalBang_Chr size mismatch"
 
 ; ---------------------------------------------------------
@@ -756,110 +753,12 @@ pulltable
 ; ---------------------------------------------------------
 ; Menu & Journal Trade 2bpp CHR (opaque jet-black index-3 corners: zero overworld bleed)
 TradingQuest_DynIconChr:
-  ; $01 YOSHI DOLL (Authentic 16x16 Link's Awakening DX, Pal 7 Green/White)
-  db $FF,$FF,$FF,$FF,$FE,$FF,$FF,$E7,$FF,$C1,$FF,$C0,$FF,$C1,$FE,$E7 ; TL $104
-  db $FF,$FF,$FF,$FF,$5F,$FF,$6F,$BF,$7F,$9F,$EF,$1F,$7F,$9F,$7F,$BF ; TR $105
-  db $F8,$FF,$FD,$FE,$FF,$F9,$FE,$FB,$FC,$FF,$FF,$FE,$FC,$FF,$FF,$FF ; BL $114
-  db $FF,$7F,$FF,$77,$F7,$5F,$F7,$6F,$E7,$1F,$CF,$7F,$FF,$3F,$FF,$FF ; BR $115
-  ; $02 VELVET CLOAK (Pal 1)
-  db $F8,$FF,$F6,$F9,$FC,$F3,$FD,$E2,$FE,$E1,$FF,$C0,$FF,$C2,$FF,$C4 ; TL $104
-  db $1F,$FF,$6F,$9F,$3F,$CF,$BF,$47,$7F,$87,$FF,$03,$FF,$43,$FF,$23 ; TR $105
-  db $FF,$88,$FE,$89,$FF,$80,$FF,$84,$FF,$88,$CF,$F8,$C7,$FC,$E7,$FF ; BL $114
-  db $FF,$11,$7F,$91,$FF,$01,$FF,$21,$FF,$11,$F3,$1F,$E3,$3F,$E7,$FF ; BR $115
-  ; $03 POCKET WATCH (Pal 2)
-  db $FF,$FC,$FF,$FB,$FF,$FC,$FE,$FD,$FF,$F0,$F8,$E7,$F1,$CF,$E1,$DF ; TL $104
-  db $FF,$3F,$FF,$DF,$FF,$3F,$7F,$BF,$FF,$0F,$1F,$E7,$8F,$F3,$87,$FB ; TR $105
-  db $E1,$DF,$E0,$DF,$E0,$DF,$F0,$CF,$F8,$E7,$FF,$F0,$FF,$FC,$FF,$FF ; BL $114
-  db $E7,$FB,$67,$FB,$07,$FB,$0F,$F3,$1F,$E7,$FF,$0F,$FF,$3F,$FF,$FF ; BR $115
-  ; $04 GHOST SHROOM (Pal 3)
-  db $F8,$FF,$E3,$FC,$CE,$F1,$B2,$CD,$A1,$DE,$E1,$9E,$F3,$8C,$FF,$C0 ; TL $104
-  db $1F,$FF,$C7,$3F,$73,$8F,$4D,$B3,$85,$7B,$87,$79,$CF,$31,$FF,$03 ; TR $105
-  db $F8,$FF,$F8,$FF,$F9,$FE,$F9,$FE,$F8,$FF,$F0,$FF,$F8,$F7,$FF,$F8 ; BL $114
-  db $1F,$FF,$1F,$FF,$9F,$7F,$9F,$7F,$1F,$FF,$0F,$FF,$1F,$EF,$FF,$1F ; BR $115
-  ; $05 CHATEAU BREW (Pal 1)
-  db $FC,$FF,$FD,$FE,$FC,$FF,$FF,$FC,$FE,$FD,$FE,$F9,$FC,$F3,$F9,$E6 ; TL $104
-  db $3F,$FF,$BF,$7F,$3F,$FF,$FF,$3F,$FF,$3F,$FF,$1F,$FF,$0F,$FF,$07 ; TR $105
-  db $FB,$E4,$FE,$E1,$FC,$E3,$FC,$E3,$FE,$E1,$FF,$E0,$FF,$F0,$FF,$F8 ; BL $114
-  db $FF,$07,$1F,$E7,$CF,$37,$CF,$37,$1F,$E7,$FF,$07,$FF,$0F,$FF,$1F ; BR $115
-  ; $06 SECRET DIARY (Pal 1)
-  db $FF,$FF,$F0,$FF,$EF,$F0,$DE,$E1,$DC,$E3,$DC,$E3,$DE,$E1,$DF,$E0 ; TL $104
-  db $FF,$FF,$07,$FF,$FB,$07,$3D,$C3,$1D,$E3,$9D,$63,$3D,$C3,$FD,$03 ; TR $105
-  db $DC,$E3,$DF,$E0,$DF,$E0,$C0,$FF,$DF,$E0,$E0,$FF,$F9,$FF,$FB,$FF ; BL $114
-  db $1D,$E3,$FD,$03,$FD,$03,$01,$FF,$FB,$07,$07,$FF,$FF,$FF,$FF,$FF ; BR $115
-  ; $07 LOST MELODY (Pal 5)
-  db $FF,$FF,$FC,$FF,$F8,$FF,$F9,$FE,$F9,$FF,$F9,$FF,$F9,$FF,$F9,$FF ; TL $104
-  db $FF,$FF,$03,$FF,$03,$FF,$F3,$0F,$F3,$FF,$F3,$FF,$F3,$FF,$F3,$FF ; TR $105
-  db $E1,$FF,$C1,$FF,$89,$F7,$99,$E7,$FF,$C3,$FF,$FF,$DF,$FF,$FF,$FF ; BL $114
-  db $C3,$FF,$83,$FF,$13,$EF,$33,$CF,$FF,$87,$FF,$FF,$F7,$FF,$FF,$FF ; BR $115
-  ; $08 OWL QUILL (Pal 2)
-  db $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FE,$FF,$FC,$FF,$F9,$FE,$F2,$FD ; TL $104
-  db $E1,$FF,$C1,$FF,$89,$F7,$13,$EF,$27,$DF,$4F,$BF,$1F,$FF,$3F,$FF ; TR $105
-  db $E4,$FB,$F9,$E6,$F3,$CD,$F7,$CB,$FF,$8F,$DF,$BF,$7F,$FF,$FF,$FF ; BL $114
-  db $FF,$7F,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF ; BR $115
-  ; $09 MOTH LANTERN (Pal 2)
-  db $FF,$FC,$FF,$FB,$FF,$F0,$FC,$E3,$FC,$EF,$FA,$CF,$F8,$DF,$F8,$DF ; TL $104
-  db $FF,$3F,$FF,$DF,$FF,$0F,$3F,$C7,$3F,$F7,$5F,$F3,$1F,$FB,$1F,$FB ; TR $105
-  db $FA,$DF,$FC,$CF,$FE,$ED,$FF,$E0,$FF,$F0,$F8,$E7,$FF,$F0,$FF,$FF ; BL $114
-  db $5F,$FB,$3F,$F3,$7F,$B7,$FF,$07,$FF,$0F,$1F,$E7,$FF,$0F,$FF,$FF ; BR $115
-  ; $0A SECRETS SEAL (Pal 5)
-  db $F8,$FF,$E7,$F8,$DE,$E1,$DC,$E3,$BD,$C2,$B9,$C6,$B3,$CF,$A1,$DF ; TL $104
-  db $1F,$FF,$E7,$1F,$7B,$87,$3B,$C7,$BD,$43,$9D,$63,$CD,$F3,$85,$FB ; TR $105
-  db $AD,$D3,$C1,$FF,$DF,$E0,$EE,$F1,$F3,$FC,$F8,$FF,$FE,$FD,$FF,$FF ; BL $114
-  db $B5,$CB,$83,$FF,$FB,$07,$77,$8F,$CF,$3F,$1F,$FF,$7F,$BF,$FF,$FF ; BR $115
+  incbin "../Data/graphics/items/trade_menu_icons.2bpp"
 assert pc()-TradingQuest_DynIconChr == (!TradeStep_Max)*64, "TradingQuest_DynIconChr size mismatch"
 
 ; Gameplay HUD Trade 2bpp CHR (transparent index-0 corners: floats cleanly over overworld)
 TradingQuest_HudIconChr:
-  ; $01 YOSHI DOLL (Authentic 16x16 Link's Awakening DX, Pal 7 Green/White)
-  db $00,$00,$01,$01,$1A,$1B,$3F,$27,$7F,$41,$7F,$40,$7F,$41,$3E,$27 ; TL $104
-  db $00,$00,$80,$80,$50,$F0,$60,$B0,$78,$98,$E8,$18,$70,$90,$70,$B0 ; TR $105
-  db $18,$1F,$05,$06,$0F,$09,$0E,$0B,$04,$07,$03,$02,$04,$07,$07,$07 ; BL $114
-  db $C0,$40,$FC,$74,$F4,$5C,$F4,$6C,$E4,$1C,$C8,$78,$F0,$30,$E0,$E0 ; BR $115
-  ; $02 VELVET CLOAK (Pal 1)
-  db $00,$07,$06,$09,$0C,$03,$1D,$02,$1E,$01,$3F,$00,$3F,$02,$3F,$04 ; TL $104
-  db $00,$E0,$60,$90,$30,$C0,$B8,$40,$78,$80,$FC,$00,$FC,$40,$FC,$20 ; TR $105
-  db $7F,$08,$7E,$09,$7F,$00,$7F,$04,$7F,$08,$0F,$38,$07,$3C,$00,$18 ; BL $114
-  db $FE,$10,$7E,$90,$FE,$00,$FE,$20,$FE,$10,$F0,$1C,$E0,$3C,$00,$18 ; BR $115
-  ; $03 POCKET WATCH (Pal 2)
-  db $03,$00,$04,$00,$03,$00,$02,$01,$0F,$00,$18,$07,$31,$0F,$21,$1F ; TL $104
-  db $C0,$00,$20,$00,$C0,$00,$40,$80,$F0,$00,$18,$E0,$8C,$F0,$84,$F8 ; TR $105
-  db $21,$1F,$20,$1F,$20,$1F,$30,$0F,$18,$07,$0F,$00,$03,$00,$00,$00 ; BL $114
-  db $E4,$F8,$64,$F8,$04,$F8,$0C,$F0,$18,$E0,$F0,$00,$C0,$00,$00,$00 ; BR $115
-  ; $04 GHOST SHROOM (Pal 3)
-  db $00,$07,$03,$1C,$0E,$31,$32,$4D,$21,$5E,$61,$1E,$73,$0C,$3F,$00 ; TL $104
-  db $00,$E0,$C0,$38,$70,$8C,$4C,$B2,$84,$7A,$86,$78,$CE,$30,$FC,$00 ; TR $105
-  db $18,$1F,$00,$07,$01,$06,$01,$06,$00,$07,$00,$0F,$08,$07,$07,$00 ; BL $114
-  db $18,$F8,$00,$E0,$80,$60,$80,$60,$00,$E0,$00,$F0,$10,$E0,$E0,$00 ; BR $115
-  ; $05 CHATEAU BREW (Pal 1)
-  db $00,$03,$01,$02,$00,$03,$03,$00,$02,$01,$06,$01,$0C,$03,$19,$06 ; TL $104
-  db $00,$C0,$80,$40,$00,$C0,$C0,$00,$C0,$00,$E0,$00,$F0,$00,$F8,$00 ; TR $105
-  db $1B,$04,$1E,$01,$1C,$03,$1C,$03,$1E,$01,$1F,$00,$0F,$00,$07,$00 ; BL $114
-  db $F8,$00,$18,$E0,$C8,$30,$C8,$30,$18,$E0,$F8,$00,$F0,$00,$E0,$00 ; BR $115
-  ; $06 SECRET DIARY (Pal 1)
-  db $00,$00,$00,$0F,$0F,$10,$1E,$21,$1C,$23,$1C,$23,$1E,$21,$1F,$20 ; TL $104
-  db $00,$00,$00,$F8,$F8,$04,$3C,$C2,$1C,$E2,$9C,$62,$3C,$C2,$FC,$02 ; TR $105
-  db $1C,$23,$1F,$20,$1F,$20,$00,$3F,$1F,$20,$00,$1F,$00,$06,$00,$04 ; BL $114
-  db $1C,$E2,$FC,$02,$FC,$02,$00,$FE,$F8,$04,$00,$F8,$00,$00,$00,$00 ; BR $115
-  ; $07 LOST MELODY (Pal 5)
-  db $00,$00,$00,$03,$00,$07,$01,$06,$00,$06,$00,$06,$00,$06,$00,$06 ; TL $104
-  db $00,$00,$00,$FC,$00,$FC,$F0,$0C,$00,$0C,$00,$0C,$00,$0C,$00,$0C ; TR $105
-  db $00,$1E,$00,$3E,$08,$76,$18,$66,$3C,$00,$00,$00,$00,$20,$00,$00 ; BL $114
-  db $00,$3C,$00,$7C,$10,$EC,$30,$CC,$78,$00,$00,$00,$00,$08,$00,$00 ; BR $115
-  ; $08 OWL QUILL (Pal 2)
-  db $00,$00,$00,$00,$00,$00,$00,$00,$00,$01,$00,$03,$01,$06,$02,$0D ; TL $104
-  db $00,$1E,$00,$3E,$08,$76,$10,$EC,$20,$D8,$40,$B0,$00,$E0,$00,$C0 ; TR $105
-  db $04,$1B,$19,$06,$32,$0C,$34,$08,$70,$00,$40,$20,$00,$80,$00,$00 ; BL $114
-  db $80,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00 ; BR $115
-  ; $09 MOTH LANTERN (Pal 2)
-  db $03,$00,$04,$00,$0F,$00,$1C,$03,$10,$03,$32,$07,$20,$07,$20,$07 ; TL $104
-  db $C0,$00,$20,$00,$F0,$00,$38,$C0,$08,$C0,$4C,$E0,$04,$E0,$04,$E0 ; TR $105
-  db $22,$07,$30,$03,$12,$01,$1F,$00,$0F,$00,$18,$07,$0F,$00,$00,$00 ; BL $114
-  db $44,$E0,$0C,$C0,$48,$80,$F8,$00,$F0,$00,$18,$E0,$F0,$00,$00,$00 ; BR $115
-  ; $0A SECRETS SEAL (Pal 5)
-  db $00,$07,$07,$18,$1E,$21,$1C,$23,$3D,$42,$39,$46,$30,$4C,$20,$5E ; TL $104
-  db $00,$E0,$E0,$18,$78,$84,$38,$C4,$BC,$42,$9C,$62,$0C,$32,$04,$7A ; TR $105
-  db $2C,$52,$00,$3E,$1F,$20,$0E,$11,$03,$0C,$00,$07,$02,$01,$00,$00 ; BL $114
-  db $34,$4A,$00,$7C,$F8,$04,$70,$88,$C0,$30,$00,$E0,$40,$80,$00,$00 ; BR $115
+  incbin "../Data/graphics/items/trade_hud_icons.2bpp"
 assert pc()-TradingQuest_HudIconChr == (!TradeStep_Max)*64, "TradingQuest_HudIconChr size mismatch"
 
 TradingQuest_BankEnd:
