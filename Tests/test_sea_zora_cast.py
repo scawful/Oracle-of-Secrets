@@ -45,6 +45,7 @@ import apply_lane_c_wisdom_coast_20261121 as proposal  # noqa: E402
 SPR_Y, SPR_X, SPR_YH, SPR_XH = 0x0D00, 0x0D10, 0x0D20, 0x0D30
 SPR_ACTION, SPR_FRAME, SPR_MISCA, SPR_MISCB = 0x0D80, 0x0D90, 0x0DA0, 0x0DB0
 SPR_STATE, SPR_SUBTYPE, SPR_PROPS0 = 0x0DD0, 0x0E30, 0x0E40
+SPR_DEFL, SPR_TILEDIE, SPR_MISCE = 0x0CAA, 0x0B6B, 0x0EB0
 ROOM = 0x00A0
 CAM_X, CAM_Y = 0x00E2, 0x00E8
 LINK_Y, LINK_X = 0x0020, 0x0022
@@ -105,6 +106,7 @@ incsrc "Core/sprite_macros.asm"
 incsrc "Sprites/sprite_registry_ids.asm"
 
 ROOM        = $A0
+ROOMH       = $A1
 INDOORS     = $1B
 WORLDFLAG   = $7E0FFF
 LASTSPRSET3 = $7EC2FF
@@ -112,6 +114,7 @@ PALB_SPR5A  = $7EC4A0
 PAL_SPR5A   = $7EC6A0
 PALB_SPR6A  = $7EC4C0
 PAL_SPR6A   = $7EC6C0
+ChurchCast_Gfx = $008000
 
 Sprite_CheckActive              = $30FE00
 LoadDayNightPaletteEffect       = $30FE20
@@ -130,6 +133,10 @@ Link_ReceiveItem                = $30FE6C
 Sprite_Move                     = $30FE70
 Sprite_BounceFromTileCollision  = $30FE74
 MagicRing_GrantUnfound          = $30FE78
+EonJabu_Route                   = $30FE80
+EonJabu_ElderTalk               = $30FE84
+EonJabu_PrepareVillageActor     = $30FE88
+EonJabu_ResidentTalk            = $30FE8C
 
 org $30FE40 : CLC : RTL
 org $30FE50 : CLC : RTL
@@ -139,6 +146,10 @@ org $30FE6C : RTL
 org $30FE70 : RTL
 org $30FE74 : RTL
 org $30FE78 : RTL
+org $30FE80 : CLC : RTL
+org $30FE84 : CLC : RTL
+org $30FE88 : CLC : RTL
+org $30FE8C : CLC : RTL
 
 org $308000
 incsrc "Core/sprite_new_table.asm"
@@ -204,6 +215,11 @@ def build_rom() -> tuple[bytes, dict[str, int], str]:
         buf[lorom_pc(0x05CCD8):lorom_pc(0x05CCDD)] = bytes([0xA0, 0x0C, 0x20, 0x60, 0xB1])
         buf[lorom_pc(0x05D195):lorom_pc(0x05D19A)] = bytes([0xA0, 0x0C, 0x20, 0x60, 0xB1])
         buf[lorom_pc(0x05BD81):lorom_pc(0x05BD86)] = bytes([0xBD, 0xC0, 0x0D, 0x85, 0x06])
+        buf[lorom_pc(0x05CBE9):lorom_pc(0x05CBED)] = bytes([0x22, 0x5E, 0xEB, 0x06])
+        buf[lorom_pc(0x05CC6E):lorom_pc(0x05CC72)] = bytes([0x22, 0x5E, 0xEB, 0x06])
+        buf[lorom_pc(0x05CBF6):lorom_pc(0x05CBFA)] = bytes([0x22, 0x21, 0xF1, 0x06])
+        buf[lorom_pc(0x05CC7B):lorom_pc(0x05CC7F)] = bytes([0x22, 0x21, 0xF1, 0x06])
+        buf[lorom_pc(0x06E812):lorom_pc(0x06E819)] = bytes([0xDA, 0xBB, 0xBF, 0xCF, 0xF6, 0x1D, 0xFA])
         rom.write_bytes(buf)
         res = subprocess.run(
             [asar, "--no-title-check", "-I" + str(ROOT), "--symbols=wla",
@@ -447,7 +463,10 @@ class SeaZoraCastTests(unittest.TestCase):
         expected_4bpp = (ROOT / "Data/graphics/npcs/sea_zora_cast.4bpp").read_bytes()
         self.assertEqual(bytes(self.rom[gfx_pc : gfx_pc + 2048]), expected_4bpp)
         ow_tbl_pc = lorom_pc(self.labels["SeaZoraCast_OwAreaTable"])
-        self.assertTrue(all(b == 0xFF for b in self.rom[ow_tbl_pc : ow_tbl_pc + 64]))
+        # Active Sentinel ($A6 -> $0A at $0E70,$0B70), rest $FF
+        self.assertEqual(bytes(self.rom[ow_tbl_pc : ow_tbl_pc + 7]),
+                         bytes([0xA6, SUB_SENTINEL, 0x00, 0x70, 0x0E, 0x70, 0x0B]))
+        self.assertTrue(all(b == 0xFF for b in self.rom[ow_tbl_pc + 7 : ow_tbl_pc + 64]))
 
     def test_nmi_8_stage_dma_and_slot1_mutual_exclusion(self):
         h = self.make_h()
@@ -622,6 +641,47 @@ class SeaZoraCastTests(unittest.TestCase):
         h.run_jsl(self.labels["Sprite_Zora_Prep"], x=0)
         self.assertEqual(h.get(SPR_SUBTYPE), 0)
         self.assertEqual(h.get(SZ_VRAM_STATE), 0x00)
+
+        # 1b) Live OW table row for SW $A6 Sentinel dispatches automatically ($B5 untouched for Q246)
+        #     Both Sprite_Zora_Prep and registered Sprite_ZoraPrincess_Prep survive $7EF302 != 0.
+        h.put(0x8A, 0xA6)
+        h.put(SPR_SUBTYPE, 0)
+        h.set_spr_pos(0x0E70, 0x0B70, slot=0)
+        h.run_jsl(self.labels["Sprite_Zora_Prep"], x=0)
+        self.assertEqual(h.get(SPR_SUBTYPE), SUB_SENTINEL)
+        self.assertEqual(h.get(SZ_VRAM_STATE), 0x80)
+
+        for zora_done in (0x00, 0x01):
+            h.put(SZ_VRAM_STATE, 0x00)
+            h.put(0x7EF302, zora_done)
+            h.put(SPR_STATE + 3, 0x09)
+            h.put(SPR_SUBTYPE + 3, 0)
+            h.put(SPR_DEFL + 3, 0xAA)
+            h.put(SPR_TILEDIE + 3, 0x55)
+            h.put(SPR_MISCE + 3, 0x77)
+            h.set_spr_pos(0x0E70, 0x0B70, slot=3)
+            h.run_jsl(self.labels["Sprite_ZoraPrincess_Prep"], x=3)
+            self.assertEqual(h.get(SPR_STATE + 3), 0x09)
+            self.assertEqual(h.get(SPR_SUBTYPE + 3), SUB_SENTINEL)
+            self.assertEqual(h.get(SZ_VRAM_STATE), 0x80)
+            self.assertEqual(h.get(SPR_DEFL + 3), 0x00)
+            self.assertEqual(h.get(SPR_TILEDIE + 3), 0x00)
+            self.assertEqual(h.get(SPR_MISCE + 3), 0x00)
+
+        # Unlisted OW $90 still passes through Sprite_ZoraPrincess_Prep intact
+        h.put(SZ_VRAM_STATE, 0x00)
+        h.put(0x7EF302, 0x00)
+        h.put(0x8A, 0x90)
+        h.put(SPR_STATE + 3, 0x09)
+        h.put(SPR_SUBTYPE + 3, 0)
+        h.set_spr_pos(0x0180, 0x0240, slot=3)
+        h.run_jsl(self.labels["Sprite_ZoraPrincess_Prep"], x=3)
+        self.assertEqual(h.get(SPR_STATE + 3), 0x09)
+        self.assertEqual(h.get(SPR_SUBTYPE + 3), 0)
+        self.assertEqual(h.get(SZ_VRAM_STATE), 0x00)
+
+        h.put(SZ_VRAM_STATE, 0x00)
+        h.put(0x8A, 0x90)
 
         # 2) Patch OW table in disposable ROM copy with Swimmer bit ($80 | facing=1)
         tbl_pc = lorom_pc(self.labels["SeaZoraCast_OwAreaTable"])

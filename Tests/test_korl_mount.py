@@ -67,6 +67,7 @@ from _lakesnes_cache import load_lakesnes_lib  # noqa: E402
 
 STUB_SWIM_CONTINUE = 0x07E4D3
 STUB_RESET_SWIM = 0x07983A
+STUB_BOW_SPLASH = 0x0998FC
 
 # Exact KORL WRAM / SRAM addresses matching Masks/korl_mount.asm
 KORL_MOUNTED = 0x7FF3D4
@@ -232,6 +233,8 @@ org ${STUB_RESET_SWIM:06X}
   RTL
 org ${STUB_GET_TILE_ATTR:06X}
   SEP #$30 : RTL
+org ${STUB_BOW_SPLASH:06X}
+  RTL
 
 org $53E800
   RTS
@@ -297,12 +300,14 @@ class KorlFixture(VBlankBudgetFixture):
         self.tile_fn = lambda x, y: 0x08  # default: ALTTP deep water ($08)
         self.daynight_fn = lambda color, off: color  # default: midday (identity tint)
         self.reset_swim_calls = 0
+        self.splash_calls: list[tuple[int, int]] = []
         self.dma_reads: list[tuple[int, int, int, int]] = []
         self.stubs.update({
             STUB_SWIM_CONTINUE: "swim_continue",
             STUB_RESET_SWIM: "reset_swim",
             STUB_GET_TILE_ATTR: "get_tile_attr",
             STUB_LOAD_DAYNIGHT: "load_daynight",
+            STUB_BOW_SPLASH: "bow_splash",
         })
 
     def _write_mmio(self, off: int, val: int) -> None:
@@ -364,6 +369,9 @@ class KorlFixture(VBlankBudgetFixture):
             # Execute RTL at $008830 (after SEP #$30)
             c.pc = (STUB_GET_TILE_ATTR & 0xFFFF) + 2
             return True
+        if name == "bow_splash":
+            self.splash_calls.append((c.a & 0xFF, c.y & 0xFF))
+            return False
         if name == "load_daynight":
             tinted = self.daynight_fn(c.a & 0xFFFF, c.x & 0xFFFF)
             c.a = tinted & 0xFFFF
@@ -1145,6 +1153,39 @@ class TestKorlMount(unittest.TestCase):
         self.assertEqual(fx.get(HORSE_UPLOADED_FRAME), 8)
         self.assertEqual(sum(sz for *_, sz in fx.dma_writes), 960)
         self.assertEqual(len(fx.deku_wings_calls), 1)
+
+    def test_mount_clears_sea_current_and_throttled_bow_spray(self):
+        # 1) Mounting KORL clears any stale !SeaCurrentDir ($0AB9) immediately
+        fx = self.make_fx()
+        fx.put(KORL_UNLOCKED, 0x01)
+        fx.put(0x10, 0x09)
+        fx.put(0x11, 0x00)
+        fx.put(0x1B, 0x00)
+        fx.put(0x5D, 0x04)
+        fx.put(0x02B2, 0x00)
+        fx.put(0x0AB9, 0x03)
+        fx.word(0x22, 0x0220)
+        fx.word(0x20, 0x0190)
+        fx.run_jsl("KORL_Mount", mf=True, xf=True)
+        self.assertEqual(fx.get(KORL_MOUNTED), 1)
+        self.assertEqual(fx.get(0x0AB9), 0x00)
+
+        # 2) Bow spray emits #$15 only every 8th AnimTimer wrap when $03F1|$03F2 != 0 & $10 == #$09
+        fx.put(0x03F1, 0x00)
+        fx.put(0x03F2, 0x01)
+        fx.put(KORL_ANIM_TIMER, 0x00)
+        fx.splash_calls.clear()
+        for _ in range(16):
+            fx.run_jsl("KORL_FrameTick", mf=True, xf=True)
+        self.assertEqual(fx.splash_calls, [(0x15, 0x00), (0x15, 0x00)])
+
+        # Quiet sea ($03F1 == $03F2 == 0) never emits current bow spray
+        fx.splash_calls.clear()
+        fx.put(0x03F1, 0x00)
+        fx.put(0x03F2, 0x00)
+        for _ in range(16):
+            fx.run_jsl("KORL_FrameTick", mf=True, xf=True)
+        self.assertEqual(fx.splash_calls, [])
 
 
 if __name__ == "__main__":

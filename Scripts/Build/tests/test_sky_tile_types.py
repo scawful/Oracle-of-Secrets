@@ -134,6 +134,12 @@ def _extract_macro_and_routines(source_text: str) -> tuple[dict[str, tuple[list[
                         part = part.strip()
                         if not part:
                             continue
+                        lbl_m = re.match(r"^(\.[A-Za-z0-9_]+):\s*(.*)$", part)
+                        if lbl_m:
+                            body.append(lbl_m.group(1))
+                            part = lbl_m.group(2).strip()
+                            if not part:
+                                continue
                         call_m = re.match(r"^%(\w+)\(([^)]*)\)$", part)
                         if call_m:
                             m_params, m_body = macros[call_m.group(1)]
@@ -270,6 +276,13 @@ def _run_contract_routine(
             addr = int(op.split("$", 1)[1], 16)
             reg_a = wram.get(addr, 0) | (wram.get(addr + 1, 0) << 8)
             update_nz16(reg_a)
+        elif op == "TXA":
+            reg_a = reg_x & (0xFF if (reg_p & 0x10) else 0xFFFF)
+            update_nz16(reg_a)
+        elif op.startswith("BIT.w #$"):
+            imm = int(op.split("#$", 1)[1], 16)
+            z_flag = int((reg_a & imm) == 0)
+            n_flag = (reg_a >> 15) & 1
         elif op.startswith("AND.w #$"):
             reg_a &= int(op.split("#$", 1)[1], 16)
             update_nz16(reg_a)
@@ -278,6 +291,15 @@ def _run_contract_routine(
             diff = reg_a - imm
             c_flag = int(reg_a >= imm)
             update_nz16(diff)
+        elif op.startswith("CPX.w #$"):
+            imm = int(op.split("#$", 1)[1], 16)
+            diff = reg_x - imm
+            c_flag = int(reg_x >= imm)
+            update_nz16(diff)
+        elif op.startswith("BEQ "):
+            if z_flag:
+                pc_idx = labels[op.split()[1]]
+                continue
         elif op.startswith("BNE "):
             if not z_flag:
                 pc_idx = labels[op.split()[1]]
@@ -290,6 +312,9 @@ def _run_contract_routine(
             if c_flag:
                 pc_idx = labels[op.split()[1]]
                 continue
+        elif op.startswith("BRL "):
+            pc_idx = labels[op.split()[1]]
+            continue
         elif op.startswith("SEP #$"):
             mask = int(op.split("#$", 1)[1], 16)
             reg_p = packed_p() | mask
@@ -507,15 +532,48 @@ class SkyTileTypesTest(unittest.TestCase):
                                 },
                             )
                             expected = vanilla_table
+                            expected_word = None
                             if not indoors and area in SKY_AREAS:
                                 expected = (west_table if native and area == 0x8C
                                             and parent == 0x8C and size == 0 else sky_table)
+                            elif not indoors and 0x90 <= area < 0xC0 and 0x018C <= index <= 0x018F:
+                                expected_word = 0x006C + (index - 0x018C)
+                            elif not indoors and 0x90 <= area < 0xC0 and 0x019C <= index <= 0x019F:
+                                expected_word = 0x0068 + (index - 0x019C)
+                            if expected_word is None:
+                                expected_word = expected[index] | (expected[index + 1] << 8)
                             self.assertEqual(result["exit"], "RTL")
-                            self.assertEqual(result["a"], expected[index] | (expected[index + 1] << 8))
+                            self.assertEqual(result["a"], expected_word)
                             self.assertEqual(result["p"] & 0x7D, 0x45)
                             self.assertEqual(result["sp_delta"], 0)
                             self.assertEqual(result["stack"], [0x01])
                             self.assertEqual((result["x"], result["y"]), (index, 0x0377))
+
+        # Verify SW ($90-$BF) outdoors currents/rough water and confirm $B5/$BD $00EC/$00FE stay vanilla.
+        for indoors, area in ((0, 0xB5), (0, 0xBD), (1, 0xB5), (0, 0xA4)):
+            for index in (0x00EC, 0x00ED, 0x00FE, 0x018E, 0x019E):
+                with self.subTest(ship_area=hex(area), indoors=indoors, index=hex(index)):
+                    result = _run_contract_routine(
+                        routines["SkyTileType"],
+                        {0x7E001B: indoors, 0x7E008A: area},
+                        p=0x45, a=0x1234, x=index, y=0x0377, stack=[0x01],
+                        sky_table=sky_table, vanilla_table=vanilla_table,
+                        native_enabled=True, west_table=west_table,
+                        native_tables={
+                            "!LYRA_CURRENT_TABLE_parent+$008C": 0x008C,
+                            "!LYRA_CURRENT_TABLE_area_size+$008C": 0x0000,
+                        },
+                    )
+                    expected_word = vanilla_table[index] | (vanilla_table[index + 1] << 8)
+                    if not indoors and 0x90 <= area < 0xC0 and index == 0x018E:
+                        expected_word = 0x006E
+                    elif not indoors and 0x90 <= area < 0xC0 and index == 0x019E:
+                        expected_word = 0x006A
+                    self.assertEqual(result["exit"], "RTL")
+                    self.assertEqual(result["a"], expected_word)
+                    self.assertEqual(result["p"] & 0x7D, 0x45)
+                    self.assertEqual(result["sp_delta"], 0)
+                    self.assertEqual((result["x"], result["y"]), (index, 0x0377))
 
     @unittest.skipUnless(ASSEMBLER, "Asar required for compiled Sky tile-type checks")
     def test_disabled_route_emits_zero_bytes(self):

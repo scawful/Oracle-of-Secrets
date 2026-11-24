@@ -373,6 +373,38 @@ class CompiledLyraSeaEnemiesTests(unittest.TestCase):
         h.call("Sprite_LyraSea_Main", long=False)
         self.assertEqual(h.spr(SPR_RECOIL), 0)
         self.assertNotIn("Sprite_MoveLong", h.calls)
+
+    def test_lyra_sea_enemies_admit_sea_current_and_rough_water_tiles(self):
+        h = self.harness()
+        for tt in (0x08, 0x09, 0x4B, 0x68, 0x69, 0x6A, 0x6B, 0x6C, 0x6D, 0x6E, 0x6F):
+            with self.subTest(tile_type=hex(tt)):
+                h.reset()
+                h.set_spr(SPR_STATE, 0x09)
+                h.set_spr(SPR_SUBTYPE, 0x00)
+                h.set_spr_pos(128, 128)
+                h.put(0x008A, 0xA4)
+                h.put(LYRA_VRAM_STATE, 0x01)
+                h.set_link(200, 128)
+                h.set_spr(SPR_MISCC, 0xFF)
+                h.set_spr(SPR_TIMERA, 0x40)
+                h.tiles[(144 // 8, 136 // 8)] = tt
+                h.call("Sprite_LyraSea_Main", long=False)
+                self.assertEqual(h.spr(SPR_XSPD), 0x10)
+        # Non-water adjacent boundary $67/$70 stays dry and reverses fish
+        for dry_tt in (0x00, 0x67, 0x70):
+            with self.subTest(dry_tile_type=hex(dry_tt)):
+                h.reset()
+                h.set_spr(SPR_STATE, 0x09)
+                h.set_spr(SPR_SUBTYPE, 0x00)
+                h.set_spr_pos(128, 128)
+                h.put(0x008A, 0xA4)
+                h.put(LYRA_VRAM_STATE, 0x01)
+                h.set_link(200, 128)
+                h.set_spr(SPR_MISCC, 0xFF)
+                h.set_spr(SPR_TIMERA, 0x40)
+                h.tiles[(144 // 8, 136 // 8)] = dry_tt
+                h.call("Sprite_LyraSea_Main", long=False)
+                self.assertEqual(h.spr(SPR_XSPD), 0xF0)
         h.call("Sprite_LyraSea_Main", long=False)
         self.assertIn("Sprite_MoveLong", h.calls)
 

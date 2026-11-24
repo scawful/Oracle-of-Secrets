@@ -421,6 +421,27 @@ class SeashoreTempleCollisionTest(unittest.TestCase):
         res8d = self.call_sky_tile_type(area=0x8D, char_id=0x01D)
         self.assertEqual(res8d.a & 0xFF, 0x01)
 
+    def test_lyra_sea_currents_rough_water_and_ship_tiles(self) -> None:
+        rough_map = {0x018C: 0x006C, 0x018D: 0x006D, 0x018E: 0x006E, 0x018F: 0x006F}
+        strong_map = {0x019C: 0x0068, 0x019D: 0x0069, 0x019E: 0x006A, 0x019F: 0x006B}
+        for area in (0x90, 0xA3, 0xA4, 0xA5, 0xA6, 0xB5, 0xBD, 0xBF):
+            for ch, expected in {**rough_map, **strong_map}.items():
+                res = self.call_sky_tile_type(area=area, char_id=ch)
+                self.assertEqual(res.a, expected, (hex(area), hex(ch)))
+            # Indoors falls back to vanilla
+            for ch in (0x018E, 0x019E):
+                res_in = self.call_sky_tile_type(area=area, char_id=ch, indoors=1)
+                self.assertEqual(res_in.a, self.vanilla_word(ch))
+        # Non-SW / non-Sky areas keep vanilla
+        for area in (0x00, 0x2E, 0x40, 0xC0):
+            for ch in (0x018E, 0x019E):
+                res = self.call_sky_tile_type(area=area, char_id=ch)
+                self.assertEqual(res.a, self.vanilla_word(ch))
+        # Ship $B5/$BD $EC/$FE fall back to vanilla (Q246 owned by agy-lyra-q245-q246-20261124)
+        for area in (0xB5, 0xBD):
+            for ch in (0x00EC, 0x00FE):
+                self.assertEqual(self.call_sky_tile_type(area=area, char_id=ch).a, self.vanilla_word(ch))
+
     def test_room86_stair_softlock_fix_present_in_beta_applier(self) -> None:
         applier = (ROOT / "Scripts" / "Proposals" / "apply_special_ow_beta_fixes.py").read_text(encoding="utf-8")
         self.assertIn("s2-power-room86-stairs", applier)

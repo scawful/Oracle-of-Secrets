@@ -113,6 +113,7 @@ STUB_DIVEGATE = 0x2C9000
 STUB_TRANSFORM = 0x3A9000
 STUB_COLOR_SUB = 0x349000
 STUB_FALL_PIT = 0x079427
+STUB_SP7_PAL = 0x30FE04
 
 
 def snes_to_pc(addr: int) -> int:
@@ -330,6 +331,7 @@ class ZoraSwimCompiledCpuTest(unittest.TestCase):
         asm_path.write_text(
             f"""lorom
 !ZoraDiving = $0AAB
+!RootNexus_SeaCurrentDir = $0AB9
 struct TimeState $7E1E70
   .SubColor: skip 2
 endstruct
@@ -337,6 +339,7 @@ ColorSubEffect = ${STUB_COLOR_SUB:06X}
 Link_TransformMask = ${STUB_TRANSFORM:06X}
 Link_CheckNewY_ButtonPress = ${STUB_CHECK_NEW_Y:06X}
 DiveGate_CanSurface = ${STUB_DIVEGATE:06X}
+Mask_LoadSp7PaletteTimed = ${STUB_SP7_PAL:06X}
 
 org $07F8E3 : pushpc
 org $36F000
@@ -373,6 +376,7 @@ pullpc
         fx.add_stub(STUB_DIVEGATE, "DiveGate_CanSurface", 0x6B)
         fx.add_stub(STUB_TRANSFORM, "Link_TransformMask", 0x6B)
         fx.add_stub(STUB_FALL_PIT, "FallIntoPit", 0x60)
+        fx.add_stub(STUB_SP7_PAL, "Mask_LoadSp7PaletteTimed", 0x6B)
         return fx
 
     def _run_swim_frame(self, fx: CpuHarness, dpad: int, *, stroke_b: bool = False) -> None:
@@ -898,7 +902,7 @@ pullpc
     def test_dungeon_dive_resurface_and_indoor_current_inert(self):
         fx = self._new_fx()
         try:
-            # Indoors ($1B=1): Strong Sea Current must clear & stay completely inert
+            # Indoors ($1B=1): Overworld $03F1 current flags & stale bits without Root Nexus $80 clear via LatchSeaCurrent
             fx.put(0x1B, 1)
             fx.put(0x5D, 0x04)
             fx.put(0x02B2, 0x02)
@@ -906,8 +910,18 @@ pullpc
             fx.put(ADDR_SEA_CURRENT_DIR, 1)
             fx.put16(0x20, 0x0200)
             fx.reset_cpu(db=0x07, m8=True, x8=True)
+            fx.call_jsl(self.labels["ZoraSwim_LatchSeaCurrent"])
+            self.assertEqual(fx.get(ADDR_SEA_CURRENT_DIR), 0)
+            fx.reset_cpu(db=0x07, m8=True, x8=True)
             fx.call_jsl(self.labels["ZoraSwim_ApplySeaCurrent"])
-            self.assertEqual(fx.get16(0x20), 0x0200, "Sea currents must NEVER push indoors")
+            self.assertEqual(fx.get16(0x20), 0x0200, "Overworld sea currents must NEVER push indoors")
+            # Indoors with Root Nexus bit $80 set still pushes as designed
+            fx.put(ADDR_SEA_CURRENT_DIR, 0x81)
+            fx.reset_cpu(db=0x07, m8=True, x8=True)
+            fx.call_jsl(self.labels["ZoraSwim_ApplySeaCurrent"])
+            self.assertEqual(fx.get16(0x20), 0x01FE)
+            fx.put16(0x20, 0x0200)
+            fx.put(ADDR_SEA_CURRENT_DIR, 0x00)
 
             # Dungeon dive via Y press
             fx.add_stub(STUB_CHECK_NEW_Y, "Y_PRESS", 0x60, hook=lambda h: setattr(h.cpu, "c", True))
