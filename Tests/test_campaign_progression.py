@@ -24,6 +24,9 @@ class ProgressionTests(unittest.TestCase):
             def u8(self, address):
                 return {0x7EF344: 2, 0x7EF353: 1, 0x7EF34C: 3, 0x7EF3AD: 255}.get(address, 0)
 
+            def u16(self, address):
+                return 0
+
         result = progress.capture_observer(Runtime())
         self.assertEqual(result["inventory"], {"magic_powder": 2, "ocarina": 3})
         self.assertEqual(result["health"], 0)
@@ -54,6 +57,24 @@ class ProgressionTests(unittest.TestCase):
         self.assertEqual(progress.suggest(capture(module=0x19))["stage"], "ending")
         self.assertEqual(progress.suggest(capture(module=0x1A, sub=0x20))["stage"], "credits")
         self.assertEqual(progress.suggest(capture(module=0x1A, sub=0x26))["stage"], "credits_end")
+
+    def test_follower_and_loot_compare_only_shared_fields_and_keep_capture_bounds(self):
+        initial = capture(flags={"follower": 1, "part00": 1}, inventory={"lamp": 1})
+        initial["observer"]["supplies"] = {"rupees": 8, "bombs": 3}
+        cutscene = capture(120, module=14, flags={"follower": 1, "part00": 1}, inventory={"lamp": 1})
+        cutscene["observer"]["supplies"] = {"rupees": 8, "bombs": 3}
+        tail = capture(430, area=0x23, flags={"follower": 0, "part00": 3},
+                       inventory={"lamp": 1, "hammer": 1})
+        tail["observer"]["supplies"] = {"rupees": 12, "bombs": 2, "arrows": 16}
+        result = progress.episode_metrics({"initial": initial, "steps": [{"after": cutscene}, {"after": tail}]})
+        self.assertEqual((result["location_changes"], result["follower_changes"],
+                          result["part00_changes"], result["loot_observations"]), (1, 1, 1, 1))
+        events = {entry["event"]: entry for entry in result["events"]}
+        self.assertEqual(events["part00_bits_set"]["mask"], 2)
+        self.assertEqual(events["inventory_slots_set"]["items"], ["hammer"])
+        self.assertEqual(events["supply_balances_increased"]["gains"], {"rupees": 4})
+        self.assertEqual(events["follower_changed"]["before"]["frame"], 120)
+        self.assertEqual(events["follower_changed"]["capture"]["frame"], 430)
 
     def test_metrics_use_measured_pairs_and_never_count_inherited_prizes(self):
         initial = capture(crystals=2)

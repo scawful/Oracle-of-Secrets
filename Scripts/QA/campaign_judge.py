@@ -28,6 +28,8 @@ MAX_IMAGE_BYTES = 4 * 1024 * 1024
 QUESTION = "What visible feedback did the player receive from these inputs?"
 JUDGMENTS = ("visible_feedback", "possible_friction", "insufficient_evidence")
 TEXT_FIELDS = ("observation", "next_check")
+CLAIM_FIELDS = ("movement_claim", "scene_claim")
+CLAIMS = ("changed", "unchanged", "not_claimed")
 PROMPT = (
     "Review one short interval of a video game. Describe only what the supplied evidence shows. "
     "The two stills show endpoints. Events between them and the player's thoughts are unknown. "
@@ -35,7 +37,11 @@ PROMPT = (
     "quest completion, or a causal relationship from two stills. Use insufficient_evidence "
     "when the question cannot be answered. Use possible_friction only for a concrete, visible "
     "obstacle worth reproducing. Cite evidence identifiers from the list. Give one specific "
-    "follow-up a human could reproduce. Keep observation and next_check to one sentence each."
+    "follow-up a human could reproduce. Keep each text field to twelve words. "
+    "Set movement_claim to changed or unchanged only about the player's position between "
+    "the two endpoints of the same scene. Set scene_claim to changed or unchanged only about "
+    "the scene at those endpoints. Use not_claimed for uncertain claims. Cite both endpoints "
+    "if making either claim."
 )
 
 
@@ -105,6 +111,32 @@ def review(path, *, first, last, question, perception, endpoint, model, timeout,
                             allow_reasoning_json=allow_reasoning_json)
 
 
+def endpoint_checks(reply, before, after):
+    """Check only typed endpoint claims against settled positions and scene IDs."""
+    old_scene = campaign_progression.location(before)
+    new_scene = campaign_progression.location(after)
+    same_scene = old_scene is not None and old_scene == new_scene
+    old_state, new_state = before["state"], after["state"]
+    measured = {
+        "movement_claim": ((old_state["x"], old_state["y"]) != (new_state["x"], new_state["y"]))
+                          if same_scene else None,
+        "scene_claim": old_scene != new_scene if old_scene and new_scene else None,
+    }
+    cited = {"before", "after"}.issubset(reply["evidence"])
+    checks = {}
+    for key, changed in measured.items():
+        claim = reply[key]
+        if claim == "not_claimed":
+            checks[key] = "not_claimed"
+        elif not cited:
+            checks[key] = "unverified (requires both endpoint citations)"
+        elif changed is None:
+            checks[key] = "unverified (comparable settled endpoints unavailable)"
+        else:
+            checks[key] = "verified" if changed == (claim == "changed") else "contradicted"
+    return checks
+
+
 def _review_interval(path, run, *, first, last, question, perception, endpoint, model,
                      timeout, base, reliability, allow_reasoning_json):
     steps = select_steps(run, first, last)
@@ -124,10 +156,11 @@ def _review_interval(path, run, *, first, last, question, perception, endpoint, 
                             {"type": "image_url", "image_url": {"url": "data:image/png;base64," + encoded}}])
     schema = {
         "type": "object", "additionalProperties": False,
-        "required": ["judgment", *TEXT_FIELDS, "evidence"],
+        "required": ["judgment", *TEXT_FIELDS, *CLAIM_FIELDS, "evidence"],
         "properties": {
             "judgment": {"type": "string", "enum": list(JUDGMENTS)},
             **{key: {"type": "string"} for key in TEXT_FIELDS},
+            **{key: {"type": "string", "enum": list(CLAIMS)} for key in CLAIM_FIELDS},
             "evidence": {"type": "array", "items": {"type": "string", "enum": ids}},
         },
     }
@@ -138,6 +171,7 @@ def _review_interval(path, run, *, first, last, question, perception, endpoint, 
         endpoint=endpoint, model=model, timeout=timeout, schema=schema,
         allow_reasoning_json=allow_reasoning_json)
     if (set(reply) != set(schema["required"]) or reply["judgment"] not in JUDGMENTS
+            or any(reply[key] not in CLAIMS for key in CLAIM_FIELDS)
             or any(not isinstance(reply[key], str) or not 0 < len(reply[key].strip()) <= 500
                    for key in TEXT_FIELDS)):
         raise ValueError("invalid review from local model")
@@ -150,19 +184,31 @@ def _review_interval(path, run, *, first, last, question, perception, endpoint, 
     links = {name: campaign_report.frame_link(path, capture, base)
              for name, capture in zip(ids, captures)}
     links["inputs"] = campaign_report.link("Input receipt", path, base)
+    checks = endpoint_checks(reply, *captures)
+    labels = {"movement_claim": "Sampled XY", "scene_claim": "Settled scene"}
+    findings = [f"{labels[key]} {reply[key]}." for key, status in checks.items()
+                if status == "verified"]
+    audit = [f"{labels[key]} {reply[key]} ({status})." for key, status in checks.items()
+             if status != "not_claimed"]
+    progress = campaign_progression.observed_changes(*captures)
+    measured_progress = "; ".join(map(campaign_report.observed_event_text, progress))
     counts = Counter(s["action"] for s in steps)
     summary = ", ".join(f"{literal(k)} × {v}" for k, v in counts.items())
     return "\n".join([
         "# Local playtest review", "",
         f"**Question** · {literal(question)}", "",
-        f"**Model hypothesis** · {reply['judgment'].replace('_', ' ')}. "
+        f"**Verified endpoint claims** · {' '.join(findings) or 'None.'}", "",
+        f"**Typed claim checks** · {' '.join(audit) or 'No endpoint claim.'}", "",
+        f"**Model hypothesis for audit** · {reply['judgment'].replace('_', ' ')}. "
         f"{literal(reply['observation'])} {' · '.join(links[k] for k in cites)}", "",
         f"**Reviewer calibration** · {reliability}", "",
-        f"**Suggested follow-up** · {literal(reply['next_check'])}", "",
+        f"**Model follow-up for audit** · {literal(reply['next_check'])}", "",
         f"**Recorded inputs** · Steps {steps[0]['step']}–{steps[-1]['step']}, {summary}. "
         f"{captures[1]['frame'] - captures[0]['frame']} emulated frames. {links['inputs']}", "",
         f"**Observer measurement** · {campaign_report.measured_delta(*captures)}. "
         f"{links['before']} → {links['after']}", "",
+        f"**Measured progression state** · {measured_progress or 'No recorded change in tracked progression fields.'}",
+        "",
         f"Model {literal(model)} with {perception} input. "
         + ("Exact JSON reasoning-field fallback enabled. " if allow_reasoning_json else "")
         + "Episode control "
@@ -295,14 +341,6 @@ def select_campaign_windows(runs, max_windows=3):
     return sorted(windows, key=lambda window: (window.episode, window.first))
 
 
-def settled_location_changes(run):
-    """Compare consecutive settled observations across fades and interface frames."""
-    captures = [run["initial"], *(step.get("after") for step in run["steps"])]
-    locations = [campaign_progression.location(capture) for capture in captures if capture]
-    known = [location for location in locations if location is not None]
-    return sum(before != after for before, after in zip(known, known[1:]))
-
-
 def review_campaign(paths, *, perception, endpoint, model, timeout, base, calibration=None,
                     allow_reasoning_json=False, max_windows=3):
     """Review a bounded set of measured gameplay windows across stopped receipts."""
@@ -323,7 +361,7 @@ def review_campaign(paths, *, perception, endpoint, model, timeout, base, calibr
         label = campaign_report.link(f"Episode {index}", path, base)
         metrics = campaign_progression.episode_metrics(run)
         lines.append(f"- {label}. ROM `{run['rom']['sha256']}`. Runner {run['status']}, "
-                     f"{run['frames_run']} frames, {settled_location_changes(run)} changes between "
+                     f"{run['frames_run']} frames, {metrics['location_changes']} changes between "
                      f"successive settled locations and {metrics['game_over_entries']} "
                      "observed Game Over entries.")
     if not windows:

@@ -11,6 +11,7 @@ OBSERVER_SCHEMA = "oracle.campaign-observer.v1"
 
 # Core/sram.asm. Only stable values with a documented gameplay meaning are decoded.
 FLAGS = {
+    "part00": 0x7EF30F, "intro_state": 0x7EF39E,
     "story": 0x7EF3D6, "story2": 0x7EF3C6, "pendants": 0x7EF374,
     "maku_tree": 0x7EF3D4, "eon_owl": 0x7EF3A7, "sky_soaring": 0x7EF3B2,
     "map_icon": 0x7EF3C7, "follower": 0x7EF3CC,
@@ -58,6 +59,12 @@ def capture_observer(runtime) -> dict:
         "flags": {name: cache[address] for name, address in FLAGS.items()},
         "inventory": {
             name: cache[address] for name, (address, valid) in ITEMS.items() if cache[address] in valid
+        },
+        "supplies": {
+            "rupees": runtime.u16(0x7EF360),
+            "bombs": runtime.u8(0x7EF343),
+            "arrows": runtime.u8(0x7EF377),
+            "bombchu_ammo": runtime.u8(0x7EF3B0),
         },
         "health": runtime.u8(0x7EF36D),
         "max_health": runtime.u8(0x7EF36C),
@@ -133,7 +140,7 @@ def suggest(capture: dict) -> dict:
         stage = "Part0_Intro"
         if not flags.get("follower") and not story2 & 0x01:
             objectives.append(objective("impa_beach", "Meet Impa on Loom Beach",
-                                        "The graph records Impa on map $3B in Part 0.", overworld_map="0x3B"))
+                                        "Loom Beach uses parent area $33. The informed player checks the selected ROM’s occupied spawn cell.", overworld_map="0x33"))
         objectives.append(objective("part0_route", "Follow the village route toward Farore",
                                     "The graph records interior route rooms $FE and $FD."))
         unlocks.append({"id": "intro_maps", "kind": "graph_candidate",
@@ -243,49 +250,77 @@ def location(capture: dict) -> tuple[str, int] | None:
     return None
 
 
+def observed_changes(before: dict, after: dict) -> list[dict]:
+    """Report changed sampled values without attributing them to an input."""
+    old, new = before["state"], after["state"]
+    left, right = observer(before), observer(after)
+    changes = []
+    if "crystals" in old and "crystals" in new:
+        rising = new["crystals"] & ~old["crystals"]
+        if rising:
+            changes.append({"event": "crystal_bits_set", "mask": rising})
+    old_flags, new_flags = left.get("flags", {}), right.get("flags", {})
+    for key, mask in (("pendants", 0x07), ("maku_tree", 0x02), ("story", 0x80), ("part00", 0x1F)):
+        if key in old_flags and key in new_flags:
+            rising = new_flags[key] & ~old_flags[key] & mask
+            if rising:
+                changes.append({"event": f"{key}_bits_set", "mask": rising})
+    if ("follower" in old_flags and "follower" in new_flags
+            and old_flags["follower"] != new_flags["follower"]):
+        changes.append({"event": "follower_changed",
+                        "previous": old_flags["follower"], "current": new_flags["follower"]})
+    if "inventory" in left and "inventory" in right:
+        acquired = sorted(right["inventory"].keys() - left["inventory"].keys())
+        if acquired:
+            changes.append({"event": "inventory_slots_set", "items": acquired})
+    old_stocks, new_stocks = left.get("supplies", {}), right.get("supplies", {})
+    gains = {name: value - old_stocks[name] for name, value in new_stocks.items()
+             if name in old_stocks and value > old_stocks[name]}
+    if gains:
+        changes.append({"event": "supply_balances_increased", "gains": gains})
+    return changes
+
+
 def episode_metrics(run: dict) -> dict:
-    """Summarize observations inside one receipt, without linking inherited flags to player success."""
+    """Summarize captured state changes inside one episode."""
     initial = run.get("initial")
     captures = [initial] if initial else []
     captures.extend(step["after"] for step in run["steps"] if step.get("after") is not None)
     events = []
     metrics = {"position_delta": 0, "location_changes": 0, "hp_lost": 0, "hp_recovered": 0,
-               "game_over_entries": 0, "observer_pairs": 0, "events": events}
+               "game_over_entries": 0, "observer_pairs": 0, "follower_changes": 0,
+               "part00_changes": 0, "loot_observations": 0, "events": events}
+    previous_settled = location(initial) if initial else None
     for before, after in zip(captures, captures[1:]):
         old, new = before["state"], after["state"]
         old_location, new_location = location(before), location(after)
-        if old_location and new_location:
-            if old_location == new_location:
-                metrics["position_delta"] += abs(new["x"] - old["x"]) + abs(new["y"] - old["y"])
-            else:
+        if new_location is not None:
+            if previous_settled is not None and previous_settled != new_location:
                 metrics["location_changes"] += 1
+            previous_settled = new_location
+        if old_location and old_location == new_location:
+            metrics["position_delta"] += abs(new["x"] - old["x"]) + abs(new["y"] - old["y"])
+        changes = []
         if old.get("module") != 0x12 and new.get("module") == 0x12:
             metrics["game_over_entries"] += 1
-            events.append({"event": "game_over", "frame": after["frame"], "capture": after})
+            changes.append({"event": "game_over"})
         old_observer, new_observer = observer(before), observer(after)
-        if old_observer and new_observer and old_location and new_location:
+        if "health" in old_observer and "health" in new_observer and old_location and new_location:
             metrics["observer_pairs"] += 1
             delta = new_observer["health"] - old_observer["health"]
             metrics["hp_lost"] += max(0, -delta)
             metrics["hp_recovered"] += max(0, delta)
-            acquired = sorted(new_observer["inventory"].keys() - old_observer["inventory"].keys())
-            if acquired:
-                events.append({"event": "inventory_slots_set", "items": acquired,
-                               "frame": after["frame"], "capture": after})
-        if "crystals" in old and "crystals" in new:
-            rising = new["crystals"] & ~old["crystals"]
-            if rising:
-                events.append({"event": "crystal_bits_set", "mask": rising,
-                               "frame": after["frame"], "capture": after})
-        if old_observer and new_observer:
-            for key, mask in (("pendants", 0x07), ("maku_tree", 0x02), ("story", 0x80)):
-                rising = new_observer["flags"].get(key, 0) & ~old_observer["flags"].get(key, 0) & mask
-                if rising:
-                    events.append({"event": f"{key}_bits_set", "mask": rising,
-                                   "frame": after["frame"], "capture": after})
+        changes.extend(observed_changes(before, after))
         if (old.get("module"), old.get("sub")) != (0x1A, CREDITS_END) and (
                 new.get("module"), new.get("sub")) == (0x1A, CREDITS_END):
-            events.append({"event": "credits_terminal", "frame": after["frame"], "capture": after})
+            changes.append({"event": "credits_terminal"})
         if old.get("module") != 0x1A and new.get("module") == 0x1A:
-            events.append({"event": "credits_entered", "frame": after["frame"], "capture": after})
+            changes.append({"event": "credits_entered"})
+        categories = {change["event"] for change in changes}
+        metrics["follower_changes"] += int("follower_changed" in categories)
+        metrics["part00_changes"] += int("part00_bits_set" in categories)
+        metrics["loot_observations"] += int(bool(
+            categories & {"inventory_slots_set", "supply_balances_increased"}))
+        events.extend({**change, "frame": after["frame"], "before": before, "capture": after}
+                      for change in changes)
     return metrics

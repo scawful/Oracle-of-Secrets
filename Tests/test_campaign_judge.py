@@ -22,7 +22,8 @@ class CampaignJudgeTests(unittest.TestCase):
         self.root = Path(directory.name)
         self.path = self.root / "run.json"
         self.answer = {"judgment": "visible_feedback", "observation": "A second color appears.",
-                       "next_check": "Press A again.", "evidence": ["before", "after", "inputs"]}
+                       "next_check": "Press A again.", "evidence": ["before", "after", "inputs"],
+                       "movement_claim": "not_claimed", "scene_claim": "not_claimed"}
         snapshots = []
         for frame in (0, 12):
             png = f"{frame}.png"
@@ -148,12 +149,45 @@ class CampaignJudgeTests(unittest.TestCase):
         self.assertIn("endpoint closed", partial)
         self.assertNotIn("Model hypothesis", partial)
 
+    def test_typed_position_and_scene_require_both_citations_and_agreement(self):
+        before = {"state": {"module": 9, "sub": 0, "indoors": 0, "area": 0x33, "x": 10, "y": 10}}
+        moved = {"state": {**before["state"], "x": 11}}
+        traveled = {"state": {**before["state"], "area": 0x23, "x": 102}}
+        both = {**self.answer, "movement_claim": "changed", "scene_claim": "unchanged"}
+        self.assertEqual(judge.endpoint_checks(both, before, moved),
+                         {"movement_claim": "verified", "scene_claim": "verified"})
+        self.assertEqual(judge.endpoint_checks(both, before, before),
+                         {"movement_claim": "contradicted", "scene_claim": "verified"})
+        self.assertEqual(judge.endpoint_checks(both, before, traveled)["scene_claim"], "contradicted")
+        self.assertIn("unverified", judge.endpoint_checks(both, before, traveled)["movement_claim"])
+        self.assertEqual(judge.endpoint_checks({**both, "scene_claim": "changed"}, before, traveled)
+                         ["scene_claim"], "verified")
+        self.assertIn("requires both", judge.endpoint_checks({**both, "evidence": ["after"]}, before, moved)
+                      ["movement_claim"])
+
+    def test_contradictory_claim_appears_only_in_audit(self):
+        run = self.run
+        before, after = run["initial"], run["steps"][0]["after"]
+        before["state"]["module"] = 9
+        after["state"].update(module=9, x=0)
+        self.path.write_text(json.dumps(run))
+        answer = {**self.answer, "observation": "Link crossed the gap.",
+                  "movement_claim": "changed", "scene_claim": "unchanged"}
+        with patch.object(judge.campaign_model, "chat_json", return_value=answer):
+            review = judge.review(self.path, **self.options)
+        self.assertIn("Verified endpoint claims** · Settled scene unchanged.", review)
+        self.assertIn("Sampled XY changed (contradicted)", review)
+        self.assertIn("Model hypothesis for audit", review)
+        self.assertIn("Link crossed the gap", review)
+
     def test_episode_summary_counts_locations_across_transition_frames(self):
         def capture(module, area):
             return {"state": {"module": module, "area": area, "sub": 0, "indoors": 0}}
         run = {"initial": capture(9, 0x33),
                "steps": [{"after": capture(6, 0)}, {"after": capture(9, 0x23)}]}
-        self.assertEqual(judge.settled_location_changes(run), 1)
+        for index, sample in enumerate([run["initial"], *(item["after"] for item in run["steps"])]):
+            sample["frame"] = index * 10
+        self.assertEqual(judge.campaign_progression.episode_metrics(run)["location_changes"], 1)
 
     def test_wrong_frame_dimensions_rejected_before_ocr(self):
         data = io.BytesIO()

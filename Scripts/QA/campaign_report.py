@@ -106,6 +106,10 @@ def validate_capture(path: Path, value: object, field: str, timeline_start: int)
             fields = data.get(key)
             require(isinstance(fields, dict) and all(number(v) and v <= 0xFF for v in fields.values()),
                     f"{field}.observer.{key}")
+        if "supplies" in data:
+            fields = data["supplies"]
+            require(isinstance(fields, dict) and all(number(v) and v <= 0xFFFF for v in fields.values()),
+                    f"{field}.observer.supplies")
     image = value.get("image")
     require(isinstance(image, str) and bool(image) and not Path(image).is_absolute(),
             f"{field}.image")
@@ -271,14 +275,33 @@ EVENT_LABELS = {
     "credits_entered": "Entered credits",
     "credits_terminal": "Reached The End screen",
     "inventory_slots_set": "Inventory slots became active",
+    "supply_balances_increased": "Supply balances increased",
+    "follower_changed": "Follower ID changed",
+    "part00_bits_set": "Part 0 flags set",
 }
+
+
+def observed_event_text(event: dict) -> str:
+    text = EVENT_LABELS[event["event"]]
+    if "mask" in event:
+        text += f" (`0x{event['mask']:02X}`)"
+    if "items" in event:
+        text += f" ({', '.join(map(literal, event['items']))})"
+    if "gains" in event:
+        text += f" ({', '.join(f'{literal(k)} +{v}' for k, v in event['gains'].items())})"
+    if "previous" in event:
+        text += f" (`0x{event['previous']:02X}` → `0x{event['current']:02X}`)"
+    return text
 
 
 def append_episode_telemetry(lines: list[str], run: dict, path: Path, base: Path, tail: dict) -> None:
     metrics = progression.episode_metrics(run)
     lines.extend(("", f"Observed travel · {metrics['location_changes']} settled location changes. "
                   f"{metrics['position_delta']} units of within-location XY change across samples.",
-                  f"Observed Game Over entries · {metrics['game_over_entries']}."))
+                  f"Observed Game Over entries · {metrics['game_over_entries']}.",
+                  f"Observed follower changes · {metrics['follower_changes']}. "
+                  f"Part 0 flag increases · {metrics['part00_changes']}. "
+                  f"Inventory or supply increases · {metrics['loot_observations']} sampled intervals."))
     if metrics["observer_pairs"]:
         lines.append(f"Observed HP · {metrics['hp_lost']} lost and {metrics['hp_recovered']} recovered "
                      f"across {metrics['observer_pairs']} settled observer pairs. "
@@ -286,10 +309,9 @@ def append_episode_telemetry(lines: list[str], run: dict, path: Path, base: Path
     else:
         lines.append("HP deltas unavailable across settled observer pairs.")
     for event in metrics["events"]:
-        mask = f" (`0x{event['mask']:02X}`)" if "mask" in event else ""
-        items = f" ({', '.join(map(literal, event['items']))})" if "items" in event else ""
-        lines.append(f"- {EVENT_LABELS[event['event']]}{mask}{items} · "
-                     f"{frame_link(path, event['capture'], base)}")
+        lines.append(f"- {observed_event_text(event)} between "
+                     f"{frame_link(path, event['before'], base)} and "
+                     f"{frame_link(path, event['capture'], base)}.")
     suggestion = progression.suggest(tail)
     lines.extend(("", f"Observer chapter estimate · {literal(suggestion['stage'])}."))
     if suggestion["inventory"]:
