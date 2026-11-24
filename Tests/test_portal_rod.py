@@ -34,6 +34,8 @@ STUB_GET_TILE_ATTR = 0x06E87B
 STUB_CHECK_ACTIVE = 0x068100
 STUB_PREP_OAM_COORD = 0x06E416
 STUB_OAM_ALLOC_DEFER = 0x06F864
+STUB_OAM_REGION_A = 0x0DBA80
+STUB_OAM_REGION_B = 0x0DBA84
 STUB_OAM_REGION_C = 0x0DBA88
 STUB_LINK_HITBOX = 0x068120
 STUB_SPR_HITBOX = 0x0683EA
@@ -165,6 +167,10 @@ org ${STUB_PREP_OAM_COORD:06X}
   RTL
 org ${STUB_OAM_ALLOC_DEFER:06X}
   RTL
+org ${STUB_OAM_REGION_A:06X}
+  RTL
+org ${STUB_OAM_REGION_B:06X}
+  RTL
 org ${STUB_OAM_REGION_C:06X}
   RTL
 org ${STUB_LINK_HITBOX:06X}
@@ -245,6 +251,8 @@ class PortalRodFixture(Fixture):
             STUB_CHECK_ACTIVE: "check_active",
             STUB_PREP_OAM_COORD: "prep_oam",
             STUB_OAM_ALLOC_DEFER: "oam_alloc",
+            STUB_OAM_REGION_A: "oam_a",
+            STUB_OAM_REGION_B: "oam_b",
             STUB_OAM_REGION_C: "oam_c",
             STUB_LINK_HITBOX: "link_hitbox",
             STUB_SPR_HITBOX: "spr_hitbox",
@@ -262,7 +270,12 @@ class PortalRodFixture(Fixture):
         self.oam_allocs: list[tuple[str, int]] = []
         self.oam_records: list[tuple[str, int, int, int]] = []
         self._oam_off = 0x0040
+        self._oam_a_off = 0x0180
+        self._oam_b_off = 0x01C0
         self._oam_c_off = 0x0000
+        self.vram = bytearray(0x10000)
+        self.dma_transfers: list[tuple[int, int, int]] = []
+        self._hw_regs = {0x2116: 0, 0x2117: 0, 0x4302: 0, 0x4303: 0, 0x4304: 0, 0x4305: 0, 0x4306: 0}
         self.sfx_events: list[tuple[str, int]] = []
         self.cache_camera_calls = 0
         self.cpu.db = 0x07
@@ -270,14 +283,38 @@ class PortalRodFixture(Fixture):
     _JSR_STUBS = frozenset((STUB_SFX3, STUB_HALT_LINK, STUB_CHECK_NEW_Y, STUB_EVAL_MAGIC))
 
     def read(self, a: int) -> int:
+        if (a >> 16) in (0x00, 0x80) and (a & 0xFFFF) in self._hw_regs:
+            return self._hw_regs[a & 0xFFFF]
         if a in self._JSR_STUBS:
             return 0x60  # Bank $07 local JSR stubs return RTS, not Fixture's 0x6B RTL.
         return super().read(a)
+
+    def write(self, a: int, v: int):
+        bank = a >> 16
+        lo = a & 0xFFFF
+        if bank < 0x40 and lo in self._hw_regs:
+            self._hw_regs[lo] = v & 0xFF
+            return
+        if bank < 0x40 and lo == 0x420B and (v & 0x01):
+            vram_w = self._hw_regs[0x2116] | (self._hw_regs[0x2117] << 8)
+            src = (
+                (self._hw_regs[0x4304] << 16)
+                | (self._hw_regs[0x4303] << 8)
+                | self._hw_regs[0x4302]
+            )
+            size = self._hw_regs[0x4305] | (self._hw_regs[0x4306] << 8)
+            for i in range(size):
+                self.vram[(vram_w * 2 + i) & 0xFFFF] = self.read(src + i)
+            self.dma_transfers.append((vram_w, src, size))
+            return
+        super().write(a, v)
 
     def reset_oam(self):
         self.oam_allocs.clear()
         self.oam_records.clear()
         self._oam_off = 0x0040
+        self._oam_a_off = 0x0180
+        self._oam_b_off = 0x01C0
         self._oam_c_off = 0x0000
 
     def read_oam(self, region: str | None = None) -> list[tuple[str, int, int, int, int, int]]:
@@ -315,6 +352,8 @@ class PortalRodFixture(Fixture):
             self.sfx_events.append(("sfx2_pan", self.cpu.a & 0xFF))
         elif name == "sfx3_pan":
             self.sfx_events.append(("sfx3_pan", self.cpu.a & 0xFF))
+        elif name == "halt_link":
+            self.put(0x3A, self.get(0x3A) | 0x40)
         elif name == "check_new_y":
             self.cpu.c = self.new_y_pressed
         elif name == "eval_magic":
@@ -390,6 +429,30 @@ class PortalRodFixture(Fixture):
             self.put(0x0F, 0)
             self.cpu.y = lo & 0xFF
             self.oam_records.append(("defer", size, lo, hi))
+        elif name == "oam_a":
+            size = self.cpu.a & 0xFF
+            self.oam_allocs.append(("A", size))
+            off = self._oam_a_off
+            self._oam_a_off = 0x0180 + ((off - 0x0180 + size) & 0x003F)
+            lo, hi = 0x0800 + off, 0x0A20 + (off >> 2)
+            self.set_word(0x90, lo)
+            self.set_word(0x92, hi)
+            self.put(0x0E, size)
+            self.put(0x0F, 0)
+            self.cpu.y = lo & 0xFF
+            self.oam_records.append(("A", size, lo, hi))
+        elif name == "oam_b":
+            size = self.cpu.a & 0xFF
+            self.oam_allocs.append(("B", size))
+            off = self._oam_b_off
+            self._oam_b_off = 0x01C0 + ((off - 0x01C0 + size) & 0x003F)
+            lo, hi = 0x0800 + off, 0x0A20 + (off >> 2)
+            self.set_word(0x90, lo)
+            self.set_word(0x92, hi)
+            self.put(0x0E, size)
+            self.put(0x0F, 0)
+            self.cpu.y = lo & 0xFF
+            self.oam_records.append(("B", size, lo, hi))
         elif name == "oam_c":
             size = self.cpu.a & 0xFF
             self.oam_allocs.append(("C", size))
@@ -469,7 +532,14 @@ class PortalRodFixture(Fixture):
         self.put(0x7ECF50, 0x00)
         self.put(0x7ECF51, 0xFF)
         self.put(0x7ECF57, 0xFF)
+        for addr in range(0x7ECF90, 0x7ECFBE):
+            self.put(addr, 0x00)
+        self.put(0x7ECF9D, 0xFF)
+        self.put(0x7ECF9E, 0xFF)
+        self.put(0x7ECF9F, indoors ^ ((0x00 if indoors else 0x00) ^ 0))
+        self.put(0x7EF3CA, 0x00)
         self.put(0x7EF36E, mp)
+        self.dma_transfers.clear()
 
     def place_portal(self, slot: int, *, subtype: int, x: int, y: int,
                      cast_dir: int = 3, floor: int = 0, state: int = 9,
@@ -511,11 +581,22 @@ class TestPortalRod(unittest.TestCase):
         return fx
 
     def test_rom_entry_and_bank_placement_contracts(self):
-        # LinkItem_FirePortal & Sprite_Portal !NbrTiles contracts
+        # LinkItem_PortalRod, Bank $66 V2 + core slices, and Sprite_Portal !NbrTiles contracts
         self.assertEqual(self.rom[_snes_to_pc(0x0DB083)] & 0x1F, 1, "Portal !NbrTiles must allocate 2 OAM slots")
+        self.assertEqual(self.labels["PortalRod_V2Bank66Start"], 0x66D000)
+        self.assertLessEqual(self.labels["PortalRod_V2Bank66End"], 0x66F000)
         self.assertGreaterEqual(self.labels["PortalRod_Bank66Start"], 0x66F000)
         self.assertLessEqual(self.labels["PortalRod_Bank66End"], 0x670000)
         for sym in (
+            "PortalRod_BeginAim_Long",
+            "PortalRod_TickAim_Long",
+            "PortalRod_LinkPoseOamHook",
+            "PortalRod_NmiUpload",
+            "Portal_CheckPairWindowXY_Long",
+            "Portal_IsSlot09Free_Long",
+            "Portal_TickTravelers_Long",
+            "Portal_CheckBeetleWarp_Long",
+            "Portal_ResolveExitPos_Long",
             "Portal_IsSafeFloor_Long",
             "Portal_IsPassableLead_Long",
             "Ancilla_HandlePortalCollision",
@@ -527,36 +608,44 @@ class TestPortalRod(unittest.TestCase):
         ):
             self.assertEqual(self.labels[sym] >> 16, 0x66, f"{sym} must live in Bank $66")
 
-        # Keep native portal_rod_spawn_return / portal_offcamera JSL/return PCs intact
-        self.assertEqual(self.rom[_snes_to_pc(0x07A52B)], 0x22, "0x07A52B must remain JSL LinkItem_FirePortal")
-        target = int.from_bytes(self.rom[_snes_to_pc(0x07A52C):_snes_to_pc(0x07A52F)], "little")
-        self.assertEqual(target, self.labels["LinkItem_FirePortal"])
-        self.assertEqual(self.rom[_snes_to_pc(0x07A52F)], 0x20, "0x07A52F must remain .y_button_held JSR $AE65")
+        self.assertEqual(self.labels["LinkItem_PortalRod"], 0x07A512)
+        self.assertEqual(self.rom[_snes_to_pc(0x07A512)], 0x24, "LinkItem_PortalRod must begin with BIT $3A")
 
-    def test_link_item_portal_rod_sets_rodtype_for_weapon_oam_palette(self):
+    def test_link_item_portal_rod_sets_rodtype_without_vanilla_0301_bit0(self):
         fx = self.make_fx()
         fx.setup_context(x=0x0140, y=0x0130, facing=6, indoors=0, floor=0, mp=0x80)
         fx.put(0x3A, 0x00)
         fx.put(0x6C, 0x00)
         fx.put(0x0307, 0x00)
+        fx.put(0xF0, 0x00)  # instant release -> Quick Tap fires on press call
         fx.new_y_pressed = True
 
-        # 1. Blue cast ($0FA6=1): $0307 = 2 -> LinkOAM_RodTypeID[1] = $04 (SP-2 Blue, N=0 Page 0)
+        # 1. Blue quick tap ($0FA6=1): $0307 = 2, vanilla $0301 bit 0 stays clear
         fx.run_call("LinkItem_PortalRod", db=0x07, long_call=False)
         self.assertEqual(fx.get(0x0FA6), 1)
         self.assertEqual(fx.get(0x0307), 2)
+        self.assertEqual(fx.get(0x0301) & 0x01, 0)
+        self.assertEqual(fx.get(0x7ECF90), 2)  # follow-through state
+        self.assertEqual(fx.get(0x7ECFA0), 15)  # 30px quick tap target dist (2-px units)
 
-        # Held Y swing frame keeps $0307 = 2 intact for Bank $0D weapon OAM draw
-        fx.put(0x3A, 0x40)
-        fx.put(0x0307, 0x00)
+        # Held follow-through frame keeps $0307 = 2 and suppresses $0301 bit 0 until cast timer finishes
+        fx.new_y_pressed = False
+        for _ in range(9):
+            fx.run_call("LinkItem_PortalRod", db=0x07, long_call=False)
+            self.assertEqual(fx.get(0x0307), 2)
+            self.assertEqual(fx.get(0x0301) & 0x01, 0)
+            self.assertEqual(fx.get(0x3A) & 0x40, 0x40)
+        # 10th follow-through tick completes and clears $3A bit 6 & Portal_AimState
         fx.run_call("LinkItem_PortalRod", db=0x07, long_call=False)
-        self.assertEqual(fx.get(0x0307), 2)
+        self.assertEqual(fx.get(0x7ECF90), 0)
+        self.assertEqual(fx.get(0x3A) & 0x40, 0)
 
-        # 2. Second cast toggles Orange ($0FA6=0): $0307 = 1 -> LinkOAM_RodTypeID[0] = $02 (SP-1 Orange, N=0)
-        fx.put(0x3A, 0x00)
+        # 2. Second quick tap toggles Orange ($0FA6=0): $0307 = 1, $0301 bit 0 stays clear
+        fx.new_y_pressed = True
         fx.run_call("LinkItem_PortalRod", db=0x07, long_call=False)
         self.assertEqual(fx.get(0x0FA6), 0)
         self.assertEqual(fx.get(0x0307), 1)
+        self.assertEqual(fx.get(0x0301) & 0x01, 0)
 
     def test_fire_portal_color_alternation_and_full_slot_refund(self):
         fx = self.make_fx()
@@ -910,9 +999,9 @@ class TestPortalRod(unittest.TestCase):
         fx = self.make_fx()
         fx.setup_context(x=0x0120, y=0x0120)
 
-        # 1. Open Blue portal (Action 1, frame 0/1) -> $EE 16x16 with $24/$E4 + hidden slot 1 ($F0)
+        # 1. Open Blue/Orange portals emit unflipped $EE (frames 0..3 -> $24/$22) and $09 during bloom
         fx.place_portal(2, subtype=2, x=0x0120, y=0x0120, action=1)
-        for frame, expected_prop in ((0, 0x24), (1, 0xE4)):
+        for frame, expected_prop in ((0, 0x24), (1, 0x24), (2, 0x22), (3, 0x22)):
             fx.put(0x0D90 + 2, frame)
             fx.reset_oam()
             fx.run_call("Sprite_Portal_Draw", x=2, db=0x31, long_call=False)
@@ -922,47 +1011,61 @@ class TestPortalRod(unittest.TestCase):
             self.assertEqual((oam[0][3], oam[0][4], oam[0][5] & 0x02), (0xEE, expected_prop, 0x02))
             self.assertEqual(oam[1][2], 0xF0, "Unused slot 1 on open portal must be hidden at Y=$F0")
 
-        # 2. Action 7 Blue & Orange bolts across frames ($1A) -> distinct 8x8 $D7/$C3 orb + $CF/$C7 spark (NOT fairy $EA/$EC!)
-        for is_blue, pal_bits in ((1, 0x24), (0, 0x22)):
-            for frame_ctr, exp_orb, exp_spark, exp_flip in (
-                (0x00, 0xD7, 0xCF, 0x00),
-                (0x04, 0xC3, 0xC7, 0x40),
-                (0x08, 0xD7, 0xCF, 0xC0),
-                (0x0E, 0xC3, 0xC7, 0x80),
-            ):
-                fx.place_portal(2, subtype=0, x=0x0120, y=0x0120, cast_dir=3, action=7)
-                fx.put(0x0DA0 + 2, is_blue)
-                fx.put(0x1A, frame_ctr)
-                fx.reset_oam()
-                fx.run_call("Sprite_Portal_Draw", x=2, db=0x31, long_call=False)
-                self.assertEqual(fx.oam_allocs, [("defer", 8)])
-                oam = fx.read_oam("defer")
-                self.assertEqual(len(oam), 2)
-                _, x0, y0, t0, p0, h0 = oam[0]
-                _, x1, y1, t1, p1, h1 = oam[1]
-                self.assertNotIn(t0, (0xEA, 0xEC), "Portal bolt must not reuse fairy sprites $EA/$EC")
-                self.assertEqual((x0, y0), (0x64, 0x64), "8x8 bolt orb must center at +4,+4")
-                self.assertEqual((t0, p0, h0 & 0x02), (exp_orb, pal_bits | exp_flip, 0x00))
-                self.assertEqual((t1, p1, h1 & 0x02), (exp_spark, pal_bits | exp_flip, 0x00))
-                # Moving Right (dir 3) -> spark trails left (-4 px from anchor = -8 px from centered orb)
-                self.assertEqual(x1, (x0 - 8) & 0xFF)
-                self.assertEqual(y1, (0x60 + (6 if (frame_ctr & 2) else 2)) & 0xFF)
+        # Bloom active on slot 2 renders tile $09 when $4090 is free, falling back to $EE when busy
+        fx.put(0x0D90 + 2, 0)
+        fx.put(0x7ECF9C, 8)
+        fx.put(0x7ECF9D, 2)
+        fx.reset_oam()
+        fx.run_call("Sprite_Portal_Draw", x=2, db=0x31, long_call=False)
+        self.assertEqual(fx.read_oam("defer")[0][3], 0x09)
+        fx.put(0x7F5FC4, 1)  # Beetle_Active = 1 owns $4090
+        fx.reset_oam()
+        fx.run_call("Sprite_Portal_Draw", x=2, db=0x31, long_call=False)
+        self.assertEqual(fx.read_oam("defer")[0][3], 0xEE)
+        fx.put(0x7F5FC4, 0)
+        fx.put(0x7ECF9C, 0)
 
-        # 2b. Verify all 4 trailing spark offsets relative to anchor ($60,$60) for cast directions 0..3
+        # 2. Action 7 bolts: 16x16 directional $09 bolt + 8x8 $C7/$F9 spark when $4090 free
+        dir_flips = {0: 0x80, 1: 0x00, 2: 0x40, 3: 0x00}
         expected_trail_deltas = {
-            0: (2, 12),   # Up -> spark below (+12 Y)
+            0: (2, 13),   # Up -> spark below (+13 Y)
             1: (2, -4),   # Down -> spark above (-4 Y)
-            2: (12, 2),   # Left -> spark right (+12 X)
+            2: (13, 2),   # Left -> spark right (+13 X)
             3: (-4, 2),   # Right -> spark left (-4 X)
         }
-        for cdir, (tdx, tdy) in expected_trail_deltas.items():
-            fx.place_portal(2, subtype=0, x=0x0120, y=0x0120, cast_dir=cdir, action=7)
-            fx.put(0x0DA0 + 2, 1)
-            fx.put(0x1A, 0x00)
-            fx.reset_oam()
-            fx.run_call("Sprite_Portal_Draw", x=2, db=0x31, long_call=False)
-            oam = fx.read_oam("defer")
-            self.assertEqual((oam[1][1], oam[1][2]), ((0x60 + tdx) & 0xFF, (0x60 + tdy) & 0xFF))
+        for is_blue, pal_bits in ((1, 0x24), (0, 0x22)):
+            for cdir, exp_flip in dir_flips.items():
+                for frame_ctr, exp_spark in ((0x00, 0xC7), (0x04, 0xF9), (0x0E, 0xF9)):
+                    fx.place_portal(2, subtype=0, x=0x0120, y=0x0120, cast_dir=cdir, action=7)
+                    fx.put(0x0DA0 + 2, is_blue)
+                    fx.put(0x1A, frame_ctr)
+                    fx.reset_oam()
+                    fx.run_call("Sprite_Portal_Draw", x=2, db=0x31, long_call=False)
+                    self.assertEqual(fx.oam_allocs, [("defer", 8)])
+                    oam = fx.read_oam("defer")
+                    self.assertEqual(len(oam), 2)
+                    _, x0, y0, t0, p0, h0 = oam[0]
+                    _, x1, y1, t1, p1, h1 = oam[1]
+                    self.assertEqual((x0, y0, t0, p0, h0 & 0x02), (0x60, 0x60, 0x09, pal_bits | exp_flip, 0x02))
+                    self.assertEqual((t1, p1, h1 & 0x02), (exp_spark, pal_bits | 0x30, 0x00))
+                    tdx, tdy = expected_trail_deltas[cdir]
+                    if frame_ctr & 2:
+                        if cdir < 2:
+                            tdx += 4
+                        else:
+                            tdy += 4
+                    self.assertEqual((x1, y1), ((0x60 + tdx) & 0xFF, (0x60 + tdy) & 0xFF))
+
+        # 2b. Busy $4090 fallback renders 8x8 $D7/$C3 orb cleanly
+        fx.put(0x0273, 1)  # !GustJarState != 0
+        fx.place_portal(2, subtype=0, x=0x0120, y=0x0120, cast_dir=3, action=7)
+        fx.put(0x0DA0 + 2, 1)
+        fx.put(0x1A, 0x04)
+        fx.reset_oam()
+        fx.run_call("Sprite_Portal_Draw", x=2, db=0x31, long_call=False)
+        oam = fx.read_oam("defer")
+        self.assertEqual((oam[0][1], oam[0][2], oam[0][3], oam[0][4], oam[0][5] & 0x02), (0x64, 0x64, 0xC3, 0x24 | 0x40, 0x00))
+        fx.put(0x0273, 0)
 
         # 3. Warp sparkle burst ($7ECF50 = $10 -> 0): 4 diagonal Region-C 8x8 sparkles
         fx.place_portal(5, subtype=2, x=0x0120, y=0x0120, action=1)
@@ -1012,6 +1115,275 @@ class TestPortalRod(unittest.TestCase):
         fx.reset_oam()
         fx.run_call("Sprite_Portal_Draw", x=5, db=0x31, long_call=False)
         self.assertEqual(fx.oam_allocs, [])
+
+    def test_hybrid_tap_hold_cancel_and_x_binding(self):
+        # 1. Y-button Hold Aim (>=10f) glides reticle to 128 px, stops at walls, marks pits invalid,
+        #    and releasing fires to target range with 12f bloom on landing.
+        fx = self.make_fx()
+        fx.setup_context(x=0x0100, y=0x0120, facing=6, indoors=1, floor=0, mp=0x80)
+        fx.tile_fn = lambda f, tx, ty: 0x20 if tx >= 45 else 0x00  # pit beyond x=360 (104px ahead)
+        fx.new_y_pressed = True
+        fx.put(0xF0, 0x40)  # Y held
+        fx.run_call("LinkItem_PortalRod", db=0x07, long_call=False)
+        fx.new_y_pressed = False
+        self.assertEqual(fx.get(0x7ECF90), 1)
+        self.assertEqual(fx.get(0x7ECF91), 1)
+        self.assertEqual(fx.get(0x7ECF98), 1)
+
+        # Hold until frame 25 (dist = 30 + (25-10)*2 = 60 px, safely on floor)
+        for _ in range(24):
+            fx.run_call("LinkItem_PortalRod", db=0x07, long_call=False)
+        self.assertEqual(fx.get(0x7ECF91), 25)
+        self.assertEqual(fx.get(0x7ECF92), 60)
+        self.assertEqual(fx.word16(0x7ECF94), 0x013C)  # $0100 + 60 = $013C
+        self.assertEqual(fx.get(0x7ECF98), 1)
+
+        # Continue holding to frame 60 (dist = 128 px -> cursor sits over $20 pit -> AimValid = 0!)
+        for _ in range(35):
+            fx.run_call("LinkItem_PortalRod", db=0x07, long_call=False)
+        self.assertEqual(fx.get(0x7ECF92), 128)
+        self.assertGreater(fx.word16(0x7ECF94), 359)
+        self.assertEqual(fx.get(0x7ECF98), 0, "Reticle over $20 pit must report AimValid=0")
+
+        # Pivot Left (D-pad Left = $02 -> $2F=4, dir=2) onto open floor -> becomes Valid again!
+        fx.put(0xF0, 0x42)
+        fx.run_call("LinkItem_PortalRod", db=0x07, long_call=False)
+        self.assertEqual(fx.get(0x7ECF93), 2)
+        self.assertEqual(fx.get(0x7ECF98), 1)
+
+        # Release Y -> fires bolt with Portal_TargetDist = 64 (128 px) and arms 12f bloom when landed
+        fx.put(0xF0, 0x00)
+        fx.run_call("LinkItem_PortalRod", db=0x07, long_call=False)
+        self.assertEqual(fx.get(0x7ECF90), 2)
+        self.assertEqual(fx.get(0x7ECFA0), 64)
+        slot = next(s for s in range(16) if fx.get(0x0DD0 + s) == 9 and fx.get(0x0D80 + s) == 7)
+        for _ in range(30):
+            _, landed, _ = fx.run_call("PortalShot_Fly", x=slot, db=0x2B, long_call=True)
+            if landed:
+                break
+        self.assertTrue(landed)
+        self.assertEqual(fx.get(0x7ECF9C), 0x0C, "Landing must arm 12-frame bloom")
+        self.assertEqual(fx.get(0x7ECF9D), slot)
+
+        # 2. B button cancel while aiming refunds magic & leaves $0FA6 untouched
+        fx = self.make_fx()
+        fx.setup_context(x=0x0140, y=0x0140, facing=2, indoors=0, mp=0x50)
+        fx.put(0x0FA6, 0)
+        fx.new_y_pressed = True
+        fx.put(0xF0, 0x40)
+        fx.run_call("LinkItem_PortalRod", db=0x07, long_call=False)
+        fx.new_y_pressed = False
+        self.assertEqual(fx.get(0x7EF36E), 0x50 - fx.magic_cost)
+        fx.put(0xF4, 0x80)  # B pressed
+        fx.run_call("LinkItem_PortalRod", db=0x07, long_call=False)
+        self.assertEqual(fx.get(0x7ECF90), 0)
+        self.assertEqual(fx.get(0x3A) & 0x40, 0)
+        self.assertEqual(fx.get(0x7EF36E), 0x50)
+        self.assertEqual(fx.get(0x0FA6), 0)
+
+        # 3. X-button binding (ItemBindingButton == 2 reads $F2 bit 6 instead of $F0 bit 6)
+        fx = self.make_fx()
+        fx.setup_context(x=0x0140, y=0x0140, facing=6, indoors=0, mp=0x70)
+        fx.put(0x7E02B6, 2)  # ItemBindingButton = 2 (X)
+        fx.put(0xF0, 0x00)
+        fx.put(0xF2, 0x40)   # X held
+        fx.new_y_pressed = True
+        fx.run_call("LinkItem_PortalRod", db=0x07, long_call=False)
+        fx.new_y_pressed = False
+        self.assertEqual(fx.get(0x7ECF9A), 1, "AimBtnMode must latch X button")
+        for _ in range(11):
+            fx.run_call("LinkItem_PortalRod", db=0x07, long_call=False)
+        self.assertEqual(fx.get(0x7ECF90), 1, "Holding X must sustain aim state even when $F0 is 0")
+        fx.put(0xF2, 0x00)   # Release X -> fires
+        fx.run_call("LinkItem_PortalRod", db=0x07, long_call=False)
+        self.assertEqual(fx.get(0x7ECF90), 2)
+
+    def test_crystal_pegs_passable_but_not_landable(self):
+        fx = self.make_fx()
+        fx.setup_context(indoors=1)
+        for peg in (0x66, 0x67):
+            _, passable, _ = fx.run_call("Portal_IsPassableLead_Long", a=peg, db=0x2B, long_call=True)
+            _, safe, _ = fx.run_call("Portal_IsSafeFloor_Long", a=peg, db=0x31, long_call=True)
+            self.assertTrue(passable, f"Crystal peg {peg:#04x} must be passable")
+            self.assertFalse(safe, f"Crystal peg {peg:#04x} must NOT allow landing on top")
+
+    def test_ancilla_exclusion_and_cooldown(self):
+        fx = self.make_fx()
+        fx.setup_context(x=0x0140, y=0x0140, indoors=1)
+        fx.tile_fn = lambda f, tx, ty: 0x00
+        fx.place_portal(4, subtype=1, x=0x0120, y=0x0120, cast_dir=3)
+        fx.place_portal(7, subtype=2, x=0x0160, y=0x0150, cast_dir=2)
+        fx.put(0x0632, 7)
+        fx.put(0x0633, 4)
+        fx.put(0x0C7C + 2, 0)
+
+        # Hookshot/Switch Hook ($1F), Cane of Byrna ($31), Boomerang ($05) pass untouched
+        for anc_type in (0x1F, 0x31, 0x05):
+            fx.put(0x0C4A + 2, anc_type)
+            fx.put(0x0C04 + 2, 0x20); fx.put(0x0C18 + 2, 0x01)
+            fx.put(0x0BFA + 2, 0x20); fx.put(0x0C0E + 2, 0x01)
+            fx.put(0x012F, 0x00)
+            a_out, _, z_out = fx.run_call("Ancilla_HandlePortalCollision", x=2, y=4, db=0x08, long_call=True)
+            self.assertEqual((a_out, z_out), (0, True))
+            self.assertEqual(fx.get(0x012F), 0x00, f"Ancilla {anc_type:#04x} must not warp")
+            self.assertEqual((fx.get(0x0C04 + 2), fx.get(0x0BFA + 2)), (0x20, 0x20))
+
+        # Arrow ($09) warps once and sets Portal_AncCD[2] = 12, preventing immediate re-warp
+        fx.put(0x0C4A + 2, 0x09)
+        fx.put(0x0C72 + 2, 3)
+        fx.run_call("Ancilla_HandlePortalCollision", x=2, y=4, db=0x08, long_call=True)
+        self.assertEqual(fx.get(0x7ECFB2 + 2), 12)
+        self.assertEqual(fx.get(0x012F), 0x30)
+        fx.put(0x012F, 0x00)
+        fx.put(0x0C04 + 2, 0x20); fx.put(0x0BFA + 2, 0x20)
+        fx.run_call("Ancilla_HandlePortalCollision", x=2, y=4, db=0x08, long_call=True)
+        self.assertEqual(fx.get(0x012F), 0x00, "Portal_AncCD must block immediate bounce-back")
+
+    def test_travelers_bombs_bombchu_thrown_projectiles_and_enemies(self):
+        fx = self.make_fx()
+        fx.setup_context(x=0x0140, y=0x0140, indoors=1, floor=0)
+        fx.tile_fn = lambda f, tx, ty: 0x00
+        fx.place_portal(14, subtype=2, x=0x0120, y=0x0120, cast_dir=2)  # Blue (open Right)
+        fx.place_portal(15, subtype=1, x=0x0180, y=0x0150, cast_dir=2)  # Orange (open Right -> +16 = $0190)
+        fx.put(0x0632, 14)
+        fx.put(0x0633, 15)
+
+        # 1. Carried Bomb on head ($0308&$80, $02EC=1) must NOT warp; dropped Bomb ($07) & Bombchu warp cleanly
+        fx.put(0x0C4A + 0, 0x07); fx.put(0x0C04 + 0, 0x20); fx.put(0x0C18 + 0, 0x01)
+        fx.put(0x0BFA + 0, 0x20); fx.put(0x0C0E + 0, 0x01); fx.put(0x0C7C + 0, 0)
+        fx.put(0x0385 + 0, 0); fx.put(0x0308, 0x80); fx.put(0x02EC, 1)  # carried!
+        # Slot 1: Bombchu on Blue portal
+        fx.put(0x0C4A + 1, 0x07); fx.put(0x0C04 + 1, 0x22); fx.put(0x0C18 + 1, 0x01)
+        fx.put(0x0BFA + 1, 0x22); fx.put(0x0C0E + 1, 0x01); fx.put(0x0C7C + 1, 0)
+        fx.put(0x7E07F1, 2); fx.put(0x7E07F2, 0); fx.put(0x7E07FD, 1)
+
+        # 2. Thrown pot ($EC, moving speed != 0, $0E90=0) warps & gets height >= 8; stationary $EC ignored
+        fx.place_portal(3, subtype=0, x=0x0122, y=0x0122, state=9, action=0)
+        fx.put(0x0E20 + 3, 0xEC); fx.put(0x0E90 + 3, 0); fx.put(0x0D50 + 3, 0x20); fx.put(0x0F70 + 3, 0)
+        fx.place_portal(4, subtype=0, x=0x0122, y=0x0122, state=9, action=0)
+        fx.put(0x0E20 + 4, 0xEC); fx.put(0x0E90 + 4, 0); fx.put(0x0D50 + 4, 0); fx.put(0x0D40 + 4, 0)
+
+        # 3. Enemy projectile ($0C Octorok stone) warps; harmless NPC (NbrOAM & $80) & boss (GfxProps & $40) ignored
+        fx.put(0x0DD0 + 5, 9); fx.put(0x0E20 + 5, 0x0C); fx.put(0x0D10 + 5, 0x24); fx.put(0x0D30 + 5, 1)
+        fx.put(0x0D00 + 5, 0x24); fx.put(0x0D20 + 5, 1); fx.put(0x0F20 + 5, 0)
+        fx.put(0x0DD0 + 6, 9); fx.put(0x0E20 + 6, 0x41); fx.put(0x0D10 + 6, 0x24); fx.put(0x0D30 + 6, 1)
+        fx.put(0x0D00 + 6, 0x24); fx.put(0x0D20 + 6, 1); fx.put(0x0F20 + 6, 0); fx.put(0x0E50 + 6, 4)  # Enemy!
+        fx.put(0x0DD0 + 7, 9); fx.put(0x0E20 + 7, 0x53); fx.put(0x0D10 + 7, 0x24); fx.put(0x0D30 + 7, 1)
+        fx.put(0x0D00 + 7, 0x24); fx.put(0x0D20 + 7, 1); fx.put(0x0F20 + 7, 0); fx.put(0x0E60 + 7, 0x40); fx.put(0x0E50 + 7, 4)  # Boss flag!
+
+        fx.run_call("Portal_TickTravelers_Long", x=14, y=15, db=0x31, long_call=True)
+
+        # Carried Bomb slot 0 stayed at $0120; Bombchu slot 1 warped to $0190,$0150 & aligned dir=3 (Right)
+        self.assertEqual(fx.get(0x0C04 + 0) | (fx.get(0x0C18 + 0) << 8), 0x0120)
+        self.assertEqual(fx.get(0x0C04 + 1) | (fx.get(0x0C18 + 1) << 8), 0x0190)
+        self.assertEqual(fx.get(0x7E07F2), 3)
+        self.assertEqual(fx.get(0x7E07FD), 0)
+        # Thrown pot slot 3 warped + lifted to height >= 8; stationary $EC slot 4 stayed put
+        self.assertEqual(fx.get(0x0D10 + 3) | (fx.get(0x0D30 + 3) << 8), 0x0190)
+        self.assertGreaterEqual(fx.get(0x0F70 + 3), 8)
+        self.assertEqual(fx.get(0x0D10 + 4) | (fx.get(0x0D30 + 4) << 8), 0x0122)
+        # Projectile slot 5 & Enemy slot 6 warped; Boss-flagged slot 7 stayed at $0124
+        self.assertEqual(fx.get(0x0D10 + 5) | (fx.get(0x0D30 + 5) << 8), 0x0190)
+        self.assertEqual(fx.get(0x0D10 + 6) | (fx.get(0x0D30 + 6) << 8), 0x0190)
+        self.assertEqual(fx.get(0x0D10 + 7) | (fx.get(0x0D30 + 7) << 8), 0x0124)
+
+    def test_clockwork_beetle_portal_warp(self):
+        fx = self.make_fx()
+        fx.setup_context(x=0x0140, y=0x0140, indoors=0, floor=0)
+        fx.tile_fn = lambda f, tx, ty: 0x00
+        fx.place_portal(2, subtype=2, x=0x0120, y=0x0120, cast_dir=3)
+        fx.place_portal(3, subtype=1, x=0x0180, y=0x0150, cast_dir=2)  # Exit Right (+16 = $0190,$0150), dir=3
+        fx.put(0x0632, 2)
+        fx.put(0x0633, 3)
+        fx.put(0x7F5FC4, 1)  # Beetle_Active = 1 (flying)
+        fx.set_word(0x7F5FC6, 0x0120)
+        fx.set_word(0x7F5FC8, 0x0120)
+        fx.put(0x7F5FCA, 4)  # facing Left
+
+        _, warped, _ = fx.run_call("Portal_CheckBeetleWarp_Long", y=2, db=0x7E, long_call=True)
+        self.assertTrue(warped)
+        self.assertEqual(fx.get(0x7F5FC4), 1, "Beetle must remain flying after portal warp")
+        self.assertEqual((fx.word16(0x7F5FC6), fx.word16(0x7F5FC8)), (0x0190, 0x0150))
+        self.assertEqual(fx.get(0x7F5FCA), 6, "Portal_ExitDir 3 (Right) -> Beetle_Dir 6")
+        self.assertEqual(fx.get(0x7ECFA1), 0x20, "Portal_BeetleCD = 32 armed")
+
+        # Cooldown blocks immediate second warp
+        fx.set_word(0x7F5FC6, 0x0180); fx.set_word(0x7F5FC8, 0x0150)
+        _, warped2, _ = fx.run_call("Portal_CheckBeetleWarp_Long", y=3, db=0x7E, long_call=True)
+        self.assertFalse(warped2)
+
+    def test_link_pose_oam_hook_hilt_flare_spark_and_reticle(self):
+        # Tap/cast stance: pose $16 (Right), Region C 16x16 hilt ($07) + 16x16 flare ($09)
+        fx = self.make_fx()
+        fx.setup_context(x=0x0140, y=0x0130, facing=6, indoors=0)
+        fx.put(0x7ECF90, 1); fx.put(0x7ECF91, 4); fx.put(0x7ECF93, 3); fx.put(0x7ECF99, 1)
+        fx.reset_oam()
+        fx.run_call("PortalRod_LinkPoseOamHook", y=0, db=0x0D, long_call=True)
+        self.assertEqual(fx.cpu.y & 0xFF, 0x16)
+        c_oam = fx.read_oam("C")
+        self.assertEqual([t for _, _, _, t, _, _ in c_oam], [0x07, 0x09])
+
+        # Hold Aim facing Up ($2F=0 -> dir=0): pose $0E, Region B hilt ($07), Region C spark ($C7/$F9), Region A reticle ($09)
+        fx.put(0x2F, 0)
+        fx.put(0x7ECF91, 16); fx.put(0x7ECF93, 0); fx.set_word(0x7ECF94, 0x0140); fx.set_word(0x7ECF96, 0x0100); fx.put(0x7ECF98, 1)
+        fx.reset_oam()
+        fx.run_call("PortalRod_LinkPoseOamHook", y=0, db=0x0D, long_call=True)
+        self.assertEqual(fx.cpu.y & 0xFF, 0x0E)
+        self.assertEqual(fx.read_oam("B")[0][3], 0x07)
+        self.assertIn(fx.read_oam("C")[0][3], (0xC7, 0xF9))
+        self.assertEqual(fx.read_oam("A")[0][3], 0x09)
+
+    def test_nmi_upload_lw_gbc_yield_and_vanilla_restore(self):
+        # 1. LW Open portal at frame $08 (idle 1) & GBC Aim/Beetle yield + Vanilla $EE restore
+        fx = self.make_fx()
+        fx.setup_context(x=0x0120, y=0x0120, indoors=0)
+        fx.place_portal(2, subtype=2, x=0x0120, y=0x0120, action=1)
+        fx.put(0x1A, 0x08)  # frame 1
+        fx.put(0x7ECF9E, 0xFF)
+        fx.put(0x7ECF90, 1); fx.put(0x7ECF91, 15); fx.put(0x7ECF93, 0); fx.put(0x7ECF98, 1)  # dir U -> hilt blk 1, reticle valid blk 5
+        fx.set_word(0x0ADC, 0x1234)
+        fx.cpu.xf = False  # GustJar_NmiUpload enters with M=8, X=16
+        # Run via custom wrapper since run_call asserts X=8 on exit; invoke PortalRod_NmiUpload directly preserving X=16!
+        # Temporarily verify register widths manually:
+        c = fx.cpu
+        c.mf = True; c.xf = False; c.db = 0x00; c.dp = 0x00; c.a = 0; c.x = 0x5555; c.y = 0x6666
+        entry = fx.addr("PortalRod_NmiUpload")
+        c.k, c.pc = entry >> 16, entry & 0xFFFF
+        sp = c.sp
+        fx.put(sp, entry >> 16); fx.put(sp - 1, 0x6F); fx.put(sp - 2, 0xFF); c.sp -= 3
+        sentinel = (entry & 0xFF0000) | 0x7000
+        for _ in range(10000):
+            if ((c.k << 16) | c.pc) == sentinel:
+                break
+            fx.lib.cpu_runOpcode(fx.p)
+        self.assertEqual((c.k << 16) | c.pc, sentinel)
+        self.assertEqual((c.x, c.y, c.sp), (0x5555, 0x6666, sp))
+        self.assertEqual((fx._hw_regs[0x4304], fx._hw_regs[0x4302], fx._hw_regs[0x4303]), (0x7E, 0x34, 0x12))
+
+        lw_base = fx.labels["PortalRod_GfxLw"]
+        vram_dests = [d[0] for d in fx.dma_transfers]
+        self.assertEqual(vram_dests, [0x4070, 0x4170, 0x4090, 0x4190, 0x4EE0, 0x4FE0])
+        self.assertEqual(fx.dma_transfers[0][1], lw_base + 1 * 128)
+        self.assertEqual(fx.dma_transfers[2][1], lw_base + 5 * 128)
+        self.assertEqual(fx.dma_transfers[4][1], lw_base + 13 * 128)
+
+        # 2. Switch to Eon Abyss ($7EF3CA = $40), remove portals, arm Beetle -> yields $4090 and restores GBC vanilla $EE at $4EE0
+        fx.dma_transfers.clear()
+        fx.put(0x7EF3CA, 0x40)
+        fx.put(0x0DD0 + 2, 0)     # close portal
+        fx.put(0x7F5FC4, 1)       # Beetle active -> must yield $4090!
+        c.mf = True; c.xf = False; c.db = 0x00; c.k, c.pc = entry >> 16, entry & 0xFFFF
+        fx.put(sp, entry >> 16); fx.put(sp - 1, 0x6F); fx.put(sp - 2, 0xFF); c.sp = sp - 3
+        for _ in range(10000):
+            if ((c.k << 16) | c.pc) == sentinel:
+                break
+            fx.lib.cpu_runOpcode(fx.p)
+        gbc_base = fx.labels["PortalRod_GfxGbc"]
+        van_gbc = fx.labels["Portal_VanillaEE_Gbc"]
+        vram_dests2 = [d[0] for d in fx.dma_transfers]
+        self.assertEqual(vram_dests2, [0x4070, 0x4170, 0x4EE0, 0x4FE0])
+        self.assertEqual(fx.dma_transfers[0][1], gbc_base + 1 * 128)
+        self.assertEqual(fx.dma_transfers[2][1], van_gbc)
 
 
 if __name__ == "__main__":

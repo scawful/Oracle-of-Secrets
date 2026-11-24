@@ -410,6 +410,33 @@ DekuAir_SubY                = $7ECF79 ; Reserved airborne subpixel Y
 FormAbilities_WramEnd       = $7ECF90
 assert FormAbilities_WramEnd == $7ECF90 && FormAbilities_WramEnd <= $7ED000
 
+; Portal Rod V2 + Travelers volatile runtime WRAM ($7ECF90..$7ECFBE inside UNUSED_7EC900)
+!PORTAL_V2_WRAM_DEFINED     = 1
+Portal_AimState             = $7ECF90 ; 1B: 0=idle, 1=holding/aiming, 2=cast follow-through
+Portal_AimHoldFrames        = $7ECF91 ; 1B: held frame count (0..255; <10 = tap, >=10 = gliding reticle)
+Portal_AimDist              = $7ECF92 ; 1B: live reticle distance (20..128 px)
+Portal_AimDir               = $7ECF93 ; 1B: locked cast dir (0=U, 1=D, 2=L, 3=R)
+Portal_AimXLo               = $7ECF94 ; 1B: 16-bit reticle world X low
+Portal_AimXHi               = $7ECF95 ; 1B: 16-bit reticle world X high
+Portal_AimYLo               = $7ECF96 ; 1B: 16-bit reticle world Y low
+Portal_AimYHi               = $7ECF97 ; 1B: 16-bit reticle world Y high
+Portal_AimValid             = $7ECF98 ; 1B: 0=invalid, 1=valid safe floor inside pair window
+Portal_AimColor             = $7ECF99 ; 1B: preview next cast color (1=Blue SP-2, 0=Orange SP-1)
+Portal_AimBtnMode           = $7ECF9A ; 1B: 0=Y ($F0&$40), 1=X ($F2&$40)
+Portal_AimCastTimer         = $7ECF9B ; 1B: cast follow-through timer (10..0)
+Portal_BloomTimer           = $7ECF9C ; 1B: 12..0 bloom countdown (4f each: bloom_0..2)
+Portal_BloomSlot            = $7ECF9D ; 1B: blooming sprite slot (0..15, $FF=none)
+Portal_VramLastOpen         = $7ECF9E ; 1B: cached steady portal signature at $4EE0 ($FF=uninit)
+Portal_VramLastRoom         = $7ECF9F ; 1B: ($1B ^ $8A ^ $A0) transition stamp
+Portal_TargetDist           = $7ECFA0 ; 1B: per-cast max flight range in px (20..128)
+Portal_BeetleCD             = $7ECFA1 ; 1B: Clockwork Beetle warp cooldown (32..0)
+Portal_SprCD                = $7ECFA2 ; 16B ($7ECFA2..$7ECFB1): per-sprite warp cooldown
+Portal_AncCD                = $7ECFB2 ; 10B ($7ECFB2..$7ECFBB): per-ancilla warp cooldown
+Portal_CooldownFrame        = $7ECFBC ; 1B: last $1A frame cooldowns ticked
+Portal_ExitDir              = $7ECFBD ; 1B: resolved exit dir (0..3) set by Portal_ResolveExitPos
+Portal_WramV2End            = $7ECFBE
+assert Portal_WramV2End <= $7ED000
+
 ; Lens of Truth circular HDMA Window 1 (WH0/WH1) Direct HDMA table ($7ED000..$7ED1FF, 512 B)
 ; inside vanilla-free UNUSED_7EC900, strictly after ExtraMask_WramEnd and below $7EE000.
 !LENS_HDMA_WRAM_DEFINED     = 1
