@@ -1544,6 +1544,13 @@ class RepositorySourceRegressionTest(unittest.TestCase):
         )
         return fixture, fixture.write_dev_rom()
 
+    def test_key_hooks_protect_every_byte_to_the_continuation(self) -> None:
+        hooks = scan_hooks(REPO_ROOT, [REPO_ROOT / "Core/oosx_expansion.asm"])
+        sizes = {hook.address: hook.protected_size for hook in hooks}
+        for start, end in ((0x02824D, 0x028260), (0x029B27, 0x029B3A), (0x09F571, 0x09F588)):
+            with self.subTest(start=hex(start)):
+                self.assertEqual(start + sizes[start], end)
+
     def test_actual_bombchu_multibank_hooks_are_fully_protected(self) -> None:
         fixture, rom = self.bombchu_fixture()
         # Supplying the real dungeon shape exercises the org-proof guard that

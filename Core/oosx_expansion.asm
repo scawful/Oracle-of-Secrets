@@ -795,7 +795,7 @@ org $0986AE ; @hook module=Dungeons name=OOSX_LoadItemReceiptMask kind=jsl targe
 assert pc() == $0986B3
 
 assert read4($02824D) == $C9040CAD || read1($02824D) == $22, "Underworld_Load key restore 1 moved"
-org $02824D ; @hook module=Dungeons name=OOSX_LoadDungeonKeys_A kind=jsl target=OOSX_LoadDungeonKeys expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=6
+org $02824D ; @hook module=Dungeons name=OOSX_LoadDungeonKeys_A kind=jsl target=OOSX_LoadDungeonKeys expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=19
   JSL OOSX_LoadDungeonKeys
   BRA .after_02824D
   NOP #13
@@ -803,7 +803,7 @@ org $02824D ; @hook module=Dungeons name=OOSX_LoadDungeonKeys_A kind=jsl target=
 assert pc() == $028260
 
 assert read4($029B27) == $C9040CAD || read1($029B27) == $22, "Underworld_Load key restore 2 moved"
-org $029B27 ; @hook module=Dungeons name=OOSX_LoadDungeonKeys_B kind=jsl target=OOSX_LoadDungeonKeys expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=6
+org $029B27 ; @hook module=Dungeons name=OOSX_LoadDungeonKeys_B kind=jsl target=OOSX_LoadDungeonKeys expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=19
   JSL OOSX_LoadDungeonKeys
   BRA .after_029B27
   NOP #13
@@ -816,7 +816,7 @@ org $02A1C7 ; @hook module=Dungeons name=OOSX_SaveDungeonKeys_A kind=jml target=
 assert pc() == $02A1CB
 
 assert read4($09F571) == $C9040CAD || read1($09F571) == $22, "GameOver SaveDungeonKeys site moved"
-org $09F571 ; @hook module=Dungeons name=OOSX_SaveDungeonKeys_GameOver kind=jsl target=OOSX_SaveDungeonKeys expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=6
+org $09F571 ; @hook module=Dungeons name=OOSX_SaveDungeonKeys_GameOver kind=jsl target=OOSX_SaveDungeonKeys expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=23
   JSL OOSX_SaveDungeonKeys
   BRA .after_09F571
   NOP #17
