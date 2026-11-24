@@ -148,6 +148,13 @@ class CampaignJudgeTests(unittest.TestCase):
         self.assertIn("endpoint closed", partial)
         self.assertNotIn("Model hypothesis", partial)
 
+    def test_episode_summary_counts_locations_across_transition_frames(self):
+        def capture(module, area):
+            return {"state": {"module": module, "area": area, "sub": 0, "indoors": 0}}
+        run = {"initial": capture(9, 0x33),
+               "steps": [{"after": capture(6, 0)}, {"after": capture(9, 0x23)}]}
+        self.assertEqual(judge.settled_location_changes(run), 1)
+
     def test_wrong_frame_dimensions_rejected_before_ocr(self):
         data = io.BytesIO()
         Image.new("RGB", (10, 10)).save(data, format="PNG")

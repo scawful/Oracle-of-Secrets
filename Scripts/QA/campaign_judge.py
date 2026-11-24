@@ -295,6 +295,14 @@ def select_campaign_windows(runs, max_windows=3):
     return sorted(windows, key=lambda window: (window.episode, window.first))
 
 
+def settled_location_changes(run):
+    """Compare consecutive settled observations across fades and interface frames."""
+    captures = [run["initial"], *(step.get("after") for step in run["steps"])]
+    locations = [campaign_progression.location(capture) for capture in captures if capture]
+    known = [location for location in locations if location is not None]
+    return sum(before != after for before, after in zip(known, known[1:]))
+
+
 def review_campaign(paths, *, perception, endpoint, model, timeout, base, calibration=None,
                     allow_reasoning_json=False, max_windows=3):
     """Review a bounded set of measured gameplay windows across stopped receipts."""
@@ -315,8 +323,8 @@ def review_campaign(paths, *, perception, endpoint, model, timeout, base, calibr
         label = campaign_report.link(f"Episode {index}", path, base)
         metrics = campaign_progression.episode_metrics(run)
         lines.append(f"- {label}. ROM `{run['rom']['sha256']}`. Runner {run['status']}, "
-                     f"{run['frames_run']} frames, {metrics['location_changes']} "
-                     f"settled location changes and {metrics['game_over_entries']} "
+                     f"{run['frames_run']} frames, {settled_location_changes(run)} changes between "
+                     f"successive settled locations and {metrics['game_over_entries']} "
                      "observed Game Over entries.")
     if not windows:
         lines.extend(("", "No completed input windows were captured."))
@@ -329,7 +337,7 @@ def review_campaign(paths, *, perception, endpoint, model, timeout, base, calibr
         lines.extend(("", f"## Episode {window.episode + 1} · {window.kind.title()} "
                       f"· steps {window.first}–{window.last}", "",
                       f"Selection evidence · {campaign_report.literal(window.detail)} "
-                      f"{before_link} → {after_link}."))
+                      f"{before_link} → {after_link}.", ""))
         try:
             interval = _review_interval(path, run, first=window.first, last=window.last,
                                         question=WINDOW_QUESTIONS[window.kind], perception=perception,
