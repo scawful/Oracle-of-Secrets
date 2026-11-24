@@ -63,6 +63,48 @@ def scene(state: dict) -> tuple[int, int]:
     return state["indoors"], state["room"] if state["indoors"] else state["area"]
 
 
+def available_chests(runtime, state: dict) -> list[dict]:
+    """Decode confirmed, unopened 2×2 chest targets on Link's current floor."""
+    if state["module"] != 7 or state["indoors"] != 1 or not motor.settled(state):
+        return []
+    # The layer-zero layout and approach offset are verified against the b68
+    # Link's House chest. Other layers need their own movement proof.
+    if runtime.u8(0x7E00EE) != 0:
+        return []
+
+    # RoomDraw_Chest and Underworld_SetChestAttributes use $0496 as the
+    # byte length of the $06E0 chest table. $0498 also includes key locks.
+    length = runtime.u16(0x7E0496)
+    if length not in (2, 4, 6, 8, 10, 12):
+        return []
+    entries = [runtime.u16(0x7E06E0 + offset) for offset in range(0, length, 2)]
+    flags = runtime.u16(0x7E0402)
+    goals = []
+    for slot, entry in enumerate(entries):
+        if not entry or entry & 0xE001 or flags & (0x100 << slot) or entries.count(entry) != 1:
+            continue
+        tile = entry // 2
+        ty, tx = divmod(tile, 64)
+        if not 1 <= tx <= 61 or not 1 <= ty <= 60:
+            continue
+        marker = 0x58 + slot
+        # $7F2000 + tile is the collision attribute on this verified layer.
+        # The native projector marks two rows/columns for a small chest. A
+        # big chest loses its high pointer bit after projection, so require
+        # the exact footprint and reject the wider/longer marker pattern.
+        if any((runtime.u8(0x7F2000 + tile + dy * 64 + dx) == marker)
+               != (dx < 2 and dy < 2) for dy in range(3) for dx in range(4)):
+            continue
+        goals.append({
+            "kind": "interact", "target": "chest",
+            "scope": {"indoors": 1, "room": state["room"]},
+            "x": (state["x"] & ~0x1FF) + tx * 8,
+            "y": (state["y"] & ~0x1FF) + ty * 8 + 8,
+            "face": "up", "chest_entry": entry,
+        })
+    return goals
+
+
 def choose_action(runtime, goal: dict, memory: dict, *, remaining_frames: int) -> dict:
     """Return a motor-compatible decision. Runtime access is through reads only."""
     validate_goal(goal)
@@ -215,6 +257,14 @@ def choose_action(runtime, goal: dict, memory: dict, *, remaining_frames: int) -
     facing = ("right" if dx > 0 else "left") if abs(dx) > abs(dy) else ("down" if dy > 0 else "up")
     chest = kind == "interact" and goal.get("target") == "chest"
     close = abs(dx) + abs(dy) <= (reach if kind == "combat" else 5 if chest else 19)
+    if chest and close:
+        face = goal.get("face", "up")
+        step_x, step_y = motor.DIRECTIONS[face]
+        if dx * step_x + dy * step_y > 0:
+            # Link can be close enough geometrically while the facing tile
+            # probe is still short of the chest. Step onto the approach line
+            # before consuming a contact attempt.
+            return move(face, 1, "approach_chest_contact_line")
     if kind == "combat" and (state["hp"] <= 4 or (prior and state["hp"] < prior["hp"])):
         if memory["retreated"] or state["hp"] <= 4 and not close:
             return result("blocked", "retreated_for_health")

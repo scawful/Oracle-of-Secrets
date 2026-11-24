@@ -3,9 +3,10 @@
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Scripts" / "QA"))
-from campaign_encounter import check_small_key_seam, choose_action
+from campaign_encounter import available_chests, check_small_key_seam, choose_action
 
 
 class Runtime:
@@ -88,6 +89,44 @@ class EncounterTests(unittest.TestCase):
         self.assertEqual(self.decide(goal)["action"], "a")
         self.runtime.ram[0x7E0402] |= 0x0200
         self.assertEqual(self.decide(goal)["evidence"]["reason"], "chest_flag_set_after_input")
+
+    def house_chest_fixture(self):
+        runtime = self.runtime
+        runtime.state.update(room=0x104, x=2424, y=8664)
+        runtime.ram.update({0x7E0496: 2, 0x7E0498: 2, 0x7E06E0: 0x184A})
+        for offset in (0, 1, 64, 65):
+            runtime.ram[0x7F2000 + 0x184A // 2 + offset] = 0x58
+        return runtime
+
+    def test_discovers_the_verified_house_chest_south_approach(self):
+        runtime = self.house_chest_fixture()
+        self.assertEqual(available_chests(runtime, runtime.state), [{
+            "kind": "interact", "target": "chest", "scope": {"indoors": 1, "room": 0x104},
+            "x": 2344, "y": 8584, "face": "up", "chest_entry": 0x184A,
+        }])
+        runtime.ram[0x7E0402] = 0x0100
+        self.assertEqual(available_chests(runtime, runtime.state), [])
+
+    def test_chest_approach_crosses_contact_line_before_pressing_a(self):
+        runtime = self.house_chest_fixture()
+        runtime.state.update(x=2344, y=8586)
+        runtime.ram[0x7E002F] = 0
+        goal, = available_chests(runtime, runtime.state)
+        self.assertEqual(self.decide(goal)["evidence"]["reason"], "approach_chest_contact_line")
+        runtime.state["y"] = 8584
+        self.assertEqual(self.decide(goal)["action"], "a")
+
+    def test_chest_discovery_refuses_ambiguous_or_unverified_geometry(self):
+        for mutation in ({0x7E00EE: 1}, {0x7E0496: 3}, {0x7E0496: 4, 0x7E06E2: 0x184A},
+                         {0x7E06E0: 0x384A}, {0x7E06E0: 0x984A},
+                         {0x7F2000 + 0x184A // 2 + 65: 0},
+                         {0x7F2000 + 0x184A // 2 + 128: 0x58}):
+            with self.subTest(mutation=mutation):
+                runtime = self.house_chest_fixture()
+                with patch.dict(runtime.ram, mutation):
+                    self.assertEqual(available_chests(runtime, runtime.state), [])
+        self.runtime.state["sub"] = 1
+        self.assertEqual(available_chests(self.runtime, self.runtime.state), [])
 
     def test_equip_requires_post_menu_dispatch_confirmation(self):
         goal = {"kind": "equip", "tool": "fire_rod"}
