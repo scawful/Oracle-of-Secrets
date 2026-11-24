@@ -470,6 +470,26 @@
     "shared:Items/abyss_gbc_items_fx.asm": {
       "source_set": "shared",
       "path": "Items/abyss_gbc_items_fx.asm"
+    },
+    "shared:Dungeons/d3_prison.asm": {
+      "source_set": "shared",
+      "path": "Dungeons/d3_prison.asm"
+    },
+    "shared:Dungeons/d3_prison_objects.asm": {
+      "source_set": "shared",
+      "path": "Dungeons/d3_prison_objects.asm"
+    },
+    "shared:Dungeons/Objects/object_handler.asm": {
+      "source_set": "shared",
+      "path": "Dungeons/Objects/object_handler.asm"
+    },
+    "shared:Data/graphics/source_sprite_sheets.json": {
+      "source_set": "shared",
+      "path": "Data/graphics/source_sprite_sheets.json"
+    },
+    "shared:Core/Generated/source_sprite_sheets/sheet_overrides.asm": {
+      "source_set": "shared",
+      "path": "Core/Generated/source_sprite_sheets/sheet_overrides.asm"
     }
   },
   "claims": [
@@ -4958,6 +4978,78 @@
       "binding": {
         "source": "shared:Core/symbols.asm",
         "symbol": "D8Farore_WramStart",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "d3_prison_bank73",
+      "owner": "D3 Kalyxo Castle prison sequence & Object 0x6E handler (Bank $73 tail $73E000-$73FFFF)",
+      "space": "snes_rom",
+      "base": 7593984,
+      "size": 8192,
+      "status": "proposed",
+      "condition": {
+        "ENABLE_D3_PRISON_SEQUENCE": 1
+      },
+      "lifetime": "Compiled Bank $73 tail code/data ($73:E000..$73:FFFF) via Dungeons/d3_prison.asm; emits zero bytes in Bank $2C and zero bytes when ENABLE_D3_PRISON_SEQUENCE=0.",
+      "reset": "ROM-only; assertions guard pc() <= $740000 and zero Bank $2C growth.",
+      "save": "No new SRAM; reuses CastleAmbushFlags ($7EF306).",
+      "provenance": [
+        "shared:Dungeons/d3_prison.asm",
+        "shared:Dungeons/d3_prison_objects.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $73E000",
+        "assert pc() <= $740000",
+        "CustomObjectHandler3:"
+      ]
+    },
+    {
+      "id": "d3_prison_obj6e_bridge",
+      "owner": "Object 0x6E Type-1 pointer ($0182DC) and Bank $01 bridge ExpandedObject3 ($01B30B..$01B30F)",
+      "space": "snes_rom",
+      "base": 111371,
+      "size": 5,
+      "status": "shared",
+      "condition": {
+        "ENABLE_D3_PRISON_SEQUENCE": 1
+      },
+      "lifetime": "5-byte JSL/RTS bridge placed in orphaned RoomDraw_WeirdUglyPot ($01B30B..$01B30F; replaced at $018650 by HeavyPot), leaving $01B558..$01B55F owned by Dungeons/door_surrounds.asm.",
+      "reset": "Preimage-asserted at assembly time; active only when ENABLE_D3_PRISON_SEQUENCE=1.",
+      "save": "ROM bridge only.",
+      "provenance": [
+        "shared:Dungeons/Objects/object_handler.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $01B30B",
+        "ExpandedObject3:"
+      ]
+    },
+    {
+      "id": "d3_prison_exit_message",
+      "owner": "D3Prison_ExitMessage transient post-escape dialogue trigger",
+      "space": "wram",
+      "base": 8385384,
+      "size": 2,
+      "status": "shared",
+      "condition": {
+        "ENABLE_D3_PRISON_SEQUENCE": 1
+      },
+      "lifetime": "Transient word ($D355 armed on D3Prison_CompleteEscape, consumed/cleared on Overworld_PlayerControl_Interupt or indoor load) inside UNUSED_7FF180 ($7FF368-$7FF369 between TextShade end $7FF367 and DreamWisdom $7FF370).",
+      "reset": "Cleared on indoor room control, non-eligible overworld return, or dialogue display.",
+      "save": "Volatile WRAM; not saved.",
+      "provenance": [
+        "shared:Core/symbols.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "D3Prison_ExitMessage = $7FF368"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "D3Prison_ExitMessage",
         "bank00_mirror": false
       }
     }

@@ -817,6 +817,54 @@ class ConnSlingshotTests(unittest.TestCase):
                 [(0x42A0, 128), (0x43A0, 128), (0x4630, 32), (0x4730, 32)],
             )
             self.assertEqual(cpu.io[0x4304 - 0x2000], 0x7E)
+
+            # Slingshot_OnRoomGfxLoad ($00:E3FA): $0AAA==0 with matching Slingshot_VramTier skips GFX sync & NMI queue
+            hand_gfx = (ROOT / "Data/graphics/items/slingshot_hand.4bpp").read_bytes()
+            cpu.clear_ram()
+            cpu.stub(0x80E3FF, "Graphics_LoadChrHalfSlot_Resume", rts=False)
+            cpu.put(0x7E0010, 0x07)
+            cpu.put(0x7EF340, 2)
+            cpu.put(0x7EF3C3, 0x81)
+            cpu.put16(0x7E0AAA, 0x0000)
+            cpu.put(cpu.addr("Slingshot_VramTier"), 0x01)
+            cpu.put(cpu.addr("Slingshot_NmiPending"), 0x00)
+            cpu.cpu.a = 0x005A
+            cpu.cpu.x = 0x0000
+            sp_before = cpu.cpu.sp
+            cpu.run_jsl(0x00E3FA, db=0x00, m8=True, x8=True)
+            self.assertEqual(cpu.cpu.sp, sp_before)
+            self.assertEqual(cpu.cpu.a & 0xFF, 0x5A)
+            self.assertEqual(cpu.get(cpu.addr("Slingshot_VramTier")), 0x01)
+            self.assertEqual(cpu.get(cpu.addr("Slingshot_NmiPending")), 0x00)
+            self.assertNotIn("Graphics_LoadChrHalfSlot_Resume", cpu.calls)
+            self.assertEqual(cpu.bad_writes, [])
+
+            # When $0AAA==0 and Slingshot_VramTier mismatches active tier (e.g. 2->1 after warp/SRAM update), syncs ONCE then skips subsequent frames
+            cpu.put(cpu.addr("Slingshot_VramTier"), 0x02)
+            cpu.put(cpu.addr("Slingshot_NmiPending"), 0x00)
+            cpu.run_jsl(0x00E3FA, db=0x00, m8=True, x8=True)
+            self.assertEqual(cpu.cpu.sp, sp_before)
+            self.assertEqual(cpu.get(cpu.addr("Slingshot_VramTier")), 0x01)
+            self.assertEqual(cpu.get(cpu.addr("Slingshot_NmiPending")), 0x01)
+            self.assertEqual(bytes(cpu.ram[0x9800 : 0x9800 + 192]), hand_gfx)
+            self.assertNotIn("Graphics_LoadChrHalfSlot_Resume", cpu.calls)
+            # Clear pending NMI (simulating VBlank upload) and confirm second $0AAA==0 frame does NOT re-queue
+            cpu.put(cpu.addr("Slingshot_NmiPending"), 0x00)
+            cpu.run_jsl(0x00E3FA, db=0x00, m8=True, x8=True)
+            self.assertEqual(cpu.get(cpu.addr("Slingshot_NmiPending")), 0x00)
+
+            # When $0AAA != 0 (actual CHR half-slot room load), tier resets & syncs then resumes $80:E3FF with X == $0AAA
+            cpu.put16(0x7E0AAA, 0x0005)
+            cpu.put(cpu.addr("Slingshot_VramTier"), 0x01)
+            cpu.put(cpu.addr("Slingshot_NmiPending"), 0x00)
+            cpu.run_jsl(0x00E3FA, db=0x00, m8=True, x8=True)
+            self.assertEqual(cpu.cpu.sp, sp_before)
+            self.assertEqual(cpu.cpu.x & 0xFF, 0x05)
+            self.assertEqual(cpu.get(cpu.addr("Slingshot_VramTier")), 0x01)
+            self.assertEqual(cpu.get(cpu.addr("Slingshot_NmiPending")), 0x01)
+            self.assertEqual(bytes(cpu.ram[0x9800 : 0x9800 + 192]), hand_gfx)
+            self.assertIn("Graphics_LoadChrHalfSlot_Resume", cpu.calls)
+            self.assertEqual(cpu.bad_writes, [])
         finally:
             cpu.close()
 

@@ -402,6 +402,16 @@
     "012",
     "022"
    ]
+  },
+  {
+   "name": "d3_kalyxo_prison",
+   "kind": "room_group",
+   "profile": "castle_beam",
+   "rooms": [
+    "054",
+    "064",
+    "065"
+   ]
   }
  ]
 }

@@ -504,6 +504,7 @@ class SourceSheets(unittest.TestCase):
 
     def test_d4_reserved_gap_and_final_bank_capacity_are_both_preserved(self):
         self.spec.update(schema_version=2,encoding='stored')
+        legacy = self.spec['sheets'][0]
         stream_size=len(lz2.stored(self.raw))
         before=(sheets.D4_FRAME_START-sheets.GLOBAL_START)//stream_size
         after=(sheets.GLOBAL_START+sheets.GLOBAL_CAPACITY-sheets.D4_FRAME_END)//stream_size
@@ -522,12 +523,29 @@ class SourceSheets(unittest.TestCase):
         self.write_spec()
         _, ovf_items = sheets.build(self.spec_path, self.base)
         self.assertEqual(ovf_items[-1]['snes'], sheets.GLOBAL_OVERFLOW_START)
-        # Exceeding BOTH Bank $47 and Bank $44 overflow (when capped to a small overflow) refuses cleanly
+        # Spill beyond $47/$44 shares the $40 reservation with legacy streams.
         with mock.patch.object(sheets, 'GLOBAL_OVERFLOW_CAPACITY', stream_size):
-            self.spec['sheets'].append(dict(self.spec['sheets'][-1],
-                                            global_sheet=hex(0xDF+before+after+1)))
+            rows = self.spec['sheets']
+            spill_count = (sheets.CAPACITY - stream_size) // stream_size
+            for _ in range(spill_count):
+                rows.append(dict(rows[-1], global_sheet=hex(0xDF + len(rows))))
+            self.spec['sheets'] = [legacy, *rows]
             self.write_spec()
-            with self.assertRaisesRegex(ValueError, r'banks \$47/\$44 are full'):
+            _, packed = sheets.build(self.spec_path, self.base)
+            self.assertEqual(packed[0]['snes'], sheets.START)
+            self.assertEqual(packed[1:len(ovf_items) + 1], ovf_items)
+            for i, item in enumerate(packed[-spill_count:], 1):
+                self.assertEqual(item['snes'], sheets.START + sheets.CAPACITY - i * stream_size)
+                self.assertGreaterEqual(item['snes'], sheets.START + stream_size)
+                self.assertIn(f'org ${item["snes"]:06X}', sheets.asm_text(packed))
+            rows.append(dict(rows[-1], global_sheet=hex(0xDF + len(rows))))
+            self.spec['sheets'] = [legacy, *rows]
+            self.write_spec()
+            with self.assertRaisesRegex(ValueError, 'shared .* tail are full'):
+                sheets.build(self.spec_path, self.base)
+            self.spec['sheets'] = [*rows, legacy]
+            self.write_spec()
+            with self.assertRaisesRegex(ValueError, 'source sprite sheet allocation is full'):
                 sheets.build(self.spec_path, self.base)
 
     def test_flagged_d4_stream_can_jump_gap_without_changing_unflagged_output(self):

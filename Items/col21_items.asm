@@ -2788,11 +2788,22 @@ Lens_MinigameChestY:
 Lens_SecretGlintTable:
   db $00 : dw $000F, $0EC8, $02A8, $F227, $01 ; Graveyard Shadow Crypt stairs (clears on Crypt room 0x113 chest)
   db $00 : dw $000F, $0E78, $0238, $0000, $00 ; Graveyard northern crypt stairs
+if defined("ENABLE_D3_PRISON_SEQUENCE")
+  if !ENABLE_D3_PRISON_SEQUENCE == 1
+    db $01 : dw $0065, $0AE4, $0CE4, $0000, $00 ; Kalyxo Prison Cell ($65) north wall Minish hole (entry)
+    db $01 : dw $0065, $0A44, $0CE4, $0000, $00 ; Kalyxo Prison Cell ($65) west cell Minish hole (exit)
+  endif
+endif
   db $FF
 
 ; Opt-in indoor Lens table: [dw room_id, db mode] terminated by $FFFF.
 ; Kept immediately before Col21Items_Bank69End so test/preview harnesses can append entries.
 Lens_IndoorRoomTable:
+if defined("ENABLE_D3_PRISON_SEQUENCE")
+  if !ENABLE_D3_PRISON_SEQUENCE == 1
+    dw $0065 : db !LENS_MODE_PEEL_BG1 ; Kalyxo Prison Cell ($65): peel BG1 ceiling to reveal hidden Minish crawlspace
+  endif
+endif
   dw $FFFF
 
 Col21Items_Bank69End:

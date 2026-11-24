@@ -555,6 +555,24 @@
       "worlds": [
         0
       ]
+    },
+    {
+      "global_sheet": "0xF5",
+      "source": "d3_prison/sheet6F_w3.txt",
+      "decoded_sha256": "6c82cf87d5ad1b406e54ff1ffd2dc7538bb9a9a613c0c9870dcb9cb9b58ead47",
+      "why": "Kalyxo Castle Prison Aux $4F Slot 6 (V20 sheet6F copy): Minish wall holes and wood table tiles for rooms $64/$65 (preserves global $6F for Special OW $83/$8B).",
+      "worlds": [
+        3
+      ]
+    },
+    {
+      "global_sheet": "0xF6",
+      "source": "d3_prison/sheet70_w3.txt",
+      "decoded_sha256": "292e0af5c8c31eafc2ce4840d05bf02652705fa2f45cdbf35cb767a26cacc377",
+      "why": "Kalyxo Castle Prison Aux $4F Slot 5 (V20 sheet70 copy): remapped stone wall surrounds and trim for rooms $64/$65 (preserves global $70 for Special OW $83/$8B).",
+      "worlds": [
+        3
+      ]
     }
   ]
 }

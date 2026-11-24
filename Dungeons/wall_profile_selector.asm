@@ -330,7 +330,16 @@ WallSel_LoadTileAttr:
   SEP #$30
   RTL
 .plain
+  if !ENABLE_D3_PRISON_SEQUENCE == 1
+    LDA.l $7E0AA2 : CMP.b #$4F : BNE .plain_native
+    LDA.b #$01 : STA.l $7E0AA2
+    JSL Dungeon_LoadCustomTileAttr
+    LDA.b #$4F : STA.l $7E0AA2
+    BRA .plain_after
+  .plain_native
+  endif
   JSL Dungeon_LoadCustomTileAttr
+.plain_after
   JSR WallSel_RestoreTypes
   JSR WallSel_SyncStyleTileAttr
   SEP #$30
@@ -387,6 +396,15 @@ pullpc
 else
 
 WallSel_LoadTileAttr:
+  if !ENABLE_D3_PRISON_SEQUENCE == 1
+    SEP #$20
+    LDA.l $7E0AA2 : CMP.b #$4F : BNE .native
+    LDA.b #$01 : STA.l $7E0AA2
+    JSL Dungeon_LoadCustomTileAttr
+    LDA.b #$4F : STA.l $7E0AA2
+    RTL
+  .native
+  endif
   JML Dungeon_LoadCustomTileAttr
 
 WallSel_RowToMain:

@@ -60,6 +60,12 @@ GreatFairy_CodeStart:
 ; ------------------------------------------------------------------------------
 GreatFairy_Long:
 {
+  ; $06:BFF4 is shared by all Bank $1D sprites ($BD-$DF), not only BigFairy ($C8).
+  ; Pass non-$C8 sprites straight to vanilla Bank $1D dispatch without touching OBJ5.
+  LDA.l $7E0E20, X : CMP.b #$C8 : BEQ .is_fairy
+    JML !GreatFairy_VanillaMain
+
+.is_fairy
   PHB : PHK : PLB
   JSR GreatFairy_SyncPalette
 

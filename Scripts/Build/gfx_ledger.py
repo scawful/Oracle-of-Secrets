@@ -741,7 +741,7 @@ def check_relocation_partition(
 
     asm_sheet_spans = [
         ("Core/gfx_sheet_table.asm tables ($23FC00-$23FFFF)", 0x11FC00, 0x120000),
-        ("sheet_overrides.py legacy ($40D000-$40FFFF)", 0x205000, 0x208000),
+        ("sheet_overrides.py legacy and global spill ($40D000-$40FFFF)", 0x205000, 0x208000),
         ("sheet_overrides.py overflow ($448000-$44DFFF)", 0x220000, 0x226000),
         ("wall_profile_selector.asm ($44E000-$44FFFF)", 0x226000, 0x228000),
         ("kits.asm Bank $45 ($458000-$45EFFF)", 0x228000, 0x22F000),

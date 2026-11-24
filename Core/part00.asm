@@ -114,6 +114,10 @@ Part00_RoomSprites:
   if !ENABLE_D8_FARORE_GRAPHICS == 1 && !DISABLE_SPRITES == 0
     JSL D8Farore_Stage                    ; before Part00's story-state gate
   endif
+  if !ENABLE_D3_PRISON_SEQUENCE == 1 && !DISABLE_SPRITES == 0
+    JSL D3Prison_BladeStage               ; D3 prison; any GameState
+    JSL D3Prison_ThiefStage               ; neighboring-cell hint actor
+  endif
   LDA.l GameState : BNE .done             ; Part00 only
     JSR Part00_CheckpointTrigger
     JSR HouseVillager_Stage
