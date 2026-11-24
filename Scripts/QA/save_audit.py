@@ -206,9 +206,35 @@ def block_from_bookmark(manifest: Path) -> tuple[bytes, dict]:
                    "rom_sha256": m["rom"]["sha256"]}
 
 
+def battery_from_bookmark(manifest: Path, rom_sha256: str) -> tuple[Path, str]:
+    """The cartridge .srm and stop a bookmark names, for a Mesen job on the ROM with rom_sha256.
+    Raises ValueError when the bookmark names another ROM, no .srm, no stop, or a changed .srm."""
+    m = json.loads(Path(manifest).read_text())
+    if m.get("schema") != "oracle.playtest-bookmark.v1":
+        raise ValueError(f"{manifest}: not an oracle.playtest-bookmark.v1 bookmark")
+    if (m.get("rom") or {}).get("sha256", "").lower() != rom_sha256.lower():
+        raise ValueError(f"{manifest}: bookmark was made on ROM {(m.get('rom') or {}).get('sha256', '?')[:8]}, "
+                         f"job ROM is {rom_sha256[:8]}")
+    sram, stop = m.get("cartridge_sram") or {}, (m.get("audit") or {}).get("stop")
+    if not sram.get("path") or not stop:
+        raise ValueError(f"{manifest}: bookmark has no cartridge_sram or audit stop")
+    path = Path(sram["path"])
+    if hashlib.sha256(path.read_bytes()).hexdigest() != sram.get("sha256"):
+        raise ValueError(f"{path}: .srm changed since the bookmark was made")
+    return path, stop
+
+
+def check_battery(srm_path: Path, stop: str, *, file_no: int = 1, atlas: Path = DEFAULT_ATLAS) -> dict:
+    """Audit one .srm file slot for a stop against the item map."""
+    tracker = json.loads(Path(atlas).read_text())["tracker"]
+    report = audit(block_from_srm(Path(srm_path), file_no), tracker, stop)
+    report["atlas_sha256"] = hashlib.sha256(Path(atlas).read_bytes()).hexdigest()
+    return report
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--stop", required=True, help="D1..D8, S1..S3, FORT")
+    ap.add_argument("--stop", help="D1..D8, S1..S3, FORT (default: the bookmark's audit stop)")
     src = ap.add_mutually_exclusive_group(required=True)
     src.add_argument("--srm", type=Path)
     src.add_argument("--bookmark", type=Path, help="oracle.playtest-bookmark.v1 bookmark.json (LakeSnes)")
@@ -217,6 +243,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--atlas", type=Path, default=DEFAULT_ATLAS)
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
+    if not args.stop and args.bookmark:
+        args.stop = (json.loads(args.bookmark.read_text()).get("audit") or {}).get("stop")
+    if not args.stop:
+        ap.error("--stop is required unless the bookmark names its stop")
     tracker = json.loads(args.atlas.read_text())["tracker"]
     source: dict = {}
     if args.srm:

@@ -113,5 +113,59 @@ class BuilderTests(unittest.TestCase):
         self.assertEqual(built[0x3B1], 0x81)
 
 
+class SaveGateTests(unittest.TestCase):
+    """battery_from_bookmark / check_battery (used by farm.py submit) and farm.check_save."""
+
+    def setUp(self):
+        import hashlib
+        import json
+        import tempfile
+        self.tmp = Path(tempfile.mkdtemp())
+        self.atlas = self.tmp / "atlas.json"
+        self.atlas.write_text(json.dumps({"tracker": tracker()}))
+        img = bytearray(ss.srm.SRM_SIZE)
+        img[0:0x500] = block(**D1_GOOD)
+        self.srm = self.tmp / "stop_d1.srm"
+        self.srm.write_bytes(bytes(img))
+        self.rom_sha = "ab" * 32
+        self.bookmark = self.tmp / "stop_d1.bookmark.json"
+        self.bookmark.write_text(json.dumps({
+            "schema": "oracle.playtest-bookmark.v1", "rom": {"sha256": self.rom_sha},
+            "cartridge_sram": {"path": str(self.srm), "sha256": hashlib.sha256(img).hexdigest()},
+            "audit": {"stop": "D1", "ok": True}}))
+
+    def test_bookmark_gives_battery_and_stop(self):
+        self.assertEqual(save_audit.battery_from_bookmark(self.bookmark, self.rom_sha), (self.srm, "D1"))
+
+    def test_bookmark_on_other_rom_or_changed_srm_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "job ROM"):
+            save_audit.battery_from_bookmark(self.bookmark, "cd" * 32)
+        self.srm.write_bytes(self.srm.read_bytes()[:-1] + b"\1")
+        with self.assertRaisesRegex(ValueError, "changed"):
+            save_audit.battery_from_bookmark(self.bookmark, self.rom_sha)
+
+    def test_check_battery(self):
+        self.assertTrue(save_audit.check_battery(self.srm, "D1", atlas=self.atlas)["ok"])
+        self.assertFalse(save_audit.check_battery(self.srm, "D2", atlas=self.atlas)["ok"])  # no Healing song
+
+    def test_farm_refuses_failing_battery(self):
+        import argparse
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "farm_gate", Path(__file__).resolve().parents[1] / "Scripts/Farm/farm.py")
+        farm = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(farm)
+        original = save_audit.check_battery
+        save_audit.check_battery = lambda path, stop: original(path, stop, atlas=self.atlas)
+        try:
+            ok = farm.check_save(argparse.Namespace(bookmark=None, stop="D1", battery=str(self.srm), rom=None))
+            self.assertEqual((ok["stop"], ok["ok"]), ("D1", True))
+            with self.assertRaisesRegex(ValueError, "fails the D2 save check"):
+                farm.check_save(argparse.Namespace(bookmark=None, stop="D2", battery=str(self.srm), rom=None))
+            self.assertIsNone(farm.check_save(argparse.Namespace(battery=str(self.srm), rom=None)))
+        finally:
+            save_audit.check_battery = original
+
+
 if __name__ == "__main__":
     unittest.main()

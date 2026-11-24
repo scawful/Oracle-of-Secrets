@@ -12,8 +12,8 @@ built-in default: "mm" = Medical Mechanica WSL Ubuntu, 8 slots.
       Copy farm_host.py and host.json to the host.
   farm.py status [--host mm]
       Slots busy per host.
-  farm.py submit --host mm|auto --owner NAME --purpose TEXT --rom ROM [--battery SRM]
-                 [--file PATH ...] [--deadline 600] [--stall 120] [--retries 1]
+  farm.py submit --host mm|auto --owner NAME --purpose TEXT --rom ROM
+                 [--battery SRM [--stop D3] | --bookmark BOOKMARK.json] [--file PATH ...] [--deadline 600] [--stall 120] [--retries 1]
                  [--run-dir DIR] [--realtime] [--priority high|normal|low|N] -- CMD ARG ...
       CMD runs on the host with {socket} {rom} {inputs} {out} substituted;
       --file and --battery land in {inputs} under their own names. Results
@@ -26,6 +26,10 @@ built-in default: "mm" = Medical Mechanica WSL Ubuntu, 8 slots.
       low=-10, or a number -99..99); a running job is never stopped.
       --host auto sends the job to the reachable host with the most free
       slots, counting jobs this Mac has already sent there.
+      --bookmark sends the bookmark's cartridge .srm as the battery after
+      checking it was made on --rom. With --stop (or a bookmark's own stop)
+      the battery is checked against the item map (save_audit.py) first; a
+      failing save is refused (exit 2) before anything is sent.
 
 Exit code: the job's final exit code (3 when no slot came free in --wait).
 """
@@ -295,6 +299,29 @@ def run_staged(h: dict, job: dict, local: Path, attempt: int, wait: float, log, 
     return result
 
 
+def check_save(args) -> dict | None:
+    """--bookmark becomes --battery (its cartridge .srm) after a ROM match; with a stop, the
+    battery is audited against the item map (Scripts/QA/save_audit.py). Errors raise ValueError."""
+    args.bookmark, args.stop = getattr(args, "bookmark", None), getattr(args, "stop", None)
+    if not args.bookmark and not args.stop:
+        return None
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "QA"))
+    import save_audit
+    check = {}
+    if args.bookmark:
+        battery, stop = save_audit.battery_from_bookmark(Path(args.bookmark), sha256(Path(args.rom)))
+        args.battery, args.stop = str(battery), args.stop or stop
+        check["bookmark"] = str(Path(args.bookmark).resolve())
+    if not args.battery:
+        raise ValueError("--stop needs --battery or --bookmark")
+    report = save_audit.check_battery(Path(args.battery), args.stop)
+    if not report["ok"]:
+        raise ValueError(f"{args.battery} fails the {args.stop} save check: " + "; ".join(
+            f"{e['field']} {e['addr']} expected {e['expected']}, got {e['actual']}" for e in report["errors"][:5]))
+    return {**check, "stop": args.stop, "ok": True, "atlas_sha256": report["atlas_sha256"],
+            "warnings": [w["why"] for w in report["warnings"]]}
+
+
 def cmd_submit(args) -> int:
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
     if not command:
@@ -308,6 +335,11 @@ def cmd_submit(args) -> int:
     elif args.host not in all_hosts:
         print(f"submit: unknown host {args.host}; known: {', '.join(all_hosts)}, auto", file=sys.stderr)
         return 2
+    try:
+        save_check = check_save(args)
+    except (OSError, ValueError, KeyError) as error:
+        print(f"submit: save refused: {error}", file=sys.stderr)
+        return 2
     job_id = records.new_session_id(args.owner, args.purpose)
     local = Path(args.run_dir or Path.home() / ".context/projects/oracle-of-secrets/scratchpad/farm_runs" / job_id)
     (local / "inputs").mkdir(parents=True, exist_ok=True)
@@ -317,7 +349,7 @@ def cmd_submit(args) -> int:
     job = {"id": job_id, "owner": args.owner, "purpose": args.purpose, "rom": Path(args.rom).name,
            "battery": Path(args.battery).name if args.battery else None, "command": command,
            "deadline_s": args.deadline, "stall_s": args.stall, "max_speed": not args.realtime,
-           "priority": args.priority,
+           "priority": args.priority, "save_check": save_check,
            "cached": {f.name: sha256(f) for f in sorted((local / "inputs").iterdir())
                       if f.is_file() and f.stat().st_size >= CACHE_MIN}}
     (local / "job.json").write_text(json.dumps(job, indent=1))
@@ -398,7 +430,10 @@ def main(argv=None) -> int:
     s.add_argument("--owner", required=True)
     s.add_argument("--purpose", required=True)
     s.add_argument("--rom", required=True)
-    s.add_argument("--battery")
+    save = s.add_mutually_exclusive_group()
+    save.add_argument("--battery")
+    save.add_argument("--bookmark", help="Bookmark manifest; its cartridge .srm becomes the battery")
+    s.add_argument("--stop", help="Audit the battery for this stop (D1..FORT) before sending")
     s.add_argument("--file", action="append", default=[])
     s.add_argument("--deadline", type=float, default=600)
     s.add_argument("--stall", type=float, default=120)

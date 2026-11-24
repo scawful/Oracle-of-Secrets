@@ -374,7 +374,8 @@ def find_bookmarks(query: str, *, provenance: str | None = None,
             identity = {"path": next((rom[key] for key in ("source", "path", "filename", "name")
                                       if isinstance(rom.get(key), str) and rom[key]), None), **hashes}
             matches.append({"name": name, "location": location, "engine": engine, "provenance": source,
-                            "rom": identity, "manifest": str(path), "at": at})
+                            "rom": identity, "manifest": str(path), "at": at,
+                            "audit": manifest.get("audit") if isinstance(manifest.get("audit"), dict) else None})
             if len(matches) == limit:
                 break
     return matches
@@ -395,6 +396,10 @@ def print_bookmarks(matches: list[dict], *, as_json: bool) -> None:
         print(f"  ROM {key.upper()} {identity[key]}")
         if identity["path"]:
             print(f"  {identity['path']}")
+        audit = row.get("audit")
+        if audit:
+            print(f"  save check: {audit.get('stop')} {'PASS' if audit.get('ok') else 'FAIL'}"
+                  f" (item map {str(audit.get('atlas_sha256') or '?')[:8]})")
         print(f"  {row['manifest']}")
 
 

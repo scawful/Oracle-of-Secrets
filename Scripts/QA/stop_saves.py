@@ -25,7 +25,11 @@ Each built save is checked with save_audit.py against the item map; --verify-rom
 also boots it and audits the live save area. Any error fails the run.
 
 Link spawns at Link's House (spawn $00). Placing him at the stop entrance is
-the campaign runner's entrance loader. Offline; writes only --out.
+the campaign runner's entrance loader. With --verify-rom each passing stop
+also gets a fixture bookmark at its entrance (stop_<id>.bookmark.json, with the
+.srm as cartridge_sram); --register indexes them in the AFS session registry
+(campaign_sessions.py --find "Stop D3"). Writes only --out and, with --register,
+one session record.
 """
 from __future__ import annotations
 
@@ -244,7 +248,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--stop", action="append", help="Only these stop ids (default all)")
     ap.add_argument("--verify-rom", type=Path, help="Boot each save on this ROM in LakeSnes and check it")
+    ap.add_argument("--register", metavar="OWNER",
+                    help="With --verify-rom: index the passing stop bookmarks in the AFS session registry")
     args = ap.parse_args(argv)
+    if args.register and not args.verify_rom:
+        ap.error("--register needs --verify-rom")
 
     import save_audit
     base_info: dict = {}
@@ -304,11 +312,14 @@ def main(argv: list[str] | None = None) -> int:
             print(f"      error {e['field']} {e['addr']} expected {e['expected']}, got {e['actual']}: {e['why']}")
         failed += not a["ok"]
     if args.verify_rom:
-        manifest["verify"] = verify(args.verify_rom, args.out, manifest["stops"], tracker)
+        manifest["verify"] = verify(args.verify_rom, args.out, manifest["stops"], tracker, manifest["atlas_sha256"])
         for v in manifest["verify"]["stops"]:
             print(f"verify {v['stop']:5} {'PASS' if v['ok'] else 'FAIL'} room={v.get('room')} "
                   f"hearts={v.get('max_hearts')} live_audit={v.get('live_audit_ok')} {v.get('error', '')}")
             failed += not v["ok"]
+        if args.register:
+            manifest["session"] = register(args.out, manifest, args.register)
+            print(f"registered bookmarks in session {manifest['session']}")
     (args.out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return 1 if failed else 0
 
@@ -320,9 +331,54 @@ EXPECTED_ROOM = {"D1": 0x04A, "D2": 0x05F, "D3": 0x056, "S1": 0x0CA, "D4": 0x028
                  "S2": 0x084, "D6": 0x098, "D7": 0x0D6, "S3": 0x053, "D8": 0x090, "FORT": 0x00C}
 
 
-def verify(rom_path: Path, out: Path, stops: list[dict], tracker: dict) -> dict:
+def _artifact(path: Path, **extra) -> dict:
+    data = path.read_bytes()
+    return {"path": str(path.resolve()), "sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data), **extra}
+
+
+def write_bookmark(out: Path, stop: dict, rom_path: Path, rom_sha: str, state: bytes, shot: Path,
+                   report: dict, atlas_sha: str | None) -> str:
+    """Save the stop entrance as an oracle.playtest-bookmark.v1 fixture bookmark.
+    cartridge_sram is the built .srm, so Mesen jobs (farm --bookmark) can use it too."""
+    sid = stop["stop"].lower()
+    state_path = out / f"stop_{sid}.lssf"
+    state_path.write_bytes(state)
+    label = next(s[1] for s in STOPS if s[0] == stop["stop"])
+    manifest = {
+        "schema": "oracle.playtest-bookmark.v1", "name": f"Stop {stop['stop']} {label} entrance",
+        "provenance": "fixture", "engine": "LakeSnes", "built_by": "Scripts/QA/stop_saves.py",
+        "rom": {"source": str(rom_path.resolve()), "sha256": rom_sha},
+        "state": _artifact(state_path, format="LakeSnes LSSF"),
+        "screenshot": _artifact(shot), "location": label,
+        "scene": {"indoors": 1, "room": EXPECTED_ROOM[stop["stop"]], "module": 0x07},
+        "cartridge_sram": _artifact(out / stop["file"], file=1),
+        "audit": {"stop": stop["stop"], "ok": report["ok"], "atlas_sha256": atlas_sha,
+                  "errors": len(report["errors"]), "warnings": [w["why"] for w in report["warnings"]]},
+    }
+    path = out / f"stop_{sid}.bookmark.json"
+    path.write_text(json.dumps(manifest, indent=2) + "\n")
+    return path.name
+
+
+def register(out: Path, manifest: dict, owner: str) -> str:
+    """Index every stop bookmark in one native session record, so campaign_sessions --find lists them."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Agents"))
+    import os
+    import session_records as sr
+    sid = sr.new_session_id(owner, "stop saves")
+    sr.start(sid, owner=owner, purpose=f"stop saves for ROM {manifest['rom_sha256'][:8]}", lane="lakesnes",
+             run_dir=out, deadline=0, pid=os.getpid())
+    for v in manifest["verify"]["stops"]:
+        if v.get("bookmark"):
+            stop = next(s for s in STOPS if s[0] == v["stop"])
+            sr.add_bookmark(sid, f"Stop {stop[0]} {stop[1]} entrance", "fixture", out / v["bookmark"])
+    sr.set_state(sid, "done")
+    return sid
+
+
+def verify(rom_path: Path, out: Path, stops: list[dict], tracker: dict, tracker_sha: str | None = None) -> dict:
     """Boot each save in LakeSnes, load file 1, audit the live save area against
-    the item map, then enter the stop."""
+    the item map, then enter the stop and save a fixture bookmark there."""
     import lakesnes_gauntlet as g  # Scripts/QA
     import save_audit
 
@@ -349,6 +405,9 @@ def verify(rom_path: Path, out: Path, stops: list[dict], tracker: dict) -> dict:
                 row["screenshot"] = shot.name
                 row["ok"] = (row["live_audit_ok"] and row["max_hearts"] == s["hearts"]
                              and rt.u16(g.WRAM_ROOM) == EXPECTED_ROOM[s["stop"]] and row["module"] == 0x07)
+                if row["ok"]:
+                    row["bookmark"] = write_bookmark(out, s, rom_path, result["rom_sha256"], rt.save_state(),
+                                                     shot, live, tracker_sha)
             except Exception as exc:  # report and continue with the next stop
                 row["error"] = f"{type(exc).__name__}: {exc}"[:300]
             result["stops"].append(row)
