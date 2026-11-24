@@ -13,6 +13,17 @@ older nonzero-only tools do not satisfy this contract.
 
 ## Current provenance
 
+The 2026-11-24 Batch 1 consolidation adds D7 Dragon Ship Room `$C4` stepped-hold
+timber-rail custom collision (16 cells: `$B0`/`$B6` along `[3484..3499]`) over
+the paired 2026-11-24 live project ROM base (`c3a3de2f` / `8a61f996`, `22 rooms, 3,526 tiles`
+baseline from Red Rock v7 + `db3373dc` updates).
+
+- source: 23 rooms, 3,542 explicit tiles (3,381 nonzero and 161 floor tiles)
+- source SHA-256:
+  `9cbd5f19c241c7b46f87692b453a9fb0d56bafbaaf3f8a1608825012fddaa41d`
+- matching batch1 authoring-base ROM SHA-256:
+  `0a068ce69c501c8b9c34cc478eb57a3b7f5d850dbf2972c534c388fb042f3b78`
+
 The 2026-11-22 Pass 4 Shrine of Power (`$73-$76, $83-$86`) + Mt. Crenel v1
 staging clears two stray DeepWater (`$08`) custom collision tiles (`461`, `784`)
 on Room `$84` (`$25:8090+$84*3`: `$A5857F -> $000000`) while keeping Room `$83`
