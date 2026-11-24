@@ -1158,11 +1158,11 @@ ExtendedDungeonBigKey       = $7EF47D ; 2 bytes  ($7EF47D..$7EF47E): Boss Key / 
 ExtendedDungeonMap          = $7EF47F ; 2 bytes  ($7EF47F..$7EF480): Dungeon Map bitmask ($20=$8000..$3E=$0001)
 assert ExtendedDungeonKeys == $7EF46B && ExtendedDungeonMap+2 <= $7EF49F, "OOSD expanded dungeon SRAM overlapped $7EF49F"
 
-; Light World Koume & Kotake Non-Repeating Encounters ($7EF481).
+; Light World Koume & Kotake Non-Repeating Encounters ($7EF483).
 ; Allocated exclusively in FreeBlock_Dreams inside vanilla five-page save checksum
-; ($7EF000-$7EF4FF), cleared to $00 on new-file init ($0CC321). Leaves $7EF482..$7EF49E free.
+; ($7EF000-$7EF4FF), cleared to $00 on new-file init ($0CC321). Leaves $7EF481-$7EF482 for EonJabuQuest/JabuWaterLevel and $7EF484..$7EF49E free.
 !GLACIA_WITCHES_SRAM_DEFINED  = 1
-GlaciaWitchesFlags            = $7EF481
+GlaciaWitchesFlags            = $7EF483
   !GlaciaWitches_CourtyardDone = $01 ; bit 0 - OW $06 Glacia Estate courtyard ambush seen
   !GlaciaWitches_MountainDone  = $02 ; bit 1 - OW $07 Snow Mountain path ambush seen
 assert GlaciaWitchesFlags+1 <= $7EF49F, "GlaciaWitches SRAM overlapped $7EF49F"

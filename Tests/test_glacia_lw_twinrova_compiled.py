@@ -6,7 +6,7 @@ Verifies:
   2. Clean Bank $32 / Bank $6D ($6DCB00+) footprint, %Set_Sprite_Properties ($2E) table entries,
      and non-collision with Sprite_Loomi ($2F), Tail Pond ($E6), and Twinrova ($CE).
   3. _Prep gates: D5 crystal suppression (Crystals & $04), GameState >= 2, LW-only (SavedWorld==0),
-     outdoor-only (INDOORS==0), authorized areas ($06/$07), and non-repeating SRAM bits ($7EF481).
+     outdoor-only (INDOORS==0), authorized areas ($06/$07), and non-repeating SRAM bits ($7EF483).
   4. Slot-2 2-stage NMI VRAM uploader ($5A00/$5B00, 256 B/f): NmiArbiter_TrySpend yield on full
      VBlank budget, clean DMA restoration ($4302=$0ADC), and abort on area/indoor switch.
   5. Full OW $06 Glacia Courtyard scene lifecycle (Day & Night, hidden off-box -> descent 48->4px ->
@@ -49,7 +49,7 @@ SRAM_SAVEDWORLD = 0x7EF3CA
 SRAM_FOLLOWER = 0x7EF3CC
 SRAM_SIDEQUEST = 0x7EF3D7
 SRAM_GOLDSTAR = 0x7EF3A9
-SRAM_WITCH_FLAGS = 0x7EF481
+SRAM_WITCH_FLAGS = 0x7EF483
 
 WRAM_VRAM_STATE = 0x7F5ACC
 WRAM_LAST_AREA = 0x7F5ACD

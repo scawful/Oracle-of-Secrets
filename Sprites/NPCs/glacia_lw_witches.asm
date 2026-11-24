@@ -19,7 +19,7 @@
 ;                $CD Slot 0, $C9 Slot 3).
 ;   - PALETTES:  Universal LW SP3 ($27 Koume crimson/gold) and LW SP4 ($29 Kotake
 ;                sapphire/coral) with automatic Day/Night ColorSubEffect tinting.
-;   - SRAM:      GlaciaWitchesFlags ($7EF481): bit 0 = CourtyardDone, bit 1 =
+;   - SRAM:      GlaciaWitchesFlags ($7EF483): bit 0 = CourtyardDone, bit 1 =
 ;                MountainDone. Suppresses completely once D5 Crystal $04 cleared.
 ;   - DIALOGUE:  Uses safe existing placeholder message IDs pending scawful's
 ;                exact-text approval in LW_TWINROVA_SCENES_SPEC.md.
