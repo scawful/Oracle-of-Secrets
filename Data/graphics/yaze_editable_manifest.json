@@ -6817,13 +6817,13 @@
         "primary": "glacia_estate_walls_row5",
         "bgr555_words": [
           0,
-          12517,
-          19818,
-          21932,
-          24046,
-          27315,
-          31576,
-          32767,
+          5218,
+          8356,
+          12551,
+          17802,
+          22062,
+          29459,
+          31675,
           0,
           0,
           0,
@@ -6836,13 +6836,13 @@
         "secondary": {
           "doors": [
             0,
-            12517,
-            19818,
-            21932,
-            24046,
-            27315,
-            31576,
-            32767,
+            5218,
+            8356,
+            12551,
+            17802,
+            22062,
+            29459,
+            31675,
             0,
             0,
             0,
@@ -10770,6 +10770,214 @@
         "strict_gutters": true
       },
       "category": "npcs"
+    },
+    {
+      "id": "glacia_citadel_exterior",
+      "category": "overworld",
+      "label": "Area $06 D5 Glacia Citadel Exterior \u2014 SePH/PW Stone Facade & Arch ($E8/$E9/$F4, 3p 3BPP)",
+      "compiled_4bpp": "Data/graphics/editable/glacia_citadel_exterior/glacia_citadel_exterior_yaze_4bpp.bin",
+      "compiled_extra": [
+        "Data/graphics/glacia_citadel/glacia_citadel_gE8_slot3.txt",
+        "Data/graphics/glacia_citadel/glacia_citadel_gE9_slot5.txt",
+        "Data/graphics/glacia_citadel/glacia_citadel_gF4_slot6.txt"
+      ],
+      "editable_png": "Data/graphics/editable/glacia_citadel_exterior/glacia_citadel_exterior_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/glacia_citadel_exterior/glacia_citadel_exterior_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/glacia_citadel_exterior/citadel_p6_high.pal",
+      "companion_pals": {
+        "citadel_slate_p5_low": "Data/graphics/editable/glacia_citadel_exterior/citadel_slate_p5_low.pal",
+        "citadel_p3_low": "Data/graphics/editable/glacia_citadel_exterior/citadel_p3_low.pal",
+        "citadel_p2_high": "Data/graphics/editable/glacia_citadel_exterior/citadel_p2_high.pal"
+      },
+      "generator_script": "Scripts/Generate/sync_glacia_palettes.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import glacia_citadel_exterior --from-png",
+      "palette_spec": {
+        "primary": "snowpeak_aux12_row6_high",
+        "bgr555_words": [
+          0,
+          5285,
+          9509,
+          15848,
+          22059,
+          26420,
+          31708,
+          25328,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "citadel_slate_p5_low": [
+            0,
+            4228,
+            22059,
+            26420,
+            26420,
+            30649,
+            31708,
+            9614,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "citadel_p3_low": [
+            0,
+            2180,
+            3271,
+            5385,
+            6508,
+            16885,
+            2114,
+            22170,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "citadel_p2_high": [
+            0,
+            2180,
+            6412,
+            8594,
+            12821,
+            18135,
+            16058,
+            21895,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "Snowpeak OW Aux[12] Row 6 HI ($E8/$E9) + Main[3] Row 5/3 LO ($F4) + Aux[16] Row 2 HI",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 96,
+        "compiled_bytes": 6144,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Sheet $E8 \u2014 OW Slot 3 HIGH (Upper Facade)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Sheet $E9 \u2014 OW Slot 5 HIGH (Arch & Buttress)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "citadel_slate_p5_low",
+            "label": "Sheet $F4 \u2014 OW Slot 6 LOW (Foundation)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 6144,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "3x 3BPP OOSG W0 sheets ($E8/$E9/$F4 in Bank $23, Area $06 isolated)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "snowpeak_pine",
+      "category": "overworld",
+      "label": "Mount Snowpeak ($03-$07) Slot 0 Conifer Pine Sheet ($E7, 1p 3BPP)",
+      "compiled_4bpp": "Data/graphics/editable/snowpeak_pine/snowpeak_pine_yaze_4bpp.bin",
+      "compiled_extra": [
+        "Data/graphics/snowpeak_pine/snowpeak_pine_gE7_slot0.txt"
+      ],
+      "editable_png": "Data/graphics/editable/snowpeak_pine/snowpeak_pine_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/snowpeak_pine/snowpeak_pine_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/snowpeak_pine/snowpeak_p6_high.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_glacia_palettes.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import snowpeak_pine --from-png",
+      "palette_spec": {
+        "primary": "snowpeak_aux12_row6_high",
+        "bgr555_words": [
+          0,
+          5285,
+          9509,
+          15848,
+          22059,
+          26420,
+          31708,
+          25328,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "label": "Snowpeak OW Aux[12] Row 6 HI (Pal 6 HIGH Conifer Needles & Bark)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Sheet $E7 \u2014 OW Slot 0 ($3A base + 30 pine detail chars)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "1x 3BPP OOSG W0 sheet ($E7 in Bank $23, Area $03-$07)",
+        "strict_gutters": true
+      }
     }
   ]
 }

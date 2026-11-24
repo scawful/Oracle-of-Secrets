@@ -34,52 +34,109 @@
   },
   "palette_splices": [
     {
-      "role": "Row 2 LOW - MC-A Gothic Stone Pilasters ($146-$169) & Gargoyle Top Trim ($142-$143)",
+      "role": "Row 2 LOW - Rich Warm Walnut, Hearth Amber & Book Gold ($146-$179)",
       "first": 0,
       "words": [
-        "$30E5",
-        "$4D6A",
-        "$55AC",
-        "$5DEE",
-        "$6AB3",
-        "$7B58",
-        "$7FFF"
+        "$0843",
+        "$0887",
+        "$0CEB",
+        "$1530",
+        "$19B6",
+        "$265A",
+        "$4B7E"
       ]
     },
     {
-      "role": "Row 2 HIGH - MC-A Gothic Stone Doors, Iron Shutters, Keyholes & Bombable Masonry",
+      "role": "Row 2 HIGH - Frostbound Crimson Citadel Doors & Gothic Stone Walls",
       "first": 8,
       "words": [
-        "$30E5",
-        "$4D6A",
-        "$55AC",
-        "$5DEE",
-        "$6AB3",
-        "$7B58",
-        "$7FFF"
+        "$1462",
+        "$20A4",
+        "$3107",
+        "$458A",
+        "$562E",
+        "$7313",
+        "$7BBB"
       ]
     },
     {
-      "role": "Row 5 HIGH - Glacia Estate MC-A Frosted Stone Walls (#283860..#F8F8F8, zero purple drift)",
+      "role": "Row 3 HIGH - Shaded Obsidian Slate Floor (monotonic R<=G<B)",
+      "first": 23,
+      "words": [
+        "$1042",
+        "$2084",
+        "$28E6",
+        "$3928",
+        "$49AB",
+        "$51ED",
+        "$6EF2"
+      ]
+    },
+    {
+      "role": "Row 4 LOW - Translucent Sapphire Ice Wall Chunks ($090/$091/$0B6/$0B7)",
+      "first": 30,
+      "words": [
+        "$1C83",
+        "$30E4",
+        "$5186",
+        "$6629",
+        "$72EE",
+        "$7B75",
+        "$7FDD"
+      ]
+    },
+    {
+      "role": "Row 5 LOW - Crimson Velvet Drapery & Mahogany Furniture Trim",
+      "first": 45,
+      "words": [
+        "$0823",
+        "$0C88",
+        "$10ED",
+        "$1D73",
+        "$146E",
+        "$1CB5",
+        "$4B3D"
+      ]
+    },
+    {
+      "role": "Row 5 HIGH - Gothic Citadel Upper Stone Walls & Calm Ice Trim",
       "first": 53,
       "words": [
-        "$30E5",
-        "$4D6A",
-        "$55AC",
-        "$5DEE",
-        "$6AB3",
-        "$7B58",
-        "$7FFF"
+        "$1462",
+        "$20A4",
+        "$3107",
+        "$458A",
+        "$562E",
+        "$7313",
+        "$7BBB"
       ]
     },
     {
-      "role": "Row 7 HIGH[3..4] - Legacy Coping Slot Preserved",
-      "first": 85,
+      "role": "Row 7 LOW - Sparkling Ice Rink Floor & Crystals (monotonic)",
+      "first": 75,
       "words": [
-        "$5DEE",
-        "$7B58"
+        "$2082",
+        "$38E4",
+        "$5165",
+        "$6628",
+        "$6A69",
+        "$72ED",
+        "$7B73"
+      ]
+    },
+    {
+      "role": "Row 7 HIGH - Crimson Damask Carpet ($0C6) & Nocturnal Ceiling ($0E1)",
+      "first": 83,
+      "words": [
+        "$0C26",
+        "$104B",
+        "$146F",
+        "$20B4",
+        "$2E9A",
+        "$24C4",
+        "$3507"
       ]
     }
   ],
-  "source_attribution": "Nintendo/Capcom MinishDarkHyruleCastle.png Gothic Castle stone arches/pilasters/masonry + MCGFX/TempleOfDroplets1.png frost icicles + md04/ex24 MC lock/shutter plates."
+  "source_attribution": "v4 Glacia Estate Upper: DarkCastle1 sculpted turrets/walls + TempleOfDroplets2 calm frost + MC Link's House hearth/bed + royal_hyrule_library_mc2 bookcases + MinishBarnInside2 crate/barrel + 0x0032 protected."
 }

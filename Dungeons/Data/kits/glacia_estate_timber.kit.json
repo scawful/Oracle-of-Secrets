@@ -25,7 +25,7 @@
    "sheet": "0xFE",
    "copy_of": "0x0B",
    "source": "glacia_estate_timber.slot3.txt",
-   "decoded_sha256": "0f461ab975f7caeab442c8f1c212aa647e0adbfc38c7dab2eae25738bf3e2c7e"
+   "decoded_sha256": "b73dfcc98c1488d16b029d24d9a8dd65a4740f9273836daf6eac81792feb50b0"
   },
   {
    "slot": 6,
@@ -35,28 +35,15 @@
    "high_palette_chars": [
     "180",
     "181",
-    "184",
-    "185",
-    "186",
     "190",
     "191",
-    "194",
-    "195",
-    "196",
-    "1A0",
-    "1A1",
-    "1A2",
-    "1A3",
-    "1A4",
-    "1A5",
     "1A6",
     "1A7",
     "1A8",
     "1A9",
-    "1AA",
-    "1AB"
+    "1AA"
    ],
-   "decoded_sha256": "98eb92a28196163e53774e5aaeccd4c446445d471cd0927c060a6dd3b487502d"
+   "decoded_sha256": "8d985976e0b75fd4f4ad23af66a23a53921df3cf01834aa2f375ed57c098782d"
   }
  ],
  "char_map": {
@@ -90,28 +77,37 @@
   "0FB": "0FB",
   "180": "180",
   "181": "181",
-  "184": "184",
-  "185": "185",
-  "186": "186",
   "190": "190",
   "191": "191",
-  "194": "194",
-  "195": "195",
-  "196": "196",
-  "1A0": "1A0",
-  "1A1": "1A1",
-  "1A2": "1A2",
-  "1A3": "1A3",
-  "1A4": "1A4",
-  "1A5": "1A5",
   "1A6": "1A6",
   "1A7": "1A7",
   "1A8": "1A8",
   "1A9": "1A9",
-  "1AA": "1AA",
-  "1AB": "1AB"
+  "1AA": "1AA"
  },
- "in_place": [],
+ "in_place": [
+  "0C6",
+  "187",
+  "188",
+  "189",
+  "18A",
+  "18B",
+  "18C",
+  "18D",
+  "18E",
+  "18F",
+  "197",
+  "198",
+  "199",
+  "19A",
+  "19B",
+  "19C",
+  "19D",
+  "19E",
+  "19F",
+  "1AE",
+  "1AF"
+ ],
  "tile_types": {
   "0C1": "0x01",
   "0C7": "0x01",
@@ -125,44 +121,31 @@
   "0D6": "0x01",
   "0D7": "0x01",
   "0D8": "0x01",
-  "0DA": "0x04",
+  "0DA": "0x01",
   "0DB": "0x01",
-  "0E0": "0x01",
+  "0E0": "0x04",
   "0E1": "0x01",
   "0E2": "0x01",
   "0E3": "0x01",
-  "0E4": "0x01",
+  "0E4": "0x04",
   "0E5": "0x01",
   "0EB": "0x01",
   "0F0": "0x01",
   "0F1": "0x01",
   "0F2": "0x01",
   "0F3": "0x04",
-  "0F4": "0x04",
+  "0F4": "0x01",
   "0F5": "0x01",
-  "0FB": "0x01",
-  "180": "0x04",
-  "181": "0x01",
-  "184": "0x01",
-  "185": "0x01",
-  "186": "0x04",
+  "0FB": "0x04",
+  "180": "0x01",
+  "181": "0x04",
   "190": "0x00",
   "191": "0x10",
-  "194": "0x01",
-  "195": "0x01",
-  "196": "0x01",
-  "1A0": "0x04",
-  "1A1": "0x01",
-  "1A2": "0x04",
-  "1A3": "0x04",
-  "1A4": "0x01",
-  "1A5": "0x01",
   "1A6": "0x18",
   "1A7": "0x01",
   "1A8": "0x01",
-  "1A9": "0x01",
-  "1AA": "0x01",
-  "1AB": "0x01"
+  "1A9": "0x04",
+  "1AA": "0x04"
  },
  "palette": {
   "id": "0x26",
@@ -172,38 +155,97 @@
    {
     "first": 0,
     "words": [
-     "$30E5",
-     "$4D6A",
-     "$55AC",
-     "$5DEE",
-     "$6AB3",
-     "$7B58",
-     "$7FFF"
+     "$0843",
+     "$0887",
+     "$0CEB",
+     "$1530",
+     "$19B6",
+     "$265A",
+     "$4B7E"
     ]
    },
    {
     "first": 8,
     "words": [
-     "$30E5",
-     "$4D6A",
-     "$55AC",
-     "$5DEE",
-     "$6AB3",
-     "$7B58",
-     "$7FFF"
+     "$1462",
+     "$20A4",
+     "$3107",
+     "$458A",
+     "$562E",
+     "$7313",
+     "$7BBB"
+    ]
+   },
+   {
+    "first": 23,
+    "words": [
+     "$1042",
+     "$2084",
+     "$28E6",
+     "$3928",
+     "$49AB",
+     "$51ED",
+     "$6EF2"
+    ]
+   },
+   {
+    "first": 30,
+    "words": [
+     "$1C83",
+     "$30E4",
+     "$5186",
+     "$6629",
+     "$72EE",
+     "$7B75",
+     "$7FDD"
+    ]
+   },
+   {
+    "first": 45,
+    "words": [
+     "$0823",
+     "$0C88",
+     "$10ED",
+     "$1D73",
+     "$146E",
+     "$1CB5",
+     "$4B3D"
     ]
    },
    {
     "first": 53,
     "words": [
-     "$30E5"
+     "$1462",
+     "$20A4",
+     "$3107",
+     "$458A",
+     "$562E",
+     "$7313",
+     "$7BBB"
     ]
    },
    {
-    "first": 85,
+    "first": 75,
     "words": [
-     "$5DEE",
-     "$7B58"
+     "$2082",
+     "$38E4",
+     "$5165",
+     "$6628",
+     "$6A69",
+     "$72ED",
+     "$7B73"
+    ]
+   },
+   {
+    "first": 83,
+    "words": [
+     "$0C26",
+     "$104B",
+     "$146F",
+     "$20B4",
+     "$2E9A",
+     "$24C4",
+     "$3507"
     ]
    }
   ]
@@ -248,5 +290,15 @@
  ],
  "blocked": [],
  "free_slot3_left": 0,
- "note": "Glacia Estate MC-A Gothic Frosted Stone walls (MinishDarkHyruleCastle.png + MCGFX/TempleOfDroplets1.png icicle trim) + seamless 5-tile castle stone diagonals (190/191/1A6/1A7/1A8). Packed into 28 verified-free Slot-3 ($FE) + 17 free static Slot-6 ($F3, high_palette_chars) cells; Slot-6 animation $1B0-$1BF & all B1/B2 cave kits (glacia_cave_art17, glacia_cave_b2_red) preserved untouched."
+ "note": "Glacia Estate Citadel Upper v4 (MC DarkCastle1 gothic stone + calm ToD2 ice trim, protected 0x0032 logs/furnace/chairs on Pal 2 LOW, obsidian floor on Row3 HI, MC Link's House hearth/crates/barrels & Hyrule Library bookcases on Row2 LO/Pal2 LO, crimson carpet+night ceiling on Row7 HI).",
+ "floor_in_place": [
+  "0EC",
+  "0ED",
+  "0EE",
+  "0EF",
+  "0FC",
+  "0FD",
+  "0FE",
+  "0FF"
+ ]
 }

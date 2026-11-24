@@ -546,6 +546,15 @@
       "worlds": [
         0
       ]
+    },
+    {
+      "global_sheet": "0xE7",
+      "source": "snowpeak_pine/snowpeak_pine_gE7_slot0.txt",
+      "decoded_sha256": "0df054fe271591abecdad03c4fe5fdd5e89a4094f1d826768d8a16f08300da60",
+      "why": "Mount Snowpeak ($03-$07) Slot 0 conifer pine variant (Sheet $3A base + 30 SePH Lost Woods pine detail chars replacing vanilla snowy tree chars); isolated to World 0.",
+      "worlds": [
+        0
+      ]
     }
   ]
 }
