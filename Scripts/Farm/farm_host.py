@@ -1,0 +1,311 @@
+#!/usr/bin/env python3
+"""Oracle test farm: run one emulator job in a slot on this host (stdlib, Python 3.8+).
+
+Deployed by Scripts/Farm/farm.py to <farm>/bin/farm_host.py on each farm host
+(default farm folder ~/oos-farm; host settings in <farm>/host.json:
+{"mesen": path to the headless Mesen binary, "slots": N, "env": {...}}).
+
+  farm_host.py run-job --staging DIR [--wait SEC]
+      DIR holds job.json, inputs/ and receives out/ and result.json.
+  farm_host.py status [--json]
+      Slot use and the job in each busy slot.
+
+A job takes one slot: an flock on <farm>/slots/slot-N.lock, released by the
+kernel when this process dies, so a crashed job can never leave a slot held.
+The job gets a private profile and socket, a headless Mesen with the job's
+battery file, then runs the job's command with {socket} {rom} {inputs} {out}
+substituted and MESEN2_SOCKET_PATH / FARM_* in its environment.
+
+Watchdog (every 5 s), first match stops the job:
+  exit 126  Mesen exited
+  exit 125  stall: no ROMINFO answer for `socket_stall_s`, or the frame counter
+            did not move for `stall_s` (job.json, defaults 30 / 120)
+  exit 124  deadline (job.json `deadline_s`, default 600)
+Otherwise the command's own exit code. Teardown always stops the command's
+process group and Mesen (TERM, then KILL after 5 s) and removes the socket.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import fcntl
+import json
+import os
+from pathlib import Path
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import threading
+import time
+
+FARM = Path(os.environ.get("OOS_FARM_HOME", Path.home() / "oos-farm"))
+EXIT_DEADLINE, EXIT_STALL, EXIT_MESEN = 124, 125, 126
+
+
+def now() -> str:
+    return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+
+
+def host_config() -> dict:
+    cfg = json.loads((FARM / "host.json").read_text())
+    cfg["mesen"] = os.path.expanduser(cfg["mesen"])
+    cfg["env"] = {k: os.path.expanduser(v) for k, v in cfg.get("env", {}).items()}
+    return cfg
+
+
+def send(sock_path: str, cmd: dict, timeout: float = 5.0) -> dict:
+    payload = {"type": cmd["type"], **{k: str(v) for k, v in cmd.items() if k != "type"}}
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+        s.settimeout(timeout)
+        s.connect(sock_path)
+        s.sendall((json.dumps(payload) + "\n").encode())
+        buf = b""
+        while b"\n" not in buf:
+            chunk = s.recv(65536)
+            if not chunk:
+                break
+            buf += chunk
+    return json.loads(buf.decode().strip())
+
+
+def take_slot(slots: int, wait: float):
+    folder = FARM / "slots"
+    folder.mkdir(parents=True, exist_ok=True)
+    end = time.monotonic() + wait
+    while True:
+        for n in range(slots):
+            handle = open(folder / f"slot-{n}.lock", "a+")
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                handle.close()
+                continue
+            return n, handle
+        if time.monotonic() > end:
+            return None, None
+        time.sleep(1)
+
+
+def stop_process(proc: subprocess.Popen, group: bool) -> None:
+    if proc.poll() is not None:
+        return
+    try:
+        (os.killpg if group else os.kill)(proc.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        return
+    try:
+        proc.wait(5)
+    except subprocess.TimeoutExpired:
+        try:
+            (os.killpg if group else os.kill)(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        proc.wait(5)
+
+
+class Watchdog(threading.Thread):
+    def __init__(self, sock: str, mesen: subprocess.Popen, job: dict, log):
+        super().__init__(daemon=True)
+        self.sock, self.mesen, self.log = sock, mesen, log
+        self.stall_s = float(job.get("stall_s", 120))
+        self.socket_stall_s = float(job.get("socket_stall_s", 30))
+        self.deadline = time.monotonic() + float(job.get("deadline_s", 600))
+        self.reason = None
+        self.code = None
+        self.done = threading.Event()
+        self.frame = None
+        self.frames_seen = 0
+
+    def trip(self, code: int, reason: str) -> None:
+        self.code, self.reason = code, reason
+        self.log(f"watchdog: {reason}")
+        self.done.set()
+
+    def run(self) -> None:
+        last_answer = last_move = time.monotonic()
+        while not self.done.wait(5):
+            t = time.monotonic()
+            if self.mesen.poll() is not None:
+                return self.trip(EXIT_MESEN, f"mesen exited with {self.mesen.returncode}")
+            if t > self.deadline:
+                return self.trip(EXIT_DEADLINE, "deadline")
+            try:
+                frame = send(self.sock, {"type": "ROMINFO"}, timeout=4).get("data", {}).get("frameCount")
+                last_answer = t
+            except (OSError, ValueError, AttributeError):
+                frame = None
+            if frame is not None:
+                if frame != self.frame:
+                    self.frame, last_move = frame, t
+                    self.frames_seen += 1
+            if t - last_answer > self.socket_stall_s:
+                return self.trip(EXIT_STALL, f"stall: socket unanswered for {self.socket_stall_s:g}s")
+            if t - last_move > self.stall_s:
+                return self.trip(EXIT_STALL, f"stall: frame counter stuck at {self.frame} for {self.stall_s:g}s")
+
+
+def run_job(staging: Path, wait: float) -> int:
+    cfg = host_config()
+    job = json.loads((staging / "job.json").read_text())
+    job_id = job["id"]
+    work = FARM / "jobs" / job_id
+    if work.exists():
+        shutil.rmtree(work)
+    (work / "home" / "Saves").mkdir(parents=True)
+    shutil.copytree(staging / "inputs", work / "inputs")
+    out = work / "out"
+    out.mkdir()
+    log_path = work / "job.log"
+
+    def log(msg: str) -> None:
+        line = f"{now()} [{job_id}] {msg}"
+        with log_path.open("a") as f:
+            f.write(line + "\n")
+        print(line, file=sys.stderr, flush=True)
+
+    result = {"id": job_id, "host": socket.gethostname(), "queued_at": now(), "attempt": job.get("attempt", 1)}
+    slot, handle = take_slot(int(cfg.get("slots", 4)), wait)
+    if slot is None:
+        result.update(state="no-slot", exit_code=3, ended_at=now())
+        return finish(staging, work, result, log)
+    result.update(slot=slot, started_at=now())
+    (FARM / "slots" / f"slot-{slot}.job").write_text(json.dumps({"id": job_id, "pid": os.getpid(), "since": now()}))
+    log(f"slot {slot} of {cfg.get('slots')}")
+
+    rom = work / "inputs" / job["rom"]
+    if job.get("battery"):
+        shutil.copy(work / "inputs" / job["battery"], work / "home" / "Saves" / (rom.stem + ".srm"))
+    sock = f"/tmp/oos-farm-{job_id}.sock"
+    if os.path.lexists(sock):
+        os.unlink(sock)
+    env = dict(os.environ, **cfg["env"], MESEN2_HOME=str(work / "home"), MESEN2_SOCKET_PATH=sock,
+               MESEN2_INSTANCE=job_id)
+    mesen = subprocess.Popen([cfg["mesen"], str(rom), "--headless"], env=env, start_new_session=True,
+                             stdout=open(work / "mesen.log", "w"), stderr=subprocess.STDOUT)
+    child = None
+    watchdog = None
+    try:
+        end = time.monotonic() + 60
+        while True:
+            try:
+                info = send(sock, {"type": "ROMINFO"}).get("data") or {}
+                if info.get("filename") == rom.name:
+                    break
+            except (OSError, ValueError, AttributeError):
+                pass
+            if mesen.poll() is not None or time.monotonic() > end:
+                raise RuntimeError(f"mesen did not load the ROM (exit {mesen.poll()})")
+            time.sleep(0.5)
+        if job.get("max_speed", True):
+            send(sock, {"type": "SPEED", "multiplier": 0})
+        subs = {"socket": sock, "rom": str(rom), "inputs": str(work / "inputs"), "out": str(out)}
+        command = [part.format(**subs) for part in job["command"]]
+        child_env = dict(env, FARM_JOB_ID=job_id, FARM_INPUTS=subs["inputs"], FARM_OUT=subs["out"],
+                         FARM_ROM=subs["rom"])
+        log(f"mesen pid {mesen.pid}; command: {' '.join(command)}")
+        child = subprocess.Popen(command, cwd=str(work), env=child_env, start_new_session=True,
+                                 stdout=open(out / "stdout.log", "w"), stderr=open(out / "stderr.log", "w"))
+        watchdog = Watchdog(sock, mesen, job, log)
+        watchdog.start()
+        while child.poll() is None and not watchdog.done.is_set():
+            time.sleep(0.5)
+        watchdog.done.set()
+        if watchdog.code is not None:
+            result.update(exit_code=watchdog.code, state="stalled" if watchdog.code == EXIT_STALL else
+                          "deadline" if watchdog.code == EXIT_DEADLINE else "mesen-exited", reason=watchdog.reason)
+        else:
+            code = child.returncode
+            result.update(exit_code=code, state="done" if code == 0 else "failed")
+    except Exception as error:  # setup failures are reported, never raised past teardown
+        log(f"error: {type(error).__name__}: {error}")
+        result.update(exit_code=1, state="error", reason=f"{type(error).__name__}: {error}")
+    finally:
+        if child is not None:
+            stop_process(child, group=True)
+        stop_process(mesen, group=True)
+        if os.path.lexists(sock):
+            os.unlink(sock)
+        status = Path(sock[:-5] + ".status")
+        status.unlink(missing_ok=True)
+        (FARM / "slots" / f"slot-{slot}.job").unlink(missing_ok=True)
+        handle.close()
+        if watchdog is not None:
+            result["last_frame"] = watchdog.frame
+        result["ended_at"] = now()
+        log(f"teardown: {result['state']} exit {result['exit_code']}")
+    return finish(staging, work, result, log)
+
+
+def finish(staging: Path, work: Path, result: dict, log) -> int:
+    (work / "result.json").write_text(json.dumps(result, indent=1) + "\n")
+    dest = staging / "out"
+    if dest.exists():
+        shutil.rmtree(dest)
+    if (work / "out").exists():
+        shutil.copytree(work / "out", dest)
+    for name in ("job.log", "mesen.log", "result.json"):
+        if (work / name).exists():
+            shutil.copy(work / name, staging / name)
+    # Keep saves/states/logs; drop the copied runtime libraries and the ROM copy.
+    for f in list((work / "home").glob("*")) + list((work / "inputs").glob("*.sfc")):
+        if f.is_file() and (f.suffix in (".so", ".dll", ".dylib", ".sfc") or f.name == "MesenNesDB.txt"):
+            f.unlink()
+    print(json.dumps(result))
+    return int(result.get("exit_code") or 0)
+
+
+def status(as_json: bool) -> int:
+    cfg = host_config()
+    rows = []
+    for n in range(int(cfg.get("slots", 4))):
+        lock = FARM / "slots" / f"slot-{n}.lock"
+        busy = False
+        if lock.exists():
+            with open(lock, "a+") as handle:
+                try:
+                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    fcntl.flock(handle, fcntl.LOCK_UN)
+                except BlockingIOError:
+                    busy = True
+        job = None
+        if busy:
+            try:
+                job = json.loads((FARM / "slots" / f"slot-{n}.job").read_text())
+            except (OSError, ValueError):
+                job = None
+        rows.append({"slot": n, "busy": busy, "job": job})
+    load = os.getloadavg()
+    report = {"host": socket.gethostname(), "slots": rows, "load": [round(x, 2) for x in load],
+              "cpus": os.cpu_count()}
+    if as_json:
+        print(json.dumps(report))
+    else:
+        busy = sum(r["busy"] for r in rows)
+        print(f"{report['host']}: {busy}/{len(rows)} slots busy, load {report['load'][0]} on {report['cpus']} cpus")
+        for r in rows:
+            if r["busy"]:
+                print(f"  slot {r['slot']}: {(r['job'] or {}).get('id', '?')}")
+    return 0
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = ap.add_subparsers(dest="cmd")
+    r = sub.add_parser("run-job")
+    r.add_argument("--staging", required=True, type=Path)
+    r.add_argument("--wait", type=float, default=3600)
+    s = sub.add_parser("status")
+    s.add_argument("--json", action="store_true")
+    args = ap.parse_args(argv)
+    if args.cmd == "run-job":
+        return run_job(args.staging, args.wait)
+    if args.cmd == "status":
+        return status(args.json)
+    ap.print_help()
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

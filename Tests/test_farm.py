@@ -1,0 +1,84 @@
+"""Farm slot locking and host config merge (no ssh, no emulator)."""
+import importlib.util
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+REPO = Path(__file__).resolve().parents[1]
+
+
+def load(name, path, env=None):
+    old = dict(os.environ)
+    os.environ.update(env or {})
+    try:
+        spec = importlib.util.spec_from_file_location(name, path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+    finally:
+        os.environ.clear()
+        os.environ.update(old)
+
+
+class SlotTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix="farm-test-")
+        self.host = load("farm_host_test", REPO / "Scripts/Farm/farm_host.py", {"OOS_FARM_HOME": self.tmp.name})
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_slots_fill_then_refuse_then_free(self):
+        a, ha = self.host.take_slot(2, wait=0)
+        b, hb = self.host.take_slot(2, wait=0)
+        self.assertEqual((a, b), (0, 1))
+        self.assertEqual(self.host.take_slot(2, wait=0), (None, None))
+        ha.close()
+        c, hc = self.host.take_slot(2, wait=0)
+        self.assertEqual(c, 0)
+        hb.close()
+        hc.close()
+
+    def test_slot_freed_when_holder_process_dies(self):
+        code = ("import importlib.util,os,sys,time;"
+                "s=importlib.util.spec_from_file_location('h',sys.argv[1]);m=importlib.util.module_from_spec(s);"
+                "s.loader.exec_module(m);n,h=m.take_slot(1,0);print(n,flush=True);time.sleep(30)")
+        env = dict(os.environ, OOS_FARM_HOME=self.tmp.name)
+        child = subprocess.Popen([sys.executable, "-c", code, str(REPO / "Scripts/Farm/farm_host.py")],
+                                 stdout=subprocess.PIPE, text=True, env=env)
+        self.assertEqual(child.stdout.readline().strip(), "0")
+        self.assertEqual(self.host.take_slot(1, wait=0), (None, None))
+        child.kill()
+        child.wait()
+        n, handle = self.host.take_slot(1, wait=2)
+        self.assertEqual(n, 0)
+        handle.close()
+
+
+class HostConfigTests(unittest.TestCase):
+    def test_user_hosts_merge_over_defaults(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "hosts.json"
+            path.write_text(json.dumps({"mm": {"slots": 4}, "eva-02": {"ssh": "eva-02", "slots": 6}}))
+            farm = load("farm_test", REPO / "Scripts/Farm/farm.py")
+            os.environ["OOS_FARM_HOSTS"] = str(path)
+            try:
+                hosts = farm.hosts()
+            finally:
+                os.environ.pop("OOS_FARM_HOSTS")
+        self.assertEqual(hosts["mm"]["slots"], 4)
+        self.assertEqual(hosts["mm"]["wsl"], "Ubuntu")
+        self.assertEqual(hosts["eva-02"]["slots"], 6)
+
+    def test_quiet_drops_ssh_pq_warning(self):
+        farm = load("farm_test2", REPO / "Scripts/Farm/farm.py")
+        text = "** WARNING: connection is not using a post-quantum key exchange algorithm.\nreal line\r\n"
+        self.assertEqual(farm.quiet(text), "real line")
+
+
+if __name__ == "__main__":
+    unittest.main()

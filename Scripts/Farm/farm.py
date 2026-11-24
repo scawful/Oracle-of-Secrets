@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+"""Oracle test farm dispatcher (runs on the Mac).
+
+Sends one emulator job to a farm host over ssh, waits for it, copies the
+results back and keeps one session record per job in AFS
+scratchpad/native_sessions/ (the same records `native_session.py list` shows).
+
+Hosts come from ~/.config/oos/farm_hosts.json (OOS_FARM_HOSTS overrides);
+built-in default: "mm" = Medical Mechanica WSL Ubuntu, 8 slots.
+
+  farm.py deploy --host mm
+      Copy farm_host.py and host.json to the host.
+  farm.py status [--host mm]
+      Slots busy per host.
+  farm.py submit --host mm --owner NAME --purpose TEXT --rom ROM [--battery SRM]
+                 [--file PATH ...] [--deadline 600] [--stall 120] [--retries 1]
+                 [--run-dir DIR] [--realtime] -- CMD ARG ...
+      CMD runs on the host with {socket} {rom} {inputs} {out} substituted;
+      --file and --battery land in {inputs} under their own names. Results
+      land in DIR/out (default: a folder under AFS scratchpad/farm_runs/).
+      A stalled job or exited Mesen (exit 125/126) is retried once on a fresh
+      slot; a second failure is reported, not retried.
+
+Exit code: the job's final exit code (3 when no slot came free in --wait).
+"""
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import time
+
+HERE = Path(__file__).resolve().parent
+HOST_SCRIPT = HERE / "farm_host.py"
+RETRY_CODES = (125, 126)
+DEFAULT_HOSTS = {
+    "mm": {
+        "ssh": "mm", "wsl": "Ubuntu", "remote_staging": "oos-farm-staging",
+        "wsl_staging": "/mnt/c/Users/starw/oos-farm-staging", "farm_home": "/home/scawful/oos-farm",
+        "python": "python3", "slots": 8,
+        "mesen": "~/oos-farm/runtime/Mesen",
+        "env": {"DOTNET_ROOT": "~/.dotnet"},
+    },
+}
+SSH_NOISE = ("post-quantum", "store now", "may need to be upgraded", "openssh.com/pq")
+
+_spec = importlib.util.spec_from_file_location("session_records", HERE.parent / "Agents" / "session_records.py")
+records = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(records)
+
+
+def hosts() -> dict:
+    path = Path(os.environ.get("OOS_FARM_HOSTS") or Path.home() / ".config/oos/farm_hosts.json")
+    merged = {k: dict(v) for k, v in DEFAULT_HOSTS.items()}
+    if path.exists():
+        for name, cfg in json.loads(path.read_text()).items():
+            merged.setdefault(name, {}).update(cfg)
+    return merged
+
+
+def quiet(text: str) -> str:
+    return "\n".join(l for l in text.replace("\r", "").splitlines()
+                     if not any(n in l.lower() for n in SSH_NOISE))
+
+
+def ssh(h: dict, args: list, timeout: float = 120, check: bool = True, stream_to=None):
+    cmd = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", h["ssh"]]
+    if h.get("wsl"):
+        cmd += ["wsl", "-d", h["wsl"], "--"]
+    cmd += [str(a) for a in args]
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    if stream_to is not None:
+        stream_to.write(quiet(proc.stderr) + "\n")
+    if check and proc.returncode != 0:
+        raise RuntimeError(f"{' '.join(args[:3])} on {h['ssh']}: rc {proc.returncode}: {quiet(proc.stderr)[-400:]}")
+    return proc
+
+
+def ssh_windows(h: dict, args: list, timeout: float = 60):
+    return subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", h["ssh"], *args],
+                          capture_output=True, text=True, timeout=timeout)
+
+
+def scp(src: str, dest: str, recursive: bool = False, timeout: float = 300) -> None:
+    cmd = ["scp", "-q", "-o", "BatchMode=yes"] + (["-r"] if recursive else []) + [src, dest]
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    if proc.returncode != 0:
+        raise RuntimeError(f"scp {src} -> {dest}: {quiet(proc.stderr)[-300:]}")
+
+
+def cmd_deploy(args) -> int:
+    h = hosts()[args.host]
+    ssh_windows(h, ["mkdir", h["remote_staging"]])
+    host_json = Path(os.environ.get("TMPDIR", "/tmp")) / f"farm-host-{args.host}.json"
+    host_json.write_text(json.dumps({"mesen": h["mesen"], "slots": h["slots"], "env": h.get("env", {})}, indent=1))
+    scp(str(HOST_SCRIPT), f"{h['ssh']}:{h['remote_staging']}/farm_host.py")
+    scp(str(host_json), f"{h['ssh']}:{h['remote_staging']}/host.json")
+    ssh(h, ["mkdir", "-p", f"{h['farm_home']}/bin"])
+    ssh(h, ["cp", f"{h['wsl_staging']}/farm_host.py", f"{h['farm_home']}/bin/farm_host.py"])
+    ssh(h, ["cp", f"{h['wsl_staging']}/host.json", f"{h['farm_home']}/host.json"])
+    print(quiet(ssh(h, [h["python"], f"{h['farm_home']}/bin/farm_host.py", "status"]).stdout))
+    return 0
+
+
+def cmd_status(args) -> int:
+    for name, h in hosts().items():
+        if args.host and name != args.host:
+            continue
+        try:
+            print(quiet(ssh(h, [h["python"], f"{h['farm_home']}/bin/farm_host.py", "status"], timeout=30).stdout))
+        except (RuntimeError, subprocess.TimeoutExpired) as error:
+            print(f"{name}: unreachable ({error})")
+    return 0
+
+
+def run_once(h: dict, job: dict, local: Path, attempt: int, wait: float, log) -> dict:
+    job = dict(job, attempt=attempt)
+    stage = local / f"stage-{attempt}"
+    if stage.exists():
+        shutil.rmtree(stage)
+    shutil.copytree(local / "inputs", stage / "inputs")
+    (stage / "job.json").write_text(json.dumps(job, indent=1))
+    remote_id = f"{job['id']}-a{attempt}"
+    scp(str(stage), f"{h['ssh']}:{h['remote_staging']}/{remote_id}", recursive=True)
+    shutil.rmtree(stage)
+    log(f"attempt {attempt}: staged on {h['ssh']}, running")
+    proc = ssh(h, [h["python"], f"{h['farm_home']}/bin/farm_host.py", "run-job", "--staging",
+                   f"{h['wsl_staging']}/{remote_id}", "--wait", int(wait)],
+               timeout=wait + float(job.get("deadline_s", 600)) + 300, check=False)
+    with (local / "farm.log").open("a") as f:
+        f.write(quiet(proc.stderr) + "\n")
+    back = local / f"attempt-{attempt}"
+    if back.exists():
+        shutil.rmtree(back)
+    try:
+        scp(f"{h['ssh']}:{h['remote_staging']}/{remote_id}", str(back), recursive=True)
+    finally:
+        ssh_windows(h, ["rmdir", "/s", "/q", f"{h['remote_staging']}\\{remote_id}"])
+    shutil.rmtree(back / "inputs", ignore_errors=True)
+    try:
+        result = json.loads((back / "result.json").read_text())
+    except (OSError, ValueError):
+        result = {"state": "transport-failed", "exit_code": proc.returncode or 1,
+                  "reason": quiet(proc.stderr)[-300:]}
+    log(f"attempt {attempt}: {result.get('state')} exit {result.get('exit_code')}"
+        + (f" ({result['reason']})" if result.get("reason") else "") + f" slot {result.get('slot')}")
+    return result
+
+
+def cmd_submit(args) -> int:
+    command = args.command[1:] if args.command[:1] == ["--"] else args.command
+    if not command:
+        print("submit: give the command after --", file=sys.stderr)
+        return 2
+    h = hosts()[args.host]
+    job_id = records.new_session_id(args.owner, args.purpose)
+    local = Path(args.run_dir or Path.home() / ".context/projects/oracle-of-secrets/scratchpad/farm_runs" / job_id)
+    (local / "inputs").mkdir(parents=True, exist_ok=True)
+    for f in [args.rom, args.battery, *args.file]:
+        if f:
+            shutil.copy(f, local / "inputs" / Path(f).name)
+    job = {"id": job_id, "owner": args.owner, "purpose": args.purpose, "rom": Path(args.rom).name,
+           "battery": Path(args.battery).name if args.battery else None, "command": command,
+           "deadline_s": args.deadline, "stall_s": args.stall, "max_speed": not args.realtime}
+    (local / "job.json").write_text(json.dumps(job, indent=1))
+
+    def log(msg: str) -> None:
+        line = f"{time.strftime('%Y-%m-%dT%H:%M:%S')} [{job_id}] {msg}"
+        with (local / "farm.log").open("a") as f:
+            f.write(line + "\n")
+        print(line, file=sys.stderr, flush=True)
+
+    records.start(job_id, owner=args.owner, purpose=args.purpose, lane=f"farm:{args.host}",
+                  run_dir=local, deadline=args.deadline, pid=os.getpid())
+    records.update(job_id, lambda r: r.update(host=args.host, log=str(local / "farm.log")))
+    records.set_state(job_id, "running")
+    attempts = []
+    result = {}
+    try:
+        for attempt in range(1, args.retries + 2):
+            result = run_once(h, job, local, attempt, args.wait, log)
+            attempts.append({k: result.get(k) for k in ("state", "exit_code", "reason", "slot", "started_at",
+                                                        "ended_at", "last_frame")})
+            if result.get("exit_code") not in RETRY_CODES:
+                break
+        if (local / f"attempt-{len(attempts)}").exists():
+            final = local / f"attempt-{len(attempts)}"
+            if (local / "out").exists():
+                shutil.rmtree(local / "out")
+            if (final / "out").exists():
+                shutil.copytree(final / "out", local / "out")
+    except BaseException as error:
+        records.finish(job_id, "failed", {"error": f"{type(error).__name__}: {error}", "attempts": attempts}, 1)
+        raise
+    code = int(result.get("exit_code") or 0)
+    state = "done" if code == 0 else "stalled" if code == 125 else "failed"
+    records.finish(job_id, state, {"attempts": attempts, "clean": True}, code)
+    log(f"final: {state} exit {code}; results in {local / 'out'}")
+    print(json.dumps({"id": job_id, "state": state, "exit_code": code, "out": str(local / "out"),
+                      "attempts": attempts}))
+    return code
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    d = sub.add_parser("deploy")
+    d.add_argument("--host", required=True)
+    st = sub.add_parser("status")
+    st.add_argument("--host")
+    s = sub.add_parser("submit")
+    s.add_argument("--host", required=True)
+    s.add_argument("--owner", required=True)
+    s.add_argument("--purpose", required=True)
+    s.add_argument("--rom", required=True)
+    s.add_argument("--battery")
+    s.add_argument("--file", action="append", default=[])
+    s.add_argument("--deadline", type=float, default=600)
+    s.add_argument("--stall", type=float, default=120)
+    s.add_argument("--wait", type=float, default=3600, help="Seconds to wait for a free slot")
+    s.add_argument("--retries", type=int, default=1)
+    s.add_argument("--run-dir")
+    s.add_argument("--realtime", action="store_true", help="Keep normal emulation speed")
+    s.add_argument("command", nargs=argparse.REMAINDER)
+    args = ap.parse_args(argv)
+    return {"deploy": cmd_deploy, "status": cmd_status, "submit": cmd_submit}[args.cmd](args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
