@@ -5,6 +5,7 @@ the current save's terrain, entrance conditions and story gates permit them.
 """
 from __future__ import annotations
 
+from collections import defaultdict, deque
 import hashlib
 from functools import lru_cache
 import heapq
@@ -27,6 +28,8 @@ from check_world_topology import PROBE_OFFSETS, WALK_BASE_TYPES
 DIRECTIONS = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
 DOOR_CONTROLS = {"North": "up", "South": "down", "West": "left", "East": "right"}
 EXIT_DOOR_TYPES = frozenset((0x0A, 0x0C, 0x0E, 0x10, 0x12))
+ROUTABLE_DOORS = {"Normal Door": (0, 0), "Normal Door (Lower)": (1, 0),
+                  "Small Key Door": (0, 1)}
 POSITION = re.compile(r"\((\d+),(\d+)\)")
 WALK_STEP = 8
 WALK_BODY = ((0, 8), (15, 8), (0, 23), (15, 23))
@@ -43,6 +46,60 @@ def overworld_origin(screen: int) -> tuple[int, int]:
 
 def dungeon_origin(room: int) -> tuple[int, int]:
     return (room & 0xF) * 512, (room >> 4) * 512
+
+
+def dungeon_approach(room: int, direction: str, bounds: tuple[int, int, int, int]) -> tuple[int, int]:
+    x, y, width, height = bounds
+    origin_x, origin_y = dungeon_origin(room)
+    dx, dy = DIRECTIONS[direction]
+    approach_x = x + width // 2 - 8 if not dx else x - 16 if dx > 0 else x + width
+    approach_y = y + height // 2 - 16 if not dy else y - 16 if dy > 0 else y + height
+    return origin_x + approach_x, origin_y + approach_y
+
+
+def door_bounds(row: dict) -> tuple[int, int, int, int]:
+    return tuple(row["bounds_px"][key] for key in ("x", "y", "width", "height"))
+
+
+def paired_door_paths(graph: dict, room: int, target: int, *, layer: int, keys: int,
+                      blocked) -> list[dict]:
+    """Return possible first edges in path order, retaining live key budget."""
+    ports = defaultdict(list)
+    for edge in graph["door_edges"]:
+        if (edge["strong"] and edge.get("kind") == "door" and edge["role"] == "neighbor"
+                and not edge["is_exit"]):
+            source = hex_id(edge["from"])
+            ports[source, edge["type"], edge["tile_x"], edge["tile_y"]].append(edge)
+
+    room_edges = defaultdict(list)
+    for (source, _, x, y), options in ports.items():
+        pairs = {(edge["to"], edge["door_type"]) for edge in options}
+        if len(pairs) != 1 or (source, x, y) in blocked:
+            continue
+        edge = options[0]
+        required = ROUTABLE_DOORS.get(edge["door_type"])
+        if required is None or required[0] != layer:
+            continue
+        room_edges[source].append((hex_id(edge["to"]), required[1], edge))
+
+    choices = []
+    for neighbor, spend, first in room_edges[room]:
+        if spend > keys:
+            continue
+        queue = deque([(neighbor, keys - spend, 1)])
+        best_keys = {room: keys}
+        while queue:
+            current, inventory, depth = queue.popleft()
+            if inventory <= best_keys.get(current, -1):
+                continue
+            if current == target:
+                choices.append((depth, keys - inventory, first))
+                break
+            best_keys[current] = inventory
+            for destination, cost, _ in room_edges[current]:
+                if cost <= inventory and inventory - cost > best_keys.get(destination, -1):
+                    queue.append((destination, inventory - cost, depth + 1))
+    return [edge for _, _, edge in sorted(choices, key=lambda item: item[:2])]
 
 
 def read_json(binary: Path, rom: Path, timeout: float, *args: str) -> dict:
@@ -91,6 +148,7 @@ class CampaignAtlas:
         self.context = OverworldContext(rom)
         self._entrances = None
         self._rooms = {}
+        self._graphs = {}
         self._body_tiles = {}
 
     def entrances(self, entrance_id: int | None = None) -> list[dict]:
@@ -151,6 +209,13 @@ class CampaignAtlas:
         """Read outside landing records. Landing pixels are not interior targets."""
         return [row for row in self.context.read_exits() if row["room_id"] == room_id]
 
+    def room_description(self, room_id: int) -> dict:
+        if room_id not in self._rooms:
+            self._rooms[room_id] = read_json(
+                self.z3ed, self.rom_path, self.timeout, "dungeon-describe-room",
+                f"--room=0x{room_id:03X}", "--include-relationships")
+        return self._rooms[room_id]
+
     def underworld_exit_goal(self, observed: dict) -> dict | None:
         """Use a unique explicit interior exit with a unique outside area."""
         if not observed["indoors"] or not 0 <= observed["room"] < 0x150:
@@ -159,17 +224,12 @@ class CampaignAtlas:
         areas = {row["parent_id"] for row in self.underworld_exits(room_id)}
         if len(areas) != 1:
             return None
-        if room_id not in self._rooms:
-            self._rooms[room_id] = read_json(
-                self.z3ed, self.rom_path, self.timeout, "dungeon-describe-room",
-                f"--room=0x{room_id:03X}", "--include-relationships")
-        room = self._rooms[room_id]
-        doors = {(DOOR_CONTROLS.get(row["direction"]), row["bounds_px"]["x"], row["bounds_px"]["y"],
-                  row["bounds_px"]["width"], row["bounds_px"]["height"])
+        room = self.room_description(room_id)
+        doors = {(DOOR_CONTROLS.get(row["direction"]), door_bounds(row))
                  for row in room["doors"] if hex_id(row["type_id"]) in EXIT_DOOR_TYPES}
         if len(doors) != 1:
             return None
-        direction, x, y, width, height = doors.pop()
+        direction, bounds = doors.pop()
         if direction not in DIRECTIONS:
             return None
         origin_x, origin_y = dungeon_origin(room_id)
@@ -179,14 +239,67 @@ class CampaignAtlas:
         if not any(origin_x <= row["x"] < origin_x + 512 and
                    origin_y <= row["y"] < origin_y + 512 for row in entries):
             return None
-        dx, dy = DIRECTIONS[direction]
-        approach_x = x + width // 2 - 8 if not dx else x - 16 if dx > 0 else x + width
-        approach_y = y + height // 2 - 16 if not dy else y - 16 if dy > 0 else y + height
-        return {"kind": "transition", "x": origin_x + approach_x, "y": origin_y + approach_y,
+        x, y = dungeon_approach(room_id, direction, bounds)
+        return {"kind": "transition", "x": x, "y": y,
                 "tolerance": 7, "direction": direction, "scope": {"indoors": 1, "room": room_id},
                 "destination": {"indoors": 0, "area": next(iter(areas))},
-                "atlas": {"kind": "underworld_exit", "door_bounds": [x, y, width, height],
+                "atlas": {"kind": "underworld_exit", "door_bounds": list(bounds),
                           "rom_sha256": self.rom_sha256}}
+
+    def dungeon_goal(self, observed: dict, target_room: int, *, entrance_id: int | None = None,
+                     keys: int | None = None, blocked=(), escape: bool = False) -> dict | None:
+        """Plan the next paired ordinary door, or a unique local exit if requested.
+
+        Supply the actual entrance ID after moving beyond its direct room.
+        A blocked edge is (room_id, tile_x, tile_y) in room-local Tile8 units.
+        """
+        room = observed["room"]
+        if not observed["indoors"] or room == target_room or not 0 <= target_room < 0x150:
+            return None
+        if entrance_id is None:
+            starts = {row["entrance_id"] for row in self.entrances() if row["room"] == room}
+            if len(starts) == 1:
+                entrance_id = starts.pop()
+        layer = observed.get("link_layer", 0)
+        keys = observed.get("keys", 0) if keys is None else keys
+        # A missing layer is enough to propose a normal primary-floor door,
+        # but spending a key demands a known floor as well as a known count.
+        if "link_layer" not in observed or type(keys) is not int or not 0 <= keys <= 99:
+            keys = 0
+        if entrance_id is not None and layer in (0, 1):
+            if entrance_id not in self._graphs:
+                self._graphs[entrance_id] = read_json(
+                    self.z3ed, self.rom_path, self.timeout, "dungeon-room-graph",
+                    f"--entrance=0x{entrance_id:02X}", "--depth=10")["room_graph"]
+            graph = self._graphs[entrance_id]
+            choices = paired_door_paths(graph, room, target_room, layer=layer, keys=keys,
+                                        blocked=set(blocked))
+            origin_x, origin_y = dungeon_origin(room)
+            if (choices and origin_x <= observed["x"] < origin_x + 512
+                    and origin_y <= observed["y"] < origin_y + 512):
+                doors = self.room_description(room)["doors"]
+                for edge in choices:
+                    directions = {name: button for name, button in DOOR_CONTROLS.items()
+                                  if edge["type"] == "door_" + name.lower()}
+                    matches = [row for row in doors if row["direction"] in directions
+                               and row["tile_x"] == edge["tile_x"] and row["tile_y"] == edge["tile_y"]]
+                    if len(matches) != 1 or matches[0]["type"] != edge["door_type"]:
+                        continue
+                    found = matches[0]
+                    direction = directions[found["direction"]]
+                    bounds = door_bounds(found)
+                    x, y = dungeon_approach(room, direction, bounds)
+                    return {"kind": "transition", "x": x, "y": y, "direction": direction,
+                            "tolerance": 6, "scope": {"indoors": 1, "room": room},
+                            "destination": {"indoors": 1, "room": hex_id(edge["to"])},
+                            "atlas": {"kind": "dungeon_paired_door", "target_room": target_room,
+                                      "entrance_id": entrance_id, "door_type": hex_id(found["type_id"]),
+                                      "door_tile": [edge["tile_x"], edge["tile_y"]],
+                                      "door_bounds": list(bounds), "rom_sha256": self.rom_sha256}}
+        goal = self.underworld_exit_goal(observed) if escape else None
+        if goal is not None:
+            goal["atlas"]["fallback"] = "no_qualified_dungeon_route"
+        return goal
 
     def walkable(self, world: int, x: int, y: int) -> bool:
         if not 0 <= x < 4096 or not 0 <= y < 4096:
@@ -311,14 +424,17 @@ class CampaignAtlas:
                            for step in range(0, 49, 8) for px, py in PROBE_OFFSETS[direction]):
                         distance = abs(observed["x"] - x) + abs(observed["y"] - y)
                         candidates.append((distance, x, y, direction, physical, neighbor))
-        if not candidates:
-            return None
-        _, x, y, direction, physical, neighbor = min(candidates)
-        return {"kind": "transition", "x": x, "y": y, "tolerance": 4, "direction": direction,
-                "scope": {"indoors": 0, "area": observed["area"]},
-                "destination": {"indoors": 0, "area": target},
-                "atlas": {"kind": "overworld_seam", "screens": [physical, neighbor],
-                          "terrain_only": True, "rom_sha256": self.rom_sha256}}
+        # A walkable seam segment can still be separated from the current
+        # position by a cliff. Try a bounded set of distinct approach lanes.
+        for _, x, y, direction, physical, neighbor in sorted(candidates)[:16]:
+            goal = {"kind": "transition", "x": x, "y": y, "tolerance": 4, "direction": direction,
+                    "scope": {"indoors": 0, "area": observed["area"]},
+                    "destination": {"indoors": 0, "area": target},
+                    "atlas": {"kind": "overworld_seam", "screens": [physical, neighbor],
+                              "terrain_only": True, "rom_sha256": self.rom_sha256}}
+            if self.waypoints(observed, goal, max_nodes=6000) is not None:
+                return goal
+        return None
 
 
 def waypoint_goals(path: list, scope: dict, *, atlas: dict) -> list[dict]:

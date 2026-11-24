@@ -99,6 +99,45 @@ class CampaignAtlasTest(unittest.TestCase):
         self.assertGreater(len(reroute), 1)
         self.assertNotEqual((reroute[0]["x"], reroute[0]["y"]), (1608, 3200))
 
+    def test_paired_door_goal_joins_graph_to_exact_current_room_geometry(self):
+        room, target = 0x104, 0x105
+        self.instance._graphs = {1: {"door_edges": [
+            {"strong": True, "kind": "door", "role": "neighbor", "is_exit": False,
+             "from": "0x104", "to": "0x105", "type": "door_east",
+             "tile_x": 58, "tile_y": 47, "door_type": "Normal Door"},
+        ]}}
+        self.instance._rooms[room]["doors"].append({
+            "direction": "East", "type": "Normal Door", "type_id": "0x00",
+            "tile_x": 58, "tile_y": 47,
+            "bounds_px": {"x": 472, "y": 368, "width": 24, "height": 32},
+        })
+        inside = {"indoors": 1, "room": room, "x": 2424, "y": 8664, "link_layer": 0}
+        goal = self.instance.dungeon_goal(inside, target, entrance_id=1)
+        self.assertEqual((goal["x"], goal["y"], goal["direction"]), (2504, 8560, "right"))
+        self.assertEqual(goal["destination"], {"indoors": 1, "room": 0x105})
+        self.assertIsNone(self.instance.dungeon_goal(inside, target, entrance_id=1,
+                                                     blocked=[(room, 58, 47)]))
+        self.assertIsNone(self.instance.dungeon_goal(inside | {"link_layer": 1}, target,
+                                                     entrance_id=1))
+        fallback = self.instance.dungeon_goal(inside, 0x106, entrance_id=1, escape=True)
+        self.assertEqual(fallback["atlas"]["fallback"], "no_qualified_dungeon_route")
+
+    def test_paired_door_bfs_respects_key_consumption_and_excludes_ambiguous_ports(self):
+        def edge(source, destination, door_type="Small Key Door", x=30):
+            return {"strong": True, "kind": "door", "role": "neighbor", "is_exit": False,
+                    "from": hex(source), "to": hex(destination), "type": "door_north",
+                    "tile_x": x, "tile_y": 4, "door_type": door_type}
+
+        graph = {"door_edges": [edge(0x4A, 0x3A), edge(0x3A, 0x2A)]}
+        for keys in (0, 1):
+            self.assertEqual(atlas.paired_door_paths(graph, 0x4A, 0x2A, layer=0, keys=keys,
+                                                    blocked=set()), [])
+        self.assertEqual(atlas.paired_door_paths(graph, 0x4A, 0x2A, layer=0, keys=2,
+                                                blocked=set()), graph["door_edges"][:1])
+        graph["door_edges"].append(edge(0x4A, 0x3A, "Big Key Door"))
+        self.assertEqual(atlas.paired_door_paths(graph, 0x4A, 0x2A, layer=0, keys=2,
+                                                blocked=set()), [])
+
 
 if __name__ == "__main__":
     unittest.main()
