@@ -6,7 +6,11 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Scripts" / "QA"))
 
 from campaign_intro import HARBOR_R7_SHA256
-from campaign_origins import ENTRANCE, FORM, MINISH, MOON_PEARL, OWL_FLAGS, origins_approach, origins_exit, origins_forest, origins_forest_owl, origins_pearl
+from campaign_origins import (
+    ENTRANCE, FORM, MINISH, MOON_PEARL, OWL_FLAGS, SAVED_WORLD, SHIELD, SWORD,
+    origins_approach, origins_exit, origins_forest, origins_forest_owl, origins_pearl,
+    origins_sword_return,
+)
 
 
 class Runtime:
@@ -108,6 +112,21 @@ class OriginsApproachTest(unittest.TestCase):
         self.assertFalse(live.get("complete"))
         runtime.flags[OWL_FLAGS] = 3
         self.assertIsNone(origins_forest_owl(runtime, state, live, None, 12))
+        self.assertTrue(live["complete"])
+
+
+    def test_sword_return_requires_both_items_and_light_world(self):
+        runtime = Runtime()
+        runtime.flags.update({MOON_PEARL: 1, OWL_FLAGS: 3, SWORD: 1, SAVED_WORLD: 0x40})
+        state = {"indoors": 0, "area": 0x2A, "room": 0x150, "x": 1328, "y": 2755,
+                 "module": 9, "sub": 0, "bright_q": 15, "msg_sub": 0, "game_state": 2}
+        live = {"stage": 2, "cursor": 1}
+        self.assertEqual(origins_sword_return(runtime, state, live, None, 16)["reason"],
+                         "origins_sword_pickup_or_shield_missing")
+        runtime.flags[SHIELD] = 1
+        self.assertEqual(origins_sword_return(runtime, state, live, None, 16)["action"], "neutral")
+        runtime.flags[SAVED_WORLD] = 0
+        self.assertIsNone(origins_sword_return(runtime, state, live, None, 16))
         self.assertTrue(live["complete"])
 
 

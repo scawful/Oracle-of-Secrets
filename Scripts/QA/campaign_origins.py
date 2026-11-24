@@ -508,3 +508,110 @@ def origins_forest_owl(runtime, state, live, atlas, remaining_frames):
                                "Wait for the Owl to start its dialogue.", hold)
         live["stage"] = stage + 1
         live.pop("cursor", None)
+
+
+KALYXO_RETURN = {"indoors": 0, "area": 0x2A}
+SHIELD = 0x7EF35A
+SAVED_WORLD = 0x7EF3CA
+
+# The western clearing has roaming enemies. This verified route curves
+# farther south than the shortest walk and preserves the earned half-heart.
+SWORD_WAYPOINTS = ((208, 1544), (212, 1811), (198, 1816), (192, 1939),
+                   (251, 1944), (251, 1932), (347, 1928), (347, 1901),
+                   (379, 1896), (379, 1869), (459, 1864), (459, 1907),
+                   (524, 1912), (524, 1924), (675, 1928))
+SWORD_PICKUP = (("up", 24),)
+
+
+def origins_sword_return(runtime, state, live, atlas, remaining_frames):
+    """Earn the Forest's sword and shield, then wait for the automatic Kalyxo return."""
+    def blocked(reason):
+        return {"status": "blocked", "reason": reason}
+
+    if live.get("complete"):
+        return None
+    if (runtime.rom_sha256 != HARBOR_R7_SHA256 or not runtime.u8(MOON_PEARL)
+            or not runtime.u8(OWL_FLAGS) & 2 or state["game_state"] != 2):
+        return blocked("origins_sword_progression_changed") if "stage" in live else None
+    if "stage" not in live:
+        if (runtime.u8(SWORD) or not settled(state) or not matches_scope(state, SOUTHWEST_OWL)
+                or not near(state, (244, 1351), 32)):
+            return None
+        live["stage"] = 0
+    if remaining_frames <= 0:
+        return None
+    dialogue = route_dialogue(state, live, remaining_frames, "read the sword and shield message")
+    if dialogue is not None:
+        return dialogue
+    if state["module"] not in (0x08, 0x09, 0x0F, 0x10):
+        return blocked("origins_sword_left_overworld")
+
+    while True:
+        stage = live["stage"]
+        cursor = live.get("cursor", 0)
+        if stage == 0 and settled(state) and matches_scope(state, FOREST):
+            live["stage"] = 1
+            for key in ("path", "cursor", "motor"):
+                live.pop(key, None)
+            continue
+        scope = SOUTHWEST_OWL if stage == 0 else FOREST
+        if settled(state) and not matches_scope(state, scope):
+            if stage != 2 or not matches_scope(state, KALYXO_RETURN):
+                return blocked("origins_sword_left_expected_area")
+        if stage in (0, 1):
+            if stage == 0:
+                if "path" not in live:
+                    seam = atlas.seam_goal(state, 0x58)
+                    path = atlas.waypoints(state, seam, max_nodes=48000) if seam else None
+                    if path is None:
+                        return blocked("origins_sword_no_forest_route")
+                    live["path"] = path
+                goals = live["path"]
+            else:
+                goals = [{"kind": "waypoint", "x": x, "y": y, "tolerance": 4, "scope": FOREST}
+                         for x, y in SWORD_WAYPOINTS]
+                goals.append({"kind": "waypoint", "x": 684, "y": 1928,
+                              "tolerance": 1, "scope": FOREST})
+            if cursor < len(goals):
+                goal = goals[cursor]
+                move = choose_action(runtime, goal, live.setdefault("motor", {}),
+                                     remaining_frames=remaining_frames)
+                if move["status"] == "running":
+                    return control(move["action"], "approach the Forest sword",
+                                   "Follow the western and southern forest paths.",
+                                   "Reach the next waypoint.", move["hold_frames"],
+                                   move["release_frames"], waypoint=[goal["x"], goal["y"]],
+                                   motion=move["evidence"])
+                if move["status"] != "reached":
+                    return move
+                live["cursor"] = cursor + 1
+                continue
+            live.pop("motor", None)
+            if stage == 0:
+                spent = live.get("forest_seam_frames", 0)
+                if spent >= 180:
+                    return blocked("origins_sword_forest_seam_did_not_load")
+                hold = min(16, remaining_frames, 180 - spent)
+                live["forest_seam_frames"] = spent + hold
+                return control("down" if settled(state) else "neutral", "approach the Forest sword",
+                               "Continue south into the forest.", "Enter the Forest of Dreams.", hold)
+        else:
+            if cursor == 0:
+                return timed_pulse(live, SWORD_PICKUP, remaining_frames, "collect the sword and shield",
+                                   "Walk north into the sword pickup.", "Obtain the sword and shield.")
+            if not runtime.u8(SWORD) or not runtime.u8(SHIELD):
+                return blocked("origins_sword_pickup_or_shield_missing")
+            if (settled(state) and matches_scope(state, KALYXO_RETURN)
+                    and near(state, (1328, 2755), 8) and runtime.u8(SAVED_WORLD) == 0):
+                live["complete"] = True
+                return None
+            waited = live.get("warp_frames", 0)
+            if waited >= 1600:
+                return blocked("origins_sword_warp_did_not_settle")
+            hold = min(16, remaining_frames, 1600 - waited)
+            live["warp_frames"] = waited + hold
+            return control("neutral", "observe the return to Kalyxo",
+                           "The sword scene is carrying Link back to Kalyxo.",
+                           "Settle outdoors with the sword and shield.", hold)
+        live["stage"] = stage + 1
+        live.pop("cursor", None)
