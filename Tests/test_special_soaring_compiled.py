@@ -924,11 +924,11 @@ def main():
         mb_is_oc = sym_addr("MaskBinding_IsOcarina")
         ib_is_oc = sym_addr("ItemBindings_IsOcarina")
         mb_tick = sym_addr("MaskBinding_Tick")
-        prep_quake = sym_addr("PrepareQuakeSpell")
+        moosh_flutter = sym_addr("Moosh_StartFlutter")
         player_trans = sym_addr("PlayerTransform")
         reset_gfx = sym_addr("ResetToLinkGraphics")
         hud_ref = sym_addr("HUD_RefreshLong")
-        assert all(x is not None for x in (epona_eff, trans_moosh, mb_is_oc, ib_is_oc, mb_tick, prep_quake))
+        assert all(x is not None for x in (epona_eff, trans_moosh, mb_is_oc, ib_is_oc, mb_tick, moosh_flutter))
 
         # Song 6 outdoors in Eon Abyss ($40..$7F) calls Link_TransformMoosh and clears $03F0/$3A bit 6
         f = fresh(area=0x40)
@@ -957,12 +957,21 @@ def main():
             assert f.cpu.z == exp_z, (hex(mask), f.cpu.z)
             f.close()
 
-        # MaskBinding_Tick: Moosh Y press -> PrepareQuakeSpell, clears $F4&$40, $0303==0; R press -> take_off
+        # MaskBinding_Tick: Moosh Y press -> Moosh_StartFlutter, clears $F4&$40, $0303==0; R press -> take_off
         f = fresh(area=0x40)
         f.put(0x02B2, 0x07); f.put(0x0202, 0x0D); f.put(0x0303, 0x0F); f.put(0x5D, 0x00); f.put(0xF4, 0x40)
-        quakes = []
-        assert run_until(f, mb_tick, db=0x07, jsl_stubs={prep_quake: lambda fx: quakes.append(1), hud_ref: lambda fx: None}) == "RETURN"
-        assert quakes == [1] and f.get(0x0303) == 0x00 and (f.get(0xF4) & 0x40) == 0x00
+        flutters = []
+        assert run_until(
+            f,
+            mb_tick,
+            db=0x07,
+            jsl_stubs={
+                moosh_flutter: lambda fx: flutters.append(1),
+                moosh_flutter | 0x800000: lambda fx: flutters.append(1),
+                hud_ref: lambda fx: None,
+            },
+        ) == "RETURN"
+        assert flutters == [1] and f.get(0x0303) == 0x00 and (f.get(0xF4) & 0x40) == 0x00
         f.close()
 
         f = fresh(area=0x40)

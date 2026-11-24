@@ -1,0 +1,1262 @@
+; ==============================================================================
+; Masks/form_abilities.asm — Decoupled Mask & Form Abilities (Phase 1)
+; ==============================================================================
+; Dedicated ROM Bank $6E tail slice ($6EE000..$6EFFFF, 8,192 B), strictly above
+; Items/abyss_gbc_items_fx.asm (asserted <= $6EE000).
+; Volatile runtime WRAM: $7ECF60..$7ECF8F (48 B, Core/symbols.asm).
+;
+; IMPORTANT (Bank $6E LoROM rule):
+;   Bank $6E does NOT mirror $0000..$1FFF. Direct Page ($00..$FF) accesses work
+;   with .b regardless of DBR, while WRAM $0100..$1FFF / $7ECFxx / $7EF3xx
+;   must use explicit .l 24-bit long addressing (except inside FormAnim_PoseOamHook
+;   where caller DBR=$0D is preserved for ($90),Y / ($92),Y OAM writes).
+;   Bank $6E tables are always read with .l 24-bit addressing.
+; ==============================================================================
+
+!Form_CurrentMask    = $7E02B2
+!Form_OamAllocB      = $0DBA84
+!Form_OamAllocC      = $0DBA88
+!Form_OWTileAct      = $1BBD7A
+!Form_SparkleAncilla = $0993C2
+!Form_LinkDragXLo    = $7E0B7C
+!Form_LinkDragYLo    = $7E0B7E
+
+pushpc
+org $6EE000 ; @manifest-org-bank=$6E
+FormAbilities_Bank6EStart:
+
+; ------------------------------------------------------------------------------
+; Static Bank $6E Lookup Tables
+; ------------------------------------------------------------------------------
+; U=0(6), D=2(0), L=4(2), R=6(4) -> spin ring start in 2..9 (matching ExtraMasks)
+FormAbilities_SpinDirStart:
+  db $04, $00, $02, $06
+
+; Clockwise facing rotation table indexed by (saved_dir>>1 + phase)&3
+; -> 0=Up, 6=Right, 2=Down, 4=Left
+FormAbilities_SpinFaceRing:
+  db $00, $06, $02, $04
+
+; Map LinkFaceDir ($00=U, $02=D, $04=L, $06=R) -> clockwise phase (0, 2, 3, 1)
+FormAbilities_DirToPhase:
+  db $00, $02, $03, $01
+
+; 16-bit signed X/Y step vectors indexed by LinkFaceDir>>1 (U, D, L, R)
+FormAbilities_DirXLo:   db $00, $00, $FF, $01
+FormAbilities_DirXHi:   db $00, $00, $FF, $00
+FormAbilities_DirYLo:   db $FF, $01, $00, $00
+FormAbilities_DirYHi:   db $FF, $00, $00, $00
+
+; 14-frame Deku Water-Hop Z arc (indexed by DekuWater_HopTimer 0..13)
+FormAbilities_WaterHopZ:
+  db $00, $02, $04, $06, $08, $09, $0A, $0A, $09, $08, $07, $05, $03, $01
+
+; 4-step Deku Spin leaf swirl OAM offsets (dx, dy pairs across 8 frames)
+FormAbilities_SpinSwirlDX:
+  db $F4, $0C, $00, $00, $0C, $F4, $F8, $08
+FormAbilities_SpinSwirlDY:
+  db $00, $00, $F4, $0C, $00, $00, $F6, $06
+
+; 4 diagonal offsets (dx_sign, dy_sign) for Moosh Ground-Pound shockwave puffs
+FormAbilities_ShockQuadX:
+  db $FF, $01, $FF, $01
+FormAbilities_ShockQuadY:
+  db $FF, $FF, $01, $01
+
+; 4 cardinal foliage probe offsets relative to Link ($22, $20)
+FormAbilities_BushProbeX:
+  dw $0008, $0008, $FFFC, $0014
+FormAbilities_BushProbeY:
+  dw $FFFC, $0014, $000A, $000A
+
+; BG priority lookup indexed by layer ($EE & 3)
+FormAbilities_OamPrioTbl:
+  db $20, $30, $20, $20
+
+; ==============================================================================
+; 1. FormAbilities_ClearAll
+; ==============================================================================
+; Zeroes $7ECF60..$7ECF8F (48 B) and sets FormAnim_Pose = #$FF.
+; Safely clears $037B if Shell Tuck owned it (FormAnim_Flags bit 0) and $55 == 0.
+; Preserves X, Y, DBR, caller M/X.
+FormAbilities_ClearAll:
+{
+  PHP
+  SEP #$30
+  PHX
+  LDA.l FormAnim_Flags : BIT.b #$01 : BEQ .no_invuln_restore
+    LDA.b $55 : BNE .no_invuln_restore
+      LDA.b #$00 : STA.l $7E037B
+  .no_invuln_restore
+  LDA.b #$00
+  LDX.b #$2F
+  -
+    STA.l FormAbilities_WramStart, X
+    DEX
+    BPL -
+  LDA.b #$FF : STA.l FormAnim_Pose
+  LDA.b $1B : EOR.b $8A : EOR.b $A0 : STA.l FormAction_AreaKey
+  PLX
+  PLP
+  RTL
+}
+
+; ==============================================================================
+; Internal helper: FormAbilities_RestoreShellInvuln
+; Entry: M=8. Clears $7E037B only if bit 0 of FormAnim_Flags owns it & $55 == 0.
+; ==============================================================================
+FormAbilities_RestoreShellInvuln:
+{
+  LDA.l FormAnim_Flags : BIT.b #$01 : BEQ .done
+    AND.b #$FE : STA.l FormAnim_Flags
+    LDA.b $55 : BNE .done
+      LDA.b #$00 : STA.l $7E037B
+  .done
+  RTS
+}
+
+; ==============================================================================
+; Internal helper: FormAbilities_ApplyDirDrag
+; Entry: M=8, X=8. Adds 16-bit signed drag (X_index 0..3) of magnitude A (+1/+2)
+; to !Form_LinkDragXLo / !Form_LinkDragYLo. Preserves X, Y.
+; ==============================================================================
+FormAbilities_ApplyDirDrag:
+{
+  STA.b $0F ; magnitude (1 or 2)
+  .loop
+    LDA.l FormAbilities_DirXLo, X
+    BEQ .do_y
+    CLC : ADC.l !Form_LinkDragXLo : STA.l !Form_LinkDragXLo
+    LDA.l FormAbilities_DirXHi, X
+    ADC.l !Form_LinkDragXLo+1 : STA.l !Form_LinkDragXLo+1
+  .do_y
+    LDA.l FormAbilities_DirYLo, X
+    BEQ .next
+    CLC : ADC.l !Form_LinkDragYLo : STA.l !Form_LinkDragYLo
+    LDA.l FormAbilities_DirYHi, X
+    ADC.l !Form_LinkDragYLo+1 : STA.l !Form_LinkDragYLo+1
+  .next
+    DEC.b $0F : BNE .loop
+  RTS
+}
+
+; ==============================================================================
+; Internal helper: FormAbilities_RadialHitSprites
+; Entry: M=8, X=8. Saves/restores DP $00..$09, X, Y.
+; Inputs:
+;   $00 = radius px (8-bit, <= 127)
+;   $01 = damage (0 = stun+knockback only, >0 = deal damage)
+;   $02 = stun timer ($0B58) when surviving/stunned
+;   $03/$04 = center X16 (or LinkX $22)
+;   $05/$06 = center Y16 (or LinkY $20)
+; Preserves Link state; scans sprite slots Y = 0..15 ($0F..0).
+; ==============================================================================
+FormAbilities_RadialHitSprites:
+{
+  PHB : PHX : PHY
+  LDA.b #$7E : PHA : PLB
+  LDY.b #$0F
+  .spr_loop
+    LDA.w $0DD0, Y : CMP.b #$09 : BNE .skip_spr ; SprState == active ($09)
+    LDA.w $0F00, Y : ORA.w $0EF0, Y : BNE .skip_spr ; SprPause ($0F00) / SprDeath ($0EF0)
+    LDA.w $0F20, Y : CMP.b $EE : BNE .skip_spr ; SprFloor == $EE
+    LDA.w $0E20, Y                              ; SprType exclusion list
+    CMP.b #$03 : BEQ .skip_spr
+    CMP.b #$1C : BEQ .skip_spr
+    CMP.b #$1E : BEQ .skip_spr
+    CMP.b #$79 : BEQ .skip_spr
+    CMP.b #$B2 : BEQ .skip_spr
+    CMP.b #$D5 : BCS .skip_spr
+    LDA.w $0E40, Y : BMI .skip_spr             ; SprNbrOAM bit 7 = harmless/NPC
+    LDA.w $0E60, Y : BIT.b #$40 : BNE .skip_spr ; SprGfxProps bit 6 = impervious
+    LDA.w $0CAA, Y : BIT.b #$40 : BNE .skip_spr ; SprProps bit 6 = impervious
+    LDA.w $0CD2, Y : BIT.b #$40 : BNE .skip_spr ; SprHitbox bit 6 = stasis
+    LDA.w $0E50, Y : BNE .chk_dist             ; SprHealth != 0
+  .skip_spr
+    BRL .next_near
+
+  .chk_dist
+    ; X distance |SprX16 - CenterX16| < radius
+    LDA.w $0D10, Y : STA.b $07
+    LDA.w $0D30, Y : STA.b $08
+    REP #$20
+    LDA.b $07 : SEC : SBC.b $03
+    BPL + : EOR.w #$FFFF : INC A : +
+    CMP.w #$0080 : BCS .next_sep
+    SEP #$20
+    CMP.b $00 : BCS .next_near
+
+    ; Y distance |SprY16 - CenterY16| < radius
+    LDA.w $0D00, Y : STA.b $07
+    LDA.w $0D20, Y : STA.b $08
+    REP #$20
+    LDA.b $07 : SEC : SBC.b $05
+    BPL + : EOR.w #$FFFF : INC A : +
+    CMP.w #$0080 : BCS .next_sep
+    SEP #$20
+    CMP.b $00 : BCS .next_near
+
+    ; Hit confirmed! Compute directional knockback ($07=X, $08=Y) away from center.
+    LDA.w $0D10, Y : SEC : SBC.b $03
+    BEQ .kx0 : BPL .kx_pos
+      LDA.b #$E0 : BRA .store_kx
+    .kx_pos
+      LDA.b #$20 : BRA .store_kx
+    .kx0
+      LDA.b #$00
+    .store_kx
+    STA.b $07
+
+    LDA.w $0D00, Y : SEC : SBC.b $05
+    BEQ .ky0 : BPL .ky_pos
+      LDA.b #$E0 : BRA .store_ky
+    .ky_pos
+      LDA.b #$20 : BRA .store_ky
+    .ky0
+      LDA.b #$00
+    .store_ky
+    STA.b $08
+    BRA .apply_hit
+
+  .next_sep
+    SEP #$20
+  .next_near
+    DEY : BMI .done
+    BRL .spr_loop
+  .done
+    PLY : PLX : PLB
+    RTS
+
+  .apply_hit
+    LDA.b $01 : BEQ .stun_only
+      LDA.w $0E50, Y : SEC : SBC.b $01
+      BEQ .kill_spr : BCC .kill_spr
+        STA.w $0E50, Y
+        BRA .stun_and_recoil
+    .kill_spr
+      LDA.b #$00 : STA.w $0E50, Y
+      LDA.b #$06 : STA.w $0DD0, Y ; SprState = death
+      LDA.b #$0F : STA.w $0DF0, Y
+      LDA.b #$08 : STA.w $012F
+      BRA .apply_recoil
+
+  .stun_only
+  .stun_and_recoil
+    LDA.b #$0B : STA.w $0DD0, Y    ; SprState = stunned
+    LDA.b $02  : STA.w $0B58, Y    ; SprStunTimer
+    LDA.b #$40 : STA.w $0DF0, Y    ; SprTimerA
+    LDA.b #$08 : STA.w $012F
+  .apply_recoil
+    LDA.b #$10 : STA.w $0EA0, Y    ; SprRecoil
+    LDA.b $08  : STA.w $0F30, Y    ; SprYRecoil
+    LDA.b $07  : STA.w $0F40, Y    ; SprXRecoil
+    BRA .next_near
+}
+
+; ==============================================================================
+; Internal helper: FormAbilities_CutBushAt
+; Entry: M=8, X=8. Checks Overworld bush ($0036/$072A) or tall grass ($037E)
+; at ($02=X16, $00=Y16) and invokes HandleItemTileAction_Overworld ($1BBD7A).
+; Preserves X, Y, DBR, DP $08..$0F.
+; ==============================================================================
+FormAbilities_CutBushAt:
+{
+  LDA.b $1B : BEQ +
+    RTS
+  +
+  PHX : PHY
+  REP #$30
+  LDA.b $00 : SEC : SBC.b $E8 : CMP.w #$00E0 : BCS .miss16
+  LDA.b $02 : SEC : SBC.b $E2 : CMP.w #$0100 : BCS .miss16
+  LDA.l $7E1000 : CMP.w #$00D0 : BCS .miss16
+  LSR.b $02 : LSR.b $02 : LSR.b $02
+  LDA.b $00 : SEC : SBC.l $7E0708 : AND.l $7E070A : ASL #3 : STA.b $06
+  LDA.b $02 : SEC : SBC.l $7E070C : AND.l $7E070E : CLC : ADC.b $06 : TAX
+  LDA.l $7E2000, X
+  CMP.w #$0036 : BEQ .cut
+  CMP.w #$072A : BEQ .cut
+  CMP.w #$037E : BEQ .cut
+  .miss16
+  SEP #$30
+  PLY : PLX
+  RTS
+  .cut
+  PHB
+  LDA.l $7E0301 : PHA
+  LDA.l $7E037A : PHA
+  LDA.w #$0002 : STA.l $7E0301
+  LDA.w #$0000 : STA.l $7E037A
+  SEP #$30
+  LDA.b #$00 : PHA : PLB
+  JSL !Form_OWTileAct
+  REP #$20
+  PLA : STA.l $7E037A
+  PLA : STA.l $7E0301
+  SEP #$30
+  PLB
+  PLY : PLX
+  RTS
+}
+
+; Cut bushes/grass at 4 cardinal points around Link during Deku Spin.
+FormAbilities_SpinCutFoliage:
+{
+  LDA.b $1B : BNE .done
+  PHX
+  REP #$20
+  LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $06 : PHA
+  SEP #$20
+  LDX.b #$06
+  .dir_loop
+    REP #$20
+    LDA.b $22 : CLC : ADC.l FormAbilities_BushProbeX, X : STA.b $02
+    LDA.b $20 : CLC : ADC.l FormAbilities_BushProbeY, X : STA.b $00
+    SEP #$20
+    JSR FormAbilities_CutBushAt
+    DEX : DEX
+    BPL .dir_loop
+
+  REP #$20
+  PLA : STA.b $06 : PLA : STA.b $02 : PLA : STA.b $00
+  SEP #$20
+  PLX
+  .done
+  RTS
+}
+
+; ==============================================================================
+; 2. FormAbilities_CancelAllOnTransition
+; ==============================================================================
+; Called when FormAction_AreaKey ($1B ^ $8A ^ $A0) changes.
+; Clears all active Spin, Water-Hop, Shell-Tuck, Moosh Bear Charge, and Moosh Air
+; state cleanly without leaving Link stuck airborne or with forced invuln/speed.
+FormAbilities_CancelAllOnTransition:
+{
+  JSR FormAbilities_RestoreShellInvuln
+  LDA.l !Form_CurrentMask : CMP.b #$07 : BNE .not_moosh
+    LDA.b $5D : CMP.b #$0A : BEQ .end_moosh
+    LDA.l Moosh_State : BEQ .not_moosh
+    .end_moosh
+    JSL Moosh_EndHover
+  .not_moosh
+  LDA.l DekuSpin_Timer : BEQ +
+    LDA.l DekuSpin_SavedDir : STA.b $2F
+  +
+  LDA.l DekuWater_HopTimer : BEQ +
+    STZ.b $24 : STZ.b $25
+  +
+  LDA.b #$00
+  STA.l FormAnim_Frame
+  STA.l FormAnim_Timer
+  STA.l FormAction_Cooldown
+  STA.l Moosh_State
+  STA.l Moosh_Timer
+  STA.l Moosh_ZSub
+  STA.l Moosh_SwoopSpeed
+  STA.l DekuSpin_Timer
+  STA.l DekuSpin_CD
+  STA.l DekuWater_Hops
+  STA.l DekuWater_HopTimer
+  STA.l DekuShell_Timer
+  STA.l DekuAir_VelX
+  STA.l DekuAir_VelY
+  STA.l DekuAir_SubX
+  STA.l DekuAir_SubY
+  LDA.b #$FF : STA.l FormAnim_Pose
+  RTS
+}
+
+; ==============================================================================
+; 3. FormAbilities_FrameTick
+; ==============================================================================
+; Chained from LinkMain_FrameHook (M=8). Preserves A, X, Y, M/X, DBR.
+FormAbilities_FrameTick:
+{
+  PHP
+  SEP #$30
+  PHA : PHX : PHY
+  REP #$20
+  LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA : LDA.b $06 : PHA
+  LDA.b $08 : PHA : LDA.b $0E : PHA
+  SEP #$20
+
+  ; Area/room transition guard ($1B ^ $8A ^ $A0) runs in every frame/module
+  LDA.b $1B : EOR.b $8A : EOR.b $A0
+  CMP.l FormAction_AreaKey : BEQ .area_ok
+    STA.l FormAction_AreaKey
+    JSR FormAbilities_CancelAllOnTransition
+  .area_ok
+
+  ; Form-change cleanup guards
+  LDA.l !Form_CurrentMask : CMP.b #$01 : BEQ .mask_deku_chk_ok
+    LDA.l DekuSpin_Timer : BEQ +
+      LDA.b #$00 : STA.l DekuSpin_Timer : STA.l FormAnim_Timer
+      LDA.b #$FF : STA.l FormAnim_Pose
+    +
+    LDA.l DekuShell_Timer : BEQ +
+      LDA.b #$00 : STA.l DekuShell_Timer : STA.l FormAnim_Timer
+      LDA.b #$FF : STA.l FormAnim_Pose
+      JSR FormAbilities_RestoreShellInvuln
+    +
+    LDA.l DekuWater_HopTimer : ORA.l DekuWater_Hops : BEQ +
+      LDA.b #$00 : STA.l DekuWater_HopTimer : STA.l DekuWater_Hops
+    +
+  .mask_deku_chk_ok
+  LDA.l !Form_CurrentMask : CMP.b #$07 : BEQ .mask_moosh_chk_ok
+    LDA.l Moosh_State : BEQ .mask_moosh_chk_ok
+      LDA.b #$00 : STA.l Moosh_State : STA.l Moosh_Timer
+      STA.l Moosh_ZSub : STA.l Moosh_SwoopSpeed
+  .mask_moosh_chk_ok
+
+  ; Gameplay module & submodule check ($10 in {7, 9, B} and $11 == 0)
+  LDA.b $11 : BNE .done_near
+  LDA.b $10
+  CMP.b #$07 : BEQ .mod_ok
+  CMP.b #$09 : BEQ .mod_ok
+  CMP.b #$0B : BEQ .mod_ok
+  .done_near
+  BRL .done
+  .mod_ok
+
+  ; Generic cooldowns & FormAnim_Timer
+  LDA.l FormAction_Cooldown : BEQ + : DEC A : STA.l FormAction_Cooldown : +
+  LDA.l DekuSpin_CD : BEQ + : DEC A : STA.l DekuSpin_CD : +
+
+  LDA.l FormAnim_Timer : BEQ .after_anim_timer
+    DEC A : STA.l FormAnim_Timer
+    BNE .after_anim_timer
+      LDA.b #$FF : STA.l FormAnim_Pose
+      LDA.b #$00 : STA.l FormAnim_Frame
+  .after_anim_timer
+
+  JSR FormAbilities_TickDekuSpin
+  JSR FormAbilities_TickDekuShell
+  JSR FormAbilities_TickDekuWater
+  JSR FormAbilities_TickMooshCharge
+
+  .done
+  REP #$20
+  PLA : STA.b $0E : PLA : STA.b $08 : PLA : STA.b $06
+  PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
+  SEP #$20
+  PLY : PLX : PLA
+  PLP
+  RTL
+}
+
+FormAbilities_TickDekuSpin:
+{
+  LDA.l DekuSpin_Timer : BNE + : RTS : +
+  LDA.b $5D : BEQ .spin_active
+    ; Interrupted by state change (e.g. pit/damage/burrow)
+    LDA.b #$00 : STA.l DekuSpin_Timer : STA.l FormAnim_Timer
+    LDA.b #$FF : STA.l FormAnim_Pose
+    LDA.l DekuSpin_SavedDir : STA.b $2F
+    RTS
+  .spin_active
+  LDA.l DekuSpin_Timer : DEC A : STA.l DekuSpin_Timer
+  BNE + : BRL .spin_finish : +
+    ; Hold pose $0F, cycle 360-deg frame 2..9 & facing dir every 4 frames
+    LDA.b #$0F : STA.l FormAnim_Pose
+    LDA.b #$01 : STA.l FormAnim_Timer
+    LDA.b #14 : SEC : SBC.l DekuSpin_Timer : STA.b $00 ; step 1..13
+    LDA.l DekuSpin_SavedDir : LSR A : AND.b #$03 : TAX
+    LDA.b $00 : CLC : ADC.l FormAbilities_SpinDirStart, X
+    AND.b #$07 : CLC : ADC.b #$02 : STA.l FormAnim_Frame
+
+    ; Cycle facing: phase = (saved_phase + step/4) & 3
+    LDA.l FormAbilities_DirToPhase, X : PHA
+    LDA.b $00 : LSR #2 : CLC : ADC 1,S : AND.b #$03 : TAX
+    PLA
+    LDA.l FormAbilities_SpinFaceRing, X : STA.b $2F
+
+    ; Brief forward burst during first 4 frames (timer >= 10)
+    LDA.l DekuSpin_Timer : CMP.b #10 : BCC .spin_no_burst
+      LDA.l DekuSpin_SavedDir : LSR A : AND.b #$03 : TAX
+      LDA.b #$02
+      JSR FormAbilities_ApplyDirDrag
+    .spin_no_burst
+
+    ; Radial 22px enemy hit check & foliage cut every other frame
+    LDA.l DekuSpin_Timer : AND.b #$01 : BNE .ret
+      LDA.b #22 : STA.b $00
+      LDA.b #$01 : STA.b $01
+      LDA.b #$18 : STA.b $02
+      LDA.b $22 : STA.b $03 : LDA.b $23 : STA.b $04
+      LDA.b $20 : STA.b $05 : LDA.b $21 : STA.b $06
+      JSR FormAbilities_RadialHitSprites
+      JSR FormAbilities_SpinCutFoliage
+    .ret
+    RTS
+
+  .spin_finish
+    LDA.l DekuSpin_SavedDir : STA.b $2F
+    LDA.b #$FF : STA.l FormAnim_Pose
+    LDA.b #$00 : STA.l FormAnim_Frame : STA.l FormAnim_Timer
+    RTS
+}
+
+FormAbilities_TickDekuShell:
+{
+  LDA.l DekuShell_Timer : BNE + : RTS : +
+  LDA.b $5D : BEQ .shell_active
+    LDA.b #$00 : STA.l DekuShell_Timer : STA.l FormAnim_Timer
+    LDA.b #$FF : STA.l FormAnim_Pose
+    JMP FormAbilities_RestoreShellInvuln
+  .shell_active
+  LDA.l DekuShell_Timer : DEC A : STA.l DekuShell_Timer
+  BEQ .shell_finish
+    LDA.b #$1F : STA.l FormAnim_Pose
+    LDA.b #$00 : STA.l FormAnim_Frame
+    LDA.b #$01 : STA.l FormAnim_Timer
+    LDA.l FormAnim_Flags : BIT.b #$01 : BEQ .ret
+      LDA.b #$01 : STA.l $7E037B
+    .ret
+    RTS
+  .shell_finish
+    JSR FormAbilities_RestoreShellInvuln
+    LDA.b #$FF : STA.l FormAnim_Pose
+    LDA.b #$00 : STA.l FormAnim_Frame : STA.l FormAnim_Timer
+    RTS
+}
+
+FormAbilities_TickDekuWater:
+{
+  LDA.l !Form_CurrentMask : CMP.b #$01 : BEQ + : RTS : +
+  LDA.b $5D : BEQ + : RTS : +
+  LDA.l $7E02E0 : BEQ + : RTS : +
+  LDA.l DekuWater_HopTimer : BEQ .water_hop_idle
+    DEC A : STA.l DekuWater_HopTimer
+    BEQ .water_hop_landed
+      TAX
+      LDA.l FormAbilities_WaterHopZ, X : STA.b $24
+      STZ.b $25
+      LDA.b #$05 : STA.l FormAnim_Pose
+      LDA.b #$00 : STA.l FormAnim_Frame
+      LDA.b #$01 : STA.l FormAnim_Timer
+      LDA.l DekuWater_HopTimer : AND.b #$01 : BNE .ret
+        LDA.b $2F : LSR A : AND.b #$03 : TAX
+        LDA.b #$01
+        JSR FormAbilities_ApplyDirDrag
+      .ret
+      RTS
+
+    .water_hop_landed
+      STZ.b $24 : STZ.b $25
+      LDA.b #$FF : STA.l FormAnim_Pose
+      LDA.b #$00 : STA.l FormAnim_Frame : STA.l FormAnim_Timer
+      LDA.b #$01 : STA.l $7E0351 ; landing water ripple
+      RTS
+
+  .water_hop_idle
+    LDA.l $7E0341 : ORA.l $7E0345 : ORA.l $7E0351 : BNE .on_water_surface
+      LDA.b #$00 : STA.l DekuWater_Hops
+      RTS
+
+    .on_water_surface
+      LDA.b DekuHover : ORA.b $6C : ORA.b $46 : BNE .ret2
+      LDA.l $7E0301 : ORA.l $7E037A : BNE .ret2
+      LDA.b $F6 : BIT.b #$80 : BEQ .ret2
+      LDA.l DekuWater_Hops : CMP.b #$05 : BCS .ret2
+        INC A : STA.l DekuWater_Hops
+        LDA.b #14 : STA.l DekuWater_HopTimer : STA.l FormAnim_Timer
+        LDA.b #$08 : STA.b $24 : STZ.b $25
+        LDA.b #$05 : STA.l FormAnim_Pose
+        LDA.b #$00 : STA.l FormAnim_Frame
+        LDA.b #$01 : STA.l $7E0351
+        LDA.b #$28 : STA.l $7E012E
+    .ret2
+    RTS
+}
+
+FormAbilities_TickMooshCharge:
+{
+  LDA.l !Form_CurrentMask : CMP.b #$07 : BEQ + : RTS : +
+  LDA.l Moosh_State : CMP.b #$04 : BEQ + : RTS : +
+  LDA.b $5D : BEQ .charge_grounded
+    LDA.b #$00 : STA.l Moosh_State : STA.l Moosh_Timer
+    RTS
+  .charge_grounded
+  LDA.l Moosh_Timer : BEQ .charge_end
+    DEC A : STA.l Moosh_Timer
+    BEQ .charge_end
+      LDA.b #$02 : STA.l FormAnim_Pose
+      LDA.l Moosh_Timer : LSR #2 : AND.b #$01 : STA.l FormAnim_Frame
+      LDA.b #$01 : STA.l FormAnim_Timer
+      LDA.b $F0 : AND.b #$0F : BNE .ret
+        LDA.b $2F : LSR A : AND.b #$03 : TAX
+        LDA.b #$01
+        JSR FormAbilities_ApplyDirDrag
+      .ret
+      RTS
+  .charge_end
+    LDA.b #$00 : STA.l Moosh_State : STA.l FormAnim_Frame : STA.l FormAnim_Timer
+    LDA.b #$FF : STA.l FormAnim_Pose
+    RTS
+}
+
+; ==============================================================================
+; 4. FormAnim_PoseOamHook
+; ==============================================================================
+; Chained at tail of GustJar_LinkPoseOamHook (Items/gust_jar.asm, right after
+; GaroGlide_LinkPoseOamHook and BEFORE .done).
+; Entry: M=8, X=8, DBR=$0D, Y = current LinkOAM pose, DP $00..$0F owned by OAM.
+; Exit:  M=8, X=8, DBR=$0D, DP $00..$0F preserved (except $02 = FormAnim_Frame
+;        when Pose override fires), X preserved, Y = FormAnim_Pose (or preserved).
+FormAnim_PoseOamHook:
+{
+  LDA.l FormAnim_Pose : CMP.b #$FF : BEQ .after_pose
+  LDA.l $7E02E0 : BNE .after_pose
+  LDA.b $5D : CMP.b #$0A : BEQ .after_pose
+    LDA.l FormAnim_Pose : TAY
+    LDA.l FormAnim_Frame : STA.b $02
+  .after_pose
+
+  ; Check whether any Phase 1 OAM VFX is active
+  LDA.l Moosh_State : CMP.b #$03 : BEQ .want_vfx
+  LDA.l DekuSpin_Timer : ORA.l DekuWater_HopTimer : BNE .want_vfx
+    RTL
+
+  .want_vfx
+  ; Preserve X, Y (pose), DBR=$0D, M=8/X=8, and DP $00..$0F across OAM alloc/draw
+  PHX : PHY
+  REP #$20
+  LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA : LDA.b $06 : PHA
+  LDA.b $08 : PHA : LDA.b $0A : PHA : LDA.b $0C : PHA : LDA.b $0E : PHA
+  SEP #$20
+
+  ; Gameplay visibility check ($11==0, $10 in {7,9,B}, $4B!=$0C, $55==0)
+  LDA.b $11 : BNE .vfx_exit_near
+  LDA.b $10
+  CMP.b #$07 : BEQ .vfx_mod_ok
+  CMP.b #$09 : BEQ .vfx_mod_ok
+  CMP.b #$0B : BEQ .vfx_mod_ok
+  .vfx_exit_near
+  BRL .vfx_exit
+  .vfx_mod_ok
+  LDA.b $4B : CMP.b #$0C : BEQ .vfx_exit_near
+  LDA.b $55 : BNE .vfx_exit_near
+
+  ; Compute BG priority base into $04 (layer $EE & 3) + Pal 2 / Pal 4
+  LDA.b $EE : AND.b #$03 : TAX
+  LDA.l FormAbilities_OamPrioTbl, X : STA.b $04
+
+  ; --- A. Moosh Ground-Pound Impact Shockwave (Moosh_State == 3, Region C 4 puffs) ---
+  LDA.l Moosh_State : CMP.b #$03 : BNE .chk_spin_vfx
+    LDA.l Moosh_ShockXLo : STA.b $00
+    LDA.l Moosh_ShockXHi : STA.b $01
+    LDA.l Moosh_ShockYLo : STA.b $02
+    LDA.l Moosh_ShockYHi : STA.b $03
+    REP #$20
+    LDA.b $00 : SEC : SBC.b $E2 : STA.b $00 ; BaseSX16
+    LDA.b $02 : SEC : SBC.b $E8 : STA.b $02 ; BaseSY16
+    SEP #$20
+
+    ; Expansion radius r = (15 - Moosh_Timer) * 2
+    LDA.b #15 : SEC : SBC.l Moosh_Timer : ASL A : STA.b $07
+    LDA.b $04 : ORA.b #$04 : STA.b $0D     ; Pal 2 golden/dust ring
+    LDA.b #$84 : STA.b $0C                 ; 8x8 dust puff tile
+    STZ.b $0E                              ; 8x8 size bit
+
+    LDA.b #$10 : JSL !Form_OamAllocC
+    LDY.b #$00 : LDX.b #$00
+    .shock_loop
+      LDA.l FormAbilities_ShockQuadX, X : BPL +
+        LDA.b $07 : EOR.b #$FF : INC A : BRA ++
+      +
+        LDA.b $07
+      ++
+      STA.b $0A
+      LDA.l FormAbilities_ShockQuadY, X : BPL +
+        LDA.b $07 : EOR.b #$FF : INC A : CLC : ADC.b #$04 : BRA ++
+      +
+        LDA.b $07 : CLC : ADC.b #$04
+      ++
+      STA.b $0B
+      JSR FormAbilities_EmitOamSlot
+      CPX.b #$04 : BCC .shock_loop
+
+  .chk_spin_vfx
+  LDA.l DekuSpin_Timer : BEQ .chk_water_vfx
+    ; --- B. Deku Spin Leaf Swirl (2 x 8x8 orbiting flecks in Region C) ---
+    REP #$20
+    LDA.b $22 : SEC : SBC.b $E2 : CLC : ADC.w #$0004 : STA.b $00
+    LDA.b $20 : SEC : SBC.b $E8 : CLC : ADC.w #$0006 : STA.b $02
+    SEP #$20
+
+    LDA.b $04 : ORA.b #$04 : STA.b $0D     ; Pal 2 leaf fleck
+    LDA.b #$B2 : STA.b $0C                 ; sparkle/leaf fleck tile
+    STZ.b $0E                              ; 8x8
+
+    LDA.b #$08 : JSL !Form_OamAllocC
+    LDY.b #$00 : LDX.b #$00
+    LDA.l DekuSpin_Timer : AND.b #$03 : ASL A : STA.b $07 ; 0, 2, 4, 6
+    .spin_vfx_loop
+      PHX
+      TXA : CLC : ADC.b $07 : TAX
+      LDA.l FormAbilities_SpinSwirlDX, X : STA.b $0A
+      LDA.l FormAbilities_SpinSwirlDY, X : STA.b $0B
+      PLX
+      JSR FormAbilities_EmitOamSlot
+      CPX.b #$02 : BCC .spin_vfx_loop
+
+  .chk_water_vfx
+  LDA.l DekuWater_HopTimer : BEQ .vfx_exit
+    ; --- C. Deku Water-Hop Splash Puffs (2 x 8x8 droplets in Region B) ---
+    REP #$20
+    LDA.b $22 : SEC : SBC.b $E2 : CLC : ADC.w #$0004 : STA.b $00
+    LDA.b $20 : SEC : SBC.b $E8 : CLC : ADC.w #$000B : STA.b $02
+    SEP #$20
+
+    LDA.b #15 : SEC : SBC.l DekuWater_HopTimer : LSR A : STA.b $07
+    LDA.b $04 : ORA.b #$08 : STA.b $0D     ; Pal 4 water splash
+    LDA.b #$86 : STA.b $0C                 ; water droplet/puff tile
+    STZ.b $0E
+
+    LDA.b #$08 : JSL !Form_OamAllocB
+    LDY.b #$00 : LDX.b #$00
+    ; Left splash (-4 - spread, 0)
+    LDA.b #$FC : SEC : SBC.b $07 : STA.b $0A
+    STZ.b $0B
+    JSR FormAbilities_EmitOamSlot
+    ; Right splash (+4 + spread, 0)
+    LDA.b #$04 : CLC : ADC.b $07 : STA.b $0A
+    STZ.b $0B
+    JSR FormAbilities_EmitOamSlot
+
+  .vfx_exit
+  REP #$20
+  PLA : STA.b $0E : PLA : STA.b $0C : PLA : STA.b $0A : PLA : STA.b $08
+  PLA : STA.b $06 : PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
+  SEP #$20
+  PLY : PLX
+  RTL
+}
+
+; Writes 1 OAM slot with clean 16-bit screen-edge clipping.
+; In: M=8, X=8, DBR=$0D; $00/$01=BaseSX16, $02/$03=BaseSY16,
+;     $0A=signed dx, $0B=signed dy, $0C=tile, $0D=attr, $0E=size ($00/$02),
+;     Y=OAM low byte offset, X=hi-table slot index.
+; Out: Y+=4, X+=1; preserves $00..$09, $0C..$0E.
+FormAbilities_EmitOamSlot:
+{
+  LDA.b $0B
+  REP #$20
+  AND.w #$00FF
+  BIT.w #$0080 : BEQ + : ORA.w #$FF00 : +
+  CLC : ADC.b $02
+  PHA
+  CLC : ADC.w #$000F : CMP.w #$00EF : BCS .off_pop1
+  SEP #$20
+  LDA.b $0A
+  REP #$20
+  AND.w #$00FF
+  BIT.w #$0080 : BEQ + : ORA.w #$FF00 : +
+  CLC : ADC.b $00
+  PHA
+  CLC : ADC.w #$000F : CMP.w #$010F : BCS .off_pop2
+  SEP #$20
+  PLA : STA.b ($90), Y : INY
+  PLA : AND.b #$01 : ORA.b $0E : STA.b $0F
+  PLA : STA.b ($90), Y : INY
+  PLA
+  LDA.b $0C : STA.b ($90), Y : INY
+  LDA.b $0D : STA.b ($90), Y : INY
+  PHY : TXA : TAY
+  LDA.b $0F : STA.b ($92), Y
+  PLY : INX
+  RTS
+
+  .off_pop2
+  PLA
+  .off_pop1
+  PLA
+  SEP #$20
+  LDA.b #$00 : STA.b ($90), Y : INY
+  LDA.b #$F0 : STA.b ($90), Y : INY
+  LDA.b #$00 : STA.b ($90), Y : INY
+  LDA.b #$00 : STA.b ($90), Y : INY
+  PHY : TXA : TAY
+  LDA.b #$01 : STA.b ($92), Y
+  PLY : INX
+  RTS
+}
+
+; ==============================================================================
+; 5. FormAbilities_HandleBButton
+; ==============================================================================
+; Called from LinkItem_CheckForSwordSwing_Masks (.no_sword branch, M=8, X=8).
+; Caller immediately restores LDA.b #$10 : RTL so vanilla sword NEVER fires.
+; Preserves X, Y, DBR, caller M/X.
+FormAbilities_HandleBButton:
+{
+  PHP
+  SEP #$30
+  PHX : PHY
+  REP #$20
+  LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA
+  LDA.b $06 : PHA : LDA.b $08 : PHA : LDA.b $0E : PHA
+  SEP #$20
+
+  ; Require fresh B press ($F4 bit 7)
+  LDA.b $F4 : BIT.b #$80 : BEQ .exit_near
+
+  ; Controllability guards: grounded ($5D==0), active room, not in doorway/cutscene/recoil/item
+  LDA.b $11 : ORA.b $6C : ORA.b $5D : BNE .exit_near
+  LDA.l $7E0FFC : ORA.l $7E02E4 : ORA.b $46 : BNE .exit_near
+  LDA.l $7E0301 : ORA.l $7E037A : BNE .exit_near
+
+  LDA.l !Form_CurrentMask
+  CMP.b #$01 : BEQ .do_deku_spin
+  CMP.b #$07 : BEQ .do_moosh_slam
+  .exit_near
+  BRL .exit
+
+  .do_deku_spin
+    LDA.l DekuSpin_CD : ORA.l DekuSpin_Timer : BNE .exit_near
+    LDA.b #14 : STA.l DekuSpin_Timer : STA.l FormAnim_Timer
+    LDA.b #22 : STA.l DekuSpin_CD
+    LDA.b $2F : STA.l DekuSpin_SavedDir
+    LDA.b #$0F : STA.l FormAnim_Pose
+    LDA.b $2F : LSR A : AND.b #$03 : TAX
+    LDA.l FormAbilities_SpinDirStart, X : CLC : ADC.b #$02 : STA.l FormAnim_Frame
+
+    ; Brief forward velocity burst along facing
+    LDA.b $2F : LSR A : AND.b #$03 : TAX
+    LDA.b #$02
+    JSR FormAbilities_ApplyDirDrag
+    LDA.b #$02 : STA.l $7E012E ; crisp spin swish SFX
+
+    ; 22px radial enemy hit + overworld bush/grass cut
+    LDA.b #22 : STA.b $00
+    LDA.b #$01 : STA.b $01
+    LDA.b #$18 : STA.b $02
+    LDA.b $22 : STA.b $03 : LDA.b $23 : STA.b $04
+    LDA.b $20 : STA.b $05 : LDA.b $21 : STA.b $06
+    JSR FormAbilities_RadialHitSprites
+    JSR FormAbilities_SpinCutFoliage
+    BRA .exit
+
+  .do_moosh_slam
+    ; Ground-Pound Hop-Slam -> enters $5D=$0A, State 2 (Dive Drop from Z=$0C)
+    LDA.b #$0A : STA.b $5D
+    LDA.b #$01 : STA.b DekuFloating
+    LDA.b #$02 : STA.l Moosh_State
+    LDA.b #$0C : STA.b $24
+    STZ.b $25
+    LDA.b #$FF : STA.b FallTimer
+    LDA.b #$00
+    STA.l Moosh_Timer
+    STA.l Moosh_SwoopSpeed
+    STA.l Moosh_ZSub
+    LDA.b #$FF : STA.l FormAnim_Pose
+    LDA.b #$21 : STA.l $7E012E ; hop SFX
+
+  .exit
+  REP #$20
+  PLA : STA.b $0E : PLA : STA.b $08 : PLA : STA.b $06
+  PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
+  SEP #$20
+  PLY : PLX
+  PLP
+  RTL
+}
+
+; ==============================================================================
+; 6. FormAbilities_HandleXButton
+; ==============================================================================
+; Called from MaskBinding_Tick when !CurrentMask == #$01 (Deku).
+; Triggers Deku Shell Tuck / Nut Flash on fresh X press ($F6 & #$40), 1 MP.
+; Preserves X, Y, DBR, caller M/X.
+FormAbilities_HandleXButton:
+{
+  PHP
+  SEP #$30
+  PHX : PHY
+  REP #$20
+  LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA
+  LDA.b $06 : PHA : LDA.b $08 : PHA : LDA.b $0E : PHA
+  SEP #$20
+
+  LDA.l !Form_CurrentMask : CMP.b #$01 : BNE .exit_near
+  LDA.b $F6 : BIT.b #$40 : BEQ .exit_near
+
+  ; Controllability & cooldown checks
+  LDA.b $11 : ORA.b $6C : ORA.b $5D : BNE .exit_near
+  LDA.l $7E0FFC : ORA.l $7E02E4 : ORA.b $46 : BNE .exit_near
+  LDA.l $7E0301 : ORA.l $7E037A : BNE .exit_near
+  LDA.l FormAction_Cooldown : ORA.l DekuShell_Timer : BEQ .can_shell
+  .exit_near
+  BRL .exit
+  .can_shell
+
+  ; Consume X bit $40
+  LDA.b #$40 : TRB.b $F6
+
+  ; Require 1 MP ($7EF36E >= 1) -> spend 1 MP
+  LDA.l $7EF36E : BEQ .no_mp
+    DEC A : STA.l $7EF36E
+
+    LDA.b #16 : STA.l DekuShell_Timer : STA.l FormAnim_Timer
+    LDA.b #36 : STA.l FormAction_Cooldown
+    LDA.b #$1F : STA.l FormAnim_Pose
+    LDA.b #$00 : STA.l FormAnim_Frame
+
+    ; Latch $037B=1 cleanly (set FormAnim_Flags bit 0 only if we gained ownership)
+    LDA.l $7E037B : BNE .invuln_already_set
+      LDA.b #$01 : STA.l $7E037B
+      LDA.l FormAnim_Flags : ORA.b #$01 : STA.l FormAnim_Flags
+    .invuln_already_set
+
+    ; 28px radial enemy stun + knockback
+    LDA.b #28 : STA.b $00
+    LDA.b #$00 : STA.b $01 ; stun+knockback only
+    LDA.b #$60 : STA.b $02
+    LDA.b $22 : STA.b $03 : LDA.b $23 : STA.b $04
+    LDA.b $20 : STA.b $05 : LDA.b $21 : STA.b $06
+    JSR FormAbilities_RadialHitSprites
+
+    ; Sparkle burst + flash cue
+    PHB
+    LDA.b #$00 : PHA : PLB
+    LDY.b #$04 : LDA.b #$26
+    JSL !Form_SparkleAncilla
+    PLB
+    LDA.b #$25 : STA.l $7E012F
+    BRA .exit
+
+  .no_mp
+    LDA.b #$3C : STA.l $7E012E ; insufficient MP buzz
+  .exit
+  REP #$20
+  PLA : STA.b $0E : PLA : STA.b $08 : PLA : STA.b $06
+  PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
+  SEP #$20
+  PLY : PLX
+  PLP
+  RTL
+}
+
+; ==============================================================================
+; 7. Decoupled Moosh Engine ($07)
+; ==============================================================================
+
+; Instant zero-windup wing takeoff called from MaskBinding_Tick on Moosh Y press
+; ($5D == 0). Also captures Bear Charge -> Dash-Swoop momentum!
+; Preserves X, Y, DBR, caller M/X.
+Moosh_StartFlutter:
+{
+  PHP
+  SEP #$30
+  LDA.l Moosh_State : CMP.b #$04 : BNE .no_swoop
+    LDA.b #$01 : BRA .set_swoop
+  .no_swoop
+    LDA.b #$00
+  .set_swoop
+  STA.l Moosh_SwoopSpeed
+
+  LDA.b #$0A : STA.b $5D
+  LDA.b #$01 : STA.b DekuFloating
+  STA.l Moosh_State
+  LDA.b #$78 : STA.l Moosh_Stamina
+  LDA.b #$0A : STA.b $24
+  STZ.b $25
+  LDA.b #$FF : STA.b FallTimer
+  STZ.b $29
+  STZ.b $46
+  LDA.b #$00
+  STA.l Moosh_Timer
+  STA.l Moosh_ZSub
+  STA.l $7E02C7
+  STA.l $7E031C
+  STA.l $7E031D
+  STA.l $7E0324
+  STA.l FormAnim_Frame
+  STA.l FormAnim_Timer
+  LDA.b #$FF : STA.l FormAnim_Pose
+  LDA.b #$21 : STA.l $7E012E ; wing takeoff cue
+  PLP
+  RTL
+}
+
+; OAM pose/frame dispatcher for airborne Moosh (called via JML from DekuLink_SpinOrRecoil).
+; Entry: M=8, X=8, DBR=$0D. Exits via JML $0DA435 with Y=pose, $02=frame.
+Moosh_SelectAirPose:
+{
+  LDA.l Moosh_State
+  CMP.b #$02 : BNE .chk3
+    LDY.b #$05 ; tucked dive drop
+    STZ.b $02
+    JML $0DA435
+  .chk3
+  CMP.b #$03 : BNE .flutter
+    LDY.b #$06 ; heavy slam squash
+    STZ.b $02
+    JML $0DA435
+
+  .flutter
+  LDY.b #$1C ; 3-frame wing flap (0, 1, 2, 1)
+  LDA.b $F0 : AND.b #$40 : BNE .fast_flap
+  LDA.l Moosh_SwoopSpeed : BNE .fast_flap
+    LDA.b $1A : LSR #3
+    BRA .select_step
+  .fast_flap
+    LDA.b $1A : LSR #2
+  .select_step
+  AND.b #$03
+  CMP.b #$03 : BNE .store_step
+    LDA.b #$01
+  .store_step
+  STA.b $02
+  JML $0DA435
+}
+
+; Triggered at $079093 (Link_HoverIfMooshWantsToDash) when !CurrentMask == #$07.
+; Accepts BOTH $5D == #$11 (real LinkState_Dashing after Boots A-press) and $5D == #$00.
+; Starts Moosh Bear Charge (Moosh_State=4, Moosh_Timer=24, Pose $02).
+; Preserves X, Y, DBR, caller M/X. Caller STILL invokes Link_HandleMovingAnimation_FullLongEntry!
+Moosh_TryStartBearCharge:
+{
+  PHP
+  SEP #$30
+  LDA.l !Form_CurrentMask : CMP.b #$07 : BNE .exit
+  LDA.b $5D
+  BEQ .state_ok
+  CMP.b #$11 : BNE .exit
+  .state_ok
+  LDA.b $F6 : ORA.b $F2 : BIT.b #$80 : BEQ .exit
+
+  ; Clear Boots dash state cleanly so $5D returns to grounded State 0
+  LDA.b #$00
+  STA.b $5D
+  STA.l $7E0372
+  STA.l $7E0374
+  STA.l $7E02F1
+  STA.b $5E
+
+  LDA.l Moosh_State : CMP.b #$04 : BEQ .exit
+  LDA.b #$04 : STA.l Moosh_State
+  LDA.b #24  : STA.l Moosh_Timer : STA.l FormAnim_Timer
+  LDA.b #$02 : STA.l FormAnim_Pose
+  LDA.b #$00 : STA.l FormAnim_Frame
+  LDA.b #$07 : STA.l $7E012E ; charge dash whoosh
+
+  .exit
+  PLP
+  RTL
+}
+
+; Per-frame airborne Moosh state machine (called from LinkState_UsingQuake at $07A6D6).
+; Entry: M=8, X=8, DBR=$07. Preserves M=8, X=8, DBR=$07.
+Moosh_AirStateTick:
+{
+  PHP
+  SEP #$30
+  PHX : PHY
+  REP #$20
+  LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA
+  LDA.b $06 : PHA : LDA.b $08 : PHA : LDA.b $0E : PHA
+  SEP #$20
+
+  LDA.l Moosh_State
+  CMP.b #$01 : BEQ .state_flutter
+  CMP.b #$02 : BEQ .state_dive_near
+  CMP.b #$03 : BEQ .state_slam_near
+    ; Unexpected airborne entry without Moosh_State 1..3: land or enter flutter safely
+    LDA.b DekuFloating : BEQ .end_hover_near
+      LDA.b #$01 : STA.l Moosh_State
+      LDA.b #$78 : STA.l Moosh_Stamina
+      BRA .state_flutter
+  .state_dive_near
+  BRL .state_dive
+  .state_slam_near
+  BRL .state_slam
+  .end_hover_near
+  JSL Moosh_EndHover
+  BRL .exit
+
+  ; --- State 1: Tap-to-Flutter ---
+  .state_flutter
+    STZ.b $2A : STZ.b $2B : STZ.b $6B : STZ.b $48
+    LDA.b #$FF : STA.b FallTimer
+
+    ; 8-direction smooth air movement (speed 2 when swooping from Bear Charge, else 1)
+    LDA.l Moosh_SwoopSpeed : BEQ + : LDA.b #$02 : BRA ++ : + : LDA.b #$01 : ++
+    STA.b $08 ; step magnitude
+    LDA.b $F0 : BIT.b #$08 : BEQ .no_up
+      LDX.b #$00 : LDA.b $08 : JSR FormAbilities_ApplyDirDrag
+      STZ.b $2F
+    .no_up
+    LDA.b $F0 : BIT.b #$04 : BEQ .no_down
+      LDX.b #$01 : LDA.b $08 : JSR FormAbilities_ApplyDirDrag
+      LDA.b #$02 : STA.b $2F
+    .no_down
+    LDA.b $F0 : BIT.b #$02 : BEQ .no_left
+      LDX.b #$02 : LDA.b $08 : JSR FormAbilities_ApplyDirDrag
+      LDA.b #$04 : STA.b $2F
+    .no_left
+    LDA.b $F0 : BIT.b #$01 : BEQ .no_right
+      LDX.b #$03 : LDA.b $08 : JSR FormAbilities_ApplyDirDrag
+      LDA.b #$06 : STA.b $2F
+    .no_right
+
+    JSL Link_HandleCardinalCollision_Long
+    LDA.b #$00 : STA.l $7E0351 ; suppress shallow-water ripple while flying
+    JSL Link_HandleVelocityAndSandDrag
+    LDA.b #$00 : STA.l $7E0302
+    JSL HandleIndoorCameraAndDoors
+    JSL Link_CancelDash
+
+    ; Update frame delta ($30/$31) matching DekuLink_HoverBasedOnInput
+    LDA.b $22 : SEC : SBC.b $3F : STA.b $31
+    LDA.b $20 : SEC : SBC.b $3E : STA.b $30
+
+    ; B new press -> enter Dive Drop (State 2) (Y NEVER drops bombs!)
+    LDA.b $F4 : BIT.b #$80 : BEQ .no_dive_press
+      LDA.b #$80 : TRB.b $F4
+      LDA.b #$02 : STA.l Moosh_State
+      LDA.b #$00 : STA.l Moosh_Timer : STA.l Moosh_ZSub
+      BRL .exit
+    .no_dive_press
+
+    ; Y held + stamina > 0: lift Z up to $14, drain stamina gently
+    LDA.b $F0 : BIT.b #$40 : BEQ .glide_descent
+    LDA.l Moosh_Stamina : BEQ .glide_descent
+      DEC A : STA.l Moosh_Stamina
+      LDA.b $24 : CMP.b #$14 : BCS +
+        INC A : STA.b $24
+      +
+      STZ.b $25
+      LDA.b $1A : AND.b #$0F : BNE .chk_landed
+        LDA.b #$21 : STA.l $7E012E ; gentle wing flap SFX
+      BRA .chk_landed
+
+    .glide_descent
+      LDA.l Moosh_ZSub : INC A : STA.l Moosh_ZSub
+      TAY
+      LDA.l Moosh_Stamina : BEQ .exhausted_drop
+        TYA : AND.b #$07 : BNE .chk_landed
+        BRA .step_z_down
+      .exhausted_drop
+        TYA : AND.b #$01 : BNE .chk_landed
+      .step_z_down
+      LDA.b $24 : BEQ .land_now : CMP.b #$F0 : BCS .land_now
+        DEC A : STA.b $24
+        STZ.b $25
+
+    .chk_landed
+    LDA.b $24 : BEQ .land_now : CMP.b #$F0 : BCS .land_now
+    BRL .exit
+
+    .land_now
+    STZ.b $24 : STZ.b $25
+    JSL Moosh_EndHover
+    BRL .exit
+
+  ; --- State 2: Dive Drop ---
+  .state_dive
+    STZ.b $30 : STZ.b $31 : STZ.b $27 : STZ.b $28
+    LDA.b #$00 : STA.l $7E0351
+    LDA.b $24 : BEQ .hit_ground : CMP.b #$F0 : BCS .hit_ground
+    SEC : SBC.b #$03
+    BEQ .hit_ground : BCC .hit_ground
+      STA.b $24
+      STZ.b $25
+      BRL .exit
+
+    .hit_ground
+    STZ.b $24 : STZ.b $25
+    LDA.b #$03 : STA.l Moosh_State
+    LDA.b #14  : STA.l Moosh_Timer
+    LDA.b #$08 : STA.l $7E011A ; screen shake
+    LDA.b #$0C : STA.l $7E012E ; heavy quake/thud SFX
+    LDA.b $22 : STA.l Moosh_ShockXLo
+    LDA.b $23 : STA.l Moosh_ShockXHi
+    LDA.b $20 : STA.l Moosh_ShockYLo
+    LDA.b $21 : STA.l Moosh_ShockYHi
+
+    ; 36px radial enemy damage (2 dmg) & stun shockwave
+    LDA.b #36 : STA.b $00
+    LDA.b #$02 : STA.b $01
+    LDA.b #$40 : STA.b $02
+    LDA.b $22 : STA.b $03 : LDA.b $23 : STA.b $04
+    LDA.b $20 : STA.b $05 : LDA.b $21 : STA.b $06
+    JSR FormAbilities_RadialHitSprites
+    BRL .exit
+
+  ; --- State 3: Impact Shockwave Hold (14 -> 0) ---
+  .state_slam
+    STZ.b $30 : STZ.b $31 : STZ.b $27 : STZ.b $28 : STZ.b $5E
+    STZ.b $24 : STZ.b $25
+    LDA.l Moosh_Timer : BEQ .slam_done
+      DEC A : STA.l Moosh_Timer
+      BNE .exit
+    .slam_done
+      JSL Moosh_EndHover
+
+  .exit
+  REP #$20
+  PLA : STA.b $0E : PLA : STA.b $08 : PLA : STA.b $06
+  PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
+  SEP #$20
+  PLY : PLX
+  PLP
+  RTL
+}
+
+; ==============================================================================
+; 8. Deku Link Helpers called from Bank $35 / Bank $3A
+; ==============================================================================
+
+; Called from DekuHover_TileBehavior_DeepWater ($07DCB6) when not hovering.
+; Entry: M=16, X=16, DBR=$07.
+; Exit:  M=16, X=16, DBR=$07; C=1 = suppress $0341 deep water, C=0 = vanilla.
+DekuWater_CheckHopSuppress:
+{
+  SEP #$30
+  PHX : PHY
+  LDA.l !Form_CurrentMask : CMP.b #$01 : BNE .vanilla
+  LDA.b $5D : BNE .vanilla
+  LDA.l $7E02E0 : BNE .vanilla
+
+  LDA.l DekuWater_HopTimer : BNE .suppress
+
+  LDA.l DekuWater_Hops : CMP.b #$05 : BCS .vanilla
+    INC A : STA.l DekuWater_Hops
+    LDA.b #14 : STA.l DekuWater_HopTimer : STA.l FormAnim_Timer
+    LDA.b #$08 : STA.b $24 : STZ.b $25
+    LDA.b #$05 : STA.l FormAnim_Pose
+    LDA.b #$00 : STA.l FormAnim_Frame
+    LDA.b #$01 : STA.l $7E0351
+    LDA.b #$28 : STA.l $7E012E
+
+  .suppress
+  PLY : PLX
+  REP #$30
+  SEC
+  RTL
+
+  .vanilla
+  PLY : PLX
+  REP #$30
+  CLC
+  RTL
+}
+
+; Called from DekuLink_ShootBubbleOrStartHover on off-flower bubble fire.
+; Sets FormAnim_Pose = #$08, Frame = 0, Timer = 10. Preserves X, Y, DBR, caller M/X.
+DekuBubble_TriggerCastPose:
+{
+  PHP
+  SEP #$20
+  LDA.b #$08 : STA.l FormAnim_Pose
+  LDA.b #$00 : STA.l FormAnim_Frame
+  LDA.b #10  : STA.l FormAnim_Timer
+  PLP
+  RTL
+}
+
+FormAbilities_Bank6EEnd:
+print "End of Masks/form_abilities.asm   ", pc, " (free: ", dec($6F0000-FormAbilities_Bank6EEnd), " bytes)"
+assert pc() <= $6F0000, "Masks/form_abilities.asm exceeded Bank $6E tail ($6EE000..$6EFFFF)"
+pullpc

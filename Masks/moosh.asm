@@ -15,8 +15,12 @@ MooshPalette:
 Link_HoverIfMooshWantsToDash:
 {
   LDA.w !CurrentMask : CMP.b #$07 : BNE .return
+if defined("FORM_ABILITIES_DEFINED")
+    JSL Moosh_TryStartBearCharge|$800000
+else
     JSL PrepareQuakeSpell
     RTL
+endif
   .return
   JSL Link_HandleMovingAnimation_FullLongEntry
   RTL
@@ -33,6 +37,18 @@ Moosh_EndHover:
     LDA.b #$01 : STA.b $46
     LDA.b #$FF : STA.b $29
     STZ.w $02C7
+if defined("FORM_ABILITIES_DEFINED")
+    LDA.b #$00
+    STA.l Moosh_State
+    STA.l Moosh_Timer
+    STA.l Moosh_SwoopSpeed
+    STA.l Moosh_ZSub
+    STZ.b $24
+    STZ.b $25
+    STZ.w $011A
+    STZ.w $011B
+    LDA.b #$FF : STA.l FormAnim_Pose
+endif
   .done
   RTL
 }
@@ -50,6 +66,7 @@ Moosh_SelectHoverFrame:
   STA.b $02
   JML $0DA435 ; LinkOAM_ContinueWithAnimation
 }
+assert pc() <= $33F400, "Masks/moosh.asm exceeded Bank $33 tail ($33F400 limit)"
 print "End of Masks/moosh.asm            ", pc
 
 org $079093 ; @hook module=Masks

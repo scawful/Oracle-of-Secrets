@@ -59,6 +59,14 @@ org $20AF20
 LinkState_BunnyHoodRun:
 {
   CPX.b #$11 : BCS .end    ; speed value upper bound check
+if defined("FORM_ABILITIES_DEFINED")
+  LDA.w !CurrentMask : CMP.b #$07 : BNE +
+    LDA.l Moosh_State : CMP.b #$04 : BNE .end
+      LDA.b #$2C
+      CLC
+      RTL
+  +
+endif
 if !ENABLE_HORSE_FORM == 1
   LDA.w !CurrentMask : CMP.b #$09 : BNE +
     JSL HorseSpeed_GetSubVel
@@ -83,6 +91,7 @@ endif
   RTL
 }
 
+assert pc() <= $20AF70, "LinkState_BunnyHoodRun overflowed into BunnySpeedTable ($20AF70)"
 org $20AF70 ; this selects the new speed values
 BunnySpeedTable:
 {

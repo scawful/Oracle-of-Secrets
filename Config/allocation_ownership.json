@@ -446,6 +446,15 @@
     "shared:Sprites/Objects/portal_sprite.asm": {
       "source_set": "shared",
       "path": "Sprites/Objects/portal_sprite.asm"
+    },
+    "shared:Masks/form_abilities.asm": {
+      "source_set": "shared",
+      "path": "Masks/form_abilities.asm"
+    },
+    "shared:Items/abyss_gbc_items_fx.asm": {
+      "source_set": "shared",
+      "path": "Items/abyss_gbc_items_fx.asm"
+    }
     }
   },
   "claims": [
@@ -4773,6 +4782,81 @@
       "anchors": [
         "ExtraMaskSheet_03_fierce_deity:"
       ]
+    },
+    {
+      "id": "form_abilities_wram_7ecf60",
+      "owner": "Mask & Form Abilities volatile runtime WRAM ($7ECF60-$7ECF8F)",
+      "space": "wram",
+      "base": 8310624,
+      "size": 48,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 48-byte WRAM block inside UNUSED_7EC900 after Portal_WarpFxSrcSlot ($7ECF57): FormAnim_Pose..FormAction_AreaKey ($7ECF60-$7ECF65), Moosh_State..Moosh_ShockYHi ($7ECF66-$7ECF6E), DekuSpin_Timer..DekuAir_SubY ($7ECF6F-$7ECF79), and Phase 2+ tail ($7ECF7A-$7ECF8F).",
+      "reset": "Cleared by FormAbilities_ClearAll on StartupMasks and ResetToLinkGraphics, and auto-cancelled on FormAction_AreaKey transitions.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Masks/form_abilities.asm"
+      ],
+      "aliases": [
+        "FormAnim_Pose               = $7ECF60",
+        "FormAnim_Frame              = $7ECF61",
+        "FormAnim_Timer              = $7ECF62",
+        "FormAnim_Flags              = $7ECF63",
+        "FormAction_Cooldown         = $7ECF64",
+        "FormAction_AreaKey          = $7ECF65",
+        "Moosh_State                 = $7ECF66",
+        "Moosh_Stamina               = $7ECF67",
+        "Moosh_Timer                 = $7ECF68",
+        "Moosh_ZSub                  = $7ECF69",
+        "Moosh_SwoopSpeed            = $7ECF6A",
+        "Moosh_ShockXLo              = $7ECF6B",
+        "Moosh_ShockXHi              = $7ECF6C",
+        "Moosh_ShockYLo              = $7ECF6D",
+        "Moosh_ShockYHi              = $7ECF6E",
+        "DekuSpin_Timer              = $7ECF6F",
+        "DekuSpin_SavedDir           = $7ECF70",
+        "DekuSpin_CD                 = $7ECF71",
+        "DekuBubble_Charge           = $7ECF72",
+        "DekuWater_Hops              = $7ECF73",
+        "DekuWater_HopTimer          = $7ECF74",
+        "DekuShell_Timer             = $7ECF75",
+        "DekuAir_VelX                = $7ECF76",
+        "DekuAir_VelY                = $7ECF77",
+        "DekuAir_SubX                = $7ECF78",
+        "DekuAir_SubY                = $7ECF79"
+      ],
+      "anchors": [
+        "FormAbilities_WramStart     = $7ECF60",
+        "FormAbilities_WramEnd       = $7ECF90"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "FormAnim_Pose",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "form_abilities_bank6e",
+      "owner": "Mask & Form Abilities Phase 1 runtime (Bank $6E:$E000..$6E:$FFFF)",
+      "space": "snes_rom",
+      "base": 7266304,
+      "size": 8192,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Dedicated 8 KiB Bank $6E tail slice strictly above Items/abyss_gbc_items_fx.asm ($6EA000..$6EDA8F, asserted <= $6EE000). Holds decoupled Moosh flutter/charge/dive/slam engine, Deku spin/shell/water-hop/bubble pose runtime, transition guard, and post-Ancilla pose+VFX OAM hook.",
+      "reset": "Immutable ROM; bounded by assert pc() <= $6F0000.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Masks/form_abilities.asm",
+        "shared:Items/abyss_gbc_items_fx.asm"
+      ],
+      "anchors": [
+        "org $6EE000 ; @manifest-org-bank=$6E",
+        "FormAbilities_Bank6EStart:",
+        "FormAbilities_Bank6EEnd:"
+      ],
+      "aliases": []
     }
   ],
   "lifetime_aliases": [],

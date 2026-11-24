@@ -662,6 +662,6 @@ assert AbyssGbc_Spr07_Fx2 == AbyssGbc_Spr06_Fx+$0600, "LoadCommonSprites_b requi
 
 AbyssGbc_ItemsFx_Bank6EEnd:
 assert (AbyssGbc_SwordTiles_L4+$0300)>>16 == $6E, "AbyssGbc Sword L4 crossed Bank $6E"
-print "AbyssGbc_ItemsFx Bank $6E end: ", pc, " (free: ", dec($6F0000-AbyssGbc_ItemsFx_Bank6EEnd), " bytes)"
-assert pc() <= $6F0000, "Items/abyss_gbc_items_fx.asm exceeded Bank $6E ($6EA000..$6EFFFF)"
+print "AbyssGbc_ItemsFx Bank $6E end: ", pc, " (free: ", dec($6EE000-AbyssGbc_ItemsFx_Bank6EEnd), " bytes before $6EE000)"
+assert pc() <= $6EE000, "Items/abyss_gbc_items_fx.asm exceeded $6EA000..$6EDFFF (Bank $6E tail $6EE000..$6EFFFF owned by Masks/form_abilities.asm)"
 pullpc

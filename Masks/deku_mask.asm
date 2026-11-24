@@ -438,8 +438,12 @@ DekuLaunch_TryApexHover:
 ; splash/drown/forced-swim. Resumes normal water behavior immediately on landing.
 DekuHover_TileBehavior_DeepWater:
 {
-  LDA.b $5D : AND.w #$00FF : CMP.w #$000A : BNE .vanilla
+  LDA.b $5D : AND.w #$00FF : CMP.w #$000A : BNE .chk_water_hop
   LDA.b DekuFloating : AND.w #$00FF : BNE .skip
+  .chk_water_hop
+if defined("FORM_ABILITIES_DEFINED")
+  JSL DekuWater_CheckHopSuppress|$800000 : BCS .skip
+endif
   .vanilla
   LDA.b $0A
   TSB.w $0341
@@ -519,6 +523,13 @@ LinkState_UsingQuake:
     db   5,   5,   5,  19
 
   JSR $F514 ; CacheCameraPropertiesIfOutdoors
+
+if defined("FORM_ABILITIES_DEFINED")
+  LDA.w !CurrentMask : CMP.b #$07 : BNE .deku_quake
+    JSL Moosh_AirStateTick|$800000
+    RTS
+  .deku_quake
+endif
 
   STZ.b $27 : STZ.b $28 ; Reset recoil X and Y
   JSL DekuLaunch_EnsureLaunchWings

@@ -162,9 +162,13 @@ if defined("EXTRA_MASKS_DEFINED")
   .not_fd_spin_pose
 endif
 if defined("GARO_GLIDE_VISUALS_DEFINED")
-  LDA.w GaroGlideTimer : BEQ .done
-  BMI .done
+  LDA.w GaroGlideTimer : BEQ .after_garo
+  BMI .after_garo
   JSL GaroGlide_LinkPoseOamHook
+.after_garo
+endif
+if defined("FORM_ABILITIES_DEFINED")
+  JSL FormAnim_PoseOamHook|$800000
 endif
   BRA .done
   .gust_active

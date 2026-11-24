@@ -69,6 +69,7 @@ assert GaroLungeTimer == $07FF
 !KORL_MOUNT_DEFINED = 1
 !EXTRA_MASKS_DEFINED = 1
 !MERMAID_FORM_DEFINED = 1
+!FORM_ABILITIES_DEFINED = 1
 
 incsrc "Masks/mask_routines.asm"
 
@@ -193,3 +194,4 @@ incsrc "Core/Generated/extra_mask_sheets.asm"
 incsrc "Masks/extra_masks.asm"
 incsrc "Core/Generated/mermaid_link_data.asm"
 incsrc "Masks/mermaid_form.asm"
+incsrc "Masks/form_abilities.asm"

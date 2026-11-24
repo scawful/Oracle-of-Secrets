@@ -261,30 +261,42 @@ if defined("EXTRA_MASKS_DEFINED")
   +
 endif
   CMP.b #$07 : BNE .after_moosh_y
-    ; Moosh uses Y for hover/slam and never routes Y/X items (e.g. Ocarina).
+    ; Moosh uses Y for instant flutter takeoff and never routes Y/X items (e.g. Ocarina).
     LDA.b $5D : BNE .moosh_done
     LDA.b $F4 : AND.b #$40 : BEQ .moosh_done
       LDA.b #$40 : TRB.b $F4
+if defined("FORM_ABILITIES_DEFINED")
+      JSL Moosh_StartFlutter|$800000
+else
       JSL PrepareQuakeSpell
+endif
     .moosh_done
     BRL .no_item
   .after_moosh_y
 if !ENABLE_HORSE_FORM == 1
   ; Mounted bow only: supports Bow on Y ($0202=$01) and Bow on X via ItemBindings_Route.
   CMP.b #$09 : BNE .after_horse_y
-    LDA.l $7EF3CC : BNE .no_item            ; follower owns $4200/$4220
-    LDA.l $7EF340 : BEQ .no_item
+    LDA.l $7EF3CC : BNE .horse_no_item      ; follower owns $4200/$4220
+    LDA.l $7EF340 : BEQ .horse_no_item
     if defined("SLINGSHOT_BOW_FLAGS_DEFINED")
       LDA.l SlingshotBowFlags : BEQ +
-      BIT.b #!FullBow_Owned : BEQ .no_item
+      BIT.b #!FullBow_Owned : BEQ .horse_no_item
     +
     endif
     LDA.l $7EF377 : BNE +
-    LDA.l ItemBindingButton : BEQ .no_item
+    LDA.l ItemBindingButton : BEQ .horse_no_item
   + JSL ItemBindings_Route : BCS .set_action
-    LDA.w $0202 : CMP.b #$01 : BNE .no_item
+    LDA.w $0202 : CMP.b #$01 : BNE .horse_no_item
     LDA.b #$03 : BRA .set_action
+  .horse_no_item
+    BRL .no_item
   .after_horse_y
+endif
+if defined("FORM_ABILITIES_DEFINED")
+  CMP.b #$01 : BNE .after_deku_x
+    JSL FormAbilities_HandleXButton|$800000
+    LDA.w !CurrentMask ; preserve A = #$01 for TAIL_POND_WITCHES / .actions lookup
+  .after_deku_x
 endif
 if defined("TAIL_POND_WITCHES_DEFINED")
   CMP.b #$01 : BNE .normal_route

@@ -54,6 +54,9 @@ endif
 if defined("MERMAID_FORM_DEFINED")
   JSL Mermaid_ClearState
 endif
+if defined("FORM_ABILITIES_DEFINED")
+  JSL FormAbilities_ClearAll|$800000
+endif
   ; Volatile state shared by the Garo/Bombchu/Switch Hook/Gust Jar prototypes.
   PHX
   LDX.b #$11
@@ -88,6 +91,9 @@ if defined("EXTRA_MASKS_DEFINED")
 endif
 if defined("MERMAID_FORM_DEFINED")
   JSL Mermaid_ClearState
+endif
+if defined("FORM_ABILITIES_DEFINED")
+  JSL FormAbilities_ClearAll|$800000
 endif
 if !ENABLE_HORSE_FORM == 1
   JSL HorseForm_ClearState
@@ -592,7 +598,9 @@ LinkItem_CheckForSwordSwing_Masks:
   +
   LDA !CurrentMask : BEQ .return
     CMP.b #$02 : BEQ .return  ; zora mask can use sword
-      CMP.b #$06 : BEQ .return ; gbc link can use sword
+      CMP.b #$04 : BEQ .return ; bunny hood can use sword
+        CMP.b #$06 : BEQ .return ; gbc link can use sword
+          CMP.b #$0A : BEQ .return ; playable farore can use sword
 if defined("MERMAID_FORM_DEFINED")
       CMP.b #$0E : BEQ .return ; mermaid link can use sword
 endif
@@ -601,8 +609,14 @@ if defined("EXTRA_MASKS_DEFINED")
       CMP.b #$0E : BCC .return ; Stalfos ($0B), Frog ($0C), Fierce Deity ($0D) can use sword
 .no_sword
 endif
+if defined("FORM_ABILITIES_DEFINED")
+        JSL FormAbilities_HandleBButton|$800000
+        LDA.b #$10 ; Non-zero ensures $079CDD BNE branches to EXIT_079CBE (skipping sword swing)
+        RTL
+else
         LDA #$00
         RTL
+endif
   .return
   LDA $3B : AND.b #$10 ; Restore Link_CheckForSwordSwing
   RTL
@@ -845,8 +859,12 @@ DekuLink_SpinOrRecoil:
 {
   LDA.w DekuFloating : BEQ .spin
     LDA.w !CurrentMask : CMP.b #$07 : BNE +
+if defined("FORM_ABILITIES_DEFINED")
+      JML Moosh_SelectAirPose|$800000
+else
       LDY.b #$1C
       JML Moosh_SelectHoverFrame
+endif
     +
     CMP.b #$01 : BNE .recoil
       JSL DekuWings_DrawHoverOam
@@ -971,8 +989,11 @@ DekuLink_HoverBasedOnInput:
 
   LDA $5C : BEQ .auto_cancel
 
-  ; Single-tap Y ($F4 bit 6, not held $F0) drops one bomb per tap while hovering.
+  ; Single-tap Y ($F4 bit 6, not held $F0) drops one bomb per tap while hovering (Deku only).
   LDA.w DekuFloating : BEQ .no_bomb_drop
+if defined("FORM_ABILITIES_DEFINED")
+    LDA.w !CurrentMask : CMP.b #$01 : BNE .no_bomb_drop
+endif
     LDA $F4 : AND #%01000000 : BEQ .no_bomb_drop
       LDY.b #$01 : LDA.b #$07 ; ANCILLA 07
       JSL $09811F ; AncillaAdd_Bomb
@@ -1079,6 +1100,9 @@ DekuLink_ShootBubbleOrStartHover:
   LDA.b #$0E
   JSL AncillaAdd_MagicBubbleShot
   JSL MagicBubbleSwapDynamicGfx
+if defined("FORM_ABILITIES_DEFINED")
+  JSL DekuBubble_TriggerCastPose|$800000
+endif
   RTL
 }
 
@@ -1947,6 +1971,9 @@ endif
   JSL GaroMask_FrameTick
 if defined("EXTRA_MASKS_DEFINED")
   JSL ExtraMasks_FrameTick|$800000
+endif
+if defined("FORM_ABILITIES_DEFINED")
+  JSL FormAbilities_FrameTick|$800000
 endif
 if defined("MERMAID_FORM_DEFINED")
   JSL Mermaid_Maintain

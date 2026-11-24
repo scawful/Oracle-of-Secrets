@@ -376,7 +376,39 @@ Portal_ExitXHi              = $7ECF54 ; Resolved safe exit X high byte
 Portal_ExitYLo              = $7ECF55 ; Resolved safe exit Y low byte
 Portal_ExitYHi              = $7ECF56 ; Resolved safe exit Y high byte
 Portal_WarpFxSrcSlot        = $7ECF57 ; Source portal slot (0..15, $FF = none)
-assert Portal_WarpFxSrcSlot < $7ED000
+assert Portal_WarpFxSrcSlot < $7ECF60
+
+; Mask / Form Abilities volatile runtime WRAM ($7ECF60..$7ECF8F, 48 B inside UNUSED_7EC900)
+FormAbilities_WramStart     = $7ECF60 ; Base of 48-byte FormAbilities volatile WRAM
+FormAnim_Pose               = $7ECF60 ; OAM Pose ID override ($FF = inactive)
+FormAnim_Frame              = $7ECF61 ; OAM animation step ($02) override
+FormAnim_Timer              = $7ECF62 ; Frames remaining for FormAnim_Pose ($FF cleared at 0)
+FormAnim_Flags              = $7ECF63 ; Bits0..2 = FormAbilities $037B invuln ownership
+FormAction_Cooldown         = $7ECF64 ; Shared cooldown frames (Deku Shell / Wolf Howl)
+FormAction_AreaKey          = $7ECF65 ; Last seen ($1B ^ $8A ^ $A0) transition key
+Moosh_State                 = $7ECF66 ; 0=idle, 1=flutter, 2=dive, 3=slam, 4=bear charge
+Moosh_Stamina               = $7ECF67 ; Moosh flutter stamina ($00..$78)
+Moosh_Timer                 = $7ECF68 ; Moosh slam/charge timer
+Moosh_ZSub                  = $7ECF69 ; Sub-counter for soft glide descent
+Moosh_SwoopSpeed            = $7ECF6A ; Nonzero when flutter launched from Bear Charge
+Moosh_ShockXLo              = $7ECF6B ; Ground-pound shockwave world X low
+Moosh_ShockXHi              = $7ECF6C ; Ground-pound shockwave world X high
+Moosh_ShockYLo              = $7ECF6D ; Ground-pound shockwave world Y low
+Moosh_ShockYHi              = $7ECF6E ; Ground-pound shockwave world Y high
+DekuSpin_Timer              = $7ECF6F ; Deku B Spin Attack active frames (14 -> 0)
+DekuSpin_SavedDir           = $7ECF70 ; LinkFaceDir ($2F) saved at spin start
+DekuSpin_CD                 = $7ECF71 ; Deku Spin cooldown frames (22 -> 0)
+DekuBubble_Charge           = $7ECF72 ; Reserved / charge timer byte
+DekuWater_Hops              = $7ECF73 ; Consecutive deep-water hops used (0..5)
+DekuWater_HopTimer          = $7ECF74 ; Active 14-frame water-hop arc timer
+DekuShell_Timer             = $7ECF75 ; Active 16-frame Shell Tuck guard timer
+DekuAir_VelX                = $7ECF76 ; Reserved airborne X velocity
+DekuAir_VelY                = $7ECF77 ; Reserved airborne Y velocity
+DekuAir_SubX                = $7ECF78 ; Reserved airborne subpixel X
+DekuAir_SubY                = $7ECF79 ; Reserved airborne subpixel Y
+; Reserved $7ECF7A..$7ECF8F (22 B) for Phase 2 form abilities
+FormAbilities_WramEnd       = $7ECF90
+assert FormAbilities_WramEnd == $7ECF90 && FormAbilities_WramEnd <= $7ED000
 
 ; Lens of Truth circular HDMA Window 1 (WH0/WH1) Direct HDMA table ($7ED000..$7ED1FF, 512 B)
 ; inside vanilla-free UNUSED_7EC900, strictly after ExtraMask_WramEnd and below $7EE000.
