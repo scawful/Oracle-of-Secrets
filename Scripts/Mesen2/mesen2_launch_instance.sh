@@ -419,6 +419,9 @@ fi
 # so a running test never blocks an app install and the receipt names the build.
 # OOS_MESEN_AGENT_APP overrides; --app always wins; GUI launches keep /Applications.
 RUNTIME_NOTE="installed app"
+if [[ "${APP_SET}" -eq 1 ]]; then
+  RUNTIME_NOTE="--app"
+fi
 if [[ "${APP_SET}" -eq 0 && "${HEADLESS}" -eq 1 ]]; then
   if [[ -n "${OOS_MESEN_AGENT_APP:-}" ]]; then
     APP_PATH="${OOS_MESEN_AGENT_APP}"
