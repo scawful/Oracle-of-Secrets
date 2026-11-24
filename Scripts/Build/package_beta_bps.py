@@ -330,6 +330,19 @@ def run_isolated_rev5_build(
     sandbox_rom = sandbox_dir / "rom"
     shutil.copyfile(orig_rom, sandbox_rom)
 
+    # Yaze can keep the saved collision document in the bundle, independently
+    # of the ASM checkout. Compile the document selected in this project.
+    saved_collision = cfg.get("files", "custom_collision_json", fallback="").strip()
+    collision_input = None
+    if saved_collision:
+        collision_input = (proj_src_dir / saved_collision).resolve(strict=True)
+        collision_bytes = collision_input.read_bytes()
+        compiler_collision = src_dir.resolve() / "Data/dungeons/custom_collision.json"
+        if compiler_collision.resolve() != compiler_collision or not compiler_collision.is_file():
+            raise ValueError("Compiler collision target must be a regular file inside the isolated source")
+        compiler_collision.write_bytes(collision_bytes)
+        cfg.set("files", "custom_collision_json", "source-native/Data/dungeons/custom_collision.json")
+
     # Symlink read-only project support dirs/files
     for name in ("assets", "project", "transfer", "project.yaze.native-save.json"):
         s = proj_src_dir / name
@@ -375,6 +388,8 @@ def run_isolated_rev5_build(
     _, after_sha, _ = file_hashes(orig_rom)
     if after_sha != before_sha:
         raise RuntimeError(f"Source project ROM mutated unexpectedly: {orig_rom}")
+    if collision_input is not None and collision_input.read_bytes() != collision_bytes:
+        raise RuntimeError("Saved project collision changed during the isolated build")
 
     if proc.returncode != 0:
         raise RuntimeError(f"Isolated rev5 authoring_bundle_build.py failed with rc={proc.returncode}")
