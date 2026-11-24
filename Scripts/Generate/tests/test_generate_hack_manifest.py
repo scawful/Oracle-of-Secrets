@@ -1606,13 +1606,15 @@ class RepositorySourceRegressionTest(unittest.TestCase):
         self.assertFalse(
             {"0x80", "0x86", "0x8D", "0xA0"} & banks.keys()
         )
-        self.assertTrue(
-            any(
-                region["start"] == "0x20F000"
-                and region["source"] == "Overworld/lost_woods.asm:27"
-                for region in banks["0x20"]["regions"]
-            )
-        )
+        lost_woods = [
+            region for region in banks["0x20"]["regions"]
+            if region["start"] == "0x20F000"
+            and region["source"].startswith("Overworld/lost_woods.asm:")
+        ]
+        self.assertEqual(len(lost_woods), 1)
+        file, line = lost_woods[0]["source"].rsplit(":", 1)
+        source_line = (REPO_ROOT / file).read_text().splitlines()[int(line) - 1]
+        self.assertEqual(source_line.partition(";")[0].strip(), "org $A0F000")
 
     def test_house_wall_tables_publish_complete_protected_spans(self) -> None:
         manifest = _generate_repo_manifest()
@@ -2060,10 +2062,13 @@ class RepositoryMessageSourceTest(unittest.TestCase):
 
         self.assertEqual(messages["data_start"], "0x2F8026")
         self.assertEqual(messages["data_end"], "0x2FFDFF")
-        self.assertEqual(
-            messages["expanded_range"],
-            {"first": "0x18D", "last": "0x233", "count": 167},
-        )
+        bundle = json.loads((REPO_ROOT / "Data/dialogue/expanded_messages.json").read_text())
+        ids = [0x18D + row["id"] for row in bundle["messages"] if row["bank"] == "expanded"]
+        self.assertEqual(min(ids), 0x18D)
+        self.assertEqual(len(ids), bundle["counts"]["expanded"])
+        self.assertEqual(messages["expanded_range"], {
+            "first": "0x18D", "last": f"0x{max(ids):03X}", "count": len(ids),
+        })
         self.assertEqual(
             messages["source"],
             {
