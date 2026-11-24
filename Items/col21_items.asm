@@ -797,6 +797,21 @@ Lens_CircleHalfW:
   db 37, 36, 35, 35, 34, 33, 32, 31, 30, 29, 28, 27
   db 25, 24, 22, 20, 18, 16, 13,  9,  0
 
+!LENS_TRUESIGHT_API    = 1
+!LENS_MODE_DEFAULT     = $00
+!LENS_MODE_REVEAL_BG1  = $01
+!LENS_MODE_PEEL_BG1    = $02
+!Col21_LensChimeDelay  = $3C   ; 60 frames between discovery shimmer chimes
+!Col21_LensSfxReveal   = $31   ; SFX2.31 Fairy crystalline chime
+
+if not(defined("LENS_V2_WRAM_DEFINED"))
+  !LENS_V2_WRAM_DEFINED = 1
+  Lens_RoomMode      = $7ECF33
+  Lens_SavedTSW      = $7ECF34
+  Lens_ChimeCooldown = $7ECF35
+  Lens_RevealHit     = $7ECF36
+endif
+
 Col21_UseLensOfTruth:
 {
   LDA.l LensOfTruthOwned : CMP.b #$01 : BEQ + : RTS : +
@@ -815,6 +830,7 @@ Col21_UseLensOfTruth:
   LDA.b $1C : STA.l Lens_SavedTM
   LDA.b $1D : STA.l Lens_SavedTS
   LDA.b $1E : STA.l Lens_SavedTMW
+  LDA.b $1F : STA.l Lens_SavedTSW
   LDA.b $96 : STA.l Lens_SavedW12
   LDA.b $98 : STA.l Lens_SavedWOBJ
   LDA.b $99 : STA.l Lens_SavedCGWSEL
@@ -825,13 +841,16 @@ Col21_UseLensOfTruth:
   LDA.b $9E : STA.l Lens_SavedColB
   LDA.b #$01 : STA.l Lens_PpuSaved
   LDA.b #$00 : STA.l Lens_HdmaActive
+  STA.l Lens_RoomMode
+  STA.l Lens_ChimeCooldown
+  STA.l Lens_RevealHit
 
   JSR Col21_GetRoomStamp
   LDA.b $00 : STA.l Lens_SavedRoomLo
   LDA.b $01 : STA.l Lens_SavedRoomHi
 
   LDA.b #$01 : STA.l Lens_Active
-  LDA.b #!Col21_LensDrainPeriod : STA.l Lens_DrainTimer
+  JSR Col21_GetLensDrainPeriod : STA.l Lens_DrainTimer
   JSR Col21_ApplyLensPpu
   LDA.b #$14 : STA.w $012E      ; SFX2.14 mystical true-sight shimmer
 .done
@@ -961,20 +980,67 @@ Col21_ApplyLensPpu:
   LDA.b #$83 : STA.b $9E        ; COLDATA B =  -3/31 -> rich mystical twilight indigo!
 
   LDA.b $1B : BEQ .hdma_outdoors
-    ; Indoors: keep BG2 (main floor) visible everywhere and reveal hidden BG1 inside Win2!
-    LDA.l Lens_SavedTM  : STA.b $1C
-    LDA.l Lens_SavedW12 : AND.b #$F0 : ORA.b #$0C : STA.b $96 ; W12SEL: Win2 INV on BG1
-    LDA.l Lens_SavedTMW : ORA.b #$01 : STA.b $1E              ; TMW: mask BG1 outside Win2
+    ; Indoors: opt-in per-room BG1 geometry via Lens_IndoorRoomTable (Mode 0/1/2).
+    JSR Lens_LookupRoomMode
+    STA.l Lens_RoomMode
+    BEQ .in_mode0
+    CMP.b #!LENS_MODE_REVEAL_BG1 : BNE .in_mode2
+      ; Mode 1 (REVEAL_BG1): force BG1 on main screen and show inside Win2 only.
+      LDA.l Lens_SavedTM  : ORA.b #$01 : STA.b $1C
+      LDA.l Lens_SavedTS  : STA.b $1D
+      LDA.l Lens_SavedW12 : AND.b #$F0 : ORA.b #$0C : STA.b $96
+      LDA.l Lens_SavedTMW : ORA.b #$01 : STA.b $1E
+      LDA.l Lens_SavedTSW : STA.b $1F
+      RTS
+.in_mode2
+    ; Mode 2 (PEEL_BG1): force BG1 on main screen and mask/peel BG1 inside Win2.
+    LDA.l Lens_SavedTM  : ORA.b #$01 : STA.b $1C
+    LDA.l Lens_SavedTS  : STA.b $1D
+    LDA.l Lens_SavedW12 : AND.b #$F0 : ORA.b #$08 : STA.b $96
+    LDA.l Lens_SavedTMW : ORA.b #$01 : STA.b $1E
+    LDA.l Lens_SavedTSW : STA.b $1F
     RTS
+.in_mode0
+    ; Mode 0 (Default): preserve all saved BG1/layer mirrors so 82 existing L1 rooms stay intact.
+    LDA.l Lens_SavedTM  : STA.b $1C
+    LDA.l Lens_SavedTS  : STA.b $1D
+    LDA.l Lens_SavedW12 : STA.b $96
+    LDA.l Lens_SavedTMW : STA.b $1E
+    LDA.l Lens_SavedTSW : STA.b $1F
+    RTS
+
 .hdma_outdoors
+  LDA.b #$00 : STA.l Lens_RoomMode
+  ; Outdoors Fog ($97/$9D) or Canopy ($9E) on TS BG1: peel subscreen overlay inside circle.
+  LDA.l Lens_SavedTS : BIT.b #$01 : BEQ .out_classic
+  LDA.b $8C
+  CMP.b #$97 : BEQ .out_peel
+  CMP.b #$9D : BEQ .out_peel
+  CMP.b #$9E : BNE .out_classic
+.out_peel
+  LDA.l Lens_SavedTM      : STA.b $1C
+  LDA.l Lens_SavedTS      : STA.b $1D
+  LDA.b #$22              : STA.b $99 ; prevent color math inside Win2 + blend subscreen
+  LDA.l Lens_SavedCGADSUB : STA.b $9A
+  LDA.l Lens_SavedColR    : STA.b $9C
+  LDA.l Lens_SavedColG    : STA.b $9D
+  LDA.l Lens_SavedColB    : STA.b $9E
+  LDA.l Lens_SavedW12 : AND.b #$F0 : ORA.b #$08 : STA.b $96
+  LDA.l Lens_SavedTMW : ORA.b #$01 : STA.b $1E
+  LDA.l Lens_SavedTSW : ORA.b #$01 : STA.b $1F
+  RTS
+
+.out_classic
   LDA.l Lens_SavedTM  : STA.b $1C
+  LDA.l Lens_SavedTS  : STA.b $1D
   LDA.l Lens_SavedW12 : STA.b $96
   LDA.l Lens_SavedTMW : STA.b $1E
+  LDA.l Lens_SavedTSW : STA.b $1F
   RTS
 
 .lamp_fallback
   ; Dark room with Lamp spotlight active: never contend with HDMA Ch7 or strip BG2 floor!
-  LDA.b #$00 : STA.l Lens_HdmaActive
+  LDA.b #$00 : STA.l Lens_HdmaActive : STA.l Lens_RoomMode
   LDA.l Lens_SavedTM : STA.b $1C
   RTS
 }
@@ -986,6 +1052,7 @@ Col21_DeactivateLens:
     LDA.l Lens_SavedTM      : STA.b $1C
     LDA.l Lens_SavedTS      : STA.b $1D
     LDA.l Lens_SavedTMW     : STA.b $1E
+    LDA.l Lens_SavedTSW     : STA.b $1F
     LDA.l Lens_SavedW12     : STA.b $96
     LDA.l Lens_SavedWOBJ    : STA.b $98
     LDA.l Lens_SavedCGWSEL  : STA.b $99
@@ -999,6 +1066,9 @@ Col21_DeactivateLens:
   LDA.b #$00
   STA.l Lens_Active
   STA.l Lens_DrainTimer
+  STA.l Lens_RoomMode
+  STA.l Lens_ChimeCooldown
+  STA.l Lens_RevealHit
   RTS
 }
 
@@ -1018,12 +1088,24 @@ Col21_TickLens:
   ; Rebuild circular HDMA centered on Link's current screen coords every frame!
   JSR Col21_ApplyLensPpu
 
-  ; Drain 1 MP every 16 frames; deactivate cleanly on reaching 0 MP.
+  ; Play rate-limited crystalline reveal chime if true-sight revealed something last frame.
+  LDA.l Lens_ChimeCooldown : BEQ .chk_reveal
+    DEC A : STA.l Lens_ChimeCooldown
+    BRA .clr_hit
+.chk_reveal
+  LDA.l Lens_RevealHit : BEQ .clr_hit
+    LDA.w $012E : BNE .clr_hit
+      LDA.b #!Col21_LensSfxReveal  : STA.w $012E
+      LDA.b #!Col21_LensChimeDelay : STA.l Lens_ChimeCooldown
+.clr_hit
+  LDA.b #$00 : STA.l Lens_RevealHit
+
+  ; Drain 1 MP at 16f / 32f (Half) / 64f (Quarter) interval; deactivate cleanly at 0 MP.
   LDA.l Lens_DrainTimer : BEQ .drain_now
   DEC A : STA.l Lens_DrainTimer
   BNE .still_on
 .drain_now
-  LDA.b #!Col21_LensDrainPeriod : STA.l Lens_DrainTimer
+  JSR Col21_GetLensDrainPeriod : STA.l Lens_DrainTimer
   LDA.l MagicPower : BEQ .turn_off
   DEC A : STA.l MagicPower
   BEQ .turn_off
@@ -1841,11 +1923,11 @@ org $0DAA18 ; @hook module=Items name=Col21_BeetleClipLinkOam kind=jsl target=Co
 assert pc() == $0DAA1E
 pullpc
 
-; Lens of Truth: shimmering markers on hidden/special/impervious sprites within range.
+; Lens of Truth: true-sight glints, wisps, chest X-ray, secret glints, & spectral sprites.
 Col21_DrawLensOam:
 {
   LDA.l Lens_Active : BNE + : RTS : +
-  LDA.b #$10                    ; up to 4 shimmer markers (16 bytes)
+  LDA.b #$18                    ; up to 6 shimmer markers (24 bytes)
   JSL !Col21_OamAllocC
   LDA.b $EE : AND.b #$03 : TAX
   LDA.l Col21_OamPrioTbl, X : ORA.b #$08 : STA.b $06 ; mystical pal 4
@@ -1858,44 +1940,47 @@ Col21_DrawLensOam:
   LDA.b $22 : CLC : ADC.w #$0004 : STA.b $00
   LDA.b $20 : SEC : SBC.w #$0006 : STA.b $02
   SEP #$20
-  JSR Col21_WorldToScreen : BCC .scan_hidden
+  JSR Col21_WorldToScreen : BCC .draw_extras
   LDA.b $04 : CLC : ADC.b $07 : STA.b $04
   LDA.b #$8D : JSR Col21_EmitOam8
+
+.draw_extras
+  JSR Col21_DrawLensWispAndChests
 
 .scan_hidden
   LDA.b #$0F : STA.b $0D
 .h_loop
-  CPX.b #$04 : BCS .h_done
+  CPX.b #$06 : BCS .h_done
   PHX : LDX.b $0D
   LDA.w SprState, X : CMP.b #$09 : BEQ .h_chk
   CMP.b #$0B : BNE .h_next
 .h_chk
-  LDA.w SprProps, X : BIT.b #$40 : BNE .h_mark
-  LDA.w SprGfxProps, X : BIT.b #$40 : BNE .h_mark
-  LDA.w SprPause, X : BNE .h_mark
-  BRA .h_next
-.h_mark
+  LDA.w SprProps, X : BIT.b #$40 : BNE .h_range
+  LDA.w SprGfxProps, X : BIT.b #$40 : BNE .h_range
+  LDA.w SprPause, X : BNE .h_range
+  LDA.w SprType, X
+  CMP.b #$B4 : BEQ .h_range     ; Night Poe
+  CMP.b #$4D : BEQ .h_range     ; They / Ghost
+  CMP.b #$CD : BEQ .h_range     ; Thunder Ghost
+  CMP.b #$9B : BEQ .h_range     ; Wizzrobe
+  CMP.b #$C1 : BEQ .h_range     ; Dark Link
+  CMP.b #$83 : BNE .h_next      ; Shiro
+.h_range
+  JSL Lens_IsSpriteRevealed
+  BCC .h_next
   LDA.w SprX, X : STA.b $00 : LDA.w SprXH, X : STA.b $01
   LDA.w SprY, X : STA.b $02 : LDA.w SprYH, X : STA.b $03
-  REP #$20
-  LDA.b $00 : SEC : SBC.b $22 : JSR Col21_Abs16
-  CMP.w #$0060 : BCS .h_next16
-  LDA.b $02 : SEC : SBC.b $20 : JSR Col21_Abs16
-  CMP.w #$0060 : BCS .h_next16
-  SEP #$20
   PLX
   JSR Col21_WorldToScreen : BCC .h_step
   LDA.b #$B7 : JSR Col21_EmitOam8
   BRA .h_step
-.h_next16
-  SEP #$20
 .h_next
   PLX
 .h_step
   DEC.b $0D : BPL .h_loop
 
 .h_pad
-  CPX.b #$04 : BCS .h_done
+  CPX.b #$06 : BCS .h_done
   LDA.b #$F0 : STA.b $05
   LDA.b #$8D : JSR Col21_EmitOam8
   BRA .h_pad
@@ -2401,6 +2486,314 @@ endif
   PLA : PLP
   RTL
 }
+
+; =============================================================================
+; 12. LENS OF TRUTH V2 HELPERS, TRUE-SIGHT API & OPT-IN TABLES
+; =============================================================================
+
+; Drain period in frames from $7EF37B (0=16f, 1=Half 32f, 2+=Quarter 64f).
+; Entry/Exit: M8, preserves X/Y/DBR. Returns frame count in A.
+Col21_GetLensDrainPeriod:
+{
+  LDA.l $7EF37B
+  BEQ .normal
+  CMP.b #$01 : BEQ .half
+    LDA.b #$40 : RTS
+.half
+  LDA.b #$20 : RTS
+.normal
+  LDA.b #!Col21_LensDrainPeriod : RTS
+}
+
+; Lookup current 16-bit room ID ($A0) in Lens_IndoorRoomTable.
+; Entry/Exit: M8/X8, preserves Y/DBR, returns mode (0/1/2) in A.
+Lens_LookupRoomMode:
+{
+  PHX
+  LDX.b #$00
+.loop
+  REP #$20
+  LDA.l Lens_IndoorRoomTable, X
+  CMP.w #$FFFF : BEQ .default16
+  CMP.b $A0 : BEQ .found16
+  SEP #$20
+  INX #3
+  BRA .loop
+.found16
+  SEP #$20
+  LDA.l Lens_IndoorRoomTable+2, X
+  PLX
+  AND.b #$FF
+  RTS
+.default16
+  SEP #$20
+  PLX
+  LDA.b #!LENS_MODE_DEFAULT
+  RTS
+}
+
+; Test if world point ($00/$01 = X16, $02/$03 = Y16) lies inside active Lens circle (44px).
+; Dark-room safe ($0458 != 0). Entry/Exit: M8/X8. Preserves X, Y, DBR, DP $00..$05.
+Lens_IsPointRevealed_Local:
+{
+  LDA.l Lens_Active : BNE .active
+    CLC : RTS
+.active
+  PHX : PHY
+  LDA.b $04 : PHA : LDA.b $05 : PHA
+
+  REP #$20
+  LDA.b $20 : CLC : ADC.w #$0008
+  SEC : SBC.b $02
+  BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #(!Col21_LensRadius+1) : BCS .miss16
+  SEP #$20
+  TAX                           ; X = dy (0..44)
+
+  REP #$20
+  LDA.b $22 : CLC : ADC.w #$0008
+  SEC : SBC.b $00
+  BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #$0100 : BCS .miss16
+  SEP #$20
+  STA.b $04
+
+  LDA.l Lens_CircleHalfW, X
+  CMP.b $04                     ; C=1 iff half_w >= dx
+  BCC .miss8
+    LDA.b #$01 : STA.l Lens_RevealHit
+    PLA : STA.b $05 : PLA : STA.b $04
+    PLY : PLX
+    SEC : RTS
+.miss16
+  SEP #$20
+.miss8
+  PLA : STA.b $05 : PLA : STA.b $04
+  PLY : PLX
+  CLC : RTS
+}
+
+Lens_IsPointRevealed:
+{
+  JSR Lens_IsPointRevealed_Local
+  RTL
+}
+
+; Test if sprite slot X (center = SprX+8, SprY+8) lies inside active Lens circle.
+; Safe from any DBR (sets DBR=$00 internally). Entry/Exit: M8/X8. Preserves X, Y, DBR, $00..$05.
+Lens_IsSpriteRevealed:
+{
+  LDA.l Lens_Active : BNE .active
+    CLC : RTL
+.active
+  PHB
+  LDA.b $00 : PHA : LDA.b $01 : PHA : LDA.b $02 : PHA : LDA.b $03 : PHA
+  LDA.b #$00 : PHA : PLB
+  SEP #$20
+  LDA.w SprX, X  : STA.b $00 : LDA.w SprXH, X : STA.b $01
+  LDA.w SprY, X  : STA.b $02 : LDA.w SprYH, X : STA.b $03
+  REP #$20
+  LDA.b $00 : CLC : ADC.w #$0008 : STA.b $00
+  LDA.b $02 : CLC : ADC.w #$0008 : STA.b $02
+  SEP #$20
+  JSR Lens_IsPointRevealed_Local
+  PLA : STA.b $03 : PLA : STA.b $02 : PLA : STA.b $01 : PLA : STA.b $00
+  PLB
+  RTL
+}
+
+; Draw Lost Woods/Sea path wisp, Chest X-Ray (dungeon $06E0 & minigame 0x100/0x118),
+; and Lens_SecretGlintTable markers within OAM slot budget (X < 6, M8/X8, DBR=$7E).
+Col21_DrawLensWispAndChests:
+{
+  JSR Lens_DrawLostPathWisp
+  JSR Lens_DrawChestXRay
+  JMP Lens_DrawSecretGlints
+}
+
+Lens_DrawLostPathWisp:
+{
+  LDA.b $1B : BNE .done
+  LDA.b $8A
+  CMP.b #$29 : BEQ .wisp_lw
+  CMP.b #$A5 : BNE .done
+    LDA.w $1CF7 : AND.b #$03
+    PHX : TAX : LDA.l Lens_LostSeaDirOff, X : PLX
+    BRA .emit
+.wisp_lw
+  LDA.w $1CF7 : AND.b #$03
+  PHX : TAX : LDA.l Lens_LostWoodsDirOff, X : PLX
+.emit
+  CPX.b #$06 : BCS .done
+  PHX : TAX                     ; X = delta index (0=N, 2=W, 4=S, 6=E)
+  REP #$20
+  LDA.b $22 : CLC : ADC.w #$0008 : CLC : ADC.l Lens_WispDx, X : STA.b $00
+  LDA.b $20 : CLC : ADC.w #$0008 : CLC : ADC.l Lens_WispDy, X : STA.b $02
+  SEP #$20
+  PLX
+  JSR Col21_WorldToScreen : BCC .done
+  LDA.b #$01 : STA.l Lens_RevealHit
+  LDA.b #$B7 : JSR Col21_EmitOam8
+.done
+  RTS
+}
+
+Lens_DrawChestXRay:
+{
+  LDA.b $1B : BNE + : RTS : +
+  LDA.w $0496 : BEQ .chk_minigame
+  LDA.b #$00 : STA.b $0D        ; byte offset into $06E0 (0,2,4,6,8)
+  LDA.b #$01 : STA.b $0E        ; $0403 opened mask bit (1<<i)
+.c_loop
+  CPX.b #$06 : BCS .done
+  LDA.b $0D : CMP.w $0496 : BCS .done
+  CMP.b #$0A : BCS .done
+  LDA.b $0E : BIT.w $0403 : BNE .c_next
+  PHX
+  LDX.b $0D
+  REP #$20
+  LDA.w $06E0, X : BEQ .c_skip16
+  STA.b $0A                     ; keep bit $8000 hidden-tag flag
+  AND.w #$007E : ASL #2 : CLC : ADC.w #$0008 : PHA
+  LDA.b $22 : AND.w #$FE00 : ORA 1, S : STA.b $00
+  PLA
+  LDA.b $0A : AND.w #$1F80 : LSR #4 : CLC : ADC.w #$0004 : PHA
+  LDA.b $20 : AND.w #$FE00 : ORA 1, S : STA.b $02
+  PLA
+  SEP #$20
+  JSR Lens_IsPointRevealed_Local : BCC .c_skip8
+  PLX
+  JSR Col21_WorldToScreen : BCC .c_next
+  LDA.b $0B : BMI .c_big_tile   ; hidden room-tag chest -> bright star #$B7
+    LDA.b #$8D : BRA .c_emit
+.c_big_tile
+    LDA.b #$B7
+.c_emit
+  JSR Col21_EmitOam8
+  BRA .c_next
+.c_skip16
+  SEP #$20
+.c_skip8
+  PLX
+.c_next
+  ASL.b $0E
+  INC.b $0D : INC.b $0D
+  BRA .c_loop
+.done
+  RTS
+
+.chk_minigame
+  ; Chest Game ($0100) / Chest Hut ($0118): mark 3 chests while grand prize ($0403 bit $40) remains
+  LDA.w $0403 : AND.b #$40 : BNE .done
+  REP #$20
+  LDA.b $A0
+  CMP.w #$0100 : BEQ .mg_100
+  CMP.w #$0118 : BNE .mg_done16
+  SEP #$20
+  LDA.b #$03 : BRA .mg_run
+.mg_100
+  SEP #$20
+  LDA.b #$00
+.mg_run
+  STA.b $0D
+  LDA.b #$03 : STA.b $0E
+.mg_loop
+  CPX.b #$06 : BCS .done
+  LDA.b $0D : ASL A : PHX : TAX
+  REP #$20
+  LDA.b $22 : AND.w #$FE00 : ORA.l Lens_MinigameChestX, X : STA.b $00
+  LDA.b $20 : AND.w #$FE00 : ORA.l Lens_MinigameChestY, X : STA.b $02
+  SEP #$20
+  PLX
+  JSR Lens_IsPointRevealed_Local : BCC .mg_next
+  JSR Col21_WorldToScreen : BCC .mg_next
+  LDA.b #$8D : JSR Col21_EmitOam8
+.mg_next
+  INC.b $0D
+  DEC.b $0E : BNE .mg_loop
+  RTS
+.mg_done16
+  SEP #$20
+  RTS
+}
+
+Lens_DrawSecretGlints:
+{
+  LDA.b #$00 : STA.b $0D        ; byte index into 10-byte Lens_SecretGlintTable rows
+.g_loop
+  CPX.b #$06 : BCC + : RTS : +
+  PHX
+  LDX.b $0D
+  LDA.l Lens_SecretGlintTable, X : CMP.b #$FF : BEQ .g_pop_done
+  CMP.b $1B : BEQ .g_match_domain
+    TAX : BEQ .g_next_pop
+    LDA.b $1B : BEQ .g_next_pop
+.g_match_domain
+  LDX.b $0D
+  REP #$20
+  LDA.b $1B : AND.w #$00FF : BNE .g_chk_room
+    LDA.b $8A : AND.w #$00FF
+    BRA .g_cmp_id
+.g_chk_room
+  LDA.b $A0
+.g_cmp_id
+  CMP.l Lens_SecretGlintTable+1, X : BNE .g_next16
+  LDA.l Lens_SecretGlintTable+7, X : STA.b $0A ; SRAM $7EFxxx offset
+  SEP #$20
+  LDA.b #$7E : STA.b $0C
+  LDA.l Lens_SecretGlintTable+9, X : BEQ .g_pos
+    PHY : PHX : PHA
+    LDY.b #$00 : LDA [$0A], Y
+    AND 1, S
+    STA.b $0F
+    PLA : PLX : PLY
+    LDA.b $0F : BNE .g_next_pop
+.g_pos
+  REP #$20
+  LDA.l Lens_SecretGlintTable+3, X : STA.b $00
+  LDA.l Lens_SecretGlintTable+5, X : STA.b $02
+  SEP #$20
+  PLX
+  JSR Lens_IsPointRevealed_Local : BCC .g_step
+  JSR Col21_WorldToScreen : BCC .g_step
+  LDA.b #$B7 : JSR Col21_EmitOam8
+  BRA .g_step
+.g_next16
+  SEP #$20
+.g_next_pop
+  PLX
+.g_step
+  LDA.b $0D : CLC : ADC.b #$0A : STA.b $0D
+  JMP .g_loop
+.g_pop_done
+  PLX
+.g_done
+  RTS
+}
+
+Lens_LostWoodsDirOff:
+  db $00, $02, $04, $02         ; N(0), W(2), S(4), W(2)
+Lens_LostSeaDirOff:
+  db $00, $06, $04, $06         ; N(0), E(6), S(4), E(6)
+Lens_WispDx:
+  dw $0000, $FFE8, $0000, $0018
+Lens_WispDy:
+  dw $FFE8, $0000, $0018, $0000
+Lens_MinigameChestX:
+  dw $0058, $0080, $00A8, $0158, $0180, $01A8
+Lens_MinigameChestY:
+  dw $0188, $0188, $0188, $0180, $0180, $0180
+
+; 10-byte rows: [db indoors, dw area_or_room, dw wx, dw wy, dw sram_addr_lo, db bit_mask]
+Lens_SecretGlintTable:
+  db $00 : dw $000F, $0EC8, $02A8, $F227, $01 ; Graveyard Shadow Crypt stairs (clears on Crypt room 0x113 chest)
+  db $00 : dw $000F, $0E78, $0238, $0000, $00 ; Graveyard northern crypt stairs
+  db $FF
+
+; Opt-in indoor Lens table: [dw room_id, db mode] terminated by $FFFF.
+; Kept immediately before Col21Items_Bank69End so test/preview harnesses can append entries.
+Lens_IndoorRoomTable:
+  dw $FFFF
 
 Col21Items_Bank69End:
 print "Bank69 Col21 Items End: ", pc, " (", dec($69E000-pc()), " bytes free in $69C000..$69DFFF)"

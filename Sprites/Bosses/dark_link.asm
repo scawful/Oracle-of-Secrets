@@ -154,7 +154,12 @@ Sprite_DarkLink_Main:
       RTS
     +
 
-    LDA.w SprMiscF, X : BNE .no_damage
+    LDA.w SprMiscF, X : BEQ .can_damage
+if defined("LENS_TRUESIGHT_API")
+      JSL Lens_IsSpriteRevealed : BCS .can_damage
+endif
+      BRA .no_damage
+.can_damage
       JSL Sprite_CheckDamageFromPlayer : BCC .no_damage
         LDA.w SprTimerA, X : BNE .already_taking_damage
           LDA.w $0224 : CMP #$03 : BNE .not_more_damage
@@ -1019,7 +1024,12 @@ Sprite_DarkLink_Draw:
   JSL Sprite_PrepOamCoord
   JSL Sprite_OAM_AllocateDeferToPlayer
 
-  LDA.w SprMiscF, X : BNE .justshadow
+  LDA.w SprMiscF, X : BEQ .draw_body
+if defined("LENS_TRUESIGHT_API")
+    JSL Lens_IsSpriteRevealed : BCS .draw_body
+endif
+    JMP .justshadow
+.draw_body
 
 
   LDA $0DC0, X : CLC : ADC $0D90, X : TAY;Animation Frame
@@ -1086,7 +1096,12 @@ Sprite_DarkLink_Draw:
   JSL Sprite_PrepOamCoord
   JSL Sprite_OAM_AllocateDeferToPlayer
 
-  LDA.w SprMiscF, X : BNE .justshadow
+  LDA.w SprMiscF, X : BEQ .draw_body2
+if defined("LENS_TRUESIGHT_API")
+    JSL Lens_IsSpriteRevealed : BCS .draw_body2
+endif
+    JMP .justshadow
+.draw_body2
 
   LDA $0DC0, X : CLC : ADC $0D90, X : TAY;Animation Frame
   LDA .start_index2, Y : STA $06

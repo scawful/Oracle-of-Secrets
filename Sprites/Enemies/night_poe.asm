@@ -219,6 +219,11 @@ Sprite_NightPoe_Main:
 .phased
   ; --- Action 1: Ethereal Phase-Shift (invulnerable, flickering sideways drift) ---
   JSL Sprite_MoveLong
+if defined("LENS_TRUESIGHT_API")
+  JSL Lens_IsSpriteRevealed : BCC +
+    STZ.w SprAction, X : STZ.w SprTimerA, X : RTS
++
+endif
   LDA.w SprTimerA, X : BNE .still_phased
     STZ.w SprAction, X
 .still_phased

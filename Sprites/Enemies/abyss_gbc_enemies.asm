@@ -860,6 +860,11 @@ AbyssGbcEnm_PoeMain:
   ; Ethereal phase-shift (SprAction == 1)
   LDA.w SprAction, X : BEQ .pursuit
     JSL Sprite_MoveLong
+if defined("LENS_TRUESIGHT_API")
+    JSL Lens_IsSpriteRevealed : BCC +
+      STZ.w SprAction, X : STZ.w SprTimerA, X : RTS
++
+endif
     LDA.w SprTimerA, X : BNE .done
       STZ.w SprAction, X
     RTS
@@ -1551,6 +1556,11 @@ Sprite_TheyGhost_Main:
 
 .act_phase
   ; --- Action 1: Phase-Vanish (invulnerable) then teleport above/behind Link ---
+if defined("LENS_TRUESIGHT_API")
+  JSL Lens_IsSpriteRevealed : BCC .lens_phase_miss
+    STZ.w SprAction, X : STZ.w SprTimerA, X : RTS
+.lens_phase_miss
+endif
   LDA.w SprTimerA, X : BEQ +
     RTS
 +

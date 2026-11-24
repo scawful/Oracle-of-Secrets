@@ -124,6 +124,12 @@ Tempest_RingAng          = $7F5FFE
 Tempest_BgmDucked        = $7F5FFF
 Col21_WramEnd            = $7F6000
 
+!LENS_V2_WRAM_DEFINED    = 1
+Lens_RoomMode            = $7ECF33
+Lens_SavedTSW            = $7ECF34
+Lens_ChimeCooldown       = $7ECF35
+Lens_RevealHit           = $7ECF36
+
 SprY         = $0D00
 SprX         = $0D10
 SprYH        = $0D20
@@ -514,18 +520,19 @@ class TestCol21Items(unittest.TestCase):
         self.assertEqual(oam_low[3][1], 0xF0, "Pip 1 off at 44f (1 pip remaining)")
 
     def test_lens_of_truth_hdma_circular_window_lamp_fallback_mp_drain_and_restore(self):
-        # 1. Indoors normal lighting WITH vanilla HDMA Ch7 ($9B=$80) active -> HDMA Ch5 circular Window 2 ($2128/$2129)!
+        # 1. Mode 0 unlisted room WITH vanilla HDMA Ch7 ($9B=$80) active -> HDMA Ch5 circular Window 2 ($2128/$2129)!
         fx = self.make_fx()
         fx.setup_link(x=0x0100, y=0x0100, module=0x07, indoors=1, mp=2)
         fx.put(0x7EF45C, 1)  # LensOfTruthOwned
-        orig_ppu = (0x17, 0x04, 0x00, 0x33, 0x33, 0x00, 0x20, 0x80, 0x20, 0x40, 0x80)
-        for reg, val in zip((0x1C, 0x1D, 0x1E, 0x96, 0x98, 0x99, 0x9A, 0x9B, 0x9C, 0x9D, 0x9E), orig_ppu):
+        orig_ppu = (0x17, 0x04, 0x00, 0x00, 0x33, 0x33, 0x00, 0x20, 0x80, 0x20, 0x40, 0x80)
+        for reg, val in zip((0x1C, 0x1D, 0x1E, 0x1F, 0x96, 0x98, 0x99, 0x9A, 0x9B, 0x9C, 0x9D, 0x9E), orig_ppu):
             fx.put(reg, val)
 
         fx.put(0xF4, 0x40)
         fx.run_jsl("Col21Items_Dispatch", a=0x21)
         self.assertEqual(fx.get(0x7F5FE2), 1, "Lens_Active must be 1")
         self.assertEqual(fx.get(0x7F5FE5), 1, "Lens_HdmaActive must be 1 even alongside vanilla Ch7 ($80)!")
+        self.assertEqual(fx.get(0x7ECF33), 0, "Unlisted room defaults to Mode 0")
         self.assertEqual(fx.get(0x012E), 0x14, "Lens activate must play SFX2.14")
         # HDMA Channel 5 programmed for 2-byte direct write ($01) to WH2/WH3 ($28 = Window 2) from $7ED000!
         self.assertEqual(fx.hdma_regs.get(0x4350), 0x01)
@@ -537,8 +544,10 @@ class TestCol21Items(unittest.TestCase):
         self.assertEqual(fx.get(0x98) & 0xF0, 0x80, "WOBJSELQ enables pure Color Window 2")
         self.assertEqual(fx.get(0x99), 0x20, "CGWSEL prevents color math INSIDE circle (bright Link!)")
         self.assertEqual(fx.get(0x9A), 0xB3, "CGADSUB subtracts twilight indigo on BG1/BG2/OBJ/BD (HUD BG3 crisp!)")
-        self.assertEqual(fx.get(0x96) & 0x0F, 0x0C, "Indoors W12SEL sets Win2 inverted on BG1 (keeps BG2 floor intact)")
-        self.assertEqual(fx.get(0x1E) & 0x03, 0x01, "Indoors TMW masks BG1 outside Win2 without masking BG2")
+        self.assertEqual(fx.get(0x1C), 0x17, "Mode 0 preserves TM")
+        self.assertEqual(fx.get(0x96), 0x33, "Mode 0 preserves W12SEL so existing L1 rooms stay intact")
+        self.assertEqual(fx.get(0x1E), 0x00, "Mode 0 preserves TMW")
+        self.assertEqual(fx.get(0x1F), 0x00, "Mode 0 preserves TSW")
         # Verify $7ED000 HDMA table contains valid closed-above + circular WH0<WH1 + terminator $00
         tbl = bytes(fx.get(0x7ED000 + i) for i in range(256))
         self.assertIn(0x00, tbl[3:], "HDMA table must terminate with $00")
@@ -550,7 +559,7 @@ class TestCol21Items(unittest.TestCase):
         fx.run_jsl("Col21Items_Dispatch", a=0x21)
         self.assertEqual(fx.get(0x7F5FE2), 0)
         self.assertEqual(fx.get(0x012E), 0x15, "Lens deactivate must play SFX2.15")
-        cur_ppu = tuple(fx.get(r) for r in (0x1C, 0x1D, 0x1E, 0x96, 0x98, 0x99, 0x9A, 0x9B, 0x9C, 0x9D, 0x9E))
+        cur_ppu = tuple(fx.get(r) for r in (0x1C, 0x1D, 0x1E, 0x1F, 0x96, 0x98, 0x99, 0x9A, 0x9B, 0x9C, 0x9D, 0x9E))
         self.assertEqual(cur_ppu, orig_ppu, "Manual Lens off must restore every PPU/HDMA mirror byte-for-byte")
 
         # 2. Re-activate and drain MP over 32 frames -> auto-deactivates cleanly & restores PPU
@@ -560,7 +569,7 @@ class TestCol21Items(unittest.TestCase):
             fx.run_jsl("Col21Items_FrameTick")
         self.assertEqual(fx.get(0x7EF36E), 0)
         self.assertEqual(fx.get(0x7F5FE2), 0)
-        cur_ppu = tuple(fx.get(r) for r in (0x1C, 0x1D, 0x1E, 0x96, 0x98, 0x99, 0x9A, 0x9B, 0x9C, 0x9D, 0x9E))
+        cur_ppu = tuple(fx.get(r) for r in (0x1C, 0x1D, 0x1E, 0x1F, 0x96, 0x98, 0x99, 0x9A, 0x9B, 0x9C, 0x9D, 0x9E))
         self.assertEqual(cur_ppu, orig_ppu, "0-MP auto-off must restore every PPU/HDMA mirror")
 
         # 3. Dark room Lamp active ($0458 != 0) -> Lamp-safe fallback (does NOT touch HDMA Ch5!)
@@ -573,6 +582,154 @@ class TestCol21Items(unittest.TestCase):
         self.assertEqual(fx2.get(0x7F5FE5), 0, "Lamp active must use fallback without HDMA Ch5")
         self.assertEqual(fx2.get(0x9B) & 0x20, 0, "HDMAENQ bit 5 untouched during Lamp fallback")
         self.assertEqual(fx2.get(0x1C), 0x17, "Lamp fallback preserves BG2 main dungeon floor")
+
+    def test_lens_v2_indoor_opt_in_modes_and_outdoor_fog_canopy_peel(self):
+        # Patch test rooms into Lens_IndoorRoomTable on an isolated copy of self.rom
+        tbl_snes = self.labels["Lens_IndoorRoomTable"]
+        tbl_pc = ((tbl_snes >> 16) & 0x7F) * 0x8000 + (tbl_snes & 0x7FFF)
+        patched_rom = bytearray(self.rom)
+        entries = bytes([
+            0xB4, 0x00, 0x01,  # Room 0x00B4 -> Mode 1 (REVEAL_BG1)
+            0x13, 0x01, 0x02,  # Room 0x0113 -> Mode 2 (PEEL_BG1)
+            0xFF, 0xFF,
+        ])
+        patched_rom[tbl_pc:tbl_pc + len(entries)] = entries
+
+        # Mode 1 room (even starting with TM=$16!) forces TM BG1 bit, W12SEL=$0C, TMW=$01
+        fx1 = Col21Fixture(self.lib, bytes(patched_rom), self.labels)
+        self.addCleanup(fx1.close)
+        fx1.setup_link(x=0x0100, y=0x0100, module=0x07, indoors=1, room=0x00B4, mp=0x10)
+        fx1.put(0x7EF45C, 1); fx1.put(0x1C, 0x16); fx1.put(0x1D, 0x01); fx1.put(0x96, 0x33)
+        fx1.put(0xF4, 0x40)
+        fx1.run_jsl("Col21Items_Dispatch", a=0x21)
+        self.assertEqual(fx1.get(0x7ECF33), 1)
+        self.assertEqual(fx1.get(0x1C), 0x17, "Mode 1 enables BG1 in TM")
+        self.assertEqual(fx1.get(0x96) & 0x0F, 0x0C, "Mode 1 sets Win2 inverted on BG1")
+        self.assertEqual(fx1.get(0x1E) & 0x03, 0x01, "Mode 1 sets TMW BG1 mask")
+
+        # Mode 2 room forces TM BG1 bit, W12SEL=$08 (peel inside circle), TMW=$01
+        fx2 = Col21Fixture(self.lib, bytes(patched_rom), self.labels)
+        self.addCleanup(fx2.close)
+        fx2.setup_link(x=0x0100, y=0x0100, module=0x07, indoors=1, room=0x0113, mp=0x10)
+        fx2.put(0x7EF45C, 1); fx2.put(0x1C, 0x17); fx2.put(0x96, 0x33)
+        fx2.put(0xF4, 0x40)
+        fx2.run_jsl("Col21Items_Dispatch", a=0x21)
+        self.assertEqual(fx2.get(0x7ECF33), 2)
+        self.assertEqual(fx2.get(0x1C), 0x17)
+        self.assertEqual(fx2.get(0x96) & 0x0F, 0x08, "Mode 2 sets Win2 normal (peel BG1 inside circle)")
+        self.assertEqual(fx2.get(0x1E) & 0x03, 0x01)
+
+        # Outdoors Canopy ($8C=$9E, TS=$01, CGADSUB=$72) peels subscreen overlay cleanly inside circle
+        fx_canopy = self.make_fx()
+        fx_canopy.setup_link(x=0x0100, y=0x0100, module=0x09, indoors=0, room=0x0029, mp=0x10)
+        fx_canopy.put(0x7EF45C, 1); fx_canopy.put(0x8A, 0x29); fx_canopy.put(0x8C, 0x9E)
+        fx_canopy.put(0x1C, 0x16); fx_canopy.put(0x1D, 0x01); fx_canopy.put(0x99, 0x02); fx_canopy.put(0x9A, 0x72)
+        fx_canopy.put(0xF4, 0x40)
+        fx_canopy.run_jsl("Col21Items_Dispatch", a=0x21)
+        self.assertEqual(fx_canopy.get(0x99), 0x22, "Fog/Canopy peel prevents math inside circle & uses subscreen")
+        self.assertEqual(fx_canopy.get(0x9A), 0x72, "Fog/Canopy peel keeps original subscreen CGADSUB outside circle")
+        self.assertEqual(fx_canopy.get(0x96) & 0x0F, 0x08)
+        self.assertEqual(fx_canopy.get(0x1E) & 0x01, 0x01)
+        self.assertEqual(fx_canopy.get(0x1F) & 0x01, 0x01, "Fog/Canopy peel sets TSW bit 0")
+        fx_canopy.put(0x012E, 0); fx_canopy.put(0xF4, 0x40)
+        fx_canopy.run_jsl("Col21Items_Dispatch", a=0x21)
+        self.assertEqual((fx_canopy.get(0x99), fx_canopy.get(0x9A), fx_canopy.get(0x1F)), (0x02, 0x72, 0x00))
+
+        # Outdoors Sky ($8C=$94) keeps classic Lens twilight indigo & skips overlay hole
+        fx_sky = self.make_fx()
+        fx_sky.setup_link(x=0x0100, y=0x0100, module=0x09, indoors=0, room=0x0088, mp=0x10)
+        fx_sky.put(0x7EF45C, 1); fx_sky.put(0x8C, 0x94)
+        fx_sky.put(0x1C, 0x16); fx_sky.put(0x1D, 0x01); fx_sky.put(0x99, 0x82); fx_sky.put(0x9A, 0x60)
+        fx_sky.put(0xF4, 0x40)
+        fx_sky.run_jsl("Col21Items_Dispatch", a=0x21)
+        self.assertEqual((fx_sky.get(0x99), fx_sky.get(0x9A), fx_sky.get(0x1F)), (0x20, 0xB3, 0x00))
+
+    def test_lens_v2_magic_scaling_truesight_api_wisps_chests_and_chime(self):
+        # 1. Half Magic ($7EF37B=1 -> 32f/MP) & Quarter Magic ($7EF37B=2 -> 64f/MP)
+        fx_half = self.make_fx()
+        fx_half.setup_link(x=0x0100, y=0x0100, module=0x07, indoors=1, mp=2)
+        fx_half.put(0x7EF45C, 1); fx_half.put(0x7EF37B, 1)
+        fx_half.put(0xF4, 0x40)
+        fx_half.run_jsl("Col21Items_Dispatch", a=0x21)
+        for _ in range(32):
+            fx_half.run_jsl("Col21Items_FrameTick")
+        self.assertEqual((fx_half.get(0x7EF36E), fx_half.get(0x7F5FE2)), (1, 1), "Half Magic drains 1 MP at 32f")
+        for _ in range(32):
+            fx_half.run_jsl("Col21Items_FrameTick")
+        self.assertEqual((fx_half.get(0x7EF36E), fx_half.get(0x7F5FE2)), (0, 0), "Half Magic drains second MP at 64f")
+
+        fx_qtr = self.make_fx()
+        fx_qtr.setup_link(x=0x0100, y=0x0100, module=0x07, indoors=1, mp=1)
+        fx_qtr.put(0x7EF45C, 1); fx_qtr.put(0x7EF37B, 2)
+        fx_qtr.put(0xF4, 0x40)
+        fx_qtr.run_jsl("Col21Items_Dispatch", a=0x21)
+        for _ in range(63):
+            fx_qtr.run_jsl("Col21Items_FrameTick")
+        self.assertEqual(fx_qtr.get(0x7F5FE2), 1, "Quarter Magic stays active through tick 63")
+        fx_qtr.run_jsl("Col21Items_FrameTick")
+        self.assertEqual((fx_qtr.get(0x7EF36E), fx_qtr.get(0x7F5FE2)), (0, 0), "Quarter Magic expires at tick 64")
+
+        # 2. Lens_IsPointRevealed / Lens_IsSpriteRevealed (exact 44px radius, dark room, DBR/X/Y/DP intact)
+        fx_api = self.make_fx()
+        fx_api.setup_link(x=0x0100, y=0x0100, module=0x07, indoors=1, mp=0x20)
+        fx_api.put(0x7EF45C, 1); fx_api.put(0x0458, 1)  # dark room fallback active
+        fx_api.put(0xF4, 0x40)
+        fx_api.run_jsl("Col21Items_Dispatch", a=0x21)
+        fx_api.put(0x012E, 0)
+        # Boundary +44 px from center ($0108,$0108) -> ($0134,$0108) => C=1 & preserves DP/X/Y/DB
+        fx_api.set_word(0x00, 0x0134); fx_api.set_word(0x02, 0x0108)
+        fx_api.set_word(0x04, 0x5A3C)
+        _, c_in, _ = fx_api.run_jsl("Lens_IsPointRevealed", x=0x12, y=0x34, db=0x32)
+        self.assertEqual(c_in, 1, "Point at exact 44px radius must be revealed even in dark room")
+        self.assertEqual((fx_api.cpu.x, fx_api.cpu.y, fx_api.cpu.db, fx_api.word16(0x04)), (0x12, 0x34, 0x32, 0x5A3C))
+        self.assertEqual(fx_api.get(0x7ECF36), 1, "Reveal sets Lens_RevealHit")
+        # +45 px -> outside circle => C=0
+        fx_api.put(0x7ECF36, 0)
+        fx_api.set_word(0x00, 0x0135); fx_api.set_word(0x02, 0x0108)
+        _, c_out, _ = fx_api.run_jsl("Lens_IsPointRevealed", x=0x12, y=0x34, db=0x32)
+        self.assertEqual(c_out, 0, "Point at 45px must NOT be revealed")
+        self.assertEqual(fx_api.get(0x7ECF36), 0)
+        # Sprite at slot 5 inside range (called from Bank $32 DBR) -> C=1, preserves X=5, Y=0x77, DB=0x32, $00..$03
+        fx_api.place_sprite(5, 0xB4, 0x0120, 0x0100, state=9, hp=6)
+        fx_api.set_word(0x00, 0xBEEF); fx_api.set_word(0x02, 0xCAFE)
+        _, c_spr, _ = fx_api.run_jsl("Lens_IsSpriteRevealed", x=5, y=0x77, db=0x32)
+        self.assertEqual(c_spr, 1)
+        self.assertEqual((fx_api.cpu.x, fx_api.cpu.y, fx_api.cpu.db, fx_api.word16(0x00), fx_api.word16(0x02)),
+                         (5, 0x77, 0x32, 0xBEEF, 0xCAFE))
+        # FrameTick plays chime SFX2.31 once and starts 60f cooldown
+        fx_api.run_jsl("Col21Items_FrameTick")
+        self.assertEqual(fx_api.get(0x012E), 0x31)
+        self.assertEqual(fx_api.get(0x7ECF35), 0x3C)
+        self.assertEqual(fx_api.get(0x7ECF36), 0)
+
+        # 3. Lost Woods ($29) directional wisp & Dungeon Chest X-Ray ($06E0/$0496/$0403)
+        fx_wisp = self.make_fx()
+        fx_wisp.setup_link(x=0x0100, y=0x0100, module=0x09, indoors=0, room=0x0029, mp=0x20)
+        fx_wisp.put(0x7EF45C, 1); fx_wisp.put(0x8A, 0x29); fx_wisp.put(0x1CF7, 1)  # Step 1 = West (-24, 0)
+        fx_wisp.put(0xF4, 0x40)
+        fx_wisp.run_jsl("Col21Items_Dispatch", a=0x21)
+        fx_wisp.reset_oam()
+        fx_wisp.run_jsl("Col21Items_RenderOam", db=0x0D)
+        oam_w = fx_wisp.read_oam()
+        self.assertEqual(len(oam_w), 6)
+        self.assertEqual(oam_w[1][2], 0xB7, "Lost Woods Combo 1 draws star wisp in slot 1")
+        self.assertLess(oam_w[1][0], 0x68, "Lost Woods Combo 1 wisp sits West of Link SX (0x68)")
+
+        fx_chest = self.make_fx()
+        fx_chest.setup_link(x=0x0100, y=0x0100, module=0x07, indoors=1, room=0x0042, mp=0x20)
+        fx_chest.put(0x7EF45C, 1)
+        # Chest 0 hidden-tag ($8000) at Tile8 (32, 32) = (256, 256) in room 0x0042; Chest 1 already opened ($0403 bit $02)
+        fx_chest.set_word(0x0496, 4)
+        fx_chest.set_word(0x06E0, 0x8000 | (((32 * 64) + 32) * 2))
+        fx_chest.set_word(0x06E2, ((30 * 64) + 30) * 2)
+        fx_chest.put(0x0403, 0x02)
+        fx_chest.put(0xF4, 0x40)
+        fx_chest.run_jsl("Col21Items_Dispatch", a=0x21)
+        fx_chest.reset_oam()
+        fx_chest.run_jsl("Col21Items_RenderOam", db=0x0D)
+        oam_c = fx_chest.read_oam()
+        self.assertEqual(oam_c[1][2], 0xB7, "Hidden tag chest inside circle draws #$B7 star")
+        self.assertEqual(oam_c[2][1], 0xF0, "Opened chest 1 ($0403 & 2) produces no duplicate marker")
 
     def test_tempest_harp_3act_prayer_medallion_and_vortex(self):
         # 1. Dry indoor room: 6 MP, Act 1 (44f Pray prelude + BGM duck $F2 + SFX1.11 + close harp)

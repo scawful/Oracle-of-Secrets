@@ -246,6 +246,9 @@ Sprite_ThunderGhost_Move:
   .not_recovering
 
   ; Cooldown over and Link in range: start the charge (no random roll).
+if defined("LENS_TRUESIGHT_API")
+  JSL Lens_IsSpriteRevealed : BCS .cooldown_active
+endif
   LDA.w SprTimerC, X : BNE .cooldown_active
     JSR ThunderGhost_DistToPlayer : CMP.b #$90 : BCS .cooldown_active
       LDA.b #$28 : STA.w SprMiscD, X

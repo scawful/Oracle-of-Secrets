@@ -336,6 +336,13 @@ Mermaid_UploadedFrame       = $7ECF31 ; Cached Mermaid Link frame (0..11; $FF = 
 Mermaid_BubbleTimer         = $7ECF32 ; Ambient swim ripple / bubble tick counter
 assert Mermaid_BubbleTimer < $7ED000
 
+!LENS_V2_WRAM_DEFINED       = 1
+Lens_RoomMode               = $7ECF33 ; Current room Lens opt-in mode (0=default, 1=reveal BG1, 2=peel BG1)
+Lens_SavedTSW               = $7ECF34 ; Saved $1F (TSWQ) mirror while Lens is active
+Lens_ChimeCooldown          = $7ECF35 ; Frames remaining before next Lens true-sight reveal chime
+Lens_RevealHit              = $7ECF36 ; Nonzero when an uncollected glint/wisp/sprite enters circle
+assert Lens_RevealHit < $7ED000
+
 ; Lens of Truth circular HDMA Window 1 (WH0/WH1) Direct HDMA table ($7ED000..$7ED1FF, 512 B)
 ; inside vanilla-free UNUSED_7EC900, strictly after ExtraMask_WramEnd and below $7EE000.
 !LENS_HDMA_WRAM_DEFINED     = 1

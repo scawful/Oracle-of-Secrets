@@ -4509,6 +4509,35 @@
       ]
     },
     {
+      "id": "lens_v2_wram_7ecf33",
+      "owner": "Lens of Truth v2 volatile true-sight PPU/feedback WRAM ($7ECF33-$7ECF36)",
+      "space": "wram",
+      "base": 8310579,
+      "size": 4,
+      "status": "shared",
+      "condition": {
+        "DISABLE_ITEMS": 0
+      },
+      "lifetime": "Volatile 4-byte WRAM state inside UNUSED_7EC900 holding Lens_RoomMode ($7ECF33), Lens_SavedTSW ($7ECF34), Lens_ChimeCooldown ($7ECF35), and Lens_RevealHit ($7ECF36).",
+      "reset": "Cleared on Col21_UseLensOfTruth and Col21_DeactivateLens.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Items/col21_items.asm"
+      ],
+      "aliases": [
+        "Lens_RoomMode               = $7ECF33",
+        "Lens_SavedTSW               = $7ECF34",
+        "Lens_ChimeCooldown          = $7ECF35",
+        "Lens_RevealHit              = $7ECF36"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "Lens_RoomMode",
+        "bank00_mirror": false
+      }
+    },
+    {
       "id": "mermaid_form_rom_bank71",
       "owner": "Mermaid Link Form sparse 4BPP burst art & runtime (Bank $71:$E000..$71:$FFFF)",
       "space": "snes_rom",
