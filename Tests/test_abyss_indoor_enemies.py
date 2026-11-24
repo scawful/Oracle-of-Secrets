@@ -26,6 +26,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 TESTS_DIR = ROOT / "Tests"
@@ -211,6 +212,28 @@ class AbyssIndoorEnemiesGeneratorTests(unittest.TestCase):
             self.assertEqual(len(raw), 1536)
             grid = sheet_codec.sheet_to_grid(raw)
             self.assertEqual((len(grid), len(grid[0])), (32, 128))
+
+    def test_failed_build_preserves_previous_sheets(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            data_dir = root / "Dungeons/Data/abyss_gbc_sprites"
+            data_dir.mkdir(parents=True)
+            existing = data_dir / "sheet_93.txt"
+            existing.write_bytes(b"previous output")
+            rom = root / "fixture.sfc"
+            rom.write_bytes(bytes(0x120000))
+            # Sheet 93 is vanilla. An edit on the last sheet (9F) is illegal.
+            def change_first_pixel(grid):
+                grid[0][0] = 1
+
+            with patch.multiple(gags, REPO_ROOT=root, DATA_DIR=data_dir,
+                                TARGET_SHEETS=(0x93, 0x9F),
+                                BUILDERS={0x93: lambda grid: None, 0x9F: change_first_pixel}), \
+                 patch.object(gags.sheet_table, "decomp", return_value=(bytes(1536), 0)):
+                with self.assertRaisesRegex(ValueError, "0x9F.*vanilla"):
+                    gags.cmd_build(rom, None)
+            self.assertEqual(list(data_dir.iterdir()), [existing])
+            self.assertEqual(existing.read_bytes(), b"previous output")
 
     def test_asm_strict_bank_boundaries_declared(self) -> None:
         asm = (ROOT / "Dungeons" / "abyss_gbc_sprites.asm").read_text(encoding="utf-8")

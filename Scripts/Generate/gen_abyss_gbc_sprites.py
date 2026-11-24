@@ -517,7 +517,7 @@ def _render_preview(entries: list[dict], grids: dict[int, list[list[int]]], out_
 
 def cmd_build(base_rom_path: Path, preview_path: Path | None) -> int:
     rom = base_rom_path.read_bytes()
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    outputs: dict[Path, bytes] = {}
 
     entries: list[dict] = []
     grids: dict[int, list[list[int]]] = {}
@@ -530,6 +530,10 @@ def cmd_build(base_rom_path: Path, preview_path: Path | None) -> int:
         grid = sheet_codec.sheet_to_grid(raw)
         base_tiles = _tile_hashes(grid)
         BUILDERS[sid](grid)
+        changed = {i for i, tile in enumerate(_tile_hashes(grid)) if tile != base_tiles[i]}
+        violations = ownership_errors(sid, changed)
+        if violations:
+            raise ValueError("\n".join(violations))
 
         txt_str = sheet_codec.grid_to_text(grid)
         raw_out = sheet_codec.grid_to_sheet(sheet_codec.text_to_grid(txt_str))
@@ -540,8 +544,8 @@ def cmd_build(base_rom_path: Path, preview_path: Path | None) -> int:
 
         txt_rel = f"Dungeons/Data/abyss_gbc_sprites/sheet_{sid:02X}.txt"
         lz2_rel = f"Dungeons/Data/abyss_gbc_sprites/sheet_{sid:02X}.lz2"
-        (REPO_ROOT / txt_rel).write_text(txt_str, encoding="utf-8")
-        (REPO_ROOT / lz2_rel).write_bytes(comp_out)
+        outputs[REPO_ROOT / txt_rel] = txt_str.encode("utf-8")
+        outputs[REPO_ROOT / lz2_rel] = comp_out
 
         total_bytes += len(comp_out)
         grids[sid] = grid
@@ -565,7 +569,7 @@ def cmd_build(base_rom_path: Path, preview_path: Path | None) -> int:
         )
 
     asm_text = _render_asm_data(entries)
-    ASM_DATA_PATH.write_text(asm_text, encoding="utf-8")
+    outputs[ASM_DATA_PATH] = asm_text.encode("utf-8")
 
     manifest = {
         "schema": "abyss-gbc-indoor-sprites/v1",
@@ -579,7 +583,10 @@ def cmd_build(base_rom_path: Path, preview_path: Path | None) -> int:
         },
         "sheets": entries,
     }
-    MANIFEST_PATH.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    outputs[MANIFEST_PATH] = (json.dumps(manifest, indent=2) + "\n").encode("utf-8")
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    for path, data in outputs.items():
+        path.write_bytes(data)
 
     if preview_path is not None:
         _render_preview(entries, grids, preview_path)
