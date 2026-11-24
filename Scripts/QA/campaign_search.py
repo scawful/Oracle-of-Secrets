@@ -15,6 +15,7 @@ from lakesnes_gauntlet import LakeSnesRuntime, PLAYABLE_MODULES
 SCENE_LOAD_MODULES = (0x06, 0x08, 0x0A, 0x0F, 0x10, 0x11)
 # A house exit can run a spotlight, asset load, and scripted walk.
 MAX_TRANSITION_RELEASE = 240
+SHORT_HOLD, LONG_HOLD = 24, 40
 
 
 def scene(observed: dict) -> tuple[int, int]:
@@ -46,7 +47,7 @@ def plan(runtime, goal: dict, *, lakesnes_dir: Path | None = None,
     tolerance = goal.get("tolerance", 6)
     starting_distance = distance(origin["x"], origin["y"], goal)
     evidence = {"origin": origin, "branches": 0, "frames": 0, "peak_checkpoint_bytes": 0,
-                "rom_sha256": runtime.rom_sha256}
+                "rom_sha256": runtime.rom_sha256, "reused_prefix_frames": 0}
 
     def result(status, reason, path=(), observed=None):
         return {"status": status, "inputs": list(path),
@@ -77,18 +78,41 @@ def plan(runtime, goal: dict, *, lakesnes_dir: Path | None = None,
         first = True
         while frontier and budget() and evidence["branches"] < max_branches:
             _, _, checkpoint, prefix = heapq.heappop(frontier)
-            for hold in (24, 40):
+            prefixes = {}
+            prefix_bytes = 0
+
+            def remember_prefix(direction):
+                nonlocal prefix_bytes
+                if retained + prefix_bytes + len(checkpoint) > max_checkpoint_bytes:
+                    return
+                saved = private.save_state()
+                total = retained + prefix_bytes + len(saved)
+                if total <= max_checkpoint_bytes:
+                    prefixes[direction] = saved
+                    prefix_bytes += len(saved)
+                    evidence["peak_checkpoint_bytes"] = max(evidence["peak_checkpoint_bytes"], total)
+
+            for hold in (SHORT_HOLD, LONG_HOLD):
                 for direction in DIRECTIONS:
                     if evidence["branches"] >= max_branches or not budget():
                         break
-                    private.load_state(checkpoint)
+                    cached = prefixes.pop(direction, None) if hold == LONG_HOLD else None
+                    if cached is not None:
+                        prefix_bytes -= len(cached)
+                    reuse = cached is not None and max_frames - evidence["frames"] >= SHORT_HOLD
+                    private.load_state(cached if reuse else checkpoint)
+                    del cached
                     if first:
                         if snapshot(private) != origin:
                             raise ValueError("Private restore did not reproduce the live pose")
                         first = False
                     evidence["branches"] += 1
+                    can_cache = (hold == SHORT_HOLD and max_frames - evidence["frames"] >= LONG_HOLD
+                                 and evidence["branches"] < max_branches)
                     after, release = trial(private, direction, hold, scene(origin), destination,
-                                           evidence, max_frames, deadline)
+                                           evidence, max_frames, deadline,
+                                           replayed=SHORT_HOLD if reuse else 0,
+                                           remember_prefix=remember_prefix if can_cache else None)
                     if after is None:
                         continue
                     action = {"action": direction, "hold_frames": hold,
@@ -111,11 +135,17 @@ def plan(runtime, goal: dict, *, lakesnes_dir: Path | None = None,
                     saved = private.save_state()
                     if retained + len(saved) <= max_checkpoint_bytes:
                         retained += len(saved)
-                        evidence["peak_checkpoint_bytes"] = max(evidence["peak_checkpoint_bytes"], retained)
+                        if retained + prefix_bytes > max_checkpoint_bytes:
+                            # Speculation must never displace a normal frontier state.
+                            prefixes.clear()
+                            prefix_bytes = 0
+                        evidence["peak_checkpoint_bytes"] = max(
+                            evidence["peak_checkpoint_bytes"], retained + prefix_bytes)
                         heapq.heappush(frontier, (remaining + 6 * len(path), evidence["branches"],
                                                  saved, path))
                         visited.add(cell)
                     del saved
+            prefixes.clear()
             retained -= len(checkpoint)
             del checkpoint
     if time.monotonic() >= deadline:
@@ -130,12 +160,21 @@ def plan(runtime, goal: dict, *, lakesnes_dir: Path | None = None,
     return result("exhausted", reason)
 
 
-def trial(private, direction, hold, source, destination, evidence, max_frames, deadline):
+def trial(private, direction, hold, source, destination, evidence, max_frames, deadline,
+          *, replayed=0, remember_prefix=None):
     """Apply one complete input, pruning unsafe or unrequested observations."""
     allowed_modules = PLAYABLE_MODULES + SCENE_LOAD_MODULES if destination else PLAYABLE_MODULES
     after = None
     release = 0
-    for button, limit in ((direction.upper(), hold), ("", MAX_TRANSITION_RELEASE if destination else 2)):
+    # These frames were already executed and inspected before the short trial
+    # released its input. Charge them again to preserve the logical frame budget.
+    if replayed:
+        evidence["frames"] += replayed
+        evidence["reused_prefix_frames"] += replayed
+    for button, limit in ((direction.upper(), hold - replayed),
+                          ("", MAX_TRANSITION_RELEASE if destination else 2)):
+        if not button and remember_prefix is not None:
+            remember_prefix(direction)
         if not button and after is not None and settled(after):
             limit = 2
         for offset in range(0, limit, 2):

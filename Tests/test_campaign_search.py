@@ -94,6 +94,16 @@ class CampaignSearchTest(unittest.TestCase):
             live.step(step["release_frames"])
             self.assertEqual(live.probe(), step["expected"])
 
+    def test_reuses_only_valid_hold_prefixes_without_changing_logical_budget(self):
+        private = Maze()
+        with patch("campaign_search.LakeSnesRuntime", return_value=private):
+            info = plan(Maze(), {"kind": "waypoint", "x": 110, "y": 40},
+                        max_branches=8, max_checkpoint_bytes=24)["evidence"]
+        self.assertEqual(info["branches"], 8)
+        self.assertEqual(info["reused_prefix_frames"], 3 * 24)
+        self.assertEqual(private.frames_run + info["reused_prefix_frames"], info["frames"])
+        self.assertLessEqual(info["peak_checkpoint_bytes"], 24)
+
     @patch("campaign_search.LakeSnesRuntime", side_effect=Maze)
     def test_exhausted_budget_does_not_return_partial_unmeasured_input(self, _factory):
         result = plan(Maze(), {"kind": "waypoint", "x": 112, "y": 64},

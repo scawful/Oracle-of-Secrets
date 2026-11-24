@@ -438,16 +438,33 @@ class CampaignAtlas:
 
         @lru_cache(maxsize=None)
         def walk_tile(x, y):
-            return self.walkable(world, x // 8 * 8, y // 8 * 8)
+            return self.walkable(world, x * WALK_STEP, y * WALK_STEP)
+
+        # Every node has the same pixel offset within its Tile8. Convert
+        # the body and edge samples to relative Tile8 indices once per search.
+        phase_x, phase_y = start[0] % WALK_STEP, start[1] % WALK_STEP
+
+        def tile_offsets(samples):
+            return tuple(dict.fromkeys(((phase_x + x) // WALK_STEP, (phase_y + y) // WALK_STEP)
+                                       for x, y in samples))
+
+        body_tiles = tile_offsets(WALK_BODY)
+        edge_tiles = {direction: tile_offsets((dx * step + px, dy * step + py)
+                                               for step in (0, 4, 8)
+                                               for px, py in PROBE_OFFSETS[direction])
+                      for direction, (dx, dy) in DIRECTIONS.items()}
 
         @lru_cache(maxsize=None)
         def fits_body(point):
-            x, y = point
-            return pose_in_scope(point) and all(walk_tile(x + px, y + py) for px, py in WALK_BODY)
+            x, y = point[0] // WALK_STEP, point[1] // WALK_STEP
+            return pose_in_scope(point) and all(walk_tile(x + px, y + py) for px, py in body_tiles)
+
+        target_x, target_y = target
 
         def estimated_steps(point):
-            return sum((max(0, abs(a - b) - tolerance) + WALK_STEP - 1) // WALK_STEP
-                       for a, b in zip(point, target))
+            dx = max(0, abs(point[0] - target_x) - tolerance)
+            dy = max(0, abs(point[1] - target_y) - tolerance)
+            return (dx + WALK_STEP - 1) // WALK_STEP + (dy + WALK_STEP - 1) // WALK_STEP
 
         frontier = [(estimated_steps(start), 0, start)]
         distance = {start: 0}
@@ -469,14 +486,14 @@ class CampaignAtlas:
                             "terrain_only": True}
                 return waypoint_goals(path, scope, atlas=evidence)
             x, y = point
+            tile_x, tile_y = x // WALK_STEP, y // WALK_STEP
             for direction, (dx, dy) in DIRECTIONS.items():
                 if (x, y, direction) in blocked_edges:
                     continue
                 end = x + WALK_STEP * dx, y + WALK_STEP * dy
                 if cost + 1 >= distance.get(end, max_nodes + 1) or not fits_body(end):
                     continue
-                if not all(walk_tile(x + dx * step + px, y + dy * step + py)
-                           for step in (0, 4, 8) for px, py in PROBE_OFFSETS[direction]):
+                if not all(walk_tile(tile_x + px, tile_y + py) for px, py in edge_tiles[direction]):
                     continue
                 distance[end] = cost + 1
                 came_from[end] = point, direction
