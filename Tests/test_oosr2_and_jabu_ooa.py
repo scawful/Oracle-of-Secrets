@@ -35,11 +35,12 @@ TESTS_DIR = REPO_ROOT / "Tests"
 SCRIPTS_BUILD = REPO_ROOT / "Scripts" / "Build"
 SCRIPTS_GEN = REPO_ROOT / "Scripts" / "Generate"
 SCRIPTS_PROPOSALS = REPO_ROOT / "Scripts" / "Proposals"
-for _p in (TESTS_DIR, SCRIPTS_BUILD, SCRIPTS_PROPOSALS):
+for _p in (TESTS_DIR, SCRIPTS_BUILD, SCRIPTS_PROPOSALS, REPO_ROOT / "Scripts" / "Rooms"):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
 import check_sprite_sheet_compat as cssc  # noqa: E402
+import sky_d8_room_writer as room_writer  # noqa: E402
 import stage_dungeon_overhaul_20261123 as p2  # noqa: E402
 import stage_expanded_rooms_and_ent85 as s1  # noqa: E402
 import stage_jabu_ooa_and_pearl_cave as s_jabu  # noqa: E402
@@ -226,18 +227,7 @@ class Oosr2AndJabuOoaTests(unittest.TestCase):
         _, sp11e, _ = p2.parse_sprite_list(rom, sp11e_ptr)
         self.assertFalse(any(e.sprite_id == 0xB8 and e.subtype == 6 for e in sp11e))
 
-        # 2x5 Jabu chests (only assert chests present in stage report; table preserves pre-existing entries)
-        chest_map: dict[int, int] = {}
-        chest_len = struct.unpack_from("<H", rom, 0x00EBF6)[0]
-        self.assertEqual(chest_len % 3, 0)
-        self.assertLessEqual(chest_len, 512)
-        chest_count = chest_len // 3
-        for idx in range(chest_count):
-            off = 0x00E96E + idx * 3
-            rm = struct.unpack_from("<H", rom, off)[0] & 0x7FFF
-            chest_map[rm] = rom[off + 2]
-        for rm, item in ((0x132, 0x50), (0x134, 0x18), (0x140, 0x24), (0x142, 0x24), (0x144, 0x34)):
-            self.assertEqual(chest_map.get(rm), item, f"Chest in 0x{rm:03X}")
+        self._assert_jabu_chests(rom)
 
         # Boss $BE sub 2 + room tags
         sp134_ptr = struct.unpack_from("<H", rom, p2.OOSR_SPRITE_PTRS_PC + (0x134 - 0x128) * 2)[0]
@@ -270,6 +260,22 @@ class Oosr2AndJabuOoaTests(unittest.TestCase):
         # Sprite-sheet / VRAM compat clean across all 12 Jabu/Pearl rooms
         hits = _compat_hits_for_rooms(rom, JABU_PEARL_ROOMS)
         self.assertEqual(hits, [], f"Jabu/Pearl compat hits: {hits}")
+
+    def _assert_jabu_chests(self, rom: bytes) -> None:
+        start, capacity = room_writer.chest_layout(rom)
+        size = struct.unpack_from("<H", rom, room_writer.CHEST_SIZE_OPERAND_PC)[0]
+        self.assertEqual(size % 3, 0)
+        self.assertLessEqual(size, capacity)
+        self.assertLessEqual(start + size, len(rom))
+        records = struct.iter_unpack("<HB", rom[start : start + size])
+        chests = {(room & 0x7FFF, item) for room, item in records}
+        for room, item in ((0x132, 0x50), (0x134, 0x18), (0x140, 0x24), (0x142, 0x24), (0x144, 0x34)):
+            self.assertIn((room, item), chests, f"Chest in 0x{room:03X}")
+
+    def test_assembled_jabu_chests(self) -> None:
+        if self.asm_rom is None:
+            self.skipTest("Assembled Jabu fixture unavailable")
+        self._assert_jabu_chests(self.asm_rom.read_bytes())
 
     def test_02_cpu_oosr2_jabu_water_zora_switchhook(self) -> None:
         if not (self.asm_rom and self.asm_sym and self.asm_labels and self.harness_bin):
