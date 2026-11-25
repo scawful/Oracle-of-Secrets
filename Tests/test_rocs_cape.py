@@ -426,7 +426,7 @@ class TestRocsCape(unittest.TestCase):
 
     def test_mantle_nmi_upload_for_mc_and_fd_skips_gbc_and_restores_4304(self) -> None:
         mantle_bin = (ROOT / "Data/graphics/link/cape_mantle.4bpp").read_bytes()
-        self.assertEqual(len(mantle_bin), 6 * 128)
+        self.assertEqual(len(mantle_bin), 9 * 128)
         # Verify SP-2 OAM wiring + strict high-half index invariance (no indices 1..8/10)
         cape_asm = (ROOT / "Items/rocs_cape.asm").read_text(encoding="utf-8")
         self.assertIn("ORA.b #$04 : STA.b $04", cape_asm)
@@ -458,10 +458,12 @@ class TestRocsCape(unittest.TestCase):
         fx_gbc.run_jsl("RocsCape_MantleNmiUpload", db=0x00, mf=True, xf=False)
         self.assertEqual(fx_gbc.dma_transfers, [])
 
-        # Side MC & Down FD -> 2 x 64B DMA into $4070 & $4170 matching cape_mantle.4bpp + restores $4304=$7E
+        # Side, Down, and Up -> 2 x 64B DMA into $4070 & $4170 matching directional cape_mantle.4bpp + restores $4304=$7E
         for mask, bc_val, rdir, rtick, exp_frame in (
             (0x00, 0x10, 0x04, 4, 1),  # Side Left tick=4 -> wave 1 -> frame 1
             (0x0D, 0x7D, 0x02, 8, 5),  # Down FD tick=8 -> wave 2 -> frame 3+2 = 5
+            (0x00, 0x10, 0x00, 0, 6),  # Up MC tick=0 -> wave 0 -> frame 6+0 = 6
+            (0x0D, 0x7D, 0x00, 8, 8),  # Up FD tick=8 -> wave 2 -> frame 6+2 = 8
         ):
             with self.subTest(mask=hex(mask), rdir=hex(rdir), exp_frame=exp_frame):
                 fx = self.make_fx()
