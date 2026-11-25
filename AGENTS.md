@@ -54,6 +54,7 @@ Use the episode's own deadline and a fresh receipt directory. Launch through
 `Scripts/Mesen2/mesen2_launch_instance.sh --headless` inside the driver. The
 runner checks child exit before reporting success; its receipt is `$RUN_DIR/session.log`.
 Static ROM profiling uses bounded CLI calls and needs no emulator.
+**Batch-First Testing:** Micro-chunks run code + fast static/unit tests only (skip private authoring builds, `check_zscream_overlap.py`, and headless Mesen2 per chunk unless debugging a runtime bug). One Integrator reviews diffs first, batches vetted commits, then runs **one** combined build + overlap + playtest check.
 
 All agent headless gameplay tests must be visible in **Oracle dashboard → Emulator
 Sessions → Headless runs**. Keep the run folder in project AFS so other agents can
@@ -86,6 +87,8 @@ A feature flag exists only while its feature is unfinished. The commit that ship
 feature deletes the flag and its `if` blocks. Keep `Util/macros.asm` and generated
 `Config/feature_flags.asm` aligned.
 Test ROMs: one Latest ROM per channel, overwritten on each build; keep one previous copy.
+Never create `project.*.private.yaze` inside `Oracle-of-Secrets.yazeproj/` (keep scratch project copies in worktrees), and clean up temporary `Mesen2-instances/` after headless tests.
+Media Hub & Showcase: copy shareable screenshots/videos to `~/Zelda/Media/ReadyToPost/YYYY-MM-DD_<topic>/`; update `~/Zelda/DevBuilds/Latest/Oracle - Latest.sfc` and `~/Documents/Mesen2/showcase_bookmarks.json` for batched showcases.
 Routine fixes need no AFS evidence folder; the commit is the record.
 Review boards: `publish_board.py` enforces strict `factory_gate` by default (`--draft` stages WIP packets outside `waiting`; `playable_rom` requires `baseline_sha256`).
 Board evidence audit: run `python3 Scripts/Review/verify_board_evidence.py --board <id|json>` to verify `playtest.rom` lineage, `source_kind` honesty, and landed-vs-candidate pixel truth.
