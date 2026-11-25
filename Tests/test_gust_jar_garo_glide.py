@@ -74,6 +74,8 @@ def _assemble_suite(folder: Path) -> tuple[bytes, dict[str, int]]:
     put_rom(0x08832D, bytes.fromhex("8E A0 0F BD 4A 0C"))
     # Vanilla Sprite_ExecuteSingle_Long ($0684DA) stubbed by Q323Fixture (RTL = $6B)
     put_rom(0x0684DA, bytes.fromhex("6B"))
+    # Vanilla Sprite_ShowMessageUnconditional ($05E219): STA $1CF0 : STY $1CF1 : RTL
+    put_rom(0x05E219, bytes.fromhex("8DF01C8CF11C6B"))
     # Preimages asserted by Items/bombchu.asm
     put_rom(0x098127, bytes.fromhex("AF 43 F3 7E"))
     put_rom(0x098133, bytes.fromhex("8F 43 F3 7E"))
@@ -164,6 +166,16 @@ Overworld_OperateCameraScroll_Long = $028053
 SpriteSFX_QueueSFX2WithPan = $028053
 Sprite_GetTileAttr = $028053
 Mask_LoadSp7PaletteTimed = $028053
+Sprite_ShowMessageUnconditional = $05E219
+ScrollsFound = $7EF3BF
+!Scroll_D1_MushroomGrotto = $01
+!Scroll_D2_TailPalace = $02
+!Scroll_D3_KalyxoCastle = $04
+!Scroll_D4_ZoraTemple = $08
+!Scroll_D5_GlaciaEstate = $10
+!Scroll_D6_GoronMines = $20
+!Scroll_D7_DragonShip = $40
+!Scroll_D8_SkyTower = $80
 
 ; Test-only SelectedItem helper: returns TestSelectedItem ($7E0260) if nonzero else $0202
 org ${STUB_SELECTED_ITEM:06X}
@@ -1563,29 +1575,56 @@ class TestQ323GustJarAndGaroGlide(unittest.TestCase):
         self.assertEqual(self.rom[hook_pc:hook_pc + 5], expected_hook)
 
         # 4. Compiled CPU check: OW $1B with idle $04C6 starts castle bridge ($04C6=2)
-        #    and caches $0618 -> CameraCache ($0632).
+        #    and sets reading pose ($037A=$20) ONLY inside moat-approach bounds or $02ED.
         fx = self.make_fx()
         fx.put(0x8A, 0x1B)
         fx.put(0x04C6, 0x00)
         fx.put(0xB0, 0x05)
         fx.put(0xC8, 0x07)
+        fx.set_word(0x22, 0x06F0)
+        fx.set_word(0x20, 0x06E0)
         fx.set_word(0x0618, 0x1234)
         self._run_book_hook(fx)
         self.assertEqual(fx.get(0x04C6), 0x02)
+        self.assertEqual(fx.get(0x037A), 0x20)
         self.assertEqual(fx.get(0xB0), 0x00)
         self.assertEqual(fx.get(0xC8), 0x00)
         self.assertEqual(fx.word16(0x0632), 0x1234)
 
-        # 5. Outside $1B or when an overlay is already active, $04C6 is untouched.
+        # $02ED plaque flag also allows activation on $1B even outside coord box.
+        fx_plaque = self.make_fx()
+        fx_plaque.put(0x8A, 0x1B)
+        fx_plaque.put(0x04C6, 0x00)
+        fx_plaque.put(0x02ED, 0x01)
+        fx_plaque.set_word(0x22, 0x0620)
+        fx_plaque.set_word(0x20, 0x07A0)
+        self._run_book_hook(fx_plaque)
+        self.assertEqual(fx_plaque.get(0x04C6), 0x02)
+        self.assertEqual(fx_plaque.get(0x037A), 0x20)
+
+        # 5. Away from moat on $1B, outside $1B, or when overlay already active,
+        #    $04C6 is untouched and away-from-plaque falls back to soft SFX3.$20.
+        fx_far = self.make_fx()
+        fx_far.put(0x8A, 0x1B)
+        fx_far.put(0x04C6, 0x00)
+        fx_far.set_word(0x22, 0x0620)
+        fx_far.set_word(0x20, 0x07A0)
+        self._run_book_hook(fx_far)
+        self.assertEqual(fx_far.get(0x04C6), 0x00)
+        self.assertEqual(fx_far.get(0x012F), 0x20)
+
         fx2 = self.make_fx()
         fx2.put(0x8A, 0x23)
         fx2.put(0x04C6, 0x00)
         self._run_book_hook(fx2)
         self.assertEqual(fx2.get(0x04C6), 0x00)
+        self.assertEqual(fx2.get(0x012F), 0x20)
 
         fx3 = self.make_fx()
         fx3.put(0x8A, 0x1B)
         fx3.put(0x04C6, 0x01)
+        fx3.set_word(0x22, 0x06F0)
+        fx3.set_word(0x20, 0x06E0)
         self._run_book_hook(fx3)
         self.assertEqual(fx3.get(0x04C6), 0x01)
 
