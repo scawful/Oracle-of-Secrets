@@ -2229,39 +2229,8 @@ WolfVfxGfxEnd:
 assert WolfVfxGfxEnd-WolfVfxGfx == $0300, "Wolf VFX GFX must be 6 x 128 B frames (768 B)"
 assert (WolfVfxGfx>>16) == ((WolfVfxGfxEnd-1)>>16), "Wolf VFX DMA source crossed Bank $6E"
 
-; Per-form AbilityFlags ($7EF379) bitmask indexed by !CurrentMask ($02B2, $00..$0E).
-; Bit 6 ($40) = Lift pots/bushes/sprites, Bit 2 ($04) = Pegasus Boots ($7EF379 & $04),
-; Bit 7 ($80) = Prayer/Grab/Sign/Chest/Statue/Rupee ($E0 & $80 != 0).
-; Deku ($01) keeps Lift ($FB) to protect Cursed Deku Village & Deku Flower/Lift flow.
-FormAbilities_AbilityFlagsMask:
-  ;  00:Human 01:Deku 02:Zora 03:Wolf 04:Bunny 05:Minish 06:GBC 07:Moosh
-  db $FF,     $FB,    $FB,    $80,    $FB,     $80,      $FF,    $80
-  ;  08:Garo  09:Horse 0A:Farore 0B:Stalfos 0C:Frog 0D:FD 0E:Mermaid
-  db $FB,     $FB,     $FF,      $FB,       $FB,    $FF,   $FF
-
-; Called from CheckForMinishLift ($079C32, M=8, X=8). Preserves X, Y, DBR, M/X;
-; returns masked A = (input_A & $7EF379 & form_mask) with matching N/Z flags.
-FormAbilities_MaskAbilityFlags:
-{
-  PHA : PHY : PHX                       ; stack: 3,S = orig A, 2,S = Y, 1,S = X
-  LDA.l $7E02E0 : BNE .bunny_state
-  LDA.l $7E0AAB : BNE .bunny_state      ; diving Zora Link (!ZoraDiving)
-  LDA.l !Form_CurrentMask : CMP.b #$0F : BCS .unmasked
-  TAX
-  LDA.l FormAbilities_AbilityFlagsMask, X
-  BRA .apply
-.unmasked
-  LDA.b #$FF
-  BRA .apply
-.bunny_state
-  LDA.b #$80
-.apply
-  AND.l $7EF379
-  AND 3, S
-  STA 3, S
-  PLX : PLY : PLA                       ; PLA sets N/Z from final masked A
-  RTL
-}
+; (FormAbilities_AbilityFlagsMask and FormAbilities_MaskAbilityFlags moved to
+;  Masks/minish_form.asm in Bank $07 so Bank $6E keeps ~48 B headroom.)
 
 FormAbilities_Bank6EEnd:
 print "End of Masks/form_abilities.asm   ", pc, " (free: ", dec($6F0000-FormAbilities_Bank6EEnd), " bytes)"

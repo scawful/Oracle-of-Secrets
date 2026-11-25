@@ -112,11 +112,40 @@ LinkState_CheckMinishTile:
 ; Keeps Deku ($01) Lift enabled; disables Pegasus Boots on masked forms and Lift on
 ; Minish ($05), Wolf ($03), and Moosh ($07). Preserves X, Y, DBR, M=8, X=8.
 CheckForMinishLift:
-{
 if defined("FORM_ABILITIES_DEFINED")
-  JSL FormAbilities_MaskAbilityFlags|$800000
+FormAbilities_MaskAbilityFlags:
+{
+  PHA : PHY : PHX                       ; stack: 3,S = orig A, 2,S = Y, 1,S = X
+  LDA.l $7E02E0 : BNE .bunny_state
+  LDA.l $7E0AAB : BNE .bunny_state      ; diving Zora Link (!ZoraDiving)
+  LDA.l $7E02B2 : CMP.b #$0F : BCS .unmasked
+  TAX
+  LDA.l FormAbilities_AbilityFlagsMask, X
+  BRA .apply
+.unmasked
+  LDA.b #$FF
+  BRA .apply
+.bunny_state
+  LDA.b #$80
+.apply
+  AND.l $7EF379
+  AND 3, S
+  STA 3, S
+  PLX : PLY : PLA                       ; PLA sets N/Z from final masked A
   RTL
+}
+
+; Per-form AbilityFlags ($7EF379) bitmask indexed by CurrentMask ($7E02B2, $00..$0E).
+; Bit 6 ($40) = Lift pots/bushes/sprites, Bit 2 ($04) = Pegasus Boots ($7EF379 & $04),
+; Bit 7 ($80) = Prayer/Grab/Sign/Chest/Statue/Rupee ($E0 & $80 != 0).
+; Deku ($01) keeps Lift ($FB) to protect Cursed Deku Village & Deku Flower/Lift flow.
+FormAbilities_AbilityFlagsMask:
+  ;  00:Human 01:Deku 02:Zora 03:Wolf 04:Bunny 05:Minish 06:GBC 07:Moosh
+  db $FF,     $FB,    $FB,    $80,    $FB,     $80,      $FF,    $80
+  ;  08:Garo  09:Horse 0A:Farore 0B:Stalfos 0C:Frog 0D:FD 0E:Mermaid
+  db $FB,     $FB,     $FF,      $FB,       $FB,    $FF,   $FF
 else
+{
   PHA
   LDA.w $02E0 : BNE .no_lift ; bunny form
   LDA.w $0AAB : BNE .no_lift ; diving Zora Link (!ZoraDiving)
@@ -129,8 +158,8 @@ else
   PLA
   AND.l $7EF379
   RTL
-endif
 }
+endif
 
 print  "End of Masks/minish_form.asm      ", pc
 assert pc() <= $07FA80, "Masks/minish_form.asm overlapped Items/all_items.asm at $07FA80"
