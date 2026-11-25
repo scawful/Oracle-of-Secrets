@@ -547,23 +547,17 @@ Boat_HasStop:
 }
 
 ; Boat_StartCrossingFromDock
-; Multi-stop dock crossing entrypoint (invokes Boat_StartCrossingFromNpc when on
-; native $0030/$0099, and cleanly starts Module $0C crossing to dest stop 0|1
-; when departing from extended Ferryman piers such as $A0 or $31).
+; Ferryman / multi-stop NPC entry. Starts Module $0C toward dest stop 0|1 without
+; the A-press plank window, facing match, or resident Map16 open-tile hunt.
+; Plank A-press still uses Boat_TryBoard / Boat_StartCrossingFromNpc.
 ; In: A = destination stop index (0..!Boat_StopCount-1), M=8.
 ; Out: C=1 crossing started ($10=$0C), C=0 blocked/refused.
+; FollowerId / indoors / dark-world refusals stay in Boat_HasStop + Boat_TravelBlocked
+; so the NPC can show a blocked message instead of silently failing on a plank miss.
 Boat_StartCrossingFromDock:
 {
   PHP : SEP #$30 : PHA
-  ; Native $0030 / $0099 docks use exact Boat_StartCrossingFromNpc
   LDA.b $1B : BEQ + : JMP .refuse : +
-  REP #$20
-  LDA.b $8A
-  CMP.w #$0030 : BEQ .native
-  CMP.w #$0099 : BEQ .native
-  SEP #$20
-
-  ; Extended pier (e.g. $A0 Fishing Village, $31 Kalyxo East Pier)
   PLA
   JSL Boat_HasStop : BCC .refuse_after_pop
   PHA
@@ -590,19 +584,11 @@ Boat_StartCrossingFromDock:
   SEP #$20
   LDA.b #$02 : STA.l Boat_State          ; depart directly (fade -> copy target cache)
   LDA.b #$0C : STA.b $10
+  JSR Boat_SyncKorlUnlock
   PLB : REP #$30 : PLY : PLX : PLP
   PLP
   SEC
   RTL
-
-.native
-  SEP #$20
-  PLA
-  JSL Boat_StartCrossingFromNpc
-  BCS .ok
-    PLP : CLC : RTL
-.ok
-  PLP : SEC : RTL
 
 .refuse
   PLA

@@ -8,12 +8,16 @@
 ; Integrations:
 ;   1. Dedicated Ferryman sprite (!Sprite_Ferryman = $D0) auto-staged into
 ;      $7FDF80 on OW $30, $31, $99 (and $A0 when LyraTalker is disabled).
+;      Sprite_OverworldReloadAll runs for day and night phase loads, so the
+;      same staging covers both Day/Night sprite phases without a second hook.
 ;   2. Extensible Ferryman_StopTable mapping origin areas -> dock tile coords,
 ;      destination native boat stop index, and placeholder dialogue IDs.
-;   3. Yes/No $1CE8 MsgChoice state machine calling kalyxo_boat.asm's
-;      Boat_StartCrossingFromNpc cleanly (handling follower/world/indoors blocks).
+;   3. Yes/No $1CE8 MsgChoice state machine calling Boat_StartCrossingFromDock
+;      (no Map16 plank hunt; FollowerId/world/indoors refusals become blocked msgs).
 ;   4. LyraTalker entry 4 bridge (Ferryman_LyraTalkerInteract) when
 ;      !ENABLE_LYRA_TALKERS == 1.
+; Dialogue: placeholder IDs only. Draft lines for scawful OK live in AFS
+; scratchpad/auto_runs/.../MECH-02/evidence/BOATMAN_DIALOGUE_DRAFT.md.
 ; ==============================================================================
 
 if not(defined("POST_B1_WRAM_DEFINED"))
@@ -379,7 +383,7 @@ Ferryman_SelectStop:
 ; States (Ferryman_MenuState):
 ;   0 = idle: wait for A-press solicitation ($05E1A7); opens dialog & moves to 1.
 ;   1 = prompt_wait: wait until module $10 != #$0E, then evaluate MsgChoice ($1CE8):
-;       0 (Yes) -> invoke Boat_StartCrossingFromNpc (or show blocked msg on failure)
+;       0 (Yes) -> invoke Boat_StartCrossingFromDock (or show blocked msg on failure)
 ;       !=0 (No)-> show decline msg & return to 0.
 ;   3 = crossing_lock: clear back to 0 once gameplay module resumes ($10 == #$09).
 ; ---------------------------------------------------------

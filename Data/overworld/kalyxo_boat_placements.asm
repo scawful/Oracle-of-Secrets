@@ -2,6 +2,8 @@
 ; NOT historical STV2 keys0186/0187. No exit/entrance allocation is emitted.
 ; Bound in QUEUE225 / Harbor Option 2: Kalyxo Docks $30 West Pier (10, 21) <-> Sea Zora Quay $99 (23, 19).
 ; Live rev5 parent $30 West Pier tile (10, 21) is $0FC0; $99 tile (23, 19) is still $085E.
+; ENABLE_KALYXO_DOCKS_PROFILE: evaluated for MECH-02 — already shipped & retired
+; (master a9554af5 deleted the flag; docks sheets are ordinary, not gated).
 !KALYXO_BOAT_ENDPOINTS_BOUND = 1
 !Boat_StopCount = 2
 !Boat_EndpointWords = !Boat_StopCount*2
