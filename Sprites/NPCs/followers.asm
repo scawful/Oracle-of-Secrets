@@ -141,9 +141,13 @@ CheckForZoraBabyTransitionToSprite:
       ; Room25 star stages Baby only; the selected valve episode owns unlock08.
     +
 
-    ; If we are outdoors, clear the follower
+    ; If we are outdoors, clear the follower (Bank $6F guards active OW + plays audio cue)
     LDA.b $1B : BNE +
-      LDA.b #$00 : STA.l $7EF3CC
+      if defined("D4_LIVING_WATER_DEFINED")
+        JSL D4LivingWater_BabyOutdoorExit
+      else
+        LDA.b #$00 : STA.l $7EF3CC
+      endif
     +
   .not_zora
   LDX.b $10
@@ -173,8 +177,13 @@ UploadZoraBabyGraphicsPrep:
   JSL $00D423
   LDA.b #$00 : STA.l $7EF3CC
   PLX
+  LDA.l $7EF302 : AND.b #$01 : BEQ .unrescued
+    STZ.w SprState, X
+    LDA.b #$00
+    RTL
+  .unrescued
   LDA.b #$02 : STA.w SprAction, X
-  LDA.l $7EF3C9
+  LDA.b #$00
   RTL
 }
 
@@ -219,6 +228,8 @@ ZoraBaby_FindSpriteOfType:
 ; Clobbers: A
 ZoraBaby_IsOnTopOfSprite:
 {
+  ; Floor parity guard: switches on a different layer never trigger falsely.
+  LDA.w SprFloor, X : CMP.w SprFloor, Y : BNE .not_on_switch
   ; Check if the Zora baby is on top of the switch.
   ; (Uses the historic thresholds that were tuned for these sprites.)
   LDA.w SprX, X : CLC : ADC #$09 : CMP.w SprX, Y : BCC .not_on_switch

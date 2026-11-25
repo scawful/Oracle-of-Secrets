@@ -617,6 +617,7 @@ pullpc
               CMP #$09 : BEQ .player_is_falling
               CMP #$20 : BEQ .fall_into_pit
               CMP #$23 : BEQ .return_default
+              CMP #$24 : BEQ .return_default
 
   ; Check if the ground level is safe
   ; Otherwise, eject the player back to the surface

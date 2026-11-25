@@ -3,11 +3,18 @@
 ; Bank-neutral: entered by JML/JSL from bank $09 hooks in followers.asm, exit by
 ; JML/RTL, and read only low WRAM with .w addresses.
 
-; Hide follower OAM completely when FLWNODRAW ($02F9) or Zora Diving ($0AAB) is active.
+; Hide non-Baby follower OAM when Zora Diving ($0AAB) is active; Zora Baby ($09)
+; renders an animated underwater bubble trail via Bank $6F. Always hide on FLWNODRAW ($02F9).
 FollowerDraw_GateCheck:
 {
   LDA.w $02F9 : BNE .hide
-  LDA.w $0AAB : BNE .hide ; !ZoraDiving
+  LDA.w $0AAB : BEQ .draw_normal ; !ZoraDiving
+    if defined("D4_LIVING_WATER_DEFINED")
+      LDA.l $7EF3CC : CMP.b #$09 : BNE .hide
+        JML D4LivingWater_DrawDivingBaby
+    endif
+    BRA .hide
+  .draw_normal
     JML $09A90D
   .hide
   JML $09A90C ; bank $09 RTS

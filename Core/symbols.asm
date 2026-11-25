@@ -236,6 +236,12 @@ WardrobeMenu_Active       = $7EC9F1          ; 0=inactive, 1=Wardrobe BG3 menu o
 WardrobeMenu_Cursor       = $7EC9F2          ; highlighted outfit slot (0..8)
 WardrobeMenu_Status       = $7EC9F3          ; footer status (0=select prompt, 1=equipped)
 assert WardrobeMenu_Status+1 <= $7ECA00      ; strictly inside $7EC9E1..$7EC9FF before DungeonWeb_BurnedMask ($7ECA00)
+; Safe dungeon room warp state (Menu/menu_debug.asm Bank $6E, shared with Util/item_cheat.asm).
+; Uses 5 volatile bytes ($7EC9F4-$7EC9F8) strictly below DungeonWeb_BurnedMask ($7ECA00).
+DebugMenu_SafeLandMode    = $7EC9F4          ; 0=off, 1/3/5=auto-land phases 0..2, 2/4/6=explicit-XY phases 0..2
+DebugMenu_SafeLandX       = $7EC9F5          ; word: explicit room-local X ($0000..$01FF) when mode=2
+DebugMenu_SafeLandY       = $7EC9F7          ; word: explicit room-local Y ($0000..$01FF) when mode=2
+assert DebugMenu_SafeLandY+2 <= $7ECA00      ; strictly inside $7EC9E1..$7EC9FF before DungeonWeb_BurnedMask ($7ECA00)
 
 ; Burnable doorway webs (Sprites/Objects/dungeon_web.asm). 16-bit per-room
 ; mask across all 320 underworld rooms ($000-$13F) in vanilla-free UNUSED_7EC900
@@ -452,6 +458,22 @@ Portal_CooldownFrame        = $7ECFBC ; 1B: last $1A frame cooldowns ticked
 Portal_ExitDir              = $7ECFBD ; 1B: resolved exit dir (0..3) set by Portal_ResolveExitPos
 Portal_WramV2End            = $7ECFBE
 assert Portal_WramV2End <= $7ED000
+
+; Unified Multi-Directional Minish Portal Engine WRAM ($7ECFBE..$7ECFC9, 12 bytes)
+!MINISH_HOP_WRAM_DEFINED    = 1
+MinishHop_WramStart         = $7ECFBE
+assert MinishHop_WramStart == Portal_WramV2End
+MinishHop_State             = $7ECFBE ; 1B: 0=idle, 1=queued, 2=jumping_flip, 3=windup_spin, 4=post_settle
+MinishHop_Timer             = $7ECFBF ; 1B: state countdown / safety timeout
+MinishHop_TargetX           = $7ECFC0 ; 2B: centered pot/stump target X
+MinishHop_TargetY           = $7ECFC2 ; 2B: centered pot/stump target Y
+MinishHop_Kind              = $7ECFC4 ; 1B: 0=OW stump/portal, 1=UW pot/pad
+MinishHop_AreaStamp         = $7ECFC5 ; 2B: $8A (OW) or RoomIndex (UW)
+MinishHop_OrigDir           = $7ECFC7 ; 1B: Link facing ($2F) prior to spin windup
+MinishHop_SpinPhase         = $7ECFC8 ; 1B: spin sub-step / sparkle phase counter
+MinishHop_FlipActive        = $7ECFC9 ; 1B: 1 while portal jump FeatherFlip/FormAnim flip is active
+MinishHop_WramEnd           = $7ECFCA
+assert MinishHop_WramEnd <= $7ED000
 
 ; Lens of Truth circular HDMA Window 1 (WH0/WH1) Direct HDMA table ($7ED000..$7ED1FF, 512 B)
 ; inside vanilla-free UNUSED_7EC900, strictly after ExtraMask_WramEnd and below $7EE000.
@@ -1524,6 +1546,11 @@ VBlank_LinkAdjusted       = $7E0237 ; 1B: bit0=+$340 (+832B) shortened Link pref
 Slot1_TransferBytes       = $7E0238 ; 2B: requested byte budget for active Slot-1 stage
 Slot1_ArbiterSpare        = $7E023A ; 6B reserved ($7E023A..$7E023F)
 assert Slot1_ArbiterSpare+6 <= $7E0268, "NMI arbiter LowRAM collided with switch_hook ($0268)"
+
+SwitchRam_Start           = $7E0240 ; 32B ($7E0240..$7E025F): D6 minecart switch channels 0..31
+SwitchRam_End             = $7E0260
+assert Slot1_ArbiterSpare+6 <= SwitchRam_Start, "NMI arbiter LowRAM overlapped SwitchRam ($0240)"
+assert SwitchRam_End <= $7E0268, "SwitchRam overlapped switch_hook ($0268)"
 
 Slot1_LaneVramMirror      = $7F5F02 ; 12B ($7F5F02..$7F5F0D): per-owner stage/state mirror
 Slot1_LaneAreaCache       = $7F5F0E ; 12B ($7F5F0E..$7F5F19): per-owner last area/room key

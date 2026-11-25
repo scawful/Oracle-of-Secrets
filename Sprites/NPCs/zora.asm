@@ -226,17 +226,22 @@ Zora_HandleDialogue:
     +
     RTS
   .no_gift
-  LDA.l Crystals : AND.b #$20 : BEQ +++
-    %ShowSolicitedMessage($01A6)
+  if defined("D4_LIVING_WATER_DEFINED")
+    JSL D4Quest_HandleSeaZoraDialogue
+    RTS
+  else
+    LDA.l Crystals : AND.b #$20 : BEQ +++
+      %ShowSolicitedMessage($01A6)
+      JMP +
+    +++
+    LDA.w SprAction, X : BEQ ++
+      %ShowSolicitedMessage($01A5)
     JMP +
-  +++
-  LDA.w SprAction, X : BEQ ++
-    %ShowSolicitedMessage($01A5)
-  JMP +
-  ++
-  %ShowSolicitedMessage($01A4)
-  +
-  RTS
+    ++
+    %ShowSolicitedMessage($01A4)
+    +
+    RTS
+  endif
 }
 
 Sprite_Zora_Draw:

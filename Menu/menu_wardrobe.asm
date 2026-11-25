@@ -716,6 +716,9 @@ assert (pc()-Wardrobe_NamePtrs) == (!WARDROBE_OUTFIT_COUNT*2)
 pulltable
 
 Wardrobe_Bank6CEnd:
+if defined("MINECART_WAVE2_BANK6C")
+  assert pc() <= $6CCA00, "Menu/menu_wardrobe.asm exceeded $6CCA00 (Minecart Wave 2A Bank $6C slice)"
+endif
 assert pc() <= $6D0000, "Menu/menu_wardrobe.asm exceeded Bank $6C slice ($6CC000..$6CFFFF)"
 print "Bank6C Wardrobe End:              ", pc, " (", dec($6D0000-pc()), " B free in slice, used ", dec(Wardrobe_Bank6CEnd-Wardrobe_Bank6CStart), " B)"
 pullpc

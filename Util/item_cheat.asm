@@ -610,20 +610,27 @@ WarpDispatcher:
   JMP .done
 
 .dungeon_fall_warp
-  ; Request $03: Dungeon room fall via native Submode $15 (requires Mode $07)
+  ; Request $03: Safe dungeon room warp via shared DebugMenu_TriggerRoomWarp_Long (requires Mode $07)
   LDA.l MODE : CMP.b #$07 : BEQ .fall_mode_ok
-    LDA.b #$02 : STA.l DBG_WARP_ERROR ; Error 2 = room fall requires Mode $07
+    LDA.b #$02 : STA.l DBG_WARP_ERROR ; Error 2 = room warp requires Mode $07
     LDA.b #$00 : STA.l DBG_WARP_STATUS
                  STA.l DBG_WARP_REQUEST
     JMP .done
 .fall_mode_ok
-  LDA.b $A0 : STA.b $A2
-  LDA.l DBG_WARP_ROOM_LO : STA.b $A0
-  LDA.l DBG_WARP_ROOM_HI : STA.b $A1
-  LDA.b #$20 : STA.b $5C ; Fall animation timer
-  LDA.b #$01 : STA.b $5D ; Falling state
-  STZ.b $EE              ; Reset to floor layer 0
-  LDA.b #$15 : STA.b $11 ; Submode $15: pit/fall room transition
+  LDA.l DBG_WARP_ROOM_LO : STA.l DebugMenu_TargetRoomLo
+  LDA.l DBG_WARP_ROOM_HI : STA.l DebugMenu_TargetRoomHi
+  REP #$20
+  LDA.l DBG_WARP_X_LO : ORA.l DBG_WARP_Y_LO : BEQ .auto_xy
+    LDA.l DBG_WARP_X_LO : STA.l DebugMenu_SafeLandX
+    LDA.l DBG_WARP_Y_LO : STA.l DebugMenu_SafeLandY
+    SEP #$20
+    LDA.b #$02 : STA.l DebugMenu_SafeLandMode
+    BRA .trigger_room
+.auto_xy
+  SEP #$20
+  LDA.b #$01 : STA.l DebugMenu_SafeLandMode
+.trigger_room
+  JSL DebugMenu_TriggerRoomWarp_Long
   LDA.b #$03 : STA.l DBG_WARP_GFX_PENDING
   LDA.b #$02 : STA.l DBG_WARP_STATUS
   LDA.b #$00 : STA.l DBG_WARP_ERROR
@@ -649,7 +656,9 @@ WarpPostTransitionCheck:
 
   SEP #$30
 
-  LDA.l DBG_WARP_GFX_PENDING : BEQ .done
+  LDA.l DBG_WARP_GFX_PENDING : BNE +
+    JMP .done
+  +
   ; Ignore stale pending flag unless a warp is actively in progress
   LDA.l DBG_WARP_STATUS : CMP.b #$02 : BEQ .dispatch
     LDA.b #$00 : STA.l DBG_WARP_GFX_PENDING
@@ -682,6 +691,8 @@ WarpPostTransitionCheck:
 .check_dungeon_fall
   LDA.l MODE : CMP.b #$07 : BNE .done
   LDA.l SUBMODE : BNE .done
+  ; Wait until Module07_15 fade-in completes (INIDISP mirror $13 == $0F)
+  LDA.l $7E0013 : CMP.b #$0F : BNE .done
 
 .complete
   LDA.b #$00 : STA.l DBG_WARP_GFX_PENDING

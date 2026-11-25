@@ -247,6 +247,10 @@
       "source_set": "shared",
       "path": "Dungeons/d4_water_control.asm"
     },
+    "shared:Dungeons/d4_living_water.asm": {
+      "source_set": "shared",
+      "path": "Dungeons/d4_living_water.asm"
+    },
     "shared:Items/special_soaring.asm": {
       "source_set": "shared",
       "path": "Items/special_soaring.asm"
@@ -466,6 +470,10 @@
     "shared:Masks/form_abilities.asm": {
       "source_set": "shared",
       "path": "Masks/form_abilities.asm"
+    },
+    "shared:Masks/minish_portal_engine.asm": {
+      "source_set": "shared",
+      "path": "Masks/minish_portal_engine.asm"
     },
     "shared:Items/abyss_gbc_items_fx.asm": {
       "source_set": "shared",
@@ -3977,6 +3985,29 @@
       "aliases": []
     },
     {
+      "id": "d4_living_water_bank6f",
+      "owner": "D4 Zora Temple Living Water Engine & Warden Bank $6F Offload (Dungeons/d4_living_water.asm, $6FC000-$6FFFFF)",
+      "space": "snes_rom",
+      "base": 7323648,
+      "size": 16384,
+      "status": "shared",
+      "condition": {
+        "DISABLE_DUNGEON": 0
+      },
+      "lifetime": "Read-only 65816 Bank $6F tail slice ($6FC000-$6FFFFF, inside ColorSub reclaimed banks $6E-$7D, after AbyssGbcEnm <= $6FA7F2). Zero Bank $2B/$2C/$50 bloat.",
+      "reset": "Bounded by assert pc() <= $700000.",
+      "save": "Uses free WaterGateStates ($7EF411) bits $20/$40/$80 when ENABLE_D4_LIVING_WATER_ROOMS=1.",
+      "provenance": [
+        "shared:Dungeons/d4_living_water.asm"
+      ],
+      "anchors": [
+        "org $6FC000 ; @manifest-org-bank=$6F",
+        "D4LivingWater_Bank6FStart:",
+        "D4LivingWater_Bank6FEnd:"
+      ],
+      "aliases": []
+    },
+    {
       "id": "SlingshotBowFlags",
       "owner": "Conn's Slingshot -> Full Bow progression bitfield (Items/slingshot.asm)",
       "space": "save_buffer",
@@ -5050,6 +5081,43 @@
       "binding": {
         "source": "shared:Core/symbols.asm",
         "symbol": "D3Prison_ExitMessage",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "minish_portal_hop_wram_7ecfbe",
+      "owner": "Unified Multi-Directional Minish Portal Engine WRAM ($7ECFBE-$7ECFC9)",
+      "space": "wram",
+      "base": 8310718,
+      "size": 12,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 12-byte WRAM block inside UNUSED_7EC900 immediately after Portal_WramV2End ($7ECFBE): MinishHop_State ($7ECFBE), MinishHop_Timer ($7ECFBF), MinishHop_TargetX ($7ECFC0..$7ECFC1), MinishHop_TargetY ($7ECFC2..$7ECFC3), MinishHop_Kind ($7ECFC4), MinishHop_AreaStamp ($7ECFC5..$7ECFC6), MinishHop_OrigDir ($7ECFC7), MinishHop_SpinPhase ($7ECFC8), MinishHop_FlipActive ($7ECFC9).",
+      "reset": "Cleared by StartupMasks, FormAbilities_ClearAll, and automatically on area/room/module change.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Masks/minish_portal_engine.asm",
+        "shared:Masks/form_abilities.asm"
+      ],
+      "aliases": [
+        "MinishHop_State             = $7ECFBE",
+        "MinishHop_Timer             = $7ECFBF",
+        "MinishHop_TargetX           = $7ECFC0",
+        "MinishHop_TargetY           = $7ECFC2",
+        "MinishHop_Kind              = $7ECFC4",
+        "MinishHop_AreaStamp         = $7ECFC5",
+        "MinishHop_OrigDir           = $7ECFC7",
+        "MinishHop_SpinPhase         = $7ECFC8",
+        "MinishHop_FlipActive        = $7ECFC9"
+      ],
+      "anchors": [
+        "MinishHop_WramStart         = $7ECFBE",
+        "MinishHop_WramEnd           = $7ECFCA"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "MinishHop_State",
         "bank00_mirror": false
       }
     }

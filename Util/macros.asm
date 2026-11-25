@@ -49,6 +49,9 @@ endif
 ; Default 0 while live $027 has 222 tiles and yaze (water_fill_zone.cc) serializes db counts;
 ; enable (=1) alongside the yaze dw writer when a >255-tile $027 basin lands.
 !ENABLE_WATER_FILL_16BIT_COUNT       = 0
+; D4 Living Water room-layout-coupled runtime hooks ($036/$037/$038/$045).
+; Pure Bank $6F mechanics/Boss/Baby/Quest code stays active; room hooks stay off until Wave 5 layouts land.
+!ENABLE_D4_LIVING_WATER_ROOMS       = 0
 !ENABLE_MINECART_CART_SHUTTERS       = 0
 ; Qualified Room97 Bombchu target; tag39/AF binding remains required.
 !ENABLE_D6_CHU_GATE_97              = 1

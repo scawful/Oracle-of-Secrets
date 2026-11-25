@@ -38,6 +38,9 @@ if not(defined("FEATHER_FLIP_WRAM_DEFINED"))
   FeatherFlip_Dir    = $7FF3F8
   FeatherFlip_Active = $7FF3F9
 endif
+if not(defined("MINISH_HOP_WRAM_DEFINED"))
+  MinishHop_FlipActive = $7ECFC9
+endif
 
 !FEATHER_KORL_MOUNTED = $7FF3D4
 !FEATHER_KORL_MARKER  = $7FF3E2
@@ -137,6 +140,11 @@ LinkItem_JumpFeather:
 
     ; Arm Minish Cap somersault flip (16-bit MC Link only; GBC/Masks/Mounts bypass!)
     JSR FeatherFlip_Start
+if defined("MINECART_WAVE2_BANK6C")
+    LDA.b $35 : BEQ .no_cart_dismount
+      JSL Minecart_OnPlayerFeatherJump
+    .no_cart_dismount
+endif
   .cant_use_it
   RTL
 }
@@ -178,6 +186,7 @@ FeatherFlip_Clear:
   LDA.b #$00
   STA.l FeatherFlip_Timer
   STA.l FeatherFlip_Active
+  STA.l MinishHop_FlipActive
   LDA.b #$FF : STA.l !FlipRoll_UploadedTag
   RTS
 }
@@ -209,7 +218,9 @@ FeatherFlip_ContextEligible:
   ; Active Roc's Feather jump state only (not swimming, not pit, not damage recoil, not bouncing)
   LDA.b $5D : CMP.b #$02 : BNE .no_early ; LinkState_Recoil
   LDA.b $4D : CMP.b #$02 : BNE .no_early ; ledge-hop / feather jump substate
-  LDA.l $7E02C6 : BNE .no_early          ; touchdown bounce started -> flip done
+  LDA.l MinishHop_FlipActive : BNE .skip_02c6
+    LDA.l $7E02C6 : BNE .no_early        ; touchdown bounce started -> flip done
+  .skip_02c6
   LDA.b $5B : BNE .no_early              ; falling into pit
   LDA.l $7E0345 : BNE .no_early          ; deep water flag
   LDA.l InCutScene : BNE .no_early       ; cutscene active
@@ -264,6 +275,21 @@ FeatherFlip_Start:
 
   .ineligible
   JMP FeatherFlip_Clear
+}
+
+; External JSL entry for Minish Portal somersault flip (M=8, X=8; preserves X, Y, DBR).
+FeatherFlip_StartExternal:
+{
+  LDA.b #$01 : STA.l MinishHop_FlipActive
+  JSR FeatherFlip_Start
+  RTL
+}
+
+; External JSL entry to disarm somersault flip cleanly (M=8, X=8; preserves X, Y, DBR).
+FeatherFlip_ClearExternal:
+{
+  JSR FeatherFlip_Clear
+  RTL
 }
 
 ; Maps (FeatherFlip_Dir, FeatherFlip_Timer) -> FeatherFlip_Frame (0..14).

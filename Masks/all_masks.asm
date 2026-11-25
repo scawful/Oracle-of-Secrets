@@ -179,9 +179,9 @@ assert pc() <= $620000, "Farore Form exceeded Bank $61"
 print "End of Masks/farore_form.asm      ", pc
 
 pushpc
-; Shrine of Origins ($05 <-> $F7) runtime: exclusive Bank $62 low half ($628000..$62BFFF).
+; Shrine of Origins ($05 <-> $F7) & Unified Minish Portal Engine: exclusive Bank $62 low half ($628000..$62BFFF).
 org $628000 ; @manifest-org-bank=$62
-  incsrc "Masks/minish_shrine_pots.asm"
+  incsrc "Masks/minish_portal_engine.asm"
   incsrc "Masks/shrine_origins.asm"
   incsrc "Sprites/NPCs/shrine_caretaker.asm"
 assert pc() <= $62C000, "Shrine of Origins exceeded Bank $62 low half ($628000-$62BFFF)"

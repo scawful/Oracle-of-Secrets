@@ -103,8 +103,8 @@ SwitchTrack_ResolveTile:
 ; 2 = BottomRight -> BottomLeft
 ; 3 = BottomLeft -> TopLeft
 
-; The state of each switch. Up to $0250 used which is all free ram.
-SwitchRam = $0230
+; The state of each switch: 32B ($0240..$025F) strictly after NmiArbiter ($022C..$023F) and before switch_hook ($0268).
+SwitchRam = $0240
 
 Sprite_RotatingTrack_Main:
 {

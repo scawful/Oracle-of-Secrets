@@ -279,7 +279,8 @@ Overworld_ClampScrollTarget:
   BPL .clamp
 
   .keep_scrolling
-  LDA.w #$0001                    ; Z=0 -> continue scrolling
+  LDA.b $00
+  CMP.w $0610, Y                  ; preserve camera coord A (for $02ABE5 AND #$0F) with Z=0
   RTL
 
   .clamp

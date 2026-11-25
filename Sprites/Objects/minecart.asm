@@ -143,6 +143,11 @@ assert MenuScrollLevelV >= $7E0000+!MinecartCurrent+$02 || SongTintColor < $7E00
 !MinecartTrailingPoints = SprMiscE
 ; Set only when boarding south from the two-way yard platform.
 !MinecartLeavingYardStop = SprMiscD
+; SprMiscG mode values: 0 = idle/riding, 1 = lifted/tossed, 2 = empty coasting.
+!MinecartCoastFlag = $02
+; Mirrors Masks/all_masks.asm (!CurrentMask is defined after Sprites/).
+!Minecart_CurrentMask = $02B2
+!MINECART_WAVE2_BANK6C = 1
 
 ; =========================================================
 ; Collision setup:
@@ -308,8 +313,8 @@ Minecart_SetStartFromStopTile:
   LDA.w SprX, X : AND #$F8 : STA.b $02
   LDA.w SprXH, X           : STA.b $03
 
-  ; Fetch tile attributes based on current coordinates
-  LDA.b #$00 : JSL Sprite_GetTileAttr
+  ; Fetch tile attributes based on current coordinates and active floor plane
+  LDA.w SprFloor, X : JSL Sprite_GetTileAttr
 
   ; Set our starting direction based on the stop tile we are on.
   ; This means minecarts should always be placed on top of a stop tile.
@@ -491,9 +496,11 @@ Sprite_Minecart_Main:
   Minecart_MoveNorth:
   {
     %PlayAnimation(2,3,8)
-    JSR InitMovement
-
     LDA.b #-!MinecartSpeed : STA.w SprYSpeed, X
+    LDA.w SprMiscG, X : CMP.b #!MinecartCoastFlag : BEQ Minecart_MoveNorth_Coast
+    JSL Minecart_TryMidRideFeatherJump : BCS Minecart_MoveNorth_Coast
+
+    JSR InitMovement
     JSR D6Cart_ApproachSpeed
 
     JSL Sprite_MoveVert
@@ -512,6 +519,12 @@ Sprite_Minecart_Main:
     JSR HandleTileDirections
 
     RTS
+
+    Minecart_MoveNorth_Coast:
+    JSR D6Cart_ApproachSpeed
+    JSL Sprite_MoveVert
+    JSR HandleTileDirections
+    RTS
   }
 
   ; -------------------------------------------------------
@@ -519,9 +532,11 @@ Sprite_Minecart_Main:
   Minecart_MoveEast:
   {
     %PlayAnimation(0,1,8)
-    JSR InitMovement
-
     LDA.b #!MinecartSpeed : STA.w SprXSpeed, X
+    LDA.w SprMiscG, X : CMP.b #!MinecartCoastFlag : BEQ .coast
+    JSL Minecart_TryMidRideFeatherJump : BCS .coast
+
+    JSR InitMovement
     JSR D6Cart_HaulSpeed
 
     JSL Sprite_MoveHoriz
@@ -534,6 +549,12 @@ Sprite_Minecart_Main:
     JSR HandleTileDirections
 
     RTS
+
+    .coast
+    JSR D6Cart_HaulSpeed
+    JSL Sprite_MoveHoriz
+    JSR HandleTileDirections
+    RTS
   }
 
   ; -------------------------------------------------------
@@ -541,9 +562,11 @@ Sprite_Minecart_Main:
   Minecart_MoveSouth:
   {
     %PlayAnimation(2,3,8)
-    JSR InitMovement
-
     LDA.b #!MinecartSpeed : STA.w SprYSpeed, X
+    LDA.w SprMiscG, X : CMP.b #!MinecartCoastFlag : BEQ Minecart_MoveSouth_Coast
+    JSL Minecart_TryMidRideFeatherJump : BCS Minecart_MoveSouth_Coast
+
+    JSR InitMovement
 
     JSL Sprite_MoveVert
 
@@ -561,6 +584,11 @@ Sprite_Minecart_Main:
     JSR HandleTileDirections
 
     RTS
+
+    Minecart_MoveSouth_Coast:
+    JSL Sprite_MoveVert
+    JSR HandleTileDirections
+    RTS
   }
 
   ; -------------------------------------------------------
@@ -568,9 +596,11 @@ Sprite_Minecart_Main:
   Minecart_MoveWest:
   {
     %PlayAnimation(0,1,8)
-    JSR InitMovement
-
     LDA.b #-!MinecartSpeed : STA.w SprXSpeed, X
+    LDA.w SprMiscG, X : CMP.b #!MinecartCoastFlag : BEQ .coast
+    JSL Minecart_TryMidRideFeatherJump : BCS .coast
+
+    JSR InitMovement
     JSR D6Cart_HaulSpeed
 
     JSL Sprite_MoveHoriz
@@ -583,12 +613,21 @@ Sprite_Minecart_Main:
     JSR HandleTileDirections
 
     RTS
+
+    .coast
+    JSR D6Cart_HaulSpeed
+    JSL Sprite_MoveHoriz
+    JSR HandleTileDirections
+    RTS
   }
 
   ; -------------------------------------------------------
   ; 0x06
   Minecart_Release:
   {
+    LDA.w SprMiscG, X : CMP.b #!MinecartCoastFlag : BNE .normal_release
+      STZ.w SprTimerD, X
+    .normal_release
     JSR StopCart
     LDA.w SprTimerD, X : BNE .not_ready
       LDA #$40 : STA.w SprTimerA, X
@@ -697,6 +736,12 @@ HandlePlayerCameraAndMoveCart:
 
 StopCart:
 {
+  ; Empty coasting carts already dismounted Link; never touch player state.
+  LDA.w SprMiscG, X : CMP.b #!MinecartCoastFlag : BNE .check_owner
+    STZ.w SprMiscG, X
+    LDA.w SprDefl, X : AND.b #$7F : STA.w SprDefl, X
+    BRA .stop_sprite
+  .check_owner
   ; A releasing cart can overlap another parked cart. Only clear the
   ; shared riding state if Link is unmounted or this slot owns the ride.
   LDA.b !LinkInCart : BEQ .release_player
@@ -843,6 +888,9 @@ Minecart_SetDirectionWest:
 
 HandleTileDirections:
 {
+  LDA.w SprMiscG, X : CMP.b #!MinecartCoastFlag : BNE .check_player_on
+    JMP .coasting_tile_directions
+  .check_player_on
   ; If the cart got disconnected from the player, release them.
   JSR CheckIfPlayerIsOn : BCS .player_on_cart
     %GotoAction(6) ; Minecart_Release
@@ -862,8 +910,8 @@ HandleTileDirections:
   LDA.w SprX, X : AND #$F8 : STA.b $02
   LDA.w SprXH, X           : STA.b $03
 
-  ; Fetch tile attributes based on current coordinates
-  LDA.b #$00 : JSL Sprite_GetTileAttr
+  ; Fetch tile attributes based on current coordinates and active floor plane
+  LDA.w SprFloor, X : JSL Sprite_GetTileAttr
 
   ; Keep a chosen B6 turn until the cart leaves the crossing.
   LDA.w SPRTILE : CMP.b #$B6 : BEQ .same_intersection
@@ -904,6 +952,52 @@ HandleTileDirections:
   .noSwitch
 
   .done
+  RTS
+
+  .coasting_tile_directions
+  JSL Minecart_CheckCoastingBounds : BCC .coast_in_bounds
+    JSR StopCart
+    %SetTimerA($40)
+    LDA.w SprMiscB, X : AND.b #$01 : BNE .coast_park_horiz
+      %GotoAction(1) ; Minecart_WaitVert
+      RTS
+    .coast_park_horiz
+    %GotoAction(0) ; Minecart_WaitHoriz
+    RTS
+  .coast_in_bounds
+  ; Protect any cart Link may currently be riding while coasting corners/docking run.
+  LDA.b $2F : PHA
+  LDA.w !MinecartDirectionCache : PHA
+  REP #$20
+  LDA.w !MinecartCurrent : PHA
+  SEP #$20
+
+  JSR D6Yard_UpdateTrailingPoints
+  JSR Minecart_CheckOtherCartCollision : BCS .coast_restore
+
+  LDA.w SprY, X : AND #$F8 : STA.b $00
+  LDA.w SprYH, X           : STA.b $01
+  LDA.w SprX, X : AND #$F8 : STA.b $02
+  LDA.w SprXH, X           : STA.b $03
+  LDA.w SprFloor, X : JSL Sprite_GetTileAttr
+
+  LDA.w SPRTILE : CMP.b #$B6 : BEQ .coast_same_intersection
+    STZ.w !MinecartJunctionLatch, X
+  .coast_same_intersection
+
+  JSR CheckForOutOfBounds : BCS .coast_round
+  JSR CheckForStopTiles : BCS .coast_round
+  JSR CheckForCornerTiles : BCS .coast_round
+  JSR HandleDynamicSwitchTileDirections : BCC .coast_restore
+  .coast_round
+  JSR RoundCoords
+
+  .coast_restore
+  REP #$20
+  PLA : STA.w !MinecartCurrent
+  SEP #$20
+  PLA : STA.w !MinecartDirectionCache
+  PLA : STA.b $2F
   RTS
 }
 
@@ -975,10 +1069,13 @@ CheckForStopTiles:
   JSR Minecart_SetDirectionNorth
 
   .go_vert
+    LDA.w SprMiscG, X : PHA
     %SetTimerA($40)
     JSR StopCart
     %GotoAction(1) ; Minecart_WaitVert
-    JSL Link_ResetProperties_A
+    PLA : CMP.b #!MinecartCoastFlag : BEQ .skip_reset_v
+      JSL Link_ResetProperties_A
+    .skip_reset_v
 
     SEC
     RTS
@@ -995,10 +1092,13 @@ CheckForStopTiles:
   JSR Minecart_SetDirectionEast
 
   .go_horiz
+    LDA.w SprMiscG, X : PHA
     %SetTimerA($40)
     JSR StopCart
     %GotoAction(0) ; Minecart_WaitHoriz
-    JSL Link_ResetProperties_A
+    PLA : CMP.b #!MinecartCoastFlag : BEQ .skip_reset_h
+      JSL Link_ResetProperties_A
+    .skip_reset_h
 
     SEC
     RTS
@@ -1437,14 +1537,16 @@ CheckTrackSpritePresence:
 }
 
 ; A single B press must not board multiple overlapping carts.
-; SEC if Link is unmounted and overlapping this cart.
+; SEC if Link is unmounted, not on a different floor plane, cart is idle, and overlapping.
 CheckIfPlayerCanBoard:
 {
-  LDA.b !LinkInCart : BEQ .unmounted
-    CLC
-    RTS
-  .unmounted
-  JMP CheckIfPlayerIsOn
+  LDA.b !LinkInCart : BNE .cant_board
+  LDA.w SprMiscG, X : BNE .cant_board
+  LDA.w SprFloor, X : CMP.b $EE : BNE .cant_board
+    JMP CheckIfPlayerIsOn
+  .cant_board
+  CLC
+  RTS
 }
 
 ; SEC if player is overlapping the sprite
@@ -1487,7 +1589,8 @@ Minecart_HasOtherCartAtCoords:
   LDA.w SprType, Y : CMP.b #Sprite_Minecart : BNE .next
   LDA.w SprAction, Y : CMP.b #$07 : BEQ .next
   LDA.w SprFloor, Y : CMP.b $05 : BNE .next
-  LDA.w SprMiscG, Y : ORA.w SprHeight, Y : BNE .next
+  LDA.w SprMiscG, Y : CMP.b #$01 : BEQ .next
+  LDA.w SprHeight, Y : BNE .next
 
   LDA.w SprYH, Y : XBA : LDA.w SprY, Y
   REP #$20
@@ -1530,7 +1633,8 @@ Minecart_CheckOtherCartCollision:
   LDA.w SprType, Y : CMP.b #Sprite_Minecart : BNE .next_near
   LDA.w SprAction, Y : CMP.b #$07 : BEQ .next_near
   LDA.w SprFloor, Y : CMP.b $05 : BNE .next_near
-  LDA.w SprMiscG, Y : ORA.w SprHeight, Y : BNE .next_near
+  LDA.w SprMiscG, Y : CMP.b #$01 : BEQ .next_near
+  LDA.w SprHeight, Y : BNE .next_near
 
   LDA.w SprYH, Y : XBA : LDA.w SprY, Y
   REP #$20
@@ -1561,7 +1665,7 @@ Minecart_CheckOtherCartCollision:
     SEP #$20
     JSR Minecart_SetDirectionSouth
     %GotoAction(4)
-    BRA .bounced
+    JMP .bounced
 
 .not_north
   CMP.b #$01 : BNE .not_east
@@ -1677,7 +1781,7 @@ Minecart_HandleToss:
 
 Minecart_HandleTossedCart:
 {
-  LDA.w SprMiscG, X : BEQ .not_tossed
+  LDA.w SprMiscG, X : CMP.b #$01 : BNE .not_tossed
     LDA.w SprHeight, X : BEQ .low_enough
       DEC.w SprHeight, X
       RTS
@@ -1699,7 +1803,7 @@ if !ENABLE_MINECART_LIFT_TOSS
     LDA.w SprYH, X             : STA.b $01
     LDA.w SprX, X : AND.b #$F8 : STA.b $02
     LDA.w SprXH, X             : STA.b $03
-    LDA.b #$00 : JSL Sprite_GetTileAttr
+    LDA.w SprFloor, X : JSL Sprite_GetTileAttr
 
     LDA.w SPRTILE
     CMP.b #$B7 : BEQ .toss_goSouth
@@ -2215,5 +2319,183 @@ RoomTag_ShutterDoorRequiresCart:
   .no_cart
   JML $01CC5A
 }
+
+; =========================================================
+; Wave 2A Mechanics (Bank $6C slice $6CCA00..$6CCFFF)
+; =========================================================
+
+pushpc
+org $6CCA00 ; @manifest-org-bank=$6C
+Minecart_Wave2A_Bank6CStart:
+
+; Active mid-ride Roc's Feather jump/flip out of a moving minecart.
+; Entry: M=8, X=8, X = active minecart sprite slot.
+; Exit:  M=8, X=8, X & DBR preserved; SEC if Link jumped out (cart coasts), CLC otherwise.
+Minecart_TryMidRideFeatherJump:
+{
+  PHB
+  LDA.b #$00 : PHA : PLB ; mirror LowRAM for .w sprite reads and LinkItem_JumpFeather ($02C7/$0340)
+
+  LDA.b !LinkInCart : BEQ .no
+  TXA : CMP.w !MinecartCurrent : BNE .no
+  LDA.b $46 : ORA.b $6C : BNE .no ; already jumping/recoiling or in doorway
+  LDA.l RocsFeather : BEQ .no
+
+  ; Check Y press ($F4 & $40) when Y holds Roc's Feather ($11) in eligible form.
+  LDA.b $F4 : AND.b #$40 : BEQ .check_x
+    LDA.w !Minecart_CurrentMask : CMP.b #$0D : BEQ .check_x ; FD Y belongs to Astral Helix Tempest
+    LDA.w $0202 : CMP.b #$11 : BEQ .fire
+
+  .check_x
+  ; Check X press ($F6 & $40) when dual bindings have Roc's Feather ($11) on X.
+  LDA.b $F6 : AND.b #$40 : BEQ .no
+  LDA.w !Minecart_CurrentMask : CMP.b #$0D : BNE .x_mask_ok
+    LDA.w $02E4 : BNE .no ; FD Phase 1 cyclone lock
+  .x_mask_ok
+  LDA.l ItemBindingSavedVersion : CMP.b #$01 : BNE .no
+  LDA.l ItemBindingSavedX : CMP.b #$11 : BEQ .fire
+
+  .no
+  PLB
+  CLC
+  RTL
+
+  .fire
+  ; Release shared rider state while switching this cart into empty coasting mode.
+  STZ.b !LinkInCart
+  STZ.w LinkSomaria
+  REP #$20
+  STZ.w !MinecartCurrent
+  SEP #$20
+  STZ.b $30 : STZ.b $31
+  STZ.w DragYL : STZ.w DragYH
+  STZ.w DragXL : STZ.w DragXH
+
+  ; Sync Link's floor plane to the cart before takeoff (0 = BG1, 1 = BG2).
+  LDA.w SprFloor, X : STA.b $EE
+
+  LDA.b #!MinecartCoastFlag : STA.w SprMiscG, X
+  LDA.w SprDefl, X : ORA.b #$80 : STA.w SprDefl, X ; keep running offscreen until docking
+  LDA.b #$24 : STA.w SprTimerA, X
+
+  ; Link_ResetSwimmingState / FeatherFlip_Start must not clobber cart slot X.
+  PHX : PHY
+  JSL LinkItem_JumpFeather
+  PLY : PLX
+
+  ; If no D-pad direction was held, impart forward cart momentum (+-$14) along SprMiscB.
+  LDA.b $F0 : AND.b #$0F : BNE .done_vel
+    LDA.w SprMiscB, X
+    BEQ .vel_north
+    CMP.b #$01 : BEQ .vel_east
+    CMP.b #$02 : BEQ .vel_south
+      LDA.b #$EC : STA.b $28 ; West (-$14)
+      BRA .done_vel
+    .vel_north
+      LDA.b #$EC : STA.b $27 ; North (-$14)
+      BRA .done_vel
+    .vel_east
+      LDA.b #$14 : STA.b $28 ; East (+$14)
+      BRA .done_vel
+    .vel_south
+      LDA.b #$14 : STA.b $27 ; South (+$14)
+
+  .done_vel
+  PLB
+  SEC
+  RTL
+}
+
+; Return SEC if an empty coasting cart is within 20 px of the current 512x512 room border
+; so it docks cleanly instead of coasting off-screen without transitioning Link.
+; Entry: M=8, X=8, X = minecart sprite slot.
+; Exit:  M=8, X=8, X & DBR preserved.
+Minecart_CheckCoastingBounds:
+{
+  PHB
+  LDA.b #$00 : PHA : PLB
+
+  LDA.w SprXH, X : XBA : LDA.w SprX, X
+  REP #$20
+  AND.w #$01FF
+  CMP.w #$0014 : BCC .out
+  CMP.w #$01EC : BCS .out
+
+  SEP #$20
+  LDA.w SprYH, X : XBA : LDA.w SprY, X
+  REP #$20
+  AND.w #$01FF
+  CMP.w #$0014 : BCC .out
+  CMP.w #$01EC : BCS .out
+
+  SEP #$20
+  PLB
+  CLC
+  RTL
+
+  .out
+  SEP #$20
+  PLB
+  SEC
+  RTL
+}
+
+; Called from LinkItem_JumpFeather whenever Link fires Roc's Feather (Y or X)
+; during Player_Main while !LinkInCart != 0. Cleanly dismounts Link before
+; Sprite_Minecart_Long runs so the cart coasts unmounted on that very frame.
+; Entry/Exit: M=8, X=8, preserves X, Y, DBR.
+Minecart_OnPlayerFeatherJump:
+{
+  PHB : PHX : PHY
+  LDA.b #$00 : PHA : PLB ; mirror LowRAM for .w sprite reads and Drag* clears
+
+  LDA.b !LinkInCart : BEQ .done
+  LDX.w !MinecartCurrent
+
+  ; Always clear rider attachment and stale drag accumulators.
+  STZ.b !LinkInCart
+  STZ.w LinkSomaria
+  REP #$20
+  STZ.w !MinecartCurrent
+  SEP #$20
+  STZ.b $30 : STZ.b $31
+  STZ.w DragYL : STZ.w DragYH
+  STZ.w DragXL : STZ.w DragXH
+
+  CPX.b #$10 : BCS .done
+  LDA.w SprFloor, X : STA.b $EE
+
+  ; Only transition into empty coasting if cart slot X is currently moving (Act 2..5).
+  LDA.w SprAction, X : CMP.b #$02 : BCC .done
+  CMP.b #$06 : BCS .done
+  LDA.b #!MinecartCoastFlag : STA.w SprMiscG, X
+  LDA.w SprDefl, X : ORA.b #$80 : STA.w SprDefl, X ; keep running offscreen until docking
+  LDA.b #$24 : STA.w SprTimerA, X
+
+  ; If no D-pad direction was held, impart forward cart momentum (+-$14) along SprMiscB.
+  LDA.b $F0 : AND.b #$0F : BNE .done
+    LDA.w SprMiscB, X
+    BEQ .vel_north
+    CMP.b #$01 : BEQ .vel_east
+    CMP.b #$02 : BEQ .vel_south
+      LDA.b #$EC : STA.b $28 ; West (-$14)
+      BRA .done
+    .vel_north
+      LDA.b #$EC : STA.b $27 ; North (-$14)
+      BRA .done
+    .vel_east
+      LDA.b #$14 : STA.b $28 ; East (+$14)
+      BRA .done
+    .vel_south
+      LDA.b #$14 : STA.b $27 ; South (+$14)
+
+  .done
+  PLY : PLX : PLB
+  RTL
+}
+
+Minecart_Wave2A_Bank6CEnd:
+assert pc() <= $6CD000, "Minecart Wave 2A Bank $6C routines exceeded $6CCFFF"
+pullpc
 
 ; =========================================================

@@ -23,8 +23,13 @@ DiveGate_IsRoom:
   PHA
   LDA.b $1B : BEQ .no
   LDA.b $A1 : BNE .no
-  LDA.b $A0 : CMP.b #$44 : BNE .no
+  LDA.b $A0
+if !ENABLE_D4_LIVING_WATER_ROOMS == 1
+  CMP.b #$37 : BEQ .yes
+endif
+  CMP.b #$44 : BNE .no
   LDA.b $AE : CMP.b #$39 : BNE .no  ; inert until room 0x44 has tag1 0x39
+  .yes
   PLA : SEC : RTL
   .no
   PLA : CLC : RTL
@@ -99,8 +104,10 @@ DiveGate_ApplyRoomCollision:
 !RootCurtainOverhead = $7E0ABA   ; UNUSED_7E0ABA (Core/ram.asm)
 
 ; Zora resurface guard, JSL from Masks/zora_mask.asm .dungeon_resurface.
-; Carry set: Y may surface here. In room 0x44 only when the map-b cell
-; under Link is deep water (08). Elsewhere, not under a root curtain.
+; Carry set: Y may surface here.
+; Room 0x37 (when ENABLE_D4_LIVING_WATER_ROOMS): blocked under DiveGate barrier (Map B == $02).
+; Room 0x44: allowed only when Map B cell under Link is deep water ($08).
+; Elsewhere: allowed when not under a root curtain.
 ; Preserves X, Y, DBR; A is clobbered.
 DiveGate_CanSurface:
 {
@@ -111,13 +118,23 @@ DiveGate_CanSurface:
     PLP : CLC
     BRA .exit
   .gate_room
-  REP #$10
+  SEP #$20 : REP #$10
   PEA.w $7F7F : PLB : PLB
   JSR DiveGate_ProbeIndex
+if !ENABLE_D4_LIVING_WATER_ROOMS == 1
+  LDA.l $7E00A0 : CMP.b #$37 : BNE .check44
+    LDA.w $3000,Y : CMP.b #$02 : BNE .allow
+    BRA .deny
+  .check44
+endif
   LDA.w $3000,Y : CMP.b #$08 : BEQ .allow
+  .deny
     PLP : CLC
     BRA .exit
   .allow
+if !ENABLE_D4_LIVING_WATER_ROOMS == 1 && defined("D4_LIVING_WATER_DEFINED")
+  JSL D4DiveZone_CanSurface : BCC .deny
+endif
   PLP : SEC
   .exit
   PLY : PLX : PLB
@@ -179,3 +196,46 @@ DiveGate_Room44_Dive:
   dw $0D2D : db $02
   dw $0D2E : db $02
   dw $FFFF
+
+; Room $37 spillway submerged barrier at x=40..41, y=52..59.
+; Normal / Flippers: Map B (x=40..41, y=52..59) stays solid wall $02.
+; Zora dive ($0AAB != 0): Map A underpass (x=40..41, y=54..58) stays open $00.
+; Entry from D4Water_Tick: any M/X, preserves P, A, X, Y, DBR.
+DiveGate_Room37_Tick:
+{
+  PHB : PHP : REP #$10 : PHX : PHY
+  SEP #$20
+  PEA.w $7F7F : PLB : PLB
+  LDX.w #$3D28                  ; Map B x=40 y=52
+  LDY.w #$0008                  ; 8 rows: y=52..59 (seals down to south wall)
+  .row_b
+    LDA.b #$02
+    STA.w $0000,X : STA.w $0001,X
+    REP #$21
+    TXA : ADC.w #$0040 : TAX
+    SEP #$20
+    DEY : BNE .row_b
+
+  LDX.w #$2DA8                  ; Map A x=40 y=54
+  LDY.w #$0005                  ; 5 rows: y=54..58 (underpass passable when diving)
+  .row_a
+    LDA.b #$00
+    STA.w $0000,X : STA.w $0001,X
+    REP #$21
+    TXA : ADC.w #$0040 : TAX
+    SEP #$20
+    DEY : BNE .row_a
+
+  LDA.l $7E0AAB : BEQ .show
+  JSR DiveGate_ProbeIndex
+  LDA.w $3000,Y : CMP.b #$02 : BNE .show
+    LDA.b #$0C : STA.b $4B
+    BRA .exit
+  .show
+  LDA.b $4B : CMP.b #$0C : BNE .exit
+    STZ.b $4B
+  .exit
+  REP #$10
+  PLY : PLX : PLP : PLB
+  RTL
+}

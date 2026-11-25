@@ -360,6 +360,41 @@ FileSelect_SelectSlotLinkSprite:
   ORA.b #$40 : STA.w $0807, X
   RTL
 }
+
+LinkState_GameboyForm:
+{
+  SEP #$30
+  ; Cosmetic world transitions must preserve any active mask/mount form.
+  LDA.w !CurrentMask : BEQ +
+  CMP.b #$06 : BEQ +
+if defined("MERMAID_FORM_DEFINED")
+  CMP.b #$0E : BEQ +
+endif
+    BRA .return
+  +
+  LDA $02B2 : CMP.b #$06 : BEQ .already_gbc
+if defined("MERMAID_FORM_DEFINED")
+              CMP.b #$0E : BEQ .already_gbc
+endif
+    LDA.l SavedWorld : BEQ .return ; not in dark world
+      .transform
+      JSL PlayerTransform
+      LDA #$3B : STA $BC   ; change link's sprite
+      LDA #$06 : STA $02B2
+      JSL UpdateGbcPalette|$800000
+      BRA .return
+
+  .already_gbc
+  LDA.l SavedWorld : BNE .return ; still in the Abyss (MirrorWarp_PearllessArrival set the form)
+  JSL PlayerTransform
+  LDA #$10 : STA $BC
+  STZ $02B2
+  JSL Palette_ArmorAndGloves
+  .return
+  JSL ShieldWorld_SyncBoth
+  JSL $07F1E6
+  RTL
+}
 assert pc() <= $3BF400, "GBC form exceeded Bank $3B limit before $3BF400"
 
 ; FileSelect_InitializeGFX (Intro_InitializeSRAMWRAM call)
@@ -396,40 +431,3 @@ org $07AB09 : JSL MirrorWarp_PearllessArrival|$800000 : NOP #4 ; @hook module=Ma
 
 ; Module07_Underworld
 org $0287A4 : JSL LinkState_GameboyInDungeonEntrance|$800000 ; @hook module=Masks name=LinkState_GameboyInDungeonEntrance kind=jsl target=LinkState_GameboyInDungeonEntrance
-
-pullpc
-LinkState_GameboyForm:
-{
-  SEP #$30
-  ; Cosmetic world transitions must preserve any active mask/mount form.
-  LDA.w !CurrentMask : BEQ +
-  CMP.b #$06 : BEQ +
-if defined("MERMAID_FORM_DEFINED")
-  CMP.b #$0E : BEQ +
-endif
-    BRA .return
-  +
-  LDA $02B2 : CMP.b #$06 : BEQ .already_gbc
-if defined("MERMAID_FORM_DEFINED")
-              CMP.b #$0E : BEQ .already_gbc
-endif
-    LDA.l SavedWorld : BEQ .return ; not in dark world
-      .transform
-      JSL PlayerTransform
-      LDA #$3B : STA $BC   ; change link's sprite
-      LDA #$06 : STA $02B2
-      JSL UpdateGbcPalette|$800000
-      BRA .return
-
-  .already_gbc
-  LDA.l SavedWorld : BNE .return ; still in the Abyss (MirrorWarp_PearllessArrival set the form)
-  JSL PlayerTransform
-  LDA #$10 : STA $BC
-  STZ $02B2
-  JSL Palette_ArmorAndGloves
-  .return
-  JSL ShieldWorld_SyncBoth
-  JSL $07F1E6
-  RTL
-}
-pushpc
