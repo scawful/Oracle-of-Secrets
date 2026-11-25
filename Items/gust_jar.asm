@@ -2055,6 +2055,9 @@ endif
 if defined("FORM_ABILITIES_DEFINED")
     JSL FormAbilities_NmiUpload|$800000
 endif
+if defined("ROCS_CAPE_DEFINED")
+    JSL RocsCape_MantleNmiUpload
+endif
 if defined("FEATHER_FLIP_DEFINED")
     JML FeatherFlip_NmiUpload
 else

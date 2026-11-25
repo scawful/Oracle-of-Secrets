@@ -103,6 +103,9 @@ LinkItem_JumpFeather:
 {
   JSL Link_ResetSwimmingState
   LDA $46 : BNE .cant_use_it
+    if defined("ROCS_CAPE_DEFINED")
+      JSL RocsCape_OnTakeoff
+    endif
     LDA #$02 : STA $5D ; set link state recoil
     LDA #$02 : STA $4D ; set jumping state (ledge hop)
     LDA #$20 : STA $46 ; length of the jump
@@ -356,6 +359,9 @@ FeatherFlip_FrameTick:
   JSR FeatherFlip_Clear
 
   .done
+if defined("ROCS_CAPE_DEFINED")
+  JSL RocsCape_FrameTick
+endif
   REP #$30 : PLY : PLX : PLA : PLP
   RTL
 }
@@ -380,6 +386,11 @@ FeatherFlip_DrawPoseHook:
   LDA.l FeatherFlip_Active : BEQ .chk_roll
     JSR FeatherFlip_Clear
   .chk_roll
+if defined("ROCS_CAPE_DEFINED")
+  JSL RocsCape_IsActive : BCC +
+    JML RocsCape_DrawPose
+  +
+endif
 if defined("TAP_ROLL_DEFINED")
   JSL TapRoll_IsActive : BCC .chk_roll_disarm
     JML TapRoll_DrawPose
@@ -598,7 +609,9 @@ FeatherFlip_LinkDmaPrefix:
   JML $008A5C                           ; LDA #$7E : STA $4304..$4344 -> Sword/Shield/Rupee/etc. DMA
 
   .chain_or_native
-if defined("TAP_ROLL_DEFINED")
+if defined("ROCS_CAPE_DEFINED")
+  JML RocsCape_LinkDmaPrefix
+elseif defined("TAP_ROLL_DEFINED")
   JML TapRoll_LinkDmaPrefix
 else
   LDA.b #$FF : STA.l !FlipRoll_UploadedTag

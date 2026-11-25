@@ -448,6 +448,8 @@ FormAbilities_CancelAllOnTransition:
   STA.l ZoraBarrier_Timer
   STA.l ZoraBarrier_CD
   STA.l ZoraSurge_Timer
+  STA.l ZoraSwipe_Timer
+  STA.l ZoraSwipe_CD
   STA.l BunnyHop_Timer
   STA.l BunnyHop_CD
   STA.l BunnySprint_Speed
@@ -518,8 +520,8 @@ FormAbilities_FrameTick:
   LDA.l !Form_CurrentMask : CMP.b #$02 : BNE .clear_zora_chk
   LDA.l !Form_ZoraDiving : BEQ .mask_zora_chk_ok
   .clear_zora_chk
-    LDA.l ZoraBarrier_Timer : ORA.l ZoraSurge_Timer : BEQ .mask_zora_chk_ok
-      LDA.b #$00 : STA.l ZoraBarrier_Timer : STA.l ZoraSurge_Timer : STA.l FormAnim_Timer
+    LDA.l ZoraBarrier_Timer : ORA.l ZoraSurge_Timer : ORA.l ZoraSwipe_Timer : BEQ .mask_zora_chk_ok
+      LDA.b #$00 : STA.l ZoraBarrier_Timer : STA.l ZoraSurge_Timer : STA.l ZoraSwipe_Timer : STA.l FormAnim_Timer
       LDA.b #$FF : STA.l FormAnim_Pose
       LDA.b #$02 : JSR FormAbilities_ReleaseInvulnBit
   .mask_zora_chk_ok
@@ -552,6 +554,7 @@ FormAbilities_FrameTick:
   LDA.l WolfPounce_CD       : BEQ + : DEC A : STA.l WolfPounce_CD : +
   LDA.l WolfScent_Timer     : BEQ + : DEC A : STA.l WolfScent_Timer : +
   LDA.l ZoraBarrier_CD      : BEQ + : DEC A : STA.l ZoraBarrier_CD : +
+  LDA.l ZoraSwipe_CD        : BEQ + : DEC A : STA.l ZoraSwipe_CD : +
   LDA.l BunnyHop_CD         : BEQ + : DEC A : STA.l BunnyHop_CD : +
   LDA.l MinishScurry_CD     : BEQ + : DEC A : STA.l MinishScurry_CD : +
 
@@ -821,15 +824,29 @@ FormAbilities_TickWolf:
   RTS
 }
 
-; --- Zora Form ($02) per-frame tick: Electric Barrier & Swim Aqua-Jet Surge ---
+; --- Zora Form ($02) per-frame tick: Electric Barrier, Swim Surge & Fin Swipe ---
 FormAbilities_TickZora:
 {
   LDA.l !Form_CurrentMask : CMP.b #$02 : BEQ + : RTS : +
   LDA.l !Form_ZoraDiving : BEQ .above_water
-    LDA.b #$00 : STA.l ZoraBarrier_Timer : STA.l ZoraSurge_Timer
+    LDA.b #$00 : STA.l ZoraBarrier_Timer : STA.l ZoraSurge_Timer : STA.l ZoraSwipe_Timer
     LDA.b #$02 : JMP FormAbilities_ReleaseInvulnBit
 
   .above_water
+  LDA.l ZoraSwipe_Timer : BEQ .chk_barrier
+    DEC A : STA.l ZoraSwipe_Timer
+    BEQ .swipe_end
+      LDA.b #$13 : STA.l FormAnim_Pose
+      LDA.b #$00 : STA.l FormAnim_Frame
+      LDA.b #$01 : STA.l FormAnim_Timer
+      BRA .chk_barrier
+    .swipe_end
+      ; Keep surge/other active Zora pose intact when swipe finishes mid-surge.
+      LDA.l ZoraSurge_Timer : BNE .chk_barrier
+      LDA.b #$FF : STA.l FormAnim_Pose
+      LDA.b #$00 : STA.l FormAnim_Frame : STA.l FormAnim_Timer
+
+  .chk_barrier
   LDA.l ZoraBarrier_Timer : BEQ .chk_surge
     DEC A : STA.l ZoraBarrier_Timer
     BEQ .barrier_end
@@ -1293,6 +1310,25 @@ endif
 
   .chk_zora_vfx
   LDA.l !Form_CurrentMask : CMP.b #$02 : BEQ + : BRL .chk_bunny_vfx : +
+  LDA.l ZoraSwipe_Timer : BEQ .chk_zora_barrier_vfx
+    REP #$20
+    LDA.b $22 : SEC : SBC.b $E2 : STA.b $00
+    LDA.b $20 : SEC : SBC.b $E8 : STA.b $02
+    SEP #$20
+    LDA.b #$08 : JSL !Form_OamAllocC
+    LDA.b $2F : LSR A : AND.b #$03 : TAX
+    LDA.l FormAbilities_WolfSlashX, X : STA.b $0A
+    LDA.l FormAbilities_WolfSlashY, X : STA.b $0B
+    LDA.b #$B7 : STA.b $0C
+    LDA.b $04 : ORA.b #$04 : STA.b $0D     ; Pal 2 aqua-cyan slash spark
+    STZ.b $0E
+    LDY.b #$00 : LDX.b #$00
+    JSR FormAbilities_EmitOamSlot
+    LDA.b #$80 : STA.b $0C
+    LDA.b $0A : CLC : ADC.b #$03 : STA.b $0A
+    LDA.b $0B : CLC : ADC.b #$03 : STA.b $0B
+    JSR FormAbilities_EmitOamSlot
+  .chk_zora_barrier_vfx
   LDA.l ZoraBarrier_Timer : BNE + : BRL .chk_bunny_vfx : +
     ; --- G. Zora Electric Fin Barrier (4 orbiting $B7/$80 stars in Region C, Pal 2/1) ---
     REP #$20
@@ -1501,6 +1537,7 @@ FormAbilities_HandleBButton:
 
   LDA.l !Form_CurrentMask
   CMP.b #$01 : BEQ .do_deku_spin
+  CMP.b #$02 : BNE + : BRL .do_zora_fin_swipe : +
   CMP.b #$03 : BNE + : BRL .do_wolf_pounce : +
   CMP.b #$05 : BNE + : BRL .do_minish_scurry : +
   CMP.b #$07 : BNE + : BRL .do_moosh_slam : +
@@ -1599,6 +1636,35 @@ FormAbilities_HandleBButton:
     STA.l Moosh_ZSub
     LDA.b #$FF : STA.l FormAnim_Pose
     LDA.b #$21 : STA.l $7E012E ; hop SFX
+    BRL .exit
+
+  .do_zora_fin_swipe
+    LDA.l !Form_ZoraDiving : BNE .zora_swipe_abort
+    LDA.l ZoraSwipe_CD : ORA.l ZoraSwipe_Timer : BNE .zora_swipe_abort
+    LDA.b #10 : STA.l ZoraSwipe_Timer : STA.l FormAnim_Timer
+    LDA.b #16 : STA.l ZoraSwipe_CD
+    LDA.b #$13 : STA.l FormAnim_Pose
+    LDA.b #$00 : STA.l FormAnim_Frame
+    LDA.b $2F : LSR A : AND.b #$03 : TAX
+    LDA.b #$01
+    JSR FormAbilities_ApplyDirDrag
+    LDA.b #$02 : STA.l $7E012E            ; crisp fin-slash SFX
+    LDA.b $2F : AND.b #$06 : TAX
+    REP #$20
+    LDA.b $22 : CLC : ADC.l FormAbilities_WolfFwdX10, X : STA.b $03
+    LDA.b $20 : CLC : ADC.l FormAbilities_WolfFwdY10, X : STA.b $05
+    SEP #$20
+    LDA.b #24 : STA.b $00
+    LDA.b #$02 : STA.b $01
+    LDA.b #$1C : STA.b $02
+    JSR FormAbilities_RadialHitSprites
+    LDA.b $2F : AND.b #$06 : TAX
+    REP #$20
+    LDA.b $22 : CLC : ADC.l FormAbilities_BushProbeX, X : STA.b $02
+    LDA.b $20 : CLC : ADC.l FormAbilities_BushProbeY, X : STA.b $00
+    SEP #$20
+    JSR FormAbilities_CutBushAt
+  .zora_swipe_abort
 
   .exit
   REP #$20

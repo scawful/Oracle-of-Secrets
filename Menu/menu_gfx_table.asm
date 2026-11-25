@@ -83,10 +83,10 @@ MapGFX:
 TreasureChestGFX:
   dw $294B, $294C, $294D, $294E
 
-; formerly fishing net
-
+; Roc's Feather (L1) / Roc's Cape (L2)
 JumpFeatherGFX:
   dw $2840, $2841, $3C42, $3C43
+  dw $2440, $2441, $2442, $2443
 
 BookGFX:
 	dw $3CA5, $3CA6, $3CD8, $3CD9

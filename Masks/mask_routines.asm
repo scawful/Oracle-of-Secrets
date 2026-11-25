@@ -604,17 +604,15 @@ LinkItem_CheckForSwordSwing_Masks:
     BRA .return
   +
   LDA !CurrentMask : BEQ .return
-    CMP.b #$02 : BEQ .return  ; zora mask can use sword
-      CMP.b #$04 : BEQ .return ; bunny hood can use sword
+      CMP.b #$04 : BEQ .return ; bunny hood keeps sword
         CMP.b #$06 : BEQ .return ; gbc link can use sword
           CMP.b #$0A : BEQ .return ; playable farore can use sword
 if defined("MERMAID_FORM_DEFINED")
       CMP.b #$0E : BEQ .return ; mermaid link can use sword
 endif
 if defined("EXTRA_MASKS_DEFINED")
-      CMP.b #$0B : BCC .no_sword
-      CMP.b #$0E : BCC .return ; Stalfos ($0B), Frog ($0C), Fierce Deity ($0D) can use sword
-.no_sword
+      CMP.b #$0B : BEQ .return ; Stalfos ($0B) keeps sword; Frog ($0C) sword disabled
+      CMP.b #$0D : BEQ .return ; Fierce Deity ($0D) keeps Helix Sword
 endif
 if defined("FORM_ABILITIES_DEFINED")
         JSL FormAbilities_HandleBButton|$800000
@@ -1885,6 +1883,7 @@ LinkOAM_CheckForDrawShield:
 if !DISABLE_ITEMS == 0
   JSL FeatherFlip_IsActive : BCS .no_shield ; Roc's Feather flip: hide shield
   JSL TapRoll_IsActive     : BCS .no_shield ; Minish Cap tap-roll: hide shield
+  JSL RocsCape_IsActive    : BCS .no_shield ; Roc's Cape glide: hide shield
 endif
   .shield
   LDA.w #$0001

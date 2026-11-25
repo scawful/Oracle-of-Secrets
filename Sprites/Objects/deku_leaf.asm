@@ -114,7 +114,12 @@ Sprite_DekuLeaf_Main:
 
     JSR CheckIfPlayerIsOn : BCS + : JMP .not_on_flower : +
       LDA.b #$01 : STA.b $71
-      LDA.w $02B2 : CMP.b #$01 : BEQ + : JMP .mark_on_only : +
+      LDA.w $02B2 : CMP.b #$01 : BEQ +
+        if !DISABLE_ITEMS == 0
+          JSL RocsCape_TryDekuFlowerUpdraft
+        endif
+        JMP .mark_on_only
+      +
         ; Launching out of OR gliding over a flower ($5D == $0A):
         ; unhide Link immediately & handle launch burst or chained flower updraft boost.
         LDA.b $5D : CMP.b #$0A : BNE .not_launching_on

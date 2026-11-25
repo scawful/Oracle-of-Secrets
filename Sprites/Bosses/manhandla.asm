@@ -313,6 +313,7 @@ Sprite_Manhandla_Main:
       STZ.w SprMiscC, X
       STZ.w SprMiscE, X
       STZ.w SprMiscF, X
+      STZ.w SprMiscG, X
       LDA.b #$48 : STA.w SprTimerD, X
       LDA.b #$28 : STA.w SprTimerE, X
       %GotoAction($04)
@@ -512,6 +513,11 @@ BigChuchu_BeatStalk:
   PHX
   JSR Sprite_Manhandla_Move
   PLX
+if !DISABLE_ITEMS == 0
+  JSL BigChuchu_CheckGustInhale_Long|$800000 : BCC +
+    RTS
+  +
+endif
   LDA.w SprTimerD, X : BNE .done
     LDA.b #$01 : STA.w SprMiscE, X
     STZ.w SprXSpeed, X : STZ.w SprYSpeed, X
@@ -529,6 +535,11 @@ BigChuchu_BeatSwell:
 {
   %PlayAnimation(0,2,4)
   STZ.w SprXSpeed, X : STZ.w SprYSpeed, X
+if !DISABLE_ITEMS == 0
+  JSL BigChuchu_CheckGustInhale_Long|$800000 : BCC +
+    RTS
+  +
+endif
   LDA.w SprTimerD, X : BNE .done
     INC.w SprMiscF, X
     LDA.w SprMiscF, X : AND.b #$01 : BEQ .start_lunge
@@ -581,6 +592,10 @@ BigChuchu_BeatLunge:
 
 BigChuchu_BeatPunish:
 {
+if !DISABLE_ITEMS == 0
+  JSL BigChuchu_BeatPunish_Long|$800000
+  RTS
+else
   %PlayAnimation(0,2,18)
   STZ.w SprXSpeed, X : STZ.w SprYSpeed, X
   LDA.w SprTimerD, X : BNE .done
@@ -592,6 +607,7 @@ BigChuchu_BeatPunish:
     STA.w SprTimerD, X
   .done
   RTS
+endif
 }
 
 ; Out: A = count of living Phase 1 heads (0..3). Guards against reused beam slots.

@@ -6,12 +6,16 @@
 ; form ability icons with 1/2-meter style contoured top-left 'X' & 'Y' tabs:
 ;   - Headers ($1FE / $1FF -> VRAM $7FF0, Pal 2 $29FE / $29FF): uploaded once
 ;     per gameplay scene transition via HudChrCache bit 2 ($04).
-;   - X Form Action ($12E/$12F/$132/$133 -> VRAM $7970 & $7990): 64 B dirty-cached
-;     (including Field Map icon whenever X defaults to Field Map).
-;   - Y Form Action ($138/$13A/$0C8/$0CD -> VRAM $79C0/$79D0/$7640/$7668): 64 B dirty-cached
-;     (including restored authentic ALTTP Shovel on Wolf Y).
-;   - Zero Pause Menu collision: all 10 tiles are unused in Pause Menu, dialogue,
-;     and vanilla HUD, so no Pause Menu restore routine or DMA is needed.
+;   - X Form Action ($121/$122/$13B/$13C -> VRAM $7908 & $79D8): 64 B dirty-cached
+;     (including Field Map icon whenever X defaults to Field Map). Preserves Menu
+;     v5 Cursor C4 selector tiles ($12E/$12F) and invalidates JournalIconChrCache
+;     so Pause Menu restores the Journal Book icon automatically on open.
+;   - Y Form Action ($138/$13A/$132/$133 -> VRAM $79C0/$79D0/$7990): 64 B dirty-cached
+;     (including restored authentic ALTTP Shovel on Wolf Y), clear of dialogue
+;     border tile $0C8.
+;   - Zero Pause Menu collision: all X/Y slots either avoid Pause Menu tiles
+;     ($132/$133/$138/$13A/$1FE/$1FF) or cleanly invalidate JournalIconChrCache
+;     ($121/$122/$13B/$13C) for automatic reload on Pause Menu entry.
 ;
 ; LoROM Bank $66 ($668000-$66FFFF) does NOT mirror low WRAM or PPU/DMA regs into
 ; $0000-$7FFF. Never PHK : PLB; every WRAM/SRAM/PPU/DMA/ROM access is 24-bit .l.
@@ -267,20 +271,28 @@ endif
 ; -----------------------------------------------------------------------------
 FormHud_WriteQuadIcon_Near:
 {
+  CPY.w #$0000 : BNE .not_field_map_x
+  CMP.w #$000E : BNE .not_field_map_x   ; Field Map reuses vanilla MapGFX ($136/$137/$146/$147, Pal 2)
+    LDA.w #$2936 : STA.l $7EC770
+    LDA.w #$2937 : STA.l $7EC772
+    LDA.w #$2946 : STA.l $7EC7B0
+    LDA.w #$2947 : STA.l $7EC7B2
+    RTS
+.not_field_map_x
   DEC : ASL #3 : TAX                    ; X = (id - 1) * 8 -> FormHud_IconPalWords
   CPY.w #$0000 : BNE .to_y
 
-  LDA.w #$012E : ORA.l FormHud_IconPalWords+0, X : STA.l $7EC770
-  LDA.w #$012F : ORA.l FormHud_IconPalWords+2, X : STA.l $7EC772
-  LDA.w #$0132 : ORA.l FormHud_IconPalWords+4, X : STA.l $7EC7B0
-  LDA.w #$0133 : ORA.l FormHud_IconPalWords+6, X : STA.l $7EC7B2
+  LDA.w #$0121 : ORA.l FormHud_IconPalWords+0, X : STA.l $7EC770
+  LDA.w #$0122 : ORA.l FormHud_IconPalWords+2, X : STA.l $7EC772
+  LDA.w #$013B : ORA.l FormHud_IconPalWords+4, X : STA.l $7EC7B0
+  LDA.w #$013C : ORA.l FormHud_IconPalWords+6, X : STA.l $7EC7B2
   RTS
 
 .to_y
   LDA.w #$0138 : ORA.l FormHud_IconPalWords+0, X : STA.l $7EC776
   LDA.w #$013A : ORA.l FormHud_IconPalWords+2, X : STA.l $7EC778
-  LDA.w #$00C8 : ORA.l FormHud_IconPalWords+4, X : STA.l $7EC7B6
-  LDA.w #$00CD : ORA.l FormHud_IconPalWords+6, X : STA.l $7EC7B8
+  LDA.w #$0132 : ORA.l FormHud_IconPalWords+4, X : STA.l $7EC7B6
+  LDA.w #$0133 : ORA.l FormHud_IconPalWords+6, X : STA.l $7EC7B8
   RTS
 }
 
@@ -379,6 +391,7 @@ endif
 
   ; Check X-box icon (high nibble)
   LSR #4 : AND.b #$0F : BEQ .chk_y_chr
+  CMP.b #$0E : BEQ .chk_y_chr           ; Field Map reuses MapGFX; keep Journal VRAM/cache intact
     PHX
     REP #$20
     AND.w #$000F : DEC : ASL #6
@@ -386,15 +399,18 @@ endif
     PHA                                 ; stack: 1,S = 16-bit src
     TAX
     SEP #$20
-    LDY.w #$7970                        ; $12E-$12F (TL/TR) -> 32 B
+    LDY.w #$7908                        ; $121-$122 (TL/TR) -> 32 B
     LDA.b #32
     JSR FormHud_DmaCopy_Near
     REP #$20
     PLA : CLC : ADC.w #32 : TAX
     SEP #$20
-    LDY.w #$7990                        ; $132-$133 (BL/BR) -> 32 B
+    LDY.w #$79D8                        ; $13B-$13C (BL/BR) -> 32 B
     LDA.b #32
     JSR FormHud_DmaCopy_Near
+if defined("TRADING_QUEST_CHR_CACHE_DEFINED")
+    LDA.b #$00 : STA.l JournalIconChrCache
+endif
 if defined("NMI_ARBITER_DEFINED")
     REP #$20 : LDA.w #64 : JSL NmiArbiter_ForceSpend|$800000 : SEP #$20
 endif
@@ -414,13 +430,9 @@ endif
     LDY.w #$79D0                        ; $13A (TR) -> 16 B
     LDA.b #16
     JSR FormHud_DmaCopy_Near
-    REP #$20 : LDA 1, S : CLC : ADC.w #16 : STA 1, S : TAX : SEP #$20
-    LDY.w #$7640                        ; $0C8 (BL) -> 16 B
-    LDA.b #16
-    JSR FormHud_DmaCopy_Near
     REP #$20 : PLA : CLC : ADC.w #16 : TAX : SEP #$20
-    LDY.w #$7668                        ; $0CD (BR) -> 16 B
-    LDA.b #16
+    LDY.w #$7990                        ; $132-$133 (BL/BR) -> 32 B
+    LDA.b #32
     JSR FormHud_DmaCopy_Near
 if defined("NMI_ARBITER_DEFINED")
     REP #$20 : LDA.w #64 : JSL NmiArbiter_ForceSpend|$800000 : SEP #$20
@@ -446,9 +458,9 @@ FormHud_IconPalWords:
   dw $3000, $3000, $3400, $3400 ;  8: garo_parry     (Pal 4, 4, 5, 5)
   dw $2800, $2800, $2800, $2800 ;  9: stalfos_bone   (Pal 2, 2, 2, 2)
   dw $2400, $2400, $2400, $2400 ; 10: frog_tongue    (Pal 1, 1, 1, 1)
-  dw $2C00, $2C00, $2C00, $2C00 ; 11: fd_tempest     (Pal 3, 3, 3, 3)
+  dw $2C00, $2800, $2800, $2C00 ; 11: fd_tempest     (Pal 3, 2, 2, 3)
   dw $3000, $3000, $2800, $2800 ; 12: wolf_dig_claws (Pal 4, 4, 2, 2)
-  dw $3000, $2800, $3000, $3000 ; 13: wolf_shovel    (Pal 4, 2, 4, 4)
+  dw $3000, $3400, $3000, $3000 ; 13: wolf_shovel    (Pal 4, 5, 4, 4)
   dw $2800, $2400, $2800, $2800 ; 14: field_map      (Pal 2, 1, 2, 2)
 
 FormHud_HeaderXYChr:

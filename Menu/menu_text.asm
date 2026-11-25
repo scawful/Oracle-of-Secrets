@@ -158,6 +158,9 @@ Menu_ByrnaLabel:
 Menu_GoldstarLabel:
   dw "__GOLD_STAR___  "
 
+Menu_RocsCapeLabel:
+  dw "__ROCS_CAPE___  "
+
 Menu_PortalRodItems:
   dw "__PORTAL_ROD__  "
 
@@ -270,7 +273,7 @@ endif
             INX : INX
           INY : INY : CPY #$001C : BCC .loop
         .no_items
-        RTS
+        JMP .rocs_cape_tail
 
         ; Draw Bottle Description
         .bottle_1
@@ -314,6 +317,21 @@ endif
   .draw_ocarina_loop
     LDA.w Menu_SongNames, X : STA.w $1692, Y
   INX #2 : INY #2 : CPY #$001C : BCC .draw_ocarina_loop
+  RTS
+
+  .rocs_cape_tail
+  SEP #$20
+  LDA.w $0202 : CMP.b #$11 : BNE +
+  LDA.l $7EF34D : CMP.b #$02 : BCC +
+    REP #$30
+    LDX.w #Menu_RocsCapeLabel
+    LDY.w #$0000
+    -
+      LDA.w $0000, X : STA.w $1692, Y
+      INX #2 : INY #2 : CPY.w #$001C : BCC -
+    RTS
+  +
+  REP #$30
   RTS
 }
 

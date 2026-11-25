@@ -2436,12 +2436,16 @@ Col21Items_NmiUpload:
 .sh_open
     PLA
 .sh_addr
+if defined("SWITCH_HOOK_LW_GFX_DEFINED")
+  BRL .sh_addr_split
+else
   REP #$20
   AND.w #$00FF : ASL #7
   CLC : ADC.w #(SwitchHookClawGfx&$FFFF) : TAY
   SEP #$20
   LDA.b #SwitchHookClawGfx>>16 : STA.w $4304
   BRL .do_dma16
+endif
 
 .chk_mod
   LDA.b $10 : CMP.b #$07 : BEQ .mod_ok
@@ -2568,6 +2572,27 @@ endif
   PLY : PLX
   PLA : PLP
   RTL
+
+if defined("SWITCH_HOOK_LW_GFX_DEFINED")
+.sh_addr_split
+  PHA
+  LDA.l SavedWorld : CMP.b #$40 : BEQ .sh_abyss_src
+    PLA
+    REP #$20
+    AND.w #$00FF : ASL #7
+    CLC : ADC.w #(SwitchHookClawLwGfx&$FFFF) : TAY
+    SEP #$20
+    LDA.b #SwitchHookClawLwGfx>>16 : STA.w $4304
+    BRL .do_dma16
+.sh_abyss_src
+  PLA
+  REP #$20
+  AND.w #$00FF : ASL #7
+  CLC : ADC.w #(SwitchHookClawGfx&$FFFF) : TAY
+  SEP #$20
+  LDA.b #SwitchHookClawGfx>>16 : STA.w $4304
+  BRL .do_dma16
+endif
 }
 
 ; =============================================================================
