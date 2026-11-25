@@ -1926,7 +1926,7 @@ org $07800F ; @hook module=Masks name=LinkMain_FrameHook kind=jsl target=LinkMai
 ; usdasm/bank_07.asm:Link_Main ($07800F-$078013). M=16, DBR=$07; the inherited
 ; index width is preserved. Replaces SEP #$20 / STZ $0FC1, replayed by the helper. Single owner of this
 ; site: other per-frame Link work must chain from LinkMain_FrameHook.
-  JSL LinkMain_FrameHook
+  JSL LinkMain_FrameHook|$800000
   NOP
 assert pc() == $078014
 pullpc
@@ -2060,7 +2060,7 @@ MinishPortal_Maintain:
     RTL
   .try_pre_probe
   LDA.w MinishPortalTimer : BNE .exit
-    JSL MinishHop_ProbePreCollision
+    JSL MinishHop_ProbePreCollision|$800000
     RTL
 }
 

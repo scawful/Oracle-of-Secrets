@@ -30,7 +30,7 @@
 !ImpervSwordHammer  = 00  ; 01 = Impervious to sword and hammer attacks
 !Boss               = 00  ; 00 = normal sprite, 01 = sprite is a boss
 
-%Set_Sprite_Properties(Sprite_Octorok_Prep, Sprite_Octorok_Long)
+%Set_Sprite_Properties(Sprite_Octorok_Prep|$800000, Sprite_Octorok_Long|$800000)
 
 Sprite_Octorok_Long:
 {
@@ -103,45 +103,22 @@ Sprite_Octorok_Main:
   LDA.b $00 : STA.w SprFrame, X
   .frame_synced
 
-  LDA.w SprAction, X
-  JSL JumpTableLocal
-
-  dw Octorok_MoveDown
-  dw Octorok_MoveUp
-  dw Octorok_MoveLeft
-  dw Octorok_MoveRight
-
-  Octorok_MoveDown:
-  {
-    %PlayAnimation(0,1,10)
-    RTS
-  }
-
-  Octorok_MoveUp:
-  {
-    %StartOnFrame(2)
-    %PlayAnimation(2,3,10)
-    RTS
-  }
-
-  Octorok_MoveLeft:
-  {
-    %StartOnFrame(4)
-    %PlayAnimation(4,5,10)
-    RTS
-  }
-
-  Octorok_MoveRight:
-  {
-    %StartOnFrame(6)
-    %PlayAnimation(6,7,10)
-    RTS
-  }
+  ; Inline 2-frame toggle for current cardinal action (10-frame cadence).
+  LDA.w SprTimerB, X : BNE .anim_done
+    LDA.b #$0A : STA.w SprTimerB, X
+    LDA.w SprFrame, X : EOR.b #$01 : STA.w SprFrame, X
+  .anim_done
+  RTS
 }
 
 Sprite_Octorok_Move:
 {
-  JSL Sprite_DamageFlash_Long
+  LDA.w SprDeath, X : BEQ .no_flash
+    JSL Sprite_DamageFlash_Long
+    BRA .after_flash
+  .no_flash
+    STZ.w SprFlash, X
+  .after_flash
   JSL Sprite_CheckIfRecoiling
   JSL Sprite_Move
   JSL Sprite_CheckDamageFromPlayer
@@ -171,11 +148,13 @@ Sprite_Octorok_Move:
       RTS
 
   .wait
-  LDA.w SprMiscC, X : AND.b #$03 : TAY
-
+  ; Y still holds (SprMiscC & $03) from above.
   LDA.w .speed_x, Y : STA.w SprXSpeed, X
   LDA.w .speed_y, Y : STA.w SprYSpeed, X
 
+  ; Stagger tile collision across 4 frames per sprite slot (1/4 Octoroks/frame).
+  ; Max unprobed step is 6 px (4 * 1.5 px/f), under an 8x8 collision tile.
+  TXA : EOR.b $1A : AND.b #$03 : BNE .no_collision
   JSL Sprite_CheckTileCollision
   LDA.w $0E70, X : BEQ .no_collision
     LDA.w SprMiscC,X : EOR.b #$01 : STA.w SprMiscC,X
@@ -235,62 +214,42 @@ Sprite_WaterOctorok_Main:
 {
   JSR Sprite_WaterOctorok_Attack
 
-  LDA.w SprAction, X
-  JSL JumpTableLocal
-
-  dw WaterOctorok_FaceDown
-  dw WaterOctorok_FaceUp
-  dw WaterOctorok_FaceLeft
-  dw WaterOctorok_FaceRight
-  dw WaterOctorok_FaceHidden
-
-  WaterOctorok_FaceDown:
-  {
-    %PlayAnimation(0,1,10)
+  LDA.w SprAction, X : CMP.b #$04 : BEQ .hidden
+    AND.b #$03 : ASL A : STA.b $00
+    LDA.w SprFrame, X : CMP.b $00 : BCC .sync_frame
+    SEC : SBC.b $00 : CMP.b #$02 : BCC .frame_synced
+    .sync_frame
+    LDA.b $00 : STA.w SprFrame, X
+    .frame_synced
+    LDA.w SprTimerB, X : BNE .done
+      LDA.b #$0A : STA.w SprTimerB, X
+      LDA.w SprFrame, X : EOR.b #$01 : STA.w SprFrame, X
+    .done
     RTS
-  }
 
-  WaterOctorok_FaceUp:
-  {
-    %StartOnFrame(2)
-    %PlayAnimation(2,3,10)
+  .hidden
+    LDA.b #$08 : STA.w SprFrame, X
+    LDA.w SprTimerB, X : BNE .done
+      LDA.b #$0A : STA.w SprTimerB, X
     RTS
-  }
-
-  WaterOctorok_FaceLeft:
-  {
-    %StartOnFrame(4)
-    %PlayAnimation(4,5,10)
-    RTS
-  }
-
-  WaterOctorok_FaceRight:
-  {
-    %StartOnFrame(6)
-    %PlayAnimation(6,7,10)
-    RTS
-  }
-
-  WaterOctorok_FaceHidden:
-  {
-    %StartOnFrame(8)
-    %PlayAnimation(8,8,10)
-    RTS
-  }
 }
 
 Sprite_WaterOctorok_Attack:
 {
-  JSL Sprite_DamageFlash_Long
+  LDA.w SprDeath, X : BEQ .no_flash
+    JSL Sprite_DamageFlash_Long
+    BRA .after_flash
+  .no_flash
+    STZ.w SprFlash, X
+  .after_flash
   JSL Sprite_CheckDamageToPlayer
 
   LDA.w SprMiscG, X
-  JSL JumpTableLocal
-
-  dw WaterOctorok_Hidden
-  dw WaterOctorok_PoppingUp
-  dw WaterOctorok_Attacking
-  dw WaterOctorok_Hiding
+  BEQ WaterOctorok_Hidden
+  DEC A : BEQ WaterOctorok_PoppingUp
+  DEC A : BEQ WaterOctorok_Attacking
+  DEC A : BEQ WaterOctorok_Hiding
+  RTS
 
   WaterOctorok_Hidden:
   {
@@ -345,11 +304,32 @@ Sprite_WaterOctorok_Attack:
 
 ; =========================================================
 
+; Out: C=0 onscreen ([-16, 272) X and [-16, 240) Y), C=1 offscreen. M=8, X=8.
+Octorok_CheckOnScreen:
+{
+  LDA.w SprXH, X : XBA : LDA.w SprX, X
+  REP #$20
+  SEC : SBC.b $E2
+  CLC : ADC.w #$0010
+  CMP.w #$0120 : BCS .offscreen
+  SEP #$20
+  LDA.w SprYH, X : XBA : LDA.w SprY, X
+  REP #$20
+  SEC : SBC.b $E8
+  CLC : ADC.w #$0010
+  CMP.w #$0100
+  .offscreen
+  SEP #$20
+  RTS
+}
+
 Octorok_ShootSingle:
 {
   LDA.w SprTimerA, X : CMP.b #$1C : BNE .bide_time
     PHA
-    JSR Octorok_SpawnRock
+    JSR Octorok_CheckOnScreen : BCS .skip_spawn
+      JSR Octorok_SpawnRock
+    .skip_spawn
     PLA
   .bide_time
   LSR #3
@@ -377,7 +357,8 @@ Octorok_Shoot4Ways:
     PLA
     .delay_turn
     CMP.b #$08 : BNE .animate
-      JSR Octorok_SpawnRock
+      JSR Octorok_CheckOnScreen : BCS .animate
+        JSR Octorok_SpawnRock
   .animate
   PLA
   LSR #4

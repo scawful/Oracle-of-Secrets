@@ -538,13 +538,15 @@ MinishHop_ProbePreCollision:
   PHB : PEA.w $0000 : PLB : PLB
   PHP : SEP #$30 : PHX : PHY
 
+  LDA.b $F0 : AND.b #$0F : BEQ .exit_fast
   LDA.l MinishHop_State : BNE .exit_fast
   LDA.w MinishPortalTimer : BNE .exit_fast
+  LDA.w !CurrentMask : BEQ .form_chk
+  CMP.b #$05 : BEQ .form_chk
+  CMP.b #$06 : BNE .exit_fast
+  .form_chk
   JSL MinishPortal_CanAct_Long : BCC .exit_fast
-  LDA.b $F0 : AND.b #$0F : BEQ .exit_fast
-  LDA.w !CurrentMask : BEQ .form_ok
-  CMP.b #$05 : BEQ .form_ok
-  CMP.b #$06 : BEQ .form_ok
+  BRA .form_ok
   .exit_fast
   PLY : PLX : PLP : PLB
   RTL
@@ -646,13 +648,22 @@ MinishHop_ReadOWPixel:
 }
 
 ; Probe ahead along held D-pad on OW. M=16, X=16, DBR=$00.
+; When both horizontal and vertical directions are held simultaneously (diagonal),
+; alternate axes per frame via $1A bit 0 so diagonal probes match cardinal cost.
 MinishHop_ProbeOW:
 {
+  LDA.b $F0
+  BIT.w #$0003 : BEQ .vert_only
+  BIT.w #$000C : BEQ .horiz_only
+  LDA.b $1A : LSR A : BCS .vert_only
+  .horiz_only
   LDA.b $F0 : AND.w #$0001 : BEQ + : JSR .try_right : BCS .ok : +
-  LDA.b $F0 : AND.w #$0002 : BEQ + : JSR .try_left  : BCS .ok : +
-  LDA.b $F0 : AND.w #$0004 : BEQ + : JSR .try_down  : BCS .ok : +
-  LDA.b $F0 : AND.w #$0008 : BEQ + : JSR .try_up    : BCS .ok : +
+  LDA.b $F0 : AND.w #$0002 : BEQ .ok : JSR .try_left
   .ok
+  RTS
+  .vert_only
+  LDA.b $F0 : AND.w #$0004 : BEQ + : JSR .try_down  : BCS .ok : +
+  LDA.b $F0 : AND.w #$0008 : BEQ .ok : JSR .try_up
   RTS
 
   .try_right
