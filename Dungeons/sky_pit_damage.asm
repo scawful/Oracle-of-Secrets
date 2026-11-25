@@ -13,7 +13,8 @@
 if !ENABLE_D5_GLACIA_CHUTES == 1
   !PIT_DAMAGE_EXT_WORDS = 70
 else
-  !PIT_DAMAGE_EXT_WORDS = (65+!ENABLE_D5_AF_PIT_RESET+!ENABLE_D5_BF_PIT_RESET)
+  ; AF + BF pit-damage always shipped (DNG-01); was (65+flags).
+  !PIT_DAMAGE_EXT_WORDS = 67
 endif
 !PIT_DAMAGE_EXT_BYTES = (!PIT_DAMAGE_EXT_WORDS*2)
 
@@ -69,15 +70,9 @@ if !ENABLE_D5_GLACIA_CHUTES == 1
   for glacia_pit_byte = $33F860..$33F8EC
     assert read1(!glacia_pit_byte) == 0, "Extended Glacia pit table slot in bank $33 is not free"
   endfor
-elseif !ENABLE_D5_AF_PIT_RESET == 1 && !ENABLE_D5_BF_PIT_RESET == 1
+else
   org $33F860 ; @hook module=Dungeons kind=data protected_size=134 name=RoomsWithPitDamageExt
   assert read4($33F860) == 0 && read4($33F8DA) == 0 && read4($33F8DE) == 0 && read4($33F8E2) == 0, "Extended pit-damage table slot in bank $33 is not free"
-elseif !ENABLE_D5_AF_PIT_RESET == 1 || !ENABLE_D5_BF_PIT_RESET == 1
-  org $33F860 ; @hook module=Dungeons kind=data protected_size=132 name=RoomsWithPitDamageExt
-  assert read4($33F860) == 0 && read4($33F8DA) == 0 && read4($33F8DE) == 0 && read2($33F8E2) == 0, "Extended pit-damage table slot in bank $33 is not free"
-else
-  org $33F860 ; @hook module=Dungeons kind=data protected_size=130 name=RoomsWithPitDamageExt
-  assert read4($33F860) == 0 && read4($33F8DA) == 0 && read4($33F8DE) == 0, "Extended pit-damage table slot in bank $33 is not free"
 endif
 RoomsWithPitDamage_Ext:
   ; base ROM table (oos168 $00:990C..$00:9972), order preserved
@@ -97,13 +92,8 @@ Glacia_PitRooms:
   dw $00AE, $00AF, $00BF, $00CF, $00DD
 Glacia_PitRooms_end:
 else
-  ; Previous AF/BF pilots (Core/patches.asm $009976/$009978)
-if !ENABLE_D5_AF_PIT_RESET == 1
-  dw $00AF
-endif
-if !ENABLE_D5_BF_PIT_RESET == 1
-  dw $00BF
-endif
+  ; D5 Glacia AF/BF (Core/patches.asm $009976/$009978) — shipped DNG-01
+  dw $00AF, $00BF
 endif
   ; Sky Tower (SkyRoom_List order)
   dw $0093, $0094, $0095, $00A0, $00B0, $00A7, $00A6, $0096
