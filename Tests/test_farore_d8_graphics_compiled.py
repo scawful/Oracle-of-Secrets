@@ -236,7 +236,7 @@ def check(lib, rom, labels, blob):
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--lakesnes',type=Path,required=True);ap.add_argument('--output',type=Path,required=True)
     args=ap.parse_args();blob=(ROOT/'Sprites/NPCs/Data/farore_d8_low.4bpp').read_bytes()
-    assert len(blob)==896 and hashlib.sha256(blob).hexdigest()=='315e544895aebbac94ea652aab5008e29f64439e159114e8da3292c299b911ae'
+    assert len(blob)==896 and hashlib.sha256(blob).hexdigest()=='7d9e2f91a589d57981a7a43e78e85c56bc4f9788a80b156cfedf49cee02b298e'
     for file in ('Util/macros.asm','Config/feature_flags.asm'):
         assert re.search(r'^!ENABLE_D8_FARORE_GRAPHICS\s*=\s*1\b',(ROOT/file).read_text(),re.M)
     with tempfile.TemporaryDirectory(prefix='oos-farore-graphics-') as temp:
