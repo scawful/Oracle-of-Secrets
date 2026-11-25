@@ -1777,3 +1777,10 @@ LwSquirrel_PalArea = $7F5AD0 ; 1B: last $8A overworld area where OBJ Pal 0 was s
 LwSquirrel_PalHour = $7F5AD1 ; 1B: last TimeState.Hours synced
 LwSquirrel_PalC7   = $7F5AD2 ; 1B: last C7/palette epoch synced (+1B spare at $7F5AD3)
 assert LwSquirrel_PalC7+2 <= $7F5B00, "LwSquirrel WRAM overlapped TEXTDECOMP ($7F5B00)"
+
+; Col 21 shared VRAM $4090/$4190 dirty flag ($7F5AD4 inside UNUSED_7F5A58..$7F5AFF;
+; Col21_WramStart..End $7F5FC2..$7F6000 is full). Set when Col21Items_NmiUpload
+; overwrites $4090/$4190 and cleared after restoring vanilla Hookshot tiles.
+!COL21_SLOT09_DIRTY_DEFINED = 1
+Col21_Slot09Dirty  = $7F5AD4
+assert Col21_Slot09Dirty < $7F5B00, "Col21_Slot09Dirty overlapped TEXTDECOMP ($7F5B00)"

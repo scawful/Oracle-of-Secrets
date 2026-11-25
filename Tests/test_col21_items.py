@@ -141,6 +141,10 @@ Tempest_RingAng          = $7F5FFE
 Tempest_BgmDucked        = $7F5FFF
 Col21_WramEnd            = $7F6000
 
+!COL21_SLOT09_DIRTY_DEFINED = 1
+Col21_Slot09Dirty        = $7F5AD4
+GoldstarOrHookshot       = $7E1E79
+
 !LENS_V2_WRAM_DEFINED    = 1
 Lens_RoomMode            = $7ECF33
 Lens_SavedTSW            = $7ECF34
@@ -824,9 +828,9 @@ class TestCol21Items(unittest.TestCase):
         self.assertEqual(oam_c[2][1], 0xF0, "Opened chest 1 ($0403 & 2) produces no duplicate marker")
 
     def test_tempest_harp_3act_prayer_medallion_and_vortex(self):
-        # 1. Dry indoor room: 6 MP, Act 1 (44f Pray prelude + BGM duck $F2 + SFX1.11 + close harp)
-        #    -> Act 2 (18f crescendo + converging motes + +-1px shake + SFX2.2C/SFX1.09)
-        #    -> Act 3 (46f thunder strike + 8 dmg/60f stun + +-2px shake + descending lightning + 6-orb vortex)
+        # 1. Dry indoor room: 6 MP, Act 1 (72f Pray prelude + BGM duck $F2 + SFX1.11 + close harp)
+        #    -> Act 2 (36f crescendo + converging motes + +-1px shake + SFX2.2C/SFX1.09)
+        #    -> Act 3 (60f thunder strike + 8 dmg/60f stun + +-2px shake + descending lightning + 6-orb vortex)
         fx = self.make_fx()
         fx.setup_link(x=0x0100, y=0x0100, facing=6, module=0x07, indoors=1, mp=0x40)
         fx.put(0x7EF45D, 1)  # TempestHarpOwned
@@ -838,7 +842,7 @@ class TestCol21Items(unittest.TestCase):
         fx.put(0x7EC172, 0); fx.put(0xF4, 0x40); fx.put(0x012C, 0); fx.put(0x012D, 0); fx.put(0x012E, 0); fx.put(0x012F, 0)
         fx.run_jsl("Col21Items_Dispatch", a=0x22)
         self.assertEqual(fx.get(0x7F5FD1), 1, "Tempest Harp starts Act 1 Prelude (State 1)")
-        self.assertEqual(fx.get(0x7F5FD2), 44, "Act 1 Prelude lasts 44 frames")
+        self.assertEqual(fx.get(0x7F5FD2), 72, "Act 1 Prelude lasts 72 frames")
         self.assertEqual(fx.get(0x2F), 2, "Link turns forward ($2F=2) while playing Tempest Harp")
         self.assertEqual(fx.get(0x7F5FF3), 1, "Storm twilight color-math saved")
         self.assertEqual(fx.get(0x9A), 0xB3, "Act 1 applies twilight storm subtract (BG3 HUD untouched)")
@@ -859,16 +863,16 @@ class TestCol21Items(unittest.TestCase):
         self.assertGreaterEqual(oam1[0][1], link_sy + 2)
         self.assertLessEqual(oam1[0][1], link_sy + 3)
 
-        # Advance 44 Act 1 frames (checking wind swoosh at Timer==24 -> frame 20) -> enters Act 2 Crescendo!
+        # Advance 72 Act 1 frames (checking wind swoosh at Timer==40 -> frame 32) -> enters Act 2 Crescendo!
         fx.put(0xF4, 0x00); fx.put(0x012D, 0); fx.put(0x012E, 0); fx.put(0x012F, 0)
         saw_wind_swoosh = False
-        for _ in range(44):
+        for _ in range(72):
             fx.run_jsl("Col21Items_FrameTick")
             if fx.get(0x012F) == 0x23:
                 saw_wind_swoosh = True
         self.assertTrue(saw_wind_swoosh, "Act 1 mid-prelude queues SFX3.23 wind swoosh")
-        self.assertEqual(fx.get(0x7F5FD1), 2, "Transitions Act 1 -> Act 2 Crescendo (18f)")
-        self.assertEqual(fx.get(0x7F5FD2), 18)
+        self.assertEqual(fx.get(0x7F5FD1), 2, "Transitions Act 1 -> Act 2 Crescendo (36f)")
+        self.assertEqual(fx.get(0x7F5FD2), 36)
         self.assertEqual(fx.get(0x012E), 0x2C, "Act 2 plays SFX2.2C medallion chime")
         self.assertEqual(fx.get(0x012D), 0x09, "Act 2 plays SFX1.09 storm wind")
 
@@ -879,16 +883,16 @@ class TestCol21Items(unittest.TestCase):
         self.assertEqual(len(oam2_cresc), 7)
         self.assertEqual((oam2_cresc[0][2], oam2_cresc[0][4]), (0x09, 0x02))
 
-        # Run 18 Act 2 frames (verifying sign-extended +-1px tremor on last 10f) -> enters Act 3 Strike!
+        # Run 36 Act 2 frames (verifying sign-extended +-1px tremor on last 20f) -> enters Act 3 Strike!
         saw_16bit_neg1 = False
         fx.put(0x012E, 0); fx.put(0x012F, 0)
-        for _ in range(18):
+        for _ in range(36):
             fx.run_jsl("Col21Items_FrameTick")
             if fx.word16(0x011A) == 0xFFFF:
                 saw_16bit_neg1 = True
         self.assertTrue(saw_16bit_neg1, "Act 2 building tremor sign-extends -1 as $FFFF")
-        self.assertEqual(fx.get(0x7F5FD1), 3, "Transitions Act 2 -> Act 3 Tempest Release (46f)")
-        self.assertEqual(fx.get(0x7F5FD2), 46)
+        self.assertEqual(fx.get(0x7F5FD1), 3, "Transitions Act 2 -> Act 3 Tempest Release (60f)")
+        self.assertEqual(fx.get(0x7F5FD2), 60)
         self.assertEqual(fx.get(0x012E), 0x2E, "Act 3 plays SFX2.2E thunder boom")
         self.assertEqual(fx.get(0x012F), 0x01, "Act 3 plays SFX3.01 lightning crack")
         self.assertEqual(fx.get(0x9A), 0x33, "Strike frame triggers crisp additive sky flash")
@@ -906,25 +910,25 @@ class TestCol21Items(unittest.TestCase):
         self.assertEqual(len(oam3_early), 15)
         self.assertTrue(any(t == 0x09 and sz == 0x02 for _, _, t, _, sz in oam3_early), "Act 3 draws descending 16x16 bolts")
 
-        # Step 12 frames -> Timer == 34: expanding 6-orb storm vortex + stereo crackle SFX3 + sign-extended -2px ($FFFE)!
+        # Step 27 frames -> Timer == 33 (< 34): expanding 6-orb storm vortex + stereo crackle SFX3 + sign-extended -2px ($FFFE)!
         saw_16bit_neg2 = False
-        for _ in range(21):
+        for _ in range(27):
             fx.run_jsl("Col21Items_FrameTick")
             if fx.word16(0x011A) == 0xFFFE:
                 saw_16bit_neg2 = True
         self.assertTrue(saw_16bit_neg2, "Act 3 rumble sign-extends -2 as $FFFE")
         self.assertGreater(fx.get(0x7F5FFD), 8, "Storm vortex radius expands cleanly outward")
 
-        # At Timer == 25 (< 26): draws 12 Region C sprites (ground bursts + 6 orbiting vortex orbs)
+        # At Timer == 33 (< 34): draws 12 Region C sprites (ground bursts + 6 orbiting vortex orbs)
         fx.reset_oam()
         fx.run_jsl("Col21Items_RenderOam", db=0x0D)
         oam3_vortex = fx.read_oam()
         self.assertEqual(len(oam3_vortex), 12)
         self.assertGreaterEqual(sum(1 for _, y, t, _, sz in oam3_vortex if y != 0xF0 and t in (0x8D, 0xB7) and sz == 0), 6)
 
-        # Finish remaining 25 frames -> restores BGM ($F3), stance, facing, 16-bit shake, & PPU color math!
+        # Finish remaining 33 frames -> restores BGM ($F3), stance, facing, 16-bit shake, & PPU color math!
         fx.put(0x012C, 0)
-        for _ in range(25):
+        for _ in range(33):
             fx.run_jsl("Col21Items_FrameTick")
         self.assertEqual(fx.get(0x7F5FD1), 0)
         self.assertEqual(fx.get(0x7F5FFF), 0)
@@ -956,7 +960,7 @@ class TestCol21Items(unittest.TestCase):
         fx2.put(0xF4, 0x40)
         fx2.run_jsl("Col21Items_Dispatch", a=0x22)
         fx2.put(0xF4, 0x00)
-        for _ in range(44 + 18):
+        for _ in range(72 + 36):
             fx2.run_jsl("Col21Items_FrameTick")
         self.assertEqual(fx2.get(0x0E50 + 0), 2, "Rain storm expands radius to 120 px & deals 10 dmg (12->2)")
 
@@ -966,7 +970,7 @@ class TestCol21Items(unittest.TestCase):
         fx3.put(0x7EF45D, 1); fx3.put(0xF4, 0x40)
         fx3.run_jsl("Col21Items_Dispatch", a=0x22)
         fx3.put(0xF4, 0x00)
-        for _ in range(44 + 18):
+        for _ in range(72 + 36):
             fx3.run_jsl("Col21Items_FrameTick")
         self.assertEqual(fx3.get(0x7F5FD3), 3, "Empty room fallback spawns 3-bolt triangle around Link")
 
@@ -996,6 +1000,65 @@ class TestCol21Items(unittest.TestCase):
             [(0x4090, 0x7E, 0xBD40, 0x0040), (0x4190, 0x7E, 0xBD80, 0x0040)],
             "NMI DMA uploads Lens revealed art from $7E:BD40/$BD80 to VRAM $4090/$4190",
         )
+        self.assertEqual(fx.get(0x7F5AD4), 1, "Col21_Slot09Dirty set after writing $4090/$4190")
+
+        # Turn Lens off -> next NMI DMA restores exact vanilla 128B Hookshot tiles to $4090/$4190 & clears dirty flag
+        fx.put(0xF4, 0x40)
+        fx.run_jsl("Col21Items_Dispatch", a=0x21)
+        fx.put(0xF4, 0x00)
+        fx.put(0x2F, 0x00)  # Up/Down facing -> HookshotClawVanillaGfx+$00/$40
+        fx.put(0x0301, 0); fx.put(0x037A, 0)
+        fx.dma_transfers.clear()
+        fx.run_jsl("Col21Items_NmiUpload", db=0x00)
+        src_addr = self.labels["HookshotClawVanillaGfx"]
+        expected_restore = [
+            (0x4090, (src_addr >> 16) & 0xFF, src_addr & 0xFFFF, 0x0040),
+            (0x4190, (src_addr >> 16) & 0xFF, (src_addr + 0x40) & 0xFFFF, 0x0040),
+        ]
+        self.assertEqual(
+            fx.dma_transfers,
+            expected_restore,
+            "Idle after Col21 $4090 use restores vanilla Hookshot claw/shaft to $4090/$4190",
+        )
+        self.assertEqual(fx.get(0x7F5AD4), 0, "Col21_Slot09Dirty cleared after restore")
+
+        # Facing Left/Right ($2F=4) restores the L/R vanilla pair (+$80/$C0) when dirty
+        fx.put(0x2F, 0x04)
+        fx.put(0x7F5AD4, 1)
+        fx.dma_transfers.clear()
+        fx.run_jsl("Col21Items_NmiUpload", db=0x00)
+        self.assertEqual(
+            fx.dma_transfers,
+            [
+                (0x4090, (src_addr >> 16) & 0xFF, (src_addr + 0x80) & 0xFFFF, 0x0040),
+                (0x4190, (src_addr >> 16) & 0xFF, (src_addr + 0xC0) & 0xFFFF, 0x0040),
+            ],
+            "Left/Right idle restore uses L/R vanilla Hookshot tiles (+$80/$C0)",
+        )
+        self.assertEqual(fx.get(0x7F5AD4), 0, "Col21_Slot09Dirty cleared after L/R restore")
+        fx.put(0x2F, 0x00)
+
+        # Switch Hook active shot ($07F8 == #$A5) sets dirty flag even with $037A=$04;
+        # regular Hookshot ($037A=$04, $07F8=0, GoldstarOrHookshot!=2) restores $4090/$4190 immediately,
+        # while active Goldstar ($7E1E79 == 2) does NOT clobber Ball & Chain with Hookshot.
+        fx.put(0x07F8, 0xA5); fx.put(0x037A, 0x04)
+        fx.put(0x0C4A, 0x1F); fx.put(0x0C72, 0x00); fx.put(0x0268, 0x00)
+        fx.dma_transfers.clear()
+        fx.run_jsl("Col21Items_NmiUpload", db=0x00)
+        self.assertEqual(len(fx.dma_transfers), 2)
+        self.assertEqual(fx.get(0x7F5AD4), 1, "Switch Hook upload marks Col21_Slot09Dirty")
+
+        fx.put(0x07F8, 0x00); fx.put(0x7E1E79, 0x02)  # Goldstar active -> preserve Ball & Chain
+        fx.dma_transfers.clear()
+        fx.run_jsl("Col21Items_NmiUpload", db=0x00)
+        self.assertEqual(fx.dma_transfers, [], "Active Goldstar must not be overwritten by Hookshot restore")
+        self.assertEqual(fx.get(0x7F5AD4), 1)
+
+        fx.put(0x7E1E79, 0x01)  # Regular Hookshot active -> immediate restore!
+        fx.dma_transfers.clear()
+        fx.run_jsl("Col21Items_NmiUpload", db=0x00)
+        self.assertEqual(fx.dma_transfers, expected_restore, "Regular Hookshot fire restores vanilla $4090/$4190")
+        self.assertEqual(fx.get(0x7F5AD4), 0)
 
         # 2. Room 0x004A Small Key ($24, width=0) -> stacked 8x16 sprites ($09 + $19 at +8 Y)
         fx_k = self.make_fx()

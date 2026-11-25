@@ -88,6 +88,12 @@ endmacro
 
 !COL21_ITEMS_SRAM_DEFINED = 1
 SwitchHookCol21Owned = $7EF45B
+!COL21_ITEMS_WRAM_DEFINED = 1
+Beetle_Active = $7F5FC4
+Beetle_XLo = $7F5FC6
+Beetle_YLo = $7F5FC8
+Beetle_CamPrevX = $7F5FCF
+Beetle_CamPrevY = $7F5FD0
 !SWITCH_HOOK_WRAM_DEFINED = 1
 SwitchHook_TileFlag = $7ECF30
 
@@ -191,6 +197,16 @@ Test_FootprintSafe_JSL:
 Test_HeldEnemyValid_JSL:
   PHB : PHK : PLB
   JSR SwitchHook_HeldEnemyValid
+  PLB
+  RTL
+Test_BeetleDungeonCam_JSL:
+  PHB : PHK : PLB
+  JSR Beetle_DungeonCameraStep
+  PLB
+  RTL
+Test_BeetleOverworldCam_JSL:
+  PHB : PHK : PLB
+  JSR Beetle_OverworldCameraStep
   PLB
   RTL
 """)
@@ -421,6 +437,97 @@ class TestSwitchHookExpanded(unittest.TestCase):
                 fx.put(0x02B2, m)
                 fx.run_jsl("Test_FootprintSafe_JSL", db=0x2B)
                 self.assertTrue(fx.cpu.c, f"Mask ${m:02X} allowed on $08 (ind={indoors})")
+
+    def test_beetle_camera_step_deadzone_and_velocity_clamp(self):
+        def s8(v: int) -> int:
+            return v - 256 if v >= 128 else v
+
+        fx = self.fx()
+        # 1. Dungeon camera step: deadband [$0618-2 .. $061A+2] -> 0; outside clamped to [-3..+3]
+        fx.set_word(0x0618, 0x0100)
+        fx.set_word(0x061A, 0x0102)
+        fx.set_word(0x061C, 0x0100)
+        fx.set_word(0x061E, 0x0102)
+        fx.put(0x78, 0)
+        fx.set_word(0x24, 0)
+
+        # Hover inside [$0618-2 .. $061A+2] (ref = Y + 12 in [$00FE..$0104], X + 8 in [$00FE..$0104])
+        for dy in range(-2, 5):
+            fx.set_word(0x20, (0x0100 + dy) - 12)
+            fx.set_word(0x22, (0x0100 + dy) - 8)
+            fx.run_jsl("Test_BeetleDungeonCam_JSL", db=0x2B)
+            self.assertEqual((s8(fx.get(0x30)), s8(fx.get(0x31))), (0, 0), f"Hover offset {dy} must hold 0")
+
+        # +2 px/f flight simulated over 20 frames -> camera moves +2 px/f with zero overshoot/sign flip!
+        bx, by = 0x0100 - 8 + 4, 0x0100 - 12 + 4
+        steps_uw = []
+        for _ in range(20):
+            bx += 2
+            by += 2
+            fx.set_word(0x20, by)
+            fx.set_word(0x22, bx)
+            fx.run_jsl("Test_BeetleDungeonCam_JSL", db=0x2B)
+            sy, sx = s8(fx.get(0x30)), s8(fx.get(0x31))
+            steps_uw.append((sy, sx))
+            self.assertGreaterEqual(sy, 0)
+            self.assertLessEqual(sy, 3)
+            self.assertGreaterEqual(sx, 0)
+            self.assertLessEqual(sx, 3)
+            # Advance $0618/$061A/$061C/$061E as Underworld_HandleCamera does
+            fx.set_word(0x0618, fx.word16(0x0618) + sy)
+            fx.set_word(0x061A, fx.word16(0x061A) + sy)
+            fx.set_word(0x061C, fx.word16(0x061C) + sx)
+            fx.set_word(0x061E, fx.word16(0x061E) + sx)
+        self.assertEqual(steps_uw[-10:], [(2, 2)] * 10, "Steady +2px/f Beetle produces exact (2,2) dungeon pan")
+
+        # Large initial spawn offset clamps cleanly to +3/-3 (never +-8!)
+        fx.set_word(0x0618, 0x0100); fx.set_word(0x061A, 0x0102)
+        fx.set_word(0x061C, 0x0100); fx.set_word(0x061E, 0x0102)
+        fx.set_word(0x20, 0x0120 - 12); fx.set_word(0x22, 0x00E0 - 8)
+        fx.run_jsl("Test_BeetleDungeonCam_JSL", db=0x2B)
+        self.assertEqual((s8(fx.get(0x30)), s8(fx.get(0x31))), (3, -3))
+
+        # 2. Overworld camera step: rest band [limit-1 .. limit+3] -> 0; moving +2px/f or -3px/f tracks 1:1
+        fx.set_word(0x061A, 0x0200); fx.set_word(0x0618, 0x0202)
+        fx.set_word(0x061E, 0x0200); fx.set_word(0x061C, 0x0202)
+        for d in (-1, 0, 1, 2, 3):
+            fx.set_word(0x20, 0x0200 + d - 12)
+            fx.set_word(0x22, 0x0200 + d - 8)
+            fx.run_jsl("Test_BeetleOverworldCam_JSL", db=0x2B)
+            self.assertEqual((s8(fx.get(0x30)), s8(fx.get(0x31))), (0, 0), f"OW rest offset {d} must hold 0")
+
+        # Simulate -3 px/f up/left flight over 20 frames -> smooth -3 px/f with zero sign flip
+        bx, by = 0x0200 - 1 - 8, 0x0200 - 1 - 12
+        steps_ow = []
+        for _ in range(20):
+            bx -= 3
+            by -= 3
+            fx.set_word(0x20, by)
+            fx.set_word(0x22, bx)
+            fx.run_jsl("Test_BeetleOverworldCam_JSL", db=0x2B)
+            sy, sx = s8(fx.get(0x30)), s8(fx.get(0x31))
+            steps_ow.append((sy, sx))
+            self.assertLessEqual(sy, 0)
+            self.assertGreaterEqual(sy, -3)
+            self.assertLessEqual(sx, 0)
+            self.assertGreaterEqual(sx, -3)
+            fx.set_word(0x061A, fx.word16(0x061A) + sy)
+            fx.set_word(0x0618, fx.word16(0x061A) + 2)
+            fx.set_word(0x061E, fx.word16(0x061E) + sx)
+            fx.set_word(0x061C, fx.word16(0x061E) + 2)
+        self.assertEqual(steps_ow, [(-3, -3)] * 20, "Boosted -3px/f OW Beetle tracks smoothly at (-3,-3)")
+
+        # 3. State 2 camera return (Beetle_Active=2) clamps at +-6 and settles cleanly to 0 without +-8 overshoot
+        fx.put(0x7F5FC4, 2)
+        fx.set_word(0x061A, 0x0200); fx.set_word(0x0618, 0x0202)
+        fx.set_word(0x061E, 0x0200); fx.set_word(0x061C, 0x0202)
+        fx.set_word(0x20, 0x01E0 - 12); fx.set_word(0x22, 0x0220 - 8)
+        fx.run_jsl("Test_BeetleOverworldCam_JSL", db=0x2B)
+        self.assertEqual((s8(fx.get(0x30)), s8(fx.get(0x31))), (-6, 6))
+        fx.set_word(0x20, 0x0200 + 5 - 12); fx.set_word(0x22, 0x0200 - 3 - 8)
+        fx.run_jsl("Test_BeetleOverworldCam_JSL", db=0x2B)
+        self.assertEqual((s8(fx.get(0x30)), s8(fx.get(0x31))), (2, -2), "State 2 eases smoothly by remaining excess")
+        fx.put(0x7F5FC4, 0)
 
 
 if __name__ == "__main__":

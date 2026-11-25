@@ -373,13 +373,14 @@ Menu_AddressIndex = $0DF000
         h = CpuHarness(self.lib, rom, labels, default_db=0x0D)
         draw_addr = h.addr("HUD_DrawItem")
 
-        # Case 1: Switch Hook ($7EF342 == 2), slot $03, A == 0 -> $24F5, $34F6, $24C0, $24F5
+        # Case 1: Legacy $7EF342 == 2 on slot $03, A == 0 must STILL draw regular Hookshot
+        # (Switch Hook moved to Col 21 slot $20 via Col21_HudDrawY_Long)
         h.put(0x7EF342, 2)
         h.call_jsr(draw_addr, x=0x0003, a=0x0000, db=0x0D, mf=False, xf=False)
         self.assertEqual(
             [h.get16(0x7EC776), h.get16(0x7EC778), h.get16(0x7EC7B6), h.get16(0x7EC7B8)],
-            [0x24F5, 0x34F6, 0x24C0, 0x24F5],
-            "Switch Hook ($7EF342==2) must render gold-prong + red-grip tiles in HUD",
+            [0x2CF5, 0x2CF6, 0x24C0, 0x2CF5],
+            "Slot $03 ($7EF342==2) must render regular Hookshot, not Switch Hook",
         )
 
         # Case 2: Regular Hookshot ($7EF342 == 1), slot $03, A == 0 -> $2CF5, $2CF6, $24C0, $2CF5

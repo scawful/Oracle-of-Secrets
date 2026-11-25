@@ -136,11 +136,11 @@ if defined("COL21_ITEMS_DEFINED")
     LDY.b #$0B                          ; Desert Prayer pose bringing hands & harp close to chest
     LDA.b #$02 : STA.w $0323
     LDA.l Tempest_State : CMP.b #$01 : BNE .temp_chk2
-      LDA.l Tempest_Timer : LSR #2 : AND.b #$03 : STA.b $02
+      LDA.l Tempest_Timer : LSR #3 : AND.b #$03 : STA.b $02
       BRL .done
     .temp_chk2
     CMP.b #$02 : BNE .temp_act3
-      LDA.l Tempest_Timer : LSR A : AND.b #$01 : ORA.b #$02 : STA.b $02
+      LDA.l Tempest_Timer : LSR #2 : AND.b #$01 : ORA.b #$02 : STA.b $02
       BRL .done
     .temp_act3
     LDA.b #$03 : STA.b $02

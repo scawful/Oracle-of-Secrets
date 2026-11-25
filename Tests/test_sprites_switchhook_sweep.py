@@ -308,10 +308,10 @@ class SourceAndArtSweepTests(unittest.TestCase):
         kyh = (ROOT / "Sprites" / "Bosses" / "kydreeok_head.asm").read_text(encoding="utf-8")
         self.assertIn("LDA.b #$07 : STA.w SprBump,   X", kyh)
 
-        # 8. Switch Hook Menu icon & Abyss spawn menu GoldstarOwned gate
+        # 8. Hookshot Menu icon stays steel-blue Hookshot even if $7EF342 == 2, and Abyss spawn menu gates on GoldstarOwned
         md = (ROOT / "Menu" / "menu_draw.asm").read_text(encoding="utf-8")
-        self.assertIn("CMP.w #$0002 : BNE .hook_icon_ready", md)
-        self.assertIn("dw $24F5, $34F6, $24C0, $24F5", md)
+        self.assertIn("LDY.w #HookGFX", md)
+        self.assertNotIn(".switch_hook_gfx", md)
         asm_spawn = (ROOT / "Overworld" / "abyss_spawn_menu.asm").read_text(encoding="utf-8")
         self.assertIn("LDA.l GoldstarOwned : BNE .show_light_world", asm_spawn)
         self.assertNotIn("LDA.l $7EF342", asm_spawn)
@@ -742,7 +742,7 @@ class Compiled65816ExecutionTests(unittest.TestCase):
 
     def test_switch_hook_menu_icon_and_abyss_spawn_goldstar_gate(self) -> None:
         r = self._runner()
-        # 1. Menu DrawYItems renders Hookshot ($7EF342==1) vs Switch Hook ($7EF342==2) while keeping Goldstar intact
+        # 1. Menu DrawYItems renders Hookshot for both $7EF342==1 and $7EF342==2 (Switch Hook moved to Col 21 $20) while keeping Goldstar intact
         draw_y = r.sym("DrawYItems")
         update_flute = r.sym("UpdateFluteSong_Long")
         hook_off = 7 * 64 + 8 * 2      # menu_offset(7,8)
@@ -774,7 +774,7 @@ class Compiled65816ExecutionTests(unittest.TestCase):
         self.assertEqual(g1, (0x2C17, 0x3531, 0x2D40, 0x3541))  # Ball & Chain Goldstar
 
         h2, g2 = run_menu(2, 1)
-        self.assertEqual(h2, (0x24F5, 0x34F6, 0x24C0, 0x24F5))  # Switch Hook (gold prong + red grip)
+        self.assertEqual(h2, (0x2CF5, 0x2CF6, 0x24C0, 0x2CF5))  # Regular Hookshot even if legacy $7EF342 == 2
         self.assertEqual(g2, (0x2C17, 0x3531, 0x2D40, 0x3541))  # Goldstar untouched!
 
         # 2. AbyssSpawnMenu_Select .light_world gates Mountain Cave ($0185) strictly on GoldstarOwned ($7EF3A9)

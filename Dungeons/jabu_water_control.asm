@@ -43,21 +43,16 @@ JabuWater_IsJabuRoom:
 
 ;------------------------------------------------------------------------------
 ; JabuWater_CheckItemSwitchHook (local M8/X8 helper)
-; In:  A = logical item ID ($20 col21 Switch Hook or $03 migrated Hookshot slot).
+; In:  A = logical item ID ($20 col21 Switch Hook).
 ; Out: C=1 iff A is an owned Switch Hook, C=0 otherwise. Preserves X, Y, DBR.
 ;------------------------------------------------------------------------------
 JabuWater_CheckItemSwitchHook:
 {
 if defined("COL21_ITEMS_SRAM_DEFINED")
-  CMP.b #$20 : BNE .chk_legacy
+  CMP.b #$20 : BNE .no
     LDA.l SwitchHookCol21Owned : CMP.b #$01 : BNE .no
     SEC : RTS
-  .chk_legacy
 endif
-  CMP.b #$03 : BNE .no
-  LDA.l GoldstarInventoryVersion : CMP.b #$A5 : BNE .no
-  LDA.l $7EF342 : CMP.b #$02 : BNE .no
-  SEC : RTS
 .no
   CLC : RTS
 }

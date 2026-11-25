@@ -178,23 +178,18 @@ SwitchHook_PlaceKey:
 }
 
 ; Shared Switch Hook ownership/selection check (M/X=8, DBR mirrors low WRAM).
-; Accepts col 21 Switch Hook ($20, SwitchHookCol21Owned == 1) OR legacy
-; Hookshot-slot Switch Hook ($03, $7EF342 == 2 after Goldstar migration $A5).
+; Accepts col 21 Switch Hook ($20, SwitchHookCol21Owned == 1) exclusively so
+; Hookshot slot $03 never hijacks into Switch Hook.
 ; Out: C=1 allowed, C=0 refused. Preserves X, Y.
 SwitchHook_ItemAllowed:
 {
   LDA.w $0304 : CMP.b #$0E : BNE .no
   %SelectedItem()
 if defined("COL21_ITEMS_SRAM_DEFINED")
-  CMP.b #$20 : BNE .chk_legacy
+  CMP.b #$20 : BNE .no
     LDA.l SwitchHookCol21Owned : CMP.b #$01 : BNE .no
     SEC : RTS
-  .chk_legacy
 endif
-  CMP.b #$03 : BNE .no
-  LDA.l GoldstarInventoryVersion : CMP.b #$A5 : BNE .no
-  LDA.l $7EF342 : CMP.b #$02 : BNE .no
-  SEC : RTS
   .no
   CLC : RTS
 }
@@ -510,6 +505,7 @@ SwitchHook_DungeonCamera:
   LDA.b $11 : BNE .done
 .do_uw_step
   JSR SwitchHook_CameraStep
+.uw_scroll
   LDA.b $30 : ORA.b $31 : BEQ .done
   PHK : PEA.w .return-1
   PEA.w $8052                 ; $02:8053 RTL - 1
@@ -531,7 +527,8 @@ if defined("COL21_ITEMS_WRAM_DEFINED")
   LDA.l Beetle_Active : CMP.b #$02 : BNE .beetle_fly_uw
     LDA.b $E2 : STA.l Beetle_CamPrevX
     LDA.b $E8 : STA.l Beetle_CamPrevY
-    BRA .do_uw_step
+    JSR Beetle_DungeonCameraStep
+    BRA .uw_scroll
 .beetle_fly_uw
   ; Pan dungeon camera smoothly across quadrants following Clockwork Beetle!
   REP #$20
@@ -541,7 +538,7 @@ if defined("COL21_ITEMS_WRAM_DEFINED")
   STZ.b $24
   SEP #$20
   LDA.b $78 : PHA : STZ.b $78
-  JSR SwitchHook_CameraStep
+  JSR Beetle_DungeonCameraStep
   LDA.b $30 : ORA.b $31 : BEQ .b_uw_restore
     PHK : PEA.w .b_uw_ret-1
     PEA.w $8052
@@ -579,6 +576,7 @@ SwitchHook_OverworldCamera:
   LDA.b $11 : BEQ + : BRL .vanilla : +
 .do_ow_step
   JSR SwitchHook_OverworldCameraStep
+.ow_scroll
   JSL Overworld_OperateCameraScroll_Long
   SEP #$30
   STZ.b $30 : STZ.b $31
@@ -597,7 +595,8 @@ if defined("COL21_ITEMS_WRAM_DEFINED")
   LDA.l Beetle_Active : CMP.b #$02 : BNE .beetle_fly_ow
     LDA.b $E2 : STA.l Beetle_CamPrevX
     LDA.b $E8 : STA.l Beetle_CamPrevY
-    BRA .do_ow_step
+    JSR Beetle_OverworldCameraStep
+    BRA .ow_scroll
 .beetle_fly_ow
   ; Pan overworld camera smoothly across large areas following Clockwork Beetle!
   REP #$20
@@ -607,7 +606,7 @@ if defined("COL21_ITEMS_WRAM_DEFINED")
   STZ.b $24
   SEP #$20
   LDA.b $78 : PHA : STZ.b $78
-  JSR SwitchHook_OverworldCameraStep
+  JSR Beetle_OverworldCameraStep
   JSL Overworld_OperateCameraScroll_Long
   SEP #$30
   STZ.b $30 : STZ.b $31
@@ -766,6 +765,145 @@ SwitchHook_OverworldCameraStep:
   .left
   LDA.b #$F8 : STA.b $31
   .done
+  RTS
+}
+
+; Load max per-frame camera step into $04..$05 (6 px/f on State 2 return, 3 px/f on flight)
+; and compute height-adjusted vertical target ref in $00 (leaving M=16, $30=$31=0).
+Beetle_PrepCamStep:
+{
+  STZ.b $30 : STZ.b $31
+if defined("COL21_ITEMS_WRAM_DEFINED")
+  LDA.l Beetle_Active : CMP.b #$02 : BEQ .ret_spd
+    LDA.b #$03 : BRA .spd_ok
+.ret_spd
+  LDA.b #$06
+.spd_ok
+else
+  LDA.b #$03
+endif
+  %a16()
+  AND.w #$00FF : STA.b $04
+  LDA.b $78 : AND.w #$00FF : BEQ .flat
+  LDA.b $24 : CMP.w #$FFFF : BNE .height
+.flat
+  LDA.w #$0000
+.height
+  STA.b $00
+  LDA.b $20 : SEC : SBC.b $00 : CLC : ADC.w #$000C
+  RTS
+}
+
+; Clamp 16-bit positive excess in A to [1..$04]. M=16.
+Beetle_ClampExcess:
+{
+  CMP.b $04 : BCC +
+    LDA.b $04
+  +
+  RTS
+}
+
+; Smooth Clockwork Beetle dungeon camera step for Underworld_HandleCamera ($02BA31):
+; Holds steady 0 px inside a 7-px hysteresis deadband [$0618-2 .. $061A+2] and
+; [$061C-2 .. $061E+2], and tracks outside at excess distance clamped to
+; [-3..+3] px/f during flight ([-6..+6] px/f during State 2 return).
+; Entry/exit M=8, X=8. Clobbers $00, $02, $04.
+Beetle_DungeonCameraStep:
+{
+  JSR Beetle_PrepCamStep
+  AND.w #$01FF
+  STA.b $00                     ; $00 = vertical target ref (9-bit dungeon wrap)
+  LDA.w $061A : CLC : ADC.w #$0002 : STA.b $02 ; $02 = $061A + 2
+  LDA.b $00 : CMP.b $02 : BCC .not_down
+  BEQ .not_down
+    SEC : SBC.b $02             ; excess >= 1 (down)
+    JSR Beetle_ClampExcess
+    %a8()
+    STA.b $30
+    %a16()
+    BRA .horizontal
+.not_down
+  LDA.b $00 : CLC : ADC.w #$0002 ; test ref + 2 < $0618 (i.e. ref <= $0618 - 3)
+  CMP.w $0618 : BCS .horizontal
+    LDA.w $0618 : SEC : SBC.b $00 : SEC : SBC.w #$0002 ; excess >= 1 (up)
+    JSR Beetle_ClampExcess
+    EOR.w #$FFFF : INC A
+    %a8()
+    STA.b $30
+    %a16()
+.horizontal
+  LDA.b $22 : AND.w #$01FF : CLC : ADC.w #$0008
+  STA.b $00                     ; $00 = horizontal target ref
+  LDA.w $061E : CLC : ADC.w #$0002 : STA.b $02 ; $02 = $061E + 2
+  LDA.b $00 : CMP.b $02 : BCC .not_right
+  BEQ .not_right
+    SEC : SBC.b $02
+    JSR Beetle_ClampExcess
+    %a8()
+    STA.b $31
+    RTS
+.not_right
+  LDA.b $00 : CLC : ADC.w #$0002
+  CMP.w $061C : BCS .done_a16
+    LDA.w $061C : SEC : SBC.b $00 : SEC : SBC.w #$0002
+    JSR Beetle_ClampExcess
+    EOR.w #$FFFF : INC A
+    %a8()
+    STA.b $31
+    RTS
+.done_a16
+  %a8()
+  RTS
+}
+
+; Smooth Clockwork Beetle overworld camera step for Overworld_OperateCameraScroll ($02BB90):
+; Holds steady 0 px across the vanilla 5-px rest band [limit-1 .. limit+3] and
+; emits excess beyond the band clamped to [-3..+3] px/f ([-6..+6] on State 2 return).
+; Entry/exit M=8, X=8. Clobbers $00, $02, $04.
+Beetle_OverworldCameraStep:
+{
+  JSR Beetle_PrepCamStep
+  STA.b $00                     ; $00 = vertical target ref
+  LDA.w $061A : CLC : ADC.w #$0003 : STA.b $02 ; $02 = $061A + 3
+  LDA.b $00 : CMP.b $02 : BCC .not_down
+  BEQ .not_down
+    SEC : SBC.b $02             ; excess = ref - ($061A + 3) >= 1
+    JSR Beetle_ClampExcess
+    %a8()
+    STA.b $30
+    %a16()
+    BRA .horizontal
+.not_down
+  LDA.b $00 : INC A             ; test ref + 1 < $061A (i.e. ref <= $061A - 2)
+  CMP.w $061A : BCS .horizontal
+    LDA.w $061A : SEC : SBC.b $00 : DEC A ; excess = $061A - 1 - ref >= 1
+    JSR Beetle_ClampExcess
+    EOR.w #$FFFF : INC A
+    %a8()
+    STA.b $30
+    %a16()
+.horizontal
+  LDA.b $22 : CLC : ADC.w #$0008
+  STA.b $00                     ; $00 = horizontal target ref
+  LDA.w $061E : CLC : ADC.w #$0003 : STA.b $02 ; $02 = $061E + 3
+  LDA.b $00 : CMP.b $02 : BCC .not_right
+  BEQ .not_right
+    SEC : SBC.b $02
+    JSR Beetle_ClampExcess
+    %a8()
+    STA.b $31
+    RTS
+.not_right
+  LDA.b $00 : INC A
+  CMP.w $061E : BCS .done_a16
+    LDA.w $061E : SEC : SBC.b $00 : DEC A
+    JSR Beetle_ClampExcess
+    EOR.w #$FFFF : INC A
+    %a8()
+    STA.b $31
+    RTS
+.done_a16
+  %a8()
   RTS
 }
 

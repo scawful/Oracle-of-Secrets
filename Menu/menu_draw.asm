@@ -284,16 +284,10 @@ DrawYItems:
 
   LDA.l $7EF342 : AND.w #$00FF : BEQ .no_hookshot
     LDY.w #HookGFX
-    CMP.w #$0002 : BNE .hook_icon_ready
-      LDY.w #.switch_hook_gfx
-    .hook_icon_ready
     LDA.w #$0001
     STA.w MenuItemValueSpoof : LDA.w #MenuItemValueSpoof
     LDX.w #menu_offset(7,8)
     JSR DrawMenuItem
-    BRA .no_hookshot
-  .switch_hook_gfx
-    dw $24F5, $34F6, $24C0, $24F5 ; Switch Hook (gold prong + red grip)
   .no_hookshot
 
   LDA.l $7EF343

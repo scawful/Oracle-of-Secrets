@@ -115,6 +115,8 @@ GaroCooldown = $07F0
 GaroLungeTimer = $07FF
 GaroMaskOwned = $7EF3AF
 SwitchHookOwned = $7EF3AE
+!COL21_ITEMS_SRAM_DEFINED = 1
+SwitchHookCol21Owned = $7EF45B
 BombchuOwned = $7EF3B0
 BombchuAmmo = $7EF3B1
 GoldstarInventoryVersion = $7EF3AA
@@ -1499,14 +1501,15 @@ class TestQ323GustJarAndGaroGlide(unittest.TestCase):
         fx.put(0x7E0260, 0x1D)
         fx.run_jsl("SwitchHook_Init")
         self.assertEqual(fx.get(0x07F8), 0x00)
-        # 2. Unmigrated legacy Goldstar save ($7EF342=2, version!=A5) MUST NOT latch Switch Hook!
+        # 2. Hookshot slot $03 (even with legacy $7EF342=2 and ver=$A5) MUST NOT latch Switch Hook!
         fx.put(0x7E0260, 0x03)
         fx.put(0x7EF342, 0x02)
-        fx.put(0x7EF3AA, 0x00)
+        fx.put(0x7EF3AA, 0xA5)
         fx.run_jsl("SwitchHook_Init")
         self.assertEqual(fx.get(0x07F8), 0x00)
-        # 3. Traded Hookshot ($03, migrated version=$A5, $7EF342=2) DOES latch Switch Hook!
-        fx.put(0x7EF3AA, 0xA5)
+        # 3. Col 21 Switch Hook slot $20 with SwitchHookCol21Owned=1 DOES latch Switch Hook!
+        fx.put(0x7E0260, 0x20)
+        fx.put(0x7EF45B, 0x01)
         fx.run_jsl("SwitchHook_Init")
         self.assertEqual(fx.get(0x07F8), 0xA5)
 

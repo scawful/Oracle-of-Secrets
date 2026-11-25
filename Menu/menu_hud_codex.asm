@@ -120,9 +120,6 @@ endif
       LDA.w #$0000                              ; Fishing Rod: entry 0 at $0DF8A9
     +
     CPY.w #$0003 : BNE +
-      CMP.w #$0002 : BNE .x_hookshot_icon
-        LDY.w #$001F : BRA .new_icon            ; Switch Hook ($7EF342 == 2)
-      .x_hookshot_icon
       LDA.w #$0000                              ; Hookshot cell: hookshot icon
     +
     .level

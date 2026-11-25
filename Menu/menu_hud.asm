@@ -471,17 +471,8 @@ HUD_DrawItem:
   LDA.l HUD_OcarinaIcons+6,X : STA.l $7EC7B8
   RTS
 .not_ocarina
-  ; Switch Hook ($7EF342 == 2) shares slot $03 (A == 0; Goldstar uses A == 1).
-  CPX.w #$0003 : BNE .not_switch_hook
-  TAY : BNE .not_switch_hook
-    LDA.l $7EF342 : AND.w #$00FF : CMP.w #$0002 : BNE .hookshot_regular
-      LDA.w #$24F5 : STA.l $7EC776 : STA.l $7EC7B8
-      LDA.w #$34F6 : STA.l $7EC778
-      LDA.w #$24C0 : STA.l $7EC7B6
-      RTS
-    .hookshot_regular
-    TYA ; restore A = $0000 for regular Hookshot table lookup
-.not_switch_hook
+  ; Switch Hook lives in Col 21 slot $20 (Col21_HudDrawY_Long); slot $03 (A == 0)
+  ; always draws regular Hookshot and A == 1 draws Goldstar Ball & Chain.
   ; Logical prototype items are beyond vanilla's 24-entry pointer table.
   CPX.w #$001B : BCC .ordinary
 if defined("COL21_ITEMS_DEFINED")
