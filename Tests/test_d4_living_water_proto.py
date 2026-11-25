@@ -693,13 +693,15 @@ class D4LivingWaterProtoCompiledTest(unittest.TestCase):
         end_addr = self.labels["Oracle_OOSR_Stairs_Bank6C_End"]
         self.assertLessEqual(end_addr, 0x6CA000)
 
-        # Verify ExpandedRooms_LoadSpiralStair resolves 0x0126 slot 1 -> 0x0044 (hi byte cleared!)
+        # Verify ExpandedRooms_LoadSpiralStair resolves 0x0126 slot 1 -> 0x0044 when override is active,
+        # or preserves legacy $0144 when unlanded room 0x126 override is excluded.
+        expected_target = 0x0044 if (0x0044, 0x01, 0x0126) in rows else 0x0144
         f = self._fresh()
         try:
             f.word(0x7E00A0, 0x0126)
             f.put(0x7EC001, 0x44)
             f.call("ExpandedRooms_LoadSpiralStair", x=0, long_return=True, m8=True)
-            self.assertEqual(f.get(0xA0) | (f.get(0xA1) << 8), 0x0044)
+            self.assertEqual(f.get(0xA0) | (f.get(0xA1) << 8), expected_target)
         finally:
             f.close()
 

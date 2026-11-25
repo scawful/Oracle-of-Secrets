@@ -471,6 +471,10 @@
       "source_set": "shared",
       "path": "Masks/form_abilities.asm"
     },
+    "shared:Masks/minish_portal_engine.asm": {
+      "source_set": "shared",
+      "path": "Masks/minish_portal_engine.asm"
+    },
     "shared:Items/abyss_gbc_items_fx.asm": {
       "source_set": "shared",
       "path": "Items/abyss_gbc_items_fx.asm"
