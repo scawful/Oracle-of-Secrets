@@ -126,13 +126,12 @@ Sprite_EonOwl_Prep:
     LDA.b #$20 : STA.w SprTimerA, X
     LDA.b #$03 : STA.w SprAction, X
   .NotGaebora
-  LDA.w AreaIndex : CMP.b #$50 : BNE .not_intro
-    ; If Map 0x50, don't spawn after getting sword
+  ; Second Abyss appearance (msg $E6): Girl Maku grove $5A (decisions.org
+  ; 2026-11-22). Once per save; absent once Link has the sword.
+  LDA.w AreaIndex : CMP.b #!GirlMakuArea : BNE .not_intro
     LDA.l Sword : CMP.b #$01 : BCC .continue
        STZ.w SprState, X
     .continue
-    ; Second Abyss appearance ($E6): once per save, no respawn after the
-    ; talk and fly-away (EonOwlFlags, Core/sram.asm).
     LDA.l EonOwlFlags : AND.b #!EonOwl_SwordTalked : BEQ .not_talked
       STZ.w SprState, X
     .not_talked
@@ -212,11 +211,11 @@ Sprite_EonOwl_Main:
       LDA.b #$3E : STA.w $012E ; Centered Song of Soaring learned sound
       BRA .message_shown
     .not_windmill_owl
-    ; Mark the map $50 appearance as done now, so leaving during the
-    ; fly-away does not bring the Owl back.
-    LDA.w AreaIndex : CMP.b #$50 : BNE .not_sword_owl
+    ; Mark the $5A Girl Maku cue as done now, so leaving during the
+    ; fly-away does not bring the Owl back. Msg $E6 text is dialogue-gated.
+    LDA.w AreaIndex : CMP.b #!GirlMakuArea : BNE .not_maku_owl
       LDA.l EonOwlFlags : ORA.b #!EonOwl_SwordTalked : STA.l EonOwlFlags
-    .not_sword_owl
+    .not_maku_owl
     %ShowUnconditionalMessage($00E6)
     .message_shown
     LDA.b #$C0 : STA.w SprTimerA, X
