@@ -30,7 +30,7 @@ assert pc() == $7BF020, "Extra Mask 01 palette must be $0020 bytes"
 ExtraMaskTail_01_stalfos:
   fillbyte $00 : fill $0FE0
 
-; Extra Mask #2: FROG MASK (Bank $7C, PC 0x3E0000, gfx sha256:a400f0d8d24825b4)
+; Extra Mask #2: FROG MASK (Bank $7C, PC 0x3E0000, gfx sha256:c3ff685b666c4329)
 org $7C8000 ; @manifest-org-bank=$7C
 ExtraMaskSheet_02_frog:
   incbin "extra_masks/02_frog.4bpp"

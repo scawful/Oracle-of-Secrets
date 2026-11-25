@@ -42,6 +42,7 @@ if str(GEN_DIR) not in sys.path:
     sys.path.insert(0, str(GEN_DIR))
 
 import build_mc_fierce_deity as fd_art  # noqa: E402
+import build_mc_masks_art as mc_masks_art  # noqa: E402
 
 DEFAULT_ROSTER = REPO_ROOT / "Data/extra_mask_roster.json"
 DEFAULT_ASM_OUT = REPO_ROOT / "Core/Generated/extra_mask_sheets.asm"
@@ -140,14 +141,71 @@ def load_roster(roster_path: Path) -> dict[str, Any]:
     return roster
 
 
-def extract_mask_payload(entry: dict[str, Any]) -> dict[str, Any]:
+def _load_committed_pal_from_asm(asm_path: Path, slug_label: str) -> list[int]:
+    """Read existing 16-word ExtraMaskPal_<id>_<slug> table from generated ASM."""
+    import re
+
+    text = asm_path.read_text(encoding="utf-8")
+    m = re.search(
+        rf"^{re.escape(slug_label)}:\n(?:  ;[^\n]*\n)?((?:  dw [^\n]+\n)+)",
+        text,
+        re.MULTILINE,
+    )
+    if not m:
+        raise ValueError(f"Could not find {slug_label} in {asm_path}")
+    words = [int(h, 16) for h in re.findall(r"\$([0-9A-Fa-f]{4})", m.group(1))]
+    if len(words) != 16:
+        raise ValueError(f"Expected 16 words in {slug_label}, got {len(words)}")
+    return words
+
+
+def extract_mask_payload(
+    entry: dict[str, Any],
+    *,
+    preserve_missing_zspr: bool = False,
+    bin_dir: Path = DEFAULT_BIN_DIR,
+    asm_out: Path = DEFAULT_ASM_OUT,
+) -> dict[str, Any]:
     kind = entry.get("source_kind")
     if kind == "zspr":
         src_path = _resolve_repo_path(entry["source_path"])
         if not src_path.is_file():
+            if preserve_missing_zspr:
+                mid = entry["id"]
+                slug = entry["slug"]
+                existing_bin = bin_dir / f"{mid:02d}_{slug}.4bpp"
+                if existing_bin.is_file() and asm_out.is_file():
+                    gfx = existing_bin.read_bytes()
+                    if len(gfx) != LINK_SHEET_BYTES:
+                        raise ValueError(f"Committed 4BPP size mismatch: {existing_bin}")
+                    pal_words = _load_committed_pal_from_asm(
+                        asm_out, f"ExtraMaskPal_{mid:02d}_{slug}"
+                    )
+                    return {
+                        "gfx": gfx,
+                        "pal": pal_words,
+                        "sword_gfx": None,
+                        "sword_pal": None,
+                        "vfx_gfx": None,
+                    }
             raise FileNotFoundError(f"Missing ZSPR source for {entry['slug']}: {src_path}")
         gfx, pal_words = parse_zspr_mask(src_path.read_bytes(), str(src_path))
         return {"gfx": gfx, "pal": pal_words, "sword_gfx": None, "sword_pal": None, "vfx_gfx": None}
+
+    if kind == "mc_frog":
+        src_path = _resolve_repo_path(entry["source_path"])
+        if not src_path.is_file():
+            raise FileNotFoundError(f"Missing MC Frog sheet: {src_path}")
+        gfx = src_path.read_bytes()
+        if len(gfx) != LINK_SHEET_BYTES:
+            raise ValueError(f"MC Frog sheet size mismatch: {src_path}")
+        return {
+            "gfx": gfx,
+            "pal": list(mc_masks_art.FROG_SP7_PALETTE),
+            "sword_gfx": None,
+            "sword_pal": None,
+            "vfx_gfx": None,
+        }
 
     if kind == "mc_fierce_deity":
         src_path = _resolve_repo_path(entry["source_path"])
@@ -268,6 +326,7 @@ def build_or_check(
     asm_out: Path,
     bin_dir: Path,
     check: bool,
+    preserve_missing_zspr: bool = False,
 ) -> int:
     roster = load_roster(roster_path)
     masks = roster["masks"]
@@ -277,7 +336,12 @@ def build_or_check(
     for entry in masks:
         mid = entry["id"]
         slug = entry["slug"]
-        payload = extract_mask_payload(entry)
+        payload = extract_mask_payload(
+            entry,
+            preserve_missing_zspr=preserve_missing_zspr,
+            bin_dir=bin_dir,
+            asm_out=asm_out,
+        )
         extracted[mid] = payload
         expected_bins[f"{mid:02d}_{slug}.4bpp"] = payload["gfx"]
         if payload["sword_gfx"] is not None:
@@ -339,8 +403,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--asm-out", type=Path, default=DEFAULT_ASM_OUT)
     parser.add_argument("--bin-dir", type=Path, default=DEFAULT_BIN_DIR)
     parser.add_argument("--check", action="store_true", help="Verify generated outputs without writing")
+    parser.add_argument(
+        "--preserve-missing-zspr",
+        action="store_true",
+        help="Reuse committed 4BPP/palette when an external legacy .zspr path is unavailable",
+    )
     args = parser.parse_args(argv)
-    return build_or_check(args.roster, args.asm_out, args.bin_dir, check=args.check)
+    return build_or_check(
+        args.roster,
+        args.asm_out,
+        args.bin_dir,
+        check=args.check,
+        preserve_missing_zspr=args.preserve_missing_zspr,
+    )
 
 
 if __name__ == "__main__":

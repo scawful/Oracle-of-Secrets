@@ -124,7 +124,96 @@ WolfDig_SpawnPrize:
   PLY : PLX : PLP
   JML $1DFD4B
 }
-assert pc() <= $398000 ; do not cross the Wolf bank
+
+; Suppress vanilla floating brown Shovel OAM sprite while Wolf Link digs with Mole Mitts claws.
+; Entry: M=16, X=16 from $0DA635 JSR LinkOAM_SetWeaponVRAMOffsets.
+WolfDig_FilterShovelWeapon:
+{
+  SEP #$20
+  LDA.l $7E02B2 : CMP.b #$03 : BNE .normal
+  LDA.l $7E037A : CMP.b #$01 : BNE .normal
+    REP #$30
+    JML $0DABC8 ; LinkOAM_SetWeaponVRAMOffsets.fail -> SEC : RTS
+  .normal:
+  REP #$30
+  LDY.b $02
+  JML $0DAB72
+}
+
+; When Wolf Link digs Facing Up ($2F=0) or Down ($2F=2), swap Pose $0C sideways head/flip
+; cleanly to upright Up/Down Wolf Head ($000/$005) while preserving all non-Wolf/Side steps.
+; Entry: M=16, X=16 from $0DA964. Sets $0E and returns 16-bit step ID in A.
+WolfDig_ResolvePoseStep:
+{
+  PHX : TYX
+  LDA.l $0D85FB,X ; LinkOAM_AnimationSteps,Y
+  PLX
+  PHA
+  SEP #$20
+  LDA.l $7E02B2 : CMP.b #$03 : BNE .passthrough
+  LDA.l $7E0354 : CMP.b #$0C : BNE .passthrough
+  LDA.l $7E002F
+  BEQ .up
+  CMP.b #$02 : BEQ .down
+  .passthrough:
+  REP #$20
+  PLA
+  STA.b $0E
+  RTL
+  .up:
+  REP #$20
+  PLA
+  LDA.w #$0000 ; H=R00C2 Up Wolf Head, PoseData=(0,0,$00)
+  STA.b $0E
+  RTL
+  .down:
+  REP #$20
+  PLA
+  LDA.w #$0005 ; H=R00C1 Down Wolf Head, PoseData=(0,0,$00)
+  STA.b $0E
+  RTL
+}
+
+; Redirect Wolf Down/Up Dig body DMA to Mole Mitts Down (R22 C0..C2) & Up (R22 C3..C5).
+; Side Dig (L/R) stays on vanilla Shovel steps (R03C7 -> R05C5 -> R02C7).
+; Entry: M=16, X=16 from $00866D. Stores Body DMA offset in $0AD0 and preserves A/X width.
+WolfDig_SelectBodyDma:
+{
+  SEP #$20
+  LDA.l $7E02B2 : CMP.b #$03 : BNE .vanilla
+  LDA.l $7E0354 : CMP.b #$0C : BNE .vanilla
+  LDA.l $7E002F
+  BEQ .up_dig
+  CMP.b #$02 : BEQ .down_dig
+  .vanilla:
+  REP #$20
+  LDA.l $0095F4,X ; LinkOAM_BodyAddresses,X
+  STA.w $0AD0
+  RTL
+  .down_dig:
+  LDA.l $7E0300
+  CMP.b #$03 : BCC +
+    LDA.b #$02
+  +
+  ASL #6
+  REP #$20
+  AND.w #$00FF
+  CLC : ADC.w #$D800 ; R22 C0/C1/C2 ($8000 + $5800)
+  STA.w $0AD0
+  RTL
+  .up_dig:
+  LDA.l $7E0300
+  CMP.b #$03 : BCC +
+    LDA.b #$02
+  +
+  ASL #6
+  REP #$20
+  AND.w #$00FF
+  CLC : ADC.w #$D8C0 ; R22 C3/C4/C5 ($8000 + $58C0)
+  STA.w $0AD0
+  RTL
+}
+assert pc() <= $390000 ; keep Wolf bank strictly within $388000..$38FFFF
 
 ; =========================================================
 
@@ -149,6 +238,26 @@ assert pc() == $07A3BB
 ; DigGame_SpawnPrize
 org $1DFD5E
   NOP #5
+
+; Suppress wooden Shovel weapon OAM while Wolf Link digs with Mole Mitts claws
+assert read4($0DAB6E) == $02A430C2, "LinkOAM_SetWeaponVRAMOffsets preamble moved"
+org $0DAB6E ; @hook module=Masks name=WolfDig_FilterShovelWeapon kind=jml target=WolfDig_FilterShovelWeapon expected_m=16 expected_x=16 protected_size=4
+  JML WolfDig_FilterShovelWeapon
+assert pc() == $0DAB72
+
+; Use directional Up/Down head & upright pose for Wolf Dig (Pose $0C)
+assert read4($0DA964) == $8585FBB9 && read1($0DA968) == $0E, "LinkOAM_DrawPose step fetch moved"
+org $0DA964 ; @hook module=Masks name=WolfDig_ResolvePoseStep kind=jsl target=WolfDig_ResolvePoseStep expected_m=16 expected_x=16 protected_size=5
+  JSL WolfDig_ResolvePoseStep
+  NOP
+assert pc() == $0DA969
+
+; Redirect Down/Up Wolf Dig body DMA to Mole Mitts R22 cells
+assert read4($00866D) == $8D95F4BD && read2($008671) == $0AD0, "NMI BodyAddresses load moved"
+org $00866D ; @hook module=Masks name=WolfDig_SelectBodyDma kind=jsl target=WolfDig_SelectBodyDma expected_m=16 expected_x=16 protected_size=6
+  JSL WolfDig_SelectBodyDma
+  NOP #2
+assert pc() == $008673
 
 ; =========================================================
 
