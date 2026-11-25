@@ -549,9 +549,12 @@ class OverhaulFixture(Fixture):
             self.put(0x02B2, 0x00)
             return False
         if name == "get_tile_attr":
-            wx = self.get16(0x00)
-            wy = self.get16(0x02)
+            # Matches real Overworld_GetTileTypeAtLocation ($00882E):
+            # $00 = world Y px, $02 = world X / 8; clobbers DP $06.
+            wy = self.get16(0x00)
+            wx = (self.get16(0x02) << 3) & 0xFFFF
             attr = self.tile_attr_fn(wx, wy)
+            self.put16(0x06, 0xDEAD)
             c.mf = True
             c.xf = True
             self.acc(attr)
@@ -1401,6 +1404,114 @@ class TestHorseOverhaul(unittest.TestCase):
             self.assertEqual(fx2.get(addr), 0x00, f"Lock byte {addr:#x} not cleared by HorseForm_ClearLinkLocks")
         self.assertEqual(fx2.get(0x50), 0x02, "Only bit 0 of $50 should be cleared")
         self.assertEqual(fx2.get(0x5D), 0x00, "Stale grab state $5D=$11 must clear to $00")
+
+    # === 7. MECH-03: MOUNTED TUSSLE $0351 SYNC + NORTH OVERHANG CLEARANCE ===
+    def test_sync_tussle_reaction_sets_grass_and_water_via_query_tile_and_clears_guarded(self):
+        # Verify Horse_QueryTileAt contract ($00=Ypx, $02=Xpx>>3), DP preservation,
+        # tall grass ($40/$04 -> $0351=2), shallow water ($09 -> $0351=1),
+        # normal ground ($48/$00 -> $0351=0), and idle/airborne/state guards.
+        for attr, want_0351 in [
+            (0x40, 0x02),  # Overworld ThickGrass (Tile16 $037E)
+            (0x04, 0x02),  # Vanilla ThickGrass fallback
+            (0x09, 0x01),  # Overworld ShallowWater (Tile16 $02C4)
+            (0x48, 0x00),  # Normal walkable DiggableGround (Tile16 $0034) must NOT tussle
+            (0x00, 0x00),  # Plain ground must NOT tussle
+        ]:
+            with self.subTest(tile_attr=hex(attr), want=want_0351):
+                fx = self.make_fixture()
+                fx.mount_link(6)
+                fx.put16(0x22, 0x0140)
+                fx.put16(0x20, 0x0140)
+                fx.set_tile16(0x14, 0x14, 0x037E if attr == 0x40 else 0x0034, attr=attr)
+                fx.put(0x5D, 0x00)
+                fx.put(0x4D, 0x00)
+                fx.put(0x1B, 0x00)
+                fx.put(0x7E1EE0, 0x00)  # Horse_State = 0
+                fx.put(0x7E1EE1, 0x00)  # Horse_JumpTimer = 0
+                fx.put(0x24, 0xFF)      # Grounded vanilla Z ($FFFF)
+                fx.put(0x25, 0xFF)
+                fx.put(0xF0, 0x01)      # Moving East
+                fx.put(0x0351, 0x55)    # Pre-seed stale value to verify overwrite
+                # Canary DP bytes to verify preservation across Horse_QueryTileAt & $00882E
+                for dp_addr, val in [(0x00, 0x1111), (0x02, 0x2222), (0x04, 0x3333),
+                                     (0x06, 0x4444), (0x0A, 0x5555), (0x0C, 0x6666)]:
+                    fx.put16(dp_addr, val)
+
+                fx.run_jsr("HorseForm_SyncTussleReaction", x=0x5A, y=0xA5, db=0x53)
+                self.assertEqual(fx.get(0x0351), want_0351)
+                self.assertEqual(fx.cpu.x & 0xFF, 0x5A)
+                self.assertEqual(fx.cpu.y & 0xFF, 0xA5)
+                for dp_addr, val in [(0x00, 0x1111), (0x02, 0x2222), (0x04, 0x3333),
+                                     (0x06, 0x4444), (0x0A, 0x5555), (0x0C, 0x6666)]:
+                    self.assertEqual(fx.get16(dp_addr), val, f"DP ${dp_addr:02X} clobbered")
+
+        # Full HorseForm_FrameTick .grounded integration ($5D == 0): sets $0351, plays grass SFX $1A, caps momentum
+        fx = self.make_fixture()
+        fx.mount_link(0)
+        fx.put16(0x22, 0x0140)
+        fx.put16(0x20, 0x0140)
+        fx.set_tile16(0x14, 0x14, 0x037E, attr=0x40)
+        fx.put(0x5D, 0x00)
+        fx.put(0x24, 0xFF); fx.put(0x25, 0xFF)
+        fx.put(0xF0, 0x08)          # Moving North
+        fx.put(0x7E1EE5, 4)         # PlayHoofBeat checks AnimTimer before UpdateAnimFrame increments it
+        fx.put(HORSE_MOMENTUM, 24)
+        fx.put(0x012E, 0x00)
+        fx.put(0x0351, 0x00)
+        fx.run_jsl("HorseForm_FrameTick")
+        self.assertEqual(fx.get(0x0351), 0x02, "FrameTick .grounded ($5D=0) must set $0351=2 on tall grass")
+        self.assertEqual(fx.get(0x012E), 0x1A, "Grass hoofbeat SFX2.1A must play from SyncTussleReaction")
+        self.assertEqual(fx.get(HORSE_MOMENTUM), 12, "Unspurred tall-grass momentum cap must engage")
+
+        # Idle, jumping, non-zero $5D, recoil $4D, indoors, or unmounted must clear $0351
+        clear_cases = [
+            ("idle_no_dpad", lambda f: f.put(0xF0, 0x00)),
+            ("jumping_horse_state", lambda f: f.put(0x7E1EE0, 0x01)),
+            ("jumping_timer", lambda f: f.put(0x7E1EE1, 0x04)),
+            ("airborne_z_pos", lambda f: (f.put(0x25, 0x00), f.put(0x24, 0x08))),
+            ("airborne_z_neg", lambda f: (f.put(0x25, 0xFF), f.put(0x24, 0xE0))),
+            ("link_state_nonzero", lambda f: f.put(0x5D, 0x02)),
+            ("recoil_nonzero", lambda f: f.put(0x4D, 0x01)),
+            ("indoors", lambda f: f.put(0x1B, 0x01)),
+            ("unmounted", lambda f: f.put(0x02B2, 0x00)),
+        ]
+        for case_name, mut in clear_cases:
+            with self.subTest(clear_case=case_name):
+                fx_c = self.make_fixture()
+                fx_c.mount_link(6)
+                fx_c.put16(0x22, 0x0140)
+                fx_c.put16(0x20, 0x0140)
+                fx_c.set_tile16(0x14, 0x14, 0x037E, attr=0x40)
+                fx_c.put(0xF0, 0x01)
+                fx_c.put(0x24, 0xFF); fx_c.put(0x25, 0xFF)
+                fx_c.put(0x0351, 0x02)
+                mut(fx_c)
+                fx_c.run_jsr("HorseForm_SyncTussleReaction")
+                self.assertEqual(fx_c.get(0x0351), 0x00, f"{case_name} did not clear $0351")
+
+    def test_north_clearance_and_try_nudge_allow_8px_overhang_skirt(self):
+        # North probe inset $FFF8 (and TryNudge .flank_y[2]=$FFF8) allows walking North
+        # directly below an 8px-top solid rail/pedestal skirt (e.g. OW $11 0366/0367/050B)
+        # while still blocking solid tiles at Y-8.
+        fx = self.make_fixture()
+        fx.mount_link(0)
+        fx.put16(0x0708, 0x0000); fx.put16(0x070A, 0x01F0)
+        fx.put16(0x070C, 0x0000); fx.put16(0x070E, 0x003E)
+        # Tile16 (8, 7) at y=112..127 has solid top half (y<120) and walkable bottom half (y=120..127)
+        fx.set_tile16(8, 7, 0x050B, attr=0x00)
+        fx.tile_attr_fn = lambda wx, wy: 0x02 if (128 <= wx < 144 and 112 <= wy < 120) else 0x00
+        fx.put16(0x22, 128)
+        fx.put16(0x20, 128)         # Y-8 = 120 (bottom walkable half)
+        fx.put(0xF0, 0x08)
+        fx.put(0xF2, 0x08)
+        fx.run_jsr("HorseForm_ConstrainGroundInput")
+        self.assertEqual(fx.get(0xF0), 0x08, "North under 8px walkable skirt ($FFF8) must stay clear")
+
+        # Same overhang allows -Y (dir=2) corner-slide nudge via HorseClearance_TryNudge
+        fx.put16(0x22, 128)
+        fx.put16(0x20, 129)         # candY=128 -> flankY=128-8=120 (walkable bottom half)
+        fx.run_jsr("HorseClearance_TryNudge", a=2)
+        self.assertEqual(fx.get16(0x20), 128, "North TryNudge flank $FFF8 must nudge -1Y cleanly")
 
 
 if __name__ == "__main__":
