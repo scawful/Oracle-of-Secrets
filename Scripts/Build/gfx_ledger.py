@@ -109,8 +109,12 @@ BANK_CLAIMS = [
                  "Core/Generated/source_sprite_sheets/sheet_overrides.asm"]},
     {"owner": "masks / bestiary", "lo": 0x42, "hi": 0x42,
      "sources": ["Masks/all_masks.asm", "Menu/rings/bestiary.asm"]},
-    {"owner": "menu icons", "lo": 0x43, "hi": 0x43,
-     "sources": ["Core/Generated/menu_icons/menu_icon_overrides.asm"]},
+    {"owner": "menu icons / OOSG sheet overflow", "lo": 0x43, "hi": 0x43,
+     "sources": [
+         "Core/Generated/menu_icons/menu_icon_overrides.asm",
+         "Core/Generated/source_sprite_sheets/sheet_overrides.asm",
+     ],
+     "note": "Partitioned: menu_icon_overrides.asm owns $43:8000-$43:9FFF; sheet_overrides.asm owns overflow $43:A000-$43:BFFF."},
     {"owner": "sheet overflow + docks + wall_profile_selector", "lo": 0x44, "hi": 0x44,
      "sources": ["Overworld/custom_gfx.asm", "Overworld/docks_profile.asm",
                  "Core/Generated/source_sprite_sheets/sheet_overrides.asm",
@@ -768,12 +772,51 @@ def check_relocation_partition(
     return problems
 
 
+def check_bank43_partition(
+    repo_root: Path = REPO_ROOT,
+    bank43_entries: list[tuple[str, int, int]] | None = None,
+) -> list[str]:
+    """Verify Bank $43 writers stay disjoint: menu icons in $43:8000-$9FFF, OOSG in $43:A000-$BFFF."""
+    bounds = {
+        "Core/Generated/menu_icons/menu_icon_overrides.asm": (0x438000, 0x43A000, "menu_icon_overrides.asm"),
+        "Core/Generated/source_sprite_sheets/sheet_overrides.asm": (0x43A000, 0x43C000, "sheet_overrides.asm overflow"),
+    }
+    if bank43_entries is None:
+        bank43_entries = []
+        for rel in bounds:
+            asm_path = repo_root / rel
+            if not asm_path.is_file():
+                continue
+            for lineno, line in enumerate(asm_path.read_text(encoding="utf-8", errors="ignore").splitlines(), 1):
+                code = line.split(";", 1)[0]
+                m = re.match(r"^\s*org\s+\$([0-9A-Fa-f]+)", code, re.I)
+                if m:
+                    addr = int(m.group(1), 16)
+                    if (addr >> 16) == 0x43:
+                        bank43_entries.append((rel, lineno, addr))
+
+    problems: list[str] = []
+    for rel, lineno, addr in bank43_entries:
+        spec = bounds.get(rel)
+        if spec is None:
+            problems.append(f"{rel}:{lineno} unexpected Bank $43 org ${addr:06X}")
+            continue
+        lo, hi, label = spec
+        if not (lo <= addr < hi):
+            problems.append(
+                f"{rel}:{lineno} Bank $43 org ${addr:06X} outside {label} window "
+                f"(${lo:06X}-${hi - 1:06X})"
+            )
+    return problems
+
+
 def check_banks(claims: list[dict], ref: str | None) -> list[str]:
     problems = overlap_conflicts(claims) + source_conflicts(claims, scan_orgs(ref))
     if ref is None:
         _, win_problems = scan_window_claims(REPO_ROOT)
         problems.extend(win_problems)
         problems.extend(check_relocation_partition(REPO_ROOT))
+        problems.extend(check_bank43_partition(REPO_ROOT))
     return problems
 
 

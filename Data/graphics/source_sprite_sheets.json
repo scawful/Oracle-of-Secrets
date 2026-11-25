@@ -190,16 +190,6 @@
       ]
     },
     {
-      "global_sheet": "0xED",
-      "source": "sky_overworld/gED.txt",
-      "decoded_sha256": "42c209e2348a768fb8962b4497ddc491996933b7aee1807dd69c04c8314c4569",
-      "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
-      "why": "Sky shared slot 3 (HIGH): preserves all 44 $87/$8C-$8F chars + 11 $3D $84-$86 chars; packs 9 Wind Tribe Ramp B solid chars (Swirl Column, Plinth, Arch) in free locals.",
-      "worlds": [
-        2
-      ]
-    },
-    {
       "global_sheet": "0xEE",
       "source": "sky_overworld/gEE.txt",
       "decoded_sha256": "9772370e178afcab2e6d577b4913fc3a2988677bf6add27cf57326f9300bd49d",
@@ -240,21 +230,11 @@
       ]
     },
     {
-      "global_sheet": "0xF2",
-      "source": "sky_overworld/gF2.txt",
-      "decoded_sha256": "5a588cde1aab017a40835a837d92025b18726d32a07b79a2692c288c27115e2c",
-      "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
-      "why": "Sky port slot 1 (replaces 0x3B on the 7 rim maps $84-$87, $8D-$8F; $8C keeps 0x3B): copy of 0x3B with v11 Meadow rim chars in indices no Sky cell uses",
-      "worlds": [
-        2
-      ]
-    },
-    {
       "global_sheet": "0xF5",
       "source": "sky_overworld/gF5.txt",
-      "decoded_sha256": "47d2798861e8ca6a9e9ec3613766709b998b23522ba757e3218aee0a47038f9f",
+      "decoded_sha256": "365e4049546f5332bd28180604a72313f068b961afe2b854575775e6cfe5b26b",
       "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
-      "why": "Private Sky slot-1 material variant; F5 removed from wall-kit eligibility; F3/F4 remain Glacia-owned.",
+      "why": "Consolidated Sky slot-1 material variant ($84-$87, $8C-$8F, $94; merges $F2's 4 unique $87 s1 locals $00/$07/$1A/$36 with zero pixel conflicts, freeing World-2 $F2); F5 removed from wall-kit eligibility; F3/F4 remain Glacia-owned.",
       "worlds": [
         2
       ]

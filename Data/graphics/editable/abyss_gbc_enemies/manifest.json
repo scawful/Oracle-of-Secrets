@@ -4,7 +4,7 @@
     "Mister Mike",
     "Leinglo"
   ],
-  "bank70_used_bytes": 11910,
+  "bank70_used_bytes": 13107,
   "bank70_max_bytes": 32768,
   "sheets_3bpp": {
     "0x83": {
@@ -51,6 +51,11 @@
       "lz2_bytes": 1145,
       "lz2_sha256": "5a88a23b8ec8ae3f2cca0dca125cea6749a80801a714a7e525bd0e6be3072e44",
       "txt_sha256": "5c17656757a932594257305a0c6cc1700b550f2411766ff35a232e3a73247f68"
+    },
+    "0x8C": {
+      "lz2_bytes": 1194,
+      "lz2_sha256": "787e6ea0eb12ce67cce33c34f91b8facc535dacafd618d5f7c1f4201350a998a",
+      "txt_sha256": "2e1c0d324a73ce623f990dfb5a5466bef73b89615134c1f40a2aa29d066cb319"
     }
   },
   "kits_4bpp": {
@@ -84,5 +89,5 @@
       "dma_sha256": "babc27d3975b5851e01a0b09c0c95c8b274e18851c750bb26969a3c4438e1b2c"
     }
   },
-  "asm_sha256": "10eee8f11c75a1d52c8093d27ee2173ecfb05908a0207b5508b10b1ec604607c"
+  "asm_sha256": "ec217440233af3d657266dfe8287bb02e9f228f706378b24fb3fcab2d8a3d8de"
 }
