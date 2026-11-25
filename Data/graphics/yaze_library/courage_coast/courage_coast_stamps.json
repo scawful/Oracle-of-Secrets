@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "courage_coast",
+  "name": "Courage Coast Joined-Palm & Jungle Kit Donors",
+  "target_area": "Courage Coast / Canopy / East Kalyxo",
+  "recommended_yaze_workflow": "Graphics -> Image Import & Overworld -> Project Graphics",
+  "stamps": [
+    {
+      "file": "joined_palm_pair_112x112.png",
+      "width": 112,
+      "height": 112,
+      "tile8_grid": [
+        14,
+        14
+      ],
+      "role": "palm_canopy",
+      "notes": "Verified Minish Cap overlapping double palm pair (5 new 3bpp chars, row 3)"
+    },
+    {
+      "file": "courage_jungle_kit_editable.png",
+      "width": 80,
+      "height": 80,
+      "tile8_grid": [
+        10,
+        10
+      ],
+      "role": "jungle_kit",
+      "notes": "Courage Jungle editable kit + 2x8px palette swatches"
+    }
+  ]
+}

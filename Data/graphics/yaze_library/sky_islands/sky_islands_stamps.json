@@ -1,0 +1,446 @@
+{
+  "schema_version": 1,
+  "id": "sky_islands",
+  "name": "Sky Islands Grey Temple, Wind Tribe, Loomi & $59 Cloud Cradle Kit",
+  "target_area": "Sky Islands ($84-$87, $8C-$8F, $94)",
+  "recommended_yaze_workflow": "Graphics -> Image Import (Slice Stamp) & Overworld -> Project Graphics & Palette -> Presets (Sky Islands)",
+  "tile8_counts": {
+    "temple_grey_10x6": {
+      "width_px": 160,
+      "height_px": 96,
+      "tile16_w": 10,
+      "tile16_h": 6,
+      "non_empty_tile8": 240,
+      "unique_tile8_no_flip": 189,
+      "unique_tile8_hflip": 99
+    },
+    "temple_grey_12x7": {
+      "width_px": 192,
+      "height_px": 112,
+      "tile16_w": 12,
+      "tile16_h": 7,
+      "non_empty_tile8": 336,
+      "unique_tile8_no_flip": 224,
+      "unique_tile8_hflip": 118
+    },
+    "wind_tribe_tower_8x7": {
+      "width_px": 128,
+      "height_px": 112,
+      "tile16_w": 8,
+      "tile16_h": 7,
+      "non_empty_tile8": 224,
+      "unique_tile8_no_flip": 124,
+      "unique_tile8_hflip": 68
+    },
+    "wind_tribe_tower_10x7": {
+      "width_px": 160,
+      "height_px": 112,
+      "tile16_w": 10,
+      "tile16_h": 7,
+      "non_empty_tile8": 280,
+      "unique_tile8_no_flip": 129,
+      "unique_tile8_hflip": 70
+    },
+    "wind_tribe_hybrid_8x7": {
+      "width_px": 128,
+      "height_px": 112,
+      "tile16_w": 8,
+      "tile16_h": 7,
+      "non_empty_tile8": 224,
+      "unique_tile8_no_flip": 150,
+      "unique_tile8_hflip": 80
+    },
+    "loomi_mush_azure_4x4": {
+      "width_px": 64,
+      "height_px": 64,
+      "tile16_w": 4,
+      "tile16_h": 4,
+      "non_empty_tile8": 54,
+      "unique_tile8_no_flip": 50,
+      "unique_tile8_hflip": 31
+    },
+    "loomi_mush_coral_4x4": {
+      "width_px": 64,
+      "height_px": 64,
+      "tile16_w": 4,
+      "tile16_h": 4,
+      "non_empty_tile8": 54,
+      "unique_tile8_no_flip": 50,
+      "unique_tile8_hflip": 31
+    },
+    "loomi_mush_mint_4x4": {
+      "width_px": 64,
+      "height_px": 64,
+      "tile16_w": 4,
+      "tile16_h": 4,
+      "non_empty_tile8": 54,
+      "unique_tile8_no_flip": 50,
+      "unique_tile8_hflip": 31
+    },
+    "loomi_jug_house_5x5": {
+      "width_px": 80,
+      "height_px": 80,
+      "tile16_w": 5,
+      "tile16_h": 5,
+      "non_empty_tile8": 92,
+      "unique_tile8_no_flip": 77,
+      "unique_tile8_hflip": 77
+    },
+    "loomi_crystal_pavilion_5x5": {
+      "width_px": 80,
+      "height_px": 80,
+      "tile16_w": 5,
+      "tile16_h": 5,
+      "non_empty_tile8": 92,
+      "unique_tile8_no_flip": 82,
+      "unique_tile8_hflip": 55
+    },
+    "loomi_barrel_house_4x5": {
+      "width_px": 64,
+      "height_px": 80,
+      "tile16_w": 4,
+      "tile16_h": 5,
+      "non_empty_tile8": 80,
+      "unique_tile8_no_flip": 80,
+      "unique_tile8_hflip": 58
+    }
+  },
+  "cloud95_tile16_ids": [
+    "0x0F8",
+    "0x07D",
+    "0x0C1",
+    "0x0D0",
+    "0x0E7",
+    "0x0FD",
+    "0x105",
+    "0x10D",
+    "0x118",
+    "0x119",
+    "0x15F",
+    "0x161",
+    "0x16A",
+    "0x326",
+    "0x800",
+    "0x3CE",
+    "0x3D0",
+    "0x3DF",
+    "0x3E0",
+    "0x668",
+    "0x669",
+    "0x66A",
+    "0x66C",
+    "0x018"
+  ],
+  "sky_tile_types_collision_caveat": {
+    "source": "Overworld/sky_tile_types.asm",
+    "walkable_white_cloud": "Slot 7 $27 (Tile8 0x1E7) = 0x00 Walkable (used across $87 snow & floors; DO NOT mark solid!)",
+    "solid_cloud_rim": "Slot 7 $2C/$2E/$20..$22/$24 = 0x01 Solid",
+    "void_pit": "Slot 7 $23 (Tile8 0x1E3) = 0x20 Pit/Sky Void"
+  },
+  "zero_live_writes_note": "Extracted read-only from sky_v3_alttp_cloud_bases.sfc, agy-sky-purge-20261124 (cde17909), and agy-sky-synthesis-20261124 (20bf10dc); World-2 $EE untouched.",
+  "stamps": [
+    {
+      "file": "temple_grey_10x6.png",
+      "width": 160,
+      "height": 96,
+      "tile8_grid": [
+        20,
+        12
+      ],
+      "tile16_grid": [
+        10,
+        6
+      ],
+      "mode": "P",
+      "unique_opaque_colors": 7,
+      "role": "temple",
+      "notes": "Expanded Grey Temple 10x6 Tile16 (160x96 px, 99 Tile8s w/ H-flip)"
+    },
+    {
+      "file": "temple_grey_12x7.png",
+      "width": 192,
+      "height": 112,
+      "tile8_grid": [
+        24,
+        14
+      ],
+      "tile16_grid": [
+        12,
+        7
+      ],
+      "mode": "P",
+      "unique_opaque_colors": 7,
+      "role": "temple",
+      "notes": "Expanded Grey Temple 12x7 Tile16 (192x112 px, 118 Tile8s w/ H-flip)"
+    },
+    {
+      "file": "wind_tribe_tower_8x7.png",
+      "width": 128,
+      "height": 112,
+      "tile8_grid": [
+        16,
+        14
+      ],
+      "tile16_grid": [
+        8,
+        7
+      ],
+      "mode": "P",
+      "unique_opaque_colors": 7,
+      "role": "wind_tribe",
+      "notes": "Wind Tribe Sanctuary 8x7 tower (128x112 px, 68 Tile8s w/ H-flip)"
+    },
+    {
+      "file": "wind_tribe_tower_10x7.png",
+      "width": 160,
+      "height": 112,
+      "tile8_grid": [
+        20,
+        14
+      ],
+      "tile16_grid": [
+        10,
+        7
+      ],
+      "mode": "P",
+      "unique_opaque_colors": 7,
+      "role": "wind_tribe",
+      "notes": "Wind Tribe Sanctuary 10x7 tower (160x112 px, 70 Tile8s w/ H-flip)"
+    },
+    {
+      "file": "wind_tribe_hybrid_8x7.png",
+      "width": 128,
+      "height": 112,
+      "tile8_grid": [
+        16,
+        14
+      ],
+      "tile16_grid": [
+        8,
+        7
+      ],
+      "mode": "P",
+      "unique_opaque_colors": 8,
+      "role": "wind_tribe",
+      "notes": "Wind Tribe Sanctuary 8x7 hybrid (128x112 px, 80 Tile8s w/ H-flip)"
+    },
+    {
+      "file": "loomi_barrel_house_4x5.png",
+      "width": 64,
+      "height": 80,
+      "tile8_grid": [
+        8,
+        10
+      ],
+      "tile16_grid": [
+        4,
+        5
+      ],
+      "mode": "P",
+      "unique_opaque_colors": 6,
+      "role": "loomi_house",
+      "notes": "Loomi barrel house 4x5 (64x80 px, 58 Tile8s w/ H-flip)"
+    },
+    {
+      "file": "loomi_crystal_pavilion_5x4.png",
+      "width": 80,
+      "height": 64,
+      "tile8_grid": [
+        10,
+        8
+      ],
+      "tile16_grid": [
+        5,
+        4
+      ],
+      "mode": "P",
+      "unique_opaque_colors": 6,
+      "role": "loomi_house",
+      "notes": "Loomi crystal pavilion 5x4 (80x64 px)"
+    },
+    {
+      "file": "loomi_crystal_pavilion_5x5.png",
+      "width": 80,
+      "height": 80,
+      "tile8_grid": [
+        10,
+        10
+      ],
+      "tile16_grid": [
+        5,
+        5
+      ],
+      "mode": "P",
+      "unique_opaque_colors": 6,
+      "role": "loomi_house",
+      "notes": "Loomi crystal pavilion 5x5 (80x80 px, 55 Tile8s w/ H-flip)"
+    },
+    {
+      "file": "loomi_jug_house_5x5.png",
+      "width": 80,
+      "height": 80,
+      "tile8_grid": [
+        10,
+        10
+      ],
+      "tile16_grid": [
+        5,
+        5
+      ],
+      "mode": "P",
+      "unique_opaque_colors": 5,
+      "role": "loomi_house",
+      "notes": "Loomi jug house 5x5 (80x80 px, 77 Tile8s w/ H-flip)"
+    },
+    {
+      "file": "loomi_mush_azure_4x4.png",
+      "width": 64,
+      "height": 64,
+      "tile8_grid": [
+        8,
+        8
+      ],
+      "tile16_grid": [
+        4,
+        4
+      ],
+      "mode": "P",
+      "unique_opaque_colors": 5,
+      "role": "loomi_house",
+      "notes": "Loomi mushroom house azure 4x4 (64x64 px, 31 Tile8s w/ H-flip)"
+    },
+    {
+      "file": "loomi_mush_coral_4x4.png",
+      "width": 64,
+      "height": 64,
+      "tile8_grid": [
+        8,
+        8
+      ],
+      "tile16_grid": [
+        4,
+        4
+      ],
+      "mode": "P",
+      "unique_opaque_colors": 5,
+      "role": "loomi_house",
+      "notes": "Loomi mushroom house coral 4x4 (64x64 px, 31 Tile8s w/ H-flip)"
+    },
+    {
+      "file": "loomi_mush_mint_4x4.png",
+      "width": 64,
+      "height": 64,
+      "tile8_grid": [
+        8,
+        8
+      ],
+      "tile16_grid": [
+        4,
+        4
+      ],
+      "mode": "P",
+      "unique_opaque_colors": 5,
+      "role": "loomi_house",
+      "notes": "Loomi mushroom house mint 4x4 (64x64 px, 31 Tile8s w/ H-flip)"
+    },
+    {
+      "file": "gDF_purged_editable.png",
+      "width": 128,
+      "height": 40,
+      "tile8_grid": [
+        16,
+        5
+      ],
+      "mode": "P",
+      "role": "editable_sheet_copy",
+      "notes": "Read-only staged copy from Data; zero writes to World-2 $EE."
+    },
+    {
+      "file": "gE2_purged_editable.png",
+      "width": 128,
+      "height": 40,
+      "tile8_grid": [
+        16,
+        5
+      ],
+      "mode": "P",
+      "role": "editable_sheet_copy",
+      "notes": "Read-only staged copy from Data; zero writes to World-2 $EE."
+    },
+    {
+      "file": "gEE_synth_editable.png",
+      "width": 128,
+      "height": 40,
+      "tile8_grid": [
+        16,
+        5
+      ],
+      "mode": "P",
+      "role": "editable_sheet_copy",
+      "notes": "Read-only staged copy from Data; zero writes to World-2 $EE."
+    },
+    {
+      "file": "gF0_synth_editable.png",
+      "width": 128,
+      "height": 40,
+      "tile8_grid": [
+        16,
+        5
+      ],
+      "mode": "P",
+      "role": "editable_sheet_copy",
+      "notes": "Read-only staged copy from Data; zero writes to World-2 $EE."
+    },
+    {
+      "file": "sky_59_cloud_cradle_5x3_80x48.png",
+      "width": 80,
+      "height": 48,
+      "tile8_grid": [
+        10,
+        6
+      ],
+      "tile16_grid": [
+        5,
+        3
+      ],
+      "mode": "P",
+      "unique_opaque_colors": 2,
+      "role": "cloud_cradle_stamp",
+      "notes": "ALTTP 0x95 $59 5x3 under-cliff cloud cradle (Map $84 x=1..5,y=23..25)"
+    },
+    {
+      "file": "sky_59_cloud_cradle_10x4_160x64.png",
+      "width": 160,
+      "height": 64,
+      "tile8_grid": [
+        20,
+        8
+      ],
+      "tile16_grid": [
+        10,
+        4
+      ],
+      "mode": "P",
+      "unique_opaque_colors": 2,
+      "role": "cloud_cradle_stamp",
+      "notes": "ALTTP 0x95 $59 sweeping 10x4 dual-lobe cloud cradle (Map $8C x=10..19,y=26..29)"
+    },
+    {
+      "file": "sky_59_cloud_cradle_tiles24_128x48.png",
+      "width": 128,
+      "height": 48,
+      "tile8_grid": [
+        16,
+        6
+      ],
+      "tile16_grid": [
+        8,
+        3
+      ],
+      "mode": "P",
+      "unique_opaque_colors": 3,
+      "role": "cloud_cradle_tile16_catalog",
+      "notes": "All 23 ALTTP 0x95 $59 Tile16s (0x0F8..0x66C) + 0x018 sky void in 8x3 Tile16 grid"
+    }
+  ]
+}

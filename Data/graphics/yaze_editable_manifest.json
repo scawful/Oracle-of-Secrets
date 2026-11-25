@@ -11041,6 +11041,98 @@
         "dma_budget": "192 B (6x 4BPP tiles overlaid on GFX_C6 blank slots $E8/$E9/$F8/$F9/$E0/$F0 during room load)",
         "strict_gutters": true
       }
+    },
+    {
+      "id": "farore_link_v3",
+      "category": "masks",
+      "label": "Farore Playable Form v3 Candidate (side_v11 One-Bun + Fixed $8C Neck)",
+      "compiled_4bpp": "Data/graphics/editable/farore_v3/farore_link_v3.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/farore_v3/farore_link_v3_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/farore_v3/farore_link_v3_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/farore_v3/farore_link_v3_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_farore_v3_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import farore_link_v3 --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "farore_mask",
+        "label": "Farore SP-7 (Masks/farore_form.asm; Slots 1..7 = Live Follower Aux[03])",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 448,
+        "compiled_bytes": 28672,
+        "pages": [
+          {"offset": 0, "hex": "0x0000", "palette": "primary", "label": "Page 0 (y=0..31)"},
+          {"offset": 2048, "hex": "0x0800", "palette": "primary", "label": "Page 1 (y=32..63)"},
+          {"offset": 4096, "hex": "0x1000", "palette": "primary", "label": "Page 2 (y=64..95)"},
+          {"offset": 6144, "hex": "0x1800", "palette": "primary", "label": "Page 3 (y=96..127)"},
+          {"offset": 8192, "hex": "0x2000", "palette": "primary", "label": "Page 4 (y=128..159)"},
+          {"offset": 10240, "hex": "0x2800", "palette": "primary", "label": "Page 5 (y=160..191)"},
+          {"offset": 12288, "hex": "0x3000", "palette": "primary", "label": "Page 6 (y=192..223)"},
+          {"offset": 14336, "hex": "0x3800", "palette": "primary", "label": "Page 7 (y=224..255)"},
+          {"offset": 16384, "hex": "0x4000", "palette": "primary", "label": "Page 8 (y=256..287)"},
+          {"offset": 18432, "hex": "0x4800", "palette": "primary", "label": "Page 9 (y=288..319)"},
+          {"offset": 20480, "hex": "0x5000", "palette": "primary", "label": "Page 10 (y=320..351)"},
+          {"offset": 22528, "hex": "0x5800", "palette": "primary", "label": "Page 11 (y=352..383)"},
+          {"offset": 24576, "hex": "0x6000", "palette": "primary", "label": "Page 12 (y=384..415)"},
+          {"offset": 26624, "hex": "0x6800", "palette": "primary", "label": "Page 13 (y=416..447)"}
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 28672,
+        "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        "dma_budget": "28672 B linear 4BPP (14 Yaze page(s), candidate v3 for Bank $61)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "farore_d8_v3",
+      "category": "npcs",
+      "label": "Farore D8 Follower v3 Candidate (Fixed $8C Back-Step Neck + side_v11 Frames)",
+      "compiled_4bpp": "Data/graphics/editable/farore_d8_v3/farore_d8_v3.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/farore_d8_v3/farore_d8_v3_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/farore_d8_v3/farore_d8_v3_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/farore_d8_v3/farore_d8_v3_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_farore_v3_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import farore_d8_v3 --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "farore_mask",
+        "label": "Farore SP-7 (Slots 1..7 = Aux3[$03] OBJ5 + Slot 9 = Lime Shine for side_v11)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "block_map",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 1408,
+        "pages": [
+          {"offset": 0, "hex": "0x0000", "palette": "primary", "label": "Page 0 (y=0..31: 11x 16x16 blocks)"}
+        ],
+        "blocks": [
+          {"name": "npc_A8_front_head", "src_offset": 0, "sheet_x": 0, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary"},
+          {"name": "npc_AA_front_stand", "src_offset": 128, "sheet_x": 16, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary"},
+          {"name": "npc_AC_back_stand", "src_offset": 256, "sheet_x": 32, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary"},
+          {"name": "npc_86_side_legacy", "src_offset": 384, "sheet_x": 48, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary"},
+          {"name": "npc_88_front_step", "src_offset": 512, "sheet_x": 64, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary"},
+          {"name": "npc_8A_back_head", "src_offset": 640, "sheet_x": 80, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary"},
+          {"name": "npc_8C_back_step_fixed", "src_offset": 768, "sheet_x": 96, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary"},
+          {"name": "side_v11_head", "src_offset": 896, "sheet_x": 112, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary"},
+          {"name": "side_v11_stand", "src_offset": 1024, "sheet_x": 0, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"},
+          {"name": "side_v11_stride_a", "src_offset": 1152, "sheet_x": 16, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"},
+          {"name": "side_v11_stride_b", "src_offset": 1280, "sheet_x": 32, "sheet_y": 16, "width": 16, "height": 16, "palette": "primary"}
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 1408,
+        "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        "dma_budget": "1,408 B (11x 16x16 blocks; 1 Yaze page)",
+        "strict_gutters": true
+      }
     }
   ]
 }

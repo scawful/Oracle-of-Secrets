@@ -1,0 +1,349 @@
+{
+  "schema_version": 1,
+  "id": "d3_kalyxo_castle",
+  "name": "D3 Kalyxo Castle Minish Cap Donor Kit",
+  "target_area": "D3 Kalyxo Keep ($29,$39,$47-$49,$56-$59,$66-$68) & D3 Prison ($64,$65,$70,$80)",
+  "recommended_yaze_workflow": "Graphics -> Image Import / Scratch Pad & Palette -> Presets (Keep / Prison)",
+  "hardware_notes": {
+    "blk02_trap": "Global Slot 6 $18 overwrites $1B0-$1BF on load via $02:811E[2]=$5D and bleeds across HC $51 & Tower $30/$20. Keep custom static tiles in $180-$1AF via isolated WallSel kit Row $1D (Bank $45, W3 OOSG $E3/$E4).",
+    "object_0x6E": "Subtype 02 = 8x4 MC Large Doorway Crown (Row 0-1 $2000 prio, inner 4x2=0x0000); Subtype 03 = 4x4 Four Sword Pedestal Dais (8 unique Tile8s w/ H-flip, solid $01)."
+  },
+  "pal_files": [
+    "d3_keep_pal12_row2.pal",
+    "d3_prison_pal01_row2.pal"
+  ],
+  "stamps": [
+    {
+      "file": "castle_doorway_crown_64x64.png",
+      "width": 64,
+      "height": 64,
+      "tile8_grid": [
+        8,
+        8
+      ],
+      "tile16_grid": [
+        4,
+        4
+      ],
+      "mode": "P",
+      "unique_opaque_colors": 13,
+      "role": "doorway",
+      "notes": "CastleInterior2 (0..64,64..128): 0x6E Subtype 02 primary 8x4 H-flip stone doorway + twin pillars"
+    },
+    {
+      "file": "castle_royal_arch_88x40.png",
+      "width": 88,
+      "height": 40,
+      "tile8_grid": [
+        11,
+        5
+      ],
+      "tile16_grid": null,
+      "mode": "P",
+      "unique_opaque_colors": 26,
+      "role": "doorway",
+      "notes": "minish_castle_03 (312..400,152..192): grand lintel keystone + twin marble finials"
+    },
+    {
+      "file": "castle_key_doors_80x32.png",
+      "width": 80,
+      "height": 32,
+      "tile8_grid": [
+        10,
+        4
+      ],
+      "tile16_grid": [
+        5,
+        2
+      ],
+      "mode": "P",
+      "unique_opaque_colors": 27,
+      "role": "doorway",
+      "notes": "minish_castle_03 (336..416,128..160): crimson key lock & panel door surrounds"
+    },
+    {
+      "file": "castle_winged_lintel_48x32.png",
+      "width": 48,
+      "height": 32,
+      "tile8_grid": [
+        6,
+        4
+      ],
+      "tile16_grid": [
+        3,
+        2
+      ],
+      "mode": "P",
+      "unique_opaque_colors": 13,
+      "role": "doorway",
+      "notes": "CastleInterior1 (144..192,96..128): compact 6x4 winged-Triforce doorway lintel"
+    },
+    {
+      "file": "castle_balustrade_48x32.png",
+      "width": 48,
+      "height": 32,
+      "tile8_grid": [
+        6,
+        4
+      ],
+      "tile16_grid": [
+        3,
+        2
+      ],
+      "mode": "P",
+      "unique_opaque_colors": 12,
+      "role": "architecture",
+      "notes": "CastleInterior1 (80..128,96..128): twin balustrade columns & trim"
+    },
+    {
+      "file": "castle_gargoyle_arch_40x32.png",
+      "width": 40,
+      "height": 32,
+      "tile8_grid": [
+        5,
+        4
+      ],
+      "tile16_grid": null,
+      "mode": "P",
+      "unique_opaque_colors": 11,
+      "role": "architecture",
+      "notes": "CastleInterior1 (88..128,40..72): carved gargoyle medallion arch"
+    },
+    {
+      "file": "castle_sconces_candlestick_16x32.png",
+      "width": 16,
+      "height": 32,
+      "tile8_grid": [
+        2,
+        4
+      ],
+      "tile16_grid": [
+        1,
+        2
+      ],
+      "mode": "P",
+      "unique_opaque_colors": 12,
+      "role": "prop",
+      "notes": "CastleInterior2 (144..160,216..248): tall brass candle sconce"
+    },
+    {
+      "file": "castle_stained_window_bird_48x32.png",
+      "width": 48,
+      "height": 32,
+      "tile8_grid": [
+        6,
+        4
+      ],
+      "tile16_grid": [
+        3,
+        2
+      ],
+      "mode": "P",
+      "unique_opaque_colors": 17,
+      "role": "window",
+      "notes": "minish_castle_01 (192..240,160..192): Minish bright bird stained-glass window"
+    },
+    {
+      "file": "castle_stained_window_crest_48x32.png",
+      "width": 48,
+      "height": 32,
+      "tile8_grid": [
+        6,
+        4
+      ],
+      "tile16_grid": [
+        3,
+        2
+      ],
+      "mode": "P",
+      "unique_opaque_colors": 16,
+      "role": "window",
+      "notes": "minish_castle_01 (192..240,192..224): Minish bright royal crest stained-glass window"
+    },
+    {
+      "file": "castle_royal_tapestry_banner_48x32.png",
+      "width": 48,
+      "height": 32,
+      "tile8_grid": [
+        6,
+        4
+      ],
+      "tile16_grid": [
+        3,
+        2
+      ],
+      "mode": "P",
+      "unique_opaque_colors": 16,
+      "role": "banner",
+      "notes": "minish_castle_03 (436..480,52..84): crimson & gold winged-Triforce wall tapestry"
+    },
+    {
+      "file": "castle_blue_carpet_48x48.png",
+      "width": 48,
+      "height": 48,
+      "tile8_grid": [
+        6,
+        6
+      ],
+      "tile16_grid": [
+        3,
+        3
+      ],
+      "mode": "P",
+      "unique_opaque_colors": 3,
+      "role": "carpet",
+      "notes": "minish_castle_03 (384..432,48..96): royal blue diamond carpet border & center"
+    },
+    {
+      "file": "castle_royal_throne_32x40.png",
+      "width": 32,
+      "height": 40,
+      "tile8_grid": [
+        4,
+        5
+      ],
+      "tile16_grid": null,
+      "mode": "P",
+      "unique_opaque_colors": 11,
+      "role": "throne",
+      "notes": "minish_castle_03 (418..446,154..190): crimson & gold royal throne"
+    },
+    {
+      "file": "castle_winged_crest_arch_80x40.png",
+      "width": 80,
+      "height": 40,
+      "tile8_grid": [
+        10,
+        5
+      ],
+      "tile16_grid": null,
+      "mode": "P",
+      "unique_opaque_colors": 13,
+      "role": "arch",
+      "notes": "minish_castle_03 (400..480,0..40): wide royal winged-Triforce crest arch for $59"
+    },
+    {
+      "file": "sanctuary_portal_arch_80x48.png",
+      "width": 80,
+      "height": 48,
+      "tile8_grid": [
+        10,
+        6
+      ],
+      "tile16_grid": [
+        5,
+        3
+      ],
+      "mode": "P",
+      "unique_opaque_colors": 11,
+      "role": "doorway",
+      "notes": "Elemental Sanctuary (496..576,344..392): sculpted sanctuary boss portal arch"
+    },
+    {
+      "file": "sanctuary_pedestal_plinth_32x32.png",
+      "width": 32,
+      "height": 32,
+      "tile8_grid": [
+        4,
+        4
+      ],
+      "tile16_grid": [
+        2,
+        2
+      ],
+      "mode": "P",
+      "unique_opaque_colors": 8,
+      "role": "pedestal",
+      "notes": "Elemental Sanctuary (219..251,646..678): 0x6E Subtype 03 core 4x4 Four Sword pedestal dais (8 Tile8s w/ H-flip)"
+    },
+    {
+      "file": "sanctuary_pedestal_dais_48x48.png",
+      "width": 48,
+      "height": 48,
+      "tile8_grid": [
+        6,
+        6
+      ],
+      "tile16_grid": [
+        3,
+        3
+      ],
+      "mode": "P",
+      "unique_opaque_colors": 8,
+      "role": "pedestal",
+      "notes": "Elemental Sanctuary (211..259,642..686): full Four Sword stone pedestal w/ stair apron"
+    },
+    {
+      "file": "sanctuary_pillar_40x48.png",
+      "width": 40,
+      "height": 48,
+      "tile8_grid": [
+        5,
+        6
+      ],
+      "tile16_grid": null,
+      "mode": "P",
+      "unique_opaque_colors": 12,
+      "role": "pillar",
+      "notes": "Elemental Sanctuary (160..196,596..644): elemental sanctuary framing pillar"
+    },
+    {
+      "file": "sanctuary_four_sword_hilts_80x64.png",
+      "width": 80,
+      "height": 64,
+      "tile8_grid": [
+        10,
+        8
+      ],
+      "tile16_grid": [
+        5,
+        4
+      ],
+      "mode": "P",
+      "unique_opaque_colors": 26,
+      "role": "sword",
+      "notes": "Elemental Sanctuary clean isolated purple/blue/gold Four Swords + embedded pedestal hilts"
+    },
+    {
+      "file": "dark_castle_arch_80x96.png",
+      "width": 80,
+      "height": 96,
+      "tile8_grid": [
+        10,
+        12
+      ],
+      "tile16_grid": [
+        5,
+        6
+      ],
+      "mode": "P",
+      "unique_opaque_colors": 16,
+      "role": "arch",
+      "notes": "MinishDarkHyruleCastle (288..368,0..96): Dark/Siege era horned archway"
+    },
+    {
+      "file": "d3_prison_sheet6F_w3_128x40.png",
+      "width": 128,
+      "height": 40,
+      "tile8_grid": [
+        16,
+        5
+      ],
+      "mode": "P",
+      "role": "prison_w3_sheet",
+      "notes": "Rendered from Data/graphics/d3_prison/sheet6F_w3.txt with Prison pal=01 Row 2"
+    },
+    {
+      "file": "d3_prison_sheet70_w3_128x40.png",
+      "width": 128,
+      "height": 40,
+      "tile8_grid": [
+        16,
+        5
+      ],
+      "mode": "P",
+      "role": "prison_w3_sheet",
+      "notes": "Rendered from Data/graphics/d3_prison/sheet70_w3.txt with Prison pal=01 Row 2"
+    }
+  ]
+}

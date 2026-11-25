@@ -1,0 +1,3116 @@
+{
+  "schema_version": 1,
+  "generated_by": "Scripts/Generate/build_yaze_self_serve_index.py",
+  "summary": {
+    "total_entries": 214,
+    "by_category": {
+      "yaze_library": 5,
+      "palette_preset": 45,
+      "yaze_editable": 129,
+      "wall_profile": 15,
+      "biome_kit": 17,
+      "dungeon_kit": 2,
+      "donor_library": 1
+    }
+  },
+  "workflows": {
+    "Graphics -> Image Import": "Open any 8x8-aligned PNG under Data/graphics/yaze_library/* or Data/graphics/editable/*; slice stamps via ArtStampSlicer or edit w/ 8px palette swatch and Save 4bpp .bin.",
+    "Palette -> Presets": "Load Data/graphics/palette_presets/presets.json & zone .pal files in Yaze Palette Presets tab across Keep, Prison, Basement, Spire, Sky Islands, Lyra Sea, Zora Temple, Goron Mines, Glacia Citadel, Deku Twilight Mire, Eon Abyss, Shrine of Power, Overworld.",
+    "Dungeon -> Wall-Kit Studio": "Inspect or adjust WallSel profiles in Dungeons/Data/wall_profiles/wall_profiles.json, Dungeons/Data/kits/*.kit.json, and editable/mc_kits/*.",
+    "Overworld -> Project Graphics": "Browse OOSG 3bpp sheets/palettes in Data/graphics/{sky_overworld,deku_twilight_mire,korok_cove,overworld,docks,glacia_citadel,abyss_windmill,power_shrine}."
+  },
+  "assets": [
+    {
+      "id": "yaze_library.courage_coast",
+      "name": "Courage Coast Joined-Palm & Jungle Kit Donors",
+      "category": "yaze_library",
+      "target_area": "Courage Coast / Canopy / East Kalyxo",
+      "paths": {
+        "directory": "Data/graphics/yaze_library/courage_coast",
+        "metadata_json": [
+          "Data/graphics/yaze_library/courage_coast/courage_coast_stamps.json",
+          "Data/graphics/yaze_library/courage_coast/palm_joins.json"
+        ],
+        "pngs": [
+          "Data/graphics/yaze_library/courage_coast/courage_jungle_kit_editable.png",
+          "Data/graphics/yaze_library/courage_coast/joined_palm_pair_112x112.png"
+        ],
+        "pals": [],
+        "txts": [],
+        "bins": [
+          "Data/graphics/yaze_library/courage_coast/palm_joins.3bpp"
+        ]
+      },
+      "format": "8x8-multiple indexed/RGBA PNG stamps + .pal + metadata JSON",
+      "recommended_yaze_workflow": "Graphics -> Image Import & Overworld -> Project Graphics",
+      "notes": "2 stamps, 0 palettes"
+    },
+    {
+      "id": "yaze_library.d3_kalyxo_castle",
+      "name": "D3 Kalyxo Castle Minish Cap Donor Kit",
+      "category": "yaze_library",
+      "target_area": "D3 Kalyxo Keep ($29,$39,$47-$49,$56-$59,$66-$68) & D3 Prison ($64,$65,$70,$80)",
+      "paths": {
+        "directory": "Data/graphics/yaze_library/d3_kalyxo_castle",
+        "metadata_json": [
+          "Data/graphics/yaze_library/d3_kalyxo_castle/d3_kalyxo_castle_stamps.json"
+        ],
+        "pngs": [
+          "Data/graphics/yaze_library/d3_kalyxo_castle/castle_balustrade_48x32.png",
+          "Data/graphics/yaze_library/d3_kalyxo_castle/castle_blue_carpet_48x48.png",
+          "Data/graphics/yaze_library/d3_kalyxo_castle/castle_doorway_crown_64x64.png",
+          "Data/graphics/yaze_library/d3_kalyxo_castle/castle_gargoyle_arch_40x32.png",
+          "Data/graphics/yaze_library/d3_kalyxo_castle/castle_key_doors_80x32.png",
+          "Data/graphics/yaze_library/d3_kalyxo_castle/castle_royal_arch_88x40.png",
+          "Data/graphics/yaze_library/d3_kalyxo_castle/castle_royal_tapestry_banner_48x32.png",
+          "Data/graphics/yaze_library/d3_kalyxo_castle/castle_royal_throne_32x40.png",
+          "Data/graphics/yaze_library/d3_kalyxo_castle/castle_sconces_candlestick_16x32.png",
+          "Data/graphics/yaze_library/d3_kalyxo_castle/castle_stained_window_bird_48x32.png",
+          "Data/graphics/yaze_library/d3_kalyxo_castle/castle_stained_window_crest_48x32.png",
+          "Data/graphics/yaze_library/d3_kalyxo_castle/castle_winged_crest_arch_80x40.png",
+          "Data/graphics/yaze_library/d3_kalyxo_castle/castle_winged_lintel_48x32.png",
+          "Data/graphics/yaze_library/d3_kalyxo_castle/d3_prison_sheet6F_w3_128x40.png",
+          "Data/graphics/yaze_library/d3_kalyxo_castle/d3_prison_sheet70_w3_128x40.png",
+          "Data/graphics/yaze_library/d3_kalyxo_castle/dark_castle_arch_80x96.png",
+          "Data/graphics/yaze_library/d3_kalyxo_castle/sanctuary_four_sword_hilts_80x64.png",
+          "Data/graphics/yaze_library/d3_kalyxo_castle/sanctuary_pedestal_dais_48x48.png",
+          "Data/graphics/yaze_library/d3_kalyxo_castle/sanctuary_pedestal_plinth_32x32.png",
+          "Data/graphics/yaze_library/d3_kalyxo_castle/sanctuary_pillar_40x48.png",
+          "Data/graphics/yaze_library/d3_kalyxo_castle/sanctuary_portal_arch_80x48.png"
+        ],
+        "pals": [
+          "Data/graphics/yaze_library/d3_kalyxo_castle/d3_keep_pal12_row2.pal",
+          "Data/graphics/yaze_library/d3_kalyxo_castle/d3_prison_pal01_row2.pal"
+        ],
+        "txts": [],
+        "bins": []
+      },
+      "format": "8x8-multiple indexed/RGBA PNG stamps + .pal + metadata JSON",
+      "recommended_yaze_workflow": "Graphics -> Image Import / Scratch Pad & Palette -> Presets (Keep / Prison)",
+      "notes": "21 stamps, 2 palettes"
+    },
+    {
+      "id": "yaze_library.farore_v3",
+      "name": "Farore Sprite Art v3 (Neck Fix + side_v11 One-Bun)",
+      "category": "yaze_library",
+      "target_area": "Playable Farore Mask + D8 Follower ($CB / farore_d8_low)",
+      "paths": {
+        "directory": "Data/graphics/yaze_library/farore_v3",
+        "metadata_json": [
+          "Data/graphics/yaze_library/farore_v3/farore_v3_metadata.json"
+        ],
+        "pngs": [
+          "Data/graphics/yaze_library/farore_v3/farore_v3_preview.png"
+        ],
+        "pals": [],
+        "txts": [],
+        "bins": []
+      },
+      "format": "8x8-multiple indexed/RGBA PNG stamps + .pal + metadata JSON",
+      "recommended_yaze_workflow": "Graphics -> Image Import / Scratch Pad -> Save 4bpp .bin",
+      "notes": "Live Masks/gfx/farore_link.4bpp and Sprites/NPCs/Data/farore_d8_low.4bpp kept unchanged so existing CI hash gates stay green until scawful promotes v3."
+    },
+    {
+      "id": "yaze_library.lyra_sea",
+      "name": "Lyra Sea Ship Hull (H1..H7) & LOH Cove Donor Pack",
+      "category": "yaze_library",
+      "target_area": "Lyra Sea ($91,$99,$9A,$9B,$A1,$AB,$B5,$BD)",
+      "paths": {
+        "directory": "Data/graphics/yaze_library/lyra_sea",
+        "metadata_json": [
+          "Data/graphics/yaze_library/lyra_sea/lyra_currents_manifest.json",
+          "Data/graphics/yaze_library/lyra_sea/lyra_sea_stamps.json"
+        ],
+        "pngs": [
+          "Data/graphics/yaze_library/lyra_sea/currents_slot6.png",
+          "Data/graphics/yaze_library/lyra_sea/gF3_loh_water_editable.png",
+          "Data/graphics/yaze_library/lyra_sea/gF4_loh_anim_editable.png",
+          "Data/graphics/yaze_library/lyra_sea/gF6_loh_sand47_editable.png",
+          "Data/graphics/yaze_library/lyra_sea/loh_cove_sample_192x160.png",
+          "Data/graphics/yaze_library/lyra_sea/loh_q245_q246_tile16_catalog_128x64.png",
+          "Data/graphics/yaze_library/lyra_sea/ship_hull_b5_stamp_192x272.png",
+          "Data/graphics/yaze_library/lyra_sea/ship_hull_full_ad_b5_192x544.png",
+          "Data/graphics/yaze_library/lyra_sea/ship_slot0_FA_editable.png",
+          "Data/graphics/yaze_library/lyra_sea/ship_slot3_FB_editable.png"
+        ],
+        "pals": [
+          "Data/graphics/yaze_library/lyra_sea/gF3_loh_water.pal",
+          "Data/graphics/yaze_library/lyra_sea/gF4_loh_anim.pal",
+          "Data/graphics/yaze_library/lyra_sea/gF6_loh_sand47.pal",
+          "Data/graphics/yaze_library/lyra_sea/ship_slot0_FA.pal",
+          "Data/graphics/yaze_library/lyra_sea/ship_slot3_FB.pal"
+        ],
+        "txts": [
+          "Data/graphics/yaze_library/lyra_sea/gF3.txt",
+          "Data/graphics/yaze_library/lyra_sea/gF4.txt",
+          "Data/graphics/yaze_library/lyra_sea/gF6_slot4_sand47.txt"
+        ],
+        "bins": []
+      },
+      "format": "8x8-multiple indexed/RGBA PNG stamps + .pal + metadata JSON",
+      "recommended_yaze_workflow": "Overworld -> Project Graphics & Graphics -> Image Import & Palette -> Presets (Lyra Sea)",
+      "notes": "10 stamps, 5 palettes"
+    },
+    {
+      "id": "yaze_library.sky_islands",
+      "name": "Sky Islands Grey Temple, Wind Tribe, Loomi & $59 Cloud Cradle Kit",
+      "category": "yaze_library",
+      "target_area": "Sky Islands ($84-$87, $8C-$8F, $94)",
+      "paths": {
+        "directory": "Data/graphics/yaze_library/sky_islands",
+        "metadata_json": [
+          "Data/graphics/yaze_library/sky_islands/sky_islands_stamps.json"
+        ],
+        "pngs": [
+          "Data/graphics/yaze_library/sky_islands/gDF_purged_editable.png",
+          "Data/graphics/yaze_library/sky_islands/gE2_purged_editable.png",
+          "Data/graphics/yaze_library/sky_islands/gEE_synth_editable.png",
+          "Data/graphics/yaze_library/sky_islands/gF0_synth_editable.png",
+          "Data/graphics/yaze_library/sky_islands/loomi_barrel_house_4x5.png",
+          "Data/graphics/yaze_library/sky_islands/loomi_crystal_pavilion_5x4.png",
+          "Data/graphics/yaze_library/sky_islands/loomi_crystal_pavilion_5x5.png",
+          "Data/graphics/yaze_library/sky_islands/loomi_jug_house_5x5.png",
+          "Data/graphics/yaze_library/sky_islands/loomi_mush_azure_4x4.png",
+          "Data/graphics/yaze_library/sky_islands/loomi_mush_coral_4x4.png",
+          "Data/graphics/yaze_library/sky_islands/loomi_mush_mint_4x4.png",
+          "Data/graphics/yaze_library/sky_islands/sky_59_cloud_cradle_10x4_160x64.png",
+          "Data/graphics/yaze_library/sky_islands/sky_59_cloud_cradle_5x3_80x48.png",
+          "Data/graphics/yaze_library/sky_islands/sky_59_cloud_cradle_tiles24_128x48.png",
+          "Data/graphics/yaze_library/sky_islands/temple_grey_10x6.png",
+          "Data/graphics/yaze_library/sky_islands/temple_grey_12x7.png",
+          "Data/graphics/yaze_library/sky_islands/wind_tribe_hybrid_8x7.png",
+          "Data/graphics/yaze_library/sky_islands/wind_tribe_tower_10x7.png",
+          "Data/graphics/yaze_library/sky_islands/wind_tribe_tower_8x7.png"
+        ],
+        "pals": [
+          "Data/graphics/yaze_library/sky_islands/gDF_purged.pal",
+          "Data/graphics/yaze_library/sky_islands/gDF_sandstone.pal",
+          "Data/graphics/yaze_library/sky_islands/gE2_purged.pal",
+          "Data/graphics/yaze_library/sky_islands/gEE_roof.pal",
+          "Data/graphics/yaze_library/sky_islands/gEE_synth.pal",
+          "Data/graphics/yaze_library/sky_islands/gF0_synth.pal"
+        ],
+        "txts": [
+          "Data/graphics/yaze_library/sky_islands/gDF_purged.txt",
+          "Data/graphics/yaze_library/sky_islands/gE2_purged.txt",
+          "Data/graphics/yaze_library/sky_islands/gEE_synth.txt",
+          "Data/graphics/yaze_library/sky_islands/gF0_synth.txt"
+        ],
+        "bins": []
+      },
+      "format": "8x8-multiple indexed/RGBA PNG stamps + .pal + metadata JSON",
+      "recommended_yaze_workflow": "Graphics -> Image Import (Slice Stamp) & Overworld -> Project Graphics & Palette -> Presets (Sky Islands)",
+      "notes": "19 stamps, 6 palettes"
+    },
+    {
+      "id": "palette_preset.kalyxo_castle_throne_sconces",
+      "name": "Kalyxo Castle Throne & Sconces",
+      "category": "palette_preset",
+      "target_area": "Keep (dungeon_main)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/keep/kalyxo_castle_throne_sconces.pal"
+      },
+      "format": "BGR555 little-endian .pal (90 colors / 180 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "ROM dun_main[0x0B] (room.palette=0x11 Upper Keep/Throne hall warm stone & gold)"
+    },
+    {
+      "id": "palette_preset.kalyxo_keep_vanilla_pal12",
+      "name": "Kalyxo Keep Vanilla (Pal 0x0C)",
+      "category": "palette_preset",
+      "target_area": "Keep (dungeon_main)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/keep/kalyxo_keep_vanilla_pal12.pal"
+      },
+      "format": "BGR555 little-endian .pal (90 colors / 180 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "ROM dun_main[0x00] (room.palette=0x0C Kalyxo Keep 12-room stone & royal banner)"
+    },
+    {
+      "id": "palette_preset.kalyxo_keep_royal_slate",
+      "name": "Occupied Kalyxo Royal Slate",
+      "category": "palette_preset",
+      "target_area": "Keep (dungeon_main)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/keep/kalyxo_keep_royal_slate.pal"
+      },
+      "format": "BGR555 little-endian .pal (90 colors / 180 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "CUSTOM_KEEP_PAL12 proposal ramp: cool obsidian-slate walls, crimson carpet, tarnished bronze doors"
+    },
+    {
+      "id": "palette_preset.kalyxo_keep_doors_row2",
+      "name": "Kalyxo Royal Slate Row 2 (Doors/Trim)",
+      "category": "palette_preset",
+      "target_area": "Keep (dungeon_main)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/keep/kalyxo_keep_doors_row2.pal"
+      },
+      "format": "BGR555 little-endian .pal (15 colors / 30 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "15-color single-row doorway/stone subset from CUSTOM_KEEP_PAL12"
+    },
+    {
+      "id": "palette_preset.d3_prison_vanilla_pal01",
+      "name": "D3 Prison Indigo Vanilla (Pal 0x01)",
+      "category": "palette_preset",
+      "target_area": "Prison (dungeon_main)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/prison/d3_prison_vanilla_pal01.pal"
+      },
+      "format": "BGR555 little-endian .pal (90 colors / 180 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "ROM dun_main[0x01] (room.palette=0x01 D3 Prison rooms $64/$65/$70/$80)"
+    },
+    {
+      "id": "palette_preset.d3_prison_torchlit_bastion",
+      "name": "D3 Prison Torchlit Cold Bastion",
+      "category": "palette_preset",
+      "target_area": "Prison (dungeon_main)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/prison/d3_prison_torchlit_bastion.pal"
+      },
+      "format": "BGR555 little-endian .pal (90 colors / 180 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "CUSTOM_PRISON_PAL1 cold slate bastion walls + warm iron torchlit accents"
+    },
+    {
+      "id": "palette_preset.kalyxo_basement_moss_pal14",
+      "name": "Kalyxo Basement Moss (Pal 0x0E)",
+      "category": "palette_preset",
+      "target_area": "Basement (dungeon_main)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/basement/kalyxo_basement_moss_pal14.pal"
+      },
+      "format": "BGR555 little-endian .pal (90 colors / 180 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "ROM dun_main[0x09] (room.palette=0x0E Room $81 Basement Moss)"
+    },
+    {
+      "id": "palette_preset.hos_timber_a_maku_heartwood",
+      "name": "Hall of Secrets Warm Timber (WallSel $1C)",
+      "category": "palette_preset",
+      "target_area": "Basement (dungeon_main)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/basement/hos_timber_a_maku_heartwood.pal"
+      },
+      "format": "BGR555 little-endian .pal (90 colors / 180 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "hos_timber_a.kit.json expanded palette (Maku Heartwood / Sacred Warm Timber)"
+    },
+    {
+      "id": "palette_preset.d8_spire_marble",
+      "name": "D8 Aether Spire Ivory-Marble (W3 $EE-$F1)",
+      "category": "palette_preset",
+      "target_area": "Spire (dungeon_main)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/spire/d8_spire_marble.pal"
+      },
+      "format": "BGR555 little-endian .pal (90 colors / 180 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "d8_spire_marble.kit.json expanded palette (Celestial Ivory-Marble & gold/indigo trim)"
+    },
+    {
+      "id": "palette_preset.d8_aether_sandstone",
+      "name": "D8 Aether Spire Sandstone ($EC)",
+      "category": "palette_preset",
+      "target_area": "Spire (dungeon_main)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/spire/d8_aether_sandstone.pal"
+      },
+      "format": "BGR555 little-endian .pal (90 colors / 180 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "d8_aether_sandstone.kit.json expanded palette (Palace of Winds golden sandstone)"
+    },
+    {
+      "id": "palette_preset.d8_fractured_spire_pal08",
+      "name": "D8 Fractured Spire Vanilla (Pal 0x08)",
+      "category": "palette_preset",
+      "target_area": "Spire (dungeon_main)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/spire/d8_fractured_spire_pal08.pal"
+      },
+      "format": "BGR555 little-endian .pal (90 colors / 180 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "ROM room.palette=0x08 -> dun_main[0x01]"
+    },
+    {
+      "id": "palette_preset.sky_islands_wind_tribe_ow",
+      "name": "Sky Wind Tribe Stone & Azure ($84/$85)",
+      "category": "palette_preset",
+      "target_area": "Sky Islands (overworld_aux)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/sky_islands/sky_islands_wind_tribe_ow.pal"
+      },
+      "format": "BGR555 little-endian .pal (7 colors / 14 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "ROM ow_aux[0x23] r0 / gE1 Wind Tribe Sanctuary azure stone ramp"
+    },
+    {
+      "id": "palette_preset.sky_islands_loomi_mint_ow",
+      "name": "Sky Loomi Mint Mushroom ($86)",
+      "category": "palette_preset",
+      "target_area": "Sky Islands (overworld_aux)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/sky_islands/sky_islands_loomi_mint_ow.pal"
+      },
+      "format": "BGR555 little-endian .pal (7 colors / 14 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "gE0_mint.pal 3bpp 7-color mushroom canopy ramp"
+    },
+    {
+      "id": "palette_preset.sky_islands_loomi_coral_ow",
+      "name": "Sky Loomi Coral Mushroom ($86)",
+      "category": "palette_preset",
+      "target_area": "Sky Islands (overworld_aux)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/sky_islands/sky_islands_loomi_coral_ow.pal"
+      },
+      "format": "BGR555 little-endian .pal (7 colors / 14 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "gE0_coral.pal 3bpp 7-color coral mushroom ramp"
+    },
+    {
+      "id": "palette_preset.sky_islands_aether_unbeaten_ow",
+      "name": "Sky Aether Spire Unbeaten Purple ($87)",
+      "category": "palette_preset",
+      "target_area": "Sky Islands (overworld_aux)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/sky_islands/sky_islands_aether_unbeaten_ow.pal"
+      },
+      "format": "BGR555 little-endian .pal (7 colors / 14 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "ROM ow_aux[0x28] / gEA_unbeaten corrupted violet spire stone"
+    },
+    {
+      "id": "palette_preset.sky_islands_aether_gold_ow",
+      "name": "Sky Aether Spire Beaten Gold ($87)",
+      "category": "palette_preset",
+      "target_area": "Sky Islands (overworld_aux)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/sky_islands/sky_islands_aether_gold_ow.pal"
+      },
+      "format": "BGR555 little-endian .pal (7 colors / 14 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "ROM ow_aux[0x2A] / gEA restored ivory-gold spire trim"
+    },
+    {
+      "id": "palette_preset.sky_islands_cloud94_main_ow",
+      "name": "Sky Cloud Sea Main Ramp ($94)",
+      "category": "palette_preset",
+      "target_area": "Sky Islands (overworld_main)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/sky_islands/sky_islands_cloud94_main_ow.pal"
+      },
+      "format": "BGR555 little-endian .pal (7 colors / 14 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "ROM ow_main[0x07] r2 ($94 cloud bedrock & azure sky)"
+    },
+    {
+      "id": "palette_preset.sky_islands_grey_temple_gee",
+      "name": "Sky Grey Temple ($EE v20bf10dc)",
+      "category": "palette_preset",
+      "target_area": "Sky Islands (overworld_aux)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/sky_islands/sky_islands_grey_temple_gee.pal"
+      },
+      "format": "BGR555 little-endian .pal (7 colors / 14 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "gEE.pal 7-color cool grey temple masonry ramp from 20bf10dc"
+    },
+    {
+      "id": "palette_preset.lyra_sea_coastal_main_ow",
+      "name": "Lyra Sea Coastal Main ($91/$99/$9A/$9B)",
+      "category": "palette_preset",
+      "target_area": "Lyra Sea (overworld_main)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/lyra_sea/lyra_sea_coastal_main_ow.pal"
+      },
+      "format": "BGR555 little-endian .pal (7 colors / 14 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "ROM ow_main[0x00] r2 (coastal stone & Kalyxo grass/sea)"
+    },
+    {
+      "id": "palette_preset.lyra_sea_shallow_water_aux",
+      "name": "Lyra Sea Water & Sand Lip Aux (Palset 0x01)",
+      "category": "palette_preset",
+      "target_area": "Lyra Sea (overworld_aux)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/lyra_sea/lyra_sea_shallow_water_aux.pal"
+      },
+      "format": "BGR555 little-endian .pal (7 colors / 14 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "ROM ow_aux[0x01] r0 (LOH shore water, cyan shallows & warm sand)"
+    },
+    {
+      "id": "palette_preset.lyra_sea_ship_hull_bg",
+      "name": "Lyra Sea Dragon Ship Hull BG ($B5)",
+      "category": "palette_preset",
+      "target_area": "Lyra Sea (overworld_main)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/lyra_sea/lyra_sea_ship_hull_bg.pal"
+      },
+      "format": "BGR555 little-endian .pal (7 colors / 14 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "boat_bg_yaze_palette.pal warm timber & hull trim"
+    },
+    {
+      "id": "palette_preset.d7_dragon_ship_interior_pal05",
+      "name": "D7 Dragon Ship Interior (Pal 0x05)",
+      "category": "palette_preset",
+      "target_area": "Lyra Sea (dungeon_main)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/lyra_sea/d7_dragon_ship_interior_pal05.pal"
+      },
+      "format": "BGR555 little-endian .pal (90 colors / 180 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "ROM dun_main[0x02] (room.palette=0x05 D7 rooms $B7/$C6/$C7/$D5/$D6)"
+    },
+    {
+      "id": "palette_preset.d4_zora_standard_pal09",
+      "name": "D4 Zora Temple Standard (Pal 0x09)",
+      "category": "palette_preset",
+      "target_area": "Zora Temple (dungeon_main)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/zora_temple/d4_zora_standard_pal09.pal"
+      },
+      "format": "BGR555 little-endian .pal (90 colors / 180 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "ROM dun_main[0x05] (room.palette=0x09 D4 Zora Temple aquamarine stone)"
+    },
+    {
+      "id": "palette_preset.d4_zora_dark_v10",
+      "name": "D4 Zora Temple Dark Completion v10",
+      "category": "palette_preset",
+      "target_area": "Zora Temple (dungeon_main)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/zora_temple/d4_zora_dark_v10.pal"
+      },
+      "format": "BGR555 little-endian .pal (90 colors / 180 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "zora_dark_v10.kit.json expanded palette (deep slate-navy dark water wall splice)"
+    },
+    {
+      "id": "palette_preset.d6_goron_timber",
+      "name": "D6 Goron Mines F1 Timber (Pal 0x1A)",
+      "category": "palette_preset",
+      "target_area": "Goron Mines (dungeon_main)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/goron_mines/d6_goron_timber.pal"
+      },
+      "format": "BGR555 little-endian .pal (90 colors / 180 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "d6_goron_timber.kit.json expanded palette (MC mine timber & ash-ochre stone)"
+    },
+    {
+      "id": "palette_preset.d6_goron_faceted",
+      "name": "D6 Goron Mines B1/B2 Faceted Rock",
+      "category": "palette_preset",
+      "target_area": "Goron Mines (dungeon_main)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/goron_mines/d6_goron_faceted.pal"
+      },
+      "format": "BGR555 little-endian .pal (90 colors / 180 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "d6_goron_faceted.kit.json expanded palette (MC faceted rock cavern walls & doors)"
+    },
+    {
+      "id": "palette_preset.glacia_estate_timber",
+      "name": "D5 Glacia Estate Timber (Pal 0x26)",
+      "category": "palette_preset",
+      "target_area": "Glacia Citadel (dungeon_main)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/glacia_citadel/glacia_estate_timber.pal"
+      },
+      "format": "BGR555 little-endian .pal (90 colors / 180 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "glacia_estate_timber.kit.json expanded palette (MC DarkCastle1 gothic stone + ToD ice trim)"
+    },
+    {
+      "id": "palette_preset.glacia_cave_art17",
+      "name": "D5 Glacia B1 Blue Ice Cave (Pal 0x24)",
+      "category": "palette_preset",
+      "target_area": "Glacia Citadel (dungeon_main)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/glacia_citadel/glacia_cave_art17.pal"
+      },
+      "format": "BGR555 little-endian .pal (90 colors / 180 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "glacia_cave_art17.kit.json expanded palette (B1 glacier-blue walls & silver-ice doors)"
+    },
+    {
+      "id": "palette_preset.glacia_cave_b2_red",
+      "name": "D5 Glacia B2 Deep Red Ice Cave",
+      "category": "palette_preset",
+      "target_area": "Glacia Citadel (dungeon_main)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/glacia_citadel/glacia_cave_b2_red.pal"
+      },
+      "format": "BGR555 little-endian .pal (90 colors / 180 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "glacia_cave_b2_red.kit.json expanded palette (B2 crimson-ruby rock & pale ivory-rose ice)"
+    },
+    {
+      "id": "palette_preset.d5_glacia_vanilla_pal19",
+      "name": "D5 Glacia Estate Vanilla (Pal 0x13)",
+      "category": "palette_preset",
+      "target_area": "Glacia Citadel (dungeon_main)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/glacia_citadel/d5_glacia_vanilla_pal19.pal"
+      },
+      "format": "BGR555 little-endian .pal (90 colors / 180 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "ROM dun_main[0x04] (room.palette=0x13 D5 baseline rooms)"
+    },
+    {
+      "id": "palette_preset.glacia_citadel_exterior_ow",
+      "name": "Glacia Citadel Exterior Snow & Stone ($06)",
+      "category": "palette_preset",
+      "target_area": "Glacia Citadel (overworld_aux)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/glacia_citadel/glacia_citadel_exterior_ow.pal"
+      },
+      "format": "BGR555 little-endian .pal (7 colors / 14 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "ROM ow_aux[0x0C] r0 (Snowpeak / Glacia Citadel exterior snow ramp)"
+    },
+    {
+      "id": "palette_preset.deku_twilight_mire_main_ow",
+      "name": "Deku Twilight Mire Main ($A8/$A9)",
+      "category": "palette_preset",
+      "target_area": "Deku Twilight Mire (overworld_main)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/deku_twilight_mire/deku_twilight_mire_main_ow.pal"
+      },
+      "format": "BGR555 little-endian .pal (7 colors / 14 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "ROM ow_main[0x0C] r2 (twilight mire purple bark & deep violet moss)"
+    },
+    {
+      "id": "palette_preset.deku_twilight_mire_sanctuary_dais",
+      "name": "Deku Twilight Sanctuary Dais ($F3)",
+      "category": "palette_preset",
+      "target_area": "Deku Twilight Mire (overworld_aux)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/deku_twilight_mire/deku_twilight_mire_sanctuary_dais.pal"
+      },
+      "format": "BGR555 little-endian .pal (7 colors / 14 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "gF3_sanct_dais.pal 7-color twilight stone dais"
+    },
+    {
+      "id": "palette_preset.deku_twilight_mire_gnarlwood",
+      "name": "Deku Twilight Gnarlwood Canopy ($F6)",
+      "category": "palette_preset",
+      "target_area": "Deku Twilight Mire (overworld_aux)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/deku_twilight_mire/deku_twilight_mire_gnarlwood.pal"
+      },
+      "format": "BGR555 little-endian .pal (7 colors / 14 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "gF6_gnarlwood.pal 7-color twilight canopy"
+    },
+    {
+      "id": "palette_preset.eon_abyss_gbc_dungeon_pal24",
+      "name": "Eon Abyss Dark Dungeon (Pal 0x18)",
+      "category": "palette_preset",
+      "target_area": "Eon Abyss (dungeon_main)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/eon_abyss/eon_abyss_gbc_dungeon_pal24.pal"
+      },
+      "format": "BGR555 little-endian .pal (90 colors / 180 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "ROM dun_main[0x0C] (room.palette=0x18 Abyss / dark sanctum)"
+    },
+    {
+      "id": "palette_preset.eon_abyss_overworld_ow",
+      "name": "Eon Abyss GBC Overworld ($40/$63)",
+      "category": "palette_preset",
+      "target_area": "Eon Abyss (overworld_main)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/eon_abyss/eon_abyss_overworld_ow.pal"
+      },
+      "format": "BGR555 little-endian .pal (7 colors / 14 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "ROM ow_main[0x02] r2 (Dark World / Eon Abyss terrain ramp)"
+    },
+    {
+      "id": "palette_preset.eon_abyss_windmill_aux",
+      "name": "Eon Abyss Windmill Exterior Aux ($63)",
+      "category": "palette_preset",
+      "target_area": "Eon Abyss (overworld_aux)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/eon_abyss/eon_abyss_windmill_aux.pal"
+      },
+      "format": "BGR555 little-endian .pal (7 colors / 14 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "ROM ow_aux[0x0F] r0 (Abyss Windmill pale stone/slate)"
+    },
+    {
+      "id": "palette_preset.eon_abyss_windmill_npc_obj5",
+      "name": "Eon Abyss Windmill Guy GBC OBJ5",
+      "category": "palette_preset",
+      "target_area": "Eon Abyss (sprites_aux3)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/eon_abyss/eon_abyss_windmill_npc_obj5.pal"
+      },
+      "format": "BGR555 little-endian .pal (7 colors / 14 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "ROM sprites_aux3[3] authentic GBC Oracle of Seasons Guru-Guru OBJ5"
+    },
+    {
+      "id": "palette_preset.shrine_of_power_dungeon_pal07",
+      "name": "Shrine of Power Vanilla (Pal 0x07)",
+      "category": "palette_preset",
+      "target_area": "Shrine of Power (dungeon_main)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/shrine_of_power/shrine_of_power_dungeon_pal07.pal"
+      },
+      "format": "BGR555 little-endian .pal (90 colors / 180 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "ROM dun_main[0x07] (room.palette=0x07 Shrine of Power redrock & lava)"
+    },
+    {
+      "id": "palette_preset.shrine_of_power_redrock_mc",
+      "name": "Shrine of Power Redrock MC Kit",
+      "category": "palette_preset",
+      "target_area": "Shrine of Power (dungeon_main)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/shrine_of_power/shrine_of_power_redrock_mc.pal"
+      },
+      "format": "BGR555 little-endian .pal (90 colors / 180 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "shrine_power_redrock proposal spliced onto dun_main[0x07] (doors/walls/lava)"
+    },
+    {
+      "id": "palette_preset.shrine_of_power_earth_boulders_mc",
+      "name": "Shrine of Power Earth Boulders MC Kit",
+      "category": "palette_preset",
+      "target_area": "Shrine of Power (dungeon_main)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/shrine_of_power/shrine_of_power_earth_boulders_mc.pal"
+      },
+      "format": "BGR555 little-endian .pal (90 colors / 180 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "shrine_power_earth_boulders proposal spliced onto dun_main[0x07]"
+    },
+    {
+      "id": "palette_preset.shrine_of_power_redrock_ow",
+      "name": "Shrine of Power / Red Rock Overworld ($36)",
+      "category": "palette_preset",
+      "target_area": "Shrine of Power (overworld_main)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/shrine_of_power/shrine_of_power_redrock_ow.pal"
+      },
+      "format": "BGR555 little-endian .pal (7 colors / 14 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "ROM ow_main[0x0B] r2 (Map $36 Red Rock canyon cliffs & dusty road)"
+    },
+    {
+      "id": "palette_preset.korok_cove_water_timber_ow",
+      "name": "Korok Cove Water & Timber ($E8)",
+      "category": "palette_preset",
+      "target_area": "Overworld (overworld_aux)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/overworld/korok_cove_water_timber_ow.pal"
+      },
+      "format": "BGR555 little-endian .pal (7 colors / 14 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "gE8_water_timber.pal Korok Cove dock & turquoise water"
+    },
+    {
+      "id": "palette_preset.courage_jungle_main_ow",
+      "name": "Courage Jungle Overworld Main",
+      "category": "palette_preset",
+      "target_area": "Overworld (overworld_main)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/overworld/courage_jungle_main_ow.pal"
+      },
+      "format": "BGR555 little-endian .pal (7 colors / 14 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "ROM ow_main[0x01] r2 (East Kalyxo / Courage Jungle forest canopy)"
+    },
+    {
+      "id": "palette_preset.d1_mushroom_grotto_floor",
+      "name": "D1 Mushroom Grotto Grass Floor (Pal 0x22)",
+      "category": "palette_preset",
+      "target_area": "Overworld (dungeon_main)",
+      "paths": {
+        "presets_json": "Data/graphics/palette_presets/presets.json",
+        "pal": "Data/graphics/palette_presets/overworld/d1_mushroom_grotto_floor.pal"
+      },
+      "format": "BGR555 little-endian .pal (90 colors / 180 B)",
+      "recommended_yaze_workflow": "Palette -> Presets",
+      "notes": "d1_grotto_floor.kit.json expanded palette (D1 moss/grass floor in OW green $2669)"
+    },
+    {
+      "id": "editable.korl",
+      "name": "korl",
+      "category": "yaze_editable.mounts",
+      "target_area": "mounts",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.feather_flip",
+      "name": "feather_flip",
+      "category": "yaze_editable.player",
+      "target_area": "player",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.tap_roll",
+      "name": "tap_roll",
+      "category": "yaze_editable.player",
+      "target_area": "player",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.deku_flower",
+      "name": "deku_flower",
+      "category": "yaze_editable.items",
+      "target_area": "items",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.deku_baba",
+      "name": "deku_baba",
+      "category": "yaze_editable.enemies",
+      "target_area": "enemies",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.wayward_wave1",
+      "name": "wayward_wave1",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.wayward_wave2",
+      "name": "wayward_wave2",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mm_deku_cast",
+      "name": "mm_deku_cast",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.hylian_guard",
+      "name": "hylian_guard",
+      "category": "yaze_editable.enemies",
+      "target_area": "enemies",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_link_sheet",
+      "name": "mc_link_sheet",
+      "category": "yaze_editable.player",
+      "target_area": "player",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.bunny_link",
+      "name": "bunny_link",
+      "category": "yaze_editable.masks",
+      "target_area": "masks",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.deku_link",
+      "name": "deku_link",
+      "category": "yaze_editable.masks",
+      "target_area": "masks",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.zora_link",
+      "name": "zora_link",
+      "category": "yaze_editable.masks",
+      "target_area": "masks",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.wolf_link",
+      "name": "wolf_link",
+      "category": "yaze_editable.masks",
+      "target_area": "masks",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.minish_link",
+      "name": "minish_link",
+      "category": "yaze_editable.masks",
+      "target_area": "masks",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.garo_master",
+      "name": "garo_master",
+      "category": "yaze_editable.masks",
+      "target_area": "masks",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.gbc_link",
+      "name": "gbc_link",
+      "category": "yaze_editable.masks",
+      "target_area": "masks",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.gbc_dark_link",
+      "name": "gbc_dark_link",
+      "category": "yaze_editable.masks",
+      "target_area": "masks",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.moosh",
+      "name": "moosh",
+      "category": "yaze_editable.masks",
+      "target_area": "masks",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.deku_flower_wings",
+      "name": "deku_flower_wings",
+      "category": "yaze_editable.items",
+      "target_area": "items",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.gust_jar_world",
+      "name": "gust_jar_world",
+      "category": "yaze_editable.items",
+      "target_area": "items",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.bombchu_world",
+      "name": "bombchu_world",
+      "category": "yaze_editable.items",
+      "target_area": "items",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.vanilla_shields_lw",
+      "name": "vanilla_shields_lw",
+      "category": "yaze_editable.items",
+      "target_area": "items",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.gbc_shields_dw",
+      "name": "gbc_shields_dw",
+      "category": "yaze_editable.items",
+      "target_area": "items",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.switch_hook_receipt",
+      "name": "switch_hook_receipt",
+      "category": "yaze_editable.items",
+      "target_area": "items",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.gbc_travel_bird",
+      "name": "gbc_travel_bird",
+      "category": "yaze_editable.items",
+      "target_area": "items",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.magic_bubble",
+      "name": "magic_bubble",
+      "category": "yaze_editable.items",
+      "target_area": "items",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.fishing_rod_gfx",
+      "name": "fishing_rod_gfx",
+      "category": "yaze_editable.items",
+      "target_area": "items",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.floater_gfx",
+      "name": "floater_gfx",
+      "category": "yaze_editable.items",
+      "target_area": "items",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.magic_bean_gfx",
+      "name": "magic_bean_gfx",
+      "category": "yaze_editable.items",
+      "target_area": "items",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.morningstar_gfx",
+      "name": "morningstar_gfx",
+      "category": "yaze_editable.items",
+      "target_area": "items",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.cane_gfx",
+      "name": "cane_gfx",
+      "category": "yaze_editable.items",
+      "target_area": "items",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.hammer_gfx",
+      "name": "hammer_gfx",
+      "category": "yaze_editable.items",
+      "target_area": "items",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.block_gfx",
+      "name": "block_gfx",
+      "category": "yaze_editable.items",
+      "target_area": "items",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.ice_wolfos",
+      "name": "ice_wolfos",
+      "category": "yaze_editable.enemies",
+      "target_area": "enemies",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.farore_d8_low",
+      "name": "farore_d8_low",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.farore_reach",
+      "name": "farore_reach",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.dark_link",
+      "name": "dark_link",
+      "category": "yaze_editable.bosses",
+      "target_area": "bosses",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.ganondorf",
+      "name": "ganondorf",
+      "category": "yaze_editable.bosses",
+      "target_area": "bosses",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.ganon_beast",
+      "name": "ganon_beast",
+      "category": "yaze_editable.bosses",
+      "target_area": "bosses",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.ganondorf_floor",
+      "name": "ganondorf_floor",
+      "category": "yaze_editable.bosses",
+      "target_area": "bosses",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.kydreeok",
+      "name": "kydreeok",
+      "category": "yaze_editable.bosses",
+      "target_area": "bosses",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.kydreeok_phase2",
+      "name": "kydreeok_phase2",
+      "category": "yaze_editable.bosses",
+      "target_area": "bosses",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.manhandla",
+      "name": "manhandla",
+      "category": "yaze_editable.bosses",
+      "target_area": "bosses",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.twinrova",
+      "name": "twinrova",
+      "category": "yaze_editable.bosses",
+      "target_area": "bosses",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.d8_boss_stage1",
+      "name": "d8_boss_stage1",
+      "category": "yaze_editable.bosses",
+      "target_area": "bosses",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.d8_boss_stage2",
+      "name": "d8_boss_stage2",
+      "category": "yaze_editable.bosses",
+      "target_area": "bosses",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.d8_boss_stage3",
+      "name": "d8_boss_stage3",
+      "category": "yaze_editable.bosses",
+      "target_area": "bosses",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.d8_boss_death",
+      "name": "d8_boss_death",
+      "category": "yaze_editable.bosses",
+      "target_area": "bosses",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.gfb_eow_poe_lantern",
+      "name": "gfb_eow_poe_lantern",
+      "category": "yaze_editable.packs",
+      "target_area": "packs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.gfb_pig_moblins",
+      "name": "gfb_pig_moblins",
+      "category": "yaze_editable.packs",
+      "target_area": "packs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.gfb_chain_chomp",
+      "name": "gfb_chain_chomp",
+      "category": "yaze_editable.packs",
+      "target_area": "packs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.gfb_gibdo",
+      "name": "gfb_gibdo",
+      "category": "yaze_editable.packs",
+      "target_area": "packs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.gfb_gibdo_front",
+      "name": "gfb_gibdo_front",
+      "category": "yaze_editable.packs",
+      "target_area": "packs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.gfb_cheep_blooper",
+      "name": "gfb_cheep_blooper",
+      "category": "yaze_editable.packs",
+      "target_area": "packs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.gfb_cheep_anim",
+      "name": "gfb_cheep_anim",
+      "category": "yaze_editable.packs",
+      "target_area": "packs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.gfb_blooper_anim",
+      "name": "gfb_blooper_anim",
+      "category": "yaze_editable.packs",
+      "target_area": "packs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.gfb_red_octorok",
+      "name": "gfb_red_octorok",
+      "category": "yaze_editable.packs",
+      "target_area": "packs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.gfb_red_octorok_modular",
+      "name": "gfb_red_octorok_modular",
+      "category": "yaze_editable.packs",
+      "target_area": "packs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.farore_link",
+      "name": "farore_link",
+      "category": "yaze_editable.masks",
+      "target_area": "masks",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.farore_body_saria",
+      "name": "farore_body_saria",
+      "category": "yaze_editable.masks",
+      "target_area": "masks",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.farore_body_maiden",
+      "name": "farore_body_maiden",
+      "category": "yaze_editable.masks",
+      "target_area": "masks",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.farore_body_marin",
+      "name": "farore_body_marin",
+      "category": "yaze_editable.masks",
+      "target_area": "masks",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.gbc_farore",
+      "name": "gbc_farore",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.horse_form",
+      "name": "horse_form",
+      "category": "yaze_editable.masks",
+      "target_area": "masks",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.glacia_droplets_cave",
+      "name": "glacia_droplets_cave",
+      "category": "yaze_editable.dungeon_kits",
+      "target_area": "dungeon_kits",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_mine_timber",
+      "name": "mc_mine_timber",
+      "category": "yaze_editable.dungeon_kits",
+      "target_area": "dungeon_kits",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_sandstone",
+      "name": "mc_sandstone",
+      "category": "yaze_editable.dungeon_kits",
+      "target_area": "dungeon_kits",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_deepwood_lava",
+      "name": "mc_deepwood_lava",
+      "category": "yaze_editable.dungeon_kits",
+      "target_area": "dungeon_kits",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_earth_boulders",
+      "name": "mc_earth_boulders",
+      "category": "yaze_editable.dungeon_kits",
+      "target_area": "dungeon_kits",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.korok_spirits",
+      "name": "korok_spirits",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.glacia_estate_timber",
+      "name": "glacia_estate_timber",
+      "category": "yaze_editable.dungeon_kits",
+      "target_area": "dungeon_kits",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.d6_goron_timber",
+      "name": "d6_goron_timber",
+      "category": "yaze_editable.dungeon_kits",
+      "target_area": "dungeon_kits",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.d6_goron_faceted",
+      "name": "d6_goron_faceted",
+      "category": "yaze_editable.dungeon_kits",
+      "target_area": "dungeon_kits",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.goron_villager_cast",
+      "name": "goron_villager_cast",
+      "category": "yaze_editable.editable_4bpp",
+      "target_area": "oracle",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.sea_zora_cast",
+      "name": "sea_zora_cast",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.indigogo_zoras",
+      "name": "indigogo_zoras",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mm_hms",
+      "name": "mm_hms",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.d4_zora_dark_v10",
+      "name": "d4_zora_dark_v10",
+      "category": "yaze_editable.dungeon_kits",
+      "target_area": "dungeon_kits",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.boat_bg",
+      "name": "boat_bg",
+      "category": "yaze_editable.overworld",
+      "target_area": "overworld",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.boat_obj",
+      "name": "boat_obj",
+      "category": "yaze_editable.overworld",
+      "target_area": "overworld",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.attract_royal",
+      "name": "attract_royal",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.dungeon_maps",
+      "name": "dungeon_maps",
+      "category": "yaze_editable.dungeons",
+      "target_area": "dungeons",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.d8_boss_row6_b1",
+      "name": "d8_boss_row6_b1",
+      "category": "yaze_editable.bosses",
+      "target_area": "bosses",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.d8_boss_row6_b2",
+      "name": "d8_boss_row6_b2",
+      "category": "yaze_editable.bosses",
+      "target_area": "bosses",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.d8_boss_rowE_b1",
+      "name": "d8_boss_rowE_b1",
+      "category": "yaze_editable.bosses",
+      "target_area": "bosses",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.d8_boss_rowE_b2",
+      "name": "d8_boss_rowE_b2",
+      "category": "yaze_editable.bosses",
+      "target_area": "bosses",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.goldstar_handle_chain",
+      "name": "goldstar_handle_chain",
+      "category": "yaze_editable.items",
+      "target_area": "items",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.wayward_mc_cast",
+      "name": "wayward_mc_cast",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.ranch_mc_cast",
+      "name": "ranch_mc_cast",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_talon",
+      "name": "mc_talon",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_elder",
+      "name": "mc_elder",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_woman",
+      "name": "mc_woman",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_01_blonde_woman",
+      "name": "mc_donor_01_blonde_woman",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_02_blonde_bun",
+      "name": "mc_donor_02_blonde_bun",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_03_red_bonnet",
+      "name": "mc_donor_03_red_bonnet",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_04_blue_bonnet",
+      "name": "mc_donor_04_blue_bonnet",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_05_milk_blonde",
+      "name": "mc_donor_05_milk_blonde",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_06_milk_brunette",
+      "name": "mc_donor_06_milk_brunette",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_07_bonnet_cook",
+      "name": "mc_donor_07_bonnet_cook",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_08_waitress",
+      "name": "mc_donor_08_waitress",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_09_blue_skirt_girl",
+      "name": "mc_donor_09_blue_skirt_girl",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_10_orange_pigtails",
+      "name": "mc_donor_10_orange_pigtails",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_11_town_boy",
+      "name": "mc_donor_11_town_boy",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_12_yellow_kid",
+      "name": "mc_donor_12_yellow_kid",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_13_red_bandana",
+      "name": "mc_donor_13_red_bandana",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_14_yellow_cap",
+      "name": "mc_donor_14_yellow_cap",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_15_glasses_scholar",
+      "name": "mc_donor_15_glasses_scholar",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_16_cap_merchant",
+      "name": "mc_donor_16_cap_merchant",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_17_mc_postman",
+      "name": "mc_donor_17_mc_postman",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_18_staff_elder",
+      "name": "mc_donor_18_staff_elder",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.sky_loomi",
+      "name": "sky_loomi",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.sky_wind_tribe",
+      "name": "sky_wind_tribe",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.garo_npc",
+      "name": "garo_npc",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.slingshot_receipt",
+      "name": "slingshot_receipt",
+      "category": "yaze_editable.items",
+      "target_area": "items",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.slingshot_hand",
+      "name": "slingshot_hand",
+      "category": "yaze_editable.items",
+      "target_area": "items",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.slingshot_pebbles",
+      "name": "slingshot_pebbles",
+      "category": "yaze_editable.items",
+      "target_area": "items",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.shrine_power_redrock",
+      "name": "shrine_power_redrock",
+      "category": "yaze_editable.dungeon_kits",
+      "target_area": "dungeon_kits",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.shrine_power_earth_boulders",
+      "name": "shrine_power_earth_boulders",
+      "category": "yaze_editable.dungeon_kits",
+      "target_area": "dungeon_kits",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.hos_timber_a",
+      "name": "hos_timber_a",
+      "category": "yaze_editable.dungeon_kits",
+      "target_area": "dungeon_kits",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.d8_spire_marble",
+      "name": "d8_spire_marble",
+      "category": "yaze_editable.dungeon_kits",
+      "target_area": "dungeon_kits",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.maple_event_lw",
+      "name": "maple_event_lw",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.maple_event_abyss_gbc",
+      "name": "maple_event_abyss_gbc",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.church_cast",
+      "name": "church_cast",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.glacia_citadel_exterior",
+      "name": "glacia_citadel_exterior",
+      "category": "yaze_editable.overworld",
+      "target_area": "overworld",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.snowpeak_pine",
+      "name": "snowpeak_pine",
+      "category": "yaze_editable.overworld",
+      "target_area": "overworld",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_ice_block",
+      "name": "mc_ice_block",
+      "category": "yaze_editable.items",
+      "target_area": "items",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.farore_link_v3",
+      "name": "farore_link_v3",
+      "category": "yaze_editable.masks",
+      "target_area": "masks",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.farore_d8_v3",
+      "name": "farore_d8_v3",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "wall_profile.d1_grotto_floor",
+      "name": "Wall Profile 1: d1_grotto_floor",
+      "category": "wall_profile",
+      "target_area": "d1_grotto_floor",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/d1_grotto_floor.words.json",
+        "kit_json": "Dungeons/Data/kits/d1_grotto_floor.kit.json"
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=d1_grotto_floor"
+    },
+    {
+      "id": "wall_profile.glacia_frozen_timber",
+      "name": "Wall Profile 2: glacia_frozen_timber",
+      "category": "wall_profile",
+      "target_area": "glacia_frozen_timber",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/glacia_frozen_timber.words.json",
+        "kit_json": "Dungeons/Data/kits/glacia_estate_timber.kit.json",
+        "slot_txts": [
+          "Dungeons/Data/kits/glacia_estate_timber.slot3.txt",
+          "Dungeons/Data/kits/glacia_estate_timber.slot6.txt"
+        ]
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=glacia_estate_timber"
+    },
+    {
+      "id": "wall_profile.glacia_cave_art17",
+      "name": "Wall Profile 3: glacia_cave_art17",
+      "category": "wall_profile",
+      "target_area": "glacia_cave_art17",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/glacia_cave_art17.words.json",
+        "kit_json": "Dungeons/Data/kits/glacia_cave_art17.kit.json",
+        "slot_txts": [
+          "Dungeons/Data/kits/glacia_cave_art17.slot3.txt",
+          "Dungeons/Data/kits/glacia_cave_art17.slot6.txt"
+        ]
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=glacia_cave_art17"
+    },
+    {
+      "id": "wall_profile.abyss_gbc_ee_p5",
+      "name": "Wall Profile 4: abyss_gbc_ee_p5",
+      "category": "wall_profile",
+      "target_area": "abyss_gbc_ee_p5",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/abyss_gbc_ee_p5.words.json"
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=words-only"
+    },
+    {
+      "id": "wall_profile.abyss_gbc_ee_p3",
+      "name": "Wall Profile 5: abyss_gbc_ee_p3",
+      "category": "wall_profile",
+      "target_area": "abyss_gbc_ee_p3",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/abyss_gbc_ee_p3.words.json"
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=words-only"
+    },
+    {
+      "id": "wall_profile.abyss_gbc_ec_p5",
+      "name": "Wall Profile 6: abyss_gbc_ec_p5",
+      "category": "wall_profile",
+      "target_area": "abyss_gbc_ec_p5",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/abyss_gbc_ec_p5.words.json"
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=words-only"
+    },
+    {
+      "id": "wall_profile.abyss_gbc_ec_p3",
+      "name": "Wall Profile 7: abyss_gbc_ec_p3",
+      "category": "wall_profile",
+      "target_area": "abyss_gbc_ec_p3",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/abyss_gbc_ec_p3.words.json"
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=words-only"
+    },
+    {
+      "id": "wall_profile.d6_goron_timber",
+      "name": "Wall Profile 8: d6_goron_timber",
+      "category": "wall_profile",
+      "target_area": "d6_goron_timber",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/d6_goron_timber.words.json",
+        "kit_json": "Dungeons/Data/kits/d6_goron_timber.kit.json",
+        "slot_txts": [
+          "Dungeons/Data/kits/d6_goron_timber.slot0.txt",
+          "Dungeons/Data/kits/d6_goron_timber.slot1.txt",
+          "Dungeons/Data/kits/d6_goron_timber.slot2.txt",
+          "Dungeons/Data/kits/d6_goron_timber.slot3.txt",
+          "Dungeons/Data/kits/d6_goron_timber.slot5.txt"
+        ]
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=d6_goron_timber"
+    },
+    {
+      "id": "wall_profile.d6_goron_faceted",
+      "name": "Wall Profile 9: d6_goron_faceted",
+      "category": "wall_profile",
+      "target_area": "d6_goron_faceted",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/d6_goron_faceted.words.json",
+        "kit_json": "Dungeons/Data/kits/d6_goron_faceted.kit.json",
+        "slot_txts": [
+          "Dungeons/Data/kits/d6_goron_faceted.slot0.txt",
+          "Dungeons/Data/kits/d6_goron_faceted.slot1.txt",
+          "Dungeons/Data/kits/d6_goron_faceted.slot2.txt",
+          "Dungeons/Data/kits/d6_goron_faceted.slot3.txt",
+          "Dungeons/Data/kits/d6_goron_faceted.slot5.txt"
+        ]
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=d6_goron_faceted"
+    },
+    {
+      "id": "wall_profile.d4_zora_dark",
+      "name": "Wall Profile 10: d4_zora_dark",
+      "category": "wall_profile",
+      "target_area": "d4_zora_dark",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "kit_json": "Dungeons/Data/kits/zora_dark_v10.kit.json",
+        "slot_txts": [
+          "Dungeons/Data/kits/zora_dark_v10.slot3.txt"
+        ]
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=zora_dark_v10"
+    },
+    {
+      "id": "wall_profile.d8_aether_sandstone",
+      "name": "Wall Profile 11: d8_aether_sandstone",
+      "category": "wall_profile",
+      "target_area": "d8_aether_sandstone",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/d8_aether_sandstone.words.json",
+        "kit_json": "Dungeons/Data/kits/d8_aether_sandstone.kit.json"
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=d8_aether_sandstone"
+    },
+    {
+      "id": "wall_profile.castle_beam",
+      "name": "Wall Profile 12: castle_beam",
+      "category": "wall_profile",
+      "target_area": "castle_beam",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/castle_beam.words.json"
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=words-only"
+    },
+    {
+      "id": "wall_profile.hos_timber_a",
+      "name": "Wall Profile 13: hos_timber_a",
+      "category": "wall_profile",
+      "target_area": "hos_timber_a",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/hos_timber_a.words.json",
+        "kit_json": "Dungeons/Data/kits/hos_timber_a.kit.json",
+        "slot_txts": [
+          "Dungeons/Data/kits/hos_timber_a.slot0.txt",
+          "Dungeons/Data/kits/hos_timber_a.slot2.txt",
+          "Dungeons/Data/kits/hos_timber_a.slot3.txt"
+        ]
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=hos_timber_a"
+    },
+    {
+      "id": "wall_profile.d8_spire_marble",
+      "name": "Wall Profile 14: d8_spire_marble",
+      "category": "wall_profile",
+      "target_area": "d8_spire_marble",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/d8_spire_marble.words.json",
+        "kit_json": "Dungeons/Data/kits/d8_spire_marble.kit.json"
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=d8_spire_marble"
+    },
+    {
+      "id": "wall_profile.glacia_cave_b2_red",
+      "name": "Wall Profile 15: glacia_cave_b2_red",
+      "category": "wall_profile",
+      "target_area": "glacia_cave_b2_red",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/glacia_cave_b2_red.words.json",
+        "kit_json": "Dungeons/Data/kits/glacia_cave_b2_red.kit.json"
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=glacia_cave_b2_red"
+    },
+    {
+      "id": "biome.deku_twilight_mire",
+      "name": "Deku Twilight Mire (Maps $A8/$A9)",
+      "category": "biome_kit",
+      "target_area": "Deku Twilight Mire (Maps $A8/$A9)",
+      "paths": {
+        "directory": "Data/graphics/deku_twilight_mire",
+        "files": [
+          "Data/graphics/deku_twilight_mire/deku_twilight_mire_kit_catalog.json",
+          "Data/graphics/deku_twilight_mire/gE3.pal",
+          "Data/graphics/deku_twilight_mire/gE3.txt",
+          "Data/graphics/deku_twilight_mire/gE3_editable.png",
+          "Data/graphics/deku_twilight_mire/gE3_shore_bank.pal",
+          "Data/graphics/deku_twilight_mire/gF3.pal",
+          "Data/graphics/deku_twilight_mire/gF3.txt",
+          "Data/graphics/deku_twilight_mire/gF3_editable.png",
+          "Data/graphics/deku_twilight_mire/gF3_sanct_dais.pal",
+          "Data/graphics/deku_twilight_mire/gF4.pal",
+          "Data/graphics/deku_twilight_mire/gF4.txt",
+          "Data/graphics/deku_twilight_mire/gF4_bush.pal",
+          "Data/graphics/deku_twilight_mire/gF4_editable.png",
+          "Data/graphics/deku_twilight_mire/gF6.pal",
+          "Data/graphics/deku_twilight_mire/gF6.txt",
+          "Data/graphics/deku_twilight_mire/gF6_editable.png",
+          "Data/graphics/deku_twilight_mire/gF6_gnarlwood.pal"
+        ]
+      },
+      "format": "3bpp .txt / indexed PNG / .pal / JSON catalog",
+      "recommended_yaze_workflow": "Overworld -> Project Graphics",
+      "notes": "3bpp OOSG $E3/$F3/$F4/$F6 + palettes + catalog"
+    },
+    {
+      "id": "biome.korok_cove",
+      "name": "Korok Cove (Maps $E8/$E9)",
+      "category": "biome_kit",
+      "target_area": "Korok Cove (Maps $E8/$E9)",
+      "paths": {
+        "directory": "Data/graphics/korok_cove",
+        "files": [
+          "Data/graphics/korok_cove/gE8.pal",
+          "Data/graphics/korok_cove/gE8.txt",
+          "Data/graphics/korok_cove/gE8_bark_wood.pal",
+          "Data/graphics/korok_cove/gE8_canopy.pal",
+          "Data/graphics/korok_cove/gE8_editable.png",
+          "Data/graphics/korok_cove/gE8_water_timber.pal",
+          "Data/graphics/korok_cove/gE9.pal",
+          "Data/graphics/korok_cove/gE9.txt",
+          "Data/graphics/korok_cove/gE9_editable.png",
+          "Data/graphics/korok_cove/gE9_ivy_stone.pal",
+          "Data/graphics/korok_cove/korok_cove_kit_catalog.json"
+        ]
+      },
+      "format": "3bpp .txt / indexed PNG / .pal / JSON catalog",
+      "recommended_yaze_workflow": "Overworld -> Project Graphics",
+      "notes": "3bpp OOSG $E8/$E9 + canopy/bark/ivy palettes + catalog"
+    },
+    {
+      "id": "biome.d4_zora",
+      "name": "D4 Zora Temple Sprites/BG ($DF-$E2, $E7)",
+      "category": "biome_kit",
+      "target_area": "D4 Zora Temple Sprites/BG ($DF-$E2, $E7)",
+      "paths": {
+        "directory": "Data/graphics/d4_zora",
+        "files": [
+          "Data/graphics/d4_zora/atlas-DF.txt",
+          "Data/graphics/d4_zora/atlas-E0.txt",
+          "Data/graphics/d4_zora/atlas-E1.txt",
+          "Data/graphics/d4_zora/atlas-E2.txt",
+          "Data/graphics/d4_zora/frames.asm",
+          "Data/graphics/d4_zora/frames.json",
+          "Data/graphics/d4_zora/refuge-E7.txt"
+        ]
+      },
+      "format": "3bpp .txt / indexed PNG / .pal / JSON catalog",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "3bpp atlases + frames.json + frames.asm"
+    },
+    {
+      "id": "biome.d3_prison",
+      "name": "D3 Kalyxo Prison (Rooms $64/$65/$70/$80)",
+      "category": "dungeon_kit",
+      "target_area": "D3 Kalyxo Prison (Rooms $64/$65/$70/$80)",
+      "paths": {
+        "directory": "Data/graphics/d3_prison",
+        "files": [
+          "Data/graphics/d3_prison/sheet6F_w3.txt",
+          "Data/graphics/d3_prison/sheet70_w3.txt"
+        ]
+      },
+      "format": "3bpp .txt / indexed PNG / .pal / JSON catalog",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "World-3 $F5 sheet6F_w3 / sheet70_w3 custom cell props"
+    },
+    {
+      "id": "biome.glacia_citadel",
+      "name": "Glacia Citadel Exterior ($06 Slots 3/5/6)",
+      "category": "biome_kit",
+      "target_area": "Glacia Citadel Exterior ($06 Slots 3/5/6)",
+      "paths": {
+        "directory": "Data/graphics/glacia_citadel",
+        "files": [
+          "Data/graphics/glacia_citadel/glacia_citadel_gE8_slot3.txt",
+          "Data/graphics/glacia_citadel/glacia_citadel_gE9_slot5.txt",
+          "Data/graphics/glacia_citadel/glacia_citadel_gF4_slot6.txt"
+        ]
+      },
+      "format": "3bpp .txt / indexed PNG / .pal / JSON catalog",
+      "recommended_yaze_workflow": "Overworld -> Project Graphics",
+      "notes": "3bpp OOSG $E8/$E9/$F4 citadel snow & timber sheets"
+    },
+    {
+      "id": "biome.docks",
+      "name": "Kalyxo Docks ($E3-$E6 Slots 3-6)",
+      "category": "biome_kit",
+      "target_area": "Kalyxo Docks ($E3-$E6 Slots 3-6)",
+      "paths": {
+        "directory": "Data/graphics/docks",
+        "files": [
+          "Data/graphics/docks/docks_gE3_slot6.txt",
+          "Data/graphics/docks/docks_gE4_slot3.txt",
+          "Data/graphics/docks/docks_gE5_slot4.txt",
+          "Data/graphics/docks/docks_gE6_slot5.txt"
+        ]
+      },
+      "format": "3bpp .txt / indexed PNG / .pal / JSON catalog",
+      "recommended_yaze_workflow": "Overworld -> Project Graphics",
+      "notes": "3bpp OOSG boardwalk/driftwood sheets"
+    },
+    {
+      "id": "biome.abyss_windmill",
+      "name": "Eon Abyss Windmill ($F7/$F8)",
+      "category": "biome_kit",
+      "target_area": "Eon Abyss Windmill ($F7/$F8)",
+      "paths": {
+        "directory": "Data/graphics/abyss_windmill",
+        "files": [
+          "Data/graphics/abyss_windmill/gF7.txt",
+          "Data/graphics/abyss_windmill/gF8.txt"
+        ]
+      },
+      "format": "3bpp .txt / indexed PNG / .pal / JSON catalog",
+      "recommended_yaze_workflow": "Overworld -> Project Graphics",
+      "notes": "3bpp OOSG exterior windmill sheets"
+    },
+    {
+      "id": "biome.power_shrine",
+      "name": "Shrine of Power Overworld ($36 $F9)",
+      "category": "biome_kit",
+      "target_area": "Shrine of Power Overworld ($36 $F9)",
+      "paths": {
+        "directory": "Data/graphics/power_shrine",
+        "files": [
+          "Data/graphics/power_shrine/gF9.txt"
+        ]
+      },
+      "format": "3bpp .txt / indexed PNG / .pal / JSON catalog",
+      "recommended_yaze_workflow": "Overworld -> Project Graphics",
+      "notes": "3bpp OOSG $F9 cliff/mesa sheet"
+    },
+    {
+      "id": "biome.sky_overworld",
+      "name": "Sky Islands Overworld ($DF-$FE)",
+      "category": "biome_kit",
+      "target_area": "Sky Islands Overworld ($DF-$FE)",
+      "paths": {
+        "directory": "Data/graphics/sky_overworld",
+        "files": [
+          "Data/graphics/sky_overworld/gDF.pal",
+          "Data/graphics/sky_overworld/gDF.txt",
+          "Data/graphics/sky_overworld/gDF_corners_grass.pal",
+          "Data/graphics/sky_overworld/gDF_corners_snow.pal",
+          "Data/graphics/sky_overworld/gDF_editable.png",
+          "Data/graphics/sky_overworld/gE0.pal",
+          "Data/graphics/sky_overworld/gE0.txt",
+          "Data/graphics/sky_overworld/gE0_coral.pal",
+          "Data/graphics/sky_overworld/gE0_editable.png",
+          "Data/graphics/sky_overworld/gE0_mint.pal",
+          "Data/graphics/sky_overworld/gE1.pal",
+          "Data/graphics/sky_overworld/gE1.txt",
+          "Data/graphics/sky_overworld/gE1_basin_moss.pal",
+          "Data/graphics/sky_overworld/gE1_editable.png",
+          "Data/graphics/sky_overworld/gE1_stone_azure.pal",
+          "Data/graphics/sky_overworld/gE2.pal",
+          "Data/graphics/sky_overworld/gE2.txt",
+          "Data/graphics/sky_overworld/gE2_editable.png",
+          "Data/graphics/sky_overworld/gE2_stairs_slate.pal",
+          "Data/graphics/sky_overworld/gEA.pal",
+          "Data/graphics/sky_overworld/gEA.txt",
+          "Data/graphics/sky_overworld/gEA_editable.png",
+          "Data/graphics/sky_overworld/gEA_gold.pal",
+          "Data/graphics/sky_overworld/gEA_unbeaten.pal",
+          "Data/graphics/sky_overworld/gEB.txt",
+          "Data/graphics/sky_overworld/gEC.txt",
+          "Data/graphics/sky_overworld/gED.txt",
+          "Data/graphics/sky_overworld/gEE.txt",
+          "Data/graphics/sky_overworld/gEF.txt",
+          "Data/graphics/sky_overworld/gF0.txt",
+          "Data/graphics/sky_overworld/gF1.txt",
+          "Data/graphics/sky_overworld/gF2.txt",
+          "Data/graphics/sky_overworld/gF5.txt",
+          "Data/graphics/sky_overworld/gFD.pal",
+          "Data/graphics/sky_overworld/gFD.txt",
+          "Data/graphics/sky_overworld/gFD_editable.png",
+          "Data/graphics/sky_overworld/gFD_unbeaten.pal",
+          "Data/graphics/sky_overworld/gFE.pal",
+          "Data/graphics/sky_overworld/gFE.txt",
+          "Data/graphics/sky_overworld/gFE_editable.png",
+          "Data/graphics/sky_overworld/gFE_gold.pal",
+          "Data/graphics/sky_overworld/gFE_unbeaten_roof.pal",
+          "Data/graphics/sky_overworld/sky_cloud_cliffs_catalog.json",
+          "Data/graphics/sky_overworld/wind_tribe_tile16_catalog.json"
+        ]
+      },
+      "format": "3bpp .txt / indexed PNG / .pal / JSON catalog",
+      "recommended_yaze_workflow": "Overworld -> Project Graphics",
+      "notes": "3bpp OOSG $DF-$FE editable PNGs, .pal & catalogs"
+    },
+    {
+      "id": "biome.sky_tower",
+      "name": "Sky Tower / Wind Tribe ($EA-$F1)",
+      "category": "biome_kit",
+      "target_area": "Sky Tower / Wind Tribe ($EA-$F1)",
+      "paths": {
+        "directory": "Data/graphics/sky_tower",
+        "files": [
+          "Data/graphics/sky_tower/mcA-sheet-08.txt",
+          "Data/graphics/sky_tower/mcA-sheet-15-sky.txt",
+          "Data/graphics/sky_tower/mcA-sheet-15.txt",
+          "Data/graphics/sky_tower/sky-clouds-EA.txt",
+          "Data/graphics/sky_tower/sky_slot1_sandstone_EC.txt",
+          "Data/graphics/sky_tower/sky_slot4_clouds_EB.txt",
+          "Data/graphics/sky_tower/sky_slot6_pipes_ED.txt",
+          "Data/graphics/sky_tower/spire_slot0_doors_EE.txt",
+          "Data/graphics/sky_tower/spire_slot1_walls_EF.txt",
+          "Data/graphics/sky_tower/spire_slot2_lintels_F0.txt",
+          "Data/graphics/sky_tower/spire_slot5_surrounds_F1.txt"
+        ]
+      },
+      "format": "3bpp .txt / indexed PNG / .pal / JSON catalog",
+      "recommended_yaze_workflow": "Overworld -> Project Graphics",
+      "notes": "Minish Cap Wind Tribe / Palace of Winds 3bpp slots"
+    },
+    {
+      "id": "biome.kalyxo_water",
+      "name": "Kalyxo Shore Water ($FC/$FD)",
+      "category": "biome_kit",
+      "target_area": "Kalyxo Shore Water ($FC/$FD)",
+      "paths": {
+        "directory": "Data/graphics/kalyxo_water",
+        "files": [
+          "Data/graphics/kalyxo_water/kalyxo_shore_fc.txt",
+          "Data/graphics/kalyxo_water/kalyxo_shore_fd.txt"
+        ]
+      },
+      "format": "3bpp .txt / indexed PNG / .pal / JSON catalog",
+      "recommended_yaze_workflow": "Overworld -> Project Graphics",
+      "notes": "3bpp OOSG shore transition tiles"
+    },
+    {
+      "id": "biome.pit22",
+      "name": "Pit22 ($F6)",
+      "category": "biome_kit",
+      "target_area": "Pit22 ($F6)",
+      "paths": {
+        "directory": "Data/graphics/pit22",
+        "files": [
+          "Data/graphics/pit22/gF6.txt"
+        ]
+      },
+      "format": "3bpp .txt / indexed PNG / .pal / JSON catalog",
+      "recommended_yaze_workflow": "Overworld -> Project Graphics",
+      "notes": "3bpp OOSG pit sheet"
+    },
+    {
+      "id": "biome.dungeon_bg",
+      "name": "Dungeon BG Patches (kettle_3L)",
+      "category": "dungeon_kit",
+      "target_area": "Dungeon BG Patches (kettle_3L)",
+      "paths": {
+        "directory": "Data/graphics/dungeon_bg",
+        "files": [
+          "Data/graphics/dungeon_bg/kettle_3L.txt"
+        ]
+      },
+      "format": "3bpp .txt / indexed PNG / .pal / JSON catalog",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "3bpp kettle patch + dungeon_bg_sheets.json"
+    },
+    {
+      "id": "biome.snowpeak_glacier",
+      "name": "Snowpeak Glacier / Droplets Donor Catalog",
+      "category": "biome_kit",
+      "target_area": "Snowpeak Glacier / Droplets Donor Catalog",
+      "paths": {
+        "directory": "Data/graphics/snowpeak_glacier",
+        "files": [
+          "Data/graphics/snowpeak_glacier/audit.json",
+          "Data/graphics/snowpeak_glacier/fsa_sheet_08.3bpp",
+          "Data/graphics/snowpeak_glacier/fsa_sheet_08.json",
+          "Data/graphics/snowpeak_glacier/fsa_sheet_08_preview.png",
+          "Data/graphics/snowpeak_glacier/fsa_sheet_20.3bpp",
+          "Data/graphics/snowpeak_glacier/fsa_sheet_20.json",
+          "Data/graphics/snowpeak_glacier/fsa_sheet_20_preview.png",
+          "Data/graphics/snowpeak_glacier/mc_ice_dungeon_04.3bpp",
+          "Data/graphics/snowpeak_glacier/mc_ice_dungeon_04.json",
+          "Data/graphics/snowpeak_glacier/mc_ice_dungeon_04_preview.png",
+          "Data/graphics/snowpeak_glacier/mc_lake_hylia.3bpp",
+          "Data/graphics/snowpeak_glacier/mc_lake_hylia.json",
+          "Data/graphics/snowpeak_glacier/mc_lake_hylia_preview.png",
+          "Data/graphics/snowpeak_glacier/mc_temple_of_droplets.3bpp",
+          "Data/graphics/snowpeak_glacier/mc_temple_of_droplets.json",
+          "Data/graphics/snowpeak_glacier/mc_temple_of_droplets_preview.png"
+        ]
+      },
+      "format": "3bpp .txt / indexed PNG / .pal / JSON catalog",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": "Minish Cap / FSA 3bpp preview PNGs & JSONs"
+    },
+    {
+      "id": "biome.snowpeak_pine",
+      "name": "Snowpeak Pine ($E7 Slot 0)",
+      "category": "biome_kit",
+      "target_area": "Snowpeak Pine ($E7 Slot 0)",
+      "paths": {
+        "directory": "Data/graphics/snowpeak_pine",
+        "files": [
+          "Data/graphics/snowpeak_pine/snowpeak_pine_gE7_slot0.txt"
+        ]
+      },
+      "format": "3bpp .txt / indexed PNG / .pal / JSON catalog",
+      "recommended_yaze_workflow": "Overworld -> Project Graphics",
+      "notes": "3bpp pine tree sheet"
+    },
+    {
+      "id": "biome.sea_zora_domain",
+      "name": "Sea Zora Domain Reference Library",
+      "category": "donor_library",
+      "target_area": "Sea Zora Domain Reference Library",
+      "paths": {
+        "directory": "Data/graphics/sea_zora_domain",
+        "files": [
+          "Data/graphics/sea_zora_domain/imports/blue_shop/bg3/blue.pal",
+          "Data/graphics/sea_zora_domain/imports/blue_shop/bg3/blue.snes.3bpp.bin",
+          "Data/graphics/sea_zora_domain/imports/blue_shop/bg3/blue.yaze.4bpp.bin",
+          "Data/graphics/sea_zora_domain/imports/blue_shop/bg3/catalog.json",
+          "Data/graphics/sea_zora_domain/imports/blue_shop/bg3/formation.json",
+          "Data/graphics/sea_zora_domain/imports/blue_shop/bg3/preview.png",
+          "Data/graphics/sea_zora_domain/imports/blue_shop/bg4/blue.pal",
+          "Data/graphics/sea_zora_domain/imports/blue_shop/bg4/blue.yaze.4bpp.bin",
+          "Data/graphics/sea_zora_domain/imports/blue_shop/bg4/catalog.json",
+          "Data/graphics/sea_zora_domain/imports/blue_shop/bg4/formation.json",
+          "Data/graphics/sea_zora_domain/imports/blue_shop/bg4/preview.png",
+          "Data/graphics/sea_zora_domain/imports/fish_house/bg3/catalog.json",
+          "Data/graphics/sea_zora_domain/imports/fish_house/bg3/formation.json",
+          "Data/graphics/sea_zora_domain/imports/fish_house/bg3/hut.pal",
+          "Data/graphics/sea_zora_domain/imports/fish_house/bg3/hut.snes.3bpp.bin",
+          "Data/graphics/sea_zora_domain/imports/fish_house/bg3/hut.yaze.4bpp.bin",
+          "Data/graphics/sea_zora_domain/imports/fish_house/bg3/preview.png",
+          "Data/graphics/sea_zora_domain/imports/fish_house/bg3/stone.pal",
+          "Data/graphics/sea_zora_domain/imports/fish_house/bg3/stone.snes.3bpp.bin",
+          "Data/graphics/sea_zora_domain/imports/fish_house/bg3/stone.yaze.4bpp.bin",
+          "Data/graphics/sea_zora_domain/imports/fish_house/bg4/catalog.json",
+          "Data/graphics/sea_zora_domain/imports/fish_house/bg4/formation.json",
+          "Data/graphics/sea_zora_domain/imports/fish_house/bg4/hut.pal",
+          "Data/graphics/sea_zora_domain/imports/fish_house/bg4/hut.yaze.4bpp.bin",
+          "Data/graphics/sea_zora_domain/imports/fish_house/bg4/preview.png",
+          "Data/graphics/sea_zora_domain/imports/fish_house/bg4/stone.pal",
+          "Data/graphics/sea_zora_domain/imports/fish_house/bg4/stone.yaze.4bpp.bin",
+          "Data/graphics/sea_zora_domain/imports/index.json",
+          "Data/graphics/sea_zora_domain/imports/lake_ladder/bg3/catalog.json",
+          "Data/graphics/sea_zora_domain/imports/lake_ladder/bg3/formation.json",
+          "Data/graphics/sea_zora_domain/imports/lake_ladder/bg3/preview.png",
+          "Data/graphics/sea_zora_domain/imports/lake_ladder/bg3/wood.pal",
+          "Data/graphics/sea_zora_domain/imports/lake_ladder/bg3/wood.snes.3bpp.bin",
+          "Data/graphics/sea_zora_domain/imports/lake_ladder/bg3/wood.yaze.4bpp.bin",
+          "Data/graphics/sea_zora_domain/imports/lake_ladder/bg4/catalog.json",
+          "Data/graphics/sea_zora_domain/imports/lake_ladder/bg4/formation.json",
+          "Data/graphics/sea_zora_domain/imports/lake_ladder/bg4/preview.png",
+          "Data/graphics/sea_zora_domain/imports/lake_ladder/bg4/wood.pal",
+          "Data/graphics/sea_zora_domain/imports/lake_ladder/bg4/wood.yaze.4bpp.bin",
+          "Data/graphics/sea_zora_domain/imports/lake_planks/bg3/catalog.json",
+          "Data/graphics/sea_zora_domain/imports/lake_planks/bg3/formation.json",
+          "Data/graphics/sea_zora_domain/imports/lake_planks/bg3/preview.png",
+          "Data/graphics/sea_zora_domain/imports/lake_planks/bg3/wood.pal",
+          "Data/graphics/sea_zora_domain/imports/lake_planks/bg3/wood.snes.3bpp.bin",
+          "Data/graphics/sea_zora_domain/imports/lake_planks/bg3/wood.yaze.4bpp.bin",
+          "Data/graphics/sea_zora_domain/imports/lake_sill/bg3/catalog.json",
+          "Data/graphics/sea_zora_domain/imports/lake_sill/bg3/formation.json",
+          "Data/graphics/sea_zora_domain/imports/lake_sill/bg3/preview.png",
+          "Data/graphics/sea_zora_domain/imports/lake_sill/bg3/wood.pal",
+          "Data/graphics/sea_zora_domain/imports/lake_sill/bg3/wood.snes.3bpp.bin",
+          "Data/graphics/sea_zora_domain/imports/lake_sill/bg3/wood.yaze.4bpp.bin",
+          "Data/graphics/sea_zora_domain/imports/lavender_shop/bg3/catalog.json",
+          "Data/graphics/sea_zora_domain/imports/lavender_shop/bg3/formation.json",
+          "Data/graphics/sea_zora_domain/imports/lavender_shop/bg3/preview.png",
+          "Data/graphics/sea_zora_domain/imports/lavender_shop/bg3/town.pal",
+          "Data/graphics/sea_zora_domain/imports/lavender_shop/bg3/town.snes.3bpp.bin",
+          "Data/graphics/sea_zora_domain/imports/lavender_shop/bg3/town.yaze.4bpp.bin",
+          "Data/graphics/sea_zora_domain/imports/lavender_shop/bg4/catalog.json",
+          "Data/graphics/sea_zora_domain/imports/lavender_shop/bg4/formation.json",
+          "Data/graphics/sea_zora_domain/imports/lavender_shop/bg4/preview.png",
+          "Data/graphics/sea_zora_domain/imports/lavender_shop/bg4/town.pal",
+          "Data/graphics/sea_zora_domain/imports/lavender_shop/bg4/town.yaze.4bpp.bin",
+          "Data/graphics/sea_zora_domain/imports/plinth/bg3/catalog.json",
+          "Data/graphics/sea_zora_domain/imports/plinth/bg3/formation.json",
+          "Data/graphics/sea_zora_domain/imports/plinth/bg3/gold.pal",
+          "Data/graphics/sea_zora_domain/imports/plinth/bg3/gold.snes.3bpp.bin",
+          "Data/graphics/sea_zora_domain/imports/plinth/bg3/gold.yaze.4bpp.bin",
+          "Data/graphics/sea_zora_domain/imports/plinth/bg3/preview.png",
+          "Data/graphics/sea_zora_domain/imports/silver_gate/bg3/catalog.json",
+          "Data/graphics/sea_zora_domain/imports/silver_gate/bg3/formation.json",
+          "Data/graphics/sea_zora_domain/imports/silver_gate/bg3/preview.png",
+          "Data/graphics/sea_zora_domain/imports/silver_gate/bg3/stone.pal",
+          "Data/graphics/sea_zora_domain/imports/silver_gate/bg3/stone.snes.3bpp.bin",
+          "Data/graphics/sea_zora_domain/imports/silver_gate/bg3/stone.yaze.4bpp.bin",
+          "Data/graphics/sea_zora_domain/imports/silver_gate/bg4/catalog.json",
+          "Data/graphics/sea_zora_domain/imports/silver_gate/bg4/formation.json",
+          "Data/graphics/sea_zora_domain/imports/silver_gate/bg4/preview.png",
+          "Data/graphics/sea_zora_domain/imports/silver_gate/bg4/stone.pal",
+          "Data/graphics/sea_zora_domain/imports/silver_gate/bg4/stone.yaze.4bpp.bin",
+          "Data/graphics/sea_zora_domain/imports/sluice/bg3/catalog.json",
+          "Data/graphics/sea_zora_domain/imports/sluice/bg3/formation.json",
+          "Data/graphics/sea_zora_domain/imports/sluice/bg3/hut.pal",
+          "Data/graphics/sea_zora_domain/imports/sluice/bg3/hut.snes.3bpp.bin",
+          "Data/graphics/sea_zora_domain/imports/sluice/bg3/hut.yaze.4bpp.bin",
+          "Data/graphics/sea_zora_domain/imports/sluice/bg3/lock.pal",
+          "Data/graphics/sea_zora_domain/imports/sluice/bg3/lock.snes.3bpp.bin",
+          "Data/graphics/sea_zora_domain/imports/sluice/bg3/lock.yaze.4bpp.bin",
+          "Data/graphics/sea_zora_domain/imports/sluice/bg3/preview.png",
+          "Data/graphics/sea_zora_domain/imports/sluice/bg4/catalog.json",
+          "Data/graphics/sea_zora_domain/imports/sluice/bg4/formation.json",
+          "Data/graphics/sea_zora_domain/imports/sluice/bg4/hut.pal",
+          "Data/graphics/sea_zora_domain/imports/sluice/bg4/hut.yaze.4bpp.bin",
+          "Data/graphics/sea_zora_domain/imports/sluice/bg4/lock.pal",
+          "Data/graphics/sea_zora_domain/imports/sluice/bg4/lock.yaze.4bpp.bin",
+          "Data/graphics/sea_zora_domain/imports/sluice/bg4/preview.png",
+          "Data/graphics/sea_zora_domain/imports/wind_lintel/bg3/catalog.json",
+          "Data/graphics/sea_zora_domain/imports/wind_lintel/bg3/formation.json",
+          "Data/graphics/sea_zora_domain/imports/wind_lintel/bg3/gold.pal",
+          "Data/graphics/sea_zora_domain/imports/wind_lintel/bg3/gold.snes.3bpp.bin",
+          "Data/graphics/sea_zora_domain/imports/wind_lintel/bg3/gold.yaze.4bpp.bin",
+          "Data/graphics/sea_zora_domain/imports/wind_lintel/bg3/preview.png",
+          "Data/graphics/sea_zora_domain/library.json",
+          "Data/graphics/sea_zora_domain/source/blue_shop.png",
+          "Data/graphics/sea_zora_domain/source/fish_house.png",
+          "Data/graphics/sea_zora_domain/source/lake_ladder.png",
+          "Data/graphics/sea_zora_domain/source/lake_planks.png",
+          "Data/graphics/sea_zora_domain/source/lake_sill.png",
+          "Data/graphics/sea_zora_domain/source/lavender_shop.png",
+          "Data/graphics/sea_zora_domain/source/plinth.png",
+          "Data/graphics/sea_zora_domain/source/silver_gate.png",
+          "Data/graphics/sea_zora_domain/source/sluice.png",
+          "Data/graphics/sea_zora_domain/source/wind_lintel.png"
+        ]
+      },
+      "format": "3bpp .txt / indexed PNG / .pal / JSON catalog",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": "library.json + imports/index.json (raw source PNGs kept outside %8-stamp folder)"
+    },
+    {
+      "id": "biome.overworld_courage_jungle",
+      "name": "Courage Jungle Overworld Kit",
+      "category": "biome_kit",
+      "target_area": "Courage Jungle Overworld Kit",
+      "paths": {
+        "directory": "Data/graphics/overworld/courage_jungle",
+        "files": [
+          "Data/graphics/overworld/courage_jungle/courage_jungle_kit_editable.png",
+          "Data/graphics/overworld/courage_jungle/courage_jungle_ow_chars.json"
+        ]
+      },
+      "format": "3bpp .txt / indexed PNG / .pal / JSON catalog",
+      "recommended_yaze_workflow": "Overworld -> Project Graphics",
+      "notes": "80x80 editable PNG + courage_jungle_ow_chars.json"
+    },
+    {
+      "id": "biome.overworld_mt_crenel",
+      "name": "Mt Crenel / Red Rock Char Map",
+      "category": "biome_kit",
+      "target_area": "Mt Crenel / Red Rock Char Map",
+      "paths": {
+        "directory": "Data/graphics/overworld/mt_crenel",
+        "files": [
+          "Data/graphics/overworld/mt_crenel/mt_crenel_ow_chars.json"
+        ]
+      },
+      "format": "3bpp .txt / indexed PNG / .pal / JSON catalog",
+      "recommended_yaze_workflow": "Overworld -> Project Graphics",
+      "notes": "mt_crenel_ow_chars.json + palette ramps"
+    },
+    {
+      "id": "biome.overworld_lyra_sea",
+      "name": "Lyra Sea Animated Currents ($5B/$5E)",
+      "category": "biome_kit",
+      "target_area": "Lyra Sea Animated Currents ($5B/$5E)",
+      "paths": {
+        "directory": "Data/graphics/overworld/lyra_sea",
+        "files": [
+          "Data/graphics/overworld/lyra_sea/currents_slot6.png",
+          "Data/graphics/overworld/lyra_sea/manifest.json"
+        ]
+      },
+      "format": "3bpp .txt / indexed PNG / .pal / JSON catalog",
+      "recommended_yaze_workflow": "Overworld -> Project Graphics",
+      "notes": "32x16 currents_slot6.png + manifest.json"
+    },
+    {
+      "id": "biome.overworld_boat_dma",
+      "name": "D7 Dragon Ship Custom GFX DMA (boat_bg / boat_obj)",
+      "category": "biome_kit",
+      "target_area": "Dragon Ship Overworld (Parent Map $30 / $B5)",
+      "paths": {
+        "files": [
+          "Data/graphics/overworld/boat_bg.4bpp",
+          "Data/graphics/overworld/boat_bg_editable.png",
+          "Data/graphics/overworld/boat_bg_yaze_4bpp.bin",
+          "Data/graphics/overworld/boat_bg_yaze_palette.pal",
+          "Data/graphics/overworld/boat_obj.4bpp",
+          "Data/graphics/overworld/boat_obj_editable.png",
+          "Data/graphics/overworld/boat_obj_yaze_4bpp.bin",
+          "Data/graphics/overworld/boat_obj_yaze_palette.pal"
+        ],
+        "preview_json": "Data/graphics/overworld_graphics_preview.json"
+      },
+      "format": "Indexed 128x136 PNG + yaze_4bpp.bin + .pal + 4bpp",
+      "recommended_yaze_workflow": "Overworld -> Project Graphics",
+      "notes": "Custom boat BG/OBJ graphics loaded by CheckForChangeGraphicsNormalLoadBoat"
+    }
+  ]
+}
