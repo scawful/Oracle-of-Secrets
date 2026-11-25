@@ -199,6 +199,9 @@ def parse_wla_symbols(sym_path: Path) -> dict[str, int]:
     return labels
 
 
+# Items/all_items.asm "Bank2B Free Space" must not drop below this.
+BANK2B_FREE_FLOOR = 1388
+
 class FullRomCpu:
     """Minimal 65816 execution wrapper over a compiled ROM image and symbol map."""
 
@@ -675,7 +678,8 @@ class PostB1CompiledFullRomTests(unittest.TestCase):
         # 2. Zero Bank $2B regressions vs b7634cb6 (392 B free -> 516 B free after midframe/guards savings)
         m = re.search(r"Bank2B Free Space:\s*(\d+)\s+bytes", self.build_stdout)
         self.assertIsNotNone(m, f"Bank2B Free Space line missing:\n{self.build_stdout}")
-        self.assertEqual(int(m.group(1)), 516, "Bank $2B byte budget changed!")
+        # Regression floor: master beefc496 measures 1388 B free.
+        self.assertGreaterEqual(int(m.group(1)), BANK2B_FREE_FLOOR, "Bank $2B free space shrank")
 
         # 3. ZScream overlap check passes against this temporary .sym
         z_res = subprocess.run(

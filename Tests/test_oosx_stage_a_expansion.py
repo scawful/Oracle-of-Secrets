@@ -185,6 +185,9 @@ def _shadow_assemble(
     return stdout, shadow, td_obj  # caller cleans up td_obj
 
 
+# Items/all_items.asm "Bank2B Free Space" must not drop below this.
+BANK2B_FREE_FLOOR = 1388
+
 class SramFullRomCpu(pb1.FullRomCpu):
     """pb1.FullRomCpu extended with $70:0000..$70:1FFF SRAM and stop_pcs runner."""
 
@@ -331,10 +334,11 @@ class OOSXStageAExpansionTests(unittest.TestCase):
         self.assertEqual(d[OOSR_META_PC : OOSR_META_PC + 4], b"OOSR")
         self.assertEqual(d[OOSG_META_PC : OOSG_META_PC + 4], b"OOSG")
 
-        # Bank $2B delta == 0 B (516 bytes free)
+        # Bank $2B free space floor (no regression)
         m = re.search(r"Bank2B Free Space:\s*(\d+)\s+bytes", self.build_stdout)
         self.assertIsNotNone(m)
-        self.assertEqual(int(m.group(1)), 516)
+        # Regression floor: master beefc496 measures 1388 B free.
+        self.assertGreaterEqual(int(m.group(1)), BANK2B_FREE_FLOOR)
 
         # Initial exit $2E keeps Ranch coordinates and $4F..$FF are clean deleted ($FFFF)
         y_player_4f = struct.unpack_from("<H", d, OOSX_EXITS_PC + 0x0900 + 0x4F * 2)[0]

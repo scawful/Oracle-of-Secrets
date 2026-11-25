@@ -256,6 +256,9 @@ void ls_get_ppu_state(LsCtx* ctx, LsPpuState* out) {
 """
 
 
+# Items/all_items.asm "Bank2B Free Space" must not drop below this.
+BANK2B_FREE_FLOOR = 1388
+
 class LsPpuState(C.Structure):
     _fields_ = [
         ("forcedBlank", C.c_uint8),
@@ -743,7 +746,8 @@ class TestIntroDocksFixes(unittest.TestCase):
     def test_01_bank_headroom_and_clean_allocations(self):
         m2b = re.search(r"Bank2B Free Space:\s+(\d+)\s+bytes", self.log_wt)
         self.assertIsNotNone(m2b, "Missing Bank2B Free Space line")
-        self.assertEqual(int(m2b.group(1)), 516, "Expected 0 B delta in Bank $2B vs 9846d8ac (516 B free)")
+        # Regression floor: master beefc496 measures 1388 B free (was 516 B at 9846d8ac).
+        self.assertGreaterEqual(int(m2b.group(1)), BANK2B_FREE_FLOOR, "Bank $2B free space shrank")
         # Verify Bank $69 $698800..$69BFFF wasn't consumed unnecessarily (all base ROM zeros/pad)
         self.assertNotIn("Impa_ConvertFollowerGfx", self.labels_wt)
         # Verify Impa $01/$76 OBJ4 bytes & untouched OBJ3B entries ($14A5) in pure worktree build
