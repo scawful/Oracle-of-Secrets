@@ -25,7 +25,7 @@
 ;   0x1C5 - 1+ crystals: calm encouragement
 ;   0x1C6 - 3+ crystals: senses deeper threat
 ;   0x1C7 - 5+ crystals: urgency rising
-;   0x1CA - 7 crystals: endgame (retarget to Shrine of Courage; TO-BUILD)
+;   0x1CA - 7 crystals: endgame; sets !Story_PendantQuest (Shrine of Courage)
 ;   0x1C8/0x1C9 - used by impa_hints.asm (not Maku)
 ;   0x1CB - Village Elder post-D1 ranch hint (not Maku)
 ;   0x1BC - !MakuSeed_Message: Seed receipt at 8 essences (text approved
@@ -372,7 +372,7 @@ Sprite_MakuTree_Main:
       LDA.l MakuTreeQuest : AND.b #!MakuTree_HasSeed : BNE .reaction
         %ShowSolicitedMessage(!MakuSeed_Message) : BCC .no_talk
         LDA.l MakuTreeQuest : ORA.b #!MakuTree_HasSeed : STA.l MakuTreeQuest
-        BRA .talked
+        BRA .talked_common
     .reaction
 
     ; Set up 24-bit pointer to reaction table
@@ -383,11 +383,16 @@ Sprite_MakuTree_Main:
 
     ; Select message by crystal count threshold
     JSL SelectReactionMessage
-    ; A = msg low, Y = msg high
     JSL Sprite_ShowSolicitedMessageIfPlayerFacing
     BCC .no_talk
+    ; 7-crystal endgame ($01CA): open pendant / Shrine of Courage guidance.
+    ; Read $1CF0/$1CF1 directly because Sprite_ShowSolicitedMessageIfPlayerFacing
+    ; calls Sprite_SetupHitBox (!Hitbox = $0D), which clobbers DP $04-$09.
+    LDA.w $1CF0 : CMP.b #$CA : BNE .talked_common
+    LDA.w $1CF1 : CMP.b #$01 : BNE .talked_common
+      LDA.l OOSPROG : ORA.b #!Story_PendantQuest : STA.l OOSPROG
 
-    .talked
+    .talked_common
     JSL UpdateMapIcon
     LDA.l $7EF3D6 : ORA.b #$02 : STA.l $7EF3D6
 
@@ -399,7 +404,7 @@ Sprite_MakuTree_Main:
   ; Format: db threshold : dw message_id
   ; First entry where crystal_count >= threshold wins.
   MakuTreeReactionTable:
-    db $07 : dw $01CA  ; 7 crystals → endgame
+    db $07 : dw $01CA  ; 7 crystals → endgame (Shrine of Courage latch)
     db $05 : dw $01C7  ; 5+ → urgency
     db $03 : dw $01C6  ; 3+ → mid-game
     db $01 : dw $01C5  ; 1+ → early
