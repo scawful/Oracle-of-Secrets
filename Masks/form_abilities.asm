@@ -834,6 +834,8 @@ FormAbilities_TickZora:
       LDA.b #$01 : STA.l FormAnim_Timer
       BRA .chk_barrier
     .swipe_end
+      ; Keep surge/other active Zora pose intact when swipe finishes mid-surge.
+      LDA.l ZoraSurge_Timer : BNE .chk_barrier
       LDA.b #$FF : STA.l FormAnim_Pose
       LDA.b #$00 : STA.l FormAnim_Frame : STA.l FormAnim_Timer
 

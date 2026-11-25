@@ -42,6 +42,7 @@ def _assemble(folder: Path) -> tuple[bytes, dict[str, int]]:
     image = bytearray(0x400000)
     # Seed LinkOAM_ElfBufferOffsetPointers ($0DA114 -> PC 0x06A114) pointing to $0DA000 -> offset $00
     image[0x06A114:0x06A116] = bytes([0x00, 0xA0])
+    image[0x06A136:0x06A138] = bytes([0x00, 0xA0])
     image[0x06A000] = 0x20  # Head slot at $0820, Body slot at $0824
     # Stub returns at $07983A, $0DAA18, $008A12, $008A5C
     for pc in (0x03983A, 0x06AA18, 0x000A12, 0x000A5C):
@@ -82,9 +83,15 @@ ItemBindingButton = $7FF5C2
 HudChrCache = $7EC87A
 NmiArbiter_ForceSpend = $008000
 
-; Minimal stubs for FeatherFlip / TapRoll / Link_ResetSwimmingState
+; Minimal stubs for FeatherFlip / TapRoll / Link_ResetSwimmingState / OAM_AllocateFromRegionB
 org $008000 : RTL
 org $07983A : RTL
+org $0DBA84
+  REP #$20
+  LDA.w #$0830 : STA.b $90
+  LDA.w #$0A2C : STA.b $92
+  SEP #$20
+  RTL
 org $5F8000
 TapRoll_IsActive: CLC : RTL
 TapRoll_LinkDmaPrefix:
@@ -112,6 +119,14 @@ Test_FrameTickWithFlip:
       LDA.b #$00 : STA.l FeatherFlip_Active
   +
   JSL RocsCape_FrameTick
+  RTL
+
+Test_DrawPoseOuter:
+  JSL Test_DrawPoseInner
+  RTL
+
+Test_DrawPoseInner:
+  JSL RocsCape_DrawPose
   RTL
 """, encoding="utf-8")
 
@@ -366,27 +381,35 @@ class TestRocsCape(unittest.TestCase):
         fx = self.make_fx()
         fx.put(0x7EC87A, 0x00)  # HudChrCache = 0
 
-        # Level 1 Feather ($7EF34D = 1) with bit 3 clear -> 0 DMA transfers
+        # Level 1 Feather ($7EF34D = 1) with bit 3 clear -> 0 DMA transfers, preserves A/X/Y
         fx.put(0x7EF34D, 0x01)
-        fx.run_jsl("RocsCape_HudIconNmiUpload", db=0x00, mf=True, xf=False, x=0x1234, y=0x5678)
+        fx.run_jsl("RocsCape_HudIconNmiUpload", db=0x00, mf=True, xf=False, a=0x5A3C, x=0x1234, y=0x5678)
+        self.assertEqual(fx.cpu.a & 0xFFFF, 0x5A3C)
+        self.assertEqual(fx.cpu.x & 0xFFFF, 0x1234)
+        self.assertEqual(fx.cpu.y & 0xFFFF, 0x5678)
         self.assertEqual(fx.get(0x7EC87A) & 0x08, 0x00)
         self.assertEqual(fx.dma_transfers, [])
 
-        # Upgrade to Level 2 Cape ($7EF34D = 2) -> uploads 64 B to VRAM $7200 & sets bit 3
+        # Upgrade to Level 2 Cape ($7EF34D = 2) -> uploads 64 B to VRAM $7200 & sets bit 3, preserves A/X/Y
         fx.put(0x7EF34D, 0x02)
-        fx.run_jsl("RocsCape_HudIconNmiUpload", db=0x00, mf=True, xf=False, x=0x1234, y=0x5678)
+        fx.run_jsl("RocsCape_HudIconNmiUpload", db=0x00, mf=True, xf=False, a=0xA55A, x=0x1234, y=0x5678)
+        self.assertEqual(fx.cpu.a & 0xFFFF, 0xA55A)
+        self.assertEqual(fx.cpu.x & 0xFFFF, 0x1234)
+        self.assertEqual(fx.cpu.y & 0xFFFF, 0x5678)
         self.assertEqual(fx.get(0x7EC87A) & 0x08, 0x08)
         self.assertEqual([(t[0], t[2]) for t in fx.dma_transfers], [(0x7200, 64)])
         self.assertEqual(fx.dma_transfers[0][3], icon_bin)
 
         # Steady frame -> 0 DMA!
         fx.dma_transfers.clear()
-        fx.run_jsl("RocsCape_HudIconNmiUpload", db=0x00, mf=True, xf=False)
+        fx.run_jsl("RocsCape_HudIconNmiUpload", db=0x00, mf=True, xf=False, a=0x3377)
+        self.assertEqual(fx.cpu.a & 0xFFFF, 0x3377)
         self.assertEqual(fx.dma_transfers, [])
 
-        # Downgrade to Level 1 Feather -> restores L1 bytes to VRAM $7200 & clears bit 3
+        # Downgrade to Level 1 Feather -> restores L1 bytes to VRAM $7200 & clears bit 3, preserves A
         fx.put(0x7EF34D, 0x01)
-        fx.run_jsl("RocsCape_HudIconNmiUpload", db=0x00, mf=True, xf=False)
+        fx.run_jsl("RocsCape_HudIconNmiUpload", db=0x00, mf=True, xf=False, a=0x9911)
+        self.assertEqual(fx.cpu.a & 0xFFFF, 0x9911)
         self.assertEqual(fx.get(0x7EC87A) & 0x08, 0x00)
         self.assertEqual([(t[0], t[2]) for t in fx.dma_transfers], [(0x7200, 64)])
         self.assertEqual(fx.dma_transfers[0][3], l1_bin)
@@ -459,6 +482,69 @@ class TestRocsCape(unittest.TestCase):
 
         mask_txt = (ROOT / "Masks/mask_routines.asm").read_text(encoding="utf-8")
         self.assertIn("JSL RocsCape_IsActive    : BCS .no_shield", mask_txt)
+
+    def test_farore_and_wardrobe_glide_preserve_native_zspr_dma_and_oam(self) -> None:
+        native_cases = [
+            ("farore_61", 0x0A, 0x61),
+            ("farore_bc10", 0x0A, 0x10),
+        ] + [(f"wardrobe_{bc:02X}", 0x00, bc) for bc in (0x75, 0x76, 0x77, 0x78, 0x79, 0x7A, 0xFE, 0xFF)]
+
+        for label, mask, bc_val in native_cases:
+            with self.subTest(case=label):
+                fx = self.make_fx()
+                fx.setup_link(facing=6, mask=mask)
+                fx.put(0xBC, bc_val)
+                fx.put(0xF0, 0x40)
+                fx.run_jsl("Test_JumpFeatherWithCape")
+                fx.put(0x24, 0x10); fx.put(0x29, 0x02)
+                fx.run_jsl("RocsCape_FrameTick")
+                self.assertEqual(fx.get(ROCS_STATE) & 0x02, 0x02)
+                self.assertEqual(fx.get(ROCS_TIMER), 34)
+                self.assertEqual(fx.get(FEATHER_ACTIVE), 0)
+
+                fx.run_jsl("RocsCape_IsActive", db=0x0D, mf=False, xf=False)
+                self.assertTrue(fx.cpu.c, "Shield suppression must remain active while gliding")
+
+                # Native DMA fallback regardless of whether FlipRoll tag started $FF or stale $40
+                for start_tag in (0xFF, 0x43):
+                    fx.put(FLIP_ROLL_TAG, start_tag)
+                    fx.run_nmi_prefix()
+                    self.assertTrue(fx.restored_native)
+                    self.assertEqual(fx.dma_transfers, [])
+                    self.assertEqual(fx.get(FLIP_ROLL_TAG), 0xFF)
+
+                # Mantle NMI upload must skip native forms completely
+                fx.dma_transfers.clear()
+                fx.run_jsl("RocsCape_MantleNmiUpload", db=0x00, mf=True, xf=False)
+                self.assertEqual(fx.dma_transfers, [])
+
+                # DrawPose must fall back to native LinkOAM even if stale tag $40 is lingering
+                for tag in (0xFF, 0x40):
+                    for i in range(8):
+                        fx.put(0x0820 + i, 0xAA)
+                    fx.put(FLIP_ROLL_TAG, tag)
+                    fx.put(0x72, 0x22)
+                    fx.put(0x04, 0x00)
+                    fx.word(0x0352, 0x0000)
+                    fx.run_jsl("Test_DrawPoseOuter", db=0x0D, mf=True, xf=True)
+                    self.assertEqual(fx.cpu.x & 0xFFFF, 0x0022)
+                    for i in range(8):
+                        self.assertEqual(fx.get(0x0820 + i), 0xAA, f"{label} morphed OAM byte {i}")
+
+        # Positive control: MC Link ($00 / $BC=$10) with ready tag $40 DOES emit 2-tile glide OAM
+        fx_mc = self.make_fx()
+        fx_mc.setup_link(facing=6, mask=0x00)
+        fx_mc.put(0xBC, 0x10)
+        fx_mc.put(0xF0, 0x40)
+        fx_mc.run_jsl("Test_JumpFeatherWithCape")
+        fx_mc.put(0x24, 0x10); fx_mc.put(0x29, 0x02)
+        fx_mc.run_jsl("RocsCape_FrameTick")
+        fx_mc.put(FLIP_ROLL_TAG, 0x40)
+        for i in range(8):
+            fx_mc.put(0x0820 + i, 0xAA)
+        fx_mc.put(0x72, 0x22); fx_mc.put(0x04, 0x00); fx_mc.word(0x0352, 0x0000)
+        fx_mc.run_jsl("Test_DrawPoseOuter", db=0x0D, mf=True, xf=True)
+        self.assertNotEqual([fx_mc.get(0x0820 + i) for i in range(8)], [0xAA] * 8)
 
 
 if __name__ == "__main__":

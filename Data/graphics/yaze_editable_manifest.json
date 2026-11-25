@@ -11041,6 +11041,298 @@
         "dma_budget": "192 B (6x 4BPP tiles overlaid on GFX_C6 blank slots $E8/$E9/$F8/$F9/$E0/$F0 during room load)",
         "strict_gutters": true
       }
+    },
+    {
+      "id": "cape_glide_mc",
+      "category": "player",
+      "label": "Minish Cap Roc's Cape 2-Tile Glide (15 poses, 4BPP SP-7)",
+      "compiled_4bpp": "Data/graphics/link/cape_glide_mc.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/cape_glide_mc/cape_glide_mc_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/cape_glide_mc/cape_glide_mc_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/cape_glide_mc/cape_glide_mc_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_rocs_cape_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import cape_glide_mc --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "sp7_green_mail",
+        "label": "Link SP-7 Mail (Green Mail preview; indices 9..12 auto-tint Blue/Red Mail)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "block_map",
+        "sheet_width": 128,
+        "sheet_height": 96,
+        "compiled_bytes": 3840,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Side Left Glide (5 poses: T0|T1 32x16; H-flipped Right)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Down Glide (5 poses: T0|T1 32x16)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Up Glide (5 poses: T0|T1 32x16)"
+          }
+        ],
+        "blocks": [
+          {"name": "side0_unfurl", "src_offset": 0, "sheet_x": 0, "sheet_y": 0, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "side1_cruiseA", "src_offset": 256, "sheet_x": 32, "sheet_y": 0, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "side2_cruiseB", "src_offset": 512, "sheet_x": 64, "sheet_y": 0, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "side3_cruiseC", "src_offset": 768, "sheet_x": 96, "sheet_y": 0, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "side4_taper", "src_offset": 1024, "sheet_x": 0, "sheet_y": 16, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "down0_unfurl", "src_offset": 1280, "sheet_x": 0, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "down1_cruiseA", "src_offset": 1536, "sheet_x": 32, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "down2_cruiseB", "src_offset": 1792, "sheet_x": 64, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "down3_cruiseC", "src_offset": 2048, "sheet_x": 96, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "down4_taper", "src_offset": 2304, "sheet_x": 0, "sheet_y": 48, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "up0_unfurl", "src_offset": 2560, "sheet_x": 0, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "up1_cruiseA", "src_offset": 2816, "sheet_x": 32, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "up2_cruiseB", "src_offset": 3072, "sheet_x": 64, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "up3_cruiseC", "src_offset": 3328, "sheet_x": 96, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "up4_taper", "src_offset": 3584, "sheet_x": 0, "sheet_y": 80, "width": 32, "height": 16, "palette": "primary"}
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 3840,
+        "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+        "dma_budget": "256 B/frame (128 B top -> $4000, 128 B bot -> $4100 via RocsCape_LinkDmaPrefix)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "cape_glide_fd",
+      "category": "player",
+      "label": "Fierce Deity Roc's Cape 2-Tile Glide (15 poses, 4BPP SP-7)",
+      "compiled_4bpp": "Data/graphics/link/cape_glide_fd.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/cape_glide_fd/cape_glide_fd_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/cape_glide_fd/cape_glide_fd_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/cape_glide_fd/cape_glide_fd_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_rocs_cape_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import cape_glide_fd --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "fd_sp7_lunar_teal",
+        "bgr555_words": [0, 32767, 32733, 14868, 20186, 5219, 27414, 6299, 30149, 8355, 28529, 15782, 23211, 22096, 11560, 32750],
+        "label": "Fierce Deity SP-7 (Lunar Teal & Gunmetal Boots)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "block_map",
+        "sheet_width": 128,
+        "sheet_height": 96,
+        "compiled_bytes": 3840,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Side Left Glide (5 poses: T0|T1 32x16; H-flipped Right)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Down Glide (5 poses: T0|T1 32x16)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Up Glide (5 poses: T0|T1 32x16)"
+          }
+        ],
+        "blocks": [
+          {"name": "side0_unfurl", "src_offset": 0, "sheet_x": 0, "sheet_y": 0, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "side1_cruiseA", "src_offset": 256, "sheet_x": 32, "sheet_y": 0, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "side2_cruiseB", "src_offset": 512, "sheet_x": 64, "sheet_y": 0, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "side3_cruiseC", "src_offset": 768, "sheet_x": 96, "sheet_y": 0, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "side4_taper", "src_offset": 1024, "sheet_x": 0, "sheet_y": 16, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "down0_unfurl", "src_offset": 1280, "sheet_x": 0, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "down1_cruiseA", "src_offset": 1536, "sheet_x": 32, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "down2_cruiseB", "src_offset": 1792, "sheet_x": 64, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "down3_cruiseC", "src_offset": 2048, "sheet_x": 96, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "down4_taper", "src_offset": 2304, "sheet_x": 0, "sheet_y": 48, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "up0_unfurl", "src_offset": 2560, "sheet_x": 0, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "up1_cruiseA", "src_offset": 2816, "sheet_x": 32, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "up2_cruiseB", "src_offset": 3072, "sheet_x": 64, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "up3_cruiseC", "src_offset": 3328, "sheet_x": 96, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "up4_taper", "src_offset": 3584, "sheet_x": 0, "sheet_y": 80, "width": 32, "height": 16, "palette": "primary"}
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 3840,
+        "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+        "dma_budget": "256 B/frame (128 B top -> $4000, 128 B bot -> $4100 via RocsCape_LinkDmaPrefix)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "cape_glide_gbc",
+      "category": "player",
+      "label": "Eon Abyss GBC Link Roc's Cape 2-Tile Glide (15 poses, 4BPP SP-7)",
+      "compiled_4bpp": "Data/graphics/link/cape_glide_gbc.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/cape_glide_gbc/cape_glide_gbc_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/cape_glide_gbc/cape_glide_gbc_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/cape_glide_gbc/cape_glide_gbc_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_rocs_cape_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import cape_glide_gbc --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "gbc_link",
+        "label": "GBC Link SP-7",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "block_map",
+        "sheet_width": 128,
+        "sheet_height": 96,
+        "compiled_bytes": 3840,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Side Left Glide (5 poses: T0|T1 32x16; H-flipped Right)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Down Glide (5 poses: T0|T1 32x16)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Up Glide (5 poses: T0|T1 32x16)"
+          }
+        ],
+        "blocks": [
+          {"name": "side0_unfurl", "src_offset": 0, "sheet_x": 0, "sheet_y": 0, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "side1_cruiseA", "src_offset": 256, "sheet_x": 32, "sheet_y": 0, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "side2_cruiseB", "src_offset": 512, "sheet_x": 64, "sheet_y": 0, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "side3_cruiseC", "src_offset": 768, "sheet_x": 96, "sheet_y": 0, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "side4_taper", "src_offset": 1024, "sheet_x": 0, "sheet_y": 16, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "down0_unfurl", "src_offset": 1280, "sheet_x": 0, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "down1_cruiseA", "src_offset": 1536, "sheet_x": 32, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "down2_cruiseB", "src_offset": 1792, "sheet_x": 64, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "down3_cruiseC", "src_offset": 2048, "sheet_x": 96, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "down4_taper", "src_offset": 2304, "sheet_x": 0, "sheet_y": 48, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "up0_unfurl", "src_offset": 2560, "sheet_x": 0, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "up1_cruiseA", "src_offset": 2816, "sheet_x": 32, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "up2_cruiseB", "src_offset": 3072, "sheet_x": 64, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "up3_cruiseC", "src_offset": 3328, "sheet_x": 96, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
+          {"name": "up4_taper", "src_offset": 3584, "sheet_x": 0, "sheet_y": 80, "width": 32, "height": 16, "palette": "primary"}
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 3840,
+        "allowed_indices": [0, 1, 2, 5, 6, 7, 8, 9, 10, 11, 14],
+        "dma_budget": "256 B/frame (128 B top -> $4000, 128 B bot -> $4100 via RocsCape_LinkDmaPrefix)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "cape_mantle",
+      "category": "player",
+      "label": "Roc's Cape Crimson & Gold Billowing Mantle (6 frames, 16x16 4BPP SP-7)",
+      "compiled_4bpp": "Data/graphics/link/cape_mantle.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/cape_mantle/cape_mantle_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/cape_mantle/cape_mantle_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/cape_mantle/cape_mantle_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_rocs_cape_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import cape_mantle --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "sp7_green_mail",
+        "label": "Link SP-7 Crimson/Gold Mantle (non-mail indices 2, 5, 6, 7, 14)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "block_map",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 768,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Mantle Wave Frames (Side wave0..2 + Front/Back wave0..2, 16x16 each)"
+          }
+        ],
+        "blocks": [
+          {"name": "side_wave0", "src_offset": 0, "sheet_x": 0, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary"},
+          {"name": "side_wave1", "src_offset": 128, "sheet_x": 16, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary"},
+          {"name": "side_wave2", "src_offset": 256, "sheet_x": 32, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary"},
+          {"name": "frontback_wave0", "src_offset": 384, "sheet_x": 48, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary"},
+          {"name": "frontback_wave1", "src_offset": 512, "sheet_x": 64, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary"},
+          {"name": "frontback_wave2", "src_offset": 640, "sheet_x": 80, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary"}
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 768,
+        "allowed_indices": [0, 2, 5, 6, 7, 13, 14],
+        "dma_budget": "128 B/frame (64 B -> $4070, 64 B -> $4170 = CHR $07 Region B behind Link)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "switch_hook_claw_lw",
+      "category": "items",
+      "label": "Minish Cap Switch Hook Claw Light World Palette (4 frames, 16x16 4BPP SP2)",
+      "compiled_4bpp": "Data/graphics/items/switch_hook_claw_lw.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/switch_hook_claw_lw/switch_hook_claw_lw_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/switch_hook_claw_lw/switch_hook_claw_lw_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/switch_hook_claw_lw/switch_hook_claw_lw_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_switch_hook_lw_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import switch_hook_claw_lw --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "lw_sp2_universal",
+        "label": "Universal OAM SP2 ($25, Page 1)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "block_map",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 512,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Light World Switch Hook Claw (v_open, v_clamp, h_open, h_clamp 16x16)"
+          }
+        ],
+        "blocks": [
+          {"name": "v_open", "src_offset": 0, "sheet_x": 0, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary"},
+          {"name": "v_clamp", "src_offset": 128, "sheet_x": 16, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary"},
+          {"name": "h_open", "src_offset": 256, "sheet_x": 32, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary"},
+          {"name": "h_clamp", "src_offset": 384, "sheet_x": 48, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary"}
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 512,
+        "allowed_indices": [0, 2, 3, 6, 8, 9, 11, 12, 13, 14, 15],
+        "dma_budget": "128 B/frame streamed to Switch Hook OAM CHR slots during LW Switch Hook flight",
+        "strict_gutters": true
+      }
     }
   ]
 }

@@ -271,6 +271,14 @@ endif
 ; -----------------------------------------------------------------------------
 FormHud_WriteQuadIcon_Near:
 {
+  CPY.w #$0000 : BNE .not_field_map_x
+  CMP.w #$000E : BNE .not_field_map_x   ; Field Map reuses vanilla MapGFX ($136/$137/$146/$147, Pal 2)
+    LDA.w #$2936 : STA.l $7EC770
+    LDA.w #$2937 : STA.l $7EC772
+    LDA.w #$2946 : STA.l $7EC7B0
+    LDA.w #$2947 : STA.l $7EC7B2
+    RTS
+.not_field_map_x
   DEC : ASL #3 : TAX                    ; X = (id - 1) * 8 -> FormHud_IconPalWords
   CPY.w #$0000 : BNE .to_y
 
@@ -383,6 +391,7 @@ endif
 
   ; Check X-box icon (high nibble)
   LSR #4 : AND.b #$0F : BEQ .chk_y_chr
+  CMP.b #$0E : BEQ .chk_y_chr           ; Field Map reuses MapGFX; keep Journal VRAM/cache intact
     PHX
     REP #$20
     AND.w #$000F : DEC : ASL #6

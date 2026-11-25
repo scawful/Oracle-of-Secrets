@@ -24,7 +24,7 @@ from d4_compiled_fight_check import Cpu, Fixture  # noqa: E402
 from test_mask_abilities_phase2 import NmiDmaFixture, _parse_sym, _resolve_rom_and_sym, _run_until  # noqa: E402
 
 
-FIELD_MAP_X = (0x2921, 0x2522, 0x293B, 0x293C)
+FIELD_MAP_X = (0x2936, 0x2937, 0x2946, 0x2947)
 WOLF_SHOVEL_Y = (0x3138, 0x353A, 0x3132, 0x3133)
 
 
@@ -488,14 +488,16 @@ class HudFormIconsAndFixesTests(unittest.TestCase):
             self.assertEqual(f.dma_transfers[0][3] + f.dma_transfers[1][3], self.payload[96:160])
             self.assertEqual(b"".join(tr[3] for tr in f.dma_transfers[2:]), self.payload[160:224])
 
-            # Switch to Moosh ($07): uploads Field Map (ID 14 = $E) to X ($7908/$79D8) and Flutter (ID 7) to Y
+            # Switch to Moosh ($07): X reuses MapGFX ($136/$137/$146/$147 -> 0 X DMA, keeps JournalIconChrCache), uploads Flutter (ID 7) to Y
             f.dma_transfers.clear()
             f.put(0x02B2, 0x07)
+            f.put(self._sym("JournalIconChrCache"), 0x01)
             _run_until(f, self._sym("FormHud_NmiUpload_Long"), db=0x00, m16=False, x16=True)
             self.assertEqual(f.get(self._sym("HudActionChrCache")), 0xE7)
-            map_off = 32 + 13 * 64
-            self.assertEqual(f.dma_transfers[0][3] + f.dma_transfers[1][3], self.payload[map_off : map_off + 64])
-            self.assertEqual([(va, sz) for va, _, sz, _ in f.dma_transfers], [(0x7908, 32), (0x79D8, 32), (0x79C0, 16), (0x79D0, 16), (0x7990, 32)])
+            self.assertEqual(f.get(self._sym("JournalIconChrCache")), 0x01, "Field Map X must preserve JournalIconChrCache")
+            flutter_off = 32 + 6 * 64
+            self.assertEqual([(va, sz) for va, _, sz, _ in f.dma_transfers], [(0x79C0, 16), (0x79D0, 16), (0x7990, 32)])
+            self.assertEqual(b"".join(tr[3] for tr in f.dma_transfers), self.payload[flutter_off : flutter_off + 64])
         finally:
             f.close()
 

@@ -402,17 +402,52 @@ RocsCape_FrameTick:
 ; Entry: M=8, X=8, DBR=$0D (never alter DBR!). Emits 2 unified 16x16 OAM slots
 ; ($0800,Y CHR $00 + $0804,Y CHR $02) and jumps cleanly to $0DAA18.
 ; ------------------------------------------------------------------------------
+; ------------------------------------------------------------------------------
+; RocsCape_ClassifySheet_Near
+; Returns verified 2-tile glide sheet tag base in A (M=8, preserves X/Y/DBR; Z=1 if none):
+;   $40 = Human MC Link ($02B2 == $00 && $BC == $10)
+;   $50 = Fierce Deity ($02B2 == $0D || $BC == $7D)
+;   $60 = Eon Abyss GBC Link ($02B2 == $06 || $BC == $3B)
+;   $00 = Native .zspr fallback (Playable Farore $0A, custom Wardrobe $75..$7A/$FE..$FF, etc.)
+; ------------------------------------------------------------------------------
+RocsCape_ClassifySheet_Near:
+{
+  LDA.l $7E02B2 : CMP.b #$0D : BEQ .fd
+  CMP.b #$06 : BEQ .gbc
+  LDA.b $BC : CMP.b #$7D : BEQ .fd
+  CMP.b #$3B : BEQ .gbc
+  CMP.b #$10 : BNE .none
+  LDA.l $7E02B2 : BNE .none
+    LDA.b #$40 : RTS
+.fd
+  LDA.b #$50 : RTS
+.gbc
+  LDA.b #$60 : RTS
+.none
+  LDA.b #$00 : RTS
+}
+
+; ------------------------------------------------------------------------------
+; RocsCape_DrawPose (M=8 on entry from FeatherFlip_DrawPoseHook / $0DA94B)
+; Draws 16x16 Link Head + 16x16 Link Body (CHR $00 + CHR $02) + 16x16 Cape Mantle
+; (CHR $07 for MC & FD) on verified sheet forms only; falls back to native .zspr OAM
+; for Playable Farore ($0A) and custom Wardrobe outfits ($BC != $10/$7D/$3B).
+; ------------------------------------------------------------------------------
 RocsCape_DrawPose:
 {
-  ; Pre-VBlank transition guard: wait until NMI has uploaded RocsCape VRAM tiles
-  ; ($40/$50/$60) AND cape mantle ($4070) so Frame 0 never renders torn tiles or stale Shield.
+  ; Wait until NMI has uploaded matching form sheet tag ($40/$50/$60) before 2-tile swap;
+  ; unverified forms (Farore $0A, custom Wardrobe $BC) fall back immediately to native LinkOAM.
+  JSR RocsCape_ClassifySheet_Near : BEQ .native_pose
+  PHA
   LDA.l !FlipRoll_UploadedTag : AND.b #$F0
-  CMP.b #$40 : BEQ .vram_ready
-  CMP.b #$50 : BEQ .vram_ready
-  CMP.b #$60 : BEQ .vram_ready
+  CMP 1, S : BEQ .vram_ready_pop
+    PLA
+.native_pose
     REP #$30
     LDX.b $72
     RTL
+.vram_ready_pop
+  PLA
 .vram_ready
   REP #$30
   LDX.b $72
@@ -509,8 +544,9 @@ RocsCape_MantleBobTbl:
 RocsCape_DrawMantleOam_Near:
 {
   LDA.b $55 : BNE .ret_fast
-  LDA.l $7E02B2 : CMP.b #$06 : BEQ .ret_fast
-  LDA.b $BC : CMP.b #$3B : BNE .do_draw
+  JSR RocsCape_ClassifySheet_Near
+  CMP.b #$40 : BEQ .do_draw
+  CMP.b #$50 : BEQ .do_draw
 .ret_fast
   RTS
 
@@ -686,23 +722,16 @@ RocsCape_LinkDmaPrefix:
   JSL RocsCape_IsActive : BCS .active
 if defined("TAP_ROLL_DEFINED")
   JML TapRoll_LinkDmaPrefix
-else
+endif
+.native_fallback
   LDA.b #$FF : STA.l !FlipRoll_UploadedTag
   LDY.w #$4100 : STY.w $2116
   JML $008A12
-endif
 
 .active
-  ; Form dispatch: FD ($0D / $7D) -> $50; GBC ($06 / $3B) -> $60; MC default -> $40
-  LDA.l $7E02B2 : CMP.b #$0D : BEQ .tag_fd
-  CMP.b #$06 : BEQ .tag_gbc
-  LDA.b $BC : CMP.b #$7D : BEQ .tag_fd
-  CMP.b #$3B : BEQ .tag_gbc
-    LDA.b #$40 : BRA .have_tag_base
-.tag_fd
-  LDA.b #$50 : BRA .have_tag_base
-.tag_gbc
-  LDA.b #$60
+  ; Verified sheet dispatch: MC ($00 && $BC=$10) -> $40; FD ($0D/$7D) -> $50; GBC ($06/$3B) -> $60.
+  ; Playable Farore ($0A) and custom Wardrobe ($BC in $75..$7A/$FE..$FF) preserve native .zspr DMA.
+  JSR RocsCape_ClassifySheet_Near : BEQ .native_fallback
 .have_tag_base
   PHA                                   ; 1,S = tag base ($40 / $50 / $60)
   LDA.l RocsCape_Frame : CMP.b #!ROCS_CAPE_FRAME_COUNT : BCC +
@@ -761,8 +790,10 @@ RocsCape_MantleNmiUpload:
 {
   PHP : SEP #$20 : PHA
   JSL RocsCape_IsActive : BCC .exit_fast
-  LDA.l $7E02B2 : CMP.b #$06 : BEQ .exit_fast
-  LDA.b $BC : CMP.b #$3B : BEQ .exit_fast
+  JSR RocsCape_ClassifySheet_Near
+  CMP.b #$40 : BEQ .sheet_ok
+  CMP.b #$50 : BNE .exit_fast
+.sheet_ok
   LDA.b $11 : BNE .exit_fast
   LDA.b $10
   CMP.b #$07 : BEQ .upload
@@ -821,11 +852,11 @@ RocsCape_MantleNmiUpload:
 ; Keeps BG3 tiles $040-$043 (VRAM $7200..$721F) synced with $7EF34D:
 ;   - $7EF34D >= 2: uploads 64 B RocsCape_Icon2bpp and sets HudChrCache bit 3 ($08).
 ;   - $7EF34D < 2:  if bit 3 is set, restores 64 B RocsCape_FeatherL1Chr & clears bit 3.
-; Entry: M=8, any X width, DBR=$00. Exit: preserves X/Y/DBR/P; $4304=#$7E.
+; Entry: M=8, any X width, DBR=$00. Exit: preserves A/X/Y/DBR/P; $4304=#$7E.
 ; ------------------------------------------------------------------------------
 RocsCape_HudIconNmiUpload:
 {
-  PHP : REP #$10 : PHX : PHY : SEP #$20
+  PHP : REP #$30 : PHA : PHX : PHY : SEP #$20
   LDA.l $7EF34D : CMP.b #$02 : BCS .want_cape
   LDA.l HudChrCache : BIT.b #$08 : BEQ .done
     AND.b #$F7 : STA.l HudChrCache
@@ -850,7 +881,7 @@ RocsCape_HudIconNmiUpload:
     endif
     LDA.b #$7E : STA.l $004304
 .done
-  REP #$10 : PLY : PLX : PLP
+  REP #$30 : PLY : PLX : PLA : PLP
   RTL
 }
 

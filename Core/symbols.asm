@@ -179,7 +179,7 @@ assert HudClockBuffer == $7EC858 && HudClockBufferEnd == $7EC866
 HudCarrotTopBuffer  = HudClockBufferEnd      ; $7EC866..$7EC86F (5 tiles = 10 bytes)
 HudCarrotBotBuffer  = HudCarrotTopBuffer+10  ; $7EC870..$7EC879 (5 tiles = 10 bytes)
 HudCarrotBufferEnd  = HudCarrotBotBuffer+10  ; $7EC87A
-HudChrCache         = HudCarrotBufferEnd     ; $7EC87A: bits0-1 Sun(1)/Moon(2), bit2 FormHud X/Y, bit7 Carrots CHR
+HudChrCache         = HudCarrotBufferEnd     ; $7EC87A: bits0-1 Sun(1)/Moon(2), bit2 FormHud X/Y, bit3 RocsCape HUD icon ($08), bit7 Carrots CHR
 HudChrContext       = HudChrCache+1          ; $7EC87B: cached $10 module for CHR invalidation
 HudChrCacheEnd      = HudChrCache+2          ; $7EC87C
 !TRADING_QUEST_CHR_CACHE_DEFINED = 1
