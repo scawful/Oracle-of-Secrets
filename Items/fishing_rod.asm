@@ -10,6 +10,12 @@
 ; $7F5BA3 RAM Index for the fishing floater
 ; Mode 3 owns the rod graphics during the cast wind-up; $FF means no floater.
 !FishingFloaterSignature = $F1 ; SprMiscA, reset by native sprite allocation
+; Catchable Flopping Fish prize: vanilla $D2 is Sprite_CloudBridge now, so fishing
+; tags SprMiscA with this signature and Hook_Vanilla_Main dual-dispatches Main.
+!FishingFishSignature = $F2
+!VanillaFloppingFish     = $1D8235 ; Sprite_Fish (bank $1D, ends in RTS)
+!VanillaFloppingFishAddr = $8235   ; bank-local address for far-call PEA
+!VanillaBank1DRtlAddr    = $808B   ; shared vanilla RTL ($6B) in bank $1D
 ; Modify the code of the sprite "RunningBoy" 0x74
 ; ====================================================
 
@@ -163,7 +169,9 @@ LinkItem_FishingRod:
     JSL SpritePrep_Floater ; just call it there
     PLX
   +
-  CPX.b #$02 : BCC .exit
+  CPX.b #$02 : BCS .rod_out
+    JMP .exit
+  .rod_out
   LDA #$01 : STA.l $7F5BA2 ; set fishing rod state to rod is out
   LDA.b #$FE : STA $3D ;set timer to 8 frames
   ; wait for Y press
@@ -172,7 +180,8 @@ LinkItem_FishingRod:
     JMP EndFishing
   +
 
-  JSL ItemBindings_UsePress : BEQ .exit
+  JSL ItemBindings_UsePress : BNE .reel
+    JMP .exit
   .reel
   LDA.b #$08 : STA $3D ;set timer to 8 frames
   STZ.w $0300 ; set animation frame to 0 (pull back)
@@ -200,7 +209,7 @@ LinkItem_FishingRod:
     PLX
     LDA.b #$FF : STA.w SprTimerD, Y
     LDA.b #$20 : STA.w $0F80, Y ; Gravity
-    ;LDA.b #$06 : STA.w SprHeight, Y
+    JSR Fishing_InitCaughtFish ; Y = prize slot; retarget $D2 fish after CloudBridge_Prep
 
   .noPrize
   LDA.b #$02 : STA.l $7F5BA2 ; set fishing rod state to pulling back
@@ -209,6 +218,26 @@ LinkItem_FishingRod:
   .exit
   PLB
   RTL
+}
+
+; Y = spawned prize slot. Cloud Bridge owns $D2 Prep/tables; fishing fish get
+; !FishingFishSignature + base-ROM flopping-fish instance props + FlopAround AI.
+Fishing_InitCaughtFish:
+{
+  LDA.w SprType, Y : CMP.b #$D2 : BNE .done
+  LDA.b #!FishingFishSignature : STA.w SprMiscA, Y
+  LDA.b #$04 : STA.w SprNbrOAM, Y
+  LDA.b #$00 : STA.w SprHealth, Y
+  LDA.b #$00 : STA.w SprBump, Y
+  LDA.b #$50 : STA.w SprGfxProps, Y
+  LDA.b #$00 : STA.w SprHitbox, Y
+  LDA.b #$00 : STA.w SprTileDie, Y
+  LDA.b #$40 : STA.w SprPrize, Y
+  LDA.b #$00 : STA.w SprDefl, Y
+  LDA.b #$04 : STA.w SprHeight, Y
+  LDA.b #$01 : STA.w SprAction, Y ; Fish_FlopAround
+  .done
+  RTS
 }
 
 EndFishing:
@@ -262,12 +291,36 @@ DirSpeedsX:
 DirSpeedsY:
   db $20, $DF, $00, $00
 
-; Sprite ID $D2 is repurposed to Sprite_CloudBridge (Objects/cloud_bridge.asm); use valid vanilla pickups.
+; Prize pool: Heart ($D8), Flopping Fish ($D2, tagged !FishingFishSignature at spawn),
+; rupees/bombs/magic/arrows. $D2 Main dual-dispatches so Cloud Bridge placements stay intact.
 Prizes:
-  db $D8, $DB, $D8, $DA, $D9, $DA, $DB, $DC, $DF, $E0, $E1, $D9, $D9, $DA, $D9, $DA
+  db $D8, $D2, $D2, $D2, $D9, $DA, $DB, $DC, $DF, $E0, $E1, $D9, $D9, $DA, $D9, $DA
 
 
 ;assert pc() <= $07A64A
+
+; Items assemble after Sprites/cloud_bridge.asm, so this wins the $D2 Main pointer.
+!SPRID = Sprite_CloudBridge ; $D2
+%Hook_Vanilla_Main(FishingRod_CloudOrFish_Long)
+
+FishingRod_CloudOrFish_Long:
+{
+  LDA.w SprMiscA, X : CMP.b #!FishingFishSignature : BEQ .fish
+    JML Sprite_CloudBridge_Long
+  .fish
+  ; Far-call vanilla Sprite_Fish ($1D8235, ends in RTS -> bridges through $1D:808B RTL).
+  PHB
+  LDA.b #$1D : PHA : PLB
+  PHK
+  PEA.w .after_fish-1
+  PEA.w !VanillaBank1DRtlAddr-1
+  LDA.b #$1D : PHA
+  PEA.w !VanillaFloppingFishAddr-1
+  RTL
+  .after_fish
+  PLB
+  RTL
+}
 
 
 fishingrodgfx:
