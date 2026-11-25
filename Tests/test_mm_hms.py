@@ -137,6 +137,11 @@ incsrc "Core/structs.asm"
 incsrc "Core/symbols.asm"
 incsrc "Core/sprite_macros.asm"
 incsrc "Sprites/sprite_registry_ids.asm"
+; wayward_villager.asm ChurchCast_Draw deps (Core/ram.asm, shrine_caretaker.asm), as in test_goron_villager_cast
+INDOORS     = $1B
+ROOM        = $A0
+ROOMH       = $A1
+ChurchCast_Gfx = $008000
 
 ; Minimal vanilla JumpTableLocal at $008781 (no Bank $2C guard needed)
 org $008781
