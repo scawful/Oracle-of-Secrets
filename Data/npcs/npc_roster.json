@@ -292,7 +292,7 @@
       "editable_png": "Data/graphics/npcs/wayward_wave2_editable.png",
       "compiled_4bpp": "Data/graphics/npcs/wayward_wave2.4bpp",
       "bank": "$34",
-      "donor_source": "Oracle Wave 2 custom (Data/graphics/npcs/wayward_wave2.4bpp)",
+      "donor_source": "Literal 1:1 MC Curio-Pack Peddler (mc_npc2.png Band 24, LW SP4)",
       "size_px": [
         32,
         32
@@ -337,7 +337,7 @@
           "y": "$0360"
         }
       ],
-      "notes": "Paused (active=false); .ped_fast right-edge OAM clamp (CMP #$00E0) and 8x8 shadows applied.",
+      "notes": "Paused (active=false); upgraded to 1:1 Capcom MC Curio Peddler with .ped_fast right-edge OAM clamp (CMP #$00E0) and 8x8 shadows.",
       "status": "paused",
       "region": "wayward_village",
       "world_scope": "LW",
@@ -382,7 +382,7 @@
       "editable_png": "Data/graphics/npcs/wayward_wave2_editable.png",
       "compiled_4bpp": "Data/graphics/npcs/wayward_wave2.4bpp",
       "bank": "$34",
-      "donor_source": "Oracle Wave 2 custom (Data/graphics/npcs/wayward_wave2.4bpp)",
+      "donor_source": "Literal 1:1 MC Postman (mc_npc2.png Band 11 c3/c5, LW SP4)",
       "size_px": [
         16,
         24
@@ -426,7 +426,7 @@
           "y": "$0710"
         }
       ],
-      "notes": "Disabled legacy Wave 2 NPC (active=false); Ranch<->Village parcel quest retained for optional reactivation.",
+      "notes": "Disabled legacy Wave 2 NPC (active=false); upgraded to 1:1 Capcom MC Postman stride frames with Ranch<->Village parcel quest retained.",
       "status": "paused",
       "region": "wayward_village",
       "world_scope": "LW",
@@ -470,7 +470,7 @@
       "editable_png": "Data/graphics/npcs/wayward_wave2_editable.png",
       "compiled_4bpp": "Data/graphics/npcs/wayward_wave2.4bpp",
       "bank": "$34",
-      "donor_source": "Oracle Wave 2 custom (Data/graphics/npcs/wayward_wave2.4bpp)",
+      "donor_source": "Literal 1:1 MC Master Carpenter Mutoh (mc_npc2.png Band 26 c0/c1, LW SP4)",
       "size_px": [
         16,
         24
@@ -513,7 +513,7 @@
           "y": "$0AC0"
         }
       ],
-      "notes": "Disabled legacy Wave 2 NPC (active=false).",
+      "notes": "Disabled legacy Wave 2 NPC (active=false); upgraded to 1:1 Capcom MC Master Carpenter Mutoh.",
       "status": "paused",
       "region": "wayward_village",
       "world_scope": "LW",
@@ -557,7 +557,7 @@
       "editable_png": "Data/graphics/npcs/wayward_mc_cast_editable.png",
       "compiled_4bpp": "Data/graphics/npcs/wayward_mc_cast.4bpp",
       "bank": "$6B",
-      "donor_source": "Oracle Wave 2 untouched ($4C/$4E/$68/$69 mirrored into Pack 2)",
+      "donor_source": "Literal 1:1 MC Anju Cucco Keeper (mc_npc2.png Band 18 c0/c1, LW SP4 mirrored into Pack 2)",
       "size_px": [
         16,
         24
@@ -582,7 +582,7 @@
           "y": "$09C0"
         }
       ],
-      "notes": "Untouched Anju CHR blocks carried coherently in Pack 2 (Bank $6B) so she coexists with Talon & MC Elder on OW $23.",
+      "notes": "Upgraded 1:1 MC Anju CHR blocks carried coherently in Pack 2 (Bank $6B) so she coexists with Talon & MC Elder on OW $23.",
       "status": "shipped",
       "region": "wayward_village",
       "world_scope": "LW",
@@ -616,7 +616,7 @@
       "editable_png": "Data/graphics/npcs/wayward_mc_cast_editable.png",
       "compiled_4bpp": "Data/graphics/npcs/wayward_mc_cast.4bpp",
       "bank": "$6B",
-      "donor_source": "Oracle Wave 2 untouched ($6A/$78/$79 mirrored into Pack 2)",
+      "donor_source": "Literal 1:1 MC Sweet Granny (mc_npc2.png Band 8 c0, LW SP4 mirrored into Pack 2)",
       "size_px": [
         16,
         24
@@ -649,7 +649,7 @@
           "y": "$0B00"
         }
       ],
-      "notes": "Untouched Sweet Granny CHR blocks carried coherently in Pack 2 (Bank $6B) alongside Anju, Talon & MC Elder.",
+      "notes": "Upgraded 1:1 MC Sweet Granny CHR blocks carried coherently in Pack 2 (Bank $6B) alongside Anju, Talon & MC Elder.",
       "status": "shipped",
       "region": "wayward_village",
       "world_scope": "LW",
@@ -681,7 +681,7 @@
       "editable_png": "Data/graphics/npcs/wayward_wave2_editable.png",
       "compiled_4bpp": "Data/graphics/npcs/wayward_wave2.4bpp",
       "bank": "$34",
-      "donor_source": "Oracle Wave 2 custom (Data/graphics/npcs/wayward_wave2.4bpp)",
+      "donor_source": "Literal 1:1 MC Wise Staff Elder (mc_npc2.png Band 44 c0/c1, LW SP4)",
       "size_px": [
         16,
         24
@@ -694,7 +694,7 @@
         "$0019"
       ],
       "schedule": [],
-      "notes": "Disabled Wave 2 placeholder elder; superseded by literal 1:1 MC Elder ($11).",
+      "notes": "Disabled Wave 2 placeholder elder; upgraded art to 1:1 Capcom MC Staff Elder while $11 MC Elder ships in Pack 2.",
       "status": "paused",
       "region": "wayward_village",
       "world_scope": "Any",
@@ -1601,6 +1601,80 @@
       ],
       "schedule": [],
       "notes": "Inactive literal 1:1 MC catalog donor #18 registered for Yaze.",
+      "status": "catalog",
+      "region": "wayward_village",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [],
+      "sram_flags": [],
+      "spriteset_req": "Catalog donor (unallocated Slot 1 pack)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": []
+    },
+    {
+      "npc_id": "mc_carpenter_mutoh",
+      "label": "Master Carpenter Mutoh (MC Variant Sheet)",
+      "sprite_id": "$30",
+      "subtype": -1,
+      "subtype_hex": "",
+      "subtype_const": "",
+      "active": false,
+      "pack_id": -1,
+      "asset_id": "mc_carpenter_mutoh",
+      "editable_png": "Data/graphics/npcs/mc_carpenter_mutoh_editable.png",
+      "compiled_4bpp": "Data/graphics/npcs/mc_carpenter_mutoh.4bpp",
+      "bank": "",
+      "donor_source": "mc_npc2.png Bands 25-26 (20x26 Front Stand, 20x28 Stride, 18x27 Side, 20x28 Back)",
+      "size_px": [
+        20,
+        28
+      ],
+      "oam_slots": 8,
+      "npc_role": "quest",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$0019"
+      ],
+      "schedule": [],
+      "notes": "Standalone 1:1 MC Master Carpenter Mutoh 4-pose donor sheet registered for Yaze.",
+      "status": "catalog",
+      "region": "wayward_village",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [],
+      "sram_flags": [],
+      "spriteset_req": "Catalog donor (unallocated Slot 1 pack)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": []
+    },
+    {
+      "npc_id": "mc_carpenter_bros",
+      "label": "Carpenter Brothers (Green & Purple Saw Variants)",
+      "sprite_id": "$30",
+      "subtype": -1,
+      "subtype_hex": "",
+      "subtype_const": "",
+      "active": false,
+      "pack_id": -1,
+      "asset_id": "mc_carpenter_bros",
+      "editable_png": "Data/graphics/npcs/mc_carpenter_bros_editable.png",
+      "compiled_4bpp": "Data/graphics/npcs/mc_carpenter_bros.4bpp",
+      "bank": "",
+      "donor_source": "mc_npc2.png Bands 27-28 (20x31 Green Front, 19x31 Green Walk, 20x31 Purple Front, 19x31 Purple Walk)",
+      "size_px": [
+        20,
+        31
+      ],
+      "oam_slots": 8,
+      "npc_role": "quest",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$0019"
+      ],
+      "schedule": [],
+      "notes": "Standalone 1:1 MC Green & Purple Hat Carpenter Brothers 4-pose donor sheet registered for Yaze.",
       "status": "catalog",
       "region": "wayward_village",
       "world_scope": "LW",

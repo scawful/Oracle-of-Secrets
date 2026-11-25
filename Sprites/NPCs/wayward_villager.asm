@@ -40,7 +40,7 @@
 
 !WAYWARD_NPC_NMI_UPLOAD = 1
 !WAYWARD_NPC_DRAW_MALON = 1
-; !WAYWARD_NPC_DRAW_ELDER = 1 ; Paused pending literal Minish Cap Elder sprite
+; !WAYWARD_NPC_DRAW_ELDER = 1 ; Paused on $07 Sub $01 (literal MC Staff Elder lives in Wave 2 $6C/$6E/$7E)
 !WAYWARD_TRAVEL_DEFINED = 1
 !WAYWARD_QUEST_HOOKS    = 1
 

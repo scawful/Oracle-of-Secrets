@@ -33,8 +33,10 @@ if str(GEN_DIR) not in sys.path:
 
 import yaze_4bpp_kit as kit  # noqa: E402
 
-DEFAULT_MC_DIR = Path(
-    "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style"
+DEFAULT_MC_DIR = (
+    Path("/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style")
+    if Path("/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style").is_dir()
+    else Path("/Users/scawful/Zelda/ReferenceLibrary/organized/minish-cap/sprites/seph_mc_style")
 )
 MANIFEST_PATH = ROOT / "Data/graphics/yaze_editable_manifest.json"
 OUT_NPC_DIR = ROOT / "Data/graphics/npcs"
@@ -189,6 +191,8 @@ def _extract_band_cell(
     *,
     strip_disk_colors: frozenset[tuple[int, int, int]] = frozenset(),
     strip_bottom_disk_outside_outline: bool = False,
+    strip_bot_edge_rows: int = 0,
+    strip_edge_colors: frozenset[tuple[int, int, int]] = frozenset(),
 ) -> tuple[kit.Grid, int, int]:
     rgba = im.convert("RGBA")
     bg = rgba.getpixel((0, 0))
@@ -206,6 +210,17 @@ def _extract_band_cell(
             if p[:3] in strip_disk_colors:
                 continue
             fg[yy][xx] = p[:3]
+
+    if strip_bot_edge_rows > 0 and strip_edge_colors:
+        min_y = max(0, h - strip_bot_edge_rows)
+        for yy in range(min_y, h):
+            for xx in range(w):
+                if fg[yy][xx] not in strip_edge_colors:
+                    continue
+                has_l = any(fg[yy][k] is not None and fg[yy][k] not in strip_edge_colors for k in range(0, xx))
+                has_r = any(fg[yy][k] is not None and fg[yy][k] not in strip_edge_colors for k in range(xx + 1, w))
+                if yy >= h - 2 or not (has_l and has_r):
+                    fg[yy][xx] = None
 
     if strip_bottom_disk_outside_outline:
         # Remove flat green/teal puddle outside the dark outline on the lowest rows (e.g. Band 44 Elder)
@@ -263,6 +278,8 @@ class DonorSpec:
     poses: tuple[tuple[int, ...], ...]
     strip_colors: frozenset[tuple[int, int, int]] = frozenset()
     strip_bot_disk: bool = False
+    strip_bot_edge_rows: int = 0
+    strip_edge_colors: frozenset[tuple[int, int, int]] = frozenset()
 
 
 DONOR_SPECS: tuple[DonorSpec, ...] = (
@@ -480,6 +497,30 @@ DONOR_SPECS: tuple[DonorSpec, ...] = (
         poses=((44, 0), (44, 1), (44, 2), (44, 5)),
         strip_bot_disk=True,
     ),
+    DonorSpec(
+        asset_id="mc_carpenter_mutoh",
+        donor_num=None,
+        label="Master Carpenter Mutoh (Literal 1:1 MC Variant Sheet)",
+        source_file="mc_npc2.png",
+        active=False,
+        source_desc="mc_npc2.png Bands 25-26 (20x26 Front Stand, 20x28 Stride, 18x27 Side, 20x28 Back)",
+        pose_kind="band",
+        poses=((25, 2), (25, 0), (26, 0), (25, 5)),
+        strip_bot_edge_rows=6,
+        strip_edge_colors=frozenset({(120, 88, 88), (32, 112, 96)}),
+    ),
+    DonorSpec(
+        asset_id="mc_carpenter_bros",
+        donor_num=None,
+        label="Carpenter Brothers (Literal 1:1 MC Green & Purple Saw Carpenters)",
+        source_file="mc_npc2.png",
+        active=False,
+        source_desc="mc_npc2.png Bands 27-28 (20x31 Green Front, 19x31 Green Walk, 20x31 Purple Front, 19x31 Purple Walk)",
+        pose_kind="band",
+        poses=((27, 0), (28, 1), (27, 4), (28, 5)),
+        strip_bot_edge_rows=6,
+        strip_edge_colors=frozenset({(120, 88, 88), (32, 112, 96)}),
+    ),
 )
 
 WAYWARD_MC_CAST_BLOCKS: tuple[tuple[str, int, int, int, int, int], ...] = (
@@ -531,6 +572,8 @@ def build_donor_sheet_grid(spec: DonorSpec, imgs: dict[str, Image.Image], bands:
                 cell_idx,
                 strip_disk_colors=spec.strip_colors,
                 strip_bottom_disk_outside_outline=spec.strip_bot_disk,
+                strip_bot_edge_rows=spec.strip_bot_edge_rows,
+                strip_edge_colors=spec.strip_edge_colors,
             )
         if w > 32 or h > 32:
             raise ValueError(f"{spec.asset_id} pose {slot_idx} exceeds 32x32: {w}x{h}")
