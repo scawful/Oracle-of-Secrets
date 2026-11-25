@@ -1,15 +1,10 @@
 ; =========================================================
-; Book of Secrets (Reveal Secrets with Book of Mudora)
-; Makes BG2 Disappear when holding L in a building
-; Based on the Parallel Worlds feature
+; Book of Secrets (replaces vanilla Book of Mudora)
 ;
-; Layer Flags: xxxsabcd
-; (i count BG from 1 to 4 - MathOnNapkins RAM-Map counts from 0 to 3)
-; s - Sprite layer enabled
-; a - BG4 enabled
-; b - BG3 enabled
-; c - BG2 enabled
-; d - (BG1 disabled) --> only works if the room uses the feature "BG2 on Top"
+; Note: The legacy L-button BG2 reveal toggle was retired on 2026-11-25
+; because Lens of Truth ($21, Items/col21_items.asm) now owns true-sight secret reveal. LinkItem_BookOfSecrets retains the
+; $07A484 LinkItem_Book hook and $1B castle bridge activation while
+; preserving exact pullpc/pushpc Bank $2B pairing with Items/jump_feather.asm.
 ;
 ; Originally by XaserLE, updated by scawful
 
@@ -44,33 +39,6 @@ LinkItem_BookOfSecrets:
       SEP #$20
   +
   JML $07A493 ; return do not !
-}
-
-
-Dungeon_RevealSecrets:
-{
-  ; Check if we are in a building
-  LDA $1B : AND #$01 : BEQ .end
-
-    ; Check if we have the book of secrets
-    LDA $7EF34E : CMP #$01 : BNE $0F ; if not, go to enable BG2
-
-    ; load unfiltered joypad 1 register (AXLR|????)
-    ; delete all bits except those for L
-    LDA $F2	: AND #$20
-
-    ; L button pressed? (if yes, zero flag is set)
-    SEC : SBC #$20	: BNE $06	; if not, go to enable BG2
-
-      ; load layer flags and disable BG2 (0xFD = 11111101)
-      LDA $1C	: AND #$FD : BRA $04 ; go to store layer flags
-
-    ; enable BG2 (0x02 = 00000010)
-    LDA $1C	: ORA #$02 : STA $1C
-
-  .end
-  ; @ $068365, JSL $099F91 old hook
-  RTL
 }
 
 %log_end("Items/book_of_secrets.asm", !LOG_ITEMS)
