@@ -2,6 +2,7 @@
 """Unit and integration tests for Scripts/QA/{lakesnes_gauntlet,scenarios,gauntlet_shim.c}."""
 from __future__ import annotations
 
+import os
 import json
 import sys
 import tempfile
@@ -16,7 +17,14 @@ sys.path.insert(0, str(ROOT / "Scripts" / "QA"))
 import lakesnes_gauntlet as lg  # noqa: E402
 import scenarios as sc  # noqa: E402
 
-RO_BASE_ROM = Path("/Users/scawful/src/hobby/oracle-of-secrets/Roms/oos168.sfc")
+PROJECT_BUNDLE_ROM = Path("/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/rom")
+# Same base selection as test_savemenu_vblank (eb623894): Roms/oos168.sfc predates the
+# installed special-overworld format the Lyra seal requires.
+RO_BASE_ROM = Path(
+    os.environ.get("OOS_BASE_ROM")
+    or (str(PROJECT_BUNDLE_ROM) if PROJECT_BUNDLE_ROM.is_file()
+        else "/Users/scawful/src/hobby/oracle-of-secrets/Roms/oos168.sfc")
+)
 
 
 class TestQaGauntlet(unittest.TestCase):
@@ -138,10 +146,17 @@ class TestQaGauntlet(unittest.TestCase):
                     f"Expected impa failure finding, got {impa_res['findings']}",
                 )
 
-            # D. Detect corrupted/blank VRAM $46C0 shadow tile via shim memory write ($2116/$2118 during NMI or PPU check)
-            # Test directly with run_potion_shop_rm0109 on oos168 (known hdr0=0x01 is_dark bug)
+        # D. Inject the Potion Shop Rm $0109 dark bit (hdr0 |= 0x01) into a ROM copy.
+        # The old oos168 baseline shipped this bug; the project bundle base has it fixed.
+        hdr_pc, hdr0 = sc._read_room_hdr0_from_rom(self.rom_bytes, 0x0109)
+        dark_rom = bytearray(self.rom_bytes)
+        dark_rom[hdr_pc] = hdr0 | 0x01
+        with lg.LakeSnesRuntime(bytes(dark_rom), symbols=self.symbols) as rt:
+            rt.boot_to_playable()
+            rt.apply_writes(sc.DEFAULT_POST_INTRO_KALYXO)
+            rt.load_overworld(0x00FE, 0x23)
             pot_res = sc.run_potion_shop_rm0109(rt, None, "inj_pot")
-            self.assertFalse(pot_res["passed"], "Rm $0109 with hdr0=0x01 should fail is_dark check on oos168 baseline")
+            self.assertFalse(pot_res["passed"], "Rm $0109 with injected hdr0 dark bit should fail is_dark check")
             self.assertTrue(
                 any(f["code"] in ("rm0109_is_dark_flag_set", "rm0109_dark_render") for f in pot_res["findings"]),
                 f"Unexpected potion shop findings: {pot_res['findings']}",
