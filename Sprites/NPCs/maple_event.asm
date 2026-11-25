@@ -314,7 +314,16 @@ MapleEvent_CleanupSlot1AndPalette:
 ; ==============================================================================
 MapleEvent_FrameTick:
 {
-  PHP : SEP #$30 : PHB : PEA.w $0000 : PLB : PLB
+  PHP : SEP #$20
+  LDA.l MapleEvent_VramState : ORA.l MapleEvent_PalSaved : BNE .need_full
+  LDA.l MapleEvent_ActiveSlot : CMP.b #$10 : BCC .need_full
+  LDA.l MapleEvent_Cooldown : BNE .need_full
+  LDA.l MapleEvent_DebugTrigger : BNE .need_full
+  LDA.l MapleKillCount : CMP.b #!Maple_KillsPerEvent : BCS .need_full
+  PLP
+  RTL
+.need_full
+  SEP #$30 : PHB : PEA.w $0000 : PLB : PLB
 
   ; Check whether an event or Slot-1/SP-6 lease is currently active
   LDA.l MapleEvent_VramState : BNE .check_active

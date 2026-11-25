@@ -598,7 +598,7 @@ class ManagedSemanticSealTest(unittest.TestCase):
         for index, name in enumerate(dict.fromkeys(names)):
             symbols[name] = first + index * 16
         for site, name, prefix in B.SEMANTIC_READER_HOOKS:
-            patch = b'\x22' + symbols[name].to_bytes(3, 'little') + b'\xEA' * len(prefix)
+            patch = b'\x22' + (symbols[name] | 0x800000).to_bytes(3, 'little') + b'\xEA' * len(prefix)
             at = N.pc(site)
             image[at:at + len(patch)] = patch
         for index, (label, name) in enumerate(B.SEMANTIC_ENTRANCE_SITES):

@@ -118,7 +118,7 @@ class SemanticKernelTest(unittest.TestCase):
    a=Artifact([row(0x84,7,(1,2,3,4))],overrides=dict([kv]));self.addCleanup(a.close);self.assertNotEqual(a.proc.returncode,0)
  def test_only_explicit_code_and_action_collision_spans_change(self):
   a=self.build([row(0x84,7,(1,2,3,4))]);ranges=[(R.N.pc(0x0EDE4E),R.N.pc(0x0EDE52)),(R.N.pc(0x0EDEE8),R.N.pc(0x0EDEEC)),(R.N.pc(0x008864),R.N.pc(0x008868)),(R.N.pc(CODE),R.N.pc(a.labels['Lyra_SemanticCodeEnd'])) ,(R.N.pc(R.N.RESIDENT_WORD_CODE_BASE),R.N.pc(a.labels['Lyra_ResidentAtlasCodeEnd']))]+[(R.N.pc(at),R.N.pc(at)+n) for at,_,n in R.HOOKS]+[(R.N.pc(at),R.N.pc(at)+len(prefix)+4) for at,_,prefix in R.ACTION_PREFIXES]
-  self.assertEqual(a.image[R.N.pc(0x008864):R.N.pc(0x008868)],b'\x22'+a.labels['Lyra_SemanticCollisionWord'].to_bytes(3,'little'))
+  self.assertEqual(a.image[R.N.pc(0x008864):R.N.pc(0x008868)],b'\x22'+(a.labels['Lyra_SemanticCollisionWord']|0x800000).to_bytes(3,'little'))
   for i,(b,c) in enumerate(zip(a.before,a.image)):
    if b!=c:self.assertTrue(any(lo<=i<hi for lo,hi in ranges),hex(i))
  def test_collision_adapter_parent_quadrants_and_full_abi(self):
@@ -147,7 +147,7 @@ class SemanticKernelTest(unittest.TestCase):
  def test_collision_hook_rejects_moved_read_and_accepts_bank_aliases(self):
   for data in (bytes.fromhex('BF00803D'),bytes.fromhex('BF0080BD')):
    a=self.build([row(0x84,7,(1,2,3,4))],image_updates=((0x008864,data),))
-   self.assertEqual(a.image[R.N.pc(0x008864):R.N.pc(0x008868)],b'\x22'+a.labels['Lyra_SemanticCollisionWord'].to_bytes(3,'little'))
+   self.assertEqual(a.image[R.N.pc(0x008864):R.N.pc(0x008868)],b'\x22'+(a.labels['Lyra_SemanticCollisionWord']|0x800000).to_bytes(3,'little'))
   for data in (bytes.fromhex('AF0080BD'),bytes.fromhex('BF0280BD')):
    a=Artifact([row(0x84,7,(1,2,3,4))],image_updates=((0x008864,data),));self.addCleanup(a.close)
    self.assertNotEqual(a.proc.returncode,0)

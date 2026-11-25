@@ -71,6 +71,11 @@ ConsumableHarvest_FrameTick:
   .cooldown_clear
 
   ; Fast area filter: skip coordinate math on maps with no harvest pins.
+  ; Lower-world maps (< $80) only have pins on $2E and $2F.
+  LDA.b $8A : BMI .area_scan_init
+    EOR.b #$2E : AND.b #$FE : BEQ .area_has_pins
+    BRA .exit
+  .area_scan_init
   LDA.b $8A
   LDX.b #!ConsumableHarvest_PinCount-1
   .area_scan

@@ -42,17 +42,21 @@ CourageGate_Bank67Start:
 CourageGate_FrameTick:
 {
   PHP
+  REP #$20
+  PHA
+  SEP #$20
+  LDA.b $10 : CMP.b #$09 : BNE .fast_idle      ; Overworld module only
+  LDA.b $1B : ORA.b $11 : ORA.b $14 : BNE .fast_idle ; outdoors, idle, stripe queue free
+  REP #$20
+  LDA.l $7E040A : CMP.w #!CourageGate_MapParent : BEQ .on_courage_island
+.fast_idle
+  REP #$20 : PLA : PLP
+  RTL
+.on_courage_island
   REP #$30
-  PHA : PHX : PHY : PHB : PHD
+  PHX : PHY : PHB : PHD
   PEA.w $0000 : PLB : PLB
   PEA.w $0000 : PLD
-
-  SEP #$20
-  LDA.b $10 : CMP.b #$09 : BNE .fast_exit    ; Overworld module only
-  LDA.b $1B : ORA.b $11 : ORA.b $14 : BNE .fast_exit ; outdoors, idle, stripe queue free
-
-  REP #$30
-  LDA.w $040A : CMP.w #!CourageGate_MapParent : BNE .fast_exit
 
   LDA.l !CourageGate_FlagAddr : AND.w #$00FF
   BIT.w #!CourageGate_FlagBit : BNE .fast_exit ; once unsealed, ROM keeps stairs open
@@ -131,9 +135,7 @@ CourageGate_FrameTick:
   LDA.b #$01 : STA.b $14
 
 .exit
-  REP #$30
-  PLD : PLB : PLY : PLX : PLA
-  PLP
+  REP #$30 : PLD : PLB : PLY : PLX : PLA : PLP
   RTL
 }
 

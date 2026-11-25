@@ -1561,7 +1561,15 @@ Col21_RecordTempestBolt:
 ; Out: Preserves X/Y/DBR/P (A is caller-saved by LinkMain_FrameHook).
 Col21Items_FrameTick:
 {
-  PHP : PHB : REP #$30 : PHX : PHY
+  PHP : SEP #$20 : PHA
+  ; Fast idle exit before PHB/PHX/PHY when WRAM initialized and all items idle.
+  LDA.l Col21_Magic   : CMP.b #(!Col21_MagicWord&$FF) : BNE .full
+  LDA.l Col21_Magic+1 : CMP.b #(!Col21_MagicWord>>8)  : BNE .full
+  LDA.l Beetle_Active : ORA.l Lens_Active : ORA.l Tempest_State : ORA.l Lens_ChestGameSeen : BNE .full
+  PLA : PLP
+  RTL
+.full
+  PHB : REP #$30 : PHX : PHY
   SEP #$30
   LDA.b #$7E : PHA : PLB
   JSR Col21_EnsureWramInit
@@ -1571,7 +1579,7 @@ Col21Items_FrameTick:
   JSR Lens_MaintainChestGameState
   JSR Col21_TickTempest
 
-  REP #$30 : PLY : PLX : PLB : PLP
+  REP #$30 : PLY : PLX : PLB : SEP #$20 : PLA : PLP
   RTL
 }
 

@@ -226,7 +226,17 @@ RocsCape_TryDekuFlowerUpdraft:
 ; ------------------------------------------------------------------------------
 RocsCape_FrameTick:
 {
-  PHP : SEP #$30 : PHA : PHX : PHY
+  PHP : REP #$20 : PHA
+  ; Fast idle exit before X/Y saves when all 7 volatile Roc's Cape bytes are already 0.
+  LDA.l RocsCape_Timer : ORA.l RocsCape_State : ORA.l RocsCape_Frame : BNE .active_entry
+  SEP #$20
+  LDA.l RocsCape_MantleUploadedTag : BNE .active_entry8
+  REP #$20 : PLA : PLP
+  RTL
+.active_entry
+  SEP #$20
+.active_entry8
+  SEP #$10 : PHX : PHY
   ; Frozen during $0E menu overlay
   LDA.b $10 : CMP.b #$0E : BNE + : BRL .done : +
 
@@ -241,7 +251,7 @@ RocsCape_FrameTick:
   LDA.b $4D : CMP.b #$02 : BNE .clear_and_done
   JSR RocsCape_ContextEligible_Near : BCS .eligible
 .clear_and_done
-  JSL RocsCape_Clear
+  JSL RocsCape_Clear|$800000
   BRL .done
 
 .eligible
@@ -398,7 +408,9 @@ RocsCape_FrameTick:
   PLA
 
 .done
-  PLY : PLX : PLA : PLP
+  PLY : PLX
+  REP #$20 : PLA
+  PLP
   RTL
 }
 

@@ -187,6 +187,7 @@ def _run_contract_routine(
                 "if !ENABLE_SKY_OVERWORLD_ROUTE == 1": True,
                 # The enabled source-attribute path is covered by actual CPU tests.
                 "if !SPECIAL_OVERWORLD_SOURCE_ATTRIBUTES_ENABLED == 1": False,
+                "if !SPECIAL_OVERWORLD_SOURCE_ATTRIBUTES_ENABLED == 0": True,
                 "if !SPECIAL_OVERWORLD_SEMANTIC_ENABLED == 1": semantic_enabled,
                 "if !SPECIAL_OVERWORLD_SEMANTIC_ENABLED == 0": not semantic_enabled,
             }
@@ -255,21 +256,23 @@ def _run_contract_routine(
         elif op.startswith("LDA.w #$"):
             reg_a = int(op.split("#$", 1)[1], 16) & 0xFFFF
             update_nz16(reg_a)
-        elif op == "LDA.l SkyTileTypes, X":
+        elif op in ("LDA.l SkyTileTypes, X", "LDA.l SkyTileTypes|$800000, X"):
             reg_a = sky_table[reg_x] | (sky_table[reg_x + 1] << 8)
             update_nz16(reg_a)
-        elif op == "LDA.l SkyTileTypes_WestLanding, X":
+        elif op in ("LDA.l SkyTileTypes_WestLanding, X", "LDA.l SkyTileTypes_WestLanding|$800000, X"):
             if west_table is None:
                 raise AssertionError("Native west table fixture required")
             reg_a = west_table[reg_x] | (west_table[reg_x + 1] << 8)
             update_nz16(reg_a)
-        elif op.startswith("LDA.l !"):
-            expression = op.removeprefix("LDA.l ")
+        elif op.startswith("LDA.l !") or op.startswith("LDA.l (!"):
+            expression = op.removeprefix("LDA.l ").removesuffix("|$800000")
+            if expression.startswith("(") and expression.endswith(")"):
+                expression = expression[1:-1]
             if native_tables is None or expression not in native_tables:
                 raise AssertionError(f"Native table fixture required: {expression}")
             reg_a = native_tables[expression] & 0xFFFF
             update_nz16(reg_a)
-        elif op == "LDA.l $0E9459, X":
+        elif op in ("LDA.l $0E9459, X", "LDA.l $8E9459, X"):
             reg_a = vanilla_table[reg_x] | (vanilla_table[reg_x + 1] << 8)
             update_nz16(reg_a)
         elif op.startswith("LDA.l $"):
@@ -285,6 +288,12 @@ def _run_contract_routine(
             n_flag = (reg_a >> 15) & 1
         elif op.startswith("AND.w #$"):
             reg_a &= int(op.split("#$", 1)[1], 16)
+            update_nz16(reg_a)
+        elif op.startswith("ORA.w #$"):
+            reg_a |= int(op.split("#$", 1)[1], 16)
+            update_nz16(reg_a)
+        elif op.startswith("EOR.w #$"):
+            reg_a ^= int(op.split("#$", 1)[1], 16)
             update_nz16(reg_a)
         elif op.startswith("CMP.w #$"):
             imm = int(op.split("#$", 1)[1], 16)
@@ -602,11 +611,11 @@ class SkyTileTypesTest(unittest.TestCase):
         )
 
         # Verify compiled 11-byte JML + 7x NOP span at $1BBE3E and 4x JSL spans.
-        expected_dig_hook = b"\x5C" + guard_target.to_bytes(3, "little") + (b"\xEA" * 7)
+        expected_dig_hook = b"\x5C" + (guard_target | 0x800000).to_bytes(3, "little") + (b"\xEA" * 7)
         dig_pc = snes_to_pc(DIG_GATE_ADDR)
         self.assertEqual(image[dig_pc:dig_pc + 11], expected_dig_hook)
 
-        expected_jsl = b"\x22" + sky_target.to_bytes(3, "little")
+        expected_jsl = b"\x22" + (sky_target | 0x800000).to_bytes(3, "little")
         permitted = [(dig_pc, dig_pc + 11), (snes_to_pc(0x348000), snes_to_pc(module_end))]
         for addr in TABLE_READ_HOOKS:
             pc = snes_to_pc(addr)
