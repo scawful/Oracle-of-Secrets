@@ -300,8 +300,10 @@ MC_DOWN_4_TAPER = [
 ]
 
 # Up Base (18w x 20h): preserves UP_0_TUCK authentic MC Link green pointed cap + ears
-# verbatim in rows 0..10, drapes white/gold Roc's Cape cleanly over shoulders & back
-# across rows 11..17 joining Region-B WING_MANTLE, with red boots on row 18 intact!
+# verbatim in rows 0..10 with a crisp bottom cap-rim outline on row 11, leaves the
+# cape-draped back (rows 11..17) transparent so Region-B SP-2 WING_MANTLE renders as
+# one unbroken 32px billowing Minish Cap cloak, and preserves dangling boots on
+# rows 18..19 (crimson on MC, gunmetal on FD).
 MC_UP_0_UNFURL = [
     ".......kttttb.....",  # 00
     "......kGGGGGytb...",  # 01
@@ -313,55 +315,25 @@ MC_UP_0_UNFURL = [
     "bffdgggGGGGgggdffb",  # 07
     ".btdgkgGGGGgkgdtb.",  # 08
     "..bbdkggGGggkdbb..",  # 09
-    "..kybkdggggdkbyk..",  # 10
-    "..kktykwwwwkytkk..",  # 11 <- white cape shoulders behind nape
-    ".kfLkywwwwwwykLfk.",  # 12 <- gold clasps + outstretched sleeves
-    ".ksLLkwwwwwwkLLsk.",  # 13
-    "..kkkwowwwwowkdk..",  # 14 <- clean white cloak + warm gold fold shadows across back
-    "...kwwowwwwowwk...",  # 15
-    "...kwowwwwwowwk...",  # 16
-    "...kowwwwwwwwok...",  # 17
-    "....krrrkkrrrk....",  # 18 <- boots kept crimson (gunmetal on FD)
+    "..kybkdggggdkbyk..",  # 10 <- cap rim & back of ears / green nape
+    "...kkkkkkkkkkkk...",  # 11 <- crisp cap/ear bottom outline over open SP-2 cloak
+    "..................",  # 12 <- uninterrupted 32px SP-2 cloak drape
+    "..................",  # 13
+    "..................",  # 14
+    "..................",  # 15
+    "..................",  # 16
+    "..................",  # 17
+    "....krrrkkrrrk....",  # 18 <- dangling boots (crimson MC / gunmetal FD)
     ".....kkk..kkk.....",  # 19
 ]
 
 MC_UP_1_CRUISE_A = list(MC_UP_0_UNFURL)
-MC_UP_1_CRUISE_A[14] = "..kkkoowwwwoookk.."
-MC_UP_1_CRUISE_A[15] = "..kwwowwwwwowwwk.."
-MC_UP_1_CRUISE_A[16] = "..kwwoowwwwoowwk.."
-MC_UP_1_CRUISE_A[17] = "...kowwwwwwwwok..."
 
 MC_UP_2_CRUISE_B = list(MC_UP_0_UNFURL)
-MC_UP_2_CRUISE_B[13] = ".kfLLkwwwwwwkLLfk."
-MC_UP_2_CRUISE_B[14] = ".ksskwowwwwowkssk."
-MC_UP_2_CRUISE_B[15] = "..kwwowwwwwowwwk.."
-MC_UP_2_CRUISE_B[16] = "..kwwoowwwwoowwk.."
-MC_UP_2_CRUISE_B[17] = "...kkkwwwwwwkkk..."
 MC_UP_2_CRUISE_B[18] = "....krrk..krrk...."
 
 MC_UP_3_CRUISE_C = MC_UP_1_CRUISE_A
-MC_UP_4_TAPER = [
-    ".......kttttb.....",
-    "......kGGGGGytb...",
-    ".....kGGGGGGGytb..",
-    "....kGGGGGGGGgob..",
-    "...kgGGGGGGGGgk...",
-    "...kggGGGGGGggk...",
-    ".tsdggGGGGGGggdst.",
-    "bffdgggGGGGgggdffb",
-    ".btdgkgGGGGgkgdtb.",
-    "..bbdkggGGggkdbb..",
-    "..kybkdggggdkbyk..",
-    "..kktykwwwwkytkk..",
-    ".kfLkkkkwwkkkkLfk.",
-    ".ksLLdkwwwwkdLLsk.",
-    "..kkkbkwwwwkbkkk..",
-    "...kGGowwwwoGGk...",
-    "...kgGwwwwwwGgk...",
-    "...kbkggggggkbk...",
-    "....krrrkkrrrk....",
-    ".....kkk..kkk.....",
-]
+MC_UP_4_TAPER = list(MC_UP_0_UNFURL)
 
 MC_SPECS: list[CapeFrameSpec] = [
     CapeFrameSpec("mc_side0_unfurl",  MC_SIDE_0_UNFURL,   -1, 1, (0, 0), (2, 5)),
@@ -444,42 +416,42 @@ SIDE_MANTLE_2 = [
     "................",
 ]
 
-# Left half of symmetric 32px wingspan (x=15 tucked cleanly behind center shoulders).
+# Left half of symmetric 32px wingspan (col 15 meets H-flipped right half seamlessly at dx=+7.5).
 # Drawn behind Link: Left normal at dx=-8, Right H-flipped at dx=+8!
 WING_MANTLE_0 = [
-    ".........kkkkk..",
-    "......kkkooywwkk",
-    "....kkooywwwwwwk",
-    "..kkooywlwwwwwww",
-    ".kowwwwllwwwwllw",
+    ".......kkkkkkkkk",
+    ".....kkkooywwwww",
+    "...kkkooywwwwwww",
+    "..kkooywwllwwwww",
+    ".kowwwwllwwwwwww",
+    "kwwwwwllwwwwwwww",
     "kwwwwllwwwwllwww",
-    "kwwwllwwwwllwwwl",
+    "kwwwllwwwwllwwww",
     "kwwllwwwwllwwwll",
-    "kwlwwwwllwwwllbw",
-    "kbbllwwlllwwbbbw",
-    "klllblllwwbbllbb",
+    "kbbllwwwllwwwlll",
+    "kllblllwwllbbbbb",
     ".kkllllllllbbbbb",
-    "...kkkkbbbbbbkkk",
-    ".......kkkkkkk..",
+    "..kkkkkbbbbbbbbb",
+    ".......kkkkkkkkk",
     "................",
     "................",
 ]
 
 WING_MANTLE_1 = [
     "................",
-    "........kkkkkk..",
-    ".....kkkooywwwkk",
-    "...kkooywlwwwwwk",
+    ".......kkkkkkkkk",
+    ".....kkkooywwwww",
+    "...kkooywlwwwwww",
     ".kkowwwwllwwwwww",
-    "kowwwwllwwwwllww",
-    "kwwwllwwwwllwwwl",
-    "kwwllwwwwllwwwll",
-    "kwlwwwwllwwwllbw",
-    "kbbwwwlllwwbbbww",
-    "klllwwwllwwwbbll",
-    ".kllllllbbbbbbll",
-    "..kkbbbbbbbbbbkk",
-    "....kkkkkkkkkk..",
+    "kowwwwllwwwwwwww",
+    "kwwwwllwwwwllwww",
+    "kwwwllwwwwllwwww",
+    "kwwllwwwlllwwwll",
+    "kbbwwwlllwwwllll",
+    "klllwwllwwwbbbbb",
+    ".kllllllllbbbbbb",
+    "..kkkkbbbbbbbbbb",
+    "......kkkkkkkkkk",
     "................",
     "................",
 ]
@@ -487,18 +459,18 @@ WING_MANTLE_1 = [
 WING_MANTLE_2 = [
     "................",
     "................",
-    ".......kkkkkk...",
-    "....kkkooywwwkk.",
-    "..kkooywlwwwwkk.",
-    ".kowwwwllwwwwllw",
+    "......kkkkkkkkkk",
+    "....kkkooywwwwww",
+    "..kkooywlwwwwwww",
+    ".kowwwwllwwwwwww",
+    "kwwwwwllwwwwwwww",
     "kwwwwllwwwwllwww",
-    "kwwwllwwwwllwwwl",
-    "kwwllwwwwllwwwll",
-    "kbbwwwllwwwbbbww",
-    "kbllwwwllwwwbbll",
-    "kllllllbbbbbbbll",
-    ".kkbbbbbbbbbbbkk",
-    "...kkkkkkkkkkk..",
+    "kwwwllwwwwllwwww",
+    "kbbwwwllwwwlllww",
+    "kbllwwllwwwlllll",
+    "klllllllbbbbbbbb",
+    ".kkbbbbbbbbbbbbb",
+    "...kkkkkkkkkkkkk",
     "................",
     "................",
 ]
