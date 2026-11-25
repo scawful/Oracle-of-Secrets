@@ -909,9 +909,11 @@ Sprite_KydrogBoss_Draw:
     dw -8, 8, 0, 8, -8, 8, -8, 16
     dw -12, 4, 12, -4, 0, 16, 8
   .y_offsets
-    dw -20, -20, -4, 4, 4, 12, 4, 12, 4, 12, -4
-    dw -19, -19, 4, 4, 4, 12, -4, -4, -3, -3
-    dw -20, -20, 4, 4, 4, 12, -4, -4, -4, -4
+    ; Frames 0-2 (WalkForward): shifted up 3 px so feet baseline matches
+    ; WalkLeft/Right / WalkBackward (~y+16) instead of popping 3-4 px on turn.
+    dw -23, -23, -7, 1, 1, 9, 1, 9, 1, 9, -7
+    dw -22, -22, 1, 1, 1, 9, -7, -7, -6, -6
+    dw -23, -23, 1, 1, 1, 9, -7, -7, -7, -7
     dw -18, -2, -2, -2, 6, 6, 14, -18
     dw -18, -2, 6, -2, 6, -18
     dw -18, -18, -2, -2, 6, 6, 14, -2

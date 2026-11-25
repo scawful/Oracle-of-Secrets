@@ -512,8 +512,10 @@ Sprite_Portal_Draw:
     db $EE
     db $EE
   .properties
+    ; f0/f2: plain; f1/f3: H+V ($E4/$E2) = 180 deg turn so the swirl keeps
+    ; spinning (H-only $64/$62 reverses the spiral each frame).
     db $24
-    db $24
+    db $E4
     db $22
-    db $22
+    db $E2
 }

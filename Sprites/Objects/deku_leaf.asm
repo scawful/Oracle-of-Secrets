@@ -561,8 +561,11 @@ DekuLeaf_DrawFrame:
   .y_offsets
     dw  8,  8, -8, -8
     dw -8, -8,  8,  8
-    dw -8, -8,  8,  8
+    ; Frame 2: full 180 with H+V props — swap both axes vs frame 1.
     dw  8,  8, -8, -8
+    ; Frame 3: plain again (same layout as frame 1) so the loop is
+    ; 0 -> 180 -> 0 instead of H/V mirrors that reverse the spiral.
+    dw -8, -8,  8,  8
     dw  8,  8, -8, -8
   .chr
     db $82, $82, $80, $80
@@ -573,7 +576,7 @@ DekuLeaf_DrawFrame:
   .properties
     db $23, $63, $63, $23
     db $29, $29, $29, $29
-    db $69, $69, $69, $69
-    db $A9, $A9, $A9, $A9
+    db $E9, $E9, $E9, $E9
+    db $29, $29, $29, $29
     db $23, $63, $63, $23
 }

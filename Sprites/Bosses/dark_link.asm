@@ -94,13 +94,18 @@ Sprite_DarkLink_Prep:
   %BossPrep_DefeatedRemnant()
   PHB : PHK : PLB
 
-  ; REP #$20 ; P is still on stack, so we don't even need to fix this
-  ; LDX #$10
-  ; --
-  ;   LDA.l DarkLink_Palette, X : STA $7EC600, X
-  ; DEX : DEX : BNE --
-  ; INC $15 ; Refresh Palettes
-  ; SEP #$20
+  ; Load Dark Link's grey/blue OBJ palette 0 so he is not gold (default Link
+  ; colors). Mirror Enraging: copy words at offsets $0E..$02 only (colors 7..1),
+  ; leave color 0 alone, and preserve the sprite slot in X.
+  PHX
+  REP #$20
+  LDX #$0E
+  -
+    LDA.l DarkLink_Palette, X : STA.l $7EC600, X
+    DEX : DEX : BNE -
+  SEP #$20
+  INC.b $15 ; Refresh Palettes
+  PLX
 
   PLB
 

@@ -42,10 +42,14 @@ Sprite_SeaUrchin_Long:
   PHB : PHK : PLB
   ; Keep drawing the body while SpriteModule_Die ($0DD0 == 6) counts SprTimerA
   ; down from $1F to $0A (in Region A slots after SpriteDeath_DrawPoof).
+  ; Skip Sprite_DrawShadow during that window so the shadow allocator cannot
+  ; steal the four poof slots reserved via !NbrTiles / $0E60 (SprGfxProps)
+  ; DeathAnimation=0 + Shadow bit.
   LDA.w SprState, X : CMP.b #$06 : BNE .draw
     LDA.w SprTimerA, X : CMP.b #$0A : BCC .dying
   .draw
   JSR Sprite_SeaUrchin_Draw : BCS .dying
+    LDA.w SprState, X : CMP.b #$06 : BEQ .dying
     JSL Sprite_DrawShadow
   .dying
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
