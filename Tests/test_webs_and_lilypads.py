@@ -530,6 +530,75 @@ class CompiledWebLilyTests(unittest.TestCase):
         self.assertEqual(h.spr(SPR_STATE), 0x09)
         self.assertEqual(h.mask_word(0x22), 0)
 
+    def test_web_gust_inhale_plays_oneshot_stretch_sfx_before_rip(self):
+        # Charge < $08 stays calm (no SFX2.$09); crossing $08 latches SprMiscB and
+        # emits SFX2.$09 ($012E) once until calm, then re-arms cleanly before rip ($60).
+        h = self.harness()
+        h.reset_ram()
+        h.set_spr(SPR_STATE, 0x09)
+        h.set_spr(SPR_ACTION, 0x00)
+        h.set_spr(SPR_MISCC, 0x00)
+        h.set_spr(SPR_MISCA, 0x00)
+        h.set_spr_pos(100, 100)
+        h.put(0x001B, 1)
+        h.put16(0x00A0, 0x46)
+        h.set_link(70, 96)
+        h.put(GUST_STATE, 1)
+        h.put(GUST_FLAGS, 0x01)
+        h.put(GUST_DIR, 0x06)
+
+        h.put(GUST_CHARGE, 0x07)
+        h.call("DungeonWeb_CheckGustJar", long=True)
+        self.assertEqual(h.spr(SPR_MISCB), 0)
+        self.assertEqual(h.sfx2, [])
+
+        h.put(GUST_CHARGE, 0x08)
+        h.call("DungeonWeb_CheckGustJar", long=True)
+        self.assertEqual(h.spr(SPR_MISCB), 1)
+        self.assertEqual(h.sfx2, [0x09])
+
+        # Subsequent stretching frames must NOT re-trigger SFX2.$09.
+        h.put(GUST_CHARGE, 0x20)
+        h.call("DungeonWeb_CheckGustJar", long=True)
+        h.put(GUST_CHARGE, 0x40)
+        h.call("Sprite_DungeonWeb_Main")
+        self.assertEqual(h.spr(SPR_MISCB), 1)
+        self.assertEqual(h.sfx2, [0x09])
+
+        # Stopping inhale resets SprMiscB so a later stretch fires SFX2.$09 once again.
+        h.put(GUST_STATE, 0)
+        h.call("DungeonWeb_CheckGustJar", long=True)
+        self.assertEqual(h.spr(SPR_MISCB), 0)
+        self.assertEqual(h.sfx2, [0x09])
+
+        h.put(GUST_STATE, 1)
+        h.put(GUST_CHARGE, 0x10)
+        h.call("DungeonWeb_CheckGustJar", long=True)
+        self.assertEqual(h.spr(SPR_MISCB), 1)
+        self.assertEqual(h.sfx2, [0x09, 0x09])
+
+        h.put(GUST_CHARGE, 0x60)
+        h.call("DungeonWeb_CheckGustJar", long=True)
+        self.assertEqual(h.spr(SPR_STATE), 0x00)
+        self.assertEqual(h.spr(SPR_MISCB), 0)
+        self.assertEqual(h.sfx2, [0x09, 0x09, 0x15])
+        self.assertEqual(h.mask_word(0x46) & 0x0001, 0x0001)
+
+        # Already-burning web (SprAction != 0) clears SprMiscB and skips stretch SFX.
+        h.reset_ram()
+        h.set_spr(SPR_STATE, 0x09)
+        h.set_spr(SPR_ACTION, 0x01)
+        h.set_spr(SPR_MISCB, 0x01)
+        h.set_spr_pos(100, 100)
+        h.set_link(70, 96)
+        h.put(GUST_STATE, 1)
+        h.put(GUST_FLAGS, 0x01)
+        h.put(GUST_DIR, 0x06)
+        h.put(GUST_CHARGE, 0x20)
+        h.call("DungeonWeb_CheckGustJar", long=True)
+        self.assertEqual(h.spr(SPR_MISCB), 0)
+        self.assertEqual(h.sfx2, [])
+
     def test_lily_boards_carries_and_dismounts(self):
         h = self.harness()
         h.reset_ram()
@@ -667,6 +736,86 @@ class CompiledWebLilyTests(unittest.TestCase):
         h.call("Sprite_LilyPad_Long", long=True)
         self.assertEqual(h.link_pos(), (136, 120))
         self.assertEqual(h.spr(SPR_MISCA), 1)
+
+    def test_lily_shore_inhale_pulls_four_directions_and_blast_is_noop(self):
+        # Pad at (128, 128) => center (144, 140). Link mouth = (LinkX+8, LinkY+12).
+        # Shore inhale (SprMiscA==0, state==1, flags bit0==1) in all 4 directions
+        # pulls unoccupied pad toward Link when inside the forward cone (4..64, |perp|<=24).
+        cases = (
+            # (dir, link_xy, expected_pad_xy, expected_xspd, expected_yspd)
+            (0x00, (128, 168), (128, 132), 0x00, 0x03),  # face up -> pad above pulls +Y
+            (0x02, (144, 88), (128, 124), 0x00, 0xFD),   # face down -> pad below pulls -Y
+            (0x04, (176, 120), (132, 128), 0x03, 0x00),  # face left -> pad left pulls +X
+            (0x06, (96, 136), (124, 128), 0xFD, 0x00),   # face right -> pad right pulls -X
+        )
+        for direction, link_xy, want_pad, want_xspd, want_yspd in cases:
+            h = self.harness()
+            h.reset_ram()
+            h.default_tile = 0x08
+            h.set_spr(SPR_STATE, 0x09)
+            h.set_spr(SPR_MISCA, 0)
+            h.set_spr_pos(128, 128)
+            h.set_link(*link_xy)
+            h.put(GUST_STATE, 1)
+            h.put(GUST_FLAGS, 0x01)
+            h.put(GUST_TIER, 2)
+            h.put(GUST_DIR, direction)
+            h.call("Sprite_LilyPad_Long", long=True)
+            self.assertEqual(h.spr(SPR_MISCA), 0, direction)
+            self.assertEqual(h.spr_pos(), want_pad, direction)
+            self.assertEqual(h.spr(SPR_XSPD), want_xspd, direction)
+            self.assertEqual(h.spr(SPR_YSPD), want_yspd, direction)
+            self.assertEqual(h.link_pos(), link_xy, direction)
+
+            # Shore inhale with wind signal off (flags=0) must NOT pull.
+            h.reset_ram()
+            h.set_spr(SPR_STATE, 0x09)
+            h.set_spr_pos(128, 128)
+            h.set_link(*link_xy)
+            h.put(GUST_STATE, 1)
+            h.put(GUST_FLAGS, 0x00)
+            h.put(GUST_TIER, 3)
+            h.put(GUST_DIR, direction)
+            h.call("Sprite_LilyPad_Long", long=True)
+            self.assertEqual(h.spr_pos(), (128, 128), direction)
+            self.assertEqual(h.spr(SPR_XSPD), 0, direction)
+            self.assertEqual(h.spr(SPR_YSPD), 0, direction)
+
+            # Shore Gust Blast (SprMiscA==0, state==2) directly inside the cone is a no-op.
+            h.reset_ram()
+            h.set_spr(SPR_STATE, 0x09)
+            h.set_spr_pos(128, 128)
+            h.set_link(*link_xy)
+            h.put(GUST_STATE, 2)
+            h.put(GUST_FLAGS, 0x0D)
+            h.put(GUST_TIER, 3)
+            h.put(GUST_DIR, direction)
+            h.call("Sprite_LilyPad_Long", long=True)
+            self.assertEqual(h.spr(SPR_MISCA), 0, direction)
+            self.assertEqual(h.spr(SPR_MISCB), 0, direction)
+            self.assertEqual(h.spr_pos(), (128, 128), direction)
+            self.assertEqual(h.spr(SPR_XSPD), 0, direction)
+            self.assertEqual(h.spr(SPR_YSPD), 0, direction)
+
+        # Shore inhale outside cone (facing away or |perp| > 24) must NOT pull.
+        h = self.harness()
+        h.reset_ram()
+        h.set_spr(SPR_STATE, 0x09)
+        h.set_spr_pos(128, 128)
+        h.set_link(96, 136)  # pad is to the right, but Link faces left
+        h.put(GUST_STATE, 1)
+        h.put(GUST_FLAGS, 0x01)
+        h.put(GUST_TIER, 3)
+        h.put(GUST_DIR, 0x04)
+        h.call("Sprite_LilyPad_Long", long=True)
+        self.assertEqual(h.spr_pos(), (128, 128))
+        self.assertEqual(h.spr(SPR_XSPD), 0)
+
+        h.set_link(96, 100)  # facing right, |perp| = |140 - 112| = 28 > 24
+        h.put(GUST_DIR, 0x06)
+        h.call("Sprite_LilyPad_Long", long=True)
+        self.assertEqual(h.spr_pos(), (128, 128))
+        self.assertEqual(h.spr(SPR_XSPD), 0)
 
     def test_lily_oam_clips_negative_x_and_sets_the_high_bit(self):
         # Fully off-screen left (X = -32): all 12 tiles hidden.
